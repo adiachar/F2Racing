@@ -1123,6 +1123,50 @@ public partial class CarModel : MonoBehaviour
         m.UploadMeshData(true);
         return shadowMesh = m;
     }
+    // The practice ghost (PracticeGhost.cs): car_far's body, tyres and the driver's helmet merged into ONE mesh with normals
+    // (model units, the root's frame, as ShadowMesh), so the ghost is a single draw. Lights, steering wheel and rims
+    // (inside the tyres) are left out. Built once, kept on the GPU only.
+    static Mesh ghostMesh; static bool ghostMeshTried;
+    public static Mesh GhostMesh()
+    {
+        if (ghostMeshTried) return ghostMesh;
+        ghostMeshTried = true;
+        var ta = Resources.Load<TextAsset>("Car/car_far");
+        if (ta == null) return null;
+        var d = ta.bytes; Resources.UnloadAsset(ta);
+        if (d.Length < 8 || d[0] != 'F' || d[1] != '2' || d[2] != 'M' || (d[3] != '1' && d[3] != '2')) return null;
+        bool hasCol = d[3] == '2'; int o = 4;
+        int I() { int x = System.BitConverter.ToInt32(d, o); o += 4; return x; }
+        float F() { float x = System.BitConverter.ToSingle(d, o); o += 4; return x; }
+        int n = I(); var buf = new MergeBuf();
+        for (int p = 0; p < n; p++)
+        {
+            int len = I(); string name = System.Text.Encoding.UTF8.GetString(d, o, len); o += len;
+            int mid = I(); var piv = new Vector3(F(), F(), F());
+            int nv = I(), ni = I();
+            bool wheel = name.StartsWith("wheel_");
+            if (mid == 6 || name.StartsWith("steer_") || (wheel && !name.EndsWith("_tyre"))) { o += nv * 24 + (hasCol ? nv * 4 : 0) + ni * 4; continue; }
+            if (wheel) piv.y = WheelY(name[6] == 'F');
+            var pos = new Vector3[nv]; var nrm = new Vector3[nv]; var idx = new int[ni]; Color32[] col = null;
+            for (int i = 0; i < nv; i++) pos[i] = new Vector3(F(), F(), F());
+            for (int i = 0; i < nv; i++) nrm[i] = new Vector3(F(), F(), F());
+            if (hasCol) o += nv * 4;
+            for (int i = 0; i < ni; i++) idx[i] = I();
+            if (wheel) FitTyre(pos, nrm, idx, name[6] == 'F');
+            Compact(ref pos, ref nrm, ref col, idx);
+            if (!wheel) LowerBody(pos, nrm);
+            buf.Add(pos, nrm, null, idx, Matrix4x4.Translate(piv), 0, 0f);
+        }
+        {
+            DriverGeo.RestWheel(DriverGeo.WheelPivotBody, DriverGeo.WheelPitch, out var wp, out var wr);
+            var pose = new DriverGeo.Pose(); DriverGeo.Solve(pose, wp, wr, 0, 0, 0);
+            buf.AddDriver(DriverGeo.Build(0, pose));
+        }
+        var m = buf.Build("CarGhostLap");
+        if (m == null) return null;
+        m.UploadMeshData(true);
+        return ghostMesh = m;
+    }
     // Load time, once: the shadow's soft edge without a second pass (CarShadow.shader reads the vertex alpha).
     //  * the rear wing and its endplates (behind the rear axle, above the diffuser) are lowered towards the diffuser in
     //    the shadow copy only, so a low sun no longer throws the wing's shadow as a separate block far behind the car;

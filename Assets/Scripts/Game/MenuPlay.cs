@@ -25,6 +25,7 @@ public sealed partial class MenuUI
         "Pick a circuit, set the field and go straight to the grid.",
         "Practice, then a timed qualifying session that sets the grid, then the race.",
         "Your career: a rookie, a promise, a nemesis. Ten rounds a season, from the Rookie tier to the world title.",
+        "Solo laps on any circuit. Your lap records and sector bests are kept, and a ghost car drives your best lap.",
     };
     string champStatus = "";
     int ctaKey = -1; string ctaSub;
@@ -44,6 +45,7 @@ public sealed partial class MenuUI
         UiKit.PaperPage();
         var f = Masthead(UiKit.NavPlay);
         bool champ = mode == ModeChampionship;
+        menuCls = cls;
         StepIndicator(f.x0, f.top - U(2), champ);
 
         float cTop = f.top + U(34), bottom = f.foot - U(12);
@@ -90,16 +92,20 @@ public sealed partial class MenuUI
     // ================================================================== 1 mode
     void DrawModeStep(float x0, float x1, float cTop, float bottom)
     {
-        float W = x1 - x0, gap = U(24), cw = (W - 2 * gap) / 3f;
-        for (int i = 0; i < 3; i++)
-            if (ModeCard(new Rect(x0 + i * (cw + gap), cTop, cw, bottom - cTop), i) && mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
+        float W = x1 - x0, gap = U(20), cw = (W - 3 * gap) / 4f;
+        for (int k = 0; k < 4; k++)
+        {
+            int i = ModeOrder[k];
+            if (ModeCard(new Rect(x0 + k * (cw + gap), cTop, cw, bottom - cTop), i, k) && mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
+        }
     }
 
-    static readonly string[] ModeNum = { "01", "02", "03" };
+    static readonly string[] ModeNum = { "01", "02", "03", "04" };
+    static readonly int[] ModeOrder = { ModeQuick, ModeWeekend, ModePractice, ModeChampionship }; // the columns, left to right
     // a mode column: a rule over it (red and thick when chosen), number, title, description, the session
-    bool ModeCard(Rect r, int i)
+    bool ModeCard(Rect r, int i, int k)
     {
-        float e = UiKit.Enter(KeyMode, 1 + i, 0.05f, 0.4f);
+        float e = UiKit.Enter(KeyMode, 1 + k, 0.05f, 0.4f);
         r = UiKit.Rise(r, e, 10f);
         UiKit.PushAlpha(e);
         bool hit = UiKit.Press(r, true, out float p);
@@ -108,7 +114,7 @@ public sealed partial class MenuUI
         UiKit.Hair(r.x, r.xMax, r.y, UiKit.Ink);
         if (s > 0.01f) UiKit.Rect(new Rect(r.x, r.y, r.width * s, Mathf.Max(3f, Mathf.Round(U(3f)))), UiKit.Red);
         float px = r.x + U(12), w = r.width - U(24);
-        UiKit.Text(new Rect(px, r.y + U(12), w, U(16)), ModeNum[i], UiKit.Medium, 10.5f, UiKit.InkSub);
+        UiKit.Text(new Rect(px, r.y + U(12), w, U(16)), ModeNum[k], UiKit.Medium, 10.5f, UiKit.InkSub);
         UiKit.Text(new Rect(px, r.y + U(28), w, U(30)), ModeNames[i], UiKit.Heavy, UiKit.Fit(ModeNames[i], UiKit.Heavy, 22f, w, 14f), UiKit.Ink);
         UiKit.Text(new Rect(px, r.y + U(64), w, U(64)), ModeDesc[i], UiKit.Body, 11.5f, UiKit.InkSub, TextAnchor.UpperLeft, true);
         if (i == ModeChampionship) UiKit.Text(new Rect(px, r.yMax - U(64), w, U(16)), champStatus, UiKit.Medium, UiKit.Fit(champStatus, UiKit.Medium, 10.5f, w, 7.5f), UiKit.Ink);
@@ -214,6 +220,7 @@ public sealed partial class MenuUI
             var r = UiKit.Rise(new Rect(x0, ry + i * rh, rw, rh), ec, 8f);
             string cap, val;
             if (pg) { cap = i == 0 ? "Timing" : i == 1 ? "Drive" : "Tests"; val = i == 0 ? "Off" : i == 1 ? "Free" : "0-100  ·  Vmax"; }
+            else if (mode == ModePractice && i == 2) { PracticeStrings(map, menuCls); cap = "Your best"; val = prBestStr; } // (LapRecords.cs)
             else { cap = i == 0 ? "Length" : i == 1 ? "Turns" : "Target pole"; val = i == 0 ? info.length : i == 1 ? info.corners : info.pole; }
             if (i == 0) UiKit.Hair(r.x, r.xMax, r.y, UiKit.Ink);
             UiKit.Kicker(new Rect(r.x, r.y, r.width * 0.5f, r.height), cap, 9.5f);
@@ -255,8 +262,9 @@ public sealed partial class MenuUI
     // ================================================================== 3 setup
     static readonly string[] TeamColours = { "Team colours" };
     // Setup tiles: 0 car, 1 livery, 2 rivals, 3 rival level / difficulty, 4 grid, 5 race length, 6 qualifying, 7 weather, 8 time of day
-    static readonly int[] TilesQuickMain = { 0, 5, 4, 7, 8 }, TilesWeekendMain = { 0, 5, 6, 4, 7, 8 }, TilesChampMain = { 0, 3, 5, 7, 8 };
-    static readonly int[] TilesQuickMore = { 1, 2, 3 }, TilesChampMore = { 1, 2, 4 };
+    // (9 ghost: Practice only)
+    static readonly int[] TilesQuickMain = { 0, 5, 4, 7, 8 }, TilesWeekendMain = { 0, 5, 6, 4, 7, 8 }, TilesChampMain = { 0, 3, 5, 7, 8 }, TilesPracticeMain = { 0, 1, 9, 7, 8 };
+    static readonly int[] TilesQuickMore = { 1, 2, 3 }, TilesChampMore = { 1, 2, 4 }, TilesNone = { };
     bool setupMore;
     Choice DrawSetupStep(ref int map, ref int cls, ref int riv, ref int diff, float x0, float x1, float cTop, float bottom)
     {
@@ -274,7 +282,7 @@ public sealed partial class MenuUI
         if (key != ctaKey)
         {
             ctaKey = key;
-            ctaSub = champ ? "Career hub  ·  next round" : mode == ModeWeekend ? qualiText[qualiIdx] + " qualifying, then race" : lapsText[lapsIdx] + "  ·  " + (rivalCounts[riv] == 0 ? "solo" : rivalCounts[riv] + " rivals");
+            ctaSub = champ ? "Career hub  ·  next round" : mode == ModePractice ? "Solo laps  ·  records  ·  ghost of your best lap" : mode == ModeWeekend ? qualiText[qualiIdx] + " qualifying, then race" : lapsText[lapsIdx] + "  ·  " + (rivalCounts[riv] == 0 ? "solo" : rivalCounts[riv] + " rivals");
         }
         float e1 = UiKit.Enter(KeySetup, 0);
         UiKit.PushAlpha(e1);
@@ -291,11 +299,14 @@ public sealed partial class MenuUI
         UiKit.Hair(x0, x1, gy, UiKit.Ink);
         UiKit.PopAlpha();
         // the main tiles: car, race length, (qualifying in a weekend), grid, weather, time of day; the rest sits behind "More options"
-        int[] mainT = champ ? TilesChampMain : mode == ModeWeekend ? TilesWeekendMain : TilesQuickMain, moreT = champ ? TilesChampMore : TilesQuickMore;
+        bool prac = mode == ModePractice;
+        int[] mainT = champ ? TilesChampMain : prac ? TilesPracticeMain : mode == ModeWeekend ? TilesWeekendMain : TilesQuickMain, moreT = champ ? TilesChampMore : prac ? TilesNone : TilesQuickMore;
         int tileN = mainT.Length + (setupMore ? moreT.Length : 0);
         float mw = UiKit.Width("More options", UiKit.Heavy, 11.5f) + U(8);
-        if (UiKit.Press(new Rect(x1 - Mathf.Max(mw, U(110)), cTop + U(14), Mathf.Max(mw, U(110)), U(30)), true, out float pm)) setupMore = !setupMore;
-        UiKit.Text(new Rect(x1 - Mathf.Max(mw, U(110)), cTop + U(14), Mathf.Max(mw, U(110)), U(30)), setupMore ? "Fewer options" : "More options", UiKit.Heavy, 11.5f, Color.Lerp(UiKit.Ink, UiKit.Red, pm), TextAnchor.MiddleRight);
+        if (prac) { if (!pg) RecordsPanel(map, cls, new Rect(x0, gy + 2 * th, W, Mathf.Max(U(46), bottom - gy - 2 * th)), UiKit.Enter(KeySetup, 4)); } // the circuit's lap records (MenuPractice.cs)
+        float pm = 0f;
+        if (!prac && UiKit.Press(new Rect(x1 - Mathf.Max(mw, U(110)), cTop + U(14), Mathf.Max(mw, U(110)), U(30)), true, out pm)) setupMore = !setupMore;
+        if (!prac) UiKit.Text(new Rect(x1 - Mathf.Max(mw, U(110)), cTop + U(14), Mathf.Max(mw, U(110)), U(30)), setupMore ? "Fewer options" : "More options", UiKit.Heavy, 11.5f, Color.Lerp(UiKit.Ink, UiKit.Red, pm), TextAnchor.MiddleRight);
         for (int i = 0; i < tileN; i++)
         {
             int t = i < mainT.Length ? mainT[i] : moreT[i - mainT.Length];
@@ -333,6 +344,7 @@ public sealed partial class MenuUI
                 case 5: { int n = SetupTile(r, "Race length", lapsText[lapsIdx], lapsIdx, LapCounts.Length, !pg, 4, ei); if (n != lapsIdx) { lapsIdx = n; PlayerPrefs.SetInt("laps", lapsIdx); } break; }
                 case 6: { int n = SetupTile(r, "Qualifying", qualiText[qualiIdx], qualiIdx, QualiMinutes.Length, !pg && mode != ModeQuick, 5, ei); if (n != qualiIdx) { qualiIdx = n; PlayerPrefs.SetInt("qualiLen", qualiIdx); } break; }
                 case 7: Weather.Index = SetupTile(r, "Weather", Weather.Names[Weather.Index], Weather.Index, Weather.Names.Length, true, 6, ei); break; // applied and saved at the start of the session
+                case 9: { bool g = PracticeGhost.On; int n = SetupTile(r, "Ghost car", g ? "Best lap" : "Off", g ? 1 : 0, 2, !pg, 9, ei); if ((n == 1) != g) PracticeGhost.On = n == 1; break; }
                 case 8:
                 {
                     // Night on street circuits only (elsewhere it shows and uses Evening); saved at once, used by the next build
@@ -350,11 +362,11 @@ public sealed partial class MenuUI
     Choice SetupActions(UiKit.Frame f, int map, int riv, Choice ch)
     {
         bool champ = mode == ModeChampionship, pg = map == playgroundIdx && !champ;
-        string prim = pg ? "Drive" : mode == ModeWeekend ? "Start weekend" : champ ? "Career hub" : "Start race";
+        string prim = pg ? "Drive" : mode == ModeWeekend ? "Start weekend" : champ ? "Career hub" : mode == ModePractice ? "Start practice" : "Start race";
         float pw = Mathf.Max(U(170), UiKit.BlackButtonWidth(prim));
         var pr = new Rect(f.x1 - pw, f.actY - U(25), pw, U(50));
         float lx = f.x0 + U(84) + U(24), ly = f.actY - U(22);
-        if (pg)
+        if (pg || mode == ModePractice)
         {
             if (UiKit.BlackButton(pr, prim)) BeginLoading(true);
         }

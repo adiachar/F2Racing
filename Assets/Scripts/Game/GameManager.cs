@@ -838,6 +838,7 @@ public partial class GameManager : MonoBehaviour
         }
         RcFrame(dt); // safety car model, flags, penalties, rival tyre changes (GameManagerRaceControl.cs)
         ProgressTick(dt); // safety rating events, clean laps, overtakes, race rules (GameManagerProgress.cs)
+        PracticeFrame(); // practice: lap records, the best lap's ghost (GameManagerPractice.cs)
         if (!Paused && raceLaps > 0 && !playground && PostRecord) Record(dt, rx, ry, rh, rd); // (PostRecord: the replay ends just past the line)
         UpdateSkids();
         LineFrame(); // the racing-line guide (RacingLineView.cs)
@@ -1367,6 +1368,7 @@ public partial class GameManager : MonoBehaviour
         menuOpen = false; ApplyScreenLock();
         ResetCar(); Save();
         SessionStarted(); // qualifying timing, team livery (Qualifying.cs)
+        PracticeBegin(); // practice: lap records and the best lap's ghost (GameManagerPractice.cs)
         acc = 0; ui.page = MenuUI.Page.None;
         StartTyresThenIntro(); // the starting-tyres card on the grid (TyrePit.cs), then the pre-race intro (PreRace.cs): the race clock and the lights wait for them
     }
