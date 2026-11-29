@@ -322,7 +322,7 @@ public class EngineAudio : MonoBehaviour
     // which side is loaded, the front skid / ABS, and a light phone pulse as the rear goes over the peak.
     double pkC = double.NaN, pkE = double.NaN, pkBa = 1.7;
     readonly float[] invUse = new float[65];   // usage of the peak force (i / 64) -> slip share below the peak
-    bool hapArmed = true; float hapWait;
+    bool hapArmed = true; float hapWait, hapFWait;
 
     void TyreCurve(CarConfig c)
     {
@@ -364,8 +364,17 @@ public class EngineAudio : MonoBehaviour
         tyrePan = Mathf.Clamp(Fin((float)car.ayF, 0) / 20f, -1, 1);
         // phone: a light tap as the rear passes its peak, then soft pulses while it stays over (Vibration setting)
         float xr = gripR;
-        if (paused || car.vx < 12 || asphR < 0.5f) { hapArmed = true; hapWait = 0; return; }
-        hapWait -= Time.deltaTime;
+        DriverFeel.FrontSlide = paused || car.vx < 12 || asphR < 0.5f || skidF > 0.5f ? 0 : gripF; // understeer judder (DriverFeel.cs)
+        if (paused || car.vx < 12 || asphR < 0.5f) { hapArmed = true; hapWait = 0; hapFWait = 0; return; }
+        hapWait -= Time.deltaTime; hapFWait -= Time.deltaTime;
+        // phone: understeer (Adi, Nov 29: "the front just slides, no vibration"): once the fronts are past their peak, a
+        // soft low judder every 0.16-0.09 s that grows with how far over they are (the rear's pulses below take priority)
+        float xf = DriverFeel.FrontSlide;
+        if (xf > 1.04f && xr < 1.0f && hapFWait <= 0)
+        {
+            float ef = Mathf.Clamp01((xf - 1.04f) / 0.5f);
+            hapFWait = 0.16f - 0.07f * ef; Haptics.Pulse(12 + (int)(ef * 10), 40 + (int)(ef * 60));
+        }
         if (xr < 0.93f) hapArmed = true;
         if (hapArmed && xr > 1.0f) { hapArmed = false; hapWait = 0.18f; Haptics.Pulse(14, 70); }
         else if (!hapArmed && xr > 1.12f && hapWait <= 0)

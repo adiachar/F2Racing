@@ -18,6 +18,10 @@ public class DriverFeel
 {
     // One knob for all camera motion: 0 = rigid camera, 1 = as tuned, 2 = double. A setting can write it later.
     public static float Intensity = 1f;
+    // the front axle's slip against its peak (EngineAudio sets it; 1 = at the peak, 0 = off the road / locked / paused):
+    // past the peak the scrubbing fronts judder the car (understeer), a light shake that grows with the slide
+    public static float FrontSlide;
+    const float UndersteerShake = 0.35f;                                        // shake level at 1.5x the peak slip
 
     // ---- amplitudes (cockpit; the halo cam and the chase camera use a share of them, see Step) ----
     const float PitchPerG = 0.30f, PitchBrakeMax = 1.6f, PitchPowerMax = 0.6f; // deg per g: 5 g braking = 1.5 deg nose-down
@@ -101,6 +105,7 @@ public class DriverFeel
         // ---- shake: kerbs and rough ground (car.vib), the floor on the road, and a fine buzz that grows with speed ----
         float vib = (float)car.vib; if (float.IsNaN(vib)) vib = 0;
         float shakeT = Mathf.Max(vib * Mathf.Min(1, speed / 20f), car.bottoming && speed > 15 ? BottomShake : 0);
+        shakeT = Mathf.Max(shakeT, UndersteerShake * Mathf.Clamp01((FrontSlide - 1.03f) / 0.47f));
         sShake.Step(shakeT, WShake, dt);
         float shake = sShake.x * shk, buzz = Mathf.Clamp01(speed / BuzzFullSpeed); buzz *= buzz * shk;
         // smooth pseudo-noise: a few sines at unrelated rates (no tables, no Perlin lookups)
