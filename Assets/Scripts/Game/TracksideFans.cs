@@ -31,11 +31,11 @@ public static class TracksideFans
         public readonly List<Vector3> foot = new List<Vector3>(); // their foot point (x, base y, z)
     }
     class Block { public readonly MB near = new MB(), far = new MB(); public int segs; }
-    class Fit { public Mesh mesh; public int[] start; public Vector3[] foot; public Color[] tint; }
+    class FitInfo { public Mesh mesh; public int[] start; public Vector3[] foot; public Color[] tint; }
 
     static readonly List<Block> blocks = new List<Block>();
     static Block cur;
-    static readonly List<Fit> fits = new List<Fit>();
+    static readonly List<FitInfo> fits = new List<FitInfo>();
     static readonly List<Renderer> rs = new List<Renderer>();
     static readonly List<LODGroup> groups = new List<LODGroup>();
     static Material mat;
@@ -304,7 +304,7 @@ public static class TracksideFans
         var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = mat;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
         rs.Add(r);
-        fits.Add(new Fit { mesh = mesh, start = b.start.ToArray(), foot = b.foot.ToArray(), tint = b.col.ToArray() });
+        fits.Add(new FitInfo { mesh = mesh, start = b.start.ToArray(), foot = b.foot.ToArray(), tint = b.col.ToArray() });
         return r;
     }
 
