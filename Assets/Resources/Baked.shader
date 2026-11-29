@@ -25,6 +25,9 @@
 //  plain    (no keyword) with _WinGlow 1: the town facades (EnvTex.Facade, alpha 0 = glass) get the same lit windows
 //           at dusk / night (_F2Night) as F2_ATLAS, a share of the bays by hash.
 //  F2_PEOPLE standing spectators behind the catch fences (Trackside.Spectators): cut out (clip), shimmer as F2_CROWD.
+//  F2_FANS  the 3D spectators behind the catch fences (TracksideFans.cs): no texture, the vertex colour is the light x
+//           the person's own colour. Idle movement in the vertex shader: uv2 = (phase, height share 0 feet .. 1 head,
+//           arm weight 0 shoulder .. 1 raised hand): a slow sway from the feet, breathing, raised arms pumping.
 //  F2_CROWD the trackside crowd (TracksideArt.Crowd): uv1.rgb = the seat block's colour, applied where the crowd
 //           texture's alpha is 1 (empty seats, seat backs); people keep their colours. The same per-person shimmer
 //           (32 people per tile across, 4 bands), sampled with the unshifted gradients so no mip seams show.
@@ -52,7 +55,7 @@ Shader "F2/Baked"
             #pragma fragment frag
             #pragma target 3.0
             #pragma multi_compile __ F2_GRADE_LOW // Low graphics level: cheap grade (Grade.cginc)
-            #pragma multi_compile_local __ F2_LAND F2_ATLAS F2_GLASS F2_CROWD F2_PEOPLE
+            #pragma multi_compile_local __ F2_LAND F2_ATLAS F2_GLASS F2_CROWD F2_PEOPLE F2_FANS
             #pragma multi_compile __ FOG_LINEAR // the game only uses linear fog (Sky.cs): 2 variants, not 4 (multi_compile_fog)
             #include "UnityCG.cginc"
             #include "Grade.cginc"
@@ -67,6 +70,9 @@ Shader "F2/Baked"
             #endif
             #if defined(F2_CROWD)
                 float4 uv1 : TEXCOORD1;
+            #endif
+            #if defined(F2_FANS)
+                float3 uv2 : TEXCOORD2;
             #endif
             #if defined(F2_GLASS) || defined(F2_ATLAS)
                 float3 normal : NORMAL;
@@ -142,8 +148,21 @@ Shader "F2/Baked"
             v2f vert (appdata v)
             {
                 v2f o;
+            #if defined(F2_FANS)
+                {
+                    // (float maths; per person: the phase picks the sway direction and the tempo)
+                    float ph = v.uv2.x, hh = v.uv2.y;
+                    float t = _Time.y * (0.9 + 0.8 * ph) + ph * 37.0;
+                    float2 sd = float2(sin(ph * 6.2832), cos(ph * 6.2832));
+                    v.vertex.xz += sd * (sin(t * 0.8) * 0.035 * hh * hh);
+                    v.vertex.y += hh * sin(t * 1.9) * 0.006 + v.uv2.z * max(0.0, sin(t * 2.4)) * 0.09;
+                }
+                o.pos = UnityObjectToClipPos(v.vertex);
+                o.uv = float2(0.0, 0.0); // (no uv0 on these meshes)
+            #else
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = TRANSFORM_TEX(v.uv, _MainTex);
+            #endif
             #if defined(F2_ATLAS)
                 o.cell = v.uv2; o.tint = v.uv3;
                 o.view = _WorldSpaceCameraPos - mul(unity_ObjectToWorld, v.vertex).xyz;
@@ -213,6 +232,8 @@ Shader "F2/Baked"
                 float2 off = Shimmer(floor(cuv), float2(1.0 / 512.0, 1.0 / 128.0));
                 fixed4 c = tex2Dgrad(_MainTex, i.uv + off, ddx(i.uv), ddy(i.uv));
                 c.rgb *= lerp(half3(1, 1, 1), i.seat, c.a);
+            #elif defined(F2_FANS)
+                fixed4 c = fixed4(1, 1, 1, 1); // the colour is all in the vertex (no texture read)
             #else
                 fixed4 c = tex2D(_MainTex, i.uv);
             #endif
@@ -229,7 +250,7 @@ Shader "F2/Baked"
                 c.rgb = Mirror(c.rgb, gmA * 0.85, i.view, (float3)i.n); // (Low: the painted sky in the texture only)
             #endif
                 c.rgb += Lit(floor(i.uv) + i.cell.x * 31.0, gmA);
-            #elif !defined(F2_LAND) && !defined(F2_CROWD)
+            #elif !defined(F2_LAND) && !defined(F2_CROWD) && !defined(F2_FANS)
                 // town facades at dusk / night: a share of the windows glows warm (uv0 counts bays, so floor(uv) is one
                 // window). A uniform branch: by day and on every other plain material it costs one compare. The glass
                 // mask stays soft, so a far mip glows by its glass share instead of switching off

@@ -477,6 +477,7 @@ public static class Trackside
         bool decals = !low && Resources.Load<Material>("Shadow") != null; decalsOn = decals;
         var grid = new Grid(t, 25f); var big = new Grid(t, 60f);
         atlasL = new Layer(); crowdL = new Layer(); fenceL = new Layer(); grimeL = new Layer(); postL = new Layer(); peopleL = new Layer();
+        TracksideFans.Begin(high); // 3D fans behind the fences (TracksideFans.cs)
         chunkPts = Mathf.Max(20, Mathf.RoundToInt(250f / ds)); postPts = Mathf.Max(8, Mathf.RoundToInt(40f / ds));
         tint = Color.white; aoOn = true;
         SetChunk(0);
@@ -1431,7 +1432,8 @@ public static class Trackside
                         float len = (b - a).magnitude;
                         if (len < 2f || len > 3f * segN * ds) continue;
                         if (!Free(a, o0 - 2f) || !Free(b, o1 - 2f) || !Free(mid, (o0 + o1) * 0.5f - 2f)) continue;
-                        Standing(a, b, row * 0.3f, 1.7f, (D0 + D1).normalized, Rand(i0, 95 + row) < 0.45f ? 1 : 0, 8800 + i0 * 3 + row);
+                        // 3D people (TracksideFans), one row per call: this loop makes the two rows itself
+                        TracksideFans.Segment(a, b, row * 0.3f, (D0 + D1).normalized, (Tan(p0) + Tan(p1)).normalized, Rand(i0, 95 + row) < 0.45f ? 1 : 0, 8800 + i0 * 3 + row, 1);
                         spFeet.Add(new Vector4(mid.x, mid.z, b.x - a.x, b.z - a.z));
                         if (row == 0) front = true;
                         cards++;
@@ -1443,6 +1445,7 @@ public static class Trackside
                     var dir = new Vector3(fp.z, 0f, fp.w);
                     AddFoot(new Vector3(fp.x, 0f, fp.y), dir, dir.magnitude * 0.5f, 1.2f);
                 }
+                TracksideFans.EndGroup();
                 if (cards > 0) { spAt.Add(apex); spots++; }
             }
         }
@@ -1453,7 +1456,7 @@ public static class Trackside
         // 20-70 m long, every 120-300 m round the lap, both sides. Real people (cut-out cards, one material, one draw per
         // chunk that has them, Baked F2_PEOPLE), footprints keep the woods and the town's buildings off them.
         // High: up to 26 groups; Medium: 14; Low: none. A street circuit (Monaco) keeps its balconies instead.
-        if (!low && !street && EnvTex.PhotoTex("crowd_standing") != null)
+        if (!low && !street)
         {
             int maxG = high ? 26 : 14, groups = 0, segN = Mathf.Max(1, Mathf.RoundToInt(6f / ds));
             int nFence = 0, nLen = 0, nFree = 0, nOk = 0; var gAt = new System.Text.StringBuilder(); // load-time log only
@@ -1489,7 +1492,8 @@ public static class Trackside
                         nOk++;
                         int band = Rand(i0, 144) < 0.3f + 0.3f * hot ? 1 : 0;
                         // a stretch faces the track: a is at the viewer's left when looking out from the track
-                        SpectatorsSaw(a, b, (D0 + D1).normalized, (Tan(p0) + Tan(p1)).normalized, band, 9900 + i0);
+                        // 3D people built by code (TracksideFans.cs; were the cut-out cards of SpectatorsSaw)
+                        TracksideFans.Segment(a, b, 0f, (D0 + D1).normalized, (Tan(p0) + Tan(p1)).normalized, band, 9900 + i0);
                         gFeet.Add(new Vector4(mid.x, mid.z, b.x - a.x, b.z - a.z));
                         placed++;
                     }
@@ -1498,6 +1502,7 @@ public static class Trackside
                         var dir = new Vector3(fp.z, 0f, fp.w);
                         AddFoot(new Vector3(fp.x, 0f, fp.y), dir, dir.magnitude * 0.5f, 1.4f);
                     }
+                    TracksideFans.EndGroup();
                 }
                 if (placed > 0) { groups++; gAt.Append(' ').Append(Mathf.RoundToInt(sAt)); nextAt = i + gN + Mathf.RoundToInt((120f + 180f * Rand(i, 145)) / ds); }
                 else nextAt = i + Mathf.RoundToInt(40f / ds);
@@ -2233,6 +2238,7 @@ public static class Trackside
             peopleRs.Clear();
             Emit(parent, "Spectators", peopleL, peopleMat, peopleRs);
         }
+        TracksideFans.Emit(Late.transform); // (under Late: lit by the bake, kept out of its shadow map, draped)
         Emit(parent, "Posts", postL, atlasMat, postRs); // thin posts: hidden beyond ~85 m (TracksideLod)
         if (fences)
         {
@@ -2279,6 +2285,7 @@ public static class Trackside
     // land(x, z) = the land mesh's height, NaN where unknown (then the card stays at H).
     public static void FitFans(System.Func<float, float, float> land)
     {
+        TracksideFans.Fit(land);
         int moved = 0; float most = 0f;
         foreach (var r in peopleRs)
         {
@@ -2347,6 +2354,7 @@ public static class Trackside
         }
         Debug.Log("Trackside fans: " + lifted + " vertices lifted out of the bake's shade");
         peopleMat = null; peopleRs.Clear();
+        TracksideFans.AfterBake(); // 3D fans: light floor x their colours, idle movement, LOD distances
         // glass reflections (Baked.shader F2_GLASS) once the atlas material is on the baked shader; TracksideLod switches them
         TracksideLod.Glass = glassMat != null && glassMat.shader != null && glassMat.shader.name == "F2/Baked" && WorldBuilder.Gfx >= 2 ? glassMat : null;
         if ((optional.Count > 0 || postRs.Count > 0) && root != null) TracksideLod.Attach(root, optional.ToArray(), postRs.ToArray());
