@@ -246,7 +246,10 @@ public partial class GameManager
         double vt = double.MaxValue;
         for (int k = 0; k <= ahead; k++) vt = System.Math.Min(vt, line.speed[(idx + k) % track.N]);
         vt *= brakeAssist == 1 ? 1.10 : 1.02;
-        return Mathf.Clamp01((float)((v - vt) / 4.0)) * (brakeAssist == 1 ? 0.7f : 1f);
+        float b = Mathf.Clamp01((float)((v - vt) / 4.0)) * (brakeAssist == 1 ? 0.7f : 1f);
+        // ABS off: the fronts lock from about 40-50% pedal at 36% downforce (PhysicsCheck), and locked fronts cannot steer,
+        // so the assist never brakes harder than 35% (Adi, Nov 29: with ABS off the car skidded straight on)
+        return car.cfg.abs ? b : Mathf.Min(b, 0.35f);
     }
 
     // ---------------------------------------------------------------- the settings screen
