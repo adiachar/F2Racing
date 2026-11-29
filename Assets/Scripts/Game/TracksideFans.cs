@@ -374,7 +374,11 @@ public static class TracksideFans
             for (int l = 0; l < ViewLat.Length; l++)
             {
                 Vector3 e = c + nrm * (ViewLat[l] * 5f);
-                e.y = WorldBuilder.H(e.x, e.z) + 1.2f; // between the cockpit (~0.9 m) and the chase camera (~1.8 m)
+                // the road's height there: the roof map's top (the road surface itself; on a real-world map the land
+                // and road are not at the height field), unless something high is over the road (a gantry, a bridge)
+                float hf = WorldBuilder.H(e.x, e.z), rt = LightBake.RoofAt(e.x, e.z);
+                float road = rt > hf - 30f && rt < Mathf.Max(hf, ground) + 4f ? rt : hf;
+                e.y = road + 1.2f; // between the cockpit (~0.9 m) and the chase camera (~1.8 m)
                 if (Clear(e, foot + Vector3.up * 1.35f) || Clear(e, foot + Vector3.up * 1.65f)) return true;
             }
         }
