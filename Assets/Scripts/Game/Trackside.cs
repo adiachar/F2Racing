@@ -390,31 +390,35 @@ public static class Trackside
         double L = System.Math.Abs(Lane.BaseLat(u));
         return L - PitLane.RoadIn < o + 0.7 && L + PitLane.RoadOut > o - 0.2;
     }
-    // entry and exit roads: pit asphalt from the track's edge (kerb) out to the fast lane along the ramps, a white line
-    // on the inner edge; footprints keep the scenery off them
+    // entry and exit roads: pit asphalt from the track's own edge (no grass strip between: the road leaves and joins the
+    // track as one surface; PitRoad.Edges, the same shape the tyres drive on) out to the fast lane along the ramps, its
+    // mouth widening out of the track over PitRoad.Taper m before the entry / narrowing back after the exit; a white line
+    // on the inner edge once it has left the track; footprints keep the scenery off them. Laid just above the turf strip
+    // behind the kerb (0.035) and the kerbs.
     static void PitRoads(Track t, PitLane lane, float edge)
     {
-        float ds = (float)t.ds, step = 3f;
+        float step = 3f, hR = 0.05f, hL = 0.06f;
         for (int part = 0; part < 2; part++)
         {
-            double u0 = part == 0 ? lane.sEntry : lane.sB, u1 = part == 0 ? lane.sA : lane.sExit;
+            double u0 = part == 0 ? lane.sEntry - PitRoad.Taper : lane.sB, u1 = part == 0 ? lane.sA : lane.sExit + PitRoad.Taper;
             int n = Mathf.Max(1, Mathf.CeilToInt((float)(u1 - u0) / step));
             for (int k = 0; k < n; k++)
             {
                 double ua = u0 + (u1 - u0) * k / n, ub = u0 + (u1 - u0) * (k + 1) / n;
-                float La = Mathf.Abs((float)lane.BaseLat(ua)), Lb = Mathf.Abs((float)lane.BaseLat(ub));
-                float ia = Mathf.Max(La - (float)PitLane.RoadIn, edge), ib = Mathf.Max(Lb - (float)PitLane.RoadIn, edge);
-                float oa = La + (float)PitLane.RoadOut, ob = Lb + (float)PitLane.RoadOut;
-                if (oa - ia < 0.6f && ob - ib < 0.6f) continue;
-                oa = Mathf.Max(oa, ia + 0.1f); ob = Mathf.Max(ob, ib + 0.1f);
+                bool okA = PitRoad.Edges(lane, ua, out double dia, out double doa), okB = PitRoad.Edges(lane, ub, out double dib, out double dob);
+                if (!okA && !okB) continue;
+                float ia = (float)dia, ib = (float)dib, oa = Mathf.Max((float)doa, ia), ob = Mathf.Max((float)dob, ib);
+                if (!okA) { ia = ib; oa = ib; } if (!okB) { ib = ia; ob = ia; }
                 int a = lane.TrackIdx(ua), b = lane.TrackIdx(ub);
                 SetChunk(a);
                 var pa = t.pts[a]; var pb = t.pts[b];
                 Vector3 ca = P(pa), cb = P(pb), Da = Nrm(pa) * lane.side, Db = Nrm(pb) * lane.side, up = Vector3.up;
                 // positions along the track inside the point spacing (the ramps are sampled finer than the track)
                 ca += Tan(pa) * (float)(ua - PitLane.RelS(t, a)); cb += Tan(pb) * (float)(ub - PitLane.RelS(t, b));
-                Quad(A, ca + Da * ia + up * 0.03f, cb + Db * ib + up * 0.03f, cb + Db * ob + up * 0.03f, ca + Da * oa + up * 0.03f, up, TracksideArt.Sw(TracksideArt.PitAsphalt));
-                Quad(A, ca + Da * ia + up * 0.04f, cb + Db * ib + up * 0.04f, cb + Db * (ib + 0.15f) + up * 0.04f, ca + Da * (ia + 0.15f) + up * 0.04f, up, TracksideArt.Sw(TracksideArt.LineWhite));
+                Quad(A, ca + Da * ia + up * hR, cb + Db * ib + up * hR, cb + Db * ob + up * hR, ca + Da * oa + up * hR, up, TracksideArt.Sw(TracksideArt.PitAsphalt));
+                float ha = (float)t.HalfWidth(a), hb = (float)t.HalfWidth(b);
+                if (ia > ha + 0.25f && ib > hb + 0.25f)
+                    Quad(A, ca + Da * ia + up * hL, cb + Db * ib + up * hL, cb + Db * (ib + 0.15f) + up * hL, ca + Da * (ia + 0.15f) + up * hL, up, TracksideArt.Sw(TracksideArt.LineWhite));
                 if (k % 4 == 0) AddFoot((ca + cb) * 0.5f + (Da + Db) * 0.25f * (ia + oa), Tan(pa), step * 2f + 1f, (oa - ia) * 0.5f + 0.5f);
             }
         }

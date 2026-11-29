@@ -954,19 +954,12 @@ public partial class GameManager
     }
 
     // ---------------------------------------------------------------- the player's pit-lane drive
-    // (physics step, on track) BOX armed and the car passing the pit entry: the pit lane takes over
+    // (physics step, on track) the player drives the entry road himself; near the limiter line the pit lane takes over
+    // (PitRoad.cs: entering the road is a stop, BOX armed or not)
     void PlayerPitEntry()
     {
-        if (!boxArmed || !PitLaneOn || idx < 0 || prevIdx < 0) return;
-        if (pLap >= raceLaps) { boxArmed = false; return; } // the last lap: no stop
-        if (pLap < 1 || raceTime < Countdown) return;
-        var lane = Lane;
-        double u0 = PitLane.RelS(track, prevIdx), u1 = PitLane.RelS(track, idx);
-        if (!(u0 < lane.sEntry && u1 >= lane.sEntry && u1 - u0 < 30) || car.reverse || car.vx < 3) return;
-        boxArmed = false;
-        pRun = new PitRun(lane, pitCrew != null ? pitCrew.PlayerBay : -1, playerPitKey, u1, System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy), playerLat,
-                          car.damage.WingsDamaged ? AiDriver.WingChange : 0);
-        PitHudEnter();
+        if (boxArmed && PitLaneOn && pLap >= raceLaps) { boxArmed = false; return; } // the last lap: no stop
+        PitRoadTakeOver();
     }
 
     // (physics step, in the lane) the car follows the lane: the player's pedals do nothing, the limiter holds 80 km/h
@@ -976,6 +969,7 @@ public partial class GameManager
         r.Step(H); r.ApplyTo(car);
         prevIdx = idx < 0 ? r.idx : idx; idx = r.idx; playerLat = r.lateral; surface = 0;
         if (r.TakeService()) PitStop(false); // the new wheels are on: tyres, repairs (GameManager.PitStop)
+        if (PitRoadHandBack(r)) { pRun = null; PitHudExit(); return; } // past the exit limiter line: he drives the exit road (PitRoad.cs)
         if (r.Done)
         {
             r.HandBack(car); pRun = null;   // back on the track at pit-lane speed, the player drives again

@@ -1066,6 +1066,12 @@ public partial class GameManager
     void PitHudExit() => Banner("PIT EXIT", "BACK ON TRACK  ·  " + Weather.TyreName(carSet).ToUpperInvariant(), HudGreen);
     void DrawPitLimiter()
     {
+        if (pitRoad && pRun == null) // driving the pit entry / exit road himself (PitRoad.cs)
+        {
+            float w0 = S(118), h0 = S(18), x0 = Mathf.Round(Screen.width * 0.5f - w0 * 0.5f), y0 = hudT + S(78);
+            Chip(new Rect(x0, y0, w0, h0), pitRoadPart == 0 ? "PIT ENTRY" : "PIT EXIT", HudPanel, HudYellow);
+            return;
+        }
         if (pRun == null || pRun.frozen) return;
         bool lim = pRun.InLimiter || pRun.phase >= 1;
         string t = pRun.phase == 1 ? "IN THE BOX" : lim ? "PIT LIMITER  80" : "PIT ENTRY";

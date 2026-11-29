@@ -248,7 +248,7 @@ public partial class GameManager : MonoBehaviour
             var p = track.pts[track.N - 30]; // practice: alone, on the centre of the straight
             car.x = p.x; car.y = p.y; car.heading = System.Math.Atan2(p.ty, p.tx);
         }
-        raceTime = 0; pLap = 0; aiTick = 0; boxArmed = false; pitLoss = 0; pitStops = 0;
+        raceTime = 0; pLap = 0; aiTick = 0; boxArmed = false; pitRoad = pitRoadAuto = false; pitLoss = 0; pitStops = 0;
         if (raceLaps > 0) { bestLap = lastLap = null; lapNo = 1; } // a race keeps its own lap records
         idx = prevIdx = -1; lineIdx = -1; lineT = double.NaN; lastValid = true; lapStart = null; cut = false; offTime = wrongTime = 0; t100 = null; launchT = -1; topSpeed = 0;
         Flash(MapNames[mapIdx]);
@@ -386,6 +386,7 @@ public partial class GameManager : MonoBehaviour
     void Recover()
     {
         if (pRun != null) return; // in the pit lane
+        pitRoad = false; pitRoadAuto = false;
         var p = track.pts[(idx + 4) % track.N];
         double keep = System.Math.Max(System.Math.Min(System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy), 40), 22);
         var cfg = car.cfg; int gear = 1;
@@ -763,13 +764,13 @@ public partial class GameManager : MonoBehaviour
                 car.Step(PostInput(PsInput(StartInput(input))), H); // the start: revs only on the grid, launch clutch after lights out; PsInput: serving a live penalty (PenaltyServe.cs); PostInput: the cool-down lap's autopilot (PostRace.cs)
                 StartAfterStep();
                 double preVx = car.vx, preVy = car.vy; // Wall does not turn the car, so the body-frame change is the real one
-                if (!playground && idx >= 0 && Traffic.Wall(car, track.pts[idx], playerLat, wallAt))
+                if (!playground && idx >= 0 && PitRoadWall()) // the track's barriers, or the pit road's own on it (PitRoad.cs)
                 {
                     if (hitT <= 0) Flash("Barrier!"); hitT = 1.5f;
                     double dvx = car.vx - preVx, dvy = car.vy - preVy;
                     wallDv = System.Math.Max(wallDv, System.Math.Sqrt(dvx * dvx + dvy * dvy));
                 }
-                PlayerPitEntry(); // BOX armed and passing the pit entry: into the pit lane
+                PlayerPitEntry(); // on the pit entry road near the limiter line: into the pit lane (PitRoad.cs)
             }
             if (rivals.Count > 0) StepRivals();
             raceTime += H;
@@ -888,6 +889,7 @@ public partial class GameManager : MonoBehaviour
             prevIdx = idx < 0 ? n.idx : idx; idx = n.idx; playerLat = n.lateral;
             double lat = System.Math.Abs(n.lateral), hw = track.width / 2;
             WheelContact.Update(track, line, car, idx, n.lateral, rubber, marbles);
+            PitRoadSurface(); // the pit entry / exit road is asphalt too (PitRoad.cs)
             Weather.Apply(track, line, car, idx, n.lateral, carSet); // wet grip, after the surface grip (game side only)
             // 0 = all on the track, 1 = a tyre on a kerb, 2 = a tyre off the circuit
             int onTrack = 0, onKerb = 0;

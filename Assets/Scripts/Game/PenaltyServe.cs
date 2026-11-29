@@ -138,7 +138,7 @@ public partial class GameManager
         bool live = PsOn && !ui.Showing && !replaying && track != null && idx >= 0;
         if (!live) { psServing = false; psAuto = 0; if (psGhost || psVis > 0f) { psGhost = psFading = false; psVis = 0f; } PsLook(); return; }
         // serving waits: safety car / VSC, the pit lane, the last 200 m of the race, before the start
-        bool hold = raceCtl.Neutral || pRun != null || raceTime < Countdown + 1
+        bool hold = raceCtl.Neutral || pRun != null || pitRoad || raceTime < Countdown + 1
             || (pLap >= raceLaps && (track.N - idx) * track.ds < HoldLastM);
         psServing = psOwed > 0 && !hold;
         if (psServing && line != null)
