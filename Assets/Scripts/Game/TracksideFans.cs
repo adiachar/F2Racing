@@ -326,6 +326,7 @@ public static class TracksideFans
                 float gH = WorldBuilder.H(ft.x, ft.z), g = land != null ? land(ft.x, ft.z) : float.NaN;
                 float ground = float.IsNaN(g) ? gH : Mathf.Clamp(Mathf.Max(g, gH) - 0.03f, gH - 2f, gH + 10f);
                 for (int i = s; i < e; i++) v[i].y += ground - WorldBuilder.H(v[i].x, v[i].z);
+                f.foot[p].y = ground;
                 most = Mathf.Max(most, Mathf.Abs(ground - gH)); moved++;
             }
             f.mesh.vertices = v; f.mesh.RecalculateNormals(); f.mesh.RecalculateBounds();
@@ -350,9 +351,9 @@ public static class TracksideFans
             int n = f.start.Length; var keep = new bool[n];
             for (int p = 0; p < n; p++)
             {
-                keep[p] = Visible(t, N, ds, f.foot[p], f.idx[p]);
-                if (!keep[p] && diag++ % 150 == 0) // (load-time diagnostics: a sample of the blocked lines)
-                    Debug.Log("Trackside fans 3D: hidden at " + f.foot[p].ToString("0.0") + " H " + WorldBuilder.H(f.foot[p].x, f.foot[p].z).ToString("0.0") + ": last block " + lastBlock.x.ToString("0.0") + " m before them, top " + lastBlock.y.ToString("0.00") + ", line " + lastBlock.z.ToString("0.00") + ", eye " + lastBlock.w.ToString("0.00"));
+                // (built at y 0 and draped later: without Fit the feet are at the height field)
+                var ft = f.foot[p]; if (ft.y < WorldBuilder.H(ft.x, ft.z) - 0.5f) { ft.y = WorldBuilder.H(ft.x, ft.z); f.foot[p] = ft; }
+                keep[p] = Visible(t, N, ds, ft, f.idx[p]);
                 if (keep[p]) kept++; else gone++;
             }
             Strip(f, keep); Strip(f.far, keep);
@@ -389,7 +390,6 @@ public static class TracksideFans
 
     // does the line a -> b clear the roof map? (the first 3 m and the last 0.8 m are left out: the road at the eye, the
     // person's own cell)
-    static Vector4 lastBlock; static int diag;
     static bool Clear(Vector3 a, Vector3 b)
     {
         Vector3 d = b - a; float len = new Vector2(d.x, d.z).magnitude;
@@ -404,7 +404,7 @@ public static class TracksideFans
             // it is a thin thing the map can't tell from a wall (the catch fence's posts and masts: one cell each, seen
             // past) or a tree crown over open ground (the map fills crowns down to the ground): not counted
             float r = LightBake.RoofAt(p.x, p.z);
-            if (r > p.y + 0.05f && r < p.y + 1.6f) { lastBlock = new Vector4(len - along, r, p.y, a.y); return false; }
+            if (r > p.y + 0.05f && r < p.y + 1.6f) return false;
         }
         return true;
     }
