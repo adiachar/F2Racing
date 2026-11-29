@@ -460,6 +460,14 @@ public static class TracksideFans
             var lods = lg.GetLODs();
             if (lods.Length == 2) { lods[0].screenRelativeTransitionHeight = t0; lods[1].screenRelativeTransitionHeight = t1; lg.SetLODs(lods); }
         }
+        // (load-time diagnostics: one line)
+        if (groups.Count > 0 && groups[0] != null && fits.Count > 0)
+        {
+            var l0 = groups[0].GetLODs(); var v0 = fits[0].mesh.vertices; var c0 = fits[0].mesh.colors;
+            Debug.Log("Trackside fans 3D: baked " + baked + " shader " + (mat != null && mat.shader != null ? mat.shader.name : "-") + ", first block size " + groups[0].size.ToString("0.0")
+                      + " lod " + (l0.Length > 1 ? l0[0].screenRelativeTransitionHeight.ToString("0.000") + "/" + l0[1].screenRelativeTransitionHeight.ToString("0.000") : "?")
+                      + ", v0 " + (v0.Length > 0 ? v0[0].ToString() : "-") + " col0 " + (c0.Length > 0 ? c0[0].ToString() : "-") + ", enabled " + (rs.Count > 0 && rs[0] != null && rs[0].enabled) + ", bounds " + (rs.Count > 0 && rs[0] != null ? rs[0].bounds.ToString() : "-"));
+        }
         fits.Clear(); rs.Clear(); groups.Clear(); mat = null;
     }
 }
