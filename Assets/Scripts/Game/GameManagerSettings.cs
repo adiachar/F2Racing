@@ -181,6 +181,7 @@ public partial class GameManager
         float tg = handTest ? gripPct : 100f, tr = handTest ? rearGripPct : 100f, td = handTest ? downPct : 100f;
         c.mu = b.mu * tg * 0.01; c.rearGrip = b.rearGrip * tr * 0.01;
         c.clA = b.clA * td * 0.01 * AeroPct * 0.01; c.clAX = b.clAX * td * 0.01 * AeroPct * 0.01; // x Settings > Downforce (all cars)
+        Launch(c);
     }
     // ---- Settings > Downforce: every car's aero (clA, clAX) x AeroPct; pref "aeroPct" (Adi, Nov 25: 60 % by default)
     internal static readonly string[] AeroNames = { "36%", "70%", "80%", "Real 100%" };
@@ -192,7 +193,16 @@ public partial class GameManager
         set { }
     }
     int AeroPct => AeroVals[AeroIdx];
-    void ScaleAero(CarConfig c) { double k = AeroPct * 0.01; c.clA *= k; c.clAX *= k; }
+    void ScaleAero(CarConfig c) { double k = AeroPct * 0.01; c.clA *= k; c.clAX *= k; Launch(c); }
+    // pulling away (Adi, Nov 29: full throttle from a stop was slow, then surged after ~2 s): the launch clutch now holds
+    // 6500 rpm (was 4800, inside the turbo hole) until 72 km/h (was 47), and the MGU-K, still let in at 50 km/h (FIA),
+    // ramps in over 0.4 s (was 1.2 s squared). PhysicsCheck, TC High, 36 % downforce: a steady ~1.3 g with no sag at
+    // 40-60 km/h; 0-100 km/h 2.1 s (was 2.75). Config only, every car (player, rivals, line) the same; flying laps unchanged.
+    static void Launch(CarConfig c)
+    {
+        if (c.clutchBite > 0) { c.clutchBite = 6500; c.clutchEngage = 20; }
+        c.ersStartRamp = 0.4;
+    }
     void SetupChanged() { if (car != null) ApplySetup(car.cfg); } // takes effect at once, also in a race
 
     void ApplyAudio()

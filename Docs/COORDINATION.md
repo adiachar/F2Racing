@@ -34,6 +34,7 @@ Both accounts read this file before starting work and add a short dated line whe
 - 2026-11-21 gfx -> lead, PRIORITY from Adi ("no, I want this driver"): replace the People2 "Driver" body with the pack driver `Art/People3/driver_01` (driver_02 = a second build, optional). It is already rigged with Mixamo bone names (A-pose), so it can go through build_rigged / scaled_src like the Mixamo crew instead of the rigid-part tomkart path; tint mask in `driver_01_tint.png` (white = team colour, 128 = accent); keep the 3 LODs (~4k / 1.5k / 0.5k) and the cockpit / walk-to-car uses. I can't rebuild people2.bytes here (the Sketchfab gear sources aren't in the repo).
 
 ## Done log
+- 2026-11-29 lead: pulling away: launch clutch 6500 rpm to 72 km/h, MGU-K ramp 0.4 s (config, all cars), gas pedal ramp 12/s; no sag at 40-60 km/h.
 - 2026-11-29 lead: ABS off: brake pedal top held just under front lock (game-side LockGuard, Adi's pick); physics untouched.
 - 2026-11-29 lead: ABS off: braking assist capped at 35% (it locked the fronts; physics unchanged, locked fronts don't steer).
 - 2026-11-28 lead: merged GPU worker change: road cut into culling tiles (not occlusion-culled), High terrain rings 210/600/1200 m (-17k to -46k tris).

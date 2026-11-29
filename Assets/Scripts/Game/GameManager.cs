@@ -458,7 +458,7 @@ public partial class GameManager : MonoBehaviour
         if (autoBrake > brkT) brkT = autoBrake;
         if (autoBrake > 0.05f) gasT = 0;
         // pedals ramp like a real foot
-        pedalGas = gasT > pedalGas ? Mathf.Min(gasT, pedalGas + 6 * dt) : Mathf.Max(gasT, pedalGas - 10 * dt);
+        pedalGas = gasT > pedalGas ? Mathf.Min(gasT, pedalGas + 12 * dt) : Mathf.Max(gasT, pedalGas - 10 * dt);
         pedalBrake = brkT > pedalBrake ? Mathf.Min(brkT, pedalBrake + 8 * dt) : Mathf.Max(brkT, pedalBrake - 12 * dt);
         float steer = steerHeld ? dragSteer : kSteer;
         steerFromTilt = tilt && !steerHeld && kSteer == 0;
