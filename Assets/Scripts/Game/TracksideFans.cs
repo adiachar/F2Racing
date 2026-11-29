@@ -393,10 +393,11 @@ public static class TracksideFans
             float s = k / (float)n, along = s * len;
             if (along < 3f || along > len - 0.8f) continue;
             Vector3 p = a + d * s;
-            // blocked by something whose top is just above the line (barriers, boards, hedges, banks, walls); a top far
-            // above it is a tree crown over open ground (the roof map fills crowns down to the ground) or a roof: seen under
+            // blocked by something whose top is just above the line (barriers, ad boards, hedges, banks); a top well above
+            // it is a thin thing the map can't tell from a wall (the catch fence's posts and masts: one cell each, seen
+            // past) or a tree crown over open ground (the map fills crowns down to the ground): not counted
             float r = LightBake.RoofAt(p.x, p.z);
-            if (r > p.y + 0.05f && r < p.y + 3.5f) return false;
+            if (r > p.y + 0.05f && r < p.y + 1.6f) return false;
         }
         return true;
     }
