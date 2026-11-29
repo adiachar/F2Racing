@@ -56,7 +56,7 @@ public sealed partial class MenuUI
             UiKit.Text(new Rect(x, top + U(12), sw - U(4), U(20)), prSecStr[i], UiKit.Heavy, UiKit.Fit(prSecStr[i], UiKit.Heavy, 14f, sw - U(4), 9f), UiKit.Ink);
             if (prTopStr[i].Length > 0) UiKit.Text(new Rect(x, top + U(31), sw - U(4), U(12)), prTopStr[i], UiKit.Body, UiKit.Fit(prTopStr[i], UiKit.Body, 9f, sw - U(4), 6.5f), UiKit.InkSub);
         }
-        UiKit.Text(new Rect(sx, top + U(43), w2 - gap, U(12)), prIdealStr, UiKit.Medium, UiKit.Fit(prIdealStr, UiKit.Medium, 9f, w2 - gap, 6.5f), UiKit.Ink);
+        UiKit.Text(new Rect(sx, top + U(41), w2 - gap, U(12)), prIdealStr, UiKit.Medium, UiKit.Fit(prIdealStr, UiKit.Medium, 9f, w2 - gap, 6.5f), UiKit.Ink);
 
         // the last laps, newest first
         float lx = r.x + w1 + w2;
