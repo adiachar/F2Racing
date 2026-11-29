@@ -599,7 +599,7 @@ public partial class GameManager
             // alone on track: the lap counter is the big number
             TF(new Rect(x, y + S(5), S(40), S(9)), "LAP", UiKit.Semi, 6f, HudFaint);
             TF(new Rect(x, y + S(11), S(80), S(21)), race ? lapFrac.Frac(Mathf.Clamp(pLap, 1, raceLaps), raceLaps) : HudNum.Int(lapNo), UiKit.Black, 18f, Color.white);
-            TF(new Rect(x, y + S(5), iw, S(9)), race ? "RACE" : "PRACTICE", UiKit.Semi, 6f, HudFaint, TextAnchor.MiddleRight);
+            TF(new Rect(x, y + S(5), iw, S(9)), race ? "RACE" : prOn && prRecText != null ? prRecText : "PRACTICE", UiKit.Semi, 6f, HudFaint, TextAnchor.MiddleRight); // practice: the circuit record (GameManagerPractice.cs)
         }
         UiKit.Rect(new Rect(x, y + S(33), iw, Mathf.Max(1f, S(0.5f))), Hair);
 

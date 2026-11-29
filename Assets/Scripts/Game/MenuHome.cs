@@ -19,6 +19,7 @@ public sealed partial class MenuUI
     const string KeyHome = "home";
 
     int homeKey = int.MinValue; string homeNext, homeName, homeSub, homeRace = "Race"; bool homeSeasonTried;
+    static readonly int[] HomeLinkOrder = { ModeChampionship, ModePractice, ModeWeekend, ModeQuick }; // the two home links: the first two that are not the current mode
     readonly int[] homeLinks = new int[2]; readonly string[] homeLinkSub = new string[2];
 
     // the home page's strings: rebuilt when the mode, circuit, race length, season or profile changes
@@ -33,7 +34,7 @@ public sealed partial class MenuUI
         homeKey = key;
 
         homeNext = "Next  ·  " + (mode == ModeChampionship ? "Career" : ModeNames[mode]);
-        homeRace = mode == ModeChampionship ? (Season.Active ? "Continue career" : "Start career") : "Race";
+        homeRace = mode == ModeChampionship ? (Season.Active ? "Continue career" : "Start career") : mode == ModePractice ? "Practice" : "Race";
         bool running = Season.Active && !Season.Over;
         if (mode == ModeChampionship)
         {
@@ -48,17 +49,17 @@ public sealed partial class MenuUI
         {
             var c = cards[Mathf.Clamp(map, 0, cards.Length - 1)];
             homeName = c.name;
-            homeSub = (c.length != "—" ? c.length + "  ·  " : "") + (map == playgroundIdx ? "Free driving" : lapsText[lapsIdx] + (c.pole != "—" ? "  ·  pole " + c.pole : ""));
+            homeSub = (c.length != "—" ? c.length + "  ·  " : "") + (map == playgroundIdx ? "Free driving" : mode == ModePractice ? "Solo laps  ·  ghost" : lapsText[lapsIdx] + (c.pole != "—" ? "  ·  pole " + c.pole : ""));
         }
 
         // the two links: the modes that RACE does not start
         int k = 0;
-        for (int m = ModeChampionship; m >= ModeQuick && k < 2; m--) if (m != mode) homeLinks[k++] = m;
+        for (int j = 0; j < HomeLinkOrder.Length && k < 2; j++) if (HomeLinkOrder[j] != mode) homeLinks[k++] = HomeLinkOrder[j];
         for (int i = 0; i < 2; i++)
         {
             int m = homeLinks[i];
             homeLinkSub[i] = m == ModeChampionship ? (running ? "Career  ·  round " + (sd.round + 1) + " of " + Season.Rounds + (sd.results.Count > 0 ? "  ·  P" + Season.Rank(0) : "") : Season.Over ? "Season complete" : "New career")
-                           : m == ModeWeekend ? "Quali + race" : "Straight to the grid";
+                           : m == ModePractice ? "Lap records  ·  ghost" : m == ModeWeekend ? "Quali + race" : "Straight to the grid";
         }
     }
 

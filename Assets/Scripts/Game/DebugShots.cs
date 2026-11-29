@@ -23,6 +23,8 @@
 //   tyrepick 1 = the starting-tyres card of a race start over every shot (TyrePit.cs; drawn without hud=1)  default 0
 //   tilt     1 = tilt-steering HUD layout (brake left, OVERTAKE / BOOST / LOOK BACK beside it)  default 0 (touch)
 //   side     m: rival 0 level with the player, this far left of the racing line (negative = right): radar warning
+//   ghost    m: the practice ghost car (GameManagerPractice.cs) this far ahead of the player on the racing line
+//   mode     practice: with menu=setup, the Practice mode's setup (lap records band)
 //   pen      s: the player serving a live penalty of this many seconds in every shot (ghost look; banner needs hud=1;
 //            PenaltyServe.cs). peng = 0.55..1 pins the ghost's blink value (default: the live blink)
 //   intro    list of times (s) into the race start (Race start: Full): the cinematic (PreRace.cs), frozen at each
@@ -109,6 +111,7 @@ public partial class GameManager
         ui.mode = MenuUI.ModeQuick; ui.quali = false;
         shotFreeze = true;
         ShotsHudParams(q); // map=, lookback=, tilt=, side= (GameManagerLookBack.cs)
+        shotGhost = Mathf.Max(0f, DebugShots.GetF(q, "ghost", 0f)); // ghost=: the practice ghost this many m ahead (GameManagerPractice.cs)
         shotPen = Mathf.Max(0f, DebugShots.GetF(q, "pen", 0f)); shotPenG = Mathf.Min(1f, DebugShots.GetF(q, "peng", -1f)); // pen=, peng= (PenaltyServe.cs)
     }
 
@@ -252,7 +255,7 @@ public class DebugShots : MonoBehaviour
         string menuPage = Get(q, "menu", "").ToLowerInvariant();
         if (menuPage == "home" || menuPage == "driver" || menuPage == "setup" || menuPage == "settings")
         {
-            if (menuPage == "setup") gm.ShotSetup(GetInt(q, "more", 0) == 1);
+            if (menuPage == "setup") { gm.ShotSetup(GetInt(q, "more", 0) == 1); if (Get(q, "mode", "") == "practice") gm.ShotPracticeSetup(); }
             else if (menuPage == "settings") gm.ShotSettings(GetInt(q, "tab", 0));
             else gm.ShotMenu(menuPage == "driver");
             float ts = Time.realtimeSinceStartup; int f0 = Time.frameCount;
