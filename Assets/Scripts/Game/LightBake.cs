@@ -75,6 +75,8 @@ public static class LightBake
         if (i < 0 || j < 0 || i >= nx || j >= nz) return;
         int k = j * nx + i; if (y > roof[k]) { roof[k] = y; if (y > maxH) maxH = y; }
     }
+    // the roof map's height at (x, z) (the tallest thing in that cell; -1e6 outside or before Begin): TracksideFans.Cull
+    public static float RoofAt(float x, float z) { return roof == null ? -1e6f : Roof(x, z); }
     static float Roof(float x, float z)
     {
         int i = (int)((x - x0) / cell), j = (int)((z - z0) / cell);

@@ -908,6 +908,7 @@ public static class WorldBuilder
         if (LightBake.Begin(t, -sunGo.transform.forward))
         {
             LightBake.AddOccluders(root.gameObject);
+            TracksideFans.Cull(t); // fans nobody on the track can see (behind boards, hedges, crowns): removed before the bake
             if (late != null) late.transform.SetParent(root, false);
             LightBake.Apply(root.gameObject);
             sun.shadows = LightShadows.None; sun.cullingMask = ~(1 << LightBake.CarLayer);

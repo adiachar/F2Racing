@@ -1433,7 +1433,7 @@ public static class Trackside
                         if (len < 2f || len > 3f * segN * ds) continue;
                         if (!Free(a, o0 - 2f) || !Free(b, o1 - 2f) || !Free(mid, (o0 + o1) * 0.5f - 2f)) continue;
                         // 3D people (TracksideFans), one row per call: this loop makes the two rows itself
-                        TracksideFans.Segment(a, b, row * 0.3f, (D0 + D1).normalized, (Tan(p0) + Tan(p1)).normalized, Rand(i0, 95 + row) < 0.45f ? 1 : 0, 8800 + i0 * 3 + row, 1);
+                        TracksideFans.Segment(a, b, row * 0.3f, (D0 + D1).normalized, (Tan(p0) + Tan(p1)).normalized, Rand(i0, 95 + row) < 0.45f ? 1 : 0, 8800 + i0 * 3 + row, i0, 1);
                         spFeet.Add(new Vector4(mid.x, mid.z, b.x - a.x, b.z - a.z));
                         if (row == 0) front = true;
                         cards++;
@@ -1493,7 +1493,7 @@ public static class Trackside
                         int band = Rand(i0, 144) < 0.3f + 0.3f * hot ? 1 : 0;
                         // a stretch faces the track: a is at the viewer's left when looking out from the track
                         // 3D people built by code (TracksideFans.cs; were the cut-out cards of SpectatorsSaw)
-                        TracksideFans.Segment(a, b, 0f, (D0 + D1).normalized, (Tan(p0) + Tan(p1)).normalized, band, 9900 + i0);
+                        TracksideFans.Segment(a, b, 0f, (D0 + D1).normalized, (Tan(p0) + Tan(p1)).normalized, band, 9900 + i0, i0);
                         gFeet.Add(new Vector4(mid.x, mid.z, b.x - a.x, b.z - a.z));
                         placed++;
                     }

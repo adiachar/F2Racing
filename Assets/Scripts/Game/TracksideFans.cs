@@ -29,9 +29,11 @@ public static class TracksideFans
         public readonly List<int> tri = new List<int>();
         public readonly List<int> start = new List<int>();   // first vertex of every person
         public readonly List<Vector3> foot = new List<Vector3>(); // their foot point (x, base y, z)
+        public readonly List<int> tstart = new List<int>();  // first triangle index of every person
+        public readonly List<int> idx = new List<int>();     // the track point they stand beside (Cull's lines of sight)
     }
     class Block { public readonly MB near = new MB(), far = new MB(); public int segs; }
-    class FitInfo { public Mesh mesh; public int[] start; public Vector3[] foot; public Color[] tint; }
+    class FitInfo { public Mesh mesh; public int[] start, tstart, idx; public Vector3[] foot; public Color[] tint; public Renderer r; public FitInfo far; }
 
     static readonly List<Block> blocks = new List<Block>();
     static Block cur;
@@ -55,7 +57,7 @@ public static class TracksideFans
     // ---------------------------------------------------------------- placement
     // fans along a stretch a..b behind the fence (D: out from the track, T: the direction of travel), feet at height y.
     // rows: 2 = a front row and a patchy row behind it. band 1 = an excited stretch (more of them cheering).
-    public static void Segment(Vector3 a, Vector3 b, float y, Vector3 D, Vector3 T, int band, int seed, int rows = 2)
+    public static void Segment(Vector3 a, Vector3 b, float y, Vector3 D, Vector3 T, int band, int seed, int idx, int rows = 2)
     {
         if (cur == null) { cur = new Block(); blocks.Add(cur); }
         Vector3 up = Vector3.up;
@@ -75,7 +77,7 @@ public static class TracksideFans
                 // a few look the other way (after the cars that have gone by)
                 float yaw = Rnd(h, 4) < 0.15f ? -0.5f - 0.3f * Rnd(h, 5) : 0.25f + 0.35f * Rnd(h, 5) + (Rnd(h, 6) - 0.5f) * 0.3f;
                 Vector3 fw = (-D * Mathf.Cos(yaw) - T * Mathf.Sin(yaw)).normalized;
-                Person(cur, p, fw, h, band);
+                Person(cur, p, fw, h, band, idx);
             }
         }
         if (++cur.segs >= SegsPerBlock) cur = null;
@@ -128,7 +130,7 @@ public static class TracksideFans
         }
     }
 
-    static void Person(Block blk, Vector3 foot, Vector3 fw, int h, int band)
+    static void Person(Block blk, Vector3 foot, Vector3 fw, int h, int band, int idx)
     {
         pO = foot; pU = Vector3.up; pF = fw; pR = Vector3.Cross(pU, pF).normalized;
         bool woman = Rnd(h, 10) < 0.4f;
@@ -158,7 +160,7 @@ public static class TracksideFans
         float sx = sh * w - 0.03f;
 
         // ---------------- near: ~135 triangles
-        var m = blk.near; m.start.Add(m.v.Count); m.foot.Add(foot);
+        var m = blk.near; m.start.Add(m.v.Count); m.foot.Add(foot); m.tstart.Add(m.tri.Count); m.idx.Add(idx);
         int t0 = m.tri.Count;
         for (int sd = -1; sd <= 1; sd += 2)
         {
@@ -193,7 +195,7 @@ public static class TracksideFans
         NearTris += (m.tri.Count - t0) / 3;
 
         // ---------------- far: ~45 triangles, the same colours where they show
-        var q = blk.far; q.start.Add(q.v.Count); q.foot.Add(foot);
+        var q = blk.far; q.start.Add(q.v.Count); q.foot.Add(foot); q.tstart.Add(q.tri.Count); q.idx.Add(idx);
         t0 = q.tri.Count;
         Color legs = shorts ? Color.Lerp(trou, skin, 0.5f) : trou;
         Tube(q, 4, Mathf.PI * 0.25f, pR,
@@ -283,6 +285,7 @@ public static class TracksideFans
             var go = new GameObject("Fans_" + k++); go.transform.SetParent(holder, false);
             var r0 = Make(blk.near, "FansNear", go.transform);
             var r1 = Make(blk.far, "FansFar", go.transform);
+            fits[fits.Count - 2].far = fits[fits.Count - 1];
             var lg = go.AddComponent<LODGroup>();
             lg.SetLODs(new[] { new LOD(0.5f, new[] { r0 }), new LOD(0.01f, new[] { r1 }) });
             groups.Add(lg);
@@ -304,7 +307,7 @@ public static class TracksideFans
         var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = mat;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
         rs.Add(r);
-        fits.Add(new FitInfo { mesh = mesh, start = b.start.ToArray(), foot = b.foot.ToArray(), tint = b.col.ToArray() });
+        fits.Add(new FitInfo { mesh = mesh, start = b.start.ToArray(), tstart = b.tstart.ToArray(), idx = b.idx.ToArray(), foot = b.foot.ToArray(), tint = b.col.ToArray(), r = r });
         return r;
     }
 
@@ -328,6 +331,98 @@ public static class TracksideFans
             f.mesh.vertices = v; f.mesh.RecalculateNormals(); f.mesh.RecalculateBounds();
         }
         if (moved > 0) Debug.Log("Trackside fans 3D: " + moved + " people stood on the land, largest lift " + most.ToString("0.0") + " m");
+    }
+
+    // Adi, 29 Nov: "if they are not visible, just remove them". After LightBake.AddOccluders (the roof map holds the
+    // tallest thing in every cell: barriers, ad boards, hedges, tree crowns, stands; the fans and the see-through catch
+    // fence are not in it), every person is tested from a car's eyes on the track beside and behind them (as the cars
+    // come up to them) and a little past them: if no line from those eyes to their chest or head clears the roof map,
+    // nobody racing can see them and they are taken out of both meshes before the bake (load time only).
+    static readonly float[] ViewBack = { 0f, -25f, -50f, -90f, -140f, 30f };
+    static readonly float[] ViewLat = { 0f, 0.5f, -0.5f }; // share of the half width towards the fans (+) / away (-)
+    public static void Cull(FormulaSim.Track t)
+    {
+        if (!LightBake.Active || t == null || fits.Count == 0) return;
+        int N = t.N; float ds = (float)t.ds; int kept = 0, gone = 0;
+        foreach (var f in fits)
+        {
+            if (f.far == null) continue; // (the near mesh of each pair decides for both)
+            int n = f.start.Length; var keep = new bool[n];
+            for (int p = 0; p < n; p++)
+            {
+                keep[p] = Visible(t, N, ds, f.foot[p], f.idx[p]);
+                if (keep[p]) kept++; else gone++;
+            }
+            Strip(f, keep); Strip(f.far, keep);
+        }
+        Debug.Log("Trackside fans 3D: " + kept + " people seen from the track, " + gone + " hidden ones removed");
+    }
+
+    static bool Visible(FormulaSim.Track t, int N, float ds, Vector3 foot, int idx)
+    {
+        float ground = foot.y;
+        for (int b = 0; b < ViewBack.Length; b++)
+        {
+            int i = ((idx + Mathf.RoundToInt(ViewBack[b] / ds)) % N + N) % N;
+            var tp = t.pts[i];
+            Vector3 c = new Vector3((float)tp.x, 0f, (float)tp.y);
+            Vector3 side = new Vector3(foot.x - c.x, 0f, foot.z - c.z);
+            float dist = side.magnitude; if (dist < 1f) continue;
+            // across the track at this point, towards the fans' side
+            Vector3 nrm = new Vector3(-(float)tp.ty, 0f, (float)tp.tx).normalized;
+            if (Vector3.Dot(nrm, side) < 0f) nrm = -nrm;
+            for (int l = 0; l < ViewLat.Length; l++)
+            {
+                Vector3 e = c + nrm * (ViewLat[l] * 5f);
+                e.y = WorldBuilder.H(e.x, e.z) + 1.2f; // between the cockpit (~0.9 m) and the chase camera (~1.8 m)
+                if (Clear(e, foot + Vector3.up * 1.35f) || Clear(e, foot + Vector3.up * 1.65f)) return true;
+            }
+        }
+        return false;
+    }
+
+    // does the line a -> b clear the roof map? (the first 3 m and the last 0.8 m are left out: the road at the eye, the
+    // person's own cell)
+    static bool Clear(Vector3 a, Vector3 b)
+    {
+        Vector3 d = b - a; float len = new Vector2(d.x, d.z).magnitude;
+        if (len < 4f) return true;
+        int n = Mathf.CeilToInt(len / 0.6f);
+        for (int k = 0; k <= n; k++)
+        {
+            float s = k / (float)n, along = s * len;
+            if (along < 3f || along > len - 0.8f) continue;
+            Vector3 p = a + d * s;
+            // blocked by something whose top is just above the line (barriers, boards, hedges, banks, walls); a top far
+            // above it is a tree crown over open ground (the roof map fills crowns down to the ground) or a roof: seen under
+            float r = LightBake.RoofAt(p.x, p.z);
+            if (r > p.y + 0.05f && r < p.y + 3.5f) return false;
+        }
+        return true;
+    }
+
+    // take the hidden people out of a mesh (their vertices and triangles are contiguous, in the same order)
+    static void Strip(FitInfo f, bool[] keep)
+    {
+        var mesh = f.mesh; int n = f.start.Length;
+        var v = mesh.vertices; var tri = mesh.triangles; var an = new List<Vector3>(); mesh.GetUVs(2, an);
+        var nv = new List<Vector3>(v.Length); var na = new List<Vector3>(v.Length); var nt = new List<int>(tri.Length); var nc = new List<Color>(v.Length);
+        var ns = new List<int>(); var nts = new List<int>(); var nf = new List<Vector3>(); var ni = new List<int>();
+        for (int p = 0; p < n; p++)
+        {
+            if (!keep[p]) continue;
+            int vs = f.start[p], ve = p + 1 < n ? f.start[p + 1] : v.Length, ts = f.tstart[p], te = p + 1 < n ? f.tstart[p + 1] : tri.Length;
+            int shift = nv.Count - vs;
+            ns.Add(nv.Count); nts.Add(nt.Count); nf.Add(f.foot[p]); ni.Add(f.idx[p]);
+            for (int i = vs; i < ve; i++) { nv.Add(v[i]); na.Add(i < an.Count ? an[i] : Vector3.zero); nc.Add(f.tint[i]); }
+            for (int i = ts; i < te; i++) nt.Add(tri[i] + shift);
+        }
+        mesh.Clear();
+        if (nv.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+        mesh.SetVertices(nv); mesh.SetUVs(2, na); mesh.SetTriangles(nt, 0);
+        mesh.RecalculateNormals(); mesh.RecalculateBounds();
+        f.start = ns.ToArray(); f.tstart = nts.ToArray(); f.foot = nf.ToArray(); f.idx = ni.ToArray(); f.tint = nc.ToArray();
+        if (nt.Count == 0 && f.r != null) { f.r.enabled = false; rs.Remove(f.r); }
     }
 
     // after LightBake.Apply (the vertex colours are the light now): a floor under the light (people stand in the open:
