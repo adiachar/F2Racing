@@ -547,7 +547,7 @@ public partial class CarModel : MonoBehaviour
                 cm.steerWheel = go.transform; mid = 5;
                 // the player's car: the built 2026-style wheel (SteeringWheel.cs) in place of the model's own, at the same
                 // pivot and tilt (the camera and the driver's hands were fitted there); rivals keep the model's
-                if (!rival) { cm.WheelRig = SteeringWheel.Attach(go); if (cm.WheelRig != null) mesh = cm.WheelRig.SharedMesh; }
+                if (!rival) { cm.WheelRig = SteeringWheel.Attach(go, res != "Car/car"); if (cm.WheelRig != null) mesh = cm.WheelRig.SharedMesh; } // the lite player car (chase / TV cams below High): the 2.6k-triangle built wheel, not the 12.9k model
             }
             if (name == "halo_pillar") cm.haloPillar = go;
             else if (name == "halo_hoop") cm.haloHoop = go;

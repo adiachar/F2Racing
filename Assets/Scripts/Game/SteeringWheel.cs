@@ -622,13 +622,14 @@ public static class WheelModel
 // shift LEDs and the paddles every frame and redraws the display ~15 times a second while it is on screen.
 public class SteeringWheel : MonoBehaviour
 {
-    static Mesh shared; static Shader shader; static bool tried; static Texture2D atlas;
+    static Mesh shared, sharedLite; static Shader shader; static bool tried; static Texture2D atlas;
     static readonly int LedId = Shader.PropertyToID("_Led"), PaddleId = Shader.PropertyToID("_Paddle"), DashId = Shader.PropertyToID("_Dash"), AlbedoId = Shader.PropertyToID("_Albedo");
     // shift lights: as ShiftLights (DriverFeel.cs): shares of the rev limit (the gearbox shifts at 97.5 %)
     const float From = 0.85f, Full = 0.965f, FlashAt = 0.972f, FlashHz = 12f;
     const float Hz = 15f, FlickTime = 0.16f, FlickRad = 4f * Mathf.Deg2Rad;
 
-    public Mesh SharedMesh => shared;
+    public Mesh SharedMesh => lite ? sharedLite : shared;
+    bool lite;
     public Material Mat { get; private set; }
     Texture2D tex; WheelDash dash; MeshRenderer rend;
     int ledState = -1, lastGear = int.MinValue, unitsCheck; bool mph; long shownKey = -1;
@@ -640,25 +641,26 @@ public class SteeringWheel : MonoBehaviour
 
     // go: the steering-wheel part (its transform is the wheel's frame); null when the shader is missing / unsupported
     // (the caller keeps the model's own wheel)
-    public static SteeringWheel Attach(GameObject go)
+    // lite: the player's lite car (seen only from the chase / TV / far cameras below High, where the wheel is a few
+    // pixels inside the cockpit): the built ~2.6k-triangle wheel instead of the ~12.9k-triangle model (same shader)
+    public static SteeringWheel Attach(GameObject go, bool lite = false)
     {
         if (!tried) { tried = true; shader = Resources.Load<Shader>("SteeringWheel"); if (shader != null && !shader.isSupported) shader = null; }
         if (shader == null || go == null) return null;
         if (shared == null)
         {
             shared = LoadModel(1f / DriverGeo.K); // the real wheel model; the built one only if it is missing
-            if (shared == null)
-            {
-                var d = WheelGeo.Build(1f / DriverGeo.K); // metres -> the car body's units (the root is scaled by K)
-                shared = new Mesh { name = "SteeringWheel" };
-                shared.SetVertices(d.v); shared.SetNormals(d.n); shared.SetColors(d.c);
-                shared.SetUVs(0, d.uv0); shared.SetUVs(1, d.uv1); shared.SetUVs(2, d.uv2);
-                shared.SetTriangles(d.t, 0); shared.RecalculateBounds();
-            }
+            if (shared == null) shared = BuiltMesh();
             // the paddles move a little in the shader: room for them in the bounds
             var b = shared.bounds; b.Expand(0.02f); shared.bounds = b;
         }
+        if (lite && sharedLite == null)
+        {
+            sharedLite = shared.name == "SteeringWheel" ? shared : BuiltMesh();
+            if (sharedLite != shared) { var b = sharedLite.bounds; b.Expand(0.02f); sharedLite.bounds = b; }
+        }
         var sw = go.AddComponent<SteeringWheel>();
+        sw.lite = lite;
         sw.dash = new WheelDash();
         sw.tex = new Texture2D(WheelDash.W, WheelDash.H, TextureFormat.RGBA32, false) { name = "WheelDash", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, anisoLevel = 2 };
         sw.Mat = new Material(shader) { name = "SteeringWheel" };
@@ -669,6 +671,15 @@ public class SteeringWheel : MonoBehaviour
         sw.dash.Draw(1, false, 0, sw.mph, double.NaN, 1f, 0, 0, 0f, false);
         sw.tex.SetPixels32(sw.dash.px); sw.tex.Apply(false, false);
         return sw;
+    }
+    static Mesh BuiltMesh()
+    {
+        var d = WheelGeo.Build(1f / DriverGeo.K); // metres -> the car body's units (the root is scaled by K)
+        var m = new Mesh { name = "SteeringWheel" };
+        m.SetVertices(d.v); m.SetNormals(d.n); m.SetColors(d.c);
+        m.SetUVs(0, d.uv0); m.SetUVs(1, d.uv1); m.SetUVs(2, d.uv2);
+        m.SetTriangles(d.t, 0); m.RecalculateBounds();
+        return m;
     }
     // Resources/Wheel: the model's mesh and its albedo atlas (PNG / JPEG bytes, ImageConversion like EnvTex.LoadPhoto);
     // null if either is missing or broken (silently: the built wheel stands in)
