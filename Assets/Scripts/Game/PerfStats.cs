@@ -71,6 +71,7 @@ public class PerfStats : MonoBehaviour
     readonly HashSet<Material> matSet = new HashSet<Material>(); readonly HashSet<string> varSet = new HashSet<string>();
     readonly List<Material> matTmp = new List<Material>(8); readonly Dictionary<Material, string> varKey = new Dictionary<Material, string>(); // (lead, frame-time investigation: less garbage per refresh)
     readonly StringBuilder sb = new StringBuilder(768);
+    readonly Dictionary<string, long> otherTop = new Dictionary<string, long>();
     // where the drawn world triangles are: by distance from the camera (box to eye) and outside the corridor (the box
     // is more than CorridorM from every centreline point: never near the racing surface); the biggest drawn groups
     const float CorridorM = 250f;
@@ -110,6 +111,7 @@ public class PerfStats : MonoBehaviour
     {
         nextT = Time.unscaledTime + 0.5f;
         var cam = Camera.main; var sv = SectorVisibility.Cur;
+        otherTop.Clear();
         wDrawn = wBefore = wDraws = oDrawn = 0; wTris = wTrisBefore = oTris = 0; cardNow = cardBefore = 0f;
         matSet.Clear(); varSet.Clear();
         for (int k = 0; k < distTris.Length; k++) distTris[k] = 0; offCorTris = 0; offCorDrawn = 0; groupTris.Clear();
@@ -171,7 +173,15 @@ public class PerfStats : MonoBehaviour
             if (!r.isVisible || r.forceRenderingOff || (sv != null && r is MeshRenderer && r.transform.IsChildOf(sv.transform))) continue;
             oDrawn++;
             Mesh m = r is SkinnedMeshRenderer smr ? smr.sharedMesh : (r is MeshRenderer && !r.isPartOfStaticBatch ? r.GetComponent<MeshFilter>()?.sharedMesh : null);
-            if (m != null) for (int s = 0; s < m.subMeshCount; s++) oTris += m.GetIndexCount(s) / 3;
+            long rt = 0;
+            if (m != null) for (int s = 0; s < m.subMeshCount; s++) rt += m.GetIndexCount(s) / 3;
+            oTris += rt;
+            // the biggest "other" renderers, by root object (debug overlay only: names the triangle spenders)
+            if (rt > 0)
+            {
+                string key = r.transform.root.name + "/" + r.name;
+                otherTop.TryGetValue(key, out long ot); otherTop[key] = ot + rt;
+            }
         }
         if (full || Time.unscaledTime >= nextMem) { nextMem = Time.unscaledTime + 5f; Memory(); }
         text = Line().Replace("  ", "\n");
@@ -212,6 +222,20 @@ public class PerfStats : MonoBehaviour
         sb.Append("  world drawn=").Append(wDrawn).Append(" draws=").Append(wDraws).Append(" tris=").Append(wTris);
         sb.Append("  before drawn=").Append(wBefore).Append(" tris=").Append(wTrisBefore);
         sb.Append("  other drawn=").Append(oDrawn).Append(" tris=").Append(oTris);
+        if (otherTop.Count > 0)
+        {
+            // top 6 other renderers by triangles (name with no spaces, so audit.py's key=value parsing keeps it)
+            sb.Append("  otop");
+            var used = new HashSet<string>();
+            for (int n = 0; n < 6; n++)
+            {
+                string best = null; long bt = 0;
+                foreach (var kv in otherTop) if (kv.Value > bt && !used.Contains(kv.Key)) { best = kv.Key; bt = kv.Value; }
+                if (best == null) break;
+                used.Add(best);
+                sb.Append(' ').Append(best.Replace(' ', '_').Replace('=', '-')).Append('=').Append(bt);
+            }
+        }
         sb.Append("  inst draws=").Append(ModelInstancing.Draws).Append(" shown=").Append(ModelInstancing.Shown).Append('/').Append(ModelInstancing.Cur != null ? ModelInstancing.Count : 0).Append(" tris=").Append(ModelInstancing.Tris);
         sb.Append("  cards now=").Append(cardNow.ToString("0.00")).Append(" before=").Append(cardBefore.ToString("0.00"));
         sb.Append("  mats=").Append(mats).Append(" variants=").Append(variants);
