@@ -1203,6 +1203,20 @@ public partial class GameManager : MonoBehaviour
             // candidates in order of preference (TvCands); the first with every line clear wins, else the lowest
             // cost + 4 per blocked line
             float bestCost = float.MaxValue; Vector3 bestPos = Vector3.zero; int bestAt = -1;
+            // a real camera platform near this slot (Trackside's scaffold towers on the outside of the corners, the lens
+            // above the fence): one with every line clear wins outright, as at a real circuit
+            foreach (var mnt in Trackside.TvMounts)
+            {
+                if (System.Math.Abs(W(mnt.idx - at0 + N / 2) - N / 2) > every / 2) continue;
+                var mp = new Vector3(mnt.pos.x, WorldBuilder.H(mnt.pos.x, mnt.pos.z) + mnt.pos.y, mnt.pos.z);
+                int bl = 0;
+                foreach (var v in tgt)
+                {
+                    var vEnd = Vector3.MoveTowards(v, mp, 2f);
+                    foreach (var so in tvNear) if (Trackside.Hits(so, mp, vEnd, 0.2f)) { bl++; break; }
+                }
+                if (bl * 4f < bestCost) { bestCost = bl * 4f; bestPos = mp; bestAt = mnt.idx; }
+            }
             foreach (var cd in TvCands)
             {
                 int shift = cd.x, rz = cd.y, sd = cd.z; float cost = cd.w;
@@ -1222,6 +1236,15 @@ public partial class GameManager : MonoBehaviour
                 bool inside = false;
                 foreach (var so in tvNear) if (Trackside.Hits(so, pos, pos, 1.5f)) { inside = true; break; }
                 if (inside) continue;
+                // a camera within 6 m of a fence is lifted to shoot over it (fence top + 1 m at the lens), not through it
+                for (int lift = 0; lift < 3; lift++)
+                {
+                    bool nearFence = false;
+                    var toRoad = new Vector3((float)(tp.x - cx), 0f, (float)(tp.y - cy)).normalized * 6f;
+                    foreach (var so in tvNear)
+                        if (so.y1 - so.y0 < 6f && Trackside.Hits(so, pos, pos + toRoad - Vector3.up * 1.5f, 0.3f)) { nearFence = true; pos.y = Mathf.Max(pos.y, so.y1 + 1.0f + 1.5f); }
+                    if (!nearFence) break;
+                }
                 int blocked = 0;
                 foreach (var v in tgt)
                 {
