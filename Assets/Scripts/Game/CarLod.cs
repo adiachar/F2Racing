@@ -57,6 +57,10 @@ public partial class CarModel
         if (!merged || rset == null || blockR.Count == 0) return;
         float[] cells = rset.far ? new[] { 0.06f, 0.12f } : new[] { 0.03f };
         float[] dist = rset.far ? new[] { 75f, 170f } : new[] { 36f };
+        // below High (phones at ~756p, and the Low / Medium budget): switch at 0.55 x those distances, so each grid cell is
+        // ~1 px at its switch instead of ~0.5 px (no visible change at race speed; measured: the near rivals' full meshes
+        // were ~70k of a Medium frame's ~370k triangles). The zoomed TV cameras still get the full car (screen-height switch).
+        if (WorldBuilder.Gfx < 3) for (int k = 0; k < dist.Length; k++) dist[k] *= 0.55f;
         var levels = new List<Renderer>[cells.Length + 1];
         levels[0] = new List<Renderer>(blockR);
         int baseN = blockR.Count;
