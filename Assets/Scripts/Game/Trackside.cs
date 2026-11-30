@@ -1329,6 +1329,54 @@ public static class Trackside
             }
         }
 
+        // ---------------------------------------------------------------- braking boards (300 / 200 / 100 m)
+        // The countdown boards before every big stop, as at every real circuit: white panels with black numbers and a red
+        // header on two posts just behind the barrier (out of the cars' way), on the outside of the corner, facing the cars.
+        // A stop qualifies when the corner is tight (radius under ~140 m) and the run into it is near-straight for 280 m+.
+        // All in the atlas mesh: no draw calls, a few dozen triangles per corner.
+        {
+            int maxStops = low ? 4 : high ? 10 : 7, stops = 0;
+            var stopAt = new List<int>();
+            foreach (int apex in corners)
+            {
+                if (stops >= maxStops) break;
+                if (curvAbs[apex] < 1f / 140f) continue;
+                // turn-in: walk back from the apex to where the bend starts
+                int entry = apex, guard = 0;
+                while (guard++ < Mathf.RoundToInt(250f / ds) && curvAbs[W(entry - 1)] > 1f / 600f) entry--;
+                // the run into it must be near-straight long enough to brake from high speed
+                int run = 0, need = Mathf.RoundToInt(280f / ds);
+                while (run < need && curvAbs[W(entry - 1 - run)] < 1f / 450f) run++;
+                if (run < need) continue;
+                bool near = false; foreach (int u in stopAt) if (Gap(u, entry) < Mathf.RoundToInt(400f / ds)) near = true;
+                if (near) continue;
+                int sg = Outside(apex);
+                bool placedAny = false;
+                for (int b = 0; b < 3; b++)
+                {
+                    int i = W(entry - Mathf.RoundToInt((300f - b * 100f) / ds));
+                    int side = sg;
+                    if (InPit(i, side)) side = -side;
+                    if (InPit(i, side)) continue;
+                    var p = t.pts[i]; Vector3 T = Tan(p), D = Nrm(p) * side, up = Vector3.up;
+                    float lat = Off(i, side) + 0.7f; Vector3 c = P(p) + D * lat;
+                    if (!Free(c, lat - 0.5f)) continue;
+                    SetChunk(i);
+                    const float bHw = 0.6f, bY0 = 1.15f, bY1 = 2.75f;
+                    aoOn = false;
+                    Panel(A, c, -T, bHw, bY0, bY1, TracksideArt.BrakeBoard(b));                       // face: towards the cars
+                    Panel(A, c + T * 0.03f, T, bHw, bY0, bY1, TracksideArt.Sw(TracksideArt.PostDark)); // back
+                    aoOn = true;
+                    for (int q = -1; q <= 1; q += 2)
+                        Post(A, c + D * (q * bHw * 0.7f) + T * 0.06f, -T, D, 0.035f, skirt, bY0 + 0.05f, TracksideArt.Steel);
+                    AddSolid(c, T, 0.2f, bHw + 0.1f, -1f, bY1 + 0.1f, true);
+                    placedAny = true;
+                }
+                if (!placedAny) continue;
+                stopAt.Add(entry); stops++;
+            }
+        }
+
         // ---------------------------------------------------------------- spectators along the catch fence (general admission)
         // Race day at a parkland circuit: people stand two deep behind the catch fence on the outside of the big corners
         // where there is no grandstand. Crowd cards (the stands' texture and material, Standing): a full front row and a

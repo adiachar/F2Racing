@@ -121,6 +121,30 @@ public static class TracksideArt
         else c = Mul(c, 0.94f + 0.08f * Hash(lx / 2, y / 2, 611)); // painted on asphalt
         return c;
     }
+    // braking distance boards (Trackside): "300", "200", "100" before the big stops, 42 x 64 px each in x 384..509, y 64..127.
+    // That block is the painted source of ConcreteBlock2 (HrSrc[1]), only read while PhotoDetail upscales it into x 1536+,
+    // so it is free once PhotoDetail is done and no mesh maps it.
+    public static Vector4 BrakeBoard(int k) { k = Mathf.Clamp(k, 0, 2); return Reg(384 + k * 42, 64, 42, 64); }
+    static readonly string[] BoardText = { "300", "200", "100" };
+    static void BrakeBoards(Color32[] px)
+    {
+        var white = new Color32(240, 240, 236, 255); var ink = new Color32(18, 18, 20, 255); var red = new Color32(200, 30, 34, 255);
+        for (int k = 0; k < 3; k++)
+            for (int ly = 0; ly < 64; ly++)
+                for (int lx = 0; lx < 42; lx++)
+                {
+                    Color32 c;
+                    if (lx < 2 || lx > 39 || ly < 2 || ly > 61) c = ink;                  // the board's dark frame
+                    else if (ly > 50) c = red;                                              // red header band
+                    else
+                    {
+                        float cov = TextCov(BoardText[k], lx, ly, 4f, 45f, 2f, 4.6f, 6f, 0f);
+                        c = Mix(white, ink, cov);
+                    }
+                    c = Mul(c, 0.95f + 0.06f * Hash(lx, ly, 401 + k)); // painted panel, a little weathered
+                    px[(64 + ly) * AW + 384 + k * 42 + lx] = c;
+                }
+    }
     public const int AdCount = 16;
     public static Vector4 Ad(int k)
     {
@@ -230,6 +254,7 @@ public static class TracksideArt
                 px[y * AW + x] = c;
             }
         PhotoDetail(px);
+        BrakeBoards(px); // after PhotoDetail: it paints over a source region PhotoDetail has already upscaled
         // aniso 8 + a slight negative mip bias (Docs/PERFORMANCE.md "Clarity"): boards and barriers line the track and are seen at grazing
         // angles, where 2x went to mush ~30 m out; the global setting is Enable on Medium/High (off on Low: no cost there)
         var t = new Texture2D(AW, AH, TextureFormat.RGBA32, 5, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 8, mipMapBias = -0.25f };
