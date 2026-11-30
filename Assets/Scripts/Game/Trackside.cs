@@ -1359,10 +1359,16 @@ public static class Trackside
                     if (InPit(i, side)) side = -side;
                     if (InPit(i, side)) continue;
                     var p = t.pts[i]; Vector3 T = Tan(p), D = Nrm(p) * side, up = Vector3.up;
-                    float lat = Off(i, side) + 0.7f; Vector3 c = P(p) + D * lat;
-                    if (!Free(c, lat - 0.5f)) continue;
+                    // in the run-off 1.3 m in front of the barrier, as at a real circuit (the ad hoardings on the
+                    // barrier hid them from behind it); where the run-off is too narrow (streets), up behind the barrier
+                    // on taller legs so they clear the hoardings
+                    float wl = Off(i, side);
+                    bool front = wl - 1.3f > minClear + 2.5f;
+                    float lat = front ? wl - 1.3f : wl + 0.7f; Vector3 c = P(p) + D * lat;
+                    if (!front && !Free(c, lat - 0.5f)) continue;
                     SetChunk(i);
-                    const float bHw = 0.6f, bY0 = 1.15f, bY1 = 2.75f;
+                    const float bHw = 0.6f;
+                    float bY0 = front ? 0.45f : 2.45f, bY1 = bY0 + 1.6f;
                     aoOn = false;
                     Panel(A, c, -T, bHw, bY0, bY1, TracksideArt.BrakeBoard(b));                       // face: towards the cars
                     Panel(A, c + T * 0.03f, T, bHw, bY0, bY1, TracksideArt.Sw(TracksideArt.PostDark)); // back
