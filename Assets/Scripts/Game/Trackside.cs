@@ -2155,7 +2155,7 @@ public static class Trackside
                                     int v0 = A.col.Count;
                                     if (sg > 0) Quad(A, sNear, eNear, eFar, sFar, up, adR); // left side: reads along the lap
                                     else Quad(A, eNear, sNear, sFar, eFar, up, adR);        // right side: reads against it
-                                    for (int qq = 0; qq < 4; qq++) A.col[v0 + qq] *= 0.82f;   // paint on asphalt, sun-faded
+                                    for (int qq = 0; qq < 4; qq++) A.col[v0 + qq] *= 0.72f;   // paint on asphalt, sun-faded
                                 }
                             }
                         }
