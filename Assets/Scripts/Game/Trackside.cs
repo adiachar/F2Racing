@@ -2139,6 +2139,25 @@ public static class Trackside
                             if (decals)
                                 Decal(G, pC + pD * (pO + pRag - 0.55f), pC + pD * (pO + pRag + 0.75f), c + D * (o + rag - 0.55f), c + D * (o + rag + 0.75f), 0.045f,
                                       (i - st) * ds / 5f, i * ds / 5f, TracksideArt.GrimeCol(TracksideArt.GrimeDirt));
+                            // advertisers' names painted on the run-off, every ~44 m where it is 5 m+ wide, as at the real
+                            // circuit: 12 m x 3 m, reading from the track (bottom towards the road), faded paint
+                            if (o - a > 5.2f && ((i - i0) / st) % 11 == 5)
+                            {
+                                int k2 = W(k + Mathf.RoundToInt(12f / ds)); var p2 = t.pts[k2];
+                                Vector3 D2 = Nrm(p2) * sg, c2 = P(p2);
+                                float a2 = hw + (sg > 0 ? t.kerbL[k2] : t.kerbR[k2]) + 2f, o2 = Off(k2, sg) - 1.2f;
+                                if (o2 - a2 > 5.2f && run[k2] != SurfaceType.Gravel)
+                                {
+                                    Vector3 ya = up * 0.035f;
+                                    float n0 = a + 1.2f, n1 = a2 + 1.2f;
+                                    Vector3 sNear = c + D * n0 + ya, sFar = c + D * (n0 + 3f) + ya, eNear = c2 + D2 * n1 + ya, eFar = c2 + D2 * (n1 + 3f) + ya;
+                                    var adR = TracksideArt.Ad(BoldAds[(zn * 3 + (i - i0) / (st * 11) + (sg > 0 ? 0 : 5)) % BoldAds.Length]);
+                                    int v0 = A.col.Count;
+                                    if (sg > 0) Quad(A, sNear, eNear, eFar, sFar, up, adR); // left side: reads along the lap
+                                    else Quad(A, eNear, sNear, sFar, eFar, up, adR);        // right side: reads against it
+                                    for (int qq = 0; qq < 4; qq++) A.col[v0 + qq] *= 0.82f;   // paint on asphalt, sun-faded
+                                }
+                            }
                         }
                         have = ok;
                         if (ok) { pOut = qo; pD = D; pC = c; pA = a; pO = o; pRag = rag; }
