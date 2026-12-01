@@ -47,6 +47,50 @@ if (args.Length > 0 && args[0] == "spin")
     return;
 }
 
+// ---- throttle-steer check: dotnet run -- drift ----
+// A steady 100 km/h corner (1.6 g), TC off, then the throttle stepped to a level and the steering frozen: the body slip
+// after 0.5 / 1.0 / 1.5 s and the time to pass 12 deg. A car you can steer with the throttle shows slip that grows with
+// the throttle level and settles; a snappy one jumps straight to a spin. Variants: game-side CarConfig knobs only.
+if (args.Length > 0 && args[0] == "drift")
+{
+    var variants = new (string name, Action<CarConfig> f)[] {
+        ("as is (C 1.6, Izz 1100, diff 0.15)", c => { }),
+        ("tyre falloff C 1.45", c => { c.tireC = 1.45; }),
+        ("tyre falloff C 1.35", c => { c.tireC = 1.35; }),
+        ("yaw inertia x1.4", c => { c.inertiaZ *= 1.4; }),
+        ("diff power 0.05", c => { c.diffPower = 0.05; }),
+        ("C 1.4 + Izz x1.3 + diff 0.08", c => { c.tireC = 1.4; c.inertiaZ *= 1.3; c.diffPower = 0.08; }),
+    };
+    foreach (var (vn, vf) in variants)
+    {
+        Console.WriteLine(vn);
+        foreach (double u in new[] { 0.5, 0.65, 0.8, 1.0 })
+        {
+            var cfg = CarConfig.ForClass(0); cfg.tc = TcMode.Off; cfg.clA *= 0.6; cfg.clAX *= 0.6; vf(cfg);
+            var car = new FormulaCar(cfg);
+            double v0 = 100 / 3.6, R = v0 * v0 / (1.5 * 9.81);
+            car.vx = v0; double steer = 0.1;
+            for (int i = 0; i < 240 * 6; i++)
+            {
+                double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+                steer = Math.Clamp(steer + 1.5 * (v / R - car.r) * H, -1, 1);
+                double thr = Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1);
+                car.Step(new CarInput(steer, thr, 0), H);
+            }
+            double b0 = Math.Atan2(car.vy, car.vx) * 180 / Math.PI, b05 = 0, b10 = 0, b15 = 0, t12 = double.NaN;
+            for (int i = 0; i < 360; i++)
+            {
+                car.Step(new CarInput(steer, u, 0), H);
+                double b = Math.Abs(Math.Atan2(car.vy, car.vx) * 180 / Math.PI - b0);
+                if (i == 119) b05 = b; if (i == 239) b10 = b; if (i == 359) b15 = b;
+                if (double.IsNaN(t12) && b > 12) t12 = i * H;
+            }
+            Console.WriteLine($"   throttle {u * 100,3:F0}%: extra slip {b05,5:F1} / {b10,5:F1} / {b15,5:F1} deg at 0.5 / 1.0 / 1.5 s, {(double.IsNaN(t12) ? "never past 12 deg" : $"past 12 deg after {t12:F2} s")}");
+        }
+    }
+    return;
+}
+
 // ---- straight-line braking stability: dotnet run -- brakes ----
 // Full brake on a straight from a speed, with a small disturbance (a 0.03 rad/s yaw kick, or a hint of steering as a
 // touch / tilt player gives). Reports the heading change, the body slip and the time the front / rear locked or ABS

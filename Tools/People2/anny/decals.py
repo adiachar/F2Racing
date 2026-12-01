@@ -161,8 +161,8 @@ def placements(V):
     FR = (0, -1, 0); BK = (0, 1, 0)
     # front: as the reference: the title disc in the middle, two columns of three on the chest, the belt
     put('disc', snap(0.0, 0.255, -1), FR, (1, 0, 0), 0.105)
-    put('disc', snap(-0.083, 0.468, -1), FR, (1, 0, 0), 0.048)
-    put('shield', snap(0.083, 0.468, -1), FR, (1, 0, 0), 0.040)
+    put('disc', snap(-0.078, 0.46, -1), FR, (1, 0, 0), 0.046)
+    put('shield', snap(0.078, 0.46, -1), FR, (1, 0, 0), 0.040)
     put('hex', snap(-0.083, 0.405, -1), FR, (1, 0, 0), 0.052)
     put('bank', snap(0.083, 0.408, -1), FR, (1, 0, 0), 0.066)
     put('kora', snap(-0.083, 0.352, -1), FR, (1, 0, 0), 0.062)
@@ -182,8 +182,7 @@ def placements(V):
         sh = np.array([s * 0.168, -0.016, 0.481]); el = np.array([s * 0.337, -0.021, 0.293]); wr = np.array([s * 0.457, -0.191, 0.176])
         for a0, a1, nm, w, t, o in ((el, wr, 'meridian', 0.105, 0.5, (0.35 * s, -1.0, 0.2)),
                                     (sh, el, 'vantix', 0.052, 0.36, (0.6 * s, -1.0, 0.5)),
-                                    (sh, el, 'krone', 0.056, 0.62, (0.6 * s, -1.0, 0.4)),
-                                    (sh, el, 'pyr', 0.06, 0.86, (0.6 * s, -1.0, 0.3))):
+                                    (sh, el, 'krone', 0.056, 0.62, (0.6 * s, -1.0, 0.4))):
             ax = a1 - a0; ax /= np.linalg.norm(ax)
             o = np.array(o, float); o -= ax * (o @ ax); o /= np.linalg.norm(o)
             c0 = a0 + t * (a1 - a0); m = np.linalg.norm(V - c0, axis=1) < 0.09
@@ -216,7 +215,7 @@ class DecalPart:
     def __init__(self, P, N, KW, I): self.P, self.N, self.KW, self.I = P, N, KW, I
 
 
-def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.0006, verbose=True):
+def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.0015, verbose=True):
     """A: atlas (suit tile + its normal layer already placed); suit_raw[k]: the glb prim dict of Suit_LOD{k} (raw rest
     positions, uvs); suit_parts[k]: its Part (game pose); suit_obj: the fitted suit's vertices (.npy, or the OBJ; Anny frame, for the snaps);
     page = (x, y, w, h) atlas pixels for the decal page. Returns {lod: [(DecalPart, atlas uv, 'dsuit'), ...]}"""
@@ -239,7 +238,7 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.0006, verbo
             fn = Na[I].mean(1); fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-9
             m = (fu.max(1) > box[0]) & (fu.min(1) < box[1]) & (fv.max(1) > box[2]) & (fv.min(1) < box[3]) & (np.abs(dd[I]).min(1) < depth) & (fn @ ax > cut)
             per[k] = (np.where(m)[0], u, v)
-        sel.append(dict(name=name, w=w, h=h, per=per, box=box, ext=((1 + 2 * MG) * w, (1 + 2 * MG) * h)))
+        sel.append(dict(name=name, ax=ax, w=w, h=h, per=per, box=box, ext=((1 + 2 * MG) * w, (1 + 2 * MG) * h)))
     # shelf-pack the patches into the page at one texel size (largest that fits)
     px, py, pw, ph = page
     order = sorted(range(len(sel)), key=lambda i: -sel[i]['ext'][1])
@@ -272,7 +271,10 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.0006, verbo
             fi, u, v = s['per'][k]
             if not len(fi): continue
             p = suit_parts[k]; I = suit_raw[k]['I'][fi]; suv = A.map('suit', suit_raw[k]['uv'])
-            att = np.concatenate([np.c_[u, v], p.P + p.N * lift, p.N, p.KW, suv], axis=1)
+            # (lifted along the patch's mean normal: one direction for the whole patch, so the patch has no
+            #  cracks where the suit's uv islands split its vertices with different normals)
+            axg = p.N[I.ravel()].mean(0); axg /= np.linalg.norm(axg) + 1e-9
+            att = np.concatenate([np.c_[u, v], p.P + axg[None] * lift, p.N, p.KW, suv], axis=1)
             tris = []
             for f in I:
                 poly = clip_poly([att[f[0]], att[f[1]], att[f[2]]], s['box'])

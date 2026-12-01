@@ -49,6 +49,7 @@
 //   t        list of times (s) into the story film (story=)                default 1
 //   pos      the player's finishing place for post= (default 1; > 3: a short podium seen from a TV angle)
 //   postmode full | short (default full; short: slow motion 0-3.6, podium 3.6-16.2 / 3.6-10 out of the top 3)
+//   fly / at / fov / three / overview / yaw: cinematic still cameras (ShotCine.cs)
 //   autofill 0 = build the circuit without the generated scenery fill (Resources/MapEdits/Auto, Tools/Scenery) for A/B
 //   settle   seconds to wait after each placement (real time)             default 1.0 (first shot + warm)
 //   warm     extra seconds before the first shot (shaders, textures)      default 3
@@ -111,6 +112,7 @@ public partial class GameManager
         ui.mode = MenuUI.ModeQuick; ui.quali = false;
         shotFreeze = true;
         ShotsHudParams(q); // map=, lookback=, tilt=, side= (GameManagerLookBack.cs)
+        ShotsCineParams(q); // fly=, at=, fov=, three=, overview=, yaw= (ShotCine.cs)
         shotGhost = Mathf.Max(0f, DebugShots.GetF(q, "ghost", 0f)); // ghost=: the practice ghost this many m ahead (GameManagerPractice.cs)
         shotPen = Mathf.Max(0f, DebugShots.GetF(q, "pen", 0f)); shotPenG = Mathf.Min(1f, DebugShots.GetF(q, "peng", -1f)); // pen=, peng= (PenaltyServe.cs)
     }
@@ -146,6 +148,7 @@ public partial class GameManager
             rivals[k].car.gridHold = false;
         }
         ShotsAlongside(i, hw); // side=<m>: rival 0 alongside (GameManagerLookBack.cs)
+        ShotsThreeWide(i, hw); // three=1 (ShotCine.cs)
         camMode = camIdx;
         tvWasOn = true; camVel = Vector3.zero; tvCur = -1; tvCarIdx = -1; // chase: snap, no swoop; TV: fresh camera pick
         if (cam != null && camIdx != TvMode) cam.fieldOfView = camIdx == 2 ? fovCockpit : camIdx == 3 ? fovCockpit + 11 + 0.06f * haloBackPct : fovChase;
