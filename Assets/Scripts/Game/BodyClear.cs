@@ -106,6 +106,7 @@ public sealed class BodyClear
             Seg(s, p, jp, out Vector3 sa, out Vector3 sb);
             Vector3 ax = sb - sa; float L2 = ax.sqrMagnitude; if (L2 < 1e-8f) continue;
             float tt = Vector3.Dot(v[i] - sa, ax) / L2;
+            if ((p == PThL || p == PThR) && tt < 0.22f) continue; // (the top of the thigh is the hip and buttock: the torso's, not a round limb)
             float dd = (v[i] - (sa + ax * Mathf.Clamp01(tt))).magnitude;
             (tt < 0.5f ? dist0[p] : dist1[p]).Add(dd); ts[p].Add(tt);
         }
