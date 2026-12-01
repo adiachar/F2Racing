@@ -54,7 +54,7 @@ public sealed class MenuStudio
     // no hand, arm or leg ever passes into another part (Adi's rule).
     const int DefaultPose = 5;
     int pose = DefaultPose; float bodyYaw;
-    BodyClear clear; bool clipDbg, useClear = true; float clipLogT;
+    BodyClear clear; bool clipDbg, clipShapeLogged, useClear = true; float clipLogT;
     float hangDrop = 0.97f, hangOut = 0f, hangFwd = 0.04f, chestLean = 2f; // (chest: deg forward over the upright stance) // pose 4: the palm (arm length x hangDrop) below the shoulder, out / forward (m)
 
     public bool Alive => root != null;
@@ -381,7 +381,7 @@ public sealed class MenuStudio
             clipLogT = t + 1f;
             float g = clear.MinClearance(out int pa, out int pb);
             Debug.Log("BODYCLEAR pose=" + pose + " min=" + g.ToString("0.000") + " m (" + BodyClear.Name(pa) + " / " + BodyClear.Name(pb) + ") push L " + clear.LastPushL.ToString("0.000") + " R " + clear.LastPushR.ToString("0.000") + " hit L " + clear.LastHitL + " R " + clear.LastHitR);
-            if (clipLogT < 2.5f) Debug.Log("BODYCLEAR shape " + clear.Describe());
+            if (!clipShapeLogged) { clipShapeLogged = true; Debug.Log("BODYCLEAR shape " + clear.Describe()); }
         }
         // eyes on the camera, with a slow small wander; a glance aside or a nod now and then
         var head = b[People.JHead].position;
