@@ -669,7 +669,7 @@ public static class RealWorld
         bufs.Clear();
         FreeGrids(); D = null; // (the flags HasBuildings ... stay for the rest of this load)
         LoadMs += (float)sw.Elapsed.TotalMilliseconds;
-        Debug.Log("RealWorld " + t.def.id + ": " + BuildingCount + " buildings, " + TreeCount + " trees, " + BandCount + " forest-edge cards, " + OutfieldCount + " hedge/copse plants, "
+        Debug.Log("RealWorld " + t.def.id + ": " + BuildingCount + " buildings, " + TreeCount + " trees (bank cells " + bankStat[0] + ", planted " + bankStat[1] + ", cut near/blocked/kind/flag/free " + bankStat[2] + "/" + bankStat[3] + "/" + bankStat[4] + "/" + bankStat[5] + "/" + bankStat[6] + "), " + BandCount + " forest-edge cards, " + OutfieldCount + " hedge/copse plants, "
                   + FarCount + " far tree-line strips, " + svcRuns.Count + " service roads, " + svcProps.Count + " huts/vehicle groups, " + LampCount + " park lamps, " + BenchCount + " benches, undergrowth " + UBush + " bushes / " + UBramble + " brambles / " + UYoung + " young trees / " + UFern + " ferns / " + UClump + " clumps / " + UBand + " fence-band cards, " + Vertices + " vertices, " + LoadMs.ToString("F0") + " ms (" + Timing + ")");
     }
 
@@ -1514,10 +1514,11 @@ public static class RealWorld
 
     // ---------------------------------------------------------------- trees (Environment's card atlas)
     struct TCand { public float x, z, h, pr; public byte src; }
+    static readonly int[] bankStat = new int[7]; // load-time log: street-bank planting (cells, planted, rejections)
     struct MPend { public float x, y, z, edge, sz; public Color lc; public int nc; }
     static void Trees()
     {
-        crowns.Clear();
+        crowns.Clear(); System.Array.Clear(bankStat, 0, bankStat.Length);
         if (!HasVegetation) return; // (no vegetation in the data: Environment.Trees planted the usual ones)
         int budget = TreeBudget; float reach = TreeReach, near = wallLat + (street ? 1.5f : 3f);
         var cand = new List<TCand>();
@@ -1563,7 +1564,7 @@ public static class RealWorld
                 if (street && p < 0.6f && d < 170f && kind != 1 && !Flagged(x, z))
                 {
                     float gx = Ground(x + 3f, z) - Ground(x - 3f, z), gz = Ground(x, z + 3f) - Ground(x, z - 3f);
-                    if (gx * gx + gz * gz > 9f && !Built(x, z)) { p = d < 90f ? 1.5f : 0.8f; src = 3; } // slope > 0.5 (27 deg)
+                    if (gx * gx + gz * gz > 9f && !Built(x, z)) { p = d < 90f ? 1.5f : 0.8f; src = 3; bankStat[0]++; } // slope > 0.5 (27 deg)
                 }
                 if (p <= 0f) continue;
                 if (d > 300f) p *= 0.6f;
@@ -1581,12 +1582,14 @@ public static class RealWorld
             if (TreeCount >= budget) break;
             float x = t.x, z = t.z;
             float d = Dist(x, z);
-            if (d < near + 14f && TrackDist(x, z, near) < near) continue;
-            if (Trackside.Blocked(x, z, 3f) || PadDist(x, z) < 8f) continue;
+            bool bk = t.src == 3;
+            if (d < near + 14f && TrackDist(x, z, near) < near) { if (bk) bankStat[2]++; continue; }
+            if (Trackside.Blocked(x, z, 3f) || PadDist(x, z) < 8f) { if (bk) bankStat[3]++; continue; }
             if (Waterfront.HasWater && Waterfront.InWater(x, z)) continue;
-            int kind = KindAt(x, z, out int id); if (kind == 5) continue;
-            if (Flagged(x, z) || Flagged(x + 2.5f, z) || Flagged(x - 2.5f, z) || Flagged(x, z + 2.5f) || Flagged(x, z - 2.5f)) continue;
-            if (!Environment.Free(x, z, 3f)) continue;
+            int kind = KindAt(x, z, out int id); if (kind == 5) { if (bk) bankStat[4]++; continue; }
+            if (Flagged(x, z) || Flagged(x + 2.5f, z) || Flagged(x - 2.5f, z) || Flagged(x, z + 2.5f) || Flagged(x, z - 2.5f)) { if (bk) bankStat[5]++; continue; }
+            if (!Environment.Free(x, z, 3f)) { if (bk) bankStat[6]++; continue; }
+            if (bk) bankStat[1]++;
             // kind and size
             TreeKind tk;
             float r = (float)rnd.NextDouble();
