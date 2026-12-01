@@ -115,7 +115,8 @@ public sealed class BodyClear
         for (int p = 1; p < NP; p++)
         {
             Seg(s, p, jp, out Vector3 sa, out Vector3 sb); float L = Mathf.Max(1e-3f, (sb - sa).magnitude);
-            s.r0[p] = Pct(dist0[p], 0.8f, 0.04f); s.r1[p] = Pct(dist1[p], 0.8f, s.r0[p]); // (80%: the cloth's folds and the buttocks are not the limb)
+            float pq = p == PThL || p == PThR || p == PCaL || p == PCaR ? 0.6f : 0.7f; // (the suit's loose cloth is not the limb: a hand resting on it presses it in)
+            s.r0[p] = Pct(dist0[p], pq, 0.04f); s.r1[p] = Pct(dist1[p], pq, s.r0[p]);
             if (dist0[p].Count == 0) s.r0[p] = s.r1[p];
             // the core segment: the part's extent along its bone, less the caps (which the radius adds back)
             float lo = Pct(ts[p], 0.03f, 0f), hi = Pct(ts[p], 0.97f, 1f);
@@ -190,6 +191,9 @@ public sealed class BodyClear
     static readonly int[] armHitsR = { PTorso, PThL, PThR, PCaL, PCaR, PHead, PLoL, PHandL }; //  the arms never cross each other)
     static readonly int[] propHits = { PTorso, PThL, PThR, PCaL, PCaR, PHead };
 
+    // the corrections are not added up (every sample of the same hand in the same thigh would push it out several
+    // times over): the largest one is taken, per pass
+    static void Most(ref Vector3 acc, Vector3 v) { if (v.sqrMagnitude > acc.sqrMagnitude) acc = v; }
     public float LastPushL, LastPushR; public int LastHitL = -1, LastHitR = -1; // (debug: how far each palm was moved this frame, m; by what)
     public string DescribePose()
     {
@@ -240,12 +244,12 @@ public sealed class BodyClear
                     // off the other arm / the head along the way out
                     if (hits[h] <= PTorso || hits[h] >= PThL) { float a = Vector3.Dot(o, tAcross); o = Vector3.Dot(c - rig.Pelvis, tAcross) >= 0f ? tAcross : -tAcross; g /= Mathf.Max(0.35f, Mathf.Abs(a)); }
                     else o = NoBack(o, c);
-                    if (g < 0f) { any = true; if (left) LastHitL = hits[h] * 10 + s; else LastHitR = hits[h] * 10 + s; if (s == 0) elbowPush -= o * g; else push -= o * g * (s < 4 ? 0.5f + t * 0.5f : 1f); }
+                    if (g < 0f) { any = true; if (left) LastHitL = hits[h] * 10 + s; else LastHitR = hits[h] * 10 + s; if (s == 0) elbowPush -= o * g; else Most(ref push, -o * g * (s < 4 ? 1f / (0.5f + t * 0.5f) : 1f)); }
                 }
                 if (prop && propLeft != left) // the helmet in the other hand
                 {
                     var d = c - propC; float m = d.magnitude, g = m - propR - r - Margin;
-                    if (g < 0f && m > 1e-5f) { any = true; push -= d / m * g; }
+                    if (g < 0f && m > 1e-5f) { any = true; Most(ref push, -d / m * g); }
                 }
             }
             if (!any) return;
