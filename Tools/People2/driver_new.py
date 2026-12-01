@@ -254,7 +254,8 @@ def build(repo, A, Q, rect):
     tether = Part(hp['HANS:HANS_Tether'], src, SPINE3)
     # the helmet reads small over the narrow shoulders: 8% bigger about its centre (the model's own proportions otherwise)
     hc = np.array([0.0, 1.62, 0.04])
-    for hpart in (shell, frame, visor, trim, seal): hpart.P = hc + (hpart.P - hc) * HELMET_SCALE + hshift
+    hs = 0.94 if ANNY else HELMET_SCALE  # (ANNY: a real helmet to body ratio, ~26 cm wide on a 1.75 m driver)
+    for hpart in (shell, frame, visor, trim, seal): hpart.P = hc + (hpart.P - hc) * hs + hshift
     # ---- atlas tiles (atlas = 2048 x 1024: the suit 1024^2 at rect, gloves / boots / shell / solid tiles to its right)
     x, y, w, h = rect
     A.place('suit', suit[0].img, (x, y, 1024, 1024))

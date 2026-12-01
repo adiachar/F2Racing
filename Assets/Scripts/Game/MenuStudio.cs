@@ -244,12 +244,12 @@ public sealed class MenuStudio
         else if (gKind == GWave) { People.Sample(People.MWave, gT, buf2); People.Blend(buf, buf2, gw, buf); }
         else if (gKind == GTalk) { People.Sample(People.MTalk, gT + 0.5f, buf2); People.Blend(buf, buf2, gw * 0.85f, buf); }
         rig.Apply(buf);
+        rig.Upright(0.85f); // (Adi: a confident upright stance, not the clip's bent knees and hunched back)
 
         var tr = rig.tr; Vector3 right = tr.right, fwd = tr.forward, up = tr.up;
         var b = rig.b;
-        // relaxed posture over the clip: chest a touch forward (no puffed chest), shoulders dropped, feet a little
-        // closer together (a normal stance, not a wide one)
-        Turn(b[People.JSpine3], 2.5f * pw, right);
+        // over that: chest up a touch, shoulders dropped, feet a little closer together (a normal stance, not a wide one)
+        Turn(b[People.JSpine3], -1.5f, right);
         Turn(b[People.JClavL], 3f * pw, fwd); Turn(b[People.JClavR], -3f * pw, fwd);
         Turn(b[People.JThighL], 3.5f * pw, fwd); Turn(b[People.JCalfL], -3.5f * pw, fwd);
         Turn(b[People.JThighR], -3.5f * pw, fwd); if (calfR >= 0) Turn(b[calfR], 3.5f * pw, fwd);
@@ -279,7 +279,7 @@ public sealed class MenuStudio
         }
         // the head: a slow wander ahead, or a glance aside (to his left, as if at the pit wall)
         var head = b[People.JHead].position;
-        var look = head + fwd * 3f + right * (Mathf.Sin(t * 0.23f) * 0.6f + Mathf.Sin(t * 0.61f) * 0.2f) + up * (Mathf.Sin(t * 0.17f) * 0.18f - 0.08f);
+        var look = head + fwd * 3f + right * (Mathf.Sin(t * 0.23f) * 0.6f + Mathf.Sin(t * 0.61f) * 0.2f) + up * (Mathf.Sin(t * 0.17f) * 0.12f + 0.02f);
         rig.LookAt(look, 0.5f);
         if (gKind == GGlance) rig.LookAt(head - right * 3f + fwd * 1.2f - up * 0.1f, gw);
         // soft contact shadow under him on the paper (local to the studio root; the ellipse stays level to the camera)

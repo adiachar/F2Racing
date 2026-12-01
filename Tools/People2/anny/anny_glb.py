@@ -25,6 +25,7 @@ for s, S in (('l', 'Left'), ('r', 'Right')):
 def bname(i):
     n = names[i]; return MIXN.get(n, 'Hips' if n == 'Root' else n)
 sh = Vector((0, 0, DZ))
+SC = 1.045   # (Adi: 1.68 m read as a child next to the helmet -> 1.75 m, a typical driver's height)
 
 # ---- armature (Root dropped: its weights go to Hips)
 ad = bpy.data.armatures.new('Armature'); arm = bpy.data.objects.new('Armature', ad); bpy.context.collection.objects.link(arm)
@@ -32,7 +33,7 @@ bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT'
 eb = {}
 for i, n in enumerate(names):
     if n == 'Root': continue
-    b = ad.edit_bones.new(bname(i)); b.head = Vector(H[i]) + sh; b.tail = Vector(T[i]) + sh
+    b = ad.edit_bones.new(bname(i)); b.head = (Vector(H[i]) + sh) * SC; b.tail = (Vector(T[i]) + sh) * SC
     if (b.tail - b.head).length < 1e-4: b.tail = b.head + Vector((0, 0, 0.02))
     eb[i] = b
 for i, b in eb.items():
@@ -42,7 +43,7 @@ bpy.ops.object.mode_set(mode='OBJECT')
 
 # ---- skin weights: from the body by its 4 nearest vertices (inverse distance)
 kd = kdtree.KDTree(len(BV))
-for i, p in enumerate(BV): kd.insert(Vector(p) + sh, i)
+for i, p in enumerate(BV): kd.insert((Vector(p) + sh) * SC, i)
 kd.balance()
 def dense(idx):
     w = np.zeros(len(names))
@@ -74,7 +75,7 @@ def imp_obj(p):
     bpy.ops.wm.obj_import(filepath=p, forward_axis='Y', up_axis='Z'); o = bpy.context.selected_objects[0]
     o.location = (0, 0, 0); return o
 def shift(o):
-    for v in o.data.vertices: v.co += sh
+    for v in o.data.vertices: v.co = (v.co + sh) * SC
 
 def image_mat(name, img):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; p = nt.nodes['Principled BSDF']
@@ -144,7 +145,7 @@ gloves = gear(f'{IN}/gloves_col.ply', 'Gloves', 1024)
 
 # ---- neck (balaclava under the helmet): body faces round the neck
 bm = bmesh.new()
-vs = [bm.verts.new(Vector(p) + sh) for p in BV]
+vs = [bm.verts.new((Vector(p) + sh) * SC) for p in BV]
 F = D['f']
 for f in F:
     z = BV[f][:, 2]

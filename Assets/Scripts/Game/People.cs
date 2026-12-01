@@ -486,6 +486,16 @@ public static class People
             smr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; smr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
             this.gear = gear; SetLod(0);
         }
+        // pull the torso, neck, head and legs towards the bind pose (upright, legs straight, feet flat at hip width) by w,
+        // the pelvis back to its standing height: a confident upright stance over any clip (MenuStudio). No allocation.
+        public void Upright(float w)
+        {
+            if (w <= 0f) return;
+            for (int j = JPelvis; j <= JHead; j++) b[j].localRotation = Quaternion.Slerp(b[j].localRotation, body.q[j], w);
+            for (int j = JThighL; j < NJ; j++) b[j].localRotation = Quaternion.Slerp(b[j].localRotation, body.q[j], w);
+            var lp = b[JPelvis].localPosition; var rp = body.t[JPelvis] * scale;
+            b[JPelvis].localPosition = new Vector3(lp.x, Mathf.Lerp(lp.y, rp.y, w), lp.z);
+        }
         public void SetGear(int g) { if (g == gear) return; gear = g; int l = lod; lod = -1; SetLod(l); }
         public bool Real => body.real;
         // the LOD for a camera distance (m): realistic bodies 3 levels (~4k / 1.5k / 0.5k triangles), the old ones 2
