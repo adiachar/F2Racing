@@ -647,7 +647,7 @@ public partial class GameManager
             Vector3 sh = b[left ? People.JUpL : People.JUpR].position, mid = (b[People.JUpL].position + b[People.JUpR].position) * 0.5f;
             var carryRot = Quaternion.LookRotation((fwd - (-up + side * 0.25f).normalized * Vector3.Dot(fwd, (-up + side * 0.25f).normalized)).normalized, (-up + side * 0.25f).normalized) * helmFrameInv;
             Vector3 c0 = carried ? rig.Pelvis + lastCarryC : sh - up * (0.62f * rig.scale + GripUp) + side * 0.06f + fwd * 0.03f;
-            Vector3 pFront = mid + fwd * 0.45f + up * 0.08f, pTop = H.position + up * 0.32f + fwd * 0.08f;
+            Vector3 pFront = mid + fwd * 0.55f + up * 0.12f, pTop = H.position + up * 0.36f + fwd * 0.10f; // (well clear of his face)
             Vector3 c; Quaternion rot;
             float s1 = Smooth(u / 0.35f), s2 = Smooth((u - 0.35f) / 0.3f), s3 = Smooth((u - 0.65f) / 0.35f);
             c = Vector3.Lerp(Vector3.Lerp(Vector3.Lerp(c0, pFront, s1), pTop, s2), wornC, s3);
