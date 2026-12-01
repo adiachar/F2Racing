@@ -64,14 +64,14 @@ def curve(ctrl, step=0.0005, smooth=6):
     return C   # (not snapped again: the nearest texel jumps between folds at the shoulder, a wobbly line)
 
 
-def dist_to(C, sel=None, far=0.06):
+def dist_to(C, sel=None, far=0.06, tang=False):
     """distance (m) of every texel to the curve C (np.inf beyond far)"""
     d = np.full(n, np.inf)
     lo = C.min(0) - far; hi = C.max(0) + far
     m = np.all((P > lo) & (P < hi), axis=1)
     if sel is not None: m &= sel
     idx = np.where(m)[0]
-    dd, j = cKDTree(C).query(P[idx], distance_upper_bound=far); ok = np.isfinite(dd)
+    dd, j = cKDTree(C).query(P[idx], distance_upper_bound=far); ok = np.isfinite(dd) & tang
     # (measured in the surface's tangent plane: the smoothed curve sits a mm or two off the cloth on the round of the
     #  shoulder, and a 3 mm cord measured in 3D would break up there)
     r = P[idx[ok]] - C[j[ok]]; nn = N[idx[ok]]; rn = np.sum(r * nn, 1)
@@ -128,7 +128,7 @@ for s in (1.0, -1.0):
     F1 = surf(s * 0.178, 0.435, 'front', (0, 1)); B1 = surf(s * 0.178, 0.435, 'back', (0, 1))
     S1 = surf(s * 0.15, -0.01, 'top', (0, 1)); S2 = surf(s * 0.098, -0.015, 'top', (0,))
     for ctrl in ([F0, F1, SP], [B0, B1, SP], [SP, S1, S2]):
-        C = curve(ctrl, smooth=8); d = dist_to(C, None, far=0.02)
+        C = curve(ctrl, smooth=8); d = dist_to(C, None, far=0.02, tang=True)
         pip = aa(d, CORD / 2); paint(pip, WHITE); cord = np.maximum(cord, pip)
     # sleeve: along the outer side of the arm (outward and up from the bone)
     ctrl = [SP]
@@ -138,7 +138,7 @@ for s in (1.0, -1.0):
         for t in ts:
             c = a3 + t * (b3 - a3); m = (np.linalg.norm(V - c, axis=1) < 0.09) & np.isin(LV, (1, 2))
             ctrl.append(snap(V[m][np.argmax((V[m] - c) @ o)][None])[0])
-    SL = curve(ctrl, smooth=12); d = dist_to(SL, np.isin(LAB, (0, 1, 2)), far=0.02)
+    SL = curve(ctrl, smooth=12); d = dist_to(SL, np.isin(LAB, (0, 1, 2)), far=0.02, tang=True)
     pip = aa(d, CORD / 2); paint(pip, WHITE); cord = np.maximum(cord, pip)
     # ---- white cuff at the end of the sleeve
     sel = (LAB == 2) & (SIDE == s)
