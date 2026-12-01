@@ -213,7 +213,7 @@ public sealed class BodyClear
                 for (int h = 0; h < hits.Length; h++)
                 {
                     if (s == 0 && hits[h] == PHead) continue;
-                    float g = Gap(hits[h], c, r, out Vector3 o) - Margin;
+                    float g = Gap(hits[h], c, r, out Vector3 o) - Margin; o = NoBack(o);
                     if (g < 0f) { any = true; if (s == 0) elbowPush -= o * g; else push -= o * g * (s < 4 ? 0.5f + t * 0.5f : 1f); }
                 }
                 if (prop && propLeft != left) // the helmet in the other hand
@@ -238,12 +238,22 @@ public sealed class BodyClear
             bool any = false;
             for (int h = 0; h < propHits.Length; h++)
             {
-                float g = Gap(propHits[h], c, r, out Vector3 o) - Margin;
+                float g = Gap(propHits[h], c, r, out Vector3 o) - Margin; o = NoBack(o);
                 if (g < 0f) { any = true; c -= o * g; }
             }
             if (!any) break;
         }
         return c;
+    }
+
+    // a way out that never goes backwards (Adi: hands and the helmet in front of the body line, not trailing behind it):
+    // the backward part dropped, sideways (or forwards) instead
+    Vector3 NoBack(Vector3 o)
+    {
+        Vector3 f = rig.tr.forward; float d = Vector3.Dot(o, f);
+        if (d >= 0f) return o;
+        o -= f * d; float m = o.magnitude;
+        return m > 1e-3f ? o / m : f;
     }
 
     // ------------------------------------------------------------------ the check

@@ -608,7 +608,7 @@ public partial class GameManager
             var b = rig.b; var tr = rig.tr; Vector3 fwd = tr.forward, up = tr.up, side = left ? -tr.right : tr.right;
             Transform ua = b[left ? People.JUpL : People.JUpR], la = b[left ? People.JLoL : People.JLoR], hd = b[left ? People.JHandL : People.JHandR];
             float arm = (la.position - ua.position).magnitude + (hd.position - la.position).magnitude + 0.075f * rig.scale;
-            Vector3 c = ua.position - up * (arm * 0.96f + GripUp) + side * 0.03f + fwd * (0.02f + 0.01f * Mathf.Sin(t * 5.5f));
+            Vector3 c = ua.position - up * (arm * 0.96f + GripUp) + side * 0.03f + fwd * (Vector3.Dot(rig.Pelvis - ua.position, fwd) + 0.04f + 0.01f * Mathf.Sin(t * 5.5f));
             if (clear != null) { clear.SetProp(false, c, HelmR, left); c = clear.ClearProp(c, HelmR); }
             rig.Arm(left, c + up * GripUp + fwd * GripFwd, 1f, -fwd + side * 0.4f);
             hd.localRotation = People.bodies[People.DriverBody].q[left ? People.JHandL : People.JHandR]; // a straight wrist
