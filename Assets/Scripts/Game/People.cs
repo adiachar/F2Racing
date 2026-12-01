@@ -18,6 +18,8 @@
 //  * Resources/People2/people2.bytes + people2_atlas.png (public, CC0, Adi's asset pack Art/People3): "Driver"
 //    (driver_01: seamed suit, gloves, racing boots, closed helmet; 19k-tri hero LOD + ~4k / 1.5k / 0.5k: the player's
 //    driver in the menu studio, the pre-race walk and the podium) and "Driver2" (driver_02, the rivals on the podium).
+//    The Anny "Driver" has three mesh rows (GearRow): the helmet on, the bare head (GBare: face with eyes, brows, fine
+//    beard and a fade haircut as alpha-clipped shells) and the helmet alone (DriverHelmet: held in the hand).
 //  * Resources/People2/people3.bytes + people3_atlas.png (public, MIT: Microsoft Rocketbox, Art/People3/LICENSE_rocketbox.md;
 //    the crew helmet is tomkart's, CC BY): 4 engineers "Eng1-4" (team shirt, own headset; variant 0 = the crew helmet:
 //    the stop crew and the garage crew, CrewBodyOf; EngineerBodyOf), 3 marshals "Marshal1-3" (MarshalBodyOf),
@@ -156,7 +158,7 @@ public static class People
         }
         Mocap = mocap; WalkStride = mocap && all[MWalk].stride > 0.3f ? all[MWalk].stride : 1.66f;
         crewM.Clear(); crewF.Clear(); engM.Clear(); engF.Clear(); fanL.Clear(); marshalL.Clear(); officialL.Clear();
-        DriverBody = -1; Driver2Body = -1; photoBody = -1; presenterBody = -1; podiumLoaded = false;
+        DriverBody = -1; Driver2Body = -1; helmetMesh = null; photoBody = -1; presenterBody = -1; podiumLoaded = false;
         int avatar = Classify(bl, bs.Length);
         if (avatar >= 0 && engM.Count + engF.Count == 0) crewM.Add(avatar);
         bodies = bl.ToArray(); clips = all;
@@ -511,7 +513,7 @@ public static class People
         public void SetLod(int l)
         {
             l = Mathf.Clamp(l, 0, body.mesh.GetLength(1) - 1); if (l == lod) return; lod = l;
-            var ms = body.mesh[Mathf.Clamp(gear, 0, body.mesh.GetLength(0) - 1), l];
+            var ms = body.mesh[GearRow(body, gear), l];
             smr.sharedMesh = ms;
             if (body.mat != null) { var want = ms.subMeshCount > 1 ? body.mats2 : body.mats1; if (want != curMats) { curMats = want; smr.sharedMaterials = want; } }
             smr.quality = l == 0 ? SkinQuality.Bone4 : SkinQuality.Bone2;
@@ -616,6 +618,34 @@ public static class People
     }
     public static int FanCount => fanL.Count;
     // the material a body draws with (its pack's textured People2 material, else the palette one): for baked meshes
+    // the mesh row of a gear: the pack driver ("Driver", 3 rows: helmet on, bare head, the helmet alone) maps GBare to its
+    // bare head and every other gear to the helmet; other bodies: one row per gear (clamped)
+    internal static int GearRow(Body b, int gear)
+    {
+        int n = b.mesh.GetLength(0);
+        if (b.name == "Driver" && n == 3) return gear == GBare ? 1 : 0;
+        return Mathf.Clamp(gear, 0, n - 1);
+    }
+    // the pack driver's helmet on its own (Adi: held in the hand, put on at the start): an unskinned mesh in the Head
+    // joint's local space (parented under the Head bone with an identity transform it sits where it is worn); draw it
+    // with MatOf(DriverBody) and the driver's _Pal (DriverPalette: RHelmet / RHelmetTop / RVisor). null without the pack.
+    static Mesh[] helmetMesh;
+    public static Mesh DriverHelmet(int lod)
+    {
+        if (bodies == null || DriverBody < 0) return null;
+        var b = bodies[DriverBody];
+        if (b.name != "Driver" || b.mesh.GetLength(0) < 3) return null;
+        int nl = b.mesh.GetLength(1); lod = Mathf.Clamp(lod, 0, nl - 1);
+        if (helmetMesh == null || helmetMesh.Length != nl) helmetMesh = new Mesh[nl];
+        if (helmetMesh[lod] != null) return helmetMesh[lod];
+        var src = b.mesh[2, lod]; var bind = b.bind[JHead];
+        var v = src.vertices; var n = src.normals;
+        for (int i = 0; i < v.Length; i++) { v[i] = bind.MultiplyPoint3x4(v[i]); if (i < n.Length) n[i] = bind.MultiplyVector(n[i]).normalized; }
+        var m = new Mesh { name = "DriverHelmet" + lod, hideFlags = HideFlags.DontUnloadUnusedAsset };
+        m.vertices = v; m.normals = n; m.uv = src.uv; m.colors32 = src.colors32; m.triangles = src.triangles; m.RecalculateBounds();
+        helmetMesh[lod] = m;
+        return m;
+    }
     public static Material MatOf(int body) => bodies != null && body >= 0 && body < bodies.Length && bodies[body].mat != null ? bodies[body].mat : Mat();
     public static bool IsReal(int body) => bodies != null && body >= 0 && body < bodies.Length && bodies[body].real;
     public const float DriverStance = 6f; // (feet at hip width instead of ~0.42 m apart)

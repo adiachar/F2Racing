@@ -4,7 +4,11 @@
 # driver_new.py builds the game's "Driver" from it.  Blender 4.0+, numpy:
 #   blender -b -P anny_glb.py -- <in_dir> <out.glb>
 # in_dir: anny_adi.npz (body: v, f, h, t, wi, ww, names), suit_uv.obj, suit_albedo_game.png, patch_uv.npy, pieces.obj,
-#         boots_col.ply, gloves_col.ply (vertex colours)
+#         boots_col.ply, gloves_col.ply (vertex colours), or (v2, preferred when present) boots_lod1.obj / gloves_lod1.obj +
+#         boots_albedo.png / gloves_albedo.png (the boots-and-gloves thread's textured gear); the bare head (Adi: "he is
+#         the main person of the story"): head_uv.obj + head_albedo.png (Anny's own head and neck faces, painted skin,
+#         brows, fine beard, fade haircut), eyes_game.obj + eye_albedo.png (MakeHuman CC0 high-poly eyes fitted by their
+#         mhclo, catchlights painted in), hair_game.obj + hair_game.png (hair and beard shells, alpha = strand coverage)
 # Source frame: z up, front -y, metres, feet at z = -0.845 -> shifted so the feet stand on z = 0 (glTF: y up).
 import bpy, bmesh, sys, os
 import numpy as np
@@ -140,8 +144,21 @@ def gear(fn, name, res):
     o.data.materials.clear(); o.data.materials.append(image_mat(name, im))
     o.data.color_attributes.remove(o.data.color_attributes[0])
     return o
-boots = gear(f'{IN}/boots_col.ply', 'Boots', 1024)
-gloves = gear(f'{IN}/gloves_col.ply', 'Gloves', 1024)
+def textured(fn, name, albedo):
+    o = imp_obj(fn); o.name = name; shift(o)
+    im = bpy.data.images.load(albedo); im.pack()
+    o.data.materials.clear(); o.data.materials.append(image_mat(name, im)); return o
+if os.path.exists(f'{IN}/boots_lod1.obj'):
+    boots = textured(f'{IN}/boots_lod1.obj', 'Boots', f'{IN}/boots_albedo.png')
+    gloves = textured(f'{IN}/gloves_lod1.obj', 'Gloves', f'{IN}/gloves_albedo.png')
+else:
+    boots = gear(f'{IN}/boots_col.ply', 'Boots', 1024)
+    gloves = gear(f'{IN}/gloves_col.ply', 'Gloves', 1024)
+# ---- the bare head: face + neck, eyes, hair / beard shells (the "bare" gear: helmet off)
+heads = []
+if os.path.exists(f'{IN}/head_uv.obj'):
+    for fn, name, tex in (('head_uv.obj', 'Head', 'head_albedo.png'), ('eyes_game.obj', 'Eyes', 'eye_albedo.png'), ('hair_game.obj', 'Hair', 'hair_game.png')):
+        heads.append(textured(f'{IN}/{fn}', name, f'{IN}/{tex}'))
 
 # ---- neck (balaclava under the helmet): body faces round the neck
 bm = bmesh.new()
@@ -160,12 +177,14 @@ neck.data.materials.append(image_mat('Neck', img))
 # ---- skin (hands' gloves: arm + hand + finger bones; boots: leg + foot bones)
 legset = {i for i, n in enumerate(names) if n.startswith(('calf', 'foot', 'ball'))}
 handset = {i for i, n in enumerate(names) if n.startswith(('lowerarm', 'hand', 'index', 'middle', 'ring', 'pinky', 'thumb'))}
-for o, only in ((suit, None), (boots, legset), (gloves, handset), (neck, None)):
+headset = {i for i, n in enumerate(names) if n in ('head', 'neck_01')}
+for o, only in [(suit, None), (boots, legset), (gloves, handset), (neck, None)] + [(h, None if h.name == 'Head' else headset) for h in heads]:
     skin(o, only); print('skinned', o.name, len(o.data.vertices), flush=True)
 
 # ---- LODs (collapse decimation keeps uvs and weights): triangle targets per part
-TGT = {'Suit': [8000, 2300, 900, 320], 'Boots': [900, 300, 120, 50], 'Gloves': [1400, 400, 140, 60], 'Body_Suited': [300, 120, 60, 24]}
-for o in (suit, boots, gloves, neck):
+TGT = {'Suit': [8000, 2300, 900, 320], 'Boots': [1800, 500, 160, 50], 'Gloves': [2000, 560, 180, 60], 'Body_Suited': [300, 120, 60, 24],
+       'Head': [4200, 1400, 500, 160], 'Eyes': [600, 200, 60, 24], 'Hair': [1700, 600, 200, 60]}
+for o in [suit, boots, gloves, neck] + heads:
     bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.object.mode_set(mode='OBJECT')
     base = o.name; nt0 = len(o.data.polygons)

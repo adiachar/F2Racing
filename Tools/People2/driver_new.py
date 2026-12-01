@@ -236,6 +236,11 @@ def build(repo, A, Q, rect):
     suit = [Part(lod('Suit', k), src) for k in range(4)]
     boots = [Part(lod('Boots', k), src) for k in range(4)]
     gloves = [Part(lod('Gloves', k), src) for k in range(4)]
+    bare = ANNY and 'Head_LOD0' in byname   # the helmet-off head (face, eyes, hair / beard shells)
+    if bare:
+        headp = [Part(lod('Head', k), src) for k in range(4)]
+        eyes = [Part(lod('Eyes', k), src) for k in range(4)]
+        hair = [Part(lod('Hair', k), src) for k in range(4)]
     neck = []
     for k in range(4):
         p = Part(lod('Body_Suited', k), src)
@@ -265,6 +270,16 @@ def build(repo, A, Q, rect):
     sol = {'dark': (x + 1536, y + 512, 32, 32), 'visor': (x + 1568, y + 512, 32, 32), 'frame': (x + 1600, y + 512, 32, 32),
            'neck': (x + 1632, y + 512, 32, 32)}
     for k, r in sol.items(): A.place(k, None, r, solid=(0.5, 0.5, 0.5) if k in ('frame', 'neck') else (0.03, 0.03, 0.035) if k != 'visor' else (0.02, 0.025, 0.04))
+    if bare:  # (atlas 2048 x 2048: the head's tiles in the lower half) their own colours: no tint
+        A.place('head', headp[0].img, (x, y + 1024, 1024, 1024))
+        A.place('hair', hair[0].img, (x + 1024, y + 1024, 512, 512))
+        A.place('eyes', eyes[0].img, (x + 1536, y + 1024, 256, 256))
+        for key in ('head', 'hair', 'eyes'):
+            tx, ty, tw, th, *_ = A.tiles[key]; A.tint[ty:ty + th, tx:tx + tw] = 0.0; A.acc[ty:ty + th, tx:tx + tw] = 0.0
+        # hair / beard shells: alpha clip by strand coverage (People2Hair)
+        tx, ty, tw, th, *_ = A.tiles['hair']
+        al = np.asarray(hair[0].img.convert('RGBA'), np.float32)[..., 3] / 255.0
+        A.cutm[ty:ty + th, tx:tx + tw] = 1; A.cut[ty:ty + th, tx:tx + tw] = cv2.resize(al, (tw, th), interpolation=cv2.INTER_AREA)
 
     def tile_uv(key, n): rx, ry, rw, rh = A.tiles[key][:4]; return np.tile([(rx + rw / 2) / A.w, (ry + rh / 2) / A.h], (n, 1))
     # ---- seams / quilting: cavity from the normal map + the ORM occlusion, multiplied into the colour (no shader cost)
@@ -328,7 +343,22 @@ def build(repo, A, Q, rect):
         lods.append(m)
     allp = np.concatenate([lods[0]['P']])
     height = float(allp[:, 1].max() - allp[:, 1].min())
-    return src, lods, height
+    if not bare: return src, [lods], height
+    # variant 1 (People.GBare): helmet off: the suit with the head, eyes and the hair / beard shells (second sub-mesh)
+    B.KIND_REG.update({'dskin': B.RNeck, 'deye': B.RNeck})
+    blods, hlods = [], []
+    for k in range(4):
+        m = finalize_n([(suit[k], A.map('suit', suit[k].uv), 'dsuit'), (boots[k], A.map('boots', boots[k].uv), 'dboot'),
+                        (gloves[k], A.map('gloves', gloves[k].uv), 'dglove'), (headp[k], A.map('head', headp[k].uv), 'dskin'),
+                        (eyes[k], A.map('eyes', eyes[k].uv), 'deye')], None)
+        hm = finalize_n([(hair[k], A.map('hair', hair[k].uv), 'shell')], None)
+        n0 = len(m['P'])
+        for key in ('P', 'N', 'UV', 'KW', 'R', 'A'): m[key] = np.concatenate([m[key], hm[key]])
+        m['IH'] = hm['I'] + n0
+        blods.append(m)
+        # variant 2: the helmet alone (People.DriverHelmet: held in the hand, put on at the start)
+        hlods.append(finalize_n(H, None) if HELMET_LODS[k] is None else decimated_helmet(H, HELMET_LODS[k]))
+    return src, [lods, blods, hlods], height
 
 
 def decimated_helmet(H, target):
