@@ -58,8 +58,9 @@ public sealed class BodyClear
         int calfR = Child(People.JThighR), footR = calfR >= 0 ? Child(calfR) : -1;
         int[] a = { People.JPelvis, People.JNeck, People.JUpL, People.JLoL, People.JHandL, People.JUpR, People.JLoR, People.JHandR,
                     People.JThighL, People.JCalfL, People.JFootL, People.JThighR, calfR, footR };
+        int toeL = Child(People.JFootL), toeR = footR >= 0 ? Child(footR) : -1; // (the foot runs heel -> toe, not down the shin)
         int[] bb = { People.JNeck, People.JHead, People.JLoL, People.JHandL, -1, People.JLoR, People.JHandR, -1,
-                     People.JCalfL, People.JFootL, -1, calfR, footR, -1 };
+                     People.JCalfL, People.JFootL, toeL, calfR, footR, toeR };
         for (int p = 0; p < NP; p++) { s.ja[p] = a[p]; s.jb[p] = bb[p]; s.tip[p] = p == PHandL || p == PHandR ? 0.17f : 0.2f; }
         // the joints in bind (mesh) space
         var bind = m.bindposes; var jp = new Vector3[People.NJ];
@@ -185,8 +186,10 @@ public sealed class BodyClear
     // ------------------------------------------------------------------ solve: arms out of the body, the legs and the prop
     static readonly int[] armHits = { PTorso, PThL, PThR, PCaL, PCaR };
 
+    public float LastPushL, LastPushR; // (debug: how far each palm was moved this frame, m)
     public void Solve(Vector3 poleL, Vector3 poleR)
     {
+        LastPushL = LastPushR = 0f;
         for (int k = 0; k < 2; k++) SolveArm(k == 0, k == 0 ? poleL : poleR);
     }
 
@@ -215,6 +218,7 @@ public sealed class BodyClear
                 }
             }
             if (!any) return;
+            if (left) LastPushL += push.magnitude; else LastPushR += push.magnitude;
             var palm = rig.Palm(left) + push;
             rig.Arm(left, palm, 1f, pole + elbowPush * 20f);
         }
