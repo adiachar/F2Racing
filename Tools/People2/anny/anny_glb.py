@@ -87,13 +87,16 @@ def image_mat(name, img):
     p.inputs['Roughness'].default_value = 0.75; return m
 
 # ---- suit + pieces (pieces get the uv of a solid patch: black trim / dark red placket)
-suit = imp_obj(f'{IN}/suit_uv.obj'); suit.name = 'Suit'
+# (suit_uv_fit.obj / pieces_fit.obj when present: the draped suit pulled in where it stood off the body by more than
+#  6-7 mm, a little more ease at the crotch, armpits and seat; Adi: "the dress fit is not looking good")
+FIT = os.path.exists(f'{IN}/suit_uv_fit.obj')
+suit = imp_obj(f'{IN}/suit_uv_fit.obj' if FIT else f'{IN}/suit_uv.obj'); suit.name = 'Suit'
 pu = np.load(f'{IN}/patch_uv.npy')
-pieces = imp_obj(f'{IN}/pieces.obj')
+pieces = imp_obj(f'{IN}/pieces_fit.obj' if FIT else f'{IN}/pieces.obj')
 pcs = [o for o in bpy.context.selected_objects]
 for o in pcs:
     if not o.data.uv_layers: o.data.uv_layers.new(name='UVMap')
-    uvp = pu[1] if 'placket' in o.name else pu[0]
+    uvp = pu[0]  # (the zip placket too: black zip tape lying flat on the chest; dark red read as a loose strap)
     for l in o.data.uv_layers[0].data: l.uv = (float(uvp[0]), float(uvp[1]))
 bpy.ops.object.select_all(action='DESELECT')
 for o in pcs: o.select_set(True)

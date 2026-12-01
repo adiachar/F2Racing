@@ -130,3 +130,5 @@ Both accounts read this file before starting work and add a short dated line whe
 - 2026-11-19 lead: chase camera tied to the car (no lag/shuffle); brief for the graphics account written.
 - 2026-12-01 (lead/drivers): Menu driver promo stance (quarter turn, weight on one leg, arms folded; ?pose=0-3 & byaw= to compare in WebGL). MenuStudio.cs only.
 - 2026-12-01 (lead/drivers): Driver pack: bare head variant (GBare: face, MakeHuman CC0 eyes with catchlights, brows, fine beard, fade haircut), helmet-only row + People.DriverHelmet(lod) for the hand-held helmet, v2 textured boots/gloves. People.cs GearRow. Atlas 2048x2048.
+- 2026-12-01 (lead/drivers): Driver suit fitted closer to the body (6-7 mm ease, more at crotch/armpits/seat); face: lips on the real mouth line, smaller catchlights.
+- 2026-12-01 (lead/drivers): Driver zip placket lies flat on the chest in black zip tape (was a loose red strap).
