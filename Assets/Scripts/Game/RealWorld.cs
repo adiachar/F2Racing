@@ -1558,6 +1558,13 @@ public static class RealWorld
                 }
                 // gardens: trees round the buildings near the circuit (a house alone in a bare field looks dropped there)
                 if (p < 0.3f && d < 380f && !Flagged(x, z) && (Built(x + 9f, z) || Built(x - 9f, z) || Built(x, z + 9f) || Built(x, z - 9f))) { p = 0.4f; src = 2; }
+                // street circuits: the steep banks next to the track (terraces under the roads above, e.g. Monaco's Tabac) are
+                // planted hillside gardens, not bare earth: dense scrub with pines / palms (same tree budget, nearer first)
+                if (street && p < 0.6f && d < 170f && kind != 1 && !Flagged(x, z))
+                {
+                    float gx = Ground(x + 3f, z) - Ground(x - 3f, z), gz = Ground(x, z + 3f) - Ground(x, z - 3f);
+                    if (gx * gx + gz * gz > 9f && !Built(x, z)) { p = d < 90f ? 1.5f : 0.8f; src = 3; } // slope > 0.5 (27 deg)
+                }
                 if (p <= 0f) continue;
                 if (d > 300f) p *= 0.6f;
                 int cnt = (int)p + (rnd.NextDouble() < p - (int)p ? 1 : 0);
@@ -1584,6 +1591,7 @@ public static class RealWorld
             TreeKind tk;
             float r = (float)rnd.NextDouble();
             if (t.src == 1) tk = env.tree2 != TreeKind.None && r < env.tree2Share ? env.tree2 : env.tree;
+            else if (t.src == 3) tk = r < 0.55f ? TreeKind.Scrub : env.tree2 != TreeKind.None && r < 0.55f + 0.45f * env.tree2Share ? env.tree2 : env.tree;
             else if (med) tk = env.tree2 != TreeKind.None && r < env.tree2Share ? env.tree2 : env.tree;
             else tk = env.tree == TreeKind.Scrub && r < 0.5f ? TreeKind.Scrub : TreeKind.Broadleaf;
             if (tk == TreeKind.None) tk = TreeKind.Broadleaf;
