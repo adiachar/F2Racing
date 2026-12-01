@@ -50,7 +50,7 @@ public sealed class MenuStudio
     // the menu stance (Adi: "need better stance"): 0 the old relaxed idle, 1 arms folded, 2 hands on hips, 3 one hand
     // on the hip; 1-3 stand like a driver's promo photo: a quarter turn, weight on one leg, the other knee easy and the
     // foot out, hips and shoulders tilted against each other, chest up, eyes on the camera. (?pose=N in WebGL picks one)
-    const int DefaultPose = 1;
+    const int DefaultPose = 2; // (hands on hips: Adi's pick of the four)
     int pose = DefaultPose; float bodyYaw;
 
     public bool Alive => root != null;
@@ -328,7 +328,7 @@ public sealed class MenuStudio
         // feet: the standing one under the hip, the free one out to the side and a little forward, toes turned out
         Vector3 cf = new Vector3(c.x, ank, c.z);
         Leg(People.JThighR, calfR, fr, cf + sS * 0.09f - fwd * 0.01f, qR, fwd + sS * 0.15f, up, 10f * Vector3.Dot(Vector3.Cross(fwd, sS), up));
-        Leg(People.JThighL, People.JCalfL, fl, cf + sL * 0.20f + fwd * 0.08f, qL, fwd + sL * 0.3f, up, 16f * Vector3.Dot(Vector3.Cross(fwd, sL), up));
+        Leg(People.JThighL, People.JCalfL, fl, cf + sL * 0.22f + fwd * 0.07f, qL, fwd + sL * 0.3f, up, 16f * Vector3.Dot(Vector3.Cross(fwd, sL), up));
         // arms: 1 folded (the clip), 2 both hands on the hips, 3 the standing side's hand on the hip, the other hanging
         if (pose == 2 || pose == 3)
         {
@@ -336,8 +336,8 @@ public sealed class MenuStudio
             {
                 bool left = k == 0; Vector3 side = left ? sL : sS;
                 if (pose == 3 && left) { Hang(true, 1f, t, right, fwd, up); continue; }
-                var hip = pel.position + side * 0.175f + up * 0.07f - fwd * 0.015f;
-                rig.Arm(left, hip, 1f, side * 1f - fwd * 0.5f);
+                var hip = pel.position + side * 0.17f + up * 0.07f + fwd * 0.01f;
+                rig.Arm(left, hip, 1f, side * 1.6f - fwd * 0.35f); // elbows well out to the sides
             }
         }
         // eyes on the camera, with a slow small wander; a glance aside or a nod now and then
@@ -383,8 +383,8 @@ public sealed class MenuStudio
     void Frame(int shot, float dt)
     {
         Vector3 subject, pos; float fov, fx;
-        if (shot == ShotDriver) { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0.12f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
-        else { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
+        if (shot == ShotDriver) { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0.12f, 0.72f, -6.0f); fov = 30f; fx = 0.5f; }
+        else { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0f, 0.72f, -6.0f); fov = 30f; fx = 0.5f; }
         subject += Origin; pos += Origin;
         float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : 1.78f;
         var dir = subject - pos; float dist = dir.magnitude;
