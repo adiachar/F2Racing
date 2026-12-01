@@ -147,8 +147,14 @@ def gear(fn, name, res):
     o.data.materials.clear(); o.data.materials.append(image_mat(name, im))
     o.data.color_attributes.remove(o.data.color_attributes[0])
     return o
-def textured(fn, name, albedo):
-    o = imp_obj(fn); o.name = name; shift(o)
+NECK_DROP = 0.012  # (Adi: the neck read long) the head sits 1.2 cm lower: the neck compressed between z 0.55 and 0.62
+def drop(z): t = min(max((z - 0.55) / 0.07, 0.0), 1.0); return -NECK_DROP * t * t * (3 - 2 * t)
+def lower_head(o):
+    for v in o.data.vertices: v.co.z += drop(v.co.z)
+def textured(fn, name, albedo, head=False):
+    o = imp_obj(fn); o.name = name
+    if head: lower_head(o)
+    shift(o)
     im = bpy.data.images.load(albedo); im.pack()
     o.data.materials.clear(); o.data.materials.append(image_mat(name, im)); return o
 if os.path.exists(f'{IN}/boots_lod1.obj'):
@@ -161,11 +167,11 @@ else:
 heads = []
 if os.path.exists(f'{IN}/head_uv.obj'):
     for fn, name, tex in (('head_uv.obj', 'Head', 'head_albedo.png'), ('eyes_game.obj', 'Eyes', 'eye_albedo.png'), ('hair_game.obj', 'Hair', 'hair_game.png')):
-        heads.append(textured(f'{IN}/{fn}', name, f'{IN}/{tex}'))
+        heads.append(textured(f'{IN}/{fn}', name, f'{IN}/{tex}', head=True))
 
 # ---- neck (balaclava under the helmet): body faces round the neck
 bm = bmesh.new()
-vs = [bm.verts.new((Vector(p) + sh) * SC) for p in BV]
+vs = [bm.verts.new((Vector((p[0], p[1], p[2] + drop(p[2]))) + sh) * SC) for p in BV]
 F = D['f']
 for f in F:
     z = BV[f][:, 2]

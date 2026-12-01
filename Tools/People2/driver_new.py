@@ -227,7 +227,7 @@ def build(repo, A, Q, rect):
     hshift = np.zeros(3)
     if ANNY:  # the helmet was modelled round driver_new's head: move it onto this head (rest pose, Unity space)
         M0 = Model(f'{repo}/{SRC}/driver_suited_m.glb'); s0 = Src(M0, 1.0)
-        hshift = src.P[src.idx['Head']] - s0.P[s0.idx['Head']] + np.array([0.0, -0.015, 0.0])  # (sits 1.5 cm lower: the Anny neck is longer)
+        hshift = src.P[src.idx['Head']] - s0.P[s0.idx['Head']] + np.array([0.0, -0.015 - 0.0125, 0.0])  # (sits 1.5 cm lower: the Anny neck is longer; and 1.25 cm more: the head was lowered, anny_glb NECK_DROP)
         print('  anny head shift', np.round(hshift, 3))
     byname = {}
     for d in M.prims: byname.setdefault(d['name'], d)
