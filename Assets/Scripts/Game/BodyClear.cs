@@ -185,6 +185,9 @@ public sealed class BodyClear
 
     // ------------------------------------------------------------------ solve: arms out of the body, the legs and the prop
     static readonly int[] armHits = { PTorso, PThL, PThR, PCaL, PCaR };
+    static readonly int[] armHitsL = { PTorso, PThL, PThR, PCaL, PCaR, PHead, PLoR, PHandR }; // (+ the head and the other forearm and hand:
+    static readonly int[] armHitsR = { PTorso, PThL, PThR, PCaL, PCaR, PHead, PLoL, PHandL }; //  the arms never cross each other)
+    static readonly int[] propHits = { PTorso, PThL, PThR, PCaL, PCaR, PHead };
 
     public float LastPushL, LastPushR; // (debug: how far each palm was moved this frame, m)
     public void Solve(Vector3 poleL, Vector3 poleR)
@@ -196,6 +199,7 @@ public sealed class BodyClear
     void SolveArm(bool left, Vector3 pole)
     {
         int up = left ? PUpL : PUpR, lo = left ? PLoL : PLoR, hd = left ? PHandL : PHandR;
+        var hits = left ? armHitsL : armHitsR;
         for (int it = 0; it < 3; it++)
         {
             Update();
@@ -206,9 +210,10 @@ public sealed class BodyClear
                 int p = s == 0 ? up : s < 4 ? lo : hd;
                 float t = s == 0 ? 1f : s < 4 ? (s - 1) / 2f : (s - 4f);
                 Vector3 c = Vector3.Lerp(A[p], B[p], t); float r = R(p, t);
-                for (int h = 0; h < armHits.Length; h++)
+                for (int h = 0; h < hits.Length; h++)
                 {
-                    float g = Gap(armHits[h], c, r, out Vector3 o) - Margin;
+                    if (s == 0 && hits[h] == PHead) continue;
+                    float g = Gap(hits[h], c, r, out Vector3 o) - Margin;
                     if (g < 0f) { any = true; if (s == 0) elbowPush -= o * g; else push -= o * g * (s < 4 ? 0.5f + t * 0.5f : 1f); }
                 }
                 if (prop && propLeft != left) // the helmet in the other hand
@@ -231,9 +236,9 @@ public sealed class BodyClear
         for (int it = 0; it < 3; it++)
         {
             bool any = false;
-            for (int h = 0; h < armHits.Length; h++)
+            for (int h = 0; h < propHits.Length; h++)
             {
-                float g = Gap(armHits[h], c, r, out Vector3 o) - Margin;
+                float g = Gap(propHits[h], c, r, out Vector3 o) - Margin;
                 if (g < 0f) { any = true; c -= o * g; }
             }
             if (!any) break;

@@ -564,6 +564,7 @@ public partial class GameManager
                 bool noseLeft = Vector3.Dot(Vector3.Cross(Vector3.up, face), f) < 0f;
                 Vector3 rim = c + f * (along + 0.25f) + outer * 0.5f; rim.y = c.y + 0.68f;
                 float onTub = Smooth((rt - (wt + 0.1f)) / 0.45f);
+                if (helm != null && edgeEnd > 0f) onTub *= 1f - Smooth((T - (edgeEnd - 1.95f)) / 0.3f); // (both hands go to the helmet)
                 rig.Arm(noseLeft, rim, onTub, -face + Vector3.up * 0.3f);
                 // the other hand to the visor at the end of the edge shot (it comes down in the onboard)
                 float visor = edgeEnd > 0f && helm == null ? Smooth((T - (edgeEnd - 0.95f)) / 0.45f) : 0f;
@@ -585,6 +586,7 @@ public partial class GameManager
                     float pu0 = edgeEnd > 0f ? edgeEnd - 1.75f : 1e9f, u = (T - pu0) / PutOnLen;
                     if (u <= 0f) { Carry(!noseLeft, T); if (clear != null) clear.Solve(-fwd - right * 0.6f, -fwd + right * 0.6f); PlaceCarried(!noseLeft); }
                     else PutOn(!noseLeft, u, T - pu0 - PutOnLen);
+                    if (clear != null && u > 1f) { clear.SetProp(false, Vector3.zero, 0f, false); clear.Solve(-fwd - right * 0.6f, -fwd + right * 0.6f); }
                 }
                 rigPos = pos;
             }
@@ -632,7 +634,8 @@ public partial class GameManager
             if (u >= 1f)
             {
                 if (!helmWorn) { helmWorn = true; rig.SetGear(People.GHelmet); helm.gameObject.SetActive(false); }
-                float back = 1f - Smooth(after / 0.45f); // the hands come down off the helmet
+                float back = 1f - Smooth(after / 0.45f); // the hands come down off the helmet, to his sides
+                Hang(true, 1f, after, right, fwd, up); Hang(false, 1f, after, right, fwd, up);
                 if (back > 0.001f)
                 {
                     rig.Arm(true, wornC - right * (HelmR + 0.01f) - up * 0.03f, back, -right * 0.8f - up * 0.3f + fwd * 0.2f);
