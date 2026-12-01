@@ -111,6 +111,8 @@ if os.path.exists(f'{IN}/boots_lod1.obj'):
             rb = np.linalg.norm(bd[sec], axis=1).max() + 0.004
             t = min(max((-0.615 - z) / 0.045, 0.0), 1.0); t = t * t * (3 - 2 * t)
             if rb > r: sv[i, :2] = c + d / max(r, 1e-6) * (r + (rb - r) * t)
+    # the hem raised 2 cm (the reference shows the boots' padded ankle strap and its number below the trouser leg)
+    low = sv[:, 2] < -0.70; sv[low, 2] = -0.70 + (sv[low, 2] + 0.70) * 0.45
     suit.data.vertices.foreach_set('co', sv.ravel()); suit.data.update()
 pieces = imp_obj(f'{IN}/pieces_fit.obj' if FIT else f'{IN}/pieces.obj')
 pcs = [o for o in bpy.context.selected_objects]

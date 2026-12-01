@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from posmap import posmap, bleed
 
 IN, OUT = sys.argv[1], sys.argv[2]; R = int(sys.argv[3]) if len(sys.argv) > 3 else 4096
-RED = np.array([196, 20, 30]) / 255.0; WHITE = np.array([236, 236, 232]) / 255.0; BELT = np.array([190, 19, 29]) / 255.0
+RED = np.array([174, 18, 27]) / 255.0; WHITE = np.array([236, 236, 232]) / 255.0; BELT = np.array([168, 17, 26]) / 255.0   # (a deeper red, as the reference)
 W_PANEL, GAP, CORD = 0.025, 0.0045, 0.003        # side panel half width, red gap, piping cord width (m)
 
 POS, NRM, M = posmap(f'{IN}/suit_uv_fit.obj', R)

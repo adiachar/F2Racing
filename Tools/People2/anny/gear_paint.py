@@ -12,7 +12,7 @@ from posmap import posmap, bleed
 import decals
 
 IN, OUT = sys.argv[1], sys.argv[2]; R = int(sys.argv[3]) if len(sys.argv) > 3 else 1024
-RED = np.array([196, 20, 30]) / 255.0; DRED = np.array([120, 12, 18]) / 255.0; WHITE = np.array([238, 238, 234]) / 255.0
+RED = np.array([174, 18, 27]) / 255.0; DRED = np.array([120, 12, 18]) / 255.0; WHITE = np.array([238, 238, 234]) / 255.0
 BLACK = np.array([22, 22, 24]) / 255.0; GREY = np.array([70, 70, 74]) / 255.0
 A = np.load(f'{IN}/anny_adi.npz', allow_pickle=True); J = {n: A['h'][i] for i, n in enumerate(A['names'])}
 JT = {n: A['t'][i] for i, n in enumerate(A['names'])}
@@ -69,7 +69,7 @@ def paint_boots():
         strap = step(z - s0) * step(s1 - z)
         putb(strap, RED * 0.92)
         # the ankle strap seen under the trouser hem: a padded band round the ankle with dark edges (the number on it)
-        a0, a1 = zmin + 0.057, zmin + 0.080
+        a0, a1 = zmin + 0.074, zmin + 0.097
         nz_ = ~(zone | (top & (np.abs(l) < 0.02) & (f > ff0 - 0.01)))
         putb(step(z - a0) * step(a1 - z) * nz_, RED * 0.86)
         putb((band(z - a0, 0.0009) + band(z - a1, 0.0009)) * nz_, DRED * 0.6)
@@ -85,7 +85,7 @@ def paint_boots():
         outer = sel & (P @ lat - cx > 0.01) & (N @ lat > 0.3)
         e2 = up; e1 = nz(np.cross(up, lat))           # reads left to right seen from outside the foot
         num = decals.text_img('19', decals.FBK, (240, 240, 236), H=200, pad=0.1)
-        c = heel + lat * 0.0; zc = zmin + 0.0685
+        c = heel + lat * 0.0; zc = zmin + 0.0855
         cpt = P[outer][np.argmin(np.abs(P[outer][:, 2] - zc) + np.abs((P[outer] - heel) @ fwd + 0.015))]
         rgb, a = stamp(P, outer, num, cpt, e1, e2, 0.018); col = col * (1 - a[:, None]) + rgb * a[:, None]
         word = decals.text_img('KORSA', decals.FBI, (240, 240, 236), H=200, pad=0.1)

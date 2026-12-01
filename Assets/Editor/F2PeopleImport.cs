@@ -1,10 +1,10 @@
 // F2PeopleImport.cs — import settings for the People2 detail normal maps (Assets/Resources/People2/*_nrm.png, written by
 // Tools/People2/build.py: the hero driver's suit folds, seams and stitching for People2Hero.shader). The project has no
 // .meta files in git, so the build's import decides: linear data (sRGB off: rg = tangent-space normal xy, b = cavity,
-// read raw by the shader, not as a Unity "normal map" type), mips, trilinear, clamp, up to 4096 (the atlas' size); Android ASTC 5x5 (normals band
+// read raw by the shader, not as a Unity "normal map" type), mips, trilinear, clamp, up to 2048 (half the atlas: memory; the folds stay soft anyway); Android ASTC 5x5 (normals band
 // at 6x6), WebGL the project default. people2_atlas (the drivers' colour atlas, 4096 x 2048: the hero suit at 2048^2 and
 // its sharp logo / text page) was imported with Unity's defaults: cut to 2048 x 1024 (half the detail) and ASTC 6x6 (text
-// edges smeared): now kept at 4096, ASTC 4x4, trilinear with aniso 4 (logos on a turned body), alpha (tint) as is.
+// edges smeared): now kept at 4096, ASTC 6x6 at full size (sharper than 4x4 at half; 4.7 MB with mips), trilinear with aniso 4 (logos on a turned body), alpha (tint) as is.
 // Only *_nrm and people2_atlas under Resources/People2 are touched.
 using UnityEditor;
 using UnityEngine;
@@ -13,7 +13,7 @@ public class F2PeopleImport : AssetPostprocessor
 {
     public const string Folder = "Assets/Resources/People2/";
 
-    public override uint GetVersion() => 2;
+    public override uint GetVersion() => 3;
 
     void OnPreprocessTexture()
     {
@@ -32,20 +32,20 @@ public class F2PeopleImport : AssetPostprocessor
         ti.mipmapFilter = TextureImporterMipFilter.BoxFilter;
         ti.streamingMipmaps = false;
         ti.npotScale = TextureImporterNPOTScale.ToNearest;
-        ti.maxTextureSize = 4096;
+        ti.maxTextureSize = 2048;
         ti.filterMode = FilterMode.Trilinear;
         ti.anisoLevel = 1;
         ti.wrapMode = TextureWrapMode.Clamp;
         ti.textureCompression = TextureImporterCompression.Compressed;
         ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
         {
-            name = "Android", overridden = true, maxTextureSize = 4096,
+            name = "Android", overridden = true, maxTextureSize = 2048,
             format = TextureImporterFormat.ASTC_5x5, textureCompression = TextureImporterCompression.CompressedHQ,
             compressionQuality = 100, resizeAlgorithm = TextureResizeAlgorithm.Mitchell,
         });
         ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
         {
-            name = "WebGL", overridden = true, maxTextureSize = 4096,
+            name = "WebGL", overridden = true, maxTextureSize = 2048,
             format = TextureImporterFormat.Automatic, textureCompression = TextureImporterCompression.Compressed,
             compressionQuality = 50, resizeAlgorithm = TextureResizeAlgorithm.Mitchell,
         });
@@ -71,7 +71,7 @@ public class F2PeopleImport : AssetPostprocessor
         ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
         {
             name = "Android", overridden = true, maxTextureSize = 4096,
-            format = TextureImporterFormat.ASTC_4x4, textureCompression = TextureImporterCompression.CompressedHQ,
+            format = TextureImporterFormat.ASTC_6x6, textureCompression = TextureImporterCompression.CompressedHQ,
             compressionQuality = 100, resizeAlgorithm = TextureResizeAlgorithm.Mitchell,
         });
         ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
