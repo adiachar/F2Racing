@@ -43,15 +43,17 @@ public sealed class MenuStudio
     readonly People.PoseBuf buf = new People.PoseBuf(), buf2 = new People.PoseBuf();
     Camera.CameraCallback preCb, postCb;
     int savedFps = -1; bool fogWas, fogOff;
-    Vector3 camPos, camLook; float camFov; bool camSet;
+    Vector3 camPos, camLook; float camFov; bool camSet; float zoom = 1f, zoomY = 0.8f; // (?zoom= ?zoomy=: closer shots for checking)
     float driverYaw, spinVel, dragLastX, dragLastT; bool dragging;
     int gKind = -1, gLast = -1; float gT, gLen, nextG;          // the current gesture (-1 none), its time and length
     int calfR = -1, footR = -1;                                // the right calf and foot bones (People has no constants for them)
     // the menu stance (Adi: "need better stance"): 0 the old relaxed idle, 1 arms folded, 2 hands on hips, 3 one hand
-    // on the hip; 1-3 stand like a driver's promo photo: a quarter turn, weight on one leg, the other knee easy and the
-    // foot out, hips and shoulders tilted against each other, chest up, eyes on the camera. (?pose=N in WebGL picks one)
-    const int DefaultPose = 2; // (hands on hips: the one that read best of the four)
+    // on the hip, 4 arms at his sides (the F1 promo photo); 1-4 stand square and planted: feet shoulder-width, hips and
+    // shoulders level, chest up, eyes on the camera. (?pose=N in WebGL picks one.) Every pose goes through BodyClear:
+    // no hand, arm or leg ever passes into another part (Adi's rule).
+    const int DefaultPose = 4;
     int pose = DefaultPose; float bodyYaw;
+    BodyClear clear; bool clipDbg; float clipLogT;
 
     public bool Alive => root != null;
 
@@ -82,7 +84,7 @@ public sealed class MenuStudio
         if (preCb != null) { Camera.onPreRender -= preCb; Camera.onPostRender -= postCb; }
         if (fogOff) { RenderSettings.fog = fogWas; fogOff = false; }
         if (blob != null) blob.Destroy();
-        blob = null; rig = null; rigSmr = null; rigBlock = null;
+        blob = null; rig = null; rigSmr = null; rigBlock = null; clear = null;
         Object.Destroy(root); // camera, key light, driver rig
         root = null; cam = null; driverPivot = null;
         if (mainCam != null) mainCam.enabled = true;
@@ -151,10 +153,13 @@ public sealed class MenuStudio
         for (int j = 0; j < People.NJ; j++) if (People.Parent[j] == People.JThighR) { calfR = j; break; }
         footR = -1; if (calfR >= 0) for (int j = 0; j < People.NJ; j++) if (People.Parent[j] == calfR) { footR = j; break; }
         var q = DebugShots.Query();
-        pose = Mathf.Clamp(DebugShots.GetInt(q, "pose", DefaultPose), 0, 3);
+        pose = Mathf.Clamp(DebugShots.GetInt(q, "pose", DefaultPose), 0, 4);
         if (calfR < 0 || footR < 0) pose = 0;
         bodyYaw = pose == 0 ? 0f : DebugShots.GetF(q, "byaw", -12f); // a quarter turn: his left shoulder towards the camera
         rig.tr.localRotation = Quaternion.Euler(0f, 180f + bodyYaw, 0f);
+        clear = rigSmr != null && rigSmr.sharedMesh != null && rigSmr.sharedMesh.isReadable ? new BodyClear(rig, rigSmr.sharedMesh) : null;
+        clipDbg = DebugShots.GetInt(q, "clipdbg", 0) == 1; clipLogT = 0f;
+        zoom = Mathf.Clamp(DebugShots.GetF(q, "zoom", 1f), 1f, 6f); zoomY = DebugShots.GetF(q, "zoomy", 0.8f);
         rigBlock = new MaterialPropertyBlock();
         Dress(liv);
         People.Sample(People.Idle, 0f, buf); rig.Apply(buf);
@@ -325,8 +330,10 @@ public sealed class MenuStudio
         Vector3 cf = new Vector3(c.x, ank, c.z);
         Leg(People.JThighR, calfR, fr, cf + sS * 0.17f, qR, fwd + sS * 0.2f, up, 8f * Vector3.Dot(Vector3.Cross(fwd, sS), up));
         Leg(People.JThighL, People.JCalfL, fl, cf + sL * 0.17f, qL, fwd + sL * 0.2f, up, 8f * Vector3.Dot(Vector3.Cross(fwd, sL), up));
-        // arms: 1 folded (the clip), 2 both hands on the hips, 3 the standing side's hand on the hip, the other hanging
-        if (pose == 2 || pose == 3)
+        // arms: 1 folded (the clip), 2 both hands on the hips, 3 the standing side's hand on the hip, the other hanging,
+        // 4 both at his sides, the hands just clear of the thighs (as F1 promo photos)
+        if (pose == 4) { Hang(true, 1f, t, right, fwd, up); Hang(false, 1f, t, right, fwd, up); }
+        else if (pose == 2 || pose == 3)
         {
             for (int k = 0; k < 2; k++)
             {
@@ -337,6 +344,14 @@ public sealed class MenuStudio
                 var hd = b[left ? People.JHandL : People.JHandR];
                 hd.rotation = Quaternion.FromToRotation(rig.ForearmDir(left), (fwd * 0.55f - up * 0.6f + side * 0.1f).normalized) * hd.rotation; // fingers forward and down over the hip
             }
+        }
+        // nothing may pass into anything else: the arms are pushed out of the torso, the thighs and the calves
+        if (clear != null && pose != 1) clear.Solve(-fwd + sL * 0.6f, -fwd + sS * 0.6f);
+        if (clipDbg && clear != null && t >= clipLogT)
+        {
+            clipLogT = t + 1f;
+            float g = clear.MinClearance(out int pa, out int pb);
+            Debug.Log("BODYCLEAR pose=" + pose + " min=" + g.ToString("0.000") + " m (" + BodyClear.Name(pa) + " / " + BodyClear.Name(pb) + ")");
         }
         // eyes on the camera, with a slow small wander; a glance aside or a nod now and then
         var head = b[People.JHead].position;
@@ -384,6 +399,7 @@ public sealed class MenuStudio
         Vector3 subject, pos; float fov, fx;
         if (shot == ShotDriver) { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0.12f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
         else { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
+        if (zoom > 1f) { subject.y = zoomY; pos.y = zoomY; fov /= zoom; }
         subject += Origin; pos += Origin;
         float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : 1.78f;
         var dir = subject - pos; float dist = dir.magnitude;
