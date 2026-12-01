@@ -153,7 +153,7 @@ public sealed class MenuStudio
         var q = DebugShots.Query();
         pose = Mathf.Clamp(DebugShots.GetInt(q, "pose", DefaultPose), 0, 3);
         if (calfR < 0 || footR < 0) pose = 0;
-        bodyYaw = pose == 0 ? 0f : DebugShots.GetF(q, "byaw", -20f); // a quarter turn: his left shoulder towards the camera
+        bodyYaw = pose == 0 ? 0f : DebugShots.GetF(q, "byaw", -12f); // a quarter turn: his left shoulder towards the camera
         rig.tr.localRotation = Quaternion.Euler(0f, 180f + bodyYaw, 0f);
         rigBlock = new MaterialPropertyBlock();
         Dress(liv);
@@ -336,8 +336,10 @@ public sealed class MenuStudio
             {
                 bool left = k == 0; Vector3 side = left ? sL : sS;
                 if (pose == 3 && left) { Hang(true, 1f, t, right, fwd, up); continue; }
-                var hip = pel.position + side * 0.17f + up * 0.07f + fwd * 0.01f;
-                rig.Arm(left, hip, 1f, side * 1.6f - fwd * 0.35f); // elbows well out to the sides
+                var hip = pel.position + side * 0.165f + up * 0.06f + fwd * 0.07f; // (Adi: on the front of the hip, not round the back)
+                rig.Arm(left, hip, 1f, side * 1.6f - fwd * 0.1f); // elbows out to the sides
+                var hd = b[left ? People.JHandL : People.JHandR];
+                hd.rotation = Quaternion.FromToRotation(rig.ForearmDir(left), (fwd * 0.55f - up * 0.6f + side * 0.1f).normalized) * hd.rotation; // fingers forward and down over the hip
             }
         }
         // eyes on the camera, with a slow small wander; a glance aside or a nod now and then
