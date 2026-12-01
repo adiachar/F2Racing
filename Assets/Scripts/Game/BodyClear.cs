@@ -114,7 +114,7 @@ public sealed class BodyClear
         for (int p = 1; p < NP; p++)
         {
             Seg(s, p, jp, out Vector3 sa, out Vector3 sb); float L = Mathf.Max(1e-3f, (sb - sa).magnitude);
-            s.r0[p] = Pct(dist0[p], 0.9f, 0.04f); s.r1[p] = Pct(dist1[p], 0.9f, s.r0[p]);
+            s.r0[p] = Pct(dist0[p], 0.8f, 0.04f); s.r1[p] = Pct(dist1[p], 0.8f, s.r0[p]); // (80%: the cloth's folds and the buttocks are not the limb)
             if (dist0[p].Count == 0) s.r0[p] = s.r1[p];
             // the core segment: the part's extent along its bone, less the caps (which the radius adds back)
             float lo = Pct(ts[p], 0.03f, 0f), hi = Pct(ts[p], 0.97f, 1f);
@@ -189,10 +189,17 @@ public sealed class BodyClear
     static readonly int[] armHitsR = { PTorso, PThL, PThR, PCaL, PCaR, PHead, PLoL, PHandL }; //  the arms never cross each other)
     static readonly int[] propHits = { PTorso, PThL, PThR, PCaL, PCaR, PHead };
 
-    public float LastPushL, LastPushR; // (debug: how far each palm was moved this frame, m)
+    public float LastPushL, LastPushR; public int LastHitL = -1, LastHitR = -1; // (debug: how far each palm was moved this frame, m; by what)
+    public string Describe()
+    {
+        var sb = new System.Text.StringBuilder("torso half-width/depth");
+        for (int k = 0; k < NB; k++) sb.Append(' ').Append(sh.bx[k].ToString("0.000")).Append('/').Append(sh.bz[k].ToString("0.000"));
+        for (int p = 1; p < NP; p++) sb.Append("; ").Append(Names[p]).Append(' ').Append(sh.r0[p].ToString("0.000")).Append('-').Append(sh.r1[p].ToString("0.000"));
+        return sb.ToString();
+    }
     public void Solve(Vector3 poleL, Vector3 poleR)
     {
-        LastPushL = LastPushR = 0f;
+        LastPushL = LastPushR = 0f; LastHitL = LastHitR = -1;
         for (int k = 0; k < 2; k++) SolveArm(k == 0, k == 0 ? poleL : poleR);
     }
 
@@ -214,7 +221,7 @@ public sealed class BodyClear
                 {
                     if (s == 0 && hits[h] == PHead) continue;
                     float g = Gap(hits[h], c, r, out Vector3 o) - Margin; o = NoBack(o, c);
-                    if (g < 0f) { any = true; if (s == 0) elbowPush -= o * g; else push -= o * g * (s < 4 ? 0.5f + t * 0.5f : 1f); }
+                    if (g < 0f) { any = true; if (left) LastHitL = hits[h] * 10 + s; else LastHitR = hits[h] * 10 + s; if (s == 0) elbowPush -= o * g; else push -= o * g * (s < 4 ? 0.5f + t * 0.5f : 1f); }
                 }
                 if (prop && propLeft != left) // the helmet in the other hand
                 {
