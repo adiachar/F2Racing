@@ -1,0 +1,233 @@
+# suit_paint.py — the driver suit's own design painted through its garment UVs (Adi's reference: a red race suit
+# with white side panels down the torso and legs edged in a red gap and a white piping cord, white piping over the
+# shoulders, round the armholes and down the outside of the sleeves, a white back yoke with a piping edge, white cuffs,
+# a strap belt at the waist, chest and back V seams and diamond quilting on the legs). Every line is a curve on the
+# fitted suit in 3D (Anny frame: z up, front -y, metres) and every texel is coloured by its distance to them, so the
+# piping is crisp and continuous across the UV islands. Logos and text are not here: decals.py draws them sharp.
+#   python3 suit_paint.py <in_dir: suit_uv_fit.obj, anny_adi.npz> <out_dir> [R=4096]
+# writes out_dir/suit_albedo_game.png (R^2, sRGB), suit_lines.png (2048^2: r = seam groove, g = piping cord,
+# b = belt; read by suit_normal.py) and patch_uv.npy (uv of a white and a red texel for the collar / cuffs / placket).
+import sys, os
+import numpy as np, cv2
+from PIL import Image
+from scipy.spatial import cKDTree
+from scipy.interpolate import splprep, splev
+from scipy.ndimage import gaussian_filter1d
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from posmap import posmap, bleed
+
+IN, OUT = sys.argv[1], sys.argv[2]; R = int(sys.argv[3]) if len(sys.argv) > 3 else 4096
+RED = np.array([196, 20, 30]) / 255.0; WHITE = np.array([236, 236, 232]) / 255.0; BELT = np.array([190, 19, 29]) / 255.0
+W_PANEL, GAP, CORD = 0.025, 0.0045, 0.003        # side panel half width, red gap, piping cord width (m)
+
+POS, NRM, M = posmap(f'{IN}/suit_uv_fit.obj', R)
+P = POS[M].astype(np.float64); N = NRM[M].astype(np.float64); n = len(P)
+print('texels', n, flush=True)
+A = np.load(f'{IN}/anny_adi.npz', allow_pickle=True)
+J = {nm: A['h'][i] for i, nm in enumerate(A['names'])}
+V = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../Art/People3/driver_anny/suit_fit_points.npy')).astype(np.float64)
+
+
+def nz(v): return v / np.linalg.norm(v, axis=-1, keepdims=True)
+
+
+# ---- body part of every point: nearest bone segment, distance scaled by the limb's radius
+def seg_d(X, a, b):
+    ab = b - a; t = np.clip(((X - a) @ ab) / (ab @ ab), 0, 1); return np.linalg.norm(X - (a + t[:, None] * ab), axis=1), t
+SPINE = [J['pelvis'], J['spine_01'], J['spine_02'], J['spine_03'], np.array([0, 0.054, 0.396]), J['neck_01']]
+def labels(X):
+    """0 torso, 1 upper arm, 2 forearm, 3 thigh, 4 calf (side: sign of x)"""
+    s = np.where(X[:, 0] >= 0, 'l', 'r'); best = np.full(len(X), np.inf); lab = np.zeros(len(X), int); tt = np.zeros(len(X))
+    for a, b in zip(SPINE[:-1], SPINE[1:]):
+        d, _ = seg_d(X, a, b); d = d / 0.14; m = d < best; best[m] = d[m]; lab[m] = 0
+    for sd in 'lr':
+        sel = s == sd
+        for code, a, b, r in ((1, 'upperarm_', 'lowerarm_', 0.055), (2, 'lowerarm_', 'hand_', 0.045), (3, 'thigh_', 'calf_', 0.085), (4, 'calf_', 'foot_', 0.055)):
+            d, t = seg_d(X[sel], J[a + sd], J[b + sd]); d = d / r
+            idx = np.where(sel)[0]; m = d < best[idx]; best[idx[m]] = d[m]; lab[idx[m]] = code; tt[idx[m]] = t[m]
+    return lab, tt
+LAB, TT = labels(P); LV, _ = labels(V)
+SIDE = np.where(P[:, 0] >= 0, 1.0, -1.0)
+KD = cKDTree(P)
+def snap(X): return P[KD.query(X)[1]]
+
+
+def curve(ctrl, step=0.0005, smooth=6):
+    """a smooth curve on the suit through control points (on the surface): spline, resampled, snapped, smoothed"""
+    ctrl = np.asarray(ctrl, float)
+    k = min(3, len(ctrl) - 1)
+    tck, _ = splprep(ctrl.T, k=k, s=0)
+    L = np.sum(np.linalg.norm(np.diff(ctrl, axis=0), axis=1)); m = max(int(L / step), 8)
+    C = np.array(splev(np.linspace(0, 1, m), tck)).T
+    for _ in range(2):
+        C = snap(C); C = gaussian_filter1d(C, smooth, axis=0, mode='nearest')
+    return snap(C)
+
+
+def dist_to(C, sel=None, far=0.06):
+    """distance (m) of every texel to the curve C (np.inf beyond far)"""
+    d = np.full(n, np.inf)
+    lo = C.min(0) - far; hi = C.max(0) + far
+    m = np.all((P > lo) & (P < hi), axis=1)
+    if sel is not None: m &= sel
+    idx = np.where(m)[0]
+    dd, _ = cKDTree(C).query(P[idx], distance_upper_bound=far); d[idx] = dd
+    return d
+
+
+def surf(x, z, side='front', lab_ok=(0,), tol=0.006):
+    """the suit's surface point at (x, z) seen from the front / back / top (from the fitted suit's vertices)"""
+    if side == 'top':
+        m = (np.abs(V[:, 0] - x) < tol) & np.isin(LV, lab_ok) & (np.abs(V[:, 1] - z) < 0.03)
+        return snap(V[m][np.argmax(V[m][:, 2])][None])[0]
+    m = (np.abs(V[:, 0] - x) < tol) & (np.abs(V[:, 2] - z) < tol) & np.isin(LV, lab_ok)
+    if not m.any():   # (off the side of the body: the nearest points in x, z)
+        dxz = np.hypot(V[:, 0] - x, V[:, 2] - z) + 1e3 * (~np.isin(LV, lab_ok)); m = dxz < dxz.min() + 0.004
+        print('  surf: (%.3f, %.3f) %s moved %.1f mm' % (x, z, side, 1000 * dxz.min()))
+    Q = V[m]; q = Q[np.argmin(Q[:, 1])] if side == 'front' else Q[np.argmax(Q[:, 1])]
+    return snap(q[None])[0]
+
+
+col = np.tile(RED, (n, 1))
+groove = np.zeros(n); cord = np.zeros(n); beltm = np.zeros(n)
+def aa(d, half):   # antialiased band |d| < half (~1 texel ramp)
+    px = 0.0004; return np.clip((half - np.abs(d)) / px + 0.5, 0, 1)
+def paint(w, c):
+    global col
+    col = col * (1 - w[:, None]) + np.asarray(c)[None] * w[:, None]
+
+leg_or_torso = np.isin(LAB, (0, 3, 4))
+for s in (1.0, -1.0):
+    sd = 'l' if s > 0 else 'r'
+    # ---- side panel centreline: the body's side (slightly forward of it) from the armpit to the hem
+    dirv = nz(np.array([s, -0.25, 0.0]))
+    pts = []
+    for z0 in np.arange(0.37, -0.736, -0.004):
+        m = (np.abs(V[:, 2] - z0) < 0.006) & np.isin(LV, (0, 3, 4)) & (V[:, 0] * s > 0)
+        if m.sum() < 3: continue
+        Q = V[m]; pts.append(Q[np.argmax(Q @ dirv)])
+    pts = np.array(pts); pts[:, :2] = gaussian_filter1d(pts[:, :2], 4, axis=0, mode='nearest')
+    CL = curve(pts[::3], smooth=10)
+    side_sel = leg_or_torso & (SIDE == s)
+    d = dist_to(CL, side_sel, far=0.05)
+    paint(np.clip((W_PANEL - d) / 0.0004 + 0.5, 0, 1), WHITE)
+    pip = aa(d - (W_PANEL + GAP + CORD / 2), CORD / 2); paint(pip, WHITE); cord = np.maximum(cord, pip)
+    groove = np.maximum(groove, np.exp(-((d - W_PANEL) / 0.0008) ** 2))
+    # ---- armhole piping: from the panel's piping at the armpit, round the front / back of the armhole to the
+    # shoulder point, on along the shoulder to the collar, and down the outside of the sleeve to the cuff
+    top = CL[0]; tn = N[KD.query(top[None])[1][0]]
+    tf = nz(np.cross(tn, [0, 0, 1.0])); tf = tf if tf[1] < 0 else -tf
+    off = W_PANEL + GAP + CORD / 2
+    F0 = snap((top + tf * off)[None])[0]; B0 = snap((top - tf * off)[None])[0]
+    xs = s * 0.205
+    SP = surf(xs, -0.02, 'top', (0, 1))                       # shoulder point (top of the shoulder)
+    F1 = surf(s * 0.178, 0.435, 'front', (0, 1)); B1 = surf(s * 0.178, 0.435, 'back', (0, 1))
+    S1 = surf(s * 0.15, -0.01, 'top', (0, 1)); S2 = surf(s * 0.098, -0.015, 'top', (0,))
+    for ctrl in ([F0, F1, SP], [B0, B1, SP], [SP, S1, S2]):
+        C = curve(ctrl, smooth=8); d = dist_to(C, None, far=0.02)
+        pip = aa(d, CORD / 2); paint(pip, WHITE); cord = np.maximum(cord, pip)
+    # sleeve: along the outer side of the arm (outward and up from the bone)
+    ctrl = [SP]
+    for a, b, ts in (('upperarm_', 'lowerarm_', (0.3, 0.6, 0.9)), ('lowerarm_', 'hand_', (0.3, 0.6, 0.86))):
+        a3, b3 = J[a + sd], J[b + sd]; ax = nz(b3 - a3)
+        o = np.array([s, 0.0, 1.0]); o = nz(o - ax * (o @ ax))
+        for t in ts:
+            c = a3 + t * (b3 - a3); m = (np.linalg.norm(V - c, axis=1) < 0.09) & np.isin(LV, (1, 2))
+            ctrl.append(snap(V[m][np.argmax((V[m] - c) @ o)][None])[0])
+    SL = curve(ctrl, smooth=12); d = dist_to(SL, np.isin(LAB, (0, 1, 2)), far=0.02)
+    pip = aa(d, CORD / 2); paint(pip, WHITE); cord = np.maximum(cord, pip)
+    # ---- white cuff at the end of the sleeve
+    sel = (LAB == 2) & (SIDE == s)
+    ax = J['hand_' + sd] - J['lowerarm_' + sd]; L = np.linalg.norm(ax); along = ((P[sel] - J['lowerarm_' + sd]) @ ax) / L
+    end = np.percentile(along, 99.9); w = np.clip((along - (end - 0.026)) / 0.0004 + 0.5, 0, 1)
+    tmp = np.zeros(n); tmp[sel] = w; paint(tmp, WHITE)
+    groove[sel] = np.maximum(groove[sel], np.exp(-((along - (end - 0.026)) / 0.0008) ** 2))
+    # ---- quilting: diamonds stitched on the legs (front and back, not on the panel)
+    sel = np.isin(LAB, (3, 4)) & (SIDE == s)
+    a3 = J['thigh_' + sd]; b3 = J['foot_' + sd]; ax = nz(b3 - a3)
+    rel = P[sel] - a3; sa = rel @ ax; rd = rel - np.outer(sa, ax)
+    e1 = nz(np.array([s, 0, 0.0]) - ax * ax[0]); e2 = np.cross(ax, e1)
+    ang = np.arctan2(rd @ e2, rd @ e1) * 0.075
+    Lq = 0.095
+    q1 = (sa + ang) / Lq; q2 = (sa - ang) / Lq
+    dq = np.minimum(np.abs(q1 - np.round(q1)), np.abs(q2 - np.round(q2))) * Lq / np.sqrt(2)
+    dpan = dist_to(CL, sel, far=0.05)[sel]
+    ok = (dpan > W_PANEL + GAP + CORD + 0.004) & (sa > 0.07) & (sa < np.percentile(sa, 99) - 0.03)
+    stitch = np.exp(-(dq / 0.0006) ** 2) * ok
+    tmp = np.zeros(n); tmp[sel] = stitch; groove = np.maximum(groove, tmp * 0.55)
+    col[sel] *= (1 - 0.10 * stitch)[:, None]
+
+# ---- back yoke: white over the shoulders and a tongue down the upper back, edged by a red gap and a piping cord
+SPl = surf(0.205, -0.02, 'top', (0, 1)); S1l = surf(0.15, -0.01, 'top', (0, 1)); S2l = surf(0.098, -0.015, 'top', (0,))
+ridge_x = np.array([0.0, 0.098, 0.15, 0.205]); ridge_y = np.array([S2l[1], S2l[1], S1l[1], SPl[1]])
+yb = [(0.19, SPl[2] - 0.030), (0.15, S1l[2] - 0.036), (0.1, S2l[2] - 0.05), (0.082, 0.47), (0.078, 0.44),
+      (0.064, 0.418), (0.035, 0.411), (0.0, 0.41)]
+yb = yb + [(-x, z) for x, z in yb[::-1][1:]]
+ctrl = [surf(x, z, 'back', (0, 1)) for x, z in yb]
+YK = curve(ctrl, smooth=8)
+bx = np.array([x for x, _ in yb]); bz = np.array([z for _, z in yb]); o = np.argsort(bx)
+zb = np.interp(P[:, 0], bx[o], bz[o])
+yr = np.interp(np.abs(P[:, 0]), ridge_x, ridge_y)
+back = (P[:, 1] > yr) & (P[:, 2] > zb) & (np.abs(P[:, 0]) < 0.19) & np.isin(LAB, (0, 1)) & (P[:, 2] > 0.35)
+dY = dist_to(YK, np.isin(LAB, (0, 1)), far=0.03)
+fill = back.astype(float) * np.clip((dY) / 0.0004 + 0.5, 0, 1)
+paint(np.maximum(fill, aa(dY, 0.0004) * back), WHITE)
+pip = aa(dY - (GAP + CORD / 2), CORD / 2) * (~back); paint(pip, WHITE); cord = np.maximum(cord, pip)
+groove = np.maximum(groove, np.exp(-(dY / 0.0008) ** 2))
+
+# ---- seams: chest and back V's, the placket's edges
+def seam_curve(ctrl, sel=None, strength=1.0):
+    global groove
+    C = curve(ctrl, smooth=8); d = dist_to(C, sel, far=0.01)
+    groove = np.maximum(groove, strength * np.exp(-(d / 0.0008) ** 2))
+torso = LAB == 0
+for z_out, z_in in ((0.405, 0.315), (0.24, 0.155)):
+    for s in (1, -1):
+        seam_curve([surf(s * 0.165, z_out, 'front'), surf(s * 0.08, (z_out + z_in) / 2 + 0.01, 'front'), surf(s * 0.02, z_in + 0.006, 'front')], torso)
+for s in (1, -1):
+    seam_curve([surf(s * 0.175, 0.37, 'back'), surf(s * 0.09, 0.27, 'back'), surf(s * 0.005, 0.168, 'back')], torso)
+    seam_curve([surf(s * 0.019, 0.54, 'front'), surf(s * 0.019, 0.3, 'front'), surf(s * 0.019, 0.04, 'front')], torso, 0.8)
+
+# ---- belt: a strap round the waist with stitched edges and a little shade under it
+Z0, Z1 = 0.068, 0.108
+zb_ = P[:, 2]; bm = torso & (zb_ > Z0 - 0.002) & (zb_ < Z1 + 0.002)
+wb = np.clip((zb_ - Z0) / 0.0004 + 0.5, 0, 1) * np.clip((Z1 - zb_) / 0.0004 + 0.5, 0, 1) * torso
+paint(wb, BELT); beltm = wb
+for zz in (Z0, Z1): groove = np.maximum(groove, torso * np.exp(-((zb_ - zz) / 0.0008) ** 2))
+for zz in (Z0 + 0.003, Z1 - 0.003):
+    dash = (np.sin(2 * np.pi * np.arctan2(P[:, 1], P[:, 0]) * 0.16 / 0.004) > -0.2)
+    groove = np.maximum(groove, 0.45 * torso * dash * np.exp(-((zb_ - zz) / 0.0004) ** 2))
+sh = torso * np.exp(-np.maximum(Z0 - zb_, 0) / 0.005) * (zb_ < Z0)
+col *= (1 - 0.18 * sh)[:, None]
+# the strap's end: a tab edge on the front, left of the centre
+tab = torso & (P[:, 1] < -0.06) & (zb_ > Z0) & (zb_ < Z1)
+groove = np.maximum(groove, tab * np.exp(-((P[:, 0] - 0.045) / 0.0008) ** 2))
+
+# ---- cloth: a faint low-frequency mottling so the red is not a flat CG fill
+rng = np.random.default_rng(3); G = rng.random((48, 48, 48)).astype(np.float32)
+def vnoise(p, f):
+    q = p * f + 50.0; i = np.floor(q).astype(int); t = q - i; t = t * t * (3 - 2 * t); out = 0
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                w = (t[:, 0] if dx else 1 - t[:, 0]) * (t[:, 1] if dy else 1 - t[:, 1]) * (t[:, 2] if dz else 1 - t[:, 2])
+                out = out + w * G[(i[:, 0] + dx) % 48, (i[:, 1] + dy) % 48, (i[:, 2] + dz) % 48]
+    return out * 2 - 1
+col *= (1 + 0.035 * vnoise(P, 9) + 0.015 * vnoise(P, 40))[:, None]
+col *= (1 - 0.12 * groove)[:, None]
+
+img = np.zeros((R, R, 3), np.float32); img[M] = np.clip(col, 0, 1)
+full = np.zeros((R, R, 3), np.float32); full[M] = np.stack([groove, cord, beltm], 1)
+# two solid swatches in an empty corner of the layout: white (collar, cuffs) and red (placket, ankle cuffs)
+sw = R // 64
+for k, c in enumerate((WHITE, RED)):
+    x0 = R // 16 + k * 2 * sw; img[R // 64:R // 64 + sw, x0:x0 + sw] = c; M[R // 64:R // 64 + sw, x0:x0 + sw] = True
+pu = np.array([[(R // 16 + k * 2 * sw + sw / 2) / R, 1 - (R // 64 + sw / 2) / R] for k in range(2)])
+img = bleed(img, M, 10)
+os.makedirs(OUT, exist_ok=True)
+Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/suit_albedo_game.png')
+np.save(f'{OUT}/patch_uv.npy', pu)
+lines = cv2.resize(full, (2048, 2048), interpolation=cv2.INTER_AREA)
+Image.fromarray((np.clip(lines, 0, 1) * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/suit_lines.png')
+np.save(f'{OUT}/suit_paint_dbg.npy', np.c_[P[::50], LAB[::50]])
+print('wrote', OUT, flush=True)

@@ -14,9 +14,9 @@
 //    (IK), chest and shoulders relaxed, a normal stance; small breathing, weight shift and head movement, and on Home
 //    every 6-12 s a calm gesture (adjust the gloves, a hand to the visor, a glance aside, fold the arms, nod; with mocap
 //    also a wave to the camera and a talking gesture).
-//  * Light: soft daylight. A key light (real directional light, studio layer only, neutral-warm, from high front left)
-//    and custom spherical harmonics given to the driver (People.shader reads ShadeSH9): a bright sky from above, a
-//    soft fill from the camera's right, a warm bounce off the paper from below and a gentle rim. No reflection probe,
+//  * Light: a dramatic studio. A strong key light (real directional light, studio layer only, neutral-warm, from high
+//    front left) and custom spherical harmonics given to the driver (People.shader reads ShadeSH9): a soft top light, a
+//    low fill from the camera's right, a little bounce off the paper and two bright rims from behind on both sides. No reflection probe,
 //    no render textures. Fog is switched off only while the studio camera renders.
 //  * Cost rules: everything is created in Create() when a menu page needs it and destroyed in Release() (MenuUI calls
 //    it in BeginLoading; GameManager.StartSession calls it again to be sure): GameObjects, the camera and light, the
@@ -116,21 +116,23 @@ public sealed class MenuStudio
 
     void BuildLighting()
     {
-        // key: soft daylight, neutral-warm, high on the camera's left
+        // key: a strong studio key, neutral-warm, high on the camera's left and more to the side: modelled light and a
+        // darker shadow side (Adi: a dramatic studio light, as the reference renders)
         var kg = new GameObject("Key"); kg.transform.SetParent(root.transform, false);
-        kg.transform.rotation = Quaternion.LookRotation(new Vector3(0.45f, -0.70f, 0.55f));
+        kg.transform.rotation = Quaternion.LookRotation(new Vector3(0.62f, -0.62f, 0.48f));
         var key = kg.AddComponent<Light>();
-        key.type = LightType.Directional; key.color = new Color(1f, 0.97f, 0.92f); key.intensity = 0.85f;
+        key.type = LightType.Directional; key.color = new Color(1f, 0.96f, 0.90f); key.intensity = 1.12f;
         key.shadows = LightShadows.None; key.cullingMask = 1 << Layer; key.renderMode = LightRenderMode.ForcePixel;
-        // a bright open sky from above, a soft fill from the camera's right, the paper's warm bounce from below, a gentle
-        // rim from behind: a daylight studio, no dark sides
+        // a low fill from the camera's right, a soft top light, a little bounce off the paper, and two bright rim lights
+        // from behind on both sides that pick out the silhouette against the paper
         var s = new SphericalHarmonicsL2();
         s.Clear();
-        s.AddAmbientLight(new Color(0.20f, 0.20f, 0.21f));
-        s.AddDirectionalLight(Vector3.up, new Color(0.92f, 0.95f, 1f), 0.42f);
-        s.AddDirectionalLight(new Vector3(0.85f, 0.25f, -0.45f).normalized, new Color(1f, 0.98f, 0.95f), 0.40f);
-        s.AddDirectionalLight(Vector3.down, new Color(0.95f, 0.92f, 0.86f), 0.22f);
-        s.AddDirectionalLight(new Vector3(-0.35f, 0.55f, 0.75f).normalized, new Color(1f, 0.98f, 0.95f), 0.35f);
+        s.AddAmbientLight(new Color(0.12f, 0.12f, 0.13f));
+        s.AddDirectionalLight(Vector3.up, new Color(0.92f, 0.95f, 1f), 0.30f);
+        s.AddDirectionalLight(new Vector3(0.85f, 0.25f, -0.45f).normalized, new Color(1f, 0.98f, 0.95f), 0.20f);
+        s.AddDirectionalLight(Vector3.down, new Color(0.95f, 0.92f, 0.86f), 0.14f);
+        s.AddDirectionalLight(new Vector3(-0.80f, 0.30f, 0.60f).normalized, new Color(0.92f, 0.96f, 1f), 0.60f);
+        s.AddDirectionalLight(new Vector3(0.80f, 0.30f, 0.60f).normalized, new Color(1f, 0.95f, 0.90f), 0.50f);
         sh[0] = s;
     }
 
@@ -196,6 +198,9 @@ public sealed class MenuStudio
     {
         if (rigSmr == null) return;
         People.DriverPalette(pal, l, HelmetCol); // (suit in the team colour, trim on the stripes / belt / cuffs, yellow helmet)
+        // (the hero driver's red race suit (People2 pack, own colours): the helmet in it, red with a white band)
+        Color hr = new Color(0.80f, 0.06f, 0.09f).linear, hw = new Color(0.93f, 0.93f, 0.92f).linear;
+        pal[People.RHelmet] = new Vector4(hr.r, hr.g, hr.b, 0.8f); pal[People.RHelmetTop] = new Vector4(hw.r, hw.g, hw.b, 0.8f);
         rigBlock.Clear();
         rigBlock.SetVectorArray("_Pal", pal);
         rigBlock.CopySHCoefficientArraysFrom(sh);

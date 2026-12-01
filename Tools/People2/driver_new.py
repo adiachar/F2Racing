@@ -13,6 +13,7 @@
 #  * the helmet rides on the Head joint. No HANS collar (not worn walking round the garage / on the podium).
 #  * the file's Normal + ORM maps are baked into the atlas colour as cavity / AO shading (the People2 shader has no normal map).
 import os
+import sys
 import numpy as np
 import cv2
 from PIL import Image
@@ -26,6 +27,8 @@ SRC = 'Art/People3/driver_new'
 # helmet_base.glb (moved onto the Anny head). False = the driver_new body as before.
 ANNY = True
 ANNY_GLB = 'Art/People3/driver_anny/driver_anny.glb'
+# the fitted suit (Anny frame) the decals snap to: anny_glb.py's input, also kept in the repo next to the glb
+DECAL_OBJ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../Art/People3/driver_anny/suit_fit_points.npy')
 HEAD, SPINE3 = 5, 3
 NECK_Y = 1.55            # Body_Suited faces below this keep (neck); above is the face / skull inside the helmet
 HELMET_LODS = [None, 900, 400, 150]
@@ -264,19 +267,23 @@ def build(repo, A, Q, rect):
     for hpart in (shell, frame, visor, trim, seal): hpart.P = hc + (hpart.P - hc) * hs + hshift
     # ---- atlas tiles (atlas = 2048 x 1024: the suit 1024^2 at rect, gloves / boots / shell / solid tiles to its right)
     x, y, w, h = rect
-    A.place('suit', suit[0].img, (x, y, 1024, 1024))
+    # (ANNY: atlas 4096 x 2048: the suit 2048^2 in the right half, its sharp decal page where the suit was)
+    A.place('suit', suit[0].img, (x + 2048, y, 2048, 2048) if ANNY else (x, y, 1024, 1024))
     if ANNY and os.path.exists(f'{repo}/Art/People3/driver_anny/suit_nrm.png'):   # (Tools/People2/anny/suit_normal.py)
         A.place_nrm('suit', f'{repo}/Art/People3/driver_anny/suit_nrm.png')
+    # (ANNY + bare: the boots get the lower right 1024^2 (laces, stripes, the number: gear_paint.py), the hair moves up)
+    big = ANNY and bare
     A.place('gloves', gloves[0].img, (x + 1024, y, 512, 512))
-    A.place('boots', boots[0].img, (x + 1536, y, 512, 512))
+    A.place('boots', boots[0].img, (x + 1024, y + 1024, 1024, 1024) if big else (x + 1536, y, 512, 512))
     A.place('shell', shell.img, (x + 1024, y + 512, 512, 512))
-    sol = {'dark': (x + 1536, y + 512, 32, 32), 'visor': (x + 1568, y + 512, 32, 32), 'frame': (x + 1600, y + 512, 32, 32),
-           'neck': (x + 1632, y + 512, 32, 32)}
+    so = (x + 1792, y) if big else (x + 1536, y + 512)
+    sol = {'dark': (so[0], so[1], 32, 32), 'visor': (so[0] + 32, so[1], 32, 32), 'frame': (so[0] + 64, so[1], 32, 32),
+           'neck': (so[0] + 96, so[1], 32, 32)}
     for k, r in sol.items(): A.place(k, None, r, solid=(0.5, 0.5, 0.5) if k in ('frame', 'neck') else (0.03, 0.03, 0.035) if k != 'visor' else (0.02, 0.025, 0.04))
     if bare:  # (atlas 2048 x 2048: the head's tiles in the lower half) their own colours: no tint
         A.place('head', headp[0].img, (x, y + 1024, 1024, 1024))
-        A.place('hair', hair[0].img, (x + 1024, y + 1024, 512, 512))
-        A.place('eyes', eyes[0].img, (x + 1536, y + 1024, 256, 256))
+        A.place('hair', hair[0].img, (x + 1536, y + 512, 512, 512) if big else (x + 1024, y + 1024, 512, 512))
+        A.place('eyes', eyes[0].img, (x + 1536, y, 256, 256) if big else (x + 1536, y + 1024, 256, 256))
         for key in ('head', 'hair', 'eyes'):
             tx, ty, tw, th, *_ = A.tiles[key]; A.tint[ty:ty + th, tx:tx + tw] = 0.0; A.acc[ty:ty + th, tx:tx + tw] = 0.0
         # hair / beard shells: alpha clip by strand coverage (People2Hair)
@@ -285,6 +292,12 @@ def build(repo, A, Q, rect):
         A.cutm[ty:ty + th, tx:tx + tw] = 1; A.cut[ty:ty + th, tx:tx + tw] = cv2.resize(al, (tw, th), interpolation=cv2.INTER_AREA)
 
     def tile_uv(key, n): rx, ry, rw, rh = A.tiles[key][:4]; return np.tile([(rx + rw / 2) / A.w, (ry + rh / 2) / A.h], (n, 1))
+    # ---- sponsor logos / text as sharp decal patches on the suit (LOD 0): Tools/People2/anny/decals.py
+    dec = {}
+    if ANNY and os.path.exists(DECAL_OBJ):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'anny'))
+        import decals
+        dec = decals.build(A, [lod('Suit', k) for k in range(4)], suit, DECAL_OBJ, (x, y, 1024, 1024))
     # ---- seams / quilting: cavity from the normal map + the ORM occlusion, multiplied into the colour (no shader cost)
     for key, nm in (('suit', 'Suit'), ('gloves', 'Gloves'), ('boots', 'Boots')):
         if not ANNY: bake_relief(A, key, M, byname[f'{nm}_LOD0'])
@@ -334,7 +347,7 @@ def build(repo, A, Q, rect):
     H = hgroup()
     lods = []
     for k in range(4):
-        parts = [(suit[k], A.map('suit', suit[k].uv), 'dsuit'), (boots[k], A.map('boots', boots[k].uv), 'dboot'),
+        parts = [(suit[k], A.map('suit', suit[k].uv), 'dsuit')] + dec.get(k, []) + [(boots[k], A.map('boots', boots[k].uv), 'dboot'),
                  (gloves[k], A.map('gloves', gloves[k].uv), 'dglove'), (neck[k], tile_uv('neck', len(neck[k].P)), 'dneck')]
         if HELMET_LODS[k] is None:
             parts += H
@@ -351,7 +364,7 @@ def build(repo, A, Q, rect):
     B.KIND_REG.update({'dskin': B.RNeck, 'deye': B.RNeck})
     blods, hlods = [], []
     for k in range(4):
-        m = finalize_n([(suit[k], A.map('suit', suit[k].uv), 'dsuit'), (boots[k], A.map('boots', boots[k].uv), 'dboot'),
+        m = finalize_n([(suit[k], A.map('suit', suit[k].uv), 'dsuit')] + dec.get(k, []) + [(boots[k], A.map('boots', boots[k].uv), 'dboot'),
                         (gloves[k], A.map('gloves', gloves[k].uv), 'dglove'), (headp[k], A.map('head', headp[k].uv), 'dskin'),
                         (eyes[k], A.map('eyes', eyes[k].uv), 'deye')], None)
         hm = finalize_n([(hair[k], A.map('hair', hair[k].uv), 'shell')], None)
@@ -361,6 +374,8 @@ def build(repo, A, Q, rect):
         blods.append(m)
         # variant 2: the helmet alone (People.DriverHelmet: held in the hand, put on at the start)
         hlods.append(finalize_n(H, None) if HELMET_LODS[k] is None else decimated_helmet(H, HELMET_LODS[k]))
+    if os.environ.get('F2_DUMP'):   # (a look at the finished LOD 0 meshes outside the game: Tools/People2/anny/render_pack.py)
+        np.savez(os.environ['F2_DUMP'], **{f'{v}_{k}': blods[0][k] if v == 'bare' else lods[0][k] for v in ('bare', 'helm') for k in ('P', 'N', 'UV', 'I')})
     return src, [lods, blods, hlods], height
 
 

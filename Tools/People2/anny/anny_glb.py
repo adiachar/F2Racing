@@ -94,9 +94,18 @@ suit = imp_obj(f'{IN}/suit_uv_fit.obj' if FIT else f'{IN}/suit_uv.obj'); suit.na
 pu = np.load(f'{IN}/patch_uv.npy')
 pieces = imp_obj(f'{IN}/pieces_fit.obj' if FIT else f'{IN}/pieces.obj')
 pcs = [o for o in bpy.context.selected_objects]
+# (the zip placket strip was a ragged ribbon of slivers down the chest: dropped, the suit's own paint and seams show the
+#  placket, as on the reference)
+for o in [o for o in pcs if o.name.startswith('placket')]: pcs.remove(o); bpy.data.objects.remove(o)
+if os.path.exists(f'{IN}/collar.obj'):   # (collar.py: a clean stand-up collar on the suit's neckline for the ragged neckband)
+    for o in [o for o in pcs if o.name.startswith('neckband')]: pcs.remove(o); bpy.data.objects.remove(o)
+    bpy.ops.object.select_all(action='DESELECT'); cl = imp_obj(f'{IN}/collar.obj'); cl.name = 'neckband_collar'; pcs.append(cl)
 for o in pcs:
     if not o.data.uv_layers: o.data.uv_layers.new(name='UVMap')
-    uvp = pu[0]  # (the zip placket too: black zip tape lying flat on the chest; dark red read as a loose strap)
+    # (suit_paint.py's swatches: pu[0] white for the collar and the wrist cuffs, pu[1] suit red for the zip placket and
+    #  the ankle cuffs, as the reference suit)
+    wrist = o.name.startswith('cuff') and max(abs(v.co.x) for v in o.data.vertices) > 0.3
+    uvp = pu[0] if (o.name.startswith('neckband') or wrist or len(pu) < 2) else pu[1]
     for l in o.data.uv_layers[0].data: l.uv = (float(uvp[0]), float(uvp[1]))
 bpy.ops.object.select_all(action='DESELECT')
 for o in pcs: o.select_set(True)

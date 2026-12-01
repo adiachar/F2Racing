@@ -182,7 +182,7 @@ def build_drivers(repo, Q):
     """public pack: "Driver" only = Adi's new suited driver + helmet (driver_new.py), used for the player AND the rivals
     (People.Driver2Body = -1 falls back to it); atlas 2048 x 1024. driver_02 (old) is no longer in the pack."""
     import driver_new
-    A = B.Atlas(2048, 2048 if driver_new.ANNY else 1024)
+    A = B.Atlas(4096 if driver_new.ANNY else 2048, 2048 if driver_new.ANNY else 1024)  # (ANNY: suit 2048^2 + sharp decal page)
     src, var, h = driver_new.build(repo, A, Q, (0, 0, 1024, 1024))
     for v in var: print('  Driver (driver_new) variant LOD tris', [len(m['I']) + len(m.get('IH', ())) for m in v], 'verts', [len(m['P']) for m in v])
     bodies = [B.body_record('Driver', 2, src, Q, var, h)]

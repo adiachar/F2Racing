@@ -106,7 +106,7 @@ for s in 'lr':
     H+=sel*0.0024*ridge(two*(z+0.006*fbm(P,20))/0.022)*env(np.maximum(z,0),0.06)*(z>-0.03)
 # ---- waist: the suit blouses over the belt line in loose horizontal folds, clumped round the body
 torso=(np.abs(P[:,0])<0.24)&(P[:,2]>-0.05)&(P[:,2]<0.3)
-zw=P[:,2]-0.085
+zw=P[:,2]-0.128
 clump=np.clip(0.55+0.6*fbm(P*np.array([1,1,0.2]),9),0,1)
 H+=torso*0.0026*ridge(two*(zw+0.004*np.sin(two*np.arctan2(P[:,1],P[:,0])*1.5)+0.012*fbm(P,12))/0.032)*env(zw,0.055)*clump
 # ---- crotch: radial drag folds from the crotch onto the inner thighs (front and back)
@@ -129,32 +129,41 @@ H+=0.0004*fbm(P,9,3)+0.0002*fbm(P,40,2)
 Hf=np.zeros((R,R),np.float32); Hf[M]=H
 print('folds range mm',1000*H.min(),1000*H.max())
 H=Hf
-alb=np.asarray(Image.open(f'{IN}/suit_albedo_game.png').convert('RGB').resize((R,R),Image.LANCZOS),np.float32)/255
-r,g,b=alb[...,0],alb[...,1],alb[...,2]; lum=0.3*r+0.6*g+0.1*b
-red=(r>0.35)&(g<0.25)&(b<0.25); black=lum<0.12
-patch=M&~red&~black
-cls=np.where(red,0,np.where(black,1,2)).astype(np.uint8)
-# class boundaries inside the islands
-bd=np.zeros((R,R),bool)
-for dy,dx in ((0,1),(1,0)):
-    a=cls; b2=np.roll(cls,(-dy,-dx),(0,1)); mm=M&np.roll(M,(-dy,-dx),(0,1))
-    e=(a!=b2)&mm; bd|=e; bd|=np.roll(e,(dy,dx),(0,1))
-dist=cv2.distanceTransform((~bd).astype(np.uint8),cv2.DIST_L2,3)
-tex=1000*np.median(np.linalg.norm(TAN[M],axis=1))   # mm per texel
-dmm=dist*tex
-# panel seams (red/black trim lines): a pressed groove and a raised topstitch 3 mm in, both sides
-rb=np.zeros((R,R),bool)
-for dy,dx in ((0,1),(1,0)):
-    a=cls; b2=np.roll(cls,(-dy,-dx),(0,1)); mm=M&np.roll(M,(-dy,-dx),(0,1))
-    e=((a==0)&(b2==1)|(a==1)&(b2==0))&mm; rb|=e; rb|=np.roll(e,(dy,dx),(0,1))
-dseam=cv2.distanceTransform((~rb).astype(np.uint8),cv2.DIST_L2,3)*tex
-P=POS
-dash=0.5+0.5*np.sin(2*np.pi*(P[...,0]+P[...,1]*0.7+P[...,2]*1.3)/0.004)
-seam=-0.00045*np.exp(-(dseam/1.0)**2)+0.00018*np.exp(-((dseam-3.2)/0.7)**2)*(0.6+0.4*dash)
-seam*=(dseam<6)
-# patches: embroidered / printed badges stand a little proud, a soft edge
-pm=patch.astype(np.float32); pm=cv2.GaussianBlur(pm,(0,0),0.8)
-H2=H+seam+0.00022*pm
+import os
+if os.path.exists(f'{IN}/suit_lines.png'):
+    # (suit_paint.py's design: r = seam grooves, g = piping cords, b = the belt strap)
+    LN=np.asarray(Image.open(f'{IN}/suit_lines.png').convert('RGB').resize((R,R),Image.LANCZOS),np.float32)/255
+    gr,cd,bt=LN[...,0],LN[...,1],LN[...,2]
+    cdb=cv2.GaussianBlur(cd,(0,0),0.9); btb=cv2.GaussianBlur(bt,(0,0),1.6)
+    H2=H*(1-0.85*btb)-0.00045*gr+0.0005*cdb+0.0011*btb
+    tex=1000*np.median(np.linalg.norm(TAN[M],axis=1))
+else:
+    alb=np.asarray(Image.open(f'{IN}/suit_albedo_game.png').convert('RGB').resize((R,R),Image.LANCZOS),np.float32)/255
+    r,g,b=alb[...,0],alb[...,1],alb[...,2]; lum=0.3*r+0.6*g+0.1*b
+    red=(r>0.35)&(g<0.25)&(b<0.25); black=lum<0.12
+    patch=M&~red&~black
+    cls=np.where(red,0,np.where(black,1,2)).astype(np.uint8)
+    # class boundaries inside the islands
+    bd=np.zeros((R,R),bool)
+    for dy,dx in ((0,1),(1,0)):
+        a=cls; b2=np.roll(cls,(-dy,-dx),(0,1)); mm=M&np.roll(M,(-dy,-dx),(0,1))
+        e=(a!=b2)&mm; bd|=e; bd|=np.roll(e,(dy,dx),(0,1))
+    dist=cv2.distanceTransform((~bd).astype(np.uint8),cv2.DIST_L2,3)
+    tex=1000*np.median(np.linalg.norm(TAN[M],axis=1))   # mm per texel
+    dmm=dist*tex
+    # panel seams (red/black trim lines): a pressed groove and a raised topstitch 3 mm in, both sides
+    rb=np.zeros((R,R),bool)
+    for dy,dx in ((0,1),(1,0)):
+        a=cls; b2=np.roll(cls,(-dy,-dx),(0,1)); mm=M&np.roll(M,(-dy,-dx),(0,1))
+        e=((a==0)&(b2==1)|(a==1)&(b2==0))&mm; rb|=e; rb|=np.roll(e,(dy,dx),(0,1))
+    dseam=cv2.distanceTransform((~rb).astype(np.uint8),cv2.DIST_L2,3)*tex
+    P=POS
+    dash=0.5+0.5*np.sin(2*np.pi*(P[...,0]+P[...,1]*0.7+P[...,2]*1.3)/0.004)
+    seam=-0.00045*np.exp(-(dseam/1.0)**2)+0.00018*np.exp(-((dseam-3.2)/0.7)**2)*(0.6+0.4*dash)
+    seam*=(dseam<6)
+    # patches: embroidered / printed badges stand a little proud, a soft edge
+    pm=patch.astype(np.float32); pm=cv2.GaussianBlur(pm,(0,0),0.8)
+    H2=H+seam+0.00022*pm
 # rib (stretch) panels under the arms: torso sides between armpit and waist
 side=(np.abs(NRM[...,0])>0.55)&(np.abs(POS[...,0])>0.11)&(np.abs(POS[...,0])<0.22)&(POS[...,2]>0.14)&(POS[...,2]<0.36)&M
 ribw=cv2.GaussianBlur(side.astype(np.float32),(0,0),3)
