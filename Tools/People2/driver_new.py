@@ -375,7 +375,7 @@ def build(repo, A, Q, rect):
         # variant 2: the helmet alone (People.DriverHelmet: held in the hand, put on at the start)
         hlods.append(finalize_n(H, None) if HELMET_LODS[k] is None else decimated_helmet(H, HELMET_LODS[k]))
     if os.environ.get('F2_DUMP'):   # (a look at the finished LOD 0 meshes outside the game: Tools/People2/anny/render_pack.py)
-        np.savez(os.environ['F2_DUMP'], **{f'{v}_{k}': blods[0][k] if v == 'bare' else lods[0][k] for v in ('bare', 'helm') for k in ('P', 'N', 'UV', 'I')})
+        np.savez(os.environ['F2_DUMP'], **{f'{v}_{k}': blods[0][k] if v == 'bare' else lods[0][k] for v in ('bare', 'helm') for k in ('P', 'N', 'UV', 'I', 'KW')})
     return src, [lods, blods, hlods], height
 
 
