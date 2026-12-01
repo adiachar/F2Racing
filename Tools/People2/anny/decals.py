@@ -274,7 +274,15 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.0015, verbo
             # (lifted along the patch's mean normal: one direction for the whole patch, so the patch has no
             #  cracks where the suit's uv islands split its vertices with different normals)
             axg = p.N[I.ravel()].mean(0); axg /= np.linalg.norm(axg) + 1e-9
-            att = np.concatenate([np.c_[u, v], p.P + axg[None] * lift, p.N, p.KW, suv], axis=1)
+            # skin weights: the game keeps 4 bones a vertex (build.quant_weights); clipped corners blending the weights
+            # of different vertices would pick other 4 than the suit under them and drift off it in a pose (logos torn
+            # or buried). So: the suit's own 4-bone weights, then the patch's 4 strongest bones for all its corners
+            KW = p.KW.astype(np.float64); top = np.argsort(-KW, axis=1)[:, :4]
+            We = np.zeros_like(KW); np.put_along_axis(We, top, np.take_along_axis(KW, top, 1), 1)
+            We /= np.maximum(We.sum(1, keepdims=True), 1e-9)
+            keep = np.argsort(-We[I.ravel()].sum(0))[:4]; mk = np.zeros(KW.shape[1]); mk[keep] = 1
+            Wp = We * mk; sm = Wp.sum(1, keepdims=True); Wp = np.where(sm > 1e-6, Wp / np.maximum(sm, 1e-9), We)
+            att = np.concatenate([np.c_[u, v], p.P + axg[None] * lift, p.N, Wp, suv], axis=1)
             tris = []
             for f in I:
                 poly = clip_poly([att[f[0]], att[f[1]], att[f[2]]], s['box'])
