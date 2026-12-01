@@ -1260,6 +1260,34 @@ public partial class GameManager : MonoBehaviour
                 if (total < bestCost) { bestCost = total; bestPos = pos; bestAt = at; }
                 if (blocked == 0) break;
             }
+            // street circuits (no catch-fence offset): when every spot 25-40 m out is blocked (buildings line the road),
+            // try a camera on the barrier line 7 m up, as the real street broadcasts do (on fences, balconies, lamp posts)
+            if (!over && bestCost >= 4f && !Waterfront.InTunnel((float)track.pts[W(at0)].x, (float)track.pts[W(at0)].y))
+            {
+                foreach (var cd in TvCands)
+                {
+                    if (cd.y > 0) continue; // (no extra raises: 7 m already clears the barriers and fences)
+                    float cost = 1f + cd.w;
+                    if (cost >= bestCost) continue;
+                    int at = W(at0 + cd.x * step12);
+                    var tp = track.pts[at];
+                    double sdv = cd.z == 0 ? side : -side, o = wall + 1.0;
+                    double cx = tp.x + tp.nx * sdv * o, cy = tp.y + tp.ny * sdv * o;
+                    if (track.Nearest(cx, cy).dist <= wall - 0.5) continue;
+                    var pos = new Vector3((float)cx, WorldBuilder.HOn(at, tp.x, tp.y) + 7f, (float)cy);
+                    bool inside = false;
+                    foreach (var so in tvNear) if (Trackside.Hits(so, pos, pos, 1.0f)) { inside = true; break; }
+                    if (inside) continue;
+                    int blocked = 0;
+                    foreach (var v in tgt)
+                    {
+                        var vEnd = Vector3.MoveTowards(v, pos, 2f);
+                        foreach (var so in tvNear) if (Trackside.Hits(so, pos, vEnd, 0.2f)) { blocked++; break; }
+                    }
+                    float total = cost + blocked * 4f;
+                    if (total < bestCost) { bestCost = total; bestPos = pos; bestAt = at; }
+                }
+            }
             // street circuits: a slot inside a tunnel whose best spot still cannot see the road (outside the bore) gets a
             // camera on the tunnel wall under the ceiling, on the outside of the bend, as the real broadcast does
             if (!over && bestCost >= 4f)

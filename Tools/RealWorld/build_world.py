@@ -48,7 +48,7 @@ CIRCUITS = {
     "Catalunya": dict(id="catalunya", f1="es-1991", cell=20),
     "Spielberg": dict(id="spielberg", f1="at-1969", cell=20),
     "Zandvoort": dict(id="zandvoort", f1="nl-1948", cell=20),
-    "Monaco": dict(id="monaco", f1="mc-1929", cell=10, tunnel=(1560, 1880), tree_h=8.0, max_mb=5.0),
+    "Monaco": dict(id="monaco", f1="mc-1929", cell=10, tunnel=(1560, 1880), tree_h=8.0, max_mb=5.0, slope_cap=0.3),
 }
 
 MARGIN = 2000.0        # m around the track bbox: terrain grid, and the cut-off for everything else
@@ -363,6 +363,26 @@ def build_terrain(c, P, H, hw, tree_trk, cfg, twat, geo):
     u2 = np.clip((dmin[idxn] - (hw + 8.0)) / 52.0, 0, 1)
     b2 = u2 * u2 * (3 - 2 * u2)
     hgt[idxn] = hn * (1 - b2) + hgt[idxn] * b2
+    # slope_cap (dense cities): the DEM is a surface model, so rows of 30 m blocks by the track became smooth bare
+    # humps rising straight off the barrier (Monaco). Near the track the ground may rise at most slope_cap m per m
+    # from the nearest track height (not where the nearest track point is in a tunnel: the hill over it stays).
+    cap = cfg.get("slope_cap")
+    if cap:
+        # a cone from every one of the 24 nearest track points (a spot between a high and a low part of the lap is
+        # held by the lower one)
+        dd = np.where(valid, d, 1e9)
+        lift = np.zeros_like(dd)
+        tun = cfg.get("tunnel")
+        if tun:
+            # over a tunnel the ground may stand on the roof (7.4 m: Waterfront.cs walls 6.2 m + roof 1.2 m), not higher
+            # (the "hill" there was the hotel over the tunnel in the surface model)
+            arc = jj * c.meta["ds"]
+            lift = np.where((arc >= tun[0] - 20) & (arc <= tun[1] + 20), 7.4, 0.0)
+        hcap = (H[jj] + lift + cap * np.maximum(dd - (hw + 4.0), 0.0)).min(1)
+        sel = valid[:, 0] & (dmin > hw + 10.0)  # never under or right beside the road (the track height rules there)
+        n_cut = int((hgt[sel] > hcap[sel] + 0.5).sum())
+        hgt[sel] = np.minimum(hgt[sel], hcap[sel])
+        log("  slope cap %.2f: %d terrain points lowered" % (cap, n_cut))
     hgt = hgt.reshape(nz, nx).astype(np.float32)
     # check: bilinear terrain under the centreline vs the track height
     fx = (P[:, 0] - x0) / cell
