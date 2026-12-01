@@ -2485,6 +2485,19 @@ public static class RealWorld
                     c = new Color(c.r * (1f - lush * 0.6f), c.g * (1f + lush * 0.25f), c.b * (1f - lush * 0.5f));
                     c *= 1f - 0.12f * Mathf.Abs(n3 - 0.5f);
                 }
+                // street circuits (Monaco): steep unbuilt slopes are maquis (dark green scrub over pale limestone), not bare
+                // beige ground: the banks over the track and the hills behind the town (load time only)
+                if (street && kind == 0 && (lflag[k] & 3) == 0)
+                {
+                    float sx = Ground(x + 4f, z) - Ground(x - 4f, z), sz2 = Ground(x, z + 4f) - Ground(x, z - 4f);
+                    float st = Smooth((Mathf.Sqrt(sx * sx + sz2 * sz2) * 0.125f - 0.28f) / 0.25f);
+                    if (st > 0f)
+                    {
+                        float sc = st * Smooth((0.35f * n1 + 0.65f * n2 - 0.3f) / 0.35f);
+                        c = Color.Lerp(c, Color.Lerp(leafA, leafB, n1) * (0.85f + 0.2f * n2), sc * 0.85f);
+                        if (sc > 0.4f && a < 170) a = 170;
+                    }
+                }
                 float bright = 0.9f + 0.2f * n1;
                 float e = Mathf.Min(Mathf.Min(x - rx0, rx1 - x), ez);
                 if (e < 150f) { float u = e / 150f; c = Color.Lerp(grass, c, u); if (u < 0.5f) a = 85; }
