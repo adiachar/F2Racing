@@ -276,12 +276,12 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
             axg = p.N[I.ravel()].mean(0); axg /= np.linalg.norm(axg) + 1e-9
             # skin weights: the game keeps 4 bones a vertex (build.quant_weights); clipped corners blending the weights
             # of different vertices would pick other 4 than the suit under them and drift off it in a pose (logos torn
-            # or buried). So: the suit's own 4-bone weights, then the patch's 4 strongest bones for all its corners
+            # or buried). So: each corner keeps the suit's own 4-bone weights exactly (the patch moves with the cloth
+            # under it; only the clipped edge corners, in the patch margin, blend)
             KW = p.KW.astype(np.float64); top = np.argsort(-KW, axis=1)[:, :4]
             We = np.zeros_like(KW); np.put_along_axis(We, top, np.take_along_axis(KW, top, 1), 1)
             We /= np.maximum(We.sum(1, keepdims=True), 1e-9)
-            keep = np.argsort(-We[I.ravel()].sum(0))[:4]; mk = np.zeros(KW.shape[1]); mk[keep] = 1
-            Wp = We * mk; sm = Wp.sum(1, keepdims=True); Wp = np.where(sm > 1e-6, Wp / np.maximum(sm, 1e-9), We)
+            Wp = We
             att = np.concatenate([np.c_[u, v], p.P + axg[None] * lift, p.N, Wp, suv], axis=1)
             tris = []
             for f in I:
@@ -346,6 +346,7 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
         if nrm is not None:
             n2 = nxy * 2 - 1   # n' = Q^T n per texel (Q row-major in qn)
             v2 = np.stack([qn[..., 0] * n2[..., 0] + qn[..., 2] * n2[..., 1], qn[..., 1] * n2[..., 0] + qn[..., 3] * n2[..., 1]], -1)
+            v2 = v2 * (1 - 0.7 * a)   # (a print is stiffer than the cloth: seams and creases fade under the logo)
 
             A.nrm[ry:ry + rh, rx:rx + rw, 0] = v2[..., 0] * 0.5 + 0.5; A.nrm[ry:ry + rh, rx:rx + rw, 1] = v2[..., 1] * 0.5 + 0.5
             A.nrm[ry:ry + rh, rx:rx + rw, 2] = cav * (1 - a[..., 0]) + a[..., 0]

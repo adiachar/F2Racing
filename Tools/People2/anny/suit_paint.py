@@ -59,9 +59,9 @@ def curve(ctrl, step=0.0005, smooth=6):
     tck, _ = splprep(ctrl.T, k=k, s=0)
     L = np.sum(np.linalg.norm(np.diff(ctrl, axis=0), axis=1)); m = max(int(L / step), 8)
     C = np.array(splev(np.linspace(0, 1, m), tck)).T
-    for _ in range(2):
-        C = snap(C); C = gaussian_filter1d(C, smooth, axis=0, mode='nearest')
-    return snap(C)
+    for _ in range(3):
+        C = snap(C); C = gaussian_filter1d(C, smooth * 2, axis=0, mode='nearest')
+    return C   # (not snapped again: the nearest texel jumps between folds at the shoulder, a wobbly line)
 
 
 def dist_to(C, sel=None, far=0.06):
@@ -71,7 +71,11 @@ def dist_to(C, sel=None, far=0.06):
     m = np.all((P > lo) & (P < hi), axis=1)
     if sel is not None: m &= sel
     idx = np.where(m)[0]
-    dd, _ = cKDTree(C).query(P[idx], distance_upper_bound=far); d[idx] = dd
+    dd, j = cKDTree(C).query(P[idx], distance_upper_bound=far); ok = np.isfinite(dd)
+    # (measured in the surface's tangent plane: the smoothed curve sits a mm or two off the cloth on the round of the
+    #  shoulder, and a 3 mm cord measured in 3D would break up there)
+    r = P[idx[ok]] - C[j[ok]]; nn = N[idx[ok]]; rn = np.sum(r * nn, 1)
+    dd[ok] = np.where(np.abs(rn) < 0.012, np.linalg.norm(r - rn[:, None] * nn, axis=1), np.inf); d[idx] = dd
     return d
 
 
