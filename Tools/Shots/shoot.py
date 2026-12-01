@@ -36,7 +36,7 @@ DEFAULT_SPOTS = "300,850,1450,2500,3920,5150"  # Monza: straight, Rettifilo, Cur
 CHROME = "/usr/bin/google-chrome"
 # --preset: spots for features no default run puts in frame (gap list item 26). Sun spots come from the track data
 # (Physics Track tangents, 150 m ahead, nearly straight) against the sun of each time of day in Sky.cs / WorldBuilder.cs:
-# afternoon Euler(48,-35) (high: glare only, the disc is above the chase frame), evening Euler(13,70) (low: disc,
+# afternoon Euler(38,-35) (glare only, the disc is above the chase frame), evening Euler(13,70) (low: disc,
 # flare and glare in frame), morning Euler(24,-110). A preset fills in --track/--tod/--cam/--s not given on the
 # command line and adds its --param values; anything given on the command line wins.
 PRESETS = {

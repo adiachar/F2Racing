@@ -463,7 +463,7 @@ public static class WorldBuilder
         var sunGo = new GameObject("Sun"); sunGo.transform.SetParent(root);
         var sun = sunGo.AddComponent<Light>(); sun.type = LightType.Directional; sun.color = new Color(1f, 0.95f, 0.86f); sun.intensity = 1.45f;
         sun.shadows = LightShadows.Soft; sun.shadowStrength = 0.8f; sun.shadowBias = 0.03f; sun.shadowNormalBias = 0.3f;
-        sunGo.transform.rotation = Quaternion.Euler(48, -35, 0);
+        sunGo.transform.rotation = Quaternion.Euler(38, -35, 0); // afternoon (~4 pm): 38 deg makes shadows ~40 % longer than 48 (walls, barriers, cars)
         var skyLook = Sky.Setup(t, Street(t), sun);
 
         // ground: Ground.shader (world-space detail + a macro layer, mowing stripes, barrier wear, gravel ruts) on the

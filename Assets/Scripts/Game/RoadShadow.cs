@@ -258,7 +258,7 @@ public static class RoadShadow
             Vector2 lc = Land(c, c.y - (gh[ia] + gh[ib] + gh[ic]) * (1f / 3f));
             float g = H(lc.x, lc.y) + 0.03f;
             float dist = Mathf.Max(0f, c.y - g) / sy;
-            Tri(Land(A, g), Land(B, g), Land(Cc, g), Mathf.Max(0.22f, 0.04f + 0.012f * dist), T);
+            Tri(Land(A, g), Land(B, g), Land(Cc, g), Mathf.Max(0.12f, 0.03f + 0.009f * dist), T);
             n++;
         }
         return n;

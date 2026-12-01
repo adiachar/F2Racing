@@ -470,7 +470,7 @@ Shader "F2/CarPaint"
                 spec += (half)pow(nh, 2048.0) * ndl * 14.0 * saturate((gloss - 0.8) * 6.0);
                 // a broad soft sun sheen on the clear coat (the wide glow round the hot spot a real lacquer shows,
                 // so a panel turned towards the sun brightens over a large area, not only in a pin-point)
-                spec += (half)pow(nh, 48.0) * ndl * 0.35 * saturate((gloss - 0.7) * 5.0);
+                spec += (half)pow(nh, 48.0) * ndl * 0.6 * saturate((gloss - 0.7) * 5.0);
                 spec *= specK * ao * inShade;
                 // the halo's satin coat mirrors the sky mostly neutral (rimK > 0 only on the halo; a float mask)
                 half envL = dot(env, half3(0.2126, 0.7152, 0.0722));
