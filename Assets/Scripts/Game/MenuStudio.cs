@@ -304,7 +304,7 @@ public sealed class MenuStudio
         }
     }
 
-    // the promo stance (pose 1-3), over the idle clip made upright: see `pose`
+    // the promo stance (pose 1-3; square and planted), over the idle clip made upright: see `pose`
     void Hero(float t)
     {
         var b = rig.b; var tr = rig.tr; Vector3 right = tr.right, fwd = tr.forward, up = tr.up;
@@ -312,23 +312,19 @@ public sealed class MenuStudio
         Vector3 pL = fl.position, pR = fr.position; Quaternion qL = fl.rotation, qR = fr.rotation;
         Vector3 c = (pL + pR) * 0.5f; float ank = Mathf.Min(pL.y, pR.y);
         Vector3 sL = Vector3.Dot(pL - pR, right) > 0f ? right : -right; // the side his left leg is on
-        Vector3 sS = -sL;                                                // weight on his right leg
-        // a slow, small sway of the weight (feet stay planted: leg IK below)
-        float ws = 1f + 0.12f * Mathf.Sin(t * 0.55f) + 0.05f * Mathf.Sin(t * 1.7f + 1.1f);
+        Vector3 sS = -sL;
+        // (Adi: a square, planted stance: no hip tilt or weight on one leg) hips level and centred, only a tiny sway
+        float ws = 0.006f * Mathf.Sin(t * 0.55f);
         float br = Mathf.Sin(t * 1.5f);
         var pel = b[People.JPelvis];
-        pel.position += sS * (0.035f * ws) - up * 0.012f;
-        Vector3 tilt = Vector3.Cross(sS, up);                            // + raises the standing hip
-        Turn(pel, 4.5f * ws, tilt);
-        Turn(pel, 5f, up);                                               // hips open a little more than the feet
-        Turn(b[People.JSpine1], -3f * ws, tilt); Turn(b[People.JSpine2], -2f * ws, tilt); // shoulders tilt back the other way
-        Turn(b[People.JSpine2], -4f, up); Turn(b[People.JSpine3], -4f, up);              // chest turns back towards the camera
-        Turn(b[People.JSpine3], -3f - 0.5f * br, right);                                 // chest up, breathing
+        pel.position += sS * ws - up * 0.01f;
+        Turn(b[People.JSpine2], -2f, up); Turn(b[People.JSpine3], -2f, up);              // chest a touch towards the camera
+        Turn(b[People.JSpine3], -4f - 0.5f * br, right);                                 // chest up, breathing
         Turn(b[People.JClavL], 2f - 0.5f * br, fwd); Turn(b[People.JClavR], -2f + 0.5f * br, fwd); // shoulders down and back
-        // feet: the standing one under the hip, the free one out to the side and a little forward, toes turned out
+        // feet: shoulder-width apart, level with each other, toes a little out
         Vector3 cf = new Vector3(c.x, ank, c.z);
-        Leg(People.JThighR, calfR, fr, cf + sS * 0.09f - fwd * 0.01f, qR, fwd + sS * 0.15f, up, 10f * Vector3.Dot(Vector3.Cross(fwd, sS), up));
-        Leg(People.JThighL, People.JCalfL, fl, cf + sL * 0.22f + fwd * 0.07f, qL, fwd + sL * 0.3f, up, 16f * Vector3.Dot(Vector3.Cross(fwd, sL), up));
+        Leg(People.JThighR, calfR, fr, cf + sS * 0.17f, qR, fwd + sS * 0.2f, up, 8f * Vector3.Dot(Vector3.Cross(fwd, sS), up));
+        Leg(People.JThighL, People.JCalfL, fl, cf + sL * 0.17f, qL, fwd + sL * 0.2f, up, 8f * Vector3.Dot(Vector3.Cross(fwd, sL), up));
         // arms: 1 folded (the clip), 2 both hands on the hips, 3 the standing side's hand on the hip, the other hanging
         if (pose == 2 || pose == 3)
         {
