@@ -9,7 +9,10 @@
 //  2. the player's car stands in its pit box (PitRun.InBox, posed every frame: no physics), the rivals are already on the
 //     grid. The driver (People.cs rig, helmet on, race suit in the team colours: the menu driver's look, MenuStudio.cs)
 //     walks from the back of the garage to the car (wide from the fast lane, then low at the nose), stands at the
-//     cockpit edge with a hand on the tub and reaches for his visor
+//     cockpit edge with a hand on the tub and reaches for his visor. With the driver pack's separate helmet
+//     (People.DriverHelmet) he walks bare-headed with the helmet in his outer hand and, at the cockpit edge, lifts it
+//     with both hands out in front of his chest, over his head and down on (then the rig swaps to its helmet gear);
+//     BodyClear keeps the helmet and his arms out of his body and legs on the way
 //  3. a dip to black (he climbs in), then his eyes: hands on the wheel, the visor comes down, ignition (the wheel display
 //     lights up, LED sweep), the engine catches with two blips; the pit crew stands round the car (PitCrew, its stop
 //     clock held just before the release)
@@ -139,6 +142,9 @@ public partial class GameManager
         GameObject root; People.Rig rig; People.Blobs blob;
         readonly People.PoseBuf pa = new People.PoseBuf(), pb = new People.PoseBuf();
         Vector3 rigPos; bool rigShown; int calfR = -1;
+        // the helmet he carries and puts on (null: the helmet is part of the rig from the start)
+        Transform helm; MeshRenderer helmMr; Quaternion helmFrameInv; Vector3 helmCentre; bool helmWorn, carried; Vector3 lastCarryC; BodyClear clear;
+        const float HelmR = 0.145f, GripUp = 0.10f, GripFwd = 0.06f, PutOnLen = 1.35f;
         // things changed on the car (given back at the end)
         readonly List<SkinnedMeshRenderer> hiddenDrivers = new List<SkinnedMeshRenderer>();
         readonly List<SteeringWheel> darkWheels = new List<SteeringWheel>(); readonly List<Texture> darkTex = new List<Texture>();
@@ -221,9 +227,23 @@ public partial class GameManager
                     if (People.Ready)
                     {
                         root = new GameObject("PreRace");
-                        rig = new People.Rig(root.transform, People.DriverBody >= 0 ? People.DriverBody : 0, People.GHelmet, "PlayerDriver"); // (People2's race-suited driver when there is one)
+                        var hm = People.DriverBody >= 0 ? People.DriverHelmet(0) : null;
+                        rig = new People.Rig(root.transform, People.DriverBody >= 0 ? People.DriverBody : 0, hm != null ? People.GBare : People.GHelmet, "PlayerDriver"); // (People2's race-suited driver when there is one)
                         rig.SetLod(0);
-                        Dress(rig, liv);
+                        if (hm != null)
+                        {
+                            var hg = new GameObject("PlayerHelmet"); hg.transform.SetParent(rig.go.transform, false); hg.layer = rig.go.layer;
+                            hg.AddComponent<MeshFilter>().sharedMesh = hm;
+                            helmMr = hg.AddComponent<MeshRenderer>(); helmMr.sharedMaterial = People.MatOf(People.DriverBody);
+                            helmMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; helmMr.receiveShadows = false;
+                            helmMr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; helmMr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+                            helm = hg.transform; helmCentre = hm.bounds.center; helmWorn = false;
+                            var body = People.bodies[People.DriverBody];
+                            helmFrameInv = Quaternion.Inverse(Quaternion.LookRotation(body.headFwd, body.headUp));
+                            var smr0 = rig.go.GetComponent<SkinnedMeshRenderer>();
+                            if (smr0 != null && smr0.sharedMesh != null && smr0.sharedMesh.isReadable) clear = new BodyClear(rig, smr0.sharedMesh);
+                        }
+                        Dress(rig, liv, helmMr);
                         for (int j = 0; j < People.NJ; j++) if (People.Parent[j] == People.JThighR) { calfR = j; break; }
                         blob = new People.Blobs(root.transform, 1, "PlayerDriverShadow");
                         rig.Show(false); blob.Show(false); rigShown = false;
@@ -481,7 +501,7 @@ public partial class GameManager
             Color prim = l.primary, sec = l.secondary, dark = new Color(0.05f, 0.05f, 0.06f);
             return Mathf.Abs(Lum(sec) - Lum(prim)) < 0.12f ? (Lum(prim) > 0.5f ? dark : new Color(0.9f, 0.9f, 0.91f)) : sec;
         }
-        static void Dress(People.Rig r, Livery l)
+        static void Dress(People.Rig r, Livery l, MeshRenderer helmet)
         {
             var pal = new Vector4[People.NReg];
             People.DriverPalette(pal, l, HelmetCol); // (as MenuStudio: team suit, trim on the accent, yellow helmet)
@@ -490,6 +510,7 @@ public partial class GameManager
             var mpb = new MaterialPropertyBlock();
             mpb.SetVectorArray("_Pal", pal);
             smr.SetPropertyBlock(mpb);
+            if (helmet != null) helmet.SetPropertyBlock(mpb);
         }
 
         void Rig(K k)
@@ -510,6 +531,7 @@ public partial class GameManager
                 People.Sample(People.WalkClip, d / Stride(v) * People.Length(People.WalkClip), pa);
                 rig.Place(pos, Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg); rig.Apply(pa);
                 rig.LookAt(pos + Flat(dir) * 4f + Vector3.up * 1.5f, 0.4f);
+                Carry(false, T);
                 rigPos = pos;
             }
             else
@@ -542,9 +564,10 @@ public partial class GameManager
                 bool noseLeft = Vector3.Dot(Vector3.Cross(Vector3.up, face), f) < 0f;
                 Vector3 rim = c + f * (along + 0.25f) + outer * 0.5f; rim.y = c.y + 0.68f;
                 float onTub = Smooth((rt - (wt + 0.1f)) / 0.45f);
+                if (helm != null && edgeEnd > 0f) onTub *= 1f - Smooth((T - (edgeEnd - 1.95f)) / 0.3f); // (both hands go to the helmet)
                 rig.Arm(noseLeft, rim, onTub, -face + Vector3.up * 0.3f);
                 // the other hand to the visor at the end of the edge shot (it comes down in the onboard)
-                float visor = edgeEnd > 0f ? Smooth((T - (edgeEnd - 0.95f)) / 0.45f) : 0f;
+                float visor = edgeEnd > 0f && helm == null ? Smooth((T - (edgeEnd - 0.95f)) / 0.45f) : 0f;
                 if (visor > 0.001f)
                 {
                     float side = noseLeft ? 1f : -1f; // the visor hand is the other one
@@ -557,6 +580,14 @@ public partial class GameManager
                 rig.LookAt(head + Flat(dir) * 4f, 0.35f * (1f - stop));
                 rig.LookAt(cockpit, 0.85f * Smooth((rt - (wt - 0.6f)) / 0.8f) * (1f - visor));
                 rig.LookAt(head + fwd * 3f + up * 0.05f, 0.5f * visor);
+                // the helmet: carried in the outer hand, then on (lifted out in front, over the head and down)
+                if (helm != null)
+                {
+                    float pu0 = edgeEnd > 0f ? edgeEnd - 1.75f : 1e9f, u = (T - pu0) / PutOnLen;
+                    if (u <= 0f) { Carry(!noseLeft, T); if (clear != null) clear.Solve(-fwd - right * 0.6f, -fwd + right * 0.6f); PlaceCarried(!noseLeft); }
+                    else PutOn(!noseLeft, u, T - pu0 - PutOnLen);
+                    if (clear != null && u > 1f) { clear.SetProp(false, Vector3.zero, 0f, false); clear.Solve(-fwd - right * 0.6f, -fwd + right * 0.6f); }
+                }
                 rigPos = pos;
             }
             if (blob != null)
@@ -566,6 +597,75 @@ public partial class GameManager
                 blob.Set(0, gp, rig.tr.forward, 0.45f * rig.scale, 0.8f, 0.72f);
                 blob.Flush();
             }
+        }
+
+        // the helmet hanging from one hand at his side (crown down, visor forward, the fingers round the chin bar), kept
+        // clear of his thigh; the arm is put on it (as MenuStudio's pose 5)
+        void Carry(bool left, float t)
+        {
+            if (helm == null) return;
+            if (helmWorn) { helmWorn = false; rig.SetGear(People.GBare); helm.gameObject.SetActive(true); }
+            var b = rig.b; var tr = rig.tr; Vector3 fwd = tr.forward, up = tr.up, side = left ? -tr.right : tr.right;
+            Transform ua = b[left ? People.JUpL : People.JUpR], la = b[left ? People.JLoL : People.JLoR], hd = b[left ? People.JHandL : People.JHandR];
+            float arm = (la.position - ua.position).magnitude + (hd.position - la.position).magnitude + 0.075f * rig.scale;
+            Vector3 c = ua.position - up * (arm * 0.96f + GripUp) + side * 0.03f + fwd * (Vector3.Dot(rig.Pelvis - ua.position, fwd) + 0.04f + 0.01f * Mathf.Sin(t * 5.5f));
+            if (clear != null) { clear.SetProp(false, c, HelmR, left); c = clear.ClearProp(c, HelmR); }
+            rig.Arm(left, c + up * GripUp + fwd * GripFwd, 1f, -fwd + side * 0.4f);
+            hd.localRotation = People.bodies[People.DriverBody].q[left ? People.JHandL : People.JHandR]; // a straight wrist
+            PlaceCarried(left);
+        }
+        void PlaceCarried(bool left)
+        {
+            var tr = rig.tr; Vector3 fwd = tr.forward, up = tr.up, side = left ? -tr.right : tr.right;
+            Vector3 c = rig.Palm(left) - up * GripUp - fwd * GripFwd;
+            for (int i = 0; i < 2 && clear != null; i++) // (the arm may fall short of the cleared point: clear again, hand back on it)
+            {
+                Vector3 c2 = clear.ClearProp(c, HelmR);
+                if ((c2 - c).sqrMagnitude < 1e-6f) break;
+                rig.Arm(left, c2 + up * GripUp + fwd * GripFwd, 1f, -fwd + side * 0.4f);
+                c = rig.Palm(left) - up * GripUp - fwd * GripFwd;
+            }
+            Vector3 hUp = (-up + side * 0.25f).normalized, hFwd = (fwd - hUp * Vector3.Dot(fwd, hUp)).normalized;
+            Quaternion rot = Quaternion.LookRotation(hFwd, hUp) * helmFrameInv;
+            helm.SetPositionAndRotation(c - rot * helmCentre, rot);
+            if (clear != null) clear.SetProp(true, c, HelmR, left);
+            lastCarryC = c - rig.Pelvis; carried = true; // (relative to him: where the put-on starts from)
+        }
+        // putting it on (u 0..1 over PutOnLen, then `after` s since): out in front of his chest with both hands, up over
+        // his head (well in front of his face), down onto his head; then the rig's helmet gear and the hands back down
+        void PutOn(bool left, float u, float after)
+        {
+            var b = rig.b; var tr = rig.tr; Vector3 fwd = tr.forward, up = tr.up, right = tr.right, side = left ? -right : right;
+            var H = b[People.JHead];
+            Quaternion worn = H.rotation; Vector3 wornC = H.TransformPoint(helmCentre);
+            if (u >= 1f)
+            {
+                if (!helmWorn) { helmWorn = true; rig.SetGear(People.GHelmet); helm.gameObject.SetActive(false); }
+                float back = 1f - Smooth(after / 0.45f); // the hands come down off the helmet, to his sides
+                Hang(true, 1f, after, right, fwd, up); Hang(false, 1f, after, right, fwd, up);
+                if (back > 0.001f)
+                {
+                    rig.Arm(true, wornC - right * (HelmR + 0.01f) - up * 0.03f, back, -right * 0.8f - up * 0.3f + fwd * 0.2f);
+                    rig.Arm(false, wornC + right * (HelmR + 0.01f) - up * 0.03f, back, right * 0.8f - up * 0.3f + fwd * 0.2f);
+                }
+                return;
+            }
+            // the carried position this frame (where it was), then the path
+            Vector3 sh = b[left ? People.JUpL : People.JUpR].position, mid = (b[People.JUpL].position + b[People.JUpR].position) * 0.5f;
+            var carryRot = Quaternion.LookRotation((fwd - (-up + side * 0.25f).normalized * Vector3.Dot(fwd, (-up + side * 0.25f).normalized)).normalized, (-up + side * 0.25f).normalized) * helmFrameInv;
+            Vector3 c0 = carried ? rig.Pelvis + lastCarryC : sh - up * (0.62f * rig.scale + GripUp) + side * 0.06f + fwd * 0.03f;
+            Vector3 pFront = mid + fwd * 0.55f + up * 0.12f, pTop = H.position + up * 0.36f + fwd * 0.10f; // (well clear of his face)
+            Vector3 c; Quaternion rot;
+            float s1 = Smooth(u / 0.35f), s2 = Smooth((u - 0.35f) / 0.3f), s3 = Smooth((u - 0.65f) / 0.35f);
+            c = Vector3.Lerp(Vector3.Lerp(Vector3.Lerp(c0, pFront, s1), pTop, s2), wornC, s3);
+            rot = Quaternion.Slerp(Quaternion.Slerp(carryRot, worn, s1 * 0.6f), worn, Mathf.Max(s2, s3));
+            if (clear != null) { clear.SetProp(false, c, HelmR, left); if (u < 0.65f) c = clear.ClearProp(c, HelmR); }
+            helm.SetPositionAndRotation(c - rot * helmCentre, rot);
+            // the hands on the shell's sides (the other hand joins as it comes up)
+            float two = Smooth((u - 0.08f) / 0.25f);
+            Vector3 hs = right * (HelmR + 0.012f), lift = -up * 0.02f;
+            rig.Arm(left, Vector3.Lerp(c + up * GripUp + fwd * GripFwd, c + (left ? -hs : hs) + lift, s1), 1f, side * 0.9f - up * 0.4f);
+            rig.Arm(!left, c + (left ? hs : -hs) + lift, two, -side * 0.9f - up * 0.4f);
         }
 
         // the menu driver's standing posture and idle motion (MenuStudio.Animate), weight w (0 while walking): chest a

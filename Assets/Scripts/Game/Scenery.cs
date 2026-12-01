@@ -225,6 +225,9 @@ public static class Scenery
                 int k = ((e - Mathf.RoundToInt(dist[b] / (float)t.ds)) % N + N) % N; var p = t.pts[k];
                 var tan = new Vector3((float)p.tx, 0, (float)p.ty); var nrm = new Vector3((float)p.nx, 0, (float)p.ny);
                 var c0 = new Vector3((float)p.x, 0, (float)p.y);
+                // at a bridge (Suzuka) the board stands on its own leg's level: Drape adds the top surface, which beside
+                // the deck's road is the lower road (the board fell through the bridge onto the road under it)
+                { Vector3 bc = c0 + nrm * side * (inner + width * 0.5f); c0.y = WorldBuilder.HOn(k, bc.x, bc.z) - WorldBuilder.H(bc.x, bc.z); }
                 Vector3 a = c0 + nrm * side * inner, d = c0 + nrm * side * (inner + width);
                 Vector3 l = side > 0 ? d : a, r = side > 0 ? a : d; // l = the driver's left
                 float y0 = 0.55f, y1 = 1.25f, v0 = b / 4f, v1 = (b + 1) / 4f;

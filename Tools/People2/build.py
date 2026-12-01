@@ -71,6 +71,7 @@ class Atlas:
         self.rgb = np.zeros((self.h, self.w, 3), np.float32); self.cov = np.zeros((self.h, self.w), np.uint8)
         self.tint = np.zeros((self.h, self.w), np.float32); self.acc = np.zeros((self.h, self.w), np.float32)
         self.cutm = np.zeros((self.h, self.w), np.uint8); self.cut = np.zeros((self.h, self.w), np.float32); self.tiles = {}
+        self.nrm = None  # optional detail normal layer (place_nrm): rg = tangent-space xy, b = cavity; flat elsewhere
 
     def place(self, key, img, rect, uvs=None, solid=None):
         """img (PIL) -> rect (x, y, w, h) in atlas pixels; crops the image to the UVs used (uvs: list of (n,2) arrays)"""
@@ -91,6 +92,23 @@ class Atlas:
         r = cv2.resize(crop, (tw, th), interpolation=cv2.INTER_AREA if crop.shape[1] > tw else cv2.INTER_LINEAR)
         self.rgb[y + PAD:y + PAD + th, x + PAD:x + PAD + tw] = r; self.cov[y + PAD:y + PAD + th, x + PAD:x + PAD + tw] = 1
         self.tiles[key] = (x + PAD, y + PAD, tw, th, u0, v0, u1, v1)
+
+    def place_nrm(self, key, path):
+        """a detail normal map (RGB png in the same uv layout as the tile's image) into the normal layer, same tile"""
+        if self.nrm is None:
+            self.nrm = np.zeros((self.h, self.w, 3), np.float32); self.nrm[...] = (0.5, 0.5, 1.0)
+        x, y, w, h, u0, v0, u1, v1 = self.tiles[key]
+        a = np.asarray(Image.open(path).convert('RGB'), np.float32) / 255.0; ih, iw = a.shape[:2]
+        crop = a[int(v0 * ih):int(np.ceil(v1 * ih)), int(u0 * iw):int(np.ceil(u1 * iw))]
+        r = cv2.resize(crop, (w, h), interpolation=cv2.INTER_AREA if crop.shape[1] > w else cv2.INTER_LINEAR)
+        self.nrm[y:y + h, x:x + w] = r
+        # bleed the tile's border texels into the padding (mips)
+        p = PAD
+        y0, y1, x0, x1 = max(y - p, 0), min(y + h + p, self.h), max(x - p, 0), min(x + w + p, self.w)
+        self.nrm[y0:y1, x0:x1] = np.pad(r, ((y - y0, y1 - y - h), (x - x0, x1 - x - w), (0, 0)), mode='edge')
+
+    def nrm_png(self):
+        return None if self.nrm is None else np.clip(self.nrm * 255 + 0.5, 0, 255).astype(np.uint8)
 
     def tile_img(self, key, arr, interp=cv2.INTER_AREA):
         """a per-texel map of a whole source image (H x W, float) resized to the tile (uncropped tiles only)"""
@@ -851,6 +869,9 @@ def main():
         print('public pack (Art/People3 drivers, CC0)')
         A, bodies = people3.build_drivers(repo, Q)
         write_pack(f'{repo}/Assets/Resources/People2/people2.bytes', None, bodies, [], external=A.rgba)
+        # the hero driver's detail normals (People2Hero.shader), imported linear (Assets/Editor/F2PeopleImport.cs)
+        nm = A.nrm_png()
+        if nm is not None: Image.fromarray(nm, 'RGB').save(f'{repo}/Assets/Resources/People2/people2_nrm.png', optimize=True)
         if prev: Image.fromarray(A.rgba[..., :3]).save(f'{prev}/atlas_public.jpg')
     if 'people3' in only:
         for group, fn in (('crew', 'people3'), ('podium', 'people3p')):

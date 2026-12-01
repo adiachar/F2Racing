@@ -30,8 +30,9 @@ public sealed partial class MenuUI
     public enum Choice { None, RaceAgain, Replay, Settings, StartRace, Livery }
 
     // game mode (saved as "gameMode"): a quick race, a race weekend (qualifying + race), or the championship (SeasonUI.cs)
-    public const int ModeQuick = 0, ModeWeekend = 1, ModeChampionship = 2;
-    public static readonly string[] ModeNames = { "Quick race", "Race weekend", "Championship" };
+    // ModePractice: solo laps, lap records and the best lap's ghost (GameManagerPractice.cs); 3 so old saves keep their mode
+    public const int ModeQuick = 0, ModeWeekend = 1, ModeChampionship = 2, ModePractice = 3;
+    public static readonly string[] ModeNames = { "Quick race", "Race weekend", "Championship", "Practice" };
     public int mode;
     public static readonly int[] QualiMinutes = { 5, 8, 12, 18 }; // qualifying length, game minutes (saved as "qualiLen")
     public int qualiIdx = 1;
@@ -67,7 +68,7 @@ public sealed partial class MenuUI
     readonly string[] rivText, lapsText, qualiText;
     static readonly string[] Ord = MakeOrd(40);
     static string[] MakeOrd(int n) { var a = new string[n + 1]; for (int i = 0; i <= n; i++) a[i] = i.ToString(); return a; }
-    static readonly string[] ModeHint = { "Straight to the grid", "Practice  ·  qualifying  ·  race", null };
+    static readonly string[] ModeHint = { "Straight to the grid", "Practice  ·  qualifying  ·  race", null, "Solo  ·  lap records  ·  ghost" };
 
     static readonly string[] Tips =
     {

@@ -18,6 +18,8 @@
 //  * Resources/People2/people2.bytes + people2_atlas.png (public, CC0, Adi's asset pack Art/People3): "Driver"
 //    (driver_01: seamed suit, gloves, racing boots, closed helmet; 19k-tri hero LOD + ~4k / 1.5k / 0.5k: the player's
 //    driver in the menu studio, the pre-race walk and the podium) and "Driver2" (driver_02, the rivals on the podium).
+//    The Anny "Driver" has three mesh rows (GearRow): the helmet on, the bare head (GBare: face with eyes, brows, fine
+//    beard and a fade haircut as alpha-clipped shells) and the helmet alone (DriverHelmet: held in the hand).
 //  * Resources/People2/people3.bytes + people3_atlas.png (public, MIT: Microsoft Rocketbox, Art/People3/LICENSE_rocketbox.md;
 //    the crew helmet is tomkart's, CC BY): 4 engineers "Eng1-4" (team shirt, own headset; variant 0 = the crew helmet:
 //    the stop crew and the garage crew, CrewBodyOf; EngineerBodyOf), 3 marshals "Marshal1-3" (MarshalBodyOf),
@@ -94,6 +96,7 @@ public static class People
         public Vector3 headFwd, headUp; // the head's forward / up in its own frame (from the rest pose)
         public Material mat;            // null: the palette material (People.shader); else its pack's textured one
         public Material[] mats1, mats2; // (one material / + the pack's hair-card material for meshes with a second sub-mesh)
+        public Material[] matsH1, matsH2; // LOD 0 of a pack with a detail normal layer: per-pixel People2Hero (else null)
         public bool real, female; public string name = "";
     }
     internal sealed class ClipData { public string name; public float fps, len, stride; public int n; public bool loop; public Quaternion[] q; public Vector3[] p; }
@@ -156,7 +159,7 @@ public static class People
         }
         Mocap = mocap; WalkStride = mocap && all[MWalk].stride > 0.3f ? all[MWalk].stride : 1.66f;
         crewM.Clear(); crewF.Clear(); engM.Clear(); engF.Clear(); fanL.Clear(); marshalL.Clear(); officialL.Clear();
-        DriverBody = -1; Driver2Body = -1; photoBody = -1; presenterBody = -1; podiumLoaded = false;
+        DriverBody = -1; Driver2Body = -1; helmetMesh = null; photoBody = -1; presenterBody = -1; podiumLoaded = false;
         int avatar = Classify(bl, bs.Length);
         if (avatar >= 0 && engM.Count + engF.Count == 0) crewM.Add(avatar);
         bodies = bl.ToArray(); clips = all;
@@ -215,7 +218,7 @@ public static class People
             if (new string(r.ReadChars(4)) != "PPL2") return;
             int ver = r.ReadInt32(); if (r.ReadInt32() != NJ || ver > 2) return;
             var jpg = r.ReadBytes((int)r.ReadUInt32()); var png = r.ReadBytes((int)r.ReadUInt32());
-            Material mat = null, hair = null;
+            Material mat = null, hair = null, hero = null;
             var sh = Resources.Load<Shader>("People/People2");
             if (sh != null && sh.isSupported)
             {
@@ -226,14 +229,25 @@ public static class People
                     mat = new Material(sh) { name = "People2", mainTexture = tex, hideFlags = HideFlags.DontUnloadUnusedAsset };
                     var hs = Resources.Load<Shader>("People/People2Hair");
                     if (hs != null && hs.isSupported) hair = new Material(hs) { name = "People2Hair", mainTexture = tex, hideFlags = HideFlags.DontUnloadUnusedAsset };
+                    // the pack's detail normals (<pack>_nrm.png: the hero driver's suit folds and seams) -> People2Hero
+                    // for the nearest LOD (tangents computed once at load for those meshes)
+                    var nt = Resources.Load<Texture2D>(path + "_nrm"); var hsh = Resources.Load<Shader>("People/People2Hero");
+                    if (nt != null && hsh != null && hsh.isSupported)
+                    {
+                        nt.wrapMode = TextureWrapMode.Clamp;
+                        hero = new Material(hsh) { name = "People2Hero", mainTexture = tex, hideFlags = HideFlags.DontUnloadUnusedAsset };
+                        hero.SetTexture("_NrmTex", nt);
+                    }
                 }
             }
             var mats1 = new Material[] { mat }; var mats2 = hair != null ? new Material[] { mat, hair } : mats1;
+            Material[] hm1 = null, hm2 = null;
+            if (hero != null) { hm1 = new Material[] { hero }; hm2 = hair != null ? new Material[] { hero, hair } : hm1; }
             int nb = r.ReadInt32(); var add = new List<Body>();
             for (int b = 0; b < nb; b++)
             {
                 int ln = r.ReadByte(); string name = new string(r.ReadChars(ln)); int flags = r.ReadByte();
-                var B = new Body { pscale = r.ReadSingle(), real = true, female = (flags & 1) != 0, name = name, mat = mat, mats1 = mats1, mats2 = mats2 };
+                var B = new Body { pscale = r.ReadSingle(), real = true, female = (flags & 1) != 0, name = name, mat = mat, mats1 = mats1, mats2 = mats2, matsH1 = hm1, matsH2 = hm2 };
                 r.ReadSingle(); // (height)
                 for (int j = 0; j < NJ; j++) { B.t[j] = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()); B.q[j] = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle()); }
                 for (int j = 0; j < NJ; j++)
@@ -245,7 +259,7 @@ public static class People
                 HeadAxes(B);
                 int nv = r.ReadInt32(), nl = r.ReadInt32(); B.mesh = new Mesh[nv, nl];
                 for (int v = 0; v < nv; v++)
-                    for (int l = 0; l < nl; l++) B.mesh[v, l] = ReadMesh2(r, B, name + "_" + v + "_" + l, ver);
+                    for (int l = 0; l < nl; l++) B.mesh[v, l] = ReadMesh2(r, B, name + "_" + v + "_" + l, ver, l == 0 && hm1 != null);
                 add.Add(B);
             }
             int nc = r.ReadInt32(); var ca = new List<ClipData>();
@@ -290,7 +304,7 @@ public static class People
     }
 
     // v2: + hair-card triangles (second sub-mesh) and an accent region per vertex (vertex colour G)
-    static Mesh ReadMesh2(System.IO.BinaryReader r, Body B, string name, int ver)
+    static Mesh ReadMesh2(System.IO.BinaryReader r, Body B, string name, int ver, bool tangents)
     {
         int nv = r.ReadInt32(), nt = r.ReadInt32(), nh = ver >= 2 ? r.ReadInt32() : 0;
         var pos = new Vector3[nv]; var nrm = new Vector3[nv]; var uv = new Vector2[nv]; var col = new Color32[nv]; var bw = new BoneWeight[nv]; var tri = new int[nt * 3];
@@ -313,6 +327,7 @@ public static class People
         m.vertices = pos; m.normals = nrm; m.uv = uv; m.colors32 = col; m.boneWeights = bw; m.bindposes = B.bind;
         if (trh == null) m.triangles = tri;
         else { m.subMeshCount = 2; m.SetTriangles(tri, 0, false); m.SetTriangles(trh, 1, false); }
+        if (tangents) m.RecalculateTangents();
         m.bounds = new Bounds(new Vector3(0, 0.95f, 0), new Vector3(2.4f, 2.2f, 2.4f));
         m.UploadMeshData(false);
         return m;
@@ -486,6 +501,16 @@ public static class People
             smr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; smr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
             this.gear = gear; SetLod(0);
         }
+        // pull the torso, neck, head and legs towards the bind pose (upright, legs straight, feet flat at hip width) by w,
+        // the pelvis back to its standing height: a confident upright stance over any clip (MenuStudio). No allocation.
+        public void Upright(float w)
+        {
+            if (w <= 0f) return;
+            for (int j = JPelvis; j <= JHead; j++) b[j].localRotation = Quaternion.Slerp(b[j].localRotation, body.q[j], w);
+            for (int j = JThighL; j < NJ; j++) b[j].localRotation = Quaternion.Slerp(b[j].localRotation, body.q[j], w);
+            var lp = b[JPelvis].localPosition; var rp = body.t[JPelvis] * scale;
+            b[JPelvis].localPosition = new Vector3(lp.x, Mathf.Lerp(lp.y, rp.y, w), lp.z);
+        }
         public void SetGear(int g) { if (g == gear) return; gear = g; int l = lod; lod = -1; SetLod(l); }
         public bool Real => body.real;
         // the LOD for a camera distance (m): realistic bodies 3 levels (~4k / 1.5k / 0.5k triangles), the old ones 2
@@ -501,9 +526,14 @@ public static class People
         public void SetLod(int l)
         {
             l = Mathf.Clamp(l, 0, body.mesh.GetLength(1) - 1); if (l == lod) return; lod = l;
-            var ms = body.mesh[Mathf.Clamp(gear, 0, body.mesh.GetLength(0) - 1), l];
+            var ms = body.mesh[GearRow(body, gear), l];
             smr.sharedMesh = ms;
-            if (body.mat != null) { var want = ms.subMeshCount > 1 ? body.mats2 : body.mats1; if (want != curMats) { curMats = want; smr.sharedMaterials = want; } }
+            if (body.mat != null)
+            {
+                bool h = l == 0 && body.matsH1 != null;
+                var want = ms.subMeshCount > 1 ? (h ? body.matsH2 : body.mats2) : (h ? body.matsH1 : body.mats1);
+                if (want != curMats) { curMats = want; smr.sharedMaterials = want; }
+            }
             smr.quality = l == 0 ? SkinQuality.Bone4 : SkinQuality.Bone2;
             smr.localBounds = new Bounds(Vector3.zero, new Vector3(3f, 3f, 3f)); // (root bone space: around the pelvis, any posture)
         }
@@ -606,6 +636,34 @@ public static class People
     }
     public static int FanCount => fanL.Count;
     // the material a body draws with (its pack's textured People2 material, else the palette one): for baked meshes
+    // the mesh row of a gear: the pack driver ("Driver", 3 rows: helmet on, bare head, the helmet alone) maps GBare to its
+    // bare head and every other gear to the helmet; other bodies: one row per gear (clamped)
+    internal static int GearRow(Body b, int gear)
+    {
+        int n = b.mesh.GetLength(0);
+        if (b.name == "Driver" && n == 3) return gear == GBare ? 1 : 0;
+        return Mathf.Clamp(gear, 0, n - 1);
+    }
+    // the pack driver's helmet on its own (Adi: held in the hand, put on at the start): an unskinned mesh in the Head
+    // joint's local space (parented under the Head bone with an identity transform it sits where it is worn); draw it
+    // with MatOf(DriverBody) and the driver's _Pal (DriverPalette: RHelmet / RHelmetTop / RVisor). null without the pack.
+    static Mesh[] helmetMesh;
+    public static Mesh DriverHelmet(int lod)
+    {
+        if (bodies == null || DriverBody < 0) return null;
+        var b = bodies[DriverBody];
+        if (b.name != "Driver" || b.mesh.GetLength(0) < 3) return null;
+        int nl = b.mesh.GetLength(1); lod = Mathf.Clamp(lod, 0, nl - 1);
+        if (helmetMesh == null || helmetMesh.Length != nl) helmetMesh = new Mesh[nl];
+        if (helmetMesh[lod] != null) return helmetMesh[lod];
+        var src = b.mesh[2, lod]; var bind = b.bind[JHead];
+        var v = src.vertices; var n = src.normals;
+        for (int i = 0; i < v.Length; i++) { v[i] = bind.MultiplyPoint3x4(v[i]); if (i < n.Length) n[i] = bind.MultiplyVector(n[i]).normalized; }
+        var m = new Mesh { name = "DriverHelmet" + lod, hideFlags = HideFlags.DontUnloadUnusedAsset };
+        m.vertices = v; m.normals = n; m.uv = src.uv; m.colors32 = src.colors32; m.triangles = src.triangles; m.RecalculateBounds();
+        helmetMesh[lod] = m;
+        return m;
+    }
     public static Material MatOf(int body) => bodies != null && body >= 0 && body < bodies.Length && bodies[body].mat != null ? bodies[body].mat : Mat();
     public static bool IsReal(int body) => bodies != null && body >= 0 && body < bodies.Length && bodies[body].real;
     public const float DriverStance = 6f; // (feet at hip width instead of ~0.42 m apart)

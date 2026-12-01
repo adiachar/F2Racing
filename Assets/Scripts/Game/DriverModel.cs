@@ -272,7 +272,14 @@ public static class DriverGeo
                 N[r * cols + c] = (X * gx + D * gy).normalized;
             }
         }
-        Sheet(d, P, N, rows, cols, true, (r, c) => IdSuit, Fill(rows, Torso), Fill(rows, Torso), FillF(rows, 0f));
+        // Adi's suit: white yoke over the shoulders, black side panels down the flanks, the rest the suit colour
+        System.Func<int, int, byte> panel = (r, c) =>
+        {
+            if (r >= 3) return IdTrim;
+            float a = (c + 0.5f) * 360f / cols, side = Mathf.Min(Mathf.Abs(Mathf.DeltaAngle(a, 0f)), Mathf.Abs(Mathf.DeltaAngle(a, 180f)));
+            return side < 25f ? IdDark : IdSuit;
+        };
+        Sheet(d, P, N, rows, cols, true, panel, Fill(rows, Torso), Fill(rows, Torso), FillF(rows, 0f));
         Cap(d, P, rows - 1, cols, sp[rows - 1], (sp[rows - 1] - sp[rows - 2]).normalized, IdSuit, Torso, Torso, 0f);
     }
 
@@ -309,9 +316,10 @@ public static class DriverGeo
         int bu = side == 0 ? UpperL : UpperR, bf = bu + 1, bh = bu + 2, cols = hi ? 10 : 6;
         System.Func<int, int, byte> sleeve = (r, c) =>
         {
-            if (!hi) return IdSuit;
             float a = (c + 0.5f) * 360f / cols; // angle round the bone from its x axis: 90 = up
-            return Mathf.Abs(a - 90f) < 20f ? IdTrim : IdSuit;
+            if (Mathf.Abs(Mathf.DeltaAngle(a, 270f)) < 40f) return IdDark;   // black panel under the arm (the suit's side panel)
+            if (!hi) return IdSuit;
+            return Mathf.Abs(a - 90f) < 25f ? IdTrim : IdSuit;              // white stripe along the top of the sleeve
         };
         {
             var z = hi ? new[] { -0.04f, 0f, 0.09f, 0.18f, 0.25f, UpperLen } : new[] { -0.04f, 0.12f, UpperLen };
@@ -451,9 +459,12 @@ public class DriverModel : MonoBehaviour
 
     // sRGB colours: suit (livery primary), trim and gloves (secondary), helmet shell and helmet design. Sent as vectors
     // in linear (the merged path reads them as is), as CarModel does for the rivals.
+    // the player's suit is Adi's design (red, white yoke and sleeve stripes, black panels): fixed, whatever the livery
+    static readonly Color SuitRed = new Color(0.702f, 0.071f, 0.110f), SuitWhite = new Color(0.925f, 0.925f, 0.918f);
     public void SetColours(Color suit, Color trim, Color helmA, Color helmB)
     {
         if (mat == null) return;
+        suit = SuitRed; trim = SuitWhite;
         mat.SetVector("_Color", Lin(suit)); mat.SetVector("_LivB", Lin(trim)); mat.SetVector("_LivC", Vector4.zero);
         mat.SetVector("_HelmA", Lin(helmA)); mat.SetVector("_HelmB", Lin(helmB));
         mat.SetVector("_Axle", Vector4.zero); mat.SetVector("_TyreWD", Vector4.zero);

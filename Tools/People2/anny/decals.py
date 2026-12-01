@@ -1,0 +1,342 @@
+# decals.py — the driver suit's sponsor logos and text as crisp decal patches (driver_new.py, ANNY).
+# The suit's own texture squeezes 2 m^2 of cloth into one atlas tile, so a 9 cm logo got ~50 texels and its letters
+# ~5: blurry at any close look (Adi: "the texts are not clear, the designs are not sharp"). Here every sticker is
+# drawn again from its fonts at ~0.3 mm per texel into a decal page of the atlas, and the suit's own faces under it
+# (LOD 0: further away the text is too small to read anyway) are copied 0.6 mm out along their normals with uvs into that page. The page holds the suit's colour
+# under the patch (sampled from the suit tile, the old blurry logo painted out) with the sharp sticker over it, so the
+# patch is opaque: same material, same draw call, no alpha, a few hundred extra triangles.
+# Placements: the same planar projections that painted the suit (Anny frame: z up, front -y, metres, feet z=-0.845).
+import os
+import numpy as np, cv2
+from PIL import Image, ImageDraw, ImageFont
+
+SC = 1.045; DZ = 0.845411   # anny_glb.py: shift feet to 0, scale; glb raw = (-x, z + DZ, -y) * SC (Unity space)
+F = '/usr/share/fonts/opentype/inter/'; FB = F + 'Inter-ExtraBold.otf'; FI = F + 'Inter-SemiBoldItalic.otf'
+FS = '/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf'; FO = '/usr/share/fonts/truetype/freefont/FreeSansBoldOblique.ttf'
+
+
+def C(h): h = h.lstrip('#'); return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def text_img(txt, font, fg, bg=None, pad=0.18, H=240, outline=None, logo=None, radius=0):
+    radius = int(radius * H / 160)
+    f = ImageFont.truetype(font, H); bb = f.getbbox(txt); tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    lw = int(th * 1.1) if logo else 0
+    W = int(tw + lw + 2 * pad * th + (th * 0.2 if logo else 0)); Hh = int(th * (1 + 2 * pad))
+    im = Image.new('RGBA', (W, Hh), (0, 0, 0, 0)); dr = ImageDraw.Draw(im)
+    if bg: dr.rounded_rectangle([0, 0, W - 1, Hh - 1], radius=radius, fill=bg + (255,), outline=(outline + (255,)) if outline else None, width=max(3, Hh // 22))
+    x0 = int(pad * th)
+    if logo:
+        cy = Hh / 2; r = th * 0.55; cx = x0 + r
+        if logo == 'chev':
+            dr.polygon([(cx - r, cy - r), (cx + r * 0.2, cy), (cx - r, cy + r), (cx - r * 0.4, cy + r), (cx + r * 0.8, cy), (cx - r * 0.4, cy - r)], fill=fg + (255,))
+        elif logo == 'ring':
+            dr.ellipse([cx - r, cy - r, cx + r, cy + r], outline=fg + (255,), width=int(r * 0.35))
+        elif logo == 'tri':
+            dr.polygon([(cx - r, cy + r * 0.8), (cx, cy - r), (cx + r, cy + r * 0.8)], fill=fg + (255,))
+        x0 += lw + int(th * 0.2)
+    dr.text((x0 - bb[0], int(pad * th) - bb[1]), txt, font=f, fill=fg + (255,))
+    return im
+
+
+def two_line(a, bt, font, fg, bg):
+    i1 = text_img(a, font, fg, H=240, pad=0.1); i2 = text_img(bt, FB, fg, H=105, pad=0.1)
+    W = max(i1.width, i2.width) + 60; Hh = i1.height + i2.height + 45
+    im = Image.new('RGBA', (W, Hh), bg + (255,) if bg else (0, 0, 0, 0))
+    im.alpha_composite(i1, ((W - i1.width) // 2, 15)); im.alpha_composite(i2, ((W - i2.width) // 2, i1.height + 22)); return im
+
+
+FBI = F + 'InterDisplay-BlackItalic.otf'; FBK = F + 'InterDisplay-Black.otf'; FXB = F + 'InterDisplay-ExtraBold.otf'
+
+
+def disc_logo(S=600):
+    """the title sponsor: a blue disc, white rim, a white italic monogram (invented: 'vx')"""
+    im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); dr = ImageDraw.Draw(im)
+    dr.ellipse([0, 0, S - 1, S - 1], fill=C('f4f4f2') + (255,))
+    r = int(S * 0.045); dr.ellipse([r, r, S - 1 - r, S - 1 - r], fill=C('0a56c8') + (255,))
+    f = ImageFont.truetype(FBI, int(S * 0.56)); bb = f.getbbox('vx')
+    dr.text(((S - (bb[2] - bb[0])) / 2 - bb[0] - S * 0.01, (S - (bb[3] - bb[1])) / 2 - bb[1] - S * 0.02), 'vx', font=f, fill=C('ffffff') + (255,))
+    return im
+
+
+def shield_logo(S=600):
+    """a yellow shield, a chequered band over it, a black bolt (invented team crest)"""
+    W, H = int(S * 0.8), S
+    im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); dr = ImageDraw.Draw(im)
+    def sh(inset):
+        i = inset; return [(i, i), (W - 1 - i, i), (W - 1 - i, H * 0.62), (W / 2, H - 1 - i * 1.4), (i, H * 0.62)]
+    dr.polygon(sh(0), fill=C('111111') + (255,)); dr.polygon(sh(S * 0.03), fill=C('f6c400') + (255,))
+    n = 6; cw = (W - 2 * S * 0.03) / n
+    for k in range(n):
+        for j in range(2):
+            c = C('111111') if (k + j) % 2 == 0 else C('ffffff')
+            x0 = S * 0.03 + k * cw; y0 = S * 0.03 + j * S * 0.055
+            dr.rectangle([x0, y0, x0 + cw, y0 + S * 0.055], fill=c + (255,))
+    bolt = [(0.58, 0.20), (0.28, 0.58), (0.47, 0.58), (0.36, 0.88), (0.72, 0.46), (0.53, 0.46), (0.66, 0.20)]
+    dr.polygon([(x * W, y * H) for x, y in bolt], fill=C('111111') + (255,))
+    return im
+
+
+def hex_logo(S=600):
+    """a yellow hexagon with a red rim and a red 'Q' (invented fuel brand)"""
+    im = Image.new('RGBA', (S, int(S * 0.9)), (0, 0, 0, 0)); dr = ImageDraw.Draw(im); H = im.height
+    def hx(i): return [(S * 0.25 + i * 0.5, i), (S * 0.75 - i * 0.5, i), (S - 1 - i, H / 2), (S * 0.75 - i * 0.5, H - 1 - i), (S * 0.25 + i * 0.5, H - 1 - i), (i, H / 2)]
+    dr.polygon(hx(0), fill=C('d81e1e') + (255,)); dr.polygon(hx(S * 0.07), fill=C('ffcf1a') + (255,))
+    f = ImageFont.truetype(FBK, int(S * 0.55)); bb = f.getbbox('Q')
+    dr.text(((S - (bb[2] - bb[0])) / 2 - bb[0], (H - (bb[3] - bb[1])) / 2 - bb[1]), 'Q', font=f, fill=C('d81e1e') + (255,))
+    return im
+
+
+def bank_logo(S=600):
+    """a red disc with a white rim and arrow over a white word with a dark edge (invented bank)"""
+    t = text_img('Novabank', FXB, C('ffffff'), H=170, pad=0.12)
+    o = Image.new('RGBA', (t.width + 16, t.height + 16), (0, 0, 0, 0))
+    a = np.asarray(t)[..., 3]; k = cv2.dilate(a, np.ones((9, 9), np.uint8)); sh_ = np.zeros((a.shape[0], a.shape[1], 4), np.uint8); sh_[..., 3] = k; sh_[..., :3] = 40
+    o.alpha_composite(Image.fromarray(sh_), (8, 8)); o.alpha_composite(t, (8, 8))
+    d = int(o.width * 0.36); W = o.width; H = d + o.height + 10
+    im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); dr = ImageDraw.Draw(im); x0 = (W - d) // 2
+    dr.ellipse([x0, 0, x0 + d, d], fill=C('ffffff') + (255,)); r = int(d * 0.06); dr.ellipse([x0 + r, r, x0 + d - r, d - r], fill=C('e0141e') + (255,))
+    cx, cy = x0 + d / 2, d / 2
+    dr.polygon([(cx - d * 0.25, cy + d * 0.2), (cx + d * 0.12, cy - d * 0.17), (cx + d * 0.02, cy - d * 0.25), (cx + d * 0.3, cy - d * 0.28), (cx + d * 0.27, cy), (cx + d * 0.18, cy - d * 0.1), (cx - d * 0.17, cy + d * 0.27)], fill=C('ffffff') + (255,))
+    im.alpha_composite(o, (0, d + 10)); return im
+
+
+def two_line_l(a, bt, fa, fb, fg, acc=None):
+    i1 = text_img(a, fa, fg, H=240, pad=0.08); i2 = text_img(bt, fb, fg, H=78, pad=0.08)
+    W = max(i1.width, i2.width) + (90 if acc else 0); Hh = i1.height + i2.height
+    im = Image.new('RGBA', (W, Hh), (0, 0, 0, 0)); im.alpha_composite(i1, (0, 0)); im.alpha_composite(i2, (W - i2.width - (90 if acc else 0) + (60 if acc else 0), i1.height - 6))
+    if acc:
+        dr = ImageDraw.Draw(im); x = i1.width + 6; h = i1.height
+        dr.polygon([(x, h * 0.82), (x + 70, h * 0.82), (x + 35, h * 0.2)], fill=acc + (255,))
+    return im
+
+
+def chev_logo(S=400, col=None):
+    col = col or C('ffffff'); im = Image.new('RGBA', (S, int(S * 0.55)), (0, 0, 0, 0)); dr = ImageDraw.Draw(im); H = im.height
+    for k in range(2):
+        x = k * S * 0.38
+        dr.polygon([(x, 0), (x + S * 0.15, 0), (x + S * 0.55, H / 2), (x + S * 0.15, H), (x, H), (x + S * 0.40, H / 2)], fill=col + (255,))
+    return im
+
+
+def flag_name(name):
+    t = text_img(name, FXB, C('ffffff'), H=200, pad=0.12)
+    fh = int(t.height * 0.62); fw = int(fh * 1.45); W = fw + 30 + t.width; H = t.height
+    im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); dr = ImageDraw.Draw(im); y0 = (H - fh) // 2; n, m = 6, 4
+    for i in range(n):
+        for j in range(m):
+            c = C('ffffff') if (i + j) % 2 == 0 else C('111111')
+            dr.rectangle([i * fw / n, y0 + j * fh / m, (i + 1) * fw / n, y0 + (j + 1) * fh / m], fill=c + (255,))
+    dr.rectangle([0, y0, fw, y0 + fh], outline=C('ffffff') + (255,), width=4)
+    im.alpha_composite(t, (fw + 30, 0)); return im
+
+
+DRIVER = 'ADI'
+
+
+def stickers():
+    W_ = C('ffffff')
+    return {
+        'disc': disc_logo(), 'shield': shield_logo(), 'hex': hex_logo(), 'bank': bank_logo(),
+        'kora': text_img('KORA', FBK, W_, H=260, pad=0.1),
+        'arven': two_line_l('ARVEN', 'LOGISTICS', FBI, FXB, W_, acc=C('e0141e')),
+        'chev': chev_logo(),
+        'meridian': text_img('MERIDIAN', FXB, W_, H=220, pad=0.12),
+        'vantix': text_img('vantix', FBI, W_, H=220, pad=0.12),
+        'krone': text_img('KRONE', FBK, W_, H=220, pad=0.12, logo='ring'),
+        'pyr': text_img('PYRANTH', FXB, W_, H=200, pad=0.12, logo='tri'),
+        'name': text_img(DRIVER, FBK, W_, H=300, pad=0.1),
+        'num': text_img('19', FBK, W_, H=260, pad=0.1),
+        'flagname': flag_name(DRIVER),
+    }
+
+
+def placements(V):
+    """(name, centre, axis, e1, width, depth, cut) (V: the fitted suit's vertices, Anny frame; +x is the driver's left)"""
+    out = []
+    def snap(xx, zz, side):
+        m = (np.abs(V[:, 0] - xx) < 0.01) & (np.abs(V[:, 2] - zz) < 0.01) & (np.abs(V[:, 0]) < 0.2)
+        ys = V[m, 1]; return np.array([xx, ys.min() if side < 0 else ys.max(), zz])
+    def put(name, c, ax, e1, w, depth=0.05, cut=0.3): out.append((name, np.asarray(c, float), np.asarray(ax, float), np.asarray(e1, float), w, depth, cut))
+    FR = (0, -1, 0); BK = (0, 1, 0)
+    # front: as the reference: the title disc in the middle, two columns of three on the chest, the belt
+    put('disc', snap(0.0, 0.255, -1), FR, (1, 0, 0), 0.105)
+    put('disc', snap(-0.083, 0.468, -1), FR, (1, 0, 0), 0.048)
+    put('shield', snap(0.083, 0.468, -1), FR, (1, 0, 0), 0.040)
+    put('hex', snap(-0.083, 0.405, -1), FR, (1, 0, 0), 0.052)
+    put('bank', snap(0.083, 0.408, -1), FR, (1, 0, 0), 0.066)
+    put('kora', snap(-0.083, 0.352, -1), FR, (1, 0, 0), 0.062)
+    put('arven', snap(0.083, 0.352, -1), FR, (1, 0, 0), 0.068)
+    put('num', snap(-0.095, 0.088, -1), FR, (1, 0, 0), 0.028, cut=0.2)
+    put('flagname', snap(0.095, 0.088, -1), FR, (1, 0, 0), 0.058, cut=0.2)
+    # shoulder tops (front), small marks
+    for s in (1, -1):
+        put('chev', snap(s * 0.15, 0.505, -1), (0, -0.6, 0.8), (1, 0, 0), 0.032, depth=0.04, cut=0.2)
+    # back: crest on the yoke, the name, the title disc, a small mark above the V
+    put('shield', snap(0.0, 0.47, 1), BK, (-1, 0, 0), 0.040)
+    put('name', snap(0.0, 0.372, 1), BK, (-1, 0, 0), 0.085)
+    put('disc', snap(0.0, 0.272, 1), BK, (-1, 0, 0), 0.105)
+    put('chev', snap(0.0, 0.192, 1), BK, (-1, 0, 0), 0.034)
+    # sleeves: the long name down the forearm, small marks stacked on the upper arm (outer front)
+    for s in (1, -1):
+        sh = np.array([s * 0.168, -0.016, 0.481]); el = np.array([s * 0.337, -0.021, 0.293]); wr = np.array([s * 0.457, -0.191, 0.176])
+        for a0, a1, nm, w, t, o in ((el, wr, 'meridian', 0.105, 0.5, (0.35 * s, -1.0, 0.2)),
+                                    (sh, el, 'vantix', 0.052, 0.36, (0.6 * s, -1.0, 0.5)),
+                                    (sh, el, 'krone', 0.056, 0.62, (0.6 * s, -1.0, 0.4)),
+                                    (sh, el, 'pyr', 0.06, 0.86, (0.6 * s, -1.0, 0.3))):
+            ax = a1 - a0; ax /= np.linalg.norm(ax)
+            o = np.array(o, float); o -= ax * (o @ ax); o /= np.linalg.norm(o)
+            c0 = a0 + t * (a1 - a0); m = np.linalg.norm(V - c0, axis=1) < 0.09
+            k = np.argmax((V[m] - c0) @ o); put(nm, V[m][k], o, ax * s, w, depth=0.04, cut=0.25)
+    return out
+
+
+def frame_of(ax, e1):
+    ax = ax / np.linalg.norm(ax); e1 = e1 - ax * (e1 @ ax); e1 /= np.linalg.norm(e1); return ax, e1, np.cross(ax, e1)
+
+
+def clip_poly(poly, box):
+    """Sutherland-Hodgman: poly = list of attribute vectors whose first two entries are (u, v)"""
+    for axis, lim, keep_ge in ((0, box[0], True), (0, box[1], False), (1, box[2], True), (1, box[3], False)):
+        out = []
+        n = len(poly)
+        for i in range(n):
+            a, b = poly[i], poly[(i + 1) % n]
+            ina = a[axis] >= lim if keep_ge else a[axis] <= lim
+            inb = b[axis] >= lim if keep_ge else b[axis] <= lim
+            if ina: out.append(a)
+            if ina != inb:
+                t = (lim - a[axis]) / (b[axis] - a[axis]); out.append(a + (b - a) * t)
+        poly = out
+        if not poly: break
+    return poly
+
+
+class DecalPart:
+    def __init__(self, P, N, KW, I): self.P, self.N, self.KW, self.I = P, N, KW, I
+
+
+def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.0006, verbose=True):
+    """A: atlas (suit tile + its normal layer already placed); suit_raw[k]: the glb prim dict of Suit_LOD{k} (raw rest
+    positions, uvs); suit_parts[k]: its Part (game pose); suit_obj: the fitted suit's vertices (.npy, or the OBJ; Anny frame, for the snaps);
+    page = (x, y, w, h) atlas pixels for the decal page. Returns {lod: [(DecalPart, atlas uv, 'dsuit'), ...]}"""
+    V = np.load(suit_obj).astype(float) if suit_obj.endswith('.npy') else np.array([l.split()[1:4] for l in open(suit_obj) if l.startswith('v ')], float)
+    S = stickers(); PL = placements(V)
+    # per sticker and LOD: the faces under it (facing it, near its plane), clipped to the sticker's rectangle (+ a
+    # small margin) so the patch is the sticker's size: all of the page's texels go to the logos
+    MG = 0.03
+    box = (-MG, 1 + MG, -MG, 1 + MG)
+    sel = []
+    for si, (name, c, ax, e1, w, depth, cut) in enumerate(PL):
+        im = S[name]; h = w * im.height / im.width
+        ax, e1, e2 = frame_of(ax, e1)
+        per = {}
+        for k in lods:
+            d = suit_raw[k]; R = d['P']; Pa = np.c_[-R[:, 0], -R[:, 2], R[:, 1]] / SC - np.array([0, 0, DZ])
+            Na = np.c_[-d['N'][:, 0], -d['N'][:, 2], d['N'][:, 1]]
+            r = Pa - c; u = (r @ e1) / w + 0.5; v = (r @ e2) / h + 0.5; dd = r @ ax
+            I = d['I']; fu, fv = u[I], v[I]
+            fn = Na[I].mean(1); fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-9
+            m = (fu.max(1) > box[0]) & (fu.min(1) < box[1]) & (fv.max(1) > box[2]) & (fv.min(1) < box[3]) & (np.abs(dd[I]).min(1) < depth) & (fn @ ax > cut)
+            per[k] = (np.where(m)[0], u, v)
+        sel.append(dict(name=name, w=w, h=h, per=per, box=box, ext=((1 + 2 * MG) * w, (1 + 2 * MG) * h)))
+    # shelf-pack the patches into the page at one texel size (largest that fits)
+    px, py, pw, ph = page
+    order = sorted(range(len(sel)), key=lambda i: -sel[i]['ext'][1])
+    def pack(s):
+        x = y = rowh = 0; pos = {}
+        for i in order:
+            ew, eh = int(np.ceil(sel[i]['ext'][0] * s)) + 4, int(np.ceil(sel[i]['ext'][1] * s)) + 4
+            if ew > pw: return None
+            if x + ew > pw: x = 0; y += rowh; rowh = 0
+            if y + eh > ph: return None
+            pos[i] = (x + 2, y + 2, ew - 4, eh - 4); x += ew; rowh = max(rowh, eh)
+        return pos
+    lo, hi = 100.0, 20000.0
+    for _ in range(30):
+        mid = (lo + hi) / 2
+        if pack(mid) is None: hi = mid
+        else: lo = mid
+    pos = pack(lo)
+    if verbose: print('  decals: %d patches, %.2f mm per texel' % (len(sel), 1000.0 / lo))
+    out = {k: [] for k in lods}
+    suit_rgb = A.rgb.copy(); nrm = A.nrm
+    for i, s in enumerate(sel):
+        rx, ry, rw, rh = pos[i]; rx += px; ry += py
+        u0, u1, v0, v1 = s['box']
+        def to_atlas(u, v):
+            return np.c_[(rx + (u - u0) / (u1 - u0) * rw) / A.w, (ry + (v1 - v) / (v1 - v0) * rh) / A.h]
+        # the patch per LOD: the suit's faces clipped to the box (attributes: u, v, game P, N, weights, suit uv)
+        clipped = {}
+        for k in sorted(s['per']):
+            fi, u, v = s['per'][k]
+            if not len(fi): continue
+            p = suit_parts[k]; I = suit_raw[k]['I'][fi]; suv = A.map('suit', suit_raw[k]['uv'])
+            att = np.concatenate([np.c_[u, v], p.P + p.N * lift, p.N, p.KW, suv], axis=1)
+            tris = []
+            for f in I:
+                poly = clip_poly([att[f[0]], att[f[1]], att[f[2]]], s['box'])
+                for j in range(1, len(poly) - 1): tris.append([poly[0], poly[j], poly[j + 1]])
+            if tris: clipped[k] = np.array(tris)   # (F,3,attr)
+        base = np.zeros((rh, rw, 3), np.float32); cav = np.ones((rh, rw), np.float32); got = np.zeros((rh, rw), bool)
+        nxy = np.full((rh, rw, 2), 0.5, np.float32)
+        # the suit's folds carry on through the patch: its detail normals turned from the suit's uv frame into the
+        # patch's (the rotation part of the map between the two layouts, averaged over the patch)
+        Jsum = np.zeros((2, 2))
+        for k in sorted(clipped):
+            T = clipped[k]
+            xp = np.stack([T[..., 0] * rw / (u1 - u0), T[..., 1] * rh / (v1 - v0)], -1)
+            xs_ = np.stack([T[..., -2] * A.w, (1 - T[..., -1]) * A.h], -1)
+            dp = np.stack([xp[:, 1] - xp[:, 0], xp[:, 2] - xp[:, 0]], -1)      # (F, 2, 2): columns = edges
+            ds = np.stack([xs_[:, 1] - xs_[:, 0], xs_[:, 2] - xs_[:, 0]], -1)
+            det = dp[:, 0, 0] * dp[:, 1, 1] - dp[:, 0, 1] * dp[:, 1, 0]; ok = np.abs(det) > 1e-9
+            inv = np.zeros_like(dp); inv[ok, 0, 0] = dp[ok, 1, 1]; inv[ok, 1, 1] = dp[ok, 0, 0]; inv[ok, 0, 1] = -dp[ok, 0, 1]; inv[ok, 1, 0] = -dp[ok, 1, 0]
+            inv[ok] /= det[ok][:, None, None]
+            Jm = ds @ inv; Jsum += (Jm[ok] * np.abs(det[ok])[:, None, None]).sum(0)
+            break
+        Uq, _, Vq = np.linalg.svd(Jsum); Q = Uq @ Vq
+        import driver_new as dn
+        for k in sorted(clipped, reverse=True):
+            T = clipped[k]; uvc = to_atlas(T[..., 0].ravel(), T[..., 1].ravel()).reshape(len(T), 3, 2)
+            val, cv = dn.raster_attr(A, uvc, T[..., -2:].astype(np.float32))
+            sub = val[ry:ry + rh, rx:rx + rw]; cm = cv[ry:ry + rh, rx:rx + rw]
+            sx = (sub[..., 0] * A.w - 0.5).astype(np.float32); sy = (sub[..., 1] * A.h - 0.5).astype(np.float32)
+            col = cv2.remap(suit_rgb, sx, sy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+            base[cm] = col[cm]; got |= cm
+            if nrm is not None:
+                cb = cv2.remap(nrm[..., 2].astype(np.float32), sx, sy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); cav[cm] = cb[cm]
+                for ch in (0, 1):
+                    cb = cv2.remap(nrm[..., ch].astype(np.float32), sx, sy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); nxy[cm, ch] = cb[cm]
+        if not got.all():   # (texels no face covers: nearest covered colour)
+            idx = cv2.distanceTransformWithLabels((~got).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)[1]
+            ys, xs = np.nonzero(got); lut = np.zeros(idx.max() + 1, int); lut[idx[got]] = np.arange(len(ys))
+            j = lut[idx]; base = base[ys[j], xs[j]]; cav = cav[ys[j], xs[j]]; nxy = nxy[ys[j], xs[j]]
+        # the sticker at its place in the patch (u, v in [0, 1]), high quality resample
+        im = S[s['name']]
+        tx0 = (0 - u0) / (u1 - u0) * rw; tx1 = (1 - u0) / (u1 - u0) * rw
+        ty0 = (v1 - 1) / (v1 - v0) * rh; ty1 = (v1 - 0) / (v1 - v0) * rh
+        sw, sh_ = max(int(round(tx1 - tx0)), 1), max(int(round(ty1 - ty0)), 1)
+        st = np.asarray(im.resize((sw, sh_), Image.LANCZOS), np.float32) / 255.0
+        lay = np.zeros((rh, rw, 4), np.float32)
+        ox, oy = int(round(tx0)), int(round(ty0))
+        xa, ya, xb, yb = max(ox, 0), max(oy, 0), min(ox + sw, rw), min(oy + sh_, rh)
+        if xb > xa and yb > ya: lay[ya:yb, xa:xb] = st[ya - oy:yb - oy, xa - ox:xb - ox]
+        a = lay[..., 3:4]
+        # paint out the old (blurry) logo under the sticker, then lay the sharp one over it
+        hole = cv2.dilate((a[..., 0] > 0.01).astype(np.uint8), np.ones((7, 7), np.uint8), iterations=2)
+        b8 = np.clip(base * 255 + 0.5, 0, 255).astype(np.uint8)
+        b8 = cv2.inpaint(b8, hole, 7, cv2.INPAINT_TELEA)
+        base = b8.astype(np.float32) / 255.0
+        col = base * (1 - a) + lay[..., :3] * a
+        A.rgb[ry:ry + rh, rx:rx + rw] = col; A.cov[ry:ry + rh, rx:rx + rw] = 1
+        A.tint[ry:ry + rh, rx:rx + rw] = 0.0; A.acc[ry:ry + rh, rx:rx + rw] = 0.0
+        if nrm is not None:
+            v2 = (nxy * 2 - 1) @ Q   # (row vectors: Q^T n)
+            A.nrm[ry:ry + rh, rx:rx + rw, 0] = v2[..., 0] * 0.5 + 0.5; A.nrm[ry:ry + rh, rx:rx + rw, 1] = v2[..., 1] * 0.5 + 0.5
+            A.nrm[ry:ry + rh, rx:rx + rw, 2] = cav * (1 - a[..., 0]) + a[..., 0]
+        for k, T in clipped.items():
+            n = len(T); flat = T.reshape(n * 3, -1); nk = suit_parts[k].KW.shape[1]
+            Pn, Nn, KW = flat[:, 2:5], flat[:, 5:8], flat[:, 8:8 + nk]
+            Nn = Nn / (np.linalg.norm(Nn, axis=1, keepdims=True) + 1e-9)
+            out[k].append((DecalPart(Pn, Nn, KW, np.arange(n * 3).reshape(n, 3)), to_atlas(flat[:, 0], flat[:, 1]), 'dsuit'))
+    return out
