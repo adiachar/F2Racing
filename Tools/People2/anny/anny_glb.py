@@ -92,11 +92,33 @@ def image_mat(name, img):
 FIT = os.path.exists(f'{IN}/suit_uv_fit.obj')
 suit = imp_obj(f'{IN}/suit_uv_fit.obj' if FIT else f'{IN}/suit_uv.obj'); suit.name = 'Suit'
 pu = np.load(f'{IN}/patch_uv.npy')
+# the trouser legs go over the boot tops (as a real race suit; the boots' padded collars bunched up out of the suit
+# looked like crumpled socks): below the calf the suit is let out to just clear the boot shaft
+if os.path.exists(f'{IN}/boots_lod1.obj'):
+    BT = np.array([[float(x) for x in l.split()[1:4]] for l in open(f'{IN}/boots_lod1.obj') if l.startswith('v ')])
+    sv = np.zeros(len(suit.data.vertices) * 3); suit.data.vertices.foreach_get('co', sv); sv = sv.reshape(-1, 3)
+    for sg in (1.0, -1.0):
+        B = BT[BT[:, 0] * sg > 0]
+        sel = np.where((sv[:, 0] * sg > 0) & (sv[:, 2] < -0.60))[0]
+        for i in sel:
+            v = sv[i]; z = v[2]
+            sl = B[np.abs(B[:, 2] - min(z, B[:, 2].max() - 0.004)) < 0.008]
+            if len(sl) < 6: continue
+            c = sl[:, :2].mean(0); d = v[:2] - c; r = np.linalg.norm(d); th = np.arctan2(d[1], d[0])
+            bd = sl[:, :2] - c; bth = np.arctan2(bd[:, 1], bd[:, 0])
+            sec = np.abs(((bth - th + np.pi) % (2 * np.pi)) - np.pi) < 0.35
+            if not sec.any(): continue
+            rb = np.linalg.norm(bd[sec], axis=1).max() + 0.004
+            t = min(max((-0.615 - z) / 0.045, 0.0), 1.0); t = t * t * (3 - 2 * t)
+            if rb > r: sv[i, :2] = c + d / max(r, 1e-6) * (r + (rb - r) * t)
+    suit.data.vertices.foreach_set('co', sv.ravel()); suit.data.update()
 pieces = imp_obj(f'{IN}/pieces_fit.obj' if FIT else f'{IN}/pieces.obj')
 pcs = [o for o in bpy.context.selected_objects]
 # (the zip placket strip was a ragged ribbon of slivers down the chest: dropped, the suit's own paint and seams show the
 #  placket, as on the reference)
 for o in [o for o in pcs if o.name.startswith('placket')]: pcs.remove(o); bpy.data.objects.remove(o)
+for o in [o for o in pcs if o.name.startswith('cuff') and max(abs(v.co.x) for v in o.data.vertices) < 0.3]:
+    pcs.remove(o); bpy.data.objects.remove(o)
 if os.path.exists(f'{IN}/collar.obj'):   # (collar.py: a clean stand-up collar on the suit's neckline for the ragged neckband)
     for o in [o for o in pcs if o.name.startswith('neckband')]: pcs.remove(o); bpy.data.objects.remove(o)
     bpy.ops.object.select_all(action='DESELECT'); cl = imp_obj(f'{IN}/collar.obj'); cl.name = 'neckband_collar'; pcs.append(cl)
