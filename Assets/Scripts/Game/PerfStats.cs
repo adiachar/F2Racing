@@ -72,6 +72,7 @@ public class PerfStats : MonoBehaviour
     readonly List<Material> matTmp = new List<Material>(8); readonly Dictionary<Material, string> varKey = new Dictionary<Material, string>(); // (lead, frame-time investigation: less garbage per refresh)
     readonly StringBuilder sb = new StringBuilder(768);
     readonly Dictionary<string, long> otherTop = new Dictionary<string, long>();
+    readonly long[] meshTopB = new long[4]; readonly string[] meshTopN = new string[4]; float meshRdMB; // (debug overlay: biggest meshes, * = CPU copy kept)
     // where the drawn world triangles are: by distance from the camera (box to eye) and outside the corridor (the box
     // is more than CorridorM from every centreline point: never near the racing surface); the biggest drawn groups
     const float CorridorM = 250f;
@@ -190,7 +191,7 @@ public class PerfStats : MonoBehaviour
 
     void Memory()
     {
-        long tex = 0, gen = 0, mesh = 0; texCount = meshCount = 0;
+        long tex = 0, gen = 0, mesh = 0, meshRd = 0; texCount = meshCount = 0; for (int q = 0; q < 4; q++) { meshTopB[q] = 0; meshTopN[q] = ""; }
         foreach (var t in Resources.FindObjectsOfTypeAll<Texture2D>())
         {
             long b = 0; int w = t.width, h = t.height; var fmt = t.graphicsFormat;
@@ -206,10 +207,11 @@ public class PerfStats : MonoBehaviour
             for (int s = 0; s < m.vertexBufferCount; s++) b += (long)m.vertexCount * m.GetVertexBufferStride(s);
             long idx = 0; for (int s = 0; s < m.subMeshCount; s++) idx += m.GetIndexCount(s);
             b += idx * (m.indexFormat == UnityEngine.Rendering.IndexFormat.UInt32 ? 4 : 2);
-            if (m.isReadable) b *= 2;
+            if (m.isReadable) { b *= 2; meshRd += b; }
             mesh += b; meshCount++;
+            for (int q = 0; q < 4; q++) if (b > meshTopB[q]) { for (int r = 3; r > q; r--) { meshTopB[r] = meshTopB[r - 1]; meshTopN[r] = meshTopN[r - 1]; } meshTopB[q] = b; meshTopN[q] = m.name + (m.isReadable ? "*" : ""); break; }
         }
-        texMB = tex / 1048576f; texGenMB = gen / 1048576f; meshMB = mesh / 1048576f;
+        texMB = tex / 1048576f; texGenMB = gen / 1048576f; meshMB = mesh / 1048576f; meshRdMB = meshRd / 1048576f;
     }
     // textures made at run time have no asset behind them (loaded assets have positive instance ids, run-time objects negative)
     static bool IsAsset(Object o) => o.GetInstanceID() > 0;
@@ -243,7 +245,8 @@ public class PerfStats : MonoBehaviour
             sb.Append("  sector=").Append(sv.Bypass ? "all" : sv.Sector.ToString()).Append('/').Append(sv.Sectors).Append(" hidden=").Append(sv.Hidden).Append('/').Append(sv.Rs.Length)
               .Append(" avgset=").Append(sv.AvgSet).Append(" occ=").Append(sv.Occlusion ? 1 : 0).Append(" build=").Append(sv.BuildMs.ToString("0")).Append("ms split=").Append(sv.SplitFrom).Append("->").Append(sv.SplitInto);
         sb.Append("  tex=").Append(texMB.ToString("0.0")).Append("MB (runtime ").Append(texGenMB.ToString("0.0")).Append(") n=").Append(texCount);
-        sb.Append(" mesh=").Append(meshMB.ToString("0.0")).Append("MB n=").Append(meshCount);
+        sb.Append(" mesh=").Append(meshMB.ToString("0.0")).Append("MB n=").Append(meshCount).Append(" readable=").Append(meshRdMB.ToString("0.0")).Append("MB mtop");
+        for (int q = 0; q < 4; q++) if (meshTopB[q] > 0) sb.Append(' ').Append(meshTopN[q]).Append('=').Append((meshTopB[q] / 1048576f).ToString("0.0"));
         sb.Append("  fps=").Append((1f / Mathf.Max(Time.smoothDeltaTime, 1e-4f)).ToString("0"));
         // frame timing (PerfLab.cs): Unity's CPU / main / render thread / GPU ms, and our own script brackets
         sb.Append("  ms cpu=").Append(Ms(PerfLab.CpuMs)).Append(" main=").Append(Ms(PerfLab.MainMs)).Append(" render=").Append(Ms(PerfLab.RenderMs)).Append(" gpu=").Append(Ms(PerfLab.GpuMs));
