@@ -238,7 +238,7 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.0015, verbo
             fn = Na[I].mean(1); fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-9
             m = (fu.max(1) > box[0]) & (fu.min(1) < box[1]) & (fv.max(1) > box[2]) & (fv.min(1) < box[3]) & (np.abs(dd[I]).min(1) < depth) & (fn @ ax > cut)
             per[k] = (np.where(m)[0], u, v)
-        sel.append(dict(name=name, w=w, h=h, per=per, box=box, ext=((1 + 2 * MG) * w, (1 + 2 * MG) * h)))
+        sel.append(dict(name=name, ax=ax, w=w, h=h, per=per, box=box, ext=((1 + 2 * MG) * w, (1 + 2 * MG) * h)))
     # shelf-pack the patches into the page at one texel size (largest that fits)
     px, py, pw, ph = page
     order = sorted(range(len(sel)), key=lambda i: -sel[i]['ext'][1])
@@ -271,7 +271,10 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.0015, verbo
             fi, u, v = s['per'][k]
             if not len(fi): continue
             p = suit_parts[k]; I = suit_raw[k]['I'][fi]; suv = A.map('suit', suit_raw[k]['uv'])
-            att = np.concatenate([np.c_[u, v], p.P + p.N * lift, p.N, p.KW, suv], axis=1)
+            # (lifted along the patch's mean normal: one direction for the whole patch, so the patch has no
+            #  cracks where the suit's uv islands split its vertices with different normals)
+            axg = p.N[I.ravel()].mean(0); axg /= np.linalg.norm(axg) + 1e-9
+            att = np.concatenate([np.c_[u, v], p.P + axg[None] * lift, p.N, p.KW, suv], axis=1)
             tris = []
             for f in I:
                 poly = clip_poly([att[f[0]], att[f[1]], att[f[2]]], s['box'])
