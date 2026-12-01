@@ -48,10 +48,11 @@ public sealed class MenuStudio
     int gKind = -1, gLast = -1; float gT, gLen, nextG;          // the current gesture (-1 none), its time and length
     int calfR = -1, footR = -1;                                // the right calf and foot bones (People has no constants for them)
     // the menu stance (Adi: "need better stance"): 0 the old relaxed idle, 1 arms folded, 2 hands on hips, 3 one hand
-    // on the hip, 4 arms at his sides (the F1 promo photo); 1-4 stand square and planted: feet shoulder-width, hips and
+    // on the hip, 4 arms at his sides (the F1 promo photo), 5 = 4 with his helmet in his right hand (bare head: face, hair,
+    // beard; the default when the driver pack has its separate helmet, People.DriverHelmet); 1-5 stand square and planted: feet shoulder-width, hips and
     // shoulders level, chest up, eyes on the camera. (?pose=N in WebGL picks one.) Every pose goes through BodyClear:
     // no hand, arm or leg ever passes into another part (Adi's rule).
-    const int DefaultPose = 4;
+    const int DefaultPose = 5;
     int pose = DefaultPose; float bodyYaw;
     BodyClear clear; bool clipDbg, useClear = true; float clipLogT;
     float hangDrop = 0.97f, hangOut = 0f, hangFwd = 0.03f; // pose 4: the palm (arm length x hangDrop) below the shoulder, out / forward (m)
@@ -85,7 +86,7 @@ public sealed class MenuStudio
         if (preCb != null) { Camera.onPreRender -= preCb; Camera.onPostRender -= postCb; }
         if (fogOff) { RenderSettings.fog = fogWas; fogOff = false; }
         if (blob != null) blob.Destroy();
-        blob = null; rig = null; rigSmr = null; rigBlock = null; clear = null;
+        blob = null; rig = null; rigSmr = null; rigBlock = null; clear = null; helmet = null; helmetMr = null;
         Object.Destroy(root); // camera, key light, driver rig
         root = null; cam = null; driverPivot = null;
         if (mainCam != null) mainCam.enabled = true;
@@ -154,7 +155,10 @@ public sealed class MenuStudio
         for (int j = 0; j < People.NJ; j++) if (People.Parent[j] == People.JThighR) { calfR = j; break; }
         footR = -1; if (calfR >= 0) for (int j = 0; j < People.NJ; j++) if (People.Parent[j] == calfR) { footR = j; break; }
         var q = DebugShots.Query();
-        pose = Mathf.Clamp(DebugShots.GetInt(q, "pose", DefaultPose), 0, 4);
+        pose = Mathf.Clamp(DebugShots.GetInt(q, "pose", DefaultPose), 0, 5);
+        Mesh hm = People.DriverBody >= 0 ? People.DriverHelmet(0) : null;
+        if (pose == 5 && hm == null) pose = 4;
+        if (pose == 5) BuildHelmet(hm);
         if (calfR < 0 || footR < 0) pose = 0;
         bodyYaw = pose == 0 ? 0f : DebugShots.GetF(q, "byaw", -12f); // a quarter turn: his left shoulder towards the camera
         rig.tr.localRotation = Quaternion.Euler(0f, 180f + bodyYaw, 0f);
@@ -168,6 +172,24 @@ public sealed class MenuStudio
         blob = new People.Blobs(root.transform, 1, "MenuDriverShadow");
     }
 
+    // pose 5: the bare head and the helmet as its own object (the same material and palette as the suit), in his hand
+    MeshRenderer helmetMr; Transform helmet; Quaternion helmetFrameInv; Vector3 helmetCentre; // (centre in the Head joint's frame)
+    const float HelmetR = 0.145f; // the shell's radius for BodyClear (~29 cm across)
+    void BuildHelmet(Mesh hm)
+    {
+        rig.SetGear(People.GBare);
+        var go = new GameObject("HeldHelmet"); go.transform.SetParent(root.transform, false);
+        go.AddComponent<MeshFilter>().sharedMesh = hm;
+        helmetMr = go.AddComponent<MeshRenderer>();
+        helmetMr.sharedMaterial = People.MatOf(People.DriverBody);
+        helmetMr.shadowCastingMode = ShadowCastingMode.Off; helmetMr.receiveShadows = false;
+        helmetMr.lightProbeUsage = LightProbeUsage.CustomProvided; helmetMr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        helmet = go.transform;
+        var body = People.bodies[People.DriverBody];
+        helmetFrameInv = Quaternion.Inverse(Quaternion.LookRotation(body.headFwd, body.headUp));
+        helmetCentre = hm.bounds.center;
+    }
+
     // a race suit in the livery colours, gloves and boots dark, the player's yellow helmet with a top in the team colour
     void Dress(Livery l)
     {
@@ -177,6 +199,7 @@ public sealed class MenuStudio
         rigBlock.SetVectorArray("_Pal", pal);
         rigBlock.CopySHCoefficientArraysFrom(sh);
         rigSmr.SetPropertyBlock(rigBlock);
+        if (helmetMr != null) helmetMr.SetPropertyBlock(rigBlock);
     }
 
     // ------------------------------------------------------------------ per frame (menu pages only)
@@ -335,6 +358,7 @@ public sealed class MenuStudio
         // arms: 1 folded (the clip), 2 both hands on the hips, 3 the standing side's hand on the hip, the other hanging,
         // 4 both at his sides, the hands just clear of the thighs (as F1 promo photos)
         if (pose == 4) { Side(true, t, right, fwd, up); Side(false, t, right, fwd, up); }
+        else if (pose == 5) { Side(true, t, right, fwd, up); HoldHelmet(false, sS == right ? sS : -sL, t, fwd, up); }
         else if (pose == 2 || pose == 3)
         {
             for (int k = 0; k < 2; k++)
@@ -349,6 +373,7 @@ public sealed class MenuStudio
         }
         // nothing may pass into anything else: the arms are pushed out of the torso, the thighs and the calves
         if (clear != null && pose != 1 && useClear) clear.Solve(-fwd + sL * 0.6f, -fwd + sS * 0.6f);
+        if (pose == 5) PlaceHelmet(false, sS, fwd, up);
         if (clipDbg && clear != null && t >= clipLogT)
         {
             clipLogT = t + 1f;
@@ -393,6 +418,32 @@ public sealed class MenuStudio
         float sway = Mathf.Sin(t * 0.9f + (left ? 0f : 1.7f)) * 0.006f;
         var palm = ua.position - up * ((l1 + l2 + 0.075f) * hangDrop) + out_ * hangOut + fwd * (hangFwd + sway);
         rig.Arm(left, palm, 1f, -fwd + out_ * 0.3f);
+    }
+
+    // pose 5: the helmet hangs at his side from his right hand (as F1 promo photos), upside down with the visor to the
+    // front, his fingers round the chin bar; the helmet first pushed clear of his thigh and hip (BodyClear), the hand on it
+    const float GripUp = 0.125f, GripFwd = 0.075f; // the palm from the helmet's centre: up, forward (m)
+    void HoldHelmet(bool left, Vector3 side, float t, Vector3 fwd, Vector3 up)
+    {
+        var b = rig.b;
+        Transform ua = b[left ? People.JUpL : People.JUpR], la = b[left ? People.JLoL : People.JLoR], hd = b[left ? People.JHandL : People.JHandR];
+        float arm = (la.position - ua.position).magnitude + (hd.position - la.position).magnitude + 0.075f;
+        float sway = Mathf.Sin(t * 0.9f + 1.7f) * 0.005f;
+        Vector3 c = ua.position - up * (arm * 0.96f + GripUp) + side * 0.02f + fwd * (0.02f + sway);
+        if (clear != null && useClear) { clear.SetProp(false, c, HelmetR, left); c = clear.ClearProp(c, HelmetR); }
+        rig.Arm(left, c + up * GripUp + fwd * GripFwd, 1f, -fwd + side * 0.4f);
+        if (clear != null) clear.SetProp(true, c, HelmetR, left);
+    }
+
+    // the helmet under the palm where the arm ended up (after BodyClear): crown down, visor to the front, a little out
+    void PlaceHelmet(bool left, Vector3 side, Vector3 fwd, Vector3 up)
+    {
+        if (helmet == null) return;
+        Vector3 c = rig.Palm(left) - up * GripUp - fwd * GripFwd;
+        Vector3 hUp = (-up + side * 0.25f).normalized, hFwd = (fwd - hUp * Vector3.Dot(fwd, hUp)).normalized;
+        Quaternion rot = Quaternion.LookRotation(hFwd, hUp) * helmetFrameInv;
+        helmet.SetPositionAndRotation(c - rot * helmetCentre, rot);
+        if (clear != null) clear.SetProp(true, c, HelmetR, left);
     }
 
     // one arm hanging relaxed: the palm a little below the hip, just outside the thigh, elbow slightly bent and back
