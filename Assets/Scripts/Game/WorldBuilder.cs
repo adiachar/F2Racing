@@ -435,7 +435,87 @@ public static class WorldBuilder
                 }
             a = b;
         }
+        Abutments(t, v, uv, tri);
         if (v.Count > 0) MeshObj("Bridge", v, uv, tri, Mat(new Color(0.80f, 0.79f, 0.76f), EnvTex.Stone(), 0.1f)).transform.SetParent(root);
+    }
+
+    // Retaining walls along the lower road where it passes under a bridge: the upper leg's embankments climb from just
+    // past the lower road's shoulder up to the deck (HeightField: 2.2 m out per metre of rise), which read as bare
+    // dirt piles beside the road. A vertical wall just past the shoulder hides the bank: as tall as the bank behind it
+    // (its crest within 21 m), under the slab up to the slab's underside. Part of the bridge mesh: no extra draw call.
+    static void Abutments(Track t, List<Vector3> v, List<Vector2> uv, List<int> tri)
+    {
+        int N = t.N; var deckPts = new List<int>();
+        for (int i = 0; i < N; i++) if (Height.OnDeck(i)) deckPts.Add(i);
+        if (deckPts.Count == 0) return;
+        float wo = (float)Traffic.WallOffset(t) + 0.45f, o = (float)Height.Shoulder + 0.6f;
+        int gapMin = Mathf.RoundToInt(120f / (float)t.ds);
+        var top = new float[N * 2]; var road = new float[N]; var near = new bool[N];
+        for (int i = 0; i < N; i++)
+        {
+            if (Height.OnDeck(i)) continue;
+            var p = t.pts[i]; bool ok = false;
+            for (int q = 0; q < deckPts.Count && !ok; q++)
+            {
+                int g = Mathf.Abs(deckPts[q] - i); g = Mathf.Min(g, N - g);
+                var d = t.pts[deckPts[q]]; double dx = d.x - p.x, dy = d.y - p.y;
+                if (g > gapMin && dx * dx + dy * dy < 70.0 * 70.0) ok = true;
+            }
+            if (!ok) continue;
+            near[i] = true; road[i] = (float)Height.SampleOn(p.x, p.y, i);
+            for (int s = 0; s < 2; s++)
+            {
+                double sg = s == 0 ? 1 : -1, wx = p.x + p.nx * sg * o, wy = p.y + p.ny * sg * o;
+                float hi = float.MinValue;
+                for (int k = 0; k <= 10; k++)
+                {
+                    double e = o + 1 + 2 * k;
+                    hi = Mathf.Max(hi, (float)Height.Ground(p.x + p.nx * sg * e, p.y + p.ny * sg * e));
+                }
+                hi += 0.25f;
+                // under the slab: up to its underside (the deck's own road plane, 1.5 m slab)
+                int j = -1; double bd = double.MaxValue;
+                for (int q = 0; q < deckPts.Count; q++) { var d = t.pts[deckPts[q]]; double dx = d.x - wx, dy = d.y - wy, dd = dx * dx + dy * dy; if (dd < bd) { bd = dd; j = deckPts[q]; } }
+                if (bd < (wo + 0.5) * (wo + 0.5)) hi = Mathf.Min(hi, (float)Height.SampleOn(wx, wy, j) - 1.45f);
+                top[i * 2 + s] = Mathf.Max(road[i], hi);
+            }
+        }
+        for (int i = 0; i < N; i++)
+        {
+            int i1 = (i + 1) % N;
+            if (!near[i] || !near[i1]) continue;
+            for (int s = 0; s < 2; s++)
+            {
+                float t0 = top[i * 2 + s], t1 = top[i1 * 2 + s];
+                if (Mathf.Max(t0 - road[i], t1 - road[i1]) < 0.5f) continue;
+                float sg = s == 0 ? 1f : -1f;
+                Vector3 W(int k, float lat, float y)
+                {
+                    var p = t.pts[k]; double x = p.x + p.nx * sg * lat, z = p.y + p.ny * sg * lat;
+                    return new Vector3((float)x, y - H(x, z), (float)z);
+                }
+                float b0 = road[i] - 0.4f, b1 = road[i1] - 0.4f, u0 = (float)(i * t.ds) / 4f, u1 = (float)((i + 1) * t.ds) / 4f;
+                // the face (both sides, as the slab) and a 0.5 m cap
+                Quad2(v, uv, tri, W(i, o, b0), W(i, o, t0), W(i1, o, b1), W(i1, o, t1),
+                      new Vector2(u0, b0 / 4f), new Vector2(u0, t0 / 4f), new Vector2(u1, b1 / 4f), new Vector2(u1, t1 / 4f));
+                Quad2(v, uv, tri, W(i, o, t0), W(i, o + 0.5f, t0), W(i1, o, t1), W(i1, o + 0.5f, t1),
+                      new Vector2(u0, 0f), new Vector2(u0, 0.125f), new Vector2(u1, 0f), new Vector2(u1, 0.125f));
+            }
+        }
+    }
+
+    // a quad p00 p01 / p10 p11 seen from both sides
+    static void Quad2(List<Vector3> v, List<Vector2> uv, List<int> tri, Vector3 p00, Vector3 p01, Vector3 p10, Vector3 p11,
+                      Vector2 a00, Vector2 a01, Vector2 a10, Vector2 a11)
+    {
+        for (int f = 0; f < 2; f++)
+        {
+            int k = v.Count;
+            v.Add(p00); v.Add(p01); v.Add(p10); v.Add(p11);
+            uv.Add(a00); uv.Add(a01); uv.Add(a10); uv.Add(a11);
+            if (f == 0) { tri.Add(k); tri.Add(k + 1); tri.Add(k + 2); tri.Add(k + 2); tri.Add(k + 1); tri.Add(k + 3); }
+            else { tri.Add(k); tri.Add(k + 2); tri.Add(k + 1); tri.Add(k + 2); tri.Add(k + 3); tri.Add(k + 1); }
+        }
     }
 
     public static GameObject Build(Track t)
