@@ -150,10 +150,10 @@ public sealed class MenuStudio
         calfR = -1;
         for (int j = 0; j < People.NJ; j++) if (People.Parent[j] == People.JThighR) { calfR = j; break; }
         footR = -1; if (calfR >= 0) for (int j = 0; j < People.NJ; j++) if (People.Parent[j] == calfR) { footR = j; break; }
-        var q = GameManager.Query();
-        pose = Mathf.Clamp(GameManager.GetInt(q, "pose", DefaultPose), 0, 3);
+        var q = DebugShots.Query();
+        pose = Mathf.Clamp(DebugShots.GetInt(q, "pose", DefaultPose), 0, 3);
         if (calfR < 0 || footR < 0) pose = 0;
-        bodyYaw = pose == 0 ? 0f : GameManager.GetF(q, "byaw", -20f); // a quarter turn: his left shoulder towards the camera
+        bodyYaw = pose == 0 ? 0f : DebugShots.GetF(q, "byaw", -20f); // a quarter turn: his left shoulder towards the camera
         rig.tr.localRotation = Quaternion.Euler(0f, 180f + bodyYaw, 0f);
         rigBlock = new MaterialPropertyBlock();
         Dress(liv);
