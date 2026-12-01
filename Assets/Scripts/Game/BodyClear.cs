@@ -191,6 +191,20 @@ public sealed class BodyClear
     static readonly int[] propHits = { PTorso, PThL, PThR, PCaL, PCaR, PHead };
 
     public float LastPushL, LastPushR; public int LastHitL = -1, LastHitR = -1; // (debug: how far each palm was moved this frame, m; by what)
+    public string DescribePose()
+    {
+        Update();
+        var sb = new System.Text.StringBuilder("pose (his frame: x right, y up, z fwd, from the pelvis)");
+        int[] ps = { PUpL, PLoL, PHandL, PThL, PThR, PUpR, PHandR };
+        for (int i = 0; i < ps.Length; i++)
+        {
+            int p = ps[i];
+            Vector3 a = rig.tr.InverseTransformVector(A[p] - rig.Pelvis), e = rig.tr.InverseTransformVector(B[p] - rig.Pelvis);
+            sb.Append("; ").Append(Names[p]).Append(' ').Append(a.ToString("F3")).Append("->").Append(e.ToString("F3"));
+        }
+        sb.Append("; across ").Append(rig.tr.InverseTransformVector(tAcross).ToString("F2"));
+        return sb.ToString();
+    }
     public string Describe()
     {
         var sb = new System.Text.StringBuilder("torso half-width/depth");

@@ -381,6 +381,7 @@ public sealed class MenuStudio
             clipLogT = t + 1f;
             float g = clear.MinClearance(out int pa, out int pb);
             Debug.Log("BODYCLEAR pose=" + pose + " min=" + g.ToString("0.000") + " m (" + BodyClear.Name(pa) + " / " + BodyClear.Name(pb) + ") push L " + clear.LastPushL.ToString("0.000") + " R " + clear.LastPushR.ToString("0.000") + " hit L " + clear.LastHitL + " R " + clear.LastHitR);
+            Debug.Log("BODYCLEAR " + clear.DescribePose());
             if (!clipShapeLogged) { clipShapeLogged = true; Debug.Log("BODYCLEAR shape " + clear.Describe()); }
         }
         // eyes on the camera, with a slow small wander; a glance aside or a nod now and then
