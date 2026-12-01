@@ -369,6 +369,16 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
     if cutter is not None:   # (all the cuts first: a later box overlapping an earlier patch cuts it too, no T-junction)
         for i, s in enumerate(sel): cutter.cut(i, s['c'], s['ax'], s['e1'], s['e2'], s['w'], s['h'], s['box'], s['depth'], s['cut'])
         cutter.store(suit_parts[0])
+        # each logo moves as one piece: all its corners take the patch's mean weights (4 strongest bones), and so do
+        # the suit's corners on its rim (also the ones the uv seams split off): the coarse suit's own weights bend and
+        # pinch a logo in a pose (a crease down the chest disc, a teardrop near the shoulder)
+        p0 = suit_parts[0]; KW0 = p0.KW.astype(np.float64).copy()
+        _, wid = np.unique(np.round(p0.P * 1e5).astype(np.int64), axis=0, return_inverse=True); wid = wid.ravel()
+        for i in range(len(sel)):
+            vi = np.unique(cutter.I[cutter.tag == i].ravel())
+            if not len(vi): continue
+            wm = KW0[vi].mean(0); top = np.argsort(-wm)[:4]; wq = np.zeros_like(wm); wq[top] = wm[top]; wq /= wq.sum()
+            p0.KW[np.isin(wid, wid[vi])] = wq
     for i, s in enumerate(sel):
         rx, ry, rw, rh = pos[i]; rx += px; ry += py
         u0, u1, v0, v1 = s['box']
