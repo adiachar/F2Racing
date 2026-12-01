@@ -40,10 +40,12 @@ public partial class GameManager
     void ShotsThreeWide(int i, double hw)
     {
         if (!shotThree || rivals.Count < 2) return;
-        int N = track.N, j = ((i - (int)System.Math.Round(2.5 / track.ds)) % N + N) % N;
-        double c = System.Math.Max(-hw + 3.6, System.Math.Min(hw - 3.6, line.off[i]));
-        rivals[0].Place(j, System.Math.Max(-hw, c - 3.6), car.vx);
-        rivals[1].Place(j, System.Math.Min(hw, c + 3.6), car.vx);
+        int N = track.N, j = ((i - (int)System.Math.Round(6.5 / track.ds)) % N + N) % N; // 6.5 m behind: both in frame beside the hero car
+        double c = System.Math.Max(-hw + 3.3, System.Math.Min(hw - 3.3, line.off[i]));
+        var p = track.pts[i];                                         // the hero car to the middle of the three
+        car.x = p.x + p.nx * c; car.y = p.y + p.ny * c; px = car.x; py = car.y;
+        rivals[0].Place(j, System.Math.Max(-hw, c - 3.3), car.vx);
+        rivals[1].Place(j, System.Math.Min(hw, c + 3.3), car.vx);
     }
 
     // GameManager.LateUpdate, last: the still camera replaces whatever camera the shot used
