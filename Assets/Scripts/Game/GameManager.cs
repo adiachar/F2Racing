@@ -466,7 +466,7 @@ public partial class GameManager : MonoBehaviour
         if (steerFromTilt) steer = TiltSteer();            // its own smooth curve and soft full lock (TiltToSteer)
         else if (steerHeld) steer = ShapeSteer(steer);       // the keyboard is on/off: no curve
         steer = AssistSteer(steer);
-        return new CarInput(steer, pedalGas, LockGuard(dt));
+        return new CarInput(steer, ThrottleCurve(pedalGas), LockGuard(dt));
     }
     // ABS off (Adi, Nov 29: "pedal top stops just before lock"): when the front tyres reach their limit (useF ~1) the
     // brake is held 10% under what got them there, then eases back up at 25%/s, so a full press stops just short of
