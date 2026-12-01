@@ -68,6 +68,11 @@ def paint_boots():
         zt = z.max(); s0, s1 = zt - 0.034, zt - 0.010
         strap = step(z - s0) * step(s1 - z)
         putb(strap, RED * 0.92)
+        # the ankle strap seen under the trouser hem: a padded band round the ankle with dark edges (the number on it)
+        a0, a1 = zmin + 0.057, zmin + 0.080
+        nz_ = ~(zone | (top & (np.abs(l) < 0.02) & (f > ff0 - 0.01)))
+        putb(step(z - a0) * step(a1 - z) * nz_, RED * 0.86)
+        putb((band(z - a0, 0.0009) + band(z - a1, 0.0009)) * nz_, DRED * 0.6)
         putb(band(z - (zt - 0.002), 0.002), BLACK)        # the padded collar's dark lining at the very top
         # side stripes: three sweeping white lines, both sides of the boot
         side = np.abs(Nb @ lat) > 0.45
@@ -80,11 +85,11 @@ def paint_boots():
         outer = sel & (P @ lat - cx > 0.01) & (N @ lat > 0.3)
         e2 = up; e1 = nz(np.cross(up, lat))           # reads left to right seen from outside the foot
         num = decals.text_img('19', decals.FBK, (240, 240, 236), H=200, pad=0.1)
-        c = heel + lat * 0.0; zc = zmin + 0.062
+        c = heel + lat * 0.0; zc = zmin + 0.0685
         cpt = P[outer][np.argmin(np.abs(P[outer][:, 2] - zc) + np.abs((P[outer] - heel) @ fwd + 0.015))]
         rgb, a = stamp(P, outer, num, cpt, e1, e2, 0.018); col = col * (1 - a[:, None]) + rgb * a[:, None]
         word = decals.text_img('KORSA', decals.FBI, (240, 240, 236), H=200, pad=0.1)
-        cpt = P[outer][np.argmin(np.abs(P[outer][:, 2] - (zmin + 0.057)) + np.abs((P[outer] - heel) @ fwd - 0.04))]
+        cpt = P[outer][np.argmin(np.abs(P[outer][:, 2] - (zmin + 0.047)) + np.abs((P[outer] - heel) @ fwd - 0.04))]
         rgb, a = stamp(P, outer, word, cpt, e1, e2, 0.032); col = col * (1 - a[:, None]) + rgb * a[:, None]
     return POS, M, col
 

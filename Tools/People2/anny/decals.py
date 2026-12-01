@@ -215,7 +215,7 @@ class DecalPart:
     def __init__(self, P, N, KW, I): self.P, self.N, self.KW, self.I = P, N, KW, I
 
 
-def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.0015, verbose=True):
+def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbose=True):
     """A: atlas (suit tile + its normal layer already placed); suit_raw[k]: the glb prim dict of Suit_LOD{k} (raw rest
     positions, uvs); suit_parts[k]: its Part (game pose); suit_obj: the fitted suit's vertices (.npy, or the OBJ; Anny frame, for the snaps);
     page = (x, y, w, h) atlas pixels for the decal page. Returns {lod: [(DecalPart, atlas uv, 'dsuit'), ...]}"""
@@ -245,11 +245,11 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.0015, verbo
     def pack(s):
         x = y = rowh = 0; pos = {}
         for i in order:
-            ew, eh = int(np.ceil(sel[i]['ext'][0] * s)) + 4, int(np.ceil(sel[i]['ext'][1] * s)) + 4
+            ew, eh = int(np.ceil(sel[i]['ext'][0] * s)) + 12, int(np.ceil(sel[i]['ext'][1] * s)) + 12
             if ew > pw: return None
             if x + ew > pw: x = 0; y += rowh; rowh = 0
             if y + eh > ph: return None
-            pos[i] = (x + 2, y + 2, ew - 4, eh - 4); x += ew; rowh = max(rowh, eh)
+            pos[i] = (x + 6, y + 6, ew - 12, eh - 12); x += ew; rowh = max(rowh, eh)
         return pos
     lo, hi = 100.0, 20000.0
     for _ in range(30):
@@ -274,7 +274,15 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.0015, verbo
             # (lifted along the patch's mean normal: one direction for the whole patch, so the patch has no
             #  cracks where the suit's uv islands split its vertices with different normals)
             axg = p.N[I.ravel()].mean(0); axg /= np.linalg.norm(axg) + 1e-9
-            att = np.concatenate([np.c_[u, v], p.P + axg[None] * lift, p.N, p.KW, suv], axis=1)
+            # skin weights: the game keeps 4 bones a vertex (build.quant_weights); clipped corners blending the weights
+            # of different vertices would pick other 4 than the suit under them and drift off it in a pose (logos torn
+            # or buried). So: the suit's own 4-bone weights, then the patch's 4 strongest bones for all its corners
+            KW = p.KW.astype(np.float64); top = np.argsort(-KW, axis=1)[:, :4]
+            We = np.zeros_like(KW); np.put_along_axis(We, top, np.take_along_axis(KW, top, 1), 1)
+            We /= np.maximum(We.sum(1, keepdims=True), 1e-9)
+            keep = np.argsort(-We[I.ravel()].sum(0))[:4]; mk = np.zeros(KW.shape[1]); mk[keep] = 1
+            Wp = We * mk; sm = Wp.sum(1, keepdims=True); Wp = np.where(sm > 1e-6, Wp / np.maximum(sm, 1e-9), We)
+            att = np.concatenate([np.c_[u, v], p.P + axg[None] * lift, p.N, Wp, suv], axis=1)
             tris = []
             for f in I:
                 poly = clip_poly([att[f[0]], att[f[1]], att[f[2]]], s['box'])
@@ -283,28 +291,31 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.0015, verbo
         base = np.zeros((rh, rw, 3), np.float32); cav = np.ones((rh, rw), np.float32); got = np.zeros((rh, rw), bool)
         nxy = np.full((rh, rw, 2), 0.5, np.float32)
         # the suit's folds carry on through the patch: its detail normals turned from the suit's uv frame into the
-        # patch's (the rotation part of the map between the two layouts, averaged over the patch)
-        Jsum = np.zeros((2, 2))
-        for k in sorted(clipped):
-            T = clipped[k]
+        # patch's, per triangle (the rotation / mirror part of the map between the two layouts: the suit's left and
+        # right panels are mirrored in its uvs)
+        qn = np.zeros((rh, rw, 4), np.float32); qn[..., 0] = 1; qn[..., 3] = 1
+        def tri_q(T):
             xp = np.stack([T[..., 0] * rw / (u1 - u0), T[..., 1] * rh / (v1 - v0)], -1)
             xs_ = np.stack([T[..., -2] * A.w, (1 - T[..., -1]) * A.h], -1)
             dp = np.stack([xp[:, 1] - xp[:, 0], xp[:, 2] - xp[:, 0]], -1)      # (F, 2, 2): columns = edges
             ds = np.stack([xs_[:, 1] - xs_[:, 0], xs_[:, 2] - xs_[:, 0]], -1)
-            det = dp[:, 0, 0] * dp[:, 1, 1] - dp[:, 0, 1] * dp[:, 1, 0]; ok = np.abs(det) > 1e-9
+            det = dp[:, 0, 0] * dp[:, 1, 1] - dp[:, 0, 1] * dp[:, 1, 0]; ok = np.abs(det) > 1e-12
             inv = np.zeros_like(dp); inv[ok, 0, 0] = dp[ok, 1, 1]; inv[ok, 1, 1] = dp[ok, 0, 0]; inv[ok, 0, 1] = -dp[ok, 0, 1]; inv[ok, 1, 0] = -dp[ok, 1, 0]
             inv[ok] /= det[ok][:, None, None]
-            Jm = ds @ inv; Jsum += (Jm[ok] * np.abs(det[ok])[:, None, None]).sum(0)
-            break
-        Uq, _, Vq = np.linalg.svd(Jsum); Q = Uq @ Vq
+            Jm = ds @ inv; Q = np.tile(np.eye(2), (len(T), 1, 1))
+            if ok.any():
+                U_, _, V_ = np.linalg.svd(Jm[ok]); Q[ok] = U_ @ V_
+            return Q.reshape(len(T), 4)
         import driver_new as dn
         for k in sorted(clipped, reverse=True):
             T = clipped[k]; uvc = to_atlas(T[..., 0].ravel(), T[..., 1].ravel()).reshape(len(T), 3, 2)
-            val, cv = dn.raster_attr(A, uvc, T[..., -2:].astype(np.float32))
+            Qt = tri_q(T); att2 = np.concatenate([T[..., -2:], np.repeat(Qt[:, None, :], 3, 1)], -1).astype(np.float32)
+            val, cv = dn.raster_attr(A, uvc, att2)
+            qs = val[ry:ry + rh, rx:rx + rw, 2:6]
             sub = val[ry:ry + rh, rx:rx + rw]; cm = cv[ry:ry + rh, rx:rx + rw]
             sx = (sub[..., 0] * A.w - 0.5).astype(np.float32); sy = (sub[..., 1] * A.h - 0.5).astype(np.float32)
             col = cv2.remap(suit_rgb, sx, sy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-            base[cm] = col[cm]; got |= cm
+            base[cm] = col[cm]; got |= cm; qn[cm] = qs[cm]
             if nrm is not None:
                 cb = cv2.remap(nrm[..., 2].astype(np.float32), sx, sy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); cav[cm] = cb[cm]
                 for ch in (0, 1):
@@ -312,7 +323,7 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.0015, verbo
         if not got.all():   # (texels no face covers: nearest covered colour)
             idx = cv2.distanceTransformWithLabels((~got).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)[1]
             ys, xs = np.nonzero(got); lut = np.zeros(idx.max() + 1, int); lut[idx[got]] = np.arange(len(ys))
-            j = lut[idx]; base = base[ys[j], xs[j]]; cav = cav[ys[j], xs[j]]; nxy = nxy[ys[j], xs[j]]
+            j = lut[idx]; base = base[ys[j], xs[j]]; cav = cav[ys[j], xs[j]]; nxy = nxy[ys[j], xs[j]]; qn = qn[ys[j], xs[j]]
         # the sticker at its place in the patch (u, v in [0, 1]), high quality resample
         im = S[s['name']]
         tx0 = (0 - u0) / (u1 - u0) * rw; tx1 = (1 - u0) / (u1 - u0) * rw
@@ -333,7 +344,9 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.0015, verbo
         A.rgb[ry:ry + rh, rx:rx + rw] = col; A.cov[ry:ry + rh, rx:rx + rw] = 1
         A.tint[ry:ry + rh, rx:rx + rw] = 0.0; A.acc[ry:ry + rh, rx:rx + rw] = 0.0
         if nrm is not None:
-            v2 = (nxy * 2 - 1) @ Q   # (row vectors: Q^T n)
+            n2 = nxy * 2 - 1   # n' = Q^T n per texel (Q row-major in qn)
+            v2 = np.stack([qn[..., 0] * n2[..., 0] + qn[..., 2] * n2[..., 1], qn[..., 1] * n2[..., 0] + qn[..., 3] * n2[..., 1]], -1)
+
             A.nrm[ry:ry + rh, rx:rx + rw, 0] = v2[..., 0] * 0.5 + 0.5; A.nrm[ry:ry + rh, rx:rx + rw, 1] = v2[..., 1] * 0.5 + 0.5
             A.nrm[ry:ry + rh, rx:rx + rw, 2] = cav * (1 - a[..., 0]) + a[..., 0]
         for k, T in clipped.items():
