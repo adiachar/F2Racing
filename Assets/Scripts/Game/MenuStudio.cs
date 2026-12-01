@@ -422,16 +422,17 @@ public sealed class MenuStudio
 
     // pose 5: the helmet hangs at his side from his right hand (as F1 promo photos), upside down with the visor to the
     // front, his fingers round the chin bar; the helmet first pushed clear of his thigh and hip (BodyClear), the hand on it
-    const float GripUp = 0.125f, GripFwd = 0.075f; // the palm from the helmet's centre: up, forward (m)
+    const float GripUp = 0.10f, GripFwd = 0.06f; // the palm from the helmet's centre: up, forward (m)
     void HoldHelmet(bool left, Vector3 side, float t, Vector3 fwd, Vector3 up)
     {
         var b = rig.b;
         Transform ua = b[left ? People.JUpL : People.JUpR], la = b[left ? People.JLoL : People.JLoR], hd = b[left ? People.JHandL : People.JHandR];
         float arm = (la.position - ua.position).magnitude + (hd.position - la.position).magnitude + 0.075f;
         float sway = Mathf.Sin(t * 0.9f + 1.7f) * 0.005f;
-        Vector3 c = ua.position - up * (arm * 0.96f + GripUp) + side * 0.02f + fwd * (0.02f + sway);
+        Vector3 c = ua.position - up * (arm * 0.99f + GripUp) + side * 0.02f + fwd * (0.02f + sway);
         if (clear != null && useClear) { clear.SetProp(false, c, HelmetR, left); c = clear.ClearProp(c, HelmetR); }
         rig.Arm(left, c + up * GripUp + fwd * GripFwd, 1f, -fwd + side * 0.4f);
+        hd.localRotation = People.bodies[People.DriverBody].q[left ? People.JHandL : People.JHandR]; // a straight wrist, fingers down into the chin bar
         if (clear != null) clear.SetProp(true, c, HelmetR, left);
     }
 

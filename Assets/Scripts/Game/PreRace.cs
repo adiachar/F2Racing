@@ -144,7 +144,7 @@ public partial class GameManager
         Vector3 rigPos; bool rigShown; int calfR = -1;
         // the helmet he carries and puts on (null: the helmet is part of the rig from the start)
         Transform helm; MeshRenderer helmMr; Quaternion helmFrameInv; Vector3 helmCentre; bool helmWorn, carried; Vector3 lastCarryC; BodyClear clear;
-        const float HelmR = 0.145f, GripUp = 0.125f, GripFwd = 0.075f, PutOnLen = 1.35f;
+        const float HelmR = 0.145f, GripUp = 0.10f, GripFwd = 0.06f, PutOnLen = 1.35f;
         // things changed on the car (given back at the end)
         readonly List<SkinnedMeshRenderer> hiddenDrivers = new List<SkinnedMeshRenderer>();
         readonly List<SteeringWheel> darkWheels = new List<SteeringWheel>(); readonly List<Texture> darkTex = new List<Texture>();
@@ -609,6 +609,7 @@ public partial class GameManager
             Vector3 c = ua.position - up * (arm * 0.96f + GripUp) + side * 0.03f + fwd * (0.02f + 0.01f * Mathf.Sin(t * 5.5f));
             if (clear != null) { clear.SetProp(false, c, HelmR, left); c = clear.ClearProp(c, HelmR); }
             rig.Arm(left, c + up * GripUp + fwd * GripFwd, 1f, -fwd + side * 0.4f);
+            hd.localRotation = People.bodies[People.DriverBody].q[left ? People.JHandL : People.JHandR]; // a straight wrist
             PlaceCarried(left);
         }
         void PlaceCarried(bool left)
