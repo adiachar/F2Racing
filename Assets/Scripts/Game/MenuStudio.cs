@@ -53,7 +53,8 @@ public sealed class MenuStudio
     // no hand, arm or leg ever passes into another part (Adi's rule).
     const int DefaultPose = 4;
     int pose = DefaultPose; float bodyYaw;
-    BodyClear clear; bool clipDbg; float clipLogT;
+    BodyClear clear; bool clipDbg, useClear = true; float clipLogT;
+    float hangDrop = 0.97f, hangOut = 0f, hangFwd = 0.03f; // pose 4: the palm (arm length x hangDrop) below the shoulder, out / forward (m)
 
     public bool Alive => root != null;
 
@@ -158,7 +159,8 @@ public sealed class MenuStudio
         bodyYaw = pose == 0 ? 0f : DebugShots.GetF(q, "byaw", -12f); // a quarter turn: his left shoulder towards the camera
         rig.tr.localRotation = Quaternion.Euler(0f, 180f + bodyYaw, 0f);
         clear = rigSmr != null && rigSmr.sharedMesh != null && rigSmr.sharedMesh.isReadable ? new BodyClear(rig, rigSmr.sharedMesh) : null;
-        clipDbg = DebugShots.GetInt(q, "clipdbg", 0) == 1; clipLogT = 0f;
+        clipDbg = DebugShots.GetInt(q, "clipdbg", 0) == 1; clipLogT = 0f; useClear = DebugShots.GetInt(q, "clear", 1) == 1;
+        hangDrop = DebugShots.GetF(q, "hdrop", 0.97f); hangOut = DebugShots.GetF(q, "hout", 0.0f); hangFwd = DebugShots.GetF(q, "hfwd", 0.03f);
         zoom = Mathf.Clamp(DebugShots.GetF(q, "zoom", 1f), 1f, 6f); zoomY = DebugShots.GetF(q, "zoomy", 0.8f);
         rigBlock = new MaterialPropertyBlock();
         Dress(liv);
@@ -332,7 +334,7 @@ public sealed class MenuStudio
         Leg(People.JThighL, People.JCalfL, fl, cf + sL * 0.17f, qL, fwd + sL * 0.2f, up, 8f * Vector3.Dot(Vector3.Cross(fwd, sL), up));
         // arms: 1 folded (the clip), 2 both hands on the hips, 3 the standing side's hand on the hip, the other hanging,
         // 4 both at his sides, the hands just clear of the thighs (as F1 promo photos)
-        if (pose == 4) { Hang(true, 1f, t, right, fwd, up); Hang(false, 1f, t, right, fwd, up); }
+        if (pose == 4) { Side(true, t, right, fwd, up); Side(false, t, right, fwd, up); }
         else if (pose == 2 || pose == 3)
         {
             for (int k = 0; k < 2; k++)
@@ -346,12 +348,12 @@ public sealed class MenuStudio
             }
         }
         // nothing may pass into anything else: the arms are pushed out of the torso, the thighs and the calves
-        if (clear != null && pose != 1) clear.Solve(-fwd + sL * 0.6f, -fwd + sS * 0.6f);
+        if (clear != null && pose != 1 && useClear) clear.Solve(-fwd + sL * 0.6f, -fwd + sS * 0.6f);
         if (clipDbg && clear != null && t >= clipLogT)
         {
             clipLogT = t + 1f;
             float g = clear.MinClearance(out int pa, out int pb);
-            Debug.Log("BODYCLEAR pose=" + pose + " min=" + g.ToString("0.000") + " m (" + BodyClear.Name(pa) + " / " + BodyClear.Name(pb) + ")");
+            Debug.Log("BODYCLEAR pose=" + pose + " min=" + g.ToString("0.000") + " m (" + BodyClear.Name(pa) + " / " + BodyClear.Name(pb) + ") push L " + clear.LastPushL.ToString("0.000") + " R " + clear.LastPushR.ToString("0.000"));
         }
         // eyes on the camera, with a slow small wander; a glance aside or a nod now and then
         var head = b[People.JHead].position;
@@ -378,6 +380,19 @@ public sealed class MenuStudio
         Vector3 e2 = C.position, h2 = foot.position;
         C.rotation = Quaternion.FromToRotation(h2 - e2, end - e2) * C.rotation;
         foot.rotation = Quaternion.AngleAxis(toe, up) * footRot;
+    }
+
+    // pose 4: an arm hanging long at his side (as F1 promo photos): nearly straight, the palm by the outside of the thigh;
+    // BodyClear then moves it just clear of the thigh and hip
+    void Side(bool left, float t, Vector3 right, Vector3 fwd, Vector3 up)
+    {
+        var b = rig.b;
+        Transform ua = b[left ? People.JUpL : People.JUpR], la = b[left ? People.JLoL : People.JLoR], hd = b[left ? People.JHandL : People.JHandR];
+        float l1 = (la.position - ua.position).magnitude, l2 = (hd.position - la.position).magnitude;
+        Vector3 out_ = ua.position - rig.Pelvis; out_ -= up * Vector3.Dot(out_, up); out_ = out_.sqrMagnitude > 1e-6f ? out_.normalized : right;
+        float sway = Mathf.Sin(t * 0.9f + (left ? 0f : 1.7f)) * 0.006f;
+        var palm = ua.position - up * ((l1 + l2 + 0.075f) * hangDrop) + out_ * hangOut + fwd * (hangFwd + sway);
+        rig.Arm(left, palm, 1f, -fwd + out_ * 0.3f);
     }
 
     // one arm hanging relaxed: the palm a little below the hip, just outside the thigh, elbow slightly bent and back
