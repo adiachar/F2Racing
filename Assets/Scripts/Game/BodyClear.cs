@@ -97,8 +97,8 @@ public sealed class BodyClear
             if (p == PTorso)
             {
                 var d = v[i] - tA; float t = Vector3.Dot(d, tU) / tL;
-                if (t < -0.15f || t > 1f) continue;
-                int k = Mathf.Clamp((int)((t + 0.15f) / 1.15f * NB), 0, NB - 1);
+                if (t < 0.05f || t > 1f) continue; // (from just above the hip joints: below that the thighs are the shape)
+                int k = Mathf.Clamp((int)((t - 0.05f) / 0.95f * NB), 0, NB - 1);
                 bandX[k].Add(Mathf.Abs(Vector3.Dot(d, tX))); bandZ[k].Add(Mathf.Abs(Vector3.Dot(d, tZ)));
                 ts[p].Add(t);
                 continue;
@@ -110,7 +110,7 @@ public sealed class BodyClear
             (tt < 0.5f ? dist0[p] : dist1[p]).Add(dd); ts[p].Add(tt);
         }
         for (int k = 0; k < NB; k++) { s.bx[k] = Pct(bandX[k], 0.9f, 0.15f); s.bz[k] = Pct(bandZ[k], 0.9f, 0.11f); }
-        s.s0[PTorso] = -0.15f; s.s1[PTorso] = 1f;
+        s.s0[PTorso] = 0.05f; s.s1[PTorso] = 1f;
         for (int p = 1; p < NP; p++)
         {
             Seg(s, p, jp, out Vector3 sa, out Vector3 sb); float L = Mathf.Max(1e-3f, (sb - sa).magnitude);
@@ -161,11 +161,11 @@ public sealed class BodyClear
         var d = c - rig.b[People.JPelvis].position;
         float t = Vector3.Dot(d, tUp) / Mathf.Max(1e-3f, tLen);
         float x = Vector3.Dot(d, tAcross), z = Vector3.Dot(d, tDepth);
-        float bf = Mathf.Clamp((t + 0.15f) / 1.15f * NB - 0.5f, 0f, NB - 1f); int k = Mathf.Min((int)bf, NB - 2); float f = bf - k;
+        float bf = Mathf.Clamp((t - 0.05f) / 0.95f * NB - 0.5f, 0f, NB - 1f); int k = Mathf.Min((int)bf, NB - 2); float f = bf - k;
         float rx = Mathf.Lerp(sh.bx[k], sh.bx[k + 1], f) * rig.scale, rz = Mathf.Lerp(sh.bz[k], sh.bz[k + 1], f) * rig.scale;
         float h = Mathf.Sqrt(x * x + z * z);
         outDir = h > 1e-5f ? (tAcross * x + tDepth * z) / h : tDepth;
-        if (t < -0.15f || t > 1f) return 1f; // above / below the torso: nothing to hit there
+        if (t < 0.05f || t > 1f) return 1f; // above / below the torso: nothing to hit there
         float n = Mathf.Sqrt((x / rx) * (x / rx) + (z / rz) * (z / rz));
         if (n < 1e-5f) return -r - Mathf.Min(rx, rz);
         return h * (1f - 1f / n) - r;
@@ -213,7 +213,7 @@ public sealed class BodyClear
                 for (int h = 0; h < hits.Length; h++)
                 {
                     if (s == 0 && hits[h] == PHead) continue;
-                    float g = Gap(hits[h], c, r, out Vector3 o) - Margin; o = NoBack(o);
+                    float g = Gap(hits[h], c, r, out Vector3 o) - Margin; o = NoBack(o, c);
                     if (g < 0f) { any = true; if (s == 0) elbowPush -= o * g; else push -= o * g * (s < 4 ? 0.5f + t * 0.5f : 1f); }
                 }
                 if (prop && propLeft != left) // the helmet in the other hand
@@ -238,7 +238,7 @@ public sealed class BodyClear
             bool any = false;
             for (int h = 0; h < propHits.Length; h++)
             {
-                float g = Gap(propHits[h], c, r, out Vector3 o) - Margin; o = NoBack(o);
+                float g = Gap(propHits[h], c, r, out Vector3 o) - Margin; o = NoBack(o, c);
                 if (g < 0f) { any = true; c -= o * g; }
             }
             if (!any) break;
@@ -248,12 +248,13 @@ public sealed class BodyClear
 
     // a way out that never goes backwards (Adi: hands and the helmet in front of the body line, not trailing behind it):
     // the backward part dropped, sideways (or forwards) instead
-    Vector3 NoBack(Vector3 o)
+    Vector3 NoBack(Vector3 o, Vector3 at)
     {
         Vector3 f = rig.tr.forward; float d = Vector3.Dot(o, f);
         if (d >= 0f) return o;
         o -= f * d; float m = o.magnitude;
-        return m > 1e-3f ? o / m : f;
+        if (m > 0.3f) return o / m;
+        return Vector3.Dot(at - rig.Pelvis, tAcross) >= 0f ? tAcross : -tAcross; // (straight back: out to his side instead)
     }
 
     // ------------------------------------------------------------------ the check

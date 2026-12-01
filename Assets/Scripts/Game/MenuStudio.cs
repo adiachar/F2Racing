@@ -55,7 +55,7 @@ public sealed class MenuStudio
     const int DefaultPose = 5;
     int pose = DefaultPose; float bodyYaw;
     BodyClear clear; bool clipDbg, useClear = true; float clipLogT;
-    float hangDrop = 0.97f, hangOut = 0f, hangFwd = 0.07f, chestLean = 2f; // (chest: deg forward over the upright stance) // pose 4: the palm (arm length x hangDrop) below the shoulder, out / forward (m)
+    float hangDrop = 0.97f, hangOut = 0f, hangFwd = 0.04f, chestLean = 2f; // (chest: deg forward over the upright stance) // pose 4: the palm (arm length x hangDrop) below the shoulder, out / forward (m)
 
     public bool Alive => root != null;
 
@@ -164,7 +164,7 @@ public sealed class MenuStudio
         rig.tr.localRotation = Quaternion.Euler(0f, 180f + bodyYaw, 0f);
         clear = rigSmr != null && rigSmr.sharedMesh != null && rigSmr.sharedMesh.isReadable ? new BodyClear(rig, rigSmr.sharedMesh) : null;
         clipDbg = DebugShots.GetInt(q, "clipdbg", 0) == 1; clipLogT = 0f; useClear = DebugShots.GetInt(q, "clear", 1) == 1;
-        hangDrop = DebugShots.GetF(q, "hdrop", 0.97f); hangOut = DebugShots.GetF(q, "hout", 0.0f); hangFwd = DebugShots.GetF(q, "hfwd", 0.07f);
+        hangDrop = DebugShots.GetF(q, "hdrop", 0.97f); hangOut = DebugShots.GetF(q, "hout", 0.0f); hangFwd = DebugShots.GetF(q, "hfwd", 0.04f);
         chestLean = DebugShots.GetF(q, "chest", 2f);
         zoom = Mathf.Clamp(DebugShots.GetF(q, "zoom", 1f), 1f, 6f); zoomY = DebugShots.GetF(q, "zoomy", 0.8f);
         rigBlock = new MaterialPropertyBlock();
@@ -444,6 +444,14 @@ public sealed class MenuStudio
     {
         if (helmet == null) return;
         Vector3 c = rig.Palm(left) - up * GripUp - fwd * GripFwd;
+        // the arm may not have reached the cleared point exactly: clear it again and put the hand back on it
+        for (int i = 0; i < 2 && clear != null && useClear; i++)
+        {
+            Vector3 c2 = clear.ClearProp(c, HelmetR);
+            if ((c2 - c).sqrMagnitude < 1e-6f) break;
+            rig.Arm(left, c2 + up * GripUp + fwd * GripFwd, 1f, -fwd + side * 0.4f);
+            c = rig.Palm(left) - up * GripUp - fwd * GripFwd;
+        }
         Vector3 hUp = (-up + side * 0.25f).normalized, hFwd = (fwd - hUp * Vector3.Dot(fwd, hUp)).normalized;
         Quaternion rot = Quaternion.LookRotation(hFwd, hUp) * helmetFrameInv;
         helmet.SetPositionAndRotation(c - rot * helmetCentre, rot);

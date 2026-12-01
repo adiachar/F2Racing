@@ -618,6 +618,13 @@ public partial class GameManager
         {
             var tr = rig.tr; Vector3 fwd = tr.forward, up = tr.up, side = left ? -tr.right : tr.right;
             Vector3 c = rig.Palm(left) - up * GripUp - fwd * GripFwd;
+            for (int i = 0; i < 2 && clear != null; i++) // (the arm may fall short of the cleared point: clear again, hand back on it)
+            {
+                Vector3 c2 = clear.ClearProp(c, HelmR);
+                if ((c2 - c).sqrMagnitude < 1e-6f) break;
+                rig.Arm(left, c2 + up * GripUp + fwd * GripFwd, 1f, -fwd + side * 0.4f);
+                c = rig.Palm(left) - up * GripUp - fwd * GripFwd;
+            }
             Vector3 hUp = (-up + side * 0.25f).normalized, hFwd = (fwd - hUp * Vector3.Dot(fwd, hUp)).normalized;
             Quaternion rot = Quaternion.LookRotation(hFwd, hUp) * helmFrameInv;
             helm.SetPositionAndRotation(c - rot * helmCentre, rot);
