@@ -221,7 +221,11 @@ public sealed class BodyClear
                 for (int h = 0; h < hits.Length; h++)
                 {
                     if (s == 0 && hits[h] == PHead) continue;
-                    float g = Gap(hits[h], c, r, out Vector3 o) - Margin; o = NoBack(o, c);
+                    float g = Gap(hits[h], c, r, out Vector3 o) - Margin;
+                    // off the torso and the legs straight out to his side (a hanging arm moves out, never forwards or back);
+                    // off the other arm / the head along the way out
+                    if (hits[h] <= PTorso || hits[h] >= PThL) { float a = Vector3.Dot(o, tAcross); o = Vector3.Dot(c - rig.Pelvis, tAcross) >= 0f ? tAcross : -tAcross; g /= Mathf.Max(0.35f, Mathf.Abs(a)); }
+                    else o = NoBack(o, c);
                     if (g < 0f) { any = true; if (left) LastHitL = hits[h] * 10 + s; else LastHitR = hits[h] * 10 + s; if (s == 0) elbowPush -= o * g; else push -= o * g * (s < 4 ? 0.5f + t * 0.5f : 1f); }
                 }
                 if (prop && propLeft != left) // the helmet in the other hand
