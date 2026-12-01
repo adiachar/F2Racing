@@ -1088,6 +1088,7 @@ public partial class GameManager : MonoBehaviour
         CockpitBits(camMode == 2); tvWasOn = false;
         cam.nearClipPlane = camMode == 2 ? CockpitNear() : camMode == 3 ? HaloNear : ChaseNear;
         LookBackCamera(tr); // LOOK BACK held: the rear view instead (GameManagerLookBack.cs)
+        ShotCamera(tr);     // screenshot harness only: fly= / overview= still cameras (ShotCine.cs)
     }
     // Near clip plane. The depth buffer's precision far away goes with near / distance^2, so a tiny near plane makes
     // distant road, kerbs, lines and verges z-fight (shimmer and swap as the car moves). Each view uses the largest
