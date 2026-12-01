@@ -20,6 +20,11 @@ from retarget import Src, skin_repose, weights22, MIX
 import build as B
 
 SRC = 'Art/People3/driver_new'
+# ANNY: the player's driver from Adi's Anny build (Art/People3/driver_anny/driver_anny.glb, Tools/People2/anny/anny_glb.py):
+# a cloth-simulated suit with its own colours and sponsor stickers already painted, boots and gloves; the helmet stays
+# helmet_base.glb (moved onto the Anny head). False = the driver_new body as before.
+ANNY = True
+ANNY_GLB = 'Art/People3/driver_anny/driver_anny.glb'
 HEAD, SPINE3 = 5, 3
 NECK_Y = 1.55            # Body_Suited faces below this keep (neck); above is the face / skull inside the helmet
 HELMET_LODS = [None, 900, 400, 150]
@@ -217,8 +222,13 @@ def build(repo, A, Q, rect):
     # new kinds -> palette regions
     B.KIND_REG.update({'dneck': B.RNeck, 'dtrim': B.RBelt, 'dglove': B.RGlove, 'dboot': B.RBoot, 'dframe': B.RHelmetTop})
     B.ACC_REG['dsuit'] = B.RStripe; B.ACC_REG['dhelmet'] = B.RHelmetTop; B.ACC_REG['dframe'] = B.RHelmetTop
-    M = Model(f'{repo}/{SRC}/driver_suited_m.glb'); src = Src(M, 1.0); src.repose(Q)
+    M = Model(f'{repo}/{ANNY_GLB}' if ANNY else f'{repo}/{SRC}/driver_suited_m.glb'); src = Src(M, 1.0); src.repose(Q)
     Mh = Model(f'{repo}/{SRC}/helmet_base.glb')
+    hshift = np.zeros(3)
+    if ANNY:  # the helmet was modelled round driver_new's head: move it onto this head (rest pose, Unity space)
+        M0 = Model(f'{repo}/{SRC}/driver_suited_m.glb'); s0 = Src(M0, 1.0)
+        hshift = src.P[src.idx['Head']] - s0.P[s0.idx['Head']] + np.array([0.0, -0.015, 0.0])  # (sits 1.5 cm lower: the Anny neck is longer)
+        print('  anny head shift', np.round(hshift, 3))
     byname = {}
     for d in M.prims: byname.setdefault(d['name'], d)
     # ---- parts per LOD
@@ -230,7 +240,7 @@ def build(repo, A, Q, rect):
     for k in range(4):
         p = Part(lod('Body_Suited', k), src)
         c = p.P[p.I].mean(1)
-        neck.append(p.select(c[:, 1] < NECK_Y))
+        neck.append(p if ANNY else p.select(c[:, 1] < NECK_Y))
     hp = {}
     for d in Mh.prims:
         key = d['name'] + ':' + d['mat']
@@ -244,7 +254,7 @@ def build(repo, A, Q, rect):
     tether = Part(hp['HANS:HANS_Tether'], src, SPINE3)
     # the helmet reads small over the narrow shoulders: 8% bigger about its centre (the model's own proportions otherwise)
     hc = np.array([0.0, 1.62, 0.04])
-    for hpart in (shell, frame, visor, trim, seal): hpart.P = hc + (hpart.P - hc) * HELMET_SCALE
+    for hpart in (shell, frame, visor, trim, seal): hpart.P = hc + (hpart.P - hc) * HELMET_SCALE + hshift
     # ---- atlas tiles (atlas = 2048 x 1024: the suit 1024^2 at rect, gloves / boots / shell / solid tiles to its right)
     x, y, w, h = rect
     A.place('suit', suit[0].img, (x, y, 1024, 1024))
@@ -258,12 +268,12 @@ def build(repo, A, Q, rect):
     def tile_uv(key, n): rx, ry, rw, rh = A.tiles[key][:4]; return np.tile([(rx + rw / 2) / A.w, (ry + rh / 2) / A.h], (n, 1))
     # ---- seams / quilting: cavity from the normal map + the ORM occlusion, multiplied into the colour (no shader cost)
     for key, nm in (('suit', 'Suit'), ('gloves', 'Gloves'), ('boots', 'Boots')):
-        bake_relief(A, key, M, byname[f'{nm}_LOD0'])
+        if not ANNY: bake_relief(A, key, M, byname[f'{nm}_LOD0'])
     # ---- tint / accent masks from the textures and from the surface itself (stripes by position / normal)
     for key, part, thr, reg in (('suit', suit[0], 0.45, None), ('gloves', gloves[0], 0.55, None), ('boots', boots[0], 0.45, None)):
         tx, ty, tw, th, *_ = A.tiles[key]
         lum = lum_of(part.img.convert('RGB').resize((tw, th), Image.LANCZOS))
-        A.tint[ty:ty + th, tx:tx + tw] = smooth(lum, thr, thr + 0.2)
+        A.tint[ty:ty + th, tx:tx + tw] = 0.0 if ANNY else smooth(lum, thr, thr + 0.2)
     tx, ty, tw, th, *_ = A.tiles['shell']; A.tint[ty:ty + th, tx:tx + tw] = 1.0
     for k in ('frame', 'neck', 'dark'):
         rx, ry, rw, rh, *_ = A.tiles[k]; A.tint[ry:ry + rh, rx:rx + rw] = 1.0
@@ -281,7 +291,7 @@ def build(repo, A, Q, rect):
     acc = np.maximum(side, sleeve) * cov
     sx, sy, sw, sh, *_ = A.tiles['suit']
     acc = grow(acc.astype(np.float32), cov, 5)
-    A.acc = np.maximum(A.acc, acc * (A.tint > 0.5))
+    if not ANNY: A.acc = np.maximum(A.acc, acc * (A.tint > 0.5))
     # accent on the shell: centre stripe over the top + the chin
     uvh = A.map('shell', shell.uv)[shell.I]
     vh, covh = raster_attr(A, uvh, np.concatenate([shell.P[shell.I], shell.N[shell.I]], axis=2))
@@ -292,7 +302,7 @@ def build(repo, A, Q, rect):
     tx, ty, tw, th, *_ = A.tiles['shell']
     m = np.zeros((A.h, A.w), np.float32); m[ty:ty + th, tx:tx + tw] = accs[ty:ty + th, tx:tx + tw]
     A.acc = np.maximum(A.acc, m)
-    paint_decals(A, suit[0])
+    if not ANNY: paint_decals(A, suit[0])
     # ---- helmet group as faces with atlas uvs
     def hgroup():
         rows = []

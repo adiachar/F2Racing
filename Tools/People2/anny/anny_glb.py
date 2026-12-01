@@ -1,0 +1,186 @@
+# anny_glb.py — Adi's Anny-based race driver (the "coded human": Anny body, CC0 MakeHuman data via NAVER LABS' Anny;
+# a cloth-simulated suit, separate neckband / zip placket / cuffs, boots and gloves) -> a Mixamo-named, skinned,
+# A-pose glTF with Suit / Boots / Gloves / Body_Suited _LOD0..3, the same layout as Art/People3/driver_new, so
+# driver_new.py builds the game's "Driver" from it.  Blender 4.0+, numpy:
+#   blender -b -P anny_glb.py -- <in_dir> <out.glb>
+# in_dir: anny_adi.npz (body: v, f, h, t, wi, ww, names), suit_uv.obj, suit_albedo_game.png, patch_uv.npy, pieces.obj,
+#         boots_col.ply, gloves_col.ply (vertex colours)
+# Source frame: z up, front -y, metres, feet at z = -0.845 -> shifted so the feet stand on z = 0 (glTF: y up).
+import bpy, bmesh, sys, os
+import numpy as np
+from mathutils import Vector, kdtree
+
+a = sys.argv[sys.argv.index('--') + 1:]; IN, OUT = a[0], a[1]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+D = np.load(f'{IN}/anny_adi.npz', allow_pickle=True)
+names = [str(n) for n in D['names']]; par = D['par']; H = D['h']; T = D['t']
+BV = D['v']; WI = D['wi']; WW = D['ww']
+DZ = -float(BV[:, 2].min())
+MIXN = {'pelvis': 'Hips', 'spine_01': 'Spine', 'spine_02': 'Spine1', 'spine_03': 'Spine2', 'neck_01': 'Neck', 'head': 'Head'}
+for s, S in (('l', 'Left'), ('r', 'Right')):
+    MIXN.update({f'clavicle_{s}': f'{S}Shoulder', f'upperarm_{s}': f'{S}Arm', f'lowerarm_{s}': f'{S}ForeArm', f'hand_{s}': f'{S}Hand',
+                 f'thigh_{s}': f'{S}UpLeg', f'calf_{s}': f'{S}Leg', f'foot_{s}': f'{S}Foot', f'ball_{s}': f'{S}ToeBase'})
+    for fg, F in (('index', 'Index'), ('middle', 'Middle'), ('ring', 'Ring'), ('pinky', 'Pinky'), ('thumb', 'Thumb')):
+        for k in (1, 2, 3): MIXN[f'{fg}_0{k}_{s}'] = f'{S}Hand{F}{k}'
+def bname(i):
+    n = names[i]; return MIXN.get(n, 'Hips' if n == 'Root' else n)
+sh = Vector((0, 0, DZ))
+
+# ---- armature (Root dropped: its weights go to Hips)
+ad = bpy.data.armatures.new('Armature'); arm = bpy.data.objects.new('Armature', ad); bpy.context.collection.objects.link(arm)
+bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')
+eb = {}
+for i, n in enumerate(names):
+    if n == 'Root': continue
+    b = ad.edit_bones.new(bname(i)); b.head = Vector(H[i]) + sh; b.tail = Vector(T[i]) + sh
+    if (b.tail - b.head).length < 1e-4: b.tail = b.head + Vector((0, 0, 0.02))
+    eb[i] = b
+for i, b in eb.items():
+    p = par[i]
+    if p in eb: b.parent = eb[p]
+bpy.ops.object.mode_set(mode='OBJECT')
+
+# ---- skin weights: from the body by its 4 nearest vertices (inverse distance)
+kd = kdtree.KDTree(len(BV))
+for i, p in enumerate(BV): kd.insert(Vector(p) + sh, i)
+kd.balance()
+def dense(idx):
+    w = np.zeros(len(names))
+    np.add.at(w, WI[idx], WW[idx]); return w
+BW = np.zeros((len(BV), len(names)))
+for k in range(WI.shape[1]): np.add.at(BW, (np.arange(len(BV)), WI[:, k]), WW[:, k])
+def skin(obj, only=None):
+    """vertex groups from the body; only = set of bone indices allowed (else all)"""
+    me = obj.data; W = np.zeros((len(me.vertices), len(names)))
+    for v in me.vertices:
+        hits = kd.find_n(v.co, 4); ws = 0
+        for co, j, d in hits:
+            w = 1.0 / (d + 1e-3); W[v.index] += w * BW[j]; ws += w
+        W[v.index] /= ws
+    if only is not None:
+        m = np.zeros(len(names)); m[list(only)] = 1; W *= m; W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
+    # max 4 influences, renormalised
+    for vi in range(len(W)):
+        r = W[vi]; keep = np.argsort(r)[-4:]; z = np.zeros_like(r); z[keep] = r[keep]; W[vi] = z / max(z.sum(), 1e-9)
+    groups = {}
+    for j in range(len(names)):
+        col = W[:, j]
+        if col.max() < 1e-4: continue
+        g = obj.vertex_groups.get(bname(j)) or obj.vertex_groups.new(name=bname(j))
+        for vi in np.nonzero(col > 1e-4)[0]: g.add([int(vi)], float(col[vi]), 'ADD')
+    mod = obj.modifiers.new('arm', 'ARMATURE'); mod.object = arm; obj.parent = arm
+
+def imp_obj(p):
+    bpy.ops.wm.obj_import(filepath=p, forward_axis='Y', up_axis='Z'); o = bpy.context.selected_objects[0]
+    o.location = (0, 0, 0); return o
+def shift(o):
+    for v in o.data.vertices: v.co += sh
+
+def image_mat(name, img):
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; p = nt.nodes['Principled BSDF']
+    t = nt.nodes.new('ShaderNodeTexImage'); t.image = img; nt.links.new(t.outputs['Color'], p.inputs['Base Color'])
+    p.inputs['Roughness'].default_value = 0.75; return m
+
+# ---- suit + pieces (pieces get the uv of a solid patch: black trim / dark red placket)
+suit = imp_obj(f'{IN}/suit_uv.obj'); suit.name = 'Suit'
+pu = np.load(f'{IN}/patch_uv.npy')
+pieces = imp_obj(f'{IN}/pieces.obj')
+pcs = [o for o in bpy.context.selected_objects]
+for o in pcs:
+    if not o.data.uv_layers: o.data.uv_layers.new(name='UVMap')
+    uvp = pu[1] if 'placket' in o.name else pu[0]
+    for l in o.data.uv_layers[0].data: l.uv = (float(uvp[0]), float(uvp[1]))
+bpy.ops.object.select_all(action='DESELECT')
+for o in pcs: o.select_set(True)
+suit.select_set(True); bpy.context.view_layer.objects.active = suit; bpy.ops.object.join()
+shift(suit)
+img = bpy.data.images.load(f'{IN}/suit_albedo_game.png'); img.pack()
+suit.data.materials.clear(); suit.data.materials.append(image_mat('Suit', img))
+
+# ---- boots / gloves: vertex colours baked into their own texture (smart uv)
+def gear(fn, name, res):
+    bpy.ops.wm.ply_import(filepath=fn); o = bpy.context.selected_objects[0]; o.name = name; shift(o)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.006); bpy.ops.object.mode_set(mode='OBJECT')
+    # the vertex colours rasterised into the uv layout (numpy; Cycles' EMIT bake gives black in a headless 4.0 build)
+    me = o.data; me.calc_loop_triangles()
+    ca = me.color_attributes[0]; col = np.zeros(len(me.vertices) * 4, np.float32); ca.data.foreach_get('color', col); col = col.reshape(-1, 4)
+    lt = np.zeros(len(me.loop_triangles) * 3, np.int32); me.loop_triangles.foreach_get('loops', lt); lt = lt.reshape(-1, 3)
+    lv = np.zeros(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', lv)
+    uv = np.zeros(len(me.loops) * 2, np.float32); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
+    out = np.zeros((res, res, 3), np.float32); cov = np.zeros((res, res), bool)
+    for tri in lt:
+        t = uv[tri] * res; c = col[lv[tri], :3]
+        x0, y0 = np.maximum(np.floor(t.min(0)).astype(int), 0); x1, y1 = np.minimum(np.ceil(t.max(0)).astype(int), res - 1)
+        if x1 < x0 or y1 < y0: continue
+        X, Y = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        (ax, ay), (bx, by), (cx, cy) = t
+        den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        if abs(den) < 1e-12: continue
+        w0 = ((by - cy) * (X - cx) + (cx - bx) * (Y - cy)) / den; w1 = ((cy - ay) * (X - cx) + (ax - cx) * (Y - cy)) / den; w2 = 1 - w0 - w1
+        m = (w0 >= -0.05) & (w1 >= -0.05) & (w2 >= -0.05)
+        if not m.any(): continue
+        # nearest corner colour (keeps the region edges sharp) blended lightly
+        W = np.stack([w0[m], w1[m], w2[m]], 1); k = W.argmax(1)
+        out[(Y[m] - 0.5).astype(int), (X[m] - 0.5).astype(int)] = c[k]; cov[(Y[m] - 0.5).astype(int), (X[m] - 0.5).astype(int)] = True
+    for _ in range(8):  # grow the islands into the gutters (mips / bilinear)
+        nb = np.zeros_like(out); nc = np.zeros(cov.shape, np.float32)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            sc_ = np.roll(cov, (dy, dx), (0, 1)); so = np.roll(out, (dy, dx), (0, 1)); nb += so * sc_[..., None]; nc += sc_
+        add = (~cov) & (nc > 0); out[add] = nb[add] / nc[add][:, None]; cov |= add
+    im = bpy.data.images.new(name + '_albedo', res, res); im.colorspace_settings.name = 'sRGB'
+    # (vertex colours are linear; the image is sRGB: encode)
+    srgb = np.where(out <= 0.0031308, out * 12.92, 1.055 * np.power(np.clip(out, 0, 1), 1 / 2.4) - 0.055)
+    px = np.concatenate([srgb, np.ones((res, res, 1), np.float32)], 2)
+    im.pixels.foreach_set(px.reshape(-1)); im.update()
+    fnp = f'/tmp/{name}_albedo.png'; im.filepath_raw = fnp; im.file_format = 'PNG'; im.save(); im.pack()
+    # final material: the baked image as base colour
+    o.data.materials.clear(); o.data.materials.append(image_mat(name, im))
+    o.data.color_attributes.remove(o.data.color_attributes[0])
+    return o
+boots = gear(f'{IN}/boots_col.ply', 'Boots', 1024)
+gloves = gear(f'{IN}/gloves_col.ply', 'Gloves', 1024)
+
+# ---- neck (balaclava under the helmet): body faces round the neck
+bm = bmesh.new()
+vs = [bm.verts.new(Vector(p) + sh) for p in BV]
+F = D['f']
+for f in F:
+    z = BV[f][:, 2]
+    if z.min() > 0.50 and z.max() < 0.66 and np.abs(BV[f][:, 0]).max() < 0.13:
+        try: bm.faces.new([vs[i] for i in f if i >= 0])
+        except ValueError: pass
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+nm = bpy.data.meshes.new('Body_Suited'); bm.to_mesh(nm); bm.free()
+neck = bpy.data.objects.new('Body_Suited', nm); bpy.context.collection.objects.link(neck)
+neck.data.materials.append(image_mat('Neck', img))
+
+# ---- skin (hands' gloves: arm + hand + finger bones; boots: leg + foot bones)
+legset = {i for i, n in enumerate(names) if n.startswith(('calf', 'foot', 'ball'))}
+handset = {i for i, n in enumerate(names) if n.startswith(('lowerarm', 'hand', 'index', 'middle', 'ring', 'pinky', 'thumb'))}
+for o, only in ((suit, None), (boots, legset), (gloves, handset), (neck, None)):
+    skin(o, only); print('skinned', o.name, len(o.data.vertices), flush=True)
+
+# ---- LODs (collapse decimation keeps uvs and weights): triangle targets per part
+TGT = {'Suit': [8000, 2300, 900, 320], 'Boots': [900, 300, 120, 50], 'Gloves': [1400, 400, 140, 60], 'Body_Suited': [300, 120, 60, 24]}
+for o in (suit, boots, gloves, neck):
+    bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.object.mode_set(mode='OBJECT')
+    base = o.name; nt0 = len(o.data.polygons)
+    for k, tgt in enumerate(TGT[base]):
+        c = o.copy(); c.data = o.data.copy(); bpy.context.collection.objects.link(c)
+        if tgt < nt0:
+            d = c.modifiers.new('dec', 'DECIMATE'); d.ratio = tgt / nt0; d.use_collapse_triangulate = True
+            bpy.context.view_layer.objects.active = c; c.modifiers.move(len(c.modifiers) - 1, 0)
+            bpy.ops.object.modifier_apply(modifier='dec')
+        c.name = f'{base}_LOD{k}'; c.data.name = f'{base}_LOD{k}'
+        print(c.name, len(c.data.polygons), flush=True)
+    bpy.data.objects.remove(o)
+for o in bpy.data.objects:
+    if o.type == 'MESH':
+        for p in o.data.polygons: p.use_smooth = True
+bpy.ops.object.select_all(action='SELECT')
+bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_skins=True, export_animations=False,
+                          export_yup=True, export_image_format='AUTO')
+print('wrote', OUT)

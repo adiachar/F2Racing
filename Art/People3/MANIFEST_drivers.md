@@ -75,3 +75,4 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+| driver_anny/driver_anny.glb | Race driver for the game (Adi's design): Anny parametric body (gender 0, age 0.47, muscle 1, weight 0.74), cloth-simulated race suit (red / white / black panels, quilted stitching, made-up sponsor stickers), separate neckband, zip placket and cuffs, race boots and gloves. Mixamo-named rig (52 bones), max 4 weights, A-pose, 4 LODs | body 1.68 m | 10,600 (LOD0, without helmet) | CC0 (body data: MakeHuman via Anny; Anny code Apache-2.0, not shipped) | https://github.com/naver/anny | NAVER LABS / MakeHuman team (body), Claude (suit, gear, rig) |
