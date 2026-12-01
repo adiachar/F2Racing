@@ -112,11 +112,27 @@ public partial class GameManager : MonoBehaviour
             wallAt = Traffic.WallOffset(track);
             BuildLine();
             BuildMiniMap();
+            FreeWorldMeshCopies(world);
             if (skids != null) skids.Clear();
             builtFor = circuit;
             bestLap = lastLap = null; lapNo = 1;
         }
         if (lineGo != null) lineGo.SetActive(showLine && !playground);
+    }
+
+    // Load time, once per world: the world's meshes are finished (bake, road shadow, sector tiles and static batching
+    // all read them before this), so drop their CPU copies (~18-21 MB of RAM on Medium Monza / Monaco; the GPU copy
+    // stays). Meshes on colliders are kept readable (PhysX may cook them again).
+    static void FreeWorldMeshCopies(GameObject root)
+    {
+        if (root == null) return;
+        var done = new HashSet<Mesh>();
+        foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+        {
+            var m = mf.sharedMesh;
+            if (m == null || !m.isReadable || done.Contains(m) || mf.GetComponent<Collider>() != null) continue;
+            done.Add(m); m.UploadMeshData(true);
+        }
     }
 
     // Track geometry for the HUD's maps (Radar.cs: the radar's road edges and the full-circuit map): the centre line
