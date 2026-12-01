@@ -215,6 +215,111 @@ class DecalPart:
     def __init__(self, P, N, KW, I): self.P, self.N, self.KW, self.I = P, N, KW, I
 
 
+class SuitCut:
+    """the suit LOD 0 cut along each sticker's rectangle, so the patch is an exact copy of the suit faces under it.
+    (A patch clipped on its own gets new corners with blended skin weights; linear blend skinning moves those off the
+    suit's flat triangles in a pose, so a logo warps or sinks into the cloth. Cutting the suit too puts the very same
+    corners, weights and all, in both, and they move together.) Neighbour faces sharing a cut edge get the cut corners
+    too (no T-junction, no crack)."""
+    def __init__(self, d, p):
+        self.R = [r for r in d['P']]; self.RN = [r for r in d['N']]; self.P = [r for r in p.P]; self.N = [r for r in p.N]
+        self.KW = [r for r in p.KW]; self.uv = [r for r in p.uv]; self.I = np.asarray(p.I).copy()
+        self.tag = -np.ones(len(self.I), np.int64)   # (-1: the suit; i: sticker i's patch)
+
+    def anny(self, i):
+        r = self.R[i]; return np.array([-r[0], -r[2], r[1]]) / SC - np.array([0, 0, DZ])
+
+    def lerp(self, a, b, t):
+        self.R.append(self.R[a] * (1 - t) + self.R[b] * t); n = self.RN[a] * (1 - t) + self.RN[b] * t; self.RN.append(n / (np.linalg.norm(n) + 1e-9))
+        self.P.append(self.P[a] * (1 - t) + self.P[b] * t); n = self.N[a] * (1 - t) + self.N[b] * t; self.N.append(n / (np.linalg.norm(n) + 1e-9))
+        w = self.KW[a] * (1 - t) + self.KW[b] * t; self.KW.append(w / max(w.sum(), 1e-9)); self.uv.append(self.uv[a] * (1 - t) + self.uv[b] * t)
+        return len(self.R) - 1
+
+    def centre(self, poly):
+        k = len(poly); i0 = poly[0]; c = i0
+        # (mean of the corners: built as a chain of lerps)
+        acc = None
+        for j, v in enumerate(poly):
+            acc = v if acc is None else self.lerp(acc, v, 1.0 / (j + 1))
+        return acc
+
+    def fan(self, poly):
+        if len(poly) == 3: return [list(poly)]
+        c = self.centre(poly); return [[c, poly[j], poly[(j + 1) % len(poly)]] for j in range(len(poly))]
+
+    def cut(self, sid, c, ax, e1, e2, w, h, box, depth, cutn):
+        """cut along the box; returns the faces (index triples) inside it and every corner's u, v"""
+        n0 = len(self.R); I = self.I
+        Pa = np.array([self.anny(i) for i in range(n0)]); r = Pa - c
+        u = (r @ e1) / w + 0.5; v = (r @ e2) / h + 0.5; dd = r @ ax
+        Na = np.array([[-q[0], -q[2], q[1]] for q in self.RN])
+        fu, fv = u[I], v[I]; fn = Na[I].mean(1); fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-9
+        m = (fu.max(1) > box[0]) & (fu.min(1) < box[1]) & (fv.max(1) > box[2]) & (fv.min(1) < box[3]) & (np.abs(dd[I]).min(1) < depth) & (fn @ ax > cutn)
+        U = list(u); Vv = list(v)
+        wk = {}   # position -> one id (uv seams split the vertices: both sides must get the same cut corners)
+        def W(i):
+            k = tuple(np.round(self.R[i] * 1e5).astype(np.int64)); return wk.setdefault(k, len(wk))
+        cache = {}; splits = {}; made = {}
+        def new_on(x, y, t):
+            i = self.lerp(x, y, t); U.append(U[x] * (1 - t) + U[y] * t); Vv.append(Vv[x] * (1 - t) + Vv[y] * t)
+            wx, wy = W(x), W(y); made[i] = (min(x, y), max(x, y))
+            splits.setdefault((min(wx, wy), max(wx, wy)), []).append((t if wx < wy else 1 - t, i))
+            return i
+        def split_point(x, y, key, t):
+            kk = (min(x, y), max(x, y), key)
+            if kk not in cache: cache[kk] = new_on(x, y, t)
+            return cache[kk]
+        def expand(a, b):
+            """the cut corners lying on the edge a -> b (in order), this side's own vertices"""
+            wa, wb = W(a), W(b); sp = splits.get((min(wa, wb), max(wa, wb)))
+            if not sp: return []
+            out = []; prev = a
+            for t, q in sorted(((tw if wa < wb else 1 - tw), q) for tw, q in sp):
+                if made[q] != (min(a, b), max(a, b)):   # (made on the other side of a uv seam: a corner of our own)
+                    kk = (min(a, b), max(a, b), 'own', W(q))
+                    if kk not in cache:
+                        i = self.lerp(a, b, t); U.append(0.0); Vv.append(0.0); made[i] = made[q]; cache[kk] = i
+                    q = cache[kk]
+                out += expand(prev, q) + [q]; prev = q
+            return out + expand(prev, b)
+        planes = ((0, box[0], True), (0, box[1], False), (1, box[2], True), (1, box[3], False))
+        inside, keep = [], []
+        for fi in range(len(I)):
+            if not m[fi]: keep.append((list(I[fi]), self.tag[fi])); continue
+            poly = list(I[fi])
+            for axis, lim, ge in planes:
+                val = lambda i: (U[i] if axis == 0 else Vv[i]) - lim
+                isin = lambda i: val(i) >= 0 if ge else val(i) <= 0
+                pin, pout = [], []
+                for j in range(len(poly)):
+                    a_, b_ = poly[j], poly[(j + 1) % len(poly)]
+                    ia, ib = isin(a_), isin(b_)
+                    (pin if ia else pout).append(a_)
+                    if ia != ib:
+                        t = val(a_) / (val(a_) - val(b_)); x = split_point(a_, b_, (axis, lim), t); pin.append(x); pout.append(x)
+                if len(pout) >= 3: keep.append((pout, self.tag[fi]))
+                poly = pin
+                if len(poly) < 3: poly = []; break
+            if poly: inside.append(poly)
+        # every face (cut or not) gets the cut corners lying on its edges: no T-junction, no crack
+        def mend(poly):
+            out = []
+            for j in range(len(poly)): out += [poly[j]] + expand(poly[j], poly[(j + 1) % len(poly)])
+            return out
+        newI, tg = [], []
+        for f, t in keep + [(f, sid) for f in inside]:
+            fs = self.fan(mend(f)); newI += fs; tg += [t] * len(fs)
+        self.I = np.array(newI, dtype=np.int64); self.tag = np.array(tg, np.int64)
+
+    def uv_for(self, c, e1, e2, w, h):
+        Pa = np.array([self.anny(i) for i in range(len(self.R))]); r = Pa - c
+        return (r @ e1) / w + 0.5, (r @ e2) / h + 0.5
+
+    def store(self, p):
+        # (the suit without the faces the patches replace)
+        p.P = np.array(self.P); p.N = np.array(self.N); p.KW = np.array(self.KW); p.uv = np.array(self.uv); p.I = self.I[self.tag < 0]
+
+
 def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbose=True):
     """A: atlas (suit tile + its normal layer already placed); suit_raw[k]: the glb prim dict of Suit_LOD{k} (raw rest
     positions, uvs); suit_parts[k]: its Part (game pose); suit_obj: the fitted suit's vertices (.npy, or the OBJ; Anny frame, for the snaps);
@@ -238,7 +343,7 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
             fn = Na[I].mean(1); fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-9
             m = (fu.max(1) > box[0]) & (fu.min(1) < box[1]) & (fv.max(1) > box[2]) & (fv.min(1) < box[3]) & (np.abs(dd[I]).min(1) < depth) & (fn @ ax > cut)
             per[k] = (np.where(m)[0], u, v)
-        sel.append(dict(name=name, ax=ax, w=w, h=h, per=per, box=box, ext=((1 + 2 * MG) * w, (1 + 2 * MG) * h)))
+        sel.append(dict(name=name, c=c, e1=e1, e2=e2, depth=depth, cut=cut, ax=ax, w=w, h=h, per=per, box=box, ext=((1 + 2 * MG) * w, (1 + 2 * MG) * h)))
     # shelf-pack the patches into the page at one texel size (largest that fits)
     px, py, pw, ph = page
     order = sorted(range(len(sel)), key=lambda i: -sel[i]['ext'][1])
@@ -260,6 +365,20 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
     if verbose: print('  decals: %d patches, %.2f mm per texel' % (len(sel), 1000.0 / lo))
     out = {k: [] for k in lods}
     suit_rgb = A.rgb.copy(); nrm = A.nrm
+    cutter = SuitCut(suit_raw[0], suit_parts[0]) if 0 in lods and not os.environ.get('F2_DECAL_NOCUT') else None
+    if cutter is not None:   # (all the cuts first: a later box overlapping an earlier patch cuts it too, no T-junction)
+        for i, s in enumerate(sel): cutter.cut(i, s['c'], s['ax'], s['e1'], s['e2'], s['w'], s['h'], s['box'], s['depth'], s['cut'])
+        cutter.store(suit_parts[0])
+        # each logo moves as one piece: all its corners take the patch's mean weights (4 strongest bones), and so do
+        # the suit's corners on its rim (also the ones the uv seams split off): the coarse suit's own weights bend and
+        # pinch a logo in a pose (a crease down the chest disc, a teardrop near the shoulder)
+        p0 = suit_parts[0]; KW0 = p0.KW.astype(np.float64).copy()
+        _, wid = np.unique(np.round(p0.P * 1e5).astype(np.int64), axis=0, return_inverse=True); wid = wid.ravel()
+        for i in range(len(sel)):
+            vi = np.unique(cutter.I[cutter.tag == i].ravel())
+            if not len(vi): continue
+            wm = KW0[vi].mean(0); top = np.argsort(-wm)[:4]; wq = np.zeros_like(wm); wq[top] = wm[top]; wq /= wq.sum()
+            p0.KW[np.isin(wid, wid[vi])] = wq
     for i, s in enumerate(sel):
         rx, ry, rw, rh = pos[i]; rx += px; ry += py
         u0, u1, v0, v1 = s['box']
@@ -268,35 +387,44 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
         # the patch per LOD: the suit's faces clipped to the box (attributes: u, v, game P, N, weights, suit uv)
         clipped = {}
         for k in sorted(s['per']):
-            fi, u, v = s['per'][k]
-            if not len(fi): continue
-            p = suit_parts[k]; I = suit_raw[k]['I'][fi]; suv = A.map('suit', suit_raw[k]['uv'])
+            if k == 0 and cutter is not None:   # (LOD 0: the suit itself is cut along the box too, the patch is a copy of its faces in it)
+                Iin = cutter.I[cutter.tag == i]
+                if not len(Iin): continue
+                u, v = cutter.uv_for(s['c'], s['e1'], s['e2'], s['w'], s['h']); p = suit_parts[0]; suv = A.map('suit', p.uv)
+            else:
+                fi, u, v = s['per'][k]
+                if not len(fi): continue
+                p = suit_parts[k]; Iin = suit_raw[k]['I'][fi]; suv = A.map('suit', suit_raw[k]['uv'])
             # (lifted along the patch's mean normal: one direction for the whole patch, so the patch has no
             #  cracks where the suit's uv islands split its vertices with different normals)
-            axg = p.N[I.ravel()].mean(0); axg /= np.linalg.norm(axg) + 1e-9
-            # skin weights: the game keeps 4 bones a vertex (build.quant_weights); clipped corners blending the weights
-            # of different vertices would pick other 4 than the suit under them and drift off it in a pose (logos torn
-            # or buried). So: each corner keeps the suit's own 4-bone weights exactly (the patch moves with the cloth
-            # under it; only the clipped edge corners, in the patch margin, blend)
-            KW = p.KW.astype(np.float64); top = np.argsort(-KW, axis=1)[:, :4]
-            We = np.zeros_like(KW); np.put_along_axis(We, top, np.take_along_axis(KW, top, 1), 1)
-            We /= np.maximum(We.sum(1, keepdims=True), 1e-9)
-            Wp = We
+            axg = p.N[Iin.ravel()].mean(0); axg /= np.linalg.norm(axg) + 1e-9
+            # skin weights: the suit's own, corner for corner (the same corners: they move together in any pose)
+            Wp = p.KW.astype(np.float64)
             # normals: the suit splits them along its centre seam (a ridge: one side's vertices lean 20-45 degrees
             # sideways), which lit a thin line down a logo across it. A print is stiff: corners within 4 cm average one
             # normal, pulled half way to the patch's mean
-            Np = p.N.astype(np.float64).copy(); vi = np.unique(I.ravel())
+            Np = p.N.astype(np.float64).copy(); vi = np.unique(Iin.ravel())
             from scipy.spatial import cKDTree
             nb = cKDTree(p.P[vi]).query_ball_point(p.P[vi], 0.04)   # (LOD0 corners are 2-7 cm apart)
             acc = np.array([Np[vi[j]].sum(0) for j in nb])
             Np[vi] = acc / (np.linalg.norm(acc, axis=1, keepdims=True) + 1e-9) + axg[None]
             Np[vi] /= np.linalg.norm(Np[vi], axis=1, keepdims=True) + 1e-9
-            att = np.concatenate([np.c_[u, v], p.P + axg[None] * lift, Np, Wp, suv], axis=1)
-            tris = []
-            for f in I:
-                poly = clip_poly([att[f[0]], att[f[1]], att[f[2]]], s['box'])
-                for j in range(1, len(poly) - 1): tris.append([poly[0], poly[j], poly[j + 1]])
-            if tris: clipped[k] = np.array(tris)   # (F,3,attr)
+            if k == 0 and cutter is not None:
+                # (the patch replaces the suit's faces: no lift, nothing under it to fight in the depth buffer or poke
+                #  through; its rim keeps the suit's own normals so the light runs on across the cut)
+                rim = (np.abs(u - 0.5) > 0.5 + MG - 1e-4) | (np.abs(v - 0.5) > 0.5 + MG - 1e-4)
+                Np[rim] = p.N[rim]; Pp = p.P
+            else:
+                Pp = p.P + axg[None] * lift
+            att = np.concatenate([np.c_[u, v], Pp, Np, Wp, suv], axis=1)
+            if k == 0 and cutter is not None:
+                tris = att[Iin]
+            else:
+                tris = []
+                for f in Iin:
+                    poly = clip_poly([att[f[0]], att[f[1]], att[f[2]]], s['box'])
+                    for j in range(1, len(poly) - 1): tris.append([poly[0], poly[j], poly[j + 1]])
+            if len(tris): clipped[k] = np.array(tris)   # (F,3,attr)
         base = np.zeros((rh, rw, 3), np.float32); cav = np.ones((rh, rw), np.float32); got = np.zeros((rh, rw), bool)
         nxy = np.full((rh, rw, 2), 0.5, np.float32)
         # the suit's folds carry on through the patch: its detail normals turned from the suit's uv frame into the
