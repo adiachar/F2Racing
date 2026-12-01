@@ -17,10 +17,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from posmap import posmap, bleed
 
 IN, OUT = sys.argv[1], sys.argv[2]; R = int(sys.argv[3]) if len(sys.argv) > 3 else 4096
-RED = np.array([174, 18, 27]) / 255.0; WHITE = np.array([236, 236, 232]) / 255.0; BELT = np.array([168, 17, 26]) / 255.0   # (a deeper red, as the reference)
+RED = np.array([148, 40, 46]) / 255.0; WHITE = np.array([236, 236, 232]) / 255.0; BELT = np.array([142, 37, 43]) / 255.0   # (the reference red as it renders under the menu light: measured)
 W_PANEL, GAP, CORD = 0.025, 0.0045, 0.003        # side panel half width, red gap, piping cord width (m)
 
 POS, NRM, M = posmap(f'{IN}/suit_uv_fit.obj', R)
+# the design is laid on the mesh the game draws close up (the suit LOD 0, suit_lod0.obj when there: written by
+# lod0_obj.py from the glb), not on the fine fitted suit: a line drawn in 3D on the fine surface lands with a kink at
+# every edge of the coarse triangles (the uvs interpolate differently): the zigzag piping round the shoulders
+if os.path.exists(f'{IN}/suit_lod0.obj'):
+    P0, N0, M0 = posmap(f'{IN}/suit_lod0.obj', R)
+    POS[M0] = P0[M0]; NRM[M0] = N0[M0]; M = M | M0
 P = POS[M].astype(np.float64); N = NRM[M].astype(np.float64); n = len(P)
 print('texels', n, flush=True)
 A = np.load(f'{IN}/anny_adi.npz', allow_pickle=True)

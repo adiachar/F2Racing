@@ -12,7 +12,7 @@ from posmap import posmap, bleed
 import decals
 
 IN, OUT = sys.argv[1], sys.argv[2]; R = int(sys.argv[3]) if len(sys.argv) > 3 else 1024
-RED = np.array([174, 18, 27]) / 255.0; DRED = np.array([120, 12, 18]) / 255.0; WHITE = np.array([238, 238, 234]) / 255.0
+RED = np.array([148, 40, 46]) / 255.0; DRED = np.array([120, 12, 18]) / 255.0; WHITE = np.array([238, 238, 234]) / 255.0
 BLACK = np.array([22, 22, 24]) / 255.0; GREY = np.array([70, 70, 74]) / 255.0
 A = np.load(f'{IN}/anny_adi.npz', allow_pickle=True); J = {n: A['h'][i] for i, n in enumerate(A['names'])}
 JT = {n: A['t'][i] for i, n in enumerate(A['names'])}
