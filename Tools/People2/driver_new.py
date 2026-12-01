@@ -12,6 +12,7 @@
 #    shell RHelmet, helmet top stripe + chin + visor frame RHelmetTop (the team colour), visor RVisor, carbon RBelt, neck RNeck.
 #  * the helmet rides on the Head joint. No HANS collar (not worn walking round the garage / on the podium).
 #  * the file's Normal + ORM maps are baked into the atlas colour as cavity / AO shading (the People2 shader has no normal map).
+import os
 import numpy as np
 import cv2
 from PIL import Image
@@ -264,6 +265,8 @@ def build(repo, A, Q, rect):
     # ---- atlas tiles (atlas = 2048 x 1024: the suit 1024^2 at rect, gloves / boots / shell / solid tiles to its right)
     x, y, w, h = rect
     A.place('suit', suit[0].img, (x, y, 1024, 1024))
+    if ANNY and os.path.exists(f'{repo}/Art/People3/driver_anny/suit_nrm.png'):   # (Tools/People2/anny/suit_normal.py)
+        A.place_nrm('suit', f'{repo}/Art/People3/driver_anny/suit_nrm.png')
     A.place('gloves', gloves[0].img, (x + 1024, y, 512, 512))
     A.place('boots', boots[0].img, (x + 1536, y, 512, 512))
     A.place('shell', shell.img, (x + 1024, y + 512, 512, 512))

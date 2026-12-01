@@ -137,3 +137,4 @@ Both accounts read this file before starting work and add a short dated line whe
 - 2026-12-01 (lead/drivers): Driver suit fitted closer to the body (6-7 mm ease, more at crotch/armpits/seat); face: lips on the real mouth line, smaller catchlights.
 - 2026-12-01 (lead/drivers): Driver zip placket lies flat on the chest in black zip tape (was a loose red strap).
 - 2026-12-01 (lead/drivers): Driver: light young stubble (no beard shell, clear of the lips), suit crotch lifted ~5 cm, head 1.2 cm lower (shorter neck; helmet follows).
+- 2026-12-01 (lead/drivers): Driver suit realism: stale pre-fit normals dropped (the lumps), detail normal map (designed folds, seams, topstitch, patches; Tools/People2/anny/suit_normal.py) in Resources/People2/people2_nrm.png (linear: new Assets/Editor/F2PeopleImport.cs, People2 folder *_nrm only) and new People2Hero.shader (per pixel + fabric sheen) on the pack's LOD 0 only. People.cs. Physics untouched.

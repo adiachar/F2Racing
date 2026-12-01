@@ -101,6 +101,9 @@ for o in pcs:
 bpy.ops.object.select_all(action='DESELECT')
 for o in pcs: o.select_set(True)
 suit.select_set(True); bpy.context.view_layer.objects.active = suit; bpy.ops.object.join()
+# the OBJs carry the normals of the suit before the fit moved it: drop them (smooth normals of the fitted surface; the
+# stale ones read in the game as lumps and creases all over the suit)
+if suit.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
 shift(suit)
 img = bpy.data.images.load(f'{IN}/suit_albedo_game.png'); img.pack()
 suit.data.materials.clear(); suit.data.materials.append(image_mat('Suit', img))

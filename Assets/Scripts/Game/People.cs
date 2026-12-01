@@ -96,6 +96,7 @@ public static class People
         public Vector3 headFwd, headUp; // the head's forward / up in its own frame (from the rest pose)
         public Material mat;            // null: the palette material (People.shader); else its pack's textured one
         public Material[] mats1, mats2; // (one material / + the pack's hair-card material for meshes with a second sub-mesh)
+        public Material[] matsH1, matsH2; // LOD 0 of a pack with a detail normal layer: per-pixel People2Hero (else null)
         public bool real, female; public string name = "";
     }
     internal sealed class ClipData { public string name; public float fps, len, stride; public int n; public bool loop; public Quaternion[] q; public Vector3[] p; }
@@ -217,7 +218,7 @@ public static class People
             if (new string(r.ReadChars(4)) != "PPL2") return;
             int ver = r.ReadInt32(); if (r.ReadInt32() != NJ || ver > 2) return;
             var jpg = r.ReadBytes((int)r.ReadUInt32()); var png = r.ReadBytes((int)r.ReadUInt32());
-            Material mat = null, hair = null;
+            Material mat = null, hair = null, hero = null;
             var sh = Resources.Load<Shader>("People/People2");
             if (sh != null && sh.isSupported)
             {
@@ -228,14 +229,25 @@ public static class People
                     mat = new Material(sh) { name = "People2", mainTexture = tex, hideFlags = HideFlags.DontUnloadUnusedAsset };
                     var hs = Resources.Load<Shader>("People/People2Hair");
                     if (hs != null && hs.isSupported) hair = new Material(hs) { name = "People2Hair", mainTexture = tex, hideFlags = HideFlags.DontUnloadUnusedAsset };
+                    // the pack's detail normals (<pack>_nrm.png: the hero driver's suit folds and seams) -> People2Hero
+                    // for the nearest LOD (tangents computed once at load for those meshes)
+                    var nt = Resources.Load<Texture2D>(path + "_nrm"); var hsh = Resources.Load<Shader>("People/People2Hero");
+                    if (nt != null && hsh != null && hsh.isSupported)
+                    {
+                        nt.wrapMode = TextureWrapMode.Clamp;
+                        hero = new Material(hsh) { name = "People2Hero", mainTexture = tex, hideFlags = HideFlags.DontUnloadUnusedAsset };
+                        hero.SetTexture("_NrmTex", nt);
+                    }
                 }
             }
             var mats1 = new Material[] { mat }; var mats2 = hair != null ? new Material[] { mat, hair } : mats1;
+            Material[] hm1 = null, hm2 = null;
+            if (hero != null) { hm1 = new Material[] { hero }; hm2 = hair != null ? new Material[] { hero, hair } : hm1; }
             int nb = r.ReadInt32(); var add = new List<Body>();
             for (int b = 0; b < nb; b++)
             {
                 int ln = r.ReadByte(); string name = new string(r.ReadChars(ln)); int flags = r.ReadByte();
-                var B = new Body { pscale = r.ReadSingle(), real = true, female = (flags & 1) != 0, name = name, mat = mat, mats1 = mats1, mats2 = mats2 };
+                var B = new Body { pscale = r.ReadSingle(), real = true, female = (flags & 1) != 0, name = name, mat = mat, mats1 = mats1, mats2 = mats2, matsH1 = hm1, matsH2 = hm2 };
                 r.ReadSingle(); // (height)
                 for (int j = 0; j < NJ; j++) { B.t[j] = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()); B.q[j] = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle()); }
                 for (int j = 0; j < NJ; j++)
@@ -247,7 +259,7 @@ public static class People
                 HeadAxes(B);
                 int nv = r.ReadInt32(), nl = r.ReadInt32(); B.mesh = new Mesh[nv, nl];
                 for (int v = 0; v < nv; v++)
-                    for (int l = 0; l < nl; l++) B.mesh[v, l] = ReadMesh2(r, B, name + "_" + v + "_" + l, ver);
+                    for (int l = 0; l < nl; l++) B.mesh[v, l] = ReadMesh2(r, B, name + "_" + v + "_" + l, ver, l == 0 && hm1 != null);
                 add.Add(B);
             }
             int nc = r.ReadInt32(); var ca = new List<ClipData>();
@@ -292,7 +304,7 @@ public static class People
     }
 
     // v2: + hair-card triangles (second sub-mesh) and an accent region per vertex (vertex colour G)
-    static Mesh ReadMesh2(System.IO.BinaryReader r, Body B, string name, int ver)
+    static Mesh ReadMesh2(System.IO.BinaryReader r, Body B, string name, int ver, bool tangents)
     {
         int nv = r.ReadInt32(), nt = r.ReadInt32(), nh = ver >= 2 ? r.ReadInt32() : 0;
         var pos = new Vector3[nv]; var nrm = new Vector3[nv]; var uv = new Vector2[nv]; var col = new Color32[nv]; var bw = new BoneWeight[nv]; var tri = new int[nt * 3];
@@ -315,6 +327,7 @@ public static class People
         m.vertices = pos; m.normals = nrm; m.uv = uv; m.colors32 = col; m.boneWeights = bw; m.bindposes = B.bind;
         if (trh == null) m.triangles = tri;
         else { m.subMeshCount = 2; m.SetTriangles(tri, 0, false); m.SetTriangles(trh, 1, false); }
+        if (tangents) m.RecalculateTangents();
         m.bounds = new Bounds(new Vector3(0, 0.95f, 0), new Vector3(2.4f, 2.2f, 2.4f));
         m.UploadMeshData(false);
         return m;
@@ -515,7 +528,12 @@ public static class People
             l = Mathf.Clamp(l, 0, body.mesh.GetLength(1) - 1); if (l == lod) return; lod = l;
             var ms = body.mesh[GearRow(body, gear), l];
             smr.sharedMesh = ms;
-            if (body.mat != null) { var want = ms.subMeshCount > 1 ? body.mats2 : body.mats1; if (want != curMats) { curMats = want; smr.sharedMaterials = want; } }
+            if (body.mat != null)
+            {
+                bool h = l == 0 && body.matsH1 != null;
+                var want = ms.subMeshCount > 1 ? (h ? body.matsH2 : body.mats2) : (h ? body.matsH1 : body.mats1);
+                if (want != curMats) { curMats = want; smr.sharedMaterials = want; }
+            }
             smr.quality = l == 0 ? SkinQuality.Bone4 : SkinQuality.Bone2;
             smr.localBounds = new Bounds(Vector3.zero, new Vector3(3f, 3f, 3f)); // (root bone space: around the pelvis, any posture)
         }
