@@ -224,6 +224,7 @@ class SuitCut:
     def __init__(self, d, p):
         self.R = [r for r in d['P']]; self.RN = [r for r in d['N']]; self.P = [r for r in p.P]; self.N = [r for r in p.N]
         self.KW = [r for r in p.KW]; self.uv = [r for r in p.uv]; self.I = np.asarray(p.I).copy()
+        self.tag = -np.ones(len(self.I), np.int64)   # (-1: the suit; i: sticker i's patch)
 
     def anny(self, i):
         r = self.R[i]; return np.array([-r[0], -r[2], r[1]]) / SC - np.array([0, 0, DZ])
@@ -246,7 +247,7 @@ class SuitCut:
         if len(poly) == 3: return [list(poly)]
         c = self.centre(poly); return [[c, poly[j], poly[(j + 1) % len(poly)]] for j in range(len(poly))]
 
-    def cut(self, c, ax, e1, e2, w, h, box, depth, cutn):
+    def cut(self, sid, c, ax, e1, e2, w, h, box, depth, cutn):
         """cut along the box; returns the faces (index triples) inside it and every corner's u, v"""
         n0 = len(self.R); I = self.I
         Pa = np.array([self.anny(i) for i in range(n0)]); r = Pa - c
@@ -284,7 +285,7 @@ class SuitCut:
         planes = ((0, box[0], True), (0, box[1], False), (1, box[2], True), (1, box[3], False))
         inside, keep = [], []
         for fi in range(len(I)):
-            if not m[fi]: keep.append(list(I[fi])); continue
+            if not m[fi]: keep.append((list(I[fi]), self.tag[fi])); continue
             poly = list(I[fi])
             for axis, lim, ge in planes:
                 val = lambda i: (U[i] if axis == 0 else Vv[i]) - lim
@@ -296,7 +297,7 @@ class SuitCut:
                     (pin if ia else pout).append(a_)
                     if ia != ib:
                         t = val(a_) / (val(a_) - val(b_)); x = split_point(a_, b_, (axis, lim), t); pin.append(x); pout.append(x)
-                if len(pout) >= 3: keep.append(pout)
+                if len(pout) >= 3: keep.append((pout, self.tag[fi]))
                 poly = pin
                 if len(poly) < 3: poly = []; break
             if poly: inside.append(poly)
@@ -305,15 +306,18 @@ class SuitCut:
             out = []
             for j in range(len(poly)): out += [poly[j]] + expand(poly[j], poly[(j + 1) % len(poly)])
             return out
-        newI, ins = [], []
-        for f in keep: newI += self.fan(mend(f))
-        for f in inside: ins += self.fan(mend(f))
-        self.I = np.array(newI + ins, dtype=np.int64)
+        newI, tg = [], []
+        for f, t in keep + [(f, sid) for f in inside]:
+            fs = self.fan(mend(f)); newI += fs; tg += [t] * len(fs)
+        self.I = np.array(newI, dtype=np.int64); self.tag = np.array(tg, np.int64)
+
+    def uv_for(self, c, e1, e2, w, h):
         Pa = np.array([self.anny(i) for i in range(len(self.R))]); r = Pa - c
-        return np.array(ins, dtype=np.int64), (r @ e1) / w + 0.5, (r @ e2) / h + 0.5
+        return (r @ e1) / w + 0.5, (r @ e2) / h + 0.5
 
     def store(self, p):
-        p.P = np.array(self.P); p.N = np.array(self.N); p.KW = np.array(self.KW); p.uv = np.array(self.uv); p.I = self.I
+        # (the suit without the faces the patches replace)
+        p.P = np.array(self.P); p.N = np.array(self.N); p.KW = np.array(self.KW); p.uv = np.array(self.uv); p.I = self.I[self.tag < 0]
 
 
 def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbose=True):
@@ -362,6 +366,9 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
     out = {k: [] for k in lods}
     suit_rgb = A.rgb.copy(); nrm = A.nrm
     cutter = SuitCut(suit_raw[0], suit_parts[0]) if 0 in lods and not os.environ.get('F2_DECAL_NOCUT') else None
+    if cutter is not None:   # (all the cuts first: a later box overlapping an earlier patch cuts it too, no T-junction)
+        for i, s in enumerate(sel): cutter.cut(i, s['c'], s['ax'], s['e1'], s['e2'], s['w'], s['h'], s['box'], s['depth'], s['cut'])
+        cutter.store(suit_parts[0])
     for i, s in enumerate(sel):
         rx, ry, rw, rh = pos[i]; rx += px; ry += py
         u0, u1, v0, v1 = s['box']
@@ -371,9 +378,9 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
         clipped = {}
         for k in sorted(s['per']):
             if k == 0 and cutter is not None:   # (LOD 0: the suit itself is cut along the box too, the patch is a copy of its faces in it)
-                Iin, u, v = cutter.cut(s['c'], s['ax'], s['e1'], s['e2'], s['w'], s['h'], s['box'], s['depth'], s['cut'])
+                Iin = cutter.I[cutter.tag == i]
                 if not len(Iin): continue
-                cutter.store(suit_parts[0]); p = suit_parts[0]; suv = A.map('suit', p.uv)
+                u, v = cutter.uv_for(s['c'], s['e1'], s['e2'], s['w'], s['h']); p = suit_parts[0]; suv = A.map('suit', p.uv)
             else:
                 fi, u, v = s['per'][k]
                 if not len(fi): continue
@@ -392,7 +399,14 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
             acc = np.array([Np[vi[j]].sum(0) for j in nb])
             Np[vi] = acc / (np.linalg.norm(acc, axis=1, keepdims=True) + 1e-9) + axg[None]
             Np[vi] /= np.linalg.norm(Np[vi], axis=1, keepdims=True) + 1e-9
-            att = np.concatenate([np.c_[u, v], p.P + axg[None] * lift, Np, Wp, suv], axis=1)
+            if k == 0 and cutter is not None:
+                # (the patch replaces the suit's faces: no lift, nothing under it to fight in the depth buffer or poke
+                #  through; its rim keeps the suit's own normals so the light runs on across the cut)
+                rim = (np.abs(u - 0.5) > 0.5 + MG - 1e-4) | (np.abs(v - 0.5) > 0.5 + MG - 1e-4)
+                Np[rim] = p.N[rim]; Pp = p.P
+            else:
+                Pp = p.P + axg[None] * lift
+            att = np.concatenate([np.c_[u, v], Pp, Np, Wp, suv], axis=1)
             if k == 0 and cutter is not None:
                 tris = att[Iin]
             else:
