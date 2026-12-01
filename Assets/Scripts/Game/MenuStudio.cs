@@ -46,7 +46,12 @@ public sealed class MenuStudio
     Vector3 camPos, camLook; float camFov; bool camSet;
     float driverYaw, spinVel, dragLastX, dragLastT; bool dragging;
     int gKind = -1, gLast = -1; float gT, gLen, nextG;          // the current gesture (-1 none), its time and length
-    int calfR = -1;                                            // the right calf bone (People has no constant for it)
+    int calfR = -1, footR = -1;                                // the right calf and foot bones (People has no constants for them)
+    // the menu stance (Adi: "need better stance"): 0 the old relaxed idle, 1 arms folded, 2 hands on hips, 3 one hand
+    // on the hip; 1-3 stand like a driver's promo photo: a quarter turn, weight on one leg, the other knee easy and the
+    // foot out, hips and shoulders tilted against each other, chest up, eyes on the camera. (?pose=N in WebGL picks one)
+    const int DefaultPose = 1;
+    int pose = DefaultPose; float bodyYaw;
 
     public bool Alive => root != null;
 
@@ -144,6 +149,12 @@ public sealed class MenuStudio
         if (rigSmr != null) rigSmr.lightProbeUsage = LightProbeUsage.CustomProvided;
         calfR = -1;
         for (int j = 0; j < People.NJ; j++) if (People.Parent[j] == People.JThighR) { calfR = j; break; }
+        footR = -1; if (calfR >= 0) for (int j = 0; j < People.NJ; j++) if (People.Parent[j] == calfR) { footR = j; break; }
+        var q = GameManager.Query();
+        pose = Mathf.Clamp(GameManager.GetInt(q, "pose", DefaultPose), 0, 3);
+        if (calfR < 0 || footR < 0) pose = 0;
+        bodyYaw = pose == 0 ? 0f : GameManager.GetF(q, "byaw", -20f); // a quarter turn: his left shoulder towards the camera
+        rig.tr.localRotation = Quaternion.Euler(0f, 180f + bodyYaw, 0f);
         rigBlock = new MaterialPropertyBlock();
         Dress(liv);
         People.Sample(People.Idle, 0f, buf); rig.Apply(buf);
@@ -227,6 +238,7 @@ public sealed class MenuStudio
         {
             int n = People.Mocap ? GCountMocap : GCount;
             int k = Random.Range(0, n); if (k == gLast) k = (k + 1) % n;
+            if (pose != 0) k = gLast == GGlance ? GNod : GGlance; // (hands are posed: only the head moves)
             gKind = gLast = k; gT = 0f; gLen = k == GGlance ? 2.6f : k == GFold ? 4f : k == GWave ? Mathf.Min(3.2f, People.Length(People.MWave)) : k == GTalk ? 3.8f : 3.2f;
         }
         float gw = 0f;
@@ -243,8 +255,10 @@ public sealed class MenuStudio
         else if (gKind == GNod) { People.Sample(People.Yes, gT, buf2); People.Blend(buf, buf2, gw * 0.7f, buf); }
         else if (gKind == GWave) { People.Sample(People.MWave, gT, buf2); People.Blend(buf, buf2, gw, buf); }
         else if (gKind == GTalk) { People.Sample(People.MTalk, gT + 0.5f, buf2); People.Blend(buf, buf2, gw * 0.85f, buf); }
+        if (pose == 1) { People.Sample(People.FoldArms, 1.6f, buf2); for (int j = People.JClavL; j <= People.JHandR; j++) buf.q[j] = buf2.q[j]; }
         rig.Apply(buf);
         rig.Upright(0.85f); // (Adi: a confident upright stance, not the clip's bent knees and hunched back)
+        if (pose != 0) { Hero(t); return; }
 
         var tr = rig.tr; Vector3 right = tr.right, fwd = tr.forward, up = tr.up;
         var b = rig.b;
@@ -288,6 +302,68 @@ public sealed class MenuStudio
             var pel = rig.Pelvis - Origin; pel.y = 0f;
             blob.Begin(); blob.Set(0, pel, Vector3.forward, 0.30f, 2.2f, 0.62f); blob.Flush(); blob.Show(true); // a wide, soft ellipse (~18% darker at its centre)
         }
+    }
+
+    // the promo stance (pose 1-3), over the idle clip made upright: see `pose`
+    void Hero(float t)
+    {
+        var b = rig.b; var tr = rig.tr; Vector3 right = tr.right, fwd = tr.forward, up = tr.up;
+        Transform fl = b[People.JFootL], fr = b[footR];
+        Vector3 pL = fl.position, pR = fr.position; Quaternion qL = fl.rotation, qR = fr.rotation;
+        Vector3 c = (pL + pR) * 0.5f; float ank = Mathf.Min(pL.y, pR.y);
+        Vector3 sL = Vector3.Dot(pL - pR, right) > 0f ? right : -right; // the side his left leg is on
+        Vector3 sS = -sL;                                                // weight on his right leg
+        // a slow, small sway of the weight (feet stay planted: leg IK below)
+        float ws = 1f + 0.12f * Mathf.Sin(t * 0.55f) + 0.05f * Mathf.Sin(t * 1.7f + 1.1f);
+        float br = Mathf.Sin(t * 1.5f);
+        var pel = b[People.JPelvis];
+        pel.position += sS * (0.035f * ws) - up * 0.012f;
+        Vector3 tilt = Vector3.Cross(sS, up);                            // + raises the standing hip
+        Turn(pel, 4.5f * ws, tilt);
+        Turn(pel, 5f, up);                                               // hips open a little more than the feet
+        Turn(b[People.JSpine1], -3f * ws, tilt); Turn(b[People.JSpine2], -2f * ws, tilt); // shoulders tilt back the other way
+        Turn(b[People.JSpine2], -4f, up); Turn(b[People.JSpine3], -4f, up);              // chest turns back towards the camera
+        Turn(b[People.JSpine3], -3f - 0.5f * br, right);                                 // chest up, breathing
+        Turn(b[People.JClavL], 2f - 0.5f * br, fwd); Turn(b[People.JClavR], -2f + 0.5f * br, fwd); // shoulders down and back
+        // feet: the standing one under the hip, the free one out to the side and a little forward, toes turned out
+        Vector3 cf = new Vector3(c.x, ank, c.z);
+        Leg(People.JThighR, calfR, fr, cf + sS * 0.09f - fwd * 0.01f, qR, fwd + sS * 0.15f, up, 10f * Vector3.Dot(Vector3.Cross(fwd, sS), up));
+        Leg(People.JThighL, People.JCalfL, fl, cf + sL * 0.20f + fwd * 0.08f, qL, fwd + sL * 0.3f, up, 16f * Vector3.Dot(Vector3.Cross(fwd, sL), up));
+        // arms: 1 folded (the clip), 2 both hands on the hips, 3 the standing side's hand on the hip, the other hanging
+        if (pose == 2 || pose == 3)
+        {
+            for (int k = 0; k < 2; k++)
+            {
+                bool left = k == 0; Vector3 side = left ? sL : sS;
+                if (pose == 3 && left) { Hang(true, 1f, t, right, fwd, up); continue; }
+                var hip = pel.position + side * 0.175f + up * 0.07f - fwd * 0.015f;
+                rig.Arm(left, hip, 1f, side * 1f - fwd * 0.5f);
+            }
+        }
+        // eyes on the camera, with a slow small wander; a glance aside or a nod now and then
+        var head = b[People.JHead].position;
+        var look = camPos + right * (Mathf.Sin(t * 0.23f) * 0.25f) + up * (Mathf.Sin(t * 0.17f) * 0.08f - 0.1f);
+        rig.LookAt(look, 0.8f);
+        float gw = gKind >= 0 ? Env(gT, gLen) : 0f;
+        if (gKind == GGlance) rig.LookAt(head + sL * 3f + fwd * 1.5f - up * 0.1f, gw);
+        else if (gKind == GNod) Turn(b[People.JHead], 6f * gw * Mathf.Sin(gT * 5f), right);
+        if (blob != null)
+        {
+            var bp = rig.Pelvis - Origin; bp.y = 0f;
+            blob.Begin(); blob.Set(0, bp, Vector3.forward, 0.30f, 2.2f, 0.62f); blob.Flush(); blob.Show(true);
+        }
+    }
+
+    // a leg onto a planted ankle point, knee towards pole; the foot kept at its world rotation turned out by toe deg
+    void Leg(int thigh, int calf, Transform foot, Vector3 target, Quaternion footRot, Vector3 pole, Vector3 up, float toe)
+    {
+        Transform T = rig.b[thigh], C = rig.b[calf];
+        Vector3 a = T.position, e = C.position, h = foot.position;
+        People.TwoBone(a, target, (e - a).magnitude, (h - e).magnitude, pole, out Vector3 mid, out Vector3 end);
+        T.rotation = Quaternion.FromToRotation(e - a, mid - a) * T.rotation;
+        Vector3 e2 = C.position, h2 = foot.position;
+        C.rotation = Quaternion.FromToRotation(h2 - e2, end - e2) * C.rotation;
+        foot.rotation = Quaternion.AngleAxis(toe, up) * footRot;
     }
 
     // one arm hanging relaxed: the palm a little below the hip, just outside the thigh, elbow slightly bent and back
