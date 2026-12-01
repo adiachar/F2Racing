@@ -50,7 +50,7 @@ public sealed class MenuStudio
     // the menu stance (Adi: "need better stance"): 0 the old relaxed idle, 1 arms folded, 2 hands on hips, 3 one hand
     // on the hip; 1-3 stand like a driver's promo photo: a quarter turn, weight on one leg, the other knee easy and the
     // foot out, hips and shoulders tilted against each other, chest up, eyes on the camera. (?pose=N in WebGL picks one)
-    const int DefaultPose = 2; // (hands on hips: Adi's pick of the four)
+    const int DefaultPose = 2; // (hands on hips: the one that read best of the four)
     int pose = DefaultPose; float bodyYaw;
 
     public bool Alive => root != null;
@@ -342,7 +342,8 @@ public sealed class MenuStudio
         }
         // eyes on the camera, with a slow small wander; a glance aside or a nod now and then
         var head = b[People.JHead].position;
-        var look = camPos + right * (Mathf.Sin(t * 0.23f) * 0.25f) + up * (Mathf.Sin(t * 0.17f) * 0.08f - 0.1f);
+        var toCam = camPos - head; toCam.y = 0f; toCam = toCam.sqrMagnitude > 1e-4f ? toCam.normalized : fwd; // level, towards the camera
+        var look = head + toCam * 3f + right * (Mathf.Sin(t * 0.23f) * 0.25f) + up * (Mathf.Sin(t * 0.17f) * 0.08f - 0.12f);
         rig.LookAt(look, 0.8f);
         float gw = gKind >= 0 ? Env(gT, gLen) : 0f;
         if (gKind == GGlance) rig.LookAt(head + sL * 3f + fwd * 1.5f - up * 0.1f, gw);
@@ -383,8 +384,8 @@ public sealed class MenuStudio
     void Frame(int shot, float dt)
     {
         Vector3 subject, pos; float fov, fx;
-        if (shot == ShotDriver) { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0.12f, 0.72f, -6.0f); fov = 30f; fx = 0.5f; }
-        else { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0f, 0.72f, -6.0f); fov = 30f; fx = 0.5f; }
+        if (shot == ShotDriver) { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0.12f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
+        else { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
         subject += Origin; pos += Origin;
         float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : 1.78f;
         var dir = subject - pos; float dist = dir.magnitude;
