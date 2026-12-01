@@ -289,9 +289,9 @@ def run(args):
         params = {"shot": "1", "ack": "1", "track": args.track, "cars": str(args.cars), "quality": args.quality,
                   "cam": args.cam, "s": args.s, "w": str(args.w), "h": str(args.h), "tod": args.tod,
                   "weather": args.weather, "settle": str(args.settle), "warm": str(args.warm)}
-        for kv in args.param or []:
-            k, _, v = kv.partition("=")
-            params[k] = v
+    for kv in args.param or []:  # (also with --menu: e.g. pose=2 byaw=-12 for the menu driver)
+        k, _, v = kv.partition("=")
+        params[k] = v
     url = f"http://127.0.0.1:{port}/index.html" + ("?" + urllib.parse.urlencode(params, safe=",|") if params else "")
     log(f"url {url}")
 
