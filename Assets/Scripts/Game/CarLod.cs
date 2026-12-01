@@ -17,7 +17,7 @@
 //                                          already swaps to car_far at 52-60 m)
 //   car_far (far rivals):                  full mesh to 75 m, a 6 cm grid (~3x fewer) to 170 m, a 12 cm grid (~6x) beyond
 // The wheels of a near rival keep spinning and steering at every level (their own simplified meshes on the same pivots).
-// A car with a split (damaged) wing shows its full meshes at every distance (RivalLodsFull). The simplified meshes are
+// A car with a split (damaged) wing keeps its LODs: the split pieces join LOD0 and cull with it (RivalLodsFull). The simplified meshes are
 // built once per model and level (cached), shared by every rival, with the same shared material and property block
 // (livery, brake glow ...), so GPU instancing still draws all rivals of one level in one call.
 using System.Collections.Generic;
@@ -34,7 +34,7 @@ public partial class CarModel
         for (int i = lodCars.Count - 1; i >= 0; i--)
         {
             var c = lodCars[i]; if (c == null) { lodCars.RemoveAt(i); continue; }
-            if (c.lodGroup != null) c.lodGroup.ForceLOD(on && !c.mSplit ? -1 : 0);
+            if (c.lodGroup != null) c.lodGroup.ForceLOD(on ? -1 : 0);
         }
     }
 
@@ -48,7 +48,7 @@ public partial class CarModel
         }
     }
 
-    LODGroup lodGroup;
+    LODGroup lodGroup; Renderer[] lod0Base; // LOD0's own renderers (the split wing pieces join them while damaged)
     static readonly Dictionary<Mesh, Mesh>[] lodCache = { new Dictionary<Mesh, Mesh>(), new Dictionary<Mesh, Mesh>() };
     const float Tan31 = 0.6009f; // tan(62 degrees / 2): the chase camera's lens, which the distances below are for
 
@@ -98,12 +98,29 @@ public partial class CarModel
             lods[k].screenRelativeTransitionHeight = Mathf.Min(0.99f - 0.01f * k, size * bias / (2f * d * Tan31));
         }
         lodGroup.SetLODs(lods);
+        lod0Base = lods[0].renderers;
         lodCars.Add(this);
         if (!RivalLodOn) lodGroup.ForceLOD(0);
     }
 
-    // a wing split off (damage): only the full meshes know about it, so they are shown at every distance
-    void RivalLodsFull(bool full) { if (lodGroup != null) lodGroup.ForceLOD(full || !RivalLodOn ? 0 : -1); }
+    // a wing split off (damage): the pieces (under dmgPiv) join LOD0's renderers, so they cull with the full car and
+    // the LODs stay on (the simplified meshes show the intact wing, invisible at 36-75 m+). Before: the car was forced to
+    // LOD0 at every distance for the rest of the race (~25k tris + 5 draws per damaged rival). Damage events only.
+    void RivalLodsFull(bool full)
+    {
+        if (lodGroup == null || lod0Base == null) return;
+        var lods = lodGroup.GetLODs();
+        if (full)
+        {
+            var list = new List<Renderer>(lod0Base);
+            for (int k = 0; k < dmgPiv.Length; k++)
+                if (dmgPiv[k] != null) foreach (var r in dmgPiv[k].GetComponentsInChildren<Renderer>(true)) if (!list.Contains(r)) list.Add(r);
+            lods[0].renderers = list.ToArray();
+        }
+        else lods[0].renderers = lod0Base;
+        lodGroup.SetLODs(lods);
+        lodGroup.ForceLOD(RivalLodOn ? -1 : 0);
+    }
     void OnDestroy() { lodCars.Remove(this); }
 
     // vertex clustering, per part ID and facing (see the top of the file). Needs a readable mesh (the merged rival meshes are).

@@ -826,7 +826,6 @@ public partial class CarModel : MonoBehaviour
     {
         if (want == mSplit || bodyGo == null) return;
         mSplit = want;
-        RivalLodsFull(want); // a split car shows its full meshes at every distance (CarLod.cs)
         if (want)
         {
             SplitWings(bodyGo, Res + "|merged", rset.mat, true);
@@ -841,6 +840,7 @@ public partial class CarModel : MonoBehaviour
             for (int k = 0; k < dmgPiv.Length; k++) dmgPiv[k] = null;
             if (blockR.Count > blockBase) blockR.RemoveRange(blockBase, blockR.Count - blockBase);
         }
+        RivalLodsFull(want); // the split pieces cull with LOD0 (CarLod.cs); after SplitWings made them
         Flush();
     }
 
