@@ -161,8 +161,8 @@ def placements(V):
     FR = (0, -1, 0); BK = (0, 1, 0)
     # front: as the reference: the title disc in the middle, two columns of three on the chest, the belt
     put('disc', snap(0.0, 0.255, -1), FR, (1, 0, 0), 0.105)
-    put('disc', snap(-0.083, 0.468, -1), FR, (1, 0, 0), 0.048)
-    put('shield', snap(0.083, 0.468, -1), FR, (1, 0, 0), 0.040)
+    put('disc', snap(-0.078, 0.46, -1), FR, (1, 0, 0), 0.046)
+    put('shield', snap(0.078, 0.46, -1), FR, (1, 0, 0), 0.040)
     put('hex', snap(-0.083, 0.405, -1), FR, (1, 0, 0), 0.052)
     put('bank', snap(0.083, 0.408, -1), FR, (1, 0, 0), 0.066)
     put('kora', snap(-0.083, 0.352, -1), FR, (1, 0, 0), 0.062)
@@ -182,8 +182,7 @@ def placements(V):
         sh = np.array([s * 0.168, -0.016, 0.481]); el = np.array([s * 0.337, -0.021, 0.293]); wr = np.array([s * 0.457, -0.191, 0.176])
         for a0, a1, nm, w, t, o in ((el, wr, 'meridian', 0.105, 0.5, (0.35 * s, -1.0, 0.2)),
                                     (sh, el, 'vantix', 0.052, 0.36, (0.6 * s, -1.0, 0.5)),
-                                    (sh, el, 'krone', 0.056, 0.62, (0.6 * s, -1.0, 0.4)),
-                                    (sh, el, 'pyr', 0.06, 0.86, (0.6 * s, -1.0, 0.3))):
+                                    (sh, el, 'krone', 0.056, 0.62, (0.6 * s, -1.0, 0.4))):
             ax = a1 - a0; ax /= np.linalg.norm(ax)
             o = np.array(o, float); o -= ax * (o @ ax); o /= np.linalg.norm(o)
             c0 = a0 + t * (a1 - a0); m = np.linalg.norm(V - c0, axis=1) < 0.09
@@ -216,7 +215,7 @@ class DecalPart:
     def __init__(self, P, N, KW, I): self.P, self.N, self.KW, self.I = P, N, KW, I
 
 
-def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.0006, verbose=True):
+def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.0015, verbose=True):
     """A: atlas (suit tile + its normal layer already placed); suit_raw[k]: the glb prim dict of Suit_LOD{k} (raw rest
     positions, uvs); suit_parts[k]: its Part (game pose); suit_obj: the fitted suit's vertices (.npy, or the OBJ; Anny frame, for the snaps);
     page = (x, y, w, h) atlas pixels for the decal page. Returns {lod: [(DecalPart, atlas uv, 'dsuit'), ...]}"""
