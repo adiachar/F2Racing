@@ -1260,6 +1260,19 @@ public partial class GameManager : MonoBehaviour
                 if (total < bestCost) { bestCost = total; bestPos = pos; bestAt = at; }
                 if (blocked == 0) break;
             }
+            // street circuits: a slot inside a tunnel whose best spot still cannot see the road (outside the bore) gets a
+            // camera on the tunnel wall under the ceiling, on the outside of the bend, as the real broadcast does
+            if (!over && bestCost >= 4f)
+            {
+                var tq = track.pts[W(at0)];
+                if (Waterfront.InTunnel((float)tq.x, (float)tq.y))
+                {
+                    double tl = side * System.Math.Max(hw, wall - 0.8);
+                    double tx = tq.x + tq.nx * tl, tz = tq.y + tq.ny * tl;
+                    bestPos = new Vector3((float)tx, WorldBuilder.HOn(W(at0), tq.x, tq.y) + 5.0f, (float)tz);
+                    bestAt = W(at0);
+                }
+            }
             if (bestAt < 0) continue;
             tvPts.Add(bestPos); tvAt.Add(bestAt); prevAt = bestAt;
         }
