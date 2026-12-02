@@ -94,6 +94,27 @@ suit = imp_obj(f'{IN}/suit_uv_fit.obj' if FIT else f'{IN}/suit_uv.obj'); suit.na
 pu = np.load(f'{IN}/patch_uv.npy')
 # the trouser legs go over the boot tops (as a real race suit; the boots' padded collars bunched up out of the suit
 # looked like crumpled socks): below the calf the suit is let out to just clear the boot shaft
+# the trouser legs hang straight from the knee (Adi: "the leg is not matching": the reference's legs are straight tubes
+# down to the boots, the suit clung to the calf and narrowed to the ankle)
+sv = np.zeros(len(suit.data.vertices) * 3); suit.data.vertices.foreach_get('co', sv); sv = sv.reshape(-1, 3)
+for sd, sg in (('l', 1.0), ('r', -1.0)):
+    K = H[names.index('calf_' + sd)]; F = H[names.index('foot_' + sd)]; zk, za = K[2] - 0.02, F[2] + 0.02
+    leg = np.where((sv[:, 0] * sg > 0.02) & (sv[:, 2] < zk + 0.04) & (sv[:, 2] > za - 0.12))[0]
+    ring = leg[np.abs(sv[leg, 2] - (zk - 0.02)) < 0.025]
+    if len(ring) < 8: continue
+    def ang(p, c): d = p[:, :2] - c[:2]; return np.arctan2(d[:, 1], d[:, 0]), np.linalg.norm(d, axis=1)
+    thk, rk = ang(sv[ring], K)
+    for i in leg:
+        z = sv[i, 2]
+        if z > zk: continue
+        u = min((zk - z) / max(zk - za, 1e-6), 1.2); c = K + (F - K) * min(u, 1.0)
+        th, r = ang(sv[i:i + 1], c); th, r = th[0], r[0]
+        dth = np.abs(((thk - th + np.pi) % (2 * np.pi)) - np.pi); m = dth < 0.35
+        if not m.any(): continue
+        rt = np.median(rk[m]) * (1.0 - 0.10 * min(u, 1.0))
+        w = min((zk - z) / 0.06, 1.0); w = w * w * (3 - 2 * w)
+        if rt > r: sv[i, :2] = c[:2] + (sv[i, :2] - c[:2]) / max(r, 1e-6) * (r + (rt - r) * w)
+suit.data.vertices.foreach_set('co', sv.ravel()); suit.data.update()
 if os.path.exists(f'{IN}/boots_lod1.obj'):
     BT = np.array([[float(x) for x in l.split()[1:4]] for l in open(f'{IN}/boots_lod1.obj') if l.startswith('v ')])
     sv = np.zeros(len(suit.data.vertices) * 3); suit.data.vertices.foreach_get('co', sv); sv = sv.reshape(-1, 3)
@@ -119,7 +140,7 @@ pcs = [o for o in bpy.context.selected_objects]
 # (the zip placket strip was a ragged ribbon of slivers down the chest: dropped, the suit's own paint and seams show the
 #  placket, as on the reference)
 for o in [o for o in pcs if o.name.startswith('placket')]: pcs.remove(o); bpy.data.objects.remove(o)
-for o in [o for o in pcs if o.name.startswith('cuff') and max(abs(v.co.x) for v in o.data.vertices) < 0.3]:
+for o in [o for o in pcs if o.name.startswith('cuff')]:   # (all cuffs: the wrist rings stood off the sleeve like bracelets; the sleeve's painted white strip is the cuff, the glove tucks in under it)
     pcs.remove(o); bpy.data.objects.remove(o)
 if os.path.exists(f'{IN}/collar.obj'):   # (collar.py: a clean stand-up collar on the suit's neckline for the ragged neckband)
     for o in [o for o in pcs if o.name.startswith('neckband')]: pcs.remove(o); bpy.data.objects.remove(o)
@@ -195,7 +216,7 @@ def textured(fn, name, albedo, head=False):
     o.data.materials.clear(); o.data.materials.append(image_mat(name, im)); return o
 if os.path.exists(f'{IN}/boots_lod1.obj'):
     boots = textured(f'{IN}/boots_lod1.obj', 'Boots', f'{IN}/boots_albedo.png')
-    gloves = textured(f'{IN}/gloves_lod1.obj', 'Gloves', f'{IN}/gloves_albedo.png')
+    gloves = textured(f'{IN}/gloves_tuck.obj' if os.path.exists(f'{IN}/gloves_tuck.obj') else f'{IN}/gloves_lod1.obj', 'Gloves', f'{IN}/gloves_albedo.png')   # (glove_tuck.py: the gauntlets inside the sleeves)
 else:
     boots = gear(f'{IN}/boots_col.ply', 'Boots', 1024)
     gloves = gear(f'{IN}/gloves_col.ply', 'Gloves', 1024)

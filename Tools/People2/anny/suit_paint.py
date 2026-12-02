@@ -18,7 +18,9 @@ from posmap import posmap, bleed
 
 IN, OUT = sys.argv[1], sys.argv[2]; R = int(sys.argv[3]) if len(sys.argv) > 3 else 4096
 RED = np.array([148, 40, 46]) / 255.0; WHITE = np.array([236, 236, 232]) / 255.0; BELT = np.array([142, 37, 43]) / 255.0   # (the reference red as it renders under the menu light: measured)
-W_PANEL, GAP, CORD = 0.025, 0.0045, 0.003        # side panel half width, red gap, piping cord width (m)
+W_PANEL, GAP, CORD = 0.025, 0.0045, 0.003
+PIPING = False   # (Adi: "let's not add that thin strip around the edges of the dress": no white piping cords)
+CUFF = 0.010     # the white strip at the sleeve end (thin, as on the reference; the glove tucks in under it)        # side panel half width, red gap, piping cord width (m)
 
 POS, NRM, M = posmap(f'{IN}/suit_uv_fit.obj', R)
 # the design is laid on the mesh the game draws close up (the suit LOD 0, suit_lod0.obj when there: written by
@@ -100,6 +102,9 @@ def surf(x, z, side='front', lab_ok=(0,), tol=0.006):
 
 col = np.tile(RED, (n, 1))
 groove = np.zeros(n); cord = np.zeros(n); beltm = np.zeros(n)
+def PIPE(pip):
+    global cord
+    if PIPING: paint(pip, WHITE); cord = np.maximum(cord, pip)
 def aa(d, half):   # antialiased band |d| < half (~1 texel ramp)
     px = 0.0004; return np.clip((half - np.abs(d)) / px + 0.5, 0, 1)
 def paint(w, c):
@@ -121,7 +126,7 @@ for s in (1.0, -1.0):
     side_sel = leg_or_torso & (SIDE == s)
     d = dist_to(CL, side_sel, far=0.05)
     paint(np.clip((W_PANEL - d) / 0.0004 + 0.5, 0, 1), WHITE)
-    pip = aa(d - (W_PANEL + GAP + CORD / 2), CORD / 2); paint(pip, WHITE); cord = np.maximum(cord, pip)
+    pip = aa(d - (W_PANEL + GAP + CORD / 2), CORD / 2); PIPE(pip)
     groove = np.maximum(groove, np.exp(-((d - W_PANEL) / 0.0008) ** 2))
     # ---- armhole piping: from the panel's piping at the armpit, round the front / back of the armhole to the
     # shoulder point, on along the shoulder to the collar, and down the outside of the sleeve to the cuff
@@ -135,7 +140,7 @@ for s in (1.0, -1.0):
     S1 = surf(s * 0.15, -0.01, 'top', (0, 1)); S2 = surf(s * 0.098, -0.015, 'top', (0,))
     for ctrl in ([F0, F1, SP], [B0, B1, SP], [SP, S1, S2]):
         C = curve(ctrl, smooth=8); d = dist_to(C, None, far=0.02, tang=True)
-        pip = aa(d, CORD / 2); paint(pip, WHITE); cord = np.maximum(cord, pip)
+        pip = aa(d, CORD / 2); PIPE(pip)
     # sleeve: along the outer side of the arm (outward and up from the bone)
     ctrl = [SP]
     for a, b, ts in (('upperarm_', 'lowerarm_', (0.3, 0.6, 0.9)), ('lowerarm_', 'hand_', (0.3, 0.6, 0.86))):
@@ -145,13 +150,19 @@ for s in (1.0, -1.0):
             c = a3 + t * (b3 - a3); m = (np.linalg.norm(V - c, axis=1) < 0.09) & np.isin(LV, (1, 2))
             ctrl.append(snap(V[m][np.argmax((V[m] - c) @ o)][None])[0])
     SL = curve(ctrl, smooth=12); d = dist_to(SL, np.isin(LAB, (0, 1, 2)), far=0.02, tang=True)
-    pip = aa(d, CORD / 2); paint(pip, WHITE); cord = np.maximum(cord, pip)
+    pip = aa(d, CORD / 2); PIPE(pip)
     # ---- white cuff at the end of the sleeve
     sel = (LAB == 2) & (SIDE == s)
     ax = J['hand_' + sd] - J['lowerarm_' + sd]; L = np.linalg.norm(ax); along = ((P[sel] - J['lowerarm_' + sd]) @ ax) / L
-    end = np.percentile(along, 99.9); w = np.clip((along - (end - 0.026)) / 0.0004 + 0.5, 0, 1)
+    # (the sleeve's open end is not square to the forearm: its end found per direction round the arm, 24 sectors)
+    axn = ax / L; q = (P[sel] - J['lowerarm_' + sd]) - np.outer(along, axn)
+    b1 = np.cross(axn, [0, 0, 1.0]); b1 /= np.linalg.norm(b1); b2 = np.cross(axn, b1)
+    sec = ((np.arctan2(q @ b2, q @ b1) + np.pi) / (2 * np.pi) * 24).astype(int) % 24
+    ends = np.array([np.percentile(along[sec == k], 99.5) if (sec == k).sum() > 20 else np.percentile(along, 99.5) for k in range(24)])
+    ends = (np.roll(ends, 1) + 2 * ends + np.roll(ends, -1)) / 4; end = ends[sec]
+    w = np.clip((along - (end - CUFF)) / 0.0004 + 0.5, 0, 1)
     tmp = np.zeros(n); tmp[sel] = w; paint(tmp, WHITE)
-    groove[sel] = np.maximum(groove[sel], np.exp(-((along - (end - 0.026)) / 0.0008) ** 2))
+    groove[sel] = np.maximum(groove[sel], np.exp(-((along - (end - CUFF)) / 0.0008) ** 2))
     # ---- quilting: diamonds stitched on the legs (front and back, not on the panel)
     sel = np.isin(LAB, (3, 4)) & (SIDE == s)
     a3 = J['thigh_' + sd]; b3 = J['foot_' + sd]; ax = nz(b3 - a3)
@@ -182,7 +193,7 @@ back = (P[:, 1] > yr) & (P[:, 2] > zb) & (np.abs(P[:, 0]) < 0.19) & np.isin(LAB,
 dY = dist_to(YK, np.isin(LAB, (0, 1)), far=0.03)
 fill = back.astype(float) * np.clip((dY) / 0.0004 + 0.5, 0, 1)
 paint(np.maximum(fill, aa(dY, 0.0004) * back), WHITE)
-pip = aa(dY - (GAP + CORD / 2), CORD / 2) * (~back); paint(pip, WHITE); cord = np.maximum(cord, pip)
+pip = aa(dY - (GAP + CORD / 2), CORD / 2) * (~back); PIPE(pip)
 groove = np.maximum(groove, np.exp(-(dY / 0.0008) ** 2))
 
 # ---- seams: chest and back V's, the placket's edges
