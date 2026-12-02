@@ -55,6 +55,10 @@ def labels(X):
             idx = np.where(sel)[0]; m = d < best[idx]; best[idx[m]] = d[m]; lab[idx[m]] = code; tt[idx[m]] = t[m]
     return lab, tt
 LAB, TT = labels(P); LV, _ = labels(V)
+if os.path.exists(f'{IN}/suit_lod0.obj'):
+    VD = np.array([l.split()[1:4] for l in open(f'{IN}/suit_lod0.obj') if l.startswith('v ')], float); LVD, _ = labels(VD)
+else:
+    VD, LVD = V, LV
 SIDE = np.where(P[:, 0] >= 0, 1.0, -1.0)
 KD = cKDTree(P)
 def snap(X): return P[KD.query(X)[1]]
@@ -115,19 +119,23 @@ leg_or_torso = np.isin(LAB, (0, 3, 4))
 for s in (1.0, -1.0):
     sd = 'l' if s > 0 else 'r'
     # ---- side panel centreline: the body's side (slightly forward of it) from the armpit to the hem
-    dirv = nz(np.array([s, -0.25, 0.0]))
+    # (on the legs it turns further to the front, as on the reference: the white shows from the front, wider; found on
+    #  the mesh the game draws, whose legs hang straighter than the fitted suit's)
     pts = []
     for z0 in np.arange(0.37, -0.736, -0.004):
-        m = (np.abs(V[:, 2] - z0) < 0.006) & np.isin(LV, (0, 3, 4)) & (V[:, 0] * s > 0)
+        k = min(max((-0.02 - z0) / 0.10, 0.0), 1.0)
+        dirv = nz(np.array([s, -0.25 - 0.30 * k, 0.0]))
+        m = (np.abs(VD[:, 2] - z0) < 0.006 + 0.006 * k) & np.isin(LVD, (0, 3, 4)) & (VD[:, 0] * s > 0)
         if m.sum() < 3: continue
-        Q = V[m]; pts.append(Q[np.argmax(Q @ dirv)])
+        Q = VD[m]; pts.append(Q[np.argmax(Q @ dirv)])
     pts = np.array(pts); pts[:, :2] = gaussian_filter1d(pts[:, :2], 4, axis=0, mode='nearest')
     CL = curve(pts[::3], smooth=10)
     side_sel = leg_or_torso & (SIDE == s)
     d = dist_to(CL, side_sel, far=0.05)
-    paint(np.clip((W_PANEL - d) / 0.0004 + 0.5, 0, 1), WHITE)
+    wp = W_PANEL + 0.007 * np.clip((-0.02 - P[:, 2]) / 0.10, 0, 1)   # (wider down the legs)
+    paint(np.clip((wp - d) / 0.0004 + 0.5, 0, 1), WHITE)
     pip = aa(d - (W_PANEL + GAP + CORD / 2), CORD / 2); PIPE(pip)
-    groove = np.maximum(groove, np.exp(-((d - W_PANEL) / 0.0008) ** 2))
+    groove = np.maximum(groove, np.exp(-((d - wp) / 0.0008) ** 2))
     # ---- armhole piping: from the panel's piping at the armpit, round the front / back of the armhole to the
     # shoulder point, on along the shoulder to the collar, and down the outside of the sleeve to the cuff
     top = CL[0]; tn = N[KD.query(top[None])[1][0]]
