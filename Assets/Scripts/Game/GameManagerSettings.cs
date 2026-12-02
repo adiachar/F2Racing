@@ -25,7 +25,7 @@ public partial class GameManager
     int steerAssist = 1, brakeAssist = 1;                // 0 off, 1 low, 2 high
     // car set-up
     float aeroBal = 45, brakeBiasPct = 57, brakeMigPct, engBrakePct = 100, diffPowerPct = 15, diffCoastPct = 25, rideFmm, rideRmm;
-    float gripPct = 100, rearGripPct = 100, downPct = 36, yawPct = 100, thrCurvePct = 0; bool handTest; // handling test (Adi, Nov 24): player's car only; 100 = the real car
+    float gripPct = 100, rearGripPct = 100, downPct = 36, yawPct = 100, thrCurvePct = 0, slideDeg = 0; bool handTest; // handling test (Adi, Nov 24): player's car only; 100 = the real car
     // camera
     float fovChase = 62, fovCockpit = 55, seatUpCm, seatFwdCm, camShakePct = 100;
     internal float haloBackPct = 50;                    // halo cam "helmet in view" 0-100 (GameManager.cs camera; DebugShots haloback=)
@@ -124,7 +124,7 @@ public partial class GameManager
         diffPowerPct = LoadF("diffPower", 15, 5, 40); diffCoastPct = LoadF("diffCoast", 25, 5, 50);
         rideFmm = LoadF("rideF", 0, -5, 10); rideRmm = LoadF("rideR", 0, -10, 15);
         gripPct = LoadF("tstGrip", 100, 80, 110); rearGripPct = LoadF("tstRear", 100, 80, 110); downPct = LoadF("tstDown", AeroVals[0], 20, 100); handTest = PlayerPrefs.GetInt("tstOn", 0) == 1;
-        yawPct = LoadF("tstYaw", 100, 100, 180); thrCurvePct = LoadF("tstThr", 0, 0, 100);
+        yawPct = LoadF("tstYaw", 100, 100, 180); thrCurvePct = LoadF("tstThr", 0, 0, 100); slideDeg = LoadF("tstSlide", 0, 0, 20);
         fovChase = LoadF("fovChase", 62, 50, 80); fovCockpit = LoadF("fovCockpit", 55, 45, 80);
         seatUpCm = LoadF("seatUp", 0, -8, 8); seatFwdCm = LoadF("seatFwd", 0, -10, 10); camShakePct = LoadF("camShake", 100, 0, 200); haloBackPct = LoadF("haloBack", 50, 0, 100);
         horizonMode = LoadI("tiltLock", 0, 2);
@@ -154,7 +154,7 @@ public partial class GameManager
         PlayerPrefs.SetFloat("brakeMig", brakeMigPct); PlayerPrefs.SetFloat("engBrake", engBrakePct);
         PlayerPrefs.SetFloat("diffPower", diffPowerPct); PlayerPrefs.SetFloat("diffCoast", diffCoastPct);
         PlayerPrefs.SetFloat("rideF", rideFmm); PlayerPrefs.SetFloat("rideR", rideRmm);
-        PlayerPrefs.SetFloat("tstGrip", gripPct); PlayerPrefs.SetFloat("tstRear", rearGripPct); PlayerPrefs.SetFloat("tstDown", downPct); PlayerPrefs.SetInt("tstOn", handTest ? 1 : 0); PlayerPrefs.SetFloat("tstYaw", yawPct); PlayerPrefs.SetFloat("tstThr", thrCurvePct);
+        PlayerPrefs.SetFloat("tstGrip", gripPct); PlayerPrefs.SetFloat("tstRear", rearGripPct); PlayerPrefs.SetFloat("tstDown", downPct); PlayerPrefs.SetInt("tstOn", handTest ? 1 : 0); PlayerPrefs.SetFloat("tstYaw", yawPct); PlayerPrefs.SetFloat("tstThr", thrCurvePct); PlayerPrefs.SetFloat("tstSlide", slideDeg);
         PlayerPrefs.SetFloat("fovChase", fovChase); PlayerPrefs.SetFloat("fovCockpit", fovCockpit);
         PlayerPrefs.SetFloat("seatUp", seatUpCm); PlayerPrefs.SetFloat("seatFwd", seatFwdCm); PlayerPrefs.SetFloat("camShake", camShakePct); PlayerPrefs.SetFloat("haloBack", haloBackPct);
         PlayerPrefs.SetInt("tiltLock", horizonMode);
@@ -210,6 +210,14 @@ public partial class GameManager
         c.ersStartRamp = 0.4;
     }
     // Test: throttle curve: pedal^(1 + k), k 0..1 (Handling test only; input level, the physics is untouched)
+    // Test: slide control (input level, the physics is untouched): past (target - 3 deg) of rear slip angle the throttle is
+    // eased back, down to 15 % at target + 4 deg, so a throttle slide holds at an angle set by the pedal (PhysicsCheck 'drift')
+    float SlideControl(float u)
+    {
+        if (!handTest || slideDeg < 0.5f || u <= 0f || car == null) return u;
+        float aR = Mathf.Abs((float)car.alphaR) * Mathf.Rad2Deg;
+        return u * Mathf.Clamp((slideDeg + 4f - aR) / 7f, 0.15f, 1f);
+    }
     float ThrottleCurve(float u) => handTest && thrCurvePct > 0.5f && u > 0f && u < 1f ? Mathf.Pow(u, 1f + thrCurvePct * 0.01f) : u;
     void SetupChanged() { if (car != null) ApplySetup(car.cfg); } // takes effect at once, also in a race
 
@@ -354,6 +362,7 @@ public partial class GameManager
         setup.Slider("Test: tyre grip", "Handling test, your car only. Grip of all four tyres at every speed. 100% = the real car.", 80, 110, 1, 100, () => gripPct, v => { gripPct = v; SetupChanged(); }, Pct).LockedWhen(() => handTest ? null : "Turn Handling test on first.");
         setup.Slider("Test: rear grip", "Handling test. Less = the rear steps out sooner.", 80, 110, 1, 100, () => rearGripPct, v => { rearGripPct = v; SetupChanged(); }, Pct).LockedWhen(() => handTest ? null : "Turn Handling test on first.");
         setup.Slider("Test: spin speed", "Handling test. More = the car rotates slower once the rear lets go, so a throttle slide builds gently and is easier to hold (yaw inertia). 100% = the real car.", 100, 180, 5, 100, () => yawPct, v => { yawPct = v; SetupChanged(); }, Pct).LockedWhen(() => handTest ? null : "Turn Handling test on first.");
+        setup.Slider("Test: slide control", "Handling test. Lets the rear slide up to this angle, then eases the throttle so it holds instead of spinning: more throttle = more slide, less throttle = less. 0 = off (the real car). Try 10.", 0, 20, 1, 0, () => slideDeg, v => slideDeg = v, v => v < 0.5f ? "Off" : $"{v:0} deg").LockedWhen(() => handTest ? null : "Turn Handling test on first.");
         setup.Slider("Test: throttle curve", "Handling test. More = the first part of the pedal gives less power, so small pedal moves make small slides (more throttle, more turn). 0% = straight line.", 0, 100, 5, 0, () => thrCurvePct, v => thrCurvePct = v, Pct).LockedWhen(() => handTest ? null : "Turn Handling test on first.");
         setup.Slider("Test: downforce", "Handling test, your car only. % of the real car's downforce. The game uses 36%.", 20, 100, 1, 36, () => downPct, v => { downPct = v; SetupChanged(); }, Pct).LockedWhen(() => handTest ? null : "Turn Handling test on first.");
 

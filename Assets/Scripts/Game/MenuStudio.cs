@@ -55,7 +55,7 @@ public sealed class MenuStudio
     const int DefaultPose = 5;
     int pose = DefaultPose; float bodyYaw;
     BodyClear clear; bool clipDbg, clipShapeLogged, useClear = true; float clipLogT;
-    float hangDrop = 0.97f, hangOut = 0.09f, hangFwd = 0.04f, chestLean = 2f; // (chest: deg forward over the upright stance) // pose 4: the palm (arm length x hangDrop) below the shoulder, out / forward (m)
+    float hangDrop = 0.97f, hangOut = 0.09f, hangFwd = 0.12f, chestLean = 2f; // (chest: deg forward over the upright stance) // pose 4: the palm (arm length x hangDrop) below the shoulder, out / forward (m)
 
     public bool Alive => root != null;
 
@@ -166,7 +166,7 @@ public sealed class MenuStudio
         rig.tr.localRotation = Quaternion.Euler(0f, 180f + bodyYaw, 0f);
         clear = rigSmr != null && rigSmr.sharedMesh != null && rigSmr.sharedMesh.isReadable ? new BodyClear(rig, rigSmr.sharedMesh) : null;
         clipDbg = DebugShots.GetInt(q, "clipdbg", 0) == 1; clipLogT = 0f; useClear = DebugShots.GetInt(q, "clear", 1) == 1;
-        hangDrop = DebugShots.GetF(q, "hdrop", 0.97f); hangOut = DebugShots.GetF(q, "hout", 0.09f); hangFwd = DebugShots.GetF(q, "hfwd", 0.04f);
+        hangDrop = DebugShots.GetF(q, "hdrop", 0.97f); hangOut = DebugShots.GetF(q, "hout", 0.09f); hangFwd = DebugShots.GetF(q, "hfwd", 0.12f);
         chestLean = DebugShots.GetF(q, "chest", 2f);
         zoom = Mathf.Clamp(DebugShots.GetF(q, "zoom", 1f), 1f, 6f); zoomY = DebugShots.GetF(q, "zoomy", 0.8f);
         rigBlock = new MaterialPropertyBlock();
@@ -439,7 +439,7 @@ public sealed class MenuStudio
         Transform ua = b[left ? People.JUpL : People.JUpR], la = b[left ? People.JLoL : People.JLoR], hd = b[left ? People.JHandL : People.JHandR];
         float arm = (la.position - ua.position).magnitude + (hd.position - la.position).magnitude + 0.075f;
         float sway = Mathf.Sin(t * 0.9f + 1.7f) * 0.005f;
-        Vector3 c = ua.position - up * (arm * 0.99f + GripUp) + side * 0.02f + fwd * (Vector3.Dot(rig.Pelvis - ua.position, fwd) + 0.04f + sway);
+        Vector3 c = ua.position - up * (arm * 0.99f + GripUp) + side * 0.02f + fwd * (Vector3.Dot(rig.Pelvis - ua.position, fwd) + 0.10f + sway);
         if (clear != null && useClear) { clear.SetProp(false, c, HelmetR, left); c = clear.ClearProp(c, HelmetR); }
         rig.Arm(left, c + up * GripUp + fwd * GripFwd, 1f, -fwd + side * 0.4f);
         hd.localRotation = People.bodies[People.DriverBody].q[left ? People.JHandL : People.JHandR]; // a straight wrist, fingers down into the chin bar

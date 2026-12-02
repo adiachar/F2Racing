@@ -60,6 +60,9 @@ if (args.Length > 0 && args[0] == "drift")
         ("yaw inertia x1.4", c => { c.inertiaZ *= 1.4; }),
         ("diff power 0.05", c => { c.diffPower = 0.05; }),
         ("C 1.4 + Izz x1.3 + diff 0.08", c => { c.tireC = 1.4; c.inertiaZ *= 1.3; c.diffPower = 0.08; }),
+        ("spin speed 180%", c => { c.inertiaZ *= 1.8; }),
+        ("SLIDE CONTROL 10 deg (input assist)", c => { }),
+        ("SLIDE CONTROL 10 deg + diff 0.08", c => { c.diffPower = 0.08; }),
     };
     foreach (var (vn, vf) in variants)
     {
@@ -80,7 +83,14 @@ if (args.Length > 0 && args[0] == "drift")
             double b0 = Math.Atan2(car.vy, car.vx) * 180 / Math.PI, b05 = 0, b10 = 0, b15 = 0, t12 = double.NaN;
             for (int i = 0; i < 360; i++)
             {
-                car.Step(new CarInput(steer, u, 0), H);
+                double thrIn = u;
+                if (vn.StartsWith("SLIDE"))
+                {   // the game's slide control: throttle eased back as the rear's slip angle passes the target
+                    double aR = Math.Abs(car.alphaR) * 180 / Math.PI, tgt = 10;
+                    double k = Math.Clamp(1 - (aR - (tgt - 3)) / 7, 0.15, 1);
+                    thrIn = u * k;
+                }
+                car.Step(new CarInput(steer, thrIn, 0), H);
                 double b = Math.Abs(Math.Atan2(car.vy, car.vx) * 180 / Math.PI - b0);
                 if (i == 119) b05 = b; if (i == 239) b10 = b; if (i == 359) b15 = b;
                 if (double.IsNaN(t12) && b > 12) t12 = i * H;
