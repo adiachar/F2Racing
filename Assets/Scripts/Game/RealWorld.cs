@@ -2493,8 +2493,12 @@ public static class RealWorld
                     float st = Smooth((Mathf.Sqrt(sx * sx + sz2 * sz2) * 0.125f - 0.28f) / 0.25f);
                     if (st > 0f)
                     {
-                        float sc = st * Smooth((0.35f * n1 + 0.65f * n2 - 0.3f) / 0.35f);
-                        c = Color.Lerp(c, Color.Lerp(leafA, leafB, n1) * (0.85f + 0.2f * n2), sc * 0.85f);
+                        // (patchy: ~40 % pale limestone shows between the scrub, and the scrub a dusty grey-green, not lawn)
+                        float sc = st * Smooth((0.35f * n1 + 0.65f * n2 - 0.42f) / 0.3f);
+                        Color mq = Color.Lerp(leafA, leafB, n1) * (0.8f + 0.2f * n2);
+                        float mg = (mq.r + mq.g + mq.b) * (1f / 3f);
+                        mq = Color.Lerp(mq, new Color(mg, mg, mg), 0.3f);
+                        c = Color.Lerp(c, mq, sc * 0.8f);
                         if (sc > 0.4f && a < 170) a = 170;
                     }
                 }
