@@ -72,7 +72,7 @@ public class PerfStats : MonoBehaviour
     readonly List<Material> matTmp = new List<Material>(8); readonly Dictionary<Material, string> varKey = new Dictionary<Material, string>(); // (lead, frame-time investigation: less garbage per refresh)
     readonly StringBuilder sb = new StringBuilder(768);
     readonly Dictionary<string, long> otherTop = new Dictionary<string, long>();
-    readonly long[] meshTopB = new long[4]; readonly string[] meshTopN = new string[4]; float meshRdMB; // (debug overlay: biggest meshes, * = CPU copy kept)
+    readonly long[] texTopB = new long[4]; readonly string[] texTopN = new string[4]; readonly long[] meshTopB = new long[4]; readonly string[] meshTopN = new string[4]; float meshRdMB; // (debug overlay: biggest meshes, * = CPU copy kept)
     // where the drawn world triangles are: by distance from the camera (box to eye) and outside the corridor (the box
     // is more than CorridorM from every centreline point: never near the racing surface); the biggest drawn groups
     const float CorridorM = 250f;
@@ -191,7 +191,7 @@ public class PerfStats : MonoBehaviour
 
     void Memory()
     {
-        long tex = 0, gen = 0, mesh = 0, meshRd = 0; texCount = meshCount = 0; for (int q = 0; q < 4; q++) { meshTopB[q] = 0; meshTopN[q] = ""; }
+        long tex = 0, gen = 0, mesh = 0, meshRd = 0; texCount = meshCount = 0; for (int q = 0; q < 4; q++) { meshTopB[q] = 0; meshTopN[q] = ""; texTopB[q] = 0; texTopN[q] = ""; }
         foreach (var t in Resources.FindObjectsOfTypeAll<Texture2D>())
         {
             long b = 0; int w = t.width, h = t.height; var fmt = t.graphicsFormat;
@@ -199,7 +199,11 @@ public class PerfStats : MonoBehaviour
             for (int m = 0; m < t.mipmapCount; m++) { b += (long)((Mathf.Max(1, w >> m) + bw - 1) / bw) * ((Mathf.Max(1, h >> m) + bh - 1) / bh) * bs; }
             if (t.isReadable) b *= 2;
             tex += b; texCount++;
-            if (!IsAsset(t)) gen += b;
+            if (!IsAsset(t))
+            {
+                gen += b;
+                for (int q = 0; q < 4; q++) if (b > texTopB[q]) { for (int r = 3; r > q; r--) { texTopB[r] = texTopB[r - 1]; texTopN[r] = texTopN[r - 1]; } texTopB[q] = b; texTopN[q] = t.name + ":" + t.format + (t.isReadable ? "*" : ""); break; }
+            }
         }
         foreach (var m in Resources.FindObjectsOfTypeAll<Mesh>())
         {
@@ -244,7 +248,8 @@ public class PerfStats : MonoBehaviour
         if (sv != null)
             sb.Append("  sector=").Append(sv.Bypass ? "all" : sv.Sector.ToString()).Append('/').Append(sv.Sectors).Append(" hidden=").Append(sv.Hidden).Append('/').Append(sv.Rs.Length)
               .Append(" avgset=").Append(sv.AvgSet).Append(" occ=").Append(sv.Occlusion ? 1 : 0).Append(" build=").Append(sv.BuildMs.ToString("0")).Append("ms split=").Append(sv.SplitFrom).Append("->").Append(sv.SplitInto);
-        sb.Append("  tex=").Append(texMB.ToString("0.0")).Append("MB (runtime ").Append(texGenMB.ToString("0.0")).Append(") n=").Append(texCount);
+        sb.Append("  tex=").Append(texMB.ToString("0.0")).Append("MB (runtime ").Append(texGenMB.ToString("0.0")).Append(") n=").Append(texCount).Append(" ttop");
+        for (int q = 0; q < 4; q++) if (texTopB[q] > 0) sb.Append(' ').Append(texTopN[q]).Append('=').Append((texTopB[q] / 1048576f).ToString("0.0"));
         sb.Append(" mesh=").Append(meshMB.ToString("0.0")).Append("MB n=").Append(meshCount).Append(" readable=").Append(meshRdMB.ToString("0.0")).Append("MB mtop");
         for (int q = 0; q < 4; q++) if (meshTopB[q] > 0) sb.Append(' ').Append(meshTopN[q]).Append('=').Append((meshTopB[q] / 1048576f).ToString("0.0"));
         sb.Append("  fps=").Append((1f / Mathf.Max(Time.smoothDeltaTime, 1e-4f)).ToString("0"));
