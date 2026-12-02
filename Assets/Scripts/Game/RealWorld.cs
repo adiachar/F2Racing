@@ -2487,7 +2487,7 @@ public static class RealWorld
                 }
                 // street circuits (Monaco): steep unbuilt slopes are maquis (dark green scrub over pale limestone), not bare
                 // beige ground: the banks over the track and the hills behind the town (load time only)
-                if (street && kind == 0 && (lflag[k] & 3) == 0)
+                if (street && kind == 0 && (lflag[k] & 2) == 0) // (road margins too: the road meshes cover the road itself)
                 {
                     float sx = Ground(x + 4f, z) - Ground(x - 4f, z), sz2 = Ground(x, z + 4f) - Ground(x, z - 4f);
                     float st = Smooth((Mathf.Sqrt(sx * sx + sz2 * sz2) * 0.125f - 0.28f) / 0.25f);
