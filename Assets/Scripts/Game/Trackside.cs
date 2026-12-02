@@ -2224,7 +2224,7 @@ public static class Trackside
             {
                 fenceMat.shader = sh;
                 fenceMat.SetFloat("_Cutoff", 0.5f);
-                fenceMat.SetFloat("_Veil", 1f); // far away the mesh thins to a veil (MSAA coverage) instead of a solid sheet
+                fenceMat.SetFloat("_Veil", 1f); fenceMat.SetFloat("_Mean", 0.28f); // (0.45 read as a grey wall far away; real chain-link covers ~15-30 %) // far away the mesh thins to a veil (MSAA coverage) instead of a solid sheet
                 fenceMat.renderQueue = 2450;
             }
             else
