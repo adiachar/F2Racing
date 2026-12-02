@@ -114,6 +114,25 @@ for sd, sg in (('l', 1.0), ('r', -1.0)):
         rt = np.median(rk[m]) * (1.0 - 0.10 * min(u, 1.0))
         w = min((zk - z) / 0.06, 1.0); w = w * w * (3 - 2 * w)
         if rt > r: sv[i, :2] = c[:2] + (sv[i, :2] - c[:2]) / max(r, 1e-6) * (r + (rt - r) * w)
+# the sleeve ends made a clean round tube that narrows a little to the wrist (Adi: the cuffs looked frilled and the glove
+# wrists wide): the last 4 cm of each sleeve set to its smoothed radius round the forearm, tapering 8% to the end
+for _sd in ('l', 'r'):
+    _Hn = H[names.index('hand_' + _sd)]; _En = H[names.index('lowerarm_' + _sd)]; _ax = (_Hn - _En) / np.linalg.norm(_Hn - _En)
+    _e1 = np.cross(_ax, [0, 0, 1.0]); _e1 /= np.linalg.norm(_e1); _e2 = np.cross(_ax, _e1)
+    _d = sv - _Hn; _t = _d @ _ax; _q = _d - np.outer(_t, _ax); _r = np.linalg.norm(_q, axis=1)
+    _arm = np.where((_t > -0.20) & (_t < 0.03) & (_r < 0.08))[0]
+    if len(_arm) < 20: continue
+    _tend = np.percentile(_t[_arm], 99.5); _L0 = _tend - 0.04
+    _th = np.arctan2(_q @ _e2, _q @ _e1)
+    _band = _arm[(_t[_arm] > _L0 - 0.015) & (_t[_arm] < _L0 + 0.005)]
+    _NS = 24; _sec = ((_th + np.pi) / (2 * np.pi) * _NS).astype(int) % _NS
+    _rs = np.array([np.median(_r[_band][_sec[_band] == _k]) if (_sec[_band] == _k).sum() > 2 else np.median(_r[_band]) for _k in range(_NS)])
+    _rs = (np.roll(_rs, 1) + 2 * _rs + np.roll(_rs, -1)) / 4
+    for _i in _arm[_t[_arm] > _L0]:
+        _u = min((_t[_i] - _L0) / 0.04, 1.0); _w = min(_u / 0.35, 1.0); _w = _w * _w * (3 - 2 * _w)
+        _fk = (_th[_i] + np.pi) / (2 * np.pi) * _NS - 0.5; _k0 = int(np.floor(_fk)) % _NS; _f = _fk - np.floor(_fk)
+        _rt = (_rs[_k0] * (1 - _f) + _rs[(_k0 + 1) % _NS] * _f) * (1.0 - 0.08 * _u)
+        sv[_i] = _Hn + _t[_i] * _ax + _q[_i] / max(_r[_i], 1e-9) * (_r[_i] + (_rt - _r[_i]) * _w)
 suit.data.vertices.foreach_set('co', sv.ravel()); suit.data.update()
 if os.path.exists(f'{IN}/boots_lod1.obj'):
     BT = np.array([[float(x) for x in l.split()[1:4]] for l in open(f'{IN}/boots_lod1.obj') if l.startswith('v ')])

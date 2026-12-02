@@ -47,8 +47,35 @@ def ring(t, inward, lift):
     rb = np.array([body_r(a_, h_) for a_, h_ in zip(ang, hb)])
     rb = gaussian_filter1d(np.maximum.reduce([np.roll(rb, k) for k in range(-3, 4)]), 4, mode='wrap')
     rt = gaussian_filter1d(np.minimum(np.maximum(r * (1 - 0.16 * t), rb + 0.005), r), 3, mode='wrap') - inward
+    rt = rt + 0.004 * max(1 - t / 0.5, 0.0)   # (stands clear of the suit's ragged neck edge low down: it showed over the collar)
     return ctr + np.outer(h + Hc * t + lift, ax) + d * rt[:, None]
-rings = [ring(t, 0, 0) for t in np.linspace(0, 1, 7)]
+# below the neckline: the collar's foot laps 10 mm down over the suit, 2 mm off the cloth, and tucks into it, so its
+# lower edge is one clean line however ragged the suit's own neck opening is (Adi: "the neck band should be correct and
+# sharp"); found on the suit's surface sampled densely near the neck
+from scipy.spatial import cKDTree
+# (on the mesh the game draws when it exists: the fitted suit's surface sat a few mm off the decimated LOD 0's facets and
+#  the collar's foot showed through them in teeth)
+if os.path.exists(f'{IN}/suit_lod0.obj'): V, _, T, _ = read_obj(f'{IN}/suit_lod0.obj')
+tri = T[np.all(np.linalg.norm(V[T] - ctr, axis=2) < 0.16, axis=1)]
+bc = np.array([(i, j, 6 - i - j) for i in range(7) for j in range(7 - i)], float) / 6
+SP_ = np.einsum('kb,tbc->tkc', bc, V[tri]).reshape(-1, 3)
+fn = np.cross(V[tri[:, 1]] - V[tri[:, 0]], V[tri[:, 2]] - V[tri[:, 0]]); fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12
+cen = V[tri].mean(1); rad = (cen - ctr) - np.outer((cen - ctr) @ ax, ax); fn *= np.sign(np.sum(fn * rad, 1))[:, None]
+SN = np.repeat(fn, len(bc), axis=0); KS = cKDTree(SP_)
+sh_ = (SP_ - ctr) @ ax; sth_ = np.arctan2((SP_ - ctr) @ e2, (SP_ - ctr) @ e1)
+def down(drop, off):
+    """the ring on the suit's surface drop (m) from the neckline, straight down the cloth (the lowest point that far
+    away in the same direction round the neck), lifted off it by off along its normal"""
+    out = []
+    for p0 in R0:
+        th0 = np.arctan2((p0 - ctr) @ e2, (p0 - ctr) @ e1)
+        js = np.array(KS.query_ball_point(p0, drop + 0.0015), int)
+        js = js[(np.linalg.norm(SP_[js] - p0, axis=1) > drop - 0.0015) & (np.abs(((sth_[js] - th0 + np.pi) % (2 * np.pi)) - np.pi) < 0.12)]
+        if len(js) == 0: _, j = KS.query(p0 - ax * drop)
+        else: j = js[np.argmin(sh_[js])]
+        out.append(SP_[j] + SN[j] * off)
+    return gaussian_filter1d(np.array(out), 6, axis=0, mode='wrap')
+rings = [down(0.010, -0.001), down(0.008, 0.0058), down(0.004, 0.0060)] + [ring(t, 0, 0) for t in np.linspace(0, 1, 7)]
 # the lip: rolls over the top and back down inside
 rings += [ring(1, 0.0015, 0.0012), ring(1, 0.0032, 0.0008), ring(1, 0.004, -0.0005), ring(0.75, 0.004, 0)]
 Vc = np.concatenate(rings); F = []
