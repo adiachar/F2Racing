@@ -57,7 +57,7 @@ public sealed partial class MenuUI
             float x = sx + i * sw;
             UiKit.Kicker(new Rect(x, top, sw, U(13)), SecCap[i], 8.5f);
             UiKit.Text(new Rect(x, top + U(12), sw - U(4), U(20)), prSecStr[i], UiKit.HeavyItalic, UiKit.Fit(prSecStr[i], UiKit.HeavyItalic, 14f, sw - U(4), 9f), UiKit.Ink);
-            if (prTopStr[i].Length > 0) UiKit.Text(new Rect(x, top + U(31), sw - U(4), U(12)), prTopStr[i], UiKit.Medium, UiKit.Fit(prTopStr[i], UiKit.Medium, 9f, sw - U(4), 6.5f), UiKit.Purple);
+            if (prTopStr[i].Length > 0) UiKit.Text(new Rect(x, top + U(31), sw - U(4), U(12)), prTopStr[i], UiKit.Medium, UiKit.Fit(prTopStr[i], UiKit.Medium, 9f, sw - U(4), 6.5f), UiKit.Violet);
         }
         UiKit.Text(new Rect(sx, top + U(41), w2 - gap, U(12)), prIdealStr, UiKit.Medium, UiKit.Fit(prIdealStr, UiKit.Medium, 9f, w2 - gap, 6.5f), UiKit.Ink);
 
