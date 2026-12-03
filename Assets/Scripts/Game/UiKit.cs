@@ -1,7 +1,7 @@
 // UiKit.cs — the shared drawing kit of every screen, drawn with IMGUI. Two looks, one kit:
 //  * LIVERY POP ("Option B"), the front end (Home, Play steps, Driver, Settings, career pages, Loading, Results,
 //    Qualifying results): a pure white page (#FFFFFF), ink text (#111111) and a warm grey (#5E5A52), the team red
-//    (#E10600) as the brand, and bold colour blocks: yellow #FFC400, blue #2450FF, green #0E9F6E, purple #7A3CFF.
+//    (#E10600) as the brand, and bold colour blocks: yellow #FFC400, blue #2450FF, green #0E9F6E, violet #7A3CFF.
 //    Shapes lean like italics (parallelograms, skewX -12°; tall panels -8°): the primary button is a red slanted block
 //    with white ExtraBold Italic capitals and an arrow, secondary actions are black slanted blocks, tags and step tabs
 //    are slanted, the nav is a black pill with the page's item as a red pill. Typeface Archivo (SIL OFL 1.1,
@@ -43,7 +43,7 @@ public static class UiKit
 
     // ---------- LIVERY POP palette (front end) ----------
     // Contrast on white: Ink 18.9:1, InkSub 6.6:1, InkMuted 5.3:1 (captions only), GoodInk 5.0:1, BadInk 5.6:1. White
-    // on Red 4.6:1, on Blue 6.1:1, on Purple 5.6:1, on Green 3.4:1 (bold / large type only); ink on Yellow 11:1.
+    // on Red 4.6:1, on Blue 6.1:1, on Violet 5.6:1, on Green 3.4:1 (bold / large type only); ink on Yellow 11:1.
     public static readonly Color Paper = Hex(0xFFFFFF);          // the page (also the 3D studio's clear colour)
     public static readonly Color Ink = Hex(0x111111);            // text, the secondary buttons, the nav pill
     public static readonly Color InkSub = Hex(0x5E5A52);         // secondary text
@@ -59,7 +59,7 @@ public static class UiKit
     public static readonly Color Yellow = Hex(0xFFC400);         // race weekend, kickers on ink, "next"
     public static readonly Color Blue = Hex(0x2450FF);           // championship, XP and level
     public static readonly Color Green = Hex(0x0E9F6E);          // practice, good, safety A / B / S
-    public static readonly Color Purple = Hex(0x7A3CFF);         // driver rating, fastest lap
+    public static readonly Color Violet = Hex(0x7A3CFF);         // driver rating, fastest lap (the HUD's Purple below is its own)
     public static readonly Color Orange = Hex(0xFF5A1F);         // bad (blocks), safety D / E
     public static readonly Color GoodInk = Hex(0x0B7A55);        // good text (safety up, gains)
     public static readonly Color BadInk = Hex(0xB23C00);         // bad text (safety down, penalties)
@@ -574,7 +574,7 @@ public static class UiKit
     // pressed: a block a touch darker (ink a touch lighter)
     public static Color PressedOf(Color bg) => bg.maxColorComponent < 0.15f ? InkPressed : new Color(bg.r * 0.84f, bg.g * 0.84f, bg.b * 0.84f, bg.a);
     // driver rating (DriverRating.cs, 0 E .. 5 A+): purple, the top grade in the team red
-    public static Color DrBlock(int g) => g >= 5 ? Team : Purple;
+    public static Color DrBlock(int g) => g >= 5 ? Team : Violet;
     // safety rating (Progression.Grades order: 0 S, 1 A, 2 B, 3 C, 4 D, 5 E): green good, yellow middle, orange bad
     public static Color SrBlock(int g) => g <= 2 ? Green : g == 3 ? Yellow : Orange;
 

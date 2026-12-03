@@ -535,7 +535,7 @@ public sealed partial class MenuUI
         float dx = x1, dy = UiKit.Rise(new Rect(0, top + U(4), 0, 0), e2, 8f).y;
         if (resPenStr != null) dx = DatumLeft(dx, dy, "Penalties", resPenStr, UiKit.BadInk);
         if (resStopsStr != null) dx = DatumLeft(dx, dy, "Pit stops", resStopsStr, UiKit.Ink);
-        dx = DatumLeft(dx, dy, resPlayerFastest ? "Fastest lap" : "Best lap", resBestStr, resPlayerFastest ? UiKit.Purple : UiKit.Ink);
+        dx = DatumLeft(dx, dy, resPlayerFastest ? "Fastest lap" : "Best lap", resBestStr, resPlayerFastest ? UiKit.Violet : UiKit.Ink);
         dx = DatumLeft(dx, dy, "Race time", resTimeStr, UiKit.Ink);
         UiKit.PopAlpha();
 
@@ -598,11 +598,11 @@ public sealed partial class MenuUI
                 else UiKit.Text(new Rect(x + cw * 0.495f, y, cw * 0.055f, rh), DriverRating.Grades[drg], UiKit.Heavy, fs * 0.85f, UiKit.InkMuted);
             }
             bool fl = i == fastestRow;
-            UiKit.Text(new Rect(x + cw * 0.55f, y, cw * 0.22f, rh), bests[i], fl ? UiKit.Heavy : UiKit.Body, fs, fl ? UiKit.Purple : UiKit.InkSub);
+            UiKit.Text(new Rect(x + cw * 0.55f, y, cw * 0.22f, rh), bests[i], fl ? UiKit.Heavy : UiKit.Body, fs, fl ? UiKit.Violet : UiKit.InkSub);
             if (fl)
             {
                 float sx = x + cw * 0.55f + UiKit.Width(bests[i], UiKit.Heavy, fs) + U(6), sw2 = UiKit.StampWidth("FL", 7.5f);
-                UiKit.Stamp(new Rect(sx, y + rh * 0.5f - U(7f), sw2, U(14)), "FL", UiKit.Purple, Color.white, 7.5f); // fastest lap
+                UiKit.Stamp(new Rect(sx, y + rh * 0.5f - U(7f), sw2, U(14)), "FL", UiKit.Violet, Color.white, 7.5f); // fastest lap
             }
             UiKit.Text(new Rect(x + cw * 0.76f, y, cw * 0.22f, rh), gaps[i], i == 0 ? UiKit.Heavy : UiKit.Body, fs, i == 0 ? UiKit.Ink : UiKit.InkSub, TextAnchor.MiddleRight);
             UiKit.PopAlpha();
