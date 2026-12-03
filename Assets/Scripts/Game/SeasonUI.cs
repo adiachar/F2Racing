@@ -719,7 +719,7 @@ public sealed class SeasonUI
     }
 
     // ---------------------------------------------------------------- contract offers (a new career)
-    int pickInfoFor = -1; string pickInfo, pickEyebrow; string[] teamLine1, teamLine2; int[] offers;
+    int pickInfoFor = -1; string pickInfo, pickEyebrow; string[] teamLine1, teamLine2, teamLine12; int[] offers;
     void DrawPick()
     {
         const string scr = "pick";
@@ -729,12 +729,13 @@ public sealed class SeasonUI
             var l = new List<int>(); for (int t = 0; t < nt; t++) if (Season.Midfield(t)) l.Add(t);
             if (l.Count == 0) for (int t = 0; t < nt; t++) l.Add(t);
             offers = l.ToArray();
-            teamLine1 = new string[nt]; teamLine2 = new string[nt];
+            teamLine1 = new string[nt]; teamLine2 = new string[nt]; teamLine12 = new string[nt];
             for (int t = 0; t < nt; t++)
             {
                 var ids = Season.GridDriversOf(t);
                 teamLine1[t] = ids.Count > 0 ? Season.Name(ids[0]) : "";
                 teamLine2[t] = ids.Count > 1 ? Season.Name(ids[1]) : "Open seat";
+                teamLine12[t] = teamLine1[t] + "  ·  " + teamLine2[t];
             }
             pickEyebrow = "New career  ·  Rookie tier  ·  " + Season.Rounds + " rounds  ·  contract offers";
         }
@@ -771,9 +772,15 @@ public sealed class SeasonUI
             UiKit.Slant(new Rect(cr.x, cr.y, csl + U(8), cr.height), Season.TeamColour(t));
             Color tc = Color.Lerp(UiKit.Ink, Color.white, s), sc = Color.Lerp(UiKit.InkSub, UiKit.InkSoft, s);
             string tn = UiKit.Upper(Season.Teams[t]);
-            UiKit.Text(new Rect(px + csl * 0.3f, cr.y + U(8), w, U(22)), tn, UiKit.HeavyItalic, UiKit.Fit(tn, UiKit.HeavyItalic, 13f, w, 8.5f), tc);
-            UiKit.Text(new Rect(px, cr.yMax - U(30), w, U(13)), teamLine1[t], UiKit.Body, UiKit.Fit(teamLine1[t], UiKit.Body, 9.5f, w, 7.5f), sc);
-            UiKit.Text(new Rect(px - csl * 0.2f, cr.yMax - U(17), w, U(13)), teamLine2[t], UiKit.Body, UiKit.Fit(teamLine2[t], UiKit.Body, 9.5f, w, 7.5f), sc);
+            // the name, then the drivers: two lines on a tall cell, one on a short one
+            float ny = cr.height >= U(62) ? cr.y + U(8) : cr.center.y - U(17);
+            UiKit.Text(new Rect(px + csl * 0.3f, ny, w, U(20)), tn, UiKit.HeavyItalic, UiKit.Fit(tn, UiKit.HeavyItalic, 13f, w, 8.5f), tc);
+            if (cr.height >= U(62))
+            {
+                UiKit.Text(new Rect(px, cr.yMax - U(30), w, U(13)), teamLine1[t], UiKit.Body, UiKit.Fit(teamLine1[t], UiKit.Body, 9.5f, w, 7.5f), sc);
+                UiKit.Text(new Rect(px - csl * 0.2f, cr.yMax - U(17), w, U(13)), teamLine2[t], UiKit.Body, UiKit.Fit(teamLine2[t], UiKit.Body, 9.5f, w, 7.5f), sc);
+            }
+            else UiKit.Text(new Rect(px, ny + U(21), w, U(13)), teamLine12[t], UiKit.Body, UiKit.Fit(teamLine12[t], UiKit.Body, 9.5f, w, 7f), sc);
             UiKit.PopAlpha();
         }
 
