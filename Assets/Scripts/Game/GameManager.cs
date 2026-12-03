@@ -1159,6 +1159,8 @@ public partial class GameManager : MonoBehaviour
         l.Sort((a, b) => a.w.CompareTo(b.w));
         return l.ToArray();
     }
+    // the ground a TV camera stands on / looks over: the circuit's own, or the real hills past the verge (RealWorld)
+    static float CamGround(float x, float z) => Mathf.Max(WorldBuilder.H(x, z), RealWorld.FinalGround(x, z));
     void BuildTvCams()
     {
         tvPts.Clear(); tvAt.Clear(); tvCur = -1; tvCarIdx = -1; tvFor = playground ? -1 : builtFor;
@@ -1169,12 +1171,19 @@ public partial class GameManager : MonoBehaviour
         double hw = track.width / 2;
         int W(int i) => ((i % N) + N) % N;
         // all solids with absolute heights (Trackside's are above the draped ground), and the model trees: trunk + crown
-        var all = new List<Trackside.Solid>(Trackside.Solids.Count + ModelLib.TreeFeet.Count * 2);
+        var all = new List<Trackside.Solid>(Trackside.Solids.Count + ModelLib.TreeFeet.Count * 2 + RealWorld.CardCrowns.Count * 2);
         foreach (var so in Trackside.Solids)
         {
             var s2 = so;
             if (s2.rel) { float g = WorldBuilder.H(s2.cx, s2.cz); s2.y0 += g; s2.y1 += g; s2.rel = false; }
             all.Add(s2);
+        }
+        // the real-world card trees near the road (RealWorld.Trees): crown + trunk, like the model trees below
+        for (int k = 0; k < RealWorld.CardCrowns.Count; k++)
+        {
+            var f = RealWorld.CardCrowns[k]; float r = f.w * 0.3f;
+            all.Add(new Trackside.Solid { cx = f.x, cz = f.z, tx = 1f, tz = 0f, hl = r, hd = r, y0 = f.y + f.w * 0.3f, y1 = f.y + f.w * 0.98f });
+            all.Add(new Trackside.Solid { cx = f.x, cz = f.z, tx = 1f, tz = 0f, hl = 0.35f, hd = 0.35f, y0 = f.y - 0.5f, y1 = f.y + f.w * 0.35f });
         }
         for (int k = 0; k < ModelLib.TreeFeet.Count; k++)
         {
@@ -1250,7 +1259,7 @@ public partial class GameManager : MonoBehaviour
                     o = hw + 25; cx = tp.x + tp.nx * sdv * o; cy = tp.y + tp.ny * sdv * o;
                     if (track.Nearest(cx, cy).dist <= hw + 20) continue;
                 }
-                var pos = new Vector3((float)cx, WorldBuilder.H(cx, cy) + up + rz * 3f, (float)cy);
+                var pos = new Vector3((float)cx, CamGround((float)cx, (float)cy) + up + rz * 3f, (float)cy);
                 bool inside = false;
                 foreach (var so in tvNear) if (Trackside.Hits(so, pos, pos, 1.5f)) { inside = true; break; }
                 if (inside) continue;
@@ -1268,7 +1277,7 @@ public partial class GameManager : MonoBehaviour
                 {
                     bool hit = false;
                     // the ground (hills, crests) at three points along the line
-                    for (int u = 1; u <= 3 && !hit; u++) { var m = Vector3.Lerp(pos, v, u * 0.25f); hit = WorldBuilder.H(m.x, m.z) > m.y - 0.3f; }
+                    for (int u = 1; u <= 3 && !hit; u++) { var m = Vector3.Lerp(pos, v, u * 0.25f); hit = CamGround(m.x, m.z) > m.y - 0.3f; }
                     // the last 2 m before the car are road (kerbs, barriers): only solids from the camera to there
                     var vEnd = Vector3.MoveTowards(v, pos, 2f);
                     if (!hit) foreach (var so in tvNear) if (Trackside.Hits(so, pos, vEnd, 0.2f)) { hit = true; break; }

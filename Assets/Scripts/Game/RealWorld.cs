@@ -44,6 +44,33 @@ public static class RealWorld
     public static float SheetLevel;       // height of the flat ground sheet round the region
     public static float LoadMs;           // time spent here during the last load, for the performance notes
     public static int Vertices, BuildingCount, TreeCount;
+    // card trees within 150 m of the road (foot x, y, z, height): GameManager.BuildTvCams keeps its cameras out of their
+    // crowns and its lines of sight clear of them (as it does for the model trees, ModelLib.TreeFeet)
+    public static readonly List<Vector4> CardCrowns = new List<Vector4>();
+    // the real ground after the build, every other grid point (~20-24 m): the TV cameras stand on it and look over it
+    // (WorldBuilder.H is the circuit's own ground; out past the verge the real hills rise above it)
+    static float[] keepG; static int kNx, kNz; static float kB, kx0, kz0;
+    public static float FinalGround(float x, float z)
+    {
+        if (keepG == null) return float.MinValue;
+        float gx = (x - kx0) / kB, gz = (z - kz0) / kB;
+        if (gx < 0f || gz < 0f || gx >= kNx - 1 || gz >= kNz - 1) return float.MinValue;
+        int i = (int)gx, j = (int)gz; float a = gx - i, b = gz - j; int k = j * kNx + i;
+        return (keepG[k] * (1 - a) + keepG[k + 1] * a) * (1 - b) + (keepG[k + kNx] * (1 - a) + keepG[k + kNx + 1] * a) * b;
+    }
+    static void KeepGround()
+    {
+        keepG = null; if (gGround == null) return;
+        kNx = (gnx + 1) / 2; kNz = (gnz + 1) / 2; kB = 2f * B; kx0 = rx0; kz0 = rz0;
+        keepG = new float[kNx * kNz];
+        for (int j = 0; j < kNz; j++)
+            for (int i = 0; i < kNx; i++)
+            {
+                // the highest of the four fine points: a camera never ends up under a crest between them
+                int fi = Mathf.Min(gnx - 1, 2 * i), fj = Mathf.Min(gnz - 1, 2 * j), fi1 = Mathf.Min(gnx - 1, fi + 1), fj1 = Mathf.Min(gnz - 1, fj + 1);
+                keepG[j * kNx + i] = Mathf.Max(Mathf.Max(gGround[fj * gnx + fi], gGround[fj * gnx + fi1]), Mathf.Max(gGround[fj1 * gnx + fi], gGround[fj1 * gnx + fi1]));
+            }
+    }
     public static string Timing = "";     // ms per stage of the last load
     static System.Diagnostics.Stopwatch stage = new System.Diagnostics.Stopwatch();
     static void Mark(string what) { Timing += what + " " + stage.Elapsed.TotalMilliseconds.ToString("F0") + "  "; stage.Restart(); }
@@ -76,6 +103,9 @@ public static class RealWorld
         public float brickShare;       // share of houses in brick
         public float pitched = 0.55f;  // share of houses without roof data that get a pitched roof
         public bool clean;             // a clean, freshly painted city (Monaco): offices pastel / white too, data colours muted
+        public bool modern;            // no Italian shutters, blinds or stone palazzi (Japan, Texas): plain windows, modern civic blocks
+        public float tallShare;        // share of mid-size buildings without height data that are 2-4x as tall (mid-rise blocks)
+        public bool dunes;             // coastal dunes (Zandvoort): the 30 m height data smooths them away; ridges put back, marram grass
     }
     static Color C(float r, float g, float b) => new Color(r, g, b);
     static readonly Color[] Greys = { C(0.86f, 0.86f, 0.85f), C(0.78f, 0.80f, 0.82f), C(0.88f, 0.86f, 0.80f), C(0.70f, 0.74f, 0.78f), C(0.82f, 0.78f, 0.72f) };
@@ -98,7 +128,7 @@ public static class RealWorld
                 s.tiles = new[] { C(0.70f, 0.38f, 0.26f), C(0.64f, 0.40f, 0.30f), C(0.76f, 0.48f, 0.34f) }; s.flat = C(0.82f, 0.79f, 0.74f); break;
             case "zandvoort":
                 s.walls = new[] { C(0.95f, 0.95f, 0.93f), C(0.90f, 0.88f, 0.84f), C(0.82f, 0.80f, 0.76f), C(0.92f, 0.90f, 0.86f) };
-                s.house = 1; s.brickShare = 0.75f; s.pitched = 0.8f;
+                s.house = 1; s.brickShare = 0.75f; s.pitched = 0.8f; s.dunes = true;
                 s.tiles = new[] { C(0.30f, 0.20f, 0.17f), C(0.24f, 0.22f, 0.22f), C(0.42f, 0.24f, 0.18f) }; break;
             case "silverstone":
                 s.walls = new[] { C(0.92f, 0.89f, 0.82f), C(0.85f, 0.82f, 0.76f), C(0.95f, 0.94f, 0.90f) };
@@ -114,10 +144,12 @@ public static class RealWorld
                 s.tiles = new[] { C(0.80f, 0.37f, 0.21f), C(0.74f, 0.36f, 0.22f), C(0.68f, 0.40f, 0.28f), C(0.60f, 0.38f, 0.30f) }; break;
             case "suzuka":
                 s.walls = new[] { C(0.92f, 0.92f, 0.90f), C(0.86f, 0.85f, 0.82f), C(0.80f, 0.78f, 0.74f), C(0.88f, 0.84f, 0.76f) };
-                s.pitched = 0.75f; s.tiles = new[] { C(0.28f, 0.30f, 0.34f), C(0.34f, 0.36f, 0.40f), C(0.42f, 0.30f, 0.24f) }; break;
+                s.pitched = 0.75f; s.tiles = new[] { C(0.28f, 0.30f, 0.34f), C(0.34f, 0.36f, 0.40f), C(0.42f, 0.30f, 0.24f) };
+                s.modern = true; s.tallShare = 0.2f; break;
             case "austin":
                 s.walls = new[] { C(0.88f, 0.84f, 0.76f), C(0.80f, 0.78f, 0.74f), C(0.92f, 0.90f, 0.86f), C(0.76f, 0.70f, 0.62f) };
-                s.brickShare = 0.15f; s.pitched = 0.8f; s.tiles = new[] { C(0.30f, 0.29f, 0.28f), C(0.40f, 0.36f, 0.32f), C(0.34f, 0.30f, 0.27f) }; break;
+                s.brickShare = 0.15f; s.pitched = 0.8f; s.tiles = new[] { C(0.30f, 0.29f, 0.28f), C(0.40f, 0.36f, 0.32f), C(0.34f, 0.30f, 0.27f) };
+                s.modern = true; s.tallShare = 0.05f; break;
             case "budapest":
                 s.walls = new[] { C(0.94f, 0.88f, 0.70f), C(0.92f, 0.92f, 0.88f), C(0.88f, 0.80f, 0.70f), C(0.90f, 0.86f, 0.78f) };
                 s.pitched = 0.85f; s.tiles = new[] { C(0.58f, 0.30f, 0.22f), C(0.50f, 0.28f, 0.22f), C(0.36f, 0.34f, 0.33f) }; break;
@@ -142,7 +174,7 @@ public static class RealWorld
     public static void Load(Track t)
     {
         Active = Ready = HasBuildings = HasVegetation = HasWaterAreas = HasTerrain = false;
-        D = null; trk = t; FreeGrids(); Vertices = BuildingCount = TreeCount = 0; LoadMs = 0;
+        D = null; trk = t; FreeGrids(); Vertices = BuildingCount = TreeCount = 0; LoadMs = 0; CardCrowns.Clear(); keepG = null;
         ModelLib.Reset(); // (real tree / shrub / lamp models are queued per build)
         if (t == null || t.def == null || t.N < 8) return;
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -228,6 +260,7 @@ public static class RealWorld
         rx1 = rx0 + (gnx - 1) * B; rz1 = rz0 + (gnz - 1) * B;
         Region = new Rect(rx0, rz0, rx1 - rx0, rz1 - rz0);
         lnx = Mathf.Clamp(Mathf.CeilToInt((rx1 - rx0) / 3f), 64, LandCap); lnz = Mathf.Clamp(Mathf.CeilToInt((rz1 - rz0) / 3f), 64, LandCap);
+        lnx &= ~3; lnz &= ~3; // (whole 4 x 4 blocks: else Compress() leaves the map RGBA32, 4x the memory and bandwidth)
         lcx = (rx1 - rx0) / lnx; lcz = (rz1 - rz0) / lnz;
         lid = new ushort[lnx * lnz]; lflag = new byte[lnx * lnz];
         Mark("field");
@@ -327,12 +360,17 @@ public static class RealWorld
     }
 
     // ---------------------------------------------------------------- which buildings: nearest first, within budget
-    struct BCand { public float d, cx, cz, rad; public int b; }
+    struct BCand { public float d, cx, cz, rad, key; public int b; }
+    // tall buildings (20 m and up in the data) past the buildings' reach, out to the fog: the far skyline of a town
+    // (Austin's downtown, the blocks round Suzuka), simple boxes in one never-culled mesh
+    static int SkyBudget => gfx <= 1 ? 60 : gfx == 2 ? 160 : 260;
+    static MB skyMB; public static int SkyCount;
     static void SelectBuildings()
     {
         selB.Clear(); selBd.Clear();
         if (D.bN == 0) return;
-        float reach = BuildingReach; var cand = new List<BCand>();
+        float reach = BuildingReach, skyReach = Mathf.Min(gfx <= 1 ? 1500f : 2300f, RenderSettings.fogEndDistance * 1.05f);
+        var cand = new List<BCand>(); var sky = new List<BCand>(); SkyCount = 0;
         for (int b = 0; b < D.bN; b++)
         {
             int n = D.bCnt[b], o = D.bOff[b]; if (n < 3) continue;
@@ -343,26 +381,78 @@ public static class RealWorld
             float rad = 0;
             for (int k = 0; k < n; k++) { float dx = D.bX[o + k] - cx, dz = D.bZ[o + k] - cz; rad = Mathf.Max(rad, dx * dx + dz * dz); }
             rad = Mathf.Sqrt(rad); if (rad > 450f) continue;
-            float d = Dist(cx, cz) - rad;
-            if (d > reach) continue;
+            float d = Dist(cx, cz) - rad, hb = D.bH[b];
+            if (d > reach)
+            {
+                if (hb >= 20f && d < skyReach && rad > 6f) sky.Add(new BCand { d = d, cx = cx, cz = cz, rad = rad, b = b, key = d - 12f * Mathf.Min(hb, 120f) });
+                continue;
+            }
             float area = Mathf.Abs(PolyArea(D.bX, D.bZ, o, n));
             if (area < 6f || ((D.bKind[b] == 7 || area < 30f) && d > 220f)) continue;
-            cand.Add(new BCand { d = d, cx = cx, cz = cz, rad = rad, b = b });
+            // nearest first, but past 300 m a tall building comes before the houses round it (the budget ends in the
+            // far town, where the tall ones make the skyline)
+            cand.Add(new BCand { d = d, cx = cx, cz = cz, rad = rad, b = b, key = d - (d > 300f ? 5f * Mathf.Min(hb, 80f) : 0f) });
         }
-        cand.Sort((a, c) => a.d.CompareTo(c.d));
+        cand.Sort((a, c) => a.key.CompareTo(c.key));
+        sky.Sort((a, c) => a.key.CompareTo(c.key));
+        for (int q = 0; q < sky.Count && q < SkyBudget; q++)
+        {
+            var c = sky[q];
+            if (Environment.Reserved(c.cx, c.cz, c.rad + 60f) || Waterfront.HasWater && Waterfront.InWater(c.cx, c.cz)) continue;
+            cand.Add(c); // (after the near ones: they go into the sky mesh by distance, see Buildings)
+        }
         float lim = wallLat + (street ? 0.8f : 3f);
-        int budget = BuildingBudget;
+        int budget = BuildingBudget + SkyBudget, near = 0;
         for (int q = 0; q < cand.Count && selB.Count < budget; q++)
         {
             var c = cand[q]; int b = c.b, n = D.bCnt[b], o = D.bOff[b];
+            if (c.d <= reach && near >= BuildingBudget) continue;
             if (PadDist(c.cx, c.cz) < c.rad + 15f) continue;
             if (Environment.Reserved(c.cx, c.cz, c.rad * 0.7f)) continue;
+            // (a tall map building next to a landmark is that landmark: Austin's tower stood twice)
+            if (D.bH[b] > 40f && Environment.Reserved(c.cx, c.cz, c.rad + 60f)) continue;
             if (Waterfront.HasWater && Waterfront.InWater(c.cx, c.cz)) continue;
-            if (c.d < 90f && Conflicts(o, n, lim, c.cx, c.cz, c.d)) continue;
+            if (c.d < 90f && Conflicts(o, n, lim, c.cx, c.cz, c.d))
+            {
+                // a big stand / hall from the map that reaches the barrier strip (the map is a few metres off the game's
+                // track): moved back behind it, not dropped (Budapest's and Catalunya's main grandstands went missing)
+                if (D.bKind[b] != 4 || c.rad < 15f || !ShiftBack(b, o, n, lim, ref c)) continue;
+            }
             selB.Add(b); selBd.Add(Mathf.Max(0f, c.d));
+            if (c.d <= reach) near++; else SkyCount++;
             WorldGeo.Fill(D.bX, D.bZ, o, n, rx0, rz0, lcx, lcz, lnx, lnz, (r, a, e) => { int w = r * lnx; for (int k = a; k <= e; k++) lflag[w + k] |= 2; });
         }
         BuildingCount = selB.Count;
+    }
+    // move a footprint straight away from the track until it clears the strip behind the barrier (at most 24 m; in place,
+    // the data is parsed fresh for every load); false when it still conflicts (a Trackside stand or the pits are there)
+    static bool ShiftBack(int b, int o, int n, float lim, ref BCand c)
+    {
+        if (!TrackDir(c.cx, c.cz, 300f, out var toT)) return false;
+        float moved = 0f, need = lim + 0.8f;
+        for (int it = 0; it < 4; it++)
+        {
+            float pen = 0f;
+            for (int k = 0; k < n; k++)
+            {
+                float ax = D.bX[o + k], az = D.bZ[o + k], bx = D.bX[o + (k + 1) % n], bz = D.bZ[o + (k + 1) % n];
+                float len = Mathf.Sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+                int steps = Mathf.Clamp(Mathf.CeilToInt(len / 4f), 1, 200);
+                for (int s = 0; s < steps; s++)
+                {
+                    float u = (float)s / steps, x = ax + (bx - ax) * u, z = az + (bz - az) * u;
+                    pen = Mathf.Max(pen, need - TrackDist(x, z, need));
+                }
+            }
+            if (pen <= 0.01f) break;
+            float step = pen + 0.5f;
+            if (moved + step > 24f) return false;
+            for (int k = 0; k < n; k++) { D.bX[o + k] -= toT.x * step; D.bZ[o + k] -= toT.z * step; }
+            c.cx -= toT.x * step; c.cz -= toT.z * step; moved += step;
+        }
+        if (Conflicts(o, n, lim, c.cx, c.cz, c.d) || PadDist(c.cx, c.cz) < c.rad + 15f) return false;
+        c.d = Dist(c.cx, c.cz) - c.rad;
+        return true;
     }
     // does the footprint reach the road, the strip up to behind the barrier, or a stand / pit building?
     static bool Conflicts(int o, int n, float lim, float cx, float cz, float d)
@@ -397,7 +487,7 @@ public static class RealWorld
         {
             int n = D.lCnt[l], o = D.lOff[l]; if (n < 2) continue;
             int kind = D.lKind[l];
-            float reach = (kind <= 1 ? 1700f : kind == 2 ? 1300f : kind == 3 ? 900f : kind == 4 ? 280f : 1300f) * k;
+            float reach = (kind <= 1 ? 1700f : kind == 2 ? 1300f : kind == 3 ? 900f : kind == 4 ? 150f : 1300f) * k; // (footpaths: thin, unseen past ~150 m)
             float dmin = float.MaxValue;
             for (int q = 0; q < n; q++)
             {
@@ -435,8 +525,15 @@ public static class RealWorld
     // Low and wide (+-2 m over ~400 m, +-0.8 m over ~120 m): buildings, roads, water and trees all take their heights
     // from this ground afterwards, so nothing floats. Flatter in water polygons (rivers keep one level).
     static float und;
+    // dune ridges (ridged noise, two scales) on grass, sand, scrub and wetland past the circuit's own ground
+    static float Dune(float x, float z)
+    {
+        float r1 = 1f - Mathf.Abs(2f * Noise(x / 150f + 0.37f * z / 150f, z / 150f, 91) - 1f), r2 = 1f - Mathf.Abs(2f * Noise(x / 52f, z / 52f + 0.4f * x / 52f, 93) - 1f);
+        return 10f * r1 * r1 + 3.2f * r2 * r2 - 4f;
+    }
     static float Undulation(float x, float z, float d)
     {
+        if (sty.dunes) return 0f; // (DunePass)
         float far = Smooth((d - c0 - 20f) / 300f);
         if (far <= 0f) return 0f;
         int kind = KindAt(x, z, out _);
@@ -448,6 +545,7 @@ public static class RealWorld
     static void Heights()
     {
         und = street || env == null ? 0f : Mathf.Clamp(env.rough / 1.2f, 0.4f, 1.8f);
+
         int n = gnx * gnz; gGround = new float[n]; gW = new float[n];
         var hf = WorldBuilder.Height; float lowR = B * 1.1f + 2f;
         for (int j = 0; j < gnz; j++)
@@ -477,6 +575,50 @@ public static class RealWorld
                 gGround[k] = y; gW[k] = w;
             }
         }
+        if (sty.dunes && !street) DunePass();
+    }
+    // dunes on the open land (grass, sand, scrub, wetland, the woods on them); the weight is blurred (~50 m) so they fade
+    // out smoothly at a town, a car park or the water instead of standing there as a cliff
+    static void DunePass()
+    {
+        int n = gnx * gnz; var w = new float[n]; var t = new float[n];
+        for (int j = 0; j < gnz; j++)
+            for (int i = 0; i < gnx; i++)
+            {
+                float x = rx0 + i * B, z = rz0 + j * B; int kd = KindAt(x, z, out _);
+                w[j * gnx + i] = kd == 0 || kd == 1 || kd == 6 || kd == 8 || kd == 10 ? Smooth((Dist(x, z) - c0 - 12f) / 110f) : 0f;
+            }
+        int r = Mathf.Max(2, Mathf.RoundToInt(25f / B));
+        for (int pass = 0; pass < 2; pass++)
+        {
+            for (int j = 0; j < gnz; j++) // along x
+            {
+                float acc = 0f; int row = j * gnx;
+                for (int i = -r; i <= r; i++) acc += w[row + Mathf.Clamp(i, 0, gnx - 1)];
+                for (int i = 0; i < gnx; i++)
+                {
+                    t[row + i] = acc / (2 * r + 1);
+                    acc += w[row + Mathf.Min(gnx - 1, i + r + 1)] - w[row + Mathf.Max(0, i - r)];
+                }
+            }
+            for (int i = 0; i < gnx; i++) // along z
+            {
+                float acc = 0f;
+                for (int j = -r; j <= r; j++) acc += t[Mathf.Clamp(j, 0, gnz - 1) * gnx + i];
+                for (int j = 0; j < gnz; j++)
+                {
+                    w[j * gnx + i] = acc / (2 * r + 1);
+                    acc += t[Mathf.Min(gnz - 1, j + r + 1) * gnx + i] - t[Mathf.Max(0, j - r) * gnx + i];
+                }
+            }
+        }
+        for (int j = 0; j < gnz; j++)
+            for (int i = 0; i < gnx; i++)
+            {
+                int k = j * gnx + i; if (w[k] < 0.01f || gW[k] <= 0f) continue;
+                float x = rx0 + i * B, z = rz0 + j * B, e = Mathf.Min(Mathf.Min(x - rx0, rx1 - x), Mathf.Min(z - rz0, rz1 - z));
+                gGround[k] += Dune(x, z) * w[k] * gW[k] * Smooth(e / 250f);
+            }
     }
 
     // lowest of the circuit's ground at the point and four points round it (HeightField.Lowest takes 17 samples)
@@ -677,6 +819,7 @@ public static class RealWorld
         }
         catch (System.Exception e) { Debug.LogError("RealWorld: " + e); }
         bufs.Clear();
+        KeepGround();
         FreeGrids(); D = null; // (the flags HasBuildings ... stay for the rest of this load)
         LoadMs += (float)sw.Elapsed.TotalMilliseconds;
         Debug.Log("RealWorld " + t.def.id + ": " + BuildingCount + " buildings, " + TreeCount + " trees (bank cells " + bankStat[0] + ", planted " + bankStat[1] + ", cut near/blocked/kind/flag/free " + bankStat[2] + "/" + bankStat[3] + "/" + bankStat[4] + "/" + bankStat[5] + "/" + bankStat[6] + "), " + BandCount + " forest-edge cards, " + OutfieldCount + " hedge/copse plants, "
@@ -686,7 +829,7 @@ public static class RealWorld
     static void FreeGrids()
     {
         Ready = false;
-        gGround = gTop = gW = gCan = gEff = gFd = gFloor = null; crowns.Clear(); lid = null; lflag = null; waterL = null; cStep = null; cDist = null; tbk = null;
+        gGround = gTop = gW = gCan = gEff = gFd = gFloor = gPlant = null; crowns.Clear(); lid = null; lflag = null; waterL = null; cStep = null; cDist = null; tbk = null;
     }
 
     // ---------------------------------------------------------------- terrain
@@ -1057,7 +1200,7 @@ public static class RealWorld
     static float NearTier => gfx <= 1 ? 220f : gfx == 2 ? 320f : 400f;
     static void Buildings()
     {
-        float near = NearTier;
+        float near = NearTier; skyMB = null;
         for (int q = 0; q < selB.Count; q++)
         {
             float d = selBd[q];
@@ -1086,17 +1229,21 @@ public static class RealWorld
     // classes: 0 home, 1 flats, 2 office, 3 industrial, 4 shed / garages, 5 stand, 6 civic / church
     static int fClass, fPal; // palette: 0 plaster colours, 1 brick, 2 greys, 3 stone
     static Vector2 fUpC, fGfC; static float fBw, fFh, fGfH, fCap, fCornice;
+    static bool fRace; // the building stands inside the circuit's grounds (paddock, team and media buildings)
     static void Facade(int kind, float H, float area, float h, float h2, float h3)
     {
+        // inside the circuit's grounds a "house" from the map is a team / paddock / media building: offices, or a hall
+        if (fRace && (kind == 0 || kind == 1)) kind = area > 1200f && H <= 12f ? 3 : 2;
         fBw = 3f; fFh = 3.2f; fGfH = 3.4f; fPal = 0; fCap = 0.75f; fCornice = 0.28f;
         // upper floors of a home: green or brown shutters (persiane), or roller blinds (tapparelle) behind a stone surround
         Vector2 home;
         float shut = sty.house == 0 ? 0.8f : 0.62f;
         if (h < sty.brickShare) { home = CellUv(CBrickWin); fPal = 1; }
+        else if (sty.modern) home = CellUv(CPanelWin, CFlats, 0.15f); // (plain sash windows in painted walls / siding)
         else if (h2 < shut * 0.6f) home = CellUv(CShutG, CShutGx, 0.3f);
         else if (h2 < shut) home = CellUv(CShutB, CShutBx, 0.3f);
         else home = CellUv(CBlind, CBlindx, 0.3f);
-        Vector2 gfHome = CellUv(GBarred, GDoor, 0.22f), gfShop = CellUv(GShop, GGarage, 0.25f);
+        Vector2 gfHome = sty.modern ? CellUv(CPanelWin, h3 < 0.5f ? GDoor : GGarage, 0.25f) : CellUv(GBarred, GDoor, 0.22f), gfShop = CellUv(GShop, GGarage, 0.25f);
         if (kind == 7 || kind == 0 && area < 40f)
         {
             fClass = 4; fPal = 2; fBw = 3f; fFh = fGfH = 3f;
@@ -1108,7 +1255,12 @@ public static class RealWorld
             fClass = 3; fPal = 2; fBw = 6f; fFh = fGfH = 6f; fCap = 0.6f; fCornice = 0f;
             fUpC = CellUv(CIndustry); fGfC = CellUv(CIndustry, GLoading, 0.18f);
         }
-        else if (kind == 4 && area < 900f) { fClass = 5; fPal = 2; fBw = fFh = fGfH = 4.6f; fUpC = fGfC = CellUv(CConcrete); fCornice = 0f; }
+        else if (kind == 4 && area < 900f)
+        {
+            // small club house / kiosk / pavilion: concrete panels with windows and a door or two, not a blank box
+            fClass = 5; fPal = 2; fBw = fFh = fGfH = 4.6f; fCornice = 0f;
+            fUpC = CellUv(CPanelWin, CConcrete, 0.35f); fGfC = CellUv(CPanelWin, GLobby, 0.25f);
+        }
         else if (kind == 4)
         {
             // a big sports hall / stand block that is not built as a stand (far, or not a long rectangle): no more blank
@@ -1117,9 +1269,15 @@ public static class RealWorld
             fClass = 3; fPal = 2; fBw = 4.6f; fFh = 4.6f; fGfH = 4.6f; fCap = 0.7f; fCornice = 0f;
             fUpC = h2 < 0.5f ? CellUv(CIndustry) : CellUv(CPanelWin); fGfC = CellUv(CPanelWin, GLobby, 0.35f);
         }
+        else if (kind == 5 && sty.modern || kind == 8 && H <= 26f)
+        {
+            // modern civic block (school, hall, station) / a hotel by the circuit: concrete panels or ribbon windows over a lobby
+            fClass = 2; fPal = 2; fFh = 3.6f; fGfH = 4.2f; fCornice = 0f; fCap = 0.8f;
+            fUpC = h2 < 0.5f ? CellUv(CPanelWin) : CellUv(COffice); fGfC = CellUv(GLobby, CPanelWin, 0.4f);
+        }
         else if (kind == 5 || kind == 6) { fClass = 6; fPal = 3; fFh = fGfH = 4f; fUpC = fGfC = CellUv(CStone); fCornice = 0.4f; fCap = 0.9f; }
         else if (kind == 8 && H > 26f) { fClass = 2; fPal = 2; fFh = 3.4f; fGfH = 4.2f; fUpC = CellUv(CTower); fGfC = CellUv(GLobby); fCornice = 0f; fCap = 0.9f; }
-        else if (kind == 2 && (H > 11f || h > 0.5f))
+        else if (kind == 2 && (H > 11f || h > 0.5f || fRace))
         {
             fClass = 2; fPal = 2; fFh = 3.6f; fGfH = 4.2f; fCornice = 0.15f; fCap = 0.9f;
             fUpC = h2 < 0.5f ? CellUv(COffice) : CellUv(CPanelWin); fGfC = CellUv(GLobby, GShop, 0.3f);
@@ -1181,7 +1339,13 @@ public static class RealWorld
         }
         float h0 = Hash(b, 1), h1 = Hash(b, 2), h2 = Hash(b, 3), h3 = Hash(b, 4);
         int kind = D.bKind[b];
-        float H = D.bH[b]; if (H <= 0.5f) H = EstimateHeight(kind, area, h0);
+        float H = D.bH[b];
+        if (H <= 0.5f)
+        {
+            H = EstimateHeight(kind, area, h0);
+            // mid-rise blocks among the houses (Suzuka: one height everywhere read as a model village)
+            if (sty.tallShare > 0f && kind <= 2 && area > 150f && Hash(b, 5) > 1f - sty.tallShare) H *= 1.8f + 1.6f * h2;
+        }
         else H = Mathf.Max(H, MinHeight(kind, area)); // (the ML heights run low: a two-storey house reads as a shed)
         H = Mathf.Min(H, 400f);
         float minH = D.bMinH[b]; if (minH >= H - 1f) minH = 0f;
@@ -1190,6 +1354,8 @@ public static class RealWorld
         cx /= n; cz /= n;
         curTint = new Vector4(1f, 1f, 1f, 0f);
         if (kind == 4 && dist < 260f && lod < 2 && fill > 0.6f && hl >= 8f && hs >= 3.5f && Stand(b, ocx, ocz, ax, az, hl, hs, gmin, gmax)) return;
+        if (kind == 4 && dist < 260f && lod < 2 && fill <= 0.6f && area > 400f && StandPieces(b, n, area)) return;
+        fRace = KindAt(cx, cz, out _) == 11;
         float top = gmin + H;
         // near the track: a solid for the TV cameras (Trackside.Solids), the footprint's rectangle up to the roof
         if (dist < 160f) Trackside.AddSolid(new Vector3(ocx, 0f, ocz), new Vector3(ax, 0f, az), hl, hs, gmin - 1f, top + 2.5f, false);
@@ -1220,7 +1386,7 @@ public static class RealWorld
         Color roofC = roof == 0 ? sty.flat * (0.9f + 0.15f * h2) : roof == 3 ? (h2 < 0.5f ? C(0.42f, 0.58f, 0.52f) : C(0.55f, 0.56f, 0.58f))
                     : metal ? C(0.68f, 0.69f, 0.70f) * (0.88f + 0.16f * h1) : sty.tiles[(int)(h2 * 7919f) % sty.tiles.Length] * (0.92f + 0.12f * h1);
         roofC.a = 1f;
-        var mb = Buf(SBuild, Block(cx, cz), n * 40 + 160);
+        var mb = dist > BuildingReach ? (skyMB ?? (skyMB = new MB())) : Buf(SBuild, Block(cx, cz), n * 40 + 160);
         trimOn = home && fPal != 1;
         Color ao = G(lod == 2 ? 1f : 0.72f);
         bool parapet = roof == 0 && lod < 2 && fClass != 4 && H > 4f;
@@ -1546,6 +1712,64 @@ public static class RealWorld
         return true;
     }
 
+    // a curved or bent stand from the map (a band round a corner: its rectangle is mostly empty, so it was drawn as an
+    // office block): straight Stand() pieces along its longest run of track-facing edges, each about one chord of the
+    // curve and as deep as the band, so the crowd faces the track all round the corner
+    static bool[] faceT = new bool[256];
+    static bool StandPieces(int b, int n, float area)
+    {
+        if (faceT.Length < n) faceT = new bool[px.Length];
+        int nf = 0;
+        for (int k = 0; k < n; k++)
+        {
+            int k2 = (k + 1) % n; float dx = px[k2] - px[k], dz = pz[k2] - pz[k], len = Mathf.Sqrt(dx * dx + dz * dz);
+            faceT[k] = false; if (len < 0.5f) continue;
+            float mx = (px[k] + px[k2]) * 0.5f, mz = (pz[k] + pz[k2]) * 0.5f;
+            if (TrackDir(mx, mz, 160f, out var toT) && (dz * toT.x - dx * toT.z) / len > 0.45f) { faceT[k] = true; nf++; }
+        }
+        if (nf == 0 || nf == n) return false;
+        // the longest circular run of facing edges
+        int bestS = -1, bestN = 0; float bestL = 0f;
+        for (int k = 0; k < n; k++)
+        {
+            if (!faceT[k] || faceT[(k + n - 1) % n]) continue;
+            float L = 0f; int m = 0;
+            while (m < n && faceT[(k + m) % n]) { int e = (k + m) % n, e2 = (e + 1) % n; L += Mathf.Sqrt((px[e2] - px[e]) * (px[e2] - px[e]) + (pz[e2] - pz[e]) * (pz[e2] - pz[e])); m++; }
+            if (L > bestL) { bestL = L; bestS = k; bestN = m; }
+        }
+        if (bestS < 0 || bestL < 24f) return false;
+        float depth = Mathf.Clamp(area / bestL, 7f, 28f), hs = depth * 0.5f;
+        int built = 0, q = 0;
+        while (q < bestN)
+        {
+            // one chord: edges while it stays under ~30 m and within ~22 degrees of its first edge
+            int s0 = (bestS + q) % n; float sx = px[s0], sz = pz[s0];
+            int e1 = (s0 + 1) % n; float dx0 = px[e1] - sx, dz0 = pz[e1] - sz, l0 = Mathf.Max(1e-3f, Mathf.Sqrt(dx0 * dx0 + dz0 * dz0));
+            float ex = px[e1], ez = pz[e1]; q++;
+            while (q < bestN)
+            {
+                int e = (bestS + q) % n, e2 = (e + 1) % n;
+                float dx = px[e2] - px[e], dz = pz[e2] - pz[e], l = Mathf.Max(1e-3f, Mathf.Sqrt(dx * dx + dz * dz));
+                float cl = Mathf.Sqrt((px[e2] - sx) * (px[e2] - sx) + (pz[e2] - sz) * (pz[e2] - sz));
+                if (cl > 30f || (dx * dx0 + dz * dz0) / (l * l0) < 0.93f) break;
+                ex = px[e2]; ez = pz[e2]; q++;
+            }
+            float cx = ex - sx, cz = ez - sz, clen = Mathf.Sqrt(cx * cx + cz * cz);
+            if (clen < 9f) continue;
+            float ax = cx / clen, az = cz / clen;
+            Vector3 F = new Vector3(az, 0f, -ax); // out of the ring (to the track)
+            float ocx = (sx + ex) * 0.5f - F.x * hs, ocz = (sz + ez) * 0.5f - F.z * hs, hl = clen * 0.5f + 0.6f;
+            float gmin = float.MaxValue, gmax = float.MinValue;
+            for (int c = 0; c < 4; c++)
+            {
+                float u = (c & 1) == 0 ? -hl : hl, v = c < 2 ? -hs : hs;
+                float g = Ground(ocx + ax * u + F.x * v, ocz + az * u + F.z * v); gmin = Mathf.Min(gmin, g); gmax = Mathf.Max(gmax, g);
+            }
+            if (Stand(b, ocx, ocz, ax, az, hl, hs, gmin, gmax)) built++;
+        }
+        return built > 0;
+    }
+
     // one wall quad from height y0 to y1 along an edge; uv in tiles (bays across, storeys of fh up from "org");
     // trim: lighter corner strips at both ends (the shader reads the wall's length in tiles from uv3.w)
     static void Wall(MB b, float x0, float z0, float x1, float z1, float y0, float y1, Vector3 outw, float bays, float org, float fh, Vector2 cell, Color c0, Color c1, bool trim = false)
@@ -1672,9 +1896,18 @@ public static class RealWorld
     struct TCand { public float x, z, h, pr; public byte src; }
     static readonly int[] bankStat = new int[7]; // load-time log: street-bank planting (cells, planted, rejections)
     struct MPend { public float x, y, z, edge, sz; public Color lc; public int nc; }
+    // grid points (B) with a planted tree within a cell: the land map keeps the leaf litter there, treetops elsewhere
+    static float[] gPlant;
+    static void MarkPlanted(float x, float z)
+    {
+        int ci = Mathf.RoundToInt((x - rx0) / B), cj = Mathf.RoundToInt((z - rz0) / B);
+        for (int j = Mathf.Max(0, cj - 1); j <= Mathf.Min(gnz - 1, cj + 1); j++)
+            for (int i = Mathf.Max(0, ci - 1); i <= Mathf.Min(gnx - 1, ci + 1); i++) gPlant[j * gnx + i] = 1f;
+    }
     static void Trees()
     {
         crowns.Clear(); System.Array.Clear(bankStat, 0, bankStat.Length);
+        gPlant = new float[gnx * gnz];
         if (!HasVegetation) return; // (no vegetation in the data: Environment.Trees planted the usual ones)
         int budget = TreeBudget; float reach = TreeReach, near = wallLat + (street ? 1.5f : 3f);
         var cand = new List<TCand>();
@@ -1740,12 +1973,14 @@ public static class RealWorld
             float d = Dist(x, z);
             bool bk = t.src == 3;
             if (d < near + 14f && TrackDist(x, z, near) < near) { if (bk) bankStat[2]++; continue; }
-            if (Trackside.Blocked(x, z, 3f) || PadDist(x, z) < 8f) { if (bk) bankStat[3]++; continue; }
+            // (a crown reaches ~7 m: 3 m kept trees through the stands' seats; street circuits keep 3 m, their gaps are narrow)
+            if (Trackside.Blocked(x, z, street ? 3f : 7.5f) || PadDist(x, z) < 8f) { if (bk) bankStat[3]++; continue; }
             if (Waterfront.HasWater && Waterfront.InWater(x, z)) continue;
             int kind = KindAt(x, z, out int id); if (kind == 5) { if (bk) bankStat[4]++; continue; }
             if (Flagged(x, z) || Flagged(x + 2.5f, z) || Flagged(x - 2.5f, z) || Flagged(x, z + 2.5f) || Flagged(x, z - 2.5f)) { if (bk) bankStat[5]++; continue; }
             if (!Environment.Free(x, z, 3f)) { if (bk) bankStat[6]++; continue; }
             if (bk) bankStat[1]++;
+            MarkPlanted(x, z);
             // kind and size
             TreeKind tk;
             float r = (float)rnd.NextDouble();
@@ -1776,6 +2011,7 @@ public static class RealWorld
             }
             var mb = Buf(STree, Block(x, z), 12);
             Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), tk, sz, lc, rnd, nc);
+            if (d < 150f && tk != TreeKind.Scrub) CardCrowns.Add(new Vector4(x, y, z, bh * sz));
             TreeCount++;
         }
         if (mdl)
@@ -1786,6 +2022,7 @@ public static class RealWorld
                 {
                     var mb = Buf(STree, Block(mp.x, mp.z), 12);
                     Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(mp.x, mp.y, mp.z), TreeKind.Broadleaf, mp.sz, mp.lc, rnd, mp.nc);
+                    if (mp.edge < 150f) CardCrowns.Add(new Vector4(mp.x, mp.y, mp.z, BaseH(TreeKind.Broadleaf) * mp.sz));
                 }
             ModelLib.PlaceProps(trk);
             ParkFurniture();
@@ -2345,9 +2582,9 @@ public static class RealWorld
     // circuit fill with rows of parked cars, nose to nose in pairs of rows with an aisle between, aligned with the
     // area's longest side; a slow noise leaves some stretches empty, so it reads as a real car park, not a grid. Real
     // colour mix (white, black, greys, silver, then blue, red, a few others), hatchbacks / saloons / SUVs. Each car is
-    // 4 boxes (40 triangles; 2 boxes beyond 350 m) in the buildings' mesh of its block: no draw calls, culled with the
+    // 4 boxes (40 triangles; 2 boxes beyond 150 m) in the buildings' mesh of its block: no draw calls, culled with the
     // block. Never on a road, a building, the pad, water, or next to the circuit's own things (Trackside / Environment).
-    static int CarBudget => gfx <= 1 ? 0 : gfx == 2 ? 450 : 900;
+    static int CarBudget => gfx <= 1 ? 0 : gfx == 2 ? 350 : 800;
     public static int CarCount;
     struct PCar { public float x, z, d, ax, az; public byte flip; }
     static readonly Vector4[] CarPaints =
@@ -2365,7 +2602,7 @@ public static class RealWorld
         {
             int n = D.aCnt[p], o = D.aOff[p];
             if (n < 3 || D.aKind[p] != 7) continue;
-            float area = Mathf.Abs(PolyArea(D.aX, D.aZ, o, n)); if (area < 300f || area > 250000f) continue;
+            float area = Mathf.Abs(PolyArea(D.aX, D.aZ, o, n)); if (area < 300f || area > 1500000f) continue;
             float mnx = float.MaxValue, mnz = float.MaxValue, mxx = float.MinValue, mxz = float.MinValue, best = 0f, ux = 1f, uz = 0f;
             for (int k = 0; k < n; k++)
             {
@@ -2390,7 +2627,8 @@ public static class RealWorld
                         float x = ccx + ux * u + vx * vv, z = ccz + uz * u + vz * vv;
                         if (!CarSpot(x, z, p, ux, uz, vx, vz)) continue;
                         float d = Dist(x, z); if (d < 20f || d > 700f) continue;
-                        if (Noise(x / 45f, z / 45f, 17) * 0.6f + Hash((int)(x * 3.1f), (int)(z * 2.7f)) * 0.4f < 0.32f) continue; // empty bays, in stretches
+                        // empty bays, in stretches (the huge lots fill less: a race-day overflow field is never full)
+                        if (Noise(x / 45f, z / 45f, 17) * 0.6f + Hash((int)(x * 3.1f), (int)(z * 2.7f)) * 0.4f < (area > 200000f ? 0.5f : 0.32f)) continue;
                         cand.Add(new PCar { x = x, z = z, d = d, ax = vx, az = vz, flip = (byte)row });
                     }
                 }
@@ -2411,7 +2649,7 @@ public static class RealWorld
             float g = Mathf.Min(Ground(pos.x, pos.z), MeshY(pos.x, pos.z));
             var mb = Buf(SBuild, Block(pos.x, pos.z), 100);
             float hl = len * 0.5f, hw = wid * 0.5f; var paint = CarPaints[pi];
-            if (c.d < 350f)
+            if (c.d < 150f)
             {
                 Box(mb, pos, A, Bv, hl - 0.35f, hw - 0.04f, g, g + 0.32f, CPlaster, Grey1, TyreT);         // wheels / under the sills
                 Box(mb, pos, A, Bv, hl, hw, g + 0.32f, g + hb, CPlaster, Grey1, paint);                     // body
@@ -2439,7 +2677,13 @@ public static class RealWorld
         }
         if (PadDist(x, z) < 30f || Trackside.Blocked(x, z, 3f) || !Environment.Free(x, z, 2.5f)) return false;
         if (Waterfront.HasWater && Waterfront.InWater(x, z)) return false;
-        return true;
+        return !Steep(x, z);
+    }
+    // steeper than ~7 deg (1 in 8): a "car park" on a hillside is an overflow field (grass), not tarmac (Spa's slopes)
+    static bool Steep(float x, float z)
+    {
+        float sx = Ground(x + 4f, z) - Ground(x - 4f, z), sz = Ground(x, z + 4f) - Ground(x, z - 4f);
+        return sx * sx + sz * sz > 1f;
     }
 
     // Hedges, copses and bushes in the open land (grass, park, farmland, gardens, wetland), from just past the trackside
@@ -2536,8 +2780,12 @@ public static class RealWorld
                 if (tree)
                 {
                     sz = (0.5f + 0.5f * (float)rnd.NextDouble()) * ts * (c.k == 3 ? 0.9f : 1f);
-                    lc = (rnd.NextDouble() < env.tree2Share ? env.leaf2 : env.leaf).linear;
-                    Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), TreeKind.Broadleaf, sz, lc, rnd, c.d > 320f ? 2 : cards);
+                    bool second = rnd.NextDouble() < env.tree2Share;
+                    lc = (second ? env.leaf2 : env.leaf).linear;
+                    // the circuit's own trees (Zandvoort's dune pines, Catalunya's umbrella pines), not always a park broadleaf
+                    TreeKind otk = second && env.tree2 != TreeKind.None ? env.tree2 : env.tree;
+                    if (otk == TreeKind.None || otk == TreeKind.Palm) otk = TreeKind.Broadleaf;
+                    Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), otk, sz, lc, rnd, c.d > 320f ? 2 : cards);
                     Stamp(x, z, Mathf.Min(6f, 2.2f * sz));
                 }
                 else
@@ -2568,7 +2816,7 @@ public static class RealWorld
         farMB = null; FarCount = 0;
         if (street || gEff == null) return;
         float from = TreeReach * 0.78f, to = Mathf.Min(RenderSettings.fogEndDistance * 1.02f, gfx <= 1 ? 1500f : 2300f);
-        int cap = gfx <= 1 ? 900 : gfx == 2 ? 2000 : 2600;
+        int cap = gfx <= 1 ? 800 : gfx == 2 ? 1400 : 2200;
         float ch = CanopyHeight(), cx = (bbX0 + bbX1) * 0.5f, cz = (bbZ0 + bbZ1) * 0.5f, keep = Mathf.Min(1f, 1.25f * B / 16f);
         var rnd = new System.Random(41); var cand = new List<FCand>();
         const float L = 8f;
@@ -2705,6 +2953,10 @@ public static class RealWorld
         Color litter = Color.Lerp(soil * 0.6f, C(0.34f, 0.25f, 0.15f).linear, 0.6f); // dead leaves (oak, hornbeam) on the soil
         var px = new Color32[lnx * lnz];
         float patch = Mathf.Clamp01(env.patch * 1.4f);
+        // where no tree stands on the forest floor (deeper than the planted edge rows and the band cards, or past the trees'
+        // reach) the woods are seen from above, across a valley: treetops (dark crowns, the crown detail of alpha 255), not
+        // bare brown leaf litter (Spa's Raidillon hill and Spielberg's slopes read as ploughed fields)
+        float canFrom = BandAt + 8f;
         for (int j = 0; j < lnz; j++)
         {
             float z = rz0 + (j + 0.5f) * lcz; int nz1 = ((int)(z * 0.2f) & 255) << 8, nz2 = ((int)(z * 0.031f + 41f) & 255) << 8;
@@ -2714,6 +2966,7 @@ public static class RealWorld
                 float x = rx0 + (i + 0.5f) * lcx; int k = j * lnx + i, id = lid[k];
                 int kind = id == 0 ? 0 : D.aKind[id - 1];
                 Color c = pc[id]; byte a = pa[id];
+                if (kind == 7 && !street && Steep(x, z)) { kind = 0; c = grass; a = 85; }
                 float n1 = noiseTab[nz1 + ((int)(x * 0.2f) & 255)], n2 = noiseTab[nz2 + ((int)(x * 0.031f + 97f) & 255)];
                 if (kind == 0 || kind == 3 || kind == 8 || kind == 10)
                 {
@@ -2729,8 +2982,20 @@ public static class RealWorld
                     float lit = Smooth((n1 - 0.38f) / 0.3f);
                     Color moss = Color.Lerp(leafA, leafB, env.tree2Share * n2) * 0.85f;
                     Color fl = Color.Lerp(moss, litter, 0.35f + 0.5f * lit) * (0.78f + 0.12f * n2);
+                    float cw = 0f;
+                    if (gEff != null)
+                    {
+                        float ef = Bilinear(gEff, x, z);
+                        if (ef > 0f)
+                        {
+                            float pl = gPlant != null ? Mathf.Min(1f, Bilinear(gPlant, x, z)) : 1f; // (trees planted round here)
+                            cw = Mathf.Max(Smooth((ef - canFrom) / 16f), Smooth(ef / 10f) * (1f - pl));
+                        }
+                    }
+                    if (cw > 0f) fl = Color.Lerp(fl, Color.Lerp(leafA, leafB, env.tree2Share * n2) * (1.0f + 0.22f * n1), cw);
                     c = Color.Lerp(c, fl, fm);
                     if (fm > 0.35f && a < 170) a = 170;
+                    if (fm > 0.35f && cw > 0.5f) a = 255;
                 }
                 // under hedges, copses and bushes (Outfield): their shade and rough, uncut grass
                 if ((lflag[k] & 4) != 0 && kind != 1) { c *= 0.74f; if (a < 170) a = 170; }
@@ -2741,6 +3006,17 @@ public static class RealWorld
                     float lush = (n3 - 0.5f) * 0.32f;
                     c = new Color(c.r * (1f - lush * 0.6f), c.g * (1f + lush * 0.25f), c.b * (1f - lush * 0.5f));
                     c *= 1f - 0.12f * Mathf.Abs(n3 - 0.5f);
+                }
+                // coastal dunes: marram grass (pale grey-green tussocks) with sand showing in the blowouts and on the crests
+                if (sty.dunes && (kind == 0 || kind == 6 || kind == 10) && (lflag[k] & 7) == 0)
+                {
+                    float dw = gW != null ? Bilinear(gW, x, z) : 1f;
+                    if (dw > 0.01f)
+                    {
+                        float sandy = Smooth((n2 - 0.58f) / 0.18f) * 0.75f + Smooth((n1 - 0.7f) / 0.2f) * 0.25f;
+                        Color dc = Color.Lerp(C(0.47f, 0.50f, 0.33f).linear * (0.86f + 0.28f * n1), C(0.78f, 0.72f, 0.56f).linear, sandy);
+                        c = Color.Lerp(c, dc, dw * 0.85f); if (a < 170) a = 170;
+                    }
                 }
                 // street circuits (Monaco): steep unbuilt slopes are maquis (dark green scrub over pale limestone), not bare
                 // beige ground: the banks over the track and the hills behind the town (load time only)
@@ -2902,6 +3178,9 @@ public static class RealWorld
             LandLodTris[0] += lt.fine.tri.Count / 3; LandLodTris[1] += lt.coarse.tri.Count / 3;
         }
         landTiles.Clear();
+        // the far skyline's tall buildings: one mesh, never culled (the fog takes them)
+        if (skyMB != null && skyMB.tri.Count > 0) Make(skyMB, "EnvRealBuildings", mats[SBuild], holder);
+        skyMB = null;
         // the far tree lines: one mesh for the whole region (one draw call), never culled by distance
         if (farMB != null)
         {
