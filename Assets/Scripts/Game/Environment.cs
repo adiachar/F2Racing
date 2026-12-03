@@ -488,7 +488,8 @@ public static class Environment
         Vector3 seaD = sea ? Dir(e.seaDir) : Vector3.zero; float shore = ext * 0.5f + e.seaAt;
         var mid = new Vector3(cx, 0, cy);
         const int Seg = 96;
-        if (e.rings != null)
+        // real terrain + real skyline data (FarSkyline.cs): the real far mountains replace the hill rings (the sea stays)
+        if (e.rings != null && !(real && FarSkyline.Has(trk)))
             for (int r = 0; r < e.rings.Length; r++)
             {
                 var g = e.rings[r]; int seed = 3 + r * 8;
