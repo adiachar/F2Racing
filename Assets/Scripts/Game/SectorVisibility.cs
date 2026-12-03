@@ -7,10 +7,11 @@
 //     roofs, the procedural Terrain, RealWorld's far tree lines, land chunks over 600 m) is one renderer, so Unity's
 //     frustum culling can never drop any of it: every vertex of it is shaded every frame, behind the camera too. Such
 //     a mesh is cut into tiles of 256 m or more (at least ~600 triangles each) by triangle centre; every vertex
-//     attribute is kept as it is (format and dimension), so the look is identical. The road ("Road") is cut into tiles too (same
-//     positions, normals and UVs, so the seams are exact), so frustum culling drops the stretches behind and far ahead; it is never
+//     attribute is kept as it is (format and dimension), so the look is identical. The circuit's own ribbons (road and kerbs,
+//     verges, gravel, run-off strips, pavements) arrive already cut into 256 m runs of whole rows with a coarse far twin
+//     behind a LODGroup (RibbonLod.cs), so frustum culling drops the stretches behind and far ahead; the road is never
 //     occlusion-culled by the terrain test (a wrongly hidden road tile would be a hole in the lap).
-//     Meshes under a LODGroup (RealWorld's culled blocks) or with scripts / children on them are left alone.
+//     Meshes under a LODGroup (RealWorld's culled blocks, RibbonLod's tiles) or with scripts / children on them are left alone.
 //  2. View sets. The lap is cut into 50 m sectors. A sector's camera region is its centreline (plus 15 m either way)
 //     widened to half the track width + 30 m each side (the pit lane, chase and far-chase offsets) and from 3 m below
 //     to 9 m above the road. A world renderer is in the sector's set unless, from EVERY point of that region:
@@ -30,7 +31,7 @@
 //     enabled flags TracksideLod and the LODGroups own are left alone). Outside every region (the test pad, TV and
 //     replay cameras far off the track or zoomed under 44 degrees, the start menu's high views) everything is drawn,
 //     exactly as before.
-// PerfStats.cs reads the per-renderer numbers kept here (triangles, alpha-tested card area) for the debug overlay.
+// PerfStats.cs reads the per-renderer numbers kept here (triangles, alpha-tested card area, RibbonLod twins) for the debug overlay.
 // Instanced items (ModelInstancing.cs: GPU-instanced model trees and shrubs, no renderers): their world boxes go through
 // the same size and terrain tests into a second set of bitsets; ModelInstancing asks ExtraOn(k) for the current sector.
 using System.Collections.Generic;
@@ -60,6 +61,7 @@ public class SectorVisibility : MonoBehaviour
     public Bounds[] Box = new Bounds[0];
     public float[] Reach = new float[0];    // size / haze limit (m); +inf for ground layers
     public int[] CardStart, CardCount; public Vector4[] Cards; // alpha-tested area per 12 m cluster: xyz centre, w area (m^2)
+    public int[] TwinFine = new int[0];     // a RibbonLod far twin: its fine twin's triangles; 0 for every other renderer
     public int Sectors, Sector = -1, Hidden, SplitFrom, SplitInto, Gfx; public bool Bypass = true, Occlusion; public float BuildMs, ReliefM;
     public long TrisAll; public int AvgSet;
     public Track TrackRef => t; // (PerfStats: distance of each renderer from the track, the corridor counters)
@@ -106,7 +108,7 @@ public class SectorVisibility : MonoBehaviour
         var list = root.GetComponentsInChildren<MeshRenderer>(true);
         foreach (var r in list)
         {
-            if (r == null || Skip(r.gameObject)) continue; // (the road is cut into tiles too: it was 50k triangles drawn whole every frame)
+            if (r == null || Skip(r.gameObject)) continue; // (the road and the other ribbons come in tiles already: RibbonLod.cs)
             var mf = r.GetComponent<MeshFilter>(); if (mf == null) continue;
             var m = mf.sharedMesh;
             if (m == null || !m.isReadable || m.subMeshCount != 1 || m.GetTopology(0) != MeshTopology.Triangles) continue;
@@ -222,7 +224,7 @@ public class SectorVisibility : MonoBehaviour
         foreach (var r in all) if (r != null && !Skip(r.gameObject) && r.GetComponent<MeshFilter>() != null && r.GetComponent<MeshFilter>().sharedMesh != null) rs.Add(r);
         Rs = rs.ToArray(); int n = Rs.Length;
         Tris = new int[n]; Alpha = new bool[n]; Box = new Bounds[n]; Reach = new float[n]; off = new bool[n];
-        CardStart = new int[n]; CardCount = new int[n];
+        CardStart = new int[n]; CardCount = new int[n]; TwinFine = new int[n];
         var cards = new List<Vector4>();
         float k = Mathf.Clamp(Screen.height, 720, 1440) / (2f * Mathf.Tan(FovRef * 0.5f * Mathf.Deg2Rad)), px = PxMin(Gfx);
         TrisAll = 0;
@@ -232,6 +234,7 @@ public class SectorVisibility : MonoBehaviour
             int tc = 0; for (int s = 0; s < m.subMeshCount; s++) tc += (int)(m.GetIndexCount(s) / 3);
             Tris[i] = tc; TrisAll += tc;
             Box[i] = WorldBox(m.bounds, r.transform.localToWorldMatrix);
+            TwinFine[i] = RibbonLod.FineOf(r);
             var mat = r.sharedMaterial;
             Alpha[i] = mat != null && ((mat.renderQueue >= 2450 && mat.renderQueue < 3000) || (mat.shader != null && (mat.shader.name.Contains("Foliage") || mat.shader.name.Contains("Cutout"))));
             CardStart[i] = cards.Count;

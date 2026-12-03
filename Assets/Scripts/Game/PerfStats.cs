@@ -13,6 +13,8 @@
 //    against the frustum, clipped to the screen rectangle and capped at 1 screen (near-plane / off-screen cards no
 //    longer blow the sum up)
 //  * sector: current sector / count, renderers hidden by the sets, average set size, the build time of the sets
+//  * rlod: RibbonLod's far twins drawn now (road, verges, gravel, run-off strips), their triangles and the triangles
+//    their fine tiles would have cost on top
 //  * memory: textures (incl. runtime-generated: EnvTex atlases, photo textures, the model atlas, people, wheel), from
 //    size, format and mips (x2 for the ones still readable: CPU copy), and meshes (vertex streams + indices, x2 readable)
 using System.Collections.Generic;
@@ -77,6 +79,7 @@ public class PerfStats : MonoBehaviour
     const float CorridorM = 250f;
     const float ClusterHalf = 6f, ClusterR = 10.4f; // SectorVisibility card clusters: 12 m cubes
     readonly long[] distTris = new long[4]; long offCorTris; int offCorDrawn;
+    int rlodDrawn; long rlodTris, rlodSaved; // RibbonLod far twins drawn now
     float[] corr; string[] group; SectorVisibility corrFor;
     readonly Dictionary<string, long> groupTris = new Dictionary<string, long>();
     readonly List<KeyValuePair<string, long>> topList = new List<KeyValuePair<string, long>>();
@@ -115,6 +118,7 @@ public class PerfStats : MonoBehaviour
         wDrawn = wBefore = wDraws = oDrawn = 0; wTris = wTrisBefore = oTris = 0; cardNow = cardBefore = 0f;
         matSet.Clear(); varSet.Clear();
         for (int k = 0; k < distTris.Length; k++) distTris[k] = 0; offCorTris = 0; offCorDrawn = 0; groupTris.Clear();
+        rlodDrawn = 0; rlodTris = rlodSaved = 0;
         if (cam != null && sv != null)
         {
             if (corrFor != sv || corr == null || corr.Length != sv.Rs.Length) Corridor(sv);
@@ -126,7 +130,8 @@ public class PerfStats : MonoBehaviour
                 var r = sv.Rs[i]; if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
                 bool inF = GeometryUtility.TestPlanesAABB(planes, sv.Box[i]);
                 bool drawn = r.isVisible && !r.forceRenderingOff;
-                bool before = drawn || (inF && r.forceRenderingOff);
+                int twin = i < sv.TwinFine.Length ? sv.TwinFine[i] : 0; // (a far twin: only its fine tile counts "before")
+                bool before = drawn || (inF && r.forceRenderingOff && twin == 0);
                 if (!before) continue;
                 float card = 0f;
                 if (sv.Alpha[i])
@@ -151,6 +156,7 @@ public class PerfStats : MonoBehaviour
                 wBefore++; wTrisBefore += sv.Tris[i]; cardBefore += card;
                 if (!drawn) continue;
                 wDrawn++; wTris += sv.Tris[i]; cardNow += card;
+                if (twin > 0) { rlodDrawn++; rlodTris += sv.Tris[i]; rlodSaved += twin - sv.Tris[i]; }
                 float dc = Mathf.Sqrt(sv.Box[i].SqrDistance(cp));
                 distTris[dc < 150f ? 0 : dc < 400f ? 1 : dc < 1000f ? 2 : 3] += sv.Tris[i];
                 if (corr[i] > CorridorM) { offCorTris += sv.Tris[i]; offCorDrawn++; }
@@ -242,6 +248,7 @@ public class PerfStats : MonoBehaviour
         if (sv != null)
             sb.Append("  sector=").Append(sv.Bypass ? "all" : sv.Sector.ToString()).Append('/').Append(sv.Sectors).Append(" hidden=").Append(sv.Hidden).Append('/').Append(sv.Rs.Length)
               .Append(" avgset=").Append(sv.AvgSet).Append(" occ=").Append(sv.Occlusion ? 1 : 0).Append(" build=").Append(sv.BuildMs.ToString("0")).Append("ms split=").Append(sv.SplitFrom).Append("->").Append(sv.SplitInto);
+        sb.Append("  rlod drawn=").Append(rlodDrawn).Append(" tris=").Append(rlodTris).Append(" saved=").Append(rlodSaved);
         sb.Append("  tex=").Append(texMB.ToString("0.0")).Append("MB (runtime ").Append(texGenMB.ToString("0.0")).Append(") n=").Append(texCount);
         sb.Append(" mesh=").Append(meshMB.ToString("0.0")).Append("MB n=").Append(meshCount);
         sb.Append("  fps=").Append((1f / Mathf.Max(Time.smoothDeltaTime, 1e-4f)).ToString("0"));
