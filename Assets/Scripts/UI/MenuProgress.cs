@@ -65,7 +65,7 @@ public sealed partial class MenuUI
             if (o.drGradeAfter != o.drGradeBefore)
             {
                 bool better = o.drGradeAfter > o.drGradeBefore;
-                UiKit.Text(new Rect(x, y, w, U(14)), better ? "Grade up" : "Grade down", UiKit.Heavy, 9f, better ? UiKit.Purple : UiKit.BadInk, TextAnchor.MiddleRight);
+                UiKit.Text(new Rect(x, y, w, U(14)), better ? "Grade up" : "Grade down", UiKit.Heavy, 9f, better ? UiKit.Violet : UiKit.BadInk, TextAnchor.MiddleRight);
             }
             y += U(15);
             GradeBlock(new Rect(x, y, U(30), U(24)), DriverRating.Grades[o.drGradeAfter], UiKit.DrBlock(o.drGradeAfter), 15f);
@@ -318,7 +318,7 @@ public sealed partial class MenuUI
                 {
                     string gt = better ? "GRADE UP" : "GRADE DOWN"; float gw = UiKit.StampWidth(gt, 8.5f);
                     var gr = UiKit.Scale(new Rect(colR + wR - gw, ry - U(1), gw, U(16)), 1f + 0.4f * (1f - UiKit.EaseOut(dSince / 0.3f)));
-                    UiKit.Stamp(gr, gt, better ? UiKit.Purple : UiKit.Orange, Color.white, 8.5f);
+                    UiKit.Stamp(gr, gt, better ? UiKit.Violet : UiKit.Orange, Color.white, 8.5f);
                 }
                 // the points counting; the grade and the line follow the shown points
                 float dk = UiKit.EaseInOut((rc - RvDrCount) / RvDrDur);
@@ -329,7 +329,7 @@ public sealed partial class MenuUI
                 var gl = UiKit.Scale(new Rect(colR + shake, ry + U(16), U(54), U(44)), pop);
                 bool hot = dCross && better && dSince < 0.6f;
                 GradeBlock(gl, DriverRating.Grades[g], hot ? UiKit.Team : UiKit.DrBlock(g), 32f);
-                if (dCross && better) Burst(gl.center, dSince / 0.7f, UiKit.Purple);
+                if (dCross && better) Burst(gl.center, dSince / 0.7f, UiKit.Violet);
                 float sx = colR + U(64);
                 int di = Mathf.Clamp(Mathf.RoundToInt(dk * 32f), 0, 32);
                 UiKit.Text(new Rect(sx, ry + U(14), wR - U(64), U(30)), rvDr[di], UiKit.HeavyItalic, 24f, UiKit.Ink);
@@ -342,7 +342,7 @@ public sealed partial class MenuUI
                 // the line to the next grade (red while it flashes past a grade)
                 float ly = ry + U(68), lh = Mathf.Max(3f, Mathf.Round(U(4f))), fr = g >= 5 ? 1f : DriverRating.FracOf(shown);
                 UiKit.Rect(new Rect(colR, ly, wR, lh), UiKit.PaperTrack);
-                if (fr > 0.001f) UiKit.Rect(new Rect(colR, ly, Mathf.Max(lh, wR * fr), lh), hot ? UiKit.Team : UiKit.Purple);
+                if (fr > 0.001f) UiKit.Rect(new Rect(colR, ly, Mathf.Max(lh, wR * fr), lh), hot ? UiKit.Team : UiKit.Violet);
                 if (dk > 0.001f && dk < 0.999f) UiKit.Rect(new Rect(colR + wR * fr - U(2), ly - U(2), U(4), lh + U(4)), UiKit.A(UiKit.Yellow, 0.95f), 2f);
                 UiKit.Text(new Rect(colR, ly + lh + U(2), wR, U(13)), DriverRating.NextLabel[g], UiKit.Body, 8.5f, UiKit.InkSub, TextAnchor.MiddleRight);
                 if (o.drNote != null)

@@ -870,7 +870,7 @@ public sealed class SeasonUI
         // data: your best, pole (right-aligned on the header line)
         UiKit.PushAlpha(e2);
         float dx = f.x1, dy = UiKit.Rise(new Rect(0, f.top + U(4), 0, 0), e2, 8f).y;
-        float w2 = UiKit.DatumWidth(qPoleCap, qPole, 16f); UiKit.Datum(new Rect(dx - w2, dy, w2, U(36)), qPoleCap, qPole, UiKit.Purple, 16f, TextAnchor.MiddleRight); dx -= w2 + U(26);
+        float w2 = UiKit.DatumWidth(qPoleCap, qPole, 16f); UiKit.Datum(new Rect(dx - w2, dy, w2, U(36)), qPoleCap, qPole, UiKit.Violet, 16f, TextAnchor.MiddleRight); dx -= w2 + U(26);
         float w1 = UiKit.DatumWidth("Your best", qBest, 16f); UiKit.Datum(new Rect(dx - w1, dy, w1, U(36)), "Your best", qBest, UiKit.Ink, 16f, TextAnchor.MiddleRight); dx -= w1 + U(26);
         UiKit.PopAlpha();
 
@@ -909,7 +909,7 @@ public sealed class SeasonUI
             TeamMark(x + cw * 0.11f, y, rh, e.colour);
             UiKit.Text(new Rect(x + cw * 0.15f, y, cw * 0.40f, rh), e.name, e.Player ? UiKit.Heavy : UiKit.Medium, fs, UiKit.Ink);
             bool pole = i == 0 && !double.IsNaN(e.best);
-            UiKit.Text(new Rect(x + cw * 0.55f, y, cw * 0.22f, rh), qTime[i], pole ? UiKit.Heavy : UiKit.Body, fs, pole ? UiKit.Purple : UiKit.InkSub);
+            UiKit.Text(new Rect(x + cw * 0.55f, y, cw * 0.22f, rh), qTime[i], pole ? UiKit.Heavy : UiKit.Body, fs, pole ? UiKit.Violet : UiKit.InkSub);
             UiKit.Text(new Rect(x + cw * 0.76f, y, cw * 0.22f, rh), qGap[i], pole ? UiKit.Medium : UiKit.Body, fs, pole ? UiKit.Ink : UiKit.InkSub, TextAnchor.MiddleRight);
         }
         UiKit.PopAlpha();
