@@ -8,14 +8,16 @@
 //  * Every tab has "Reset tab to defaults" (two taps, so a slip of the thumb does not reset anything).
 // The list scrolls by dragging it. IMGUI's own buttons fire on release even after a drag, so all controls here
 // are hit-tested by hand: a press becomes a tap, a list scroll (moved up/down) or a slider drag (moved sideways).
-// Look: the front end's "Paper" page (UiKit.cs), from the menu and in a paused race alike: the masthead (in the menu
-// with the nav, SETTINGS underlined, PLAY / DRIVER / the wordmark leave through UiKit.NavRequest; in a race the wordmark
-// and "GAME PAUSED"), tabs as a row of text tabs under it (the chosen one ExtraBold with a red underline that slides;
-// two rows on a narrow screen), rows as label / help on the left and the control on the right over quiet rules: sliders with an ink fill, choices as text options with a
-// red underline under the chosen one, "‹ value ›" steppers, outlined action buttons; under the bottom rule the
-// "Reset tab to defaults" link and the black DONE (RESUME in a race) button.
-// Layout units: 390 units = screen height. Touch targets are 44 units (the tabs' 30 when they need two rows on a 4:3
-// tablet), so the same layout fits a 19.5:9 phone (844 units wide) and a 4:3 tablet (520 units wide).
+// Look: the front end's "Livery pop" page (UiKit.cs, Option B), from the menu and in a paused race alike: the masthead
+// (in the menu with the nav pill, SETTINGS lit, PLAY / DRIVER / the brand leave through UiKit.NavRequest; in a race the
+// brand and "GAME PAUSED"), the tabs as the black pill segmented control under it (the chosen one a red pill that
+// slides; the type shrinks to keep one row on a narrow screen), rows clean on white as label / help on the left and the
+// control on the right over quiet rules: sliders with a red fill and a black slanted knob, choices as slanted chips
+// (the chosen one red; an Off / On toggle green when on, dark grey when off), "‹ value ›" steppers with black slanted
+// arrow blocks, black slanted action buttons; at the bottom the "Reset tab to defaults" link and the red DONE (RESUME
+// in a race) button with its arrow.
+// Layout units: 390 units = screen height. Touch targets are 44 units, so the same layout fits a 19.5:9 phone (844
+// units wide) and a 4:3 tablet (520 units wide).
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -66,11 +68,10 @@ public sealed class SettingsUI
     readonly Action commit;   // called after a change is finished (finger lifted): GameManager saves
     public int tab;
 
-    readonly float[] tabX, tabY, tabW;   // the tab row's layout, measured each draw (no allocation)
+    string[] tabNames;   // the tab names for the pill (made once)
     public SettingsUI(List<Tab> tabs, Action commit)
     {
         this.tabs = tabs; this.commit = commit; scroll = new float[tabs.Count];
-        tabX = new float[tabs.Count]; tabY = new float[tabs.Count]; tabW = new float[tabs.Count];
     }
 
     // ------------------------------------------------------------------ pointer (one finger or the mouse)
@@ -115,20 +116,27 @@ public sealed class SettingsUI
         Color tc = Color.Lerp(UiKit.Ink, UiKit.Red, p);
         switch (look)
         {
-            case LookGlass:
-                if (p > 0.01f) UiKit.Rect(r, UiKit.A(UiKit.PaperTint, p));
-                UiKit.Outline(r, UiKit.Ink, 0f, 0.7f);
-                break;
-            case LookAccent:
+            case LookGlass: // a black slanted block, white italic capitals
             {
-                UiKit.Rect(r, Color.Lerp(UiKit.Ink, UiKit.InkPressed, p));
+                UiKit.Slant(r, Color.Lerp(UiKit.Ink, UiKit.InkPressed, p));
                 if (text != null)
                 {
-                    string cs = UiKit.Caps(text); float mark = Mathf.Round(S(9f)), gap = S(12);
-                    float ts = UiKit.Fit(cs, UiKit.Heavy, size, r.width - S(32) - mark - gap, size * 0.6f), tw = UiKit.Width(cs, UiKit.Heavy, ts);
-                    float x = r.center.x - (tw + gap + mark) * 0.5f;
-                    UiKit.Text(new Rect(x, r.y, tw + S(2), r.height), cs, UiKit.Heavy, ts, Color.white);
-                    UiKit.Rect(new Rect(Mathf.Round(x + tw + gap), Mathf.Round(r.center.y - mark * 0.5f), mark, mark), UiKit.Red);
+                    string cs = UiKit.Upper(text); float sk = UiKit.SlantW(r.height);
+                    UiKit.Text(r, cs, UiKit.HeavyItalic, UiKit.Fit(cs, UiKit.HeavyItalic, size, r.width - 2f * sk - S(16), size * 0.6f), Color.white, TextAnchor.MiddleCenter);
+                    text = null;
+                }
+                break;
+            }
+            case LookAccent: // the primary: a red slanted block, white italic capitals and an arrow
+            {
+                UiKit.Slant(r, Color.Lerp(UiKit.Team, UiKit.PressedOf(UiKit.Team), p));
+                if (text != null)
+                {
+                    string cs = UiKit.Upper(text); float aw = Mathf.Round(S(size * 0.95f)), gap = S(10), sk = UiKit.SlantW(r.height);
+                    float ts = UiKit.Fit(cs, UiKit.HeavyItalic, size, r.width - 2f * sk - S(28) - aw - gap, size * 0.6f), tw = UiKit.Width(cs, UiKit.HeavyItalic, ts);
+                    float x = r.center.x - (tw + gap + aw) * 0.5f;
+                    UiKit.Text(new Rect(x, r.y, tw + S(4), r.height), cs, UiKit.HeavyItalic, ts, Color.white);
+                    UiKit.Icon(new Rect(x + tw + gap, r.center.y - aw * 0.5f, aw, aw), UiKit.IconArrow, Color.white);
                     text = null;
                 }
                 break;
@@ -168,17 +176,13 @@ public sealed class SettingsUI
         // ---- layout: the paper page frame; a row of text tabs under the masthead (two on a narrow screen), the rows
         bool inRace = !string.IsNullOrEmpty(subtitle);
         var f = UiKit.PaperFrame(72f);
-        int nt = tabs.Count; float tgap = S(26), total = -tgap;
-        for (int i = 0; i < nt; i++) { tabW[i] = UiKit.Width(tabs[i].name, UiKit.Heavy, TabSize); total += tabW[i] + tgap; }
-        int perRow = total <= f.w ? nt : (nt + 1) / 2, tabRows = (nt + perRow - 1) / perRow;
-        float tabH = tabRows == 1 ? S(44) : S(30), tabsTop = f.head + S(4);
-        for (int i = 0, k = 0; i < nt; i++, k++)
-        {
-            if (k == perRow) k = 0;
-            tabX[i] = k == 0 ? f.x0 : tabX[i - 1] + tabW[i - 1] + tgap;
-            tabY[i] = tabsTop + (i / perRow) * tabH;
-        }
-        float bodyY = tabsTop + tabRows * tabH + S(6);
+        int nt = tabs.Count;
+        if (tabNames == null || tabNames.Length != nt) { tabNames = new string[nt]; for (int i = 0; i < nt; i++) tabNames[i] = tabs[i].name; }
+        // one row of tabs in the black pill: the type shrinks until it fits the page width
+        float tabSize = TabSize * 0.82f, tw0 = UiKit.PillTabsWidth(tabNames, tabSize);
+        if (tw0 > f.w) { float fixedW = UiKit.U(8) + nt * UiKit.U(26); tabSize = Mathf.Max(6.5f, tabSize * (f.w - fixedW) / Mathf.Max(1f, tw0 - fixedW)); }
+        float tabH = S(30), tabsTop = f.head - S(2);
+        float bodyY = tabsTop + tabH + S(10);
         float cx = f.x0, cw = f.w;
         float listH = f.foot - S(8) - bodyY;
         var view = new Rect(cx, bodyY, cw, listH);
@@ -186,6 +190,7 @@ public sealed class SettingsUI
         float rowH = lw < S(220) ? S(70) : S(60); // a narrow label column (4:3 screens): room for three lines of help
         tab = Mathf.Clamp(tab, 0, tabs.Count - 1);
         var cur = tabs[tab];
+        int tabAtStart = tab;
         int shown = 0; foreach (var it in cur.items) if (it.hidden == null || !it.hidden()) shown++;
         float maxScroll = Mathf.Max(0, shown * rowH - listH);
 
@@ -218,22 +223,12 @@ public sealed class SettingsUI
         else UiKit.Masthead(f, UiKit.NavNone, false, subtitle);
         UiKit.PushAlpha(ent);
 
-        // ---- tabs: text, the chosen one ExtraBold ink with a red underline that slides; a quiet rule under the row(s)
-        float hy = UiKit.Smooth(KeyTabHl, tab, 16f);
-        int h0 = Mathf.Clamp(Mathf.FloorToInt(hy), 0, nt - 1), h1 = Mathf.Min(nt - 1, h0 + 1); float hk = hy - h0;
-        float ux = Mathf.Lerp(tabX[h0], tabX[h1], hk), uw = Mathf.Lerp(tabW[h0], tabW[h1], hk), uy = Mathf.Lerp(tabY[h0], tabY[h1], hk) + tabH * 0.5f + S(9);
-        UiKit.Rect(new Rect(ux, uy, uw, Mathf.Max(2f, Mathf.Round(S(2f)))), UiKit.Red);
-        for (int i = 0; i < nt; i++)
-        {
-            var r = new Rect(tabX[i] - tgap * 0.5f, tabY[i], tabW[i] + tgap, tabH);
-            bool on = i == tab;
-            if (Btn(r, IdTab + i, null, LookNone, true, SegSize) && !on) { tab = i; resetArmedTab = -1; UiKit.Mark(KeyTabSwitch); }
-            float onK = Mathf.Clamp01(1f - Mathf.Abs(hy - i));
-            UiKit.Text(new Rect(tabX[i], tabY[i], tabW[i] + S(4), tabH), tabs[i].name, onK > 0.5f ? UiKit.Heavy : UiKit.Medium, TabSize, Color.Lerp(UiKit.InkSub, UiKit.Ink, onK));
-        }
-        UiKit.Hair(f.x0, f.x1, bodyY - S(4), UiKit.PaperTrack);
+        // ---- tabs: the black pill, the chosen one a red pill that slides
+        int nTab = UiKit.PillTabs(new Rect(f.x0, tabsTop, 0f, tabH), tabNames, tab, tabSize, true, false, KeyTabHl);
+        if (nTab != tab) { tab = nTab; resetArmedTab = -1; UiKit.Mark(KeyTabSwitch); }
 
         // ---- rows (a scrolling list); they slide in after a tab switch
+        if (tab != tabAtStart) { cur = tabs[tab]; shown = 0; foreach (var it in cur.items) if (it.hidden == null || !it.hidden()) shown++; maxScroll = Mathf.Max(0, shown * rowH - listH); scroll[tab] = Mathf.Clamp(scroll[tab], 0, maxScroll); }
         float since = UiKit.Since(KeyTabSwitch);
         GUI.BeginGroup(view);
         origin = view.position; clip = view;
@@ -272,14 +267,14 @@ public sealed class SettingsUI
         GUI.EndGroup();
         origin = Vector2.zero; clip = new Rect(0, 0, sw, sh);
 
-        // ---- the action row: "Reset tab to defaults" (two taps) and a hint on the left, the black DONE / RESUME right
-        UiKit.Hair(f.x0, f.x1, f.foot);
+        // ---- the action row: "Reset tab to defaults" (two taps) and a hint on the left, the red DONE / RESUME right
         float now = Time.realtimeSinceStartup, ah = S(44), ay = f.actY - ah * 0.5f;
         float doneW = Mathf.Max(S(150), UiKit.BlackButtonWidth(inRace ? "Resume" : "Done"));
         if (Btn(new Rect(f.x1 - doneW, f.actY - S(24), doneW, S(48)), IdClose, inRace ? "Resume" : "Done", LookAccent, true, 16f)) close = true;
         bool armed = resetArmedTab == tab && now - resetArmedT < 3f, done = now - resetDoneT < 1.5f;
         string rt = done ? "Defaults restored" : armed ? "Tap again to reset" : "Reset tab to defaults";
-        float rbw = UiKit.Width(rt, UiKit.Heavy, 12.5f) + S(8);
+        string rtu = UiKit.Upper(rt);
+        float rbw = UiKit.Width(rtu, UiKit.HeavyItalic, 12.5f) + S(8);
         var rr = new Rect(f.x0, ay, rbw, ah);
         if (Btn(rr, IdReset, null, LookNone, true))
         {
@@ -290,7 +285,7 @@ public sealed class SettingsUI
                 resetArmedTab = -1; resetDoneT = now; dirty = true;
             }
         }
-        UiKit.Text(new Rect(rr.x, rr.y + S(3), rr.width, S(20)), rt, UiKit.Heavy, 12.5f, UiKit.Ink);
+        UiKit.Text(new Rect(rr.x, rr.y + S(3), rr.width, S(20)), rtu, UiKit.HeavyItalic, 12.5f, UiKit.Ink);
         if (armed) UiKit.Rect(new Rect(rr.x, rr.y + S(21), rbw - S(8), Mathf.Max(2f, Mathf.Round(S(2f)))), UiKit.Red); // armed: a red underline (no small red text)
         UiKit.Text(new Rect(rr.x, rr.y + S(24), S(300), S(18)), armed ? "Every row on this tab goes back to its default" : maxScroll <= 0 ? "Changes apply at once" : "Drag the list to scroll  ·  changes apply at once", UiKit.Body, 11f, UiKit.InkSub);
         UiKit.PopAlpha();
@@ -306,12 +301,16 @@ public sealed class SettingsUI
         return close;
     }
 
-    // a "−" / "+" text button
-    bool StepBtn(Rect r, int id, bool plus, bool live)
+    // a black slanted block with an icon (−, +, ‹, ›)
+    bool StepBtn(Rect r, int id, bool plus, bool live) => IconBtn(r, id, plus ? UiKit.IconPlus : UiKit.IconMinus, live);
+    bool IconBtn(Rect r, int id, int icon, bool live)
     {
         bool hit = Btn(r, id, null, LookNone, live, SegSize);
         bool held = live && mode == Pending && pressId == id && Hit(OnScreen(r));
-        UiKit.Text(r, plus ? UiKit.Plus : UiKit.Minus, UiKit.Heavy, 20f, held ? UiKit.Red : UiKit.Ink, TextAnchor.MiddleCenter);
+        var b = new Rect(r.x + S(2), r.y + S(3), r.width - S(4), r.height - S(6));
+        UiKit.Slant(b, held ? UiKit.InkPressed : UiKit.Ink);
+        float s = Mathf.Min(b.width, b.height) * 0.45f;
+        UiKit.Icon(new Rect(b.center.x - s * 0.5f, b.center.y - s * 0.5f, s, s), icon, Color.white);
         return hit;
     }
 
@@ -319,7 +318,7 @@ public sealed class SettingsUI
     {
         float v = it.get(), vw = S(72);
         var box = new Rect(r.xMax - vw, r.y, vw, r.height);
-        UiKit.Text(box, it.fmt != null ? it.fmt(v) : v.ToString("0.##"), UiKit.Heavy, 13f, UiKit.Ink, TextAnchor.MiddleRight);
+        UiKit.Text(box, it.fmt != null ? it.fmt(v) : v.ToString("0.##"), UiKit.HeavyItalic, 13f, UiKit.Ink, TextAnchor.MiddleRight);
         var ta = new Rect(r.x, r.y, r.width - vw - S(8), r.height);
         if (ta.width > S(250))
         {
@@ -331,14 +330,14 @@ public sealed class SettingsUI
         float x0 = ta.x + S(10), w = Mathf.Max(1, ta.width - S(20)), cy = ta.y + ta.height / 2;
         float t = Mathf.InverseLerp(it.min, it.max, v);
         bool active = live && mode == SliderDrag && pressId == id;
-        float th = Mathf.Max(2f, Mathf.Round(S(3f)));
-        UiKit.Rect(new Rect(x0, cy - th / 2, w, th), UiKit.PaperTrack);
-        if (t > 0.001f) UiKit.Rect(new Rect(x0, cy - th / 2, Mathf.Max(th, w * t), th), UiKit.Ink);
-        if (it.resettable) UiKit.Rect(new Rect(x0 + w * Mathf.InverseLerp(it.min, it.max, it.def) - UiKit.HairPx * 0.5f, cy - S(7), UiKit.HairPx, S(14)), UiKit.InkMuted); // the default
+        float th = Mathf.Round(S(6f));
+        UiKit.Slant(new Rect(x0, cy - th / 2, w, th), UiKit.Chip);
+        if (t > 0.001f) UiKit.Slant(new Rect(x0, cy - th / 2, Mathf.Max(th, w * t), th), UiKit.Team);
+        if (it.resettable) UiKit.Rect(new Rect(x0 + w * Mathf.InverseLerp(it.min, it.max, it.def) - UiKit.HairPx * 0.5f, cy - S(9), UiKit.HairPx, S(18)), UiKit.InkMuted); // the default
         float a = UiKit.Smooth(id ^ 0x2B000000, active ? 1f : 0f, 20f);
-        var kc = new Vector2(x0 + w * t, cy);
-        UiKit.Dot(kc, 8f + 2f * a, UiKit.Paper);
-        UiKit.Dot(kc, 6.5f + 2f * a, Color.Lerp(UiKit.Ink, UiKit.Red, a)); // the knob: red while dragged (the selected state)
+        // the knob: a black slanted block (a touch bigger while dragged)
+        float kw = S(12f + 2f * a), kh = S(24f + 3f * a);
+        UiKit.Slant(new Rect(x0 + w * t - kw * 0.5f - UiKit.SlantW(kh) * 0.5f, cy - kh * 0.5f, kw + UiKit.SlantW(kh), kh), Color.Lerp(UiKit.Ink, UiKit.InkPressed, a));
         if (!live) return;
         var hit = OnScreen(ta);
         if (evt == EvDown && Hit(hit)) { pressId = id; pressSlider = true; }
@@ -346,45 +345,46 @@ public sealed class SettingsUI
         if ((active && evt == EvDrag) || tap) Set(it, it.min + Mathf.Clamp01((mp.x - (origin.x + x0)) / w) * (it.max - it.min));
     }
 
+    static readonly string[] OffOnNames = { "Off", "On" };
     void DrawChoice(Item it, Rect r, int id, bool live)
     {
         int n = it.options.Length, sel = Mathf.Clamp(Mathf.RoundToInt(it.get()), 0, n - 1);
-        float sw = r.width / n;
+        float gap = S(4), sw = (r.width - (n - 1) * gap) / n;
         bool fits = n <= 5;
-        for (int k = 0; k < n && fits; k++) if (UiKit.Width(it.options[k], UiKit.Heavy, SegSize) + S(10) > sw) fits = false;
+        for (int k = 0; k < n && fits; k++) if (UiKit.Width(UiKit.Upper(it.options[k]), UiKit.HeavyItalic, SegSize * 0.9f) + S(18) > sw) fits = false;
         if (fits)
         {
-            // text options on a quiet rule; the chosen one ExtraBold ink with a red underline that slides
-            float pos = UiKit.Smooth(id ^ 0x1C000000, sel, 16f), uy = r.center.y + S(11), uh = Mathf.Max(2f, Mathf.Round(S(2f)));
-            UiKit.Rect(new Rect(r.x, uy + uh - UiKit.HairPx, r.width, UiKit.HairPx), UiKit.PaperTrack);
-            float uw = Mathf.Min(sw - S(12), S(60));
-            UiKit.Rect(new Rect(r.x + pos * sw + (sw - uw) * 0.5f, uy, uw, uh), UiKit.Red);
+            // slanted chips; the chosen one filled (red; an Off / On toggle: green on, dark grey off) and sliding
+            bool toggle = n == 2 && it.options[0] == OffOnNames[0] && it.options[1] == OffOnNames[1];
+            float pos = UiKit.Smooth(id ^ 0x1C000000, sel, 16f), ch = S(32), cy0 = r.center.y - ch * 0.5f;
+            for (int k = 0; k < n; k++) UiKit.Slant(new Rect(r.x + k * (sw + gap), cy0, sw, ch), UiKit.Chip);
+            Color selC = toggle ? (sel == 1 ? UiKit.Green : UiKit.InkSub) : UiKit.Team;
+            UiKit.Slant(new Rect(r.x + pos * (sw + gap), cy0, sw, ch), selC);
             for (int k = 0; k < n; k++)
             {
-                var sr = new Rect(r.x + k * sw, r.y, sw, r.height);
+                var sr = new Rect(r.x + k * (sw + gap), r.y, sw, r.height);
                 bool tapped = Btn(sr, id + 1 + k, null, LookNone, live, SegSize);
                 float on = Mathf.Clamp01(1f - Mathf.Abs(pos - k));
-                UiKit.Text(new Rect(sr.x, sr.y - S(2), sr.width, sr.height), it.options[k], on > 0.5f ? UiKit.Heavy : UiKit.Medium, SegSize, Color.Lerp(UiKit.InkSub, UiKit.Ink, on), TextAnchor.MiddleCenter);
+                string o = UiKit.Upper(it.options[k]);
+                UiKit.Text(new Rect(sr.x, cy0, sr.width, ch), o, UiKit.HeavyItalic, SegSize * 0.9f, Color.Lerp(UiKit.InkSub, Color.white, on), TextAnchor.MiddleCenter);
                 if (tapped && k != sel) Set(it, k);
             }
             return;
         }
-        // too many or too long for options in a row: "‹ value ›" on a quiet rule, position ticks under the value
-        float b = r.height;
-        var lb = new Rect(r.x, r.y, b, b); var rb = new Rect(r.xMax - b, r.y, b, b);
-        bool lh = live && mode == Pending && pressId == id + 1 && Hit(OnScreen(lb)), rh = live && mode == Pending && pressId == id + 2 && Hit(OnScreen(rb));
-        if (Btn(lb, id + 1, null, LookNone, live, SegSize)) Set(it, (sel - 1 + n) % n);
-        if (Btn(rb, id + 2, null, LookNone, live, SegSize)) Set(it, (sel + 1) % n);
-        UiKit.Text(lb, UiKit.Prev, UiKit.Heavy, 22f, lh ? UiKit.Red : UiKit.Ink, TextAnchor.MiddleCenter);
-        UiKit.Text(rb, UiKit.Next, UiKit.Heavy, 22f, rh ? UiKit.Red : UiKit.Ink, TextAnchor.MiddleCenter);
-        var mid = new Rect(r.x + b, r.y, r.width - 2 * b, b);
-        UiKit.Text(new Rect(mid.x, mid.y - S(3), mid.width, mid.height), it.options[sel], UiKit.Heavy, UiKit.Fit(it.options[sel], UiKit.Heavy, 12.5f, mid.width - S(6), 9f), UiKit.Ink, TextAnchor.MiddleCenter);
-        UiKit.Hair(r.x, r.xMax, r.yMax - UiKit.HairPx, UiKit.PaperTrack);
+        // too many or too long for chips in a row: black slanted ‹ › blocks at the ends of a grey plate, position ticks
+        float b = r.height * 0.9f;
+        var lb = new Rect(r.x, r.y, b, r.height); var rb = new Rect(r.xMax - b, r.y, b, r.height);
+        UiKit.Slant(new Rect(r.x + b * 0.5f, r.y + S(3), r.width - b, r.height - S(6)), UiKit.Chip);
+        if (IconBtn(lb, id + 1, UiKit.IconChevL, live)) Set(it, (sel - 1 + n) % n);
+        if (IconBtn(rb, id + 2, UiKit.IconChevR, live)) Set(it, (sel + 1) % n);
+        var mid = new Rect(r.x + b, r.y, r.width - 2 * b, r.height);
+        string val = UiKit.Upper(it.options[sel]);
+        UiKit.Text(new Rect(mid.x, mid.y - S(3), mid.width, mid.height), val, UiKit.HeavyItalic, UiKit.Fit(val, UiKit.HeavyItalic, 12f, mid.width - S(10), 8.5f), UiKit.Ink, TextAnchor.MiddleCenter);
         // position ticks under the value (up to 12 choices), the chosen one red
         if (n <= 12)
         {
-            float d = S(4), dg = S(3), tw = n * d + (n - 1) * dg, dx = mid.center.x - tw / 2, dy = r.yMax - S(9);
-            for (int k = 0; k < n; k++) UiKit.Rect(new Rect(dx + k * (d + dg), dy, d, Mathf.Max(1f, Mathf.Round(S(1.5f)))), k == sel ? UiKit.Red : UiKit.PaperTrack);
+            float d = S(5), dg = S(3), tw = n * d + (n - 1) * dg, dx = mid.center.x - tw / 2, dy = r.yMax - S(11);
+            for (int k = 0; k < n; k++) UiKit.Slant(new Rect(dx + k * (d + dg), dy, d, Mathf.Max(2f, Mathf.Round(S(2.5f)))), k == sel ? UiKit.Team : UiKit.PaperTrack);
         }
     }
 }
