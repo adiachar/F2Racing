@@ -528,8 +528,11 @@ public static class RealWorld
     // dune ridges (ridged noise, two scales) on grass, sand, scrub and wetland past the circuit's own ground
     static float Dune(float x, float z)
     {
-        float r1 = 1f - Mathf.Abs(2f * Noise(x / 150f + 0.37f * z / 150f, z / 150f, 91) - 1f), r2 = 1f - Mathf.Abs(2f * Noise(x / 52f, z / 52f + 0.4f * x / 52f, 93) - 1f);
-        return 10f * r1 * r1 + 3.2f * r2 * r2 - 4f;
+        // (value noise sits near 0.5, so a plain ridged term was a raised plateau: rolling hills of two sizes, plus
+        // sharper crests where a third field peaks; about +-10 m, the dunes round Zandvoort reach 20-30 m)
+        float n1 = Noise(x / 140f + 0.37f * z / 140f, z / 140f, 91) - 0.5f, n2 = Noise(x / 48f, z / 48f + 0.4f * x / 48f, 93) - 0.5f;
+        float r = 1f - Mathf.Abs(2f * Noise(x / 85f - 0.3f * z / 85f, z / 85f, 95) - 1f);
+        return 26f * n1 + 8f * n2 + 6f * r * r * r - 2.5f;
     }
     static float Undulation(float x, float z, float d)
     {
@@ -1095,17 +1098,38 @@ public static class RealWorld
             float period = col == 0 ? 12f : col == 1 ? 8f : col == 2 ? 6f : 9.6f;
             float lift = kind == 5 ? 0.16f : kind == 0 ? 0.13f : kind == 1 ? 0.12f : kind == 2 ? 0.11f : kind == 3 ? 0.10f : 0.08f;
             float u0 = col * 0.25f + 0.008f, u1 = col * 0.25f + 0.242f;
-            // stations every 8 m or less (the terrain cell)
+            // stations every 8 m (the terrain cell) near the track; further out up to 14 / 24 m where the ground under the
+            // step is straight (no crest pokes through the ribbon: the mesh height at 1/4, 1/2, 3/4 of the step within
+            // 4 cm of the line), halved until it is: a far road is a third of the triangles, no more and no less draped
             sx.Clear(); sz.Clear(); sd.Clear(); ok.Clear(); float acc = 0;
             for (int q = 0; q < n; q++)
             {
                 if (q > 0)
                 {
                     float dx = x[q] - x[q - 1], dz = z[q] - z[q - 1], len = Mathf.Sqrt(dx * dx + dz * dz);
-                    int steps = Mathf.Clamp(Mathf.CeilToInt(len / 8f), 1, 400);
-                    for (int s = 1; s <= steps; s++)
+                    float dm = Dist((x[q - 1] + x[q]) * 0.5f, (z[q - 1] + z[q]) * 0.5f), stepM = dm > 700f ? 24f : dm > 350f ? 14f : 8f;
+                    float done = 0f, ya = MeshY(x[q - 1], z[q - 1]);
+                    int guard = 0;
+                    while (done < len - 1e-3f && guard++ < 800)
                     {
-                        float u = (float)s / steps; sx.Add(x[q - 1] + dx * u); sz.Add(z[q - 1] + dz * u); sd.Add(acc + len * u);
+                        float st = Mathf.Min(stepM, len - done);
+                        if (len - done - st < stepM * 0.35f) st = len - done; // (no sliver at the end)
+                        float yb = 0f;
+                        while (true)
+                        {
+                            float ub = (done + st) / len; yb = MeshY(x[q - 1] + dx * ub, z[q - 1] + dz * ub);
+                            if (st <= 8.01f) break;
+                            bool flat = true;
+                            for (int f = 1; f <= 3 && flat; f++)
+                            {
+                                float um = (done + st * f * 0.25f) / len;
+                                flat = MeshY(x[q - 1] + dx * um, z[q - 1] + dz * um) <= Mathf.Lerp(ya, yb, f * 0.25f) + 0.04f;
+                            }
+                            if (flat) break;
+                            st *= 0.5f;
+                        }
+                        done += st; ya = yb;
+                        float u = done / len; sx.Add(x[q - 1] + dx * u); sz.Add(z[q - 1] + dz * u); sd.Add(acc + done);
                     }
                     acc += len;
                 }
@@ -3014,7 +3038,7 @@ public static class RealWorld
                     if (dw > 0.01f)
                     {
                         float sandy = Smooth((n2 - 0.58f) / 0.18f) * 0.75f + Smooth((n1 - 0.7f) / 0.2f) * 0.25f;
-                        Color dc = Color.Lerp(C(0.47f, 0.50f, 0.33f).linear * (0.86f + 0.28f * n1), C(0.78f, 0.72f, 0.56f).linear, sandy);
+                        Color dc = Color.Lerp(C(0.42f, 0.48f, 0.34f).linear * (0.86f + 0.28f * n1), C(0.78f, 0.72f, 0.56f).linear, sandy);
                         c = Color.Lerp(c, dc, dw * 0.85f); if (a < 170) a = 170;
                     }
                 }
