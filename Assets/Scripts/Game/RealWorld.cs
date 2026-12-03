@@ -855,7 +855,7 @@ public static class RealWorld
     // enough (hills elsewhere keep their crests). The twin is lit by the bake like the rest; it stays out of the bake's
     // roof map (it is the same ground, a little coarser). Low keeps one mesh per chunk as before (its own far steps).
     const int HT = CH / 2, CS = 4;
-    static float LandLodDist => gfx <= 1 ? 600f : gfx == 2 ? 750f : 900f;
+    static float LandLodDist => gfx <= 1 ? 500f : gfx == 2 ? 620f : 780f; // (was 600 / 750 / 900: the twin keeps every road, verge and water point, so it reads the same at 620 m)
     sealed class LandTile { public MB fine, coarse; }
     static readonly List<LandTile> landTiles = new List<LandTile>();
     public static readonly long[] LandLodTris = new long[2]; // triangles of all fine tiles / of their coarse twins (load log)
@@ -1221,14 +1221,14 @@ public static class RealWorld
     static readonly List<int> roofTri = new List<int>();
 
     // the best treatment (ground floors, cornices, eave soffits, rooftop units) within this distance of the track
-    static float NearTier => gfx <= 1 ? 220f : gfx == 2 ? 320f : 400f;
+    static float NearTier => gfx <= 1 ? 200f : gfx == 2 ? 270f : 380f;
     static void Buildings()
     {
         float near = NearTier; skyMB = null;
         for (int q = 0; q < selB.Count; q++)
         {
             float d = selBd[q];
-            Building(selB[q], d < near ? 0 : d < 800f ? 1 : 2, d);
+            Building(selB[q], d < near ? 0 : d < (gfx <= 2 ? 650f : 800f) ? 1 : 2, d);
         }
         curTint = new Vector4(1f, 1f, 1f, 0f);
     }

@@ -42,7 +42,10 @@ public static class RibbonLod
 
     // ---------------------------------------------------------------- tuning
     const float RowM = 8f, TileM = 256f, TwinMin = 0.85f;
-    const float TolH = 0.1f, TolV = 0.03f, TolN = 0.04f, TolC = 0.05f, TolA = 0.08f, TolUv = 0.15f;
+    // (first build: 0.1 / 0.03 / 0.04 / 0.05 / 0.08 / 0.15 kept 75-89 % of the rows on the real tracks, saving little; at
+    // 350 m a pixel is ~0.6 m, so 0.2 m across / 0.08 m up and a 0.1 colour step are far under a pixel or a visible tone)
+    const float TolH = 0.2f, TolV = 0.08f, TolN = 0.08f, TolC = 0.1f, TolA = 0.12f, TolUv = 0.25f;
+    static readonly int[] fails = new int[5]; // load log: which test kept rows (across, up, normal, colour, uv)
     const float Tan31 = 0.6009f, Never = 1e-6f; // tan(62 deg / 2); the twin's own cull height (never reached)
     static float NearM(int gfx) => gfx >= 3 ? 400f : gfx == 2 ? 350f : 300f;
     // the ribbons: object name, the uv channel holding the metres along the lap, and its scale
@@ -70,7 +73,7 @@ public static class RibbonLod
     // ================================================================ build
     public static void Build(Track t, GameObject root)
     {
-        Tiles = Twins = RowsKept = RowsAll = 0; FineTris = CoarseTris = 0; BuildMs = 0f; twinFine.Clear();
+        Tiles = Twins = RowsKept = RowsAll = 0; FineTris = CoarseTris = 0; BuildMs = 0f; twinFine.Clear(); System.Array.Clear(fails, 0, fails.Length);
         if (!Enabled || t == null || root == null || t.N < 16) return;
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var srcs = new List<Src>();
@@ -216,7 +219,8 @@ public static class RibbonLod
           .Append(Twins).Append(" with far twins (from ").Append(near.ToString("0")).Append(" m, LOD bias ").Append(bias.ToString("0.00")).Append("), rows kept ")
           .Append(RowsKept).Append('/').Append(RowsAll).Append(", far triangles");
         for (int i = 0; i < Names.Length; i++) if (fineBy[i] > 0) sb.Append(' ').Append(Names[i]).Append(' ').Append(fineBy[i]).Append("->").Append(coarseBy[i]);
-        sb.Append(", ").Append(BuildMs.ToString("0")).Append(" ms");
+        sb.Append(", ").Append(BuildMs.ToString("0")).Append(" ms, rows kept by across/up/normal/colour/uv ")
+          .Append(fails[0]).Append('/').Append(fails[1]).Append('/').Append(fails[2]).Append('/').Append(fails[3]).Append('/').Append(fails[4]);
         Debug.Log(sb.ToString());
     }
 
@@ -383,19 +387,20 @@ public static class RibbonLod
     static bool Close(Src s, int v, int a, int b, float f)
     {
         Vector3 pa = s.v[a], d = s.v[v] - (pa + (s.v[b] - pa) * f);
-        if (d.x * d.x + d.z * d.z > TolH * TolH || Mathf.Abs(d.y) > TolV) return false;
+        if (d.x * d.x + d.z * d.z > TolH * TolH) { fails[0]++; return false; }
+        if (Mathf.Abs(d.y) > TolV) { fails[1]++; return false; }
         if (s.n != null)
         {
             Vector3 na = s.n[a], dn = s.n[v] - (na + (s.n[b] - na) * f);
-            if (dn.sqrMagnitude > TolN * TolN) return false;
+            if (dn.sqrMagnitude > TolN * TolN) { fails[2]++; return false; }
         }
-        if (s.cF != null && !ColOk(s.cF[v], s.cF[a], s.cF[b], f)) return false;
-        if (s.cB != null && !ColOk(s.cB[v], s.cB[a], s.cB[b], f)) return false;
+        if (s.cF != null && !ColOk(s.cF[v], s.cF[a], s.cF[b], f)) { fails[3]++; return false; }
+        if (s.cB != null && !ColOk(s.cB[v], s.cB[a], s.cB[b], f)) { fails[3]++; return false; }
         for (int ch = 0; ch < 4; ch++)
         {
             var u = s.uv[ch]; if (u == null) continue;
             Vector4 ua = u[a], du = u[v] - (ua + (u[b] - ua) * f);
-            if (Mathf.Abs(du.x) > TolUv || Mathf.Abs(du.y) > TolUv || Mathf.Abs(du.z) > TolUv || Mathf.Abs(du.w) > TolUv) return false;
+            if (Mathf.Abs(du.x) > TolUv || Mathf.Abs(du.y) > TolUv || Mathf.Abs(du.z) > TolUv || Mathf.Abs(du.w) > TolUv) { fails[4]++; return false; }
         }
         return true;
     }
