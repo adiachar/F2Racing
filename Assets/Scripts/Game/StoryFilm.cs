@@ -850,15 +850,14 @@ public partial class GameManager
         }
 
         // ---------------------------------------------------------------- camera
-        void Cam(Vector3 pos, Vector3 subject, float fov, float nx, float ny, Quaternion shake, float near = 0.25f, FilmActor eyesOf = null)
+        void Cam(Vector3 pos, Vector3 subject, float fov, float nx, float ny, Quaternion shake, float near = 0.25f)
         {
             var c = g.cam;
             fov = Fit(fov);
-            // never inside a person: out of each one's body (a 0.42 m column) along the ground (but his own point of view)
+            // never inside a person: out of each one's body (a 0.42 m column) along the ground
             for (int i = 0; i < actors.Count; i++)
             {
-                var a = actors[i]; if (a == eyesOf) continue;
-                float r = 0.42f * a.rig.scale;
+                var a = actors[i]; float r = 0.42f * a.rig.scale;
                 if (pos.y > a.pos.y + 1.95f * a.rig.scale) continue;
                 Vector3 d = pos - a.pos; d.y = 0f; float m = d.magnitude;
                 if (m < r) pos += (m > 1e-4f ? d / m : -Fwd(a)) * (r - m);
@@ -1254,15 +1253,14 @@ public partial class GameManager
             if (u < 0.5f) GroupWide(u / 0.5f, lt, 19.4f);
             else PhoneShot(drv, head, fw, rt, lt, 20.6f);
         }
-        // his point of view, down onto the phone in his hands: the screen (it faces his eyes), his thumbs, the suit below.
-        // (Over the shoulder the body hides a phone held at the chest.) From his eyes, a little to the right: the face
-        // is behind the lens, so nothing can come between.
+        // in front of him and a little below his eyes: his face bent over the phone in his hands, the light of its screen
+        // (a point of view or an over-the-shoulder insert loses a phone held at the chest behind thumbs and shoulders)
         void PhoneShot(FilmActor a, Vector3 head, Vector3 fw, Vector3 rt, float lt, float seed)
         {
             Vector3 hj = a != null ? a.rig.b[People.JHead].position : head;
             Vector3 ph = a != null && a.prop != null && a.prop.gameObject.activeSelf ? a.prop.position : hj - Vector3.up * 0.48f + fw * 0.32f;
-            Vector3 p = hj + fw * 0.17f + rt * 0.05f + Vector3.up * 0.07f;
-            Cam(p, ph, 44f, 0f, 0.08f, Hand(0.12f, 0.6f, seed, lt), 0.05f, a);
+            Vector3 p = hj + fw * 1.15f + rt * 0.35f - Vector3.up * 0.5f;
+            Cam(p, Vector3.Lerp(hj, ph, 0.45f), 30f, 0f, 0.05f, Hand(0.1f, 0.5f, seed, lt), 0.1f);
         }
         // the group from past the car's nose: the car in the foreground, the team cheering round him behind it
         void GroupWide(float u, float lt, float seed)
