@@ -1041,8 +1041,8 @@ public partial class GameManager
             {
                 // from the lane over the car's flank: him, the helmet, the empty garage behind
                 float e = PrSmooth(u / 0.4f);
-                Vector3 p = P(-1.0f + 0.5f * e, -4.2f + 0.4f * e, 1.75f);
-                Cam(p, head - Vector3.up * 0.45f, 30f, -0.2f, 0.08f, Hand(0.14f, 0.45f, 4.4f, lt));
+                Vector3 p = P(-0.8f + 0.4f * e, -3.5f + 0.3f * e, 1.85f);
+                Cam(p, head - Vector3.up * 0.45f, 27f, -0.2f, 0.1f, Hand(0.14f, 0.45f, 4.4f, lt));
             }
             else if (u < 0.72f)
             {
@@ -1259,8 +1259,8 @@ public partial class GameManager
         {
             Vector3 hj = a != null ? a.rig.b[People.JHead].position : head;
             Vector3 ph = a != null && a.prop != null && a.prop.gameObject.activeSelf ? a.prop.position : hj - Vector3.up * 0.48f + fw * 0.32f;
-            Vector3 p = hj + rt * 0.5f - fw * 0.22f + Vector3.up * 0.4f;
-            Cam(p, ph, 30f, 0.1f, 0.05f, Hand(0.1f, 0.5f, seed, lt), 0.08f);
+            Vector3 p = hj + rt * 0.68f - fw * 0.55f + Vector3.up * 0.42f;
+            Cam(p, ph, 27f, 0.22f, 0.02f, Hand(0.1f, 0.5f, seed, lt), 0.1f);
         }
         // the group from past the car's nose: the car in the foreground, the team cheering round him behind it
         void GroupWide(float u, float lt, float seed)
@@ -1331,8 +1331,9 @@ public partial class GameManager
                 // low at his side, between him and the car: he looks up, past the lens, at the sky
                 float e = PrSmooth((u - 0.5f) / 0.5f);
                 Vector3 side = Vector3.Dot(rt, pA) > 0f ? rt : -rt; // (towards the car's nose: the open side)
-                Vector3 p = dh + side * (1.3f - 0.1f * e) + fw * 0.6f - Vector3.up * 0.8f;
-                Cam(p, dh + Vector3.up * 0.05f, 30f, 0f, -0.05f, Hand(0.12f, 0.4f, 23.4f, lt), 0.15f);
+                Vector3 hj = drv != null ? drv.rig.b[People.JHead].position : dh;
+                Vector3 p = hj + side * (1.35f - 0.1f * e) + fw * 0.65f - Vector3.up * 0.55f;
+                Cam(p, hj + Vector3.up * 0.04f, 31f, 0f, 0.02f, Hand(0.12f, 0.4f, 23.4f, lt), 0.15f);
             }
         }
 
