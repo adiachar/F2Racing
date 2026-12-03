@@ -171,6 +171,10 @@ for o in pcs:
     wrist = o.name.startswith('cuff') and max(abs(v.co.x) for v in o.data.vertices) > 0.3
     uvp = pu[0] if (o.name.startswith('neckband') or wrist or len(pu) < 2) else pu[1]
     for l in o.data.uv_layers[0].data: l.uv = (float(uvp[0]), float(uvp[1]))
+# (the collar stays its own mesh until the LODs: joined whole into LOD 0 after the suit's decimation, which notched its
+#  clean lower edge into teeth; LOD 1-3 take it decimated with the suit)
+collar_o = next((o for o in pcs if o.name.startswith('neckband_collar')), None)
+if collar_o is not None: pcs.remove(collar_o)
 bpy.ops.object.select_all(action='DESELECT')
 for o in pcs: o.select_set(True)
 suit.select_set(True); bpy.context.view_layer.objects.active = suit; bpy.ops.object.join()
@@ -180,6 +184,8 @@ if suit.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_cle
 shift(suit)
 img = bpy.data.images.load(f'{IN}/suit_albedo_game.png'); img.pack()
 suit.data.materials.clear(); suit.data.materials.append(image_mat('Suit', img))
+if collar_o is not None:
+    shift(collar_o); collar_o.data.materials.clear(); collar_o.data.materials.append(suit.data.materials[0])
 
 # ---- boots / gloves: vertex colours baked into their own texture (smart uv)
 def gear(fn, name, res):
@@ -263,25 +269,37 @@ neck.data.materials.append(image_mat('Neck', img))
 legset = {i for i, n in enumerate(names) if n.startswith(('calf', 'foot', 'ball'))}
 handset = {i for i, n in enumerate(names) if n.startswith(('lowerarm', 'hand', 'index', 'middle', 'ring', 'pinky', 'thumb'))}
 headset = {i for i, n in enumerate(names) if n in ('head', 'neck_01')}
-for o, only in [(suit, None), (boots, legset), (gloves, handset), (neck, None)] + [(h, None if h.name == 'Head' else headset) for h in heads]:
+for o, only in [(suit, None), (boots, legset), (gloves, handset), (neck, None)] + ([(collar_o, None)] if collar_o is not None else []) + [(h, None if h.name == 'Head' else headset) for h in heads]:
     skin(o, only); print('skinned', o.name, len(o.data.vertices), flush=True)
 
 # ---- LODs (collapse decimation keeps uvs and weights): triangle targets per part
-TGT = {'Suit': [8000, 2300, 900, 320], 'Boots': [1800, 500, 160, 50], 'Gloves': [2000, 560, 180, 60], 'Body_Suited': [300, 120, 60, 24],
+TGT = {'Suit': [9200, 2300, 900, 320], 'Boots': [1800, 500, 160, 50], 'Gloves': [2000, 560, 180, 60], 'Body_Suited': [300, 120, 60, 24],
        'Head': [4200, 1400, 500, 160], 'Eyes': [600, 200, 60, 24], 'Hair': [1700, 600, 200, 60]}
-for o in [suit, boots, gloves, neck] + heads:
+def tris(o):
     bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.object.mode_set(mode='OBJECT')
-    base = o.name; nt0 = len(o.data.polygons)
+def join_copy(dst, src):
+    s_ = src.copy(); s_.data = src.data.copy(); bpy.context.collection.objects.link(s_)
+    bpy.ops.object.select_all(action='DESELECT'); s_.select_set(True); dst.select_set(True); bpy.context.view_layer.objects.active = dst
+    bpy.ops.object.join()
+if collar_o is not None: tris(collar_o)
+for o in [suit, boots, gloves, neck] + heads:
+    tris(o)
+    base = o.name
     for k, tgt in enumerate(TGT[base]):
         c = o.copy(); c.data = o.data.copy(); bpy.context.collection.objects.link(c)
-        if tgt < nt0:
-            d = c.modifiers.new('dec', 'DECIMATE'); d.ratio = tgt / nt0; d.use_collapse_triangulate = True
+        withc = base == 'Suit' and collar_o is not None
+        if withc and k > 0: join_copy(c, collar_o)
+        nt = len(c.data.polygons); tg = tgt - (len(collar_o.data.polygons) if withc and k == 0 else 0)
+        if tg < nt:
+            d = c.modifiers.new('dec', 'DECIMATE'); d.ratio = tg / nt; d.use_collapse_triangulate = True
             bpy.context.view_layer.objects.active = c; c.modifiers.move(len(c.modifiers) - 1, 0)
             bpy.ops.object.modifier_apply(modifier='dec')
+        if withc and k == 0: join_copy(c, collar_o)
         c.name = f'{base}_LOD{k}'; c.data.name = f'{base}_LOD{k}'
         print(c.name, len(c.data.polygons), flush=True)
     bpy.data.objects.remove(o)
+if collar_o is not None: bpy.data.objects.remove(collar_o)
 for o in bpy.data.objects:
     if o.type == 'MESH':
         for p in o.data.polygons: p.use_smooth = True

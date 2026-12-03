@@ -19,7 +19,7 @@ from posmap import posmap, bleed
 IN, OUT = sys.argv[1], sys.argv[2]; R = int(sys.argv[3]) if len(sys.argv) > 3 else 4096
 RED = np.array([148, 40, 46]) / 255.0; WHITE = np.array([236, 236, 232]) / 255.0; BELT = np.array([142, 37, 43]) / 255.0   # (the reference red as it renders under the menu light: measured)
 W_PANEL, GAP, CORD = 0.025, 0.0045, 0.003
-ARM_W = 0.0042   # the white armhole / shoulder stripe's width (m)
+ARM_W = 0.0060   # the white armhole / shoulder stripe's width (m)
 PIPING = False   # (Adi: "let's not add that thin strip around the edges of the dress": no white piping cords)
 CUFF = 0.013     # the white strip at the sleeve end (thin, as on the reference; the glove tucks in under it)        # side panel half width, red gap, piping cord width (m)
 

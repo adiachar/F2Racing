@@ -55,7 +55,7 @@ public sealed class MenuStudio
     const int DefaultPose = 5;
     int pose = DefaultPose; float bodyYaw;
     BodyClear clear; bool clipDbg, clipShapeLogged, useClear = true; float clipLogT;
-    float hangDrop = 0.97f, hangOut = 0.09f, hangFwd = 0.12f, chestLean = 2f; // (chest: deg forward over the upright stance) // pose 4: the palm (arm length x hangDrop) below the shoulder, out / forward (m)
+    float hangDrop = 0.97f, hangOut = 0.09f, hangFwd = 0.15f, chestLean = 2f, shFwd = 0.06f, shDrop = 0.006f; // (chest: deg forward over the upright stance) // pose 4: the palm (arm length x hangDrop) below the shoulder, out / forward (m)
 
     public bool Alive => root != null;
 
@@ -166,8 +166,8 @@ public sealed class MenuStudio
         rig.tr.localRotation = Quaternion.Euler(0f, 180f + bodyYaw, 0f);
         clear = rigSmr != null && rigSmr.sharedMesh != null && rigSmr.sharedMesh.isReadable ? new BodyClear(rig, rigSmr.sharedMesh) : null;
         clipDbg = DebugShots.GetInt(q, "clipdbg", 0) == 1; clipLogT = 0f; useClear = DebugShots.GetInt(q, "clear", 1) == 1;
-        hangDrop = DebugShots.GetF(q, "hdrop", 0.97f); hangOut = DebugShots.GetF(q, "hout", 0.09f); hangFwd = DebugShots.GetF(q, "hfwd", 0.12f);
-        chestLean = DebugShots.GetF(q, "chest", 2f);
+        hangDrop = DebugShots.GetF(q, "hdrop", 0.97f); hangOut = DebugShots.GetF(q, "hout", 0.09f); hangFwd = DebugShots.GetF(q, "hfwd", 0.15f);
+        chestLean = DebugShots.GetF(q, "chest", 2f); shFwd = DebugShots.GetF(q, "shf", 0.06f); shDrop = DebugShots.GetF(q, "shd", 0.006f);
         zoom = Mathf.Clamp(DebugShots.GetF(q, "zoom", 1f), 1f, 6f); zoomY = DebugShots.GetF(q, "zoomy", 0.8f);
         rigBlock = new MaterialPropertyBlock();
         Dress(liv);
@@ -263,6 +263,19 @@ public sealed class MenuStudio
     static float Env(float t, float len) => Mathf.SmoothStep(0f, 1f, t / 0.5f) * (1f - Mathf.SmoothStep(0f, 1f, (t - (len - 0.6f)) / 0.6f));
     static void Turn(Transform b, float deg, Vector3 axis) { b.rotation = Quaternion.AngleAxis(deg, axis) * b.rotation; }
 
+    // (Adi: "the arms feel like they are at the back of the shoulder instead of the front") the shoulders rolled forward
+    // and settled a little: each clavicle turned so the shoulder joint comes shFwd forward and shDrop down, as a relaxed
+    // man stands (the clip held them braced back); the arms then hang from there
+    void Shoulders(Vector3 fwd, Vector3 up)
+    {
+        for (int k = 0; k < 2; k++)
+        {
+            Transform cl = rig.b[k == 0 ? People.JClavL : People.JClavR], ua = rig.b[k == 0 ? People.JUpL : People.JUpR];
+            Vector3 v = ua.position - cl.position;
+            cl.rotation = Quaternion.FromToRotation(v, v + fwd * shFwd - up * shDrop) * cl.rotation;
+        }
+    }
+
     // calm gestures only (no shoulder rolls or anything that reads as squaring up): adjust the gloves, a hand to the
     // visor, a glance aside, arms folded, a nod; with mocap (People.Mocap) also a wave and a talking gesture
     const int GGloves = 0, GVisor = 1, GGlance = 2, GFold = 3, GNod = 4, GWave = 5, GTalk = 6, GCount = 5, GCountMocap = 7;
@@ -301,6 +314,7 @@ public sealed class MenuStudio
         // over that: chest up a touch, shoulders dropped, feet a little closer together (a normal stance, not a wide one)
         Turn(b[People.JSpine3], -1.5f, right);
         Turn(b[People.JClavL], 3f * pw, fwd); Turn(b[People.JClavR], -3f * pw, fwd);
+        Shoulders(fwd, up);
         Turn(b[People.JThighL], 3.5f * pw, fwd); Turn(b[People.JCalfL], -3.5f * pw, fwd);
         Turn(b[People.JThighR], -3.5f * pw, fwd); if (calfR >= 0) Turn(b[calfR], 3.5f * pw, fwd);
         // breathing (~4.2 s): small
@@ -358,6 +372,7 @@ public sealed class MenuStudio
         // (Adi: the chest was pushed out and the arms trailed behind) a neutral chest, a touch forward, breathing only
         Turn(b[People.JSpine2], chestLean * 0.5f, right); Turn(b[People.JSpine3], chestLean * 0.5f - 0.5f * br, right);
         Turn(b[People.JClavL], -0.5f * br, fwd); Turn(b[People.JClavR], 0.5f * br, fwd);
+        Shoulders(fwd, up);
         // feet: shoulder-width apart, level with each other, toes a little out
         Vector3 cf = new Vector3(c.x, ank, c.z);
         Leg(People.JThighR, calfR, fr, cf + sS * 0.17f, qR, fwd + sS * 0.2f, up, 8f * Vector3.Dot(Vector3.Cross(fwd, sS), up));
