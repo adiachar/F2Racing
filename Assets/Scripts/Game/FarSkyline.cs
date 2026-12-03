@@ -113,6 +113,25 @@ public static class FarSkyline
         return d;
     }
 
+    // every other bearing, keeping the higher one of each pair (peaks stay); per layer, so a ridge is never lost
+    static Data Halve(Data s)
+    {
+        int n = s.n / 2;
+        var d = new Data { n = n, cx = s.cx, cz = s.cz, eyeY = s.eyeY, offset = s.offset, north = s.north, maxKm = s.maxKm };
+        d.foot = new float[n]; d.d0 = new float[n]; d.ang = new float[2 * n]; d.dist = new float[2 * n]; d.hgt = new float[2 * n]; d.slope = new float[2 * n];
+        for (int j = 0; j < n; j++)
+        {
+            int a = 2 * j, b = 2 * j + 1;
+            d.foot[j] = Mathf.Max(s.foot[a], s.foot[b]); d.d0[j] = Mathf.Min(s.d0[a], s.d0[b]);
+            for (int l = 0; l < 2; l++)
+            {
+                int ka = l * s.n + a, kb = l * s.n + b, k = l * n + j, src = s.ang[kb] > s.ang[ka] ? kb : ka;
+                d.ang[k] = s.ang[src]; d.dist[k] = s.dist[src]; d.hgt[k] = s.hgt[src]; d.slope[k] = s.slope[src];
+            }
+        }
+        return d;
+    }
+
     // ---------------------------------------------------------------- build (once per world build, after Sky.Create)
     // Builds the band under root; nothing when the circuit has no data or the phone cannot run the shader.
     public static GameObject Build(Transform root, Track t, Vector3 sunDir)
@@ -120,6 +139,7 @@ public static class FarSkyline
         Triangles = 0;
         var d = Get(t);
         if (d == null) return null;
+        if (WorldBuilder.Gfx <= 2 && d.n >= 720) d = Halve(d); // (Low / Medium: 1 degree a bearing, half the triangles)
         var sh = Resources.Load<Shader>("Skyline");
         if (sh == null || !sh.isSupported) return null;
         string id = t.def != null ? t.def.id : "";
@@ -152,7 +172,7 @@ public static class FarSkyline
                 s *= 1f - sunK * (Mathf.Sin(a) * sunH.x + Mathf.Cos(a) * sunH.y);
                 float sn = SS(2300f, 3000f, h) * Mathf.Clamp01(0.6f + 0.4f * n3); // summer snow: the Alps' high peaks only
                 Color v = Div(s, fog);
-                Color c = Color.Lerp(Color.Lerp(v, Color.white, 0.22f), snowV, sn); // a faintly lighter crest
+                Color c = Color.Lerp(Color.Lerp(v, Color.white, 0.08f), snowV, sn); // a faintly lighter crest (0.22 read as a glowing rim)
                 Color bo = Color.Lerp(v, snowV, 0.55f * sn);
                 c.a = bo.a = 1f;
                 crest[k] = c; body[k] = bo;
@@ -235,6 +255,9 @@ public static class FarSkyline
         Vector4 tint = tod == TimeOfDay.Kind.Evening ? new Vector4(0.85f, 0.85f, 1.0f, 1f) : tod == TimeOfDay.Kind.Morning ? new Vector4(0.95f, 0.97f, 1f, 1f) : Vector4.one;
         mat.SetVector("_Tint", tint); // (a vector: no sRGB conversion of a multiplier)
         mat.SetVector("_SkyCentre", new Vector4(d.cx, d.eyeY, d.cz, 0f)); // where the angles were measured from
+        // haze: first shots (Monaco's ridge at 3.7 km, Spielberg's at 16-23 km) were pale ghosts over the solid green of the
+        // real terrain in front; longer haze (12 x the fog end), clearer near ridges (0.88) and less floor (2 km)
+        mat.SetVector("_SkyHaze", new Vector4(12f, 0.88f, 2f, 0f));
 
         var go = new GameObject("FarSkyline"); go.transform.SetParent(root, false);
         go.transform.position = Vector3.zero; go.transform.rotation = Quaternion.identity; // (the band never moves: the shader follows the camera)
