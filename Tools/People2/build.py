@@ -145,11 +145,26 @@ class Atlas:
         in hair-card islands the cards' coverage (alpha clip at 0.5, People2Hair.shader)."""
         lin = srgb_dec(self.rgb); lum = 0.2126 * lin[..., 0] + 0.7152 * lin[..., 1] + 0.0722 * lin[..., 2]
         msk = (self.tint > 0.5).astype(np.uint8)
-        n, lab = cv2.connectedComponents(msk, connectivity=4)
         det = np.zeros_like(lum)
+        # (sep_acc: the main-colour and the accent parts of a tinted area are normalised apart: a red suit with white
+        #  panels becomes team colour + trim colour, each keeping only its own shading)
+        #  (texels part way between, the anti-aliased edges, against the mix of the two), and a darker or lighter shade
+        #  painted in the design (a dark red tongue on a red boot) stays darker or lighter in any colour
+        sep = getattr(self, 'sep_acc', False)
+        n, lab = cv2.connectedComponents(msk, connectivity=4)
         for i in range(1, n):
-            sel = lab == i; mean = max(float(np.median(lum[sel])), 0.01)
-            det[sel] = np.clip(lum[sel] / mean, 0.35, 1.7)
+            sel = lab == i
+            if sep:
+                a_ = self.acc[sel]; l_ = lum[sel]
+                mp = max(float(np.median(l_[a_ <= 0.5])), 0.01) if (a_ <= 0.5).any() else None
+                ma = max(float(np.median(l_[a_ > 0.5])), 0.01) if (a_ > 0.5).any() else None
+                mp = mp or ma; ma = ma or mp
+                # (the mixes were blended in sRGB, as painted: expect their brightness on that curve, no dark fringe)
+                ex = srgb_dec(srgb_enc(mp) + (srgb_enc(ma) - srgb_enc(mp)) * np.clip(a_, 0, 1))
+                det[sel] = np.clip(l_ / np.maximum(ex, 0.01), 0.35, 1.7)
+            else:
+                mean = max(float(np.median(lum[sel])), 0.01)
+                det[sel] = np.clip(lum[sel] / mean, 0.35, 1.7)
         # partly tinted texels (edges, the red blend): the detail of their own brightness against the area round them
         soft = (self.tint > 0.01) & (msk == 0)
         if soft.any():
