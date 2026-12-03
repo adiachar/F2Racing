@@ -506,4 +506,10 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
             Pn, Nn, KW = flat[:, 2:5], flat[:, 5:8], flat[:, 8:8 + nk]
             Nn = Nn / (np.linalg.norm(Nn, axis=1, keepdims=True) + 1e-9)
             out[k].append((DecalPart(Pn, Nn, KW, np.arange(n * 3).reshape(n, 3)), to_atlas(flat[:, 0], flat[:, 1]), 'dsuit'))
+    # the team masks run on into the gutters between the patches (finish() bleeds the colour there): a patch's edge texels
+    # filter with tinted neighbours, not with untinted grey (a light outline round every logo in team colours)
+    import driver_new as dn
+    cv_ = A.cov[py:py + ph, px:px + pw] > 0
+    for arr in (A.tint, A.acc):
+        arr[py:py + ph, px:px + pw] = dn.grow(arr[py:py + ph, px:px + pw].astype(np.float32), cv_, 8)
     return out

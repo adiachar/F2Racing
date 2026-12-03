@@ -93,9 +93,9 @@ Shader "F2/People2Hero"
                 float3 refl = ShadeSH9(float4(R, 1.0)) * (gloss * gloss) * (0.15 + 0.6 * fr);
                 // lacquer (helmet shell, visor): two studio soft boxes in the reflection, an overhead strip and a side panel
                 float lac = saturate((gloss - 0.55) * 3.0);
-                float box = smoothstep(0.55, 0.80, R.y) * (1.0 - smoothstep(0.30, 0.50, abs(R.x)))
-                          + 0.55 * smoothstep(0.55, 0.85, R.x) * (1.0 - smoothstep(0.25, 0.55, abs(R.y)));
-                refl += box * lac * (0.55 + 0.45 * fr) * (0.6 * _LightColor0.rgb + 0.4);
+                float box = smoothstep(0.78, 0.92, R.y) * (1.0 - smoothstep(0.22, 0.40, abs(R.x)))
+                          + 0.5 * smoothstep(0.80, 0.93, R.x) * (1.0 - smoothstep(0.15, 0.35, abs(R.y)));
+                refl += box * lac * (0.30 + 0.30 * fr) * (0.5 * _LightColor0.rgb + 0.3);
                 // fabric sheen: soft light skimming the cloth at grazing angles, tinted by the cloth (matte parts only)
                 float3 sheen = alb * (fr * fr * 0.9 + fr * 0.15) * (diff * _LightColor0.rgb * 0.6 + amb * 0.5) * matte;
                 float3 lit = (diff * _LightColor0.rgb + amb * 1.1) * (0.35 + 0.65 * cav);
