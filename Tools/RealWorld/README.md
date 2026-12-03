@@ -84,6 +84,18 @@ Known gaps (not in the open data used here): the old high-speed oval (OSM `highw
 paved run-off areas (area kind 11 unused), most heights are Microsoft ML estimates (median about 5 m), colours
 are rarely known.
 
+## Far skyline (skyline.py)
+
+`python3 -I Tools/RealWorld/skyline.py [Name ...]` (all 10 circuits in ~2.5 min once the tiles are cached) writes
+`Assets/Resources/World/<Name>_Sky.bytes` (29 KB, format F2S1, documented in `Assets/Scripts/Game/FarSkyline.cs`),
+`skyline_<Name>.png` (panorama by true bearing + a rough render of the band) and `skyline.json` (summary). It needs no
+World file: circuits not built yet use the same ICP fit as `build_world.py` (warp off) and the DEM for the height
+offset. From the centre of the track's bbox, eye = mean track height + 5 m, 720 rays from the end of the terrain grid
+(bbox + 2 km) out to 120 km over the Terrarium DEM (z12 < 12 km, z10 < 40 km, z9 beyond; sea = 0 m), curvature drop
+d^2 / 2R x 0.87. Per ray: the foot (the land at the grid edge), layer b = the highest angle (far mountains), layer a =
+the highest land in front of it up to 0.6 x the nearest far-ridge distance within +-2 degrees (foreground ridge line).
+The game draws it as one sky band (`FarSkyline.cs`, `Skyline.shader`).
+
 ## Sources and licences
 
 Attribution to show in the game credits:

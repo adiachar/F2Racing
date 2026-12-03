@@ -1005,6 +1005,7 @@ public static class WorldBuilder
         probe.cullingMask = 1 << Sky.Layer; probe.farClipPlane = 3000;
         // clouds + sun glare (camera-following, so made after static batching); renders the probe once, clouds included
         Sky.Create(root, skyLook, -sunGo.transform.forward, probe);
+        FarSkyline.Build(root, t, -sunGo.transform.forward); // the real far mountains as a sky band (FarSkyline.cs; 1 draw call)
         // trackside reflections for the car paint: small world cubes along the lap, baked once (Medium / High; CarEnv.cs)
         CarEnv.Attach(root, t);
         // what the car paint reflects below the horizon (the road), and full reflections unless in shade
