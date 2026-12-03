@@ -1,12 +1,13 @@
 // MenuDriver.cs — the Driver page of the front end (MenuUI), and the player's profile (MenuProfile).
-//  * "Paper" look (UiKit.cs), the masthead with DRIVER underlined. Left: the same driver block as Home (the giant red
-//    italic number, name, country · level · safety, the ink XP line); centre: the 3D driver on paper (MenuStudio.cs;
-//    drag to turn him); right: the editable profile as label / value rows: name (a text field on an ink rule; the
-//    phone's keyboard opens), number 1-99 and country (‹ value ›), level with its XP line, then GT-style the two
-//    ratings side by side, worst to best: driver rating E D C B A A+ with its points, safety rating E D C B A S with
-//    its score (the current grade underlined in red). Under the bottom rule: Back (a link) and the career stats.
-//  * the driver block (Home and Driver) ends in two rating badges: DR and SR, the letter and a thin line to the next
-//    grade (RatingBadge).
+//  * "Livery pop" look (UiKit.cs, Option B), the masthead with DRIVER lit. Left: the same driver block as Home (the
+//    number in heavy italic ink with a red bar, the name, the blue LEVEL tag, the DR / SR plates); centre: the 3D
+//    driver (MenuStudio.cs; drag to turn him); right: the editable profile: name (a text field on a grey slanted plate;
+//    the phone's keyboard opens), number 1-99 and country (‹ value › with black slanted arrow blocks), level with its
+//    blue XP line, then GT-style the two ratings side by side, worst to best: driver rating E D C B A A+ with its
+//    points (purple), safety rating E D C B A S with its score (by grade: green / yellow / orange), the current grade
+//    a filled slanted chip. At the bottom: Back (a link) and the career stats.
+//  * the driver block (Home and Driver) ends in two rating plates: DR and SR, the letter on a colour block, the value
+//    and a thin line to the next grade (RatingPlate).
 // MenuProfile keeps the profile in PlayerPrefs: drvName, drvNum, drvCountry, drvRaces, drvWins, drvPodiums,
 // drvPoles, drvXp (total), drvSr (safety rating 0-100), drvDr (driver rating points, DriverRating.cs). Races, XP and
 // the ratings are recorded when the results
@@ -222,48 +223,51 @@ public sealed partial class MenuUI
     const string KeyDriver = "driver";
     GUIStyle nameStyle; int nameStyleH = -1; string nameTyped;
 
-    // "India  ·  Level 14": rebuilt when the country or level changes (the ratings are the badges under the XP line)
-    int idKey = int.MinValue; string idLine;
-    string IdLine()
+    // the driver block's strings: "01" and "LEVEL 3  ·  55 / 250 XP", rebuilt when the number or the XP changes
+    int num2For = -1, levelTagFor = -1; string num2 = "01", levelTag = "LEVEL 1";
+    void DriverStrings()
     {
         MenuProfile.Load();
-        int key = MenuProfile.Country * 7919 + MenuProfile.Level * 104729;
-        if (key != idKey || idLine == null)
-        {
-            idKey = key;
-            idLine = (MenuProfile.Country > 0 ? MenuProfile.Countries[MenuProfile.Country] + "  ·  " : "") + MenuProfile.LevelStr;
-        }
-        return idLine;
+        if (num2For != MenuProfile.Num) { num2For = MenuProfile.Num; num2 = MenuProfile.Num.ToString("00"); }
+        int lk = MenuProfile.Xp * 3 + MenuProfile.Level;
+        if (levelTagFor != lk || levelTag == null) { levelTagFor = lk; levelTag = MenuProfile.LevelStr.ToUpperInvariant() + "  \u00b7  " + MenuProfile.XpStr.ToUpperInvariant(); }
     }
 
-    // a rating badge (GT's DR / SR): the grade letter, the caption with the value right of it, a thin ink line to
-    // the next grade
-    static void RatingBadge(Rect r, string cap, string letter, Color lc, string val, float frac)
+    // a rating plate (GT's DR / SR): an ink-framed slanted plate, the grade letter on a colour block, the caption, the
+    // value and a thin line to the next grade in the block's colour
+    static void RatingPlate(Rect r, string cap, string letter, Color bc, string val, float frac)
     {
-        float lw = U(30), tx = r.x + lw, tw = r.width - lw;
-        UiKit.Text(new Rect(r.x, r.y, lw, r.height), letter, UiKit.Heavy, 20f, lc);
-        UiKit.Kicker(new Rect(tx, r.y + U(3), tw, U(12)), cap, 8f);
-        UiKit.Text(new Rect(tx, r.y + U(3), tw, U(12)), val, UiKit.Heavy, 9f, UiKit.Ink, TextAnchor.MiddleRight);
-        UiKit.Meter(new Rect(tx, r.y + U(19), tw, Mathf.Max(2f, Mathf.Round(U(2f)))), frac);
+        float bt = Mathf.Max(2f, Mathf.Round(U(1.4f)));
+        UiKit.SlantFrame(r, UiKit.Ink, UiKit.Paper, bt);
+        var inner = UiKit.SlantGrow(r, -bt);
+        var blk = new Rect(inner.x, inner.y, U(30) + UiKit.SlantW(inner.height), inner.height);
+        UiKit.Slant(blk, bc);
+        UiKit.Text(blk, letter, UiKit.HeavyItalic, letter.Length > 1 ? 15f : 19f, UiKit.OnColor(bc), TextAnchor.MiddleCenter);
+        float tx = blk.xMax + U(3), tw = inner.xMax - UiKit.SlantW(inner.height) - U(4) - tx;
+        string cu = UiKit.Upper(cap);
+        UiKit.Text(new Rect(tx, inner.y + U(4), tw, U(11)), cu, UiKit.Heavy, UiKit.Fit(cu, UiKit.Heavy, 7f, tw, 5.2f), UiKit.InkSub);
+        UiKit.Text(new Rect(tx, inner.y + U(14), tw, U(16)), val, UiKit.Heavy, UiKit.Fit(val, UiKit.Heavy, 12.3f, tw, 8f), UiKit.Ink);
+        UiKit.Meter(new Rect(tx, inner.yMax - U(5.5f), tw - U(4), Mathf.Max(2f, Mathf.Round(U(1.8f)))), frac, bc);
     }
 
-    // the driver block (Home and Driver): the giant red italic number, the name, the id line, the XP line, the DR and
-    // SR badges. tap: the block is a button (Home -> Driver page). Returns true when tapped.
+    // the driver block (Home and Driver): the number with the red bar, the name, the LEVEL tag, the DR and SR plates.
+    // tap: the block is a button (Home -> Driver page). Returns true when tapped.
     bool DriverBlock(Rect block, float y0, bool tap)
     {
         float pd = 0f;
         bool hit = tap && UiKit.Press(block, true, out pd);
-        float lw = block.width;
-        UiKit.BigNumber(new Rect(block.x - U(3), y0 + U(72), lw + U(40), U(120)), MenuProfile.NumStr, 150f, UiKit.Red);
-        string nm = UiKit.Upper(MenuProfile.Name), il = IdLine();
-        UiKit.Text(new Rect(block.x + U(2), y0 + U(197), lw, U(28)), nm, UiKit.Heavy, UiKit.Fit(nm, UiKit.Heavy, 22f, lw, 13f), Color.Lerp(UiKit.Ink, UiKit.Red, pd));
-        UiKit.Text(new Rect(block.x + U(2), y0 + U(223), lw, U(16)), il, UiKit.Body, UiKit.Fit(il, UiKit.Body, 12f, lw, 8.5f), UiKit.InkSub);
-        float mw = Mathf.Min(U(230), lw);
-        UiKit.Meter(new Rect(block.x + U(2), y0 + U(246), mw, Mathf.Max(2f, Mathf.Round(U(3f)))), MenuProfile.XpFrac);
+        DriverStrings();
+        float lw = block.width, x = block.x;
+        UiKit.BigNumberBar(new Rect(x - U(3), y0 + U(58), lw, U(96)), num2, 86f, Color.Lerp(UiKit.Ink, UiKit.Red, pd), UiKit.Team);
+        string nm = UiKit.Upper(MenuProfile.Name);
+        UiKit.Text(new Rect(x, y0 + U(150), lw, U(30)), nm, UiKit.HeavyItalic, UiKit.Fit(nm, UiKit.HeavyItalic, 24.5f, lw - U(6), 13f), Color.Lerp(UiKit.Ink, UiKit.Red, pd));
+        // the level: a blue slanted tag
+        float ls = UiKit.Fit(levelTag, UiKit.Heavy, 9.2f, lw - U(30), 7f), lvw = UiKit.Width(levelTag, UiKit.Heavy, ls) + U(16) + UiKit.SlantW(U(20)) * 2f;
+        UiKit.Stamp(new Rect(x + U(2), y0 + U(184), lvw, U(20)), levelTag, UiKit.Blue, Color.white, ls);
         // DR and SR, GT-style, side by side
-        float bw = (mw - U(16)) * 0.5f, by = y0 + U(258);
-        RatingBadge(new Rect(block.x + U(2), by, bw, U(26)), "DR", DriverRating.Grades[MenuProfile.DrGrade], DriverRating.GradeColor(MenuProfile.DrGrade), MenuProfile.DrStr, MenuProfile.DrFrac);
-        RatingBadge(new Rect(block.x + U(18) + bw, by, bw, U(26)), "SR", MenuProfile.Safety, UiKit.PaperGrade(MenuProfile.Grade), MenuProfile.SrStr, MenuProfile.SrFrac);
+        float pg = U(9), pw = Mathf.Min(U(126), (lw - pg - U(4)) * 0.5f), py = y0 + U(216);
+        RatingPlate(new Rect(x + U(2), py, pw, U(38)), "Driver rating", DriverRating.Grades[MenuProfile.DrGrade], UiKit.DrBlock(MenuProfile.DrGrade), MenuProfile.DrStr, MenuProfile.DrFrac);
+        RatingPlate(new Rect(x + U(2) + pw + pg, py, pw, U(38)), "Safety", MenuProfile.Safety, UiKit.SrBlock(MenuProfile.Grade), MenuProfile.SrStr, MenuProfile.SrFrac);
         return hit;
     }
 
@@ -271,94 +275,98 @@ public sealed partial class MenuUI
     void DrawDriverPage()
     {
         MenuProfile.Load();
-        // no page fill: the studio camera clears to the paper colour and the driver stands in the middle
+        // no page fill: the studio camera clears to white and the driver stands in the middle
         var f = Masthead(UiKit.NavDriver);
         float y0 = f.safe.y, x0 = f.x0, x1 = f.x1, W = f.w;
 
         // ---- left: the driver block (as Home)
-        float lw = Mathf.Min(U(250), W * 0.3f);
+        float lw = Mathf.Min(U(262), W * 0.32f);
         float e0 = UiKit.Enter(KeyDriver, 0, 0.05f, 0.45f);
         UiKit.PushAlpha(e0);
-        var block = UiKit.Slide(new Rect(x0, y0 + U(66), lw, U(222)), e0, -10f);
+        var block = UiKit.Slide(new Rect(x0, y0 + U(62), lw, U(196)), e0, -10f);
         DriverBlock(block, y0, false);
         UiKit.PopAlpha();
 
-        // ---- right: the profile as label / value rows
+        // ---- right: the profile
         float PW = Mathf.Clamp(W * 0.36f, U(250), U(320));
         float ep = UiKit.Enter(KeyDriver, 1, 0.04f, 0.45f);
         UiKit.PushAlpha(ep);
-        var col = UiKit.Slide(new Rect(x1 - PW, f.top, PW, f.foot - U(10) - f.top), ep, 16f);
+        var col = UiKit.Slide(new Rect(x1 - PW, f.top - U(8), PW, f.foot - U(10) - f.top), ep, 16f);
         float ix = col.x, iw = col.width, y = col.y;
         studio.Spin(new Rect(block.xMax + U(8), f.head + U(4), ix - U(16) - block.xMax, f.foot - U(4) - f.head - U(4)));
 
         // name and number on one row, country under them (every ‹ › is a 44-unit target)
-        float numW = Mathf.Min(U(140), iw * 0.45f), nameW = iw - numW - U(20);
+        float numW = Mathf.Min(U(130), iw * 0.42f), nameW = iw - numW - U(14);
         UiKit.Kicker(new Rect(ix, y, nameW, U(13)), "Name", 8.5f);
-        UiKit.Kicker(new Rect(ix + nameW + U(20), y, numW, U(13)), "Number", 8.5f);
-        NameField(new Rect(ix, y + U(13), nameW, U(44)));
-        int num = UiKit.Stepper(new Rect(ix + nameW + U(20), y + U(13), numW, U(44)), MenuProfile.NumStr, MenuProfile.Num - 1, 99) + 1;
+        UiKit.Kicker(new Rect(ix + nameW + U(14), y, numW, U(13)), "Number", 8.5f);
+        NameField(new Rect(ix, y + U(15), nameW, U(40)));
+        int num = UiKit.Stepper(new Rect(ix + nameW + U(14), y + U(15), numW, U(40)), MenuProfile.NumStr, MenuProfile.Num - 1, 99) + 1;
         if (num != MenuProfile.Num) MenuProfile.SetNum(num);
-        y += U(66);
+        y += U(64);
         UiKit.Kicker(new Rect(ix, y, iw, U(13)), "Country", 8.5f);
         string cn = MenuProfile.Countries[MenuProfile.Country];
-        int ci = UiKit.Stepper(new Rect(ix, y + U(13), iw, U(44)), cn, MenuProfile.Country, MenuProfile.Countries.Length);
+        int ci = UiKit.Stepper(new Rect(ix, y + U(15), iw, U(40)), cn, MenuProfile.Country, MenuProfile.Countries.Length);
         if (ci != MenuProfile.Country) MenuProfile.SetCountry(ci);
-        y += U(68);
+        y += U(66);
 
-        // level and XP (an ink line)
-        UiKit.Text(new Rect(ix, y, iw * 0.5f, U(20)), MenuProfile.LevelStr, UiKit.Heavy, 15f, UiKit.Ink);
-        UiKit.Text(new Rect(ix, y, iw, U(20)), MenuProfile.XpStr, UiKit.Body, 11f, UiKit.InkSub, TextAnchor.MiddleRight);
-        UiKit.Meter(new Rect(ix, y + U(24), iw, Mathf.Max(2f, Mathf.Round(U(3f)))), MenuProfile.XpFrac);
+        // level and XP (a blue line)
+        UiKit.Text(new Rect(ix, y, iw * 0.5f, U(20)), UiKit.Upper(MenuProfile.LevelStr), UiKit.HeavyItalic, 15f, UiKit.Blue);
+        UiKit.Text(new Rect(ix, y, iw, U(20)), MenuProfile.XpStr, UiKit.Heavy, 10.5f, UiKit.InkSub, TextAnchor.MiddleRight);
+        UiKit.Meter(new Rect(ix, y + U(24), iw, Mathf.Round(U(5f))), MenuProfile.XpFrac, UiKit.Blue);
         y += U(40);
 
-        // the two ratings, GT-style, worst to best, the current grade underlined in red: DR (points) and SR (score)
-        float half = (iw - U(20)) * 0.5f;
-        Ladder(ix, y, half, "Driver rating", MenuProfile.DrStr, DriverRating.Grades, MenuProfile.DrGrade, DriverRating.GradeColor(MenuProfile.DrGrade));
-        Ladder(ix + half + U(20), y, half, "Safety rating", MenuProfile.SrStr, Progression.GradesUp, 5 - MenuProfile.Grade, UiKit.PaperGrade(MenuProfile.Grade));
-        UiKit.Hair(ix, ix + iw, y + U(50), UiKit.PaperTrack);
+        // the two ratings, GT-style, worst to best, the current grade a filled chip: DR (points) and SR (score)
+        float half = (iw - U(16)) * 0.5f;
+        Ladder(ix, y, half, "Driver rating", MenuProfile.DrStr, DriverRating.Grades, MenuProfile.DrGrade, UiKit.DrBlock(MenuProfile.DrGrade));
+        Ladder(ix + half + U(16), y, half, "Safety rating", MenuProfile.SrStr, Progression.GradesUp, 5 - MenuProfile.Grade, UiKit.SrBlock(MenuProfile.Grade));
         UiKit.PopAlpha();
 
         // ---- the action row: Back, and the career stats on the right
-        UiKit.Hair(x0, x1, f.foot);
-        if (UiKit.Link(new Rect(x0, f.actY - U(22), U(84), U(44)), "\u2039  Back", "Home")) Back();
+        if (UiKit.Link(new Rect(x0, f.actY - U(22), U(96), U(44)), "\u2039  Back", "Home")) Back();
         float sx = x1;
-        sx = StatLeft(sx, f.actY, "Poles", MenuProfile.PolesStr);
-        sx = StatLeft(sx, f.actY, "Podiums", MenuProfile.PodiumsStr);
-        sx = StatLeft(sx, f.actY, "Wins", MenuProfile.WinsStr);
-        StatLeft(sx, f.actY, "Races", MenuProfile.RacesStr);
+        sx = StatLeft(sx, f.actY, "Poles", MenuProfile.PolesStr, UiKit.Purple);
+        sx = StatLeft(sx, f.actY, "Podiums", MenuProfile.PodiumsStr, UiKit.Yellow);
+        sx = StatLeft(sx, f.actY, "Wins", MenuProfile.WinsStr, UiKit.Team);
+        StatLeft(sx, f.actY, "Races", MenuProfile.RacesStr, UiKit.Ink);
     }
 
-    // a rating's grades in a row (worst first), the current one (on) in its colour and underlined in red; the caption
+    // a rating's grades in a row (worst first) as slanted chips, the current one (on) filled in its colour; the caption
     // and the value on the line above
     static void Ladder(float x, float y, float w, string cap, string val, string[] grades, int on, Color gc)
     {
-        float vw = UiKit.Width(val, UiKit.Heavy, 12f);
-        UiKit.Kicker(new Rect(x, y, w - vw - U(4), U(14)), cap, UiKit.Fit(UiKit.Caps(cap), UiKit.Body, 8.5f, w - vw - U(6), 6.5f));
-        UiKit.Text(new Rect(x, y - U(2), w, U(18)), val, UiKit.Heavy, 12f, gc, TextAnchor.MiddleRight);
-        y += U(16);
+        float vw = UiKit.Width(val, UiKit.HeavyItalic, 12f);
+        UiKit.Kicker(new Rect(x, y, w - vw - U(4), U(14)), cap, UiKit.Fit(UiKit.Caps(cap), UiKit.Heavy, 8.5f, w - vw - U(8), 6.5f));
+        UiKit.Text(new Rect(x, y - U(2), w, U(18)), val, UiKit.HeavyItalic, 12f, UiKit.Ink, TextAnchor.MiddleRight);
+        y += U(18);
         float gw = w / grades.Length;
         for (int i = 0; i < grades.Length; i++)
         {
-            var g = new Rect(x + i * gw, y, gw, U(28));
+            var g = new Rect(x + i * gw, y, gw - U(3), U(24));
             bool cur = i == on;
-            UiKit.Text(g, grades[i], cur ? UiKit.Heavy : UiKit.Medium, cur ? 15f : 11.5f, cur ? gc : UiKit.InkMuted, TextAnchor.MiddleCenter);
-            if (cur) UiKit.Rect(new Rect(g.center.x - U(8), g.yMax, U(16), Mathf.Max(2f, Mathf.Round(U(2f)))), UiKit.Red);
+            UiKit.Slant(g, cur ? gc : UiKit.Chip);
+            UiKit.Text(g, grades[i], cur ? UiKit.HeavyItalic : UiKit.Medium, cur ? 13f : 10.5f, cur ? UiKit.OnColor(gc) : UiKit.InkMuted, TextAnchor.MiddleCenter);
         }
     }
 
     // shot mode (DebugShots.cs menu=home|driver): open a menu page
     internal void ShotPage(bool driver) { if (driver) GoPage(Page.Driver); else GoHome(); }
     internal void ShotSetup(bool more) { mode = ModeQuick; GoPlay(StepSetup, 1); setupMore = more; } // DebugShots menu=setup more=0|1
+    internal void ShotPlay(int toStep, int m) { mode = Mathf.Clamp(m, 0, ModeNames.Length - 1); GoPlay(toStep, 1); } // DebugShots menu=mode|circuit
+    internal bool shotHoldLoad;                                                     // DebugShots menu=loading: the page stays up, nothing is built
+    internal void ShotLoading(int m, bool qualifying) { mode = Mathf.Clamp(m, 0, ModeNames.Length - 1); BeginLoading(false, qualifying); shotHoldLoad = true; }
 
-    // a career number (caption over a big value) placed to the left of x, centred on y; returns the next x
-    static float StatLeft(float x, float y, string caption, string value)
+    // a career number (caption over a big italic value, a short slanted colour bar under it) placed to the left of x,
+    // centred on y; returns the next x
+    static float StatLeft(float x, float y, string caption, string value, Color bar)
     {
         float w = Mathf.Max(U(48), UiKit.DatumWidth(caption, value, 20f));
-        UiKit.Datum(new Rect(x - w, y - U(20), w, U(40)), caption, value, UiKit.Ink, 20f, TextAnchor.MiddleRight);
-        return x - w - U(28);
+        UiKit.Datum(new Rect(x - w, y - U(22), w, U(40)), caption, value, UiKit.Ink, 20f, TextAnchor.MiddleRight);
+        UiKit.Slant(new Rect(x - U(26), y + U(19), U(26), U(4)), bar);
+        return x - w - U(26);
     }
 
-    // the name: an IMGUI text field (the on-screen keyboard opens on a phone) on an ink rule (red while typing)
+    // the name: an IMGUI text field (the on-screen keyboard opens on a phone) on a grey slanted plate (white with a red
+    // frame while typing)
     void NameField(Rect r)
     {
         if (nameStyle == null || nameStyleH != Screen.height)
@@ -366,7 +374,7 @@ public sealed partial class MenuUI
             nameStyleH = Screen.height;
             nameStyle = new GUIStyle(GUI.skin.textField)
             {
-                font = UiKit.Heavy, fontSize = Mathf.Max(8, Mathf.RoundToInt(U(16))), alignment = TextAnchor.MiddleLeft,
+                font = UiKit.HeavyItalic, fontSize = Mathf.Max(8, Mathf.RoundToInt(U(15))), alignment = TextAnchor.MiddleLeft,
                 padding = new RectOffset(0, 0, 0, 0), margin = new RectOffset(0, 0, 0, 0), border = new RectOffset(0, 0, 0, 0),
                 clipping = TextClipping.Clip, wordWrap = false,
             };
@@ -378,11 +386,12 @@ public sealed partial class MenuUI
         }
         if (nameTyped == null) nameTyped = MenuProfile.Typed;
         bool focused = GUIUtility.keyboardControl != 0; // the only keyboard control on the page (no per-frame string)
-        if (focused) UiKit.Rect(r, UiKit.PaperTint);
-        string s = GUI.TextField(r, nameTyped, 16, nameStyle);
+        if (focused) UiKit.SlantFrame(r, UiKit.Red, UiKit.Paper, Mathf.Max(2f, Mathf.Round(U(1.4f))));
+        else UiKit.Slant(r, UiKit.Chip);
+        float sk = UiKit.SlantW(r.height);
+        var fr = new Rect(r.x + sk + U(8), r.y, r.width - 2f * sk - U(12), r.height);
+        string s = GUI.TextField(fr, nameTyped, 16, nameStyle);
         if (s != nameTyped) { nameTyped = s; MenuProfile.SetName(s.Trim()); }
-        if (!focused && nameTyped.Length == 0) UiKit.Text(r, "Driver", UiKit.Heavy, 16f, UiKit.InkMuted);
-        float th = focused ? Mathf.Max(2f, Mathf.Round(U(2f))) : UiKit.HairPx;
-        UiKit.Rect(new Rect(r.x, r.yMax - th, r.width, th), focused ? UiKit.Red : UiKit.Ink);
+        if (!focused && nameTyped.Length == 0) UiKit.Text(fr, "Driver", UiKit.HeavyItalic, 15f, UiKit.InkMuted);
     }
 }

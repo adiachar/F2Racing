@@ -1,22 +1,25 @@
 // UiKit.cs — the shared drawing kit of every screen, drawn with IMGUI. Two looks, one kit:
-//  * PAPER, the front end (Home, Play steps, Driver, Settings, Season hub, Loading, Results, Qualifying results): a
-//    light editorial / Swiss page. Warm paper (#F3F1EC), ink text (#111111) and one grey (#4B4B4B), 1 px ink rules that
-//    frame the page (under the masthead, above the actions), whitespace and strict left / right alignment on a 28-unit
-//    margin. Typeface Archivo (SIL OFL 1.1, Assets/Resources/Fonts/OFL-Archivo.txt): Regular, SemiBold, ExtraBold and
-//    ExtraBold Italic (the giant number). Red #E10600 is the ONLY accent: the giant italic number, the active nav
-//    underline, the small square on the black primary button, selected states. The primary button is solid black with
-//    white tracked capitals (rectangular, no glow); secondary actions are ExtraBold text links with a grey sub-line.
-//    Green / amber appear only as good / bad tags. No glass, gradients, glows or dark panels; the only shadow is the soft
-//    ellipse under the 3D driver (MenuStudio.cs).
+//  * LIVERY POP ("Option B"), the front end (Home, Play steps, Driver, Settings, career pages, Loading, Results,
+//    Qualifying results): a pure white page (#FFFFFF), ink text (#111111) and a warm grey (#5E5A52), the team red
+//    (#E10600) as the brand, and bold colour blocks: yellow #FFC400, blue #2450FF, green #0E9F6E, purple #7A3CFF.
+//    Shapes lean like italics (parallelograms, skewX -12°; tall panels -8°): the primary button is a red slanted block
+//    with white ExtraBold Italic capitals and an arrow, secondary actions are black slanted blocks, tags and step tabs
+//    are slanted, the nav is a black pill with the page's item as a red pill. Typeface Archivo (SIL OFL 1.1,
+//    Assets/Resources/Fonts/OFL-Archivo.txt): ExtraBold Italic for titles, buttons and big numbers, Regular / SemiBold /
+//    ExtraBold for the rest. Colour means the same everywhere: the modes (quick race red, race weekend yellow,
+//    championship blue, practice green), XP / level blue, driver rating purple, safety rating by grade (green good,
+//    yellow middle, orange bad), good green, bad orange. Home has livery stripes behind the 3D driver (MenuStripes.cs).
 //  * GLASS, the in-race HUD and captions drawn over the 3D view (RaceHud.cs, TeamRadio.cs, PreRace.cs...): dark glass,
-//    Titillium Web (OFL), kept as it was for readability over the moving picture.
-// Layout unit U(1) = 1/390 of the screen height (the mockups are drawn on a 844 x 390 artboard in these units).
+//    Titillium Web (OFL), kept as it was for readability over the moving picture. The race HUD uses none of the
+//    front end's tokens below.
+// Layout unit U(1) = 1/390 of the screen height (the mockups are drawn on a 1200 x 540 artboard: 1 px = 0.72 units).
 //
-// Use (paper):  var f = UiKit.PaperFrame();  UiKit.PaperPage();  int nav = UiKit.Masthead(f, UiKit.NavPlay);
-//               UiKit.Text(r, "Monza", UiKit.Heavy, 26f, UiKit.Ink);  if (UiKit.BlackButton(r, "Race")) ...
+// Use (front end):  var f = UiKit.PaperFrame();  UiKit.PaperPage();  int nav = UiKit.Masthead(f, UiKit.NavPlay);
+//               UiKit.Text(r, "MONZA", UiKit.HeavyItalic, 26f, UiKit.Ink);  if (UiKit.BlackButton(r, "Race")) ...
 // Fonts can be null on a platform where a .ttf failed to import; every helper then falls back (Archivo -> Titillium ->
 // the default font). Everything here is allocation-free per frame once warmed up: styles, caps strings and the few
-// textures are cached. Fade groups with PushAlpha / PopAlpha (every helper multiplies GUI.color).
+// textures (slant edges, icons; made once) are cached. Fade groups with PushAlpha / PopAlpha (every helper multiplies
+// GUI.color).
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -38,22 +41,31 @@ public static class UiKit
     static Color Hex(int rgb, float a = 1f) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
     public static Color A(Color c, float a) { c.a *= a; return c; }
 
-    // ---------- PAPER palette (front end) ----------
-    // Contrast on Paper: Ink 16.7:1, InkSub 7.7:1, InkMuted 4.7:1 (captions only), GoodInk 4.7:1, BadInk 5.2:1; white on
-    // Ink 18.9:1, white on GoodInk / BadInk >= 5.2:1. Red on Paper is 4.4:1: only for large type and marks, never small text.
-    public static readonly Color Paper = Hex(0xF3F1EC);          // the page
-    public static readonly Color Ink = Hex(0x111111);            // text, rules, the primary button
-    public static readonly Color InkSub = Hex(0x4B4B4B);         // secondary text
+    // ---------- LIVERY POP palette (front end) ----------
+    // Contrast on white: Ink 18.9:1, InkSub 6.6:1, InkMuted 5.3:1 (captions only), GoodInk 5.0:1, BadInk 5.6:1. White
+    // on Red 4.6:1, on Blue 6.1:1, on Purple 5.6:1, on Green 3.4:1 (bold / large type only); ink on Yellow 11:1.
+    public static readonly Color Paper = Hex(0xFFFFFF);          // the page (also the 3D studio's clear colour)
+    public static readonly Color Ink = Hex(0x111111);            // text, the secondary buttons, the nav pill
+    public static readonly Color InkSub = Hex(0x5E5A52);         // secondary text
     public static readonly Color InkMuted = Hex(0x6B6B6B);       // captions, hints, credits
-    public static readonly Color PaperTrack = Hex(0xDAD6CE);     // meter tracks, quiet row dividers
-    public static readonly Color PaperTint = Hex(0x111111, 0.05f); // pressed / the player's row
-    public static readonly Color InkPressed = Hex(0x2E2E2E);     // the black button while held
-    public static readonly Color Red = Hex(0xE10600);            // THE accent: giant number, active nav, selection, the button's mark
-    public static readonly Color GoodInk = Hex(0x1E7B3A);        // good tags (safety up, gains)
-    public static readonly Color BadInk = Hex(0x9A5200);         // bad tags (safety down, penalties)
+    public static readonly Color InkSoft = Hex(0xC9C9C9);        // secondary text on ink
+    public static readonly Color PaperTrack = Hex(0xE4E4E4);     // meter tracks, quiet row dividers
+    public static readonly Color Chip = Hex(0xEDEDED);           // quiet blocks: step tabs not chosen, plates, chips
+    public static readonly Color PaperTint = Hex(0x111111, 0.05f); // pressed
+    public static readonly Color PlayerTint = Hex(0xE10600, 0.07f); // the player's row in a table
+    public static readonly Color InkPressed = Hex(0x2E2E2E);     // a black block while held
+    public static readonly Color Red = Hex(0xE10600);            // the brand red
+    public static Color Team = Red;                              // the brand / team accent (the menu driver's suit is red)
+    public static readonly Color Yellow = Hex(0xFFC400);         // race weekend, kickers on ink, "next"
+    public static readonly Color Blue = Hex(0x2450FF);           // championship, XP and level
+    public static readonly Color Green = Hex(0x0E9F6E);          // practice, good, safety A / B / S
+    public static readonly Color Purple = Hex(0x7A3CFF);         // driver rating, fastest lap
+    public static readonly Color Orange = Hex(0xFF5A1F);         // bad (blocks), safety D / E
+    public static readonly Color GoodInk = Hex(0x0B7A55);        // good text (safety up, gains)
+    public static readonly Color BadInk = Hex(0xB23C00);         // bad text (safety down, penalties)
     public static readonly Color PaperShadow = Hex(0x000000, 0.18f);
 
-    // safety grade S A B -> good, C -> ink, D E -> bad (Progression.Grades order)
+    // safety grade S A B -> good, C -> ink, D E -> bad (Progression.Grades order): text colours
     public static Color PaperGrade(int g) => g <= 2 ? GoodInk : g == 3 ? Ink : BadInk;
 
     // ---------- GLASS palette (in-race HUD and captions only; the front end does not use these) ----------
@@ -354,10 +366,25 @@ public static class UiKit
         return new Rect(r.center.x - w * 0.5f, r.center.y - h * 0.5f, w, h);
     }
 
-    // ---------- icons (drawn from rects, no textures) ----------
+
+    // ---------- icons ----------
+    // 0-3 are drawn from rects (no textures; the HUD and captions use them). 4+ are white line icons (24-unit grid,
+    // 2-unit stroke, round caps: arrow, trophy, flag, stopwatch, bolt, check, chevrons, plus, minus) rasterised ONCE
+    // into a small texture each (128 px, mipmapped, anti-aliased) the first time they are drawn, then tinted.
     public const int IconSettings = 0, IconClose = 1, IconBack = 2, IconNext = 3;
+    public const int IconArrow = 4, IconTrophy = 5, IconFlag = 6, IconStopwatch = 7, IconBolt = 8, IconCheck = 9,
+                     IconChevL = 10, IconChevR = 11, IconPlus = 12, IconMinus = 13, IconCount = 14;
     public static void Icon(Rect r, int icon, Color c)
     {
+        if (icon >= IconArrow)
+        {
+            if (c.a <= 0.002f) return;
+            var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+            var tex = IconTex(icon); if (tex == null) return;
+            float sz = Mathf.Min(r.width, r.height);
+            GUI.DrawTexture(new Rect(r.center.x - sz * 0.5f, r.center.y - sz * 0.5f, sz, sz), tex, ScaleMode.StretchToFill, true, 0f, c * GUI.color, 0f, 0f);
+            return;
+        }
         float s = Mathf.Min(r.width, r.height), cx = r.center.x, cy = r.center.y, t = Mathf.Max(1.5f, s * 0.085f);
         switch (icon)
         {
@@ -393,15 +420,169 @@ public static class UiKit
         }
     }
 
+    static Texture2D[] iconTex;
+    static Texture2D IconTex(int icon)
+    {
+        if (icon < IconArrow || icon >= IconCount) return null;
+        if (iconTex == null) iconTex = new Texture2D[IconCount];
+        if (iconTex[icon] == null) iconTex[icon] = BuildIcon(icon);
+        return iconTex[icon];
+    }
+
+    // the icon's strokes as polylines on the 24-unit grid (y down)
+    static List<Vector2[]> IconPaths(int icon)
+    {
+        var l = new List<Vector2[]>();
+        switch (icon)
+        {
+            case IconArrow: l.Add(P(5, 12, 19, 12)); l.Add(P(13, 6, 19, 12, 13, 18)); break;
+            case IconTrophy:
+            {
+                var cup = new List<Vector2> { new Vector2(8, 4), new Vector2(16, 4), new Vector2(16, 9) };
+                Arc(cup, 12f, 9f, 4f, 0f, 180f, 14); cup.Add(new Vector2(8, 4)); l.Add(cup.ToArray());
+                var hl = new List<Vector2> { new Vector2(8, 6), new Vector2(5, 6) }; Arc(hl, 7.83f, 7.0f, 3f, 199.5f, 86.7f, 10); l.Add(hl.ToArray());
+                var hr = new List<Vector2> { new Vector2(16, 6), new Vector2(19, 6) }; Arc(hr, 16.17f, 7.0f, 3f, -19.5f, 93.3f, 10); l.Add(hr.ToArray());
+                l.Add(P(12, 13, 12, 17)); l.Add(P(8, 20, 16, 20));
+                break;
+            }
+            case IconFlag: l.Add(P(5, 21, 5, 4)); l.Add(P(5, 4, 12, 4, 12, 8, 19, 8, 19, 16, 12, 16, 12, 12, 5, 12)); break;
+            case IconStopwatch:
+            {
+                var c = new List<Vector2>(); Arc(c, 12f, 13f, 8f, 0f, 360f, 40); l.Add(c.ToArray());
+                l.Add(P(12, 9, 12, 13, 14, 15)); l.Add(P(10, 2, 14, 2)); l.Add(P(12, 2, 12, 5));
+                break;
+            }
+            case IconBolt: l.Add(P(13, 2, 4, 14, 11, 14, 10, 22, 19, 10, 12, 10, 13, 2)); break;
+            case IconCheck: l.Add(P(5, 12.5f, 10, 17.5f, 19, 7)); break;
+            case IconChevL: l.Add(P(15, 5, 8, 12, 15, 19)); break;
+            case IconChevR: l.Add(P(9, 5, 16, 12, 9, 19)); break;
+            case IconPlus: l.Add(P(12, 5, 12, 19)); l.Add(P(5, 12, 19, 12)); break;
+            case IconMinus: l.Add(P(5, 12, 19, 12)); break;
+        }
+        return l;
+    }
+    static Vector2[] P(params float[] v) { var a = new Vector2[v.Length / 2]; for (int i = 0; i < a.Length; i++) a[i] = new Vector2(v[2 * i], v[2 * i + 1]); return a; }
+    // points on a circle (y-down degrees: 0 = right, 90 = down) from a0 to a1, n steps
+    static void Arc(List<Vector2> l, float cx, float cy, float r, float a0, float a1, int n)
+    {
+        for (int i = 1; i <= n; i++) { float a = Mathf.Lerp(a0, a1, i / (float)n) * Mathf.Deg2Rad; l.Add(new Vector2(cx + r * Mathf.Cos(a), cy + r * Mathf.Sin(a))); }
+    }
+    static Texture2D BuildIcon(int icon)
+    {
+        const int N = 128; float k = N / 24f, half = 1.05f * k;
+        var cov = new float[N * N];
+        foreach (var pl in IconPaths(icon))
+            for (int s = 0; s + 1 < pl.Length; s++)
+            {
+                // texture rows go up: y = N - svgY * k
+                float ax = pl[s].x * k, ay = N - pl[s].y * k, bx = pl[s + 1].x * k, by = N - pl[s + 1].y * k;
+                int x0 = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(ax, bx) - half - 2)), x1 = Mathf.Min(N - 1, Mathf.CeilToInt(Mathf.Max(ax, bx) + half + 2));
+                int y0 = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(ay, by) - half - 2)), y1 = Mathf.Min(N - 1, Mathf.CeilToInt(Mathf.Max(ay, by) + half + 2));
+                float dx = bx - ax, dy = by - ay, ll = dx * dx + dy * dy;
+                for (int y = y0; y <= y1; y++)
+                    for (int x = x0; x <= x1; x++)
+                    {
+                        float px = x + 0.5f - ax, py = y + 0.5f - ay;
+                        float t = ll > 1e-6f ? Mathf.Clamp01((px * dx + py * dy) / ll) : 0f;
+                        float ex = px - dx * t, ey = py - dy * t, d = Mathf.Sqrt(ex * ex + ey * ey);
+                        float c = Mathf.Clamp01(half + 0.5f - d);
+                        int i = y * N + x; if (c > cov[i]) cov[i] = c;
+                    }
+            }
+        var px32 = new Color32[N * N];
+        for (int i = 0; i < px32.Length; i++) px32[i] = new Color32(255, 255, 255, (byte)(cov[i] * 255f));
+        var tex = new Texture2D(N, N, TextureFormat.RGBA32, true) { filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave, name = "UiIcon" + icon };
+        tex.SetPixels32(px32); tex.Apply(true, true);
+        return tex;
+    }
+
     // =====================================================================================================================
-    // PAPER: the front end's page, masthead and controls
+    // LIVERY POP (Option B): the front end's page, masthead and controls
     // =====================================================================================================================
 
-    // The page grid: x0 / x1 = the 28-unit margins inside the safe area; head = the rule under the masthead; foot = the
-    // rule above the actions (footH units above the safe bottom); top = where content starts under the head rule;
-    // actY = the centre line of the action row (links and the black button).
+    // ---------- slanted shapes ----------
+    // A parallelogram is drawn as three textured quads: the left end (a corner-to-corner edge texture), a plain body and
+    // the right end (the same edge, the other side filled). The slant comes from the end quads' aspect (width = height x
+    // tan(skew)), so one pair of 64 x 256 edge textures (made once) serves every angle and size; IMGUI's own DrawTexture
+    // keeps GUI.matrix (slides, presses), groups (Settings' list) and GUI.color fades working. Text stays unskewed.
+    public const float Skew = 12f, SkewPanel = 8f;   // buttons / tabs / tags; tall panels
+    static Texture2D slantL, slantR;
+    static void SlantTex()
+    {
+        if (slantL != null && slantR != null) return;
+        const int W = 64, H = 256, SS = 4;
+        var l = new Color32[W * H]; var r = new Color32[W * H];
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++)
+            {
+                int inside = 0; // sub-samples right of / below the diagonal from the bottom-left corner to the top-right one
+                for (int sy = 0; sy < SS; sy++)
+                    for (int sx = 0; sx < SS; sx++)
+                    {
+                        float u = (x + (sx + 0.5f) / SS) / W, v = (y + (sy + 0.5f) / SS) / H;
+                        if (v < u) inside++;
+                    }
+                byte a = (byte)Mathf.RoundToInt(inside * 255f / (SS * SS));
+                l[y * W + x] = new Color32(255, 255, 255, a); r[y * W + x] = new Color32(255, 255, 255, (byte)(255 - a));
+            }
+        slantL = MakeTex(W, H, l, "UiSlantL"); slantR = MakeTex(W, H, r, "UiSlantR");
+    }
+    static Texture2D MakeTex(int w, int h, Color32[] px, string name)
+    {
+        var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave, name = name };
+        t.SetPixels32(px); t.Apply(false, true);
+        return t;
+    }
+    // the sideways offset of a slanted edge over a height h (pixels)
+    public static float SlantW(float h, float skew = Skew) => h * Mathf.Tan(skew * Mathf.Deg2Rad);
+
+    // a filled parallelogram inside r (top edge shifted right: the italic lean). left / right = false: that end straight
+    public static void Slant(Rect r, Color c, float skew = Skew, bool left = true, bool right = true)
+    {
+        if (c.a <= 0.001f || r.width <= 0 || r.height <= 0) return;
+        var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        SlantTex();
+        Color col = c * GUI.color;
+        float s = Mathf.Min(SlantW(r.height, skew), r.width * ((left && right) ? 0.5f : 1f));
+        float xa = left ? Mathf.Round(r.x + s) : r.x, xb = right ? Mathf.Round(r.xMax - s) : r.xMax;
+        if (left) GUI.DrawTexture(new Rect(r.x, r.y, xa - r.x, r.height), slantL, ScaleMode.StretchToFill, true, 0f, col, 0f, 0f);
+        if (xb > xa) GUI.DrawTexture(new Rect(xa, r.y, xb - xa, r.height), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, col, 0f, 0f);
+        if (right) GUI.DrawTexture(new Rect(xb, r.y, r.xMax - xb, r.height), slantR, ScaleMode.StretchToFill, true, 0f, col, 0f, 0f);
+    }
+    // r grown (t > 0) or shrunk (t < 0) by t pixels square to every edge, keeping the slant
+    public static Rect SlantGrow(Rect r, float t, float skew = Skew)
+    {
+        float k = Mathf.Tan(skew * Mathf.Deg2Rad), dx = t * k + t / Mathf.Cos(skew * Mathf.Deg2Rad);
+        return new Rect(r.x - dx, r.y - t, r.width + 2f * dx, r.height + 2f * t);
+    }
+    // a parallelogram with an outline of `thick` pixels (line colour, then the fill inside)
+    public static void SlantFrame(Rect r, Color line, Color fill, float thick, float skew = Skew)
+    {
+        Slant(r, line, skew);
+        Slant(SlantGrow(r, -thick, skew), fill, skew);
+    }
+    // the "selected" ring: an ink outline `thick` wide, `gap` outside the shape (the page shows through the gap)
+    public static void SlantRing(Rect r, Color line, float gap, float thick, float skew = Skew)
+    {
+        Slant(SlantGrow(r, gap + thick, skew), line, skew);
+        Slant(SlantGrow(r, gap, skew), Paper, skew);
+    }
+
+    // ---------- colours by meaning ----------
+    // a block's text colour: ink on light blocks (yellow, chip), white on the rest
+    public static Color OnColor(Color bg) => bg.r * 0.299f + bg.g * 0.587f + bg.b * 0.114f > 0.62f ? Ink : Color.white;
+    // pressed: a block a touch darker (ink a touch lighter)
+    public static Color PressedOf(Color bg) => bg.maxColorComponent < 0.15f ? InkPressed : new Color(bg.r * 0.84f, bg.g * 0.84f, bg.b * 0.84f, bg.a);
+    // driver rating (DriverRating.cs, 0 E .. 5 A+): purple, the top grade in the team red
+    public static Color DrBlock(int g) => g >= 5 ? Team : Purple;
+    // safety rating (Progression.Grades order: 0 S, 1 A, 2 B, 3 C, 4 D, 5 E): green good, yellow middle, orange bad
+    public static Color SrBlock(int g) => g <= 2 ? Green : g == 3 ? Yellow : Orange;
+
+    // ---------- the page ----------
+    // The page grid: x0 / x1 = the margins inside the safe area; head = where the masthead ends; foot = the top of the
+    // action row (footH units above the safe bottom); top = where content starts; actY = the action row's centre line.
     public struct Frame { public float x0, x1, w, head, foot, top, bottom, actY; public Rect safe; }
-    public const float Margin = 28f;
+    public const float Margin = 26f;
     public static Frame PaperFrame(float footH = 82f)
     {
         var s = Safe; var f = new Frame();
@@ -411,7 +592,7 @@ public static class UiKit
         return f;
     }
 
-    // the whole screen in paper (opacity < 1 lets a paused race show through a little)
+    // the whole screen in white (opacity < 1 lets a paused race show through a little)
     public static void PaperPage(float opacity = 1f) => Rect(new Rect(0, 0, Screen.width, Screen.height), A(Paper, opacity));
 
     // a 1 px-class rule (U(0.7) rounded, at least one pixel), ink by default
@@ -420,88 +601,183 @@ public static class UiKit
     public static void Hair(float x0, float x1, float y, Color c) => Rect(new Rect(x0, Mathf.Round(y), x1 - x0, HairPx), c);
     public static void VHair(float x, float y0, float y1, Color c) => Rect(new Rect(Mathf.Round(x), y0, HairPx, y1 - y0), c);
 
-    // a tracked-caps caption (Archivo Regular; "NEXT · QUICK RACE"), InkSub by default
-    public static void Kicker(Rect r, string s, float size = 10.5f, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, Caps(s), Body, size, InkSub, anchor);
-    public static void Kicker(Rect r, string s, Color c, float size = 10.5f, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, Caps(s), Body, size, c, anchor);
+    // a tracked-caps caption (ExtraBold, grey: "DRIVER RATING", "NEXT · QUICK RACE")
+    public static void Kicker(Rect r, string s, float size = 10.5f, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, Caps(s), Heavy, size * 0.92f, InkSub, anchor);
+    public static void Kicker(Rect r, string s, Color c, float size = 10.5f, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, Caps(s), Heavy, size * 0.92f, c, anchor);
 
-    // ---- masthead: "APEX WORLD SERIES" (tap = Home) and the text nav, the top rule under them
+    // ---------- the masthead: "APEX/WORLD SERIES" (tap = Home) and the nav as a black pill, the page's item a red pill
     public const int NavNone = -1, NavPlay = 0, NavDriver = 1, NavSettings = 2, NavHome = 3;
     static readonly string[] NavNames = { "PLAY", "DRIVER", "SETTINGS" };
-    const string Wordmark = "Apex World Series";
+    const string BrandA = "APEX", BrandSlash = "/", BrandB = "WORLD SERIES";
+    const float BrandSize = 13f, NavSize = 9.5f;
     // Set by a page that is not MenuUI's (Settings) when its nav is tapped; MenuUI.Draw takes it (then sets it back to NavNone).
     public static int NavRequest = NavNone;
+    const int KeyNavPill = 0x4E41;
 
     // Draws the masthead and returns the item tapped (NavPlay / NavDriver / NavSettings / NavHome) or NavNone.
-    // active: the nav item of this page (NavNone: none underlined). nav = false: the wordmark only (session screens, a
-    // paused race), with an optional caption on the right instead (tracked caps, grey).
+    // active: the nav item of this page (NavNone: none lit). nav = false: the brand only (session screens, a paused
+    // race), with an optional caption on the right instead (a grey pill).
     public static int Masthead(Frame f, int active, bool nav = true, string caption = null)
     {
-        int hit = NavNone; float y = f.safe.y;
-        string mark = Caps(Wordmark);
-        float mw = Width(mark, Heavy, 13.5f);
+        int hit = NavNone; float y = f.safe.y, cy = y + U(28);
+        float wa = Width(BrandA, HeavyItalic, BrandSize), ws = Width(BrandSlash, HeavyItalic, BrandSize), wb = Width(BrandB, HeavyItalic, BrandSize);
+        float bw = wa + ws + wb + U(4), pm = 0f;
+        if (nav && Press(new Rect(f.x0 - U(8), y + U(4), bw + U(16), U(46)), true, out pm)) hit = NavHome;
+        Color bc = Color.Lerp(Ink, Red, pm);
+        var br = new Rect(f.x0, cy - U(11), wa + U(2), U(22));
+        Text(br, BrandA, HeavyItalic, BrandSize, bc);
+        br.x += wa + U(1); br.width = ws + U(2); Text(br, BrandSlash, HeavyItalic, BrandSize, Team);
+        br.x += ws + U(1); br.width = wb + U(2); Text(br, BrandB, HeavyItalic, BrandSize, bc);
         if (nav)
         {
-            if (Press(new Rect(f.x0 - U(8), y + U(4), mw + U(16), U(46)), true, out float pm)) hit = NavHome;
-            Text(new Rect(f.x0, y + U(17), mw + U(4), U(20)), mark, Heavy, 13.5f, Color.Lerp(Ink, Red, pm));
-            // items right to left from the margin, 22 units apart; the touch target is the item plus half the gap each side
-            float x = f.x1;
-            for (int i = NavNames.Length - 1; i >= 0; i--)
-            {
-                float w = Width(NavNames[i], Medium, 12.5f);
-                var r = new Rect(x - w, y + U(15), w, U(22));
-                if (Press(new Rect(r.x - U(11), y + U(4), w + U(22), U(46)), true, out float p)) hit = i;
-                bool on = i == active;
-                Text(r, NavNames[i], on ? Heavy : Medium, 12.5f, Color.Lerp(on ? Ink : InkSub, Red, p));
-                if (on) Rect(new Rect(r.x, r.yMax + U(1.5f), Width(NavNames[i], Heavy, 12.5f), Mathf.Max(2f, Mathf.Round(U(2f)))), Red);
-                x -= w + U(22);
-            }
+            int t = PillTabsTap(new Rect(f.x1, cy - U(15), 0f, U(30)), NavNames, active, NavSize, true, true, KeyNavPill);
+            if (t >= 0) hit = t;
         }
-        else
+        else if (caption != null)
         {
-            Text(new Rect(f.x0, y + U(17), mw + U(4), U(20)), mark, Heavy, 13.5f, Ink);
-            if (caption != null)
-            {
-                string cs = Caps(caption); float cw = f.x1 - f.x0 - mw - U(24);
-                Text(new Rect(f.x1 - cw, y + U(17), cw, U(20)), cs, Body, Fit(cs, Body, 10.5f, cw, 7f), InkSub, TextAnchor.MiddleRight);
-            }
+            string cs = Caps(caption); float cw = f.x1 - f.x0 - bw - U(30);
+            float sz = Fit(cs, Heavy, 8.5f, cw - U(24), 6.5f), tw = Width(cs, Heavy, sz) + U(24);
+            var pr = new Rect(f.x1 - tw, cy - U(13), tw, U(26));
+            Rect(pr, Chip, 999f);
+            Text(pr, cs, Heavy, sz, InkSub, TextAnchor.MiddleCenter);
         }
-        Hair(f.x0, f.x1, f.head);
         return hit;
     }
 
-    // ---- the primary button: solid black, white tracked caps, a small red square after the label. Rectangular.
-    // Width for a label (30 units padding each side, as the mockup)
-    public static float BlackButtonWidth(string label, float size = 16f) => Width(Caps(label), Heavy, size) + U(12 + 10 + 60);
-    public static bool BlackButton(Rect r, string label, float size = 16f, bool enabled = true)
+    // ---- a row of items in a black pill, the chosen one a red pill (that slides to a new choice); returns the item
+    // tapped (alwaysReport: also the chosen one, for the nav), or sel. r: x is the left edge (rightAlign: the right edge),
+    // height = the pill's; width ignored (the pill is as wide as its items). key: a stable number per control.
+    public static float PillTabsWidth(string[] names, float size)
+    {
+        float w = U(8);
+        for (int i = 0; i < names.Length; i++) w += Width(Upper(names[i]), Heavy, size) + U(26);
+        return w;
+    }
+    static readonly float[] pillX = new float[16], pillW = new float[16];
+    public static int PillTabs(Rect r, string[] names, int sel, float size, bool enabled, bool rightAlign, int key)
+    {
+        int t = PillTabsTap(r, names, sel, size, enabled, rightAlign, key);
+        return t >= 0 && t != sel ? t : sel;
+    }
+    // as PillTabs, but returns the item tapped (the chosen one too) or -1
+    public static int PillTabsTap(Rect r, string[] names, int sel, float size, bool enabled, bool rightAlign, int key)
+    {
+        int n = Mathf.Min(names.Length, pillX.Length);
+        float pad = U(4), ih = r.height - 2f * pad, w = PillTabsWidth(names, size);
+        float x0 = rightAlign ? r.x - w : r.x, x = x0 + pad;
+        for (int i = 0; i < n; i++) { pillW[i] = Width(Upper(names[i]), Heavy, size) + U(26); pillX[i] = x; x += pillW[i]; }
+        Rect(new Rect(x0, r.y, w, r.height), Ink, 999f);
+        // the red pill: slides to a new choice
+        if (sel >= 0 && sel < n)
+        {
+            float hs = Mathf.Clamp(Smooth(key, sel, 16f), 0f, n - 1);
+            int a = Mathf.Clamp(Mathf.FloorToInt(hs), 0, n - 1), b = Mathf.Min(n - 1, a + 1); float k = hs - a;
+            Rect(new Rect(Mathf.Lerp(pillX[a], pillX[b], k), r.y + pad, Mathf.Lerp(pillW[a], pillW[b], k), ih), Team, 999f);
+        }
+        int tap = -1;
+        float tpad = Mathf.Max(0f, (U(44) - r.height) * 0.5f);
+        for (int i = 0; i < n; i++)
+        {
+            string nm = Upper(names[i]);
+            var ir = new Rect(pillX[i], r.y + pad, pillW[i], ih);
+            if (Press(new Rect(pillX[i], r.y - tpad, pillW[i], r.height + 2f * tpad), enabled, out float p)) tap = i;
+            if (p > 0.01f && i != sel) Rect(ir, A(Color.white, 0.16f * p), 999f);
+            Text(ir, nm, Heavy, size, i == sel ? Color.white : new Color(1f, 1f, 1f, 0.8f + 0.2f * p), TextAnchor.MiddleCenter);
+        }
+        return tap;
+    }
+
+    // ---- the primary button: a red parallelogram, white ExtraBold Italic capitals and an arrow
+    public static float BlackButtonWidth(string label, float size = 16f) => Width(Upper(label), HeavyItalic, size) + U(size * 0.95f) + U(10) + U(60) + SlantW(U(50)) * 2f;
+    public static bool BlackButton(Rect r, string label, float size = 16f, bool enabled = true) => SlantButton(r, label, Team, true, size, enabled);
+    // a slanted button in any colour (label colour from the block), with or without the arrow
+    public static bool SlantButton(Rect r, string label, Color bg, bool arrow, float size = 16f, bool enabled = true)
     {
         bool clicked = Press(r, enabled, out float p);
         PushAlpha(enabled ? 1f : 0.3f);
-        Rect(r, Color.Lerp(Ink, InkPressed, p));
-        string s = Caps(label);
-        float mark = Mathf.Round(U(9f)), gap = U(12);
-        float ts = Fit(s, Heavy, size, r.width - U(32) - mark - gap, size * 0.6f);
-        float tw = Width(s, Heavy, ts), x = r.center.x - (tw + gap + mark) * 0.5f;
-        Text(new Rect(x, r.y, tw + U(2), r.height), s, Heavy, ts, Color.white);
-        Rect(new Rect(Mathf.Round(x + tw + gap), Mathf.Round(r.center.y - mark * 0.5f), mark, mark), Red);
+        Color fg = OnColor(bg);
+        Slant(r, Color.Lerp(bg, PressedOf(bg), p));
+        string s = Upper(label);
+        float sk = SlantW(r.height), aw = arrow ? Mathf.Round(U(size * 0.95f)) : 0f, gap = arrow ? U(10) : 0f;
+        float ts = Fit(s, HeavyItalic, size, r.width - 2f * sk - U(28) - aw - gap, size * 0.6f);
+        float tw = Width(s, HeavyItalic, ts), x = r.center.x - (tw + gap + aw) * 0.5f;
+        Text(new Rect(x, r.y, tw + U(4), r.height), s, HeavyItalic, ts, fg);
+        if (arrow) Icon(new Rect(x + tw + gap, r.center.y - aw * 0.5f, aw, aw), IconArrow, fg);
         PopAlpha();
         return clicked;
     }
 
-    // ---- a secondary action: an ExtraBold link with an optional grey sub-line ("Championship / Round 3 of 10 · P4").
+    // ---- a secondary action: a black parallelogram, the title in white italic capitals, an optional grey sub-line
+    // ("PRACTICE / Free practice"). armed (tap again to confirm): red.
+    public static float InkButtonWidth(string title, string sub, float size = 12f) =>
+        Mathf.Max(Width(Upper(title), HeavyItalic, size), sub != null ? Width(sub, Body, size * 0.78f) : 0f) + U(30) + SlantW(U(44)) * 2f;
+    public static bool InkButton(Rect r, string title, string sub, float size = 12f, bool enabled = true, bool armed = false)
+    {
+        bool clicked = Press(r, enabled, out float p);
+        PushAlpha(enabled ? 1f : 0.3f);
+        Color bg = armed ? Team : Ink;
+        Slant(r, Color.Lerp(bg, PressedOf(bg), p));
+        float sk = SlantW(r.height), tx = r.x + sk + U(10), tw = r.width - 2f * sk - U(16);
+        string t = Upper(title);
+        float th = U(size * 1.25f), sh = sub != null ? U(size * 0.95f) : 0f, y0 = r.center.y - (th + sh) * 0.5f;
+        Text(new Rect(tx, y0, tw + U(6), th), t, HeavyItalic, Fit(t, HeavyItalic, size, tw, size * 0.7f), Color.white);
+        if (sub != null) Text(new Rect(tx - SlantW(sh) * 0.6f, y0 + th, tw + U(6), sh), sub, Body, Fit(sub, Body, size * 0.78f, tw, size * 0.6f), InkSoft);
+        PopAlpha();
+        return clicked;
+    }
+
+    // ---- a mode tile (Home): a slanted colour block, a white line icon, the title and a sub-line
+    public static float TileWidth(string title, string sub, float h)
+    {
+        float tw = Mathf.Max(Width(Upper(title), Heavy, 11.5f), sub != null ? Width(sub, Body, 8.7f) : 0f);
+        return SlantW(h) * 2f + U(14) + U(20) + U(10) + tw + U(14);
+    }
+    public static bool Tile(Rect r, int icon, string title, string sub, Color bg, bool enabled = true)
+    {
+        bool clicked = Press(r, enabled, out float p);
+        PushAlpha(enabled ? 1f : 0.35f);
+        Color fg = OnColor(bg);
+        Slant(r, Color.Lerp(bg, PressedOf(bg), p));
+        float sk = SlantW(r.height), x = r.x + sk + U(12), isz = U(20);
+        Icon(new Rect(x, r.center.y - isz * 0.5f, isz, isz), icon, fg);
+        x += isz + U(10);
+        float tw = r.xMax - sk - U(8) - x;
+        string t = Upper(title);
+        float th = U(15), sh = sub != null ? U(12) : 0f, y0 = r.center.y - (th + sh) * 0.5f;
+        Text(new Rect(x, y0, tw + U(4), th), t, Heavy, Fit(t, Heavy, 11.5f, tw, 8f), fg);
+        if (sub != null) Text(new Rect(x, y0 + th, tw + U(4), sh), sub, Body, Fit(sub, Body, 8.7f, tw, 6.5f), A(fg, fg == Ink ? 1f : 0.88f));
+        PopAlpha();
+        return clicked;
+    }
+
+    // ---- a slanted block with an icon (−, +, ‹, ›): the whole rect is the touch target
+    public static bool BlockButton(Rect r, int icon, Color bg, bool enabled = true, float iconK = 0.5f)
+    {
+        bool clicked = Press(r, enabled, out float p);
+        PushAlpha(enabled ? 1f : 0.25f);
+        Slant(r, Color.Lerp(bg, PressedOf(bg), p));
+        float s = Mathf.Min(r.width, r.height) * iconK;
+        Icon(new Rect(r.center.x - s * 0.5f, r.center.y - s * 0.5f, s, s), icon, OnColor(bg));
+        PopAlpha();
+        return clicked;
+    }
+
+    // ---- a text link (Back / Menu): ExtraBold Italic capitals with an optional grey sub-line ("‹ BACK / Home").
     // The rect is the touch target (>= 44 high); the text block is centred in it vertically. Red while pressed;
     // armed (tap again to confirm): a red underline under the title.
-    public static float LinkWidth(string title, string sub, float size = 13f) => Mathf.Max(Width(title, Heavy, size), sub != null ? Width(sub, Body, size * 0.92f) : 0f);
+    public static float LinkWidth(string title, string sub, float size = 13f) => Mathf.Max(Width(Upper(title), HeavyItalic, size), sub != null ? Width(sub, Body, size * 0.85f) : 0f);
     public static bool Link(Rect r, string title, string sub, bool enabled = true, float size = 13f, TextAnchor align = TextAnchor.MiddleLeft, bool armed = false)
     {
         bool clicked = Press(r, enabled, out float p);
         PushAlpha(enabled ? 1f : 0.35f);
         Color tc = Color.Lerp(Ink, Red, p);
-        float th = U(size * 1.3f), sh = sub != null ? U(size * 1.15f) : 0f, y0 = r.center.y - (th + sh) * 0.5f;
-        Text(new Rect(r.x, y0, r.width, th), title, Heavy, size, tc, align);
-        if (sub != null) Text(new Rect(r.x, y0 + th, r.width, sh), sub, Body, size * 0.92f, armed ? Ink : InkSub, align);
-        if (armed) // a confirm-to-do state: a red underline under the title (red is not used for small text)
+        string t = Upper(title);
+        float th = U(size * 1.3f), sh = sub != null ? U(size * 1.1f) : 0f, y0 = r.center.y - (th + sh) * 0.5f;
+        Text(new Rect(r.x, y0, r.width, th), t, HeavyItalic, size, tc, align);
+        if (sub != null) Text(new Rect(r.x, y0 + th, r.width, sh), sub, Body, size * 0.85f, armed ? Ink : InkSub, align);
+        if (armed)
         {
-            float tw = Width(title, Heavy, size), ux = align == TextAnchor.MiddleRight ? r.xMax - tw : r.x;
+            float tw = Width(t, HeavyItalic, size), ux = align == TextAnchor.MiddleRight ? r.xMax - tw : r.x;
             Rect(new Rect(ux, y0 + th - U(1), tw, Mathf.Max(2f, Mathf.Round(U(2f)))), Red);
         }
         PopAlpha();
@@ -517,71 +793,68 @@ public static class UiKit
     }
     public const string Minus = "−", Plus = "+", Prev = "‹", Next = "›";
 
-    // ---- "‹ value ›" picker on a hairline; returns the new index
+    // ---- "‹ value ›" picker: black slanted ‹ › blocks at the ends of a light slanted plate; returns the new index
     public static int Stepper(Rect r, string value, int index, int count, bool wrap = true, float size = 14f)
     {
-        float bw = Mathf.Min(U(44), r.width * 0.34f);
+        float bw = Mathf.Min(U(44), r.width * 0.3f);
         var lb = new Rect(r.x, r.y, bw, r.height); var rb = new Rect(r.xMax - bw, r.y, bw, r.height);
-        if (Glyph(lb, Prev, 22f, wrap || index > 0)) index = wrap ? (index - 1 + count) % count : Mathf.Max(0, index - 1);
-        if (Glyph(rb, Next, 22f, wrap || index < count - 1)) index = wrap ? (index + 1) % count : Mathf.Min(count - 1, index + 1);
+        Slant(new Rect(r.x + bw * 0.5f, r.y, r.width - bw, r.height), Chip);
+        if (BlockButton(lb, IconChevL, Ink, wrap || index > 0, 0.46f)) index = wrap ? (index - 1 + count) % count : Mathf.Max(0, index - 1);
+        if (BlockButton(rb, IconChevR, Ink, wrap || index < count - 1, 0.46f)) index = wrap ? (index + 1) % count : Mathf.Min(count - 1, index + 1);
         var mid = new Rect(r.x + bw, r.y, r.width - 2 * bw, r.height);
-        Text(mid, value, Heavy, Fit(value, Heavy, size, mid.width - U(4), size * 0.65f), Ink, TextAnchor.MiddleCenter);
-        Hair(r.x, r.xMax, r.yMax - HairPx, Ink);
+        Text(mid, value, HeavyItalic, Fit(value, HeavyItalic, size, mid.width - U(8), size * 0.65f), Ink, TextAnchor.MiddleCenter);
         return index;
     }
 
-    // ---- text tabs: names left to right, the chosen one ExtraBold ink with a red underline; returns the new choice
-    public static int Tabs(Rect r, string[] names, int sel, float size = 12.5f, bool enabled = true)
-    {
-        float x = r.x, gap = U(24); int res = sel;
-        for (int i = 0; i < names.Length; i++)
-        {
-            bool on = i == sel;
-            float w = Width(names[i], Heavy, size);
-            var tr = new Rect(x, r.y, w, r.height);
-            float pad = Mathf.Max(0f, (U(44) - r.height) * 0.5f); // a 44-unit touch target however thin the row
-            if (Press(new Rect(x - gap * 0.5f, r.y - pad, w + gap, r.height + 2f * pad), enabled, out float p) && !on) res = i;
-            Text(tr, names[i], on ? Heavy : Medium, size, Color.Lerp(on ? Ink : InkSub, Red, p));
-            if (on) Rect(new Rect(tr.x, r.center.y + U(size * 0.62f) + U(2), w, Mathf.Max(2f, Mathf.Round(U(2f)))), Red);
-            x += w + gap;
-        }
-        return res;
-    }
+    // ---- tabs: the black pill segmented control (left-aligned at r.x); returns the new choice
+    public static int Tabs(Rect r, string[] names, int sel, float size = 12.5f, bool enabled = true) =>
+        PillTabs(new Rect(r.x, r.y, 0f, Mathf.Max(r.height, U(28))), names, sel, size * 0.82f, enabled, false, 0x7AB0000 ^ System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(names));
 
     // ---- data: a tracked caption over a value (no box); returns the width used
-    public static float DatumWidth(string caption, string value, float valueSize = 15f) => Mathf.Max(Width(Caps(caption), Body, 9f), Width(value, Heavy, valueSize));
+    public static float DatumWidth(string caption, string value, float valueSize = 15f) => Mathf.Max(Width(Caps(caption), Heavy, 8.3f), Width(value, HeavyItalic, valueSize));
     public static void Datum(Rect r, string caption, string value, Color valueCol, float valueSize = 15f, TextAnchor anchor = TextAnchor.MiddleLeft)
     {
         Kicker(new Rect(r.x, r.y, r.width, U(13)), caption, 9f, anchor);
-        Text(new Rect(r.x, r.y + U(13), r.width, Mathf.Max(U(valueSize * 1.3f), r.height - U(13))), value, Heavy, valueSize, valueCol, anchor);
+        Text(new Rect(r.x, r.y + U(13), r.width, Mathf.Max(U(valueSize * 1.3f), r.height - U(13))), value, HeavyItalic, valueSize, valueCol, anchor);
     }
 
-    // ---- a small rectangular tag ("+18 PTS", "LEVEL UP"): white on ink, or white on GoodInk / BadInk
-    public static float StampWidth(string text, float size = 9f) => Width(text, Heavy, size) + U(12);
+    // ---- a small slanted tag ("+18 PTS", "LEVEL UP", "SELECTED"): bg block, fg text
+    public static float StampWidth(string text, float size = 9f) => Width(text, Heavy, size) + U(14);
     public static void Stamp(Rect r, string text, Color bg, Color fg, float size = 9f)
     {
-        Rect(r, bg);
+        Slant(r, bg);
         Text(r, text, Heavy, size, fg, TextAnchor.MiddleCenter);
     }
 
-    // ---- a meter: a 3-unit track with an ink fill (XP, loading)
-    public static void Meter(Rect r, float frac)
+    // ---- a meter: a track with a fill (ink by default; XP blue, ratings in their colour)
+    public static void Meter(Rect r, float frac) => Meter(r, frac, Ink);
+    public static void Meter(Rect r, float frac, Color fill)
     {
         Rect(r, PaperTrack);
-        if (frac > 0.001f) Rect(new Rect(r.x, r.y, Mathf.Max(r.height, r.width * Mathf.Clamp01(frac)), r.height), Ink);
+        if (frac > 0.001f) Rect(new Rect(r.x, r.y, Mathf.Max(r.height, r.width * Mathf.Clamp01(frac)), r.height), fill);
     }
 
-    // ---- a table row: a quiet divider under it; the player's row tinted with a red bar at its left edge
+    // ---- a table row: a quiet divider under it; the player's row tinted red with a slanted red mark at its left edge
     public static void PaperRow(Rect r, bool player)
     {
         if (player)
         {
-            Rect(r, PaperTint);
-            Rect(new Rect(r.x, r.y, Mathf.Max(2f, Mathf.Round(U(3f))), r.height), Red);
+            Rect(r, PlayerTint);
+            Slant(new Rect(r.x, r.y, Mathf.Max(4f, Mathf.Round(U(5f))) + SlantW(r.height), r.height), Team);
         }
         Hair(r.x, r.xMax, r.yMax - HairPx, PaperTrack);
     }
 
-    // ---- the giant italic number (driver number, finishing position): ExtraBold Italic, red
+    // ---- the giant italic number (driver number, finishing position): ExtraBold Italic
     public static void BigNumber(Rect r, string s, float size, Color c, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, s, HeavyItalic, size, c, anchor);
+    // the giant number in ink with Option B's red slanted bar after it (bottom-aligned with the figure); returns its right edge
+    public static float BigNumberBar(Rect r, string s, float size, Color numCol, Color barCol)
+    {
+        Text(r, s, HeavyItalic, size, numCol);
+        float w = Width(s, HeavyItalic, size), h = U(size * 0.74f), bw = Mathf.Round(U(size * 0.1f));
+        float by = r.center.y + U(size * 0.38f) - h;
+        var bar = new Rect(r.x + w + U(size * 0.08f), by, bw + SlantW(h, 14f), h);
+        Slant(bar, barCol, 14f);
+        return bar.xMax;
+    }
 }

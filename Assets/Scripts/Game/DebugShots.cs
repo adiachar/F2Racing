@@ -41,7 +41,9 @@
 //            reveal (34.6 + its time, done ~5.4 s in: driver rating 2.1-3.5, safety 3.3-4.6) and from 30 s into the
 //            reveal the results table)
 //   dr       driver rating points before the post= finish (DriverRating.cs), e.g. 9600 + pos=1 = a C -> B grade up
-//   menu     home | driver: the menu page with the DR / SR badges instead of race frames (one shot, then done)
+//   menu     home | driver | setup (more=1, mode=practice) | settings (tab=N) | mode | circuit (mode=quick|weekend|
+//            champ|practice) | loading (mode=..., quali=1) | season (sub=hub|full|pick|card|goals, tab=N, card=N) | quali:
+//            a menu page instead of race frames (one shot, then done; season / quali show a made-up career / session)
 //   story    prologue | welcome | pre | end | <scene>: the career story film (StoryFilm.cs) instead of race frames, frozen
 //            at each t= time. Scenes (one beat each): crash aftermath helmet rival pitlane briefing mia miacheer establish
 //            rivalleaves memory debrief celebrate. Prologue (rookie): crash 0-12.5 (slow motion 2.4-6.4, contact 3.7,
@@ -116,6 +118,29 @@ public partial class GameManager
         shotDmg = Mathf.Clamp01(DebugShots.GetF(q, "dmg", 0f)); // dmg=: every rival's front-left wing damaged this much (CarLod: split pieces cull with LOD0)
         shotGhost = Mathf.Max(0f, DebugShots.GetF(q, "ghost", 0f)); // ghost=: the practice ghost this many m ahead (GameManagerPractice.cs)
         shotPen = Mathf.Max(0f, DebugShots.GetF(q, "pen", 0f)); shotPenG = Mathf.Min(1f, DebugShots.GetF(q, "peng", -1f)); // pen=, peng= (PenaltyServe.cs)
+    }
+
+    // menu=mode | circuit | loading | season | quali (DebugShots below): the menu page to screenshot (MenuUI / SeasonUI shot hooks)
+    internal void ShotMenuPage(string page, Dictionary<string, string> q)
+    {
+        string md = DebugShots.Get(q, "mode", "quick").ToLowerInvariant();
+        int m = md == "weekend" ? MenuUI.ModeWeekend : md == "champ" || md == "championship" ? MenuUI.ModeChampionship : md == "practice" ? MenuUI.ModePractice : MenuUI.ModeQuick;
+        switch (page)
+        {
+            case "mode": ui.ShotPlay(MenuUI.StepMode, m); break;
+            case "circuit": ui.ShotPlay(MenuUI.StepCircuit, m); break;
+            case "loading": ui.ShotLoading(m, DebugShots.Get(q, "quali", "0") == "1"); break;
+            case "season": ui.season.Shot(DebugShots.Get(q, "sub", "hub").ToLowerInvariant(), DebugShots.GetInt(q, "card", 0), DebugShots.GetInt(q, "tab", 0)); break;
+            case "quali":
+            {
+                var qs = new Qualifying(480, MapNames[mapIdx], 7);
+                qs.AddPlayer(MenuProfile.Name, "Player", UiKit.Red);
+                for (int i = 0; i < 11 && i < DriverProfile.Grid.Length; i++) qs.AddRival(DriverProfile.Grid[i], 81.6 + i * 0.21);
+                qs.Finish(); qs.SetPlayerBest(82.35);
+                ui.mode = MenuUI.ModeWeekend; ui.season.ShowQuali(qs); ui.page = MenuUI.Page.QualiResult;
+                break;
+            }
+        }
     }
 
     internal static int ShotCam(string name) { int i = System.Array.IndexOf(ShotCamNames, name); return i >= 0 ? i : 0; }
@@ -258,11 +283,13 @@ public class DebugShots : MonoBehaviour
         bool ack = Get(q, "ack", "0") == "1";
         int drSet = GetInt(q, "dr", -1); if (drSet >= 0) MenuProfile.SetDr(drSet); // driver rating before the shots (DriverRating.cs)
         string menuPage = Get(q, "menu", "").ToLowerInvariant();
-        if (menuPage == "home" || menuPage == "driver" || menuPage == "setup" || menuPage == "settings")
+        if (menuPage == "home" || menuPage == "driver" || menuPage == "setup" || menuPage == "settings" || menuPage == "mode" || menuPage == "circuit"
+            || menuPage == "loading" || menuPage == "season" || menuPage == "quali")
         {
             if (menuPage == "setup") { gm.ShotSetup(GetInt(q, "more", 0) == 1); if (Get(q, "mode", "") == "practice") gm.ShotPracticeSetup(); }
             else if (menuPage == "settings") gm.ShotSettings(GetInt(q, "tab", 0));
-            else gm.ShotMenu(menuPage == "driver");
+            else if (menuPage == "home" || menuPage == "driver") gm.ShotMenu(menuPage == "driver");
+            else gm.ShotMenuPage(menuPage, q);
             float ts = Time.realtimeSinceStartup; int f0 = Time.frameCount;
             while (Time.frameCount - f0 < 8 || Time.realtimeSinceStartup - ts < settle + warm) yield return null;
             Title("SHOT_READY 0 1 s=0 cam=" + menuPage);

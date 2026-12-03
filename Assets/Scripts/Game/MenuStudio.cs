@@ -4,7 +4,7 @@
 //    draws that layer, and while the studio exists the game's main camera is switched off (the circuit is not
 //    rendered at all behind the menu). Every light that exists is told to skip the layer, so the track's sun does not
 //    reach the stage.
-//  * Backdrop: the studio camera clears to the page colour (UiKit.Paper, #F3F1EC), so the 2D paper of the page and the
+//  * Backdrop: the studio camera clears to the page colour (UiKit.Paper, white), so the 2D page and the
 //    3D background are the same colour with no seam. There is no floor or wall geometry: the only thing under the
 //    driver is a soft contact shadow (People.Blobs, multiplied onto the paper: about the mockup's 18% ellipse).
 //  * Driver: People.DriverBody (People2: the pack driver driver_01, CC0: seamed suit, gloves, racing boots, closed
@@ -58,6 +58,7 @@ public sealed class MenuStudio
     float hangDrop = 0.97f, hangOut = 0.09f, hangFwd = 0.15f, chestLean = 2f, shFwd = 0.06f, shDrop = 0.006f; // (chest: deg forward over the upright stance) // pose 4: the palm (arm length x hangDrop) below the shoulder, out / forward (m)
 
     public bool Alive => root != null;
+    public Camera Cam => cam; // (MenuStripes: Home's livery stripes hang on it, behind the driver)
 
     // ------------------------------------------------------------------ create / release
     public void Create(Livery liv)
