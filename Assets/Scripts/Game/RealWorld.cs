@@ -166,6 +166,9 @@ public static class RealWorld
     // per graphics level (1 Low, 2 Medium, 3 High)
     static int BuildingBudget => gfx <= 1 ? 1000 : gfx == 2 ? 2600 : 4500;
     static float BuildingReach => gfx <= 1 ? 900f : gfx == 2 ? 1400f : 1800f;
+    // past this the trees are two crossed cards, not three (Medium: from 180 m, where a tree is ~40 px tall and the third
+    // card is not seen; a third fewer triangles in the woods round Spa and Spielberg)
+    static float TwoCardsFrom => gfx <= 2 ? 180f : 320f;
     static int TreeBudget => gfx <= 1 ? 1800 : gfx == 2 ? 3600 : 6000;
     static float TreeReach => gfx <= 1 ? 450f : gfx == 2 ? 700f : 900f;
     static int LandCap => gfx <= 1 ? 1024 : gfx == 2 ? 1280 : 2048;
@@ -2042,7 +2045,7 @@ public static class RealWorld
             if (tk != TreeKind.Scrub && d < near + 14f) sz = Mathf.Min(sz, 1.25f * Mathf.Max(1f, env.treeSize * 0.95f)); // no giant right at the fence
             float y = Mathf.Min(Ground(x, z), MeshY(x, z)) - 0.35f;
             var lc = (t.src == 1 && rnd.NextDouble() < env.tree2Share ? env.leaf2 : env.leaf).linear;
-            int nc = d > 320f ? 2 : cards; // far trees: two cards (LOD by distance)
+            int nc = d > TwoCardsFrom ? 2 : cards; // far trees: two cards (LOD by distance)
             if (d < 260f) crowns.Add(new Vector3(x, z, Mathf.Clamp(3.6f * sz, 2.5f, 7f))); // (the forest floor under it: FloorMask)
             if (mdl && tk == TreeKind.Broadleaf)
             {
@@ -2825,7 +2828,7 @@ public static class RealWorld
                     // the circuit's own trees (Zandvoort's dune pines, Catalunya's umbrella pines), not always a park broadleaf
                     TreeKind otk = second && env.tree2 != TreeKind.None ? env.tree2 : env.tree;
                     if (otk == TreeKind.None || otk == TreeKind.Palm) otk = TreeKind.Broadleaf;
-                    Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), otk, sz, lc, rnd, c.d > 320f ? 2 : cards);
+                    Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), otk, sz, lc, rnd, c.d > TwoCardsFrom ? 2 : cards);
                     Stamp(x, z, Mathf.Min(6f, 2.2f * sz));
                 }
                 else
