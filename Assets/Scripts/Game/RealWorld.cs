@@ -667,6 +667,7 @@ public static class RealWorld
             Roads(); Mark("roads");
             ServiceMeshes(); Mark("service");
             Buildings(); Mark("buildings");
+            if (!street) { CarParks(); Mark("carparks"); }
             Trees(); Mark("trees");
             VergeFloor(root); // (the forest-floor mask onto the verge, Ground.cginc)
             if (HasVegetation) { Outfield(); FarTrees(); Mark("outfield"); }
@@ -679,7 +680,7 @@ public static class RealWorld
         FreeGrids(); D = null; // (the flags HasBuildings ... stay for the rest of this load)
         LoadMs += (float)sw.Elapsed.TotalMilliseconds;
         Debug.Log("RealWorld " + t.def.id + ": " + BuildingCount + " buildings, " + TreeCount + " trees (bank cells " + bankStat[0] + ", planted " + bankStat[1] + ", cut near/blocked/kind/flag/free " + bankStat[2] + "/" + bankStat[3] + "/" + bankStat[4] + "/" + bankStat[5] + "/" + bankStat[6] + "), " + BandCount + " forest-edge cards, " + OutfieldCount + " hedge/copse plants, "
-                  + FarCount + " far tree-line strips, land tiles " + LandLodTris[0] + " -> far twins " + LandLodTris[1] + " tris, " + svcRuns.Count + " service roads, " + svcProps.Count + " huts/vehicle groups, " + LampCount + " park lamps, " + BenchCount + " benches, undergrowth " + UBush + " bushes / " + UBramble + " brambles / " + UYoung + " young trees / " + UFern + " ferns / " + UClump + " clumps / " + UBand + " fence-band cards, " + Vertices + " vertices, " + LoadMs.ToString("F0") + " ms (" + Timing + ")");
+                  + FarCount + " far tree-line strips, land tiles " + LandLodTris[0] + " -> far twins " + LandLodTris[1] + " tris, " + CarCount + " parked cars, " + svcRuns.Count + " service roads, " + svcProps.Count + " huts/vehicle groups, " + LampCount + " park lamps, " + BenchCount + " benches, undergrowth " + UBush + " bushes / " + UBramble + " brambles / " + UYoung + " young trees / " + UFern + " ferns / " + UClump + " clumps / " + UBand + " fence-band cards, " + Vertices + " vertices, " + LoadMs.ToString("F0") + " ms (" + Timing + ")");
     }
 
     static void FreeGrids()
@@ -2338,6 +2339,107 @@ public static class RealWorld
             roof = g + hgt;
         }
         Box(b, c + A * (van ? hl - 0.7f : 0f), A, Bv, 0.16f, hw * 0.62f, roof, roof + 0.13f, CPlaster, Grey1, AmberT);
+    }
+
+    // Race-day car parks (Adi: "lived in", no empty spaces). The map's paved areas (parking, aprons: kind 7) near the
+    // circuit fill with rows of parked cars, nose to nose in pairs of rows with an aisle between, aligned with the
+    // area's longest side; a slow noise leaves some stretches empty, so it reads as a real car park, not a grid. Real
+    // colour mix (white, black, greys, silver, then blue, red, a few others), hatchbacks / saloons / SUVs. Each car is
+    // 4 boxes (40 triangles; 2 boxes beyond 350 m) in the buildings' mesh of its block: no draw calls, culled with the
+    // block. Never on a road, a building, the pad, water, or next to the circuit's own things (Trackside / Environment).
+    static int CarBudget => gfx <= 1 ? 0 : gfx == 2 ? 450 : 900;
+    public static int CarCount;
+    struct PCar { public float x, z, d, ax, az; public byte flip; }
+    static readonly Vector4[] CarPaints =
+    {
+        new Vector4(1.0f, 1.0f, 0.98f, 0f), new Vector4(0.96f, 0.96f, 0.95f, 0f), new Vector4(0.05f, 0.05f, 0.055f, 0f), new Vector4(0.07f, 0.07f, 0.08f, 0f),
+        new Vector4(0.30f, 0.31f, 0.33f, 0f), new Vector4(0.42f, 0.43f, 0.45f, 0f), new Vector4(0.68f, 0.70f, 0.72f, 0f), new Vector4(0.62f, 0.64f, 0.66f, 0f),
+        new Vector4(0.07f, 0.13f, 0.34f, 0f), new Vector4(0.55f, 0.05f, 0.04f, 0f), new Vector4(0.10f, 0.20f, 0.14f, 0f), new Vector4(0.58f, 0.50f, 0.38f, 0f),
+    };
+    static readonly float[] CarPaintW = { 0.13f, 0.12f, 0.11f, 0.09f, 0.09f, 0.09f, 0.08f, 0.07f, 0.09f, 0.07f, 0.03f, 0.03f };
+    static void CarParks()
+    {
+        CarCount = 0; int budget = CarBudget; if (budget <= 0 || D == null) return;
+        var cand = new List<PCar>();
+        for (int p = 0; p < D.aN; p++)
+        {
+            int n = D.aCnt[p], o = D.aOff[p];
+            if (n < 3 || D.aKind[p] != 7) continue;
+            float area = Mathf.Abs(PolyArea(D.aX, D.aZ, o, n)); if (area < 300f || area > 250000f) continue;
+            float mnx = float.MaxValue, mnz = float.MaxValue, mxx = float.MinValue, mxz = float.MinValue, best = 0f, ux = 1f, uz = 0f;
+            for (int k = 0; k < n; k++)
+            {
+                float x = D.aX[o + k], z = D.aZ[o + k];
+                mnx = Mathf.Min(mnx, x); mxx = Mathf.Max(mxx, x); mnz = Mathf.Min(mnz, z); mxz = Mathf.Max(mxz, z);
+                float ex = D.aX[o + (k + 1) % n] - x, ez = D.aZ[o + (k + 1) % n] - z, el = ex * ex + ez * ez;
+                if (el > best) { best = el; float l = Mathf.Sqrt(el); ux = ex / l; uz = ez / l; }
+            }
+            if (mxx < rx0 || mnx > rx1 || mxz < rz0 || mnz > rz1) continue;
+            float ccx = (mnx + mxx) * 0.5f, ccz = (mnz + mxz) * 0.5f;
+            if (Dist(ccx, ccz) > 700f + 0.5f * Mathf.Max(mxx - mnx, mxz - mnz)) continue;
+            // the area's own frame: u along its longest side, v across; rows of cars (length along v) every 2.6 m in u,
+            // in pairs (v = 2.6 and 7.6 m) with a 6.4 m aisle: a 16.6 m period
+            float vx = -uz, vz = ux, half = 0.5f * Mathf.Sqrt((mxx - mnx) * (mxx - mnx) + (mxz - mnz) * (mxz - mnz));
+            float ph = Hash(p, 301) * 16.6f;
+            for (float v = -half; v <= half; v += 16.6f)
+                for (int row = 0; row < 2; row++)
+                {
+                    float vv = v + ph + (row == 0 ? 2.6f : 7.6f);
+                    for (float u = -half; u <= half; u += 2.6f)
+                    {
+                        float x = ccx + ux * u + vx * vv, z = ccz + uz * u + vz * vv;
+                        if (!CarSpot(x, z, p, ux, uz, vx, vz)) continue;
+                        float d = Dist(x, z); if (d < 20f || d > 700f) continue;
+                        if (Noise(x / 45f, z / 45f, 17) * 0.6f + Hash((int)(x * 3.1f), (int)(z * 2.7f)) * 0.4f < 0.32f) continue; // empty bays, in stretches
+                        cand.Add(new PCar { x = x, z = z, d = d, ax = vx, az = vz, flip = (byte)row });
+                    }
+                }
+        }
+        if (cand.Count == 0) return;
+        cand.Sort((a, b) => a.d.CompareTo(b.d));
+        var rnd = new System.Random(57);
+        for (int q = 0; q < cand.Count && CarCount < budget; q++)
+        {
+            var c = cand[q];
+            var A = new Vector3(c.ax, 0f, c.az) * (c.flip == 0 ? 1f : -1f); var Bv = new Vector3(-A.z, 0f, A.x);
+            float r = (float)rnd.NextDouble(), acc = 0f; int pi = CarPaints.Length - 1;
+            for (int k = 0; k < CarPaintW.Length; k++) { acc += CarPaintW[k]; if (r < acc) { pi = k; break; } }
+            float kind = (float)rnd.NextDouble(); bool suv = kind < 0.3f, small = kind > 0.75f;
+            float len = suv ? 4.6f : small ? 4.0f : 4.6f + 0.3f * (float)rnd.NextDouble(), wid = suv ? 1.9f : small ? 1.75f : 1.82f;
+            float hgt = suv ? 1.68f : small ? 1.5f : 1.44f, hb = suv ? 1.02f : 0.86f;
+            var pos = new Vector3(c.x, 0f, c.z) + A * (0.15f * ((float)rnd.NextDouble() - 0.5f)) + Bv * (0.2f * ((float)rnd.NextDouble() - 0.5f));
+            float g = Mathf.Min(Ground(pos.x, pos.z), MeshY(pos.x, pos.z));
+            var mb = Buf(SBuild, Block(pos.x, pos.z), 100);
+            float hl = len * 0.5f, hw = wid * 0.5f; var paint = CarPaints[pi];
+            if (c.d < 350f)
+            {
+                Box(mb, pos, A, Bv, hl - 0.35f, hw - 0.04f, g, g + 0.32f, CPlaster, Grey1, TyreT);         // wheels / under the sills
+                Box(mb, pos, A, Bv, hl, hw, g + 0.32f, g + hb, CPlaster, Grey1, paint);                     // body
+                Box(mb, pos - A * (hl * (small ? 0.12f : 0.06f)), A, Bv, hl * (suv ? 0.62f : 0.5f), hw - 0.08f, g + hb, g + hgt - 0.08f, CPlaster, Grey1, GlassT);
+                Box(mb, pos - A * (hl * (small ? 0.12f : 0.06f)), A, Bv, hl * (suv ? 0.58f : 0.46f), hw - 0.12f, g + hgt - 0.08f, g + hgt, CPlaster, Grey1, paint);
+            }
+            else
+            {
+                Box(mb, pos, A, Bv, hl, hw, g, g + hb, CPlaster, Grey1, paint);
+                Box(mb, pos - A * (hl * 0.06f), A, Bv, hl * 0.5f, hw - 0.1f, g + hb, g + hgt, CPlaster, Grey1, GlassT);
+            }
+            CarCount++;
+        }
+        curTint = new Vector4(1f, 1f, 1f, 0f);
+    }
+    // a parking bay: the car's footprint (centre and the four corners) inside area p, clear of roads and buildings
+    static bool CarSpot(float x, float z, int p, float ux, float uz, float vx, float vz)
+    {
+        if (x < rx0 + 4f || x > rx1 - 4f || z < rz0 + 4f || z > rz1 - 4f) return false;
+        for (int k = 0; k < 5; k++)
+        {
+            float su = k == 0 ? 0f : (k & 1) == 0 ? 1.1f : -1.1f, sv = k == 0 ? 0f : k < 3 ? 2.4f : -2.4f;
+            int t = Texel(x + ux * su + vx * sv, z + uz * su + vz * sv);
+            if (t < 0 || lid[t] != p + 1 || (lflag[t] & 3) != 0) return false;
+        }
+        if (PadDist(x, z) < 30f || Trackside.Blocked(x, z, 3f) || !Environment.Free(x, z, 2.5f)) return false;
+        if (Waterfront.HasWater && Waterfront.InWater(x, z)) return false;
+        return true;
     }
 
     // Hedges, copses and bushes in the open land (grass, park, farmland, gardens, wetland), from just past the trackside
