@@ -18,6 +18,28 @@ o = bpy.data.objects.new('drv', me); bpy.context.collection.objects.link(o)
 m = bpy.data.materials.new('m'); m.use_nodes = True; nt = m.node_tree; bs = nt.nodes['Principled BSDF']
 t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(ATL); t.image.alpha_mode = 'CHANNEL_PACKED'; t.interpolation = 'Cubic'
 nt.links.new(t.outputs['Color'], bs.inputs['Base Color']); bs.inputs['Roughness'].default_value = 0.8
+# the pack's detail normal layer when it is there (as People2Hero.shader reads it: rg = tangent-space xy, b = cavity)
+import os
+NRM = ATL.replace('_atlas.png', '_nrm.png')
+if os.environ.get('F2_NRM', '1') == '1' and os.path.exists(NRM):
+    tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = bpy.data.images.load(NRM); tn.image.colorspace_settings.name = 'Non-Color'
+    sp = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(tn.outputs['Color'], sp.inputs['Color'])
+    def mth(op, a_, b_=None):
+        n_ = nt.nodes.new('ShaderNodeMath'); n_.operation = op
+        for k_, v_ in enumerate((a_, b_)):
+            if v_ is None: continue
+            if isinstance(v_, (int, float)): n_.inputs[k_].default_value = v_
+            else: nt.links.new(v_, n_.inputs[k_])
+        return n_.outputs[0]
+    x_ = mth('MULTIPLY_ADD', sp.outputs['Red'], 2.0); x_.node.inputs[2].default_value = -1.0
+    y_ = mth('MULTIPLY_ADD', sp.outputs['Green'], 2.0); y_.node.inputs[2].default_value = -1.0
+    zz = mth('SQRT', mth('MAXIMUM', mth('SUBTRACT', 1.0, mth('ADD', mth('MULTIPLY', x_, x_), mth('MULTIPLY', y_, y_))), 0.0))
+    bz = mth('MULTIPLY_ADD', zz, 0.5); bz.node.inputs[2].default_value = 0.5
+    cc = nt.nodes.new('ShaderNodeCombineColor'); nt.links.new(sp.outputs['Red'], cc.inputs[0]); nt.links.new(sp.outputs['Green'], cc.inputs[1]); nt.links.new(bz, cc.inputs[2])
+    nm = nt.nodes.new('ShaderNodeNormalMap'); nm.uv_map = 'UV'; nt.links.new(cc.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], bs.inputs['Normal'])
+    cav = mth('MULTIPLY_ADD', sp.outputs['Blue'], 0.6); cav.node.inputs[2].default_value = 0.4
+    mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 1.0
+    nt.links.new(t.outputs['Color'], mx.inputs[6]); nt.links.new(cav, mx.inputs[7]); nt.links.new(mx.outputs[2], bs.inputs['Base Color'])
 me.materials.append(m)
 sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 48; sc.cycles.use_denoising = False
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1)

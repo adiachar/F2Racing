@@ -75,55 +75,106 @@ def ridge(ph):  # rounded crests, tighter valleys
     s=0.5+0.5*np.sin(ph); return s**1.6
 def env(x,w): return np.exp(-(x/w)**2)
 two=2*np.pi
-# ---- elbows: rings round the joint, strongest on the inner side of the bend
-for s in 'lr':
-    E=J['lowerarm_'+s]; U=nz(J['lowerarm_'+s]-J['upperarm_'+s]); Fd=nz(J['hand_'+s]-J['lowerarm_'+s])
-    ax=nz(U+Fd); inner=nz(Fd-U-np.dot(Fd-U,ax)*ax)
-    rel=P-E; sa=rel@ax; rd=rel-np.outer(sa,ax); rr=np.linalg.norm(rd,axis=1); rdn=rd/np.maximum(rr,1e-6)[:,None]
-    near=rr<0.09
-    wi=np.clip(0.5+0.5*(rdn@inner),0,1)**1.5
-    side=np.cross(ax,inner); tilt=0.35*(rdn@side)*rr
-    ph=two*(sa+tilt*0.25+0.016*fbm(P,14))/0.026
-    am=np.clip(0.45+0.9*fbm(P,22),0,1)
-    H+=near*0.0030*ridge(ph)*env(sa,0.065)*(0.2+0.8*wi)*am
-    # loose diagonal folds down the forearm
-    s2=(P-E)@Fd; rd2=(P-E)-np.outer(s2,Fd); a2=np.arctan2(rd2@side,rd2@inner)
-    fa=(s2>0.03)&(s2<0.24)&(np.linalg.norm(rd2,axis=1)<0.08)
-    H+=fa*0.0012*ridge(two*(s2*0.7+a2*0.025+0.006*fbm(P,15))/0.045)*env(s2-0.12,0.08)
-# ---- knees: softer rings, more behind the knee
-for s in 'lr':
-    K=J['calf_'+s]; U=nz(J['calf_'+s]-J['thigh_'+s]); Fd=nz(JT['calf_'+s]-J['calf_'+s]); ax=nz(U+Fd)
-    back=np.array([0,1.0,0]); back=nz(back-np.dot(back,ax)*ax)
-    rel=P-K; sa=rel@ax; rd=rel-np.outer(sa,ax); rr=np.linalg.norm(rd,axis=1); rdn=rd/np.maximum(rr,1e-6)[:,None]
-    near=(rr<0.12)&(np.sign(P[:,0])==(1 if s=='l' else -1))
-    wb=np.clip(0.5+0.5*(rdn@back),0,1)
-    ph=two*(sa+0.04*(rdn@np.array([1.0,0,0]))*rr*3+0.010*fbm(P,14))/0.03
-    H+=near*0.0018*ridge(ph)*env(sa,0.07)*(0.35+0.65*wb)*np.clip(0.45+0.9*fbm(P,20),0,1)
-# ---- ankles: the suit stacks over the boot tops
-for s in 'lr':
-    Fo=J['foot_'+s]; sel=(np.sign(P[:,0])==(1 if s=='l' else -1))&(P[:,2]<-0.55)
-    z=P[:,2]-(Fo[2]+0.07)
-    H+=sel*0.0024*ridge(two*(z+0.006*fbm(P,20))/0.022)*env(np.maximum(z,0),0.06)*(z>-0.03)
-# ---- waist: the suit blouses over the belt line in loose horizontal folds, clumped round the body
-torso=(np.abs(P[:,0])<0.24)&(P[:,2]>-0.05)&(P[:,2]<0.3)
-zw=P[:,2]-0.128
-clump=np.clip(0.55+0.6*fbm(P*np.array([1,1,0.2]),9),0,1)
-H+=torso*0.0026*ridge(two*(zw+0.004*np.sin(two*np.arctan2(P[:,1],P[:,0])*1.5)+0.012*fbm(P,12))/0.032)*env(zw,0.055)*clump
-# ---- crotch: radial drag folds from the crotch onto the inner thighs (front and back)
-C=np.array([0,0.0,-0.075])
-rel=P-C; rxz=np.sqrt(rel[:,0]**2+rel[:,2]**2)+1e-6; ang=np.arctan2(rel[:,2],np.abs(rel[:,0]))
-cz=(rxz>0.02)&(rxz<0.17)&(P[:,2]<0.0)&(P[:,2]>-0.25)
-H+=cz*0.0020*ridge(ang*7+0.6*fbm(P,12))*env(rxz-0.07,0.06)
-# ---- armpits: radial folds fanning from the armpit over the chest, back and the sleeve underside
-for s,sg in (('l',1),('r',-1)):
-    Ap=np.array([sg*0.165,0.005,0.38])
-    rel=P-Ap; r=np.linalg.norm(rel,axis=1)
-    out=nz(np.array([sg*1.0,0,-0.3]))
-    # angle round the armpit in the plane perpendicular to "out"
-    e1=np.array([0,-1.0,0]); e2=np.cross(out,e1)
-    ang=np.arctan2(rel@e2,rel@e1)
-    near=(r>0.015)&(r<0.13)
-    H+=near*0.0018*ridge(ang*6+0.8*fbm(P,12))*env(r-0.05,0.045)
+# ---- wrinkles: individual folds laid on the cloth one by one, as an artist paints them (Adi: "very realistic", "match
+# the reference"): each a lens-shaped crest (tapered at both ends, a little curved, a shallow valley either side) placed
+# where a real suit creases on a standing driver: crowded at the inner elbows and above the cuffs, fanning from the
+# armpits, blousing above the belt all round, dragging from the crotch to the inner thighs, round the knees, stacking
+# over the boots, and a few long soft drape folds down the chest, back and legs. (The old version used regular sine
+# rings round each joint: they read as CG ripples.)
+from scipy.spatial import cKDTree
+KT = cKDTree(P)
+rs = np.random.default_rng(11)
+def tang(d, n):
+    d = d - np.dot(d, n) * n; return d / (np.linalg.norm(d) + 1e-9)
+WAMP, WWID = 1.7, 1.25   # (overall: deeper and a little wider than first drawn, so they survive the game's 1.5 mm normal texels)
+def fold(c, d, L, w, a, bend=0.0):
+    """one fold at the surface point nearest c, running along d (3D, projected on the cloth) L long (half), w wide, a high"""
+    global H
+    k = KT.query(c)[1]; c = P[k]; n = N[k]; d = tang(np.asarray(d, float), n); e = np.cross(n, d)
+    idx = np.array(KT.query_ball_point(c, L * 1.05), int)
+    if len(idx) == 0: return
+    r = P[idx] - c; ok = (np.abs(r @ n) < 0.3 * L + 0.006) & (N[idx] @ n > 0.25); idx = idx[ok]; r = r[ok]
+    u = r @ d; v = r @ e - bend * u * u / L; w = w * WWID
+    t = np.clip(1 - (u / L) ** 2, 0, 1) ** 2
+    prof = np.exp(-(v / w) ** 2) - 0.3 * np.exp(-(v / (2.2 * w)) ** 2)
+    H[idx] += WAMP * a * t * prof
+def rnd(a, b): return rs.uniform(a, b)
+def around(ax, rad, ang):
+    """the direction round a limb (axis ax) at a point whose radial direction is rad, turned ang rad towards the axis"""
+    c = np.cross(ax, rad); c /= np.linalg.norm(c) + 1e-9; return c * np.cos(ang) + ax * np.sin(ang)
+def ring_pt(c0, ax, ang, r=0.2):
+    e1 = tang(np.array([0, -1.0, 0]) if abs(ax[1]) < 0.9 else np.array([1.0, 0, 0]), ax); e2 = np.cross(ax, e1)
+    rad = e1 * np.cos(ang) + e2 * np.sin(ang); return c0 + rad * r, rad
+for s, sg in (('l', 1.0), ('r', -1.0)):
+    Ua, Ea, Wa = J['upperarm_' + s], J['lowerarm_' + s], J['hand_' + s]
+    up_ax = nz(Ea - Ua); fo_ax = nz(Wa - Ea)
+    inner = nz((fo_ax - up_ax) - np.dot(fo_ax - up_ax, nz(up_ax + fo_ax)) * nz(up_ax + fo_ax))
+    ax = nz(up_ax + fo_ax)
+    # inner elbow: a crowd of short folds across the arm, the bend's side
+    for _ in range(16):
+        ang = rnd(-1.6, 1.6); e1 = inner; e2 = np.cross(ax, e1); rad = e1 * np.cos(ang) + e2 * np.sin(ang)
+        c = Ea + ax * rnd(-0.045, 0.045) + rad * 0.2
+        fold(c, around(ax, rad, rnd(-0.45, 0.45)), rnd(0.02, 0.045), rnd(0.0035, 0.006), rnd(0.0016, 0.0030) * (1.2 - 0.4 * abs(ang) / 1.6), rnd(-0.4, 0.4))
+    # the outer elbow: a few soft ones
+    for _ in range(4):
+        ang = rnd(2.4, 3.9); e1 = inner; e2 = np.cross(ax, e1); rad = e1 * np.cos(ang) + e2 * np.sin(ang)
+        fold(Ea + ax * rnd(-0.03, 0.03) + rad * 0.2, around(ax, rad, rnd(-0.3, 0.3)), rnd(0.02, 0.035), 0.005, rnd(0.0008, 0.0014), rnd(-0.3, 0.3))
+    # the sleeve stacking a little above the cuff
+    for _ in range(10):
+        c, rad = ring_pt(Wa - fo_ax * rnd(0.035, 0.10), fo_ax, rnd(0, 2 * np.pi))
+        fold(c, around(fo_ax, rad, rnd(-0.5, 0.5)), rnd(0.018, 0.035), rnd(0.003, 0.005), rnd(0.0012, 0.0022), rnd(-0.5, 0.5))
+    # forearm: a few long diagonal twists
+    for _ in range(4):
+        c, rad = ring_pt(Ea + fo_ax * rnd(0.06, 0.16), fo_ax, rnd(0, 2 * np.pi))
+        fold(c, around(fo_ax, rad, rnd(0.5, 0.9) * rs.choice([-1, 1])), rnd(0.04, 0.07), 0.006, rnd(0.0008, 0.0014), rnd(-0.2, 0.2))
+    # armpit: folds fanning from the armpit over the front and back of the upper arm and onto the chest / back
+    Ap = np.array([sg * 0.165, 0.0, 0.40])
+    for _ in range(14):
+        side = rs.choice([-1.0, 1.0])                                   # front (-y) or back
+        c = Ua + up_ax * rnd(0.03, 0.10) + np.array([0, side * 0.2, 0])
+        dvec = (c - Ap); dvec = nz(dvec - up_ax * np.dot(dvec, up_ax) * 0.4)
+        fold(c, around(up_ax, np.array([0, side, 0.0]), rnd(-0.9, -0.3)), rnd(0.025, 0.05), rnd(0.004, 0.007), rnd(0.0012, 0.0024), rnd(-0.4, 0.4))
+    for _ in range(6):
+        side = rs.choice([-1.0, 1.0])
+        c = np.array([sg * rnd(0.10, 0.15), side * 0.3, rnd(0.33, 0.42)])
+        fold(c, nz(np.array([sg * 1.0, 0, rnd(0.2, 0.9)])), rnd(0.03, 0.06), rnd(0.005, 0.008), rnd(0.0010, 0.0018), rnd(-0.3, 0.3))
+    # knees: folds round the leg, deeper behind
+    Kj, Fj = J['calf_' + s], J['foot_' + s]; lg = nz(Fj - Kj); th = nz(Kj - J['thigh_' + s])
+    for _ in range(14):
+        ang = rnd(0, 2 * np.pi); c, rad = ring_pt(Kj + lg * rnd(-0.06, 0.06), lg, ang)
+        back = max(rad[1], 0.0)
+        fold(c, around(lg, rad, rnd(-0.4, 0.4)), rnd(0.025, 0.05), rnd(0.004, 0.007), rnd(0.0008, 0.0016) * (1 + 1.2 * back), rnd(-0.4, 0.4))
+    # long drape folds down the thigh and the shin (a straight-hanging trouser leg)
+    for _ in range(7):
+        base = J['thigh_' + s] if rs.random() < 0.4 else Kj; axl = th if base is J['thigh_' + s] else lg
+        c, rad = ring_pt(base + axl * rnd(0.10, 0.28), axl, rnd(-2.0, 2.0))
+        fold(c, axl + np.cross(axl, rad) * rnd(-0.2, 0.2), rnd(0.07, 0.13), rnd(0.006, 0.010), rnd(0.0008, 0.0015), rnd(-0.15, 0.15))
+    # stacking over the boot tops: irregular rings
+    for _ in range(14):
+        c, rad = ring_pt(Fj + np.array([0, 0, rnd(0.035, 0.11)]), np.array([0, 0, 1.0]), rnd(0, 2 * np.pi))
+        fold(c, around(np.array([0, 0, 1.0]), rad, rnd(-0.35, 0.35)), rnd(0.025, 0.05), rnd(0.004, 0.006), rnd(0.0014, 0.0026), rnd(-0.5, 0.5))
+    # crotch: drag folds from the crotch out onto the inner thigh, front and back
+    for _ in range(6):
+        side = rs.choice([-1.0, 1.0]); c = np.array([sg * rnd(0.03, 0.09), side * 0.3, rnd(-0.16, -0.04)])
+        fold(c, nz(np.array([sg * 1.0, 0, rnd(-1.3, -0.5)])), rnd(0.035, 0.07), rnd(0.005, 0.008), rnd(0.0012, 0.0022), rnd(-0.3, 0.3))
+# above the belt: the suit blouses in short horizontal folds all the way round
+for _ in range(40):
+    a_ = rnd(0, 2 * np.pi); c = np.array([0.3 * np.cos(a_), 0.3 * np.sin(a_), rnd(0.112, 0.165)])
+    rad = nz(np.array([np.cos(a_), np.sin(a_), 0.0]))
+    fold(c, around(np.array([0, 0, 1.0]), rad, rnd(-0.25, 0.25)), rnd(0.02, 0.05), rnd(0.004, 0.007), rnd(0.0012, 0.0026), rnd(-0.5, 0.5))
+# below the belt: a few softer ones
+for _ in range(14):
+    a_ = rnd(0, 2 * np.pi); c = np.array([0.3 * np.cos(a_), 0.3 * np.sin(a_), rnd(0.00, 0.06)])
+    rad = nz(np.array([np.cos(a_), np.sin(a_), 0.0]))
+    fold(c, around(np.array([0, 0, 1.0]), rad, rnd(-0.3, 0.3)), rnd(0.02, 0.04), 0.005, rnd(0.0008, 0.0014), rnd(-0.4, 0.4))
+# chest and back: a few long soft drape folds from the shoulders towards the belt's middle
+for side in (-1.0, 1.0):
+    for _ in range(5):
+        sg = rs.choice([-1.0, 1.0]); x0 = sg * rnd(0.05, 0.13); z0 = rnd(0.18, 0.34)
+        c = np.array([x0, side * 0.3, z0])
+        fold(c, nz(np.array([-sg * rnd(0.3, 0.7), 0, -1.0])), rnd(0.06, 0.11), rnd(0.008, 0.012), rnd(0.0007, 0.0013), rnd(-0.15, 0.15))
+H = 0.0045 * np.tanh(H / 0.0045)   # (where folds cross they do not stack into a ridge)
+print('wrinkles: range mm', 1000 * H.min(), 1000 * H.max())
 # ---- soft overall undulation of the cloth (no garment is a perfect shell)
 H+=0.0004*fbm(P,9,3)+0.0002*fbm(P,40,2)
 Hf=np.zeros((R,R),np.float32); Hf[M]=H
@@ -164,10 +215,6 @@ else:
     # patches: embroidered / printed badges stand a little proud, a soft edge
     pm=patch.astype(np.float32); pm=cv2.GaussianBlur(pm,(0,0),0.8)
     H2=H+seam+0.00022*pm
-# rib (stretch) panels under the arms: torso sides between armpit and waist
-side=(np.abs(NRM[...,0])>0.55)&(np.abs(POS[...,0])>0.11)&(np.abs(POS[...,0])<0.22)&(POS[...,2]>0.14)&(POS[...,2]<0.36)&M
-ribw=cv2.GaussianBlur(side.astype(np.float32),(0,0),3)
-H2+=ribw*0.00025*np.sin(2*np.pi*POS[...,1]/0.007)
 H2[~M]=0
 # gradient per texel, only between texels of the same island (both in M)
 def deriv(Hh,axis):
