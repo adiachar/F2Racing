@@ -27,7 +27,7 @@ a0 = J['neck_01']; a1 = J['head']; ax = (a1 - a0) / np.linalg.norm(a1 - a0)
 ctr = L.mean(0)
 e1 = np.array([1.0, 0, 0]); e1 -= ax * (e1 @ ax); e1 /= np.linalg.norm(e1); e2 = np.cross(ax, e1)
 rel = L - ctr; th = np.arctan2(rel @ e2, rel @ e1); o = np.argsort(th); th = th[o]; L = L[o]
-NA = 128; tq = np.linspace(-np.pi, np.pi, NA, endpoint=False)
+NA = 96; tq = np.linspace(-np.pi, np.pi, NA, endpoint=False)
 thx = np.r_[th - 2 * np.pi, th, th + 2 * np.pi]; Lx = np.r_[L, L, L]
 R0 = np.stack([np.interp(tq, thx, Lx[:, k]) for k in range(3)], 1)
 R0 = gaussian_filter1d(R0, 3, axis=0, mode='wrap')
@@ -49,13 +49,17 @@ def ring(t, inward, lift):
     rt = gaussian_filter1d(np.minimum(np.maximum(r * (1 - 0.16 * t), rb + 0.005), r), 3, mode='wrap') - inward
     rt = rt + 0.004 * max(1 - t / 0.5, 0.0)   # (stands clear of the suit's ragged neck edge low down: it showed over the collar)
     return ctr + np.outer(h + Hc * t + lift, ax) + d * rt[:, None]
-# below the neckline: the collar's foot laps 10 mm down over the suit, 2 mm off the cloth, and tucks into it, so its
+# below the neckline: the collar's foot laps 8 mm down over the suit, 6 mm off the cloth, its edge folded straight under, so its
 # lower edge is one clean line however ragged the suit's own neck opening is (Adi: "the neck band should be correct and
 # sharp"); found on the suit's surface sampled densely near the neck
 from scipy.spatial import cKDTree
 # (on the mesh the game draws when it exists: the fitted suit's surface sat a few mm off the decimated LOD 0's facets and
 #  the collar's foot showed through them in teeth)
-if os.path.exists(f'{IN}/suit_lod0.obj'): V, _, T, _ = read_obj(f'{IN}/suit_lod0.obj')
+if os.path.exists(f'{IN}/suit_lod0.obj'):
+    V, VT_, T, TT_ = read_obj(f'{IN}/suit_lod0.obj')
+    e1_, e2_ = VT_[TT_[:, 1]] - VT_[TT_[:, 0]], VT_[TT_[:, 2]] - VT_[TT_[:, 0]]
+    uvA = np.abs(e1_[:, 0] * e2_[:, 1] - e1_[:, 1] * e2_[:, 0])
+    T = T[uvA > 1e-10]   # (the LOD 0 carries the last collar, its uvs all on one swatch texel: not the suit)
 tri = T[np.all(np.linalg.norm(V[T] - ctr, axis=2) < 0.16, axis=1)]
 bc = np.array([(i, j, 6 - i - j) for i in range(7) for j in range(7 - i)], float) / 6
 SP_ = np.einsum('kb,tbc->tkc', bc, V[tri]).reshape(-1, 3)
@@ -75,7 +79,7 @@ def down(drop, off):
         else: j = js[np.argmin(sh_[js])]
         out.append(SP_[j] + SN[j] * off)
     return gaussian_filter1d(np.array(out), 6, axis=0, mode='wrap')
-rings = [down(0.010, -0.001), down(0.008, 0.0058), down(0.004, 0.0060)] + [ring(t, 0, 0) for t in np.linspace(0, 1, 7)]
+rings = [down(0.0085, -0.002), down(0.008, 0.0058), down(0.004, 0.0060)] + [ring(t, 0, 0) for t in np.linspace(0, 1, 5)]
 # the lip: rolls over the top and back down inside
 rings += [ring(1, 0.0015, 0.0012), ring(1, 0.0032, 0.0008), ring(1, 0.004, -0.0005), ring(0.75, 0.004, 0)]
 Vc = np.concatenate(rings); F = []
