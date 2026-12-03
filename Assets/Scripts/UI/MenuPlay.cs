@@ -118,6 +118,7 @@ public sealed partial class MenuUI
         }
     }
 
+    readonly int[] descKey = { -1, -1, -1, -1 }; readonly float[] descSize = new float[4];
     // a mode panel: a tall slanted colour block, the icon, the title, the description, the footer; the chosen one ringed
     bool ModeCard(Rect r, int i, int k)
     {
@@ -144,7 +145,14 @@ public sealed partial class MenuUI
         if (UiKit.Width("CHAMPION-", UiKit.HeavyItalic, ts) > w) ts = UiKit.Fit("CHAMPION-", UiKit.HeavyItalic, ts, w, 12f);
         UiKit.Text(new Rect(px, y, w + U(6), U(ts * 2.1f)), title, UiKit.HeavyItalic, ts, fg, TextAnchor.UpperLeft);
         y += U(ts * (i == ModePractice ? 1.15f : 2.15f)) + U(6);
-        UiKit.Text(new Rect(px, y, w, r.yMax - U(34) - y), ModeDesc[i], UiKit.Body, 9.4f, fg, TextAnchor.UpperLeft, true);
+        // the description: as big as fits above the footer (sized once per width)
+        float dh = r.yMax - U(36) - y; int dk = Mathf.RoundToInt(w) * 31 + Mathf.RoundToInt(dh);
+        if (descKey[i] != dk)
+        {
+            descKey[i] = dk; descSize[i] = 9.4f;
+            while (descSize[i] > 7f && UiKit.Height(ModeDesc[i], UiKit.Body, descSize[i], w) > dh) descSize[i] -= 0.3f;
+        }
+        UiKit.Text(new Rect(px, y, w, dh), ModeDesc[i], UiKit.Body, descSize[i], fg, TextAnchor.UpperLeft, true);
         // the footer: laps and rivals / the sessions / the career's round with a line / the practice best
         float fy = r.yMax - U(30);
         if (i == ModeChampionship)

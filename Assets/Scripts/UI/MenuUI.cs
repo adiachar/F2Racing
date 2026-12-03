@@ -259,7 +259,14 @@ public sealed partial class MenuUI
     void EndNav() { UiKit.PopAlpha(); GUI.matrix = navMatrix; }
 
     // Draws the page that is up. loaded / loadedFor: the circuit GameManager has built now (its preview needs no rebuild).
+    // The front end's colours are exact (UiKit.Exact) only while it draws.
     public Choice Draw(ref int map, ref int cls, ref int riv, ref int diff, Track loaded, int loadedFor)
+    {
+        UiKit.Exact = true;
+        try { return DrawPage(ref map, ref cls, ref riv, ref diff, loaded, loadedFor); }
+        finally { UiKit.Exact = false; }
+    }
+    Choice DrawPage(ref int map, ref int cls, ref int riv, ref int diff, Track loaded, int loadedFor)
     {
         var ev = Event.current;
         int f = Time.frameCount;
@@ -382,7 +389,7 @@ public sealed partial class MenuUI
             float tox = tw * 0.5f - (float)(minX + maxX) * 0.5f * tk, toy = th * 0.5f - (float)(minY + maxY) * 0.5f * tk;
             System.Array.Clear(bufLine, 0, Mathf.Min(bufLine.Length, tn));
             int W0 = W, H0 = H; float lr0 = lineR, ox0 = ox, oy0 = oy, k0 = k;
-            W = tw; H = th; lineR = tw / 34f; ox = tox; oy = toy; k = tk;
+            W = tw; H = th; lineR = tw / 70f; ox = tox; oy = toy; k = tk;
             for (int i = 0; i < t.N; i++)
             {
                 var a = t.pts[i]; var b = t.pts[(i + 1) % t.N];
@@ -427,7 +434,7 @@ public sealed partial class MenuUI
     static void DrawMap(Rect area, MapPreview pv, bool overlays)
     {
         var dr = FitAspect(area, pv.aspect);
-        if (Event.current.type == EventType.Repaint) GUI.DrawTexture(dr, pv.tex, ScaleMode.StretchToFill, true, 0f, UiKit.Ink * GUI.color, 0f, 0f);
+        if (Event.current.type == EventType.Repaint) GUI.DrawTexture(dr, pv.tex, ScaleMode.StretchToFill, true, 0f, UiKit.TintOf(UiKit.Ink), 0f, 0f);
         if (!overlays) return;
         Vector2 P(Vector2 uv) => new Vector2(dr.x + uv.x * dr.width, dr.y + uv.y * dr.height);
         // sector splits: a small ink dot on a paper ring, and the sector that starts there
