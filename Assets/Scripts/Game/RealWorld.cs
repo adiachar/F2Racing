@@ -2898,7 +2898,7 @@ public static class RealWorld
         if (mb.tri.Count > 0) farMB = mb;
     }
     // one strip of a far tree line: a base 1 m into the ground, the top two rounded crowns (a notch between them), fanned
-    // from the middle of the base; a poplar spike now and then; both faces
+    // from the middle of the base; a poplar spike now and then; the face towards the circuit only (Tri1)
     static void TreeLine(MB b, Vector3 foot, Vector3 along, Vector3 outward, float w, float h, Color leaf, System.Random rnd)
     {
         const int P = 9;
@@ -2918,9 +2918,9 @@ public static class RealWorld
             Add(b, foot + along * ((u - 0.5f) * w) + Vector3.up * hh, nrm, Color.Lerp(low, top, 0.55f + 0.45f * hh / hm));
         }
         // fan from the middle of the base: a -> top0 .. top8 -> e
-        Tri2(b, k0 + 2, k0, k0 + 3);
-        for (int q = 0; q + 1 < P; q++) Tri2(b, k0 + 2, k0 + 3 + q, k0 + 4 + q);
-        Tri2(b, k0 + 2, k0 + 3 + P - 1, k0 + 1);
+        Tri1(b, k0 + 2, k0, k0 + 3);
+        for (int q = 0; q + 1 < P; q++) Tri1(b, k0 + 2, k0 + 3 + q, k0 + 4 + q);
+        Tri1(b, k0 + 2, k0 + 3 + P - 1, k0 + 1);
         if (rnd.NextDouble() < env.poplar * 0.8f)
         {
             float u = 0.2f + 0.6f * (float)rnd.NextDouble(), pw = 1.7f;
@@ -2928,10 +2928,13 @@ public static class RealWorld
             Add(b, pc - along * pw + Vector3.down, nrm, low); Add(b, pc + along * pw + Vector3.down, nrm, low);
             Add(b, pc + along * (pw * 0.9f) + Vector3.up * (h * 1.05f), nrm, top); Add(b, pc + Vector3.up * (h * 1.5f), nrm, top);
             Add(b, pc - along * (pw * 0.9f) + Vector3.up * (h * 1.05f), nrm, top);
-            Tri2(b, p0, p0 + 1, p0 + 2); Tri2(b, p0, p0 + 2, p0 + 3); Tri2(b, p0, p0 + 3, p0 + 4);
+            Tri1(b, p0, p0 + 2, p0 + 1); Tri1(b, p0, p0 + 3, p0 + 2); Tri1(b, p0, p0 + 4, p0 + 3); // (the spike is listed the other way round)
         }
     }
     static void Add(MB b, Vector3 p, Vector3 n, Color c) { b.v.Add(p); b.n.Add(n); b.uv.Add(new Vector2(p.x, p.z)); b.col.Add(c); }
+    // one face, towards the outward side (clockwise as seen from it): far tree strips face the circuit, so the back
+    // faces (a second copy of every triangle) were never seen; half their triangles
+    static void Tri1(MB b, int i, int j, int k) { b.tri.Add(i); b.tri.Add(j); b.tri.Add(k); }
     static void Tri2(MB b, int i, int j, int k) { b.tri.Add(i); b.tri.Add(j); b.tri.Add(k); b.tri.Add(i); b.tri.Add(k); b.tri.Add(j); }
 
     static bool Flagged(float x, float z) { int k = Texel(x, z); return k >= 0 && lflag[k] != 0; }
