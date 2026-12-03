@@ -132,7 +132,7 @@ public partial class CarModel
         int nv = v.Length; if (nv == 0 || tri.Length == 0 || n.Length != nv || c.Length != nv) return null;
         posKey.Clear(); vtxKey.Clear();
         var pSum = new List<Vector3>(nv / 3); var pCnt = new List<int>(nv / 3);
-        var oPos = new List<int>(nv / 2); var oN = new List<Vector3>(nv / 2); var oR = new List<float>(nv / 2); var oG = new List<float>(nv / 2);
+        var oPos = new List<int>(nv / 2); var oN = new List<Vector3>(nv / 2); var oR = new List<float>(nv / 2); var oG = new List<float>(nv / 2); var oB = new List<float>(nv / 2);
         var oA = new List<byte>(nv / 2); var oCnt = new List<int>(nv / 2);
         var remap = new int[nv];
         float inv = 1f / cell;
@@ -150,9 +150,9 @@ public partial class CarModel
             if (!vtxKey.TryGetValue(vk, out int vi))
             {
                 vi = oPos.Count; vtxKey[vk] = vi;
-                oPos.Add(pi); oN.Add(Vector3.zero); oR.Add(0f); oG.Add(0f); oA.Add(id); oCnt.Add(0);
+                oPos.Add(pi); oN.Add(Vector3.zero); oR.Add(0f); oG.Add(0f); oB.Add(0f); oA.Add(id); oCnt.Add(0);
             }
-            oN[vi] += nn; oR[vi] += c[i].r; oG[vi] += c[i].g; oCnt[vi]++;
+            oN[vi] += nn; oR[vi] += c[i].r; oG[vi] += c[i].g; oB[vi] += c[i].b; oCnt[vi]++; // (B: the back face's AO, CarPaint Cull Off)
             remap[i] = vi;
         }
         int m = oPos.Count;
@@ -163,7 +163,7 @@ public partial class CarModel
             int pi = oPos[k]; ov[k] = pSum[pi] / pCnt[pi];
             var nn = oN[k]; on[k] = nn.sqrMagnitude > 1e-12f ? nn.normalized : Vector3.up;
             float w = 1f / oCnt[k];
-            oc[k] = new Color32((byte)Mathf.Clamp(Mathf.RoundToInt(oR[k] * w), 0, 255), (byte)Mathf.Clamp(Mathf.RoundToInt(oG[k] * w), 0, 255), 0, oA[k]);
+            oc[k] = new Color32((byte)Mathf.Clamp(Mathf.RoundToInt(oR[k] * w), 0, 255), (byte)Mathf.Clamp(Mathf.RoundToInt(oG[k] * w), 0, 255), (byte)Mathf.Clamp(Mathf.RoundToInt(oB[k] * w), 0, 255), oA[k]);
         }
         var ot = new List<int>(tri.Length / 2); var seen = new HashSet<long>();
         for (int k = 0; k + 2 < tri.Length; k += 3)

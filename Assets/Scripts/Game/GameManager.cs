@@ -66,6 +66,7 @@ public partial class GameManager : MonoBehaviour
         ShotsBoot(); // WebGL ?shot=1 only: automatic screenshots (DebugShots.cs); does nothing in normal play
         FrameLog.Ensure(); // Settings > GRAPHICS > Performance graph (debug): only made when that is on
 
+        CarModel.LowDetail = (gfxIdx == 0 ? 2 : gfxIdx) <= 1; // (before the cars are built: Low keeps the thin parts' mirrored twins, CarModel.FaceTwins)
         LoadMap();
         car = new FormulaCar(PlayerConfig());
         model = MakePlayerCar(WantFullCar(gfxIdx == 0 ? 2 : gfxIdx)) ?? CarModel.CreateFromAsset() ?? CarModel.Create(car.cfg.wheelbase, car.cfg.frontWeight, car.cfg.wheelRadius);
