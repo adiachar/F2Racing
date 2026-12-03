@@ -910,12 +910,17 @@ public partial class GameManager
             centre.y = WorldBuilder.H(centre.x, centre.z);
             F = -Dn; R = Vector3.Cross(Vector3.up, F);
             setC = centre; baseY = centre.y + SetPlat;
+            // how far out in front of the winner (along F) a camera may stand: short of the pit wall and its catch fence
+            // (7.3 m from the set's centre: the working lane's middle to the wall, Trackside's numbers) or of the far edge
+            // of the track, with a margin (Adi: the podium was filmed through the fence)
+            camMax = (hasLane ? 7.3f : hw + Mathf.Min(1.5f, hw - 3f)) + 0.5f - 0.8f;
             float[] h = { 1.0f, 0.7f, 0.5f }, side = { 0f, 1f, -1f }; // P2 on the winner's right
             for (int q = 0; q < 3; q++) spot[q] = centre - F * 0.5f + R * (side[q] * 1.9f) + Vector3.up * (SetPlat + h[q]);
             O = spot[0];
             return false;
         }
         Vector3 setC; const float SetPlat = 0.22f;
+        float camMax = 99f; // (the set: the room in front of it, m from the winner along F)
 
         Vector3 CrowdSpot(int k, int n)
         {
@@ -1107,8 +1112,9 @@ public partial class GameManager
             Vector3 up = Vector3.up;
             if (!top3)
             {
-                // a TV camera across from the podium, long lens, drifting slowly
-                pos = O + F * 24f + up * (monza ? 2f : 8f) + R * (7f - 0.5f * u);
+                // a TV camera across from the podium, long lens, drifting slowly (the set: high enough to look over the
+                // pit wall's catch fence, ~5 m tall 7.8 m out)
+                pos = O + F * 24f + up * (monza ? 2f : camMax < 20f ? 13f : 8f) + R * (7f - 0.5f * u);
                 look = O + up * 0.7f - F * 0.3f;
                 fov = Mathf.Lerp(19f, 15.5f, u / len);
                 return;
@@ -1116,9 +1122,11 @@ public partial class GameManager
             if (u < hand0)
             {
                 // a crane pushing in on the three of them
+                // (on the set: from no further out than the fence allows, a wider lens for it)
                 float k = UiKit.EaseInOut(u / hand0);
-                pos = Vector3.Lerp(O + F * 8.6f + up * 3.3f + R * 1.8f, O + F * 6.2f + up * 2.2f + R * 0.9f, k);
-                look = O + up * 0.9f - F * 0.4f; fov = 33f;
+                float f0 = Mathf.Min(8.6f, camMax), f1 = Mathf.Min(6.2f, camMax - 1.4f), wide = 8.6f - f0;
+                pos = Vector3.Lerp(O + F * f0 + up * (3.3f + 0.3f * wide) + R * 1.8f, O + F * f1 + up * 2.2f + R * 0.9f, k);
+                look = O + up * 0.9f - F * 0.4f; fov = Mathf.Lerp(33f + 3.5f * wide, 33f + 2f * wide, k);
             }
             else if (u < lift0)
             {
@@ -1149,8 +1157,9 @@ public partial class GameManager
             {
                 // the high wide to end on
                 float k = (u - wide2) / Mathf.Max(0.1f, len - wide2);
-                pos = O + F * (9.5f + 2f * k) + up * (3.6f + 1f * k) - R * 2.6f;
-                look = O + up * 0.5f; fov = 34f;
+                float fo = Mathf.Min(9.5f + 2f * k, camMax), wide = 9.5f + 2f * k - fo;
+                pos = O + F * fo + up * (3.6f + 1f * k + 0.3f * wide) - R * 2.6f;
+                look = O + up * 0.5f; fov = 34f + 2.2f * Mathf.Min(wide, 3f);
             }
         }
 

@@ -212,7 +212,7 @@ public partial class GameManager
         readonly string skipTxt = UiKit.Caps("Skip");
 
         // the stages: the player's box and the Argent box (x along the lane, z towards the garage), or the main straight
-        Vector3 pC, pA, pG, rC, rA, rG; float pGd, rGd; int pBay = -1, rBay = -1;
+        Vector3 pC, pA, pG, rC, rA, rG; float pGd, rGd, pHW = 6f; int pBay = -1, rBay = -1;
         // the flashback corner and the two cars' lines through it (L: m from the centre line, + = the outside)
         double cS, sStart; float cSign, cHw, wallL, lOut, lApex, lTc, lA;
         const float V0 = 58f, Dec = 10f, VMin = 30f, TBr = 2.8f, TC = 4.0f, KSlide = 1.2f;
@@ -283,6 +283,9 @@ public partial class GameManager
                 pBay = order[0]; rBay = PitGarage.TeamBay(order, 0); // the player's box, Argent's (team 0)
                 Bay(bays[pBay], out pC, out pA, out pG, out pGd);
                 Bay(bays[rBay], out rC, out rA, out rG, out rGd);
+                // the box's half width, as PitGarage builds it (half the way to the next bay): its pillars stand there
+                int o = pBay + 1 < bays.Count ? pBay + 1 : pBay - 1;
+                pHW = (o >= 0 && o != pBay ? Mathf.Clamp(0.5f * Vector3.Distance(bays[pBay].centre, bays[o].centre), 3f, 6f) : 4f) - 0.08f;
                 return;
             }
             // no pit building: on the main straight past the line, the people at its edge
@@ -314,6 +317,8 @@ public partial class GameManager
         Vector3 R(float x, float z, float h = 0f) => SP(true, x, z, h);
         // where people stand in front of the garage: between the car's flank (~1 m) and the garage front
         float PZ(float want) => Mathf.Clamp(want, 1.35f, Mathf.Max(1.35f, pGd - 0.35f));
+        // and inside the box's width, clear of its pillars (Adi: nobody stands half in the next garage)
+        float PX(float want) => Mathf.Clamp(want, -(pHW - 0.62f), pHW - 0.62f);
         float RZ(float want) => Mathf.Clamp(want, 1.35f, Mathf.Max(1.35f, rGd - 0.35f));
 
         // The game's own pit people (PitGarage: the animated engineers, desk staff and walkers of PeoplePits, the baked idle
@@ -916,22 +921,22 @@ public partial class GameManager
             }
             else if (lt < 6.4f)
             {
-                // slow motion: a low camera tracking alongside on the inside of the bend, wheel to wheel, the contact
+                // slow motion: a low camera tracking alongside on the inside of the bend, both cars whole in frame, the contact
                 TrackAt(sStart + S(tau), out Vector3 tg, out _, out _);
                 Vector3 inside = -Outside(sStart + S(tau));
-                Vector3 p = PrAbove(mid + inside * (5.2f + cHw * 0.1f) + tg * 1.8f - Vector3.up * 0.05f, 0.6f);
+                Vector3 p = PrAbove(mid + inside * (8.6f + cHw * 0.1f) + tg * 3.6f + Vector3.up * 0.45f, 0.9f);
                 float jolt = tau > TC ? 1.4f * Mathf.Exp(-(tau - TC) * 8f) : 0f;
                 Vector3 subj = Vector3.Lerp(mid, pT + Vector3.up * 0.45f, 0.35f);
-                Cam(p, subj, 36f, 0.08f, -0.06f, Hand(0.14f + jolt, 2.0f, 7.7f, lt), 0.4f);
+                Cam(p, subj, 39f, 0.05f, -0.08f, Hand(0.14f + jolt, 2.0f, 7.7f, lt), 0.4f);
             }
             else
             {
-                // over the outside wall, closer: the spin into the barrier, the marshals, the other car gone
+                // from the inside of the track, up the road and a little high: the car in the barrier, the marshals over
+                // the wall, the other car driving away (the camera stays on the track side: never through the catch fence)
                 double sStop = sStart + S(TC) + VMin * KSlide;
-                Vector3 o = Outside(sStop);
                 float e = PrSmooth((lt - 6.4f) / 6f);
-                Vector3 p = PrAbove(Lane(sStop - 20.0, wallL + 6.5f) + Vector3.up * 4.6f, 3f);
-                Cam(p, pT + Vector3.up * 0.4f - o * 1.2f, Mathf.Lerp(36f, 27f, e), 0f, 0.05f, Hand(0.15f, 0.4f, 11.3f, lt), 1f);
+                Vector3 p = PrAbove(Lane(sStop - 15.0, -(cHw - 1.2f)) + Vector3.up * 3.0f, 2.5f);
+                Cam(p, pT + Vector3.up * 0.5f, Mathf.Lerp(34f, 25f, e), 0.12f, 0f, Hand(0.15f, 0.4f, 11.3f, lt), 1f);
             }
         }
         // the marshals behind the outside wall past the stopping point: flags up once the car is off
@@ -1025,7 +1030,7 @@ public partial class GameManager
         void Helmet(float lt, float u)
         {
             BoxCar();
-            Vector3 at = P(0.35f, PZ(1.75f));
+            Vector3 at = P(PX(0.5f), PZ(2.3f));
             Put(drv, at, Yaw(-pG) + 18f);
             Vector3 fw = Fwd(drv), rt = Right(drv), head = Head(drv, at + Vector3.up * 1.66f);
             // he looks at the helmet; at the end he lifts his head and looks out to the lane
@@ -1034,16 +1039,18 @@ public partial class GameManager
             Vector3 hc = at + fw * 0.38f + Vector3.up * 1.0f; // (the helmet, about)
             if (u < 0.4f)
             {
+                // from the lane over the car's flank: him, the helmet, the empty garage behind
                 float e = PrSmooth(u / 0.4f);
-                Vector3 p = P(-1.8f + 0.8f * e, -7.0f + 0.5f * e, 1.35f);
-                Cam(p, head - Vector3.up * 0.4f, 34f, -0.22f, 0.12f, Hand(0.14f, 0.45f, 4.4f, lt));
+                Vector3 p = P(-1.0f + 0.5f * e, -4.2f + 0.4f * e, 1.75f);
+                Cam(p, head - Vector3.up * 0.45f, 30f, -0.2f, 0.08f, Hand(0.14f, 0.45f, 4.4f, lt));
             }
             else if (u < 0.72f)
             {
-                // over his right shoulder, down onto the helmet in his hands
+                // over his right shoulder (wide of it, so the line of sight clears it), down onto the helmet in his hands
                 float e = PrSmooth((u - 0.4f) / 0.32f);
-                Vector3 p = head + rt * 0.34f - fw * (0.30f - 0.06f * e) + Vector3.up * 0.10f;
-                Cam(p, hc, 38f - 4f * e, 0f, -0.05f, Hand(0.12f, 0.5f, 6.6f, lt), 0.1f);
+                if (drv != null && drv.prop != null && drv.prop.gameObject.activeSelf) hc = drv.prop.position + drv.prop.rotation * drv.helmetCentre;
+                Vector3 p = head + rt * 0.6f - fw * (0.5f - 0.08f * e) + Vector3.up * 0.3f;
+                Cam(p, hc, 33f - 3f * e, 0.12f, 0f, Hand(0.12f, 0.5f, 6.6f, lt), 0.1f);
             }
             else
             {
@@ -1112,22 +1119,23 @@ public partial class GameManager
             Vector3 car = P(x, z);
             PoseModel(car, Flat(P(x2, z2) - car, pA), x / 0.33f);
             float cz = PZ(Mathf.Min(2.3f, pGd - 1.0f));
-            Put(m1, P(-2.1f, cz), Yaw(-pG) - 8f); Put(m2, P(-0.7f, cz + 0.25f), Yaw(-pG)); Put(m3, P(1.9f, cz), Yaw(-pG) + 6f);
-            Put(lena, P(3.4f, cz + 0.2f), Yaw(-pG) - 10f);
+            // the crew in a loose line across the garage mouth (inside the box's width), Lena among them
+            Put(m1, P(PX(-0.5f), cz), Yaw(-pG) - 8f); Put(m2, P(PX(0.55f), PZ(cz + 0.25f)), Yaw(-pG));
+            Put(lena, P(PX(1.6f), PZ(cz + 0.3f)), Yaw(-pG) - 6f); Put(m3, P(PX(2.65f), cz), Yaw(-pG) + 6f);
             Vector3 carUp = car + Vector3.up * 0.6f;
             Look(m1, carUp, 0.75f); Look(m2, carUp, 0.75f); Look(m3, carUp, 0.75f); Look(lena, carUp, 0.7f);
             if (m2 != null) m2.clap = Ramp(lt, 1.6f, 0.4f) * (1f - Ramp(lt, 4.5f, 0.5f));
             if (lt < 3.6f)
             {
-                // from the garage mouth behind the crew: their backs, the car in the box going
-                Vector3 p = P(0.5f, cz + 1.5f, 1.6f);
-                Cam(p, P(Mathf.Min(x, 6f) + 0.5f, Mathf.Min(0f, z) * 0.6f, 0.55f), 44f, 0f, 0.02f, Hand(0.16f, 0.5f, 13.9f, lt));
+                // from inside the garage behind the crew: their backs, the car in the box going
+                Vector3 p = P(1.0f, cz + 2.4f, 1.75f);
+                Cam(p, P(Mathf.Min(x, 6f) + 0.8f, Mathf.Min(0f, z) * 0.6f, 0.75f), 46f, 0f, 0.0f, Hand(0.16f, 0.5f, 13.9f, lt));
             }
             else if (lt < 7.2f)
             {
-                // low beside it, tracking: the front wheel and the cockpit at walking pace, then the lane's limit
-                Vector3 p = PrAbove(car + pG * 2.5f - pA * 0.4f + Vector3.up * 0.45f, 0.35f);
-                Cam(p, car + pA * 0.6f + Vector3.up * 0.45f, 34f, 0f, -0.05f, Hand(0.12f, 1.4f, 14.3f, lt), 0.2f);
+                // low beside it from the garage side, tracking at walking pace: the whole car, the pit wall beyond
+                Vector3 p = PrAbove(car + pG * 4.5f - pA * 0.8f + Vector3.up * 0.6f, 0.45f);
+                Cam(p, car + pA * 0.6f + Vector3.up * 0.5f, 36f, 0f, -0.05f, Hand(0.12f, 1.4f, 14.3f, lt), 0.2f);
             }
             else
             {
@@ -1138,10 +1146,11 @@ public partial class GameManager
             }
         }
 
-        // two people talking just past the car's nose: Lena (lp) and the player (dp), facing each other
+        // two people talking between the car and the garage, inside the box (clear of its pillars): Lena (lp) and the
+        // player (dp), facing each other, a little over a metre apart
         void Pair(out Vector3 lp, out Vector3 dp)
         {
-            lp = P(3.95f, PZ(2.05f)); dp = P(5.0f, PZ(1.5f));
+            lp = P(PX(-0.15f), PZ(2.6f)); dp = P(PX(0.95f), PZ(2.05f));
             Put(lena, lp, Yaw(dp - lp)); Put(drv, dp, Yaw(lp - dp));
         }
 
@@ -1158,10 +1167,11 @@ public partial class GameManager
             Vector3 toL = PrFlat(lp - dp);
             if (u < 0.34f)
             {
+                // the two-shot from past the car's nose (clear of the front wing), the garage behind them
                 float e = PrSmooth(u / 0.34f);
                 Vector3 mid = (lh + dh) * 0.5f;
-                Vector3 p = mid - pG * 3.9f + pA * (0.6f - 0.5f * e); p.y = mid.y - 0.12f;
-                Cam(p, mid - Vector3.up * 0.18f, 31f, 0f, 0.06f, Hand(0.14f, 0.5f, 15.5f, lt));
+                Vector3 p = mid + pA * (3.7f - 0.5f * e) - pG * 2.7f; p.y = mid.y - 0.12f;
+                Cam(p, mid - Vector3.up * 0.2f, 31f, 0f, 0.06f, Hand(0.14f, 0.5f, 15.5f, lt));
             }
             else if (u < 0.67f)
             {
@@ -1185,19 +1195,24 @@ public partial class GameManager
             if (lena != null) lena.fold = 1f;
             Look(lena, dh, 0.8f);
             Look(drv, Vector3.Lerp(dp, lp, 0.4f) + Vector3.up * 0.15f, 0.9f); // head down
+            Vector3 mid = (lh + dh) * 0.5f;
             if (u < 0.5f)
             {
+                // wide from past the nose: the two of them, the car, the silent garage
                 float e = PrSmooth(u / 0.5f);
-                Vector3 p = P(1.2f + 0.6f * e, -6.4f + 0.6f * e, 1.55f);
-                Cam(p, (lh + dh) * 0.5f - Vector3.up * 0.3f, Mathf.Lerp(32f, 28f, e), 0.1f, 0.08f, Hand(0.14f, 0.4f, 17.3f, lt));
+                Vector3 p = mid + pA * (4.8f - 0.6f * e) - pG * (3.4f - 0.4f * e); p.y = mid.y - 0.05f;
+                Cam(p, mid - Vector3.up * 0.35f, Mathf.Lerp(33f, 29f, e), 0.1f, 0.08f, Hand(0.14f, 0.4f, 17.3f, lt));
             }
             else
             {
+                // close on his face, from the front and the lane side of it (Lena is in front of him), below his eyes:
+                // he looks down
                 float e = PrSmooth((u - 0.5f) / 0.5f);
                 Vector3 fw = Fwd(drv), rt = Right(drv);
-                Vector3 p = dh - pG * (1.6f - 0.2f * e) + pA * 0.6f - Vector3.up * 0.26f;
-                Cam(p, dh - Vector3.up * 0.08f, 25f, 0.12f, 0.06f, Hand(0.12f, 0.4f, 17.9f, lt), 0.15f);
-                Look(drv, dh + fw * 2f - Vector3.up * 1.2f + rt * 0.1f, 0.9f);
+                Vector3 side = Vector3.Dot(rt, pG) < 0f ? rt : -rt; // (his side towards the lane)
+                Vector3 p = dh + fw * (1.25f - 0.15f * e) + side * 0.85f - Vector3.up * 0.28f;
+                Cam(p, dh - Vector3.up * 0.06f, 26f, 0f, 0.06f, Hand(0.12f, 0.4f, 17.9f, lt), 0.15f);
+                Look(drv, dh + fw * 2f - Vector3.up * 1.2f + side * 0.2f, 0.9f);
             }
         }
 
@@ -1205,23 +1220,19 @@ public partial class GameManager
         void Message(float lt, float u)
         {
             BoxCar();
-            Vector3 at = P(-0.9f, PZ(1.85f));
+            Vector3 at = P(PX(-0.9f), PZ(2.2f));
             Put(drv, at, Yaw(-pG) - 15f);
             Vector3 fw = Fwd(drv), rt = Right(drv), head = Head(drv, at + Vector3.up * 1.66f);
             if (drv != null) { drv.phone = 1f - 0.55f * Ramp(u, 0.8f, 0.12f); }
             Look(drv, at + fw * 5f + Vector3.up * 1.7f, Ramp(u, 0.8f, 0.12f));
             if (u < 0.36f)
             {
+                // past the car's tail, three-quarters on him: alone by his car, the phone lights his face
                 float e = PrSmooth(u / 0.36f);
-                Vector3 p = P(-0.4f - 0.5f * e, -4.4f + 0.4f * e, 1.3f);
-                Cam(p, head - Vector3.up * 0.32f, 30f, -0.15f, 0.1f, Hand(0.14f, 0.5f, 18.2f, lt));
+                Vector3 p = P(-4.3f + 0.4f * e, -0.5f + 0.1f * e, 1.5f);
+                Cam(p, head - Vector3.up * 0.38f, 30f, -0.12f, 0.08f, Hand(0.14f, 0.5f, 18.2f, lt));
             }
-            else if (u < 0.74f)
-            {
-                Vector3 ph = head - Vector3.up * 0.52f + fw * 0.30f; // (the phone, about)
-                Vector3 p = head - fw * 0.28f + rt * 0.24f + Vector3.up * 0.10f;
-                Cam(p, ph, 36f, 0.05f, 0f, Hand(0.1f, 0.5f, 18.8f, lt), 0.08f);
-            }
+            else if (u < 0.74f) PhoneShot(drv, head, fw, rt, lt, 18.8f);
             else
             {
                 float e = PrSmooth((u - 0.74f) / 0.26f);
@@ -1239,31 +1250,36 @@ public partial class GameManager
             if (drv != null) { drv.cheer = 1f - ph; drv.phone = ph; }
             Vector3 dp = drv != null ? drv.pos : P(GX, PZ(1.9f));
             Vector3 head = Head(drv, dp + Vector3.up * 1.66f), fw = Fwd(drv), rt = Right(drv);
-            if (u < 0.5f)
-            {
-                float e = PrSmooth(u / 0.5f);
-                Vector3 p = P(GX - 0.6f + 0.4f * e, -5.6f + 0.5f * e, 1.1f);
-                Cam(p, P(GX - 0.2f, PZ(2.1f), 1.25f), 42f, 0f, 0.05f, Hand(0.2f, 0.5f, 19.4f, lt));
-            }
-            else
-            {
-                Vector3 ph2 = head - Vector3.up * 0.52f + fw * 0.30f;
-                Vector3 p = head - fw * 0.30f + rt * 0.26f + Vector3.up * 0.10f;
-                Cam(p, ph2, 40f, 0.1f, 0.05f, Hand(0.12f, 0.5f, 20.6f, lt), 0.08f);
-            }
+            if (u < 0.5f) GroupWide(u / 0.5f, lt, 19.4f);
+            else PhoneShot(drv, head, fw, rt, lt, 20.6f);
         }
-        // the celebrating group at the player's box, past the car's nose: him in the middle, Lena, three of the crew,
-        // spaced a body apart
-        const float GX = 4.4f;
+        // high over his right shoulder and wide of it (so the line of sight clears the shoulder), down onto the phone in
+        // his hands: its screen, his thumbs
+        void PhoneShot(FilmActor a, Vector3 head, Vector3 fw, Vector3 rt, float lt, float seed)
+        {
+            Vector3 hj = a != null ? a.rig.b[People.JHead].position : head;
+            Vector3 ph = a != null && a.prop != null && a.prop.gameObject.activeSelf ? a.prop.position : hj - Vector3.up * 0.48f + fw * 0.32f;
+            Vector3 p = hj + rt * 0.5f - fw * 0.22f + Vector3.up * 0.4f;
+            Cam(p, ph, 30f, 0.1f, 0.05f, Hand(0.1f, 0.5f, seed, lt), 0.08f);
+        }
+        // the group from past the car's nose: the car in the foreground, the team cheering round him behind it
+        void GroupWide(float u, float lt, float seed)
+        {
+            float e = PrSmooth(u);
+            Vector3 p = P(5.6f - 0.5f * e, -2.6f + 0.4f * e, 1.4f);
+            Cam(p, P(0.3f, PZ(2.4f), 1.15f), 38f, 0f, 0.05f, Hand(0.2f, 0.5f, seed, lt));
+        }
+        // the celebrating group at the player's box, behind the car (as a team poses), inside the box's width: him in the
+        // middle, Lena, three of the crew, spaced a body apart
+        const float GX = 0.5f;
         void Group(float lt)
         {
-            float z = PZ(1.9f);
-            Vector3 dp = P(GX, z);
+            Vector3 dp = P(PX(GX), PZ(2.1f));
             Put(drv, dp, Yaw(-pG));
-            Put(lena, P(GX + 2.3f, PZ(2.2f)), Yaw(-pG) - 20f);
-            Put(m1, P(GX - 1.6f, PZ(2.35f)), Yaw(-pG) + 12f);
-            Put(m2, P(GX - 3.1f, PZ(1.95f)), Yaw(-pG) + 22f);
-            Put(m3, P(GX + 1.2f, PZ(2.95f)), Yaw(-pG) - 6f);
+            Put(lena, P(PX(GX + 1.7f), PZ(2.45f)), Yaw(-pG) - 20f);
+            Put(m1, P(PX(GX - 1.5f), PZ(2.65f)), Yaw(-pG) + 12f);
+            Put(m2, P(PX(GX - 3.0f), PZ(2.2f)), Yaw(-pG) + 22f);
+            Put(m3, P(PX(GX + 1.0f), PZ(3.0f)), Yaw(-pG) - 6f);
             Vector3 dh = Head(drv, dp + Vector3.up * 1.66f);
             Look(lena, dh, 0.6f); Look(m1, dh, 0.5f); Look(m2, dh, 0.5f); Look(m3, dh, 0.4f);
             if (lena != null) lena.clap = Ramp(lt, 0.3f, 0.4f);
@@ -1277,7 +1293,7 @@ public partial class GameManager
         {
             Vector3 car = BoxCar();
             Mechanics();
-            Put(m3, P(-3.8f, PZ(1.8f)), Yaw(-pG) + 25f);
+            Put(m3, P(PX(-3.0f), PZ(1.9f)), Yaw(-pG) + 25f);
             Look(m3, car + Vector3.up * 0.6f, 0.6f);
             if (u < 0.56f)
             {
@@ -1300,22 +1316,23 @@ public partial class GameManager
             Group(lt);
             float sky = Ramp(u, 0.52f, 0.12f);
             if (drv != null) { drv.cheer = 1f - sky; drv.lookUp = sky; }
-            Vector3 dp = drv != null ? drv.pos : P(GX, PZ(1.9f));
+            Vector3 dp = drv != null ? drv.pos : P(GX, PZ(2.1f));
             Vector3 dh = Head(drv, dp + Vector3.up * 1.66f), fw = Fwd(drv), rt = Right(drv);
             if (u < 0.5f)
             {
-                // a low arc from the lane round the group
-                float e = PrSmooth(u / 0.5f), ang = Mathf.Lerp(-24f, 18f, e);
-                Vector3 dir = Quaternion.AngleAxis(ang, Vector3.up) * -pG;
-                Vector3 p = dp + dir * 5.4f + Vector3.up * 0.9f;
+                // a low arc past the car's nose round the group (the car never between the lens and him)
+                float e = PrSmooth(u / 0.5f), ang = Mathf.Lerp(30f, 58f, e) * Mathf.Deg2Rad;
+                Vector3 p = dp + pA * (5.2f * Mathf.Cos(ang)) - pG * (5.2f * Mathf.Sin(ang)) + Vector3.up * 1.05f;
                 p.y = Mathf.Max(p.y, WorldBuilder.H(p.x, p.z) + 0.6f);
                 Cam(p, dh - Vector3.up * 0.4f, 40f, 0f, 0.1f, Hand(0.2f, 0.5f, 22.9f, lt));
             }
             else
             {
+                // low at his side, between him and the car: he looks up, past the lens, at the sky
                 float e = PrSmooth((u - 0.5f) / 0.5f);
-                Vector3 p = dh + fw * (1.5f - 0.2f * e) + rt * 0.35f - Vector3.up * 0.75f;
-                Cam(p, dh + Vector3.up * 0.05f, 30f, 0.1f, -0.05f, Hand(0.12f, 0.4f, 23.4f, lt), 0.15f);
+                Vector3 side = Vector3.Dot(rt, pA) > 0f ? rt : -rt; // (towards the car's nose: the open side)
+                Vector3 p = dh + side * (1.3f - 0.1f * e) + fw * 0.6f - Vector3.up * 0.8f;
+                Cam(p, dh + Vector3.up * 0.05f, 30f, 0f, -0.05f, Hand(0.12f, 0.4f, 23.4f, lt), 0.15f);
             }
         }
 
