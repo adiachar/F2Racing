@@ -47,7 +47,7 @@ public static class RibbonLod
     const float TolH = 0.2f, TolV = 0.08f, TolN = 0.08f, TolC = 0.1f, TolA = 0.12f, TolUv = 0.25f;
     static readonly int[] fails = new int[5]; // load log: which test kept rows (across, up, normal, colour, uv)
     const float Tan31 = 0.6009f, Never = 1e-6f; // tan(62 deg / 2); the twin's own cull height (never reached)
-    static float NearM(int gfx) => gfx >= 3 ? 400f : gfx == 2 ? 350f : 300f;
+    static float NearM(int gfx) => gfx >= 3 ? 360f : gfx == 2 ? 300f : 260f; // (was 400 / 350 / 300; the twin's error is under a pixel there)
     // the ribbons: object name, the uv channel holding the metres along the lap, and its scale
     static readonly string[] Names = { "Road", "Verge", "Gravel", "Astroturf", "Pavement" };
     static readonly int[] AlongCh = { 0, 2, 2, 2, 0 };

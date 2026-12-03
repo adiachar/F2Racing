@@ -1221,7 +1221,7 @@ public static class RealWorld
     static readonly List<int> roofTri = new List<int>();
 
     // the best treatment (ground floors, cornices, eave soffits, rooftop units) within this distance of the track
-    static float NearTier => gfx <= 1 ? 200f : gfx == 2 ? 270f : 380f;
+    static float NearTier => gfx <= 1 ? 150f : gfx == 2 ? 190f : 300f; // (ground floors, cornices, soffits, rooftop units: a few pixels past ~200 m)
     static void Buildings()
     {
         float near = NearTier; skyMB = null;
@@ -1377,6 +1377,7 @@ public static class RealWorld
         for (int k = 0; k < n; k++) { float g = Ground(px[k], pz[k]); gmin = Mathf.Min(gmin, g); gmax = Mathf.Max(gmax, g); cx += px[k]; cz += pz[k]; }
         cx /= n; cz /= n;
         curTint = new Vector4(1f, 1f, 1f, 0f);
+        standDetail = dist < 130f;
         if (kind == 4 && dist < 260f && lod < 2 && fill > 0.6f && hl >= 8f && hs >= 3.5f && Stand(b, ocx, ocz, ax, az, hl, hs, gmin, gmax)) return;
         if (kind == 4 && dist < 260f && lod < 2 && fill <= 0.6f && area > 400f && StandPieces(b, n, area)) return;
         fRace = KindAt(cx, cz, out _) == 11;
@@ -1592,6 +1593,7 @@ public static class RealWorld
 
     // a grandstand from the map whose long side faces the track: low front wall, raked seating with the crowd (atlas
     // cell CCrowd, shared with the buildings: no extra draw call), end walls, back wall and a cantilever roof
+    static bool standDetail = true; // the stand is within ~130 m of the track: truss diagonals and columns (Building sets it)
     static bool Stand(int b, float ocx, float ocz, float ax, float az, float hl, float hs, float gmin, float gmax)
     {
         if (!TrackDir(ocx, ocz, 300f, out var toT)) return false;
@@ -1705,6 +1707,7 @@ public static class RealWorld
             Quad(mb, tA - up * 0.16f, tB - up * 0.16f, tB, tA, F, flat, flat, flat, flat, pl, beam, beam, beam, beam);
             Quad(mb, tA - up * td, tB - up * td, tB - up * (td - 0.16f), tA - up * (td - 0.16f), F, flat, flat, flat, flat, pl, beamLo, beamLo, beam, beam);
             int nd = Mathf.Max(2, Mathf.RoundToInt((tB - tA).magnitude / 3f));
+            if (!standDetail) nd = 0; // (past ~130 m the diagonals are sub-pixel: the chords alone read as the truss)
             for (int q = 0; q < nd; q++)
             {
                 Vector3 p0 = Vector3.Lerp(tA, tB, (float)q / nd), p1 = Vector3.Lerp(tA, tB, (float)(q + 1) / nd);
@@ -1712,8 +1715,8 @@ public static class RealWorld
                 Quad(mb, bot - side, bot + side, top + side, top - side, F, flat, flat, flat, flat, pl, beamLo, beamLo, beam, beam);
             }
         }
-        // slim columns from the rake up to the truss on every other aisle (vertical rhythm along the stand)
-        for (int q = 1; q < aisles; q += 2)
+        // slim columns from the rake up to the truss on every other aisle (vertical rhythm along the stand; near ones only)
+        for (int q = 1; q < aisles && standDetail; q += 2)
         {
             float a = -hl + 2f * hl * q / aisles;
             float uc = 0.22f;
