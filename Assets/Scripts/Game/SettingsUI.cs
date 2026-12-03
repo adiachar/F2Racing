@@ -165,8 +165,15 @@ public sealed class SettingsUI
         it.set(v); dirty = true;
     }
 
-    // Draws the screen. Returns true when the player closes it.
+    // Draws the screen. Returns true when the player closes it. The front end's colours are exact (UiKit.Exact) only
+    // while it draws.
     public bool Draw(string subtitle)
+    {
+        UiKit.Exact = true;
+        try { return DrawScreen(subtitle); }
+        finally { UiKit.Exact = false; }
+    }
+    bool DrawScreen(string subtitle)
     {
         var e = Event.current; evt = EventKind(e); mp = e.mousePosition;
         float sw = Screen.width, sh = Screen.height;
