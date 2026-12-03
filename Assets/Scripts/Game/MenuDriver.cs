@@ -324,7 +324,7 @@ public sealed partial class MenuUI
         // ---- the action row: Back, and the career stats on the right
         if (UiKit.Link(new Rect(x0, f.actY - U(22), U(96), U(44)), "\u2039  Back", "Home")) Back();
         float sx = x1;
-        sx = StatLeft(sx, f.actY, "Poles", MenuProfile.PolesStr, UiKit.Purple);
+        sx = StatLeft(sx, f.actY, "Poles", MenuProfile.PolesStr, UiKit.Violet);
         sx = StatLeft(sx, f.actY, "Podiums", MenuProfile.PodiumsStr, UiKit.Yellow);
         sx = StatLeft(sx, f.actY, "Wins", MenuProfile.WinsStr, UiKit.Team);
         StatLeft(sx, f.actY, "Races", MenuProfile.RacesStr, UiKit.Ink);
