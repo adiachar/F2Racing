@@ -86,11 +86,14 @@ public static class RealWorld
         switch (id)
         {
             case "monaco":
-                // the Riviera's clean pastel stucco (reference photos of Monte Carlo / La Condamine): cream, butter yellow,
-                // peach, salmon pink, terracotta, pale rose, ochre and white, with white trim; no two neighbours alike
-                s.walls = new[] { C(0.97f, 0.93f, 0.82f), C(0.98f, 0.87f, 0.62f), C(0.98f, 0.80f, 0.66f), C(0.95f, 0.70f, 0.60f),
-                                  C(0.90f, 0.58f, 0.42f), C(0.97f, 0.83f, 0.80f), C(0.95f, 0.77f, 0.50f), C(0.98f, 0.97f, 0.94f),
-                                  C(0.93f, 0.88f, 0.70f), C(0.99f, 0.90f, 0.78f) };
+                // the Riviera's clean pastel stucco (reference photos of Monte Carlo / La Condamine): white, cream, butter
+                // yellow, apricot, salmon, rose, terracotta, ochre. Measured in game (s=900 chase): the afternoon light takes
+                // ~18 % off the blue, so the first pastels (0.82-0.93 blue) all landed on the same khaki (188,170,130). Now
+                // brighter (the tint may pass 1: the plaster texel is ~0.89, so 1.08 makes it a clean white) and with the
+                // hues further apart, so neighbours read as different paint, not one dirty beige
+                s.walls = new[] { C(1.08f, 1.07f, 1.05f), C(1.07f, 1.02f, 0.90f), C(1.06f, 0.93f, 0.58f), C(1.06f, 0.82f, 0.62f),
+                                  C(1.03f, 0.70f, 0.60f), C(1.02f, 0.78f, 0.78f), C(0.94f, 0.56f, 0.38f), C(1.00f, 0.79f, 0.44f),
+                                  C(1.05f, 1.03f, 0.98f), C(0.98f, 0.66f, 0.48f), C(1.06f, 0.97f, 0.80f), C(0.92f, 0.94f, 0.92f) };
                 s.house = 0; s.pitched = 0.25f; s.clean = true;
                 s.tiles = new[] { C(0.70f, 0.38f, 0.26f), C(0.64f, 0.40f, 0.30f), C(0.76f, 0.48f, 0.34f) }; s.flat = C(0.82f, 0.79f, 0.74f); break;
             case "zandvoort":
@@ -676,7 +679,7 @@ public static class RealWorld
         FreeGrids(); D = null; // (the flags HasBuildings ... stay for the rest of this load)
         LoadMs += (float)sw.Elapsed.TotalMilliseconds;
         Debug.Log("RealWorld " + t.def.id + ": " + BuildingCount + " buildings, " + TreeCount + " trees (bank cells " + bankStat[0] + ", planted " + bankStat[1] + ", cut near/blocked/kind/flag/free " + bankStat[2] + "/" + bankStat[3] + "/" + bankStat[4] + "/" + bankStat[5] + "/" + bankStat[6] + "), " + BandCount + " forest-edge cards, " + OutfieldCount + " hedge/copse plants, "
-                  + FarCount + " far tree-line strips, " + svcRuns.Count + " service roads, " + svcProps.Count + " huts/vehicle groups, " + LampCount + " park lamps, " + BenchCount + " benches, undergrowth " + UBush + " bushes / " + UBramble + " brambles / " + UYoung + " young trees / " + UFern + " ferns / " + UClump + " clumps / " + UBand + " fence-band cards, " + Vertices + " vertices, " + LoadMs.ToString("F0") + " ms (" + Timing + ")");
+                  + FarCount + " far tree-line strips, land tiles " + LandLodTris[0] + " -> far twins " + LandLodTris[1] + " tris, " + svcRuns.Count + " service roads, " + svcProps.Count + " huts/vehicle groups, " + LampCount + " park lamps, " + BenchCount + " benches, undergrowth " + UBush + " bushes / " + UBramble + " brambles / " + UYoung + " young trees / " + UFern + " ferns / " + UClump + " clumps / " + UBand + " fence-band cards, " + Vertices + " vertices, " + LoadMs.ToString("F0") + " ms (" + Timing + ")");
     }
 
     static void FreeGrids()
@@ -692,8 +695,26 @@ public static class RealWorld
         float dx = (gTop[j * gnx + ib] - gTop[j * gnx + ia]) / ((ib - ia) * B), dz = (gTop[jb * gnx + i] - gTop[ja * gnx + i]) / ((jb - ja) * B);
         return new Vector3(-dx, 1f, -dz).normalized;
     }
+    // Terrain by camera distance (Adi: more detail everywhere, never slower). The chunk steps above follow the distance
+    // to the TRACK, so from any corner the fine ground round the far side of the lap (1-3 km away, in the haze) was drawn
+    // at its full 8-12 m grid: measured at Monza (Medium, s=3000) the land was 100k of the frame's 485k triangles and
+    // 173k of the world's were over 1 km from the camera. Now every fine chunk (step 1 or 2) is cut into 2 x 2 tiles of
+    // HT cells (~320 m: the frustum drops the ones behind, as SectorVisibility's split did) and each tile gets a coarse
+    // twin on a 4-cell grid (32-48 m), swapped in by a LODGroup when the tile is beyond LandLodDist (its near edge
+    // ~550 m away on Medium: what the static steps already gave ground 600 m from the track). 6-8x fewer triangles.
+    // No cracks: the twin keeps the tile's border vertices exactly (its edge cells are fans round a centre point), so
+    // a fine tile beside a coarse one shares the same edge. Nothing covers the road, the circuit's verges, streets or
+    // water: where such a point would end up under the coarse surface, the coarse corners round it are lowered just
+    // enough (hills elsewhere keep their crests). The twin is lit by the bake like the rest; it stays out of the bake's
+    // roof map (it is the same ground, a little coarser). Low keeps one mesh per chunk as before (its own far steps).
+    const int HT = CH / 2, CS = 4;
+    static float LandLodDist => gfx <= 1 ? 600f : gfx == 2 ? 750f : 900f;
+    sealed class LandTile { public MB fine, coarse; }
+    static readonly List<LandTile> landTiles = new List<LandTile>();
+    public static readonly long[] LandLodTris = new long[2]; // triangles of all fine tiles / of their coarse twins (load log)
     static void TerrainMeshes()
     {
+        landTiles.Clear(); LandLodTris[0] = LandLodTris[1] = 0;
         var cols = new List<int>(CH + 2); var rows = new List<int>(CH + 2);
         for (int cj = 0; cj < cnz; cj++)
             for (int ci = 0; ci < cnx; ci++)
@@ -701,30 +722,158 @@ public static class RealWorld
                 int c = cj * cnx + ci, s = cStep[c];
                 int i0 = ci * CH, i1 = Mathf.Min(i0 + CH, gnx - 1), j0 = cj * CH, j1 = Mathf.Min(j0 + CH, gnz - 1);
                 if (i1 <= i0 || j1 <= j0) continue;
-                cols.Clear(); for (int i = i0; i < i1; i += s) cols.Add(i); cols.Add(i1);
-                rows.Clear(); for (int j = j0; j < j1; j += s) rows.Add(j); rows.Add(j1);
-                int w = cols.Count, h = rows.Count;
-                var b = Buf(SLand, Block(rx0 + (i0 + 1) * B, rz0 + (j0 + 1) * B), w * h + 4 * (w + h) + 8);
-                int start = b.v.Count;
-                for (int r = 0; r < h; r++)
-                    for (int q = 0; q < w; q++)
+                bool skL = ci > 0 && cStep[c - 1] != s, skR = ci < cnx - 1 && cStep[c + 1] != s;
+                bool skB = cj > 0 && cStep[c - cnx] != s, skT = cj < cnz - 1 && cStep[c + cnx] != s;
+                if (s >= CS || gfx <= 1)
+                {
+                    int nv = ((i1 - i0) / s + 2) * ((j1 - j0) / s + 2);
+                    var b = Buf(SLand, Block(rx0 + (i0 + 1) * B, rz0 + (j0 + 1) * B), nv + 4 * (int)Mathf.Sqrt(nv) + 8);
+                    LandLattice(b, i0, i1, j0, j1, s, skL, skR, skB, skT, cols, rows);
+                    continue;
+                }
+                for (int tj = j0; tj < j1; tj += HT)
+                    for (int ti = i0; ti < i1; ti += HT)
                     {
-                        int i = cols[q], j = rows[r]; float x = rx0 + i * B, z = rz0 + j * B;
-                        b.v.Add(new Vector3(x, gTop[j * gnx + i], z)); b.n.Add(Normal(i, j, s)); b.uv.Add(new Vector2(x, z));
+                        int a1 = Mathf.Min(ti + HT, i1), b1 = Mathf.Min(tj + HT, j1);
+                        var tile = new LandTile { fine = new MB(), coarse = new MB() };
+                        LandLattice(tile.fine, ti, a1, tj, b1, s, skL && ti == i0, skR && a1 == i1, skB && tj == j0, skT && b1 == j1, cols, rows);
+                        Coarse(tile.coarse, tile.fine, ti, a1, tj, b1, s, cols, rows);
+                        landTiles.Add(tile);
                     }
-                for (int r = 0; r + 1 < h; r++)
-                    for (int q = 0; q + 1 < w; q++)
-                    {
-                        int k = start + r * w + q;
-                        b.tri.Add(k); b.tri.Add(k + w); b.tri.Add(k + 1);
-                        b.tri.Add(k + 1); b.tri.Add(k + w); b.tri.Add(k + w + 1);
-                    }
-                // skirts where a neighbour has another step (hide the cracks of the T-junctions)
-                if (ci > 0 && cStep[c - 1] != s) Skirt(b, start, w, h, cols, rows, 0);
-                if (ci < cnx - 1 && cStep[c + 1] != s) Skirt(b, start, w, h, cols, rows, 1);
-                if (cj > 0 && cStep[c - cnx] != s) Skirt(b, start, w, h, cols, rows, 2);
-                if (cj < cnz - 1 && cStep[c + cnx] != s) Skirt(b, start, w, h, cols, rows, 3);
             }
+    }
+    // one lattice block (cells i0..i1 x j0..j1 at step s) with skirts on the given sides; cols / rows hold its lines after
+    static void LandLattice(MB b, int i0, int i1, int j0, int j1, int s, bool skL, bool skR, bool skB, bool skT, List<int> cols, List<int> rows)
+    {
+        cols.Clear(); for (int i = i0; i < i1; i += s) cols.Add(i); cols.Add(i1);
+        rows.Clear(); for (int j = j0; j < j1; j += s) rows.Add(j); rows.Add(j1);
+        int w = cols.Count, h = rows.Count;
+        int start = b.v.Count;
+        for (int r = 0; r < h; r++)
+            for (int q = 0; q < w; q++)
+            {
+                int i = cols[q], j = rows[r]; float x = rx0 + i * B, z = rz0 + j * B;
+                b.v.Add(new Vector3(x, gTop[j * gnx + i], z)); b.n.Add(Normal(i, j, s)); b.uv.Add(new Vector2(x, z));
+            }
+        for (int r = 0; r + 1 < h; r++)
+            for (int q = 0; q + 1 < w; q++)
+            {
+                int k = start + r * w + q;
+                b.tri.Add(k); b.tri.Add(k + w); b.tri.Add(k + 1);
+                b.tri.Add(k + 1); b.tri.Add(k + w); b.tri.Add(k + w + 1);
+            }
+        // skirts where a neighbour has another step (hide the cracks of the T-junctions)
+        if (skL) Skirt(b, start, w, h, cols, rows, 0);
+        if (skR) Skirt(b, start, w, h, cols, rows, 1);
+        if (skB) Skirt(b, start, w, h, cols, rows, 2);
+        if (skT) Skirt(b, start, w, h, cols, rows, 3);
+    }
+    // must the coarse ground stay below this grid point? (the circuit's own ground, streets, water)
+    static bool Keep(int i, int j)
+    {
+        if (gW[j * gnx + i] < 0.999f) return true;
+        float x = rx0 + i * B, z = rz0 + j * B; int t = Texel(x, z);
+        if (t < 0) return false;
+        if ((lflag[t] & 1) != 0) return true;
+        int id = lid[t]; return id != 0 && D.aKind[id - 1] == 5;
+    }
+    static readonly List<int> cCols = new List<int>(), cRows = new List<int>(), loop = new List<int>();
+    static float[] cY = new float[0]; static float[] cDrop = new float[0];
+    // the coarse twin of a fine tile (see TerrainMeshes); fine = the tile's own mesh (its first w x h vertices: the lattice)
+    static void Coarse(MB b, MB fine, int i0, int i1, int j0, int j1, int s, List<int> cols, List<int> rows)
+    {
+        int w = cols.Count, h = rows.Count;   // the fine lattice (LandLattice just filled cols / rows)
+        cCols.Clear(); for (int i = i0; i < i1; i += CS) cCols.Add(i); cCols.Add(i1);
+        cRows.Clear(); for (int j = j0; j < j1; j += CS) cRows.Add(j); cRows.Add(j1);
+        int cw = cCols.Count, ch = cRows.Count, n = cw * ch;
+        if (cY.Length < n) { cY = new float[n]; cDrop = new float[n]; }
+        for (int r = 0; r < ch; r++) for (int q = 0; q < cw; q++) { cY[r * cw + q] = gTop[cRows[r] * gnx + cCols[q]]; cDrop[r * cw + q] = 0f; }
+        // lower the inner corners where a kept point (on the fine lattice) would end up under the coarse surface
+        for (int r = 0; r + 1 < ch; r++)
+            for (int q = 0; q + 1 < cw; q++)
+            {
+                int ia = cCols[q], ib = cCols[q + 1], ja = cRows[r], jb = cRows[r + 1];
+                for (int j = ja; j <= jb; j += s)
+                    for (int i = ia; i <= ib; i += s)
+                    {
+                        if (!Keep(i, j)) continue;
+                        float a = (float)(i - ia) / (ib - ia), bb = (float)(j - ja) / (jb - ja);
+                        int k00 = r * cw + q, k10 = k00 + 1, k01 = k00 + cw, k11 = k01 + 1;
+                        float w00, w10, w01, w11;
+                        if (a + bb <= 1f) { w00 = 1f - a - bb; w10 = a; w01 = bb; w11 = 0f; } else { w00 = 0f; w11 = a + bb - 1f; w01 = 1f - a; w10 = 1f - bb; }
+                        float hc = w00 * cY[k00] + w10 * cY[k10] + w01 * cY[k01] + w11 * cY[k11];
+                        float ex = hc - (gTop[j * gnx + i] - 0.05f); if (ex <= 0f) continue;
+                        // only inner corners move (the border stays the fine tile's own edge)
+                        bool in00 = q > 0 && r > 0, in10 = q + 1 < cw - 1 && r > 0, in01 = q > 0 && r + 1 < ch - 1, in11 = q + 1 < cw - 1 && r + 1 < ch - 1;
+                        float ws = (in00 ? w00 : 0f) + (in10 ? w10 : 0f) + (in01 ? w01 : 0f) + (in11 ? w11 : 0f);
+                        if (ws < 0.05f) continue; // (next to the border: the fan's fine edge covers it)
+                        float d = ex / ws;
+                        if (in00 && w00 > 0f) cDrop[k00] = Mathf.Max(cDrop[k00], d);
+                        if (in10 && w10 > 0f) cDrop[k10] = Mathf.Max(cDrop[k10], d);
+                        if (in01 && w01 > 0f) cDrop[k01] = Mathf.Max(cDrop[k01], d);
+                        if (in11 && w11 > 0f) cDrop[k11] = Mathf.Max(cDrop[k11], d);
+                    }
+            }
+        // vertices: the coarse lattice (border ones copied from the fine tile, so the edges match exactly)
+        int start = b.v.Count;
+        for (int r = 0; r < ch; r++)
+            for (int q = 0; q < cw; q++)
+            {
+                int i = cCols[q], j = cRows[r]; float x = rx0 + i * B, z = rz0 + j * B;
+                b.v.Add(new Vector3(x, cY[r * cw + q] - cDrop[r * cw + q], z)); b.n.Add(Normal(i, j, CS)); b.uv.Add(new Vector2(x, z));
+            }
+        for (int r = 0; r + 1 < ch; r++)
+            for (int q = 0; q + 1 < cw; q++)
+            {
+                int k = start + r * cw + q;
+                bool eL = q == 0, eR = q + 1 == cw - 1, eB = r == 0, eT = r + 1 == ch - 1;
+                if (!eL && !eR && !eB && !eT)
+                {
+                    b.tri.Add(k); b.tri.Add(k + cw); b.tri.Add(k + 1);
+                    b.tri.Add(k + 1); b.tri.Add(k + cw); b.tri.Add(k + cw + 1);
+                    continue;
+                }
+                // an edge cell: its outline (clockwise seen from above: up the left side, along the top, down the right,
+                // back along the bottom), with every fine vertex on the tile's border, fanned round a centre point
+                int ia = cCols[q], ib = cCols[q + 1], ja = cRows[r], jb = cRows[r + 1];
+                loop.Clear();
+                loop.Add(k);
+                if (eL) Between(fine, b, cols, rows, ia, ja, jb, s, false, false);
+                loop.Add(k + cw);
+                if (eT) Between(fine, b, cols, rows, jb, ia, ib, s, true, false);
+                loop.Add(k + cw + 1);
+                if (eR) Between(fine, b, cols, rows, ib, ja, jb, s, false, true);
+                loop.Add(k + 1);
+                if (eB) Between(fine, b, cols, rows, ja, ia, ib, s, true, true);
+                int mi = (ia + ib) / 2, mj = (ja + jb) / 2; float my = gTop[mj * gnx + mi];
+                for (int j = ja; j <= jb; j += s) for (int i = ia; i <= ib; i += s) if (Keep(i, j)) my = Mathf.Min(my, gTop[j * gnx + i] - 0.05f);
+                int cIdx = b.v.Count; float mx = rx0 + mi * B, mz = rz0 + mj * B;
+                b.v.Add(new Vector3(mx, my, mz)); b.n.Add(Normal(mi, mj, CS)); b.uv.Add(new Vector2(mx, mz));
+                for (int e = 0; e < loop.Count; e++) { b.tri.Add(cIdx); b.tri.Add(loop[e]); b.tri.Add(loop[(e + 1) % loop.Count]); }
+            }
+    }
+    // the fine border vertices strictly between grid lines a and e on line "at" (along x if alongX, else along z),
+    // copied into the coarse mesh and appended to the loop, ascending or reversed (the fine lattice's lines start at
+    // the tile's first line in steps of s; the last line may be off that step, at the region's edge)
+    static readonly List<int> tmpIdx = new List<int>();
+    static void Between(MB fine, MB b, List<int> cols, List<int> rows, int at, int a, int e, int s, bool alongX, bool reverse)
+    {
+        tmpIdx.Clear();
+        var line = alongX ? cols : rows;
+        for (int m = 0; m < line.Count; m++)
+        {
+            int g = line[m]; if (g <= a || g >= e) continue;
+            tmpIdx.Add(alongX ? FineVertex(fine, b, cols, rows, g, at) : FineVertex(fine, b, cols, rows, at, g));
+        }
+        if (reverse) tmpIdx.Reverse();
+        loop.AddRange(tmpIdx);
+    }
+    // a vertex of the fine tile's lattice (grid point i, j) copied into the coarse mesh
+    static int FineVertex(MB fine, MB b, List<int> cols, List<int> rows, int i, int j)
+    {
+        int q = cols.IndexOf(i), r = rows.IndexOf(j), w = cols.Count;
+        int k = r * w + q; b.v.Add(fine.v[k]); b.n.Add(fine.n[k]); b.uv.Add(fine.uv[k]);
+        return b.v.Count - 1;
     }
     // side 0 left (first column), 1 right, 2 bottom (first row), 3 top
     static void Skirt(MB b, int start, int w, int h, List<int> cols, List<int> rows, int side)
@@ -2634,6 +2783,23 @@ public static class RealWorld
             if (farT != null) Cull(farT.gameObject, far, bCull);
             if (treeT != null) Cull(treeT.gameObject, trees, tCull);
         }
+        // the land tiles and their coarse twins (TerrainMeshes): a LODGroup each, the twin beyond LandLodDist (at the
+        // chase camera's lens; the zoomed TV cameras keep the fine tile further, by screen size), never culled
+        float lodD = LandLodDist;
+        for (int t = 0; t < landTiles.Count; t++)
+        {
+            var lt = landTiles[t]; if (lt.fine.tri.Count == 0) continue;
+            var tr = Child(holder, "RealLand" + t);
+            var rf = Make(lt.fine, "EnvRealLand", mats[SLand], tr);
+            var rc = Make(lt.coarse, "EnvRealLandLod", mats[SLand], tr);
+            var lg = tr.gameObject.AddComponent<LODGroup>(); lg.fadeMode = LODFadeMode.None;
+            lg.SetLODs(new[] { new LOD(0.5f, new Renderer[] { rf }), new LOD(0.0001f, new Renderer[] { rc }) });
+            lg.RecalculateBounds();
+            float thr = Mathf.Clamp(lg.size / (2f * lodD * 0.6f), 0.002f, 0.9f);
+            lg.SetLODs(new[] { new LOD(thr, new Renderer[] { rf }), new LOD(0.0001f, new Renderer[] { rc }) });
+            LandLodTris[0] += lt.fine.tri.Count / 3; LandLodTris[1] += lt.coarse.tri.Count / 3;
+        }
+        landTiles.Clear();
         // the far tree lines: one mesh for the whole region (one draw call), never culled by distance
         if (farMB != null)
         {

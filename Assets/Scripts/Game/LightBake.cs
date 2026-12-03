@@ -103,6 +103,7 @@ public static class LightBake
                 continue;
             }
             if (mf.name == "Trees") { TreeCards(mesh.vertices); continue; }
+            if (mf.name == "EnvRealLandLod") continue; // (RealWorld's far twin of a land tile: the same ground, coarser)
             var v = mesh.vertices; var t = mesh.triangles;
             if (mf.name == "EnvModelTrees")
             {
@@ -250,7 +251,7 @@ public static class LightBake
             // their faces get a tight contact shade where they meet the ground (Foot)
             string mn = mf.name;
             bool obj = !foliage && !cards && sn != "F2/Ground" && mn != "Terrain" && mn != "Ground" && mn != "EnvGroundFrame" && mn != "Harbour"
-                       && mn != "EnvRealLand" && mn != "EnvRealWater" && mn != "EnvRealRoads" && mn != "Road";
+                       && mn != "EnvRealLand" && mn != "EnvRealLandLod" && mn != "EnvRealWater" && mn != "EnvRealRoads" && mn != "Road";
             // load time: the bake of one vertex only reads (the roof map, the height field, the track, the lamps) and
             // writes its own colour, so big meshes are baked in parallel chunks (pure math, no Unity API off the main
             // thread; mesh.colors is set below on the main thread). Each chunk starts its Nearest() search afresh.

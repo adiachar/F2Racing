@@ -50,7 +50,7 @@ public class SectorVisibility : MonoBehaviour
     const int Az = 256, Steps = 64; const float StepLen = 36f;
     const float FovRef = 45f, FogStart = 480f, FogEnd = 2100f; // the narrowest cockpit view; the widest dry haze of any circuit
     static float PxMin(int gfx) => gfx >= 3 ? 0.5f : gfx == 2 ? 0.8f : 1.3f;
-    static readonly string[] GroundNames = { "Ground", "EnvGroundFrame", "Terrain", "EnvRealLand", "Verge", "Gravel", "Astroturf", "Pavement", "Road", "Lines", "Kerbs",
+    static readonly string[] GroundNames = { "Ground", "EnvGroundFrame", "Terrain", "EnvRealLand", "EnvRealLandLod", "Verge", "Gravel", "Astroturf", "Pavement", "Road", "Lines", "Kerbs",
                                              "Harbour", "EnvRealWater", "EnvRealRoads", "RetainingWalls", "Tunnel", "EnvBackdrop", "EnvFarTrees" };
 
     // ---------------------------------------------------------------- state (also read by PerfStats)
