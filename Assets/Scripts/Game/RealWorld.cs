@@ -75,6 +75,7 @@ public static class RealWorld
         public int house = 1;          // homes: 0 mostly shutters (persiane), 1 more roller blinds
         public float brickShare;       // share of houses in brick
         public float pitched = 0.55f;  // share of houses without roof data that get a pitched roof
+        public bool clean;             // a clean, freshly painted city (Monaco): offices pastel / white too, data colours muted
     }
     static Color C(float r, float g, float b) => new Color(r, g, b);
     static readonly Color[] Greys = { C(0.86f, 0.86f, 0.85f), C(0.78f, 0.80f, 0.82f), C(0.88f, 0.86f, 0.80f), C(0.70f, 0.74f, 0.78f), C(0.82f, 0.78f, 0.72f) };
@@ -85,8 +86,13 @@ public static class RealWorld
         switch (id)
         {
             case "monaco":
-                s.walls = e.walls ?? s.walls; s.house = 0; s.pitched = 0.25f;
-                s.tiles = new[] { C(0.64f, 0.38f, 0.27f), C(0.58f, 0.40f, 0.30f), C(0.70f, 0.48f, 0.36f) }; s.flat = C(0.72f, 0.68f, 0.62f); break;
+                // the Riviera's clean pastel stucco (reference photos of Monte Carlo / La Condamine): cream, butter yellow,
+                // peach, salmon pink, terracotta, pale rose, ochre and white, with white trim; no two neighbours alike
+                s.walls = new[] { C(0.97f, 0.93f, 0.82f), C(0.98f, 0.87f, 0.62f), C(0.98f, 0.80f, 0.66f), C(0.95f, 0.70f, 0.60f),
+                                  C(0.90f, 0.58f, 0.42f), C(0.97f, 0.83f, 0.80f), C(0.95f, 0.77f, 0.50f), C(0.98f, 0.97f, 0.94f),
+                                  C(0.93f, 0.88f, 0.70f), C(0.99f, 0.90f, 0.78f) };
+                s.house = 0; s.pitched = 0.25f; s.clean = true;
+                s.tiles = new[] { C(0.70f, 0.38f, 0.26f), C(0.64f, 0.40f, 0.30f), C(0.76f, 0.48f, 0.34f) }; s.flat = C(0.82f, 0.79f, 0.74f); break;
             case "zandvoort":
                 s.walls = new[] { C(0.95f, 0.95f, 0.93f), C(0.90f, 0.88f, 0.84f), C(0.82f, 0.80f, 0.76f), C(0.92f, 0.90f, 0.86f) };
                 s.house = 1; s.brickShare = 0.75f; s.pitched = 0.8f;
@@ -987,7 +993,7 @@ public static class RealWorld
         Color c;
         int pick = (int)(h * 9973f);
         if (pal == 1) c = sty.brick[pick % sty.brick.Length];
-        else if (pal == 2) c = Greys[pick % Greys.Length];
+        else if (pal == 2) c = sty.clean && (pick % 3) != 0 ? Color.Lerp(sty.walls[(pick / 3) % sty.walls.Length], Color.white, 0.35f) : Greys[pick % Greys.Length];
         else if (pal == 3) c = C(0.97f, 0.94f, 0.88f);
         else c = sty.walls[pick % sty.walls.Length];
         uint rgba = D.bRgba[b];
@@ -996,7 +1002,7 @@ public static class RealWorld
             var oc = new Color((rgba & 255) / 255f, ((rgba >> 8) & 255) / 255f, ((rgba >> 16) & 255) / 255f);
             float lum = 0.3f * oc.r + 0.59f * oc.g + 0.11f * oc.b;
             if (lum < 0.3f) oc = Color.Lerp(oc, Color.white, (0.3f - lum) / 0.7f);
-            c = Color.Lerp(oc, c, 0.35f);
+            c = Color.Lerp(oc, c, sty.clean ? 0.75f : 0.35f); // (clean city: the palette leads; the data's colours ran drab)
         }
         float k = 0.93f + 0.1f * Hash(b, 77);
         return new Color(c.r * k, c.g * k, c.b * k, 1f);
