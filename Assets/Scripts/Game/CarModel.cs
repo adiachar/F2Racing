@@ -287,11 +287,11 @@ public partial class CarModel : MonoBehaviour
     // stripe set (so a swapped-in player LOD looks the same), and the Low graphics level (no wheel faces, no sparks/smoke)
     public string Res { get; private set; }
     public static bool LowDetail;
-    // Thin single-skin parts drawn from both sides: Medium / High draw ONE set of their triangles with Cull Off
-    // (CarPaint turns the normal and the AO round on the back face, VFACE) instead of a mirrored twin of every
-    // triangle (Twin): the player's lite car 71k -> ~39k triangles, a rival ~40 % fewer, the same picture. Low keeps
-    // the twins (its per-vertex SubShader cannot light a back face apart from its front).
-    static bool FaceTwins => LowDetail;
+    // Thin single-skin parts drawn from both sides: ONE set of their triangles with Cull Off (CarPaint turns the
+    // normal and the AO round on the back face, VFACE; the Low SubShader draws it as the side in shade) instead of a
+    // mirrored twin of every triangle (Twin): the player's lite car 71k -> ~39k triangles, a rival ~40 % fewer, the
+    // same picture. Twins only for parts whose material is not CarPaint (the rear light's glow, the standard fallback).
+    static bool FaceTwins => false;
     static readonly int CullId = Shader.PropertyToID("_Cull");
     Livery lastLivery; bool hasLivery, hasStripe, facesOff; Color stripeCol;
     public void CopyLook(CarModel from)

@@ -547,8 +547,7 @@ Shader "F2/CarPaint"
         Pass
         {
             Tags { "LightMode"="ForwardBase" }
-            // (Low builds the mirrored twins again, CarModel.FaceTwins, so its materials keep Cull Back; Cull [_Cull]
-            // only matters if the level drops to Low mid-race: the backs of thin parts then show, lit as their fronts)
+            // thin parts from both sides, as the full pass (one set of triangles; the back face drawn as the side in shade)
             Cull [_Cull]
             CGPROGRAM
             #pragma vertex vert
@@ -631,9 +630,13 @@ Shader "F2/CarPaint"
                 return o;
             }
 
-            fixed4 frag (v2f i) : SV_Target
+            fixed4 frag (v2f i, float facing : VFACE) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
+                // the back of a thin part (Cull Off): the light here was worked out per vertex for the front, so the
+                // back is drawn as the side in shade (undersides of wings and floor, the inside of the tub): its own
+                // AO (vertex B), sky light only, a dimmer coat; bf is 0 on every front face
+                float bf = facing > 0.0 ? 0.0 : 1.0;
                 #if defined(_MERGED)
                 half3 base = MP(_Color).rgb;
                 #else
@@ -645,9 +648,10 @@ Shader "F2/CarPaint"
                     base = lerp(lerp(base, _Color2.rgb, lw.x), _Color3.rgb, lw.y); // (float weights: never cast a mask to half)
                 }
                 float3 emis = 0; // (built from part masks: float)
-                half ao = lerp(1.0, i.col.r, _AO);
+                float aoCh = lerp(i.col.r, i.col.b, bf);
+                half ao = lerp(1.0, (half)aoCh, _AO);
                 #if defined(_MERGED)
-                    float id = MId(i.col.a); base = i.mbase; ao = i.col.r;
+                    float id = MId(i.col.a); base = i.mbase; ao = (half)aoCh;
                     base = lerp(base, MLivery(i.op, i.ny, MP(_LivC).a - 1.0, MP(_Color).rgb, MP(_LivB).rgb, MP(_LivC).rgb), MIs(id, 0) * step(0.5, MP(_LivC).a));
                     float front = step(id, 4.5) + MIs(id, 6), hub = step(5.5, id) * step(id, 7.5);
                     float dust = lerp(MP(_Axle).y, MP(_Axle).x, front) * hub, disc = i.col.g * hub;
@@ -669,7 +673,8 @@ Shader "F2/CarPaint"
                 float mirP = _Mirror;
                 #endif
                 base = lerp(base, half3(0.05, 0.052, 0.056), mirP * step(0.45, abs(i.op.x))); // mirror glass
-                half3 c3 = (half3)PaintRoll((float3)(base * i.diff * ao), 0.0) + (KeepHue(i.add, base, i.envM.w) + i.spec * _LightColor0.rgb + i.envM.rgb * base) * (0.3 + 0.7 * ao) + emis;
+                half shadeK = (half)(1.0 - 0.5 * bf), coatK = (half)(1.0 - 0.6 * bf), specK = (half)(1.0 - bf);
+                half3 c3 = (half3)PaintRoll((float3)(base * i.diff * ao * shadeK), 0.0) + (KeepHue(i.add * coatK, base, i.envM.w) + i.spec * specK * _LightColor0.rgb + i.envM.rgb * base * coatK) * (0.3 + 0.7 * ao) + emis;
                 #if defined(F2_GHOST)
                 { float ghost = GHOST_G; F2GhostClip(i.pos.xy, ghost); c3 = (half3)F2GhostTint((float3)c3, ghost, sqrt((float)i.envM.w)); } // (as the full pass; graze = sqrt((1 - N.V)^4))
                 #endif
