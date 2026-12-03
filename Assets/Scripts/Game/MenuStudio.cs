@@ -55,7 +55,7 @@ public sealed class MenuStudio
     const int DefaultPose = 5;
     int pose = DefaultPose; float bodyYaw;
     BodyClear clear; bool clipDbg, clipShapeLogged, useClear = true; float clipLogT;
-    float hangDrop = 0.97f, hangOut = 0.09f, hangFwd = 0.12f, chestLean = 2f, shFwd = 0.035f, shDrop = 0.006f; // (chest: deg forward over the upright stance) // pose 4: the palm (arm length x hangDrop) below the shoulder, out / forward (m)
+    float hangDrop = 0.97f, hangOut = 0.09f, hangFwd = 0.15f, chestLean = 2f, shFwd = 0.06f, shDrop = 0.006f; // (chest: deg forward over the upright stance) // pose 4: the palm (arm length x hangDrop) below the shoulder, out / forward (m)
 
     public bool Alive => root != null;
 
@@ -166,8 +166,8 @@ public sealed class MenuStudio
         rig.tr.localRotation = Quaternion.Euler(0f, 180f + bodyYaw, 0f);
         clear = rigSmr != null && rigSmr.sharedMesh != null && rigSmr.sharedMesh.isReadable ? new BodyClear(rig, rigSmr.sharedMesh) : null;
         clipDbg = DebugShots.GetInt(q, "clipdbg", 0) == 1; clipLogT = 0f; useClear = DebugShots.GetInt(q, "clear", 1) == 1;
-        hangDrop = DebugShots.GetF(q, "hdrop", 0.97f); hangOut = DebugShots.GetF(q, "hout", 0.09f); hangFwd = DebugShots.GetF(q, "hfwd", 0.12f);
-        chestLean = DebugShots.GetF(q, "chest", 2f); shFwd = DebugShots.GetF(q, "shf", 0.035f); shDrop = DebugShots.GetF(q, "shd", 0.006f);
+        hangDrop = DebugShots.GetF(q, "hdrop", 0.97f); hangOut = DebugShots.GetF(q, "hout", 0.09f); hangFwd = DebugShots.GetF(q, "hfwd", 0.15f);
+        chestLean = DebugShots.GetF(q, "chest", 2f); shFwd = DebugShots.GetF(q, "shf", 0.06f); shDrop = DebugShots.GetF(q, "shd", 0.006f);
         zoom = Mathf.Clamp(DebugShots.GetF(q, "zoom", 1f), 1f, 6f); zoomY = DebugShots.GetF(q, "zoomy", 0.8f);
         rigBlock = new MaterialPropertyBlock();
         Dress(liv);
