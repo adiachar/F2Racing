@@ -174,7 +174,7 @@ public static class RealWorld
     public static void Load(Track t)
     {
         Active = Ready = HasBuildings = HasVegetation = HasWaterAreas = HasTerrain = false;
-        D = null; trk = t; FreeGrids(); Vertices = BuildingCount = TreeCount = 0; LoadMs = 0; CardCrowns.Clear(); keepG = null;
+        D = null; trk = t; FreeGrids(); Vertices = BuildingCount = TreeCount = 0; LoadMs = 0; CardCrowns.Clear(); keepG = null; gDune = null; DuneStat = "";
         ModelLib.Reset(); // (real tree / shrub / lamp models are queued per build)
         if (t == null || t.def == null || t.N < 8) return;
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -580,16 +580,19 @@ public static class RealWorld
         }
         if (sty.dunes && !street) DunePass();
     }
-    // dunes on the open land (grass, sand, scrub, wetland, the woods on them); the weight is blurred (~50 m) so they fade
-    // out smoothly at a town, a car park or the water instead of standing there as a cliff
+    // dunes on the open land (grass, sand, scrub, wetland, the woods on them). The land-use mask is blurred (~50 m) so
+    // they fade out smoothly at a town, a car park or the water instead of standing there as a cliff; the rise from the
+    // circuit's own ground is not blurred: the dune banks begin right behind the run-off (as at the real circuit, where
+    // the fences stand at the foot of the dunes), and near the track they are banks above it, not hollows below it
+    static float[] gDune; // (the weight, for the marram and sand in the land map)
     static void DunePass()
     {
         int n = gnx * gnz; var w = new float[n]; var t = new float[n];
         for (int j = 0; j < gnz; j++)
             for (int i = 0; i < gnx; i++)
             {
-                float x = rx0 + i * B, z = rz0 + j * B; int kd = KindAt(x, z, out _);
-                w[j * gnx + i] = kd == 0 || kd == 1 || kd == 6 || kd == 8 || kd == 10 ? Smooth((Dist(x, z) - c0 - 12f) / 110f) : 0f;
+                int kd = KindAt(rx0 + i * B, rz0 + j * B, out _);
+                w[j * gnx + i] = kd == 0 || kd == 1 || kd == 6 || kd == 8 || kd == 10 ? 1f : 0f;
             }
         int r = Mathf.Max(2, Mathf.RoundToInt(25f / B));
         for (int pass = 0; pass < 2; pass++)
@@ -615,14 +618,24 @@ public static class RealWorld
                 }
             }
         }
+        float lo = 0f, hi = 0f; int cnt = 0;
         for (int j = 0; j < gnz; j++)
             for (int i = 0; i < gnx; i++)
             {
-                int k = j * gnx + i; if (w[k] < 0.01f || gW[k] <= 0f) continue;
-                float x = rx0 + i * B, z = rz0 + j * B, e = Mathf.Min(Mathf.Min(x - rx0, rx1 - x), Mathf.Min(z - rz0, rz1 - z));
-                gGround[k] += Dune(x, z) * w[k] * gW[k] * Smooth(e / 250f);
+                int k = j * gnx + i;
+                float x = rx0 + i * B, z = rz0 + j * B, d = Dist(x, z);
+                float wk = w[k] * Smooth((d - c0 - 2f) / 40f) * gW[k];
+                w[k] = wk; if (wk < 0.01f) continue;
+                float e = Mathf.Min(Mathf.Min(x - rx0, rx1 - x), Mathf.Min(z - rz0, rz1 - z));
+                float h = Dune(x, z), near = 1f - Smooth((d - c0 - 90f) / 220f);
+                // (a smooth |h|: the hollows near the track turn into lower banks, with no crease where h crosses 0)
+                if (near > 0f) h = Mathf.Lerp(h, (Mathf.Sqrt(h * h + 9f) - 3f) * 0.85f + 1.2f, near);
+                float off = h * wk * Smooth(e / 250f);
+                gGround[k] += off; lo = Mathf.Min(lo, off); hi = Mathf.Max(hi, off); cnt++;
             }
+        gDune = w; DuneStat = cnt + " cells " + lo.ToString("F0") + ".." + hi.ToString("F0") + " m";
     }
+    public static string DuneStat = "";
 
     // lowest of the circuit's ground at the point and four points round it (HeightField.Lowest takes 17 samples)
     static float Lowest(HeightField hf, float x, float z, float r)
@@ -826,13 +839,13 @@ public static class RealWorld
         FreeGrids(); D = null; // (the flags HasBuildings ... stay for the rest of this load)
         LoadMs += (float)sw.Elapsed.TotalMilliseconds;
         Debug.Log("RealWorld " + t.def.id + ": " + BuildingCount + " buildings, " + TreeCount + " trees (bank cells " + bankStat[0] + ", planted " + bankStat[1] + ", cut near/blocked/kind/flag/free " + bankStat[2] + "/" + bankStat[3] + "/" + bankStat[4] + "/" + bankStat[5] + "/" + bankStat[6] + "), " + BandCount + " forest-edge cards, " + OutfieldCount + " hedge/copse plants, "
-                  + FarCount + " far tree-line strips, land tiles " + LandLodTris[0] + " -> far twins " + LandLodTris[1] + " tris, " + CarCount + " parked cars, " + svcRuns.Count + " service roads, " + svcProps.Count + " huts/vehicle groups, " + LampCount + " park lamps, " + BenchCount + " benches, undergrowth " + UBush + " bushes / " + UBramble + " brambles / " + UYoung + " young trees / " + UFern + " ferns / " + UClump + " clumps / " + UBand + " fence-band cards, " + Vertices + " vertices, " + LoadMs.ToString("F0") + " ms (" + Timing + ")");
+                  + FarCount + " far tree-line strips, " + (DuneStat.Length > 0 ? "dunes " + DuneStat + ", " : "") + "land tiles " + LandLodTris[0] + " -> far twins " + LandLodTris[1] + " tris, " + CarCount + " parked cars, " + svcRuns.Count + " service roads, " + svcProps.Count + " huts/vehicle groups, " + LampCount + " park lamps, " + BenchCount + " benches, undergrowth " + UBush + " bushes / " + UBramble + " brambles / " + UYoung + " young trees / " + UFern + " ferns / " + UClump + " clumps / " + UBand + " fence-band cards, " + Vertices + " vertices, " + LoadMs.ToString("F0") + " ms (" + Timing + ")");
     }
 
     static void FreeGrids()
     {
         Ready = false;
-        gGround = gTop = gW = gCan = gEff = gFd = gFloor = gPlant = null; crowns.Clear(); lid = null; lflag = null; waterL = null; cStep = null; cDist = null; tbk = null;
+        gGround = gTop = gW = gCan = gEff = gFd = gFloor = gPlant = gDune = null; crowns.Clear(); lid = null; lflag = null; waterL = null; cStep = null; cDist = null; tbk = null;
     }
 
     // ---------------------------------------------------------------- terrain
@@ -3040,7 +3053,7 @@ public static class RealWorld
                 // coastal dunes: marram grass (pale grey-green tussocks) with sand showing in the blowouts and on the crests
                 if (sty.dunes && (kind == 0 || kind == 6 || kind == 10) && (lflag[k] & 7) == 0)
                 {
-                    float dw = gW != null ? Bilinear(gW, x, z) : 1f;
+                    float dw = gDune != null ? Mathf.Min(1f, Bilinear(gDune, x, z) * 1.4f) : gW != null ? Bilinear(gW, x, z) : 1f;
                     if (dw > 0.01f)
                     {
                         float sandy = Smooth((n2 - 0.58f) / 0.18f) * 0.75f + Smooth((n1 - 0.7f) / 0.2f) * 0.25f;
