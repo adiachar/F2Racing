@@ -213,19 +213,35 @@ public static class UiKit
     // small tracked caps label in the glass look (HUD captions)
     public static void Eyebrow(Rect r, string s, Color c, float size = 9.5f, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, Caps(s), Bold, size, c, anchor);
 
+    // ---------- exact colours (the front end) ----------
+    // IMGUI's DrawTexture(..., Color, ...) puts its colour on the vertices as it is, so in the project's linear colour
+    // space the screen shows it lighter than written (ink #111 came out #4A, blue #2450FF pale); text is right. The
+    // front end (MenuUI.Draw, SettingsUI.Draw) turns Exact on while it draws, so its blocks land on the screen as the
+    // design's hex values; the race HUD and captions draw with it off and look exactly as before.
+    public static bool Exact;
+    static int linearSpace = -1;
+    // the colour for a DrawTexture call: c x GUI.color, converted for the colour space when Exact
+    public static Color TintOf(Color c)
+    {
+        Color k = c * GUI.color;
+        if (!Exact) return k;
+        if (linearSpace < 0) linearSpace = QualitySettings.activeColorSpace == ColorSpace.Linear ? 1 : 0;
+        return linearSpace == 1 ? k.linear : k;
+    }
+
     // ---------- shapes ----------
     public static void Rect(Rect r, Color c, float radius = 0f)
     {
         if (c.a <= 0.001f || r.width <= 0 || r.height <= 0) return;
         float rad = Mathf.Min(U(radius), Mathf.Min(r.width, r.height) * 0.5f);
-        GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, c * GUI.color, 0f, rad);
+        GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, TintOf(c), 0f, rad);
     }
 
     public static void Outline(Rect r, Color c, float radius = 0f, float width = 1f)
     {
         if (c.a <= 0.001f) return;
         float rad = Mathf.Min(U(radius), Mathf.Min(r.width, r.height) * 0.5f);
-        GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, c * GUI.color, Mathf.Max(1f, U(width)), rad);
+        GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, TintOf(c), Mathf.Max(1f, U(width)), rad);
     }
 
     // a filled circle (centre, radius in layout units)
@@ -387,7 +403,7 @@ public static class UiKit
             var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
             var tex = IconTex(icon); if (tex == null) return;
             float sz = Mathf.Min(r.width, r.height);
-            GUI.DrawTexture(new Rect(r.center.x - sz * 0.5f, r.center.y - sz * 0.5f, sz, sz), tex, ScaleMode.StretchToFill, true, 0f, c * GUI.color, 0f, 0f);
+            GUI.DrawTexture(new Rect(r.center.x - sz * 0.5f, r.center.y - sz * 0.5f, sz, sz), tex, ScaleMode.StretchToFill, true, 0f, TintOf(c), 0f, 0f);
             return;
         }
         float s = Mathf.Min(r.width, r.height), cx = r.center.x, cy = r.center.y, t = Mathf.Max(1.5f, s * 0.085f);
@@ -547,11 +563,14 @@ public static class UiKit
         if (c.a <= 0.001f || r.width <= 0 || r.height <= 0) return;
         var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
         SlantTex();
-        Color col = c * GUI.color;
+        Color col = TintOf(c);
         float s = Mathf.Min(SlantW(r.height, skew), r.width * ((left && right) ? 0.5f : 1f));
         float xa = left ? Mathf.Round(r.x + s) : r.x, xb = right ? Mathf.Round(r.xMax - s) : r.xMax;
+        // the body first, reaching 1 px under each end: IMGUI softens every quad's edges, so ends that only touched it
+        // showed a light seam whenever the page sat at a fractional pixel (slides, presses)
+        float ba = left ? xa - 1f : xa, bb = right ? xb + 1f : xb;
+        if (bb > ba) GUI.DrawTexture(new Rect(ba, r.y, bb - ba, r.height), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, col, 0f, 0f);
         if (left) GUI.DrawTexture(new Rect(r.x, r.y, xa - r.x, r.height), slantL, ScaleMode.StretchToFill, true, 0f, col, 0f, 0f);
-        if (xb > xa) GUI.DrawTexture(new Rect(xa, r.y, xb - xa, r.height), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, col, 0f, 0f);
         if (right) GUI.DrawTexture(new Rect(xb, r.y, r.xMax - xb, r.height), slantR, ScaleMode.StretchToFill, true, 0f, col, 0f, 0f);
     }
     // r grown (t > 0) or shrunk (t < 0) by t pixels square to every edge, keeping the slant
@@ -715,7 +734,7 @@ public static class UiKit
     // ---- a secondary action: a black parallelogram, the title in white italic capitals, an optional grey sub-line
     // ("PRACTICE / Free practice"). armed (tap again to confirm): red.
     public static float InkButtonWidth(string title, string sub, float size = 12f) =>
-        Mathf.Max(Width(Upper(title), HeavyItalic, size), sub != null ? Width(sub, Body, size * 0.78f) : 0f) + U(30) + SlantW(U(44)) * 2f;
+        Mathf.Max(Width(Upper(title), HeavyItalic, size), sub != null ? Width(sub, Body, size * 0.78f) : 0f) + U(22) + SlantW(U(44)) * 2f;
     public static bool InkButton(Rect r, string title, string sub, float size = 12f, bool enabled = true, bool armed = false)
     {
         bool clicked = Press(r, enabled, out float p);
@@ -839,13 +858,14 @@ public static class UiKit
         if (frac > 0.001f) Rect(new Rect(r.x, r.y, Mathf.Max(r.height, r.width * Mathf.Clamp01(frac)), r.height), fill);
     }
 
-    // ---- a table row: a quiet divider under it; the player's row tinted red with a slanted red mark at its left edge
+    // ---- a table row: a quiet divider under it; the player's row tinted red with a slanted red mark just left of it
     public static void PaperRow(Rect r, bool player)
     {
         if (player)
         {
             Rect(r, PlayerTint);
-            Slant(new Rect(r.x, r.y, Mathf.Max(4f, Mathf.Round(U(5f))) + SlantW(r.height), r.height), Team);
+            float mw = Mathf.Max(3f, Mathf.Round(U(4f))) + SlantW(r.height);
+            Slant(new Rect(r.x - mw - U(2), r.y, mw, r.height), Team);
         }
         Hair(r.x, r.xMax, r.yMax - HairPx, PaperTrack);
     }

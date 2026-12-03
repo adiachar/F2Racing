@@ -171,10 +171,10 @@ public sealed partial class MenuUI
             if (pv == null && Event.current.type == EventType.Repaint && GUIUtility.hotControl == 0 && UiKit.Opened(KeyHome) > 0.6f) pv = Preview(homeMap, drawLoaded, drawLoadedFor);
             if (pv != null && pv.thumb != null && Event.current.type == EventType.Repaint)
             {
-                var area = new Rect(card.xMax - U(12) - pw * 0.44f, y - U(2), pw * 0.44f, card.yMax - U(10) - (y - U(2)));
+                var area = new Rect(card.xMax - U(12) - pw * 0.46f, y - U(10), pw * 0.46f, card.yMax - U(10) - (y - U(10)));
                 var dr = FitAspect(area, pv.thumb.width / (float)pv.thumb.height);
                 dr.x = area.xMax - dr.width;
-                GUI.DrawTexture(dr, pv.thumb, ScaleMode.StretchToFill, true, 0f, UiKit.Yellow * GUI.color, 0f, 0f);
+                GUI.DrawTexture(dr, pv.thumb, ScaleMode.StretchToFill, true, 0f, UiKit.TintOf(UiKit.Yellow), 0f, 0f);
             }
         }
         return hit;
