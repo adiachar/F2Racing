@@ -132,6 +132,8 @@ def flag_name(name):
 
 
 DRIVER = 'ADI'
+# stickers printed in one ink straight on the cloth: their white takes the suit's trim colour per team (see build())
+INK = {'kora', 'arven', 'chev', 'meridian', 'vantix', 'krone', 'pyr', 'name', 'num', 'flagname'}
 
 
 def stickers():
@@ -365,6 +367,7 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
     if verbose: print('  decals: %d patches, %.2f mm per texel' % (len(sel), 1000.0 / lo))
     out = {k: [] for k in lods}
     suit_rgb = A.rgb.copy(); nrm = A.nrm
+    suit_tint = A.tint.copy(); suit_acc = A.acc.copy()   # (the team colour masks under the patch: driver_new.team_masks)
     cutter = SuitCut(suit_raw[0], suit_parts[0]) if 0 in lods and not os.environ.get('F2_DECAL_NOCUT') else None
     if cutter is not None:   # (all the cuts first: a later box overlapping an earlier patch cuts it too, no T-junction)
         for i, s in enumerate(sel): cutter.cut(i, s['c'], s['ax'], s['e1'], s['e2'], s['w'], s['h'], s['box'], s['depth'], s['cut'])
@@ -426,6 +429,7 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
                     for j in range(1, len(poly) - 1): tris.append([poly[0], poly[j], poly[j + 1]])
             if len(tris): clipped[k] = np.array(tris)   # (F,3,attr)
         base = np.zeros((rh, rw, 3), np.float32); cav = np.ones((rh, rw), np.float32); got = np.zeros((rh, rw), bool)
+        btn = np.zeros((rh, rw), np.float32); bac = np.zeros((rh, rw), np.float32)
         nxy = np.full((rh, rw, 2), 0.5, np.float32)
         # the suit's folds carry on through the patch: its detail normals turned from the suit's uv frame into the
         # patch's, per triangle (the rotation / mirror part of the map between the two layouts: the suit's left and
@@ -453,6 +457,8 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
             sx = (sub[..., 0] * A.w - 0.5).astype(np.float32); sy = (sub[..., 1] * A.h - 0.5).astype(np.float32)
             col = cv2.remap(suit_rgb, sx, sy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
             base[cm] = col[cm]; got |= cm; qn[cm] = qs[cm]
+            for src_, dst_ in ((suit_tint, btn), (suit_acc, bac)):
+                cb = cv2.remap(src_, sx, sy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); dst_[cm] = cb[cm]
             if nrm is not None:
                 cb = cv2.remap(nrm[..., 2].astype(np.float32), sx, sy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); cav[cm] = cb[cm]
                 for ch in (0, 1):
@@ -461,6 +467,7 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
             idx = cv2.distanceTransformWithLabels((~got).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)[1]
             ys, xs = np.nonzero(got); lut = np.zeros(idx.max() + 1, int); lut[idx[got]] = np.arange(len(ys))
             j = lut[idx]; base = base[ys[j], xs[j]]; cav = cav[ys[j], xs[j]]; nxy = nxy[ys[j], xs[j]]; qn = qn[ys[j], xs[j]]
+            btn = btn[ys[j], xs[j]]; bac = bac[ys[j], xs[j]]
         # the sticker at its place in the patch (u, v in [0, 1]), high quality resample
         im = S[s['name']]
         tx0 = (0 - u0) / (u1 - u0) * rw; tx1 = (1 - u0) / (u1 - u0) * rw
@@ -479,7 +486,14 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
         base = b8.astype(np.float32) / 255.0
         col = base * (1 - a) + lay[..., :3] * a
         A.rgb[ry:ry + rh, rx:rx + rw] = col; A.cov[ry:ry + rh, rx:rx + rw] = 1
-        A.tint[ry:ry + rh, rx:rx + rw] = 0.0; A.acc[ry:ry + rh, rx:rx + rw] = 0.0
+        # team colours: the cloth round the logo keeps the suit's masks; the logos' white ink takes the trim colour (the
+        # accent: white on a red suit, black on a white one, silver on a black one), their other colours stay their own
+        lr = lay[..., :3]; lmx = lr.max(-1); lmn = lr.min(-1)
+        ink = np.clip((0.25 - (lmx - lmn) / (lmx + 1e-3)) / 0.19, 0, 1) * np.clip((lmn - 0.75) / 0.15, 0, 1)
+        ink *= float(s['name'] in INK)   # (only the plain white words and marks: a badge keeps its own white on its own colour)
+        a0 = a[..., 0]; tn = btn * (1 - a0) + a0 * ink
+        A.tint[ry:ry + rh, rx:rx + rw] = tn
+        A.acc[ry:ry + rh, rx:rx + rw] = (btn * bac * (1 - a0) + a0 * ink) / np.maximum(tn, 1e-3) * (tn > 1e-3)
         if nrm is not None:
             n2 = nxy * 2 - 1   # n' = Q^T n per texel (Q row-major in qn)
             v2 = np.stack([qn[..., 0] * n2[..., 0] + qn[..., 2] * n2[..., 1], qn[..., 1] * n2[..., 0] + qn[..., 3] * n2[..., 1]], -1)

@@ -1,7 +1,7 @@
 // Story.cs — the career's story: short full-screen cards between rounds (SeasonUI.DrawCard draws them, Paper style).
 //  The promise: Teo Varga, your late mentor, lost the world title twenty years ago when Viktor Raske put him in the wall.
 //  He went home, built a kart track and taught you. Last winter, from a hospital bed: "Bring it home, kid." You promised.
-//  Viktor Raske: seven-time champion, Argent, cold and precise, going for an eighth. His son Nico races the junior
+//  Viktor Raske: seven-time champion, Mercator (Livery.Teams[0]), cold and precise, going for an eighth. His son Nico races the junior
 //  tiers. Mia Varga (10), Teo's granddaughter, sends you messages. Lena Brandt is your team principal.
 //  Beats: the prologue and the contract, a chapter card + one voice + the weekend's goals before every round, the result
 //  with the goals ticked + a reaction after it, and the season's end (promoted / the rivalry continues / "Promise kept").
@@ -39,7 +39,7 @@ public static class Story
     {
         bool v = Season.Viktor;
         return new StoryCard { kind = StoryCard.Quote, who = v ? StoryCard.Viktor : StoryCard.Nico, title = Q(title), body = body, scene = StoryCard.SRival,
-                               kicker = kicker ?? (v ? "Viktor Raske  ·  seven-time champion" : "Nico Raske  ·  Argent junior") };
+                               kicker = kicker ?? (v ? "Viktor Raske  ·  seven-time champion" : "Nico Raske  ·  " + Livery.Teams[0].name + " junior") };
     }
     static StoryCard Memory(string kicker, string title, string body) => new StoryCard { kind = StoryCard.Memory, who = StoryCard.Teo, kicker = kicker, title = title, body = body, scene = StoryCard.SMemory };
     static StoryCard S(StoryCard c, int scene) { c.scene = scene; return c; } // a card with another scene than its kind's
@@ -81,7 +81,7 @@ public static class Story
         var last = Season.LastSeason;
         string title = last != null && last.promoted ? (Season.Viktor ? "The Premier class." : tier + " tier.")
                      : last != null && last.champion && Season.Viktor ? "Number one on the nose." : "Back to work.";
-        string body = Season.Viktor && last != null && last.promoted ? "The world title. " + TeamName + " against Argent. Viktor Raske against you."
+        string body = Season.Viktor && last != null && last.promoted ? "The world title. " + TeamName + " against " + Livery.Teams[0].name + ". Viktor Raske against you."
                     : "New season, new target: beat " + RivalTeam + " in the teams' table.";
         return C("Season " + d.seasonNo + "  ·  " + tier + " tier", title, body);
     }

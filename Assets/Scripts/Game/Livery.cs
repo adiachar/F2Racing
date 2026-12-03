@@ -25,30 +25,33 @@ public struct Livery
     };
     public static int PlayerIndex { get => Mathf.Clamp(PlayerPrefs.GetInt("livery", 0), 0, Player.Length - 1); set => PlayerPrefs.SetInt("livery", value); }
 
-    // rival teams, in the order the teams first appear in the grid (AiDriver.DriverProfile.Grid, Season.Teams):
-    // Argent, Midnight Comet, Vermilion, Solstice, Blue Works, Emerald, Glacier, Quadrant, Meridian, Comet Academy, Harbour
+    // rival teams, in the order the teams first appear in the grid (AiDriver.DriverProfile.Grid, Season.Teams). Adi: names
+    // "like F1 but slightly different but understandable" and the colours of the real 2026 teams (invented names, no
+    // logos; the hint in brackets): Mercator (silver arrows), Red Bison (bull), Ferrara (Maranello), McLaurel, Willard,
+    // Ashton Marlin, Alpinist, Audax (four rings), Haze, Racing Bisons (the junior team), Cadence (the new US team)
     public static readonly Livery[] Teams =
     {
-        new Livery("Argent",         C(0.035f, 0.04f, 0.05f), C(0.62f, 0.65f, 0.68f), C(0.00f, 0.68f, 0.62f), 1), // carbon black, silver nose and cover, teal line
-        new Livery("Midnight Comet", C(0.02f, 0.04f, 0.17f),  C(0.78f, 0.04f, 0.09f), C(1.00f, 0.78f, 0.04f), 1), // dark navy, red cover and nose, yellow line
-        new Livery("Vermilion",      C(0.66f, 0.02f, 0.04f),  C(0.94f, 0.94f, 0.95f), C(0.03f, 0.03f, 0.04f), 0), // deep scarlet, white cover and pods, black line
-        new Livery("Solstice",       C(1.00f, 0.36f, 0.00f),  C(0.02f, 0.04f, 0.12f), C(0.05f, 0.30f, 0.90f), 2), // papaya, navy-black pods, blue line
-        new Livery("Blue Works",     C(0.02f, 0.10f, 0.50f),  C(0.94f, 0.94f, 0.95f), C(0.82f, 0.03f, 0.08f), 3), // royal blue, white centre stripe, red edges
-        new Livery("Emerald",        C(0.00f, 0.24f, 0.14f),  C(0.55f, 0.92f, 0.02f), C(0.02f, 0.02f, 0.03f), 0), // racing green, lime cover and pods
-        new Livery("Glacier",        C(0.03f, 0.50f, 0.98f),  C(0.95f, 0.08f, 0.50f), C(0.97f, 0.97f, 0.98f), 2), // bright blue, hot pink pods
-        new Livery("Quadrant",       C(0.03f, 0.03f, 0.035f), C(0.80f, 0.56f, 0.08f), C(1.00f, 0.80f, 0.30f), 0), // black and gold
-        new Livery("Meridian",       C(0.90f, 0.92f, 0.95f),  C(0.02f, 0.08f, 0.42f), C(0.80f, 0.03f, 0.08f), 1), // white, deep blue cover and nose
-        new Livery("Comet Academy",  C(0.00f, 0.46f, 0.48f),  C(0.03f, 0.04f, 0.05f), C(0.72f, 0.75f, 0.78f), 0), // teal, black cover and pods, silver line
-        new Livery("Harbour",        C(0.26f, 0.04f, 0.42f),  C(0.98f, 0.88f, 0.02f), C(0.03f, 0.03f, 0.04f), 2), // violet, yellow pods, black line
+        new Livery("Mercator",       C(0.035f, 0.04f, 0.05f), C(0.66f, 0.69f, 0.72f), C(0.00f, 0.72f, 0.64f), 1), // black, silver nose and cover, teal line
+        new Livery("Red Bison",      C(0.03f, 0.05f, 0.20f),  C(0.82f, 0.05f, 0.11f), C(1.00f, 0.80f, 0.05f), 1), // matte navy, red cover and nose, yellow line
+        new Livery("Ferrara",        C(0.72f, 0.02f, 0.03f),  C(0.95f, 0.95f, 0.96f), C(0.03f, 0.03f, 0.04f), 0), // racing red, white cover and pods, black line
+        new Livery("McLaurel",       C(1.00f, 0.42f, 0.00f),  C(0.10f, 0.10f, 0.11f), C(0.94f, 0.94f, 0.95f), 2), // papaya, anthracite pods, white line
+        new Livery("Willard",        C(0.03f, 0.16f, 0.62f),  C(0.95f, 0.95f, 0.96f), C(0.20f, 0.62f, 1.00f), 3), // deep blue, white centre stripe, light blue edges
+        new Livery("Ashton Marlin",  C(0.00f, 0.27f, 0.17f),  C(0.72f, 0.95f, 0.08f), C(0.02f, 0.02f, 0.03f), 0), // racing green, lime cover and pods
+        new Livery("Alpinist",       C(0.02f, 0.32f, 0.92f),  C(1.00f, 0.32f, 0.65f), C(0.97f, 0.97f, 0.98f), 2), // French blue, pink pods
+        new Livery("Audax",          C(0.58f, 0.60f, 0.63f),  C(0.03f, 0.03f, 0.035f), C(0.92f, 0.06f, 0.12f), 2), // titanium silver, carbon black pods, lava red line
+        new Livery("Haze",           C(0.93f, 0.93f, 0.95f),  C(0.03f, 0.03f, 0.04f), C(0.86f, 0.04f, 0.09f), 1), // white, black cover and nose, red line
+        new Livery("Racing Bisons",  C(0.94f, 0.94f, 0.96f),  C(0.08f, 0.22f, 0.78f), C(0.88f, 0.05f, 0.11f), 2), // white, blue pods, red line
+        new Livery("Cadence",        C(0.03f, 0.03f, 0.035f), C(0.95f, 0.95f, 0.96f), C(0.70f, 0.72f, 0.75f), 3), // black, white centre stripe, silver edges
+    };
+    // the team's colour in the UI (mini-map, standings, the timing tower), as TV graphics show the real teams
+    static readonly Color[] TeamUi =
+    {
+        C(0.00f, 0.84f, 0.71f), C(0.28f, 0.51f, 0.84f), C(0.93f, 0.07f, 0.19f), C(0.96f, 0.46f, 0.00f), C(0.09f, 0.41f, 0.86f),
+        C(0.13f, 0.60f, 0.44f), C(1.00f, 0.45f, 0.72f), C(0.66f, 0.10f, 0.12f), C(0.56f, 0.57f, 0.59f), C(0.42f, 0.60f, 1.00f),
+        C(0.16f, 0.16f, 0.18f), // (no white: the menu pages are white)
     };
 
-    // the team's main colour as shown in the UI (mini-map, results): the livery's primary, but for the white team its secondary
-    public static Color TeamColour(int teamIndex)
-    {
-        var l = Teams[Mathf.Clamp(teamIndex, 0, Teams.Length - 1)];
-        float mx = Mathf.Max(l.primary.r, Mathf.Max(l.primary.g, l.primary.b)), mn = Mathf.Min(l.primary.r, Mathf.Min(l.primary.g, l.primary.b));
-        return mx > 0.5f && (mx - mn) < 0.15f * mx ? l.secondary : l.primary;
-    }
+    public static Color TeamColour(int teamIndex) => TeamUi[Mathf.Clamp(teamIndex, 0, TeamUi.Length - 1)];
 
     // livery for a rival: teamIndex = position of the team in the grid's list of teams. `primary` (the grid's team colour)
     // is only used for a team beyond the table: a deepened, more saturated version of it with a black secondary.
