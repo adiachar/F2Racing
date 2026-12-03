@@ -1,17 +1,17 @@
 // MenuProgress.cs — the driver's progress on the results page (MenuUI.DrawResults, right of the timing table, past a
-// quiet rule), in the "Paper" look (UiKit.cs), from MenuProfile.Last (MenuDriver.cs; rules in Progression.cs):
-//  * EXPERIENCE: "+410 XP" (ExtraBold ink), the level line (ink on its track) filling from the old XP to the new
-//    (0.6 s after the page opens, 1.4 s), a "LEVEL UP" tag popping in when it passes a level, the biggest three XP
-//    sources under it
-//  * DRIVER RATING (a race against rivals; DriverRating.cs): the grade letter, old -> new points, the change as a tag,
-//    "Grade up" / "Grade down" in the kicker line
-//  * SAFETY RATING: the grade letter (green S A B, ink C, amber D E), old -> new score, the change as a tag (white on
-//    green up, white on amber down, ink when unchanged), up to three reasons with their values (green good, amber bad)
+// quiet rule), in the "Livery pop" look (UiKit.cs, Option B; XP / level blue, driver rating purple, safety rating by
+// grade), from MenuProfile.Last (MenuDriver.cs; rules in Progression.cs):
+//  * EXPERIENCE: "+410 XP" (heavy italic), the blue level line filling from the old XP to the new (0.6 s after the
+//    page opens, 1.4 s), a blue "LEVEL UP" tag popping in when it passes a level, the biggest three XP sources under it
+//  * DRIVER RATING (a race against rivals; DriverRating.cs): the grade letter on a purple block, old -> new points, the
+//    change as a tag (green up, orange down), "Grade up" / "Grade down" in the kicker line
+//  * SAFETY RATING: the grade letter on its grade's block (green S A B, yellow C, orange D E), old -> new score, the
+//    change as a tag (green up, orange down, ink when unchanged), up to three reasons (green good, orange bad)
 // Every string is built once when the race is recorded; the line and the level shown are the only things animated.
-// The progress REVEAL (after the post-race sequence, PostRace.cs: OpenResults(true)): a full-screen Paper page before the
-// results table. Left: the giant position, WINNER / PODIUM / IN THE POINTS, the championship points counting up (in a
-// season). Middle: +XP counting up, the level line filling (a red flash, a burst and a LEVEL UP stamp when it passes a
-// level, the level names switching), the XP sources one by one. Right, top: the DRIVER RATING (a race against rivals):
+// The progress REVEAL (after the post-race sequence, PostRace.cs: OpenResults(true)): a full-screen white page before the
+// results table. Left: the giant position with the red bar, WINNER (yellow) / PODIUM (red) / IN THE POINTS (blue) as a
+// slanted tag, the championship points counting up (in a season). Middle: +XP counting up, the blue level line filling
+// (a flash, a burst and a LEVEL UP stamp when it passes a level, the level names switching), the XP sources one by one. Right, top: the DRIVER RATING (a race against rivals):
 // the points counting from the old to the new value, the line to the next grade filling, and when it crosses a grade
 // the letter flips with a pop, a red burst and a GRADE UP stamp (GRADE DOWN + a shake when it drops), then the
 // "Beat 7 of 10 · field C" line. Right, below: the safety grade (it flips with a pop, a GRADE UP / GRADE DOWN stamp, a
@@ -40,18 +40,18 @@ public sealed partial class MenuUI
         bool up = lvl > o.levelBefore;
         if (up && !ReferenceEquals(lvlUpFor, o)) { lvlUpFor = o; lvlUpAt = Time.unscaledTime; }
         UiKit.Kicker(new Rect(x, y, w, U(14)), "Experience", 8.5f);
-        UiKit.Text(new Rect(x, y, w, U(14)), Progression.LevelNames[lvl], UiKit.Heavy, 10f, up ? UiKit.Ink : UiKit.InkSub, TextAnchor.MiddleRight);
+        UiKit.Text(new Rect(x, y, w, U(14)), Progression.LevelNames[lvl], UiKit.Heavy, 10f, UiKit.Blue, TextAnchor.MiddleRight);
         y += U(15);
-        UiKit.Text(new Rect(x, y, w, U(26)), o.xpGainStr, UiKit.Heavy, 20f, UiKit.Ink);
+        UiKit.Text(new Rect(x, y, w, U(26)), o.xpGainStr, UiKit.HeavyItalic, 20f, UiKit.Ink);
         if (up)
         {
             float p = Mathf.Clamp01((Time.unscaledTime - lvlUpAt) / 0.4f), tw = UiKit.StampWidth("LEVEL UP", 8.5f);
-            var tag = UiKit.Scale(new Rect(x + w - tw, y + U(4), tw, U(17)), 1f + 0.3f * (1f - UiKit.EaseOut(p)));
-            UiKit.Stamp(tag, "LEVEL UP", UiKit.Ink, Color.white, 8.5f);
+            var tag = UiKit.Scale(new Rect(x + w - tw, y + U(4), tw, U(18)), 1f + 0.3f * (1f - UiKit.EaseOut(p)));
+            UiKit.Stamp(tag, "LEVEL UP", UiKit.Blue, Color.white, 8.5f);
         }
         else if (k >= 1f) UiKit.Text(new Rect(x, y, w, U(26)), o.xpAfterStr, UiKit.Body, 9f, UiKit.InkMuted, TextAnchor.MiddleRight);
         y += U(27);
-        UiKit.Meter(new Rect(x, y, w, Mathf.Max(2f, Mathf.Round(U(3f)))), frac);
+        UiKit.Meter(new Rect(x, y, w, Mathf.Round(U(4f))), frac, UiKit.Blue);
         y += U(8);
         if (!string.IsNullOrEmpty(o.xpDetail)) UiKit.Text(new Rect(x, y, w, U(14)), o.xpDetail, UiKit.Body, UiKit.Fit(o.xpDetail, UiKit.Body, 9f, w, 6.5f), UiKit.InkSub);
         y += U(17);
@@ -65,15 +65,15 @@ public sealed partial class MenuUI
             if (o.drGradeAfter != o.drGradeBefore)
             {
                 bool better = o.drGradeAfter > o.drGradeBefore;
-                UiKit.Text(new Rect(x, y, w, U(14)), better ? "Grade up" : "Grade down", UiKit.Heavy, 9f, better ? UiKit.Red : UiKit.BadInk, TextAnchor.MiddleRight);
+                UiKit.Text(new Rect(x, y, w, U(14)), better ? "Grade up" : "Grade down", UiKit.Heavy, 9f, better ? UiKit.Purple : UiKit.BadInk, TextAnchor.MiddleRight);
             }
             y += U(15);
-            UiKit.Text(new Rect(x, y, U(30), U(24)), DriverRating.Grades[o.drGradeAfter], UiKit.Heavy, 20f, DriverRating.GradeColor(o.drGradeAfter));
-            float dx = x + U(32), dbw = UiKit.Width(o.drBeforeStr, UiKit.Body, 10.5f);
+            GradeBlock(new Rect(x, y, U(30), U(24)), DriverRating.Grades[o.drGradeAfter], UiKit.DrBlock(o.drGradeAfter), 15f);
+            float dx = x + U(36), dbw = UiKit.Width(o.drBeforeStr, UiKit.Body, 10.5f);
             UiKit.Text(new Rect(dx, y, dbw + U(2), U(24)), o.drBeforeStr, UiKit.Body, 10.5f, UiKit.InkSub);
             UiKit.Icon(new Rect(dx + dbw + U(4), y + U(8), U(8), U(8)), UiKit.IconNext, UiKit.InkSub);
-            UiKit.Text(new Rect(dx + dbw + U(15), y, U(70), U(24)), o.drAfterStr, UiKit.Heavy, 13f, UiKit.Ink);
-            Color ddc = o.drDelta > 0 ? UiKit.GoodInk : o.drDelta < 0 ? UiKit.BadInk : UiKit.Ink;
+            UiKit.Text(new Rect(dx + dbw + U(15), y, U(70), U(24)), o.drAfterStr, UiKit.HeavyItalic, 13f, UiKit.Ink);
+            Color ddc = o.drDelta > 0 ? UiKit.Green : o.drDelta < 0 ? UiKit.Orange : UiKit.Ink;
             float ddw = UiKit.StampWidth(o.drDeltaStr, 8.5f);
             UiKit.Stamp(new Rect(x + w - ddw, y + U(4), ddw, U(16)), o.drDeltaStr, ddc, Color.white, 8.5f);
             y += U(27);
@@ -89,13 +89,12 @@ public sealed partial class MenuUI
             UiKit.Text(new Rect(x, y, w, U(14)), better ? "Grade up" : "Grade down", UiKit.Heavy, 9f, better ? UiKit.GoodInk : UiKit.BadInk, TextAnchor.MiddleRight);
         }
         y += U(16);
-        Color gc = UiKit.PaperGrade(o.gradeAfter);
-        UiKit.Text(new Rect(x, y, U(28), U(28)), Progression.Grades[o.gradeAfter], UiKit.Heavy, 24f, gc);
-        float nx = x + U(32), bw = UiKit.Width(o.srBeforeStr, UiKit.Body, 12f);
+        GradeBlock(new Rect(x, y, U(32), U(28)), Progression.Grades[o.gradeAfter], UiKit.SrBlock(o.gradeAfter), 18f);
+        float nx = x + U(38), bw = UiKit.Width(o.srBeforeStr, UiKit.Body, 12f);
         UiKit.Text(new Rect(nx, y, bw + U(2), U(28)), o.srBeforeStr, UiKit.Body, 12f, UiKit.InkSub);
         UiKit.Icon(new Rect(nx + bw + U(5), y + U(9), U(10), U(10)), UiKit.IconNext, UiKit.InkSub);
-        UiKit.Text(new Rect(nx + bw + U(19), y, U(44), U(28)), o.srAfterStr, UiKit.Heavy, 16f, UiKit.Ink);
-        Color dc = o.srDelta > 0 ? UiKit.GoodInk : o.srDelta < 0 ? UiKit.BadInk : UiKit.Ink;
+        UiKit.Text(new Rect(nx + bw + U(19), y, U(44), U(28)), o.srAfterStr, UiKit.HeavyItalic, 16f, UiKit.Ink);
+        Color dc = o.srDelta > 0 ? UiKit.Green : o.srDelta < 0 ? UiKit.Orange : UiKit.Ink;
         float dw = UiKit.StampWidth(o.srDeltaStr, 9f);
         UiKit.Stamp(new Rect(x + w - dw, y + U(5), dw, U(18)), o.srDeltaStr, dc, Color.white, 9f);
         y += U(30);
@@ -108,6 +107,13 @@ public sealed partial class MenuUI
             y += U(15);
         }
         UiKit.PopAlpha();
+    }
+
+    // a grade letter on its colour block (slanted)
+    static void GradeBlock(Rect r, string letter, Color bg, float size)
+    {
+        UiKit.Slant(r, bg);
+        UiKit.Text(r, letter, UiKit.HeavyItalic, letter.Length > 1 ? size * 0.8f : size, UiKit.OnColor(bg), TextAnchor.MiddleCenter);
     }
 
     // ================================================================== data for the post-race sequence (PostRace.cs)
@@ -220,23 +226,28 @@ public sealed partial class MenuUI
         // ---- left: the position, the word, the championship
         float e = In(rc, 0f, 0.45f);
         UiKit.PushAlpha(e);
-        UiKit.BigNumber(UiKit.Rise(new Rect(colL - U(3), top - U(8), wL + U(40), U(92)), e, 18f), resPosStr, 96f, UiKit.Red);
+        UiKit.BigNumberBar(UiKit.Rise(new Rect(colL - U(3), top - U(8), wL + U(40), U(92)), e, 18f), resPosStr, 92f, UiKit.Ink, UiKit.Team);
         UiKit.PopAlpha();
         e = In(rc, 0.15f);
         UiKit.PushAlpha(e);
-        UiKit.Text(UiKit.Rise(new Rect(colL, top + U(84), wL, U(24)), e, 10f), rvWord, UiKit.Heavy, UiKit.Fit(rvWord, UiKit.Heavy, 17f, wL, 10f), UiKit.Ink);
-        UiKit.Text(UiKit.Rise(new Rect(colL, top + U(107), wL, U(18)), e, 10f), rvOf, UiKit.Body, UiKit.Fit(rvOf, UiKit.Body, 11f, wL, 7f), UiKit.InkSub);
+        {
+            int n = results.Length;
+            Color wc = n < 2 ? UiKit.Ink : resPos == 1 ? UiKit.Yellow : resPos <= 3 ? UiKit.Team : resPos <= 10 ? UiKit.Blue : UiKit.Ink;
+            float ws = UiKit.Fit(rvWord, UiKit.Heavy, 12f, wL - U(24), 8f), ww = UiKit.StampWidth(rvWord, ws) + U(10);
+            UiKit.Stamp(UiKit.Rise(new Rect(colL, top + U(88), ww, U(24)), e, 10f), rvWord, wc, UiKit.OnColor(wc), ws);
+        }
+        UiKit.Text(UiKit.Rise(new Rect(colL, top + U(116), wL, U(18)), e, 10f), rvOf, UiKit.Body, UiKit.Fit(rvOf, UiKit.Body, 11f, wL, 7f), UiKit.InkSub);
         UiKit.PopAlpha();
         if (rvPts != null)
         {
             float ec = In(rc, 3.3f);
             UiKit.PushAlpha(ec);
-            float cy = top + U(140);
+            float cy = top + U(146);
             UiKit.Kicker(new Rect(colL, cy, wL, U(14)), "Championship", 8.5f);
             int pi = Mathf.Clamp(Mathf.RoundToInt(UiKit.EaseOut((rc - 3.4f) / 0.9f) * rvPtsN), 0, rvPtsN);
             float pw = UiKit.StampWidth(rvPts[rvPtsN], 13f);
             var pr = UiKit.Scale(new Rect(colL, cy + U(17), pw, U(24)), 1f + 0.18f * (1f - UiKit.EaseOut((rc - 4.3f) / 0.3f)) * (rc >= 4.3f ? 1f : 0f));
-            UiKit.Stamp(pr, rvPts[pi], UiKit.Ink, Color.white, 13f);
+            UiKit.Stamp(pr, rvPts[pi], UiKit.Blue, Color.white, 13f);
             if (noteChamp != null) UiKit.Text(new Rect(colL, cy + U(45), wL, U(16)), noteChamp, UiKit.Body, UiKit.Fit(noteChamp, UiKit.Body, 10f, wL, 7f), UiKit.InkSub);
             UiKit.PopAlpha();
         }
@@ -253,27 +264,27 @@ public sealed partial class MenuUI
         UiKit.Kicker(new Rect(colM, my, wM, U(14)), "Experience", 8.5f);
         float lp = crossed ? 1f + 0.35f * (1f - UiKit.EaseOut(sinceCross / 0.35f)) : 1f;
         var lr = UiKit.Scale(new Rect(colM + wM - U(80), my, U(80), U(14)), lp);
-        UiKit.Text(lr, Progression.LevelNames[lvl], UiKit.Heavy, 10.5f, crossed ? UiKit.Red : UiKit.Ink, TextAnchor.MiddleRight);
+        UiKit.Text(lr, Progression.LevelNames[lvl], UiKit.Heavy, 10.5f, UiKit.Blue, TextAnchor.MiddleRight);
         // +XP counting up, "XP" after it
         int xi = Mathf.Clamp(Mathf.RoundToInt(UiKit.EaseOut((rc - 0.5f) / 1.3f) * 32f), 0, 32);
         UiKit.Text(new Rect(colM - U(4), my + U(12), rvXpW + U(4), U(52)), rvXp[xi], UiKit.HeavyItalic, 44f, UiKit.Ink, TextAnchor.MiddleRight);
-        UiKit.Text(new Rect(colM + rvXpW + U(6), my + U(25), U(40), U(30)), "XP", UiKit.Heavy, 15f, UiKit.Ink);
+        UiKit.Text(new Rect(colM + rvXpW + U(6), my + U(25), U(40), U(30)), "XP", UiKit.HeavyItalic, 15f, UiKit.Blue);
         // the level line
-        float by = my + U(72), bh = Mathf.Max(3f, Mathf.Round(U(6f)));
-        UiKit.Rect(new Rect(colM, by, wM, bh), UiKit.PaperTrack);
+        float by = my + U(72), bh = Mathf.Max(3f, Mathf.Round(U(7f)));
+        UiKit.Slant(new Rect(colM, by, wM, bh), UiKit.PaperTrack);
         bool flash = crossed && sinceCross < 0.45f;
-        if (frac > 0.001f) UiKit.Rect(new Rect(colM, by, Mathf.Max(bh, wM * Mathf.Clamp01(frac)), bh), flash ? UiKit.Red : UiKit.Ink);
+        if (frac > 0.001f) UiKit.Slant(new Rect(colM, by, Mathf.Max(bh, wM * Mathf.Clamp01(frac)), bh), flash ? UiKit.Yellow : UiKit.Blue);
         // the moving end of the line glows while it fills
-        if (kb > 0.001f && kb < 0.999f) UiKit.Rect(new Rect(colM + wM * frac - U(2), by - U(2), U(4), bh + U(4)), UiKit.A(UiKit.Red, 0.85f), 2f);
+        if (kb > 0.001f && kb < 0.999f) UiKit.Slant(new Rect(colM + wM * frac - U(3), by - U(3), U(6), bh + U(6)), UiKit.A(UiKit.Yellow, 0.95f));
         UiKit.Text(new Rect(colM, by + bh + U(3), wM * 0.5f, U(14)), Progression.LevelNames[lvl], UiKit.Body, 9f, UiKit.InkSub);
         if (lvl < Progression.MaxLevel) UiKit.Text(new Rect(colM + wM * 0.5f, by + bh + U(3), wM * 0.5f, U(14)), Progression.LevelNames[lvl + 1], UiKit.Body, 9f, UiKit.InkSub, TextAnchor.MiddleRight);
         if (crossed)
         {
             float tw = UiKit.StampWidth("LEVEL UP", 10f);
             var c = new Vector2(colM + wM - tw * 0.5f, by - U(15));
-            Burst(c, sinceCross / 0.8f, UiKit.Red);
-            var tag = UiKit.Scale(new Rect(c.x - tw * 0.5f, c.y - U(9), tw, U(18)), 1f + 0.55f * (1f - UiKit.EaseOut(sinceCross / 0.35f)));
-            UiKit.Stamp(tag, "LEVEL UP", UiKit.Red, Color.white, 10f);
+            Burst(c, sinceCross / 0.8f, UiKit.Blue);
+            var tag = UiKit.Scale(new Rect(c.x - tw * 0.5f, c.y - U(10), tw, U(20)), 1f + 0.55f * (1f - UiKit.EaseOut(sinceCross / 0.35f)));
+            UiKit.Stamp(tag, "LEVEL UP", UiKit.Blue, Color.white, 10f);
         }
         UiKit.PopAlpha();
         // where it came from, one line at a time
@@ -307,7 +318,7 @@ public sealed partial class MenuUI
                 {
                     string gt = better ? "GRADE UP" : "GRADE DOWN"; float gw = UiKit.StampWidth(gt, 8.5f);
                     var gr = UiKit.Scale(new Rect(colR + wR - gw, ry - U(1), gw, U(16)), 1f + 0.4f * (1f - UiKit.EaseOut(dSince / 0.3f)));
-                    UiKit.Stamp(gr, gt, better ? UiKit.Red : UiKit.BadInk, Color.white, 8.5f);
+                    UiKit.Stamp(gr, gt, better ? UiKit.Purple : UiKit.Orange, Color.white, 8.5f);
                 }
                 // the points counting; the grade and the line follow the shown points
                 float dk = UiKit.EaseInOut((rc - RvDrCount) / RvDrDur);
@@ -315,24 +326,24 @@ public sealed partial class MenuUI
                 int g = rc >= RvDrCount + RvDrDur ? o.drGradeAfter : DriverRating.GradeOf(shown);
                 float pop = dCross ? 1f + 0.45f * (1f - UiKit.EaseOut(dSince / 0.35f)) : 1f;
                 float shake = dCross && !better ? Mathf.Sin(dSince * 55f) * U(4f) * Mathf.Clamp01(1f - dSince / 0.45f) : 0f;
-                var gl = UiKit.Scale(new Rect(colR + shake, ry + U(14), U(56), U(48)), pop);
+                var gl = UiKit.Scale(new Rect(colR + shake, ry + U(16), U(54), U(44)), pop);
                 bool hot = dCross && better && dSince < 0.6f;
-                UiKit.Text(gl, DriverRating.Grades[g], UiKit.Heavy, 42f, hot ? UiKit.Red : DriverRating.GradeColor(g), TextAnchor.MiddleCenter);
-                if (dCross && better) Burst(gl.center, dSince / 0.7f, UiKit.Red);
+                GradeBlock(gl, DriverRating.Grades[g], hot ? UiKit.Team : UiKit.DrBlock(g), 32f);
+                if (dCross && better) Burst(gl.center, dSince / 0.7f, UiKit.Purple);
                 float sx = colR + U(64);
                 int di = Mathf.Clamp(Mathf.RoundToInt(dk * 32f), 0, 32);
-                UiKit.Text(new Rect(sx, ry + U(14), wR - U(64), U(30)), rvDr[di], UiKit.Heavy, 24f, UiKit.Ink);
+                UiKit.Text(new Rect(sx, ry + U(14), wR - U(64), U(30)), rvDr[di], UiKit.HeavyItalic, 24f, UiKit.Ink);
                 if (dk >= 0.999f)
                 {
-                    Color dc = o.drDelta > 0 ? UiKit.GoodInk : o.drDelta < 0 ? UiKit.BadInk : UiKit.Ink;
+                    Color dc = o.drDelta > 0 ? UiKit.Green : o.drDelta < 0 ? UiKit.Orange : UiKit.Ink;
                     float dw = UiKit.StampWidth(o.drDeltaStr, 9f);
                     UiKit.Stamp(UiKit.Scale(new Rect(sx, ry + U(45), dw, U(16)), 1f + 0.3f * (1f - UiKit.EaseOut((rc - RvDrCount - RvDrDur) / 0.25f))), o.drDeltaStr, dc, Color.white, 9f);
                 }
                 // the line to the next grade (red while it flashes past a grade)
                 float ly = ry + U(68), lh = Mathf.Max(3f, Mathf.Round(U(4f))), fr = g >= 5 ? 1f : DriverRating.FracOf(shown);
                 UiKit.Rect(new Rect(colR, ly, wR, lh), UiKit.PaperTrack);
-                if (fr > 0.001f) UiKit.Rect(new Rect(colR, ly, Mathf.Max(lh, wR * fr), lh), hot ? UiKit.Red : UiKit.Ink);
-                if (dk > 0.001f && dk < 0.999f) UiKit.Rect(new Rect(colR + wR * fr - U(2), ly - U(2), U(4), lh + U(4)), UiKit.A(UiKit.Red, 0.85f), 2f);
+                if (fr > 0.001f) UiKit.Rect(new Rect(colR, ly, Mathf.Max(lh, wR * fr), lh), hot ? UiKit.Team : UiKit.Purple);
+                if (dk > 0.001f && dk < 0.999f) UiKit.Rect(new Rect(colR + wR * fr - U(2), ly - U(2), U(4), lh + U(4)), UiKit.A(UiKit.Yellow, 0.95f), 2f);
                 UiKit.Text(new Rect(colR, ly + lh + U(2), wR, U(13)), DriverRating.NextLabel[g], UiKit.Body, 8.5f, UiKit.InkSub, TextAnchor.MiddleRight);
                 if (o.drNote != null)
                 {
@@ -360,23 +371,23 @@ public sealed partial class MenuUI
             {
                 string gt = better ? "GRADE UP" : "GRADE DOWN"; float gw = UiKit.StampWidth(gt, 8.5f);
                 var gr = UiKit.Scale(new Rect(colR + wR - gw, ry - U(1), gw, U(16)), 1f + 0.4f * (1f - UiKit.EaseOut(sinceFlip / 0.3f)));
-                UiKit.Stamp(gr, gt, better ? UiKit.GoodInk : UiKit.BadInk, Color.white, 8.5f);
+                UiKit.Stamp(gr, gt, better ? UiKit.Green : UiKit.Orange, Color.white, 8.5f);
             }
             int gShown = flipped ? o.gradeAfter : o.gradeBefore;
             float pop = flipped && changed ? 1f + 0.45f * (1f - UiKit.EaseOut(sinceFlip / 0.35f)) : 1f;
             float shake = flipped && changed && !better ? Mathf.Sin(sinceFlip * 55f) * U(4f) * Mathf.Clamp01(1f - sinceFlip / 0.45f) : 0f;
-            var gl = UiKit.Scale(small ? new Rect(colR + shake, ry + U(14), U(56), U(40)) : new Rect(colR + shake, ry + U(14), U(46), U(56)), pop);
-            UiKit.Text(gl, Progression.Grades[gShown], UiKit.Heavy, small ? 34f : 50f, UiKit.PaperGrade(gShown), TextAnchor.MiddleCenter);
-            if (flipped && changed && better) Burst(gl.center, sinceFlip / 0.7f, UiKit.GoodInk);
+            var gl = UiKit.Scale(small ? new Rect(colR + shake, ry + U(16), U(54), U(38)) : new Rect(colR + shake, ry + U(16), U(50), U(52)), pop);
+            GradeBlock(gl, Progression.Grades[gShown], UiKit.SrBlock(gShown), small ? 27f : 38f);
+            if (flipped && changed && better) Burst(gl.center, sinceFlip / 0.7f, UiKit.Green);
             // the score counting
             float sk = UiKit.EaseInOut((rc - 2.5f - so) / 0.9f);
             int sv = Mathf.RoundToInt(Mathf.Lerp(o.srBefore, o.srAfter, sk)); int si = Mathf.Clamp(sv - rvSrMin, 0, rvSr.Length - 1);
             float sx = colR + (small ? U(64) : U(56)), ssz = small ? 20f : 26f;
-            UiKit.Text(new Rect(sx, ry + U(14), rvSlashX + U(4), small ? U(26) : U(32)), rvSr[si], UiKit.Heavy, ssz, UiKit.Ink, TextAnchor.MiddleRight);
+            UiKit.Text(new Rect(sx, ry + U(14), rvSlashX + U(4), small ? U(26) : U(32)), rvSr[si], UiKit.HeavyItalic, ssz, UiKit.Ink, TextAnchor.MiddleRight);
             UiKit.Text(new Rect(sx + rvSlashX + U(8), ry + (small ? U(16) : U(22)), U(50), U(24)), "/ 100", UiKit.Body, 10f, UiKit.InkSub);
             if (sk >= 0.999f)
             {
-                Color dc = o.srDelta > 0 ? UiKit.GoodInk : o.srDelta < 0 ? UiKit.BadInk : UiKit.Ink;
+                Color dc = o.srDelta > 0 ? UiKit.Green : o.srDelta < 0 ? UiKit.Orange : UiKit.Ink;
                 float dw = UiKit.StampWidth(o.srDeltaStr, 9f);
                 UiKit.Stamp(UiKit.Scale(new Rect(sx, ry + (small ? U(41) : U(50)), dw, U(17)), 1f + 0.3f * (1f - UiKit.EaseOut((rc - 3.4f - so) / 0.25f))), o.srDeltaStr, dc, Color.white, 9f);
             }
@@ -402,9 +413,8 @@ public sealed partial class MenuUI
         Choice ch = Choice.None; bool go = false;
         float ef = In(rc, 0.8f);
         UiKit.PushAlpha(ef);
-        UiKit.Hair(x0, f.x1, f.foot);
         UiKit.Kicker(new Rect(x0, f.actY - U(10), W * 0.5f, U(20)), rc < rvDone ? "Tap to skip" : "Tap to continue", 9f);
-        string prim = "Continue"; float bw = UiKit.BlackButtonWidth(prim);
+        string prim = "Continue"; float bw = Mathf.Max(U(170), UiKit.BlackButtonWidth(prim));
         if (UiKit.BlackButton(new Rect(f.x1 - bw, f.actY - U(24), bw, U(48)), prim)) go = true;
         UiKit.PopAlpha();
         // a tap anywhere: the animation to its end, then on to the table
