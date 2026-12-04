@@ -187,7 +187,8 @@ public sealed partial class MenuUI
     int credKey; float credSize = 6f, credH;
     void HomeCredits(float x, float top, float bottom, float alpha)
     {
-        float w = Mathf.Min(U(270), MenuStripes.ClearLeftOf(bottom) - U(14) - x);
+        // as wide as the left column allows: clear of the floor ellipse under the driver (screen centre) and the lines
+        float w = Mathf.Min(U(270), Mathf.Min(MenuStripes.ClearLeftOf(bottom), Screen.width * 0.5f - U(100)) - U(14) - x);
         if (w < U(60) || bottom - top < U(12)) return;
         int key = Mathf.RoundToInt(w) * 7919 + Mathf.RoundToInt(bottom - top) * 31 + Screen.height;
         if (key != credKey)

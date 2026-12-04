@@ -438,10 +438,13 @@ public sealed partial class MenuUI
         else if (mode == ModeWeekend)
         {
             if (UiKit.BlackButton(pr, prim)) BeginLoading(false, true);
-            float w1 = UiKit.InkButtonWidth("Practice", "Free practice");
-            if (UiKit.InkButton(new Rect(lx, ly, w1, U(44)), "Practice", "Free practice")) BeginLoading(true);
+            // the two black blocks with their sub-lines when they fit beside the primary button, else the titles only
+            string s1 = "Free practice", s2 = "Race from the grid setting";
+            if (lx + UiKit.InkButtonWidth("Practice", s1) + U(10) + UiKit.InkButtonWidth("Skip qualifying", s2) > pr.x - U(12)) { s1 = null; s2 = null; }
+            float w1 = UiKit.InkButtonWidth("Practice", s1);
+            if (UiKit.InkButton(new Rect(lx, ly, w1, U(44)), "Practice", s1)) BeginLoading(true);
             lx += w1 + U(10);
-            if (UiKit.InkButton(new Rect(lx, ly, UiKit.InkButtonWidth("Skip qualifying", "Race from the grid setting"), U(44)), "Skip qualifying", "Race from the grid setting")) BeginLoading(false);
+            if (UiKit.InkButton(new Rect(lx, ly, UiKit.InkButtonWidth("Skip qualifying", s2), U(44)), "Skip qualifying", s2)) BeginLoading(false);
         }
         else
         {
