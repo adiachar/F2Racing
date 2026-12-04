@@ -4,7 +4,7 @@ People2 (realistic people) - Assets/Resources/People2/*.bytes + *_atlas.png, bui
    this project from the MakeHuman / MPFB2 base mesh, targets and Mixamo-named rig (CC0 1.0 assets,
    https://github.com/makehumancommunity/mpfb2). CC0. Changes: bound to the game's skeleton, team-tintable, atlas, LODs.
 
-2. Engineers, marshals (people3.bytes), officials, photographer, TV presenter, fans (people3p.bytes): Microsoft Rocketbox
+2. Engineers, marshals (people3.bytes): Microsoft Rocketbox
    avatars (https://github.com/microsoft/Microsoft-Rocketbox), converted and edited for this project (Art/People3/README.md:
    bones renamed, atlased, marshals recoloured, engineers' shirts made team-tintable with a headset, camera / microphone
    props; here: bound to the game's skeleton, decimated LODs, atlas, the crew helmet on the engineers). Licence:
