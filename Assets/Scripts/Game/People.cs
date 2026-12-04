@@ -18,8 +18,11 @@
 //  * Resources/People2/people2.bytes + people2_atlas.png (public, CC0, Adi's asset pack Art/People3): "Driver"
 //    (driver_01: seamed suit, gloves, racing boots, closed helmet; 19k-tri hero LOD + ~4k / 1.5k / 0.5k: the player's
 //    driver in the menu studio, the pre-race walk and the podium) and "Driver2" (driver_02, the rivals on the podium).
-//    The Anny "Driver" has three mesh rows (GearRow): the helmet on, the bare head (GBare: face with eyes, brows, fine
-//    beard and a fade haircut as alpha-clipped shells) and the helmet alone (DriverHelmet: held in the hand).
+//    The Anny "Driver" ships with one mesh row, the helmet on (Adi: never show the driver's face; driver_new.py BARE =
+//    False). Built with BARE it has three (GearRow): the helmet on, the bare head (GBare: face with eyes, brows, fine
+//    beard and a fade haircut as alpha-clipped shells) and the helmet alone (DriverHelmet: held in the hand). Its suit,
+//    gloves and boots are tinted from DriverPalette (team colour + trim), its helmet painted with a livery (RHelmet base,
+//    RHelmetTop design).
 //  * Resources/People2/people3.bytes + people3_atlas.png (public, MIT: Microsoft Rocketbox, Art/People3/LICENSE_rocketbox.md;
 //    the crew helmet is tomkart's, CC BY): 4 engineers "Eng1-4" (team shirt, own headset; variant 0 = the crew helmet:
 //    the stop crew and the garage crew, CrewBodyOf; EngineerBodyOf), 3 marshals "Marshal1-3" (MarshalBodyOf),
@@ -670,16 +673,27 @@ public static class People
     public const float LodNear = 15f, LodMid = 45f, LodHero = 9f;
 
     static void P(Vector4[] pal, int i, Color c, float gloss) { var lc = c.linear; pal[i] = new Vector4(lc.r, lc.g, lc.b, gloss); }
+    // a livery colour as race-suit cloth: livery colours are car paint (deep, saturated for the clear coat under the
+    // sun); matte cloth in the same colour reads a little softer and darker (white and black stay as they are)
+    public static Color Cloth(Color c)
+    {
+        Color.RGBToHSV(c, out float h, out float s, out float v);
+        return Color.HSVToRGB(h, s * 0.9f, v * (1f - 0.18f * s));
+    }
     public static void DriverPalette(Vector4[] pal, Livery l, Color helmet)
     {
         Color prim = l.primary, sec = l.secondary, dark = C(0.05f, 0.05f, 0.06f);
         Color trim = Mathf.Abs(Lum(sec) - Lum(prim)) < 0.12f ? (Lum(prim) > 0.5f ? dark : C(0.9f, 0.9f, 0.91f)) : sec;
+        Color helmTop = prim;
+        prim = Cloth(prim); trim = Cloth(trim);
         for (int i = 0; i < NReg; i++) P(pal, i, prim, 0.15f);
         P(pal, RSide, trim, 0.15f); P(pal, RYoke, trim, 0.15f); P(pal, RStripe, trim, 0.15f);
-        P(pal, RGlove, Color.Lerp(trim, dark, 0.35f), 0.2f); P(pal, RShin, prim * 0.85f, 0.15f); P(pal, RKnee, prim, 0.15f);
-        P(pal, RBoot, dark, 0.35f); P(pal, RBelt, dark, 0.3f); P(pal, RNeck, C(0.08f, 0.08f, 0.09f), 0.1f);
+        // (the pack driver's gloves and boots are painted red with black palms / soles: the red takes the team colour, the
+        //  white details the trim, as the suit; the balaclava under the helmet in the trim, as the collar round it)
+        P(pal, RGlove, prim, 0.2f); P(pal, RShin, prim * 0.85f, 0.15f); P(pal, RKnee, prim, 0.15f);
+        P(pal, RBoot, prim, 0.3f); P(pal, RBelt, dark, 0.3f); P(pal, RNeck, trim, 0.1f);
         P(pal, RFace, C(0.86f, 0.68f, 0.56f), 0.18f); P(pal, RHair, C(0.20f, 0.13f, 0.08f), 0.1f);
-        P(pal, RHelmet, helmet, 0.8f); P(pal, RHelmetTop, prim, 0.8f); P(pal, RVisor, C(0.02f, 0.025f, 0.04f), 1f);
+        P(pal, RHelmet, helmet, 0.85f); P(pal, RHelmetTop, helmTop, 0.85f); P(pal, RVisor, C(0.02f, 0.025f, 0.04f), 1f);
     }
 
     // ---------------------------------------------------------------- podium ceremony (API at the top of the file)

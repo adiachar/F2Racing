@@ -33,6 +33,10 @@ HEAD, SPINE3 = 5, 3
 NECK_Y = 1.55            # Body_Suited faces below this keep (neck); above is the face / skull inside the helmet
 HELMET_LODS = [None, 900, 400, 150]
 HELMET_SCALE = 1.08
+# BARE: also build the helmet-off variants (People.GBare face, the hand-held helmet). Adi: "never show the driver face,
+# always make him wear the helmet": off, so the pack has the helmet-on row only (People.DriverHelmet() is then null: the
+# menu stands him with his helmet on, the pre-race walk starts with it on) and the head / hair / eyes tiles are not used
+BARE = False
 
 
 def srgb_dec(x): return np.where(x <= 0.04045, x / 12.92, np.power((x + 0.055) / 1.055, 2.4))
@@ -102,6 +106,108 @@ def grow(arr, cov, n=6):
     a = arr.copy(); free = ~cov; k = np.ones((3, 3), np.uint8)
     for _ in range(n): a = np.where(free, np.maximum(a, cv2.dilate(a, k)), a)
     return a
+
+
+def team_masks(rgb):
+    """team colour masks of a painted red-and-white gear texture (sRGB 0..1, H x W x 3): tint = 1 on the red / white
+    family (reds, dark reds, whites, the anti-aliased mixes between them; not black, grey-dark or other hues: palms, soles,
+    the crest's yellow), accent share = how white it is (People2 v2: the red takes the team colour, the white the trim)"""
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    mx = rgb.max(-1); mn = rgb.min(-1)
+    fam = (1 - smooth(np.abs(g - b) / (mx + 1e-3), 0.12, 0.25)) * smooth(r - np.maximum(g, b), -0.06, -0.02)
+    tint = fam * smooth(mx, 0.12, 0.22)
+    sat = (mx - mn) / (mx + 1e-3)
+    acc = 1 - smooth(sat, 0.06, 0.70)   # (the suit red's saturation is ~0.73, its white ~0.02)
+    return tint.astype(np.float32), (acc * (tint > 0.01)).astype(np.float32)
+
+
+def paint_helmet(A, shell, frame, hc, hs, hshift):
+    """the helmet's livery on the shell tile (People2 v2 tint): the base in RHelmet, a sweeping side band, a thin
+    parallel line and the centre stripe in the accent (RHelmetTop), dark pin lines along their edges, a dark sponsor
+    strip over the visor (the visor frame) with a white word, small logos on the chin bar, the number on the back; a
+    soft occlusion towards the visor opening and the rim. Designed on the helmet model's own frame (helmet_base.glb:
+    y up, z forward, x across; visor opening y 1.61-1.68 at the front)"""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'anny'))
+    import decals
+    def raw(P): return (P - hshift - hc) / hs + hc
+    uvh = A.map('shell', shell.uv)[shell.I]
+    v, cov = raster_attr(A, uvh, np.concatenate([raw(shell.P)[shell.I], shell.N[shell.I]], axis=2))
+    tx, ty, tw, th, *_ = A.tiles['shell']
+    p = v[ty:ty + th, tx:tx + tw, :3].astype(np.float64); n = v[ty:ty + th, tx:tx + tw, 3:]; cv = cov[ty:ty + th, tx:tx + tw]
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    ang = np.abs(np.arctan2(x, z - 0.03)) / np.pi        # 0 = straight ahead, 1 = straight back (round the head's centre)
+    px = 0.0007                                         # (anti-alias ramp ~ a texel at 1024^2)
+    def band(d, half): return np.clip((half - np.abs(d)) / px + 0.5, 0, 1)
+    ss = lambda t: t * t * (3 - 2 * t)
+    # the side band: low on the chin bar, along under the visor, sweeping up to the back of the crown
+    t = np.clip((ang - 0.22) / 0.70, 0, 1)
+    yb = 1.586 + 0.006 * np.clip(ang / 0.22, 0, 1) + 0.150 * ss(t)
+    hw = 0.016 + 0.010 * ss(t)
+    d = y - yb
+    acc = band(d, hw)
+    acc = np.maximum(acc, band(d - (hw + 0.012), 0.0035) * (ang > 0.30))          # a thin parallel line above it
+    # the centre stripe over the top, from the visor to the back (narrower at the back)
+    top = (y > 1.70) & (n[..., 1] > -0.2)
+    wst = 0.020 - 0.008 * np.clip((0.12 - z) / 0.24, 0, 1)
+    acc = np.maximum(acc, band(x, wst) * top * (z < 0.16))
+    # dark pin lines along every edge of the accent (always readable, whatever the two colours)
+    pin = np.maximum(band(d - hw - 0.0022, 0.0011), band(d + hw + 0.0022, 0.0011))
+    pin = np.maximum(pin, band(np.abs(x) - wst - 0.0022, 0.0011) * top * (z < 0.16))
+    col = np.full(p.shape, 0.80)
+    tint = np.ones(x.shape)
+    # soft occlusion: into the visor opening and round the bottom rim (the paint itself stays one tone)
+    ao = 1 - 0.22 * np.exp(-np.maximum(y - 1.515, 0) / 0.012) - 0.12 * np.exp(-np.abs(y - 1.645) / 0.012) * (z > 0.06)
+    col *= ao[..., None]
+    col = col * (1 - pin[..., None]) + 0.04 * pin[..., None]; tint *= 1 - pin
+    # stickers (own colours, untinted): small title discs on the chin bar sides, the number on the back
+    def stamp(img, c, e1, e2, w, sel):
+        a_ = np.asarray(img, np.float32) / 255.0; h_ = w * img.height / img.width
+        u = ((p - c) @ e1) / w + 0.5; vv = 0.5 - ((p - c) @ e2) / h_
+        ok = sel & cv & (u >= 0) & (u < 1) & (vv >= 0) & (vv < 1)
+        out = np.zeros(p.shape[:2] + (4,), np.float32)
+        xs = (u[ok] * (a_.shape[1] - 1)).astype(np.float32); ys = (vv[ok] * (a_.shape[0] - 1)).astype(np.float32)
+        for k in range(4): out[ok, k] = cv2.remap(a_[..., k], xs[None], ys[None], cv2.INTER_LINEAR)[0]
+        return out[..., :3], out[..., 3]
+    def put(img, c, e1, e2, w, sel):
+        nonlocal col, tint
+        rgb, a = stamp(img, np.asarray(c, float), np.asarray(e1, float), np.asarray(e2, float), w, sel)
+        col = col * (1 - a[..., None]) + rgb * a[..., None]; tint *= 1 - a
+    up = np.array([0.0, 1.0, 0.0])
+    for sgn in (1.0, -1.0):   # chin bar, both sides (seen from the side: reads front to back on each side)
+        sel = (x * sgn > 0.04) & (y < 1.61) & (z > 0.02)
+        put(decals.disc_logo(300), (sgn * 0.118, 1.566, 0.118), (0, 0, sgn), up, 0.030, sel)
+    num = decals.text_img('19', decals.FBK, (245, 245, 242), H=220, pad=0.12)
+    nb = np.asarray(num, np.float32); ab = cv2.dilate(nb[..., 3], np.ones((15, 15), np.uint8))   # (a dark outline round it)
+    o = np.zeros_like(nb); o[..., :3] = 15; o[..., 3] = ab; oi = Image.fromarray(o.astype(np.uint8)); oi.alpha_composite(num)
+    put(oi, (0.0, 1.70, -0.118), (1, 0, 0), up, 0.050, (z < -0.06))
+    A.rgb[ty:ty + th, tx:tx + tw][cv] = col[cv].astype(np.float32)
+    A.tint[ty:ty + th, tx:tx + tw][cv] = tint[cv]; A.acc[ty:ty + th, tx:tx + tw][cv] = (acc * tint)[cv]
+    # the visor frame: a dark strip with a sponsor word each side of the middle (its own uvs in the shell texture)
+    uvf = A.map('shell', frame.uv)[frame.I]
+    vf, cf = raster_attr(A, uvf, np.concatenate([raw(frame.P)[frame.I]], axis=2))
+    pf = vf[ty:ty + th, tx:tx + tw]; cfm = cf[ty:ty + th, tx:tx + tw]
+    if cfm.any():
+        A.rgb[ty:ty + th, tx:tx + tw][cfm] = 0.035; A.tint[ty:ty + th, tx:tx + tw][cfm] = 0.0; A.acc[ty:ty + th, tx:tx + tw][cfm] = 0.0
+        word = decals.text_img('KORA', decals.FBK, (245, 245, 242), H=200, pad=0.06)
+        wa = np.asarray(word, np.float32) / 255.0
+        fx, fy, fz = pf[..., 0], pf[..., 1], pf[..., 2]
+        # (along the strip: the angle round the head, so the word wraps with the brow)
+        fang = np.arctan2(fx, fz - 0.03)
+        mid = cfm & (np.abs(fang) < 0.5)
+        ymid = 0.5 * (fy[mid].min() + fy[mid].max()) if mid.any() else 1.681
+        hgt = 0.6 * (fy[mid].max() - fy[mid].min()) if mid.any() else 0.018
+        ww = hgt * word.width / word.height / 0.14   # (the word ~60% of the strip's height; its width as an angle round the ~14 cm brow)
+        for c0 in (-0.36, 0.36):
+            u = (c0 - fang) / ww + 0.5; vv = 0.5 - (fy - ymid) / hgt
+            ok = cfm & (u >= 0) & (u < 1) & (vv >= 0) & (vv < 1)
+            if not ok.any(): continue
+            xs = (u[ok] * (wa.shape[1] - 1)).astype(np.float32); ys = (vv[ok] * (wa.shape[0] - 1)).astype(np.float32)
+            al = cv2.remap(wa[..., 3], xs[None], ys[None], cv2.INTER_LINEAR)[0]
+            sub = A.rgb[ty:ty + th, tx:tx + tw]; cur = sub[ok]
+            sub[ok] = cur * (1 - al[:, None]) + 0.95 * al[:, None]
+    # bleed the painted texels a few px into the gaps (mips)
+    for arr in (A.tint, A.acc):
+        sub = arr[ty:ty + th, tx:tx + tw]; arr[ty:ty + th, tx:tx + tw] = grow(sub.astype(np.float32), cv | cfm, 4)
 
 
 def lum_of(img_rgb):
@@ -231,7 +337,7 @@ def build(repo, A, Q, rect):
     hshift = np.zeros(3)
     if ANNY:  # the helmet was modelled round driver_new's head: move it onto this head (rest pose, Unity space)
         M0 = Model(f'{repo}/{SRC}/driver_suited_m.glb'); s0 = Src(M0, 1.0)
-        hshift = src.P[src.idx['Head']] - s0.P[s0.idx['Head']] + np.array([0.0, -0.015 - 0.0125, 0.0])  # (sits 1.5 cm lower: the Anny neck is longer; and 1.25 cm more: the head was lowered, anny_glb NECK_DROP)
+        hshift = src.P[src.idx['Head']] - s0.P[s0.idx['Head']] + np.array([0.0, -0.015 - 0.0125 - 0.032, 0.0])  # (sits 1.5 cm lower: the Anny neck is longer; 1.25 cm more: the head was lowered, anny_glb NECK_DROP; 3.2 cm more (Adi: it sat high, the chin showing under it): the eyes mid-visor, ~2.5 cm of shell over the scalp, the chin bar down over the jaw)
         print('  anny head shift', np.round(hshift, 3))
     byname = {}
     for d in M.prims: byname.setdefault(d['name'], d)
@@ -240,7 +346,7 @@ def build(repo, A, Q, rect):
     suit = [Part(lod('Suit', k), src) for k in range(4)]
     boots = [Part(lod('Boots', k), src) for k in range(4)]
     gloves = [Part(lod('Gloves', k), src) for k in range(4)]
-    bare = ANNY and 'Head_LOD0' in byname   # the helmet-off head (face, eyes, hair / beard shells)
+    bare = ANNY and BARE and 'Head_LOD0' in byname   # the helmet-off head (face, eyes, hair / beard shells)
     if bare:
         headp = [Part(lod('Head', k), src) for k in range(4)]
         eyes = [Part(lod('Eyes', k), src) for k in range(4)]
@@ -250,6 +356,19 @@ def build(repo, A, Q, rect):
         p = Part(lod('Body_Suited', k), src)
         c = p.P[p.I].mean(1)
         neck.append(p if ANNY else p.select(c[:, 1] < NECK_Y))
+    if ANNY:   # (Adi: "his chin is visible below" the helmet): the neck piece is a balaclava going straight up into the
+        # helmet: above the collar its jaw and chin are drawn in to the neck's own round (no chin under the chin bar)
+        for p in neck:
+            y = p.P[:, 1]; ring = (y > 1.43) & (y < 1.47)
+            cxz = np.median(p.P[ring][:, [0, 2]], axis=0)
+            d = p.P[:, [0, 2]] - cxz; r = np.linalg.norm(d, axis=1) + 1e-9
+            lim = 1.06 * np.percentile(r[ring], 90)
+            t = smooth(y, 1.47, 1.50)
+            rn = np.where(r > lim, r + (lim - r) * t, r)
+            p.P = p.P.copy(); p.P[:, [0, 2]] = cxz + d * (rn / r)[:, None]
+            n0 = B.vnormals(p.P, p.I)
+            if np.sum(n0 * p.N) < 0: n0 = -n0
+            p.N = n0
     hp = {}
     for d in Mh.prims:
         key = d['name'] + ':' + d['mat']
@@ -263,7 +382,7 @@ def build(repo, A, Q, rect):
     tether = Part(hp['HANS:HANS_Tether'], src, SPINE3)
     # the helmet reads small over the narrow shoulders: 8% bigger about its centre (the model's own proportions otherwise)
     hc = np.array([0.0, 1.62, 0.04])
-    hs = 0.94 if ANNY else HELMET_SCALE  # (ANNY: a real helmet to body ratio, ~26 cm wide on a 1.75 m driver)
+    hs = 0.985 if ANNY else HELMET_SCALE  # (ANNY: a real helmet to body ratio, ~27.5 cm wide on a 1.75 m driver; was 0.94: Adi saw it sit high, the chin showing under it)
     for hpart in (shell, frame, visor, trim, seal): hpart.P = hc + (hpart.P - hc) * hs + hshift
     # ---- atlas tiles (atlas = 2048 x 1024: the suit 1024^2 at rect, gloves / boots / shell / solid tiles to its right)
     x, y, w, h = rect
@@ -272,10 +391,10 @@ def build(repo, A, Q, rect):
     if ANNY and os.path.exists(f'{repo}/Art/People3/driver_anny/suit_nrm.png'):   # (Tools/People2/anny/suit_normal.py)
         A.place_nrm('suit', f'{repo}/Art/People3/driver_anny/suit_nrm.png')
     # (ANNY + bare: the boots get the lower right 1024^2 (laces, stripes, the number: gear_paint.py), the hair moves up)
-    big = ANNY and bare
+    big = ANNY
     A.place('gloves', gloves[0].img, (x + 1024, y, 512, 512))
     A.place('boots', boots[0].img, (x + 1024, y + 1024, 1024, 1024) if big else (x + 1536, y, 512, 512))
-    A.place('shell', shell.img, (x + 1024, y + 512, 512, 512))
+    A.place('shell', shell.img, (x, y + 1024, 1024, 1024) if ANNY and not bare else (x + 1024, y + 512, 512, 512))
     so = (x + 1792, y) if big else (x + 1536, y + 512)
     sol = {'dark': (so[0], so[1], 32, 32), 'visor': (so[0] + 32, so[1], 32, 32), 'frame': (so[0] + 64, so[1], 32, 32),
            'neck': (so[0] + 96, so[1], 32, 32)}
@@ -292,6 +411,12 @@ def build(repo, A, Q, rect):
         A.cutm[ty:ty + th, tx:tx + tw] = 1; A.cut[ty:ty + th, tx:tx + tw] = cv2.resize(al, (tw, th), interpolation=cv2.INTER_AREA)
 
     def tile_uv(key, n): rx, ry, rw, rh = A.tiles[key][:4]; return np.tile([(rx + rw / 2) / A.w, (ry + rh / 2) / A.h], (n, 1))
+    if ANNY:   # (Adi: a suit for every team: the suit's red takes the team colour, its white the trim; gloves and boots too)
+        B.ACC_REG['dglove'] = B.RStripe; B.ACC_REG['dboot'] = B.RStripe
+        A.sep_acc = True
+        for key in ('suit', 'gloves', 'boots'):
+            tx, ty, tw, th, *_ = A.tiles[key]
+            A.tint[ty:ty + th, tx:tx + tw], A.acc[ty:ty + th, tx:tx + tw] = team_masks(A.rgb[ty:ty + th, tx:tx + tw])
     # ---- sponsor logos / text as sharp decal patches on the suit (LOD 0): Tools/People2/anny/decals.py
     dec = {}
     if ANNY and os.path.exists(DECAL_OBJ):
@@ -305,7 +430,7 @@ def build(repo, A, Q, rect):
     for key, part, thr, reg in (('suit', suit[0], 0.45, None), ('gloves', gloves[0], 0.55, None), ('boots', boots[0], 0.45, None)):
         tx, ty, tw, th, *_ = A.tiles[key]
         lum = lum_of(part.img.convert('RGB').resize((tw, th), Image.LANCZOS))
-        A.tint[ty:ty + th, tx:tx + tw] = 0.0 if ANNY else smooth(lum, thr, thr + 0.2)
+        if not ANNY: A.tint[ty:ty + th, tx:tx + tw] = smooth(lum, thr, thr + 0.2)
     tx, ty, tw, th, *_ = A.tiles['shell']; A.tint[ty:ty + th, tx:tx + tw] = 1.0
     for k in ('frame', 'neck', 'dark'):
         rx, ry, rw, rh, *_ = A.tiles[k]; A.tint[ry:ry + rh, rx:rx + rw] = 1.0
@@ -332,14 +457,17 @@ def build(repo, A, Q, rect):
     chin = smooth(1.578 - ph[..., 1], 0.0, 0.01) * smooth(ph[..., 2], 0.02, 0.04)
     accs = grow((np.maximum(stripe, chin) * covh).astype(np.float32), covh, 5)
     tx, ty, tw, th, *_ = A.tiles['shell']
-    m = np.zeros((A.h, A.w), np.float32); m[ty:ty + th, tx:tx + tw] = accs[ty:ty + th, tx:tx + tw]
-    A.acc = np.maximum(A.acc, m)
+    if ANNY:   # (Adi: "make the helmet texture more realistic": a painted race-helmet livery, sponsor strip, number)
+        paint_helmet(A, shell, frame, hc, hs, hshift)
+    else:
+        m = np.zeros((A.h, A.w), np.float32); m[ty:ty + th, tx:tx + tw] = accs[ty:ty + th, tx:tx + tw]
+        A.acc = np.maximum(A.acc, m)
     if not ANNY: paint_decals(A, suit[0])
     # ---- helmet group as faces with atlas uvs
     def hgroup():
         rows = []
         rows.append((shell, A.map('shell', shell.uv), 'dhelmet'))
-        rows.append((frame, tile_uv('frame', len(frame.P)), 'dframe'))
+        rows.append((frame, A.map('shell', frame.uv) if ANNY else tile_uv('frame', len(frame.P)), 'dframe'))
         rows.append((visor, tile_uv('visor', len(visor.P)), 'dvisor'))
         rows.append((trim, tile_uv('dark', len(trim.P)), 'dtrim'))
         rows.append((seal, tile_uv('dark', len(seal.P)), 'dtrim'))
@@ -359,7 +487,10 @@ def build(repo, A, Q, rect):
         lods.append(m)
     allp = np.concatenate([lods[0]['P']])
     height = float(allp[:, 1].max() - allp[:, 1].min())
-    if not bare: return src, [lods], height
+    if not bare:
+        if os.environ.get('F2_DUMP'):
+            np.savez(os.environ['F2_DUMP'], **{f'helm_{k}': lods[0][k] for k in ('P', 'N', 'UV', 'I', 'KW', 'R', 'A')})
+        return src, [lods], height
     # variant 1 (People.GBare): helmet off: the suit with the head, eyes and the hair / beard shells (second sub-mesh)
     B.KIND_REG.update({'dskin': B.RNeck, 'deye': B.RNeck})
     blods, hlods = [], []
@@ -375,7 +506,7 @@ def build(repo, A, Q, rect):
         # variant 2: the helmet alone (People.DriverHelmet: held in the hand, put on at the start)
         hlods.append(finalize_n(H, None) if HELMET_LODS[k] is None else decimated_helmet(H, HELMET_LODS[k]))
     if os.environ.get('F2_DUMP'):   # (a look at the finished LOD 0 meshes outside the game: Tools/People2/anny/render_pack.py)
-        np.savez(os.environ['F2_DUMP'], **{f'{v}_{k}': blods[0][k] if v == 'bare' else lods[0][k] for v in ('bare', 'helm') for k in ('P', 'N', 'UV', 'I', 'KW')})
+        np.savez(os.environ['F2_DUMP'], **{f'{v}_{k}': blods[0][k] if v == 'bare' else lods[0][k] for v in ('bare', 'helm') for k in ('P', 'N', 'UV', 'I', 'KW', 'R', 'A')})
     return src, [lods, blods, hlods], height
 
 
