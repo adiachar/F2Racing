@@ -131,7 +131,7 @@ public partial class GameManager : MonoBehaviour
         foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
         {
             var m = mf.sharedMesh;
-            if (m == null || !m.isReadable || done.Contains(m) || mf.GetComponent<Collider>() != null) continue;
+            if (m == null || !m.isReadable || done.Contains(m) || mf.GetComponent<Collider>() != null || mf.GetComponent<LensFlare>() != null) continue; // (the lens flare rewrites its mesh every frame)
             done.Add(m); m.UploadMeshData(true);
         }
     }
