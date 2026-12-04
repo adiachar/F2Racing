@@ -3062,8 +3062,11 @@ public static class RealWorld
                         float sandy = Smooth((n2 - 0.58f) / 0.18f) * 0.75f + Smooth((n1 - 0.7f) / 0.2f) * 0.25f;
                         Color dc = Color.Lerp(C(0.42f, 0.48f, 0.34f).linear * (0.86f + 0.28f * n1), C(0.78f, 0.72f, 0.56f).linear, sandy);
                         // sea buckthorn and creeping willow: dark, dense shrub patches in the hollows between the marram
-                        // (the map's crown detail, alpha 255, gives them a bushy texture; no extra triangles)
-                        float scrub = Smooth((0.4f - n2) / 0.12f) * (1f - sandy);
+                        // (the map's crown detail, alpha 255, gives them a bushy texture; no extra triangles). Their own finer
+                        // noise (rotated, ~70 m cells with 35 / 18 m octaves) so they read as clumps of 20-60 m, not as whole
+                        // hillsides (n2's cells are ~1 km)
+                        float ns = noiseTab[(((int)(z * 0.45f + 0.3f * x + 71f) & 255) << 8) + ((int)(x * 0.45f - 0.25f * z + 29f) & 255)];
+                        float scrub = Smooth((0.43f - ns) / 0.07f) * (1f - sandy);
                         dc = Color.Lerp(dc, C(0.21f, 0.27f, 0.13f).linear * (0.85f + 0.3f * n1), scrub * 0.9f);
                         c = Color.Lerp(c, dc, dw * 0.85f); if (a < 170) a = 170;
                         if (scrub * dw > 0.5f) a = 255;
