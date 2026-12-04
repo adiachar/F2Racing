@@ -322,12 +322,12 @@ class SuitCut:
         p.P = np.array(self.P); p.N = np.array(self.N); p.KW = np.array(self.KW); p.uv = np.array(self.uv); p.I = self.I[self.tag < 0]
 
 
-def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbose=True):
+def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbose=True, skip=()):
     """A: atlas (suit tile + its normal layer already placed); suit_raw[k]: the glb prim dict of Suit_LOD{k} (raw rest
     positions, uvs); suit_parts[k]: its Part (game pose); suit_obj: the fitted suit's vertices (.npy, or the OBJ; Anny frame, for the snaps);
     page = (x, y, w, h) atlas pixels for the decal page. Returns {lod: [(DecalPart, atlas uv, 'dsuit'), ...]}"""
     V = np.load(suit_obj).astype(float) if suit_obj.endswith('.npy') else np.array([l.split()[1:4] for l in open(suit_obj) if l.startswith('v ')], float)
-    S = stickers(); PL = placements(V)
+    S = stickers(); PL = [pl for pl in placements(V) if pl[0] not in skip]   # (skip: sticker names left off, e.g. the crew's)
     # per sticker and LOD: the faces under it (facing it, near its plane), clipped to the sticker's rectangle (+ a
     # small margin) so the patch is the sticker's size: all of the page's texels go to the logos
     MG = 0.03

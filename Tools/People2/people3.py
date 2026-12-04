@@ -189,6 +189,30 @@ def build_drivers(repo, Q):
     return A, bodies
 
 
+CREW_HEIGHTS = (('Crew1', 0.972), ('Crew2', 1.0), ('Crew3', 1.04))   # (~1.70 / 1.75 / 1.82 m: the driver is 1.75 m)
+
+
+def build_crew(repo, Q):
+    """people4 pack (loaded on first use: People.CrewBody): the pit crew from Adi's driver (driver_new.py crew=True):
+    crew overalls (anny/suit_paint.py SUIT_DESIGN=crew: team colour top, charcoal trousers part, trim stripes; tinted
+    like the driver's suit), gloves, boots and the full-face helmet without the driver's number, his sponsors but not
+    his name; three heights (the same mesh scaled about the feet); LODs ~4.4k / 1.7k / 0.6k (no 20k hero LOD)"""
+    import copy
+    import driver_new
+    A = B.Atlas(4096, 2048)
+    src, var, h = driver_new.build(repo, A, Q, (0, 0, 1024, 1024), crew=True)
+    bodies = []
+    for name, sc in CREW_HEIGHTS:
+        s2 = copy.copy(src); s2.P2 = {k: v * sc for k, v in src.P2.items()}
+        v2 = [[dict(m, P=m['P'] * sc) for m in row] for row in var]
+        bodies.append(B.body_record(name, 0, s2, Q, v2, h * sc))
+        print(' ', name, 'height %.2f m' % (h * sc), 'tris', [len(m['I']) for m in v2[0]])
+    if os.environ.get('F2_DUMP_CREW'):   # (Tools/People2/anny/render_pack.py previews)
+        np.savez(os.environ['F2_DUMP_CREW'], **{f'helm_{k}': var[0][0][k] for k in ('P', 'N', 'UV', 'I', 'KW', 'R', 'A')})
+    A.finish()
+    return A, bodies
+
+
 def build_rocketbox(repo, ain, Q, group):
     """group 'crew' (people3.bytes, loaded with the other packs: engineers + marshals + the crew helmet; LOD0 ~4k like the
     crew before) or 'podium' (people3p.bytes, loaded only for the podium ceremony: officials, photographer, presenter,

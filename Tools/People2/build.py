@@ -1,7 +1,7 @@
 # build.py — People2: realistic people for the game, converted offline into the runtime format People.cs reads ('PPL2').
 #
 #   python3 -I build.py <work dir with the Mixamo GLBs (fbx2glb.py output) or ''> <assets-in dir> <repo root> [--preview DIR]
-#                       [--only public,people3,mixamo]
+#                       [--only public,crew,people3,mixamo]
 #   1. Mixamo FBX -> GLB (Blender 4, apt `blender` + `python3-numpy`), one per file, named as SPECS / CLIPS expect
 #      (Remy.glb, Ch08_nonPBR.glb, Ch13_nonPBR.glb, Idle.glb, Walking.glb, Talking.glb, Talking_1.glb, Clapping.glb,
 #      Sitting_Clap.glb, Waving.glb, Standing_W_Briefcase_Idle.glb):
@@ -877,7 +877,7 @@ def build_private(work, ain, repo, Q, prev):
 def main():
     work, ain, repo = sys.argv[1], sys.argv[2], sys.argv[3]
     prev = sys.argv[sys.argv.index('--preview') + 1] if '--preview' in sys.argv else None
-    only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else ['public', 'people3', 'mixamo']
+    only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else ['public', 'crew', 'people3', 'mixamo']
     Q = QSkel(f'{repo}/Assets/Resources/People/people.bytes')
     import people3
     if 'public' in only:
@@ -888,6 +888,12 @@ def main():
         nm = A.nrm_png()
         if nm is not None: Image.fromarray(nm, 'RGB').save(f'{repo}/Assets/Resources/People2/people2_nrm.png', optimize=True)
         if prev: Image.fromarray(A.rgba[..., :3]).save(f'{prev}/atlas_public.jpg')
+    if 'crew' in only:
+        print('crew pack (the pit crew from the Anny driver, people4)')
+        A, bodies = people3.build_crew(repo, Q)
+        write_pack(f'{repo}/Assets/Resources/People2/people4.bytes', None, bodies, [], external=A.rgba)
+        nm = A.nrm_png()
+        if nm is not None: Image.fromarray(nm, 'RGB').save(f'{repo}/Assets/Resources/People2/people4_nrm.png', optimize=True)
     if 'people3' in only:
         for group, fn in (('crew', 'people3'),):  # (the podium pack people3p was removed: never used by the game)
             print(fn, 'pack (Rocketbox, MIT):', group)
