@@ -88,7 +88,7 @@ if MODE == 'collar':   # (the collar's red / white edge, close)
         shot(nm_, (cx + e_[0], e_[1], z(e_[2])), (cx, 0, z(0.82)), 85, 1000, 1000)
     sys.exit(0)
 if MODE == 'shoulder':   # (the shoulder tops: the yoke's edge, from above and the side)
-    for nm_, e_, t_ in (('shT', (0.25, -0.25, 1.0), (0.12, 0, 0.83)), ('shS', (0.8, -0.1, 0.86), (0.1, 0, 0.82)), ('shB', (0.35, 0.5, 0.95), (0.1, 0, 0.82))):
+    for nm_, e_, t_ in (('shT', (0.25, -0.25, 1.0), (0.12, 0, 0.83)), ('shS', (0.8, -0.1, 0.86), (0.1, 0, 0.82)), ('shB', (0.35, 0.5, 0.95), (0.1, 0, 0.82)), ('shU', (0.12, -0.05, 1.25), (0.12, 0, 0.8))):
         shot(nm_, (cx + e_[0], e_[1], z(e_[2])), (cx + t_[0], t_[1], z(t_[2])), 50, 1000, 1000)
     sys.exit(0)
 if MODE == 'wide':   # (the helmet on the driver, head to waist, eight sides)

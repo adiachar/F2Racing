@@ -30,6 +30,7 @@ ANNY_GLB = 'Art/People3/driver_anny/driver_anny.glb'
 # the fitted suit (Anny frame) the decals snap to: anny_glb.py's input, also kept in the repo next to the glb
 DECAL_OBJ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../Art/People3/driver_anny/suit_fit_points.npy')
 HEAD, SPINE3 = 5, 3
+AO_BAKE, AO_DIST, AO_STRENGTH = True, 0.16, 0.85   # baked ambient occlusion (bake_ao): on, ray reach (m), strength
 NECK_Y = 1.55            # Body_Suited faces below this keep (neck); above is the face / skull inside the helmet
 HELMET_LODS = [None, 900, 400, 150]
 HELMET_SCALE = 1.08
@@ -499,6 +500,7 @@ def build(repo, A, Q, rect):
         lods.append(m)
     allp = np.concatenate([lods[0]['P']])
     height = float(allp[:, 1].max() - allp[:, 1].min())
+    if ANNY and AO_BAKE: bake_ao(A, lods[0])
     if not bare:
         if os.environ.get('F2_DUMP'):
             np.savez(os.environ['F2_DUMP'], **{f'helm_{k}': lods[0][k] for k in ('P', 'N', 'UV', 'I', 'KW', 'R', 'A')})
@@ -520,6 +522,30 @@ def build(repo, A, Q, rect):
     if os.environ.get('F2_DUMP'):   # (a look at the finished LOD 0 meshes outside the game: Tools/People2/anny/render_pack.py)
         np.savez(os.environ['F2_DUMP'], **{f'{v}_{k}': blods[0][k] if v == 'bare' else lods[0][k] for v in ('bare', 'helm') for k in ('P', 'N', 'UV', 'I', 'KW', 'R', 'A')})
     return src, [lods, blods, hlods], height
+
+
+def bake_ao(A, m):
+    """(Adi: the path-traced previews looked real, the game flat and plastic: the game has no shadow in the folds)
+    ambient occlusion of the LOD 0 mesh (anny/ao_bake.py, Blender ray casts; the rest pose) baked into the atlas colour
+    of every face with real texture area (suit, decal pages, gloves, boots, helmet shell; not the solid swatches):
+    the folds, the collar under the helmet, the crotch, the gaps between the parts darken as in the previews. In
+    the colour, so every shader and LOD has it at no cost."""
+    import subprocess, tempfile
+    tmp = tempfile.mkdtemp()
+    np.savez(f'{tmp}/in.npz', P=m['P'], N=m['N'], I=m['I'])
+    r = subprocess.run(['blender', '-b', '-P', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'anny', 'ao_bake.py'), '--',
+                        f'{tmp}/in.npz', f'{tmp}/ao.npy', '64', str(AO_DIST)], capture_output=True, text=True)
+    if not os.path.exists(f'{tmp}/ao.npy'): print('  ao bake failed:', r.stdout[-400:], r.stderr[-400:]); return
+    ao = np.load(f'{tmp}/ao.npy').astype(np.float64)
+    uv = m['UV'][m['I']]
+    e1, e2 = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+    keep = np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) * A.w * A.h > 0.5   # (faces with texels of their own)
+    v, cov = raster_attr(A, uv[keep], ao[m['I'][keep]][..., None])
+    occ = np.where(cov, 1.0 - v[..., 0], 0.0).astype(np.float32)
+    occ = grow(occ, cov, 6)
+    lin = 1.0 - AO_STRENGTH * occ                       # (linear light; the atlas colour is sRGB)
+    A.rgb *= (lin ** (1 / 2.2))[..., None]
+    print('  ao baked into the atlas: mean %.3f, texels %d' % (ao.mean(), int(cov.sum())))
 
 
 def collar_fit(suit):

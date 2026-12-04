@@ -8,7 +8,10 @@
 // atlas' texel grid, bumped and shaded; faded out once a stitch is smaller than ~a pixel so it never shimmers; never
 // on the printed logos), and the lacquered helmet / visor mirror a studio's soft boxes (an overhead strip and a side
 // panel in the reflection) instead of only the soft SH. The atlas is read with a small negative mip bias (sharper logo
-// and name prints on the suit). Precision: no comparisons, no step() (GLES3 / Vulkan rule); float maths.
+// and name prints on the suit). The matte team cloth is a little greyer than the palette, and the result goes through a
+// soft camera shoulder before the grade (lit white keeps its folds, bright red does not clip flat); the folds' shadows
+// are baked into the atlas (Tools/People2/anny/ao_bake.py). Precision: no comparisons, no step() (GLES3 / Vulkan rule);
+// float maths.
 Shader "F2/People2Hero"
 {
     Properties { _MainTex ("Atlas", 2D) = "white" {} _NrmTex ("Detail normals", 2D) = "bump" {} }
@@ -62,6 +65,9 @@ Shader "F2/People2Hero"
                 float3 alb = lerp(t.rgb, lerp(i.pal.rgb, i.acc, share) * t.rgb * 2.0, amt);
                 float gloss = i.pal.a;
                 float matte = 1.0 - saturate(gloss * 3.0);
+                // dyed cloth is never as pure as paint: the matte team colour a little greyer (not the lacquered helmet)
+                float la = dot(alb, float3(0.299, 0.587, 0.114));
+                alb = lerp(alb, float3(la, la, la), 0.12 * matte * amt);
 
                 // the knit: a diamond weave every ~4 atlas texels (~3 mm on the suit), on tinted matte cloth only
                 float2 q = i.uv * float2(4096.0, 2048.0) * 1.5708;          // (2 pi / 4 texels)
@@ -99,7 +105,16 @@ Shader "F2/People2Hero"
                 // fabric sheen: soft light skimming the cloth at grazing angles, tinted by the cloth (matte parts only)
                 float3 sheen = alb * (fr * fr * 0.9 + fr * 0.15) * (diff * _LightColor0.rgb * 0.6 + amb * 0.5) * matte;
                 float3 lit = (diff * _LightColor0.rgb + amb * 1.1) * (0.35 + 0.65 * cav);
-                fixed4 c = fixed4(alb * lit + sheen * cav + (spec * _LightColor0.rgb + refl) * cav + fr * 0.04 * amb, 1);
+                float3 col = alb * lit + sheen * cav + (spec * _LightColor0.rgb + refl) * cav + fr * 0.04 * amb;
+                // a camera's shoulder (Adi: under the bright menu light the suit looked flat and fake, the red at full
+                // strength and the white blown out): the brightest channel rolls off above 0.6 towards 1 with the hue
+                // kept, so lit white still shows its folds, and strong highlights lose a little colour as on film
+                float m = max(col.r, max(col.g, col.b)) + 1e-4;
+                float e = max(m - 0.6, 0.0);
+                float m2 = m - e + 0.4 * (1.0 - exp(-e * 2.5));
+                col *= m2 / m;
+                col = lerp(col, float3(m2, m2, m2), 0.3 * saturate(e * 1.5));
+                fixed4 c = fixed4(col, 1);
                 UNITY_APPLY_FOG(i.fogCoord, c);
                 c.rgb = F2Grade(c.rgb);
                 return c;

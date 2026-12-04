@@ -144,7 +144,7 @@ for s in (1.0, -1.0):
     SP = surf(xs, -0.02, 'top', (0, 1))                       # shoulder point (top of the shoulder)
     F1 = surf(s * 0.178, 0.435, 'front', (0, 1)); B1 = surf(s * 0.178, 0.435, 'back', (0, 1))
     S1 = surf(s * 0.15, -0.01, 'top', (0, 1)); S2 = surf(s * 0.098, -0.015, 'top', (0,))
-    for ctrl in ([F0, F1, SP], [B0, B1, SP], [SP, S1, S2]):
+    for ctrl in ([F0, F1, SP], [B0, B1, SP]):   # (no stripe along the shoulder top to the collar: it tore up on the creased cloth there, Adi)
         C = curve(ctrl, smooth=8); d = dist_to(C, None, far=0.02, tang=True)
         paint(aa(d, ARM_W / 2), WHITE)                          # (the armhole stripe: Adi's reference has it)
         groove = np.maximum(groove, 0.6 * np.exp(-((np.abs(d) - ARM_W / 2) / 0.0006) ** 2))
@@ -196,12 +196,20 @@ YK = curve(ctrl, smooth=8)
 bx = np.array([x for x, _ in yb]); bz = np.array([z for _, z in yb]); o = np.argsort(bx)
 zb = np.interp(P[:, 0], bx[o], bz[o])
 yr = np.interp(np.abs(P[:, 0]), ridge_x, ridge_y)
-back = (P[:, 1] > yr) & (P[:, 2] > zb) & (np.abs(P[:, 0]) < 0.19) & np.isin(LAB, (0, 1)) & (P[:, 2] > 0.35)
+# (Adi: the red / white line by the neck "not clear": the yoke's front edge was the shoulder's top ridge, where the cloth
+#  creases, and tore up there; it now stops 2.5 cm down the back below the shoulder line, an edge on the smooth upper
+#  back, and rises to the collar in the middle)
+tx_ = np.array([0.0, 0.06, 0.075, 0.09, 0.11, 0.13, 0.15, 0.17, 0.19, 0.205])
+tz_ = np.array([0.584, 0.584, 0.590, 0.587, 0.579, 0.571, 0.559, 0.556, 0.543, 0.534])   # (the shoulder's top line, suit_fit_points)
+zt = np.interp(np.abs(P[:, 0]), tx_, tz_) - 0.025 * np.clip((np.abs(P[:, 0]) - 0.05) / 0.04, 0, 1)
+dT = P[:, 2] - zt
+back = (P[:, 1] > yr) & (P[:, 2] > zb) & (np.abs(P[:, 0]) < 0.19) & np.isin(LAB, (0, 1)) & (P[:, 2] > 0.35) & ((dT < 0) | (np.abs(P[:, 0]) < 0.05))
 dY = dist_to(YK, np.isin(LAB, (0, 1)), far=0.03)
 fill = back.astype(float) * np.clip((dY) / 0.0004 + 0.5, 0, 1)
 paint(np.maximum(fill, aa(dY, 0.0004) * back), WHITE)
 pip = aa(dY - (GAP + CORD / 2), CORD / 2) * (~back); PIPE(pip)
 groove = np.maximum(groove, np.exp(-(dY / 0.0008) ** 2))
+groove = np.maximum(groove, np.exp(-(dT / 0.0008) ** 2) * ((P[:, 1] > yr) & (P[:, 2] > zb) & (np.abs(P[:, 0]) >= 0.05) & (np.abs(P[:, 0]) < 0.19) & np.isin(LAB, (0, 1))))   # (its seam)
 
 # ---- seams: chest and back V's, the placket's edges
 def seam_curve(ctrl, sel=None, strength=1.0):
