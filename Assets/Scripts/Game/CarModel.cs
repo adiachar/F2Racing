@@ -532,6 +532,7 @@ public partial class CarModel : MonoBehaviour
                     mesh = new Mesh { indexFormat = pos.Length > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
                     mesh.vertices = pos; mesh.normals = nrm; if (col != null) mesh.colors32 = col;
                     mesh.triangles = idx;
+                    if (!name.StartsWith("wheel_") && !name.StartsWith("steer_")) { var fuv = FlapUV(pos, idx); if (fuv != null) mesh.uv = fuv; } // rear-wing flap (CarModelFlap.cs)
                     mesh.RecalculateBounds();
                     made[p] = mesh;
                 }
@@ -572,6 +573,8 @@ public partial class CarModel : MonoBehaviour
             else if (haloMat != null && name.StartsWith("halo_")) mat = haloMat;
             else if (name.StartsWith("wheel_")) mat = name.EndsWith("_tyre") ? (front ? tyreF : tyreR) : (front ? hubF : hubR);
             var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = mat;
+            if (mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0) && !name.StartsWith("wheel_") && !name.StartsWith("steer_") && mat.HasProperty("_Flap"))
+                cm.flapMats = cm.flapMats == null ? new[] { mat } : System.Array.IndexOf(cm.flapMats, mat) >= 0 ? cm.flapMats : AddMat(cm.flapMats, mat); // the rear wing opens (CarModelFlap.cs)
             if (cm.WheelRig != null && go.transform == cm.steerWheel) cm.WheelRig.Bind(r);
             if (name.EndsWith("_tyre"))
             {
@@ -658,12 +661,15 @@ public partial class CarModel : MonoBehaviour
     sealed class MergeBuf
     {
         readonly List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); readonly List<Color32> c = new List<Color32>(); readonly List<int> t = new List<int>();
+        readonly List<Vector2> u = new List<Vector2>(); bool anyU; // UV0.x = rear-wing flap (CarModelFlap.cs)
         // aoK: the AO strength the part's own material had (baked into R, so the shader needs no per-part value)
-        public void Add(Vector3[] pos, Vector3[] nrm, Color32[] col, int[] idx, Matrix4x4 xf, byte id, float aoK)
+        public void Add(Vector3[] pos, Vector3[] nrm, Color32[] col, int[] idx, Matrix4x4 xf, byte id, float aoK, Vector2[] fuv = null)
         {
             int o = v.Count; var nm = xf.inverse.transpose; bool hub = id == IdHubF || id == IdHubR;
+            if (fuv != null) anyU = true;
             for (int i = 0; i < pos.Length; i++)
             {
+                u.Add(fuv != null && i < fuv.Length ? fuv[i] : Vector2.zero);
                 v.Add(xf.MultiplyPoint3x4(pos[i]));
                 n.Add(nm.MultiplyVector(nrm != null && i < nrm.Length ? nrm[i] : Vector3.up).normalized);
                 var cc = col != null && i < col.Length ? col[i] : new Color32(255, 0, 255, 255);
@@ -676,7 +682,7 @@ public partial class CarModel : MonoBehaviour
         public void AddDriver(DriverGeo.Data d)
         {
             int o = v.Count; float k = 1f / DriverGeo.K;
-            for (int i = 0; i < d.v.Count; i++) { v.Add(d.v[i] * k); n.Add(d.n[i]); var dc = d.c[i]; dc.b = dc.r; c.Add(dc); } // (B: back-face AO = its own)
+            for (int i = 0; i < d.v.Count; i++) { v.Add(d.v[i] * k); n.Add(d.n[i]); var dc = d.c[i]; dc.b = dc.r; c.Add(dc); u.Add(Vector2.zero); } // (B: back-face AO = its own)
             foreach (var i in d.t) t.Add(o + i);
         }
         public int Count => v.Count;
@@ -684,7 +690,7 @@ public partial class CarModel : MonoBehaviour
         {
             if (v.Count == 0) return null;
             var m = new Mesh { name = name, indexFormat = v.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
-            m.SetVertices(v); m.SetNormals(n); m.SetColors(c); m.SetTriangles(t, 0); m.RecalculateBounds();
+            m.SetVertices(v); m.SetNormals(n); m.SetColors(c); if (anyU) m.SetUVs(0, u); m.SetTriangles(t, 0); m.RecalculateBounds();
             return m;
         }
     }
@@ -746,7 +752,7 @@ public partial class CarModel : MonoBehaviour
             {
                 byte id = mid == 0 ? IdPaint : mid == 1 ? IdWing : mid == 3 ? IdMetal : mid == 6 ? IdLight : IdCarbon;
                 float k = mid == 0 ? 0.6f : mid == 1 ? 0.55f : mid == 3 ? 0.7f : mid == 6 ? 0f : 0.75f;
-                body.Add(pos, nrm, col, idx, at, id, k);
+                body.Add(pos, nrm, col, idx, at, id, k, FlapUV(pos, idx)); // (body parts' pivot is the origin: the flap test's frame)
             }
         }
         // the driver (DriverModel.cs) in the body mesh, hands on the wheel at its rest angle (a rival's wheel never turns):
@@ -836,7 +842,7 @@ public partial class CarModel : MonoBehaviour
     // block would split the rivals' instanced draws, and Flush replaces the block anyway)
     static readonly int GhostVId = Shader.PropertyToID("_GhostV");
     public bool IsMerged => merged;
-    public void SetGhost(float g) { if (!merged || mpb == null) return; mpb.SetVector(GhostVId, new Vector4(g, 0f, 0f, 0f)); Flush(); }
+    public void SetGhost(float g) { if (!merged || mpb == null) return; ghostX = g; mpb.SetVector(GhostVId, new Vector4(g, Mathf.Max(flapShown, 0f), 0f, 0f)); Flush(); } // (y: the rear-wing flap, CarModelFlap.cs)
     void OnEnable() { if (merged) Flush(); }
     // a wing is damaged: split the wing pieces off the merged body (+5 draw calls, only while it is damaged)
     void MergedSplit(bool want)
@@ -1038,6 +1044,7 @@ public partial class CarModel : MonoBehaviour
             tyreSet[0] = wF; tyreSet[1] = dF; tyreSet[2] = wR; tyreSet[3] = dR;
             tyreMat[0].SetFloat(WearId, wF); tyreMat[0].SetFloat(DirtId, dF); tyreMat[1].SetFloat(WearId, wR); tyreMat[1].SetFloat(DirtId, dR);
         }
+        FeedFlap((float)car.aeroX); // the rear wing opens on the straights (CarModelFlap.cs)
         float speed = Mathf.Sqrt((float)(car.vx * car.vx + car.vy * car.vy));
         harvesting = !double.IsNaN(car.ersKw) && car.ersKw < -5 && speed > 10f;
         UpdateLights();
@@ -1429,19 +1436,20 @@ public partial class CarModel : MonoBehaviour
         if (c.z < -1.75f && c.y > 0.5f) return 5;
         return 0;
     }
-    static Mesh SubMesh(Vector3[] v, Vector3[] n, Color32[] col, int[] tri, List<int> tris)
+    static Mesh SubMesh(Vector3[] v, Vector3[] n, Color32[] col, int[] tri, List<int> tris, Vector2[] uv = null)
     {
         var map = new int[v.Length]; for (int i = 0; i < map.Length; i++) map[i] = -1;
         var pv = new List<Vector3>(); var pn = new List<Vector3>(); var pc = col != null && col.Length == v.Length ? new List<Color32>() : null; var pt = new List<int>(tris.Count * 3);
+        var pu = uv != null && uv.Length == v.Length ? new List<Vector2>() : null; // the rear-wing flap tag (CarModelFlap.cs)
         foreach (int t in tris)
             for (int k = 0; k < 3; k++)
             {
                 int a = tri[t + k];
-                if (map[a] < 0) { map[a] = pv.Count; pv.Add(v[a]); pn.Add(n[a]); if (pc != null) pc.Add(col[a]); }
+                if (map[a] < 0) { map[a] = pv.Count; pv.Add(v[a]); pn.Add(n[a]); if (pc != null) pc.Add(col[a]); if (pu != null) pu.Add(uv[a]); }
                 pt.Add(map[a]);
             }
         var m = new Mesh { indexFormat = pv.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
-        m.SetVertices(pv); m.SetNormals(pn); if (pc != null) m.SetColors(pc); m.SetTriangles(pt, 0); m.RecalculateBounds();
+        m.SetVertices(pv); m.SetNormals(pn); if (pc != null) m.SetColors(pc); if (pu != null) m.SetUVs(0, pu); m.SetTriangles(pt, 0); m.RecalculateBounds();
         return m;
     }
     // split a part into the rest of the car + up to five wing pieces (made once per model and part, then cached)
@@ -1450,7 +1458,7 @@ public partial class CarModel : MonoBehaviour
         var mf = go.GetComponent<MeshFilter>(); if (mf == null || mf.sharedMesh == null) return;
         if (!splitCache.TryGetValue(key, out var parts))
         {
-            var src = mf.sharedMesh; var v = src.vertices; var n = src.normals; var col = src.colors32; var tri = src.triangles;
+            var src = mf.sharedMesh; var v = src.vertices; var n = src.normals; var col = src.colors32; var tri = src.triangles; var uv = src.uv;
             var lists = new List<int>[6]; for (int k = 0; k < 6; k++) lists[k] = new List<int>();
             bool ids = col != null && col.Length == v.Length; // merged rivals: wheel triangles (IDs 4..9) never go with a wing
             for (int t = 0; t < tri.Length; t += 3)
@@ -1459,7 +1467,7 @@ public partial class CarModel : MonoBehaviour
             if (lists[1].Count + lists[2].Count + lists[3].Count + lists[4].Count + lists[5].Count > 0)
             {
                 parts = new Mesh[6];
-                for (int k = 0; k < 6; k++) if (lists[k].Count > 0) parts[k] = SubMesh(v, n, col, tri, lists[k]);
+                for (int k = 0; k < 6; k++) if (lists[k].Count > 0) parts[k] = SubMesh(v, n, col, tri, lists[k], uv);
             }
             splitCache[key] = parts;
         }

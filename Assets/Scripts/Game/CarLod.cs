@@ -128,20 +128,22 @@ public partial class CarModel
     static Mesh Simplify(Mesh src, float cell)
     {
         if (src == null || !src.isReadable) return null;
-        var v = src.vertices; var n = src.normals; var c = src.colors32; var tri = src.triangles;
+        var v = src.vertices; var n = src.normals; var c = src.colors32; var tri = src.triangles; var uv = src.uv;
+        bool hasU = uv.Length == v.Length; // UV0.x = rear-wing flap (CarModelFlap.cs): flap and fixed vertices never share a cluster
         int nv = v.Length; if (nv == 0 || tri.Length == 0 || n.Length != nv || c.Length != nv) return null;
         posKey.Clear(); vtxKey.Clear();
         var pSum = new List<Vector3>(nv / 3); var pCnt = new List<int>(nv / 3);
         var oPos = new List<int>(nv / 2); var oN = new List<Vector3>(nv / 2); var oR = new List<float>(nv / 2); var oG = new List<float>(nv / 2); var oB = new List<float>(nv / 2);
         var oA = new List<byte>(nv / 2); var oCnt = new List<int>(nv / 2);
-        var remap = new int[nv];
+        var remap = new int[nv]; var oFl = new HashSet<int>();
         float inv = 1f / cell;
         for (int i = 0; i < nv; i++)
         {
             var p = v[i];
             long qx = Mathf.FloorToInt(p.x * inv) + 2048, qy = Mathf.FloorToInt(p.y * inv) + 2048, qz = Mathf.FloorToInt(p.z * inv) + 2048;
             byte id = c[i].a;
-            long pk = (((qx & 4095) << 36) | ((qy & 4095) << 24) | ((qz & 4095) << 12)) << 8 | id;
+            int fl = hasU && uv[i].x > 0.5f ? 1 : 0;
+            long pk = (((qx & 4095) << 36) | ((qy & 4095) << 24) | ((qz & 4095) << 12) | ((long)fl << 11)) << 8 | id;
             if (!posKey.TryGetValue(pk, out int pi)) { pi = pSum.Count; posKey[pk] = pi; pSum.Add(Vector3.zero); pCnt.Add(0); }
             pSum[pi] += p; pCnt[pi]++;
             var nn = n[i]; float ax = Mathf.Abs(nn.x), ay = Mathf.Abs(nn.y), az = Mathf.Abs(nn.z);
@@ -154,6 +156,7 @@ public partial class CarModel
             }
             oN[vi] += nn; oR[vi] += c[i].r; oG[vi] += c[i].g; oB[vi] += c[i].b; oCnt[vi]++; // (B: the back face's AO, CarPaint Cull Off)
             remap[i] = vi;
+            if (fl != 0) oFl.Add(vi);
         }
         int m = oPos.Count;
         if (m >= 65000 || m >= nv * 0.9f) return null; // no real saving
@@ -179,7 +182,9 @@ public partial class CarModel
         }
         if (ot.Count == 0) return null;
         var mesh = new Mesh { name = src.name + "|lod" + cell.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) };
-        mesh.vertices = ov; mesh.normals = on; mesh.colors32 = oc; mesh.SetTriangles(ot, 0); mesh.RecalculateBounds();
+        mesh.vertices = ov; mesh.normals = on; mesh.colors32 = oc;
+        if (oFl.Count > 0) { var ou = new Vector2[m]; foreach (int k in oFl) ou[k].x = 1f; mesh.uv = ou; }
+        mesh.SetTriangles(ot, 0); mesh.RecalculateBounds();
         mesh.UploadMeshData(true); // never split or read again: no CPU copy
         return mesh;
     }

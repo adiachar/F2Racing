@@ -703,11 +703,17 @@ public static class WorldBuilder
             float[] kfRound = { 0f, 0.07f, 0.25f, 0.6f, 0.86f, 1f }, khRound = { 0.04f, 0.062f, 0.072f, 0.085f, 0.09f, 0.068f };
             float[] kfStep = { 0f, 0.04f, 0.42f, 0.47f, 0.9f, 1f }, khStep = { 0.037f, 0.05f, 0.053f, 0.088f, 0.095f, 0.07f };
             float[] kfSaus = { 0f, 0.15f, 0.5f, 0.85f, 1f }, khSaus = { 0.045f, 0.11f, 0.14f, 0.11f, 0.045f };
+            // Each run also gets a short vertical face down each edge (its own vertices, so the normals break: a crisp,
+            // lit or shaded edge instead of a slab floating on the grass): down into the turf on the outer lip (and both
+            // sides of a sausage), down to just under the asphalt on the track side. +4 triangles per point, same draw.
             void KerbRun(int i0, int i1, float side, float latIn, float latOut, float[] kf, float[] kh, int type)
             {
-                int KP = kf.Length, s = side > 0 ? 0 : 1;
+                int KP = kf.Length, s = side > 0 ? 0 : 1, KC = KP + 4;
                 float inner = side * latIn, outer = side * latOut;
                 float left = Mathf.Max(inner, outer), right = Mathf.Min(inner, outer);
+                // the face's foot: below the turf on a grass side, just under the road surface (0.03) on the track side
+                bool leftTurf = side > 0 || type == 2, rightTurf = side < 0 || type == 2;
+                float footL = leftTurf ? -0.05f : 0.02f, footR = rightTurf ? -0.05f : 0.02f;
                 int start = v.Count;
                 for (int i = i0; i <= i1; i++)
                 {
@@ -715,20 +721,24 @@ public static class WorldBuilder
                     var ki = kl[s, i % t.N]; var ed = edgeDirt[i % t.N];
                     var kd = s == 0 ? new Vector2(ed.x, type == 2 ? 0f : ki.exit) : new Vector2(type == 2 ? 0f : ki.exit, ed.y);
                     var code = new Vector2(0, -(1f + type + 0.45f * ki.wear));
-                    // columns from left to right: on the left-hand kerb (side > 0) the outer lip is at the left
-                    for (int c = 0; c < KP; c++)
+                    // columns from left to right: [left foot, left edge copy, the profile.., right edge copy, right foot];
+                    // on the left-hand kerb (side > 0) the outer lip is at the left
+                    for (int cc = 0; cc < KC; cc++)
                     {
+                        int c = Mathf.Clamp(cc - 2, 0, KP - 1);
                         int pc = side > 0 ? KP - 1 - c : c; float across = kf[pc], g = side > 0 ? 1f - across : across;
                         float lat = left + (right - left) * g; code.x = across;
+                        float h = cc == 0 ? footL : cc == KC - 1 ? footR : kh[pc];
                         // + a raised kerb's slope (Track.KerbLift: 0 off the raised corners), the same profile the tyres ride
-                        v.Add(WT(i, p.x + p.nx * lat, p.y + p.ny * lat, kh[pc] + (float)t.KerbLift(i % t.N, lat))); uv.Add(new Vector2(lat, d)); uv2.Add(code); uv3.Add(kd);
+                        v.Add(WT(i, p.x + p.nx * lat, p.y + p.ny * lat, h + (float)t.KerbLift(i % t.N, lat))); uv.Add(new Vector2(lat, d)); uv2.Add(code); uv3.Add(kd);
                     }
                     if (i < i1)
-                        for (int c = 0; c + 1 < KP; c++)
+                        for (int c = 0; c + 1 < KC; c++)
                         {
-                            int k = start + (i - i0) * KP + c;
-                            tri.Add(k); tri.Add(k + KP); tri.Add(k + 1);
-                            tri.Add(k + KP); tri.Add(k + KP + 1); tri.Add(k + 1);
+                            if (c == 1 || c == KC - 3) continue; // (an edge and its copy: same place, no face between)
+                            int k = start + (i - i0) * KC + c;
+                            tri.Add(k); tri.Add(k + KC); tri.Add(k + 1);
+                            tri.Add(k + KC); tri.Add(k + KC + 1); tri.Add(k + 1);
                         }
                 }
             }

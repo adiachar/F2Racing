@@ -61,6 +61,7 @@ Shader "F2/CarPaint"
         _Rim ("Carbon: halo look (titanium edge sheen, dark inside face)", Float) = 0
         _Cockpit ("Carbon: cockpit surround (padded headrest, shade inside the tub)", Float) = 0
         _Ghost ("Ghost fade (penalty; per renderer via MaterialPropertyBlock, CarGhost.cs)", Range(0, 1)) = 0
+        _Flap ("Rear-wing flap open 0..1 (CarModelFlap.cs; a merged rival uses _GhostV.y)", Float) = 0
         _Cull ("Cull (2 back; 0 off: thin single-skin parts drawn from both sides, CarModel.FaceTwins)", Float) = 2
     }
     CGINCLUDE
@@ -197,6 +198,23 @@ Shader "F2/CarPaint"
     #else
         #define GHOST_G _Ghost
     #endif
+    // 2026 active aero: the rear wing's upper flap opens on the straights (CarModelFlap.cs). Its vertices carry
+    // uv.x = 1; they turn about the flap's trailing edge (model units: y 0.905, z -1.955, along x) so the leading edge
+    // lifts, ~29 degrees at full opening. float maths only; ~10 ALU per vertex, nothing per pixel.
+    float _Flap;
+    void FlapOpen(inout float4 vtx, inout float3 nrm, float tag)
+    {
+        #if defined(_MERGED)
+        float k = MP(_GhostV).y;
+        #else
+        float k = _Flap;
+        #endif
+        float a = k * saturate(tag) * 0.5;
+        float s = sin(a), c = cos(a);
+        float2 d = vtx.zy - float2(-1.955, 0.905);
+        vtx.zy = float2(-1.955, 0.905) + float2(c * d.x - s * d.y, s * d.x + c * d.y);
+        nrm.zy = float2(c * nrm.z - s * nrm.y, s * nrm.z + c * nrm.y);
+    }
     ENDCG
     SubShader
     {
@@ -255,6 +273,7 @@ Shader "F2/CarPaint"
             {
                 v2f o;
                 UNITY_SETUP_INSTANCE_ID(v); UNITY_TRANSFER_INSTANCE_ID(v, o);
+                FlapOpen(v.vertex, v.normal, v.texcoord.x); // rear wing open on the straights
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.wp = mul(unity_ObjectToWorld, v.vertex).xyz;
                 o.n = UnityObjectToWorldNormal(v.normal);
@@ -333,6 +352,11 @@ Shader "F2/CarPaint"
                         base = lerp(base, half3(0.07, 0.064, 0.056), tread * saturate(0.35 * wear + 0.6 * dirt));
                         coatK *= lerp(1.0 + 0.3 * band, 1.15 * (1.0 - 0.75 * wear) * (1.0 - 0.85 * dirt), tread);
                         glossAdd = -0.15 * tread * wear;
+                        // fresh rubber in the sun: a brighter, tighter sheen on the rounded shoulders (as _TYRE below)
+                        half shoulder = (1.0 - band) * (half)saturate(1.0 - abs(abs(on.x) - 0.6) * 3.3); // (peaks where the tread rounds into the sidewall)
+                        half fresh = (1.0 - 0.8 * wear) * (1.0 - 0.9 * dirt);
+                        glossAdd += 0.12 * fresh * (tread + shoulder);
+                        specK = 1.0 + 0.7 * fresh * (tread * 0.6 + shoulder);
                     }
                     // rims and brakes: dust and disc glow, per axle
                     float hub = step(5.5, id) * step(id, 7.5);
@@ -396,6 +420,12 @@ Shader "F2/CarPaint"
                     base = lerp(base, half3(0.07, 0.064, 0.056), tread * saturate(0.35 * _Wear + 0.6 * _Dirt));
                     coatK *= lerp(1.0 + 0.3 * band, 1.15 * (1.0 - 0.75 * _Wear) * (1.0 - 0.85 * _Dirt), tread);
                     glossAdd = -0.15 * tread * _Wear;
+                    // fresh rubber in the sun: the rounded shoulder and the tread catch a brighter, tighter sheen (the
+                    // sun side of a new tyre glows softly); wear and dirt take it away. Kept below the old specK 2.
+                    half shoulder = (1.0 - band) * (half)saturate(1.0 - abs(abs(onF.x) - 0.6) * 3.3); // (peaks where the tread rounds into the sidewall)
+                    half fresh = (1.0 - 0.8 * _Wear) * (1.0 - 0.9 * _Dirt);
+                    glossAdd += 0.12 * fresh * (tread + shoulder);
+                    specK = 1.0 + 0.7 * fresh * (tread * 0.6 + shoulder);
                 }
                 #elif defined(_WHEEL)
                 {
@@ -432,9 +462,12 @@ Shader "F2/CarPaint"
                     coatMin = 0.36; envTint = half3(0.8, 0.8, 0.82);
                 }
                 half gloss = saturate(gloss0 + 0.08 * _Wet + glossAdd);
-                // sun with a little wrap (a softer terminator: flanks turned from the sun stay readable) + sky light
-                half wrapL = saturate((nl + 0.2) * (1.0 / 1.2));
-                half3 diff = base * (wrapL * _LightColor0.rgb + amb) * (1.0 - metal * 0.85) * (1.0 - 0.12 * _Wet) * ao; // metal: mostly mirror
+                // sun with a little wrap (a softer terminator: flanks turned from the sun stay readable) + sky light.
+                // Sun side vs shade side: the wrap is narrower and the sky fill a little lower than before (the car read
+                // flat: both sides nearly one tone), and the sun itself a touch stronger, so a panel facing the sun is
+                // clearly lit and the far flank clearly in shade (PaintRoll below still keeps the lit side from clipping)
+                half wrapL = saturate((nl + 0.1) * (1.0 / 1.1)) * 1.08;
+                half3 diff = base * (wrapL * _LightColor0.rgb + amb * 0.82) * (1.0 - metal * 0.85) * (1.0 - 0.12 * _Wet) * ao; // metal: mostly mirror
                 // keep the light and shade in the sun: a saturated paint's strongest channel (red) and every channel
                 // of white / light grey paint went into the grade's shoulder and clipped, so sunlit and turned-away
                 // panels came out one flat colour. PaintRoll (hue kept) brings the shading back.
@@ -591,6 +624,7 @@ Shader "F2/CarPaint"
             {
                 v2f o;
                 UNITY_SETUP_INSTANCE_ID(v); UNITY_TRANSFER_INSTANCE_ID(v, o);
+                FlapOpen(v.vertex, v.normal, v.texcoord.x); // rear wing open on the straights
                 half coat0 = _Coat, gloss0 = _Gloss, metal0 = _Metal;
                 #if defined(_MERGED)
                     half3 cgm; MMat(MId(v.color.a), o.mbase, cgm); coat0 = cgm.x; gloss0 = cgm.y; metal0 = cgm.z;
@@ -619,8 +653,8 @@ Shader "F2/CarPaint"
                 half nh = saturate(dot(N, normalize(L + V)));
                 half sp = min(exp2(3.0 + 6.0 * gloss), 128.0); // (per vertex: no tighter than the mesh can show)
                 half spec = pow(nh, sp) * ndl * min(sp * 0.02, 3.0);
-                half wrapL = saturate((dot(N, L) + 0.2) * (1.0 / 1.2));
-                o.diff = (wrapL * _LightColor0.rgb + ShadeSH9(half4(N, 1))) * (1.0 - metal0 * 0.85) * (1.0 - 0.12 * _Wet) * (1.0 - coat);
+                half wrapL = saturate((dot(N, L) + 0.1) * (1.0 / 1.1)) * 1.08; // (as the full pass: more sun / shade contrast)
+                o.diff = (wrapL * _LightColor0.rgb + ShadeSH9(half4(N, 1)) * 0.82) * (1.0 - metal0 * 0.85) * (1.0 - 0.12 * _Wet) * (1.0 - coat);
                 o.add = env * coat;
                 o.spec = spec * (coat0 + metal0);
                 o.envM = half4(env * metal0, x2 * x2);
