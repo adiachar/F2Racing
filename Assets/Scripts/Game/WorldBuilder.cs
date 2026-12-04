@@ -396,7 +396,7 @@ public static class WorldBuilder
     // How much rubber each track point's racing line carries (0..1, Road.shader uv2.y). Tyres lay rubber where they
     // work hardest: a simple speed model along the line (lateral grip with downforce, engine, brakes; load time only,
     // nothing here feeds the physics), then braking (heaviest), cornering and traction out of slow corners, smoothed
-    // over ~±18 m. The straights keep a light line (0.42).
+    // over ~±18 m. The straights keep a lighter line (0.5).
     static float[] RubberMap(Track t, RacingLine rl)
     {
         int n = t.N; var rub = new float[n];
@@ -439,7 +439,7 @@ public static class WorldBuilder
         for (int i = 0; i < n; i++)
         {
             double m = sum / (2 * W + 1);
-            rub[i] = 0.42f + 0.58f * Mathf.Clamp01((float)System.Math.Pow(m, 0.7) * 1.05f); // (heaviest ~10% of the lap, median ~0.65)
+            rub[i] = 0.5f + 0.5f * Mathf.Clamp01((float)System.Math.Pow(m, 0.7) * 1.05f); // (heaviest ~10% of the lap, median ~0.65)
             sum += e[(i + W + 1) % n] - e[((i - W) % n + n) % n];
         }
         return rub;
@@ -451,19 +451,19 @@ public static class WorldBuilder
     static void RoadLook(Track t, out Color asphalt, out Color dust, out Vector4 wear)
     {
         string id = t.def != null ? t.def.id : "";
-        asphalt = new Color(0.38f, 0.38f, 0.385f); dust = new Color(0.52f, 0.50f, 0.47f); wear = new Vector4(0.5f, 1f, 0.5f, 0.5f);
+        asphalt = new Color(0.357f, 0.357f, 0.362f); dust = new Color(0.52f, 0.50f, 0.47f); wear = new Vector4(0.5f, 1f, 0.5f, 0.5f);
         switch (id)
         {
-            case "monaco":      asphalt = new Color(0.37f, 0.37f, 0.38f);   wear = new Vector4(0.95f, 1f, 0.9f, 0.35f); break; // public streets: patch on patch
-            case "monza":       asphalt = new Color(0.385f, 0.38f, 0.38f);  wear = new Vector4(0.75f, 1f, 0.7f, 0.5f); break;
-            case "spa":         asphalt = new Color(0.36f, 0.365f, 0.37f);  wear = new Vector4(0.55f, 1f, 0.55f, 0.4f); break;  // damp Ardennes: darker
-            case "silverstone": asphalt = new Color(0.365f, 0.365f, 0.375f); wear = new Vector4(0.3f, 0.9f, 0.35f, 0.45f); break; // relaid
-            case "suzuka":      asphalt = new Color(0.375f, 0.375f, 0.38f); wear = new Vector4(0.55f, 1f, 0.5f, 0.45f); break;
-            case "austin":      asphalt = new Color(0.40f, 0.395f, 0.39f);  wear = new Vector4(0.85f, 1f, 0.85f, 0.6f); dust = new Color(0.56f, 0.51f, 0.45f); break; // bumpy, patched
-            case "budapest":    asphalt = new Color(0.405f, 0.40f, 0.39f);  wear = new Vector4(0.6f, 1f, 0.55f, 0.85f); dust = new Color(0.56f, 0.52f, 0.46f); break; // dusty, little used
-            case "catalunya":   asphalt = new Color(0.40f, 0.395f, 0.385f); wear = new Vector4(0.5f, 1f, 0.5f, 0.65f); dust = new Color(0.57f, 0.52f, 0.45f); break; // sun-bleached
-            case "spielberg":   asphalt = new Color(0.37f, 0.37f, 0.375f);  wear = new Vector4(0.4f, 0.95f, 0.4f, 0.45f); break;
-            case "zandvoort":   asphalt = new Color(0.36f, 0.36f, 0.365f);  wear = new Vector4(0.3f, 0.9f, 0.3f, 0.8f); dust = new Color(0.60f, 0.56f, 0.46f); break; // blown sand
+            case "monaco":      asphalt = new Color(0.348f, 0.348f, 0.357f);   wear = new Vector4(0.95f, 1f, 0.9f, 0.35f); break; // public streets: patch on patch
+            case "monza":       asphalt = new Color(0.362f, 0.357f, 0.357f);  wear = new Vector4(0.75f, 1f, 0.7f, 0.5f); break;
+            case "spa":         asphalt = new Color(0.338f, 0.343f, 0.348f);  wear = new Vector4(0.55f, 1f, 0.55f, 0.4f); break;  // damp Ardennes: darker
+            case "silverstone": asphalt = new Color(0.343f, 0.343f, 0.352f); wear = new Vector4(0.3f, 0.9f, 0.35f, 0.45f); break; // relaid
+            case "suzuka":      asphalt = new Color(0.352f, 0.352f, 0.357f); wear = new Vector4(0.55f, 1f, 0.5f, 0.45f); break;
+            case "austin":      asphalt = new Color(0.376f, 0.371f, 0.367f);  wear = new Vector4(0.85f, 1f, 0.85f, 0.6f); dust = new Color(0.56f, 0.51f, 0.45f); break; // bumpy, patched
+            case "budapest":    asphalt = new Color(0.381f, 0.376f, 0.367f);  wear = new Vector4(0.6f, 1f, 0.55f, 0.85f); dust = new Color(0.56f, 0.52f, 0.46f); break; // dusty, little used
+            case "catalunya":   asphalt = new Color(0.376f, 0.371f, 0.362f); wear = new Vector4(0.5f, 1f, 0.5f, 0.65f); dust = new Color(0.57f, 0.52f, 0.45f); break; // sun-bleached
+            case "spielberg":   asphalt = new Color(0.348f, 0.348f, 0.352f);  wear = new Vector4(0.4f, 0.95f, 0.4f, 0.45f); break;
+            case "zandvoort":   asphalt = new Color(0.338f, 0.338f, 0.343f);  wear = new Vector4(0.3f, 0.9f, 0.3f, 0.8f); dust = new Color(0.60f, 0.56f, 0.46f); break; // blown sand
         }
     }
 

@@ -243,26 +243,26 @@ fixed4 frag (v2f i) : SV_Target
 
     // ---- rubber laid along the racing line: a broad soft band plus the two tyre tracks; darker the more rubber the
     // line carries (WorldBuilder: braking zones, corners, traction out of slow corners), lighter on the straights.
-    // The band widens with the rubber, ~1.8 m half width on the straights to ~2.9 m through the corners (every car
+    // The band widens with the rubber, ~2.1 m half width on the straights to ~3.2 m through the corners (every car
     // takes its own line there), and is scaled per circuit (_Wear.y)
     half x = (half)i.misc.x;
     half rubAmt = (half)saturate(i.misc.y);
-    half broad = saturate(1.0 - x * x * (0.3 - 0.18 * rubAmt * rubAmt));
+    half broad = saturate(1.0 - x * x * (0.22 - 0.12 * rubAmt * rubAmt)); // (~2.1 m half width on the straights, ~3.2 m in the corners)
     half tracks = saturate(1.0 - abs(abs(x) - 0.8) * 2.0);     // wheels ~1.6 m apart
     // (rubAmt x (0.3 + 0.7 rubAmt), was rubAmt^2: the line now reads on the straights too, a little)
-    half rub = kerb ? 0.0 : saturate(rubAmt * (0.3 + 0.7 * rubAmt) * broad * (0.6 + 0.4 * tracks) * (0.75 + 0.5 * blotch) * (half)_Wear.y);
+    half rub = kerb ? 0.0 : saturate(rubAmt * (0.3 + 0.7 * rubAmt) * broad * (0.5 + 0.5 * tracks) * (0.75 + 0.5 * blotch) * (half)_Wear.y);
 #ifdef ROAD_HQ
     // soft streaks along the direction of travel (each tyre lays its own); faded once a pixel spans ~17 cm across
     float xs = i.misc.x;
     half streak = (half)(0.5 + 0.5 * sin(xs * 21.0 + sin(xs * 6.3 + along * 0.013) * 1.7));
     rub *= lerp(1.0, 0.7 + 0.6 * streak, (half)saturate(1.0 - wl * 5.0));
 #endif
-    col *= 1.0 - 0.64 * rub; // (0.58 -> 0.64: through the corners the line is near black, as after a race weekend)
+    col *= 1.0 - 0.72 * rub; // (0.58 -> 0.72: through the corners the line is near black, as after a race weekend)
 #ifdef ROAD_HQ
     // ---- tyre marks: single cars' pairs of soft dark lines along and around the racing line, more where the line
     // carries more rubber
     half marks = TyrePair(xs, along, 53.0, 1.0, 1.3, wl) + TyrePair(xs, along, 79.0, 2.0, 2.6, wl);
-    col *= 1.0 - (half)saturate(marks) * (0.08 + 0.2 * rubAmt) * (0.7 + 0.6 * blotch) * (1.0 - kerbF);
+    col *= 1.0 - (half)saturate(marks) * (0.12 + 0.28 * rubAmt) * (0.7 + 0.6 * blotch) * (1.0 - kerbF);
     // braking zones (heavy rubber): short, dark lock-up streak pairs from flat-spotting fronts, along the line
     float bz = saturate(((float)rubAmt - 0.7) * 4.0);
     UNITY_BRANCH
@@ -278,8 +278,8 @@ fixed4 frag (v2f i) : SV_Target
     // (a light veil only: at 0.45 the outer thirds of the road went chalk white in the sun)
     // and a light dust film over all the asphalt off the line (_Wear.w), from ~2.2 m beside it: the swept, rubbered
     // line and the dusty rest read apart, as on a real circuit (not on the kerbs)
-    half offL = saturate(x * x * 0.1 - 0.5) * (1.0 - kerbF);
-    col = lerp(col, _Dust.rgb * (1.0 + 0.3 * grain), (edge * 0.2 + offL * (half)_Wear.w * 0.2) * (1.0 - rub) * (1.0 - 0.3 * inPatch));
+    half offL = saturate(x * x * 0.09 - 0.55) * (1.0 - kerbF);
+    col = lerp(col, _Dust.rgb * (1.0 + 0.3 * grain), (edge * 0.2 + offL * (half)_Wear.w * 0.3) * (1.0 - rub) * (1.0 - 0.3 * inPatch));
 
     // ---- the outer edge of the mesh: the last ~1.5 pixels fade to a dark dirt tone, so the polygon edge against the
     // verge or the kerb has far less contrast to step (no hard, jagged line in bends without MSAA)
@@ -291,8 +291,8 @@ fixed4 frag (v2f i) : SV_Target
     // ---- marbles: off the line in the corners (where the rubber is heaviest) worn-off pellets darken the surface a
     // little (their mean only: single pellets boiled under the car at speed)
     float ae = abs(lat);
-    // (from 3 m beside the line: the rubbered band is wider through the corners now)
-    half marbZ = (half)(saturate((i.misc.y - 0.62) * 3.0) * saturate(abs(i.misc.x) - 3.0) * saturate((_HalfWidth - 0.3 - ae) * 2.0)) * (1.0 - kerbF);
+    // (from 3.2 m beside the line: the rubbered band is wider through the corners now)
+    half marbZ = (half)(saturate((i.misc.y - 0.62) * 3.0) * saturate(abs(i.misc.x) - 3.2) * saturate((_HalfWidth - 0.3 - ae) * 2.0)) * (1.0 - kerbF);
     col *= 1.0 - marbZ * 0.12 * (1.0 - 0.5 * inPatch);
 
     // ---- timing loops: a pair of sealed saw cuts 0.6 m apart across the road, evenly round the lap and at the sector
@@ -452,7 +452,7 @@ fixed4 frag (v2f i) : SV_Target
     half s = saturate(dot((half3)V, R));
     half lobe = saturate(s * 1.6 - 0.6); lobe *= lobe;
     half s2 = s * s, s4 = s2 * s2, s8 = s4 * s4, s16 = s8 * s8, s32 = s16 * s16;
-    half gloss = 0.35 + 0.55 * rub + 0.4 * paint + 0.12 * kerbF + 0.35 * tar; // (kerbs 0.5 -> 0.12: the white sheen turned the red blocks pink)
+    half gloss = 0.35 + 0.2 * rub + 0.4 * paint + 0.12 * kerbF + 0.35 * tar; // (kerbs 0.5 -> 0.12: the white sheen turned the red blocks pink)
     // (dry sheen held down: RR3's sunlit asphalt is a neutral mid grey, about 150-160 sRGB)
     half f = 1.0 - saturate(dot((half3)V, N)); half f2 = f * f; half fres = f2 * f2 * f;
     // the dry sheen fades at steep views (TV cameras, high replays): it made the road pale and pinkish from above;
