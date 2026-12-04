@@ -674,11 +674,11 @@ public static class People
 
     static void P(Vector4[] pal, int i, Color c, float gloss) { var lc = c.linear; pal[i] = new Vector4(lc.r, lc.g, lc.b, gloss); }
     // a livery colour as race-suit cloth: livery colours are car paint (deep, saturated for the clear coat under the
-    // sun); matte cloth in the same colour reads a little softer and darker (white and black stay as they are)
+    // sun); matte cloth in the same colour reads a little softer and darker; white is capped at an off-white (0.86)
     public static Color Cloth(Color c)
     {
         Color.RGBToHSV(c, out float h, out float s, out float v);
-        return Color.HSVToRGB(h, s * 0.9f, v * (1f - 0.18f * s));
+        return Color.HSVToRGB(h, s * 0.9f, Mathf.Min(v * (1f - 0.18f * s), 0.86f));   // (white cloth is never paper white: Adi, "too white")
     }
     public static void DriverPalette(Vector4[] pal, Livery l, Color helmet)
     {

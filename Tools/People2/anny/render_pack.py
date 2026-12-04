@@ -83,6 +83,20 @@ def shot(name, eye, tgt, lens, rx=900, ry=1100):
     sc.render.filepath = f'{OUT}/{name}.png'; bpy.ops.render.render(write_still=True)
 z = lambda f: lo_[2] + f * Hh
 MODE = a[4] if len(a) > 4 else ''
+if MODE == 'collar':   # (the collar's red / white edge, close)
+    for nm_, e_ in (('colF', (0, -0.55, 0.84)), ('colS', (0.55, 0, 0.84)), ('colB', (0, 0.55, 0.84)), ('colQ', (0.4, -0.4, 0.83))):
+        shot(nm_, (cx + e_[0], e_[1], z(e_[2])), (cx, 0, z(0.82)), 85, 1000, 1000)
+    sys.exit(0)
+if MODE == 'shoulder':   # (the shoulder tops: the yoke's edge, from above and the side)
+    for nm_, e_, t_ in (('shT', (0.25, -0.25, 1.0), (0.12, 0, 0.83)), ('shS', (0.8, -0.1, 0.86), (0.1, 0, 0.82)), ('shB', (0.35, 0.5, 0.95), (0.1, 0, 0.82)), ('shU', (0.12, -0.05, 1.25), (0.12, 0, 0.8))):
+        shot(nm_, (cx + e_[0], e_[1], z(e_[2])), (cx + t_[0], t_[1], z(t_[2])), 50, 1000, 1000)
+    sys.exit(0)
+if MODE == 'wide':   # (the helmet on the driver, head to waist, eight sides)
+    import math
+    for k_ in range(8):
+        a_ = math.radians(k_ * 45)
+        shot(f'wide{k_}', (cx + 2.2 * math.sin(a_), -2.2 * math.cos(a_), z(0.80)), (cx, 0, z(0.76)), 70, 900, 1000)
+    sys.exit(0)
 if MODE == 'fit':   # (how the helmet sits on the neck: head height, four sides and from below the chin)
     for nm_, e_ in (('fitF', (0, -1.0, 0.86)), ('fitS', (1.0, 0, 0.86)), ('fitB', (0, 1.0, 0.86)), ('fitQ', (0.62, -0.7, 0.80)), ('fitL', (-0.7, -0.62, 0.78))):
         shot(nm_, (cx + e_[0], e_[1], z(e_[2])), (cx, 0, z(0.86)), 85, 800, 800)
