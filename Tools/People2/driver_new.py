@@ -30,7 +30,8 @@ ANNY_GLB = 'Art/People3/driver_anny/driver_anny.glb'
 # the fitted suit (Anny frame) the decals snap to: anny_glb.py's input, also kept in the repo next to the glb
 DECAL_OBJ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../Art/People3/driver_anny/suit_fit_points.npy')
 HEAD, SPINE3 = 5, 3
-AO_BAKE, AO_DIST, AO_STRENGTH = True, 0.16, 0.85   # baked ambient occlusion (bake_ao): on, ray reach (m), strength
+AO_BAKE, AO_DIST, AO_STRENGTH = False, 0.16, 0.85   # baked ambient occlusion (bake_ao): off (Adi: it read as a dirty suit in game), ray reach (m), strength
+COLLAR_TRIM = False   # the collar's dark piping welt and the contact shadow below it: off (Adi: "something black on the neck")
 NECK_Y = 1.55            # Body_Suited faces below this keep (neck); above is the face / skull inside the helmet
 HELMET_LODS = [None, 900, 400, 150]
 HELMET_SCALE = 1.08
@@ -448,7 +449,7 @@ def build(repo, A, Q, rect):
     sleeve = smooth(nn[..., 1], 0.82, 0.9) * smooth(np.abs(p[..., 0]), 0.2, 0.24) * smooth(p[..., 1], 1.0, 1.05) * smooth(np.abs(p[..., 0]), 0.0, 0.02)
     # (the stripes are 1-2 cm wide bands: by the normal on the legs / torso, the top of the arm on the sleeves)
     acc = np.maximum(side, sleeve) * cov
-    if cedge is not None:   # (the collar stands proud of the suit, its own piece: a soft contact shadow on the cloth below its foot)
+    if cedge is not None and COLLAR_TRIM:   # (the collar stands proud of the suit, its own piece: a soft contact shadow on the cloth below its foot)
         ccx, ccz, ta, ty, rb, cuv = cedge
         a_ = np.arctan2(p[..., 0] - ccx, p[..., 2] - ccz)
         dn = np.interp(a_, np.r_[ta - 2 * np.pi, ta, ta + 2 * np.pi], np.r_[ty, ty, ty]) - p[..., 1]
@@ -489,7 +490,7 @@ def build(repo, A, Q, rect):
     for k in range(4):
         parts = [(suit[k], A.map('suit', suit[k].uv), 'dsuit')] + dec.get(k, []) + [(boots[k], A.map('boots', boots[k].uv), 'dboot'),
                  (gloves[k], A.map('gloves', gloves[k].uv), 'dglove'), (neck[k], tile_uv('neck', len(neck[k].P)), 'dneck')]
-        if k == 0 and pip is not None: parts.append((pip, tile_uv('dark', len(pip.P)), 'dtrim'))
+        if k == 0 and pip is not None and COLLAR_TRIM: parts.append((pip, tile_uv('dark', len(pip.P)), 'dtrim'))
         if HELMET_LODS[k] is None:
             parts += H
             m = finalize_n(parts, None)
