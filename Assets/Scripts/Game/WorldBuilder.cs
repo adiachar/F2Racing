@@ -543,7 +543,7 @@ public static class WorldBuilder
         var sunGo = new GameObject("Sun"); sunGo.transform.SetParent(root);
         var sun = sunGo.AddComponent<Light>(); sun.type = LightType.Directional; sun.color = new Color(1f, 0.95f, 0.86f); sun.intensity = 1.45f;
         sun.shadows = LightShadows.Soft; sun.shadowStrength = 0.8f; sun.shadowBias = 0.03f; sun.shadowNormalBias = 0.3f;
-        sunGo.transform.rotation = Quaternion.Euler(48, -35, 0);
+        sunGo.transform.rotation = Quaternion.Euler(38, -35, 0); // afternoon (~4 pm): 38 deg makes shadows ~40 % longer than 48 (walls, barriers, cars)
         var skyLook = Sky.Setup(t, Street(t), sun);
 
         // ground: Ground.shader (world-space detail + a macro layer, mowing stripes, barrier wear, gravel ruts) on the
@@ -989,6 +989,7 @@ public static class WorldBuilder
         if (roadR != null) { if (LightBake.Active) roadR.sharedMaterial = roadMat; else RoadShaded = false; }
         if (roadR != null && LightBake.Active) RoadShadow.Build(t, root.gameObject, roadR, sun); // sharp sun shadows on the road (before batching)
         EnvSurface.Attach(root.gameObject, GroundShaded ? groundSh : null, FoliageShader, ModelInstancing.ShaderFor(root.gameObject)); // Low: LOD 150 (mip bias, no sway)
+        RibbonLod.Build(t, root.gameObject); // the road, kerbs, verges, gravel, run-off strips, pavements: 256 m tiles with a far twin (RibbonLod.cs)
         SectorVisibility.Prepare(t, root.gameObject); // cut circuit-wide meshes into tiles, per-sector view sets (SectorVisibility.cs)
         StaticBatchingUtility.Combine(root.gameObject);
 
@@ -1005,6 +1006,7 @@ public static class WorldBuilder
         probe.cullingMask = 1 << Sky.Layer; probe.farClipPlane = 3000;
         // clouds + sun glare (camera-following, so made after static batching); renders the probe once, clouds included
         Sky.Create(root, skyLook, -sunGo.transform.forward, probe);
+        FarSkyline.Build(root, t, -sunGo.transform.forward); // the real far mountains as a sky band (FarSkyline.cs; 1 draw call)
         // trackside reflections for the car paint: small world cubes along the lap, baked once (Medium / High; CarEnv.cs)
         CarEnv.Attach(root, t);
         // what the car paint reflects below the horizon (the road), and full reflections unless in shade

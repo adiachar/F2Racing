@@ -61,6 +61,7 @@ Shader "F2/CarPaint"
         _Rim ("Carbon: halo look (titanium edge sheen, dark inside face)", Float) = 0
         _Cockpit ("Carbon: cockpit surround (padded headrest, shade inside the tub)", Float) = 0
         _Ghost ("Ghost fade (penalty; per renderer via MaterialPropertyBlock, CarGhost.cs)", Range(0, 1)) = 0
+        _Cull ("Cull (2 back; 0 off: thin single-skin parts drawn from both sides, CarModel.FaceTwins)", Float) = 2
     }
     CGINCLUDE
     #include "UnityCG.cginc"
@@ -204,6 +205,10 @@ Shader "F2/CarPaint"
         Pass
         {
             Tags { "LightMode"="ForwardBase" }
+            // thin single-skin parts (wings, floor, suspension, tub, mirrors, tyres) and the merged rivals: both sides
+            // from ONE set of triangles (Cull Off + the facing below) instead of a mirrored twin of every triangle
+            // (CarModel.Twin): the same picture with half their vertices and triangles
+            Cull [_Cull]
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
@@ -261,10 +266,22 @@ Shader "F2/CarPaint"
                 return o;
             }
 
-            fixed4 frag (v2f i) : SV_Target
+            fixed4 frag (v2f i, float facing : VFACE) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
-                half3 N = normalize(i.n);
+                // the back of a thin part (Cull Off): the normal turned round, and the back face's baked AO (vertex B),
+                // as the mirrored twin had them. fs is +1 on every front face (one-sided parts never see -1)
+                float fs = facing > 0.0 ? 1.0 : -1.0;
+                float3 onF = normalize(i.on) * fs;
+                half3 N = normalize(i.n) * (half)fs;
+                half3 amb = i.amb, envSH = i.envSH;
+                float aoCh = fs > 0.0 ? i.col.r : i.col.b;
+                if (fs < 0.0)
+                {
+                    half3 Vb = normalize(_WorldSpaceCameraPos.xyz - i.wp);
+                    amb = ShadeSH9(half4(N, 1));
+                    envSH = ShadeSH9(half4(reflect(-Vb, N), 1));
+                }
                 half3 V = normalize(_WorldSpaceCameraPos.xyz - i.wp);
                 half3 L = normalize(_WorldSpaceLightPos0.xyz);
                 half nl = dot(N, L), ndl = saturate(nl);
@@ -275,10 +292,10 @@ Shader "F2/CarPaint"
                 #endif
                 if (_Livery > 0.5)
                 {
-                    float2 lw = LiverySplit(i.op, normalize(i.on).y, _Livery - 1.0);
+                    float2 lw = LiverySplit(i.op, onF.y, _Livery - 1.0);
                     base = lerp(lerp(base, _Color2.rgb, lw.x), _Color3.rgb, lw.y); // (float weights: never cast a mask to half)
                 }
-                half ao = lerp(1.0, i.col.r, _AO);
+                half ao = lerp(1.0, (half)aoCh, _AO);
                 half coatK = _Coat, metal = _Metal, specK = 1.0, glossAdd = 0.0, gloss0 = _Gloss;
                 float3 emis = 0; half3 envTint = 1; // (emis: built from part masks, float)
                 float visorK = 0.0; // (a part mask: float)
@@ -287,8 +304,8 @@ Shader "F2/CarPaint"
                 {
                     // one mesh, many parts: the part ID picks the material (see MMat)
                     float id = MId(i.col.a); half3 cgm; MMat(id, base, cgm);
-                    coatK = cgm.x; gloss0 = cgm.y; metal = cgm.z; ao = i.col.r;
-                    float3 on = normalize(i.on);
+                    coatK = cgm.x; gloss0 = cgm.y; metal = cgm.z; ao = (half)aoCh;
+                    float3 on = onF;
                     float body = MIs(id, 0) * step(0.5, MP(_LivC).a);
                     base = lerp(base, MLivery(i.op, on.y, MP(_LivC).a - 1.0, MP(_Color).rgb, MP(_LivB).rgb, MP(_LivC).rgb), body);
                     // carbon weave (carbon parts, the wings' undersides) while it is big enough on screen
@@ -332,7 +349,7 @@ Shader "F2/CarPaint"
                 {
                     // 2x2 twill: tows ~3 mm wide, alternating direction on a diagonal staircase (Weave above); none on
                     // the halo (painted satin, as the real ones)
-                    float3 on = normalize(i.on);
+                    float3 on = onF;
                     float hr = step(0.5, _Rim);
                     float2 wv = Weave(i.op, on, WeaveFade(i.op) * (1.0 - hr));
                     float under = step(0.5, _Under);
@@ -368,7 +385,7 @@ Shader "F2/CarPaint"
                 #elif defined(_TYRE)
                 {
                     float r = length(i.op.yz) / _TyreR;
-                    half tread = 1.0 - smoothstep(0.35, 0.8, abs(normalize(i.on).x));
+                    half tread = 1.0 - smoothstep(0.35, 0.8, abs(onF.x));
                     // moulded bands on the sidewall (no lettering): two thin rings, a touch lighter and satin
                     half band = (smoothstep(0.655, 0.665, r) - smoothstep(0.69, 0.70, r)) + (smoothstep(0.925, 0.935, r) - smoothstep(0.95, 0.96, r));
                     band *= 1.0 - tread;
@@ -417,7 +434,7 @@ Shader "F2/CarPaint"
                 half gloss = saturate(gloss0 + 0.08 * _Wet + glossAdd);
                 // sun with a little wrap (a softer terminator: flanks turned from the sun stay readable) + sky light
                 half wrapL = saturate((nl + 0.2) * (1.0 / 1.2));
-                half3 diff = base * (wrapL * _LightColor0.rgb + i.amb) * (1.0 - metal * 0.85) * (1.0 - 0.12 * _Wet) * ao; // metal: mostly mirror
+                half3 diff = base * (wrapL * _LightColor0.rgb + amb) * (1.0 - metal * 0.85) * (1.0 - 0.12 * _Wet) * ao; // metal: mostly mirror
                 // keep the light and shade in the sun: a saturated paint's strongest channel (red) and every channel
                 // of white / light grey paint went into the grade's shoulder and clipped, so sunlit and turned-away
                 // panels came out one flat colour. PaintRoll (hue kept) brings the shading back.
@@ -446,11 +463,11 @@ Shader "F2/CarPaint"
                     half4 envRaw = UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0, R, envLod);
                     env = DecodeHDR(envRaw, unity_SpecCube0_HDR);
                     // the sky reflection probe when there is one; without it (black cube) the sky light along R
-                    env = max(env, i.envSH * 0.9);
+                    env = max(env, envSH * 0.9);
                     // the road below the horizon: a crisp horizon line on glossy paint, a soft one on rubber. _GroundRefl
                     // arrives through SetGlobalColor (sRGB -> linear: 0.15 becomes 0.02, a black road); the grey sky light
                     // from below (SH along R) is the floor, about what sunlit asphalt sends back
-                    half grL = dot(i.envSH, half3(0.2126, 0.7152, 0.0722)) * 0.9;
+                    half grL = dot(envSH, half3(0.2126, 0.7152, 0.0722)) * 0.9;
                     half3 gr = max(_GroundRefl.rgb, half3(grL, grL, grL));
                     env = lerp(env, gr, 1.0 - smoothstep(lerp(-0.35, -0.05, gloss), 0.015, R.y));
                 }
@@ -470,7 +487,7 @@ Shader "F2/CarPaint"
                 spec += (half)pow(nh, 2048.0) * ndl * 14.0 * saturate((gloss - 0.8) * 6.0);
                 // a broad soft sun sheen on the clear coat (the wide glow round the hot spot a real lacquer shows,
                 // so a panel turned towards the sun brightens over a large area, not only in a pin-point)
-                spec += (half)pow(nh, 48.0) * ndl * 0.35 * saturate((gloss - 0.7) * 5.0);
+                spec += (half)pow(nh, 48.0) * ndl * 0.6 * saturate((gloss - 0.7) * 5.0);
                 spec *= specK * ao * inShade;
                 // the halo's satin coat mirrors the sky mostly neutral (rimK > 0 only on the halo; a float mask)
                 half envL = dot(env, half3(0.2126, 0.7152, 0.0722));
@@ -478,7 +495,7 @@ Shader "F2/CarPaint"
                 half3 col = diff * (1.0 - coat) + KeepHue(env * coat, base, x2 * x2) + env * (metal * base) + spec * _LightColor0.rgb * (coatK + metal) + emis;
                 // fabric: a soft grazing sheen (fibres catching the light at the silhouette) and a lifted terminator,
                 // so the suit, gloves and pads read as cloth and not plastic
-                col += (half3)(fabric * x2 * x * (base * 2.0 + 0.012) * (i.amb + _LightColor0.rgb * saturate(nl + 0.5)));
+                col += (half3)(fabric * x2 * x * (base * 2.0 + 0.012) * (amb + _LightColor0.rgb * saturate(nl + 0.5)));
                 // halo: a faint sky sheen along its rims and top edge, kept neutral (the blue sky through the grade's
                 // warm-magenta tint drew a violet line along the halo); its coat reflection is mostly neutral too
                 col += (half3)(rimK * x2 * envL * 0.4);
@@ -490,6 +507,31 @@ Shader "F2/CarPaint"
                 UNITY_APPLY_FOG(i.fogCoord, c);
                 c.rgb = F2Grade(c.rgb); // colour grade + tone curve (Grade.cginc)
                 return c;
+            }
+            ENDCG
+        }
+        // shadow maps (only when the bake is off; LightBake.Active turns them off): the thin parts cast from either side
+        // (Cull [_Cull], as above; the fallback's caster culled their back faces, which the mirrored twins used to cover)
+        Pass
+        {
+            Tags { "LightMode"="ShadowCaster" }
+            Cull [_Cull]
+            CGPROGRAM
+            #pragma vertex vertSh
+            #pragma fragment fragSh
+            #pragma target 3.0
+            #pragma multi_compile_shadowcaster
+            #include "UnityCG.cginc"
+            struct v2fSh { V2F_SHADOW_CASTER; };
+            v2fSh vertSh (appdata_base v)
+            {
+                v2fSh o;
+                TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
+                return o;
+            }
+            float4 fragSh (v2fSh i) : SV_Target
+            {
+                SHADOW_CASTER_FRAGMENT(i)
             }
             ENDCG
         }
@@ -505,6 +547,8 @@ Shader "F2/CarPaint"
         Pass
         {
             Tags { "LightMode"="ForwardBase" }
+            // thin parts from both sides, as the full pass (one set of triangles; the back face drawn as the side in shade)
+            Cull [_Cull]
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
@@ -586,9 +630,13 @@ Shader "F2/CarPaint"
                 return o;
             }
 
-            fixed4 frag (v2f i) : SV_Target
+            fixed4 frag (v2f i, float facing : VFACE) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
+                // the back of a thin part (Cull Off): the light here was worked out per vertex for the front, so the
+                // back is drawn as the side in shade (undersides of wings and floor, the inside of the tub): its own
+                // AO (vertex B), sky light only, a dimmer coat; bf is 0 on every front face
+                float bf = facing > 0.0 ? 0.0 : 1.0;
                 #if defined(_MERGED)
                 half3 base = MP(_Color).rgb;
                 #else
@@ -600,9 +648,10 @@ Shader "F2/CarPaint"
                     base = lerp(lerp(base, _Color2.rgb, lw.x), _Color3.rgb, lw.y); // (float weights: never cast a mask to half)
                 }
                 float3 emis = 0; // (built from part masks: float)
-                half ao = lerp(1.0, i.col.r, _AO);
+                float aoCh = lerp(i.col.r, i.col.b, bf);
+                half ao = lerp(1.0, (half)aoCh, _AO);
                 #if defined(_MERGED)
-                    float id = MId(i.col.a); base = i.mbase; ao = i.col.r;
+                    float id = MId(i.col.a); base = i.mbase; ao = (half)aoCh;
                     base = lerp(base, MLivery(i.op, i.ny, MP(_LivC).a - 1.0, MP(_Color).rgb, MP(_LivB).rgb, MP(_LivC).rgb), MIs(id, 0) * step(0.5, MP(_LivC).a));
                     float front = step(id, 4.5) + MIs(id, 6), hub = step(5.5, id) * step(id, 7.5);
                     float dust = lerp(MP(_Axle).y, MP(_Axle).x, front) * hub, disc = i.col.g * hub;
@@ -624,7 +673,8 @@ Shader "F2/CarPaint"
                 float mirP = _Mirror;
                 #endif
                 base = lerp(base, half3(0.05, 0.052, 0.056), mirP * step(0.45, abs(i.op.x))); // mirror glass
-                half3 c3 = (half3)PaintRoll((float3)(base * i.diff * ao), 0.0) + (KeepHue(i.add, base, i.envM.w) + i.spec * _LightColor0.rgb + i.envM.rgb * base) * (0.3 + 0.7 * ao) + emis;
+                half shadeK = (half)(1.0 - 0.5 * bf), coatK = (half)(1.0 - 0.6 * bf), specK = (half)(1.0 - bf);
+                half3 c3 = (half3)PaintRoll((float3)(base * i.diff * ao * shadeK), 0.0) + (KeepHue(i.add * coatK, base, i.envM.w) + i.spec * specK * _LightColor0.rgb + i.envM.rgb * base * coatK) * (0.3 + 0.7 * ao) + emis;
                 #if defined(F2_GHOST)
                 { float ghost = GHOST_G; F2GhostClip(i.pos.xy, ghost); c3 = (half3)F2GhostTint((float3)c3, ghost, sqrt((float)i.envM.w)); } // (as the full pass; graze = sqrt((1 - N.V)^4))
                 #endif

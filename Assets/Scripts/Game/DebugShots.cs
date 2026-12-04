@@ -73,7 +73,7 @@ using UnityEngine;
 public partial class GameManager
 {
     bool shotFreeze;          // shot mode: no physics steps (part of Paused)
-    int shotCars = -1;        // shot mode: number of rivals (overrides the menu's count), -1 = normal play
+    int shotCars = -1; float shotDmg;        // shot mode: number of rivals (overrides the menu's count), -1 = normal play
     bool shotHud;             // shot mode: draw the HUD
     bool ShotsHideHud => shotFreeze && !shotHud;
     static readonly string[] ShotCamNames = { "chase", "far", "cockpit", "halo", "tv" }; // camMode 0-4
@@ -113,6 +113,7 @@ public partial class GameManager
         shotFreeze = true;
         ShotsHudParams(q); // map=, lookback=, tilt=, side= (GameManagerLookBack.cs)
         ShotsCineParams(q); // fly=, at=, fov=, three=, overview=, yaw= (ShotCine.cs)
+        shotDmg = Mathf.Clamp01(DebugShots.GetF(q, "dmg", 0f)); // dmg=: every rival's front-left wing damaged this much (CarLod: split pieces cull with LOD0)
         shotGhost = Mathf.Max(0f, DebugShots.GetF(q, "ghost", 0f)); // ghost=: the practice ghost this many m ahead (GameManagerPractice.cs)
         shotPen = Mathf.Max(0f, DebugShots.GetF(q, "pen", 0f)); shotPenG = Mathf.Min(1f, DebugShots.GetF(q, "peng", -1f)); // pen=, peng= (PenaltyServe.cs)
     }
@@ -146,6 +147,7 @@ public partial class GameManager
             double rl = System.Math.Max(-hw, System.Math.Min(hw, line.off[j] + dl));
             rivals[k].Place(j, rl, kmh / 3.6);
             rivals[k].car.gridHold = false;
+            if (shotDmg > 0f) rivals[k].car.damage.wingFL = shotDmg;
         }
         ShotsAlongside(i, hw); // side=<m>: rival 0 alongside (GameManagerLookBack.cs)
         ShotsThreeWide(i, hw); // three=1 (ShotCine.cs)

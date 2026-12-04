@@ -51,7 +51,7 @@ Shader "F2/CarShadow"
         // the shade at this ground point: full near the car, ~55 % at 5 m behind it (consistent for every
         // triangle landing on the same pixel, so the stencil's "first one wins" never shows)
         float d = dot(_ShadowAway.xyz, p) - _ShadowAway.w;
-        float fade = 1.0 - 0.45 * saturate((d - 1.2) / 4.0);
+        float fade = 1.0 - 0.25 * saturate((d - 1.2) / 4.0); // (0.45 washed the shadow out behind the car)
         float fog = 1.0;
         #if defined(FOG_LINEAR) || defined(FOG_EXP) || defined(FOG_EXP2)
             UNITY_CALC_FOG_FACTOR(o.pos.z);
@@ -66,7 +66,7 @@ Shader "F2/CarShadow"
             ratio = saturate(gs / max(gl, 1e-3));
         }
         // _ShadowSun.w: up to ~0.52 (sun height, cloud, rain, the car in baked shade): 0.52 = the full baked shade
-        float k = saturate(_ShadowSun.w / 0.52) * fade * fog * (1.0 - 0.5 * rim) * (1.0 - 0.7 * soft);
+        float k = saturate(_ShadowSun.w / 0.52) * fade * fog * (1.0 - 0.5 * rim) * (1.0 - 0.4 * soft); // (0.7: the wing / tyre-top shade was barely visible)
         o.col = float4(lerp(float3(1.0, 1.0, 1.0), ratio, k), 1.0);
         return o;
     }

@@ -98,7 +98,10 @@ public static class TracksideArt
         else if (n < 0.06f) k -= 0.14f; // binder pits
         return Mul(new Color32(124, 123, 120, 255), k);
     }
-    static readonly string[] StandNames = { "TRIBUNA AURORA", "TRIBUNA DEL PARCO", "TRIBUNA VELOCE", "TRIBUNA SOLE" };
+    static readonly string[] StandNamesIt = { "TRIBUNA AURORA", "TRIBUNA DEL PARCO", "TRIBUNA VELOCE", "TRIBUNA SOLE" };
+    // (Italian names at Monza only: elsewhere a "TRIBUNA" sign read as the wrong country)
+    static readonly string[] StandNamesEn = { "AURORA STAND", "PARK STAND", "VELOCITY STAND", "SUNSET STAND" };
+    static string[] StandNames = StandNamesIt;
     static readonly Color32[] StandBack = { new Color32(150, 22, 30, 255), new Color32(22, 40, 92, 255), new Color32(18, 92, 52, 255), new Color32(26, 26, 30, 255) };
     // x 512..1023, y 320..511 (lx 0..511, ly 0..191)
     static Color32 ExtraPixel(int lx, int ly)
@@ -192,8 +195,9 @@ public static class TracksideArt
     static Color32 Mul(Color32 c, float k) => new Color32(B(c.r * k), B(c.g * k), B(c.b * k), c.a);
 
     // ---------------------------------------------------------------- atlas
-    public static Texture2D Atlas()
+    public static Texture2D Atlas(bool italian = true)
     {
+        StandNames = italian ? StandNamesIt : StandNamesEn;
         var px = new Color32[AW * AH];
         for (int y = 0; y < AH; y++)
             for (int x = 0; x < OW; x++)

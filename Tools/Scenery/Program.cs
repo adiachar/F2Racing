@@ -178,9 +178,9 @@ static class Program
             rng = new System.Random((int)(h & 0x7fffffff));
             var bb = t.Bounds(); float cx = (float)(bb.minX + bb.maxX) / 2;
             padX0 = cx - 400; padX1 = cx + 400; padZ0 = (float)bb.minY - 780; padZ1 = (float)bb.minY - 300;
-            if (d.id == "monza")
             {
-                var wp = Path.Combine(Root, "Assets/Resources/World/Monza.bytes");
+                // every circuit with a real map (Resources/World/<Id>.bytes, Tools/RealWorld): Monza first, all ten since 2026-12-03
+                var wp = Path.Combine(Root, "Assets/Resources/World/" + char.ToUpperInvariant(d.id[0]) + d.id.Substring(1) + ".bytes");
                 if (File.Exists(wp)) world = WorldData.Parse(File.ReadAllBytes(wp));
             }
             FindCorners(); Trackside(); BuildField(); Marks(); ExistingTrees(); ExistingWorld();

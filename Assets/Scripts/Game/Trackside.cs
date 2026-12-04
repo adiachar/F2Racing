@@ -1187,7 +1187,9 @@ public static class Trackside
                     for (int k = 0; k < rf; k++)
                     {
                         Vector3 fc = bl + T * ((k + 0.5f) * 2f * halfL / rf) + D * 0.3f;
-                        if (monza || (k & 1) == 0) Flag(fc, T, D, ry, 2.7f, 1.7f, TracksideArt.SeatGreen, TracksideArt.PaintWhite, TracksideArt.StripeRed);
+                        // (the green-white-red tricolour at Monza only; elsewhere plain red banners between the blue-yellow ones)
+                        if (monza) Flag(fc, T, D, ry, 2.7f, 1.7f, TracksideArt.SeatGreen, TracksideArt.PaintWhite, TracksideArt.StripeRed);
+                        else if ((k & 1) == 0) Flag(fc, T, D, ry, 2.7f, 1.7f, TracksideArt.StripeRed, TracksideArt.StripeRed, TracksideArt.StripeRed);
                         else Flag(fc, T, D, ry, 2.7f, 1.7f, TracksideArt.StripeBlue, TracksideArt.StripeYellow, TracksideArt.StripeBlue);
                     }
                 }
@@ -2169,7 +2171,7 @@ public static class Trackside
         var parent = new GameObject("Trackside").transform;
         parent.SetParent(root, false);
         Late = new GameObject("TracksideLate");
-        var atlasMat = WorldBuilder.Mat(Color.white, TracksideArt.Atlas(), 0.1f); glassMat = atlasMat;
+        var atlasMat = WorldBuilder.Mat(Color.white, TracksideArt.Atlas(t.def == null || t.def.id == "monza"), 0.1f); glassMat = atlasMat;
         crowdMat = WorldBuilder.Mat(Color.white, TracksideArt.Crowd(), 0.1f);
         Emit(parent, "Trackside", atlasL, atlasMat, null);
         Emit(parent, "Crowd", crowdL, crowdMat, null);
@@ -2224,7 +2226,7 @@ public static class Trackside
             {
                 fenceMat.shader = sh;
                 fenceMat.SetFloat("_Cutoff", 0.5f);
-                fenceMat.SetFloat("_Veil", 1f); // far away the mesh thins to a veil (MSAA coverage) instead of a solid sheet
+                fenceMat.SetFloat("_Veil", 1f); fenceMat.SetFloat("_Mean", 0.28f); // (0.45 read as a grey wall far away; real chain-link covers ~15-30 %) // far away the mesh thins to a veil (MSAA coverage) instead of a solid sheet
                 fenceMat.renderQueue = 2450;
             }
             else

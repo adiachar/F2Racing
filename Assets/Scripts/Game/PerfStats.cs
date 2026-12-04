@@ -13,6 +13,8 @@
 //    against the frustum, clipped to the screen rectangle and capped at 1 screen (near-plane / off-screen cards no
 //    longer blow the sum up)
 //  * sector: current sector / count, renderers hidden by the sets, average set size, the build time of the sets
+//  * rlod: RibbonLod's far twins drawn now (road, verges, gravel, run-off strips), their triangles and the triangles
+//    their fine tiles would have cost on top
 //  * memory: textures (incl. runtime-generated: EnvTex atlases, photo textures, the model atlas, people, wheel), from
 //    size, format and mips (x2 for the ones still readable: CPU copy), and meshes (vertex streams + indices, x2 readable)
 using System.Collections.Generic;
@@ -72,11 +74,13 @@ public class PerfStats : MonoBehaviour
     readonly List<Material> matTmp = new List<Material>(8); readonly Dictionary<Material, string> varKey = new Dictionary<Material, string>(); // (lead, frame-time investigation: less garbage per refresh)
     readonly StringBuilder sb = new StringBuilder(768);
     readonly Dictionary<string, long> otherTop = new Dictionary<string, long>();
+    readonly long[] texTopB = new long[4]; readonly string[] texTopN = new string[4]; readonly long[] meshTopB = new long[4]; readonly string[] meshTopN = new string[4]; float meshRdMB; // (debug overlay: biggest meshes, * = CPU copy kept)
     // where the drawn world triangles are: by distance from the camera (box to eye) and outside the corridor (the box
     // is more than CorridorM from every centreline point: never near the racing surface); the biggest drawn groups
     const float CorridorM = 250f;
     const float ClusterHalf = 6f, ClusterR = 10.4f; // SectorVisibility card clusters: 12 m cubes
     readonly long[] distTris = new long[4]; long offCorTris; int offCorDrawn;
+    int rlodDrawn; long rlodTris, rlodSaved; // RibbonLod far twins drawn now
     float[] corr; string[] group; SectorVisibility corrFor;
     readonly Dictionary<string, long> groupTris = new Dictionary<string, long>();
     readonly List<KeyValuePair<string, long>> topList = new List<KeyValuePair<string, long>>();
@@ -115,6 +119,7 @@ public class PerfStats : MonoBehaviour
         wDrawn = wBefore = wDraws = oDrawn = 0; wTris = wTrisBefore = oTris = 0; cardNow = cardBefore = 0f;
         matSet.Clear(); varSet.Clear();
         for (int k = 0; k < distTris.Length; k++) distTris[k] = 0; offCorTris = 0; offCorDrawn = 0; groupTris.Clear();
+        rlodDrawn = 0; rlodTris = rlodSaved = 0;
         if (cam != null && sv != null)
         {
             if (corrFor != sv || corr == null || corr.Length != sv.Rs.Length) Corridor(sv);
@@ -126,7 +131,8 @@ public class PerfStats : MonoBehaviour
                 var r = sv.Rs[i]; if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
                 bool inF = GeometryUtility.TestPlanesAABB(planes, sv.Box[i]);
                 bool drawn = r.isVisible && !r.forceRenderingOff;
-                bool before = drawn || (inF && r.forceRenderingOff);
+                int twin = i < sv.TwinFine.Length ? sv.TwinFine[i] : 0; // (a far twin: only its fine tile counts "before")
+                bool before = drawn || (inF && r.forceRenderingOff && twin == 0);
                 if (!before) continue;
                 float card = 0f;
                 if (sv.Alpha[i])
@@ -151,6 +157,7 @@ public class PerfStats : MonoBehaviour
                 wBefore++; wTrisBefore += sv.Tris[i]; cardBefore += card;
                 if (!drawn) continue;
                 wDrawn++; wTris += sv.Tris[i]; cardNow += card;
+                if (twin > 0) { rlodDrawn++; rlodTris += sv.Tris[i]; rlodSaved += twin - sv.Tris[i]; }
                 float dc = Mathf.Sqrt(sv.Box[i].SqrDistance(cp));
                 distTris[dc < 150f ? 0 : dc < 400f ? 1 : dc < 1000f ? 2 : 3] += sv.Tris[i];
                 if (corr[i] > CorridorM) { offCorTris += sv.Tris[i]; offCorDrawn++; }
@@ -190,7 +197,7 @@ public class PerfStats : MonoBehaviour
 
     void Memory()
     {
-        long tex = 0, gen = 0, mesh = 0; texCount = meshCount = 0;
+        long tex = 0, gen = 0, mesh = 0, meshRd = 0; texCount = meshCount = 0; for (int q = 0; q < 4; q++) { meshTopB[q] = 0; meshTopN[q] = ""; texTopB[q] = 0; texTopN[q] = ""; }
         foreach (var t in Resources.FindObjectsOfTypeAll<Texture2D>())
         {
             long b = 0; int w = t.width, h = t.height; var fmt = t.graphicsFormat;
@@ -198,7 +205,11 @@ public class PerfStats : MonoBehaviour
             for (int m = 0; m < t.mipmapCount; m++) { b += (long)((Mathf.Max(1, w >> m) + bw - 1) / bw) * ((Mathf.Max(1, h >> m) + bh - 1) / bh) * bs; }
             if (t.isReadable) b *= 2;
             tex += b; texCount++;
-            if (!IsAsset(t)) gen += b;
+            if (!IsAsset(t))
+            {
+                gen += b;
+                for (int q = 0; q < 4; q++) if (b > texTopB[q]) { for (int r = 3; r > q; r--) { texTopB[r] = texTopB[r - 1]; texTopN[r] = texTopN[r - 1]; } texTopB[q] = b; texTopN[q] = t.name + ":" + t.format + (t.isReadable ? "*" : ""); break; }
+            }
         }
         foreach (var m in Resources.FindObjectsOfTypeAll<Mesh>())
         {
@@ -206,10 +217,11 @@ public class PerfStats : MonoBehaviour
             for (int s = 0; s < m.vertexBufferCount; s++) b += (long)m.vertexCount * m.GetVertexBufferStride(s);
             long idx = 0; for (int s = 0; s < m.subMeshCount; s++) idx += m.GetIndexCount(s);
             b += idx * (m.indexFormat == UnityEngine.Rendering.IndexFormat.UInt32 ? 4 : 2);
-            if (m.isReadable) b *= 2;
+            if (m.isReadable) { b *= 2; meshRd += b; }
             mesh += b; meshCount++;
+            for (int q = 0; q < 4; q++) if (b > meshTopB[q]) { for (int r = 3; r > q; r--) { meshTopB[r] = meshTopB[r - 1]; meshTopN[r] = meshTopN[r - 1]; } meshTopB[q] = b; meshTopN[q] = m.name + (m.isReadable ? "*" : ""); break; }
         }
-        texMB = tex / 1048576f; texGenMB = gen / 1048576f; meshMB = mesh / 1048576f;
+        texMB = tex / 1048576f; texGenMB = gen / 1048576f; meshMB = mesh / 1048576f; meshRdMB = meshRd / 1048576f;
     }
     // textures made at run time have no asset behind them (loaded assets have positive instance ids, run-time objects negative)
     static bool IsAsset(Object o) => o.GetInstanceID() > 0;
@@ -242,8 +254,11 @@ public class PerfStats : MonoBehaviour
         if (sv != null)
             sb.Append("  sector=").Append(sv.Bypass ? "all" : sv.Sector.ToString()).Append('/').Append(sv.Sectors).Append(" hidden=").Append(sv.Hidden).Append('/').Append(sv.Rs.Length)
               .Append(" avgset=").Append(sv.AvgSet).Append(" occ=").Append(sv.Occlusion ? 1 : 0).Append(" build=").Append(sv.BuildMs.ToString("0")).Append("ms split=").Append(sv.SplitFrom).Append("->").Append(sv.SplitInto);
-        sb.Append("  tex=").Append(texMB.ToString("0.0")).Append("MB (runtime ").Append(texGenMB.ToString("0.0")).Append(") n=").Append(texCount);
-        sb.Append(" mesh=").Append(meshMB.ToString("0.0")).Append("MB n=").Append(meshCount);
+        sb.Append("  rlod drawn=").Append(rlodDrawn).Append(" tris=").Append(rlodTris).Append(" saved=").Append(rlodSaved);
+        sb.Append("  tex=").Append(texMB.ToString("0.0")).Append("MB (runtime ").Append(texGenMB.ToString("0.0")).Append(") n=").Append(texCount).Append(" ttop");
+        for (int q = 0; q < 4; q++) if (texTopB[q] > 0) sb.Append(' ').Append(texTopN[q]).Append('=').Append((texTopB[q] / 1048576f).ToString("0.0"));
+        sb.Append(" mesh=").Append(meshMB.ToString("0.0")).Append("MB n=").Append(meshCount).Append(" readable=").Append(meshRdMB.ToString("0.0")).Append("MB mtop");
+        for (int q = 0; q < 4; q++) if (meshTopB[q] > 0) sb.Append(' ').Append(meshTopN[q]).Append('=').Append((meshTopB[q] / 1048576f).ToString("0.0"));
         sb.Append("  fps=").Append((1f / Mathf.Max(Time.smoothDeltaTime, 1e-4f)).ToString("0"));
         // frame timing (PerfLab.cs): Unity's CPU / main / render thread / GPU ms, and our own script brackets
         sb.Append("  ms cpu=").Append(Ms(PerfLab.CpuMs)).Append(" main=").Append(Ms(PerfLab.MainMs)).Append(" render=").Append(Ms(PerfLab.RenderMs)).Append(" gpu=").Append(Ms(PerfLab.GpuMs));
