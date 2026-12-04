@@ -260,6 +260,9 @@ public partial class GameManager
             // Argent (the team Mercator, Livery.Teams[0]): carbon black, the silver only on the engine cover and nose (as the team's livery), a darker line
             argent = new Livery(Livery.Teams[0].name, new Color(0.03f, 0.035f, 0.04f), new Color(0.66f, 0.69f, 0.72f), new Color(0.02f, 0.02f, 0.025f), 1);
             marshal = new Livery("Marshal", new Color(1f, 0.42f, 0.05f), new Color(0.95f, 0.95f, 0.95f), new Color(0.1f, 0.1f, 0.1f));
+            // the pit crew pack (People2/people4: the mechanics in team overalls and crew helmets) loads on first use: here,
+            // before the first frame, so no beat hitches on it
+            People.PrepareCrew();
             Stages();
             Corner();
             QuietPits(true);
@@ -624,9 +627,15 @@ public partial class GameManager
             if (a != null) { a.rig.DressDriver(team, People.PlayerHelmet); a.lodK = 0.5f; a.radius = 0.32f; }
             return a;
         }
-        // Teo twenty years ago: navy overalls, the old crew helmet (a race driver's helmet), visor down
+        // Teo twenty years ago: the game's race driver in his navy and white, his white helmet on, visor down
         FilmActor Teo()
         {
+            if (People.DriverBody >= 0)
+            {
+                var d = Person(People.DriverBody, People.GHelmet, "StoryTeo", 1f, true);
+                if (d != null) { d.rig.DressDriver(teo, TeoHelmet); d.lodK = 0.6f; d.radius = 0.32f; }
+                return d;
+            }
             int body = People.CrewBodyOf(4207, 0f, true);
             var a = Person(body, People.GHelmet, "StoryTeo", People.HeightOf(4207, body), true);
             if (a != null) { a.rig.Dress(People.OCrew, teo, 4207); a.lodK = 0.6f; }
@@ -641,8 +650,17 @@ public partial class GameManager
             if (a != null) { a.rig.Dress(People.OEngineer, argent, seed); a.fold = 1f; a.lodK = 0.5f; }
             return a;
         }
+        // a mechanic: the pit crew pack (Crew1-3, built from the driver model: team overalls, gloves, boots, a full-face crew
+        // helmet in the livery; Adi: the story's pit workers in the team's theme), else the old crew body
         FilmActor Crew(int seed, Livery l)
         {
+            int pit = People.CrewBody(People.OMechanic, seed);
+            if (pit >= 0)
+            {
+                var m = Person(pit, People.GHelmet, "StoryCrew", People.HeightOf(seed, pit), false);
+                if (m != null) { m.rig.DressCrew(l, seed); m.phase = (seed % 7) * 0.37f; }
+                return m;
+            }
             int body = People.CrewBodyOf(seed, 0.2f, true);
             var a = Person(body, People.GCap, "StoryCrew", People.HeightOf(seed, body), false);
             if (a != null) { a.rig.Dress(People.OMechanic, l, seed); a.phase = (seed % 7) * 0.37f; }
