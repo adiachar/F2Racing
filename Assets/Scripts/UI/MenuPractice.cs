@@ -1,7 +1,7 @@
 // MenuPractice.cs — the Play flow's Practice mode (MenuPlay.cs): the circuit's lap records for the chosen car
 // (LapRecords.cs) on the Mode panel's footer ("BEST 1:22.410"), the Circuit step ("Your best") and as a band under the
-// Setup tiles: best lap (green: your personal best), its three sectors with the best of each sector under them
-// (purple), the ideal lap, laps driven and the last five laps (deleted ones grey, struck through).
+// Setup tiles: best lap, its three sectors with the best of each sector under them, the ideal lap, laps driven and the
+// last five laps (deleted ones grey, struck through).
 // Strings are built when the circuit, car or record changes, never per frame.
 using FormulaSim;
 using UnityEngine;
@@ -43,11 +43,11 @@ public sealed partial class MenuUI
         r = UiKit.Rise(r, e, 8f);
         UiKit.PushAlpha(e);
         float top = r.y + U(8), w1 = r.width * 0.26f, w2 = r.width * 0.38f, w3 = r.width - w1 - w2, gap = U(16);
-        UiKit.Rect(new Rect(r.x, r.y, r.width, Mathf.Max(2f, Mathf.Round(U(3f)))), UiKit.Green); // the practice colour over the band
+        UiKit.Hair(r.x, r.xMax, r.y, UiKit.PaperTrack); // a quiet rule over the band
 
         // best lap
         UiKit.Kicker(new Rect(r.x, top, w1, U(13)), prKick, 8.5f);
-        UiKit.Text(new Rect(r.x, top + U(12), w1 - gap, U(24)), prBestStr, UiKit.HeavyItalic, UiKit.Fit(prBestStr, UiKit.HeavyItalic, 20f, w1 - gap, 12f), prsRec != null && !double.IsNaN(prsRec.best) ? UiKit.GoodInk : UiKit.InkMuted);
+        UiKit.Text(new Rect(r.x, top + U(12), w1 - gap, U(24)), prBestStr, UiKit.HeavyItalic, UiKit.Fit(prBestStr, UiKit.HeavyItalic, 20f, w1 - gap, 12f), prsRec != null && !double.IsNaN(prsRec.best) ? UiKit.Ink : UiKit.InkMuted);
         UiKit.Text(new Rect(r.x, top + U(36), w1 - gap, U(14)), prSince, UiKit.Body, UiKit.Fit(prSince, UiKit.Body, 9.5f, w1 - gap, 7f), UiKit.InkSub);
 
         // sectors of the best lap, the best of each under them, the ideal lap
@@ -57,7 +57,7 @@ public sealed partial class MenuUI
             float x = sx + i * sw;
             UiKit.Kicker(new Rect(x, top, sw, U(13)), SecCap[i], 8.5f);
             UiKit.Text(new Rect(x, top + U(12), sw - U(4), U(20)), prSecStr[i], UiKit.HeavyItalic, UiKit.Fit(prSecStr[i], UiKit.HeavyItalic, 14f, sw - U(4), 9f), UiKit.Ink);
-            if (prTopStr[i].Length > 0) UiKit.Text(new Rect(x, top + U(31), sw - U(4), U(12)), prTopStr[i], UiKit.Medium, UiKit.Fit(prTopStr[i], UiKit.Medium, 9f, sw - U(4), 6.5f), UiKit.Violet);
+            if (prTopStr[i].Length > 0) UiKit.Text(new Rect(x, top + U(31), sw - U(4), U(12)), prTopStr[i], UiKit.Medium, UiKit.Fit(prTopStr[i], UiKit.Medium, 9f, sw - U(4), 6.5f), UiKit.InkSub);
         }
         UiKit.Text(new Rect(sx, top + U(41), w2 - gap, U(12)), prIdealStr, UiKit.Medium, UiKit.Fit(prIdealStr, UiKit.Medium, 9f, w2 - gap, 6.5f), UiKit.Ink);
 

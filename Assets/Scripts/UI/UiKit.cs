@@ -1,14 +1,15 @@
 // UiKit.cs — the shared drawing kit of every screen, drawn with IMGUI. Two looks, one kit:
-//  * LIVERY POP ("Option B"), the front end (Home, Play steps, Driver, Settings, career pages, Loading, Results,
-//    Qualifying results): a pure white page (#FFFFFF), ink text (#111111) and a warm grey (#5E5A52), the team red
-//    (#E10600) as the brand, and bold colour blocks: yellow #FFC400, blue #2450FF, green #0E9F6E, violet #7A3CFF.
-//    Shapes lean like italics (parallelograms, skewX -12°; tall panels -8°): the primary button is a red slanted block
-//    with white ExtraBold Italic capitals and an arrow, secondary actions are black slanted blocks, tags and step tabs
-//    are slanted, the nav is a black pill with the page's item as a red pill. Typeface Archivo (SIL OFL 1.1,
+//  * MINIMAL ("E · Minimal", Option B's structure and shapes in a quiet palette), the front end (Home, Play steps,
+//    Driver, Settings, career pages, Loading, Results, Qualifying results): a pure white page (#FFFFFF), ink (#111111),
+//    greys (#F2F2F2 surfaces, tiles and the nav pill, #E6E6E6 rules, #555555 / #6B6B6B secondary text) and ONE accent:
+//    the team red #E10600 (or the player's team colour, MenuUI.Accent), used only for the primary button, the brand's
+//    slash, the number's bar and small "selected" marks. Shapes lean like italics (parallelograms, skewX -12°; tall
+//    panels -8°): the primary button is a slanted accent block with white ExtraBold Italic capitals and an arrow,
+//    secondary actions are black slanted blocks, step tabs and tiles grey slanted blocks, the chosen item black with
+//    white text; the nav is a grey pill with the page's item a black pill. Typeface Archivo (SIL OFL 1.1,
 //    Assets/Resources/Fonts/OFL-Archivo.txt): ExtraBold Italic for titles, buttons and big numbers, Regular / SemiBold /
-//    ExtraBold for the rest. Colour means the same everywhere: the modes (quick race red, race weekend yellow,
-//    championship blue, practice green), XP / level blue, driver rating purple, safety rating by grade (green good,
-//    yellow middle, orange bad), good green, bad orange. Home has livery stripes behind the 3D driver (MenuStripes.cs).
+//    ExtraBold for the rest. Only tiny indicators may be tinted (gains green, losses orange). Home has two thin livery
+//    lines right of the 3D driver and a grey floor ellipse under him (MenuStripes.cs).
 //  * GLASS, the in-race HUD and captions drawn over the 3D view (RaceHud.cs, TeamRadio.cs, PreRace.cs...): dark glass,
 //    Titillium Web (OFL), kept as it was for readability over the moving picture. The race HUD uses none of the
 //    front end's tokens below.
@@ -46,28 +47,25 @@ public static class UiKit
     static Color Hex(int rgb, float a = 1f) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
     public static Color A(Color c, float a) { c.a *= a; return c; }
 
-    // ---------- LIVERY POP palette (front end) ----------
-    // Contrast on white: Ink 18.9:1, InkSub 6.6:1, InkMuted 5.3:1 (captions only), GoodInk 5.0:1, BadInk 5.6:1. White
-    // on Red 4.6:1, on Blue 6.1:1, on Violet 5.6:1, on Green 3.4:1 (bold / large type only); ink on Yellow 11:1.
+    // ---------- MINIMAL palette (front end) ----------
+    // Contrast on white: Ink 18.9:1, InkSub 7.5:1, InkMuted 5.3:1 (captions only), GoodInk 5.0:1, BadInk 5.6:1; white on
+    // Red 4.6:1 (the accent is only used for bold capitals and marks).
     public static readonly Color Paper = Hex(0xFFFFFF);          // the page (also the 3D studio's clear colour)
-    public static readonly Color Ink = Hex(0x111111);            // text, the secondary buttons, the nav pill
-    public static readonly Color InkSub = Hex(0x5E5A52);         // secondary text
+    public static readonly Color Ink = Hex(0x111111);            // text, black blocks (chosen items, secondary buttons)
+    public static readonly Color InkSub = Hex(0x555555);         // secondary text
     public static readonly Color InkMuted = Hex(0x6B6B6B);       // captions, hints, credits
-    public static readonly Color InkSoft = Hex(0xC9C9C9);        // secondary text on ink
-    public static readonly Color PaperTrack = Hex(0xE4E4E4);     // meter tracks, quiet row dividers
-    public static readonly Color Chip = Hex(0xEDEDED);           // quiet blocks: step tabs not chosen, plates, chips
+    public static readonly Color InkSoft = Hex(0xCFCFCF);        // secondary text on ink
+    public static readonly Color PaperTrack = Hex(0xE6E6E6);     // rules, meter tracks, quiet row dividers
+    public static readonly Color Chip = Hex(0xF2F2F2);           // surfaces: tiles, step tabs not chosen, plates, the nav pill
+    public static readonly Color ChipHi = Hex(0xE4E4E4);         // a grey surface while pressed
     public static readonly Color PaperTint = Hex(0x111111, 0.05f); // pressed
-    public static readonly Color PlayerTint = Hex(0xE10600, 0.07f); // the player's row in a table
+    public static readonly Color PlayerTint = Hex(0xF2F2F2);     // the player's row in a table (with a small accent mark)
     public static readonly Color InkPressed = Hex(0x2E2E2E);     // a black block while held
     public static readonly Color Red = Hex(0xE10600);            // the brand red
-    public static Color Team = Red;                              // the brand / team accent (the menu driver's suit is red)
-    public static readonly Color Yellow = Hex(0xFFC400);         // race weekend, kickers on ink, "next"
-    public static readonly Color Blue = Hex(0x2450FF);           // championship, XP and level
-    public static readonly Color Green = Hex(0x0E9F6E);          // practice, good, safety A / B / S
-    public static readonly Color Violet = Hex(0x7A3CFF);         // driver rating, fastest lap (the HUD's Purple below is its own)
-    public static readonly Color Orange = Hex(0xFF5A1F);         // bad (blocks), safety D / E
-    public static readonly Color GoodInk = Hex(0x0B7A55);        // good text (safety up, gains)
-    public static readonly Color BadInk = Hex(0xB23C00);         // bad text (safety down, penalties)
+    public static readonly Color RedOnInk = Hex(0xFF4D3D);       // the accent's kicker on a black card
+    public static Color Team = Red;                              // THE accent (MenuUI sets it: the player's team colour or red)
+    public static readonly Color GoodInk = Hex(0x0B7A55);        // tiny indicators only: gains (an up arrow, +n)
+    public static readonly Color BadInk = Hex(0xB23C00);         // tiny indicators only: losses, penalties
     public static readonly Color PaperShadow = Hex(0x000000, 0.18f);
 
     // safety grade S A B -> good, C -> ink, D E -> bad (Progression.Grades order): text colours
@@ -394,7 +392,7 @@ public static class UiKit
     // into a small texture each (128 px, mipmapped, anti-aliased) the first time they are drawn, then tinted.
     public const int IconSettings = 0, IconClose = 1, IconBack = 2, IconNext = 3;
     public const int IconArrow = 4, IconTrophy = 5, IconFlag = 6, IconStopwatch = 7, IconBolt = 8, IconCheck = 9,
-                     IconChevL = 10, IconChevR = 11, IconPlus = 12, IconMinus = 13, IconCount = 14;
+                     IconChevL = 10, IconChevR = 11, IconPlus = 12, IconMinus = 13, IconUp = 14, IconDown = 15, IconCount = 16;
     public static void Icon(Rect r, int icon, Color c)
     {
         if (icon >= IconArrow)
@@ -479,6 +477,8 @@ public static class UiKit
             case IconChevR: l.Add(P(9, 5, 16, 12, 9, 19)); break;
             case IconPlus: l.Add(P(12, 5, 12, 19)); l.Add(P(5, 12, 19, 12)); break;
             case IconMinus: l.Add(P(5, 12, 19, 12)); break;
+            case IconUp: l.Add(P(5, 16, 12, 8, 19, 16)); break;
+            case IconDown: l.Add(P(5, 8, 12, 16, 19, 8)); break;
         }
         return l;
     }
@@ -597,10 +597,13 @@ public static class UiKit
     public static Color OnColor(Color bg) => bg.r * 0.299f + bg.g * 0.587f + bg.b * 0.114f > 0.62f ? Ink : Color.white;
     // pressed: a block a touch darker (ink a touch lighter)
     public static Color PressedOf(Color bg) => bg.maxColorComponent < 0.15f ? InkPressed : new Color(bg.r * 0.84f, bg.g * 0.84f, bg.b * 0.84f, bg.a);
-    // driver rating (DriverRating.cs, 0 E .. 5 A+): purple, the top grade in the team red
-    public static Color DrBlock(int g) => g >= 5 ? Team : Violet;
-    // safety rating (Progression.Grades order: 0 S, 1 A, 2 B, 3 C, 4 D, 5 E): green good, yellow middle, orange bad
-    public static Color SrBlock(int g) => g <= 2 ? Green : g == 3 ? Yellow : Orange;
+    // an accent that white capitals read on (contrast >= 3:1) and that is not black, grey or white; else the brand red
+    public static Color AccentOr(Color c)
+    {
+        float mx = c.maxColorComponent, mn = Mathf.Min(c.r, Mathf.Min(c.g, c.b));
+        var l = c.linear; float lum = 0.2126f * l.r + 0.7152f * l.g + 0.0722f * l.b;
+        return mx > 0.2f && (mx - mn) > 0.45f * mx && lum >= 0.035f && lum <= 0.30f ? new Color(c.r, c.g, c.b, 1f) : Red;
+    }
 
     // ---------- the page ----------
     // The page grid: x0 / x1 = the margins inside the safe area; head = where the masthead ends; foot = the top of the
@@ -629,7 +632,7 @@ public static class UiKit
     public static void Kicker(Rect r, string s, float size = 10.5f, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, Caps(s), Heavy, size * 0.92f, InkSub, anchor);
     public static void Kicker(Rect r, string s, Color c, float size = 10.5f, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, Caps(s), Heavy, size * 0.92f, c, anchor);
 
-    // ---------- the masthead: "APEX/WORLD SERIES" (tap = Home) and the nav as a black pill, the page's item a red pill
+    // ---------- the masthead: "APEX/WORLD SERIES" (tap = Home) and the nav as a grey pill, the page's item a black pill
     public const int NavNone = -1, NavPlay = 0, NavDriver = 1, NavSettings = 2, NavHome = 3;
     static readonly string[] NavNames = { "PLAY", "DRIVER", "SETTINGS" };
     const string BrandA = "APEX", BrandSlash = "/", BrandB = "WORLD SERIES";
@@ -668,7 +671,7 @@ public static class UiKit
         return hit;
     }
 
-    // ---- a row of items in a black pill, the chosen one a red pill (that slides to a new choice); returns the item
+    // ---- a row of items in a grey pill, the chosen one a black pill (that slides to a new choice); returns the item
     // tapped (alwaysReport: also the chosen one, for the nav), or sel. r: x is the left edge (rightAlign: the right edge),
     // height = the pill's; width ignored (the pill is as wide as its items). key: a stable number per control.
     public static float PillTabsWidth(string[] names, float size)
@@ -690,13 +693,14 @@ public static class UiKit
         float pad = U(4), ih = r.height - 2f * pad, w = PillTabsWidth(names, size);
         float x0 = rightAlign ? r.x - w : r.x, x = x0 + pad;
         for (int i = 0; i < n; i++) { pillW[i] = Width(Upper(names[i]), Heavy, size) + U(26); pillX[i] = x; x += pillW[i]; }
-        Rect(new Rect(x0, r.y, w, r.height), Ink, 999f);
-        // the red pill: slides to a new choice
+        Rect(new Rect(x0, r.y, w, r.height), Chip, 999f);
+        // the black pill: slides to a new choice
+        float hs = -10f;
         if (sel >= 0 && sel < n)
         {
-            float hs = Mathf.Clamp(Smooth(key, sel, 16f), 0f, n - 1);
+            hs = Mathf.Clamp(Smooth(key, sel, 16f), 0f, n - 1);
             int a = Mathf.Clamp(Mathf.FloorToInt(hs), 0, n - 1), b = Mathf.Min(n - 1, a + 1); float k = hs - a;
-            Rect(new Rect(Mathf.Lerp(pillX[a], pillX[b], k), r.y + pad, Mathf.Lerp(pillW[a], pillW[b], k), ih), Team, 999f);
+            Rect(new Rect(Mathf.Lerp(pillX[a], pillX[b], k), r.y + pad, Mathf.Lerp(pillW[a], pillW[b], k), ih), Ink, 999f);
         }
         int tap = -1;
         float tpad = Mathf.Max(0f, (U(44) - r.height) * 0.5f);
@@ -705,8 +709,9 @@ public static class UiKit
             string nm = Upper(names[i]);
             var ir = new Rect(pillX[i], r.y + pad, pillW[i], ih);
             if (Press(new Rect(pillX[i], r.y - tpad, pillW[i], r.height + 2f * tpad), enabled, out float p)) tap = i;
-            if (p > 0.01f && i != sel) Rect(ir, A(Color.white, 0.16f * p), 999f);
-            Text(ir, nm, Heavy, size, i == sel ? Color.white : new Color(1f, 1f, 1f, 0.8f + 0.2f * p), TextAnchor.MiddleCenter);
+            if (p > 0.01f && i != sel) Rect(ir, A(ChipHi, p), 999f);
+            float on = Mathf.Clamp01(1f - Mathf.Abs(hs - i));
+            Text(ir, nm, Heavy, size, Color.Lerp(Color.Lerp(InkSub, Ink, p), Color.white, on), TextAnchor.MiddleCenter);
         }
         return tap;
     }
@@ -753,23 +758,23 @@ public static class UiKit
     // ---- a mode tile (Home): a slanted colour block, a white line icon, the title and a sub-line
     public static float TileWidth(string title, string sub, float h)
     {
-        float tw = Mathf.Max(Width(Upper(title), Heavy, 11.5f), sub != null ? Width(sub, Body, 8.7f) : 0f);
-        return SlantW(h) * 2f + U(14) + U(20) + U(10) + tw + U(14);
+        float tw = Mathf.Max(Width(Upper(title), HeavyItalic, 10.8f), sub != null ? Width(sub, Body, 8.7f) : 0f);
+        return SlantW(h) * 2f + U(12) + U(17) + U(9) + tw + U(14);
     }
-    public static bool Tile(Rect r, int icon, string title, string sub, Color bg, bool enabled = true)
+    // a grey slanted tile: a black line icon, the title in italic capitals, a grey sub-line
+    public static bool Tile(Rect r, int icon, string title, string sub, bool enabled = true)
     {
         bool clicked = Press(r, enabled, out float p);
         PushAlpha(enabled ? 1f : 0.35f);
-        Color fg = OnColor(bg);
-        Slant(r, Color.Lerp(bg, PressedOf(bg), p));
-        float sk = SlantW(r.height), x = r.x + sk + U(12), isz = U(20);
-        Icon(new Rect(x, r.center.y - isz * 0.5f, isz, isz), icon, fg);
-        x += isz + U(10);
+        Slant(r, Color.Lerp(Chip, ChipHi, p));
+        float sk = SlantW(r.height), x = r.x + sk + U(10), isz = U(17);
+        Icon(new Rect(x, r.center.y - isz * 0.5f, isz, isz), icon, Ink);
+        x += isz + U(9);
         float tw = r.xMax - sk - U(8) - x;
         string t = Upper(title);
-        float th = U(15), sh = sub != null ? U(12) : 0f, y0 = r.center.y - (th + sh) * 0.5f;
-        Text(new Rect(x, y0, tw + U(4), th), t, Heavy, Fit(t, Heavy, 11.5f, tw, 8f), fg);
-        if (sub != null) Text(new Rect(x, y0 + th, tw + U(4), sh), sub, Body, Fit(sub, Body, 8.7f, tw, 6.5f), A(fg, fg == Ink ? 1f : 0.88f));
+        float th = U(14), sh = sub != null ? U(12) : 0f, y0 = r.center.y - (th + sh) * 0.5f;
+        Text(new Rect(x, y0, tw + U(4), th), t, HeavyItalic, Fit(t, HeavyItalic, 10.8f, tw, 7.5f), Ink);
+        if (sub != null) Text(new Rect(x - SlantW(sh) * 0.5f, y0 + th, tw + U(4), sh), sub, Body, Fit(sub, Body, 8.7f, tw, 6.5f), InkSub);
         PopAlpha();
         return clicked;
     }
@@ -850,7 +855,18 @@ public static class UiKit
         Text(r, text, Heavy, size, fg, TextAnchor.MiddleCenter);
     }
 
-    // ---- a meter: a track with a fill (ink by default; XP blue, ratings in their colour)
+    // ---- a change as a quiet tag: a grey slanted tag, a tiny arrow (green up / orange down; none when unchanged) and the
+    // value in ink ("+12", "–3", "±0"). Returns its width.
+    public static float DeltaWidth(string text, float size = 9f) => Width(text, Heavy, size) + U(16) + U(size);
+    public static void Delta(Rect r, string text, int sign, float size = 9f)
+    {
+        Slant(r, Chip);
+        float aw = sign != 0 ? U(size) : 0f, tw = Width(text, Heavy, size), x = r.center.x - (tw + aw + (sign != 0 ? U(3) : 0f)) * 0.5f;
+        if (sign != 0) Icon(new Rect(x, r.center.y - aw * 0.5f, aw, aw), sign > 0 ? IconUp : IconDown, sign > 0 ? GoodInk : BadInk);
+        Text(new Rect(x + aw + (sign != 0 ? U(3) : 0f), r.y, tw + U(4), r.height), text, Heavy, size, Ink);
+    }
+
+    // ---- a meter: a track with a fill (ink by default)
     public static void Meter(Rect r, float frac) => Meter(r, frac, Ink);
     public static void Meter(Rect r, float frac, Color fill)
     {
@@ -858,7 +874,7 @@ public static class UiKit
         if (frac > 0.001f) Rect(new Rect(r.x, r.y, Mathf.Max(r.height, r.width * Mathf.Clamp01(frac)), r.height), fill);
     }
 
-    // ---- a table row: a quiet divider under it; the player's row tinted red with a slanted red mark just left of it
+    // ---- a table row: a quiet divider under it; the player's row grey with a small slanted accent mark just left of it
     public static void PaperRow(Rect r, bool player)
     {
         if (player)
@@ -873,10 +889,10 @@ public static class UiKit
     // ---- the giant italic number (driver number, finishing position): ExtraBold Italic
     public static void BigNumber(Rect r, string s, float size, Color c, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, s, HeavyItalic, size, c, anchor);
     // the giant number in ink with Option B's red slanted bar after it (bottom-aligned with the figure); returns its right edge
-    public static float BigNumberBar(Rect r, string s, float size, Color numCol, Color barCol)
+    public static float BigNumberBar(Rect r, string s, float size, Color numCol, Color barCol, float barK = 1f)
     {
         Text(r, s, HeavyItalic, size, numCol);
-        float w = Width(s, HeavyItalic, size), h = U(size * 0.74f), bw = Mathf.Round(U(size * 0.1f));
+        float w = Width(s, HeavyItalic, size), h = U(size * 0.74f), bw = Mathf.Round(U(size * 0.1f * barK));
         float by = r.center.y + U(size * 0.38f) - h;
         var bar = new Rect(r.x + w + U(size * 0.08f), by, bw + SlantW(h, 14f), h);
         Slant(bar, barCol, 14f);
