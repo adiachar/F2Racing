@@ -337,7 +337,7 @@ def build(repo, A, Q, rect):
     hshift = np.zeros(3)
     if ANNY:  # the helmet was modelled round driver_new's head: move it onto this head (rest pose, Unity space)
         M0 = Model(f'{repo}/{SRC}/driver_suited_m.glb'); s0 = Src(M0, 1.0)
-        hshift = src.P[src.idx['Head']] - s0.P[s0.idx['Head']] + np.array([0.0, -0.015 - 0.0125, 0.0])  # (sits 1.5 cm lower: the Anny neck is longer; and 1.25 cm more: the head was lowered, anny_glb NECK_DROP)
+        hshift = src.P[src.idx['Head']] - s0.P[s0.idx['Head']] + np.array([0.0, -0.015 - 0.0125 - 0.032, 0.0])  # (sits 1.5 cm lower: the Anny neck is longer; 1.25 cm more: the head was lowered, anny_glb NECK_DROP; 3.2 cm more (Adi: it sat high, the chin showing under it): the eyes mid-visor, ~2.5 cm of shell over the scalp, the chin bar down over the jaw)
         print('  anny head shift', np.round(hshift, 3))
     byname = {}
     for d in M.prims: byname.setdefault(d['name'], d)
@@ -356,6 +356,19 @@ def build(repo, A, Q, rect):
         p = Part(lod('Body_Suited', k), src)
         c = p.P[p.I].mean(1)
         neck.append(p if ANNY else p.select(c[:, 1] < NECK_Y))
+    if ANNY:   # (Adi: "his chin is visible below" the helmet): the neck piece is a balaclava going straight up into the
+        # helmet: above the collar its jaw and chin are drawn in to the neck's own round (no chin under the chin bar)
+        for p in neck:
+            y = p.P[:, 1]; ring = (y > 1.43) & (y < 1.47)
+            cxz = np.median(p.P[ring][:, [0, 2]], axis=0)
+            d = p.P[:, [0, 2]] - cxz; r = np.linalg.norm(d, axis=1) + 1e-9
+            lim = 1.06 * np.percentile(r[ring], 90)
+            t = smooth(y, 1.47, 1.50)
+            rn = np.where(r > lim, r + (lim - r) * t, r)
+            p.P = p.P.copy(); p.P[:, [0, 2]] = cxz + d * (rn / r)[:, None]
+            n0 = B.vnormals(p.P, p.I)
+            if np.sum(n0 * p.N) < 0: n0 = -n0
+            p.N = n0
     hp = {}
     for d in Mh.prims:
         key = d['name'] + ':' + d['mat']
@@ -369,7 +382,7 @@ def build(repo, A, Q, rect):
     tether = Part(hp['HANS:HANS_Tether'], src, SPINE3)
     # the helmet reads small over the narrow shoulders: 8% bigger about its centre (the model's own proportions otherwise)
     hc = np.array([0.0, 1.62, 0.04])
-    hs = 0.94 if ANNY else HELMET_SCALE  # (ANNY: a real helmet to body ratio, ~26 cm wide on a 1.75 m driver)
+    hs = 0.985 if ANNY else HELMET_SCALE  # (ANNY: a real helmet to body ratio, ~27.5 cm wide on a 1.75 m driver; was 0.94: Adi saw it sit high, the chin showing under it)
     for hpart in (shell, frame, visor, trim, seal): hpart.P = hc + (hpart.P - hc) * hs + hshift
     # ---- atlas tiles (atlas = 2048 x 1024: the suit 1024^2 at rect, gloves / boots / shell / solid tiles to its right)
     x, y, w, h = rect

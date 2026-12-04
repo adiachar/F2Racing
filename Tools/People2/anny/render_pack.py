@@ -83,6 +83,10 @@ def shot(name, eye, tgt, lens, rx=900, ry=1100):
     sc.render.filepath = f'{OUT}/{name}.png'; bpy.ops.render.render(write_still=True)
 z = lambda f: lo_[2] + f * Hh
 MODE = a[4] if len(a) > 4 else ''
+if MODE == 'fit':   # (how the helmet sits on the neck: head height, four sides and from below the chin)
+    for nm_, e_ in (('fitF', (0, -1.0, 0.86)), ('fitS', (1.0, 0, 0.86)), ('fitB', (0, 1.0, 0.86)), ('fitQ', (0.62, -0.7, 0.80)), ('fitL', (-0.7, -0.62, 0.78))):
+        shot(nm_, (cx + e_[0], e_[1], z(e_[2])), (cx, 0, z(0.86)), 85, 800, 800)
+    sys.exit(0)
 shot('front', (cx, -4.2, z(0.55)), (cx, 0, z(0.5)), 50, 1000, 1100)
 shot('back', (cx, 4.2, z(0.55)), (cx, 0, z(0.5)), 50, 1000, 1100)
 if MODE == 'team':   # (one team: the full figure front and back, the helmet close)
