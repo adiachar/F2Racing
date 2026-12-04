@@ -157,7 +157,7 @@ public sealed partial class MenuUI
         // XP: 32 steps of the count-up; when the line passes into the next level (the reveal clock)
         rvXp = new string[33];
         for (int i = 0; i <= 32; i++) rvXp[i] = "+" + Mathf.RoundToInt(o.xpGain * i / 32f);
-        rvXpW = UiKit.Width(rvXp[32], UiKit.HeavyItalic, 44f);
+        rvXpW = -1f; // measured on the first draw: this runs from Update (PostRace.PostEnd), and IMGUI measures only in OnGUI
         rvCross = -1f;
         if (o.levelAfter > o.levelBefore && o.xpAfter > o.xpBefore)
         {
@@ -178,7 +178,7 @@ public sealed partial class MenuUI
         int a = Mathf.RoundToInt(o.srBefore), b = Mathf.RoundToInt(o.srAfter);
         rvSrMin = Mathf.Min(a, b); rvSr = new string[Mathf.Abs(b - a) + 1];
         for (int i = 0; i < rvSr.Length; i++) rvSr[i] = (rvSrMin + i).ToString();
-        rvSlashX = UiKit.Width("100", UiKit.Heavy, 26f);
+        rvSlashX = -1f;
         // driver rating (a race against rivals): first on the right, the safety block 1.1 s later
         rvDr = null; rvDrCross = -1f; rvSrAt = 0f; rvDone = 4.6f;
         if (o.drRated)
@@ -212,6 +212,8 @@ public sealed partial class MenuUI
         var o = MenuProfile.Last;
         if (o == null || rvXp == null) { reveal = false; return Choice.None; }
         float rc = revealFixed >= 0f ? revealFixed : Time.unscaledTime - revealAt;
+        if (rvXpW < 0f) rvXpW = UiKit.Width(rvXp[32], UiKit.HeavyItalic, 44f);
+        if (rvSlashX < 0f) rvSlashX = UiKit.Width("100", UiKit.Heavy, 26f);
         UiKit.PaperPage();
         var f = UiKit.PaperFrame(72f);
         UiKit.Masthead(f, UiKit.NavNone, false, resHead);
