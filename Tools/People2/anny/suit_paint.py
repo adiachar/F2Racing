@@ -23,7 +23,7 @@ ARM_W = 0.0060   # the white armhole / shoulder stripe's width (m)
 ARM_IN = 0.012   # its plane moved in from the armhole seam (m)
 PIPING = False   # (Adi: "let's not add that thin strip around the edges of the dress": no white piping cords)
 CREW = os.environ.get('SUIT_DESIGN') == 'crew'   # (the pit crew's overalls: team colour top, charcoal trousers part, a trim stripe down the legs)
-CHAR = np.array([38, 40, 44]) / 255.0
+CHAR = np.array([25, 26, 29]) / 255.0   # (below the tint threshold, max 0.12: a lighter charcoal took a blotchy part of the team colour)
 CUFF = 0.013     # the white strip at the sleeve end (thin, as on the reference; the glove tucks in under it)        # side panel half width, red gap, piping cord width (m)
 
 POS, NRM, M = posmap(f'{IN}/suit_uv_fit.obj', R)

@@ -5,7 +5,8 @@
 // at 6x6), WebGL the project default. people2_atlas (the drivers' colour atlas, 4096 x 2048: the hero suit at 2048^2 and
 // its sharp logo / text page) was imported with Unity's defaults: cut to 2048 x 1024 (half the detail) and ASTC 6x6 (text
 // edges smeared): now kept at 4096, ASTC 6x6 at full size (sharper than 4x4 at half; 4.7 MB with mips), trilinear with aniso 4 (logos on a turned body), alpha (tint) as is.
-// Only *_nrm and people2_atlas under Resources/People2 are touched.
+// people4_atlas (the pit crew's, the same layout; only in the story films, never close up as the menu driver): the same
+// settings at half size (2048 x 1024: memory). Only *_nrm, people2_atlas and people4_atlas under Resources/People2 are touched.
 using UnityEditor;
 using UnityEngine;
 
@@ -13,14 +14,15 @@ public class F2PeopleImport : AssetPostprocessor
 {
     public const string Folder = "Assets/Resources/People2/";
 
-    public override uint GetVersion() => 3;
+    public override uint GetVersion() => 4;
 
     void OnPreprocessTexture()
     {
         string p = assetPath.Replace('\\', '/');
         if (!p.StartsWith(Folder)) return;
         string n = System.IO.Path.GetFileNameWithoutExtension(p).ToLowerInvariant();
-        if (n == "people2_atlas") { Atlas((TextureImporter)assetImporter); return; }
+        if (n == "people2_atlas") { Atlas((TextureImporter)assetImporter, 4096); return; }
+        if (n == "people4_atlas") { Atlas((TextureImporter)assetImporter, 2048); return; }
         if (!n.EndsWith("_nrm")) return;
         var ti = (TextureImporter)assetImporter;
         ti.textureType = TextureImporterType.Default;
@@ -51,7 +53,7 @@ public class F2PeopleImport : AssetPostprocessor
         });
     }
 
-    static void Atlas(TextureImporter ti)
+    static void Atlas(TextureImporter ti, int size)
     {
         ti.textureType = TextureImporterType.Default;
         ti.textureShape = TextureImporterShape.Texture2D;
@@ -63,20 +65,20 @@ public class F2PeopleImport : AssetPostprocessor
         ti.mipmapFilter = TextureImporterMipFilter.BoxFilter;
         ti.streamingMipmaps = false;
         ti.npotScale = TextureImporterNPOTScale.ToNearest;
-        ti.maxTextureSize = 4096;
+        ti.maxTextureSize = size;
         ti.filterMode = FilterMode.Trilinear;
         ti.anisoLevel = 4;
         ti.wrapMode = TextureWrapMode.Clamp;
         ti.textureCompression = TextureImporterCompression.Compressed;
         ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
         {
-            name = "Android", overridden = true, maxTextureSize = 4096,
+            name = "Android", overridden = true, maxTextureSize = size,
             format = TextureImporterFormat.ASTC_6x6, textureCompression = TextureImporterCompression.CompressedHQ,
             compressionQuality = 100, resizeAlgorithm = TextureResizeAlgorithm.Mitchell,
         });
         ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
         {
-            name = "WebGL", overridden = true, maxTextureSize = 4096,
+            name = "WebGL", overridden = true, maxTextureSize = size,
             format = TextureImporterFormat.Automatic, textureCompression = TextureImporterCompression.CompressedHQ,
             compressionQuality = 100, resizeAlgorithm = TextureResizeAlgorithm.Mitchell,
         });
