@@ -8,14 +8,14 @@
 //  * Every tab has "Reset tab to defaults" (two taps, so a slip of the thumb does not reset anything).
 // The list scrolls by dragging it. IMGUI's own buttons fire on release even after a drag, so all controls here
 // are hit-tested by hand: a press becomes a tap, a list scroll (moved up/down) or a slider drag (moved sideways).
-// Look: the front end's "Livery pop" page (UiKit.cs, Option B), from the menu and in a paused race alike: the masthead
+// Look: the front end's "E · Minimal" page (UiKit.cs), from the menu and in a paused race alike: the masthead
 // (in the menu with the nav pill, SETTINGS lit, PLAY / DRIVER / the brand leave through UiKit.NavRequest; in a race the
-// brand and "GAME PAUSED"), the tabs as the black pill segmented control under it (the chosen one a red pill that
+// brand and "GAME PAUSED"), the tabs as the grey pill segmented control under it (the chosen one a black pill that
 // slides; the type shrinks to keep one row on a narrow screen), rows clean on white as label / help on the left and the
-// control on the right over quiet rules: sliders with a red fill and a black slanted knob, choices as slanted chips
-// (the chosen one red; an Off / On toggle green when on, dark grey when off), "‹ value ›" steppers with black slanted
-// arrow blocks, black slanted action buttons; at the bottom the "Reset tab to defaults" link and the red DONE (RESUME
-// in a race) button with its arrow.
+// control on the right over quiet rules: sliders with a black fill and a black slanted knob, choices as grey slanted
+// chips (the chosen one black; an Off / On toggle's Off dark grey), "‹ value ›" steppers with black slanted arrow blocks
+// and a small accent tick for the position, black slanted action buttons; at the bottom the "Reset tab to defaults"
+// link and the accent DONE (RESUME in a race) button with its arrow.
 // Layout units: 390 units = screen height. Touch targets are 44 units, so the same layout fits a 19.5:9 phone (844
 // units wide) and a 4:3 tablet (520 units wide).
 using System;
@@ -337,9 +337,9 @@ public sealed class SettingsUI
         float x0 = ta.x + S(10), w = Mathf.Max(1, ta.width - S(20)), cy = ta.y + ta.height / 2;
         float t = Mathf.InverseLerp(it.min, it.max, v);
         bool active = live && mode == SliderDrag && pressId == id;
-        float th = Mathf.Round(S(6f));
+        float th = Mathf.Round(S(5f));
         UiKit.Slant(new Rect(x0, cy - th / 2, w, th), UiKit.Chip);
-        if (t > 0.001f) UiKit.Slant(new Rect(x0, cy - th / 2, Mathf.Max(th, w * t), th), UiKit.Team);
+        if (t > 0.001f) UiKit.Slant(new Rect(x0, cy - th / 2, Mathf.Max(th, w * t), th), UiKit.Ink);
         if (it.resettable) UiKit.Rect(new Rect(x0 + w * Mathf.InverseLerp(it.min, it.max, it.def) - UiKit.HairPx * 0.5f, cy - S(9), UiKit.HairPx, S(18)), UiKit.InkMuted); // the default
         float a = UiKit.Smooth(id ^ 0x2B000000, active ? 1f : 0f, 20f);
         // the knob: a black slanted block (a touch bigger while dragged)
@@ -361,11 +361,11 @@ public sealed class SettingsUI
         for (int k = 0; k < n && fits; k++) if (UiKit.Width(UiKit.Upper(it.options[k]), UiKit.HeavyItalic, SegSize * 0.9f) + S(18) > sw) fits = false;
         if (fits)
         {
-            // slanted chips; the chosen one filled (red; an Off / On toggle: green on, dark grey off) and sliding
+            // grey slanted chips; the chosen one black (an Off / On toggle's Off dark grey) and sliding
             bool toggle = n == 2 && it.options[0] == OffOnNames[0] && it.options[1] == OffOnNames[1];
             float pos = UiKit.Smooth(id ^ 0x1C000000, sel, 16f), ch = S(32), cy0 = r.center.y - ch * 0.5f;
             for (int k = 0; k < n; k++) UiKit.Slant(new Rect(r.x + k * (sw + gap), cy0, sw, ch), UiKit.Chip);
-            Color selC = toggle ? (sel == 1 ? UiKit.Green : UiKit.InkSub) : UiKit.Team;
+            Color selC = toggle && sel == 0 ? UiKit.InkSub : UiKit.Ink; // the chosen chip black (a toggle's Off dark grey)
             UiKit.Slant(new Rect(r.x + pos * (sw + gap), cy0, sw, ch), selC);
             for (int k = 0; k < n; k++)
             {
