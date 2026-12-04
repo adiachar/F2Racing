@@ -62,7 +62,7 @@ public static class UiKit
     public static readonly Color PlayerTint = Hex(0xF2F2F2);     // the player's row in a table (with a small accent mark)
     public static readonly Color InkPressed = Hex(0x2E2E2E);     // a black block while held
     public static readonly Color Red = Hex(0xE10600);            // the brand red
-    public static readonly Color RedOnInk = Hex(0xFF4D3D);       // the accent's kicker on a black card
+    public static Color RedOnInk => Color.Lerp(Team, Color.white, 0.24f); // the accent, a touch lighter: kickers on a black card
     public static Color Team = Red;                              // THE accent (MenuUI sets it: the player's team colour or red)
     public static readonly Color GoodInk = Hex(0x0B7A55);        // tiny indicators only: gains (an up arrow, +n)
     public static readonly Color BadInk = Hex(0xB23C00);         // tiny indicators only: losses, penalties

@@ -89,7 +89,12 @@ public sealed partial class MenuUI
         float th = U(48), ty = f.bottom - U(20) - th, bx0 = x0 + U(8), bx1 = x1 - U(8);
         float raceW = Mathf.Min(UiKit.BlackButtonWidth(homeRace, 18.8f) + U(24), f.w * 0.34f);
         var race = new Rect(bx1 - raceW, ty, raceW, th);
-        float gap = U(9), tilesW = race.x - U(18) - bx0, natural = 0f;
+        // the tiles end before the livery lines cross the row (they lean left towards the bottom), unless that would make
+        // them too narrow: then the lines simply pass behind the last tile, as they pass behind the next-race card
+        float gap = U(9), natural = 0f, tilesEnd = race.x - U(18);
+        float clear = MenuStripes.ClearLeftOf(ty + th) - U(14);
+        if (clear - bx0 >= 3f * U(128) + 2f * gap) tilesEnd = Mathf.Min(tilesEnd, clear);
+        float tilesW = tilesEnd - bx0;
         for (int i = 0; i < 3; i++) natural += Mathf.Max(U(141), UiKit.TileWidth(ModeNames[homeTiles[i]], homeTileSub[i], th));
         float tk = Mathf.Min(1f, (tilesW - 2f * gap) / Mathf.Max(1f, natural));
 
@@ -182,7 +187,7 @@ public sealed partial class MenuUI
     int credKey; float credSize = 6f, credH;
     void HomeCredits(float x, float top, float bottom, float alpha)
     {
-        float w = Mathf.Min(U(300), MenuStripes.ClearLeftOf(bottom) - U(14) - x);
+        float w = Mathf.Min(U(270), MenuStripes.ClearLeftOf(bottom) - U(14) - x);
         if (w < U(60) || bottom - top < U(12)) return;
         int key = Mathf.RoundToInt(w) * 7919 + Mathf.RoundToInt(bottom - top) * 31 + Screen.height;
         if (key != credKey)
