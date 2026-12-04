@@ -147,11 +147,11 @@ public sealed class SeasonUI
     }
 
     // the action row: the red button on the right; returns true when it is tapped
-    static float PrimaryW(string label) => Mathf.Max(U(170), UiKit.BlackButtonWidth(label));
-    static bool Primary(UiKit.Frame f, string label)
+    static float PrimaryW(string label, float size = 16f) => Mathf.Max(U(170) * size / 16f, UiKit.BlackButtonWidth(label, size));
+    static bool Primary(UiKit.Frame f, string label, float size = 16f)
     {
-        float w = PrimaryW(label);
-        return UiKit.BlackButton(new Rect(f.x1 - w, f.actY - U(24), w, U(48)), label);
+        float w = PrimaryW(label, size);
+        return UiKit.BlackButton(new Rect(f.x1 - w, f.actY - U(24), w, U(48)), label, size);
     }
     // a text link in the action row at x (Back, Hub, Menu); returns true when tapped, x moves on past it
     static bool LinkAt(UiKit.Frame f, ref float x, string title, string sub, bool armed = false)
@@ -162,10 +162,10 @@ public sealed class SeasonUI
         return hit;
     }
     // a black slanted block in the action row at x (sub = null: the title only); returns true when tapped
-    static bool BtnAt(UiKit.Frame f, ref float x, string title, string sub, bool armed = false)
+    static bool BtnAt(UiKit.Frame f, ref float x, string title, string sub, bool armed = false, float size = 12f)
     {
-        float w = UiKit.InkButtonWidth(title, sub);
-        bool hit = UiKit.InkButton(new Rect(x, f.actY - U(22), w, U(44)), title, sub, 12f, true, armed);
+        float w = UiKit.InkButtonWidth(title, sub, size);
+        bool hit = UiKit.InkButton(new Rect(x, f.actY - U(22), w, U(44)), title, sub, size, true, armed);
         x += w + U(8);
         return hit;
     }
@@ -514,20 +514,20 @@ public sealed class SeasonUI
         UiKit.PushAlpha(eb);
         int hit = -1; float lx = f.x0;
         string prim = over ? "Next season" : d.stage == Season.StageGrid ? "Race" : "Qualifying";
-        if (Primary(f, prim)) hit = over ? 5 : d.stage == Season.StageGrid ? 4 : 3;
-        if (LinkAt(f, ref lx, "‹  Back", "Home")) hit = 0;
-        // the black blocks: with their sub-lines when they fit beside the red button, else the titles only
         bool skipQ = !over && d.stage == Season.StageNone;
-        float need = UiKit.InkButtonWidth("Difficulty", diffSub) + (over ? 0f : UiKit.InkButtonWidth("Practice", "Free practice") + UiKit.InkButtonWidth("Setup", "Laps  ·  weather"))
-                   + (skipQ ? UiKit.InkButtonWidth("Skip qualifying", "Start from the back") : 0f) + U(32);
-        bool subs = lx + need < f.x1 - PrimaryW(prim) - U(12);
+        HubRowFit(f, prim, skipQ, over);
+        if (Primary(f, prim, 16f * hubK)) hit = over ? 5 : d.stage == Season.StageGrid ? 4 : 3;
+        if (LinkAt(f, ref lx, "‹  Back", "Home")) hit = 0;
+        // the black blocks: with their sub-lines when they fit beside the primary button, else the titles only, smaller
+        // on a narrow screen (HubRowFit)
+        float bs = 12f * hubK;
         if (!over)
         {
-            if (BtnAt(f, ref lx, "Practice", subs ? "Free practice" : null)) hit = 1;
-            if (skipQ && BtnAt(f, ref lx, "Skip qualifying", subs ? "Start from the back" : null)) hit = 2;
+            if (BtnAt(f, ref lx, "Practice", hubSubs ? "Free practice" : null, false, bs)) hit = 1;
+            if (skipQ && BtnAt(f, ref lx, "Skip qualifying", hubSubs ? "Start from the back" : null, false, bs)) hit = 2;
         }
-        if (BtnAt(f, ref lx, "Difficulty", subs ? diffSub : null)) hit = 6;
-        if (!over && BtnAt(f, ref lx, "Setup", subs ? "Laps  ·  weather" : null)) hit = 7;
+        if (BtnAt(f, ref lx, "Difficulty", hubSubs ? diffSub : null, false, bs)) hit = 6;
+        if (!over && BtnAt(f, ref lx, "Setup", hubSubs ? "Laps  ·  weather" : null, false, bs)) hit = 7;
         UiKit.PopAlpha();
         switch (hit)
         {
@@ -541,6 +541,26 @@ public sealed class SeasonUI
             case 7: m.GoPlay(MenuUI.StepSetup, 1); break;
         }
         return MenuUI.Choice.None;
+    }
+
+    // the hub's action row on this screen: sub-lines on or off and a type scale, so Back, the black blocks and the
+    // primary button fit in one row (worked out when the screen, the stage or the difficulty changes, not per frame)
+    int hubFitKey = int.MinValue; bool hubSubs = true; float hubK = 1f;
+    void HubRowFit(UiKit.Frame f, string prim, bool skipQ, bool over)
+    {
+        int key = Screen.width * 31 + Screen.height + (skipQ ? 7 : 0) + (over ? 13 : 0) + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(diffSub) + prim.Length * 101;
+        if (key == hubFitKey) return;
+        hubFitKey = key;
+        float avail = f.x1 - f.x0 - (UiKit.LinkWidth("‹  Back", "Home") + U(12) + U(14)) - U(12);
+        for (int pass = 0; pass < 12; pass++)
+        {
+            bool subs = pass == 0; float k = pass <= 1 ? 1f : 1f - 0.05f * (pass - 1);
+            float bs = 12f * k, need = PrimaryW(prim, 16f * k) + UiKit.InkButtonWidth("Difficulty", subs ? diffSub : null, bs) + U(8);
+            if (!over) need += UiKit.InkButtonWidth("Practice", subs ? "Free practice" : null, bs) + UiKit.InkButtonWidth("Setup", subs ? "Laps  ·  weather" : null, bs) + U(16);
+            if (skipQ) need += UiKit.InkButtonWidth("Skip qualifying", subs ? "Start from the back" : null, bs) + U(8);
+            hubSubs = subs; hubK = k;
+            if (need <= avail) return;
+        }
     }
 
     // this round's goals, then the season's
