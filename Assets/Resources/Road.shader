@@ -33,7 +33,7 @@ Shader "F2/Road"
         _KerbYellow ("Sausage kerb yellow", Color) = (0.93, 0.74, 0.10, 1)
         _HalfWidth ("Half track width (m)", Float) = 6
         _Grid ("Grid: first slot (m), pitch (m), slots, slot offset (m)", Vector) = (0, 8, 0, 1.8)
-        _Loops ("Timing loops: pitch (m), sector 1 end (m), sector 2 end (m)", Vector) = (100000, -1000, -1000, 0)
+        _Loops ("Timing loops: pitch (m), sector 1 end (m), sector 2 end (m), street circuit (1/0)", Vector) = (100000, -1000, -1000, 0)
         _SunDir ("Towards the sun", Vector) = (0, 1, 0, 0)
         _SunCol ("Sun sheen colour", Color) = (1, 0.95, 0.86, 1)
         _Wear ("Wear per circuit: repair patches, rubber, sealed cracks, off-line dust (0..1)", Vector) = (0.5, 1, 0.5, 0.5)

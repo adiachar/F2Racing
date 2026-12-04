@@ -454,7 +454,7 @@ public static class WorldBuilder
         asphalt = new Color(0.357f, 0.357f, 0.362f); dust = new Color(0.52f, 0.50f, 0.47f); wear = new Vector4(0.5f, 1f, 0.5f, 0.5f);
         switch (id)
         {
-            case "monaco":      asphalt = new Color(0.348f, 0.348f, 0.357f);   wear = new Vector4(0.95f, 1f, 0.9f, 0.35f); break; // public streets: patch on patch
+            case "monaco":      asphalt = new Color(0.348f, 0.348f, 0.357f);   wear = new Vector4(0.95f, 1f, 0.9f, 0.5f); break; // public streets: patch on patch
             case "monza":       asphalt = new Color(0.362f, 0.357f, 0.357f);  wear = new Vector4(0.75f, 1f, 0.7f, 0.5f); break;
             case "spa":         asphalt = new Color(0.338f, 0.343f, 0.348f);  wear = new Vector4(0.55f, 1f, 0.55f, 0.4f); break;  // damp Ardennes: darker
             case "silverstone": asphalt = new Color(0.343f, 0.343f, 0.352f); wear = new Vector4(0.3f, 0.9f, 0.35f, 0.45f); break; // relaid
@@ -823,7 +823,7 @@ public static class WorldBuilder
             // timing loops (Sectors.cs: CarTiming.Loops evenly round the lap) and the two sector ends, as sealed saw cuts
             SectorMap.Ends(t.def, out double sf1, out double sf2);
             float lapM = (float)(t.N * t.ds);
-            roadMat.SetVector("_Loops", new Vector4(lapM / CarTiming.Loops, (float)sf1 * lapM, (float)sf2 * lapM, 0f));
+            roadMat.SetVector("_Loops", new Vector4(lapM / CarTiming.Loops, (float)sf1 * lapM, (float)sf2 * lapM, Street(t) ? 1f : 0f)); // (w: a street circuit: drain grates, manhole covers)
             roadMat.SetVector("_SunDir", -sunGo.transform.forward);
             roadMat.SetColor("_SunCol", sun.color * sun.intensity);
             // sunlit asphalt is a mid grey, not black (sRGB 0.38 -> about 0.5 on screen in the sun after the bake). Each

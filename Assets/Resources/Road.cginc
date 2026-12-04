@@ -69,7 +69,7 @@ half4 _F2SunLin;         // the sun's linear colour x intensity, as baked (0: no
 float _F2RoadMotion;     // global (RoadSurface.cs): 0 at walking pace .. 1 above ~200 km/h (camera speed)
 float _HalfWidth;
 float4 _Grid, _SunDir;
-float4 _Loops;           // x: timing-loop pitch (m), y / z: the sector ends (m along)
+float4 _Loops;           // x: timing-loop pitch (m), y / z: the sector ends (m along), w: 1 on a street circuit (grates, covers)
 float4 _Wear;            // per circuit (WorldBuilder): x repair patches, y rubber, z sealed cracks, w off-line dust (0..1)
 half _Wet; // global (Weather.cs)
 float _F2EnvOn; UNITY_DECLARE_TEXCUBE(_F2EnvCube); // global (CarEnv.cs): the wet mirror's one read (HQ, wet only)
@@ -233,6 +233,27 @@ fixed4 frag (v2f i) : SV_Target
         float cOn = saturate(sin(cf * 3.14159) * 3.0 - 0.4) * (c1 < _Wear.z ? 1.0 : 0.0);
         float jl = (c2 > 0.5 ? 1.0 : -1.0) * _HalfWidth * 0.36 + 0.22 * sin(along * 0.083 + c2 * 9.0) + 0.06 * sin(along * 0.37 + c1 * 5.0);
         seal = max(seal, Band(abs(lat - jl), -1.0, 0.035, wl + 0.01) * (half)cOn);
+        // street circuits (public roads the rest of the year): cast-iron drain grates in the gutter just inside each
+        // edge line (0.9 m x 0.45 m, every ~18 m, staggered left / right) and now and then a round manhole cover
+        // (0.65 m) in the lane. Their dark iron mean and a lighter frame only, no bars (fine bars would crawl at speed).
+        // A uniform branch: the permanent circuits never run it.
+        UNITY_BRANCH
+        if (_Loops.w > 0.5)
+        {
+            float ga = along + (lat > 0.0 ? 0.0 : 9.0);
+            float gd = abs(ga - floor(ga / 18.0 + 0.5) * 18.0);                // metres to this side's nearest grate
+            half gIn = Band(gd, -1.0, 0.45, wa) * Band(abs(lat), _HalfWidth - 0.95, _HalfWidth - 0.5, wl);
+            half gOut = Band(gd, -1.0, 0.52, wa) * Band(abs(lat), _HalfWidth - 1.02, _HalfWidth - 0.43, wl);
+            float mk = floor(along / 43.0), mh = Hash1(mk * 3.77 + 21.3);
+            float2 md = float2(along - (mk * 43.0 + 8.0 + 27.0 * mh), lat - (frac(mh * 11.3) * 2.0 - 1.0) * max(_HalfWidth - 2.0, 0.0));
+            float mr = length(md), mw = max(wa, wl);
+            half cover = (half)(saturate((0.33 - mr) / mw + 0.5) * (mh < 0.6 ? 1.0 : 0.0));
+            half rim = (half)(saturate((0.36 - mr) / mw + 0.5) * (mh < 0.6 ? 1.0 : 0.0)) - cover;
+            // grate: dark iron slots inside a lighter steel frame; cover: dark iron with a darker joint round it
+            seal = max(seal, max(gIn * 0.95, rim));
+            inSq = max(inSq, cover * 1.6);
+            tone *= 1.0 + 0.1 * (gOut - gIn) * (half)saturate(i.misc.z * 5.0);
+        }
     }
     half nearF = (half)saturate(i.misc.z * 5.0);
     tone *= 1.0 - (0.13 * inSq * (1.0 - inPatch) + 0.42 * saturate(seal)) * nearF;
