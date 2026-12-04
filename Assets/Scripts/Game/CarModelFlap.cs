@@ -71,8 +71,10 @@ public partial class CarModel
     static Material[] AddMat(Material[] a, Material m) { var b = new Material[a.Length + 1]; a.CopyTo(b, 0); b[a.Length] = m; return b; }
 
     // once a frame from Feed: the wing's opening (0 closed .. 1 open), sent only when it changes by a step
+    public static float ShotFlap = -1f; // DebugShots flap=: >= 0 overrides every car's opening (screenshots: physics frozen)
     void FeedFlap(float x)
     {
+        if (ShotFlap >= 0f) x = ShotFlap;
         float q = Mathf.Round(Mathf.Clamp01(x) * 16f) / 16f;
         if (q == flapShown) return;
         flapShown = q;
