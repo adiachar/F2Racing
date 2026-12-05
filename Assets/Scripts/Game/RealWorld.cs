@@ -2007,7 +2007,8 @@ public static class RealWorld
         cand.Sort((a, c) => a.pr.CompareTo(c.pr));
         bool low = gfx <= 1; int cards = low ? 2 : 3; float ch = CanopyHeight();
         // real tree models near the track (ModelLib.cs, Medium and High): queued, nearest first; whatever is out of budget stays a card
-        bool mdl = env.realModels && ModelLib.Begin(gfx); var pend = mdl ? new List<MPend>() : null;
+        // (Ultra: on every circuit, not only the park ones; the props stay the park's)
+        bool mdl = (env.realModels || gfx >= 4) && ModelLib.Begin(gfx); var pend = mdl ? new List<MPend>() : null;
         bool med = env.tree == TreeKind.Palm || env.tree == TreeKind.Pine; // Mediterranean towns: palms and pines in the streets too
         foreach (var t in cand)
         {
@@ -2067,8 +2068,7 @@ public static class RealWorld
                     Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(mp.x, mp.y, mp.z), TreeKind.Broadleaf, mp.sz, mp.lc, rnd, mp.nc);
                     if (mp.edge < 150f) CardCrowns.Add(new Vector4(mp.x, mp.y, mp.z, BaseH(TreeKind.Broadleaf) * mp.sz));
                 }
-            ModelLib.PlaceProps(trk);
-            ParkFurniture();
+            if (env.realModels) { ModelLib.PlaceProps(trk); ParkFurniture(); } // lamps, benches, bins: the park's own
         }
         Bands(rnd);
         FloorMask();
