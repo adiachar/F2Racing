@@ -20,7 +20,8 @@
 //           size (fwidth) once a tow is narrower than ~4 pixels, so it never shimmers and never reads as "bricks" from
 //           the cockpit; lacquered (sharp, faint coat); the halo (_Rim) is satin paint with no weave;
 //           with _Under = 1 only down-facing surfaces become carbon (wing undersides of painted parts)
-//  _TYRE    wheel frame (x = axle): tread sheen that dulls with _Wear and _Dirt, subtle moulded sidewall bands
+//  _TYRE    wheel frame (x = axle): tread sheen that dulls with _Wear and _Dirt, subtle moulded sidewall bands, and the
+//           compound stripe in _Color2 on the sidewall ring CarModel.LatheTyre marks with vertex colour G = 1
 //  _WHEEL   rims, discs, calipers: brake dust darkening (_Dust) and disc glow (_Glow, from the brake temperature)
 //  _HELMET  Unity sphere: a mirrored visor band and a thin accent stripe (_Color3) over the top (fallback helmet only)
 //  _MERGED  rival cars (CarModel.CreateMergedRival): the whole car in one mesh (car_far) or body + 4 wheels (car_lod),
@@ -480,7 +481,12 @@ Shader "F2/CarPaint"
                     half fresh = (1.0 - 0.8 * _Wear) * (1.0 - 0.9 * _Dirt);
                     glossAdd += 0.12 * fresh * (tread + shoulder);
                     specK = 1.0 + 0.7 * fresh * (tread * 0.6 + shoulder);
-                    TyreMicro(i.op, onF, r, fwm, base, coatK, glossAdd); // grain, marbles, lettering
+                    TyreMicro(i.op, onF, r, fwm, base, coatK, glossAdd); // grain, marbles, lettering (below the stripe ring; the stripe below overrides it where they meet)
+                    // the compound stripe: its own ring of faces on both sidewalls (CarModel.LatheTyre, vertex G = 1), satin
+                    // (as the old separate stripe's material); rivals get the same through part ID 9 (MMat)
+                    float sb = i.col.g;
+                    base = lerp(base, _Color2.rgb, sb);
+                    coatK = lerp(coatK, 0.25, sb); gloss0 = lerp(gloss0, 0.5, sb); glossAdd = lerp(glossAdd, 0.0, sb); specK = lerp(specK, 1.0, sb);
                 }
                 #elif defined(_WHEEL)
                 {
@@ -778,6 +784,8 @@ Shader "F2/CarPaint"
                     float dust = lerp(MP(_Axle).y, MP(_Axle).x, front) * hub, disc = i.col.g * hub;
                     base = lerp(base * (1.0 - 0.55 * dust), half3(0.06, 0.06, 0.065), disc);
                     emis = lerp(MP(_GlowR).rgb, MP(_GlowF).rgb, front) * disc + MP(_LightCol).rgb * MIs(id, 8);
+                #elif defined(_TYRE)
+                    base = lerp(base, _Color2.rgb, i.col.g); // the compound stripe (as the full pass)
                 #elif defined(_WHEEL)
                     half disc = i.col.g;
                     base = lerp(base * (1.0 - 0.55 * _Dust), half3(0.06, 0.06, 0.065), disc);
