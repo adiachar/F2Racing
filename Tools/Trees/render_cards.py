@@ -101,10 +101,10 @@ def stone_pine(seed):
         dict(length=3.8, radius=0.75, sections=7, segments=6, taper=0.7, gnarl=0.12, force=(0, 0, 1), force_k=0.0015,
              angle=48, angle_var=10, len_var=0.15, children=6, start=0.3, end=1.0),
         dict(length=2.0, radius=0.6, sections=5, segments=4, taper=0.8, gnarl=0.15, force=(0, 0, 1), force_k=0.005,
-             angle=58, angle_var=15, len_var=0.25, children=9, start=0.15, end=1.0),
+             angle=58, angle_var=15, len_var=0.25, children=11, start=0.15, end=1.0),
         dict(length=0.75, radius=0.6, sections=3, segments=3, taper=0.85, gnarl=0.2, force=(0, 0, 1), force_k=0.008,
              angle=55, angle_var=20, len_var=0.3)],
-        "leaves": dict(level=[2, 3], count=6, ref_len=0.7, size=0.6, size_var=0.25, start=0.4, angle=25, double=True, kind=0, tip=True)}
+        "leaves": dict(level=[2, 3], count=10, ref_len=0.7, size=0.72, size_var=0.25, start=0.4, angle=25, double=True, kind=0, tip=True)}
     T = G.grow(P, seed)
     lo, hi = G.bounds(T)
     z0 = 6.8 * 0.92

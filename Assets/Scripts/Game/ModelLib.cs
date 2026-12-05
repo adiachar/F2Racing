@@ -22,7 +22,7 @@ using FormulaSim;
 
 public static class ModelLib
 {
-    public sealed class Lod { public Vector3[] v, n; public Vector2[] uv; public byte[] ao; public int[] tri; public float[] wood; }
+    public sealed class Lod { public Vector3[] v, n, face; public Vector2[] uv; public byte[] ao; public int[] tri; public float[] wood; }
     public sealed class Model
     {
         public string name; public int kind; // 0 tree, 1 shrub, 2 prop
@@ -81,6 +81,7 @@ public static class ModelLib
                 }
                 for (int i = 0; i < nt * 3; i++) l.tri[i] = r.ReadUInt16();
                 if (m.kind == 0) l.wood = CrownWood(l, m.height);
+                if (m.kind == 1 || (m.kind == 0 && li < 2)) l.face = LeafFaces(l); // (not the impostor cards: seen from above both would fade)
                 m.lods[li] = l;
             }
             d[m.name] = m;
@@ -183,6 +184,25 @@ public static class ModelLib
         }
         return any ? f : null;
     }
+    // The plane of each leaf clump / impostor card (its triangle's own normal, turned to point up: only the line matters),
+    // zero on wood. The stored normals are the bake's (bent out and up), not the quad's. FoliageInst.shader fades a clump
+    // as it turns edge-on to the camera: a crown's rim is all clumps seen from the side, and there they drew as thin
+    // stretched slivers ("windswept" crowns up close). Load time only.
+    static Vector3[] LeafFaces(Lod l)
+    {
+        var f = new Vector3[l.v.Length];
+        for (int t = 0; t + 2 < l.tri.Length; t += 3)
+        {
+            int a = l.tri[t], b = l.tri[t + 1], c = l.tri[t + 2];
+            if (IsWood(l.uv[a]) || IsWood(l.uv[b]) || IsWood(l.uv[c])) continue;
+            var n = Vector3.Cross(l.v[b] - l.v[a], l.v[c] - l.v[a]);
+            if (n.sqrMagnitude < 1e-12f) continue;
+            n.Normalize(); if (n.y < 0f) n = -n;
+            f[a] = n; f[b] = n; f[c] = n;
+        }
+        return f;
+    }
+
     // the per-vertex tint of a wood vertex (ao x the instance's shade; in the crown darker and warmer), as the merged
     // path (Put) and the instanced bake (ModelInstancing.Bake) both store it
     public static Color WoodTint(Lod l, int i, float ao, float shade)
