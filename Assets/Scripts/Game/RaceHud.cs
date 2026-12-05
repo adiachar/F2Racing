@@ -374,8 +374,8 @@ public partial class GameManager
         hudPitSeen = pitStops;
         if (jumped && !hudJumpSeen) Banner("JUMP START", "+" + JumpPenalty.ToString("0") + " s TIME PENALTY", HudAccent);
         hudJumpSeen = jumped;
-        // Overtake Mode armed at a detection point
-        if (car.otArmed && !otBannerSeen) Banner("OVERTAKE AVAILABLE", "TAP OVERTAKE  ·  +0.5 MJ", HudPurple);
+        // Overtake Mode armed at a detection point (not in a car without a battery: no OVERTAKE button there)
+        if (car.otArmed && !otBannerSeen && car.cfg.ersPower > 0) Banner("OVERTAKE AVAILABLE", "TAP OVERTAKE  ·  +0.5 MJ", HudPurple);
         otBannerSeen = car.otArmed;
 
         // yellow flag: a stopped car up to 400 m ahead of you
@@ -702,7 +702,8 @@ public partial class GameManager
 
         // chips above: X-mode, slipstream, yellow flag, box
         float chipY = dy - S(17), chipH = S(13), cx = dx + S(4);
-        if (car.aeroX > 0.5) { Chip(new Rect(cx, chipY, S(40), chipH), "X-MODE", HudCyan, Color.black); cx += S(44); }
+        bool hasErs = car.cfg.ersPower > 0; // Rookie / Challenger: no battery (like real F2 / F3): the battery slot shows the DRS wing instead
+        if (hasErs && car.aeroX > 0.5) { Chip(new Rect(cx, chipY, S(40), chipH), "X-MODE", HudCyan, Color.black); cx += S(44); }
         if (car.tow > 0.3) { Chip(new Rect(cx, chipY, S(30), chipH), "TOW", HudPanel2, HudCyan); cx += S(34); }
         if (hudYellow) { Chip(new Rect(cx, chipY, S(42), chipH), "YELLOW", HudYellow, Color.black); cx += S(46); }
         if (boxArmed) Chip(new Rect(cx, chipY, S(30), chipH), "BOX", HudAccent, Color.white);
@@ -743,25 +744,41 @@ public partial class GameManager
 
         // battery (right of the gear)
         float bx = dx + S(130), bw = S(62);
-        float soc = double.IsNaN(car.ersEnergy) ? 1f : Mathf.Clamp01((float)(car.ersEnergy / car.cfg.ersCapacity));
-        double kw = double.IsNaN(car.ersKw) ? 0 : car.ersKw;
-        string mode; Color mc;
-        if (car.otActive && kw > 5) { mode = "OVERTAKE"; mc = HudPurple; }
-        else if (car.boostActive && kw > 5) { mode = "BOOST"; mc = HudCyan; }
-        else if (kw > 5) { mode = "DEPLOY"; mc = HudBlue; }
-        else if (kw < -5 && car.throttle > 0.5) { mode = "SUPERCLIP"; mc = HudAmber; }
-        else if (kw < -5) { mode = "HARVEST"; mc = HudGreen; }
-        else { mode = ""; mc = HudGrey; }
-        TF(new Rect(bx, dy + S(12), bw, S(9)), "ERS", UiKit.Semi, 5.8f, HudFaint);
-        TF(new Rect(bx, dy + S(12), bw, S(9)), hErs.Get(HudNum.Pct(Mathf.RoundToInt(soc * 100)), 0.25f), UiKit.Bold, 7.2f, Color.white, TextAnchor.MiddleRight);
-        var bar = new Rect(bx, dy + S(23), bw, S(5));
-        UiKit.Rect(bar, DimSeg, 2.5f);
-        Color fill = soc < 0.15f ? HudRed : mode.Length == 0 ? new Color(0.82f, 0.86f, 0.92f) : mc;
-        if (soc > 0.005f) UiKit.Rect(new Rect(bar.x, bar.y, Mathf.Max(bar.height, bw * soc), bar.height), fill, 2.5f);
-        if (mode.Length > 0)
+        if (!hasErs)
         {
-            TF(new Rect(bx, dy + S(31), bw, S(9)), mode, UiKit.Bold, 6.2f, mc);
-            TF(new Rect(bx, dy + S(31), bw, S(9)), hKw.Get(HudNum.Kw(Mathf.RoundToInt((float)System.Math.Abs(kw))), 0.2f), UiKit.Semi, 5.8f, HudGrey, TextAnchor.MiddleRight);
+            // no battery: the rear wing (active aero, it opens by itself flat out on the straights). The bar = how far open
+            if (car.cfg.activeAero)
+            {
+                float ax = Mathf.Clamp01((float)car.aeroX); bool open = ax > 0.5f;
+                TF(new Rect(bx, dy + S(12), bw, S(9)), "DRS", UiKit.Semi, 5.8f, HudFaint);
+                TF(new Rect(bx, dy + S(12), bw, S(9)), open ? "OPEN" : "AUTO", UiKit.Bold, 7.2f, open ? HudCyan : HudGrey, TextAnchor.MiddleRight);
+                var wb = new Rect(bx, dy + S(23), bw, S(5));
+                UiKit.Rect(wb, DimSeg, 2.5f);
+                if (ax > 0.02f) UiKit.Rect(new Rect(wb.x, wb.y, Mathf.Max(wb.height, bw * ax), wb.height), HudCyan, 2.5f);
+            }
+        }
+        else
+        {
+            float soc = double.IsNaN(car.ersEnergy) ? 1f : Mathf.Clamp01((float)(car.ersEnergy / car.cfg.ersCapacity));
+            double kw = double.IsNaN(car.ersKw) ? 0 : car.ersKw;
+            string mode; Color mc;
+            if (car.otActive && kw > 5) { mode = "OVERTAKE"; mc = HudPurple; }
+            else if (car.boostActive && kw > 5) { mode = "BOOST"; mc = HudCyan; }
+            else if (kw > 5) { mode = "DEPLOY"; mc = HudBlue; }
+            else if (kw < -5 && car.throttle > 0.5) { mode = "SUPERCLIP"; mc = HudAmber; }
+            else if (kw < -5) { mode = "HARVEST"; mc = HudGreen; }
+            else { mode = ""; mc = HudGrey; }
+            TF(new Rect(bx, dy + S(12), bw, S(9)), "ERS", UiKit.Semi, 5.8f, HudFaint);
+            TF(new Rect(bx, dy + S(12), bw, S(9)), hErs.Get(HudNum.Pct(Mathf.RoundToInt(soc * 100)), 0.25f), UiKit.Bold, 7.2f, Color.white, TextAnchor.MiddleRight);
+            var bar = new Rect(bx, dy + S(23), bw, S(5));
+            UiKit.Rect(bar, DimSeg, 2.5f);
+            Color fill = soc < 0.15f ? HudRed : mode.Length == 0 ? new Color(0.82f, 0.86f, 0.92f) : mc;
+            if (soc > 0.005f) UiKit.Rect(new Rect(bar.x, bar.y, Mathf.Max(bar.height, bw * soc), bar.height), fill, 2.5f);
+            if (mode.Length > 0)
+            {
+                TF(new Rect(bx, dy + S(31), bw, S(9)), mode, UiKit.Bold, 6.2f, mc);
+                TF(new Rect(bx, dy + S(31), bw, S(9)), hKw.Get(HudNum.Kw(Mathf.RoundToInt((float)System.Math.Abs(kw))), 0.2f), UiKit.Semi, 5.8f, HudGrey, TextAnchor.MiddleRight);
+            }
         }
 
         // tyres, Gran Turismo style (TyrePit.cs): a top-down car with a bar beside each wheel (height = tread left,

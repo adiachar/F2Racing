@@ -272,8 +272,9 @@ headset = {i for i, n in enumerate(names) if n in ('head', 'neck_01')}
 for o, only in [(suit, None), (boots, legset), (gloves, handset), (neck, None)] + ([(collar_o, None)] if collar_o is not None else []) + [(h, None if h.name == 'Head' else headset) for h in heads]:
     skin(o, only); print('skinned', o.name, len(o.data.vertices), flush=True)
 
-# ---- LODs (collapse decimation keeps uvs and weights): triangle targets per part
-TGT = {'Suit': [9200, 2300, 900, 320], 'Boots': [1800, 500, 160, 50], 'Gloves': [2000, 560, 180, 60], 'Body_Suited': [300, 120, 60, 24],
+# ---- LODs (collapse decimation keeps uvs and weights): triangle targets per part (LOD 0 is the hero, seen only up close in
+# the menu, the story films and the pre-race walk: Adi, "more detailed and clear": the suit 24k, was 9.2k)
+TGT = {'Suit': [24000, 2300, 900, 320], 'Boots': [3200, 500, 160, 50], 'Gloves': [3600, 560, 180, 60], 'Body_Suited': [300, 120, 60, 24],
        'Head': [4200, 1400, 500, 160], 'Eyes': [600, 200, 60, 24], 'Hair': [1700, 600, 200, 60]}
 def tris(o):
     bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)

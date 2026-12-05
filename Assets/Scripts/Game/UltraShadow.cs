@@ -4,11 +4,12 @@
 //
 // Why a map of our own (and not Unity's shadows): the world's light and shadows are baked into its vertices (LightBake),
 // so Unity's shadow maps are off on every level, and a Unity cascade would cover the whole view up to its shadow
-// distance (a few cm per texel on the car) and cast from every rival in it. Here one 2048 x 2048 depth map is drawn
+// distance (a few cm per texel on the car) and cast from every rival in it. Here one 1536 x 1536 depth map is drawn
 // from the sun round ONE small box only:
-//  * race: a 10.4 m box round the player's car (~5 mm per texel): the halo across the helmet, the cockpit sides on the
+//  * race: a 6.8 m box round the player's car (~4.4 mm per texel): the halo across the helmet, the cockpit sides on the
 //    driver's shoulders and gloves, the wings on the body, the wheels on the suspension and sidepods; rivals inside the
-//    box (side by side, nose to tail) cast and receive too, everything outside is lit as before (soft fade at the edge);
+//    box (side by side, nose to tail) cast and receive too, everything outside is lit as before (soft fade at the edge).
+//    The box holds the car only: its shadow on the road is CarShadow.shader's projection (every level), not this map;
 //  * menu: a 2.6 m box round the driver on the studio paper (~1.3 mm per texel), lit by the studio key light: arms,
 //    helmet and collar shadows on the suit (People2Hero.shader).
 // The casters are the cars' and drivers' own renderers drawn with one depth-only material (UltraCaster.shader) by one
@@ -16,7 +17,7 @@
 // drivers may show the previous frame's skinning: invisible). Receivers: CarPaint (every car part, the in-car driver),
 // SteeringWheel, People2Hero, which multiply their SUN light by F2UltraShadow (never the sky light).
 // Stable: the box moves in whole texels in the light's frame (no crawling edges while the car drives straight).
-// Cost (Ultra only): one depth pass of the player's car (and any rival in the box) at 2048^2, 16-bit (8 MB), and 9
+// Cost (Ultra only): one depth pass of the player's car (and any rival in the box) at 1536^2, 16-bit (4.5 MB), and 9
 // hardware-PCF reads per pixel of car / driver. Nothing per frame allocates: the caster lists are scanned into reused
 // lists (the player's car every 2 s, the studio every 1 s, each rival once).
 using System.Collections.Generic;
@@ -33,8 +34,8 @@ public sealed class UltraShadow : MonoBehaviour
     public static Light Sun;                          // the light the cars are lit by (LightBake.CarSun, else the world sun)
     public static List<CarModel> Rivals;              // the rivals' detailed models (only those inside the box cast)
 
-    public const int Size = 2048;
-    const float RaceR = 5.2f, MenuR = 1.3f;          // half the box (m)
+    public const int Size = 1536;
+    const float RaceR = 3.4f, MenuR = 1.3f;          // half the box (m): the car only (nose and wing ~2.7 m from its middle)
     const string Keyword = "F2_ULTRA_SHADOWS";
 
     static UltraShadow inst;
@@ -116,7 +117,7 @@ public sealed class UltraShadow : MonoBehaviour
         {
             if (Car != carFor) rivalC.Clear(); // a new session / player car: the rivals were rebuilt too
             if (Car != carFor || now >= carScanAt) { carFor = Car; carScanAt = now + 2f; carC.Clear(); Scan(Car, carC, false); }
-            Draw(Car.position + Vector3.up * 0.55f, RaceR, Sun.transform.forward, carC, Rivals);
+            Draw(Car.position + Car.forward * 0.45f + Car.up * 0.55f, RaceR, Sun.transform.forward, carC, Rivals); // (the car's middle)
         }
         else { Off(); return; }
         if (!kwOn) { Shader.EnableKeyword(Keyword); kwOn = true; }

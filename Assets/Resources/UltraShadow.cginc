@@ -1,5 +1,5 @@
 // UltraShadow.cginc — real sun shadows on the cars and the drivers, Ultra graphics level only (UltraShadow.cs).
-// UltraShadow.cs draws the cars / the menu driver into one tight depth map seen from the sun (a box of ~10 m round the
+// UltraShadow.cs draws the cars / the menu driver into one tight depth map seen from the sun (a box of ~7 m round the
 // player's car in a race, ~2.6 m round the menu driver) and switches the global keyword F2_ULTRA_SHADOWS on while that
 // map is live. Without the keyword (Low, Medium, High, Ultra with Shadows off) F2UltraShadow is the constant 1 and the
 // compiled shader is exactly the one before (no extra read, no extra ALU).
@@ -9,6 +9,7 @@
 //   #include "UltraShadow.cginc"
 //   float sh = F2UltraShadow(worldPos, geometricNormal, dot(geometricNormal, L)); // 1 lit .. 0 in shadow
 //   multiply the SUN terms by sh (diffuse and highlight), never the sky / ambient terms.
+//   (The cars' shadows on the road are CarShadow.shader's projection on every level: no ground receivers here.)
 //
 // Filter: 9 hardware-PCF reads (each a bilinear 2x2 compare) at one-texel steps, weighted 1-2-1: a smooth, stable soft
 // edge about three texels wide (~1.5 cm on the car, ~4 mm on the menu driver), no noise, no shimmer.
@@ -49,6 +50,7 @@ float F2UltraShadow(float3 wp, float3 wn, float nl)
     float facing = saturate(nl * 4.0);
     return 1.0 - (1.0 - s) * inside * facing * _F2UShadowParams.z;
 }
+
 #else
 #define F2UltraShadow(wp, wn, nl) 1.0
 #endif

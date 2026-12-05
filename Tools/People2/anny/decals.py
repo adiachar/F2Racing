@@ -332,6 +332,7 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
     # small margin) so the patch is the sticker's size: all of the page's texels go to the logos
     MG = 0.03
     box = (-MG, 1 + MG, -MG, 1 + MG)
+    RF = 0.03   # (m: the cloth round a logo eases from its rigid weights back to the suit's own)
     sel = []
     for si, (name, c, ax, e1, w, depth, cut) in enumerate(PL):
         im = S[name]; h = w * im.height / im.width
@@ -372,16 +373,28 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
     if cutter is not None:   # (all the cuts first: a later box overlapping an earlier patch cuts it too, no T-junction)
         for i, s in enumerate(sel): cutter.cut(i, s['c'], s['ax'], s['e1'], s['e2'], s['w'], s['h'], s['box'], s['depth'], s['cut'])
         cutter.store(suit_parts[0])
-        # each logo moves as one piece: all its corners take the patch's mean weights (4 strongest bones), and so do
-        # the suit's corners on its rim (also the ones the uv seams split off): the coarse suit's own weights bend and
-        # pinch a logo in a pose (a crease down the chest disc, a teardrop near the shoulder)
-        p0 = suit_parts[0]; KW0 = p0.KW.astype(np.float64).copy()
-        _, wid = np.unique(np.round(p0.P * 1e5).astype(np.int64), axis=0, return_inverse=True); wid = wid.ravel()
-        for i in range(len(sel)):
+        # each logo moves as one piece in a pose: its corners take the patch's mean weights (4 strongest bones), or
+        # the suit's own weights bend and pinch it (a dented chest disc). Round it the cloth eases from those weights back
+        # to its own over RF (no step at the patch's edge on the fine hero suit). The weights the suit was fitted and
+        # re-posed with stay as KWF: driver_new.apose inverts the re-pose with them, so in the bind pose the patch lies
+        # exactly on the cloth (inverted with the rigid weights it came out as a card standing off the suit).
+        p0 = suit_parts[0]; KW0 = p0.KW.astype(np.float64).copy(); p0.KWF = KW0
+        n0 = len(KW0); Fm = np.zeros(n0); Tw = np.zeros_like(KW0); Ts = np.zeros(n0)
+        RN = np.array([[-q[0], -q[2], q[1]] for q in cutter.RN])
+        Pa0 = np.array([cutter.anny(j) for j in range(n0)])
+        for i, s in enumerate(sel):
             vi = np.unique(cutter.I[cutter.tag == i].ravel())
             if not len(vi): continue
             wm = KW0[vi].mean(0); top = np.argsort(-wm)[:4]; wq = np.zeros_like(wm); wq[top] = wm[top]; wq /= wq.sum()
-            p0.KW[np.isin(wid, wid[vi])] = wq
+            r = Pa0 - s['c']; du = np.abs(r @ s['e1']) - (0.5 + MG) * s['w']; dv = np.abs(r @ s['e2']) - (0.5 + MG) * s['h']
+            d = np.hypot(np.maximum(du, 0), np.maximum(dv, 0))
+            f = np.clip(1 - d / RF, 0, 1); f = f * f * (3 - 2 * f)
+            f *= (np.abs(r @ s['ax']) < s['depth']) & (RN @ s['ax'] > s['cut'])   # (the cloth facing it, not an arm behind)
+            f[vi] = 1.0
+            Fm = np.maximum(Fm, f); Tw += f[:, None] * wq[None]; Ts += f
+        on = Ts > 0
+        p0.KW[on] = (1 - Fm[on, None]) * KW0[on] + Fm[on, None] * Tw[on] / Ts[on, None]
+        p0.KW[on] /= p0.KW[on].sum(1, keepdims=True)
     for i, s in enumerate(sel):
         rx, ry, rw, rh = pos[i]; rx += px; ry += py
         u0, u1, v0, v1 = s['box']
@@ -402,15 +415,19 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
             #  cracks where the suit's uv islands split its vertices with different normals)
             axg = p.N[Iin.ravel()].mean(0); axg /= np.linalg.norm(axg) + 1e-9
             # skin weights: the suit's own, corner for corner (the same corners: they move together in any pose)
-            Wp = p.KW.astype(np.float64)
+            Wp = p.KW.astype(np.float64); WFp = getattr(p, 'KWF', p.KW).astype(np.float64)   # (and the fit weights: apose)
             # normals: the suit splits them along its centre seam (a ridge: one side's vertices lean 20-45 degrees
             # sideways), which lit a thin line down a logo across it. A print is stiff: corners within 4 cm average one
             # normal, pulled half way to the patch's mean
             Np = p.N.astype(np.float64).copy(); vi = np.unique(Iin.ravel())
             from scipy.spatial import cKDTree
-            nb = cKDTree(p.P[vi]).query_ball_point(p.P[vi], 0.04)   # (LOD0 corners are 2-7 cm apart)
+            # (the hero LOD 0 is fine now, ~1-2 cm corners with its folds as real geometry: a print 4 cm stiff and pulled to
+            #  its mean read as a flat card stuck on the cloth, Adi wanted it "more detailed and clear"; there the print
+            #  follows the folds and only the split normals at a seam are merged, within 1.5 cm)
+            fine = k == 0 and cutter is not None
+            nb = cKDTree(p.P[vi]).query_ball_point(p.P[vi], 0.015 if fine else 0.04)   # (LOD 1-3 corners are 2-7 cm apart)
             acc = np.array([Np[vi[j]].sum(0) for j in nb])
-            Np[vi] = acc / (np.linalg.norm(acc, axis=1, keepdims=True) + 1e-9) + axg[None]
+            Np[vi] = acc / (np.linalg.norm(acc, axis=1, keepdims=True) + 1e-9) + (0 if fine else axg[None])
             Np[vi] /= np.linalg.norm(Np[vi], axis=1, keepdims=True) + 1e-9
             if k == 0 and cutter is not None:
                 # (the patch replaces the suit's faces: no lift, nothing under it to fight in the depth buffer or poke
@@ -419,7 +436,7 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
                 Np[rim] = p.N[rim]; Pp = p.P
             else:
                 Pp = p.P + axg[None] * lift
-            att = np.concatenate([np.c_[u, v], Pp, Np, Wp, suv], axis=1)
+            att = np.concatenate([np.c_[u, v], Pp, Np, Wp, WFp, suv], axis=1)
             if k == 0 and cutter is not None:
                 tris = att[Iin]
             else:
@@ -503,9 +520,10 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
             A.nrm[ry:ry + rh, rx:rx + rw, 2] = cav * (1 - a[..., 0]) + a[..., 0]
         for k, T in clipped.items():
             n = len(T); flat = T.reshape(n * 3, -1); nk = suit_parts[k].KW.shape[1]
-            Pn, Nn, KW = flat[:, 2:5], flat[:, 5:8], flat[:, 8:8 + nk]
+            Pn, Nn, KW, KWF = flat[:, 2:5], flat[:, 5:8], flat[:, 8:8 + nk], flat[:, 8 + nk:8 + 2 * nk]
             Nn = Nn / (np.linalg.norm(Nn, axis=1, keepdims=True) + 1e-9)
-            out[k].append((DecalPart(Pn, Nn, KW, np.arange(n * 3).reshape(n, 3)), to_atlas(flat[:, 0], flat[:, 1]), 'dsuit'))
+            dp = DecalPart(Pn, Nn, KW, np.arange(n * 3).reshape(n, 3)); dp.KWF = KWF
+            out[k].append((dp, to_atlas(flat[:, 0], flat[:, 1]), 'dsuit'))
     # the team masks run on into the gutters between the patches (finish() bleeds the colour there): a patch's edge texels
     # filter with tinted neighbours, not with untinted grey (a light outline round every logo in team colours)
     import driver_new as dn
