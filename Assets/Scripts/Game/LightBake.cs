@@ -305,8 +305,11 @@ public static class LightBake
         float ndl = Mathf.Max(0, Vector3.Dot(nn, toSun));
         float sun = ndl > 0.01f ? SunSoft(p.x + nn.x * 0.2f, p.z + nn.z * 0.2f, p.y + 0.05f) : 0;
         float ao = Open(p.x + nn.x * 0.3f, p.z + nn.z * 0.3f, p.y, nn, out float contact);
-        // hemisphere: sky from above, warm bounce from the ground below, half of each on a wall
-        Color amb = Color.Lerp(Bounce, Sky, 0.5f + 0.5f * nn.y) * AmbGain;
+        // hemisphere: sky from above, warm bounce from the ground below, half of each on a wall. The sky is brighter on
+        // the sun's side (the glow round the sun, the bright haze under it): a wall turned that way gets more of it, a
+        // wall turned away less (Sky.SkyDir, as the cars' ambient), so shade sides are not all one tone
+        float sd = night ? 1f : 1f + global::Sky.SkyDir * (nn.x * sunDir.x + nn.z * sunDir.y); // (global::: this class has its own Sky colour)
+        Color amb = Color.Lerp(Bounce, Sky * sd, 0.5f + 0.5f * nn.y) * AmbGain;
         Color sunPart = SunCol * (ndl * sun);
         if (!night) { amb *= AmbCool; sunPart *= SunWarm; }
         Color c = sunPart + amb * ao;

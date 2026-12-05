@@ -166,6 +166,58 @@ public class Sky : MonoBehaviour
     // in linear and the world's 1.45 -> 1.78 (+22 % in the bake) was +57 % on the paint: blown sun side, dark shade side.
     // carSun keeps the cars ~+15 % over their earlier tuned balance (same direction as the world, same depth).
     public static float AmbK = 1f; // the sky fill's strength against the sun (1 = as tuned)
+
+    // ---------------------------------------------------------------- the sky light's direction (cars, drivers, people)
+    // A clear sky is not the same brightness all round: the half on the sun's side (the glow round the sun, the bright
+    // haze low down under it) lights a face turned that way about twice as much as the deep blue half opposite. The
+    // trilight ambient (sky / horizon / ground) gave every side the same fill, so a car's or a driver's shade side was
+    // one flat tone from every angle: "the sun hits from all directions". Here the trilight's own colours become
+    // spherical harmonics (the same three values up, round the horizon and down) plus that sun-side / far-side split:
+    // ShadeSH9 reads the same 7 vectors either way, so it costs nothing. SkyDir = how much brighter (and darker) the sun's
+    // side is than the horizon mean (0 = the old trilight; DebugShots skydir=).
+    public static float SkyDir = 0.35f;
+    static readonly Vector3[] probeDirs = { Vector3.up, Vector3.right, Vector3.left, Vector3.forward, Vector3.back, Vector3.down };
+    static void SkyProbe(float k, Vector3 toSun)
+    {
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        if (k <= 0f) return;
+        Color sky = RenderSettings.ambientSkyColor.linear, eq = RenderSettings.ambientEquatorColor.linear, gr = RenderSettings.ambientGroundColor.linear;
+        float ai = RenderSettings.ambientIntensity; sky *= ai; eq *= ai; gr *= ai;
+        // three basis probes (even light, a light from straight up, one from straight down), read up / round / down
+        var res = new Color[6]; var m = new float[9];
+        for (int b = 0; b < 3; b++)
+        {
+            var e = new UnityEngine.Rendering.SphericalHarmonicsL2();
+            if (b == 0) e.AddAmbientLight(Color.white); else e.AddDirectionalLight(b == 1 ? Vector3.up : Vector3.down, Color.white, 1f);
+            e.Evaluate(probeDirs, res);
+            m[b] = res[0].r; m[3 + b] = (res[1].r + res[2].r + res[3].r + res[4].r) * 0.25f; m[6 + b] = res[5].r;
+        }
+        float det = Det3(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]);
+        if (Mathf.Abs(det) < 1e-6f) return;
+        // per colour: the weights that give exactly the trilight's sky (up), horizon (round) and ground (down) (Cramer)
+        Vector3 wr = Solve(m, det, sky.r, eq.r, gr.r), wg = Solve(m, det, sky.g, eq.g, gr.g), wb = Solve(m, det, sky.b, eq.b, gr.b);
+        var sh = new UnityEngine.Rendering.SphericalHarmonicsL2();
+        sh.AddAmbientLight(new Color(wr.x, wg.x, wb.x));
+        sh.AddDirectionalLight(Vector3.up, new Color(wr.y, wg.y, wb.y), 1f);
+        sh.AddDirectionalLight(Vector3.down, new Color(wr.z, wg.z, wb.z), 1f);
+        // the sun's side brighter, the far side darker by the same amount (an odd pair: up / down and the mean stay)
+        var h = new Vector3(toSun.x, 0f, toSun.z); h = h.sqrMagnitude > 1e-4f ? h.normalized : Vector3.forward;
+        var pair = new UnityEngine.Rendering.SphericalHarmonicsL2();
+        pair.AddDirectionalLight(h, Color.white, 1f); pair.AddDirectionalLight(-h, Color.white, -1f);
+        var one = new Color[1]; pair.Evaluate(new[] { h }, one);
+        if (one[0].r > 1e-4f)
+        {
+            float u = k / one[0].r;
+            sh.AddDirectionalLight(h, eq * u, 1f); sh.AddDirectionalLight(-h, eq * u, -1f);
+        }
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Custom;
+        RenderSettings.ambientProbe = sh;
+    }
+    static float Det3(float a, float b, float c, float d, float e, float f, float g, float h, float i) => a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+    static Vector3 Solve(float[] m, float det, float t0, float t1, float t2) => new Vector3(
+        Det3(t0, m[1], m[2], t1, m[4], m[5], t2, m[7], m[8]) / det,
+        Det3(m[0], t0, m[2], m[3], t1, m[5], m[6], t2, m[8]) / det,
+        Det3(m[0], m[1], t0, m[3], m[4], t1, m[6], m[7], t2) / det);
     static void SunAt(Light sun, TimeOfDay.Kind t)
     {
         float ambGain = 1.32f, carSun = -1f;
@@ -202,6 +254,7 @@ public class Sky : MonoBehaviour
             ambGain *= AmbK; float ck = Mathf.Pow(AmbK, 1f / 2.2f); // (the trilight colours are sRGB)
             RenderSettings.ambientSkyColor *= ck; RenderSettings.ambientEquatorColor *= ck; RenderSettings.ambientGroundColor *= ck;
         }
+        SkyProbe(t == TimeOfDay.Kind.Night ? 0f : SkyDir, -sun.transform.forward);
         todSun = t == TimeOfDay.Kind.Night ? 0.5f : sun.intensity / 1.25f; // GameManager: car sun = 1.25 x CarSunShare
         CarSunK = carSun > 0f && sun.intensity > 0.01f ? carSun / sun.intensity : 1f;
         bool night = t == TimeOfDay.Kind.Night;
