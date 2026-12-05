@@ -37,6 +37,7 @@ CREW_SKIP = ('name', 'num', 'flagname')   # the driver's own stickers the crew d
 APOSE = True   # bind the driver in the fitted suit's own pose (arms ~48 deg down), not the game's T-pose (apose)
 COLLAR_TRIM = False   # the collar's dark piping welt and the contact shadow below it: off (Adi: "something black on the neck")
 NECK_CLEAN = True     # the cloth round the collar's foot: smooth normals, kept inside it below its foot (neck_normals; Adi: "the edges near the neck are not clear")
+DECAL_HI = 2   # the hero's logos also in their own texture this many times finer (people2_dec.png; 0 = only the atlas page)
 NECK_Y = 1.55            # Body_Suited faces below this keep (neck); above is the face / skull inside the helmet
 HELMET_LODS = [None, 900, 400, 150]
 HELMET_SCALE = 1.08
@@ -433,7 +434,7 @@ def build(repo, A, Q, rect, crew=False):
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'anny'))
         import decals
         dec = decals.build(A, [lod('Suit', k) for k in range(4)], suit, DECAL_OBJ, (x, y, 1024, 1024), lods=(1,) if crew else (0,),
-                           skip=CREW_SKIP if crew else ())   # (the crew: sponsors on their top LOD, no driver name / number)
+                           skip=CREW_SKIP if crew else (), hi=0 if crew else DECAL_HI)   # (the crew: sponsors on their top LOD, no driver name / number)
     # ---- seams / quilting: cavity from the normal map + the ORM occlusion, multiplied into the colour (no shader cost)
     for key, nm in (('suit', 'Suit'), ('gloves', 'Gloves'), ('boots', 'Boots')):
         if not ANNY: bake_relief(A, key, M, byname[f'{nm}_LOD0'])

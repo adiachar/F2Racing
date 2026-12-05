@@ -12,10 +12,13 @@
 // soft camera shoulder (in the grade's exposure) before the grade (lit white keeps its folds, bright red does not clip flat). The
 // pack's occlusion per vertex (v3, vertex colour b: Tools/People2/driver_new.py hero_ao, baked in the bind pose against the
 // whole figure) darkens the sky light under the helmet, the arms and in the folds, and the key light a little (soft shadow
-// below Ultra); 0 in older packs. Precision: no comparisons, no step() (GLES3 / Vulkan rule); float maths.
+// below Ultra); 0 in older packs. The logos and words printed on the suit (the atlas' decal page) come from their own
+// texture when the pack has one (F2_DECTEX, People.cs: <pack>_dec.png, the page drawn 2x finer, ASTC 4x4 and sharp mips
+// where the atlas is ASTC 6x6): read only for that page's pixels (a branch on a float test), so it costs the rest
+// nothing. Precision: no comparisons on half, no step() (GLES3 / Vulkan rule); float maths.
 Shader "F2/People2Hero"
 {
-    Properties { _MainTex ("Atlas", 2D) = "white" {} _NrmTex ("Detail normals", 2D) = "bump" {} }
+    Properties { _MainTex ("Atlas", 2D) = "white" {} _NrmTex ("Detail normals", 2D) = "bump" {} _DecTex ("Decal page", 2D) = "white" {} _DecRect ("Decal page rect (x, y, 1/w, 1/h)", Vector) = (-10, -10, 1, 1) }
     SubShader
     {
         Tags { "RenderType"="Opaque" }
@@ -29,12 +32,14 @@ Shader "F2/People2Hero"
             #pragma multi_compile_fog
             #pragma multi_compile __ F2_GRADE_LOW
             #pragma multi_compile __ F2_ULTRA_SHADOWS // Ultra level only: real key-light / sun shadows on the suit (UltraShadow.cs)
+            #pragma multi_compile_local __ F2_DECTEX // the pack's logos from their own finer texture (People.cs)
             #include "UnityCG.cginc"
             #include "../Grade.cginc"
             #include "Lighting.cginc"
             #include "../UltraShadow.cginc"
 
-            sampler2D _MainTex, _NrmTex;
+            sampler2D _MainTex, _NrmTex, _DecTex;
+            float4 _DecRect;
             float4 _Pal[24];
             float4 _F2Caps[36]; float _F2CapN;   // (PeopleCapsules.cs: the hero drivers' helmet / torso / arm capsules; 0 in a race)
 
@@ -90,6 +95,13 @@ Shader "F2/People2Hero"
             fixed4 frag (v2f i) : SV_Target
             {
                 float4 t = tex2Dbias(_MainTex, float4(i.uv, 0.0, -0.6));
+                #ifdef F2_DECTEX
+                // the decal page from its own finer texture (same -0.6 mip bias: the gradients x 2^-0.6)
+                float2 du = (i.uv - _DecRect.xy) * _DecRect.zw;
+                float2 dgx = ddx(du) * 0.66, dgy = ddy(du) * 0.66;
+                float2 dq = abs(du - 0.5);
+                UNITY_BRANCH if (max(dq.x, dq.y) < 0.5) t = tex2Dgrad(_DecTex, du, dgx, dgy);
+                #endif
                 float3 d = tex2D(_NrmTex, i.uv).rgb;
                 float amt = saturate(t.a * 2.0), share = saturate(t.a * 2.0 - 1.0);
                 float3 alb = lerp(t.rgb, lerp(i.pal.rgb, i.acc, share) * t.rgb * 2.0, amt);

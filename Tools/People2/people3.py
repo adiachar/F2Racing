@@ -187,6 +187,8 @@ def build_drivers(repo, Q):
     for v in var: print('  Driver (driver_new) variant LOD tris', [len(m['I']) + len(m.get('IH', ())) for m in v], 'verts', [len(m['P']) for m in v])
     bodies = [B.body_record('Driver', 2, src, Q, var, h)]
     A.finish()
+    D = getattr(A, 'dec', None)   # (the hero's logos drawn finer: their cloth normalised exactly as the atlas' own page)
+    if D is not None: D.finish(meds=D.page_meds(A), k=D.hi)
     return A, bodies
 
 

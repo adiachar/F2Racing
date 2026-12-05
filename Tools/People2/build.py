@@ -140,10 +140,12 @@ class Atlas:
             redness = cv2.GaussianBlur(redness.astype(np.float32), (3, 3), 0)
             self.tint = np.maximum(self.tint, redness * (mr / 255.0))
 
-    def finish(self):
+    def finish(self, meds=None, k=1):
         """detail grey under the tint (normalised per connected tinted area), padding by dilation; -> (jpg, png) bytes.
         Alpha (People2 v2): 0.5 * tint + 0.5 * accent (People2.shader: amount = saturate(2a), accent = saturate(2a - 1));
-        in hair-card islands the cards' coverage (alpha clip at 0.5, People2Hair.shader)."""
+        in hair-card islands the cards' coverage (alpha clip at 0.5, People2Hair.shader). Keeps the medians each tinted
+        texel was normalised by (self.meds); meds = (main, accent) per texel: use those instead (the hero's decal page
+        drawn k x finer, page_meds: its cloth exactly as the atlas' own page, no step at a patch's edge on the suit)."""
         lin = srgb_dec(self.rgb); lum = 0.2126 * lin[..., 0] + 0.7152 * lin[..., 1] + 0.0722 * lin[..., 2]
         msk = (self.tint > 0.5).astype(np.uint8)
         det = np.zeros_like(lum)
@@ -152,24 +154,34 @@ class Atlas:
         #  (texels part way between, the anti-aliased edges, against the mix of the two), and a darker or lighter shade
         #  painted in the design (a dark red tongue on a red boot) stays darker or lighter in any colour
         sep = getattr(self, 'sep_acc', False)
-        n, lab = cv2.connectedComponents(msk, connectivity=4)
-        for i in range(1, n):
-            sel = lab == i
+        MP = np.zeros(lum.shape); MA = np.zeros(lum.shape)   # (per texel: the medians its tinted area is normalised by)
+        if meds is None:
+            n, lab = cv2.connectedComponents(msk, connectivity=4)
+            for i in range(1, n):
+                sel = lab == i
+                if sep:
+                    a_ = self.acc[sel]; l_ = lum[sel]
+                    mp = max(float(np.median(l_[a_ <= 0.5])), 0.01) if (a_ <= 0.5).any() else None
+                    ma = max(float(np.median(l_[a_ > 0.5])), 0.01) if (a_ > 0.5).any() else None
+                    mp = mp or ma; ma = ma or mp
+                    # (the mixes were blended in sRGB, as painted: expect their brightness on that curve, no dark fringe)
+                    ex = srgb_dec(srgb_enc(mp) + (srgb_enc(ma) - srgb_enc(mp)) * np.clip(a_, 0, 1))
+                    det[sel] = np.clip(l_ / np.maximum(ex, 0.01), 0.35, 1.7); MP[sel] = mp; MA[sel] = ma
+                else:
+                    mean = max(float(np.median(lum[sel])), 0.01)
+                    det[sel] = np.clip(lum[sel] / mean, 0.35, 1.7); MP[sel] = MA[sel] = mean
+        else:
+            MP[:], MA[:] = meds; m = msk > 0
             if sep:
-                a_ = self.acc[sel]; l_ = lum[sel]
-                mp = max(float(np.median(l_[a_ <= 0.5])), 0.01) if (a_ <= 0.5).any() else None
-                ma = max(float(np.median(l_[a_ > 0.5])), 0.01) if (a_ > 0.5).any() else None
-                mp = mp or ma; ma = ma or mp
-                # (the mixes were blended in sRGB, as painted: expect their brightness on that curve, no dark fringe)
-                ex = srgb_dec(srgb_enc(mp) + (srgb_enc(ma) - srgb_enc(mp)) * np.clip(a_, 0, 1))
-                det[sel] = np.clip(l_ / np.maximum(ex, 0.01), 0.35, 1.7)
+                ex = srgb_dec(srgb_enc(MP[m]) + (srgb_enc(MA[m]) - srgb_enc(MP[m])) * np.clip(self.acc[m], 0, 1))
+                det[m] = np.clip(lum[m] / np.maximum(ex, 0.01), 0.35, 1.7)
             else:
-                mean = max(float(np.median(lum[sel])), 0.01)
-                det[sel] = np.clip(lum[sel] / mean, 0.35, 1.7)
+                det[m] = np.clip(lum[m] / np.maximum(MP[m], 0.01), 0.35, 1.7)
+        self.meds = (MP.astype(np.float32), MA.astype(np.float32), msk > 0)
         # partly tinted texels (edges, the red blend): the detail of their own brightness against the area round them
         soft = (self.tint > 0.01) & (msk == 0)
         if soft.any():
-            blur = cv2.GaussianBlur(lum.astype(np.float32), (15, 15), 0)
+            blur = cv2.GaussianBlur(lum.astype(np.float32), (15 * k + (k + 1) % 2, 15 * k + (k + 1) % 2), 0)
             det[soft] = np.clip(lum[soft] / np.maximum(blur[soft], 0.01), 0.35, 1.7)
         t = self.tint[..., None]
         g = srgb_enc(0.5 * det)[..., None]
@@ -177,7 +189,7 @@ class Atlas:
         out = np.where(t > 0.5, np.repeat(g, 3, 2), out)  # (fully tinted: only the grey; the shader recolours)
         # dilate colours into the empty texels (mip-map bleeding)
         cov = self.cov.copy(); img = out.copy()
-        for _ in range(12):
+        for _ in range(12 * k):
             if cov.all(): break
             k = np.ones((3, 3), np.float32)
             s = cv2.filter2D(img * cov[..., None], -1, k, borderType=cv2.BORDER_CONSTANT)
@@ -201,6 +213,20 @@ class Atlas:
         self.final = img; self.alpha = alpha
         self.rgba = np.dstack([np.clip(img * 255 + 0.5, 0, 255).astype(np.uint8), pa])
         return b.getvalue(), pb.getvalue()
+
+    def page_meds(self, A):
+        """this (a decal page drawn self.hi x finer than its place self.page in atlas A, A finished) normalised as A's own
+        page: A's medians there, grown into the texels A had none for, scaled up"""
+        px, py, pw, ph = self.page; MP, MA, ok = (z[py:py + ph, px:px + pw] for z in A.meds)
+        out = []
+        for M in (MP, MA):
+            M = np.where(ok, M, 0).astype(np.float32); kk = np.ones((3, 3), np.uint8); f = ok.copy()
+            for _ in range(64):
+                if f.all(): break
+                g = cv2.dilate(M, kk); M = np.where(f, M, g); f = f | (g > 0)
+            M[~f] = float(np.median(M[f])) if f.any() else 0.5
+            out.append(cv2.resize(M, (pw * self.hi, ph * self.hi), interpolation=cv2.INTER_NEAREST).astype(np.float64))
+        return out
 
 
 # ---------------------------------------------------------------- geometry helpers
@@ -897,6 +923,10 @@ def main():
         # the hero driver's detail normals (People2Hero.shader), imported linear (Assets/Editor/F2PeopleImport.cs)
         nm = A.nrm_png()
         if nm is not None: Image.fromarray(nm, 'RGB').save(f'{repo}/Assets/Resources/People2/people2_nrm.png', optimize=True)
+        # the hero's logos, finer, in their own texture (People.cs sets it on People2Hero for the atlas' decal page)
+        dp = f'{repo}/Assets/Resources/People2/people2_dec.png'
+        if getattr(A, 'dec', None) is not None: Image.fromarray(A.dec.rgba, 'RGBA').save(dp, optimize=True)
+        elif os.path.exists(dp): os.remove(dp)
         if prev: Image.fromarray(A.rgba[..., :3]).save(f'{prev}/atlas_public.jpg')
     if 'crew' in only:
         print('crew pack (the pit crew from the Anny driver, people4)')
