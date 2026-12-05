@@ -652,7 +652,14 @@ class SynthSrc(Src):
 def body_record(name, flags, src, Q, lods, height):
     t, q, W = src.body_skeleton(Q)
     pscale = t[0][1] / Q.ual_pelvis_y
-    bind = np.array([np.linalg.inv(W[j]) for j in range(22)])
+    Wb = W
+    if getattr(src, 'apose', False):   # (driver_new.apose: the meshes are in the source's own pose: bound there, each joint
+        from retarget import MIX       #  turned back by its re-pose rotation D and at its own position; the rest t / q stay)
+        Wb = np.array(W, float).copy()
+        for j in range(22):
+            node = src.idx[MIX[j]]
+            Wb[j][:3, :3] = src.D[node].T @ W[j][:3, :3]; Wb[j][:3, 3] = src.P[node]
+    bind = np.array([np.linalg.inv(Wb[j]) for j in range(22)])
     return dict(name=name, flags=flags, pscale=pscale, height=height, t=t, q=q, W=W, bind=bind, lods=lods)
 
 

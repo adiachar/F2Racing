@@ -33,6 +33,7 @@ HEAD, SPINE3 = 5, 3
 AO_BAKE, AO_DIST, AO_STRENGTH = False, 0.16, 0.85   # baked ambient occlusion (bake_ao): off (Adi: it read as a dirty suit in game), ray reach (m), strength
 CREW_ALBEDO = 'Art/People3/driver_anny/crew_albedo.png'   # the pit crew's overalls (people3.build_crew, Resources/People2/people4)
 CREW_SKIP = ('name', 'num', 'flagname')   # the driver's own stickers the crew do not wear
+APOSE = True   # bind the driver in the fitted suit's own pose (arms ~48 deg down), not the game's T-pose (apose)
 COLLAR_TRIM = False   # the collar's dark piping welt and the contact shadow below it: off (Adi: "something black on the neck")
 NECK_Y = 1.55            # Body_Suited faces below this keep (neck); above is the face / skull inside the helmet
 HELMET_LODS = [None, 900, 400, 150]
@@ -508,6 +509,7 @@ def build(repo, A, Q, rect, crew=False):
     if crew: lods = lods[1:]   # (the crew: no 20k hero LOD; up to six on screen)
     if ANNY and AO_BAKE: bake_ao(A, lods[0])
     if not bare:
+        if APOSE: apose(src, [lods])
         if os.environ.get('F2_DUMP') and not crew:
             np.savez(os.environ['F2_DUMP'], **{f'helm_{k}': lods[0][k] for k in ('P', 'N', 'UV', 'I', 'KW', 'R', 'A')})
         return src, [lods], height
@@ -552,6 +554,27 @@ def bake_ao(A, m):
     lin = 1.0 - AO_STRENGTH * occ                       # (linear light; the atlas colour is sRGB)
     A.rgb *= (lin ** (1 / 2.2))[..., None]
     print('  ao baked into the atlas: mean %.3f, texels %d' % (ao.mean(), int(cov.sum())))
+
+
+def apose(src, rows):
+    """the finished meshes back into the fitted suit's own pose (Anny's A-pose: the arms ~48 deg down). They were re-posed
+    up to the game's T-pose by a linear blend (skin_repose) and every clip then turns the arms down again by a second
+    blend: at the shoulder the two compound (Adi: "the arms feel disconnected", "the shoulder and arm joint is very narrow
+    and the dress is very tight there"). Each vertex is put back by the exact inverse of its re-pose blend with the pack's
+    own four weights (so the T-pose rest is unchanged), and body_record binds at the A-pose (src.apose): a clip's
+    arms-down pose is then one ~35 deg blend from the shape the cloth was fitted in. In place."""
+    T = np.zeros((22, 3, 4))
+    for j in range(22):
+        node = src.idx[MIX[j]]; D = src.D[node]
+        T[j, :, :3] = D; T[j, :, 3] = src.P2[node] - D @ src.P[node]
+    for row in rows:
+        for m in row:
+            bi, bw = B.quant_weights(m['KW'])
+            Mx = np.einsum('vk,vkab->vab', bw / 255.0, T[bi.astype(int)])
+            A3, c = Mx[:, :, :3], Mx[:, :, 3]
+            m['P'] = np.linalg.solve(A3, (m['P'] - c)[..., None])[..., 0]
+            n = np.einsum('vba,vb->va', A3, m['N']); m['N'] = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-12)
+    src.apose = True
 
 
 def collar_fit(suit):
