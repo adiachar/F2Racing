@@ -43,6 +43,7 @@ Shader "F2/CarBlob"
     sampler2D _MainTex, _SoftTex; float4 _SoftTex_TexelSize; float _Ghost;
     float4 _BlobSun, _ShadowCol, _SoftRect, _SoftP, _SkyArea, _SoftK, _SoftTrk, _SoftTrkB;
     float4 _F2RoadAmb, _F2SunLin;
+    float _F2SkyShadeOld; // (global, shots only: DebugShots skyao=0)
     sampler2D _F2RoadShadow; float4 _F2RoadShadowP, _F2RoadShadowQ; // (RoadShadow.cs globals)
     struct appdata { float4 vertex : POSITION; };
     struct v2f
@@ -106,6 +107,14 @@ Shader "F2/CarBlob"
         float c = 0.0;
         float rs = i.sk.w > 0.5 ? RoadSun(i.trk) : 1.0;
         float s = i.sk.x * rs, on = i.sk.y * rs;   // a shaded patch of road: no sun to take away, the sky shade only
+        // In shade (trees, stands, overcast, night) the sky shade is the only shadow the car casts, and the bake's thin
+        // tail (0.2 just behind the diffuser, 0.08 half a metre on) hardly showed: the car looked parked on the road with
+        // no shadow at all (Adi: "add light shadow even if it is in the shadow"). There it is drawn fuller and wider,
+        // 1 - (1 - a)^3: a light, soft shadow ~0.5 m round the floor, the tyres and the diffuser; under the floor it stays
+        // black. Faded back to the plain bake as the spot comes into the sun, where the sun shadow carries the shape (a
+        // strong sky shade there reads as a dirty halo). ALU only. _F2SkyShadeOld = 1: the plain bake (shots, skyao=0).
+        float ab = 1.0 - a;
+        a = lerp(1.0 - ab * ab * ab, a, saturate(on + _F2SkyShadeOld));
         if (s > 0.001)
         {
             float2 b = tex2Dlod(_SoftTex, float4(i.uv.zw, 0.0, _SoftP.w)).rg;   // look round: is anything casting here?

@@ -324,6 +324,7 @@ public class DebugShots : MonoBehaviour
         Sky.CarFill = GetF(q, "carfill", Sky.CarFill); Grade.ShoulderFit = Get(q, "shoulder", "1") != "0"; // car-only sky fill; the curve's top fitted to the contrast (A/B)
         UltraShadow.ShotOff = Get(q, "selfsh", "1") == "0"; // selfsh=0: the cars' own shadows off on High / Ultra (A/B)
         UltraShadow.DappleOff = Get(q, "dapple", "1") == "0"; // dapple=0: trees' / stands' shadows on the cars off, the whole car dims at once (A/B)
+        Shader.SetGlobalFloat("_F2SkyShadeOld", Get(q, "skyao", "1") == "0" ? 1f : 0f); // skyao=0: the cars' sky shade in shade as the plain bake, no fuller shadow (CarBlob, A/B)
         if (Get(q, "autofill", "1") == "0") MapEdits.AutoOff = true; // autofill=0: without the generated scenery fill (MapEdits/Auto, A/B)
         if (Get(q, "treecards", "1") == "0") EnvTex.NoTreeCards = true; // treecards=0: the painted tree cards, not the rendered ones (A/B)
         if (Get(q, "trim", "1") == "0") EnvTex.NoTrim = true; // trim=0: tree cards as full rectangles, not their trimmed outlines (A/B)
