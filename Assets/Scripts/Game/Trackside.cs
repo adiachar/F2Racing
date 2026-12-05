@@ -283,6 +283,42 @@ public static class Trackside
         Quad(m, a0 + up, a1 + up, b1 + up, b0 + up, Vector3.up, new Vector4(r.x, va, r.z, vb));
         // (Quad gives a (u0,va) a1 (u1,va) b1 (u1,vb) b0 (u0,vb))
     }
+    // the soft dark band on the ground along a barrier's foot (the grime layer's shade column, darkest against the
+    // barrier: a1 / b1 = the edge at its face, a0 / b0 = the open edge). Real barriers always show it; without it they
+    // look pasted onto the run-off. It used to be left out on hilly circuits (most of them): a strip laid straight
+    // between its ends, up to 15 m apart, cut into the draped ground where it sags. Now, on hills, it is cut into 2, 4
+    // or 8 pieces until the ground stays within 1.5 cm of every piece's straight line (load time; most segments need
+    // 1 or 2), and it sits 7 cm up (the run-off and verge strips are flat across, so they can lie a few cm off the
+    // smooth height field). Medium / High (the decal layer is hidden on Low).
+    static bool hillsOn;
+    static void FootShade(Vector3 a0, Vector3 a1, Vector3 b0, Vector3 b1, float va, float vb)
+    {
+        int n = 1;
+        if (hillsOn) while (n < 8 && (Sag(a0, b0, n) > 0.015f || Sag(a1, b1, n) > 0.015f)) n *= 2;
+        var r = TracksideArt.GrimeCol(TracksideArt.GrimeShade);
+        for (int k = 0; k < n; k++)
+        {
+            float f0 = (float)k / n, f1 = (float)(k + 1) / n;
+            Decal(G, Vector3.Lerp(a0, b0, f0), Vector3.Lerp(a1, b1, f0), Vector3.Lerp(a0, b0, f1), Vector3.Lerp(a1, b1, f1), hillsOn ? 0.07f : 0.05f,
+                  Mathf.Lerp(va, vb, f0), Mathf.Lerp(va, vb, f1), r);
+        }
+    }
+    // the ground's largest rise or dip off the straight line p-q cut into n pieces (at each piece's middle and quarters)
+    static float Sag(Vector3 p, Vector3 q, int n)
+    {
+        float m = 0f;
+        for (int k = 0; k < n; k++)
+        {
+            Vector3 s = Vector3.Lerp(p, q, (float)k / n), e = Vector3.Lerp(p, q, (float)(k + 1) / n);
+            float hs = WorldBuilder.H(s.x, s.z), he = WorldBuilder.H(e.x, e.z);
+            for (int j = 1; j <= 3; j++)
+            {
+                Vector3 c = Vector3.Lerp(s, e, j * 0.25f);
+                m = Mathf.Max(m, Mathf.Abs(WorldBuilder.H(c.x, c.z) - Mathf.Lerp(hs, he, j * 0.25f)));
+            }
+        }
+        return m;
+    }
 
     // ---------------------------------------------------------------- spatial grid over centreline samples
     class Grid
@@ -458,7 +494,7 @@ public static class Trackside
         float minClear = hw + kerb + 0.5f;
         int gfx = WorldBuilder.Gfx; bool low = gfx <= 1, high = gfx >= 3, ultra = gfx >= 4;
         bool forest = t.def != null && t.def.forest > 0.6;
-        bool hills = WorldBuilder.Height != null;
+        bool hills = WorldBuilder.Height != null; hillsOn = hills;
         float skirt = hills ? -1.0f : 0f; // on hills walls reach a little below the street so no gap shows on slopes
         var cutSh = Resources.Load<Shader>("BakedCutout");
         bool fences = !low && WorldBuilder.BakeReady && cutSh != null && cutSh.isSupported;
@@ -1615,8 +1651,9 @@ public static class Trackside
                 int Sig(int i) { i %= N; return (InPit(i, sg) ? 1 : 0) | (fences && fenceZ[s, i] ? 2 : 0) | (dirt[s, i] > 0.3f ? 4 : 0); }
                 bool IsWall(int i) => street || InPit(i % N, sg);
                 // one galvanised rail section from qa to qb (qd / qe: away from the track there), the beam from yb to yt;
-                // facing: towards the track; uf: how much of the 4 m texture section it spans (1 = a whole section)
-                void RailPiece(Vector3 qa, Vector3 qb, Vector3 qd, Vector3 qe, float yb, float yt, Vector3 facing, float uf)
+                // facing: towards the track; uf: how much of the 4 m texture section it spans (1 = a whole section);
+                // far: also its flat stand-in in the atlas layer (false: the caller lays one for the whole segment)
+                void RailPiece(Vector3 qa, Vector3 qb, Vector3 qd, Vector3 qe, float yb, float yt, Vector3 facing, float uf, bool far = true)
                 {
                     Vector3 up = Vector3.up;
                     if (low)
@@ -1630,7 +1667,7 @@ public static class Trackside
                     // Medium / High: the real W profile (two ridges, the valley between them, rolled edges; 31 cm
                     // tall, 7.5 cm deep) in the near-only post layer (hidden beyond ~85 m, TracksideLod), and a
                     // flat face at the valley's depth in the atlas layer that stands for it far away
-                    Quad(A, qa + qd * WDep[2] + up * yb, qb + qe * WDep[2] + up * yb, qb + qe * WDep[2] + up * yt, qa + qd * WDep[2] + up * yt, facing, TracksideArt.Sub(TracksideArt.Armco, 0f, uf, 0f, 1f));
+                    if (far) Quad(A, qa + qd * WDep[2] + up * yb, qb + qe * WDep[2] + up * yb, qb + qe * WDep[2] + up * yt, qa + qd * WDep[2] + up * yt, facing, TracksideArt.Sub(TracksideArt.Armco, 0f, uf, 0f, 1f));
                     float hk = (yt - yb) / 0.31f;
                     for (int e = 0; e < 4; e++)
                     {
@@ -1697,10 +1734,10 @@ public static class Trackside
                         Quad(A, a2 + up * h, b2 + up * h, b1 + up * h, a1 + up * h, up, TracksideArt.Sw(paint));
                         Quad(A, a1 + up * skirt, b1 + up * skirt, b1 + up * h, a1 + up * h, mid, TracksideArt.Sw(TracksideArt.Concrete));
                         topY = h;
-                        if (decals && (street || InPit(i, sg) || !hills))
+                        if (decals)
                         {
                             float va = fenceU / 4f, vb = (fenceU + len) / 4f;
-                            Decal(G, a - da * 0.9f, a, b - db * 0.9f, b, 0.05f, va, vb, TracksideArt.GrimeCol(TracksideArt.GrimeShade));
+                            FootShade(a - da * 0.9f, a, b - db * 0.9f, b, va, vb);
                             if (dirty && street) Decal(G, a - da * 1.4f, a - da * 0.1f, b - db * 1.4f, b - db * 0.1f, 0.055f, 0f, 1f, TracksideArt.GrimeCol(TracksideArt.GrimeSmear));
                         }
                     }
@@ -1718,8 +1755,15 @@ public static class Trackside
                             for (int q = 0; q < nr; q++)
                             {
                                 float f0 = (float)q / nr, f1 = (float)(q + 1) / nr;
-                                RailPiece(Vector3.Lerp(a, b, f0), Vector3.Lerp(a, b, f1), Vector3.Lerp(da, db, f0), Vector3.Lerp(da, db, f1), yb, yt, -mid, 1f);
+                                RailPiece(Vector3.Lerp(a, b, f0), Vector3.Lerp(a, b, f1), Vector3.Lerp(da, db, f0), Vector3.Lerp(da, db, f1), yb, yt, -mid, 1f, low);
                             }
+                            // Medium / High: the far stand-in (only seen beyond ~85 m, where the near W strips are hidden)
+                            // is one quad for the whole segment, not one per 4 m section: it samples one column of the
+                            // rail texture (the ridges' light and shade, no splice), which is all a rail 3-6 px tall
+                            // shows there. Same face, 1 quad instead of up to 4 per beam.
+                            if (!low)
+                                Quad(A, a + da * WDep[2] + up * yb, b + db * WDep[2] + up * yb, b + db * WDep[2] + up * yt, a + da * WDep[2] + up * yt, -mid,
+                                     TracksideArt.Sub(TracksideArt.Armco, 0.3f, 0.3f, 0f, 1f));
                             tint = Color.white;
                         }
                         if (!low) Quad(A, a + da * 0.12f + up * beams[0], b + db * 0.12f + up * beams[0], b + db * 0.12f + up * beams[beams.Length - 1], a + da * 0.12f + up * beams[beams.Length - 1], mid, rs);
@@ -1733,8 +1777,7 @@ public static class Trackside
                         }
                         postCarry = d - len;
                         topY = beams[beams.Length - 1];
-                        if (decals && (!hills || t.runL != null && (sg > 0 ? t.runL[i] : t.runR[i]) == SurfaceType.Gravel))
-                            Decal(G, a - da * 0.9f, a + da * 0.15f, b - db * 0.9f, b + db * 0.15f, 0.05f, fenceU / 4f, (fenceU + len) / 4f, TracksideArt.GrimeCol(TracksideArt.GrimeShade));
+                        if (decals) FootShade(a - da * 0.9f, a + da * 0.15f, b - db * 0.9f, b + db * 0.15f, fenceU / 4f, (fenceU + len) / 4f);
                     }
                     // debris / catch fence above the barrier (parkland: 3.7 m dark-green mesh), advertising boards in front of it
                     if (fz)
@@ -1854,6 +1897,7 @@ public static class Trackside
             for (int sg = -1; sg <= 1; sg += 2)
             {
                 int s = SI(sg), piece = 0, tecNo = 0;
+                bool prevBelt = false; // the piece before this one (same run) was a belt: a Tecpro module next to it closes its end
                 bool have = false; Vector3 pf = Vector3.zero, pb = Vector3.zero, pd = Vector3.zero; int pI = 0;
                 for (int i = 0; i <= N; i++)
                 {
@@ -1869,7 +1913,7 @@ public static class Trackside
                     if (ok && have && tecZ[s, pI])
                     {
                         // Tecpro-style blocks (chicanes): ~1.2 m foam-filled modules, alternately blue and red, bevelled
-                        // vertical and top edges, a dark 4 cm joint between modules; scuffed at impacts. The face, strap,
+                        // vertical and top edges, butted together (a dark crease in the V between them); scuffed at impacts. The face, strap,
                         // moulding, sun fade, dust and tyre rubber are in the module's texture (BarrierArt: clean and
                         // rubbed variants, some mirrored), so the face is one quad (was 3-5) and the corner facets are
                         // triangles (were quads with a repeated corner): ~30 % fewer triangles than before.
@@ -1890,14 +1934,18 @@ public static class Trackside
                             float f0 = (float)q / nbk, f1 = (float)(q + 1) / nbk;
                             Vector3 a0 = Vector3.Lerp(pf, front, f0), b0 = Vector3.Lerp(pf, front, f1);
                             Vector3 ka = Vector3.Lerp(pb, back, f0), kb = Vector3.Lerp(pb, back, f1);
-                            Vector3 nb = Vector3.Lerp(pd, D, (f0 + f1) * 0.5f).normalized, al = b0 - a0; // nb: away from the track
+                            // nb: away from the track (the module's faces); n0 / n1 at its two ends, shared with the
+                            // neighbours, so the modules meet without a crack
+                            Vector3 nb = Vector3.Lerp(pd, D, (f0 + f1) * 0.5f).normalized, n0 = Vector3.Lerp(pd, D, f0).normalized, n1 = Vector3.Lerp(pd, D, f1).normalized, al = b0 - a0;
                             float bl = al.magnitude; if (bl < 0.3f) continue; al /= bl;
-                            a0 += al * 0.02f; b0 -= al * 0.02f; ka += al * 0.02f; kb -= al * 0.02f;
                             bool red = ((tecNo++) & 1) != 0;
                             Vector4 rf = TracksideArt.TecFace(red, vr), rt = TracksideArt.TecTop(red, vr);
                             if (Rand(tq + pI * 13, 304) < 0.5f) { rf = new Vector4(rf.z, rf.y, rf.x, rf.w); rt = new Vector4(rt.z, rt.y, rt.x, rt.w); }
-                            float ub = Mathf.Clamp(bv / (bl - 0.04f), 0.02f, 0.2f);
-                            Vector3 fa = a0 + al * bv, fb = b0 - al * bv, sa = a0 + nb * bv, sb = b0 + nb * bv;
+                            float ub = Mathf.Clamp(bv / bl, 0.02f, 0.2f);
+                            // modules butt together: the two bevels make the V-groove between them (its dark crease is in
+                            // the texture, BarrierArt), so the 4 cm gap with a shaded end face behind it is gone (2 fewer
+                            // triangles a module)
+                            Vector3 fa = a0 + al * bv, fb = b0 - al * bv, sa = a0 + n0 * bv, sb = b0 + n1 * bv;
                             Vector4 rTop = TracksideArt.Sub(rf, ub, 1f - ub, (fh - 0.04f) / fh, 1f);
                             Quad(A, fa + up * skirt, fb + up * skirt, fb + up * yT, fa + up * yT, -nb, VH(TracksideArt.Sub(rf, ub, 1f - ub, 0f, 1f), skirt, yT, fh));
                             Quad(A, sa + up * skirt, fa + up * skirt, fa + up * yT, sa + up * yT, (-nb - al).normalized, VH(TracksideArt.Sub(rf, 0f, ub, 0f, 1f), skirt, yT, fh));
@@ -1906,11 +1954,13 @@ public static class Trackside
                             Tri(A, sa + up * yT, fa + up * yT, sa + up * hT, (up - nb - al).normalized, TracksideArt.Sub(rf, 0f, ub, (fh - 0.04f) / fh, 1f)); // corner facets
                             Tri(A, fb + up * yT, sb + up * yT, sb + up * hT, (up - nb + al).normalized, TracksideArt.Sub(rf, 1f - ub, 1f, (fh - 0.04f) / fh, 1f));
                             Quad(A, sa + up * hT, sb + up * hT, kb + up * hT, ka + up * hT, up, TracksideArt.Sub(rt, 0f, 1f, 0f, Mathf.Min(1f, (depthT - bv) / BarrierArt.TopDepth)));
-                            // the joint: the next module's side in shade
-                            Quad(A, b0 + up * skirt, kb + up * skirt, kb + up * hT, b0 + up * hT, al, TracksideArt.Sw(TracksideArt.TyreBlack));
+                            // next to a belt piece (flat face, no end of its own) the module's end is closed, as before
+                            if (q == 0 && prevBelt) Quad(A, a0 + up * skirt, ka + up * skirt, ka + up * hT, a0 + up * hT, -al, TracksideArt.Sw(TracksideArt.TyreBlack));
+                            if (q == nbk - 1 && !tecZ[s, k]) Quad(A, b0 + up * skirt, kb + up * skirt, kb + up * hT, b0 + up * hT, al, TracksideArt.Sw(TracksideArt.TyreBlack));
                         }
+                        prevBelt = false;
                         tint = Color.white;
-                        if (decals && !hills) Decal(G, pf - pd * 0.8f, pf, front - D * 0.8f, front, 0.05f, 0, len / 4f, TracksideArt.GrimeCol(TracksideArt.GrimeShade));
+                        if (decals) FootShade(pf - pd * 0.8f, pf, front - D * 0.8f, front, 0, len / 4f);
                         piece++;
                     }
                     else if (ok && have)
@@ -1927,14 +1977,15 @@ public static class Trackside
                         Vector4 rb = colour && beltB != TracksideArt.BeltBlue ? TracksideArt.BeltRedR : TracksideArt.BeltWhiteR;
                         if ((piece & 2) != 0) rb = new Vector4(rb.z, rb.y, rb.x, rb.w);
                         Quad(A, pf + up * skirt, front + up * skirt, front + up * hT, pf + up * hT, -(pd + D), VH(rb, skirt, hT, hT));
+                        prevBelt = true;
                         tint = dirt[s, pI] > 0.3f ? new Color(0.8f, 0.78f, 0.75f) : Color.white; // (tops: no blue)
                         Quad(A, pf + up * hT, front + up * hT, back + up * hT, pb + up * hT, up, TracksideArt.Sub(TracksideArt.TyreTops, 0, Mathf.Min(1f, len / BarrierArt.TopLen), 0, depthT / BarrierArt.TopDepth));
                         tint = Color.white;
-                        if (decals && !hills) Decal(G, pf - pd * 0.8f, pf, front - D * 0.8f, front, 0.05f, 0, len / 4f, TracksideArt.GrimeCol(TracksideArt.GrimeShade));
+                        if (decals) FootShade(pf - pd * 0.8f, pf, front - D * 0.8f, front, 0, len / 4f);
                         piece++;
                     }
                     // the run's two ends: the first / last Tecpro module's side, or the tyre stack seen from the side
-                    if (ok && !have) { SetChunk(k); Quad(A, front + up * skirt, back + up * skirt, back + up * hT, front + up * hT, -Tan(p), EndFace(tecZ[s, k], false, depthT, skirt, hT)); }
+                    if (ok && !have) { prevBelt = false; SetChunk(k); Quad(A, front + up * skirt, back + up * skirt, back + up * hT, front + up * hT, -Tan(p), EndFace(tecZ[s, k], false, depthT, skirt, hT)); }
                     if (!ok && have) { SetChunk(pI); Quad(A, pf + up * skirt, pb + up * skirt, pb + up * hT, pf + up * hT, Tan(t.pts[pI]), EndFace(tecZ[s, pI], true, depthT, skirt, hT)); }
                     have = ok;
                     if (ok) { pf = front; pb = back; pd = D; pI = k; }

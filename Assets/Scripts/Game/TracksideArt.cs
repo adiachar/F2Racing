@@ -837,7 +837,15 @@ public static class TracksideArt
                 Color32 c;
                 switch (col)
                 {
-                    case 0: c = new Color32(0, 0, 0, B(150 * u * u)); break; // darkest against the wall (u = 1)
+                    case 0:
+                        {
+                            // darkest against the wall (u = 1): a tight contact line (half dark within ~8 cm of the
+                            // foot, where hardly any sky reaches) over a soft occlusion tail. t = 0 at the wall-side
+                            // texel the strip's uv reaches (14.5 / 16), 1 at the open edge (1.5 / 16)
+                            float tt = Mathf.Clamp01((14f - x % 16) / 13f);
+                            c = new Color32(0, 0, 0, B(255f * (0.36f * Mathf.Exp(-7f * tt) + 0.26f * (1f - tt) * (1f - tt))));
+                            break;
+                        }
                     case 1:
                         {
                             float e = 1f - Mathf.Abs(u - 0.5f) * 2.2f; e = Mathf.Clamp01(e * 2f);

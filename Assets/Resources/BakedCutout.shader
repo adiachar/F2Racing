@@ -74,17 +74,34 @@ Shader "F2/BakedCutout"
                 // texture-locked pattern left to alias). Anisotropic: the longer screen axis of the texel footprint
                 // (grazing TV views). Floats only (no half compares). The top cable is in the texture: the same.
                 float2 tx = i.uv * _MainTex_TexelSize.zw;
-                float2 dx = ddx(tx), dy = ddy(tx);
-                float rho = max(dot(dx, dx), dot(dy, dy));                     // (texels per pixel)^2
-                float veil = max(saturate((rho - 1.0) * 0.5), saturate((i.dist - 22.0) / 38.0)) * _Veil;
-                float2 sp = i.pos.xy;
-                float ign = frac(52.9829189 * frac(dot(sp, float2(0.06711056, 0.00583715))));
-                float ign2 = frac(52.9829189 * frac(dot(sp.yx + float2(17.0, 5.0), float2(0.06711056, 0.00583715))));
-                float aW = saturate(a);
-                float aMs = lerp(aW, _Mean, veil);                               // MSAA: coverage
-                float aNo = lerp(step(0.5, aW), step(ign, _Mean), step(ign2, veil)); // no MSAA: 0 / 1 per pixel
-                float useMs = step(0.5, _F2Msaa) * step(0.5, _Veil);
-                a = lerp(lerp(a, aNo, _Veil), aMs, useMs);
+                float2 dx = ddx(tx), dy = ddy(tx);                             // (derivatives outside the branches)
+                // Uniform branches: the tree cards (_Veil 0) skip the veil, and with MSAA on (always, wherever the
+                // fence is drawn: Medium / High run 4x) the screen-dither path's two hashes are not computed at all.
+                UNITY_BRANCH
+                if (_Veil > 0.5)
+                {
+                    float rho = max(dot(dx, dx), dot(dy, dy));                 // (texels per pixel)^2 along the long axis
+                    float veil = max(saturate((rho - 1.0) * 0.5), saturate((i.dist - 22.0) / 38.0));
+                    // Seen along the track the mesh closes up: the openings shrink with the cosine of the view angle
+                    // while the round wires keep their width, so a fence that is ~28 % wire face-on is a grey haze
+                    // band far down the straight, not a clear pane. an = how stretched the pixel's footprint is on the
+                    // texture (1 face-on, ~1 / cos at a grazing angle); f = the wire's share across one axis.
+                    float det = abs(dx.x * dy.y - dx.y * dy.x);
+                    float an = clamp(rho / max(det, 1e-6), 1.0, 12.0);
+                    float f = 1.0 - sqrt(1.0 - _Mean);
+                    float mean = min(1.0 - (1.0 - saturate(f * an)) * (1.0 - f), 0.7);
+                    float aW = saturate(a);
+                    UNITY_BRANCH
+                    if (_F2Msaa > 0.5)
+                        a = lerp(aW, mean, veil);                              // MSAA: coverage
+                    else
+                    {
+                        float2 sp = i.pos.xy;
+                        float ign = frac(52.9829189 * frac(dot(sp, float2(0.06711056, 0.00583715))));
+                        float ign2 = frac(52.9829189 * frac(dot(sp.yx + float2(17.0, 5.0), float2(0.06711056, 0.00583715))));
+                        a = lerp(step(0.5, aW), step(ign, mean), step(ign2, veil)); // no MSAA: 0 / 1 per pixel
+                    }
+                }
                 clip(a - 0.02);
                 c.a = saturate(a);
                 c.rgb *= i.color.rgb;

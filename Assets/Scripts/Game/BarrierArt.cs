@@ -125,7 +125,9 @@ public static class BarrierArt
             }
             float dust = SStep(0.55f, 0.85f, Fbm(u * 2.5f, d * 2.5f, sd + 3)) * 0.55f;
             c = C3.Lerp(c * k, Dust, dust);
-            if (u < 0.02f || u > 1.18f) c = c * 0.8f;
+            // the seam to the next module (they butt together): a tight dark line, the rounded edges either side of it
+            float eu = Mathf.Min(u, 1.2f - u);
+            c = c * (0.5f + 0.5f * SStep(0.004f, 0.016f, eu)) * (0.86f + 0.14f * SStep(0.016f, 0.04f, eu));
             return c.Out;
         }
         float h = (y + 0.5f) / 96f * TecFaceH; // m up
@@ -133,6 +135,8 @@ public static class BarrierArt
         float kk = 1f + 0.045f * (Fbm(u * 7f, h * 5f, sd + 5) - 0.5f) + 0.018f * (Hash(lx, y, sd + 6) - 0.5f);
         // the rounded vertical ends (the bevels map u < 0.08 m and > 1.12 m)
         kk *= 0.86f + 0.14f * SStep(0f, 0.08f, Mathf.Min(u, 1.2f - u));
+        // the bottom of the V between two modules (butted together, Trackside): little sky gets in, a dark crease
+        kk *= 0.45f + 0.55f * SStep(0.002f, 0.02f, Mathf.Min(u, 1.2f - u));
         // moulded recess panel (light from above: its top lip shades the inside, its bottom lip catches the light)
         float pr = RoundRect(u, h, 0.6f, 0.34f, 0.5f, 0.26f, 0.05f);
         if (pr < 0f)
