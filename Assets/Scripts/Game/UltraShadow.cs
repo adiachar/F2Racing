@@ -53,6 +53,7 @@ public sealed class UltraShadow : MonoBehaviour
     const float CosTurn = 0.99939f, SteerTurn = 10f, KeptAge = 2f;
     const int KeptGap = 8;
     const float RaceR = 3.4f, MenuR = 1.3f;          // half the box (m): the car only (nose and wing ~2.7 m from its middle)
+    const float MenuSlopeLite = 3.5f, MenuSlope = 2.5f; // the menu's slope bias (SetMap): High (coarser 1024 map, 4 reads) needs more than Ultra
     const string Keyword = "F2_ULTRA_SHADOWS";
 
     static UltraShadow inst;
@@ -133,7 +134,8 @@ public sealed class UltraShadow : MonoBehaviour
         if (!race && FindStudio(now))
         {
             if (now >= menuScanAt) { menuScanAt = now + 1f; menuC.Clear(); Scan(studio.transform, menuC, false); }
-            SetMap(Draw(studioDriver.position + Vector3.up * 0.95f, MenuR, studioKey.transform.forward, menuC, null), studioKey.transform.forward, MenuR);
+            SetMap(Draw(studioDriver.position + Vector3.up * 0.95f, MenuR, studioKey.transform.forward, menuC, null), studioKey.transform.forward, MenuR,
+                   Lite ? MenuSlopeLite : MenuSlope);
             keptOk = false;
         }
         else if (race && Car != null && Car.gameObject.activeInHierarchy && Sun != null && Sun.isActiveAndEnabled && Sun.intensity > 0.01f)
@@ -141,7 +143,7 @@ public sealed class UltraShadow : MonoBehaviour
             if (Car != carFor) rivalC.Clear(); // a new session / player car: the rivals were rebuilt too
             if (Car != carFor || now >= carScanAt) { carFor = Car; carScanAt = now + 2f; carC.Clear(); Scan(Car, carC, false); }
             if (Lite) Kept(now);
-            else SetMap(Draw(Car.position + Car.forward * 0.45f + Car.up * 0.55f, RaceR, Sun.transform.forward, carC, Rivals), Sun.transform.forward, RaceR); // (the car's middle)
+            else SetMap(Draw(Car.position + Car.forward * 0.45f + Car.up * 0.55f, RaceR, Sun.transform.forward, carC, Rivals), Sun.transform.forward, RaceR, 0f); // (the car's middle)
         }
         else { Off(); return; }
         if (!kwOn) { Shader.EnableKeyword(Keyword); kwOn = true; }
@@ -206,7 +208,7 @@ public sealed class UltraShadow : MonoBehaviour
             keptBodyL2W = keptBody.localToWorldMatrix;
             keptSun = sunB; keptSteer = steer; keptParts = parts; keptAt = now; keptFrame = f; keptOk = true;
         }
-        SetMap(keptMat * keptBodyL2W * keptBody.worldToLocalMatrix, fwd, RaceR);
+        SetMap(keptMat * keptBodyL2W * keptBody.worldToLocalMatrix, fwd, RaceR, 0f);
     }
     // which of the parts the cockpit view hides are shown (GameManager.CockpitBits): a change redraws the kept map
     static int Parts(CarModel m)
@@ -220,11 +222,14 @@ public sealed class UltraShadow : MonoBehaviour
         return p;
     }
 
-    void SetMap(Matrix4x4 m, Vector3 fwd, float R)
+    // slope: the receiver's slope bias (UltraShadow.cginc), in texels per unit of tan(angle): the filter's reach from the
+    // pixel's own texel (High's 4 reads +-1 texel, Ultra's 9 +-2) plus half a texel. Menu only: the race look is as tuned.
+    void SetMap(Matrix4x4 m, Vector3 fwd, float R, float slope)
     {
         Shader.SetGlobalMatrix(idMat, m);
         Shader.SetGlobalVector(idParams, new Vector4(1f / Size, 2f * R / Size, 1f, Lite ? 1f : 0f)); // w: High's 4-read filter
-        Shader.SetGlobalVector(idDir, -fwd.normalized);
+        fwd.Normalize();
+        Shader.SetGlobalVector(idDir, new Vector4(-fwd.x, -fwd.y, -fwd.z, slope));
     }
 
     Matrix4x4 Draw(Vector3 c, float R, Vector3 fwd, List<Cast> main, List<CarModel> rivals)
