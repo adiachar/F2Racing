@@ -9,9 +9,10 @@
 //    elbow -> wrist, the elbow bent outward and down); the head takes the nod / tilt / look from DriverFeel.Head.
 //    The cockpit view hides the head (head bone scaled to zero: no clipping, no extra renderer); the gloves and
 //    forearms stay on the wheel in front of the camera.
-//    The player's arms come from the menu driver when the pack is there (DriverArms.cs, Adi: the real red gloves and
-//    sleeves in place of the grey built ones): a second sub-mesh of the same renderer (People2Hero), the fingers closed
-//    round the grips, near / far detail by the camera's distance; the built arms stay as the fallback.
+//    The player's arms and helmet come from the menu driver when the pack is there (DriverArms.cs, Adi: the real red
+//    gloves and sleeves in place of the grey built ones; the same helmet as in the menu): own renderers on the same
+//    bones (People2Hero), the fingers closed round the grips, near / far detail by the camera's distance (DriverArmsView);
+//    the built arms and helmet stay as the fallback.
 //  * rivals: the same mesh at less detail, posed once with the hands on the (fixed) wheel and merged into the car's
 //    body mesh (CarModel.BuildRivalSet): no extra draw call, no per-frame cost. The far car keeps only the helmet.
 // Size: real metres in the "driver frame": the car body's axes (x right, y up, z forward) times RootScale (the body is
@@ -120,11 +121,12 @@ public static class DriverGeo
     }
 
     // detail: 2 player, 1 near rival, 0 far rival (helmet only). Built in the given (bind) pose, in the driver frame.
-    // arms false: no sleeves or gloves (the player's arms come from the pack driver: DriverArms)
-    public static Data Build(int detail, Pose bind, bool arms = true)
+    // arms false: no sleeves or gloves; helmet false: no helmet (the player's arms and helmet come from the pack driver:
+    // DriverArms)
+    public static Data Build(int detail, Pose bind, bool arms = true, bool helmet = true)
     {
         var d = new Data();
-        Helmet(d, detail, bind);
+        if (helmet) Helmet(d, detail, bind);
         if (detail == 0) return d;
         bool hi = detail >= 2;
         TorsoMesh(d, hi ? 12 : 8);
@@ -417,14 +419,15 @@ public class DriverModel : MonoBehaviour
     // the player's arms from the menu driver (DriverArms: Adi, the grey blocky gloves -> the real red gloves and sleeves):
     // two skinned meshes on the same 8 bones, near (cockpit, halo, close-ups) and far (every other view), each on its own
     // child renderer beside the driver mesh without its built arms (playerBody); only one of them is on at a time
-    // (DriverArmsView). Built once, like playerMesh. packTried: read once (no file / another pack: the built arms stay)
-    static Mesh packNear, packFar, packWave; static Vector3 packGrip; static bool packTried;
+    // (DriverArmsView). The menu driver's helmet the same way, near / far, on the helmet stand-in (unskinned). Built once,
+    // like playerMesh. packTried: read once (no file / another pack: the built arms and helmet stay)
+    static Mesh packNear, packFar, packWave, packHelmNear, packHelmFar; static Vector3 packGrip; static bool packTried;
     static Vector4[] packPal;
     Transform wheel, helmetStandIn; readonly Transform[] bones = new Transform[DriverGeo.Bones];
     Vector3 restWheelPos; Quaternion restWheelRot;
     readonly DriverGeo.Pose pose = new DriverGeo.Pose();
     Material mat; int posedFrame = -1; float hPitch, hYaw, hRoll; bool headHidden;
-    internal SkinnedMeshRenderer smr, armsNear, armsFar; Material armsMat; MaterialPropertyBlock armsBlock;
+    internal SkinnedMeshRenderer smr, armsNear, armsFar; internal MeshRenderer helmNear, helmFar; Material armsMat; MaterialPropertyBlock armsBlock;
     Vector3 wristL = DriverGeo.WristL; // (the pack gloves hold the grip elsewhere in the hand than the built fist)
 
     // body: the car's body transform (driver frame = body frame x RootScale); wheel: the steering wheel (null: none
@@ -444,13 +447,13 @@ public class DriverModel : MonoBehaviour
             People.DriverMats(out var hero, out var basic);
             armsMat = hero != null && !CarModel.LowDetail ? hero : basic; // (Low: the per-vertex People2)
         }
-        bool pack = armsMat != null;
+        bool pack = armsMat != null, packHelm = pack && packHelmNear != null && packHelmFar != null;
         if (pack) dm.wristL = DriverGeo.WristOf(packGrip);
         var bind = new DriverGeo.Pose();
         DriverGeo.Solve(bind, dm.restWheelPos, dm.restWheelRot, 0, 0, 0, dm.wristL);
         if (pack ? playerBody == null : playerMesh == null)
         {
-            var d = DriverGeo.Build(2, bind, !pack);
+            var d = DriverGeo.Build(2, bind, !pack, !packHelm);
             var m = new Mesh { name = pack ? "DriverBody" : "Driver" };
             m.SetVertices(d.v); m.SetNormals(d.n); m.SetColors(d.c); m.SetTriangles(d.t, 0);
             var bw = new BoneWeight[d.v.Count];
@@ -488,6 +491,13 @@ public class DriverModel : MonoBehaviour
             dm.armsNear = ArmsRenderer(dm, "ArmsNear", packNear, SkinQuality.Bone4); // (the near gloves' fingers blend up to 3 bones)
             dm.armsFar = ArmsRenderer(dm, "ArmsFar", packFar, SkinQuality.Bone2);
             dm.armsNear.enabled = false;
+            if (packHelm)
+            {
+                // the menu driver's helmet on the stand-in (GameManager's cockpit switch hides it with the head bone)
+                dm.helmNear = HelmetRenderer(dm, "HelmetNear", packHelmNear);
+                dm.helmFar = HelmetRenderer(dm, "HelmetFar", packHelmFar);
+                dm.helmNear.enabled = false;
+            }
             go.AddComponent<DriverArmsView>().dm = dm;
         }
         dm.SetColours(new Color(0.78f, 0.05f, 0.07f), new Color(0.93f, 0.93f, 0.94f), new Color(1f, 0.82f, 0.18f), new Color(0.78f, 0.05f, 0.07f));
@@ -506,6 +516,15 @@ public class DriverModel : MonoBehaviour
         return r;
     }
 
+    static MeshRenderer HelmetRenderer(DriverModel dm, string name, Mesh mesh)
+    {
+        var go = new GameObject(name); go.transform.SetParent(dm.helmetStandIn, false);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = dm.armsMat;
+        r.shadowCastingMode = dm.smr.shadowCastingMode; r.receiveShadows = dm.smr.receiveShadows;
+        return r;
+    }
+
     // the pack arms (DriverArms) once. Their arm bones bind where the file's vertices were posed, which is where Solve
     // puts them at the rest wheel with WristOf(the file's grip) (checked: a car whose wheel is elsewhere gets the built
     // arms, as those are fitted to its wheel at run time); torso and head as Solve puts them (not used by the arms)
@@ -513,7 +532,9 @@ public class DriverModel : MonoBehaviour
     {
         if (packTried) return packNear != null;
         packTried = true;
-        if (!DriverArms.Read(out var gih, out var fileBind, out var near, out var far, out var wave)) return false;
+        if (!DriverArms.Read(out var gih, out var fileBind, out var parts)) return false;
+        DriverArms.Part near = parts[DriverArms.Near], far = parts[DriverArms.Far], wave = parts[DriverArms.Wave];
+        if (near == null || far == null) return false;
         var bind = new DriverGeo.Pose();
         DriverGeo.Solve(bind, restPos, restRot, 0, 0, 0, DriverGeo.WristOf(gih));
         var bp = new Matrix4x4[DriverGeo.Bones];
@@ -528,14 +549,23 @@ public class DriverModel : MonoBehaviour
         if (off > 0.003f) { Debug.LogWarning("DriverArms: arms.bytes was posed for another wheel (" + off + "); built arms kept"); return false; }
         packNear = ArmsMesh("DriverArms", near, bp);
         packFar = ArmsMesh("DriverArmsFar", far, bp);
-        if (wave != null)
+        if (wave != null) packWave = PlainMesh("WaveGlovePack", wave);
+        if (parts[DriverArms.HelmetNear] != null && parts[DriverArms.HelmetFar] != null)
         {
-            packWave = new Mesh { name = "WaveGlovePack" };
-            packWave.vertices = wave.pos; packWave.normals = wave.nrm; packWave.colors32 = wave.col; packWave.uv = wave.uv; packWave.triangles = wave.tri;
-            packWave.RecalculateTangents(); packWave.RecalculateBounds(); packWave.UploadMeshData(true);
+            packHelmNear = PlainMesh("DriverHelmet", parts[DriverArms.HelmetNear]);
+            packHelmFar = PlainMesh("DriverHelmetFar", parts[DriverArms.HelmetFar]);
         }
         packGrip = gih;
         return true;
+    }
+
+    // an unskinned part (the wave glove, the helmet): People2Hero's tangents, no CPU copy kept
+    static Mesh PlainMesh(string name, DriverArms.Part a)
+    {
+        var m = new Mesh { name = name };
+        m.vertices = a.pos; m.normals = a.nrm; m.colors32 = a.col; m.uv = a.uv; m.triangles = a.tri;
+        m.RecalculateTangents(); m.RecalculateBounds(); m.UploadMeshData(true);
+        return m;
     }
 
     static Mesh ArmsMesh(string name, DriverArms.Part a, Matrix4x4[] bindposes)
@@ -572,6 +602,7 @@ public class DriverModel : MonoBehaviour
             People.DriverPalette(packPal, new Livery("", suit, trim, trim), helmA);
             armsBlock.SetVectorArray("_Pal", packPal);
             armsNear.SetPropertyBlock(armsBlock); armsFar.SetPropertyBlock(armsBlock);
+            if (helmNear != null) { helmNear.SetPropertyBlock(armsBlock); helmFar.SetPropertyBlock(armsBlock); }
         }
     }
     static Vector4 Lin(Color c) { c = c.linear; return new Vector4(c.r, c.g, c.b, 1f); }
@@ -598,17 +629,18 @@ public class DriverModel : MonoBehaviour
     void OnDestroy() { if (mat != null) Destroy(mat); }
 }
 
-// The pack arms' view (DriverModel): after every other LateUpdate (the camera is placed, the race / pre-race / film code
-// has shown or hidden the driver), before UltraShadow draws its casters: the arms are on only while the driver mesh is,
-// near while the driver is big on screen (the cockpit and halo views, onboard and close-up cameras: the camera within
-// ~1.9 m at 55 deg), far otherwise, with a little hysteresis. Only renderer switches when something changes; no
+// The pack arms' and helmet's view (DriverModel): after every other LateUpdate (the camera is placed, the race / pre-race
+// / film code has shown or hidden the driver), before UltraShadow draws its casters: they are on only while the driver
+// mesh is; the arms near while the driver is big on screen (the cockpit and halo views, onboard and close-up cameras: the
+// camera within ~1.9 m at 55 deg), the helmet near within ~3.8 m (not the chase cam), far otherwise, with hysteresis. Only renderer switches when something changes; no
 // allocation, one Camera.main and one distance a frame.
 [DefaultExecutionOrder(31000)]
 public sealed class DriverArmsView : MonoBehaviour
 {
     internal DriverModel dm;
-    bool near, on = true, nearOn, farOn = true;
-    const float NearIn = 1.0f, NearOut = 1.2f; // the camera's distance x tan(half its vertical FOV), m
+    bool near, hNear, nearOn, farOn = true, hNearOn, hFarOn = true;
+    const float NearIn = 1.0f, NearOut = 1.2f;   // the camera's distance x tan(half its vertical FOV), m: the arms
+    const float HelmIn = 2.0f, HelmOut = 2.4f;   // the helmet (seen from outside: TV close-ups, onboards; not the chase cam)
 
     void LateUpdate()
     {
@@ -618,11 +650,16 @@ public sealed class DriverArmsView : MonoBehaviour
         {
             float k = (cam.transform.position - transform.position).magnitude * Mathf.Tan(cam.fieldOfView * (0.5f * Mathf.Deg2Rad));
             near = near ? k < NearOut : k < NearIn;
+            hNear = hNear ? k < HelmOut : k < HelmIn;
         }
-        on = dm.smr.enabled;
+        bool on = dm.smr.enabled;
         bool n = on && near, f = on && !near;
         if (n != nearOn) { nearOn = n; dm.armsNear.enabled = n; }
         if (f != farOn) { farOn = f; dm.armsFar.enabled = f; }
+        if (dm.helmNear == null) return;
+        n = on && hNear; f = on && !hNear;
+        if (n != hNearOn) { hNearOn = n; dm.helmNear.enabled = n; }
+        if (f != hFarOn) { hFarOn = f; dm.helmFar.enabled = f; }
     }
 }
 #endif

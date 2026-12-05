@@ -4,15 +4,15 @@
 // DriverModel's arm bones at the rest wheel). Two parts skinned to DriverGeo's 8 bones (only the 6 arm bones used):
 //   Near: the cockpit / halo / close-ups (glove LOD 0 + sleeves LOD 1, ~4.2k triangles),
 //   Far:  every other view (LOD 2, ~0.4k triangles);
-//   Wave: the open right glove for the win wave (DriverWave.cs: unskinned, in its own frame), optional.
-// DriverModel puts each into its own copy of the driver mesh as a second sub-mesh (People2Hero / People2), so the driver
-// stays one renderer (one skinning job; every switch that hides or fades the driver covers the arms too).
+//   Wave: the open right glove for the win wave (DriverWave.cs: unskinned, in its own frame), optional;
+//   HelmetNear / HelmetFar: the menu driver's helmet (LOD 0 / 1, unskinned, in the helmet stand-in's frame), optional.
+// DriverModel draws each on its own renderer beside the driver mesh (People2Hero / People2), one of near / far at a time.
 // GripInHand: where these gloves hold the grip in the hand's frame (DriverGeo.WristOf: DriverModel's IK puts the wrist
 // so this point is on the grip). Bind: the bones at the rest wheel the vertices were posed on (DriverModel checks its
 // own bind pose against it). The vertex attributes are People2's: atlas uv, colour r = region, g = accent region,
 // b = occlusion (how deep in the cockpit), 4 bones. The file carries the pack driver's LOD 0 vertex count: a file made
 // from another people2.bytes is refused (its uvs would point at the wrong atlas) and the built arms stay.
-// Read once (~160 KB) when the first DriverModel is built; nothing is kept here and nothing runs per frame.
+// Read once (~280 KB) when the first DriverModel is built; nothing is kept here and nothing runs per frame.
 using UnityEngine;
 
 public static class DriverArms
@@ -20,9 +20,12 @@ public static class DriverArms
     public sealed class Part { public Vector3[] pos, nrm; public Vector2[] uv; public Color32[] col; public BoneWeight[] bw; public int[] tri; }
 
     // false (and nothing out) when the file is missing, from another pack, or People's driver is not loaded
-    public static bool Read(out Vector3 gripInHand, out Matrix4x4[] bind, out Part near, out Part far, out Part wave)
+    public const int Near = 0, Far = 1, Wave = 2, HelmetNear = 3, HelmetFar = 4, Parts = 5;
+
+    // parts: indexed as above (null: not in the file; Near and Far always are when this answers true)
+    public static bool Read(out Vector3 gripInHand, out Matrix4x4[] bind, out Part[] parts)
     {
-        gripInHand = Vector3.zero; bind = null; near = far = wave = null;
+        gripInHand = Vector3.zero; bind = null; parts = null;
         try
         {
             if (!People.Ready || People.DriverVertexCount() <= 0) return false;
@@ -46,12 +49,14 @@ public static class DriverArms
                     bind[b] = m;
                 }
                 int n = r.ReadInt32(); if (n < 2) return false;
-                near = ReadPart(r); far = ReadPart(r); if (n > 2) wave = ReadPart(r);
+                var ps = new Part[Parts];
+                for (int i = 0; i < n && i < Parts; i++) ps[i] = ReadPart(r);
+                parts = ps;
                 return true;
             }
             finally { Resources.UnloadAsset(ta); }
         }
-        catch (System.Exception e) { Debug.LogWarning("DriverArms: " + e.Message); near = far = wave = null; return false; }
+        catch (System.Exception e) { Debug.LogWarning("DriverArms: " + e.Message); parts = null; return false; }
     }
 
     static Part ReadPart(System.IO.BinaryReader r)

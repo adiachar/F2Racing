@@ -1,6 +1,7 @@
 # cockpit_arms.py — the player's arms in the car from the menu driver (Adi: the cockpit's grey blocky gloves -> the real
 # red gloves and suit sleeves). The People2 "Driver" (people2.bytes, Anny) arms, posed on DriverModel's arm bones at the
-# rest wheel, the fingers closed round the steering wheel's grips -> Assets/Resources/People2/arms.bytes (DriverArms.cs).
+# rest wheel, the fingers closed round the steering wheel's grips, and its helmet -> Assets/Resources/People2/arms.bytes
+# (DriverArms.cs).
 #  * the gloves keep the pack's own vertices (its fingertip smoothing and closed hand: anny/gloves.py, relax_hands.py),
 #    the fingers bent with the source glb's finger bones (driver_anny.glb: the pack glove block is that glb's Gloves
 #    vertices in the same order and frame), each joint closing until its segment meets the grip (a rounded box a little
@@ -12,8 +13,8 @@
 #  * sleeves: the pack's upper arm / forearm, mapped joint by joint onto DriverGeo's shoulder / elbow / wrist (stretched
 #    along each bone to its length, the forearm's twist halfway between the upper arm's and the hand's, as DriverGeo);
 #  * three meshes: [0] the cockpit view (glove LOD 0, sleeves LOD 1, ~4.2k triangles), [1] every other view (LOD 2 of
-#    both, ~0.4k), [2] the open right glove for the win wave (DriverWave.cs; LOD 0 as it is, in its own frame, unskinned);
-#    vertex attributes as People2 / People2Hero read them (atlas uv, region, accent, occlusion = how deep in
+#    both, ~0.4k), [2] the open right glove for the win wave (DriverWave.cs; LOD 0 as it is, in its own frame, unskinned),
+#    [3] / [4] the menu driver's helmet near / far (LOD 0 / 1, unskinned, in the helmet stand-in's frame); vertex attributes as People2 / People2Hero read them (atlas uv, region, accent, occlusion = how deep in
 #    the cockpit, 4 bones as DriverGeo's ids, the bind pose in the file).
 # The uvs index people2_atlas.png: after a rebuild of people2.bytes (Tools/People2, then relax_hands.py) run this again.
 # The file carries the Driver body's LOD 0 vertex count; DriverArms.cs refuses a file that does not match the pack.
@@ -339,7 +340,28 @@ def build(steer=0.0):
         b = solve_arm(s, wp, wr, gih); bind += [b['upper'], b['fore'], b['hand']]
     wave = wave_glove(pk)
     print('wave glove: %d vertices, %d triangles' % (len(wave['P']), len(wave['I'])))
-    return dict(pk=pk, gih=gih, meshes=[near, far, wave], bind=bind)
+    hn, hf = helmet_part(pk, 0), helmet_part(pk, 1)
+    print('helmet: near %d vertices, %d triangles; far %d vertices, %d triangles' % (len(hn['P']), len(hn['I']), len(hf['P']), len(hf['I'])))
+    return dict(pk=pk, gih=gih, meshes=[near, far, wave, hn, hf], bind=bind)
+
+
+HELMET_CENTRE = np.array([0.0, 0.835, 0.262])                 # DriverGeo.HelmetCentre (the helmet stand-in's place)
+HELMET_BOX = np.array([0.0, 0.006, -0.013])                    # the built helmet's box centre from HelmetCentre
+RHelmetRegions = (14, 15, 16)                                  # People.RHelmet, RHelmetTop, RVisor
+
+
+def helmet_part(pk, lod):
+    """[3] / [4] the menu driver's helmet (shell, top, visor), near (LOD 0) / far (LOD 1), unskinned in the helmet stand-in's
+    frame (DriverModel: under the head bone at HelmetCentre, upright, x right, z forward): its box centred where the built
+    helmet's is, real size (27.8 x 27.9 x 31.8 cm); occlusion as the pack's own (baked in its bind pose)"""
+    m = pk['lods'][lod]
+    sel = np.where(np.isin(m['reg'], RHelmetRegions))[0]
+    P = m['P'][sel]; c = (P.min(0) + P.max(0)) * 0.5
+    remap = -np.ones(len(m['P']), int); remap[sel] = np.arange(len(sel))
+    tri = remap[m['I'][np.isin(m['I'], sel).all(1)]]
+    nv = len(sel)
+    return dict(P=P - c + HELMET_BOX, N=m['N'][sel], UV=m['UV'][sel], reg=m['reg'][sel], acc=m['acc'][sel],
+                occ=m['ao'][sel] / 255.0, bone=np.zeros((nv, 4), int), bw=np.c_[np.ones(nv), np.zeros((nv, 3))], I=tri)
 
 
 def wave_glove(pk, lod=0):
