@@ -23,6 +23,7 @@
 //   tyrepick 1 = the starting-tyres card of a race start over every shot (TyrePit.cs; drawn without hud=1)  default 0
 //   tilt     1 = tilt-steering HUD layout (brake left, OVERTAKE / BOOST / LOOK BACK beside it)  default 0 (touch)
 //   side     m: rival 0 level with the player, this far left of the racing line (negative = right): radar warning
+//   micro    0 = the car close-up detail off (CarMicro.cs: tyre tread grain, paint peel)   default 1
 //   ultralook 1 = the Ultra-only look extras on (UltraLook.cs: live mirrors, bloom, live car reflections)   default 0
 //   flap     0..1: every car's rear-wing flap this far open (CarModelFlap.cs)   default: from the physics (closed in shots)
 //   ghost    m: the practice ghost car (GameManagerPractice.cs) this far ahead of the player on the racing line
@@ -120,6 +121,7 @@ public partial class GameManager
         shotDmg = Mathf.Clamp01(DebugShots.GetF(q, "dmg", 0f)); // dmg=: every rival's front-left wing damaged this much (CarLod: split pieces cull with LOD0)
         shotGhost = Mathf.Max(0f, DebugShots.GetF(q, "ghost", 0f)); // ghost=: the practice ghost this many m ahead (GameManagerPractice.cs)
         UltraLook.Force = DebugShots.GetF(q, "ultralook", 0f) > 0.5f; // ultralook=1: the Ultra look extras (mirrors, bloom, live reflections) on at any level
+        if (DebugShots.GetF(q, "micro", 1f) < 0.5f) Shader.SetGlobalFloat("_F2MicroK", 0f); // micro=0: the car close-up detail (CarMicro.cs) off, for before / after shots
         CarModel.ShotFlap = DebugShots.GetF(q, "flap", -1f); // flap=0..1: every car's rear wing that far open (CarModelFlap.cs; physics frozen in shots)
         shotPen = Mathf.Max(0f, DebugShots.GetF(q, "pen", 0f)); shotPenG = Mathf.Min(1f, DebugShots.GetF(q, "peng", -1f)); // pen=, peng= (PenaltyServe.cs)
     }
@@ -238,6 +240,8 @@ public class DebugShots : MonoBehaviour
         PerfStats.FromQuery(q); // stats=1: render stats overlay + a PERF_STATS console line per shot (PerfStats.cs)
         ModelInstancing.FromQuery(q); // inst=0: model trees merged as before (A/B against the GPU-instanced ones)
         if (Get(q, "photo", "1") == "0") { EnvTex.NoPhotos = true; Sky.NoPhotoSky = true; } // photo=0: procedural textures + sky (A/B)
+        if (Get(q, "blob", "1") == "0") CarModel.HideBlob = true; // blob=0: no contact (sky) shade under the cars (A/B)
+        if (Get(q, "psh", "1") == "0") CarModel.PlanarShadows = false; // psh=0: no projected sun shadow (A/B)
         if (Get(q, "autofill", "1") == "0") MapEdits.AutoOff = true; // autofill=0: without the generated scenery fill (MapEdits/Auto, A/B)
         ShotsCanvas(Mathf.Clamp(GetInt(q, "w", 1280), 64, 8192), Mathf.Clamp(GetInt(q, "h", 720), 64, 8192));
     }

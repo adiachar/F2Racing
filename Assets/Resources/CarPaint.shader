@@ -84,6 +84,39 @@ Shader "F2/CarPaint"
     }
     // how much weave to show: full while a tow covers 4+ pixels, gone below 2 (derivatives: call outside branches)
     float WeaveFade(float3 op) { float3 d = fwidth(op) * 300.0; return saturate(2.0 - 4.0 * max(d.x, max(d.y, d.z))); }
+    // Close-up detail from a tiny global texture (CarMicro.cs; _F2MicroK 0 = off): a 64 px noise tile (RGBA).
+    // tex2Dlod with the lod worked out from the pixel's footprint in object units (fwm, taken by
+    // the caller OUTSIDE any branch), so there is no implicit derivative inside a branch, the mips fade the noise to
+    // neutral by themselves, and every use below is skipped (no read at all) once a texel is smaller than a pixel.
+    sampler2D _F2Micro;
+    float _F2MicroK;
+    // noise tile on the plane that faces the surface, `scale` tiles per object unit
+    float4 Micro(float3 op, float3 on, float scale, float lod)
+    {
+        float3 an = abs(on);
+        float2 w = (an.x > max(an.y, an.z) ? op.zy : (an.y > an.z ? op.xz : op.xy)) * scale;
+        return tex2Dlod(_F2Micro, float4(w, 0.0, lod));
+    }
+    // lod of a tile with `scale` tiles per unit (64 texels each) for a footprint fwm, and how much of the detail is left
+    float MicroLod(float fwm, float scale) { return log2(max(fwm * scale * 64.0, 1.0)); }
+    // Rubber up close, on the TREAD and shoulders only (the sidewalls stay smooth and clean, as on a real F1 tyre): fine
+    // grain in the highlight size and the sky mirror, and a few pale scuffs / marbles. op: the wheel frame (x = axle), on:
+    // its normal. Cylindrical (an integer number of tiles round the tyre: no seam). Pixels where a 1.1 mm texel is
+    // smaller than a pixel (beyond ~3 m) and every sidewall pixel leave before any read.
+    void TyreMicro(float3 op, float3 on, float fwm, inout half3 base, inout half coatK, inout half glossAdd)
+    {
+        float tw = 1.0 - smoothstep(0.55, 0.85, abs(on.x)); // 1 on the tread, 0 on the flat sidewall
+        float lg = MicroLod(fwm, 14.0);
+        float mk = _F2MicroK * tw * saturate(2.5 - lg);
+        if (mk < 0.002) return;
+        float th = atan2(op.z, op.y);
+        float4 g = tex2Dlod(_F2Micro, float4(th * 4.6208, op.x * 14.0, 0.0, lg));                      // 29 tiles round
+        float4 sc = tex2Dlod(_F2Micro, float4(th * 0.6366, op.x * 2.0, 0.0, MicroLod(fwm, 2.0)));     // 4 tiles round: scuffs ~2.5 cm
+        glossAdd += (half)((g.r - 0.5) * 0.16 * mk);
+        coatK *= 1.0 + (half)((g.g - 0.5) * 0.5 * mk);
+        float marb = smoothstep(0.66, 0.92, sc.b) * (0.55 + 0.45 * g.a);
+        base += half3(0.021, 0.021, 0.02) * (half)(marb * mk);
+    }
     // Highlight shoulder for the lit base colour (hue kept: the whole colour is scaled by one factor, so a white stays
     // white and never turns grey or tinted). The grade clips a neutral at ~0.6 (Monza), and sunlit white paint arrives
     // at 1.3-1.7: the whole engine cover was one flat 255. Unsaturated paint rolls off softly from 0.3 towards 0.58
@@ -297,6 +330,7 @@ Shader "F2/CarPaint"
                 // as the mirrored twin had them. fs is +1 on every front face (one-sided parts never see -1)
                 float fs = facing > 0.0 ? 1.0 : -1.0;
                 float3 onF = normalize(i.on) * fs;
+                float3 fwo = fwidth(i.op); float fwm = max(fwo.x, max(fwo.y, fwo.z)); // pixel footprint in object units (derivatives: outside any branch)
                 half3 N = normalize(i.n) * (half)fs;
                 half3 amb = i.amb, envSH = i.envSH;
                 float aoCh = fs > 0.0 ? i.col.r : i.col.b;
@@ -363,6 +397,7 @@ Shader "F2/CarPaint"
                         half fresh = (1.0 - 0.8 * wear) * (1.0 - 0.9 * dirt);
                         glossAdd += 0.12 * fresh * (tread + shoulder);
                         specK = 1.0 + 0.7 * fresh * (tread * 0.6 + shoulder);
+                        TyreMicro(i.op, onF, fwm, base, coatK, glossAdd); // tread grain and scuffs (the far car skips the whole tyre block)
                     }
                     // rims and brakes: dust and disc glow, per axle
                     float hub = step(5.5, id) * step(id, 7.5);
@@ -432,6 +467,7 @@ Shader "F2/CarPaint"
                     half fresh = (1.0 - 0.8 * _Wear) * (1.0 - 0.9 * _Dirt);
                     glossAdd += 0.12 * fresh * (tread + shoulder);
                     specK = 1.0 + 0.7 * fresh * (tread * 0.6 + shoulder);
+                    TyreMicro(i.op, onF, fwm, base, coatK, glossAdd); // tread grain and scuffs
                     // the compound stripe: its own ring of faces on both sidewalls (CarModel.LatheTyre, vertex G = 1), satin
                     // (as the old separate stripe's material); rivals get the same through part ID 9 (MMat)
                     float sb = i.col.g;
@@ -484,6 +520,24 @@ Shader "F2/CarPaint"
                 // panels came out one flat colour. PaintRoll (hue kept) brings the shading back.
                 diff = (half3)PaintRoll((float3)diff, fabric);
                 diff *= inShade;
+                // clear-coat orange peel (body paint only, within ~2 m of the camera: a 1.3 mm texel is bigger than a pixel
+                // beyond that and the read is skipped): the normal wobbles by ~1 degree, which breaks up the tight sun
+                // glint and the sky mirror the way real lacquer does. The sun term above kept the smooth normal.
+                #if !defined(_CARBON) && !defined(_TYRE) && !defined(_WHEEL) && !defined(_HELMET)
+                {
+                    #if defined(_MERGED)
+                    float pk = (MIs(MId(i.col.a), 0) + MIs(MId(i.col.a), 1)) * (1.0 - _Far);
+                    #else
+                    float pk = step(0.8, (float)_Coat) * step((float)_Metal, 0.5); // the body paint only (not the metal part with the mirror glass)
+                    #endif
+                    float pf = _F2MicroK * pk * saturate(2.5 - MicroLod(fwm, 12.0));
+                    if (pf > 0.002)
+                    {
+                        float4 pg = Micro(i.op, onF, 12.0, MicroLod(fwm, 12.0));
+                        N = normalize(N + (half3)((pg.rgb - 0.5) * 0.024 * pf));
+                    }
+                }
+                #endif
                 half3 R = reflect(-V, N);
                 // mirror glass (4 cm tall, object y 0.702 .. 0.745): its picture has the horizon across the middle (sky
                 // above, the road behind below), whatever the view; a flat glass would show one flat tone. mir: float mask
@@ -526,12 +580,16 @@ Shader "F2/CarPaint"
                 float nh = saturate(dot((float3)N, (float3)H));
                 // highlight size from the gloss: 0.35 -> exponent 34 (rubber sheen), 0.82 -> 240 (metal), 0.95 -> 416 (paint)
                 half sp = exp2(3.0 + 6.0 * gloss);
-                half spec = (half)pow(nh, (float)sp) * ndl * min(sp * 0.015, 6.0);
+                // every sun highlight as exp2(k (nh - 1)): the Blinn lobe nh^k (a spherical Gaussian) to within 1 % of its
+                // peak from k = 34 (gloss 0.35) up, 3.5 % at the broadest (k = 8, where the highlight is faint anyway);
+                // one exp2 each instead of pow's log2 + exp2 (float: GLES rule)
+                float nhe = (nh - 1.0) * 1.442695;
+                half spec = (half)exp2((float)sp * nhe) * ndl * min(sp * 0.015, 6.0);
                 // a second, much tighter sun glint on glossy paint (the crisp hot spot of a polished clear coat)
-                spec += (half)pow(nh, 2048.0) * ndl * 14.0 * saturate((gloss - 0.8) * 6.0);
+                spec += (half)exp2(2048.0 * nhe) * ndl * 14.0 * saturate((gloss - 0.8) * 6.0);
                 // a broad soft sun sheen on the clear coat (the wide glow round the hot spot a real lacquer shows,
                 // so a panel turned towards the sun brightens over a large area, not only in a pin-point)
-                spec += (half)pow(nh, 48.0) * ndl * 0.6 * saturate((gloss - 0.7) * 5.0);
+                spec += (half)exp2(48.0 * nhe) * ndl * 0.6 * saturate((gloss - 0.7) * 5.0);
                 spec *= specK * ao * inShade * (half)ush;
                 // the halo's satin coat mirrors the sky mostly neutral (rimK > 0 only on the halo; a float mask)
                 half envL = dot(env, half3(0.2126, 0.7152, 0.0722));
@@ -677,7 +735,7 @@ Shader "F2/CarPaint"
                 float coat = max(saturate((0.04 + 0.96 * x2 * x2 * (0.75 + 0.25 * x)) * coat0 * (1.0 + 0.35 * _Wet) + 0.03 * _Wet), 0.22 * mir);
                 half nh = saturate(dot(N, normalize(L + V)));
                 half sp = min(exp2(3.0 + 6.0 * gloss), 128.0); // (per vertex: no tighter than the mesh can show)
-                half spec = pow(nh, sp) * ndl * min(sp * 0.02, 3.0);
+                half spec = (half)exp2((float)sp * 1.442695 * ((float)nh - 1.0)) * ndl * min(sp * 0.02, 3.0); // (= nh^sp, one exp2: see the full pass)
                 half wrapL = saturate((dot(N, L) + 0.1) * (1.0 / 1.1)) * 1.08; // (as the full pass: more sun / shade contrast)
                 o.diff = (wrapL * _LightColor0.rgb + ShadeSH9(half4(N, 1)) * 0.82) * (1.0 - metal0 * 0.85) * (1.0 - 0.12 * _Wet) * (1.0 - coat);
                 o.add = env * coat;

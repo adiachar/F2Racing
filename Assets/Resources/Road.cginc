@@ -1,7 +1,8 @@
 // Road.cginc — shared code of Road.shader (both levels). Define ROAD_HQ before including for the Medium/High path.
 // Weather: the global _Wet (Weather.cs: 0 dry, 0.5 damp, 1 wet; set with Shader.SetGlobalFloat, not a material
 // property) darkens the surface and mirrors the sky in it with a water Fresnel term. Damp: the racing line has dried.
-// Wet: standing water in the low, off-line patches (HQ only). At _Wet = 0 every wet term is zero.
+// Wet: standing water in the low, off-line patches (HQ only). All of it sits in uniform branches on _Wet > 0, so a dry
+// race (most of them) runs none of it: ~80 ALU a pixel less on High, ~35 on Low.
 //
 // The look is a used race track (Adi: "slightly dirty, used, black in the curves"), but calm: at 300 km/h and ~35 fps
 // the road moves ~2.5 m per frame, so any contrast between ~5 cm and ~5 m wide strobes and "crawls" under the car. So:
@@ -27,8 +28,8 @@
 // the lap cut into strips laid side by side; read with gradients of the continuous coordinates (no seam at a strip
 // change). Without a mask _F2SunLin = 0 and the vertex colour is the whole baked light, as before.
 // Per vertex, not per pixel: everything that depends only on the distance along the track, or on which stretch of it
-// a point is in (the paving sections and their repair patches, the sealed cracks, the tyre-mark pairs, the edge-dirt
-// reach, the tyre tracks over the kerbs), is worked out in the vertex shader and interpolated. Each such value is
+// a point is in (the paving sections and their repair patches, the sealed cracks, the timing loops, the tyre-mark pairs,
+// the edge-dirt reach, the tyre tracks over the kerbs), is worked out in the vertex shader and interpolated. Each such value is
 // either smooth along the track (rows are ~2 m apart) or zero on the rows either side of a stretch's ends, so the
 // interpolation is exact enough and nothing shows at the joins; the pixel shader keeps only the crisp edges. That
 // took ~150 ALU (hashes, sines) off every road pixel, which pays for the kerb, grid and paint detail below.
@@ -59,12 +60,12 @@ struct v2f
     half4 sunc : TEXCOORD6;   // rgb: full sun on this vertex (_F2SunLin x N.L), 0 without the mask; a: its repair patch's tone
     UNITY_FOG_COORDS(3)
     half4 dirt : TEXCOORD7;   // x: this side's edge dirt, y: the other component (kerb: saw-tooth ridges), z: where the edge-dirt film starts (m from the centreline), w: 1 / its ramp (m)
-    float3 sec : TEXCOORD8;   // the paving section's repair patch: x metres outside it along (< 0 inside; 60 = none), y its centre (lateral m), z its half width (m)
+    float4 sec : TEXCOORD8;   // the paving section's repair patch: x metres outside it along (< 0 inside; 60 = none), y its centre (lateral m), z its half width (m); w: metres past the nearest timing-loop cut (60 = none near)
 #ifdef ROAD_HQ
     float4 view : TEXCOORD4;  // xyz: surface -> camera (world); w: the sealed crack's lateral position (m)
     half4 n : TEXCOORD5;      // xyz: normal; w: the sealed crack's amount
     half4 tp : TEXCOORD9;     // road: two tyre-mark pairs (offset from the line m, amount) x 2; kerb: two tyre tracks (m from the track edge, amount) x 2
-    half2 lk : TEXCOORD10;    // road: the lock-up pair in braking zones (offset m, amount)
+    half2 lk : TEXCOORD10;    // road: the lock-up pair in braking zones (offset m, amount x 0.3)
 #else
     half fres : TEXCOORD4;    // Low: Fresnel (1 - N.V)^5 per vertex, for the wet sky reflection
 #endif
@@ -84,7 +85,7 @@ float _HalfWidth;
 float4 _Grid, _SunDir;
 float4 _Loops;           // x: timing-loop pitch (m), y / z: the sector ends (m along), w: 1 on a street circuit (grates, covers)
 float4 _Wear;            // per circuit (WorldBuilder): x repair patches, y rubber, z sealed cracks, w off-line dust (0..1)
-half _Wet; // global (Weather.cs)
+float _Wet; // global (Weather.cs: 0, 0.5 or 1; float: it is compared, below)
 float _F2EnvOn; UNITY_DECLARE_TEXCUBE(_F2EnvCube); // global (CarEnv.cs): the wet mirror's one read (HQ, wet only)
 
 // box-filtered coverage of the band a..b along x, for a pixel w wide (same units): crisp, never aliased
@@ -92,6 +93,9 @@ half Band(float x, float a, float b, float w)
 {
     return (half)(saturate((x - a) / w + 0.5) - saturate((x - b) / w + 0.5));
 }
+// one-sided: coverage of x < b (BandL) or x > a (BandR); for distances, which are >= 0 (half the ops of a Band)
+half BandL(float x, float b, float w) { return (half)saturate((b - x) / w + 0.5); }
+half BandR(float x, float a, float w) { return (half)saturate((x - a) / w + 0.5); }
 // 0..1 hash of a float (no sin: stays exact on mobile GPUs)
 float Hash1(float n)
 {
@@ -159,6 +163,20 @@ v2f vert (appdata v)
     o.sec.z = 1.2 + 2.0 * Hash1(sec + 93.7);
     o.sunc.a = h4 > 0.3 ? -0.15 : 0.07;                         // darker fresh asphalt / an older, greyer patch
 
+    // ---- timing loops (pairs of sealed saw cuts across the road, evenly round the lap and at the two sector ends): the
+    // metres past the nearest cut. Linear along the track, so exact between two rows that share a cut; 60 ("none") on
+    // rows more than 10 m from any cut, and on rows with a second cut within 20 m, so the rows either side of a switch
+    // from one cut to the next never interpolate through a false one. (Was ~40 ALU per pixel on both levels.)
+    float lp = max(_Loops.x, 1.0);
+    float dl = along - floor(along / lp + 0.5) * lp, d1 = along - _Loops.y, d2 = along - _Loops.z;
+    float a0 = abs(dl), a1 = abs(d1), a2 = abs(d2);
+    a1 = abs(d1 - dl) < 1.0 ? 1e5 : a1;                          // (a sector end on a loop: the same cut, not a second)
+    a2 = (abs(d2 - dl) < 1.0 || abs(d2 - d1) < 1.0) ? 1e5 : a2;
+    float dn = a1 < a0 ? d1 : dl;
+    dn = a2 < abs(dn) ? d2 : dn;
+    float second = max(min(a0, a1), min(max(a0, a1), a2));      // the second nearest of the three
+    o.sec.w = (abs(dn) < 10.0 && second > 20.0) ? dn : 60.0;
+
     // ---- edge dirt (uv3: left, right): this side's amount, the other component (on a kerb: its saw-tooth ridges) and
     // how far in from the edge the dusty film reaches (0.5-2 m, wandering slowly along the track)
     float sideL = lat > 0.0 ? 1.0 : 0.0;
@@ -190,10 +208,12 @@ v2f vert (appdata v)
     {
         // ---- tyre marks: two cars' pairs per stretch round the racing line, and in the braking zones (heavy rubber,
         // uv2.y > 0.7) short lock-up pairs from flat-spotting fronts
+        // (amounts already hold how dark they are: darker where the line carries more rubber)
         float2 p1 = TyrePair(along, 53.0, 1.0, 1.3, 0.25), p2 = TyrePair(along, 79.0, 2.0, 2.6, 0.25);
         float2 p3 = TyrePair(along, 29.0, 3.0, 0.9, 0.45);
-        o.tp = half4(p1, p2);
-        o.lk = half2(p3.x, p3.y * saturate((v.uv2.y - 0.7) * 4.0));
+        float mk = 0.12 + 0.28 * saturate(v.uv2.y);
+        o.tp = half4(p1.x, p1.y * mk, p2.x, p2.y * mk);
+        o.lk = half2(p3.x, p3.y * saturate((v.uv2.y - 0.7) * 4.0) * 0.3);
     }
 #else
     half fv = 1.0 - saturate(dot(toCam / max(dist, 1e-3), nw));
@@ -294,7 +314,7 @@ fixed4 frag (v2f i) : SV_Target
         // sealed cracks (where and how strong: per vertex): wandering tar lines along the paving-lane joint. They run
         // ALONG the track, so they stay still under the car; box-filtered (~7 cm), so further off they fade to a faint
         // mean instead of aliasing
-        seal = max(seal, Band(abs(lat - i.view.w), -1.0, 0.035, wl + 0.01) * i.n.w);
+        seal = max(seal, BandL(abs(lat - i.view.w), 0.035, wl + 0.01) * i.n.w);
         // street circuits (public roads the rest of the year): cast-iron drain grates in the gutter just inside each
         // edge line (0.9 m x 0.45 m, every ~18 m, staggered left / right) and now and then a round manhole cover
         // (0.65 m) in the lane. Their dark iron mean and a lighter frame only, no bars (fine bars would crawl at speed).
@@ -304,8 +324,8 @@ fixed4 frag (v2f i) : SV_Target
         {
             float ga = along + (lat > 0.0 ? 0.0 : 9.0);
             float gd = abs(ga - floor(ga / 18.0 + 0.5) * 18.0);                // metres to this side's nearest grate
-            half gIn = Band(gd, -1.0, 0.45, wa) * Band(abs(lat), _HalfWidth - 0.95, _HalfWidth - 0.5, wl);
-            half gOut = Band(gd, -1.0, 0.52, wa) * Band(abs(lat), _HalfWidth - 1.02, _HalfWidth - 0.43, wl);
+            half gIn = BandL(gd, 0.45, wa) * Band(abs(lat), _HalfWidth - 0.95, _HalfWidth - 0.5, wl);
+            half gOut = BandL(gd, 0.52, wa) * Band(abs(lat), _HalfWidth - 1.02, _HalfWidth - 0.43, wl);
             float mk = floor(along / 43.0), mh = Hash1(mk * 3.77 + 21.3);
             float2 md = float2(along - (mk * 43.0 + 8.0 + 27.0 * mh), lat - (frac(mh * 11.3) * 2.0 - 1.0) * max(_HalfWidth - 2.0, 0.0));
             float mr = length(md), mw = max(wa, wl);
@@ -346,10 +366,11 @@ fixed4 frag (v2f i) : SV_Target
     // carries more rubber
     // (offsets and amounts per vertex; on a kerb vertex tp holds its tyre tracks instead, hence the kerbF)
     half marks = PairBand(xs, i.tp.x, i.tp.y, 0.24, wl) + PairBand(xs, i.tp.z, i.tp.w, 0.22, wl);
-    col *= 1.0 - (half)saturate(marks) * (0.12 + 0.28 * rubAmt) * (0.7 + 0.6 * blotch) * (1.0 - kerbF);
+    // (the darkness is in the per-vertex amounts; at most the old cap where two pairs overlap)
+    col *= 1.0 - min(marks, (half)(0.12 + 0.28 * rubAmt)) * (0.7 + 0.6 * blotch) * (1.0 - kerbF);
     // braking zones (heavy rubber): short, dark lock-up streak pairs from flat-spotting fronts, along the line (its
-    // amount already holds the braking-zone weight; 0 elsewhere)
-    col *= 1.0 - (half)saturate(PairBand(xs, i.lk.x, i.lk.y, 0.2, wl)) * 0.3 * (1.0 - kerbF);
+    // amount already holds the braking-zone weight and the darkness; 0 elsewhere and on the kerbs)
+    col *= 1.0 - PairBand(xs, i.lk.x, i.lk.y, 0.2, wl);
 #endif
 
     // ---- dust off-line: lighter towards the edges where nobody drives (less on fresh patches)
@@ -365,7 +386,7 @@ fixed4 frag (v2f i) : SV_Target
     half rimW = (half)min(1.5 * wl, 2.0); // (clamped: no half overflow at the horizon)
     col = lerp(col, _Dust.rgb * 0.45, 0.6 * (half)saturate((abs(lat) - (_HalfWidth - rimW)) / max(rimW, 1e-4)));
     // grime against the kerb / verge: the strip outside the white line is never swept by tyres (oil, rubber dust)
-    col *= 1.0 - 0.14 * Band(abs(lat), _HalfWidth - 0.16, _HalfWidth + 1.0, max(wl, 0.04)) * (1.0 - kerbF);
+    col *= 1.0 - 0.14 * BandR(abs(lat), _HalfWidth - 0.16, max(wl, 0.04)) * (1.0 - kerbF);
 
     // ---- marbles: off the line in the corners (where the rubber is heaviest) worn-off pellets darken the surface a
     // little (their mean only: single pellets boiled under the car at speed)
@@ -376,9 +397,8 @@ fixed4 frag (v2f i) : SV_Target
 
     // ---- timing loops: a pair of sealed saw cuts 0.6 m apart across the road, evenly round the lap and at the sector
     // ends; faint (a dark line every few metres across the road is what made it flicker at speed)
-    float lp = max(_Loops.x, 1.0);
-    float la = min(abs(along - floor(along / lp + 0.5) * lp), min(abs(along - _Loops.y), abs(along - _Loops.z)));
-    half tar = Band(abs(la - 0.3), -1.0, 0.025, wa) * Band(ae, -1.0, _HalfWidth - 0.2, wl) * 0.6 * (1.0 - kerbF);
+    // (the metres past the nearest cut: per vertex)
+    half tar = BandL(abs(abs(i.sec.w) - 0.3), 0.025, wa) * BandL(ae, _HalfWidth - 0.2, wl) * 0.6 * (1.0 - kerbF);
     col *= 1.0 - 0.3 * tar;
 
     // ---- painted lines: white edge lines 0.15..0.40 m in from each edge
@@ -480,24 +500,25 @@ fixed4 frag (v2f i) : SV_Target
         // raised look: a shadowed step against the asphalt, a lit rounded nose just above it, a dark joint between the
         // blocks (all box-filtered, ~2-4 cm wide); stepped: shade at the foot of the step and a lit edge on top of it
         half notS = (half)(1.0 - isSaus);
-        kc *= 1.0 - 0.45 * Band(ac, -1.0, 0.018, wk) * notS;
+        kc *= 1.0 - 0.45 * BandL(ac, 0.018, wk) * notS;
         kc *= 1.0 + 0.12 * Band(ac, 0.025, 0.09, wk) * notS;
-        kc *= 1.0 - 0.3 * Band(jb, -1.0, 0.012, wa) * notS;
+        kc *= 1.0 - 0.3 * BandL(jb, 0.012, wa) * notS;
         kc *= 1.0 - 0.32 * Band(ac, 0.40, 0.445, wk) * (half)isStep;
         kc *= 1.0 + 0.14 * Band(ac, 0.47, 0.53, wk) * (half)isStep;
         // sausage: a lit crown, dark feet, serrated notches across its top every 0.25 m (box-filtered, fading to their
         // mean once a pixel spans ~1/4 of a tooth) and a joint between the 2 m pieces
         float sn = abs(frac(along * 4.0) - 0.5);                      // 0..0.5, a notch at 0.5
-        half notch = Band(sn, 0.36, 1.0, wa * 4.0) * Band(ac, 0.12, 0.88, wk);
-        notch = lerp(0.14 * Band(ac, 0.12, 0.88, wk), notch, (half)saturate(1.5 - wa * 6.0));
-        half sj = Band(abs(frac(along * 0.5) - 0.5), 0.485, 1.0, wa * 0.5);
-        kc *= 1.0 + (half)isSaus * (0.16 * Band(ac, 0.36, 0.64, wk) - 0.4 * (Band(ac, -1.0, 0.07, wk) + Band(ac, 0.93, 2.0, wk)) - 0.5 * notch - 0.5 * sj);
+        half top = Band(ac, 0.12, 0.88, wk);
+        half notch = BandR(sn, 0.36, wa * 4.0) * top;
+        notch = lerp(0.14 * top, notch, (half)saturate(1.5 - wa * 6.0));
+        half sj = BandR(abs(frac(along * 0.5) - 0.5), 0.485, wa * 0.5);
+        kc *= 1.0 + (half)isSaus * (0.16 * Band(ac, 0.36, 0.64, wk) - 0.4 * (BandL(ac, 0.07, wk) + BandR(ac, 0.93, wk)) - 0.5 * notch - 0.5 * sj);
         // saw-tooth rumble ridges (outside of corner exits), 0.3 m pitch on the outer part: each ridge's long face
         // brightens towards its crest (it faces the cars coming), then a short dark drop; zero-mean shading, faded to
         // flat once a pixel spans ~1/5 of a ridge, so far away it is just the kerb's colour
         float rs = frac(along * (1.0 / 0.3));
         float rd = abs(rs - 0.5);                                     // the drop at the crest (rs -> 1 / 0)
-        half drop = Band(rd, 0.41, 1.0, wa * (1.0 / 0.3));
+        half drop = BandR(rd, 0.41, wa * (1.0 / 0.3));
         half ridgeM = (half)(kRidge * saturate((ac - 0.3) * 8.0) * (1.0 - isSaus) * (isStep > 0.5 ? tierO : 1.0) * saturate(1.6 - wa * 16.0));
         kc *= 1.0 + ridgeM * (0.14 * (half)(rs - 0.5) - 0.38 * (drop - 0.18));
 #if defined(ROAD_HQ) && defined(F2_ULTRA)
@@ -528,12 +549,12 @@ fixed4 frag (v2f i) : SV_Target
         // the kerb's wear), ~0.35 m wide, soft-edged, a hint of tread streaks in them; they run nearly along the track,
         // so they stay still under the car
         float km = abs(lat) - _HalfWidth;                             // metres from the track edge
-        half trk = Band(abs(km - (float)i.tp.x), -1.0, 0.16, wl + 0.03) * i.tp.y + Band(abs(km - (float)i.tp.z), -1.0, 0.18, wl + 0.03) * i.tp.w;
+        half trk = BandL(abs(km - (float)i.tp.x), 0.16, wl + 0.03) * i.tp.y + BandL(abs(km - (float)i.tp.z), 0.18, wl + 0.03) * i.tp.w;
         kc *= 1.0 - 0.6 * saturate(trk * 1.3) * (0.8 + 0.4 * wsk);
         // paint chipped off at the block edges (grey base showing), a ragged edge in ~6 cm cells across; near only
         float cell = floor(ac * 23.0);
         float chipW = 0.012 + 0.08 * Hash1(cell * 7.31 + blk * 13.17) * Hash1(cell * 3.1 + blk * 5.7 + 2.0);
-        half chip = Band(jb, -1.0, chipW, wa) * (half)(fine * (0.45 + 0.55 * kwear) * (1.0 - isSaus));
+        half chip = BandL(jb, chipW, wa) * (half)(fine * (0.45 + 0.55 * kwear) * (1.0 - isSaus));
         kc = lerp(kc, half3(0.40, 0.39, 0.37) * (0.9 + 0.5 * grain), chip * 0.8);
         // dirt and gravel dust on the outer part: a soft film (more beside the traps and on exits), grit specks near
         half outerD = (half)saturate(ac * 2.6 - 1.45 + isSaus * 0.5);
@@ -562,30 +583,52 @@ fixed4 frag (v2f i) : SV_Target
     half stoneP = saturate(eb * (ed - 0.25) * 0.75);
     col = lerp(col, half3(0.62, 0.58, 0.52), stoneP * 0.12);
 
-    // ---- wet: damp already looks well wet off the line; in the damp the racing line has dried (none of that when wet)
-    half wv = saturate(_Wet * 1.6);
-    half dryLine = kerb ? 0.0 : broad * saturate(2.0 - 2.0 * _Wet);
-    half wet = wv * (1.0 - 0.85 * dryLine);
-#ifdef ROAD_HQ
-    // standing water (wet only): in the low, resurfaced patches and dips of the macro layer, off the line and
-    // towards the edges where the camber drains to
-    half low = saturate((blotch + 0.6 * patch - 0.58) * 5.0) + edge * 0.5;
-    half pool = kerb ? 0.0 : saturate(low * saturate(abs(x) * 0.8 - 1.0) * saturate(_Wet * 2.0 - 1.0));
-#else
-    half pool = 0.0;
+#if defined(ROAD_HQ) && defined(F2_ULTRA)
+    light = i.color.rgb + sunc * (i.misc.w * shade); // (the kerbs relit sunc per pixel)
 #endif
-    // wet asphalt is about half as bright; paint and kerbs (smooth, light) darken less; water darkens more still
-    half darken = kerb ? 0.28 : 0.45 - 0.23 * paint;
-    col *= (1.0 - wet * darken) * (1.0 - 0.3 * pool);
-    // rain (wet only): the cloud deck takes most of the direct sun and blurs what is left, so the sun share on the
-    // road drops and the sharp mask fades towards a soft mean; a little more sky light (no extra read)
-    half rainK = saturate(_Wet * 2.0 - 1.0);
-    light = i.color.rgb * (1.0 + 0.2 * rainK) + sunc * (i.misc.w * lerp(shade, 0.75, 0.8 * rainK) * (1.0 - 0.5 * rainK));
-    sunVis *= 1.0 - 0.8 * rainK;
 
+    // ---- wet (Weather.cs: damp 0.5, wet 1). A uniform branch: on a dry race, most of them, none of the wet maths runs
+    // (~80 ALU a pixel on High, ~35 on Low); the picture is the same as before
+#ifdef ROAD_HQ
+    half wetG = 0.0;
+#endif
+    UNITY_BRANCH
+    if (_Wet > 0.0)
+    {
+        // damp already looks well wet off the line; in the damp the racing line has dried (none of that when wet)
+        half wetH = (half)_Wet;
+        half wv = saturate(wetH * 1.6);
+        half dryLine = kerb ? 0.0 : broad * saturate(2.0 - 2.0 * wetH);
+        half wet = wv * (1.0 - 0.85 * dryLine);
+#ifdef ROAD_HQ
+        // standing water (wet only): in the low, resurfaced patches and dips of the macro layer, off the line and
+        // towards the edges where the camber drains to
+        half low = saturate((blotch + 0.6 * patch - 0.58) * 5.0) + edge * 0.5;
+        half pool = kerb ? 0.0 : saturate(low * saturate(abs(x) * 0.8 - 1.0) * saturate(wetH * 2.0 - 1.0));
+#else
+        half pool = 0.0;
+#endif
+        // wet asphalt is about half as bright; paint and kerbs (smooth, light) darken less; water darkens more still
+        half darken = kerb ? 0.28 : 0.45 - 0.23 * paint;
+        col *= (1.0 - wet * darken) * (1.0 - 0.3 * pool);
+        // rain (wet only): the cloud deck takes most of the direct sun and blurs what is left, so the sun share on the
+        // road drops and the sharp mask fades towards a soft mean; a little more sky light (no extra read)
+        half rainK = saturate(wetH * 2.0 - 1.0);
+        light = i.color.rgb * (1.0 + 0.2 * rainK) + sunc * (i.misc.w * lerp(shade, 0.75, 0.8 * rainK) * (1.0 - 0.5 * rainK));
+        sunVis *= 1.0 - 0.8 * rainK;
+#ifdef ROAD_HQ
+        // rubber, paint and puddles are the smoothest, so they shine most
+        wetG = saturate(wet * (0.75 + 0.25 * paint + 0.3 * rub + 0.3 * tar) + pool);
+#else
+        // Low: the sky mirror (the sky over the road as bright as the open sky, less in tunnels and deep shade), with
+        // the Fresnel term from the vertex shader; no glint
+        col *= light;
+        half skyVis = saturate(dot(light, half3(0.3, 0.59, 0.11)) * 1.4);
+        col = lerp(col, unity_FogColor.rgb * skyVis, saturate((0.02 + 0.98 * i.fres) * wet * 0.85));
+        light = half3(1.0, 1.0, 1.0);
+#endif
+    }
     col *= light;
-    // the sky over the road is seen in the wet surface: as bright as the open sky, less in tunnels and deep shade
-    half skyVis = saturate(dot(light, half3(0.3, 0.59, 0.11)) * 1.4);
 
 #ifdef ROAD_HQ
     // ---- sheen: a soft, broad forward-scatter lobe off the geometric normal (the road brightens looking towards the
@@ -595,7 +638,7 @@ fixed4 frag (v2f i) : SV_Target
     half3 R = reflect(-(half3)_SunDir.xyz, N);
     half s = saturate(dot((half3)V, R));
     half lobe = saturate(s * 1.6 - 0.6); lobe *= lobe;
-    half s2 = s * s, s4 = s2 * s2, s8 = s4 * s4, s16 = s8 * s8, s32 = s16 * s16;
+    half s2 = s * s, s4 = s2 * s2, s8 = s4 * s4, s16 = s8 * s8;
     half gloss = 0.35 + 0.2 * rub + 0.4 * paint + 0.12 * kerbF + 0.35 * tar; // (kerbs 0.5 -> 0.12: the white sheen turned the red blocks pink)
     // (dry sheen held down: RR3's sunlit asphalt is a neutral mid grey, about 150-160 sRGB)
     half f = 1.0 - saturate(dot((half3)V, N)); half f2 = f * f; half fres = f2 * f2 * f;
@@ -603,26 +646,30 @@ fixed4 frag (v2f i) : SV_Target
     // full at chase / cockpit angles (N.V < ~0.2)
     half kv = saturate(f + 0.2); kv *= kv;
     half3 spec = _SunCol.rgb * ((lobe * 0.24 + s16 * 0.28) * gloss * sunVis * kv);
-    // wet: a water film mirrors the sky (Schlick, F0 = 0.02 for water) and the sun in a bright streak (s^128 off the
-    // smooth geometric normal), dimmed by the overcast; rubber and puddles are the smoothest, so they shine most
-    half wetG = saturate(wet * (0.75 + 0.25 * paint + 0.3 * rub + 0.3 * tar) + pool);
-    half s128 = s32 * s32; s128 *= s128;
-    spec += _SunCol.rgb * ((s32 * 0.8 + s128 * 3.0) * wetG * (1.0 - 0.7 * _Wet) * (0.3 + 0.7 * sunVis));
-    // the mirror: the trackside cube (CarEnv.cs, the one the car paint reads) along the reflected view, so stands,
-    // trees and the cloud deck show in the water; ONE read, wet only, blurred a mip for the rain-rippled film. Skipped
-    // while CarEnv bakes (neutral grade: the cube being drawn may be the bound one) and without a cube: the sky colour
-    half3 mir = unity_FogColor.rgb * skyVis;
-    if (_F2EnvOn > 0.5 && wetG > 0.02 && abs((float)_GradeExposure - 1.0) + abs((float)_GradeContrast - 1.0) > 0.001)
+    half3 skyF = unity_FogColor.rgb * (fres * 0.13 * (0.6 + 0.4 * gloss));
+    half3 add = spec + skyF;
+    UNITY_BRANCH
+    if (_Wet > 0.0)
     {
-        float3 Rv = reflect(-V, (float3)N);
-        Rv.y = abs(Rv.y);
-        mir = UNITY_SAMPLE_TEXCUBE_LOD(_F2EnvCube, Rv, 1.2).rgb * (0.6 + 0.4 * skyVis);
+        // wet: a water film mirrors the sky (Schlick, F0 = 0.02 for water) and the sun in a bright streak (s^128 off
+        // the smooth geometric normal), dimmed by the overcast
+        half s32 = s16 * s16, s128 = s32 * s32; s128 *= s128;
+        add += _SunCol.rgb * ((s32 * 0.8 + s128 * 3.0) * wetG * (1.0 - 0.7 * (half)_Wet) * (0.3 + 0.7 * sunVis)) - skyF * wetG;
+        // the mirror: the trackside cube (CarEnv.cs, the one the car paint reads) along the reflected view, so stands,
+        // trees and the cloud deck show in the water; ONE read, blurred a mip for the rain-rippled film. Skipped while
+        // CarEnv bakes (neutral grade: the cube being drawn may be the bound one) and without a cube: the sky colour,
+        // as bright as the open sky, less in tunnels and deep shade
+        half skyVis = saturate(dot(light, half3(0.3, 0.59, 0.11)) * 1.4);
+        half3 mir = unity_FogColor.rgb * skyVis;
+        if (_F2EnvOn > 0.5 && (float)wetG > 0.02 && abs((float)_GradeExposure - 1.0) + abs((float)_GradeContrast - 1.0) > 0.001)
+        {
+            float3 Rv = reflect(-V, (float3)N);
+            Rv.y = abs(Rv.y);
+            mir = UNITY_SAMPLE_TEXCUBE_LOD(_F2EnvCube, Rv, 1.2).rgb * (0.6 + 0.4 * skyVis);
+        }
+        col = lerp(col, mir, saturate((0.02 + 0.98 * fres) * wetG * 0.95));
     }
-    col = lerp(col, mir, saturate((0.02 + 0.98 * fres) * wetG * 0.95));
-    col += spec + unity_FogColor.rgb * (fres * 0.13 * (0.6 + 0.4 * gloss) * (1.0 - wetG));
-#else
-    // Low: the same sky mirror, with the Fresnel term from the vertex shader; no glint
-    col = lerp(col, unity_FogColor.rgb * skyVis, saturate((0.02 + 0.98 * i.fres) * wet * 0.85));
+    col += add;
 #endif
 
     fixed4 c = fixed4(col, 1);

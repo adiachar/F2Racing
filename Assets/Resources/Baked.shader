@@ -17,7 +17,8 @@
 //           ground with a view-dependent Fresnel term (Schlick, F0 0.04) and the sun in a small glint, whatever the bake
 //           says about their light: shaded glass still shows the bright sky. The sky is worked out from the fog colour
 //           (horizon) and a deeper blue overhead; the sun direction is Sky.cs's _F2HazeSun. Everything else unchanged.
-//           At dusk / night (_F2Night, set by Trackside.Build) some panes glow warm (offices still lit).
+//           At dusk / night (_F2Night, set by Trackside.Build) some panes glow warm (offices still lit). Texels with
+//           alpha 1 (barriers, walls, boards, posts: most of the atlas's pixels on screen) branch past all of it.
 //  F2_ATLAS also: texels with alpha below 0.03 are window glass (EnvTex.BuildingAtlas); they mirror the sky the same way
 //           (Fresnel, sun glint) and a share of the windows (a hash of the bay) is lit at dusk / night. The tint mask is
 //           alpha remapped from 0.06..1 (frames carry 0.055 so they are not glass). Cell 22 (map-stand crowd): every
@@ -222,11 +223,18 @@ Shader "F2/Baked"
                 c.rgb *= i.color.rgb;
             #if defined(F2_GLASS)
                 {
-                    // (float maths for the mask and the compares, see F2_LAND)
-                    float gm = saturate(1.0 - c.a);
-                    float2 pid = floor(i.uv * float2(32.0, 16.0)); // ~one pane of the 1024 x 512 atlas
-                    c.rgb = Mirror(c.rgb, gm, i.view, (float3)i.n, frac(sin(dot(pid, float2(12.9898, 78.233))) * 43758.5453));
-                    if (_F2Night > 0.001) c.rgb += Lit(pid, gm > 0.5 ? 1.0 : 0.0); // (uniform branch: nothing by day)
+                    // (float maths for the mask and the compares, see F2_LAND). Only glass texels pay for the mirror (~100
+                    // ALU ops): barriers, walls, boards, posts and steel (most of the atlas's pixels near the car) have
+                    // alpha 1 (RGBA32, no compression), where Mirror and Lit add exactly nothing, so they skip it. Glass is
+                    // whole blocks of texels, so the branch is coherent, as in F2_ATLAS.
+                    float gm = saturate(1.0 - (float)c.a);
+                    UNITY_BRANCH
+                    if (gm > 0.0)
+                    {
+                        float2 pid = floor(i.uv * float2(32.0, 16.0)); // ~one pane of the 1024 x 512 atlas
+                        c.rgb = Mirror(c.rgb, gm, i.view, (float3)i.n, frac(sin(dot(pid, float2(12.9898, 78.233))) * 43758.5453));
+                        if (_F2Night > 0.001) c.rgb += Lit(pid, gm > 0.5 ? 1.0 : 0.0); // (uniform branch: nothing by day)
+                    }
                 }
             #elif defined(F2_ATLAS)
             #if !defined(F2_GRADE_LOW)

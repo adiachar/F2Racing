@@ -16,6 +16,7 @@
 // circuit by _Wear (WorldBuilder).
 // Kerbs: a paint age per block, tyre tracks weaving across them, chips, rubber and dirt; the grid slots carry the launch
 // marks of the starts; worn paint where tyres cross the lines. Per-stretch values come from the vertex shader (Road.cginc).
+// Dry races skip every wet term (uniform branches on _Wet), and the timing loops are worked out per vertex.
 // Two levels: LOD 300 (Medium/High) = 2 texture reads (_F2RoadMacro long tonal drifts, _F2RoadDetail fine grain that
 //                                     fades with mip, distance and camera speed) + the shadow mask, soft rubber streaks
 //                                     and tyre marks along the line, a broad smooth sun sheen, Fresnel sky;
