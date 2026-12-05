@@ -1056,6 +1056,7 @@ public partial class GameManager : MonoBehaviour
     // ---------------------------------------------------------------- camera
     Vector3 camVel, chaseDir; float gLon, gLat, visF, visR, carLit = 1;
     readonly DriverFeel feel = new DriverFeel(); // head / camera motion from the car's forces, steering wheel, shift lights (DriverFeel.cs)
+    const float ChaseLowAtSpeed = 0.3f, ChaseLookAhead = 3f; // m: the chase cameras sink and look further down the road as the car speeds up
     void LateUpdate()
     {
         if (StoryCamera()) return; // the career story film has the camera (StoryFilm.cs; menu / shot mode only)
@@ -1099,6 +1100,8 @@ public partial class GameManager : MonoBehaviour
         else
         {
             float back = camMode == 0 ? 6.2f : 10f, up = camMode == 0 ? 2f : 3.4f;
+            float sp = Mathf.Clamp01(speed * (1f / 85f)); // 0..1 over 0..306 km/h: lower and further ahead at speed (chase polish)
+            up -= sp * (camMode == 0 ? ChaseLowAtSpeed : ChaseLowAtSpeed * 1.4f);
             back += Mathf.Clamp(lonG * 0.35f, -0.9f, 0.5f);
             back -= feel.lunge * (camMode == 0 ? DriverFeel.LungeChaseIn : DriverFeel.LungeFarIn); // the brakes bite: a quick lurch towards the car (0 when off)
             // the camera is tied to the car's (interpolated) position every frame; only the direction it looks from is
@@ -1110,7 +1113,7 @@ public partial class GameManager : MonoBehaviour
             chaseDir = Vector3.Slerp(chaseDir, fwd, kDir).normalized;
             Vector3 upV = tr.up, basePos = tr.position;
             pos = basePos + upV * up - chaseDir * back;
-            look = basePos + upV * 0.7f + chaseDir * 6f;
+            look = basePos + upV * 0.7f + chaseDir * (6f + sp * ChaseLookAhead);
             fov = fovChase; // a setting (default 62), fixed: widening the view with speed exaggerated how fast the car felt
             // the setting is the view on a 16:9 screen; on wider phones (19.5:9, 20:9, 21:9) keep that same side-to-side view
             // instead of stretching it, which made the road look narrow and far away
