@@ -281,8 +281,15 @@ public partial class CarModel : MonoBehaviour
     // the credits line the menu and the race start show: the car and wheel models' licences and the map data's (ODbL / CDLA)
     public const string Credit = CarCredit + "  \u00b7  " + WheelCredit + "  \u00b7  " + RealWorld.Attribution;
     static readonly System.Collections.Generic.Dictionary<string, Mesh[]> meshCache = new System.Collections.Generic.Dictionary<string, Mesh[]>();
-    Material lightMat, stripeMat; bool braking;
-    public void SetStripe(Color c) { stripeCol = c; hasStripe = true; if (stripeMat != null) stripeMat.color = c; if (merged) { mpb.SetVector(StripeId, LinV(c)); Flush(); } }
+    Material lightMat; bool braking;
+    // the tyres' compound stripe: painted on the sidewall ring of the lathe tyres (LatheTyre); _Color2 of the tyre materials
+    static readonly int StripeColId = Shader.PropertyToID("_Color2");
+    public void SetStripe(Color c)
+    {
+        stripeCol = c; hasStripe = true;
+        for (int k = 0; k < 2; k++) if (tyreMat[k] != null) tyreMat[k].SetColor(StripeColId, c);
+        if (merged) { mpb.SetVector(StripeId, LinV(c)); Flush(); }
+    }
     // performance (GameManagerPerf.cs): which asset this car came from (null = code-built), the last livery and
     // stripe set (so a swapped-in player LOD looks the same), and the Low graphics level (no wheel faces, no sparks/smoke)
     public string Res { get; private set; }
@@ -379,58 +386,11 @@ public partial class CarModel : MonoBehaviour
         return m;
     }
 
-    // res: "Car/car" (full detail, the player's car) or "Car/car_lod" (light copy for rivals); paint: body colour
-    // the coloured compound stripe on both sidewalls: a clean ring at 79-86% of the tyre radius, laid just
-    // outside the sidewall (found from the tyre's own vertices), turning with the wheel
-    static readonly System.Collections.Generic.Dictionary<string, Mesh> stripeCache = new System.Collections.Generic.Dictionary<string, Mesh>();
-    static void TyreStripes(Transform tyre, Vector3[] pos, int nv, Material m)
-    {
-        var mesh = StripeMesh(pos, nv); if (mesh == null) return;
-        var go = new GameObject("Stripe"); go.transform.SetParent(tyre, false);
-        go.AddComponent<MeshFilter>().sharedMesh = mesh;
-        var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-    }
-    static Mesh StripeMesh(Vector3[] pos, int nv)
-    {
-        float R = 0; for (int i = 0; i < nv; i++) R = Mathf.Max(R, new Vector2(pos[i].y, pos[i].z).magnitude);
-        float r0 = 0.79f * R, r1 = 0.86f * R, xo = float.MinValue, xi = float.MaxValue;
-        for (int i = 0; i < nv; i++)
-        {
-            float rr = new Vector2(pos[i].y, pos[i].z).magnitude;
-            if (rr > r0 && rr < r1) { xo = Mathf.Max(xo, pos[i].x); xi = Mathf.Min(xi, pos[i].x); }
-        }
-        if (xo <= xi) return null;
-        string key = R.ToString("F3") + xo.ToString("F3") + xi.ToString("F3");
-        if (!stripeCache.TryGetValue(key, out var mesh))
-        {
-            const int Seg = 48;
-            var v = new Vector3[(Seg + 1) * 4]; var nr = new Vector3[v.Length]; var t = new System.Collections.Generic.List<int>();
-            for (int side = 0; side < 2; side++)
-            {
-                float x = side == 0 ? xo + 0.003f : xi - 0.003f; var n = new Vector3(side == 0 ? 1 : -1, 0, 0);
-                int b = side * (Seg + 1) * 2;
-                for (int k = 0; k <= Seg; k++)
-                {
-                    float a = k * Mathf.PI * 2 / Seg, c = Mathf.Cos(a), sn = Mathf.Sin(a);
-                    v[b + k * 2] = new Vector3(x, c * r0, sn * r0); v[b + k * 2 + 1] = new Vector3(x, c * r1, sn * r1);
-                    nr[b + k * 2] = n; nr[b + k * 2 + 1] = n;
-                    if (k < Seg)
-                    {
-                        int q = b + k * 2;
-                        if (side == 0) { t.Add(q); t.Add(q + 1); t.Add(q + 2); t.Add(q + 2); t.Add(q + 1); t.Add(q + 3); }
-                        else { t.Add(q); t.Add(q + 2); t.Add(q + 1); t.Add(q + 2); t.Add(q + 3); t.Add(q + 1); }
-                    }
-                }
-            }
-            mesh = new Mesh { vertices = v, normals = nr }; mesh.SetTriangles(t, 0); mesh.RecalculateBounds();
-            stripeCache[key] = mesh;
-        }
-        return mesh;
-    }
-
-    // Pirelli sidewall colours: Soft red, Medium yellow, Hard white
+    // compound stripe colours: Soft red, Medium yellow, Hard white
     public static Color StripeFor(FormulaSim.Compound c) => c == FormulaSim.Compound.Soft ? new Color(0.85f, 0.08f, 0.08f) : c == FormulaSim.Compound.Medium ? new Color(0.95f, 0.78f, 0.1f) : new Color(0.92f, 0.92f, 0.9f);
 
+    // res: "Car/car" (full detail, the player's car) or "Car/car_lod" (light copy for rivals); paint: body colour;
+    // stripe: the tyres' compound stripe colour.
     // twinPaint: the body paint gets back faces too (the player's LOD: its simplified body has a few inward-facing
     // triangles that would show as holes up close; costs ~9k triangles, still a third of the full car)
     public static CarModel CreateFromAsset(string res = "Car/car", Color? paint = null, bool rival = false, Color? stripe = null, bool twinPaint = false)
@@ -458,14 +418,14 @@ public partial class CarModel : MonoBehaviour
             Paint(Lin(0.015f, 0.015f, 0.016f), 0.1f, 0.35f, 0f, 0.25f, 0f),
             Paint(Lin(0.22f, 0.23f, 0.245f), 0.35f, 0.82f, 0.9f, 0.8f, 0.9f),                  // 5 rims / discs: gunmetal
             WorldBuilder.Glow(new Color(1f, 0.15f, 0.12f), new Color(0.25f, 0.02f, 0.02f)),  // 6 rear light
-            Paint(stripe ?? StripeFor(FormulaSim.Compound.Soft), 0.25f, 0.5f, 0f, 0.3f, 0f),     // 7 tyre sidewall stripe
         };
         // detail variants of CarPaint.shader (one keyword each; see the shader). Front and rear tyres / hubs get their
         // own copies (wear, dirt, brake glow and dust differ per axle): every wheel part is its own renderer anyway,
         // so this adds no draw calls.
         Kind(mats[2], "_CARBON"); Kind(mats[1], "_CARBON"); mats[1].SetFloat("_Under", 1); // wing undersides: bare carbon
         if (mats[3].HasProperty("_Mirror")) mats[3].SetFloat("_Mirror", 1); // the metal part's faces at the mirrors: plain dark glass (no chrome, no render texture)
-        var tyreF = Kind(mats[4], "_TYRE"); var tyreR = Kind(new Material(tyreF), "_TYRE");
+        var tyreF = Kind(mats[4], "_TYRE"); tyreF.SetColor(StripeColId, stripe ?? StripeFor(FormulaSim.Compound.Soft)); // the compound stripe (LatheTyre's G ring)
+        var tyreR = Kind(new Material(tyreF), "_TYRE");
         var hubF = Kind(mats[5], "_WHEEL"); var hubR = Kind(new Material(hubF), "_WHEEL");
         var steerMat = Paint(Lin(0.03f, 0.03f, 0.033f), 0.5f, 0.7f, 0.1f, 0.6f, 0.2f); // dark carbon rim (CarPaint MMat id 11)
         if (hasCol)
@@ -486,7 +446,7 @@ public partial class CarModel : MonoBehaviour
         bool cullOff = !FaceTwins && mats[2].HasProperty(CullId);
         if (cullOff)
         {
-            foreach (var mm in new[] { mats[1], mats[2], mats[3], tyreF, tyreR, steerMat, haloMat }) if (mm != null) mm.SetFloat(CullId, 0f);
+            foreach (var mm in new[] { mats[1], mats[2], mats[3], steerMat, haloMat }) if (mm != null) mm.SetFloat(CullId, 0f); // (not the tyres: LatheTyre makes them closed, one-sided)
             if (twinPaint) mats[0].SetFloat(CullId, 0f);
         }
         meshCache.TryGetValue(cacheKey, out var cached); var made = cached == null ? new Mesh[n] : null;
@@ -525,8 +485,10 @@ public partial class CarModel : MonoBehaviour
                     // Thin parts (wings, floor, suspension, cockpit tub, mirrors) are single skins in the source model, and
                     // some face inwards: drawn one-sided they show as holes. Those get a twin of every triangle facing the
                     // other way. The painted body, tyres and rims are closed shapes and stay one-sided (half the work).
-                    bool twoSided = TwoSided(mid, name) || (twinPaint && mid == 0);
                     Compact(ref pos, ref nrm, ref col, idx); nv = pos.Length; // some parts carry a whole shared vertex list (halo_pillar: 53k for 447 triangles)
+                    bool lathe = name.EndsWith("_tyre") && LatheTyre(ref pos, ref nrm, ref col, ref idx, res); // closed, one-sided (above)
+                    if (lathe) nv = pos.Length;
+                    bool twoSided = (TwoSided(mid, name) && !lathe) || (twinPaint && mid == 0);
                     if (!name.StartsWith("wheel_") && !name.StartsWith("steer_")) LowerBody(pos, nrm);
                     if (twoSided && !(cullOff && mid != 6)) Twin(ref pos, ref nrm, ref col, ref idx);
                     mesh = new Mesh { indexFormat = pos.Length > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
@@ -578,7 +540,6 @@ public partial class CarModel : MonoBehaviour
             if (cm.WheelRig != null && go.transform == cm.steerWheel) cm.WheelRig.Bind(r);
             if (name.EndsWith("_tyre"))
             {
-                if (res != "Car/car_far") TyreStripes(go.transform, pos, nv, mats[7]); // far rivals (30 m+): the thin ring is under a pixel; saves 4 draw calls per car
                 float tr = 0; for (int i = 0; i < nv; i++) tr = Mathf.Max(tr, new Vector2(pos[i].y, pos[i].z).magnitude);
                 mat.SetFloat("_TyreR", tr); cm.tyreR = tr;
             }
@@ -591,7 +552,7 @@ public partial class CarModel : MonoBehaviour
         }
         if (made != null) meshCache[cacheKey] = made;
         cm.Res = res;
-        cm.lightMat = mats[6]; cm.stripeMat = mats[7]; cm.liveryBody = mats[0]; cm.liverySecond = mats[1];
+        cm.lightMat = mats[6]; cm.liveryBody = mats[0]; cm.liverySecond = mats[1];
         cm.tyreMat[0] = tyreF; cm.tyreMat[1] = tyreR; cm.hubMat[0] = hubF; cm.hubMat[1] = hubR; cm.rival = rival;
         // the model has no driver: the player's own (DriverModel: skinned, hands on the wheel, one draw call; its head is
         // hidden in the cockpit view through the helmet stand-in). A rival built part by part (no paint shader) and the
@@ -666,7 +627,7 @@ public partial class CarModel : MonoBehaviour
         // aoK: the AO strength the part's own material had (baked into R, so the shader needs no per-part value)
         public void Add(Vector3[] pos, Vector3[] nrm, Color32[] col, int[] idx, Matrix4x4 xf, byte id, float aoK, Vector2[] fuv = null)
         {
-            int o = v.Count; var nm = xf.inverse.transpose; bool hub = id == IdHubF || id == IdHubR;
+            int o = v.Count; var nm = xf.inverse.transpose; bool hub = id == IdHubF || id == IdHubR, tyre = id == IdTyreF || id == IdTyreR;
             if (fuv != null) anyU = true;
             for (int i = 0; i < pos.Length; i++)
             {
@@ -674,8 +635,9 @@ public partial class CarModel : MonoBehaviour
                 v.Add(xf.MultiplyPoint3x4(pos[i]));
                 n.Add(nm.MultiplyVector(nrm != null && i < nrm.Length ? nrm[i] : Vector3.up).normalized);
                 var cc = col != null && i < col.Length ? col[i] : new Color32(255, 0, 255, 255);
+                byte pid = tyre && cc.g > 127 ? IdStripe : id; // a lathe tyre's stripe ring (LatheTyre: G = 255)
                 // B: the back face's AO (CarPaint reads it on the back of a thin part, Cull Off)
-                c.Add(new Color32((byte)Mathf.RoundToInt(255f - aoK * (255 - cc.r)), hub ? cc.g : (byte)0, (byte)Mathf.RoundToInt(255f - aoK * (255 - cc.b)), id));
+                c.Add(new Color32((byte)Mathf.RoundToInt(255f - aoK * (255 - cc.r)), hub ? cc.g : (byte)0, (byte)Mathf.RoundToInt(255f - aoK * (255 - cc.b)), pid));
             }
             foreach (var i in idx) t.Add(o + i);
         }
@@ -723,8 +685,9 @@ public partial class CarModel : MonoBehaviour
             for (int i = 0; i < ni; i++) idx[i] = I();
             if (name.EndsWith("_tyre")) FitTyre(pos, nrm, idx, name[6] == 'F');
             Compact(ref pos, ref nrm, ref col, idx);
+            bool lathe = name.EndsWith("_tyre") && LatheTyre(ref pos, ref nrm, ref col, ref idx, res); // closed, one-sided, stripe ring (G)
             if (!name.StartsWith("wheel_") && !name.StartsWith("steer_")) LowerBody(pos, nrm);
-            if (TwoSided(mid, name) && FaceTwins) Twin(ref pos, ref nrm, ref col, ref idx); // (else the one rival material culls nothing)
+            if (TwoSided(mid, name) && FaceTwins && !lathe) Twin(ref pos, ref nrm, ref col, ref idx); // (else the one rival material culls nothing)
             var at = Matrix4x4.Translate(piv);
             if (name.StartsWith("wheel_"))
             {
@@ -736,11 +699,7 @@ public partial class CarModel : MonoBehaviour
                 if (set.far) body.Add(pos, nrm, col, idx, at, id, k);               // far: the wheels stand still in the one mesh
                 else if (steerOnly && !front) body.Add(pos, nrm, col, idx, at, id, k); // rear uprights / calipers neither spin nor steer
                 else if (steerOnly) stat[w].Add(pos, nrm, col, idx, Matrix4x4.identity, id, k);
-                else
-                {
-                    spin[w].Add(pos, nrm, col, idx, Matrix4x4.identity, id, k);
-                    if (tyre) { var sm = StripeMesh(pos, pos.Length); if (sm != null) spin[w].Add(sm.vertices, sm.normals, null, sm.triangles, Matrix4x4.identity, IdStripe, 0f); }
-                }
+                else spin[w].Add(pos, nrm, col, idx, Matrix4x4.identity, id, k); // (the tyre's stripe ring: IdStripe, MergeBuf.Add)
             }
             else if (name.StartsWith("steer_"))
             {
@@ -930,6 +889,131 @@ public partial class CarModel : MonoBehaviour
             pos[i].y *= s; pos[i].z *= s;
         }
     }
+    // ---- the tyres are rebuilt at load as a clean lathe (Adi, 2026-12-04: "the tyre edges are open in some places", "the
+    // rival tyres' red band is out and separate from the tyres"). The source tyre is a decimated mesh cut into strips
+    // (tread, both shoulders, sidewalls) whose edges do not meet: hairline cracks along both shoulders and one across the
+    // tread showed the road and sky through it. And the compound stripe was a flat ring laid beside the bulging sidewall,
+    // so from the front or behind it stood off the tyre as a separate line. Now every tyre (all three models) is a
+    // closed lathe of the same shape, measured from the source tyre after FitTyre (half width W, outer radius R, bead
+    // radius rb; the shape fitted to car.bytes' tyres within ~1-2 mm: a quarter ellipse at the bead, a short straight
+    // sidewall, then a superellipse (n = 2.8) over the shoulder and the crown; rms 1 mm), closed by a liner under the bead (inside
+    // the rim), with smooth normals, drawn one-sided (the cracked source was drawn two-sided). The compound stripe (79-86 %
+    // of R on both sidewalls, as before) is its own ring of faces ON the sidewall: vertex colour G = 255 (the tyre
+    // material paints it with _Color2; MergeBuf makes it part IdStripe on the rivals). AO (vertex R / B) is the source's,
+    // averaged round the wheel per profile station (a spinning tyre can't keep a baked AO that varies round it).
+    // Triangles per tyre: car 6.6k -> 2.4k, car_lod 3.2k -> 1.1k, car_far 0.6k -> 0.4k (no stripe there: sub-pixel).
+    static bool LatheTyre(ref Vector3[] pos, ref Vector3[] nrm, ref Color32[] col, ref int[] idx, string res)
+    {
+        bool full = res == "Car/car", far = res != null && res.EndsWith("_far"), band = !far;
+        int seg = full ? 48 : far ? 20 : 32;     // faces round the wheel
+        int nHalf = full ? 12 : far ? 6 : 8;     // profile segments from the bead to the crown centre
+        int nBand = full ? 2 : 1;                // of which across the stripe
+        float W = 0f, R = 0f, rb = float.MaxValue;
+        foreach (int i in idx) { var q = pos[i]; float r = Mathf.Sqrt(q.y * q.y + q.z * q.z); W = Mathf.Max(W, Mathf.Abs(q.x)); R = Mathf.Max(R, r); rb = Mathf.Min(rb, r); }
+        if (W < 0.05f || R < rb + 0.03f) return false; // not the tyre this shape was fitted to: keep it as it is (two-sided)
+        float H = R - rb, ea = 0.11f * H, eb = 0.19f * H, rc = rb + 0.235f * H, B = R - rc;
+        float r0 = 0.79f * R, r1 = 0.86f * R; // the stripe (as the old ring)
+        const float Se = 2.8f; // the superellipse's exponent
+        if (r0 <= rc || r1 >= R - 0.2f * B) band = false;
+        // 1) the +x half, densely: bead (quarter ellipse), sidewall, shoulder + crown (superellipse); point (x, r), outward normal
+        var dp = new List<Vector2>(96); var dn = new List<Vector2>(96);
+        const int Ne = 10, Ns = 72;
+        for (int k = 0; k <= Ne; k++)
+        {
+            float t = k * (Mathf.PI * 0.5f / Ne), s = Mathf.Sin(t), c = Mathf.Cos(t);
+            dp.Add(new Vector2(W - ea + ea * s, rb + eb - eb * c)); dn.Add(new Vector2(eb * s, -ea * c).normalized);
+        }
+        var us = new List<float>(Ns + 2);
+        for (int k = 0; k <= Ns; k++) us.Add(k * (Mathf.PI * 0.5f / Ns));
+        float ub0 = band ? Mathf.Asin(Mathf.Pow((r0 - rc) / B, Se * 0.5f)) : -1f, ub1 = band ? Mathf.Asin(Mathf.Pow((r1 - rc) / B, Se * 0.5f)) : -1f;
+        if (band) { us.Add(ub0); us.Add(ub1); us.Sort(); }
+        int f0 = -1, f1 = -1;
+        foreach (float u in us)
+        {
+            float c = Mathf.Max(0f, Mathf.Cos(u)), s = Mathf.Max(0f, Mathf.Sin(u));
+            float x = W * Mathf.Pow(c, 2f / Se), y = B * Mathf.Pow(s, 2f / Se);
+            if (u == ub0 && f0 < 0) f0 = dp.Count; else if (u == ub1 && f1 < 0) f1 = dp.Count;
+            dp.Add(new Vector2(x, rc + y));
+            var g = new Vector2(Mathf.Pow(x / W, Se - 1f) / W, Mathf.Pow(y / B, Se - 1f) / B); // gradient of |x/W|^n + |y/B|^n
+            dn.Add(g.sqrMagnitude > 1e-12f ? g.normalized : new Vector2(1f, 0f));
+        }
+        // 2) stations along it, spaced by length and by turning alike (round shoulders get more of them), the stripe's
+        // edges exactly on stations
+        int nd = dp.Count; var cw = new float[nd]; float len = 0f;
+        for (int k = 1; k < nd; k++) len += Vector2.Distance(dp[k], dp[k - 1]);
+        for (int k = 1; k < nd; k++) cw[k] = cw[k - 1] + Vector2.Distance(dp[k], dp[k - 1]) / len + Vector2.Angle(dn[k], dn[k - 1]) / 180f;
+        var sp = new List<Vector2>(nHalf + 1); var sn = new List<Vector2>(nHalf + 1);
+        int bs0 = -1, bs1 = -1;
+        void Range(float ca, float cb, int n, bool first)
+        {
+            for (int j = first ? 0 : 1; j <= n; j++)
+            {
+                float cv = Mathf.Lerp(ca, cb, j / (float)n); int k = 1;
+                while (k < nd - 1 && cw[k] < cv) k++;
+                float a = cw[k] > cw[k - 1] ? Mathf.Clamp01((cv - cw[k - 1]) / (cw[k] - cw[k - 1])) : 1f;
+                sp.Add(Vector2.Lerp(dp[k - 1], dp[k], a)); sn.Add(Vector2.Lerp(dn[k - 1], dn[k], a).normalized);
+            }
+        }
+        float cEnd = cw[nd - 1];
+        if (band && f0 > 0 && f1 > f0)
+        {
+            int rest = Mathf.Max(2, nHalf - nBand);
+            int nA = Mathf.Clamp(Mathf.RoundToInt(rest * cw[f0] / (cEnd - (cw[f1] - cw[f0]))), 1, rest - 1);
+            Range(0f, cw[f0], nA, true); bs0 = sp.Count - 1;
+            Range(cw[f0], cw[f1], nBand, false); bs1 = sp.Count - 1;
+            Range(cw[f1], cEnd, rest - nA, false);
+            sp[bs0] = dp[f0]; sp[bs1] = dp[f1]; sn[bs0] = dn[f0]; sn[bs1] = dn[f1]; // (exactly on the edges)
+        }
+        else { band = false; Range(0f, cEnd, nHalf, true); }
+        // 3) the whole loop: +x bead -> crown -> -x bead (mirrored), stations m = 0..M-1
+        int nh = sp.Count, M = nh * 2 - 1;
+        var lp = new Vector2[M]; var ln = new Vector2[M];
+        for (int j = 0; j < nh; j++) { lp[j] = sp[j]; ln[j] = sn[j]; lp[M - 1 - j] = new Vector2(-sp[j].x, sp[j].y); ln[M - 1 - j] = new Vector2(-sn[j].x, sn[j].y); }
+        bool BandSeg(int m) => band && ((m >= bs0 && m < bs1) || (m >= M - 1 - bs1 && m < M - 1 - bs0)); // segment m -> m + 1
+        // the source's AO per station (nearest station in the profile plane)
+        var aoR = new float[M]; var aoB = new float[M]; var aoN = new int[M];
+        if (col != null)
+            foreach (int i in idx)
+            {
+                var q = pos[i]; var pq = new Vector2(q.x, Mathf.Sqrt(q.y * q.y + q.z * q.z)); int best = 0; float bd = float.MaxValue;
+                for (int m = 0; m < M; m++) { float dd = (lp[m] - pq).sqrMagnitude; if (dd < bd) { bd = dd; best = m; } }
+                aoR[best] += col[i].r; aoB[best] += col[i].b; aoN[best]++;
+            }
+        // 4) rings of seg vertices (no seam: no UVs) and the strips between them
+        var P = new List<Vector3>(M * seg + 4 * seg); var N = new List<Vector3>(P.Capacity); var C = new List<Color32>(P.Capacity); var T = new List<int>((M + 1) * seg * 6);
+        int Ring(Vector2 p, Vector2 n, int m, bool stripe)
+        {
+            int b0 = P.Count;
+            byte ar = aoN[m] > 0 ? (byte)Mathf.RoundToInt(aoR[m] / aoN[m]) : (byte)255, ab = aoN[m] > 0 ? (byte)Mathf.RoundToInt(aoB[m] / aoN[m]) : (byte)255;
+            for (int k = 0; k < seg; k++)
+            {
+                float f = k * (Mathf.PI * 2f / seg), c = Mathf.Cos(f), s = Mathf.Sin(f);
+                P.Add(new Vector3(p.x, p.y * c, p.y * s)); N.Add(new Vector3(n.x, n.y * c, n.y * s)); C.Add(new Color32(ar, stripe ? (byte)255 : (byte)0, ab, 255));
+            }
+            return b0;
+        }
+        void Strip(int a, int b)
+        {
+            for (int k = 0; k < seg; k++)
+            {
+                int k1 = k + 1 == seg ? 0 : k + 1;
+                T.Add(a + k); T.Add(b + k); T.Add(a + k1);
+                T.Add(a + k1); T.Add(b + k); T.Add(b + k1);
+            }
+        }
+        var mainR = new int[M]; var bandR = new int[M];
+        for (int m = 0; m < M; m++)
+        {
+            bool before = m > 0 && BandSeg(m - 1), after = m < M - 1 && BandSeg(m);
+            mainR[m] = (m == 0 || m == M - 1 || !before || !after) ? Ring(lp[m], ln[m], m, false) : -1;
+            bandR[m] = before || after ? Ring(lp[m], ln[m], m, true) : -1;
+        }
+        for (int m = 0; m < M - 1; m++) { bool bs = BandSeg(m); Strip(bs ? bandR[m] : mainR[m], bs ? bandR[m + 1] : mainR[m + 1]); }
+        // the liner under the bead closes it: -x bead -> +x bead, facing the axle
+        Strip(Ring(lp[M - 1], new Vector2(0f, -1f), M - 1, false), Ring(lp[0], new Vector2(0f, -1f), 0, false));
+        pos = P.ToArray(); nrm = N.ToArray(); col = C.ToArray(); idx = T.ToArray();
+        return true;
+    }
     static void LowerBody(Vector3[] pos, Vector3[] nrm)
     {
         const float band = DropY1 - DropY0;
@@ -951,8 +1035,8 @@ public partial class CarModel : MonoBehaviour
         }
     }
 
-    // tyres (mid 4) too: the source tyre has folded, inward-wound slivers along both shoulders; drawn one-sided they
-    // are holes through which the sky showed as white patches on the tyre edge
+    // tyres (mid 4) only if LatheTyre could not rebuild them: the source tyre has folded, inward-wound slivers along both
+    // shoulders; drawn one-sided they are holes through which the sky showed as white patches on the tyre edge
     static bool TwoSided(int mid, string name) => mid == 1 || mid == 2 || mid == 3 || mid == 4 || mid == 6 || name.StartsWith("steer_");
     // a twin of every triangle facing the other way (thin single-skin parts)
     static void Twin(ref Vector3[] pos, ref Vector3[] nrm, ref Color32[] col, ref int[] idx)
@@ -1328,12 +1412,13 @@ public partial class CarModel : MonoBehaviour
         // texel -> car space (model units): quad 2.4 m x 5.6 m centred at z = 0.3
         contactMat.mainTexture = ContactTex(1f);
         contactMat.mainTexture.wrapMode = TextureWrapMode.Clamp;
-        // Ultra (UltraShadow.cs): where the car casts a real sun shadow the sun-blind broad halo is mostly gone (a quarter
-        // of it stays as sky occlusion); the floor's core, the skirt and the tyre patches stay (CarBlob.shader blends to this)
-        if (contactMat.HasProperty("_UltraTex")) { var ut = ContactTex(0.25f); ut.wrapMode = TextureWrapMode.Clamp; contactMat.SetTexture("_UltraTex", ut); }
+        // Ultra (UltraShadow.cs): where the car casts a real sun shadow the blob is only the tyres' contact and the dark
+        // right under the floor: no broad halo, no skirt, no glow past the tail (Adi: a soft smudge behind a crisp shadow
+        // reads as a second, fake shadow). CarBlob.shader blends to this texture near the player's car.
+        if (contactMat.HasProperty("_UltraTex")) { var ut = ContactTex(0f, true); ut.wrapMode = TextureWrapMode.Clamp; contactMat.SetTexture("_UltraTex", ut); }
         return contactMat;
     }
-    static Texture2D ContactTex(float softK)
+    static Texture2D ContactTex(float softK, bool tight = false)
     {
         return WorldBuilder.Tex(96, 224, (u, v, px, py) =>
         {
@@ -1344,8 +1429,9 @@ public partial class CarModel : MonoBehaviour
             float hw = z > 1.1f ? Mathf.Lerp(0.55f, 0.12f, Mathf.Clamp01((z - 1.1f) / 1.5f)) : z < -1.5f ? Mathf.Lerp(0.55f, 0.3f, Mathf.Clamp01((-1.5f - z) / 0.6f)) : 0.62f;
             float ex = Mathf.Abs(x) - hw, ez = Mathf.Max(z - 2.7f, -2.15f - z);
             float out1 = Mathf.Sqrt(Mathf.Max(ex, 0) * Mathf.Max(ex, 0) + Mathf.Max(ez, 0) * Mathf.Max(ez, 0)) + Mathf.Min(Mathf.Max(ex, ez), 0);
-            float core = Mathf.Clamp01(1 - (out1 + 0.08f) / 0.2f); core = core * (2 - core) * 0.88f;
-            float skirt = Mathf.Clamp01(1 - out1 / 0.35f); skirt = skirt * skirt * 0.4f;
+            // tight (Ultra): the core ends inside the floor's outline (hidden by the floor, no dark rim round it), no skirt
+            float core = Mathf.Clamp01(1 - (out1 + (tight ? 0.2f : 0.08f)) / 0.2f); core = core * (2 - core) * 0.88f;
+            float skirt = tight ? 0f : Mathf.Clamp01(1 - out1 / 0.35f); skirt = skirt * skirt * 0.4f;
             float noseK = Mathf.Lerp(1f, 0.35f, Mathf.Clamp01((z - 1.2f) / 0.8f)); core *= noseK; skirt *= noseK; // the nose is high: softer
             float patch = 0;
             foreach (var (wx, wz, hx) in new[] { (0.71f, 1.72f, 0.13f), (-0.71f, 1.72f, 0.13f), (0.68f, -1.41f, 0.16f), (-0.68f, -1.41f, 0.16f) })
@@ -1356,7 +1442,7 @@ public partial class CarModel : MonoBehaviour
                 float q = Mathf.Clamp01(1 - Mathf.Max(px2, pz2));
                 // occlusion halo: along the tyre ~40 cm each way, a little to the sides, strongest at the patch
                 float hxz = Mathf.Max(ax, 0) / 0.1f, hzz = az / 0.42f, h = Mathf.Clamp01(1 - Mathf.Sqrt(hxz * hxz + hzz * hzz));
-                patch = Mathf.Max(patch, Mathf.Max(q * 0.97f, h * h * 0.7f));
+                patch = Mathf.Max(patch, Mathf.Max(q * 0.97f, h * h * (tight ? 0.35f : 0.7f)));
             }
             float a = 1 - (1 - soft) * (1 - core) * (1 - skirt) * (1 - patch);
             return new Color32(0, 0, 0, (byte)(Mathf.Clamp01(a) * 250));
