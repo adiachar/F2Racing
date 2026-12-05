@@ -17,6 +17,9 @@
 //  _SkyArea:  the sky texture's corner (xy) and 1 / its size (zw)
 // skyShare per colour channel = graded(ambient) / graded(ambient + sun), the baked shade's own ratio on the road
 // (_F2RoadAmb, RoadShadow.cs; _F2SunLin), so a car's shadow and a tree's shadow on the asphalt are the same darkness.
+// Shade: the sun shadow shows only where the road itself is sunlit, read per pixel from the road's sun-shadow mask
+// (_F2RoadShadow, RoadShadow.cs, as Road.cginc / Ground.cginc read it): under a tree's dapples the car's shadow is cut
+// by the flecks like the real one (one more read). _SoftTrk / _SoftTrkB: the track's frame at the car (CarSunShadow).
 // The ghost fade (CarGhost.cs, penalty) pales the sky shade with _Ghost. Everything is float (no half compares).
 Shader "F2/CarBlob"
 {
@@ -31,21 +34,24 @@ Shader "F2/CarBlob"
         _SoftP ("plane y, texels per unit, tMax, look-round mip", Vector) = (0, 30, 2, 4)
         _SkyArea ("Sky texture corner, 1/size", Vector) = (-2.2, -3.6, 0.22727, 0.13514)
         _SoftK ("Edge width per unit of distance, min width", Vector) = (0.05, 0.01, 0, 0)
+        _SoftTrk ("Track point x z, its distance along, w 1 = road mask on", Vector) = (0, 0, 0, 0)
+        _SoftTrkB ("Track tangent xz, left normal xz", Vector) = (1, 0, 0, 1)
     }
     CGINCLUDE
     #include "UnityCG.cginc"
     #include "Grade.cginc"
     sampler2D _MainTex, _SoftTex; float4 _SoftTex_TexelSize; float _Ghost;
-    float4 _BlobSun, _ShadowCol, _SoftRect, _SoftP, _SkyArea, _SoftK;
+    float4 _BlobSun, _ShadowCol, _SoftRect, _SoftP, _SkyArea, _SoftK, _SoftTrk, _SoftTrkB;
     float4 _F2RoadAmb, _F2SunLin;
+    sampler2D _F2RoadShadow; float4 _F2RoadShadowP, _F2RoadShadowQ; // (RoadShadow.cs globals)
     struct appdata { float4 vertex : POSITION; };
     struct v2f
     {
         float4 pos : SV_POSITION;
         float4 uv : TEXCOORD0;      // xy: sky texture, zw: sun shadow texture
-        float3 kSun : TEXCOORD1;    // sunlit: the sky's share of the whole light
-        float3 kShadow : TEXCOORD2; // in the sun shadow: the sky's share of what is left
-        float3 shadowMul : TEXCOORD3; // the sun shadow itself
+        float3 r : TEXCOORD1;       // the sky's share of a sunlit road's light (SkyShare)
+        float4 sk : TEXCOORD2;      // x: sun shadow strength, y: sun on the spot, z: ghost keep, w: road mask on
+        float2 trk : TEXCOORD3;     // the road mask's frame: lateral offset (m, + left), distance along the lap (m)
         UNITY_FOG_COORDS(4)
     };
     // the sky's share of the road's light, through the grade
@@ -69,18 +75,32 @@ Shader "F2/CarBlob"
         o.pos = UnityObjectToClipPos(float4(xz.x, xz.y, -(_SoftP.x + lift), 1.0)); // (the quad lies flat: object y -> car z, -z -> up)
         o.uv = float4((xz - _SkyArea.xy) * _SkyArea.zw, q);
         UNITY_TRANSFER_FOG(o, o.pos);
-        float3 r = SkyShare();
-        float s = saturate(_BlobSun.x), on = saturate(_BlobSun.y), g = 1.0 - 0.6 * _Ghost;
-        o.kShadow = r / max(r + (1.0 - s) * (1.0 - r), 1e-3) * g;
-        o.kSun = lerp(float3(1.0, 1.0, 1.0), r, on) * g;
-        o.shadowMul = lerp(float3(1.0, 1.0, 1.0), r, s);
+        o.r = SkyShare();
+        o.sk = float4(saturate(_BlobSun.x), saturate(_BlobSun.y), 1.0 - 0.6 * _Ghost, _SoftTrk.w);
+        float2 w = mul(unity_ObjectToWorld, float4(xz.x, xz.y, -(_SoftP.x + lift), 1.0)).xz - _SoftTrk.xy;
+        o.trk = float2(dot(w, _SoftTrkB.zw), _SoftTrk.z + dot(w, _SoftTrkB.xy));
         return o;
+    }
+    // the road's sun visibility here (1 sunlit .. 0 shade), read as Ground.cginc reads the mask (fine zone, then coarse)
+    float RoadSun(float2 trk)
+    {
+        float al = abs(trk.x);
+        float gu = (al < _F2RoadShadowQ.x || _F2RoadShadowQ.y <= 0.0) ? al * _F2RoadShadowP.z : _F2RoadShadowQ.z + (al - _F2RoadShadowQ.x) * _F2RoadShadowQ.y;
+        float2 sp = float2((trk.x < 0.0 ? -gu : gu) + 0.5, trk.y * _F2RoadShadowP.x);
+        float2 sgx = ddx(sp), sgy = ddy(sp);
+        float strips = 1.0 / max(_F2RoadShadowP.y, 1e-4);
+        float strip = floor(sp.y); strip -= strips * floor(strip / strips); // (the lap wraps at the line)
+        float2 suv = float2((strip + saturate(sp.x)) * _F2RoadShadowP.y, frac(sp.y));
+        float2 gsc = float2(_F2RoadShadowP.y, 1.0) * 1.5;
+        return tex2Dgrad(_F2RoadShadow, suv, sgx * gsc, sgy * gsc).r;
     }
     float4 frag(v2f i) : SV_Target
     {
         float a = tex2D(_MainTex, i.uv.xy).a;
         float c = 0.0;
-        if (_BlobSun.x > 0.001)
+        float rs = i.sk.w > 0.5 ? RoadSun(i.trk) : 1.0;
+        float s = i.sk.x * rs, on = i.sk.y * rs;   // a shaded patch of road: no sun to take away, the sky shade only
+        if (s > 0.001)
         {
             float2 b = tex2Dlod(_SoftTex, float4(i.uv.zw, 0.0, _SoftP.w)).rg;   // look round: is anything casting here?
             if (b.r > 0.002)
@@ -95,7 +115,11 @@ Shader "F2/CarBlob"
                           + tex2Dlod(_SoftTex, float4(i.uv.zw + d2, 0.0, lod)).r + tex2Dlod(_SoftTex, float4(i.uv.zw - d2, 0.0, lod)).r);
             }
         }
-        float3 m = lerp(1.0 - i.kSun * a, i.shadowMul * (1.0 - i.kShadow * a), c);
+        float3 r = i.r;
+        float3 kShadow = r / max(r + (1.0 - s) * (1.0 - r), 1e-3) * i.sk.z;
+        float3 kSun = lerp(float3(1.0, 1.0, 1.0), r, on) * i.sk.z;
+        float3 shadowMul = lerp(float3(1.0, 1.0, 1.0), r, s);
+        float3 m = lerp(1.0 - kSun * a, shadowMul * (1.0 - kShadow * a), c);
         float4 col = float4(m, 1.0);
         UNITY_APPLY_FOG_COLOR(i.fogCoord, col, float4(1.0, 1.0, 1.0, 1.0)); // (a multiply: fog fades it to 1)
         return col;

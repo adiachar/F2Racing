@@ -30,6 +30,7 @@ using UnityEngine;
 public static class RoadShadow
 {
     public static Texture2D Mask;
+    public static Track MaskTrack; // the track the mask is laid out on (CarSunShadow: the cars' shadows read it too)
     public static float BuildMs;
     const float FineReach = 4f, OuterReach = 40f, FineTexel = 0.27f, OuterTexel = 0.55f; // m beyond the run-off strip / the track edge
     static readonly int TexId = Shader.PropertyToID("_F2RoadShadow"), ParId = Shader.PropertyToID("_F2RoadShadowP"), SunId = Shader.PropertyToID("_F2SunLin"),
@@ -46,6 +47,7 @@ public static class RoadShadow
     // no mask: white texture, no sun split (Road.shader then uses the baked light as it is)
     public static void Reset()
     {
+        MaskTrack = null;
         Shader.SetGlobalTexture(TexId, Texture2D.whiteTexture);
         Shader.SetGlobalVector(ParId, new Vector4(0f, 1f, 0f, 0f));
         Shader.SetGlobalVector(SunId, Vector4.zero);
@@ -232,7 +234,7 @@ public static class RoadShadow
         Mask = new Texture2D(W, Hs, TextureFormat.R8, true, true) { name = "RoadShadow", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 2 };
         Mask.SetPixelData(px, 0);
         Mask.Apply(true, true);
-        Shader.SetGlobalTexture(TexId, Mask);
+        Shader.SetGlobalTexture(TexId, Mask); MaskTrack = t;
         // x: strips per metre along, y: 1 / strips, z: across scale of the fine zone (1 / (C x dL0)), w: outer half width (m)
         Shader.SetGlobalVector(ParId, new Vector4(1f / (Hs * dA), 1f / S, 1f / (C * lD0), half));
         // the coarse outer zone (Ground.cginc): x: h0 (m), y: 1 / (C x dL1), z: nIn / C

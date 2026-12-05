@@ -12,9 +12,15 @@
 //    triangles per car into the screen every frame;
 //  * the contact quad that already darkened the road under the car (the sky it hides) now reads this texture too and
 //    makes the soft edge with the GPU's own mip filter (CarBlob.shader): one pass, no stencil.
-// Off at night, in heavy rain and with the sun on the horizon; it fades out in baked shade and when the car leaves
-// the ground (as before). Far rivals (car_far, CarModel.BlobAlone) keep only the sky shade, as before.
+// Off at night, in heavy rain and with the sun on the horizon; it fades out when the car leaves the ground. Far rivals
+// (car_far, CarModel.BlobAlone) keep only the sky shade, as before.
+// Shade (trees, stands, bridges): the shadow is shown only where the ROAD is sunlit, per pixel, from the road's own
+// sun-shadow mask (RoadShadow.cs): the quad gets the track's frame at the car (a point, its tangent and normal; set
+// when the car passes the next track point, ~every 2 m) and reads the mask like the road does. Before, one sample at
+// the car's middle faded the whole shadow in and out, which flickered and vanished under dappled trees (Adi). Without
+// a mask (no bake) the old single sample stays.
 // Nothing per frame allocates: the request list is a fixed array, the blocks and the command buffer are reused.
+using FormulaSim;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -30,7 +36,8 @@ public sealed class CarSunShadow : MonoBehaviour
     static readonly int CarLitId = Shader.PropertyToID("_CarLit"),
         BlobSunId = Shader.PropertyToID("_BlobSun"), SoftTexId = Shader.PropertyToID("_SoftTex"),
         SoftRectId = Shader.PropertyToID("_SoftRect"), SoftPId = Shader.PropertyToID("_SoftP"), SoftKId = Shader.PropertyToID("_SoftK"),
-        WSunId = Shader.PropertyToID("_SoftWSun"), WMapId = Shader.PropertyToID("_SoftWMap"), WPId = Shader.PropertyToID("_SoftWP");
+        WSunId = Shader.PropertyToID("_SoftWSun"), WMapId = Shader.PropertyToID("_SoftWMap"), WPId = Shader.PropertyToID("_SoftWP"),
+        TrkId = Shader.PropertyToID("_SoftTrk"), TrkBId = Shader.PropertyToID("_SoftTrkB");
 
     // ---- shared
     static Material writer; static bool writerTried; static Mesh mesh; static Bounds meshB;
@@ -44,6 +51,7 @@ public sealed class CarSunShadow : MonoBehaviour
     float blobS = -1f, blobOn = -1f, scale = 1f;
     RenderTexture rt;
     Vector3 sunNow, sunDrawn; float planeNow, planeDrawn = -1e6f;
+    Track trkFor; int trkI = -1, trkSet = -2; // the track point the quad's mask frame was set from
 
     // CarModel.AddSunShadow, after the contact quad is placed (the copy's units -> the car's)
     public static bool Add(GameObject root, Mesh shadowCopy, Bounds copyBounds, float copyToCar, Vector4 area)
@@ -103,10 +111,11 @@ public sealed class CarSunShadow : MonoBehaviour
         float gy = WorldBuilder.Height != null ? WorldBuilder.H(cp.x, cp.z) : cp.y;
         float lift = Mathf.Max(0f, cp.y - gy);
         if (body != null) lift += Mathf.Max(0f, Vector3.Dot(body.position - cp, n));
-        float a = sun * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.06f, 0.4f, lift)));
-        // the car in baked shade (bridges, stands, trees): the player's car has its own (_CarLit, smoothed by
-        // GameManager); a rival samples the bake itself, every 4th frame, smoothed
-        if (!isRival) lit = Shader.GetGlobalFloat(CarLitId);
+        float a = sun * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.1f, 0.45f, lift))); // (kerbs lift <= 5 cm: never fades there)
+        // shade (bridges, stands, trees): per pixel from the road's mask when there is one (MaskFrame); else the car's
+        // middle: the player's car has its own (_CarLit, smoothed by GameManager), a rival samples the bake every 4th frame
+        if (MaskFrame(cp)) lit = 1f;
+        else if (!isRival) lit = Shader.GetGlobalFloat(CarLitId);
         else if (!litSet || (Time.frameCount + phase) % 4 == 0)
         {
             float l = LightBake.Sun(cp.x, cp.z, cp.y + 0.6f);
@@ -116,8 +125,8 @@ public sealed class CarSunShadow : MonoBehaviour
         float on = Mathf.Clamp01(lit);
         a *= on;
         Blob(drawn ? a : 0f, sun * on);
-        if (a < 0.01f) return;
-        // the sun and the ground in the car's frame; redraw when the shadow would be off by more than ~8 mm here
+        // the sun and the ground in the car's frame; redraw when the shadow would be off by more than ~8 mm here (kept up
+        // to date while faded too, so it is right the moment it shows again)
         sunNow = car.InverseTransformDirection(s);
         planeNow = car.InverseTransformPoint(new Vector3(cp.x, Mathf.Min(cp.y, gy), cp.z)).y;
         float pr;
@@ -131,6 +140,45 @@ public sealed class CarSunShadow : MonoBehaviour
         }
         if (pr >= 1f) Want(pr);
     }
+    // the road mask's frame at the car: the nearest track point (walked from last frame's), its distance along the lap
+    // and its tangent / left normal, written to the quad only when the point changes; false: no mask (no bake)
+    bool MaskFrame(Vector3 cp)
+    {
+        var t = RoadShadow.MaskTrack;
+        if (t == null || RoadShadow.Mask == null)
+        {
+            if (trkSet != -1 && blob != null) { blob.GetPropertyBlock(bpb); bpb.SetVector(TrkId, Vector4.zero); blob.SetPropertyBlock(bpb); trkSet = -1; }
+            return false;
+        }
+        int N = t.N;
+        if (t != trkFor || trkI < 0 || trkI >= N || D2(t, trkI, cp) > 900f) // (a new track, or the car is far from its last point: look it up again)
+        {
+            trkFor = t; trkSet = -2; float best = float.MaxValue; trkI = 0;
+            for (int k = 0; k < N; k++) { float dx = (float)t.pts[k].x - cp.x, dz = (float)t.pts[k].y - cp.z, d = dx * dx + dz * dz; if (d < best) { best = d; trkI = k; } }
+        }
+        else
+        {
+            float dc = D2(t, trkI, cp);
+            for (int it = 0; it < 64; it++)
+            {
+                float df = D2(t, trkI + 1, cp), db = D2(t, trkI - 1, cp);
+                if (df < dc) { trkI = (trkI + 1) % N; dc = df; } else if (db < dc) { trkI = (trkI - 1 + N) % N; dc = db; } else break;
+            }
+        }
+        if (trkI != trkSet && blob != null)
+        {
+            var p = t.pts[trkI];
+            blob.GetPropertyBlock(bpb);
+            bpb.SetVector(TrkId, new Vector4((float)p.x, (float)p.y, (float)(trkI * t.ds), 1f));
+            bpb.SetVector(TrkBId, new Vector4((float)p.tx, (float)p.ty, (float)p.nx, (float)p.ny));
+            blob.SetPropertyBlock(bpb);
+            trkSet = trkI;
+        }
+        return true;
+    }
+
+    static float D2(Track t, int k, Vector3 cp) { var p = t.pts[(k % t.N + t.N) % t.N]; float dx = (float)p.x - cp.x, dz = (float)p.y - cp.z; return dx * dx + dz * dz; }
+
     // how far a point 1 unit up lands from its foot (the sun's ray, car frame)
     static Vector2 Off(Vector3 l) { float y = Mathf.Max(l.y, 0.1f); return new Vector2(l.x / y, l.z / y); }
 
