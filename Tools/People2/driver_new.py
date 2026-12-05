@@ -31,10 +31,16 @@ ANNY_GLB = 'Art/People3/driver_anny/driver_anny.glb'
 DECAL_OBJ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../Art/People3/driver_anny/suit_fit_points.npy')
 HEAD, SPINE3 = 5, 3
 AO_BAKE, AO_DIST, AO_STRENGTH = False, 0.16, 0.85   # baked ambient occlusion (bake_ao): off (Adi: it read as a dirty suit in game), ray reach (m), strength
+HERO_AO, HERO_AO_DIST = True, 0.16   # per-vertex occlusion of the hero LOD in its bind pose for People2Hero (hero_ao; pack v3)
 CREW_ALBEDO = 'Art/People3/driver_anny/crew_albedo.png'   # the pit crew's overalls (people3.build_crew, Resources/People2/people4)
 CREW_SKIP = ('name', 'num', 'flagname')   # the driver's own stickers the crew do not wear
 APOSE = True   # bind the driver in the fitted suit's own pose (arms ~48 deg down), not the game's T-pose (apose)
 COLLAR_TRIM = False   # the collar's dark piping welt and the contact shadow below it: off (Adi: "something black on the neck")
+NECK_CLEAN = True     # the cloth round the collar's foot: smooth normals, kept inside it below its foot (neck_normals; Adi: "the edges near the neck are not clear")
+GLOVE_FIX = True   # anny/gloves.py: fingertip tops red (no nails), seam / grip detail normals
+DECAL_HI = 2   # the hero's logos also drawn this many times finer for their own texture (people2_dec.png; 0 = only the atlas page)
+DECAL_TEX = 1024   # ... which is then filtered down to this size: the page's own (2048^2 was 4x the memory for a first mip no
+                   # view uses: the menu reads mips 3-4, a close-up 1-2; drawn at 2x, the logos' edges are anti-aliased from it)
 NECK_Y = 1.55            # Body_Suited faces below this keep (neck); above is the face / skull inside the helmet
 HELMET_LODS = [None, 900, 400, 150]
 HELMET_SCALE = 1.08
@@ -401,6 +407,10 @@ def build(repo, A, Q, rect, crew=False):
     # (ANNY + bare: the boots get the lower right 1024^2 (laces, stripes, the number: gear_paint.py), the hair moves up)
     big = ANNY
     A.place('gloves', gloves[0].img, (x + 1024, y, 512, 512))
+    if ANNY and GLOVE_FIX:   # (no black "nails" on the fingertips; seams, topstitch and palm grip in the detail normals)
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'anny'))
+        import gloves as gl
+        gl.fix(A, gloves[0])
     A.place('boots', boots[0].img, (x + 1024, y + 1024, 1024, 1024) if big else (x + 1536, y, 512, 512))
     A.place('shell', shell.img, (x, y + 1024, 1024, 1024) if ANNY and not bare else (x + 1024, y + 512, 512, 512))
     so = (x + 1792, y) if big else (x + 1536, y + 512)
@@ -425,13 +435,16 @@ def build(repo, A, Q, rect, crew=False):
         for key in ('suit', 'gloves', 'boots'):
             tx, ty, tw, th, *_ = A.tiles[key]
             A.tint[ty:ty + th, tx:tx + tw], A.acc[ty:ty + th, tx:tx + tw] = team_masks(A.rgb[ty:ty + th, tx:tx + tw])
+            band = getattr(A, 'glove_band', None) if key == 'gloves' else None
+            if band is not None:   # (the glove's black at its edge with the red: a tinted near-black, anny/gloves.py)
+                A.tint[ty:ty + th, tx:tx + tw][band] = 1.0; A.acc[ty:ty + th, tx:tx + tw][band] = 0.0
     # ---- sponsor logos / text as sharp decal patches on the suit (LOD 0): Tools/People2/anny/decals.py
     dec = {}
     if ANNY and os.path.exists(DECAL_OBJ):
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'anny'))
         import decals
         dec = decals.build(A, [lod('Suit', k) for k in range(4)], suit, DECAL_OBJ, (x, y, 1024, 1024), lods=(1,) if crew else (0,),
-                           skip=CREW_SKIP if crew else ())   # (the crew: sponsors on their top LOD, no driver name / number)
+                           skip=CREW_SKIP if crew else (), hi=0 if crew else DECAL_HI)   # (the crew: sponsors on their top LOD, no driver name / number)
     # ---- seams / quilting: cavity from the normal map + the ORM occlusion, multiplied into the colour (no shader cost)
     for key, nm in (('suit', 'Suit'), ('gloves', 'Gloves'), ('boots', 'Boots')):
         if not ANNY: bake_relief(A, key, M, byname[f'{nm}_LOD0'])
@@ -511,8 +524,10 @@ def build(repo, A, Q, rect, crew=False):
     if ANNY and AO_BAKE: bake_ao(A, lods[0])
     if not bare:
         if APOSE: apose(src, [lods])
+        if ANNY and HERO_AO and not crew: hero_ao(lods[0])
         if os.environ.get('F2_DUMP') and not crew:
-            np.savez(os.environ['F2_DUMP'], **{f'helm_{k}': lods[0][k] for k in ('P', 'N', 'UV', 'I', 'KW', 'R', 'A')})
+            np.savez(os.environ['F2_DUMP'], **{f'helm_{k}': lods[0][k] for k in ('P', 'N', 'UV', 'I', 'KW', 'R', 'A', 'AO') if k in lods[0]},
+                     J=np.array([src.P[src.idx[n]] for n in MIX]), PAR=np.array(Q.parent[:len(MIX)]))   # (the bind's joints: pose_dump.py)
         if os.environ.get('F2_DUMP_REST') and APOSE and not crew:   # (the hero LOD skinned to the T-pose rest with the game's weights: a far pose from the bind, to look at the logos bending)
             m = dict(lods[0]); bi, bw = B.quant_weights(m['KW'])
             Mx = np.einsum('vk,vkab->vab', bw / 255.0, src.T_rest[bi.astype(int)])
@@ -563,6 +578,37 @@ def bake_ao(A, m):
     print('  ao baked into the atlas: mean %.3f, texels %d' % (ao.mean(), int(cov.sum())))
 
 
+def hero_ao(m):
+    """(Adi: "why are we having it like the game when we can have it like the preview": the path-traced preview has soft
+    shadow from the light all round, under the helmet, the arms, in the folds; the game's ambient is one flat sky)
+    ambient occlusion of the hero LOD in its bind pose (anny/ao_bake.py, Blender ray casts against the figure without
+    its helmet: collar, arms, folds), smoothed over 2 cm (no seams, no ray noise, no blotches), none on the collar, the
+    balaclava and the helmet, fading in over the 5 cm below the collar (Adi: "some dirty black thing near the collar"),
+    per vertex in the pack (v3, vertex colour b: 0 open .. 255 shut). Not in the colour: People2Hero takes it off the sky light (and a part of the
+    key light), so a lit fold keeps its colour (the atlas bake read as a dirty suit); every other shader ignores it."""
+    import subprocess, tempfile
+    from scipy.spatial import cKDTree
+    tmp = tempfile.mkdtemp()
+    R = np.asarray(m['R']).astype(int); helm = np.isin(R, (B.RHelmet, B.RHelmetTop, B.RVisor))
+    # (Adi: "some dirty black thing near the collar"): the helmet casts nothing here (its soft shadow on the suit is the
+    # shader's capsule, PeopleCapsules.cs), so the white collar and the shoulders under it stay clean
+    np.savez(f'{tmp}/in.npz', P=m['P'], N=m['N'], I=m['I'][~np.all(helm[m['I']], axis=1)])
+    r = subprocess.run(['blender', '-b', '-P', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'anny', 'ao_bake.py'), '--',
+                        f'{tmp}/in.npz', f'{tmp}/ao.npy', '96', str(HERO_AO_DIST)], capture_output=True, text=True)
+    if not os.path.exists(f'{tmp}/ao.npy'): print('  hero ao failed:', r.stdout[-400:], r.stderr[-400:]); return
+    occ = 1.0 - np.load(f'{tmp}/ao.npy').astype(np.float64)
+    nb = cKDTree(m['P']).query_ball_point(m['P'], 0.02)   # (2 cm: soft, no blotches on the white)
+    occ = np.array([occ[j].mean() for j in nb])
+    # none on the collar, the balaclava and the helmet itself, fading in over the 5 cm below the collar (a clean neck line)
+    hi = m['P'][:, 1] > 1.40; uvr = np.round(m['UV'], 5)
+    u_, c_ = np.unique(uvr[hi & (R == B.RSuit)], axis=0, return_counts=True)
+    col = hi & (R == B.RSuit) & np.all(uvr == u_[np.argmax(c_)], axis=1)
+    dcol = cKDTree(m['P'][col]).query(m['P'])[0] if col.sum() else np.full(len(R), 1.0)
+    occ *= smooth(dcol, 0.01, 0.05) * ~(col | helm | (R == B.RNeck))
+    m['AO'] = np.clip(np.round(occ * 255), 0, 255).astype(np.uint8)
+    print('  hero ao: mean occlusion %.3f, 90%% %.3f' % (occ.mean(), np.percentile(occ, 90)))
+
+
 def apose(src, rows):
     """the finished meshes back into the fitted suit's own pose (Anny's A-pose: the arms ~48 deg down). They were re-posed
     up to the game's T-pose by a linear blend (skin_repose) and every clip then turns the arms down again by a second
@@ -584,6 +630,103 @@ def apose(src, rows):
     src.apose = True; src.T_rest = T
 
 
+def collar_hem(p, cm, cx, cz):
+    """(Adi: "the edges near the neck are not clear"): the collar band's lowest rings (anny/collar.py: the foot tucked
+    in, a rolled hem above it) crossed over each other round the sides (a ring lower than the one under it), so its
+    lower edge showed as a ragged white lip over the cloth. The foot loop and the four rings above it are laid out
+    again from the foot's height and the hem's radius, both smoothed round the neck (a Gaussian of 8 deg): the
+    foot 4 mm in, then 1.5, 5 and 9 mm up at the hem's radius, the fifth ring kept at least 13 mm up. LOD 0 only."""
+    F = p.I[np.all(cm[p.I], axis=1)]
+    E = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
+    ue, ce = np.unique(E, axis=0, return_counts=True)
+    be = ue[ce == 1]; lab = {int(v): int(v) for v in np.unique(be)}
+    def root(v):
+        while lab[v] != v: lab[v] = lab[lab[v]]; v = lab[v]
+        return v
+    for a_, b_ in be: lab[root(int(a_))] = root(int(b_))
+    bv = np.unique(be); rt_ = np.array([root(int(v)) for v in bv])
+    foot = bv[rt_ == min(set(rt_), key=lambda r_: p.P[bv[rt_ == r_], 1].mean())]
+    ring = np.full(len(p.P), 99); ring[foot] = 0
+    for k_ in range(4):
+        nx = ring[ue[:, 0]] == k_; ring[ue[nx, 1]] = np.minimum(ring[ue[nx, 1]], k_ + 1)
+        nx = ring[ue[:, 1]] == k_; ring[ue[nx, 0]] = np.minimum(ring[ue[nx, 0]], k_ + 1)
+    a = np.arctan2(p.P[:, 0] - cx, p.P[:, 2] - cz); r = np.hypot(p.P[:, 0] - cx, p.P[:, 2] - cz)
+    def round_mean(sel, val):   # (val over the verts sel, as a smooth function of the angle, at every vertex)
+        d = (a[:, None] - a[sel][None, :] + np.pi) % (2 * np.pi) - np.pi
+        g = np.exp(-0.5 * (d / np.radians(8)) ** 2)
+        return (g @ val) / np.maximum(g.sum(1), 1e-9)
+    yf = round_mean(ring == 0, p.P[ring == 0, 1])
+    ro = round_mean((ring >= 1) & (ring <= 3), r[(ring >= 1) & (ring <= 3)])
+    P = p.P.copy()
+    for k_, dy, dr in ((0, 0.0, -0.004), (1, 0.0015, 0.0), (2, 0.005, 0.0), (3, 0.009, 0.0)):
+        s_ = ring == k_
+        P[s_, 1] = yf[s_] + dy; sc = (ro[s_] + dr) / np.maximum(r[s_], 1e-9)
+        P[s_, 0] = cx + (P[s_, 0] - cx) * sc; P[s_, 2] = cz + (P[s_, 2] - cz) * sc
+    s_ = ring == 4; P[s_, 1] = np.maximum(P[s_, 1], yf[s_] + 0.013)
+    # (the band's normals again from its new shape, the side kept as the old ones face)
+    n = np.zeros_like(P); fn = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
+    for c_ in range(3): np.add.at(n, F[:, c_], fn)
+    n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
+    if np.sum(n[cm] * p.N[cm]) < 0: n = -n
+    hem = cm & (ring <= 5)
+    p.N = p.N.copy(); p.N[hem] = n[hem]; p.P = P
+    print(f'  collar hem: foot loop {len(foot)} verts, rings 0-4 laid out again ({int((ring <= 4).sum())} verts)')
+
+
+def neck_band(p, cm, binof, rad, ybot):
+    """the cloth round the collar's foot: 1 under the collar and at its foot, fading out over the 4 cm below and 12-17 cm
+    out from the neck (the shoulder tops)"""
+    dy = ybot[binof(p.P)] - p.P[:, 1]
+    return np.where(~cm & (dy > -0.03), (1 - smooth(dy, 0.015, 0.04)) * (1 - smooth(rad(p.P), 0.12, 0.17)), 0.0)
+
+
+def neck_adj(p, cm):
+    """the position-welded cloth round the neck: welded positions, faces, collar mask, cloth-only adjacency, degree"""
+    import scipy.sparse as sp
+    from scipy.spatial import cKDTree
+    rep = np.array([min(j) for j in cKDTree(p.P).query_ball_point(p.P, 1e-4)])   # (copies within 0.1 mm: one vertex)
+    first, inv = np.unique(rep, return_inverse=True); inv = inv.reshape(-1); I = inv[p.I]; nw = len(first)
+    cw = np.zeros(nw, bool); cw[inv[np.where(cm)[0]]] = True
+    E = np.concatenate([I[:, [0, 1]], I[:, [1, 2]], I[:, [2, 0]]]); E = np.concatenate([E, E[:, ::-1]])
+    E = E[~cw[E[:, 0]] & ~cw[E[:, 1]]]
+    Adj = sp.coo_matrix((np.ones(len(E)), (E[:, 0], E[:, 1])), shape=(nw, nw)).tocsr(); Adj.data[:] = 1.0
+    deg = np.maximum(np.asarray(Adj.sum(1)).ravel(), 1)[:, None]
+    return first, inv, I, cw, Adj, deg
+
+
+def shoulder_ease(p, cm, binof, rad, ybot, tab, h0, nh):
+    """(Adi: the collar's edge "not clear", a white spike on the shoulder in game): at the sides the shoulder tops run
+    in flat against the collar, rising over its foot here and dipping under it there, so the line between them was the
+    ragged cut of the cloth's folds through the collar's wall. The up-facing cloth there (normal up > 0.3) from 1 cm
+    inside to 1.5 cm outside the hem's radius is levelled to 2 mm above the foot (fully up to 3 mm out, back to its
+    own height 1.5 cm out; down by at most 12 mm, up by at most 6): it meets the collar's wall along one even line."""
+    hb = np.clip(np.round(ybot / 0.002).astype(int) - h0, 0, nh - 3)
+    NB = len(ybot); rfoot = np.max(np.stack([tab[np.arange(NB), hb + i] for i in range(3)]), axis=0)
+    b = binof(p.P); r = rad(p.P); y = p.P[:, 1]
+    yt = ybot[b] + 0.002
+    w = (~cm) * smooth(p.N[:, 1], 0.3, 0.5) * (r > rfoot[b] - 0.01) * (1 - smooth(r - rfoot[b], 0.003, 0.015)) * (np.abs(y - yt) < 0.025)
+    dy = w * np.clip(yt - y, -0.012, 0.006)
+    p.P = p.P.copy(); p.P[:, 1] += dy
+    print(f'  shoulder tops levelled at the collar foot: {int((np.abs(dy) > 1e-4).sum())} verts, down {-dy.min() * 1000:.1f} mm, up {dy.max() * 1000:.1f} mm')
+
+
+def neck_normals(p, cm, w):
+    """the cloth's normals round the collar from its new surface, smoothed (the cloth meets the collar's foot in a fan
+    of long thin triangles, each tip with its own normal: they shaded as dark wedges fanning out under the collar;
+    12 Laplacian passes), blended in by the band weight w; the old normals elsewhere"""
+    first, inv, I, cw, Adj, deg = neck_adj(p, cm)
+    W = p.P[first]; nw = len(W)
+    No = np.zeros((nw, 3)); np.add.at(No, inv, p.N); No /= np.linalg.norm(No, axis=1, keepdims=True) + 1e-12
+    Nw = B.vnormals(W, I)
+    Nw *= np.where(np.sum(Nw * No, axis=1) < 0, -1.0, 1.0)[:, None]
+    ww = np.zeros(nw); np.maximum.at(ww, inv, w); ww[cw] = 0.0
+    for _ in range(12):
+        Nw += 0.6 * ww[:, None] * (Adj @ Nw / deg - Nw); Nw /= np.linalg.norm(Nw, axis=1, keepdims=True) + 1e-12
+    m = No * (1 - ww[:, None]) + Nw * ww[:, None]
+    m /= np.linalg.norm(m, axis=1, keepdims=True) + 1e-12
+    p.N = np.where(ww[inv][:, None] > 0, m[inv], p.N)
+
+
 def collar_fit(suit):
     """(Adi: the collar's red / white line "not clear", "the white neck band should feel like an extra piece"): the
     stand-up collar (anny/collar.py: its own band of faces in the Suit mesh, all on the white swatch texel) gets the
@@ -603,19 +746,38 @@ def collar_fit(suit):
         def ang(Q): return np.arctan2(Q[:, 0] - cx, Q[:, 2] - cz)
         def binof(Q): return ((ang(Q) + np.pi) / bw).astype(int) % NB
         def rad(Q): return np.hypot(Q[:, 0] - cx, Q[:, 2] - cz)
-        bc, rc = binof(C), rad(C)
-        ybot = np.full(NB, np.inf); ytop = np.full(NB, -np.inf)
-        hsl = np.round(C[:, 1] / 0.002).astype(int); h0 = hsl.min() - 2; nh = hsl.max() - h0 + 3
-        tab = np.zeros((NB, nh))   # the collar's outer radius per angle bin and 2 mm of height
-        for db in (-1, 0, 1):
-            np.minimum.at(ybot, (bc + db) % NB, C[:, 1]); np.maximum.at(ytop, (bc + db) % NB, C[:, 1])
-            for dh in (-1, 0, 1): np.maximum.at(tab, ((bc + db) % NB, hsl - h0 + dh), rc)
+        def measure():
+            C = p.P[cm]; bc, rc = binof(C), rad(C)
+            ybot = np.full(NB, np.inf); ytop = np.full(NB, -np.inf)
+            hsl = np.round(C[:, 1] / 0.002).astype(int); h0 = hsl.min() - 2; nh = hsl.max() - h0 + 3
+            tab = np.zeros((NB, nh))   # the collar's outer radius per angle bin and 2 mm of height
+            for db in (-1, 0, 1):
+                np.minimum.at(ybot, (bc + db) % NB, C[:, 1]); np.maximum.at(ytop, (bc + db) % NB, C[:, 1])
+                for dh in (-1, 0, 1): np.maximum.at(tab, ((bc + db) % NB, hsl - h0 + dh), rc)
+            return ybot, ytop, h0, nh, tab
+        ybot, ytop, h0, nh, tab = measure()
+        ws = neck_band(p, cm, binof, rad, ybot) if NECK_CLEAN else np.zeros(len(p.P))
+        if NECK_CLEAN and k == 0:   # (LOD 0: the collar's hem laid out cleanly, the shoulder tops eased down under its foot)
+            collar_hem(p, cm, cx, cz)
+            ybot, ytop, h0, nh, tab = measure()
+            shoulder_ease(p, cm, binof, rad, ybot, tab, h0, nh)
         S = np.where(~cm)[0]; Q = p.P[S]; b = binof(Q); r = rad(Q); hq = np.round(Q[:, 1] / 0.002).astype(int) - h0
         ok = (r < 0.2) & (Q[:, 1] > ybot[b] - 0.001) & (Q[:, 1] < ytop[b] + 0.004) & (hq >= 0) & (hq < nh)
         rt = np.where(ok, tab[b, np.clip(hq, 0, nh - 1)] - 0.007, np.inf)
         sc = np.where(ok & (rt > 0) & (r > rt), rt / np.maximum(r, 1e-9), 1.0)
+        wc = np.zeros(len(p.P))
+        if NECK_CLEAN:   # (below the foot: the cloth 3 mm inside the collar's surface there, opening out over ~1.5 cm,
+            # where it hangs close under the foot (front, back); the shoulder tops standing out at the sides keep their place)
+            hb = np.clip(np.round(ybot / 0.002).astype(int) - h0, 0, nh - 3)
+            rfoot = np.max(np.stack([tab[np.arange(NB), hb + i] for i in range(3)]), axis=0)
+            dy = ybot[b] - Q[:, 1]
+            rl = rfoot[b] - 0.003 + np.maximum(dy, 0.0) * 0.6
+            w = (1 - smooth(r - rfoot[b], 0.008, 0.02)) * (1 - smooth(dy, 0.008, 0.018)) * (dy >= 0.001) * (r < 0.2)
+            rn = r - w * np.maximum(r - rl, 0.0)
+            sc = np.where(w > 0, rn / np.maximum(r, 1e-9), sc); wc[S] = w * (r > rl)
         p.P = p.P.copy(); p.P[S, 0] = cx + (Q[:, 0] - cx) * sc; p.P[S, 2] = cz + (Q[:, 2] - cz) * sc
-        print(f'  collar LOD{k}: {int(cm.sum())} verts, cloth pushed under it at {int((sc < 1).sum())}')
+        if NECK_CLEAN: neck_normals(p, cm, np.maximum(ws, wc))
+        print(f'  collar LOD{k}: {int(cm.sum())} verts, cloth pushed under it at {int((sc < 1).sum())}, normals smoothed {int((ws > 0.05).sum())}, kept inside below its foot {int((wc > 0.05).sum())}')
         if k: continue
         # the collar's lower edge: its open boundary loop low down (the folded-under foot)
         F = p.I[np.all(cm[p.I], axis=1)]

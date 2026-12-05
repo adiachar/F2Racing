@@ -28,14 +28,14 @@ class DriverMesh:
                         P = np.frombuffer(d, '<f4', nv * 3, o[0]).reshape(nv, 3).astype(float); o[0] += nv * 12
                         o[0] += nv * 3
                         UV = np.frombuffer(d, '<u2', nv * 2, o[0]).reshape(nv, 2) / 65535.0; o[0] += nv * 4
-                        o[0] += nv + (nv if ver >= 2 else 0)
+                        o[0] += nv + (nv if ver >= 2 else 0) + (nv if ver >= 3 else 0)
                         BI = np.frombuffer(d, 'u1', nv * 4, o[0]).reshape(nv, 4).astype(int); o[0] += nv * 4
                         BW = np.frombuffer(d, 'u1', nv * 4, o[0]).reshape(nv, 4) / 255.0; o[0] += nv * 4
                         I = np.frombuffer(d, '<u2', nt * 3, o[0]).reshape(nt, 3).astype(int); o[0] += nt * 6
                         o[0] += nh * 6
                         self.P, self.UV, self.BI, self.BW, self.I, self.bind = P, UV, BI, BW, I, bind
                     else:
-                        o[0] += nv * 12 + nv * 3 + nv * 4 + nv + (nv if ver >= 2 else 0) + nv * 8 + nt * 6 + nh * 6
+                        o[0] += nv * 12 + nv * 3 + nv * 4 + nv + (nv if ver >= 2 else 0) + (nv if ver >= 3 else 0) + nv * 8 + nt * 6 + nh * 6
         self.img = Image.open(os.path.join(ROOT, 'Assets', 'Resources', 'People2', 'people2_atlas.png')).convert('RGB')
         self.uvf = np.stack([self.UV[:, 0], 1 - self.UV[:, 1]], 1)
 

@@ -68,7 +68,7 @@ class GameSkel:
             for vi in range(nv_):
                 for l in range(nl):
                     nv, nt = rd('ii'); nh = rd('i')[0] if ver >= 2 else 0
-                    o[0] += nv * 12 + nv * 3 + nv * 4 + nv + (nv if ver >= 2 else 0) + nv * 8 + nt * 6 + nh * 6
+                    o[0] += nv * 12 + nv * 3 + nv * 4 + nv + (nv if ver >= 2 else 0) + (nv if ver >= 3 else 0) + nv * 8 + nt * 6 + nh * 6
             if name == body: self.t, self.q, self.pscale, self.height = t, q, ps, h
         self.W = fk(self.parent, self.t, self.q)
         self.Rq = self.W[:, :3, :3]; self.Pq = self.W[:, :3, 3]

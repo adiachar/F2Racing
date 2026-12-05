@@ -79,7 +79,7 @@ def main(thumb_deg=26.0, close=0.86, psi_deg=0.0):
         for vi in range(nv_):
             for l_ in range(nl_):
                 nv, nt = rd('ii'); nh = rd('i')[0] if ver >= 2 else 0
-                po = o[0]; no = po + nv * 12; uo = no + nv * 3; ro = uo + nv * 4; bo = ro + nv + (nv if ver >= 2 else 0); wo = bo + nv * 4
+                po = o[0]; no = po + nv * 12; uo = no + nv * 3; ro = uo + nv * 4; bo = ro + nv + (nv if ver >= 2 else 0) + (nv if ver >= 3 else 0); wo = bo + nv * 4
                 if name == 'Driver':
                     P = np.frombuffer(d, '<f4', nv * 3, po).reshape(nv, 3).astype(float); Nn = np.frombuffer(d, 'i1', nv * 3, no).reshape(nv, 3) / 127.0
                     BI = np.frombuffer(d, 'u1', nv * 4, bo).reshape(nv, 4).astype(int); BW = np.frombuffer(d, 'u1', nv * 4, wo).reshape(nv, 4)
@@ -95,7 +95,7 @@ def main(thumb_deg=26.0, close=0.86, psi_deg=0.0):
                         nrm = N2[touch]; nrm = nrm / (np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12)
                         Nb = np.frombuffer(d, 'i1', nv * 3, no).reshape(nv, 3).copy(); Nb[touch] = np.clip(np.round(nrm * 127), -127, 127).astype(np.int8)
                         d[no:no + nv * 3] = Nb.tobytes()
-                o[0] += nv * 12 + nv * 3 + nv * 4 + nv + (nv if ver >= 2 else 0) + nv * 8 + nt * 6 + nh * 6
+                o[0] += nv * 12 + nv * 3 + nv * 4 + nv + (nv if ver >= 2 else 0) + (nv if ver >= 3 else 0) + nv * 8 + nt * 6 + nh * 6
     if done: open(PACK, 'wb').write(d)
     print('closed %d hand meshes (thumb in %.0f deg, fingers x%.2f apart; %d already done)%s' % (done, thumb_deg, close, skipped, '' if done else ': pack unchanged'))
 
