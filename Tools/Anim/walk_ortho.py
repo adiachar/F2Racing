@@ -16,19 +16,21 @@ CY = 0.93              # the picture's centre height
 
 
 def tile(D, W, view, dz, size, ticks, hip=0.1157, label=None):
-    w, h = size
-    if view == 'side': eye = np.array([5.0, CY, dz]); at = np.array([0, CY, dz])
-    elif view == 'front': eye = np.array([0.0, CY, dz + 5.0]); at = np.array([0, CY, dz])
-    else: eye = np.array([0.0, CY, dz - 5.0]); at = np.array([0, CY, dz])
+    w, h = size; HALF_, CY_ = HALF, CY
+    if view.startswith('hands'): HALF_, CY_ = 0.40, 0.98; view = view.split('_')[1]       # the arms and hands close up (front / side)
+    if view == 'side': eye = np.array([5.0, CY_, dz]); at = np.array([0, CY_, dz])
+    elif view == 'front': eye = np.array([0.0, CY_, dz + 5.0]); at = np.array([0, CY_, dz])
+    else: eye = np.array([0.0, CY_, dz - 5.0]); at = np.array([0, CY_, dz])
     cam = raster.look(eye, at); _, r, u, f = cam
     tl = [dict(P=D.skin(W), I=D.I, uv=D.uvf, img=D.img)]
-    img = raster.render(tl, cam, size=size, ortho=HALF, light=(0.35, 0.8, 0.55) if view == 'front' else (0.4, 0.8, -0.5))
+    img = raster.render(tl, cam, size=size, ortho=HALF_, light=(0.35, 0.8, 0.55) if view == 'front' else (0.4, 0.8, -0.5))
     im = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)); dr = ImageDraw.Draw(im)
-    sc = h / 2 / HALF
+    sc = h / 2 / HALF_
     def scr(P):
         rel = np.asarray(P, float) - eye; return w / 2 + (rel @ r) * sc, h / 2 - (rel @ u) * sc
     # ground line, 10 cm height ticks on the left edge
-    gy = scr([0, 0, dz])[1]; dr.line([(0, gy), (w, gy)], fill=(70, 70, 70), width=1)
+    gy = scr([0, 0, dz])[1]
+    if gy < h: dr.line([(0, gy), (w, gy)], fill=(70, 70, 70), width=1)
     for hh in np.arange(0.1, 2.0, 0.1):
         y = scr([0, hh, dz])[1]
         if 0 <= y < h: dr.line([(0, y), (6 if round(hh * 10) % 5 else 12, y)], fill=(150, 150, 150))
@@ -68,5 +70,7 @@ if __name__ == '__main__':
     if src.endswith('.npz'):
         d = np.load(src); clip = dict(q=d['q'], p=d['p'], fps=float(d['fps']), T=float(d['T']), stride=float(d['stride']))
     else: clip = WP.read_pack()['DWalk']
-    fr = [int(a) for a in sys.argv[3].split(',')] if len(sys.argv) > 3 else None
-    render(out, clip, frames=fr)
+    fr = [int(a) for a in sys.argv[3].split(',')] if len(sys.argv) > 3 and sys.argv[3] != 'all' else None
+    vw = tuple(sys.argv[4].split(',')) if len(sys.argv) > 4 else ('front', 'side', 'back')
+    sz = (360, 400) if vw[0].startswith('hands') else (300, 560)
+    render(out, clip, views=vw, size=sz, frames=fr)

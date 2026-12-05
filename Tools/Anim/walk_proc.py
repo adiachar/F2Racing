@@ -195,8 +195,8 @@ def loose_hand(theta, T2, f0=1.5, zeta=0.30, bias=6.0, gain=1.0):
     return bias + gain * np.fft.irfft(th * H, N)
 
 
-def arms(G, clip, swing=(-13.0, 16.0), elbow=(14.0, 31.0), abduct=(6.0, 8.0), amp=(1.0, 0.9), lag=(0.04, 0.07), elb_lag=0.07,
-         hand_f=1.5, hand_zeta=0.30, hand_gain=1.0, bias=(6.0, 8.0), verbose=True):
+def arms(G, clip, swing=(-13.0, 15.0), elbow=(12.0, 27.0), abduct=(12.0, 13.0), amp=(1.0, 0.9), lag=(0.04, 0.07), elb_lag=0.07,
+         hand_f=1.5, hand_zeta=0.40, hand_gain=0.45, bias=(-1.0, -1.0), radial=12.0, verbose=True):
     """a loose arm swing: each arm swings opposite its own leg (the swing as a sum of the stride rate and a little of twice it,
     the dominant right arm bigger; amplitude drifts slowly); the elbow flexes more as the arm comes forward and reverses LATER
     than the shoulder; the wrist is a damped hinge driven by the forearm (loose_hand) with a small turn of the forearm about
@@ -226,6 +226,9 @@ def arms(G, clip, swing=(-13.0, 16.0), elbow=(14.0, 31.0), abduct=(6.0, 8.0), am
             Wlo = K.axis_angle(fdir, np.radians(sg * pron[f])) @ Wlo     # forearm turn
             L0h = G.Rq[lo].T @ G.Rq[hd]                                  # the hand straight on the forearm (rest)
             Whand = K.axis_angle(n, np.radians(al[f])) @ Wlo @ L0h        # the wrist: bent about the side axis, by the loose hand
+            # the glove mesh's hand is already curled ~22 deg to the palm side (towards the thigh when the arm hangs): hang the hand
+            # straighter along the arm (turn it about the chest's forward axis so the fingers point down, not inwards at the thigh)
+            Whand = K.axis_angle(C @ np.array([0, 0, 1.0]), np.radians(sg * radial)) @ Whand
             q[f, up] = R.mat_quat(W[cl, :3, :3].T @ Wup); q[f, lo] = R.mat_quat(Wup.T @ Wlo); q[f, hd] = R.mat_quat(Wlo.T @ Whand)
         info.append((sh.min(), sh.max(), e.min(), e.max(), al.min(), al.max()))
         if verbose: print('  arm %s: shoulder %+.0f..%+.0f, elbow %.0f..%.0f, wrist %+.0f..%+.0f deg' % ('LR'[s], *info[-1]))
