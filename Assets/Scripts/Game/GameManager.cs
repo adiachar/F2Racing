@@ -446,7 +446,7 @@ public partial class GameManager : MonoBehaviour
     Rect GasRect => PedalZone(GasDraw, tilt ? 16 : 4, 14);
     Rect BrakeRect => tilt ? PedalZone(BrakeDraw, 14, 16) : PedalZone(BrakeDraw, 16, 4);
     Rect PedalZone(Rect d, float left, float right) => new Rect(d.x - S(left), d.y - S(16), d.width + S(left + right), d.height + S(32));
-    float S(float v) => v * Screen.height / 390f; // layout units match the web version (390 px tall landscape phone)
+    float S(float v) => v * UiKit.K; // layout units match the web version (390 px tall landscape phone)
 
     int gasFinger = -1, brakeFinger = -1;
     CarInput ReadInput(float dt)
@@ -750,6 +750,7 @@ public partial class GameManager : MonoBehaviour
     // ---------------------------------------------------------------- loop
     void Update()
     {
+        UiKit.Refresh();
         if (ui.LoadDue) StartSession();
         Thermal.Tick(); // the phone's thermal state, clocks and refresh rate, read every 2 s (Thermal.cs): Auto frame rate, debug overlay
         DisplayModeTick(); // a 40 fps lock asks for the panel's 120 Hz mode, else 60 / 30 only (GameManagerPerf.cs)
@@ -1499,6 +1500,7 @@ public partial class GameManager : MonoBehaviour
     Texture2D white;
     void OnGUI()
     {
+        UiKit.Refresh();
         var et = Event.current.type; bool hud = !menuOpen && !ui.Showing;
         if (hud && et != EventType.Repaint && et != EventType.MouseDown && et != EventType.MouseUp) return; // the race HUD reacts to nothing else: every steering-thumb move was a full HUD pass
         if (hud && PerfLab.HudOff) return;
