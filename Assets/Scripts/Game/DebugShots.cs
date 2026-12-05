@@ -53,6 +53,7 @@
 //   postmode full | short (default full; short: slow motion 0-3.6, podium 3.6-16.2 / 3.6-10 out of the top 3)
 //   fly / at / fov / three / overview / yaw: cinematic still cameras (ShotCine.cs)
 //   autofill 0 = build the circuit without the generated scenery fill (Resources/MapEdits/Auto, Tools/Scenery) for A/B
+//   treecards 0 = the procedural (painted) tree cards instead of the rendered ones (Resources/Textures/treecards.bytes) for A/B
 //   settle   seconds to wait after each placement (real time)             default 1.0 (first shot + warm)
 //   warm     extra seconds before the first shot (shaders, textures)      default 3
 //   ack      1 = after SHOT_READY wait until the page sets window.__shotAck = i (the harness does this after its
@@ -237,6 +238,7 @@ public class DebugShots : MonoBehaviour
         ModelInstancing.FromQuery(q); // inst=0: model trees merged as before (A/B against the GPU-instanced ones)
         if (Get(q, "photo", "1") == "0") { EnvTex.NoPhotos = true; Sky.NoPhotoSky = true; } // photo=0: procedural textures + sky (A/B)
         if (Get(q, "autofill", "1") == "0") MapEdits.AutoOff = true; // autofill=0: without the generated scenery fill (MapEdits/Auto, A/B)
+        if (Get(q, "treecards", "1") == "0") EnvTex.NoTreeCards = true; // treecards=0: the painted tree cards, not the rendered ones (A/B)
         ShotsCanvas(Mathf.Clamp(GetInt(q, "w", 1280), 64, 8192), Mathf.Clamp(GetInt(q, "h", 720), 64, 8192));
     }
     internal void Fail(string msg) { error = msg; Debug.LogWarning("[Shots] " + msg); }

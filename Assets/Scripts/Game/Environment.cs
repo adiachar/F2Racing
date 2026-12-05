@@ -776,7 +776,7 @@ public static class Environment
         var v = new List<Vector3>(); var nrm = new List<Vector3>(); var uv = new List<Vector2>(); var uv2 = new List<Vector2>();
         var tri = new List<int>(); var col = new List<Color>();
         // real tree models near the track (ModelLib.cs): collected here, nearest first, the rest stay cards
-        bool mdl = e.realModels && ModelLib.Begin(WorldBuilder.Gfx);
+        bool mdl = (e.realModels || WorldBuilder.Gfx >= 4) && ModelLib.Begin(WorldBuilder.Gfx); // (Ultra: every circuit)
         var pend = mdl ? new List<ModelPend>() : null; float wall = (float)(t.width / 2 + (t.def != null ? t.def.barrier : 1.4));
         while (placed < want && tries++ < want * 40)
         {
