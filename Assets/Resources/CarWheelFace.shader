@@ -69,16 +69,16 @@ Shader "F2/CarWheelFace"
                 // Everything is in float: masks and compares never go through half.
                 float dA = abs(frac(a * 1.5915494 + 0.5) - 0.5) * 0.62831853; // angle to the nearest spoke's centre line
                 float arc = dA * r;                                          // distance across the spoke
-                float hw = lerp(0.075, 0.036, smoothstep(0.16, 0.93, r)) + 0.03 * smoothstep(0.84, 0.93, r);
+                float hw = lerp(0.10, 0.052, smoothstep(0.2, 0.9, r)) + 0.035 * smoothstep(0.8, 0.88, r);
                 float spoke = 1.0 - smoothstep(hw - px, hw + px, arc);
-                float hubM = 1.0 - smoothstep(0.17 - px, 0.19 + px, r);
-                float lipM = smoothstep(0.915 - px, 0.93 + px, r);
+                float hubM = 1.0 - smoothstep(0.2 - px, 0.225 + px, r);
+                float lipM = smoothstep(0.885 - px, 0.9 + px, r);
                 // at speed the spokes smear: the share of the ring they cover (10 spokes of width 2 hw) takes their place
                 float spokeAvg = saturate(hw * 3.1831 / max(r, 0.2));
                 float solid = lerp(max(max(spoke, hubM), lipM), max(max(spokeAvg, hubM), lipM), _Blur * 0.92);
-                float disc = smoothstep(0.28, 0.4, r) * (1.0 - smoothstep(0.82, 0.9, r)); // the brake disc seen between the spokes
-                float nutM = 1.0 - smoothstep(0.075 - px, 0.075 + px, r);
-                float nutRing = smoothstep(0.075, 0.09, r) * (1.0 - smoothstep(0.1, 0.115, r));
+                float disc = smoothstep(0.3, 0.42, r) * (1.0 - smoothstep(0.76, 0.86, r)); // the brake disc seen between the spokes
+                float nutM = 1.0 - smoothstep(0.08 - px, 0.08 + px, r);
+                float nutRing = smoothstep(0.08, 0.095, r) * (1.0 - smoothstep(0.11, 0.13, r));
                 // curved-surface normal: uv.x runs along the quad's local z, uv.y along its local y (a shallow dish; the hub a dome)
                 half3 n0 = normalize(i.n);
                 half3 tz = UnityObjectToWorldDir(float3(0, 0, 1)), ty = UnityObjectToWorldDir(float3(0, 1, 0));
@@ -102,14 +102,14 @@ Shader "F2/CarWheelFace"
                 // spokes, hub and rim lip: satin black metal (little diffuse, a faint sky sheen, a soft highlight)
                 half3 spokeC = _Color.rgb * light + env * fr + (half)pow(nh, 60.0) * ndl * 0.25 * sun;
                 // between the spokes: the dark brake disc and drum, shadowed under the lip; a little brake dust lightens it
-                half3 dcol = (_Cover.rgb * (0.55 + 0.9 * (half)disc) + 0.02 * _Dust) * lerp(1.0, 0.45, smoothstep(0.78, 0.92, r));
+                half3 dcol = (_Cover.rgb * (0.55 + 0.9 * (half)disc) + 0.02 * _Dust) * lerp(1.0, 0.45, smoothstep(0.7, 0.88, r));
                 half3 depthC = dcol * (i.amb + ndl * sun * 0.25);
                 half streak = 0.9 + 0.1 * sin(r * 70.0) * sin(r * 23.0 + 1.3);
                 depthC *= lerp(1.0, streak, _Blur);
                 depthC += _Glow.rgb * (half)disc * (0.8 + 0.4 * _Blur);          // the brake glow shows through the spokes
                 half3 col = lerp(depthC, spokeC, (half)solid);
                 // the centre nut: a small plain metal nut in a dark ring (the wheel is serviced through it)
-                half3 nutC = half3(0.2, 0.21, 0.23) * light * 0.6 + env * 0.6 + (half)pow(nh, 120.0) * ndl * 0.6 * sun;
+                half3 nutC = half3(0.07, 0.072, 0.08) * light + env * 0.25 + (half)pow(nh, 120.0) * ndl * 0.3 * sun;
                 col = lerp(col * lerp(1.0, 0.5, (half)nutRing), nutC, (half)nutM);
                 half alpha = (half)edgeA;
                 #if defined(F2_GHOST)

@@ -1181,7 +1181,7 @@ public partial class CarModel : MonoBehaviour
         float rr = 0; for (int i = 0; i < nv; i++) if (pos[i].x * sg > xo - 0.03f) rr = Mathf.Max(rr, new Vector2(pos[i].y, pos[i].z).magnitude);
         if (rr <= 0.05f) return;
         int k = front ? 0 : 1;
-        if (faceMat[k] == null) { faceMat[k] = new Material(sh); faceMat[k].SetColor("_Color", Lin(0.012f, 0.012f, 0.014f)); faceMat[k].SetColor("_Cover", Lin(0.017f, 0.017f, 0.019f)); } // rim, spokes, hub; the brake disc between the spokes (CarWheelFace.shader)
+        if (faceMat[k] == null) { faceMat[k] = new Material(sh); faceMat[k].SetColor("_Color", Lin(0.008f, 0.008f, 0.009f)); faceMat[k].SetColor("_Cover", Lin(0.03f, 0.03f, 0.033f)); } // rim, spokes, hub; the brake disc between the spokes (CarWheelFace.shader)
         float x = (xo + 0.004f) * sg;
         var m = new Mesh
         {
