@@ -246,6 +246,20 @@ public sealed partial class MenuUI
 
     // the driver block (Home and Driver): the number with the thin accent bar, the name, LEVEL with its line and the XP,
     // the driver rating and the safety rating. tap: the block is a button (Home -> Driver page). Returns true when tapped.
+    // the driver's rank name (Rookie, Club, Contender, Pro, Elite, Legend; III / II / I inside a grade) in place of
+    // "Driver rating" above the grade and DR: rebuilt only when the rating changes
+    static readonly string[] RankBase = { "Rookie", "Club", "Contender", "Pro", "Elite", "Legend" }, RankDivs = { " III", " II", " I" };
+    int rankKey = int.MinValue; string rankLabel = "Driver rating";
+    string RankLabel()
+    {
+        int key = MenuProfile.Dr;
+        if (key == rankKey) return rankLabel;
+        rankKey = key;
+        int g = Mathf.Clamp(MenuProfile.DrGrade, 0, RankBase.Length - 1), d = MenuProfile.DrFrac < 1f / 3f ? 0 : MenuProfile.DrFrac < 2f / 3f ? 1 : 2;
+        rankLabel = g >= RankBase.Length - 1 ? RankBase[g] : RankBase[g] + RankDivs[d];
+        return rankLabel;
+    }
+
     bool DriverBlock(Rect block, float y0, bool tap)
     {
         float pd = 0f;
@@ -263,7 +277,7 @@ public sealed partial class MenuUI
         UiKit.Meter(new Rect(mx, ly + U(6.5f), mw, Mathf.Max(2f, Mathf.Round(U(3f)))), MenuProfile.XpFrac);
         UiKit.Text(new Rect(mx + mw + U(8), ly, lw - (mx + mw + U(8) - x), U(16)), MenuProfile.XpStr, UiKit.Medium, UiKit.Fit(MenuProfile.XpStr, UiKit.Medium, 9.4f, lw - (mx + mw + U(8) - x), 7f), UiKit.InkSub);
         // DR and SR, GT-style, side by side, a hairline between them
-        float ry = y0 + U(212), w1 = RatingStat(x + U(1), ry, "Driver rating", DriverRating.Grades[MenuProfile.DrGrade], MenuProfile.DrStr);
+        float ry = y0 + U(212), w1 = RatingStat(x + U(1), ry, RankLabel(), DriverRating.Grades[MenuProfile.DrGrade], MenuProfile.DrStr);
         float sx = x + U(1) + w1 + U(20);
         UiKit.VHair(sx - U(10), ry + U(2), ry + U(38), UiKit.PaperTrack);
         RatingStat(sx, ry, "Safety rating", MenuProfile.Safety, MenuProfile.SrStr);

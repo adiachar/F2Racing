@@ -272,12 +272,13 @@ public partial class GameManager
         if (want)
         {
             menuCapped = true;
-            if (Application.targetFrameRate > MenuStudio.MenuFps || Application.targetFrameRate <= 0) Application.targetFrameRate = MenuStudio.MenuFps;
+            int rate = UiKit.MenuRate(); // 30 idle, 60 while something animates (UiKit.Busy)
+            if (Application.targetFrameRate != rate && (Application.targetFrameRate > MenuStudio.MenuFps || Application.targetFrameRate <= 0 || Application.targetFrameRate == MenuStudio.MenuFpsBusy || rate == MenuStudio.MenuFpsBusy)) Application.targetFrameRate = rate;
         }
         else if (menuCapped)
         {
             menuCapped = false;
-            if (Application.targetFrameRate == MenuStudio.MenuFps && fpsLock != MenuStudio.MenuFps) Application.targetFrameRate = fpsLock; // the race lock back
+            if ((Application.targetFrameRate == MenuStudio.MenuFps || Application.targetFrameRate == MenuStudio.MenuFpsBusy) && fpsLock != Application.targetFrameRate) Application.targetFrameRate = fpsLock; // the race lock back
         }
     }
 
