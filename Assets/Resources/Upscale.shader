@@ -37,6 +37,10 @@ Shader "Hidden/F2/Upscale"
             float4 _MainTex_TexelSize; // 1/w, 1/h, w, h
             float _F2UpSharp;          // 0 = plain bilinear .. 1 = full smoothstep (RenderScale.cs sets it)
             float _F2UpCas;            // 0 = off .. 1 = strongest contrast-adaptive sharpen (RenderScale.cs sets it)
+            // Ultra bloom (Bloom.shader, RenderScaleRT): the glow levels at 1/4, 1/8, 1/16 size; _F2BloomK.x = strength
+            // (0 = off: a uniform branch round the 3 reads), .yzw = each level's weight
+            sampler2D _F2Bloom1, _F2Bloom2, _F2Bloom3;
+            float4 _F2BloomK;
 
             float4 frag (v2f_img i) : SV_Target
             {
@@ -61,6 +65,11 @@ Shader "Hidden/F2/Upscale"
                     float3 amp = sqrt(saturate(min(mn, 1.0 - mx) / max(mx, 0.0001)));
                     float3 k = -amp * (0.2 * _F2UpCas); // the negative lobe: 0 .. -1/5 (AMD's CAS peak range is -1/8 .. -1/5)
                     c = saturate((c + k * (n + so + w + e)) / (1.0 + 4.0 * k));
+                }
+                if (_F2BloomK.x > 0.001) // uniform: Ultra only
+                {
+                    float3 g = tex2D(_F2Bloom1, i.uv).rgb * _F2BloomK.y + tex2D(_F2Bloom2, i.uv).rgb * _F2BloomK.z + tex2D(_F2Bloom3, i.uv).rgb * _F2BloomK.w;
+                    c = c + g * _F2BloomK.x * (1.0 - c * 0.5); // added light, eased near white so it never clips flat
                 }
                 return float4(c, 1.0);
             }

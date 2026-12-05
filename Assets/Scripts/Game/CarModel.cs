@@ -624,6 +624,7 @@ public partial class CarModel : MonoBehaviour
         AddSunShadow(root, res);
         foreach (var tr in root.GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = LightBake.CarLayer; // cars have their own sun (LightBake)
         if (!rival) root.AddComponent<CarEnvTarget>(); // the player's car picks the trackside reflection cube (CarEnv.cs)
+        if (!rival && res == "Car/car") root.AddComponent<CarMirrors>(); // Ultra: live rear-view mirrors (CarMirrors.cs; idle below Ultra)
         return cm;
     }
 

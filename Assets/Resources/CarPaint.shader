@@ -252,6 +252,8 @@ Shader "F2/CarPaint"
             half _Wet;
             half4 _GroundRefl;
             float _F2EnvOn, _F2EnvMix; // (CarEnv.cs; compared: float)
+            float _F2MirrorOn;         // Ultra: live rear-view mirrors (CarMirrors.cs); 0 = the fixed dark glass
+            sampler2D _F2MirrorTex;
             UNITY_DECLARE_TEXCUBE(_F2EnvCube);
             UNITY_DECLARE_TEXCUBE_NOSAMPLER(_F2EnvCube2);
 
@@ -539,6 +541,17 @@ Shader "F2/CarPaint"
                 fixed4 c = fixed4(col, 1.0);
                 UNITY_APPLY_FOG(i.fogCoord, c);
                 c.rgb = F2Grade(c.rgb); // colour grade + tone curve (Grade.cginc)
+                // Ultra live mirrors (CarMirrors.cs): the glass's front face shows its half of the rear camera's picture
+                // (already graded), flipped as a mirror flips: the left glass (x < 0) the right half of the backward
+                // view (the car's left), its outer edge the far side. ~82% reflective, a little darker at the rim.
+                if (_F2MirrorOn * mir * step(0.0, fs) > 0.5)
+                {
+                    float sm = saturate((abs(i.op.x) - 0.45) / 0.18), vm = saturate((i.op.y - 0.702) / 0.043);
+                    float um = i.op.x < 0.0 ? 0.5 + 0.5 * sm : 0.5 - 0.5 * sm;
+                    float3 mc = tex2D(_F2MirrorTex, float2(um, vm)).rgb;
+                    float rim = saturate(min(min(sm, 1.0 - sm) * 14.0, min(vm, 1.0 - vm) * 10.0));
+                    c.rgb = mc * (0.82 * (0.7 + 0.3 * rim));
+                }
                 return c;
             }
             ENDCG
