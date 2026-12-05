@@ -4,7 +4,7 @@
 //    speed they become long streaks fanning out from the vanishing point, and there are more of them. One draw call.
 //    Wet only (damp = the rain has stopped). Low: fewer drops.
 //  * Spray: one small particle system per car (18 particles at most), soft grey puffs thrown up behind the rear
-//    wheels, by speed and wetness. Off on Low, and for cars more than SprayRange from the camera.
+//    wheels, by speed and wetness. Off on Low, and for cars more than SprayRange from the camera (Medium: SprayRangeMid).
 //    All spray systems share one material, so Unity can batch them. The shader fades every puff out near the camera
 //    (gone within 3 m, full from 9 m: the player's own spray no longer covers the chase view) and softly towards the
 //    road (the road height rides in Custom1.x, so no depth texture is needed and no hard line where a puff meets the
@@ -16,7 +16,7 @@ using UnityEngine;
 
 public class WeatherFx : MonoBehaviour
 {
-    const float SprayRange = 70f;           // m from the camera
+    const float SprayRange = 70f, SprayRangeMid = 40f; // m from the camera (High / Ultra, Medium: the graphics-levels plan, Dec 5)
     const int RainMax = 420, RainMaxLow = 160, SprayMax = 18;
 
     static readonly int FadeId = Shader.PropertyToID("_Fade");
@@ -25,7 +25,7 @@ public class WeatherFx : MonoBehaviour
     Camera cam; ParticleSystem rain; Material rainMat, sprayMat;
     readonly List<ParticleSystem> sprays = new List<ParticleSystem>();
     readonly List<Transform> sprayT = new List<Transform>();
-    bool low; int used; float wet = -1f;
+    bool low; int used; float wet = -1f, range2 = SprayRange * SprayRange;
 
     public static WeatherFx Create(Camera cam)
     {
@@ -108,7 +108,7 @@ public class WeatherFx : MonoBehaviour
     public void Begin(int gfxLevel, float camSpeed)
     {
         if (rain == null) return;
-        low = gfxLevel <= 1;
+        low = gfxLevel <= 1; float range = gfxLevel == 2 ? SprayRangeMid : SprayRange; range2 = range * range;
         float w = Weather.Wetness;
         if (w != wet) { wet = w; }
         bool raining = w > 0.75f;
@@ -130,7 +130,7 @@ public class WeatherFx : MonoBehaviour
         float w = Weather.Wetness;
         if (low || w <= 0f) return;
         var cp = cam.transform.position; var p = car.position;
-        if ((p - cp).sqrMagnitude > SprayRange * SprayRange) return;
+        if ((p - cp).sqrMagnitude > range2) return;
         if (used == sprays.Count) { sprays.Add(NewSpray()); sprayT.Add(sprays[used].transform); }
         var ps = sprays[used]; var t = sprayT[used]; used++;
         if (!ps.gameObject.activeSelf) ps.gameObject.SetActive(true);
