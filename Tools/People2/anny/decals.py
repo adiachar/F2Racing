@@ -187,7 +187,9 @@ def placements(V):
                                     (sh, el, 'krone', 0.056, 0.62, (0.6 * s, -1.0, 0.4))):
             ax = a1 - a0; ax /= np.linalg.norm(ax)
             o = np.array(o, float); o -= ax * (o @ ax); o /= np.linalg.norm(o)
-            c0 = a0 + t * (a1 - a0); m = np.linalg.norm(V - c0, axis=1) < 0.09
+            # (the sleeve's surface in the slice through c0 across the bone: a ball alone let the forearm's name and
+            # the upper arm's mark both slide to the elbow and print over each other, "the sides look off")
+            c0 = a0 + t * (a1 - a0); m = (np.linalg.norm(V - c0, axis=1) < 0.09) & (np.abs((V - c0) @ ax) < 0.012)
             k = np.argmax((V[m] - c0) @ o); put(nm, V[m][k], o, ax * s, w, depth=0.04, cut=0.25)
     return out
 

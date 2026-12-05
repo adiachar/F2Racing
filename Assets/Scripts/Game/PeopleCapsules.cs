@@ -17,7 +17,7 @@ public sealed class PeopleCapsules : MonoBehaviour
     public const int PerHero = 6, MaxHeroes = 3, Max = PerHero * MaxHeroes;
     static readonly int idCaps = Shader.PropertyToID("_F2Caps"), idN = Shader.PropertyToID("_F2CapN");
     static readonly List<People.Rig> heroes = new List<People.Rig>(MaxHeroes + 1);
-    static readonly Vector4[] caps = new Vector4[Max * 2]; // per capsule: (a.xyz, radius), (b.xyz, 0); a sphere has a == b
+    static readonly Vector4[] caps = new Vector4[Max * 2]; // per capsule: (a.xyz, radius), (b.xyz, strength); a sphere has a == b
     static PeopleCapsules inst;
     static bool cleared = true;
 
@@ -46,13 +46,13 @@ public sealed class PeopleCapsules : MonoBehaviour
             float s = r.tr.lossyScale.x;
             Transform head = b[People.JHead];
             Vector3 hc = head.position + head.up * (0.085f * s);                       // (the helmet's centre: ~8.5 cm above the skull joint)
-            Put(ref n, hc, hc, 0.140f * s);
+            Put(ref n, hc, hc, 0.140f * s, 0.45f);                                     // (soft: Adi saw the collar under it as "some dirty black thing")
             Vector3 chest = b[People.JSpine3].position, hips = b[People.JSpine1].position;
-            Put(ref n, hips, chest, 0.125f * s);                                       // (the torso: shoulders to the waist)
-            Put(ref n, b[People.JUpL].position, b[People.JLoL].position, 0.050f * s);
-            Put(ref n, b[People.JLoL].position, b[People.JHandL].position, 0.043f * s);
-            Put(ref n, b[People.JUpR].position, b[People.JLoR].position, 0.050f * s);
-            Put(ref n, b[People.JLoR].position, b[People.JHandR].position, 0.043f * s);
+            Put(ref n, hips, chest, 0.125f * s, 0.7f);                                 // (the torso: shoulders to the waist)
+            Put(ref n, b[People.JUpL].position, b[People.JLoL].position, 0.050f * s, 0.8f);
+            Put(ref n, b[People.JLoL].position, b[People.JHandL].position, 0.043f * s, 0.8f);
+            Put(ref n, b[People.JUpR].position, b[People.JLoR].position, 0.050f * s, 0.8f);
+            Put(ref n, b[People.JLoR].position, b[People.JHandR].position, 0.043f * s, 0.8f);
         }
         if (n == 0 && cleared) return;
         Shader.SetGlobalVectorArray(idCaps, caps);
@@ -60,8 +60,8 @@ public sealed class PeopleCapsules : MonoBehaviour
         cleared = n == 0;
     }
 
-    static void Put(ref int n, Vector3 a, Vector3 b, float r)
+    static void Put(ref int n, Vector3 a, Vector3 b, float r, float k)
     {
-        caps[n * 2] = new Vector4(a.x, a.y, a.z, r); caps[n * 2 + 1] = new Vector4(b.x, b.y, b.z, 0f); n++;
+        caps[n * 2] = new Vector4(a.x, a.y, a.z, r); caps[n * 2 + 1] = new Vector4(b.x, b.y, b.z, k); n++;
     }
 }

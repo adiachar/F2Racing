@@ -57,7 +57,7 @@ Shader "F2/People2Hero"
                     float d = length(q - (p + L * max(t, 0.0)));
                     float w = 0.02 + 0.22 * max(t, 0.0);
                     float o = 1.0 - smoothstep(ca.w - w, ca.w + w, d);
-                    vis *= 1.0 - o * saturate(t * 12.0) * 0.85;
+                    vis *= 1.0 - o * saturate(t * 12.0) * cb.w;   // (cb.w: the caster's strength)
                 }
                 return vis;
             }
@@ -142,11 +142,15 @@ Shader "F2/People2Hero"
             #else
                 // the folds' share of the occlusion, and the helmet's / arms' soft capsule shadows (PeopleCapsules.cs; the
                 // point moved 2.5 cm out along its normal so a capsule a little bigger than the cloth does not shade it)
-                float kocc = (1.0 - 0.45 * occ) * F2Capsules(i.wp + N0 * 0.025, L);
+                float kocc = (1.0 - 0.3 * occ) * F2Capsules(i.wp + N0 * 0.025, L);
             #endif
                 float3 sheen = alb * (fr * fr * 0.5 + fr * 0.12) * (diff * kocc * _LightColor0.rgb * 0.6 + amb * 0.5) * matte;   // (softer: the previews' cloth has no velvet rim)
                 float3 lit = (diff * kocc * _LightColor0.rgb + amb * 0.9) * (0.35 + 0.65 * cav);   // (ambient 1.1 -> 0.9: more shape from the key light, less flat fill)
-                float3 col = alb * lit + sheen * cav + (spec * kocc * _LightColor0.rgb + refl) * cav + fr * 0.04 * amb;
+                // (Adi: "the chest sides look off": the white side panels, side-on to the camera and lit as brightly as
+                // the front by the studio's rims, read as holes cut through to the page) matte cloth turning away from
+                // the camera falls off a little, as round a form under a soft box
+                float form = lerp(1.0, 0.80 + 0.20 * sqrt(nv), matte);
+                float3 col = alb * lit * form + sheen * cav + (spec * kocc * _LightColor0.rgb + refl) * cav + fr * 0.04 * amb;
                 // a camera's shoulder (Adi: under the bright menu light the suit looked flat and fake, the red at full
                 // strength and the white blown out): the brightest channel rolls off above 0.5 towards 0.88 with the hue
                 // kept, so lit white still shows its folds, and strong highlights lose a little colour as on film
