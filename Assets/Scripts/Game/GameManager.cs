@@ -17,7 +17,7 @@ public partial class GameManager : MonoBehaviour
     CarModel model;
     Camera cam;
     double acc, simTime;
-    int surface, idx = -1, prevIdx = -1;
+    int surface, idx = -1, prevIdx = -1, litIdx = -1;
     double frontSpin, px, py, ph, pd, psi, renderDelta, renderSteer;
     readonly SteerFilter steerF = new SteerFilter(); bool steerReset = true; // smooth steering for the physics steps (SteerFilter.cs)
 
@@ -170,6 +170,7 @@ public partial class GameManager : MonoBehaviour
     }
 
     // Graphics level (a setting). Auto starts at Medium and steps down if the phone cannot hold about 50 fps.
+    // High (3, never picked by Auto) has the player's car's own sun shadows (UltraShadow.cs, kept map).
     // Ultra (4, never picked by Auto): High plus real sun shadows on the cars and drivers (UltraShadow.cs), the sharper
     // 3D picture on Auto resolution (RenderScale.UltraBoost) and the Ultra-only world / light detail elsewhere, which reads
     // WorldBuilder.Gfx / LiveGfx >= 4 (signature: shadowDistance 120) or the global shader keyword F2_ULTRA.
@@ -197,11 +198,12 @@ public partial class GameManager : MonoBehaviour
         QualitySettings.globalTextureMipmapLimit = 0; // full-size textures on every level (some default levels halve them)
         if (cam != null) cam.farClipPlane = level <= 1 ? 1500 : 2500;
         ApplyPerfLevel(level); // per-level cuts: car shader detail, wheel faces, car effects, glare, grade (GameManagerPerf.cs)
-        // Ultra only: the cars' / drivers' own shadow map (the Shadows setting switches it), the Ultra keyword, the Auto
-        // resolution's larger pixel budget. Low / Medium / High: all three off, nothing created.
+        // Ultra: the cars' / drivers' own shadow map (the Shadows setting switches it), the Ultra keyword, the Auto
+        // resolution's larger pixel budget. High: the player's car's own shadows only, from a kept map redrawn when the
+        // sun turns against the car (UltraShadow.Lite). Low / Medium: all off, nothing created.
         bool ultra = level >= 4;
         if (ultra) Shader.EnableKeyword("F2_ULTRA"); else Shader.DisableKeyword("F2_ULTRA");
-        UltraShadow.Apply(ultra && shadowsOn);
+        UltraShadow.Apply(level >= 3 && shadowsOn, !ultra);
         if (RenderScale.UltraBoost != ultra) { RenderScale.UltraBoost = ultra; RenderScale.Apply(); }
     }
     // Frame rate, then the graphics level, then (last) the resolution: FramePacing in GameManagerPerf.cs. The frame rate is
@@ -841,8 +843,14 @@ public partial class GameManager : MonoBehaviour
         model.Apply(rx, ry, rh, rd, visF, visR, gLon, gLat);
         if (LightBake.Active && LightBake.CarSun != null)
         {
-            // the cars' sun dims when the player's car is inside a baked shadow
-            float lit = playground ? 1 : LightBake.Sun((float)car.x, (float)car.y, model.transform.position.y + 0.6f);
+            // the cars' sun dims when the player's car is in shade: the road's own sharp sun mask where it stands
+            // (RoadShadow.CarSun; the bake alone without one), so the car and its shadow agree with the road under trees
+            float lit = 1;
+            if (!playground)
+            {
+                if (idx < 0) litIdx = track.Nearest(car.x, car.y, litIdx).idx; // (screenshots: no physics step sets idx)
+                lit = RoadShadow.CarSun(idx >= 0 ? idx : litIdx, model.transform.position, model.transform.forward);
+            }
             carLit += (lit - carLit) * Mathf.Min(1, dt * 8);
             LightBake.CarSun.intensity = 1.25f * (0.12f + 0.88f * carLit) * Sky.CarSunShare; // (the cars' own sun level: Sky.SunAt carSun)
             Shader.SetGlobalFloat("_CarLit", carLit);
@@ -1068,8 +1076,9 @@ public partial class GameManager : MonoBehaviour
         Vector3 pos, look; float fov;
         float lonG = gLon / 9.81f;
         DriverFeel.Intensity = camShakePct * 0.01f; // the camera-shake setting scales all of the camera's force motion
+        DriverFeel.LungeOn = brakeJolt;             // Settings > Camera > Braking jolt (the brake lunge, DriverFeel.cs)
         feel.Cockpit(model, car, Time.time, renderDelta); // steering wheel by the real front-wheel angle (drawn between physics steps, like the car), shift lights
-        feel.Step(car, gLon, gLat, speed, Paused ? 0 : Time.deltaTime, camMode == 2 ? 1 : camMode == 3 ? 2 : 0);
+        feel.Step(car, gLon, gLat, speed, Paused ? shotFeelDt : Time.deltaTime, camMode == 2 ? 1 : camMode == 3 ? 2 : 0, camMode == 1); // shotFeelDt: 0 unless a DebugShots film steps it
         if (camMode == 2 || camMode == 3)
         {
             // 2 = cockpit (driver's eyes, low behind the halo); 3 = halo cam (just above the driver's head)
@@ -1092,6 +1101,7 @@ public partial class GameManager : MonoBehaviour
         {
             float back = camMode == 0 ? 6.2f : 10f, up = camMode == 0 ? 2f : 3.4f;
             back += Mathf.Clamp(lonG * 0.35f, -0.9f, 0.5f);
+            back -= feel.lunge * (camMode == 0 ? DriverFeel.LungeChaseIn : DriverFeel.LungeFarIn); // the brakes bite: a quick lurch towards the car (0 when off)
             // the camera is tied to the car's (interpolated) position every frame; only the direction it looks from is
             // smoothed. The old world-position SmoothDamp let the camera fall ~5 m further back at 300 km/h and, with
             // uneven frame times, made the car shuffle back and forth on screen (the "laggy" chase view)
@@ -1142,7 +1152,7 @@ public partial class GameManager : MonoBehaviour
         if (model.haloHoop != null) model.haloHoop.SetActive(showHalo);
         if (model.cockpitFloor) model.cockpitFloor.SetActive(cockpit);
         // the driver: head under the car's forces (DriverFeel), hands on the wheel as turned this frame (DriverModel)
-        feel.Head(replaying ? null : car, gLon, gLat, Paused ? 0 : Time.deltaTime);
+        feel.Head(replaying ? null : car, gLon, gLat, Paused ? shotFeelDt : Time.deltaTime);
         model.PoseDriver(feel);
     }
 

@@ -699,7 +699,7 @@ public partial class GameManager
             var palm = ua.position - up * ((l1 + l2) * 0.92f + 0.06f) + right * (side * 0.05f) + fwd * (0.04f + sway);
             rig.Arm(left, palm, w, -fwd + right * (side * 0.35f));
         }
-        static float Stride(float v) => People.Mocap ? People.WalkStride : 1.66f * Mathf.Max(0.3f, v) / 1.25f; // m per walk cycle at speed v (as PeoplePits; mocap: its own stride, feet planted)
+        static float Stride(float v) => People.WalkPlanted ? People.WalkStride : 1.66f * Mathf.Max(0.3f, v) / 1.25f; // m per walk cycle at speed v (as PeoplePits; mocap: its own stride, feet planted)
         static float GroundAt(Vector3 p, float fallback) => WorldBuilder.Height != null ? WorldBuilder.H(p.x, p.z) : fallback;
         float StartOf(K k) { for (int i = 0; i < shots.Count; i++) if (shots[i].k == k) return shots[i].t0; return 0f; }
 

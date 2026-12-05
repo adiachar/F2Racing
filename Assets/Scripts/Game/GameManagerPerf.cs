@@ -118,6 +118,7 @@ public partial class GameManager
         CarModel.LowDetail = low;                 // no wheel-face quads, no sparks / tyre smoke
         Sky.NoGlare = low;                        // no additive glare quad (up to a quarter of the screen)
         if (low) Shader.EnableKeyword("F2_GRADE_LOW"); else Shader.DisableKeyword("F2_GRADE_LOW"); // Grade.cginc: tone curve + saturation only
+        Grade.Push(Grade.Last); // (the curve's shoulder fit is for the full grade only: Grade.Fit)
         if (!paintShaderTried) { paintShaderTried = true; paintShaderLod = Resources.Load<Shader>("CarPaint"); }
         if (paintShaderLod != null) paintShaderLod.maximumLOD = low ? 100 : 200; // CarPaint: per-vertex SubShader (LOD 100) on Low
         // cars (their own layer) are not drawn beyond this distance: ~35 draw calls each and only a few pixels long
