@@ -482,8 +482,21 @@ if (args.Length > 0 && args[0] == "contact")
         }
         Console.WriteLine(row.ToString());
     }
-    bool ok = maxOvl <= 0.05 && straightSpins == 0 && maxSqueeze >= 5 && maxCorner >= 5;
-    Console.WriteLine($"contact: max overlap {maxOvl:F2} m, straight-line spins {straightSpins}, squeeze on the rear wheel turns A up to {maxSqueeze:F0} deg, inside corner tap slides A up to {maxCorner:F0} deg: {(ok ? "PASS" : "FAIL")}");
+    // side by side, headings equal to rounding (the AI lane's Dec 5 crash: a slightly negative sin^2 gave NaN)
+    bool finite = true;
+    {
+        var A0 = Settled(cls0, TcMode.High, 200);
+        for (int k = 0; k < 4000 && finite; k++)
+        foreach (double dh in new[] { 0.0, 2.1e-9, -2.1e-9, 1e-12 })
+        {
+            var A = new FormulaCar(A0.cfg) { vx = A0.vx, heading = k * 0.00157 }; var B = new FormulaCar(A0.cfg) { vx = A0.vx, heading = A.heading + dh };
+            B.x = -Math.Sin(A.heading) * 1.8; B.y = Math.Cos(A.heading) * 1.8;
+            Traffic.Collide(A, B);
+            foreach (double v in new[] { A.x, A.y, A.vx, A.vy, A.r, B.x, B.y, B.vx, B.vy, B.r }) if (!double.IsFinite(v)) finite = false;
+        }
+    }
+    bool ok = maxOvl <= 0.05 && straightSpins == 0 && maxSqueeze >= 5 && maxCorner >= 5 && finite;
+    Console.WriteLine($"contact: max overlap {maxOvl:F2} m, straight-line spins {straightSpins}, squeeze on the rear wheel turns A up to {maxSqueeze:F0} deg, inside corner tap slides A up to {maxCorner:F0} deg, parallel cars {(finite ? "finite" : "NaN")}: {(ok ? "PASS" : "FAIL")}");
     if (!ok) System.Environment.Exit(1);
     return;
 }

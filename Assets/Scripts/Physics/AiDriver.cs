@@ -569,7 +569,7 @@ namespace FormulaSim
             double p2x = b.x + cb * RearC, p2y = b.y + sb * RearC, d2x = cb * Len, d2y = sb * Len;
             double rx = p1x - p2x, ry = p1y - p2y, LL = Len * Len;
             double f = d2x * rx + d2y * ry, c = d1x * rx + d1y * ry, bb = d1x * d2x + d1y * d2y;
-            double denom = LL * LL - bb * bb, sin2 = denom / (LL * LL);
+            double denom = Math.Max(0, LL * LL - bb * bb), sin2 = denom / (LL * LL);
             double s = denom > 1e-9 ? Clamp01((bb * f - c * LL) / denom) : 0, t = (bb * s + f) / LL;
             if (t < 0) { t = 0; s = Clamp01(-c / LL); } else if (t > 1) { t = 1; s = Clamp01((bb - c) / LL); }
             if (sin2 < 0.01)
