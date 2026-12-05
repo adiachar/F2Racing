@@ -78,13 +78,14 @@ public partial class GameManager
     }
 
     // ---- new defaults, applied ONCE to existing players (Nov 28): everything else they set is kept
-    const int SettingsVer = 3;
+    const int SettingsVer = 5;
     void MigrateSettings()
     {
         int ver = PlayerPrefs.GetInt("setVer", 0);
         if (ver >= SettingsVer) return;
         PlayerPrefs.SetInt("setVer", SettingsVer);
-        // v3 (Nov 29): Test: downforce is now the share of the real car's downforce (it was a % of the fixed 36 %)
+        // v5 (Dec 5): the downforce stays 36 % for every car (Adi tried 60 % in a test build and went back): a test build that wrote the
+        // Test: downforce slider as 60 gets it back to 36 (the line below, which also covers v3: the share of the real car's downforce, it was a % of the fixed 36 %)
         PlayerPrefs.SetFloat("tstDown", AeroVals[0]);
         if (ver >= 2) return;
         // v2 (Nov 28): Adi's final handling is now every car's default (downforce 36%, grip and rear grip 100%), so the
@@ -191,7 +192,7 @@ public partial class GameManager
     }
     // ---- Settings > Downforce: every car's aero (clA, clAX) x AeroPct; pref "aeroPct" (Adi, Nov 25: 60 % by default)
     internal static readonly string[] AeroNames = { "36%", "70%", "80%", "Real 100%" };
-    static readonly int[] AeroVals = { 36, 70, 80, 100 }; // [0] = Adi's final value (Nov 28: tested as Handling test downforce 60% on top of the old 60% = 36%)
+    static readonly int[] AeroVals = { 36, 70, 80, 100 }; // [0] = Adi's final value (Nov 28: tested as Handling test downforce 60% on top of the old 60% = 36%; Dec 5: 60% tried and put back)
     int aeroIdxCache = -1, lineAero = -1;
     int AeroIdx
     {
@@ -209,16 +210,9 @@ public partial class GameManager
         if (c.clutchBite > 0) { c.clutchBite = 6500; c.clutchEngage = 20; }
         c.ersStartRamp = 0.4;
     }
-    // Test: throttle curve: pedal^(1 + k), k 0..1 (Handling test only; input level, the physics is untouched)
-    // Test: slide control (input level, the physics is untouched): past (target - 3 deg) of rear slip angle the throttle is
-    // eased back, down to 15 % at target + 4 deg, so a throttle slide holds at an angle set by the pedal (PhysicsCheck 'drift')
-    float SlideControl(float u)
-    {
-        if (!handTest || slideDeg < 0.5f || u <= 0f || car == null) return u;
-        float aR = Mathf.Abs((float)car.alphaR) * Mathf.Rad2Deg;
-        return u * Mathf.Clamp((slideDeg + 4f - aR) / 7f, 0.15f, 1f);
-    }
-    float ThrottleCurve(float u) => handTest && thrCurvePct > 0.5f && u > 0f && u < 1f ? Mathf.Pow(u, 1f + thrCurvePct * 0.01f) : u;
+    // Test: throttle curve and Test: slide control (Handling test, input level, the physics is untouched): PlayerThrottle.cs,
+    // with every other game-side change to the player's throttle. Slide control is a traction aid: TC Off skips it.
+    float PlayerGas(float pedal) => PlayerThrottle.Apply(pedal, tc, handTest, slideDeg, thrCurvePct, car != null ? car.alphaR : double.NaN);
     void SetupChanged() { if (car != null) ApplySetup(car.cfg); } // takes effect at once, also in a race
 
     void ApplyAudio()
@@ -362,7 +356,7 @@ public partial class GameManager
         setup.Slider("Test: tyre grip", "Handling test, your car only. Grip of all four tyres at every speed. 100% = the real car.", 80, 110, 1, 100, () => gripPct, v => { gripPct = v; SetupChanged(); }, Pct).LockedWhen(() => handTest ? null : "Turn Handling test on first.");
         setup.Slider("Test: rear grip", "Handling test. Less = the rear steps out sooner.", 80, 110, 1, 100, () => rearGripPct, v => { rearGripPct = v; SetupChanged(); }, Pct).LockedWhen(() => handTest ? null : "Turn Handling test on first.");
         setup.Slider("Test: spin speed", "Handling test. More = the car rotates slower once the rear lets go, so a throttle slide builds gently and is easier to hold (yaw inertia). 100% = the real car.", 100, 180, 5, 100, () => yawPct, v => { yawPct = v; SetupChanged(); }, Pct).LockedWhen(() => handTest ? null : "Turn Handling test on first.");
-        setup.Slider("Test: slide control", "Handling test. Lets the rear slide up to this angle, then eases the throttle so it holds instead of spinning: more throttle = more slide, less throttle = less. 0 = off (the real car). Try 10.", 0, 20, 1, 0, () => slideDeg, v => slideDeg = v, v => v < 0.5f ? "Off" : $"{v:0} deg").LockedWhen(() => handTest ? null : "Turn Handling test on first.");
+        setup.Slider("Test: slide control", "Handling test. Lets the rear slide up to this angle, then eases the throttle so it holds instead of spinning: more throttle = more slide, less throttle = less. 0 = off (the real car). Off when traction control is Off.", 0, 20, 1, 0, () => slideDeg, v => slideDeg = v, v => v < 0.5f ? "Off" : $"{v:0} deg").LockedWhen(() => handTest ? null : "Turn Handling test on first.");
         setup.Slider("Test: throttle curve", "Handling test. More = the first part of the pedal gives less power, so small pedal moves make small slides (more throttle, more turn). 0% = straight line.", 0, 100, 5, 0, () => thrCurvePct, v => thrCurvePct = v, Pct).LockedWhen(() => handTest ? null : "Turn Handling test on first.");
         setup.Slider("Test: downforce", "Handling test, your car only. % of the real car's downforce. The game uses 36%.", 20, 100, 1, 36, () => downPct, v => { downPct = v; SetupChanged(); }, Pct).LockedWhen(() => handTest ? null : "Turn Handling test on first.");
 

@@ -277,11 +277,27 @@ The target phone is a low-end Android phone (Cortex-A53/A55 CPU, Mali-G52 / Adre
 | Rain | 160 drops | 420 | 420 |
 | Sun glare | off | on | on |
 | Fences, ground decals | off (TracksideLod) | on | on |
-| Road | 1 texture read (LOD 150) | 2 reads + sheen (LOD 300) | same |
+| Road | 1 texture read (LOD 150) | 2 reads + sheen (LOD 300) | same (Ultra: + kerb relief lit per pixel, kerb pixels only) |
 | Shadows | off | on (1 cascade, 55 m) unless the circuit is baked | 2 cascades, 90 m |
 | MSAA / aniso | off / off | 2x / on | 4x / on |
 | Far clip | 1500 m | 2500 m | 2500 m |
 | Memory (game) | ≤ 350 MB | ≤ 450 MB | ≤ 600 MB |
+
+Road shader, per vertex (2026-12-05): every value that depends only on the distance along the track or on which
+stretch a point is in (paving sections and repair patches, sealed cracks, tyre-mark pairs, the edge-dirt reach, the
+kerbs' tyre tracks) is worked out in Road.cginc's vertex shader (rows ~2 m apart; each value is smooth along the
+track or zero on the rows either side of a stretch's ends) and interpolated, in half precision where it fits. The
+pixel shader keeps only the crisp edges. Ops per pixel (glslang -> spirv-opt -O on the HLSL, dry, one path each):
+asphalt near the camera High 860 -> 650, far 689 -> 533, Low 422 -> 324; grid area High 911 -> 810, Low 473 -> 443;
+sines per pixel 11 -> 2 (High). Kerb pixels run the asphalt path too, so they are cheaper overall although their
+own branch grew (block paint age, tyre tracks). The vertex shader grew by ~300 ops (High) per road vertex: ~3 M ops
+a frame against ~100 M saved. 11 interpolators on High, 9 on Low.
+Round 2 (2026-12-05), same picture, cheaper: every wet term sits in uniform branches on `_Wet > 0` (dry races run none
+of it), the timing loops are per vertex (signed metres past the nearest cut, "none" away from them), one-sided bands
+where one edge is never reached, and the tyre marks' darkness is folded into their per-vertex amounts. Dry: asphalt
+near High 644 -> 527, far 527 -> 415, kerb 634 -> 541, grid 798 -> 681, Ultra kerb 679 -> 588; Low near 319 -> 254,
+kerb 415 -> 356, grid 437 -> 372 (~15-21 % on every level). Wet: as before. (A look change tried in the same round,
+redder kerbs, lanes, crisper grain, was dropped: Adi found the old look more realistic.)
 
 ## Where the time goes (from the code)
 

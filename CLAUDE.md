@@ -1,6 +1,6 @@
 # READ THIS FIRST — rules for every Claude session on this repo
 
-Two Claude accounts work on this game at the same time. This file is how they stay aligned. Read it in full, and read `Docs/COORDINATION.md`, **before you start and before every commit**.
+Several Claude threads work on this game at the same time: one **master** thread ("Lead gameplay and non-graphics work") and **worker** threads, each with one job. This file is how they stay aligned. Read it in full, and read `Docs/COORDINATION.md`, **before you start and before every commit**.
 
 ## The game
 Mobile F1-style racing game (Android + WebGL), owner **Adi**. Unity 6000.0.85f2, built-in render pipeline, everything built from C# at runtime (no editor; `Assets/Editor/BuildScript.cs` sets the build up). Target: Real Racing 3-level graphics or better, GRID-level handling, smooth on Adi's Redmi Note 12 Pro 5G (Mali-G68, 120 Hz). Made-up names only (no real teams, brands or logos).
@@ -13,25 +13,28 @@ Mobile F1-style racing game (Android + WebGL), owner **Adi**. Unity 6000.0.85f2,
 5. **Never write secrets** (Unity password, keys) anywhere.
 
 ## Who owns which files (edit only your own; ask for the rest in Docs/COORDINATION.md)
-- **Lead account:** gameplay, game loop, cameras, UI/menus/HUD (`GameManager*.cs`, `RaceHud.cs`, `UiKit.cs`, `Menu*.cs`, `SeasonUI.cs`, `SettingsUI.cs`, `PreRace.cs`, `Progression.cs`), AI decisions, audio/radio, frame pacing, CI (`.github/`), `CLAUDE.md`.
-- **Graphics account:** shaders and cginc in `Assets/Resources/` (not `People/`), `EnvTex.cs`, `RoadSurface.cs`, `WorldBuilder.cs`, `LightBake.cs`, `LensFlare.cs`, `ModelLib.cs`, `ModelInstancing.cs`, `Trackside.cs`, `TracksideArt.cs`, `Scenery.cs`, `Sky.cs`, `RealWorld.cs`, `CarEnv*.cs`, `CarLod.cs`, `RenderScale.cs`, `RoadShadow.cs`, `Tools/Models`.
+Ownership is by area. A worker thread owns the files its brief names; everything else is "ask first".
+- **Master / gameplay area:** game loop, cameras, UI/menus/HUD (`GameManager*.cs`, `RaceHud.cs`, `UiKit.cs`, `Menu*.cs`, `SeasonUI.cs`, `SettingsUI.cs`, `PreRace.cs`, `Progression.cs`), AI decisions, audio/radio, frame pacing, CI (`.github/`), `CLAUDE.md`.
+- **Graphics area (graphics threads):** shaders and cginc in `Assets/Resources/` (not `People/`), `EnvTex.cs`, `RoadSurface.cs`, `WorldBuilder.cs`, `LightBake.cs`, `LensFlare.cs`, `ModelLib.cs`, `ModelInstancing.cs`, `Trackside.cs`, `TracksideArt.cs`, `Scenery.cs`, `Sky.cs`, `RealWorld.cs`, `CarEnv*.cs`, `CarLod.cs`, `RenderScale.cs`, `RoadShadow.cs`, `Tools/Models`.
 - **Shared, small edits only, note them in COORDINATION:** `PerfLab.cs`, `PerfStats.cs`, `DebugShots.cs`, `CarModel.cs`, `Docs/PERFORMANCE.md`.
+- **Code-structure work** (moving files, shared helpers, asmdefs) follows `Docs/ARCHITECTURE-PLAN.md` and its safety rules; nobody else moves or renames files.
 
-## Git workflow (both accounts)
+## Git workflow
 1. **Before starting and before every commit:** `git fetch origin && git rebase origin/main` (on your branch), then re-read `Docs/COORDINATION.md` for requests to you.
-2. Lead works on `main`. Graphics works on `gfx`.
-3. **When a graphics round builds clean** (no shader or compile errors), the graphics account itself merges it: rebase `gfx` on `origin/main`, run the C# syntax check, then `git push origin gfx:main` (a fast-forward). Then write one line in COORDINATION.md's Done log.
+2. **Every thread merges its own tested work to `main`** (Adi, Dec 5: "every test to be merged to the main itself"). Work on your own branch (`claude/<job>`), and when it is done and checked: `git fetch origin && git rebase origin/main`, re-run the checks below on the rebased commit (syntax check, PhysicsCheck if you went near the game loop, `tcoff`, screenshots when the look changed), then fast-forward `main`. If main moved while you were checking, rebase and check again. Report to the master thread what you merged.
+3. A pushed `main` becomes the "latest" build Adi installs. To test something first, run the build on your branch (`workflow_dispatch`): a non-main ref publishes to its own release, never to "latest". After your push, read the build logs (see below) and say so if it fails.
 4. Never force-push `main`. On a conflict in a file you don't own, keep the other side's version and write a request.
-5. Write one short dated line in `Docs/COORDINATION.md` for every finished piece of work and every request.
+5. **Freeze:** when the code-structure cleanup needs to move files, the master announces it at the top of `Docs/COORDINATION.md` ("FREEZE: ..." with the files or folders and the end condition). While a freeze is up, do not push changes to the named files; wait or ask. Remove nothing from it except the thread that raised it.
+6. Write one short dated line in `Docs/COORDINATION.md` (under the first "## Done log") for every finished piece of work and every request.
 
 ## Before every push
 - C# syntax check: `cd Tools/SyntaxCheck && dotnet run -c Release -- ../../Assets` (install with `apt-get install -y dotnet-sdk-8.0`), then delete `bin/` and `obj/` under Tools.
-- After the cloud build: `gh run view <id> -R adiachar/F2Racing --log | grep -iE "Shader error|Invalid Bytecode|error CS"`. Shader errors do NOT fail the build. If Android fails with "Gradle plugin not found", it's transient: `gh run rerun <id> --failed`.
+- After the cloud build, read the Android and WebGL job logs and grep for `Shader error|Invalid Bytecode|error CS` (must find nothing). Shader errors do NOT fail the build. If Android fails with "Gradle plugin not found", it's transient: re-run the failed job. GitHub: use `gh api` (REST) or the GitHub tools you have; `gh pr`, `gh run view` and other porcelain commands are refused.
 - Screenshots: `python3 Tools/Shots/shoot.py --out /tmp/s --cam chase,cockpit --s 300,2500 --quality High [--param hud=1 stats=1]`.
 
 ## Builds Adi downloads
 - `main` → https://github.com/adiachar/F2Racing/releases/tag/latest
-- `gfx` (manual: `gh workflow run build.yml -R adiachar/F2Racing --ref gfx`) → https://github.com/adiachar/F2Racing/releases/tag/gfx
+- any other branch (manual `workflow_dispatch` on that ref) → a release named after the branch, e.g. https://github.com/adiachar/F2Racing/releases/tag/<branch>
 
 ## Talking to Adi
 Very short replies in simple English (1–2 lines). Always give the APK link after a build.

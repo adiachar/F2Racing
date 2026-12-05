@@ -22,7 +22,9 @@
 //   lookback 1 = LOOK BACK held in every shot (rear view; GameManagerLookBack.cs)   default 0
 //   tyrepick 1 = the starting-tyres card of a race start over every shot (TyrePit.cs; drawn without hud=1)  default 0
 //   tilt     1 = tilt-steering HUD layout (brake left, OVERTAKE / BOOST / LOOK BACK beside it)  default 0 (touch)
+//   line     0 | 1 | 2: the racing line off / braking only / full (RacingLineView.cs; colours for kmh=)    default 0
 //   side     m: rival 0 level with the player, this far left of the racing line (negative = right): radar warning
+//   micro    0 = the car close-up detail off (CarMicro.cs: tyre tread grain, paint peel)   default 1
 //   ultralook 1 = the Ultra-only look extras on (UltraLook.cs: live mirrors, bloom, live car reflections)   default 0
 //   flap     0..1: every car's rear-wing flap this far open (CarModelFlap.cs)   default: from the physics (closed in shots)
 //   ghost    m: the practice ghost car (GameManagerPractice.cs) this far ahead of the player on the racing line
@@ -76,6 +78,7 @@ public partial class GameManager
 {
     bool shotFreeze;          // shot mode: no physics steps (part of Paused)
     int shotCars = -1; float shotDmg;        // shot mode: number of rivals (overrides the menu's count), -1 = normal play
+    float shotLat = float.NaN;               // shot mode, lat=: the player's car this far from the centreline (m, + = left), not on the racing line
     bool shotHud;             // shot mode: draw the HUD
     bool ShotsHideHud => shotFreeze && !shotHud;
     static readonly string[] ShotCamNames = { "chase", "far", "cockpit", "halo", "tv" }; // camMode 0-4
@@ -110,14 +113,16 @@ public partial class GameManager
         int w = System.Array.FindIndex(Weather.Names, n => n.ToLowerInvariant() == wx); Weather.Index = w >= 0 ? w : 0; Weather.PushGlobals();
         tyreSet = carSet = Weather.BestSet();
         camMode = ShotCam(shots.cams.Count > 0 ? shots.cams[0] : "chase");
-        tilt = false; showLine = false;
+        tilt = false; lineMode = Mathf.Clamp(Mathf.RoundToInt(DebugShots.GetF(q, "line", 0f)), 0, 2); // line=1 braking only, 2 full: the racing line in the shots (default off: clean frames)
         ui.mode = MenuUI.ModeQuick; ui.quali = false;
         shotFreeze = true;
         ShotsHudParams(q); // map=, lookback=, tilt=, side= (GameManagerLookBack.cs)
         ShotsCineParams(q); // fly=, at=, fov=, three=, overview=, yaw= (ShotCine.cs)
+        shotLat = DebugShots.GetF(q, "lat", float.NaN); // lat=<m>: the player's car off the racing line (kerb / road close-ups)
         shotDmg = Mathf.Clamp01(DebugShots.GetF(q, "dmg", 0f)); // dmg=: every rival's front-left wing damaged this much (CarLod: split pieces cull with LOD0)
         shotGhost = Mathf.Max(0f, DebugShots.GetF(q, "ghost", 0f)); // ghost=: the practice ghost this many m ahead (GameManagerPractice.cs)
         UltraLook.Force = DebugShots.GetF(q, "ultralook", 0f) > 0.5f; // ultralook=1: the Ultra look extras (mirrors, bloom, live reflections) on at any level
+        if (DebugShots.GetF(q, "micro", 1f) < 0.5f) Shader.SetGlobalFloat("_F2MicroK", 0f); // micro=0: the car close-up detail (CarMicro.cs) off, for before / after shots
         CarModel.ShotFlap = DebugShots.GetF(q, "flap", -1f); // flap=0..1: every car's rear wing that far open (CarModelFlap.cs; physics frozen in shots)
         shotPen = Mathf.Max(0f, DebugShots.GetF(q, "pen", 0f)); shotPenG = Mathf.Min(1f, DebugShots.GetF(q, "peng", -1f)); // pen=, peng= (PenaltyServe.cs)
     }
@@ -137,7 +142,7 @@ public partial class GameManager
         int a = (i + N - 1) % N, b = (i + 1) % N;
         double hw = track.width / 2 - 1.2;
         var p = track.pts[i];
-        double lat = System.Math.Max(-hw, System.Math.Min(hw, line.off[i]));
+        double lat = float.IsNaN(shotLat) ? System.Math.Max(-hw, System.Math.Min(hw, line.off[i])) : System.Math.Max(-track.width / 2 - 1.0, System.Math.Min(track.width / 2 + 1.0, shotLat));
         car.x = p.x + p.nx * lat; car.y = p.y + p.ny * lat;
         car.heading = System.Math.Atan2(line.y[b] - line.y[a], line.x[b] - line.x[a]);
         car.vx = kmh / 3.6; car.vy = 0; car.r = 0;
@@ -236,6 +241,8 @@ public class DebugShots : MonoBehaviour
         PerfStats.FromQuery(q); // stats=1: render stats overlay + a PERF_STATS console line per shot (PerfStats.cs)
         ModelInstancing.FromQuery(q); // inst=0: model trees merged as before (A/B against the GPU-instanced ones)
         if (Get(q, "photo", "1") == "0") { EnvTex.NoPhotos = true; Sky.NoPhotoSky = true; } // photo=0: procedural textures + sky (A/B)
+        if (Get(q, "blob", "1") == "0") CarModel.HideBlob = true; // blob=0: no contact (sky) shade under the cars (A/B)
+        if (Get(q, "psh", "1") == "0") CarModel.PlanarShadows = false; // psh=0: no projected sun shadow (A/B)
         if (Get(q, "autofill", "1") == "0") MapEdits.AutoOff = true; // autofill=0: without the generated scenery fill (MapEdits/Auto, A/B)
         ShotsCanvas(Mathf.Clamp(GetInt(q, "w", 1280), 64, 8192), Mathf.Clamp(GetInt(q, "h", 720), 64, 8192));
     }

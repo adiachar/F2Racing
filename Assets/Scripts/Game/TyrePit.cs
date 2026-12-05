@@ -8,7 +8,7 @@
 //    under the top buttons, each with its life at this wear ("~4 laps"); a tap picks the set the crew fits (pitChoice,
 //    -1 = the old automatic pick, AutoSet).
 //  * The starting tyres: at every race start from the grid (quick race, weekend, career; not qualifying) a card over the
-//    grid, before the pre-race intro and the lights (the race clock is held at 0 while it is up): S / M / H chips (+ I / W
+//    grid, AFTER the pre-race intro / formation lap and just before the lights (the race clock is held at 0 while it is up): S / M / H chips (+ I / W
 //    when the track is wet, or when one of them is the current setting), each with its life and a one-line pro / con,
 //    the current setting ("tyreSet") picked; START fits the set (tyreSet, carSet, the physics compound, the stripe) and
 //    saves it as the setting. Settings > Setup "Tyre compound" is locked in a race / qualifying (GameManagerSettings).
@@ -101,16 +101,15 @@ public partial class GameManager
     }
 
     // ---------------------------------------------------------------- the starting tyres (race start from the grid)
-    bool startTyresOn, startTyresIntro, shotTyres;          // card up (race clock held) / StartSession's intro waits for it / shot mode tyrepick=1
+    bool startTyresOn, shotTyres;                           // card armed for this start (it shows once the intro and the formation lap are over) / shot mode tyrepick=1
     int startTyresSel, startTyresN = 3;                     // the set picked on the card / chips shown (3 slicks, 5 with I / W)
     readonly string[] startHint = new string[Weather.Sets], startFitTxt = new string[Weather.Sets];
     string startTyresSub;
-    bool StartTyresHold => startTyresOn;                    // the race clock and every car held on the grid (GameManagerStart)
+    bool StartTyresHold => startTyresOn && intro == null && form == null; // card up: the race clock and every car held on the grid (GameManagerStart)
 
     // StartReset (any new start): the card comes up on the grid of a race
     void StartTyresReset()
     {
-        startTyresIntro = false;
         startTyresOn = GridStart && !qualiSession && !replaying && car != null && (!shotFreeze || shotTyres);
         if (!startTyresOn) return;
         int w = Weather.Index;
@@ -133,9 +132,6 @@ public partial class GameManager
         startHint[Weather.Full] = w == 0 ? "Very slow in the dry, overheats, wears fast." : w == 1 ? "Safe but slow in the damp, runs hot." : "Best in the rain: the most grip on water.";
     }
 
-    // StartSession, after ResetCar: the pre-race intro waits for the card
-    void StartTyresThenIntro() { if (startTyresOn) startTyresIntro = true; else PreRaceBegin(); }
-
     // a set on the car before the start: the setting too (the next race's default)
     void StartTyresFit(int set)
     {
@@ -152,7 +148,7 @@ public partial class GameManager
         startTyresOn = false;
         if (startTyresSel != carSet) StartTyresFit(startTyresSel);
         Flash("Starting on " + Weather.TyreName(carSet));
-        if (startTyresIntro) { startTyresIntro = false; PreRaceBegin(); } // then the intro (PreRace.cs), the formation lap and the lights
+        // the lights follow
     }
 
     // OnGUI, before the HUD: true = the card drew the screen (no HUD under it)
@@ -160,6 +156,7 @@ public partial class GameManager
     {
         if (!startTyresOn) return false;
         if (car == null || ui == null || ui.Showing) { startTyresOn = false; return false; }
+        if (intro != null || form != null) return false; // the intro / formation lap first (PreRace.cs, GameManagerFormation.cs)
         HudInit(); HudLayout();
         UiKit.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.38f));
         int n = Mathf.Clamp(startTyresN, 3, Weather.Sets);
