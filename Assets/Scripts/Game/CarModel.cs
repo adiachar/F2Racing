@@ -310,9 +310,10 @@ public partial class CarModel : MonoBehaviour
 
     // two-tone livery (Livery.cs): body = primary, split into secondary + accent line by CarPaint.shader; the wing
     // elements (the model's "white" parts: front wing, rear-wing flaps) take the secondary colour
-    Material liveryBody, liverySecond;
+    Material liveryBody, liverySecond, liveryCarbon;
     public void SetLivery(Livery l)
     {
+        CarDecals.For(l, merged && rset != null && rset.far, out var decoA, out var decoB); // the car's stickers
         lastLivery = l; hasLivery = true;
         // the driver: suit in the team colour, trim and gloves in the second one; a rival's helmet in the team's colours,
         // the player's in their own yellow with a band and stripe in the team colour
@@ -322,6 +323,7 @@ public partial class CarModel : MonoBehaviour
             mpb.SetVector(LivAId, LinV(l.primary)); mpb.SetVector(LivBId, LinV(l.secondary));
             mpb.SetVector(HelmAId, LinV(l.secondary)); mpb.SetVector(HelmBId, LinV(l.primary));
             var acc = l.accent; acc.a = 1f + l.style; mpb.SetVector(LivCId, LinV(acc)); // a = 1 + style: livery split on (style picks the zones, CarPaint LiverySplit)
+            mpb.SetVector(CarDecals.DecoAId, decoA); mpb.SetVector(CarDecals.DecoBId, decoB);
             Flush(); return;
         }
         if (liveryBody != null)
@@ -330,6 +332,13 @@ public partial class CarModel : MonoBehaviour
             if (liveryBody.HasProperty("_Livery")) { liveryBody.SetFloat("_Livery", 1 + l.style); liveryBody.SetColor("_Color2", l.secondary); liveryBody.SetColor("_Color3", l.accent); }
         }
         if (liverySecond != null) liverySecond.color = l.secondary;
+        // stickers on the body, wings and carbon: the livery's three colours (the ink is picked from them) and the cells
+        foreach (var m in new[] { liveryBody, liverySecond, liveryCarbon })
+        {
+            if (m == null || !m.HasProperty(CarDecals.DecoAId)) continue;
+            m.SetColor(CarDecals.LivPId, l.primary); m.SetVector(CarDecals.DecoAId, decoA); m.SetVector(CarDecals.DecoBId, decoB);
+            if (m != liveryBody) { m.SetColor("_Color2", l.secondary); m.SetColor("_Color3", l.accent); }
+        }
     }
     // rear light glows when the driver brakes; the rain light and the wing-endplate lights blink in the wet
     // (SetRainLight) and while the MGU-K harvests (SetHarvest, or read from the car by Feed). Called every frame for
@@ -491,10 +500,13 @@ public partial class CarModel : MonoBehaviour
                     bool twoSided = (TwoSided(mid, name) && !lathe) || (twinPaint && mid == 0);
                     if (!name.StartsWith("wheel_") && !name.StartsWith("steer_")) LowerBody(pos, nrm);
                     if (twoSided && !(cullOff && mid != 6)) Twin(ref pos, ref nrm, ref col, ref idx);
+                    // stickers (CarDecals.cs): each triangle's slot in UV0.y; may copy vertices on a sticker's edge
+                    float[] dsl = name.StartsWith("wheel_") || name.StartsWith("steer_") || name.StartsWith("halo_") ? null : CarDecals.Split(ref pos, ref nrm, ref col, ref idx, mid);
+                    nv = pos.Length;
                     mesh = new Mesh { indexFormat = pos.Length > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
                     mesh.vertices = pos; mesh.normals = nrm; if (col != null) mesh.colors32 = col;
                     mesh.triangles = idx;
-                    if (!name.StartsWith("wheel_") && !name.StartsWith("steer_")) { var fuv = FlapUV(pos, idx); if (fuv != null) mesh.uv = fuv; } // rear-wing flap (CarModelFlap.cs)
+                    if (!name.StartsWith("wheel_") && !name.StartsWith("steer_")) { var fuv = CarDecals.Uv(FlapUV(pos, idx), dsl, pos.Length); if (fuv != null) mesh.uv = fuv; } // rear-wing flap (CarModelFlap.cs) + sticker slot
                     mesh.RecalculateBounds();
                     made[p] = mesh;
                 }
@@ -552,7 +564,7 @@ public partial class CarModel : MonoBehaviour
         }
         if (made != null) meshCache[cacheKey] = made;
         cm.Res = res;
-        cm.lightMat = mats[6]; cm.liveryBody = mats[0]; cm.liverySecond = mats[1];
+        cm.lightMat = mats[6]; cm.liveryBody = mats[0]; cm.liverySecond = mats[1]; cm.liveryCarbon = mats[2];
         cm.tyreMat[0] = tyreF; cm.tyreMat[1] = tyreR; cm.hubMat[0] = hubF; cm.hubMat[1] = hubR; cm.rival = rival;
         // the model has no driver: the player's own (DriverModel: skinned, hands on the wheel, one draw call; its head is
         // hidden in the cockpit view through the helmet stand-in). A rival built part by part (no paint shader) and the
@@ -712,7 +724,8 @@ public partial class CarModel : MonoBehaviour
             {
                 byte id = mid == 0 ? IdPaint : mid == 1 ? IdWing : mid == 3 ? IdMetal : mid == 6 ? IdLight : IdCarbon;
                 float k = mid == 0 ? 0.6f : mid == 1 ? 0.55f : mid == 3 ? 0.7f : mid == 6 ? 0f : 0.75f;
-                body.Add(pos, nrm, col, idx, at, id, k, FlapUV(pos, idx)); // (body parts' pivot is the origin: the flap test's frame)
+                float[] dsl = name.StartsWith("halo_") ? null : CarDecals.Split(ref pos, ref nrm, ref col, ref idx, mid); // stickers (CarDecals.cs)
+                body.Add(pos, nrm, col, idx, at, id, k, CarDecals.Uv(FlapUV(pos, idx), dsl, pos.Length)); // (body parts' pivot is the origin: the flap test's frame)
             }
         }
         // the driver (DriverModel.cs) in the body mesh, hands on the wheel at its rest angle (a rival's wheel never turns):
@@ -765,6 +778,7 @@ public partial class CarModel : MonoBehaviour
         // per-car values: the old per-part materials' defaults until SetLivery / SetStripe / the brakes change them
         cm.mpb.SetVector(LivAId, LinV(paint ?? new Color(0.78f, 0.05f, 0.07f))); cm.mpb.SetVector(LivBId, LinV(new Color(0.93f, 0.93f, 0.94f)));
         cm.mpb.SetVector(LivCId, LinV(new Color(0.1f, 0.1f, 0.11f, 0f))); // a = 0: no livery split until SetLivery
+        cm.mpb.SetVector(CarDecals.DecoAId, CarDecals.NoneA); cm.mpb.SetVector(CarDecals.DecoBId, CarDecals.NoneB); // no stickers until SetLivery
         cm.mpb.SetVector(StripeId, LinV(stripe ?? StripeFor(FormulaSim.Compound.Soft))); cm.mpb.SetVector(LightColId, LinV(new Color(0.25f, 0.02f, 0.02f)));
         cm.mpb.SetVector(GlowFId, LinV(Color.black)); cm.mpb.SetVector(GlowRId, LinV(Color.black));
         cm.mpb.SetVector(AxleId, Vector4.zero); cm.mpb.SetVector(TyreWDId, Vector4.zero);
