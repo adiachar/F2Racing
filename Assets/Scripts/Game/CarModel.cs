@@ -580,8 +580,9 @@ public partial class CarModel : MonoBehaviour
         sh.name = "ContactShadow"; sh.transform.SetParent(root.transform, false);
         sh.transform.localPosition = new Vector3(0, 0.035f, 0.3f); sh.transform.localRotation = Quaternion.Euler(90, 0, 0);
         sh.transform.localScale = new Vector3(2.4f, 5.6f, 1);
-        // soft blob + a tighter, darker occlusion core under the floor + the four tyre contact patches, in one texture
+        // the sky the car hides from the road (ray-traced once: under the floor, the tyres' contact patches, round the car)
         var sr = sh.GetComponent<MeshRenderer>(); sr.sharedMaterial = ContactShadowMat(); sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        PlaceContact(sh.transform); // (over the sky-shade texture's area)
         if (HideBlob) sr.enabled = false;
         AddSunShadow(root, res);
         foreach (var tr in root.GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = LightBake.CarLayer; // cars have their own sun (LightBake)
@@ -650,6 +651,7 @@ public partial class CarModel : MonoBehaviour
             foreach (var i in d.t) t.Add(o + i);
         }
         public int Count => v.Count;
+        public int Tris => t.Count / 3;
         public Mesh Build(string name)
         {
             if (v.Count == 0) return null;
@@ -776,6 +778,7 @@ public partial class CarModel : MonoBehaviour
         sh.transform.localPosition = new Vector3(0, 0.035f, 0.3f); sh.transform.localRotation = Quaternion.Euler(90, 0, 0);
         sh.transform.localScale = new Vector3(2.4f, 5.6f, 1);
         var sr = sh.GetComponent<MeshRenderer>(); sr.sharedMaterial = ContactShadowMat(); sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        PlaceContact(sh.transform); // (over the sky-shade texture's area)
         if (HideBlob) sr.enabled = false;
         AddSunShadow(root, res);
         foreach (var tr in root.GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = LightBake.CarLayer;
@@ -1175,14 +1178,18 @@ public partial class CarModel : MonoBehaviour
         faces.Add(r);
     }
 
-    // ---- sun shadow: a PLANAR PROJECTED SHADOW of the car's own silhouette. A low-poly copy of the car (car_far's
-    // shape: body, wings, halo, tyres and the driver's helmet; ~12k triangles, positions only, built once and shared)
-    // is drawn with CarShadow.shader, which pushes every vertex along the sun's rays onto the ground plane under the
-    // car (the root's plane: Apply sets the root on the ground, leaning with it) and fills it with one flat shade.
-    // A stencil bit stops overlapping triangles (and two cars' overlapping shadows) darkening twice. Its length
-    // follows the sun's height by itself. One draw per near car (the player, near rivals); far rivals (car_far) keep
-    // only the contact blob. Off at night, in heavy rain, with the sun near the horizon and in baked shade.
-    public static bool PlanarShadows = false;
+    // ---- sun shadow: the PROJECTION FORMULA, every graphics level. A copy of the car (car_far's shape: body, wings,
+    // halo, tyres and the driver's helmet; positions only, built once and shared) is drawn with CarShadow.shader, which
+    // slides every vertex along the sun's ray onto the ground plane under the car (the root's plane: Apply sets the root
+    // on the ground, leaning with it): exactly the shadow a ray tracer finds on a flat road, crisp like the real one. The
+    // copy keeps only the triangles that can ever shape that shadow (car_shadow_keep.bytes, Tools/Shadow/bake_car_shadow.py:
+    // ~10k of car_far's 13k, the same shadow) and one vertex per position. A stencil bit stops overlapping triangles (and
+    // two cars' overlapping shadows) darkening twice; the contact quad reads it (CarBlob.shader: the sky the car hides).
+    // One draw per near car (the player, near rivals); far rivals (car_far) keep only the contact quad. Off at night, in
+    // heavy rain and with the sun on the horizon; it fades out in baked shade and when the car leaves the ground.
+    // (The November version faked a penumbra: a lighter rim pushed out round the car, fades with distance and height and
+    // the rear wing squashed down. Tested against a ray tracer, each of those only moved it away from the real shadow.)
+    public static bool PlanarShadows = true; // (DebugShots psh=0: off, for A/B shots)
     static Mesh shadowMesh; static bool shadowMeshTried;
     static Material planarMat; static bool planarTried;
     static Mesh ShadowMesh()
@@ -1216,6 +1223,7 @@ public partial class CarModel : MonoBehaviour
             if (!wheel) LowerBody(pos, null);
             buf.Add(pos, null, null, idx, Matrix4x4.Translate(piv), 0, 0f);
         }
+        int bodyTris = buf.Tris; // (car_far's triangles: the keep list's order)
         {
             // the driver's helmet (the far detail level: only the helmet), as on the rivals
             DriverGeo.RestWheel(DriverGeo.WheelPivotBody, DriverGeo.WheelPitch, out var wp, out var wr);
@@ -1224,15 +1232,40 @@ public partial class CarModel : MonoBehaviour
         }
         var full = buf.Build("CarShadowSrc");
         if (full == null) return null;
-        var m = new Mesh { name = "CarShadow", indexFormat = full.indexFormat };
         var sv = full.vertices; var st = full.triangles;
         Destroy(full);
-        ShadowSoften(sv, st, out var sc);
-        m.vertices = sv; m.colors32 = sc; m.triangles = st; // positions + the baked edge softness (alpha)
+        // only the triangles that can ever shape the shadow (all of them if the list does not match this copy), and one
+        // vertex per position (the split normals' copies are one point here)
+        var keep = ShadowKeep(bodyTris);
+        var map = new Dictionary<Vector3, int>(sv.Length); var wv = new List<Vector3>(sv.Length); var wt = new List<int>(st.Length);
+        for (int t = 0; t < st.Length / 3; t++)
+        {
+            if (keep != null && t < bodyTris && (keep[t >> 3] & (1 << (t & 7))) == 0) continue;
+            for (int k = 0; k < 3; k++)
+            {
+                var p = sv[st[t * 3 + k]];
+                if (!map.TryGetValue(p, out int id)) { id = wv.Count; map.Add(p, id); wv.Add(p); }
+                wt.Add(id);
+            }
+        }
+        var m = new Mesh { name = "CarShadow", indexFormat = wv.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
+        m.SetVertices(wv); m.SetTriangles(wt, 0); // positions only
         // the shadow reaches up to ~6 m past the car (low sun): wider bounds, or it vanishes as soon as the car is off screen
         m.RecalculateBounds(); var bb = m.bounds; bb.Expand(new Vector3(13f, 2f, 13f) / RootScale); m.bounds = bb;
         m.UploadMeshData(true);
         return shadowMesh = m;
+    }
+    // car_shadow_keep.bytes: "F2K1", int triangle count, one bit per triangle of car_far's shadow copy (1 = can shape the
+    // shadow). Null (keep all) when it is missing or was baked from a different copy.
+    static byte[] ShadowKeep(int tris)
+    {
+        var ta = Resources.Load<TextAsset>("Car/car_shadow_keep");
+        if (ta == null) return null;
+        var d = ta.bytes; Resources.UnloadAsset(ta);
+        int nb = (tris + 7) / 8;
+        if (d.Length < 8 + nb || d[0] != 'F' || d[1] != '2' || d[2] != 'K' || d[3] != '1' || System.BitConverter.ToInt32(d, 4) != tris)
+        { Debug.LogWarning("CarShadow: car_shadow_keep.bytes does not match car_far (re-run Tools/Shadow/bake_car_shadow.py): full copy"); return null; }
+        var k = new byte[nb]; System.Array.Copy(d, 8, k, 0, nb); return k;
     }
     // The practice ghost (PracticeGhost.cs): car_far's body, tyres and the driver's helmet merged into ONE mesh with normals
     // (model units, the root's frame, as ShadowMesh), so the ghost is a single draw. Lights, steering wheel and rims
@@ -1278,41 +1311,6 @@ public partial class CarModel : MonoBehaviour
         m.UploadMeshData(true);
         return ghostMesh = m;
     }
-    // Load time, once: the shadow's soft edge without a second pass (CarShadow.shader reads the vertex alpha).
-    //  * the rear wing and its endplates (behind the rear axle, above the diffuser) are lowered towards the diffuser in
-    //    the shadow copy only, so a low sun no longer throws the wing's shadow as a separate block far behind the car;
-    //  * softness per vertex (alpha, 0 = full shade, 1 = the lightest edge): grows with the height above the floor (high
-    //    parts cast a lighter, fuzzier shade: the wing) and towards the outer tyre walls / wing tips (the side outline);
-    //    a triangle running from a low, inner vertex to a high or outer one draws the gradient = the penumbra;
-    //  * triangles sorted by softness: the shader's stencil keeps the first triangle that lands on a pixel, so every
-    //    pixel inside the low floor's (full shade) shadow stays full and only the overhang outside it shows the gradient.
-    static void ShadowSoften(Vector3[] v, int[] tri, out Color32[] col)
-    {
-        col = new Color32[v.Length];
-        var soft = new float[v.Length];
-        for (int i = 0; i < v.Length; i++)
-        {
-            var p = v[i];
-            // the rear wing, endplates and pillars squashed to ~0.45-0.61 (just under the rear tyres' top, 0.63): their
-            // shadow now ends inside the tyres' and gearbox's instead of landing ~1 m behind as a separate pale block
-            // (Spa, sun ahead). Ramped in over z -1.45..-1.6 so the engine cover's tail has no step.
-            float wf = Mathf.Clamp01((-1.45f - p.z) / 0.15f);
-            if (wf > 0f && Mathf.Abs(p.x) < 0.62f && p.y > 0.45f) { p.y -= wf * (p.y - 0.45f) * 0.7f; v[i] = p; }
-            // (the body and tyres are solid: only a mild softening on the airbox / halo top; the squashed wing a little:
-            // a strong fade there drew the wing as a lighter, outlined block that read as a second, detached shadow)
-            float hs = Mathf.Max(p.z < -1.55f ? 0.5f * Mathf.Clamp01((p.y - 0.45f) / 0.2f) : 0f, 0.35f * Mathf.Clamp01((p.y - 0.6f) / 0.4f));
-            float xs = Mathf.Clamp01((Mathf.Abs(p.x) - 0.72f) / 0.14f);
-            float zs = Mathf.Max(Mathf.Clamp01((p.z - 2.55f) / 0.3f), 0.45f * Mathf.Clamp01((-1.85f - p.z) / 0.2f));
-            float s = Mathf.Clamp01(Mathf.Max(hs, Mathf.Max(xs, zs)));
-            soft[i] = s; col[i] = new Color32(255, 255, 255, (byte)(s * 255f + 0.5f));
-        }
-        int nt = tri.Length / 3; var key = new float[nt]; var order = new int[nt];
-        for (int t = 0; t < nt; t++) { order[t] = t; key[t] = soft[tri[t * 3]] + soft[tri[t * 3 + 1]] + soft[tri[t * 3 + 2]]; }
-        System.Array.Sort(key, order);
-        var o = new int[tri.Length];
-        for (int t = 0; t < nt; t++) { int s = order[t] * 3; o[t * 3] = tri[s]; o[t * 3 + 1] = tri[s + 1]; o[t * 3 + 2] = tri[s + 2]; }
-        System.Array.Copy(o, tri, tri.Length);
-    }
     static Material PlanarMat()
     {
         if (planarTried) return planarMat;
@@ -1324,10 +1322,9 @@ public partial class CarModel : MonoBehaviour
     // res: the car's model (null: the built-from-code fallback car)
     static void AddSunShadow(GameObject root, string res)
     {
-        // Adi: the projected silhouette shadow looked bad. RR3 style: only the soft contact blob under the car
-        // (tyre patches + floor core, ContactShadowMat). Kept as a switch; off for every car. Saves a 12k-tri draw per car too.
-        if (!PlanarShadows) return;
-        if (res != null && res.EndsWith("_far")) return; // far rivals: the contact blob only
+        // far rivals (and shots with psh=0): no sun shadow, so their contact quad takes away all the sky it hides (it
+        // stands in for the sun shadow too: _BlobSun y = 0)
+        if (!PlanarShadows || (res != null && res.EndsWith("_far"))) { BlobAlone(root); return; }
         var mesh = ShadowMesh(); var mat = PlanarMat();
         if (mesh == null || mat == null) return;
         var go = new GameObject("SunShadow"); go.transform.SetParent(root.transform, false);
@@ -1339,37 +1336,54 @@ public partial class CarModel : MonoBehaviour
         r.enabled = false;
         go.AddComponent<SunShadowFollow>();
     }
+    static readonly int BlobSunId = Shader.PropertyToID("_BlobSun");
+    static void BlobAlone(GameObject root)
+    {
+        var b = root.transform.Find("ContactShadow"); var br = b != null ? b.GetComponent<MeshRenderer>() : null;
+        if (br == null) return;
+        var bp = new MaterialPropertyBlock(); br.GetPropertyBlock(bp); bp.SetVector(BlobSunId, Vector4.zero); br.SetPropertyBlock(bp);
+    }
     sealed class SunShadowFollow : MonoBehaviour
     {
         static readonly int PlaneId = Shader.PropertyToID("_ShadowPlane"), SunId = Shader.PropertyToID("_ShadowSun"),
-            AwayId = Shader.PropertyToID("_ShadowAway"), CarLitId = Shader.PropertyToID("_CarLit");
-        MeshRenderer r; MaterialPropertyBlock pb; Transform car, body; bool isRival, litSet; float lit = 1f; int phase;
+            CarLitId = Shader.PropertyToID("_CarLit");
+        MeshRenderer r, blob; MaterialPropertyBlock pb, bpb; Transform car, body; bool isRival, litSet; float lit = 1f; int phase;
+        float blobS = -1f, blobOn = -1f;
         void Awake()
         {
-            // (CreateFromAsset / CreateMergedRival set body and rival before the shadow is added)
-            r = GetComponent<MeshRenderer>(); car = transform.parent; pb = new MaterialPropertyBlock();
+            // (CreateFromAsset / CreateMergedRival set body and rival, and add the contact quad, before the shadow is added)
+            r = GetComponent<MeshRenderer>(); car = transform.parent; pb = new MaterialPropertyBlock(); bpb = new MaterialPropertyBlock();
             var cm = car != null ? car.GetComponent<CarModel>() : null;
             if (cm != null) { body = cm.body; isRival = cm.rival; }
+            var b = car != null ? car.Find("ContactShadow") : null; if (b != null) blob = b.GetComponent<MeshRenderer>();
             phase = Random.Range(0, 4);
         }
         void OnDisable() { litSet = false; }
+        // the contact quad's two values (CarBlob.shader): written only when they change (read back first: CarGhost's _Ghost stays)
+        void Blob(float strength, float sunOn)
+        {
+            if (blob == null || (Mathf.Abs(strength - blobS) < 0.01f && Mathf.Abs(sunOn - blobOn) < 0.01f)) return;
+            blobS = strength; blobOn = sunOn;
+            blob.GetPropertyBlock(bpb); bpb.SetVector(BlobSunId, new Vector4(strength, sunOn, 0f, 0f)); blob.SetPropertyBlock(bpb);
+        }
         void LateUpdate()
         {
-            if (!LightBake.Active || LightBake.Night || car == null) { r.enabled = false; return; }
+            if (!LightBake.Active || LightBake.Night || car == null) { r.enabled = false; Blob(0f, 0f); return; }
             Vector3 s = LightBake.ToSun;
-            // sun height: none right on the horizon (metres long, and the car's own sun is grazing), a little softer low down
-            float a = Mathf.Clamp01((s.y - 0.08f) / 0.12f) * Mathf.Lerp(0.40f, 0.52f, Mathf.Clamp01((s.y - 0.2f) / 0.5f));
-            // cloud and rain: the sun through the cloud (Sky.SunShare ~1.4 on a clear day), none in heavy rain
-            a *= Mathf.Clamp01(Sky.SunShare / 1.1f) * Mathf.Clamp01((0.95f - Weather.Wetness) / 0.95f);
+            // the sun on the road here: through the cloud (Sky.SunShare ~1.4 on a clear day), none in heavy rain, none
+            // right on the horizon (the game's lowest sun is 8 deg: full there). The shadow's darkness itself is the
+            // baked shade's (CarShadow.shader): no extra fade with the sun's height (the old one made a low sun's shadow
+            // paler than a tree's beside it).
+            float sun = Mathf.Clamp01((s.y - 0.05f) / 0.07f) * Mathf.Clamp01(Sky.SunShare / 1.1f) * Mathf.Clamp01((0.95f - Weather.Wetness) / 0.95f);
             var cam = Camera.main;
-            if (a < 0.01f || (cam != null && (cam.transform.position - car.position).sqrMagnitude > 130f * 130f)) { r.enabled = false; litSet = false; return; }
+            if (sun < 0.01f || (cam != null && (cam.transform.position - car.position).sqrMagnitude > 130f * 130f)) { r.enabled = false; litSet = false; Blob(0f, sun); return; }
             Vector3 cp = car.position, n = car.up;
             // the ground under the car (Apply keeps the root on it; anything that lifts the car or its body off it
             // fades the shadow out instead of letting it float, and the plane stays on the ground)
             float gy = WorldBuilder.Height != null ? WorldBuilder.H(cp.x, cp.z) : cp.y;
             float lift = Mathf.Max(0f, cp.y - gy);
             if (body != null) lift += Mathf.Max(0f, Vector3.Dot(body.position - cp, n));
-            a *= 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.06f, 0.4f, lift));
+            float a = sun * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.06f, 0.4f, lift)));
             // the car in baked shade (bridges, stands, trees): the player's car has its own (_CarLit, smoothed by
             // GameManager); a rival samples the bake itself, every 4th frame, smoothed
             if (!isRival) lit = Shader.GetGlobalFloat(CarLitId);
@@ -1379,31 +1393,32 @@ public partial class CarModel : MonoBehaviour
                 lit = !litSet ? l : lit + (l - lit) * Mathf.Min(1f, Time.deltaTime * 16f);
                 litSet = true;
             }
-            a *= Mathf.Clamp01(lit);
+            float on = Mathf.Clamp01(lit);
+            a *= on;
+            Blob(a, sun * on);
             if (a < 0.01f) { r.enabled = false; return; }
             r.enabled = true;
             Vector3 g = new Vector3(cp.x, Mathf.Min(cp.y, gy), cp.z);
-            float hl = Mathf.Sqrt(s.x * s.x + s.z * s.z);
-            Vector3 aw = hl > 1e-4f ? new Vector3(-s.x, 0f, -s.z) / hl : Vector3.zero;
             pb.SetVector(PlaneId, new Vector4(n.x, n.y, n.z, -Vector3.Dot(n, g)));
             pb.SetVector(SunId, new Vector4(s.x, s.y, s.z, a));
-            pb.SetVector(AwayId, new Vector4(aw.x, aw.y, aw.z, Vector3.Dot(aw, cp)));
             r.SetPropertyBlock(pb);
         }
     }
 
-    // contact shadow (one quad, one texture, no lighting): what makes the car sit ON the road. Four layers:
-    //  * a broad soft blob (sky light blocked by the whole car),
-    //  * a near-black core under the floor (5-7 cm above the road: almost no light gets under it),
-    //  * an occlusion skirt fading ~35 cm out from the floor edge,
-    //  * per tyre a black contact patch plus an occlusion halo in front of and behind it (the tyre's bulge
-    //    shades the road where it meets it).
+    // contact shade (one quad, one small texture, no lighting): what makes the car sit ON the road. The texture is the
+    // SKY the car hides from each road point round it, ray-traced once offline (car_skyshade.bytes,
+    // Tools/Shadow/bake_car_shadow.py): near-black under the floor and at the tyres' contact patches, fading to nothing
+    // ~1 m round the car. It never moves with the sun, so it is read, not worked out (one read per pixel, as the old
+    // hand-drawn blob). CarBlob.shader splits it by the sun shadow's stencil bit (the sky's share of what light is left).
+    // The quad covers the texture's area exactly (PlaceContact). ContactTex is the old hand-drawn blob, kept only for a
+    // build without the file.
     static Material contactMat;
-    public static bool HideBlob; // shot mode only (DebugShots blob=0): no contact blob under any car, for A/B checks of the Ultra shadow
+    static Vector4 contactArea = new Vector4(-1.2f, 1.2f, -2.5f, 3.1f); // x0, x1, z0, z1 (model units, the root's frame)
+    public static bool HideBlob; // shot mode only (DebugShots blob=0): no contact quad under any car, for A/B checks
     static Material ContactShadowMat()
     {
         if (contactMat != null) return contactMat;
-        // F2/CarBlob: Unlit/Transparent plus the ghost fade (CarGhost.cs); the old material if it is missing
+        // F2/CarBlob (the two stencil passes, the ghost fade: CarGhost.cs); the old material if it is missing
         var blob = Resources.Load<Shader>("CarBlob");
         if (blob != null && blob.isSupported) contactMat = new Material(blob) { name = "CarBlob" };
         else
@@ -1412,16 +1427,34 @@ public partial class CarModel : MonoBehaviour
             if (baseMat == null) return contactMat = WorldBuilder.ShadowMat();
             contactMat = new Material(baseMat);
         }
-        // texel -> car space (model units): quad 2.4 m x 5.6 m centred at z = 0.3
-        contactMat.mainTexture = ContactTex(1f);
+        contactMat.mainTexture = SkyShadeTex() ?? ContactTex(1f);
         contactMat.mainTexture.wrapMode = TextureWrapMode.Clamp;
-        // Ultra (UltraShadow.cs): where the car casts a real sun shadow the blob is only the tyres' contact and the dark
-        // right under the floor: no broad halo, no skirt, no glow past the tail (Adi: a soft smudge behind a crisp shadow
-        // reads as a second, fake shadow). CarBlob.shader blends to this texture near the player's car.
-        if (contactMat.HasProperty("_UltraTex")) { var ut = ContactTex(0f, true); ut.wrapMode = TextureWrapMode.Clamp; contactMat.SetTexture("_UltraTex", ut); }
         return contactMat;
     }
-    static Texture2D ContactTex(float softK, bool tight = false)
+    // car_skyshade.bytes: "F2A1", int w, int h, float x0, x1, z0, z1, then w x h bytes (255 = no sky at all); rows go up z
+    static Texture2D SkyShadeTex()
+    {
+        var ta = Resources.Load<TextAsset>("Car/car_skyshade");
+        if (ta == null) return null;
+        var d = ta.bytes; Resources.UnloadAsset(ta);
+        if (d.Length < 28 || d[0] != 'F' || d[1] != '2' || d[2] != 'A' || d[3] != '1') return null;
+        int w = System.BitConverter.ToInt32(d, 4), h = System.BitConverter.ToInt32(d, 8);
+        if (w <= 0 || h <= 0 || d.Length < 28 + w * h) return null;
+        var area = new Vector4(System.BitConverter.ToSingle(d, 12), System.BitConverter.ToSingle(d, 16), System.BitConverter.ToSingle(d, 20), System.BitConverter.ToSingle(d, 24));
+        var px = new byte[w * h]; System.Array.Copy(d, 28, px, 0, px.Length);
+        var t = new Texture2D(w, h, TextureFormat.Alpha8, false, true) { name = "CarSkyShade", filterMode = FilterMode.Bilinear, anisoLevel = 2 };
+        t.LoadRawTextureData(px); t.Apply(false, true);
+        contactArea = area;
+        return t;
+    }
+    // the contact quad over the texture's area, a hair above the road (as the sun shadow: 2 cm)
+    static void PlaceContact(Transform sh)
+    {
+        var a = contactArea;
+        sh.localPosition = new Vector3((a.x + a.y) * 0.5f, 0.02f, (a.z + a.w) * 0.5f);
+        sh.localScale = new Vector3(a.y - a.x, a.w - a.z, 1f);
+    }
+    static Texture2D ContactTex(float softK)
     {
         return WorldBuilder.Tex(96, 224, (u, v, px, py) =>
         {
@@ -1432,9 +1465,8 @@ public partial class CarModel : MonoBehaviour
             float hw = z > 1.1f ? Mathf.Lerp(0.55f, 0.12f, Mathf.Clamp01((z - 1.1f) / 1.5f)) : z < -1.5f ? Mathf.Lerp(0.55f, 0.3f, Mathf.Clamp01((-1.5f - z) / 0.6f)) : 0.62f;
             float ex = Mathf.Abs(x) - hw, ez = Mathf.Max(z - 2.7f, -2.15f - z);
             float out1 = Mathf.Sqrt(Mathf.Max(ex, 0) * Mathf.Max(ex, 0) + Mathf.Max(ez, 0) * Mathf.Max(ez, 0)) + Mathf.Min(Mathf.Max(ex, ez), 0);
-            // tight (Ultra): the core ends well inside the floor's outline (0.2 m in: hidden by the floor, no dark rim or glow round it), no skirt
-            float core = Mathf.Clamp01(1 - (out1 + (tight ? 0.5f : 0.08f)) / (tight ? 0.3f : 0.2f)); core = core * (2 - core) * (tight ? 0.8f : 0.88f);
-            float skirt = tight ? 0f : Mathf.Clamp01(1 - out1 / 0.35f); skirt = skirt * skirt * 0.4f;
+            float core = Mathf.Clamp01(1 - (out1 + 0.08f) / 0.2f); core = core * (2 - core) * 0.88f;
+            float skirt = Mathf.Clamp01(1 - out1 / 0.35f); skirt = skirt * skirt * 0.4f;
             float noseK = Mathf.Lerp(1f, 0.35f, Mathf.Clamp01((z - 1.2f) / 0.8f)); core *= noseK; skirt *= noseK; // the nose is high: softer
             float patch = 0;
             foreach (var (wx, wz, hx) in new[] { (0.71f, 1.72f, 0.13f), (-0.71f, 1.72f, 0.13f), (0.68f, -1.41f, 0.16f), (-0.68f, -1.41f, 0.16f) })
@@ -1445,7 +1477,7 @@ public partial class CarModel : MonoBehaviour
                 float q = Mathf.Clamp01(1 - Mathf.Max(px2, pz2));
                 // occlusion halo: along the tyre ~40 cm each way, a little to the sides, strongest at the patch
                 float hxz = Mathf.Max(ax, 0) / 0.1f, hzz = az / 0.42f, h = Mathf.Clamp01(1 - Mathf.Sqrt(hxz * hxz + hzz * hzz));
-                patch = Mathf.Max(patch, Mathf.Max(q * 0.97f, h * h * (tight ? 0.35f : 0.7f)));
+                patch = Mathf.Max(patch, Mathf.Max(q * 0.97f, h * h * 0.7f));
             }
             float a = 1 - (1 - soft) * (1 - core) * (1 - skirt) * (1 - patch);
             return new Color32(0, 0, 0, (byte)(Mathf.Clamp01(a) * 250));

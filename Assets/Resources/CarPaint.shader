@@ -580,12 +580,16 @@ Shader "F2/CarPaint"
                 float nh = saturate(dot((float3)N, (float3)H));
                 // highlight size from the gloss: 0.35 -> exponent 34 (rubber sheen), 0.82 -> 240 (metal), 0.95 -> 416 (paint)
                 half sp = exp2(3.0 + 6.0 * gloss);
-                half spec = (half)pow(nh, (float)sp) * ndl * min(sp * 0.015, 6.0);
+                // every sun highlight as exp2(k (nh - 1)): the Blinn lobe nh^k (a spherical Gaussian) to within 1 % of its
+                // peak from k = 34 (gloss 0.35) up, 3.5 % at the broadest (k = 8, where the highlight is faint anyway);
+                // one exp2 each instead of pow's log2 + exp2 (float: GLES rule)
+                float nhe = (nh - 1.0) * 1.442695;
+                half spec = (half)exp2((float)sp * nhe) * ndl * min(sp * 0.015, 6.0);
                 // a second, much tighter sun glint on glossy paint (the crisp hot spot of a polished clear coat)
-                spec += (half)pow(nh, 2048.0) * ndl * 14.0 * saturate((gloss - 0.8) * 6.0);
+                spec += (half)exp2(2048.0 * nhe) * ndl * 14.0 * saturate((gloss - 0.8) * 6.0);
                 // a broad soft sun sheen on the clear coat (the wide glow round the hot spot a real lacquer shows,
                 // so a panel turned towards the sun brightens over a large area, not only in a pin-point)
-                spec += (half)pow(nh, 48.0) * ndl * 0.6 * saturate((gloss - 0.7) * 5.0);
+                spec += (half)exp2(48.0 * nhe) * ndl * 0.6 * saturate((gloss - 0.7) * 5.0);
                 spec *= specK * ao * inShade * (half)ush;
                 // the halo's satin coat mirrors the sky mostly neutral (rimK > 0 only on the halo; a float mask)
                 half envL = dot(env, half3(0.2126, 0.7152, 0.0722));
@@ -731,7 +735,7 @@ Shader "F2/CarPaint"
                 float coat = max(saturate((0.04 + 0.96 * x2 * x2 * (0.75 + 0.25 * x)) * coat0 * (1.0 + 0.35 * _Wet) + 0.03 * _Wet), 0.22 * mir);
                 half nh = saturate(dot(N, normalize(L + V)));
                 half sp = min(exp2(3.0 + 6.0 * gloss), 128.0); // (per vertex: no tighter than the mesh can show)
-                half spec = pow(nh, sp) * ndl * min(sp * 0.02, 3.0);
+                half spec = (half)exp2((float)sp * 1.442695 * ((float)nh - 1.0)) * ndl * min(sp * 0.02, 3.0); // (= nh^sp, one exp2: see the full pass)
                 half wrapL = saturate((dot(N, L) + 0.1) * (1.0 / 1.1)) * 1.08; // (as the full pass: more sun / shade contrast)
                 o.diff = (wrapL * _LightColor0.rgb + ShadeSH9(half4(N, 1)) * 0.82) * (1.0 - metal0 * 0.85) * (1.0 - 0.12 * _Wet) * (1.0 - coat);
                 o.add = env * coat;

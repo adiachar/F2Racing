@@ -56,7 +56,6 @@ Shader "F2/Road"
             #pragma multi_compile __ FOG_LINEAR // the game only uses linear fog (Sky.cs): 2 variants, not 4 (multi_compile_fog)
             #pragma multi_compile __ F2_ULTRA // Ultra graphics level (GameManager.SetGraphics): the kerb relief lit per pixel
             #pragma target 3.0
-            #pragma multi_compile __ F2_ULTRA_SHADOWS // Ultra level only: the cars' real sun shadow on the road (UltraShadow.cs)
             #define ROAD_HQ 1
             #include "Road.cginc"
             ENDCG
