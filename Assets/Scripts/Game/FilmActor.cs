@@ -32,11 +32,16 @@ public sealed class FilmActor
     public Quaternion helmetFrameInv = Quaternion.identity; public Vector3 helmetCentre; // (the held helmet's own frame)
 
     readonly BodyClear clear;
+    // the hands at rest (a straight wrist) and the palm's direction in the hand's own frame (the rest pose is a T-pose: palms down)
+    readonly Quaternion restHandL, restHandR; readonly Vector3 palmL, palmR;
     static readonly People.PoseBuf pa = new People.PoseBuf(), pb = new People.PoseBuf();
 
     public FilmActor(People.Rig r, bool solveBody)
     {
         rig = r;
+        { Transform hl = r.b[People.JHandL], hr = r.b[People.JHandR];
+          restHandL = hl.localRotation; restHandR = hr.localRotation;
+          palmL = Quaternion.Inverse(hl.rotation) * Vector3.down; palmR = Quaternion.Inverse(hr.rotation) * Vector3.down; }
         if (solveBody)
         {
             var smr = r.go.GetComponent<SkinnedMeshRenderer>();
@@ -47,6 +52,19 @@ public sealed class FilmActor
         }
     }
 
+    // the wrist straight and the forearm turned about its own axis so the palm faces `want` (the IK of a limb leaves
+    // the forearm's roll to chance: a hand twisted back, the palm outwards), by weight w
+    void Palm(bool left, Vector3 want, float w)
+    {
+        if (w <= 0.001f) return;
+        Transform L = rig.b[left ? People.JLoL : People.JLoR], H = rig.b[left ? People.JHandL : People.JHandR];
+        H.localRotation = Quaternion.Slerp(H.localRotation, left ? restHandL : restHandR, Mathf.Clamp01(w));
+        Vector3 a = H.position - L.position; if (a.sqrMagnitude < 1e-8f) return; a.Normalize();
+        Vector3 n = H.rotation * (left ? palmL : palmR);
+        n -= a * Vector3.Dot(n, a); want -= a * Vector3.Dot(want, a);
+        if (n.sqrMagnitude < 1e-6f || want.sqrMagnitude < 1e-6f) return;
+        L.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(n, want, a) * Mathf.Clamp01(w), a) * L.rotation;
+    }
     static void Turn(Transform b, float deg, Vector3 axis) { b.rotation = Quaternion.AngleAxis(deg, axis) * b.rotation; }
     static float Wave01(float t, float hz) => 0.5f - 0.5f * Mathf.Cos(t * hz * 2f * Mathf.PI);
     const float TwoPi = 2f * Mathf.PI;
@@ -116,19 +134,23 @@ public sealed class FilmActor
             Vector3 c = chest + fwd * (0.30f * s) - up * (0.10f * s);
             r.Arm(true, c - right * (open * s), clap, -right - up * 0.7f);
             r.Arm(false, c + right * (open * s), clap, right - up * 0.7f);
+            Palm(true, right + up * 0.2f, clap); Palm(false, -right + up * 0.2f, clap);   // (palms facing)
         }
         if (cheer > 0.001f)
         {
-            // both fists up over the head, a slow pump
-            float pL = Mathf.Sin(tt * 1.3f * TwoPi), pR = Mathf.Sin(tt * 1.3f * TwoPi + 0.5f);
-            r.Arm(true, shL + up * ((0.50f + 0.05f * pL) * s) - right * (0.13f * s) + fwd * (0.07f * s), cheer, -right + fwd * 0.2f);
-            r.Arm(false, shR + up * ((0.50f + 0.05f * pR) * s) + right * (0.13f * s) + fwd * (0.07f * s), cheer, right + fwd * 0.2f);
+            // both fists raised beside the head, the elbows bent and out (a "yes!", not hands up), a slow pump; a little
+            // higher when he looks to the sky
+            float pL = Mathf.Sin(tt * 1.3f * TwoPi), pR = Mathf.Sin(tt * 1.3f * TwoPi + 0.5f), hi = 0.36f + 0.10f * lookUp;
+            r.Arm(true, shL + up * ((hi + 0.045f * pL) * s) - right * (0.20f * s) + fwd * (0.10f * s), cheer, -right - up * 0.3f);
+            r.Arm(false, shR + up * ((hi + 0.045f * pR) * s) + right * (0.20f * s) + fwd * (0.10f * s), cheer, right - up * 0.3f);
+            Palm(true, right * 0.8f + fwd * 0.4f, cheer); Palm(false, -right * 0.8f + fwd * 0.4f, cheer);   // (the palms in, as a fist)
         }
         if (wave > 0.001f)
         {
             // the right hand beside the head, the forearm swinging from the elbow
             Vector3 p = shR + up * (0.30f * s) + right * (0.20f * s) + fwd * (0.12f * s) + right * (0.09f * s * Mathf.Sin(tt * 1.8f * TwoPi));
             r.Arm(false, p, wave, right - up * 0.6f);
+            Palm(false, fwd - right * 0.3f, wave);   // (the palm to whoever he waves at)
         }
         Vector3 phonePalm = Vector3.zero;
         if (phone > 0.001f)
@@ -145,6 +167,7 @@ public sealed class FilmActor
             helmetC = pel + up * (0.30f * s) + fwd * (0.38f * s);
             r.Arm(true, helmetC - right * (0.165f * s) + up * (0.02f * s), helmet, -right - up * 0.6f);
             r.Arm(false, helmetC + right * (0.165f * s) + up * (0.02f * s), helmet, right - up * 0.6f);
+            Palm(true, right, helmet); Palm(false, -right, helmet);   // (the palms on the shell's sides, not twisted)
         }
         if (flag > 0.001f)
         {
