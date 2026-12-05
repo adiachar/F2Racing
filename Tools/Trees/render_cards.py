@@ -53,13 +53,16 @@ def broadleaf(seed, k=1.0):
     # round park tree (lime / maple): a leader to the top, limbs from a fifth of the height, a full round crown
     P = {"levels": [
         dict(length=8.6, radius=0.30, sections=10, segments=8, taper=0.85, gnarl=0.03, children=12, start=0.17, end=0.92),
-        dict(length=4.4 * k, radius=0.55, sections=7, segments=5, taper=0.8, gnarl=0.12, force=(0, 0, 1), force_k=0.002,
-             angle=52, angle_var=14, prof="dome", len_var=0.2, children=7, start=0.2, end=1.0),
+        dict(length=4.6 * k, radius=0.55, sections=7, segments=5, taper=0.8, gnarl=0.12, force=(0, 0, 1), force_k=0.0015,
+             angle=58, angle_var=14, prof="dome", len_var=0.2, children=8, start=0.15, end=1.0),
         dict(length=2.0 * k, radius=0.55, sections=5, segments=4, taper=0.8, gnarl=0.16, force=(0, 0, 1), force_k=0.002,
              angle=48, angle_var=16, len_var=0.25, children=5, start=0.25, end=1.0),
         dict(length=0.9, radius=0.55, sections=3, segments=3, taper=0.85, gnarl=0.2, angle=45, angle_var=15, len_var=0.3)],
-        "leaves": dict(level=[2, 3], count=8, ref_len=0.9, size=0.66, size_var=0.25, start=0.15, angle=40, double=True, kind=0, tip=True)}
-    return G.grow(P, seed), {0: "lime"}, "oak"
+        "leaves": dict(level=[2, 3], count=11, ref_len=0.9, size=0.62, size_var=0.25, start=0.1, angle=45, double=True, kind=0, tip=False)}
+    T = G.grow(P, seed)
+    lo, hi = G.bounds(T)
+    envelope(T, seed, cz=0.58 * hi[2], rz=0.42 * hi[2], rx=0.36 * hi[2], lobes=0.16)
+    return T, {0: "lime"}, "oak"
 
 
 def oak(seed):
@@ -71,8 +74,11 @@ def oak(seed):
         dict(length=2.4, radius=0.55, sections=5, segments=4, taper=0.8, gnarl=0.2, force=(0, 0, 1), force_k=0.002,
              angle=50, angle_var=18, len_var=0.25, children=7, start=0.15, end=1.0),
         dict(length=1.0, radius=0.55, sections=3, segments=3, taper=0.85, gnarl=0.22, angle=45, angle_var=15, len_var=0.3)],
-        "leaves": dict(level=[2, 3], count=8, ref_len=1.0, size=0.7, size_var=0.25, start=0.15, angle=40, double=True, kind=0, tip=True)}
-    return G.grow(P, seed), {0: "oak"}, "oak"
+        "leaves": dict(level=[2, 3], count=10, ref_len=1.0, size=0.68, size_var=0.25, start=0.1, angle=45, double=True, kind=0, tip=False)}
+    T = G.grow(P, seed)
+    lo, hi = G.bounds(T)
+    envelope(T, seed, cz=0.57 * hi[2], rz=0.43 * hi[2], rx=0.78 * hi[2], lobes=0.15, flat_bottom=True)
+    return T, {0: "oak"}, "oak"
 
 
 def poplar(seed):
@@ -98,8 +104,11 @@ def stone_pine(seed):
              angle=58, angle_var=15, len_var=0.25, children=9, start=0.15, end=1.0),
         dict(length=0.75, radius=0.6, sections=3, segments=3, taper=0.85, gnarl=0.2, force=(0, 0, 1), force_k=0.008,
              angle=55, angle_var=20, len_var=0.3)],
-        "leaves": dict(level=[3], count=5, ref_len=0.7, size=0.62, size_var=0.25, start=0.3, angle=25, double=True, kind=0, tip=True)}
+        "leaves": dict(level=[2, 3], count=6, ref_len=0.7, size=0.6, size_var=0.25, start=0.4, angle=25, double=True, kind=0, tip=True)}
     T = G.grow(P, seed)
+    lo, hi = G.bounds(T)
+    z0 = 6.8 * 0.92
+    envelope(T, seed, cz=z0 + 0.35 * (hi[2] - z0), rz=0.75 * (hi[2] - z0), rx=10.0, lobes=0.1, squash=(z0, 0.55))
     G.transform(T, M=G.rot_axis((0, 1, 0), math.radians(5)))
     return T, {0: "tuft"}, "pine"
 
@@ -171,6 +180,38 @@ def merge(trees):
         T.wv += t.wv; T.wuv += t.wuv; T.wf += [(a + o, b + o, c + o) for a, b, c in t.wf]
         T.leaves += t.leaves
         T.lshade = getattr(T, "lshade", []) + getattr(t, "lshade", [1.0] * len(t.leaves))
+    return T
+
+
+def envelope(T, seed, cz, rz, rx, lobes=0.14, flat_bottom=False, squash=None):
+    """crown shaping: leaf sprays outside a lumpy ellipsoid (centre height cz, half height rz, radius rx) are cut, so the
+    crown has the tree's outline (a round dome, a flat umbrella) instead of spikes of single twigs; squash = (z0, k):
+    everything above z0 is pressed down towards it by k and widened by 1/sqrt(k) (umbrella pine)"""
+    rng = np.random.default_rng(seed)
+    if squash is not None:
+        z0, k = squash; wk = 1.0 / math.sqrt(k)
+        def sq(v):
+            v = np.array(v, float)
+            if v[2] > z0: v = np.array([v[0] * (1 + (wk - 1) * min(1, (v[2] - z0) / 2.0)), v[1] * (1 + (wk - 1) * min(1, (v[2] - z0) / 2.0)), z0 + (v[2] - z0) * k])
+            return v
+        T.wv = [sq(v) for v in T.wv]
+        T.leaves = [tuple([sq(c) for c in q[:4]] + [q[4]]) for q in T.leaves]
+    ph = rng.uniform(0, 6.28, 6); fr = rng.integers(2, 6, 6)
+
+    def outside(c, margin=1.0):
+        a = math.atan2(c[1], c[0]); el = math.atan2(c[2] - cz, math.hypot(c[0], c[1]))
+        lump = 1 + lobes * (math.sin(fr[0] * a + ph[0]) * 0.5 + math.sin(fr[1] * a + ph[1] + 2 * el) * 0.3 + math.sin(fr[2] * el + ph[2]) * 0.2)
+        dz = (c[2] - cz) / rz
+        if flat_bottom and dz < 0: dz *= 1.6
+        return math.sqrt((c[0] / rx) ** 2 + (c[1] / rx) ** 2 + dz * dz) > lump * margin
+    keep, kept_sh = [], []
+    sh = getattr(T, "lshade", None) or [1.0] * len(T.leaves)
+    for q, f in zip(T.leaves, sh):
+        if not outside((q[0] + q[1] + q[2] + q[3]) * 0.25): keep.append(q); kept_sh.append(f)
+    T.leaves = keep; T.lshade = kept_sh
+    # bare twigs beyond the cut crown go too (open tube ends inside the leaves: never seen)
+    out = [outside(v, 0.97) and math.hypot(v[0], v[1]) > 0.6 for v in T.wv]
+    T.wf = [f for f in T.wf if not (out[f[0]] or out[f[1]] or out[f[2]])]
     return T
 
 
