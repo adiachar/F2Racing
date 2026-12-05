@@ -41,6 +41,11 @@ def fix(A, gp, verbose=True):
         D = NV[vred & side].mean(0) - NV[vdark & side].mean(0); D /= np.linalg.norm(D) + 1e-9
         k = vdark & side
         pal[k] = 1.0 - dn.smooth(NV[k] @ D, -0.40, -0.10)   # (facing the palm's way: grip; the tops, the sides: red)
+    # (Adi: "I don't want finger nails to be visible there": the fingertips' last ~14 mm red all round, the grip on a
+    #  finger pad stops short of its tip, so no black shows round a tip's end from any side, even under the curled
+    #  fingers)
+    tz = tip_zone(gp, verbose)
+    pal *= tz
     use = vred | vdark; tu = cKDTree(PV[use]); iu = np.nonzero(use)[0]; ps = pal.copy()
     for k in iu:
         j = iu[tu.query_ball_point(PV[k], 0.004)]
@@ -125,6 +130,37 @@ def fix(A, gp, verbose=True):
     old[C] = out[C]
     A.nrm[ty:ty + th, tx:tx + tw] = bleed(old, C)   # (the texels no face covers: so the mips do not pull flat normals in)
     if verbose: print('  gloves: seam welts + topstitch, palm grip dots (%.2f mm a texel)' % texmm)
+
+
+def tip_zone(gp, verbose=True, R=0.015, soft=0.004):
+    """per vertex: 0 on a fingertip's last R (geodesic, m), 1 from R + soft on. The tips: on each hand (the welded
+    mesh's connected pieces), the points farther from the cuff's opening (its open edge) than all the surface within
+    30 mm round them, geodesic: a finger's end, not a bump or a fold"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import dijkstra, connected_components
+    PV = gp.P.astype(np.float64)
+    key = np.round(PV / 1e-5).astype(np.int64)
+    _, wid, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    inv = inv.reshape(-1); PW = PV[wid]; nW = len(PW)
+    t = inv[np.asarray(gp.I).reshape(-1, 3)]
+    e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); e = e[e[:, 0] != e[:, 1]]
+    w = np.linalg.norm(PW[e[:, 0]] - PW[e[:, 1]], axis=1)
+    G = coo_matrix((w, (e[:, 0], e[:, 1])), shape=(nW, nW)).tocsr(); G = G.maximum(G.T)
+    es = np.sort(e, axis=1); u, c = np.unique(es, axis=0, return_counts=True); edge = np.unique(u[c == 1])
+    nc, lab = connected_components(G, directed=False)
+    tips = []
+    for h in range(nc):
+        sel = lab == h; src = np.intersect1d(edge, np.nonzero(sel)[0])
+        if sel.sum() < 100 or not len(src): continue
+        dw = dijkstra(G, indices=src, min_only=True)
+        keep = [k for k in np.nonzero(sel & (dw > 0.4 * dw[sel].max()))[0]
+                if dw[k] >= dw[np.isfinite(dijkstra(G, indices=int(k), limit=0.03))].max() - 1e-9]
+        tips += keep
+        if verbose: print('  gloves: %d fingertips on a hand (%s mm from the cuff), their last %.0f mm red all round' % (len(keep), ', '.join('%.0f' % (dw[k] * 1000) for k in keep), R * 1000))
+    if not tips: return np.ones(len(PV))
+    dt = dijkstra(G, indices=np.array(tips), min_only=True, limit=R + soft + 0.002)
+    z = np.clip((dt - R) / soft, 0, 1); z[~np.isfinite(dt)] = 1.0
+    return z[inv]
 
 
 def bleed(img, C, dist=False):
