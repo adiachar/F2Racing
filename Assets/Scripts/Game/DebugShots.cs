@@ -54,6 +54,12 @@
 //   postmode full | short (default full; short: slow motion 0-3.6, podium 3.6-16.2 / 3.6-10 out of the top 3)
 //   fly / at / fov / three / overview / yaw: cinematic still cameras (ShotCine.cs)
 //   autofill 0 = build the circuit without the generated scenery fill (Resources/MapEdits/Auto, Tools/Scenery) for A/B
+//   film     brake: a braking film for camera previews (the Braking jolt setting): the player's car from s (the first s)
+//            at kmh (default the racing line's speed there) along the racing line, full throttle until brakeat (s, default
+//            0.5), then the brake pressed in as the game's pedal does; frame by frame at fps (default 30) for filmdur s
+//            (default 2.2). The physics stays frozen (a separate FormulaCar gives the speed and the forces) and the camera
+//            springs step once per frame. Every cam twice: cam=<name>_old (Braking jolt off), then <name>_new (on);
+//            chase | far | cockpit | halo. Use cars=0 (the rivals are not moved).
 //   settle   seconds to wait after each placement (real time)             default 1.0 (first shot + warm)
 //   warm     extra seconds before the first shot (shaders, textures)      default 3
 //   ack      1 = after SHOT_READY wait until the page sets window.__shotAck = i (the harness does this after its
@@ -162,6 +168,55 @@ public partial class GameManager
         camMode = camIdx;
         tvWasOn = true; camVel = Vector3.zero; tvCur = -1; tvCarIdx = -1; // chase: snap, no swoop; TV: fresh camera pick
         if (cam != null && camIdx != TvMode) cam.fieldOfView = camIdx == 2 ? fovCockpit : camIdx == 3 ? fovCockpit + 11 + 0.06f * haloBackPct : fovChase;
+    }
+
+    // ---------------------------------------------------------------- film=brake (camera previews, see the header)
+    internal float shotFeelDt;   // shot mode: the camera springs' step (s) for the next LateUpdate; 0 = they hold (the game is frozen)
+    FormulaCar filmCar; double filmS, filmBrake, filmGas; float filmT;
+
+    internal void ShotFilmBegin(double s0, int camIdx, double kmh, bool jolt)
+    {
+        int i = ((int)System.Math.Round(s0 / track.ds) % track.N + track.N) % track.N;
+        if (kmh <= 0) kmh = line.speed[i] * 3.6;
+        ShotPlace(s0, camIdx, kmh);
+        brakeJolt = jolt; DriverFeel.LungeOn = jolt;
+        feel.Reset(); gLon = gLat = 0; shotFeelDt = 0;
+        filmCar = new FormulaCar(car.cfg.Clone()) { vx = kmh / 3.6 };
+        for (int k = 0; k < 240; k++) filmCar.Step(new CarInput(0, 1, 0), H); // a second flat out: settled forces, the right gear
+        filmCar.vx = kmh / 3.6;
+        filmS = s0; filmBrake = 0; filmGas = 1; filmT = 0;
+        gLon = (float)filmCar.axLong;
+        ShotFilmPose();
+    }
+
+    // one film frame of dt s: the pedals move as the game's do (brake in at 8/s, throttle off at 10/s), the car follows the
+    // racing line at the film car's speed; the next LateUpdate steps the camera springs by dt
+    internal void ShotFilmStep(float dt, float brakeAt)
+    {
+        filmT += dt;
+        bool brk = filmT > brakeAt;
+        filmBrake = brk ? System.Math.Min(1, filmBrake + 8 * dt) : 0;
+        filmGas = brk ? System.Math.Max(0, filmGas - 10 * dt) : 1;
+        int n = Mathf.Max(1, Mathf.RoundToInt(dt * 240f));
+        for (int k = 0; k < n; k++) { double v0 = filmCar.vx; filmCar.Step(new CarInput(0, filmGas, filmBrake), H); filmS += 0.5 * (v0 + filmCar.vx) * H; }
+        gLon += ((float)filmCar.axLong - gLon) * Mathf.Min(1, dt * 6); gLat = 0; // the game's own smoothing (Update)
+        float w = (float)(filmCar.vx / car.cfg.wheelRadius);
+        visF = Mathf.Repeat(visF + Mathf.Clamp(w * dt, -0.5f, 0.5f), Mathf.PI * 2); visR = visF;
+        ShotFilmPose();
+        shotFeelDt = dt;
+    }
+
+    // the player's car on the racing line at filmS, between its points (snapped to a point it would judder)
+    void ShotFilmPose()
+    {
+        int N = track.N; double u = filmS / track.ds; int i = (int)System.Math.Floor(u); double f = u - i;
+        i = (i % N + N) % N; int j = (i + 1) % N, a = (i + N - 1) % N, b = (j + 1) % N;
+        double h0 = System.Math.Atan2(line.y[j] - line.y[a], line.x[j] - line.x[a]), h1 = System.Math.Atan2(line.y[b] - line.y[i], line.x[b] - line.x[i]);
+        double dh = System.Math.Atan2(System.Math.Sin(h1 - h0), System.Math.Cos(h1 - h0));
+        car.x = line.x[i] + (line.x[j] - line.x[i]) * f; car.y = line.y[i] + (line.y[j] - line.y[i]) * f; car.heading = h0 + dh * f;
+        car.vx = filmCar.vx; car.vy = 0; car.r = 0;
+        car.ax = filmCar.ax; car.axLong = filmCar.axLong; car.brake = filmCar.brake; car.throttle = filmCar.throttle; car.gear = filmCar.gear; car.rpm = filmCar.rpm;
+        px = car.x; py = car.y; ph = car.heading; pd = car.delta; psi = car.steerIn; acc = 0;
     }
 
     // rival k: metres ahead of the player along the lap (negative = behind) and sideways offset from the racing line
@@ -340,6 +395,38 @@ public class DebugShots : MonoBehaviour
                 else { while (Time.realtimeSinceStartup - tr < hold) yield return null; }
             }
             Title("SHOT_DONE " + introTimes.Count);
+            yield break;
+        }
+        if (Get(q, "film", "") == "brake")
+        {
+            // film=brake (see the header): each cam with the Braking jolt off, then on
+            float fps = Mathf.Clamp(GetF(q, "fps", 30f), 5f, 60f), dur = Mathf.Clamp(GetF(q, "filmdur", 2.2f), 0.2f, 10f), brakeAt = GetF(q, "brakeat", 0.5f);
+            int filmCams = 0; foreach (string c in cams) if (c != "tv") filmCams++;
+            int frames = Mathf.RoundToInt(dur * fps), total = frames * filmCams * 2, k = 0;
+            for (int vi = 0; vi < 2; vi++)
+                foreach (string cam in cams)
+                {
+                    if (cam == "tv") continue;
+                    gm.ShotFilmBegin(spots[0], GameManager.ShotCam(cam), kmh, vi == 1);
+                    float wait = settle + (k == 0 ? warm : 0f), ts = Time.realtimeSinceStartup;
+                    int f0 = Time.frameCount;
+                    while (Time.frameCount - f0 < 8 || Time.realtimeSinceStartup - ts < wait) yield return null;
+                    for (int f = 0; f < frames; f++)
+                    {
+                        gm.ShotFilmStep(1f / fps, brakeAt);
+                        yield return null; // that frame's LateUpdate stepped the camera springs once
+                        gm.shotFeelDt = 0f;
+                        int f1 = Time.frameCount;
+                        while (Time.frameCount - f1 < 2) yield return null; // the car and camera drawn at the new pose
+                        string fs = ((f + 1) / fps).ToString("0.000", CultureInfo.InvariantCulture);
+                        Title($"SHOT_READY {k} {total} s={fs} cam={cam}_{(vi == 1 ? "new" : "old")}");
+                        float tr = Time.realtimeSinceStartup;
+                        if (ack) { while (ShotsAck() < k && Time.realtimeSinceStartup - tr < ackTimeout) yield return null; }
+                        else { while (Time.realtimeSinceStartup - tr < hold) yield return null; }
+                        k++;
+                    }
+                }
+            Title("SHOT_DONE " + k);
             yield break;
         }
         int count = spots.Count * cams.Count, n = 0;
