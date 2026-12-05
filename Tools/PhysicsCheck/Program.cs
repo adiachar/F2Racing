@@ -15,6 +15,19 @@ string[] CircuitNames = FormulaSim.Circuits.All.Select(c => c.name).ToArray();
 // A steady corner on flat ground at a set speed and radius (steering held by a yaw-rate controller, throttle holding
 // the speed), then FULL throttle with the steering frozen for 2.5 s: does the rear step out (body slip angle grows),
 // and how fast. Per class, TC Off / Low, rear grip 100 / 94 / 88 %. Pure check, changes nothing.
+if (args.Length > 0 && args[0] == "boost") // guard: the BOOST button must deploy and must add power at speed (run: dotnet run -c Release -- boost)
+{
+    double Run(bool boost, out int act)
+    {
+        var car = new FormulaCar(new CarConfig { fuelStart = 70 }) { vx = 60 / 3.6 }; car.gear = 2; car.standingStart = false; act = 0;
+        for (int i = 0; i < (int)(6.0 / H); i++) { car.boostOn = boost; car.Step(new CarInput(0, 1, 0), H); if (car.boostActive) act++; }
+        return car.x;
+    }
+    double d0 = Run(false, out int a0), d1 = Run(true, out int a1);
+    Console.WriteLine($"boost off: {d0:F1} m ({a0} active steps); boost on: {d1:F1} m ({a1} active steps)");
+    if (a0 != 0 || a1 < 100 || d1 <= d0) { Console.WriteLine("BOOST GUARD FAILED"); System.Environment.Exit(1); }
+    Console.WriteLine("boost guard ok"); return;
+}
 if (args.Length > 0 && args[0] == "spin")
 {
     foreach (int cls in new[] { 0 })

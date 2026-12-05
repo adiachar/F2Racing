@@ -765,6 +765,7 @@ public partial class GameManager : MonoBehaviour
         LookBackInput(); // the LOOK BACK button / key (GameManagerLookBack.cs), before ReadInput: its finger never steers
         var input = ReadInput(dt);
         ErsButtonsInput(); // BOOST and OVERTAKE buttons into the car (RaceHud.cs)
+        if (car != null && car.boostOn && input.brake <= 0 && input.throttle > 0.4) input.throttle = 1; // BOOST held = full throttle too: the car only boosts at >= 90% pedal and a thumb on the analog pedal rarely holds that while the other thumb is on BOOST
         acc += dt;
         // steering is read once per frame but the physics takes 4-8 steps per frame: ramp it smoothly across them
         // (SteerFilter.cs) instead of one jump per frame and then nothing (the wheel turned in small steps)
