@@ -110,21 +110,22 @@ Shader "F2/CarPaint"
         float th = atan2(op.z, op.y);
         float sw = smoothstep(0.55, 0.85, abs(on.x));
         float4 g = tex2Dlod(_F2Micro, float4(th * 4.6208, lerp(op.x * 14.0, r * 4.6, sw), 0.0, lg));            // 29 tiles round
-        float4 sc = tex2Dlod(_F2Micro, float4(th * 0.3183, lerp(op.x, r * 0.33, sw), 0.0, MicroLod(fwm, 1.0))); // 2 tiles round: blotches ~5 cm
+        float4 sc = tex2Dlod(_F2Micro, float4(th * 0.6366, lerp(op.x * 2.0, r * 0.66, sw), 0.0, MicroLod(fwm, 2.0))); // 4 tiles round: blotches ~2.5 cm
         glossAdd += (half)((g.r - 0.5) * 0.16 * mk);
         coatK *= 1.0 + (half)((g.g - 0.5) * 0.5 * mk);
         float marb = smoothstep(0.66, 0.92, sc.b) * (0.55 + 0.45 * g.a);
-        base += half3(0.03, 0.03, 0.028) * (half)(marb * mk);
-        // lettering: on the sidewalls, between the moulded rings (r 0.745 .. 0.875), two copies opposite each other
+        base += half3(0.021, 0.021, 0.02) * (half)(marb * mk);
+        // lettering: on the sidewalls, below the compound ring (CarModel.StripeMesh: r 0.79 .. 0.86) and above the moulded
+        // ring (0.655 .. 0.70): r 0.695 .. 0.785, two copies opposite each other
         float ll = log2(max(fwm / 0.0009, 1.0));
         float lk = _F2MicroK * saturate(3.0 - ll);
-        if (lk > 0.002 && abs(on.x) > 0.6 && r > 0.745 && r < 0.875)
+        if (lk > 0.002 && abs(on.x) > 0.6 && r > 0.695 && r < 0.785)
         {
             float d1 = th - 1.0; d1 -= 6.2832 * floor(d1 / 6.2832 + 0.5);
             float d2 = d1 + 3.1416; d2 -= 6.2832 * floor(d2 / 6.2832 + 0.5);
             float d = abs(d1) < abs(d2) ? d1 : d2;
             float side = on.x > 0.0 ? 1.0 : -1.0; // reads the same way from outside on both faces
-            float cov = tex2Dlod(_F2TyreLabel, float4(0.5 + side * d * 1.1685, (r - 0.745) / 0.13, 0.0, ll)).r * lk;
+            float cov = tex2Dlod(_F2TyreLabel, float4(0.5 + side * d * 1.5417, (r - 0.695) / 0.09, 0.0, ll)).r * lk;
             base = lerp(base, half3(0.34, 0.34, 0.32), (half)(cov * 0.85));
             coatK *= 1.0 - (half)(0.6 * cov);
         }
@@ -527,21 +528,21 @@ Shader "F2/CarPaint"
                 // panels came out one flat colour. PaintRoll (hue kept) brings the shading back.
                 diff = (half3)PaintRoll((float3)diff, fabric);
                 diff *= inShade;
-                // clear-coat orange peel (body paint only, within ~2 m of the camera: a 1.7 mm texel is bigger than a pixel
-                // beyond that and the read is skipped): the normal wobbles by ~2 degrees, which breaks up the tight sun
+                // clear-coat orange peel (body paint only, within ~2 m of the camera: a 1.3 mm texel is bigger than a pixel
+                // beyond that and the read is skipped): the normal wobbles by ~1 degree, which breaks up the tight sun
                 // glint and the sky mirror the way real lacquer does. The sun term above kept the smooth normal.
                 #if !defined(_CARBON) && !defined(_TYRE) && !defined(_WHEEL) && !defined(_HELMET)
                 {
                     #if defined(_MERGED)
                     float pk = (MIs(MId(i.col.a), 0) + MIs(MId(i.col.a), 1)) * (1.0 - _Far);
                     #else
-                    float pk = 1.0;
+                    float pk = step(0.8, (float)_Coat) * step((float)_Metal, 0.5); // the body paint only (not the metal part with the mirror glass)
                     #endif
-                    float pf = _F2MicroK * pk * saturate(2.5 - MicroLod(fwm, 9.0));
+                    float pf = _F2MicroK * pk * saturate(2.5 - MicroLod(fwm, 12.0));
                     if (pf > 0.002)
                     {
-                        float4 pg = Micro(i.op, onF, 9.0, MicroLod(fwm, 9.0));
-                        N = normalize(N + (half3)((pg.rgb - 0.5) * 0.045 * pf));
+                        float4 pg = Micro(i.op, onF, 12.0, MicroLod(fwm, 12.0));
+                        N = normalize(N + (half3)((pg.rgb - 0.5) * 0.024 * pf));
                     }
                 }
                 #endif
