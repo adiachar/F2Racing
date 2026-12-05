@@ -14,11 +14,11 @@ public static class WorldBuilder
     static Material baseMat;
     // true when Road.shader draws the road (asphalt, rubber, lines, kerbs, grid); Scenery.Rubber then adds no overlay
     public static bool RoadShaded;
-    // graphics level the world is built for: 1 Low, 2 Medium, 3 High (GameManager's "gfx" setting; Auto = Medium,
+    // graphics level the world is built for: 1 Low, 2 Medium, 3 High, 4 Ultra (GameManager's "gfx" setting; Auto = Medium,
     // or Low once Auto has stepped down to it). Set in Build from LiveGfx.
     public static int Gfx = 2;
     // The level the game is running at now. GameManager.SetGraphics (start, every settings change, Auto's step down)
-    // leaves a signature no Unity default quality level has: shadowDistance 55 (Low/Medium) or 90 (High), anisotropic
+    // leaves a signature no Unity default quality level has: shadowDistance 55 (Low/Medium), 90 (High) or 120 (Ultra), anisotropic
     // filtering Disable on Low and ForceEnable on Medium/High. That live state wins over PlayerPrefs "gfx", which
     // StartSession only saves after it has built the world (so a level just changed in the menu is not there yet).
     // Before the first SetGraphics (GameManager.Start's own build) the pref is still what Start loaded, so it is used
@@ -28,6 +28,7 @@ public static class WorldBuilder
         get
         {
             float sd = QualitySettings.shadowDistance;
+            if (sd == 120f) return 4;
             if (sd == 55f || sd == 90f)
             {
                 var af = QualitySettings.anisotropicFiltering;
@@ -35,7 +36,7 @@ public static class WorldBuilder
                 return sd == 90f ? 3 : 2; // Enable or ForceEnable (SetGraphics now uses Enable on Medium/High)
             }
             int s = PlayerPrefs.GetInt("gfx", 0);
-            return s == 0 ? 2 : Mathf.Clamp(s, 1, 3);
+            return s == 0 ? 2 : Mathf.Clamp(s, 1, 4);
         }
     }
     // the world on screen was built for another level than the game now runs at (GameManager.LoadMap can rebuild on it)
@@ -393,6 +394,80 @@ public static class WorldBuilder
         var go = MeshObj("Verge", v, uv, tri, grass, true, uv2); go.transform.SetParent(root);
         BakeTint.Add(go.GetComponent<MeshFilter>().sharedMesh, tint.ToArray());
     }
+    // How much rubber each track point's racing line carries (0..1, Road.shader uv2.y). Tyres lay rubber where they
+    // work hardest: a simple speed model along the line (lateral grip with downforce, engine, brakes; load time only,
+    // nothing here feeds the physics), then braking (heaviest), cornering and traction out of slow corners, smoothed
+    // over ~±18 m. The straights keep a lighter line (0.5).
+    static float[] RubberMap(Track t, RacingLine rl)
+    {
+        int n = t.N; var rub = new float[n];
+        if (rl == null || rl.curv == null || rl.N != n) { for (int i = 0; i < n; i++) rub[i] = 0.55f; return rub; }
+        var v2 = new double[n]; // speed squared
+        const double Mu = 1.7, G = 9.81, Aero = 0.003, VMax = 92.0;
+        for (int i = 0; i < n; i++)
+        {
+            double k = System.Math.Abs(rl.curv[i]), den = k - Mu * Aero;
+            v2[i] = den <= 1e-6 ? VMax * VMax : System.Math.Min(VMax * VMax, Mu * G / den);
+        }
+        double Seg(int i) => rl.ds != null && rl.ds.Length == n ? System.Math.Max(rl.ds[i], 0.1) : t.ds;
+        // twice round: the limits carry over the start line
+        for (int pass = 0; pass < 2; pass++)
+        {
+            for (int i = 0; i < n; i++)   // engine: forward
+            {
+                int j = (i + 1) % n; double v = System.Math.Sqrt(v2[i]);
+                double acc = System.Math.Max(2.0, 13.0 - 0.13 * v);
+                v2[j] = System.Math.Min(v2[j], v2[i] + 2 * acc * Seg(i));
+            }
+            for (int i = n - 1; i >= 0; i--)   // brakes: backward
+            {
+                int j = (i + 1) % n;
+                double brk = Mu * (G + Aero * v2[j]);
+                v2[i] = System.Math.Min(v2[i], v2[j] + 2 * brk * Seg(i));
+            }
+        }
+        var e = new double[n];
+        for (int i = 0; i < n; i++)
+        {
+            int j = (i + 1) % n; double d = 2 * Seg(i), dv = v2[j] - v2[i];
+            double lat = v2[i] * System.Math.Abs(rl.curv[i]);                 // m/s^2
+            double brk = System.Math.Max(0, -dv / d), acc = System.Math.Max(0, dv / d);
+            double spin = Mathf.Clamp01((float)(1.4 - System.Math.Sqrt(v2[i]) / 45.0)); // wheelspin: slow exits only
+            e[i] = System.Math.Min(1.0, lat / 40.0 * 0.75 + brk / 38.0 + acc / 10.0 * 0.6 * spin);
+        }
+        int W = System.Math.Max(1, (int)System.Math.Round(18.0 / t.ds)); double sum = 0;
+        for (int k = -W; k <= W; k++) sum += e[((k % n) + n) % n];
+        for (int i = 0; i < n; i++)
+        {
+            double m = sum / (2 * W + 1);
+            rub[i] = 0.5f + 0.5f * Mathf.Clamp01((float)System.Math.Pow(m, 0.7) * 1.05f); // (heaviest ~10% of the lap, median ~0.65)
+            sum += e[(i + W + 1) % n] - e[((i - W) % n + n) % n];
+        }
+        return rub;
+    }
+
+    // Each circuit's road: asphalt tone, dust colour and how worn it is (Road.shader _Wear: x repair patches, y rubber,
+    // z sealed cracks, w off-line dust). Old, patched public roads and sun-bleached southern circuits are lighter
+    // and more patched; recently relaid ones darker and cleaner; sandy / dusty surroundings tint the dust.
+    static void RoadLook(Track t, out Color asphalt, out Color dust, out Vector4 wear)
+    {
+        string id = t.def != null ? t.def.id : "";
+        asphalt = new Color(0.357f, 0.357f, 0.362f); dust = new Color(0.52f, 0.50f, 0.47f); wear = new Vector4(0.5f, 1f, 0.5f, 0.5f);
+        switch (id)
+        {
+            case "monaco":      asphalt = new Color(0.348f, 0.348f, 0.357f);   wear = new Vector4(0.95f, 1f, 0.9f, 0.5f); break; // public streets: patch on patch
+            case "monza":       asphalt = new Color(0.362f, 0.357f, 0.357f);  wear = new Vector4(0.75f, 1f, 0.7f, 0.5f); break;
+            case "spa":         asphalt = new Color(0.338f, 0.343f, 0.348f);  wear = new Vector4(0.55f, 1f, 0.55f, 0.4f); break;  // damp Ardennes: darker
+            case "silverstone": asphalt = new Color(0.343f, 0.343f, 0.352f); wear = new Vector4(0.3f, 0.9f, 0.35f, 0.45f); break; // relaid
+            case "suzuka":      asphalt = new Color(0.352f, 0.352f, 0.357f); wear = new Vector4(0.55f, 1f, 0.5f, 0.45f); break;
+            case "austin":      asphalt = new Color(0.376f, 0.371f, 0.367f);  wear = new Vector4(0.85f, 1f, 0.85f, 0.6f); dust = new Color(0.56f, 0.51f, 0.45f); break; // bumpy, patched
+            case "budapest":    asphalt = new Color(0.381f, 0.376f, 0.367f);  wear = new Vector4(0.6f, 1f, 0.55f, 0.85f); dust = new Color(0.56f, 0.52f, 0.46f); break; // dusty, little used
+            case "catalunya":   asphalt = new Color(0.376f, 0.371f, 0.362f); wear = new Vector4(0.5f, 1f, 0.5f, 0.65f); dust = new Color(0.57f, 0.52f, 0.45f); break; // sun-bleached
+            case "spielberg":   asphalt = new Color(0.348f, 0.348f, 0.352f);  wear = new Vector4(0.4f, 0.95f, 0.4f, 0.45f); break;
+            case "zandvoort":   asphalt = new Color(0.338f, 0.338f, 0.343f);  wear = new Vector4(0.3f, 0.9f, 0.3f, 0.8f); dust = new Color(0.60f, 0.56f, 0.46f); break; // blown sand
+        }
+    }
+
     static bool Street(Track t) => t.def != null ? t.def.style == CircuitStyle.Street : t.width < 10.0;
 
     // Bridges (HeightField.OnDeck: Suzuka's upper leg over the lower one): a concrete slab under the deck, as wide as
@@ -543,7 +618,7 @@ public static class WorldBuilder
         var sunGo = new GameObject("Sun"); sunGo.transform.SetParent(root);
         var sun = sunGo.AddComponent<Light>(); sun.type = LightType.Directional; sun.color = new Color(1f, 0.95f, 0.86f); sun.intensity = 1.45f;
         sun.shadows = LightShadows.Soft; sun.shadowStrength = 0.8f; sun.shadowBias = 0.03f; sun.shadowNormalBias = 0.3f;
-        sunGo.transform.rotation = Quaternion.Euler(48, -35, 0);
+        sunGo.transform.rotation = Quaternion.Euler(38, -35, 0); // afternoon (~4 pm): 38 deg makes shadows ~40 % longer than 48 (walls, barriers, cars)
         var skyLook = Sky.Setup(t, Street(t), sun);
 
         // ground: Ground.shader (world-space detail + a macro layer, mowing stripes, barrier wear, gravel ruts) on the
@@ -661,19 +736,12 @@ public static class WorldBuilder
         MeshRenderer roadR = null; Material roadMat = null;
         if (RoadShaded)
         {
-            // the racing line the rubber follows (the same line GameManager draws), and how much rubber each part
-            // of it gets: more in corners, where tyres slide, than on the straights
+            // the racing line the rubber follows (the same line GameManager draws), and how much rubber each part of it
+            // gets: tyres lay rubber where they work hardest, so a simple speed model along the line (grip with
+            // downforce, engine, brakes; load time only, the physics is not touched) gives braking (heaviest), cornering
+            // and traction out of the slow corners; smoothed over ~±18 m. Straights keep a light line.
             var rl = RacingLine.Build(t);
-            var rub = new float[t.N];
-            {
-                const int Win = 10; double sum = 0;
-                for (int k = -Win; k <= Win; k++) sum += System.Math.Abs(rl.curv[((k % t.N) + t.N) % t.N]);
-                for (int i = 0; i < t.N; i++)
-                {
-                    rub[i] = 0.55f + 0.45f * Mathf.Clamp01((float)(sum / (2 * Win + 1)) * 45f);
-                    sum += System.Math.Abs(rl.curv[(i + Win + 1) % t.N]) - System.Math.Abs(rl.curv[((i - Win) % t.N + t.N) % t.N]);
-                }
-            }
+            var rub = RubberMap(t, rl);
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var uv2 = new List<Vector2>(); var tri = new List<int>();
             var uv3 = new List<Vector2>(); var edgeDirt = EdgeDirt(t);
             // uv0 = (lateral m, + = left; distance along m), uv2 = (racing-line offset m, rubber 0..1), uv3 = edge dirt
@@ -703,11 +771,17 @@ public static class WorldBuilder
             float[] kfRound = { 0f, 0.07f, 0.25f, 0.6f, 0.86f, 1f }, khRound = { 0.04f, 0.062f, 0.072f, 0.085f, 0.09f, 0.068f };
             float[] kfStep = { 0f, 0.04f, 0.42f, 0.47f, 0.9f, 1f }, khStep = { 0.037f, 0.05f, 0.053f, 0.088f, 0.095f, 0.07f };
             float[] kfSaus = { 0f, 0.15f, 0.5f, 0.85f, 1f }, khSaus = { 0.045f, 0.11f, 0.14f, 0.11f, 0.045f };
+            // Each run also gets a short vertical face down each edge (its own vertices, so the normals break: a crisp,
+            // lit or shaded edge instead of a slab floating on the grass): down into the turf on the outer lip (and both
+            // sides of a sausage), down to just under the asphalt on the track side. +4 triangles per point, same draw.
             void KerbRun(int i0, int i1, float side, float latIn, float latOut, float[] kf, float[] kh, int type)
             {
-                int KP = kf.Length, s = side > 0 ? 0 : 1;
+                int KP = kf.Length, s = side > 0 ? 0 : 1, KC = KP + 4;
                 float inner = side * latIn, outer = side * latOut;
                 float left = Mathf.Max(inner, outer), right = Mathf.Min(inner, outer);
+                // the face's foot: below the turf on a grass side, just under the road surface (0.03) on the track side
+                bool leftTurf = side > 0 || type == 2, rightTurf = side < 0 || type == 2;
+                float footL = leftTurf ? -0.05f : 0.02f, footR = rightTurf ? -0.05f : 0.02f;
                 int start = v.Count;
                 for (int i = i0; i <= i1; i++)
                 {
@@ -715,20 +789,24 @@ public static class WorldBuilder
                     var ki = kl[s, i % t.N]; var ed = edgeDirt[i % t.N];
                     var kd = s == 0 ? new Vector2(ed.x, type == 2 ? 0f : ki.exit) : new Vector2(type == 2 ? 0f : ki.exit, ed.y);
                     var code = new Vector2(0, -(1f + type + 0.45f * ki.wear));
-                    // columns from left to right: on the left-hand kerb (side > 0) the outer lip is at the left
-                    for (int c = 0; c < KP; c++)
+                    // columns from left to right: [left foot, left edge copy, the profile.., right edge copy, right foot];
+                    // on the left-hand kerb (side > 0) the outer lip is at the left
+                    for (int cc = 0; cc < KC; cc++)
                     {
+                        int c = Mathf.Clamp(cc - 2, 0, KP - 1);
                         int pc = side > 0 ? KP - 1 - c : c; float across = kf[pc], g = side > 0 ? 1f - across : across;
                         float lat = left + (right - left) * g; code.x = across;
+                        float h = cc == 0 ? footL : cc == KC - 1 ? footR : kh[pc];
                         // + a raised kerb's slope (Track.KerbLift: 0 off the raised corners), the same profile the tyres ride
-                        v.Add(WT(i, p.x + p.nx * lat, p.y + p.ny * lat, kh[pc] + (float)t.KerbLift(i % t.N, lat))); uv.Add(new Vector2(lat, d)); uv2.Add(code); uv3.Add(kd);
+                        v.Add(WT(i, p.x + p.nx * lat, p.y + p.ny * lat, h + (float)t.KerbLift(i % t.N, lat))); uv.Add(new Vector2(lat, d)); uv2.Add(code); uv3.Add(kd);
                     }
                     if (i < i1)
-                        for (int c = 0; c + 1 < KP; c++)
+                        for (int c = 0; c + 1 < KC; c++)
                         {
-                            int k = start + (i - i0) * KP + c;
-                            tri.Add(k); tri.Add(k + KP); tri.Add(k + 1);
-                            tri.Add(k + KP); tri.Add(k + KP + 1); tri.Add(k + 1);
+                            if (c == 1 || c == KC - 3) continue; // (an edge and its copy: same place, no face between)
+                            int k = start + (i - i0) * KC + c;
+                            tri.Add(k); tri.Add(k + KC); tri.Add(k + 1);
+                            tri.Add(k + KC); tri.Add(k + KC + 1); tri.Add(k + 1);
                         }
                 }
             }
@@ -756,12 +834,15 @@ public static class WorldBuilder
             // timing loops (Sectors.cs: CarTiming.Loops evenly round the lap) and the two sector ends, as sealed saw cuts
             SectorMap.Ends(t.def, out double sf1, out double sf2);
             float lapM = (float)(t.N * t.ds);
-            roadMat.SetVector("_Loops", new Vector4(lapM / CarTiming.Loops, (float)sf1 * lapM, (float)sf2 * lapM, 0f));
+            roadMat.SetVector("_Loops", new Vector4(lapM / CarTiming.Loops, (float)sf1 * lapM, (float)sf2 * lapM, Street(t) ? 1f : 0f)); // (w: a street circuit: drain grates, manhole covers)
             roadMat.SetVector("_SunDir", -sunGo.transform.forward);
             roadMat.SetColor("_SunCol", sun.color * sun.intensity);
-            // sunlit asphalt is a clean mid grey, not black (sRGB 0.38 -> about 0.5 on screen in the sun after the bake)
-            roadMat.SetColor("_Asphalt", Street(t) ? new Color(0.38f, 0.38f, 0.39f) : new Color(0.38f, 0.38f, 0.385f)); // (0.365 -> 0.38, near neutral: chase asphalt measured 140 sRGB after the grade fix, target 150-160; base a touch lighter now that the dry sheen and the edge dust no longer bleach it: ~150 sRGB in the sun)
-            roadMat.SetColor("_Dust", new Color(0.52f, 0.50f, 0.47f));
+            // sunlit asphalt is a mid grey, not black (sRGB 0.38 -> about 0.5 on screen in the sun after the bake). Each
+            // circuit its own: tone, dust and how worn it is (RoadLook)
+            RoadLook(t, out Color asph, out Color dust, out Vector4 wear);
+            roadMat.SetColor("_Asphalt", asph);
+            roadMat.SetColor("_Dust", dust);
+            roadMat.SetVector("_Wear", wear);
             RoadSurface.Attach(root.gameObject, roadSh);
         }
         else
@@ -989,6 +1070,7 @@ public static class WorldBuilder
         if (roadR != null) { if (LightBake.Active) roadR.sharedMaterial = roadMat; else RoadShaded = false; }
         if (roadR != null && LightBake.Active) RoadShadow.Build(t, root.gameObject, roadR, sun); // sharp sun shadows on the road (before batching)
         EnvSurface.Attach(root.gameObject, GroundShaded ? groundSh : null, FoliageShader, ModelInstancing.ShaderFor(root.gameObject)); // Low: LOD 150 (mip bias, no sway)
+        RibbonLod.Build(t, root.gameObject); // the road, kerbs, verges, gravel, run-off strips, pavements: 256 m tiles with a far twin (RibbonLod.cs)
         SectorVisibility.Prepare(t, root.gameObject); // cut circuit-wide meshes into tiles, per-sector view sets (SectorVisibility.cs)
         StaticBatchingUtility.Combine(root.gameObject);
 
@@ -1005,6 +1087,7 @@ public static class WorldBuilder
         probe.cullingMask = 1 << Sky.Layer; probe.farClipPlane = 3000;
         // clouds + sun glare (camera-following, so made after static batching); renders the probe once, clouds included
         Sky.Create(root, skyLook, -sunGo.transform.forward, probe);
+        FarSkyline.Build(root, t, -sunGo.transform.forward); // the real far mountains as a sky band (FarSkyline.cs; 1 draw call)
         // trackside reflections for the car paint: small world cubes along the lap, baked once (Medium / High; CarEnv.cs)
         CarEnv.Attach(root, t);
         // what the car paint reflects below the horizon (the road), and full reflections unless in shade

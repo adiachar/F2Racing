@@ -25,6 +25,16 @@ public class LensFlare : MonoBehaviour
     Mesh mesh; MeshRenderer mr; Camera cam; Vector3 sunDir;
     readonly Vector3[] pos = new Vector3[Quads * 4]; readonly Color32[] col = new Color32[Quads * 4];
     float occl = 1f, vis; int prefCheck; bool prefOn = true;
+    // veiling glare (Grade.cginc _F2Veil): the picture lifts and flattens a little when the camera looks into the sun
+    static readonly int VeilId = Shader.PropertyToID("_F2Veil");
+    float veilSet = -1f;
+    void Veil(float k, Color sun)
+    {
+        k = Mathf.Round(Mathf.Clamp01(k) * 64f) / 64f; // a new value only when it moves a step (no global set every frame)
+        if (k == veilSet) return;
+        veilSet = k;
+        Shader.SetGlobalVector(VeilId, new Vector4(sun.r * 0.032f * k, sun.g * 0.032f * k, sun.b * 0.032f * k, 0.10f * k));
+    }
 
     public static LensFlare Create(Transform parent, Vector3 sunDir)
     {
@@ -89,6 +99,9 @@ public class LensFlare : MonoBehaviour
         bool evening = TimeOfDay.Current == TimeOfDay.Kind.Evening;
         var sun = evening ? new Color(1f, 0.72f, 0.42f) : new Color(1f, 0.90f, 0.72f);
 
+        // veiling glare: strongest with the sun near the middle of the view, gone once it is a quarter-screen off it
+        float cen = Mathf.Clamp01((Vector3.Dot(ct.forward, sunDir) - 0.80f) / 0.18f);
+        Veil(vis * cen * cen * (3f - 2f * cen), new Color(sun.r * 0.92f, sun.g * 0.96f, sun.b, 1f));
         // 0 bloom (the soft sun halo itself is Sky's glare quad: this is the tight hot core)
         Quad(0, s, 0.09f / asp, 0.09f, sun, 0.45f * vis);
         // 1 dirt: a big faint glow with a mottled pattern, only when the sun is well inside the view
@@ -108,7 +121,8 @@ public class LensFlare : MonoBehaviour
         mesh.vertices = pos; mesh.colors32 = col;
     }
 
-    void Hide() { if (mr != null && mr.enabled) mr.enabled = false; }
+    void Hide() { Veil(0f, Color.black); if (mr != null && mr.enabled) mr.enabled = false; }
+    void OnDisable() { Veil(0f, Color.black); }
 
     void Quad(int q, Vector2 c, float hx, float hy, Color tint, float k)
     {

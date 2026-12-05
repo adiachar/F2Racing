@@ -17,7 +17,7 @@
 //                                          already swaps to car_far at 52-60 m)
 //   car_far (far rivals):                  full mesh to 75 m, a 6 cm grid (~3x fewer) to 170 m, a 12 cm grid (~6x) beyond
 // The wheels of a near rival keep spinning and steering at every level (their own simplified meshes on the same pivots).
-// A car with a split (damaged) wing shows its full meshes at every distance (RivalLodsFull). The simplified meshes are
+// A car with a split (damaged) wing keeps its LODs: the split pieces join LOD0 and cull with it (RivalLodsFull). The simplified meshes are
 // built once per model and level (cached), shared by every rival, with the same shared material and property block
 // (livery, brake glow ...), so GPU instancing still draws all rivals of one level in one call.
 using System.Collections.Generic;
@@ -34,7 +34,7 @@ public partial class CarModel
         for (int i = lodCars.Count - 1; i >= 0; i--)
         {
             var c = lodCars[i]; if (c == null) { lodCars.RemoveAt(i); continue; }
-            if (c.lodGroup != null) c.lodGroup.ForceLOD(on && !c.mSplit ? -1 : 0);
+            if (c.lodGroup != null) c.lodGroup.ForceLOD(on ? -1 : 0);
         }
     }
 
@@ -48,7 +48,7 @@ public partial class CarModel
         }
     }
 
-    LODGroup lodGroup;
+    LODGroup lodGroup; Renderer[] lod0Base; // LOD0's own renderers (the split wing pieces join them while damaged)
     static readonly Dictionary<Mesh, Mesh>[] lodCache = { new Dictionary<Mesh, Mesh>(), new Dictionary<Mesh, Mesh>() };
     const float Tan31 = 0.6009f; // tan(62 degrees / 2): the chase camera's lens, which the distances below are for
 
@@ -61,6 +61,9 @@ public partial class CarModel
         // ~1 px at its switch instead of ~0.5 px (no visible change at race speed; measured: the near rivals' full meshes
         // were ~70k of a Medium frame's ~370k triangles). The zoomed TV cameras still get the full car (screen-height switch).
         if (WorldBuilder.Gfx < 3) for (int k = 0; k < dist.Length; k++) dist[k] *= 0.55f;
+        // Ultra renders up to 2.4 Mpx (RenderScale.UltraBoost), ~1.35x High's pixels across: 1.3x the distances keeps each
+        // grid cell the same size on screen as on High
+        else if (WorldBuilder.Gfx >= 4) for (int k = 0; k < dist.Length; k++) dist[k] *= 1.3f;
         var levels = new List<Renderer>[cells.Length + 1];
         levels[0] = new List<Renderer>(blockR);
         int baseN = blockR.Count;
@@ -98,12 +101,29 @@ public partial class CarModel
             lods[k].screenRelativeTransitionHeight = Mathf.Min(0.99f - 0.01f * k, size * bias / (2f * d * Tan31));
         }
         lodGroup.SetLODs(lods);
+        lod0Base = lods[0].renderers;
         lodCars.Add(this);
         if (!RivalLodOn) lodGroup.ForceLOD(0);
     }
 
-    // a wing split off (damage): only the full meshes know about it, so they are shown at every distance
-    void RivalLodsFull(bool full) { if (lodGroup != null) lodGroup.ForceLOD(full || !RivalLodOn ? 0 : -1); }
+    // a wing split off (damage): the pieces (under dmgPiv) join LOD0's renderers, so they cull with the full car and
+    // the LODs stay on (the simplified meshes show the intact wing, invisible at 36-75 m+). Before: the car was forced to
+    // LOD0 at every distance for the rest of the race (~25k tris + 5 draws per damaged rival). Damage events only.
+    void RivalLodsFull(bool full)
+    {
+        if (lodGroup == null || lod0Base == null) return;
+        var lods = lodGroup.GetLODs();
+        if (full)
+        {
+            var list = new List<Renderer>(lod0Base);
+            for (int k = 0; k < dmgPiv.Length; k++)
+                if (dmgPiv[k] != null) foreach (var r in dmgPiv[k].GetComponentsInChildren<Renderer>(true)) if (!list.Contains(r)) list.Add(r);
+            lods[0].renderers = list.ToArray();
+        }
+        else lods[0].renderers = lod0Base;
+        lodGroup.SetLODs(lods);
+        lodGroup.ForceLOD(RivalLodOn ? -1 : 0);
+    }
     void OnDestroy() { lodCars.Remove(this); }
 
     // vertex clustering, per part ID and facing (see the top of the file). Needs a readable mesh (the merged rival meshes are).
@@ -111,20 +131,22 @@ public partial class CarModel
     static Mesh Simplify(Mesh src, float cell)
     {
         if (src == null || !src.isReadable) return null;
-        var v = src.vertices; var n = src.normals; var c = src.colors32; var tri = src.triangles;
+        var v = src.vertices; var n = src.normals; var c = src.colors32; var tri = src.triangles; var uv = src.uv;
+        bool hasU = uv.Length == v.Length; // UV0.x = rear-wing flap (CarModelFlap.cs): flap and fixed vertices never share a cluster
         int nv = v.Length; if (nv == 0 || tri.Length == 0 || n.Length != nv || c.Length != nv) return null;
         posKey.Clear(); vtxKey.Clear();
         var pSum = new List<Vector3>(nv / 3); var pCnt = new List<int>(nv / 3);
-        var oPos = new List<int>(nv / 2); var oN = new List<Vector3>(nv / 2); var oR = new List<float>(nv / 2); var oG = new List<float>(nv / 2);
+        var oPos = new List<int>(nv / 2); var oN = new List<Vector3>(nv / 2); var oR = new List<float>(nv / 2); var oG = new List<float>(nv / 2); var oB = new List<float>(nv / 2);
         var oA = new List<byte>(nv / 2); var oCnt = new List<int>(nv / 2);
-        var remap = new int[nv];
+        var remap = new int[nv]; var oFl = new HashSet<int>();
         float inv = 1f / cell;
         for (int i = 0; i < nv; i++)
         {
             var p = v[i];
             long qx = Mathf.FloorToInt(p.x * inv) + 2048, qy = Mathf.FloorToInt(p.y * inv) + 2048, qz = Mathf.FloorToInt(p.z * inv) + 2048;
             byte id = c[i].a;
-            long pk = (((qx & 4095) << 36) | ((qy & 4095) << 24) | ((qz & 4095) << 12)) << 8 | id;
+            int fl = hasU && uv[i].x > 0.5f ? 1 : 0;
+            long pk = (((qx & 4095) << 36) | ((qy & 4095) << 24) | ((qz & 4095) << 12) | ((long)fl << 11)) << 8 | id;
             if (!posKey.TryGetValue(pk, out int pi)) { pi = pSum.Count; posKey[pk] = pi; pSum.Add(Vector3.zero); pCnt.Add(0); }
             pSum[pi] += p; pCnt[pi]++;
             var nn = n[i]; float ax = Mathf.Abs(nn.x), ay = Mathf.Abs(nn.y), az = Mathf.Abs(nn.z);
@@ -133,10 +155,11 @@ public partial class CarModel
             if (!vtxKey.TryGetValue(vk, out int vi))
             {
                 vi = oPos.Count; vtxKey[vk] = vi;
-                oPos.Add(pi); oN.Add(Vector3.zero); oR.Add(0f); oG.Add(0f); oA.Add(id); oCnt.Add(0);
+                oPos.Add(pi); oN.Add(Vector3.zero); oR.Add(0f); oG.Add(0f); oB.Add(0f); oA.Add(id); oCnt.Add(0);
             }
-            oN[vi] += nn; oR[vi] += c[i].r; oG[vi] += c[i].g; oCnt[vi]++;
+            oN[vi] += nn; oR[vi] += c[i].r; oG[vi] += c[i].g; oB[vi] += c[i].b; oCnt[vi]++; // (B: the back face's AO, CarPaint Cull Off)
             remap[i] = vi;
+            if (fl != 0) oFl.Add(vi);
         }
         int m = oPos.Count;
         if (m >= 65000 || m >= nv * 0.9f) return null; // no real saving
@@ -146,7 +169,7 @@ public partial class CarModel
             int pi = oPos[k]; ov[k] = pSum[pi] / pCnt[pi];
             var nn = oN[k]; on[k] = nn.sqrMagnitude > 1e-12f ? nn.normalized : Vector3.up;
             float w = 1f / oCnt[k];
-            oc[k] = new Color32((byte)Mathf.Clamp(Mathf.RoundToInt(oR[k] * w), 0, 255), (byte)Mathf.Clamp(Mathf.RoundToInt(oG[k] * w), 0, 255), 0, oA[k]);
+            oc[k] = new Color32((byte)Mathf.Clamp(Mathf.RoundToInt(oR[k] * w), 0, 255), (byte)Mathf.Clamp(Mathf.RoundToInt(oG[k] * w), 0, 255), (byte)Mathf.Clamp(Mathf.RoundToInt(oB[k] * w), 0, 255), oA[k]);
         }
         var ot = new List<int>(tri.Length / 2); var seen = new HashSet<long>();
         for (int k = 0; k + 2 < tri.Length; k += 3)
@@ -162,7 +185,9 @@ public partial class CarModel
         }
         if (ot.Count == 0) return null;
         var mesh = new Mesh { name = src.name + "|lod" + cell.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) };
-        mesh.vertices = ov; mesh.normals = on; mesh.colors32 = oc; mesh.SetTriangles(ot, 0); mesh.RecalculateBounds();
+        mesh.vertices = ov; mesh.normals = on; mesh.colors32 = oc;
+        if (oFl.Count > 0) { var ou = new Vector2[m]; foreach (int k in oFl) ou[k].x = 1f; mesh.uv = ou; }
+        mesh.SetTriangles(ot, 0); mesh.RecalculateBounds();
         mesh.UploadMeshData(true); // never split or read again: no CPU copy
         return mesh;
     }

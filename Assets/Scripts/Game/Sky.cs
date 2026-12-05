@@ -177,7 +177,7 @@ public class Sky : MonoBehaviour
                 RenderSettings.ambientSkyColor = new Color(0.60f, 0.68f, 0.80f); RenderSettings.ambientEquatorColor = new Color(0.54f, 0.55f, 0.56f);
                 break;
             case TimeOfDay.Kind.Afternoon:
-                sun.color = new Color(1f, 0.95f, 0.86f); sun.intensity = 1.78f; ambGain = 0.70f; carSun = 1.55f; // ambGain 0.80 put shade at 59 % of sun; RR3 sits at 45-55 %
+                sun.color = new Color(1f, 0.95f, 0.86f); sun.intensity = 1.78f; ambGain = 0.62f; carSun = 1.55f; // 0.62: shade ~45 % of sun (crisper, darker shadows, still readable); ambGain 0.80 put shade at 59 % of sun; RR3 sits at 45-55 %
                 RenderSettings.ambientSkyColor = new Color(0.62f, 0.69f, 0.81f); RenderSettings.ambientEquatorColor = new Color(0.55f, 0.56f, 0.57f);
                 break;
             case TimeOfDay.Kind.Evening: // golden hour: a strong, low, warm sun lights every wall that faces it

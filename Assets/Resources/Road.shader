@@ -11,7 +11,9 @@
 // Paint edges are drawn with box-filtered maths in metres (fwidth), so they stay crisp near and do not
 // shimmer far away, whatever the screen resolution.
 //
-// Real Racing 3 look: calm, clean asphalt that stays still at 300 km/h (see Road.cginc for why and how).
+// A used race track that stays still at 300 km/h (see Road.cginc for why and how): a dark rubbered line, widest and
+// blackest through the corners and braking zones, dusty off-line asphalt, repair patches and sealed cracks, set per
+// circuit by _Wear (WorldBuilder).
 // Two levels: LOD 300 (Medium/High) = 2 texture reads (_F2RoadMacro long tonal drifts, _F2RoadDetail fine grain that
 //                                     fades with mip, distance and camera speed) + the shadow mask, soft rubber streaks
 //                                     and tyre marks along the line, a broad smooth sun sheen, Fresnel sky;
@@ -31,9 +33,10 @@ Shader "F2/Road"
         _KerbYellow ("Sausage kerb yellow", Color) = (0.93, 0.74, 0.10, 1)
         _HalfWidth ("Half track width (m)", Float) = 6
         _Grid ("Grid: first slot (m), pitch (m), slots, slot offset (m)", Vector) = (0, 8, 0, 1.8)
-        _Loops ("Timing loops: pitch (m), sector 1 end (m), sector 2 end (m)", Vector) = (100000, -1000, -1000, 0)
+        _Loops ("Timing loops: pitch (m), sector 1 end (m), sector 2 end (m), street circuit (1/0)", Vector) = (100000, -1000, -1000, 0)
         _SunDir ("Towards the sun", Vector) = (0, 1, 0, 0)
         _SunCol ("Sun sheen colour", Color) = (1, 0.95, 0.86, 1)
+        _Wear ("Wear per circuit: repair patches, rubber, sealed cracks, off-line dust (0..1)", Vector) = (0.5, 1, 0.5, 0.5)
     }
 
     // Medium / High

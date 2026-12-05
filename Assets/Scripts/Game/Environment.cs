@@ -82,7 +82,7 @@ public static class Environment
         // Monaco: a city stacked on a steep slope between the harbour and pale limestone mountains. No countryside.
         ["monaco"] = new EnvDef
         {
-            grass = C(0.37f, 0.36f, 0.34f), dry = C(0.20f, 0.31f, 0.16f), soil = C(0.44f, 0.41f, 0.36f), patch = 0.2f, patchScale = 70, soilAt = 95, scrub = 0.55f,
+            grass = C(0.35f, 0.37f, 0.30f), dry = C(0.20f, 0.31f, 0.16f), soil = C(0.44f, 0.41f, 0.36f), patch = 0.2f, patchScale = 70, soilAt = 95, scrub = 0.55f,
             flatTo = 46, ramp = 70, rough = 8, roughScale = 180, rise = 120, riseDist = 300,
             tree = TreeKind.Palm, tree2 = TreeKind.Pine, tree2Share = 0.55f, treeMul = 0.9f, treeNear = 16, treeFar = 340,
             leaf = C(0.22f, 0.40f, 0.18f), leaf2 = C(0.17f, 0.30f, 0.15f), trunk = C(0.40f, 0.33f, 0.26f),
@@ -488,7 +488,8 @@ public static class Environment
         Vector3 seaD = sea ? Dir(e.seaDir) : Vector3.zero; float shore = ext * 0.5f + e.seaAt;
         var mid = new Vector3(cx, 0, cy);
         const int Seg = 96;
-        if (e.rings != null)
+        // real terrain + real skyline data (FarSkyline.cs): the real far mountains replace the hill rings (the sea stays)
+        if (e.rings != null && !(real && FarSkyline.Has(trk)))
             for (int r = 0; r < e.rings.Length; r++)
             {
                 var g = e.rings[r]; int seed = 3 + r * 8;

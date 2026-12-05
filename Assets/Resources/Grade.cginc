@@ -23,6 +23,10 @@ half  _GradeContrast;   // 1 = neutral
 half4 _GradeLift;       // rgb, 0 = neutral (raises the blacks towards this colour)
 half4 _GradeGamma;      // rgb, 0 = neutral (mid-tone bend, about -0.3..0.3)
 half4 _GradeGain;       // rgb, 1 = neutral
+// veiling glare (LensFlare.cs, per frame): looking towards the sun, stray light in the lens lifts the whole picture a
+// little and flattens its contrast (rgb = light added, a = how much of the scene's own light is lost). 0 = none.
+// One multiply-add per pixel, uniform over the screen; the local bloom round the sun stays Sky's glare quad.
+float4 _F2Veil;
 
 inline half3 F2Tone(half3 x)
 {
@@ -39,14 +43,14 @@ inline half3 F2Tone(half3 x)
 // stands in for the missing contrast); no contrast / lift / gamma / gain (no sqrt, ~12 fewer ops)
 inline half3 F2Grade(half3 c)
 {
-    c = F2Tone(c * _GradeTint.rgb * _GradeExposure);
+    c = F2Tone((c * (1.0 - _F2Veil.a) + _F2Veil.rgb) * _GradeTint.rgb * _GradeExposure);
     half l = dot(c, half3(0.2126, 0.7152, 0.0722));
     return max(lerp((half3)l, c, _GradeSat), (half3)0.0);
 }
 #else
 inline half3 F2Grade(half3 c)
 {
-    c *= _GradeTint.rgb * _GradeExposure;
+    c = (c * (1.0 - _F2Veil.a) + _F2Veil.rgb) * _GradeTint.rgb * _GradeExposure;
     half3 p = sqrt(F2Tone(c)); // F2Tone output is >= 0
     half l = dot(p, half3(0.2126, 0.7152, 0.0722));
     p = lerp((half3)l, p, _GradeSat); // may dip below 0 for strong colours: the saturate below clamps it

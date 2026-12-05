@@ -5,7 +5,7 @@
 // Parameters (all optional except shot=1):
 //   track    circuit name or id (Circuits.All, e.g. Monza, Spa)          default Monza
 //   cars     rivals placed around the player (0-21)                       default 6
-//   quality  Low | Medium | High | Auto                                   default High
+//   quality  Low | Medium | High | Ultra | Auto                                 default High
 //   pit      1 = the player's real car standing in its pit box, the pit crew mid-stop on it (pits=service time in s, default 1.0)
 //   cam      list of chase | far | cockpit | halo | tv (one shot per s per cam)   default chase
 //   s        list of lap distances in metres                              default the Monza spots (see README)
@@ -23,6 +23,8 @@
 //   tyrepick 1 = the starting-tyres card of a race start over every shot (TyrePit.cs; drawn without hud=1)  default 0
 //   tilt     1 = tilt-steering HUD layout (brake left, OVERTAKE / BOOST / LOOK BACK beside it)  default 0 (touch)
 //   side     m: rival 0 level with the player, this far left of the racing line (negative = right): radar warning
+//   ultralook 1 = the Ultra-only look extras on (UltraLook.cs: live mirrors, bloom, live car reflections)   default 0
+//   flap     0..1: every car's rear-wing flap this far open (CarModelFlap.cs)   default: from the physics (closed in shots)
 //   ghost    m: the practice ghost car (GameManagerPractice.cs) this far ahead of the player on the racing line
 //   mode     practice: with menu=setup, the Practice mode's setup (lap records band)
 //   pen      s: the player serving a live penalty of this many seconds in every shot (ghost look; banner needs hud=1;
@@ -73,7 +75,7 @@ using UnityEngine;
 public partial class GameManager
 {
     bool shotFreeze;          // shot mode: no physics steps (part of Paused)
-    int shotCars = -1;        // shot mode: number of rivals (overrides the menu's count), -1 = normal play
+    int shotCars = -1; float shotDmg;        // shot mode: number of rivals (overrides the menu's count), -1 = normal play
     bool shotHud;             // shot mode: draw the HUD
     bool ShotsHideHud => shotFreeze && !shotHud;
     static readonly string[] ShotCamNames = { "chase", "far", "cockpit", "halo", "tv" }; // camMode 0-4
@@ -113,7 +115,10 @@ public partial class GameManager
         shotFreeze = true;
         ShotsHudParams(q); // map=, lookback=, tilt=, side= (GameManagerLookBack.cs)
         ShotsCineParams(q); // fly=, at=, fov=, three=, overview=, yaw= (ShotCine.cs)
+        shotDmg = Mathf.Clamp01(DebugShots.GetF(q, "dmg", 0f)); // dmg=: every rival's front-left wing damaged this much (CarLod: split pieces cull with LOD0)
         shotGhost = Mathf.Max(0f, DebugShots.GetF(q, "ghost", 0f)); // ghost=: the practice ghost this many m ahead (GameManagerPractice.cs)
+        UltraLook.Force = DebugShots.GetF(q, "ultralook", 0f) > 0.5f; // ultralook=1: the Ultra look extras (mirrors, bloom, live reflections) on at any level
+        CarModel.ShotFlap = DebugShots.GetF(q, "flap", -1f); // flap=0..1: every car's rear wing that far open (CarModelFlap.cs; physics frozen in shots)
         shotPen = Mathf.Max(0f, DebugShots.GetF(q, "pen", 0f)); shotPenG = Mathf.Min(1f, DebugShots.GetF(q, "peng", -1f)); // pen=, peng= (PenaltyServe.cs)
     }
 
@@ -146,6 +151,7 @@ public partial class GameManager
             double rl = System.Math.Max(-hw, System.Math.Min(hw, line.off[j] + dl));
             rivals[k].Place(j, rl, kmh / 3.6);
             rivals[k].car.gridHold = false;
+            if (shotDmg > 0f) rivals[k].car.damage.wingFL = shotDmg;
         }
         ShotsAlongside(i, hw); // side=<m>: rival 0 alongside (GameManagerLookBack.cs)
         ShotsThreeWide(i, hw); // three=1 (ShotCine.cs)

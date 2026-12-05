@@ -63,13 +63,13 @@ public partial class CarModel
     static Mesh Trimmed(Mesh m)
     {
         if (trimCache.TryGetValue(m, out var t)) return t;
-        var v = m.vertices; var n = m.normals; var col = m.colors32; var tri = m.triangles;
+        var v = m.vertices; var n = m.normals; var col = m.colors32; var tri = m.triangles; var uv = m.uv;
         var keep = new List<int>(tri.Length / 3);
         for (int k = 0; k < tri.Length; k += 3)
             if (v[tri[k]].z >= TrimZ || v[tri[k + 1]].z >= TrimZ || v[tri[k + 2]].z >= TrimZ) keep.Add(k);
         if (keep.Count == tri.Length / 3) t = m;
         else if (keep.Count == 0) t = null;
-        else t = SubMesh(v, n, col, tri, keep);
+        else t = SubMesh(v, n, col, tri, keep, uv); // (uv: the rear-wing flap tag)
         trimCache[m] = t;
         return t;
     }

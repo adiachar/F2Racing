@@ -433,7 +433,7 @@ public static class Trackside
         int N = t.N; float ds = (float)t.ds;
         float hw = (float)t.width * 0.5f, kerb = WorldBuilder.Kerb;
         float minClear = hw + kerb + 0.5f;
-        int gfx = WorldBuilder.Gfx; bool low = gfx <= 1, high = gfx >= 3;
+        int gfx = WorldBuilder.Gfx; bool low = gfx <= 1, high = gfx >= 3, ultra = gfx >= 4;
         bool forest = t.def != null && t.def.forest > 0.6;
         bool hills = WorldBuilder.Height != null;
         float skirt = hills ? -1.0f : 0f; // on hills walls reach a little below the street so no gap shows on slopes
@@ -1187,7 +1187,9 @@ public static class Trackside
                     for (int k = 0; k < rf; k++)
                     {
                         Vector3 fc = bl + T * ((k + 0.5f) * 2f * halfL / rf) + D * 0.3f;
-                        if (monza || (k & 1) == 0) Flag(fc, T, D, ry, 2.7f, 1.7f, TracksideArt.SeatGreen, TracksideArt.PaintWhite, TracksideArt.StripeRed);
+                        // (the green-white-red tricolour at Monza only; elsewhere plain red banners between the blue-yellow ones)
+                        if (monza) Flag(fc, T, D, ry, 2.7f, 1.7f, TracksideArt.SeatGreen, TracksideArt.PaintWhite, TracksideArt.StripeRed);
+                        else if ((k & 1) == 0) Flag(fc, T, D, ry, 2.7f, 1.7f, TracksideArt.StripeRed, TracksideArt.StripeRed, TracksideArt.StripeRed);
                         else Flag(fc, T, D, ry, 2.7f, 1.7f, TracksideArt.StripeBlue, TracksideArt.StripeYellow, TracksideArt.StripeBlue);
                     }
                 }
@@ -1223,7 +1225,7 @@ public static class Trackside
             endScreens = true;
             if (!low) BigScreen(W(Mathf.RoundToInt((at[mainN > 2 ? 2 : 0] - 30f) / ds)), ms, 6f, mhl + 11f); // one screen past the last main stand
             // big corners: braking corners score by tightness and how long the run into them is
-            int cornerN = low ? 1 : high ? 5 : 3;
+            int cornerN = low ? 1 : ultra ? 6 : high ? 5 : 3;
             var scored = new List<KeyValuePair<float, int>>();
             foreach (int apex in corners)
             {
@@ -1272,7 +1274,7 @@ public static class Trackside
 
         // ---------------------------------------------------------------- marshal posts
         {
-            float spacing = low ? 600f : high ? 260f : 360f;
+            float spacing = low ? 600f : ultra ? 200f : high ? 260f : 360f;
             int n = Mathf.FloorToInt((float)t.length / spacing), sideT = 0;
             for (int k = 0; k < n; k++)
             {
@@ -1444,7 +1446,7 @@ public static class Trackside
         if (!low)
         {
             var camAt = new List<int>();
-            int maxCam = high ? 9 : 6, camNo = 0;
+            int maxCam = ultra ? 12 : high ? 9 : 6, camNo = 0;
             foreach (int apex in corners)
             {
                 if (camAt.Count >= maxCam) break;
@@ -2169,7 +2171,7 @@ public static class Trackside
         var parent = new GameObject("Trackside").transform;
         parent.SetParent(root, false);
         Late = new GameObject("TracksideLate");
-        var atlasMat = WorldBuilder.Mat(Color.white, TracksideArt.Atlas(), 0.1f); glassMat = atlasMat;
+        var atlasMat = WorldBuilder.Mat(Color.white, TracksideArt.Atlas(t.def == null || t.def.id == "monza"), 0.1f); glassMat = atlasMat;
         crowdMat = WorldBuilder.Mat(Color.white, TracksideArt.Crowd(), 0.1f);
         Emit(parent, "Trackside", atlasL, atlasMat, null);
         Emit(parent, "Crowd", crowdL, crowdMat, null);
@@ -2224,7 +2226,7 @@ public static class Trackside
             {
                 fenceMat.shader = sh;
                 fenceMat.SetFloat("_Cutoff", 0.5f);
-                fenceMat.SetFloat("_Veil", 1f); // far away the mesh thins to a veil (MSAA coverage) instead of a solid sheet
+                fenceMat.SetFloat("_Veil", 1f); fenceMat.SetFloat("_Mean", 0.28f); // (0.45 read as a grey wall far away; real chain-link covers ~15-30 %) // far away the mesh thins to a veil (MSAA coverage) instead of a solid sheet
                 fenceMat.renderQueue = 2450;
             }
             else
