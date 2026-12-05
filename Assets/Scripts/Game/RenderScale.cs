@@ -238,7 +238,7 @@ public class RenderScaleRT : MonoBehaviour
             b1 = BloomRT(w / 4, h / 4); b2 = BloomRT(w / 8, h / 8); b3 = BloomRT(w / 16, h / 16);
             cb.Blit(rt, b1, bloomMat, 0); cb.Blit(b1, b2, bloomMat, 1); cb.Blit(b2, b3, bloomMat, 1);
             mat.SetTexture(Bloom1Id, b1); mat.SetTexture(Bloom2Id, b2); mat.SetTexture(Bloom3Id, b3);
-            mat.SetVector(BloomKId, new Vector4(0.30f, 0.45f, 0.35f, 0.40f)); // strength; tight, mid, wide glow
+            mat.SetVector(BloomKId, new Vector4(0.26f, 0.45f, 0.35f, 0.40f)); // strength; tight, mid, wide glow
         }
         else mat.SetVector(BloomKId, Vector4.zero);
         cb.Blit(rt, BuiltinRenderTextureType.CameraTarget, mat);
