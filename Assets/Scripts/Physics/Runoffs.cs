@@ -19,6 +19,7 @@ namespace FormulaSim
         Dark,     // dark tarmac (a newer surface), painted sponsor names where it is wide
         Stripes,  // bands along the lap: blue, white, red, white (COTA's flag colours)
         Stars,    // the stripes with big painted stars over them
+        RedWhite, // red and white blocks across the run-off, ~4 m each (Austria's colours)
     }
 
     public struct RunoffZone
@@ -56,23 +57,26 @@ namespace FormulaSim
             new RunoffZone(5300, 5420, R, Tar, RunoffPaint.Plain),   // T20
         };
 
-        // the table of a circuit (null: the generic layout)
-        public static RunoffZone[] Of(string id) => id == "austin" ? Austin : null;
-
-        // the zone that covers track point i on a side (+1 left, -1 right), or -1
-        public static int ZoneAt(RunoffZone[] z, Track t, int i, int side)
+        // Austria (Red Bull Ring): paved run-offs painted in red and white blocks at T1, T2, T3, T9 and T10; big
+        // gravel traps outside T4, T5-T6, T7 and T8 (a narrow paved strip behind the kerb, then gravel to the wall).
+        static readonly RunoffZone[] Spielberg =
         {
-            if (z == null) return -1;
-            double s = i * t.ds;
-            for (int k = 0; k < z.Length; k++)
-            {
-                if (z[k].side != side) continue;
-                double a = z[k].s0, b = z[k].s1, x = s;
-                if (x < a) x += t.length;
-                if (x >= a && x <= b) return k;
-            }
-            return -1;
-        }
+            new RunoffZone( 400,  530, L, Tar, RunoffPaint.RedWhite), // T1, outside
+            new RunoffZone( 836, 1048, L, Tar, RunoffPaint.Plain),    // up the hill to T2, left
+            new RunoffZone( 956, 1114, R, Tar, RunoffPaint.RedWhite), // T2 kink, outside
+            new RunoffZone(1180, 1346, R, Tar, RunoffPaint.Plain),    // the run up to T3, right
+            new RunoffZone(1348, 1450, L, Tar, RunoffPaint.RedWhite), // T3 hairpin, outside
+            new RunoffZone(2190, 2330, L, SurfaceType.Gravel, RunoffPaint.Plain), // T4
+            new RunoffZone(2660, 2920, R, SurfaceType.Gravel, RunoffPaint.Plain), // T5-T6
+            new RunoffZone(3100, 3230, R, SurfaceType.Gravel, RunoffPaint.Plain), // T7
+            new RunoffZone(3180, 3418, L, SurfaceType.Gravel, RunoffPaint.Plain), // T8
+            new RunoffZone(3758, 3908, L, Tar, RunoffPaint.RedWhite), // T9, outside
+            new RunoffZone(3872, 3934, R, Tar, RunoffPaint.Plain),    // T9-T10, inside
+            new RunoffZone(3978, 4086, L, Tar, RunoffPaint.RedWhite), // T10, outside
+        };
+
+        // the table of a circuit (null: the generic layout)
+        public static RunoffZone[] Of(string id) => id == "austin" ? Austin : id == "spielberg" ? Spielberg : null;
 
         // CircuitDef.Layout, at its end (Parkland circuits with a table only): grass, then the zones
         internal static void Apply(Track t, RunoffZone[] z)

@@ -2311,12 +2311,13 @@ public static class Trackside
                 }
         }
 
-        // ---------------------------------------------------------------- real run-offs (Runoffs.cs: Texas)
+        // ---------------------------------------------------------------- real run-offs (Runoffs.cs: Texas, Austria)
         // each mapped zone of paved run-off, from the 2 m strip behind the kerb out to 1.2 m before the barrier line, in
         // the atlas mesh (no extra draw call), all at load time. Across the run-off, columns of ~2 m or less (the vertex-
         // baked light resolves shade across it): a white line along the strip, then (Stripes / Stars) bands of blue,
         // white, red, white as solid paint swatches, and the rest the run-off aggregate tile, light grey (Plain, the
-        // painted kinds) or dark (Dark: newer tarmac, sponsor names painted on it where it is wide). Stars: big five-
+        // painted kinds) or dark (Dark: newer tarmac, sponsor names painted on it where it is wide), or (RedWhite) red
+        // and white paint blocks, one 4 m step each. Gravel zones are WorldBuilder's gravel traps. Stars: big five-
         // pointed stars painted over the bands every ~26 m. The outer edge tapers in over the zone's first and last
         // 14 m and is ragged (+-0.25 m) with a soft dirt decal into the grass, as at Monza. Same surface as the tyres
         // feel (runL / runR = Runoffs' zones, Track.SurfaceAt).
@@ -2333,8 +2334,10 @@ public static class Trackside
             for (int zn = 0; zn < realRuns.Length; zn++)
             {
                 var z = realRuns[zn]; int sg = z.side;
+                if (z.surface != SurfaceType.RunoffAsphalt) continue; // (gravel: WorldBuilder's gravel traps)
                 var run = sg > 0 ? t.runL : t.runR;
                 bool painted = z.paint == RunoffPaint.Stripes || z.paint == RunoffPaint.Stars, dark = z.paint == RunoffPaint.Dark;
+                bool redWhite = z.paint == RunoffPaint.RedWhite; // (blocks ~4 m long across the whole run-off, red / white in turn)
                 float shade = dark ? 0.74f : 1.17f; // dark new tarmac / the light grey of the older run-offs
                 int i0 = Mathf.RoundToInt((float)z.s0 / ds), i1 = Mathf.RoundToInt((float)z.s1 / ds);
                 float zLen = (i1 - i0) * ds;
@@ -2380,13 +2383,13 @@ public static class Trackside
                                 int r = cI - cuts.Count; float f0 = r / (float)nRest, f1 = (r + 1) / (float)nRest;
                                 lA0 = pA + from + (wA - from) * f0; lA1 = cI == nc - 1 ? pO + pRag : pA + from + (wA - from) * f1;
                                 lB0 = a + from + (wB - from) * f0; lB1 = cI == nc - 1 ? o + rag : a + from + (wB - from) * f1;
-                                sw = TracksideArt.RunOff;
+                                sw = redWhite ? TracksideArt.Sw(((i - i0) / st) % 2 == 0 ? TracksideArt.PaintRed : TracksideArt.PaintWhite) : TracksideArt.RunOff;
                             }
                             Vector3 a0 = pC + pD * lA0 + y1, a1 = pC + pD * lA1 + y1, b0 = c + D * lB0 + y1, b1 = c + D * lB1 + y1;
                             int v0 = A.col.Count;
                             Quad(A, a0, a1, b1, b0, up, sw);
                             bool tar = sw == TracksideArt.RunOff;
-                            float sh = tar ? shade : 0.9f; // (paint: a little sun-faded)
+                            float sh = tar ? shade : sw == TracksideArt.Sw(TracksideArt.PaintWhite) ? 0.84f : 0.9f; // (paint: a little sun-faded)
                             A.col[v0] *= sh * Tone(a0); A.col[v0 + 1] *= sh * Tone(a1); A.col[v0 + 2] *= sh * Tone(b1); A.col[v0 + 3] *= sh * Tone(b0);
                         }
                         if (decals)
