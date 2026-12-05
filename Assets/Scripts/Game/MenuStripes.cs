@@ -1,7 +1,7 @@
-// MenuStripes.cs — Home's backdrop behind the 3D driver (MenuUI.Draw; "E · Minimal"): two thin livery lines right of
-// the driver (the accent colour, UiKit.Team, and black), leaning like italics (22°) from above the top of the screen
-// to below the bottom and passing behind the next-race card, and a soft light-grey floor ellipse (#F2F2F2) under his
-// feet, so he stands on plain white. They must be BEHIND him, so they are 3D, not IMGUI:
+// MenuStripes.cs — Home's backdrop behind the 3D driver (MenuUI.Draw; "F · Soft dark"): two thin livery lines right of
+// the driver (the accent colour, UiKit.Team, and mid grey #5A5C63), leaning like italics (22°) from above the top of the
+// screen to below the bottom and passing behind the next-race card, and a dark grey floor ellipse (#212328, UiKit.Chip)
+// under his feet, so he stands on the plain page. They must be BEHIND him, so they are 3D, not IMGUI:
 //  * the lines: one small mesh (2 bands, each with a 1-pixel soft edge on its slanted sides; 16 vertices) parented to
 //    the studio camera at 30 m (the driver stands at ~6 m); positions come from the screen (units of UiKit.U from the
 //    screen's centre, where the driver stands), so they sit where the mockup has them on any aspect; rebuilt only when
@@ -106,7 +106,7 @@ public sealed class MenuStripes
         builtW = Screen.width; builtH = Screen.height; builtFov = cam.fieldOfView; builtTeam = UiKit.Team;
         float W = builtW, H = builtH, tanV = Mathf.Tan(builtFov * 0.5f * Mathf.Deg2Rad), aspect = W / Mathf.Max(1f, H);
         float lean = Mathf.Tan(Lean * Mathf.Deg2Rad), over = H * 0.08f, aa = 1.2f; // above / below the screen; soft edge (px)
-        Color[] bands = { UiKit.Team.linear, UiKit.Ink.linear };
+        Color[] bands = { UiKit.Team.linear, UiKit.RuleStrong.linear };
         int vi = 0, ti = 0;
         for (int b = 0; b < 2; b++)
         {

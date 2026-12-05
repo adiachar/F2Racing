@@ -1,15 +1,15 @@
-// MenuPlay.cs — the Play flow of the front end (MenuUI, Page.Play) in the "E · Minimal" look (UiKit.cs): one screen per
-// step under the masthead (PLAY lit), the steps as slanted tabs (1 MODE · 2 CIRCUIT · 3 SETUP: the current one black,
+// MenuPlay.cs — the Play flow of the front end (MenuUI, Page.Play) in the "F · Soft dark" look (UiKit.cs): one screen per
+// step under the masthead (PLAY lit), the steps as slanted tabs (1 MODE · 2 CIRCUIT · 3 SETUP: the current one raised grey,
 // the others light grey; done steps can be tapped to go back), and the action row at the bottom: "‹ BACK" as a text link
-// on the left (and Android back / Escape), secondary actions as black slanted blocks beside it, the accent-coloured
+// on the left (and Android back / Escape), secondary actions as raised grey slanted blocks beside it, the accent-coloured
 // slanted button with its arrow on the right.
-//  * Mode: four tall light-grey slanted panels with a black line icon, the title in heavy italic capitals, a
+//  * Mode: four tall dark grey slanted panels with a line icon, the title in heavy italic capitals, a
 //    description and a footer line (laps and rivals, the sessions, the career's round with a progress line, the practice
-//    best); the chosen one is black with white type and a thin accent bar along its top. The career skips the Circuit
+//    best); the chosen one is raised grey with a thin accent bar along its top. The career skips the Circuit
 //    step (its calendar decides); its Setup shows the tier's car and the difficulty (CareerDifficulty.cs) instead of the
 //    rival level, and no grid choice.
 //  * Circuit: the mode tag, the circuit (type, big italic name, country) and its data rows on the left; the track map
-//    as an ink line with a small accent start mark on the right, black slanted ‹ › blocks beside it, a tap / swipe on
+//    as an ink line with a small accent start mark on the right, raised grey slanted ‹ › blocks beside it, a tap / swipe on
 //    the map = next / previous; slanted page ticks under it (the current one in the accent).
 //  * Setup: the session options as a 3 x 3 grid of grey slanted plates (caption over the value) with black slanted
 //    − + blocks: car, livery, rivals, rival level, grid, race length, qualifying, weather, time of day (car, length,
@@ -77,7 +77,7 @@ public sealed partial class MenuUI
 
     static Rect NextRect(UiKit.Frame f, string label) { float w = Mathf.Max(U(170), UiKit.BlackButtonWidth(label)); return new Rect(f.x1 - w, f.actY - U(24), w, U(48)); }
 
-    // 1 MODE   2 CIRCUIT   3 SETUP: slanted tabs, the current one black, the others grey (done ones: tap = back to it);
+    // 1 MODE   2 CIRCUIT   3 SETUP: slanted tabs, the current one raised grey, the others dark grey (done ones: tap = back to it);
     // the career's skipped circuit step faded
     void StepIndicator(float x, float y, bool champ)
     {
@@ -91,10 +91,10 @@ public sealed partial class MenuUI
             bool hit = UiKit.Press(new Rect(x, y - U(10), w, U(44)), done && !skipped, out float p);
             if (hit && done && !skipped) GoPlay(i, -1);
             UiKit.PushAlpha(skipped ? 0.4f : 1f);
-            UiKit.Slant(r, active ? UiKit.Ink : Color.Lerp(UiKit.Chip, UiKit.ChipHi, p));
+            UiKit.Slant(r, active ? UiKit.Chosen : Color.Lerp(UiKit.Chip, UiKit.ChipHi, p));
             float tx = r.center.x - (nw + U(7) + lw) * 0.5f;
-            UiKit.Text(new Rect(tx, y, nw + U(3), h), StepNum[i], UiKit.HeavyItalic, 10f, active ? Color.white : UiKit.InkMuted);
-            UiKit.Text(new Rect(tx + nw + U(7), y, lw + U(4), h), nm, UiKit.HeavyItalic, 10f, active ? Color.white : UiKit.InkMuted);
+            UiKit.Text(new Rect(tx, y, nw + U(3), h), StepNum[i], UiKit.HeavyItalic, 10f, active ? UiKit.Fg : UiKit.InkMuted);
+            UiKit.Text(new Rect(tx + nw + U(7), y, lw + U(4), h), nm, UiKit.HeavyItalic, 10f, active ? UiKit.Fg : UiKit.InkMuted);
             UiKit.PopAlpha();
             x += w + gap;
         }
@@ -120,7 +120,7 @@ public sealed partial class MenuUI
 
     readonly int[] descKey = { -1, -1, -1, -1 }; readonly float[] descSize = new float[4];
     // a mode panel: a tall light-grey slanted block, the icon, the title, the description, the footer; the chosen one is
-    // black with white type and a thin accent bar along its top
+    // raised grey with a thin accent bar along its top
     bool ModeCard(Rect r, int i, int k)
     {
         float e = UiKit.Enter(KeyMode, 1 + k, 0.05f, 0.4f);
@@ -129,8 +129,8 @@ public sealed partial class MenuUI
         bool hit = UiKit.Press(r, true, out float p);
         float s = UiKit.Smooth(0x6D00 + i, mode == i ? 1f : 0f, 12f);
         const float sk = UiKit.SkewPanel;
-        Color bg = Color.Lerp(Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), UiKit.Ink, s);
-        Color fg = Color.Lerp(UiKit.Ink, Color.white, s), fs = Color.Lerp(UiKit.InkSub, UiKit.InkSoft, s), ff = Color.Lerp(UiKit.InkSub, Color.white, s);
+        Color bg = Color.Lerp(Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), UiKit.ChosenPanel, s);
+        Color fg = UiKit.Fg, fs = UiKit.InkSub, ff = Color.Lerp(UiKit.InkSub, UiKit.Fg, s);
         UiKit.Slant(r, bg, sk);
         if (s > 0.01f)
         {
@@ -163,7 +163,7 @@ public sealed partial class MenuUI
         {
             float lw2 = w * 0.42f;
             float lh = Mathf.Max(2f, Mathf.Round(U(3f)));
-            UiKit.Rect(new Rect(px - sl * 0.1f, fy + U(6.5f), lw2, lh), Color.Lerp(new Color(0.867f, 0.867f, 0.867f, 1f), UiKit.A(Color.white, 0.3f), s));
+            UiKit.Rect(new Rect(px - sl * 0.1f, fy + U(6.5f), lw2, lh), UiKit.PaperTrack);
             if (champFrac > 0.001f) UiKit.Rect(new Rect(px - sl * 0.1f, fy + U(6.5f), lw2 * champFrac, lh), fg);
             UiKit.Text(new Rect(px + lw2 + U(6) - sl * 0.1f, fy, w - lw2 - U(4), U(16)), champFoot, UiKit.Heavy, UiKit.Fit(champFoot, UiKit.Heavy, 8.7f, w - lw2 - U(6), 6.5f), ff);
         }
@@ -212,8 +212,8 @@ public sealed partial class MenuUI
         // ---- input first, so a change shows this frame
         float ea = UiKit.Enter(KeyCircuit, 5);
         UiKit.PushAlpha(ea);
-        if (UiKit.BlockButton(prevB, UiKit.IconChevL, UiKit.Ink, true, 0.55f)) { map = MapStep(map, -1); mapStepDir = -1; }
-        if (UiKit.BlockButton(nextB, UiKit.IconChevR, UiKit.Ink, true, 0.55f)) { map = MapStep(map, 1); mapStepDir = 1; }
+        if (UiKit.BlockButton(prevB, UiKit.IconChevL, UiKit.Chosen, true, 0.55f)) { map = MapStep(map, -1); mapStepDir = -1; }
+        if (UiKit.BlockButton(nextB, UiKit.IconChevR, UiKit.Chosen, true, 0.55f)) { map = MapStep(map, 1); mapStepDir = 1; }
         UiKit.PopAlpha();
         int sw = MapSwipe(mapR);
         if (sw != 0) { map = MapStep(map, sw); mapStepDir = sw; }
@@ -232,14 +232,14 @@ public sealed partial class MenuUI
         float e1 = UiKit.Enter(KeyCircuit, 1), e2 = UiKit.Enter(KeyCircuit, 2), e3 = UiKit.Enter(KeyCircuit, 3);
         UiKit.PushAlpha(e1);
         string mt0 = UiKit.Upper(ModeNames[mode]); float mtw = UiKit.StampWidth(mt0, 8.5f) + U(6);
-        UiKit.Stamp(new Rect(x0, bodyY - U(2), mtw, U(18)), mt0, UiKit.Ink, Color.white, 8.5f);
+        UiKit.Stamp(new Rect(x0, bodyY - U(2), mtw, U(18)), mt0, UiKit.Chosen, UiKit.Fg, 8.5f);
         UiKit.PopAlpha();
         UiKit.PushAlpha(e1 * mt);
         UiKit.Kicker(UiKit.Slide(new Rect(x0 + mtw + U(8), bodyY - U(2), L - mtw - U(8), U(18)), mt, 10f * mapDir), info.eyebrow, UiKit.Fit(UiKit.Caps(info.eyebrow), UiKit.Heavy, 9.2f, L - mtw - U(10), 6.5f));
         UiKit.PopAlpha();
         float ns = UiKit.Fit(info.upper, UiKit.HeavyItalic, 30f, L - U(8), 17f);
         UiKit.PushAlpha(e2 * mt);
-        UiKit.Text(UiKit.Slide(UiKit.Rise(new Rect(x0 - U(1), bodyY + U(20), L + U(8), U(44)), e2, 12f), mt, 18f * mapDir), info.upper, UiKit.HeavyItalic, ns, UiKit.Ink);
+        UiKit.Text(UiKit.Slide(UiKit.Rise(new Rect(x0 - U(1), bodyY + U(20), L + U(8), U(44)), e2, 12f), mt, 18f * mapDir), info.upper, UiKit.HeavyItalic, ns, UiKit.Fg);
         UiKit.PopAlpha();
         UiKit.PushAlpha(e3 * mt);
         UiKit.Text(UiKit.Slide(new Rect(x0, bodyY + U(62), L, U(18)), mt, 12f * mapDir), info.country, UiKit.Body, 13f, UiKit.InkSub);
@@ -263,7 +263,7 @@ public sealed partial class MenuUI
             var col = on ? UiKit.Team : UiKit.PaperTrack;
             float x = dx + k * dg + (k >= realCount ? U(8) : 0f);
             if (k < realCount) UiKit.Slant(new Rect(x - U(5), dy - U(3), U(10), U(6)), col);
-            else { float h = on ? U(3f) : U(2.5f); UiKit.Rect(new Rect(x - h, dy - h, 2f * h, 2f * h), on ? UiKit.Ink : UiKit.PaperTrack); }
+            else { float h = on ? U(3f) : U(2.5f); UiKit.Rect(new Rect(x - h, dy - h, 2f * h, 2f * h), on ? UiKit.Fg : UiKit.PaperTrack); }
         }
         UiKit.PopAlpha();
 
@@ -274,11 +274,11 @@ public sealed partial class MenuUI
             float ec = UiKit.Enter(KeyCircuit, 4 + i);
             UiKit.PushAlpha(ec);
             var r = UiKit.Rise(new Rect(x0, ry + i * rh, rw, rh), ec, 8f);
-            string cap, val; Color vc = UiKit.Ink;
+            string cap, val; Color vc = UiKit.Fg;
             if (pg) { cap = i == 0 ? "Timing" : i == 1 ? "Drive" : "Tests"; val = i == 0 ? "Off" : i == 1 ? "Free" : "0-100  ·  Vmax"; }
             else if (mode == ModePractice && i == 2) { PracticeStrings(map, menuCls); cap = "Your best"; val = prBestStr; } // (LapRecords.cs)
             else { cap = i == 0 ? "Length" : i == 1 ? "Turns" : "Target pole"; val = i == 0 ? info.length : i == 1 ? info.corners : info.pole; }
-            if (i == 0) UiKit.Rect(new Rect(r.x, r.y, r.width, Mathf.Max(2f, Mathf.Round(U(2f)))), UiKit.Ink);
+            if (i == 0) UiKit.Rect(new Rect(r.x, r.y, r.width, Mathf.Max(2f, Mathf.Round(U(2f)))), UiKit.RuleStrong);
             UiKit.Kicker(new Rect(r.x, r.y, r.width * 0.5f, r.height), cap, 9.5f);
             UiKit.Text(new Rect(r.x, r.y, r.width, r.height), val, UiKit.HeavyItalic, 15f, vc, TextAnchor.MiddleRight);
             UiKit.Hair(r.x, r.xMax, r.yMax - UiKit.HairPx, UiKit.PaperTrack);
@@ -342,16 +342,16 @@ public sealed partial class MenuUI
         }
         float e1 = UiKit.Enter(KeySetup, 0);
         UiKit.PushAlpha(e1);
-        // the mode: a thin black slanted bar, the name in heavy italic capitals, the circuit under it
-        UiKit.Slant(UiKit.Rise(new Rect(x0, cTop - U(4), U(5) + UiKit.SlantW(U(26)), U(26)), e1, 10f), UiKit.Ink);
+        // the mode: a thin grey slanted bar, the name in heavy italic capitals, the circuit under it
+        UiKit.Slant(UiKit.Rise(new Rect(x0, cTop - U(4), U(5) + UiKit.SlantW(U(26)), U(26)), e1, 10f), UiKit.InkSub);
         float tx0 = x0 + U(14) + UiKit.SlantW(U(26));
-        UiKit.Text(UiKit.Rise(new Rect(tx0, cTop - U(6), W * 0.6f, U(30)), e1, 10f), UiKit.Upper(ModeNames[mode]), UiKit.HeavyItalic, 21f, UiKit.Ink);
+        UiKit.Text(UiKit.Rise(new Rect(tx0, cTop - U(6), W * 0.6f, U(30)), e1, 10f), UiKit.Upper(ModeNames[mode]), UiKit.HeavyItalic, 21f, UiKit.Fg);
         UiKit.Text(new Rect(tx0, cTop + U(21), W * 0.6f, U(16)), setupSub, UiKit.Body, UiKit.Fit(setupSub, UiKit.Body, 11f, W * 0.55f, 8.5f), UiKit.InkSub);
         string cs = pg ? "Free driving  ·  0-100  ·  top speed" : ctaSub;
-        UiKit.Text(new Rect(x0 + W * 0.4f, cTop - U(9), W * 0.6f, U(22)), cs, UiKit.Heavy, UiKit.Fit(cs, UiKit.Heavy, 11f, W * 0.4f, 8f), UiKit.Ink, TextAnchor.MiddleRight);
+        UiKit.Text(new Rect(x0 + W * 0.4f, cTop - U(9), W * 0.6f, U(22)), cs, UiKit.Heavy, UiKit.Fit(cs, UiKit.Heavy, 11f, W * 0.4f, 8f), UiKit.Fg, TextAnchor.MiddleRight);
         UiKit.PopAlpha();
 
-        // ---- 3 x 3 grey slanted plates: caption / value, black − + blocks
+        // ---- 3 x 3 dark grey slanted plates: caption / value, raised grey − + blocks
         float gy = cTop + U(50), cg = U(16);
         float th = Mathf.Max(U(46), (bottom - gy) / 3f), tw = (W - 2 * cg) / 3f;
         // the main tiles: car, race length, (qualifying in a weekend), grid, weather, time of day; the rest sits behind "More options"
@@ -366,8 +366,8 @@ public sealed partial class MenuUI
             float mw = UiKit.Width(UiKit.Upper(mo), UiKit.HeavyItalic, 9.5f) + U(44) + UiKit.SlantW(U(24)) * 2f;
             var mrr = new Rect(x1 - mw, cTop + U(15), mw, U(24));
             if (UiKit.Press(new Rect(mrr.x, mrr.y - U(10), mrr.width, U(44)), true, out float pm)) setupMore = !setupMore;
-            UiKit.Slant(mrr, setupMore ? UiKit.Ink : Color.Lerp(UiKit.Chip, UiKit.ChipHi, pm));
-            Color mfc = setupMore ? Color.white : UiKit.Ink;
+            UiKit.Slant(mrr, setupMore ? UiKit.Chosen : Color.Lerp(UiKit.Chip, UiKit.ChipHi, pm));
+            Color mfc = UiKit.Fg;
             float sk0 = UiKit.SlantW(mrr.height);
             UiKit.Icon(new Rect(mrr.x + sk0 + U(6), mrr.center.y - U(6), U(12), U(12)), setupMore ? UiKit.IconMinus : UiKit.IconPlus, mfc);
             UiKit.Text(new Rect(mrr.x + sk0 + U(22), mrr.y, mw, mrr.height), UiKit.Upper(mo), UiKit.HeavyItalic, 9.5f, mfc);
@@ -423,7 +423,7 @@ public sealed partial class MenuUI
         return ch;
     }
 
-    // the Setup step's action row (right of Back): Practice / Skip qualifying as black blocks, the red Start on the right
+    // the Setup step's action row (right of Back): Practice / Skip qualifying as raised grey blocks, the accent Start on the right
     Choice SetupActions(UiKit.Frame f, int map, int riv, Choice ch)
     {
         bool champ = mode == ModeChampionship, pg = map == playgroundIdx && !champ;
@@ -438,7 +438,7 @@ public sealed partial class MenuUI
         else if (mode == ModeWeekend)
         {
             if (UiKit.BlackButton(pr, prim)) BeginLoading(false, true);
-            // the two black blocks with their sub-lines when they fit beside the primary button, else the titles only
+            // the two raised grey blocks with their sub-lines when they fit beside the primary button, else the titles only
             string s1 = "Free practice", s2 = "Race from the grid setting";
             if (lx + UiKit.InkButtonWidth("Practice", s1) + U(10) + UiKit.InkButtonWidth("Skip qualifying", s2) > pr.x - U(12)) { s1 = null; s2 = null; }
             float w1 = UiKit.InkButtonWidth("Practice", s1);
@@ -469,8 +469,8 @@ public sealed partial class MenuUI
         int old = index; float dirNow = 0f; int k = 0x5E700 + key;
         if (UiKit.Press(body, enabled && count > 1, out float pb)) { index = wrap ? (index + 1) % count : Mathf.Min(count - 1, index + 1); dirNow = 1f; }
         UiKit.Slant(body, Color.Lerp(UiKit.Chip, UiKit.ChipHi, pb));
-        if (UiKit.BlockButton(minus, UiKit.IconMinus, UiKit.Ink, enabled && (wrap || index > 0), 0.42f)) { index = wrap ? (index - 1 + count) % count : Mathf.Max(0, index - 1); dirNow = -1f; }
-        if (UiKit.BlockButton(plus, UiKit.IconPlus, UiKit.Ink, enabled && (wrap || index < count - 1), 0.42f)) { index = wrap ? (index + 1) % count : Mathf.Min(count - 1, index + 1); dirNow = 1f; }
+        if (UiKit.BlockButton(minus, UiKit.IconMinus, UiKit.Chosen, enabled && (wrap || index > 0), 0.42f)) { index = wrap ? (index - 1 + count) % count : Mathf.Max(0, index - 1); dirNow = -1f; }
+        if (UiKit.BlockButton(plus, UiKit.IconPlus, UiKit.Chosen, enabled && (wrap || index < count - 1), 0.42f)) { index = wrap ? (index + 1) % count : Mathf.Min(count - 1, index + 1); dirNow = 1f; }
         if (index != old) { UiKit.Mark(k); tileDir[k] = dirNow; }
         UiKit.PushAlpha(enabled ? 1f : 0.4f);
         float sk = UiKit.SlantW(body.height), vx = body.x + sk * 0.5f + U(10), vw = body.width - sk - U(16), cy = body.center.y;
@@ -478,7 +478,7 @@ public sealed partial class MenuUI
         float t = UiKit.EaseOut(UiKit.Since(k) / 0.22f), dir = tileDir.TryGetValue(k, out float sd) ? sd : 1f;
         UiKit.PushAlpha(0.25f + 0.75f * t);
         string vu = UiKit.Upper(value);
-        UiKit.Text(new Rect(vx + U(8) * dir * (1f - t), cy - U(4), vw, U(22)), vu, UiKit.HeavyItalic, UiKit.Fit(vu, UiKit.HeavyItalic, 14f, vw, 9.5f), UiKit.Ink);
+        UiKit.Text(new Rect(vx + U(8) * dir * (1f - t), cy - U(4), vw, U(22)), vu, UiKit.HeavyItalic, UiKit.Fit(vu, UiKit.HeavyItalic, 14f, vw, 9.5f), UiKit.Fg);
         UiKit.PopAlpha();
         UiKit.PopAlpha();
         UiKit.PopAlpha();

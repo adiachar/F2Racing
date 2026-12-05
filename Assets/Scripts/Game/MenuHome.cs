@@ -1,16 +1,16 @@
-// MenuHome.cs — the Home page of the front end (MenuUI, Page.Start) in the "E · Minimal" look (UiKit.cs), over the 3D
-// studio (MenuStudio.cs: the driver standing in the middle on plain white; drag across the middle to turn him) and the
-// backdrop behind him (MenuStripes.cs: a soft grey floor ellipse under his feet, two thin livery lines right of him in
-// the accent and black, leaning 22°, passing behind the next-race card).
-// Layout (the "E · Minimal — Home" mockup, 1200 x 540 px = 2400 x 1080 at 0.5x; 1 px = 0.72 units):
-//  * masthead: "APEX/WORLD SERIES" (the slash in the accent) and the grey nav pill (PLAY black: Home is where play starts)
-//  * left: the driver's number "01" in heavy italic ink with a thin accent bar, his name, LEVEL with a thin black line
+// MenuHome.cs — the Home page of the front end (MenuUI, Page.Start) in the "F · Soft dark" look (UiKit.cs), over the 3D
+// studio (MenuStudio.cs: the driver standing in the middle on the plain page; drag across the middle to turn him) and the
+// backdrop behind him (MenuStripes.cs: a dark grey floor ellipse under his feet, two thin livery lines right of him in
+// the accent and mid grey, leaning 22°, passing behind the next-race card).
+// Layout (the "F · Soft dark — Home" mockup (FHome.dc.html), 1200 x 540 px = 2400 x 1080 at 0.5x; 1 px = 0.72 units):
+//  * masthead: "APEX/WORLD SERIES" (the slash in the accent) and the dark nav pill (PLAY raised grey: Home is where play starts)
+//  * left: the driver's number "01" in heavy italic with a thin accent bar, his name, LEVEL with a thin line
 //    and the XP, the driver rating and the safety rating as quiet type (a grey caption, the grade in heavy italic, the
 //    value) split by a hairline; the whole block opens the Driver page. Under it, above the tiles: the licence credits
-//  * right: the next race as a black slanted card (5 px white gap round it): a red kicker ("NEXT · QUICK RACE"; the
-//    round in a championship), the circuit in white italic capitals, laps / pole / weather, the circuit outline in white;
+//  * right: the next race as a dark grey slanted card (a page-colour gap round it): a red kicker ("NEXT · QUICK RACE"; the
+//    round in a championship), the circuit in off-white italic capitals, laps / pole / weather, the circuit outline in off-white;
 //    a tap changes it (the Circuit step, or the career hub)
-//  * bottom: the other three modes as light-grey slanted tiles with a black line icon and italic capitals (championship
+//  * bottom: the other three modes as dark grey slanted tiles with a line icon and italic capitals (championship
 //    trophy, race weekend flag, practice stopwatch, quick race bolt) and the only coloured block, RACE = the last mode
 //    and circuit, straight to the Setup step; in the career mode "Continue career" / "Start career" (the career hub).
 // Strings are built when what they show changes, not per frame.
@@ -79,7 +79,7 @@ public sealed partial class MenuUI
 
     Choice DrawHome(ref int map)
     {
-        // no page fill: the studio camera clears to white, the backdrop and the driver stand in the middle
+        // no page fill: the studio camera clears to the page colour, the backdrop and the driver stand in the middle
         var f = Masthead(UiKit.NavPlay);
         HomeStrings(map);
         float y0 = f.safe.y, x0 = f.x0, x1 = f.x1;
@@ -107,7 +107,7 @@ public sealed partial class MenuUI
         UiKit.PopAlpha();
         if (hitDriver) GoPage(Page.Driver);
 
-        // ---- right: the next race, a black slanted card with a white gap round it
+        // ---- right: the next race, a dark grey slanted card with a page-colour gap round it
         float rw = Mathf.Min(U(260), f.w * 0.33f);
         float e1 = UiKit.Enter(KeyHome, 1, 0.05f, 0.45f);
         UiKit.PushAlpha(e1);
@@ -142,20 +142,20 @@ public sealed partial class MenuUI
         return ch;
     }
 
-    // the next race: a black parallelogram (a white gap round it, so the livery lines read as passing behind it), the
+    // the next race: a dark grey parallelogram (a page-colour gap round it, so the livery lines read as passing behind it), the
     // content upright with generous padding; true when tapped
     int nameFitKey; float nameFitSize = 23f, nameFitH;
     bool NextCard(Rect card)
     {
         bool hit = UiKit.Press(card, true, out float pn);
         UiKit.Slant(UiKit.SlantGrow(card, U(3.6f)), UiKit.Paper);
-        UiKit.Slant(card, Color.Lerp(UiKit.Ink, UiKit.InkPressed, pn));
+        UiKit.Slant(card, Color.Lerp(UiKit.Chip, UiKit.ChipHi, pn));
         float sk = UiKit.SlantW(card.height), px = card.x + sk * 0.5f + U(28), pw = card.xMax - sk * 0.5f - U(24) - px;
         float y = card.y + U(16);
         string kick = UiKit.Caps(homeNext);
         UiKit.Text(new Rect(px, y, pw, U(14)), kick, UiKit.Heavy, UiKit.Fit(kick, UiKit.Heavy, 8f, pw, 6f), UiKit.RedOnInk);
         y += U(21);
-        // the circuit: white italic capitals, up to two lines
+        // the circuit: off-white italic capitals, up to two lines
         int nk = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(homeName) ^ (Mathf.RoundToInt(pw) * 7919) ^ Screen.height;
         if (nk != nameFitKey)
         {
@@ -163,9 +163,9 @@ public sealed partial class MenuUI
             while (nameFitSize > 14f && UiKit.Height(homeName, UiKit.HeavyItalic, nameFitSize, pw + U(4)) > U(nameFitSize * 2.35f)) nameFitSize -= 1f;
             nameFitH = UiKit.Height(homeName, UiKit.HeavyItalic, nameFitSize, pw + U(4));
         }
-        UiKit.Text(new Rect(px - U(1), y, pw + U(4), nameFitH), homeName, UiKit.HeavyItalic, nameFitSize, Color.white, TextAnchor.UpperLeft, true);
+        UiKit.Text(new Rect(px - U(1), y, pw + U(4), nameFitH), homeName, UiKit.HeavyItalic, nameFitSize, UiKit.Fg, TextAnchor.UpperLeft, true);
         y += nameFitH + U(8);
-        // laps, pole, weather; the outline in white beside them (once built: MenuUI.Preview, after a moment on the page)
+        // laps, pole, weather; the outline in off-white beside them (once built: MenuUI.Preview, after a moment on the page)
         UiKit.Text(new Rect(px, y, pw * 0.6f + U(20), card.yMax - U(10) - y), homeInfo, UiKit.Body, 9.2f, UiKit.InkSoft, TextAnchor.UpperLeft);
         if (homeMap >= 0)
         {
@@ -177,7 +177,7 @@ public sealed partial class MenuUI
                 var area = new Rect(px + pw - aw, y - U(4), aw, card.yMax - U(12) - (y - U(4)));
                 var dr = FitAspect(area, pv.thumb.width / (float)pv.thumb.height);
                 dr.x = area.xMax - dr.width; dr.y = area.yMax - dr.height;
-                GUI.DrawTexture(dr, pv.thumb, ScaleMode.StretchToFill, true, 0f, UiKit.TintOf(Color.white), 0f, 0f);
+                GUI.DrawTexture(dr, pv.thumb, ScaleMode.StretchToFill, true, 0f, UiKit.TintOf(UiKit.Fg), 0f, 0f);
             }
         }
         return hit;

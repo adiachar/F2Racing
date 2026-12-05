@@ -1,6 +1,6 @@
 // MenuDriver.cs — the Driver page of the front end (MenuUI), and the player's profile (MenuProfile).
-//  * "E · Minimal" look (UiKit.cs), the masthead with DRIVER lit. Left: the same driver block as Home (the number in
-//    heavy italic ink with a thin accent bar, the name, LEVEL with a thin black line, the two ratings as quiet type);
+//  * "F · Soft dark" look (UiKit.cs), the masthead with DRIVER lit. Left: the same driver block as Home (the number in
+//    heavy italic with a thin accent bar, the name, LEVEL with a thin line, the two ratings as quiet type);
 //    centre: the 3D driver (MenuStudio.cs; drag to turn him); right: the editable profile: name (a text field on a grey
 //    slanted plate; the phone's keyboard opens), number 1-99 and country (‹ value › with black slanted arrow blocks),
 //    level with its black XP line, then GT-style the two ratings side by side, worst to best: driver rating E D C B A A+
@@ -238,9 +238,9 @@ public sealed partial class MenuUI
     {
         UiKit.Kicker(new Rect(x, y, U(110), U(12)), cap, 8.6f);
         float lw = UiKit.Width(letter, UiKit.HeavyItalic, 21.7f);
-        UiKit.Text(new Rect(x - U(1), y + U(12), lw + U(6), U(28)), letter, UiKit.HeavyItalic, 21.7f, UiKit.Ink);
+        UiKit.Text(new Rect(x - U(1), y + U(12), lw + U(6), U(28)), letter, UiKit.HeavyItalic, 21.7f, UiKit.Fg);
         float vw = UiKit.Width(val, UiKit.Heavy, 11.6f);
-        UiKit.Text(new Rect(x + lw + U(8), y + U(16), vw + U(4), U(24)), val, UiKit.Heavy, 11.6f, UiKit.Ink);
+        UiKit.Text(new Rect(x + lw + U(8), y + U(16), vw + U(4), U(24)), val, UiKit.Heavy, 11.6f, UiKit.Fg);
         return Mathf.Max(UiKit.Width(UiKit.Caps(cap), UiKit.Heavy, 8.6f * 0.92f), lw + U(8) + vw);
     }
 
@@ -252,13 +252,13 @@ public sealed partial class MenuUI
         bool hit = tap && UiKit.Press(block, true, out pd);
         DriverStrings();
         float lw = block.width, x = block.x;
-        Color ink = Color.Lerp(UiKit.Ink, UiKit.InkSub, pd);
+        Color ink = Color.Lerp(UiKit.Fg, UiKit.InkSub, pd);
         UiKit.BigNumberBar(new Rect(x - U(3), y0 + U(58), lw, U(96)), num2, 84f, ink, UiKit.Team, 0.62f);
         string nm = UiKit.Upper(MenuProfile.Name);
         UiKit.Text(new Rect(x, y0 + U(150), lw, U(30)), nm, UiKit.HeavyItalic, UiKit.Fit(nm, UiKit.HeavyItalic, 23f, lw - U(6), 13f), ink);
-        // the level: LEVEL n, a thin black line, the XP
+        // the level: LEVEL n, a thin line, the XP
         float ly = y0 + U(186), lvw = UiKit.Width(levelUp, UiKit.Heavy, 9.4f);
-        UiKit.Text(new Rect(x + U(1), ly, lvw + U(4), U(16)), levelUp, UiKit.Heavy, 9.4f, UiKit.Ink);
+        UiKit.Text(new Rect(x + U(1), ly, lvw + U(4), U(16)), levelUp, UiKit.Heavy, 9.4f, UiKit.Fg);
         float mx = x + U(1) + lvw + U(8), mw = Mathf.Min(U(87), lw * 0.34f);
         UiKit.Meter(new Rect(mx, ly + U(6.5f), mw, Mathf.Max(2f, Mathf.Round(U(3f)))), MenuProfile.XpFrac);
         UiKit.Text(new Rect(mx + mw + U(8), ly, lw - (mx + mw + U(8) - x), U(16)), MenuProfile.XpStr, UiKit.Medium, UiKit.Fit(MenuProfile.XpStr, UiKit.Medium, 9.4f, lw - (mx + mw + U(8) - x), 7f), UiKit.InkSub);
@@ -274,7 +274,7 @@ public sealed partial class MenuUI
     void DrawDriverPage()
     {
         MenuProfile.Load();
-        // no page fill: the studio camera clears to white and the driver stands in the middle
+        // no page fill: the studio camera clears to the page colour and the driver stands in the middle
         var f = Masthead(UiKit.NavDriver);
         float y0 = f.safe.y, x0 = f.x0, x1 = f.x1, W = f.w;
 
@@ -309,7 +309,7 @@ public sealed partial class MenuUI
         y += U(66);
 
         // level and XP (a blue line)
-        UiKit.Text(new Rect(ix, y, iw * 0.5f, U(20)), levelUp, UiKit.HeavyItalic, 15f, UiKit.Ink);
+        UiKit.Text(new Rect(ix, y, iw * 0.5f, U(20)), levelUp, UiKit.HeavyItalic, 15f, UiKit.Fg);
         UiKit.Text(new Rect(ix, y, iw, U(20)), MenuProfile.XpStr, UiKit.Medium, 10.5f, UiKit.InkSub, TextAnchor.MiddleRight);
         UiKit.Meter(new Rect(ix, y + U(24), iw, Mathf.Max(2f, Mathf.Round(U(3f)))), MenuProfile.XpFrac);
         y += U(40);
@@ -335,15 +335,15 @@ public sealed partial class MenuUI
     {
         float vw = UiKit.Width(val, UiKit.HeavyItalic, 12f);
         UiKit.Kicker(new Rect(x, y, w - vw - U(4), U(14)), cap, UiKit.Fit(UiKit.Caps(cap), UiKit.Heavy, 8.5f, w - vw - U(8), 6.5f));
-        UiKit.Text(new Rect(x, y - U(2), w, U(18)), val, UiKit.HeavyItalic, 12f, UiKit.Ink, TextAnchor.MiddleRight);
+        UiKit.Text(new Rect(x, y - U(2), w, U(18)), val, UiKit.HeavyItalic, 12f, UiKit.Fg, TextAnchor.MiddleRight);
         y += U(18);
         float gw = w / grades.Length;
         for (int i = 0; i < grades.Length; i++)
         {
             var g = new Rect(x + i * gw, y, gw - U(3), U(24));
             bool cur = i == on;
-            UiKit.Slant(g, cur ? UiKit.Ink : UiKit.Chip);
-            UiKit.Text(g, grades[i], cur ? UiKit.HeavyItalic : UiKit.Medium, cur ? 13f : 10.5f, cur ? Color.white : UiKit.InkMuted, TextAnchor.MiddleCenter);
+            UiKit.Slant(g, cur ? UiKit.Chosen : UiKit.Chip);
+            UiKit.Text(g, grades[i], cur ? UiKit.HeavyItalic : UiKit.Medium, cur ? 13f : 10.5f, cur ? UiKit.Fg : UiKit.InkMuted, TextAnchor.MiddleCenter);
         }
     }
 
@@ -358,7 +358,7 @@ public sealed partial class MenuUI
     static float StatLeft(float x, float y, string caption, string value)
     {
         float w = Mathf.Max(U(48), UiKit.DatumWidth(caption, value, 20f));
-        UiKit.Datum(new Rect(x - w, y - U(20), w, U(40)), caption, value, UiKit.Ink, 20f, TextAnchor.MiddleRight);
+        UiKit.Datum(new Rect(x - w, y - U(20), w, U(40)), caption, value, UiKit.Fg, 20f, TextAnchor.MiddleRight);
         return x - w - U(26);
     }
 
@@ -377,7 +377,7 @@ public sealed partial class MenuUI
             };
             nameStyle.normal.background = null; nameStyle.hover.background = null; nameStyle.focused.background = null; nameStyle.active.background = null;
             nameStyle.onNormal.background = null; nameStyle.onHover.background = null; nameStyle.onFocused.background = null; nameStyle.onActive.background = null;
-            nameStyle.normal.textColor = nameStyle.hover.textColor = nameStyle.focused.textColor = nameStyle.active.textColor = UiKit.Ink;
+            nameStyle.normal.textColor = nameStyle.hover.textColor = nameStyle.focused.textColor = nameStyle.active.textColor = UiKit.Fg;
             GUI.skin.settings.cursorColor = UiKit.Red;
             GUI.skin.settings.selectionColor = UiKit.A(UiKit.Red, 0.25f);
         }
