@@ -1062,7 +1062,8 @@ public static class WorldBuilder
         // the road is lit now (vertex colours): hand it to Road.shader
         if (roadR != null) { if (LightBake.Active) roadR.sharedMaterial = roadMat; else RoadShaded = false; }
         if (roadR != null && LightBake.Active) RoadShadow.Build(t, root.gameObject, roadR, sun); // sharp sun shadows on the road (before batching)
-        EnvSurface.Attach(root.gameObject, GroundShaded ? groundSh : null, FoliageShader, ModelInstancing.ShaderFor(root.gameObject)); // Low: LOD 150 (mip bias, no sway)
+        TreeCores.Build(root.gameObject); // the tree cards' solid middles, drawn first: the GPU skips what is behind them (TreeCores.cs)
+        EnvSurface.Attach(root.gameObject, GroundShaded ? groundSh : null, FoliageShader, ModelInstancing.ShaderFor(root.gameObject), TreeCores.Made > 0 ? TreeCores.Shader : null); // Low: LOD 150 (mip bias, no sway)
         RibbonLod.Build(t, root.gameObject); // the road, kerbs, verges, gravel, run-off strips, pavements: 256 m tiles with a far twin (RibbonLod.cs)
         SectorVisibility.Prepare(t, root.gameObject); // cut circuit-wide meshes into tiles, per-sector view sets (SectorVisibility.cs)
         StaticBatchingUtility.Combine(root.gameObject);

@@ -45,5 +45,18 @@ python3 -I Tools/Trees/pack_cards.py /tmp/trees/final Tools/Trees/old_means.txt 
 Keep the shapes close to the old cards' (crown height and width in the box): RoadShadow (dappled tree shadows)
 and LightBake (crowns in the roof map) use fixed crown profiles per card kind.
 
+## Cores (the solid middles: fill rate)
+
+```bash
+python3 -I Tools/Trees/cores.py Assets/Resources/Textures/treecards.bytes Assets/Resources/Textures/treecores.bytes
+```
+
+Re-run it whenever `treecards.bytes` changes (the game checks the cores belong to that atlas and drops them if not).
+For each card (and its crown-only set) it fits one six-cornered polygon inside the leaves that the alpha test keeps
+whole on mips 1 to 4. `TreeCores.cs` / `TreeCore.shader` draw those polygons in the opaque queue before the cards:
+the GPU then skips the trees, bands and ground behind a tree's middle (an alpha-tested card alone can't hide them
+before its leaf shader runs). Same picture; shot param `cores=0` for A/B, `cores=show` draws them in magenta.
+Share of the kept leaves: groves ~47%, park trees / oaks / pines 25-33%, spruces / poplars 10-20%, palms none.
+
 Credits: leaf cut-outs and bark maps from EZ-Tree (https://github.com/dgreenheck/ez-tree, MIT, Copyright (c) 2024
 Daniel Greenheck); its bark maps come from Poly Haven (bark_brown_02, CC0) and texturecan (pine, CC0).

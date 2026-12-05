@@ -1484,7 +1484,7 @@ public static class EnvTex
     {
         if (foliage != null) return foliage;
         cr = new float[AW * AH]; cg = new float[AW * AH]; cb = new float[AW * AH]; ca = new float[AW * AH];
-        if (!LoadCards()) PaintCards(); // rendered 3D trees (Resources/Textures/treecards.bytes, Tools/Trees); painted without the file
+        cores = null; if (!LoadCards()) { cores = null; PaintCards(); } // rendered 3D trees (Resources/Textures/treecards.bytes, Tools/Trees); painted without the file
 
         // mean leaf colour per card (for tinting)
         var done = new bool[AW * AH];
@@ -1772,6 +1772,7 @@ public static class EnvTex
             if (r.ReadByte() != 'F' || r.ReadByte() != '2' || r.ReadByte() != 'T' || r.ReadByte() != 'C') return false;
             var jpg = r.ReadBytes((int)r.ReadUInt32()); var png = r.ReadBytes((int)r.ReadUInt32());
             Resources.UnloadAsset(ta);
+            LoadCores(png);
             var tc = new Texture2D(2, 2, TextureFormat.RGBA32, false, false); var tl = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
             bool ok = ImageConversion.LoadImage(tc, jpg, false) && ImageConversion.LoadImage(tl, png, false) && tc.width == AW && tc.height == AH && tl.width == AW && tl.height == AH;
             if (ok)
@@ -1784,6 +1785,34 @@ public static class EnvTex
             return ok;
         }
         catch (System.Exception e) { Debug.LogWarning("EnvTex: tree cards: " + e.Message); return false; }
+    }
+
+    // ---- solid cores (TreeCores.cs): per card and set (whole cell / crown alone, as Outline) one six-cornered polygon
+    // inside the card's solid leaves on every mip the game can sample there (Tools/Trees/cores.py, from this atlas:
+    // Resources/Textures/treecores.bytes, checked against the alpha PNG it was made from). Corners in cell units
+    // (0..1 across, 0..1 up from the cell's foot): left-foot, right-foot, right-mid, right-top, left-top, left-mid.
+    // Empty (HasCore false) without the file, for the painted cards, and for cards with no solid middle (palms).
+    public const int CoreVerts = 6;
+    public static bool NoCores; // shot / A-B switch (DebugShots cores=0)
+    static Vector2[] cores;
+    public static bool HasAnyCore => cores != null;
+    public static bool HasCore(Card c, bool crown) => cores != null && cores[((int)c * 2 + (crown ? 1 : 0)) * CoreVerts + 3].y > 0f;
+    public static Vector2 Core(Card c, bool crown, int j) => cores[((int)c * 2 + (crown ? 1 : 0)) * CoreVerts + j];
+    static void LoadCores(byte[] png)
+    {
+        cores = null;
+        if (NoCores) return;
+        var ta = Resources.Load<TextAsset>("Textures/treecores");
+        if (ta == null) return;
+        var b = ta.bytes; Resources.UnloadAsset(ta);
+        int n = CardCount * 2 * CoreVerts;
+        if (b.Length != 16 + n * 8 || b[0] != 'F' || b[1] != '2' || b[2] != 'C' || b[3] != 'O' || System.BitConverter.ToInt32(b, 4) != 1) return;
+        // made from this atlas? (the alpha PNG's length and an FNV-1a hash of every 61st byte, as cores.py writes them)
+        uint h = 2166136261u; for (int i = 0; i < png.Length; i += 61) h = (h ^ png[i]) * 16777619u;
+        if (System.BitConverter.ToInt32(b, 8) != png.Length || System.BitConverter.ToUInt32(b, 12) != h) { Debug.LogWarning("EnvTex: tree cores are for another atlas: none used"); return; }
+        var c = new Vector2[n];
+        for (int i = 0; i < n; i++) c[i] = new Vector2(System.BitConverter.ToSingle(b, 16 + i * 8), System.BitConverter.ToSingle(b, 20 + i * 8));
+        cores = c;
     }
 
     // ---------------------------------------------------------------- undergrowth tiles (ModelLib's model atlas)

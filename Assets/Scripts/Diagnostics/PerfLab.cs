@@ -114,7 +114,7 @@ public static class PerfLab
         if (!world) return false;
         var m = r.sharedMaterial; var sh = m != null ? m.shader : null; if (sh == null) return false;
         string n = sh.name;
-        if (kind == 0) return n.Contains("Foliage");
+        if (kind == 0) return n.Contains("Foliage") || n == "F2/TreeCore"; // (the cards' solid middles go with them: TreeCores.cs)
         return n.Contains("Cutout") || (m.renderQueue >= 2450 && m.renderQueue < 3000 && !n.Contains("Foliage"));
     }
     static void Hold(Hid h) { for (int i = 0; i < h.r.Count; i++) { var r = h.r[i]; if (r != null && r.enabled) r.enabled = false; } }
