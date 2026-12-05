@@ -9,7 +9,7 @@ public partial class CarModel : MonoBehaviour
 {
     public Transform body;
     public GameObject cockpitFloor;
-    public GameObject haloPillar, haloHoop; // the halo's centre pillar and top hoop (own parts of the full car); GameManager hides both in the cockpit view only when "Halo in cockpit" is Hide
+    public GameObject haloPillar, haloHoop; // the halo's centre pillar and top hoop (own parts; the full car's halo is ONE part, halo_hoop with its pillar, so haloPillar is null there); GameManager hides both in the cockpit view only when "Halo in cockpit" is Hide
     Transform steerWheel; float steerPitch;
     // turn the steering wheel in the cockpit: steer -1..1 (+ = right), about a third of a turn each way
     public void SetSteer(float steer) { if (steerWheel != null) steerWheel.localRotation = Quaternion.Euler(steerPitch, 0, -steer * 120f); }
@@ -455,7 +455,9 @@ public partial class CarModel : MonoBehaviour
         bool cullOff = !FaceTwins && mats[2].HasProperty(CullId);
         if (cullOff)
         {
-            foreach (var mm in new[] { mats[1], mats[2], mats[3], steerMat, haloMat }) if (mm != null) mm.SetFloat(CullId, 0f); // (not the tyres: LatheTyre makes them closed, one-sided)
+            // (not the tyres: LatheTyre makes them closed, one-sided; nor the full car's halo: one closed, smooth shape since
+            // Dec 2026, Tools/CarMesh/make_halo.py, so its hidden back faces are skipped; car_lod's open halo pillar keeps Cull Off)
+            foreach (var mm in new[] { mats[1], mats[2], mats[3], steerMat, res == "Car/car" ? null : haloMat }) if (mm != null) mm.SetFloat(CullId, 0f);
             if (twinPaint) mats[0].SetFloat(CullId, 0f);
         }
         meshCache.TryGetValue(cacheKey, out var cached); var made = cached == null ? new Mesh[n] : null;
