@@ -334,13 +334,18 @@ public static class UiKit
         else if (Event.current == null || Event.current.type == EventType.Repaint)
         {
             v = Mathf.Lerp(v, target, 1f - Mathf.Exp(-speed * Time.unscaledDeltaTime));
-            if (Mathf.Abs(v - target) < 0.0005f) v = target;
+            if (Mathf.Abs(v - target) < 0.0005f) v = target; else Busy(0.12f);
         }
         smooth[key] = v; return v;
     }
     // seconds since Mark(key) was last called (a value change, a tab switch...); large if never
     static readonly Dictionary<int, float> marks = new Dictionary<int, float>();
-    public static void Mark(int key) => marks[key] = Time.unscaledTime;
+    public static void Mark(int key) { marks[key] = Time.unscaledTime; Busy(0.7f); }
+    // Menu frame rate: 30 when nothing moves (cool phone), 60 while an animation runs (a page or value change, an entry
+    // animation, a smoothed value on its way) or a finger is on a control, so every motion is smooth and idle is cheap.
+    static float busyUntil;
+    public static void Busy(float seconds) { float t = Time.unscaledTime + seconds; if (t > busyUntil) busyUntil = t; }
+    public static int MenuRate() => (Time.unscaledTime < busyUntil || GUIUtility.hotControl != 0) ? MenuStudio.MenuFpsBusy : MenuStudio.MenuFps;
     public static float Since(int key) => marks.TryGetValue(key, out float t) ? Time.unscaledTime - t : 999f;
 
     // time since a screen was opened, for entry animations: call Opened(key) every frame the screen shows
@@ -351,7 +356,9 @@ public static class UiKit
         int f = Time.frameCount;
         if (!openedFrame.TryGetValue(key, out int last) || f - last > 2) opened[key] = Time.unscaledTime;
         openedFrame[key] = f;
-        return Time.unscaledTime - opened[key];
+        float age = Time.unscaledTime - opened[key];
+        if (age < 1f) Busy(0.1f);
+        return age;
     }
     // entry animation for the n-th element on a screen: 0..1 over ~0.35 s, staggered
     public static float Enter(string screen, int n, float stagger = 0.04f, float dur = 0.35f) => EaseOut((Opened(screen) - n * stagger) / dur);
