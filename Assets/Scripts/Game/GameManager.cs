@@ -17,7 +17,7 @@ public partial class GameManager : MonoBehaviour
     CarModel model;
     Camera cam;
     double acc, simTime;
-    int surface, idx = -1, prevIdx = -1;
+    int surface, idx = -1, prevIdx = -1, litIdx = -1;
     double frontSpin, px, py, ph, pd, psi, renderDelta, renderSteer;
     readonly SteerFilter steerF = new SteerFilter(); bool steerReset = true; // smooth steering for the physics steps (SteerFilter.cs)
 
@@ -123,7 +123,8 @@ public partial class GameManager : MonoBehaviour
 
     // Load time, once per world: the world's meshes are finished (bake, road shadow, sector tiles and static batching
     // all read them before this), so drop their CPU copies (~18-21 MB of RAM on Medium Monza / Monaco; the GPU copy
-    // stays). Meshes on colliders are kept readable (PhysX may cook them again).
+    // stays). Meshes on colliders are kept readable (PhysX may cook them again), and so is every mesh rewritten while
+    // racing: those carry LiveMesh (LiveMesh.cs; the racing line was frozen here from Dec 1 to Dec 5) or are the sun flare.
     static void FreeWorldMeshCopies(GameObject root)
     {
         if (root == null) return;
@@ -131,7 +132,7 @@ public partial class GameManager : MonoBehaviour
         foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
         {
             var m = mf.sharedMesh;
-            if (m == null || !m.isReadable || done.Contains(m) || mf.GetComponent<Collider>() != null || mf.GetComponent<LensFlare>() != null) continue;
+            if (m == null || !m.isReadable || done.Contains(m) || mf.GetComponent<Collider>() != null || mf.GetComponent<LiveMesh>() != null || mf.GetComponent<LensFlare>() != null) continue;
             done.Add(m); m.UploadMeshData(true);
         }
     }
@@ -169,6 +170,7 @@ public partial class GameManager : MonoBehaviour
     }
 
     // Graphics level (a setting). Auto starts at Medium and steps down if the phone cannot hold about 50 fps.
+    // High (3, never picked by Auto) has the player's car's own sun shadows (UltraShadow.cs, kept map).
     // Ultra (4, never picked by Auto): High plus real sun shadows on the cars and drivers (UltraShadow.cs), the sharper
     // 3D picture on Auto resolution (RenderScale.UltraBoost) and the Ultra-only world / light detail elsewhere, which reads
     // WorldBuilder.Gfx / LiveGfx >= 4 (signature: shadowDistance 120) or the global shader keyword F2_ULTRA.
@@ -196,11 +198,12 @@ public partial class GameManager : MonoBehaviour
         QualitySettings.globalTextureMipmapLimit = 0; // full-size textures on every level (some default levels halve them)
         if (cam != null) cam.farClipPlane = level <= 1 ? 1500 : 2500;
         ApplyPerfLevel(level); // per-level cuts: car shader detail, wheel faces, car effects, glare, grade (GameManagerPerf.cs)
-        // Ultra only: the cars' / drivers' own shadow map (the Shadows setting switches it), the Ultra keyword, the Auto
-        // resolution's larger pixel budget. Low / Medium / High: all three off, nothing created.
+        // Ultra: the cars' / drivers' own shadow map (the Shadows setting switches it), the Ultra keyword, the Auto
+        // resolution's larger pixel budget. High: the player's car's own shadows only, from a kept map redrawn when the
+        // sun turns against the car (UltraShadow.Lite). Low / Medium: all off, nothing created.
         bool ultra = level >= 4;
         if (ultra) Shader.EnableKeyword("F2_ULTRA"); else Shader.DisableKeyword("F2_ULTRA");
-        UltraShadow.Apply(ultra && shadowsOn);
+        UltraShadow.Apply(level >= 3 && shadowsOn, !ultra);
         if (RenderScale.UltraBoost != ultra) { RenderScale.UltraBoost = ultra; RenderScale.Apply(); }
     }
     // Frame rate, then the graphics level, then (last) the resolution: FramePacing in GameManagerPerf.cs. The frame rate is
@@ -280,6 +283,7 @@ public partial class GameManager : MonoBehaviour
         Flash(MapNames[mapIdx]);
         StartReset(); // lights, launch, jump-start check (GameManagerStart.cs)
         ProgressBegin(); // safety rating, XP and race-rule tally of a race (GameManagerProgress.cs)
+        if (trainOn) TrainPlace(); // corner training: the restart button puts the car back before the corner (GameManagerTrain.cs)
     }
 
     // ---------------------------------------------------------------- rivals
@@ -446,7 +450,7 @@ public partial class GameManager : MonoBehaviour
     Rect GasRect => PedalZone(GasDraw, tilt ? 16 : 4, 14);
     Rect BrakeRect => tilt ? PedalZone(BrakeDraw, 14, 16) : PedalZone(BrakeDraw, 16, 4);
     Rect PedalZone(Rect d, float left, float right) => new Rect(d.x - S(left), d.y - S(16), d.width + S(left + right), d.height + S(32));
-    float S(float v) => v * Screen.height / 390f; // layout units match the web version (390 px tall landscape phone)
+    float S(float v) => v * UiKit.K; // layout units match the web version (390 px tall landscape phone)
 
     int gasFinger = -1, brakeFinger = -1;
     CarInput ReadInput(float dt)
@@ -492,7 +496,7 @@ public partial class GameManager : MonoBehaviour
         if (steerFromTilt) steer = TiltSteer();            // its own smooth curve and soft full lock (TiltToSteer)
         else if (steerHeld) steer = ShapeSteer(steer);       // the keyboard is on/off: no curve
         steer = AssistSteer(steer);
-        return new CarInput(steer, SlideControl(ThrottleCurve(pedalGas)), LockGuard(dt));
+        return new CarInput(steer, PlayerGas(pedalGas), LockGuard(dt)); // throttle aids: PlayerThrottle.cs (TC Off = none)
     }
     // ABS off (Adi, Nov 29: "pedal top stops just before lock"): when the front tyres reach their limit (useF ~1) the
     // brake is held 10% under what got them there, then eases back up at 25%/s, so a full press stops just short of
@@ -750,6 +754,7 @@ public partial class GameManager : MonoBehaviour
     // ---------------------------------------------------------------- loop
     void Update()
     {
+        UiKit.Refresh();
         if (ui.LoadDue) StartSession();
         Thermal.Tick(); // the phone's thermal state, clocks and refresh rate, read every 2 s (Thermal.cs): Auto frame rate, debug overlay
         DisplayModeTick(); // a 40 fps lock asks for the panel's 120 Hz mode, else 60 / 30 only (GameManagerPerf.cs)
@@ -764,6 +769,7 @@ public partial class GameManager : MonoBehaviour
         LookBackInput(); // the LOOK BACK button / key (GameManagerLookBack.cs), before ReadInput: its finger never steers
         var input = ReadInput(dt);
         ErsButtonsInput(); // BOOST and OVERTAKE buttons into the car (RaceHud.cs)
+        if (car != null && car.boostOn && input.brake <= 0 && input.throttle > 0.4) input.throttle = 1; // BOOST held = full throttle too: the car only boosts at >= 90% pedal and a thumb on the analog pedal rarely holds that while the other thumb is on BOOST
         acc += dt;
         // steering is read once per frame but the physics takes 4-8 steps per frame: ramp it smoothly across them
         // (SteerFilter.cs) instead of one jump per frame and then nothing (the wheel turned in small steps)
@@ -838,8 +844,14 @@ public partial class GameManager : MonoBehaviour
         model.Apply(rx, ry, rh, rd, visF, visR, gLon, gLat);
         if (LightBake.Active && LightBake.CarSun != null)
         {
-            // the cars' sun dims when the player's car is inside a baked shadow
-            float lit = playground ? 1 : LightBake.Sun((float)car.x, (float)car.y, model.transform.position.y + 0.6f);
+            // the cars' sun dims when the player's car is in shade: the road's own sharp sun mask where it stands
+            // (RoadShadow.CarSun; the bake alone without one), so the car and its shadow agree with the road under trees
+            float lit = 1;
+            if (!playground)
+            {
+                if (idx < 0) litIdx = track.Nearest(car.x, car.y, litIdx).idx; // (screenshots: no physics step sets idx)
+                lit = RoadShadow.CarSun(idx >= 0 ? idx : litIdx, model.transform.position, model.transform.forward);
+            }
             carLit += (lit - carLit) * Mathf.Min(1, dt * 8);
             LightBake.CarSun.intensity = 1.25f * (0.12f + 0.88f * carLit) * Sky.CarSunShare; // (the cars' own sun level: Sky.SunAt carSun)
             Shader.SetGlobalFloat("_CarLit", carLit);
@@ -1065,8 +1077,9 @@ public partial class GameManager : MonoBehaviour
         Vector3 pos, look; float fov;
         float lonG = gLon / 9.81f;
         DriverFeel.Intensity = camShakePct * 0.01f; // the camera-shake setting scales all of the camera's force motion
+        DriverFeel.LungeOn = brakeJolt;             // Settings > Camera > Braking jolt (the brake lunge, DriverFeel.cs)
         feel.Cockpit(model, car, Time.time, renderDelta); // steering wheel by the real front-wheel angle (drawn between physics steps, like the car), shift lights
-        feel.Step(car, gLon, gLat, speed, Paused ? 0 : Time.deltaTime, camMode == 2 ? 1 : camMode == 3 ? 2 : 0);
+        feel.Step(car, gLon, gLat, speed, Paused ? shotFeelDt : Time.deltaTime, camMode == 2 ? 1 : camMode == 3 ? 2 : 0, camMode == 1); // shotFeelDt: 0 unless a DebugShots film steps it
         if (camMode == 2 || camMode == 3)
         {
             // 2 = cockpit (driver's eyes, low behind the halo); 3 = halo cam (just above the driver's head)
@@ -1089,6 +1102,7 @@ public partial class GameManager : MonoBehaviour
         {
             float back = camMode == 0 ? 6.2f : 10f, up = camMode == 0 ? 2f : 3.4f;
             back += Mathf.Clamp(lonG * 0.35f, -0.9f, 0.5f);
+            back -= feel.lunge * (camMode == 0 ? DriverFeel.LungeChaseIn : DriverFeel.LungeFarIn); // the brakes bite: a quick lurch towards the car (0 when off)
             // the camera is tied to the car's (interpolated) position every frame; only the direction it looks from is
             // smoothed. The old world-position SmoothDamp let the camera fall ~5 m further back at 300 km/h and, with
             // uneven frame times, made the car shuffle back and forth on screen (the "laggy" chase view)
@@ -1139,7 +1153,7 @@ public partial class GameManager : MonoBehaviour
         if (model.haloHoop != null) model.haloHoop.SetActive(showHalo);
         if (model.cockpitFloor) model.cockpitFloor.SetActive(cockpit);
         // the driver: head under the car's forces (DriverFeel), hands on the wheel as turned this frame (DriverModel)
-        feel.Head(replaying ? null : car, gLon, gLat, Paused ? 0 : Time.deltaTime);
+        feel.Head(replaying ? null : car, gLon, gLat, Paused ? shotFeelDt : Time.deltaTime);
         model.PoseDriver(feel);
     }
 
@@ -1467,11 +1481,12 @@ public partial class GameManager : MonoBehaviour
         LoadMap(); ApplyWeather(); // the menu may have changed the weather
         if (raceLaps > 0) raceLaps = RaceDistanceLaps(raceLaps); // Settings > Race distance (GameManagerRaceControl.cs)
         menuOpen = false; ApplyScreenLock();
+        trainOn = false; trainState = 0;
         ResetCar(); Save();
         SessionStarted(); // qualifying timing, team livery (Qualifying.cs)
         PracticeBegin(); // practice: lap records and the best lap's ghost (GameManagerPractice.cs)
         acc = 0; ui.page = MenuUI.Page.None;
-        StartTyresThenIntro(); // the starting-tyres card on the grid (TyrePit.cs), then the pre-race intro (PreRace.cs): the race clock and the lights wait for them
+        PreRaceBegin(); // the pre-race intro (PreRace.cs), then the formation lap, then the starting-tyres card (TyrePit.cs) just before the lights
     }
 
     // the player has done raceLaps: freeze the race and rank every car by distance covered
@@ -1499,6 +1514,7 @@ public partial class GameManager : MonoBehaviour
     Texture2D white;
     void OnGUI()
     {
+        UiKit.Refresh();
         var et = Event.current.type; bool hud = !menuOpen && !ui.Showing;
         if (hud && et != EventType.Repaint && et != EventType.MouseDown && et != EventType.MouseUp) return; // the race HUD reacts to nothing else: every steering-thumb move was a full HUD pass
         if (hud && PerfLab.HudOff) return;

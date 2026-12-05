@@ -24,10 +24,9 @@ CARD_BUDGET = [1200, 300, 0]  # hair-card triangles kept per LOD (largest first)
 
 # Rocketbox people: folder -> (game name, female, role); role: 'eng', 'fan', 'marshal', 'official', 'photo', 'presenter'
 ROCKETBOX = [('engineer_01', 'Eng1', 0, 'eng'), ('engineer_02', 'Eng2', 0, 'eng'), ('engineer_03', 'Eng3', 1, 'eng'), ('engineer_04', 'Eng4', 0, 'eng'),
-             ('marshal_01', 'Marshal1', 0, 'marshal'), ('marshal_02', 'Marshal2', 1, 'marshal'), ('marshal_03', 'Marshal3', 0, 'marshal'),
-             ('official_01', 'Official1', 0, 'official'), ('official_02', 'Official2', 1, 'official'),
-             ('photographer_01', 'Photographer', 0, 'photo'), ('tv_presenter_01', 'Presenter', 1, 'presenter')] + \
-            [('fan_%02d' % i, 'Fan%d' % i, 1 if i <= 7 else 0, 'fan') for i in range(1, 17)]
+             ('marshal_01', 'Marshal1', 0, 'marshal'), ('marshal_02', 'Marshal2', 1, 'marshal'), ('marshal_03', 'Marshal3', 0, 'marshal')]
+# (2026-12-04, Adi: remove the models the game does not use: the podium people pack people3p (officials, photographer,
+#  TV presenter, 16 fans) was never loaded, so it and its Art/People3 sources are gone; they are in git history.)
 
 
 def face_alpha(img, uv, I):
@@ -187,6 +186,13 @@ def build_drivers(repo, Q):
     for v in var: print('  Driver (driver_new) variant LOD tris', [len(m['I']) + len(m.get('IH', ())) for m in v], 'verts', [len(m['P']) for m in v])
     bodies = [B.body_record('Driver', 2, src, Q, var, h)]
     A.finish()
+    D = getattr(A, 'dec', None)   # (the hero's logos drawn finer: their cloth normalised exactly as the atlas' own page)
+    if D is not None:
+        D.finish(meds=D.page_meds(A), k=D.hi)
+        # the texture at driver_new.DECAL_TEX: drawn 2x, filtered down per channel (alpha is the tint code, not coverage)
+        n = driver_new.DECAL_TEX; im = Image.fromarray(D.rgba, 'RGBA')
+        if im.width != n: im = Image.merge('RGBA', [c.resize((n, n * im.height // im.width), Image.LANCZOS) for c in im.split()])
+        D.png = np.asarray(im)
     return A, bodies
 
 
@@ -204,7 +210,7 @@ def build_crew(repo, Q):
     src, var, h = driver_new.build(repo, A, Q, (0, 0, 1024, 1024), crew=True)
     bodies = []
     for name, sc in CREW_HEIGHTS:
-        s2 = copy.copy(src); s2.P2 = {k: v * sc for k, v in src.P2.items()}
+        s2 = copy.copy(src); s2.P2 = {k: v * sc for k, v in src.P2.items()}; s2.P = {k: v * sc for k, v in src.P.items()}   # (P: the A-pose bind)
         v2 = [[dict(m, P=m['P'] * sc) for m in row] for row in var]
         bodies.append(B.body_record(name, 0, s2, Q, v2, h * sc))
         print(' ', name, 'height %.2f m' % (h * sc), 'tris', [len(m['I']) for m in v2[0]])

@@ -12,8 +12,9 @@
 //     formation lap's autopilot, GameManagerFormation.cs) easing down from its flag speed (5.5 m/s^2, never faster than
 //     90% of the racing line's speed) to 60% of the racing line, 150 km/h at most; the rivals get the formation caps
 //     (AiDriver.formation / formCap: decision code only) with the same easing, so the whole field slows. Cameras cycle:
-//     helicopter, side tracking, a front onboard looking back at the driver (he waves: DriverModel's right arm, posed
-//     after the normal pose), a trackside TV camera. The classification slides in as a side panel, row by row.
+//     helicopter, side tracking, a front onboard looking back at the driver (after a WIN only he waves: DriverWave.cs,
+//     the right arm up through the cockpit opening, an open glove above the halo; posed after the normal pose), a
+//     trackside TV camera. The classification slides in as a side panel, row by row.
 //  3. Podium (Full 12.6 s with the player in the top 3, else 6.4 s from a TV angle; Short the same). Monza: the real
 //     podium cantilevered over the track from the pit building (Trackside.cs builds it; its step positions are worked
 //     out here from the same numbers), the crowd invading the track below it. Elsewhere: a podium set built here in front
@@ -176,8 +177,8 @@ public partial class GameManager
         float wKey = -1f, wLower, wBigWord, wSkip; readonly float[] wTag = new float[3];
         // camera
         Vector3 sloPos, sloLook, sloLookVel; float sloFov = 20f; int lastShot = -1; float heliAng;
-        // the wave (the player's driver in the cockpit)
-        CarModel waveFor; Transform armU, armF, armH;
+        // the wave (the player's driver in the cockpit; only after a win)
+        readonly DriverWave wave = new DriverWave();
         // the podium
         PostPodium pod; bool carsHidden;
         static Texture2D checker;
@@ -254,6 +255,7 @@ public partial class GameManager
             {
                 for (int i = 0; i < g.rivals.Count; i++) { var d = g.rivals[i]; d.formation = false; d.formCap = double.MaxValue; d.formLatW = 0; d.formWeave = 0; }
                 if (pod != null) { pod.Destroy(); pod = null; }
+                wave.Release();
                 ShowCars(true);
                 var ae = g.audioEngine; if (ae != null) ae.engineVol = g.volEngine * 0.01f;
                 g.tvWasOn = true; g.camVel = Vector3.zero; g.tvCur = -1; g.tvCarIdx = -1;
@@ -470,30 +472,9 @@ public partial class GameManager
             Wave(w);
         }
 
-        // the driver's right arm up out of the cockpit, the hand waving (after DriverModel's own pose this frame)
-        void Wave(float w)
-        {
-            if (w <= 0.001f) return;
-            if (waveFor != g.model)
-            {
-                waveFor = g.model; armU = armF = armH = null;
-                var dm = g.model.GetComponentInChildren<DriverModel>(true);
-                if (dm != null) { armU = dm.transform.Find("UpperArmR"); armF = dm.transform.Find("ForearmR"); armH = dm.transform.Find("HandR"); }
-            }
-            if (armU == null || armF == null || armH == null) return;
-            var tr = g.model.transform;
-            Vector3 s = armU.position, e = armF.position, h = armH.position;
-            float l1 = (e - s).magnitude, l2 = (h - e).magnitude; if (l1 < 1e-4f || l2 < 1e-4f) return;
-            float ph = Mathf.Sin(t * 2f * Mathf.PI * 1.6f);
-            Vector3 want1 = (tr.right * 0.55f + tr.up * 0.82f + tr.forward * 0.12f).normalized;
-            Vector3 want2 = (tr.up * 0.92f + tr.right * (0.12f + 0.38f * ph) + tr.forward * 0.1f).normalized;
-            Vector3 d1 = Vector3.Slerp((e - s) / l1, want1, w), d2 = Vector3.Slerp((h - e) / l2, want2, w);
-            Vector3 e2 = s + d1 * l1, h2 = e2 + d2 * l2;
-            Quaternion q1 = Quaternion.FromToRotation(e - s, d1 * l1), q2 = Quaternion.FromToRotation(h - e, d2 * l2);
-            armU.rotation = q1 * armU.rotation;
-            armF.SetPositionAndRotation(e2, q2 * armF.rotation);
-            armH.SetPositionAndRotation(h2, q2 * armH.rotation);
-        }
+        // the driver's right arm up out of the cockpit, the hand waving (after DriverModel's own pose this frame); only
+        // when he won (Adi), else his hands stay on the wheel
+        void Wave(float w) { wave.Apply(g.model, pos == 1 ? w : 0f, t); }
 
         // ---------------------------------------------------------------- 3: the podium
         void PodFrame()
@@ -910,12 +891,17 @@ public partial class GameManager
             centre.y = WorldBuilder.H(centre.x, centre.z);
             F = -Dn; R = Vector3.Cross(Vector3.up, F);
             setC = centre; baseY = centre.y + SetPlat;
+            // how far out in front of the winner (along F) a camera may stand: short of the pit wall and its catch fence
+            // (7.3 m from the set's centre: the working lane's middle to the wall, Trackside's numbers) or of the far edge
+            // of the track, with a margin (Adi: the podium was filmed through the fence)
+            camMax = (hasLane ? 7.3f : hw + Mathf.Min(1.5f, hw - 3f)) + 0.5f - 0.8f;
             float[] h = { 1.0f, 0.7f, 0.5f }, side = { 0f, 1f, -1f }; // P2 on the winner's right
             for (int q = 0; q < 3; q++) spot[q] = centre - F * 0.5f + R * (side[q] * 1.9f) + Vector3.up * (SetPlat + h[q]);
             O = spot[0];
             return false;
         }
         Vector3 setC; const float SetPlat = 0.22f;
+        float camMax = 99f; // (the set: the room in front of it, m from the winner along F)
 
         Vector3 CrowdSpot(int k, int n)
         {
@@ -1107,8 +1093,9 @@ public partial class GameManager
             Vector3 up = Vector3.up;
             if (!top3)
             {
-                // a TV camera across from the podium, long lens, drifting slowly
-                pos = O + F * 24f + up * (monza ? 2f : 8f) + R * (7f - 0.5f * u);
+                // a TV camera across from the podium, long lens, drifting slowly (the set: high enough to look over the
+                // pit wall's catch fence, ~5 m tall 7.8 m out)
+                pos = O + F * 24f + up * (monza ? 2f : camMax < 20f ? 13f : 8f) + R * (7f - 0.5f * u);
                 look = O + up * 0.7f - F * 0.3f;
                 fov = Mathf.Lerp(19f, 15.5f, u / len);
                 return;
@@ -1116,9 +1103,11 @@ public partial class GameManager
             if (u < hand0)
             {
                 // a crane pushing in on the three of them
+                // (on the set: from no further out than the fence allows, a wider lens for it)
                 float k = UiKit.EaseInOut(u / hand0);
-                pos = Vector3.Lerp(O + F * 8.6f + up * 3.3f + R * 1.8f, O + F * 6.2f + up * 2.2f + R * 0.9f, k);
-                look = O + up * 0.9f - F * 0.4f; fov = 33f;
+                float f0 = Mathf.Min(8.6f, camMax), f1 = Mathf.Min(6.2f, camMax - 1.4f), wide = 8.6f - f0;
+                pos = Vector3.Lerp(O + F * f0 + up * (3.3f + 0.3f * wide) + R * 1.8f, O + F * f1 + up * 2.2f + R * 0.9f, k);
+                look = O + up * 0.9f - F * 0.4f; fov = Mathf.Lerp(33f + 3.5f * wide, 33f + 2f * wide, k);
             }
             else if (u < lift0)
             {
@@ -1149,8 +1138,9 @@ public partial class GameManager
             {
                 // the high wide to end on
                 float k = (u - wide2) / Mathf.Max(0.1f, len - wide2);
-                pos = O + F * (9.5f + 2f * k) + up * (3.6f + 1f * k) - R * 2.6f;
-                look = O + up * 0.5f; fov = 34f;
+                float fo = Mathf.Min(9.5f + 2f * k, camMax), wide = 9.5f + 2f * k - fo;
+                pos = O + F * fo + up * (3.6f + 1f * k + 0.3f * wide) - R * 2.6f;
+                look = O + up * 0.5f; fov = 34f + 2.2f * Mathf.Min(wide, 3f);
             }
         }
 

@@ -10,6 +10,10 @@ grass.bytes    512  Poly Haven "leafy_grass"         CC0  (also used as the leaf
 gravel.bytes   512  Poly Haven "gravel_floor_02"     CC0
 concrete.bytes 512  Poly Haven "concrete_floor_01"   CC0
 bark.bytes     256  Poly Haven "pine_bark"           CC0
+treecards.bytes 2048x1024 (JPEG colour + PNG alpha, "F2TC"): the card trees (EnvTex.Foliage), rendered by Tools/Trees from
+               trees grown by our own generator, with leaf cut-outs from EZ-Tree (https://github.com/dgreenheck/ez-tree,
+               MIT, Copyright (c) 2024 Daniel Greenheck; the same leaf textures as Models/, see Models/CREDITS.txt for the
+               licence text) and EZ-Tree's bark colour maps (Poly Haven "bark_brown_02" CC0, texturecan pine bark CC0)
 Building materials (EnvTex.BuildingAtlas: box-filtered into 256 px atlas tiles, stored at 512 px since wave 2 (2026-11-20); same Poly Haven assets, re-fetched at 2K and halved):
 plaster.bytes    512  Poly Haven "plastered_wall"            CC0  (Amal Kumar)
 brick.bytes      512  Poly Haven "red_brick"                 CC0  (Rob Tuytel)

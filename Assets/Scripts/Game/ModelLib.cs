@@ -4,7 +4,7 @@
 // Files (Resources/Models): models.bytes (meshes, format documented in build_models.py) and atlas.bytes (a JPEG for the
 // colour and a PNG for the alpha, joined here). Trees have three LODs: 0 (<= 2.5k tris: a trimmed trunk and about 850
 // leaf clumps, each a quad painted from the model's own leaves), 1 (<= 600 tris) and 2 (two crossed impostor cards, four
-// triangles). Shrubs have one LOD, props (lamps, park benches and bins) one. Monza (RealWorld) plants its own park mix
+// triangles). Shrubs have one LOD, props (lamps, park benches and bins) one. Monza (RealWorld) plants its own park mix (its trees are off: TreeModels)
 // (PickPark: oak, robinia, plane, hornbeam-like, Scots pine; Tools/Models/build_park.py), the parkland circuits the old one.
 //
 // Use: Begin() once per world build (false = models not usable: Low graphics, no bake, files missing: keep the card
@@ -22,7 +22,7 @@ using FormulaSim;
 
 public static class ModelLib
 {
-    public sealed class Lod { public Vector3[] v, n; public Vector2[] uv; public byte[] ao; public int[] tri; public float[] wood; }
+    public sealed class Lod { public Vector3[] v, n, face; public Vector2[] uv; public byte[] ao; public int[] tri; public float[] wood; }
     public sealed class Model
     {
         public string name; public int kind; // 0 tree, 1 shrub, 2 prop
@@ -81,6 +81,7 @@ public static class ModelLib
                 }
                 for (int i = 0; i < nt * 3; i++) l.tri[i] = r.ReadUInt16();
                 if (m.kind == 0) l.wood = CrownWood(l, m.height);
+                if (m.kind == 1 || (m.kind == 0 && li < 2)) l.face = LeafFaces(l); // (not the impostor cards: seen from above both would fade)
                 m.lods[li] = l;
             }
             d[m.name] = m;
@@ -183,6 +184,25 @@ public static class ModelLib
         }
         return any ? f : null;
     }
+    // The plane of each leaf clump / impostor card (its triangle's own normal, turned to point up: only the line matters),
+    // zero on wood. The stored normals are the bake's (bent out and up), not the quad's. FoliageInst.shader fades a clump
+    // as it turns edge-on to the camera: a crown's rim is all clumps seen from the side, and there they drew as thin
+    // stretched slivers ("windswept" crowns up close). Load time only.
+    static Vector3[] LeafFaces(Lod l)
+    {
+        var f = new Vector3[l.v.Length];
+        for (int t = 0; t + 2 < l.tri.Length; t += 3)
+        {
+            int a = l.tri[t], b = l.tri[t + 1], c = l.tri[t + 2];
+            if (IsWood(l.uv[a]) || IsWood(l.uv[b]) || IsWood(l.uv[c])) continue;
+            var n = Vector3.Cross(l.v[b] - l.v[a], l.v[c] - l.v[a]);
+            if (n.sqrMagnitude < 1e-12f) continue;
+            n.Normalize(); if (n.y < 0f) n = -n;
+            f[a] = n; f[b] = n; f[c] = n;
+        }
+        return f;
+    }
+
     // the per-vertex tint of a wood vertex (ao x the instance's shade; in the crown darker and warmer), as the merged
     // path (Put) and the instanced bake (ModelInstancing.Bake) both store it
     public static Color WoodTint(Lod l, int i, float ao, float shade)
@@ -228,9 +248,15 @@ public static class ModelLib
 
     // a real tree standing at foot (final world height): species mix and size, LOD by distance to the track edge. false =
     // out of budget or out of reach (the caller plants its card tree)
+    // The park's model trees are off (2026-12-05, Adi, after a grey-background check of every tree: their leaf patches
+    // read as floating flat clumps; the rendered card trees look more real and cost less): TryTree / TryYoung answer
+    // false, so every tree is a card. Bushes, brambles, undergrowth cards and the park's props stay models. Shot param
+    // mtrees=1 brings the model trees back for A/B.
+    public static bool TreeModels;
     public static bool TryTree(Vector3 foot, float trackDist, Color leafLin, System.Random rnd)
     {
         if (MapEdits.Removed(foot)) return true; // in one of Adi's remove areas (MapEdits): placed as nothing, so no fallback either
+        if (!TreeModels) return false;
         if (!active || trackDist > Reach || treeNames == null || treeNames.Length == 0) return false;
         int lod = trackDist <= Lod0Dist ? 0 : trackDist <= Lod1Dist ? 1 : 2;
         // out of budget: step down a LOD (never up)
@@ -352,7 +378,7 @@ public static class ModelLib
     public static bool TryYoung(Vector3 foot, float height, Color leafLin, System.Random rnd)
     {
         if (MapEdits.Removed(foot)) return true; // in one of Adi's remove areas (MapEdits): placed as nothing, so no fallback either
-        if (!active) return false;
+        if (!active || !TreeModels) return false;
         bool rob = rnd.NextDouble() < 0.55;
         if (!models.TryGetValue(rob ? "park_robinia" : "tree_small_02", out var m) || m.kind != 0 || m.lods.Length < 2) return false;
         if (used[7] + m.lods[1].v.Length > cap[7]) return false;

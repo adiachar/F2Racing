@@ -820,6 +820,9 @@ public static class RealWorld
         if (!Active || !Ready) return;
         var sw = System.Diagnostics.Stopwatch.StartNew();
         bufs.Clear();
+        // the tree atlas before any card: the cards' trimmed outlines come from it (EnvTex.Outline); tints as reviewed
+        // (Environment.FixedTintRef)
+        EnvTex.Foliage(); Environment.FixedTintRef = HasVegetation;
         try
         {
             stage.Restart();
@@ -837,6 +840,7 @@ public static class RealWorld
             Emit(root, land); Mark("emit");
         }
         catch (System.Exception e) { Debug.LogError("RealWorld: " + e); }
+        Environment.FixedTintRef = false;
         bufs.Clear();
         KeepGround();
         FreeGrids(); D = null; // (the flags HasBuildings ... stay for the rest of this load)
@@ -2007,6 +2011,7 @@ public static class RealWorld
         cand.Sort((a, c) => a.pr.CompareTo(c.pr));
         bool low = gfx <= 1; int cards = low ? 2 : 3; float ch = CanopyHeight();
         // real tree models near the track (ModelLib.cs, Medium and High): queued, nearest first; whatever is out of budget stays a card
+        // (only the park circuits, Ultra included: elsewhere the park's species read as streaky, wrong trees beside the rendered cards)
         bool mdl = env.realModels && ModelLib.Begin(gfx); var pend = mdl ? new List<MPend>() : null;
         bool med = env.tree == TreeKind.Palm || env.tree == TreeKind.Pine; // Mediterranean towns: palms and pines in the streets too
         foreach (var t in cand)
@@ -2052,7 +2057,7 @@ public static class RealWorld
                 float edge = TrackDist(x, z, ModelLib.Reach + wallLat + 1f) - wallLat;
                 if (edge < ModelLib.Reach) { pend.Add(new MPend { x = x, y = y, z = z, edge = edge, sz = sz, lc = lc, nc = nc }); TreeCount++; continue; }
             }
-            var mb = Buf(STree, Block(x, z), 12);
+            var mb = Buf(STree, Block(x, z), 3 * Environment.CardVerts);
             Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), tk, sz, lc, rnd, nc);
             if (d < 150f && tk != TreeKind.Scrub) CardCrowns.Add(new Vector4(x, y, z, bh * sz));
             TreeCount++;
@@ -2063,7 +2068,7 @@ public static class RealWorld
             foreach (var mp in pend)
                 if (!ModelLib.TryTree(new Vector3(mp.x, mp.y, mp.z), mp.edge, mp.lc, rnd))
                 {
-                    var mb = Buf(STree, Block(mp.x, mp.z), 12);
+                    var mb = Buf(STree, Block(mp.x, mp.z), 3 * Environment.CardVerts);
                     Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(mp.x, mp.y, mp.z), TreeKind.Broadleaf, mp.sz, mp.lc, rnd, mp.nc);
                     if (mp.edge < 150f) CardCrowns.Add(new Vector4(mp.x, mp.y, mp.z, BaseH(TreeKind.Broadleaf) * mp.sz));
                 }
@@ -2102,7 +2107,7 @@ public static class RealWorld
                     float y = Mathf.Min(Ground(x, z), MeshY(x, z)) - 0.5f;
                     float h = ch * (0.95f + 0.3f * (float)rnd.NextDouble()) * (row == 0 ? 1f : 1.15f), w = B * 2.4f * (0.9f + 0.25f * (float)rnd.NextDouble());
                     var lc = Color.Lerp(env.leaf, env.leaf2, env.tree2Share * Noise(x / 60f, z / 60f, 95)).linear;
-                    var mb = Buf(STree, Block(x, z), 4);
+                    var mb = Buf(STree, Block(x, z), Environment.CardVerts);
                     Environment.EmitBand(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), along, outward, w, h, lc, rnd);
                     count++;
                 }
@@ -2817,7 +2822,7 @@ public static class RealWorld
                 if (RoadOrBuilt(x, z) || RoadOrBuilt(x + clr, z) || RoadOrBuilt(x - clr, z) || RoadOrBuilt(x, z + clr) || RoadOrBuilt(x, z - clr)) continue;
                 if (!Environment.Free(x, z, clr)) continue;
                 float y = Mathf.Min(Ground(x, z), MeshY(x, z)) - 0.35f;
-                var mb = Buf(STree, Block(x, z), 12);
+                var mb = Buf(STree, Block(x, z), 3 * Environment.CardVerts);
                 bool tree = c.k == 1 || c.k == 3;
                 float sz; Color lc;
                 if (tree)

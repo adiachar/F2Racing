@@ -10,7 +10,7 @@
 //         boards; terrain only where it rises > 3 m, e.g. raised forest canopy): each triangle is projected along the
 //         sun onto the ground and filled, with a soft edge that widens with its height (penumbra);
 //       - alpha-tested meshes (catch fences, F2/BakedCutout): the same, letting half the light through;
-//       - tree cards ("Trees" meshes, foot-left / foot-right / top-right / top-left quads): each tree becomes a crown
+//       - tree cards ("Trees" meshes, trimmed card outlines: Environment.CardFrame gives the full card): each tree becomes a crown
 //         (ellipsoid; cone for spruce, flat umbrella for pine, fronds for palms) plus its trunk, with leaf gaps from
 //         value noise in the crown's silhouette plane, so the shade is dappled (gaps more open towards the crown edge,
 //         flecks softer the higher the crown); the projection stretches them along the sun as real sun flecks;
@@ -30,6 +30,11 @@ using UnityEngine;
 public static class RoadShadow
 {
     public static Texture2D Mask;
+    public static Track MaskTrack; // the track the mask is laid out on (CarSunShadow: the cars' shadows read it too)
+    // the cars' own sun (CarSun: the player's car lit as the road where it is): the mask's road zone kept on the CPU,
+    // coarser (CarStep m across, |lat| <= CarHalf; two of the mask's rows along, ~0.7 m): ~0.3 MB, read 3 times a frame
+    const float CarHalf = 9f, CarStep = 0.5f;
+    static byte[] carMask; static int cmCols, cmRows; static float cmStep;
     public static float BuildMs;
     const float FineReach = 4f, OuterReach = 40f, FineTexel = 0.27f, OuterTexel = 0.55f; // m beyond the run-off strip / the track edge
     static readonly int TexId = Shader.PropertyToID("_F2RoadShadow"), ParId = Shader.PropertyToID("_F2RoadShadowP"), SunId = Shader.PropertyToID("_F2SunLin"),
@@ -46,6 +51,7 @@ public static class RoadShadow
     // no mask: white texture, no sun split (Road.shader then uses the baked light as it is)
     public static void Reset()
     {
+        MaskTrack = null; carMask = null;
         Shader.SetGlobalTexture(TexId, Texture2D.whiteTexture);
         Shader.SetGlobalVector(ParId, new Vector4(0f, 1f, 0f, 0f));
         Shader.SetGlobalVector(SunId, Vector4.zero);
@@ -232,7 +238,21 @@ public static class RoadShadow
         Mask = new Texture2D(W, Hs, TextureFormat.R8, true, true) { name = "RoadShadow", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 2 };
         Mask.SetPixelData(px, 0);
         Mask.Apply(true, true);
-        Shader.SetGlobalTexture(TexId, Mask);
+        Shader.SetGlobalTexture(TexId, Mask); MaskTrack = t;
+        // the CPU copy for the cars' own sun: each cell the mean of 4 texels (load time, rows in parallel)
+        int cc = 2 * Mathf.CeilToInt(CarHalf / CarStep) + 1, cr = Mathf.Max(1, rows / 2); float cs = L / cr;
+        var cm = new byte[cc * cr];
+        FormulaSim.Par.For(0, cr, r =>
+        {
+            float a0 = (r + 0.25f) * cs, a1 = (r + 0.75f) * cs;
+            for (int c = 0; c < cc; c++)
+            {
+                float l = c * CarStep - CarHalf;
+                float m = MaskAt(px, W, Hs, dA, l - 0.12f, a0) + MaskAt(px, W, Hs, dA, l + 0.12f, a0) + MaskAt(px, W, Hs, dA, l - 0.12f, a1) + MaskAt(px, W, Hs, dA, l + 0.12f, a1);
+                cm[r * cc + c] = (byte)Mathf.Clamp(m * 63.75f + 0.5f, 0f, 255f);
+            }
+        });
+        cmCols = cc; cmRows = cr; cmStep = cs; carMask = cm;
         // x: strips per metre along, y: 1 / strips, z: across scale of the fine zone (1 / (C x dL0)), w: outer half width (m)
         Shader.SetGlobalVector(ParId, new Vector4(1f / (Hs * dA), 1f / S, 1f / (C * lD0), half));
         // the coarse outer zone (Ground.cginc): x: h0 (m), y: 1 / (C x dL1), z: nIn / C
@@ -318,29 +338,22 @@ public static class RoadShadow
         float v1 = lattice[(iy1 << 8) + ix] + (lattice[(iy1 << 8) + ix1] - lattice[(iy1 << 8) + ix]) * a;
         return v0 + (v1 - v0) * b;
     }
-    static int KindOf(Vector2 uvFoot, Vector2 uvTop)
-    {
-        for (int k = 0; k < 4; k++)
-        {
-            var rc = EnvTex.CardRect((EnvTex.Card)k);
-            if (Mathf.Abs(uvFoot.x - rc.x) < 0.02f && Mathf.Abs(uvTop.y - rc.w) < 0.02f) return k;
-        }
-        return 1;
-    }
-    // crossed cards (2-3 per tree, same foot): one crown per tree
+    // crossed cards (2-3 per tree, same foot): one crown per tree; the kind from the card's species (the first four)
     static int TreeCards(Vector3[] v, Vector2[] uv)
     {
-        int n = 0; Vector3 last = new Vector3(1e9f, 0, 0);
-        bool hasUv = uv != null && uv.Length == v.Length;
-        for (int k = 0; k + 3 < v.Length; k += 4)
+        int n = 0, K = Environment.CardVerts; Vector2 last = new Vector2(1e9f, 0);
+        if (uv == null || uv.Length != v.Length || v.Length % K != 0) return 0;
+        var c = new Vector3[4]; var fa = new float[K]; var ft = new float[K];
+        for (int k = 0; k + K <= v.Length; k += K)
         {
-            Vector3 b0 = v[k], b1 = v[k + 1]; Vector3 foot = (b0 + b1) * 0.5f;
-            if ((foot - last).sqrMagnitude < 0.01f) continue;
-            last = foot;
-            float w = new Vector2(b1.x - b0.x, b1.z - b0.z).magnitude, h = v[k + 2].y - Mathf.Min(b0.y, b1.y);
+            if (!Environment.CardFrame(v, uv, k, c, fa, ft, out var card)) continue;
+            Vector3 b0 = c[0], b1 = c[1]; Vector3 foot = (b0 + b1) * 0.5f;
+            if ((new Vector2(foot.x, foot.z) - last).sqrMagnitude < 0.01f) continue; // (the tree's other cards)
+            last = new Vector2(foot.x, foot.z);
+            float w = new Vector2(b1.x - b0.x, b1.z - b0.z).magnitude, h = c[2].y - Mathf.Min(b0.y, b1.y);
             if (h < 3.5f || w < 1f) continue; // scrub: too low to matter
-            int kind = hasUv ? KindOf(uv[k], uv[k + 2]) : 1;
-            if (Tree(foot, w, h, kind)) n++;
+            int sp = (int)EnvTex.Species(card);
+            if (Tree(foot, w, h, sp < 4 ? sp : 1)) n++;
         }
         return n;
     }
@@ -442,6 +455,38 @@ public static class RoadShadow
                 if (lv < pool[row + i]) pool[row + i] = (byte)lv;
             }
         }
+    }
+
+    // ---------------------------------------------------------------- the cars' own sun
+    // the sun on the road at world x, z (0 shade .. 1 sun) from the CPU copy, in the frame of track point i (the
+    // nearest); -1 without a mask. No allocation.
+    public static float SunNear(int i, float x, float z)
+    {
+        var t = MaskTrack; var cm = carMask; if (t == null || cm == null) return -1f;
+        i = ((i % t.N) + t.N) % t.N; var p = t.pts[i];
+        float wx = x - (float)p.x, wz = z - (float)p.y;
+        float lat = wx * (float)p.nx + wz * (float)p.ny, along = (float)(i * t.ds) + wx * (float)p.tx + wz * (float)p.ty;
+        float fc = Mathf.Clamp((lat + CarHalf) / CarStep, 0f, cmCols - 1.001f), fr = along / cmStep - 0.5f;
+        int c0 = (int)fc; float u = fc - c0;
+        int r0 = Mathf.FloorToInt(fr); float v = fr - r0;
+        r0 = ((r0 % cmRows) + cmRows) % cmRows; int r1 = r0 + 1 == cmRows ? 0 : r0 + 1;
+        float a = Mathf.Lerp(cm[r0 * cmCols + c0], cm[r0 * cmCols + c0 + 1], u), b = Mathf.Lerp(cm[r1 * cmCols + c0], cm[r1 * cmCols + c0 + 1], u);
+        return Mathf.Lerp(a, b, v) * (1f / 255f);
+    }
+    // a car's sun (the player's: GameManager), lit as the road is where it stands: the sharp mask where the sun's rays
+    // to its body (0.6 m up) leave the road, at its nose, middle and tail, with the coarse bake lifted near the mask's
+    // shade as the road's own light has it (SplitRoad). Without a mask (or at night) the bake alone, as before.
+    // Under trees the car now dims exactly where the road is shaded and its own shadow is cut away (CarBlob), instead
+    // of a sunlit car with no shadow on a shaded road.
+    public static float CarSun(int i, Vector3 pos, Vector3 fwd)
+    {
+        float bake = LightBake.Sun(pos.x, pos.z, pos.y + 0.6f);
+        if (MaskTrack == null || carMask == null || LightBake.Night) return bake;
+        Vector3 s = LightBake.ToSun; float k = 0.6f / Mathf.Max(s.y, 0.15f);
+        float ox = pos.x - s.x * k, oz = pos.z - s.z * k, fx = fwd.x * 1.5f, fz = fwd.z * 1.5f;
+        float m0 = SunNear(i, ox + fx, oz + fz), m1 = SunNear(i, ox, oz), m2 = SunNear(i, ox - fx, oz - fz);
+        float mn = Mathf.Min(m0, Mathf.Min(m1, m2));
+        return (m0 + m1 + m2) * (1f / 3f) * Mathf.Clamp01(bake + (1f - mn) * 1.1f);
     }
 
     // ---------------------------------------------------------------- the road's vertex colours

@@ -28,6 +28,7 @@ public partial class GameManager
     float gripPct = 100, rearGripPct = 100, downPct = 36, yawPct = 100, thrCurvePct = 0, slideDeg = 0; bool handTest; // handling test (Adi, Nov 24): player's car only; 100 = the real car
     // camera
     float fovChase = 62, fovCockpit = 55, seatUpCm, seatFwdCm, camShakePct = 100;
+    internal bool brakeJolt = true;                      // Braking jolt: the view lurches forward as the brakes bite (DriverFeel lunge; DebugShots film)
     internal float haloBackPct = 50;                    // halo cam "helmet in view" 0-100 (GameManager.cs camera; DebugShots haloback=)
     bool haloInCockpit = true;                           // cockpit view draws the halo (hoop + pillar); false hides all of it
     int horizonMode = 0;                                 // Tilt lock: 0 off, 1 cockpit views, 2 all views
@@ -78,13 +79,14 @@ public partial class GameManager
     }
 
     // ---- new defaults, applied ONCE to existing players (Nov 28): everything else they set is kept
-    const int SettingsVer = 3;
+    const int SettingsVer = 5;
     void MigrateSettings()
     {
         int ver = PlayerPrefs.GetInt("setVer", 0);
         if (ver >= SettingsVer) return;
         PlayerPrefs.SetInt("setVer", SettingsVer);
-        // v3 (Nov 29): Test: downforce is now the share of the real car's downforce (it was a % of the fixed 36 %)
+        // v5 (Dec 5): the downforce stays 36 % for every car (Adi tried 60 % in a test build and went back): a test build that wrote the
+        // Test: downforce slider as 60 gets it back to 36 (the line below, which also covers v3: the share of the real car's downforce, it was a % of the fixed 36 %)
         PlayerPrefs.SetFloat("tstDown", AeroVals[0]);
         if (ver >= 2) return;
         // v2 (Nov 28): Adi's final handling is now every car's default (downforce 36%, grip and rear grip 100%), so the
@@ -128,7 +130,7 @@ public partial class GameManager
         fovChase = LoadF("fovChase", 62, 50, 80); fovCockpit = LoadF("fovCockpit", 55, 45, 80);
         seatUpCm = LoadF("seatUp", 0, -8, 8); seatFwdCm = LoadF("seatFwd", 0, -10, 10); camShakePct = LoadF("camShake", 100, 0, 200); haloBackPct = LoadF("haloBack", 50, 0, 100);
         horizonMode = LoadI("tiltLock", 0, 2);
-        haloInCockpit = PlayerPrefs.GetInt("haloCockpit", 1) == 1;
+        haloInCockpit = PlayerPrefs.GetInt("haloCockpit", 1) == 1; brakeJolt = PlayerPrefs.GetInt("brakeJolt", 1) == 1;
         damageMode = LoadI("damage", 1, 2);
         flagsMode = LoadI("flags", 1, 1); raceDistIdx = LoadI("raceDist", 0, RaceDistNames.Length - 1);
         fpsIdx = PlayerPrefs.HasKey("fpsMode") ? LoadI("fpsMode", 0, 3) : PlayerPrefs.GetInt("fps", 1) == 0 ? 3 : 0; resPct = LoadF("resScale", 100, 50, 100); shadowsOn = PlayerPrefs.GetInt("shadows", 1) == 1; showFps = PlayerPrefs.GetInt("showFps", 1) == 1;
@@ -158,7 +160,7 @@ public partial class GameManager
         PlayerPrefs.SetFloat("fovChase", fovChase); PlayerPrefs.SetFloat("fovCockpit", fovCockpit);
         PlayerPrefs.SetFloat("seatUp", seatUpCm); PlayerPrefs.SetFloat("seatFwd", seatFwdCm); PlayerPrefs.SetFloat("camShake", camShakePct); PlayerPrefs.SetFloat("haloBack", haloBackPct);
         PlayerPrefs.SetInt("tiltLock", horizonMode);
-        PlayerPrefs.SetInt("haloCockpit", haloInCockpit ? 1 : 0);
+        PlayerPrefs.SetInt("haloCockpit", haloInCockpit ? 1 : 0); PlayerPrefs.SetInt("brakeJolt", brakeJolt ? 1 : 0);
         PlayerPrefs.SetInt("damage", damageMode);
         PlayerPrefs.SetInt("flags", flagsMode); PlayerPrefs.SetInt("raceDist", raceDistIdx);
         PlayerPrefs.SetInt("fpsMode", fpsIdx); PlayerPrefs.SetInt("fps", fpsIdx == 3 ? 0 : 1); PlayerPrefs.SetFloat("resScale", resPct); PlayerPrefs.SetInt("shadows", shadowsOn ? 1 : 0); PlayerPrefs.SetInt("showFps", showFps ? 1 : 0);
@@ -191,7 +193,7 @@ public partial class GameManager
     }
     // ---- Settings > Downforce: every car's aero (clA, clAX) x AeroPct; pref "aeroPct" (Adi, Nov 25: 60 % by default)
     internal static readonly string[] AeroNames = { "36%", "70%", "80%", "Real 100%" };
-    static readonly int[] AeroVals = { 36, 70, 80, 100 }; // [0] = Adi's final value (Nov 28: tested as Handling test downforce 60% on top of the old 60% = 36%)
+    static readonly int[] AeroVals = { 36, 70, 80, 100 }; // [0] = Adi's final value (Nov 28: tested as Handling test downforce 60% on top of the old 60% = 36%; Dec 5: 60% tried and put back)
     int aeroIdxCache = -1, lineAero = -1;
     int AeroIdx
     {
@@ -209,16 +211,9 @@ public partial class GameManager
         if (c.clutchBite > 0) { c.clutchBite = 6500; c.clutchEngage = 20; }
         c.ersStartRamp = 0.4;
     }
-    // Test: throttle curve: pedal^(1 + k), k 0..1 (Handling test only; input level, the physics is untouched)
-    // Test: slide control (input level, the physics is untouched): past (target - 3 deg) of rear slip angle the throttle is
-    // eased back, down to 15 % at target + 4 deg, so a throttle slide holds at an angle set by the pedal (PhysicsCheck 'drift')
-    float SlideControl(float u)
-    {
-        if (!handTest || slideDeg < 0.5f || u <= 0f || car == null) return u;
-        float aR = Mathf.Abs((float)car.alphaR) * Mathf.Rad2Deg;
-        return u * Mathf.Clamp((slideDeg + 4f - aR) / 7f, 0.15f, 1f);
-    }
-    float ThrottleCurve(float u) => handTest && thrCurvePct > 0.5f && u > 0f && u < 1f ? Mathf.Pow(u, 1f + thrCurvePct * 0.01f) : u;
+    // Test: throttle curve and Test: slide control (Handling test, input level, the physics is untouched): PlayerThrottle.cs,
+    // with every other game-side change to the player's throttle. Slide control is a traction aid: TC Off skips it.
+    float PlayerGas(float pedal) => PlayerThrottle.Apply(pedal, tc, handTest, slideDeg, thrCurvePct, car != null ? car.alphaR : double.NaN);
     void SetupChanged() { if (car != null) ApplySetup(car.cfg); } // takes effect at once, also in a race
 
     void ApplyAudio()
@@ -362,7 +357,7 @@ public partial class GameManager
         setup.Slider("Test: tyre grip", "Handling test, your car only. Grip of all four tyres at every speed. 100% = the real car.", 80, 110, 1, 100, () => gripPct, v => { gripPct = v; SetupChanged(); }, Pct).LockedWhen(() => handTest ? null : "Turn Handling test on first.");
         setup.Slider("Test: rear grip", "Handling test. Less = the rear steps out sooner.", 80, 110, 1, 100, () => rearGripPct, v => { rearGripPct = v; SetupChanged(); }, Pct).LockedWhen(() => handTest ? null : "Turn Handling test on first.");
         setup.Slider("Test: spin speed", "Handling test. More = the car rotates slower once the rear lets go, so a throttle slide builds gently and is easier to hold (yaw inertia). 100% = the real car.", 100, 180, 5, 100, () => yawPct, v => { yawPct = v; SetupChanged(); }, Pct).LockedWhen(() => handTest ? null : "Turn Handling test on first.");
-        setup.Slider("Test: slide control", "Handling test. Lets the rear slide up to this angle, then eases the throttle so it holds instead of spinning: more throttle = more slide, less throttle = less. 0 = off (the real car). Try 10.", 0, 20, 1, 0, () => slideDeg, v => slideDeg = v, v => v < 0.5f ? "Off" : $"{v:0} deg").LockedWhen(() => handTest ? null : "Turn Handling test on first.");
+        setup.Slider("Test: slide control", "Handling test. Lets the rear slide up to this angle, then eases the throttle so it holds instead of spinning: more throttle = more slide, less throttle = less. 0 = off (the real car). Off when traction control is Off.", 0, 20, 1, 0, () => slideDeg, v => slideDeg = v, v => v < 0.5f ? "Off" : $"{v:0} deg").LockedWhen(() => handTest ? null : "Turn Handling test on first.");
         setup.Slider("Test: throttle curve", "Handling test. More = the first part of the pedal gives less power, so small pedal moves make small slides (more throttle, more turn). 0% = straight line.", 0, 100, 5, 0, () => thrCurvePct, v => thrCurvePct = v, Pct).LockedWhen(() => handTest ? null : "Turn Handling test on first.");
         setup.Slider("Test: downforce", "Handling test, your car only. % of the real car's downforce. The game uses 36%.", 20, 100, 1, 36, () => downPct, v => { downPct = v; SetupChanged(); }, Pct).LockedWhen(() => handTest ? null : "Turn Handling test on first.");
 
@@ -374,6 +369,7 @@ public partial class GameManager
         camTab.Slider("Cockpit seat height", "Raises or lowers the driver's eyes.", -8, 8, 0.5f, 0, () => seatUpCm, v => seatUpCm = v, v => Signed(v, "0.0", " cm"));
         camTab.Slider("Cockpit seat position", "Moves the driver's eyes forward (+) or back (-).", -10, 10, 0.5f, 0, () => seatFwdCm, v => seatFwdCm = v, v => Signed(v, "0.0", " cm"));
         camTab.Slider("Camera shake", "How much the camera moves with braking, cornering, kerbs and bumps.", 0, 200, 10, 100, () => camShakePct, v => camShakePct = v, Pct);
+        camTab.Toggle("Braking jolt", "The camera jolts forward for a moment when you brake hard.", true, () => brakeJolt, v => brakeJolt = v);
         camTab.Slider("Halo cam: helmet in view", "Moves the halo camera back so your helmet shows at the bottom.", 0, 100, 10, 50, () => haloBackPct, v => haloBackPct = v, Pct);
         camTab.Choice("Halo in cockpit", "Show the halo in the cockpit view, as a real driver sees it, or hide all of it.", new[] { "Hide", "Show" }, 1, () => haloInCockpit ? 1 : 0, v => haloInCockpit = v == 1);
         camTab.Choice("Lens flare", "Sun flare (off on Low graphics).", new[] { "Off", "On" }, 1, () => PlayerPrefs.GetInt(LensFlare.PrefKey, 1), v => PlayerPrefs.SetInt(LensFlare.PrefKey, v));
@@ -392,7 +388,7 @@ public partial class GameManager
             () => System.Math.Max(0, System.Array.IndexOf(rsVals, RenderScale.Pct)), v => { RenderScale.Pct = rsVals[v]; FpsForget(); });
         gfx.Slider("Resolution scale", "Sharpness of the 3D picture (the HUD stays sharp). Lower = faster.", 50, 100, 5, 100, () => resPct, v => { resPct = v; FpsForget(); ApplyResolution(); }, Pct);
         gfx.Toggle("Shadows", "Live shadows from cars and scenery. Off = faster.", true, () => shadowsOn, v => { shadowsOn = v; FpsForget(); ApplyGraphics(gfxLevel); })
-            .LockedWhen(() => gfxLevel >= 4 ? null : LightBake.Active ? "This circuit has its shadows baked in: nothing to switch." : gfxLevel <= 1 ? "Shadows are off at the Low graphics level." : null); // Ultra: the cars' and drivers' real shadows (UltraShadow.cs)
+            .LockedWhen(() => gfxLevel >= 3 ? null : LightBake.Active ? "This circuit has its shadows baked in: nothing to switch." : gfxLevel <= 1 ? "Shadows are off at the Low graphics level." : null); // High / Ultra: the cars' and drivers' own shadows (UltraShadow.cs)
         gfx.Toggle("Show FPS", "Frame rate, top right.", true, () => showFps, v => showFps = v);
         gfx.Toggle("Render stats (debug)", "For testing only.", false, () => PerfStats.Show, v => PerfStats.Show = v);
         gfx.Toggle("Performance graph (debug)", "For testing only.", false, () => FrameLog.Show, v => FrameLog.Show = v);

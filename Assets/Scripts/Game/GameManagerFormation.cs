@@ -320,6 +320,7 @@ public partial class GameManager
                 Vector3 p = TrackAt(sS[0] + 75, out _, out Vector3 n, out int i);
                 float side = sLat[0] >= 0 ? 1f : -1f, edge = Mathf.Min((float)tk.HalfWidth(i) + 1.0f, (float)g.wallAt - 0.6f);
                 pos = p + n * (side * edge) + Vector3.up * 0.8f;
+                pos = OnGround(pos, i, 0.8f); // (p is the centre line's height: a verge or bank above it would bury the lens)
                 Vector3 subj = cp + Vector3.up * 0.5f; float dist = Mathf.Max(5f, (subj - pos).magnitude);
                 fov = Fit(Mathf.Clamp(2f * Mathf.Atan(6.5f / dist) * Mathf.Rad2Deg, 5f, 40f));
                 rot = Quaternion.LookRotation(subj - pos, Vector3.up) * Shake(0.06f, 0.5f, 3.7f, tc);
@@ -340,6 +341,7 @@ public partial class GameManager
                 Vector3 p = TrackAt(sS[0] + 38, out _, out Vector3 n, out int i);
                 float side = sLat[pSlot] >= 0 ? 1f : -1f, edge = Mathf.Min((float)tk.HalfWidth(i) - 0.6f, (float)g.wallAt - 0.6f);
                 pos = p + n * (side * edge) + Vector3.up * 0.7f;
+                pos = OnGround(pos, i, 0.7f);
                 Vector3 subj = cp + Vector3.up * 0.5f; float dist = Mathf.Max(5f, (subj - pos).magnitude);
                 fov = Fit(Mathf.Clamp(2f * Mathf.Atan(5f / dist) * Mathf.Rad2Deg, 4f, 40f));
                 rot = Quaternion.LookRotation(subj - pos, Vector3.up) * Shake(0.05f, 0.5f, 12.3f, tc);
@@ -544,6 +546,9 @@ public partial class GameManager
             return Quaternion.Euler((Mathf.PerlinNoise(tt, seed) - 0.5f) * 2f * amp, (Mathf.PerlinNoise(seed + 13.1f, tt * 0.9f) - 0.5f) * 2.4f * amp, (Mathf.PerlinNoise(tt * 0.7f, seed + 31.7f) - 0.5f) * 1.2f * amp);
         }
         static Vector3 Above(Vector3 p, float clear) { if (WorldBuilder.Height != null) p.y = Mathf.Max(p.y, WorldBuilder.H(p.x, p.z) + clear); return p; }
+        // never under the ground where it stands: the surface of the track's own level at point i (under a bridge, the
+        // lower leg), the lens at least `clear` over it (Adi: the formation lap's TV shot showed no ground)
+        static Vector3 OnGround(Vector3 p, int i, float clear) { if (WorldBuilder.Height != null) p.y = Mathf.Max(p.y, WorldBuilder.HOn(i, p.x, p.z) + clear); return p; }
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v.sqrMagnitude > 1e-8f ? v.normalized : Vector3.forward; }
         static float Smooth01(float x) { x = Mathf.Clamp01(x); return x * x * (3f - 2f * x); }
     }

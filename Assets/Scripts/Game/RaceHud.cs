@@ -78,6 +78,8 @@ public partial class GameManager
         DrawWheel(speed);
         DrawErsButtons();
         DrawBanners();
+        DrawTrainHud(); // practice: corner training pills and result (GameManagerTrain.cs)
+        DrawCoachCard(); // practice: where the last lap lost time (GameManagerCoach.cs)
         DrawProgressToast(); // "Contact  ·  Safety –4", rival penalties (GameManagerProgress.cs)
         DrawRcHud(); // VSC delta, safety car and blue-flag read-outs (GameManagerRaceControl.cs)
         DrawFps();
@@ -109,6 +111,39 @@ public partial class GameManager
             hudTri.SetPixels32(px); hudTri.Apply(false);
         }
         if (icoGear == null) { icoGear = MakeIcon(0); icoCam = MakeIcon(1); icoBack = MakeIcon(2); }
+    }
+
+    // ---------------------------------------------------------------- baked shift-light strip (one texture, drawn by UV crop)
+    static Texture2D stripCol, stripWhite; static int stripH;
+    void StripDraw(Rect r, Texture2D t, float u0, float u1, Color c)
+    {
+        if (r.width <= 0.5f) return;
+        var o = GUI.color; GUI.color = c * o; GUI.DrawTextureWithTexCoords(r, t, new Rect(u0, 0f, u1 - u0, 1f)); GUI.color = o;
+    }
+    void BakeShiftStrip()
+    {
+        if (stripCol != null && stripH == Screen.height) return;
+        if (stripCol != null) { Destroy(stripCol); Destroy(stripWhite); }
+        stripH = Screen.height;
+        float totalF = S(180), sg = S(2.2f), segW = (totalF - 14 * sg) / 15f, segHF = S(3.6f), rad = Mathf.Min(S(2f), Mathf.Min(segW, segHF) * 0.5f);
+        int W = Mathf.Max(16, Mathf.RoundToInt(totalF)), H = Mathf.Max(4, Mathf.RoundToInt(segHF));
+        var pc = new Color32[W * H]; var pw = new Color32[W * H];
+        float sxk = totalF / W, syk = segHF / H;
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
+        {
+            float fx = (x + 0.5f) * sxk, fy = (y + 0.5f) * syk;
+            int seg = Mathf.Min(14, (int)(fx / (segW + sg))); float lx = fx - seg * (segW + sg);
+            // rounded-box signed distance, 1 px anti-aliasing
+            float qx = Mathf.Abs(lx - segW * 0.5f) - (segW * 0.5f - rad), qy = Mathf.Abs(fy - segHF * 0.5f) - (segHF * 0.5f - rad);
+            float d = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) + Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f)) + Mathf.Min(Mathf.Max(qx, qy), 0f) - rad;
+            byte a = (byte)(255 * Mathf.Clamp01(0.5f - d / Mathf.Min(sxk, syk)));
+            var c = seg < 5 ? HudGreen : seg < 10 ? HudRed : HudBlue;
+            pc[y * W + x] = new Color32((byte)(c.r * 255), (byte)(c.g * 255), (byte)(c.b * 255), a);
+            pw[y * W + x] = new Color32(255, 255, 255, a);
+        }
+        stripCol = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+        stripWhite = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+        stripCol.SetPixels32(pc); stripCol.Apply(false, true); stripWhite.SetPixels32(pw); stripWhite.Apply(false, true);
     }
 
     // ---------------------------------------------------------------- icons, drawn once into small alpha textures
@@ -374,8 +409,8 @@ public partial class GameManager
         hudPitSeen = pitStops;
         if (jumped && !hudJumpSeen) Banner("JUMP START", "+" + JumpPenalty.ToString("0") + " s TIME PENALTY", HudAccent);
         hudJumpSeen = jumped;
-        // Overtake Mode armed at a detection point
-        if (car.otArmed && !otBannerSeen) Banner("OVERTAKE AVAILABLE", "TAP OVERTAKE  ·  +0.5 MJ", HudPurple);
+        // Overtake Mode armed at a detection point (not in a car without a battery: no OVERTAKE button there)
+        if (car.otArmed && !otBannerSeen && car.cfg.ersPower > 0) Banner("OVERTAKE AVAILABLE", "TAP OVERTAKE  ·  +0.5 MJ", HudPurple);
         otBannerSeen = car.otArmed;
 
         // yellow flag: a stopped car up to 400 m ahead of you
@@ -533,7 +568,7 @@ public partial class GameManager
         else if (fx < -0.01f) UiKit.Rect(row, new Color(HudRed.r, HudRed.g, HudRed.b, -0.38f * fx));
         TF(new Rect(x, y, S(18), rh), HudNum.Int(r + 1), UiKit.Bold, 8.5f, Color.white, TextAnchor.MiddleCenter);
         Color team = me ? new Color(1f, 0.25f, 0.2f) : new Color(rivals[e - 1].who.r, rivals[e - 1].who.g, rivals[e - 1].who.b);
-        UiKit.Rect(new Rect(x + S(19), y + S(3.5f), S(2.2f), rh - S(7)), team, 1f);
+        UiKit.Rect(new Rect(x + S(19), y + S(3.5f), S(2.2f), rh - S(7)), team); // (a 2 px bar: square = the plain draw path)
         TF(new Rect(x + S(25), y, S(34), rh), me ? "YOU" : Code(rivals[e - 1].who), UiKit.Bold, 8.5f, Color.white);
         string gap = gapHold[e].Get(GapText(r), 0.25f);
         if (r == 0) TF(new Rect(x + S(56), y, S(48), rh), gap, UiKit.Semi, 6.2f, me ? Color.white : HudGrey, TextAnchor.MiddleRight);
@@ -702,7 +737,8 @@ public partial class GameManager
 
         // chips above: X-mode, slipstream, yellow flag, box
         float chipY = dy - S(17), chipH = S(13), cx = dx + S(4);
-        if (car.aeroX > 0.5) { Chip(new Rect(cx, chipY, S(40), chipH), "X-MODE", HudCyan, Color.black); cx += S(44); }
+        bool hasErs = car.cfg.ersPower > 0; // Rookie / Challenger: no battery (like real F2 / F3): the battery slot shows the DRS wing instead
+        if (hasErs && car.aeroX > 0.5) { Chip(new Rect(cx, chipY, S(40), chipH), "X-MODE", HudCyan, Color.black); cx += S(44); }
         if (car.tow > 0.3) { Chip(new Rect(cx, chipY, S(30), chipH), "TOW", HudPanel2, HudCyan); cx += S(34); }
         if (hudYellow) { Chip(new Rect(cx, chipY, S(42), chipH), "YELLOW", HudYellow, Color.black); cx += S(46); }
         if (boxArmed) Chip(new Rect(cx, chipY, S(30), chipH), "BOX", HudAccent, Color.white);
@@ -719,11 +755,17 @@ public partial class GameManager
         bool limiter = car.rpm > red * 0.985 && !car.reverse;
         bool blinkOn = Mathf.Repeat(Time.unscaledTime * 10, 1) > 0.5f;
         float sx0 = dx + S(12), sg = S(2.2f), segW = (S(180) - 14 * sg) / 15f, segH = S(3.6f); // (over speed, gear and battery: the tyre widget has the right end)
-        for (int i = 0; i < 15; i++)
+        // 15 rounded segments were 15 rounded-rect draws (the slow IMGUI path, each its own batch); now 1-2 draws of a baked strip
+        BakeShiftStrip();
         {
-            Color c = i < 5 ? HudGreen : i < 10 ? HudRed : HudBlue;
-            bool on = limiter ? blinkOn : i < lit;
-            UiKit.Rect(new Rect(sx0 + i * (segW + sg), dy + S(5), segW, segH), on ? (limiter ? HudBlue : c) : DimSeg, 2f);
+            float total = S(180), stride = segW + sg, sy = dy + S(5);
+            if (limiter) StripDraw(new Rect(sx0, sy, total, segH), stripWhite, 0f, 1f, blinkOn ? HudBlue : DimSeg);
+            else
+            {
+                float cut = lit >= 15 ? total : lit <= 0 ? 0f : lit * stride - sg * 0.5f, f = cut / total;
+                if (lit > 0) StripDraw(new Rect(sx0, sy, cut, segH), stripCol, 0f, f, Color.white);
+                if (lit < 15) StripDraw(new Rect(sx0 + cut, sy, total - cut, segH), stripWhite, f, 1f, DimSeg);
+            }
         }
 
         // speed (left)
@@ -743,25 +785,41 @@ public partial class GameManager
 
         // battery (right of the gear)
         float bx = dx + S(130), bw = S(62);
-        float soc = double.IsNaN(car.ersEnergy) ? 1f : Mathf.Clamp01((float)(car.ersEnergy / car.cfg.ersCapacity));
-        double kw = double.IsNaN(car.ersKw) ? 0 : car.ersKw;
-        string mode; Color mc;
-        if (car.otActive && kw > 5) { mode = "OVERTAKE"; mc = HudPurple; }
-        else if (car.boostActive && kw > 5) { mode = "BOOST"; mc = HudCyan; }
-        else if (kw > 5) { mode = "DEPLOY"; mc = HudBlue; }
-        else if (kw < -5 && car.throttle > 0.5) { mode = "SUPERCLIP"; mc = HudAmber; }
-        else if (kw < -5) { mode = "HARVEST"; mc = HudGreen; }
-        else { mode = ""; mc = HudGrey; }
-        TF(new Rect(bx, dy + S(12), bw, S(9)), "ERS", UiKit.Semi, 5.8f, HudFaint);
-        TF(new Rect(bx, dy + S(12), bw, S(9)), hErs.Get(HudNum.Pct(Mathf.RoundToInt(soc * 100)), 0.25f), UiKit.Bold, 7.2f, Color.white, TextAnchor.MiddleRight);
-        var bar = new Rect(bx, dy + S(23), bw, S(5));
-        UiKit.Rect(bar, DimSeg, 2.5f);
-        Color fill = soc < 0.15f ? HudRed : mode.Length == 0 ? new Color(0.82f, 0.86f, 0.92f) : mc;
-        if (soc > 0.005f) UiKit.Rect(new Rect(bar.x, bar.y, Mathf.Max(bar.height, bw * soc), bar.height), fill, 2.5f);
-        if (mode.Length > 0)
+        if (!hasErs)
         {
-            TF(new Rect(bx, dy + S(31), bw, S(9)), mode, UiKit.Bold, 6.2f, mc);
-            TF(new Rect(bx, dy + S(31), bw, S(9)), hKw.Get(HudNum.Kw(Mathf.RoundToInt((float)System.Math.Abs(kw))), 0.2f), UiKit.Semi, 5.8f, HudGrey, TextAnchor.MiddleRight);
+            // no battery: the rear wing (active aero, it opens by itself flat out on the straights). The bar = how far open
+            if (car.cfg.activeAero)
+            {
+                float ax = Mathf.Clamp01((float)car.aeroX); bool open = ax > 0.5f;
+                TF(new Rect(bx, dy + S(12), bw, S(9)), "DRS", UiKit.Semi, 5.8f, HudFaint);
+                TF(new Rect(bx, dy + S(12), bw, S(9)), open ? "OPEN" : "AUTO", UiKit.Bold, 7.2f, open ? HudCyan : HudGrey, TextAnchor.MiddleRight);
+                var wb = new Rect(bx, dy + S(23), bw, S(5));
+                UiKit.Rect(wb, DimSeg, 2.5f);
+                if (ax > 0.02f) UiKit.Rect(new Rect(wb.x, wb.y, Mathf.Max(wb.height, bw * ax), wb.height), HudCyan, 2.5f);
+            }
+        }
+        else
+        {
+            float soc = double.IsNaN(car.ersEnergy) ? 1f : Mathf.Clamp01((float)(car.ersEnergy / car.cfg.ersCapacity));
+            double kw = double.IsNaN(car.ersKw) ? 0 : car.ersKw;
+            string mode; Color mc;
+            if (car.otActive && kw > 5) { mode = "OVERTAKE"; mc = HudPurple; }
+            else if (car.boostActive && kw > 5) { mode = "BOOST"; mc = HudCyan; }
+            else if (kw > 5) { mode = "DEPLOY"; mc = HudBlue; }
+            else if (kw < -5 && car.throttle > 0.5) { mode = "SUPERCLIP"; mc = HudAmber; }
+            else if (kw < -5) { mode = "HARVEST"; mc = HudGreen; }
+            else { mode = ""; mc = HudGrey; }
+            TF(new Rect(bx, dy + S(12), bw, S(9)), "ERS", UiKit.Semi, 5.8f, HudFaint);
+            TF(new Rect(bx, dy + S(12), bw, S(9)), hErs.Get(HudNum.Pct(Mathf.RoundToInt(soc * 100)), 0.25f), UiKit.Bold, 7.2f, Color.white, TextAnchor.MiddleRight);
+            var bar = new Rect(bx, dy + S(23), bw, S(5));
+            UiKit.Rect(bar, DimSeg, 2.5f);
+            Color fill = soc < 0.15f ? HudRed : mode.Length == 0 ? new Color(0.82f, 0.86f, 0.92f) : mc;
+            if (soc > 0.005f) UiKit.Rect(new Rect(bar.x, bar.y, Mathf.Max(bar.height, bw * soc), bar.height), fill, 2.5f);
+            if (mode.Length > 0)
+            {
+                TF(new Rect(bx, dy + S(31), bw, S(9)), mode, UiKit.Bold, 6.2f, mc);
+                TF(new Rect(bx, dy + S(31), bw, S(9)), hKw.Get(HudNum.Kw(Mathf.RoundToInt((float)System.Math.Abs(kw))), 0.2f), UiKit.Semi, 5.8f, HudGrey, TextAnchor.MiddleRight);
+            }
         }
 
         // tyres, Gran Turismo style (TyrePit.cs): a top-down car with a bar beside each wheel (height = tread left,

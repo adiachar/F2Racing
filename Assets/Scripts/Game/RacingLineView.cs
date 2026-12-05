@@ -18,7 +18,8 @@
 // Each track point's colour is smoothed over 0.1 s (no flicker). Wet track: speeds scale by sqrt(grip), braking by
 // grip. Modes: 0 off, 1 braking only (the yellow / red parts), 2 full.
 // One small dynamic mesh (one draw call, a few hundred vertices rewritten each frame, no allocation), draped on the
-// road from vertex heights worked out once.
+// road from vertex heights worked out once. It is rewritten every frame, so it must stay CPU-readable: its GameObject
+// carries LiveMesh (GameManager.FreeWorldMeshCopies skips it), and the first frame after a build checks it (Healthy).
 // Physics (x, y) maps to Unity (x, height, y), as in WorldBuilder.
 using FormulaSim;
 using UnityEngine;
@@ -40,7 +41,7 @@ public sealed class RacingLineView
     readonly Vector3[] lp, rp;              // every line point: left and right edge, draped (built once)
     readonly double[] sAt;                  // metres from point 0 to each point along the line
     readonly double lapLen, period;
-    readonly Mesh mesh; readonly Material mat; readonly bool custom; readonly MeshRenderer rend;
+    Mesh mesh; readonly Material mat; readonly bool custom; readonly MeshRenderer rend; readonly MeshFilter mf; readonly int[] tris;
     readonly Vector3[] v; readonly Vector2[] uv; readonly Color32[] col;
     readonly double[] dist, bmin;           // per scanned point: metres from the car; latest brake point (see top)
     readonly float[] sev; readonly int[] sevAt; int frameNo = 10; // per track point: smoothed severity 0 green .. 1 red, the frame it was set
@@ -75,7 +76,7 @@ public sealed class RacingLineView
 
         v = new Vector3[M * 2]; uv = new Vector2[M * 2]; col = new Color32[M * 2]; dist = new double[MS]; bmin = new double[MS + 1];
         sev = new float[N]; sevAt = new int[N];
-        var tris = new int[(M - 1) * 6];
+        tris = new int[(M - 1) * 6];
         for (int k = 0; k < M - 1; k++)
         {
             int a = k * 2, n = a + 2, j = k * 6;
@@ -83,9 +84,7 @@ public sealed class RacingLineView
             tris[j + 3] = n; tris[j + 4] = n + 1; tris[j + 5] = a + 1;
         }
         for (int k = 0; k < M; k++) { uv[k * 2] = new Vector2(-1, 0); uv[k * 2 + 1] = new Vector2(1, 0); }
-        mesh = new Mesh { name = "RacingLine" };
-        mesh.MarkDynamic();
-        mesh.vertices = v; mesh.uv = uv; mesh.colors32 = col; mesh.triangles = tris;
+        mesh = MakeMesh();
 
         var sh = Resources.Load<Shader>("RacingLine");
         custom = sh != null && sh.isSupported;
@@ -96,7 +95,8 @@ public sealed class RacingLineView
 
         go = new GameObject("RacingLine");
         if (parent != null) go.transform.SetParent(parent, false);
-        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        go.AddComponent<LiveMesh>(); // rewritten every frame: keep its CPU copy when the world's meshes are freed
+        mf = go.AddComponent<MeshFilter>(); mf.sharedMesh = mesh;
         var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = mat; rend = r;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
         r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
@@ -104,6 +104,27 @@ public sealed class RacingLineView
     }
 
     public static RacingLineView Build(Track t, RacingLine line, Transform parent) => t == null || line == null || line.N < 8 ? null : new RacingLineView(t, line, parent);
+
+    Mesh MakeMesh()
+    {
+        var m = new Mesh { name = "RacingLine" };
+        m.MarkDynamic();
+        m.vertices = v; m.uv = uv; m.colors32 = col; m.triangles = tris;
+        return m;
+    }
+
+    // Guard, once per build (first frame): a mesh whose CPU copy was dropped can't be rewritten, so the line would
+    // silently draw nothing (Dec 1-5: GameManager.FreeWorldMeshCopies froze it). Say so loudly and carry on with a
+    // fresh mesh. False = it had to be healed (DebugShots line= reports it).
+    public bool Healthy { get; private set; } = true;
+    void CheckWritable()
+    {
+        if (mesh != null && mesh.isReadable) return;
+        Healthy = false;
+        Debug.LogError("RacingLineView: the racing line's mesh is not readable (its CPU copy was freed), so it could not be drawn. A new mesh is used; keep LiveMesh on it.");
+        var old = mesh; mesh = MakeMesh(); mf.sharedMesh = mesh;
+        if (old != null) Object.Destroy(old);
+    }
 
     // the braking the speed profile uses at each speed: the steepest fall of the target speed per speed bin
     void BuildCap()
@@ -164,7 +185,7 @@ public sealed class RacingLineView
     {
         if (mode == Off || idx < 0 || idx >= N) { rend.enabled = false; frameNo += 2; return; } // (+2: no smoothing from stale colours)
         rend.enabled = true;
-        if (capFor != line.speed) BuildCap();
+        if (capFor != line.speed) { BuildCap(); CheckWritable(); } // once per build / new speed profile
         frameNo++;
         float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0f, 0.1f), blend = 1f - Mathf.Exp(-dt / Tau);
         grip = System.Math.Max(0.3, System.Math.Min(1.2, grip));

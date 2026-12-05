@@ -102,7 +102,7 @@ public static class LightBake
                 }
                 continue;
             }
-            if (mf.name == "Trees") { TreeCards(mesh.vertices); continue; }
+            if (mf.name == "Trees") { TreeCards(mesh.vertices, mesh.uv); continue; }
             if (mf.name == "EnvRealLandLod") continue; // (RealWorld's far twin of a land tile: the same ground, coarser)
             var v = mesh.vertices; var t = mesh.triangles;
             if (mf.name == "EnvModelTrees")
@@ -146,18 +146,85 @@ public static class LightBake
         }
     }
 
-    // tree cards (Environment.Trees: quads of foot-left, foot-right, top-right, top-left): the upright cards would only
-    // mark thin lines in the map, so each card stands for a round crown instead, a third of its width across, at
-    // four fifths of its height
-    static void TreeCards(Vector3[] v)
+    // tree cards (Environment.Card4: CardVerts outline points per card, Environment.CardFrame gives the full card): the
+    // upright cards would only mark thin lines in the map, so each card stands for a round crown instead, a third of its
+    // width across, at four fifths of its height
+    static void TreeCards(Vector3[] v, Vector2[] uv)
     {
-        for (int k = 0; k + 3 < v.Length; k += 4)
+        int K = Environment.CardVerts; if (uv == null || uv.Length != v.Length || v.Length % K != 0) return;
+        var c = new Vector3[4]; var fa = new float[K]; var ft = new float[K];
+        for (int k = 0; k + K <= v.Length; k += K)
         {
-            Vector3 b0 = v[k], b1 = v[k + 1]; float top = v[k + 2].y, foot = Mathf.Min(b0.y, b1.y);
+            if (!Environment.CardFrame(v, uv, k, c, fa, ft, out _)) continue;
+            Vector3 b0 = c[0], b1 = c[1]; float top = c[2].y, foot = Mathf.Min(b0.y, b1.y);
             float cx = (b0.x + b1.x) * 0.5f, cz = (b0.z + b1.z) * 0.5f, rad = Vector3.Distance(b0, b1) * 0.33f, h = foot + (top - foot) * 0.8f;
             for (float z = cz - rad; z <= cz + rad; z += cell * 0.5f) for (float x = cx - rad; x <= cx + rad; x += cell * 0.5f)
                 if ((x - cx) * (x - cx) + (z - cz) * (z - cz) <= rad * rad) Put(x, z, h);
         }
+    }
+    // The light of the tree cards: as on the full quads they were. Each card's four corners (Environment.CardFrame) are
+    // baked with the corners' own normals (solved from the outline's bilinear ones, Environment.Card4), in the corner
+    // order BakeVertex's card shading expects (foot, foot, top, top); every outline point then takes the bilinear
+    // blend of its card's corners. Same light per card as the quads had, 4 bakes a card as before.
+    static Color[] BakeCards(Vector3[] v, Vector3[] n, Vector2[] uv, bool foliage, ref int hint, ref int hint2)
+    {
+        int K = Environment.CardVerts, cards = v.Length / K; var col = new Color[v.Length];
+        var cv = new Vector3[cards * 4]; var cn = new Vector3[cards * 4]; var w = new Vector2[v.Length]; var ok = new bool[cards];
+        var c = new Vector3[4]; var fa = new float[K]; var ft = new float[K];
+        for (int g = 0; g < cards; g++)
+        {
+            int k = g * K;
+            if (!Environment.CardFrame(v, uv, k, c, fa, ft, out _)) continue;
+            ok[g] = true;
+            for (int q = 0; q < 4; q++) cv[g * 4 + q] = c[q];
+            for (int i = 0; i < K; i++) w[k + i] = new Vector2(fa[i], ft[i]);
+            // corner normals: n_i = n0 (1-a)(1-t) + n1 a (1-t) + n2 a t + n3 (1-a) t, least squares over the outline
+            var m = new double[4, 5]; var rhs = new Vector3[4];
+            for (int i = 0; i < K; i++)
+            {
+                double a = fa[i], t = ft[i]; double b0 = (1 - a) * (1 - t), b1 = a * (1 - t), b2 = a * t, b3 = (1 - a) * t;
+                double[] bb = { b0, b1, b2, b3 };
+                for (int r = 0; r < 4; r++) { for (int q = 0; q < 4; q++) m[r, q] += bb[r] * bb[q]; rhs[r] += n[k + i] * (float)bb[r]; }
+            }
+            if (!Solve4(m, rhs)) { for (int q = 0; q < 4; q++) cn[g * 4 + q] = Vector3.up; continue; }
+            for (int q = 0; q < 4; q++) cn[g * 4 + q] = rhs[q].normalized;
+        }
+        var cc = new Color[cv.Length];
+        if (cv.Length >= 2 * BakeChunk)
+            FormulaSim.Par.For(0, (cv.Length + BakeChunk - 1) / BakeChunk, ch =>
+            {
+                int h1 = -1, h2 = -1, e = System.Math.Min(cv.Length, (ch + 1) * BakeChunk);
+                for (int i = ch * BakeChunk; i < e; i++) cc[i] = BakeVertex(i, cv, cn, true, false, foliage, true, ref h1, ref h2);
+            });
+        else
+            for (int i = 0; i < cv.Length; i++) cc[i] = BakeVertex(i, cv, cn, true, false, foliage, true, ref hint, ref hint2);
+        for (int g = 0; g < cards; g++)
+            for (int i = g * K; i < g * K + K; i++)
+            {
+                if (!ok[g]) { col[i] = BakeVertex(i, v, n, true, false, foliage, false, ref hint, ref hint2); continue; }
+                float a = Mathf.Clamp01(w[i].x), t = Mathf.Clamp01(w[i].y); int b = g * 4;
+                col[i] = (cc[b] * (1f - a) + cc[b + 1] * a) * (1f - t) + (cc[b + 3] * (1f - a) + cc[b + 2] * a) * t;
+            }
+        return col;
+    }
+    // 4 x 4 linear system (m: augmented column unused), the right side a vector per row; partial pivoting
+    static bool Solve4(double[,] m, Vector3[] r)
+    {
+        for (int col = 0; col < 4; col++)
+        {
+            int piv = col; for (int i = col + 1; i < 4; i++) if (System.Math.Abs(m[i, col]) > System.Math.Abs(m[piv, col])) piv = i;
+            if (System.Math.Abs(m[piv, col]) < 1e-12) return false;
+            if (piv != col) { for (int q = 0; q < 4; q++) { double tmp = m[col, q]; m[col, q] = m[piv, q]; m[piv, q] = tmp; } var tv = r[col]; r[col] = r[piv]; r[piv] = tv; }
+            for (int i = 0; i < 4; i++)
+            {
+                if (i == col) continue;
+                double f = m[i, col] / m[col, col]; if (f == 0) continue;
+                for (int q = col; q < 4; q++) m[i, q] -= f * m[col, q];
+                r[i] -= r[col] * (float)f;
+            }
+        }
+        for (int i = 0; i < 4; i++) r[i] /= (float)m[i, i];
+        return true;
     }
     static void Edge(Vector3 a, Vector3 b)
     {
@@ -219,6 +286,7 @@ public static class LightBake
         if (!Active) return;
         var sw = System.Diagnostics.Stopwatch.StartNew(); int verts = 0;
         if (night) PlaceLamps(); else lamps = null;
+        Crowns();
         foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
         {
             var mesh = mf.sharedMesh; var r = mf.GetComponent<MeshRenderer>();
@@ -244,7 +312,8 @@ public static class LightBake
             var v = mesh.vertices; var n = mesh.normals; var col = new Color[v.Length];
             bool hasN = n != null && n.Length == v.Length; int hint = -1, hint2 = -1;
             bool groundShade = (mf.name == "Verge" || mf.name == "Gravel" || mf.name == "Astroturf") && track != null && !night; // alpha: sign + sun share for the shadow mask (Ground.cginc)
-            bool foliage = sn == "F2/Foliage"; bool cards = mf.name == "Trees" && v.Length % 4 == 0;
+            bool foliage = sn == "F2/Foliage"; var cuv = mf.name == "Trees" ? mesh.uv : null;
+            bool cards = cuv != null && cuv.Length == v.Length && hasN && v.Length % Environment.CardVerts == 0;
             // the procedural land (WorldBuilder's "Terrain"): valley shade and the woods' mask in the alpha (BakeVertex)
             bool land = mf.name == "Terrain" && sn == "F2/Ground" && !RealWorld.Active;
             // standing things (barriers, walls, boards, posts, tyre walls, stands, buildings), not the ground itself:
@@ -255,7 +324,8 @@ public static class LightBake
             // load time: the bake of one vertex only reads (the roof map, the height field, the track, the lamps) and
             // writes its own colour, so big meshes are baked in parallel chunks (pure math, no Unity API off the main
             // thread; mesh.colors is set below on the main thread). Each chunk starts its Nearest() search afresh.
-            if (v.Length >= 2 * BakeChunk)
+            if (cards) col = BakeCards(v, n, cuv, foliage, ref hint, ref hint2);
+            else if (v.Length >= 2 * BakeChunk)
                 FormulaSim.Par.For(0, (v.Length + BakeChunk - 1) / BakeChunk, ch =>
                 {
                     int h1 = -1, h2 = -1, e = System.Math.Min(v.Length, (ch + 1) * BakeChunk);
@@ -286,6 +356,7 @@ public static class LightBake
     {
         if (!Active || v == null || col == null) return;
         bool hasN = n != null && n.Length == v.Length; int hint = -1, hint2 = -1;
+        Crowns();
         if (v.Length >= 2 * BakeChunk)
             FormulaSim.Par.For(0, (v.Length + BakeChunk - 1) / BakeChunk, ch =>
             {
@@ -295,6 +366,62 @@ public static class LightBake
         else
             for (int i = 0; i < v.Length; i++) col[i] = BakeVertex(i, v, n, hasN, false, true, false, ref hint, ref hint2);
     }
+    // ---- model tree crowns (Adi: trees look real in the studio, flat on the track). A leaf card's own normal says
+    // little about where it sits in the crown, so the vertex bake lit a crown almost evenly. Each model tree's crown is
+    // taken as an ellipsoid (ModelLib.TreeFeet / TreeWidth): a leaf's sun is how much light gets through the leaves in
+    // front of it towards the sun (exp of the path through the crown) times how its spot on the crown faces the sun, and
+    // its sky light is less deep inside. The sun side of a tree is bright, the far side and the inside are dark, as in
+    // a studio render, and it is all worked out at load (no cost per frame). CrownK: 0 = the old leaf-by-leaf light.
+    public static float CrownK = 0.8f;
+    static Dictionary<long, List<int>> crowns; static int crownsFor = -1;
+    const float CrownCell = 8f;
+    static long CellKey(int i, int j) => ((long)i << 32) ^ (uint)j;
+    static void Crowns()
+    {
+        int n = ModelLib.TreeFeet.Count;
+        if (n == 0) { crowns = null; crownsFor = 0; return; }
+        if (crowns != null && crownsFor == n) return;
+        crowns = new Dictionary<long, List<int>>(); crownsFor = n;
+        for (int k = 0; k < n; k++)
+        {
+            var f = ModelLib.TreeFeet[k];
+            long key = CellKey(Mathf.FloorToInt(f.x / CrownCell), Mathf.FloorToInt(f.z / CrownCell));
+            if (!crowns.TryGetValue(key, out var l)) crowns[key] = l = new List<int>(4);
+            l.Add(k);
+        }
+    }
+    // the crown round p (the nearest tree whose crown it is in): its sun (0..1) and how open to the sky the spot is
+    static bool CrownLight(Vector3 p, out float sunK, out float open)
+    {
+        sunK = 0f; open = 1f;
+        int ci = Mathf.FloorToInt(p.x / CrownCell), cj = Mathf.FloorToInt(p.z / CrownCell);
+        int best = -1; float bd = 1e9f;
+        for (int dj = -1; dj <= 1; dj++) for (int di = -1; di <= 1; di++)
+        {
+            if (!crowns.TryGetValue(CellKey(ci + di, cj + dj), out var l)) continue;
+            for (int q = 0; q < l.Count; q++)
+            {
+                var f = ModelLib.TreeFeet[l[q]]; float w = ModelLib.TreeWidth[l[q]];
+                float dx = p.x - f.x, dz = p.z - f.z, d = dx * dx + dz * dz;
+                if (d < bd && d < w * w * 0.36f && p.y > f.y - 0.5f && p.y < f.y + f.w * 1.15f) { bd = d; best = l[q]; }
+            }
+        }
+        if (best < 0) return false;
+        var t = ModelLib.TreeFeet[best]; float rh = Mathf.Max(ModelLib.TreeWidth[best] * 0.5f, 0.3f), rv = Mathf.Max(t.w * 0.36f, 0.3f);
+        // the crown: the upper ~70 % of the tree, an ellipsoid; q = where p is in it (1 = on its surface)
+        var q3 = new Vector3((p.x - t.x) / rh, (p.y - (t.y + t.w * 0.62f)) / rv, (p.z - t.z) / rh);
+        float qm = q3.magnitude;
+        var cn = qm > 1e-3f ? new Vector3(q3.x / rh, q3.y / rv, q3.z / rh).normalized : Vector3.up;
+        var ls = new Vector3(toSun.x / rh, toSun.y / rv, toSun.z / rh); float lm = ls.magnitude; if (lm < 1e-5f) return false; ls /= lm;
+        // the path from p through the leaves out of the crown towards the sun (in crown radii, 0 .. 2)
+        float b = Vector3.Dot(q3, ls), cq = Mathf.Min(qm * qm, 1f) - 1f;
+        float path = -b + Mathf.Sqrt(Mathf.Max(b * b - cq, 0f));
+        float through = Mathf.Exp(-2.4f * path), facing = Mathf.Clamp01(Vector3.Dot(cn, toSun) * 0.5f + 0.5f);
+        sunK = through * (0.3f + 0.7f * facing);
+        open = 0.5f + 0.5f * Mathf.Clamp01(qm) * (0.75f + 0.25f * Mathf.Clamp01(cn.y + 0.5f));
+        return true;
+    }
+
     // the light of vertex i (rgb halved: the shader doubles it; alpha: the ground's shadow-mask data)
     static Color BakeVertex(int i, Vector3[] v, Vector3[] n, bool hasN, bool groundShade, bool foliage, bool cards, ref int hint, ref int hint2, bool obj = false, bool land = false)
     {
@@ -303,10 +430,16 @@ public static class LightBake
         // upwards: push the sideways part out so walls keep a clear sun side and shade side
         if (nn.y < 0.92f && nn.y > -0.5f) { nn.x *= 1.5f; nn.z *= 1.5f; nn.Normalize(); }
         float ndl = Mathf.Max(0, Vector3.Dot(nn, toSun));
+        // a model tree's leaves: lit as the crown they make (CrownLight), not leaf by leaf
+        float open = 1f;
+        if (foliage && !cards && CrownK > 0f && crowns != null && CrownLight(p, out float cs, out open)) { ndl = Mathf.Lerp(ndl, cs, CrownK); open = Mathf.Lerp(1f, open, CrownK); }
         float sun = ndl > 0.01f ? SunSoft(p.x + nn.x * 0.2f, p.z + nn.z * 0.2f, p.y + 0.05f) : 0;
-        float ao = Open(p.x + nn.x * 0.3f, p.z + nn.z * 0.3f, p.y, nn, out float contact);
-        // hemisphere: sky from above, warm bounce from the ground below, half of each on a wall
-        Color amb = Color.Lerp(Bounce, Sky, 0.5f + 0.5f * nn.y) * AmbGain;
+        float ao = Open(p.x + nn.x * 0.3f, p.z + nn.z * 0.3f, p.y, nn, out float contact) * open;
+        // hemisphere: sky from above, warm bounce from the ground below, half of each on a wall. The sky is brighter on
+        // the sun's side (the glow round the sun, the bright haze under it): a wall turned that way gets more of it, a
+        // wall turned away less (Sky.SkyDir, as the cars' ambient), so shade sides are not all one tone
+        float sd = night ? 1f : 1f + global::Sky.SkyDir * (nn.x * sunDir.x + nn.z * sunDir.y); // (global::: this class has its own Sky colour)
+        Color amb = Color.Lerp(Bounce, Sky * sd, 0.5f + 0.5f * nn.y) * AmbGain;
         Color sunPart = SunCol * (ndl * sun);
         if (!night) { amb *= AmbCool; sunPart *= SunWarm; }
         Color c = sunPart + amb * ao;

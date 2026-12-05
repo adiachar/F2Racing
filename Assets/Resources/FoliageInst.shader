@@ -10,6 +10,9 @@
 //    0.5 shrubs) + 4 x species (the combined impostor mesh only), .w = LOD cross-fade: 1 = whole, f in (0,1) = the
 //    pixels whose screen dither is under f (the coarser LOD fading in), -f = those whose dither is at or above 1 - f (the
 //    finer LOD fading out): the two together cover every pixel exactly once.
+//  * normal = the plane of the leaf clump / impostor card (ModelLib.LeafFaces; zero on wood): a clump fades out as it
+//    turns edge-on to the camera (edge, per vertex). The rim of a crown is all clumps seen from the side, and those drew
+//    as thin stretched slivers: up close the crowns looked windswept. Wood keeps 1.
 //  * the impostor mesh holds the two-card impostors of all five tree species one after the other (uv1.z = species,
 //    -1 on every other mesh); an instance keeps only its own species' block and collapses the rest to a point outside
 //    the clip volume, so the fallback impostors of every species are one instanced draw.
@@ -24,6 +27,7 @@ Shader "F2/FoliageInst"
         _Wind ("Wind: dir x, dir z, amplitude m, speed", Vector) = (0.8, 0.6, 0.22, 1.3)
         _SunDir ("Towards the sun (world)", Vector) = (0.4, 0.6, -0.5, 0)
         _Trans ("Back-light: tint rgb, strength", Vector) = (1.2, 1.4, 0.5, 0.9)
+        _EdgeFade ("Edge-on clump fade: scale, offset", Vector) = (2.5, 0.5, 0, 0)
     }
     CGINCLUDE
     #define F2_FOLIAGE_INST 1
@@ -31,12 +35,14 @@ Shader "F2/FoliageInst"
     struct appdata
     {
         float4 vertex : POSITION;
+        float3 normal : NORMAL; // the leaf clump's plane, zero on wood
         float2 uv : TEXCOORD0;
         float4 uv1 : TEXCOORD1; // x vertex index, y sway weight, z species (impostor mesh) or -1
         UNITY_VERTEX_INPUT_INSTANCE_ID
     };
     sampler2D _BakeTex;
     float4 _BakeTex_TexelSize; // (1/2048, 1/rows, 2048, rows)
+    float4 _EdgeFade; // (ModelInstancing.EdgeFade)
     UNITY_INSTANCING_BUFFER_START(FoliageProps)
         UNITY_DEFINE_INSTANCED_PROP(float4, _Inst) // float4 only (half members in an instanced buffer break on some mobile drivers)
     UNITY_INSTANCING_BUFFER_END(FoliageProps)
@@ -60,6 +66,13 @@ Shader "F2/FoliageInst"
         float other = step(0.5, abs(v.uv1.z - species)) * step(-0.5, v.uv1.z);
         o.pos = lerp(o.pos, float4(0.0, 0.0, 2.0, 1.0), other);
         o.fade = inst.w;
+        // edge-on fade: |cos| of the angle between the clump's plane normal and the view; with _EdgeFade (2.5, 0.5) gone
+        // below 0.2 (seen within ~12 degrees of its edge), whole from 0.6 (53 degrees); wood (zero normal) stays whole
+        float3 wp = mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1.0)).xyz;
+        float3 nw = mul((float3x3)unity_ObjectToWorld, v.normal);
+        float nn = dot(nw, nw);
+        float cs = abs(dot(nw, normalize(_WorldSpaceCameraPos.xyz - wp))) * rsqrt(max(nn, 1e-8));
+        o.edge = lerp(1.0, saturate(cs * _EdgeFade.x - _EdgeFade.y), saturate(dot(v.normal, v.normal) * 4.0));
         return o;
     }
     // the LOD cross-fade: a fixed screen-space dither (interleaved gradient noise), complementary for the two LODs

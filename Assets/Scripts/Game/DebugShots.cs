@@ -22,7 +22,10 @@
 //   lookback 1 = LOOK BACK held in every shot (rear view; GameManagerLookBack.cs)   default 0
 //   tyrepick 1 = the starting-tyres card of a race start over every shot (TyrePit.cs; drawn without hud=1)  default 0
 //   tilt     1 = tilt-steering HUD layout (brake left, OVERTAKE / BOOST / LOOK BACK beside it)  default 0 (touch)
+//   line     0 | 1 | 2: the racing line off / braking only / full (RacingLineView.cs; colours for kmh=)    default 0
 //   side     m: rival 0 level with the player, this far left of the racing line (negative = right): radar warning
+//   print    0 = the tyre sidewall print off (the solid compound ring)   default 1
+//   micro    0 = the car close-up detail off (CarMicro.cs: tyre tread grain, paint peel)   default 1
 //   ultralook 1 = the Ultra-only look extras on (UltraLook.cs: live mirrors, bloom, live car reflections)   default 0
 //   flap     0..1: every car's rear-wing flap this far open (CarModelFlap.cs)   default: from the physics (closed in shots)
 //   ghost    m: the practice ghost car (GameManagerPractice.cs) this far ahead of the player on the racing line
@@ -53,6 +56,14 @@
 //   postmode full | short (default full; short: slow motion 0-3.6, podium 3.6-16.2 / 3.6-10 out of the top 3)
 //   fly / at / fov / three / overview / yaw: cinematic still cameras (ShotCine.cs)
 //   autofill 0 = build the circuit without the generated scenery fill (Resources/MapEdits/Auto, Tools/Scenery) for A/B
+//   film     brake: a braking film for camera previews (the Braking jolt setting): the player's car from s (the first s)
+//            at kmh (default the racing line's speed there) along the racing line, full throttle until brakeat (s, default
+//            0.5), then the brake pressed in as the game's pedal does; frame by frame at fps (default 30) for filmdur s
+//            (default 2.2). The physics stays frozen (a separate FormulaCar gives the speed and the forces) and the camera
+//            springs step once per frame. Every cam twice: cam=<name>_old (Braking jolt off), then <name>_new (on);
+//            chase | far | cockpit | halo. Use cars=0 (the rivals are not moved).
+//   treecards 0 = the procedural (painted) tree cards instead of the rendered ones (Resources/Textures/treecards.bytes) for A/B
+//   trim     0 = tree cards drawn as their full rectangles instead of the trimmed outlines (EnvTex.Outline) for A/B
 //   settle   seconds to wait after each placement (real time)             default 1.0 (first shot + warm)
 //   warm     extra seconds before the first shot (shaders, textures)      default 3
 //   ack      1 = after SHOT_READY wait until the page sets window.__shotAck = i (the harness does this after its
@@ -76,6 +87,7 @@ public partial class GameManager
 {
     bool shotFreeze;          // shot mode: no physics steps (part of Paused)
     int shotCars = -1; float shotDmg;        // shot mode: number of rivals (overrides the menu's count), -1 = normal play
+    float shotLat = float.NaN;               // shot mode, lat=: the player's car this far from the centreline (m, + = left), not on the racing line
     bool shotHud;             // shot mode: draw the HUD
     bool ShotsHideHud => shotFreeze && !shotHud;
     static readonly string[] ShotCamNames = { "chase", "far", "cockpit", "halo", "tv" }; // camMode 0-4
@@ -110,14 +122,17 @@ public partial class GameManager
         int w = System.Array.FindIndex(Weather.Names, n => n.ToLowerInvariant() == wx); Weather.Index = w >= 0 ? w : 0; Weather.PushGlobals();
         tyreSet = carSet = Weather.BestSet();
         camMode = ShotCam(shots.cams.Count > 0 ? shots.cams[0] : "chase");
-        tilt = false; showLine = false;
+        tilt = false; lineMode = Mathf.Clamp(Mathf.RoundToInt(DebugShots.GetF(q, "line", 0f)), 0, 2); // line=1 braking only, 2 full: the racing line in the shots (default off: clean frames)
         ui.mode = MenuUI.ModeQuick; ui.quali = false;
         shotFreeze = true;
         ShotsHudParams(q); // map=, lookback=, tilt=, side= (GameManagerLookBack.cs)
         ShotsCineParams(q); // fly=, at=, fov=, three=, overview=, yaw= (ShotCine.cs)
+        shotLat = DebugShots.GetF(q, "lat", float.NaN); // lat=<m>: the player's car off the racing line (kerb / road close-ups)
         shotDmg = Mathf.Clamp01(DebugShots.GetF(q, "dmg", 0f)); // dmg=: every rival's front-left wing damaged this much (CarLod: split pieces cull with LOD0)
         shotGhost = Mathf.Max(0f, DebugShots.GetF(q, "ghost", 0f)); // ghost=: the practice ghost this many m ahead (GameManagerPractice.cs)
         UltraLook.Force = DebugShots.GetF(q, "ultralook", 0f) > 0.5f; // ultralook=1: the Ultra look extras (mirrors, bloom, live reflections) on at any level
+        if (DebugShots.GetF(q, "print", 1f) < 0.5f) Shader.SetGlobalFloat("_F2PrintK", 0f); // print=0: the solid compound ring (CarMicro.cs), for before / after shots
+        if (DebugShots.GetF(q, "micro", 1f) < 0.5f) Shader.SetGlobalFloat("_F2MicroK", 0f); // micro=0: the car close-up detail (CarMicro.cs) off, for before / after shots
         CarModel.ShotFlap = DebugShots.GetF(q, "flap", -1f); // flap=0..1: every car's rear wing that far open (CarModelFlap.cs; physics frozen in shots)
         shotPen = Mathf.Max(0f, DebugShots.GetF(q, "pen", 0f)); shotPenG = Mathf.Min(1f, DebugShots.GetF(q, "peng", -1f)); // pen=, peng= (PenaltyServe.cs)
     }
@@ -137,7 +152,7 @@ public partial class GameManager
         int a = (i + N - 1) % N, b = (i + 1) % N;
         double hw = track.width / 2 - 1.2;
         var p = track.pts[i];
-        double lat = System.Math.Max(-hw, System.Math.Min(hw, line.off[i]));
+        double lat = float.IsNaN(shotLat) ? System.Math.Max(-hw, System.Math.Min(hw, line.off[i])) : System.Math.Max(-track.width / 2 - 1.0, System.Math.Min(track.width / 2 + 1.0, shotLat));
         car.x = p.x + p.nx * lat; car.y = p.y + p.ny * lat;
         car.heading = System.Math.Atan2(line.y[b] - line.y[a], line.x[b] - line.x[a]);
         car.vx = kmh / 3.6; car.vy = 0; car.r = 0;
@@ -158,6 +173,55 @@ public partial class GameManager
         camMode = camIdx;
         tvWasOn = true; camVel = Vector3.zero; tvCur = -1; tvCarIdx = -1; // chase: snap, no swoop; TV: fresh camera pick
         if (cam != null && camIdx != TvMode) cam.fieldOfView = camIdx == 2 ? fovCockpit : camIdx == 3 ? fovCockpit + 11 + 0.06f * haloBackPct : fovChase;
+    }
+
+    // ---------------------------------------------------------------- film=brake (camera previews, see the header)
+    internal float shotFeelDt;   // shot mode: the camera springs' step (s) for the next LateUpdate; 0 = they hold (the game is frozen)
+    FormulaCar filmCar; double filmS, filmBrake, filmGas; float filmT;
+
+    internal void ShotFilmBegin(double s0, int camIdx, double kmh, bool jolt)
+    {
+        int i = ((int)System.Math.Round(s0 / track.ds) % track.N + track.N) % track.N;
+        if (kmh <= 0) kmh = line.speed[i] * 3.6;
+        ShotPlace(s0, camIdx, kmh);
+        brakeJolt = jolt; DriverFeel.LungeOn = jolt;
+        feel.Reset(); gLon = gLat = 0; shotFeelDt = 0;
+        filmCar = new FormulaCar(car.cfg.Clone()) { vx = kmh / 3.6 };
+        for (int k = 0; k < 240; k++) filmCar.Step(new CarInput(0, 1, 0), H); // a second flat out: settled forces, the right gear
+        filmCar.vx = kmh / 3.6;
+        filmS = s0; filmBrake = 0; filmGas = 1; filmT = 0;
+        gLon = (float)filmCar.axLong;
+        ShotFilmPose();
+    }
+
+    // one film frame of dt s: the pedals move as the game's do (brake in at 8/s, throttle off at 10/s), the car follows the
+    // racing line at the film car's speed; the next LateUpdate steps the camera springs by dt
+    internal void ShotFilmStep(float dt, float brakeAt)
+    {
+        filmT += dt;
+        bool brk = filmT > brakeAt;
+        filmBrake = brk ? System.Math.Min(1, filmBrake + 8 * dt) : 0;
+        filmGas = brk ? System.Math.Max(0, filmGas - 10 * dt) : 1;
+        int n = Mathf.Max(1, Mathf.RoundToInt(dt * 240f));
+        for (int k = 0; k < n; k++) { double v0 = filmCar.vx; filmCar.Step(new CarInput(0, filmGas, filmBrake), H); filmS += 0.5 * (v0 + filmCar.vx) * H; }
+        gLon += ((float)filmCar.axLong - gLon) * Mathf.Min(1, dt * 6); gLat = 0; // the game's own smoothing (Update)
+        float w = (float)(filmCar.vx / car.cfg.wheelRadius);
+        visF = Mathf.Repeat(visF + Mathf.Clamp(w * dt, -0.5f, 0.5f), Mathf.PI * 2); visR = visF;
+        ShotFilmPose();
+        shotFeelDt = dt;
+    }
+
+    // the player's car on the racing line at filmS, between its points (snapped to a point it would judder)
+    void ShotFilmPose()
+    {
+        int N = track.N; double u = filmS / track.ds; int i = (int)System.Math.Floor(u); double f = u - i;
+        i = (i % N + N) % N; int j = (i + 1) % N, a = (i + N - 1) % N, b = (j + 1) % N;
+        double h0 = System.Math.Atan2(line.y[j] - line.y[a], line.x[j] - line.x[a]), h1 = System.Math.Atan2(line.y[b] - line.y[i], line.x[b] - line.x[i]);
+        double dh = System.Math.Atan2(System.Math.Sin(h1 - h0), System.Math.Cos(h1 - h0));
+        car.x = line.x[i] + (line.x[j] - line.x[i]) * f; car.y = line.y[i] + (line.y[j] - line.y[i]) * f; car.heading = h0 + dh * f;
+        car.vx = filmCar.vx; car.vy = 0; car.r = 0;
+        car.ax = filmCar.ax; car.axLong = filmCar.axLong; car.brake = filmCar.brake; car.throttle = filmCar.throttle; car.gear = filmCar.gear; car.rpm = filmCar.rpm;
+        px = car.x; py = car.y; ph = car.heading; pd = car.delta; psi = car.steerIn; acc = 0;
     }
 
     // rival k: metres ahead of the player along the lap (negative = behind) and sideways offset from the racing line
@@ -217,6 +281,12 @@ public class DebugShots : MonoBehaviour
     internal static int GetInt(Dictionary<string, string> q, string k, int def) => int.TryParse(Get(q, k, ""), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : def;
     internal static float GetF(Dictionary<string, string> q, string k, float def) => float.TryParse(Get(q, k, ""), NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v : def;
     static readonly char[] ListSep = { ',', '|', ';', ' ' };
+    static float[] Floats(string s)
+    {
+        var parts = s.Split(ListSep, System.StringSplitOptions.RemoveEmptyEntries); var r = new List<float>(parts.Length);
+        foreach (var p in parts) if (float.TryParse(p, NumberStyles.Float, CultureInfo.InvariantCulture, out float v)) r.Add(v);
+        return r.ToArray();
+    }
 
     internal void Init(GameManager owner, Dictionary<string, string> query)
     {
@@ -236,7 +306,22 @@ public class DebugShots : MonoBehaviour
         PerfStats.FromQuery(q); // stats=1: render stats overlay + a PERF_STATS console line per shot (PerfStats.cs)
         ModelInstancing.FromQuery(q); // inst=0: model trees merged as before (A/B against the GPU-instanced ones)
         if (Get(q, "photo", "1") == "0") { EnvTex.NoPhotos = true; Sky.NoPhotoSky = true; } // photo=0: procedural textures + sky (A/B)
+        if (Get(q, "blob", "1") == "0") CarModel.HideBlob = true; // blob=0: no contact (sky) shade under the cars (A/B)
+        if (Get(q, "psh", "1") == "0") CarModel.PlanarShadows = false; // psh=0: no projected sun shadow (A/B)
+        // light and grade trials (Grade.cs, Sky.cs, CarSunShadow.cs): tone=a,b,c,d,e gexp= gcon= ggam= roll=a,b,c,d amb= skydir= soft= crown=
+        float[] tv = Floats(Get(q, "tone", ""));
+        if (tv.Length >= 5) { Grade.ToneA = new Vector4(tv[0], tv[1], tv[2], tv[3]); Grade.ToneE = tv[4]; }
+        Grade.ToneExposure = GetF(q, "gexp", Grade.ToneExposure); Grade.ContrastK = GetF(q, "gcon", Grade.ContrastK); Grade.GammaAdd = GetF(q, "ggam", Grade.GammaAdd);
+        float[] rv = Floats(Get(q, "roll", ""));
+        if (rv.Length >= 4) Grade.PaintRoll = new Vector4(rv[0], rv[1], rv[2], rv[3]);
+        Grade.FogKeepOn = Get(q, "fogkeep", "1") != "0";
+        LightBake.CrownK = GetF(q, "crown", LightBake.CrownK);
+        Sky.AmbK = GetF(q, "amb", 1f); Sky.SkyDir = GetF(q, "skydir", Sky.SkyDir); CarSunShadow.SoftK = GetF(q, "soft", CarSunShadow.SoftK);
+        Sky.CarFill = GetF(q, "carfill", Sky.CarFill); Grade.ShoulderFit = Get(q, "shoulder", "1") != "0"; // car-only sky fill; the curve's top fitted to the contrast (A/B)
+        UltraShadow.ShotOff = Get(q, "selfsh", "1") == "0"; // selfsh=0: the cars' own shadows off on High / Ultra (A/B)
         if (Get(q, "autofill", "1") == "0") MapEdits.AutoOff = true; // autofill=0: without the generated scenery fill (MapEdits/Auto, A/B)
+        if (Get(q, "treecards", "1") == "0") EnvTex.NoTreeCards = true; // treecards=0: the painted tree cards, not the rendered ones (A/B)
+        if (Get(q, "trim", "1") == "0") EnvTex.NoTrim = true; // trim=0: tree cards as full rectangles, not their trimmed outlines (A/B)
         ShotsCanvas(Mathf.Clamp(GetInt(q, "w", 1280), 64, 8192), Mathf.Clamp(GetInt(q, "h", 720), 64, 8192));
     }
     internal void Fail(string msg) { error = msg; Debug.LogWarning("[Shots] " + msg); }
@@ -334,6 +419,38 @@ public class DebugShots : MonoBehaviour
                 else { while (Time.realtimeSinceStartup - tr < hold) yield return null; }
             }
             Title("SHOT_DONE " + introTimes.Count);
+            yield break;
+        }
+        if (Get(q, "film", "") == "brake")
+        {
+            // film=brake (see the header): each cam with the Braking jolt off, then on
+            float fps = Mathf.Clamp(GetF(q, "fps", 30f), 5f, 60f), dur = Mathf.Clamp(GetF(q, "filmdur", 2.2f), 0.2f, 10f), brakeAt = GetF(q, "brakeat", 0.5f);
+            int filmCams = 0; foreach (string c in cams) if (c != "tv") filmCams++;
+            int frames = Mathf.RoundToInt(dur * fps), total = frames * filmCams * 2, k = 0;
+            for (int vi = 0; vi < 2; vi++)
+                foreach (string cam in cams)
+                {
+                    if (cam == "tv") continue;
+                    gm.ShotFilmBegin(spots[0], GameManager.ShotCam(cam), kmh, vi == 1);
+                    float wait = settle + (k == 0 ? warm : 0f), ts = Time.realtimeSinceStartup;
+                    int f0 = Time.frameCount;
+                    while (Time.frameCount - f0 < 8 || Time.realtimeSinceStartup - ts < wait) yield return null;
+                    for (int f = 0; f < frames; f++)
+                    {
+                        gm.ShotFilmStep(1f / fps, brakeAt);
+                        yield return null; // that frame's LateUpdate stepped the camera springs once
+                        gm.shotFeelDt = 0f;
+                        int f1 = Time.frameCount;
+                        while (Time.frameCount - f1 < 2) yield return null; // the car and camera drawn at the new pose
+                        string fs = ((f + 1) / fps).ToString("0.000", CultureInfo.InvariantCulture);
+                        Title($"SHOT_READY {k} {total} s={fs} cam={cam}_{(vi == 1 ? "new" : "old")}");
+                        float tr = Time.realtimeSinceStartup;
+                        if (ack) { while (ShotsAck() < k && Time.realtimeSinceStartup - tr < ackTimeout) yield return null; }
+                        else { while (Time.realtimeSinceStartup - tr < hold) yield return null; }
+                        k++;
+                    }
+                }
+            Title("SHOT_DONE " + k);
             yield break;
         }
         int count = spots.Count * cams.Count, n = 0;

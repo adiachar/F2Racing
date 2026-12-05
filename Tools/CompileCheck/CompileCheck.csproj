@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Full C# compile of the game scripts outside Unity (seconds, not a 15-minute cloud build), and a compiled-code diff.
+       Roslyn comes with the .NET SDK; Unity's API comes from the UnityEngine.Modules reference package (2021.3) plus the
+       few Unity 6 members the game uses, added at run time (see UnityRefs.cs). See README.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>disable</Nullable>
+    <RoslynDir>$(NetCoreRoot)sdk/$(NETCoreSdkVersion)/Roslyn/bincore/</RoslynDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.CodeAnalysis"><HintPath>$(RoslynDir)Microsoft.CodeAnalysis.dll</HintPath></Reference>
+    <Reference Include="Microsoft.CodeAnalysis.CSharp"><HintPath>$(RoslynDir)Microsoft.CodeAnalysis.CSharp.dll</HintPath></Reference>
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+    <PackageReference Include="UnityEngine.Modules" Version="2021.3.33" GeneratePathProperty="true" ExcludeAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>UnityRefs</_Parameter1>
+      <_Parameter2>$(PkgUnityEngine_Modules)/lib/netstandard2.0</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

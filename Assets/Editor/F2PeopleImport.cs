@@ -6,7 +6,11 @@
 // its sharp logo / text page) was imported with Unity's defaults: cut to 2048 x 1024 (half the detail) and ASTC 6x6 (text
 // edges smeared): now kept at 4096, ASTC 6x6 at full size (sharper than 4x4 at half; 4.7 MB with mips), trilinear with aniso 4 (logos on a turned body), alpha (tint) as is.
 // people4_atlas (the pit crew's, the same layout; only in the story films, never close up as the menu driver): the same
-// settings at half size (2048 x 1024: memory). Only *_nrm, people2_atlas and people4_atlas under Resources/People2 are touched.
+// settings at half size (2048 x 1024: memory). people2_dec (the hero's logos and suit text: the atlas' decal page drawn
+// 2x finer and filtered down to 1024^2, People2Hero reads it for that page): ASTC 4x4 on Android (small letters keep their
+// edges; 6x6 smeared a letter into one or two blocks at the menu's distance; 1.4 MB with mips), Kaiser mips (sharper than
+// box) for it and both atlases, trilinear, aniso 4. Only *_nrm, people2_atlas, people4_atlas and people2_dec under
+// Resources/People2 are touched.
 using UnityEditor;
 using UnityEngine;
 
@@ -14,7 +18,7 @@ public class F2PeopleImport : AssetPostprocessor
 {
     public const string Folder = "Assets/Resources/People2/";
 
-    public override uint GetVersion() => 4;
+    public override uint GetVersion() => 6;
 
     void OnPreprocessTexture()
     {
@@ -23,6 +27,7 @@ public class F2PeopleImport : AssetPostprocessor
         string n = System.IO.Path.GetFileNameWithoutExtension(p).ToLowerInvariant();
         if (n == "people2_atlas") { Atlas((TextureImporter)assetImporter, 4096); return; }
         if (n == "people4_atlas") { Atlas((TextureImporter)assetImporter, 2048); return; }
+        if (n == "people2_dec") { Atlas((TextureImporter)assetImporter, 1024, TextureImporterFormat.ASTC_4x4); return; }
         if (!n.EndsWith("_nrm")) return;
         var ti = (TextureImporter)assetImporter;
         ti.textureType = TextureImporterType.Default;
@@ -53,7 +58,7 @@ public class F2PeopleImport : AssetPostprocessor
         });
     }
 
-    static void Atlas(TextureImporter ti, int size)
+    static void Atlas(TextureImporter ti, int size, TextureImporterFormat android = TextureImporterFormat.ASTC_6x6)
     {
         ti.textureType = TextureImporterType.Default;
         ti.textureShape = TextureImporterShape.Texture2D;
@@ -62,7 +67,7 @@ public class F2PeopleImport : AssetPostprocessor
         ti.alphaSource = TextureImporterAlphaSource.FromInput;
         ti.alphaIsTransparency = false;
         ti.mipmapEnabled = true;
-        ti.mipmapFilter = TextureImporterMipFilter.BoxFilter;
+        ti.mipmapFilter = TextureImporterMipFilter.KaiserFilter;
         ti.streamingMipmaps = false;
         ti.npotScale = TextureImporterNPOTScale.ToNearest;
         ti.maxTextureSize = size;
@@ -73,7 +78,7 @@ public class F2PeopleImport : AssetPostprocessor
         ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
         {
             name = "Android", overridden = true, maxTextureSize = size,
-            format = TextureImporterFormat.ASTC_6x6, textureCompression = TextureImporterCompression.CompressedHQ,
+            format = android, textureCompression = TextureImporterCompression.CompressedHQ,
             compressionQuality = 100, resizeAlgorithm = TextureResizeAlgorithm.Mitchell,
         });
         ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings

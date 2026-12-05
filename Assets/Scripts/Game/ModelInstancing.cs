@@ -55,7 +55,19 @@ public class ModelInstancing : MonoBehaviour
         if (!SystemInfo.SupportsTextureFormat(TextureFormat.RGBAHalf)) return false;
         var s = Sh; return s != null && s.isSupported;
     }
-    internal static void FromQuery(Dictionary<string, string> q) { if (q != null && DebugShots.Get(q, "inst", "1") == "0") Allowed = false; }
+    // the edge-on clump fade (FoliageInst.shader): saturate(|cos| x scale - offset); shot parameter edge=scale,offset
+    // (edge=0,-1: off, for A/B shots)
+    public static Vector4 EdgeFade = new Vector4(2.5f, 0.5f, 0f, 0f);
+    static readonly int EdgeId = Shader.PropertyToID("_EdgeFade");
+    internal static void FromQuery(Dictionary<string, string> q)
+    {
+        if (q == null) return;
+        if (DebugShots.Get(q, "inst", "1") == "0") Allowed = false;
+        if (DebugShots.Get(q, "mtrees", "0") == "1") ModelLib.TreeModels = true; // the park's model trees (A/B against the cards)
+        var e = DebugShots.Get(q, "edge", "").Split(',');
+        if (e.Length == 2 && float.TryParse(e[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float k)
+            && float.TryParse(e[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float b)) EdgeFade = new Vector4(k, b, 0f, 0f);
+    }
     // the instancer of the world under root (null: none, or an older world's that is still being destroyed)
     public static ModelInstancing ForRoot(GameObject root) => Cur != null && root != null && Cur.transform.IsChildOf(root.transform) ? Cur : null;
     // the shader EnvSurface keeps in step with the graphics level (null when this world has no instances)
@@ -103,6 +115,7 @@ public class ModelInstancing : MonoBehaviour
         mat = new Material(Sh) { name = "ModelFoliageInst", enableInstancing = true };
         mat.CopyPropertiesFromMaterial(foliage); // atlas, cut-off, wind, sun direction, back-light: as the merged trees
         mat.enableInstancing = true;
+        mat.SetVector(EdgeId, EdgeFade);
         // meshes: per tree species LOD 0 and LOD 1, one mesh with every species' impostor, per shrub model one
         var meshes = new List<Mesh>(); var mTris = new List<int>();
         int ns = trees.Length; var treeMesh = new int[ns * 2];
@@ -171,16 +184,18 @@ public class ModelInstancing : MonoBehaviour
         }
     }
 
-    // a shared mesh: model space; uv1 = (vertex index in its species block, sway weight for a sway of 1, species or -1)
+    // a shared mesh: model space; uv1 = (vertex index in its species block, sway weight for a sway of 1, species or -1);
+    // normal = the leaf clump's plane (ModelLib.LeafFaces; zero on wood) for the shader's edge-on fade (the lighting
+    // is baked: the shader reads no other normal)
     static Mesh MakeMesh(string name, ModelLib.Model[] ms, int lod, int speciesTag)
     {
-        var v = new List<Vector3>(); var uv = new List<Vector2>(); var uv1 = new List<Vector4>(); var tri = new List<int>();
+        var v = new List<Vector3>(); var uv = new List<Vector2>(); var uv1 = new List<Vector4>(); var nf = new List<Vector3>(); var tri = new List<int>();
         for (int s = 0; s < ms.Length; s++)
         {
             var m = ms[s]; var l = m.lods[lod]; int o = v.Count; float invH = 1f / Mathf.Max(0.01f, m.height);
             for (int i = 0; i < l.v.Length; i++)
             {
-                v.Add(l.v[i]); uv.Add(l.uv[i]);
+                v.Add(l.v[i]); uv.Add(l.uv[i]); nf.Add(l.face != null ? l.face[i] : Vector3.zero);
                 float hh = Mathf.Clamp01(l.v[i].y * invH);
                 uv1.Add(new Vector4(i, hh * hh, speciesTag < 0 ? -1f : s, 0f));
             }
@@ -188,7 +203,7 @@ public class ModelInstancing : MonoBehaviour
         }
         var mesh = new Mesh { name = "ModelInst_" + name };
         mesh.indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
-        mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetUVs(1, uv1); mesh.SetTriangles(tri, 0, true);
+        mesh.SetVertices(v); mesh.SetNormals(nf); mesh.SetUVs(0, uv); mesh.SetUVs(1, uv1); mesh.SetTriangles(tri, 0, true);
         mesh.bounds = new Bounds(mesh.bounds.center, mesh.bounds.size + Vector3.one * 2f); // (the sway; not used for culling)
         return mesh;
     }

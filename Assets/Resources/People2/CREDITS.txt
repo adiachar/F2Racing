@@ -4,7 +4,7 @@ People2 (realistic people) - Assets/Resources/People2/*.bytes + *_atlas.png, bui
    this project from the MakeHuman / MPFB2 base mesh, targets and Mixamo-named rig (CC0 1.0 assets,
    https://github.com/makehumancommunity/mpfb2). CC0. Changes: bound to the game's skeleton, team-tintable, atlas, LODs.
 
-2. Engineers, marshals (people3.bytes), officials, photographer, TV presenter, fans (people3p.bytes): Microsoft Rocketbox
+2. Engineers, marshals (people3.bytes): Microsoft Rocketbox
    avatars (https://github.com/microsoft/Microsoft-Rocketbox), converted and edited for this project (Art/People3/README.md:
    bones renamed, atlased, marshals recoloured, engineers' shirts made team-tintable with a headset, camera / microphone
    props; here: bound to the game's skeleton, decimated LODs, atlas, the crew helmet on the engineers). Licence:
@@ -40,6 +40,8 @@ People2 (realistic people) - Assets/Resources/People2/*.bytes + *_atlas.png, bui
    This work is based on "Free Avatar for iClone," (https://sketchfab.com/3d-models/free-avatar-for-iclone-4908979179aa43d5835a0509f1519e3b)
    by Asfandyar Hesami (https://sketchfab.com/allkhanan1) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
    Changes: fitted to other heads, decimated, team-tintable.
+
+3. Walk animation (anim.bytes, "DWalk"; Tools/Anim/walk_proc.py): designed for this project from normal human gait (own work, no capture data).
 
 Private, NOT in this repository: Assets/Resources/People2/mixamo/mixamo.bytes (crew bodies and motion-capture clips
 derived from Adobe Mixamo characters / animations; Mixamo's licence allows use in the game but not redistribution of the
