@@ -67,6 +67,9 @@
 //            chase | far | cockpit | halo. Use cars=0 (the rivals are not moved).
 //   treecards 0 = the procedural (painted) tree cards instead of the rendered ones (Resources/Textures/treecards.bytes) for A/B
 //   trim     0 = tree cards drawn as their full rectangles instead of the trimmed outlines (EnvTex.Outline) for A/B
+//   lab      PerfLab switches tapped once the circuit is up, comma list (A/B with a GPU timer; use stats=1, which holds
+//            them every frame): 0 trees, 1 fences, 2 grade, 4 particles, 5 rivals, 7 shadows, 8 world, 9 sky, 10 MSAA 4->2
+//   foliagelod  150 = the tree cards' cheap pixel (Low's: one read, a plain cut, no sway) on any level, for A/B
 //   settle   seconds to wait after each placement (real time)             default 1.0 (first shot + warm)
 //   warm     extra seconds before the first shot (shaders, textures)      default 3
 //   ack      1 = after SHOT_READY wait until the page sets window.__shotAck = i (the harness does this after its
@@ -373,6 +376,9 @@ public class DebugShots : MonoBehaviour
             yield return null;
         }
         Debug.Log("[Shots] session: " + gm.ShotsTrackInfo + ", screen " + Screen.width + "x" + Screen.height);
+        string lab = Get(q, "lab", ""); // PerfLab switches (A/B), see the header
+        if (lab.Length > 0) foreach (var part in lab.Split(',')) if (int.TryParse(part, out int li) && li >= 0 && li <= 12) PerfLab.Toggle(li);
+        int flod = GetInt(q, "foliagelod", 0); if (flod > 0 && WorldBuilder.FoliageShader != null) WorldBuilder.FoliageShader.maximumLOD = flod;
         float settle = Mathf.Max(0f, GetF(q, "settle", 1f)), warm = Mathf.Max(0f, GetF(q, "warm", 3f)), hold = Mathf.Max(0f, GetF(q, "hold", 1.5f));
         float ackTimeout = Mathf.Max(1f, GetF(q, "acktimeout", 300f)), kmh = Mathf.Max(0f, GetF(q, "kmh", 0f));
         gm.haloBackPct = Mathf.Clamp(GetF(q, "haloback", gm.haloBackPct), 0f, 100f); // halo cam "helmet in view" (0-100)
