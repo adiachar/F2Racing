@@ -28,6 +28,7 @@
 //   micro    0 = the car close-up detail off (CarMicro.cs: tyre tread grain, paint peel)   default 1
 //   ultralook 1 = the Ultra-only look extras on (UltraLook.cs: live mirrors, bloom, live car reflections)   default 0
 //   himirror 0 = High's live mirrors off (CarMirrors.cs: the fixed dark glass, as Medium)   default 1
+//   hilive   0 = High's slow live reflection cube off (CarEnv.cs: the baked cubes, as Medium)   default 1
 //   flap     0..1: every car's rear-wing flap this far open (CarModelFlap.cs)   default: from the physics (closed in shots)
 //   drs      0 | 1 | 2: the player's DRS off / armed / open (Rookie, Challenger: the HUD's DRS box; RaceHud.DrsTick)   default as it is
 //   ghost    m: the practice ghost car (GameManagerPractice.cs) this far ahead of the player on the racing line
@@ -356,6 +357,7 @@ public class DebugShots : MonoBehaviour
         if (Get(q, "fullcar", "0") == "1") GameManager.ShotFullCarHigh = true; // fullcar=1: High draws the full player car in the chase / far / TV views too, as before (A/B)
         if (Get(q, "ckeep", "1") == "0") CarModel.CockpitKeepOff = true; // ckeep=0: the cockpit view draws the whole plane-trimmed body, as before car_cockpit_keep (A/B)
         if (Get(q, "himirror", "1") == "0") CarMirrors.HighOff = true; // himirror=0: High keeps the fixed dark mirror glass, as before the live mirrors came to High (A/B)
+        if (Get(q, "hilive", "1") == "0") CarEnv.HighLiveOff = true; // hilive=0: High keeps the baked reflection cubes, as before the slow live cube came to High (A/B)
         ShotsCanvas(Mathf.Clamp(GetInt(q, "w", 1280), 64, 8192), Mathf.Clamp(GetInt(q, "h", 720), 64, 8192));
     }
     internal void Fail(string msg) { error = msg; Debug.LogWarning("[Shots] " + msg); }
