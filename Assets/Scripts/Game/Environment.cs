@@ -679,29 +679,80 @@ public static class Environment
         return m;
     }
 
-    // one card: foot-left, foot-right, top-right, top-left (LightBake and RoadShadow read the cards in this order),
-    // normals bent out to the card's sides and up (the bake then lights the sun side of the crown and shades the far
-    // side and the foot), uv2 = (sway weight, phase) for Foliage.shader
+    // One card: its corners foot-left, foot-right, top-right, top-left carry normals bent out to the card's sides and up
+    // (the bake then lights the sun side of the crown and shades the far side and the foot), uv2 = (sway weight, phase)
+    // for Foliage.shader. Drawn as its trimmed outline (EnvTex.Outline: the hexagon round everything the alpha test keeps; a fan of
+    // EnvTex.OutlineVerts vertices, CardVerts per card in the "Trees" meshes) on the plane of the full card: foot corners
+    // foot -/+ half, height h, the cell's rows vFrom .. 1. Texture, sway weight and tint at each outline point are those
+    // of the full quad there, so the picture is the same; only the empty texels round the tree are no longer drawn.
+    // The normals are the quad's corner normals blended bilinearly and NOT normalised (LightBake.BakeCards recovers
+    // the four corners from them and bakes the light as on the quad).
+    public const int CardVerts = EnvTex.OutlineVerts;
     static void Card4(List<Vector3> v, List<Vector3> n, List<Vector2> uv, List<Vector2> uv2, List<Color> col, List<int> tri,
-                      Vector3 foot, Vector3 half, float h, Vector4 r, float vFrom, bool flip, Vector3 outward, float sway, float phase, Color footC, Color topC)
+                      Vector3 foot, Vector3 half, float h, EnvTex.Card card, float vFrom, bool flip, Vector3 outward, float sway, float phase, Color footC, Color topC)
     {
-        int k = v.Count;
-        Vector3 b0 = foot - half, b1 = foot + half;
-        v.Add(b0); v.Add(b1); v.Add(b1 + Vector3.up * h); v.Add(b0 + Vector3.up * h);
-        float u0 = flip ? r.z : r.x, u1 = flip ? r.x : r.z, v0 = Mathf.Lerp(r.y, r.w, vFrom);
-        uv.Add(new Vector2(u0, v0)); uv.Add(new Vector2(u1, v0)); uv.Add(new Vector2(u1, r.w)); uv.Add(new Vector2(u0, r.w));
+        int k = v.Count; var r = EnvTex.CardRect(card); bool crown = vFrom > 0f;
+        Vector3 b0 = foot - half, across = half * 2f, up = Vector3.up * h;
         var side = half.normalized;
-        n.Add((-side * 0.7f + outward * 0.5f + Vector3.up * 0.12f).normalized); n.Add((side * 0.7f + outward * 0.5f + Vector3.up * 0.12f).normalized);
-        n.Add((side * 0.6f + outward * 0.35f + Vector3.up * 0.75f).normalized); n.Add((-side * 0.6f + outward * 0.35f + Vector3.up * 0.75f).normalized);
-        uv2.Add(new Vector2(0, phase)); uv2.Add(new Vector2(0, phase)); uv2.Add(new Vector2(sway, phase)); uv2.Add(new Vector2(sway, phase));
-        col.Add(footC); col.Add(footC); col.Add(topC); col.Add(topC);
-        tri.Add(k); tri.Add(k + 2); tri.Add(k + 1); tri.Add(k); tri.Add(k + 3); tri.Add(k + 2);
+        Vector3 n0 = (-side * 0.7f + outward * 0.5f + Vector3.up * 0.12f).normalized, n1 = (side * 0.7f + outward * 0.5f + Vector3.up * 0.12f).normalized;
+        Vector3 n2 = (side * 0.6f + outward * 0.35f + Vector3.up * 0.75f).normalized, n3 = (-side * 0.6f + outward * 0.35f + Vector3.up * 0.75f).normalized;
+        for (int j = 0; j < CardVerts; j++)
+        {
+            var o = EnvTex.Outline(card, crown, j); float oy = Mathf.Max(o.y, vFrom);
+            float a = flip ? 1f - o.x : o.x, t = Mathf.Clamp01((oy - vFrom) / (1f - vFrom)); // across from b0, up from the foot
+            v.Add(b0 + across * a + up * t);
+            uv.Add(new Vector2(r.x + (r.z - r.x) * o.x, r.y + (r.w - r.y) * oy));
+            n.Add((n0 * (1f - a) + n1 * a) * (1f - t) + (n3 * (1f - a) + n2 * a) * t);
+            uv2.Add(new Vector2(sway * t, phase));
+            col.Add(Color.Lerp(footC, topC, t));
+        }
+        for (int j = 1; j + 1 < CardVerts; j++) { tri.Add(k); tri.Add(k + j + 1); tri.Add(k + j); }
+    }
+    // For the readers of the "Trees" meshes (LightBake, RoadShadow): the full card behind the outline at vertices
+    // k .. k + CardVerts - 1. c[0..3] = its corners foot-left, foot-right, top-right, top-left (left / right as the atlas
+    // cell runs: either side of the tree), a[i] / t[i] = where vertex k + i is on it (0..1 across from c[0], 0..1 up),
+    // card = the atlas card. From each vertex's place in its atlas cell and its position, by least squares (Drape lifted
+    // every vertex by the ground under it). Load time only. false: not one card (no texture coordinates, a flat card).
+    public static bool CardFrame(Vector3[] v, Vector2[] uv, int k, Vector3[] c, float[] a, float[] t, out EnvTex.Card card)
+    {
+        card = EnvTex.Card.Broadleaf;
+        if (uv == null || k + CardVerts > uv.Length || k + CardVerts > v.Length) return false;
+        Vector2 mid = Vector2.zero; for (int i = 0; i < CardVerts; i++) mid += uv[k + i];
+        card = EnvTex.CardAt(mid / CardVerts); var r = EnvTex.CardRect(card);
+        float tmin = 1f;
+        for (int i = 0; i < CardVerts; i++)
+        {
+            a[i] = (uv[k + i].x - r.x) / (r.z - r.x); t[i] = (uv[k + i].y - r.y) / (r.w - r.y); tmin = Mathf.Min(tmin, t[i]);
+        }
+        // the card's foot is the cell's foot, or CrownFrom up for the crown alone (scrub: its outline starts there)
+        float t0 = tmin > EnvTex.CrownFrom - 0.01f ? EnvTex.CrownFrom : 0f;
+        for (int i = 0; i < CardVerts; i++) t[i] = (t[i] - t0) / (1f - t0);
+        // p = o + a ex + t ey (least squares: 3 x 3 normal equations, one solve for x, y, z)
+        double s1 = CardVerts, sa = 0, st = 0, saa = 0, sat = 0, stt = 0; Vector3 sp = Vector3.zero, spa = Vector3.zero, spt = Vector3.zero;
+        for (int i = 0; i < CardVerts; i++)
+        {
+            double ai = a[i], ti = t[i]; var p = v[k + i] - v[k]; // (relative to the first: float precision far out)
+            sa += ai; st += ti; saa += ai * ai; sat += ai * ti; stt += ti * ti; sp += p; spa += p * (float)ai; spt += p * (float)ti;
+        }
+        double det = s1 * (saa * stt - sat * sat) - sa * (sa * stt - sat * st) + st * (sa * sat - saa * st);
+        if (System.Math.Abs(det) < 1e-9) return false;
+        // inverse of the symmetric [[s1 sa st] [sa saa sat] [st sat stt]]
+        double i00 = (saa * stt - sat * sat) / det, i01 = (st * sat - sa * stt) / det, i02 = (sa * sat - st * saa) / det;
+        double i11 = (s1 * stt - st * st) / det, i12 = (st * sa - s1 * sat) / det, i22 = (s1 * saa - sa * sa) / det;
+        Vector3 o = sp * (float)i00 + spa * (float)i01 + spt * (float)i02, ex = sp * (float)i01 + spa * (float)i11 + spt * (float)i12, ey = sp * (float)i02 + spa * (float)i12 + spt * (float)i22;
+        o += v[k]; c[0] = o; c[1] = o + ex; c[2] = o + ex + ey; c[3] = o + ey;
+        return true;
     }
     // per-tree colour relative to the colour painted in the card: the species' leaf colour, then a shade and one of
     // a few hue families (as in a real park: olive, yellow-green, dark green next to each other)
+    // FixedTintRef (RealWorld.Build, circuits with mapped woods): against a fixed reference instead of the card's painted
+    // mean (CardLeaf), the look every review of those trees was made with: their cards used to be made before the atlas
+    // existed, so on a session's first load CardLeaf was still empty and this fallback was used (later loads came out
+    // ~0.7 stop brighter). The atlas is now made first (the trimmed outlines need it); the colours stay as reviewed.
+    public static bool FixedTintRef;
     static Color LeafTint(Color leafLin, EnvTex.Card card, System.Random rnd, float shade)
     {
-        var painted = EnvTex.CardLeaf[(int)card]; if (painted.g <= 0f) painted = new Color(0.1f, 0.2f, 0.1f);
+        var painted = FixedTintRef ? default : EnvTex.CardLeaf[(int)card]; if (painted.g <= 0f) painted = new Color(0.1f, 0.2f, 0.1f);
         float sh = (0.86f + (float)rnd.NextDouble() * 0.28f) * shade, h = (float)rnd.NextDouble(), kr = 1, kg = 1, kb = 1;
         if (h < 0.2f) { kr = 1.14f; kg = 0.97f; kb = 0.78f; }               // olive
         else if (h < 0.38f) { kr = 1.2f; kg = 1.1f; kb = 0.72f; }           // yellow-green
@@ -723,7 +774,7 @@ public static class Environment
             case TreeKind.Spruce: w = 7.2f * sz; h = 15f * sz; sway = 0.45f; a = b = EnvTex.Card.Spruce; break;
             case TreeKind.Pine: w = 9.5f * sz; h = 9.6f * sz; sway = 0.6f; a = b = EnvTex.Card.Pine; break;
             case TreeKind.Palm: w = 8.4f * sz; h = 9.4f * sz; sway = 1.2f; a = b = EnvTex.Card.Palm; break;
-            case TreeKind.Scrub: w = 3.8f * sz; h = 2.2f * sz; vFrom = 0.26f; sway = 0.25f; foot += Vector3.down * 0.2f; a = b = EnvTex.Card.Oak; break;
+            case TreeKind.Scrub: w = 3.8f * sz; h = 2.2f * sz; vFrom = EnvTex.CrownFrom; sway = 0.25f; foot += Vector3.down * 0.2f; a = b = EnvTex.Card.Oak; break;
             default:
             {
                 float r = (float)rnd.NextDouble();
@@ -744,7 +795,7 @@ public static class Environment
             var card = (c & 1) == 1 ? b : a;
             float ww = w * (c == 0 ? 1f : 0.88f + 0.24f * (float)rnd.NextDouble()) * (card == a ? 1f : 0.95f), hh = h * (c == 0 ? 1f : 0.94f + 0.1f * (float)rnd.NextDouble());
             var half = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang)) * (ww * 0.5f);
-            Card4(v, n, uv, uv2, col, tri, foot, half, hh, EnvTex.CardRect(EnvTex.Variant(card, hv + (uint)c)), vFrom, c > 0 && rnd.NextDouble() < 0.5, Vector3.zero, sway, phase, low, top);
+            Card4(v, n, uv, uv2, col, tri, foot, half, hh, EnvTex.Variant(card, hv + (uint)c), vFrom, c > 0 && rnd.NextDouble() < 0.5, Vector3.zero, sway, phase, low, top);
         }
     }
     // One card of a forest edge band (EnvTex.Card.Grove / Grove2): a strip of mixed crowns over a dense understorey,
@@ -756,7 +807,7 @@ public static class Environment
     {
         var card = rnd.NextDouble() < 0.5 ? EnvTex.Card.Grove : EnvTex.Card.Grove2;
         Color top = LeafTint(leafLin, card, rnd, 0.92f), low = top * 0.6f; low.a = 1f;
-        Card4(v, n, uv, uv2, col, tri, foot, along * (w * 0.5f), h, EnvTex.CardRect(card), 0f, rnd.NextDouble() < 0.5, outward, 0.22f, (float)rnd.NextDouble() * 6.28f, low, top);
+        Card4(v, n, uv, uv2, col, tri, foot, along * (w * 0.5f), h, card, 0f, rnd.NextDouble() < 0.5, outward, 0.22f, (float)rnd.NextDouble() * 6.28f, low, top);
     }
 
     // ================================================================ trees: one mesh of alpha-tested cards
