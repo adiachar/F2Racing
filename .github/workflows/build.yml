@@ -29,6 +29,7 @@ jobs:
       - run: cd Tools/PhysicsCheck && dotnet run -c Release -- tcoff
       - run: cd Tools/PhysicsCheck && dotnet run -c Release -- steergrip
       - run: cd Tools/PhysicsCheck && dotnet run -c Release -- contact
+      - run: cd Tools/PhysicsCheck && dotnet run -c Release -- turnin
       - run: sh Tools/Guards/low_no_particles.sh
 
   build:
