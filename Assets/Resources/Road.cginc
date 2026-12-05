@@ -402,7 +402,8 @@ fixed4 frag (v2f i) : SV_Target
         paint = max(paint, max(bar, arms));
         // launch marks on this side of the grid: from the nearest same-side slot whose rear wheels (4.6 m behind its
         // bar) are at or behind this point (and, HQ, the one before it, 16 m further back), each a pair of 0.42 m wide
-        // wheel tracks 1.6 m apart round its slot's line, drifting a little per start
+        // wheel tracks 1.6 m apart round its slot's line, drifting a little per start: black where the wheels spun in
+        // the first metres, then a long, fading tail
         float S = lat > 0.0 ? 1.0 : -1.0, par = lat > 0.0 ? 0.0 : 1.0; // left: even slots, right: odd
         float u = (_Grid.x - 4.6 - along) / _Grid.y;
         float k1 = max(2.0 * ceil((u - par) * 0.5) + par, par);
@@ -410,12 +411,12 @@ fixed4 frag (v2f i) : SV_Target
         float g1 = Hash1(k1 * 3.1 + 0.7), g2 = frac(g1 * 31.7 + 0.29);
         float ls = lat - S * _Grid.w;
         float x1 = abs(ls - (g1 - 0.5) * 0.3 - (g2 - 0.5) * 0.02 * d1);
-        float f1 = saturate(d1 * 2.0) * (0.35 + 0.65 * saturate(1.0 - d1 / 7.0)) * saturate(1.0 - d1 / 30.0) * (k1 < _Grid.z ? 1.0 : 0.0);
+        float f1 = saturate(d1 * 3.0) * (0.25 + 0.75 * exp2(-d1 * 0.6)) * saturate(1.0 - d1 / 28.0) * (k1 < _Grid.z ? 1.0 : 0.0);
         half launch = Band(x1, 0.59, 1.01, wl + 0.08) * (half)f1;
 #ifdef ROAD_HQ
         float d2 = d1 + 2.0 * _Grid.y;
         float x2 = abs(ls - (g2 - 0.5) * 0.3 - (g1 - 0.5) * 0.02 * d2);
-        float f2 = (0.35 + 0.65 * saturate(1.0 - d2 / 7.0)) * saturate(1.0 - d2 / 30.0) * (k1 + 2.0 < _Grid.z ? 1.0 : 0.0);
+        float f2 = 0.25 * saturate(1.0 - d2 / 28.0) * (k1 + 2.0 < _Grid.z ? 1.0 : 0.0); // (16 m on: the tail only)
         launch += Band(x2, 0.59, 1.01, wl + 0.08) * (half)f2;
         // oil drops and rubber dust under the standing car (its middle ~2.8 m behind the bar)
         float2 st = float2((a + 2.8) / 1.7, l / 0.6);
@@ -429,9 +430,9 @@ fixed4 frag (v2f i) : SV_Target
     // paint on asphalt: a hint of the grain, and tyres wear it where the line crosses it
     half3 paintCol = _Paint.rgb * (0.95 + 0.2 * grain) * (1.0 - 0.3 * rub);
 #ifdef ROAD_HQ
-    // worn paint, near: pits in the old paint show the asphalt through (the grain's low spots), far more where tyres
-    // run over a line (its rubber)
-    paint *= 1.0 - 0.75 * saturate(-grain * 7.0 - 0.1) * (0.3 + 0.7 * saturate(rub * 2.5));
+    // worn paint, near: where tyres run over a line (its rubber) the paint is worn thin and the asphalt shows through
+    // in the stones' low spots; elsewhere only a faint texture. Soft (the grain's own fade), no speckle
+    paint *= 1.0 - 0.55 * saturate(-grain * 4.0) * (0.12 + 0.88 * saturate(rub * 2.5));
 #endif
     col = lerp(col, paintCol, paint);
     col *= 1.0 - gridM;
@@ -460,7 +461,7 @@ fixed4 frag (v2f i) : SV_Target
         half red = (half)saturate((tri - 0.5) / (wa * (2.0 / per)) + 0.5);
         float jb = abs(tri - 0.5) * per * 0.5;                        // metres to the nearest colour change
         // each block was painted on its own day: a paint age per block (most fairly fresh, now and then an old one; a
-        // stepped kerb's two tiers and the two sides apart). Old red fades towards a dull brick pink, old white greys
+        // stepped kerb's two tiers and the two sides apart). Old red dulls towards a dirty brick red, old white greys
         // and yellows, an old sausage goes ochre; and every block is +-5 % lighter or darker. Faded to the mean once a
         // pixel spans half a block (far off, no flicker from block to block)
         float blk = floor(along * 2.0 / per + 0.5);                   // this colour block (they change at tri = 0.5)
@@ -469,7 +470,7 @@ fixed4 frag (v2f i) : SV_Target
         half age = lerp(0.33, (half)(bh * bh), bF);
         half bt = 1.0 + (half)(0.1 * (frac(bh * 23.1 + 0.37) - 0.5)) * bF;
         // (kerb white 0.62 x the line paint: in the sun the blocks clipped to 251; the red is held down in _KerbRed)
-        half3 kRed = lerp(_KerbRed.rgb, half3(0.47, 0.13, 0.11), age * 0.85);
+        half3 kRed = lerp(_KerbRed.rgb, half3(0.40, 0.095, 0.08), age * 0.75);
         half3 kWhite = _Paint.rgb * 0.62 * lerp(half3(1.0, 1.0, 1.0), half3(0.86, 0.84, 0.77), age);
         half3 kc = lerp(kWhite, kRed, red);
         kc = lerp(kc, lerp(_KerbYellow.rgb, half3(0.66, 0.52, 0.14), age * 0.7), (half)isSaus) * bt;
@@ -527,8 +528,8 @@ fixed4 frag (v2f i) : SV_Target
         // the kerb's wear), ~0.35 m wide, soft-edged, a hint of tread streaks in them; they run nearly along the track,
         // so they stay still under the car
         float km = abs(lat) - _HalfWidth;                             // metres from the track edge
-        half trk = Band(abs(km - (float)i.tp.x), -1.0, 0.17, wl + 0.05) * i.tp.y + Band(abs(km - (float)i.tp.z), -1.0, 0.19, wl + 0.05) * i.tp.w;
-        kc *= 1.0 - 0.45 * saturate(trk) * (0.8 + 0.4 * wsk);
+        half trk = Band(abs(km - (float)i.tp.x), -1.0, 0.16, wl + 0.03) * i.tp.y + Band(abs(km - (float)i.tp.z), -1.0, 0.18, wl + 0.03) * i.tp.w;
+        kc *= 1.0 - 0.6 * saturate(trk * 1.3) * (0.8 + 0.4 * wsk);
         // paint chipped off at the block edges (grey base showing), a ragged edge in ~6 cm cells across; near only
         float cell = floor(ac * 23.0);
         float chipW = 0.012 + 0.08 * Hash1(cell * 7.31 + blk * 13.17) * Hash1(cell * 3.1 + blk * 5.7 + 2.0);
