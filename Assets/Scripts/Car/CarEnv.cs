@@ -17,6 +17,9 @@
 // whole cube every 12 frames), from 1.3 m over the car, 250 m far, rival cars IN it (the player's own car hidden for
 // that draw), so the cars ahead and beside slide over the bodywork and the reflections match the exact place on the
 // lap. The baked cubes stay ready underneath (back in use the moment Ultra is off).
+// High (graphics levels plan step 4, Dec 2026): the same live cube, refreshed slowly: 48 px faces (the baked cubes'
+// size), one face every fourth frame (the whole cube every 24 frames: 0.4 s at 60 fps), 180 m far. DebugShots hilive=0
+// keeps High on the baked cubes (A/B).
 using FormulaSim;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -40,9 +43,10 @@ public class CarEnv : MonoBehaviour
     RenderTexture tmp; Camera cam; bool copy;
     bool[] svOff; Renderer[] skyR; bool[] skyOff;
     int curA = -2, curB = -2; float curMix = -1f; bool high; int gfxAt = -1000;
-    // Ultra live cube
-    const int LiveSize = 64; const float LiveFar = 250f, LiveUp = 1.3f;
-    RenderTexture live; Camera liveCam; int liveFace, liveDone, liveTick; bool liveOn; Transform liveFor; Renderer[] liveHide; bool[] liveHideWas;
+    // live cube: Ultra every second frame at 64 px; High every fourth frame at 48 px (HighLiveOff: DebugShots hilive=0)
+    const int LiveSize = 64, HighLiveSize = 48, LiveEvery = 2, HighLiveEvery = 4; const float LiveFar = 250f, HighLiveFar = 180f, LiveUp = 1.3f;
+    public static bool HighLiveOff;
+    RenderTexture live; Camera liveCam; int liveFace, liveDone, liveTick; bool liveOn, liveUltra; Transform liveFor; Renderer[] liveHide; bool[] liveHideWas;
 
     public static void Attach(Transform root, Track t)
     {
@@ -94,18 +98,26 @@ public class CarEnv : MonoBehaviour
         if (pos == null) return;
         if (first) { first = false; Sky.lastRebakeWet = Shader.GetGlobalFloat("_Wet"); Queue(); Bake(pos.Length); Debug.Log("CarEnv: " + pos.Length + " reflection cubes " + Size + " px, " + (Bytes / 1024) + " KB, bake " + BakeMs.ToString("0") + " ms" + (copy ? "" : " (no CopyTexture: direct)")); }
         else if (pending > 0) Bake(1);
-        if (UltraLook.Live && pending == 0) { LiveStep(); if (liveDone >= 6) { PickLive(); return; } }
+        if (Time.frameCount - gfxAt > 60) { gfxAt = Time.frameCount; high = WorldBuilder.LiveGfx >= 3; }
+        bool ultra = UltraLook.Live;
+        if ((ultra || (high && !HighLiveOff)) && pending == 0)
+        {
+            if (live != null && liveUltra != ultra) LiveOff(); // High <-> Ultra: the cube is made again at the other size
+            LiveStep(ultra); if (liveDone >= 6) { PickLive(); return; }
+        }
         else if (liveOn || live != null) LiveOff();
         Pick();
     }
 
-    // ---- Ultra live cube ------------------------------------------------------------------------------------------
-    void LiveStep()
+    // ---- live cube (Ultra; High refreshed slowly) -----------------------------------------------------------------
+    void LiveStep(bool ultra)
     {
-        if ((++liveTick & 1) != 0) return; // a face every second frame
+        if (++liveTick < (ultra ? LiveEvery : HighLiveEvery)) return; // a face every second (Ultra) / fourth (High) frame
+        liveTick = 0;
         if (live == null)
         {
-            live = new RenderTexture(LiveSize, LiveSize, 16, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB)
+            int size = ultra ? LiveSize : HighLiveSize; liveUltra = ultra;
+            live = new RenderTexture(size, size, 16, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB)
             { dimension = TextureDimension.Cube, useMipMap = true, autoGenerateMips = false, name = "CarEnvLive", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp };
             if (!live.Create()) { Destroy(live); live = null; return; }
             liveDone = 0; liveFace = 0;
@@ -116,7 +128,7 @@ public class CarEnv : MonoBehaviour
             liveCam = cg.AddComponent<Camera>(); liveCam.enabled = false;
             liveCam.clearFlags = CameraClearFlags.Skybox; liveCam.renderingPath = RenderingPath.Forward;
             liveCam.cullingMask = ~((1 << 5) | (1 << MenuStudio.Layer)); // cars and people in; UI and the menu set out
-            liveCam.nearClipPlane = 0.3f; liveCam.farClipPlane = LiveFar;
+            liveCam.nearClipPlane = 0.3f;
             liveCam.allowHDR = false; liveCam.allowMSAA = false; liveCam.useOcclusionCulling = false;
         }
         // the player's own car is hidden while its cube is drawn (renderers listed once per car)
@@ -128,7 +140,8 @@ public class CarEnv : MonoBehaviour
         if (skyR != null) for (int i = 0; i < skyR.Length; i++) { var r = skyR[i]; if (r != null) { skyOff[i] = r.forceRenderingOff; if (dome == null || r.transform != dome) r.forceRenderingOff = true; } }
         Vector3 dPos = dome != null ? dome.position : Vector3.zero, dScale = dome != null ? dome.localScale : Vector3.one;
         Vector3 p = Where() + Vector3.up * LiveUp;
-        if (dome != null) { dome.position = p; dome.localScale = Vector3.one * (LiveFar * Sky.CloudFill); }
+        float far = ultra ? LiveFar : HighLiveFar; liveCam.farClipPlane = far;
+        if (dome != null) { dome.position = p; dome.localScale = Vector3.one * (far * Sky.CloudFill); }
         float lodBias = QualitySettings.lodBias; var shadows = QualitySettings.shadows;
         QualitySettings.lodBias = lodBias * BakeLodBias; QualitySettings.shadows = ShadowQuality.Disable;
         Shader.SetGlobalFloat("_GradeExposure", 1f); Shader.SetGlobalFloat("_GradeSat", 1f); Shader.SetGlobalFloat("_GradeContrast", 1f);
@@ -159,7 +172,6 @@ public class CarEnv : MonoBehaviour
 
     void Pick()
     {
-        if (Time.frameCount - gfxAt > 60) { gfxAt = Time.frameCount; high = WorldBuilder.LiveGfx >= 3; }
         Vector3 p = Where();
         int a = -1, b = -1; float da = float.MaxValue, db = float.MaxValue;
         for (int i = 0; i < pos.Length; i++)
