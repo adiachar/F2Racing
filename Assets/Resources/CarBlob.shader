@@ -107,14 +107,18 @@ Shader "F2/CarBlob"
         float c = 0.0;
         float rs = i.sk.w > 0.5 ? RoadSun(i.trk) : 1.0;
         float s = i.sk.x * rs, on = i.sk.y * rs;   // a shaded patch of road: no sun to take away, the sky shade only
-        // In shade (trees, stands, overcast, night) the sky shade is the only shadow the car casts, and the bake's thin
-        // tail (0.2 just behind the diffuser, 0.08 half a metre on) hardly showed: the car looked parked on the road with
-        // no shadow at all (Adi: "add light shadow even if it is in the shadow"). There it is drawn fuller and wider,
-        // 1 - (1 - a)^3: a light, soft shadow ~0.5 m round the floor, the tyres and the diffuser; under the floor it stays
-        // black. Faded back to the plain bake as the spot comes into the sun, where the sun shadow carries the shape (a
-        // strong sky shade there reads as a dirty halo). ALU only. _F2SkyShadeOld = 1: the plain bake (shots, skyao=0).
-        float ab = 1.0 - a;
-        a = lerp(1.0 - ab * ab * ab, a, saturate(on + _F2SkyShadeOld));
+        // In shade (trees, stands, overcast, rain, night) the sky shade is the only shadow the car casts, and the bake's
+        // thin tail (0.2 just behind the diffuser, 0.08 half a metre on) hardly showed: the car looked parked on the road
+        // with no shadow at all; a light one was not enough either (Adi: "the shadows should be darker"). In shade the
+        // light comes in low, between the trees and from the bright road round the car, so a car hides much more of it
+        // than of the open sky: drawn as a dark, soft shadow, 1 - (1 - a')^10, black under the floor and the diffuser,
+        // dark round the tyres, fading out ~0.5 m from the car. a' drops the bake's faint far tail (< 0.05: it is cut
+        // at the texture's edge, ~0.2 m from it at most 0.043, so the 10th power would draw the quad's outline).
+        // Faded back to the plain bake as the spot comes into the sun, where the sun shadow carries the shape (a strong
+        // sky shade there reads as a dirty halo). ALU only. _F2SkyShadeOld = 1: the plain bake (shots, skyao=0).
+        float ab = 1.0 - saturate((a - 0.05) * (1.0 / 0.95));
+        float ab2 = ab * ab, ab4 = ab2 * ab2;
+        a = lerp(1.0 - ab4 * ab4 * ab2, a, saturate(on + _F2SkyShadeOld));
         if (s > 0.001)
         {
             float2 b = tex2Dlod(_SoftTex, float4(i.uv.zw, 0.0, _SoftP.w)).rg;   // look round: is anything casting here?
@@ -130,11 +134,13 @@ Shader "F2/CarBlob"
                           + tex2Dlod(_SoftTex, float4(i.uv.zw + d2, 0.0, lod)).r + tex2Dlod(_SoftTex, float4(i.uv.zw - d2, 0.0, lod)).r);
             }
         }
+        // light = sky x (1 - a) + sun x (1 - c): the sky's share here is kSun (1 in shade, r in full sun), the car takes
+        // the sun's share s x (1 - r) where its sun shadow lies. (The old mix weighed the sky shade inside the sun
+        // shadow by r even where the road had no sun, so in shade the sky shade faded wherever the car's faint sun
+        // shadow lay; in full sun the two are the same.)
         float3 r = i.r;
-        float3 kShadow = r / max(r + (1.0 - s) * (1.0 - r), 1e-3) * i.sk.z;
-        float3 kSun = lerp(float3(1.0, 1.0, 1.0), r, on) * i.sk.z;
-        float3 shadowMul = lerp(float3(1.0, 1.0, 1.0), r, s);
-        float3 m = lerp(1.0 - kSun * a, shadowMul * (1.0 - kShadow * a), c);
+        float3 kSun = lerp(float3(1.0, 1.0, 1.0), r, on);
+        float3 m = 1.0 - kSun * (a * i.sk.z) - (c * s) * (1.0 - r);
         float4 col = float4(m, 1.0);
         UNITY_APPLY_FOG_COLOR(i.fogCoord, col, float4(1.0, 1.0, 1.0, 1.0)); // (a multiply: fog fades it to 1)
         return col;
