@@ -30,6 +30,7 @@ The car physics took weeks to calibrate against real 2026 F1 data, and the owner
   - Raised kerbs and the Suzuka bridge height fix (Nov 24).
   - The rear ABS slip limit, so the car no longer spins when braking in a straight line (Nov 25, one line in FormulaCar.cs, approved by Adi).
   - Rear side grip in a slide, `CarConfig.slideSideGrip` 0.5 (Dec 5, approved by Adi on the car physics lane's card): spinning or locked rears keep half the side grip the slip took, so TC Off slides are catchable (PhysicsCheck `catch`); AI pace and golden unchanged.
+  - Car-to-car contact, `Traffic.Collide` (Dec 5, approved by Adi on the car physics lane's card, "Yes, real contact"): each body a capsule (no more 0.6 m side overlap), one rigid-body impulse at the contact point on mass and yaw inertia (Spin 1.0) with rubbing friction (Rub 0.3); a tap on the rear in a fast corner can spin a car (PhysicsCheck `contact`, guard); solo AI pace and golden unchanged.
 - PhysicsCheck has diagnostic modes. Use them instead of guessing:
   - `spin`: power oversteer.
   - `brakes`: straight-line braking stability.

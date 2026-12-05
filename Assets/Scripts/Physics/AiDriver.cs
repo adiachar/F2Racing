@@ -487,8 +487,8 @@ namespace FormulaSim
         static double Clamp(double v, double a, double b) => v < a ? a : v > b ? b : v;
     }
 
-    // Car-to-car contact: each car is two circles (front and rear). Touching cars are pushed apart and
-    // exchange speed along the line of contact, like a firm nudge.
+    // Car-to-car contact: each car's body is a capsule. Touching cars are pushed apart and get one rigid-body impulse at
+    // the contact point (push + rubbing friction, on mass and yaw inertia). Barriers: Wall.
     public static class Traffic
     {
         // Barriers: distance from the centreline to the inner face of the wall (street circuit) or guardrail.
@@ -529,40 +529,72 @@ namespace FormulaSim
             return true;
         }
 
-        const double R = 0.95, FrontC = 1.55, RearC = -1.25;
+        // Each car's body is a capsule: a centre segment from RearC to FrontC (m ahead of the CG) swept by R. It covers
+        // the sides between the wheels too (two circles left a 0.6 m gap there that cars slid into). Adi OK'd, Dec 5.
+        const double R = 0.95, FrontC = 1.55, RearC = -1.25, Len = FrontC - RearC;
+        // Spin: share of the true yaw inertia response (1 = a rigid body: a hit off the centre turns the car as much as
+        // physics says; the old contact used ~0.12 of a cruder moment). Rub: friction between the bodies (rubbing
+        // wheels and sidepods drag each other).
+        const double Spin = 1.0, Rub = 0.3, Bounce = 0.15;
+
+        // closest points of the two capsules: la, lb = where along each car (m ahead of its CG); n = from a to b.
+        // Also PhysicsCheck's overlap measure.
+        internal static double Gap(FormulaCar a, FormulaCar b, double ca, double sa, double cb, double sb, out double la, out double lb, out double nx, out double ny)
+        {
+            double p1x = a.x + ca * RearC, p1y = a.y + sa * RearC, d1x = ca * Len, d1y = sa * Len;
+            double p2x = b.x + cb * RearC, p2y = b.y + sb * RearC, d2x = cb * Len, d2y = sb * Len;
+            double rx = p1x - p2x, ry = p1y - p2y, LL = Len * Len;
+            double f = d2x * rx + d2y * ry, c = d1x * rx + d1y * ry, bb = d1x * d2x + d1y * d2y;
+            double denom = LL * LL - bb * bb, sin2 = denom / (LL * LL);
+            double s = denom > 1e-9 ? Clamp01((bb * f - c * LL) / denom) : 0, t = (bb * s + f) / LL;
+            if (t < 0) { t = 0; s = Clamp01(-c / LL); } else if (t > 1) { t = 1; s = Clamp01((bb - c) / LL); }
+            if (sin2 < 0.01)
+            {
+                // nearly parallel (within ~6 deg): the push acts at the middle of the overlap, blended into the end point
+                double s0 = -c / LL, s1 = (bb - c) / LL, lo = Math.Max(0, Math.Min(s0, s1)), hi = Math.Min(1, Math.Max(s0, s1));
+                if (lo <= hi) { double sm = 0.5 * (lo + hi); s = sm + (s - sm) * Math.Sqrt(sin2) * 10; t = Clamp01((bb * s + f) / LL); }
+            }
+            double dx = p2x + d2x * t - p1x - d1x * s, dy = p2y + d2y * t - p1y - d1y * s, d = Math.Sqrt(dx * dx + dy * dy);
+            if (d > 1e-6) { nx = dx / d; ny = dy / d; } else { nx = -sa; ny = ca; }
+            la = RearC + s * Len; lb = RearC + t * Len;
+            return d;
+        }
+        static double Clamp01(double v) => v < 0 ? 0 : v > 1 ? 1 : v;
+
+        // Touching cars are pushed apart and get one impulse at the contact point: along the normal (a firm, slightly
+        // bouncy nudge) and along the surface (rubbing friction, at most Rub x the push). The impulse acts on each car's
+        // mass and yaw inertia, so a hit near a car's nose or tail swings it round and a hit at its middle shoves it.
         public static bool Collide(FormulaCar a, FormulaCar b)
         {
             double dx0 = b.x - a.x, dy0 = b.y - a.y;
             if (dx0 * dx0 + dy0 * dy0 > 49) return false;
-            bool hit = false;
             double ca = Math.Cos(a.heading), sa = Math.Sin(a.heading), cb = Math.Cos(b.heading), sb = Math.Sin(b.heading);
-            for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++)
-            {
-                double oa = i == 0 ? FrontC : RearC, ob = j == 0 ? FrontC : RearC;
-                double ax = a.x + ca * oa, ay = a.y + sa * oa, bx = b.x + cb * ob, by = b.y + sb * ob;
-                double dx = bx - ax, dy = by - ay, d = Math.Sqrt(dx * dx + dy * dy);
-                if (d >= 2 * R || d < 1e-6) continue;
-                hit = true;
-                double nx = dx / d, ny = dy / d, pen = 2 * R - d;
-                a.x -= nx * pen * 0.5; a.y -= ny * pen * 0.5; b.x += nx * pen * 0.5; b.y += ny * pen * 0.5;
-                // world velocities
-                double avx = a.vx * ca - a.vy * sa, avy = a.vx * sa + a.vy * ca, bvx = b.vx * cb - b.vy * sb, bvy = b.vx * sb + b.vy * cb;
-                double rel = (bvx - avx) * nx + (bvy - avy) * ny;
-                if (rel < 0)
-                {
-                    double jimp = -(1 + 0.15) * rel / 2; // equal masses
-                    // damage: each car at its contact point (car frame), from the closing speed
-                    double cxw = nx * R, cyw = ny * R;   // from a's circle centre towards b
-                    a.ApplyImpact(-rel, oa + ca * cxw + sa * cyw, -sa * cxw + ca * cyw);
-                    b.ApplyImpact(-rel, ob - (cb * cxw + sb * cyw), -(-sb * cxw + cb * cyw));
-                    avx -= jimp * nx; avy -= jimp * ny; bvx += jimp * nx; bvy += jimp * ny;
-                    a.vx = avx * ca + avy * sa; a.vy = -avx * sa + avy * ca; b.vx = bvx * cb + bvy * sb; b.vy = -bvx * sb + bvy * cb;
-                    // a nudge off-centre also turns the cars a little
-                    a.r -= jimp * (oa * (-sa * nx + ca * ny)) * a.cfg.mass / a.cfg.inertiaZ * 0.12;
-                    b.r += jimp * (ob * (-sb * nx + cb * ny)) * b.cfg.mass / b.cfg.inertiaZ * 0.12;
-                }
-            }
-            return hit;
+            double d = Gap(a, b, ca, sa, cb, sb, out double la, out double lb, out double nx, out double ny);
+            if (d >= 2 * R) return false;
+            // contact point half way between the two centre-line points; arms from each CG
+            double px = 0.5 * (a.x + ca * la + b.x + cb * lb), py = 0.5 * (a.y + sa * la + b.y + sb * lb);
+            double rAx = px - a.x, rAy = py - a.y, rBx = px - b.x, rBy = py - b.y;
+            double ma = a.cfg.mass, mb = b.cfg.mass, pen = 2 * R - d, wa = mb / (ma + mb);
+            a.x -= nx * pen * wa; a.y -= ny * pen * wa; b.x += nx * pen * (1 - wa); b.y += ny * pen * (1 - wa);
+            // world velocities of the cars and of their bodies at the contact point
+            double avx = a.vx * ca - a.vy * sa, avy = a.vx * sa + a.vy * ca, bvx = b.vx * cb - b.vy * sb, bvy = b.vx * sb + b.vy * cb;
+            double vrx = (bvx - b.r * rBy) - (avx - a.r * rAy), vry = (bvy + b.r * rBx) - (avy + a.r * rAx);
+            double vn = vrx * nx + vry * ny;
+            if (vn >= 0) return true;                                // touching but already parting
+            double ima = 1 / ma, imb = 1 / mb, iia = Spin / a.cfg.inertiaZ, iib = Spin / b.cfg.inertiaZ;
+            double rnA = rAx * ny - rAy * nx, rnB = rBx * ny - rBy * nx;
+            double Jn = -(1 + Bounce) * vn / (ima + imb + rnA * rnA * iia + rnB * rnB * iib);
+            // damage: each car where its body was touched (car frame), from the closing speed
+            a.ApplyImpact(-vn, la + R * (ca * nx + sa * ny), R * (-sa * nx + ca * ny));
+            b.ApplyImpact(-vn, lb - R * (cb * nx + sb * ny), -R * (-sb * nx + cb * ny));
+            double tx = -ny, ty = nx, vt = vrx * tx + vry * ty, rtA = rAx * ty - rAy * tx, rtB = rBx * ty - rBy * tx;
+            double Jt = -vt / (ima + imb + rtA * rtA * iia + rtB * rtB * iib), lim = Rub * Jn;
+            if (Jt > lim) Jt = lim; else if (Jt < -lim) Jt = -lim;
+            double Jx = Jn * nx + Jt * tx, Jy = Jn * ny + Jt * ty;   // on b; a gets -J
+            avx -= Jx * ima; avy -= Jy * ima; bvx += Jx * imb; bvy += Jy * imb;
+            a.r -= (rAx * Jy - rAy * Jx) * iia; b.r += (rBx * Jy - rBy * Jx) * iib;
+            a.vx = avx * ca + avy * sa; a.vy = -avx * sa + avy * ca; b.vx = bvx * cb + bvy * sb; b.vy = -bvx * sb + bvy * cb;
+            return true;
         }
     }
     // 2026 Overtake Mode detection (replaces DRS). Detection points sit Before m ahead of the start of the longest

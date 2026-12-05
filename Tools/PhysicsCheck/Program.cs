@@ -318,6 +318,176 @@ if (args.Length > 0 && args[0] == "catch")
     return;
 }
 
+// ---- car-to-car contact: dotnet run -c Release -- contact ----
+// Scenarios on flat open ground (no walls), two cars of one class at 36 % downforce, Traffic.Collide at 60 Hz as in
+// the game. The car that is hit is driven like a player: holds its line, then after 0.3 s countersteers (through
+// PlayerSteer.Grip) and lifts. Prints the hit car's peak heading change, SPUN (> 60 deg), speed changes and the
+// largest overlap of the two bodies (capsules). Guard (exit 1): bodies never overlap more than 5 cm, a straight-line
+// rear tap never spins, an off-centre squeeze or corner tap does turn the car. Before the capsule contact (Dec 5,
+// two circles a car, yaw nudge x0.12): side overlap up to 0.62 m, corner taps at ~90 % grip slid A 1-3 deg, a nose on
+// the rear wheel turned it 1 deg. Pure check, changes nothing.
+if (args.Length > 0 && args[0] == "contact")
+{
+    const double CR = 0.95;
+    double Gap(FormulaCar a, FormulaCar b) => Traffic.Gap(a, b, Math.Cos(a.heading), Math.Sin(a.heading), Math.Cos(b.heading), Math.Sin(b.heading), out _, out _, out _, out _);
+    CarConfig Cfg(int cls, TcMode tc)
+    {
+        var c = CarConfig.ForClass(cls); c.tc = tc; c.abs = true; c.clA *= 0.36; c.clAX *= 0.36; c.damage = false;
+        if (c.clutchBite > 0) { c.clutchBite = 6500; c.clutchEngage = 20; } c.ersStartRamp = 0.4; c.steerSpeed = 30; c.steerReturn = 18; c.speedSens = 0;
+        return c;
+    }
+    double Spd(FormulaCar c) => Math.Sqrt(c.vx * c.vx + c.vy * c.vy);
+    double Wrap(double a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
+    // a car running straight at kmh, settled for 2 s (gear, slip, wheel speeds)
+    FormulaCar Settled(int cls, TcMode tc, double kmh)
+    {
+        var c = new FormulaCar(Cfg(cls, tc)) { vx = Math.Max(kmh, 1) / 3.6 };
+        for (int i = 0; i < 480; i++) { double v = Spd(c); c.Step(new CarInput(0, kmh < 2 ? 0 : Math.Clamp(0.3 + (kmh / 3.6 - v) * 0.6, 0, 1), kmh < 2 ? 1 : 0), H); }
+        c.x = 0; c.y = 0; c.heading = 0; return c;
+    }
+    // one run; returns the hit car's peak heading change (deg), spun, both speed changes 0.5 s after, overlap, A's sideways move
+    (double psi, bool spun, double dvA, double dvB, double ovl, double latA) Run(FormulaCar A, FormulaCar B, double headA, double headB, double vA, double vB, bool bSqueeze)
+    {
+        double hit0 = -1, vA0 = 0, vB0 = 0, maxPsi = 0, ovl = 0, dvA = double.NaN, dvB = double.NaN, yA0 = A.y, holdA = 0; bool spun = false;
+        for (int i = 0; i < 240 * 5; i++)
+        {
+            double t = i * H;
+            if (i % 4 == 0)
+            {
+                if (Traffic.Collide(A, B) && hit0 < 0) { hit0 = t; vA0 = Spd(A); vB0 = Spd(B); }
+                double g = Gap(A, B); if (2 * CR - g > ovl) ovl = 2 * CR - g;
+            }
+            // A: holds its heading, frozen hands for 0.3 s after the first touch, then catches it and lifts
+            double psiA = Wrap(A.heading - headA), sA = Math.Clamp(psiA * 57.3 / 10 + A.r * 57.3 / 40, -1, 1), thrA = vA < 0.6 ? 0 : Math.Clamp(0.3 + (vA - Spd(A)) * 0.6, 0, 1), brkA = vA < 0.6 ? 1 : 0;
+            if (hit0 >= 0 && t - hit0 < 0.3) sA = holdA; else holdA = sA;
+            if (hit0 >= 0 && t - hit0 >= 0.3 && Math.Abs(psiA) > 5 / 57.3) thrA = Math.Min(thrA, 0.3);
+            A.Step(new CarInput(PlayerSteer.Grip(A, sA), thrA, brkA), H);
+            // B: holds its heading (a squeeze: into A until 0.6 s after the touch), lifts 0.3 s after the touch
+            double want = bSqueeze && (hit0 < 0 || t - hit0 < 0.6) ? headB : (bSqueeze ? 0 : headB);
+            double psiB = Wrap(B.heading - want), sB = Math.Clamp(psiB * 57.3 / 10 + B.r * 57.3 / 40, -1, 1);
+            double thrB = hit0 >= 0 && !bSqueeze && t - hit0 > 0.3 ? 0 : Math.Clamp(0.3 + (vB - Spd(B)) * 0.6, 0, 1);
+            B.Step(new CarInput(PlayerSteer.Grip(B, sB), thrB, 0), H);
+            if (hit0 >= 0)
+            {
+                double p = Math.Abs(Wrap(A.heading - headA)) * 57.3; if (p > maxPsi) maxPsi = p;
+                if (p > 60) spun = true;
+                if (double.IsNaN(dvA) && t - hit0 >= 0.5) { dvA = Spd(A) - vA0; dvB = Spd(B) - vB0; }
+                if (t - hit0 > 3) break;
+            }
+        }
+        return (maxPsi, spun, dvA, dvB, ovl, A.y - yA0);
+    }
+    int cls0 = 0, straightSpins = 0; double maxOvl = 0, maxSqueeze = 0, maxCorner = 0;
+    foreach (var tc in new[] { TcMode.High, TcMode.Off })
+    {
+        Console.WriteLine($"=== {CarConfig.ClassNames[cls0]}, hit car TC {tc} ===");
+        Console.WriteLine("REAR TAP (B's nose into A's tail; off = B's line left of A's): A's peak heading change / speed change of A, B 0.5 s after (m/s)");
+        foreach (double kmh in new[] { 100.0, 200.0 })
+        foreach (double dv in new[] { 2.0, 5.0, 10.0 })
+        {
+            var row = new System.Text.StringBuilder($"  {kmh,3:F0} km/h +{dv,2:F0} m/s:");
+            foreach (double off in new[] { 0.0, 0.7, 1.4 })
+            {
+                var A = Settled(cls0, tc, kmh); var B = Settled(cls0, TcMode.High, kmh + dv * 3.6);
+                B.x = -(2.2 + 2.5 + 0.3 + dv * 0.3); B.y = off;
+                var r = Run(A, B, 0, 0, kmh / 3.6, kmh / 3.6 + dv, false);
+                if (r.spun) straightSpins++; maxOvl = Math.Max(maxOvl, r.ovl);
+                row.Append($" | off {off:F1} {(r.spun ? "SPUN" : $"{r.psi,3:F0}d")} {r.dvA:+0.0;-0.0}/{r.dvB:+0.0;-0.0}");
+            }
+            Console.WriteLine(row.ToString());
+        }
+        Console.WriteLine("SIDE (B alongside on the left, steering into A; at = B's CG relative to A's, m): A's peak heading / pushed sideways (m) / speed change A, B / max overlap (m)");
+        foreach (double kmh in new[] { 100.0, 200.0 })
+        foreach (double close in new[] { 1.0, 3.0 })
+        {
+            var row = new System.Text.StringBuilder($"  {kmh,3:F0} km/h in {close:F0} m/s:");
+            foreach (double at in new[] { 0.0, -1.4, -2.6 })
+            {
+                var A = Settled(cls0, tc, kmh); var B = Settled(cls0, TcMode.High, kmh);
+                double th = -Math.Asin(close / (kmh / 3.6));
+                B.x = at; B.y = 2 * CR + 0.25; B.heading = th; // vx, vy are in the car frame: the velocity turns with it
+                var r = Run(A, B, 0, th, kmh / 3.6, kmh / 3.6, true);
+                if (r.spun) straightSpins++; maxOvl = Math.Max(maxOvl, r.ovl);
+                if (at < -2) maxSqueeze = Math.Max(maxSqueeze, r.psi);
+                row.Append($" | at {at:+0.0;-0.0} {(r.spun ? "SPUN" : $"{r.psi,3:F0}d")} {r.latA:+0.0;-0.0}m {r.dvA:+0.0;-0.0}/{r.dvB:+0.0;-0.0} ov {r.ovl:F2}");
+            }
+            Console.WriteLine(row.ToString());
+        }
+    }
+    // a tap in a corner: A on a steady left-hander (kmh, g0 = ~90 % of its grip), B on the same arc behind, faster by dv;
+    // off = B's line inside (+) of A's; B lifts 0.3 s after the touch. A then catches it like the 'catch' test (body
+    // slip, 0.3 s reaction, lifts).
+    Console.WriteLine("CORNER TAP (left-hander; A on its line, B behind on the same arc, faster): A's peak body slip change (deg) / SPUN");
+    int cornerSpins = 0, cornerN = 0;
+    foreach (var tc in new[] { TcMode.High, TcMode.Off })
+    foreach (var (kmh, g0) in new[] { (100.0, 1.8), (160.0, 2.0) })
+    foreach (double dv in new[] { 3.0, 6.0 })
+    {
+        var row = new System.Text.StringBuilder($"  TC {tc,-4} {kmh,3:F0} km/h {g0:F1} g +{dv:F0} m/s:");
+        foreach (double off in new[] { 1.2, 0.6, 0.0 })
+        {
+            double R = (kmh / 3.6) * (kmh / 3.6) / (g0 * 9.81);
+            FormulaCar OnArc(double v0, TcMode m, out double steer)
+            {
+                var c = new FormulaCar(Cfg(cls0, m)) { vx = v0 }; double st = -0.05;
+                for (int i = 0; i < 240 * 6; i++)
+                {
+                    double v = Spd(c); st = Math.Clamp(st - 1.5 * (v / R - c.r) * H, -1, 1);
+                    c.Step(new CarInput(PlayerSteer.Grip(c, st), Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1), Math.Clamp((v - v0 - 1) * 0.3, 0, 1)), H);
+                }
+                steer = st; return c;
+            }
+            var A = OnArc(kmh / 3.6, tc, out double stA); var B = OnArc(kmh / 3.6 + dv, TcMode.High, out double stB);
+            // A's arc: centre on its left; B behind on the arc by the gap, shifted towards the centre by off
+            double cx = A.x - Math.Sin(A.heading) * R, cy = A.y + Math.Cos(A.heading) * R;
+            double phi = (2.2 + 2.5 + 0.3 + dv * 0.3) / R, ang0 = Math.Atan2(A.y - cy, A.x - cx) - phi, rr = R - off;
+            B.x = cx + Math.Cos(ang0) * rr; B.y = cy + Math.Sin(ang0) * rr; B.heading = A.heading - phi;
+            double b0 = Math.Atan2(A.vy, A.vx), maxB = 0, hit0 = -1, holdA = stA, vB0 = kmh / 3.6 + dv; bool spun = false;
+            for (int i = 0; i < 240 * 5; i++)
+            {
+                double t = i * H;
+                if (i % 4 == 0 && Traffic.Collide(A, B) && hit0 < 0) hit0 = t;
+                double v = Spd(A), bd = -(Math.Atan2(A.vy, A.vx) - b0) * 180 / Math.PI, sA, thrA;
+                if (hit0 < 0) { stA = Math.Clamp(stA - 1.5 * (v / R - A.r) * H, -1, 1); sA = stA; holdA = stA; thrA = Math.Clamp(0.3 + (kmh / 3.6 - v) * 0.6, 0, 1); }
+                else if (t - hit0 < 0.3) { sA = holdA; thrA = Math.Clamp(0.3 + (kmh / 3.6 - v) * 0.6, 0, 1); }
+                else { sA = Math.Clamp(holdA + bd / 10, -1, 1); thrA = 0.4; }
+                A.Step(new CarInput(PlayerSteer.Grip(A, sA), thrA, 0), H);
+                double vb = Spd(B); stB = Math.Clamp(stB - 1.5 * (vb / (R - off) - B.r) * H, -1, 1);
+                B.Step(new CarInput(PlayerSteer.Grip(B, stB), hit0 >= 0 && t - hit0 > 0.3 ? 0 : Math.Clamp(0.3 + (vB0 - vb) * 0.6, 0, 1), 0), H);
+                if (hit0 >= 0)
+                {
+                    if (Math.Abs(bd) > maxB) maxB = Math.Abs(bd);
+                    if (Math.Abs(bd) > 60) { spun = true; break; }
+                    if (t - hit0 > 3) break;
+                }
+            }
+            cornerN++; if (spun) cornerSpins++;
+            if (off > 1) maxCorner = Math.Max(maxCorner, spun ? 60 : maxB);
+            row.Append($" | off {off:+0.0;-0.0} {(hit0 < 0 ? "miss" : spun ? "SPUN" : $"{maxB,3:F0}d")}");
+        }
+        Console.WriteLine(row.ToString());
+    }
+    Console.WriteLine($"  spun {cornerSpins} / {cornerN}");
+    // a weighty hit: A stopped across the track (spun), B arrives at speed into A's side at A's nose / middle / tail
+    Console.WriteLine("T-BONE (A stopped across the track, B straight into its side): B's speed after / A's speed after / A's yaw rate after (deg/s)");
+    foreach (double kmh in new[] { 60.0, 120.0 })
+    {
+        var row = new System.Text.StringBuilder($"  B at {kmh,3:F0} km/h:");
+        foreach (double at in new[] { 1.6, 0.0, -1.6 })
+        {
+            var A = Settled(cls0, TcMode.High, 0); var B = Settled(cls0, TcMode.High, kmh);
+            A.heading = Math.PI / 2; A.x = 0; A.y = -at; B.x = -(CR * 2 + 0.2); B.y = 0;
+            for (int i = 0; i < 48; i++) { if (i % 4 == 0) Traffic.Collide(A, B); A.Step(new CarInput(0, 0, 1), H); B.Step(new CarInput(0, 0, 0), H); }
+            row.Append($" | A's {(at > 0 ? "nose" : at < 0 ? "tail" : "middle")} {Spd(B) * 3.6,3:F0}/{Spd(A) * 3.6,3:F0} km/h {A.r * 57.3,4:F0}");
+        }
+        Console.WriteLine(row.ToString());
+    }
+    bool ok = maxOvl <= 0.05 && straightSpins == 0 && maxSqueeze >= 5 && maxCorner >= 5;
+    Console.WriteLine($"contact: max overlap {maxOvl:F2} m, straight-line spins {straightSpins}, squeeze on the rear wheel turns A up to {maxSqueeze:F0} deg, inside corner tap slides A up to {maxCorner:F0} deg: {(ok ? "PASS" : "FAIL")}");
+    if (!ok) System.Environment.Exit(1);
+    return;
+}
+
 // ---- throttle-steer check: dotnet run -- drift ----
 // A steady 100 km/h corner (1.6 g), TC off, then the throttle stepped to a level and the steering frozen: the body slip
 // after 0.5 / 1.0 / 1.5 s and the time to pass 12 deg. A car you can steer with the throttle shows slip that grows with
