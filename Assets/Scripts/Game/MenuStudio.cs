@@ -29,7 +29,7 @@ using UnityEngine.Rendering;
 public sealed class MenuStudio
 {
     public const int Layer = 30;
-    public const int MenuFps = 30;
+    public const int MenuFps = 30, MenuFpsBusy = 60; // idle / while something moves (UiKit.MenuRate)
     public const int ShotHome = 0, ShotDriver = 1, ShotHidden = 3;
     static readonly Vector3 Origin = new Vector3(0f, -1500f, 0f);
     // stage position (studio frame, metres): the driver at the centre facing the camera (-z)
@@ -245,7 +245,8 @@ public sealed class MenuStudio
     public void Tick(int shot, bool gestures)
     {
         if (root == null) return;
-        if (Application.targetFrameRate != MenuFps) { savedFps = Application.targetFrameRate; Application.targetFrameRate = MenuFps; }
+        int want = UiKit.MenuRate();
+        if (Application.targetFrameRate != want) { if (savedFps < 0 && Application.targetFrameRate != MenuFps) savedFps = Application.targetFrameRate; Application.targetFrameRate = want; }
         bool show = shot != ShotHidden;
         int mask = show ? 1 << Layer : 0;
         if (cam.cullingMask != mask) cam.cullingMask = mask; // hidden: the camera only clears (the page covers it)
