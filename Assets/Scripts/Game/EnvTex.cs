@@ -1155,6 +1155,120 @@ public static class EnvTex
     // mean leaf colour (linear) painted into each card, so circuits can tint relative to it
     public static readonly Color[] CardLeaf = new Color[CardCount];
 
+    // ---- trimmed card outlines (fill rate). A card's quad is mostly empty round the tree (beside a spruce's cone, round
+    // a trunk, above a poplar's shoulders), and every one of those texels still ran the leaf shader only to be thrown
+    // away by the alpha test: overdraw, the dearest cost on a phone's tile GPU. Each card is drawn instead as the
+    // six-sided polygon that just holds everything the alpha test can ever keep (Environment.Card4): every texel over
+    // OutlineCut on mips 0-5 (after their coverage remap; cells of 512 down to 16 texels, so down to a tree ~16 px tall
+    // nothing it shows is cut), grown by a texel for the filtering; their convex hull; then the hexagon round it that
+    // adds the least area (the hull's edges removed one by one by extending their neighbours, never out of the cell).
+    // Same picture; ~33% fewer pixels per tree card (poplars ~47%, spruces ~30%, the wood bands ~12%) for 6 vertices /
+    // 4 triangles a card instead of 4 / 2. Made at load with the atlas (Foliage); a card starts as its full rectangle.
+    // Two sets: the whole cell, and the crown alone (rows from CrownFrom up: scrub, Environment.EmitTree).
+    public const int OutlineVerts = 6;
+    public const float CrownFrom = 0.26f;
+    const float OutlineCut = 0.2f; const int OutlineMips = 5;
+    public static bool NoTrim; // shot / A-B switch (DebugShots trim=0): every card its full rectangle
+    static readonly Vector2[] outline = RectOutlines();
+    // point j (0 .. OutlineVerts-1, counter-clockwise) of card c's outline, in the cell (0..1 across, 0..1 up)
+    public static Vector2 Outline(Card c, bool crown, int j) => outline[((int)c * 2 + (crown ? 1 : 0)) * OutlineVerts + j];
+    static Vector2[] RectOutlines()
+    {
+        var o = new Vector2[CardCount * 2 * OutlineVerts];
+        for (int k = 0; k < CardCount * 2; k++) RectOutline(o, k, (k & 1) == 1 ? CrownFrom : 0f, 0f, 1f, 1f);
+        return o;
+    }
+    static void RectOutline(Vector2[] o, int set, float y0, float x0, float x1, float y1)
+    {
+        int b = set * OutlineVerts; float ym = (y0 + y1) * 0.5f;
+        o[b] = new Vector2(x0, y0); o[b + 1] = new Vector2(x1, y0); o[b + 2] = new Vector2(x1, ym);
+        o[b + 3] = new Vector2(x1, y1); o[b + 4] = new Vector2(x0, y1); o[b + 5] = new Vector2(x0, ym);
+    }
+    // the card an atlas position belongs to (readers of the "Trees" meshes: Environment.CardFrame)
+    public static Card CardAt(Vector2 uv)
+    {
+        int s = Mathf.Clamp((int)(uv.x * (AW / CN)), 0, AW / CN - 1) + (AW / CN) * Mathf.Clamp((int)(uv.y * (AH / CN)), 0, AH / CN - 1);
+        for (int k = 0; k < CardCount; k++) if (SlotOf[k] == s) return (Card)k;
+        return Card.Broadleaf;
+    }
+    // outline points while the mips are made: texel-corner points in 1/CN steps (x * 1024 + y), per card and set
+    static int[][] olPts; static int[] olN;
+    static void OlAdd(int set, int x, int y)
+    {
+        var a = olPts[set]; if (olN[set] == a.Length) { System.Array.Resize(ref a, a.Length * 2); olPts[set] = a; }
+        a[olN[set]++] = x * 1024 + y;
+    }
+    // one mip of one card: rows with any texel over thr (raw alpha), grown by a texel, as their corner points
+    static void OutlineRows(int k, float[] A, int w, int x0, int y0, int cs, float thr)
+    {
+        int sc = CN / cs, cy = Mathf.CeilToInt(CrownFrom * CN - 0.001f) - 1; // (crown set: rows from just under CrownFrom)
+        for (int y = 0; y < cs; y++)
+        {
+            int row = (y0 + y) * w + x0, lo = -1, hi = -1;
+            for (int x = 0; x < cs; x++) if (A[row + x] > thr) { if (lo < 0) lo = x; hi = x; }
+            if (lo < 0) continue;
+            int xa = Mathf.Max(0, lo - 1) * sc, xb = Mathf.Min(cs, hi + 2) * sc, ya = Mathf.Max(0, y - 1) * sc, yb = Mathf.Min(cs, y + 2) * sc;
+            OlAdd(k * 2, xa, ya); OlAdd(k * 2, xb, ya); OlAdd(k * 2, xa, yb); OlAdd(k * 2, xb, yb);
+            if (yb <= cy) continue;
+            ya = Mathf.Max(ya, cy);
+            OlAdd(k * 2 + 1, xa, ya); OlAdd(k * 2 + 1, xb, ya); OlAdd(k * 2 + 1, xa, yb); OlAdd(k * 2 + 1, xb, yb);
+        }
+    }
+    // the points' convex hull, then the hexagon round it
+    static void MakeOutline(int set)
+    {
+        int n = olN[set]; var a = olPts[set]; if (n < 3) return;
+        System.Array.Sort(a, 0, n);
+        var h = new Vector2[2 * n + 2]; int m = 0, last = -1;
+        // monotone chain (lower then upper hull, counter-clockwise), duplicates skipped
+        for (int pass = 0; pass < 2; pass++)
+        {
+            int start = m;
+            for (int q = 0; q < n; q++)
+            {
+                int key = a[pass == 0 ? q : n - 1 - q]; if (pass == 0 && key == last) continue; last = key;
+                var p = new Vector2(key / 1024, key % 1024);
+                while (m >= start + 2 && Cross(h[m - 2], h[m - 1], p) <= 0f) m--;
+                h[m++] = p;
+            }
+            m--; // (the last point of each chain is the first of the other)
+        }
+        var poly = new System.Collections.Generic.List<Vector2>(m); for (int q = 0; q < m; q++) poly.Add(h[q] / CN);
+        if (poly.Count < 3) return;
+        while (poly.Count > OutlineVerts)
+        {
+            // remove the edge (i, i+1) whose removal adds the least area: its neighbours extended to where they meet
+            int best = -1; float bestAdd = float.MaxValue; Vector2 bestQ = default; int c = poly.Count;
+            for (int i = 0; i < c; i++)
+            {
+                Vector2 pa = poly[(i + c - 1) % c], pb = poly[i], pc = poly[(i + 1) % c], pd = poly[(i + 2) % c];
+                Vector2 d1 = pb - pa, d2 = pd - pc; float den = d1.x * d2.y - d1.y * d2.x;
+                if (Mathf.Abs(den) < 1e-9f) continue;
+                float t = ((pc.x - pa.x) * d2.y - (pc.y - pa.y) * d2.x) / den; var q = pa + d1 * t;
+                if (Vector2.Dot(q - pb, d1) < -1e-6f || Vector2.Dot(q - pc, -d2) < -1e-6f) continue; // (they meet on the hull's far side)
+                if (q.x < -1e-5f || q.x > 1f + 1e-5f || q.y < -1e-5f || q.y > 1f + 1e-5f) continue;  // (outside the cell)
+                float add = 0.5f * Mathf.Abs(Cross(pb, q, pc));
+                if (add < bestAdd) { bestAdd = add; best = i; bestQ = q; }
+            }
+            if (best < 0) break;
+            poly[best] = new Vector2(Mathf.Clamp01(bestQ.x), Mathf.Clamp01(bestQ.y)); poly.RemoveAt((best + 1) % c);
+        }
+        if (poly.Count > OutlineVerts)
+        {
+            // (no hexagon fits in the cell: the hull's box)
+            float x0 = 1f, x1 = 0f, y0 = 1f, y1 = 0f; foreach (var p in poly) { x0 = Mathf.Min(x0, p.x); x1 = Mathf.Max(x1, p.x); y0 = Mathf.Min(y0, p.y); y1 = Mathf.Max(y1, p.y); }
+            RectOutline(outline, set, y0, x0, x1, y1); return;
+        }
+        while (poly.Count < OutlineVerts)
+        {
+            // fewer corners than that: the longest edge split in two
+            int li = 0; float ll = -1f; for (int i = 0; i < poly.Count; i++) { float l = (poly[(i + 1) % poly.Count] - poly[i]).sqrMagnitude; if (l > ll) { ll = l; li = i; } }
+            poly.Insert(li + 1, (poly[li] + poly[(li + 1) % poly.Count]) * 0.5f);
+        }
+        for (int j = 0; j < OutlineVerts; j++) outline[set * OutlineVerts + j] = poly[j];
+    }
+    static float Cross(Vector2 o, Vector2 a, Vector2 b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+
     static float[] cr, cg, cb, ca;
     static System.Random rnd;
     static float R01() => (float)rnd.NextDouble();
@@ -1452,10 +1566,16 @@ public static class EnvTex
             for (int y = 0; y < CN; y++) for (int x = 0; x < CN; x++) if (A[(y0 + y) * AW + x0 + x] >= 0.5f) n++;
             cov[s] = n / (float)(CN * CN);
         }
+        // the cards' trimmed outlines (Outline): traced on mips 0 .. OutlineMips below, made after the chain
+        var cardOf = new int[CardCount]; for (int k = 0; k < CardCount; k++) cardOf[SlotOf[k]] = k;
+        bool trace = !NoTrim;
+        if (trace) { olPts = new int[CardCount * 2][]; olN = new int[CardCount * 2]; for (int k = 0; k < olPts.Length; k++) olPts[k] = new int[4096]; }
         while (true)
         {
             var px = new Color32[w * h];
             for (int i = 0; i < px.Length; i++) px[i] = new Color32(lut[(int)(Mathf.Clamp01(R[i]) * 4095f)], lut[(int)(Mathf.Clamp01(G[i]) * 4095f)], lut[(int)(Mathf.Clamp01(Bb[i]) * 4095f)], B(A[i]));
+            if (trace && mip == 0)
+                for (int s = 0; s < CardCount; s++) if (cov[s] > 0f) OutlineRows(cardOf[s], A, w, (s % 4) * cs, (s / 4) * cs, cs, OutlineCut);
             if (mip > 0 && cs >= 2)
                 for (int s = 0; s < CardCount; s++)
                 {
@@ -1464,6 +1584,8 @@ public static class EnvTex
                     for (int y = 0; y < cs; y++) for (int x = 0; x < cs; x++) scratch[q++] = A[(y0 + y) * w + x0 + x];
                     System.Array.Sort(scratch, 0, n);
                     float t = Mathf.Clamp(scratch[Mathf.Clamp(n - Mathf.RoundToInt(cov[s] * n), 0, n - 1)], 0.03f, 0.97f);
+                    // (remapped alpha over OutlineCut (< 0.5) <=> raw alpha over 2 OutlineCut t)
+                    if (trace && mip <= OutlineMips) OutlineRows(cardOf[s], A, w, x0, y0, cs, 2f * OutlineCut * t);
                     for (int y = 0; y < cs; y++) for (int x = 0; x < cs; x++)
                     {
                         int i = (y0 + y) * w + x0 + x; float a = A[i];
@@ -1491,6 +1613,7 @@ public static class EnvTex
             }
             R = nR; G = nG; Bb = nB; A = nA; w = nw; h = nh; cs /= 2; mip++;
         }
+        if (trace) { for (int k = 0; k < CardCount * 2; k++) MakeOutline(k); olPts = null; olN = null; }
         // GPU-compressed (ETC2 on phones, DXT5 on desktop / WebGL; the hand-made mips are kept): 2.8 MB instead of 11 MB
         if (SystemInfo.SupportsTextureFormat(TextureFormat.ETC2_RGBA8) || SystemInfo.SupportsTextureFormat(TextureFormat.DXT5))
         { tex.Apply(false, false); tex.Compress(true); }

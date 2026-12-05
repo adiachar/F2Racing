@@ -10,7 +10,7 @@
 //         boards; terrain only where it rises > 3 m, e.g. raised forest canopy): each triangle is projected along the
 //         sun onto the ground and filled, with a soft edge that widens with its height (penumbra);
 //       - alpha-tested meshes (catch fences, F2/BakedCutout): the same, letting half the light through;
-//       - tree cards ("Trees" meshes, foot-left / foot-right / top-right / top-left quads): each tree becomes a crown
+//       - tree cards ("Trees" meshes, trimmed card outlines: Environment.CardFrame gives the full card): each tree becomes a crown
 //         (ellipsoid; cone for spruce, flat umbrella for pine, fronds for palms) plus its trunk, with leaf gaps from
 //         value noise in the crown's silhouette plane, so the shade is dappled (gaps more open towards the crown edge,
 //         flecks softer the higher the crown); the projection stretches them along the sun as real sun flecks;
@@ -338,29 +338,22 @@ public static class RoadShadow
         float v1 = lattice[(iy1 << 8) + ix] + (lattice[(iy1 << 8) + ix1] - lattice[(iy1 << 8) + ix]) * a;
         return v0 + (v1 - v0) * b;
     }
-    static int KindOf(Vector2 uvFoot, Vector2 uvTop)
-    {
-        for (int k = 0; k < EnvTex.CardCount; k++)
-        {
-            var rc = EnvTex.CardRect((EnvTex.Card)k);
-            if (Mathf.Abs(uvFoot.x - rc.x) < 0.02f && Mathf.Abs(uvTop.y - rc.w) < 0.02f) { int sp = (int)EnvTex.Species((EnvTex.Card)k); return sp < 4 ? sp : 1; }
-        }
-        return 1;
-    }
-    // crossed cards (2-3 per tree, same foot): one crown per tree
+    // crossed cards (2-3 per tree, same foot): one crown per tree; the kind from the card's species (the first four)
     static int TreeCards(Vector3[] v, Vector2[] uv)
     {
-        int n = 0; Vector3 last = new Vector3(1e9f, 0, 0);
-        bool hasUv = uv != null && uv.Length == v.Length;
-        for (int k = 0; k + 3 < v.Length; k += 4)
+        int n = 0, K = Environment.CardVerts; Vector2 last = new Vector2(1e9f, 0);
+        if (uv == null || uv.Length != v.Length || v.Length % K != 0) return 0;
+        var c = new Vector3[4]; var fa = new float[K]; var ft = new float[K];
+        for (int k = 0; k + K <= v.Length; k += K)
         {
-            Vector3 b0 = v[k], b1 = v[k + 1]; Vector3 foot = (b0 + b1) * 0.5f;
-            if ((foot - last).sqrMagnitude < 0.01f) continue;
-            last = foot;
-            float w = new Vector2(b1.x - b0.x, b1.z - b0.z).magnitude, h = v[k + 2].y - Mathf.Min(b0.y, b1.y);
+            if (!Environment.CardFrame(v, uv, k, c, fa, ft, out var card)) continue;
+            Vector3 b0 = c[0], b1 = c[1]; Vector3 foot = (b0 + b1) * 0.5f;
+            if ((new Vector2(foot.x, foot.z) - last).sqrMagnitude < 0.01f) continue; // (the tree's other cards)
+            last = new Vector2(foot.x, foot.z);
+            float w = new Vector2(b1.x - b0.x, b1.z - b0.z).magnitude, h = c[2].y - Mathf.Min(b0.y, b1.y);
             if (h < 3.5f || w < 1f) continue; // scrub: too low to matter
-            int kind = hasUv ? KindOf(uv[k], uv[k + 2]) : 1;
-            if (Tree(foot, w, h, kind)) n++;
+            int sp = (int)EnvTex.Species(card);
+            if (Tree(foot, w, h, sp < 4 ? sp : 1)) n++;
         }
         return n;
     }
