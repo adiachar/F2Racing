@@ -143,6 +143,9 @@ namespace FormulaSim
                 var arr = c > 0 ? t.runR : t.runL; // left-hand corner: the outside is on the right
                 for (int k = -before; k <= after; k++) arr[((i + k) % N + N) % N] = SurfaceType.Gravel;
             }
+            // the real run-offs where they are mapped (Runoffs.cs) replace the generic grass and gravel
+            var real = Runoffs.Of(id);
+            if (real != null) Runoffs.Apply(t, real);
         }
 
         // Raised kerbs (Track.KerbLift): at some of the medium and slow corners (apex radius RaiseRmin-RaiseRmax m)

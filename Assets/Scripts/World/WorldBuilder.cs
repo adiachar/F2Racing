@@ -275,11 +275,16 @@ public static class WorldBuilder
     // (outside of corners: the 2 m strip behind the kerb is green / blue painted asphalt, not astroturf). Visual only:
     // the physical widths (Track.SurfaceAt) are unchanged.
     struct KerbInfo { public int style; public float wear, exit; public bool sausage, paint; }
+    // circuits whose 2 m strip is painted all the way round, both sides, in one colour (Ground.shader's two run-off
+    // paints): Texas, a red band along both track edges for the whole lap (the real run-offs beyond it: Runoffs.cs,
+    // drawn by Trackside)
+    static bool StripPaintAll(Track t) => t.def != null && t.def.id == "austin";
+    static readonly Color StripRedA = new Color(0.50f, 0.085f, 0.075f), StripRedB = new Color(0.46f, 0.08f, 0.072f);
     static KerbInfo[,] KerbLayout(Track t)
     {
         int N = t.N; float ds = (float)t.ds; int W = Mathf.Max(1, Mathf.RoundToInt(40f / ds));
         var info = new KerbInfo[2, N];
-        bool park = t.def != null && t.def.style == CircuitStyle.Parkland;
+        bool park = t.def != null && t.def.style == CircuitStyle.Parkland, paintAll = StripPaintAll(t);
         for (int i = 0; i < N; i++)
         {
             int best = 0; double bc = 0;
@@ -307,6 +312,7 @@ public static class WorldBuilder
                     ki.wear = 0.3f + 0.6f * ki.exit;
                     ki.paint = park && after > -15f;
                 }
+                if (park && paintAll) ki.paint = true;
                 info[s, i] = ki;
             }
         }
@@ -921,6 +927,7 @@ public static class WorldBuilder
                     tm.SetTexture("_MacroTex", EnvTex.Macro());
                     tm.SetVector("_DryTint", new Vector4(1, 1, 1, 0));
                     tm.SetFloat("_Turf", 1f);
+                    if (StripPaintAll(t)) { tm.SetColor("_RunGreen", StripRedA); tm.SetColor("_RunBlue", StripRedB); }
                     if (tph != null) tm.SetVector("_Gain", tgain);
                     tm.mainTextureScale = tph != null ? Vector2.one : new Vector2(1f / 2f, 1f / 4f); // one tile = 1 x 1 m (photo) / 2 m across x 4 m along (EnvTex.Turf)
                     var tgo = MeshObj("Astroturf", v, uv, tri, tm, true, uv2t); tgo.transform.SetParent(root);

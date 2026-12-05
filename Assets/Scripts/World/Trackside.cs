@@ -2311,6 +2311,136 @@ public static class Trackside
                 }
         }
 
+        // ---------------------------------------------------------------- real run-offs (Runoffs.cs: Texas)
+        // each mapped zone of paved run-off, from the 2 m strip behind the kerb out to 1.2 m before the barrier line, in
+        // the atlas mesh (no extra draw call), all at load time. Across the run-off, columns of ~2 m or less (the vertex-
+        // baked light resolves shade across it): a white line along the strip, then (Stripes / Stars) bands of blue,
+        // white, red, white as solid paint swatches, and the rest the run-off aggregate tile, light grey (Plain, the
+        // painted kinds) or dark (Dark: newer tarmac, sponsor names painted on it where it is wide). Stars: big five-
+        // pointed stars painted over the bands every ~26 m. The outer edge tapers in over the zone's first and last
+        // 14 m and is ragged (+-0.25 m) with a soft dirt decal into the grass, as at Monza. Same surface as the tyres
+        // feel (runL / runR = Runoffs' zones, Track.SurfaceAt).
+        var realRuns = t.def != null && t.runL != null ? Runoffs.Of(t.def.id) : null;
+        if (realRuns != null)
+        {
+            int st = Mathf.Max(1, Mathf.RoundToInt(4f / ds));
+            float Tone(Vector3 q) => 0.93f + 0.1f * Mathf.PerlinNoise(q.x * 0.055f + 31.7f, q.z * 0.055f + 7.9f);
+            // lateral bands from the strip's outer edge (m): white line, grey gap, blue, white, red, white
+            float[] bandAt = { 0f, 0.18f, 0.4f, 1.9f, 2.2f, 3.7f, 4.0f };
+            Vector4[] bandSw = { TracksideArt.Sw(TracksideArt.LineWhite), TracksideArt.RunOff, TracksideArt.Sw(TracksideArt.PaintBlue),
+                                 TracksideArt.Sw(TracksideArt.PaintWhite), TracksideArt.Sw(TracksideArt.PaintRed), TracksideArt.Sw(TracksideArt.PaintWhite) };
+            var cuts = new List<float>(12); var cutSw = new List<Vector4>(12);
+            for (int zn = 0; zn < realRuns.Length; zn++)
+            {
+                var z = realRuns[zn]; int sg = z.side;
+                var run = sg > 0 ? t.runL : t.runR;
+                bool painted = z.paint == RunoffPaint.Stripes || z.paint == RunoffPaint.Stars, dark = z.paint == RunoffPaint.Dark;
+                float shade = dark ? 0.74f : 1.17f; // dark new tarmac / the light grey of the older run-offs
+                int i0 = Mathf.RoundToInt((float)z.s0 / ds), i1 = Mathf.RoundToInt((float)z.s1 / ds);
+                float zLen = (i1 - i0) * ds;
+                bool have = false; Vector3 pOut = Vector3.zero, pD = Vector3.zero, pC = Vector3.zero; float pA = 0f, pO = 0f, pRag = 0f;
+                for (int i = i0; i <= i1; i += st)
+                {
+                    int k = W(i); var p = t.pts[k]; Vector3 D = Nrm(p) * sg, c = P(p), up = Vector3.up;
+                    float a = hw + (sg > 0 ? t.kerbL[k] : t.kerbR[k]) + 2f, o = Off(k, sg) - 1.2f;
+                    // taper in and out over 14 m at the zone's ends (no square-cut slab)
+                    float e = Mathf.Min((i - i0) * ds, (i1 - i) * ds) / 14f, tp = e >= 1f ? 1f : e * e * (3f - 2f * e);
+                    o = a + (o - a) * Mathf.Max(tp, 0.12f);
+                    Vector3 qo = c + D * o;
+                    bool ok = run[k] == z.surface && o - a > 0.5f && !InPit(k, sg) && grid.MinDist(qo) >= o - 0.6f && !Waterfront.InWater(qo.x, qo.z);
+                    if (ok && have && Vector3.Dot(qo - pOut, Tan(p)) < 0.3f * st * ds) ok = false; // folds back inside a bend
+                    float rag = 0.25f * tp * (Mathf.PerlinNoise(i * ds * 0.11f, zn * 3.1f + sg * 1.7f) * 2f - 1f);
+                    if (ok && have)
+                    {
+                        SetChunk(k);
+                        Vector3 y1 = up * 0.032f;
+                        float wA = pO - pA, wB = o - a, wMin = Mathf.Min(wA, wB);
+                        // the column edges (fractions of the width would bend the bands; they keep their metres from the
+                        // strip, and stop where the narrower end runs out)
+                        cuts.Clear(); cutSw.Clear();
+                        for (int b = 0; b < bandSw.Length && (painted || b < 2); b++)
+                        {
+                            if (bandAt[b + 1] > wMin - 0.3f) break; // (a band only where it fits whole, 0.3 m to spare)
+                            cuts.Add(bandAt[b]); cutSw.Add(bandSw[b]);
+                        }
+                        float from = bandAt[cuts.Count];
+                        int nRest = Mathf.Max(1, Mathf.CeilToInt((Mathf.Max(wA, wB) - from) / 2f));
+                        int nc = cuts.Count + nRest;
+                        for (int cI = 0; cI < nc; cI++)
+                        {
+                            float lA0, lA1, lB0, lB1; Vector4 sw;
+                            if (cI < cuts.Count)
+                            {
+                                lA0 = pA + cuts[cI]; lB0 = a + cuts[cI];
+                                float nx = cI + 1 < cuts.Count ? cuts[cI + 1] : from;
+                                lA1 = pA + nx; lB1 = a + nx; sw = cutSw[cI];
+                            }
+                            else
+                            {   // the rest: grey tarmac columns, the last one carries the ragged edge
+                                int r = cI - cuts.Count; float f0 = r / (float)nRest, f1 = (r + 1) / (float)nRest;
+                                lA0 = pA + from + (wA - from) * f0; lA1 = cI == nc - 1 ? pO + pRag : pA + from + (wA - from) * f1;
+                                lB0 = a + from + (wB - from) * f0; lB1 = cI == nc - 1 ? o + rag : a + from + (wB - from) * f1;
+                                sw = TracksideArt.RunOff;
+                            }
+                            Vector3 a0 = pC + pD * lA0 + y1, a1 = pC + pD * lA1 + y1, b0 = c + D * lB0 + y1, b1 = c + D * lB1 + y1;
+                            int v0 = A.col.Count;
+                            Quad(A, a0, a1, b1, b0, up, sw);
+                            bool tar = sw == TracksideArt.RunOff;
+                            float sh = tar ? shade : 0.9f; // (paint: a little sun-faded)
+                            A.col[v0] *= sh * Tone(a0); A.col[v0 + 1] *= sh * Tone(a1); A.col[v0 + 2] *= sh * Tone(b1); A.col[v0 + 3] *= sh * Tone(b0);
+                        }
+                        if (decals)
+                            Decal(G, pC + pD * (pO + pRag - 0.55f), pC + pD * (pO + pRag + 0.75f), c + D * (o + rag - 0.55f), c + D * (o + rag + 0.75f), 0.045f,
+                                  (i - st) * ds / 5f, i * ds / 5f, TracksideArt.GrimeCol(TracksideArt.GrimeDirt));
+                        // stars painted over the bands, every ~26 m where the run-off is 3.6 m+ wide
+                        int every = Mathf.Max(1, Mathf.RoundToInt(26f / (st * ds)));
+                        if (z.paint == RunoffPaint.Stars && ((i - i0) / st) % every == every / 2 && wMin > 3.6f)
+                        {
+                            float rad = Mathf.Min(2.4f, (wMin - 0.4f) * 0.5f), mid = a + 0.4f + (wB - 0.4f) * 0.5f;
+                            Vector3 sc = c + D * mid + up * 0.04f, T = Tan(p);
+                            int cnt = (i - i0) / (st * every);
+                            var ssw = TracksideArt.Sw(cnt % 3 == 1 ? TracksideArt.PaintRed : cnt % 3 == 2 ? TracksideArt.PaintBlue : TracksideArt.PaintWhite);
+                            float rot = (zn * 1.7f + cnt * 2.3f) % 6.2832f;
+                            Vector3 prev = Vector3.zero;
+                            for (int pt = 0; pt <= 10; pt++)
+                            {
+                                float ang = rot + pt * Mathf.PI / 5f, rr = (pt & 1) == 0 ? rad : rad * 0.4f;
+                                Vector3 q = sc + T * (Mathf.Cos(ang) * rr) + D * (Mathf.Sin(ang) * rr);
+                                if (pt > 0)
+                                {
+                                    int v0 = A.col.Count;
+                                    Tri(A, sc, prev, q, up, ssw);
+                                    for (int qq = 0; qq < 3; qq++) A.col[v0 + qq] *= 0.9f;
+                                }
+                                prev = q;
+                            }
+                        }
+                        // sponsor names on the dark run-offs, every ~44 m where it is 5 m+ wide: 12 m x 3 m, reading
+                        // from the track, faded paint (as at Monza)
+                        if (dark && o - a > 5.2f && ((i - i0) / st) % 11 == 5)
+                        {
+                            int k2 = W(k + Mathf.RoundToInt(12f / ds)); var p2 = t.pts[k2];
+                            Vector3 D2 = Nrm(p2) * sg, c2 = P(p2);
+                            float a2 = hw + (sg > 0 ? t.kerbL[k2] : t.kerbR[k2]) + 2f, o2 = Off(k2, sg) - 1.2f;
+                            if (o2 - a2 > 5.2f && run[k2] == z.surface && (i1 - i) * ds > 26f)
+                            {
+                                Vector3 ya = up * 0.035f;
+                                float n0 = a + 1.2f, n1 = a2 + 1.2f;
+                                Vector3 sNear = c + D * n0 + ya, sFar = c + D * (n0 + 3f) + ya, eNear = c2 + D2 * n1 + ya, eFar = c2 + D2 * (n1 + 3f) + ya;
+                                var adR = TracksideArt.Ad(BoldAds[(zn * 3 + (i - i0) / (st * 11) + (sg > 0 ? 0 : 5)) % BoldAds.Length]);
+                                int v0 = A.col.Count;
+                                if (sg > 0) Quad(A, sNear, eNear, eFar, sFar, up, adR);
+                                else Quad(A, eNear, sNear, sFar, eFar, up, adR);
+                                for (int qq = 0; qq < 4; qq++) A.col[v0 + qq] *= 0.72f;
+                            }
+                        }
+                    }
+                    have = ok;
+                    if (ok) { pOut = qo; pD = D; pC = c; pA = a; pO = o; pRag = rag; }
+                }
+            }
+        }
+
         // ---------------------------------------------------------------- emit one mesh per material per chunk
         var parent = new GameObject("Trackside").transform;
         parent.SetParent(root, false);
