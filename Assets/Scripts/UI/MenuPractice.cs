@@ -47,7 +47,7 @@ public sealed partial class MenuUI
 
         // best lap
         UiKit.Kicker(new Rect(r.x, top, w1, U(13)), prKick, 8.5f);
-        UiKit.Text(new Rect(r.x, top + U(12), w1 - gap, U(24)), prBestStr, UiKit.HeavyItalic, UiKit.Fit(prBestStr, UiKit.HeavyItalic, 20f, w1 - gap, 12f), prsRec != null && !double.IsNaN(prsRec.best) ? UiKit.Ink : UiKit.InkMuted);
+        UiKit.Text(new Rect(r.x, top + U(12), w1 - gap, U(24)), prBestStr, UiKit.HeavyItalic, UiKit.Fit(prBestStr, UiKit.HeavyItalic, 20f, w1 - gap, 12f), prsRec != null && !double.IsNaN(prsRec.best) ? UiKit.Fg : UiKit.InkMuted);
         UiKit.Text(new Rect(r.x, top + U(36), w1 - gap, U(14)), prSince, UiKit.Body, UiKit.Fit(prSince, UiKit.Body, 9.5f, w1 - gap, 7f), UiKit.InkSub);
 
         // sectors of the best lap, the best of each under them, the ideal lap
@@ -56,10 +56,10 @@ public sealed partial class MenuUI
         {
             float x = sx + i * sw;
             UiKit.Kicker(new Rect(x, top, sw, U(13)), SecCap[i], 8.5f);
-            UiKit.Text(new Rect(x, top + U(12), sw - U(4), U(20)), prSecStr[i], UiKit.HeavyItalic, UiKit.Fit(prSecStr[i], UiKit.HeavyItalic, 14f, sw - U(4), 9f), UiKit.Ink);
+            UiKit.Text(new Rect(x, top + U(12), sw - U(4), U(20)), prSecStr[i], UiKit.HeavyItalic, UiKit.Fit(prSecStr[i], UiKit.HeavyItalic, 14f, sw - U(4), 9f), UiKit.Fg);
             if (prTopStr[i].Length > 0) UiKit.Text(new Rect(x, top + U(31), sw - U(4), U(12)), prTopStr[i], UiKit.Medium, UiKit.Fit(prTopStr[i], UiKit.Medium, 9f, sw - U(4), 6.5f), UiKit.InkSub);
         }
-        UiKit.Text(new Rect(sx, top + U(41), w2 - gap, U(12)), prIdealStr, UiKit.Medium, UiKit.Fit(prIdealStr, UiKit.Medium, 9f, w2 - gap, 6.5f), UiKit.Ink);
+        UiKit.Text(new Rect(sx, top + U(41), w2 - gap, U(12)), prIdealStr, UiKit.Medium, UiKit.Fit(prIdealStr, UiKit.Medium, 9f, w2 - gap, 6.5f), UiKit.Fg);
 
         // the last laps, newest first
         float lx = r.x + w1 + w2;
@@ -70,7 +70,7 @@ public sealed partial class MenuUI
         {
             string s = prRecentStr[i]; if (s == null) break;
             bool ok = prsRec.recentOk[i];
-            UiKit.Text(new Rect(lx + i * cw, top + U(15), cw - U(4), U(20)), s, i == 0 ? UiKit.Heavy : UiKit.Medium, UiKit.Fit(s, UiKit.Medium, 11.5f, cw - U(4), 7f), ok ? UiKit.Ink : UiKit.InkMuted);
+            UiKit.Text(new Rect(lx + i * cw, top + U(15), cw - U(4), U(20)), s, i == 0 ? UiKit.Heavy : UiKit.Medium, UiKit.Fit(s, UiKit.Medium, 11.5f, cw - U(4), 7f), ok ? UiKit.Fg : UiKit.InkMuted);
             if (!ok) UiKit.Rect(new Rect(lx + i * cw, top + U(25), Mathf.Min(cw - U(6), UiKit.Width(s, UiKit.Medium, UiKit.Fit(s, UiKit.Medium, 11.5f, cw - U(4), 7f))), Mathf.Max(1f, U(1f))), UiKit.InkMuted); // deleted lap: struck through
         }
         UiKit.PopAlpha();
