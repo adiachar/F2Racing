@@ -425,7 +425,7 @@ public partial class CarModel : MonoBehaviour
             // 4 tyre rubber: near-black with a broad, soft sheen that brightens towards the rounded shoulders, so the
             // tyre reads as a thick rubber body rather than a flat black (or grey) shape
             Paint(Lin(0.015f, 0.015f, 0.016f), 0.1f, 0.35f, 0f, 0.25f, 0f),
-            Paint(Lin(0.22f, 0.23f, 0.245f), 0.35f, 0.82f, 0.9f, 0.8f, 0.9f),                  // 5 rims / discs: gunmetal
+            Paint(Lin(0.02f, 0.02f, 0.023f), 0.3f, 0.55f, 0.6f, 0.6f, 0.6f),                   // 5 rims / discs: satin black (Adi, 2026-12-05: a real F1 rim is black, not chrome)
             WorldBuilder.Glow(new Color(1f, 0.15f, 0.12f), new Color(0.25f, 0.02f, 0.02f)),  // 6 rear light
         };
         // detail variants of CarPaint.shader (one keyword each; see the shader). Front and rear tyres / hubs get their
@@ -555,7 +555,7 @@ public partial class CarModel : MonoBehaviour
                 float tr = 0; for (int i = 0; i < nv; i++) tr = Mathf.Max(tr, new Vector2(pos[i].y, pos[i].z).magnitude);
                 mat.SetFloat("_TyreR", tr); cm.tyreR = tr;
             }
-            // 2026-style wheel cover + spin-blur face over the rim (player car only: 4 quads)
+            // open spoked wheel face + spin smear over the rim (player car only: 4 quads; CarWheelFace.shader)
             if (name.EndsWith("_hub") && !rival) cm.WheelFace(go.transform.parent, pos, nv, piv.x, front);
             if (rival) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // rivals keep only the soft blob shadow
             // damage: the wings come off this part as separate pieces (front wing sides, endplates, rear wing)
@@ -1181,7 +1181,7 @@ public partial class CarModel : MonoBehaviour
         float rr = 0; for (int i = 0; i < nv; i++) if (pos[i].x * sg > xo - 0.03f) rr = Mathf.Max(rr, new Vector2(pos[i].y, pos[i].z).magnitude);
         if (rr <= 0.05f) return;
         int k = front ? 0 : 1;
-        if (faceMat[k] == null) { faceMat[k] = new Material(sh); faceMat[k].SetColor("_Color", Lin(0.22f, 0.23f, 0.245f)); faceMat[k].SetColor("_Cover", Lin(0.03f, 0.032f, 0.036f)); }
+        if (faceMat[k] == null) { faceMat[k] = new Material(sh); faceMat[k].SetColor("_Color", Lin(0.012f, 0.012f, 0.014f)); faceMat[k].SetColor("_Cover", Lin(0.017f, 0.017f, 0.019f)); } // rim, spokes, hub; the brake disc between the spokes (CarWheelFace.shader)
         float x = (xo + 0.004f) * sg;
         var m = new Mesh
         {

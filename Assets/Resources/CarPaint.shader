@@ -334,7 +334,7 @@ Shader "F2/CarPaint"
             k = MIs(id, 1); base = lerp(base, MP(_LivB).rgb, k); cgm = lerp(cgm, half3(1.0, 0.93, 0.03), k);
             k = MIs(id, 3); base = lerp(base, half3(0.45, 0.46, 0.5), k); cgm = lerp(cgm, half3(0.3, 0.85, 0.95), k);
             k = step(3.5, id) * step(id, 5.5); base = lerp(base, half3(0.015, 0.015, 0.016), k); cgm = lerp(cgm, half3(0.1, 0.35, 0.0), k);
-            k = step(5.5, id) * step(id, 7.5); base = lerp(base, half3(0.22, 0.23, 0.245), k); cgm = lerp(cgm, half3(0.35, 0.82, 0.9), k);
+            k = step(5.5, id) * step(id, 7.5); base = lerp(base, half3(0.02, 0.02, 0.023), k); cgm = lerp(cgm, half3(0.3, 0.55, 0.6), k); // rims and discs: satin black (CarModel mats[5])
             k = MIs(id, 11); base = lerp(base, half3(0.03, 0.03, 0.033), k); cgm = lerp(cgm, half3(0.5, 0.7, 0.1), k);
             k = MIs(id, 8); base = lerp(base, half3(1.0, 0.15, 0.12), k); cgm = lerp(cgm, half3(0.5, 0.8, 0.0), k);
             k = MIs(id, 9); base = lerp(base, MP(_StripeCol).rgb, k); cgm = lerp(cgm, half3(0.25, 0.5, 0.0), k);

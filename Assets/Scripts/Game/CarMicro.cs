@@ -6,12 +6,12 @@
 // turns the detail off). The shader reads it with tex2Dlod only inside part branches, only for pixels where a texel is
 // bigger than a pixel's footprint (about 1-2 m from the camera for the paint, ~3 m for the tread), so a rival or a
 // chase-cam car pays nothing.
-// The sidewall print (_F2Print, _F2PrintK; 1024 x 48 R8, ~65 KB with mips) is drawn in the 2026 F1 tyre style (Adi, 2026-12-05,
-// from photos of the 2026 tyres): matte black rubber with the compound colour in chequer strips down both sides of the
-// sidewall (widest at the middle of each side, one check at the ends), a bold wordmark on top and a short text at the
-// bottom, all near the shoulder, lettering with its feet to the rim. The strip is angle x radius across the print area
-// (CarModel.PrintR0 .. PrintR1 of the tyre's outer radius); CarPaint's TyrePrint wraps it round the sidewall ring. The
-// shader multiplies the compound colour by it only on the ring's faces (one read, only there).
+// The sidewall print (_F2Print, _F2PrintK; 1024 x 48 R8, ~65 KB with mips) is drawn like the real tyre (Adi, 2026-12-05, from
+// photos of the 2026 tyres and then his own photo: "minimal like this reference"): matte black rubber with two solid arcs of the
+// compound colour down the sides (thick in the middle, tapering to a point at both ends), a bold wordmark on top and a
+// bigger short text upright at the bottom, all near the shoulder, the wordmark's feet to the rim. The strip is angle x
+// radius across the print area (CarModel.PrintR0 .. PrintR1 of the tyre's outer radius); CarPaint's TyrePrint wraps it
+// round the sidewall ring. The shader multiplies the compound colour by it only on the ring's faces (one read, only there).
 using UnityEngine;
 
 public static class CarMicro
@@ -51,28 +51,28 @@ public static class CarMicro
         Shader.SetGlobalFloat("_F2PrintK", 0f);
         bool r8 = SystemInfo.SupportsTextureFormat(TextureFormat.R8);
         var cov = new byte[PrintW * PrintH];
-                const int cols = 128, rowPx = 12;                        // chequer: 128 checks round (8 columns each), 4 rows of 12 px
-        const float cw = 3.5f, chp = 30f / 7f, ppc = 4f;        // glyph cell: 3.5 px wide, 4.29 px high (7 cells = 30 rows), edge ramp ~4 px
-        const float textY0 = 9f;                                 // the letters' feet (row), their tops at row 39
-        const float stripA0 = 31f, stripA1 = 149f;              // the chequer strips: from 31 to 149 deg clockwise from the top, and the mirror side
-        // the checks' row counts per column of checks: 0 outside the strips, 1 at their ends up to 4 in the middle (the cells
-        // are 8 x 12 px exactly, so the edges lie on texel borders; the filter makes them soft)
-        var rowsOf = new int[cols];
-        for (int ci = 0; ci < cols; ci++)
+                // minimal, as the real tyre (Adi's photo): two solid arcs down the sides (thick in the middle, tapering to a point at both ends),
+        // the wordmark on top and a bigger short text upright at the bottom
+        const float arcA0 = 35f, arcA1 = 138f, arcHalf = 0.30f; // arcs: 35..138 deg clockwise from the top (and the mirror side); half thickness 0.30 of the print area's height (at the middle)
+        var half3 = new float[PrintW * 3];                      // the arcs' half thickness per third of a column (antialiasing along the arc)
+        for (int k = 0; k < half3.Length; k++)
         {
-            float mid = Mathf.Abs((ci + 0.5f) * (360f / cols) - 180f);
-            if (mid < stripA0 || mid > stripA1) continue;
-            float t = (mid - stripA0) / (stripA1 - stripA0);
-            rowsOf[ci] = 1 + Mathf.FloorToInt(3f * Mathf.Pow(Mathf.Sin(Mathf.PI * t), 0.8f));
+            float aph = Mathf.Abs((k + 0.5f) / 3f * (360f / PrintW) - 180f);
+            if (aph > arcA0 && aph < arcA1) half3[k] = arcHalf * Mathf.Pow(Mathf.Sin(Mathf.PI * (aph - arcA0) / (arcA1 - arcA0)), 0.6f);
         }
         for (int y = 0; y < PrintH; y++)
             for (int x = 0; x < PrintW; x++)
             {
-                int ci = x * cols / PrintW, row = (PrintH - 1 - y) / rowPx;      // row 0 = the outer row
-                float c = row < rowsOf[ci] && ((ci + row) & 1) == 0 ? 1f : 0f;
-                // the wordmark on top, the short text at the bottom (letters 3.5 x 4.29 px per cell, bold)
-                c = Mathf.Max(c, Text(Brand, x, y, PrintW * 0.5f, cw, chp, ppc, textY0, false));
-                c = Mathf.Max(c, Text(Second, x, y, 0f, cw, chp, ppc, textY0, true));
+                int hits = 0;
+                for (int sy = 0; sy < 3; sy++)
+                {
+                    float v = (y + (sy + 0.5f) / 3f) / PrintH - 0.5f;
+                    for (int sx = 0; sx < 3; sx++) if (Mathf.Abs(v) < half3[x * 3 + sx]) hits++;
+                }
+                float c = hits / 9f;
+                // the wordmark on top (7 cells high, 30 rows), the short text at the bottom (bigger: 38 rows), both bold
+                c = Mathf.Max(c, Text(Brand, x, y, PrintW * 0.5f, 3.5f, 30f / 7f, 4f, 9f, false, 1.4f));
+                c = Mathf.Max(c, Text(Second, x, y, 0f, 4.3f, 38f / 7f, 4.5f, 5f, true, 1.5f));
                 cov[y * PrintW + x] = (byte)Mathf.RoundToInt(Mathf.Clamp01(c) * 255f);
             }
         var tex = new Texture2D(PrintW, PrintH, r8 ? TextureFormat.R8 : TextureFormat.RGBA32, true, true) { name = "F2Print", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 0 };
@@ -92,7 +92,7 @@ public static class CarMicro
     }
 
     // coverage of `str` (centred on column xc, wrapping round the strip) at texel (x, y); 6-cell advance per letter; upright: turned half a round (for the bottom of the wheel)
-    static float Text(string str, int x, int y, float xc, float cw, float chp, float ppc, float y0, bool upright)
+    static float Text(string str, int x, int y, float xc, float cw, float chp, float ppc, float y0, bool upright, float weight)
     {
         float half = (6f * str.Length - 1f) * 0.5f;
         float dx = x + 0.5f - xc;
@@ -103,6 +103,6 @@ public static class CarMicro
         if (gx < -0.5f || gx > 6f * str.Length || gy < -0.7f || gy > 7.7f) return 0f;
         int li = Mathf.FloorToInt(gx / 6f);
         if (li < 0 || li >= str.Length || str[li] == ' ') return 0f;
-        return VectorFont.Cov(str[li], gx - li * 6f, gy, ppc, 1.4f);
+        return VectorFont.Cov(str[li], gx - li * 6f, gy, ppc, weight);
     }
 }
