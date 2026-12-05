@@ -310,6 +310,7 @@ public class DebugShots : MonoBehaviour
         Grade.ToneExposure = GetF(q, "gexp", Grade.ToneExposure); Grade.ContrastK = GetF(q, "gcon", Grade.ContrastK); Grade.GammaAdd = GetF(q, "ggam", Grade.GammaAdd);
         float[] rv = Floats(Get(q, "roll", ""));
         if (rv.Length >= 4) Grade.PaintRoll = new Vector4(rv[0], rv[1], rv[2], rv[3]);
+        Grade.FogKeepOn = Get(q, "fogkeep", "1") != "0";
         Sky.AmbK = GetF(q, "amb", 1f); Sky.SkyDir = GetF(q, "skydir", Sky.SkyDir); CarSunShadow.SoftK = GetF(q, "soft", CarSunShadow.SoftK);
         if (Get(q, "autofill", "1") == "0") MapEdits.AutoOff = true; // autofill=0: without the generated scenery fill (MapEdits/Auto, A/B)
         ShotsCanvas(Mathf.Clamp(GetInt(q, "w", 1280), 64, 8192), Mathf.Clamp(GetInt(q, "h", 720), 64, 8192));

@@ -160,8 +160,10 @@ public static class Grade
     }
     // a colour tuned under the old curve (the fog and horizon: Sky.cs), re-found so it looks the same on screen under the
     // current one (load time only: a few rounds of scaling each channel by how far it still is from the old result)
+    public static bool FogKeepOn = true; // (DebugShots fogkeep=0: the authored colour as it is, A/B)
     public static Color FogKeep(Color srgb)
     {
+        if (!FogKeepOn) return srgb;
         var want = Apply(srgb, true).linear; var x = srgb.linear;
         for (int it = 0; it < 12; it++)
         {

@@ -317,7 +317,7 @@ public class Sky : MonoBehaviour
         strength *= (hazeForest ? 1.3f : 1f) * (1f - 0.5f * w); sunW *= 1f - w;
         var warm = new Color(Mathf.Min(k.fog.r * 1.10f, 1f), Mathf.Min(k.fog.g * 0.92f, 1f), Mathf.Min(k.fog.b * 0.70f, 1f), 1f);
         warm = Color.Lerp(warm, new Color(1f, 0.78f, 0.52f), tod == TimeOfDay.Kind.Evening ? 0.5f : 0.15f);
-        var lin = warm.linear;
+        var lin = Grade.FogKeep(warm).linear;
         Shader.SetGlobalVector("_F2HazeSun", new Vector4(hazeSun.x, hazeSun.y, hazeSun.z, sunW));
         Shader.SetGlobalVector("_F2HazeCol", new Vector4(lin.r, lin.g, lin.b, 1f));
         // density 1/1100 m: ~5 % at 400 m, ~10 % at 1 km on top of the linear fog (which only starts at ~350 m), so the
@@ -333,9 +333,10 @@ public class Sky : MonoBehaviour
             skyInst.SetFloat("_AtmosphereThickness", k.atmosphere); skyInst.SetFloat("_Exposure", k.exposure);
             skyInst.SetColor("_SkyTint", k.tint);
         }
-        RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = k.fog;
+        // (the fog and haze colours were tuned under the old tone curve: Grade.FogKeep gives the same colour on screen)
+        RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = Grade.FogKeep(k.fog);
         RenderSettings.fogStartDistance = k.fogStart; RenderSettings.fogEndDistance = k.fogEnd;
-        var cam = Camera.main; if (cam != null && cam.clearFlags == CameraClearFlags.SolidColor) cam.backgroundColor = Grade.Apply(k.fog); // no shader grades it
+        var cam = Camera.main; if (cam != null && cam.clearFlags == CameraClearFlags.SolidColor) cam.backgroundColor = Grade.Apply(RenderSettings.fogColor); // no shader grades it
         PushHaze(k);
     }
 
@@ -461,7 +462,6 @@ public class Sky : MonoBehaviour
             float e = dryGrade.exposure * Grade.BaseExposure; var f = dryLook.fog.linear;
             dryLook.fog = new Color(Mathf.Min(f.r / (dryGrade.tint.x * e), 1f), Mathf.Min(f.g / (dryGrade.tint.y * e), 1f), Mathf.Min(f.b / (dryGrade.tint.z * e), 1f), 1f).gamma;
         }
-        dryLook.fog = Grade.FogKeep(dryLook.fog); // (tuned under the old tone curve: the same colour on screen under the new one)
         if (sun != null) hazeSun = -sun.transform.forward;
         var k = Wetted(dryLook, Weather.Wetness);
         sunLight = sun; sunBase = -1f; // dimmed in Create, after the road has read the dry sun colour and the bake is done
@@ -482,7 +482,8 @@ public class Sky : MonoBehaviour
             RenderSettings.skybox = skyMat; skyInst = skyMat;
         }
         // the cloud shader paints the horizon in exactly this colour, so sky and fogged hills always meet
-        RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = k.fog;
+        // (the fog and haze colours were tuned under the old tone curve: Grade.FogKeep gives the same colour on screen)
+        RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = Grade.FogKeep(k.fog);
         RenderSettings.fogStartDistance = k.fogStart; RenderSettings.fogEndDistance = k.fogEnd;
         PushHaze(k);
         if (sun != null) RenderSettings.sun = sun; // the skybox's sun disk follows the world sun, not the cars' one
