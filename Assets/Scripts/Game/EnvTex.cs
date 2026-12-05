@@ -20,19 +20,12 @@
 //                      the cut-out areas and the mip chain keeps each card's coverage, so trees do not thin out or get
 //                      dark fringes in the distance.
 using UnityEngine;
+using static ProcNoise;
 
 public static class EnvTex
 {
     // ---------------------------------------------------------------- noise (tileable over 0..1)
-    static float Hash(int x, int y, int s)
-    {
-        unchecked
-        {
-            int h = x * 374761393 + y * 668265263 + s * 2147483;
-            h = (h ^ (int)((uint)h >> 13)) * 1274126177;
-            return (uint)(h ^ (int)((uint)h >> 16)) / 4294967296f;
-        }
-    }
+    // Hash: shared, byte-identical copies in ProcNoise.cs (using static ProcNoise)
     static float VN(float u, float v, int c, int s)
     {
         float fx = u * c, fy = v * c; int i = Mathf.FloorToInt(fx), j = Mathf.FloorToInt(fy);
