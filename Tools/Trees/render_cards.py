@@ -94,23 +94,25 @@ def poplar(seed):
     return G.grow(P, seed), {0: "lime"}, "oak"
 
 
-def stone_pine(seed):
-    # umbrella pine (Pinus pinea): a tall bare trunk, leaning a little, forking into limbs that carry a wide flat crown
-    # of needle tufts
+def stone_pine(seed, lean=2.0, spread=1.0):
+    # umbrella pine (Pinus pinea): a tall bare trunk forking near the top into a few limbs that carry a broad, dense,
+    # flat-bottomed dome of needle tufts with a smooth outline (the crown is cut to that dome: no ragged arms)
     P = {"levels": [
-        dict(length=6.8, radius=0.30, sections=10, segments=8, taper=0.55, gnarl=0.05, children=5, start=0.78, end=1.0),
-        dict(length=3.8, radius=0.75, sections=7, segments=6, taper=0.7, gnarl=0.12, force=(0, 0, 1), force_k=0.0015,
-             angle=48, angle_var=10, len_var=0.15, children=6, start=0.3, end=1.0),
-        dict(length=2.0, radius=0.6, sections=5, segments=4, taper=0.8, gnarl=0.15, force=(0, 0, 1), force_k=0.005,
-             angle=58, angle_var=15, len_var=0.25, children=11, start=0.15, end=1.0),
+        dict(length=6.8, radius=0.30, sections=10, segments=8, taper=0.55, gnarl=0.04, children=6, start=0.74, end=1.0),
+        dict(length=4.2 * spread, radius=0.75, sections=7, segments=6, taper=0.7, gnarl=0.1, force=(0, 0, 1), force_k=0.001,
+             angle=56, angle_var=8, len_var=0.12, children=7, start=0.3, end=1.0),
+        dict(length=2.0, radius=0.6, sections=5, segments=4, taper=0.8, gnarl=0.15, force=(0, 0, 1), force_k=0.006,
+             angle=55, angle_var=15, len_var=0.25, children=11, start=0.15, end=1.0),
         dict(length=0.75, radius=0.6, sections=3, segments=3, taper=0.85, gnarl=0.2, force=(0, 0, 1), force_k=0.008,
-             angle=55, angle_var=20, len_var=0.3)],
-        "leaves": dict(level=[2, 3], count=10, ref_len=0.7, size=0.72, size_var=0.25, start=0.4, angle=25, double=True, kind=0, tip=True)}
+             angle=50, angle_var=20, len_var=0.3)],
+        "leaves": dict(level=[2, 3], count=14, ref_len=0.7, size=0.8, size_var=0.2, start=0.35, angle=25, double=True, kind=0, tip=True)}
     T = G.grow(P, seed)
     lo, hi = G.bounds(T)
-    z0 = 6.8 * 0.92
-    envelope(T, seed, cz=z0 + 0.35 * (hi[2] - z0), rz=0.75 * (hi[2] - z0), rx=10.0, lobes=0.1, squash=(z0, 0.55))
-    G.transform(T, M=G.rot_axis((0, 1, 0), math.radians(5)))
+    z0 = 6.8 * 0.9
+    reach = max(abs(lo[0]), abs(hi[0]), abs(lo[1]), abs(hi[1]))
+    envelope(T, seed, cz=z0 + 0.3 * (hi[2] - z0), rz=0.62 * (hi[2] - z0), rx=0.86 * reach, lobes=0.05, flat_bottom=True,
+             squash=(z0, 0.6))
+    if lean: G.transform(T, M=G.rot_axis((0, 1, 0), math.radians(lean)))
     return T, {0: "tuft"}, "pine"
 
 
@@ -258,7 +260,7 @@ SPECIES = {
     "broadleaf2": lambda: broadleaf(33, k=1.08, rxk=0.40, lobes=0.2),
     "broadleaf3": lambda: broadleaf(47, k=0.95, rxk=0.33, lobes=0.13),
     "oak2": lambda: oak(31),
-    "pine2": lambda: stone_pine(19),
+    "pine2": lambda: stone_pine(31, lean=-2.5, spread=1.1),
     "palm2": lambda: palm(11),
     "poplar2": lambda: poplar(23),
 }
