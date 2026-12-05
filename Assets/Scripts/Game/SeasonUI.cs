@@ -123,7 +123,7 @@ public sealed class SeasonUI
     UiKit.Frame Page(bool nav, string caption = null)
     {
         UiKit.PaperPage();
-        if (nav) return m.Masthead(UiKit.NavPlay, 72f);
+        if (nav) return m.Masthead(UiKit.NavCareer, 72f);
         var f = UiKit.PaperFrame(72f);
         UiKit.Masthead(f, UiKit.NavNone, false, caption);
         return f;

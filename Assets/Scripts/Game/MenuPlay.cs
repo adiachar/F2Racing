@@ -46,21 +46,23 @@ public sealed partial class MenuUI
         var f = Masthead(UiKit.NavPlay);
         bool champ = mode == ModeChampionship;
         menuCls = cls;
-        StepIndicator(f.x0, f.top - U(2), champ);
+        if (!((mode == ModeQuick || mode == ModeWeekend) && step != StepMode)) StepIndicator(f.x0, f.top - U(2), champ);
 
         float cTop = f.top + U(34), bottom = f.foot - U(12);
         var ch = Choice.None;
         BeginNav();
-        if (step == StepMode) DrawModeStep(f.x0, f.x1, cTop, bottom);
+        bool combined = (mode == ModeQuick || mode == ModeWeekend) && step != StepMode;
+        if (combined) ch = DrawRaceSetup(ref map, ref cls, ref riv, ref diff, loaded, loadedFor, f.x0, f.x1, cTop, bottom);
+        else if (step == StepMode) DrawModeStep(f.x0, f.x1, cTop, bottom);
         else if (step == StepCircuit) DrawCircuitStep(ref map, loaded, loadedFor, f.x0, f.x1, cTop, bottom);
         else ch = DrawSetupStep(ref map, ref cls, ref riv, ref diff, f.x0, f.x1, cTop, bottom);
         EndNav();
 
         // ---- the action row: Back (a link) on the left, the step's own actions
         UiKit.Hair(f.x0, f.x1, f.foot);
-        string backSub = step == StepMode ? "Home" : step == StepCircuit ? "Mode" : champ ? "Mode" : "Circuit";
+        string backSub = step == StepMode || combined ? "Home" : step == StepCircuit ? "Mode" : champ ? "Mode" : "Circuit";
         if (UiKit.Link(new Rect(f.x0, f.actY - U(22), U(84), U(44)), "\u2039  Back", backSub)) Back();
-        if (step == StepSetup) ch = SetupActions(f, map, riv, ch);
+        if (step == StepSetup || combined) ch = SetupActions(f, map, riv, ch);
         else if (UiKit.BlackButton(NextRect(f), "Next")) GoPlay(step == StepMode && champ ? StepSetup : step == StepMode ? StepCircuit : StepSetup, 1);
         return ch;
     }
@@ -146,13 +148,13 @@ public sealed partial class MenuUI
         return mapOrder[((pos + d) % n + n) % n];
     }
 
-    void DrawCircuitStep(ref int map, Track loaded, int loadedFor, float x0, float x1, float cTop, float bottom)
+    void DrawCircuitStep(ref int map, Track loaded, int loadedFor, float x0, float x1, float cTop, float bottom, float rightW = 0f, float topPad = 0f)
     {
-        float W = x1 - x0, L = W * 0.38f, bodyY = cTop;
+        float W = x1 - x0, L = W * (rightW > 0f ? 0.27f : 0.38f), bodyY = cTop + topPad;
         if (mapOrder == null) BuildOrder();
         int n = mapOrder.Length;
         float bw = U(44), mapTop = bodyY - U(4), mapBottom = bottom - U(16);
-        var area = new Rect(x0 + L + U(12), mapTop, W - L - U(12), mapBottom - mapTop);
+        var area = new Rect(x0 + L + U(12), mapTop, W - L - U(12) - rightW, mapBottom - mapTop);
         var prevB = new Rect(area.x, area.center.y - bw * 0.5f, bw, bw);
         var nextB = new Rect(area.xMax - bw, prevB.y, bw, bw);
         var mapR = new Rect(prevB.xMax + U(8), area.y, nextB.x - U(8) - prevB.xMax - U(8), area.height);
@@ -229,6 +231,61 @@ public sealed partial class MenuUI
             UiKit.PopAlpha();
         }
         PrefetchNeighbours(map, loaded, loadedFor);
+    }
+
+    // ================================================================== the race setup page (Quick race / Race weekend)
+    // one page: mode tabs, the circuit (name, specs) on the left, the map in the middle, the session rows on the right,
+    // the red START in the action row (SetupActions)
+    static readonly int[] RaceTabs = { ModeQuick, ModeWeekend, ModePractice };
+    static readonly string[] RaceTabNames = { "Quick race", "Race weekend", "Practice" };
+    Choice DrawRaceSetup(ref int map, ref int cls, ref int riv, ref int diff, Track loaded, int loadedFor, float x0, float x1, float cTop, float bottom)
+    {
+        var ch = Choice.None;
+        float W = x1 - x0, rightW = Mathf.Min(W * 0.34f, U(300)), tabH = U(30);
+        bool pg = map == playgroundIdx;
+
+        // ---- the mode tabs (a tap switches mode; Practice has its own pages with the lap records)
+        float tx = x0, eT = UiKit.Enter(KeySetup, 0);
+        UiKit.PushAlpha(eT);
+        for (int i = 0; i < RaceTabs.Length; i++)
+        {
+            string tn = RaceTabNames[i];
+            float tw = UiKit.Width(tn, UiKit.Heavy, 12f) + U(22);
+            var tr = new Rect(tx, cTop - U(6), tw, tabH);
+            bool on = RaceTabs[i] == mode;
+            if (UiKit.Press(tr, !on, out float tp))
+            {
+                mode = RaceTabs[i]; PlayerPrefs.SetInt("gameMode", mode);
+                if (mode == ModePractice) GoPlay(StepCircuit, 1);
+            }
+            UiKit.Text(tr, tn, UiKit.Heavy, 12f, on ? UiKit.Ink : Color.Lerp(UiKit.InkMuted, UiKit.Ink, tp), TextAnchor.MiddleCenter);
+            if (on) UiKit.Rect(new Rect(tr.x + U(8), tr.yMax - U(2), tr.width - U(16), U(2)), UiKit.Red);
+            tx += tw;
+        }
+        UiKit.Hair(x0, x1, cTop - U(6) + tabH, UiKit.PaperTrack);
+        UiKit.PopAlpha();
+
+        // ---- circuit + map (left and middle)
+        DrawCircuitStep(ref map, loaded, loadedFor, x0, x1, cTop, bottom, rightW, tabH + U(10));
+        pg = map == playgroundIdx;
+
+        // ---- the session rows (right)
+        bool champ = false;
+        int[] mainT = mode == ModeWeekend ? TilesWeekendMain : TilesQuickMain, moreT = TilesQuickMore;
+        int[] list = setupMore ? moreT : mainT;
+        float rx = x1 - rightW, top = cTop + tabH + U(4), avail = bottom - top - U(30);
+        float rh = Mathf.Clamp(avail / list.Length, U(34), U(48));
+        UiKit.Hair(rx, x1, top, UiKit.Ink);
+        for (int i = 0; i < list.Length; i++)
+        {
+            var r = new Rect(rx, top + i * rh, rightW, rh);
+            SetupCell(list[i], r, UiKit.Enter(KeySetup, 1 + i), map, ref cls, ref riv, ref diff, champ, pg, ref ch);
+        }
+        float my = top + list.Length * rh + U(2);
+        var mr = new Rect(rx, my, rightW, U(30));
+        if (UiKit.Press(mr, true, out float pm)) setupMore = !setupMore;
+        UiKit.Text(mr, setupMore ? "\u2039  Main options" : "More options  \u203A", UiKit.Heavy, 11.5f, Color.Lerp(UiKit.InkSub, UiKit.Red, pm), TextAnchor.MiddleRight);
+        return ch;
     }
 
     // the map itself: a tap = the next circuit, a sideways swipe = next (to the left) / previous (to the right).
