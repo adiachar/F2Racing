@@ -8,8 +8,8 @@
 // Circuits without a table are not touched (their layout is byte for byte the generic one).
 //
 // Sources: satellite imagery for what is where and how it is painted, and Sentinel-2 L2A (10 m) NDVI sampled 4-8 m
-// beyond the track edge along the game's own centreline (Tools/RealWorld georef) for where the ground beside the
-// track is paved (bare) rather than grass. Zones are in metres along the lap from the start line, as the game builds
+// beyond the track edge along the game's own centreline for where the ground beside the track is paved (bare) rather
+// than grass (Tools/RealWorld/runoff_ndvi.py prints those runs for a circuit; pit lane and service roads show too). Zones are in metres along the lap from the start line, as the game builds
 // the circuit (Track.ds steps), side +1 = left, -1 = right in the direction of travel.
 namespace FormulaSim
 {
