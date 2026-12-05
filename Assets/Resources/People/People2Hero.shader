@@ -36,6 +36,31 @@ Shader "F2/People2Hero"
 
             sampler2D _MainTex, _NrmTex;
             float4 _Pal[24];
+            float4 _F2Caps[36]; float _F2CapN;   // (PeopleCapsules.cs: the hero drivers' helmet / torso / arm capsules; 0 in a race)
+
+            // the key light past the capsules: per capsule the closest approach of the ray from p towards the light to its
+            // axis, lit when it passes outside the radius, a penumbra widening with the distance to the caster (a soft
+            // box), only casters on the light's side (a lit surface is never shadowed by its own convex capsule)
+            float F2Capsules(float3 p, float3 L)
+            {
+                float vis = 1.0;
+                int n = (int)(_F2CapN + 0.5);
+                for (int k = 0; k < 18; k++)
+                {
+                    if (k >= n) break;
+                    float4 ca = _F2Caps[k * 2], cb = _F2Caps[k * 2 + 1];
+                    float3 ba = cb.xyz - ca.xyz, pa = p - ca.xyz;
+                    float bL = dot(ba, L), bb = dot(ba, ba);
+                    float s = saturate((dot(pa, ba) - dot(pa, L) * bL) / max(bb - bL * bL, 1e-6));
+                    float3 q = ca.xyz + ba * s;
+                    float t = dot(q - p, L);
+                    float d = length(q - (p + L * max(t, 0.0)));
+                    float w = 0.02 + 0.22 * max(t, 0.0);
+                    float o = 1.0 - smoothstep(ca.w - w, ca.w + w, d);
+                    vis *= 1.0 - o * saturate(t * 12.0) * 0.85;
+                }
+                return vis;
+            }
 
             struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; float4 tangent : TANGENT; float4 color : COLOR; float2 uv : TEXCOORD0; };
             struct v2f
@@ -115,7 +140,9 @@ Shader "F2/People2Hero"
             #if defined(F2_ULTRA_SHADOWS)
                 float kocc = 1.0 - 0.2 * occ;    // (Ultra: real shadows on the key light, only the folds' share)
             #else
-                float kocc = 1.0 - 0.55 * occ;   // (the key light's share of the occlusion: a soft stand-in for its shadow)
+                // the folds' share of the occlusion, and the helmet's / arms' soft capsule shadows (PeopleCapsules.cs; the
+                // point moved 2.5 cm out along its normal so a capsule a little bigger than the cloth does not shade it)
+                float kocc = (1.0 - 0.45 * occ) * F2Capsules(i.wp + N0 * 0.025, L);
             #endif
                 float3 sheen = alb * (fr * fr * 0.5 + fr * 0.12) * (diff * kocc * _LightColor0.rgb * 0.6 + amb * 0.5) * matte;   // (softer: the previews' cloth has no velvet rim)
                 float3 lit = (diff * kocc * _LightColor0.rgb + amb * 0.9) * (0.35 + 0.65 * cav);   // (ambient 1.1 -> 0.9: more shape from the key light, less flat fill)
@@ -128,9 +155,12 @@ Shader "F2/People2Hero"
                 float3 cg = col * ex;
                 float m = max(cg.r, max(cg.g, cg.b)) + 1e-4;
                 float e = max(m - 0.5, 0.0);
-                float m2 = m - e + 0.38 * (1.0 - exp(-e * 2.6));    // (knee 0.5, towards 0.88)
+                // (matte cloth rolls off sooner, as the film-like previews: knee 0.45 towards 0.78; lacquer keeps 0.5 -> 0.88)
+                float kn = lerp(0.5, 0.45, matte), cl = lerp(0.38, 0.33, matte);
+                e = max(m - kn, 0.0);
+                float m2 = m - e + cl * (1.0 - exp(-e / cl));
                 cg *= m2 / m;
-                cg = lerp(cg, float3(m2, m2, m2), 0.25 * saturate(e));
+                cg = lerp(cg, float3(m2, m2, m2), lerp(0.25, 0.4, matte) * saturate(e * 1.5));
                 col = cg / ex;
                 fixed4 c = fixed4(col, 1);
                 UNITY_APPLY_FOG(i.fogCoord, c);

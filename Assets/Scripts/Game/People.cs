@@ -578,6 +578,7 @@ public static class People
                 if (want != curMats) { curMats = want; smr.sharedMaterials = want; }
             }
             smr.quality = l == 0 ? SkinQuality.Bone4 : SkinQuality.Bone2;
+            PeopleCapsules.Set(this, l == 0 && body.matsH1 != null && body.mesh.GetLength(1) >= 4); // (the pack driver's hero mesh: helmet and arms cast soft capsule shadows)
             smr.localBounds = new Bounds(Vector3.zero, new Vector3(3f, 3f, 3f)); // (root bone space: around the pelvis, any posture)
         }
         public void Dress(int outfit, Livery l, int seed) { Palette(pal, outfit, l, seed); mpb.SetVectorArray("_Pal", pal); smr.SetPropertyBlock(mpb); }
@@ -642,7 +643,7 @@ public static class People
         }
         public Vector3 Pelvis => b[JPelvis].position;
         public Vector3 ForearmDir(bool left) { Vector3 d = b[left ? JHandL : JHandR].position - b[left ? JLoL : JLoR].position; return d.sqrMagnitude > 1e-8f ? d.normalized : tr.forward; }
-        public void Destroy() { if (go != null) Object.Destroy(go); }
+        public void Destroy() { PeopleCapsules.Set(this, false); if (go != null) Object.Destroy(go); }
     }
 
     // a random-ish body / height for a person (BodyOf: the old Quaternius bodies, used by the baked far crews)
