@@ -3,6 +3,7 @@
 using System.Collections.Generic;
 using FormulaSim;
 using UnityEngine;
+using static ProcNoise;
 
 public static class WorldBuilder
 {
@@ -110,29 +111,7 @@ public static class WorldBuilder
     }
 
     // ---------------------------------------------------------------- procedural textures
-    static float Hash(int x, int y, int s)
-    {
-        unchecked
-        {
-            int h = x * 374761393 + y * 668265263 + s * 2147483;
-            h = (h ^ (int)((uint)h >> 13)) * 1274126177;
-            return (uint)(h ^ (int)((uint)h >> 16)) / 4294967296f;
-        }
-    }
-    static float Fbm(float u, float v, int cells, int oct, int s)
-    {
-        float sum = 0, amp = 1, norm = 0; int c = cells;
-        for (int o = 0; o < oct; o++)
-        {
-            float fx = u * c, fy = v * c; int i = Mathf.FloorToInt(fx), j = Mathf.FloorToInt(fy);
-            float a = fx - i, b = fy - j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
-            int i0 = ((i % c) + c) % c, j0 = ((j % c) + c) % c, i1 = (i0 + 1) % c, j1 = (j0 + 1) % c;
-            float h00 = Hash(i0, j0, s + o), h10 = Hash(i1, j0, s + o), h01 = Hash(i0, j1, s + o), h11 = Hash(i1, j1, s + o);
-            sum += amp * Mathf.Lerp(Mathf.Lerp(h00, h10, a), Mathf.Lerp(h01, h11, a), b);
-            norm += amp; amp *= 0.5f; c *= 2;
-        }
-        return sum / norm;
-    }
+    // Hash, Fbm: shared, byte-identical copies in ProcNoise.cs (using static ProcNoise)
     public static Texture2D Tex(int w, int h, System.Func<float, float, int, int, Color32> f)
     {
         var t = new Texture2D(w, h, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 4 };

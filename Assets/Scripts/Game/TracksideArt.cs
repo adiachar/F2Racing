@@ -26,6 +26,7 @@
 //  Atlas alpha: 1 everywhere except glass (glazing, curtain-wall panes, balustrades, the dark-glass swatch), where it
 //  is lower the more mirror-like the glass; Baked.shader's F2_GLASS (Medium / High) reflects the sky there.
 using UnityEngine;
+using static ProcNoise;
 
 public static class TracksideArt
 {
@@ -194,15 +195,7 @@ public static class TracksideArt
     }
     static Color32 Mix(Color32 a, Color32 b, float t) => new Color32(B(a.r + (b.r - a.r) * t), B(a.g + (b.g - a.g) * t), B(a.b + (b.b - a.b) * t), 255);
 
-    static float Hash(int x, int y, int s)
-    {
-        unchecked
-        {
-            int h = x * 374761393 + y * 668265263 + s * 2147483;
-            h = (h ^ (int)((uint)h >> 13)) * 1274126177;
-            return (uint)(h ^ (int)((uint)h >> 16)) / 4294967296f;
-        }
-    }
+    // Hash, Noise: shared, byte-identical copies in ProcNoise.cs (using static ProcNoise)
     static byte B(float v) => (byte)Mathf.Clamp(v, 0, 255);
     static Color32 Mul(Color32 c, float k) => new Color32(B(c.r * k), B(c.g * k), B(c.b * k), c.a);
 
@@ -526,13 +519,6 @@ public static class TracksideArt
     }
 
     // ---------------------------------------------------------------- surface detail (right half of the atlas)
-    // smooth value noise (no tiling needed: each region is mapped whole onto one block, rail or panel)
-    static float Noise(float x, float y, int s)
-    {
-        int i = Mathf.FloorToInt(x), j = Mathf.FloorToInt(y); float a = x - i, b = y - j;
-        a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
-        return Mathf.Lerp(Mathf.Lerp(Hash(i, j, s), Hash(i + 1, j, s), a), Mathf.Lerp(Hash(i, j + 1, s), Hash(i + 1, j + 1, s), a), b);
-    }
     static Color32 Tone(Color32 c, float r, float g, float b) => new Color32(B(c.r * r), B(c.g * g), B(c.b * b), 255);
 
     // x 0..255, y 0..255 within the right half
