@@ -41,7 +41,7 @@ Shader "F2/BakedCutout"
                 float2 uv : TEXCOORD0;
                 half4 color : TEXCOORD1;
                 UNITY_FOG_COORDS(2)
-                float dist : TEXCOORD3; // view depth (m) / lens zoom: the fence veil also grows with distance
+                float2 dz : TEXCOORD3; // x: view depth (m) / lens zoom (the fence veil also grows with distance); y: 0..1 long lens
             };
 
             sampler2D _MainTex;
@@ -64,8 +64,9 @@ Shader "F2/BakedCutout"
                 // factor is 1 at a vertical field of view of 35 deg or wider (0.315 = tan 17.5 deg), so the chase,
                 // cockpit and halo cameras (36-80 deg after the wide-screen fit) and the cube reflections are unchanged;
                 // rho in the pixel shader still veils the wires wherever they get near the pixel size (grazing views).
+                // y: how much of a long lens this is (0 at 35 deg and wider, 1 from ~18 deg in): the grazing veil's tone
                 float zoom = max(1.0, abs(UNITY_MATRIX_P[1][1]) * 0.315);
-                o.dist = -UnityObjectToViewPos(v.vertex.xyz).z / zoom;
+                o.dz = float2(-UnityObjectToViewPos(v.vertex.xyz).z / zoom, saturate(zoom - 1.0));
                 UNITY_TRANSFER_FOG(o, o.pos);
                 return o;
             }
@@ -88,7 +89,7 @@ Shader "F2/BakedCutout"
                 if (_Veil > 0.5)
                 {
                     float rho = max(dot(dx, dx), dot(dy, dy));                 // (texels per pixel)^2 along the long axis
-                    float veil = max(saturate((rho - 1.0) * 0.5), saturate((i.dist - 22.0) / 38.0));
+                    float veil = max(saturate((rho - 1.0) * 0.5), saturate((i.dz.x - 22.0) / 38.0));
                     // Seen along the track the mesh closes up: the openings shrink with the cosine of the view angle
                     // while the round wires keep their width, so a fence that is ~28 % wire face-on is a grey haze
                     // band far down the straight, not a clear pane. an = how stretched the pixel's footprint is on the
@@ -97,6 +98,10 @@ Shader "F2/BakedCutout"
                     float an = clamp(rho / max(det, 1e-6), 1.0, 12.0);
                     float f = 1.0 - sqrt(1.0 - _Mean);
                     float mean = min(1.0 - (1.0 - saturate(f * an)) * (1.0 - f), 0.62);
+                    // a long lens (TV) sees a fence edge-on over much of its frame: the veil there rises only to 0.38
+                    // (face-on still _Mean), so a fence between the camera and the cars reads as a light haze, not a
+                    // grey sheet; the wide views (chase, cockpit: dz.y = 0) keep the look as it was
+                    mean = lerp(mean, lerp(_Mean, max(_Mean, 0.38), saturate((an - 1.0) * 0.2)), i.dz.y);
                     float aW = saturate(a);
                     float2 sp = i.pos.xy;
                     float ign = frac(52.9829189 * frac(dot(sp, float2(0.06711056, 0.00583715)))); // screen noise 0..1
