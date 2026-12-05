@@ -5,8 +5,8 @@
 // into one render texture: no MSAA, 120 m far plane, no shadows. It is drawn only while the main camera sits at the
 // cockpit / halo position (from the chase or TV views the mirrors are a few pixels), and only every second frame
 // (30 Hz at 60 fps). Ultra: 384 x 96, everything the main camera draws. High (graphics levels plan step 3, Dec 2026):
-// 256 x 64 and the trackside (Default layer: road, kerbs, barriers, scenery) only within 60 m; the cars to the far
-// plane, the sky as the clear. CarPaint's mirror glass (the "metal" part's faces at |x| > 0.45, object y 0.702 .. 0.745)
+// 256 x 64, the trackside (Default layer: road, kerbs, barriers, scenery) only within 40 m, the cars to the far plane,
+// the sky as the clear, and the LODs picked for the mirror's real size (a fifth of the LOD bias while it is drawn). CarPaint's mirror glass (the "metal" part's faces at |x| > 0.45, object y 0.702 .. 0.745)
 // reads its half of the texture (_F2MirrorTex, _F2MirrorOn 1), flipped as a mirror flips, and shows it as the glass's
 // final colour (the texture already holds the graded world: no second grade). Nothing per frame allocates; off = one
 // bool test. DebugShots himirror=0 keeps High's mirrors off (A/B).
@@ -16,8 +16,10 @@ public class CarMirrors : MonoBehaviour
 {
     const int W = 384, H = 96;          // Ultra
     const int HighW = 256, HighH = 64;  // High
-    const float HighTrackside = 60f;    // High: Default-layer renderers beyond this are not drawn into the mirrors
+    const float HighTrackside = 40f;    // High: Default-layer renderers beyond this are not drawn into the mirrors
+    const float HighLodBias = 0.2f;     // High: LOD bias while the mirrors are drawn (x the game's)
     public static bool HighOff;         // DebugShots himirror=0
+    public static bool EveryFrame;      // DebugShots hievery=1: drawn every frame, so one frame's PERF_STATS holds its cost (measuring)
     static readonly int OnId = Shader.PropertyToID("_F2MirrorOn"), TexId = Shader.PropertyToID("_F2MirrorTex");
     static int levelAt = -1000; static bool high;
     Camera cam; RenderTexture rt; bool on, madeUltra; int frame;
@@ -41,9 +43,16 @@ public class CarMirrors : MonoBehaviour
         if (!on) return;
         if (cam != null && madeUltra != ultra) Release(); // the level changed between High and Ultra: made again at its size
         if (cam == null && !Make(ultra)) { on = false; Shader.SetGlobalFloat(OnId, 0f); return; }
-        if ((++frame & 1) != 0) return; // every second frame: a mirror at 30-60 Hz reads the same at race speed
+        if ((++frame & 1) != 0 && !EveryFrame) return; // every second frame: a mirror at 30-60 Hz reads the same at race speed
         cam.cullingMask = main.cullingMask;
+        if (ultra) { cam.Render(); return; }
+        // High: the LODs picked as for the mirror's real size. Its narrow view (26 deg) would pick them as for a
+        // telephoto (a rival 15 m behind at full detail) for a picture 64 px tall: a fifth of the bias gives the levels
+        // a car or a tree has at that size on screen (the same trick as CarEnv's bake)
+        float bias = QualitySettings.lodBias;
+        QualitySettings.lodBias = bias * HighLodBias;
         cam.Render();
+        QualitySettings.lodBias = bias;
     }
 
     // the main camera at the driver's eye or the halo cam (car frame): where the mirrors are big on screen

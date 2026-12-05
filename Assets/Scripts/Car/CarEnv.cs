@@ -112,7 +112,7 @@ public class CarEnv : MonoBehaviour
     // ---- live cube (Ultra; High refreshed slowly) -----------------------------------------------------------------
     void LiveStep(bool ultra)
     {
-        if (++liveTick < (ultra ? LiveEvery : HighLiveEvery)) return; // a face every second (Ultra) / fourth (High) frame
+        if (++liveTick < (ultra ? LiveEvery : HighLiveEvery) && !CarMirrors.EveryFrame) return; // a face every second (Ultra) / fourth (High) frame (hievery=1: every frame, to measure)
         liveTick = 0;
         if (live == null)
         {
