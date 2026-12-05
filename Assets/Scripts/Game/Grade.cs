@@ -21,10 +21,19 @@ public static class Grade
     // a bright, sunny broadcast look: sunlit asphalt (sRGB 0.38) reads as a clean mid grey, ~0.51 on screen. The bake now
     // has a stronger, warmer sun and a dimmer sky fill (LightBake / Sky.SunAt), so this is a little higher than before.
     public const float BaseExposure = 1.18f;
+    // the filmic tone curve (Grade.cginc F2Tone): y = x (a x + b) / (x (c x + d) + e). ACES' fit (Narkowicz) by default.
+    // It lifts mid-grey (0.18 -> 0.27), so the exposure that keeps the sunlit asphalt where it was is ~0.69 of the old
+    // curve's (ToneExposure). Shots can try others (DebugShots tone=a,b,c,d,e gexp= gcon= ggam=).
+    public static Vector4 ToneA = new Vector4(2.51f, 0.03f, 2.43f, 0.59f); public static float ToneE = 0.14f;
+    public static float ToneExposure = 0.69f, ContrastK = 1f, GammaAdd = 0f;
+    // the car paint's own highlight roll-off (CarPaint.shader PaintRoll), now that the curve has a shoulder: knee and
+    // 1 / (ceiling - knee) for white / grey paint, knee and slope for saturated paint (DebugShots roll=)
+    public static Vector4 PaintRoll = new Vector4(1.2f, 1f / 1.8f, 1.0f, 0.3f);
 
     static readonly int idExp = Shader.PropertyToID("_GradeExposure"), idSat = Shader.PropertyToID("_GradeSat"),
         idTint = Shader.PropertyToID("_GradeTint"), idCon = Shader.PropertyToID("_GradeContrast"),
-        idLift = Shader.PropertyToID("_GradeLift"), idGamma = Shader.PropertyToID("_GradeGamma"), idGain = Shader.PropertyToID("_GradeGain");
+        idLift = Shader.PropertyToID("_GradeLift"), idGamma = Shader.PropertyToID("_GradeGamma"), idGain = Shader.PropertyToID("_GradeGain"),
+        idToneA = Shader.PropertyToID("_GradeToneA"), idToneB = Shader.PropertyToID("_GradeToneB"), idRoll = Shader.PropertyToID("_F2PaintRoll");
 
     public static GradeLook Neutral => new GradeLook { exposure = 1, sat = 1, contrast = 1, tint = Vector3.one, lift = Vector3.zero, gamma = Vector3.zero, gain = Vector3.one };
     public static GradeLook Last = Neutral;
@@ -112,30 +121,52 @@ public static class Grade
     public static void Push(GradeLook g)
     {
         Last = g;
-        Shader.SetGlobalFloat(idExp, g.exposure * BaseExposure);
+        Shader.SetGlobalFloat(idExp, g.exposure * BaseExposure * ToneExposure);
         Shader.SetGlobalFloat(idSat, g.sat * PunchSat);
-        Shader.SetGlobalFloat(idCon, g.contrast * PunchCon);
+        Shader.SetGlobalFloat(idCon, g.contrast * PunchCon * ContrastK);
         Shader.SetGlobalVector(idTint, new Vector4(g.tint.x, g.tint.y, g.tint.z, 1));
         Shader.SetGlobalVector(idLift, new Vector4(g.lift.x * LiftKeep, g.lift.y * LiftKeep, g.lift.z * LiftKeep, 0));
-        Shader.SetGlobalVector(idGamma, new Vector4(g.gamma.x, g.gamma.y, g.gamma.z, 0));
+        Shader.SetGlobalVector(idGamma, new Vector4(g.gamma.x + GammaAdd, g.gamma.y + GammaAdd, g.gamma.z + GammaAdd, 0));
         Shader.SetGlobalVector(idGain, new Vector4(g.gain.x, g.gain.y, g.gain.z, 1));
+        Shader.SetGlobalVector(idToneA, ToneA);
+        Shader.SetGlobalVector(idToneB, new Vector4(ToneE, 0, 0, 0));
+        Shader.SetGlobalVector(idRoll, PaintRoll);
     }
 
     // the same maths on the CPU (for a solid-colour camera background, which no shader draws), sRGB colour in and out
-    static float Tone(float x) { x = Mathf.Max(x, 0); float h = Mathf.Max(x - 0.8f, 0); return Mathf.Min(x, 0.8f + h / (1 + h * 5)); }
-    public static Color Apply(Color srgb)
+    static float Tone(float x) { x = Mathf.Max(x, 0); return Mathf.Clamp01(x * (ToneA.x * x + ToneA.y) / (x * (ToneA.z * x + ToneA.w) + ToneE)); }
+    // the curve before December 2026 (linear to 0.8, hard shoulder): only to keep colours authored against it (FogKeep)
+    static float ToneOld(float x) { x = Mathf.Max(x, 0); float h = Mathf.Max(x - 0.8f, 0); return Mathf.Min(x, 0.8f + h / (1 + h * 5)); }
+    public static Color Apply(Color srgb) => Apply(srgb, false);
+    static Color Apply(Color srgb, bool oldCurve)
     {
-        var g = Last; var c = srgb.linear; float e = g.exposure * BaseExposure;
+        var g = Last; var c = srgb.linear; float e = g.exposure * BaseExposure * (oldCurve ? 1f : ToneExposure);
+        float cK = oldCurve ? 1f : ContrastK, gA = oldCurve ? 0f : GammaAdd;
         // perceptual space (square root of the tone-mapped linear value), saturation there, as Grade.cginc
-        float r = Mathf.Sqrt(Tone(c.r * g.tint.x * e)), gg = Mathf.Sqrt(Tone(c.g * g.tint.y * e)), b = Mathf.Sqrt(Tone(c.b * g.tint.z * e));
+        float T(float x) => oldCurve ? ToneOld(x) : Tone(x);
+        float r = Mathf.Sqrt(T(c.r * g.tint.x * e)), gg = Mathf.Sqrt(T(c.g * g.tint.y * e)), b = Mathf.Sqrt(T(c.b * g.tint.z * e));
         float l = 0.2126f * r + 0.7152f * gg + 0.0722f * b;
         float sa = g.sat * PunchSat; r = l + (r - l) * sa; gg = l + (gg - l) * sa; b = l + (b - l) * sa;
         float P(float v, float lift, float gam, float gain)
         {
-            float p = Mathf.Clamp01((v - 0.45f) * g.contrast * PunchCon + 0.45f);
-            p = p * gain + lift * LiftKeep * (1 - p); p = Mathf.Clamp01(p + gam * p * (1 - p));
+            float p = Mathf.Clamp01((v - 0.45f) * g.contrast * PunchCon * cK + 0.45f);
+            p = p * gain + lift * LiftKeep * (1 - p); p = Mathf.Clamp01(p + (gam + gA) * p * (1 - p));
             return p * p;
         }
         return new Color(P(r, g.lift.x, g.gamma.x, g.gain.x), P(gg, g.lift.y, g.gamma.y, g.gain.y), P(b, g.lift.z, g.gamma.z, g.gain.z), srgb.a).gamma;
+    }
+    // a colour tuned under the old curve (the fog and horizon: Sky.cs), re-found so it looks the same on screen under the
+    // current one (load time only: a few rounds of scaling each channel by how far it still is from the old result)
+    public static Color FogKeep(Color srgb)
+    {
+        var want = Apply(srgb, true).linear; var x = srgb.linear;
+        for (int it = 0; it < 12; it++)
+        {
+            var got = Apply(x.gamma, false).linear;
+            x.r *= Mathf.Clamp(want.r / Mathf.Max(got.r, 1e-4f), 0.5f, 2f);
+            x.g *= Mathf.Clamp(want.g / Mathf.Max(got.g, 1e-4f), 0.5f, 2f);
+            x.b *= Mathf.Clamp(want.b / Mathf.Max(got.b, 1e-4f), 0.5f, 2f);
+        }
+        var o = x.gamma; o.a = srgb.a; return o;
     }
 }

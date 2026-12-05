@@ -277,6 +277,12 @@ public class DebugShots : MonoBehaviour
     internal static int GetInt(Dictionary<string, string> q, string k, int def) => int.TryParse(Get(q, k, ""), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : def;
     internal static float GetF(Dictionary<string, string> q, string k, float def) => float.TryParse(Get(q, k, ""), NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v : def;
     static readonly char[] ListSep = { ',', '|', ';', ' ' };
+    static float[] Floats(string s)
+    {
+        var parts = s.Split(ListSep, System.StringSplitOptions.RemoveEmptyEntries); var r = new List<float>(parts.Length);
+        foreach (var p in parts) if (float.TryParse(p, NumberStyles.Float, CultureInfo.InvariantCulture, out float v)) r.Add(v);
+        return r.ToArray();
+    }
 
     internal void Init(GameManager owner, Dictionary<string, string> query)
     {
@@ -298,6 +304,13 @@ public class DebugShots : MonoBehaviour
         if (Get(q, "photo", "1") == "0") { EnvTex.NoPhotos = true; Sky.NoPhotoSky = true; } // photo=0: procedural textures + sky (A/B)
         if (Get(q, "blob", "1") == "0") CarModel.HideBlob = true; // blob=0: no contact (sky) shade under the cars (A/B)
         if (Get(q, "psh", "1") == "0") CarModel.PlanarShadows = false; // psh=0: no projected sun shadow (A/B)
+        // light and grade trials (Grade.cs, Sky.cs, CarSunShadow.cs): tone=a,b,c,d,e gexp= gcon= ggam= roll=a,b,c,d amb= soft=
+        float[] tv = Floats(Get(q, "tone", ""));
+        if (tv.Length >= 5) { Grade.ToneA = new Vector4(tv[0], tv[1], tv[2], tv[3]); Grade.ToneE = tv[4]; }
+        Grade.ToneExposure = GetF(q, "gexp", Grade.ToneExposure); Grade.ContrastK = GetF(q, "gcon", Grade.ContrastK); Grade.GammaAdd = GetF(q, "ggam", Grade.GammaAdd);
+        float[] rv = Floats(Get(q, "roll", ""));
+        if (rv.Length >= 4) Grade.PaintRoll = new Vector4(rv[0], rv[1], rv[2], rv[3]);
+        Sky.AmbK = GetF(q, "amb", 1f); CarSunShadow.SoftK = GetF(q, "soft", CarSunShadow.SoftK);
         if (Get(q, "autofill", "1") == "0") MapEdits.AutoOff = true; // autofill=0: without the generated scenery fill (MapEdits/Auto, A/B)
         ShotsCanvas(Mathf.Clamp(GetInt(q, "w", 1280), 64, 8192), Mathf.Clamp(GetInt(q, "h", 720), 64, 8192));
     }

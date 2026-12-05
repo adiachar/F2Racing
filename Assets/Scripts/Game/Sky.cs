@@ -165,6 +165,7 @@ public class Sky : MonoBehaviour
     // NOT the bake's: Unity's real-time light intensity is gamma-encoded (lightsUseLinearIntensity off), so it acts ~^2.2
     // in linear and the world's 1.45 -> 1.78 (+22 % in the bake) was +57 % on the paint: blown sun side, dark shade side.
     // carSun keeps the cars ~+15 % over their earlier tuned balance (same direction as the world, same depth).
+    public static float AmbK = 1f; // the sky fill's strength against the sun (1 = as tuned)
     static void SunAt(Light sun, TimeOfDay.Kind t)
     {
         float ambGain = 1.32f, carSun = -1f;
@@ -195,6 +196,12 @@ public class Sky : MonoBehaviour
         }
         // warm ground bounce under the blue sky (the cars' trilight ambient: sky above, bounce below)
         if (t != TimeOfDay.Kind.Night && t != TimeOfDay.Kind.Evening) RenderSettings.ambientGroundColor *= new Color(0.92f, 0.85f, 0.75f);
+        if (t != TimeOfDay.Kind.Night && AmbK != 1f)
+        {
+            // sky fill against the sun (world bake and cars alike; DebugShots amb=)
+            ambGain *= AmbK; float ck = Mathf.Pow(AmbK, 1f / 2.2f); // (the trilight colours are sRGB)
+            RenderSettings.ambientSkyColor *= ck; RenderSettings.ambientEquatorColor *= ck; RenderSettings.ambientGroundColor *= ck;
+        }
         todSun = t == TimeOfDay.Kind.Night ? 0.5f : sun.intensity / 1.25f; // GameManager: car sun = 1.25 x CarSunShare
         CarSunK = carSun > 0f && sun.intensity > 0.01f ? carSun / sun.intensity : 1f;
         bool night = t == TimeOfDay.Kind.Night;
@@ -401,6 +408,7 @@ public class Sky : MonoBehaviour
             float e = dryGrade.exposure * Grade.BaseExposure; var f = dryLook.fog.linear;
             dryLook.fog = new Color(Mathf.Min(f.r / (dryGrade.tint.x * e), 1f), Mathf.Min(f.g / (dryGrade.tint.y * e), 1f), Mathf.Min(f.b / (dryGrade.tint.z * e), 1f), 1f).gamma;
         }
+        dryLook.fog = Grade.FogKeep(dryLook.fog); // (tuned under the old tone curve: the same colour on screen under the new one)
         if (sun != null) hazeSun = -sun.transform.forward;
         var k = Wetted(dryLook, Weather.Wetness);
         sunLight = sun; sunBase = -1f; // dimmed in Create, after the road has read the dry sun colour and the bake is done

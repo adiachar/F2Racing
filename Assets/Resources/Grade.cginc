@@ -5,7 +5,7 @@
 //
 // Steps (about 20 ALU ops per pixel, no texture reads, no pow / exp / log):
 //   1. white balance + exposure:   c *= _GradeTint.rgb * _GradeExposure
-//   2. tone curve:                 linear up to 0.8 (no crushed shadows, no dimmed mid-tones), soft shoulder above
+//   2. tone curve:                 filmic (toe, steeper middle, long soft shoulder: F2Tone below)
 //   3. saturation:                 in the perceptual space (square root of linear), around Rec.709 luma: richer colour
 //                                  without pushing the small channels of strong colours to zero (red paint, grass)
 //   4. contrast + lift/gamma/gain: in the same perceptual space, pivot at mid-grey:
@@ -28,13 +28,17 @@ half4 _GradeGain;       // rgb, 1 = neutral
 // One multiply-add per pixel, uniform over the screen; the local bloom round the sun stays Sky's glare quad.
 float4 _F2Veil;
 
+// Filmic tone curve (a rational fit, the shape of the film / ACES response): a gentle toe (shade sits a little deeper,
+// as in a photo), a steeper middle (sunlit and turned-away faces of the same paint read clearly apart) and a long, soft
+// shoulder (sunlit white paint, concrete and clouds roll off towards white instead of all piling up at one value).
+//   y = x (a x + b) / (x (c x + d) + e)          _GradeToneA = (a, b, c, d), _GradeToneB.x = e    (Grade.cs)
+// The old curve was linear up to 0.8 with a hard shoulder above: every sunlit light surface ended at the same white and
+// every shade was lifted, so the light read flat ("the sun hits from all directions"). Same cost: 2 mad, 2 mul, 1 div.
+half4 _GradeToneA, _GradeToneB;
 inline half3 F2Tone(half3 x)
 {
-    // bright, clean "Real Racing" curve: exactly linear up to 0.8 (no crushed shadows, no dimmed mid-tones), then a soft
-    // shoulder so sunlit highlights above 1 roll off to white instead of clipping: 1.0 -> 0.90, 1.5 -> 0.96, 3 -> 0.98
-    x = max(x, (half3)0.0);
-    half3 h = max(x - 0.8, (half3)0.0);
-    return min(x, 0.8 + h / (1.0 + h * 5.0));
+    float3 v = max((float3)x, 0.0);
+    return (half3)saturate(v * (_GradeToneA.x * v + _GradeToneA.y) / (v * (_GradeToneA.z * v + _GradeToneA.w) + _GradeToneB.x));
 }
 
 #if defined(F2_GRADE_LOW)
