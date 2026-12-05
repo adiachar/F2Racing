@@ -372,16 +372,10 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
     if cutter is not None:   # (all the cuts first: a later box overlapping an earlier patch cuts it too, no T-junction)
         for i, s in enumerate(sel): cutter.cut(i, s['c'], s['ax'], s['e1'], s['e2'], s['w'], s['h'], s['box'], s['depth'], s['cut'])
         cutter.store(suit_parts[0])
-        # each logo moves as one piece: all its corners take the patch's mean weights (4 strongest bones), and so do
-        # the suit's corners on its rim (also the ones the uv seams split off): the coarse suit's own weights bend and
-        # pinch a logo in a pose (a crease down the chest disc, a teardrop near the shoulder)
-        p0 = suit_parts[0]; KW0 = p0.KW.astype(np.float64).copy()
-        _, wid = np.unique(np.round(p0.P * 1e5).astype(np.int64), axis=0, return_inverse=True); wid = wid.ravel()
-        for i in range(len(sel)):
-            vi = np.unique(cutter.I[cutter.tag == i].ravel())
-            if not len(vi): continue
-            wm = KW0[vi].mean(0); top = np.argsort(-wm)[:4]; wq = np.zeros_like(wm); wq[top] = wm[top]; wq /= wq.sum()
-            p0.KW[np.isin(wid, wid[vi])] = wq
+        # (the logos used to move as one piece, all their corners on the patch's mean weights: the coarse suit's own
+        #  weights pinched a logo in a pose. The hero suit is fine now and bound in its fitted pose; a rigid patch then
+        #  came out of the bind (driver_new.apose inverts the re-pose with each corner's weights) as a card standing off
+        #  the cloth with a step round it. The patch keeps the suit's own weights corner for corner and moves with it.)
     for i, s in enumerate(sel):
         rx, ry, rw, rh = pos[i]; rx += px; ry += py
         u0, u1, v0, v1 = s['box']
@@ -408,9 +402,13 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
             # normal, pulled half way to the patch's mean
             Np = p.N.astype(np.float64).copy(); vi = np.unique(Iin.ravel())
             from scipy.spatial import cKDTree
-            nb = cKDTree(p.P[vi]).query_ball_point(p.P[vi], 0.04)   # (LOD0 corners are 2-7 cm apart)
+            # (the hero LOD 0 is fine now, ~1-2 cm corners with its folds as real geometry: a print 4 cm stiff and pulled to
+            #  its mean read as a flat card stuck on the cloth, Adi wanted it "more detailed and clear"; there the print
+            #  follows the folds and only the split normals at a seam are merged, within 1.5 cm)
+            fine = k == 0 and cutter is not None
+            nb = cKDTree(p.P[vi]).query_ball_point(p.P[vi], 0.015 if fine else 0.04)   # (LOD 1-3 corners are 2-7 cm apart)
             acc = np.array([Np[vi[j]].sum(0) for j in nb])
-            Np[vi] = acc / (np.linalg.norm(acc, axis=1, keepdims=True) + 1e-9) + axg[None]
+            Np[vi] = acc / (np.linalg.norm(acc, axis=1, keepdims=True) + 1e-9) + (0 if fine else axg[None])
             Np[vi] /= np.linalg.norm(Np[vi], axis=1, keepdims=True) + 1e-9
             if k == 0 and cutter is not None:
                 # (the patch replaces the suit's faces: no lift, nothing under it to fight in the depth buffer or poke
