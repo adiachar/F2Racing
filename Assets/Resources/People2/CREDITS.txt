@@ -41,10 +41,7 @@ People2 (realistic people) - Assets/Resources/People2/*.bytes + *_atlas.png, bui
    by Asfandyar Hesami (https://sketchfab.com/allkhanan1) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
    Changes: fitted to other heads, decimated, team-tintable.
 
-3. Walk animation (anim.bytes, "DWalk"; built by Tools/Anim): based on the "Proud" forward-walk take of The 100STYLE Dataset
-   - Ian Mason (https://www.ianxmason.com/100style/), Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).
-   Changes: retargeted onto the game skeleton, one cycle cut out and looped, stride / carriage / arm swing restyled, feet locked.
-   (Tools/Anim/mocap_src/100style holds the part of the take used.) Other clips are made in Adi's own editor (Tools/Anim/editor).
+3. Walk animation (anim.bytes, "DWalk"; Tools/Anim/walk_proc.py): designed for this project from normal human gait (own work, no capture data).
 
 Private, NOT in this repository: Assets/Resources/People2/mixamo/mixamo.bytes (crew bodies and motion-capture clips
 derived from Adobe Mixamo characters / animations; Mixamo's licence allows use in the game but not redistribution of the
