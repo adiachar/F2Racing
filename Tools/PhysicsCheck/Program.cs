@@ -387,15 +387,15 @@ if (args.Length > 0 && args[0] == "brakes")
         var car = new FormulaCar(cfg) { vx = kmh / 3.6, r = r0 };
         // settle 0.5 s at speed on a trickle of throttle, then brake
         for (int i = 0; i < 120; i++) car.Step(new CarInput(0, 0.6, 0), H);
-        car.r = r0; double h0 = car.heading, maxB = 0, maxDh = 0; int lf = 0, lr = 0, ab = 0, n = 0; double tStop = 0;
+        car.r = r0; double h0 = car.heading, maxB = 0, maxDh = 0; int lf = 0, lr = 0, ab = 0, n = 0; double tStop = 0, pkG = 0;
         for (int i = 0; i < 240 * 8 && car.vx > 15 / 3.6; i++)
         {
             car.Step(new CarInput(st, 0, 1), H); n++;
             double b = Math.Abs(Math.Atan2(car.vy, Math.Max(0.1, car.vx))) * 180 / Math.PI; if (b > maxB) maxB = b;
             double dh = Math.Abs(car.heading - h0) * 180 / Math.PI; if (dh > maxDh) maxDh = dh;
-            if (car.lockF) lf++; if (car.lockR) lr++; if (car.absActive) ab++; tStop = i * H;
+            if (car.lockF) lf++; if (car.lockR) lr++; if (car.absActive) ab++; tStop = i * H; if (-car.ax / 9.81 > pkG) pkG = -car.ax / 9.81;
         }
-        Console.WriteLine($"{kmh,4:F0} km/h DF {df * 100,3:F0}% ABS {(abs ? "on " : "off")} {dname,-9}: heading change {maxDh,6:F1} deg, max slip {maxB,5:F1} deg, locked F {lf * 100.0 / n,4:F0}% R {lr * 100.0 / n,4:F0}%, ABS working {ab * 100.0 / n,4:F0}%, to 15 km/h in {tStop:F2} s{(maxB > 15 ? "  ** SPUN **" : maxB > 5 ? "  * slides *" : "")}");
+        Console.WriteLine($"{kmh,4:F0} km/h DF {df * 100,3:F0}% ABS {(abs ? "on " : "off")} {dname,-9}: heading change {maxDh,6:F1} deg, max slip {maxB,5:F1} deg, locked F {lf * 100.0 / n,4:F0}% R {lr * 100.0 / n,4:F0}%, ABS working {ab * 100.0 / n,4:F0}%, to 15 km/h in {tStop:F2} s, peak {pkG:F1} g{(maxB > 15 ? "  ** SPUN **" : maxB > 5 ? "  * slides *" : "")}");
     }
     return;
 }

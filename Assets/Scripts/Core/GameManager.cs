@@ -498,18 +498,12 @@ public partial class GameManager : MonoBehaviour
         steer = AssistSteer(steer);
         return new CarInput(steer, PlayerGas(pedalGas), LockGuard(dt)); // throttle aids: PlayerThrottle.cs (TC Off = none)
     }
-    // ABS off (Adi, Nov 29: "pedal top stops just before lock"): when the front tyres reach their limit (useF ~1) the
-    // brake is held 10% under what got them there, then eases back up at 25%/s, so a full press stops just short of
-    // locking and the car still turns. Adapts to speed, downforce, tyres and steering. PhysicsCheck: 0% locked (was
-    // 96-98%), 3-25% longer stops than with ABS on. Game-side only; the physics is untouched.
-    float brakeCap = 1, brakeSent;
-    float LockGuard(float dt)
-    {
-        if (car == null || car.cfg.abs || car.reverse) { brakeCap = 1; return brakeSent = pedalBrake; }
-        if (brakeSent > 0.1f && car.useF > 0.99) brakeCap = Mathf.Max(0.15f, brakeSent * 0.9f);
-        else brakeCap = Mathf.Min(1f, brakeCap + 0.25f * dt);
-        return brakeSent = Mathf.Min(pedalBrake, brakeCap);
-    }
+    // ABS off = the pedal goes straight to the brakes (Adi, Dec 4: "even with ABS off the wheels are not locking up"; his
+    // yes on Dec 5 once lock-ups stopped spinning the car, CarConfig.slideSideGrip). The old guard (Nov 29) held the pedal
+    // ~10% under the lock point, so ABS off never locked. Now too much pedal locks the fronts (smoke, LOCK on the HUD,
+    // squeal, the car runs straight on, a slower stop) like a real car; PhysicsCheck "brakes": no spin, 5.1 g peak from
+    // 300 km/h with ABS on. The braking assist still never brakes past 35% with ABS off (AssistBrake).
+    float LockGuard(float dt) { return pedalBrake; }
     // low on the pedal = light, high = full. The bottom 10% is a soft zone (0%), the top 8% is full, and in between a
     // progressive curve gives fine control at small openings (before: any touch gave 20% and the bottom half was too strong)
     static float PedalAmount(Rect r, Vector2 p, float curve = 1.8f)
