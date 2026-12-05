@@ -21,7 +21,7 @@ Per circuit:
      foreground ridge line, mid-distance hills; = layer b when there is none, and runs shorter than 1.5 degrees are
      dropped). Each layer: angle, distance (real km), height above sea, ground slope.
 
-Binary format (little-endian), read by Assets/Scripts/Game/FarSkyline.cs (the documentation there is the reference):
+Binary format (little-endian), read by Assets/Scripts/World/FarSkyline.cs (the documentation there is the reference):
   "F2S1", int32 version (1), int32 n (720), int32 layers (2),
   float cx, cz (game x, z the rays start from), eyeY (game Y of the eye), heightOffset (game Y = metres above sea +
   this), northDeg (game bearing of true north), maxKm,

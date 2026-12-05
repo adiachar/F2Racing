@@ -1,6 +1,6 @@
 # Art assets and licences
 
-Most scenery textures are painted procedurally in C# when the track loads (Assets/Scripts/Game/EnvTex.cs,
+Most scenery textures are painted procedurally in C# when the track loads (Assets/Scripts/World/EnvTex.cs,
 TracksideArt.cs, WorldBuilder.cs): original work of this project. On top of that the game uses CC0 / MIT photo scans
 and models, listed below with their sources (the "Photo textures" tables and "Downloaded models and textures"). Every
 procedural texture stays in the code as the fallback when a photo file is missing.

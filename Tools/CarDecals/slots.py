@@ -5,7 +5,7 @@
 # sticker faces (the facing test, and which slot a vertex belongs to). A single-skin part (wings, endplates) is the
 # same triangles seen from both sides: `twin` is the slot its back face uses (its own reading direction).
 # role: 0..3 the car's sponsors 1..4, 4 the team's name, 5 the team badge, 6 the race number.
-# make_decals.py writes Assets/Scripts/Game/CarDecalsSlots.cs from this table (the C# tags the mesh vertices with the
+# make_decals.py writes Assets/Scripts/Car/CarDecalsSlots.cs from this table (the C# tags the mesh vertices with the
 # slot index at load and sends the rows to the shader).
 import numpy as np
 

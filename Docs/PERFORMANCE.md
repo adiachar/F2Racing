@@ -184,7 +184,7 @@ The sections further down are older (Sept-Oct); the quality tiers and Auto now l
 ### How to measure (headless or on a phone)
 
 - **On a phone**: Settings > GRAPHICS > **Render stats (debug)** (off by default). Top-left overlay, refreshed twice a second
-  (`Assets/Scripts/Game/PerfStats.cs`): engine draw calls / batches / SetPass / triangles (ProfilerRecorder, "n/a" where
+  (`Assets/Scripts/Diagnostics/PerfStats.cs`): engine draw calls / batches / SetPass / triangles (ProfilerRecorder, "n/a" where
   the player has no counters), world renderers drawn + triangles **now** and **before** (frustum only, i.e. what
   Unity alone would draw without the sector sets), other renderers (cars, people, sky), alpha-tested card overdraw in
   screens (now / before), distinct materials and shader variants drawn, the sector and how many renderers its set

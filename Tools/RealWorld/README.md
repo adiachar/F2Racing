@@ -87,7 +87,7 @@ are rarely known.
 ## Far skyline (skyline.py)
 
 `python3 -I Tools/RealWorld/skyline.py [Name ...]` (all 10 circuits in ~2.5 min once the tiles are cached) writes
-`Assets/Resources/World/<Name>_Sky.bytes` (29 KB, format F2S1, documented in `Assets/Scripts/Game/FarSkyline.cs`),
+`Assets/Resources/World/<Name>_Sky.bytes` (29 KB, format F2S1, documented in `Assets/Scripts/World/FarSkyline.cs`),
 `skyline_<Name>.png` (panorama by true bearing + a rough render of the band) and `skyline.json` (summary). It needs no
 World file: circuits not built yet use the same ICP fit as `build_world.py` (warp off) and the DEM for the height
 offset. From the centre of the track's bbox, eye = mean track height + 5 m, 720 rays from the end of the terrain grid

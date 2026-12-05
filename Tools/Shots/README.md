@@ -5,7 +5,7 @@ reference frames (`Docs/reference/`).
 
 How it works:
 
-- **Game side**: `Assets/Scripts/Game/DebugShots.cs` and `Assets/Plugins/WebGL/Shots.jslib`. The game only enters
+- **Game side**: `Assets/Scripts/Diagnostics/DebugShots.cs` and `Assets/Plugins/WebGL/Shots.jslib`. The game only enters
   shot mode in a **WebGL player build** whose page URL has `?shot=1`. The URL is never read on Android or in the
   editor, and the `.jslib` is WebGL-only. It skips the menu, builds the circuit, and starts a quick race with N
   rivals. The simulation stays frozen. For each lap distance `s` and each camera it puts the player on the racing

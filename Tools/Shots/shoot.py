@@ -3,7 +3,7 @@
 
 Downloads the newest WebGL build (GitHub release "latest" of adiachar/F2Racing) or uses a given folder / zip,
 serves it on localhost with the right MIME types and Content-Encoding headers, opens it in headless Chrome
-with the screenshot parameters (Assets/Scripts/Game/DebugShots.cs), saves one PNG per READY frame and a
+with the screenshot parameters (Assets/Scripts/Diagnostics/DebugShots.cs), saves one PNG per READY frame and a
 contact sheet. See README.md in this folder.
 
   python3 Tools/Shots/shoot.py                                   # Monza, 6 rivals, High, chase cam, 6 spots
