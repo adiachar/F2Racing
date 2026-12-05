@@ -544,6 +544,8 @@ Shader "F2/CarPaint"
                 // Ultra live mirrors (CarMirrors.cs): the glass's front face shows its half of the rear camera's picture
                 // (already graded), flipped as a mirror flips: the left glass (x < 0) the right half of the backward
                 // view (the car's left), its outer edge the far side. ~82% reflective, a little darker at the rim.
+                // The player's car only: the merged rivals keep their plain glass (that picture is the player's view).
+                #if !defined(_MERGED)
                 if (_F2MirrorOn * mir * step(0.0, fs) > 0.5)
                 {
                     float sm = saturate((abs(i.op.x) - 0.45) / 0.18), vm = saturate((i.op.y - 0.702) / 0.043);
@@ -552,6 +554,7 @@ Shader "F2/CarPaint"
                     float rim = saturate(min(min(sm, 1.0 - sm) * 14.0, min(vm, 1.0 - vm) * 10.0));
                     c.rgb = mc * (0.82 * (0.7 + 0.3 * rim));
                 }
+                #endif
                 return c;
             }
             ENDCG
