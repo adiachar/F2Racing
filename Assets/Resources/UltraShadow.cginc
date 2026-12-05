@@ -30,6 +30,42 @@ float4x4 _F2UShadowMat;     // world -> shadow map (xy: uv, z: depth in the plat
 float4 _F2UShadowParams;    // x: 1 / map size, y: one texel in metres, z: strength (0..1), w: 1 = High (4 reads), 0 = Ultra (9)
 float4 _F2UShadowDir;       // xyz: towards the light the map was drawn from (world), w: slope bias (texels per unit tan)
 
+// ---- the trees' and stands' shadows on the cars, per pixel (UltraShadow.cs Dapple, RoadShadow.cs Frame / CarSun)
+// The road's sun mask (RoadShadow.cs, track space, ~0.3 m texels: dappled tree crowns, stands, bridges, fences) is read
+// where this pixel's ray to the sun leaves the ground, so the leaf flecks slide over the body, the halo, the helmet and
+// the gloves as the car drives under them (GameManager dims the cars' light as a whole by the mask's mean round the
+// car: the factor turns that back into the light at the pixel). Inside the box only (the player's car and a car beside
+// it); off in the menu, at night and without a mask (_F2Dapple2.w = 0). One R8 read and ~30 ALU per car pixel facing
+// the sun; none on the shade side.
+sampler2D _F2RoadShadow;    // global (RoadShadow.cs)
+float4 _F2RoadShadowP;      // x: strips per metre along, y: 1 / strips, z: across scale of the fine zone (1/m), w: outer half width (m)
+float4 _F2RoadShadowQ;      // the coarser outer zone: x: where it starts (m), y: its across scale (1/m), z: its first column (0..0.5)
+float4 _F2Dapple0;          // xy: the track's centreline foot at the player's car (world x, z), z: ground height there, w: along (m)
+float4 _F2Dapple1;          // xy: track tangent (x, z), zw: left normal (x, z)
+float4 _F2Dapple2;          // x: curvature (1/m, + towards the left normal), y, z: light at the pixel = y + z x mask, w: 1 on
+
+// the sun at a pixel of the car relative to the car's light now (1 = as the light is), wp = world position
+float F2Dapple(float3 wp)
+{
+    float3 sd = _F2UShadowDir.xyz;
+    // where the ray to the sun leaves the ground, in the track's frame at the car
+    float2 g = wp.xz - sd.xz * (max(wp.y - _F2Dapple0.z, 0.0) / max(sd.y, 0.08));
+    float2 d = g - _F2Dapple0.xy;
+    float dt = dot(d, _F2Dapple1.xy), dn = dot(d, _F2Dapple1.zw);
+    float along = _F2Dapple0.w + dt / max(1.0 - _F2Dapple2.x * dn, 0.25);
+    float lat = dn - 0.5 * _F2Dapple2.x * dt * dt;
+    // the mask's columns: fine texels out to _F2RoadShadowQ.x, coarser beyond (as Ground.cginc)
+    float a = abs(lat);
+    float gu = (a < _F2RoadShadowQ.x || _F2RoadShadowQ.y <= 0.0) ? a * _F2RoadShadowP.z : _F2RoadShadowQ.z + (a - _F2RoadShadowQ.x) * _F2RoadShadowQ.y;
+    float u = saturate(0.5 + (lat < 0.0 ? -gu : gu));
+    // strips along the lap, wrapped round the start line
+    float sv = along * _F2RoadShadowP.x;
+    sv -= floor(sv * _F2RoadShadowP.y) / _F2RoadShadowP.y;
+    float strip = floor(sv);
+    float m = tex2Dlod(_F2RoadShadow, float4((strip + u) * _F2RoadShadowP.y, sv - strip, 0.0, 0.5)).r;
+    return _F2Dapple2.y + _F2Dapple2.z * m;
+}
+
 float F2UltraShadow(float3 wp, float3 wn, float nl)
 {
     float t = _F2UShadowParams.x, tw = _F2UShadowParams.y;
@@ -75,7 +111,13 @@ float F2UltraShadow(float3 wp, float3 wn, float nl)
             s *= 0.0625;
         }
     }
-    return 1.0 - (1.0 - s) * k;
+    float lit = 1.0 - (1.0 - s) * k;
+    // the trees' and stands' shadows (F2Dapple above): in the box, on the side facing the sun (the wrap light included)
+    float dk = inside * _F2Dapple2.w * saturate(nl * 4.0 + 1.4);
+    UNITY_BRANCH
+    if (dk > 0.0)
+        lit *= lerp(1.0, F2Dapple(wp), dk);
+    return lit;
 }
 
 #else
