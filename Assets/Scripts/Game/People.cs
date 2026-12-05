@@ -85,11 +85,18 @@ public static class People
     static readonly string[] MNames = { "MIdle", "MWalk", "MTalk", "MTalk2", "MClap", "MSitClap", "MWave", "MBriefcase" };
     static readonly int[] MFallback = { Idle, Walk, Talk, Headset, Celebrate, SitTalk, Celebrate, Idle };
     public static bool Mocap { get; private set; }            // the Mixamo clips are there (not their fallbacks)
-    public static int WalkClip => Mocap ? MWalk : Walk;
+    // the game's own clips (Resources/People2/anim.bytes, Tools/Anim: motion capture (100STYLE "Proud" walk, CC BY 4.0)
+    // retargeted onto this skeleton, restyled, looped, feet locked; Adi: "all the existing animations are trash"),
+    // appended after the ids above, found by name (-1: no pack). "DWalk" replaces every WalkClip user's walk.
+    static readonly Dictionary<string, int> own = new Dictionary<string, int>();
+    static int ownWalk = -1;
+    public static int Clip(string name) => own.TryGetValue(name, out int c) ? c : -1;
+    public static int WalkClip => ownWalk >= 0 ? ownWalk : Mocap ? MWalk : Walk;
     public static float WalkStride { get; private set; } = 1.66f; // m per cycle of WalkClip (feet planted)
+    public static bool WalkPlanted => ownWalk >= 0 || Mocap;      // WalkClip keeps its feet planted at WalkStride (else scale it with speed)
     public static int DriverBody { get; private set; } = -1;   // the race-suited driver (People2), -1 = none
     // licence credit for the People2 public pack (CC BY 4.0; Resources/People2/CREDITS.txt), for the in-game credits
-    public const string Credit = "People: Microsoft Rocketbox avatars, (c) 2020 Microsoft, MIT licence. Crew helmet / cap from \"Race Car Driver - Low Poly\" by tomkart and \"Free Avatar for iClone\" by Asfandyar Hesami (Sketchfab), CC BY 4.0. Modified.";
+    public const string Credit = "People: Microsoft Rocketbox avatars, (c) 2020 Microsoft, MIT licence. Crew helmet / cap from \"Race Car Driver - Low Poly\" by tomkart and \"Free Avatar for iClone\" by Asfandyar Hesami (Sketchfab), CC BY 4.0. Modified. Walk motion: The 100STYLE Dataset - Ian Mason, CC BY 4.0. Modified.";
     // the MIT notice the Rocketbox avatars require in the game's credits / third-party notices (Art/People3/LICENSE_rocketbox.md)
     public const string RocketboxLicence = "MIT License. Copyright (c) 2020 Microsoft. Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.";
     public static readonly Color PlayerHelmet = new Color(1f, 0.82f, 0.18f); // (as CarModel / MenuStudio / PreRace)
@@ -171,6 +178,15 @@ public static class People
             all[NClips + m] = f;
         }
         Mocap = mocap; WalkStride = mocap && all[MWalk].stride > 0.3f ? all[MWalk].stride : 1.66f;
+        own.Clear(); ownWalk = -1;
+        var oc = new List<ClipData>(); LoadPack("People2/anim", new List<Body>(), oc);
+        if (oc.Count > 0)
+        {
+            int n0 = all.Length; System.Array.Resize(ref all, n0 + oc.Count);
+            for (int i = 0; i < oc.Count; i++) { all[n0 + i] = oc[i]; own[oc[i].name] = n0 + i; }
+            int w = Clip("DWalk");
+            if (w >= 0 && all[w].stride > 0.3f) { ownWalk = w; WalkStride = all[w].stride; }
+        }
         crewM.Clear(); crewF.Clear(); engM.Clear(); engF.Clear(); fanL.Clear(); marshalL.Clear(); officialL.Clear(); pitL.Clear();
         DriverBody = -1; Driver2Body = -1; helmetMesh = null; photoBody = -1; presenterBody = -1; podiumLoaded = false; crewLoaded = false;
         int avatar = Classify(bl, bs.Length);
