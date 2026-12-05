@@ -1,17 +1,17 @@
-// MenuUI.cs — the front end, drawn with IMGUI in the "E · Minimal" look (UiKit.cs) from GameManager.OnGUI. Every menu
-// page has the same frame: the masthead ("APEX/WORLD SERIES", the nav PLAY / DRIVER / SETTINGS as a grey pill with the
-// page's item a black pill), the content, and the action row at the bottom (Back as a text link on the left, secondary
-// actions as black slanted blocks, the one accent-coloured slanted primary button with its arrow on the right). The
+// MenuUI.cs — the front end, drawn with IMGUI in the "F · Soft dark" look (UiKit.cs) from GameManager.OnGUI. Every menu
+// page has the same frame: the masthead ("APEX/WORLD SERIES", the nav PLAY / DRIVER / SETTINGS as a dark pill with the
+// page's item a raised grey pill), the content, and the action row at the bottom (Back as a text link on the left, secondary
+// actions as raised grey slanted blocks, the one accent-coloured slanted primary button with its arrow on the right). The
 // accent (UiKit.Team) is the brand red, or the player's team colour (SyncAccent).
-//  * Home (Page.Start, MenuHome.cs): the driver's number in heavy italic ink with a thin accent bar, name, level, the
+//  * Home (Page.Start, MenuHome.cs): the driver's number in heavy italic with a thin accent bar, name, level, the
 //    DR / SR as quiet type; the 3D driver in the middle (MenuStudio.cs) on a grey floor ellipse with two thin livery
-//    lines right of him (MenuStripes.cs); the next race as a black slanted card on the right; the other modes as grey
+//    lines right of him (MenuStripes.cs); the next race as a dark grey slanted card on the right; the other modes as grey
 //    tiles and RACE (the last mode and circuit, straight to Setup); the licence credits as a small block above the tiles.
 //  * Play (MenuPlay.cs): 1 Mode · 2 Circuit · 3 Setup as slanted step tabs, one screen each, Back as a link (and
 //    Android back / Escape), the accent button bottom-right. Championship skips the circuit (its calendar decides) and
 //    opens the season hub (SeasonUI.cs).
 //  * Driver (MenuDriver.cs): the driver profile (name, number, country, level, ratings, stats).
-//  * Loading: the mode tag, the circuit name centred, a black segment running along a grey track and a tip; drawn for
+//  * Loading: the mode tag, the circuit name centred, an off-white segment running along a dark track and a tip; drawn for
 //    one frame before the (slow) build. The menu's 3D is released before it and the unused assets are purged on it (once).
 //  * Results: your position as the giant italic number with the accent bar, points / championship tags, the race data,
 //    the timing table (the fastest lap tagged FL, time penalties "+5s" in a small bad tint) and beside it the driver's
@@ -330,7 +330,7 @@ public sealed partial class MenuUI
         UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);
         for (int i = 1; i < 6; i++) UiKit.VHair(r.x + r.width * i / 6f, r.y + U(10), r.yMax - U(10), UiKit.Paper);
         for (int i = 1; i < 4; i++) UiKit.Hair(r.x + U(30), r.xMax - U(30), r.y + r.height * i / 4f, UiKit.Paper);
-        UiKit.Text(new Rect(r.x, r.center.y - U(14), r.width, U(28)), "FREE DRIVING", UiKit.HeavyItalic, 22f, UiKit.Ink, TextAnchor.MiddleCenter);
+        UiKit.Text(new Rect(r.x, r.center.y - U(14), r.width, U(28)), "FREE DRIVING", UiKit.HeavyItalic, 22f, UiKit.Fg, TextAnchor.MiddleCenter);
         UiKit.Text(new Rect(r.x, r.center.y + U(12), r.width, U(18)), "0-100 and top speed", UiKit.Body, 11f, UiKit.InkSub, TextAnchor.MiddleCenter);
     }
 
@@ -436,7 +436,7 @@ public sealed partial class MenuUI
     static void DrawMap(Rect area, MapPreview pv, bool overlays)
     {
         var dr = FitAspect(area, pv.aspect);
-        if (Event.current.type == EventType.Repaint) GUI.DrawTexture(dr, pv.tex, ScaleMode.StretchToFill, true, 0f, UiKit.TintOf(UiKit.Ink), 0f, 0f);
+        if (Event.current.type == EventType.Repaint) GUI.DrawTexture(dr, pv.tex, ScaleMode.StretchToFill, true, 0f, UiKit.TintOf(UiKit.Fg), 0f, 0f);
         if (!overlays) return;
         Vector2 P(Vector2 uv) => new Vector2(dr.x + uv.x * dr.width, dr.y + uv.y * dr.height);
         // sector splits: a small ink dot on a paper ring, and the sector that starts there
@@ -450,13 +450,13 @@ public sealed partial class MenuUI
         var m = GUI.matrix;
         var ap = s + pv.dir * U(15);
         GUIUtility.RotateAroundPivot(Mathf.Atan2(pv.dir.y, pv.dir.x) * Mathf.Rad2Deg, ap);
-        UiKit.Icon(new Rect(ap.x - U(6), ap.y - U(6), U(12), U(12)), UiKit.IconNext, UiKit.Ink);
+        UiKit.Icon(new Rect(ap.x - U(6), ap.y - U(6), U(12), U(12)), UiKit.IconNext, UiKit.Fg);
         GUI.matrix = m;
     }
 
     static void SectorMark(Vector2 p, Vector2 centre, string label)
     {
-        UiKit.Dot(p, 4f, UiKit.Paper); UiKit.Dot(p, 2.4f, UiKit.Ink);
+        UiKit.Dot(p, 4f, UiKit.Paper); UiKit.Dot(p, 2.4f, UiKit.Fg);
         var o = p - centre; o = o.sqrMagnitude > 1f ? o.normalized : Vector2.up;
         var c = p + o * U(13);
         UiKit.Text(new Rect(c.x - U(12), c.y - U(7), U(24), U(14)), label, UiKit.Medium, 8.5f, UiKit.InkSub, TextAnchor.MiddleCenter);
@@ -478,22 +478,22 @@ public sealed partial class MenuUI
         // the session as a tag in its mode colour, the circuit in heavy italic capitals, the country
         int mi = Mathf.Clamp(mode, 0, LoadTag.Length - 1);
         string tag = quali ? "QUALIFYING" : practice && mode != ModePractice ? "PRACTICE" : UiKit.Upper(LoadTag[mi]);
-        Color tc = UiKit.Ink;
+        Color tc = UiKit.Chosen;
         float tgw = UiKit.StampWidth(tag, 10f) + U(10);
         UiKit.Stamp(new Rect(sw * 0.5f - tgw * 0.5f, cy - U(74), tgw, U(22)), tag, tc, UiKit.OnColor(tc), 10f);
-        UiKit.Text(new Rect(f.x0, cy - U(46), f.w, U(56)), info.upper, UiKit.HeavyItalic, UiKit.Fit(info.upper, UiKit.HeavyItalic, 46f, f.w * 0.9f, 24f), UiKit.Ink, TextAnchor.MiddleCenter);
+        UiKit.Text(new Rect(f.x0, cy - U(46), f.w, U(56)), info.upper, UiKit.HeavyItalic, UiKit.Fit(info.upper, UiKit.HeavyItalic, 46f, f.w * 0.9f, 24f), UiKit.Fg, TextAnchor.MiddleCenter);
         UiKit.Text(new Rect(f.x0, cy + U(12), f.w, U(20)), info.country, UiKit.Body, 13.5f, UiKit.InkSub, TextAnchor.MiddleCenter);
         // a red slanted segment running along a grey track
         float bw = U(240), bx = sw * 0.5f - bw * 0.5f, byy = cy + U(44), bh = Mathf.Round(U(7f));
         UiKit.Slant(new Rect(bx, byy, bw, bh), UiKit.Chip);
         float ph = Mathf.Repeat(Time.unscaledTime * 0.9f, 1f), seg = 0.32f;
         float a0 = Mathf.Clamp01(ph * (1f + seg) - seg), a1 = Mathf.Clamp01(ph * (1f + seg));
-        if (a1 > a0) UiKit.Slant(new Rect(bx + bw * a0, byy, bw * (a1 - a0), bh), UiKit.Ink);
+        if (a1 > a0) UiKit.Slant(new Rect(bx + bw * a0, byy, bw * (a1 - a0), bh), UiKit.Fg);
         // a tip at the bottom
         string tip = Tips[tipIdx];
         float ts = UiKit.Fit(tip, UiKit.Body, 11.5f, f.w - U(80), 8f);
         float tw = UiKit.Width(tip, UiKit.Body, ts), tagW = UiKit.StampWidth("TIP", 9f) + U(6), total = tagW + U(12) + tw, tx = sw * 0.5f - total * 0.5f;
-        UiKit.Stamp(new Rect(tx, f.actY - U(10), tagW, U(20)), "TIP", UiKit.Chip, UiKit.Ink, 9f);
+        UiKit.Stamp(new Rect(tx, f.actY - U(10), tagW, U(20)), "TIP", UiKit.Chip, UiKit.Fg, 9f);
         UiKit.Text(new Rect(tx + tagW + U(12), f.actY - U(11), tw + U(4), U(22)), tip, UiKit.Body, ts, UiKit.InkSub);
         // the frame has really been drawn: from the next-but-one frame on, the heavy build may start
         if (Event.current.type == EventType.Repaint && loadShownFrame < 0) loadShownFrame = Time.frameCount;
@@ -552,20 +552,20 @@ public sealed partial class MenuUI
         UiKit.PushAlpha(e2);
         float dx = x1, dy = UiKit.Rise(new Rect(0, top + U(4), 0, 0), e2, 8f).y;
         if (resPenStr != null) dx = DatumLeft(dx, dy, "Penalties", resPenStr, UiKit.BadInk);
-        if (resStopsStr != null) dx = DatumLeft(dx, dy, "Pit stops", resStopsStr, UiKit.Ink);
-        dx = DatumLeft(dx, dy, resPlayerFastest ? "Fastest lap" : "Best lap", resBestStr, UiKit.Ink);
-        dx = DatumLeft(dx, dy, "Race time", resTimeStr, UiKit.Ink);
+        if (resStopsStr != null) dx = DatumLeft(dx, dy, "Pit stops", resStopsStr, UiKit.Fg);
+        dx = DatumLeft(dx, dy, resPlayerFastest ? "Fastest lap" : "Best lap", resBestStr, UiKit.Fg);
+        dx = DatumLeft(dx, dy, "Race time", resTimeStr, UiKit.Fg);
         UiKit.PopAlpha();
 
         // ---- the position: the giant italic number with the red bar; beside it "of 20", the points / championship tags, the note
         UiKit.PushAlpha(e1);
         const float ps = 74f;
         var big = UiKit.Rise(new Rect(x0 - U(3), top - U(6), U(220), U(72)), e1, 14f);
-        float bx = UiKit.BigNumberBar(big, resPosStr, ps, UiKit.Ink, UiKit.Team) + U(14), bw = Mathf.Max(U(60), dx - U(24) - bx);
-        UiKit.Text(new Rect(bx, top + U(2), bw, U(20)), resOfStr, UiKit.HeavyItalic, 15f, UiKit.Ink);
+        float bx = UiKit.BigNumberBar(big, resPosStr, ps, UiKit.Fg, UiKit.Team) + U(14), bw = Mathf.Max(U(60), dx - U(24) - bx);
+        UiKit.Text(new Rect(bx, top + U(2), bw, U(20)), resOfStr, UiKit.HeavyItalic, 15f, UiKit.Fg);
         float tagX = bx, ty = top + U(25);
-        if (notePts != null) { float w = UiKit.StampWidth(notePts, 9f); UiKit.Stamp(new Rect(tagX, ty, w, U(18)), notePts, UiKit.Ink, Color.white, 9f); tagX += w + U(6); }
-        if (noteChamp != null) { float w = UiKit.StampWidth(noteChamp, 9f); UiKit.Stamp(new Rect(tagX, ty, w, U(18)), noteChamp, UiKit.Chip, UiKit.Ink, 9f); }
+        if (notePts != null) { float w = UiKit.StampWidth(notePts, 9f); UiKit.Stamp(new Rect(tagX, ty, w, U(18)), notePts, UiKit.Chosen, UiKit.Fg, 9f); tagX += w + U(6); }
+        if (noteChamp != null) { float w = UiKit.StampWidth(noteChamp, 9f); UiKit.Stamp(new Rect(tagX, ty, w, U(18)), noteChamp, UiKit.Chip, UiKit.Fg, 9f); }
         float ly = notePts != null || noteChamp != null ? top + U(47) : top + U(24);
         if (noteLine != null) UiKit.Text(new Rect(bx, ly, bw, U(16)), noteLine, UiKit.Body, UiKit.Fit(noteLine, UiKit.Body, 11f, bw, 8f), UiKit.InkSub);
         UiKit.PopAlpha();
@@ -595,7 +595,7 @@ public sealed partial class MenuUI
             UiKit.Kicker(new Rect(x + cw * 0.495f, headY, cw * 0.055f, U(14)), "DR", 8.5f);
             UiKit.Kicker(new Rect(x + cw * 0.55f, headY, cw * 0.22f, U(14)), "Best lap", 8.5f);
             UiKit.Kicker(new Rect(x + cw * 0.76f, headY, cw * 0.22f, U(14)), "Gap", 8.5f, TextAnchor.MiddleRight);
-            UiKit.Rect(new Rect(x, tableY - U(2), cw, Mathf.Max(2f, Mathf.Round(U(2f)))), UiKit.Ink);
+            UiKit.Rect(new Rect(x, tableY - U(2), cw, Mathf.Max(2f, Mathf.Round(U(2f)))), UiKit.RuleStrong);
         }
         float fs = Mathf.Clamp(rh / U(1) * 0.5f, 9.5f, 12f);
         for (int i = 0; i < n; i++)
@@ -605,28 +605,28 @@ public sealed partial class MenuUI
             float ei = UiKit.Enter(scr, 7 + i % perCol, 0.025f);
             UiKit.PushAlpha(ei);
             UiKit.PaperRow(new Rect(x, y, cw, rh), r.player);
-            UiKit.Text(new Rect(x + U(10), y, cw * 0.08f, rh), Ord[Mathf.Min(i + 1, Ord.Length - 1)], UiKit.HeavyItalic, fs, i < 3 ? UiKit.Ink : UiKit.InkSub);
+            UiKit.Text(new Rect(x + U(10), y, cw * 0.08f, rh), Ord[Mathf.Min(i + 1, Ord.Length - 1)], UiKit.HeavyItalic, fs, i < 3 ? UiKit.Fg : UiKit.InkSub);
             UiKit.Slant(new Rect(x + cw * 0.112f, y + rh * 0.24f, Mathf.Round(U(4f)) + UiKit.SlantW(rh * 0.52f), rh * 0.52f), r.colour); // team colour
-            UiKit.Text(new Rect(x + cw * 0.15f, y, cw * 0.40f, rh), r.name, r.player ? UiKit.Heavy : UiKit.Medium, fs, UiKit.Ink);
+            UiKit.Text(new Rect(x + cw * 0.15f, y, cw * 0.40f, rh), r.name, r.player ? UiKit.Heavy : UiKit.Medium, fs, UiKit.Fg);
             if (pens[i] != null) UiKit.Text(new Rect(x + cw * 0.15f, y, cw * 0.345f - U(4), rh), pens[i], UiKit.Heavy, fs * 0.85f, UiKit.BadInk, TextAnchor.MiddleRight); // time penalty
             int drg = r.player ? MenuProfile.DrGrade : r.dr > 0 ? DriverRating.GradeOf(r.dr) : -1; // driver rating (DriverRating.cs)
             if (drg >= 0)
             {
-                UiKit.Text(new Rect(x + cw * 0.495f, y, cw * 0.055f, rh), DriverRating.Grades[drg], r.player ? UiKit.HeavyItalic : UiKit.Heavy, fs * 0.85f, r.player ? UiKit.Ink : UiKit.InkMuted);
+                UiKit.Text(new Rect(x + cw * 0.495f, y, cw * 0.055f, rh), DriverRating.Grades[drg], r.player ? UiKit.HeavyItalic : UiKit.Heavy, fs * 0.85f, r.player ? UiKit.Fg : UiKit.InkMuted);
             }
             bool fl = i == fastestRow;
-            UiKit.Text(new Rect(x + cw * 0.55f, y, cw * 0.22f, rh), bests[i], fl ? UiKit.Heavy : UiKit.Body, fs, fl ? UiKit.Ink : UiKit.InkSub);
+            UiKit.Text(new Rect(x + cw * 0.55f, y, cw * 0.22f, rh), bests[i], fl ? UiKit.Heavy : UiKit.Body, fs, fl ? UiKit.Fg : UiKit.InkSub);
             if (fl)
             {
                 float sx = x + cw * 0.55f + UiKit.Width(bests[i], UiKit.Heavy, fs) + U(6), sw2 = UiKit.StampWidth("FL", 7.5f);
-                UiKit.Stamp(new Rect(sx, y + rh * 0.5f - U(7f), sw2, U(14)), "FL", UiKit.Ink, Color.white, 7.5f); // fastest lap
+                UiKit.Stamp(new Rect(sx, y + rh * 0.5f - U(7f), sw2, U(14)), "FL", UiKit.Chosen, UiKit.Fg, 7.5f); // fastest lap
             }
-            UiKit.Text(new Rect(x + cw * 0.76f, y, cw * 0.22f, rh), gaps[i], i == 0 ? UiKit.Heavy : UiKit.Body, fs, i == 0 ? UiKit.Ink : UiKit.InkSub, TextAnchor.MiddleRight);
+            UiKit.Text(new Rect(x + cw * 0.76f, y, cw * 0.22f, rh), gaps[i], i == 0 ? UiKit.Heavy : UiKit.Body, fs, i == 0 ? UiKit.Fg : UiKit.InkSub, TextAnchor.MiddleRight);
             UiKit.PopAlpha();
         }
         UiKit.PopAlpha();
 
-        // ---- actions: Menu (a link), Replay (black), the red button right
+        // ---- actions: Menu (a link), Replay (raised grey), the accent button right
         float eb = UiKit.Enter(scr, 9);
         UiKit.PushAlpha(eb);
         Choice ch = Choice.None;
