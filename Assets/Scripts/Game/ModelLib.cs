@@ -4,7 +4,7 @@
 // Files (Resources/Models): models.bytes (meshes, format documented in build_models.py) and atlas.bytes (a JPEG for the
 // colour and a PNG for the alpha, joined here). Trees have three LODs: 0 (<= 2.5k tris: a trimmed trunk and about 850
 // leaf clumps, each a quad painted from the model's own leaves), 1 (<= 600 tris) and 2 (two crossed impostor cards, four
-// triangles). Shrubs have one LOD, props (lamps, park benches and bins) one. Monza (RealWorld) plants its own park mix
+// triangles). Shrubs have one LOD, props (lamps, park benches and bins) one. Monza (RealWorld) plants its own park mix (its trees are off: TreeModels)
 // (PickPark: oak, robinia, plane, hornbeam-like, Scots pine; Tools/Models/build_park.py), the parkland circuits the old one.
 //
 // Use: Begin() once per world build (false = models not usable: Low graphics, no bake, files missing: keep the card
@@ -248,9 +248,15 @@ public static class ModelLib
 
     // a real tree standing at foot (final world height): species mix and size, LOD by distance to the track edge. false =
     // out of budget or out of reach (the caller plants its card tree)
+    // The park's model trees are off (2026-12-05, Adi, after a grey-background check of every tree: their leaf patches
+    // read as floating flat clumps; the rendered card trees look more real and cost less): TryTree / TryYoung answer
+    // false, so every tree is a card. Bushes, brambles, undergrowth cards and the park's props stay models. Shot param
+    // mtrees=1 brings the model trees back for A/B.
+    public static bool TreeModels;
     public static bool TryTree(Vector3 foot, float trackDist, Color leafLin, System.Random rnd)
     {
         if (MapEdits.Removed(foot)) return true; // in one of Adi's remove areas (MapEdits): placed as nothing, so no fallback either
+        if (!TreeModels) return false;
         if (!active || trackDist > Reach || treeNames == null || treeNames.Length == 0) return false;
         int lod = trackDist <= Lod0Dist ? 0 : trackDist <= Lod1Dist ? 1 : 2;
         // out of budget: step down a LOD (never up)
@@ -372,7 +378,7 @@ public static class ModelLib
     public static bool TryYoung(Vector3 foot, float height, Color leafLin, System.Random rnd)
     {
         if (MapEdits.Removed(foot)) return true; // in one of Adi's remove areas (MapEdits): placed as nothing, so no fallback either
-        if (!active) return false;
+        if (!active || !TreeModels) return false;
         bool rob = rnd.NextDouble() < 0.55;
         if (!models.TryGetValue(rob ? "park_robinia" : "tree_small_02", out var m) || m.kind != 0 || m.lods.Length < 2) return false;
         if (used[7] + m.lods[1].v.Length > cap[7]) return false;
