@@ -78,7 +78,7 @@ public sealed class FilmActor
         if (walk > 0.001f)
         {
             int wc = People.WalkClip;
-            float stride = People.Mocap ? People.WalkStride : 1.66f * 1.3f / 1.25f; // m per cycle (as PreRace at 1.3 m/s)
+            float stride = People.WalkPlanted ? People.WalkStride : 1.66f * 1.3f / 1.25f; // m per cycle (as PreRace at 1.3 m/s; the new walk clip keeps its feet planted)
             People.Sample(wc, walkDist / stride * People.Length(wc), pb);
             People.Blend(pa, pb, walk, pa);
         }
