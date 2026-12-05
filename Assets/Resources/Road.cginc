@@ -31,6 +31,7 @@
 #define F2_ROAD_INCLUDED
 #include "UnityCG.cginc"
 #include "Grade.cginc"
+#include "UltraShadow.cginc" // Ultra: the cars' real sun shadow on the road (F2_ULTRA_SHADOWS, HQ pass only)
 
 struct appdata
 {
@@ -182,6 +183,9 @@ fixed4 frag (v2f i) : SV_Target
     float2 gsc = float2(_F2RoadShadowP.y, 1.0);
 #endif
     half shade = tex2Dgrad(_F2RoadShadow, suv, sgx * gsc, sgy * gsc).r;
+#if defined(ROAD_HQ) && defined(F2_ULTRA_SHADOWS)
+    shade *= (half)F2UltraShadowGround(_WorldSpaceCameraPos.xyz - i.view); // Ultra: the player's car (and a neighbour) shades the tarmac: its sun shadow, under the same sun
+#endif
     half3 light = i.color + i.sunc * (i.misc.w * shade);
     // ~0.9 in shade, ~1.75 in the sun: how much sun reaches this point (sheen, wet glints)
     half sunVis = saturate((dot(light, half3(0.3, 0.59, 0.11)) - 1.0) * 1.5);

@@ -20,6 +20,7 @@
 #define F2_GROUND_INCLUDED
 #include "UnityCG.cginc"
 #include "Grade.cginc"
+#include "UltraShadow.cginc" // Ultra: the cars' real sun shadow on the verges / run-offs (F2_ULTRA_SHADOWS, HQ pass only)
 
 struct appdata
 {
@@ -38,6 +39,9 @@ struct v2f
     half sideSun : TEXCOORD4; // vertex alpha (LightBake): side of the track (>0.5 = left) + the sun's share of the baked light
     float2 run : TEXCOORD5;   // run-off strip (uv3)
     UNITY_FOG_COORDS(3)
+#if defined(GROUND_HQ) && defined(F2_ULTRA_SHADOWS)
+    float3 wp : TEXCOORD6;    // world position (Ultra's car shadow only)
+#endif
 };
 
 sampler2D _MainTex, _MacroTex;
@@ -80,6 +84,9 @@ v2f vert (appdata v)
     o.color = v.color.rgb * 2.0; // stored light 0.5 = full brightness (LightBake)
     o.sideSun = v.color.a;
     o.run = v.uv3;
+#if defined(GROUND_HQ) && defined(F2_ULTRA_SHADOWS)
+    o.wp = mul(unity_ObjectToWorld, v.vertex).xyz;
+#endif
     UNITY_TRANSFER_FOG(o, o.pos);
     return o;
 }
@@ -288,6 +295,9 @@ fixed4 frag (v2f i) : SV_Target
         float2 suv = float2((strip + saturate(sp.x)) * _F2RoadShadowP.y, sp.y - strip);
         float2 gsc = float2(_F2RoadShadowP.y, 1.0) * 1.5;
         half shade = tex2Dgrad(_F2RoadShadow, suv, sgx * gsc, sgy * gsc).r;
+#if defined(GROUND_HQ) && defined(F2_ULTRA_SHADOWS)
+        shade *= (half)F2UltraShadowGround(i.wp); // Ultra: a car on the run-off / verge casts its sun shadow there too
+#endif
         half edge = (half)saturate((_F2RoadShadowP.w - lat) * 0.5); // fades out at the mask's outer edge
         // rain (wet only, the same split as the road in Road.cginc): the cloud deck takes half the sun's share and blurs
         // the shadows towards an even 0.75, the sky fill gains 20 %: no hard fence-post / tree shadows under a dark sky.

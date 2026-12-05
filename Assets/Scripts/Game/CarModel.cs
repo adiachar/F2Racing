@@ -1326,10 +1326,19 @@ public partial class CarModel : MonoBehaviour
             contactMat = new Material(baseMat);
         }
         // texel -> car space (model units): quad 2.4 m x 5.6 m centred at z = 0.3
-        contactMat.mainTexture = WorldBuilder.Tex(96, 224, (u, v, px, py) =>
+        contactMat.mainTexture = ContactTex(1f);
+        contactMat.mainTexture.wrapMode = TextureWrapMode.Clamp;
+        // Ultra (UltraShadow.cs): where the car casts a real sun shadow the sun-blind broad halo is mostly gone (a quarter
+        // of it stays as sky occlusion); the floor's core, the skirt and the tyre patches stay (CarBlob.shader blends to this)
+        if (contactMat.HasProperty("_UltraTex")) { var ut = ContactTex(0.25f); ut.wrapMode = TextureWrapMode.Clamp; contactMat.SetTexture("_UltraTex", ut); }
+        return contactMat;
+    }
+    static Texture2D ContactTex(float softK)
+    {
+        return WorldBuilder.Tex(96, 224, (u, v, px, py) =>
         {
             float dx = (u - 0.5f) * 2, dy = (v - 0.5f) * 2, d = Mathf.Sqrt(dx * dx * 1.1f + dy * dy * 0.9f);
-            float soft = Mathf.Clamp01(1 - d); soft = soft * soft * (3 - 2 * soft) * 0.6f;
+            float soft = Mathf.Clamp01(1 - d); soft = soft * soft * (3 - 2 * soft) * 0.6f * softK;
             float x = (u - 0.5f) * 2.4f, z = 0.3f + (v - 0.5f) * 5.6f;
             // floor plan: ~0.62 m half width beside the cockpit, tapering into the nose
             float hw = z > 1.1f ? Mathf.Lerp(0.55f, 0.12f, Mathf.Clamp01((z - 1.1f) / 1.5f)) : z < -1.5f ? Mathf.Lerp(0.55f, 0.3f, Mathf.Clamp01((-1.5f - z) / 0.6f)) : 0.62f;
@@ -1352,8 +1361,6 @@ public partial class CarModel : MonoBehaviour
             float a = 1 - (1 - soft) * (1 - core) * (1 - skirt) * (1 - patch);
             return new Color32(0, 0, 0, (byte)(Mathf.Clamp01(a) * 250));
         });
-        contactMat.mainTexture.wrapMode = TextureWrapMode.Clamp;
-        return contactMat;
     }
 
     // ---- particles: one spark system and one smoke system per player car, made on first use
