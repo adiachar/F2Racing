@@ -1806,7 +1806,7 @@ public static class EnvTex
         if (ta == null) return;
         var b = ta.bytes; Resources.UnloadAsset(ta);
         int n = CardCount * 2 * CoreVerts;
-        if (b.Length != 16 + n * 8 || b[0] != 'F' || b[1] != '2' || b[2] != 'C' || b[3] != 'O' || System.BitConverter.ToInt32(b, 4) != 1) return;
+        if (b.Length != 16 + n * 8 || b[0] != 'F' || b[1] != '2' || b[2] != 'C' || b[3] != 'O' || System.BitConverter.ToInt32(b, 4) != 2) return; // (2: mips 0-4)
         // made from this atlas? (the alpha PNG's length and an FNV-1a hash of every 61st byte, as cores.py writes them)
         uint h = 2166136261u; for (int i = 0; i < png.Length; i += 61) h = (h ^ png[i]) * 16777619u;
         if (System.BitConverter.ToInt32(b, 8) != png.Length || System.BitConverter.ToUInt32(b, 12) != h) { Debug.LogWarning("EnvTex: tree cores are for another atlas: none used"); return; }

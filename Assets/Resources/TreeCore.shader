@@ -6,10 +6,11 @@
 // skips every tree, band and piece of ground behind it, and the card's own leaves are drawn over it exactly as before.
 // So the picture is the alpha card's; only where a few pinholes in the middle of a crown let a sample through does the
 // shade colour show there instead of the farther trees.
-// card = (centre x, y, z of the card, metres per atlas cell up the card), face = (card normal x, z, metres per cell
-// across, 0), uv2 = the card's own (sway weight, phase): the core sways with its card. A card's core is drawn only
-// while the GPU reads the atlas's mips 1 to 4 for that card (the levels the cores were made for: _Gate x = fewest,
-// y = most texels per pixel, along the card's least and most squeezed axis); else all six corners go off screen.
+// card = (centre x, y, z of the card, sway phase), uv2.x = the sway weight here (as the card's own at this height),
+// face = (card normal x, z, metres per atlas cell across, up): the core sways with its card. A card's core is drawn
+// only while the GPU reads the atlas's mips 0 to 4 for that card (the levels the cores were made for: _Gate x =
+// fewest, y = most texels per pixel, along the card's least and most squeezed axis); else all six corners go off
+// screen. Every corner of a card has the same card / face values, so they all get the same answer.
 // _Gate z: the core sits that fraction of its distance behind the card along the view ray (same place on screen), so
 // the card's own leaves always pass the depth test despite the sway and the bilinear light; trees further behind fail.
 Shader "F2/TreeCore"
@@ -19,7 +20,7 @@ Shader "F2/TreeCore"
         _Wind ("Wind: dir x, dir z, amplitude m, speed (the cards' own)", Vector) = (0.8, 0.6, 0.22, 1.3)
         _CoreCol ("Crowns' shade, graded", Color) = (0.05, 0.08, 0.04, 1)
         _CoreFog ("Fog colour, graded", Color) = (0.6, 0.65, 0.7, 1)
-        _Gate ("Texels per pixel: least, most; push back; -", Vector) = (2.0, 11.0, 0.015, 0)
+        _Gate ("Texels per pixel: least, most; push back; -", Vector) = (0.0, 11.0, 0.015, 0)
     }
     CGINCLUDE
     #include "UnityCG.cginc"
@@ -50,14 +51,14 @@ Shader "F2/TreeCore"
         float up = sqrt(max(1.0 - vd.y * vd.y, 0.0));                              // the card's height, foreshortened
         float along = -v.face.y * vd.x + v.face.x * vd.z;                          // view . the card's across axis
         float across = sqrt(max(1.0 - along * along, 0.0));
-        float tv = 512.0 / max(v.card.w * f * up, 0.001);
+        float tv = 512.0 / max(v.face.w * f * up, 0.001);
         float th = 512.0 / max(v.face.z * f * across, 0.001);
         float least = min(tv, th), most = max(tv, th);
         // (the read level lies between log2(least) and log2(most), with or without anisotropic filtering)
         bool keep = least >= _Gate.x && most <= _Gate.y;
         // the card's own sway (Foliage.cginc FoliageVert)
         float4 wp = mul(unity_ObjectToWorld, v.vertex);
-        float t = _Time.y * _Wind.w + v.uv2.y;
+        float t = _Time.y * _Wind.w + v.card.w;
         float gust = 0.6 + 0.4 * sin(_Time.y * 0.35 + wp.x * 0.013 + wp.z * 0.009);
         float s = (sin(t) + 0.45 * sin(t * 2.31 + 1.7)) * gust * v.uv2.x * _Wind.z * sway;
         wp.xz += _Wind.xy * s;

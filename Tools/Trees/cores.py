@@ -3,9 +3,11 @@
 
 For every card of the atlas (16 cells of 512 x 512) and both card sets (the whole cell, and the crown alone from
 EnvTex.CrownFrom up: scrub), one six-cornered polygon that lies inside the card's solid leaves on every mip level the
-game draws it with (M0 .. M1 = 1 .. 4): the alpha of each level as the game makes it (EnvTex.Foliage: box filter, then
-the per-cell coverage remap), solid where the alpha test keeps every sample whatever the bilinear read blends in
-(see solid()), small enclosed pinholes (HOLE; any size in the forest-edge bands) kept inside. TreeCores.cs draws that
+game draws it with (0 .. M1 = 4, from up close to ~11 texels per pixel): the alpha of each level as the game makes
+it (EnvTex.Foliage: box filter, then the per-cell coverage remap), solid where the alpha test keeps every sample
+whatever the bilinear read blends in (see solid()). Small enclosed pinholes of the smaller levels (HOLE; any size in
+the forest-edge bands) are kept inside; on the full-size level 0 (the trees up close) none are, so a near tree's
+gaps still show what is behind it. TreeCores.cs draws that
 polygon (depth and the crowns' shade colour) before the alpha-tested cards, so the GPU skips what is hidden behind a
 tree's solid middle; the picture stays the alpha card's.
 
@@ -14,7 +16,7 @@ corners as far out as the mask allows (brute force over the levels, best straigh
 cell units (0..1 across, 0..1 up from the cell's foot), order: left-foot, right-foot, right-mid, right-top,
 left-top, left-mid. A card whose best polygon is under MIN_AREA of the cell gets none (all zero).
 
-Output "F2CO", uint32 version 1, uint32 length of treecards' alpha PNG, uint32 FNV-1a of every 61st byte of it
+Output "F2CO", uint32 version 2 (1: mips 1-4 only), uint32 length of treecards' alpha PNG, uint32 FNV-1a of every 61st byte of it
 (the game checks both: cores belong to that atlas), then 16 cards x 2 sets x 6 corners x (x, y) float32.
 
 python3 -I Tools/Trees/cores.py Assets/Resources/Textures/treecards.bytes Assets/Resources/Textures/treecores.bytes
@@ -26,7 +28,7 @@ from scipy import ndimage
 
 CN, CELLS = 512, 16
 CROWN_FROM = 0.26                       # EnvTex.CrownFrom
-M0, M1, MARGIN = 1, 4, 0.04             # mip levels covered, alpha margin over the coverage need (compression)
+M0, M1, MARGIN = 1, 4, 0.04             # fitting grid level (256 rows a cell) .. coarsest level; alpha margin (compression)
 HOLE = 12                               # enclosed pinholes kept inside (texels of their level)
 BANDS = (6, 7)                          # Grove, Grove2: every enclosed gap kept inside (deeper forest stands behind a band)
 STEP = 4                                # level grid (rows of the 256-row grid)
@@ -64,9 +66,9 @@ def levels(c, l):
         rem.append(np.where(a < t, a * 0.5 / t, 0.5 + (a - t) * 0.5 / (1.0 - t)))
     return rem, lums
 
-def solid(c, l, hole=HOLE):
+def solid(c, l, hole=HOLE, band=False):
     rem, lums = levels(c, l); m = None
-    for k in range(M0, M1 + 1):
+    for k in range(0, M1 + 1):
         # the alpha test keeps every MSAA sample (Foliage.cginc FoliageFragHi: alpha to coverage, a one-pixel ramp of
         # fwidth round the cut-off, the cut raised up to 0.71 on the dark texels at mid distance) wherever the lowest
         # texel the bilinear read can blend in is over the highest cut-off there plus half the steepest step, with a
@@ -79,12 +81,15 @@ def solid(c, l, hole=HOLE):
         # pinholes (enclosed, at most HOLE texels of this level; any size in the forest-edge bands): kept inside the core. There the alpha test may leave
         # a sample of a pixel uncovered at worst (a dark gap in the crown's middle); TreeCores' depth pass paints the
         # crowns' shade colour under it, so nothing behind the tree shows through it either way
-        holes = ndimage.binary_fill_holes(s) & ~s
-        lab, n = ndimage.label(holes)
-        if n:
-            size = ndimage.sum(holes, lab, range(1, n + 1))
-            s |= np.isin(lab, 1 + np.where(size <= hole)[0])
-        up = np.kron(s, np.ones((2 ** (k - M0), 2 ** (k - M0)), bool))   # on the level-M0 grid (256 rows)
+        # (level 0, the trees up close: no pinholes kept, except in the bands)
+        if k > 0 or band:
+            holes = ndimage.binary_fill_holes(s) & ~s
+            lab, n = ndimage.label(holes)
+            if n:
+                size = ndimage.sum(holes, lab, range(1, n + 1))
+                s |= np.isin(lab, 1 + np.where(size <= hole)[0])
+        if k < M0: up = s[0::2, 0::2] & s[1::2, 0::2] & s[0::2, 1::2] & s[1::2, 1::2]   # level 0 -> the grid: all four
+        else: up = np.kron(s, np.ones((2 ** (k - M0), 2 ** (k - M0)), bool))          # on the level-M0 grid (256 rows)
         m = up if m is None else (m & up)
     return m
 
@@ -142,7 +147,7 @@ def main():
         c = A[y0:y0 + CN, x0:x0 + CN]
         kept = (c >= 0.5).sum()
         if kept < 100: continue
-        m = solid(c, LUM[y0:y0 + CN, x0:x0 + CN], 10 ** 9 if card in BANDS else HOLE)
+        m = solid(c, LUM[y0:y0 + CN, x0:x0 + CN], 10 ** 9 if card in BANDS else HOLE, card in BANDS)
         for crown in (0, 1):
             y_from = int(np.ceil(CROWN_FROM * g)) if crown else 0
             area, p = fit(m, y_from)
@@ -154,7 +159,7 @@ def main():
             print(f"card {card:2d} {'crown' if crown else 'whole'}: {area / kept * (2 ** M0) ** 2 * 100:5.1f}% of the kept leaves, "
                   f"{area / (g * g) * 100:4.1f}% of the cell", flush=True)
     with open(dst, 'wb') as f:
-        f.write(b'F2CO'); f.write(struct.pack('<III', 1, len(png), fnv(png))); f.write(out.tobytes())
+        f.write(b'F2CO'); f.write(struct.pack('<III', 2, len(png), fnv(png))); f.write(out.tobytes())
 
 if __name__ == '__main__':
     main()
