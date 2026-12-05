@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F2Racing Animation Editor</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#15181d;color:#e6e9ee;font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{padding:8px;max-width:1180px;margin:0 auto}
+h1{font-size:15px;margin:0 0 6px;font-weight:600}
+h1 small{font-weight:400;color:#8b94a3;margin-left:6px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+button,select,input{font:inherit;color:inherit}
+button,select{background:#2a303a;border:1px solid #3b4352;border-radius:6px;padding:5px 9px;cursor:pointer}
+button:hover{background:#343c49}
+button.on{background:#2f6fe0;border-color:#4b86ee}
+button.go{background:#1f8a4c;border-color:#2fa862}
+button.warn{background:#7a2c2c;border-color:#a04040}
+input[type=number],input[type=text]{background:#1d2128;border:1px solid #3b4352;border-radius:6px;padding:4px 6px;width:64px}
+input[type=text]{width:90px}
+label{display:inline-flex;align-items:center;gap:4px;color:#aab2c0}
+.main{display:flex;flex-wrap:wrap;gap:10px}
+.left{flex:1 1 560px;min-width:300px}
+.right{flex:0 1 330px;min-width:280px}
+.views{display:flex;gap:6px}
+.views div{flex:1;min-width:0;position:relative}
+canvas{display:block;width:100%;background:#1d2128;border:1px solid #2e3541;border-radius:6px;touch-action:none}
+.cap{position:absolute;left:6px;top:4px;color:#8b94a3;font-size:11px;pointer-events:none}
+#tl{height:64px;margin-top:6px;cursor:ew-resize}
+.panel{background:#1b1f26;border:1px solid #2e3541;border-radius:8px;padding:8px;margin-bottom:8px}
+.panel h2{font-size:12px;margin:0 0 6px;color:#8b94a3;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+#joints{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+#joints button{padding:3px 6px;text-align:left;font-size:12px}
+.row{display:grid;grid-template-columns:78px 1fr 52px;gap:6px;align-items:center;margin:3px 0}
+.row span{color:#aab2c0;font-size:12px}
+.row small{display:block;color:#7c8696;font-size:10px;line-height:1.1}
+input[type=range]{width:100%}
+.tools{display:flex;flex-wrap:wrap;gap:5px}
+#stats{color:#aab2c0;font-variant-numeric:tabular-nums}
+#stats b{color:#e6e9ee}
+.dlg{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}
+.dlg.show{display:flex}
+.dlg div{background:#1b1f26;border:1px solid #3b4352;border-radius:10px;padding:12px;width:min(640px,94vw)}
+.dlg textarea{width:100%;height:240px;background:#12151a;color:#cfe;border:1px solid #3b4352;border-radius:6px;font:11px/1.3 ui-monospace,Consolas,monospace}
+.hint{color:#8b94a3;font-size:12px;margin:4px 0}
+</style>
+</head>
+<body>
+<h1>F2Racing animation editor <small>drag the joints, scrub the timeline, copy the JSON to Claude</small></h1>
+
+<div class="bar">
+  <select id="preset"></select>
+  <label>name <input id="name" type="text" value="DWalk"></label>
+  <label>length <input id="len" type="number" min="0.3" max="12" step="0.05" value="1.07"> s</label>
+  <label><input id="loop" type="checkbox" checked> loop</label>
+  <label title="Walk: you design half a cycle, the other half is its left/right mirror"><input id="mirror" type="checkbox" checked> mirror (walk)</label>
+  <label title="In the game the feet are planted on the ground (no sliding), the pelvis lifted to the ground"><input id="plant" type="checkbox" checked> plant feet</label>
+  <button id="export" class="go">Export JSON</button>
+  <button id="import">Import</button>
+</div>
+
+<div class="hint" style="margin:0 0 8px"><b>How:</b> pick <i>Start from…</i> → press Pause → drag a joint in the SIDE or FRONT view (the yellow ring is the joint that bends) or use the sliders → press Play. For a walk, keep <b>Foot slide</b> low (feet not sliding) and tune the <b>speed</b>. When it looks good press <b>Export JSON</b> and paste it to Claude in the chat. Space = play / pause.</div>
+<div class="main">
+ <div class="left">
+  <div class="views">
+    <div><canvas id="cv0" width="460" height="560"></canvas><span class="cap">SIDE – drag a joint</span></div>
+    <div><canvas id="cv1" width="460" height="560"></canvas><span class="cap">FRONT – drag a joint</span></div>
+  </div>
+  <div class="bar" style="margin-top:6px">
+    <button id="play" class="on">&#9654; Play</button>
+    <label>speed <input id="rate" type="range" min="0.1" max="1.5" step="0.05" value="1" style="width:90px"> <span id="ratev">1.0×</span></label>
+    <button id="addkey" title="New key at the playhead (copy of the pose there)">+ Key</button>
+    <button id="delkey" class="warn">Delete key</button>
+    <button id="prevkey">&#9664;</button><button id="nextkey">&#9654;</button>
+    <span id="tinfo" style="color:#8b94a3"></span>
+  </div>
+  <canvas id="tl" width="1100" height="128"></canvas>
+  <div class="hint">Timeline: click or drag to move the playhead. Change a pose at the playhead and a key is made there. Drag a key's diamond to move it in time.</div>
+ </div>
+ <div class="right">
+  <div class="panel"><h2>Joint</h2><div id="joints"></div></div>
+  <div class="panel"><h2 id="jtitle">Rotation</h2><div id="jsl"></div><div class="tools"><button id="resetj">Reset joint</button><button id="mirrorj" title="Copy this joint's rotation to the other side">Copy to other side</button></div></div>
+  <div class="panel"><h2>Pelvis position</h2><div id="psl"></div></div>
+  <div class="panel"><h2>Pose</h2><div class="tools">
+    <button id="mirrorp" title="Swap left and right in this pose">Mirror pose L↔R</button>
+    <button id="copyp">Copy pose</button><button id="pastep">Paste pose</button>
+    <button id="ground" title="Lower / raise the whole animation so the lowest foot touches the ground">Ground feet</button>
+  </div></div>
+  <div class="panel"><h2>Walk check</h2><div id="stats"></div>
+   <label style="margin-top:4px"><input id="autosp" type="checkbox" checked> auto speed (from the planted feet)</label>
+   <div id="spmanual" style="display:none;margin-top:4px"><label>speed <input id="sp" type="number" min="0" max="8" step="0.05" value="1.4"> m/s</label></div>
+  </div>
+ </div>
+</div>
+
+<div class="dlg" id="dlgx"><div>
+  <b>Export</b> — copy this and paste it to Claude in the chat.
+  <textarea id="jsonx" readonly></textarea>
+  <div class="bar" style="margin:8px 0 0"><button id="copyx" class="go">Copy</button><button id="closex">Close</button><span id="copied" style="color:#6ddc91"></span></div>
+</div></div>
+<div class="dlg" id="dlgi"><div>
+  <b>Import</b> — paste an exported JSON (or pick a file).
+  <textarea id="jsoni"></textarea>
+  <div class="bar" style="margin:8px 0 0"><button id="loadi" class="go">Load</button><input id="file" type="file" accept=".json,application/json"><button id="closei">Close</button><span id="imperr" style="color:#ff8a8a"></span></div>
+</div></div>
+
+<script>
+const SKEL=/*SKELETON*/;
+const PRESETS=/*PRESETS*/;
+"use strict";
+const NJ=22, PAR=SKEL.par, T0=SKEL.t, RQ=SKEL.rq, PSCALE=SKEL.pscale;
+const LR=[[6,10],[7,11],[8,12],[9,13],[14,18],[15,19],[16,20],[17,21]];
+const NAMES=['Pelvis (whole body)','Spine 1','Spine 2','Spine 3 (chest)','Neck','Head','L shoulder','L upper arm','L forearm','L hand','R shoulder','R upper arm','R forearm','R hand','L thigh','L calf','L foot','L toes','R thigh','R calf','R foot','R toes'];
+const SIDE=j=>(j>=6&&j<=9)||(j>=14&&j<=17)?-1:((j>=10&&j<=13)||(j>=18&&j<=21)?1:0); // which side of x the joint is on (left = -x)
+const BONES=[[0,1],[1,2],[2,3],[3,4],[4,5],[3,6],[6,7],[7,8],[8,9],[3,10],[10,11],[11,12],[12,13],[0,14],[14,15],[15,16],[16,17],[0,18],[18,19],[19,20],[20,21]];
+const D2R=Math.PI/180;
+
+/* ---------- maths (3x3 row-major) ---------- */
+const mul=(a,b)=>{const o=new Array(9);for(let r=0;r<3;r++)for(let c=0;c<3;c++)o[r*3+c]=a[r*3]*b[c]+a[r*3+1]*b[3+c]+a[r*3+2]*b[6+c];return o};
+const tr=a=>[a[0],a[3],a[6],a[1],a[4],a[7],a[2],a[5],a[8]];
+const mv=(m,v)=>[m[0]*v[0]+m[1]*v[1]+m[2]*v[2],m[3]*v[0]+m[4]*v[1]+m[5]*v[2],m[6]*v[0]+m[7]*v[1]+m[8]*v[2]];
+const RX=a=>{a*=D2R;const c=Math.cos(a),s=Math.sin(a);return[1,0,0,0,c,-s,0,s,c]};
+const RY=a=>{a*=D2R;const c=Math.cos(a),s=Math.sin(a);return[c,0,s,0,1,0,-s,0,c]};
+const RZ=a=>{a*=D2R;const c=Math.cos(a),s=Math.sin(a);return[c,-s,0,s,c,0,0,0,1]};
+const eul2m=e=>mul(RY(e[1]),mul(RX(e[0]),RZ(e[2])));
+function m2eul(m){const a=Math.asin(Math.max(-1,Math.min(1,-m[5])));let b,c;
+  if(Math.abs(Math.cos(a))>1e-6){b=Math.atan2(m[2],m[8]);c=Math.atan2(m[3],m[4])}else{b=Math.atan2(-m[6],m[0]);c=0}
+  return[a/D2R,b/D2R,c/D2R]}
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+
+/* ---------- pose = {p:[x,y,z], e:[[rx,ry,rz]*22]} ---------- */
+const mkPose=()=>({p:[0,SKEL.t[0][1],SKEL.t[0][2]],e:Array.from({length:NJ},()=>[0,0,0])});
+const clonePose=p=>({p:p.p.slice(),e:p.e.map(a=>a.slice())});
+const vecOf=p=>{const v=p.p.slice();for(const e of p.e)v.push(e[0],e[1],e[2]);return v};
+const poseOf=v=>({p:v.slice(0,3),e:Array.from({length:NJ},(_,j)=>v.slice(3+3*j,6+3*j))});
+function mirrorVec(v){const o=v.slice();o[0]=-v[0];const e=[];for(let j=0;j<NJ;j++)e.push(v.slice(3+3*j,6+3*j));
+  const m=e.map(a=>a.slice());for(const[a,b]of LR){m[a]=e[b].slice();m[b]=e[a].slice()}
+  for(let j=0;j<NJ;j++){o[3+3*j]=m[j][0];o[4+3*j]=-m[j][1];o[5+3*j]=-m[j][2]}return o}
+function fk(P){const Wd=new Array(NJ),W=new Array(NJ),X=new Array(NJ);
+  for(let j=0;j<NJ;j++){const D=eul2m(P.e[j]),p=PAR[j];Wd[j]=p<0?D:mul(Wd[p],D);W[j]=mul(Wd[j],RQ[j]);
+    if(p<0)X[j]=P.p.slice();else{const o=mv(W[p],T0[j]),x=X[p];X[j]=[x[0]+o[0],x[1]+o[1],x[2]+o[2]]}}
+  return{X,W,Wd}}
+
+/* ---------- the design ---------- */
+const S={name:'DWalk',T:1.0,loop:true,mirror:true,plant:true,speed:null,keys:[],t:0,playing:true,rate:1,sel:14,view:0,autosp:true,spman:1.4,clip:null};
+function fullKeys(){const ks=S.keys.map(k=>({t:k.t,v:vecOf(k.pose),src:k}));
+  if(S.mirror)for(const k of S.keys)ks.push({t:k.t+S.T/2,v:mirrorVec(vecOf(k.pose)),src:k,ghost:true});
+  return ks.sort((a,b)=>a.t-b.t)}
+function sampleVec(t,ks){ks=ks||fullKeys();const n=ks.length,T=S.T,loop=S.loop;if(n===0)return vecOf(mkPose());if(n===1)return ks[0].v.slice();
+  if(loop){t=((t%T)+T)%T}else t=clamp(t,ks[0].t,ks[n-1].t);
+  let i;if(loop){i=n-1;for(let m=0;m<n;m++)if(ks[m].t<=t)i=m}else{i=0;for(let m=0;m<n-1;m++)if(ks[m].t<=t)i=m;i=Math.min(i,n-2)}
+  const key=m=>{if(loop){const q=Math.floor(m/n),r=((m%n)+n)%n;return[ks[r].t+T*q,ks[r].v]}m=clamp(m,0,n-1);return[ks[m].t,ks[m].v]};
+  let[t0,p0]=key(i-1),[t1,p1]=key(i),[t2,p2]=key(i+1),[t3,p3]=key(i+2);
+  if(loop&&t<t1)t+=T;
+  if(t2-t1<1e-9)return p1.slice();
+  const unw=(p,ref)=>p.map((x,k)=>k<3?x:x+360*Math.round((ref[k]-x)/360));
+  p2=unw(p2,p1);p0=unw(p0,p1);p3=unw(p3,p2);
+  const u=(t-t1)/(t2-t1),h=t2-t1;
+  const h00=2*u**3-3*u**2+1,h10=u**3-2*u**2+u,h01=-2*u**3+3*u**2,h11=u**3-u**2,d1=Math.max(t2-t0,1e-9),d2=Math.max(t3-t1,1e-9);
+  const o=new Array(p1.length);
+  for(let k=0;k<o.length;k++){const m1=(p2[k]-p0[k])/d1,m2=(p3[k]-p1[k])/d2;o[k]=h00*p1[k]+h10*h*m1+h01*p2[k]+h11*h*m2}
+  return o}
+const poseAt=t=>poseOf(sampleVec(t));
+
+/* ---------- editing at the playhead: a key is made if there is none ---------- */
+const half=()=>S.mirror?S.T/2:S.T;
+const keyTol=()=>Math.max(0.004,S.T*0.004);
+function keyAtPlayhead(){let t=S.t;if(S.mirror&&t>=S.T/2-1e-9)t-=S.T/2;for(const k of S.keys)if(Math.abs(k.t-t)<=keyTol())return k;return null}
+function commit(pose){ // pose is what the playhead should show
+  let t=S.t,v=vecOf(pose);if(S.mirror&&t>=S.T/2-1e-9){t-=S.T/2;v=mirrorVec(v)}
+  t=clamp(t,0,S.mirror?S.T/2-0.001:S.T);
+  let k=S.keys.find(k=>Math.abs(k.t-t)<=keyTol());
+  if(!k){k={t,pose:null};S.keys.push(k);S.keys.sort((a,b)=>a.t-b.t)}
+  k.pose=poseOf(v);dirty()}
+function dirty(){S.clip=null;try{localStorage.setItem('f2anim',JSON.stringify(design()))}catch(e){}}
+function design(){return{format:'f2racing-anim',version:1,name:S.name,T:+S.T.toFixed(4),loop:S.loop,mirror:S.mirror,plant:S.plant,
+  speed:+(S.autosp?stats().speed:S.spman).toFixed(3),
+  keys:S.keys.map(k=>({t:+k.t.toFixed(4),p:k.pose.p.map(x=>+x.toFixed(4)),e:k.pose.e.map(a=>a.map(x=>+x.toFixed(2)))}))}}
+function load(d){S.name=d.name||'DAnim';S.T=d.T||1;S.loop=d.loop!==false;S.mirror=!!d.mirror;S.plant=d.plant!==false;
+  S.keys=(d.keys||[]).map(k=>({t:k.t,pose:{p:k.p.slice(),e:k.e.map(a=>a.slice())}})).sort((a,b)=>a.t-b.t);
+  if(!S.keys.length)S.keys=[{t:0,pose:mkPose()}];
+  S.autosp=!(typeof d.speed==='number'&&d.speed>0&&!S.loop);if(typeof d.speed==='number'&&d.speed>0)S.spman=d.speed;
+  S.t=0;S.clip=null;syncUi()}
+
+/* ---------- walk check: sole points, contact, speed ---------- */
+const HEEL=[0,-0.09,-0.05],TOEP=[0,-0.025,0.08];
+function soles(P){const f=fk(P),o=[];for(const[a,b]of[[16,17],[20,21]]){
+  const h=mv(f.Wd[a],HEEL),t=mv(f.Wd[b],TOEP);o.push([f.X[a][0]+h[0],f.X[a][1]+h[1],f.X[a][2]+h[2]],[f.X[b][0]+t[0],f.X[b][1]+t[1],f.X[b][2]+t[2]])}return o}
+function stats(){if(S.clip)return S.clip;const n=Math.max(24,Math.round(S.T*30)),ks=fullKeys(),fr=[];
+  for(let i=0;i<n;i++){const P=poseOf(sampleVec(i*S.T/n,ks));fr.push(soles(P))}
+  let minY=1e9;const fmin=[1e9,1e9];
+  for(const f of fr)for(let ft=0;ft<2;ft++){const lo=Math.min(f[ft*2][1],f[ft*2+1][1]);fmin[ft]=Math.min(fmin[ft],lo);minY=Math.min(minY,lo)}
+  const dt=S.T/n,vs=[];
+  // planted candidates: a foot's lowest sole point within 3.5 cm of that foot's lowest; its forward velocity there
+  for(let i=0;i<n;i++){const a=fr[(i+n-1)%n],b=fr[(i+1)%n],f=fr[i];
+    for(let ft=0;ft<2;ft++){const lo=ft*2,hi=lo+1,k=f[lo][1]<f[hi][1]?lo:hi;
+      if(f[k][1]-fmin[ft]<0.035)vs.push(-(b[k][2]-a[k][2])/(2*dt))}}
+  // the ground speed: the most common backward speed of the planted points (swing feet skimming the ground are outliers)
+  let best=0,bs=-1;for(let v=0;v<=3;v+=0.02){let sc=0;for(const x of vs)sc+=Math.exp(-(((x-v)/0.12)**2));if(sc>bs){bs=sc;best=v}}
+  let sl=0,c=0;for(const x of vs)if(Math.abs(x-best)<0.4){sl+=Math.abs(x-best);c++}
+  let lift=0;for(const f of fr)for(const p of f)lift=Math.max(lift,p[1]-minY);
+  S.clip={speed:best,slip:c?sl/c:0,minY,stride:best*S.T,lift,contact:vs.length/(2*n)};return S.clip}
+const curSpeed=()=>S.loop?(S.autosp?stats().speed:S.spman):0;
+
+/* ---------- drawing ---------- */
+const cvs=[document.getElementById('cv0'),document.getElementById('cv1')],ctxs=cvs.map(c=>c.getContext('2d'));
+const tlc=document.getElementById('tl'),tlx=tlc.getContext('2d');
+const SC=270,GY=500; // px per metre, ground line y
+function proj(v,p){return v===0?[cvs[0].width*0.5+p[2]*SC,GY-p[1]*SC]:[cvs[1].width*0.5-p[0]*SC,GY-p[1]*SC]}
+function unproj(v,x,y){return v===0?{z:(x-cvs[0].width*0.5)/SC,y:(GY-y)/SC}:{x:-(x-cvs[1].width*0.5)/SC,y:(GY-y)/SC}}
+const COL={L:'#ff9a5c',R:'#5cb8ff',C:'#d8dde6'};
+const colOf=j=>SIDE(j)<0?COL.L:SIDE(j)>0?COL.R:COL.C;
+function drawView(v,P,time){const c=cvs[v],x=ctxs[v],w=c.width,h=c.height;x.clearRect(0,0,w,h);
+  // ground with moving ticks
+  x.fillStyle='#262c35';x.fillRect(0,GY,w,h-GY);x.strokeStyle='#445066';x.lineWidth=2;x.beginPath();x.moveTo(0,GY);x.lineTo(w,GY);x.stroke();
+  if(v===0){const sp=curSpeed(),off=-sp*time,step=0.25;x.strokeStyle='#3a4454';x.lineWidth=1.5;
+    const a=-w/2/SC-1,b=w/2/SC+1;for(let g=Math.floor((a-off)/step);g<=Math.ceil((b-off)/step);g++){const px=w/2+(g*step+off)*SC;x.beginPath();x.moveTo(px,GY);x.lineTo(px,GY+12);x.stroke()}}
+  const f=fk(P),pt=j=>proj(v,f.X[j]);
+  // body silhouette: thick bones
+  x.lineCap='round';x.lineJoin='round';
+  const order=[...BONES].sort((a,b)=>(f.X[a[1]][v===0?0:2])-(f.X[b[1]][v===0?0:2]));
+  for(const[a,b]of order){const pa=pt(a),pb=pt(b),side=SIDE(b);
+    x.strokeStyle=side<0?'#d9884f':side>0?'#4d9fd8':'#b9c0cc';x.lineWidth=a<=1&&b===14||a===0&&b===18?7:(b<=5?13:(b>=14?12:9));
+    if(side&&b===14||side&&b===18)x.lineWidth=14;
+    x.beginPath();x.moveTo(pa[0],pa[1]);x.lineTo(pb[0],pb[1]);x.stroke()}
+  // feet (sole polygons) and head, hands
+  const sl=soles(P);for(let i=0;i<2;i++){const a=i?20:16,hh=proj(v,sl[i*2]),tt=proj(v,sl[i*2+1]),an=proj(v,f.X[a]);
+    x.fillStyle=i?'#4d9fd8':'#d9884f';x.beginPath();x.moveTo(an[0],an[1]);x.lineTo(hh[0],hh[1]);x.lineTo(tt[0],tt[1]);x.closePath();x.fill();x.strokeStyle=x.fillStyle;x.lineWidth=6;x.stroke()}
+  const hc=mv(f.W[5],[0,0.12,0.012]),h5=f.X[5];const hp=proj(v,[h5[0]+hc[0],h5[1]+hc[1],h5[2]+hc[2]]);
+  x.fillStyle='#e7ccb0';x.beginPath();x.arc(hp[0],hp[1],0.098*SC,0,7);x.fill();
+  // nose / face direction marker
+  const nz=mv(f.W[5],[0,0.11,0.11]);const np=proj(v,[h5[0]+nz[0],h5[1]+nz[1],h5[2]+nz[2]]);x.fillStyle='#9b7e62';x.beginPath();x.arc(np[0],np[1],5,0,7);x.fill();
+  for(const[a,b,s]of[[9,0,-1],[13,0,1]]){const hd=mv(f.W[a],[0,0.09,0]),w=f.X[a];const q=proj(v,[w[0]+hd[0],w[1]+hd[1],w[2]+hd[2]]);x.fillStyle=s<0?'#e8a672':'#79b8e6';x.beginPath();x.arc(q[0],q[1],8,0,7);x.fill()}
+  // joint dots: drag handle = the joint that moves; selected joint ringed
+  for(let j=0;j<NJ;j++){if(j===4||j===2||j===1||j===17||j===21)continue;const p=pt(j),isSel=PAR[j]===S.sel||(j===0&&S.sel===0);
+    x.fillStyle=colOf(j);x.beginPath();x.arc(p[0],p[1],isSel?7:4.5,0,7);x.fill();x.lineWidth=2;x.strokeStyle=isSel?'#ffe36b':'#0008';x.stroke()}
+  const p0=pt(S.sel);x.strokeStyle='#ffe36b';x.lineWidth=2.5;x.beginPath();x.arc(p0[0],p0[1],13,0,7);x.stroke();
+  x.fillStyle='#8b94a3';x.font='12px system-ui';
+  if(v===1){x.fillText('R',w*0.12,GY+30);x.fillText('L',w*0.88,GY+30)}
+  return f}
+let drag=null;
+function hit(v,px,py,f){let best=-1,bd=22*22;for(let j=0;j<NJ;j++){if(j===4||j===2||j===1||j===17||j===21)continue;const p=proj(v,f.X[j]),d=(p[0]-px)**2+(p[1]-py)**2;if(d<bd){bd=d;best=j}}return best}
+function ptr(e,c){const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]}
+cvs.forEach((c,v)=>{
+  c.addEventListener('pointerdown',e=>{const[px,py]=ptr(e,c);const P=poseAt(S.t),f=fk(P),j=hit(v,px,py,f);if(j<0)return;
+    S.playing=false;syncPlay();c.setPointerCapture(e.pointerId);
+    S.sel=j===0?0:PAR[j];drag={v,j,pose:clonePose(P),f,c};jointUi();e.preventDefault()});
+  c.addEventListener('pointermove',e=>{if(!drag||drag.c!==c)return;const[px,py]=ptr(e,c),g=unproj(v,px,py),P=clonePose(drag.pose),f=drag.f,j=drag.j;
+    if(j===0){if(v===0){P.p[1]=g.y;P.p[2]=g.z}else{P.p[1]=g.y;P.p[0]=g.x}commit(P);return}
+    const par=PAR[j],Xp=f.X[par],Xj=f.X[j];let a0,a1;
+    if(v===0){a0=Math.atan2(Xj[2]-Xp[2],Xj[1]-Xp[1]);a1=Math.atan2(g.z-Xp[2],g.y-Xp[1])}else{a0=Math.atan2(Xj[1]-Xp[1],Xj[0]-Xp[0]);a1=Math.atan2(g.y-Xp[1],g.x-Xp[0])}
+    const dl=(a1-a0)/D2R,A=v===0?RX(dl):RZ(dl),pp=PAR[par];
+    // new world delta of par = A * Wd[par]; local D = Wd[pp]^T A Wd[pp] D
+    const Wpp=pp<0?[1,0,0,0,1,0,0,0,1]:f.Wd[pp],D=eul2m(drag.pose.e[par]);
+    const Dn=mul(tr(Wpp),mul(A,mul(Wpp,D)));
+    let eu=m2eul(Dn);const o=drag.pose.e[par];eu=eu.map((x,k)=>x+360*Math.round((o[k]-x)/360));P.e[par]=eu;commit(P);jointUi()});
+  const up=e=>{if(drag&&drag.c===c){drag=null}};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up)});
+
+/* ---------- timeline ---------- */
+function drawTl(){const c=tlc,x=tlx,w=c.width,h=c.height;x.clearRect(0,0,w,h);const L=14,R=w-14,tx=t=>L+(R-L)*t/S.T;
+  x.fillStyle='#12151a';x.fillRect(0,0,w,h);
+  if(S.mirror){x.fillStyle='#1c222c';x.fillRect(tx(S.T/2),0,R-tx(S.T/2)+14,h)}
+  x.strokeStyle='#2e3541';x.lineWidth=1;x.font='20px system-ui';x.fillStyle='#6b7585';
+  const stepT=S.T>4?1:S.T>1.5?0.5:0.25;for(let t=0;t<=S.T+1e-6;t+=stepT){x.beginPath();x.moveTo(tx(t),0);x.lineTo(tx(t),h);x.stroke();x.fillText(t.toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'s',tx(t)+3,h-8)}
+  // walk contact bars (which foot is planted)
+  if(S.loop){const n=60,ks=fullKeys(),fr=[];for(let i=0;i<n;i++)fr.push(soles(poseOf(sampleVec(i*S.T/n,ks))));let mn=1e9;for(const f of fr)for(const p of f)mn=Math.min(mn,p[1]);
+    for(let ft=0;ft<2;ft++){x.fillStyle=ft?'#2b5f86':'#8a4f26';for(let i=0;i<n;i++){const f=fr[i],lo=Math.min(f[ft*2][1],f[ft*2+1][1]);if(lo-mn<0.03)x.fillRect(tx(i*S.T/n),8+ft*14,(R-L)/n+1,10)}}}
+  const sel=keyAtPlayhead();
+  for(const k of fullKeys()){const X=tx(k.t),Y=h*0.62,ghost=k.ghost,on=k.src===sel;x.beginPath();x.moveTo(X,Y-16);x.lineTo(X+12,Y);x.lineTo(X,Y+16);x.lineTo(X-12,Y);x.closePath();
+    if(ghost){x.strokeStyle=on?'#ffe36b':'#6b7585';x.lineWidth=2;x.stroke()}else{x.fillStyle=on?'#ffe36b':'#7fb2ff';x.fill()}}
+  x.strokeStyle='#ff5c7a';x.lineWidth=3;x.beginPath();x.moveTo(tx(S.t),0);x.lineTo(tx(S.t),h);x.stroke()}
+let tlDrag=null;
+function tlT(e){const r=tlc.getBoundingClientRect(),px=(e.clientX-r.left)*tlc.width/r.width,L=14,R=tlc.width-14;return clamp((px-L)/(R-L)*S.T,0,S.T-1e-4)}
+tlc.addEventListener('pointerdown',e=>{tlc.setPointerCapture(e.pointerId);const t=tlT(e),tol=S.T*0.025;let hitk=null;
+  for(const k of fullKeys())if(!k.ghost&&Math.abs(k.t-t)<tol)hitk=k.src;
+  if(hitk&&S.keys.length>1||hitk&&false){tlDrag={k:hitk};S.t=hitk.t}else{tlDrag={scrub:true};S.t=t}S.playing=false;syncPlay()});
+tlc.addEventListener('pointermove',e=>{if(!tlDrag)return;const t=tlT(e);
+  if(tlDrag.scrub)S.t=t;else{const k=tlDrag.k,lim=half();let nt=clamp(t,0,lim-0.001);
+    if(S.keys.some(o=>o!==k&&Math.abs(o.t-nt)<keyTol()))return;k.t=nt;S.keys.sort((a,b)=>a.t-b.t);S.t=nt;dirty()}});
+tlc.addEventListener('pointerup',()=>{tlDrag=null});tlc.addEventListener('pointercancel',()=>{tlDrag=null});
+
+/* ---------- panels ---------- */
+const $=id=>document.getElementById(id);
+function axisHint(j,a){let d=mv(RQ[j],(()=>{const c=[];for(let k=0;k<NJ;k++)if(PAR[k]===j){c.push(k)}
+  return c.length?T0[c[0]]:(j===5?[0,.1,0]:[0,.1,0])})());const n=Math.hypot(...d);d=d.map(x=>x/n);
+  const R=a===0?RX(25):a===1?RY(25):RZ(25),d2=mv(R,d),dl=d2.map((x,i)=>x-d[i]);
+  if(Math.hypot(...dl)<0.12)return'twist';
+  const ax=dl.map(Math.abs),m=ax.indexOf(Math.max(...ax)),s=Math.sign(dl[m]);const side=SIDE(j);
+  if(m===1)return s>0?'tip up':'tip down';if(m===2)return s>0?'tip forward':'tip back';
+  if(side===0)return s>0?'tip to his right':'tip to his left';return (s*side>0)?'tip out':'tip in'}
+function buildJoints(){const el=$('joints');el.innerHTML='';NAMES.forEach((n,j)=>{if(j===2||j===1&&false)return;const b=document.createElement('button');b.textContent=n;b.dataset.j=j;b.onclick=()=>{S.sel=j;jointUi()};el.appendChild(b)})}
+function row(label,hint,min,max,step,get,set){const d=document.createElement('div');d.className='row';
+  d.innerHTML='<span>'+label+(hint?'<small>+ = '+hint+'</small>':'')+'</span><input type="range" min="'+min+'" max="'+max+'" step="'+step+'"><input type="number" step="'+step+'">';
+  const r=d.children[1],n=d.children[2];r.value=n.value=get();
+  const f=v=>{S.playing=false;syncPlay();set(parseFloat(v));};
+  r.oninput=()=>{n.value=(+r.value).toFixed(step<1?2:1);f(r.value)};n.onchange=()=>{r.value=n.value;f(n.value)};return d}
+function jointUi(){const j=S.sel,P=poseAt(S.t);document.querySelectorAll('#joints button').forEach(b=>b.classList.toggle('on',+b.dataset.j===j));
+  $('jtitle').textContent='Rotation – '+NAMES[j];const box=$('jsl');box.innerHTML='';
+  const lab=['Pitch','Yaw','Roll'],ax=['rx','ry','rz'];
+  for(let a=0;a<3;a++)box.appendChild(row(lab[a],axisHint(j,a),-180,180,0.5,()=>(+P.e[j][a].toFixed(1)),v=>{const Q=poseAt(S.t);Q.e[j][a]=v;commit(Q)}));
+  const pb=$('psl');pb.innerHTML='';
+  pb.appendChild(row('Height','up',0.3,1.2,0.005,()=>+P.p[1].toFixed(3),v=>{const Q=poseAt(S.t);Q.p[1]=v;commit(Q)}));
+  pb.appendChild(row('Sway','his right',-0.25,0.25,0.002,()=>+P.p[0].toFixed(3),v=>{const Q=poseAt(S.t);Q.p[0]=v;commit(Q)}));
+  pb.appendChild(row('Forward','forward',-0.4,0.4,0.005,()=>+P.p[2].toFixed(3),v=>{const Q=poseAt(S.t);Q.p[2]=v;commit(Q)}))}
+function syncPlay(){$('play').textContent=S.playing?'❚❚ Pause':'▶ Play';$('play').classList.toggle('on',S.playing)}
+function syncUi(){$('name').value=S.name;$('len').value=S.T;$('loop').checked=S.loop;$('mirror').checked=S.mirror;$('plant').checked=S.plant;
+  $('autosp').checked=S.autosp;$('spmanual').style.display=S.autosp?'none':'block';$('sp').value=S.spman;syncPlay();jointUi()}
+
+/* ---------- controls ---------- */
+const presetSel=$('preset');presetSel.innerHTML='<option value="">Start from…</option>'+Object.keys(PRESETS).map(k=>'<option value="'+k+'">'+PRESETS[k].label+'</option>').join('');
+presetSel.onchange=()=>{const p=PRESETS[presetSel.value];if(p){load(JSON.parse(JSON.stringify(p.design)));dirty()}presetSel.value=''};
+$('name').onchange=()=>{S.name=$('name').value.trim()||'DAnim';dirty()};
+$('len').onchange=()=>{const T=clamp(+$('len').value||1,0.3,12),k=T/S.T;S.keys.forEach(a=>a.t*=k);S.T=T;S.t=clamp(S.t,0,T);S.clip=null;dirty()};
+$('loop').onchange=()=>{S.loop=$('loop').checked;if(!S.loop){S.mirror=false;$('mirror').checked=false}S.clip=null;dirty()};
+$('mirror').onchange=()=>{const m=$('mirror').checked;if(m){S.loop=true;$('loop').checked=true;S.keys=S.keys.filter(k=>k.t<S.T/2-1e-6);if(!S.keys.length)S.keys=[{t:0,pose:poseAt(0)}]}
+  else{const ks=fullKeys().filter(k=>k.ghost).map(k=>({t:k.t,pose:poseOf(k.v)}));S.keys=S.keys.concat(ks)}S.mirror=m;S.clip=null;dirty()};
+$('plant').onchange=()=>{S.plant=$('plant').checked;dirty()};
+$('autosp').onchange=()=>{S.autosp=$('autosp').checked;$('spmanual').style.display=S.autosp?'none':'block'};
+$('sp').onchange=()=>{S.spman=+$('sp').value||0};
+$('play').onclick=()=>{S.playing=!S.playing;syncPlay()};
+$('rate').oninput=()=>{S.rate=+$('rate').value;$('ratev').textContent=S.rate.toFixed(2).replace(/0$/,'')+'×'};
+$('addkey').onclick=()=>{S.playing=false;syncPlay();commit(poseAt(S.t));jointUi()};
+$('delkey').onclick=()=>{const k=keyAtPlayhead();if(k&&S.keys.length>1){S.keys=S.keys.filter(o=>o!==k);dirty()}};
+function stepKey(d){const ks=S.keys.map(k=>k.t).concat(S.mirror?S.keys.map(k=>k.t+S.T/2):[]).sort((a,b)=>a-b);let i=ks.findIndex(t=>t>S.t+1e-6);
+  if(d>0)S.t=i<0?ks[0]:ks[i];else{let j=-1;for(let m=0;m<ks.length;m++)if(ks[m]<S.t-1e-6)j=m;S.t=j<0?ks[ks.length-1]:ks[j]}S.playing=false;syncPlay();jointUi()}
+$('prevkey').onclick=()=>stepKey(-1);$('nextkey').onclick=()=>stepKey(1);
+$('resetj').onclick=()=>{const P=poseAt(S.t);P.e[S.sel]=(S.sel===7?[0,0,83]:S.sel===11?[0,0,-83]:[0,0,0]);commit(P);jointUi()};
+$('mirrorj').onclick=()=>{const P=poseAt(S.t),j=S.sel;let o=-1;for(const[a,b]of LR){if(a===j)o=b;if(b===j)o=a}
+  if(o<0){P.e[j][1]*=-1;P.e[j][2]*=-1}else{const e=P.e[j];P.e[o]=[e[0],-e[1],-e[2]]}commit(P);jointUi()};
+$('mirrorp').onclick=()=>{commit(poseOf(mirrorVec(vecOf(poseAt(S.t)))));jointUi()};
+let clipPose=null;$('copyp').onclick=()=>{clipPose=clonePose(poseAt(S.t))};$('pastep').onclick=()=>{if(clipPose){commit(clonePose(clipPose));jointUi()}};
+$('ground').onclick=()=>{const sd=stats();S.keys.forEach(k=>k.pose.p[1]-=sd.minY);dirty();jointUi()};
+function openX(){const d=design();$('jsonx').value=JSON.stringify(d);$('dlgx').classList.add('show');$('copied').textContent=''}
+$('export').onclick=openX;$('closex').onclick=()=>$('dlgx').classList.remove('show');
+$('copyx').onclick=async()=>{const t=$('jsonx');t.select();let ok=false;try{await navigator.clipboard.writeText(t.value);ok=true}catch(e){try{ok=document.execCommand('copy')}catch(_){}}
+  $('copied').textContent=ok?'Copied!':'Press Ctrl+C to copy the selected text'};
+$('import').onclick=()=>{$('imperr').textContent='';$('dlgi').classList.add('show')};$('closei').onclick=()=>$('dlgi').classList.remove('show');
+$('loadi').onclick=()=>{try{const d=JSON.parse($('jsoni').value);if(d.format!=='f2racing-anim')throw new Error('not an animation export');load(d);dirty();$('dlgi').classList.remove('show')}catch(e){$('imperr').textContent=String(e.message||e)}};
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('jsoni').value=r.result};r.readAsText(f)};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;if(e.code==='Space'){S.playing=!S.playing;syncPlay();e.preventDefault()}
+  if(e.key==='ArrowRight'){S.t=clamp(S.t+S.T/60,0,S.T-1e-4);S.playing=false;syncPlay()}if(e.key==='ArrowLeft'){S.t=clamp(S.t-S.T/60,0,S.T-1e-4);S.playing=false;syncPlay()}});
+
+/* ---------- loop ---------- */
+let last=performance.now(),uiAcc=0,clock=0;
+function frame(now){const dt=Math.min(0.1,(now-last)/1000);last=now;
+  if(S.playing){S.t+=dt*S.rate;clock+=dt*S.rate;if(S.loop){S.t%=S.T}else if(S.t>=S.T){S.t=S.T;S.playing=false;syncPlay()}}
+  const P=poseAt(S.t);drawView(0,P,S.playing?clock:S.t);drawView(1,P,0);drawTl();
+  const k=keyAtPlayhead();$('tinfo').textContent='t = '+S.t.toFixed(2)+' s  ·  '+(k?'key '+(S.keys.indexOf(k)+1)+'/'+S.keys.length:'between keys')+(S.mirror&&S.t>=S.T/2?'  (mirrored half)':'');
+  if((uiAcc+=dt)>0.25){uiAcc=0;const sd=stats();$('stats').innerHTML=S.loop?
+    'Speed <b>'+curSpeed().toFixed(2)+' m/s</b> · stride <b>'+(curSpeed()*S.T).toFixed(2)+' m</b> · <b>'+Math.round(120/S.T)+'</b> steps/min<br>Foot slide <b>'+(sd.slip*100).toFixed(0)+' cm/s</b> · foot lift <b>'+(sd.lift*100).toFixed(0)+' cm</b> · lowest foot <b>'+(sd.minY*100).toFixed(1)+' cm</b> from the ground'
+    :'One-shot animation (no walk check)'}
+  requestAnimationFrame(frame)}
+
+/* ---------- start ---------- */
+buildJoints();
+(function init(){let d=null;try{const s=localStorage.getItem('f2anim');if(s)d=JSON.parse(s)}catch(e){}
+  if(!d||d.format!=='f2racing-anim')d=PRESETS.walk_hero.design;load(JSON.parse(JSON.stringify(d)));$('rate').oninput()})();
+window.__editor={S,design,sampleVec,fullKeys,fk,commit,poseAt,stats,load,mirrorVec,vecOf,poseOf};
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
