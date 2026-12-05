@@ -292,7 +292,7 @@ public partial class GameManager
     static readonly string[] GfxHelp = {   // one line per level (graphics levels plan, step 7)
         "Low: smooth and cool, simple car paint. For weak phones and long sessions.",
         "Medium: the full look. Full car paint, smooth edges, sparks, smoke, spray, sun glare.",
-        "High: a sharper picture, live mirrors and reflections, your car shades itself.",
+        "High: a sharper picture and richer cars. Your car shades itself.",
         "Ultra: near-native sharpness, bloom, real shadows from every car. Top phones only." };
     static string Pct(float v) => $"{v:0}%";
     static string Signed(float v, string fmt, string unit) => (v > 0.0001f ? "+" : "") + v.ToString(fmt) + unit;
