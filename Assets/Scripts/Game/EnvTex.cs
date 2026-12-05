@@ -1106,7 +1106,7 @@ public static class EnvTex
     }
 
     // ---------------------------------------------------------------- tree cards
-    // 4 x 2 cells of 512 px (2048 x 1024; GPU-compressed at load: ~2.8 MB with mips, as the old 1024 x 512 RGBA32). The
+    // 4 x 4 cells of 512 px (2048 x 2048; GPU-compressed at load: ~5.6 MB with mips). The
     // painting below works in 256-unit cell coordinates (as before) scaled by SC into the 512 px cells. Broad-leaf
     // clusters are real leaf sprays (CC0 ambientCG LeafSet002 / LeafSet005 cut-outs, Resources/Textures/leafspray.bytes,
     // Tools/Photo/make_photos.py): real leaf silhouettes and gaps at the crown edge; procedural leaves without the file. The first four values are the ones the road shadows know (RoadShadow: 0 spruce,
@@ -1117,16 +1117,40 @@ public static class EnvTex
     //   Poplar     tall narrow flame (Lombardy poplar)
     //   Grove(2)   a strip of forest edge: several crowns of mixed height over a dense understorey, foliage to the
     //              ground and ragged sides (the band of cards that stands for the woods beyond the first trees)
-    public enum Card { Spruce = 0, Broadleaf = 1, Pine = 2, Palm = 3, Oak = 4, Poplar = 5, Grove = 6, Grove2 = 7 }
-    public const int CardCount = 8;
-    static readonly int[] SlotOf = { 4, 5, 6, 7, 2, 3, 0, 1 };
-    const int AW = 2048, AH = 1024, CN = 512;
+    //   Spruce2 ... the same species grown again (other seed, a little other build: Tools/Trees/render_cards.py), in
+    //              the top two rows: Variant() gives each tree, and each crossed card of a tree, one of its species'
+    //              shapes by the tree's position, so neighbours never repeat one silhouette. Same draw, same shader:
+    //              no cost per frame (the atlas is 2.8 MB more). Painted fallback: copies of the species' cell.
+    public enum Card { Spruce = 0, Broadleaf = 1, Pine = 2, Palm = 3, Oak = 4, Poplar = 5, Grove = 6, Grove2 = 7,
+                       Spruce2 = 8, Broadleaf2 = 9, Pine2 = 10, Palm2 = 11, Spruce3 = 12, Broadleaf3 = 13, Oak2 = 14, Poplar2 = 15 }
+    public const int CardCount = 16;
+    static readonly int[] SlotOf = { 4, 5, 6, 7, 2, 3, 0, 1, 8, 9, 10, 11, 12, 13, 14, 15 };
+    static readonly int[] SpeciesOf = { 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 0, 1, 4, 5 };
+    const int AW = 2048, AH = 2048, CN = 512;
     const float SC = CN / 256f; // painting units (256 per cell) -> texels
     // uv rect of each card in the atlas (u0, v0, u1, v1), a half-texel in so neighbours never bleed
     public static Vector4 CardRect(Card c)
     {
-        int s = SlotOf[(int)c]; float eu = 1f / AW, ev = 1f / AH, u0 = (s % 4) * 0.25f, v0 = (s / 4) * 0.5f;
-        return new Vector4(u0 + eu, v0 + ev, u0 + 0.25f - eu, v0 + 0.5f - ev);
+        int s = SlotOf[(int)c]; float eu = 1f / AW, ev = 1f / AH, du = CN / (float)AW, dv = CN / (float)AH, u0 = (s % 4) * du, v0 = (s / 4) * dv;
+        return new Vector4(u0 + eu, v0 + ev, u0 + du - eu, v0 + dv - ev);
+    }
+    // the species a card shows (Spruce3 -> Spruce)
+    public static Card Species(Card c) => (Card)SpeciesOf[(int)c];
+    // one of the species' shapes by a whole number (Environment.EmitTree: a hash of the tree's foot + the card index)
+    static readonly Card[] SpruceV = { Card.Spruce, Card.Spruce2, Card.Spruce3 }, BroadV = { Card.Broadleaf, Card.Broadleaf2, Card.Broadleaf3 },
+                           PineV = { Card.Pine, Card.Pine2 }, PalmV = { Card.Palm, Card.Palm2 }, OakV = { Card.Oak, Card.Oak2 }, PoplarV = { Card.Poplar, Card.Poplar2 };
+    public static Card Variant(Card c, uint i)
+    {
+        switch (c)
+        {
+            case Card.Spruce: return SpruceV[i % 3u];
+            case Card.Broadleaf: return BroadV[i % 3u];
+            case Card.Pine: return PineV[i & 1u];
+            case Card.Palm: return PalmV[i & 1u];
+            case Card.Oak: return OakV[i & 1u];
+            case Card.Poplar: return PoplarV[i & 1u];
+            default: return c;
+        }
     }
     // mean leaf colour (linear) painted into each card, so circuits can tint relative to it
     public static readonly Color[] CardLeaf = new Color[CardCount];
@@ -1369,14 +1393,23 @@ public static class EnvTex
         }
         // colour into the cut-out texels: grown outwards from the leaves for a few texels, the rest the cell's mean leaf
         // colour, so filtering across the silhouette never blends in a foreign colour
+        // (a frontier: each pass looks only at the texels next to the last pass's, not the whole 4 M texel atlas again;
+        // the same result as a full scan per pass)
         for (int i = 0; i < done.Length; i++) done[i] = ca[i] > 0.004f;
-        var grow = new System.Collections.Generic.List<int>();
-        for (int pass = 0; pass < 6 * (int)SC; pass++)
+        var grow = new System.Collections.Generic.List<int>(); var cand = new System.Collections.Generic.List<int>();
+        var queued = new bool[AW * AH];
+        for (int y = 0; y < AH; y++) for (int x = 0; x < AW; x++)
+        {
+            int i = y * AW + x; if (done[i]) continue;
+            if ((x > 0 && done[i - 1] && (x - 1) / CN == x / CN) || (x < AW - 1 && done[i + 1] && (x + 1) / CN == x / CN)
+                || (y > 0 && done[i - AW] && (y - 1) / CN == y / CN) || (y < AH - 1 && done[i + AW] && (y + 1) / CN == y / CN)) { cand.Add(i); queued[i] = true; }
+        }
+        for (int pass = 0; pass < 6 * (int)SC && cand.Count > 0; pass++)
         {
             grow.Clear();
-            for (int y = 0; y < AH; y++) for (int x = 0; x < AW; x++)
+            for (int q = 0; q < cand.Count; q++)
             {
-                int i = y * AW + x; if (done[i]) continue;
+                int i = cand[q], x = i % AW, y = i / AW; queued[i] = false;
                 float r = 0, g = 0, b = 0; int n = 0;
                 if (x > 0 && done[i - 1] && ((x - 1) / CN == x / CN)) { r += cr[i - 1]; g += cg[i - 1]; b += cb[i - 1]; n++; }
                 if (x < AW - 1 && done[i + 1] && ((x + 1) / CN == x / CN)) { r += cr[i + 1]; g += cg[i + 1]; b += cb[i + 1]; n++; }
@@ -1385,7 +1418,16 @@ public static class EnvTex
                 if (n == 0) continue;
                 cr[i] = r / n; cg[i] = g / n; cb[i] = b / n; grow.Add(i);
             }
+            cand.Clear();
             for (int q = 0; q < grow.Count; q++) done[grow[q]] = true;
+            for (int q = 0; q < grow.Count; q++)
+            {
+                int i = grow[q], x = i % AW, y = i / AW;
+                if (x > 0 && (x - 1) / CN == x / CN && !done[i - 1] && !queued[i - 1]) { queued[i - 1] = true; cand.Add(i - 1); }
+                if (x < AW - 1 && (x + 1) / CN == x / CN && !done[i + 1] && !queued[i + 1]) { queued[i + 1] = true; cand.Add(i + 1); }
+                if (y > 0 && (y - 1) / CN == y / CN && !done[i - AW] && !queued[i - AW]) { queued[i - AW] = true; cand.Add(i - AW); }
+                if (y < AH - 1 && (y + 1) / CN == y / CN && !done[i + AW] && !queued[i + AW]) { queued[i + AW] = true; cand.Add(i + AW); }
+            }
         }
         for (int k = 0; k < CardCount; k++)
         {
@@ -1585,13 +1627,23 @@ public static class EnvTex
                 Crown(x, 26f + R01() * 14f, rx, 34f + R01() * 8f, 6, 6.5f, 1.8f, bush * (0.9f + 0.2f * R01()), 0, 2.2f);
             }
         }
+        // the second / third shapes: copies of their species' cell (only the rendered cards have shapes of their own)
+        for (int k = 8; k < CardCount; k++)
+        {
+            int sd = SlotOf[k], ss = SlotOf[SpeciesOf[k]], xd = (sd % 4) * CN, yd = (sd / 4) * CN, xs = (ss % 4) * CN, ys = (ss / 4) * CN;
+            for (int y = 0; y < CN; y++)
+            {
+                int i0 = (ys + y) * AW + xs, i1 = (yd + y) * AW + xd;
+                System.Array.Copy(cr, i0, cr, i1, CN); System.Array.Copy(cg, i0, cg, i1, CN); System.Array.Copy(cb, i0, cb, i1, CN); System.Array.Copy(ca, i0, ca, i1, CN);
+            }
+        }
     }
 
     // The rendered cards (Tools/Trees: 3D trees grown and path-traced offline, photo leaf sprays, packed by pack_cards.py):
-    // "F2TC", uint32 + JPEG colour, uint32 + PNG alpha, 2048 x 1024 in this atlas's layout, colour straight (not
-    // premultiplied), the leaves' mean per card matched to the painted card's (same tints on every circuit). Decoded into
-    // cr / cg / cb / ca (linear); the dilation, CardLeaf and the hand-made mips below run on them as on the painting.
-    // Same texture size and format: no cost per frame; load time is shorter than painting. false = no / bad file.
+    // "F2TC", uint32 + JPEG colour, uint32 + PNG alpha, 2048 x 2048 in this atlas's layout, colour straight (not
+    // premultiplied), the leaves' mean per card matched to the painted card's species (same tints on every circuit).
+    // Decoded into cr / cg / cb / ca (linear); the dilation, CardLeaf and the hand-made mips below run on them as on the
+    // painting. Same format and draw: no cost per frame. false = no / bad file (an old 2048 x 1024 file too).
     public static bool NoTreeCards; // shot / A-B switch (DebugShots treecards=0): the painted cards
     static bool LoadCards()
     {

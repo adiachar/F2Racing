@@ -2,8 +2,9 @@
 
     python3 -I Tools/Trees/pack_cards.py <rendered dir> <old_means.txt> <out .bytes> [preview.png]
 
-The atlas is EnvTex.Foliage's: 2048 x 1024, 4 x 2 cells of 512, slot of each card as EnvTex.SlotOf (texture rows
-counted from the bottom: slots 0-3 the bottom row). Each render (its card box w x h) is squashed to its square cell
+The atlas is EnvTex.Foliage's: 2048 x 2048, 4 x 4 cells of 512, slot of each card as EnvTex.SlotOf (texture rows
+counted from the bottom: slots 0-3 the bottom row). The second / third shapes of a species (spruce2 ...) are matched
+to the species' painted colour too. Each render (its card box w x h) is squashed to its square cell
 with premultiplied filtering. Colour: the leaves' mean (texels with alpha >= 0.5 and g >= 1.2 r, linear, as
 EnvTex computes CardLeaf) is matched per channel to the painted card's (old_means.txt: "<Card> r g b" lines), so every
 circuit's tint (leaf colour / CardLeaf, clamped) gives the same tree colours as before; wood keeps its own colour
@@ -16,10 +17,12 @@ from PIL import Image
 
 SRC, MEANS, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 PREVIEW = sys.argv[4] if len(sys.argv) > 4 else None
-AW, AH, CN = 2048, 1024, 512
-CARDS = ["spruce", "broadleaf", "pine", "palm", "oak", "poplar", "grove", "grove2"]  # EnvTex.Card order
-SLOT = [4, 5, 6, 7, 2, 3, 0, 1]                                                         # EnvTex.SlotOf
-NAMES = ["Spruce", "Broadleaf", "Pine", "Palm", "Oak", "Poplar", "Grove", "Grove2"]
+AW, AH, CN = 2048, 2048, 512
+CARDS = ["spruce", "broadleaf", "pine", "palm", "oak", "poplar", "grove", "grove2",                 # EnvTex.Card order
+         "spruce2", "broadleaf2", "pine2", "palm2", "spruce3", "broadleaf3", "oak2", "poplar2"]
+SLOT = [4, 5, 6, 7, 2, 3, 0, 1, 8, 9, 10, 11, 12, 13, 14, 15]                                     # EnvTex.SlotOf
+NAMES = ["Spruce", "Broadleaf", "Pine", "Palm", "Oak", "Poplar", "Grove", "Grove2",                  # old_means.txt key
+         "Spruce", "Broadleaf", "Pine", "Palm", "Spruce", "Broadleaf", "Oak", "Poplar"]
 
 old = {}
 for ln in open(MEANS):

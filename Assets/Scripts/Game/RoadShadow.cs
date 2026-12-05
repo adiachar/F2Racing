@@ -340,10 +340,10 @@ public static class RoadShadow
     }
     static int KindOf(Vector2 uvFoot, Vector2 uvTop)
     {
-        for (int k = 0; k < 4; k++)
+        for (int k = 0; k < EnvTex.CardCount; k++)
         {
             var rc = EnvTex.CardRect((EnvTex.Card)k);
-            if (Mathf.Abs(uvFoot.x - rc.x) < 0.02f && Mathf.Abs(uvTop.y - rc.w) < 0.02f) return k;
+            if (Mathf.Abs(uvFoot.x - rc.x) < 0.02f && Mathf.Abs(uvTop.y - rc.w) < 0.02f) { int sp = (int)EnvTex.Species((EnvTex.Card)k); return sp < 4 ? sp : 1; }
         }
         return 1;
     }

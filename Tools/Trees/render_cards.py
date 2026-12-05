@@ -1,10 +1,11 @@
-"""render_cards.py - the card trees' pictures (EnvTex.Foliage's 8 cells), rendered from grown 3D trees in Blender.
+"""render_cards.py - the card trees' pictures (EnvTex.Foliage's 16 cells), rendered from grown 3D trees in Blender.
 
     python Tools/Trees/render_cards.py <textures dir> <out dir> [card ...] [--px 1024] [--samples 96]
 
 Needs Blender as a Python module (pip install bpy; tested with 5.3) and numpy. <textures dir> is prep_textures.py's
 output. Writes <out>/<card>.png (RGBA, sRGB, the card's whole box: foot at the bottom centre, the box w x h of
-Environment.EmitTree stretched to a square) for each card: spruce, broadleaf, pine, palm, oak, poplar, grove, grove2.
+Environment.EmitTree stretched to a square) for each card: spruce, broadleaf, pine, palm, oak, poplar, grove, grove2 and the second /
+third shapes spruce2, spruce3, broadleaf2, broadleaf3, oak2, pine2, palm2, poplar2.
 pack_cards.py then fits them into the atlas (Resources/Textures/treecards.bytes).
 
 Each tree is grown by grow.py (our own generator) with photo leaf sprays on crossed quads, then path-traced (Cycles)
@@ -35,13 +36,13 @@ BOX = {"spruce": (7.2, 15.0), "broadleaf": (8.8, 10.0), "pine": (9.5, 9.6), "pal
 
 
 # ------------------------------------------------------------------------------------------------ species
-def spruce(seed):
+def spruce(seed, k=1.0, lv=0.14, ch=175):
     # Norway spruce (Picea abies), ~30 m class shrunk to the card: straight trunk, whorls of near-level branches
     # turning up at the tips, curtains of hanging twigs under them, a narrow ragged spire
     P = {"levels": [
-        dict(length=15.0, radius=0.30, sections=18, segments=8, taper=0.97, gnarl=0.004, children=175, whorl=5, start=0.04, end=0.99),
-        dict(length=4.9, radius=0.30, sections=8, segments=4, taper=0.9, gnarl=0.05, force=(0, 0, 1), force_k=0.0009,
-             angle=97, angle_var=8, prof="cone", pow=1.1, len_var=0.14, children=9, start=0.12, end=0.95),
+        dict(length=15.0, radius=0.30, sections=18, segments=8, taper=0.97, gnarl=0.004, children=ch, whorl=5, start=0.04, end=0.99),
+        dict(length=4.9 * k, radius=0.30, sections=8, segments=4, taper=0.9, gnarl=0.05, force=(0, 0, 1), force_k=0.0009,
+             angle=97, angle_var=8, prof="cone", pow=1.1, len_var=lv, children=9, start=0.12, end=0.95),
         dict(length=1.1, radius=0.5, sections=3, segments=3, taper=0.9, gnarl=0.1, force=(0, 0, -1), force_k=0.005,
              angle=68, angle_var=18, len_var=0.35)],
         "leaves": dict(level=[1, 2], count=5, ref_len=1.5, size=0.56, size_var=0.25, start=0.15, angle=16, double=True, kind=0, aspect=0.85)}
@@ -49,7 +50,7 @@ def spruce(seed):
     return T, {0: "spruce"}, "pine"
 
 
-def broadleaf(seed, k=1.0):
+def broadleaf(seed, k=1.0, rxk=0.36, lobes=0.16):
     # round park tree (lime / maple): a leader to the top, limbs from a fifth of the height, a full round crown
     P = {"levels": [
         dict(length=8.6, radius=0.30, sections=10, segments=8, taper=0.85, gnarl=0.03, children=12, start=0.17, end=0.92),
@@ -61,7 +62,7 @@ def broadleaf(seed, k=1.0):
         "leaves": dict(level=[2, 3], count=11, ref_len=0.9, size=0.62, size_var=0.25, start=0.1, angle=45, double=True, kind=0, tip=False)}
     T = G.grow(P, seed)
     lo, hi = G.bounds(T)
-    envelope(T, seed, cz=0.58 * hi[2], rz=0.42 * hi[2], rx=0.36 * hi[2], lobes=0.16)
+    envelope(T, seed, cz=0.58 * hi[2], rz=0.42 * hi[2], rx=rxk * hi[2], lobes=lobes)
     return T, {0: "lime"}, "oak"
 
 
@@ -250,8 +251,21 @@ SPECIES = {
     "poplar": lambda: poplar(9),
     "grove": lambda: grove(40, False),
     "grove2": lambda: grove(77, True),
+    # second / third shapes of the common species (EnvTex.Card.Spruce2 ...): other seeds and a little other build, so
+    # neighbouring trees (and the crossed cards of one tree) never repeat one silhouette
+    "spruce2": lambda: spruce(17, k=0.9, lv=0.1, ch=190),    # younger: denser, slimmer
+    "spruce3": lambda: spruce(29, k=1.08, lv=0.24, ch=150),  # older: ragged, gappy tiers
+    "broadleaf2": lambda: broadleaf(33, k=1.08, rxk=0.40, lobes=0.2),
+    "broadleaf3": lambda: broadleaf(47, k=0.95, rxk=0.33, lobes=0.13),
+    "oak2": lambda: oak(31),
+    "pine2": lambda: stone_pine(19),
+    "palm2": lambda: palm(11),
+    "poplar2": lambda: poplar(23),
 }
 CROWN_W = {"spruce": 0.95, "broadleaf": 0.86, "pine": 0.94, "palm": 0.95, "oak": 0.94, "poplar": 0.56, "grove": 1.0, "grove2": 1.0}
+BASE = {"spruce2": "spruce", "spruce3": "spruce", "broadleaf2": "broadleaf", "broadleaf3": "broadleaf", "oak2": "oak",
+        "pine2": "pine", "palm2": "palm", "poplar2": "poplar"}
+for _v, _b in BASE.items(): BOX[_v] = BOX[_b]; CROWN_W[_v] = CROWN_W[_b]
 
 
 # ------------------------------------------------------------------------------------------------ blender scene

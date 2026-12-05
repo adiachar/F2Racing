@@ -1,10 +1,9 @@
 # Tools/Trees — the card trees, rendered from grown 3D trees
 
-The card trees (every tree beyond the real-model range, and every tree on Low; `EnvTex.Foliage`, 8 cells of a
-2048 x 1024 atlas) were painted at load from leaf clusters. They now come from real 3D trees, grown here and
-path-traced in Blender, and shipped as `Assets/Resources/Textures/treecards.bytes`. Same texture size and format
-as the painted atlas, same meshes, same shader: **no cost per frame on any level**, and the load is shorter (no
-painting). Without the file the game paints the old cards (`EnvTex.PaintCards`); shot param `treecards=0` forces
+The card trees (every tree beyond the real-model range, and every tree on Low; `EnvTex.Foliage`, 16 cells of a
+2048 x 2048 atlas) were painted at load from leaf clusters. They now come from real 3D trees, grown here and
+path-traced in Blender, and shipped as `Assets/Resources/Textures/treecards.bytes`. Same format, same meshes,
+same shader: **no cost per frame on any level** (the atlas is 2.8 MB more memory for the second / third shapes). Without the file the game paints the old cards (`EnvTex.PaintCards`); shot param `treecards=0` forces
 the painted ones for A/B.
 
 | card | tree | leaves |
@@ -16,6 +15,10 @@ the painted ones for A/B.
 | Oak | spreading oak / plane: short trunk, heavy limbs, wide crown (also the scrub card's top) | EZ-Tree oak sprays |
 | Poplar | Lombardy poplar | "lime" |
 | Grove, Grove2 | 24 m of forest edge: tall crowns (Grove2 with two poplars), a middle row, bushes to the ground | "lime" |
+| Spruce2, Spruce3, Broadleaf2, Broadleaf3, Oak2, Pine2, Palm2, Poplar2 | the same species grown again (other seed, a little other build: younger / older spruce, wider / slimmer park tree) | as their species |
+
+`EnvTex.Variant` gives each tree, and each crossed card of a tree, one of its species' shapes by a hash of the
+tree's foot (not the random stream: placement is unchanged), so neighbours never repeat one silhouette.
 
 ## Run
 
@@ -23,7 +26,7 @@ the painted ones for A/B.
 pip install bpy                     # Blender as a Python module (5.3 tested), in a venv; numpy comes with it
 # EZ-Tree's assets (MIT): the npm package @dgreenheck/ez-tree, src/lib/assets/leaves/*.png and bark/*_color_1k.jpg
 python3 -I Tools/Trees/prep_textures.py <ez-tree assets dir> /tmp/trees/tex
-python Tools/Trees/render_cards.py /tmp/trees/tex /tmp/trees/final --px 1024 --samples 96   # ~15 min on 4 cores
+python Tools/Trees/render_cards.py /tmp/trees/tex /tmp/trees/final --px 1024 --samples 96   # ~25 min on 4 cores
 python3 -I Tools/Trees/pack_cards.py /tmp/trees/final Tools/Trees/old_means.txt Assets/Resources/Textures/treecards.bytes /tmp/trees/atlas.png
 ```
 
