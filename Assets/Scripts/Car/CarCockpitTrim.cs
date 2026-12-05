@@ -26,8 +26,9 @@ public partial class CarModel
     TrimItem[] trimItems; Renderer[] trimRear; int trimState; // 0 off; 1 on, | 2 the self-shadow casters kept, | 4 rear wheels kept (live mirrors)
     static readonly Dictionary<Mesh, Mesh>[] trimCache = { new Dictionary<Mesh, Mesh>(), new Dictionary<Mesh, Mesh>() }; // [casters]; value null = nothing of the mesh is drawn
 
-    // car_cockpit_keep.bytes (see the header): per body part of car.bytes, its triangle count and two bit sets per triangle
-    // of the file (SEEN, CAST). Missing, or a part whose triangle count no longer matches: the plane alone, as before.
+    // car_cockpit_keep.bytes (see the header): per body mesh as the game makes it (by GameObject name: "carbon", the wing
+    // pieces "carbon_dmg1" ..), its triangle count and two bit sets per triangle (SEEN, CAST). Missing, or a mesh whose
+    // triangle count no longer matches: the plane alone, as before.
     struct KeepBits { public int count; public byte[] seen, cast; }
     static Dictionary<string, KeepBits> keepBits; static bool keepTried;
     public static bool CockpitKeepOff; // screenshots only (DebugShots ckeep=0): the plane alone and the rear wheels drawn, as before (A/B)

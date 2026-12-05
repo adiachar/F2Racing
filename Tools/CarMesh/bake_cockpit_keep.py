@@ -15,12 +15,14 @@ it in the cockpit) and the driver never hide anything here, so the set is on the
 
 Geometry as the game builds it (CarModel.CreateFromAsset): tyres FitTyre'd, wheels at WheelY, the lower body dropped.
 The game keeps the triangle order of a body part from the file (Compact, LowerBody and CarDecals.Split keep it; twins,
-when made, are appended), so the bits are per part and per triangle of the file. A part whose triangle count no longer
-matches is not trimmed by these bits (CarCockpitTrim checks), so a stale file only costs speed. Re-run after any change
+when made, are appended), then CarModel.SplitWings cuts paint / carbon / white into the rest ("carbon") and the wing
+pieces ("carbon_dmg1" ..) in that order: the bits are written per mesh the game makes, named like its GameObject. A
+mesh whose triangle count no longer matches is not trimmed by these bits (CarCockpitTrim checks, with a warning), so a
+stale file only costs speed. Re-run after any change
 to car.bytes (Tools/CarMesh/resimplify.py, Tools/add_mirror_glass.py).
 
-Format "F2C1": int part count; per part: int name length, UTF-8 name, int triangle count, then two bit arrays of
-ceil(count / 8) bytes each (bit k = triangle k of the part, little bit order): SEEN (the eye can see it) and CAST (it can
+Format "F2C1": int mesh count; per mesh: int name length, UTF-8 name, int triangle count, then two bit arrays of
+ceil(count / 8) bytes each (bit k = triangle k of the mesh, little bit order): SEEN (the eye can see it) and CAST (it can
 throw a self-shadow onto something seen). The game draws SEEN, plus CAST while the self-shadow map is on (High / Ultra
 with Shadows on), because that map draws the same renderers as casters.
 Needs numpy, trimesh, embreex:  pip install numpy trimesh embreex
@@ -68,6 +70,26 @@ def load(path):
             pos = lower_body(pos)
         parts.append((name, mid, pos + piv, idx))
     return parts
+
+
+SPLIT = ('carbon', 'white', 'paint_red')  # the parts CarModel.SplitWings cuts into wing pieces
+
+
+def wing_region(tri):
+    """CarModel.WingRegion of each triangle's centre ((a + b + c) / 3 in float32), and how close any centre is to a boundary"""
+    c = ((tri[:, 0] + tri[:, 1]) + tri[:, 2]) / np.float32(3)
+    x, y, z = c[:, 0], c[:, 1], c[:, 2]; ax = np.abs(x)
+    reg = np.zeros(len(c), int)
+    front = (z > np.float32(2.05)) & (y < np.float32(0.5)) & (ax > np.float32(0.14))
+    reg[front] = np.where(ax[front] > np.float32(0.68), np.where(x[front] < 0, 3, 4), np.where(x[front] < 0, 1, 2))
+    rear = ~front & (z < np.float32(-1.75)) & (y > np.float32(0.5)); reg[rear] = 5
+    # margin: only the tests that decide (the others hold, so a one-ulp difference in that one would move the triangle)
+    f32 = np.float32; inf = np.full(len(c), np.inf)
+    zf, yf, xf = z > f32(2.05), y < f32(0.5), ax > f32(0.14)
+    m = [np.where(yf & xf, np.abs(z - f32(2.05)), inf), np.where(zf & xf, np.abs(y - f32(0.5)), inf),
+         np.where(zf & yf, np.abs(ax - f32(0.14)), inf), np.where(front, np.abs(ax - f32(0.68)), inf),
+         np.where(~front & (y > f32(0.5)), np.abs(z + f32(1.75)), inf), np.where(~front & (z < f32(-1.75)), np.abs(y - f32(0.5)), inf)]
+    return reg, float(min(a.min() for a in m))
 
 
 def samples(V, T, rng, per_cm2=0.25, lo=3, hi=48):
@@ -175,14 +197,24 @@ def main():
         h = rm.intersects_first(np.broadcast_to(e, d.shape).copy(), d); h = h[h >= 0]
         tot += len(h); bad += (~seen[h]).sum()
     print('check, 96 new eyes x 302k pixels: %d of %d car pixels land on a triangle not kept (%.4f%%)' % (bad, tot, 100.0 * bad / max(tot, 1)), flush=True)
-    out = bytearray(b'F2C1') + struct.pack('<i', len(occ))
+    # 4) the file's parts as the game draws them: CarModel.SplitWings cuts paint / carbon / white into the rest of the car
+    # ("carbon") and up to five wing pieces ("carbon_dmg1" ..), each keeping the file's triangle order, by the centre of
+    # each triangle (WingRegion, float maths as in C#). One entry per mesh the game makes, named like its GameObject.
+    out = bytearray(); entries = 0; margin = 1e9
     for i, (n, _, t) in enumerate(occ):
-        sl = slice(off[i], off[i + 1]); nb = n.encode('utf8'); dr = ~behind[sl]
-        out += struct.pack('<i', len(nb)) + nb + struct.pack('<i', len(t))
-        out += np.packbits(seen[sl].astype(np.uint8), bitorder='little').tobytes()
-        out += np.packbits(cast[sl].astype(np.uint8), bitorder='little').tobytes()
-        print('  %-10s %6d triangles, drawn in the cockpit: %6d -> %6d (with the casters %6d)'
-              % (n, len(t), dr.sum(), (seen[sl] & dr).sum(), ((seen[sl] | cast[sl]) & dr).sum()))
+        sl = slice(off[i], off[i + 1]); dr = ~behind[sl]
+        subsets = [(n, np.arange(len(t)))]
+        if n in SPLIT:
+            reg, mg = wing_region(V[T[sl]].astype(np.float32)); margin = min(margin, mg)
+            if (reg > 0).any(): subsets = [(n if k == 0 else '%s_dmg%d' % (n, k), np.flatnonzero(reg == k)) for k in range(6) if (reg == k).any()]
+        for name, ix in subsets:
+            nb = name.encode('utf8'); se = seen[sl][ix]; ca = cast[sl][ix]; d2 = dr[ix]
+            out += struct.pack('<i', len(nb)) + nb + struct.pack('<i', len(ix))
+            out += np.packbits(se.astype(np.uint8), bitorder='little').tobytes() + np.packbits(ca.astype(np.uint8), bitorder='little').tobytes()
+            entries += 1
+            print('  %-12s %6d triangles, drawn in the cockpit: %6d -> %6d (with the casters %6d)' % (name, len(ix), d2.sum(), (se & d2).sum(), ((se | ca) & d2).sum()))
+    print('  (closest triangle centre to a wing-piece boundary: %.2g model units)' % margin)
+    out = bytearray(b'F2C1') + struct.pack('<i', entries) + out
     with open(os.path.join(RES, 'car_cockpit_keep.bytes'), 'wb') as f: f.write(out)
     print('wrote car_cockpit_keep.bytes, %d bytes (%.0f s)' % (len(out), time.time() - t0))
 
