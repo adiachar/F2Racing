@@ -1183,14 +1183,22 @@ public partial class CarModel : MonoBehaviour
         int k = front ? 0 : 1;
         if (faceMat[k] == null) { faceMat[k] = new Material(sh); faceMat[k].SetColor("_Color", Lin(0.008f, 0.008f, 0.009f)); faceMat[k].SetColor("_Cover", Lin(0.03f, 0.03f, 0.033f)); } // rim, spokes, hub; the brake disc between the spokes (CarWheelFace.shader)
         float x = (xo + 0.004f) * sg;
-        var m = new Mesh
+        // a 32-gon fan (33 vertices, 32 triangles): opaque, no alpha or discard in the shader; uv.x runs along the wheel's z, uv.y along its y
+        const int Nf = 32;
+        var fv = new Vector3[Nf + 1]; var fu = new Vector2[Nf + 1]; var fn = new Vector3[Nf + 1]; var ft = new int[Nf * 3];
+        fv[0] = new Vector3(x, 0f, 0f); fu[0] = new Vector2(0.5f, 0.5f);
+        for (int q = 0; q < Nf; q++)
         {
-            vertices = new[] { new Vector3(x, -rr, -rr), new Vector3(x, rr, -rr), new Vector3(x, rr, rr), new Vector3(x, -rr, rr) },
-            uv = new[] { new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0) },
-            normals = new[] { Vector3.right * sg, Vector3.right * sg, Vector3.right * sg, Vector3.right * sg },
-        };
-        // facing outward on either side of the car
-        m.triangles = sg > 0 ? new[] { 0, 1, 2, 0, 2, 3 } : new[] { 0, 2, 1, 0, 3, 2 };
+            float t = q * (Mathf.PI * 2f / Nf), cy = Mathf.Cos(t), cz = Mathf.Sin(t); // (y, z) counter-clockwise
+            fv[q + 1] = new Vector3(x, rr * cy, rr * cz); fu[q + 1] = new Vector2(0.5f + 0.5f * cz, 0.5f + 0.5f * cy);
+        }
+        for (int q = 0; q <= Nf; q++) fn[q] = Vector3.right * sg;
+        for (int q = 0; q < Nf; q++)
+        {
+            int q1 = (q + 1) % Nf; // facing outward on either side of the car
+            ft[q * 3] = 0; ft[q * 3 + 1] = sg > 0 ? q + 1 : q1 + 1; ft[q * 3 + 2] = sg > 0 ? q1 + 1 : q + 1;
+        }
+        var m = new Mesh { vertices = fv, uv = fu, normals = fn, triangles = ft };
         m.RecalculateBounds();
         var go = new GameObject("WheelFace"); go.transform.SetParent(spin, false);
         go.AddComponent<MeshFilter>().sharedMesh = m;
