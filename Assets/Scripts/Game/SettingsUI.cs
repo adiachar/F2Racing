@@ -31,6 +31,8 @@ public sealed class SettingsUI
         public Kind kind; public string label, help;
         public float min, max, step = 1, def; public bool resettable = true;
         public string[] options;
+        public string[] optHelp;   // optional: one line per choice; the row shows the chosen one's line instead of help
+        public Item OptionHelp(string[] lines) { optHelp = lines; return this; }
         public Func<float> get; public Action<float> set; public Func<float, string> fmt;
         public Action act; public Func<string> actText;
         public Func<string> locked;   // returns why the row cannot be used right now, or null
@@ -256,7 +258,7 @@ public sealed class SettingsUI
             var oc = GUI.color; if (!live) GUI.color = new Color(oc.r, oc.g, oc.b, oc.a * 0.38f);
             UiKit.Text(new Rect(0, y + S(6), lw - S(10), S(19)), it.label, UiKit.Heavy, UiKit.Fit(it.label, UiKit.Heavy, LabelSize, lw - S(10), 10.5f), UiKit.Fg);
             GUI.color = oc;
-            UiKit.Text(new Rect(0, y + S(25), lw - S(12), rowH - S(27)), live ? it.help : why, UiKit.Body, HelpSize, live ? UiKit.InkSub : UiKit.BadInk, TextAnchor.UpperLeft, true);
+            UiKit.Text(new Rect(0, y + S(25), lw - S(12), rowH - S(27)), live ? (it.optHelp != null && it.kind == Kind.Choice ? it.optHelp[Mathf.Clamp(Mathf.RoundToInt(it.get()), 0, it.optHelp.Length - 1)] : it.help) : why, UiKit.Body, HelpSize, live ? UiKit.InkSub : UiKit.BadInk, TextAnchor.UpperLeft, true);
             if (!live) GUI.color = new Color(oc.r, oc.g, oc.b, oc.a * 0.38f);
             var cr = new Rect(lw, y + (rowH - S(44)) / 2, ctlW - S(8), S(44));
             if (it.kind == Kind.Slider) DrawSlider(it, cr, id, live);
