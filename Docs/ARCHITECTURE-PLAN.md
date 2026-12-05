@@ -1,6 +1,6 @@
 # Code structure plan (for scaling and debugging)
 
-Status: **in progress** (overnight run Dec 5-6 2026, restructure thread; log at the end of this file). Steps 1-3 of the order below run tonight; asmdefs wait (see "Why no asmdefs yet").
+Status: steps 1-4 of the order below **done** on Dec 5 2026 (restructure thread; log at the end of this file). asmdefs wait (see "Why no asmdefs yet").
 
 ## Why
 `Assets/Scripts/Game/` holds 70+ files in one folder. `GameManager` is split across many partial files that share state freely, and every change recompiles everything. As the game grows (career, online, more tracks), this makes bugs hard to find and lets the two accounts get in each other's way.
@@ -56,3 +56,21 @@ Safety gates for every code step (agreed with the lead thread 2026-12-05):
 ## Why no asmdefs yet (Dec 5 finding)
 `CompileCheck -- deps` shows the game scripts are one loop: 58 types (GameManager, the world, cars, people, UI, audio, diagnostics) all reach each other through some chain, and `GameManager` is a partial class in 24 files across every area, so it cannot be split between assemblies at all. An assembly per folder therefore needs code changes first (interfaces or events instead of direct calls), which is behaviour work, not a move. `CompileCheck -- modules` lists, per folder, exactly which type uses which, so this can be planned edge by edge. Examples that keep World and Rendering from being their own assemblies: `WorldBuilder -> Sky`, `Sky -> EnvTex / LightBake`, `PitGarage -> People / PitCrew / Livery`, `ModelInstancing -> DebugShots`, `SectorVisibility -> PerfStats`, `FarSkyline / Trackside / Grade / Sky -> TimeOfDay`, `RacingLineView -> LiveMesh`.
 Physics alone has no loop (it uses nothing of the game) and could be an assembly today, but that changes how IL2CPP builds the hottest code (every 240 Hz call into the car would cross assemblies). It waits for a device frame-time A/B on Adi's phone.
+
+## Overnight log (Dec 5-6, restructure thread)
+Backup: main was `c21df2f` before the first step. Every step is its own commit on main, nothing was force-pushed, so any step can be undone with `git revert <sha>`.
+
+| Step | Commit | What | Proof |
+|---|---|---|---|
+| 1 | e226d4b | `Tools/CompileCheck` (full compile, `ildiff`, `deps`, `modules`, `keys`), `Tools/Shots/ab_set.sh` + `cmp_masked.py` | tools only, no game file |
+| 2 | 7643f70 | 6 identical copies of `Hash` / `Noise` / `Fbm` -> one `World/ProcNoise.cs` | IL identical except the call target; PhysicsCheck identical; Android + WebGL 0 errors; shots equal |
+| 4 | 5b72173 | `Docs/SAVE-KEYS.md`: all 116 PlayerPrefs keys + save files, guarded by `CompileCheck keys` | docs + guard only |
+| 3 | 8c365fd | 119 scripts moved from `Game/` into 11 feature folders (moves only), `Docs/CODEMAP.md` | 100% renames; IL identical except GameManager field order (no initialiser reads another) and Grade's BeforeSceneLoad order (independent); PhysicsCheck identical; Android + WebGL 0 errors; shots equal |
+
+Not done tonight, and why:
+- **asmdefs:** the scripts are one 58-type loop (see above), so every module boundary needs code changes first (interfaces / events). That is a behaviour risk without a device test, so it waits.
+- **Physics as its own assembly:** possible today, but IL2CPP would then call the 240 Hz car code across assemblies; needs a frame-time A/B on Adi's phone first.
+- **Typed save keys at the call sites:** 116 keys over 27 files; rewriting them all can't be proven by IL diff. Done instead as the registry + guard (step 4), so a renamed or new key can't slip in unnoticed.
+- **Splitting the biggest files** (RealWorld 11 classes, Trackside, CarModel) and **slimming GameManager:** graphics and gameplay threads edit these files every day; each split is a move-only step of its own in a freeze window.
+
+Next safe steps, in order: (1) split RealWorld.cs along its 11 classes (moves only, ildiff proof); (2) replace find-by-name lookups (UltraShadow -> "MenuStudio") with direct references once ui-b lands; (3) Physics assembly after a device A/B; (4) asmdefs module by module once the loop is cut.
