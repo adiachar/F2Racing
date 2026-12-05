@@ -31,6 +31,13 @@ namespace FormulaSim
         public double tireB = 14.5, tireC = 1.6, tireE = 0.3; // magic formula, peak ~6.7 deg
         public double slipGrowth = 0.3;      // peak slip angle grows with load
         public double peakRatio = 0.11;      // longitudinal slip ratio at peak traction
+        // rear side grip in a slide (Adi, Dec 5: "slides you can catch"). Once the rears spin up or lock (combined slip
+        // past the peak), the similarity model points their force along the slip, so wheelspin took nearly all the side
+        // grip: a TC Off slow-corner exit snapped round faster than a thumb can react (PhysicsCheck 'catch': 10 of 72
+        // exits spun with a 0.25-0.4 s countersteer). The force's size stays the same; its direction turns back towards
+        // the side by this share of the side grip lost, growing over the first unit of slip past the peak (0 = the old
+        // model). Within the peak (TC High, every AI car) nothing changes: PhysicsCheck golden identical.
+        public double slideSideGrip = 0.5;
         public double wheelInertia = 1.8;    // kg m^2, both rear wheels + tyres + discs (est.)
         public double engineInertia = 0.045; // kg m^2, felt at the wheel x ratio^2
         public double track = 1.58;          // m, track width (1.9 m car, 280/375 mm tyres)
@@ -1052,6 +1059,14 @@ namespace FormulaSim
                 if (sv < 1e-6) return new RearForce { Fx = 0, Fy = 0, s = 0, kap = kap };
                 double f = Magic(c, sv * aPk, lrR);
                 double F = DRl * (sv > 1 ? Math.Max(f, 0.75) : f);
+                if (sv > 1 && c.slideSideGrip > 0)
+                {
+                    // past the peak: part of the side grip the slip took is given back (CarConfig.slideSideGrip)
+                    double uy = syR / sv, want = Math.Sign(syR) * Math.Min(1, Math.Abs(syR));
+                    uy += (want - uy) * c.slideSideGrip * Math.Min(1, sv - 1);
+                    double ux = Math.Sign(sx) * Math.Sqrt(Math.Max(0, 1 - uy * uy));
+                    return new RearForce { Fx = F * ux, Fy = -F * uy, s = sv, kap = kap };
+                }
                 return new RearForce { Fx = F * sx / sv, Fy = -F * syR / sv, s = sv, kap = kap };
             }
             double Iw = c.wheelInertia + c.engineInertia * ratio * ratio;

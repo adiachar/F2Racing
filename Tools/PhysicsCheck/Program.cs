@@ -256,6 +256,68 @@ if (args.Length > 0 && args[0] == "steergrip")
     System.Environment.Exit(sgFails == 0 ? 0 : 1);
 }
 
+// ---- catchable slides: dotnet run -- catch [variant] ----
+// TC Off corner exits, the way a player meets them: a steady corner (speed, g), then the pedal goes to a level with the
+// steering held; after a reaction time the driver countersteers (thumb / tilt towards the slide, full at 10 deg of
+// slide, through Match grip) and either lifts to 40 % or keeps the pedal. Caught = back under 3 deg and staying there;
+// SPUN = past 60 deg. The game's car (36 % downforce, auto gearbox). Variants: side0 (no slide side grip, the model
+// before Dec 5), side0.3, ... (CarConfig.slideSideGrip), kpk15, izz13, diff08. Pure check, changes nothing.
+if (args.Length > 0 && args[0] == "catch")
+{
+    string variant = args.Length > 1 ? args[1] : "base";
+    double LiftTo = args.Length > 2 ? double.Parse(args[2], CultureInfo.InvariantCulture) : 0.4;
+    CarConfig Car(int cls)
+    {
+        var c = CarConfig.ForClass(cls); c.tc = TcMode.Off; c.abs = true; c.clA *= 0.36; c.clAX *= 0.36;
+        if (c.clutchBite > 0) { c.clutchBite = 6500; c.clutchEngage = 20; } c.ersStartRamp = 0.4; c.steerSpeed = 30; c.steerReturn = 18; c.speedSens = 0;
+        if (variant.StartsWith("side")) c.slideSideGrip = double.Parse(variant.Substring(4), CultureInfo.InvariantCulture); // e.g. side0 = the old model
+        if (variant == "kpk15") c.peakRatio = 0.15;
+        if (variant == "izz13") c.inertiaZ *= 1.3;
+        if (variant == "diff08") c.diffPower = 0.08;
+        return c;
+    }
+    int caughtN = 0, total = 0, spunN = 0, liftSpun = 0, liftN = 0; double sumMax = 0;
+    foreach (int cls in new[] { 0, 1, 2 })
+    {
+        Console.WriteLine($"{CarConfig.ClassNames[cls]} ({variant})");
+        foreach (var (kmh, g0) in new[] { (70.0, 1.4), (100.0, 1.5), (150.0, 1.7) })
+        {
+            var line = new System.Text.StringBuilder($"  {kmh,3:F0} km/h {g0:F1} g:");
+            foreach (double u in new[] { 0.7, 1.0 })
+            foreach (double tr in new[] { 0.25, 0.4 })
+            foreach (bool lift in new[] { true, false })
+            {
+                var car = new FormulaCar(Car(cls)) { vx = kmh / 3.6 };
+                double v0 = kmh / 3.6, R = v0 * v0 / (g0 * 9.81), steer = -0.05;
+                for (int i = 0; i < 240 * 6; i++)
+                {
+                    double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+                    steer = Math.Clamp(steer - 1.5 * (v / R - car.r) * H, -1, 1);   // a left-hander: input < 0
+                    double thr = Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1), brk = Math.Clamp((v - v0 - 1) * 0.3, 0, 1);
+                    car.Step(new CarInput(PlayerSteer.Grip(car, steer), thr, brk), H);
+                }
+                double b0 = Math.Atan2(car.vy, car.vx), maxB = 0, hold = steer; int calm = 0; bool spun = false, caught = false;
+                for (int i = 0; i < 240 * 4; i++)
+                {
+                    double t = i * H, beta = Math.Atan2(car.vy, car.vx) - b0, bd = -beta * 180 / Math.PI; // + = tail out
+                    double sIn = hold, thr = u;
+                    if (t >= tr) { sIn = Math.Clamp(hold + bd / 10, -1, 1); if (lift) thr = LiftTo; }
+                    car.Step(new CarInput(PlayerSteer.Grip(car, sIn), thr, 0), H);
+                    if (bd > maxB) maxB = bd;
+                    if (Math.Abs(bd) > 60) { spun = true; break; }
+                    calm = Math.Abs(bd) < 3 ? calm + 1 : 0;
+                    if (t > tr && calm > 240) { caught = true; break; }
+                }
+                total++; if (caught) caughtN++; if (spun) spunN++; if (lift) { liftN++; if (spun) liftSpun++; } sumMax += Math.Min(maxB, 60);
+                line.Append($" | {u * 100:F0}% {tr:F2}s {(lift ? "lift" : "hold")}: {(spun ? "SPUN" : caught ? $"{maxB,4:F0}" : "wide")}");
+            }
+            Console.WriteLine(line.ToString());
+        }
+    }
+    Console.WriteLine($"catch ({variant}): spun {spunN} / {total} (lifting: {liftSpun} / {liftN}), caught {caughtN}, mean max slide {sumMax / total:F1} deg");
+    return;
+}
+
 // ---- throttle-steer check: dotnet run -- drift ----
 // A steady 100 km/h corner (1.6 g), TC off, then the throttle stepped to a level and the steering frozen: the body slip
 // after 0.5 / 1.0 / 1.5 s and the time to pass 12 deg. A car you can steer with the throttle shows slip that grows with
