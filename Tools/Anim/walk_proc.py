@@ -195,8 +195,8 @@ def loose_hand(theta, T2, f0=1.5, zeta=0.30, bias=6.0, gain=1.0):
     return bias + gain * np.fft.irfft(th * H, N)
 
 
-def arms(G, clip, swing=(-13.0, 15.0), elbow=(12.0, 27.0), abduct=(12.0, 13.0), amp=(1.0, 0.9), lag=(0.04, 0.07), elb_lag=0.07,
-         hand_f=1.5, hand_zeta=0.40, hand_gain=0.45, bias=(-1.0, -1.0), radial=12.0, verbose=True):
+def arms(G, clip, swing=(-13.0, 15.0), elbow=(12.0, 27.0), abduct=(14.0, 15.0), fore_abduct=(6.0, 8.0), amp=(1.0, 0.9), lag=(0.04, 0.07), elb_lag=0.07,
+         hand_f=1.5, hand_zeta=0.40, hand_gain=0.45, bias=(-1.0, -1.0), radial=16.0, verbose=True):
     """a loose arm swing: each arm swings opposite its own leg (the swing as a sum of the stride rate and a little of twice it,
     the dominant right arm bigger; amplitude drifts slowly); the elbow flexes more as the arm comes forward and reverses LATER
     than the shoulder; the wrist is a damped hinge driven by the forearm (loose_hand) with a small turn of the forearm about
@@ -210,7 +210,8 @@ def arms(G, clip, swing=(-13.0, 15.0), elbow=(12.0, 27.0), abduct=(12.0, 13.0), 
         sh = mid + am * half * (np.cos(2 * np.pi * x) + 0.10 * np.cos(4 * np.pi * x - 0.9))     # shoulder, + forward
         xe = x - elb_lag
         e = elbow[0] + (elbow[1] - elbow[0]) * ((1 + np.cos(2 * np.pi * xe) + 0.12 * np.cos(4 * np.pi * xe + 0.5)) / 2.0) ** 1.15 * am   # elbow flexion
-        ab = abduct[s] - 2.4 * np.cos(2 * np.pi * x)                    # the arm swings out a little going back, across going forward
+        ab = abduct[s] - 2.4 * np.cos(2 * np.pi * x)                    # the UPPER arm swings out a little going back, across going forward
+        abf = fore_abduct[s] - 2.4 * np.cos(2 * np.pi * x)              # the FOREARM hangs closer to the body (as in v2): the elbow turns it back in
         pron = 7.0 * np.cos(2 * np.pi * (x - 0.18)) * am               # the forearm turns about its length
         al = loose_hand(sh + e, T2, hand_f, hand_zeta, bias[s], hand_gain)
         for f in range(N):
@@ -219,10 +220,12 @@ def arms(G, clip, swing=(-13.0, 15.0), elbow=(12.0, 27.0), abduct=(12.0, 13.0), 
             u2 = C @ np.array([sg * np.sin(ps_), -np.cos(ps_) * np.cos(t2), np.cos(ps_) * np.sin(t2)])
             uu = W[lo, :3, 3] - W[up, :3, 3]; fo = W[hd, :3, 3] - W[lo, :3, 3]
             r = R.rot_between(uu, u2); Wup = r @ W[up, :3, :3]; Wlo = r @ W[lo, :3, :3]; fo = r @ fo
-            n = np.cross(u2, C @ np.array([0, 0, 1.0])); n = n / (np.linalg.norm(n) + 1e-12)   # elbow hinge (side axis)
-            Wlo = R.rot_between(fo, u2) @ Wlo                            # the forearm laid along the upper arm (straight) ...
+            pf = np.radians(abf[f])
+            u2f = C @ np.array([sg * np.sin(pf), -np.cos(pf) * np.cos(t2), np.cos(pf) * np.sin(t2)])   # the forearm's own straight line (closer to the body)
+            n = np.cross(u2f, C @ np.array([0, 0, 1.0])); n = n / (np.linalg.norm(n) + 1e-12)   # elbow hinge (side axis)
+            Wlo = R.rot_between(fo, u2f) @ Wlo                           # the forearm laid along its straight line ...
             Rb = K.axis_angle(n, np.radians(e[f])); Wlo = Rb @ Wlo       # ... then bent forward about the hinge
-            fdir = Rb @ u2
+            fdir = Rb @ u2f
             Wlo = K.axis_angle(fdir, np.radians(sg * pron[f])) @ Wlo     # forearm turn
             L0h = G.Rq[lo].T @ G.Rq[hd]                                  # the hand straight on the forearm (rest)
             Whand = K.axis_angle(n, np.radians(al[f])) @ Wlo @ L0h        # the wrist: bent about the side axis, by the loose hand
