@@ -734,6 +734,16 @@ public static class People
         helmetMesh[lod] = m;
         return m;
     }
+    // the pack driver's LOD 0 vertex count (DriverArms checks its file was made from this pack), -1 without it
+    public static int DriverVertexCount() => bodies != null && DriverBody >= 0 && bodies[DriverBody].mesh != null ? bodies[DriverBody].mesh[0, 0].vertexCount : -1;
+    // the pack driver's materials: hero = per-pixel People2Hero (null if the pack has no detail normals), basic = People2
+    public static bool DriverMats(out Material hero, out Material basic)
+    {
+        hero = basic = null;
+        if (bodies == null || DriverBody < 0) return false;
+        var b = bodies[DriverBody]; basic = b.mat; hero = b.matsH1 != null ? b.matsH1[0] : null;
+        return basic != null;
+    }
     public static Material MatOf(int body) => bodies != null && body >= 0 && body < bodies.Length && bodies[body].mat != null ? bodies[body].mat : Mat();
     public static bool IsReal(int body) => bodies != null && body >= 0 && body < bodies.Length && bodies[body].real;
     public const float DriverStance = 6f; // (feet at hip width instead of ~0.42 m apart)
