@@ -445,7 +445,7 @@ def main():
     ap.add_argument("--out", default="shots_out", help="output folder (PNGs, contact_sheet.png, console.log, shots.json)")
     ap.add_argument("--track", default="Monza")
     ap.add_argument("--cars", type=int, default=6, help="rivals placed around the player (0-21)")
-    ap.add_argument("--quality", default="High", choices=["Low", "Medium", "High", "Auto"])
+    ap.add_argument("--quality", default="High", choices=["Low", "Medium", "High", "Ultra", "Auto"])
     ap.add_argument("--cam", default="chase", help="comma list: chase, far, cockpit, halo, tv")
     ap.add_argument("--s", default=DEFAULT_SPOTS, help="comma list of lap distances (m)")
     ap.add_argument("--w", type=int, default=1280)

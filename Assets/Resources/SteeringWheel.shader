@@ -37,10 +37,12 @@ Shader "F2/SteeringWheel"
             #pragma multi_compile_fog
             #pragma multi_compile __ F2_GRADE_LOW
             #pragma multi_compile_local __ F2_GHOST // ghost twin material only (CarGhost.cs)
+            #pragma multi_compile __ F2_ULTRA_SHADOWS // Ultra level only: the car's real sun shadow (UltraShadow.cs)
             #include "UnityCG.cginc"
             #include "Grade.cginc"
             #include "Lighting.cginc"
             #include "CarGhost.cginc"
+            #include "UltraShadow.cginc"
 
             float _Ghost; // ghost fade (penalty, CarGhost.cs)
             sampler2D _Dash, _Albedo;
@@ -126,6 +128,7 @@ Shader "F2/SteeringWheel"
                 half3 V = normalize(_WorldSpaceCameraPos.xyz - i.wp);
                 half3 L = normalize(_WorldSpaceLightPos0.xyz);
                 half nl = dot(N, L), ndl = saturate(nl);
+                half ush = (half)F2UltraShadow(i.wp, (float3)N, (float)nl); // Ultra: the halo, the cockpit and the gloves' shadows on the wheel (1 below Ultra)
                 half3 base = (half3)(i.col.rgb * lerp(float3(1.0, 1.0, 1.0), alb, i.op.w));
                 half ao = i.col.a;
                 half coatK = i.mat.x, gloss = i.mat.y, metal = i.mat.z, specK = 1.0;
@@ -138,7 +141,7 @@ Shader "F2/SteeringWheel"
                 half x = 1.0 - saturate(dot(N, V)), x2 = x * x;
                 // sun with a little wrap + sky
                 half wrapL = saturate((nl + 0.2) * (1.0 / 1.2));
-                half3 light = wrapL * _LightColor0.rgb + i.amb;
+                half3 light = wrapL * ush * _LightColor0.rgb + i.amb;
                 // fabric: a soft sheen towards grazing angles (fibres catching the light)
                 half sheen = (half)isFabric * x2 * x * 0.9;
                 half3 diff = (base * (1.0 - metal * 0.85) + sheen * half3(0.05, 0.05, 0.055)) * light * ao;
@@ -156,7 +159,7 @@ Shader "F2/SteeringWheel"
                 half3 H = normalize(L + V);
                 float nh = saturate(dot((float3)N, (float3)H));
                 half sp = exp2(3.0 + 6.0 * gloss);
-                half spec = (half)pow(nh, (float)sp) * ndl * min(sp * 0.015, 6.0) * specK * ao;
+                half spec = (half)pow(nh, (float)sp) * ndl * min(sp * 0.015, 6.0) * specK * ao * ush;
                 half3 col = diff * (1.0 - coat) + env * coat + env * (metal * base) + spec * _LightColor0.rgb * (coatK + metal);
 
                 // self-lit: the display and the shift LEDs

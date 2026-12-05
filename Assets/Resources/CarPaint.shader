@@ -217,9 +217,11 @@ Shader "F2/CarPaint"
             #pragma multi_compile_local __ _CARBON _TYRE _WHEEL _HELMET _MERGED
             #pragma multi_compile_local __ F2_GHOST // ghost twin materials only (CarGhost.cs): the normal variant has no clip()
             #pragma multi_compile_instancing
+            #pragma multi_compile __ F2_ULTRA_SHADOWS // Ultra level only: the cars' real sun shadow (UltraShadow.cs)
             #include "UnityCG.cginc"
             #include "Grade.cginc"
             #include "Lighting.cginc"
+            #include "UltraShadow.cginc"
 
             #if !defined(_MERGED)
             fixed4 _Color;
@@ -285,6 +287,7 @@ Shader "F2/CarPaint"
                 half3 V = normalize(_WorldSpaceCameraPos.xyz - i.wp);
                 half3 L = normalize(_WorldSpaceLightPos0.xyz);
                 half nl = dot(N, L), ndl = saturate(nl);
+                float ush = F2UltraShadow(i.wp, (float3)N, (float)nl); // Ultra: the sun shadow of this car / a car beside it (1 below Ultra)
                 #if defined(_MERGED)
                 half3 base = MP(_Color).rgb;
                 #else
@@ -434,7 +437,7 @@ Shader "F2/CarPaint"
                 half gloss = saturate(gloss0 + 0.08 * _Wet + glossAdd);
                 // sun with a little wrap (a softer terminator: flanks turned from the sun stay readable) + sky light
                 half wrapL = saturate((nl + 0.2) * (1.0 / 1.2));
-                half3 diff = base * (wrapL * _LightColor0.rgb + amb) * (1.0 - metal * 0.85) * (1.0 - 0.12 * _Wet) * ao; // metal: mostly mirror
+                half3 diff = base * (wrapL * (half)ush * _LightColor0.rgb + amb) * (1.0 - metal * 0.85) * (1.0 - 0.12 * _Wet) * ao; // metal: mostly mirror
                 // keep the light and shade in the sun: a saturated paint's strongest channel (red) and every channel
                 // of white / light grey paint went into the grade's shoulder and clipped, so sunlit and turned-away
                 // panels came out one flat colour. PaintRoll (hue kept) brings the shading back.
@@ -488,14 +491,14 @@ Shader "F2/CarPaint"
                 // a broad soft sun sheen on the clear coat (the wide glow round the hot spot a real lacquer shows,
                 // so a panel turned towards the sun brightens over a large area, not only in a pin-point)
                 spec += (half)pow(nh, 48.0) * ndl * 0.6 * saturate((gloss - 0.7) * 5.0);
-                spec *= specK * ao * inShade;
+                spec *= specK * ao * inShade * (half)ush;
                 // the halo's satin coat mirrors the sky mostly neutral (rimK > 0 only on the halo; a float mask)
                 half envL = dot(env, half3(0.2126, 0.7152, 0.0722));
                 env = lerp(env, half3(envL, envL, envL), (half)(0.6 * saturate(rimK * 10.0)));
                 half3 col = diff * (1.0 - coat) + KeepHue(env * coat, base, x2 * x2) + env * (metal * base) + spec * _LightColor0.rgb * (coatK + metal) + emis;
                 // fabric: a soft grazing sheen (fibres catching the light at the silhouette) and a lifted terminator,
                 // so the suit, gloves and pads read as cloth and not plastic
-                col += (half3)(fabric * x2 * x * (base * 2.0 + 0.012) * (amb + _LightColor0.rgb * saturate(nl + 0.5)));
+                col += (half3)(fabric * x2 * x * (base * 2.0 + 0.012) * (amb + _LightColor0.rgb * saturate(nl + 0.5) * ush));
                 // halo: a faint sky sheen along its rims and top edge, kept neutral (the blue sky through the grade's
                 // warm-magenta tint drew a violet line along the halo); its coat reflection is mostly neutral too
                 col += (half3)(rimK * x2 * envL * 0.4);
