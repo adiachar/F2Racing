@@ -776,7 +776,7 @@ public partial class GameManager
         // Teo's old helmet (white, a navy crown) in the player's hands: the pack driver's own helmet mesh in Teo's colours
         void HelmetProp(FilmActor a)
         {
-            Mesh hm = People.DriverBody >= 0 ? People.DriverHelmet(0) : null;
+            Mesh hm = HelmetAlone();
             if (hm == null) return;
             var go = new GameObject("StoryHelmet"); go.transform.SetParent(root.transform, false);
             go.layer = LightBake.CarLayer; // lit like the people
@@ -791,6 +791,47 @@ public partial class GameManager
             a.helmetFrameInv = Quaternion.Inverse(Quaternion.LookRotation(body.headFwd, body.headUp));
             a.helmetCentre = hm.bounds.center;
             a.prop = go.transform; a.propKind = FilmActor.PropHelmet; a.helmet = 1f;
+        }
+        // the pack driver's helmet alone: its own mesh row when the pack ships one (DriverHelmet), else the helmet, crown and
+        // visor triangles cut once from the worn-helmet hero mesh, in the Head joint's space (the pack is helmet-on only)
+        static Mesh helmetCut;
+        static Mesh HelmetAlone()
+        {
+            if (People.DriverBody < 0) return null;
+            Mesh hm = People.DriverHelmet(0);
+            if (hm != null) return hm;
+            var b = People.bodies[People.DriverBody];
+            var src = b.mesh[0, 0];
+            if (src == null || !src.isReadable) return null;
+            if (helmetCut != null && helmetCut.name == "StoryHelmet" + src.GetInstanceID()) return helmetCut;
+            var col = src.colors32; var v = src.vertices; var n = src.normals; var uv = src.uv; var tri = src.GetTriangles(0);
+            if (col == null || col.Length != v.Length) return null;
+            var map = new int[v.Length]; for (int i = 0; i < map.Length; i++) map[i] = -1;
+            var nv = new List<Vector3>(); var nn = new List<Vector3>(); var nu = new List<Vector2>(); var nc = new List<Color32>(); var nt = new List<int>();
+            var bind = b.bind[People.JHead];
+            for (int t = 0; t + 2 < tri.Length; t += 3)
+            {
+                bool keep = true;
+                for (int k = 0; k < 3 && keep; k++) { int r = col[tri[t + k]].r; keep = r == People.RHelmet || r == People.RHelmetTop || r == People.RVisor; }
+                if (!keep) continue;
+                for (int k = 0; k < 3; k++)
+                {
+                    int i = tri[t + k];
+                    if (map[i] < 0)
+                    {
+                        map[i] = nv.Count; nv.Add(bind.MultiplyPoint3x4(v[i]));
+                        nn.Add(i < n.Length ? bind.MultiplyVector(n[i]).normalized : Vector3.up);
+                        nu.Add(i < uv.Length ? uv[i] : Vector2.zero); nc.Add(col[i]);
+                    }
+                    nt.Add(map[i]);
+                }
+            }
+            if (nt.Count == 0) return null;
+            var m = new Mesh { name = "StoryHelmet" + src.GetInstanceID(), hideFlags = HideFlags.DontUnloadUnusedAsset };
+            m.SetVertices(nv); m.SetNormals(nn); m.SetUVs(0, nu); m.SetColors(nc); m.SetTriangles(nt, 0); m.RecalculateBounds();
+            if (helmetCut != null) UnityEngine.Object.Destroy(helmetCut);
+            helmetCut = m;
+            return m;
         }
         Material DebrisMat()
         {
@@ -1067,8 +1108,8 @@ public partial class GameManager
                 // over his right shoulder (wide of it, so the line of sight clears it), down onto the helmet in his hands
                 float e = PrSmooth((u - 0.4f) / 0.32f);
                 if (drv != null && drv.prop != null && drv.prop.gameObject.activeSelf) hc = drv.prop.position + drv.prop.rotation * drv.helmetCentre;
-                Vector3 p = head + rt * 0.6f - fw * (0.5f - 0.08f * e) + Vector3.up * 0.3f;
-                Cam(p, hc, 33f - 3f * e, 0.12f, 0f, Hand(0.12f, 0.5f, 6.6f, lt), 0.1f);
+                Vector3 p = head + rt * 0.72f - fw * (0.56f - 0.08f * e) + Vector3.up * 0.34f;
+                Cam(p, hc, 34f - 3f * e, 0.1f, 0f, Hand(0.12f, 0.5f, 6.6f, lt), 0.1f);
             }
             else
             {
