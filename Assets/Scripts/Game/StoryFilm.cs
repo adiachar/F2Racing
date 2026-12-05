@@ -1108,7 +1108,7 @@ public partial class GameManager
                 // over his right shoulder (wide of it, so the line of sight clears it), down onto the helmet in his hands
                 float e = PrSmooth((u - 0.4f) / 0.32f);
                 if (drv != null && drv.prop != null && drv.prop.gameObject.activeSelf) hc = drv.prop.position + drv.prop.rotation * drv.helmetCentre;
-                Vector3 p = head + rt * 0.72f - fw * (0.56f - 0.08f * e) + Vector3.up * 0.34f;
+                Vector3 p = head + rt * 0.86f - fw * (0.5f - 0.08f * e) + Vector3.up * 0.42f;
                 Cam(p, hc, 34f - 3f * e, 0.1f, 0f, Hand(0.12f, 0.5f, 6.6f, lt), 0.1f);
             }
             else
