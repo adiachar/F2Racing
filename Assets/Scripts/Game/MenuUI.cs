@@ -189,7 +189,7 @@ public sealed partial class MenuUI
     // ---- the menu's 3D studio, navigation, Android back
     public CarModel playerCar;                             // GameManager sets it (kept for its hook; the studio shows no car)
     readonly MenuStudio studio = new MenuStudio();
-    int releaseFrame = -1, drawFrame = -10; bool purged = true, escDue, restyleDue;
+    int releaseFrame = -1, drawFrame = -10, themeFrame = -1, drawFrameLast = -10; bool purged = true, escDue, restyleDue;
     int navDir = 1; const int KeyNav = 0x5A20;
 
     static bool StudioPage(Page p) => p == Page.Start || p == Page.Play || p == Page.Driver || p == Page.Season;
@@ -208,7 +208,8 @@ public sealed partial class MenuUI
     internal UiKit.Frame Masthead(int active, float footH = 82f)
     {
         var f = UiKit.PaperFrame(footH);
-        Nav(UiKit.Masthead(f, active));
+        RankStrings();
+        Nav(UiKit.Masthead(f, active, true, rankCaption));
         return f;
     }
     void Nav(int hit)
@@ -216,7 +217,11 @@ public sealed partial class MenuUI
         switch (hit)
         {
             case UiKit.NavHome: if (page != Page.Start) GoHome(); break;
-            case UiKit.NavPlay: if (page != Page.Play || step != StepMode) GoPlay(StepMode, page == Page.Play ? -1 : 1); break;
+            case UiKit.NavPlay: // RACE: the race setup page (circuit + session); a career mode left over falls back to a quick race
+                if (mode == ModeChampionship) { mode = ModeQuick; PlayerPrefs.SetInt("gameMode", mode); }
+                if (page != Page.Play || step != StepSetup) GoPlay(StepSetup, page == Page.Play ? -1 : 1);
+                break;
+            case UiKit.NavCareer: mode = ModeChampionship; PlayerPrefs.SetInt("gameMode", mode); season.Open(); break;
             case UiKit.NavDriver: if (page != Page.Driver) GoPage(Page.Driver); break;
             case UiKit.NavSettings: navChoice = Choice.Settings; break;
         }
@@ -234,9 +239,8 @@ public sealed partial class MenuUI
         switch (page)
         {
             case Page.Play:
-                if (step == StepSetup) GoPlay(mode == ModeChampionship ? StepMode : StepCircuit, -1);
-                else if (step == StepCircuit) GoPlay(StepMode, -1);
-                else GoHome();
+                if (step == StepSetup && mode == ModeChampionship) season.Open(); // the career's setup came from its hub
+                else GoHome(); // the race setup page (circuit + session) is one page: back = Home
                 break;
             case Page.Driver: case Page.Results: GoHome(); break;
             case Page.Season: season.Back(); break; // story cards, contract, full tables, then Home (SeasonUI.cs)
@@ -265,6 +269,10 @@ public sealed partial class MenuUI
             escDue = Input.GetKeyDown(KeyCode.Escape) && f - drawFrame <= 1;
             drawFrame = f;
         }
+        // the theme (night / day) from the clock: when the menu opens and every 30 s while it is up
+        if (themeFrame < 0 || f - themeFrame > 900 || f - drawFrameLast > 2) { UiKit.ThemeAuto(); themeFrame = f; }
+        drawFrameLast = f;
+        if (studio.Alive && studio.Theme != UiKit.ThemeVersion) ReleaseStudio(); // rebuilt below in the new light
         // the studio lives while a menu page that can show it is up
         if (StudioPage(page)) { if (!studio.Alive) studio.Create(PlayerLivery()); }
         else ReleaseStudio();
@@ -367,7 +375,7 @@ public sealed partial class MenuUI
             for (int s = 0; s < steps; s++) Stamp(ax + (bx - ax) * s / steps, ay + (by - ay) * s / steps);
         }
         var px = new Color32[n];
-        for (int i = 0; i < n; i++) px[i] = new Color32(17, 17, 17, (byte)(Mathf.Clamp01(bufLine[i]) * 255f)); // ink, coverage in alpha
+        for (int i = 0; i < n; i++) px[i] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(bufLine[i]) * 255f)); // white, coverage in alpha (drawn tinted with the theme ink)
         var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
         tex.SetPixels32(px); tex.Apply(true, true);
 
@@ -393,7 +401,7 @@ public sealed partial class MenuUI
     static void DrawMap(Rect area, MapPreview pv, bool overlays)
     {
         var dr = FitAspect(area, pv.aspect);
-        GUI.DrawTexture(dr, pv.tex, ScaleMode.StretchToFill, true);
+        GUI.DrawTexture(dr, pv.tex, ScaleMode.StretchToFill, true, 0f, UiKit.Ink * GUI.color, 0f, 0f);
         if (!overlays) return;
         Vector2 P(Vector2 uv) => new Vector2(dr.x + uv.x * dr.width, dr.y + uv.y * dr.height);
         // sector splits: a small ink dot on a paper ring, and the sector that starts there

@@ -38,20 +38,50 @@ public static class UiKit
     static Color Hex(int rgb, float a = 1f) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
     public static Color A(Color c, float a) { c.a *= a; return c; }
 
-    // ---------- PAPER palette (front end) ----------
-    // Contrast on Paper: Ink 16.7:1, InkSub 7.7:1, InkMuted 4.7:1 (captions only), GoodInk 4.7:1, BadInk 5.2:1; white on
-    // Ink 18.9:1, white on GoodInk / BadInk >= 5.2:1. Red on Paper is 4.4:1: only for large type and marks, never small text.
-    public static readonly Color Paper = Hex(0xF3F1EC);          // the page
-    public static readonly Color Ink = Hex(0x111111);            // text, rules, the primary button
-    public static readonly Color InkSub = Hex(0x4B4B4B);         // secondary text
-    public static readonly Color InkMuted = Hex(0x6B6B6B);       // captions, hints, credits
-    public static readonly Color PaperTrack = Hex(0xDAD6CE);     // meter tracks, quiet row dividers
-    public static readonly Color PaperTint = Hex(0x111111, 0.05f); // pressed / the player's row
-    public static readonly Color InkPressed = Hex(0x2E2E2E);     // the black button while held
-    public static readonly Color Red = Hex(0xE10600);            // THE accent: giant number, active nav, selection, the button's mark
-    public static readonly Color GoodInk = Hex(0x1E7B3A);        // good tags (safety up, gains)
-    public static readonly Color BadInk = Hex(0x9A5200);         // bad tags (safety down, penalties)
-    public static readonly Color PaperShadow = Hex(0x000000, 0.18f);
+    // ---------- PAGE palette (front end): "Pit Lane", two themes ----------
+    // The front end has a NIGHT theme (graphite page, light text: the default after dark and on the OLED phone it saves
+    // power) and a DAY theme (a cool daylight studio, ink text). The token names are the old Paper ones ("Ink" = the text
+    // colour, "Paper" = the page), so every page follows the theme with no change. SetTheme swaps them; MenuUI picks the
+    // theme from the clock (ThemeAuto) when a menu opens. OnInk = text on an Ink fill (a stamp, a selected chip).
+    // Night contrast on Paper #0E0F12: Ink 17.8:1, InkSub 9.0:1, InkMuted 5.3:1. Day on #E4E6E9: Ink 15.0:1, InkSub 7.0:1,
+    // InkMuted 4.6:1. Red is for marks, the primary button and large type only.
+    public static Color Paper, Ink, InkSub, InkMuted, PaperTrack, PaperTint, InkPressed, GoodInk, BadInk, PaperShadow, OnInk;
+    public static Color Tile, TileHi;                             // the Home tiles' surface and its pressed / top tone
+    public static readonly Color Red = Hex(0xE10600);            // THE accent: the primary button, selection, the giant number
+    public static readonly Color RedPressed = Hex(0xB80500);
+    public static readonly Color RankGold = Hex(0xC8A45A);       // the rank: emblem rim, progress to the next rank
+    public static bool Night { get; private set; }
+    static bool themeSet;
+    public static void SetTheme(bool night)
+    {
+        if (themeSet && night == Night) return;
+        themeSet = true; Night = night;
+        if (night)
+        {
+            Paper = Hex(0x0E0F12); Ink = Hex(0xF3F3F1); InkSub = Hex(0xA9ADB4); InkMuted = Hex(0x7E838B);
+            PaperTrack = Hex(0x2A2D33); PaperTint = Hex(0xFFFFFF, 0.06f); InkPressed = Hex(0xC9CBCF);
+            GoodInk = Hex(0x2FA862); BadInk = Hex(0xD98A2B); PaperShadow = Hex(0x000000, 0.45f); OnInk = Hex(0x0E0F12);
+            Tile = Hex(0x17191E); TileHi = Hex(0x22252C);
+        }
+        else
+        {
+            Paper = Hex(0xE4E6E9); Ink = Hex(0x111214); InkSub = Hex(0x45484E); InkMuted = Hex(0x62666D);
+            PaperTrack = Hex(0xC6C9CE); PaperTint = Hex(0x111111, 0.06f); InkPressed = Hex(0x2E2E2E);
+            GoodInk = Hex(0x1E7B3A); BadInk = Hex(0x9A5200); PaperShadow = Hex(0x000000, 0.18f); OnInk = Hex(0xFFFFFF);
+            Tile = Hex(0xF4F5F7); TileHi = Hex(0xFFFFFF);
+        }
+        ThemeVersion++;
+    }
+    public static int ThemeVersion;                               // +1 on every theme change (caches of colours / the studio rebuild)
+    // the theme from the clock: day 06:00-17:59, else night; pref "menuTheme" 0 auto, 1 night, 2 day. Cheap: call when
+    // a menu page opens, not per frame.
+    public static void ThemeAuto()
+    {
+        int pref = PlayerPrefs.GetInt("menuTheme", 0);
+        int h = System.DateTime.Now.Hour;
+        SetTheme(pref == 1 || (pref == 0 && (h < 6 || h >= 18)));
+    }
+    static UiKit() { SetTheme(true); }
 
     // safety grade S A B -> good, C -> ink, D E -> bad (Progression.Grades order)
     public static Color PaperGrade(int g) => g <= 2 ? GoodInk : g == 3 ? Ink : BadInk;
@@ -424,65 +454,68 @@ public static class UiKit
     public static void Kicker(Rect r, string s, float size = 10.5f, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, Caps(s), Body, size, InkSub, anchor);
     public static void Kicker(Rect r, string s, Color c, float size = 10.5f, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, Caps(s), Body, size, c, anchor);
 
-    // ---- masthead: "APEX WORLD SERIES" (tap = Home) and the text nav, the top rule under them
-    public const int NavNone = -1, NavPlay = 0, NavDriver = 1, NavSettings = 2, NavHome = 3;
-    static readonly string[] NavNames = { "PLAY", "DRIVER", "SETTINGS" };
+    // ---- masthead: the top bar of every menu page but Home. With nav: the tabs HOME · RACE · CAREER · DRIVER · SETTINGS
+    // from the left margin (the active one in ink with a red bar on the rule under the bar), an optional caption on the
+    // right (the driver's rank). Without nav (session screens, a paused race): the wordmark, and the caption on the right.
+    public const int NavNone = -1, NavPlay = 0, NavDriver = 1, NavSettings = 2, NavHome = 3, NavCareer = 4;
+    static readonly int[] NavIds = { NavHome, NavPlay, NavCareer, NavDriver, NavSettings };
+    static readonly string[] NavNames = { "HOME", "RACE", "CAREER", "DRIVER", "SETTINGS" };
     const string Wordmark = "Apex World Series";
     // Set by a page that is not MenuUI's (Settings) when its nav is tapped; MenuUI.Draw takes it (then sets it back to NavNone).
     public static int NavRequest = NavNone;
 
-    // Draws the masthead and returns the item tapped (NavPlay / NavDriver / NavSettings / NavHome) or NavNone.
-    // active: the nav item of this page (NavNone: none underlined). nav = false: the wordmark only (session screens, a
-    // paused race), with an optional caption on the right instead (tracked caps, grey).
+    // Draws the masthead and returns the item tapped (NavPlay / NavCareer / NavDriver / NavSettings / NavHome) or NavNone.
     public static int Masthead(Frame f, int active, bool nav = true, string caption = null)
     {
         int hit = NavNone; float y = f.safe.y;
-        string mark = Caps(Wordmark);
-        float mw = Width(mark, Heavy, 13.5f);
+        Rect(new Rect(0, 0, Screen.width, f.head), A(Ink, 0.035f)); // the bar: a shade off the page
+        float cx = f.x0;
         if (nav)
         {
-            if (Press(new Rect(f.x0 - U(8), y + U(4), mw + U(16), U(46)), true, out float pm)) hit = NavHome;
-            Text(new Rect(f.x0, y + U(17), mw + U(4), U(20)), mark, Heavy, 13.5f, Color.Lerp(Ink, Red, pm));
-            // items right to left from the margin, 22 units apart; the touch target is the item plus half the gap each side
-            float x = f.x1;
-            for (int i = NavNames.Length - 1; i >= 0; i--)
+            float x = f.x0;
+            for (int i = 0; i < NavNames.Length; i++)
             {
-                float w = Width(NavNames[i], Medium, 12.5f);
-                var r = new Rect(x - w, y + U(15), w, U(22));
-                if (Press(new Rect(r.x - U(11), y + U(4), w + U(22), U(46)), true, out float p)) hit = i;
-                bool on = i == active;
-                Text(r, NavNames[i], on ? Heavy : Medium, 12.5f, Color.Lerp(on ? Ink : InkSub, Red, p));
-                if (on) Rect(new Rect(r.x, r.yMax + U(1.5f), Width(NavNames[i], Heavy, 12.5f), Mathf.Max(2f, Mathf.Round(U(2f)))), Red);
-                x -= w + U(22);
+                bool on = NavIds[i] == active;
+                float w = Width(NavNames[i], Heavy, 11.5f);
+                var r = new Rect(x, y + U(17), w, U(22));
+                if (Press(new Rect(r.x - U(11), y + U(4), w + U(22), U(48)), true, out float p)) hit = NavIds[i];
+                Text(r, NavNames[i], Heavy, 11.5f, Color.Lerp(on ? Ink : InkMuted, Red, p));
+                if (on) Rect(new Rect(r.x, f.head - Mathf.Max(2f, Mathf.Round(U(2.5f))), w, Mathf.Max(2f, Mathf.Round(U(2.5f)))), Red);
+                x += w + U(26);
             }
+            cx = x;
         }
         else
         {
-            Text(new Rect(f.x0, y + U(17), mw + U(4), U(20)), mark, Heavy, 13.5f, Ink);
-            if (caption != null)
-            {
-                string cs = Caps(caption); float cw = f.x1 - f.x0 - mw - U(24);
-                Text(new Rect(f.x1 - cw, y + U(17), cw, U(20)), cs, Body, Fit(cs, Body, 10.5f, cw, 7f), InkSub, TextAnchor.MiddleRight);
-            }
+            string mark = Caps(Wordmark);
+            float mw = Width(mark, Heavy, 12.5f);
+            Text(new Rect(f.x0, y + U(17), mw + U(4), U(22)), mark, Heavy, 12.5f, Ink);
+            cx = f.x0 + mw + U(24);
         }
-        Hair(f.x0, f.x1, f.head);
+        if (caption != null)
+        {
+            float cw = f.x1 - cx;
+            string cs = nav ? caption : Caps(caption); var cf = nav ? Medium : Body;
+            if (cw > U(40)) Text(new Rect(cx, y + U(17), cw, U(22)), cs, cf, Fit(cs, cf, nav ? 11f : 10.5f, cw, 7f), InkSub, TextAnchor.MiddleRight);
+        }
+        Hair(f.x0 - U(Margin), f.x1 + U(Margin), f.head, PaperTrack);
         return hit;
     }
 
-    // ---- the primary button: solid black, white tracked caps, a small red square after the label. Rectangular.
-    // Width for a label (30 units padding each side, as the mockup)
+    // ---- the primary button: solid red, white tracked caps, a small white square after the label. Rectangular, both
+    // themes. (The name is the old one: every page calls it.)
     public static float BlackButtonWidth(string label, float size = 16f) => Width(Caps(label), Heavy, size) + U(12 + 10 + 60);
     public static bool BlackButton(Rect r, string label, float size = 16f, bool enabled = true)
     {
         bool clicked = Press(r, enabled, out float p);
         PushAlpha(enabled ? 1f : 0.3f);
-        Rect(r, Color.Lerp(Ink, InkPressed, p));
+        Rect(r, Color.Lerp(Red, RedPressed, p));
         string s = Caps(label);
-        float mark = Mathf.Round(U(9f)), gap = U(12);
+        float mark = Mathf.Round(U(7f)), gap = U(12);
         float ts = Fit(s, Heavy, size, r.width - U(32) - mark - gap, size * 0.6f);
         float tw = Width(s, Heavy, ts), x = r.center.x - (tw + gap + mark) * 0.5f;
         Text(new Rect(x, r.y, tw + U(2), r.height), s, Heavy, ts, Color.white);
-        Rect(new Rect(Mathf.Round(x + tw + gap), Mathf.Round(r.center.y - mark * 0.5f), mark, mark), Red);
+        Rect(new Rect(Mathf.Round(x + tw + gap), Mathf.Round(r.center.y - mark * 0.5f), mark, mark), Color.white);
         PopAlpha();
         return clicked;
     }
@@ -560,6 +593,7 @@ public static class UiKit
     public static float StampWidth(string text, float size = 9f) => Width(text, Heavy, size) + U(12);
     public static void Stamp(Rect r, string text, Color bg, Color fg, float size = 9f)
     {
+        if (bg == Ink) fg = OnInk; // (callers pass white for "on ink": in the night theme the ink is light)
         Rect(r, bg);
         Text(r, text, Heavy, size, fg, TextAnchor.MiddleCenter);
     }
@@ -584,4 +618,32 @@ public static class UiKit
 
     // ---- the giant italic number (driver number, finishing position): ExtraBold Italic, red
     public static void BigNumber(Rect r, string s, float size, Color c, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, s, HeavyItalic, size, c, anchor);
+
+    // ---- the rank ring: a gold arc (frac of the way to the next rank) on a quiet track, the grade letter inside.
+    // One 128 px texture, rebuilt only when the fraction (to 1%) or the theme changes.
+    static Texture2D ringTex; static int ringKey = -1;
+    public static void RankRing(Rect r, float frac, string letter, float letterSize)
+    {
+        int key = Mathf.RoundToInt(Mathf.Clamp01(frac) * 100f) + ThemeVersion * 1000;
+        if (ringTex == null || key != ringKey)
+        {
+            ringKey = key; const int N = 128;
+            if (ringTex == null) ringTex = new Texture2D(N, N, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            var px = new Color32[N * N]; float f = Mathf.Clamp01(frac);
+            Color32 gold = RankGold, track = A(Ink, Night ? 0.16f : 0.14f);
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float dx = (x + 0.5f) / N - 0.5f, dy = (y + 0.5f) / N - 0.5f, d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float cov = Mathf.Clamp01((0.47f - d) * N) * Mathf.Clamp01((d - 0.405f) * N);
+                    if (cov <= 0f) { px[y * N + x] = new Color32(0, 0, 0, 0); continue; }
+                    float ang = Mathf.Atan2(dx, dy) / (2f * Mathf.PI); if (ang < 0f) ang += 1f; // 0 at the top, clockwise (rows go up)
+                    var c = ang <= f ? gold : track;
+                    c.a = (byte)(c.a * cov); px[y * N + x] = c;
+                }
+            ringTex.SetPixels32(px); ringTex.Apply(false, false);
+        }
+        GUI.DrawTexture(r, ringTex, ScaleMode.StretchToFill, true, 0f, GUI.color, 0f, 0f);
+        Text(r, letter, HeavyItalic, letterSize, Ink, TextAnchor.MiddleCenter);
+    }
 }

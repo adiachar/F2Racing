@@ -121,14 +121,14 @@ public sealed class SettingsUI
                 break;
             case LookAccent:
             {
-                UiKit.Rect(r, Color.Lerp(UiKit.Ink, UiKit.InkPressed, p));
+                UiKit.Rect(r, Color.Lerp(UiKit.Red, UiKit.RedPressed, p)); // the primary button (red in both themes)
                 if (text != null)
                 {
                     string cs = UiKit.Caps(text); float mark = Mathf.Round(S(9f)), gap = S(12);
                     float ts = UiKit.Fit(cs, UiKit.Heavy, size, r.width - S(32) - mark - gap, size * 0.6f), tw = UiKit.Width(cs, UiKit.Heavy, ts);
                     float x = r.center.x - (tw + gap + mark) * 0.5f;
                     UiKit.Text(new Rect(x, r.y, tw + S(2), r.height), cs, UiKit.Heavy, ts, Color.white);
-                    UiKit.Rect(new Rect(Mathf.Round(x + tw + gap), Mathf.Round(r.center.y - mark * 0.5f), mark, mark), UiKit.Red);
+                    UiKit.Rect(new Rect(Mathf.Round(x + tw + gap), Mathf.Round(r.center.y - mark * 0.5f), mark, mark), Color.white);
                     text = null;
                 }
                 break;

@@ -1,5 +1,10 @@
-// MenuStudio.cs — the 3D behind the front end (MenuUI): the player's driver standing alone on seamless paper, in soft
-// daylight, so he sits on the front end's "Paper" page (UiKit.cs). Only the driver: no car, no set (cheap).
+// MenuStudio.cs — the 3D behind the front end (MenuUI): the player's driver standing alone in a studio, in the menu's
+// theme (UiKit.SetTheme): NIGHT = a dark set, a warm key light and a red rim light behind him; DAY = a bright daylight
+// studio. Only the driver and one backdrop quad: no car, no set geometry (cheap).
+//  * Backdrop: one camera-facing quad far behind the driver (Sprites/Default, always in builds) with a 256 x 128 texture
+//    made once per Create: the studio's light fall-off (key glow, rim, floor pool, vignette), dithered against banding.
+//    It draws first (render queue 1000), so the driver and his contact shadow go over it. Cost: one draw, one small
+//    texture; nothing per frame but its size following the camera.
 //  * Where: far below the circuit (Origin), on its own layer (Layer 30, unused by the game). Only the studio camera
 //    draws that layer, and while the studio exists the game's main camera is switched off (the circuit is not
 //    rendered at all behind the menu). Every light that exists is told to skip the layer, so the track's sun does not
@@ -35,6 +40,7 @@ public sealed class MenuStudio
     // stage position (studio frame, metres): the driver at the centre facing the camera (-z)
     static readonly Vector3 DriverAt = Vector3.zero;
     static readonly Color HelmetCol = new Color(1f, 0.82f, 0.18f); // the player's helmet (as CarModel's driver)
+    public const float HomeX = 0.37f;                             // Home: the driver's place across the screen (MenuHome lays out round it)
 
     GameObject root; Camera cam, mainCam; Transform driverPivot;
     People.Rig rig; People.Blobs blob; SkinnedMeshRenderer rigSmr; MaterialPropertyBlock rigBlock;
@@ -58,11 +64,14 @@ public sealed class MenuStudio
     float hangDrop = 0.97f, hangOut = 0.09f, hangFwd = 0.15f, chestLean = 2f, shFwd = 0.06f, shDrop = 0.006f; // (chest: deg forward over the upright stance) // pose 4: the palm (arm length x hangDrop) below the shoulder, out / forward (m)
 
     public bool Alive => root != null;
+    public int Theme = -1;                                     // UiKit.ThemeVersion it was built for (MenuUI rebuilds on a change)
+    Transform backdrop; Texture2D backTex; Material backMat; Mesh backMesh;
 
     // ------------------------------------------------------------------ create / release
     public void Create(Livery liv)
     {
         if (root != null) return;
+        Theme = UiKit.ThemeVersion;
         root = new GameObject("MenuStudio");
         root.transform.position = Origin;
         // the track's lights (sun, car sun...) must not light the stage
@@ -72,6 +81,7 @@ public sealed class MenuStudio
         driverPivot = Child("DriverPivot", DriverAt, 0f);
         if (People.Ready) BuildDriver(liv);
         BuildCamera();
+        BuildBackdrop();
         SetLayer(root.transform);
         mainCam = Camera.main;
         if (mainCam != null && mainCam != cam) mainCam.enabled = false; // the circuit is not drawn behind the menu
@@ -87,7 +97,11 @@ public sealed class MenuStudio
         if (fogOff) { RenderSettings.fog = fogWas; fogOff = false; }
         if (blob != null) blob.Destroy();
         blob = null; rig = null; rigSmr = null; rigBlock = null; clear = null; helmet = null; helmetMr = null;
-        Object.Destroy(root); // camera, key light, driver rig
+        Object.Destroy(root); // camera, key light, driver rig, backdrop
+        if (backTex != null) Object.Destroy(backTex);
+        if (backMat != null) Object.Destroy(backMat);
+        if (backMesh != null) Object.Destroy(backMesh);
+        backTex = null; backMat = null; backMesh = null; backdrop = null;
         root = null; cam = null; driverPivot = null;
         if (mainCam != null) mainCam.enabled = true;
         mainCam = null;
@@ -116,31 +130,110 @@ public sealed class MenuStudio
 
     void BuildLighting()
     {
-        // key: a strong studio key, neutral-warm, high on the camera's left and more to the side: modelled light and a
-        // darker shadow side (Adi: a dramatic studio light, as the reference renders)
+        bool night = UiKit.Night;
+        // key: night = a warm spot high on the camera's left; day = soft neutral-warm daylight from the same side
         var kg = new GameObject("Key"); kg.transform.SetParent(root.transform, false);
         kg.transform.rotation = Quaternion.LookRotation(new Vector3(0.62f, -0.62f, 0.48f));
         var key = kg.AddComponent<Light>();
-        key.type = LightType.Directional; key.color = new Color(1f, 0.96f, 0.90f); key.intensity = 1.12f;
+        key.type = LightType.Directional; key.color = night ? new Color(1f, 0.90f, 0.78f) : new Color(1f, 0.97f, 0.92f); key.intensity = night ? 1.05f : 0.85f;
         key.shadows = LightShadows.None; key.cullingMask = 1 << Layer; key.renderMode = LightRenderMode.ForcePixel;
-        // a low fill from the camera's right, a soft top light, a little bounce off the paper, and two bright rim lights
-        // from behind on both sides that pick out the silhouette against the paper
         var s = new SphericalHarmonicsL2();
         s.Clear();
-        s.AddAmbientLight(new Color(0.12f, 0.12f, 0.13f));
-        s.AddDirectionalLight(Vector3.up, new Color(0.92f, 0.95f, 1f), 0.30f);
-        s.AddDirectionalLight(new Vector3(0.85f, 0.25f, -0.45f).normalized, new Color(1f, 0.98f, 0.95f), 0.20f);
-        s.AddDirectionalLight(Vector3.down, new Color(0.95f, 0.92f, 0.86f), 0.14f);
-        s.AddDirectionalLight(new Vector3(-0.80f, 0.30f, 0.60f).normalized, new Color(0.92f, 0.96f, 1f), 0.60f);
-        s.AddDirectionalLight(new Vector3(0.80f, 0.30f, 0.60f).normalized, new Color(1f, 0.95f, 0.90f), 0.50f);
+        if (night)
+        {
+            // a dark set: little ambient, a cool fill from the camera's right, a red rim from behind (the backdrop's
+            // red light), a faint warm bounce off the floor pool
+            s.AddAmbientLight(new Color(0.07f, 0.07f, 0.08f));
+            s.AddDirectionalLight(Vector3.up, new Color(0.75f, 0.80f, 0.95f), 0.16f);
+            s.AddDirectionalLight(new Vector3(0.85f, 0.25f, -0.45f).normalized, new Color(0.80f, 0.86f, 1f), 0.20f);
+            s.AddDirectionalLight(Vector3.down, new Color(0.95f, 0.85f, 0.75f), 0.08f);
+            s.AddDirectionalLight(new Vector3(-0.55f, 0.35f, 0.75f).normalized, new Color(1f, 0.16f, 0.10f), 0.65f);
+        }
+        else
+        {
+            // a bright open sky from above, a soft fill from the camera's right, the floor's bounce from below, a gentle
+            // rim from behind: a daylight studio, no dark sides
+            s.AddAmbientLight(new Color(0.20f, 0.20f, 0.21f));
+            s.AddDirectionalLight(Vector3.up, new Color(0.92f, 0.95f, 1f), 0.42f);
+            s.AddDirectionalLight(new Vector3(0.85f, 0.25f, -0.45f).normalized, new Color(1f, 0.98f, 0.95f), 0.40f);
+            s.AddDirectionalLight(Vector3.down, new Color(0.92f, 0.93f, 0.95f), 0.22f);
+            s.AddDirectionalLight(new Vector3(-0.35f, 0.55f, 0.75f).normalized, new Color(1f, 0.98f, 0.95f), 0.35f);
+        }
         sh[0] = s;
+    }
+
+    // the backdrop: a quad on the camera, far behind the driver, with the studio's light baked into a small texture
+    void BuildBackdrop()
+    {
+        var shader = Shader.Find("Sprites/Default"); // always in builds; texture x vertex colour, no lighting
+        if (shader == null || cam == null) return;
+        const int W = 256, H = 128;
+        bool night = UiKit.Night;
+        var px = new Color32[W * H];
+        uint seed = 1234567u;
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++)
+            {
+                float u = (x + 0.5f) / W, v = (y + 0.5f) / H, yd = 1f - v; // yd: 0 at the top
+                float r, g, b;
+                if (night)
+                {
+                    r = 0.085f; g = 0.090f; b = 0.105f;
+                    float key = Mathf.Exp(-(Sq((u - HomeX) / 0.24f) + Sq((yd - 0.42f) / 0.60f)));
+                    r += key * 0.17f; g += key * 0.145f; b += key * 0.12f;
+                    float rim = Mathf.Exp(-(Sq((u - HomeX - 0.035f) / 0.065f) + Sq((yd - 0.36f) / 0.62f)));
+                    r += rim * 0.20f; g += rim * 0.025f; b += rim * 0.02f;
+                    float pool = Mathf.Exp(-(Sq((u - HomeX) / 0.17f) + Sq((yd - 0.86f) / 0.05f)));
+                    r += pool * 0.13f; g += pool * 0.12f; b += pool * 0.11f;
+                    float vig = 1f - 0.45f * Mathf.Pow(Mathf.Clamp01(Mathf.Sqrt(Sq((u - 0.45f) / 0.80f) + Sq((yd - 0.45f) / 0.85f)) - 0.35f), 1.4f);
+                    r *= vig; g *= vig; b *= vig;
+                }
+                else
+                {
+                    float t = Mathf.Clamp01((yd - 0.70f) / 0.18f); // wall to floor
+                    r = Mathf.Lerp(0.80f, 0.70f, t); g = Mathf.Lerp(0.81f, 0.70f, t); b = Mathf.Lerp(0.83f, 0.71f, t);
+                    float key = Mathf.Exp(-(Sq((u - HomeX + 0.06f) / 0.35f) + Sq((yd - 0.25f) / 0.70f)));
+                    r += key * 0.13f; g += key * 0.12f; b += key * 0.10f;
+                    float edge = Mathf.Pow(Mathf.Clamp01(Mathf.Sqrt(Sq((u - 0.40f) / 0.85f) + Sq((yd - 0.45f) / 0.90f)) - 0.35f), 1.5f);
+                    float k = 1f - 0.35f * edge; r *= k; g *= k; b *= k;
+                }
+                seed = seed * 1664525u + 1013904223u;
+                float d = ((seed >> 8) & 0xFFFF) / 65535f - 0.5f; // +-0.5 of a step: no banding in the long fall-off
+                px[y * W + x] = new Color32(Q(r, d), Q(g, d), Q(b, d), 255);
+            }
+        backTex = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+        backTex.SetPixels32(px); backTex.Apply(false, true);
+        backMat = new Material(shader) { mainTexture = backTex, renderQueue = 1000, hideFlags = HideFlags.HideAndDontSave };
+        backMesh = new Mesh { hideFlags = HideFlags.HideAndDontSave };
+        backMesh.vertices = new[] { new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, -0.5f, 0f), new Vector3(-0.5f, 0.5f, 0f), new Vector3(0.5f, 0.5f, 0f) };
+        backMesh.uv = new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f) };
+        backMesh.triangles = new[] { 0, 2, 1, 2, 3, 1 };
+        backMesh.bounds = new Bounds(Vector3.zero, Vector3.one * 1000f);
+        var go = new GameObject("Backdrop"); go.transform.SetParent(cam.transform, false);
+        go.AddComponent<MeshFilter>().sharedMesh = backMesh;
+        var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = backMat;
+        mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false; mr.lightProbeUsage = LightProbeUsage.Off; mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        backdrop = go.transform;
+        FitBackdrop();
+    }
+    static float Sq(float x) => x * x;
+    static byte Q(float c, float d) => (byte)Mathf.Clamp(Mathf.RoundToInt(Mathf.Clamp01(c) * 255f + d), 0, 255);
+    const float BackDist = 50f;
+    // the quad fills the view at BackDist (a touch larger, so the edges never show)
+    void FitBackdrop()
+    {
+        if (backdrop == null || cam == null) return;
+        float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : 1.78f;
+        float h = 2f * BackDist * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * 1.04f;
+        backdrop.localPosition = new Vector3(0f, 0f, BackDist); backdrop.localRotation = Quaternion.identity;
+        backdrop.localScale = new Vector3(h * aspect, h, 1f);
     }
 
     void BuildCamera()
     {
         var cg = new GameObject("StudioCamera"); cg.transform.SetParent(root.transform, false);
         cam = cg.AddComponent<Camera>();
-        cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = UiKit.Paper; // the page colour: no seam between 2D and 3D
+        cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = UiKit.Paper; // the page colour (the backdrop covers it)
         cam.cullingMask = 1 << Layer; cam.depth = 10; cam.nearClipPlane = 0.1f; cam.farClipPlane = 60f; cam.fieldOfView = 30f;
         cam.allowHDR = false; cam.allowMSAA = true; cam.useOcclusionCulling = false; cam.allowDynamicResolution = false;
         cg.transform.position = Origin + new Vector3(0f, 1.0f, -6.0f);
@@ -498,7 +591,7 @@ public sealed class MenuStudio
     {
         Vector3 subject, pos; float fov, fx;
         if (shot == ShotDriver) { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0.12f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
-        else { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
+        else { subject = new Vector3(0f, 0.86f, 0f); pos = new Vector3(0f, 1.0f, -4.7f); fov = 30f; fx = HomeX; } // Home: big, left of the tiles
         if (zoom > 1f) { subject.y = zoomY; pos.y = zoomY; fov /= zoom; }
         subject += Origin; pos += Origin;
         float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : 1.78f;
@@ -513,5 +606,6 @@ public sealed class MenuStudio
             camPos = Vector3.Lerp(camPos, pos, k); camLook = Vector3.Lerp(camLook, look, k); camFov = Mathf.Lerp(camFov, fov, k);
         }
         cam.transform.position = camPos; cam.transform.LookAt(camLook); cam.fieldOfView = camFov;
+        FitBackdrop();
     }
 }

@@ -269,6 +269,8 @@ public class DebugShots : MonoBehaviour
         bool ack = Get(q, "ack", "0") == "1";
         int drSet = GetInt(q, "dr", -1); if (drSet >= 0) MenuProfile.SetDr(drSet); // driver rating before the shots (DriverRating.cs)
         string menuPage = Get(q, "menu", "").ToLowerInvariant();
+        string menuTheme = Get(q, "theme", "").ToLowerInvariant(); // menu theme: night / day (UiKit.ThemeAuto reads the pref)
+        if (menuTheme == "night") PlayerPrefs.SetInt("menuTheme", 1); else if (menuTheme == "day") PlayerPrefs.SetInt("menuTheme", 2);
         if (menuPage == "home" || menuPage == "driver" || menuPage == "setup" || menuPage == "settings")
         {
             if (menuPage == "setup") { gm.ShotSetup(GetInt(q, "more", 0) == 1); if (Get(q, "mode", "") == "practice") gm.ShotPracticeSetup(); }

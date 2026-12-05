@@ -313,49 +313,56 @@ public sealed partial class MenuUI
             int col = i % 3, row = i / 3;
             var r = new Rect(x0 + col * (tw + cg), gy + row * th, tw, th);
             float ei = UiKit.Enter(KeySetup, 1 + col + row);
-            switch (t)
-            {
-                case 0:
-                    if (champ) SetupTile(r, "Car  ·  tier", CarConfig.ClassNames[Season.Active ? Season.TierClass : CarConfig.ClassNames.Length - 1], 0, 1, false, 0, ei); // the career's tier decides
-                    else cls = SetupTile(r, "Car", CarConfig.ClassNames[cls], cls, CarConfig.ClassNames.Length, true, 0, ei);
-                    break;
-                case 1:
-                {
-                    // the player's colours (a championship round uses the team's)
-                    int li = Livery.PlayerIndex;
-                    int n = SetupTile(r, "Livery", champ ? TeamColours[0] : Livery.Player[li].name, li, Livery.Player.Length, !champ, 8, ei);
-                    if (n != li) { Livery.PlayerIndex = n; restyleDue = true; ch = Choice.Livery; }
-                    break;
-                }
-                case 2: riv = SetupTile(r, "Rivals", champ ? "Full grid" : rivText[riv], riv, rivalCounts.Length, !pg && !champ, 1, ei); break;
-                case 3:
-                    if (champ)
-                    {
-                        // the career's difficulty (a preset or Custom; GameManager applies it at the session start)
-                        int dn = SetupTile(r, "Difficulty", Difficulty.Name, Difficulty.Current, Difficulty.Names.Length, true, 2, ei);
-                        if (dn != Difficulty.Current) Difficulty.Set(dn);
-                    }
-                    else { int n = SetupTile(r, "Rival level", diffNames[diff], diff, diffNames.Length, !pg, 2, ei); if (n != diff) { diff = n; Difficulty.RivalLevelChanged(n); } }
-                    break;
-                case 4:
-                    if (champ) SetupTile(r, "Grid", "Qualifying", 0, 1, false, 3, ei); // a career's grid comes from qualifying
-                    else { int n = SetupTile(r, "Grid", GridNames[gridIdx], gridIdx, GridNames.Length, !pg, 3, ei); if (n != gridIdx) SetGrid(n); }
-                    break;
-                case 5: { int n = SetupTile(r, "Race length", lapsText[lapsIdx], lapsIdx, LapCounts.Length, !pg, 4, ei); if (n != lapsIdx) { lapsIdx = n; PlayerPrefs.SetInt("laps", lapsIdx); } break; }
-                case 6: { int n = SetupTile(r, "Qualifying", qualiText[qualiIdx], qualiIdx, QualiMinutes.Length, !pg && mode != ModeQuick, 5, ei); if (n != qualiIdx) { qualiIdx = n; PlayerPrefs.SetInt("qualiLen", qualiIdx); } break; }
-                case 7: Weather.Index = SetupTile(r, "Weather", Weather.Names[Weather.Index], Weather.Index, Weather.Names.Length, true, 6, ei); break; // applied and saved at the start of the session
-                case 9: { bool g = PracticeGhost.On; int n = SetupTile(r, "Ghost car", g ? "Best lap" : "Off", g ? 1 : 0, 2, !pg, 9, ei); if ((n == 1) != g) PracticeGhost.On = n == 1; break; }
-                case 8:
-                {
-                    // Night on street circuits only (elsewhere it shows and uses Evening); saved at once, used by the next build
-                    bool street = map != playgroundIdx && map < Circuits.All.Length && Circuits.All[map].style == CircuitStyle.Street;
-                    int cur = (int)TimeOfDay.For(street), n = SetupTile(r, "Time of day", TimeOfDay.Names[cur], cur, TimeOfDay.Count(street), true, 7, ei);
-                    if (n != cur) TimeOfDay.Set(n, false);
-                    break;
-                }
-            }
+            SetupCell(t, r, ei, map, ref cls, ref riv, ref diff, champ, pg, ref ch);
         }
         return ch;
+    }
+
+    // one setup option (t: 0 car, 1 livery, 2 rivals, 3 rival level / difficulty, 4 grid, 5 race length, 6 qualifying,
+    // 7 weather, 8 time of day) in rect r, as a tile or (setupRows) a row
+    void SetupCell(int t, Rect r, float ei, int map, ref int cls, ref int riv, ref int diff, bool champ, bool pg, ref Choice ch)
+    {
+        switch (t)
+        {
+            case 0:
+                if (champ) SetupTile(r, "Car  ·  tier", CarConfig.ClassNames[Season.Active ? Season.TierClass : CarConfig.ClassNames.Length - 1], 0, 1, false, 0, ei); // the career's tier decides
+                else cls = SetupTile(r, "Car", CarConfig.ClassNames[cls], cls, CarConfig.ClassNames.Length, true, 0, ei);
+                break;
+            case 1:
+            {
+                // the player's colours (a championship round uses the team's)
+                int li = Livery.PlayerIndex;
+                int n = SetupTile(r, "Livery", champ ? TeamColours[0] : Livery.Player[li].name, li, Livery.Player.Length, !champ, 8, ei);
+                if (n != li) { Livery.PlayerIndex = n; restyleDue = true; ch = Choice.Livery; }
+                break;
+            }
+            case 2: riv = SetupTile(r, "Rivals", champ ? "Full grid" : rivText[riv], riv, rivalCounts.Length, !pg && !champ, 1, ei); break;
+            case 3:
+                if (champ)
+                {
+                    // the career's difficulty (a preset or Custom; GameManager applies it at the session start)
+                    int dn = SetupTile(r, "Difficulty", Difficulty.Name, Difficulty.Current, Difficulty.Names.Length, true, 2, ei);
+                    if (dn != Difficulty.Current) Difficulty.Set(dn);
+                }
+                else { int n = SetupTile(r, "Rival level", diffNames[diff], diff, diffNames.Length, !pg, 2, ei); if (n != diff) { diff = n; Difficulty.RivalLevelChanged(n); } }
+                break;
+            case 4:
+                if (champ) SetupTile(r, "Grid", "Qualifying", 0, 1, false, 3, ei); // a career's grid comes from qualifying
+                else { int n = SetupTile(r, "Grid", GridNames[gridIdx], gridIdx, GridNames.Length, !pg, 3, ei); if (n != gridIdx) SetGrid(n); }
+                break;
+            case 5: { int n = SetupTile(r, "Race length", lapsText[lapsIdx], lapsIdx, LapCounts.Length, !pg, 4, ei); if (n != lapsIdx) { lapsIdx = n; PlayerPrefs.SetInt("laps", lapsIdx); } break; }
+            case 6: { int n = SetupTile(r, "Qualifying", qualiText[qualiIdx], qualiIdx, QualiMinutes.Length, !pg && mode != ModeQuick, 5, ei); if (n != qualiIdx) { qualiIdx = n; PlayerPrefs.SetInt("qualiLen", qualiIdx); } break; }
+            case 7: Weather.Index = SetupTile(r, "Weather", Weather.Names[Weather.Index], Weather.Index, Weather.Names.Length, true, 6, ei); break; // applied and saved at the start of the session
+            case 9: { bool g = PracticeGhost.On; int n = SetupTile(r, "Ghost car", g ? "Best lap" : "Off", g ? 1 : 0, 2, !pg, 9, ei); if ((n == 1) != g) PracticeGhost.On = n == 1; break; }
+            case 8:
+            {
+                // Night on street circuits only (elsewhere it shows and uses Evening); saved at once, used by the next build
+                bool street = map != playgroundIdx && map < Circuits.All.Length && Circuits.All[map].style == CircuitStyle.Street;
+                int cur = (int)TimeOfDay.For(street), n = SetupTile(r, "Time of day", TimeOfDay.Names[cur], cur, TimeOfDay.Count(street), true, 7, ei);
+                if (n != cur) TimeOfDay.Set(n, false);
+                break;
+            }
+        }
     }
 
     // the Setup step's action row (right of Back): Practice / Skip qualifying as links, the black Start on the right
