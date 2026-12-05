@@ -13,9 +13,9 @@
 // Tools/CarMesh/bake_cockpit_keep.py: rays from a box round the eye covering the seat settings, head movement and the
 // body's pitch / roll; each seen triangle's neighbours kept too; 0 of 13.7M checked pixels from new eyes differ in
 // practice). While the self-shadow map is on (UltraShadow: High / Ultra with Shadows on), the triangles that can throw a
-// shadow onto something seen stay too, since that map draws these same renderers as casters. And the rear wheels (tyre,
-// rim, upright, face: ~16k triangles, wholly behind the plane) are switched off, except while the live mirrors run
-// (Ultra), which show them. Body triangles drawn in the cockpit: 42.8k -> 29.3k (38.0k with the shadow casters).
+// shadow onto something seen stay too, since that map draws these same renderers as casters. (The rear wheels are left
+// alone: the camera already culls them, and on High / Ultra they cast shadows onto the sidepods.) Body triangles drawn in
+// the cockpit: 42.8k -> 29.3k (38.0k with the shadow casters); measured on Medium, Monza: -13.2k a frame, same picture.
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -23,7 +23,7 @@ public partial class CarModel
 {
     const float TrimZ = 0f; // body frame (model units): the eye is at +0.30 (seat setting +-0.10), so 20+ cm of margin
     struct TrimItem { public MeshFilter mf; public Renderer r; public Mesh full, trimmed, trimmedCast; public bool madeView, madeCast; } // the two trimmed copies are made on first use
-    TrimItem[] trimItems; Renderer[] trimRear; int trimState; // 0 off; 1 on, | 2 the self-shadow casters kept, | 4 rear wheels kept (live mirrors)
+    TrimItem[] trimItems; int trimState; // 0 off; 1 on, | 2 the self-shadow casters kept
     static readonly Dictionary<Mesh, Mesh>[] trimCache = { new Dictionary<Mesh, Mesh>(), new Dictionary<Mesh, Mesh>() }; // [casters]; value null = nothing of the mesh is drawn
 
     // car_cockpit_keep.bytes (see the header): per body mesh as the game makes it (by GameObject name: "carbon", the wing
@@ -31,7 +31,7 @@ public partial class CarModel
     // triangle count no longer matches: the plane alone, as before.
     struct KeepBits { public int count; public byte[] seen, cast; }
     static Dictionary<string, KeepBits> keepBits; static bool keepTried;
-    public static bool CockpitKeepOff; // screenshots only (DebugShots ckeep=0): the plane alone and the rear wheels drawn, as before (A/B)
+    public static bool CockpitKeepOff; // screenshots only (DebugShots ckeep=0): the plane alone, as before (A/B)
     static void LoadKeep()
     {
         keepTried = true;
@@ -67,7 +67,7 @@ public partial class CarModel
     public void CockpitTrim(bool on)
     {
         if (rival || Res != "Car/car") return;
-        int state = on ? 1 | (UltraShadow.Enabled ? 2 : 0) | (UltraLook.Live ? 4 : 0) : 0;
+        int state = on ? 1 | (UltraShadow.Enabled ? 2 : 0) : 0;
         if (state == trimState) return;
         if (trimItems == null)
         {
@@ -83,13 +83,9 @@ public partial class CarModel
                 list.Add(new TrimItem { mf = mf, r = r, full = m });
             }
             trimItems = list.ToArray();
-            // the rear wheels: everything under their pivots (they hang off the root, not the body)
-            var rl = new List<Renderer>();
-            for (int k = 0; k < 2; k++) if (rearSpin[k] != null && rearSpin[k].parent != null) rl.AddRange(rearSpin[k].parent.GetComponentsInChildren<Renderer>(true));
-            trimRear = rl.ToArray();
         }
         trimState = state;
-        bool casters = (state & 2) != 0, rearOff = on && (state & 4) == 0 && !CockpitKeepOff;
+        bool casters = (state & 2) != 0;
         for (int i = 0; i < trimItems.Length; i++)
         {
             if (trimItems[i].mf == null) continue;
@@ -104,7 +100,6 @@ public partial class CarModel
             }
             else { it.r.forceRenderingOff = false; it.mf.sharedMesh = it.full; }
         }
-        for (int i = 0; i < trimRear.Length; i++) if (trimRear[i] != null) trimRear[i].forceRenderingOff = rearOff;
     }
 
     // `m` (body part `part`) without the triangles whose three vertices are all behind the plane, nor (car_cockpit_keep)
