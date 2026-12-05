@@ -433,7 +433,7 @@ public static class Trackside
         int N = t.N; float ds = (float)t.ds;
         float hw = (float)t.width * 0.5f, kerb = WorldBuilder.Kerb;
         float minClear = hw + kerb + 0.5f;
-        int gfx = WorldBuilder.Gfx; bool low = gfx <= 1, high = gfx >= 3;
+        int gfx = WorldBuilder.Gfx; bool low = gfx <= 1, high = gfx >= 3, ultra = gfx >= 4;
         bool forest = t.def != null && t.def.forest > 0.6;
         bool hills = WorldBuilder.Height != null;
         float skirt = hills ? -1.0f : 0f; // on hills walls reach a little below the street so no gap shows on slopes
@@ -1225,7 +1225,7 @@ public static class Trackside
             endScreens = true;
             if (!low) BigScreen(W(Mathf.RoundToInt((at[mainN > 2 ? 2 : 0] - 30f) / ds)), ms, 6f, mhl + 11f); // one screen past the last main stand
             // big corners: braking corners score by tightness and how long the run into them is
-            int cornerN = low ? 1 : high ? 5 : 3;
+            int cornerN = low ? 1 : ultra ? 6 : high ? 5 : 3;
             var scored = new List<KeyValuePair<float, int>>();
             foreach (int apex in corners)
             {
@@ -1274,7 +1274,7 @@ public static class Trackside
 
         // ---------------------------------------------------------------- marshal posts
         {
-            float spacing = low ? 600f : high ? 260f : 360f;
+            float spacing = low ? 600f : ultra ? 200f : high ? 260f : 360f;
             int n = Mathf.FloorToInt((float)t.length / spacing), sideT = 0;
             for (int k = 0; k < n; k++)
             {
@@ -1446,7 +1446,7 @@ public static class Trackside
         if (!low)
         {
             var camAt = new List<int>();
-            int maxCam = high ? 9 : 6, camNo = 0;
+            int maxCam = ultra ? 12 : high ? 9 : 6, camNo = 0;
             foreach (int apex in corners)
             {
                 if (camAt.Count >= maxCam) break;

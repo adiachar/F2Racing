@@ -135,6 +135,7 @@ public static class ModelLib
         inst = ModelInstancing.Usable(); // decided once per build, before the first instance
         bool hi = gfx >= 3;
         cap = hi ? new[] { 90000, 100000, 16000, 24000, 30000, 116000, 64000, 66000 } : new[] { 54000, 62000, 10000, 14000, 16000, 54000, 32000, 30000 };
+        if (gfx >= 4) for (int k = 0; k < cap.Length; k++) cap[k] = cap[k] * 7 / 5; // Ultra: room for the longer full-mesh range
         park = RealWorld.Active && models.ContainsKey("park_oak") && models.ContainsKey("park_plane") && models.ContainsKey("park_robinia") && models.ContainsKey("park_pine");
         return true;
     }
@@ -142,8 +143,8 @@ public static class ModelLib
 
     // distance to the track (m) up to which trees are real models, and where each LOD ends
     public const float Reach = 150f;
-    public static float Lod0Dist => gfxLevel >= 3 ? 48f : 36f;
-    public static float Lod1Dist => 100f;
+    public static float Lod0Dist => gfxLevel >= 4 ? 64f : gfxLevel >= 3 ? 48f : 36f; // (Ultra: gfx 4)
+    public static float Lod1Dist => gfxLevel >= 4 ? 125f : 100f;
 
     static Buf Room(int kind, float x, float z, int need)
     {

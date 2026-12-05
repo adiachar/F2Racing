@@ -17,6 +17,7 @@ public class RoadSurface : MonoBehaviour
     static readonly int MacroId = Shader.PropertyToID("_F2RoadMacro");
     static readonly int DetailId = Shader.PropertyToID("_F2RoadDetail");
     static readonly int MotionId = Shader.PropertyToID("_F2RoadMotion");
+    static readonly int NearId = Shader.PropertyToID("_F2RoadNear");
     Camera cam; Vector3 lastPos; bool havePos; float motion = -1f;
 
     public static void Attach(GameObject root, Shader roadShader)
@@ -24,6 +25,7 @@ public class RoadSurface : MonoBehaviour
         Shader.SetGlobalTexture(MacroId, EnvTex.RoadMacro());
         Shader.SetGlobalTexture(DetailId, EnvTex.RoadDetail());
         Shader.SetGlobalFloat(MotionId, 0f);
+        Shader.SetGlobalFloat(NearId, WorldBuilder.Gfx >= 4 ? 45f : 0f); // Ultra: the close-up road detail reaches 115 m, not 70 m
         RoadShadow.Reset(); // no shadow mask until RoadShadow.Build (after the bake) makes one
         var rs = root.AddComponent<RoadSurface>();
         rs.shader = roadShader;
