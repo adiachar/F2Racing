@@ -292,6 +292,12 @@ asphalt near the camera High 860 -> 650, far 689 -> 533, Low 422 -> 324; grid ar
 sines per pixel 11 -> 2 (High). Kerb pixels run the asphalt path too, so they are cheaper overall although their
 own branch grew (block paint age, tyre tracks). The vertex shader grew by ~300 ops (High) per road vertex: ~3 M ops
 a frame against ~100 M saved. 11 interpolators on High, 9 on Low.
+Round 2 (2026-12-05), same picture, cheaper: every wet term sits in uniform branches on `_Wet > 0` (dry races run none
+of it), the timing loops are per vertex (signed metres past the nearest cut, "none" away from them), one-sided bands
+where one edge is never reached, and the tyre marks' darkness is folded into their per-vertex amounts. Dry: asphalt
+near High 644 -> 527, far 527 -> 415, kerb 634 -> 541, grid 798 -> 681, Ultra kerb 679 -> 588; Low near 319 -> 254,
+kerb 415 -> 356, grid 437 -> 372 (~15-21 % on every level). Wet: as before. (A look change tried in the same round,
+redder kerbs, lanes, crisper grain, was dropped: Adi found the old look more realistic.)
 
 ## Where the time goes (from the code)
 
