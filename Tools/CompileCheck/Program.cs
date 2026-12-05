@@ -1,0 +1,398 @@
+// CompileCheck — compiles the game scripts outside Unity, in seconds (see README.md).
+//   dotnet run -c Release                                   full compile of ../../Assets/Scripts (Android and WebGL defines)
+//   dotnet run -c Release -- compile <Scripts dir>
+//   dotnet run -c Release -- ildiff <before Scripts> <after Scripts> [dumpDir]   compiled code of two trees, method by method
+//   dotnet run -c Release -- deps <Scripts dir>             which type uses which (tab separated)
+//   dotnet run -c Release -- modules <Scripts dir>          the same per folder of Assets/Scripts, with the loops in it
+// Files are compiled in ordinal path order (as Unity lists them); Editor folders are left out (they build in their own assembly).
+using System.Text;
+using Microsoft.CodeAnalysis; using Microsoft.CodeAnalysis.CSharp;
+using Mono.Cecil; using Mono.Cecil.Cil;
+
+if (args.Length == 0) args = new[] { "compile", "../../Assets/Scripts" };
+string mode = args[0];
+string refDir = UnityRefs.Dir();
+var Resolver = new DefaultAssemblyResolver();
+Resolver.AddSearchDirectory(Path.GetDirectoryName(typeof(object).Assembly.Location));
+Resolver.AddSearchDirectory(refDir);
+string[][] defineSets = {
+    new[] { "UNITY_ANDROID", "UNITY_5_3_OR_NEWER", "UNITY_2021_3_OR_NEWER", "UNITY_6000_0_OR_NEWER", "ENABLE_IL2CPP" },
+    new[] { "UNITY_WEBGL", "UNITY_5_3_OR_NEWER", "UNITY_2021_3_OR_NEWER", "UNITY_6000_0_OR_NEWER", "ENABLE_IL2CPP" } };
+string[] setNames = { "Android", "WebGL" };
+
+List<MetadataReference> Refs(string _)
+{
+    var refs = new List<MetadataReference>();
+    foreach (var d in Directory.GetFiles(refDir, "*.dll")) refs.Add(MetadataReference.CreateFromFile(d));
+    foreach (var d in Directory.GetFiles(Path.GetDirectoryName(typeof(object).Assembly.Location), "*.dll"))
+        try { refs.Add(MetadataReference.CreateFromFile(d)); } catch { }
+    return refs;
+}
+
+// one or more assemblies: asm map = name -> (dirs, deps). Default: one Assembly-CSharp of everything.
+(byte[] dll, List<Diagnostic> errs, CSharpCompilation comp) Compile(string dir, string[] defines, List<MetadataReference> refs, IEnumerable<string> files = null, string name = "Assembly-CSharp")
+{
+    var po = new CSharpParseOptions(LanguageVersion.CSharp9, preprocessorSymbols: defines);
+    files ??= Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories).Where(f => !f.Replace('\\', '/').Contains("/Editor/"));
+    var ts = files.OrderBy(f => f, StringComparer.Ordinal).Select(f => CSharpSyntaxTree.ParseText(File.ReadAllText(f), po, Path.GetRelativePath(dir, f))).ToList();
+    var c = CSharpCompilation.Create(name, ts, refs, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true, deterministic: true, optimizationLevel: OptimizationLevel.Release));
+    var ms = new MemoryStream();
+    var r = c.Emit(ms);
+    return (r.Success ? ms.ToArray() : null, r.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToList(), c);
+}
+
+// Roslyn numbers lambdas / closures / iterators by the index of their method in the containing type's member list
+// (e.g. <>c__DisplayClass26_0, <Foo>b__26_0, <>9__26_0, <Foo>g__Bar|26_0, <Foo>d__26). Removing or moving a member shifts
+// these numbers without changing any code, so they are replaced by the member's own signature before comparing.
+Dictionary<string, string[]> Ordinals(CSharpCompilation c)
+{
+    var map = new Dictionary<string, string[]>();
+    void Walk(INamespaceOrTypeSymbol ns)
+    {
+        foreach (var m in ns.GetMembers())
+        {
+            if (m is INamespaceSymbol n) Walk(n);
+            else if (m is INamedTypeSymbol t)
+            {
+                map[CecilName(t)] = t.GetMembers().Select(x => x.Kind + " " + x.ToDisplayString()).ToArray();
+                Walk(t);
+            }
+        }
+    }
+    Walk(c.Assembly.GlobalNamespace);
+    return map;
+}
+string CecilName(INamedTypeSymbol t) => t.ContainingType != null ? CecilName(t.ContainingType) + "/" + t.MetadataName
+    : (t.ContainingNamespace.IsGlobalNamespace ? "" : t.ContainingNamespace.ToDisplayString() + ".") + t.MetadataName;
+Dictionary<string, string[]> Ord = null;
+var GenRx = new System.Text.RegularExpressions.Regex(@"^(<[^>]*>)(?:(c__DisplayClass|9__|b__|g__[^|]*\|)(\d+)(_\d+.*)|(d__)(\d+))$");
+string NormName(string name, TypeReference owner)
+{
+    var mt = GenRx.Match(name);
+    if (!mt.Success || Ord == null) return name;
+    var t = owner; while (t != null && t.Name.StartsWith("<")) t = t.DeclaringType;
+    if (t == null) return name;
+    bool sm = mt.Groups[5].Success;
+    int ord = int.Parse(sm ? mt.Groups[6].Value : mt.Groups[3].Value);
+    string key = t.FullName;
+    string mem = Ord.TryGetValue(key, out var ms) && ord < ms.Length ? ms[ord] : "?" + ord;
+    return mt.Groups[1].Value + (sm ? "d__" : mt.Groups[2].Value) + "{" + mem + "}" + (sm ? "" : mt.Groups[4].Value);
+}
+string NT(TypeReference t)
+{
+    switch (t)
+    {
+        case null: return "";
+        case GenericInstanceType g: return NT(g.ElementType) + "<" + string.Join(",", g.GenericArguments.Select(NT)) + ">";
+        case ArrayType a: return NT(a.ElementType) + "[" + new string(',', a.Rank - 1) + "]";
+        case ByReferenceType r: return NT(r.ElementType) + "&";
+        case PointerType p: return NT(p.ElementType) + "*";
+        case GenericParameter gp: return gp.FullName;
+        case RequiredModifierType rq: return NT(rq.ElementType) + " modreq(" + NT(rq.ModifierType) + ")";
+        case OptionalModifierType oq: return NT(oq.ElementType) + " modopt(" + NT(oq.ModifierType) + ")";
+    }
+    if (t.DeclaringType != null) return NT(t.DeclaringType) + "/" + NormName(t.Name, t.DeclaringType);
+    return t.FullName;
+}
+string NM(MethodReference m)
+{
+    string gen = m is GenericInstanceMethod gim ? "<" + string.Join(",", gim.GenericArguments.Select(NT)) + ">" : "";
+    var el = m is GenericInstanceMethod g2 ? g2.ElementMethod : m;
+    return NT(el.ReturnType) + " " + NT(m.DeclaringType) + "::" + NormName(m.Name, m.DeclaringType) + gen + "(" + string.Join(",", el.Parameters.Select(p => NT(p.ParameterType))) + ")";
+}
+string NF(FieldReference f) => NT(f.FieldType) + " " + NT(f.DeclaringType) + "::" + NormName(f.Name, f.DeclaringType);
+string Op(object o)
+{
+    switch (o)
+    {
+        case null: return "";
+        case Instruction i: return "@" + i.Offset;
+        case Instruction[] ia: return "[" + string.Join(",", ia.Select(x => "@" + x.Offset)) + "]";
+        case MethodReference mr: return NM(mr);
+        case FieldReference fr: return NF(fr);
+        case TypeReference tr: return NT(tr);
+        case string s: return "\"" + s.Replace("\\", "\\\\").Replace("\n", "\\n").Replace("\"", "\\\"") + "\"";
+        case VariableDefinition v: return "V" + v.Index;
+        case ParameterDefinition p: return "A" + p.Index;
+        case float f: return f.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        case double d: return d.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        default: return Convert.ToString(o, System.Globalization.CultureInfo.InvariantCulture);
+    }
+}
+string CA(Mono.Collections.Generic.Collection<CustomAttribute> cas) => cas.Count == 0 ? "" :
+    " [" + string.Join("; ", cas.Select(a => NT(a.AttributeType) + "(" + string.Join(",", a.ConstructorArguments.Select(x => Op(x.Value))) + ")" +
+        string.Join("", a.Fields.Select(f => " " + f.Name + "=" + Op(f.Argument.Value))) + string.Join("", a.Properties.Select(f => " " + f.Name + "=" + Op(f.Argument.Value))))) + "]";
+
+// canonical text per type (offsets kept: same IL gives same offsets)
+SortedDictionary<string, string> Dump(byte[] dll, List<string> typeOrder, Dictionary<string, string[]> ord)
+{
+    Ord = ord;
+    var res = new SortedDictionary<string, string>(StringComparer.Ordinal);
+    var asm = AssemblyDefinition.ReadAssembly(new MemoryStream(dll), new ReaderParameters { AssemblyResolver = Resolver });
+    IEnumerable<TypeDefinition> All(IEnumerable<TypeDefinition> ts) => ts.SelectMany(t => new[] { t }.Concat(All(t.NestedTypes)));
+    foreach (var t in All(asm.MainModule.Types))
+    {
+        string tn = NT(t);
+        typeOrder?.Add(tn);
+        var sb = new StringBuilder();
+        sb.Append("type ").Append(tn).Append(' ').Append(t.Attributes).Append(" : ").Append(NT(t.BaseType))
+          .Append(" {").Append(string.Join(",", t.Interfaces.Select(i => NT(i.InterfaceType)))).Append('}').Append(CA(t.CustomAttributes)).Append('\n');
+        foreach (var f in t.Fields) // declaration order kept: it is the field layout
+            sb.Append("  field ").Append(NT(f.FieldType)).Append(' ').Append(NormName(f.Name, t)).Append(' ').Append(f.Attributes)
+              .Append(f.HasConstant ? " = " + Op(f.Constant) : "").Append(f.InitialValue is { Length: > 0 } iv ? " init " + Convert.ToBase64String(iv) : "").Append(CA(f.CustomAttributes)).Append('\n');
+        foreach (var p in t.Properties.OrderBy(p => p.FullName, StringComparer.Ordinal)) sb.Append("  prop ").Append(NT(p.PropertyType) + " " + p.Name).Append(CA(p.CustomAttributes)).Append('\n');
+        foreach (var e in t.Events.OrderBy(p => p.FullName, StringComparer.Ordinal)) sb.Append("  event ").Append(e.FullName).Append('\n');
+        foreach (var m in t.Methods.Select(m => (m, n: NM(m))).OrderBy(x => x.n, StringComparer.Ordinal).Select(x => x.m))
+        {
+            sb.Append("  method ").Append(NM(m)).Append(' ').Append(m.Attributes).Append(' ').Append(m.ImplAttributes).Append(CA(m.CustomAttributes));
+            foreach (var p in m.Parameters) if (p.HasConstant || p.HasCustomAttributes) sb.Append(" p" + p.Index + (p.HasConstant ? "=" + Op(p.Constant) : "") + CA(p.CustomAttributes));
+            sb.Append('\n');
+            if (!m.HasBody) continue;
+            var b = m.Body;
+            sb.Append("    maxstack ").Append(b.MaxStackSize).Append(" init ").Append(b.InitLocals).Append(" locals ").Append(string.Join(",", b.Variables.Select(v => NT(v.VariableType)))).Append('\n');
+            foreach (var ins in b.Instructions) sb.Append("    @").Append(ins.Offset).Append(' ').Append(ins.OpCode.Name).Append(' ').Append(Op(ins.Operand)).Append('\n');
+            foreach (var h in b.ExceptionHandlers) sb.Append("    eh ").Append(h.HandlerType).Append(' ').Append(Op(h.TryStart)).Append(' ').Append(Op(h.TryEnd)).Append(' ').Append(Op(h.HandlerStart)).Append(' ').Append(Op(h.HandlerEnd)).Append(' ').Append(Op(h.FilterStart)).Append(' ').Append(NT(h.CatchType)).Append('\n');
+        }
+        res[tn] = sb.ToString();
+    }
+    return res;
+}
+
+if (mode == "compile")
+{
+    var refs = Refs(refDir); int bad = 0;
+    for (int k = 0; k < defineSets.Length; k++)
+    {
+        var (dll, errs, _) = Compile(args[1], defineSets[k], refs);
+        Console.WriteLine(setNames[k] + ": " + (errs.Count == 0 ? "compile OK (" + dll.Length + " bytes)" : errs.Count + " errors"));
+        foreach (var e in errs.Take(40)) Console.WriteLine("  " + e);
+        bad += errs.Count;
+    }
+    return bad == 0 ? 0 : 1;
+}
+if (mode == "ildiff")
+{
+    var refs = Refs(refDir); int diffs = 0;
+    string dumpDir = args.Length > 3 ? args[3] : null;
+    for (int k = 0; k < defineSets.Length; k++)
+    {
+        var (b, eb, cb) = Compile(args[1], defineSets[k], refs); var (a, ea, ca) = Compile(args[2], defineSets[k], refs);
+        if (b == null || a == null) { Console.WriteLine(setNames[k] + ": compile failed before=" + eb.Count + " after=" + ea.Count); foreach (var e in ea.Take(30)) Console.WriteLine("  " + e); diffs++; continue; }
+        var ob = new List<string>(); var oa = new List<string>();
+        var db = Dump(b, ob, Ordinals(cb)); var da = Dump(a, oa, Ordinals(ca));
+        int nd = 0;
+        foreach (var kv in db)
+        {
+            if (!da.TryGetValue(kv.Key, out var av)) { Console.WriteLine(setNames[k] + " REMOVED type " + kv.Key); nd++; continue; }
+            if (av != kv.Value)
+            {
+                nd++; Console.WriteLine(setNames[k] + " CHANGED type " + kv.Key);
+                var lb = kv.Value.Split('\n'); var la = av.Split('\n'); var hb = new HashSet<string>(lb); var ha = new HashSet<string>(la);
+                foreach (var l in lb.Where(l => !ha.Contains(l)).Take(12)) Console.WriteLine("   - " + l.Trim());
+                foreach (var l in la.Where(l => !hb.Contains(l)).Take(12)) Console.WriteLine("   + " + l.Trim());
+            }
+        }
+        foreach (var kv in da) if (!db.ContainsKey(kv.Key)) { Console.WriteLine(setNames[k] + " ADDED type " + kv.Key); nd++; }
+        // order of the types Unity scans for [RuntimeInitializeOnLoadMethod] / execution order
+        string RIO(List<string> order, SortedDictionary<string, string> d) => string.Join(" ", order.Where(t => d[t].Contains("RuntimeInitializeOnLoadMethodAttribute")));
+        string rb = RIO(ob, db), ra = RIO(oa, da);
+        Console.WriteLine(setNames[k] + ": types " + db.Count + " -> " + da.Count + ", differing " + nd + ", RuntimeInitializeOnLoad type order " + (rb == ra ? "same" : "CHANGED:\n   before " + rb + "\n   after  " + ra));
+        if (dumpDir != null) { Directory.CreateDirectory(dumpDir); File.WriteAllText(Path.Combine(dumpDir, setNames[k] + "_before.txt"), string.Concat(db.Values)); File.WriteAllText(Path.Combine(dumpDir, setNames[k] + "_after.txt"), string.Concat(da.Values)); }
+        diffs += nd;
+    }
+    Console.WriteLine(diffs == 0 ? "IL IDENTICAL" : "IL DIFFERS (" + diffs + ")");
+    return diffs == 0 ? 0 : 1;
+}
+if (mode == "deps" || mode == "modules")
+{
+    // top-level type -> top-level types it uses (signatures, bodies, attributes, base types), plus the file each type lives in
+    var refs = Refs(refDir);
+    var (dll, errs, comp) = Compile(args[1], defineSets[0], refs);
+    if (dll == null) { Console.WriteLine("compile failed"); return 1; }
+    var asm = AssemblyDefinition.ReadAssembly(new MemoryStream(dll), new ReaderParameters { AssemblyResolver = Resolver });
+    string Top(TypeReference t)
+    {
+        while (t is TypeSpecification ts) t = ts.ElementType;
+        if (t is GenericParameter) return null;
+        while (t.DeclaringType != null) t = t.DeclaringType;
+        return t.Scope == asm.MainModule || t.Module == asm.MainModule && t.Scope is ModuleDefinition ? t.FullName : null;
+    }
+    var edges = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+    void AddT(string from, TypeReference t)
+    {
+        if (t == null) return;
+        if (t is GenericInstanceType g) foreach (var a in g.GenericArguments) AddT(from, a);
+        var to = Top(t); if (to != null && to != from) edges[from].Add(to);
+    }
+    IEnumerable<TypeDefinition> All(IEnumerable<TypeDefinition> ts) => ts.SelectMany(t => new[] { t }.Concat(All(t.NestedTypes)));
+    foreach (var top in asm.MainModule.Types.Where(t => t.Name != "<Module>"))
+    {
+        edges[top.FullName] = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var t in All(new[] { top }))
+        {
+            AddT(top.FullName, t.BaseType);
+            foreach (var i in t.Interfaces) AddT(top.FullName, i.InterfaceType);
+            foreach (var ca in t.CustomAttributes) AddT(top.FullName, ca.AttributeType);
+            foreach (var f in t.Fields) AddT(top.FullName, f.FieldType);
+            foreach (var m in t.Methods)
+            {
+                AddT(top.FullName, m.ReturnType);
+                foreach (var p in m.Parameters) AddT(top.FullName, p.ParameterType);
+                if (!m.HasBody) continue;
+                foreach (var v in m.Body.Variables) AddT(top.FullName, v.VariableType);
+                foreach (var ins in m.Body.Instructions)
+                {
+                    switch (ins.Operand)
+                    {
+                        case MethodReference mr: AddT(top.FullName, mr.DeclaringType); AddT(top.FullName, mr.ReturnType); foreach (var p in mr.Parameters) AddT(top.FullName, p.ParameterType); if (mr is GenericInstanceMethod gm) foreach (var a in gm.GenericArguments) AddT(top.FullName, a); break;
+                        case FieldReference fr: AddT(top.FullName, fr.DeclaringType); AddT(top.FullName, fr.FieldType); break;
+                        case TypeReference tr: AddT(top.FullName, tr); break;
+                    }
+                }
+            }
+        }
+    }
+    // file of each type (from syntax)
+    var files = new Dictionary<string, SortedSet<string>>();
+    foreach (var tree in comp.SyntaxTrees)
+    {
+        var sm = comp.GetSemanticModel(tree);
+        foreach (var td in tree.GetRoot().DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.BaseTypeDeclarationSyntax>().Where(x => x.Parent is not Microsoft.CodeAnalysis.CSharp.Syntax.BaseTypeDeclarationSyntax))
+        {
+            var sym = sm.GetDeclaredSymbol(td) as INamedTypeSymbol; if (sym == null) continue;
+            var n = CecilName(sym);
+            if (!files.ContainsKey(n)) files[n] = new SortedSet<string>(StringComparer.Ordinal);
+            files[n].Add(tree.FilePath);
+        }
+        foreach (var td in tree.GetRoot().DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.DelegateDeclarationSyntax>().Where(x => x.Parent is not Microsoft.CodeAnalysis.CSharp.Syntax.BaseTypeDeclarationSyntax))
+        {
+            var sym = sm.GetDeclaredSymbol(td) as INamedTypeSymbol; if (sym == null) continue;
+            var n = CecilName(sym); if (!files.ContainsKey(n)) files[n] = new SortedSet<string>(StringComparer.Ordinal); files[n].Add(tree.FilePath);
+        }
+    }
+    edges.Remove("<PrivateImplementationDetails>");
+    foreach (var kv in edges) kv.Value.RemoveWhere(x => x.StartsWith("<"));
+    if (mode == "deps")
+    {
+        foreach (var kv in edges) Console.WriteLine("T\t" + kv.Key + "\t" + string.Join(";", files.TryGetValue(kv.Key, out var fs) ? fs : new SortedSet<string>()) + "\t" + string.Join(";", kv.Value));
+        return 0;
+    }
+    // modules: folder of Assets/Scripts each type lives in (a partial type in several folders counts in each)
+    string[] Mods(string t) => files.TryGetValue(t, out var fs) ? fs.Select(f => f.Replace('\\', '/').Split('/')[0]).Distinct().ToArray() : new string[0];
+    var mdeps = new SortedDictionary<string, SortedDictionary<string, List<string>>>(StringComparer.Ordinal);
+    foreach (var kv in edges)
+        foreach (var fm in Mods(kv.Key))
+        {
+            if (!mdeps.ContainsKey(fm)) mdeps[fm] = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
+            foreach (var to in kv.Value) foreach (var tm in Mods(to)) if (tm != fm)
+            {
+                if (!mdeps[fm].ContainsKey(tm)) mdeps[fm][tm] = new List<string>();
+                mdeps[fm][tm].Add(kv.Key + " -> " + to);
+            }
+        }
+    foreach (var kv in mdeps)
+    {
+        Console.WriteLine(kv.Key + " uses: " + (kv.Value.Count == 0 ? "-" : string.Join(", ", kv.Value.Select(x => x.Key + " (" + x.Value.Count + ")"))));
+        foreach (var x in kv.Value) Console.WriteLine("    " + x.Key + ": " + string.Join("; ", x.Value.Take(6)) + (x.Value.Count > 6 ? "; ..." : ""));
+    }
+    // loops between folders (an assembly per folder needs none)
+    var idx = new Dictionary<string, int>(); var low = new Dictionary<string, int>(); var st = new Stack<string>(); var on = new HashSet<string>(); int c = 0;
+    var loops = new List<List<string>>();
+    void Scc(string v)
+    {
+        idx[v] = low[v] = c++; st.Push(v); on.Add(v);
+        if (mdeps.TryGetValue(v, out var outs)) foreach (var w in outs.Keys)
+        {
+            if (!idx.ContainsKey(w)) { Scc(w); low[v] = Math.Min(low[v], low[w]); }
+            else if (on.Contains(w)) low[v] = Math.Min(low[v], idx[w]);
+        }
+        if (low[v] == idx[v]) { var comp2 = new List<string>(); string w2; do { w2 = st.Pop(); on.Remove(w2); comp2.Add(w2); } while (w2 != v); if (comp2.Count > 1) loops.Add(comp2); }
+    }
+    foreach (var v in mdeps.Keys) if (!idx.ContainsKey(v)) Scc(v);
+    Console.WriteLine(loops.Count == 0 ? "no loops between folders: each folder could be its own assembly" :
+        string.Join("\n", loops.Select(l => "LOOP (these folders use each other, so they cannot be separate assemblies yet): " + string.Join(" ", l.OrderBy(x => x, StringComparer.Ordinal)))));
+    return 0;
+}
+if (mode == "keys")
+{
+    // every PlayerPrefs key the game reads or writes (constants folded; a key passed in through a helper's parameter is
+    // followed to the helper's callers), compared with the list in Docs/SAVE-KEYS.md. args: keys <Scripts> [SAVE-KEYS.md] [--write]
+    var refs = Refs(refDir);
+    var (dll, errs, comp) = Compile(args[1], defineSets[0], refs);
+    if (dll == null) { Console.WriteLine("compile failed: " + errs.Count + " errors"); return 1; }
+    var found = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal); // key -> "Int Get File.cs" ...
+    var unresolved = new List<string>();
+    var invByMethod = new Dictionary<ISymbol, List<(Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax inv, SemanticModel sm)>>(SymbolEqualityComparer.Default);
+    foreach (var tree in comp.SyntaxTrees)
+    {
+        var sm = comp.GetSemanticModel(tree);
+        foreach (var inv in tree.GetRoot().DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax>())
+        {
+            var target = sm.GetSymbolInfo(inv).Symbol;
+            if (target == null) continue;
+            var key = target.OriginalDefinition;
+            if (!invByMethod.TryGetValue(key, out var l)) invByMethod[key] = l = new();
+            l.Add((inv, sm));
+        }
+    }
+    IEnumerable<string> Values(Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax e, SemanticModel sm, int depth)
+    {
+        var cv = sm.GetConstantValue(e);
+        if (cv.HasValue && cv.Value is string str) return new[] { str };
+        if (depth < 3 && sm.GetSymbolInfo(e).Symbol is IParameterSymbol p && p.ContainingSymbol is IMethodSymbol m && invByMethod.TryGetValue(m.OriginalDefinition, out var calls))
+        {
+            var res = new List<string>();
+            foreach (var (ci, csm) in calls)
+            {
+                var a = ci.ArgumentList.Arguments.FirstOrDefault(x => x.NameColon?.Name.Identifier.Text == p.Name) ?? (p.Ordinal < ci.ArgumentList.Arguments.Count ? ci.ArgumentList.Arguments[p.Ordinal] : null);
+                if (a == null) { if (p.HasExplicitDefaultValue && p.ExplicitDefaultValue is string dv) res.Add(dv); continue; }
+                res.AddRange(Values(a.Expression, csm, depth + 1));
+            }
+            return res;
+        }
+        unresolved.Add(e.SyntaxTree.FilePath + ":" + (e.GetLocation().GetLineSpan().StartLinePosition.Line + 1) + " " + e);
+        return new string[0];
+    }
+    foreach (var tree in comp.SyntaxTrees)
+    {
+        var sm = comp.GetSemanticModel(tree);
+        foreach (var inv in tree.GetRoot().DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax>())
+        {
+            if (sm.GetSymbolInfo(inv).Symbol is not IMethodSymbol ms || ms.ContainingType?.ToDisplayString() != "UnityEngine.PlayerPrefs") continue;
+            if (ms.Name == "Save" || ms.Name == "DeleteAll") continue;
+            var a0 = inv.ArgumentList.Arguments[0].Expression;
+            string what = ms.Name.StartsWith("Get") || ms.Name.StartsWith("Set") ? ms.Name.Substring(3) + " " + ms.Name.Substring(0, 3) : ms.Name;
+            foreach (var k in Values(a0, sm, 0))
+            {
+                if (!found.TryGetValue(k, out var set)) found[k] = set = new SortedSet<string>(StringComparer.Ordinal);
+                set.Add(what + " " + Path.GetFileName(tree.FilePath));
+            }
+        }
+    }
+    foreach (var u in unresolved) Console.WriteLine("key not a constant (list it by hand): " + u);
+    string doc = args.Length > 2 && !args[2].StartsWith("--") ? args[2] : "../../Docs/SAVE-KEYS.md";
+    string Type(SortedSet<string> uses) => string.Join("/", uses.Select(x => x.Split(' ')[0]).Where(x => x is "Int" or "Float" or "String").Distinct());
+    if (args.Contains("--write"))
+    {
+        var sb = new StringBuilder();
+        foreach (var kv in found)
+            sb.Append("| `").Append(kv.Key).Append("` | ").Append(Type(kv.Value)).Append(" | ")
+              .Append(string.Join(", ", kv.Value.Select(x => x.Split(' ').Last()).Distinct())).Append(" |\n");
+        Console.Write(sb.ToString());
+        return 0;
+    }
+    if (!File.Exists(doc)) { Console.WriteLine("no " + doc); return 1; }
+    // the table rows of the "## PlayerPrefs" section
+    var listed = new HashSet<string>(); bool inPrefs = false;
+    foreach (var l in File.ReadAllLines(doc))
+    {
+        if (l.StartsWith("## ")) inPrefs = l.StartsWith("## PlayerPrefs");
+        else if (inPrefs && l.StartsWith("| `")) listed.Add(l.Substring(3, l.IndexOf('`', 3) - 3));
+    }
+    int bad = 0;
+    foreach (var kv in found) if (!listed.Contains(kv.Key)) { bad++; Console.WriteLine("NOT LISTED: \"" + kv.Key + "\" (" + string.Join("; ", kv.Value) + "). A new save key? Add a row to " + doc + ". A renamed one? Old saves keep the old name: read the old key once and copy it."); }
+    foreach (var k in listed) if (!found.ContainsKey(k)) { bad++; Console.WriteLine("LISTED BUT NOT IN THE CODE: \"" + k + "\". Removed on purpose? Then take its row out of " + doc + "."); }
+    Console.WriteLine(bad == 0 ? "save keys OK: " + found.Count + " keys, all listed in " + Path.GetFileName(doc) : bad + " save key problem(s)");
+    return bad == 0 ? 0 : 1;
+}
+Console.WriteLine("unknown mode"); return 2;
