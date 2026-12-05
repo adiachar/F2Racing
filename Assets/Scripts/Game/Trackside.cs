@@ -1608,8 +1608,9 @@ public static class Trackside
             for (int sg = -1; sg <= 1; sg += 2)
             {
                 int s = SI(sg);
-                bool run = false, firstAt0 = false; int aI = 0, lastI = 0, segNo = 0, runI = 0;
-                Vector3 aIn = Vector3.zero, aDir = Vector3.zero, lastIn = Vector3.zero, lastDir = Vector3.zero, runIn = Vector3.zero, runDir = Vector3.zero, first0In = Vector3.zero, first0Dir = Vector3.zero;
+                bool run = false; int aI = 0, lastI = 0, segNo = 0, runI = 0;
+                Vector3 aIn = Vector3.zero, aDir = Vector3.zero, lastIn = Vector3.zero, lastDir = Vector3.zero, runIn = Vector3.zero, runDir = Vector3.zero;
+                var ends = new List<Vector4>(); var endDir = new List<Vector4>(); // run ends: (x, y, z, index), (away dir, +1 end / -1 start)
                 float fenceU = 0f, postCarry = 0f;
                 int Sig(int i) { i %= N; return (InPit(i, sg) ? 1 : 0) | (fences && fenceZ[s, i] ? 2 : 0) | (dirt[s, i] > 0.3f ? 4 : 0); }
                 bool IsWall(int i) => street || InPit(i % N, sg);
@@ -1642,10 +1643,11 @@ public static class Trackside
                 // the end of an Armco run (dir -1 at its start, +1 at its end): a real guardrail does not stop in a paper-thin
                 // edge, its last rail turns away from the track (the flared terminal) over 1.6 m to an end post. Not where
                 // that would reach another leg of the circuit, the pit road, water or anything built there.
+                Vector3 EndTip(Vector3 a, Vector3 da, int i, int dir) => a + Tan(t.pts[i % N]) * (dir * 1.6f) + da * 0.5f;
                 void ArmcoEnd(Vector3 a, Vector3 da, int i, int dir)
                 {
                     i %= N; if (IsWall(i)) return;
-                    Vector3 T = Tan(t.pts[i]) * dir, e = a + T * 1.6f + da * 0.5f;
+                    Vector3 e = EndTip(a, da, i, dir);
                     if (grid.MinDist(e) < minClear || Blocked(e.x, e.z, 0.3f) || Waterfront.InWater(e.x, e.z) || WorldBuilder.Pad.Contains(new Vector2(e.x, e.z))) return;
                     if (sg == pitSide) for (int k = 1; k <= Mathf.CeilToInt(2f / ds); k++) if (PitGap(t, W(i + dir * k), Off(W(i + dir * k), sg))) return;
                     SetChunk(i);
@@ -1794,13 +1796,21 @@ public static class Trackside
                     if (ok && sg == pitSide && PitGap(t, i, o)) ok = false; // the pit entry / exit road crosses the barrier line here
                     if (!ok)
                     {
-                        if (run) { if (lastI != aI) { Seg(aI, aIn, aDir, lastI, lastIn, lastDir); ArmcoEnd(lastIn, lastDir, lastI, 1); if (runI != 0) ArmcoEnd(runIn, runDir, runI, -1); else firstAt0 = true; } Cap(lastIn, lastDir, lastI); }
+                        if (run)
+                        {
+                            if (lastI != aI)
+                            {
+                                Seg(aI, aIn, aDir, lastI, lastIn, lastDir);
+                                ends.Add(new Vector4(runIn.x, runIn.y, runIn.z, runI)); endDir.Add(new Vector4(runDir.x, runDir.y, runDir.z, -1f));
+                                ends.Add(new Vector4(lastIn.x, lastIn.y, lastIn.z, lastI)); endDir.Add(new Vector4(lastDir.x, lastDir.y, lastDir.z, 1f));
+                            }
+                            Cap(lastIn, lastDir, lastI);
+                        }
                         run = false; continue;
                     }
                     if (!run)
                     {
                         run = true; aI = lastI = runI = samples[si]; aIn = lastIn = runIn = inner; aDir = lastDir = runDir = dir; Cap(inner, dir, i);
-                        if (runI == 0) { first0In = inner; first0Dir = dir; }
                         continue;
                     }
                     bool split = (inner - aIn).magnitude > maxLen || Vector3.Dot(aDir, dir) < maxTurn || Sig(samples[si]) != Sig(aI);
@@ -1810,13 +1820,30 @@ public static class Trackside
                 if (run && lastI != aI)
                 {
                     Seg(aI, aIn, aDir, lastI, lastIn, lastDir); Cap(lastIn, lastDir, lastI);
-                    // a run that reaches the line and one that left it are the same barrier: no ends there
-                    // (and one that goes all the way round has none at all)
-                    bool closed = lastI == N && (firstAt0 || runI == 0);
-                    if (!closed) { ArmcoEnd(lastIn, lastDir, lastI, 1); if (firstAt0) ArmcoEnd(first0In, first0Dir, 0, -1); }
-                    if (runI != 0) ArmcoEnd(runIn, runDir, runI, -1);
+                    ends.Add(new Vector4(runIn.x, runIn.y, runIn.z, runI)); endDir.Add(new Vector4(runDir.x, runDir.y, runDir.z, -1f));
+                    ends.Add(new Vector4(lastIn.x, lastIn.y, lastIn.z, lastI)); endDir.Add(new Vector4(lastDir.x, lastDir.y, lastDir.z, 1f));
                 }
-                else if (firstAt0) ArmcoEnd(first0In, first0Dir, 0, -1);
+                // Armco terminals at the run ends. A run that reaches the start line and the one that left it are one
+                // barrier (no ends there; one that goes all the way round has none at all). Where two ends are close
+                // (a short gap on the inside of a chicane, where the offset line folds) the turned-away rails would cross:
+                // those keep plain ends.
+                bool to0 = false, from0 = false;
+                for (int q = 0; q < ends.Count; q++) { if (ends[q].w == N && endDir[q].w > 0f) to0 = true; if (ends[q].w == 0 && endDir[q].w < 0f) from0 = true; }
+                for (int q = 0; q < ends.Count; q++)
+                {
+                    int ei = (int)ends[q].w, ed = (int)endDir[q].w;
+                    if (to0 && from0 && ((ei == N && ed > 0) || (ei == 0 && ed < 0))) continue;
+                    Vector3 ea = new Vector3(ends[q].x, ends[q].y, ends[q].z), eda = new Vector3(endDir[q].x, endDir[q].y, endDir[q].z);
+                    Vector3 tip = EndTip(ea, eda, ei, ed);
+                    bool crowded = false;
+                    for (int r = 0; r < ends.Count && !crowded; r++)
+                    {
+                        if (r == q || (int)ends[r].w == ei) continue;
+                        Vector3 ob = new Vector3(ends[r].x, ends[r].y, ends[r].z);
+                        if ((ob - tip).sqrMagnitude < 25f || (ob - ea).sqrMagnitude < 36f) crowded = true;
+                    }
+                    if (!crowded) ArmcoEnd(ea, eda, ei, ed);
+                }
             }
         }
 
