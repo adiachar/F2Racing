@@ -774,7 +774,11 @@ public static class WorldBuilder
             // Each run also gets a short vertical face down each edge (its own vertices, so the normals break: a crisp,
             // lit or shaded edge instead of a slab floating on the grass): down into the turf on the outer lip (and both
             // sides of a sausage), down to just under the asphalt on the track side. +4 triangles per point, same draw.
-            void KerbRun(int i0, int i1, float side, float latIn, float latOut, float[] kf, float[] kh, int type)
+            // Where a kerb really starts or ends (capS / capE: no kerb piece carries on there) its first / last row is
+            // lowered to 35 % of its height above the road, so it ramps up out of the asphalt over one row (~2 m) as a
+            // real kerb's tapered end does, instead of starting as an open slab. Visual only (KerbLift, the profile the
+            // tyres ride, is unchanged); same vertices.
+            void KerbRun(int i0, int i1, float side, float latIn, float latOut, float[] kf, float[] kh, int type, bool capS, bool capE)
             {
                 int KP = kf.Length, s = side > 0 ? 0 : 1, KC = KP + 4;
                 float inner = side * latIn, outer = side * latOut;
@@ -797,6 +801,7 @@ public static class WorldBuilder
                         int pc = side > 0 ? KP - 1 - c : c; float across = kf[pc], g = side > 0 ? 1f - across : across;
                         float lat = left + (right - left) * g; code.x = across;
                         float h = cc == 0 ? footL : cc == KC - 1 ? footR : kh[pc];
+                        if (cc > 0 && cc < KC - 1 && ((i == i0 && capS) || (i == i1 && capE))) h = 0.033f + (h - 0.033f) * 0.35f;
                         // + a raised kerb's slope (Track.KerbLift: 0 off the raised corners), the same profile the tyres ride
                         v.Add(WT(i, p.x + p.nx * lat, p.y + p.ny * lat, h + (float)t.KerbLift(i % t.N, lat))); uv.Add(new Vector2(lat, d)); uv2.Add(code); uv3.Add(kd);
                     }
@@ -818,9 +823,11 @@ public static class WorldBuilder
                 {
                     int sty = kst;
                     Runs(i => kwArr[i] > 0 && kl[ksd, i].style == sty, (k, j) => KerbRun(k, j, kside, Wd / 2, Wd / 2 + Kerb,
-                        sty == 0 ? kfFlat : sty == 1 ? kfRound : kfStep, sty == 0 ? khFlat : sty == 1 ? khRound : khStep, sty == 2 ? 1 : 0));
+                        sty == 0 ? kfFlat : sty == 1 ? kfRound : kfStep, sty == 0 ? khFlat : sty == 1 ? khRound : khStep, sty == 2 ? 1 : 0,
+                        kwArr[(k - 1 + t.N) % t.N] <= 0, kwArr[j % t.N] <= 0));
                 }
-                Runs(i => kwArr[i] > 0 && kl[ksd, i].sausage, (k, j) => KerbRun(k, j, kside, Wd / 2 + Kerb + 0.12f, Wd / 2 + Kerb + 0.62f, kfSaus, khSaus, 2));
+                Runs(i => kwArr[i] > 0 && kl[ksd, i].sausage, (k, j) => KerbRun(k, j, kside, Wd / 2 + Kerb + 0.12f, Wd / 2 + Kerb + 0.62f, kfSaus, khSaus, 2,
+                    !(kwArr[(k - 1 + t.N) % t.N] > 0 && kl[ksd, (k - 1 + t.N) % t.N].sausage), !(kwArr[j % t.N] > 0 && kl[ksd, j % t.N].sausage)));
             }
 
             // baked like any other surface first (LightBake only lights the plain materials), Road.shader after
