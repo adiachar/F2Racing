@@ -411,6 +411,7 @@ public partial class GameManager
         hudJumpSeen = jumped;
         // Overtake Mode armed at a detection point (not in a car without a battery: no OVERTAKE button there)
         if (car.otArmed && !otBannerSeen && car.cfg.ersPower > 0) Banner("OVERTAKE AVAILABLE", "TAP OVERTAKE  ·  +0.5 MJ", HudPurple);
+        else if (car.otArmed && !otBannerSeen && classIdx > 0) Banner("DRS AVAILABLE", "THE WING OPENS FLAT OUT ON THE STRAIGHT", HudCyan); // DrsTick
         otBannerSeen = car.otArmed;
 
         // yellow flag: a stopped car up to 400 m ahead of you
@@ -787,12 +788,13 @@ public partial class GameManager
         float bx = dx + S(130), bw = S(62);
         if (!hasErs)
         {
-            // no battery: the rear wing (active aero, it opens by itself flat out on the straights). The bar = how far open
-            if (car.cfg.activeAero)
+            // no battery: the rear wing (active aero, it opens by itself flat out on the straights). The bar = how far open.
+            // Rookie / Challenger races: DRS (DrsTick), OFF until armed within 1 s of the car ahead, then READY / OPEN
+            if (car.cfg.activeAero || classIdx > 0)
             {
-                float ax = Mathf.Clamp01((float)car.aeroX); bool open = ax > 0.5f;
+                float ax = Mathf.Clamp01((float)car.aeroX); bool open = ax > 0.5f, drsRace = classIdx > 0 && raceLaps > 0 && quali == null;
                 TF(new Rect(bx, dy + S(12), bw, S(9)), "DRS", UiKit.Semi, 5.8f, HudFaint);
-                TF(new Rect(bx, dy + S(12), bw, S(9)), open ? "OPEN" : "AUTO", UiKit.Bold, 7.2f, open ? HudCyan : HudGrey, TextAnchor.MiddleRight);
+                TF(new Rect(bx, dy + S(12), bw, S(9)), open ? "OPEN" : !drsRace ? "AUTO" : car.otArmed ? "READY" : "OFF", UiKit.Bold, 7.2f, open || (drsRace && car.otArmed) ? HudCyan : drsRace ? HudFaint : HudGrey, TextAnchor.MiddleRight);
                 var wb = new Rect(bx, dy + S(23), bw, S(5));
                 UiKit.Rect(wb, DimSeg, 2.5f);
                 if (ax > 0.02f) UiKit.Rect(new Rect(wb.x, wb.y, Mathf.Max(wb.height, bw * ax), wb.height), HudCyan, 2.5f);
@@ -923,6 +925,16 @@ public partial class GameManager
         bool race = raceLaps > 0 && quali == null && (raceCtl == null || !raceCtl.NoOvertaking);
         otRule.Update(car, pRun != null ? -1 : idx, simTime, race && pLap >= 2);
         for (int i = 0; i < rivals.Count; i++) { var d = rivals[i]; otRule.Update(d.car, d.InPit ? -1 : d.idx, simTime, race && d.lap >= 2); }
+        DrsTick(4 * H);
+    }
+    // Rookie / Challenger: DRS in a race (formation lap included), the wings open only while armed
+    // (FormulaSim.OvertakeRule.Drs); free in practice and qualifying. dt = s since the last call
+    void DrsTick(double dt)
+    {
+        if (classIdx <= 0 || car == null) return;
+        bool drsRace = raceLaps > 0 && quali == null;
+        OvertakeRule.Drs(car, drsRace, dt);
+        for (int i = 0; i < rivals.Count; i++) OvertakeRule.Drs(rivals[i].car, drsRace, dt);
     }
 
     // once a frame, before the physics steps (Update): the two buttons into the player's car
