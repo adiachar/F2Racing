@@ -71,8 +71,8 @@ public static class CarMicro
                 int ci = x * cols / PrintW, row = (PrintH - 1 - y) / rowPx;      // row 0 = the outer row
                 float c = row < rowsOf[ci] && ((ci + row) & 1) == 0 ? 1f : 0f;
                 // the wordmark on top, the short text at the bottom (letters 3.5 x 4.29 px per cell, bold)
-                c = Mathf.Max(c, Text(Brand, x, y, PrintW * 0.5f, cw, chp, ppc, textY0));
-                c = Mathf.Max(c, Text(Second, x, y, 0f, cw, chp, ppc, textY0));
+                c = Mathf.Max(c, Text(Brand, x, y, PrintW * 0.5f, cw, chp, ppc, textY0, false));
+                c = Mathf.Max(c, Text(Second, x, y, 0f, cw, chp, ppc, textY0, true));
                 cov[y * PrintW + x] = (byte)Mathf.RoundToInt(Mathf.Clamp01(c) * 255f);
             }
         var tex = new Texture2D(PrintW, PrintH, r8 ? TextureFormat.R8 : TextureFormat.RGBA32, true, true) { name = "F2Print", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 0 };
@@ -91,14 +91,15 @@ public static class CarMicro
         Shader.SetGlobalFloat("_F2PrintK", 1f);
     }
 
-    // coverage of `str` (centred on column xc, wrapping round the strip) at texel (x, y); 6-cell advance per letter
-    static float Text(string str, int x, int y, float xc, float cw, float chp, float ppc, float y0)
+    // coverage of `str` (centred on column xc, wrapping round the strip) at texel (x, y); 6-cell advance per letter; upright: turned half a round (for the bottom of the wheel)
+    static float Text(string str, int x, int y, float xc, float cw, float chp, float ppc, float y0, bool upright)
     {
         float half = (6f * str.Length - 1f) * 0.5f;
         float dx = x + 0.5f - xc;
         dx = dx - PrintW * Mathf.Floor(dx / PrintW + 0.5f);              // wrapped to -W/2 .. W/2
         float gx = dx / cw + half;
         float gy = 7f - (y + 0.5f - y0) / chp;                           // glyph row 0 at the top (outer side)
+        if (upright) { gx = 6f * str.Length - 1f - gx; gy = 7f - gy; }   // the text at the bottom: turned half a round, so it stands upright for the eye (feet to the tread)
         if (gx < -0.5f || gx > 6f * str.Length || gy < -0.7f || gy > 7.7f) return 0f;
         int li = Mathf.FloorToInt(gx / 6f);
         if (li < 0 || li >= str.Length || str[li] == ' ') return 0f;

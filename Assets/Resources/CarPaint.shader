@@ -119,15 +119,15 @@ Shader "F2/CarPaint"
     }
     // The compound print on the sidewall ring, 2026 style (CarMicro.cs bakes it into a 1024 x 48 R8 strip: the angle round
     // the wheel across, the print area's radius up: chequer strips on both sides, the wordmark on top, a short text at the
-    // bottom; coverage 1 = the compound colour, 0 = black rubber). op: the wheel frame (x = axle); v: 0 at the inner edge of
-    // the print area, 1 at the outer edge. Lettering reads clockwise with its feet to the rim on both sidewalls. tex2Dlod with
+    // bottom (upright); coverage 1 = the compound colour, 0 = black rubber). op: the wheel frame (x = axle); v: 0 at the inner edge of
+    // the print area, 1 at the outer edge. The wordmark reads clockwise with its feet to the rim, on both sidewalls. tex2Dlod with
     // the lod from the footprint (the mips average the print to a half-tone ring in the distance).
     sampler2D _F2Print;
     float _F2PrintK; // 0 = off (the solid ring); compared: float
     float TyrePrint(float3 op, float v, float fwm)
     {
         float side = op.x >= 0.0 ? 1.0 : -1.0;
-        float u = frac(0.5 - side * atan2(op.z, op.y) * 0.15915494);
+        float u = frac(0.5 + side * atan2(op.z, op.y) * 0.15915494); // (+: clockwise seen from outside the sidewall; checked on shots of both sides)
         return tex2Dlod(_F2Print, float4(u, v, 0.0, MicroLod(fwm, 10.4))).r;
     }
     // Highlight shoulder for the lit base colour (hue kept: the whole colour is scaled by one factor, so a white stays
@@ -700,7 +700,7 @@ Shader "F2/CarPaint"
             #if !defined(_MERGED)
             fixed4 _Color;
             #endif
-            fixed4 _Color2, _Color3;
+            fixed4 _Color2, _Color3; half _TyreR;
             float _Mirror, _Livery; // (compared / used in step(): full float, see the note at the top)
             half _AO, _Dust, _Coat, _Gloss, _Metal, _CarLit, _Wet;
             half4 _Glow, _GroundRefl;
@@ -793,8 +793,11 @@ Shader "F2/CarPaint"
                     float dust = lerp(MP(_Axle).y, MP(_Axle).x, front) * hub, disc = i.col.g * hub;
                     base = lerp(base * (1.0 - 0.55 * dust), half3(0.06, 0.06, 0.065), disc);
                     emis = lerp(MP(_GlowR).rgb, MP(_GlowF).rgb, front) * disc + MP(_LightCol).rgb * MIs(id, 8);
+                    // the stripe ring: Low keeps the old thin one (G = how far across the print area: 0.19 .. 0.71 is 79-86 % of the radius)
+                    base = lerp(base, half3(0.015, 0.015, 0.016), MIs(id, 9) * (1.0 - step(0.185, i.col.g) * step(i.col.g, 0.715)));
                 #elif defined(_TYRE)
-                    base = lerp(base, _Color2.rgb, i.col.g); // the compound stripe (as the full pass)
+                    float rr = length(i.op.yz) / _TyreR; // Low keeps the old thin solid ring (79-86 % of the radius) inside the print area
+                    base = lerp(base, _Color2.rgb, i.col.g * (step(0.79, rr) * step(rr, 0.86)));
                 #elif defined(_WHEEL)
                     half disc = i.col.g;
                     base = lerp(base * (1.0 - 0.55 * _Dust), half3(0.06, 0.06, 0.065), disc);
