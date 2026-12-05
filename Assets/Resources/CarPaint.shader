@@ -12,8 +12,12 @@
 // stronger clear coat. No extra cost when dry beyond a few multiplies.
 // _CarLit (global, 0..1) dims reflections when the car is in a baked shadow (tunnel, under buildings).
 // Livery (_Livery = 1 + style 0..3, body paint only; LiverySplit): a second colour on the engine cover, sidepods / nose, with a
-// thin accent line along its edge. The areas are found from the car's own shape in object space (position and which
-// way the surface faces), so the imported body needs no UVs, mask texture or extra mesh data.
+// thin accent line along its edge. The areas are curves of the car's object-space position (no UVs, no mask texture),
+// smoothed over the pixel's footprint: clean edges at any distance. The lower sidepods are bare carbon (Skirt), the body
+// has a couple of panel seams with fasteners (PanelLines), and a team can run matte paint (_DecoB.w).
+// Stickers (CarDecals.cs, Tools/CarDecals): sponsors, the team's name and badge and the race number from ONE small
+// R8 atlas (_F2Decals). The mesh's UV0.y holds the sticker slot of each triangle (made at load); a slot is a box in
+// object space (_F2DSlots rows), so a pixel outside any sticker costs one compare, a sticker pixel one texture read.
 // Detail (car.bytes F2M2 vertex colours): R = baked ambient occlusion (_AO = strength), G = brake-disc mask.
 // One keyword per kind of part (set by CarModel, all variants always compiled), nothing extra for the body paint:
 //  _CARBON  procedural 2x2 twill weave (~3 mm tows, as real cloth) from object position, faded out by its own pixel
@@ -64,6 +68,9 @@ Shader "F2/CarPaint"
         _Ghost ("Ghost fade (penalty; per renderer via MaterialPropertyBlock, CarGhost.cs)", Range(0, 1)) = 0
         _Flap ("Rear-wing flap open 0..1 (CarModelFlap.cs; a merged rival uses _GhostV.y)", Float) = 0
         _Cull ("Cull (2 back; 0 off: thin single-skin parts drawn from both sides, CarModel.FaceTwins)", Float) = 2
+        _LivP ("Livery primary (stickers on the wings / carbon; the body paint's own is _Color)", Color) = (0.8, 0.05, 0.07, 1)
+        _DecoA ("Stickers: sponsor cells 1..4 (x < 0: none)", Vector) = (-1, -1, -1, -1)
+        _DecoB ("Stickers: team name cell, badge, number (< 0 none), matte 0..1", Vector) = (-1, -1, -1, 0)
     }
     CGINCLUDE
     #include "UnityCG.cginc"
@@ -131,29 +138,125 @@ Shader "F2/CarPaint"
         float rollW = (min(mxc, 0.3) + h / (1.0 + h * 3.57)) / max(mxc, 0.002); // knee 0.3, ceiling 0.3 + 1/3.57 = 0.58
         return df * lerp(rollW, rollS, max(satc * satc, satW));
     }
-    // Livery areas from the car's own shape (object space: +z forward, nose tip at z 2.8, x across, ny = how much the
-    // surface faces up). style 0: engine cover + sidepod tops + nose tip; 1: engine cover + the whole nose cone, sidepods
-    // in the primary; 2: the whole sidepods + nose tip, engine cover in the primary; 3: a centre stripe down nose and
-    // engine cover. Returns (secondary weight, accent weight); the accent is a thin line along the secondary's edge.
-    float2 LiverySplit(float3 p, float ny, float style)
+    // Livery areas from the car's own shape (object space: +z forward, nose tip at z 2.8, x across, y up). style 0:
+    // engine cover + sidepod tops + nose tip; 1: engine cover + the whole nose cone; 2: the whole sidepods + nose tip;
+    // 3: a centre stripe down nose and engine cover. d is a distance-like function of the position (+ inside the
+    // secondary, unit slope), so the edge is a clean curve smoothed over the pixel's footprint fwm (the old tests on
+    // the facet normals tore along the mesh). Returns (secondary weight, accent weight): the accent is a 1.2 cm line
+    // just outside the secondary. ~20 ALU (one style's branch: style is per material / per car).
+    float2 LiverySplit(float3 p, float style, float fwm)
+    {
+        float ax = abs(p.x), y = p.y, z = p.z;
+        float d;
+        if (style < 0.5)
+        {
+            float t = saturate((z + 0.40) * 2.5); float xb = 0.30 * t * t * (3.0 - 2.0 * t);
+            d = max(min(min((y - 0.505 - 0.15 * z) * 0.989, ax - xb), 0.93 - z), (z - 2.40 - 0.9 * ax) * 0.7435);
+        }
+        else if (style < 1.5)
+        {
+            float xc = 0.29 - 0.06 * saturate(-(z + 0.2) * 0.909);
+            d = max(min(min(xc - ax, -0.02 - z), y - 0.60), (z - 1.45 - 1.2 * ax) * 0.640);
+        }
+        else if (style < 2.5) d = max(min(ax - 0.33, 0.90 - z), (z - 2.40 - 0.9 * ax) * 0.7435);
+        else d = min(0.085 - ax, y - 0.62 + 0.20 * max(z - 1.05, 0.0) + 9.0 * step(z, 0.95));
+        float w = fwm * 0.9 + 1e-4;
+        float sec = smoothstep(-w, w, d);
+        return float2(sec, saturate(smoothstep(-w, w, d + 0.024) - sec));
+    }
+    // bare carbon on the lower sidepods (below a line rising towards the front), as on the 2025-26 cars: 0..1
+    float Skirt(float3 p, float fwm)
+    {
+        float k = min(min(0.335 + 0.035 * p.z - p.y, abs(p.x) - 0.26), min(p.z + 1.30, 0.78 - p.z));
+        float w = fwm * 0.9 + 1e-4;
+        return smoothstep(-w, w, k);
+    }
+    // two panel seams on the body paint (the nose cone's joint, z 1.42; the engine cover's rear seam, z -1.33) with
+    // fasteners beside them every 5 cm: (seam, fastener) weights, faded out once a seam is under a pixel (no shimmer)
+    float2 PanelLines(float3 p, float fwm)
     {
         float ax = abs(p.x);
-        float s1 = step(0.5, style) * step(style, 1.5), s2 = step(1.5, style) * step(style, 2.5), s3 = step(2.5, style);
-        float s0 = 1.0 - saturate(s1 + s2 + s3);
-        float side = step(0.30, ax) * step(-1.2, p.z) * step(p.z, 0.99);
-        float sideSec = side * step(p.z, 0.95) * (s0 * step(0.55, ny) + s2 * step(0.2, ny));
-        float sideAcc = side * step(0.42, ny) * (1.0 - sideSec) * lerp(1.0, step(ny, 0.56), s1 + s3);
-        float eng = step(ax, 0.32) * step(-1.7, p.z) * step(p.z, -0.01);
-        float engSec = eng * step(p.z, -0.05) * step(0.30, ny) * (1.0 - s2 - s3);
-        float engAcc = eng * step(0.18, ny) * (1.0 - engSec) * lerp(1.0, step(ny, 0.32), s2) * (1.0 - s3);
-        float noseT = lerp(2.45, 1.5, s1);
-        float noseSec = step(noseT, p.z);
-        float noseAcc = step(noseT - 0.05, p.z) * (1.0 - noseSec);
-        float top = step(0.3, ny) * step(-1.7, p.z) * s3;
-        float stripeSec = top * step(ax, 0.10), stripeAcc = top * step(ax, 0.15) * (1.0 - stripeSec);
-        float sec = saturate(sideSec + engSec + noseSec + stripeSec);
-        float acc = saturate(sideAcc + engAcc + noseAcc + stripeAcc) * (1.0 - sec);
-        return float2(sec, acc);
+        float fade = saturate(2.0 - fwm * 455.0);
+        if (fade <= 0.0) return float2(0.0, 0.0);
+        float w = 0.0009 + fwm * 0.6;
+        float d1 = abs(p.z - 1.42) + 9.0 * step(0.17, ax) + 9.0 * step(p.y, 0.28);
+        float d2 = abs(p.z + 1.33) + 9.0 * step(0.36, ax) + 9.0 * step(p.y, 0.42);
+        float line = (1.0 - smoothstep(0.0, w, d1)) + (1.0 - smoothstep(0.0, w, d2));
+        float t = (p.x + p.y) * 20.0; float q = (t - floor(t) - 0.5) * 0.05;
+        float f1 = length(float2(abs(p.z - 1.42) - 0.013, q)) + 9.0 * step(0.16, ax) + 9.0 * step(p.y, 0.30);
+        float f2 = length(float2(abs(p.z + 1.33) - 0.013, q)) + 9.0 * step(0.34, ax) + 9.0 * step(p.y, 0.44);
+        float fd = min(f1, f2);
+        float ring = (1.0 - smoothstep(0.0035, 0.0045, fd)) * smoothstep(0.0018, 0.0028, fd) * 0.7 + (1.0 - smoothstep(0.0018, 0.0018 + w, fd)) * 0.35;
+        return float2(saturate(line), saturate(ring)) * fade;
+    }
+    // the body paint's own detail: bare carbon skirt (weave while big enough: wf), panel seams and fasteners, matte paint
+    // (m 0..1: a dull coat and a broad sheen). ~25 ALU; the weave only on skirt pixels.
+    void BodyDetail(float3 op, float3 on, float fwm, float wf, float m, inout half3 base, inout half coatK, inout half gloss0, inout half specK)
+    {
+        coatK *= (half)(1.0 - 0.7 * m); gloss0 = (half)lerp((float)gloss0, 0.62, m);
+        float2 pl = PanelLines(op, fwm);
+        base *= (half)((1.0 - 0.75 * pl.x) * (1.0 - 0.45 * pl.y)); coatK *= (half)(1.0 - 0.6 * pl.x);
+        float sk = Skirt(op, fwm);
+        if (sk > 0.0)
+        {
+            float2 wv = Weave(op, on, wf);
+            base = (half3)lerp((float3)base, CARBON_BASE * wv.x, sk);
+            coatK = (half)lerp((float)coatK, 0.35, sk); gloss0 = (half)lerp((float)gloss0, 0.88, sk); specK = (half)lerp((float)specK, wv.y, sk);
+        }
+    }
+    // Stickers (see the top). slot: the triangle's sticker slot (mesh UV0.y, 0 = none); op / on: object position and
+    // the normal as seen (back faces turned round); dpx / dpy: ddx / ddy of op, taken OUTSIDE any branch (the atlas
+    // gradients come from them, so tex2Dgrad is exact inside this branch, also across a race number's two digits);
+    // c1..c3: the livery's primary, secondary, accent; dA: the car's 4 sponsor cells; dB: team name cell, badge, number.
+    // A single-skin part's back face uses the slot's twin (its own reading direction). The ink takes a livery colour
+    // that stands out from the paint under it (team marks the accent first), numbers black or white; stickers are
+    // glossy even on matte paint. A panel slot (rear wing endplates) first paints a team-colour plate behind it.
+    sampler2D _F2Decals;
+    float4 _F2DSlots[140]; // 5 rows per slot (U, V, W, info = role / twin / panel, facing), slot 0 unused (CarDecalsSlots.cs)
+    float _F2DecalsOn;
+    void Sticker(float slot, float3 op, float3 on, float3 dpx, float3 dpy, half3 c1, half3 c2, half3 c3, float4 dA, float4 dB,
+                 inout half3 base, inout half coatK, inout half gloss0)
+    {
+        float k = floor(slot + 0.5);
+        if (k < 0.5 || dA.x < -0.5 || _F2DecalsOn < 0.5) return;
+        int b = (int)k * 5;
+        float4 info = _F2DSlots[b + 3], outv = _F2DSlots[b + 4];
+        if (dot(on, outv.xyz) < 0.0 && info.y > 0.5) { b = (int)(info.y + 0.5) * 5; info = _F2DSlots[b + 3]; outv = _F2DSlots[b + 4]; }
+        float4 U = _F2DSlots[b], V = _F2DSlots[b + 1], W = _F2DSlots[b + 2];
+        float u = dot(op, U.xyz) + U.w, v = dot(op, V.xyz) + V.w, w = dot(op, W.xyz) + W.w;
+        float face = step(0.0, dot(on, outv.xyz)) * step(0.0, w) * step(w, 1.0);
+        // a team-colour plate (a little larger than the sticker)
+        float pan = info.z * face * step(-0.06, u) * step(u, 1.06) * step(-0.25, v) * step(v, 1.25);
+        base = lerp(base, c1, (half)pan); coatK = lerp(coatK, (half)1.0, (half)pan); gloss0 = lerp(gloss0, (half)0.95, (half)pan);
+        float inR = face * step(0.0, u) * step(u, 1.0) * step(0.0, v) * step(v, 1.0);
+        if (inR < 0.5) return;
+        float role = info.x;
+        float isWord = step(role, 4.5), isBadge = step(4.5, role) * step(role, 5.5), isNum = step(5.5, role);
+        // which cell: a sponsor (roles 0..3), the team's name (4), its badge (5), the number (6)
+        float4 oh = saturate(1.0 - abs(role - float4(0.0, 1.0, 2.0, 3.0)));
+        float cell = lerp(dot(dA, oh), dB.x, step(3.5, role));
+        float row = floor(cell * 0.25 + 0.01), col = cell - 4.0 * row;
+        float2 aw = float2((col + u) * 0.25, 1.0 - (row + 1.0 - v) * 0.0625);   // 256 x 64 cells, 4 x 11 from the top
+        float br = floor(dB.y * 0.125 + 0.01), bc = dB.y - 8.0 * br;
+        float2 ab = float2((bc + u) * 0.125, 0.1875 - br * 0.125 + v * 0.125);  // 128 x 128 badges from y 704 (v up: 1 - 832/1024 = 0.1875)
+        float n = dB.z, two = step(9.5, n), hi = floor(n * 0.1 + 0.01), right = step(0.5, u);
+        float d = lerp(n, lerp(hi, n - 10.0 * hi, right), two);
+        float lu = lerp((u - 0.25) * 2.0, u * 2.0 - right, two);
+        float2 an = float2((d + saturate(lu)) * 0.046875, v * 0.0625);            // 48 x 64 digits along the bottom
+        float2 auv = aw * isWord + ab * isBadge + an * isNum;
+        float2 sc = float2(0.25, 0.0625) * isWord + float2(0.125, 0.125) * isBadge + float2(0.09375, 0.0625) * isNum;
+        float2 gx = float2(dot(dpx, U.xyz), dot(dpx, V.xyz)) * sc, gy = float2(dot(dpy, U.xyz), dot(dpy, V.xyz)) * sc;
+        float ok = lerp(1.0, step(-0.5, dB.y), isBadge) * lerp(1.0, step(-0.5, n) * lerp(step(0.25, u) * step(u, 0.75), 1.0, two), isNum) * step(-0.5, cell);
+        float a = tex2Dgrad(_F2Decals, auv, gx, gy).r * ok;
+        // the ink: a livery colour that stands out from the paint here (perceived lightness apart by 0.28+), else black / white
+        float3 lw = float3(0.2126, 0.7152, 0.0722);
+        float lb = sqrt(dot((float3)base, lw));
+        float3 bw = lerp(float3(0.86, 0.86, 0.88), float3(0.012, 0.012, 0.014), step(0.45, lb));
+        float k1 = step(0.28, abs(sqrt(dot((float3)c1, lw)) - lb)), k2 = step(0.28, abs(sqrt(dot((float3)c2, lw)) - lb)), k3 = step(0.28, abs(sqrt(dot((float3)c3, lw)) - lb));
+        float3 inkS = lerp(lerp(bw, (float3)c1, k1), (float3)c2, k2);
+        float3 ink = lerp(lerp(inkS, lerp(inkS, (float3)c3, k3), step(3.5, role)), bw, isNum);
+        base = (half3)lerp((float3)base, ink, a);
+        coatK = (half)lerp((float)coatK, max((float)coatK, 0.9), a); gloss0 = (half)lerp((float)gloss0, max((float)gloss0, 0.93), a);
     }
     // Colour-preserving clear coat. A plain white-ish add of the sky over a saturated paint turned the deep red of
     // "Scarlet Dart" pink wherever the coat reflects a lot (the sidepod and nose tops seen from the cockpit, at a
@@ -189,6 +292,8 @@ Shader "F2/CarPaint"
             UNITY_DEFINE_INSTANCED_PROP(float4, _HelmA)    // driver's helmet: shell colour
             UNITY_DEFINE_INSTANCED_PROP(float4, _HelmB)    // driver's helmet: design colour (brow band, centre stripe)
             UNITY_DEFINE_INSTANCED_PROP(float4, _GhostV)   // x = ghost fade for an instanced rival (CarModel.SetGhost); 0 by default
+            UNITY_DEFINE_INSTANCED_PROP(float4, _DecoA)    // stickers: the car's 4 sponsor cells (x < 0: none; CarDecals.cs)
+            UNITY_DEFINE_INSTANCED_PROP(float4, _DecoB)    // stickers: team name cell, badge, race number, matte paint 0..1
         UNITY_INSTANCING_BUFFER_END(CarProps)
         #define MP(n) UNITY_ACCESS_INSTANCED_PROP(CarProps, n)
         // the ghost fade: the plain _Ghost (the player's driver, any MPB) or a rival's instanced one
@@ -197,9 +302,9 @@ Shader "F2/CarPaint"
         float MIs(float id, float k) { return step(abs(id - k), 0.5); }
         float MId(float a) { return floor(a * 255.0 + 0.5); }
         // the livery split of the body paint (the same areas as the per-part passes below)
-        half3 MLivery(float3 p, float ny, float style, half3 c1, half3 c2, half3 c3)
+        half3 MLivery(float3 p, float style, float fwm, half3 c1, half3 c2, half3 c3)
         {
-            float2 w = LiverySplit(p, ny, style);
+            float2 w = LiverySplit(p, style, fwm);
             return lerp(lerp(c1, c2, w.x), c3, w.y);
         }
         // part IDs (CarModel.Id*): 0 body paint, 1 wings (secondary), 2 carbon, 3 metal, 4/5 tyre front/rear,
@@ -276,7 +381,8 @@ Shader "F2/CarPaint"
             #include "UltraShadow.cginc"
 
             #if !defined(_MERGED)
-            fixed4 _Color;
+            fixed4 _Color, _LivP;
+            float4 _DecoA, _DecoB; // stickers (CarDecals.cs; the merged rivals have them instanced)
             #endif
             fixed4 _Color2, _Color3;
             float _Livery, _Mirror, _Under; // (compared / used in step(): full float, see the note at the top)
@@ -300,8 +406,8 @@ Shader "F2/CarPaint"
                 half3 n : TEXCOORD1;
                 half3 amb : TEXCOORD2;
                 UNITY_FOG_COORDS(3)
-                float3 op : TEXCOORD4; // object-space position and normal, for the livery split
-                float3 on : TEXCOORD5;
+                float3 op : TEXCOORD4; // object-space position and normal at rest (the flap's own stickers and weave
+                float4 on : TEXCOORD5; // open with it), for the livery split; on.w = sticker slot (UV0.y, CarDecals.cs)
                 float4 col : COLOR;      // baked AO (r), disc mask (g), part ID (a, merged); float: the ID and masks feed step()
                 half3 envSH : TEXCOORD6; // sky light along the reflection: stands in when there is no reflection probe
                 UNITY_VERTEX_INPUT_INSTANCE_ID
@@ -311,12 +417,12 @@ Shader "F2/CarPaint"
             {
                 v2f o;
                 UNITY_SETUP_INSTANCE_ID(v); UNITY_TRANSFER_INSTANCE_ID(v, o);
+                o.op = v.vertex.xyz; o.on = float4(v.normal, v.texcoord.y); // (before the flap turns: see v2f)
                 FlapOpen(v.vertex, v.normal, v.texcoord.x); // rear wing open on the straights
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.wp = mul(unity_ObjectToWorld, v.vertex).xyz;
                 o.n = UnityObjectToWorldNormal(v.normal);
                 o.amb = ShadeSH9(half4(o.n, 1));
-                o.op = v.vertex.xyz; o.on = v.normal;
                 o.col = v.color;
                 o.envSH = ShadeSH9(half4(reflect(-normalize(_WorldSpaceCameraPos.xyz - o.wp), o.n), 1));
                 UNITY_TRANSFER_FOG(o, o.pos);
@@ -329,8 +435,10 @@ Shader "F2/CarPaint"
                 // the back of a thin part (Cull Off): the normal turned round, and the back face's baked AO (vertex B),
                 // as the mirrored twin had them. fs is +1 on every front face (one-sided parts never see -1)
                 float fs = facing > 0.0 ? 1.0 : -1.0;
-                float3 onF = normalize(i.on) * fs;
-                float3 fwo = fwidth(i.op); float fwm = max(fwo.x, max(fwo.y, fwo.z)); // pixel footprint in object units (derivatives: outside any branch)
+                float3 onF = normalize(i.on.xyz) * fs;
+                // pixel footprint in object units, and the sticker atlas gradients (derivatives: outside any branch)
+                float3 dpx = ddx(i.op), dpy = ddy(i.op);
+                float3 fwo = abs(dpx) + abs(dpy); float fwm = max(fwo.x, max(fwo.y, fwo.z));
                 half3 N = normalize(i.n) * (half)fs;
                 half3 amb = i.amb, envSH = i.envSH;
                 float aoCh = fs > 0.0 ? i.col.r : i.col.b;
@@ -351,7 +459,7 @@ Shader "F2/CarPaint"
                 #endif
                 if (_Livery > 0.5)
                 {
-                    float2 lw = LiverySplit(i.op, onF.y, _Livery - 1.0);
+                    float2 lw = LiverySplit(i.op, _Livery - 1.0, fwm);
                     base = lerp(lerp(base, _Color2.rgb, lw.x), _Color3.rgb, lw.y); // (float weights: never cast a mask to half)
                 }
                 half ao = lerp(1.0, (half)aoCh, _AO);
@@ -366,9 +474,13 @@ Shader "F2/CarPaint"
                     coatK = cgm.x; gloss0 = cgm.y; metal = cgm.z; ao = (half)aoCh;
                     float3 on = onF;
                     float body = MIs(id, 0) * step(0.5, MP(_LivC).a);
-                    base = lerp(base, MLivery(i.op, on.y, MP(_LivC).a - 1.0, MP(_Color).rgb, MP(_LivB).rgb, MP(_LivC).rgb), body);
+                    base = lerp(base, MLivery(i.op, MP(_LivC).a - 1.0, fwm, MP(_Color).rgb, MP(_LivB).rgb, MP(_LivC).rgb), body);
                     // carbon weave (carbon parts, the wings' undersides) while it is big enough on screen
-                    float near = (1.0 - _Far) * WeaveFade(i.op); // (derivatives: outside the branch)
+                    float near = (1.0 - _Far) * saturate(2.0 - 1200.0 * fwm); // (WeaveFade from the footprint above)
+                    // the body paint's skirt, seams and matte; the wings matte too
+                    float4 dB = MP(_DecoB);
+                    if (MIs(id, 0) > 0.5) BodyDetail(i.op, on, fwm, near, saturate(dB.w), base, coatK, gloss0, specK);
+                    else { float mw = MIs(id, 1) * saturate(dB.w); coatK *= (half)(1.0 - 0.7 * mw); gloss0 = (half)lerp((float)gloss0, 0.62, mw); }
                     float cw = saturate(MIs(id, 2) + MIs(id, 1) * smoothstep(-0.25, -0.6, on.y));
                     if (cw > 0.0)
                     {
@@ -409,6 +521,8 @@ Shader "F2/CarPaint"
                     visorK = MIs(id, 16);
                     // the driver's fabric (suit, trim, dark fabric, gloves): matte, with a soft sheen at grazing angles
                     fabric = step(11.5, id) * step(id, 13.5) + step(16.5, id) * step(id, 19.5);
+                    // stickers (painted body, wings, carbon: only their triangles carry a slot)
+                    Sticker(i.on.w, i.op, onF, dpx, dpy, MP(_Color).rgb, MP(_LivB).rgb, MP(_LivC).rgb, MP(_DecoA), dB, base, coatK, gloss0);
                 }
                 #elif defined(_CARBON)
                 {
@@ -492,6 +606,16 @@ Shader "F2/CarPaint"
                     envTint = lerp(half3(1, 1, 1), half3(1.0, 0.72, 0.38), visor); // gold-tinted mirror visor
                 }
                 #endif
+                #if !defined(_MERGED) && !defined(_TYRE) && !defined(_WHEEL) && !defined(_HELMET)
+                {
+                    // the player's car: the body paint's skirt, seams and matte (the material with the livery split),
+                    // then the stickers on the body, wings and carbon (_LivP: the livery primary; _Color is the part's own)
+                    #if !defined(_CARBON)
+                    if (_Livery > 0.5) BodyDetail(i.op, onF, fwm, saturate(2.0 - 1200.0 * fwm), saturate(_DecoB.w), base, coatK, gloss0, specK);
+                    #endif
+                    Sticker(i.on.w, i.op, onF, dpx, dpy, _LivP.rgb, _Color2.rgb, _Color3.rgb, _DecoA, _DecoB, base, coatK, gloss0);
+                }
+                #endif
                 // mirror glass (the metal part's faces out at the mirrors, |x| > 0.45; all other metal is near the
                 // centre line): plain dark grey glass with a fixed share of sky reflection, no chrome, no render texture
                 #if defined(_MERGED)
@@ -550,7 +674,7 @@ Shader "F2/CarPaint"
                     // baked once at load): ONE read, in place of the sky probe's. 48 px faces: 1.4 mips below the
                     // probe's for the same blur. The road, verges and walls below the horizon are in it too, so no
                     // flat ground colour; High cross-fades to the next cube while between two (_F2EnvMix > 0 only then)
-                    float cl = max(envLod - 1.4, 0.0);
+                    float cl = max(envLod - 1.4, 0.5); // (not below mip 0.5: the 48 px faces' texels read as a staircase in a mirror coat)
                     env = UNITY_SAMPLE_TEXCUBE_LOD(_F2EnvCube, R, cl).rgb;
                     if (_F2EnvMix > 0.002)
                         env = lerp(env, UNITY_SAMPLE_TEXCUBE_SAMPLER_LOD(_F2EnvCube2, _F2EnvCube, R, cl).rgb, (half)_F2EnvMix);
@@ -679,7 +803,8 @@ Shader "F2/CarPaint"
             #include "Lighting.cginc"
 
             #if !defined(_MERGED)
-            fixed4 _Color;
+            fixed4 _Color, _LivP;
+            float4 _DecoA, _DecoB; // stickers (CarDecals.cs; the merged rivals have them instanced)
             #endif
             fixed4 _Color2, _Color3;
             float _Mirror, _Livery; // (compared / used in step(): full float, see the note at the top)
@@ -693,8 +818,8 @@ Shader "F2/CarPaint"
                 half3 add : TEXCOORD1;    // coat reflection (KeepHue per pixel)
                 half4 envM : TEXCOORD2;   // metallic reflection (tinted by the base colour per pixel); w = (1 - N.V)^4
                 half spec : TEXCOORD7;    // sun highlight x (coat + metal), times the light colour per pixel
-                float3 op : TEXCOORD3;    // object position, for the livery split and the helmet visor
-                float ny : TEXCOORD4;     // object normal y
+                float3 op : TEXCOORD3;    // object position at rest (as the full pass), for the livery split, stickers, visor
+                float4 on : TEXCOORD4;    // object normal at rest; w = sticker slot
                 float4 col : COLOR;       // baked AO (r), disc mask (g), part ID (a, merged); float: feeds step()
                 UNITY_FOG_COORDS(5)
                 #if defined(_MERGED)
@@ -707,14 +832,22 @@ Shader "F2/CarPaint"
             {
                 v2f o;
                 UNITY_SETUP_INSTANCE_ID(v); UNITY_TRANSFER_INSTANCE_ID(v, o);
+                o.op = v.vertex.xyz; o.on = float4(v.normal, v.texcoord.y);
                 FlapOpen(v.vertex, v.normal, v.texcoord.x); // rear wing open on the straights
                 half coat0 = _Coat, gloss0 = _Gloss, metal0 = _Metal;
                 #if defined(_MERGED)
                     half3 cgm; MMat(MId(v.color.a), o.mbase, cgm); coat0 = cgm.x; gloss0 = cgm.y; metal0 = cgm.z;
                     float mir = MIs(MId(v.color.a), 3);
+                    float mt = saturate(MP(_DecoB).w) * step(MId(v.color.a), 1.5); // matte paint (body, wings)
                 #else
                     float mir = _Mirror;
+                    #if defined(_CARBON) || defined(_TYRE) || defined(_WHEEL) || defined(_HELMET)
+                    float mt = 0.0;
+                    #else
+                    float mt = saturate(_DecoB.w);
+                    #endif
                 #endif
+                coat0 *= (half)(1.0 - 0.7 * mt); gloss0 = (half)lerp((float)gloss0, 0.62, mt);
                 mir *= step(0.45, abs(v.vertex.x)); // mirror glass (as the full pass)
                 coat0 = lerp(coat0, 0.6, mir); gloss0 = lerp(gloss0, 0.92, mir); metal0 = lerp(metal0, 0.0, mir);
                 o.pos = UnityObjectToClipPos(v.vertex);
@@ -741,7 +874,6 @@ Shader "F2/CarPaint"
                 o.add = env * coat;
                 o.spec = spec * (coat0 + metal0);
                 o.envM = half4(env * metal0, x2 * x2);
-                o.op = v.vertex.xyz; o.ny = v.normal.y;
                 o.col = v.color;
                 UNITY_TRANSFER_FOG(o, o.pos);
                 return o;
@@ -754,6 +886,10 @@ Shader "F2/CarPaint"
                 // back is drawn as the side in shade (undersides of wings and floor, the inside of the tub): its own
                 // AO (vertex B), sky light only, a dimmer coat; bf is 0 on every front face
                 float bf = facing > 0.0 ? 0.0 : 1.0;
+                float3 dpx = ddx(i.op), dpy = ddy(i.op); // (derivatives: outside any branch)
+                float3 fwo = abs(dpx) + abs(dpy); float fwm = max(fwo.x, max(fwo.y, fwo.z));
+                float3 onF = normalize(i.on.xyz) * (1.0 - 2.0 * bf);
+                half cDummy = 1.0, gDummy = 1.0; // (Sticker's coat / gloss: per vertex here)
                 #if defined(_MERGED)
                 half3 base = MP(_Color).rgb;
                 #else
@@ -761,7 +897,7 @@ Shader "F2/CarPaint"
                 #endif
                 if (_Livery > 0.5)
                 {
-                    float2 lw = LiverySplit(i.op, i.ny, _Livery - 1.0);
+                    float2 lw = LiverySplit(i.op, _Livery - 1.0, fwm);
                     base = lerp(lerp(base, _Color2.rgb, lw.x), _Color3.rgb, lw.y); // (float weights: never cast a mask to half)
                 }
                 float3 emis = 0; // (built from part masks: float)
@@ -769,11 +905,15 @@ Shader "F2/CarPaint"
                 half ao = lerp(1.0, (half)aoCh, _AO);
                 #if defined(_MERGED)
                     float id = MId(i.col.a); base = i.mbase; ao = (half)aoCh;
-                    base = lerp(base, MLivery(i.op, i.ny, MP(_LivC).a - 1.0, MP(_Color).rgb, MP(_LivB).rgb, MP(_LivC).rgb), MIs(id, 0) * step(0.5, MP(_LivC).a));
+                    base = lerp(base, MLivery(i.op, MP(_LivC).a - 1.0, fwm, MP(_Color).rgb, MP(_LivB).rgb, MP(_LivC).rgb), MIs(id, 0) * step(0.5, MP(_LivC).a));
+                    base = lerp(base, CARBON_BASE, Skirt(i.op, fwm) * MIs(id, 0)); // bare carbon skirt (as the full pass, no weave)
+                    Sticker(i.on.w, i.op, onF, dpx, dpy, MP(_Color).rgb, MP(_LivB).rgb, MP(_LivC).rgb, MP(_DecoA), MP(_DecoB), base, cDummy, gDummy);
                     float front = step(id, 4.5) + MIs(id, 6), hub = step(5.5, id) * step(id, 7.5);
                     float dust = lerp(MP(_Axle).y, MP(_Axle).x, front) * hub, disc = i.col.g * hub;
                     base = lerp(base * (1.0 - 0.55 * dust), half3(0.06, 0.06, 0.065), disc);
                     emis = lerp(MP(_GlowR).rgb, MP(_GlowF).rgb, front) * disc + MP(_LightCol).rgb * MIs(id, 8);
+                #elif defined(_CARBON)
+                    Sticker(i.on.w, i.op, onF, dpx, dpy, _LivP.rgb, _Color2.rgb, _Color3.rgb, _DecoA, _DecoB, base, cDummy, gDummy);
                 #elif defined(_TYRE)
                     base = lerp(base, _Color2.rgb, i.col.g); // the compound stripe (as the full pass)
                 #elif defined(_WHEEL)
@@ -785,6 +925,9 @@ Shader "F2/CarPaint"
                     float visor = saturate((hp.z - 0.12) * 25.0) * saturate((hp.y + 0.06) * 40.0) * saturate((0.16 - hp.y) * 40.0);
                     float stripe = (1.0 - visor) * step(abs(hp.x), 0.045) * step(0.0, hp.y);
                     base = lerp(lerp(base, _Color3.rgb, stripe), half3(0.3, 0.22, 0.12), visor);
+                #else
+                    base = lerp(base, CARBON_BASE, Skirt(i.op, fwm) * step(0.5, _Livery)); // the body paint: bare carbon skirt
+                    Sticker(i.on.w, i.op, onF, dpx, dpy, _LivP.rgb, _Color2.rgb, _Color3.rgb, _DecoA, _DecoB, base, cDummy, gDummy);
                 #endif
                 #if defined(_MERGED)
                 float mirP = MIs(MId(i.col.a), 3);
