@@ -76,6 +76,7 @@ public partial class GameManager
 {
     bool shotFreeze;          // shot mode: no physics steps (part of Paused)
     int shotCars = -1; float shotDmg;        // shot mode: number of rivals (overrides the menu's count), -1 = normal play
+    float shotLat = float.NaN;               // shot mode, lat=: the player's car this far from the centreline (m, + = left), not on the racing line
     bool shotHud;             // shot mode: draw the HUD
     bool ShotsHideHud => shotFreeze && !shotHud;
     static readonly string[] ShotCamNames = { "chase", "far", "cockpit", "halo", "tv" }; // camMode 0-4
@@ -115,6 +116,7 @@ public partial class GameManager
         shotFreeze = true;
         ShotsHudParams(q); // map=, lookback=, tilt=, side= (GameManagerLookBack.cs)
         ShotsCineParams(q); // fly=, at=, fov=, three=, overview=, yaw= (ShotCine.cs)
+        shotLat = DebugShots.GetF(q, "lat", float.NaN); // lat=<m>: the player's car off the racing line (kerb / road close-ups)
         shotDmg = Mathf.Clamp01(DebugShots.GetF(q, "dmg", 0f)); // dmg=: every rival's front-left wing damaged this much (CarLod: split pieces cull with LOD0)
         shotGhost = Mathf.Max(0f, DebugShots.GetF(q, "ghost", 0f)); // ghost=: the practice ghost this many m ahead (GameManagerPractice.cs)
         UltraLook.Force = DebugShots.GetF(q, "ultralook", 0f) > 0.5f; // ultralook=1: the Ultra look extras (mirrors, bloom, live reflections) on at any level
@@ -137,7 +139,7 @@ public partial class GameManager
         int a = (i + N - 1) % N, b = (i + 1) % N;
         double hw = track.width / 2 - 1.2;
         var p = track.pts[i];
-        double lat = System.Math.Max(-hw, System.Math.Min(hw, line.off[i]));
+        double lat = float.IsNaN(shotLat) ? System.Math.Max(-hw, System.Math.Min(hw, line.off[i])) : System.Math.Max(-track.width / 2 - 1.0, System.Math.Min(track.width / 2 + 1.0, shotLat));
         car.x = p.x + p.nx * lat; car.y = p.y + p.ny * lat;
         car.heading = System.Math.Atan2(line.y[b] - line.y[a], line.x[b] - line.x[a]);
         car.vx = kmh / 3.6; car.vy = 0; car.r = 0;
