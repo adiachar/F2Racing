@@ -1,7 +1,7 @@
-// SeasonUI.cs — the career pages and the qualifying results, drawn with IMGUI through MenuUI in the "E · Minimal" look
-// (UiKit.cs: white page, ink and greys, the masthead, Back as a text link, secondary actions as black slanted blocks and
+// SeasonUI.cs — the career pages and the qualifying results, drawn with IMGUI through MenuUI in the "F · Soft dark" look
+// (UiKit.cs: soft dark page, dark greys and off-white, the masthead, Back as a text link, secondary actions as raised grey slanted blocks and
 // the one accent-coloured slanted button with its arrow at the bottom):
-//  * Story cards (Story.cs): full-screen, one at a time: a chapter (the giant round number in heavy italic ink with a
+//  * Story cards (Story.cs): full-screen, one at a time: a chapter (the giant round number in heavy italic with a
 //    thin accent bar, big type, 1-3 lines), a message (Mia, Lena) or a quote (Raske) beside a portrait silhouette on a
 //    grey slanted plate, a memory of Teo (faded, his helmet), the weekend's goals (slanted boxes; after the race: black
 //    with a tick = met, MET / MISSED tags). Tap anywhere or "Continue"; "Skip" ends the run of cards.
@@ -141,7 +141,7 @@ public sealed class SeasonUI
         UiKit.PushAlpha(e0); UiKit.Kicker(new Rect(f.x0, f.top - U(4), w, U(14)), eyebrow, UiKit.Fit(UiKit.Caps(eyebrow), UiKit.Body, 10f, w, 7f)); UiKit.PopAlpha();
         UiKit.PushAlpha(e1);
         string tu = UiKit.Upper(title);
-        UiKit.Text(UiKit.Rise(new Rect(f.x0 - U(1), f.top + U(8), w, U(30)), e1, 10f), tu, UiKit.HeavyItalic, UiKit.Fit(tu, UiKit.HeavyItalic, 23f, w, 14f), UiKit.Ink);
+        UiKit.Text(UiKit.Rise(new Rect(f.x0 - U(1), f.top + U(8), w, U(30)), e1, 10f), tu, UiKit.HeavyItalic, UiKit.Fit(tu, UiKit.HeavyItalic, 23f, w, 14f), UiKit.Fg);
         UiKit.PopAlpha();
         if (sub != null) { UiKit.PushAlpha(e2); UiKit.Text(new Rect(f.x0, f.top + U(37), w, U(16)), sub, UiKit.Body, UiKit.Fit(sub, UiKit.Body, 11f, w, 8f), UiKit.InkSub); UiKit.PopAlpha(); }
     }
@@ -172,7 +172,7 @@ public sealed class SeasonUI
 
     static void Head(Rect r, string s, TextAnchor a = TextAnchor.MiddleLeft) => UiKit.Kicker(r, s, 8.5f, a);
     // the ink rule under a table's column heads
-    static void HeadRule(float x0, float x1, float y) => UiKit.Rect(new Rect(x0, Mathf.Round(y), x1 - x0, Mathf.Max(2f, Mathf.Round(U(1.6f)))), UiKit.Ink);
+    static void HeadRule(float x0, float x1, float y) => UiKit.Rect(new Rect(x0, Mathf.Round(y), x1 - x0, Mathf.Max(2f, Mathf.Round(U(1.6f)))), UiKit.RuleStrong);
     // a team's colour: a short slanted bar in a table row
     static void TeamMark(float x, float y, float rh, Color c) { float h = rh * 0.52f; UiKit.Slant(new Rect(x, y + (rh - h) * 0.5f, Mathf.Round(U(4f)) + UiKit.SlantW(h), h), c); }
 
@@ -182,10 +182,10 @@ public sealed class SeasonUI
     {
         r.width += UiKit.SlantW(r.height);
         float bt = Mathf.Max(2f, Mathf.Round(U(1.3f)));
-        if (state == Career.Done) { UiKit.Slant(r, UiKit.Ink); float k = r.height * 0.8f; UiKit.Icon(new Rect(r.center.x - k * 0.5f, r.center.y - k * 0.5f, k, k), UiKit.IconCheck, Color.white); }
-        else if (state == Career.OnCourse) UiKit.SlantFrame(r, UiKit.Ink, UiKit.ChipHi, bt);
+        if (state == Career.Done) { UiKit.Slant(r, UiKit.Chosen); float k = r.height * 0.8f; UiKit.Icon(new Rect(r.center.x - k * 0.5f, r.center.y - k * 0.5f, k, k), UiKit.IconCheck, UiKit.Fg); }
+        else if (state == Career.OnCourse) UiKit.SlantFrame(r, UiKit.Fg, UiKit.ChipHi, bt);
         else if (state == Career.Failed) { UiKit.Slant(r, UiKit.Chip); UiKit.Rect(new Rect(r.x + r.width * 0.28f, r.center.y - bt * 0.5f, r.width * 0.44f, bt), UiKit.InkMuted); }
-        else UiKit.SlantFrame(r, UiKit.Ink, UiKit.Paper, bt);
+        else UiKit.SlantFrame(r, UiKit.InkSub, UiKit.Paper, bt);
     }
 
     // ================================================================ story cards
@@ -225,7 +225,7 @@ public sealed class SeasonUI
                 const float fs = 120f;
                 float fw = UiKit.Width(c.figure, UiKit.HeavyItalic, fs);
                 UiKit.PushAlpha(e0);
-                UiKit.BigNumberBar(UiKit.Rise(new Rect(x - U(4), top - U(6), fw + U(10), U(130)), e0, 16f), c.figure, fs, UiKit.Ink, UiKit.Team);
+                UiKit.BigNumberBar(UiKit.Rise(new Rect(x - U(4), top - U(6), fw + U(10), U(130)), e0, 16f), c.figure, fs, UiKit.Fg, UiKit.Team);
                 UiKit.PopAlpha();
                 x += fw + U(44); w -= fw + U(44);
             }
@@ -243,11 +243,11 @@ public sealed class SeasonUI
             float total = U(22) + th + (c.body != null ? U(14) + bh : 0f);
             float y = Mathf.Max(top, (top + bottom) * 0.5f - total * 0.5f);
             UiKit.PushAlpha(e0);
-            UiKit.Kicker(new Rect(x, y, w, U(14)), c.kicker, c.kind == StoryCard.Chapter ? UiKit.Ink : UiKit.InkSub, UiKit.Fit(UiKit.Caps(c.kicker), UiKit.Heavy, 9.2f, w, 7f));
+            UiKit.Kicker(new Rect(x, y, w, U(14)), c.kicker, c.kind == StoryCard.Chapter ? UiKit.Fg : UiKit.InkSub, UiKit.Fit(UiKit.Caps(c.kicker), UiKit.Heavy, 9.2f, w, 7f));
             UiKit.PopAlpha();
             y += U(22);
             UiKit.PushAlpha(e1);
-            UiKit.Text(UiKit.Rise(new Rect(x, y, w, th + U(4)), e1, 12f), c.title, tf, titleSize, c.kind == StoryCard.Memory ? UiKit.InkSub : UiKit.Ink, TextAnchor.UpperLeft, true);
+            UiKit.Text(UiKit.Rise(new Rect(x, y, w, th + U(4)), e1, 12f), c.title, tf, titleSize, c.kind == StoryCard.Memory ? UiKit.InkSub : UiKit.Fg, TextAnchor.UpperLeft, true);
             UiKit.PopAlpha();
             y += th + U(14);
             if (c.body != null)
@@ -275,7 +275,7 @@ public sealed class SeasonUI
         bool skip = !last && BtnAt(f, ref lx, "Skip", "All the story cards");
         // progress: one slanted tick per card, the current one red
         int n = cards.Count; float dg = U(14), dx = (f.x0 + f.x1) * 0.5f - (n - 1) * dg * 0.5f;
-        for (int i = 0; i < n; i++) UiKit.Slant(new Rect(dx + i * dg - U(5), f.actY - U(3), U(10), U(6)), i == cardIdx ? UiKit.Team : i < cardIdx ? UiKit.Ink : UiKit.PaperTrack);
+        for (int i = 0; i < n; i++) UiKit.Slant(new Rect(dx + i * dg - U(5), f.actY - U(3), U(10), U(6)), i == cardIdx ? UiKit.Team : i < cardIdx ? UiKit.InkSub : UiKit.PaperTrack);
         if (skip) EndCards();
         else if (next) { if (last) EndCards(); else cardIdx++; }
     }
@@ -290,17 +290,17 @@ public sealed class SeasonUI
             const float fs = 110f;
             float fw = UiKit.Width(c.figure, UiKit.HeavyItalic, fs);
             UiKit.PushAlpha(e0);
-            UiKit.BigNumberBar(UiKit.Rise(new Rect(x - U(4), top - U(8), fw + U(10), U(120)), e0, 16f), c.figure, fs, UiKit.Ink, UiKit.Team);
+            UiKit.BigNumberBar(UiKit.Rise(new Rect(x - U(4), top - U(8), fw + U(10), U(120)), e0, 16f), c.figure, fs, UiKit.Fg, UiKit.Team);
             UiKit.PopAlpha();
             x += fw + U(46); w -= fw + U(46);
         }
         UiKit.PushAlpha(e0);
         UiKit.Kicker(new Rect(x, top, w, U(14)), c.kicker, UiKit.InkSub, UiKit.Fit(UiKit.Caps(c.kicker), UiKit.Heavy, 9.5f, w, 7f));
         string gt = UiKit.Upper(c.title);
-        UiKit.Text(UiKit.Rise(new Rect(x, top + U(18), w, U(34)), e0, 10f), gt, UiKit.HeavyItalic, UiKit.Fit(gt, UiKit.HeavyItalic, 26f, w, 15f), UiKit.Ink);
+        UiKit.Text(UiKit.Rise(new Rect(x, top + U(18), w, U(34)), e0, 10f), gt, UiKit.HeavyItalic, UiKit.Fit(gt, UiKit.HeavyItalic, 26f, w, 15f), UiKit.Fg);
         UiKit.PopAlpha();
         float y = top + U(66), rh = U(40);
-        UiKit.Rect(new Rect(x, y - U(7), w, Mathf.Max(2f, Mathf.Round(U(2f)))), UiKit.Ink);
+        UiKit.Rect(new Rect(x, y - U(7), w, Mathf.Max(2f, Mathf.Round(U(2f)))), UiKit.RuleStrong);
         if (c.goals != null)
             for (int i = 0; i < c.goals.Length; i++)
             {
@@ -310,11 +310,11 @@ public sealed class SeasonUI
                 var r = UiKit.Slide(new Rect(x, y + i * rh, w, rh), ei, 12f);
                 float bs = Mathf.Round(U(18));
                 Box(new Rect(r.x, r.center.y - bs * 0.5f, bs, bs), c.judged ? (g.done ? Career.Done : Career.Failed) : Career.Open);
-                UiKit.Text(new Rect(r.x + bs + U(18), r.y, r.width - bs - U(90), r.height), g.text, UiKit.Heavy, UiKit.Fit(g.text, UiKit.Heavy, 17f, r.width - bs - U(100), 11f), c.judged && !g.done ? UiKit.InkSub : UiKit.Ink);
+                UiKit.Text(new Rect(r.x + bs + U(18), r.y, r.width - bs - U(90), r.height), g.text, UiKit.Heavy, UiKit.Fit(g.text, UiKit.Heavy, 17f, r.width - bs - U(100), 11f), c.judged && !g.done ? UiKit.InkSub : UiKit.Fg);
                 if (c.judged)
                 {
                     string mt = g.done ? "MET" : "MISSED"; float mw = UiKit.StampWidth(mt, 9f) + U(6);
-                    UiKit.Stamp(new Rect(r.xMax - mw, r.center.y - U(9), mw, U(18)), mt, g.done ? UiKit.Ink : UiKit.Chip, g.done ? Color.white : UiKit.InkSub, 9f);
+                    UiKit.Stamp(new Rect(r.xMax - mw, r.center.y - U(9), mw, U(18)), mt, g.done ? UiKit.Chosen : UiKit.Chip, g.done ? UiKit.Fg : UiKit.InkSub, 9f);
                 }
                 UiKit.Hair(r.x, r.xMax, r.yMax - UiKit.HairPx, UiKit.PaperTrack);
                 UiKit.PopAlpha();
@@ -332,7 +332,7 @@ public sealed class SeasonUI
     static void Portrait(Rect r, int who)
     {
         UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);
-        Color ink = who == StoryCard.Teo ? UiKit.InkMuted : UiKit.Ink;
+        Color ink = who == StoryCard.Teo ? UiKit.InkMuted : UiKit.Fg;
         float s = who == StoryCard.Mia ? 0.78f : 1f, cx = r.center.x, baseY = r.yMax;
         float headR = r.width * 0.17f * s, headY = baseY - r.height * 0.52f * s;
         float sw = r.width * 0.74f * s, sh = r.height * 0.36f * s;
@@ -358,7 +358,7 @@ public sealed class SeasonUI
         if (who != StoryCard.Teo && who != StoryCard.Mia) UiKit.Rect(new Rect(cx - sw * 0.16f, baseY - sh, sw * 0.32f, Mathf.Max(2f, sh * 0.14f)), col);
         // cut the plate's bottom square; a bar in the speaker's colour, the name under it
         UiKit.Rect(new Rect(r.x - U(2), baseY, r.width + U(4), sh), UiKit.Paper);
-        Color sc = who == StoryCard.Teo ? UiKit.InkMuted : UiKit.Ink;
+        Color sc = who == StoryCard.Teo ? UiKit.InkMuted : UiKit.Fg;
         UiKit.Rect(new Rect(r.x, baseY, r.width, Mathf.Max(3f, Mathf.Round(U(3f)))), sc);
         string nm = who == StoryCard.Teo ? Story.TeoName : who == StoryCard.Mia ? Story.MiaName : who == StoryCard.Boss ? Story.BossName : who == StoryCard.Viktor ? "Viktor Raske" : "Nico Raske";
         UiKit.Kicker(new Rect(r.x, baseY + U(6), r.width, U(14)), nm, 8.5f, TextAnchor.MiddleCenter);
@@ -465,13 +465,13 @@ public sealed class SeasonUI
         float ec = UiKit.Enter(scr, 2, 0.04f, 0.45f);
         UiKit.PushAlpha(ec);
         var card = UiKit.Slide(new Rect(f.x1 - cw, f.top - U(10), cw, U(66)), ec, 16f);
-        UiKit.Slant(card, UiKit.Ink, UiKit.SkewPanel, true, false);
+        UiKit.Slant(card, UiKit.Chip, UiKit.SkewPanel, true, false);
         float csk = UiKit.SlantW(card.height, UiKit.SkewPanel);
         float pw = UiKit.Width(statPos, UiKit.HeavyItalic, 40f), tw = card.width - csk - pw - U(30), tx = card.xMax - U(12) - tw;
-        UiKit.Text(new Rect(card.x + csk + U(6), card.y, pw + U(6), card.height), statPos, UiKit.HeavyItalic, 40f, Color.white);
-        UiKit.Text(new Rect(tx, card.y + U(6), tw, U(18)), statPts, UiKit.HeavyItalic, 15f, Color.white, TextAnchor.MiddleRight);
+        UiKit.Text(new Rect(card.x + csk + U(6), card.y, pw + U(6), card.height), statPos, UiKit.HeavyItalic, 40f, UiKit.Fg);
+        UiKit.Text(new Rect(tx, card.y + U(6), tw, U(18)), statPts, UiKit.HeavyItalic, 15f, UiKit.Fg, TextAnchor.MiddleRight);
         float tms = UiKit.Fit(statTeam, UiKit.Medium, 10.5f, tw - U(16), 7.5f), tmw = UiKit.Width(statTeam, UiKit.Medium, tms);
-        UiKit.Text(new Rect(tx, card.y + U(25), tw, U(16)), statTeam, UiKit.Medium, tms, Color.white, TextAnchor.MiddleRight);
+        UiKit.Text(new Rect(tx, card.y + U(25), tw, U(16)), statTeam, UiKit.Medium, tms, UiKit.Fg, TextAnchor.MiddleRight);
         float sq = Mathf.Round(U(8f));
         UiKit.Slant(new Rect(card.xMax - U(12) - tmw - U(6) - sq - U(2), card.y + U(33) - sq * 0.5f, sq + U(2), sq), Season.TeamColour(d.team));
         UiKit.Text(new Rect(card.x + csk, card.y + U(44), card.width - csk - U(12), U(14)), statGap, UiKit.Body, UiKit.Fit(statGap, UiKit.Body, 9.5f, card.width - csk - U(16), 7f), UiKit.InkSoft, TextAnchor.MiddleRight);
@@ -488,11 +488,11 @@ public sealed class SeasonUI
             float x = f.x0 + r * (cellW + cg);
             bool done = r < d.results.Count, next = !over && r == d.round;
             var cr = new Rect(x, sy, cellW, sh);
-            if (next) UiKit.Slant(cr, UiKit.Ink);
+            if (next) UiKit.Slant(cr, UiKit.Chosen);
             else if (done) UiKit.Slant(cr, UiKit.Chip);
             else UiKit.SlantFrame(cr, UiKit.PaperTrack, UiKit.Paper, Mathf.Max(1f, Mathf.Round(U(1f))));
             float csl = UiKit.SlantW(sh), cx0 = x + csl * 0.5f + U(4), cww = cellW - csl - U(6);
-            Color tc = next ? Color.white : done ? UiKit.Ink : UiKit.InkMuted;
+            Color tc = next || done ? UiKit.Fg : UiKit.InkMuted;
             UiKit.Text(new Rect(cx0 + csl * 0.3f, sy + U(3), cww, U(13)), calCode[r], UiKit.HeavyItalic, UiKit.Fit(calCode[r], UiKit.HeavyItalic, 9f, cww, 6.5f), tc);
             if (done) UiKit.Text(new Rect(cx0, sy + U(16), cww, U(13)), calMine[r], UiKit.Heavy, 8.5f, UiKit.InkSub);
             else if (next) UiKit.Text(new Rect(cx0, sy + U(16), cww, U(13)), "NEXT", UiKit.Heavy, 8f, UiKit.RedOnInk);
@@ -577,7 +577,7 @@ public sealed class SeasonUI
             {
                 Box(new Rect(a.x, y + rh * 0.5f - bs * 0.5f, bs, bs), i < rgState.Length ? rgState[i] : Career.Open);
                 string t = d.goals[i].text;
-                UiKit.Text(new Rect(a.x + bs + U(8), y, a.width - bs - U(8), rh), t, UiKit.Medium, UiKit.Fit(t, UiKit.Medium, fs, a.width - bs - U(10), 7f), UiKit.Ink);
+                UiKit.Text(new Rect(a.x + bs + U(8), y, a.width - bs - U(8), rh), t, UiKit.Medium, UiKit.Fit(t, UiKit.Medium, fs, a.width - bs - U(10), 7f), UiKit.Fg);
             }
             y += U(6);
         }
@@ -586,7 +586,7 @@ public sealed class SeasonUI
         {
             Box(new Rect(a.x, y + rh * 0.5f - bs * 0.5f, bs, bs), sgState[i]);
             string t = sgText[i];
-            UiKit.Text(new Rect(a.x + bs + U(8), y, a.width - bs - U(8), rh), t, UiKit.Medium, UiKit.Fit(t, UiKit.Medium, fs, a.width - bs - U(10), 7f), sgState[i] == Career.Failed ? UiKit.InkMuted : UiKit.Ink);
+            UiKit.Text(new Rect(a.x + bs + U(8), y, a.width - bs - U(8), rh), t, UiKit.Medium, UiKit.Fit(t, UiKit.Medium, fs, a.width - bs - U(10), 7f), sgState[i] == Career.Failed ? UiKit.InkMuted : UiKit.Fg);
         }
     }
 
@@ -603,11 +603,11 @@ public sealed class SeasonUI
             int i = colDrivers[k], id = st[i]; bool me = id == 0;
             if (k > 0 && colDrivers[k] != colDrivers[k - 1] + 1) UiKit.Hair(a.x + U(8), a.xMax - U(8), y + U(1), UiKit.PaperTrack);
             UiKit.PaperRow(new Rect(a.x, y, a.width, rh), me);
-            UiKit.Text(new Rect(a.x + U(9), y, U(22), rh), colDrvPos[k], UiKit.HeavyItalic, fs, i < 3 ? UiKit.Ink : UiKit.InkSub);
+            UiKit.Text(new Rect(a.x + U(9), y, U(22), rh), colDrvPos[k], UiKit.HeavyItalic, fs, i < 3 ? UiKit.Fg : UiKit.InkSub);
             TeamMark(a.x + U(28), y, rh, Season.Colour(id));
             string nm = Season.Name(id);
-            UiKit.Text(new Rect(a.x + U(40), y, a.width - U(80), rh), nm, me || id == Season.RivalId ? UiKit.Heavy : UiKit.Medium, fs, UiKit.Ink);
-            UiKit.Text(new Rect(a.x, y, a.width - U(4), rh), drvPts[i], UiKit.HeavyItalic, fs, UiKit.Ink, TextAnchor.MiddleRight);
+            UiKit.Text(new Rect(a.x + U(40), y, a.width - U(80), rh), nm, me || id == Season.RivalId ? UiKit.Heavy : UiKit.Medium, fs, UiKit.Fg);
+            UiKit.Text(new Rect(a.x, y, a.width - U(4), rh), drvPts[i], UiKit.HeavyItalic, fs, UiKit.Fg, TextAnchor.MiddleRight);
             y += rh;
         }
     }
@@ -622,13 +622,13 @@ public sealed class SeasonUI
         {
             int i = colTeams[k], t = ts[i]; bool me = t == d.team, rv = t == d.rivalTeam;
             UiKit.PaperRow(new Rect(a.x, y, a.width, rh), me);
-            UiKit.Text(new Rect(a.x + U(9), y, U(22), rh), colTeamPos[k], UiKit.HeavyItalic, fs, i < 3 ? UiKit.Ink : UiKit.InkSub);
+            UiKit.Text(new Rect(a.x + U(9), y, U(22), rh), colTeamPos[k], UiKit.HeavyItalic, fs, i < 3 ? UiKit.Fg : UiKit.InkSub);
             TeamMark(a.x + U(28), y, rh, Season.TeamColour(t));
             string nm = Season.Teams[t];
             float nfs = UiKit.Fit(nm, UiKit.Medium, fs, a.width - U(110), 7f);
-            UiKit.Text(new Rect(a.x + U(40), y, a.width - U(80), rh), nm, me ? UiKit.Heavy : UiKit.Medium, nfs, UiKit.Ink);
-            if (rv) { float tw = UiKit.Width(nm, me ? UiKit.Heavy : UiKit.Medium, nfs), rw2 = UiKit.StampWidth("RIVAL", 6.5f); UiKit.Stamp(new Rect(a.x + U(46) + tw, y + rh * 0.5f - U(6), rw2, U(12)), "RIVAL", UiKit.Ink, Color.white, 6.5f); }
-            UiKit.Text(new Rect(a.x, y, a.width - U(4), rh), teamPts[i], UiKit.HeavyItalic, fs, UiKit.Ink, TextAnchor.MiddleRight);
+            UiKit.Text(new Rect(a.x + U(40), y, a.width - U(80), rh), nm, me ? UiKit.Heavy : UiKit.Medium, nfs, UiKit.Fg);
+            if (rv) { float tw = UiKit.Width(nm, me ? UiKit.Heavy : UiKit.Medium, nfs), rw2 = UiKit.StampWidth("RIVAL", 6.5f); UiKit.Stamp(new Rect(a.x + U(46) + tw, y + rh * 0.5f - U(6), rw2, U(12)), "RIVAL", UiKit.Chosen, UiKit.Fg, 6.5f); }
+            UiKit.Text(new Rect(a.x, y, a.width - U(4), rh), teamPts[i], UiKit.HeavyItalic, fs, UiKit.Fg, TextAnchor.MiddleRight);
             y += rh;
         }
     }
@@ -684,12 +684,12 @@ public sealed class SeasonUI
             int id = st[i]; bool me = id == 0;
             float x = a.x + (i / per) * (cw + gap), y = a.y + U(16) + (i % per) * rh;
             UiKit.PaperRow(new Rect(x, y, cw, rh), me);
-            UiKit.Text(new Rect(x + U(10), y, cw * 0.06f, rh), O(i + 1), UiKit.HeavyItalic, fs, i < 3 ? UiKit.Ink : UiKit.InkSub);
+            UiKit.Text(new Rect(x + U(10), y, cw * 0.06f, rh), O(i + 1), UiKit.HeavyItalic, fs, i < 3 ? UiKit.Fg : UiKit.InkSub);
             if (drvMove[i] != null) UiKit.Text(new Rect(x + cw * 0.075f, y, cw * 0.07f, rh), drvMove[i], UiKit.Heavy, fs * 0.8f, moveCol[i]);
             TeamMark(x + cw * 0.135f, y, rh, Season.Colour(id));
-            UiKit.Text(new Rect(x + cw * 0.17f, y, cw * 0.35f, rh), Season.Name(id), me ? UiKit.Heavy : UiKit.Medium, fs, UiKit.Ink);
+            UiKit.Text(new Rect(x + cw * 0.17f, y, cw * 0.35f, rh), Season.Name(id), me ? UiKit.Heavy : UiKit.Medium, fs, UiKit.Fg);
             UiKit.Text(new Rect(x + cw * 0.52f, y, cw * 0.28f, rh), drvTeam[i], UiKit.Body, fs * 0.92f, UiKit.InkSub);
-            UiKit.Text(new Rect(x + cw * 0.80f, y, cw * 0.18f, rh), drvPts[i], UiKit.HeavyItalic, fs, UiKit.Ink, TextAnchor.MiddleRight);
+            UiKit.Text(new Rect(x + cw * 0.80f, y, cw * 0.18f, rh), drvPts[i], UiKit.HeavyItalic, fs, UiKit.Fg, TextAnchor.MiddleRight);
         }
     }
 
@@ -706,11 +706,11 @@ public sealed class SeasonUI
         {
             int t = ts[i]; float y = a.y + U(16) + i * rh; bool me = t == myTeam;
             UiKit.PaperRow(new Rect(a.x, y, w, rh), me);
-            UiKit.Text(new Rect(a.x + U(10), y, w * 0.05f, rh), O(i + 1), UiKit.HeavyItalic, fs, i < 3 ? UiKit.Ink : UiKit.InkSub);
+            UiKit.Text(new Rect(a.x + U(10), y, w * 0.05f, rh), O(i + 1), UiKit.HeavyItalic, fs, i < 3 ? UiKit.Fg : UiKit.InkSub);
             TeamMark(a.x + w * 0.058f, y, rh, Season.TeamColour(t));
-            UiKit.Text(new Rect(a.x + w * 0.08f, y, w * 0.28f, rh), Season.Teams[t], me ? UiKit.Heavy : UiKit.Medium, fs, UiKit.Ink);
+            UiKit.Text(new Rect(a.x + w * 0.08f, y, w * 0.28f, rh), Season.Teams[t], me ? UiKit.Heavy : UiKit.Medium, fs, UiKit.Fg);
             UiKit.Text(new Rect(a.x + w * 0.36f, y, w * 0.5f, rh), teamDrivers[i], UiKit.Body, fs * 0.9f, UiKit.InkSub);
-            UiKit.Text(new Rect(a.x + w * 0.86f, y, w * 0.13f, rh), teamPts[i], UiKit.HeavyItalic, fs, UiKit.Ink, TextAnchor.MiddleRight);
+            UiKit.Text(new Rect(a.x + w * 0.86f, y, w * 0.13f, rh), teamPts[i], UiKit.HeavyItalic, fs, UiKit.Fg, TextAnchor.MiddleRight);
         }
     }
 
@@ -731,13 +731,13 @@ public sealed class SeasonUI
             float x = a.x + (r / per) * (cw + gap), y = a.y + U(16) + (r % per) * rh;
             bool next = r == d.round, done = r < d.results.Count;
             UiKit.PaperRow(new Rect(x, y, cw, rh), next);
-            UiKit.Text(new Rect(x + U(10), y, cw * 0.08f, rh), O(r + 1), UiKit.HeavyItalic, fs, done ? UiKit.InkSub : UiKit.Ink);
+            UiKit.Text(new Rect(x + U(10), y, cw * 0.08f, rh), O(r + 1), UiKit.HeavyItalic, fs, done ? UiKit.InkSub : UiKit.Fg);
             float gw = UiKit.Width(calGp[r], next ? UiKit.Heavy : UiKit.Medium, fs);
-            UiKit.Text(new Rect(x + cw * 0.12f, y, cw * 0.5f, rh), calGp[r], next ? UiKit.Heavy : UiKit.Medium, fs, done ? UiKit.InkSub : UiKit.Ink);
+            UiKit.Text(new Rect(x + cw * 0.12f, y, cw * 0.5f, rh), calGp[r], next ? UiKit.Heavy : UiKit.Medium, fs, done ? UiKit.InkSub : UiKit.Fg);
             UiKit.Text(new Rect(x + cw * 0.12f + gw + U(8), y, cw * 0.3f, rh), calCircuit[r], UiKit.Body, fs * 0.85f, UiKit.InkSub);
             var rr = new Rect(x + cw * 0.55f, y, cw * 0.43f, rh);
             if (done) UiKit.Text(rr, calRes[r], UiKit.Body, fs * 0.92f, UiKit.InkSub, TextAnchor.MiddleRight);
-            else if (next) { float w = UiKit.StampWidth("NEXT", 8f); UiKit.Stamp(new Rect(rr.xMax - w, y + rh * 0.5f - U(8f), w, U(16)), "NEXT", UiKit.Ink, Color.white, 8f); }
+            else if (next) { float w = UiKit.StampWidth("NEXT", 8f); UiKit.Stamp(new Rect(rr.xMax - w, y + rh * 0.5f - U(8f), w, U(16)), "NEXT", UiKit.Chosen, UiKit.Fg, 8f); }
         }
     }
 
@@ -788,7 +788,7 @@ public sealed class SeasonUI
             if (UiKit.Press(cr, true, out float p)) pickTeam = t;
             bool on = t == pickTeam;
             float s = UiKit.Smooth(0x7E00 + t, on ? 1f : 0f, 12f);
-            UiKit.Slant(cr, Color.Lerp(Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), UiKit.Ink, s));
+            UiKit.Slant(cr, Color.Lerp(Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), UiKit.ChosenPanel, s));
             if (s > 0.01f)
             {
                 // chosen: black, a thin accent bar along its top edge
@@ -798,7 +798,7 @@ public sealed class SeasonUI
             float csl = UiKit.SlantW(cr.height), px = cr.x + csl * 0.5f + U(14), w = cr.width - csl - U(26);
             // the team's colour: a thin slanted mark at the left end
             UiKit.Slant(new Rect(cr.x + csl * 0.5f + U(4), cr.y + cr.height * 0.3f, U(3) + UiKit.SlantW(cr.height * 0.4f), cr.height * 0.4f), Season.TeamColour(t));
-            Color tc = Color.Lerp(UiKit.Ink, Color.white, s), sc = Color.Lerp(UiKit.InkSub, UiKit.InkSoft, s);
+            Color tc = UiKit.Fg, sc = UiKit.InkSub;
             string tn = UiKit.Upper(Season.Teams[t]);
             // the name, then the drivers: two lines on a tall cell, one on a short one
             float ny = cr.height >= U(62) ? cr.y + U(8) : cr.center.y - U(17);
@@ -905,15 +905,15 @@ public sealed class SeasonUI
         // data: your best, pole (right-aligned on the header line)
         UiKit.PushAlpha(e2);
         float dx = f.x1, dy = UiKit.Rise(new Rect(0, f.top + U(4), 0, 0), e2, 8f).y;
-        float w2 = UiKit.DatumWidth(qPoleCap, qPole, 16f); UiKit.Datum(new Rect(dx - w2, dy, w2, U(36)), qPoleCap, qPole, UiKit.Ink, 16f, TextAnchor.MiddleRight); dx -= w2 + U(26);
-        float w1 = UiKit.DatumWidth("Your best", qBest, 16f); UiKit.Datum(new Rect(dx - w1, dy, w1, U(36)), "Your best", qBest, UiKit.Ink, 16f, TextAnchor.MiddleRight); dx -= w1 + U(26);
+        float w2 = UiKit.DatumWidth(qPoleCap, qPole, 16f); UiKit.Datum(new Rect(dx - w2, dy, w2, U(36)), qPoleCap, qPole, UiKit.Fg, 16f, TextAnchor.MiddleRight); dx -= w2 + U(26);
+        float w1 = UiKit.DatumWidth("Your best", qBest, 16f); UiKit.Datum(new Rect(dx - w1, dy, w1, U(36)), "Your best", qBest, UiKit.Fg, 16f, TextAnchor.MiddleRight); dx -= w1 + U(26);
         UiKit.PopAlpha();
 
         // the position: the giant red italic figure, "of 20 · the race grid is set from this order"
         UiKit.PushAlpha(e1);
         const float ps = 78f;
-        float bx = UiKit.BigNumberBar(UiKit.Rise(new Rect(f.x0 - U(3), f.top - U(6), U(220), U(72)), e1, 14f), qPos, ps, UiKit.Ink, UiKit.Team) + U(14), bw = Mathf.Max(U(60), dx - bx);
-        UiKit.Text(new Rect(bx, f.top + U(16), bw, U(20)), qOf, UiKit.HeavyItalic, UiKit.Fit(qOf, UiKit.HeavyItalic, 14f, bw, 9f), UiKit.Ink);
+        float bx = UiKit.BigNumberBar(UiKit.Rise(new Rect(f.x0 - U(3), f.top - U(6), U(220), U(72)), e1, 14f), qPos, ps, UiKit.Fg, UiKit.Team) + U(14), bw = Mathf.Max(U(60), dx - bx);
+        UiKit.Text(new Rect(bx, f.top + U(16), bw, U(20)), qOf, UiKit.HeavyItalic, UiKit.Fit(qOf, UiKit.HeavyItalic, 14f, bw, 9f), UiKit.Fg);
         UiKit.PopAlpha();
 
         // classification
@@ -940,12 +940,12 @@ public sealed class SeasonUI
             var e = qList[i];
             float x = tx + (i / per) * (cw + gap), y = ty + U(16) + (i % per) * rh;
             UiKit.PaperRow(new Rect(x, y, cw, rh), e.Player);
-            UiKit.Text(new Rect(x + U(10), y, cw * 0.08f, rh), O(i + 1), UiKit.HeavyItalic, fs, i < 3 ? UiKit.Ink : UiKit.InkSub);
+            UiKit.Text(new Rect(x + U(10), y, cw * 0.08f, rh), O(i + 1), UiKit.HeavyItalic, fs, i < 3 ? UiKit.Fg : UiKit.InkSub);
             TeamMark(x + cw * 0.11f, y, rh, e.colour);
-            UiKit.Text(new Rect(x + cw * 0.15f, y, cw * 0.40f, rh), e.name, e.Player ? UiKit.Heavy : UiKit.Medium, fs, UiKit.Ink);
+            UiKit.Text(new Rect(x + cw * 0.15f, y, cw * 0.40f, rh), e.name, e.Player ? UiKit.Heavy : UiKit.Medium, fs, UiKit.Fg);
             bool pole = i == 0 && !double.IsNaN(e.best);
-            UiKit.Text(new Rect(x + cw * 0.55f, y, cw * 0.22f, rh), qTime[i], pole ? UiKit.Heavy : UiKit.Body, fs, pole ? UiKit.Ink : UiKit.InkSub);
-            UiKit.Text(new Rect(x + cw * 0.76f, y, cw * 0.22f, rh), qGap[i], pole ? UiKit.Medium : UiKit.Body, fs, pole ? UiKit.Ink : UiKit.InkSub, TextAnchor.MiddleRight);
+            UiKit.Text(new Rect(x + cw * 0.55f, y, cw * 0.22f, rh), qTime[i], pole ? UiKit.Heavy : UiKit.Body, fs, pole ? UiKit.Fg : UiKit.InkSub);
+            UiKit.Text(new Rect(x + cw * 0.76f, y, cw * 0.22f, rh), qGap[i], pole ? UiKit.Medium : UiKit.Body, fs, pole ? UiKit.Fg : UiKit.InkSub, TextAnchor.MiddleRight);
         }
         UiKit.PopAlpha();
 
