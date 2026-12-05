@@ -135,6 +135,127 @@ if (args.Length > 0 && args[0] == "tcoff")
     System.Environment.Exit(fails == 0 ? 0 : 1); // (top-level statements return void here)
 }
 
+// ---- steering that matches grip: dotnet run -- steergrip ----
+// Settings > Steering at speed > Match grip (Assets/Scripts/Game/PlayerSteer.cs, input side only). The game's car (36 %
+// downforce, TC High, the game's steering rack speed, speedSens 0), a steady corner at a set speed with the driver's
+// input held for 3 s (throttle holds the speed): the lateral g over the last second and the front tyres' slip against
+// their peak-grip angle. For each speed: the best g any input gets; with "Off" (full lock at every speed) the thumb
+// travel at which 98 % of it is reached and what a full thumb gives; with Match grip what a full thumb gives.
+// Then a catch: a power slide (TC Off, 100 km/h) countersteered by a driver who reacts after 0.25 s with a thumb
+// proportional to the slide. Pure check, changes nothing.
+if (args.Length > 0 && args[0] == "steergrip")
+{
+    CarConfig GameCar(int cls, TcMode tc)
+    {
+        var c = CarConfig.ForClass(cls); c.tc = tc; c.abs = true;
+        c.clA *= 0.36; c.clAX *= 0.36;                                          // GameManagerSettings.ScaleAero (36 %)
+        if (c.clutchBite > 0) { c.clutchBite = 6500; c.clutchEngage = 20; } c.ersStartRamp = 0.4; // GameManagerSettings.Launch
+        c.steerSpeed = 30; c.steerReturn = 18; c.speedSens = 0;                  // GameManagerSettings.SteerRate / steerRet; Match grip runs full lock
+        return c;
+    }
+    int GearFor(CarConfig c, double kmh) { for (int gi = 0; gi < c.gearTopSpeeds.Length; gi++) if (c.gearTopSpeeds[gi] > kmh * 1.08) return gi + 1; return c.gearTopSpeeds.Length; }
+    double SlipK(FormulaCar car)
+    {
+        var c = car.cfg; double lr = Math.Clamp(car.fzF / (c.mass * 9.81 * c.frontWeight), 0.3, 6);
+        return Math.Abs(car.alphaF) / (PlayerSteer.PeakBa(c) / (c.tireB * Math.Pow(lr, -c.slipGrowth)));
+    }
+    (double g, double fk, bool ok) Hold(int cls, double kmh, double s, bool grip)
+    {
+        var cfg = GameCar(cls, TcMode.High);
+        var car = new FormulaCar(cfg) { vx = kmh / 3.6, gear = GearFor(cfg, kmh) };
+        double v0 = kmh / 3.6, sum = 0, fk = 0; int n = 0; bool ok = true;
+        for (int i = 0; i < 240 * 3; i++)
+        {
+            double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+            double sIn = s * Math.Min(1, i / 48.0);                                 // the thumb moves over 0.2 s
+            double thr = Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1), brk = Math.Clamp((v - v0 - 1) * 0.3, 0, 1);
+            car.Step(new CarInput(grip ? PlayerSteer.Grip(car, sIn) : sIn, thr, brk), H);
+            if (Math.Abs(Math.Atan2(car.vy, car.vx)) > 0.25) { ok = false; break; }
+            if (i >= 240 * 2) { sum += Math.Abs(car.ay) / 9.81; fk += SlipK(car); n++; }
+        }
+        double vEnd = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+        if (vEnd < 0.92 * v0) ok = false;                                       // (300 km/h: the car cannot hold that speed in a corner)
+        return n > 0 ? (sum / n, fk / n, ok) : (0, 0, false);
+    }
+    int sgFails = 0;
+    foreach (int cls in new[] { 0, 1, 2 })
+    {
+        Console.WriteLine($"{CarConfig.ClassNames[cls]} (36 % downforce, TC High): steady corner, input held");
+        foreach (double kmh in new[] { 60.0, 100, 150, 200, 250, 300 })
+        {
+            double best = 0; var offG = new double[51]; var gripG = new double[51];
+            for (int k = 1; k <= 50; k++)
+            {
+                var o = Hold(cls, kmh, k / 50.0, false); offG[k] = o.ok ? o.g : 0;
+                var q = Hold(cls, kmh, k / 50.0, true); gripG[k] = q.ok ? q.g : 0;
+                best = Math.Max(best, Math.Max(offG[k], gripG[k]));
+            }
+            int off98 = 0, grip98 = 0;
+            for (int k = 50; k >= 1; k--) { if (offG[k] >= 0.98 * best) off98 = k; if (gripG[k] >= 0.98 * best) grip98 = k; }
+            var oF = Hold(cls, kmh, 1, false); var gF = Hold(cls, kmh, 1, true);
+            string Res((double g, double fk, bool ok) r) => r.ok ? $"{r.g,4:F2} g (fronts at {r.fk,4:F2}x peak slip)" : "  --  (spun or lost speed)";
+            Console.WriteLine($"  {kmh,3:F0} km/h: best {best:F2} g | Off: 98 % at {(off98 > 0 ? $"{off98 * 2,3}" : " --")} % thumb, full thumb {Res(oF)} | Match grip: 98 % at {(grip98 > 0 ? $"{grip98 * 2,3}" : " --")} % thumb, full thumb {Res(gF)}");
+            // guard: where the car can hold the speed, a full thumb with Match grip gets (nearly) the best grip, fronts at their peak
+            if (kmh >= 100 && kmh <= 200 && !(gF.ok && gF.g >= 0.97 * best && gF.fk > 0.9 && gF.fk < 1.15))
+            { sgFails++; Console.WriteLine($"  FAIL: {CarConfig.ClassNames[cls]} {kmh:F0} km/h: Match grip at full thumb is not at the front's peak grip"); }
+        }
+    }
+    // turn-in: straight at a speed, the thumb to a level in 0.1 s and held: time to 90 % of the settled g, yaw-rate overshoot
+    Console.WriteLine("Turn-in (Apex Premier): thumb to the level in 0.1 s, held 3 s: time to 90 % of the settled g, yaw-rate overshoot");
+    foreach (double kmh in new[] { 100.0, 200 })
+    foreach (var (sv, grip) in new[] { (0.15, false), (1.0, false), (0.6, true), (1.0, true) })
+    {
+        var cfg = GameCar(0, TcMode.High); var car = new FormulaCar(cfg) { vx = kmh / 3.6, gear = GearFor(cfg, kmh) };
+        double v0 = kmh / 3.6; var ayL = new double[240 * 3]; var rL = new double[240 * 3];
+        for (int i = 0; i < 240 * 3; i++)
+        {
+            double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+            double sIn = sv * Math.Min(1, i / 24.0), thr = Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1), brk = Math.Clamp((v - v0 - 1) * 0.3, 0, 1);
+            car.Step(new CarInput(grip ? PlayerSteer.Grip(car, sIn) : sIn, thr, brk), H);
+            ayL[i] = Math.Abs(car.ay) / 9.81; rL[i] = Math.Abs(car.r);
+        }
+        double gSet = 0, rSet = 0, rMax = 0; for (int i = 480; i < 720; i++) { gSet += ayL[i] / 240; rSet += rL[i] / 240; }
+        int t90 = -1; for (int i = 0; i < 720; i++) { if (t90 < 0 && ayL[i] >= 0.9 * gSet) t90 = i; rMax = Math.Max(rMax, rL[i]); }
+        Console.WriteLine($"  {kmh,3:F0} km/h {(grip ? "Match grip" : "Off       ")} thumb {sv * 100,3:F0} %: settled {gSet:F2} g, 90 % after {t90 * H:F2} s, yaw overshoot {(rSet > 0 ? (rMax / rSet - 1) * 100 : 0),4:F0} %");
+    }
+    // the catch: a 100 km/h left-hander at 1.5 g, TC Off, the pedal to 80 % (the rear lets go); the driver reacts after
+    // 0.3 s with a quick thumb (full countersteer at 5 deg of slide, as a startled thumb on glass does) and the pedal back
+    // to 40 %. Max slide, and how far the car then swings back the other way (an over-correction, the tank slapper).
+    Console.WriteLine("Catch: TC Off power slide at 100 km/h, countersteer after 0.3 s (full thumb at 5 deg of slide), pedal 80 % -> 40 %");
+    foreach (int cls in new[] { 0, 1, 2 })
+    foreach (bool grip in new[] { false, true })
+    {
+        var cfg = GameCar(cls, TcMode.Off); var car = new FormulaCar(cfg) { vx = 100 / 3.6, gear = GearFor(cfg, 100) };
+        double v0 = 100 / 3.6, R = v0 * v0 / (1.5 * 9.81), steer = -0.1;
+        for (int i = 0; i < 240 * 6; i++)
+        {
+            double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+            steer = Math.Clamp(steer - 1.5 * (v / R - car.r) * H, -1, 1);           // a left-hander (input < 0 = left)
+            double thr = Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1);
+            car.Step(new CarInput(grip ? PlayerSteer.Grip(car, steer) : steer, thr, 0), H);
+        }
+        double b0 = Math.Atan2(car.vy, car.vx), maxB = 0, maxBack = 0, tBack = double.NaN, hold = steer;
+        bool spun = false;
+        for (int i = 0; i < 240 * 4; i++)
+        {
+            double t = i * H, beta = Math.Atan2(car.vy, car.vx) - b0;                   // extra slide (rad): the tail out to the right = beta < 0
+            double sIn = hold, thr = 0.8;
+            if (t >= 0.3) { sIn = Math.Clamp(-beta / (5 * Math.PI / 180), -1, 1); thr = 0.4; } // towards the slide
+            car.Step(new CarInput(grip ? PlayerSteer.Grip(car, sIn) : sIn, thr, 0), H);
+            double bd = -beta * 180 / Math.PI;
+            if (bd > maxB) maxB = bd;
+            if (-bd > maxBack) maxBack = -bd;
+            if (Math.Abs(bd) > 90) { spun = true; break; }
+            if (t > 0.5 && double.IsNaN(tBack) && Math.Abs(bd) < 3) tBack = t;
+            if (Math.Abs(bd) > 3) tBack = double.NaN;
+        }
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {(grip ? "Match grip" : "Off       ")}: max slide {maxB,5:F1} deg, swing back {maxBack,5:F1} deg, {(spun ? "SPUN" : double.IsNaN(tBack) ? "not settled in 4 s" : $"settled (< 3 deg) from {tBack:F2} s")}");
+        if (grip && (spun || double.IsNaN(tBack))) { sgFails++; Console.WriteLine($"  FAIL: {CarConfig.ClassNames[cls]}: Match grip did not catch the slide"); }
+    }
+    Console.WriteLine(sgFails == 0 ? "steergrip: PASS (Match grip: full thumb = peak grip at 100-200 km/h, slides caught)" : $"steergrip: {sgFails} FAIL");
+    System.Environment.Exit(sgFails == 0 ? 0 : 1);
+}
+
 // ---- throttle-steer check: dotnet run -- drift ----
 // A steady 100 km/h corner (1.6 g), TC off, then the throttle stepped to a level and the steering frozen: the body slip
 // after 0.5 / 1.0 / 1.5 s and the time to pass 12 deg. A car you can steer with the throttle shows slip that grows with

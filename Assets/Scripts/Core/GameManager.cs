@@ -56,7 +56,7 @@ public partial class GameManager : MonoBehaviour
         LoadSettings(); // everything the settings screen added (GameManagerSettings.cs)
         Weather.Load(); // before the world is built: the sky and fog are made for it
         tyreSet = Mathf.Clamp(PlayerPrefs.GetInt("tyreSet", compIdx), 0, Weather.Sets - 1); carSet = tyreSet;
-        smoothIdx = Mathf.Clamp(PlayerPrefs.GetInt("tiltSmooth", 1), 0, SmoothCut.Length - 1); speedSteerIdx = Mathf.Clamp(PlayerPrefs.GetInt("speedSteer", 0), 0, SpeedSteer.Length - 1);
+        smoothIdx = Mathf.Clamp(PlayerPrefs.GetInt("tiltSmooth", 1), 0, SmoothCut.Length - 1); speedSteerIdx = Mathf.Clamp(PlayerPrefs.GetInt("speedSteer", GripSteerIdx), 0, SpeedSteer.Length - 1);
         ApplyScreenLock();
         Haptics.enabled = PlayerPrefs.GetInt("haptics", 1) == 1;
         liveryIdx = Livery.PlayerIndex;
@@ -551,8 +551,11 @@ public partial class GameManager : MonoBehaviour
     const float GateBand = 0.4f, GateBandAccel = 1.2f, GateMinHz = 1f, GateMaxHz = 80f; // Real-time jitter gate (degrees, Hz)
     const float SensorLead = 0.0025f;    // s: average age of the newest gyro sample (half of the 5 ms interval)
     const double TiltOmega = 400;        // SteerFilter spring for Smooth tilt (rad/s; touch keeps SteerFilter.Omega)
-    static readonly string[] SpeedSteerNames = { "Full lock always", "Quick", "Normal", "Calm" };
-    static readonly double[] SpeedSteer = { 0.0, 0.25, 0.5, 1.25 }; int speedSteerIdx;
+    static readonly string[] SpeedSteerNames = { "Full lock always", "Quick", "Normal", "Calm", "Match grip" };
+    // Steering at speed: the physics' lock-by-speed curve (speedSens); Match grip runs the full lock and scales the input to
+    // the front tyres' peak grip instead, every physics step (PlayerSteer.cs; the default from Dec 5, SettingsVer 6)
+    static readonly double[] SpeedSteer = { 0.0, 0.25, 0.5, 1.25, 0.0 }; int speedSteerIdx = GripSteerIdx;
+    const int GripSteerIdx = 4;
 
     static float Lp(float hz, float dt) => 1f - Mathf.Exp(-2f * Mathf.PI * hz * dt); // exact one-pole step: frame-rate independent
 
@@ -784,6 +787,7 @@ public partial class GameManager : MonoBehaviour
         {
             px = car.x; py = car.y; ph = car.heading; pd = car.delta; psi = car.steerIn;
             input.steer = steerF.Step(H);
+            if (speedSteerIdx == GripSteerIdx) input.steer = PlayerSteer.Grip(car, input.steer); // Match grip: full input = the fronts' peak grip (PlayerSteer.cs)
             if (PreRaceCarPosed) PreRaceRevs(); // the pre-race cinematic poses the car in its pit box / the pit lane: no physics step (PreRace.cs)
             else if (pRun != null) { PlayerPitStep(); LineCheck(simTime + H); } // in the pit lane: driven along the lane at the limiter (PitCrew.cs); idx is after the step
             else
