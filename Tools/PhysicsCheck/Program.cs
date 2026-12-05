@@ -62,7 +62,7 @@ if (args.Length > 0 && args[0] == "spin")
 
 // ---- traction control Off really is off: dotnet run -- tcoff ----
 // Guard for Adi's "TC is off but the game still controls the gas" (Dec 4 and Dec 5). The player's whole throttle chain,
-// pedal -> PlayerThrottle.Apply (Assets/Scripts/Game/PlayerThrottle.cs, every game-side throttle aid) -> FormulaCar, with
+// pedal -> PlayerThrottle.Apply (Assets/Scripts/Core/PlayerThrottle.cs, every game-side throttle aid) -> FormulaCar, with
 // the game's car (36 % downforce, launch clutch) and every aid that could cut power switched on (Handling test, slide
 // control 10 deg, throttle curve). Full pedal out of a slow corner (steering frozen) and from 50 km/h in a straight line:
 //   TC Off:   the throttle reaching the physics is the pedal at every step, the physics' TC never acts, the rears

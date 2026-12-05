@@ -9,6 +9,6 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="../../Assets/Scripts/Physics/*.cs" />
-    <Compile Include="../../Assets/Scripts/Game/PlayerThrottle.cs" /> <!-- pure C#: the player's throttle aids, for the tcoff check -->
+    <Compile Include="../../Assets/Scripts/Core/PlayerThrottle.cs" /> <!-- pure C#: the player's throttle aids, for the tcoff check -->
   </ItemGroup>
 </Project>

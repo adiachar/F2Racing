@@ -26,7 +26,7 @@ D and E stay where they are: they run every frame, and a call into another class
 - Quad: Trackside.cs:104, FrameLog.cs:307, SteeringWheel.cs:83, Environment.cs:418 + :432, Sky.cs:704, RealWorld.cs:1828, Scenery.cs:13. All different.
 
 ## Proposed change (when the freeze is clear)
-1. New `Assets/Scripts/Game/ProcNoise.cs`: `public static class ProcNoise` holding A, B and C pasted byte for byte, made `public` (no other change).
+1. New `Assets/Scripts/World/ProcNoise.cs`: `public static class ProcNoise` holding A, B and C pasted byte for byte, made `public` (no other change).
 2. In TracksideArt, WorldBuilder, Environment, Sky, EnvTex and BarrierArt: delete the local copies of A/B/C and add `using static ProcNoise;` at the top. Every call site stays exactly as it is.
 3. Checked on paper: none of these 6 classes is `partial`; none has another member called `Hash`/`Noise` that could clash. Environment, BarrierArt and EnvTex keep their own, different `Fbm`. A class's own member always wins over a `using static` import in C#, so those calls still reach the local `Fbm` and nothing else changes.
 4. Files touched: the 6 above (graphics area) + 1 new file. About 70 lines removed, ~30 added.

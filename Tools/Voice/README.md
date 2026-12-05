@@ -1,6 +1,6 @@
 # Team radio voices
 
-`make_radio.py` builds `Assets/Resources/Radio/radio.bytes`, the voice pack that `Assets/Scripts/Game/TeamRadio.cs`
+`make_radio.py` builds `Assets/Resources/Radio/radio.bytes`, the voice pack that `Assets/Scripts/Sound/TeamRadio.cs`
 plays during races (race engineer + the player's driver). The lines are in `radio_lines.py`; their ids must match
 the `C` enum in `TeamRadio.cs`. `demo.ogg` is a few transmissions mixed by the game's own code (listen to check).
 

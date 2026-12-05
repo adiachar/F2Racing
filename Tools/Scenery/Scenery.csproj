@@ -10,6 +10,6 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="../../Assets/Scripts/Physics/*.cs" />
-    <Compile Include="../../Assets/Scripts/Game/WorldData.cs" />
+    <Compile Include="../../Assets/Scripts/World/WorldData.cs" />
   </ItemGroup>
 </Project>
