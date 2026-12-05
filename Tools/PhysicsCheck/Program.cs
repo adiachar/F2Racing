@@ -10,6 +10,9 @@ if (Environment.GetEnvironmentVariable("VARWIDTH") == "1") Track.VariableWidth =
 if (Environment.GetEnvironmentVariable("MAPMAX") != null) RacingLine.MapMax = double.Parse(Environment.GetEnvironmentVariable("MAPMAX"), CultureInfo.InvariantCulture);
 Track[] Circuits() => FormulaSim.Circuits.All.Select(d => d.Build()).ToArray();
 string[] CircuitNames = FormulaSim.Circuits.All.Select(c => c.name).ToArray();
+// the player's steering hands for Match grip (PlayerSteer.Hands, one per car as the game keeps one for the player)
+var handsTable = new System.Runtime.CompilerServices.ConditionalWeakTable<FormulaCar, PlayerSteer.Hands>();
+PlayerSteer.Hands HandsOf(FormulaCar c) => handsTable.GetValue(c, _ => new PlayerSteer.Hands());
 
 // ---- power oversteer check: dotnet run -- spin ----
 // A steady corner on flat ground at a set speed and radius (steering held by a yaw-rate controller, throttle holding
@@ -169,7 +172,7 @@ if (args.Length > 0 && args[0] == "steergrip")
             double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
             double sIn = s * Math.Min(1, i / 48.0);                                 // the thumb moves over 0.2 s
             double thr = Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1), brk = Math.Clamp((v - v0 - 1) * 0.3, 0, 1);
-            car.Step(new CarInput(grip ? PlayerSteer.Grip(car, sIn) : sIn, thr, brk), H);
+            car.Step(new CarInput(grip ? PlayerSteer.Grip(car, sIn, HandsOf(car)) : sIn, thr, brk), H);
             if (Math.Abs(Math.Atan2(car.vy, car.vx)) > 0.25) { ok = false; break; }
             if (i >= 240 * 2) { sum += Math.Abs(car.ay) / 9.81; fk += SlipK(car); n++; }
         }
@@ -211,7 +214,7 @@ if (args.Length > 0 && args[0] == "steergrip")
         {
             double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
             double sIn = sv * Math.Min(1, i / 24.0), thr = Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1), brk = Math.Clamp((v - v0 - 1) * 0.3, 0, 1);
-            car.Step(new CarInput(grip ? PlayerSteer.Grip(car, sIn) : sIn, thr, brk), H);
+            car.Step(new CarInput(grip ? PlayerSteer.Grip(car, sIn, HandsOf(car)) : sIn, thr, brk), H);
             ayL[i] = Math.Abs(car.ay) / 9.81; rL[i] = Math.Abs(car.r);
         }
         double gSet = 0, rSet = 0, rMax = 0; for (int i = 480; i < 720; i++) { gSet += ayL[i] / 240; rSet += rL[i] / 240; }
@@ -232,7 +235,7 @@ if (args.Length > 0 && args[0] == "steergrip")
             double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
             steer = Math.Clamp(steer - 1.5 * (v / R - car.r) * H, -1, 1);           // a left-hander (input < 0 = left)
             double thr = Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1);
-            car.Step(new CarInput(grip ? PlayerSteer.Grip(car, steer) : steer, thr, 0), H);
+            car.Step(new CarInput(grip ? PlayerSteer.Grip(car, steer, HandsOf(car)) : steer, thr, 0), H);
         }
         double b0 = Math.Atan2(car.vy, car.vx), maxB = 0, maxBack = 0, tBack = double.NaN, hold = steer;
         bool spun = false;
@@ -241,7 +244,7 @@ if (args.Length > 0 && args[0] == "steergrip")
             double t = i * H, beta = Math.Atan2(car.vy, car.vx) - b0;                   // extra slide (rad): the tail out to the right = beta < 0
             double sIn = hold, thr = 0.8;
             if (t >= 0.3) { sIn = Math.Clamp(-beta / (5 * Math.PI / 180), -1, 1); thr = 0.4; } // towards the slide
-            car.Step(new CarInput(grip ? PlayerSteer.Grip(car, sIn) : sIn, thr, 0), H);
+            car.Step(new CarInput(grip ? PlayerSteer.Grip(car, sIn, HandsOf(car)) : sIn, thr, 0), H);
             double bd = -beta * 180 / Math.PI;
             if (bd > maxB) maxB = bd;
             if (-bd > maxBack) maxBack = -bd;
@@ -294,7 +297,7 @@ if (args.Length > 0 && args[0] == "catch")
                     double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
                     steer = Math.Clamp(steer - 1.5 * (v / R - car.r) * H, -1, 1);   // a left-hander: input < 0
                     double thr = Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1), brk = Math.Clamp((v - v0 - 1) * 0.3, 0, 1);
-                    car.Step(new CarInput(PlayerSteer.Grip(car, steer), thr, brk), H);
+                    car.Step(new CarInput(PlayerSteer.Grip(car, steer, HandsOf(car)), thr, brk), H);
                 }
                 double b0 = Math.Atan2(car.vy, car.vx), maxB = 0, hold = steer; int calm = 0; bool spun = false, caught = false;
                 for (int i = 0; i < 240 * 4; i++)
@@ -302,7 +305,7 @@ if (args.Length > 0 && args[0] == "catch")
                     double t = i * H, beta = Math.Atan2(car.vy, car.vx) - b0, bd = -beta * 180 / Math.PI; // + = tail out
                     double sIn = hold, thr = u;
                     if (t >= tr) { sIn = Math.Clamp(hold + bd / 10, -1, 1); if (lift) thr = LiftTo; }
-                    car.Step(new CarInput(PlayerSteer.Grip(car, sIn), thr, 0), H);
+                    car.Step(new CarInput(PlayerSteer.Grip(car, sIn, HandsOf(car)), thr, 0), H);
                     if (bd > maxB) maxB = bd;
                     if (Math.Abs(bd) > 60) { spun = true; break; }
                     calm = Math.Abs(bd) < 3 ? calm + 1 : 0;
@@ -337,6 +340,9 @@ if (args.Length > 0 && args[0] == "contact")
         return c;
     }
     double Spd(FormulaCar c) => Math.Sqrt(c.vx * c.vx + c.vy * c.vy);
+    // the scripted attacker B steers through Match grip without its yaw damping, so its push is the same whatever the
+    // player's steering does (only A, the car that is hit, is the player)
+    double Scripted(FormulaCar c, double s) { double yd = PlayerSteer.YawDamp; PlayerSteer.YawDamp = 0; double o = PlayerSteer.Grip(c, s); PlayerSteer.YawDamp = yd; return o; }
     double Wrap(double a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
     // a car running straight at kmh, settled for 2 s (gear, slip, wheel speeds)
     FormulaCar Settled(int cls, TcMode tc, double kmh)
@@ -361,12 +367,12 @@ if (args.Length > 0 && args[0] == "contact")
             double psiA = Wrap(A.heading - headA), sA = Math.Clamp(psiA * 57.3 / 10 + A.r * 57.3 / 40, -1, 1), thrA = vA < 0.6 ? 0 : Math.Clamp(0.3 + (vA - Spd(A)) * 0.6, 0, 1), brkA = vA < 0.6 ? 1 : 0;
             if (hit0 >= 0 && t - hit0 < 0.3) sA = holdA; else holdA = sA;
             if (hit0 >= 0 && t - hit0 >= 0.3 && Math.Abs(psiA) > 5 / 57.3) thrA = Math.Min(thrA, 0.3);
-            A.Step(new CarInput(PlayerSteer.Grip(A, sA), thrA, brkA), H);
+            A.Step(new CarInput(PlayerSteer.Grip(A, sA, HandsOf(A)), thrA, brkA), H);
             // B: holds its heading (a squeeze: into A until 0.6 s after the touch), lifts 0.3 s after the touch
             double want = bSqueeze && (hit0 < 0 || t - hit0 < 0.6) ? headB : (bSqueeze ? 0 : headB);
             double psiB = Wrap(B.heading - want), sB = Math.Clamp(psiB * 57.3 / 10 + B.r * 57.3 / 40, -1, 1);
             double thrB = hit0 >= 0 && !bSqueeze && t - hit0 > 0.3 ? 0 : Math.Clamp(0.3 + (vB - Spd(B)) * 0.6, 0, 1);
-            B.Step(new CarInput(PlayerSteer.Grip(B, sB), thrB, 0), H);
+            B.Step(new CarInput(Scripted(B, sB), thrB, 0), H);
             if (hit0 >= 0)
             {
                 double p = Math.Abs(Wrap(A.heading - headA)) * 57.3; if (p > maxPsi) maxPsi = p;
@@ -433,7 +439,7 @@ if (args.Length > 0 && args[0] == "contact")
                 for (int i = 0; i < 240 * 6; i++)
                 {
                     double v = Spd(c); st = Math.Clamp(st - 1.5 * (v / R - c.r) * H, -1, 1);
-                    c.Step(new CarInput(PlayerSteer.Grip(c, st), Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1), Math.Clamp((v - v0 - 1) * 0.3, 0, 1)), H);
+                    c.Step(new CarInput(PlayerSteer.Grip(c, st, HandsOf(c)), Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1), Math.Clamp((v - v0 - 1) * 0.3, 0, 1)), H);
                 }
                 steer = st; return c;
             }
@@ -451,9 +457,9 @@ if (args.Length > 0 && args[0] == "contact")
                 if (hit0 < 0) { stA = Math.Clamp(stA - 1.5 * (v / R - A.r) * H, -1, 1); sA = stA; holdA = stA; thrA = Math.Clamp(0.3 + (kmh / 3.6 - v) * 0.6, 0, 1); }
                 else if (t - hit0 < 0.3) { sA = holdA; thrA = Math.Clamp(0.3 + (kmh / 3.6 - v) * 0.6, 0, 1); }
                 else { sA = Math.Clamp(holdA + bd / 10, -1, 1); thrA = 0.4; }
-                A.Step(new CarInput(PlayerSteer.Grip(A, sA), thrA, 0), H);
+                A.Step(new CarInput(PlayerSteer.Grip(A, sA, HandsOf(A)), thrA, 0), H);
                 double vb = Spd(B); stB = Math.Clamp(stB - 1.5 * (vb / (R - off) - B.r) * H, -1, 1);
-                B.Step(new CarInput(PlayerSteer.Grip(B, stB), hit0 >= 0 && t - hit0 > 0.3 ? 0 : Math.Clamp(0.3 + (vB0 - vb) * 0.6, 0, 1), 0), H);
+                B.Step(new CarInput(Scripted(B, stB), hit0 >= 0 && t - hit0 > 0.3 ? 0 : Math.Clamp(0.3 + (vB0 - vb) * 0.6, 0, 1), 0), H);
                 if (hit0 >= 0)
                 {
                     if (Math.Abs(bd) > maxB) maxB = Math.Abs(bd);
@@ -498,6 +504,135 @@ if (args.Length > 0 && args[0] == "contact")
     bool ok = maxOvl <= 0.05 && straightSpins == 0 && maxSqueeze >= 5 && maxCorner >= 5 && finite;
     Console.WriteLine($"contact: max overlap {maxOvl:F2} m, straight-line spins {straightSpins}, squeeze on the rear wheel turns A up to {maxSqueeze:F0} deg, inside corner tap slides A up to {maxCorner:F0} deg, parallel cars {(finite ? "finite" : "NaN")}: {(ok ? "PASS" : "FAIL")}");
     if (!ok) System.Environment.Exit(1);
+    return;
+}
+
+// ---- turn-in: dotnet run -c Release -- turnin [trace | diag] ----
+// How the car rotates on corner entry (36 % downforce, Match grip input, the game's steering rates, TC High). Env
+// YD = PlayerSteer.YawDamp for an A/B, CLS = class for (2) and (3), RAMP = thumb ramp time (s). Guard (exit 1).
+//  (1) yaw overshoot, every class: the thumb stepped to 30 / 60 / 100 % in 0.1 s at 60-300 km/h, speed held: peak
+//      against settled yaw rate, with Match grip's yaw damping off and on (trace: the history every 0.05 s). Guard:
+//      on, no step over 45 %, and no steady corner left oscillating that is steady with it off.
+//  (2) lift-off mid-corner: a steady corner at ~85 % grip on throttle, the pedal off in 0.1 s, steering held:
+//      yaw rate and body slip 0.3 / 0.6 / 1.0 s later (a real car tucks in: a little more yaw, never a snap)
+//  (3) trail-brake: the thumb stepped to 50 % at 150 / 220 km/h with the brake pedal held at 0 / 20 / 40 / 60 / 100 %
+//      for 0.6 s: heading change after 0.6 s (rotation; path = heading - body slip), peak body slip, axle use, spun
+//  diag: raw steering (no Match grip) at small inputs: the car's own damping in the linear range
+if (args.Length > 0 && args[0] == "turnin")
+{
+    bool trace = args.Length > 1 && args[1] == "trace";
+    int clsT = int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0");
+    double yawDamp = Environment.GetEnvironmentVariable("YD") != null ? double.Parse(Environment.GetEnvironmentVariable("YD"), CultureInfo.InvariantCulture) : PlayerSteer.YawDamp;
+    PlayerSteer.YawDamp = yawDamp;
+    CarConfig Cfg(TcMode tc)
+    {
+        var c = CarConfig.ForClass(clsT); c.tc = tc; c.abs = true; c.clA *= 0.36; c.clAX *= 0.36;
+        if (c.clutchBite > 0) { c.clutchBite = 6500; c.clutchEngage = 20; } c.ersStartRamp = 0.4; c.speedSens = 0;
+        c.steerSpeed = 30; c.steerReturn = 18;                                   // the game's (GameManagerSettings.SteerRate)
+        return c;
+    }
+    double Spd(FormulaCar c) => Math.Sqrt(c.vx * c.vx + c.vy * c.vy);
+    FormulaCar Straight(double kmh)
+    {
+        var c = new FormulaCar(Cfg(TcMode.High)) { vx = kmh / 3.6 };
+        for (int i = 0; i < 480; i++) { double v = Spd(c); c.Step(new CarInput(0, Math.Clamp(0.3 + (kmh / 3.6 - v) * 0.6, 0, 1), Math.Clamp((v - kmh / 3.6 - 1) * 0.3, 0, 1)), H); }
+        c.heading = 0; c.x = c.y = 0; return c;
+    }
+    if (args.Length > 1 && args[1] == "diag")
+    {
+        foreach (double kmh in new[] { 100.0, 200.0, 280.0 })
+        foreach (double sv in new[] { 0.005, 0.01, 0.02, 0.04, 0.08 })
+        {
+            var car = Straight(kmh); double v0 = kmh / 3.6, rMax = 0, rSet = 0; int tPk = 0;
+            for (int i = 0; i < 240 * 3; i++)
+            {
+                double v = Spd(car), sIn = -sv * Math.Min(1, i / 24.0);
+                car.Step(new CarInput(sIn, Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1), Math.Clamp((v - v0 - 1) * 0.3, 0, 1)), H);
+                if (Math.Abs(car.r) > rMax) { rMax = Math.Abs(car.r); tPk = i; }
+                if (i >= 480) rSet += Math.Abs(car.r) / 240;
+            }
+            Console.WriteLine($"  {kmh,3:F0} km/h raw {sv:F3}: {Math.Abs(car.ay) / 9.81:F2} g, overshoot {(rMax / rSet - 1) * 100,4:F0} % at {tPk * H:F2} s");
+        }
+        return;
+    }
+    double ramp = Environment.GetEnvironmentVariable("RAMP") != null ? double.Parse(Environment.GetEnvironmentVariable("RAMP"), CultureInfo.InvariantCulture) : 0.1;
+    // one step: overshoot (peak / settled yaw rate - 1), settled g, unsteady (settled yaw rate still swinging > 3 %)
+    (double ov, double g, bool unsteady) StepIn(double kmh, double sv, System.Text.StringBuilder sb)
+    {
+        var car = Straight(kmh); double v0 = kmh / 3.6, rMax = 0, rSet = 0, rSq = 0;
+        for (int i = 0; i < 240 * 3; i++)
+        {
+            double v = Spd(car), sIn = -sv * Math.Min(1, i * H / ramp);
+            car.Step(new CarInput(PlayerSteer.Grip(car, sIn, HandsOf(car)), Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1), Math.Clamp((v - v0 - 1) * 0.3, 0, 1)), H);
+            if (Math.Abs(car.r) > rMax) rMax = Math.Abs(car.r);
+            if (i >= 480) { rSet += Math.Abs(car.r) / 240; rSq += car.r * car.r / 240; }
+            if (sb != null && i % 12 == 0 && i < 240 * 1.5) sb.Append($" {i * H:F2}:{car.r * 57.3:F0}/{Math.Atan2(car.vy, car.vx) * 57.3:F1}/{car.alphaF * 57.3:F1}/{car.alphaR * 57.3:F1}");
+        }
+        return (rMax / rSet - 1, Math.Abs(car.ay) / 9.81, Math.Sqrt(Math.Max(0, rSq - rSet * rSet)) > 0.03 * rSet);
+    }
+    Console.WriteLine($"(1) YAW OVERSHOOT: thumb stepped to 30 / 60 / 100 % in {ramp:F2} s, speed held: peak over settled yaw rate, yaw damping off -> on ({yawDamp}); ~ = still swinging");
+    double worst = 0; int newSwing = 0;
+    for (int cl = 0; cl < 3; cl++)
+    {
+        clsT = cl; Console.WriteLine($"  {CarConfig.ClassNames[cl]}");
+        foreach (double kmh in new[] { 60.0, 100.0, 150.0, 200.0, 250.0, 300.0 })
+        {
+            var row = new System.Text.StringBuilder($"    {kmh,3:F0} km/h:");
+            foreach (double sv in new[] { 0.3, 0.6, 1.0 })
+            {
+                PlayerSteer.YawDamp = 0; var off = StepIn(kmh, sv, null);
+                PlayerSteer.YawDamp = yawDamp; var sb = trace ? new System.Text.StringBuilder() : null; var on = StepIn(kmh, sv, sb);
+                worst = Math.Max(worst, on.ov); if (on.unsteady && !off.unsteady) newSwing++;
+                row.Append($" | {sv * 100,3:F0} % {off.ov * 100,4:F0}{(off.unsteady ? "~" : " ")}-> {on.ov * 100,3:F0} %{(on.unsteady ? "~" : " ")} {on.g:F2} g");
+                if (trace) Console.WriteLine($"      {kmh:F0} km/h {sv * 100:F0} % t:yaw/beta/alphaF/alphaR" + sb);
+            }
+            Console.WriteLine(row.ToString());
+        }
+    }
+    clsT = int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0");
+    bool turnOk = worst <= 0.45 && newSwing == 0;
+    Console.WriteLine($"  worst overshoot with damping {worst * 100:F0} %, new swings {newSwing}: {(turnOk ? "PASS" : "FAIL")}");
+    Console.WriteLine("(2) LIFT-OFF mid-corner: steady left-hander at g0 on throttle, pedal off in 0.1 s, steering held (the wheel, or the thumb through Match grip): yaw rate change and extra body slip at 0.3 / 0.6 / 1.0 s");
+    foreach (bool thumb in new[] { false, true })
+    foreach (var tc in new[] { TcMode.High })
+    foreach (var (kmh, g0) in new[] { (80.0, 1.6), (150.0, 1.8), (220.0, 2.1) })
+    {
+        var car = new FormulaCar(Cfg(tc)) { vx = kmh / 3.6 }; double v0 = kmh / 3.6, R = v0 * v0 / (g0 * 9.81), st = -0.05, gOut = 0;
+        for (int i = 0; i < 240 * 6; i++)
+        {
+            double v = Spd(car); st = Math.Clamp(st - 1.5 * (v / R - car.r) * H, -1, 1); gOut = PlayerSteer.Grip(car, st, HandsOf(car));
+            car.Step(new CarInput(gOut, Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1), Math.Clamp((v - v0 - 1) * 0.3, 0, 1)), H);
+        }
+        double r0 = car.r, b0 = Math.Atan2(car.vy, car.vx), thr0 = car.throttle, maxB = 0; bool spun = false;
+        var row = new System.Text.StringBuilder($"  {(thumb ? "thumb held" : "wheel held")} {kmh,3:F0} km/h {g0:F1} g (pedal {thr0 * 100:F0} %):");
+        for (int i = 1; i <= 240; i++)
+        {
+            car.Step(new CarInput(thumb ? PlayerSteer.Grip(car, st, HandsOf(car)) : gOut, Math.Max(0, thr0 * (1 - i / 24.0)), 0), H);   // the wheel (or the thumb, through Match grip) held where it was
+            double db = -(Math.Atan2(car.vy, car.vx) - b0) * 57.3; if (Math.Abs(db) > maxB) maxB = Math.Abs(db); if (Math.Abs(db) > 45) spun = true;
+            if (i == 72 || i == 144 || i == 240) row.Append($" | {i * H:F1} s yaw {(car.r / r0 - 1) * 100:+0;-0} % slip {db:+0.0;-0.0}");
+        }
+        Console.WriteLine(row + (spun ? " SPUN" : ""));
+    }
+    Console.WriteLine("(3) TRAIL-BRAKE: thumb stepped to 50 % with the brake pedal held 0.6 s: heading change at 0.6 s / peak body slip / axle use F,R at 0.3 s / speed lost");
+    foreach (var tc in new[] { TcMode.High })
+    foreach (double kmh in new[] { 150.0, 220.0 })
+    {
+        var row = new System.Text.StringBuilder($"  {kmh,3:F0} km/h:");
+        foreach (double bp in new[] { 0.0, 0.2, 0.4, 0.6, 1.0 })
+        {
+            var car = Straight(kmh); double maxB = 0, uF = 0, uR = 0, v0 = Spd(car); bool spun = false;
+            for (int i = 0; i < 144; i++)
+            {
+                double sIn = -0.5 * Math.Min(1, i / 24.0);
+                car.Step(new CarInput(PlayerSteer.Grip(car, sIn, HandsOf(car)), bp > 0 ? 0 : Math.Clamp(0.3 + (v0 - Spd(car)) * 0.6, 0, 1), bp), H);
+                double b = Math.Abs(Math.Atan2(car.vy, car.vx)) * 57.3; if (b > maxB) maxB = b; if (b > 45) spun = true;
+                if (i == 72) { uF = car.useF; uR = car.useR; }
+            }
+            row.Append($" | brake {bp * 100,3:F0} %: {(spun ? "SPUN" : $"{car.heading * 57.3,4:F1} deg (path {(car.heading + Math.Atan2(car.vy, car.vx)) * 57.3:F1})")} slip {maxB:F1} use {uF:F2},{uR:F2} -{(v0 - Spd(car)) * 3.6:F0} km/h");
+        }
+        Console.WriteLine(row.ToString());
+    }
+    if (!turnOk) System.Environment.Exit(1);
     return;
 }
 
