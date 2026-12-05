@@ -132,10 +132,12 @@ def fix(A, gp, verbose=True):
     if verbose: print('  gloves: seam welts + topstitch, palm grip dots (%.2f mm a texel)' % texmm)
 
 
-def tip_zone(gp, verbose=True, R=0.015, soft=0.004):
-    """per vertex: 0 on a fingertip's last R (geodesic, m), 1 from R + soft on. The tips: on each hand (the welded
-    mesh's connected pieces), the points farther from the cuff's opening (its open edge) than all the surface within
-    30 mm round them, geodesic: a finger's end, not a bump or a fold"""
+def tip_zone(gp, verbose=True, R=0.015, RT=0.040, soft=0.004):
+    """per vertex: 0 on a fingertip's last R (the thumb's last RT; geodesic, m), 1 from R + soft on. The tips: on each
+    hand (the welded mesh's connected pieces), the points farther from the cuff's opening (its open edge) than all the
+    surface within 30 mm round them, geodesic: a finger's end, not a bump or a fold. The thumb: the tip farthest from
+    the others. (Its pad turns sideways from the palm, so the palm's way put the grip on the thumb's top behind its
+    tip, a patch that read as a nail from the front: its last 40 mm are red all round)"""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import dijkstra, connected_components
     PV = gp.P.astype(np.float64)
@@ -155,11 +157,17 @@ def tip_zone(gp, verbose=True, R=0.015, soft=0.004):
         dw = dijkstra(G, indices=src, min_only=True)
         keep = [k for k in np.nonzero(sel & (dw > 0.4 * dw[sel].max()))[0]
                 if dw[k] >= dw[np.isfinite(dijkstra(G, indices=int(k), limit=0.03))].max() - 1e-9]
-        tips += keep
-        if verbose: print('  gloves: %d fingertips on a hand (%s mm from the cuff), their last %.0f mm red all round' % (len(keep), ', '.join('%.0f' % (dw[k] * 1000) for k in keep), R * 1000))
-    if not tips: return np.ones(len(PV))
-    dt = dijkstra(G, indices=np.array(tips), min_only=True, limit=R + soft + 0.002)
-    z = np.clip((dt - R) / soft, 0, 1); z[~np.isfinite(dt)] = 1.0
+        th_ = None
+        if len(keep) >= 3:
+            Q = PW[keep]; dd = np.linalg.norm(Q[:, None] - Q[None], axis=2); dd[np.arange(len(keep)), np.arange(len(keep))] = 9
+            th_ = keep[int(np.argmax(dd.min(1)))]
+        tips += [(k, RT if k == th_ else R) for k in keep]
+        if verbose: print('  gloves: %d fingertips on a hand (%s mm from the cuff), their last %.0f mm red all round (the thumb\'s %.0f mm)' % (len(keep), ', '.join('%.0f' % (dw[k] * 1000) for k in keep), R * 1000, RT * 1000))
+    z = np.ones(nW)
+    for r in sorted(set(r for _, r in tips)):
+        ix = np.array([k for k, r_ in tips if r_ == r])
+        dt = dijkstra(G, indices=ix, min_only=True, limit=r + soft + 0.002)
+        zr = np.clip((dt - r) / soft, 0, 1); zr[~np.isfinite(dt)] = 1.0; z = np.minimum(z, zr)
     return z[inv]
 
 
