@@ -37,6 +37,7 @@ CREW_SKIP = ('name', 'num', 'flagname')   # the driver's own stickers the crew d
 APOSE = True   # bind the driver in the fitted suit's own pose (arms ~48 deg down), not the game's T-pose (apose)
 COLLAR_TRIM = False   # the collar's dark piping welt and the contact shadow below it: off (Adi: "something black on the neck")
 NECK_CLEAN = True     # the cloth round the collar's foot: smooth normals, kept inside it below its foot (neck_normals; Adi: "the edges near the neck are not clear")
+GLOVE_FIX = True   # anny/gloves.py: fingertip tops red (no nails), seam / grip detail normals
 DECAL_HI = 2   # the hero's logos also drawn this many times finer for their own texture (people2_dec.png; 0 = only the atlas page)
 DECAL_TEX = 1024   # ... which is then filtered down to this size: the page's own (2048^2 was 4x the memory for a first mip no
                    # view uses: the menu reads mips 3-4, a close-up 1-2; drawn at 2x, the logos' edges are anti-aliased from it)
@@ -406,6 +407,10 @@ def build(repo, A, Q, rect, crew=False):
     # (ANNY + bare: the boots get the lower right 1024^2 (laces, stripes, the number: gear_paint.py), the hair moves up)
     big = ANNY
     A.place('gloves', gloves[0].img, (x + 1024, y, 512, 512))
+    if ANNY and GLOVE_FIX:   # (no black "nails" on the fingertips; seams, topstitch and palm grip in the detail normals)
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'anny'))
+        import gloves as gl
+        gl.fix(A, gloves[0])
     A.place('boots', boots[0].img, (x + 1024, y + 1024, 1024, 1024) if big else (x + 1536, y, 512, 512))
     A.place('shell', shell.img, (x, y + 1024, 1024, 1024) if ANNY and not bare else (x + 1024, y + 512, 512, 512))
     so = (x + 1792, y) if big else (x + 1536, y + 512)
