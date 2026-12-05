@@ -1590,7 +1590,10 @@ public static class Trackside
         {
             int step = Mathf.Max(1, Mathf.RoundToInt((street ? 3f : 4f) / ds));
             float maxLen = street ? 6f : low ? 22f : 15f, maxTurn = Mathf.Cos(3.5f * Mathf.Deg2Rad);
-            float postGap = low ? 12f : 8f;
+            // posts: a real guardrail stands on a post every 2 m; Low / Medium / High keep one every 12 / 8 m (only the
+            // feet under the lower rail show from the track), Ultra has them all
+            float postGap = ultra ? 2f : low ? 12f : 8f;
+            float[] Beams = low ? new[] { 0.45f, 0.80f } : new[] { 0.40f, 0.71f, 0.76f, 1.07f };
             // tunnel bore (Monaco, Waterfront.BuildTunnel: covered from tunnelFrom to tunnelTo): no debris fence inside it.
             // The fence stands 0.25 m behind the barrier line and leans 0.55 m in at the top, so inside the bore its top
             // came through the tunnel walls as diagonal strips of chain-link. A 2 m margin keeps the leaning top clear of
@@ -1605,10 +1608,60 @@ public static class Trackside
             for (int sg = -1; sg <= 1; sg += 2)
             {
                 int s = SI(sg);
-                bool run = false; int aI = 0, lastI = 0, segNo = 0; Vector3 aIn = Vector3.zero, aDir = Vector3.zero, lastIn = Vector3.zero, lastDir = Vector3.zero;
+                bool run = false, firstAt0 = false; int aI = 0, lastI = 0, segNo = 0, runI = 0;
+                Vector3 aIn = Vector3.zero, aDir = Vector3.zero, lastIn = Vector3.zero, lastDir = Vector3.zero, runIn = Vector3.zero, runDir = Vector3.zero, first0In = Vector3.zero, first0Dir = Vector3.zero;
                 float fenceU = 0f, postCarry = 0f;
                 int Sig(int i) { i %= N; return (InPit(i, sg) ? 1 : 0) | (fences && fenceZ[s, i] ? 2 : 0) | (dirt[s, i] > 0.3f ? 4 : 0); }
                 bool IsWall(int i) => street || InPit(i % N, sg);
+                // one galvanised rail section from qa to qb (qd / qe: away from the track there), the beam from yb to yt;
+                // facing: towards the track; uf: how much of the 4 m texture section it spans (1 = a whole section)
+                void RailPiece(Vector3 qa, Vector3 qb, Vector3 qd, Vector3 qe, float yb, float yt, Vector3 facing, float uf)
+                {
+                    Vector3 up = Vector3.up;
+                    if (low)
+                    {
+                        float ym = (yb + yt) * 0.5f;
+                        Vector3 ra = qa + qd * 0.05f, rb = qb + qe * 0.05f; // recessed middle
+                        Quad(A, qa + up * yb, qb + up * yb, rb + up * ym, ra + up * ym, facing - up * 0.5f, TracksideArt.Sub(TracksideArt.Armco, 0f, uf, 0f, 0.5f));
+                        Quad(A, ra + up * ym, rb + up * ym, qb + up * yt, qa + up * yt, facing + up * 0.5f, TracksideArt.Sub(TracksideArt.Armco, 0f, uf, 0.5f, 1f));
+                        return;
+                    }
+                    // Medium / High: the real W profile (two ridges, the valley between them, rolled edges; 31 cm
+                    // tall, 7.5 cm deep) in the near-only post layer (hidden beyond ~85 m, TracksideLod), and a
+                    // flat face at the valley's depth in the atlas layer that stands for it far away
+                    Quad(A, qa + qd * WDep[2] + up * yb, qb + qe * WDep[2] + up * yb, qb + qe * WDep[2] + up * yt, qa + qd * WDep[2] + up * yt, facing, TracksideArt.Sub(TracksideArt.Armco, 0f, uf, 0f, 1f));
+                    float hk = (yt - yb) / 0.31f;
+                    for (int e = 0; e < 4; e++)
+                    {
+                        float y0 = yb + WY[e] * hk, y1 = yb + WY[e + 1] * hk, d0 = WDep[e] - 0.004f, d1 = WDep[e + 1] - 0.004f;
+                        Vector3 fn = facing + up * ((WDep[e + 1] - WDep[e]) / Mathf.Max(0.01f, y1 - y0));
+                        Quad(Pm, qa + qd * d0 + up * y0, qb + qe * d0 + up * y0, qb + qe * d1 + up * y1, qa + qd * d1 + up * y1, fn,
+                             TracksideArt.Sub(TracksideArt.Armco, 0f, uf, e * 0.25f, (e + 1) * 0.25f));
+                    }
+                }
+                // the end of an Armco run (dir -1 at its start, +1 at its end): a real guardrail does not stop in a paper-thin
+                // edge, its last rail turns away from the track (the flared terminal) over 1.6 m to an end post. Not where
+                // that would reach another leg of the circuit, the pit road, water or anything built there.
+                void ArmcoEnd(Vector3 a, Vector3 da, int i, int dir)
+                {
+                    i %= N; if (IsWall(i)) return;
+                    Vector3 T = Tan(t.pts[i]) * dir, e = a + T * 1.6f + da * 0.5f;
+                    if (grid.MinDist(e) < minClear || Blocked(e.x, e.z, 0.3f) || Waterfront.InWater(e.x, e.z) || WorldBuilder.Pad.Contains(new Vector2(e.x, e.z))) return;
+                    if (sg == pitSide) for (int k = 1; k <= Mathf.CeilToInt(2f / ds); k++) if (PitGap(t, W(i + dir * k), Off(W(i + dir * k), sg))) return;
+                    SetChunk(i);
+                    // the face looks back towards the track (the side the run's own rails face)
+                    Vector3 al = (e - a).normalized, fc = Vector3.Cross(al, Vector3.up).normalized;
+                    if (Vector3.Dot(fc, da) > 0f) fc = -fc;
+                    Vector3 de = -fc; // away from the track at the far end (at a: the run's own da, so the rails meet)
+                    float[] beams = Beams;
+                    for (int k = 0; k + 1 < beams.Length; k += 2)
+                    {
+                        if (dir < 0) RailPiece(e, a, de, da, beams[k], beams[k + 1], fc, 0.4f);
+                        else RailPiece(a, e, da, de, beams[k], beams[k + 1], fc, 0.4f);
+                    }
+                    if (!low) Quad(A, a + da * 0.12f + Vector3.up * beams[0], e + de * 0.12f + Vector3.up * beams[0], e + de * 0.12f + Vector3.up * beams[beams.Length - 1], a + da * 0.12f + Vector3.up * beams[beams.Length - 1], -fc, TracksideArt.Sw(TracksideArt.Steel));
+                    Post(Pm, e + de * 0.2f - al * 0.12f, fc, al, 0.07f, skirt, beams[beams.Length - 1] + 0.04f, TracksideArt.PostDark);
+                }
                 void Seg(int i0, Vector3 a, Vector3 da, int i1, Vector3 b, Vector3 db)
                 {
                     SetChunk(i0 % N);
@@ -1652,38 +1705,18 @@ public static class Trackside
                     else
                     {
                         // Armco: W-profile beams (two faces each, so the ridge catches the light) on posts behind
-                        float[] beams = low ? new[] { 0.45f, 0.80f } : new[] { 0.40f, 0.71f, 0.76f, 1.07f };
+                        float[] beams = Beams;
                         // galvanised rail sections of ~4 m (zinc mottling, splice bolts, grime low down)
                         var rs = TracksideArt.Sw(TracksideArt.Steel);
-                        Vector4 rLo = TracksideArt.Sub(TracksideArt.Armco, 0f, 1f, 0f, 0.5f), rHi = TracksideArt.Sub(TracksideArt.Armco, 0f, 1f, 0.5f, 1f);
                         int nr = Mathf.Max(1, Mathf.RoundToInt(len / 4f));
                         for (int k = 0; k + 1 < beams.Length; k += 2)
                         {
-                            float yb = beams[k], yt = beams[k + 1], ym = (yb + yt) * 0.5f;
+                            float yb = beams[k], yt = beams[k + 1];
                             if (dirty && k == 0) tint = new Color(0.72f, 0.69f, 0.64f);
                             for (int q = 0; q < nr; q++)
                             {
                                 float f0 = (float)q / nr, f1 = (float)(q + 1) / nr;
-                                Vector3 qa = Vector3.Lerp(a, b, f0), qb = Vector3.Lerp(a, b, f1), qd = Vector3.Lerp(da, db, f0), qe = Vector3.Lerp(da, db, f1);
-                                if (low)
-                                {
-                                    Vector3 ra = qa + qd * 0.05f, rb = qb + qe * 0.05f; // recessed middle
-                                    Quad(A, qa + up * yb, qb + up * yb, rb + up * ym, ra + up * ym, -mid - up * 0.5f, rLo);
-                                    Quad(A, ra + up * ym, rb + up * ym, qb + up * yt, qa + up * yt, -mid + up * 0.5f, rHi);
-                                    continue;
-                                }
-                                // Medium / High: the real W profile (two ridges, the valley between them, rolled edges; 31 cm
-                                // tall, 7.5 cm deep) in the near-only post layer (hidden beyond ~85 m, TracksideLod), and a
-                                // flat face at the valley's depth in the atlas layer that stands for it far away
-                                Quad(A, qa + qd * WDep[2] + up * yb, qb + qe * WDep[2] + up * yb, qb + qe * WDep[2] + up * yt, qa + qd * WDep[2] + up * yt, -mid, TracksideArt.Armco);
-                                float hk = (yt - yb) / 0.31f;
-                                for (int e = 0; e < 4; e++)
-                                {
-                                    float y0 = yb + WY[e] * hk, y1 = yb + WY[e + 1] * hk, d0 = WDep[e] - 0.004f, d1 = WDep[e + 1] - 0.004f;
-                                    Vector3 fn = -mid + up * ((WDep[e + 1] - WDep[e]) / Mathf.Max(0.01f, y1 - y0));
-                                    Quad(Pm, qa + qd * d0 + up * y0, qb + qe * d0 + up * y0, qb + qe * d1 + up * y1, qa + qd * d1 + up * y1, fn,
-                                         TracksideArt.Sub(TracksideArt.Armco, 0f, 1f, e * 0.25f, (e + 1) * 0.25f));
-                                }
+                                RailPiece(Vector3.Lerp(a, b, f0), Vector3.Lerp(a, b, f1), Vector3.Lerp(da, db, f0), Vector3.Lerp(da, db, f1), yb, yt, -mid, 1f);
                             }
                             tint = Color.white;
                         }
@@ -1733,8 +1766,9 @@ public static class Trackside
                         // FenceSolid), so whatever hides the fence (Low, also when Auto steps down mid-race; no cutout shader)
                         // hides them too: no orphan comb of posts along the Armco. Far away they thin to the fence's veil.
                         FencePost(fa + da * 0.06f, -mid, len3 / Mathf.Max(len, 1e-3f), 0.05f, topY - 0.3f, y1);
+                        float fGap = ultra ? 2.5f : 5f; // (Ultra: the real ~2.5-3 m between catch-fence posts)
                         if (tall && !low)
-                            for (float d = 5f; d < len - 2f; d += 5f)
+                            for (float d = fGap; d < len - fGap * 0.4f; d += fGap)
                                 FencePost(Vector3.Lerp(fa, fb, d / len) + da * 0.06f, -mid, len3 / Mathf.Max(len, 1e-3f), 0.05f, topY - 0.3f, y1);
                         Quad(F, fa + da * 0.06f + up * y1, fa + da * 0.06f + up * (y1 + 0.1f), fa + lean + up * (y2 + 0.05f), fa + lean + up * (y2 - 0.05f), Vector3.Cross(mid, up), FenceSolid);
                     }
@@ -1760,15 +1794,29 @@ public static class Trackside
                     if (ok && sg == pitSide && PitGap(t, i, o)) ok = false; // the pit entry / exit road crosses the barrier line here
                     if (!ok)
                     {
-                        if (run) { if (lastI != aI) Seg(aI, aIn, aDir, lastI, lastIn, lastDir); Cap(lastIn, lastDir, lastI); }
+                        if (run) { if (lastI != aI) { Seg(aI, aIn, aDir, lastI, lastIn, lastDir); ArmcoEnd(lastIn, lastDir, lastI, 1); if (runI != 0) ArmcoEnd(runIn, runDir, runI, -1); else firstAt0 = true; } Cap(lastIn, lastDir, lastI); }
                         run = false; continue;
                     }
-                    if (!run) { run = true; aI = lastI = samples[si]; aIn = lastIn = inner; aDir = lastDir = dir; Cap(inner, dir, i); continue; }
+                    if (!run)
+                    {
+                        run = true; aI = lastI = runI = samples[si]; aIn = lastIn = runIn = inner; aDir = lastDir = runDir = dir; Cap(inner, dir, i);
+                        if (runI == 0) { first0In = inner; first0Dir = dir; }
+                        continue;
+                    }
                     bool split = (inner - aIn).magnitude > maxLen || Vector3.Dot(aDir, dir) < maxTurn || Sig(samples[si]) != Sig(aI);
                     if (split && lastI != aI) { Seg(aI, aIn, aDir, lastI, lastIn, lastDir); aI = lastI; aIn = lastIn; aDir = lastDir; }
                     lastI = samples[si]; lastIn = inner; lastDir = dir;
                 }
-                if (run && lastI != aI) { Seg(aI, aIn, aDir, lastI, lastIn, lastDir); Cap(lastIn, lastDir, lastI); }
+                if (run && lastI != aI)
+                {
+                    Seg(aI, aIn, aDir, lastI, lastIn, lastDir); Cap(lastIn, lastDir, lastI);
+                    // a run that reaches the line and one that left it are the same barrier: no ends there
+                    // (and one that goes all the way round has none at all)
+                    bool closed = lastI == N && (firstAt0 || runI == 0);
+                    if (!closed) { ArmcoEnd(lastIn, lastDir, lastI, 1); if (firstAt0) ArmcoEnd(first0In, first0Dir, 0, -1); }
+                    if (runI != 0) ArmcoEnd(runIn, runDir, runI, -1);
+                }
+                else if (firstAt0) ArmcoEnd(first0In, first0Dir, 0, -1);
             }
         }
 

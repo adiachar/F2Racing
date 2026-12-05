@@ -211,7 +211,8 @@ public static class BarrierArt
         // the tyres behind press through: a bulge for each of the four columns, a crease between them; a faint ridge at
         // each of the five tyres stacked in a column
         float f = s * 4f - Mathf.Floor(s * 4f), pc = 1f - (2f * f - 1f) * (2f * f - 1f);
-        k *= 0.9f + 0.12f * Mathf.Sqrt(pc);
+        k *= 0.84f + 0.19f * Mathf.Sqrt(pc);
+        if (f < 0.012f || f > 0.988f) k *= 0.88f; // the crease where two columns meet
         float fr = h * 5f - Mathf.Floor(h * 5f);
         k *= 0.985f + 0.03f * (1f - (2f * fr - 1f) * (2f * fr - 1f));
         // rolled top edge, overlap seam at the piece's start (the next belt's edge lies over it), a cut edge at its end
@@ -227,7 +228,7 @@ public static class BarrierArt
             for (int r = 0; r < 3; r++)
             {
                 float by = 0.2f + 0.3f * r + (Hash(ci, r, sd + 4) - 0.5f) * 0.02f, m;
-                bk *= Bolt(sm - bx, h - by, 0.032f, 0.013f, out m); metal = Mathf.Max(metal, m);
+                bk *= Bolt(sm - bx, h - by, 0.04f, 0.015f, out m); metal = Mathf.Max(metal, m);
                 if (!red && Hash(ci, r, sd + 5) < 0.55f && h < by - 0.03f && h > by - 0.03f - 0.12f * Hash(ci, r, sd + 6))
                     rust = Mathf.Max(rust, (1f - Mathf.Abs(sm - bx) / 0.012f) * (1f - (by - 0.03f - h) / 0.12f) * 0.5f);
             }
