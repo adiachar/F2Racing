@@ -205,7 +205,7 @@ public partial class GameManager : MonoBehaviour
         bool ultra = level >= 4;
         if (ultra) Shader.EnableKeyword("F2_ULTRA"); else Shader.DisableKeyword("F2_ULTRA");
         UltraShadow.Apply(level >= 3 && shadowsOn, !ultra);
-        if (RenderScale.UltraBoost != ultra) { RenderScale.UltraBoost = ultra; RenderScale.Apply(); }
+        if (RenderScale.UltraBoost != ultra || RenderScale.Level != level) { RenderScale.UltraBoost = ultra; RenderScale.Level = level; RenderScale.Apply(); } // each level's own 3D resolution (RenderScale.BudgetOf)
     }
     // Frame rate, then the graphics level, then (last) the resolution: FramePacing in GameManagerPerf.cs. The frame rate is
     // always a steady rate the screen divides evenly (60 / 40 / 30 on 120 Hz); every step is one-way within a session.

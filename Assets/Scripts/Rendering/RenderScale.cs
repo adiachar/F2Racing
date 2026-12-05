@@ -5,8 +5,8 @@
 // Every pixel pays the road / ground / grade shader, 4x MSAA, aniso and the alpha-tested foliage. Real Racing 3 and
 // the other 60 fps mobile racers draw the 3D at 0.6-0.8 of native on such phones.
 //
-// The base scale: about 1.3 Mpx (2400 x 1080 -> 1700 x 765, 0.71 of native; 1080 x 2340 -> 0.72; 1600 x 720 phones
-// stay at 100%), never below 0.6 of native. Setting (PlayerPrefs "renderBase", percent of native; 0 = Auto as above):
+// The base scale: about 1.3 Mpx on Medium (2400 x 1080 -> 1700 x 765, 0.71 of native; 1080 x 2340 -> 0.72; 1600 x 720 phones
+// stay at 100%; each graphics level has its own budget, see BudgetOf), never below 0.6 of native. Setting (PlayerPrefs "renderBase", percent of native; 0 = Auto as above):
 // PerfLab cycles it (Auto / 100 / 85 / 70 / 60) for A/B tests. A change made in a session applies at the next frame.
 //
 // Two ways to get the 3D drawn at that scale (PlayerPrefs "renderHud", PerfLab "HUD native / HUD scaled"):
@@ -24,14 +24,14 @@
 // Adaptive scale (Auto only): while racing, the GPU time (FrameTimingManager) is averaged over 10 s windows against the
 // frame-rate lock's budget. At the next session start (the menu hands the 3D back, behind the loading screen; never
 // mid-race) the scale goes up 0.05 if every window of the last session stayed under 60% of the budget (at least 30 s
-// measured, phone not hot), down 0.05 if one went over 85% or the phone got hot. Range: the Auto base .. 0.85 of
-// native. Saved in PlayerPrefs "renderAdapt". GPU time 0 / missing (WebGL, drivers without timers): no change.
+// measured, phone not hot), down 0.05 if one went over 85% or the phone got hot. Range: the Auto base .. the level's
+// ceiling (MaxAdaptScale). Saved in PlayerPrefs "renderAdapt". GPU time 0 / missing (WebGL, drivers without timers): no change.
 using UnityEngine;
 using UnityEngine.Rendering;
 
 public static class RenderScale
 {
-    public const float PixelBudget = 1.30e6f, MinScale = 0.6f, MaxAdaptScale = 0.85f, AdaptStep = 0.05f;
+    public const float PixelBudget = 1.30e6f, MinScale = 0.6f, AdaptStep = 0.05f;
     public static int NativeW, NativeH;     // the panel's own size, read once before anything changed it
     public static float Scale = 1f;         // the base scale in use
     public static float Extra = 1f;         // a further factor for the 3D only (HUD native; GLES resolution setting)
@@ -48,7 +48,7 @@ public static class RenderScale
         get => Supported && PlayerPrefs.GetInt("renderHud", 1) == 1;
         set { PlayerPrefs.SetInt("renderHud", value ? 1 : 0); Apply(); }
     }
-    // the adaptive scale's bonus over the Auto base (0 .. MaxAdaptScale - base)
+    // the adaptive scale's bonus over the Auto base (0 .. the level's ceiling - base)
     public static float Adapt
     {
         get => PlayerPrefs.GetFloat("renderAdapt", 0f);
@@ -93,14 +93,26 @@ public static class RenderScale
         NativeW = Mathf.Max(w, h); NativeH = Mathf.Min(w, h); // the game is landscape only
     }
 
-    // Ultra graphics level (GameManager.SetGraphics; very high-end phones): Auto aims at UltraBudget instead (2400 x 1080
-    // -> 96 %, nearly native). Low / Medium / High keep PixelBudget.
+    // Each graphics level has its own Auto pixel budget and its own ceiling for the adaptive scale, so a higher level is
+    // visibly sharper (graphics levels plan, Dec 2026; was 1.3 Mpx for Low / Medium / High, 2.4 for Ultra, ceiling 0.85):
+    //   Low 1.0 Mpx -> up to 1.3   Medium 1.3 -> 1.6   High 1.6 -> 1.9   Ultra 2.4 -> native
+    // (2400 x 1080: Low 62 % -> 71 %, Medium 71 % -> 79 %, High 79 % -> 86 %, Ultra 96 % -> 100 %). Set by
+    // GameManager.SetGraphics (Level, then Apply); Auto's own step down to Low takes Low's budget at the next session.
     public const float UltraBudget = 2.4e6f;
-    public static bool UltraBoost;
+    public static bool UltraBoost;  // Level >= 4 (kept for readers)
+    public static int Level = 2;    // the graphics level whose budget Apply uses (1 Low .. 4 Ultra)
+    static float BudgetOf(int lvl) => lvl <= 1 ? 1.0e6f : lvl == 2 ? PixelBudget : lvl == 3 ? 1.6e6f : UltraBudget;
+    static float CeilingOf(int lvl) => lvl <= 1 ? 1.3e6f : lvl == 2 ? 1.6e6f : lvl == 3 ? 1.9e6f : float.MaxValue;
     public static float AutoScale(int w, int h)
     {
-        float px = (float)w * h, b = UltraBoost ? UltraBudget : PixelBudget;
+        float px = (float)w * h, b = BudgetOf(Level);
         return px <= b ? 1f : Mathf.Max(MinScale, Mathf.Sqrt(b / px));
+    }
+    // the highest scale the adaptive step may reach on this level (never below the level's Auto base)
+    public static float MaxAdaptScale(int w, int h)
+    {
+        float px = (float)w * h, c = CeilingOf(Level);
+        return Mathf.Max(AutoScale(w, h), px <= c ? 1f : Mathf.Sqrt(c / px));
     }
 
     public static void Apply()
@@ -111,7 +123,7 @@ public static class RenderScale
 #if UNITY_ANDROID && !UNITY_EDITOR
         int pct = Pct;
         float a = AutoScale(NativeW, NativeH);
-        float s = pct <= 0 ? (a < 1f ? Mathf.Clamp(a + Adapt, a, Mathf.Max(a, MaxAdaptScale)) : 1f) : Mathf.Clamp(pct, 40, 100) * 0.01f;
+        float s = pct <= 0 ? (a < 1f ? Mathf.Clamp(a + Adapt, a, MaxAdaptScale(NativeW, NativeH)) : 1f) : Mathf.Clamp(pct, 40, 100) * 0.01f;
         Scale = s;
         bool land = Screen.width >= Screen.height;
         if (HudNative)
@@ -145,7 +157,7 @@ public static class RenderScale
         float was = Adapt, now = was;
         if (hot || worstRatio > 0.85f) now = was - AdaptStep;
         else if (windows >= 3 && worstRatio < 0.60f) now = was + AdaptStep;
-        now = Mathf.Clamp(now, 0f, Mathf.Max(0f, MaxAdaptScale - a));
+        now = Mathf.Clamp(now, 0f, Mathf.Max(0f, MaxAdaptScale(NativeW, NativeH) - a));
         if (Mathf.Abs(now - was) > 0.001f) { Adapt = now; Debug.Log($"RenderScale: adaptive {was:0.00} -> {now:0.00} (worst GPU window {worstRatio * 100f:0}% of the budget, {windows} windows{(hot ? ", hot" : "")})"); }
 #endif
     }
