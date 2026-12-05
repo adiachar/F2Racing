@@ -629,15 +629,21 @@ public partial class CarModel : MonoBehaviour
         {
             int o = v.Count; var nm = xf.inverse.transpose; bool hub = id == IdHubF || id == IdHubR, tyre = id == IdTyreF || id == IdTyreR;
             if (fuv != null) anyU = true;
+            float tyreOut = 0f; // a lathe tyre's outer radius: the print area's row position (G) of its stripe ring's vertices comes from it
+            if (tyre) for (int i = 0; i < pos.Length; i++) tyreOut = Mathf.Max(tyreOut, Mathf.Sqrt(pos[i].y * pos[i].y + pos[i].z * pos[i].z));
             for (int i = 0; i < pos.Length; i++)
             {
                 u.Add(fuv != null && i < fuv.Length ? fuv[i] : Vector2.zero);
                 v.Add(xf.MultiplyPoint3x4(pos[i]));
                 n.Add(nm.MultiplyVector(nrm != null && i < nrm.Length ? nrm[i] : Vector3.up).normalized);
                 var cc = col != null && i < col.Length ? col[i] : new Color32(255, 0, 255, 255);
-                byte pid = tyre && cc.g > 127 ? IdStripe : id; // a lathe tyre's stripe ring (LatheTyre: G = 255)
+                bool ring = tyre && cc.g > 127; // a lathe tyre's stripe ring (LatheTyre: G = 255)
+                byte pid = ring ? IdStripe : id;
+                // the ring's G: how far across the print area the vertex is (0 inner edge .. 255 outer edge; CarPaint's merged print reads it)
+                byte gg = hub ? cc.g : (byte)0;
+                if (ring && tyreOut > 0f) gg = (byte)Mathf.RoundToInt(255f * Mathf.Clamp01((Mathf.Sqrt(pos[i].y * pos[i].y + pos[i].z * pos[i].z) / tyreOut - PrintR0) / (PrintR1 - PrintR0)));
                 // B: the back face's AO (CarPaint reads it on the back of a thin part, Cull Off)
-                c.Add(new Color32((byte)Mathf.RoundToInt(255f - aoK * (255 - cc.r)), hub ? cc.g : (byte)0, (byte)Mathf.RoundToInt(255f - aoK * (255 - cc.b)), pid));
+                c.Add(new Color32((byte)Mathf.RoundToInt(255f - aoK * (255 - cc.r)), gg, (byte)Mathf.RoundToInt(255f - aoK * (255 - cc.b)), pid));
             }
             foreach (var i in idx) t.Add(o + i);
         }
@@ -902,6 +908,7 @@ public partial class CarModel : MonoBehaviour
     // material paints it with _Color2; MergeBuf makes it part IdStripe on the rivals). AO (vertex R / B) is the source's,
     // averaged round the wheel per profile station (a spinning tyre can't keep a baked AO that varies round it).
     // Triangles per tyre: car 6.6k -> 2.4k, car_lod 3.2k -> 1.1k, car_far 0.6k -> 0.4k (no stripe there: sub-pixel).
+    public const float PrintR0 = 0.765f, PrintR1 = 0.90f; // the print area's edges on the sidewall, as fractions of the tyre's outer radius (CarPaint.shader has the same two numbers)
     static bool LatheTyre(ref Vector3[] pos, ref Vector3[] nrm, ref Color32[] col, ref int[] idx, string res)
     {
         bool full = res == "Car/car", far = res != null && res.EndsWith("_far"), band = !far;
@@ -912,7 +919,7 @@ public partial class CarModel : MonoBehaviour
         foreach (int i in idx) { var q = pos[i]; float r = Mathf.Sqrt(q.y * q.y + q.z * q.z); W = Mathf.Max(W, Mathf.Abs(q.x)); R = Mathf.Max(R, r); rb = Mathf.Min(rb, r); }
         if (W < 0.05f || R < rb + 0.03f) return false; // not the tyre this shape was fitted to: keep it as it is (two-sided)
         float H = R - rb, ea = 0.11f * H, eb = 0.19f * H, rc = rb + 0.235f * H, B = R - rc;
-        float r0 = 0.79f * R, r1 = 0.86f * R; // the stripe (as the old ring)
+        float r0 = PrintR0 * R, r1 = PrintR1 * R; // the compound print area (CarMicro.cs draws the 2026-style print into it; the Low level paints it solid)
         const float Se = 2.8f; // the superellipse's exponent
         if (r0 <= rc || r1 >= R - 0.2f * B) band = false;
         // 1) the +x half, densely: bead (quarter ellipse), sidewall, shoulder + crown (superellipse); point (x, r), outward normal

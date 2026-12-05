@@ -117,6 +117,19 @@ Shader "F2/CarPaint"
         float marb = smoothstep(0.66, 0.92, sc.b) * (0.55 + 0.45 * g.a);
         base += half3(0.021, 0.021, 0.02) * (half)(marb * mk);
     }
+    // The compound print on the sidewall ring, 2026 style (CarMicro.cs bakes it into a 1024 x 48 R8 strip: the angle round
+    // the wheel across, the print area's radius up: chequer strips on both sides, the wordmark on top, a short text at the
+    // bottom; coverage 1 = the compound colour, 0 = black rubber). op: the wheel frame (x = axle); v: 0 at the inner edge of
+    // the print area, 1 at the outer edge. Lettering reads clockwise with its feet to the rim on both sidewalls. tex2Dlod with
+    // the lod from the footprint (the mips average the print to a half-tone ring in the distance).
+    sampler2D _F2Print;
+    float _F2PrintK; // 0 = off (the solid ring); compared: float
+    float TyrePrint(float3 op, float v, float fwm)
+    {
+        float side = op.x >= 0.0 ? 1.0 : -1.0;
+        float u = frac(0.5 - side * atan2(op.z, op.y) * 0.15915494);
+        return tex2Dlod(_F2Print, float4(u, v, 0.0, MicroLod(fwm, 10.4))).r;
+    }
     // Highlight shoulder for the lit base colour (hue kept: the whole colour is scaled by one factor, so a white stays
     // white and never turns grey or tinted). The grade clips a neutral at ~0.6 (Monza), and sunlit white paint arrives
     // at 1.3-1.7: the whole engine cover was one flat 255. Unsaturated paint rolls off softly from 0.3 towards 0.58
@@ -399,6 +412,15 @@ Shader "F2/CarPaint"
                         specK = 1.0 + 0.7 * fresh * (tread * 0.6 + shoulder);
                         TyreMicro(i.op, onF, fwm, base, coatK, glossAdd); // tread grain and scuffs (the far car skips the whole tyre block)
                     }
+                    // the compound print on the stripe ring's faces (part 9; MMat painted the whole ring in the compound colour; G = how
+                    // far across the print area, CarModel.MergeBuf): black rubber where the print has none
+                    float pr = MIs(id, 9) * (1.0 - _Far) * step(0.5, _F2PrintK);
+                    if (pr > 0.0)
+                    {
+                        half cov = (half)TyrePrint(i.op, i.col.g, fwm);
+                        base = lerp(half3(0.015, 0.015, 0.016), base, cov);
+                        coatK = lerp((half)0.1, coatK, cov); gloss0 = lerp((half)0.35, gloss0, cov);
+                    }
                     // rims and brakes: dust and disc glow, per axle
                     float hub = step(5.5, id) * step(id, 7.5);
                     float dust = lerp(MP(_Axle).y, MP(_Axle).x, front) * hub, disc = i.col.g * hub;
@@ -471,6 +493,7 @@ Shader "F2/CarPaint"
                     // the compound stripe: its own ring of faces on both sidewalls (CarModel.LatheTyre, vertex G = 1), satin
                     // (as the old separate stripe's material); rivals get the same through part ID 9 (MMat)
                     float sb = i.col.g;
+                    if (sb > 0.5 && _F2PrintK > 0.5) sb = TyrePrint(i.op, saturate((r - 0.765) / 0.135), fwm); // the 2026-style print inside the ring (CarModel.PrintR0 / PrintR1)
                     base = lerp(base, _Color2.rgb, sb);
                     coatK = lerp(coatK, 0.25, sb); gloss0 = lerp(gloss0, 0.5, sb); glossAdd = lerp(glossAdd, 0.0, sb); specK = lerp(specK, 1.0, sb);
                 }
