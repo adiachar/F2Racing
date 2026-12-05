@@ -138,7 +138,7 @@ public partial class CarModel
         var pSum = new List<Vector3>(nv / 3); var pCnt = new List<int>(nv / 3);
         var oPos = new List<int>(nv / 2); var oN = new List<Vector3>(nv / 2); var oR = new List<float>(nv / 2); var oG = new List<float>(nv / 2); var oB = new List<float>(nv / 2);
         var oA = new List<byte>(nv / 2); var oCnt = new List<int>(nv / 2);
-        var remap = new int[nv]; var oFl = new HashSet<int>();
+        var remap = new int[nv]; var oFl = new HashSet<int>(); var oSl = new List<byte>(nv / 2); bool anySl = false;
         float inv = 1f / cell;
         for (int i = 0; i < nv; i++)
         {
@@ -151,11 +151,14 @@ public partial class CarModel
             pSum[pi] += p; pCnt[pi]++;
             var nn = n[i]; float ax = Mathf.Abs(nn.x), ay = Mathf.Abs(nn.y), az = Mathf.Abs(nn.z);
             int dir = ax >= ay && ax >= az ? (nn.x >= 0 ? 0 : 1) : ay >= az ? (nn.y >= 0 ? 2 : 3) : (nn.z >= 0 ? 4 : 5);
-            long vk = (long)pi * 8 + dir;
+            // the sticker slot (UV0.y, CarDecals.cs) keeps its vertices apart too (a copy at the same position: no crack)
+            int sl = hasU ? Mathf.Clamp(Mathf.RoundToInt(uv[i].y), 0, 63) : 0;
+            long vk = ((long)pi * 8 + dir) * 64 + sl;
             if (!vtxKey.TryGetValue(vk, out int vi))
             {
                 vi = oPos.Count; vtxKey[vk] = vi;
-                oPos.Add(pi); oN.Add(Vector3.zero); oR.Add(0f); oG.Add(0f); oB.Add(0f); oA.Add(id); oCnt.Add(0);
+                oPos.Add(pi); oN.Add(Vector3.zero); oR.Add(0f); oG.Add(0f); oB.Add(0f); oA.Add(id); oCnt.Add(0); oSl.Add((byte)sl);
+                if (sl != 0) anySl = true;
             }
             oN[vi] += nn; oR[vi] += c[i].r; oG[vi] += c[i].g; oB[vi] += c[i].b; oCnt[vi]++; // (B: the back face's AO, CarPaint Cull Off)
             remap[i] = vi;
@@ -186,7 +189,7 @@ public partial class CarModel
         if (ot.Count == 0) return null;
         var mesh = new Mesh { name = src.name + "|lod" + cell.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) };
         mesh.vertices = ov; mesh.normals = on; mesh.colors32 = oc;
-        if (oFl.Count > 0) { var ou = new Vector2[m]; foreach (int k in oFl) ou[k].x = 1f; mesh.uv = ou; }
+        if (oFl.Count > 0 || anySl) { var ou = new Vector2[m]; foreach (int k in oFl) ou[k].x = 1f; for (int k = 0; k < m; k++) ou[k].y = oSl[k]; mesh.uv = ou; }
         mesh.SetTriangles(ot, 0); mesh.RecalculateBounds();
         mesh.UploadMeshData(true); // never split or read again: no CPU copy
         return mesh;
