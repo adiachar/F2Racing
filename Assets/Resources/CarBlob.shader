@@ -70,14 +70,20 @@ Shader "F2/CarBlob"
         v2f o;
         float2 q = v.vertex.xy + 0.5;                           // the quad's corner, 0..1
         float2 xz = lerp(_SoftRect.xy, _SoftRect.zw, q);        // on the road, car frame
-        // 2 cm over the ground plane (the transform), and a hair more far from the car: no z-fight on slopes ahead
-        float lift = 0.003 * max(length(xz) - 3.0, 0.0);
-        o.pos = UnityObjectToClipPos(float4(xz.x, xz.y, -(_SoftP.x + lift), 1.0)); // (the quad lies flat: object y -> car z, -z -> up)
+        // On the road. The transform sits 2 cm over the car's ground plane, but the asphalt is laid 3 cm over the ground
+        // (WorldBuilder: the road at H + 0.03): the quad lay ~1 cm UNDER it and only the depth offset showed it, so
+        // patches of the shade came and went with the view angle and the road's shape ("shadow flicking, sometimes
+        // invisible", Adi). Now up 1.2 cm to the asphalt, and drawn 2.5 cm nearer the camera along its own ray (the same
+        // pixels, only the depth moves): in front of the road's mesh from every view. A hair more far from the car.
+        float lift = 0.012 + 0.003 * max(length(xz) - 3.0, 0.0);
+        float3 wp = mul(unity_ObjectToWorld, float4(xz.x, xz.y, -(_SoftP.x + lift), 1.0)).xyz; // (the quad lies flat: object y -> car z, -z -> up)
+        float3 tc = _WorldSpaceCameraPos - wp;
+        o.pos = UnityWorldToClipPos(wp + tc * (0.025 / max(length(tc), 0.1)));
         o.uv = float4((xz - _SkyArea.xy) * _SkyArea.zw, q);
         UNITY_TRANSFER_FOG(o, o.pos);
         o.r = SkyShare();
         o.sk = float4(saturate(_BlobSun.x), saturate(_BlobSun.y), 1.0 - 0.6 * _Ghost, _SoftTrk.w);
-        float2 w = mul(unity_ObjectToWorld, float4(xz.x, xz.y, -(_SoftP.x + lift), 1.0)).xz - _SoftTrk.xy;
+        float2 w = wp.xz - _SoftTrk.xy;
         o.trk = float2(dot(w, _SoftTrkB.zw), _SoftTrk.z + dot(w, _SoftTrkB.xy));
         return o;
     }

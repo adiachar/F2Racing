@@ -31,6 +31,10 @@ public static class RoadShadow
 {
     public static Texture2D Mask;
     public static Track MaskTrack; // the track the mask is laid out on (CarSunShadow: the cars' shadows read it too)
+    // the cars' own sun (CarSun: the player's car lit as the road where it is): the mask's road zone kept on the CPU,
+    // coarser (CarStep m across, |lat| <= CarHalf; two of the mask's rows along, ~0.7 m): ~0.3 MB, read 3 times a frame
+    const float CarHalf = 9f, CarStep = 0.5f;
+    static byte[] carMask; static int cmCols, cmRows; static float cmStep;
     public static float BuildMs;
     const float FineReach = 4f, OuterReach = 40f, FineTexel = 0.27f, OuterTexel = 0.55f; // m beyond the run-off strip / the track edge
     static readonly int TexId = Shader.PropertyToID("_F2RoadShadow"), ParId = Shader.PropertyToID("_F2RoadShadowP"), SunId = Shader.PropertyToID("_F2SunLin"),
@@ -47,7 +51,7 @@ public static class RoadShadow
     // no mask: white texture, no sun split (Road.shader then uses the baked light as it is)
     public static void Reset()
     {
-        MaskTrack = null;
+        MaskTrack = null; carMask = null;
         Shader.SetGlobalTexture(TexId, Texture2D.whiteTexture);
         Shader.SetGlobalVector(ParId, new Vector4(0f, 1f, 0f, 0f));
         Shader.SetGlobalVector(SunId, Vector4.zero);
@@ -235,6 +239,20 @@ public static class RoadShadow
         Mask.SetPixelData(px, 0);
         Mask.Apply(true, true);
         Shader.SetGlobalTexture(TexId, Mask); MaskTrack = t;
+        // the CPU copy for the cars' own sun: each cell the mean of 4 texels (load time, rows in parallel)
+        int cc = 2 * Mathf.CeilToInt(CarHalf / CarStep) + 1, cr = Mathf.Max(1, rows / 2); float cs = L / cr;
+        var cm = new byte[cc * cr];
+        FormulaSim.Par.For(0, cr, r =>
+        {
+            float a0 = (r + 0.25f) * cs, a1 = (r + 0.75f) * cs;
+            for (int c = 0; c < cc; c++)
+            {
+                float l = c * CarStep - CarHalf;
+                float m = MaskAt(px, W, Hs, dA, l - 0.12f, a0) + MaskAt(px, W, Hs, dA, l + 0.12f, a0) + MaskAt(px, W, Hs, dA, l - 0.12f, a1) + MaskAt(px, W, Hs, dA, l + 0.12f, a1);
+                cm[r * cc + c] = (byte)Mathf.Clamp(m * 63.75f + 0.5f, 0f, 255f);
+            }
+        });
+        cmCols = cc; cmRows = cr; cmStep = cs; carMask = cm;
         // x: strips per metre along, y: 1 / strips, z: across scale of the fine zone (1 / (C x dL0)), w: outer half width (m)
         Shader.SetGlobalVector(ParId, new Vector4(1f / (Hs * dA), 1f / S, 1f / (C * lD0), half));
         // the coarse outer zone (Ground.cginc): x: h0 (m), y: 1 / (C x dL1), z: nIn / C
@@ -444,6 +462,38 @@ public static class RoadShadow
                 if (lv < pool[row + i]) pool[row + i] = (byte)lv;
             }
         }
+    }
+
+    // ---------------------------------------------------------------- the cars' own sun
+    // the sun on the road at world x, z (0 shade .. 1 sun) from the CPU copy, in the frame of track point i (the
+    // nearest); -1 without a mask. No allocation.
+    public static float SunNear(int i, float x, float z)
+    {
+        var t = MaskTrack; var cm = carMask; if (t == null || cm == null) return -1f;
+        i = ((i % t.N) + t.N) % t.N; var p = t.pts[i];
+        float wx = x - (float)p.x, wz = z - (float)p.y;
+        float lat = wx * (float)p.nx + wz * (float)p.ny, along = (float)(i * t.ds) + wx * (float)p.tx + wz * (float)p.ty;
+        float fc = Mathf.Clamp((lat + CarHalf) / CarStep, 0f, cmCols - 1.001f), fr = along / cmStep - 0.5f;
+        int c0 = (int)fc; float u = fc - c0;
+        int r0 = Mathf.FloorToInt(fr); float v = fr - r0;
+        r0 = ((r0 % cmRows) + cmRows) % cmRows; int r1 = r0 + 1 == cmRows ? 0 : r0 + 1;
+        float a = Mathf.Lerp(cm[r0 * cmCols + c0], cm[r0 * cmCols + c0 + 1], u), b = Mathf.Lerp(cm[r1 * cmCols + c0], cm[r1 * cmCols + c0 + 1], u);
+        return Mathf.Lerp(a, b, v) * (1f / 255f);
+    }
+    // a car's sun (the player's: GameManager), lit as the road is where it stands: the sharp mask where the sun's rays
+    // to its body (0.6 m up) leave the road, at its nose, middle and tail, with the coarse bake lifted near the mask's
+    // shade as the road's own light has it (SplitRoad). Without a mask (or at night) the bake alone, as before.
+    // Under trees the car now dims exactly where the road is shaded and its own shadow is cut away (CarBlob), instead
+    // of a sunlit car with no shadow on a shaded road.
+    public static float CarSun(int i, Vector3 pos, Vector3 fwd)
+    {
+        float bake = LightBake.Sun(pos.x, pos.z, pos.y + 0.6f);
+        if (MaskTrack == null || carMask == null || LightBake.Night) return bake;
+        Vector3 s = LightBake.ToSun; float k = 0.6f / Mathf.Max(s.y, 0.15f);
+        float ox = pos.x - s.x * k, oz = pos.z - s.z * k, fx = fwd.x * 1.5f, fz = fwd.z * 1.5f;
+        float m0 = SunNear(i, ox + fx, oz + fz), m1 = SunNear(i, ox, oz), m2 = SunNear(i, ox - fx, oz - fz);
+        float mn = Mathf.Min(m0, Mathf.Min(m1, m2));
+        return (m0 + m1 + m2) * (1f / 3f) * Mathf.Clamp01(bake + (1f - mn) * 1.1f);
     }
 
     // ---------------------------------------------------------------- the road's vertex colours

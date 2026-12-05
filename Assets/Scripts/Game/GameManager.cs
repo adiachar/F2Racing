@@ -17,7 +17,7 @@ public partial class GameManager : MonoBehaviour
     CarModel model;
     Camera cam;
     double acc, simTime;
-    int surface, idx = -1, prevIdx = -1;
+    int surface, idx = -1, prevIdx = -1, litIdx = -1;
     double frontSpin, px, py, ph, pd, psi, renderDelta, renderSteer;
     readonly SteerFilter steerF = new SteerFilter(); bool steerReset = true; // smooth steering for the physics steps (SteerFilter.cs)
 
@@ -842,8 +842,14 @@ public partial class GameManager : MonoBehaviour
         model.Apply(rx, ry, rh, rd, visF, visR, gLon, gLat);
         if (LightBake.Active && LightBake.CarSun != null)
         {
-            // the cars' sun dims when the player's car is inside a baked shadow
-            float lit = playground ? 1 : LightBake.Sun((float)car.x, (float)car.y, model.transform.position.y + 0.6f);
+            // the cars' sun dims when the player's car is in shade: the road's own sharp sun mask where it stands
+            // (RoadShadow.CarSun; the bake alone without one), so the car and its shadow agree with the road under trees
+            float lit = 1;
+            if (!playground)
+            {
+                if (idx < 0) litIdx = track.Nearest(car.x, car.y, litIdx).idx; // (screenshots: no physics step sets idx)
+                lit = RoadShadow.CarSun(idx >= 0 ? idx : litIdx, model.transform.position, model.transform.forward);
+            }
             carLit += (lit - carLit) * Mathf.Min(1, dt * 8);
             LightBake.CarSun.intensity = 1.25f * (0.12f + 0.88f * carLit) * Sky.CarSunShare; // (the cars' own sun level: Sky.SunAt carSun)
             Shader.SetGlobalFloat("_CarLit", carLit);
