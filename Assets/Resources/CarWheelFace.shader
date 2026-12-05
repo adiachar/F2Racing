@@ -32,10 +32,12 @@ Shader "F2/CarWheelFace"
             #pragma target 3.0
             #pragma multi_compile_fog
             #pragma multi_compile_local __ F2_GHOST // ghost twin material only (CarGhost.cs)
+            #pragma multi_compile __ F2_ULTRA_SHADOWS // Ultra level only: the car's real sun shadow (UltraShadow.cs)
             #include "UnityCG.cginc"
             #include "Grade.cginc"
             #include "Lighting.cginc"
             #include "CarGhost.cginc"
+            #include "UltraShadow.cginc"
 
             float _Ghost;
             fixed4 _Color, _Cover; half4 _Glow; half _Blur, _Dust, _CoverR;
@@ -87,7 +89,7 @@ Shader "F2/CarWheelFace"
                 env = lerp(env, gr, 1.0 - smoothstep(-0.2, 0.015, R.y));
                 env *= lerp(0.35, 1.0, _CarLit);
                 float nh = saturate(dot((float3)N, (float3)normalize(L + V)));
-                half3 sun = _LightColor0.rgb;
+                half3 sun = _LightColor0.rgb * (half)F2UltraShadow(i.wp, (float3)n0, (float)dot(n0, L)); // Ultra: bodywork / suspension shadows on the wheel (1 below Ultra)
                 half3 light = ndl * sun + i.amb;
                 // rim (metal): little diffuse, the sky tinted by the metal, a soft highlight (spread by the smear)
                 half3 rimC = sc * light * 0.35 + env * sc * 0.85 + (half)pow(nh, 80.0) * ndl * 2.5 * sc * sun * dustK;

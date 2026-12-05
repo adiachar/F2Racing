@@ -169,7 +169,10 @@ public partial class GameManager : MonoBehaviour
     }
 
     // Graphics level (a setting). Auto starts at Medium and steps down if the phone cannot hold about 50 fps.
-    static readonly string[] GfxNames = { "Auto", "Low", "Medium", "High" }; int gfxIdx; int gfxLevel = 2;
+    // Ultra (4, never picked by Auto): High plus real sun shadows on the cars and drivers (UltraShadow.cs), the sharper
+    // 3D picture on Auto resolution (RenderScale.UltraBoost) and the Ultra-only world / light detail elsewhere, which reads
+    // WorldBuilder.Gfx / LiveGfx >= 4 (signature: shadowDistance 120) or the global shader keyword F2_ULTRA.
+    static readonly string[] GfxNames = { "Auto", "Low", "Medium", "High", "Ultra" }; int gfxIdx; int gfxLevel = 2;
     float fpsAvg = 60;
     bool autoNoShadows; // Auto switched the live shadows off (a step before Low; any graphics setting change clears it)
     void ApplyGraphics(int level) { autoNoShadows = false; SetGraphics(level); }
@@ -185,7 +188,7 @@ public partial class GameManager : MonoBehaviour
         QualitySettings.shadows = level <= 1 || LightBake.Active || !shadowsOn || autoNoShadows ? ShadowQuality.Disable : ShadowQuality.All; // baked lighting needs no shadow maps
         QualitySettings.shadowCascades = level >= 3 ? 2 : 1;
         QualitySettings.shadowResolution = level >= 3 ? ShadowResolution.High : ShadowResolution.Medium;
-        QualitySettings.shadowDistance = level >= 3 ? 90 : 55;
+        QualitySettings.shadowDistance = level >= 4 ? 120 : level >= 3 ? 90 : 55; // (also the level's signature: WorldBuilder.LiveGfx)
         // anisotropic filtering keeps the road and verges sharp at a low angle. Other files read "Disable" as "Low".
         // Medium forces at least 4x, High 8x; a texture that asks for more (its own anisoLevel) gets it, up to 16x.
         QualitySettings.anisotropicFiltering = level <= 1 ? AnisotropicFiltering.Disable : AnisotropicFiltering.Enable; // per texture: road/ground/kerbs ask for 4-8x themselves; forcing it on trees and people cost 1-3 ms
@@ -193,6 +196,12 @@ public partial class GameManager : MonoBehaviour
         QualitySettings.globalTextureMipmapLimit = 0; // full-size textures on every level (some default levels halve them)
         if (cam != null) cam.farClipPlane = level <= 1 ? 1500 : 2500;
         ApplyPerfLevel(level); // per-level cuts: car shader detail, wheel faces, car effects, glare, grade (GameManagerPerf.cs)
+        // Ultra only: the cars' / drivers' own shadow map (the Shadows setting switches it), the Ultra keyword, the Auto
+        // resolution's larger pixel budget. Low / Medium / High: all three off, nothing created.
+        bool ultra = level >= 4;
+        if (ultra) Shader.EnableKeyword("F2_ULTRA"); else Shader.DisableKeyword("F2_ULTRA");
+        UltraShadow.Apply(ultra && shadowsOn);
+        if (RenderScale.UltraBoost != ultra) { RenderScale.UltraBoost = ultra; RenderScale.Apply(); }
     }
     // Frame rate, then the graphics level, then (last) the resolution: FramePacing in GameManagerPerf.cs. The frame rate is
     // always a steady rate the screen divides evenly (60 / 40 / 30 on 120 Hz); every step is one-way within a session.
@@ -835,6 +844,7 @@ public partial class GameManager : MonoBehaviour
             LightBake.CarSun.intensity = 1.25f * (0.12f + 0.88f * carLit) * Sky.CarSunShare; // (the cars' own sun level: Sky.SunAt carSun)
             Shader.SetGlobalFloat("_CarLit", carLit);
         }
+        if (UltraShadow.Enabled) { UltraShadow.MainCam = cam; UltraShadow.Car = model.transform; UltraShadow.Sun = LightBake.Active && LightBake.CarSun != null ? LightBake.CarSun : RenderSettings.sun; UltraShadow.Rivals = rivalModels; } // (Ultra: the shadow box follows the player's car)
         model.SetBrake(car.brake > 0.05); model.SetSteer((float)renderSteer);
         model.Feed(car, dt, surface == 0);
         for (int i = 0; i < rivals.Count; i++)
