@@ -13,6 +13,7 @@
 //  * The chain-link of the catch / debris fences (FenceAlpha: 6 cm diamonds, ~1 cm wire, two cables a metre).
 // Pure functions of (pixel, seed): only Color32 and Mathf, so Tools can preview them outside Unity.
 using UnityEngine;
+using static ProcNoise;
 
 public static class BarrierArt
 {
@@ -41,21 +42,7 @@ public static class BarrierArt
     }
 
     // ---------------------------------------------------------------- helpers
-    static float Hash(int x, int y, int s)
-    {
-        unchecked
-        {
-            int h = x * 374761393 + y * 668265263 + s * 2147483;
-            h = (h ^ (int)((uint)h >> 13)) * 1274126177;
-            return (uint)(h ^ (int)((uint)h >> 16)) / 4294967296f;
-        }
-    }
-    static float Noise(float x, float y, int s)
-    {
-        int i = Mathf.FloorToInt(x), j = Mathf.FloorToInt(y); float a = x - i, b = y - j;
-        a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
-        return Mathf.Lerp(Mathf.Lerp(Hash(i, j, s), Hash(i + 1, j, s), a), Mathf.Lerp(Hash(i, j + 1, s), Hash(i + 1, j + 1, s), a), b);
-    }
+    // Hash, Noise: shared, byte-identical copies in ProcNoise.cs (using static ProcNoise)
     static float Fbm(float x, float y, int s) => 0.5f * Noise(x, y, s) + 0.3f * Noise(x * 2.1f + 7.3f, y * 2.1f, s + 1) + 0.2f * Noise(x * 4.3f, y * 4.3f + 3.1f, s + 2);
     static float SStep(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3f - 2f * t); }
     static byte B(float v) => (byte)Mathf.Clamp(v + 0.5f, 0f, 255f);

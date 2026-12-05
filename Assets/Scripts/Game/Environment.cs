@@ -14,6 +14,7 @@
 using System.Collections.Generic;
 using FormulaSim;
 using UnityEngine;
+using static ProcNoise;
 
 public enum TreeKind { None, Spruce, Broadleaf, Pine, Palm, Scrub }
 public enum MarkKind { Tower, Wheel, Wing, Sculpture, Casino, Hotel, Bridge, Blocks }
@@ -323,21 +324,7 @@ public static class Environment
     }
 
     // ---------------------------------------------------------------- noise
-    static float Hash(int x, int y, int s)
-    {
-        unchecked
-        {
-            int h = x * 374761393 + y * 668265263 + s * 2147483;
-            h = (h ^ (int)((uint)h >> 13)) * 1274126177;
-            return (uint)(h ^ (int)((uint)h >> 16)) / 4294967296f;
-        }
-    }
-    static float Noise(float x, float y, int s)
-    {
-        int i = Mathf.FloorToInt(x), j = Mathf.FloorToInt(y); float a = x - i, b = y - j;
-        a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
-        return Mathf.Lerp(Mathf.Lerp(Hash(i, j, s), Hash(i + 1, j, s), a), Mathf.Lerp(Hash(i, j + 1, s), Hash(i + 1, j + 1, s), a), b);
-    }
+    // Hash, Noise: shared, byte-identical copies in ProcNoise.cs (using static ProcNoise)
     static float Fbm(float x, float y, int s) => (Noise(x, y, s) + 0.5f * Noise(x * 2.03f, y * 2.03f, s + 1) + 0.25f * Noise(x * 4.1f, y * 4.1f, s + 2)) / 1.75f;
 
     // ================================================================ terrain
