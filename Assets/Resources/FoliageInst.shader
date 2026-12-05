@@ -27,6 +27,7 @@ Shader "F2/FoliageInst"
         _Wind ("Wind: dir x, dir z, amplitude m, speed", Vector) = (0.8, 0.6, 0.22, 1.3)
         _SunDir ("Towards the sun (world)", Vector) = (0.4, 0.6, -0.5, 0)
         _Trans ("Back-light: tint rgb, strength", Vector) = (1.2, 1.4, 0.5, 0.9)
+        _EdgeFade ("Edge-on clump fade: scale, offset", Vector) = (2.5, 0.5, 0, 0)
     }
     CGINCLUDE
     #define F2_FOLIAGE_INST 1
@@ -41,6 +42,7 @@ Shader "F2/FoliageInst"
     };
     sampler2D _BakeTex;
     float4 _BakeTex_TexelSize; // (1/2048, 1/rows, 2048, rows)
+    float4 _EdgeFade; // (ModelInstancing.EdgeFade)
     UNITY_INSTANCING_BUFFER_START(FoliageProps)
         UNITY_DEFINE_INSTANCED_PROP(float4, _Inst) // float4 only (half members in an instanced buffer break on some mobile drivers)
     UNITY_INSTANCING_BUFFER_END(FoliageProps)
@@ -64,13 +66,13 @@ Shader "F2/FoliageInst"
         float other = step(0.5, abs(v.uv1.z - species)) * step(-0.5, v.uv1.z);
         o.pos = lerp(o.pos, float4(0.0, 0.0, 2.0, 1.0), other);
         o.fade = inst.w;
-        // edge-on fade: |cos| of the angle between the clump's plane normal and the view, gone below ~0.12 (seen within
-        // ~7 degrees of its edge), whole from ~0.42 (65 degrees); wood (zero normal) stays whole
+        // edge-on fade: |cos| of the angle between the clump's plane normal and the view; with _EdgeFade (2.5, 0.5) gone
+        // below 0.2 (seen within ~12 degrees of its edge), whole from 0.6 (53 degrees); wood (zero normal) stays whole
         float3 wp = mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1.0)).xyz;
         float3 nw = mul((float3x3)unity_ObjectToWorld, v.normal);
         float nn = dot(nw, nw);
         float cs = abs(dot(nw, normalize(_WorldSpaceCameraPos.xyz - wp))) * rsqrt(max(nn, 1e-8));
-        o.edge = lerp(1.0, saturate(cs * 3.3 - 0.4), saturate(dot(v.normal, v.normal) * 4.0));
+        o.edge = lerp(1.0, saturate(cs * _EdgeFade.x - _EdgeFade.y), saturate(dot(v.normal, v.normal) * 4.0));
         return o;
     }
     // the LOD cross-fade: a fixed screen-space dither (interleaved gradient noise), complementary for the two LODs
