@@ -26,13 +26,14 @@
 # PNG alpha inside it. Alpha (v2): 0.5 * tint + 0.5 * accent (People2.shader), hair-card coverage in card islands.
 #
 # PPL2 format (little endian):
-#   'PPL2', version i32 (2; v1 = no nth / accent arrays, alpha = tint amount), nj i32 (22)
+#   'PPL2', version i32 (3 when a mesh has occlusion, else 2; v1 = no nth / accent arrays, alpha = tint amount), nj i32 (22)
 #   atlas: jpgLen u32, jpg, pngLen u32, png (8-bit grey alpha, see above; rgb under the tint = a detail grey);
 #          both 0: the atlas is <pack>_atlas.png next to the pack (RGBA)
 #   nBody; per body: name (u8 len + ascii), flags u8 (1 female, 2 driver), pscale f32, height f32,
 #          rest local T (3 f32) + Q (4 f32) per joint, bindpose 16 f32 per joint (row-major), nVar i32 (4: People.G*),
 #          nLod i32 (3 or 4); per variant per LOD: nv, nt, nth i32 (hair-card tris, the 2nd sub-mesh), pos 3 f32, normal 3 i8,
-#          uv 2 u16, region u8, accent region u8, bone idx 4 u8, weight 4 u8, indices 3 u16 per tri (nt, then nth)
+#          uv 2 u16, region u8, accent region u8, [v3: occlusion u8 (0 open .. 255 shut; People2Hero)], bone idx 4 u8,
+#          weight 4 u8, indices 3 u16 per tri (nt, then nth)
 #   nClip; per clip: name (u8 len + ascii), fps f32, frames i32, loop u8, stride f32 (m per cycle, 0 = none),
 #          quats (frames x nj x 4 i16), pelvis (frames x 3 f32)
 import os, sys, struct, io
@@ -676,9 +677,10 @@ def body_variants(base_lods, gears, B):
 
 
 def write_pack(path, atlas_bytes, bodies, clips, external=None):
-    """PPL2 version 2. external: an RGBA atlas (uint8 array) written next to the pack as <name>_atlas.png (Unity imports
+    """PPL2 version 2 (3 with per-vertex occlusion). external: an RGBA atlas (uint8 array) written next to the pack as <name>_atlas.png (Unity imports
     it, ASTC on Android: no runtime decode / compression); the pack then holds empty jpg / png blocks"""
-    o = bytearray(b'PPL2'); o += struct.pack('<ii', 2, 22)
+    ver = 3 if any('AO' in m for b in bodies for var in b['lods'] for m in var) else 2   # (v3: + occlusion per vertex)
+    o = bytearray(b'PPL2'); o += struct.pack('<ii', ver, 22)
     if external is not None:
         jpg, png = b'', b''
         Image.fromarray(external, 'RGBA').save(path[:-len('.bytes')] + '_atlas.png', optimize=True)
@@ -701,6 +703,7 @@ def write_pack(path, atlas_bytes, bodies, clips, external=None):
                 uv = m['UV'].copy(); uv[:, 1] = 1 - uv[:, 1]  # (Unity: v up)
                 o += np.clip(np.round(uv * 65535), 0, 65535).astype('<u2').tobytes()
                 o += m['R'].astype(np.uint8).tobytes(); o += m.get('A', m['R']).astype(np.uint8).tobytes()
+                if ver >= 3: o += np.asarray(m.get('AO', np.zeros(len(m['P']))), np.uint8).tobytes()
                 o += bi.tobytes(); o += bw.tobytes()
                 o += m['I'].astype('<u2').tobytes(); o += IH.astype('<u2').tobytes()
     o += struct.pack('<i', len(clips))

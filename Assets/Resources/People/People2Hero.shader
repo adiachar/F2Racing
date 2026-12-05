@@ -9,9 +9,10 @@
 // on the printed logos), and the lacquered helmet / visor mirror a studio's soft boxes (an overhead strip and a side
 // panel in the reflection) instead of only the soft SH. The atlas is read with a small negative mip bias (sharper logo
 // and name prints on the suit). The matte team cloth is a little greyer than the palette, and the result goes through a
-// soft camera shoulder (in the grade's exposure) before the grade (lit white keeps its folds, bright red does not clip flat); the folds' shadows
-// are baked into the atlas (Tools/People2/anny/ao_bake.py). Precision: no comparisons, no step() (GLES3 / Vulkan rule);
-// float maths.
+// soft camera shoulder (in the grade's exposure) before the grade (lit white keeps its folds, bright red does not clip flat). The
+// pack's occlusion per vertex (v3, vertex colour b: Tools/People2/driver_new.py hero_ao, baked in the bind pose against the
+// whole figure) darkens the sky light under the helmet, the arms and in the folds, and the key light a little (soft shadow
+// below Ultra); 0 in older packs. Precision: no comparisons, no step() (GLES3 / Vulkan rule); float maths.
 Shader "F2/People2Hero"
 {
     Properties { _MainTex ("Atlas", 2D) = "white" {} _NrmTex ("Detail normals", 2D) = "bump" {} }
@@ -43,6 +44,7 @@ Shader "F2/People2Hero"
                 float4 pal : TEXCOORD1; float3 acc : TEXCOORD2;
                 float3 wn : TEXCOORD3; float4 wt : TEXCOORD4; float3 wp : TEXCOORD5;
                 UNITY_FOG_COORDS(6)
+                float occ : TEXCOORD7;
             };
 
             v2f vert (appdata v)
@@ -55,6 +57,7 @@ Shader "F2/People2Hero"
                 o.wn = UnityObjectToWorldNormal(v.normal);
                 o.wt = float4(UnityObjectToWorldDir(v.tangent.xyz), v.tangent.w * unity_WorldTransformParams.w);
                 o.wp = mul(unity_ObjectToWorld, v.vertex).xyz;
+                o.occ = v.color.b;   // (pack v3: the hero's occlusion baked in its bind pose; 0 = open)
                 UNITY_TRANSFER_FOG(o, o.pos);
                 return o;
             }
@@ -69,7 +72,7 @@ Shader "F2/People2Hero"
                 float matte = 1.0 - saturate(gloss * 3.0);
                 // dyed cloth is never as pure as paint: the matte team colour a little greyer (not the lacquered helmet)
                 float la = dot(alb, float3(0.299, 0.587, 0.114));
-                alb = lerp(alb, float3(la, la, la), 0.2 * matte * amt);
+                alb = lerp(alb, float3(la, la, la), 0.28 * matte * amt) * (1.0 - 0.06 * matte * amt);   // (and a little deeper, as dyed cloth in the previews)
 
                 // the knit: a diamond weave every ~4 atlas texels (~3 mm on the suit), on tinted matte cloth only
                 float2 q = i.uv * float2(4096.0, 2048.0) * 1.5708;          // (2 pi / 4 texels)
@@ -93,22 +96,30 @@ Shader "F2/People2Hero"
                 float nl = dot(n, L);
                 float ush = F2UltraShadow(i.wp, N0, dot(N0, L)); // Ultra: arms, helmet, collar shadows (geometric normal; 1 below Ultra)
                 float diff = saturate((nl + 0.25) / 1.25) * ush;
-                float3 amb = ShadeSH9(float4(n, 1.0));
+                // occlusion (Adi: the game should look like the path-traced preview): the sky light cannot reach under the
+                // helmet, the arms, into the folds; the key light only partly (no shadow maps below Ultra), reflections as the sky
+                float occ = saturate(i.occ), ao = 1.0 - occ;
+                float3 amb = ShadeSH9(float4(n, 1.0)) * ao;
                 float3 H = normalize(L + V);
                 float spec = pow(saturate(dot(n, H)), 8.0 + 56.0 * gloss) * gloss * saturate(nl * 4.0) * (0.25 + 1.25 * gloss) * ush;
                 float nv = saturate(dot(n, V));
                 float fr = 1.0 - nv; fr *= fr;
                 float3 R = reflect(-V, n);
-                float3 refl = ShadeSH9(float4(R, 1.0)) * (gloss * gloss) * (0.15 + 0.6 * fr);
+                float3 refl = ShadeSH9(float4(R, 1.0)) * (gloss * gloss) * (0.15 + 0.6 * fr) * ao;
                 // lacquer (helmet shell, visor): two studio soft boxes in the reflection, an overhead strip and a side panel
                 float lac = saturate((gloss - 0.55) * 3.0);
                 float box = smoothstep(0.78, 0.92, R.y) * (1.0 - smoothstep(0.22, 0.40, abs(R.x)))
                           + 0.5 * smoothstep(0.80, 0.93, R.x) * (1.0 - smoothstep(0.15, 0.35, abs(R.y)));
                 refl += box * lac * (0.30 + 0.30 * fr) * (0.5 * _LightColor0.rgb + 0.3);
                 // fabric sheen: soft light skimming the cloth at grazing angles, tinted by the cloth (matte parts only)
-                float3 sheen = alb * (fr * fr * 0.9 + fr * 0.15) * (diff * _LightColor0.rgb * 0.6 + amb * 0.5) * matte;
-                float3 lit = (diff * _LightColor0.rgb + amb * 0.9) * (0.35 + 0.65 * cav);   // (ambient 1.1 -> 0.9: more shape from the key light, less flat fill)
-                float3 col = alb * lit + sheen * cav + (spec * _LightColor0.rgb + refl) * cav + fr * 0.04 * amb;
+            #if defined(F2_ULTRA_SHADOWS)
+                float kocc = 1.0 - 0.2 * occ;    // (Ultra: real shadows on the key light, only the folds' share)
+            #else
+                float kocc = 1.0 - 0.55 * occ;   // (the key light's share of the occlusion: a soft stand-in for its shadow)
+            #endif
+                float3 sheen = alb * (fr * fr * 0.5 + fr * 0.12) * (diff * kocc * _LightColor0.rgb * 0.6 + amb * 0.5) * matte;   // (softer: the previews' cloth has no velvet rim)
+                float3 lit = (diff * kocc * _LightColor0.rgb + amb * 0.9) * (0.35 + 0.65 * cav);   // (ambient 1.1 -> 0.9: more shape from the key light, less flat fill)
+                float3 col = alb * lit + sheen * cav + (spec * kocc * _LightColor0.rgb + refl) * cav + fr * 0.04 * amb;
                 // a camera's shoulder (Adi: under the bright menu light the suit looked flat and fake, the red at full
                 // strength and the white blown out): the brightest channel rolls off above 0.5 towards 0.88 with the hue
                 // kept, so lit white still shows its folds, and strong highlights lose a little colour as on film

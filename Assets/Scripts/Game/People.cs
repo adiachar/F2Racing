@@ -257,7 +257,7 @@ public static class People
         {
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(ta.bytes));
             if (new string(r.ReadChars(4)) != "PPL2") return;
-            int ver = r.ReadInt32(); if (r.ReadInt32() != NJ || ver > 2) return;
+            int ver = r.ReadInt32(); if (r.ReadInt32() != NJ || ver > 3) return;
             var jpg = r.ReadBytes((int)r.ReadUInt32()); var png = r.ReadBytes((int)r.ReadUInt32());
             Material mat = null, hair = null, hero = null;
             var sh = Resources.Load<Shader>("People/People2");
@@ -344,7 +344,8 @@ public static class People
         return t;
     }
 
-    // v2: + hair-card triangles (second sub-mesh) and an accent region per vertex (vertex colour G)
+    // v2: + hair-card triangles (second sub-mesh) and an accent region per vertex (vertex colour G); v3: + baked
+    // occlusion per vertex (vertex colour B, 0 open .. 255 shut: the hero driver's, read by People2Hero only)
     static Mesh ReadMesh2(System.IO.BinaryReader r, Body B, string name, int ver, bool tangents)
     {
         int nv = r.ReadInt32(), nt = r.ReadInt32(), nh = ver >= 2 ? r.ReadInt32() : 0;
@@ -354,6 +355,7 @@ public static class People
         for (int i = 0; i < nv; i++) uv[i] = new Vector2(r.ReadUInt16() / 65535f, r.ReadUInt16() / 65535f);
         for (int i = 0; i < nv; i++) { byte reg = r.ReadByte(); col[i] = new Color32(reg, reg, 0, 255); }
         if (ver >= 2) for (int i = 0; i < nv; i++) col[i].g = r.ReadByte();
+        if (ver >= 3) for (int i = 0; i < nv; i++) col[i].b = r.ReadByte();
         var bi = r.ReadBytes(nv * 4); var bwt = r.ReadBytes(nv * 4);
         for (int i = 0; i < nv; i++)
         {

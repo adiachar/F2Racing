@@ -31,6 +31,7 @@ ANNY_GLB = 'Art/People3/driver_anny/driver_anny.glb'
 DECAL_OBJ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../Art/People3/driver_anny/suit_fit_points.npy')
 HEAD, SPINE3 = 5, 3
 AO_BAKE, AO_DIST, AO_STRENGTH = False, 0.16, 0.85   # baked ambient occlusion (bake_ao): off (Adi: it read as a dirty suit in game), ray reach (m), strength
+HERO_AO, HERO_AO_DIST = True, 0.16   # per-vertex occlusion of the hero LOD in its bind pose for People2Hero (hero_ao; pack v3)
 CREW_ALBEDO = 'Art/People3/driver_anny/crew_albedo.png'   # the pit crew's overalls (people3.build_crew, Resources/People2/people4)
 CREW_SKIP = ('name', 'num', 'flagname')   # the driver's own stickers the crew do not wear
 APOSE = True   # bind the driver in the fitted suit's own pose (arms ~48 deg down), not the game's T-pose (apose)
@@ -511,8 +512,9 @@ def build(repo, A, Q, rect, crew=False):
     if ANNY and AO_BAKE: bake_ao(A, lods[0])
     if not bare:
         if APOSE: apose(src, [lods])
+        if ANNY and HERO_AO and not crew: hero_ao(lods[0])
         if os.environ.get('F2_DUMP') and not crew:
-            np.savez(os.environ['F2_DUMP'], **{f'helm_{k}': lods[0][k] for k in ('P', 'N', 'UV', 'I', 'KW', 'R', 'A')})
+            np.savez(os.environ['F2_DUMP'], **{f'helm_{k}': lods[0][k] for k in ('P', 'N', 'UV', 'I', 'KW', 'R', 'A', 'AO') if k in lods[0]})
         if os.environ.get('F2_DUMP_REST') and APOSE and not crew:   # (the hero LOD skinned to the T-pose rest with the game's weights: a far pose from the bind, to look at the logos bending)
             m = dict(lods[0]); bi, bw = B.quant_weights(m['KW'])
             Mx = np.einsum('vk,vkab->vab', bw / 255.0, src.T_rest[bi.astype(int)])
@@ -561,6 +563,27 @@ def bake_ao(A, m):
     lin = 1.0 - AO_STRENGTH * occ                       # (linear light; the atlas colour is sRGB)
     A.rgb *= (lin ** (1 / 2.2))[..., None]
     print('  ao baked into the atlas: mean %.3f, texels %d' % (ao.mean(), int(cov.sum())))
+
+
+def hero_ao(m):
+    """(Adi: "why are we having it like the game when we can have it like the preview": the path-traced preview has soft
+    shadow from the light all round, under the helmet, the arms, in the folds; the game's ambient is one flat sky)
+    ambient occlusion of the hero LOD in its bind pose (anny/ao_bake.py, Blender ray casts against the whole figure:
+    helmet, collar, arms, folds), welded and smoothed over 1 cm (no seams, no ray noise), per vertex in the pack (v3,
+    vertex colour b: 0 open .. 255 shut). Not in the colour: People2Hero takes it off the sky light (and a part of the
+    key light), so a lit fold keeps its colour (the atlas bake read as a dirty suit); every other shader ignores it."""
+    import subprocess, tempfile
+    from scipy.spatial import cKDTree
+    tmp = tempfile.mkdtemp()
+    np.savez(f'{tmp}/in.npz', P=m['P'], N=m['N'], I=m['I'])
+    r = subprocess.run(['blender', '-b', '-P', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'anny', 'ao_bake.py'), '--',
+                        f'{tmp}/in.npz', f'{tmp}/ao.npy', '96', str(HERO_AO_DIST)], capture_output=True, text=True)
+    if not os.path.exists(f'{tmp}/ao.npy'): print('  hero ao failed:', r.stdout[-400:], r.stderr[-400:]); return
+    occ = 1.0 - np.load(f'{tmp}/ao.npy').astype(np.float64)
+    nb = cKDTree(m['P']).query_ball_point(m['P'], 0.01)
+    occ = np.array([occ[j].mean() for j in nb])
+    m['AO'] = np.clip(np.round(occ * 255), 0, 255).astype(np.uint8)
+    print('  hero ao: mean occlusion %.3f, 90%% %.3f' % (occ.mean(), np.percentile(occ, 90)))
 
 
 def apose(src, rows):
