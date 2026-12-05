@@ -93,10 +93,14 @@ public static class RenderScale
         NativeW = Mathf.Max(w, h); NativeH = Mathf.Min(w, h); // the game is landscape only
     }
 
+    // Ultra graphics level (GameManager.SetGraphics; very high-end phones): Auto aims at UltraBudget instead (2400 x 1080
+    // -> 96 %, nearly native). Low / Medium / High keep PixelBudget.
+    public const float UltraBudget = 2.4e6f;
+    public static bool UltraBoost;
     public static float AutoScale(int w, int h)
     {
-        float px = (float)w * h;
-        return px <= PixelBudget ? 1f : Mathf.Max(MinScale, Mathf.Sqrt(PixelBudget / px));
+        float px = (float)w * h, b = UltraBoost ? UltraBudget : PixelBudget;
+        return px <= b ? 1f : Mathf.Max(MinScale, Mathf.Sqrt(b / px));
     }
 
     public static void Apply()
@@ -154,6 +158,12 @@ public class RenderScaleRT : MonoBehaviour
 {
     Camera main, blit; RenderTexture rt; Material mat; CommandBuffer cb;
     int rtAA; bool wasActive; static readonly int SharpId = Shader.PropertyToID("_F2UpSharp"), CasId = Shader.PropertyToID("_F2UpCas");
+    // Ultra bloom (UltraLook.cs, Bloom.shader): three small glow levels made from the 3D target in the same command
+    // buffer, added in the upscale pass. Off below Ultra (no targets, no passes). At Ultra the off-screen target is used
+    // even at full resolution, so the bloom has a picture to read (one extra full-screen pass, Ultra only).
+    RenderTexture b1, b2, b3; Material bloomMat; bool bloomOn, bloomTried;
+    static readonly int Bloom1Id = Shader.PropertyToID("_F2Bloom1"), Bloom2Id = Shader.PropertyToID("_F2Bloom2"),
+        Bloom3Id = Shader.PropertyToID("_F2Bloom3"), BloomKId = Shader.PropertyToID("_F2BloomK");
     // adaptive scale: the current 10 s window and the session's worst
     readonly FrameTiming[] ft = new FrameTiming[1];
     float winSum, winT, worst; int winN, wins; bool hot;
@@ -166,7 +176,8 @@ public class RenderScaleRT : MonoBehaviour
         wasActive = main != null && main.isActiveAndEnabled;
         Sample();
 
-        bool want = act && RenderScale.HudNative && (mat != null || MakeMat());
+        bool bloom = act && UltraLook.Live && BloomMat();
+        bool want = act && (RenderScale.HudNative || bloom) && (mat != null || MakeMat());
         int w = 0, h = 0;
         if (want)
         {
@@ -175,13 +186,14 @@ public class RenderScaleRT : MonoBehaviour
             int nw = RenderScale.TestMode ? sw : RenderScale.NativeW, nh = RenderScale.TestMode ? sh : RenderScale.NativeH;
             w = Mathf.Min(sw, Mathf.RoundToInt(nw * k)) & ~1;
             h = Mathf.Min(sh, Mathf.RoundToInt(nh * k)) & ~1;
-            if (w >= sw * 0.97f || w < 64 || h < 64) want = false; // no gain: the camera draws straight into the screen
+            if (!RenderScale.HudNative) { w = sw; h = sh; } // (bloom only: the screen's own size)
+            if ((w >= sw * 0.97f && !bloom) || w < 64 || h < 64) want = false; // no gain: the camera draws straight into the screen
             if (Screen.width < Screen.height) { int t = w; w = h; h = t; }
         }
         if (want)
         {
             int aa = Mathf.Max(1, QualitySettings.antiAliasing);
-            if (rt == null || rt.width != w || rt.height != h || rtAA != aa) Make(w, h, aa);
+            if (rt == null || rt.width != w || rt.height != h || rtAA != aa || bloom != bloomOn) { bloomOn = bloom; Make(w, h, aa); }
             if (main.targetTexture != rt) main.targetTexture = rt;
             mat.SetFloat(SharpId, RenderScale.Sharp);
             // the sharpen's 4 reads only on Medium / High (Low = anisotropic filtering off, GameManager.SetGraphics)
@@ -224,6 +236,15 @@ public class RenderScaleRT : MonoBehaviour
         rt.Create(); rtAA = aa;
         if (main.targetTexture == old) main.targetTexture = rt;
         cb.Clear();
+        FreeBloom();
+        if (bloomOn)
+        {
+            b1 = BloomRT(w / 4, h / 4); b2 = BloomRT(w / 8, h / 8); b3 = BloomRT(w / 16, h / 16);
+            cb.Blit(rt, b1, bloomMat, 0); cb.Blit(b1, b2, bloomMat, 1); cb.Blit(b2, b3, bloomMat, 1);
+            mat.SetTexture(Bloom1Id, b1); mat.SetTexture(Bloom2Id, b2); mat.SetTexture(Bloom3Id, b3);
+            mat.SetVector(BloomKId, new Vector4(0.26f, 0.45f, 0.35f, 0.40f)); // strength; tight, mid, wide glow
+        }
+        else mat.SetVector(BloomKId, Vector4.zero);
         cb.Blit(rt, BuiltinRenderTextureType.CameraTarget, mat);
         if (old != null) { old.Release(); Destroy(old); }
         Debug.Log($"RenderScale: 3D target {w}x{h} {aa}x MSAA, screen {Screen.width}x{Screen.height}");
@@ -251,7 +272,31 @@ public class RenderScaleRT : MonoBehaviour
         wins = 0; worst = 0f; hot = false; winSum = 0f; winT = 0f; winN = 0;
     }
 
-    void OnDestroy() { if (rt != null) { rt.Release(); Destroy(rt); } }
+    bool BloomMat()
+    {
+        if (bloomMat != null) return true;
+        if (bloomTried) return false;
+        bloomTried = true;
+        var sh = Resources.Load<Shader>("Bloom");
+        if (sh == null || !sh.isSupported) return false;
+        bloomMat = new Material(sh) { name = "F2Bloom" };
+        return true;
+    }
+    static RenderTexture BloomRT(int w, int h)
+    {
+        var t = new RenderTexture(Mathf.Max(8, w), Mathf.Max(8, h), 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB)
+        { name = "F2Bloom", useMipMap = false, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+        t.Create();
+        return t;
+    }
+    void FreeBloom()
+    {
+        if (b1 != null) { b1.Release(); Destroy(b1); b1 = null; }
+        if (b2 != null) { b2.Release(); Destroy(b2); b2 = null; }
+        if (b3 != null) { b3.Release(); Destroy(b3); b3 = null; }
+    }
+
+    void OnDestroy() { if (rt != null) { rt.Release(); Destroy(rt); } FreeBloom(); }
 }
 
 // a few frames after start-up: if the screen is still bigger than asked (the request came before the surface), ask again

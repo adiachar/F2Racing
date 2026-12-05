@@ -17,7 +17,8 @@
 //           ground with a view-dependent Fresnel term (Schlick, F0 0.04) and the sun in a small glint, whatever the bake
 //           says about their light: shaded glass still shows the bright sky. The sky is worked out from the fog colour
 //           (horizon) and a deeper blue overhead; the sun direction is Sky.cs's _F2HazeSun. Everything else unchanged.
-//           At dusk / night (_F2Night, set by Trackside.Build) some panes glow warm (offices still lit).
+//           At dusk / night (_F2Night, set by Trackside.Build) some panes glow warm (offices still lit). Texels with
+//           alpha 1 (barriers, walls, boards, posts: most of the atlas's pixels on screen) branch past all of it.
 //  F2_ATLAS also: texels with alpha below 0.03 are window glass (EnvTex.BuildingAtlas); they mirror the sky the same way
 //           (Fresnel, sun glint) and a share of the windows (a hash of the bay) is lit at dusk / night. The tint mask is
 //           alpha remapped from 0.06..1 (frames carry 0.055 so they are not glass). Cell 22 (map-stand crowd): every
@@ -105,20 +106,31 @@ Shader "F2/Baked"
             float _WinGlow; // 1 on the town facades (Scenery.Town, Environment blocks: EnvTex.Facade, alpha 0 = glass)
             float _FogKeep; // the wooded backdrop rings: they keep more of their own dark green through the fog (vertex only)
 
-            // sky, ground and sun mirrored in glass (float maths: see F2_LAND); gm = glass mask 0..1
-            half3 Mirror(half3 c, float gm, float3 view, float3 nrm)
+            // sky, ground and sun mirrored in glass (float maths: see F2_LAND); gm = glass mask 0..1; pane = a per-pane hash
+            // 0..1. Real curtain walls are never one flat mirror: each pane leans a little (fixing, wind, heat), so the
+            // mirrored horizon and sky step from pane to pane and the sun glints in a few panes only (the patchwork look of
+            // a glass tower). Just above the mirrored horizon sits the far skyline (hills, the buildings across the street),
+            // a soft silhouette made from the reflected direction itself: no texture, no probe. ~15 ALU.
+            half3 Mirror(half3 c, float gm, float3 view, float3 nrm, float pane)
             {
                 float3 V = normalize(view), N = normalize(nrm);
+                float3 Tw = float3(-N.z, 0.0, N.x);                              // the wall's horizontal tangent (0 on a roof)
+                float p2 = frac(pane * 13.71);
+                N = normalize(N + Tw * ((pane - 0.5) * 0.07) + float3(0.0, (p2 - 0.5) * 0.05, 0.0));
                 float3 R = reflect(-V, N);
                 float fv = 1.0 - saturate(dot(V, N)), f2 = fv * fv;
                 float fres = 0.04 + 0.96 * f2 * f2 * fv;
                 half3 hor = unity_FogColor.rgb;
                 half3 sky = lerp(hor * half3(1.04, 1.02, 1.0), hor * half3(0.52, 0.7, 1.02), (half)saturate(R.y * 1.8));
+                // the skyline: 3-9 degrees high, wandering with the direction (two incommensurate waves over x and z)
+                float sk = 0.05 + 0.035 * sin(R.x * 9.0 + 2.0 * sin(R.z * 7.0)) + 0.02 * sin(R.z * 23.0 + R.x * 5.0);
+                float sil = saturate((sk - R.y) * 60.0);
+                sky = lerp(sky, hor * half3(0.55, 0.6, 0.62), (half)sil);       // hazy blue-grey: far, but darker than the sky
                 half3 gnd = hor * half3(0.3, 0.32, 0.27);                        // the ground and tree line mirrored low down
                 half3 env = lerp(gnd, sky, (half)saturate(R.y * 10.0 + 0.5));
                 float sd = saturate(dot(R, _F2HazeSun.xyz)); sd *= sd; sd *= sd; sd *= sd; sd *= sd; sd *= sd; sd *= sd; // ^64
                 float sunOn = _F2HazeSun.w > 0.0 ? 1.0 : 0.0;
-                half k = (half)(gm * (0.22 + 0.78 * fres));
+                half k = (half)(gm * (0.3 + 0.7 * fres));
                 return lerp(c, env, k) + half3(1.0, 0.93, 0.82) * (half)(sd * 5.0 * sunOn * gm * (0.3 + 0.7 * fres));
             }
             // a warm glow in a share of the windows at dusk / night: id = the window's cell, gm = glass mask
@@ -211,16 +223,27 @@ Shader "F2/Baked"
                 c.rgb *= i.color.rgb;
             #if defined(F2_GLASS)
                 {
-                    // (float maths for the mask and the compares, see F2_LAND)
-                    float gm = saturate(1.0 - c.a);
-                    c.rgb = Mirror(c.rgb, gm, i.view, (float3)i.n);
-                    c.rgb += Lit(floor(i.uv * float2(32.0, 16.0)), gm > 0.5 ? 1.0 : 0.0); // ~one pane of the 1024 x 512 atlas
+                    // (float maths for the mask and the compares, see F2_LAND). Only glass texels pay for the mirror (~100
+                    // ALU ops): barriers, walls, boards, posts and steel (most of the atlas's pixels near the car) have
+                    // alpha 1 (RGBA32, no compression), where Mirror and Lit add exactly nothing, so they skip it. Glass is
+                    // whole blocks of texels, so the branch is coherent, as in F2_ATLAS.
+                    float gm = saturate(1.0 - (float)c.a);
+                    UNITY_BRANCH
+                    if (gm > 0.0)
+                    {
+                        float2 pid = floor(i.uv * float2(32.0, 16.0)); // ~one pane of the 1024 x 512 atlas
+                        c.rgb = Mirror(c.rgb, gm, i.view, (float3)i.n, frac(sin(dot(pid, float2(12.9898, 78.233))) * 43758.5453));
+                        if (_F2Night > 0.001) c.rgb += Lit(pid, gm > 0.5 ? 1.0 : 0.0); // (uniform branch: nothing by day)
+                    }
                 }
             #elif defined(F2_ATLAS)
             #if !defined(F2_GRADE_LOW)
-                c.rgb = Mirror(c.rgb, gmA * 0.85, i.view, (float3)i.n); // (Low: the painted sky in the texture only)
+                // (Low: the painted sky in the texture only). Only glass texels pay for the mirror: plaster, brick, roofs
+                // and frames (most of a building's pixels) skip it. Windows are whole blocks of texels, so the branch is
+                // coherent; at a far mip the glass mask is 0 or 1 per texel, never worse than computing it everywhere
+                if (gmA > 0.5) c.rgb = Mirror(c.rgb, 0.85, i.view, (float3)i.n, h);
             #endif
-                c.rgb += Lit(floor(i.uv) + i.cell.x * 31.0, gmA);
+                if (_F2Night > 0.001) c.rgb += Lit(floor(i.uv) + i.cell.x * 31.0, gmA); // (uniform branch: nothing by day)
             #elif !defined(F2_LAND) && !defined(F2_CROWD)
                 // town facades at dusk / night: a share of the windows glows warm (uv0 counts bays, so floor(uv) is one
                 // window). A uniform branch: by day and on every other plain material it costs one compare. The glass

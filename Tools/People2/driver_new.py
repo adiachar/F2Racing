@@ -33,6 +33,7 @@ HEAD, SPINE3 = 5, 3
 AO_BAKE, AO_DIST, AO_STRENGTH = False, 0.16, 0.85   # baked ambient occlusion (bake_ao): off (Adi: it read as a dirty suit in game), ray reach (m), strength
 CREW_ALBEDO = 'Art/People3/driver_anny/crew_albedo.png'   # the pit crew's overalls (people3.build_crew, Resources/People2/people4)
 CREW_SKIP = ('name', 'num', 'flagname')   # the driver's own stickers the crew do not wear
+APOSE = True   # bind the driver in the fitted suit's own pose (arms ~48 deg down), not the game's T-pose (apose)
 COLLAR_TRIM = False   # the collar's dark piping welt and the contact shadow below it: off (Adi: "something black on the neck")
 NECK_Y = 1.55            # Body_Suited faces below this keep (neck); above is the face / skull inside the helmet
 HELMET_LODS = [None, 900, 400, 150]
@@ -319,15 +320,16 @@ class Part:
 def finalize_n(parts, kinds):
     """vertex arrays straight from the glb vertices (their own normals: hard edges stay hard): parts = list of
     (Part, atlas uv per vertex (n,2), kind) -> mesh dict as build.finalize makes"""
-    P, N, UV, KW, R, Acc, I, FK = [], [], [], [], [], [], [], []
+    P, N, UV, KW, KWF, R, Acc, I, FK = [], [], [], [], [], [], [], [], []
     base = 0
     for part, uv, kind in parts:
         used = np.unique(part.I.reshape(-1)); remap = -np.ones(len(part.P), int); remap[used] = np.arange(len(used))
         P.append(part.P[used]); N.append(part.N[used]); UV.append(uv[used]); KW.append(part.KW[used])
+        KWF.append(getattr(part, 'KWF', part.KW)[used])   # (the weights it was re-posed with, where the game's differ: apose)
         r = np.full(len(used), B.KIND_REG[kind], np.uint8); a = np.full(len(used), B.ACC_REG.get(kind, B.KIND_REG[kind]), np.uint8)
         R.append(r); Acc.append(a); I.append(remap[part.I] + base); FK += [kind] * len(part.I); base += len(used)
     return dict(P=np.concatenate(P), N=np.concatenate(N), UV=np.concatenate(UV), KW=np.concatenate(KW), R=np.concatenate(R),
-                A=np.concatenate(Acc), I=np.concatenate(I), FK=np.array(FK), IH=np.zeros((0, 3), int))
+                A=np.concatenate(Acc), I=np.concatenate(I), FK=np.array(FK), IH=np.zeros((0, 3), int), KWF=np.concatenate(KWF))
 
 
 def build(repo, A, Q, rect, crew=False):
@@ -508,8 +510,15 @@ def build(repo, A, Q, rect, crew=False):
     if crew: lods = lods[1:]   # (the crew: no 20k hero LOD; up to six on screen)
     if ANNY and AO_BAKE: bake_ao(A, lods[0])
     if not bare:
+        if APOSE: apose(src, [lods])
         if os.environ.get('F2_DUMP') and not crew:
             np.savez(os.environ['F2_DUMP'], **{f'helm_{k}': lods[0][k] for k in ('P', 'N', 'UV', 'I', 'KW', 'R', 'A')})
+        if os.environ.get('F2_DUMP_REST') and APOSE and not crew:   # (the hero LOD skinned to the T-pose rest with the game's weights: a far pose from the bind, to look at the logos bending)
+            m = dict(lods[0]); bi, bw = B.quant_weights(m['KW'])
+            Mx = np.einsum('vk,vkab->vab', bw / 255.0, src.T_rest[bi.astype(int)])
+            m['P'] = np.einsum('vab,vb->va', Mx[:, :, :3], m['P']) + Mx[:, :, 3]
+            n = np.einsum('vab,vb->va', Mx[:, :, :3], m['N']); m['N'] = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-12)
+            np.savez(os.environ['F2_DUMP_REST'], **{f'helm_{k}': m[k] for k in ('P', 'N', 'UV', 'I', 'KW', 'R', 'A')})
         return src, [lods], height
     # variant 1 (People.GBare): helmet off: the suit with the head, eyes and the hair / beard shells (second sub-mesh)
     B.KIND_REG.update({'dskin': B.RNeck, 'deye': B.RNeck})
@@ -520,7 +529,7 @@ def build(repo, A, Q, rect, crew=False):
                         (eyes[k], A.map('eyes', eyes[k].uv), 'deye')], None)
         hm = finalize_n([(hair[k], A.map('hair', hair[k].uv), 'shell')], None)
         n0 = len(m['P'])
-        for key in ('P', 'N', 'UV', 'KW', 'R', 'A'): m[key] = np.concatenate([m[key], hm[key]])
+        for key in ('P', 'N', 'UV', 'KW', 'R', 'A', 'KWF'): m[key] = np.concatenate([m[key], hm[key]])
         m['IH'] = hm['I'] + n0
         blods.append(m)
         # variant 2: the helmet alone (People.DriverHelmet: held in the hand, put on at the start)
@@ -552,6 +561,27 @@ def bake_ao(A, m):
     lin = 1.0 - AO_STRENGTH * occ                       # (linear light; the atlas colour is sRGB)
     A.rgb *= (lin ** (1 / 2.2))[..., None]
     print('  ao baked into the atlas: mean %.3f, texels %d' % (ao.mean(), int(cov.sum())))
+
+
+def apose(src, rows):
+    """the finished meshes back into the fitted suit's own pose (Anny's A-pose: the arms ~48 deg down). They were re-posed
+    up to the game's T-pose by a linear blend (skin_repose) and every clip then turns the arms down again by a second
+    blend: at the shoulder the two compound (Adi: "the arms feel disconnected", "the shoulder and arm joint is very narrow
+    and the dress is very tight there"). Each vertex is put back by the exact inverse of its re-pose blend with the pack's
+    own four weights (so the T-pose rest is unchanged), and body_record binds at the A-pose (src.apose): a clip's
+    arms-down pose is then one ~35 deg blend from the shape the cloth was fitted in. In place."""
+    T = np.zeros((22, 3, 4))
+    for j in range(22):
+        node = src.idx[MIX[j]]; D = src.D[node]
+        T[j, :, :3] = D; T[j, :, 3] = src.P2[node] - D @ src.P[node]
+    for row in rows:
+        for m in row:
+            bi, bw = B.quant_weights(m.pop('KWF', m['KW']))   # (the logo patches: the cloth's own weights, not their rigid ones)
+            Mx = np.einsum('vk,vkab->vab', bw / 255.0, T[bi.astype(int)])
+            A3, c = Mx[:, :, :3], Mx[:, :, 3]
+            m['P'] = np.linalg.solve(A3, (m['P'] - c)[..., None])[..., 0]
+            n = np.einsum('vba,vb->va', A3, m['N']); m['N'] = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-12)
+    src.apose = True; src.T_rest = T
 
 
 def collar_fit(suit):
@@ -630,5 +660,6 @@ def decimated_helmet(H, target):
 def concat(a, b):
     n0 = len(a['P']); out = {}
     for k in ('P', 'N', 'UV', 'KW', 'R', 'A'): out[k] = np.concatenate([a[k], b[k]])
+    out['KWF'] = np.concatenate([a.get('KWF', a['KW']), b.get('KWF', b['KW'])])
     out['I'] = np.concatenate([a['I'], b['I'] + n0]); out['FK'] = np.concatenate([a['FK'], b['FK']]); out['IH'] = np.zeros((0, 3), int)
     return out

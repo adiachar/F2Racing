@@ -210,13 +210,16 @@ S2l = surf(0.098, -0.015, 'top', (0,))
 yr = S2l[1]   # (behind this y: the back)
 ybot = [(0.082, 0.47), (0.078, 0.44), (0.064, 0.418), (0.035, 0.411), (0.0, 0.41)]
 ybot = ybot + [(-x, z) for x, z in ybot[::-1][1:]]
-YT = 0.575   # (the tongue's sides go straight up to under the collar)
-ctrl = [surf(-0.082, YT, 'back', (0,)), surf(-0.082, 0.52, 'back', (0,))] + [surf(x, z, 'back', (0, 1)) for x, z in ybot] + \
-       [surf(0.082, 0.52, 'back', (0,)), surf(0.082, YT, 'back', (0,))]
+# (the tongue's sides go up and narrow in to the back of the neck under the collar: straight up, its top corners
+#  reached the shoulder's ridge and showed from the side as white wedges with a torn edge)
+ytop = [(0.082, 0.52), (0.07, 0.545), (0.05, 0.562), (0.045, 0.60)]   # (its top corners meet the collar's foot, z ~0.565 at the back)
+ctrl = [surf(-x, z, 'back', (0,)) for x, z in ytop[::-1]] + [surf(x, z, 'back', (0, 1)) for x, z in ybot] + \
+       [surf(x, z, 'back', (0,)) for x, z in ytop]
 YK = curve(ctrl, smooth=8)
-bx = np.array([x for x, _ in ybot]); bz = np.array([z for _, z in ybot])
-zb = np.interp(P[:, 0], bx, bz)
-back = (P[:, 1] > yr) & (P[:, 2] > zb) & (np.abs(P[:, 0]) < 0.082) & np.isin(LAB, (0, 1)) & (P[:, 2] > 0.35)
+bx = np.array([x for x, _ in ybot]); bz = np.array([z for _, z in ybot]); o = np.argsort(bx)
+zb = np.interp(P[:, 0], bx[o], bz[o])   # (np.interp wants rising x)
+xw = np.interp(P[:, 2], [z for _, z in ytop], [x for x, _ in ytop])   # (the sides' half width up the tongue)
+back = (P[:, 1] > yr) & (P[:, 2] > zb) & (np.abs(P[:, 0]) < xw) & np.isin(LAB, (0, 1)) & (P[:, 2] > 0.35)
 dY = dist_to(YK, np.isin(LAB, (0, 1)), far=0.03)
 fill = back.astype(float) * np.clip((dY) / 0.0004 + 0.5, 0, 1)
 paint(np.maximum(fill, aa(dY, 0.0004) * back), WHITE)

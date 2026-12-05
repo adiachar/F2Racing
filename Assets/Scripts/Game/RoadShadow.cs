@@ -188,6 +188,7 @@ public static class RoadShadow
             // quads per tree at 70 % made a heavy grey slab. They get the same dappled crowns as the card trees (below).
             if (mf.name == "EnvModelTrees") continue;
             if (mf.name == "EnvFarTrees") continue; // (RealWorld's far tree lines: hundreds of metres from the road)
+            if (mf.name == "EnvRealLandLod") continue; // (the far twin of a land tile: its fine tile casts)
             float T = 0f, minH = 0.5f;
             if (sn == "F2/BakedCutout") T = 0.5f;                       // chain-link fences
             else if (sn == "F2/Foliage") T = 0.3f;                      // hedges, bushes
@@ -258,7 +259,7 @@ public static class RoadShadow
             Vector2 lc = Land(c, c.y - (gh[ia] + gh[ib] + gh[ic]) * (1f / 3f));
             float g = H(lc.x, lc.y) + 0.03f;
             float dist = Mathf.Max(0f, c.y - g) / sy;
-            Tri(Land(A, g), Land(B, g), Land(Cc, g), Mathf.Max(0.22f, 0.04f + 0.012f * dist), T);
+            Tri(Land(A, g), Land(B, g), Land(Cc, g), Mathf.Max(0.12f, 0.03f + 0.009f * dist), T);
             n++;
         }
         return n;

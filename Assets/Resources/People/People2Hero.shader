@@ -27,9 +27,11 @@ Shader "F2/People2Hero"
             #pragma target 3.0
             #pragma multi_compile_fog
             #pragma multi_compile __ F2_GRADE_LOW
+            #pragma multi_compile __ F2_ULTRA_SHADOWS // Ultra level only: real key-light / sun shadows on the suit (UltraShadow.cs)
             #include "UnityCG.cginc"
             #include "../Grade.cginc"
             #include "Lighting.cginc"
+            #include "../UltraShadow.cginc"
 
             sampler2D _MainTex, _NrmTex;
             float4 _Pal[24];
@@ -89,10 +91,11 @@ Shader "F2/People2Hero"
                 float3 L = normalize(_WorldSpaceLightPos0.xyz);
                 float3 V = normalize(_WorldSpaceCameraPos.xyz - i.wp);
                 float nl = dot(n, L);
-                float diff = saturate((nl + 0.25) / 1.25);
+                float ush = F2UltraShadow(i.wp, N0, dot(N0, L)); // Ultra: arms, helmet, collar shadows (geometric normal; 1 below Ultra)
+                float diff = saturate((nl + 0.25) / 1.25) * ush;
                 float3 amb = ShadeSH9(float4(n, 1.0));
                 float3 H = normalize(L + V);
-                float spec = pow(saturate(dot(n, H)), 8.0 + 56.0 * gloss) * gloss * saturate(nl * 4.0) * (0.25 + 1.25 * gloss);
+                float spec = pow(saturate(dot(n, H)), 8.0 + 56.0 * gloss) * gloss * saturate(nl * 4.0) * (0.25 + 1.25 * gloss) * ush;
                 float nv = saturate(dot(n, V));
                 float fr = 1.0 - nv; fr *= fr;
                 float3 R = reflect(-V, n);

@@ -203,7 +203,7 @@ def build_crew(repo, Q):
     src, var, h = driver_new.build(repo, A, Q, (0, 0, 1024, 1024), crew=True)
     bodies = []
     for name, sc in CREW_HEIGHTS:
-        s2 = copy.copy(src); s2.P2 = {k: v * sc for k, v in src.P2.items()}
+        s2 = copy.copy(src); s2.P2 = {k: v * sc for k, v in src.P2.items()}; s2.P = {k: v * sc for k, v in src.P.items()}   # (P: the A-pose bind)
         v2 = [[dict(m, P=m['P'] * sc) for m in row] for row in var]
         bodies.append(B.body_record(name, 0, s2, Q, v2, h * sc))
         print(' ', name, 'height %.2f m' % (h * sc), 'tris', [len(m['I']) for m in v2[0]])
