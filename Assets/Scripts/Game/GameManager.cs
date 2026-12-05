@@ -123,7 +123,8 @@ public partial class GameManager : MonoBehaviour
 
     // Load time, once per world: the world's meshes are finished (bake, road shadow, sector tiles and static batching
     // all read them before this), so drop their CPU copies (~18-21 MB of RAM on Medium Monza / Monaco; the GPU copy
-    // stays). Meshes on colliders are kept readable (PhysX may cook them again).
+    // stays). Meshes on colliders are kept readable (PhysX may cook them again), and so is every mesh rewritten while
+    // racing: those carry LiveMesh (LiveMesh.cs; the racing line was frozen here from Dec 1 to Dec 5) or are the sun flare.
     static void FreeWorldMeshCopies(GameObject root)
     {
         if (root == null) return;
@@ -131,7 +132,7 @@ public partial class GameManager : MonoBehaviour
         foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
         {
             var m = mf.sharedMesh;
-            if (m == null || !m.isReadable || done.Contains(m) || mf.GetComponent<Collider>() != null || mf.GetComponent<LensFlare>() != null) continue;
+            if (m == null || !m.isReadable || done.Contains(m) || mf.GetComponent<Collider>() != null || mf.GetComponent<LiveMesh>() != null || mf.GetComponent<LensFlare>() != null) continue;
             done.Add(m); m.UploadMeshData(true);
         }
     }
@@ -492,7 +493,7 @@ public partial class GameManager : MonoBehaviour
         if (steerFromTilt) steer = TiltSteer();            // its own smooth curve and soft full lock (TiltToSteer)
         else if (steerHeld) steer = ShapeSteer(steer);       // the keyboard is on/off: no curve
         steer = AssistSteer(steer);
-        return new CarInput(steer, SlideControl(ThrottleCurve(pedalGas)), LockGuard(dt));
+        return new CarInput(steer, PlayerGas(pedalGas), LockGuard(dt)); // throttle aids: PlayerThrottle.cs (TC Off = none)
     }
     // ABS off (Adi, Nov 29: "pedal top stops just before lock"): when the front tyres reach their limit (useF ~1) the
     // brake is held 10% under what got them there, then eases back up at 25%/s, so a full press stops just short of
@@ -764,6 +765,7 @@ public partial class GameManager : MonoBehaviour
         LookBackInput(); // the LOOK BACK button / key (GameManagerLookBack.cs), before ReadInput: its finger never steers
         var input = ReadInput(dt);
         ErsButtonsInput(); // BOOST and OVERTAKE buttons into the car (RaceHud.cs)
+        if (car != null && car.boostOn && input.brake <= 0 && input.throttle > 0.4) input.throttle = 1; // BOOST held = full throttle too: the car only boosts at >= 90% pedal and a thumb on the analog pedal rarely holds that while the other thumb is on BOOST
         acc += dt;
         // steering is read once per frame but the physics takes 4-8 steps per frame: ramp it smoothly across them
         // (SteerFilter.cs) instead of one jump per frame and then nothing (the wheel turned in small steps)
@@ -1471,7 +1473,7 @@ public partial class GameManager : MonoBehaviour
         SessionStarted(); // qualifying timing, team livery (Qualifying.cs)
         PracticeBegin(); // practice: lap records and the best lap's ghost (GameManagerPractice.cs)
         acc = 0; ui.page = MenuUI.Page.None;
-        StartTyresThenIntro(); // the starting-tyres card on the grid (TyrePit.cs), then the pre-race intro (PreRace.cs): the race clock and the lights wait for them
+        PreRaceBegin(); // the pre-race intro (PreRace.cs), then the formation lap, then the starting-tyres card (TyrePit.cs) just before the lights
     }
 
     // the player has done raceLaps: freeze the race and rank every car by distance covered

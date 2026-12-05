@@ -22,6 +22,7 @@
 //   lookback 1 = LOOK BACK held in every shot (rear view; GameManagerLookBack.cs)   default 0
 //   tyrepick 1 = the starting-tyres card of a race start over every shot (TyrePit.cs; drawn without hud=1)  default 0
 //   tilt     1 = tilt-steering HUD layout (brake left, OVERTAKE / BOOST / LOOK BACK beside it)  default 0 (touch)
+//   line     0 | 1 | 2: the racing line off / braking only / full (RacingLineView.cs; colours for kmh=)    default 0
 //   side     m: rival 0 level with the player, this far left of the racing line (negative = right): radar warning
 //   micro    0 = the car close-up detail off (CarMicro.cs: tyre tread grain, paint peel)   default 1
 //   ultralook 1 = the Ultra-only look extras on (UltraLook.cs: live mirrors, bloom, live car reflections)   default 0
@@ -112,7 +113,7 @@ public partial class GameManager
         int w = System.Array.FindIndex(Weather.Names, n => n.ToLowerInvariant() == wx); Weather.Index = w >= 0 ? w : 0; Weather.PushGlobals();
         tyreSet = carSet = Weather.BestSet();
         camMode = ShotCam(shots.cams.Count > 0 ? shots.cams[0] : "chase");
-        tilt = false; showLine = false;
+        tilt = false; lineMode = Mathf.Clamp(Mathf.RoundToInt(DebugShots.GetF(q, "line", 0f)), 0, 2); // line=1 braking only, 2 full: the racing line in the shots (default off: clean frames)
         ui.mode = MenuUI.ModeQuick; ui.quali = false;
         shotFreeze = true;
         ShotsHudParams(q); // map=, lookback=, tilt=, side= (GameManagerLookBack.cs)
