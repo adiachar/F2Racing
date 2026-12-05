@@ -20,17 +20,23 @@ IN, OUT = sys.argv[1], sys.argv[2]; R = int(sys.argv[3]) if len(sys.argv) > 3 el
 RED = np.array([148, 40, 46]) / 255.0; WHITE = np.array([236, 236, 232]) / 255.0; BELT = np.array([142, 37, 43]) / 255.0   # (the reference red as it renders under the menu light: measured)
 W_PANEL, GAP, CORD = 0.025, 0.0045, 0.003
 ARM_W = 0.0060   # the white armhole / shoulder stripe's width (m)
+ARM_IN = 0.012   # its plane moved in from the armhole seam (m)
 PIPING = False   # (Adi: "let's not add that thin strip around the edges of the dress": no white piping cords)
+CREW = os.environ.get('SUIT_DESIGN') == 'crew'   # (the pit crew's overalls: team colour top, charcoal trousers part, a trim stripe down the legs)
+CHAR = np.array([25, 26, 29]) / 255.0   # (below the tint threshold, max 0.12: a lighter charcoal took a blotchy part of the team colour)
 CUFF = 0.013     # the white strip at the sleeve end (thin, as on the reference; the glove tucks in under it)        # side panel half width, red gap, piping cord width (m)
 
 POS, NRM, M = posmap(f'{IN}/suit_uv_fit.obj', R)
 # the design is laid on the mesh the game draws close up (the suit LOD 0, suit_lod0.obj when there: written by
 # lod0_obj.py from the glb), not on the fine fitted suit: a line drawn in 3D on the fine surface lands with a kink at
 # every edge of the coarse triangles (the uvs interpolate differently): the zigzag piping round the shoulders
+ON0 = None
 if os.path.exists(f'{IN}/suit_lod0.obj'):
     P0, N0, M0 = posmap(f'{IN}/suit_lod0.obj', R)
     POS[M0] = P0[M0]; NRM[M0] = N0[M0]; M = M | M0
+    ON0 = M0[M]   # (the texels the game's mesh draws)
 P = POS[M].astype(np.float64); N = NRM[M].astype(np.float64); n = len(P)
+if ON0 is None: ON0 = np.ones(n, bool)
 print('texels', n, flush=True)
 A = np.load(f'{IN}/anny_adi.npz', allow_pickle=True)
 J = {nm: A['h'][i] for i, nm in enumerate(A['names'])}
@@ -113,7 +119,7 @@ def paint(w, c):
     global col
     col = col * (1 - w[:, None]) + np.asarray(c)[None] * w[:, None]
 
-leg_or_torso = np.isin(LAB, (0, 3, 4))
+leg_or_torso = np.isin(LAB, (0, 3, 4)); CLS = []
 for s in (1.0, -1.0):
     sd = 'l' if s > 0 else 'r'
     # ---- side panel centreline: the body's side (slightly forward of it) from the armpit to the hem
@@ -127,7 +133,7 @@ for s in (1.0, -1.0):
         if m.sum() < 3: continue
         Q = VD[m]; pts.append(Q[np.argmax(Q @ dirv)])
     pts = np.array(pts); pts[:, :2] = gaussian_filter1d(pts[:, :2], 4, axis=0, mode='nearest')
-    CL = curve(pts[::3], smooth=10)
+    CL = curve(pts[::3], smooth=10); CLS.append((s, CL))
     side_sel = leg_or_torso & (SIDE == s)
     d = dist_to(CL, side_sel, far=0.05)
     wp = W_PANEL + 0.007 * np.clip((-0.02 - P[:, 2]) / 0.10, 0, 1)   # (wider down the legs)
@@ -144,10 +150,22 @@ for s in (1.0, -1.0):
     SP = surf(xs, -0.02, 'top', (0, 1))                       # shoulder point (top of the shoulder)
     F1 = surf(s * 0.178, 0.435, 'front', (0, 1)); B1 = surf(s * 0.178, 0.435, 'back', (0, 1))
     S1 = surf(s * 0.15, -0.01, 'top', (0, 1)); S2 = surf(s * 0.098, -0.015, 'top', (0,))
-    for ctrl in ([F0, F1, SP], [B0, B1, SP], [SP, S1, S2]):
-        C = curve(ctrl, smooth=8); d = dist_to(C, None, far=0.02, tang=True)
-        paint(aa(d, ARM_W / 2), WHITE)                          # (the armhole stripe: Adi's reference has it)
-        groove = np.maximum(groove, 0.6 * np.exp(-((np.abs(d) - ARM_W / 2) / 0.0006) ** 2))
+    # (the armhole stripe, Adi's reference has it: the cut of the cloth by a plane through the armhole ring. A curve drawn
+    #  in 3D and measured by distance broke up into dashes and notches where the cloth creases round the shoulder; a
+    #  plane's cut is one continuous line on any cloth. Its distance is divided by the slope of the plane across the
+    #  cloth, so the stripe keeps its width. No stripe along the shoulder top to the collar: it tore up there, Adi)
+    RING = np.array([F0, F1, SP, B1, B0]); c0 = RING.mean(0)
+    pn = np.linalg.svd(RING - c0)[2][2]; pn = pn if pn[0] * s > 0 else -pn; rr = np.linalg.norm(RING - c0, axis=1).max()
+    print('  armhole plane: off-plane %.1f mm, radius %.0f mm' % (1000 * np.abs((RING - c0) @ pn).max(), 1000 * rr))
+    near = (SIDE == s) & np.isin(LAB, (0, 1)) & (P[:, 2] > min(F0[2], B0[2]) - 0.004) & (np.linalg.norm(P - c0, axis=1) < rr + 0.03)
+    dpl = (P - c0) @ pn + ARM_IN   # (ARM_IN: off the armhole seam onto the body's smoother cloth: on the seam it zigzagged with its puckers)
+    # (the stripe: the distance to the plane's cut line itself, so it keeps its width where the plane crosses the cloth
+    #  at a slant, by the armpit; the cut line from the drawn mesh's texels on the plane)
+    Z0 = P[near & ON0 & (np.abs(dpl) < 0.0004)]
+    d = np.full(n, np.inf); idx = np.where(near)[0]
+    dd, _ = cKDTree(Z0).query(P[idx], distance_upper_bound=0.01); d[idx] = dd
+    paint(aa(d, ARM_W / 2), WHITE)
+    groove = np.maximum(groove, 0.6 * np.exp(-((np.abs(d) - ARM_W / 2) / 0.0006) ** 2))
     # sleeve: along the outer side of the arm (outward and up from the bone)
     ctrl = [SP]
     for a, b, ts in (('upperarm_', 'lowerarm_', (0.3, 0.6, 0.9)), ('lowerarm_', 'hand_', (0.3, 0.6, 0.86))):
@@ -185,23 +203,25 @@ for s in (1.0, -1.0):
     tmp = np.zeros(n); tmp[sel] = stitch; groove = np.maximum(groove, tmp * 0.55)
     col[sel] *= (1 - 0.10 * stitch)[:, None]
 
-# ---- back yoke: white over the shoulders and a tongue down the upper back, edged by a red gap and a piping cord
-SPl = surf(0.205, -0.02, 'top', (0, 1)); S1l = surf(0.15, -0.01, 'top', (0, 1)); S2l = surf(0.098, -0.015, 'top', (0,))
-ridge_x = np.array([0.0, 0.098, 0.15, 0.205]); ridge_y = np.array([S2l[1], S2l[1], S1l[1], SPl[1]])
-yb = [(0.19, SPl[2] - 0.030), (0.15, S1l[2] - 0.036), (0.1, S2l[2] - 0.05), (0.082, 0.47), (0.078, 0.44),
-      (0.064, 0.418), (0.035, 0.411), (0.0, 0.41)]
-yb = yb + [(-x, z) for x, z in yb[::-1][1:]]
-ctrl = [surf(x, z, 'back', (0, 1)) for x, z in yb]
+# ---- back yoke: a white tongue down the upper back from the collar, its edge a curve on the smooth upper back
+# (it went on over the shoulders to the shoulder points as a thin white band, but on the creased cloth there its edge
+#  tore up into white flecks, Adi: the shoulders are now plain, crossed only by the armhole stripe)
+S2l = surf(0.098, -0.015, 'top', (0,))
+yr = S2l[1]   # (behind this y: the back)
+ybot = [(0.082, 0.47), (0.078, 0.44), (0.064, 0.418), (0.035, 0.411), (0.0, 0.41)]
+ybot = ybot + [(-x, z) for x, z in ybot[::-1][1:]]
+YT = 0.575   # (the tongue's sides go straight up to under the collar)
+ctrl = [surf(-0.082, YT, 'back', (0,)), surf(-0.082, 0.52, 'back', (0,))] + [surf(x, z, 'back', (0, 1)) for x, z in ybot] + \
+       [surf(0.082, 0.52, 'back', (0,)), surf(0.082, YT, 'back', (0,))]
 YK = curve(ctrl, smooth=8)
-bx = np.array([x for x, _ in yb]); bz = np.array([z for _, z in yb]); o = np.argsort(bx)
-zb = np.interp(P[:, 0], bx[o], bz[o])
-yr = np.interp(np.abs(P[:, 0]), ridge_x, ridge_y)
-back = (P[:, 1] > yr) & (P[:, 2] > zb) & (np.abs(P[:, 0]) < 0.19) & np.isin(LAB, (0, 1)) & (P[:, 2] > 0.35)
+bx = np.array([x for x, _ in ybot]); bz = np.array([z for _, z in ybot])
+zb = np.interp(P[:, 0], bx, bz)
+back = (P[:, 1] > yr) & (P[:, 2] > zb) & (np.abs(P[:, 0]) < 0.082) & np.isin(LAB, (0, 1)) & (P[:, 2] > 0.35)
 dY = dist_to(YK, np.isin(LAB, (0, 1)), far=0.03)
 fill = back.astype(float) * np.clip((dY) / 0.0004 + 0.5, 0, 1)
 paint(np.maximum(fill, aa(dY, 0.0004) * back), WHITE)
 pip = aa(dY - (GAP + CORD / 2), CORD / 2) * (~back); PIPE(pip)
-groove = np.maximum(groove, np.exp(-(dY / 0.0008) ** 2))
+groove = np.maximum(groove, np.exp(-(dY / 0.0008) ** 2) * (P[:, 1] > yr))
 
 # ---- seams: chest and back V's, the placket's edges
 def seam_curve(ctrl, sel=None, strength=1.0):
@@ -239,6 +259,12 @@ for zz in (Z0 + 0.003, Z1 - 0.003):
     groove = np.maximum(groove, 0.45 * waist * dash * np.exp(-((zb_ - zz) / 0.0004) ** 2))
 sh = waist * np.exp(-np.maximum(Z0 - zb_, 0) / 0.005) * (zb_ < Z0)
 col *= (1 - 0.18 * sh)[:, None]
+if CREW:   # the trousers part in charcoal below the belt (not tinted: the same on every team), a thin trim stripe down each leg
+    below = np.isin(LAB, (0, 3, 4)) * np.clip((Z0 - zb_) / 0.0004 + 0.5, 0, 1)
+    paint(below, CHAR)
+    for s_, CL_ in CLS:
+        d_ = dist_to(CL_, np.isin(LAB, (0, 3, 4)) & (SIDE == s_), far=0.03)
+        paint(np.clip((0.004 - d_) / 0.0004 + 0.5, 0, 1) * (zb_ < Z0), WHITE)
 # the strap's end: a tab edge on the front, left of the centre
 tab = torso & (P[:, 1] < -0.06) & (zb_ > Z0) & (zb_ < Z1)
 groove = np.maximum(groove, tab * np.exp(-((P[:, 0] - 0.045) / 0.0008) ** 2))

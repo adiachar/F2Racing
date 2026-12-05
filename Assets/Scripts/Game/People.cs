@@ -30,6 +30,15 @@
 //    loaded only for the podium: PreparePodium / SpawnPodiumCast): 2 officials, a photographer, a TV presenter, 16 fans
 //    "Fan1-16" (FanBodyOf), ~5k / 1.5k / 0.55k tris. Hair cards (Rocketbox) = a second sub-mesh on the first two LODs,
 //    drawn with People2Hair.shader (alpha clip, own material: the bodies' opaque pass keeps early-Z).
+//  * Resources/People2/people4.bytes + people4_atlas.png (public, CC0: Adi's Anny driver, Tools/People2 people3.build_crew),
+//    loaded only when asked for (PrepareCrew / CrewBody; a race never loads it): the pit crew "Crew1-3" (mechanics'
+//    overalls: the team colour top with the driver's white side panels, armhole stripes and back yoke, charcoal
+//    trousers with a white leg stripe, black gloves and boots, the full-face crew helmet in the team livery; the team
+//    sponsors, no driver name or number), ~1.70 / 1.75 / 1.82 m, ~4.8k / 1.7k / 0.6k tris (3 LODs, the nearest with
+//    People2Hero). Colours from CrewPalette:
+//      int body = People.CrewBody(People.OMechanic, seed);          // -1: no crew pack (fall back to CrewBodyOf)
+//      var rig = new People.Rig(parent, body, People.GHelmet, name);
+//      People.DressCrew(rig, livery, seed);  // or People.DressCrew(rig, teamIndex, seed) (Livery.Teams index)
 //  * Resources/People2/mixamo/mixamo.bytes (PRIVATE: Mixamo licence, not in the public repo, .gitignore; CI checks it out
 //    from the private assets repo): crew bodies Ch08 / Ch13 (female) / Remy and the mocap clips MIdle, MWalk, MTalk,
 //    MTalk2, MClap, MSitClap, MWave, MBriefcase. Without it those clip ids fall back to the nearest Quaternius clip
@@ -88,6 +97,7 @@ public static class People
     static readonly List<int> crewM = new List<int>(), crewF = new List<int>();
     static readonly List<int> engM = new List<int>(), engF = new List<int>(), fanL = new List<int>(), marshalL = new List<int>(), officialL = new List<int>();
     static int photoBody = -1, presenterBody = -1;
+    static readonly List<int> pitL = new List<int>();   // the pit crew pack's mechanics (people4, PrepareCrew)
     public const int GHelmet = 0, GHeadset = 1, GCap = 2, GBare = 3;
     public const int OCrew = 0, OEngineer = 1, OMechanic = 2, OMarshal = 3;
 
@@ -161,8 +171,8 @@ public static class People
             all[NClips + m] = f;
         }
         Mocap = mocap; WalkStride = mocap && all[MWalk].stride > 0.3f ? all[MWalk].stride : 1.66f;
-        crewM.Clear(); crewF.Clear(); engM.Clear(); engF.Clear(); fanL.Clear(); marshalL.Clear(); officialL.Clear();
-        DriverBody = -1; Driver2Body = -1; helmetMesh = null; photoBody = -1; presenterBody = -1; podiumLoaded = false;
+        crewM.Clear(); crewF.Clear(); engM.Clear(); engF.Clear(); fanL.Clear(); marshalL.Clear(); officialL.Clear(); pitL.Clear();
+        DriverBody = -1; Driver2Body = -1; helmetMesh = null; photoBody = -1; presenterBody = -1; podiumLoaded = false; crewLoaded = false;
         int avatar = Classify(bl, bs.Length);
         if (avatar >= 0 && engM.Count + engF.Count == 0) crewM.Add(avatar);
         bodies = bl.ToArray(); clips = all;
@@ -184,6 +194,7 @@ public static class People
             else if (n.StartsWith("Official", System.StringComparison.Ordinal)) officialL.Add(b);
             else if (n == "Photographer") photoBody = b;
             else if (n == "Presenter") presenterBody = b;
+            else if (n.StartsWith("Crew", System.StringComparison.Ordinal)) pitL.Add(b);   // (people4: not in the race crews' lists)
             else (bl[b].female ? crewF : crewM).Add(b);
         }
         return avatar;
@@ -202,6 +213,33 @@ public static class People
         LoadPack("People2/people3p", bl, cl);
         Classify(bl, n0); bodies = bl.ToArray();
         return true;
+    }
+
+    // The pit crew (Resources/People2/people4: "Crew1-3", the mechanics in team overalls and crew helmets; ~0.8 MB + its
+    // atlas) are not loaded with the rest (a race never needs them): on first use (CrewBody), or call this behind a
+    // loading screen. False without the people data or the pack.
+    static bool crewLoaded;
+    public static bool PrepareCrew()
+    {
+        if (!Ready) return false;
+        if (crewLoaded) return pitL.Count > 0;
+        crewLoaded = true;
+        var bl = new List<Body>(bodies); var cl = new List<ClipData>(); int n0 = bl.Count;
+        LoadPack("People2/people4", bl, cl);
+        Classify(bl, n0); bodies = bl.ToArray();
+        return pitL.Count > 0;
+    }
+    // a pit crew body for a role and a seed (loads the pack on first use): OMechanic -> one of Crew1-3; -1 for other roles
+    // (engineers, marshals: not in the pack yet) or without the pack. Dress it with DressCrew.
+    public static int CrewBody(int role, int seed)
+    {
+        if (role != OMechanic || !PrepareCrew()) return -1;
+        return pitL[(int)(Hash(seed, 17) * pitL.Count) % pitL.Count];
+    }
+    public static void DressCrew(Rig r, Livery l, int seed) { if (r != null) r.DressCrew(l, seed); }
+    public static void DressCrew(Rig r, int teamIndex, int seed)
+    {
+        int n = Livery.Teams.Length; DressCrew(r, Livery.Teams[((teamIndex % n) + n) % n], seed);
     }
 
     static void HeadAxes(Body B)
@@ -544,6 +582,8 @@ public static class People
         // a race driver's suit in a livery (as MenuStudio / PreRace): team colour, a contrasting trim on the accent (stripes,
         // belt, cuffs), the helmet in `helmet` with the team colour as its second colour, dark visor
         public void DressDriver(Livery l, Color helmet) { stance = DriverStance; DriverPalette(pal, l, helmet); mpb.SetVectorArray("_Pal", pal); smr.SetPropertyBlock(mpb); }
+        // a pit crew mechanic (CrewBody) in a team's overalls and helmet (CrewPalette)
+        public void DressCrew(Livery l, int seed) { CrewPalette(pal, l, seed); mpb.SetVectorArray("_Pal", pal); smr.SetPropertyBlock(mpb); }
         public void Show(bool on) { if (on != shown) { shown = on; go.SetActive(on); } }
         public void Place(Vector3 pos, float yaw) { tr.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw, 0)); tr.localScale = Vector3.one * scale; }
 
@@ -674,11 +714,11 @@ public static class People
 
     static void P(Vector4[] pal, int i, Color c, float gloss) { var lc = c.linear; pal[i] = new Vector4(lc.r, lc.g, lc.b, gloss); }
     // a livery colour as race-suit cloth: livery colours are car paint (deep, saturated for the clear coat under the
-    // sun); matte cloth in the same colour reads a little softer and darker (white and black stay as they are)
+    // sun); matte cloth in the same colour reads a little softer and darker; white is capped at an off-white (0.86)
     public static Color Cloth(Color c)
     {
         Color.RGBToHSV(c, out float h, out float s, out float v);
-        return Color.HSVToRGB(h, s * 0.9f, v * (1f - 0.18f * s));
+        return Color.HSVToRGB(h, s * 0.9f, Mathf.Min(v * (1f - 0.18f * s), 0.86f));   // (white cloth is never paper white: Adi, "too white")
     }
     public static void DriverPalette(Vector4[] pal, Livery l, Color helmet)
     {
@@ -694,6 +734,23 @@ public static class People
         P(pal, RBoot, prim, 0.3f); P(pal, RBelt, dark, 0.3f); P(pal, RNeck, trim, 0.1f);
         P(pal, RFace, C(0.86f, 0.68f, 0.56f), 0.18f); P(pal, RHair, C(0.20f, 0.13f, 0.08f), 0.1f);
         P(pal, RHelmet, helmet, 0.85f); P(pal, RHelmetTop, helmTop, 0.85f); P(pal, RVisor, C(0.02f, 0.025f, 0.04f), 1f);
+    }
+
+    // the pit crew's overalls (people4): the team colour as cloth, its white details (side panels, armhole stripes, yoke,
+    // collar, leg stripes) in the trim, black gloves, boots and belt, the helmet in the livery's paint (team colour, trim
+    // design), dark visor; the charcoal trousers are not tinted. seed: a little shade variation between the crew.
+    public static void CrewPalette(Vector4[] pal, Livery l, int seed)
+    {
+        Color prim = l.primary, sec = l.secondary, dark = C(0.07f, 0.07f, 0.08f);
+        Color trim = Mathf.Abs(Lum(sec) - Lum(prim)) < 0.12f ? (Lum(prim) > 0.5f ? dark : C(0.9f, 0.9f, 0.91f)) : sec;
+        Color helm = prim, helmTop = trim;
+        float v = 0.97f + 0.05f * Hash(seed, 4);
+        prim = Cloth(prim) * v; trim = Cloth(trim);
+        for (int i = 0; i < NReg; i++) P(pal, i, prim, 0.15f);
+        P(pal, RSide, trim, 0.15f); P(pal, RYoke, trim, 0.15f); P(pal, RStripe, trim, 0.15f); P(pal, RNeck, trim, 0.1f);
+        P(pal, RGlove, dark, 0.2f); P(pal, RShin, prim * 0.85f, 0.15f); P(pal, RBoot, dark, 0.3f); P(pal, RBelt, dark, 0.3f);
+        P(pal, RFace, Skins[(int)(Hash(seed, 1) * Skins.Length) % Skins.Length], 0.18f);
+        P(pal, RHelmet, helm, 0.85f); P(pal, RHelmetTop, helmTop, 0.85f); P(pal, RVisor, C(0.02f, 0.025f, 0.04f), 1f);
     }
 
     // ---------------------------------------------------------------- podium ceremony (API at the top of the file)
