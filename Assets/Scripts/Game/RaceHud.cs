@@ -113,6 +113,39 @@ public partial class GameManager
         if (icoGear == null) { icoGear = MakeIcon(0); icoCam = MakeIcon(1); icoBack = MakeIcon(2); }
     }
 
+    // ---------------------------------------------------------------- baked shift-light strip (one texture, drawn by UV crop)
+    static Texture2D stripCol, stripWhite; static int stripH;
+    void StripDraw(Rect r, Texture2D t, float u0, float u1, Color c)
+    {
+        if (r.width <= 0.5f) return;
+        var o = GUI.color; GUI.color = c * o; GUI.DrawTextureWithTexCoords(r, t, new Rect(u0, 0f, u1 - u0, 1f)); GUI.color = o;
+    }
+    void BakeShiftStrip()
+    {
+        if (stripCol != null && stripH == Screen.height) return;
+        if (stripCol != null) { Destroy(stripCol); Destroy(stripWhite); }
+        stripH = Screen.height;
+        float totalF = S(180), sg = S(2.2f), segW = (totalF - 14 * sg) / 15f, segHF = S(3.6f), rad = Mathf.Min(S(2f), Mathf.Min(segW, segHF) * 0.5f);
+        int W = Mathf.Max(16, Mathf.RoundToInt(totalF)), H = Mathf.Max(4, Mathf.RoundToInt(segHF));
+        var pc = new Color32[W * H]; var pw = new Color32[W * H];
+        float sxk = totalF / W, syk = segHF / H;
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
+        {
+            float fx = (x + 0.5f) * sxk, fy = (y + 0.5f) * syk;
+            int seg = Mathf.Min(14, (int)(fx / (segW + sg))); float lx = fx - seg * (segW + sg);
+            // rounded-box signed distance, 1 px anti-aliasing
+            float qx = Mathf.Abs(lx - segW * 0.5f) - (segW * 0.5f - rad), qy = Mathf.Abs(fy - segHF * 0.5f) - (segHF * 0.5f - rad);
+            float d = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) + Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f)) + Mathf.Min(Mathf.Max(qx, qy), 0f) - rad;
+            byte a = (byte)(255 * Mathf.Clamp01(0.5f - d / Mathf.Min(sxk, syk)));
+            var c = seg < 5 ? HudGreen : seg < 10 ? HudRed : HudBlue;
+            pc[y * W + x] = new Color32((byte)(c.r * 255), (byte)(c.g * 255), (byte)(c.b * 255), a);
+            pw[y * W + x] = new Color32(255, 255, 255, a);
+        }
+        stripCol = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+        stripWhite = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+        stripCol.SetPixels32(pc); stripCol.Apply(false, true); stripWhite.SetPixels32(pw); stripWhite.Apply(false, true);
+    }
+
     // ---------------------------------------------------------------- icons, drawn once into small alpha textures
     // 0 settings cog, 1 camera, 2 circular arrow (restart / back on track). Signed distances, 1-pixel anti-aliasing.
     static Texture2D MakeIcon(int kind)
@@ -535,7 +568,7 @@ public partial class GameManager
         else if (fx < -0.01f) UiKit.Rect(row, new Color(HudRed.r, HudRed.g, HudRed.b, -0.38f * fx));
         TF(new Rect(x, y, S(18), rh), HudNum.Int(r + 1), UiKit.Bold, 8.5f, Color.white, TextAnchor.MiddleCenter);
         Color team = me ? new Color(1f, 0.25f, 0.2f) : new Color(rivals[e - 1].who.r, rivals[e - 1].who.g, rivals[e - 1].who.b);
-        UiKit.Rect(new Rect(x + S(19), y + S(3.5f), S(2.2f), rh - S(7)), team, 1f);
+        UiKit.Rect(new Rect(x + S(19), y + S(3.5f), S(2.2f), rh - S(7)), team); // (a 2 px bar: square = the plain draw path)
         TF(new Rect(x + S(25), y, S(34), rh), me ? "YOU" : Code(rivals[e - 1].who), UiKit.Bold, 8.5f, Color.white);
         string gap = gapHold[e].Get(GapText(r), 0.25f);
         if (r == 0) TF(new Rect(x + S(56), y, S(48), rh), gap, UiKit.Semi, 6.2f, me ? Color.white : HudGrey, TextAnchor.MiddleRight);
@@ -722,11 +755,17 @@ public partial class GameManager
         bool limiter = car.rpm > red * 0.985 && !car.reverse;
         bool blinkOn = Mathf.Repeat(Time.unscaledTime * 10, 1) > 0.5f;
         float sx0 = dx + S(12), sg = S(2.2f), segW = (S(180) - 14 * sg) / 15f, segH = S(3.6f); // (over speed, gear and battery: the tyre widget has the right end)
-        for (int i = 0; i < 15; i++)
+        // 15 rounded segments were 15 rounded-rect draws (the slow IMGUI path, each its own batch); now 1-2 draws of a baked strip
+        BakeShiftStrip();
         {
-            Color c = i < 5 ? HudGreen : i < 10 ? HudRed : HudBlue;
-            bool on = limiter ? blinkOn : i < lit;
-            UiKit.Rect(new Rect(sx0 + i * (segW + sg), dy + S(5), segW, segH), on ? (limiter ? HudBlue : c) : DimSeg, 2f);
+            float total = S(180), stride = segW + sg, sy = dy + S(5);
+            if (limiter) StripDraw(new Rect(sx0, sy, total, segH), stripWhite, 0f, 1f, blinkOn ? HudBlue : DimSeg);
+            else
+            {
+                float cut = lit >= 15 ? total : lit <= 0 ? 0f : lit * stride - sg * 0.5f, f = cut / total;
+                if (lit > 0) StripDraw(new Rect(sx0, sy, cut, segH), stripCol, 0f, f, Color.white);
+                if (lit < 15) StripDraw(new Rect(sx0 + cut, sy, total - cut, segH), stripWhite, f, 1f, DimSeg);
+            }
         }
 
         // speed (left)
