@@ -773,6 +773,10 @@ public static class People
         P(pal, RHelmet, helmet, 0.85f); P(pal, RHelmetTop, helmTop, 0.85f); P(pal, RVisor, C(0.02f, 0.025f, 0.04f), 1f);
     }
 
+    // the hero driver's own helmet (the menu's, MenuStudio.Dress): red shell with a white band, whatever the livery
+    public static readonly Color HeroHelmetShell = new Color(0.80f, 0.06f, 0.09f), HeroHelmetBand = new Color(0.93f, 0.93f, 0.92f);
+    public static void HeroHelmet(Vector4[] pal) { P(pal, RHelmet, HeroHelmetShell, 0.8f); P(pal, RHelmetTop, HeroHelmetBand, 0.8f); }
+
     // the pit crew's overalls (people4): the team colour as cloth, its white details (side panels, armhole stripes, yoke,
     // collar, leg stripes) in the trim, black gloves, boots and belt, the helmet in the livery's paint (team colour, trim
     // design), dark visor; the charcoal trousers are not tinted. seed: a little shade variation between the crew.
