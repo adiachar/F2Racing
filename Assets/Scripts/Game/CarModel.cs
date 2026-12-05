@@ -1096,6 +1096,7 @@ public partial class CarModel : MonoBehaviour
     readonly List<Renderer> faces = new List<Renderer>();
     readonly float[] brakeT = { 250f, 250f }, dust = new float[2], blur = new float[2], lastSpin = { float.NaN, float.NaN };
     float tyreR = 0.33f, lastFeed = -10f; bool rival;
+    public bool IsRival => rival;
     Vector3 lastPos, vel;
 
     // brake disc colour by temperature (deg C): nothing below ~500, dark red, then orange, bright orange near 1000

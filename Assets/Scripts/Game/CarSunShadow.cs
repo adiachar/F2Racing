@@ -72,7 +72,7 @@ public sealed class CarSunShadow : MonoBehaviour
     {
         car = transform; bpb = new MaterialPropertyBlock();
         var cm = GetComponent<CarModel>();
-        if (cm != null) { body = cm.body; isRival = cm.rival; }
+        if (cm != null) { body = cm.body; isRival = cm.IsRival; }
         phase = Random.Range(0, 4);
     }
     void OnDisable() { litSet = false; }
