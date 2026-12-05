@@ -149,12 +149,8 @@ public sealed class UltraShadow : MonoBehaviour
             if (Car != carFor) rivalC.Clear(); // a new session / player car: the rivals were rebuilt too
             if (Car != carFor || now >= carScanAt) { carFor = Car; carScanAt = now + 2f; carC.Clear(); Scan(Car, carC, false); }
             if (Lite) Kept(now);
-<<<<<<< Updated upstream
             else SetMap(Draw(Car.position + Car.forward * 0.45f + Car.up * 0.55f, RaceR, Sun.transform.forward, carC, Rivals), Sun.transform.forward, RaceR, 0f); // (the car's middle)
-=======
-            else SetMap(Draw(Car.position + Car.forward * 0.45f + Car.up * 0.55f, RaceR, Sun.transform.forward, carC, Rivals), Sun.transform.forward, RaceR); // (the car's middle)
             Dapple();
->>>>>>> Stashed changes
         }
         else { Off(); return; }
         if (!kwOn) { Shader.EnableKeyword(Keyword); kwOn = true; }
