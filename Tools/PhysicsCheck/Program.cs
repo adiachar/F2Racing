@@ -1746,9 +1746,10 @@ if (args.Length > 0 && args[0] == "traffic")
     double tDf = double.Parse(Environment.GetEnvironmentVariable("DF") ?? "1", CultureInfo.InvariantCulture);
     // CLASS=1 / 2: the Apex Challenger / Rookie car (CarConfig.ForClass, as the game builds every car of that class); default the Premier car
     int tCls = int.Parse(Environment.GetEnvironmentVariable("CLASS") ?? "0");
+    bool tDrs = Environment.GetEnvironmentVariable("DRS") == "1";
     // the rivals' gains as the game sets them for this downforce (AiTuning.ForGame); NOLOWAERO=1: the plain trained gains
     AiTuning TTune(int ti) => Environment.GetEnvironmentVariable("NOLOWAERO") == "1" ? AiTuning.For(ti) : AiTuning.ForGame(ti, tCls, tDf * 100);
-    CarConfig TCfg(bool dmg) { var c = tCls > 0 ? CarConfig.ForClass(tCls) : new CarConfig(); c.damage = dmg; c.clA *= tDf; c.clAX *= tDf; return c; }
+    CarConfig TCfg(bool dmg) { var c = tCls > 0 ? CarConfig.ForClass(tCls) : new CarConfig(); c.damage = dmg; c.clA *= tDf; c.clAX *= tDf; if (Environment.GetEnvironmentVariable("ACTIVEAERO") == "0") c.activeAero = false; return c; }
     var only = Environment.GetEnvironmentVariable("RACEONLY")?.Split(',');
     var defs = FormulaSim.Circuits.All;
     double LatV(Track t, FormulaCar c, int i)
@@ -1789,6 +1790,8 @@ if (args.Length > 0 && args[0] == "traffic")
                     tows[k] = best;
                 }
                 for (int k = 0; k < m; k++) { C(k).car.tow = tows[k]; otr.Update(C(k).car, C(k).idx, time, C(k).lap >= 2); }
+                // DRS=1 (the junior classes): the straight-mode wings only when armed (within 1 s at a detection point)
+                if (tDrs && tCls > 0) for (int k = 0; k < m; k++) C(k).car.cfg.activeAero = C(k).car.otArmed;
                 if (pl != null) pl.Think(4 * H, time, null, null, -1, 0);
                 for (int k = 0; k < n; k++) ais[k].Think(4 * H, time, ais, pl?.car, pl != null ? pl.idx : -1, pl != null ? pl.lateral : 0);
                 if (Environment.GetEnvironmentVariable("TRACEDRV") != null && time > double.Parse(Environment.GetEnvironmentVariable("TFROM")) && time < double.Parse(Environment.GetEnvironmentVariable("TFROM")) + 3)
