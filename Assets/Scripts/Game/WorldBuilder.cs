@@ -14,11 +14,11 @@ public static class WorldBuilder
     static Material baseMat;
     // true when Road.shader draws the road (asphalt, rubber, lines, kerbs, grid); Scenery.Rubber then adds no overlay
     public static bool RoadShaded;
-    // graphics level the world is built for: 1 Low, 2 Medium, 3 High (GameManager's "gfx" setting; Auto = Medium,
+    // graphics level the world is built for: 1 Low, 2 Medium, 3 High, 4 Ultra (GameManager's "gfx" setting; Auto = Medium,
     // or Low once Auto has stepped down to it). Set in Build from LiveGfx.
     public static int Gfx = 2;
     // The level the game is running at now. GameManager.SetGraphics (start, every settings change, Auto's step down)
-    // leaves a signature no Unity default quality level has: shadowDistance 55 (Low/Medium) or 90 (High), anisotropic
+    // leaves a signature no Unity default quality level has: shadowDistance 55 (Low/Medium), 90 (High) or 120 (Ultra), anisotropic
     // filtering Disable on Low and ForceEnable on Medium/High. That live state wins over PlayerPrefs "gfx", which
     // StartSession only saves after it has built the world (so a level just changed in the menu is not there yet).
     // Before the first SetGraphics (GameManager.Start's own build) the pref is still what Start loaded, so it is used
@@ -28,6 +28,7 @@ public static class WorldBuilder
         get
         {
             float sd = QualitySettings.shadowDistance;
+            if (sd == 120f) return 4;
             if (sd == 55f || sd == 90f)
             {
                 var af = QualitySettings.anisotropicFiltering;
@@ -35,7 +36,7 @@ public static class WorldBuilder
                 return sd == 90f ? 3 : 2; // Enable or ForceEnable (SetGraphics now uses Enable on Medium/High)
             }
             int s = PlayerPrefs.GetInt("gfx", 0);
-            return s == 0 ? 2 : Mathf.Clamp(s, 1, 3);
+            return s == 0 ? 2 : Mathf.Clamp(s, 1, 4);
         }
     }
     // the world on screen was built for another level than the game now runs at (GameManager.LoadMap can rebuild on it)

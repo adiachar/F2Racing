@@ -93,10 +93,14 @@ public static class RenderScale
         NativeW = Mathf.Max(w, h); NativeH = Mathf.Min(w, h); // the game is landscape only
     }
 
+    // Ultra graphics level (GameManager.SetGraphics; very high-end phones): Auto aims at UltraBudget instead (2400 x 1080
+    // -> 96 %, nearly native). Low / Medium / High keep PixelBudget.
+    public const float UltraBudget = 2.4e6f;
+    public static bool UltraBoost;
     public static float AutoScale(int w, int h)
     {
-        float px = (float)w * h;
-        return px <= PixelBudget ? 1f : Mathf.Max(MinScale, Mathf.Sqrt(PixelBudget / px));
+        float px = (float)w * h, b = UltraBoost ? UltraBudget : PixelBudget;
+        return px <= b ? 1f : Mathf.Max(MinScale, Mathf.Sqrt(b / px));
     }
 
     public static void Apply()
