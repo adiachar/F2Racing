@@ -734,13 +734,17 @@ public static class Environment
             }
         }
         Color top = LeafTint(leafLin, a, rnd, 1f), low = top * 0.72f; low.a = 1f; // the foot in the crown's own shade
+        // which of the species' shapes (EnvTex.Variant): by the foot's position, not the random stream (placement stays
+        // as it was); each crossed card the next shape, so a tree is not one silhouette three times
+        uint hv = (uint)Mathf.FloorToInt(foot.x * 2f) * 73856093u ^ (uint)Mathf.FloorToInt(foot.z * 2f) * 19349663u;
+        hv ^= hv >> 13; hv *= 0x5bd1e995u; hv ^= hv >> 15;
         for (int c = 0; c < cards; c++)
         {
             float ang = rot + c * Mathf.PI / cards + (c == 0 ? 0f : ((float)rnd.NextDouble() - 0.5f) * 0.35f);
             var card = (c & 1) == 1 ? b : a;
             float ww = w * (c == 0 ? 1f : 0.88f + 0.24f * (float)rnd.NextDouble()) * (card == a ? 1f : 0.95f), hh = h * (c == 0 ? 1f : 0.94f + 0.1f * (float)rnd.NextDouble());
             var half = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang)) * (ww * 0.5f);
-            Card4(v, n, uv, uv2, col, tri, foot, half, hh, EnvTex.CardRect(card), vFrom, c > 0 && rnd.NextDouble() < 0.5, Vector3.zero, sway, phase, low, top);
+            Card4(v, n, uv, uv2, col, tri, foot, half, hh, EnvTex.CardRect(EnvTex.Variant(card, hv + (uint)c)), vFrom, c > 0 && rnd.NextDouble() < 0.5, Vector3.zero, sway, phase, low, top);
         }
     }
     // One card of a forest edge band (EnvTex.Card.Grove / Grove2): a strip of mixed crowns over a dense understorey,
@@ -776,7 +780,7 @@ public static class Environment
         var v = new List<Vector3>(); var nrm = new List<Vector3>(); var uv = new List<Vector2>(); var uv2 = new List<Vector2>();
         var tri = new List<int>(); var col = new List<Color>();
         // real tree models near the track (ModelLib.cs): collected here, nearest first, the rest stay cards
-        bool mdl = (e.realModels || WorldBuilder.Gfx >= 4) && ModelLib.Begin(WorldBuilder.Gfx); // (Ultra: every circuit)
+        bool mdl = e.realModels && ModelLib.Begin(WorldBuilder.Gfx);
         var pend = mdl ? new List<ModelPend>() : null; float wall = (float)(t.width / 2 + (t.def != null ? t.def.barrier : 1.4));
         while (placed < want && tries++ < want * 40)
         {
