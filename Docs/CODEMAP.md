@@ -93,7 +93,7 @@ drivers, pit crews and people in the pits: models, animation, body clearance
 - `PeoplePits.cs` (150) the people around the pit boxes that are not the stop crew (PitCrew.cs): engineers on stools at the
 - `PitCrew.cs` (1009) an animated pit stop with a real F1-style pit crew. One crew (18 crew members, two engineers in headsets
 
-## Physics/ (12 files, 14,816 lines)
+## Physics/ (13 files, 14,816 lines)
 pure C# simulation (namespace FormulaSim, no UnityEngine): car, tyres, aero, ERS, AI, race control, track. FROZEN
 
 - `AiDriver.cs` (729) computer-controlled drivers. Pure C# (no UnityEngine), so the same code runs in the game
@@ -104,6 +104,7 @@ pure C# simulation (namespace FormulaSim, no UnityEngine): car, tyres, aero, ERS
 - `Par.cs` (19) parallel loops that fall back to plain loops where threads don't exist (WebGL) or would only add overhead.
 - `PitLane.cs` (255) the pit lane as a path the cars drive (pure C#, no UnityEngine: the headless tools compile it too).
 - `RaceControl.cs` (597) race craft. Pure C# (no UnityEngine) and deterministic for a seed, so the harness
+- `Runoffs.cs` (90) the real run-offs of a circuit where mapped (Texas so far): zones of paved / gravel / grass beside the track and their paint; CircuitDef.Layout applies them, Trackside draws them.
 - `RacingLine.cs` (271) optimal-ish racing line + target speed profile, port of the web racingline.js.
 - `Track.cs` (336) circuit centreline (centripetal Catmull-Rom, resampled every 2 m), port of the web track.js.
 - `TrackData.cs` (115) real circuit centrelines (longitude, latitude), from the open "f1-circuits" dataset
