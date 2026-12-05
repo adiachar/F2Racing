@@ -41,7 +41,7 @@ Shader "F2/BakedCutout"
                 float2 uv : TEXCOORD0;
                 half4 color : TEXCOORD1;
                 UNITY_FOG_COORDS(2)
-                float dist : TEXCOORD3; // view depth (m): the fence veil also grows with distance
+                float dist : TEXCOORD3; // view depth (m) / lens zoom: the fence veil also grows with distance
             };
 
             sampler2D _MainTex;
@@ -58,7 +58,14 @@ Shader "F2/BakedCutout"
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = TRANSFORM_TEX(v.uv, _MainTex);
                 o.color = v.color * _Color * 2.0;
-                o.dist = -UnityObjectToViewPos(v.vertex.xyz).z;
+                // the veil's distance term counts how far the camera's own view puts the fence, so a zoomed lens counts
+                // it nearer: a TV camera (3-55 deg) magnifies the fence and resolves its wires many times further away,
+                // and a fence 40-80 m from it turned into one flat grey slab over the frame (Monza, s=1450 TV). The
+                // factor is 1 at a vertical field of view of 35 deg or wider (0.315 = tan 17.5 deg), so the chase,
+                // cockpit and halo cameras (36-80 deg after the wide-screen fit) and the cube reflections are unchanged;
+                // rho in the pixel shader still veils the wires wherever they get near the pixel size (grazing views).
+                float zoom = max(1.0, abs(UNITY_MATRIX_P[1][1]) * 0.315);
+                o.dist = -UnityObjectToViewPos(v.vertex.xyz).z / zoom;
                 UNITY_TRANSFER_FOG(o, o.pos);
                 return o;
             }
