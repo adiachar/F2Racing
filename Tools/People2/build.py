@@ -149,6 +149,10 @@ class Atlas:
         lin = srgb_dec(self.rgb); lum = 0.2126 * lin[..., 0] + 0.7152 * lin[..., 1] + 0.0722 * lin[..., 2]
         msk = (self.tint > 0.5).astype(np.uint8)
         det = np.zeros_like(lum)
+        # (the detail grey's floor: 0.35 of its area's median, lower where a part asks for a near-black tinted texel,
+        #  self.detlo: the glove's black at its edge with the red, anny/gloves.py)
+        LO = getattr(self, 'detlo', None)
+        def lo(sel): return 0.35 if LO is None else LO[sel]
         # (sep_acc: the main-colour and the accent parts of a tinted area are normalised apart: a red suit with white
         #  panels becomes team colour + trim colour, each keeping only its own shading)
         #  (texels part way between, the anti-aliased edges, against the mix of the two), and a darker or lighter shade
@@ -166,17 +170,17 @@ class Atlas:
                     mp = mp or ma; ma = ma or mp
                     # (the mixes were blended in sRGB, as painted: expect their brightness on that curve, no dark fringe)
                     ex = srgb_dec(srgb_enc(mp) + (srgb_enc(ma) - srgb_enc(mp)) * np.clip(a_, 0, 1))
-                    det[sel] = np.clip(l_ / np.maximum(ex, 0.01), 0.35, 1.7); MP[sel] = mp; MA[sel] = ma
+                    det[sel] = np.clip(l_ / np.maximum(ex, 0.01), lo(sel), 1.7); MP[sel] = mp; MA[sel] = ma
                 else:
                     mean = max(float(np.median(lum[sel])), 0.01)
-                    det[sel] = np.clip(lum[sel] / mean, 0.35, 1.7); MP[sel] = MA[sel] = mean
+                    det[sel] = np.clip(lum[sel] / mean, lo(sel), 1.7); MP[sel] = MA[sel] = mean
         else:
             MP[:], MA[:] = meds; m = msk > 0
             if sep:
                 ex = srgb_dec(srgb_enc(MP[m]) + (srgb_enc(MA[m]) - srgb_enc(MP[m])) * np.clip(self.acc[m], 0, 1))
-                det[m] = np.clip(lum[m] / np.maximum(ex, 0.01), 0.35, 1.7)
+                det[m] = np.clip(lum[m] / np.maximum(ex, 0.01), lo(m), 1.7)
             else:
-                det[m] = np.clip(lum[m] / np.maximum(MP[m], 0.01), 0.35, 1.7)
+                det[m] = np.clip(lum[m] / np.maximum(MP[m], 0.01), lo(m), 1.7)
         self.meds = (MP.astype(np.float32), MA.astype(np.float32), msk > 0)
         # partly tinted texels (edges, the red blend): the detail of their own brightness against the area round them
         soft = (self.tint > 0.01) & (msk == 0)

@@ -48,21 +48,34 @@ def fix(A, gp, verbose=True):
     pr, _ = dn.raster_attr(A, uvt, ps[gp.I][..., None].astype(np.float32))
     m = np.clip((pr[ty:ty + th, tx:tx + tw, 0] - 0.35) / 0.3, 0, 1); m = m * m * (3 - 2 * m)   # (1 = grip)
     rmed = np.median(rgb[red], axis=0); dmed3 = np.median(rgb[dark], axis=0)
-    rl = max(float(np.median(lum[red])), 0.02); dl = max(float(np.median(lum[dark])), 0.02)
-    # (a texel keeps its own colour on its own side; across, it takes the other side's median with its own shading)
-    sr = np.clip(lum / rl, 0.8, 1.2)[..., None]; sd = np.clip(lum / dl, 0.8, 1.2)[..., None]
-    # (the source's anti-aliased mixes along its old edges too, or they stay as a dark outline of the old nail; not the
-    #  cuff's crest)
+    rl = max(float(np.median(lum[red])), 0.02)
+    # each covered texel takes one of four looks, none of the source's own mixes (its anti-aliased black-to-red edges, the
+    # rims its bake darkened with the black background round every uv island, pink specks where a rim met the piping):
+    # once the tips were red, each of those read as a thin grey or dark line on the red, and the bleed into the gutters
+    # below (and the mips) drew it wider
+    #  * the cuff's crest: its own colours
+    #  * the white piping: only pieces big enough to be a stripe (with their own anti-aliased edge)
+    #  * the red: the source's own red texel well inside an island (its shading, the seams painted on it), else the median
+    #  * the grip: the source's own dark texel, else the median black with the texel's own shading
     other = (lum > 0.35) & (tint < 0.5)
-    to_red = C & ~other & ~(tint > 0.5); to_dark = C & ~other & ~dark
-    m3 = m[..., None]
-    wr = ((1 - m) * (m < 0.5) * to_red)[..., None]; wd = (m * (m >= 0.5) * to_dark)[..., None]
-    out = rgb * (1 - wr) + rmed[None, None] * sd * wr
-    out = out * (1 - wd) + dmed3[None, None] * sr * wd
+    _, acc0 = dn.team_masks(rgb)
+    wh = C & (tint > 0.5) & (acc0 > 0.5)
+    n_, lab, st, _ = cv2.connectedComponentsWithStats(wh.astype(np.uint8), connectivity=8)
+    pipe = np.isin(lab, 1 + np.nonzero(st[1:, 4] >= 40)[0])
+    pipe = cv2.dilate(pipe.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & C & ~dark
+    dC = cv2.distanceTransform(C.astype(np.uint8), cv2.DIST_L2, 5)
+    rs = C & (m < 0.5) & ~other & ~pipe; gs = C & (m >= 0.5) & ~other
+    keep_r = rs & red & (acc0 < 0.5) & (dC > 2.5) & (lum > 0.6 * rl)
+    out = rgb.copy()
+    out[rs & ~keep_r] = rmed
+    sr = np.clip(lum / rl, 0.8, 1.2)[..., None]
+    fill_d = np.broadcast_to(dmed3, rgb.shape) * sr
+    out[gs & ~dark] = fill_d[gs & ~dark]
+    wr = rs & ~(red & (acc0 < 0.5)); wd = gs & ~dark   # (for the log: texels that changed side)
     # (the texels round the uv islands keep the source's black background: at an island's edge the filtering mixed it
     #  in, an outline that showed once the black tips were red: the nearest covered colour runs on into them instead)
     rgb = bleed(out, C); A.rgb[ty:ty + th, tx:tx + tw] = rgb
-    if verbose: print('  gloves: grip only on the palm side (no nails): %d texels -> grip, %d -> red' % (int((wd[..., 0] > 0.5).sum()), int((wr[..., 0] > 0.5).sum())))
+    if verbose: print('  gloves: grip only on the palm side (no nails): %d texels -> grip, %d -> red, %d red texels evened, piping %d' % (int(wd.sum()), int(wr.sum()), int((rs & ~keep_r).sum()), int(pipe.sum())))
     # ---- detail normals: signed distance (mm) to the red / grip seam, in 3D
     tint2, _ = dn.team_masks(rgb)
     red2 = C & (tint2 > 0.5); grip = C & (tint2 < 0.5) & (rgb.mean(-1) < 0.3)   # (not the cuff's crest: neither side)
@@ -71,6 +84,20 @@ def fix(A, gp, verbose=True):
         tg, tr2 = cKDTree(P[grip]), cKDTree(P[red2])
         s[red2] = tg.query(P[red2])[0] * 1000.0; s[grip] = -tr2.query(P[grip])[0] * 1000.0
     s[~C | ~(red2 | grip)] = 50.0
+    # (the red's last ~1.5 mm before the grip a shade darker, the seam's own shadow)
+    dk = red2 & (s < 1.6)
+    if dk.any():
+        rgb = rgb.copy(); rgb[dk] *= (0.8 + 0.2 * np.clip((s[dk] - 0.3) / 1.3, 0, 1))[:, None]
+        rgb = bleed(rgb, C); A.rgb[ty:ty + th, tx:tx + tw] = rgb
+    # (the black's first 3 texels at the red: tinted, a near-black team colour (driver_new tints them after its team
+    #  masks, Atlas.finish lets their detail grey go that dark): the filtering then mixes the red with a tinted
+    #  near-black; with the untinted black their half-tinted mix came out a pale grey line round the grip, the grey
+    #  under a tinted texel being light)
+    dR = cv2.distanceTransform((~red2).astype(np.uint8), cv2.DIST_L2, 5)
+    band = grip & (dR <= 3.0)
+    A.glove_band = band
+    if getattr(A, 'detlo', None) is None: A.detlo = np.full((A.h, A.w), 0.35, np.float32)
+    A.detlo[ty:ty + th, tx:tx + tw][band] = 0.004
     def g(x, c, w): return np.exp(-((x - c) / w) ** 2)
     welt = 0.6 * g(s, 0.0, 1.4)                               # (a rolled seam, ~3 mm wide)
     stitch = 0.35 * g(s, 2.6, 0.55) * (s > 0)                 # (the topstitch 2.6 mm in on the red)
@@ -100,13 +127,13 @@ def fix(A, gp, verbose=True):
     if verbose: print('  gloves: seam welts + topstitch, palm grip dots (%.2f mm a texel)' % texmm)
 
 
-def bleed(img, C):
-    """img (h, w, k) with the texels outside C replaced by their nearest texel inside C"""
-    if C.all() or not C.any(): return img
-    idx = cv2.distanceTransformWithLabels((~C).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)[1]
+def bleed(img, C, dist=False):
+    """img (h, w, k) with the texels outside C replaced by their nearest texel inside C (and, with dist, that distance)"""
+    if C.all() or not C.any(): return (img, np.zeros(C.shape)) if dist else img
+    d, idx = cv2.distanceTransformWithLabels((~C).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
     ys, xs = np.nonzero(C); lut = np.zeros(idx.max() + 1, int); lut[idx[C]] = np.arange(len(ys))
     j = lut[idx]; out = img.copy(); fill = img[ys[j], xs[j]]; out[~C] = fill[~C]
-    return out
+    return (out, d) if dist else out
 
 
 def texel_mm(P, C):

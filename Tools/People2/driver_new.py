@@ -435,6 +435,9 @@ def build(repo, A, Q, rect, crew=False):
         for key in ('suit', 'gloves', 'boots'):
             tx, ty, tw, th, *_ = A.tiles[key]
             A.tint[ty:ty + th, tx:tx + tw], A.acc[ty:ty + th, tx:tx + tw] = team_masks(A.rgb[ty:ty + th, tx:tx + tw])
+            band = getattr(A, 'glove_band', None) if key == 'gloves' else None
+            if band is not None:   # (the glove's black at its edge with the red: a tinted near-black, anny/gloves.py)
+                A.tint[ty:ty + th, tx:tx + tw][band] = 1.0; A.acc[ty:ty + th, tx:tx + tw][band] = 0.0
     # ---- sponsor logos / text as sharp decal patches on the suit (LOD 0): Tools/People2/anny/decals.py
     dec = {}
     if ANNY and os.path.exists(DECAL_OBJ):
