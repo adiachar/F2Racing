@@ -48,12 +48,13 @@ namespace FormulaSim
         const int MaxSeen = 48, MaxBounds = 8, MaxPath = 96;
         const double Sep = 2.4;           // m, centre to centre beside another car (1.9 m wide cars, room for error)
         const double CarLen = 4.7;        // m, centre to centre nose to tail
+        const double DrsRun = 5.0;        // s: the longest straight-line run to get alongside with DRS (Racecraft, DrsPull)
         const double DiveGain = 0.45;     // share of the late-braking gain a dive really makes on the car ahead (Racecraft)
         const double DiveK0 = 1.10, DiveKA = 0.08;   // late-braking dive: braking share x (DiveK0 + DiveKA x aggression), at most 98 % of the tyres
         const double DiveApex = 1.25;                // ... down to this x the zone's slowest speed, then his own braking into the apex
         const double PassZoneQ = 0.6, OtZoneQ = 0.75; // places to pass: braking zones this good x the lap's best; Overtake Mode only into these
         // the cars seen this think (fixed arrays)
-        readonly double[] sGap = new double[MaxSeen], sLat = new double[MaxSeen], sDOff = new double[MaxSeen], sDOffT = new double[MaxSeen], sV = new double[MaxSeen], sAx = new double[MaxSeen];
+        readonly double[] sGap = new double[MaxSeen], sLat = new double[MaxSeen], sDOff = new double[MaxSeen], sDOffT = new double[MaxSeen], sV = new double[MaxSeen], sAx = new double[MaxSeen], sWing = new double[MaxSeen];
         readonly int[] sIdx = new int[MaxSeen]; readonly object[] sRef = new object[MaxSeen]; readonly bool[] sPl = new bool[MaxSeen];
         int seen;
         // cars beside (or about to be) that must be left room: index into the seen arrays and the side they are on (+1 left)
@@ -96,6 +97,15 @@ namespace FormulaSim
             return ACap(v) * (c.mu * (9.81 + q * c.clA / c.mass)) / (RefCar.mu * (9.81 + q * RefCar.clA / RefCar.mass));
         }
 
+        // DRS (Rookie / Challenger cars, AiDriver OvertakeRule.Drs): armed, against seen car c whose wing is shut, the extra
+        // pull of my open wing out of the tow (m/s^2: the drag it saves at v over my mass); 0 otherwise
+        double DrsPull(double v, int c)
+        {
+            var cf = car.cfg;
+            if (c < 0 || !car.otArmed || cf.ersPower > 0 || sWing[c] > 0.5 || cf.cdAX >= cf.cdA) return 0;
+            return 0.6125 * v * v * (cf.cdA - cf.cdAX) / cf.mass;
+        }
+
         // the speed profile at point i (as Think's V)
         double SpeedAt(int i) => speedFull == null ? speed[i] : speed[i] + (speedFull[i] - speed[i]) * (double.IsNaN(car.fuel) ? 1 : Clamp(car.fuel / car.cfg.fuelStart, 0, 1));
 
@@ -126,7 +136,7 @@ namespace FormulaSim
             if (!racing || gap < -60 || gap > 160 || seen >= MaxSeen) return;
             int k = seen++;
             sGap[k] = gap; sLat[k] = oLat; sDOff[k] = dOff; sDOffT[k] = dOffT; sIdx[k] = oIdx; sRef[k] = who0; sPl[k] = isPl;
-            sV[k] = Math.Sqrt(oc.vx * oc.vx + oc.vy * oc.vy); sAx[k] = oc.ax;
+            sV[k] = Math.Sqrt(oc.vx * oc.vx + oc.vy * oc.vy); sAx[k] = oc.ax; sWing[k] = oc.aeroX;
         }
 
         // predicted lateral (m from the centreline) of seen car c at track point j, tau s from now
@@ -337,7 +347,7 @@ namespace FormulaSim
                             else { mode = 0; atkRef = null; heldT = 0; atkCool = simTime + 3; diveOn = false; attackEnds[1]++; }
                         }
                         // not getting there (pulled out of the tow and not gaining): back in line for the next chance
-                        else if (!diveOn && ((atkT > 2.5 && g > CarLen + 1 && w < 0.2 && brakeDist > v * 1.6) || (atkT > 7 && g > 3))) { mode = 0; atkRef = null; heldT = 0.5 * heldT; atkCool = simTime + 3; attackEnds[2]++; }
+                        else if (!diveOn && ((atkT > 2.5 && g > CarLen + 1 && w + DrsPull(v, atkC) * 1.5 < 0.2 && brakeDist > v * 1.6) || (atkT > 7 && g > 3))) { mode = 0; atkRef = null; heldT = 0.5 * heldT; atkCool = simTime + 3; attackEnds[2]++; }
                     }
                 }
             }
@@ -354,6 +364,15 @@ namespace FormulaSim
                 double tRun = Math.Min(tBrake - 0.4, 1.2);
                 bool canAlong = w > 0.3 && g - 1.5 < w * tRun;
                 bool canDone = w > 0.3 && g + CarLen + 2 < w * Math.Min(tBrake - 0.3, 4.0);
+                // DRS (Rookie / Challenger, armed, his wing shut): out of the tow the open wing keeps pulling (dDrs m/s^2),
+                // so a run from further back to the braking point gets there; lifting in his tow instead shuts the wing
+                double dDrs = DrsPull(v, c);
+                if (dDrs > 0 && !canAlong)
+                {
+                    double tR = Math.Min(tBrake - 0.4, DrsRun);
+                    canAlong = tR > 1 && w > -0.5 && g - 1.5 < Math.Max(0, w) * 0.5 * tR + 0.5 * dDrs * tR * tR;
+                    canDone = canDone || (tR > 1 && w > -0.5 && g + CarLen + 2 < Math.Max(0, w) * 0.5 * tR + 0.5 * dDrs * tR * tR);
+                }
                 bool boxed = g < CarLen + 2.5 + 0.8 * Math.Max(0, w) && w > -0.5;
                 bool onStraight = simTime > atkCool && line.phase[idx] > 0 && !inBend && brakeDist > Math.Max(40, v * 0.7) && g < 30
                     && (canAlong || boxed) && (passZone || canDone || brakeDist > 1e8);

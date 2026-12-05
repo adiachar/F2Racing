@@ -361,7 +361,10 @@ namespace FormulaSim
             // held back by a car in the lane (or a tight off-line lane): brake for it, not only on the profile's error
             if (held && v > vt + 0.3) { brk = Math.Max(brk, Clamp((v - vt) * 0.3, 0, 1)); thr = 0; }
             ErsButtons(v, (straight || (ersAttack && line.phase[idx] > 0)) && !noPass && !blueFlag && !capped, brakingZone);   // attacking: from the exit
-            if (!formation && !capped && (car.otOn || car.boostOn || car.tow > 0.15 || (seen > 0 && (mode == 1 || prepPass) && !noPass && !blueFlag)) && !held && !brakingZone && v > 40 && Math.Abs(car.r * v) < 6)
+            // (pulling out to pass on a straight swings the car across at up to 1.5 g: still flat there. A lift shut the
+            // junior wings, the brakes shed the tow's speed and the run was gone: PhysicsCheck Dec 5, duel passes 5 -> 24)
+            bool pullOut = seen > 0 && mode == 1 && !noPass && !blueFlag && line.phase[idx] > 0;
+            if (!formation && !capped && (car.otOn || car.boostOn || car.tow > 0.15 || (seen > 0 && (mode == 1 || prepPass) && !noPass && !blueFlag)) && !held && !brakingZone && v > 40 && Math.Abs(car.r * v) < (pullOut ? 16 : 6))
             {
                 // the extra power (or the slipstream's lower drag) takes the car over its own speed profile: stay flat
                 // while the profile does not fall within the next 0.6 s (then the normal control sheds the extra speed

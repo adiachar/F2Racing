@@ -1918,6 +1918,7 @@ if (args.Length > 0 && args[0] == "traffic")
         var otr = new OvertakeRule(t, line); double wall = Traffic.WallOffset(t);
         var tows = new double[m]; var offNow = new bool[m];
         bool diveLog = Environment.GetEnvironmentVariable("DIVELOG") == "1"; var diveWas = new bool[m];
+        bool atkLog = Environment.GetEnvironmentVariable("ATKLOG") == "1"; var atkWas = new int[m]; var endWas = new int[m]; var atkEnd = new int[m][];
         bool nanDbg = Environment.GetEnvironmentVariable("NANDBG") == "1"; var nb = new (double, double, double, double, double, double)[m];
         double time = 0; int steps = 0;
         while (time < tMax)
@@ -1944,6 +1945,18 @@ if (args.Length > 0 && args[0] == "traffic")
                 if (tDrs && tCls > 0) for (int k = 0; k < m; k++) OvertakeRule.Drs(C(k).car, true, 4 * H);
                 if (pl != null) pl.Think(4 * H, time, null, null, -1, 0);
                 for (int k = 0; k < n; k++) ais[k].Think(4 * H, time, ais, pl?.car, pl != null ? pl.idx : -1, pl != null ? pl.lateral : 0);
+                if (atkLog && pl != null)
+                    for (int k = 0; k < n; k++)
+                    {
+                        var ae = ais[k].attackEnds; int am = ais[k].attacksMade, es = 0; for (int e = 0; e < ae.Length; e++) es += ae[e] * 100 + e;
+                        if (am != atkWas[k] || es != endWas[k])
+                        {
+                            int why = -1; if (es != endWas[k] && atkEnd[k] != null) for (int e = 0; e < ae.Length; e++) if (ae[e] != atkEnd[k][e]) why = e;
+                            int gp = pl.idx - ais[k].idx; if (gp > N / 2) gp -= N; else if (gp < -N / 2) gp += N;
+                            Console.WriteLine($"      ATK{(am != atkWas[k] ? "+" : $"-{why}")} {ais[k].who.name} t {time:F2} s {t.pts[ais[k].idx].s:F0} gap {gp * t.ds:F0} lat {ais[k].lateral:F1}/{pl.lateral:F1} v {Math.Sqrt(ais[k].car.vx * ais[k].car.vx + ais[k].car.vy * ais[k].car.vy) * 3.6:F0}/{Math.Sqrt(pl.car.vx * pl.car.vx + pl.car.vy * pl.car.vy) * 3.6:F0} ax {ais[k].car.aeroX:F1}/{pl.car.aeroX:F1} tow {ais[k].car.tow:F2} | {Dbg(ais[k])}");
+                            atkWas[k] = am; endWas[k] = es; atkEnd[k] = (int[])ae.Clone();
+                        }
+                    }
                 if (diveLog && pl != null)
                     for (int k = 0; k < n; k++)
                     {
@@ -1952,7 +1965,7 @@ if (args.Length > 0 && args[0] == "traffic")
                     }
                 if (Environment.GetEnvironmentVariable("TRACEDRV") != null && time > double.Parse(Environment.GetEnvironmentVariable("TFROM")) && time < double.Parse(Environment.GetEnvironmentVariable("TFROM")) + 3)
                     foreach (var q in ais) if (q.who.name == Environment.GetEnvironmentVariable("TRACEDRV"))
-                        Console.WriteLine($"   t {time:F2} s {t.pts[q.idx].s:F0} lat {q.lateral:F2} hw {t.HalfWidth(q.idx):F1} lineoff {line.off[q.idx]:F2} curv {line.curv[q.idx]:F4} v {Math.Sqrt(q.car.vx * q.car.vx + q.car.vy * q.car.vy) * 3.6:F0} tgt {q.target * 3.6:F0} line {line.speed[q.idx] * 3.6:F0} thr {q.LastInput.throttle:F2} brk {q.LastInput.brake:F2} st {q.LastInput.steer:F2} tow {q.car.tow:F2} ax {q.car.aeroX:F2} slip {Math.Atan2(q.car.vy, Math.Max(1, q.car.vx)) * 57.3:F1} {Dbg(q)}");
+                        Console.WriteLine($"   t {time:F2} s {t.pts[q.idx].s:F0} lat {q.lateral:F2} hw {t.HalfWidth(q.idx):F1} lineoff {line.off[q.idx]:F2} curv {line.curv[q.idx]:F4} v {Math.Sqrt(q.car.vx * q.car.vx + q.car.vy * q.car.vy) * 3.6:F0} tgt {q.target * 3.6:F0} line {line.speed[q.idx] * 3.6:F0} thr {q.LastInput.throttle:F2} brk {q.LastInput.brake:F2} st {q.LastInput.steer:F2} tow {q.car.tow:F2} ax {q.car.aeroX:F2} rv {q.car.r * Math.Sqrt(q.car.vx * q.car.vx + q.car.vy * q.car.vy):F1} slip {Math.Atan2(q.car.vy, Math.Max(1, q.car.vx)) * 57.3:F1} {Dbg(q)}");
                 if (Environment.GetEnvironmentVariable("RDEBUG") == "1" && pl != null && steps % 120 == 1)
                 {
                     AiDriver bk = null; double bg = 1e9;
