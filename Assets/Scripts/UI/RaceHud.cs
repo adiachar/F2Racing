@@ -770,7 +770,7 @@ public partial class GameManager
         }
 
         // speed (left)
-        TF(new Rect(dx + S(8), dy + S(11), S(66), S(27)), hSpeed.Get(HudNum.Int(Mathf.RoundToInt(speed * (unitsIdx == 1 ? 2.23694f : 3.6f))), 0.1f), UiKit.Black, 23f, Color.white, TextAnchor.MiddleRight);
+        TF(new Rect(dx + S(8), dy + S(11), S(66), S(27)), hSpeed.Get(HudNum.Int(Mathf.RoundToInt(speed * (unitsIdx == 1 ? 2.23694f : 3.6f))), 0.1f), UiKit.Black, 27f, Color.white, TextAnchor.MiddleRight);
         TF(new Rect(dx + S(8), dy + S(37), S(66), S(9)), unitsIdx == 1 ? "MPH" : "KM/H", UiKit.Semi, 5.8f, HudFaint, TextAnchor.MiddleRight);
         Color off = new Color(1f, 1f, 1f, 0.16f);
         TF(new Rect(dx + S(11), dy + S(37), S(14), S(9)), "TC", UiKit.Bold, 5.8f, car.tcActive ? HudAmber : off);
@@ -779,10 +779,10 @@ public partial class GameManager
         else if (car.lockF || car.lockR) TF(new Rect(dx + S(37), dy + S(37), S(18), S(9)), "LOCK", UiKit.Bold, 5.8f, HudRed);
 
         // gear (middle)
-        var gb = new Rect(dx + S(80), dy + S(12), S(42), S(36));
+        var gb = new Rect(dx + S(78), dy + S(10), S(46), S(40));
         UiKit.Rect(gb, new Color(0f, 0f, 0f, 0.36f), 8f);
         UiKit.Outline(gb, limiter ? new Color(HudBlue.r, HudBlue.g, HudBlue.b, 0.8f) : new Color(1f, 1f, 1f, 0.07f), 8f, 0.7f);
-        TF(new Rect(gb.x, gb.y - S(1.5f), gb.width, gb.height), car.reverse ? "R" : car.gear <= 0 ? "N" : HudNum.Int(car.gear), UiKit.Black, 29f, limiter ? new Color(0.5f, 0.62f, 1f) : Color.white, TextAnchor.MiddleCenter);
+        TF(new Rect(gb.x, gb.y - S(1.5f), gb.width, gb.height), car.reverse ? "R" : car.gear <= 0 ? "N" : HudNum.Int(car.gear), UiKit.Black, 34f, limiter ? new Color(0.5f, 0.62f, 1f) : Color.white, TextAnchor.MiddleCenter);
 
         // battery (right of the gear)
         float bx = dx + S(130), bw = S(62);
