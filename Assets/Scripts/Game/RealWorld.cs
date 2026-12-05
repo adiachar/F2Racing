@@ -168,7 +168,9 @@ public static class RealWorld
     static float BuildingReach => gfx <= 1 ? 900f : gfx == 2 ? 1400f : gfx == 3 ? 1800f : 2200f;
     // past this the trees are two crossed cards, not three (Medium: from 180 m, where a tree is ~40 px tall and the third
     // card is not seen; a third fewer triangles in the woods round Spa and Spielberg)
-    static float TwoCardsFrom => gfx <= 2 ? 180f : gfx == 3 ? 320f : 480f;
+    static float TwoCardsFrom => KnobTwoCards >= 0f ? KnobTwoCards : gfx <= 2 ? 180f : gfx == 3 ? 320f : 480f;
+    // forest cost knobs (shot mode only, DebugShots fcards= / fnear= / fdepth= / fdens= / fbands=; < 0 = the level's own)
+    public static float KnobTwoCards = -1f, KnobWoodDepth = -1f, KnobWoodDens = -1f; public static int KnobCards = -1, KnobBands = -1;
     static int TreeBudget => gfx <= 1 ? 1800 : gfx == 2 ? 3600 : gfx == 3 ? 6000 : 8500;
     static float TreeReach => gfx <= 1 ? 450f : gfx == 2 ? 700f : gfx == 3 ? 900f : 1100f;
     static int LandCap => gfx <= 1 ? 1024 : gfx == 2 ? 1280 : gfx == 3 ? 2048 : 2560;
@@ -1981,7 +1983,8 @@ public static class RealWorld
                     {
                         // rows of trees from the wood's edge to just past the first band (BandAt), thinning inwards
                         float ef = gEff[k]; src = 1;
-                        p = ef > BandAt + 6f ? 0f : (ef < 12f ? 1.3f : ef < 24f ? 0.8f : 0.45f) * (d < 150f ? Mathf.Max(1f, env.treeMul) : 1f) * (d < 200f ? 1f : 0.7f);
+                        p = ef > (KnobWoodDepth >= 0f ? KnobWoodDepth : BandAt + 6f) ? 0f : (ef < 12f ? 1.3f : ef < 24f ? 0.8f : 0.45f) * (d < 150f ? Mathf.Max(1f, env.treeMul) : 1f) * (d < 200f ? 1f : 0.7f);
+                        if (KnobWoodDens >= 0f) p *= KnobWoodDens;
                         break;
                     }
                     case 8: p = 0.45f; break;
@@ -2009,7 +2012,7 @@ public static class RealWorld
                     cand.Add(new TCand { x = x + ((float)rnd.NextDouble() - 0.5f) * B, z = z + ((float)rnd.NextDouble() - 0.5f) * B, h = 0f, pr = d + (src == 1 ? 0f : 60f), src = src });
             }
         cand.Sort((a, c) => a.pr.CompareTo(c.pr));
-        bool low = gfx <= 1; int cards = low ? 2 : 3; float ch = CanopyHeight();
+        bool low = gfx <= 1; int cards = KnobCards > 0 ? KnobCards : low ? 2 : 3; float ch = CanopyHeight();
         // real tree models near the track (ModelLib.cs, Medium and High): queued, nearest first; whatever is out of budget stays a card
         // (only the park circuits, Ultra included: elsewhere the park's species read as streaky, wrong trees beside the rendered cards)
         bool mdl = env.realModels && ModelLib.Begin(gfx); var pend = mdl ? new List<MPend>() : null;
@@ -2093,7 +2096,7 @@ public static class RealWorld
                 int cc = Mathf.Min(cnz - 1, j / CH) * cnx + Mathf.Min(cnx - 1, i / CH);
                 if (cDist[cc] > reach) { i = (i / CH + 1) * CH - 1; continue; }
                 int k = j * gnx + i; float e = gEff[k];
-                for (int row = 0; row < 2; row++)
+                for (int row = 0; row < (KnobBands >= 0 ? KnobBands : 2); row++)
                 {
                     float L = at[row];
                     // the contour: this point at or beyond L, a neighbour short of it
