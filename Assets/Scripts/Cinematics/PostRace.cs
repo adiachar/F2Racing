@@ -806,7 +806,7 @@ public partial class GameManager
             {
                 int who = order[q];
                 Livery liv; Color helm, helmTop;
-                if (who == 0) { liv = playerLiv; helm = HelmetCol; helmTop = liv.primary; }
+                if (who == 0) { liv = playerLiv; helm = People.HeroHelmetShell; helmTop = People.HeroHelmetBand; } // (the hero's red helmet, as the menu)
                 else
                 {
                     var w = g.rivals[who - 1].who;

@@ -505,6 +505,7 @@ public partial class GameManager
         {
             var pal = new Vector4[People.NReg];
             People.DriverPalette(pal, l, HelmetCol); // (as MenuStudio: team suit, trim on the accent, yellow helmet)
+            People.HeroHelmet(pal); // (the hero's red helmet with the white band, as the menu and the in-car driver)
             var smr = r.go.GetComponent<SkinnedMeshRenderer>();
             if (smr == null) return;
             var mpb = new MaterialPropertyBlock();
