@@ -738,9 +738,11 @@ public class TeamRadio : MonoBehaviour
         {
             overtakeLap = lap;
             var cfg = view.car.cfg;
-            bool boost = cfg.ersPower > 0 && !double.IsNaN(view.car.ersEnergy) && view.car.ersEnergy > 0.5 * cfg.ersCapacity && Chance(0.5);
+            bool ers = cfg.ersPower > 0; // (Rookie / Challenger cars have no battery: no BOOST / OVERTAKE to call for)
+            bool boost = ers && !double.IsNaN(view.car.ersEnergy) && view.car.ersEnergy > 0.5 * cfg.ersCapacity && Chance(0.5);
             Post(boost ? E(PRace, true, true, "Within one second. Use your boost.", TGap, 5f).A(C.within_one).A(C.boost)
-                       : E(PRace, true, true, "Within one second. Overtake available.", TGap, 5f).A(C.within_one).A(C.overtake));
+                 : ers ? E(PRace, true, true, "Within one second. Overtake available.", TGap, 5f).A(C.within_one).A(C.overtake)
+                       : E(PRace, true, true, "Within one second.", TGap, 5f).A(C.within_one));
         }
         else if (lap >= nextGapLap && lap < laps) { nextGapLap = lap + 2 + rng.Next(0, 2); gapPending = true; }
     }
