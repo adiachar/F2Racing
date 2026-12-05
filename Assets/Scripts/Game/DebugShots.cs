@@ -63,7 +63,7 @@
 //            chase | far | cockpit | halo. Use cars=0 (the rivals are not moved).
 //   treecards 0 = the procedural (painted) tree cards instead of the rendered ones (Resources/Textures/treecards.bytes) for A/B
 //   trim     0 = tree cards drawn as their full rectangles instead of the trimmed outlines (EnvTex.Outline) for A/B
-//   fcards / fnear / fdepth / fdens / fbands: forest cost knobs (RealWorld.Knob*): two cards from m, cards near, woods depth m, density x, band rows
+//   fcards / fnear / fdepth / fdens / fbands: forest cost knobs (RealWorld.Knob*): two cards from m, cards near, woods depth m, density x, band rows; fbandnear = no band nearer the track than this (m)
 //   settle   seconds to wait after each placement (real time)             default 1.0 (first shot + warm)
 //   warm     extra seconds before the first shot (shaders, textures)      default 3
 //   ack      1 = after SHOT_READY wait until the page sets window.__shotAck = i (the harness does this after its
@@ -324,7 +324,7 @@ public class DebugShots : MonoBehaviour
         // forest cost knobs (RealWorld.Trees / Bands, A/B): fcards = two cards from this distance (m), fnear = cards of a near
         // tree, fdepth = woods trees this deep into the wood at most (m), fdens = x the woods trees' density, fbands = band rows
         RealWorld.KnobTwoCards = GetF(q, "fcards", -1f); RealWorld.KnobCards = GetInt(q, "fnear", -1);
-        RealWorld.KnobWoodDepth = GetF(q, "fdepth", -1f); RealWorld.KnobWoodDens = GetF(q, "fdens", -1f); RealWorld.KnobBands = GetInt(q, "fbands", -1);
+        RealWorld.KnobWoodDepth = GetF(q, "fdepth", -1f); RealWorld.KnobWoodDens = GetF(q, "fdens", -1f); RealWorld.KnobBands = GetInt(q, "fbands", -1); RealWorld.KnobBandNear = GetF(q, "fbandnear", -1f);
         ShotsCanvas(Mathf.Clamp(GetInt(q, "w", 1280), 64, 8192), Mathf.Clamp(GetInt(q, "h", 720), 64, 8192));
     }
     internal void Fail(string msg) { error = msg; Debug.LogWarning("[Shots] " + msg); }

@@ -170,7 +170,7 @@ public static class RealWorld
     // card is not seen; a third fewer triangles in the woods round Spa and Spielberg)
     static float TwoCardsFrom => KnobTwoCards >= 0f ? KnobTwoCards : gfx <= 2 ? 180f : gfx == 3 ? 320f : 480f;
     // forest cost knobs (shot mode only, DebugShots fcards= / fnear= / fdepth= / fdens= / fbands=; < 0 = the level's own)
-    public static float KnobTwoCards = -1f, KnobWoodDepth = -1f, KnobWoodDens = -1f; public static int KnobCards = -1, KnobBands = -1;
+    public static float KnobTwoCards = -1f, KnobWoodDepth = -1f, KnobWoodDens = -1f, KnobBandNear = -1f; public static int KnobCards = -1, KnobBands = -1;
     static int TreeBudget => gfx <= 1 ? 1800 : gfx == 2 ? 3600 : gfx == 3 ? 6000 : 8500;
     static float TreeReach => gfx <= 1 ? 450f : gfx == 2 ? 700f : gfx == 3 ? 900f : 1100f;
     static int LandCap => gfx <= 1 ? 1024 : gfx == 2 ? 1280 : gfx == 3 ? 2048 : 2560;
@@ -2102,7 +2102,7 @@ public static class RealWorld
                     // the contour: this point at or beyond L, a neighbour short of it
                     if (e < L || (gEff[k - 1] >= L && gEff[k + 1] >= L && gEff[k - gnx] >= L && gEff[k + gnx] >= L)) continue;
                     float x = rx0 + i * B + ((float)rnd.NextDouble() - 0.5f) * B * 0.4f, z = rz0 + j * B + ((float)rnd.NextDouble() - 0.5f) * B * 0.4f;
-                    float d = Dist(x, z); if (d > reach || (row == 1 && (d > 300f || gfx <= 1))) continue;
+                    float d = Dist(x, z); if (d > reach || d < KnobBandNear || (row == 1 && (d > 300f || gfx <= 1))) continue;
                     var outward = new Vector3(gEff[k - 1] - gEff[k + 1], 0f, gEff[k - gnx] - gEff[k + gnx]); // down the depth: out of the wood
                     if (outward.sqrMagnitude < 1e-4f) continue;
                     outward.Normalize(); var along = new Vector3(-outward.z, 0f, outward.x);
