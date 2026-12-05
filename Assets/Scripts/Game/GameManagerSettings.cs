@@ -210,18 +210,9 @@ public partial class GameManager
         if (c.clutchBite > 0) { c.clutchBite = 6500; c.clutchEngage = 20; }
         c.ersStartRamp = 0.4;
     }
-    // Test: throttle curve: pedal^(1 + k), k 0..1 (Handling test only; input level, the physics is untouched)
-    // Test: slide control (input level, the physics is untouched): past (target - 3 deg) of rear slip angle the throttle is
-    // eased back, down to 15 % at target + 4 deg, so a throttle slide holds at an angle set by the pedal (PhysicsCheck 'drift')
-    // It cuts power when the rear slides, so it is a traction aid: TC Off turns it off too (Adi, Dec 4: "traction control
-    // still works when it is off", Apex Challenger; the physics' own TC was already off, this throttle cut was not)
-    float SlideControl(float u)
-    {
-        if (!handTest || slideDeg < 0.5f || u <= 0f || car == null || tc == TcMode.Off) return u;
-        float aR = Mathf.Abs((float)car.alphaR) * Mathf.Rad2Deg;
-        return u * Mathf.Clamp((slideDeg + 4f - aR) / 7f, 0.15f, 1f);
-    }
-    float ThrottleCurve(float u) => handTest && thrCurvePct > 0.5f && u > 0f && u < 1f ? Mathf.Pow(u, 1f + thrCurvePct * 0.01f) : u;
+    // Test: throttle curve and Test: slide control (Handling test, input level, the physics is untouched): PlayerThrottle.cs,
+    // with every other game-side change to the player's throttle. Slide control is a traction aid: TC Off skips it.
+    float PlayerGas(float pedal) => PlayerThrottle.Apply(pedal, tc, handTest, slideDeg, thrCurvePct, car != null ? car.alphaR : double.NaN);
     void SetupChanged() { if (car != null) ApplySetup(car.cfg); } // takes effect at once, also in a race
 
     void ApplyAudio()

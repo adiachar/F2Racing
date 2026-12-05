@@ -15,6 +15,19 @@ string[] CircuitNames = FormulaSim.Circuits.All.Select(c => c.name).ToArray();
 // A steady corner on flat ground at a set speed and radius (steering held by a yaw-rate controller, throttle holding
 // the speed), then FULL throttle with the steering frozen for 2.5 s: does the rear step out (body slip angle grows),
 // and how fast. Per class, TC Off / Low, rear grip 100 / 94 / 88 %. Pure check, changes nothing.
+if (args.Length > 0 && args[0] == "boost") // guard: the BOOST button must deploy and must add power at speed (run: dotnet run -c Release -- boost)
+{
+    double Run(bool boost, out int act)
+    {
+        var car = new FormulaCar(new CarConfig { fuelStart = 70 }) { vx = 60 / 3.6 }; car.gear = 2; car.standingStart = false; act = 0;
+        for (int i = 0; i < (int)(6.0 / H); i++) { car.boostOn = boost; car.Step(new CarInput(0, 1, 0), H); if (car.boostActive) act++; }
+        return car.x;
+    }
+    double d0 = Run(false, out int a0), d1 = Run(true, out int a1);
+    Console.WriteLine($"boost off: {d0:F1} m ({a0} active steps); boost on: {d1:F1} m ({a1} active steps)");
+    if (a0 != 0 || a1 < 100 || d1 <= d0) { Console.WriteLine("BOOST GUARD FAILED"); System.Environment.Exit(1); }
+    Console.WriteLine("boost guard ok"); return;
+}
 if (args.Length > 0 && args[0] == "spin")
 {
     foreach (int cls in new[] { 0 })
@@ -45,6 +58,81 @@ if (args.Length > 0 && args[0] == "spin")
         Console.WriteLine($"{CarConfig.ClassNames[cls],-15} {kmh,4:F0} km/h R {R,5:F0} m {glat:F1} g gear {g0} TC {tc,-4} rear {rg * 100,3:F0}%: slip {b0,6:F1} -> max {maxB,6:F1} deg, {(double.IsNaN(tSpin) ? "holds" : $"steps out >12 deg after {tSpin:F2} s")}, end {vEnd,4:F0} km/h");
     }
     return;
+}
+
+// ---- traction control Off really is off: dotnet run -- tcoff ----
+// Guard for Adi's "TC is off but the game still controls the gas" (Dec 4 and Dec 5). The player's whole throttle chain,
+// pedal -> PlayerThrottle.Apply (Assets/Scripts/Game/PlayerThrottle.cs, every game-side throttle aid) -> FormulaCar, with
+// the game's car (36 % downforce, launch clutch) and every aid that could cut power switched on (Handling test, slide
+// control 10 deg, throttle curve). Full pedal out of a slow corner (steering frozen) and from 50 km/h in a straight line:
+//   TC Off:   the throttle reaching the physics is the pedal at every step, the physics' TC never acts, the rears
+//             spin up (slip ratio > 0.5) and the car steps out (> 12 deg) — nothing holds it.
+//   TC Low / High: the car holds (< 12 deg), the TC acts.
+// Prints FAIL lines and exits 1 if any of that breaks. Pure check, changes nothing.
+if (args.Length > 0 && args[0] == "tcoff")
+{
+    int fails = 0;
+    CarConfig GameCar(int cls, TcMode tc)
+    {
+        var c = CarConfig.ForClass(cls); c.tc = tc; c.abs = true;
+        c.clA *= 0.36; c.clAX *= 0.36;                                          // GameManagerSettings.ScaleAero (36 %)
+        if (c.clutchBite > 0) { c.clutchBite = 6500; c.clutchEngage = 20; } c.ersStartRamp = 0.4; // GameManagerSettings.Launch
+        return c;
+    }
+    void Check(bool ok, string what) { if (!ok) { fails++; Console.WriteLine("  FAIL: " + what); } }
+    foreach (int cls in new[] { 0, 1, 2 })
+    foreach (var tc in new[] { TcMode.Off, TcMode.Low, TcMode.High })
+    {
+        string name = $"{CarConfig.ClassNames[cls],-15} TC {tc,-4}";
+        // (1) out of a slow corner: 70 km/h at 1.4 g, then the pedal flat for 2 s with the steering held
+        var car = new FormulaCar(GameCar(cls, tc));
+        double v0 = 70 / 3.6, R = v0 * v0 / (1.4 * 9.81), steer = 0.1;
+        car.vx = v0;
+        for (int i = 0; i < 240 * 6; i++)
+        {
+            double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+            steer = Math.Clamp(steer + 1.5 * (v / R - car.r) * H, -1, 1);
+            double thr = Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1), brk = Math.Clamp((v - v0 - 1) * 0.3, 0, 1);
+            car.Step(new CarInput(steer, thr, brk), H);
+        }
+        double b0 = Math.Atan2(car.vy, car.vx) * 180 / Math.PI, maxB = 0, minSent = 1, maxK = 0; int tcSteps = 0;
+        for (int i = 0; i < 240 * 2; i++)
+        {
+            float sent = PlayerThrottle.Apply(1f, tc, true, 10f, 40f, car.alphaR);
+            minSent = Math.Min(minSent, sent);
+            car.Step(new CarInput(steer, sent, 0), H);
+            if (car.tcActive) tcSteps++;
+            maxK = Math.Max(maxK, car.slipRatioR);
+            double b = Math.Abs(Math.Atan2(car.vy, car.vx) * 180 / Math.PI - b0);
+            if (b > maxB) maxB = b;
+        }
+        // (2) straight line from 50 km/h, the pedal flat for 2 s
+        var st = new FormulaCar(GameCar(cls, tc)); st.vx = 50 / 3.6;
+        for (int i = 0; i < 24; i++) st.Step(new CarInput(0, 0.3, 0), H);
+        double maxKs = 0, minSentS = 1; int tcS = 0;
+        for (int i = 0; i < 240 * 2; i++)
+        {
+            float sent = PlayerThrottle.Apply(1f, tc, true, 10f, 40f, st.alphaR);
+            minSentS = Math.Min(minSentS, sent);
+            st.Step(new CarInput(0, sent, 0), H);
+            maxKs = Math.Max(maxKs, st.slipRatioR); if (st.tcActive) tcS++;
+        }
+        Console.WriteLine($"{name}: corner exit: throttle sent >= {minSent:F2}, slide +{maxB,5:F1} deg, rear slip ratio {maxK,5:F2}, TC acted {tcSteps * H:F2} s | straight: throttle >= {minSentS:F2}, slip ratio {maxKs,5:F2}, TC acted {tcS * H:F2} s");
+        if (tc == TcMode.Off)
+        {
+            Check(minSent == 1 && minSentS == 1, $"{name}: a game-side aid cut the throttle (PlayerThrottle.Apply must return the pedal with TC Off)");
+            Check(tcSteps == 0 && tcS == 0, $"{name}: the physics' traction control acted with TC Off");
+            Check(maxB > 12, $"{name}: the car held the corner exit at full throttle (+{maxB:F1} deg): something still limits the power");
+            Check(maxK > 0.5 || maxKs > 0.5, $"{name}: the rears never spun up");
+        }
+        else
+        {
+            Check(maxB < 12, $"{name}: the car stepped out (+{maxB:F1} deg): traction control did not hold it");
+            Check(tcSteps > 0, $"{name}: traction control never acted");
+        }
+    }
+    Console.WriteLine(fails == 0 ? "tcoff: PASS (TC Off = nothing cuts the power; TC Low / High hold the car)" : $"tcoff: {fails} FAIL");
+    System.Environment.Exit(fails == 0 ? 0 : 1); // (top-level statements return void here)
 }
 
 // ---- throttle-steer check: dotnet run -- drift ----
