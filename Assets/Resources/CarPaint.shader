@@ -84,11 +84,11 @@ Shader "F2/CarPaint"
     }
     // how much weave to show: full while a tow covers 4+ pixels, gone below 2 (derivatives: call outside branches)
     float WeaveFade(float3 op) { float3 d = fwidth(op) * 300.0; return saturate(2.0 - 4.0 * max(d.x, max(d.y, d.z))); }
-    // Close-up detail from two tiny global textures (CarMicro.cs; _F2MicroK 0 = off): a 64 px noise tile (RGBA) and the
-    // tyre sidewall lettering. tex2Dlod with the lod worked out from the pixel's footprint in object units (fwm, taken by
+    // Close-up detail from a tiny global texture (CarMicro.cs; _F2MicroK 0 = off): a 64 px noise tile (RGBA).
+    // tex2Dlod with the lod worked out from the pixel's footprint in object units (fwm, taken by
     // the caller OUTSIDE any branch), so there is no implicit derivative inside a branch, the mips fade the noise to
     // neutral by themselves, and every use below is skipped (no read at all) once a texel is smaller than a pixel.
-    sampler2D _F2Micro, _F2TyreLabel;
+    sampler2D _F2Micro;
     float _F2MicroK;
     // noise tile on the plane that faces the surface, `scale` tiles per object unit
     float4 Micro(float3 op, float3 on, float scale, float lod)
@@ -99,37 +99,23 @@ Shader "F2/CarPaint"
     }
     // lod of a tile with `scale` tiles per unit (64 texels each) for a footprint fwm, and how much of the detail is left
     float MicroLod(float fwm, float scale) { return log2(max(fwm * scale * 64.0, 1.0)); }
-    // Rubber up close: grain in the highlight size and the sky mirror, pale marbles / scuffs, the lettering on the
-    // sidewalls. op: the wheel frame (x = axle), on: its normal, r: radius / tyre radius. Cylindrical on the tread
-    // (an integer number of tiles round the tyre: no seam), polar on the sidewalls. Pixels where a 1.1 mm texel is
-    // smaller than a pixel (beyond ~3 m) leave at once.
-    void TyreMicro(float3 op, float3 on, float r, float fwm, inout half3 base, inout half coatK, inout half glossAdd)
+    // Rubber up close, on the TREAD and shoulders only (the sidewalls stay smooth and clean, as on a real F1 tyre): fine
+    // grain in the highlight size and the sky mirror, and a few pale scuffs / marbles. op: the wheel frame (x = axle), on:
+    // its normal. Cylindrical (an integer number of tiles round the tyre: no seam). Pixels where a 1.1 mm texel is
+    // smaller than a pixel (beyond ~3 m) and every sidewall pixel leave before any read.
+    void TyreMicro(float3 op, float3 on, float fwm, inout half3 base, inout half coatK, inout half glossAdd)
     {
+        float tw = 1.0 - smoothstep(0.55, 0.85, abs(on.x)); // 1 on the tread, 0 on the flat sidewall
         float lg = MicroLod(fwm, 14.0);
-        float mk = _F2MicroK * saturate(2.5 - lg);
+        float mk = _F2MicroK * tw * saturate(2.5 - lg);
         if (mk < 0.002) return;
         float th = atan2(op.z, op.y);
-        float sw = smoothstep(0.55, 0.85, abs(on.x));
-        float4 g = tex2Dlod(_F2Micro, float4(th * 4.6208, lerp(op.x * 14.0, r * 4.6, sw), 0.0, lg));            // 29 tiles round
-        float4 sc = tex2Dlod(_F2Micro, float4(th * 0.6366, lerp(op.x * 2.0, r * 0.66, sw), 0.0, MicroLod(fwm, 2.0))); // 4 tiles round: blotches ~2.5 cm
+        float4 g = tex2Dlod(_F2Micro, float4(th * 4.6208, op.x * 14.0, 0.0, lg));                      // 29 tiles round
+        float4 sc = tex2Dlod(_F2Micro, float4(th * 0.6366, op.x * 2.0, 0.0, MicroLod(fwm, 2.0)));     // 4 tiles round: scuffs ~2.5 cm
         glossAdd += (half)((g.r - 0.5) * 0.16 * mk);
         coatK *= 1.0 + (half)((g.g - 0.5) * 0.5 * mk);
         float marb = smoothstep(0.66, 0.92, sc.b) * (0.55 + 0.45 * g.a);
         base += half3(0.021, 0.021, 0.02) * (half)(marb * mk);
-        // lettering: on the sidewalls, below the compound ring (CarModel.StripeMesh: r 0.79 .. 0.86) and above the moulded
-        // ring (0.655 .. 0.70): r 0.695 .. 0.785, two copies opposite each other
-        float ll = log2(max(fwm / 0.0009, 1.0));
-        float lk = _F2MicroK * saturate(3.0 - ll);
-        if (lk > 0.002 && abs(on.x) > 0.6 && r > 0.695 && r < 0.785)
-        {
-            float d1 = th - 1.0; d1 -= 6.2832 * floor(d1 / 6.2832 + 0.5);
-            float d2 = d1 + 3.1416; d2 -= 6.2832 * floor(d2 / 6.2832 + 0.5);
-            float d = abs(d1) < abs(d2) ? d1 : d2;
-            float side = on.x > 0.0 ? 1.0 : -1.0; // reads the same way from outside on both faces
-            float cov = tex2Dlod(_F2TyreLabel, float4(0.5 + side * d * 1.5417, (r - 0.695) / 0.09, 0.0, ll)).r * lk;
-            base = lerp(base, half3(0.34, 0.34, 0.32), (half)(cov * 0.85));
-            coatK *= 1.0 - (half)(0.6 * cov);
-        }
     }
     // Highlight shoulder for the lit base colour (hue kept: the whole colour is scaled by one factor, so a white stays
     // white and never turns grey or tinted). The grade clips a neutral at ~0.6 (Monza), and sunlit white paint arrives
@@ -411,7 +397,7 @@ Shader "F2/CarPaint"
                         half fresh = (1.0 - 0.8 * wear) * (1.0 - 0.9 * dirt);
                         glossAdd += 0.12 * fresh * (tread + shoulder);
                         specK = 1.0 + 0.7 * fresh * (tread * 0.6 + shoulder);
-                        TyreMicro(i.op, onF, r, fwm, base, coatK, glossAdd); // grain, marbles, lettering (the far car skips the whole tyre block)
+                        TyreMicro(i.op, onF, fwm, base, coatK, glossAdd); // tread grain and scuffs (the far car skips the whole tyre block)
                     }
                     // rims and brakes: dust and disc glow, per axle
                     float hub = step(5.5, id) * step(id, 7.5);
@@ -481,7 +467,7 @@ Shader "F2/CarPaint"
                     half fresh = (1.0 - 0.8 * _Wear) * (1.0 - 0.9 * _Dirt);
                     glossAdd += 0.12 * fresh * (tread + shoulder);
                     specK = 1.0 + 0.7 * fresh * (tread * 0.6 + shoulder);
-                    TyreMicro(i.op, onF, r, fwm, base, coatK, glossAdd); // grain, marbles, lettering (below the stripe ring; the stripe below overrides it where they meet)
+                    TyreMicro(i.op, onF, fwm, base, coatK, glossAdd); // tread grain and scuffs
                     // the compound stripe: its own ring of faces on both sidewalls (CarModel.LatheTyre, vertex G = 1), satin
                     // (as the old separate stripe's material); rivals get the same through part ID 9 (MMat)
                     float sb = i.col.g;
