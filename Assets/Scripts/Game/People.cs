@@ -85,8 +85,15 @@ public static class People
     static readonly string[] MNames = { "MIdle", "MWalk", "MTalk", "MTalk2", "MClap", "MSitClap", "MWave", "MBriefcase" };
     static readonly int[] MFallback = { Idle, Walk, Talk, Headset, Celebrate, SitTalk, Celebrate, Idle };
     public static bool Mocap { get; private set; }            // the Mixamo clips are there (not their fallbacks)
-    public static int WalkClip => Mocap ? MWalk : Walk;
+    // the game's own clips (Resources/People2/anim.bytes, Tools/Anim: designed on this skeleton, looped, feet planted;
+    // Adi: "all the existing animations are trash"), appended after the ids above, found by name (-1: no pack).
+    // "DWalk" replaces every WalkClip user's walk.
+    static readonly Dictionary<string, int> own = new Dictionary<string, int>();
+    static int ownWalk = -1;
+    public static int Clip(string name) => own.TryGetValue(name, out int c) ? c : -1;
+    public static int WalkClip => ownWalk >= 0 ? ownWalk : Mocap ? MWalk : Walk;
     public static float WalkStride { get; private set; } = 1.66f; // m per cycle of WalkClip (feet planted)
+    public static bool WalkPlanted => ownWalk >= 0 || Mocap;      // WalkClip keeps its feet planted at WalkStride (else scale it with speed)
     public static int DriverBody { get; private set; } = -1;   // the race-suited driver (People2), -1 = none
     // licence credit for the People2 public pack (CC BY 4.0; Resources/People2/CREDITS.txt), for the in-game credits
     public const string Credit = "People: Microsoft Rocketbox avatars, (c) 2020 Microsoft, MIT licence. Crew helmet / cap from \"Race Car Driver - Low Poly\" by tomkart and \"Free Avatar for iClone\" by Asfandyar Hesami (Sketchfab), CC BY 4.0. Modified.";
@@ -171,6 +178,15 @@ public static class People
             all[NClips + m] = f;
         }
         Mocap = mocap; WalkStride = mocap && all[MWalk].stride > 0.3f ? all[MWalk].stride : 1.66f;
+        own.Clear(); ownWalk = -1;
+        var oc = new List<ClipData>(); LoadPack("People2/anim", new List<Body>(), oc);
+        if (oc.Count > 0)
+        {
+            int n0 = all.Length; System.Array.Resize(ref all, n0 + oc.Count);
+            for (int i = 0; i < oc.Count; i++) { all[n0 + i] = oc[i]; own[oc[i].name] = n0 + i; }
+            int w = Clip("DWalk");
+            if (w >= 0 && all[w].stride > 0.3f) { ownWalk = w; WalkStride = all[w].stride; }
+        }
         crewM.Clear(); crewF.Clear(); engM.Clear(); engF.Clear(); fanL.Clear(); marshalL.Clear(); officialL.Clear(); pitL.Clear();
         DriverBody = -1; Driver2Body = -1; helmetMesh = null; photoBody = -1; presenterBody = -1; podiumLoaded = false; crewLoaded = false;
         int avatar = Classify(bl, bs.Length);
@@ -257,7 +273,7 @@ public static class People
         {
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(ta.bytes));
             if (new string(r.ReadChars(4)) != "PPL2") return;
-            int ver = r.ReadInt32(); if (r.ReadInt32() != NJ || ver > 2) return;
+            int ver = r.ReadInt32(); if (r.ReadInt32() != NJ || ver > 3) return;
             var jpg = r.ReadBytes((int)r.ReadUInt32()); var png = r.ReadBytes((int)r.ReadUInt32());
             Material mat = null, hair = null, hero = null;
             var sh = Resources.Load<Shader>("People/People2");
@@ -278,6 +294,14 @@ public static class People
                         nt.wrapMode = TextureWrapMode.Clamp;
                         hero = new Material(hsh) { name = "People2Hero", mainTexture = tex, hideFlags = HideFlags.DontUnloadUnusedAsset };
                         hero.SetTexture("_NrmTex", nt);
+                        // the hero's logos in their own texture (<pack>_dec.png, ASTC 4x4: Tools/People2/anny/decals.py), read
+                        // instead of the atlas' decal page (its top-left 1024^2: uv x 0..0.25, y 0.5..1) by People2Hero (F2_DECTEX)
+                        var dt = Resources.Load<Texture2D>(path + "_dec");
+                        if (dt != null)
+                        {
+                            dt.wrapMode = TextureWrapMode.Clamp;
+                            hero.SetTexture("_DecTex", dt); hero.SetVector("_DecRect", new Vector4(0f, 0.5f, 4f, 2f)); hero.EnableKeyword("F2_DECTEX");
+                        }
                     }
                 }
             }
@@ -344,7 +368,8 @@ public static class People
         return t;
     }
 
-    // v2: + hair-card triangles (second sub-mesh) and an accent region per vertex (vertex colour G)
+    // v2: + hair-card triangles (second sub-mesh) and an accent region per vertex (vertex colour G); v3: + baked
+    // occlusion per vertex (vertex colour B, 0 open .. 255 shut: the hero driver's, read by People2Hero only)
     static Mesh ReadMesh2(System.IO.BinaryReader r, Body B, string name, int ver, bool tangents)
     {
         int nv = r.ReadInt32(), nt = r.ReadInt32(), nh = ver >= 2 ? r.ReadInt32() : 0;
@@ -354,6 +379,7 @@ public static class People
         for (int i = 0; i < nv; i++) uv[i] = new Vector2(r.ReadUInt16() / 65535f, r.ReadUInt16() / 65535f);
         for (int i = 0; i < nv; i++) { byte reg = r.ReadByte(); col[i] = new Color32(reg, reg, 0, 255); }
         if (ver >= 2) for (int i = 0; i < nv; i++) col[i].g = r.ReadByte();
+        if (ver >= 3) for (int i = 0; i < nv; i++) col[i].b = r.ReadByte();
         var bi = r.ReadBytes(nv * 4); var bwt = r.ReadBytes(nv * 4);
         for (int i = 0; i < nv; i++)
         {
@@ -576,6 +602,7 @@ public static class People
                 if (want != curMats) { curMats = want; smr.sharedMaterials = want; }
             }
             smr.quality = l == 0 ? SkinQuality.Bone4 : SkinQuality.Bone2;
+            PeopleCapsules.Set(this, l == 0 && body.matsH1 != null && body.mesh.GetLength(1) >= 4); // (the pack driver's hero mesh: helmet and arms cast soft capsule shadows)
             smr.localBounds = new Bounds(Vector3.zero, new Vector3(3f, 3f, 3f)); // (root bone space: around the pelvis, any posture)
         }
         public void Dress(int outfit, Livery l, int seed) { Palette(pal, outfit, l, seed); mpb.SetVectorArray("_Pal", pal); smr.SetPropertyBlock(mpb); }
@@ -640,7 +667,7 @@ public static class People
         }
         public Vector3 Pelvis => b[JPelvis].position;
         public Vector3 ForearmDir(bool left) { Vector3 d = b[left ? JHandL : JHandR].position - b[left ? JLoL : JLoR].position; return d.sqrMagnitude > 1e-8f ? d.normalized : tr.forward; }
-        public void Destroy() { if (go != null) Object.Destroy(go); }
+        public void Destroy() { PeopleCapsules.Set(this, false); if (go != null) Object.Destroy(go); }
     }
 
     // a random-ish body / height for a person (BodyOf: the old Quaternius bodies, used by the baked far crews)

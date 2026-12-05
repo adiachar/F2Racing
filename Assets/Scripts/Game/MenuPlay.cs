@@ -344,7 +344,7 @@ public sealed partial class MenuUI
                 case 5: { int n = SetupTile(r, "Race length", lapsText[lapsIdx], lapsIdx, LapCounts.Length, !pg, 4, ei); if (n != lapsIdx) { lapsIdx = n; PlayerPrefs.SetInt("laps", lapsIdx); } break; }
                 case 6: { int n = SetupTile(r, "Qualifying", qualiText[qualiIdx], qualiIdx, QualiMinutes.Length, !pg && mode != ModeQuick, 5, ei); if (n != qualiIdx) { qualiIdx = n; PlayerPrefs.SetInt("qualiLen", qualiIdx); } break; }
                 case 7: Weather.Index = SetupTile(r, "Weather", Weather.Names[Weather.Index], Weather.Index, Weather.Names.Length, true, 6, ei); break; // applied and saved at the start of the session
-                case 9: { bool g = PracticeGhost.On; int n = SetupTile(r, "Ghost car", g ? "Best lap" : "Off", g ? 1 : 0, 2, !pg, 9, ei); if ((n == 1) != g) PracticeGhost.On = n == 1; break; }
+                case 9: { int g = PracticeGhost.Mode; int n = SetupTile(r, "Ghost car", g == 2 ? "Gold medal" : g == 1 ? "Best lap" : "Off", g, 3, !pg, 9, ei); if (n != g) PracticeGhost.Mode = n; break; }
                 case 8:
                 {
                     // Night on street circuits only (elsewhere it shows and uses Evening); saved at once, used by the next build

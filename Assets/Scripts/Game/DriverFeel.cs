@@ -2,6 +2,7 @@
 //  * camera motion (cockpit, halo cam and chase): the head nods forward under braking and back under power,
 //    is pushed and tilted to the outside by cornering force, shakes on kerbs / rough ground / when the floor hits
 //    the road, buzzes finely at high speed, kicks a little on every gear change, and turns slightly into the corner.
+//    The moment the brakes bite, the view lurches forward and eases back (the brake lunge, a setting; every view).
 //    Everything force-driven runs through critically damped springs, so nothing snaps or oscillates.
 //  * the driver's head as the outside cameras see it (DriverModel): nods, tilts and looks with the same forces
 //  * the steering wheel in the cockpit, turned by the real front-wheel angle through a fixed steering ratio,
@@ -36,6 +37,22 @@ public class DriverFeel
     // spring speeds (rad/s): about 3 Hz for the head, slower for the eyes, quick for the shake level
     const float WHead = 19f, WLook = 9f, WShake = 30f;
 
+    // ---- brake lunge (Adi, Dec 5: "a sudden camera movement to the front when braking"). The head / camera springs above
+    // follow the deceleration, so under braking the view eases forward and stays there; this adds the JOLT of the brakes
+    // biting: each rise of the deceleration above what the brakes did a moment ago kicks a critically damped spring, so
+    // the view lurches forward within ~0.15 s and eases back to the steady braking position by ~0.5 s, never swinging
+    // past it. Only rises above the recent peak (an envelope that fades over ~0.5 s) kick, so the ABS / no-ABS lock
+    // guard's pedal ripple, kerbs mid-braking and a second press while still slowing give nothing (PhysicsCheck lap
+    // data, Monza: one clean lunge per braking zone). Size follows how hard the car stops: 1 = a full press at top speed
+    // with the game's downforce (~3.6 g), about 0.5 into a slow corner, nothing for a lift or a gear change.
+    public static bool LungeOn = true;                                          // Settings > Camera > Braking jolt
+    const float LungeTau = 0.03f, LungeEnvTau = 0.5f, LungeFullG = 3.6f, WLunge = 11f, LungeMax = 1.2f;
+    // at lunge 1 (cockpit / halo / chase / far): head forward (m), nod down (deg); the chase cameras move closer (GameManager)
+    const float LungeSurge = 0.03f, LungeNod = 1.3f, LungeHaloSurge = 0.012f, LungeHaloNod = 0.8f, LungeChaseNod = 0.6f, LungeFarNod = 0.45f;
+    public const float LungeChaseIn = 0.5f, LungeFarIn = 0.75f;                 // m closer to the car at lunge 1
+    public float lunge;                                                         // 0..LungeMax, already times Intensity
+    float decelF, decelEnv;
+
     // ---- the driver's head (DriverModel), in every view (the cockpit view hides it): the neck is slower than the eye
     // spring above and the head is heavier, so it lags a little; a few degrees at 4-5 g
     const float HeadNodPerG = 1.3f, HeadNodBrakeMax = 6f, HeadNodPowerMax = 2.5f; // deg per g: forward under braking, back under power
@@ -62,22 +79,23 @@ public class DriverFeel
             v = (v - w * t) * e; x = target + (d + t) * e;
         }
     }
-    Spring sPitch, sRoll, sYaw, sSway, sSurge, sShake;
+    Spring sPitch, sRoll, sYaw, sSway, sSurge, sShake, sLunge;
     float ph1, ph2, ph3, ph4;
     int lastGear = -1;
     CarModel bound; ShiftLights leds;
 
-    void Reset()
+    public void Reset()
     {
-        sPitch = sRoll = sYaw = sSway = sSurge = sShake = new Spring();
+        sPitch = sRoll = sYaw = sSway = sSurge = sShake = sLunge = new Spring();
         hNod = hTilt = hLook = new Spring(); headPitch = headYaw = headRoll = 0;
         offset = Vector3.zero; pitch = yaw = roll = 0; lastGear = -1;
+        lunge = decelF = decelEnv = 0;
     }
 
-    // view: 0 = chase cameras (rotation only, smaller), 1 = cockpit (driver's head), 2 = halo cam (fixed to the car:
-    // little head movement, most of the shake). gLon / gLat: the game's smoothed accelerations, m/s^2
+    // view: 0 = chase cameras (rotation only, smaller; chaseFar = the far one), 1 = cockpit (driver's head), 2 = halo cam
+    // (fixed to the car: little head movement, most of the shake). gLon / gLat: the game's smoothed accelerations, m/s^2
     // (+ = speeding up, + = towards the left). dt = 0 (paused) leaves everything as it was.
-    public void Step(FormulaCar car, float gLon, float gLat, float speed, float dt, int view)
+    public void Step(FormulaCar car, float gLon, float gLat, float speed, float dt, int view, bool chaseFar = false)
     {
         if (dt <= 0) return;
         if (dt > 0.05f) dt = 0.05f;
@@ -95,6 +113,14 @@ public class DriverFeel
         sRoll.Step(Mathf.Clamp(-latG * RollPerG, -RollMax, RollMax) * rot, WHead, dt);
         float yawRate = (float)car.r; if (float.IsNaN(yawRate)) yawRate = 0;
         sYaw.Step(Mathf.Clamp(-yawRate * LookPerYaw, -LookMax, LookMax) * rot * moving, WLook, dt);
+
+        // ---- brake lunge: the brakes bite (see the constants) ----
+        float ax = (float)car.ax;
+        float decel = car.brake > 0.05 && !car.reverse && !float.IsNaN(ax) ? Mathf.Max(0f, -ax * (1f / 9.81f)) : 0f;
+        decelF += (decel - decelF) * (1f - Mathf.Exp(-dt * (1f / LungeTau)));
+        if (decelF > decelEnv) { sLunge.v += (decelF - decelEnv) * (WLunge * 2.7182818f / LungeFullG); decelEnv = decelF; } // peak ~1 for a sudden 3.6 g
+        else decelEnv += (decelF - decelEnv) * (1f - Mathf.Exp(-dt * (1f / LungeEnvTau)));
+        sLunge.Step(0f, WLunge, dt);
 
         // ---- gear change: the drive cuts for a moment and the head nods ----
         int gear = car.reverse ? -1 : car.gear;
@@ -117,10 +143,13 @@ public class DriverFeel
         float nC = Mathf.Sin(ph4 * Tau) * 0.6f + Mathf.Sin(ph3 * Tau + 0.9f) * 0.4f;
 
         float k = Mathf.Max(0, Intensity);
-        // the chase cameras take no position offset: they follow the car through their own smoothing
+        lunge = LungeOn ? Mathf.Clamp(sLunge.x, 0f, LungeMax) * k : 0f;
+        float lSurge = view == 1 ? LungeSurge : view == 2 ? LungeHaloSurge : 0f, lNod = view == 1 ? LungeNod : view == 2 ? LungeHaloNod : chaseFar ? LungeFarNod : LungeChaseNod;
+        // the chase cameras take no position offset: they follow the car through their own smoothing (and come closer
+        // with the lunge: GameManager reads `lunge`)
         float pos = view == 0 ? 0 : k;
-        offset = new Vector3((sSway.x + shake * ShakeX * nB) * pos, (shake * ShakeY * nA + buzz * BuzzY * nC) * pos, sSurge.x * pos);
-        pitch = (sPitch.x + shake * ShakePitch * nB + buzz * BuzzPitch * nA) * k;
+        offset = new Vector3((sSway.x + shake * ShakeX * nB) * pos, (shake * ShakeY * nA + buzz * BuzzY * nC) * pos, sSurge.x * pos + lunge * lSurge);
+        pitch = (sPitch.x + shake * ShakePitch * nB + buzz * BuzzPitch * nA) * k + lunge * lNod;
         roll = (sRoll.x + shake * ShakeRoll * nC) * k;
         yaw = sYaw.x * k;
     }

@@ -1,6 +1,6 @@
-// UltraShadow.cs — real sun shadows on the cars and the drivers, at the Ultra graphics level only (Adi: "realistic
-// calculated shadows", for very high-end phones). Low / Medium / High never create this object, never set its keyword,
-// and their shaders compile without it (UltraShadow.cginc), so they are exactly as before.
+// UltraShadow.cs — real sun shadows on the cars and the drivers, at the Ultra and High graphics levels (Adi: "realistic
+// calculated shadows"; on High since Dec 2026, the player's car only, see "High (Lite)" below). Low / Medium never create
+// this object, never set its keyword, and their shaders compile without it (UltraShadow.cginc), so they are as before.
 //
 // Why a map of our own (and not Unity's shadows): the world's light and shadows are baked into its vertices (LightBake),
 // so Unity's shadow maps are off on every level, and a Unity cascade would cover the whole view up to its shadow
@@ -20,6 +20,14 @@
 // Cost (Ultra only): one depth pass of the player's car (and any rival in the box) at 1536^2, 16-bit (4.5 MB), and 9
 // hardware-PCF reads per pixel of car / driver. Nothing per frame allocates: the caster lists are scanned into reused
 // lists (the player's car every 2 s, the studio every 1 s, each rival once).
+//
+// High (Lite): the same shadows on the player's car and driver for a fraction of the cost. The map (1024^2, 2 MB) is
+// drawn in the car BODY's own frame and kept: a car's shadows on itself only change when the sun turns against the body
+// (a corner, a kerb, pitch under braking), when the steering wheel (and the hands on it) turns, or when parts are shown
+// or hidden (the cockpit view's helmet and halo). So it is redrawn only then (at most every other frame), and once a
+// second whatever happens; between redraws only its matrix follows the car (one uniform). The player's car only (rivals
+// receive its shadow when beside it, but cast none here); 4 PCF reads at half-texel offsets (the same 1-2-1 kernel as
+// Ultra's 9 when centred), and none at all on pixels turned from the sun or outside the box (a uniform-cheap branch).
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -28,13 +36,18 @@ using UnityEngine.Rendering;
 public sealed class UltraShadow : MonoBehaviour
 {
     // ---- set by GameManager (SetGraphics, and once a frame where the cars are posed)
-    public static bool Enabled { get; private set; } // Ultra level and the Shadows setting on
+    public static bool Enabled { get; private set; } // Ultra / High level and the Shadows setting on
+    public static bool Lite { get; private set; }    // High: the player's car only, kept map (see the header)
+    public static bool ShotOff;                      // screenshots only (DebugShots selfsh=0): off, for before / after
     public static Camera MainCam;                     // the race camera: no race shadows while it is off (menu studio)
     public static Transform Car;                      // the player's car: the race box follows it
     public static Light Sun;                          // the light the cars are lit by (LightBake.CarSun, else the world sun)
     public static List<CarModel> Rivals;              // the rivals' detailed models (only those inside the box cast)
 
-    public const int Size = 1536;
+    public const int FullSize = 1536, LiteSize = 1024;
+    static int Size => Lite ? LiteSize : FullSize;
+    const float CosTurn = 0.99996f;                  // redraw after the sun turned ~0.5 deg against the body (< 1 texel 0.7 m away)
+    const float SteerTurn = 4f;                      // ... or the steering wheel ~4 deg (the gloves' shadows)
     const float RaceR = 3.4f, MenuR = 1.3f;          // half the box (m): the car only (nose and wing ~2.7 m from its middle)
     const string Keyword = "F2_ULTRA_SHADOWS";
 
@@ -54,11 +67,16 @@ public sealed class UltraShadow : MonoBehaviour
     static readonly List<Cast> tmpC = new List<Cast>(64);
     Transform carFor; float carScanAt, menuScanAt, studioFindAt;
     GameObject studio; Transform studioDriver; Light studioKey;
+    // High's kept map: the body it was drawn in, the sun / wheel / parts it was drawn for, its world -> map at that time
+    Transform keptFor, keptBody, keptWheel; CarModel keptModel;
+    Vector3 keptSun; float keptSteer, keptAt; int keptParts = -1, keptFrame = -9; bool keptOk;
+    Matrix4x4 keptMat, keptBodyL2W;
 
     // ---------------------------------------------------------------- on / off (GameManager.SetGraphics)
-    public static void Apply(bool on)
+    public static void Apply(bool on, bool lite)
     {
-        Enabled = on;
+        if (inst != null && lite != Lite) inst.Release(); // the map's size changes with the level
+        Lite = lite; Enabled = on;
         if (on && inst == null)
         {
             var go = new GameObject("UltraShadow"); DontDestroyOnLoad(go); go.hideFlags = HideFlags.HideInHierarchy;
@@ -74,7 +92,7 @@ public sealed class UltraShadow : MonoBehaviour
         if (cmd != null) { cmd.Release(); cmd = null; }
         if (caster != null) { Destroy(caster); caster = null; }
         ready = false;
-        carC.Clear(); menuC.Clear(); rivalC.Clear(); carFor = null; studio = null;
+        carC.Clear(); menuC.Clear(); rivalC.Clear(); carFor = null; studio = null; keptFor = null; keptOk = false;
     }
     void OnDestroy() { Release(); if (inst == this) inst = null; }
 
@@ -105,19 +123,21 @@ public sealed class UltraShadow : MonoBehaviour
     // ---------------------------------------------------------------- once a frame, after every other LateUpdate
     void LateUpdate()
     {
-        if (!Enabled || !Ready()) { Off(); return; }
+        if (!Enabled || ShotOff || !Ready()) { Off(); return; }
         float now = Time.unscaledTime;
         bool race = MainCam != null && MainCam.isActiveAndEnabled;
         if (!race && FindStudio(now))
         {
             if (now >= menuScanAt) { menuScanAt = now + 1f; menuC.Clear(); Scan(studio.transform, menuC, false); }
-            Draw(studioDriver.position + Vector3.up * 0.95f, MenuR, studioKey.transform.forward, menuC, null);
+            SetMap(Draw(studioDriver.position + Vector3.up * 0.95f, MenuR, studioKey.transform.forward, menuC, null), studioKey.transform.forward, MenuR);
+            keptOk = false;
         }
         else if (race && Car != null && Car.gameObject.activeInHierarchy && Sun != null && Sun.isActiveAndEnabled && Sun.intensity > 0.01f)
         {
             if (Car != carFor) rivalC.Clear(); // a new session / player car: the rivals were rebuilt too
             if (Car != carFor || now >= carScanAt) { carFor = Car; carScanAt = now + 2f; carC.Clear(); Scan(Car, carC, false); }
-            Draw(Car.position + Car.forward * 0.45f + Car.up * 0.55f, RaceR, Sun.transform.forward, carC, Rivals); // (the car's middle)
+            if (Lite) Kept(now);
+            else SetMap(Draw(Car.position + Car.forward * 0.45f + Car.up * 0.55f, RaceR, Sun.transform.forward, carC, Rivals), Sun.transform.forward, RaceR); // (the car's middle)
         }
         else { Off(); return; }
         if (!kwOn) { Shader.EnableKeyword(Keyword); kwOn = true; }
@@ -158,7 +178,52 @@ public sealed class UltraShadow : MonoBehaviour
         tmpR.Clear();
     }
 
-    void Draw(Vector3 c, float R, Vector3 fwd, List<Cast> main, List<CarModel> rivals)
+    // High: redraw the kept map only when the sun, the wheel or the shown parts changed (see the header); every frame
+    // its matrix follows the body: world -> body now -> world when drawn -> map
+    void Kept(float now)
+    {
+        if (keptFor != Car)
+        {
+            keptFor = Car; keptOk = false;
+            keptModel = Car.GetComponent<CarModel>();
+            keptBody = keptModel != null && keptModel.body != null ? keptModel.body : Car;
+            keptWheel = keptModel != null ? keptModel.SteerWheel : null;
+        }
+        Vector3 fwd = Sun.transform.forward;
+        Vector3 sunB = keptBody.InverseTransformDirection(fwd);
+        float steer = keptWheel != null ? keptWheel.localEulerAngles.z : 0f;
+        int parts = Parts(keptModel);
+        int f = Time.frameCount;
+        bool stale = !keptOk || parts != keptParts || now - keptAt > 1f || Vector3.Dot(sunB, keptSun) < CosTurn
+                     || Mathf.Abs(Mathf.DeltaAngle(steer, keptSteer)) > SteerTurn;
+        if (stale && (!keptOk || parts != keptParts || f - keptFrame >= 2))
+        {
+            keptMat = Draw(Car.position + Car.forward * 0.45f + Car.up * 0.55f, RaceR, fwd, carC, null);
+            keptBodyL2W = keptBody.localToWorldMatrix;
+            keptSun = sunB; keptSteer = steer; keptParts = parts; keptAt = now; keptFrame = f; keptOk = true;
+        }
+        SetMap(keptMat * keptBodyL2W * keptBody.worldToLocalMatrix, fwd, RaceR);
+    }
+    // which of the parts the cockpit view hides are shown (GameManager.CockpitBits): a change redraws the kept map
+    static int Parts(CarModel m)
+    {
+        if (m == null) return 0;
+        int p = 0;
+        if (m.helmet != null && m.helmet.gameObject.activeSelf) p |= 1;
+        if (m.haloPillar != null && m.haloPillar.activeSelf) p |= 2;
+        if (m.haloHoop != null && m.haloHoop.activeSelf) p |= 4;
+        if (m.cockpitFloor != null && m.cockpitFloor.activeSelf) p |= 8;
+        return p;
+    }
+
+    void SetMap(Matrix4x4 m, Vector3 fwd, float R)
+    {
+        Shader.SetGlobalMatrix(idMat, m);
+        Shader.SetGlobalVector(idParams, new Vector4(1f / Size, 2f * R / Size, 1f, Lite ? 1f : 0f)); // w: High's 4-read filter
+        Shader.SetGlobalVector(idDir, -fwd.normalized);
+    }
+
+    Matrix4x4 Draw(Vector3 c, float R, Vector3 fwd, List<Cast> main, List<CarModel> rivals)
     {
         fwd.Normalize();
         var rot = Quaternion.LookRotation(fwd, Mathf.Abs(fwd.y) > 0.99f ? Vector3.forward : Vector3.up);
@@ -200,9 +265,7 @@ public sealed class UltraShadow : MonoBehaviour
         var p = proj;
         if (SystemInfo.usesReversedZBuffer) { p.m20 = -p.m20; p.m21 = -p.m21; p.m22 = -p.m22; p.m23 = -p.m23; }
         var ts = Matrix4x4.identity; ts.m00 = 0.5f; ts.m11 = 0.5f; ts.m22 = 0.5f; ts.m03 = 0.5f; ts.m13 = 0.5f; ts.m23 = 0.5f;
-        Shader.SetGlobalMatrix(idMat, ts * p * view);
-        Shader.SetGlobalVector(idParams, new Vector4(1f / Size, texel, 1f, 0f));
-        Shader.SetGlobalVector(idDir, -fwd);
+        return ts * p * view;
     }
 
     void DrawList(List<Cast> list) { for (int i = 0; i < list.Count; i++) DrawOne(list[i]); }

@@ -129,13 +129,18 @@ Shader "F2/CarPaint"
     // at 1.3-1.7: the whole engine cover was one flat 255. Unsaturated paint rolls off softly from 0.3 towards 0.58
     // (sunlit ~247, a flank turned away ~228, shade ~193); saturated paint (and 'satW', the driver's fabric) keeps the
     // existing roll-off on its strongest channel. All float (see the PRECISION RULE above).
+    // December 2026: the grade's filmic curve (Grade.cginc F2Tone) now has the long, soft shoulder itself, so this roll
+    // starts much higher (Grade.cs PaintRoll: knee / ceiling for unsaturated paint, knee / slope for saturated paint)
+    // and only catches what the curve would still clip. (Before: knee 0.3, ceiling 0.58, the sunlit flank and the shade
+    // side of a white car came out 247 / 193: one flat tone.)
+    float4 _F2PaintRoll; // x: knee (unsaturated), y: 1 / (ceiling - knee), z: knee (saturated), w: slope (saturated)
     float3 PaintRoll(float3 df, float satW)
     {
         float mxc = max(df.r, max(df.g, df.b)), mnc = min(df.r, min(df.g, df.b));
         float satc = saturate((mxc - mnc) / max(mxc, 0.002));
-        float rollS = 1.0 / (1.0 + 0.55 * max(mxc - 0.35, 0.0));
-        float h = max(mxc - 0.3, 0.0);
-        float rollW = (min(mxc, 0.3) + h / (1.0 + h * 3.57)) / max(mxc, 0.002); // knee 0.3, ceiling 0.3 + 1/3.57 = 0.58
+        float rollS = 1.0 / (1.0 + _F2PaintRoll.w * max(mxc - _F2PaintRoll.z, 0.0));
+        float h = max(mxc - _F2PaintRoll.x, 0.0);
+        float rollW = (min(mxc, _F2PaintRoll.x) + h / (1.0 + h * _F2PaintRoll.y)) / max(mxc, 0.002);
         return df * lerp(rollW, rollS, max(satc * satc, satW));
     }
     // Livery areas from the car's own shape (object space: +z forward, nose tip at z 2.8, x across, y up). style 0:
