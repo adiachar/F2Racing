@@ -119,20 +119,20 @@ public sealed class MenuStudio
         // key: a strong studio key, neutral-warm, high on the camera's left and more to the side: modelled light and a
         // darker shadow side (Adi: a dramatic studio light, as the reference renders)
         var kg = new GameObject("Key"); kg.transform.SetParent(root.transform, false);
-        kg.transform.rotation = Quaternion.LookRotation(new Vector3(0.62f, -0.62f, 0.48f));
+        kg.transform.rotation = Quaternion.LookRotation(new Vector3(0.45f, -0.80f, 0.40f));
         var key = kg.AddComponent<Light>();
-        key.type = LightType.Directional; key.color = new Color(1f, 0.96f, 0.90f); key.intensity = 1.12f;
+        key.type = LightType.Directional; key.color = new Color(1f, 0.96f, 0.90f); key.intensity = 0.90f;
         key.shadows = LightShadows.None; key.cullingMask = 1 << Layer; key.renderMode = LightRenderMode.ForcePixel;
         // a low fill from the camera's right, a soft top light, a little bounce off the paper, and two bright rim lights
         // from behind on both sides that pick out the silhouette against the paper
         var s = new SphericalHarmonicsL2();
         s.Clear();
-        s.AddAmbientLight(new Color(0.12f, 0.12f, 0.13f));
-        s.AddDirectionalLight(Vector3.up, new Color(0.92f, 0.95f, 1f), 0.30f);
-        s.AddDirectionalLight(new Vector3(0.85f, 0.25f, -0.45f).normalized, new Color(1f, 0.98f, 0.95f), 0.20f);
-        s.AddDirectionalLight(Vector3.down, new Color(0.95f, 0.92f, 0.86f), 0.14f);
-        s.AddDirectionalLight(new Vector3(-0.80f, 0.30f, 0.60f).normalized, new Color(0.92f, 0.96f, 1f), 0.60f);
-        s.AddDirectionalLight(new Vector3(0.80f, 0.30f, 0.60f).normalized, new Color(1f, 0.95f, 0.90f), 0.50f);
+        s.AddAmbientLight(new Color(0.26f, 0.26f, 0.27f));
+        s.AddDirectionalLight(Vector3.up, new Color(0.92f, 0.95f, 1f), 0.55f);
+        s.AddDirectionalLight(new Vector3(0.85f, 0.25f, -0.45f).normalized, new Color(1f, 0.98f, 0.95f), 0.18f);
+        s.AddDirectionalLight(Vector3.down, new Color(0.95f, 0.92f, 0.86f), 0.10f);
+        s.AddDirectionalLight(new Vector3(-0.80f, 0.30f, 0.60f).normalized, new Color(0.92f, 0.96f, 1f), 0.35f);
+        s.AddDirectionalLight(new Vector3(0.80f, 0.30f, 0.60f).normalized, new Color(1f, 0.95f, 0.90f), 0.30f);
         sh[0] = s;
     }
 

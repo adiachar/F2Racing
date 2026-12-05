@@ -115,3 +115,4 @@ Both accounts read this file before starting work and add a short dated line whe
 - 2026-12-01 (people thread): driver suit logos rebuilt as patches that replace the cut suit faces (no tears in pose), deeper red, hem raised over the boot strap; F2PeopleImport: people2_atlas ASTC 6x6 at 4096, *_nrm max 2048 (memory back down).
 
 Older entries (before 2026-12-01): `Docs/archive/COORDINATION-2026-11.md`.
+- 2026-12-05 (driver thread, Adi: softer menu light): MenuStudio.cs studio light softened: key (0.45,-0.80,0.40) 0.90 (was (0.62,-0.62,0.48) 1.12), SH ambient 0.26 / top 0.55 / fill 0.18 / bounce 0.10 / rims 0.35 + 0.30. Same lights, no extra cost; names Key / DriverPivot kept. Physics untouched.
