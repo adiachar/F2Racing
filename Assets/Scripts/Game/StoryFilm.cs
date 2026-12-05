@@ -1344,7 +1344,7 @@ public partial class GameManager
             if (lena != null) lena.clap = Ramp(lt, 0.3f, 0.4f);
             if (m1 != null) m1.cheer = Ramp(lt, 0.2f, 0.4f);
             if (m2 != null) m2.clap = Ramp(lt, 0.5f, 0.4f);
-            if (m3 != null) m3.cheer = Ramp(lt, 0.7f, 0.4f) * 0.9f;
+            if (m3 != null) m3.clap = Ramp(lt, 0.7f, 0.4f);   // (two cheer, three clap: a group, not a chorus line)
         }
 
         // a chapter: the team's box from a descending crane, then low on the car's nose

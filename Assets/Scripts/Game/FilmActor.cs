@@ -140,9 +140,9 @@ public sealed class FilmActor
         {
             // both fists raised beside the head, the elbows bent and out (a "yes!", not hands up), a slow pump; a little
             // higher when he looks to the sky
-            float pL = Mathf.Sin(tt * 1.3f * TwoPi), pR = Mathf.Sin(tt * 1.3f * TwoPi + 0.5f), hi = 0.36f + 0.10f * lookUp;
-            r.Arm(true, shL + up * ((hi + 0.045f * pL) * s) - right * (0.20f * s) + fwd * (0.10f * s), cheer, -right - up * 0.3f);
-            r.Arm(false, shR + up * ((hi + 0.045f * pR) * s) + right * (0.20f * s) + fwd * (0.10f * s), cheer, right - up * 0.3f);
+            float pL = Mathf.Sin(tt * 1.3f * TwoPi), pR = Mathf.Sin(tt * 1.3f * TwoPi + 0.5f), hi = 0.17f + 0.12f * lookUp;
+            r.Arm(true, shL + up * ((hi + 0.045f * pL) * s) - right * (0.26f * s) + fwd * (0.16f * s), cheer, -right - up * 0.5f);
+            r.Arm(false, shR + up * ((hi + 0.045f * pR) * s) + right * (0.26f * s) + fwd * (0.16f * s), cheer, right - up * 0.5f);
             Palm(true, right * 0.8f + fwd * 0.4f, cheer); Palm(false, -right * 0.8f + fwd * 0.4f, cheer);   // (the palms in, as a fist)
         }
         if (wave > 0.001f)
