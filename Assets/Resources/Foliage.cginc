@@ -15,6 +15,7 @@ struct v2f
     UNITY_FOG_COORDS(2)
 #if defined(F2_FOLIAGE_INST)
     float fade : TEXCOORD3;  // LOD cross-fade (ModelInstancing): 1 = whole, f = the first f of the dither, -f = the last f
+    float edge : TEXCOORD4;  // leaf clump edge-on fade (FoliageInst.shader): 1 = facing the camera, 0 = seen from the side
 #endif
 };
 sampler2D _MainTex;
@@ -62,6 +63,9 @@ half4 FoliageFragHi(v2f i)
     // noise sparkled light/dark and shimmered at speed. Fades out by 3 texels per pixel, so the mid / far crowns (and
     // their cut-off below) are as before. Same single read. (No negative bias: cut-outs would crawl.)
     fixed4 t = tex2Dbias(_MainTex, float4(i.uv, 0.0, 0.6 * saturate(3.0 - tpp)));
+#if defined(F2_FOLIAGE_INST)
+    t.a *= (fixed)i.edge; // a clump turning edge-on shrinks to nothing instead of a stretched sliver
+#endif
     // mid distance: the mips round a crown off into a smooth blob. Raise the cut-off where the (mipped)
     // painted crown is dark - the shaded gaps between leaf clumps - and lower it on the lit clumps, once the
     // texture is minified: the rim breaks into lobes and the gaps open to the sky. Tied to the texture (no
@@ -82,7 +86,10 @@ half4 FoliageFragHi(v2f i)
 half4 FoliageFragLow(v2f i)
 {
     fixed4 t = tex2Dbias(_MainTex, float4(i.uv, 0, 0.5));
-    clip(t.a - _Cutoff);
+#if defined(F2_FOLIAGE_INST)
+    t.a *= (fixed)i.edge;
+#endif
+    clip((float)t.a - (float)_Cutoff);
     half4 c = half4(Shade(t, i.color), 1);
     UNITY_APPLY_FOG(i.fogCoord, c);
     c.rgb = F2Grade(c.rgb);

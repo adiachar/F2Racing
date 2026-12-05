@@ -171,16 +171,18 @@ public class ModelInstancing : MonoBehaviour
         }
     }
 
-    // a shared mesh: model space; uv1 = (vertex index in its species block, sway weight for a sway of 1, species or -1)
+    // a shared mesh: model space; uv1 = (vertex index in its species block, sway weight for a sway of 1, species or -1);
+    // normal = the leaf clump's plane (ModelLib.LeafFaces; zero on wood) for the shader's edge-on fade (the lighting
+    // is baked: the shader reads no other normal)
     static Mesh MakeMesh(string name, ModelLib.Model[] ms, int lod, int speciesTag)
     {
-        var v = new List<Vector3>(); var uv = new List<Vector2>(); var uv1 = new List<Vector4>(); var tri = new List<int>();
+        var v = new List<Vector3>(); var uv = new List<Vector2>(); var uv1 = new List<Vector4>(); var nf = new List<Vector3>(); var tri = new List<int>();
         for (int s = 0; s < ms.Length; s++)
         {
             var m = ms[s]; var l = m.lods[lod]; int o = v.Count; float invH = 1f / Mathf.Max(0.01f, m.height);
             for (int i = 0; i < l.v.Length; i++)
             {
-                v.Add(l.v[i]); uv.Add(l.uv[i]);
+                v.Add(l.v[i]); uv.Add(l.uv[i]); nf.Add(l.face != null ? l.face[i] : Vector3.zero);
                 float hh = Mathf.Clamp01(l.v[i].y * invH);
                 uv1.Add(new Vector4(i, hh * hh, speciesTag < 0 ? -1f : s, 0f));
             }
@@ -188,7 +190,7 @@ public class ModelInstancing : MonoBehaviour
         }
         var mesh = new Mesh { name = "ModelInst_" + name };
         mesh.indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
-        mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetUVs(1, uv1); mesh.SetTriangles(tri, 0, true);
+        mesh.SetVertices(v); mesh.SetNormals(nf); mesh.SetUVs(0, uv); mesh.SetUVs(1, uv1); mesh.SetTriangles(tri, 0, true);
         mesh.bounds = new Bounds(mesh.bounds.center, mesh.bounds.size + Vector3.one * 2f); // (the sway; not used for culling)
         return mesh;
     }
