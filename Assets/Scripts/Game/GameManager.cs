@@ -170,6 +170,7 @@ public partial class GameManager : MonoBehaviour
     }
 
     // Graphics level (a setting). Auto starts at Medium and steps down if the phone cannot hold about 50 fps.
+    // High (3, never picked by Auto) has the player's car's own sun shadows (UltraShadow.cs, kept map).
     // Ultra (4, never picked by Auto): High plus real sun shadows on the cars and drivers (UltraShadow.cs), the sharper
     // 3D picture on Auto resolution (RenderScale.UltraBoost) and the Ultra-only world / light detail elsewhere, which reads
     // WorldBuilder.Gfx / LiveGfx >= 4 (signature: shadowDistance 120) or the global shader keyword F2_ULTRA.
@@ -197,11 +198,12 @@ public partial class GameManager : MonoBehaviour
         QualitySettings.globalTextureMipmapLimit = 0; // full-size textures on every level (some default levels halve them)
         if (cam != null) cam.farClipPlane = level <= 1 ? 1500 : 2500;
         ApplyPerfLevel(level); // per-level cuts: car shader detail, wheel faces, car effects, glare, grade (GameManagerPerf.cs)
-        // Ultra only: the cars' / drivers' own shadow map (the Shadows setting switches it), the Ultra keyword, the Auto
-        // resolution's larger pixel budget. Low / Medium / High: all three off, nothing created.
+        // Ultra: the cars' / drivers' own shadow map (the Shadows setting switches it), the Ultra keyword, the Auto
+        // resolution's larger pixel budget. High: the player's car's own shadows only, from a kept map redrawn when the
+        // sun turns against the car (UltraShadow.Lite). Low / Medium: all off, nothing created.
         bool ultra = level >= 4;
         if (ultra) Shader.EnableKeyword("F2_ULTRA"); else Shader.DisableKeyword("F2_ULTRA");
-        UltraShadow.Apply(ultra && shadowsOn);
+        UltraShadow.Apply(level >= 3 && shadowsOn, !ultra);
         if (RenderScale.UltraBoost != ultra) { RenderScale.UltraBoost = ultra; RenderScale.Apply(); }
     }
     // Frame rate, then the graphics level, then (last) the resolution: FramePacing in GameManagerPerf.cs. The frame rate is

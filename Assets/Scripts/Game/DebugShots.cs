@@ -313,6 +313,8 @@ public class DebugShots : MonoBehaviour
         Grade.FogKeepOn = Get(q, "fogkeep", "1") != "0";
         LightBake.CrownK = GetF(q, "crown", LightBake.CrownK);
         Sky.AmbK = GetF(q, "amb", 1f); Sky.SkyDir = GetF(q, "skydir", Sky.SkyDir); CarSunShadow.SoftK = GetF(q, "soft", CarSunShadow.SoftK);
+        Sky.CarFill = GetF(q, "carfill", Sky.CarFill); Grade.ShoulderFit = Get(q, "shoulder", "1") != "0"; // car-only sky fill; the curve's top fitted to the contrast (A/B)
+        UltraShadow.ShotOff = Get(q, "selfsh", "1") == "0"; // selfsh=0: the cars' own shadows off on High / Ultra (A/B)
         if (Get(q, "autofill", "1") == "0") MapEdits.AutoOff = true; // autofill=0: without the generated scenery fill (MapEdits/Auto, A/B)
         ShotsCanvas(Mathf.Clamp(GetInt(q, "w", 1280), 64, 8192), Mathf.Clamp(GetInt(q, "h", 720), 64, 8192));
     }

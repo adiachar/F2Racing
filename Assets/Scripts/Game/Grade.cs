@@ -31,7 +31,16 @@ public static class Grade
     public static float ToneExposure = 0.69f, ContrastK = 1f, GammaAdd = 0f;
     // the car paint's own highlight roll-off (CarPaint.shader PaintRoll), now that the curve has a shoulder: knee and
     // 1 / (ceiling - knee) for white / grey paint, knee and slope for saturated paint (DebugShots roll=)
-    public static Vector4 PaintRoll = new Vector4(1.2f, 1f / 1.8f, 1.0f, 0.3f);
+    // (0.9 / 1.3 for white: with 1.2 / 1.8, 81 % of a side-lit white flank came out pure white)
+    public static Vector4 PaintRoll = new Vector4(0.9f, 1f / 0.4f, 1.0f, 0.3f);
+    // The curve's top, fitted to the contrast after it (Grade.cginc: (p - 0.45) * contrast + 0.45, then gain): with the
+    // curve heading for 0.996, every value above ~1.1 (contrast 1.10) came out pure white, so a sunlit white car, white
+    // lines and concrete lost their shading. Here the curve's ceiling is scaled to exactly the value the contrast step
+    // turns into white (highlights now approach white instead of hitting it) and the exposure is raised to keep
+    // mid-grey where it was (shade and mid-tones unchanged). Found when the grade is pushed: no shader cost. Not on Low
+    // (its grade has no contrast step, so nothing clips there). DebugShots shoulder=0: off.
+    public static bool ShoulderFit = true;
+    static float toneS = 1f, toneEK = 1f; // the curve's ceiling scale and the matching exposure (Push; Apply mirrors them)
 
     static readonly int idExp = Shader.PropertyToID("_GradeExposure"), idSat = Shader.PropertyToID("_GradeSat"),
         idTint = Shader.PropertyToID("_GradeTint"), idCon = Shader.PropertyToID("_GradeContrast"),
@@ -124,26 +133,52 @@ public static class Grade
     public static void Push(GradeLook g)
     {
         Last = g;
-        Shader.SetGlobalFloat(idExp, g.exposure * BaseExposure * ToneExposure);
+        float e = g.exposure * BaseExposure * ToneExposure;
+        Fit(g, e);
+        Shader.SetGlobalFloat(idExp, e * toneEK);
         Shader.SetGlobalFloat(idSat, g.sat * PunchSat);
         Shader.SetGlobalFloat(idCon, g.contrast * PunchCon * ContrastK);
         Shader.SetGlobalVector(idTint, new Vector4(g.tint.x, g.tint.y, g.tint.z, 1));
         Shader.SetGlobalVector(idLift, new Vector4(g.lift.x * LiftKeep, g.lift.y * LiftKeep, g.lift.z * LiftKeep, 0));
         Shader.SetGlobalVector(idGamma, new Vector4(g.gamma.x + GammaAdd, g.gamma.y + GammaAdd, g.gamma.z + GammaAdd, 0));
         Shader.SetGlobalVector(idGain, new Vector4(g.gain.x, g.gain.y, g.gain.z, 1));
-        Shader.SetGlobalVector(idToneA, ToneA);
+        Shader.SetGlobalVector(idToneA, new Vector4(ToneA.x * toneS, ToneA.y * toneS, ToneA.z, ToneA.w));
         Shader.SetGlobalVector(idToneB, new Vector4(ToneE, 0, 0, 0));
         Shader.SetGlobalVector(idRoll, PaintRoll);
     }
 
+    // the shoulder fit (see ShoulderFit): the curve's ceiling = the value the contrast / lift / gain steps turn into white
+    // (the lowest of the three channels), and the exposure that keeps mid-grey (0.18) where the unscaled curve put it
+    static void Fit(GradeLook g, float e)
+    {
+        toneS = 1f; toneEK = 1f;
+        if (!ShoulderFit || Shader.IsKeywordEnabled("F2_GRADE_LOW")) return;
+        float c = g.contrast * PunchCon * ContrastK, top = ToneA.x / Mathf.Max(ToneA.z, 1e-4f);
+        if (c <= 1e-3f || top <= 0f) return;
+        float v = 1f;
+        for (int k = 0; k < 3; k++)
+        {
+            float lift = g.lift[k] * LiftKeep, gain = g.gain[k];
+            float p = gain - lift > 1e-3f ? Mathf.Min(1f, (1f - lift) / (gain - lift)) : 1f; // p * gain + lift * (1 - p) = 1
+            v = Mathf.Min(v, 0.45f + (p - 0.45f) / c);
+        }
+        float ceil = v * v;
+        if (ceil >= top) return; // nothing clips
+        toneS = ceil / top;
+        float want = Tone(0.18f * e, 1f), lo = 1f, hi = 4f;
+        for (int it = 0; it < 24; it++) { float m = 0.5f * (lo + hi); if (Tone(0.18f * e * m, toneS) < want) lo = m; else hi = m; }
+        toneEK = 0.5f * (lo + hi);
+    }
+
     // the same maths on the CPU (for a solid-colour camera background, which no shader draws), sRGB colour in and out
-    static float Tone(float x) { x = Mathf.Max(x, 0); return Mathf.Clamp01(x * (ToneA.x * x + ToneA.y) / (x * (ToneA.z * x + ToneA.w) + ToneE)); }
+    static float Tone(float x) => Tone(x, toneS);
+    static float Tone(float x, float s) { x = Mathf.Max(x, 0); return Mathf.Clamp01(s * x * (ToneA.x * x + ToneA.y) / (x * (ToneA.z * x + ToneA.w) + ToneE)); }
     // the curve before December 2026 (linear to 0.8, hard shoulder): only to keep colours authored against it (FogKeep)
     static float ToneOld(float x) { x = Mathf.Max(x, 0); float h = Mathf.Max(x - 0.8f, 0); return Mathf.Min(x, 0.8f + h / (1 + h * 5)); }
     public static Color Apply(Color srgb) => Apply(srgb, false);
     static Color Apply(Color srgb, bool oldCurve)
     {
-        var g = Last; var c = srgb.linear; float e = g.exposure * BaseExposure * (oldCurve ? 1f : ToneExposure);
+        var g = Last; var c = srgb.linear; float e = g.exposure * BaseExposure * (oldCurve ? 1f : ToneExposure * toneEK);
         float cK = oldCurve ? 1f : ContrastK, gA = oldCurve ? 0f : GammaAdd;
         // perceptual space (square root of the tone-mapped linear value), saturation there, as Grade.cginc
         float T(float x) => oldCurve ? ToneOld(x) : Tone(x);

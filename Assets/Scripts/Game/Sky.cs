@@ -175,14 +175,19 @@ public class Sky : MonoBehaviour
     // spherical harmonics (the same three values up, round the horizon and down) plus that sun-side / far-side split:
     // ShadeSH9 reads the same 7 vectors either way, so it costs nothing. SkyDir = how much brighter (and darker) the sun's
     // side is than the horizon mean (0 = the old trilight; DebugShots skydir=).
-    public static float SkyDir = 0.35f;
+    // 0.2 (was 0.35): the ground's bounce lights both flanks alike, so the whole fill splits less than the sky alone.
+    // CarFill: the cars' and drivers' sky fill against their sun (1 = the trilight as tuned). Measured on a side-lit car
+    // (Monza 3240 m, sun square to the car): sunlit flank vs shade flank of the same paint was 3.7 stops with 0.35 / 1.0,
+    // a real 4 pm sun at this height gives ~3 (vertical faces: ~85 vs ~12 klux); 0.2 / 1.2 gives 2.9. Cars only: the
+    // world's sun / shade balance is the bake's (ambGain). DebugShots skydir= carfill=.
+    public static float SkyDir = 0.2f, CarFill = 1.2f;
     static readonly Vector3[] probeDirs = { Vector3.up, Vector3.right, Vector3.left, Vector3.forward, Vector3.back, Vector3.down };
     static void SkyProbe(float k, Vector3 toSun)
     {
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
         if (k <= 0f) return;
         Color sky = RenderSettings.ambientSkyColor.linear, eq = RenderSettings.ambientEquatorColor.linear, gr = RenderSettings.ambientGroundColor.linear;
-        float ai = RenderSettings.ambientIntensity; sky *= ai; eq *= ai; gr *= ai;
+        float ai = RenderSettings.ambientIntensity * CarFill; sky *= ai; eq *= ai; gr *= ai;
         // three basis probes (even light, a light from straight up, one from straight down), read up / round / down
         var res = new Color[6]; var m = new float[9];
         for (int b = 0; b < 3; b++)
