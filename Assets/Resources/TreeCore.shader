@@ -6,8 +6,8 @@
 // skips every tree, band and piece of ground behind it, and the card's own leaves are drawn over it exactly as before.
 // So the picture is the alpha card's; only where a few pinholes in the middle of a crown let a sample through does the
 // shade colour show there instead of the farther trees.
-// card = (centre x, y, z of the card, sway phase), uv2.x = the sway weight here (as the card's own at this height),
-// face = (card normal x, z, metres per atlas cell across, up): the core sways with its card. A card's core is drawn
+// card = (centre x, y, z of the card, sway phase), face = (the sway weight here, as the card's own at this height;
+// the angle of the card's across axis in x-z; metres per atlas cell across, up): the core sways with its card. A card's core is drawn
 // only while the GPU reads the atlas's mips 0 to 4 for that card (the levels the cores were made for: _Gate x =
 // fewest, y = most texels per pixel, along the card's least and most squeezed axis); else all six corners go off
 // screen. Every corner of a card has the same card / face values, so they all get the same answer.
@@ -28,8 +28,7 @@ Shader "F2/TreeCore"
     {
         float4 vertex : POSITION;
         float4 card : TEXCOORD0;
-        float2 uv2 : TEXCOORD2;
-        float4 face : TEXCOORD3;
+        float4 face : TEXCOORD2;
     };
     struct v2f
     {
@@ -49,7 +48,8 @@ Shader "F2/TreeCore"
         float3 vd = toC / d;
         float f = abs(UNITY_MATRIX_P[1][1]) * _ScreenParams.y * 0.5 / d;            // pixels per metre there
         float up = sqrt(max(1.0 - vd.y * vd.y, 0.0));                              // the card's height, foreshortened
-        float along = -v.face.y * vd.x + v.face.x * vd.z;                          // view . the card's across axis
+        float sa, ca; sincos(v.face.y, sa, ca);
+        float along = ca * vd.x + sa * vd.z;                                        // view . the card's across axis
         float across = sqrt(max(1.0 - along * along, 0.0));
         float tv = 512.0 / max(v.face.w * f * up, 0.001);
         float th = 512.0 / max(v.face.z * f * across, 0.001);
@@ -60,7 +60,7 @@ Shader "F2/TreeCore"
         float4 wp = mul(unity_ObjectToWorld, v.vertex);
         float t = _Time.y * _Wind.w + v.card.w;
         float gust = 0.6 + 0.4 * sin(_Time.y * 0.35 + wp.x * 0.013 + wp.z * 0.009);
-        float s = (sin(t) + 0.45 * sin(t * 2.31 + 1.7)) * gust * v.uv2.x * _Wind.z * sway;
+        float s = (sin(t) + 0.45 * sin(t * 2.31 + 1.7)) * gust * v.face.x * _Wind.z * sway;
         wp.xz += _Wind.xy * s;
         float4 vp = mul(UNITY_MATRIX_V, wp);
         vp.xyz *= 1.0 + _Gate.z; // behind the card along the view ray

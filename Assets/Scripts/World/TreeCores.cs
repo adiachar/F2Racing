@@ -18,13 +18,13 @@
 // Built once per circuit from the finished "Trees" meshes (after the light bake and the road shadows, which read
 // those meshes; before the sector split and static batching): a "TreeCores" mesh beside each, in the same LODGroup, so
 // it is culled with its trees. A card too far from the track ever to be drawn with a core (its size on screen from
-// any trackside camera stays under the gate) gets none. Vertex: position (float), the card's centre and sway phase
-// (float: every corner of a card gets bit-identical gate inputs), its sway weight, normal and size (half): 40 bytes.
+// any trackside camera stays under the gate) gets none. Vertex: position, the card's centre and sway phase (every
+// corner of a card gets bit-identical gate inputs), its sway weight here, its normal's angle and size: 44 bytes, all
+// float (static batching mangled half-float channels: the cores vanished).
 // Cost: 6 vertices / 4 triangles per card that has a core, one more (depth + flat colour) draw per batch; nothing per
 // frame on the CPU.
 // Off: without the file, for the painted cards, without Foliage.shader (old phones), or with the shot param cores=0.
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using FormulaSim;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -36,23 +36,8 @@ public static class TreeCores
     public static int Cards, Made, Far; // last build: cards seen, cores made, cards too far from the track for one
     const float MostTpp = 11f;     // TreeCore.shader _Gate.y: no core beyond this many texels per pixel (mip ~4)
 
-    [StructLayout(LayoutKind.Sequential)]
-    struct CoreVert
-    {
-        public Vector3 p;              // POSITION: the corner (world)
-        public Vector4 card;           // TEXCOORD0: the card's centre (world), sway phase
-        public ushort sw, pad;         // TEXCOORD2 (half2): sway weight here, -
-        public ushort fx, fz, wa, wu;  // TEXCOORD3 (half4): the card's normal x, z; metres per atlas cell across, up
-    }
-    static readonly VertexAttributeDescriptor[] Layout =
-    {
-        new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
-        new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 4),
-        new VertexAttributeDescriptor(VertexAttribute.TexCoord2, VertexAttributeFormat.Float16, 2),
-        new VertexAttributeDescriptor(VertexAttribute.TexCoord3, VertexAttributeFormat.Float16, 4),
-    };
-
-    static readonly List<CoreVert> verts = new List<CoreVert>();
+    static readonly List<Vector3> pos = new List<Vector3>();
+    static readonly List<Vector4> card = new List<Vector4>(), face = new List<Vector4>();
     static readonly List<Vector2> uv2In = new List<Vector2>();
     static readonly List<int> tri = new List<int>();
     static readonly List<MeshFilter> found = new List<MeshFilter>();
@@ -81,7 +66,7 @@ public static class TreeCores
             if (uv == null || uv.Length != v.Length || uv2In.Count != v.Length || v.Length % Environment.CardVerts != 0) continue;
             for (int i = 0; i < v.Length; i++) v[i] = l2w.MultiplyPoint3x4(v[i]);
             if (col != null && col.Length == v.Length) for (int i = 0; i < col.Length; i += 7) { litSum += col[i]; litN++; }
-            verts.Clear(); tri.Clear();
+            pos.Clear(); card.Clear(); face.Clear(); tri.Clear();
             for (int k = 0; k < v.Length; k += Environment.CardVerts)
             {
                 Cards++;
@@ -99,17 +84,13 @@ public static class TreeCores
                 if (TrackDist(centre) - 60f > reachPerM * Mathf.Min(mAcross, mUp)) { Far++; continue; }
                 // the card's sway weight at its top (uv2.x = weight x height up the card) and its phase
                 float swT = 0f, best = 0f; for (int i = 0; i < Environment.CardVerts; i++) if (tt[i] > best) { best = tt[i]; swT = uv2In[k + i].x / tt[i]; }
-                var cv = new CoreVert
-                {
-                    card = new Vector4(centre.x, centre.y, centre.z, uv2In[k].y),
-                    fx = Mathf.FloatToHalf(hx.z), fz = Mathf.FloatToHalf(-hx.x), wa = Mathf.FloatToHalf(mAcross), wu = Mathf.FloatToHalf(mUp),
-                };
-                int b = verts.Count;
+                var cardV = new Vector4(centre.x, centre.y, centre.z, uv2In[k].y);
+                float ang = Mathf.Atan2(hx.z, hx.x); // the card's across axis (x, z) = (cos, sin)
+                int b = pos.Count;
                 for (int j = 0; j < EnvTex.CoreVerts; j++)
                 {
                     var p = EnvTex.Core(cd, crown, j); float tc = (p.y - t0) / (1f - t0);
-                    cv.p = c[0] + ex * p.x + ey * tc; cv.sw = Mathf.FloatToHalf(swT * tc);
-                    verts.Add(cv);
+                    pos.Add(c[0] + ex * p.x + ey * tc); card.Add(cardV); face.Add(new Vector4(swT * tc, ang, mAcross, mUp));
                 }
                 // left-foot, right-foot, right-mid, right-top, left-top, left-mid: two trapezoids, two triangles each
                 tri.Add(b); tri.Add(b + 1); tri.Add(b + 2); tri.Add(b); tri.Add(b + 2); tri.Add(b + 5);
@@ -119,9 +100,8 @@ public static class TreeCores
             if (tri.Count == 0) continue;
             if (mat == null) mat = new Material(Shader) { name = "TreeCores" };
             var cm = new Mesh { name = "TreeCores" };
-            cm.SetVertexBufferParams(verts.Count, Layout);
-            cm.SetVertexBufferData(verts, 0, 0, verts.Count);
-            cm.indexFormat = verts.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            cm.indexFormat = pos.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            cm.SetVertices(pos); cm.SetUVs(0, card); cm.SetUVs(2, face);
             cm.SetTriangles(tri, 0, true);
             var go = new GameObject("TreeCores");
             go.transform.SetParent(mf.transform.parent, false);
@@ -132,7 +112,7 @@ public static class TreeCores
             cr.lightProbeUsage = LightProbeUsage.Off; cr.reflectionProbeUsage = ReflectionProbeUsage.Off;
             JoinLod(mf.GetComponent<Renderer>(), cr);
         }
-        verts.Clear(); tri.Clear(); uv2In.Clear(); found.Clear(); field = null;
+        pos.Clear(); card.Clear(); face.Clear(); tri.Clear(); uv2In.Clear(); found.Clear(); field = null;
         Debug.Log("[TreeCores] cards " + Cards + ", cores " + Made + ", too far for one " + Far); // (once per circuit)
         if (mat == null) return;
         // the colour under a pinhole: the crowns' own shade (their mean baked light x the leaves' mean colour, darker
