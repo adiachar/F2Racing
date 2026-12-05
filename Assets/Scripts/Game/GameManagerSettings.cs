@@ -79,12 +79,16 @@ public partial class GameManager
     }
 
     // ---- new defaults, applied ONCE to existing players (Nov 28): everything else they set is kept
-    const int SettingsVer = 5;
+    const int SettingsVer = 6;
     void MigrateSettings()
     {
         int ver = PlayerPrefs.GetInt("setVer", 0);
         if (ver >= SettingsVer) return;
         PlayerPrefs.SetInt("setVer", SettingsVer);
+        // v6 (Dec 5): Steering at speed "Match grip" is the new default (PlayerSteer.cs); a player on the old default (Off,
+        // full lock always) moves to it, a chosen Quick / Normal / Calm is kept
+        if (PlayerPrefs.GetInt("speedSteer", 0) == 0) PlayerPrefs.SetInt("speedSteer", GripSteerIdx);
+        if (ver >= 5) return;
         // v5 (Dec 5): the downforce stays 36 % for every car (Adi tried 60 % in a test build and went back): a test build that wrote the
         // Test: downforce slider as 60 gets it back to 36 (the line below, which also covers v3: the share of the real car's downforce, it was a % of the fixed 36 %)
         PlayerPrefs.SetFloat("tstDown", AeroVals[0]);
@@ -93,7 +97,7 @@ public partial class GameManager
         // handling test goes off and its sliders back to 100 (else the player's car would get 60% of 36%)
         PlayerPrefs.SetInt("tstOn", 0); PlayerPrefs.SetFloat("tstGrip", 100); PlayerPrefs.SetFloat("tstRear", 100); // tstDown: v3 above
         if (ver >= 1) return; // v1 below already applied
-        PlayerPrefs.SetFloat("steerLock", 100); PlayerPrefs.SetInt("speedSteer", 0);
+        PlayerPrefs.SetFloat("steerLock", 100); PlayerPrefs.SetInt("speedSteer", GripSteerIdx); // (was 0 = Off, the default before v6)
         PlayerPrefs.SetFloat("tiltDzF", 0.2f); PlayerPrefs.SetInt("tiltDz", Nearest(OldDeadZones, 0.2f));
         PlayerPrefs.SetFloat("tiltRangeF", 35); PlayerPrefs.SetInt("tiltRange", Nearest(OldTiltRanges, 35));
         PlayerPrefs.SetFloat("steerGain", 90); PlayerPrefs.SetInt("tiltRT", 1);
@@ -302,7 +306,7 @@ public partial class GameManager
         con.Slider("Maximum steering lock", "Limits how far the front wheels can turn.", 50, 100, 1, 100, () => steerLockPct, v => { steerLockPct = v; SetupChanged(); },
             v => $"{v:0}% · {BaseCfg(classIdx).maxLockDeg * v * 0.01:0}°");
         con.Slider("Return to centre", "How fast the wheel comes back when you let go: time from full lock.", 4, 30, 1, 18, () => steerRet, v => { steerRet = v; SetupChanged(); }, v => $"{1000f / v:0} ms");
-        con.Choice("Steering at speed", "Less steering lock as the speed rises, for a calmer car on the straights.", new[] { "Off", "Quick", "Normal", "Calm" }, 0,
+        con.Choice("Steering at speed", "Match grip: full steering = the tyres' best grip at any speed. Off: full lock always. Quick / Normal / Calm: less lock as the speed rises.", new[] { "Off", "Quick", "Normal", "Calm", "Match grip" }, GripSteerIdx,
             () => speedSteerIdx, v => { speedSteerIdx = v; if (car != null) car.cfg.speedSens = SpeedSteer[speedSteerIdx]; });
         con.Choice("Tilt direction", "Swap left and right if the car steers the wrong way.", new[] { "Normal", "Inverted" }, 0, () => invertTilt ? 1 : 0, v => invertTilt = v == 1).LockedWhen(tiltOnly);
         con.Button("Tilt centre", "Hold the phone how you like, then tap.",
