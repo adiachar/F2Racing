@@ -12,6 +12,7 @@ public static class CarMicro
 {
     public const string Brand = "BRELTO"; // an invented tyre maker (the same name is on a trackside board)
     const int LabelW = 256, LabelH = 48;
+    static Texture2D microTex, labelTex; // kept, and flagged DontUnloadUnusedAsset: a texture only a global shader property points to is otherwise unloaded at the first scene load (the shader then reads white)
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Boot()
@@ -26,7 +27,9 @@ public static class CarMicro
             px[i] = new Color32((byte)(a & 255), (byte)((a >> 8) & 255), (byte)((a >> 16) & 255), (byte)(s & 255));
         }
         var micro = new Texture2D(64, 64, TextureFormat.RGBA32, true, true) { name = "F2Micro", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 0 };
+        micro.hideFlags = HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
         micro.SetPixels32(px); micro.Apply(true, true);
+        microTex = micro;
         Shader.SetGlobalTexture("_F2Micro", micro);
 
         bool r8 = SystemInfo.SupportsTextureFormat(TextureFormat.R8);
@@ -52,7 +55,9 @@ public static class CarMicro
             for (int i = 0; i < lp.Length; i++) c32[i] = new Color32(lp[i], lp[i], lp[i], lp[i]);
             lab.SetPixels32(c32);
         }
+        lab.hideFlags = HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
         lab.Apply(true, true);
+        labelTex = lab;
         Shader.SetGlobalTexture("_F2TyreLabel", lab);
         Shader.SetGlobalFloat("_F2MicroK", 1f);
     }
