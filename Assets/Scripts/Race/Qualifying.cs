@@ -192,7 +192,7 @@ public partial class GameManager
     {
         int set = Weather.BestSet();
         var rc = CarConfig.ForClass(classIdx); ScaleAero(rc); rc.compound = Weather.PhysicsCompound(set);
-        var tune = AiTuning.For(builtFor); tune.grip *= Weather.TrackFactor(set, 1);
+        var tune = AiTuning.ForGame(builtFor, classIdx, AeroPct); tune.grip *= Weather.TrackFactor(set, 1); // as the race's rivals (GameManager.SetupRivals)
         double diff = DiffScale[diffIdx];
         double grip = tune.grip * diff * (0.86 + 0.14 * who.pace), brake = tune.brakeUse * diff * (0.84 + 0.16 * who.pace);
         var keepS = line.speed; var keepB = line.braking; var keepP = line.phase; var keepC = line.vCorner; double keepT = line.lapTime;

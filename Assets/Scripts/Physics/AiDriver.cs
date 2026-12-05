@@ -30,6 +30,30 @@ namespace FormulaSim
 
         // trained values per circuit (index: 0 test track, 1 Monaco, 2 Spa)
         public static AiTuning For(int circuit) => circuit >= 0 && circuit < Trained.Length ? From(Trained[circuit]) : new AiTuning();
+
+        // The game's cars run at a share of the real car's downforce (Settings > Downforce: 36 % for every car). The gains
+        // above were trained on the real car; at 36 % the drivers brake about 3 % later and corner about 1.5 % faster than
+        // the car holds on some circuits (Austin's esses: 30 spins in 126 solo laps). LowAero36: the grip and braking shares
+        // (x grip, x brakeUse) that keep them on the road there, per car class (0 Premier, 1 Challenger, 2 Rookie) and
+        // circuit, from Tools/PhysicsCheck "traffic lowaero2" (the fastest pair with at most 2 resets in 126 solo laps;
+        // 1 = unchanged, so most circuits keep their exact pace). Between 36 % and 100 % it blends to 1; at 100 % (the
+        // calibration and the trainer) it changes nothing. Solo spins over the 3 classes: 166 -> 36 (Dec 5 2026).
+        static readonly double[][][] LowAero36 =
+        {
+            new[] { new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 0.985, 1.0 }, new[] { 1.0, 1.0 }, new[] { 0.985, 0.97 }, new[] { 1.0, 1.0 }, new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 } },
+            new[] { new[] { 0.985, 0.97 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 0.97 }, new[] { 0.985, 0.97 }, new[] { 0.985, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 } },
+            new[] { new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 0.97 }, new[] { 1.0, 1.0 }, new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 0.97 }, new[] { 1.0, 1.0 } },
+        };
+        // the gains for a game session: circuit, car class (CarConfig.ForClass index), downforce in % of the real car's
+        public static AiTuning ForGame(int circuit, int carClass, double aeroPct)
+        {
+            var t = For(circuit);
+            if (carClass < 0 || carClass >= LowAero36.Length || circuit < 0 || circuit >= LowAero36[carClass].Length) return t;
+            double s = Math.Max(0, Math.Min(1, (100 - aeroPct) / (100 - 36.0)));
+            var k = LowAero36[carClass][circuit];
+            t.grip *= 1 - (1 - k[0]) * s; t.brakeUse *= 1 - (1 - k[1]) * s;
+            return t;
+        }
         public static readonly double[][] Trained =
         {
             /*TRAINED*/

@@ -80,10 +80,20 @@ namespace FormulaSim
         public int CraftMode => mode;
         int dbgWhy; double dbgBrake;      // the test tools' read-out: why the last attack started, the braking point then
         // for the test tools only (allocates): the race craft's state now
-        public string CraftDebug => $"mode {mode}{(mode == 1 ? $"[{dbgWhy} {dbgBrake:F0}]" : "")}{(diveOn ? " DIVE" : "")} side {atkSide} held {heldT:F2} cap {(speedCap > 1e6 ? -1 : speedCap * 3.6):F0} path {(pathCap > 1e6 ? -1 : pathCap * 3.6):F0} off {offset:F2}/{offsetTarget:F2} seen {seen} bounds {bounds}{(ersAttack ? " OT" : "")}{(ersPush ? " PUSH" : "")}{(car.otArmed ? " arm" : "")}{(car.otOn ? " otOn" : "")}{(car.otActive ? " otA" : "")} otLeft {car.OtLeft / 1e6:F2}{(car.boostActive ? " bA" : "")} soc {car.ersEnergy / car.cfg.ersCapacity:F2}";
+        public string CraftDebug => $"{(mistakeT > 0 ? $"MIS {mistakeT:F2} " : "")}mode {mode}{(mode == 1 ? $"[{dbgWhy} {dbgBrake:F0}]" : "")}{(diveOn ? " DIVE" : "")} side {atkSide} held {heldT:F2} cap {(speedCap > 1e6 ? -1 : speedCap * 3.6):F0} path {(pathCap > 1e6 ? -1 : pathCap * 3.6):F0} off {offset:F2}/{offsetTarget:F2} seen {seen} bounds {bounds}{(ersAttack ? " OT" : "")}{(ersPush ? " PUSH" : "")}{(car.otArmed ? " arm" : "")}{(car.otOn ? " otOn" : "")}{(car.otActive ? " otA" : "")} otLeft {car.OtLeft / 1e6:F2}{(car.boostActive ? " bA" : "")} soc {car.ersEnergy / car.cfg.ersCapacity:F2}";
 
         // safe deceleration a car can count on at speed v (m/s^2): about 1.5 g slow, 4.8 g at 290 km/h
         static double ACap(double v) => 9.81 * (1.5 + 3.3 * Math.Min(1, v * v / 6400));
+        // ... that is the real car's (the Premier car at full downforce). A car with less grip or downforce (the game's 36 %
+        // for every car, the Challenger and Rookie cars) stops that much shorter: x its mu (g + q clA / m) over the real
+        // car's, q = rho / 2 v^2 (Dec 5: the race craft counted on the real car's braking at 36 %, and ran into the cars
+        // ahead; 1 for the real car, so its traffic is as before)
+        static readonly CarConfig RefCar = new CarConfig();
+        double ACapMe(double v)
+        {
+            double q = 0.6125 * v * v; var c = car.cfg;
+            return ACap(v) * (c.mu * (9.81 + q * c.clA / c.mass)) / (RefCar.mu * (9.81 + q * RefCar.clA / RefCar.mass));
+        }
 
         // the speed profile at point i (as Think's V)
         double SpeedAt(int i) => speedFull == null ? speed[i] : speed[i] + (speedFull[i] - speed[i]) * (double.IsNaN(car.fuel) ? 1 : Clamp(car.fuel / car.cfg.fuelStart, 0, 1));
@@ -275,7 +285,7 @@ namespace FormulaSim
                 // tow, rather than stuck behind him through it)
                 else if (!noPass && !blueFlag && heldT > 0.5 + 1.0 * (1 - who.aggression) && line.phase[idx] == 0 && v < 50 && sAx[c] > -4 && !setupCorner)
                 { trC = Math.Min(trC, 0.05 + 0.05 * (1 - who.aggression)); s0 = Math.Min(s0, CarLen + 1.5 + 0.01 * v); }
-                double aL = Math.Max(ACap(vo), -sAx[c] * 1.05), aF = ACap(v), roomS = gap - s0 + voE * voE / (2 * aL);
+                double aL = Math.Max(ACapMe(vo), -sAx[c] * 1.05), aF = ACapMe(v), roomS = gap - s0 + voE * voE / (2 * aL);
                 double vs = roomS <= 0 ? 0 : aF * (-trC + Math.Sqrt(trC * trC + 2 * roomS / aF));
                 if (vs < speedCap) { speedCap = vs; capCar = c; }
             }
@@ -561,7 +571,7 @@ namespace FormulaSim
         {
             if (bounds == 0 && Math.Abs(offset) < 0.3 && Math.Abs(offsetTarget) < 0.3) return;   // on the line: nothing to do
             int N = track.N, st = Math.Max(2, (int)Math.Round(5 / track.ds));
-            double D = Math.Max(80, v * 1.6 + v * v / (2 * 0.7 * ACap(v)));
+            double D = Math.Max(80, v * 1.6 + v * v / (2 * 0.7 * ACapMe(v)));
             int K = Math.Min(MaxPath - 1, (int)(D / (st * track.ds)) + 4);
             double dev = 0;
             // the offset as it will evolve: towards the target, at the lane rate, wound back by the same window clamp
@@ -624,7 +634,7 @@ namespace FormulaSim
                 if (vAllow >= Vj) continue;
                 // brake for it as the profile brakes for its own speed there (same deceleration, so the same distance
                 // lost: v^2 = V^2 - (Vj^2 - vAllow^2)), never above what a gentle 0.7 g-share stop would allow
-                double vNow = Math.Max(Math.Sqrt(Math.Max(0, vHere * vHere - (Vj * Vj - vAllow * vAllow))), Math.Sqrt(vAllow * vAllow + 2 * 0.7 * ACap(vAllow) * k * st * track.ds));
+                double vNow = Math.Max(Math.Sqrt(Math.Max(0, vHere * vHere - (Vj * Vj - vAllow * vAllow))), Math.Sqrt(vAllow * vAllow + 2 * 0.7 * ACapMe(vAllow) * k * st * track.ds));
                 if (vNow < pathCap) pathCap = vNow;
             }
         }

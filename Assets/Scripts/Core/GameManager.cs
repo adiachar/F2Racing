@@ -314,7 +314,7 @@ public partial class GameManager : MonoBehaviour
             TyreRulesFor(rc, rivalSet); // the session's tyre wear and temperature, as the player's (TyrePit.cs)
             // the speed profile's grip share multiplies the tyre mu directly (RacingLine.SpeedProfile), so the wet
             // factor of their tyres on the racing line slows corners and braking just as the grip loss does
-            var tune = AiTuning.For(builtFor); tune.grip *= Weather.TrackFactor(rivalSet, 1);
+            var tune = AiTuning.ForGame(builtFor, classIdx, AeroPct); tune.grip *= Weather.TrackFactor(rivalSet, 1); // the gains at the game's downforce (AiDriver.cs)
             var d = new AiDriver(track, line, rc, who, tune, DiffScale[diffIdx], k + 1);
             RcPlan(d, k); // the rival's tyre strategy and start set (GameManagerRaceControl.cs)
             PlaceRival(d, k); // the k-th grid slot the player does not take (GameManagerStart.cs)
