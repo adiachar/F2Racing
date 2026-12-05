@@ -25,6 +25,8 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - run: cd Tools/SyntaxCheck && dotnet run -c Release -- ../../Assets
+      # TC Off must never cut the player's power (PlayerThrottle.cs); ~5 s
+      - run: cd Tools/PhysicsCheck && dotnet run -c Release -- tcoff
 
   build:
     name: Build ${{ matrix.targetPlatform }}
