@@ -48,6 +48,7 @@ namespace FormulaSim
         const int MaxSeen = 48, MaxBounds = 8, MaxPath = 96;
         const double Sep = 2.4;           // m, centre to centre beside another car (1.9 m wide cars, room for error)
         const double CarLen = 4.7;        // m, centre to centre nose to tail
+        const double DiveGain = 0.45;     // share of the late-braking gain a dive really makes on the car ahead (Racecraft)
         const double DiveK0 = 1.10, DiveKA = 0.08;   // late-braking dive: braking share x (DiveK0 + DiveKA x aggression), at most 98 % of the tyres
         const double DiveApex = 1.25;                // ... down to this x the zone's slowest speed, then his own braking into the apex
         const double PassZoneQ = 0.6, OtZoneQ = 0.75; // places to pass: braking zones this good x the lap's best; Overtake Mode only into these
@@ -78,9 +79,9 @@ namespace FormulaSim
         public int overtakesMade, defMoves, divesMade, attacksMade;   // completed passes, defensive moves, dives, attacks (diagnostics)
         public readonly int[] attackEnds = new int[6];   // how attacks ended: 0 past him, 1 door closed, 2 not gaining, 3 dive without overlap, 4 gave way, 5 lost sight
         public int CraftMode => mode;
-        int dbgWhy; double dbgBrake;      // the test tools' read-out: why the last attack started, the braking point then
+        int dbgWhy; double dbgBrake, dbgGap, dbgZ;   // the test tools' read-out: why the last attack started, the braking point then; the attack gap and zone end now
         // for the test tools only (allocates): the race craft's state now
-        public string CraftDebug => $"{(mistakeT > 0 ? $"MIS {mistakeT:F2} " : "")}mode {mode}{(mode == 1 ? $"[{dbgWhy} {dbgBrake:F0}]" : "")}{(diveOn ? " DIVE" : "")} side {atkSide} held {heldT:F2} cap {(speedCap > 1e6 ? -1 : speedCap * 3.6):F0} path {(pathCap > 1e6 ? -1 : pathCap * 3.6):F0} off {offset:F2}/{offsetTarget:F2} seen {seen} bounds {bounds}{(ersAttack ? " OT" : "")}{(ersPush ? " PUSH" : "")}{(car.otArmed ? " arm" : "")}{(car.otOn ? " otOn" : "")}{(car.otActive ? " otA" : "")} otLeft {car.OtLeft / 1e6:F2}{(car.boostActive ? " bA" : "")} soc {car.ersEnergy / car.cfg.ersCapacity:F2}";
+        public string CraftDebug => $"{(mistakeT > 0 ? $"MIS {mistakeT:F2} " : "")}mode {mode}{(mode == 1 ? $"[{dbgWhy} {dbgBrake:F0} g {dbgGap:F1} z {dbgZ:F0}]" : "")}{(diveOn ? " DIVE" : "")} side {atkSide} held {heldT:F2} cap {(speedCap > 1e6 ? -1 : speedCap * 3.6):F0} path {(pathCap > 1e6 ? -1 : pathCap * 3.6):F0} off {offset:F2}/{offsetTarget:F2} seen {seen} bounds {bounds}{(ersAttack ? " OT" : "")}{(ersPush ? " PUSH" : "")}{(car.otArmed ? " arm" : "")}{(car.otOn ? " otOn" : "")}{(car.otActive ? " otA" : "")} otLeft {car.OtLeft / 1e6:F2}{(car.boostActive ? " bA" : "")} soc {car.ersEnergy / car.cfg.ersCapacity:F2}";
 
         // safe deceleration a car can count on at speed v (m/s^2): about 1.5 g slow, 4.8 g at 290 km/h
         static double ACap(double v) => 9.81 * (1.5 + 3.3 * Math.Min(1, v * v / 6400));
@@ -230,7 +231,10 @@ namespace FormulaSim
             double brakeLen = zDist - ownBrake;
             // the corner before the straight into a place to pass (braking for it or turning in): the exit set-up
             bool setupCorner = line.phase[idx] <= 0 && (line.phase[idx] < 0 ? passQ[zE] : passQ[idx]) >= 0.5 * passQMax;
-            double diveReach = CarLen * 0.6 + brakeLen * (1 - 1 / diveK);
+            // (the late braking gains about DiveGain of that on the car ahead: he brakes late as well, and the inside lane
+            // is tighter. Dec 5, PhysicsCheck DIVELOG at 36 %: dives from 14-25 m back gained ~10 m and 6 of 104 got
+            // alongside; the rest ended half alongside on the inside at the turn-in, gave way there and rubbed wheels)
+            double diveReach = CarLen * 0.6 + DiveGain * brakeLen * (1 - 1 / diveK);
             int atkC = -1;
             if (mode == 1) { for (int c = 0; c < seen; c++) if (sRef[c] == atkRef) atkC = c; if (atkC < 0 || ((noPass || blueFlag) && sV[atkC] > 8)) { mode = 0; atkRef = null; atkC = -1; attackEnds[5]++; } }
             if (mode != 1) diveOn = false;
@@ -297,6 +301,7 @@ namespace FormulaSim
             if (mode == 1)
             {
                 atkT += dt; double g = sGap[atkC], w = v - sV[atkC];
+                dbgGap = g; dbgZ = zDist;
                 if (g < -(CarLen + 1.0))
                 {
                     // past him: done. He will want it back.
