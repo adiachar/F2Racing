@@ -65,11 +65,23 @@ public static class TracksideArt
     // photo wave 2 (Docs/ASSETS.md): the barrier regions at 4x the texels in x 1024..2047, each the original painted
     // region (bilinear x 4: joints, bolts, streaks, dirt as before) times a CC0 photo's fine structure (zinc spangle,
     // cast-concrete pores and trowel marks, worn rubber), so the barriers by the road stop reading as flat paint near
-    // the car. The original 64 / 128 px regions stay painted in the left half (unused by the meshes now).
+    // the car. The original 64 / 128 px regions stay painted in the left half (unused by the meshes now). The tyre tops
+    // and the belts are no longer upscaled (BarrierArt paints them at full size; their sources stay unused, the tyre-top
+    // one now holds BarrierArt's tyre-stack side), and the scuffed block is 256 x 128 (its top half: Tecpro).
     static readonly RectInt[] HrSrc = { new RectInt(256, 0, 128, 64), new RectInt(384, 64, 128, 64), new RectInt(384, 0, 64, 64), new RectInt(128, 64, 64, 64), new RectInt(448, 0, 32, 64), new RectInt(480, 0, 32, 64), new RectInt(192, 64, 64, 64) };
-    static readonly RectInt[] HrDst = { new RectInt(1024, 0, 512, 256), new RectInt(1536, 0, 512, 256), new RectInt(1024, 256, 256, 256), new RectInt(1280, 256, 256, 256), new RectInt(1536, 256, 128, 256), new RectInt(1664, 256, 128, 256), new RectInt(1792, 256, 256, 256) };
+    static readonly RectInt[] HrDst = { new RectInt(1024, 0, 512, 256), new RectInt(1536, 0, 512, 256), new RectInt(1024, 256, 256, 256), new RectInt(1280, 256, 256, 256), new RectInt(1536, 256, 128, 256), new RectInt(1664, 256, 128, 256), new RectInt(1792, 256, 256, 128) };
     public static readonly Vector4 ConcreteBlock = Reg(1024, 0, 512, 256), ConcreteBlock2 = Reg(1536, 0, 512, 256), Armco = Reg(1024, 256, 256, 256),
-        TyreTops = Reg(1280, 256, 256, 256), BeltRedR = Reg(1536, 256, 128, 256), BeltWhiteR = Reg(1664, 256, 128, 256), Scuff = Reg(1792, 256, 256, 256);
+        Scuff = Reg(1792, 256, 256, 128);
+    // barrier regions painted at full size by BarrierArt (Tecpro modules, tyre-wall belts, tyre tops / sides). Belts: v
+    // runs from the foot (v0) to the top (v1); the white one lies upside down in the atlas (v0 > v1), see BarrierArt.
+    static Vector4 R(int[] a) => Reg(a[0], a[1], a[2], a[3]);
+    public static readonly Vector4 TyreTops = R(BarrierArt.TyreTop), TyreSide = R(BarrierArt.TyreSide), BeltRedR = R(BarrierArt.BeltRed),
+        BeltWhiteR = Flip(R(BarrierArt.BeltWhite));
+    static Vector4 Flip(Vector4 r) => new Vector4(r.x, r.w, r.z, r.y);
+    // a Tecpro module (variant 0 clean, 1 tyre-rubbed): its face (v 0..1 = 0..BarrierArt.TecFaceH m up) and its top (v 0..1
+    // = front to back, BarrierArt.TopDepth m)
+    public static Vector4 TecFace(bool red, int v) { var a = red ? BarrierArt.TecRed : BarrierArt.TecBlue; return Reg(a[0] + (v & 1) * 128, a[1], 128, 96); }
+    public static Vector4 TecTop(bool red, int v) { var a = red ? BarrierArt.TecRed : BarrierArt.TecBlue; return Reg(a[0] + (v & 1) * 128, a[1] + 96, 128, 32); }
     // architecture detail (each mapped whole onto one bay / panel; see the pixel functions below)
     public static readonly Vector4 GlassWall = Reg(0, 128, 128, 128), Truss = Reg(128, 128, 128, 64), RoofSeam = Reg(128, 192, 64, 64),
         Louvre = Reg(192, 192, 64, 64), Balustrade = Reg(256, 128, 64, 64), Vomitory = Reg(320, 128, 64, 64), Screen = Reg(384, 128, 128, 64),
@@ -259,6 +271,7 @@ public static class TracksideArt
             }
         PhotoDetail(px);
         BrakeBoards(px); // after PhotoDetail: it paints over a source region PhotoDetail has already upscaled
+        BarrierArt.Paint(px, AW); // Tecpro, belts, tyre tops / sides at full size (after PhotoDetail: the tyre side reuses a source)
         // aniso 8 + a slight negative mip bias (Docs/PERFORMANCE.md "Clarity"): boards and barriers line the track and are seen at grazing
         // angles, where 2x went to mush ~30 m out; the global setting is Enable on Medium/High (off on Low: no cost there)
         var t = new Texture2D(AW, AH, TextureFormat.RGBA32, 5, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 8, mipMapBias = -0.25f };
@@ -274,7 +287,8 @@ public static class TracksideArt
         var conc = EnvTex.LoadPhoto("kerbconc", true); var zinc = EnvTex.LoadPhoto("zinc", true);
         // tiles of the photo across x along each region: block 4 m (photo ~2 m), rail 4 m, belt / tyres / scuff ~2 m
         float[] pu = { 2f, 2f, 3f, 1f, 1f, 1f, 1f }, pv = { 0.5f, 0.5f, 0.75f, 1f, 2f, 2f, 1f }, ct = { 0.75f, 0.75f, 1.6f, 0.3f, 0.35f, 0.35f, 0.6f };
-        for (int r = 0; r < HrSrc.Length; r++) Upscale(px, HrSrc[r], HrDst[r], r == 2 ? zinc : conc, pu[r], pv[r], ct[r], r * 0.37f);
+        for (int r = 0; r < HrSrc.Length; r++)
+            if (r < 3 || r > 5) Upscale(px, HrSrc[r], HrDst[r], r == 2 ? zinc : conc, pu[r], pv[r], ct[r], r * 0.37f); // (3-5: BarrierArt)
         // regions kept at their size: in place, each texel the mean of 4 x 4 photo samples (no aliasing)
         InPlace(px, new RectInt(256, 192, 128, 64), EnvTex.LoadPhoto("wallconc", true), 2f, 0.5f, 0.8f);  // poured concrete wall
         InPlace(px, new RectInt(256, 64, 64, 64), EnvTex.LoadPhoto("corrugated", true), 1f, 1f, 0.5f);    // ribbed cladding
@@ -771,19 +785,17 @@ public static class TracksideArt
     // ---------------------------------------------------------------- chain-link fence (1 m tile), alpha-tested
     public static Texture2D Fence()
     {
-        const int S = 64;
+        // 128 texels a metre (was 64): real chain-link, 6 cm diamonds of ~1 cm wire (BarrierArt.FenceAlpha), instead of 12.5 cm
+        // diamonds of 3 cm bars that read as a cartoon grid next to the car (Monaco). Further out BakedCutout's veil takes
+        // over a little sooner (the texel reaches the pixel size at ~7 m instead of ~14 m), which is how fine mesh looks.
+        // Same draw, same sampling; 85 KB of texture instead of 21.
+        const int S = 128;
         // trilinear: the wire's alpha is blended between mip levels before the alpha test, so it does not pop or crawl
         var t = new Texture2D(S, S, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 2 };
-        var lvl = new Color32[S * S];
         var a = new float[S * S];
         for (int y = 0; y < S; y++)
             for (int x = 0; x < S; x++)
-            {
-                float d1 = Mathf.Abs(((x + y) % 8) - 4f), d2 = Mathf.Abs((((x - y) % 8) + 8) % 8 - 4f);
-                float w = Mathf.Max(Mathf.Clamp01(1.6f - (4f - d1) * 1.1f), Mathf.Clamp01(1.6f - (4f - d2) * 1.1f));
-                if (y < 2 || y == 31 || y == 32) w = 1; // steel cables: one at each metre and a thinner one between
-                a[y * S + x] = w;
-            }
+                a[y * S + x] = BarrierArt.FenceAlpha(x, y, S); // steel cables at each metre (y < 4: FenceSolid) and half way up
         // level 0 and boosted-alpha box-filtered levels
         int size = S; var cur = a;
         for (int m = 0; m < t.mipmapCount; m++)
