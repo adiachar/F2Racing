@@ -181,13 +181,13 @@ Shader "F2/CarPaint"
         float w = 0.0009 + fwm * 0.6;
         float d1 = abs(p.z - 1.42) + 9.0 * step(0.17, ax) + 9.0 * step(p.y, 0.28);
         float d2 = abs(p.z + 1.33) + 9.0 * step(0.36, ax) + 9.0 * step(p.y, 0.42);
-        float line = (1.0 - smoothstep(0.0, w, d1)) + (1.0 - smoothstep(0.0, w, d2));
+        float seam = (1.0 - smoothstep(0.0, w, d1)) + (1.0 - smoothstep(0.0, w, d2));
         float t = (p.x + p.y) * 20.0; float q = (t - floor(t) - 0.5) * 0.05;
         float f1 = length(float2(abs(p.z - 1.42) - 0.013, q)) + 9.0 * step(0.16, ax) + 9.0 * step(p.y, 0.30);
         float f2 = length(float2(abs(p.z + 1.33) - 0.013, q)) + 9.0 * step(0.34, ax) + 9.0 * step(p.y, 0.44);
         float fd = min(f1, f2);
         float ring = (1.0 - smoothstep(0.0035, 0.0045, fd)) * smoothstep(0.0018, 0.0028, fd) * 0.7 + (1.0 - smoothstep(0.0018, 0.0018 + w, fd)) * 0.35;
-        return float2(saturate(line), saturate(ring)) * fade;
+        return float2(saturate(seam), saturate(ring)) * fade;
     }
     // the body paint's own detail: bare carbon skirt (weave while big enough: wf), panel seams and fasteners, matte paint
     // (m 0..1: a dull coat and a broad sheen). ~25 ALU; the weave only on skirt pixels.
