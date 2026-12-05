@@ -23,7 +23,12 @@ using UnityEngine;
 public static class UiKit
 {
     // ---------- units and safe area ----------
-    public static float U(float v) => v * Screen.height / 390f;
+    // Screen.height is an engine call and the HUD asks for the scale ~1000 times a frame: GameManager refreshes it at the
+    // start of Update and of OnGUI (Refresh); read directly while it has not run yet
+    static float kScale;
+    public static void Refresh() { kScale = Screen.height / 390f; }
+    public static float K { get { if (kScale <= 0f) kScale = Screen.height / 390f; return kScale; } }
+    public static float U(float v) => v * K;
 
     // the screen area not covered by notches / rounded corners, in GUI coordinates (y down)
     public static Rect Safe
