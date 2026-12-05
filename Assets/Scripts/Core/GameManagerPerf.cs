@@ -36,7 +36,11 @@ public partial class GameManager
     const string FullCarRes = "Car/car", LiteCarRes = "Car/car_lod";
     CarModel carFull, carLite; bool lodReady, lodOff;
 
-    bool WantFullCar(int level) => level >= 3 || (!replaying && (camMode == 2 || camMode == 3));
+    // the full car (car.bytes, 108k triangles): Ultra everywhere; every level in the cockpit / halo view. High's chase, far
+    // and TV cams (and the cinematics, replays) draw car_lod (31k, the same shape within ~4 mm, the same stickers and
+    // paint), as Low / Medium do: ~77k fewer triangles a frame on High (Cars lane, Dec 2026; was level >= 3)
+    public static bool ShotFullCarHigh; // screenshots only (DebugShots fullcar=1): High draws the full car in every view, as before (A/B)
+    bool WantFullCar(int level) => level >= (ShotFullCarHigh ? 3 : 4) || (!replaying && (camMode == 2 || camMode == 3));
 
     // the model the current view needs, built the first time it is needed (the full car takes a moment to build:
     // on Low/Medium it is only built once the cockpit or halo view is chosen)
