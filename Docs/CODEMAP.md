@@ -81,13 +81,14 @@ debug-only tools: screenshot mode, performance lab, render stats, frame log
 ## Game/ (0 files, 0 lines)
 
 
-## People/ (7 files, 3,234 lines)
+## People/ (8 files, 3,459 lines)
 drivers, pit crews and people in the pits: models, animation, body clearance
 
 - `BodyClear.cs` (327) keeps a posed People rig's body parts out of each other (Adi: "no body part should cross or move into
-- `DriverModel.cs` (497) the driver in every car, built from code (no assets, no textures):
-- `DriverWave.cs` (175) the player's driver waving to the crowd from the cockpit on the cool-down lap (PostRace.cs calls it
-- `People.cs` (1015) rigged, animated low-poly people for the pits (crew, engineers, mechanics, people walking in the lane).
+- `DriverArms.cs` (76) the player's arms in the car from the menu driver: Resources/People2/arms.bytes (Tools/Anim/cockpit_arms.py), read once by DriverModel.
+- `DriverModel.cs` (622) the driver in every car, built from code (no assets, no textures):
+- `DriverWave.cs` (182) the player's driver waving to the crowd from the cockpit on the cool-down lap (PostRace.cs calls it
+- `People.cs` (1025) rigged, animated low-poly people for the pits (crew, engineers, mechanics, people walking in the lane).
 - `PeopleCapsules.cs` (68) soft shadows of the hero driver's helmet and arms on his own suit, from capsules (Adi: the game
 - `PeoplePits.cs` (150) the people around the pit boxes that are not the stop crew (PitCrew.cs): engineers on stools at the
 - `PitCrew.cs` (1009) an animated pit stop with a real F1-style pit crew. One crew (18 crew members, two engineers in headsets

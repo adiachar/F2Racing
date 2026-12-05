@@ -12,7 +12,9 @@
 // Everything in the driver frame (DriverModel's root: metres, x right, y up, z forward). Apply runs after DriverModel's
 // own pose each frame (the hands on the wheel) and blends from it by w; Apply(.., 0, ..) gives the arm back.
 // Cost: one ~0.6k-triangle glove mesh built once (shared), one renderer (the driver's own material) only while waving;
-// nothing in a race. No allocation per frame.
+// nothing in a race. No allocation per frame. With the pack arms (DriverArms) the open glove is the pack's own right
+// glove (~1.8k triangles, read with the arms; People2Hero and the arms' palette), so the red glove on the wheel opens
+// into the same red glove.
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -26,6 +28,7 @@ public sealed class DriverWave
     const float OpenAt = 0.1f;                        // w where the fist opens (just off the wheel, low in the cockpit)
 
     CarModel forModel; Transform root, upper, fore, hand, glove; Material mat; bool open;
+    Material packMat; MaterialPropertyBlock packBlock; // the pack arms' glove (DriverModel.ArmsMaterial): null with the built arms
     static Mesh gloveMesh;
 
     // w: 0 = DriverModel's own pose (hands on the wheel) .. 1 = waving; t: s (the wave's clock)
@@ -64,7 +67,7 @@ public sealed class DriverWave
     {
         Open(false);
         if (glove != null) Object.Destroy(glove.gameObject);
-        glove = null; forModel = null; root = upper = fore = hand = null; mat = null;
+        glove = null; forModel = null; root = upper = fore = hand = null; mat = null; packMat = null; packBlock = null;
     }
 
     void Bind(CarModel m)
@@ -75,6 +78,7 @@ public sealed class DriverWave
         root = dm.transform;
         upper = root.Find("UpperArmR"); fore = root.Find("ForearmR"); hand = root.Find("HandR");
         var smr = dm.GetComponent<SkinnedMeshRenderer>(); mat = smr != null ? smr.sharedMaterial : null;
+        if (DriverModel.WaveGlove != null) { packMat = dm.ArmsMaterial; packBlock = dm.ArmsBlock; }
     }
 
     void Open(bool on)
@@ -87,8 +91,11 @@ public sealed class DriverWave
         {
             var go = new GameObject("WaveGlove"); go.layer = root.gameObject.layer;
             glove = go.transform; glove.SetParent(root, false);
-            go.AddComponent<MeshFilter>().sharedMesh = GloveMesh();
-            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = mat;
+            // the pack arms' open glove (the same red glove as on the wheel, People2Hero), else the built one
+            bool pack = packMat != null && packBlock != null;
+            go.AddComponent<MeshFilter>().sharedMesh = pack ? DriverModel.WaveGlove : GloveMesh();
+            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = pack ? packMat : mat;
+            if (pack) mr.SetPropertyBlock(packBlock);
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
             mr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; mr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
         }

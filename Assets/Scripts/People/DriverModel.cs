@@ -9,6 +9,9 @@
 //    elbow -> wrist, the elbow bent outward and down); the head takes the nod / tilt / look from DriverFeel.Head.
 //    The cockpit view hides the head (head bone scaled to zero: no clipping, no extra renderer); the gloves and
 //    forearms stay on the wheel in front of the camera.
+//    The player's arms come from the menu driver when the pack is there (DriverArms.cs, Adi: the real red gloves and
+//    sleeves in place of the grey built ones): a second sub-mesh of the same renderer (People2Hero), the fingers closed
+//    round the grips, near / far detail by the camera's distance; the built arms stay as the fallback.
 //  * rivals: the same mesh at less detail, posed once with the hands on the (fixed) wheel and merged into the car's
 //    body mesh (CarModel.BuildRivalSet): no extra draw call, no per-frame cost. The far car keeps only the helmet.
 // Size: real metres in the "driver frame": the car body's axes (x right, y up, z forward) times RootScale (the body is
@@ -43,13 +46,17 @@ public static class DriverGeo
     // to tell on a rival), so the wrist follows from it.
     static readonly Vector3 HandFwdL = new Vector3(0.1f, 0f, 1f);
     static readonly Vector3 GripInHand = new Vector3(0.029f, 0.015f, 0.093f);        // grip axis in the hand's frame (x palm side)
-    static readonly Vector3 WristL = WristFor(WheelGeo.GripL);                        // (-0.163, -0.021, -0.123)
-    // the wrist that puts GripInHand on the grip point g with the wheel at rest (the hand's frame: forward HandFwdL, up y)
-    static Vector3 WristFor(Vector3 g)
+    public static readonly Vector3 WristL = WristFor(WheelGeo.GripL, GripInHand);    // (-0.163, -0.021, -0.123)
+    // the wrist that puts the grip point gih (in the hand's frame) on the grip point g with the wheel at rest (the hand's
+    // frame: forward HandFwdL, up y)
+    static Vector3 WristFor(Vector3 g, Vector3 gih)
     {
         Vector3 z = HandFwdL.normalized, x = Vector3.Cross(Vector3.up, z).normalized;
-        return g - (x * GripInHand.x + Vector3.up * GripInHand.y + z * GripInHand.z);
+        return g - (x * gih.x + Vector3.up * gih.y + z * gih.z);
     }
+    // the left wrist (wheel frame) for a hand whose own grip point is gih: the player's pack gloves (DriverArms) hold the
+    // grip elsewhere in the hand than the built fist
+    public static Vector3 WristOf(Vector3 gih) => WristFor(WheelGeo.GripL, gih);
 
     public sealed class Pose
     {
@@ -65,22 +72,25 @@ public static class DriverGeo
 
     // the whole pose: torso still, head turned by (pitch: nod down +, yaw: look right +, roll: tilt left +) degrees,
     // both hands on the wheel (pivot and rotation in the driver frame) with the arms solved to reach them
-    public static void Solve(Pose pose, Vector3 wheelPos, Quaternion wheelRot, float pitch, float yaw, float roll)
+    public static void Solve(Pose pose, Vector3 wheelPos, Quaternion wheelRot, float pitch, float yaw, float roll) =>
+        Solve(pose, wheelPos, wheelRot, pitch, yaw, roll, WristL);
+    // ... with the left wrist's place on the wheel at rest (wheel frame; the right one is its mirror): WristL for the built fist
+    public static void Solve(Pose pose, Vector3 wheelPos, Quaternion wheelRot, float pitch, float yaw, float roll, Vector3 wristL)
     {
         pose.p[Torso] = Vector3.zero; pose.r[Torso] = Quaternion.identity;
         pose.p[Head] = HeadPivot; pose.r[Head] = Quaternion.Euler(pitch, yaw, roll);
-        Arm(pose, 0, wheelPos, wheelRot);
-        Arm(pose, 1, wheelPos, wheelRot);
+        Arm(pose, 0, wheelPos, wheelRot, wristL);
+        Arm(pose, 1, wheelPos, wheelRot, wristL);
     }
 
     static Vector3 Mir(Vector3 v, int side) => side == 0 ? v : new Vector3(-v.x, v.y, v.z);
 
     // 2-bone IK: shoulder fixed, wrist on the grip; the elbow on the circle of solutions, towards the pole (out and down)
-    static void Arm(Pose pose, int side, Vector3 wp, Quaternion wr)
+    static void Arm(Pose pose, int side, Vector3 wp, Quaternion wr, Vector3 wristL)
     {
         int bu = side == 0 ? UpperL : UpperR, bf = bu + 1, bh = bu + 2;
         Quaternion hand = wr * Quaternion.LookRotation(Mir(HandFwdL, side), Vector3.up);
-        Vector3 s = Mir(ShoulderL, side), w = wp + wr * Mir(WristL, side);
+        Vector3 s = Mir(ShoulderL, side), w = wp + wr * Mir(wristL, side);
         Vector3 d = w - s; float dist = d.magnitude;
         Vector3 ax = dist > 1e-4f ? d / dist : Vector3.forward;
         dist = Mathf.Clamp(dist, 0.12f, (UpperLen + ForeLen) * 0.999f); // out of reach: the wrist stops short of the grip
@@ -110,7 +120,8 @@ public static class DriverGeo
     }
 
     // detail: 2 player, 1 near rival, 0 far rival (helmet only). Built in the given (bind) pose, in the driver frame.
-    public static Data Build(int detail, Pose bind)
+    // arms false: no sleeves or gloves (the player's arms come from the pack driver: DriverArms)
+    public static Data Build(int detail, Pose bind, bool arms = true)
     {
         var d = new Data();
         Helmet(d, detail, bind);
@@ -119,7 +130,7 @@ public static class DriverGeo
         TorsoMesh(d, hi ? 12 : 8);
         Neck(d, hi ? 8 : 6);
         Hans(d, hi ? 8 : 6, hi);
-        for (int s = 0; s < 2; s++) { ArmMesh(d, s, hi, bind); HandMesh(d, s, hi, bind); }
+        if (arms) for (int s = 0; s < 2; s++) { ArmMesh(d, s, hi, bind); HandMesh(d, s, hi, bind); }
         return d;
     }
 
@@ -403,10 +414,17 @@ public static class DriverGeo
 public class DriverModel : MonoBehaviour
 {
     static Mesh playerMesh; static Matrix4x4[] playerBind;
+    // the player's arms from the menu driver (DriverArms: Adi, the grey blocky gloves -> the real red gloves and sleeves):
+    // the driver mesh without its built arms plus the pack's as a second sub-mesh, near (cockpit, halo, close-ups) and far
+    // (every other view); built once, like playerMesh. packTried: read once (no file / another pack: the built arms stay)
+    static Mesh packNear, packFar, packWave; static Vector3 packGrip; static bool packTried;
+    static Vector4[] packPal;
     Transform wheel, helmetStandIn; readonly Transform[] bones = new Transform[DriverGeo.Bones];
     Vector3 restWheelPos; Quaternion restWheelRot;
     readonly DriverGeo.Pose pose = new DriverGeo.Pose();
     Material mat; int posedFrame = -1; float hPitch, hYaw, hRoll; bool headHidden;
+    SkinnedMeshRenderer smr; Material armsMat; MaterialPropertyBlock armsBlock; bool armsNear;
+    Vector3 wristL = DriverGeo.WristL; // (the pack gloves hold the grip elsewhere in the hand than the built fist)
 
     // body: the car's body transform (driver frame = body frame x RootScale); wheel: the steering wheel (null: none
     // turns, the hands stay at the rest grip). Returns null when the paint shader is missing (the caller keeps a helmet).
@@ -419,9 +437,18 @@ public class DriverModel : MonoBehaviour
         var dm = go.AddComponent<DriverModel>();
         dm.wheel = wheel;
         DriverGeo.RestWheel(wheelPivotBody, wheelPitch, out dm.restWheelPos, out dm.restWheelRot);
+        bool pack = PackArms(dm.restWheelPos, dm.restWheelRot);
+        Material armsMat = null;
+        if (pack)
+        {
+            People.DriverMats(out var hero, out var basic);
+            armsMat = hero != null && !CarModel.LowDetail ? hero : basic; // (Low: the per-vertex People2)
+            pack = armsMat != null;
+        }
+        if (pack) dm.wristL = DriverGeo.WristOf(packGrip);
         var bind = new DriverGeo.Pose();
-        DriverGeo.Solve(bind, dm.restWheelPos, dm.restWheelRot, 0, 0, 0);
-        if (playerMesh == null)
+        DriverGeo.Solve(bind, dm.restWheelPos, dm.restWheelRot, 0, 0, 0, dm.wristL);
+        if (!pack && playerMesh == null)
         {
             var d = DriverGeo.Build(2, bind);
             playerMesh = new Mesh { name = "Driver" };
@@ -448,13 +475,83 @@ public class DriverModel : MonoBehaviour
         // one material for every part: CarPaint's merged path picks each part's look by the ID in the vertex colour
         dm.mat = new Material(paint) { name = "Driver", enableInstancing = false };
         dm.mat.EnableKeyword("_MERGED");
-        var smr = go.AddComponent<SkinnedMeshRenderer>();
-        smr.sharedMesh = playerMesh; smr.bones = dm.bones; smr.rootBone = dm.bones[DriverGeo.Torso];
+        var smr = go.AddComponent<SkinnedMeshRenderer>(); dm.smr = smr;
+        smr.sharedMesh = pack ? packFar : playerMesh; smr.bones = dm.bones; smr.rootBone = dm.bones[DriverGeo.Torso];
         smr.quality = SkinQuality.Bone2; smr.updateWhenOffscreen = false;
-        smr.localBounds = new Bounds(new Vector3(0f, 0.68f, 0.45f), new Vector3(0.8f, 0.8f, 1.1f));
-        smr.sharedMaterial = dm.mat;
+        smr.localBounds = Bounds;
+        if (pack)
+        {
+            // the arms: People2Hero (the menu driver's look) with the pack driver's palette in their own block (SetColours)
+            smr.sharedMaterials = new[] { dm.mat, armsMat };
+            dm.armsMat = armsMat; dm.armsBlock = new MaterialPropertyBlock();
+        }
+        else smr.sharedMaterial = dm.mat;
         dm.SetColours(new Color(0.78f, 0.05f, 0.07f), new Color(0.93f, 0.93f, 0.94f), new Color(1f, 0.82f, 0.18f), new Color(0.78f, 0.05f, 0.07f));
         return dm;
+    }
+    static readonly Bounds Bounds = new Bounds(new Vector3(0f, 0.68f, 0.45f), new Vector3(0.8f, 0.8f, 1.1f));
+
+    // the pack arms (DriverArms) once: the driver mesh without its built arms + each part as sub-mesh 1. The body's bones
+    // bind where Solve puts them (torso, head: the same for any wrist); the arm bones bind where the file's vertices were
+    // posed, which is where Solve puts them at the rest wheel with WristOf(the file's grip) (checked: a car whose wheel
+    // is elsewhere gets the built arms, as they are fitted to its wheel at run time)
+    static bool PackArms(Vector3 restPos, Quaternion restRot)
+    {
+        if (packTried) return packNear != null;
+        packTried = true;
+        if (!DriverArms.Read(out var gih, out var fileBind, out var near, out var far, out var wave)) return false;
+        var bind = new DriverGeo.Pose();
+        DriverGeo.Solve(bind, restPos, restRot, 0, 0, 0, DriverGeo.WristOf(gih));
+        var bp = new Matrix4x4[DriverGeo.Bones];
+        float off = 0f;
+        for (int b = 0; b < DriverGeo.Bones; b++)
+        {
+            bp[b] = Matrix4x4.TRS(bind.p[b], bind.r[b], Vector3.one).inverse;
+            if (b < DriverGeo.UpperL) continue;
+            for (int k = 0; k < 16; k++) off = Mathf.Max(off, Mathf.Abs(bp[b][k] - fileBind[b][k]));
+            bp[b] = fileBind[b];
+        }
+        if (off > 0.003f) { Debug.LogWarning("DriverArms: arms.bytes was posed for another wheel (" + off + "); built arms kept"); return false; }
+        var d = DriverGeo.Build(2, bind, false);
+        packNear = Combine("Driver", d, near, bp);
+        packFar = Combine("DriverFar", d, far, bp);
+        if (wave != null)
+        {
+            packWave = new Mesh { name = "WaveGlovePack" };
+            packWave.vertices = wave.pos; packWave.normals = wave.nrm; packWave.colors32 = wave.col; packWave.uv = wave.uv; packWave.triangles = wave.tri;
+            packWave.RecalculateTangents(); packWave.RecalculateBounds(); packWave.UploadMeshData(true);
+        }
+        packGrip = gih;
+        return true;
+    }
+
+    // the pack arms' open right glove for the win wave (DriverWave), its material and palette block; null with the built arms
+    public static Mesh WaveGlove => packWave;
+    public Material ArmsMaterial => armsBlock != null ? armsMat : null;
+    public MaterialPropertyBlock ArmsBlock => armsBlock;
+
+    static Mesh Combine(string name, DriverGeo.Data d, DriverArms.Part a, Matrix4x4[] bindposes)
+    {
+        int nb = d.v.Count, na = a.pos.Length, n = nb + na;
+        var v = new Vector3[n]; var nr = new Vector3[n]; var c = new Color32[n]; var uv = new Vector2[n]; var tan = new Vector4[n]; var bw = new BoneWeight[n];
+        for (int i = 0; i < nb; i++)
+        {
+            v[i] = d.v[i]; nr[i] = d.n[i]; c[i] = d.c[i]; tan[i] = new Vector4(1f, 0f, 0f, 1f);
+            bw[i] = new BoneWeight { boneIndex0 = d.b0[i], weight0 = 1f - d.w1[i], boneIndex1 = d.b1[i], weight1 = d.w1[i] };
+        }
+        System.Array.Copy(a.pos, 0, v, nb, na); System.Array.Copy(a.nrm, 0, nr, nb, na); System.Array.Copy(a.col, 0, c, nb, na);
+        System.Array.Copy(a.uv, 0, uv, nb, na); System.Array.Copy(a.bw, 0, bw, nb, na);
+        // the arms' tangents (People2Hero's detail normals), from their own uvs
+        var tm = new Mesh(); tm.vertices = a.pos; tm.normals = a.nrm; tm.uv = a.uv; tm.triangles = a.tri; tm.RecalculateTangents();
+        System.Array.Copy(tm.tangents, 0, tan, nb, na); Destroy(tm);
+        var tri = new int[a.tri.Length];
+        for (int i = 0; i < tri.Length; i++) tri[i] = a.tri[i] + nb;
+        var m = new Mesh { name = name };
+        if (n > 65535) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+        m.vertices = v; m.normals = nr; m.colors32 = c; m.uv = uv; m.tangents = tan; m.boneWeights = bw; m.bindposes = bindposes;
+        m.subMeshCount = 2; m.SetTriangles(d.t, 0, false); m.SetTriangles(tri, 1, false);
+        m.RecalculateBounds();
+        return m;
     }
 
     // sRGB colours: suit (livery primary), trim and gloves (secondary), helmet shell and helmet design. Sent as vectors
@@ -469,6 +566,14 @@ public class DriverModel : MonoBehaviour
         mat.SetVector("_HelmA", Lin(helmA)); mat.SetVector("_HelmB", Lin(helmB));
         mat.SetVector("_Axle", Vector4.zero); mat.SetVector("_TyreWD", Vector4.zero);
         mat.SetVector("_GlowF", Vector4.zero); mat.SetVector("_GlowR", Vector4.zero); mat.SetVector("_LightCol", Vector4.zero);
+        if (armsBlock != null && smr != null)
+        {
+            // the pack arms in the same suit: the team colour on the sleeves and gloves (black palms), the trim on the stripes
+            if (packPal == null) packPal = new Vector4[People.NReg];
+            People.DriverPalette(packPal, new Livery("", suit, trim, trim), helmA);
+            armsBlock.SetVectorArray("_Pal", packPal);
+            smr.SetPropertyBlock(armsBlock, 1);
+        }
     }
     static Vector4 Lin(Color c) { c = c.linear; return new Vector4(c.r, c.g, c.b, 1f); }
 
@@ -483,14 +588,34 @@ public class DriverModel : MonoBehaviour
             wp = root.InverseTransformPoint(wheel.position);
             wr = Quaternion.Inverse(root.rotation) * wheel.rotation;
         }
-        DriverGeo.Solve(pose, wp, wr, pitch, yaw, roll);
+        DriverGeo.Solve(pose, wp, wr, pitch, yaw, roll, wristL);
         for (int b = 1; b < DriverGeo.Bones; b++) bones[b].SetLocalPositionAndRotation(pose.p[b], pose.r[b]);
         // the cockpit view (GameManager switches the helmet off): the head shrinks to its pivot behind the eye point
         bool hide = helmetStandIn != null && !helmetStandIn.gameObject.activeSelf;
         if (hide != headHidden) { headHidden = hide; bones[DriverGeo.Head].localScale = hide ? Vector3.zero : Vector3.one; }
     }
 
-    void LateUpdate() { if (posedFrame != Time.frameCount) Pose(hPitch, hYaw, hRoll); }
+    // the pack arms' detail for the view: near while the driver is big on screen (the cockpit and halo views, onboard and
+    // close-up cameras: the camera within ~1.9 m at 55 deg), far otherwise; a little hysteresis, so a camera at the edge
+    // does not flip it every frame. Only a mesh swap when it changes (the bones, materials and blocks stay).
+    const float NearIn = 1.0f, NearOut = 1.2f; // the camera's distance x tan(half its vertical FOV), m
+    void ArmsDetail()
+    {
+        var cam = Camera.main; if (cam == null) return;
+        float k = (cam.transform.position - transform.position).magnitude * Mathf.Tan(cam.fieldOfView * (0.5f * Mathf.Deg2Rad));
+        bool near = armsNear ? k < NearOut : k < NearIn;
+        if (near == armsNear) return;
+        armsNear = near;
+        smr.sharedMesh = near ? packNear : packFar;
+        smr.quality = near ? SkinQuality.Bone4 : SkinQuality.Bone2; // (the near gloves' fingers blend up to 3 bones)
+        smr.localBounds = Bounds;
+    }
+
+    void LateUpdate()
+    {
+        if (posedFrame != Time.frameCount) Pose(hPitch, hYaw, hRoll);
+        if (armsBlock != null) ArmsDetail();
+    }
     void OnDestroy() { if (mat != null) Destroy(mat); }
 }
 #endif
