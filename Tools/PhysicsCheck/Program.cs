@@ -1769,6 +1769,7 @@ if (args.Length > 0 && args[0] == "traffic")
         for (int k = 0; k < m; k++) lastReset[k] = -99;
         var otr = new OvertakeRule(t, line); double wall = Traffic.WallOffset(t);
         var tows = new double[m]; var offNow = new bool[m];
+        bool nanDbg = Environment.GetEnvironmentVariable("NANDBG") == "1"; var nb = new (double, double, double, double, double, double)[m];
         double time = 0; int steps = 0;
         while (time < tMax)
         {
@@ -1828,7 +1829,9 @@ if (args.Length > 0 && args[0] == "traffic")
                         double g = dI * t.ds, side = b.lateral - a.lateral;
                         double va = a.idx >= 0 ? LatV(t, a.car, a.idx) * Math.Sign(side) : 0, vb = b.idx >= 0 ? -LatV(t, b.car, b.idx) * Math.Sign(side) : 0;
                         double closeV = Math.Sqrt((a.car.vx - b.car.vx) * (a.car.vx - b.car.vx) + (a.car.vy - b.car.vy) * (a.car.vy - b.car.vy));
+                        var sa = (a.car.x, a.car.y, a.car.vx, a.car.vy, a.car.r, a.car.heading); var sb = (b.car.x, b.car.y, b.car.vx, b.car.vy, b.car.r, b.car.heading);
                         bool hit = Traffic.Collide(a.car, b.car);
+                        if (nanDbg && double.IsNaN(a.car.x + a.car.y + a.car.vx + a.car.vy + a.car.r + b.car.x + b.car.y + b.car.vx + b.car.vy + b.car.r)) { Console.WriteLine($"   NAN after Collide: {a.who.name} {sa} / {b.who.name} {sb} t {time:F3}"); nanDbg = false; }
                         if (hit && !touching[i, j])
                         {
                             int fault; bool rear = false;
@@ -1865,7 +1868,9 @@ if (args.Length > 0 && args[0] == "traffic")
                 if (d.InPit) { d.PitStep(H, time); continue; }
                 if (steps % 4 == 1) WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1);
                 if (hf != null && steps % 4 == 1) d.car.grade = hf.GradeAlong(d.car.x, d.car.y, d.car.heading, d.idx);
+                if (nanDbg) { nb[k] = (d.car.x, d.car.y, d.car.vx, d.car.vy, d.car.r, d.car.heading); }
                 d.car.Step(d.LastInput, H);
+                if (nanDbg && (double.IsNaN(d.car.x + d.car.y + d.car.vx + d.car.vy + d.car.r) || double.IsInfinity(d.car.vx + d.car.vy + d.car.r))) { Console.WriteLine($"   NAN after Step: {d.who.name} t {time:F3} before {nb[k]} idx {d.idx} lat {d.lateral:F2} recovered {d.recovered} | {Dbg(d)}"); nanDbg = false; }
             }
             time += H;
         }
