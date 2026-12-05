@@ -5,7 +5,7 @@
 // Parameters (all optional except shot=1):
 //   track    circuit name or id (Circuits.All, e.g. Monza, Spa)          default Monza
 //   cars     rivals placed around the player (0-21)                       default 6
-//   quality  Low | Medium | High | Auto                                   default High
+//   quality  Low | Medium | High | Ultra | Auto                                 default High
 //   pit      1 = the player's real car standing in its pit box, the pit crew mid-stop on it (pits=service time in s, default 1.0)
 //   cam      list of chase | far | cockpit | halo | tv (one shot per s per cam)   default chase
 //   s        list of lap distances in metres                              default the Monza spots (see README)

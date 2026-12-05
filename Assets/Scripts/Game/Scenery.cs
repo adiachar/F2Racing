@@ -148,7 +148,7 @@ public static class Scenery
         float hw = (float)t.width / 2, wall = (float)(hw + (t.def != null ? t.def.barrier : 3)), ds = (float)t.ds;
         var leaf = env.leaf.linear;
         // shrubs: irregular gaps of 12-34 m, 3-5.5 m behind the barrier line, both sides; not in front of stands and garages
-        int shrubs = 0, cap = WorldBuilder.Gfx >= 3 ? 150 : 80;
+        int shrubs = 0, cap = WorldBuilder.Gfx >= 4 ? 220 : WorldBuilder.Gfx >= 3 ? 150 : 80;
         for (int side = -1; side <= 1; side += 2)
         {
             float next = (float)rnd.NextDouble() * 20f, s = 0f;

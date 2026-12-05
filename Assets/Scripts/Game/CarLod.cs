@@ -61,6 +61,9 @@ public partial class CarModel
         // ~1 px at its switch instead of ~0.5 px (no visible change at race speed; measured: the near rivals' full meshes
         // were ~70k of a Medium frame's ~370k triangles). The zoomed TV cameras still get the full car (screen-height switch).
         if (WorldBuilder.Gfx < 3) for (int k = 0; k < dist.Length; k++) dist[k] *= 0.55f;
+        // Ultra renders up to 2.4 Mpx (RenderScale.UltraBoost), ~1.35x High's pixels across: 1.3x the distances keeps each
+        // grid cell the same size on screen as on High
+        else if (WorldBuilder.Gfx >= 4) for (int k = 0; k < dist.Length; k++) dist[k] *= 1.3f;
         var levels = new List<Renderer>[cells.Length + 1];
         levels[0] = new List<Renderer>(blockR);
         int baseN = blockR.Count;

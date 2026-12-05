@@ -164,14 +164,14 @@ public static class RealWorld
     }
 
     // per graphics level (1 Low, 2 Medium, 3 High)
-    static int BuildingBudget => gfx <= 1 ? 1000 : gfx == 2 ? 2600 : 4500;
-    static float BuildingReach => gfx <= 1 ? 900f : gfx == 2 ? 1400f : 1800f;
+    static int BuildingBudget => gfx <= 1 ? 1000 : gfx == 2 ? 2600 : gfx == 3 ? 4500 : 6500; // (Ultra: gfx 4)
+    static float BuildingReach => gfx <= 1 ? 900f : gfx == 2 ? 1400f : gfx == 3 ? 1800f : 2200f;
     // past this the trees are two crossed cards, not three (Medium: from 180 m, where a tree is ~40 px tall and the third
     // card is not seen; a third fewer triangles in the woods round Spa and Spielberg)
-    static float TwoCardsFrom => gfx <= 2 ? 180f : 320f;
-    static int TreeBudget => gfx <= 1 ? 1800 : gfx == 2 ? 3600 : 6000;
-    static float TreeReach => gfx <= 1 ? 450f : gfx == 2 ? 700f : 900f;
-    static int LandCap => gfx <= 1 ? 1024 : gfx == 2 ? 1280 : 2048;
+    static float TwoCardsFrom => gfx <= 2 ? 180f : gfx == 3 ? 320f : 480f;
+    static int TreeBudget => gfx <= 1 ? 1800 : gfx == 2 ? 3600 : gfx == 3 ? 6000 : 8500;
+    static float TreeReach => gfx <= 1 ? 450f : gfx == 2 ? 700f : gfx == 3 ? 900f : 1100f;
+    static int LandCap => gfx <= 1 ? 1024 : gfx == 2 ? 1280 : gfx == 3 ? 2048 : 2560;
 
     // ================================================================ 1. load (right after Waterfront.Prepare)
     public static void Load(Track t)
@@ -366,7 +366,7 @@ public static class RealWorld
     struct BCand { public float d, cx, cz, rad, key; public int b; }
     // tall buildings (20 m and up in the data) past the buildings' reach, out to the fog: the far skyline of a town
     // (Austin's downtown, the blocks round Suzuka), simple boxes in one never-culled mesh
-    static int SkyBudget => gfx <= 1 ? 60 : gfx == 2 ? 160 : 260;
+    static int SkyBudget => gfx <= 1 ? 60 : gfx == 2 ? 160 : gfx == 3 ? 260 : 360;
     static MB skyMB; public static int SkyCount;
     static void SelectBuildings()
     {
@@ -871,7 +871,7 @@ public static class RealWorld
     // enough (hills elsewhere keep their crests). The twin is lit by the bake like the rest; it stays out of the bake's
     // roof map (it is the same ground, a little coarser). Low keeps one mesh per chunk as before (its own far steps).
     const int HT = CH / 2, CS = 4;
-    static float LandLodDist => gfx <= 1 ? 500f : gfx == 2 ? 620f : 780f; // (was 600 / 750 / 900: the twin keeps every road, verge and water point, so it reads the same at 620 m)
+    static float LandLodDist => gfx <= 1 ? 500f : gfx == 2 ? 620f : gfx == 3 ? 780f : 1000f; // (was 600 / 750 / 900: the twin keeps every road, verge and water point, so it reads the same at 620 m)
     sealed class LandTile { public MB fine, coarse; }
     static readonly List<LandTile> landTiles = new List<LandTile>();
     public static readonly long[] LandLodTris = new long[2]; // triangles of all fine tiles / of their coarse twins (load log)
@@ -1237,14 +1237,14 @@ public static class RealWorld
     static readonly List<int> roofTri = new List<int>();
 
     // the best treatment (ground floors, cornices, eave soffits, rooftop units) within this distance of the track
-    static float NearTier => gfx <= 1 ? 150f : gfx == 2 ? 190f : 300f; // (ground floors, cornices, soffits, rooftop units: a few pixels past ~200 m)
+    static float NearTier => gfx <= 1 ? 150f : gfx == 2 ? 190f : gfx == 3 ? 300f : 420f; // (ground floors, cornices, soffits, rooftop units: a few pixels past ~200 m)
     static void Buildings()
     {
         float near = NearTier; skyMB = null;
         for (int q = 0; q < selB.Count; q++)
         {
             float d = selBd[q];
-            Building(selB[q], d < near ? 0 : d < (gfx <= 2 ? 650f : 800f) ? 1 : 2, d);
+            Building(selB[q], d < near ? 0 : d < (gfx <= 2 ? 650f : gfx == 3 ? 800f : 1050f) ? 1 : 2, d);
         }
         curTint = new Vector4(1f, 1f, 1f, 0f);
     }
@@ -2627,7 +2627,7 @@ public static class RealWorld
     // colour mix (white, black, greys, silver, then blue, red, a few others), hatchbacks / saloons / SUVs. Each car is
     // 4 boxes (40 triangles; 2 boxes beyond 150 m) in the buildings' mesh of its block: no draw calls, culled with the
     // block. Never on a road, a building, the pad, water, or next to the circuit's own things (Trackside / Environment).
-    static int CarBudget => gfx <= 1 ? 0 : gfx == 2 ? 350 : 800;
+    static int CarBudget => gfx <= 1 ? 0 : gfx == 2 ? 350 : gfx == 3 ? 800 : 1100;
     public static int CarCount;
     struct PCar { public float x, z, d, ax, az; public byte flip; }
     static readonly Vector4[] CarPaints =
@@ -2735,7 +2735,7 @@ public static class RealWorld
     // boundaries between land-use polygons (fields have hedges round them only); copses of mixed trees with a fringe of
     // bushes where a slow noise field peaks; a few lone bushes. The ground under them is darker, rough grass in the land
     // colour map (lflag bit 4), so they stand in their own shade instead of on a clean lawn. Same tree meshes: no draw calls.
-    static int OutfieldBudget => gfx <= 1 ? 700 : gfx == 2 ? 1600 : 2800;
+    static int OutfieldBudget => gfx <= 1 ? 700 : gfx == 2 ? 1600 : gfx == 3 ? 2800 : 3800;
     public static int OutfieldCount, FarCount;
     struct OCand { public float x, z, d, ax, az; public byte k; } // k: 0 hedge (two bushes along ax, az), 1 copse tree, 2 bush, 3 hedgerow tree
     static bool RoadOrBuilt(float x, float z) { int k = Texel(x, z); return k >= 0 && (lflag[k] & 3) != 0; }
@@ -2859,7 +2859,7 @@ public static class RealWorld
         farMB = null; FarCount = 0;
         if (street || gEff == null) return;
         float from = TreeReach * 0.78f, to = Mathf.Min(RenderSettings.fogEndDistance * 1.02f, gfx <= 1 ? 1500f : 2300f);
-        int cap = gfx <= 1 ? 800 : gfx == 2 ? 1400 : 2200;
+        int cap = gfx <= 1 ? 800 : gfx == 2 ? 1400 : gfx == 3 ? 2200 : 3000;
         float ch = CanopyHeight(), cx = (bbX0 + bbX1) * 0.5f, cz = (bbZ0 + bbZ1) * 0.5f, keep = Mathf.Min(1f, 1.25f * B / 16f);
         var rnd = new System.Random(41); var cand = new List<FCand>();
         const float L = 8f;
@@ -3193,7 +3193,7 @@ public static class RealWorld
         mats[SRoad] = WorldBuilder.Mat(Color.white, EnvTex.RoadAtlas(), 0.1f);
         mats[SBuild] = BuildingMaterial(); mats[STree] = TreeMaterial();
         string[] names = { "EnvRealLand", "EnvRealWater", "EnvRealRoads", "EnvRealBuildings", "Trees" }; // ("Trees": LightBake reads the cards as crowns)
-        float bCull = gfx <= 1 ? 900f : gfx == 2 ? 1400f : 1900f, tCull = gfx <= 1 ? 500f : gfx == 2 ? 750f : 950f;
+        float bCull = gfx <= 1 ? 900f : gfx == 2 ? 1400f : gfx == 3 ? 1900f : 2300f, tCull = gfx <= 1 ? 500f : gfx == 2 ? 750f : gfx == 3 ? 950f : 1150f;
         int blocks = ((cnx + EB - 1) / EB) * ((cnz + EB - 1) / EB);
         var far = new List<Renderer>(); var trees = new List<Renderer>();
         for (int blk = 0; blk < blocks; blk++)

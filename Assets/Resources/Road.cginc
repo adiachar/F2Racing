@@ -67,6 +67,7 @@ sampler2D _F2RoadShadow; // global (RoadShadow.cs)
 float4 _F2RoadShadowP;   // x: strips per metre along, y: 1 / strips, z: 1 / width covered (m), w: half width (m)
 half4 _F2SunLin;         // the sun's linear colour x intensity, as baked (0: no mask, the vertex colour is all the light)
 float _F2RoadMotion;     // global (RoadSurface.cs): 0 at walking pace .. 1 above ~200 km/h (camera speed)
+float _F2RoadNear;       // global (RoadSurface.cs): extra metres of close-up detail (grain, repairs, cracks): 0 up to High, 45 on Ultra
 float _HalfWidth;
 float4 _Grid, _SunDir;
 float4 _Loops;           // x: timing-loop pitch (m), y / z: the sector ends (m along), w: 1 on a street circuit (grates, covers)
@@ -86,9 +87,10 @@ v2f vert (appdata v)
     o.misc.y = v.uv2.y;
     float3 toCam = _WorldSpaceCameraPos - wp;
     float dist = length(toCam);
-    // fine grain: full up to 8 m, gone by 40 m (the texture's mips have flattened it by then anyway); at speed it is
-    // held down to a quarter, as the eye (or motion blur) would smear it
-    o.misc.z = saturate((70.0 - dist) / 55.0) * (1.0 - 0.45 * saturate(_F2RoadMotion));
+    // close-up zone (fine grain, repairs, sealed cracks): full up to 15 m, gone by 70 m (115 m on Ultra); at speed the
+    // grain is held down, as the eye (or motion blur) would smear it
+    float nearM = 70.0 + _F2RoadNear;
+    o.misc.z = saturate((nearM - dist) / (nearM - 15.0)) * (1.0 - 0.45 * saturate(_F2RoadMotion));
     o.color = v.color.rgb * 2.0;               // stored light 0.5 = full brightness (LightBake)
     half3 nw = UnityObjectToWorldNormal(v.normal);
     o.sunc = _F2SunLin.rgb * saturate(dot(nw, _SunDir.xyz));
