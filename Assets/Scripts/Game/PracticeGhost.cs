@@ -8,13 +8,17 @@ using UnityEngine.Rendering;
 public sealed class PracticeGhost
 {
     static readonly int AlphaId = Shader.PropertyToID("_Alpha");
+    static readonly int ColorId = Shader.PropertyToID("_Color");
     static int on = -1;
-    // the Practice setup's "Ghost" option (saved as "ghost"): show the best lap's ghost
-    public static bool On
+    // the Practice setup's "Ghost car" option (saved as "ghost"): 0 off, 1 your best lap, 2 the gold-medal ghost
+    public static int Mode
     {
-        get { if (on < 0) on = PlayerPrefs.GetInt("ghost", 1); return on == 1; }
-        set { on = value ? 1 : 0; PlayerPrefs.SetInt("ghost", on); }
+        get { if (on < 0) on = Mathf.Clamp(PlayerPrefs.GetInt("ghost", 1), 0, 2); return on; }
+        set { on = Mathf.Clamp(value, 0, 2); PlayerPrefs.SetInt("ghost", on); }
     }
+    public static bool On => Mode > 0;
+    public static bool Gold => Mode == 2;
+    public void SetGold(bool gold) { if (mat != null) mat.SetColor(ColorId, gold ? new Color(1f, 0.78f, 0.2f, 1f) : new Color(0.62f, 0.86f, 1f, 1f)); }
 
     GameObject go; Transform tr; Material mat; float alpha = -1f; bool shown;
 

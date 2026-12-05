@@ -50,7 +50,7 @@ public static class PerfLab
         {
             case 0: TreesOff = !TreesOff; ModelInstancing.Off = TreesOff; Collect(); break;
             case 1: FencesOff = !FencesOff; Collect(); break;
-            case 2: GradeLow = !GradeLow; if (GradeLow) Shader.EnableKeyword("F2_GRADE_LOW"); else Shader.DisableKeyword("F2_GRADE_LOW"); break;
+            case 2: GradeLow = !GradeLow; if (GradeLow) Shader.EnableKeyword("F2_GRADE_LOW"); else Shader.DisableKeyword("F2_GRADE_LOW"); Grade.Push(Grade.Last); break;
             case 3: HudOff = !HudOff; break;
             case 4: ParticlesOff = !ParticlesOff; Collect(); break;
             case 5: RivalsOff = !RivalsOff; CarModel.SetRivalsHidden(RivalsOff); break;

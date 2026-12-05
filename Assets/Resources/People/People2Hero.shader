@@ -9,12 +9,16 @@
 // on the printed logos), and the lacquered helmet / visor mirror a studio's soft boxes (an overhead strip and a side
 // panel in the reflection) instead of only the soft SH. The atlas is read with a small negative mip bias (sharper logo
 // and name prints on the suit). The matte team cloth is a little greyer than the palette, and the result goes through a
-// soft camera shoulder (in the grade's exposure) before the grade (lit white keeps its folds, bright red does not clip flat); the folds' shadows
-// are baked into the atlas (Tools/People2/anny/ao_bake.py). Precision: no comparisons, no step() (GLES3 / Vulkan rule);
-// float maths.
+// soft camera shoulder (in the grade's exposure) before the grade (lit white keeps its folds, bright red does not clip flat). The
+// pack's occlusion per vertex (v3, vertex colour b: Tools/People2/driver_new.py hero_ao, baked in the bind pose against the
+// whole figure) darkens the sky light under the helmet, the arms and in the folds, and the key light a little (soft shadow
+// below Ultra); 0 in older packs. The logos and words printed on the suit (the atlas' decal page) come from their own
+// texture when the pack has one (F2_DECTEX, People.cs: <pack>_dec.png, the page drawn 2x finer and filtered down, ASTC
+// 4x4 and sharp mips where the atlas is ASTC 6x6): read only for that page's pixels (a branch on a float test), so it costs the rest
+// nothing. Precision: no comparisons on half, no step() (GLES3 / Vulkan rule); float maths.
 Shader "F2/People2Hero"
 {
-    Properties { _MainTex ("Atlas", 2D) = "white" {} _NrmTex ("Detail normals", 2D) = "bump" {} }
+    Properties { _MainTex ("Atlas", 2D) = "white" {} _NrmTex ("Detail normals", 2D) = "bump" {} _DecTex ("Decal page", 2D) = "white" {} _DecRect ("Decal page rect (x, y, 1/w, 1/h)", Vector) = (-10, -10, 1, 1) }
     SubShader
     {
         Tags { "RenderType"="Opaque" }
@@ -28,13 +32,40 @@ Shader "F2/People2Hero"
             #pragma multi_compile_fog
             #pragma multi_compile __ F2_GRADE_LOW
             #pragma multi_compile __ F2_ULTRA_SHADOWS // Ultra level only: real key-light / sun shadows on the suit (UltraShadow.cs)
+            #pragma multi_compile_local __ F2_DECTEX // the pack's logos from their own finer texture (People.cs)
             #include "UnityCG.cginc"
             #include "../Grade.cginc"
             #include "Lighting.cginc"
             #include "../UltraShadow.cginc"
 
-            sampler2D _MainTex, _NrmTex;
+            sampler2D _MainTex, _NrmTex, _DecTex;
+            float4 _DecRect;
             float4 _Pal[24];
+            float4 _F2Caps[36]; float _F2CapN;   // (PeopleCapsules.cs: the hero drivers' helmet / torso / arm capsules; 0 in a race)
+
+            // the key light past the capsules: per capsule the closest approach of the ray from p towards the light to its
+            // axis, lit when it passes outside the radius, a penumbra widening with the distance to the caster (a soft
+            // box), only casters on the light's side (a lit surface is never shadowed by its own convex capsule)
+            float F2Capsules(float3 p, float3 L)
+            {
+                float vis = 1.0;
+                int n = (int)(_F2CapN + 0.5);
+                for (int k = 0; k < 18; k++)
+                {
+                    if (k >= n) break;
+                    float4 ca = _F2Caps[k * 2], cb = _F2Caps[k * 2 + 1];
+                    float3 ba = cb.xyz - ca.xyz, pa = p - ca.xyz;
+                    float bL = dot(ba, L), bb = dot(ba, ba);
+                    float s = saturate((dot(pa, ba) - dot(pa, L) * bL) / max(bb - bL * bL, 1e-6));
+                    float3 q = ca.xyz + ba * s;
+                    float t = dot(q - p, L);
+                    float d = length(q - (p + L * max(t, 0.0)));
+                    float w = 0.02 + 0.22 * max(t, 0.0);
+                    float o = 1.0 - smoothstep(ca.w - w, ca.w + w, d);
+                    vis *= 1.0 - o * saturate(t * 12.0) * cb.w;   // (cb.w: the caster's strength)
+                }
+                return vis;
+            }
 
             struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; float4 tangent : TANGENT; float4 color : COLOR; float2 uv : TEXCOORD0; };
             struct v2f
@@ -43,6 +74,7 @@ Shader "F2/People2Hero"
                 float4 pal : TEXCOORD1; float3 acc : TEXCOORD2;
                 float3 wn : TEXCOORD3; float4 wt : TEXCOORD4; float3 wp : TEXCOORD5;
                 UNITY_FOG_COORDS(6)
+                float occ : TEXCOORD7;
             };
 
             v2f vert (appdata v)
@@ -55,6 +87,7 @@ Shader "F2/People2Hero"
                 o.wn = UnityObjectToWorldNormal(v.normal);
                 o.wt = float4(UnityObjectToWorldDir(v.tangent.xyz), v.tangent.w * unity_WorldTransformParams.w);
                 o.wp = mul(unity_ObjectToWorld, v.vertex).xyz;
+                o.occ = v.color.b;   // (pack v3: the hero's occlusion baked in its bind pose; 0 = open)
                 UNITY_TRANSFER_FOG(o, o.pos);
                 return o;
             }
@@ -62,6 +95,13 @@ Shader "F2/People2Hero"
             fixed4 frag (v2f i) : SV_Target
             {
                 float4 t = tex2Dbias(_MainTex, float4(i.uv, 0.0, -0.6));
+                #ifdef F2_DECTEX
+                // the decal page from its own texture (same -0.6 mip bias: the gradients x 2^-0.6)
+                float2 du = (i.uv - _DecRect.xy) * _DecRect.zw;
+                float2 dgx = ddx(du) * 0.66, dgy = ddy(du) * 0.66;
+                float2 dq = abs(du - 0.5);
+                UNITY_BRANCH if (max(dq.x, dq.y) < 0.5) t = tex2Dgrad(_DecTex, du, dgx, dgy);
+                #endif
                 float3 d = tex2D(_NrmTex, i.uv).rgb;
                 float amt = saturate(t.a * 2.0), share = saturate(t.a * 2.0 - 1.0);
                 float3 alb = lerp(t.rgb, lerp(i.pal.rgb, i.acc, share) * t.rgb * 2.0, amt);
@@ -69,7 +109,7 @@ Shader "F2/People2Hero"
                 float matte = 1.0 - saturate(gloss * 3.0);
                 // dyed cloth is never as pure as paint: the matte team colour a little greyer (not the lacquered helmet)
                 float la = dot(alb, float3(0.299, 0.587, 0.114));
-                alb = lerp(alb, float3(la, la, la), 0.2 * matte * amt);
+                alb = lerp(alb, float3(la, la, la), 0.28 * matte * amt) * (1.0 - 0.06 * matte * amt);   // (and a little deeper, as dyed cloth in the previews)
 
                 // the knit: a diamond weave every ~4 atlas texels (~3 mm on the suit), on tinted matte cloth only
                 float2 q = i.uv * float2(4096.0, 2048.0) * 1.5708;          // (2 pi / 4 texels)
@@ -93,22 +133,36 @@ Shader "F2/People2Hero"
                 float nl = dot(n, L);
                 float ush = F2UltraShadow(i.wp, N0, dot(N0, L)); // Ultra: arms, helmet, collar shadows (geometric normal; 1 below Ultra)
                 float diff = saturate((nl + 0.25) / 1.25) * ush;
-                float3 amb = ShadeSH9(float4(n, 1.0));
+                // occlusion (Adi: the game should look like the path-traced preview): the sky light cannot reach under the
+                // helmet, the arms, into the folds; the key light only partly (no shadow maps below Ultra), reflections as the sky
+                float occ = saturate(i.occ), ao = 1.0 - occ;
+                float3 amb = ShadeSH9(float4(n, 1.0)) * ao;
                 float3 H = normalize(L + V);
                 float spec = pow(saturate(dot(n, H)), 8.0 + 56.0 * gloss) * gloss * saturate(nl * 4.0) * (0.25 + 1.25 * gloss) * ush;
                 float nv = saturate(dot(n, V));
                 float fr = 1.0 - nv; fr *= fr;
                 float3 R = reflect(-V, n);
-                float3 refl = ShadeSH9(float4(R, 1.0)) * (gloss * gloss) * (0.15 + 0.6 * fr);
+                float3 refl = ShadeSH9(float4(R, 1.0)) * (gloss * gloss) * (0.15 + 0.6 * fr) * ao;
                 // lacquer (helmet shell, visor): two studio soft boxes in the reflection, an overhead strip and a side panel
                 float lac = saturate((gloss - 0.55) * 3.0);
                 float box = smoothstep(0.78, 0.92, R.y) * (1.0 - smoothstep(0.22, 0.40, abs(R.x)))
                           + 0.5 * smoothstep(0.80, 0.93, R.x) * (1.0 - smoothstep(0.15, 0.35, abs(R.y)));
                 refl += box * lac * (0.30 + 0.30 * fr) * (0.5 * _LightColor0.rgb + 0.3);
                 // fabric sheen: soft light skimming the cloth at grazing angles, tinted by the cloth (matte parts only)
-                float3 sheen = alb * (fr * fr * 0.9 + fr * 0.15) * (diff * _LightColor0.rgb * 0.6 + amb * 0.5) * matte;
-                float3 lit = (diff * _LightColor0.rgb + amb * 0.9) * (0.35 + 0.65 * cav);   // (ambient 1.1 -> 0.9: more shape from the key light, less flat fill)
-                float3 col = alb * lit + sheen * cav + (spec * _LightColor0.rgb + refl) * cav + fr * 0.04 * amb;
+            #if defined(F2_ULTRA_SHADOWS)
+                float kocc = 1.0 - 0.2 * occ;    // (Ultra: real shadows on the key light, only the folds' share)
+            #else
+                // the folds' share of the occlusion, and the helmet's / arms' soft capsule shadows (PeopleCapsules.cs; the
+                // point moved 2.5 cm out along its normal so a capsule a little bigger than the cloth does not shade it)
+                float kocc = (1.0 - 0.3 * occ) * F2Capsules(i.wp + N0 * 0.025, L);
+            #endif
+                float3 sheen = alb * (fr * fr * 0.5 + fr * 0.12) * (diff * kocc * _LightColor0.rgb * 0.6 + amb * 0.5) * matte;   // (softer: the previews' cloth has no velvet rim)
+                float3 lit = (diff * kocc * _LightColor0.rgb + amb * 0.9) * (0.35 + 0.65 * cav);   // (ambient 1.1 -> 0.9: more shape from the key light, less flat fill)
+                // (Adi: "the chest sides look off": the white side panels, side-on to the camera and lit as brightly as
+                // the front by the studio's rims, read as holes cut through to the page) matte cloth turning away from
+                // the camera falls off a little, as round a form under a soft box
+                float form = lerp(1.0, 0.80 + 0.20 * sqrt(nv), matte);
+                float3 col = alb * lit * form + sheen * cav + (spec * kocc * _LightColor0.rgb + refl) * cav + fr * 0.04 * amb;
                 // a camera's shoulder (Adi: under the bright menu light the suit looked flat and fake, the red at full
                 // strength and the white blown out): the brightest channel rolls off above 0.5 towards 0.88 with the hue
                 // kept, so lit white still shows its folds, and strong highlights lose a little colour as on film
@@ -117,9 +171,12 @@ Shader "F2/People2Hero"
                 float3 cg = col * ex;
                 float m = max(cg.r, max(cg.g, cg.b)) + 1e-4;
                 float e = max(m - 0.5, 0.0);
-                float m2 = m - e + 0.38 * (1.0 - exp(-e * 2.6));    // (knee 0.5, towards 0.88)
+                // (matte cloth rolls off sooner, as the film-like previews: knee 0.45 towards 0.78; lacquer keeps 0.5 -> 0.88)
+                float kn = lerp(0.5, 0.45, matte), cl = lerp(0.38, 0.33, matte);
+                e = max(m - kn, 0.0);
+                float m2 = m - e + cl * (1.0 - exp(-e / cl));
                 cg *= m2 / m;
-                cg = lerp(cg, float3(m2, m2, m2), 0.25 * saturate(e));
+                cg = lerp(cg, float3(m2, m2, m2), lerp(0.25, 0.4, matte) * saturate(e * 1.5));
                 col = cg / ex;
                 fixed4 c = fixed4(col, 1);
                 UNITY_APPLY_FOG(i.fogCoord, c);
