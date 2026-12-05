@@ -582,6 +582,7 @@ public partial class CarModel : MonoBehaviour
         sh.transform.localScale = new Vector3(2.4f, 5.6f, 1);
         // soft blob + a tighter, darker occlusion core under the floor + the four tyre contact patches, in one texture
         var sr = sh.GetComponent<MeshRenderer>(); sr.sharedMaterial = ContactShadowMat(); sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        if (HideBlob) sr.enabled = false;
         AddSunShadow(root, res);
         foreach (var tr in root.GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = LightBake.CarLayer; // cars have their own sun (LightBake)
         if (!rival) root.AddComponent<CarEnvTarget>(); // the player's car picks the trackside reflection cube (CarEnv.cs)
@@ -775,6 +776,7 @@ public partial class CarModel : MonoBehaviour
         sh.transform.localPosition = new Vector3(0, 0.035f, 0.3f); sh.transform.localRotation = Quaternion.Euler(90, 0, 0);
         sh.transform.localScale = new Vector3(2.4f, 5.6f, 1);
         var sr = sh.GetComponent<MeshRenderer>(); sr.sharedMaterial = ContactShadowMat(); sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        if (HideBlob) sr.enabled = false;
         AddSunShadow(root, res);
         foreach (var tr in root.GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = LightBake.CarLayer;
         cm.blockBase = cm.blockR.Count;
@@ -1397,6 +1399,7 @@ public partial class CarModel : MonoBehaviour
     //  * per tyre a black contact patch plus an occlusion halo in front of and behind it (the tyre's bulge
     //    shades the road where it meets it).
     static Material contactMat;
+    public static bool HideBlob; // shot mode only (DebugShots blob=0): no contact blob under any car, for A/B checks of the Ultra shadow
     static Material ContactShadowMat()
     {
         if (contactMat != null) return contactMat;
@@ -1429,8 +1432,8 @@ public partial class CarModel : MonoBehaviour
             float hw = z > 1.1f ? Mathf.Lerp(0.55f, 0.12f, Mathf.Clamp01((z - 1.1f) / 1.5f)) : z < -1.5f ? Mathf.Lerp(0.55f, 0.3f, Mathf.Clamp01((-1.5f - z) / 0.6f)) : 0.62f;
             float ex = Mathf.Abs(x) - hw, ez = Mathf.Max(z - 2.7f, -2.15f - z);
             float out1 = Mathf.Sqrt(Mathf.Max(ex, 0) * Mathf.Max(ex, 0) + Mathf.Max(ez, 0) * Mathf.Max(ez, 0)) + Mathf.Min(Mathf.Max(ex, ez), 0);
-            // tight (Ultra): the core ends inside the floor's outline (hidden by the floor, no dark rim round it), no skirt
-            float core = Mathf.Clamp01(1 - (out1 + (tight ? 0.2f : 0.08f)) / 0.2f); core = core * (2 - core) * 0.88f;
+            // tight (Ultra): the core ends well inside the floor's outline (0.2 m in: hidden by the floor, no dark rim or glow round it), no skirt
+            float core = Mathf.Clamp01(1 - (out1 + (tight ? 0.5f : 0.08f)) / (tight ? 0.3f : 0.2f)); core = core * (2 - core) * (tight ? 0.8f : 0.88f);
             float skirt = tight ? 0f : Mathf.Clamp01(1 - out1 / 0.35f); skirt = skirt * skirt * 0.4f;
             float noseK = Mathf.Lerp(1f, 0.35f, Mathf.Clamp01((z - 1.2f) / 0.8f)); core *= noseK; skirt *= noseK; // the nose is high: softer
             float patch = 0;
