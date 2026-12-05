@@ -15,6 +15,10 @@ from scipy.spatial import cKDTree
 
 def fix(A, gp, verbose=True):
     import driver_new as dn
+    # (Adi: "i can see finger nail detail in the fingers in that red part": the glove's mesh keeps the hand's nail plates,
+    #  a flat facet with sharp edges on top of each fingertip; the tips' shape smoothed first, everything below on it)
+    tz = tip_zone(gp, verbose)
+    smooth_tips(gp, tz, verbose)
     tx, ty, tw, th, *_ = A.tiles['gloves']
     uvt = A.map('gloves', gp.uv)[gp.I]
     v, cov = dn.raster_attr(A, uvt, np.concatenate([gp.P[gp.I], gp.N[gp.I]], axis=2).astype(np.float32))
@@ -44,7 +48,6 @@ def fix(A, gp, verbose=True):
     # (Adi: "I don't want finger nails to be visible there": the fingertips' last ~14 mm red all round, the grip on a
     #  finger pad stops short of its tip, so no black shows round a tip's end from any side, even under the curled
     #  fingers)
-    tz = tip_zone(gp, verbose)
     pal *= tz
     use = vred | vdark; tu = cKDTree(PV[use]); iu = np.nonzero(use)[0]; ps = pal.copy()
     for k in iu:
@@ -169,6 +172,38 @@ def tip_zone(gp, verbose=True, R=0.015, RT=0.040, soft=0.004):
         dt = dijkstra(G, indices=ix, min_only=True, limit=r + soft + 0.002)
         zr = np.clip((dt - r) / soft, 0, 1); zr[~np.isfinite(dt)] = 1.0; z = np.minimum(z, zr)
     return z[inv]
+
+
+def smooth_tips(gp, tz, verbose=True, it=24):
+    """the fingertips' shape (gp.P, gp.N in place) smoothed where tz < 1 (fully at 0): Taubin smoothing over the welded
+    mesh (no shrinking), the normals there from the smoothed faces; the vertices split along the uv seams move as one"""
+    P = gp.P.astype(np.float64)
+    key = np.round(P / 1e-5).astype(np.int64)
+    _, wid, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    inv = inv.reshape(-1); PW = P[wid].copy(); nW = len(PW)
+    w = np.ones(nW); np.minimum.at(w, inv, tz); w = 1.0 - w   # (1 on a tip)
+    if not (w > 0).any(): return
+    t = inv[np.asarray(gp.I).reshape(-1, 3)]
+    e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); e = e[e[:, 0] != e[:, 1]]
+    e = np.unique(np.sort(e, axis=1), axis=0); e = np.concatenate([e, e[:, ::-1]])
+    deg = np.bincount(e[:, 0], minlength=nW).astype(np.float64)
+    P0 = PW.copy()
+    for _ in range(it):
+        for lam in (0.5, -0.53):
+            avg = np.zeros_like(PW); np.add.at(avg, e[:, 0], PW[e[:, 1]])
+            L = avg / np.maximum(deg, 1)[:, None] - PW
+            PW += lam * w[:, None] * L
+    fn = np.cross(PW[t[:, 1]] - PW[t[:, 0]], PW[t[:, 2]] - PW[t[:, 0]])
+    vn = np.zeros_like(PW)
+    for k in range(3): np.add.at(vn, t[:, k], fn)
+    vn /= np.linalg.norm(vn, axis=1, keepdims=True) + 1e-12
+    N = gp.N.astype(np.float64); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
+    wv = w[inv][:, None]
+    N = N * (1 - wv) + vn[inv] * wv; N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
+    gp.P = PW[inv].astype(gp.P.dtype); gp.N = N.astype(gp.N.dtype)
+    if verbose:
+        mv = np.linalg.norm(PW - P0, axis=1)[w > 0]
+        print('  gloves: fingertips smoothed (no nail plates): %d points, moved %.1f mm on average, %.1f at most' % (int((w > 0).sum()), mv.mean() * 1000, mv.max() * 1000))
 
 
 def bleed(img, C, dist=False):

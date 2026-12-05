@@ -85,8 +85,15 @@ public static class People
     static readonly string[] MNames = { "MIdle", "MWalk", "MTalk", "MTalk2", "MClap", "MSitClap", "MWave", "MBriefcase" };
     static readonly int[] MFallback = { Idle, Walk, Talk, Headset, Celebrate, SitTalk, Celebrate, Idle };
     public static bool Mocap { get; private set; }            // the Mixamo clips are there (not their fallbacks)
-    public static int WalkClip => Mocap ? MWalk : Walk;
+    // the game's own clips (Resources/People2/anim.bytes, Tools/Anim: designed on this skeleton, looped, feet planted;
+    // Adi: "all the existing animations are trash"), appended after the ids above, found by name (-1: no pack).
+    // "DWalk" replaces every WalkClip user's walk.
+    static readonly Dictionary<string, int> own = new Dictionary<string, int>();
+    static int ownWalk = -1;
+    public static int Clip(string name) => own.TryGetValue(name, out int c) ? c : -1;
+    public static int WalkClip => ownWalk >= 0 ? ownWalk : Mocap ? MWalk : Walk;
     public static float WalkStride { get; private set; } = 1.66f; // m per cycle of WalkClip (feet planted)
+    public static bool WalkPlanted => ownWalk >= 0 || Mocap;      // WalkClip keeps its feet planted at WalkStride (else scale it with speed)
     public static int DriverBody { get; private set; } = -1;   // the race-suited driver (People2), -1 = none
     // licence credit for the People2 public pack (CC BY 4.0; Resources/People2/CREDITS.txt), for the in-game credits
     public const string Credit = "People: Microsoft Rocketbox avatars, (c) 2020 Microsoft, MIT licence. Crew helmet / cap from \"Race Car Driver - Low Poly\" by tomkart and \"Free Avatar for iClone\" by Asfandyar Hesami (Sketchfab), CC BY 4.0. Modified.";
@@ -171,6 +178,15 @@ public static class People
             all[NClips + m] = f;
         }
         Mocap = mocap; WalkStride = mocap && all[MWalk].stride > 0.3f ? all[MWalk].stride : 1.66f;
+        own.Clear(); ownWalk = -1;
+        var oc = new List<ClipData>(); LoadPack("People2/anim", new List<Body>(), oc);
+        if (oc.Count > 0)
+        {
+            int n0 = all.Length; System.Array.Resize(ref all, n0 + oc.Count);
+            for (int i = 0; i < oc.Count; i++) { all[n0 + i] = oc[i]; own[oc[i].name] = n0 + i; }
+            int w = Clip("DWalk");
+            if (w >= 0 && all[w].stride > 0.3f) { ownWalk = w; WalkStride = all[w].stride; }
+        }
         crewM.Clear(); crewF.Clear(); engM.Clear(); engF.Clear(); fanL.Clear(); marshalL.Clear(); officialL.Clear(); pitL.Clear();
         DriverBody = -1; Driver2Body = -1; helmetMesh = null; photoBody = -1; presenterBody = -1; podiumLoaded = false; crewLoaded = false;
         int avatar = Classify(bl, bs.Length);

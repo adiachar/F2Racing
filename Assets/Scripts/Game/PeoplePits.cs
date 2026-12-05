@@ -121,7 +121,7 @@ public sealed class PeoplePits : MonoBehaviour
             Vector3 p = Vector3.Lerp(ag.a, ag.b, ag.x / Mathf.Max(ag.len, 0.01f)); p.y = WorldBuilder.H(p.x, p.z);
             Vector3 f = (ag.b - ag.a) * ag.dir; float yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
             r.Place(p, yaw);
-            int wc = People.WalkClip; float stride = People.Mocap ? People.WalkStride : 1.66f * ag.sp / 1.25f; // (mocap: m per cycle, feet planted)
+            int wc = People.WalkClip; float stride = People.WalkPlanted ? People.WalkStride : 1.66f * ag.sp / 1.25f; // (mocap: m per cycle, feet planted)
             if (ag.pause > 0f) People.Sample(People.MIdle, t, buf);
             else People.Sample(wc, ag.dist / stride * People.Length(wc), buf);
             r.Apply(buf);

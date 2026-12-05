@@ -8,45 +8,49 @@
 //    cards stay cards. A tap = the next beat; SKIP (top right) or back = the end of the film.
 //    Setting: Settings > GAME "Story" (pref "storyMode"): Film (default) / Cards (the old cards) / Off (goals only).
 //  * The scenes (every car and person is posed by script as a function of the beat's time: nothing is simulated,
-//    the physics is not touched):
+//    the physics is not touched). Round 3 (Adi: realistic people and camera work, no "weird dancing", nobody passing
+//    through anybody): each beat cuts between 2-3 shots (a wide, then over-the-shoulder / close coverage), the people are
+//    acted by FilmActor.cs (a natural stand, calm IK gestures; never the Celebrate clip, which danced), the game's own
+//    pit people are switched off for the film (only the cast stands in the garage), everyone is kept a body apart and
+//    out of the cars, and the camera is kept out of people.
 //      SCrash       PROLOGUE, twenty years ago: rain and a cold dusk grade. Teo Varga's navy car (white centre stripe) and
 //                   the silver-black Argent car side by side into the circuit's showcase corner (the longest bend in the
-//                   second half of the lap, as PreRace). Long lens from the outside of the entry as they come; then low
-//                   on the inside in slow motion (0.3x): the Argent car dives up the inside, contact (a flash, a jolt);
-//                   then high and wide over the outside wall: Teo's car spins off into the barrier, two marshals behind
-//                   it wave yellow flags, the Argent car drives away.
-//      SAftermath   Teo's car stopped at the wall in the rain, Teo (the race-suited driver, navy suit, white helmet)
-//                   beside it looking at it, the marshals waving; the camera cranes up and away.
-//      SHelmet      "Last winter": today, dry. The player's car in the team's pit box, the player (cap, team suit)
-//                   standing beside the cockpit looking into it; wide from the lane, then a slow push-in on him.
-//      SRival       the Argent garage: their car in the box, Viktor (driver_02; Nico = driver_01 in the junior tiers) in
-//                   Argent black and silver, arms folded, looking into the lens; mechanics at the car; a slow push-in.
-//      SPitLane     the player's car rolls down the pit lane; Mia (10: a fan body scaled to 0.78, red and yellow) waves
-//                   at it from the team's garage front with an adult clapping; from behind her, then from the pit wall
-//                   with the car crossing the frame.
-//      SBriefing    Lena (team principal: a Rocketbox engineer, headset, team shirt) talks to the player at the garage
-//                   front, mechanics kneel at the wheels of the car in the box; a two-shot, then over his shoulder.
-//      SMia         Mia at the garage front waving a small flag in the team's colours into the lens.
-//      SMiaCheer    Mia jumping, the crew cheering and clapping round the car; wide, then close on Mia.
-//      SEstablish   a chapter: the team's box from a descending crane, mechanics at the car, an engineer behind it.
-//      SRivalLeaves the Argent car pulls out of its box and drives off down the pit lane past a low camera.
-//      SMemory      a memory of Teo: his navy car alone through the showcase corner (cold grade, slow).
-//      SDebrief     Lena, arms folded, and the player, head down, at the garage front; a slow push-in.
-//      SCelebrate   the season's end: the player, Lena, Mia and the crew celebrating at the box, a low orbit.
+//                   second half of the lap, as PreRace). Long lens from the outside of the entry; then slow motion (0.3x)
+//                   from a low camera tracking alongside on the inside, wheel to wheel: the Argent car dives up the
+//                   inside, contact (a flash, a jolt, carbon chips thrown off); then over the outside wall: Teo's car spins
+//                   into the barrier, two marshals wave yellow flags, the Argent car drives away.
+//      SAftermath   Teo's car stopped at the wall in the rain, Teo (navy overalls, an old driver's helmet) beside it,
+//                   looking at it, then up the road after Raske; low and long from the road, then a crane up and away.
+//      SHelmet      "Last winter": today, dry. The player alone at his car in the box, Teo's old helmet (white, navy crown)
+//                   in both hands: wide from the lane, over his shoulder onto the helmet, his face as he looks up.
+//      SRival       the Argent box: their car, two mechanics at the wheels, Viktor (Nico in the junior tiers) in Argent
+//                   black, arms folded: wide over the car, then low on him; he turns from his car to the lens.
+//      SPitLane     the player's car leaves its box for the first time: the crew's backs from the garage mouth, a low
+//                   tracking shot beside it, then from behind as it drives off down the lane.
+//      SBriefing    Lena (team principal: a woman engineer, headset, team shirt) talks to the player past the car's nose,
+//                   mechanics at the wheels: a two-shot, over his shoulder on her, over hers on him (he nods).
+//      SMia         a message from Mia (10, at home: she is never on screen): he reads it on his phone by the car; over
+//                   his shoulder on the lit screen; he looks up.
+//      SMiaCheer    a podium / a win: the crew and Lena cheer and clap round him; then Mia's message on his phone.
+//      SEstablish   a chapter: the team's box from a descending crane, then low on the car's nose.
+//      SRivalLeaves the Argent car pulls out of its box and drives off down the lane past a low camera.
+//      SMemory      a memory of Teo: his navy car alone through the showcase corner (cold grade): outside, onboard from
+//                   the roll hoop, low on the inside.
+//      SDebrief     Lena, arms folded, and the player, head down: wide from the lane, then close on him.
+//      SCelebrate   the season's end: the team cheers round him; then low on him as he looks up at the sky.
 //    The garage scenes use the player's box (PitGarage.BayOrder: the box nearest the start line, as PitCrew) and the
 //    Argent box (PitGarage.TeamBay team 0) of the loaded circuit; without a pit building the same layouts stand on the
 //    main straight. The player's own car model is used (posed, its driver hidden while he is on foot); the other cars
-//    are the rivals' merged LOD cars (CarModel.CreateFromAsset("Car/car_lod")) in the Teo / Argent liveries. People
-//    are People.Rig (People2 / People3 / Mixamo clips: idle, wave, clap, talk, celebrate, arms folded, kneel).
+//    are the rivals' merged LOD cars (CarModel.CreateFromAsset("Car/car_lod")) in the Teo / Argent liveries.
 //  * Cost: runs only in the menu (the career page) or in shot mode; while it runs the game is paused as on any menu
-//    page, the studio is released and the main camera draws the circuit (race frame rate), the rivals left from the
-//    last race are hidden. Each beat builds only what it shows (<= 7 rigs, <= 2 extra cars, a shadow mesh, flags) under
-//    the dip to black and destroys it at the next; the rain weather of the flashback is set and given back. Finish
-//    gives everything back (rivals, the car's look, weather, camera). No per-frame allocation (captions built once,
-//    measured once per beat and screen size). The fans' pack (people3p, as the podium) is loaded once if Mia appears.
+//    page, the studio is released and the main camera draws the circuit, the rivals left from the last race are hidden.
+//    Each beat builds only what it shows (<= 6 rigs, <= 2 extra cars, a shadow mesh, props, 16 debris chips in one mesh)
+//    under the dip to black and destroys it at the next; the rain weather of the flashback is set and given back. Finish
+//    gives everything back (rivals, the pit people, the car's look, weather, camera). No per-frame allocation (captions
+//    built once, measured once per beat and screen size).
 // Shot mode (DebugShots.cs): story=prologue|welcome|pre|end|<scene name> [round=N] t=t1,t2,... freezes the film at each
 // time (s from its start). Prologue (5 beats, rookie): crash 0-12.5 (slow motion 2.4-6.4, contact 3.7, wall 6.4-),
-// aftermath 12.5-19, helmet 19-26, rival 26-33, pit lane 33-41.
+// aftermath 12.5-20, helmet 20-29.5, rival 29.5-38, pit lane 38-47.5 (a longer caption makes a beat longer).
 using System.Collections.Generic;
 using FormulaSim;
 using UnityEngine;
@@ -187,8 +191,8 @@ public partial class GameManager
     sealed class StoryFilm
     {
         public static readonly string[] SceneNames = { "", "crash", "aftermath", "helmet", "rival", "pitlane", "briefing", "mia", "miacheer", "establish", "rivalleaves", "memory", "debrief", "celebrate" };
-        // the shortest beat per scene (s); a long caption makes it longer
-        static readonly float[] MinDur = { 6f, 12.5f, 6.5f, 7f, 7f, 8f, 7f, 6.5f, 6.5f, 6.5f, 6.5f, 6.5f, 6.5f, 7f };
+        // the shortest beat per scene (s); a long caption makes it longer (each scene cuts between 2-3 shots)
+        static readonly float[] MinDur = { 6f, 12.5f, 7.5f, 9.5f, 8.5f, 9.5f, 9f, 8.5f, 8.5f, 7.5f, 7.5f, 8f, 8f, 8.5f };
         const float DipIn = 0.45f, DipOut = 0.35f, SkipFade = 0.3f, FigSz = 64f, BodySz = 11.5f;
         static bool Flashback(int sc) => sc == StoryCard.SCrash || sc == StoryCard.SAftermath || sc == StoryCard.SMemory;
         static bool Rain(int sc) => sc == StoryCard.SCrash || sc == StoryCard.SAftermath;
@@ -208,33 +212,29 @@ public partial class GameManager
         readonly string skipTxt = UiKit.Caps("Skip");
 
         // the stages: the player's box and the Argent box (x along the lane, z towards the garage), or the main straight
-        Vector3 pC, pA, pG, rC, rA, rG; float pGd, rGd;
+        Vector3 pC, pA, pG, rC, rA, rG; float pGd, rGd, pHW = 6f; int pBay = -1, rBay = -1;
         // the flashback corner and the two cars' lines through it (L: m from the centre line, + = the outside)
         double cS, sStart; float cSign, cHw, wallL, lOut, lApex, lTc, lA;
         const float V0 = 58f, Dec = 10f, VMin = 30f, TBr = 2.8f, TC = 4.0f, KSlide = 1.2f;
-        readonly Livery team, argent, teo, mia, marshal;
+        readonly Livery team, argent, teo, marshal;
         // given back at the end
         readonly int savedWeather;
         CarModel modelFor; SkinnedMeshRenderer dmR; bool liveryChanged;
+        readonly List<GameObject> quieted = new List<GameObject>(); // the game's own pit people, off for the film
 
         // the beat's things
         GameObject root; People.Blobs blobs;
-        readonly List<Actor> actors = new List<Actor>(8);
+        readonly List<FilmActor> actors = new List<FilmActor>(8);
         readonly List<CarModel> cars = new List<CarModel>(3);
-        Actor drv, lena, kid, adult, riv, teoA, m1, m2, m3, mar1, mar2;
+        FilmActor drv, lena, riv, teoA, m1, m2, m3, mar1, mar2;
         CarModel carT, carA;
         bool useModel, driverIn;
         Vector3 camPos;
-        readonly People.PoseBuf pa = new People.PoseBuf(), pb = new People.PoseBuf();
-        // shared by the film: the flag mesh and its materials
-        Mesh flagMesh; Material poleMat, yellowMat, teamFlagMat;
+        // shared by the film: the flag, phone and helmet props and their materials, the crash's debris
+        Mesh flagMesh, phoneMesh; Material poleMat, yellowMat, phoneMat, debrisMat; MaterialPropertyBlock helmetMpb;
+        readonly Vector4[] helmetPal = new Vector4[People.NReg];
         Texture2D scrim; // the soft dark ground behind the captions (made once per film)
-
-        sealed class Actor
-        {
-            public People.Rig rig; public int clip = People.MIdle, clip2 = -1; public float mix, speed = 1f, phase, shadow = 0.65f, lodK = 0.75f;
-            public Vector3 pos, look; public float yaw, lookW; public Transform flag;
-        }
+        Debris debris;
 
         public StoryFilm(GameManager owner, List<StoryCard> list, bool shot)
         {
@@ -259,10 +259,13 @@ public partial class GameManager
             teo = new Livery("Varga", new Color(0.05f, 0.13f, 0.46f), new Color(0.93f, 0.93f, 0.95f), new Color(0.03f, 0.07f, 0.26f), 3);
             // Argent (the team Mercator, Livery.Teams[0]): carbon black, the silver only on the engine cover and nose (as the team's livery), a darker line
             argent = new Livery(Livery.Teams[0].name, new Color(0.03f, 0.035f, 0.04f), new Color(0.66f, 0.69f, 0.72f), new Color(0.02f, 0.02f, 0.025f), 1);
-            mia = new Livery("Mia", new Color(0.86f, 0.08f, 0.06f), new Color(1f, 0.80f, 0.10f), new Color(0.05f, 0.05f, 0.06f));
             marshal = new Livery("Marshal", new Color(1f, 0.42f, 0.05f), new Color(0.95f, 0.95f, 0.95f), new Color(0.1f, 0.1f, 0.1f));
+            // the pit crew pack (People2/people4: the mechanics in team overalls and crew helmets) loads on first use: here,
+            // before the first frame, so no beat hitches on it
+            People.PrepareCrew();
             Stages();
             Corner();
+            QuietPits(true);
         }
 
         static int Words(string s)
@@ -280,9 +283,12 @@ public partial class GameManager
             if (bays.Count > 0)
             {
                 var order = PitGarage.BayOrder(tk.N);
-                int pbI = order[0], rbI = PitGarage.TeamBay(order, 0); // the player's box, Argent's (team 0)
-                Bay(bays[pbI], out pC, out pA, out pG, out pGd);
-                Bay(bays[rbI], out rC, out rA, out rG, out rGd);
+                pBay = order[0]; rBay = PitGarage.TeamBay(order, 0); // the player's box, Argent's (team 0)
+                Bay(bays[pBay], out pC, out pA, out pG, out pGd);
+                Bay(bays[rBay], out rC, out rA, out rG, out rGd);
+                // the box's half width, as PitGarage builds it (half the way to the next bay): its pillars stand there
+                int o = pBay + 1 < bays.Count ? pBay + 1 : pBay - 1;
+                pHW = (o >= 0 && o != pBay ? Mathf.Clamp(0.5f * Vector3.Distance(bays[pBay].centre, bays[o].centre), 3f, 6f) : 4f) - 0.08f;
                 return;
             }
             // no pit building: on the main straight past the line, the people at its edge
@@ -303,12 +309,40 @@ public partial class GameManager
             gz = n; c = p + n * Mathf.Max(0f, hw - 3.2f); c.y = WorldBuilder.H(c.x, c.z);
             gd = 3.2f;
         }
-        // a point of a stage: x m along the lane, z m towards the garage, on the ground
-        Vector3 SP(bool rv, float x, float z)
+        // a point of a stage: x m along the lane, z m towards the garage, h m over the ground
+        Vector3 SP(bool rv, float x, float z, float h = 0f)
         {
             Vector3 p = (rv ? rC : pC) + (rv ? rA : pA) * x + (rv ? rG : pG) * z;
-            p.y = WorldBuilder.H(p.x, p.z);
+            p.y = WorldBuilder.H(p.x, p.z) + h;
             return p;
+        }
+        Vector3 P(float x, float z, float h = 0f) => SP(false, x, z, h);
+        Vector3 R(float x, float z, float h = 0f) => SP(true, x, z, h);
+        // where people stand in front of the garage: between the car's flank (~1 m) and the garage front
+        float PZ(float want) => Mathf.Clamp(want, 1.35f, Mathf.Max(1.35f, pGd - 0.35f));
+        // and inside the box's width, clear of its pillars (Adi: nobody stands half in the next garage)
+        float PX(float want) => Mathf.Clamp(want, -(pHW - 0.62f), pHW - 0.62f);
+        float RZ(float want) => Mathf.Clamp(want, 1.35f, Mathf.Max(1.35f, rGd - 0.35f));
+
+        // The game's own pit people (PitGarage: the animated engineers, desk staff and walkers of PeoplePits, the baked idle
+        // crews of every box: simple low-poly figures) are switched off while the film runs and back on at the end, so only
+        // the film's cast stands in the garages and nobody walks through anybody (Adi). Found once by name.
+        void QuietPits(bool quiet)
+        {
+            if (!quiet)
+            {
+                for (int i = 0; i < quieted.Count; i++) if (quieted[i] != null) quieted[i].SetActive(true);
+                quieted.Clear();
+                return;
+            }
+            var pg = GameObject.Find("PitGarages"); if (pg == null) return;
+            var t = pg.transform;
+            for (int i = 0; i < t.childCount; i++)
+            {
+                var c = t.GetChild(i).gameObject; string n = c.name;
+                bool off = n == "PitPeople" || n.StartsWith("PitIdleCrew_", System.StringComparison.Ordinal) || n.StartsWith("PitIdleStaff_", System.StringComparison.Ordinal);
+                if (off && c.activeSelf) { c.SetActive(false); quieted.Add(c); }
+            }
         }
 
         // ---------------------------------------------------------------- the flashback corner
@@ -413,10 +447,10 @@ public partial class GameManager
                 case StoryCard.SAftermath: Aftermath(lt, u); break;
                 case StoryCard.SHelmet: Helmet(lt, u); break;
                 case StoryCard.SRival: RivalGarage(lt, u); break;
-                case StoryCard.SPitLane: PitLane(lt, u, d); break;
+                case StoryCard.SPitLane: PitLane(lt, u); break;
                 case StoryCard.SBriefing: Briefing(lt, u); break;
-                case StoryCard.SMia: MiaWave(lt, u); break;
-                case StoryCard.SMiaCheer: MiaCheer(lt, u); break;
+                case StoryCard.SMia: Message(lt, u); break;
+                case StoryCard.SMiaCheer: Cheer(lt, u); break;
                 case StoryCard.SEstablish: Establish(lt, u); break;
                 case StoryCard.SRivalLeaves: RivalLeaves(lt, u); break;
                 case StoryCard.SMemory: Memory(lt); break;
@@ -479,6 +513,11 @@ public partial class GameManager
         }
 
         // ---------------------------------------------------------------- building a beat (under its dip to black)
+        // The cast: the player = the pack driver (Anny: his own face, the bare head; Teo's old helmet in his hands); Teo,
+        // twenty years ago = a Rocketbox engineer in the crew helmet (an old driver's helmet) and navy overalls; Raske /
+        // Nico = a Rocketbox engineer in Argent black; Lena = a woman engineer with a headset; mechanics = engineers in
+        // team kit; marshals = the Rocketbox marshals. Mia is never on screen: she is ten and at home (Story.cs: the café,
+        // school); her messages arrive on the player's phone.
         void BuildBeat(int b)
         {
             ClearBeat();
@@ -492,70 +531,55 @@ public partial class GameManager
                 case StoryCard.SCrash:
                 case StoryCard.SAftermath:
                     carT = Car(teo);
-                    if (sc == StoryCard.SCrash) carA = Car(argent);
-                    else { teoA = Driver(teo, TeoHelmet, false, People.GHelmet); if (teoA != null) teoA.lodK = 0.6f; }
+                    if (sc == StoryCard.SCrash) { carA = Car(argent); debris = new Debris(root.transform, DebrisMat(), 16, 7); }
+                    else { teoA = Teo(); }
                     mar1 = Marshal(311); mar2 = Marshal(733);
-                    if (mar1 != null) { mar1.clip2 = People.MWave; mar1.flag = Flag(yellow: true); }
-                    if (mar2 != null) { mar2.clip2 = People.MWave; mar2.phase = 0.4f; mar2.flag = Flag(yellow: true); }
+                    if (mar2 != null) mar2.phase = 0.45f;
                     break;
                 case StoryCard.SMemory:
                     carT = Car(teo);
                     break;
                 case StoryCard.SHelmet:
                     useModel = true;
-                    drv = Driver(team, People.PlayerHelmet, false, People.GCap); if (drv != null) { drv.speed = 0.8f; drv.lodK = 0.5f; }
+                    drv = Player(); if (drv != null) { drv.speed = 0.8f; HelmetProp(drv); }
                     break;
                 case StoryCard.SRival:
                 {
                     carA = Car(argent);
-                    bool nico = c.who == StoryCard.Nico;
-                    riv = Driver(argent, argent.secondary, !nico, People.GCap);
-                    if (riv != null) { riv.clip = People.FoldArms; riv.lodK = 0.5f; }
-                    m1 = Crew(501, argent, People.OMechanic, People.GCap); if (m1 != null) m1.clip = People.Kneel; // (one, at the far wheel)
+                    riv = Rival(c.who == StoryCard.Nico);
+                    m1 = Crew(501, argent); if (m1 != null) Kneel(m1);
+                    m2 = Crew(502, argent); if (m2 != null) { Kneel(m2); m2.phase = 1.1f; }
                     break;
                 }
                 case StoryCard.SRivalLeaves:
                     carA = Car(argent);
-                    m1 = Crew(511, argent, People.OMechanic, People.GCap);
+                    m1 = Crew(511, argent);
                     m2 = Engineer(512, argent, false);
                     break;
                 case StoryCard.SPitLane:
                     useModel = true; driverIn = true;
-                    kid = Kid(); if (kid != null) { kid.clip = People.MWave; kid.lodK = 0.5f; }
-                    adult = Engineer(97, mia, false, People.GBare); if (adult != null) { adult.clip = People.MClap; adult.phase = 0.3f; }
+                    m1 = Crew(611, team); m2 = Crew(612, team); m3 = Crew(613, team);
+                    lena = Lena();
                     break;
                 case StoryCard.SBriefing:
                 case StoryCard.SDebrief:
                 case StoryCard.SEstablish:
                     useModel = true;
-                    m1 = Crew(601, team, People.OMechanic, People.GCap); if (m1 != null) m1.clip = People.Kneel;
-                    m2 = Crew(602, team, People.OMechanic, People.GCap); if (m2 != null) { m2.clip = People.Kneel; m2.phase = 1.3f; }
-                    if (sc == StoryCard.SEstablish) { m3 = Engineer(603, team, false); break; }
-                    lena = Lena(); drv = Driver(team, People.PlayerHelmet, false, People.GCap);
-                    if (lena != null) { lena.clip = sc == StoryCard.SDebrief ? People.FoldArms : People.MTalk; lena.lodK = 0.5f; }
-                    if (drv != null) drv.lodK = 0.5f;
+                    m1 = Crew(601, team); if (m1 != null) Kneel(m1);
+                    m2 = Crew(602, team); if (m2 != null) { Kneel(m2); m2.phase = 1.3f; }
+                    if (sc == StoryCard.SEstablish) { m3 = Engineer(603, team, false); if (m3 != null) m3.fold = 1f; break; }
+                    lena = Lena(); drv = Player();
                     break;
                 case StoryCard.SMia:
-                case StoryCard.SMiaCheer:
                     useModel = true;
-                    kid = Kid(); adult = Engineer(97, mia, false, People.GBare);
-                    if (kid != null) { kid.clip = sc == StoryCard.SMia ? People.MWave : People.Celebrate; kid.lodK = 0.45f; if (sc == StoryCard.SMia) kid.flag = Flag(yellow: false); }
-                    if (adult != null) { adult.clip = sc == StoryCard.SMia ? People.MIdle : People.MClap; adult.phase = 0.6f; }
-                    if (sc == StoryCard.SMiaCheer)
-                    {
-                        m1 = Crew(701, team, People.OMechanic, People.GCap); if (m1 != null) m1.clip = People.Celebrate;
-                        m2 = Crew(702, team, People.OMechanic, People.GCap); if (m2 != null) { m2.clip = People.MClap; m2.phase = 0.5f; }
-                        m3 = Crew(703, team, People.OMechanic, People.GCap); if (m3 != null) { m3.clip = People.Yes; m3.phase = 0.9f; }
-                    }
+                    drv = Player(); if (drv != null) PhoneProp(drv);
                     break;
-                default: // SCelebrate
+                case StoryCard.SMiaCheer:
+                case StoryCard.SCelebrate:
                     useModel = true;
-                    drv = Driver(team, People.PlayerHelmet, false, People.GCap); if (drv != null) { drv.clip = People.Celebrate; drv.lodK = 0.5f; }
-                    lena = Lena(); if (lena != null) lena.clip = People.MClap;
-                    kid = Kid(); if (kid != null) { kid.clip = People.Celebrate; kid.phase = 0.3f; }
-                    m1 = Crew(801, team, People.OMechanic, People.GCap); if (m1 != null) m1.clip = People.Celebrate;
-                    m2 = Crew(802, team, People.OMechanic, People.GCap); if (m2 != null) { m2.clip = People.MClap; m2.phase = 0.4f; }
-                    m3 = Crew(803, team, People.OMechanic, People.GCap); if (m3 != null) { m3.clip = People.Yes; m3.phase = 0.8f; }
+                    drv = Player(); if (drv != null && sc == StoryCard.SMiaCheer) PhoneProp(drv);
+                    lena = Lena();
+                    m1 = Crew(701, team); m2 = Crew(702, team); m3 = Crew(703, team);
                     break;
             }
             if (actors.Count > 0) blobs = new People.Blobs(root.transform, actors.Count, "StoryShadows");
@@ -566,8 +590,9 @@ public partial class GameManager
             for (int i = 0; i < cars.Count; i++) if (cars[i] != null) Object.Destroy(cars[i].gameObject);
             cars.Clear(); carT = carA = null;
             if (blobs != null) { blobs.Destroy(); blobs = null; }
-            actors.Clear(); drv = lena = kid = adult = riv = teoA = m1 = m2 = m3 = mar1 = mar2 = null;
-            if (root != null) { Object.Destroy(root); root = null; } // the rigs and flags under it
+            if (debris != null) { debris.Destroy(); debris = null; }
+            actors.Clear(); drv = lena = riv = teoA = m1 = m2 = m3 = mar1 = mar2 = null;
+            if (root != null) { Object.Destroy(root); root = null; } // the rigs and props under it
         }
 
         // the flashback's rain: Weather set for the beat (sky, fog, the road's wetness, the camera's rain) and given back
@@ -586,77 +611,94 @@ public partial class GameManager
             c.SetLivery(l); cars.Add(c);
             return c;
         }
-        Actor Person(int body, int gear, string name, float scale)
+        FilmActor Person(int body, int gear, string name, float scale, bool solve)
         {
             if (!People.Ready || root == null) return null;
-            var a = new Actor { rig = new People.Rig(root.transform, body, gear, name) { scale = scale } };
+            var r = new People.Rig(root.transform, body, gear, name) { scale = scale };
+            var a = new FilmActor(r, solve);
             actors.Add(a);
             return a;
         }
-        // a race driver (the pack's driver_01, or driver_02 as `second`) in a livery: cap off the track, helmet in the car
-        Actor Driver(Livery l, Color helmet, bool second, int gear)
+        // the player on foot: the pack driver, his own face (bare head), the team's suit
+        FilmActor Player()
         {
-            int body = second && People.Driver2Body >= 0 ? People.Driver2Body : People.DriverBody >= 0 ? People.DriverBody : 0;
-            var a = Person(body, gear, "StoryDriver", 1f);
-            if (a != null) a.rig.DressDriver(l, helmet);
+            int body = People.DriverBody >= 0 ? People.DriverBody : People.CrewBodyOf(1, 0f, true);
+            var a = Person(body, People.GBare, "StoryPlayer", 1f, true);
+            if (a != null) { a.rig.DressDriver(team, People.PlayerHelmet); a.lodK = 0.5f; a.radius = 0.32f; }
             return a;
         }
-        Actor Crew(int seed, Livery l, int outfit, int gear)
+        // Teo twenty years ago: the game's race driver in his navy and white, his white helmet on, visor down
+        FilmActor Teo()
         {
-            int body = People.CrewBodyOf(seed, 0.25f, true);
-            var a = Person(body, gear, "StoryCrew", People.HeightOf(seed, body));
-            if (a != null) { a.rig.Dress(outfit, l, seed); a.phase = (seed % 7) * 0.37f; }
+            if (People.DriverBody >= 0)
+            {
+                var d = Person(People.DriverBody, People.GHelmet, "StoryTeo", 1f, true);
+                if (d != null) { d.rig.DressDriver(teo, TeoHelmet); d.lodK = 0.6f; d.radius = 0.32f; }
+                return d;
+            }
+            int body = People.CrewBodyOf(4207, 0f, true);
+            var a = Person(body, People.GHelmet, "StoryTeo", People.HeightOf(4207, body), true);
+            if (a != null) { a.rig.Dress(People.OCrew, teo, 4207); a.lodK = 0.6f; }
             return a;
         }
-        Actor Engineer(int seed, Livery l, bool female, int gear = People.GHeadset)
+        // Raske (Nico in the junior tiers): Argent black, his own face, arms folded
+        FilmActor Rival(bool nico)
         {
-            int body = People.EngineerBodyOf(seed, female ? 1f : 0.2f);
-            var a = Person(body, gear, "StoryEngineer", People.HeightOf(seed, body));
+            int seed = nico ? 9113 : 9001;
+            int body = People.EngineerBodyOf(seed, 0f);
+            var a = Person(body, People.GBare, "StoryRival", nico ? 1.0f : People.HeightOf(seed, body), true);
+            if (a != null) { a.rig.Dress(People.OEngineer, argent, seed); a.fold = 1f; a.lodK = 0.5f; }
+            return a;
+        }
+        // a mechanic: the pit crew pack (Crew1-3, built from the driver model: team overalls, gloves, boots, a full-face crew
+        // helmet in the livery; Adi: the story's pit workers in the team's theme), else the old crew body
+        FilmActor Crew(int seed, Livery l)
+        {
+            int pit = People.CrewBody(People.OMechanic, seed);
+            if (pit >= 0)
+            {
+                var m = Person(pit, People.GHelmet, "StoryCrew", People.HeightOf(seed, pit), false);
+                if (m != null) { m.rig.DressCrew(l, seed); m.phase = (seed % 7) * 0.37f; }
+                return m;
+            }
+            int body = People.CrewBodyOf(seed, 0.2f, true);
+            var a = Person(body, People.GCap, "StoryCrew", People.HeightOf(seed, body), false);
+            if (a != null) { a.rig.Dress(People.OMechanic, l, seed); a.phase = (seed % 7) * 0.37f; }
+            return a;
+        }
+        FilmActor Engineer(int seed, Livery l, bool female, int gear = People.GHeadset)
+        {
+            int body = People.EngineerBodyOf(seed, female ? 1f : 0f);
+            var a = Person(body, gear, "StoryEngineer", People.HeightOf(seed, body), false);
             if (a != null) { a.rig.Dress(People.OEngineer, l, seed); a.phase = (seed % 5) * 0.41f; }
             return a;
         }
         // Lena Brandt: a woman engineer with her own headset, the team's shirt
-        Actor Lena()
+        FilmActor Lena()
         {
             var a = Engineer(4242, team, true);
-            if (a != null) a.lodK = 0.5f;
+            if (a != null) { a.lodK = 0.5f; a.radius = 0.3f; }
             return a;
         }
-        Actor Marshal(int seed)
+        FilmActor Marshal(int seed)
         {
             int body = People.MarshalBodyOf(seed);
-            var a = Person(body, People.GCap, "StoryMarshal", People.HeightOf(seed, body));
-            if (a != null) { a.rig.Dress(People.OMarshal, marshal, seed); a.phase = (seed % 3) * 0.5f; }
+            var a = Person(body, People.GCap, "StoryMarshal", People.HeightOf(seed, body), false);
+            if (a != null) { a.rig.Dress(People.OMarshal, marshal, seed); a.phase = (seed % 3) * 0.5f; a.prop = Flag(); a.propKind = FilmActor.PropFlag; }
             return a;
         }
-        // Mia, 10: a girl from the fans' pack (loaded once, as for the podium) scaled to a child's height, in red and
-        // yellow; without that pack a woman engineer, scaled the same
-        Actor Kid()
-        {
-            if (!People.Ready) return null;
-            People.PreparePodium();
-            int body = -1; var bs = People.bodies;
-            if (bs != null)
-                for (int i = 0; i < bs.Length && body < 0; i++)
-                    if (bs[i] != null && bs[i].female && bs[i].name != null && bs[i].name.StartsWith("Fan", System.StringComparison.Ordinal)) body = i;
-            if (body < 0) body = People.FanBodyOf(10);
-            if (body < 0) body = People.EngineerBodyOf(10, 1f);
-            var a = Person(body, People.GBare, "Mia", 0.78f);
-            if (a != null) { a.rig.Dress(People.OEngineer, mia, 10); a.shadow = 0.5f; }
-            return a;
-        }
+        static void Kneel(FilmActor a) { a.kneel = 1f; a.fixedPos = true; a.radius = 0.25f; }
 
-        // a small flag on a pole in the right hand: yellow (marshals) or the team's colours (Mia)
-        Transform Flag(bool yellow)
+        // ---------------------------------------------------------------- props
+        // a small yellow flag on a pole in the right hand (marshals)
+        Transform Flag()
         {
             if (flagMesh == null) flagMesh = FlagMesh();
             if (poleMat == null) poleMat = WorldBuilder.Mat(new Color(0.12f, 0.12f, 0.13f), null, 0.3f);
-            Material cloth;
-            if (yellow) { if (yellowMat == null) yellowMat = WorldBuilder.Mat(new Color(1f, 0.84f, 0.05f)); cloth = yellowMat; }
-            else { if (teamFlagMat == null) teamFlagMat = WorldBuilder.Mat(team.primary); cloth = teamFlagMat; }
+            if (yellowMat == null) yellowMat = WorldBuilder.Mat(new Color(1f, 0.84f, 0.05f));
             var go = new GameObject("StoryFlag"); go.transform.SetParent(root.transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = flagMesh;
-            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterials = new[] { poleMat, cloth };
+            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterials = new[] { poleMat, yellowMat };
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
             return go.transform;
         }
@@ -685,36 +727,183 @@ public partial class GameManager
                 else { t.Add(k); t.Add(k + 2); t.Add(k + 1); t.Add(k); t.Add(k + 3); t.Add(k + 2); }
             }
         }
+        // a phone: a dark slab with a lit screen (self-lit: the ShiftLed shader, vertex colours), 7 x 15 cm, screen on +z
+        void PhoneProp(FilmActor a)
+        {
+            if (phoneMesh == null) phoneMesh = PhoneMesh();
+            if (phoneMat == null) { var sh = Resources.Load<Shader>("ShiftLed"); if (sh != null && sh.isSupported) phoneMat = new Material(sh) { name = "StoryPhone" }; }
+            if (phoneMat == null) return;
+            var go = new GameObject("StoryPhone"); go.transform.SetParent(root.transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = phoneMesh;
+            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = phoneMat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
+            a.prop = go.transform; a.propKind = FilmActor.PropPhone;
+            go.SetActive(false);
+        }
+        static Mesh PhoneMesh()
+        {
+            var v = new List<Vector3>(); var c = new List<Color32>(); var t = new List<int>();
+            const float w = 0.036f, h = 0.076f, d = 0.0045f;
+            var body = new Color32(18, 18, 20, 255);
+            // the slab: 6 faces
+            Box(v, c, t, new Vector3(-w, -h, -d), new Vector3(w, h, d), body);
+            // the screen: a little in from the edges, just over the front; light at the top, the message bubbles as bands
+            float sw = w - 0.003f, sh = h - 0.004f, z = d + 0.0004f;
+            Quad(v, c, t, new Vector3(-sw, -sh, z), new Vector3(sw, -sh, z), new Vector3(sw, sh, z), new Vector3(-sw, sh, z), new Color32(205, 222, 240, 255), new Color32(235, 242, 250, 255));
+            float z2 = z + 0.0003f;
+            Quad(v, c, t, new Vector3(-sw + 0.004f, 0.020f, z2), new Vector3(sw - 0.012f, 0.020f, z2), new Vector3(sw - 0.012f, 0.040f, z2), new Vector3(-sw + 0.004f, 0.040f, z2), new Color32(250, 250, 252, 255), new Color32(250, 250, 252, 255));
+            Quad(v, c, t, new Vector3(-sw + 0.004f, -0.006f, z2), new Vector3(sw - 0.020f, -0.006f, z2), new Vector3(sw - 0.020f, 0.012f, z2), new Vector3(-sw + 0.004f, 0.012f, z2), new Color32(250, 250, 252, 255), new Color32(250, 250, 252, 255));
+            Quad(v, c, t, new Vector3(-sw + 0.016f, -0.040f, z2), new Vector3(sw - 0.004f, -0.040f, z2), new Vector3(sw - 0.004f, -0.022f, z2), new Vector3(-sw + 0.016f, -0.022f, z2), new Color32(70, 140, 255, 255), new Color32(80, 150, 255, 255));
+            var m = new Mesh { name = "StoryPhone" };
+            m.SetVertices(v); m.SetColors(c); m.SetTriangles(t, 0); m.RecalculateBounds();
+            return m;
+        }
+        static void Quad(List<Vector3> v, List<Color32> c, List<int> t, Vector3 a, Vector3 b, Vector3 cc, Vector3 d, Color32 lo, Color32 hi)
+        {
+            int k = v.Count;
+            v.Add(a); v.Add(b); v.Add(cc); v.Add(d); c.Add(lo); c.Add(lo); c.Add(hi); c.Add(hi);
+            t.Add(k); t.Add(k + 2); t.Add(k + 1); t.Add(k); t.Add(k + 3); t.Add(k + 2);
+        }
+        static void Box(List<Vector3> v, List<Color32> c, List<int> t, Vector3 lo, Vector3 hi, Color32 col)
+        {
+            Quad(v, c, t, new Vector3(lo.x, lo.y, hi.z), new Vector3(hi.x, lo.y, hi.z), new Vector3(hi.x, hi.y, hi.z), new Vector3(lo.x, hi.y, hi.z), col, col); // front
+            Quad(v, c, t, new Vector3(hi.x, lo.y, lo.z), new Vector3(lo.x, lo.y, lo.z), new Vector3(lo.x, hi.y, lo.z), new Vector3(hi.x, hi.y, lo.z), col, col); // back
+            Quad(v, c, t, new Vector3(lo.x, lo.y, lo.z), new Vector3(lo.x, lo.y, hi.z), new Vector3(lo.x, hi.y, hi.z), new Vector3(lo.x, hi.y, lo.z), col, col); // left
+            Quad(v, c, t, new Vector3(hi.x, lo.y, hi.z), new Vector3(hi.x, lo.y, lo.z), new Vector3(hi.x, hi.y, lo.z), new Vector3(hi.x, hi.y, hi.z), col, col); // right
+            Quad(v, c, t, new Vector3(lo.x, hi.y, hi.z), new Vector3(hi.x, hi.y, hi.z), new Vector3(hi.x, hi.y, lo.z), new Vector3(lo.x, hi.y, lo.z), col, col); // top
+            Quad(v, c, t, new Vector3(lo.x, lo.y, lo.z), new Vector3(hi.x, lo.y, lo.z), new Vector3(hi.x, lo.y, hi.z), new Vector3(lo.x, lo.y, hi.z), col, col); // bottom
+        }
+        // Teo's old helmet (white, a navy crown) in the player's hands: the pack driver's own helmet mesh in Teo's colours
+        void HelmetProp(FilmActor a)
+        {
+            Mesh hm = HelmetAlone();
+            if (hm == null) return;
+            var go = new GameObject("StoryHelmet"); go.transform.SetParent(root.transform, false);
+            go.layer = LightBake.CarLayer; // lit like the people
+            go.AddComponent<MeshFilter>().sharedMesh = hm;
+            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = People.MatOf(People.DriverBody);
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
+            mr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; mr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            if (helmetMpb == null) helmetMpb = new MaterialPropertyBlock();
+            People.DriverPalette(helmetPal, teo, TeoHelmet);
+            helmetMpb.SetVectorArray("_Pal", helmetPal); mr.SetPropertyBlock(helmetMpb);
+            var body = People.bodies[People.DriverBody];
+            a.helmetFrameInv = Quaternion.Inverse(Quaternion.LookRotation(body.headFwd, body.headUp));
+            a.helmetCentre = hm.bounds.center;
+            a.prop = go.transform; a.propKind = FilmActor.PropHelmet; a.helmet = 1f;
+        }
+        // the pack driver's helmet alone: its own mesh row when the pack ships one (DriverHelmet), else the helmet, crown and
+        // visor triangles cut once from the worn-helmet hero mesh, in the Head joint's space (the pack is helmet-on only)
+        static Mesh helmetCut;
+        static Mesh HelmetAlone()
+        {
+            if (People.DriverBody < 0) return null;
+            Mesh hm = People.DriverHelmet(0);
+            if (hm != null) return hm;
+            var b = People.bodies[People.DriverBody];
+            var src = b.mesh[0, 0];
+            if (src == null || !src.isReadable) return null;
+            if (helmetCut != null && helmetCut.name == "StoryHelmet" + src.GetInstanceID()) return helmetCut;
+            var col = src.colors32; var v = src.vertices; var n = src.normals; var uv = src.uv; var tri = src.GetTriangles(0);
+            if (col == null || col.Length != v.Length) return null;
+            var map = new int[v.Length]; for (int i = 0; i < map.Length; i++) map[i] = -1;
+            var nv = new List<Vector3>(); var nn = new List<Vector3>(); var nu = new List<Vector2>(); var nc = new List<Color32>(); var nt = new List<int>();
+            var bind = b.bind[People.JHead];
+            for (int t = 0; t + 2 < tri.Length; t += 3)
+            {
+                bool keep = true;
+                for (int k = 0; k < 3 && keep; k++) { int r = col[tri[t + k]].r; keep = r == People.RHelmet || r == People.RHelmetTop || r == People.RVisor; }
+                if (!keep) continue;
+                for (int k = 0; k < 3; k++)
+                {
+                    int i = tri[t + k];
+                    if (map[i] < 0)
+                    {
+                        map[i] = nv.Count; nv.Add(bind.MultiplyPoint3x4(v[i]));
+                        nn.Add(i < n.Length ? bind.MultiplyVector(n[i]).normalized : Vector3.up);
+                        nu.Add(i < uv.Length ? uv[i] : Vector2.zero); nc.Add(col[i]);
+                    }
+                    nt.Add(map[i]);
+                }
+            }
+            if (nt.Count == 0) return null;
+            var m = new Mesh { name = "StoryHelmet" + src.GetInstanceID(), hideFlags = HideFlags.DontUnloadUnusedAsset };
+            m.SetVertices(nv); m.SetNormals(nn); m.SetUVs(0, nu); m.SetColors(nc); m.SetTriangles(nt, 0); m.RecalculateBounds();
+            if (helmetCut != null) UnityEngine.Object.Destroy(helmetCut);
+            helmetCut = m;
+            return m;
+        }
+        Material DebrisMat()
+        {
+            if (debrisMat == null) debrisMat = WorldBuilder.Mat(new Color(0.05f, 0.05f, 0.055f), null, 0.25f);
+            return debrisMat;
+        }
 
-        static void Put(Actor a, Vector3 p, float yaw) { if (a == null) return; a.pos = p; a.yaw = yaw; }
-        static void Look(Actor a, Vector3 at, float w) { if (a == null) return; a.look = at; a.lookW = w; }
+        // ---------------------------------------------------------------- placing and animating the cast
+        static void Put(FilmActor a, Vector3 p, float yaw) { if (a == null) return; a.pos = p; a.yaw = yaw; }
+        static void Look(FilmActor a, Vector3 at, float w) { if (a == null) return; a.look = at; a.lookW = w; }
         static float Yaw(Vector3 d) => Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
-        static Vector3 Head(Actor a, Vector3 fallback) => a != null ? a.pos + Vector3.up * (1.62f * a.rig.scale) : fallback;
+        static Vector3 Head(FilmActor a, Vector3 fallback) => a != null ? a.pos + Vector3.up * (1.66f * a.rig.scale) : fallback;
+        static Vector3 Fwd(FilmActor a) => a != null ? Quaternion.Euler(0f, a.yaw, 0f) * Vector3.forward : Vector3.forward;
+        static Vector3 Right(FilmActor a) => a != null ? Quaternion.Euler(0f, a.yaw, 0f) * Vector3.right : Vector3.right;
+        // a weight that rises from 0 to 1 over `len` s from time `at`
+        static float Ramp(float t, float at, float len) => PrSmooth((t - at) / Mathf.Max(0.01f, len));
 
-        // every person: the clip (or a blend of two), placed, the head turned, the flag in the hand, LOD, contact shadow
+        // everyone keeps a body's width from everyone else and out of the cars' footprints (Adi: nobody passes through
+        // anybody): a standing person is pushed apart from another and out of a car's box; kneeling mechanics stay where
+        // they are put (at a wheel). Two passes over <= 8 people, no allocation.
+        void Space()
+        {
+            int n = actors.Count;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int i = 0; i < n; i++)
+                    for (int j = i + 1; j < n; j++)
+                    {
+                        var a = actors[i]; var b = actors[j];
+                        if (a.fixedPos && b.fixedPos) continue;
+                        Vector3 d = b.pos - a.pos; d.y = 0f;
+                        float min = a.radius * a.rig.scale + b.radius * b.rig.scale + 0.12f, m2 = d.sqrMagnitude;
+                        if (m2 >= min * min) continue;
+                        float m = Mathf.Sqrt(m2); Vector3 dir = m > 1e-4f ? d / m : Right(a);
+                        float push = min - m;
+                        if (a.fixedPos) b.pos += dir * push;
+                        else if (b.fixedPos) a.pos -= dir * push;
+                        else { a.pos -= dir * (push * 0.5f); b.pos += dir * (push * 0.5f); }
+                    }
+                for (int i = 0; i < n; i++)
+                {
+                    var a = actors[i]; if (a.fixedPos) continue;
+                    if (useModel && g.model != null && g.model.gameObject.activeSelf) KeepOut(a, g.model.transform);
+                    for (int k = 0; k < cars.Count; k++) if (cars[k] != null) KeepOut(a, cars[k].transform);
+                }
+            }
+            for (int i = 0; i < n; i++) { var a = actors[i]; a.pos.y = WorldBuilder.H(a.pos.x, a.pos.z); }
+        }
+        // out of a car's footprint (5.7 x 2.0 m around its body) plus his own radius, to the nearer side
+        static void KeepOut(FilmActor a, Transform car)
+        {
+            Vector3 f = car.forward; f.y = 0f; if (f.sqrMagnitude < 1e-6f) return; f.Normalize();
+            Vector3 s = new Vector3(f.z, 0f, -f.x), d = a.pos - car.position; d.y = 0f;
+            float r = a.radius * a.rig.scale, x = Vector3.Dot(d, f), y = Vector3.Dot(d, s);
+            float hx = 2.85f + r, hy = 1.0f + r;
+            if (Mathf.Abs(x) >= hx || Mathf.Abs(y) >= hy) return;
+            float ox = hx - Mathf.Abs(x), oy = hy - Mathf.Abs(y);
+            if (oy <= ox) a.pos += s * ((y >= 0f ? 1f : -1f) * oy);
+            else a.pos += f * ((x >= 0f ? 1f : -1f) * ox);
+        }
+
+        // every person: spaced, posed (FilmActor), contact shadow
         void Animate(float lt)
         {
             if (actors.Count == 0) return;
+            Space();
             if (blobs != null) blobs.Begin();
             for (int i = 0; i < actors.Count; i++)
             {
-                var a = actors[i]; var r = a.rig;
-                float tt = lt * a.speed + a.phase;
-                People.Sample(a.clip, Mathf.Repeat(tt, Mathf.Max(0.2f, People.Length(a.clip))), pa);
-                if (a.clip2 >= 0 && a.mix > 0.001f)
-                {
-                    People.Sample(a.clip2, Mathf.Repeat(tt, Mathf.Max(0.2f, People.Length(a.clip2))), pb);
-                    People.Blend(pa, pb, a.mix, pa);
-                }
-                r.Place(a.pos, a.yaw); r.Apply(pa);
-                if (a.lookW > 0.001f) r.LookAt(a.look, a.lookW);
-                if (a.flag != null)
-                {
-                    Vector3 fd = r.ForearmDir(false), up = Mathf.Abs(Vector3.Dot(fd, Vector3.up)) > 0.95f ? r.tr.forward : Vector3.up;
-                    a.flag.SetPositionAndRotation(r.Palm(false), Quaternion.LookRotation(fd, up));
-                }
-                r.SetLodAt(Vector3.Distance(camPos, a.pos) * a.lodK);
-                if (blobs != null) blobs.Set(i, a.pos, r.tr.forward, 0.38f * r.scale, 0.8f, a.shadow);
+                var a = actors[i];
+                a.Tick(lt, camPos);
+                if (blobs != null) blobs.Set(i, a.pos, a.rig.tr.forward, 0.38f * a.rig.scale, 0.8f, a.shadow);
             }
             if (blobs != null) blobs.Flush();
         }
@@ -724,6 +913,14 @@ public partial class GameManager
         {
             var c = g.cam;
             fov = Fit(fov);
+            // never inside a person: out of each one's body (a 0.42 m column) along the ground
+            for (int i = 0; i < actors.Count; i++)
+            {
+                var a = actors[i]; float r = 0.42f * a.rig.scale;
+                if (pos.y > a.pos.y + 1.95f * a.rig.scale) continue;
+                Vector3 d = pos - a.pos; d.y = 0f; float m = d.magnitude;
+                if (m < r) pos += (m > 1e-4f ? d / m : -Fwd(a)) * (r - m);
+            }
             camPos = pos;
             c.transform.SetPositionAndRotation(pos, Aim(pos, subject, fov, nx, ny) * shake);
             c.fieldOfView = fov; c.nearClipPlane = near;
@@ -747,6 +944,10 @@ public partial class GameManager
         Quaternion Hand(float amp, float hz, float seed, float t) => PrShake(amp, hz, seed, t);
 
         // ---------------------------------------------------------------- the scenes
+        // The shots follow film grammar: an establishing wide, then closer coverage (over the shoulder, a close-up), cut on
+        // the beat's clock; eye-level or a little low, long lenses for faces (24-34 deg), slow pushes and a light handheld
+        // drift; the cameras stand on the open pit lane side or at the garage mouth (never in the racks or the walls).
+
         // the crash: scene time runs at 1x, then 0.3x through the contact, then 1x again
         static float CrashTau(float lt) => lt < 2.4f ? 1.2f + lt : lt < 6.4f ? 3.6f + (lt - 2.4f) * 0.3f : 4.8f + (lt - 6.4f);
         public const float CrashContactLt = 2.4f + (TC - 3.6f) / 0.3f; // (3.73 s into the beat)
@@ -759,6 +960,17 @@ public partial class GameManager
             Vector3 pT = carT != null ? carT.transform.position : Lane(sStart + S(tau), 0f);
             Vector3 pAr = carA != null ? carA.transform.position : pT;
             Vector3 mid = (pT + pAr) * 0.5f + Vector3.up * 0.55f;
+            if (debris != null)
+            {
+                if (!debris.Armed && tau >= TC)
+                {
+                    TrackAt(sStart + S(TC), out Vector3 tg, out _, out _);
+                    CrashAt(false, TC, out double sc, out float Lc, out _); CrashAt(true, TC, out double sa, out float La, out _);
+                    Vector3 at = (Lane(sc, Lc) + Lane(sa, La)) * 0.5f + Vector3.up * 0.35f;
+                    debris.Arm(at, tg * (VMin * 0.85f), Outside(sc), WorldBuilder.H(at.x, at.z));
+                }
+                debris.Pose(tau - TC);
+            }
             if (lt < 2.4f)
             {
                 // the entry, long lens from the outside at the apex, back up the road at the two cars coming side by side
@@ -768,21 +980,22 @@ public partial class GameManager
             }
             else if (lt < 6.4f)
             {
-                // slow motion: low on the inside past the turn-in, the dive and the contact
-                double sTc = sStart + S(TC);
-                Vector3 p = Lane(sTc + 14.0, -(cHw + 1.8f)) + Vector3.up * 0.7f;
-                float dist = Vector3.Distance(p, mid);
-                float jolt = tau > TC ? 1.6f * Mathf.Exp(-(tau - TC) * 8f) : 0f;
-                Cam(p, Vector3.Lerp(mid, pT + Vector3.up * 0.5f, 0.4f), Lens(dist, 4.2f, 14f, 50f), 0f, -0.08f, Hand(0.2f + jolt, 2.5f, 7.7f, lt), 0.4f);
+                // slow motion: a low camera tracking alongside on the inside of the bend, both cars whole in frame, the contact
+                TrackAt(sStart + S(tau), out Vector3 tg, out _, out _);
+                Vector3 inside = -Outside(sStart + S(tau));
+                Vector3 p = PrAbove(mid + inside * (8.6f + cHw * 0.1f) + tg * 3.6f + Vector3.up * 0.45f, 0.9f);
+                float jolt = tau > TC ? 1.4f * Mathf.Exp(-(tau - TC) * 8f) : 0f;
+                Vector3 subj = Vector3.Lerp(mid, pT + Vector3.up * 0.45f, 0.35f);
+                Cam(p, subj, 39f, 0.05f, -0.08f, Hand(0.14f + jolt, 2.0f, 7.7f, lt), 0.4f);
             }
             else
             {
-                // high and wide over the outside wall: the spin into the barrier, the marshals, the other car gone
+                // from the inside of the track, up the road and a little high: the car in the barrier, the marshals over
+                // the wall, the other car driving away (the camera stays on the track side: never through the catch fence)
                 double sStop = sStart + S(TC) + VMin * KSlide;
-                Vector3 o = Outside(sStop);
-                Vector3 p = PrAbove(Lane(sStop - 30.0, wallL + 14f) + Vector3.up * 8.5f, 4f);
                 float e = PrSmooth((lt - 6.4f) / 6f);
-                Cam(p, pT + Vector3.up * 0.4f - o * 1.5f, Mathf.Lerp(40f, 31f, e), 0f, 0.05f, Hand(0.15f, 0.4f, 11.3f, lt), 1f);
+                Vector3 p = PrAbove(Lane(sStop - 15.0, -(cHw - 1.2f)) + Vector3.up * 3.0f, 2.5f);
+                Cam(p, pT + Vector3.up * 0.5f, Mathf.Lerp(34f, 25f, e), 0.12f, 0f, Hand(0.15f, 0.4f, 11.3f, lt), 1f);
             }
         }
         // the marshals behind the outside wall past the stopping point: flags up once the car is off
@@ -794,8 +1007,8 @@ public partial class GameManager
             float wave = PrSmooth((tau - TC - 1.0f) / 0.6f);
             Vector3 a = Lane(sStop + 15.0, wallL + 2.6f), b = Lane(sStop - 9.0, wallL + 2.4f);
             Put(mar1, a, Yaw(-o) - 20f); Put(mar2, b, Yaw(-o) + 15f);
-            if (mar1 != null) mar1.mix = wave;
-            if (mar2 != null) mar2.mix = wave;
+            if (mar1 != null) mar1.flag = wave;
+            if (mar2 != null) mar2.flag = wave;
             Vector3 car = carT != null ? carT.transform.position : a;
             Look(mar1, car, 0.6f); Look(mar2, car, 0.6f);
         }
@@ -805,20 +1018,34 @@ public partial class GameManager
             const float tau = TC + 8f; // stopped
             PoseCrashCar(carT, false, tau);
             Marshals(tau);
-            if (mar1 != null) mar1.mix = 1f;
-            if (mar2 != null) mar2.mix = 1f;
+            if (mar1 != null) mar1.flag = 1f;
+            if (mar2 != null) mar2.flag = 1f;
             double sStop = sStart + S(TC) + VMin * KSlide;
             Vector3 car = carT != null ? carT.transform.position : Lane(sStop, wallL);
             TrackAt(sStop, out Vector3 tg, out _, out _);
             Vector3 o = Outside(sStop);
-            Vector3 tp = car - o * 2.3f + tg * 1.4f; tp.y = WorldBuilder.H(tp.x, tp.z);
-            Put(teoA, tp, Yaw(car - tp));
-            Look(teoA, car + Vector3.up * 0.2f, 0.8f); // head down at his car
-            float e = PrSmooth(u);
-            Vector3 p0 = car - o * 6.5f + tg * 5f + Vector3.up * 1.7f, p1 = car - o * 24f - tg * 20f + Vector3.up * 17f;
-            Vector3 p = PrAbove(Vector3.Lerp(p0, p1, e), 1.2f);
-            Vector3 subj = Vector3.Lerp(Head(teoA, car), car + Vector3.up * 0.5f, 0.35f + 0.4f * e);
-            Cam(p, subj, Mathf.Lerp(32f, 44f, e), 0f, 0f, Hand(0.18f, 0.35f, 5.3f, lt), 0.5f);
+            Vector3 tp = car - o * 2.3f + tg * 1.6f; tp.y = WorldBuilder.H(tp.x, tp.z);
+            Put(teoA, tp, Yaw(car - tp) - 10f);
+            // head down at his car; then he looks up the road, after the car that put him there
+            float away = Ramp(u, 0.5f, 0.12f);
+            Vector3 down = car + Vector3.up * 0.2f, after = Lane(sStop + 80.0, 0f) + Vector3.up * 1.2f;
+            Look(teoA, Vector3.Lerp(down, after, away), 0.85f);
+            Vector3 head = Head(teoA, car + Vector3.up * 1.6f);
+            if (u < 0.55f)
+            {
+                // on the road, low and long: Teo and his car against the wall in the rain
+                float e = PrSmooth(u / 0.55f);
+                Vector3 p = PrAbove(car - o * (8.5f - 1.0f * e) - tg * 4.5f + Vector3.up * 1.25f, 1.0f);
+                Cam(p, Vector3.Lerp(head - Vector3.up * 0.3f, car + Vector3.up * 0.4f, 0.35f), 30f, -0.18f, 0.05f, Hand(0.16f, 0.4f, 5.3f, lt), 0.5f);
+            }
+            else
+            {
+                // the camera cranes up and away: a small figure by a broken car, the corner, the rain
+                float e = PrSmooth((u - 0.55f) / 0.45f);
+                Vector3 p0 = car - o * 7f + tg * 6f + Vector3.up * 2.2f, p1 = car - o * 24f + tg * 18f + Vector3.up * 16f;
+                Vector3 p = PrAbove(Vector3.Lerp(p0, p1, e), 1.2f);
+                Cam(p, Vector3.Lerp(head, car + Vector3.up * 0.5f, 0.4f + 0.3f * e), Mathf.Lerp(34f, 44f, e), 0f, 0f, Hand(0.18f, 0.35f, 5.9f, lt), 0.5f);
+            }
         }
 
         void Memory(float lt)
@@ -830,10 +1057,17 @@ public partial class GameManager
             TrackAt(s, out Vector3 tg, out _, out _);
             PoseCar(carT, p, Lane(s2, L2), tg, 0f, s, tau > 2.2f && tau < 3.6f);
             Vector3 subj = p + Vector3.up * 0.55f;
-            if (lt < 3.0f)
+            if (lt < 2.8f)
             {
                 Vector3 cp = Lane(cS + 5.0, cHw + 2.6f) + Vector3.up * 1.25f;
                 Cam(cp, subj, Lens(Vector3.Distance(cp, subj), 5f, 5f, 40f), 0f, -0.05f, Hand(0.12f, 0.6f, 2.3f, lt), 1f);
+            }
+            else if (lt < 5.4f && carT != null)
+            {
+                // onboard, over his shoulder from the roll hoop: his helmet, the nose, the corner coming
+                var ct = carT.transform; Vector3 f = Flat(ct.forward, tg);
+                Vector3 cp = ct.position + Vector3.up * 1.22f - f * 0.95f;
+                Cam(cp, ct.position + f * 22f + Vector3.up * 0.2f, 58f, 0f, 0f, Hand(0.25f, 3.5f, 4.7f, lt), 0.08f);
             }
             else
             {
@@ -842,204 +1076,402 @@ public partial class GameManager
             }
         }
 
-        // the car in the player's box, nose along the lane, the driver out of it
-        Vector3 BoxCar(bool rv)
+        // the player's car in its box, nose along the lane
+        Vector3 BoxCar() { Vector3 p = P(0f, 0f); PoseModel(p, pA, 0f); return p; }
+        // the mechanics kneeling at the garage-side wheels of the player's car (a front and a rear one)
+        void Mechanics()
         {
-            Vector3 p = SP(rv, 0f, 0f);
-            if (!rv) PoseModel(p, pA, 0f);
-            return p;
+            Put(m1, P(1.75f, 1.32f), Yaw(-pG));
+            Put(m2, P(-1.85f, 1.32f), Yaw(-pG));
         }
 
+        // LAST WINTER. Alone in the garage with Teo's old helmet in his hands: wide, then the helmet, then his face
         void Helmet(float lt, float u)
         {
-            Vector3 car = BoxCar(false);
-            Vector3 at = SP(false, 0.45f, 1.45f);
-            Put(drv, at, Yaw(-pG));
-            Look(drv, SP(false, 0.4f, 0f) + Vector3.up * 0.75f, 0.85f); // into the cockpit
-            Vector3 head = Head(drv, at + Vector3.up * 1.6f);
-            // wide from the lane (the whole car, him beside its cockpit), then a slow push-in that keeps the car in frame;
-            // he sits in the centre-left third, high enough to clear the captions
-            if (u < 0.5f)
+            BoxCar();
+            Vector3 at = P(PX(0.5f), PZ(2.3f));
+            Put(drv, at, Yaw(-pG) + 18f);
+            Vector3 fw = Fwd(drv), rt = Right(drv), head = Head(drv, at + Vector3.up * 1.66f);
+            // he looks at the helmet; at the end he lifts his head and looks out to the lane
+            float up = Ramp(u, 0.82f, 0.14f);
+            Look(drv, at + fw * 6f + Vector3.up * 1.6f, up);
+            Vector3 hc = at + fw * 0.38f + Vector3.up * 1.0f; // (the helmet, about)
+            if (u < 0.4f)
             {
-                float e = PrSmooth(u / 0.5f);
-                Vector3 p = SP(false, 4.5f - 1.0f * e, -8.6f) + Vector3.up * 1.7f;
-                Cam(p, head - Vector3.up * 0.35f, 42f, -0.3f, 0.12f, Hand(0.18f, 0.5f, 4.4f, lt));
+                // from the lane over the car's flank: him, the helmet, the empty garage behind
+                float e = PrSmooth(u / 0.4f);
+                Vector3 p = P(-0.8f + 0.4f * e, -3.5f + 0.3f * e, 1.85f);
+                Cam(p, head - Vector3.up * 0.45f, 27f, -0.2f, 0.1f, Hand(0.14f, 0.45f, 4.4f, lt));
+            }
+            else if (u < 0.72f)
+            {
+                // over his right shoulder (wide of it, so the line of sight clears it), down onto the helmet in his hands
+                float e = PrSmooth((u - 0.4f) / 0.32f);
+                if (drv != null && drv.prop != null && drv.prop.gameObject.activeSelf) hc = drv.prop.position + drv.prop.rotation * drv.helmetCentre;
+                Vector3 p = head + rt * 0.86f - fw * (0.5f - 0.08f * e) + Vector3.up * 0.42f;
+                Cam(p, hc, 34f - 3f * e, 0.1f, 0f, Hand(0.12f, 0.5f, 6.6f, lt), 0.1f);
             }
             else
             {
-                float e = PrSmooth((u - 0.5f) / 0.5f);
-                Vector3 p = SP(false, 3.4f - 0.5f * e, -6.4f + 0.8f * e) + Vector3.up * 1.6f;
-                Cam(p, head - Vector3.up * 0.25f, Mathf.Lerp(34f, 29f, e), -0.3f, 0.15f, Hand(0.15f, 0.5f, 6.6f, lt));
+                // his face, a little below his eyes, from the front right: he looks up
+                float e = PrSmooth((u - 0.72f) / 0.28f);
+                Vector3 p = head + fw * (1.75f - 0.2f * e) + rt * 0.55f - Vector3.up * 0.12f;
+                Cam(p, head - Vector3.up * 0.06f, 25f, 0.18f, 0.08f, Hand(0.12f, 0.5f, 7.1f, lt), 0.15f);
             }
         }
 
+        // the rival at his team's box: wide over the car, then low on him; he looks into the lens
         void RivalGarage(float lt, float u)
         {
-            Vector3 car = SP(true, 0f, 0f);
+            Vector3 car = R(0f, 0f);
             PoseCar(carA, car, car + rA, rA, 0f, 0.0, false);
-            Vector3 at = SP(true, -3.5f, Mathf.Min(1.4f, rGd - 0.4f));
-            Put(riv, at, Yaw(-rG));
-            Put(m1, SP(true, 1.65f, 1.25f), Yaw(-rG));
-            // wide from the lane with the car beside him, a slow push-in; Raske alone in the centre-left third
-            float e = PrSmooth(u);
-            Vector3 p = SP(true, -0.6f - 0.6f * e, -9.0f + 2.4f * e) + Vector3.up * 1.6f;
-            Vector3 head = Head(riv, at + Vector3.up * 1.6f);
-            Cam(p, head - Vector3.up * 0.3f, Mathf.Lerp(40f, 30f, e), -0.3f, 0.14f, Hand(0.12f, 0.4f, 8.8f, lt));
-            Look(riv, camPos, 0.75f); // into the lens
+            Vector3 at = R(-3.8f, RZ(1.7f));
+            Put(riv, at, Yaw(-rG) + 12f);
+            Put(m1, R(1.75f, -1.32f), Yaw(rG));
+            Put(m2, R(1.75f, 1.32f), Yaw(-rG));
+            Vector3 head = Head(riv, at + Vector3.up * 1.66f);
+            Vector3 fw = Fwd(riv), rt = Right(riv);
+            if (u < 0.42f)
+            {
+                float e = PrSmooth(u / 0.42f);
+                Vector3 p = R(1.8f - 1.4f * e, -7.6f, 2.1f);
+                Cam(p, R(-1.8f, 0.7f, 0.9f), 40f, 0f, 0.02f, Hand(0.12f, 0.4f, 8.8f, lt));
+                Look(riv, car + Vector3.up * 0.6f, 0.6f);
+            }
+            else
+            {
+                // low, a little to his left: a slow push-in; he turns from his car to the lens
+                float e = PrSmooth((u - 0.42f) / 0.58f);
+                Vector3 p = at + fw * (2.7f - 0.6f * e) - rt * 0.45f + Vector3.up * 1.05f;
+                Cam(p, head - Vector3.up * 0.12f, Mathf.Lerp(30f, 25f, e), -0.12f, 0.1f, Hand(0.1f, 0.4f, 9.4f, lt));
+                Look(riv, Vector3.Lerp(car + Vector3.up * 0.6f, camPos, Ramp(u, 0.58f, 0.12f)), 0.8f);
+            }
+        }
+
+        // a car pulling out of a box and away down the lane: x along it (m), z (out to the fast lane at -3.2 m)
+        static void PullOut(float lt, float start, float acc, float vmax, out float x, out float z, out float x2, out float z2)
+        {
+            float mv = Mathf.Max(0f, lt - start), ta = vmax / acc;
+            x = mv < ta ? 0.5f * acc * mv * mv : 0.5f * acc * ta * ta + vmax * (mv - ta);
+            z = -3.2f * PrSmooth(x / 9f);
+            x2 = x + 0.6f; z2 = -3.2f * PrSmooth(x2 / 9f);
         }
 
         void RivalLeaves(float lt, float u)
         {
-            float mv = Mathf.Max(0f, lt - 0.8f);
-            float x = mv < 3.2f ? 2.5f * mv * mv : 25.6f + 16f * (mv - 3.2f); // 5 m/s^2 to 16 m/s
-            float z = -3.2f * PrSmooth(x / 9f);
-            Vector3 p = SP(true, x, z), ahead = SP(true, x + 0.6f, -3.2f * PrSmooth((x + 0.6f) / 9f));
+            PullOut(lt, 0.8f, 5f, 16f, out float x, out float z, out float x2, out float z2);
+            Vector3 p = R(x, z), ahead = R(x2, z2);
             PoseCar(carA, p, ahead, rA, 0f, x, false);
-            Put(m1, SP(true, 0.5f, 1.4f), Yaw(-rG));
-            Put(m2, SP(true, -1.6f, 1.6f), Yaw(-rG) + 20f);
+            Put(m1, R(0.5f, RZ(1.6f)), Yaw(-rG));
+            Put(m2, R(-1.6f, RZ(1.9f)), Yaw(-rG) + 20f);
+            if (m2 != null) m2.fold = 1f;
             Look(m1, p + Vector3.up * 0.6f, 0.7f); Look(m2, p + Vector3.up * 0.6f, 0.7f);
-            Vector3 cp = SP(true, 24f, -4.6f) + Vector3.up * 0.8f, subj = p + Vector3.up * 0.5f;
+            // low in the fast lane ahead: it comes at us, passes, and the lens follows it away
+            Vector3 cp = R(24f, -4.7f, 0.75f), subj = p + Vector3.up * 0.5f;
             Cam(cp, subj, Lens(Vector3.Distance(cp, subj), 3.8f, 10f, 46f), 0f, -0.05f, Hand(0.12f, 0.6f, 12.4f, lt));
         }
 
-        void PitLane(float lt, float u, float d)
+        // the prologue's last beat: the player's car leaves its box for the first time; the crew watch it go
+        void PitLane(float lt, float u)
         {
-            const float v = 13f;
-            float x = -48f + v * lt;
-            Vector3 car = SP(false, x, -3.3f);
-            PoseModel(car, pA, (x + 48f) / 0.33f);
-            Vector3 kp = SP(false, 1.2f, Mathf.Min(1.5f, pGd - 0.3f));
-            Put(kid, kp, Yaw(-pG));
-            Put(adult, SP(false, 0.3f, Mathf.Min(1.9f, pGd)), Yaw(-pG) + 10f);
-            Look(kid, car + Vector3.up * 0.7f, 0.8f); Look(adult, car + Vector3.up * 0.7f, 0.6f);
-            Vector3 kh = Head(kid, kp + Vector3.up * 1.2f);
-            if (lt < 3.1f)
+            PullOut(lt, 1.4f, 2f, 12f, out float x, out float z, out float x2, out float z2);
+            Vector3 car = P(x, z);
+            PoseModel(car, Flat(P(x2, z2) - car, pA), x / 0.33f);
+            float cz = PZ(Mathf.Min(2.3f, pGd - 1.0f));
+            // the crew in a loose line across the garage mouth (inside the box's width), Lena among them
+            Put(m1, P(PX(-0.5f), cz), Yaw(-pG) - 8f); Put(m2, P(PX(0.55f), PZ(cz + 0.25f)), Yaw(-pG));
+            Put(lena, P(PX(1.6f), PZ(cz + 0.3f)), Yaw(-pG) - 6f); Put(m3, P(PX(2.65f), cz), Yaw(-pG) + 6f);
+            Vector3 carUp = car + Vector3.up * 0.6f;
+            Look(m1, carUp, 0.75f); Look(m2, carUp, 0.75f); Look(m3, carUp, 0.75f); Look(lena, carUp, 0.7f);
+            if (m2 != null) m2.clap = Ramp(lt, 1.6f, 0.4f) * (1f - Ramp(lt, 4.5f, 0.5f));
+            if (lt < 3.6f)
             {
-                Vector3 p = SP(false, 2.6f, Mathf.Min(4.4f, pGd + 1.2f)) + Vector3.up * 1.05f;
-                Cam(p, Vector3.Lerp(kh, car + Vector3.up * 0.5f, 0.55f), 40f, 0f, 0f, Hand(0.25f, 0.7f, 13.9f, lt));
+                // from inside the garage behind the crew: their backs, the car in the box going
+                Vector3 p = P(1.0f, cz + 2.4f, 1.75f);
+                Cam(p, P(Mathf.Min(x, 6f) + 0.8f, Mathf.Min(0f, z) * 0.6f, 0.75f), 46f, 0f, 0.0f, Hand(0.16f, 0.5f, 13.9f, lt));
+            }
+            else if (lt < 7.2f)
+            {
+                // low beside it from the garage side, tracking at walking pace: the whole car, the pit wall beyond
+                Vector3 p = PrAbove(car + pG * 4.5f - pA * 0.8f + Vector3.up * 0.6f, 0.45f);
+                Cam(p, car + pA * 0.6f + Vector3.up * 0.5f, 36f, 0f, -0.05f, Hand(0.12f, 1.4f, 14.3f, lt), 0.2f);
             }
             else
             {
-                float e = PrSmooth((lt - 3.1f) / Mathf.Max(1f, d - 3.1f));
-                Vector3 p = SP(false, 6.5f - 0.6f * e, -5.6f) + Vector3.up * 1.2f;
-                Cam(p, kh - Vector3.up * 0.2f, Mathf.Lerp(26f, 22f, e), 0.15f, 0f, Hand(0.15f, 0.5f, 14.7f, lt));
+                // from behind, low in the fast lane: it drives away towards the exit
+                PullOut(7.2f, 1.4f, 2f, 12f, out float xc, out _, out _, out _);
+                Vector3 p = P(xc - 12f, -3.2f, 0.7f), subj = car + Vector3.up * 0.5f;
+                Cam(p, subj, Lens(Vector3.Distance(p, subj), 2.6f, 12f, 40f), 0f, -0.05f, Hand(0.12f, 0.6f, 14.7f, lt));
             }
         }
 
-        // two people talking at the garage front beside the car's nose: Lena (x 3.4) and the driver (x 4.6)
+        // two people talking between the car and the garage, inside the box (clear of its pillars): Lena (lp) and the
+        // player (dp), facing each other, a little over a metre apart
         void Pair(out Vector3 lp, out Vector3 dp)
         {
-            lp = SP(false, 3.4f, Mathf.Min(2.2f, pGd)); dp = SP(false, 4.6f, Mathf.Min(2.0f, pGd - 0.2f));
+            lp = P(PX(-0.15f), PZ(2.6f)); dp = P(PX(0.95f), PZ(2.05f));
             Put(lena, lp, Yaw(dp - lp)); Put(drv, dp, Yaw(lp - dp));
         }
-        void Mechanics()
-        {
-            Put(m1, SP(false, 1.65f, 1.25f), Yaw(-pG));
-            Put(m2, SP(false, -1.55f, 1.25f), Yaw(-pG));
-        }
 
+        // Lena talks to him: a two-shot from the lane, then over his shoulder on her, then over hers on him (he nods)
         void Briefing(float lt, float u)
         {
-            BoxCar(false);
+            BoxCar();
             Mechanics();
             Pair(out Vector3 lp, out Vector3 dp);
-            Vector3 lh = Head(lena, lp + Vector3.up * 1.6f), dh = Head(drv, dp + Vector3.up * 1.6f);
-            Look(lena, dh, 0.8f);
-            Look(drv, lh + Vector3.up * (0.04f * Mathf.Sin(lt * 2.2f)), 0.8f); // listening, a small nod
-            if (u < 0.55f)
+            Vector3 lh = Head(lena, lp + Vector3.up * 1.62f), dh = Head(drv, dp + Vector3.up * 1.66f);
+            Look(lena, dh, 0.85f); Look(drv, lh, 0.85f);
+            if (lena != null) lena.talk = 1f;
+            if (drv != null) drv.nod = u > 0.66f ? Ramp(u, 0.74f, 0.05f) * (1f - Ramp(u, 0.86f, 0.05f)) : 0f;
+            Vector3 toL = PrFlat(lp - dp);
+            if (u < 0.34f)
             {
-                float e = PrSmooth(u / 0.55f);
-                Vector3 p = SP(false, 3.0f + 0.8f * e, -4.4f) + Vector3.up * 1.5f;
-                Cam(p, (lh + dh) * 0.5f - Vector3.up * 0.15f, 30f, 0f, 0.05f, Hand(0.18f, 0.5f, 15.5f, lt));
+                // the two-shot from past the car's nose (clear of the front wing), the garage behind them
+                float e = PrSmooth(u / 0.34f);
+                Vector3 mid = (lh + dh) * 0.5f;
+                Vector3 p = mid + pA * (3.7f - 0.5f * e) - pG * 2.7f; p.y = mid.y - 0.12f;
+                Cam(p, mid - Vector3.up * 0.2f, 31f, 0f, 0.06f, Hand(0.14f, 0.5f, 15.5f, lt));
+            }
+            else if (u < 0.67f)
+            {
+                Vector3 p = dh - toL * 0.62f - pG * 0.36f + Vector3.up * 0.04f;
+                Cam(p, lh - Vector3.up * 0.04f, 30f, 0.18f, 0.06f, Hand(0.14f, 0.6f, 16.1f, lt), 0.12f);
             }
             else
             {
-                Vector3 toL = PrFlat(lp - dp);
-                Vector3 p = dh - toL * 0.9f - pG * 0.45f + Vector3.up * 0.05f;
-                Cam(p, lh - Vector3.up * 0.05f, 30f, 0.2f, 0.05f, Hand(0.2f, 0.6f, 16.1f, lt), 0.15f);
+                Vector3 p = lh + toL * 0.62f - pG * 0.36f + Vector3.up * 0.06f;
+                Cam(p, dh - Vector3.up * 0.04f, 30f, -0.18f, 0.06f, Hand(0.14f, 0.6f, 16.7f, lt), 0.12f);
             }
         }
 
+        // a bad day: Lena, arms folded, and the player, head down; wide from the lane over the car, then close on him
         void Debrief(float lt, float u)
         {
-            BoxCar(false);
+            BoxCar();
             Mechanics();
             Pair(out Vector3 lp, out Vector3 dp);
-            Vector3 lh = Head(lena, lp + Vector3.up * 1.6f), dh = Head(drv, dp + Vector3.up * 1.6f);
+            Vector3 lh = Head(lena, lp + Vector3.up * 1.62f), dh = Head(drv, dp + Vector3.up * 1.66f);
+            if (lena != null) lena.fold = 1f;
             Look(lena, dh, 0.8f);
-            Look(drv, Vector3.Lerp(dp, lp, 0.35f) + Vector3.up * 0.2f, 0.9f); // head down
-            float e = PrSmooth(u);
-            Vector3 p = SP(false, 4.6f - 0.3f * e, -4.4f + 0.6f * e) + Vector3.up * 1.45f;
-            Cam(p, (lh + dh) * 0.5f - Vector3.up * 0.2f, Mathf.Lerp(30f, 25f, e), 0f, 0.05f, Hand(0.15f, 0.4f, 17.3f, lt));
-        }
-
-        void MiaWave(float lt, float u)
-        {
-            BoxCar(false);
-            Vector3 kp = SP(false, 4.4f, Mathf.Min(1.4f, pGd - 0.3f));
-            Put(kid, kp, Yaw(-pG));
-            Put(adult, SP(false, 5.3f, Mathf.Min(1.9f, pGd)), Yaw(-pG) - 15f);
-            float e = PrSmooth(u);
-            Vector3 p = SP(false, 5.3f - 0.4f * e, -2.9f + 0.5f * e) + Vector3.up * 1.0f;
-            Vector3 kh = Head(kid, kp + Vector3.up * 1.25f);
-            Cam(p, kh - Vector3.up * 0.15f, Mathf.Lerp(34f, 28f, e), -0.15f, 0.05f, Hand(0.2f, 0.6f, 18.2f, lt));
-            Look(kid, camPos, 0.7f); Look(adult, kh, 0.5f);
-        }
-
-        void MiaCheer(float lt, float u)
-        {
-            BoxCar(false);
-            Vector3 kp = SP(false, 4.0f, Mathf.Min(1.6f, pGd - 0.3f));
-            Put(kid, kp, Yaw(-pG));
-            Put(adult, SP(false, 5.0f, Mathf.Min(2.0f, pGd)), Yaw(-pG) - 10f);
-            Put(m1, SP(false, -0.8f, Mathf.Min(2.3f, pGd)), Yaw(-pG) + 10f);
-            Put(m2, SP(false, -2.0f, Mathf.Min(2.6f, pGd + 0.3f)), Yaw(-pG) + 20f);
-            Put(m3, SP(false, 0.6f, Mathf.Min(2.7f, pGd + 0.4f)), Yaw(-pG) - 5f);
-            Vector3 kh = Head(kid, kp + Vector3.up * 1.25f);
-            if (u < 0.45f)
+            Look(drv, Vector3.Lerp(dp, lp, 0.4f) + Vector3.up * 0.15f, 0.9f); // head down
+            Vector3 mid = (lh + dh) * 0.5f;
+            if (u < 0.5f)
             {
-                Vector3 p = SP(false, 1.5f, -6.0f) + Vector3.up * 2.0f;
-                Cam(p, SP(false, 1.2f, 1.8f) + Vector3.up * 1.0f, 42f, 0f, 0f, Hand(0.2f, 0.5f, 19.4f, lt));
+                // wide from past the nose: the two of them, the car, the silent garage
+                float e = PrSmooth(u / 0.5f);
+                Vector3 p = mid + pA * (4.8f - 0.6f * e) - pG * (3.4f - 0.4f * e); p.y = mid.y - 0.05f;
+                Cam(p, mid - Vector3.up * 0.35f, Mathf.Lerp(33f, 29f, e), 0.1f, 0.08f, Hand(0.14f, 0.4f, 17.3f, lt));
             }
             else
             {
-                float e = PrSmooth((u - 0.45f) / 0.55f);
-                Vector3 p = SP(false, 4.9f - 0.3f * e, -2.8f + 0.4f * e) + Vector3.up * 1.0f;
-                Cam(p, kh - Vector3.up * 0.1f, Mathf.Lerp(34f, 29f, e), -0.15f, 0.05f, Hand(0.25f, 0.7f, 20.6f, lt));
+                // close on his face, from the front and the lane side of it (Lena is in front of him), below his eyes:
+                // he looks down
+                float e = PrSmooth((u - 0.5f) / 0.5f);
+                Vector3 fw = Fwd(drv), rt = Right(drv);
+                Vector3 side = Vector3.Dot(rt, pG) < 0f ? rt : -rt; // (his side towards the lane)
+                Vector3 p = dh + fw * (1.25f - 0.15f * e) + side * 0.85f - Vector3.up * 0.28f;
+                Cam(p, dh - Vector3.up * 0.06f, 26f, 0f, 0.06f, Hand(0.12f, 0.4f, 17.9f, lt), 0.15f);
+                Look(drv, dh + fw * 2f - Vector3.up * 1.2f + side * 0.2f, 0.9f);
             }
-            Look(kid, camPos, 0.5f); Look(adult, kh, 0.5f);
         }
 
+        // a message from Mia: alone by his car he reads his phone; then over his shoulder on the screen; then he looks up
+        void Message(float lt, float u)
+        {
+            BoxCar();
+            Vector3 at = P(PX(-0.9f), PZ(2.2f));
+            Put(drv, at, Yaw(-pG) - 15f);
+            Vector3 fw = Fwd(drv), rt = Right(drv), head = Head(drv, at + Vector3.up * 1.66f);
+            if (drv != null) { drv.phone = 1f - 0.55f * Ramp(u, 0.8f, 0.12f); }
+            Look(drv, at + fw * 5f + Vector3.up * 1.7f, Ramp(u, 0.8f, 0.12f));
+            if (u < 0.36f)
+            {
+                // past the car's tail, three-quarters on him: alone by his car, the phone lights his face
+                float e = PrSmooth(u / 0.36f);
+                Vector3 p = P(-4.3f + 0.4f * e, -0.5f + 0.1f * e, 1.5f);
+                Cam(p, head - Vector3.up * 0.38f, 30f, -0.12f, 0.08f, Hand(0.14f, 0.5f, 18.2f, lt));
+            }
+            else if (u < 0.74f) PhoneShot(drv, head, fw, rt, lt, 18.8f);
+            else
+            {
+                float e = PrSmooth((u - 0.74f) / 0.26f);
+                Vector3 p = head + fw * (1.7f - 0.2f * e) + rt * 0.5f - Vector3.up * 0.14f;
+                Cam(p, head - Vector3.up * 0.08f, 25f, 0.15f, 0.08f, Hand(0.12f, 0.5f, 19.3f, lt), 0.15f);
+            }
+        }
+
+        // a podium / a win: the crew and Lena cheer and clap round him at the box; then his phone: Mia's message
+        void Cheer(float lt, float u)
+        {
+            BoxCar();
+            Group(lt);
+            float ph = Ramp(u, 0.48f, 0.08f);
+            if (drv != null) { drv.cheer = 1f - ph; drv.phone = ph; }
+            Vector3 dp = drv != null ? drv.pos : P(GX, PZ(1.9f));
+            Vector3 head = Head(drv, dp + Vector3.up * 1.66f), fw = Fwd(drv), rt = Right(drv);
+            if (u < 0.5f) GroupWide(u / 0.5f, lt, 19.4f);
+            else PhoneShot(drv, head, fw, rt, lt, 20.6f);
+        }
+        // in front of him and a little below his eyes: his face bent over the phone in his hands, the light of its screen
+        // (a point of view or an over-the-shoulder insert loses a phone held at the chest behind thumbs and shoulders)
+        void PhoneShot(FilmActor a, Vector3 head, Vector3 fw, Vector3 rt, float lt, float seed)
+        {
+            Vector3 hj = a != null ? a.rig.b[People.JHead].position : head;
+            Vector3 ph = a != null && a.prop != null && a.prop.gameObject.activeSelf ? a.prop.position : hj - Vector3.up * 0.48f + fw * 0.32f;
+            Vector3 p = hj + fw * 1.15f + rt * 0.35f - Vector3.up * 0.5f;
+            Cam(p, Vector3.Lerp(hj, ph, 0.45f), 30f, 0f, 0.05f, Hand(0.1f, 0.5f, seed, lt), 0.1f);
+        }
+        // the group from past the car's nose: the car in the foreground, the team cheering round him behind it
+        void GroupWide(float u, float lt, float seed)
+        {
+            float e = PrSmooth(u);
+            Vector3 p = P(5.6f - 0.5f * e, -2.6f + 0.4f * e, 1.4f);
+            Cam(p, P(0.3f, PZ(2.4f), 1.15f), 38f, 0f, 0.05f, Hand(0.2f, 0.5f, seed, lt));
+        }
+        // the celebrating group at the player's box, behind the car (as a team poses), inside the box's width: him in the
+        // middle, Lena, three of the crew, spaced a body apart
+        const float GX = 0.5f;
+        void Group(float lt)
+        {
+            Vector3 dp = P(PX(GX), PZ(2.1f));
+            Put(drv, dp, Yaw(-pG));
+            Put(lena, P(PX(GX + 1.7f), PZ(2.45f)), Yaw(-pG) - 20f);
+            Put(m1, P(PX(GX - 1.5f), PZ(2.65f)), Yaw(-pG) + 12f);
+            Put(m2, P(PX(GX - 3.0f), PZ(2.2f)), Yaw(-pG) + 22f);
+            Put(m3, P(PX(GX + 1.0f), PZ(3.0f)), Yaw(-pG) - 6f);
+            Vector3 dh = Head(drv, dp + Vector3.up * 1.66f);
+            Look(lena, dh, 0.6f); Look(m1, dh, 0.5f); Look(m2, dh, 0.5f); Look(m3, dh, 0.4f);
+            if (lena != null) lena.clap = Ramp(lt, 0.3f, 0.4f);
+            if (m1 != null) m1.cheer = Ramp(lt, 0.2f, 0.4f);
+            if (m2 != null) m2.clap = Ramp(lt, 0.5f, 0.4f);
+            if (m3 != null) m3.clap = Ramp(lt, 0.7f, 0.4f);   // (two cheer, three clap: a group, not a chorus line)
+        }
+
+        // a chapter: the team's box from a descending crane, then low on the car's nose
         void Establish(float lt, float u)
         {
-            Vector3 car = BoxCar(false);
+            Vector3 car = BoxCar();
             Mechanics();
-            Put(m3, SP(false, -3.4f, Mathf.Min(1.6f, pGd)), Yaw(-pG) + 25f);
+            Put(m3, P(PX(-3.0f), PZ(1.9f)), Yaw(-pG) + 25f);
             Look(m3, car + Vector3.up * 0.6f, 0.6f);
-            float e = PrSmooth(u);
-            Vector3 p = PrAbove(Vector3.Lerp(SP(false, -16f, -11f) + Vector3.up * 12f, SP(false, -6.5f, -4.6f) + Vector3.up * 2.4f, e), 1.5f);
-            Cam(p, SP(false, 0f, 0.8f) + Vector3.up * 0.5f, Mathf.Lerp(46f, 36f, e), 0f, 0f, Hand(0.18f, 0.35f, 21.8f, lt));
+            if (u < 0.56f)
+            {
+                float e = PrSmooth(u / 0.56f);
+                Vector3 p = PrAbove(Vector3.Lerp(P(-16f, -11f, 12f), P(-6.5f, -4.6f, 2.4f), e), 1.5f);
+                Cam(p, P(0f, 0.8f, 0.5f), Mathf.Lerp(46f, 36f, e), 0f, 0f, Hand(0.16f, 0.35f, 21.8f, lt));
+            }
+            else
+            {
+                float e = PrSmooth((u - 0.56f) / 0.44f);
+                Vector3 p = P(5.2f - 0.6f * e, -2.1f - 0.3f * e, 0.38f);
+                Cam(p, P(-0.6f, 0.4f, 0.5f), 36f, 0f, 0.1f, Hand(0.1f, 0.4f, 22.3f, lt), 0.15f);
+            }
         }
 
+        // the season's end: the team cheers round him; then low on him as he looks up at the sky and says Teo's name
         void Celebrate(float lt, float u)
         {
-            BoxCar(false);
-            Vector3 dp = SP(false, 3.6f, Mathf.Min(1.7f, pGd - 0.2f));
-            Put(drv, dp, Yaw(-pG));
-            Put(lena, SP(false, 5.0f, Mathf.Min(2.3f, pGd)), Yaw(-pG) - 20f);
-            Put(kid, SP(false, 2.3f, Mathf.Min(1.3f, pGd - 0.5f)), Yaw(-pG) + 15f);
-            Put(m1, SP(false, -0.6f, Mathf.Min(2.4f, pGd)), Yaw(-pG) + 10f);
-            Put(m2, SP(false, -1.9f, Mathf.Min(2.7f, pGd + 0.3f)), Yaw(-pG) + 20f);
-            Put(m3, SP(false, 0.8f, Mathf.Min(2.9f, pGd + 0.4f)), Yaw(-pG));
-            Vector3 dh = Head(drv, dp + Vector3.up * 1.6f);
-            Look(lena, dh, 0.6f); Look(kid, dh, 0.6f);
-            float e = PrSmooth(u), ang = Mathf.Lerp(-30f, 25f, e);
-            Vector3 dir = Quaternion.AngleAxis(ang, Vector3.up) * -pG;
-            Vector3 p = dp + dir * 4.2f + Vector3.up * 0.75f;
-            p.y = Mathf.Max(p.y, WorldBuilder.H(p.x, p.z) + 0.5f);
-            Cam(p, dh - Vector3.up * 0.25f, 36f, 0f, 0.1f, Hand(0.2f, 0.5f, 22.9f, lt));
+            BoxCar();
+            Group(lt);
+            float sky = Ramp(u, 0.52f, 0.12f);
+            if (drv != null) { drv.cheer = 1f - sky; drv.lookUp = sky; }
+            Vector3 dp = drv != null ? drv.pos : P(GX, PZ(2.1f));
+            Vector3 dh = Head(drv, dp + Vector3.up * 1.66f), fw = Fwd(drv), rt = Right(drv);
+            if (u < 0.5f)
+            {
+                // a low arc past the car's nose round the group (the car never between the lens and him)
+                float e = PrSmooth(u / 0.5f), ang = Mathf.Lerp(30f, 58f, e) * Mathf.Deg2Rad;
+                Vector3 p = dp + pA * (5.2f * Mathf.Cos(ang)) - pG * (5.2f * Mathf.Sin(ang)) + Vector3.up * 1.05f;
+                p.y = Mathf.Max(p.y, WorldBuilder.H(p.x, p.z) + 0.6f);
+                Cam(p, dh - Vector3.up * 0.4f, 40f, 0f, 0.1f, Hand(0.2f, 0.5f, 22.9f, lt));
+            }
+            else
+            {
+                // low at his side, between him and the car: he looks up, past the lens, at the sky
+                float e = PrSmooth((u - 0.5f) / 0.5f);
+                Vector3 side = Vector3.Dot(rt, pA) > 0f ? rt : -rt; // (towards the car's nose: the open side)
+                Vector3 hj = drv != null ? drv.rig.b[People.JHead].position : dh;
+                Vector3 p = hj + side * (1.35f - 0.1f * e) + fw * 0.65f - Vector3.up * 0.55f;
+                Cam(p, hj + Vector3.up * 0.04f, 31f, 0f, 0.02f, Hand(0.12f, 0.4f, 23.4f, lt), 0.15f);
+            }
         }
 
+        // ---------------------------------------------------------------- the crash's debris
+        // A handful of carbon chips thrown from the contact: one small mesh (a tetrahedron each), placed every frame from
+        // a closed-form path (a throw, one bounce, a slide), so a frozen shot-mode frame is the same as the played one.
+        sealed class Debris
+        {
+            readonly GameObject go; readonly Mesh mesh; readonly int n;
+            readonly Vector3[] v, local, vel, axis; readonly float[] spin;
+            Vector3 at; float ground; public bool Armed;
+            public Debris(Transform parent, Material m, int count, int seed)
+            {
+                n = count;
+                go = new GameObject("StoryDebris"); go.transform.SetParent(parent, false);
+                v = new Vector3[n * 4]; local = new Vector3[n * 4]; vel = new Vector3[n]; axis = new Vector3[n]; spin = new float[n];
+                var tri = new int[n * 12]; var nrm = new Vector3[n * 4];
+                var rnd = new System.Random(seed);
+                for (int i = 0; i < n; i++)
+                {
+                    float sz = 0.04f + 0.10f * (float)rnd.NextDouble();
+                    for (int k = 0; k < 4; k++)
+                    {
+                        var d = new Vector3((float)rnd.NextDouble() - 0.5f, ((float)rnd.NextDouble() - 0.5f) * 0.35f, (float)rnd.NextDouble() - 0.5f);
+                        local[i * 4 + k] = d * (2f * sz); nrm[i * 4 + k] = Vector3.up;
+                    }
+                    int b = i * 4, t = i * 12;
+                    tri[t] = b; tri[t + 1] = b + 1; tri[t + 2] = b + 2; tri[t + 3] = b; tri[t + 4] = b + 2; tri[t + 5] = b + 1;
+                    tri[t + 6] = b; tri[t + 7] = b + 3; tri[t + 8] = b + 1; tri[t + 9] = b + 1; tri[t + 10] = b + 3; tri[t + 11] = b + 2;
+                    vel[i] = new Vector3((float)rnd.NextDouble() * 2f - 1f, 0.3f + (float)rnd.NextDouble(), (float)rnd.NextDouble() * 2f - 1f);
+                    axis[i] = new Vector3((float)rnd.NextDouble() - 0.5f, (float)rnd.NextDouble() - 0.5f, (float)rnd.NextDouble() - 0.5f).normalized;
+                    spin[i] = 400f + 900f * (float)rnd.NextDouble();
+                }
+                mesh = new Mesh { name = "StoryDebris" };
+                mesh.vertices = v; mesh.normals = nrm; mesh.triangles = tri;
+                mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 400f);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = m;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
+                go.SetActive(false);
+            }
+            // where they fly from, the cars' velocity (m/s), the outside of the bend, the road's height there
+            public void Arm(Vector3 from, Vector3 carVel, Vector3 outside, float groundY)
+            {
+                at = from; ground = groundY + 0.015f; Armed = true;
+                Vector3 f = carVel.sqrMagnitude > 1e-4f ? carVel.normalized : Vector3.forward;
+                for (int i = 0; i < n; i++)
+                {
+                    var r = vel[i];
+                    vel[i] = carVel * (0.55f + 0.3f * r.y) + outside * (3.5f * r.x + 2f) + f * (2.5f * r.z) + Vector3.up * (2.2f + 3.2f * r.y);
+                }
+            }
+            // t s after the contact (scene time: the slow motion slows them too)
+            public void Pose(float t)
+            {
+                bool on = Armed && t >= 0f;
+                if (go.activeSelf != on) go.SetActive(on);
+                if (!on) return;
+                const float gy = 9.81f;
+                for (int i = 0; i < n; i++)
+                {
+                    Vector3 v0 = vel[i];
+                    float h0 = at.y - ground, tl = (v0.y + Mathf.Sqrt(v0.y * v0.y + 2f * gy * Mathf.Max(0f, h0))) / gy; // lands
+                    Vector3 p; float ang;
+                    if (t < tl) { p = at + v0 * t + Vector3.down * (0.5f * gy * t * t); ang = spin[i] * t; }
+                    else
+                    {
+                        Vector3 pl = at + v0 * tl; pl.y = ground;
+                        float u = t - tl, k = (1f - Mathf.Exp(-u * 3.5f)) / 3.5f;
+                        p = pl + new Vector3(v0.x, 0f, v0.z) * (0.45f * k); p.y = ground;
+                        ang = spin[i] * (tl + 0.3f * k);
+                    }
+                    var q = Quaternion.AngleAxis(ang, axis[i]);
+                    for (int k2 = 0; k2 < 4; k2++) v[i * 4 + k2] = p + q * local[i * 4 + k2];
+                }
+                mesh.vertices = v;
+            }
+            public void Destroy() { if (mesh != null) Object.Destroy(mesh); if (go != null) Object.Destroy(go); }
+        }
         // ---------------------------------------------------------------- overlay (OnGUI, instead of the menu)
         public void Gui()
         {
@@ -1062,13 +1494,14 @@ public partial class GameManager
             if (beat < 0) { UiKit.Rect(new Rect(0, 0, W, H), Color.black); return; }
             var c = cards[b]; int sc = c.scene;
 
-            // the flashback look: a cold dusk tint and a vignette
-            if (Flashback(sc))
+            // the film look: a vignette on every shot (a cold dusk tint and a deeper vignette for the flashbacks)
             {
-                // a cool haze that lifts the darks (the rain deck is dark enough), then a light vignette
-                UiKit.Rect(new Rect(0, 0, W, H), new Color(0.46f, 0.53f, 0.66f, 0.13f));
-                float vw = W * 0.16f, vh = H * 0.2f;
-                var dark = new Color(0.01f, 0.02f, 0.05f, 0.4f); var clear = new Color(0.01f, 0.02f, 0.05f, 0f);
+                bool fb = Flashback(sc);
+                // a cool haze that lifts the darks (the rain deck is dark enough)
+                if (fb) UiKit.Rect(new Rect(0, 0, W, H), new Color(0.46f, 0.53f, 0.66f, 0.13f));
+                float vw = W * (fb ? 0.16f : 0.12f), vh = H * (fb ? 0.2f : 0.16f);
+                var dark = fb ? new Color(0.01f, 0.02f, 0.05f, 0.4f) : new Color(0.02f, 0.02f, 0.02f, 0.26f);
+                var clear = new Color(dark.r, dark.g, dark.b, 0f);
                 UiKit.Gradient(new Rect(0, 0, W, vh), dark, clear);
                 UiKit.Gradient(new Rect(0, H - vh, W, vh), clear, dark);
                 UiKit.Gradient(new Rect(0, 0, vw, H), dark, clear, 0f, true);
@@ -1206,6 +1639,7 @@ public partial class GameManager
                     if (i < rf.Count && rf[i] != null) rf[i].gameObject.SetActive(!near);
                 }
                 GiveBackModel();
+                QuietPits(false);
                 if (g.model != null && !g.model.gameObject.activeSelf) g.model.gameObject.SetActive(true);
                 if (Weather.Index != savedWeather) { Weather.Index = savedWeather; Weather.PushGlobals(); Sky.SetWeather(Weather.Wetness); }
                 if (g.cam != null) { g.cam.nearClipPlane = ChaseNear; g.cam.fieldOfView = Fit(g.fovChase); }
@@ -1214,12 +1648,14 @@ public partial class GameManager
             }
             catch (System.Exception e) { Debug.LogWarning("StoryFilm finish: " + e.Message); }
             if (flagMesh != null) Object.Destroy(flagMesh);
+            if (phoneMesh != null) Object.Destroy(phoneMesh);
             if (poleMat != null) Object.Destroy(poleMat);
             if (yellowMat != null) Object.Destroy(yellowMat);
-            if (teamFlagMat != null) Object.Destroy(teamFlagMat);
+            if (phoneMat != null) Object.Destroy(phoneMat);
+            if (debrisMat != null) Object.Destroy(debrisMat);
             if (scrim != null) Object.Destroy(scrim);
             scrim = null;
-            flagMesh = null; poleMat = yellowMat = teamFlagMat = null;
+            flagMesh = phoneMesh = null; poleMat = yellowMat = phoneMat = debrisMat = null;
         }
 
         // ---------------------------------------------------------------- track helpers (as PreRace)

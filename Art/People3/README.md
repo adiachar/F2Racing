@@ -10,11 +10,7 @@ its text must ship in the game's credits), converted by the pack's maker:
 
 | Files | Who |
 |---|---|
-| fan_01 .. fan_16 | grandstand / paddock fans (7 women, 9 men) |
 | marshal_01 .. 03 | orange-overall track marshals |
-| official_01, 02 | race officials (suits) |
 | engineer_01 .. 04 | team engineers with headsets (tintable shirts) |
-| photographer_01 | trackside photographer (camera in the right hand) |
-| tv_presenter_01 | TV presenter (microphone in the right hand) |
 
-driver_01, driver_02: the pack's race drivers (CC0, MakeHuman base; Mixamo rig, 52 bones, A-pose; suit, gloves, boots, closed helmet with dark visor; `_tint.png`: white = team colour, grey 128 = accent; 2048 textures; ~18.5k tris). **Adi wants these as the game's driver (21 Nov).** The pack's crew_* were left out.
+Removed 2026-12-04 (Adi: remove the 3D models the game does not use; they stay in git history): driver_01 and driver_02 (the old pack drivers; the game's driver is now driver_anny / driver_new), fan_01..16, official_01/02, photographer_01 and tv_presenter_01 (the podium people pack people3p, never loaded by the game).

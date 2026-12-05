@@ -1,0 +1,36 @@
+# Tools/CompileCheck — compile the game scripts in seconds, and prove a refactor changes no compiled code
+
+SyntaxCheck only parses: a wrong name, a missing `using` or a type error passes it and fails 15 minutes later in the
+Unity cloud build. CompileCheck does a real C# compile of `Assets/Scripts` (everything Unity puts in Assembly-CSharp,
+Editor folders left out) against Unity's API, for the Android and the WebGL defines, in about 15 seconds.
+
+```bash
+cd Tools/CompileCheck
+dotnet run -c Release                                   # compile ../../Assets/Scripts: "compile OK" or the errors
+dotnet run -c Release -- ildiff <before>/Assets/Scripts <after>/Assets/Scripts [dumpDir]
+dotnet run -c Release -- modules ../../Assets/Scripts   # which folder uses which, and the loops between them
+dotnet run -c Release -- deps ../../Assets/Scripts      # the same per type (tab separated)
+```
+Then delete `bin/` and `obj/` (CLAUDE.md).
+
+## ildiff: the proof for a refactor
+Compiles both trees and compares the compiled code (IL) of every type, field and method, with every reference
+resolved by name. Two trees that differ only by moved files, moved classes or re-indented code print `IL IDENTICAL`.
+Anything else is listed per type (`- before`, `+ after`). It also prints the order of the types that have a
+`[RuntimeInitializeOnLoadMethod]` (Unity runs those in the order it finds them, which follows the file order).
+
+What it normalises, because the C# compiler numbers some hidden names by position: lambdas, closures and iterator
+state machines (`<>c__DisplayClass26_0`, `<Foo>b__26_0`, `<Foo>d__26`) are compared by the method they belong to,
+not by that number. Everything else must match exactly, including the order of fields.
+
+Known, explained differences for moves (see Docs/refactor/):
+- A `partial` class split over files in different folders (GameManager has 24 parts): the compiler orders its fields
+  and field initialisers by file order, so `.ctor` / `.cctor` show the same initialisers in another order.
+  `python3 Tools/CompileCheck/init_order_check.py <dumpDir> GameManager` checks that no initialiser reads a field
+  another one sets (then the order cannot matter).
+
+## Limits
+- Unity's API comes from the `UnityEngine.Modules` 2021.3 reference package (nuget.org), plus the few Unity 6 members
+  the game uses, added in `UnityRefs.cs`. If the game starts using another Unity 6-only API, this tool reports an
+  error the cloud build does not have: add the member to `UnityRefs.cs`. The cloud build stays the final word.
+- It does not compile shaders, and it does not run anything.

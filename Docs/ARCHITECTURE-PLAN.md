@@ -1,6 +1,6 @@
 # Code structure plan (for scaling and debugging)
 
-Status: **planned**. It will run after the frame-time investigation, in one coordinated step: the graphics account merges and pauses, the lead restructures, and the graphics account then rebases.
+Status: **in progress** (overnight run Dec 5-6 2026, restructure thread; log at the end of this file). Steps 1-3 of the order below run tonight; asmdefs wait (see "Why no asmdefs yet").
 
 ## Why
 `Assets/Scripts/Game/` holds 70+ files in one folder. `GameManager` is split across many partial files that share state freely, and every change recompiles everything. As the game grows (career, online, more tracks), this makes bugs hard to find and lets the two accounts get in each other's way.
@@ -48,3 +48,11 @@ Safety gates for every code step (agreed with the lead thread 2026-12-05):
 - Dedupe only byte-identical helpers; a copy that differs at all stays.
 - Folder moves before asmdefs. asmdefs only with a written dependency map showing no cycle (SyntaxCheck cannot see assembly boundaries), one module per commit, stop at the first error.
 - No Git LFS or history rewrite for now. Merged branches are deleted only after the lead has seen the list.
+
+## Proof tools (added Dec 5, restructure thread)
+- `Tools/CompileCheck` (README there): a real C# compile of `Assets/Scripts` against Unity's API in ~15 s (SyntaxCheck only parses), and `ildiff`: compiles two trees and compares the compiled code of every method. A step that only moves code must print `IL IDENTICAL`, or only differences that are explained and checked in its notes. This is the main proof for every step; the screenshots are the second.
+- Screenshots: the same build shot twice already differs (trees and crowd sway with time; Monza up to 74k pixels). So a step's shots are compared with main's outside that noise: `cmp_masked.py base1 base2 test` (noise mask = base1 vs base2, grown 4 px; a step passes with < 0.1 % of pixels different outside it).
+
+## Why no asmdefs yet (Dec 5 finding)
+`CompileCheck -- deps` shows the game scripts are one loop: 58 types (GameManager, the world, cars, people, UI, audio, diagnostics) all reach each other through some chain, and `GameManager` is a partial class in 24 files across every area, so it cannot be split between assemblies at all. An assembly per folder therefore needs code changes first (interfaces or events instead of direct calls), which is behaviour work, not a move. `CompileCheck -- modules` lists, per folder, exactly which type uses which, so this can be planned edge by edge. Examples that keep World and Rendering from being their own assemblies: `WorldBuilder -> Sky`, `Sky -> EnvTex / LightBake`, `PitGarage -> People / PitCrew / Livery`, `ModelInstancing -> DebugShots`, `SectorVisibility -> PerfStats`, `FarSkyline / Trackside / Grade / Sky -> TimeOfDay`, `RacingLineView -> LiveMesh`.
+Physics alone has no loop (it uses nothing of the game) and could be an assembly today, but that changes how IL2CPP builds the hottest code (every 240 Hz call into the car would cross assemblies). It waits for a device frame-time A/B on Adi's phone.

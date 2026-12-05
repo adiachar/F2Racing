@@ -939,7 +939,7 @@ def main():
         nm = A.nrm_png()
         if nm is not None: Image.fromarray(nm, 'RGB').save(f'{repo}/Assets/Resources/People2/people4_nrm.png', optimize=True)
     if 'people3' in only:
-        for group, fn in (('crew', 'people3'), ('podium', 'people3p')):
+        for group, fn in (('crew', 'people3'),):  # (the podium pack people3p was removed: never used by the game)
             print(fn, 'pack (Rocketbox, MIT):', group)
             A, bodies = people3.build_rocketbox(repo, ain, Q, group)
             write_pack(f'{repo}/Assets/Resources/People2/{fn}.bytes', None, bodies, [], external=A.rgba)

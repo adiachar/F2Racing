@@ -24,10 +24,11 @@
 // High (Lite): the same shadows on the player's car and driver for a fraction of the cost. The map (1024^2, 2 MB) is
 // drawn in the car BODY's own frame and kept: a car's shadows on itself only change when the sun turns against the body
 // (a corner, a kerb, pitch under braking), when the steering wheel (and the hands on it) turns, or when parts are shown
-// or hidden (the cockpit view's helmet and halo). So it is redrawn only then (at most every other frame), and once a
-// second whatever happens; between redraws only its matrix follows the car (one uniform). The player's car only (rivals
-// receive its shadow when beside it, but cast none here); 4 PCF reads at half-texel offsets (the same 1-2-1 kernel as
-// Ultra's 9 when centred), and none at all on pixels turned from the sun or outside the box (a uniform-cheap branch).
+// or hidden (the cockpit view's helmet and halo). So it is redrawn only then (a 2 deg sun turn or 10 deg of steering, at
+// most every 8th frame), and every 2 s whatever happens; between redraws only its matrix follows the car (one uniform).
+// The player's car only (rivals receive its shadow when beside it, but cast none here); 4 PCF reads at half-texel
+// offsets (the same 1-2-1 kernel as Ultra's 9 when centred), and none at all on pixels turned from the sun or outside
+// the box (a uniform-cheap branch).
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -46,8 +47,11 @@ public sealed class UltraShadow : MonoBehaviour
 
     public const int FullSize = 1536, LiteSize = 1024;
     static int Size => Lite ? LiteSize : FullSize;
-    const float CosTurn = 0.99996f;                  // redraw after the sun turned ~0.5 deg against the body (< 1 texel 0.7 m away)
-    const float SteerTurn = 4f;                      // ... or the steering wheel ~4 deg (the gloves' shadows)
+    // High's kept map (perf A/B on High, Dec 5: redrawn on every 0.5 deg it cost +3.6-4.8 % render and +9-14 % tris,
+    // nearly every other frame in corners): redrawn after the sun turned 2 deg against the body (a caster 0.3 m off its
+    // surface: ~1 cm), or the steering wheel 10 deg, at most every 8th frame, and every 2 s whatever happens
+    const float CosTurn = 0.99939f, SteerTurn = 10f, KeptAge = 2f;
+    const int KeptGap = 8;
     const float RaceR = 3.4f, MenuR = 1.3f;          // half the box (m): the car only (nose and wing ~2.7 m from its middle)
     const string Keyword = "F2_ULTRA_SHADOWS";
 
@@ -194,9 +198,9 @@ public sealed class UltraShadow : MonoBehaviour
         float steer = keptWheel != null ? keptWheel.localEulerAngles.z : 0f;
         int parts = Parts(keptModel);
         int f = Time.frameCount;
-        bool stale = !keptOk || parts != keptParts || now - keptAt > 1f || Vector3.Dot(sunB, keptSun) < CosTurn
+        bool stale = !keptOk || parts != keptParts || now - keptAt > KeptAge || Vector3.Dot(sunB, keptSun) < CosTurn
                      || Mathf.Abs(Mathf.DeltaAngle(steer, keptSteer)) > SteerTurn;
-        if (stale && (!keptOk || parts != keptParts || f - keptFrame >= 2))
+        if (stale && (!keptOk || parts != keptParts || f - keptFrame >= KeptGap))
         {
             keptMat = Draw(Car.position + Car.forward * 0.45f + Car.up * 0.55f, RaceR, fwd, carC, null);
             keptBodyL2W = keptBody.localToWorldMatrix;

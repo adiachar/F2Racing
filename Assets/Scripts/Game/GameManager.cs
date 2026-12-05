@@ -283,6 +283,7 @@ public partial class GameManager : MonoBehaviour
         Flash(MapNames[mapIdx]);
         StartReset(); // lights, launch, jump-start check (GameManagerStart.cs)
         ProgressBegin(); // safety rating, XP and race-rule tally of a race (GameManagerProgress.cs)
+        if (trainOn) TrainPlace(); // corner training: the restart button puts the car back before the corner (GameManagerTrain.cs)
     }
 
     // ---------------------------------------------------------------- rivals
@@ -1479,6 +1480,7 @@ public partial class GameManager : MonoBehaviour
         LoadMap(); ApplyWeather(); // the menu may have changed the weather
         if (raceLaps > 0) raceLaps = RaceDistanceLaps(raceLaps); // Settings > Race distance (GameManagerRaceControl.cs)
         menuOpen = false; ApplyScreenLock();
+        trainOn = false; trainState = 0;
         ResetCar(); Save();
         SessionStarted(); // qualifying timing, team livery (Qualifying.cs)
         PracticeBegin(); // practice: lap records and the best lap's ghost (GameManagerPractice.cs)
