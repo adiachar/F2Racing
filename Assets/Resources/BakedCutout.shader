@@ -76,7 +76,7 @@ Shader "F2/BakedCutout"
                 float2 tx = i.uv * _MainTex_TexelSize.zw;
                 float2 dx = ddx(tx), dy = ddy(tx);                             // (derivatives outside the branches)
                 // Uniform branches: the tree cards (_Veil 0) skip the veil, and with MSAA on (always, wherever the
-                // fence is drawn: Medium / High run 4x) the screen-dither path's two hashes are not computed at all.
+                // fence is drawn: Medium / High run 4x) the screen-dither path's second hash is not computed.
                 UNITY_BRANCH
                 if (_Veil > 0.5)
                 {
@@ -89,15 +89,20 @@ Shader "F2/BakedCutout"
                     float det = abs(dx.x * dy.y - dx.y * dy.x);
                     float an = clamp(rho / max(det, 1e-6), 1.0, 12.0);
                     float f = 1.0 - sqrt(1.0 - _Mean);
-                    float mean = min(1.0 - (1.0 - saturate(f * an)) * (1.0 - f), 0.7);
+                    float mean = min(1.0 - (1.0 - saturate(f * an)) * (1.0 - f), 0.62);
                     float aW = saturate(a);
+                    float2 sp = i.pos.xy;
+                    float ign = frac(52.9829189 * frac(dot(sp, float2(0.06711056, 0.00583715)))); // screen noise 0..1
                     UNITY_BRANCH
                     if (_F2Msaa > 0.5)
-                        a = lerp(aW, mean, veil);                              // MSAA: coverage
+                    {
+                        // MSAA: coverage. 4x MSAA has only 0, 1/4, 2/4, 3/4 and 4/4 to give, so a coverage that changes
+                        // over the fence would show as flat bands with stepped edges: a quarter-step of screen noise
+                        // spreads each step over the pixels instead (reads as the mesh's own grain)
+                        a = lerp(aW, mean + (ign - 0.5) * 0.25, veil);
+                    }
                     else
                     {
-                        float2 sp = i.pos.xy;
-                        float ign = frac(52.9829189 * frac(dot(sp, float2(0.06711056, 0.00583715))));
                         float ign2 = frac(52.9829189 * frac(dot(sp.yx + float2(17.0, 5.0), float2(0.06711056, 0.00583715))));
                         a = lerp(step(0.5, aW), step(ign, mean), step(ign2, veil)); // no MSAA: 0 / 1 per pixel
                     }
