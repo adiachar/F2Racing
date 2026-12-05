@@ -1352,8 +1352,117 @@ public static class EnvTex
     public static Texture2D Foliage()
     {
         if (foliage != null) return foliage;
-        leafPh = LoadPhoto("grass"); barkPh = LoadPhoto("bark"); LoadSprays();
         cr = new float[AW * AH]; cg = new float[AW * AH]; cb = new float[AW * AH]; ca = new float[AW * AH];
+        if (!LoadCards()) PaintCards(); // rendered 3D trees (Resources/Textures/treecards.bytes, Tools/Trees); painted without the file
+
+        // mean leaf colour per card (for tinting)
+        var done = new bool[AW * AH];
+        for (int k = 0; k < CardCount; k++)
+        {
+            int s = SlotOf[k], x0 = (s % 4) * CN, y0 = (s / 4) * CN; double r = 0, g = 0, b = 0; int n = 0;
+            for (int y = 0; y < CN; y++) for (int x = 0; x < CN; x++)
+            {
+                int i = (y0 + y) * AW + x0 + x; if (ca[i] < 0.5f || cg[i] < cr[i] * 1.2f) continue;
+                r += cr[i]; g += cg[i]; b += cb[i]; n++;
+            }
+            CardLeaf[k] = n > 0 ? new Color((float)(r / n), (float)(g / n), (float)(b / n)) : new Color(0.1f, 0.2f, 0.1f);
+        }
+        // colour into the cut-out texels: grown outwards from the leaves for a few texels, the rest the cell's mean leaf
+        // colour, so filtering across the silhouette never blends in a foreign colour
+        for (int i = 0; i < done.Length; i++) done[i] = ca[i] > 0.004f;
+        var grow = new System.Collections.Generic.List<int>();
+        for (int pass = 0; pass < 6 * (int)SC; pass++)
+        {
+            grow.Clear();
+            for (int y = 0; y < AH; y++) for (int x = 0; x < AW; x++)
+            {
+                int i = y * AW + x; if (done[i]) continue;
+                float r = 0, g = 0, b = 0; int n = 0;
+                if (x > 0 && done[i - 1] && ((x - 1) / CN == x / CN)) { r += cr[i - 1]; g += cg[i - 1]; b += cb[i - 1]; n++; }
+                if (x < AW - 1 && done[i + 1] && ((x + 1) / CN == x / CN)) { r += cr[i + 1]; g += cg[i + 1]; b += cb[i + 1]; n++; }
+                if (y > 0 && done[i - AW] && ((y - 1) / CN == y / CN)) { r += cr[i - AW]; g += cg[i - AW]; b += cb[i - AW]; n++; }
+                if (y < AH - 1 && done[i + AW] && ((y + 1) / CN == y / CN)) { r += cr[i + AW]; g += cg[i + AW]; b += cb[i + AW]; n++; }
+                if (n == 0) continue;
+                cr[i] = r / n; cg[i] = g / n; cb[i] = b / n; grow.Add(i);
+            }
+            for (int q = 0; q < grow.Count; q++) done[grow[q]] = true;
+        }
+        for (int k = 0; k < CardCount; k++)
+        {
+            int s = SlotOf[k], x0 = (s % 4) * CN, y0 = (s / 4) * CN;
+            for (int y = 0; y < CN; y++) for (int x = 0; x < CN; x++)
+            {
+                int i = (y0 + y) * AW + x0 + x; if (done[i]) continue;
+                cr[i] = CardLeaf[k].r * 0.8f; cg[i] = CardLeaf[k].g * 0.8f; cb[i] = CardLeaf[k].b * 0.8f;
+            }
+        }
+
+        // mip chain by hand: colour averaged by coverage (the cut-out fill never darkens the leaves), alpha remapped per
+        // cell so each level keeps the full level's coverage at the cut-off (Castano): distant trees neither thin out
+        // to sticks nor swell into blobs, and the alpha-to-coverage edge stays where the leaves are
+        var tex = new Texture2D(AW, AH, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 2 };
+        int w = AW, h = AH, cs = CN, mip = 0; float[] R = cr, G = cg, Bb = cb, A = ca;
+        var cov = new float[CardCount]; var scratch = new float[CN * CN];
+        var lut = new byte[4096]; for (int i = 0; i < 4096; i++) lut[i] = S(i / 4095f); // linear -> sRGB, a table: 700k texels
+        for (int s = 0; s < CardCount; s++)
+        {
+            int n = 0, x0 = (s % 4) * CN, y0 = (s / 4) * CN;
+            for (int y = 0; y < CN; y++) for (int x = 0; x < CN; x++) if (A[(y0 + y) * AW + x0 + x] >= 0.5f) n++;
+            cov[s] = n / (float)(CN * CN);
+        }
+        while (true)
+        {
+            var px = new Color32[w * h];
+            for (int i = 0; i < px.Length; i++) px[i] = new Color32(lut[(int)(Mathf.Clamp01(R[i]) * 4095f)], lut[(int)(Mathf.Clamp01(G[i]) * 4095f)], lut[(int)(Mathf.Clamp01(Bb[i]) * 4095f)], B(A[i]));
+            if (mip > 0 && cs >= 2)
+                for (int s = 0; s < CardCount; s++)
+                {
+                    if (cov[s] <= 0f) continue;
+                    int x0 = (s % 4) * cs, y0 = (s / 4) * cs, n = cs * cs, q = 0;
+                    for (int y = 0; y < cs; y++) for (int x = 0; x < cs; x++) scratch[q++] = A[(y0 + y) * w + x0 + x];
+                    System.Array.Sort(scratch, 0, n);
+                    float t = Mathf.Clamp(scratch[Mathf.Clamp(n - Mathf.RoundToInt(cov[s] * n), 0, n - 1)], 0.03f, 0.97f);
+                    for (int y = 0; y < cs; y++) for (int x = 0; x < cs; x++)
+                    {
+                        int i = (y0 + y) * w + x0 + x; float a = A[i];
+                        a = a < t ? a * 0.5f / t : 0.5f + (a - t) * 0.5f / (1f - t);
+                        px[i].a = B(a);
+                    }
+                }
+            tex.SetPixels32(px, mip);
+            if (w == 1 && h == 1) break;
+            int nw = Mathf.Max(1, w / 2), nh = Mathf.Max(1, h / 2);
+            var nR = new float[nw * nh]; var nG = new float[nw * nh]; var nB = new float[nw * nh]; var nA = new float[nw * nh];
+            for (int y = 0; y < nh; y++) for (int x = 0; x < nw; x++)
+            {
+                int xa = Mathf.Min(x * 2, w - 1), xb = Mathf.Min(x * 2 + 1, w - 1), ya = Mathf.Min(y * 2, h - 1), yb = Mathf.Min(y * 2 + 1, h - 1);
+                int i0 = ya * w + xa, i1 = ya * w + xb, i2 = yb * w + xa, i3 = yb * w + xb, o = y * nw + x;
+                float sa = A[i0] + A[i1] + A[i2] + A[i3];
+                if (sa > 0.01f)
+                {
+                    nR[o] = (R[i0] * A[i0] + R[i1] * A[i1] + R[i2] * A[i2] + R[i3] * A[i3]) / sa;
+                    nG[o] = (G[i0] * A[i0] + G[i1] * A[i1] + G[i2] * A[i2] + G[i3] * A[i3]) / sa;
+                    nB[o] = (Bb[i0] * A[i0] + Bb[i1] * A[i1] + Bb[i2] * A[i2] + Bb[i3] * A[i3]) / sa;
+                }
+                else { nR[o] = (R[i0] + R[i1] + R[i2] + R[i3]) * 0.25f; nG[o] = (G[i0] + G[i1] + G[i2] + G[i3]) * 0.25f; nB[o] = (Bb[i0] + Bb[i1] + Bb[i2] + Bb[i3]) * 0.25f; }
+                nA[o] = sa * 0.25f;
+            }
+            R = nR; G = nG; Bb = nB; A = nA; w = nw; h = nh; cs /= 2; mip++;
+        }
+        // GPU-compressed (ETC2 on phones, DXT5 on desktop / WebGL; the hand-made mips are kept): 2.8 MB instead of 11 MB
+        if (SystemInfo.SupportsTextureFormat(TextureFormat.ETC2_RGBA8) || SystemInfo.SupportsTextureFormat(TextureFormat.DXT5))
+        { tex.Apply(false, false); tex.Compress(true); }
+        tex.Apply(false, true);
+        cr = cg = cb = ca = null; spA = spL = null; spN = 0;
+        Bytes += AW * AH * 4 / 3; // (compressed: 1 byte per texel)
+        return foliage = tex;
+    }
+
+    // The procedural cards (before the rendered ones; still the fallback): spruce, park tree, oak, poplar, umbrella pine,
+    // palm and the two forest-edge groves painted as leaf clusters into cr / cg / cb / ca.
+    static void PaintCards()
+    {
+        leafPh = LoadPhoto("grass"); barkPh = LoadPhoto("bark"); LoadSprays();
         rnd = new System.Random(5);
         Color bark = new Color(0.20f, 0.14f, 0.10f), palmBark = new Color(0.36f, 0.30f, 0.22f);
         Color barkDark = new Color(0.07f, 0.06f, 0.05f);                       // deciduous trunks: thin and dark, in the crown's shade
@@ -1476,108 +1585,37 @@ public static class EnvTex
                 Crown(x, 26f + R01() * 14f, rx, 34f + R01() * 8f, 6, 6.5f, 1.8f, bush * (0.9f + 0.2f * R01()), 0, 2.2f);
             }
         }
+    }
 
-        // mean leaf colour per card (for tinting)
-        var done = new bool[AW * AH];
-        for (int k = 0; k < CardCount; k++)
+    // The rendered cards (Tools/Trees: 3D trees grown and path-traced offline, photo leaf sprays, packed by pack_cards.py):
+    // "F2TC", uint32 + JPEG colour, uint32 + PNG alpha, 2048 x 1024 in this atlas's layout, colour straight (not
+    // premultiplied), the leaves' mean per card matched to the painted card's (same tints on every circuit). Decoded into
+    // cr / cg / cb / ca (linear); the dilation, CardLeaf and the hand-made mips below run on them as on the painting.
+    // Same texture size and format: no cost per frame; load time is shorter than painting. false = no / bad file.
+    public static bool NoTreeCards; // shot / A-B switch (DebugShots treecards=0): the painted cards
+    static bool LoadCards()
+    {
+        if (NoTreeCards) return false;
+        try
         {
-            int s = SlotOf[k], x0 = (s % 4) * CN, y0 = (s / 4) * CN; double r = 0, g = 0, b = 0; int n = 0;
-            for (int y = 0; y < CN; y++) for (int x = 0; x < CN; x++)
+            var ta = Resources.Load<TextAsset>("Textures/treecards");
+            if (ta == null) return false;
+            var r = new System.IO.BinaryReader(new System.IO.MemoryStream(ta.bytes));
+            if (r.ReadByte() != 'F' || r.ReadByte() != '2' || r.ReadByte() != 'T' || r.ReadByte() != 'C') return false;
+            var jpg = r.ReadBytes((int)r.ReadUInt32()); var png = r.ReadBytes((int)r.ReadUInt32());
+            Resources.UnloadAsset(ta);
+            var tc = new Texture2D(2, 2, TextureFormat.RGBA32, false, false); var tl = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+            bool ok = ImageConversion.LoadImage(tc, jpg, false) && ImageConversion.LoadImage(tl, png, false) && tc.width == AW && tc.height == AH && tl.width == AW && tl.height == AH;
+            if (ok)
             {
-                int i = (y0 + y) * AW + x0 + x; if (ca[i] < 0.5f || cg[i] < cr[i] * 1.2f) continue;
-                r += cr[i]; g += cg[i]; b += cb[i]; n++;
+                var pc = tc.GetPixels32(); var pa = tl.GetPixels32();
+                var lut = new float[256]; for (int i = 0; i < 256; i++) { float c = i / 255f; lut[i] = c <= 0.04045f ? c / 12.92f : Mathf.Pow((c + 0.055f) / 1.055f, 2.4f); }
+                for (int i = 0; i < pc.Length; i++) { cr[i] = lut[pc[i].r]; cg[i] = lut[pc[i].g]; cb[i] = lut[pc[i].b]; ca[i] = pa[i].r / 255f; }
             }
-            CardLeaf[k] = n > 0 ? new Color((float)(r / n), (float)(g / n), (float)(b / n)) : new Color(0.1f, 0.2f, 0.1f);
+            Object.Destroy(tc); Object.Destroy(tl);
+            return ok;
         }
-        // colour into the cut-out texels: grown outwards from the leaves for a few texels, the rest the cell's mean leaf
-        // colour, so filtering across the silhouette never blends in a foreign colour
-        for (int i = 0; i < done.Length; i++) done[i] = ca[i] > 0.004f;
-        var grow = new System.Collections.Generic.List<int>();
-        for (int pass = 0; pass < 6 * (int)SC; pass++)
-        {
-            grow.Clear();
-            for (int y = 0; y < AH; y++) for (int x = 0; x < AW; x++)
-            {
-                int i = y * AW + x; if (done[i]) continue;
-                float r = 0, g = 0, b = 0; int n = 0;
-                if (x > 0 && done[i - 1] && ((x - 1) / CN == x / CN)) { r += cr[i - 1]; g += cg[i - 1]; b += cb[i - 1]; n++; }
-                if (x < AW - 1 && done[i + 1] && ((x + 1) / CN == x / CN)) { r += cr[i + 1]; g += cg[i + 1]; b += cb[i + 1]; n++; }
-                if (y > 0 && done[i - AW] && ((y - 1) / CN == y / CN)) { r += cr[i - AW]; g += cg[i - AW]; b += cb[i - AW]; n++; }
-                if (y < AH - 1 && done[i + AW] && ((y + 1) / CN == y / CN)) { r += cr[i + AW]; g += cg[i + AW]; b += cb[i + AW]; n++; }
-                if (n == 0) continue;
-                cr[i] = r / n; cg[i] = g / n; cb[i] = b / n; grow.Add(i);
-            }
-            for (int q = 0; q < grow.Count; q++) done[grow[q]] = true;
-        }
-        for (int k = 0; k < CardCount; k++)
-        {
-            int s = SlotOf[k], x0 = (s % 4) * CN, y0 = (s / 4) * CN;
-            for (int y = 0; y < CN; y++) for (int x = 0; x < CN; x++)
-            {
-                int i = (y0 + y) * AW + x0 + x; if (done[i]) continue;
-                cr[i] = CardLeaf[k].r * 0.8f; cg[i] = CardLeaf[k].g * 0.8f; cb[i] = CardLeaf[k].b * 0.8f;
-            }
-        }
-
-        // mip chain by hand: colour averaged by coverage (the cut-out fill never darkens the leaves), alpha remapped per
-        // cell so each level keeps the full level's coverage at the cut-off (Castano): distant trees neither thin out
-        // to sticks nor swell into blobs, and the alpha-to-coverage edge stays where the leaves are
-        var tex = new Texture2D(AW, AH, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 2 };
-        int w = AW, h = AH, cs = CN, mip = 0; float[] R = cr, G = cg, Bb = cb, A = ca;
-        var cov = new float[CardCount]; var scratch = new float[CN * CN];
-        var lut = new byte[4096]; for (int i = 0; i < 4096; i++) lut[i] = S(i / 4095f); // linear -> sRGB, a table: 700k texels
-        for (int s = 0; s < CardCount; s++)
-        {
-            int n = 0, x0 = (s % 4) * CN, y0 = (s / 4) * CN;
-            for (int y = 0; y < CN; y++) for (int x = 0; x < CN; x++) if (A[(y0 + y) * AW + x0 + x] >= 0.5f) n++;
-            cov[s] = n / (float)(CN * CN);
-        }
-        while (true)
-        {
-            var px = new Color32[w * h];
-            for (int i = 0; i < px.Length; i++) px[i] = new Color32(lut[(int)(Mathf.Clamp01(R[i]) * 4095f)], lut[(int)(Mathf.Clamp01(G[i]) * 4095f)], lut[(int)(Mathf.Clamp01(Bb[i]) * 4095f)], B(A[i]));
-            if (mip > 0 && cs >= 2)
-                for (int s = 0; s < CardCount; s++)
-                {
-                    if (cov[s] <= 0f) continue;
-                    int x0 = (s % 4) * cs, y0 = (s / 4) * cs, n = cs * cs, q = 0;
-                    for (int y = 0; y < cs; y++) for (int x = 0; x < cs; x++) scratch[q++] = A[(y0 + y) * w + x0 + x];
-                    System.Array.Sort(scratch, 0, n);
-                    float t = Mathf.Clamp(scratch[Mathf.Clamp(n - Mathf.RoundToInt(cov[s] * n), 0, n - 1)], 0.03f, 0.97f);
-                    for (int y = 0; y < cs; y++) for (int x = 0; x < cs; x++)
-                    {
-                        int i = (y0 + y) * w + x0 + x; float a = A[i];
-                        a = a < t ? a * 0.5f / t : 0.5f + (a - t) * 0.5f / (1f - t);
-                        px[i].a = B(a);
-                    }
-                }
-            tex.SetPixels32(px, mip);
-            if (w == 1 && h == 1) break;
-            int nw = Mathf.Max(1, w / 2), nh = Mathf.Max(1, h / 2);
-            var nR = new float[nw * nh]; var nG = new float[nw * nh]; var nB = new float[nw * nh]; var nA = new float[nw * nh];
-            for (int y = 0; y < nh; y++) for (int x = 0; x < nw; x++)
-            {
-                int xa = Mathf.Min(x * 2, w - 1), xb = Mathf.Min(x * 2 + 1, w - 1), ya = Mathf.Min(y * 2, h - 1), yb = Mathf.Min(y * 2 + 1, h - 1);
-                int i0 = ya * w + xa, i1 = ya * w + xb, i2 = yb * w + xa, i3 = yb * w + xb, o = y * nw + x;
-                float sa = A[i0] + A[i1] + A[i2] + A[i3];
-                if (sa > 0.01f)
-                {
-                    nR[o] = (R[i0] * A[i0] + R[i1] * A[i1] + R[i2] * A[i2] + R[i3] * A[i3]) / sa;
-                    nG[o] = (G[i0] * A[i0] + G[i1] * A[i1] + G[i2] * A[i2] + G[i3] * A[i3]) / sa;
-                    nB[o] = (Bb[i0] * A[i0] + Bb[i1] * A[i1] + Bb[i2] * A[i2] + Bb[i3] * A[i3]) / sa;
-                }
-                else { nR[o] = (R[i0] + R[i1] + R[i2] + R[i3]) * 0.25f; nG[o] = (G[i0] + G[i1] + G[i2] + G[i3]) * 0.25f; nB[o] = (Bb[i0] + Bb[i1] + Bb[i2] + Bb[i3]) * 0.25f; }
-                nA[o] = sa * 0.25f;
-            }
-            R = nR; G = nG; Bb = nB; A = nA; w = nw; h = nh; cs /= 2; mip++;
-        }
-        // GPU-compressed (ETC2 on phones, DXT5 on desktop / WebGL; the hand-made mips are kept): 2.8 MB instead of 11 MB
-        if (SystemInfo.SupportsTextureFormat(TextureFormat.ETC2_RGBA8) || SystemInfo.SupportsTextureFormat(TextureFormat.DXT5))
-        { tex.Apply(false, false); tex.Compress(true); }
-        tex.Apply(false, true);
-        cr = cg = cb = ca = null; spA = spL = null; spN = 0;
-        Bytes += AW * AH * 4 / 3; // (compressed: 1 byte per texel)
-        return foliage = tex;
+        catch (System.Exception e) { Debug.LogWarning("EnvTex: tree cards: " + e.Message); return false; }
     }
 
     // ---------------------------------------------------------------- undergrowth tiles (ModelLib's model atlas)
