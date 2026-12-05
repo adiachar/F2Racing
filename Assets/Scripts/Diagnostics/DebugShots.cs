@@ -28,6 +28,7 @@
 //   micro    0 = the car close-up detail off (CarMicro.cs: tyre tread grain, paint peel)   default 1
 //   ultralook 1 = the Ultra-only look extras on (UltraLook.cs: live mirrors, bloom, live car reflections)   default 0
 //   flap     0..1: every car's rear-wing flap this far open (CarModelFlap.cs)   default: from the physics (closed in shots)
+//   drs      0 | 1 | 2: the player's DRS off / armed / open (Rookie, Challenger: the HUD's DRS box; RaceHud.DrsTick)   default as it is
 //   ghost    m: the practice ghost car (GameManagerPractice.cs) this far ahead of the player on the racing line
 //   mode     practice: with menu=setup, the Practice mode's setup (lap records band)
 //   pen      s: the player serving a live penalty of this many seconds in every shot (ghost look; banner needs hud=1;
@@ -88,6 +89,7 @@ public partial class GameManager
     bool shotFreeze;          // shot mode: no physics steps (part of Paused)
     int shotCars = -1; float shotDmg;        // shot mode: number of rivals (overrides the menu's count), -1 = normal play
     float shotLat = float.NaN;               // shot mode, lat=: the player's car this far from the centreline (m, + = left), not on the racing line
+    int shotDrs = -1;                        // shot mode, drs=: the player's DRS 0 off / 1 armed / 2 open, -1 = as it is
     bool shotHud;             // shot mode: draw the HUD
     bool ShotsHideHud => shotFreeze && !shotHud;
     static readonly string[] ShotCamNames = { "chase", "far", "cockpit", "halo", "tv" }; // camMode 0-4
@@ -134,6 +136,7 @@ public partial class GameManager
         if (DebugShots.GetF(q, "print", 1f) < 0.5f) Shader.SetGlobalFloat("_F2PrintK", 0f); // print=0: the solid compound ring (CarMicro.cs), for before / after shots
         if (DebugShots.GetF(q, "micro", 1f) < 0.5f) Shader.SetGlobalFloat("_F2MicroK", 0f); // micro=0: the car close-up detail (CarMicro.cs) off, for before / after shots
         CarModel.ShotFlap = DebugShots.GetF(q, "flap", -1f); // flap=0..1: every car's rear wing that far open (CarModelFlap.cs; physics frozen in shots)
+        shotDrs = Mathf.RoundToInt(DebugShots.GetF(q, "drs", -1f)); // drs=0|1|2: the player's DRS off / armed / open (RaceHud.DrsTick)
         shotPen = Mathf.Max(0f, DebugShots.GetF(q, "pen", 0f)); shotPenG = Mathf.Min(1f, DebugShots.GetF(q, "peng", -1f)); // pen=, peng= (PenaltyServe.cs)
     }
 
@@ -168,6 +171,7 @@ public partial class GameManager
             rivals[k].car.gridHold = false;
             if (shotDmg > 0f) rivals[k].car.damage.wingFL = shotDmg;
         }
+        if (shotDrs >= 0) { car.otArmed = shotDrs >= 1; car.aeroX = shotDrs >= 2 ? 1 : 0; } // drs= (the HUD's DRS box)
         ShotsAlongside(i, hw); // side=<m>: rival 0 alongside (GameManagerLookBack.cs)
         ShotsThreeWide(i, hw); // three=1 (ShotCine.cs)
         camMode = camIdx;

@@ -676,6 +676,18 @@ namespace FormulaSim
 
         public void Reset() { for (int i = 0; i < lastT.Length; i++) lastT[i] = double.NaN; }
 
+        // DRS for the Rookie / Challenger cars (no battery, so no Overtake Mode; Adi, Dec 5): in a race the rear wing
+        // may open on the straights only while the car is armed (Update: within Window s of the car ahead at a detection
+        // point, from lap 2, never under the safety car); in practice and qualifying it opens freely, as before. The game
+        // calls this after Update; dt = s since the last call. The physics still opens and closes the wing by itself
+        // (CarConfig.activeAero); a wing that is open when the car stops being armed closes at the physics' own rate.
+        public static void Drs(FormulaCar car, bool race, double dt)
+        {
+            bool free = !race || car.otArmed;
+            car.cfg.activeAero = free;
+            if (!free && car.aeroX > 0) car.aeroX = Math.Max(0, car.aeroX - 8 * dt);
+        }
+
         // the car is at track point idx at time t. allowed = false: never armed now (lap 1, safety car / VSC, pit lane).
         public void Update(FormulaCar car, int idx, double t, bool allowed)
         {

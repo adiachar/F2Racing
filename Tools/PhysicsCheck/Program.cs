@@ -1804,8 +1804,8 @@ if (args.Length > 0 && args[0] == "traffic")
                     tows[k] = best;
                 }
                 for (int k = 0; k < m; k++) { C(k).car.tow = tows[k]; otr.Update(C(k).car, C(k).idx, time, C(k).lap >= 2); }
-                // DRS=1 (the junior classes): the straight-mode wings only when armed (within 1 s at a detection point)
-                if (tDrs && tCls > 0) for (int k = 0; k < m; k++) C(k).car.cfg.activeAero = C(k).car.otArmed;
+                // DRS=1 (the junior classes): the straight-mode wings only when armed (within 1 s at a detection point), as the game
+                if (tDrs && tCls > 0) for (int k = 0; k < m; k++) OvertakeRule.Drs(C(k).car, true, 4 * H);
                 if (pl != null) pl.Think(4 * H, time, null, null, -1, 0);
                 for (int k = 0; k < n; k++) ais[k].Think(4 * H, time, ais, pl?.car, pl != null ? pl.idx : -1, pl != null ? pl.lateral : 0);
                 if (Environment.GetEnvironmentVariable("TRACEDRV") != null && time > double.Parse(Environment.GetEnvironmentVariable("TFROM")) && time < double.Parse(Environment.GetEnvironmentVariable("TFROM")) + 3)

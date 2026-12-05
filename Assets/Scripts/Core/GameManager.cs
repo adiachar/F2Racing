@@ -348,7 +348,7 @@ public partial class GameManager : MonoBehaviour
     // one physics step for every rival; they think 60 times a second
     void StepRivals()
     {
-        if (form != null) { FormRivals(); return; } // the formation lap: its own pace, the grid order, the slots (GameManagerFormation.cs)
+        if (form != null) { DrsTick(H); FormRivals(); return; } // the formation lap: its own pace, the grid order, the slots (GameManagerFormation.cs); no DRS (RaceHud.cs)
         if (raceTime >= Countdown && aiTick++ % 4 == 0)
         {
             UpdateTow();
