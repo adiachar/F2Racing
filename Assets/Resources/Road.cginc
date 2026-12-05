@@ -400,22 +400,29 @@ fixed4 frag (v2f i) : SV_Target
         half bar = Band(a, -0.15, 0.15, wa) * Band(l, -1.0, 1.0, wl);
         half arms = Band(a, -1.2, 0.15, wa) * (Band(l, 0.85, 1.0, wl) + Band(l, -1.0, -0.85, wl));
         paint = max(paint, max(bar, arms));
-        // oil drops and rubber dust under the standing car (its middle ~2.8 m behind the bar)
-        float2 st = float2((a + 2.8) / 1.7, l / 0.6);
-        half stain = (half)saturate(1.0 - dot(st, st));
         // launch marks on this side of the grid: from the nearest same-side slot whose rear wheels (4.6 m behind its
-        // bar) are at or behind this point, and the one before it (16 m further back), each a pair of 0.42 m wide
+        // bar) are at or behind this point (and, HQ, the one before it, 16 m further back), each a pair of 0.42 m wide
         // wheel tracks 1.6 m apart round its slot's line, drifting a little per start
         float S = lat > 0.0 ? 1.0 : -1.0, par = lat > 0.0 ? 0.0 : 1.0; // left: even slots, right: odd
         float u = (_Grid.x - 4.6 - along) / _Grid.y;
         float k1 = max(2.0 * ceil((u - par) * 0.5) + par, par);
-        float d1 = along - (_Grid.x - 4.6 - k1 * _Grid.y), d2 = d1 + 2.0 * _Grid.y;  // metres past the rear wheels
-        float g1 = Hash1(k1 * 3.1 + 0.7), g2 = Hash1(k1 * 3.1 + 6.9);
+        float d1 = along - (_Grid.x - 4.6 - k1 * _Grid.y);           // metres past its rear wheels
+        float g1 = Hash1(k1 * 3.1 + 0.7), g2 = frac(g1 * 31.7 + 0.29);
         float ls = lat - S * _Grid.w;
-        float x1 = abs(ls - (g1 - 0.5) * 0.3 - (g2 - 0.5) * 0.02 * d1), x2 = abs(ls - (g2 - 0.5) * 0.3 - (g1 - 0.5) * 0.02 * d2);
+        float x1 = abs(ls - (g1 - 0.5) * 0.3 - (g2 - 0.5) * 0.02 * d1);
         float f1 = saturate(d1 * 2.0) * (0.35 + 0.65 * saturate(1.0 - d1 / 7.0)) * saturate(1.0 - d1 / 30.0) * (k1 < _Grid.z ? 1.0 : 0.0);
+        half launch = Band(x1, 0.59, 1.01, wl + 0.08) * (half)f1;
+#ifdef ROAD_HQ
+        float d2 = d1 + 2.0 * _Grid.y;
+        float x2 = abs(ls - (g2 - 0.5) * 0.3 - (g1 - 0.5) * 0.02 * d2);
         float f2 = (0.35 + 0.65 * saturate(1.0 - d2 / 7.0)) * saturate(1.0 - d2 / 30.0) * (k1 + 2.0 < _Grid.z ? 1.0 : 0.0);
-        half launch = Band(x1, 0.59, 1.01, wl + 0.08) * (half)f1 + Band(x2, 0.59, 1.01, wl + 0.08) * (half)f2;
+        launch += Band(x2, 0.59, 1.01, wl + 0.08) * (half)f2;
+        // oil drops and rubber dust under the standing car (its middle ~2.8 m behind the bar)
+        float2 st = float2((a + 2.8) / 1.7, l / 0.6);
+        half stain = (half)saturate(1.0 - dot(st, st));
+#else
+        half stain = 0.0;
+#endif
         gridM = (saturate(launch) * 0.62 + stain * 0.18) * (1.0 - kerbF);
     }
     paint *= 1.0 - kerbF;
