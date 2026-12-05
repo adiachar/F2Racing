@@ -8,7 +8,7 @@
 // casting the shadow there; the edge is as wide as that distance x _SoftK (the sun's disc, a little widened by the
 // haze round it), and the matching mip level of the shadow texture IS that blur (the GPU's own mip filter: no taps).
 // Sharp where the tyres and the floor meet the road, soft under the rear wing and at a low sun's long shadow tips.
-// Cost: 1 read where the sun shadow is off; 2 where nothing casts nearby; 3 at the shadow. No stencil, one pass.
+// Cost: 1 read where the sun shadow is off; 2 where nothing casts nearby; 6 at the shadow. No stencil, one pass.
 // The road's light is sky + sun:  light = 1 - k_sky x A - sun's share x cover   (each per colour, through the grade)
 //  _BlobSun: x = the sun shadow's strength (0 = none / not drawn yet), y = the sun on this spot (1 = sunlit road,
 //            0 = night / baked shade: all the light left is sky). Set per car (CarSunShadow).
@@ -35,7 +35,7 @@ Shader "F2/CarBlob"
     CGINCLUDE
     #include "UnityCG.cginc"
     #include "Grade.cginc"
-    sampler2D _MainTex, _SoftTex; float _Ghost;
+    sampler2D _MainTex, _SoftTex; float4 _SoftTex_TexelSize; float _Ghost;
     float4 _BlobSun, _ShadowCol, _SoftRect, _SoftP, _SkyArea, _SoftK;
     float4 _F2RoadAmb, _F2SunLin;
     struct appdata { float4 vertex : POSITION; };
@@ -86,8 +86,13 @@ Shader "F2/CarBlob"
             if (b.r > 0.002)
             {
                 float t = b.g / b.r * _SoftP.z;                                  // mean distance to the casting parts
-                float lod = log2(max((t * _SoftK.x + _SoftK.y) * _SoftP.y, 0.01)); // edge width in texels -> mip level
-                c = tex2Dlod(_SoftTex, float4(i.uv.zw, 0.0, lod)).r;
+                float w = max((t * _SoftK.x + _SoftK.y) * _SoftP.y, 1.0);       // edge width in texels (at least one)
+                // four bilinear reads one mip finer, on a rotated grid as wide as the edge: a smooth ramp with no
+                // stair steps (one read of the matching mip shows its texel grid as blocks along slanted edges)
+                float lod = max(log2(w) - 1.0, 0.0);
+                float2 d1 = float2(0.5, 0.25) * w * _SoftTex_TexelSize.xy, d2 = float2(-0.25, 0.5) * w * _SoftTex_TexelSize.xy;
+                c = 0.25 * (tex2Dlod(_SoftTex, float4(i.uv.zw + d1, 0.0, lod)).r + tex2Dlod(_SoftTex, float4(i.uv.zw - d1, 0.0, lod)).r
+                          + tex2Dlod(_SoftTex, float4(i.uv.zw + d2, 0.0, lod)).r + tex2Dlod(_SoftTex, float4(i.uv.zw - d2, 0.0, lod)).r);
             }
         }
         float3 m = lerp(1.0 - i.kSun * a, i.shadowMul * (1.0 - i.kShadow * a), c);

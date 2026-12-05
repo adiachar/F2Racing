@@ -21,10 +21,13 @@ public static class Grade
     // a bright, sunny broadcast look: sunlit asphalt (sRGB 0.38) reads as a clean mid grey, ~0.51 on screen. The bake now
     // has a stronger, warmer sun and a dimmer sky fill (LightBake / Sky.SunAt), so this is a little higher than before.
     public const float BaseExposure = 1.18f;
-    // the filmic tone curve (Grade.cginc F2Tone): y = x (a x + b) / (x (c x + d) + e). ACES' fit (Narkowicz) by default.
-    // It lifts mid-grey (0.18 -> 0.27), so the exposure that keeps the sunlit asphalt where it was is ~0.69 of the old
-    // curve's (ToneExposure). Shots can try others (DebugShots tone=a,b,c,d,e gexp= gcon= ggam=).
-    public static Vector4 ToneA = new Vector4(2.51f, 0.03f, 2.43f, 0.59f); public static float ToneE = 0.14f;
+    // the filmic tone curve (Grade.cginc F2Tone): y = x (a x + b) / (x (c x + d) + e), fitted (Tools: least squares) to:
+    // mid-grey (sunlit asphalt) where it was, deep shade ~0.75 of the old curve's (a gentle toe: ACES' own toe put shade
+    // under trees at a third and crushed it to black), upper mids and highlights rolled off over a long shoulder
+    // (1.0 -> 0.87, 2 -> 0.96, 10 -> 0.99) so sunlit light surfaces keep their shading. With the exposure at 0.69 of the
+    // old curve's (ToneExposure). Shots can try others (DebugShots tone=a,b,c,d,e gexp= gcon= ggam=; ACES' fit is
+    // 2.51,0.03,2.43,0.59,0.14).
+    public static Vector4 ToneA = new Vector4(1.1027f, 0.2110f, 1.1069f, 0.2041f); public static float ToneE = 0.1987f;
     public static float ToneExposure = 0.69f, ContrastK = 1f, GammaAdd = 0f;
     // the car paint's own highlight roll-off (CarPaint.shader PaintRoll), now that the curve has a shoulder: knee and
     // 1 / (ceiling - knee) for white / grey paint, knee and slope for saturated paint (DebugShots roll=)
