@@ -1,6 +1,6 @@
 # READ THIS FIRST — rules for every Claude session on this repo
 
-Several Claude threads work on this game at the same time: one **master** thread ("Lead gameplay and non-graphics work") and **worker** threads, each with one job and its own branch. This file is how they stay aligned. Read it in full, and read `Docs/COORDINATION.md`, **before you start and before every commit**.
+Several Claude threads work on this game at the same time: one **master** thread ("Lead gameplay and non-graphics work") and **worker** threads, each with one job. This file is how they stay aligned. Read it in full, and read `Docs/COORDINATION.md`, **before you start and before every commit**.
 
 ## The game
 Mobile F1-style racing game (Android + WebGL), owner **Adi**. Unity 6000.0.85f2, built-in render pipeline, everything built from C# at runtime (no editor; `Assets/Editor/BuildScript.cs` sets the build up). Target: Real Racing 3-level graphics or better, GRID-level handling, smooth on Adi's Redmi Note 12 Pro 5G (Mali-G68, 120 Hz). Made-up names only (no real teams, brands or logos).
@@ -14,17 +14,18 @@ Mobile F1-style racing game (Android + WebGL), owner **Adi**. Unity 6000.0.85f2,
 
 ## Who owns which files (edit only your own; ask for the rest in Docs/COORDINATION.md)
 Ownership is by area. A worker thread owns the files its brief names; everything else is "ask first".
-- **Master / gameplay area:** game loop, cameras, UI/menus/HUD (`GameManager*.cs`, `RaceHud.cs`, `UiKit.cs`, `Menu*.cs`, `SeasonUI.cs`, `SettingsUI.cs`, `PreRace.cs`, `Progression.cs`), AI decisions, audio/radio, frame pacing, CI (`.github/`), `CLAUDE.md`, merging to `main`.
+- **Master / gameplay area:** game loop, cameras, UI/menus/HUD (`GameManager*.cs`, `RaceHud.cs`, `UiKit.cs`, `Menu*.cs`, `SeasonUI.cs`, `SettingsUI.cs`, `PreRace.cs`, `Progression.cs`), AI decisions, audio/radio, frame pacing, CI (`.github/`), `CLAUDE.md`.
 - **Graphics area (graphics threads):** shaders and cginc in `Assets/Resources/` (not `People/`), `EnvTex.cs`, `RoadSurface.cs`, `WorldBuilder.cs`, `LightBake.cs`, `LensFlare.cs`, `ModelLib.cs`, `ModelInstancing.cs`, `Trackside.cs`, `TracksideArt.cs`, `Scenery.cs`, `Sky.cs`, `RealWorld.cs`, `CarEnv*.cs`, `CarLod.cs`, `RenderScale.cs`, `RoadShadow.cs`, `Tools/Models`.
 - **Shared, small edits only, note them in COORDINATION:** `PerfLab.cs`, `PerfStats.cs`, `DebugShots.cs`, `CarModel.cs`, `Docs/PERFORMANCE.md`.
 - **Code-structure work** (moving files, shared helpers, asmdefs) follows `Docs/ARCHITECTURE-PLAN.md` and its safety rules; nobody else moves or renames files.
 
 ## Git workflow
 1. **Before starting and before every commit:** `git fetch origin && git rebase origin/main` (on your branch), then re-read `Docs/COORDINATION.md` for requests to you.
-2. A worker thread commits on its own branch (`claude/<job>`), never on `main`, and reports to the master thread with numbers and screenshots. **The master reviews and merges to `main`** (a fast-forward). Adi approved this ("push reviewed work to main").
-3. A pushed `main` becomes the "latest" build Adi installs, so only reviewed, clean work goes there. To test something first, run the build on your branch (`workflow_dispatch`): a non-main ref publishes to its own release, never to "latest".
+2. **Every thread merges its own tested work to `main`** (Adi, Dec 5: "every test to be merged to the main itself"). Work on your own branch (`claude/<job>`), and when it is done and checked: `git fetch origin && git rebase origin/main`, re-run the checks below on the rebased commit (syntax check, PhysicsCheck if you went near the game loop, `tcoff`, screenshots when the look changed), then fast-forward `main`. If main moved while you were checking, rebase and check again. Report to the master thread what you merged.
+3. A pushed `main` becomes the "latest" build Adi installs. To test something first, run the build on your branch (`workflow_dispatch`): a non-main ref publishes to its own release, never to "latest". After your push, read the build logs (see below) and say so if it fails.
 4. Never force-push `main`. On a conflict in a file you don't own, keep the other side's version and write a request.
-5. Write one short dated line in `Docs/COORDINATION.md` (under the first "## Done log") for every finished piece of work and every request.
+5. **Freeze:** when the code-structure cleanup needs to move files, the master announces it at the top of `Docs/COORDINATION.md` ("FREEZE: ..." with the files or folders and the end condition). While a freeze is up, do not push changes to the named files; wait or ask. Remove nothing from it except the thread that raised it.
+6. Write one short dated line in `Docs/COORDINATION.md` (under the first "## Done log") for every finished piece of work and every request.
 
 ## Before every push
 - C# syntax check: `cd Tools/SyntaxCheck && dotnet run -c Release -- ../../Assets` (install with `apt-get install -y dotnet-sdk-8.0`), then delete `bin/` and `obj/` under Tools.

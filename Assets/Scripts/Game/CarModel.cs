@@ -1517,6 +1517,7 @@ public partial class CarModel : MonoBehaviour
     ParticleSystem sparks, smoke; float sparkAcc, smokeAcc; static Shader fxShader; static bool fxTried;
     ParticleSystem MakeFx(string name, bool additive, int max)
     {
+        if (LowDetail) return null; // Low: no sparks or smoke at all, damage smoke (flat tyre, bent suspension) included (Tools/Guards/low_no_particles.sh)
         if (!fxTried) { fxTried = true; fxShader = Resources.Load<Shader>("CarFx"); if (fxShader != null && !fxShader.isSupported) fxShader = null; }
         if (fxShader == null) return null;
         var go = new GameObject(name); go.transform.SetParent(transform, false); go.layer = gameObject.layer;
