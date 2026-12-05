@@ -51,7 +51,7 @@ public static class RoadShadow
     // no mask: white texture, no sun split (Road.shader then uses the baked light as it is)
     public static void Reset()
     {
-        MaskTrack = null; carMask = null;
+        MaskTrack = null; carMask = null; LastIdx = -1; LastBake = 1f;
         Shader.SetGlobalTexture(TexId, Texture2D.whiteTexture);
         Shader.SetGlobalVector(ParId, new Vector4(0f, 1f, 0f, 0f));
         Shader.SetGlobalVector(SunId, Vector4.zero);
@@ -486,7 +486,41 @@ public static class RoadShadow
         float ox = pos.x - s.x * k, oz = pos.z - s.z * k, fx = fwd.x * 1.5f, fz = fwd.z * 1.5f;
         float m0 = SunNear(i, ox + fx, oz + fz), m1 = SunNear(i, ox, oz), m2 = SunNear(i, ox - fx, oz - fz);
         float mn = Mathf.Min(m0, Mathf.Min(m1, m2));
-        return (m0 + m1 + m2) * (1f / 3f) * Mathf.Clamp01(bake + (1f - mn) * 1.1f);
+        float bk = Mathf.Clamp01(bake + (1f - mn) * 1.1f);
+        LastBake = bk; LastIdx = i; LastFrame = Time.frameCount;
+        return (m0 + m1 + m2) * (1f / 3f) * bk;
+    }
+
+    // ---------------------------------------------------------------- the per-pixel sun on the player's car
+    // UltraShadow.cginc (F2Dapple, High / Ultra) reads the mask per pixel of the car: the leaf flecks and the stands' and
+    // bridges' shadow edges slide over the body, the halo, the helmet and the gloves instead of the whole car dimming at
+    // once. CarSun's last call leaves what the car's own light already holds: the bake part (tunnels, shade the mask does
+    // not hold) and the track point it was read at; Frame gives the shader the track's frame there.
+    public static float LastBake = 1f; public static int LastIdx = -1, LastFrame = -9;
+    // the track's frame at a world point near track point i, for the mask's coordinates per pixel:
+    //   f0 = (centreline foot x, z, 0, along there in m), f1 = (tangent x, z, left normal x, z), kappa = curvature (1/m,
+    //   + = turning towards the left normal), from the neighbours' tangents (the geometry the mask was laid on)
+    public static bool Frame(int i, float x, float z, out Vector4 f0, out Vector4 f1, out float kappa)
+    {
+        f0 = Vector4.zero; f1 = Vector4.zero; kappa = 0f;
+        var t = MaskTrack; if (t == null || t.N < 3) return false;
+        int n = t.N; i = ((i % n) + n) % n;
+        var p = t.pts[i];
+        float tx = (float)p.tx, tz = (float)p.ty;
+        float da = (x - (float)p.x) * tx + (z - (float)p.y) * tz;
+        // the nearer of the two points either side, so the foot never sits more than half a step from its point
+        if (da > 0.5f * (float)t.ds || da < -0.5f * (float)t.ds)
+        {
+            i = (i + (da > 0f ? 1 : n - 1)) % n; p = t.pts[i]; tx = (float)p.tx; tz = (float)p.ty;
+            da = (x - (float)p.x) * tx + (z - (float)p.y) * tz;
+        }
+        var pa = t.pts[(i + n - 1) % n]; var pb = t.pts[(i + 1) % n];
+        kappa = Mathf.Atan2((float)(pa.tx * pb.ty - pa.ty * pb.tx), (float)(pa.tx * pb.tx + pa.ty * pb.ty)) / (2f * (float)t.ds);
+        float L = (float)(n * t.ds), along = (float)(i * t.ds) + da;
+        if (along < 0f) along += L; else if (along >= L) along -= L;
+        f0 = new Vector4((float)p.x + tx * da, (float)p.y + tz * da, 0f, along);
+        f1 = new Vector4(tx, tz, (float)p.nx, (float)p.ny);
+        return true;
     }
 
     // ---------------------------------------------------------------- the road's vertex colours

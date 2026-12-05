@@ -59,6 +59,11 @@ public sealed class UltraShadow : MonoBehaviour
     static UltraShadow inst;
     static readonly int idMap = Shader.PropertyToID("_F2UShadowMap"), idMat = Shader.PropertyToID("_F2UShadowMat"),
         idParams = Shader.PropertyToID("_F2UShadowParams"), idDir = Shader.PropertyToID("_F2UShadowDir");
+    // the trees' and stands' shadows on the cars, per pixel (UltraShadow.cginc F2Dapple; RoadShadow.Frame / CarSun)
+    public static bool DappleOff;                     // screenshots only (DebugShots dapple=0): the whole car dims at once, as before
+    static readonly int idDap0 = Shader.PropertyToID("_F2Dapple0"), idDap1 = Shader.PropertyToID("_F2Dapple1"),
+        idDap2 = Shader.PropertyToID("_F2Dapple2"), idCarLit = Shader.PropertyToID("_CarLit");
+    const float CarShadeFloor = 0.12f; // GameManager: the cars' light = 1.25 x (0.12 + 0.88 x _CarLit) x Sky.CarSunShare
 
     RenderTexture rt; CommandBuffer cmd; Material caster;
     Shader shPaint, shWheel, shHero, shPeople;
@@ -137,16 +142,38 @@ public sealed class UltraShadow : MonoBehaviour
             SetMap(Draw(studioDriver.position + Vector3.up * 0.95f, MenuR, studioKey.transform.forward, menuC, null), studioKey.transform.forward, MenuR,
                    Lite ? MenuSlopeLite : MenuSlope);
             keptOk = false;
+            Shader.SetGlobalVector(idDap2, Vector4.zero);
         }
         else if (race && Car != null && Car.gameObject.activeInHierarchy && Sun != null && Sun.isActiveAndEnabled && Sun.intensity > 0.01f)
         {
             if (Car != carFor) rivalC.Clear(); // a new session / player car: the rivals were rebuilt too
             if (Car != carFor || now >= carScanAt) { carFor = Car; carScanAt = now + 2f; carC.Clear(); Scan(Car, carC, false); }
             if (Lite) Kept(now);
+<<<<<<< Updated upstream
             else SetMap(Draw(Car.position + Car.forward * 0.45f + Car.up * 0.55f, RaceR, Sun.transform.forward, carC, Rivals), Sun.transform.forward, RaceR, 0f); // (the car's middle)
+=======
+            else SetMap(Draw(Car.position + Car.forward * 0.45f + Car.up * 0.55f, RaceR, Sun.transform.forward, carC, Rivals), Sun.transform.forward, RaceR); // (the car's middle)
+            Dapple();
+>>>>>>> Stashed changes
         }
         else { Off(); return; }
         if (!kwOn) { Shader.EnableKeyword(Keyword); kwOn = true; }
+    }
+
+    // the trees' and stands' shadows per pixel of the cars in the box (UltraShadow.cginc F2Dapple): the track's frame at
+    // the player's car for the mask's coordinates, and how the car's light (dimmed as a whole by GameManager from
+    // RoadShadow.CarSun) is turned back into the light at each pixel: sun = floor + (1 - floor) x bake x mask there
+    void Dapple()
+    {
+        Vector3 p = Car.position;
+        if (DappleOff || LightBake.Night || RoadShadow.LastIdx < 0 || RoadShadow.LastFrame < Time.frameCount - 1
+            || !RoadShadow.Frame(RoadShadow.LastIdx, p.x, p.z, out var f0, out var f1, out float kappa))
+        { Shader.SetGlobalVector(idDap2, Vector4.zero); return; }
+        f0.z = WorldBuilder.H(p.x, p.z);
+        float den = CarShadeFloor + (1f - CarShadeFloor) * Mathf.Clamp01(Shader.GetGlobalFloat(idCarLit));
+        Shader.SetGlobalVector(idDap0, f0);
+        Shader.SetGlobalVector(idDap1, f1);
+        Shader.SetGlobalVector(idDap2, new Vector4(kappa, CarShadeFloor / den, (1f - CarShadeFloor) * RoadShadow.LastBake / den, 1f));
     }
 
     // the menu's studio (MenuStudio.cs: "MenuStudio" root, its "Key" light and the "DriverPivot"); looked up at most
