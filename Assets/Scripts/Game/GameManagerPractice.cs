@@ -25,7 +25,7 @@ public partial class GameManager
     // StartSession, after the car and the session are set up (once per session, may read two small files)
     void PracticeBegin()
     {
-        prOn = PracticeSession;
+        prOn = PracticeSession; trainOn = false; trainState = 0;
         if (prView != null) prView.Hide();
         if (!prOn) return;
         prKey = LapRecords.Key(Circuits.All[builtFor].id, classIdx);
@@ -46,6 +46,7 @@ public partial class GameManager
     {
         if (shotGhost > 0f) { ShotGhostFrame(); return; }
         if (!prOn) return;
+        if (trainOn) { TrainFrame(); return; } // corner training: no laps, records or ghost (GameManagerTrain.cs)
         if (ui.Showing || form != null || post != null || replaying || model == null) { if (prView != null) prView.Hide(); return; }
         double ls = lapStart ?? double.NaN;
         prTime.invalid |= cut;

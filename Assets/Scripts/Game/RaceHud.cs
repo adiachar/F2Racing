@@ -78,6 +78,7 @@ public partial class GameManager
         DrawWheel(speed);
         DrawErsButtons();
         DrawBanners();
+        DrawTrainHud(); // practice: corner training pills and result (GameManagerTrain.cs)
         DrawCoachCard(); // practice: where the last lap lost time (GameManagerCoach.cs)
         DrawProgressToast(); // "Contact  ·  Safety –4", rival penalties (GameManagerProgress.cs)
         DrawRcHud(); // VSC delta, safety car and blue-flag read-outs (GameManagerRaceControl.cs)

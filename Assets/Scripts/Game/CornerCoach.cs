@@ -181,7 +181,7 @@ namespace FormulaSim
         static double Min(double[] v, int a, int b) { double lo = 1e9; for (int j = a; j <= b; j++) if (v[j] < lo) lo = v[j]; return lo; }
 
         // the two most telling differences, in words (strings made once per lap)
-        static string Why(double brake, double apex, double exit, bool gain)
+        public static string Why(double brake, double apex, double exit, bool gain)
         {
             string s1 = null, s2 = null; double w1 = 0, w2 = 0;
             void Put(string s, double w) { if (w > w1) { s2 = s1; w2 = w1; s1 = s; w1 = w; } else if (w > w2) { s2 = s; w2 = w; } }
