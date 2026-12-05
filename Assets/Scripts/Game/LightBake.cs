@@ -219,6 +219,7 @@ public static class LightBake
         if (!Active) return;
         var sw = System.Diagnostics.Stopwatch.StartNew(); int verts = 0;
         if (night) PlaceLamps(); else lamps = null;
+        Crowns();
         foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
         {
             var mesh = mf.sharedMesh; var r = mf.GetComponent<MeshRenderer>();
@@ -286,6 +287,7 @@ public static class LightBake
     {
         if (!Active || v == null || col == null) return;
         bool hasN = n != null && n.Length == v.Length; int hint = -1, hint2 = -1;
+        Crowns();
         if (v.Length >= 2 * BakeChunk)
             FormulaSim.Par.For(0, (v.Length + BakeChunk - 1) / BakeChunk, ch =>
             {
@@ -295,6 +297,62 @@ public static class LightBake
         else
             for (int i = 0; i < v.Length; i++) col[i] = BakeVertex(i, v, n, hasN, false, true, false, ref hint, ref hint2);
     }
+    // ---- model tree crowns (Adi: trees look real in the studio, flat on the track). A leaf card's own normal says
+    // little about where it sits in the crown, so the vertex bake lit a crown almost evenly. Each model tree's crown is
+    // taken as an ellipsoid (ModelLib.TreeFeet / TreeWidth): a leaf's sun is how much light gets through the leaves in
+    // front of it towards the sun (exp of the path through the crown) times how its spot on the crown faces the sun, and
+    // its sky light is less deep inside. The sun side of a tree is bright, the far side and the inside are dark, as in
+    // a studio render, and it is all worked out at load (no cost per frame). CrownK: 0 = the old leaf-by-leaf light.
+    public static float CrownK = 0.8f;
+    static Dictionary<long, List<int>> crowns; static int crownsFor = -1;
+    const float CrownCell = 8f;
+    static long CellKey(int i, int j) => ((long)i << 32) ^ (uint)j;
+    static void Crowns()
+    {
+        int n = ModelLib.TreeFeet.Count;
+        if (n == 0) { crowns = null; crownsFor = 0; return; }
+        if (crowns != null && crownsFor == n) return;
+        crowns = new Dictionary<long, List<int>>(); crownsFor = n;
+        for (int k = 0; k < n; k++)
+        {
+            var f = ModelLib.TreeFeet[k];
+            long key = CellKey(Mathf.FloorToInt(f.x / CrownCell), Mathf.FloorToInt(f.z / CrownCell));
+            if (!crowns.TryGetValue(key, out var l)) crowns[key] = l = new List<int>(4);
+            l.Add(k);
+        }
+    }
+    // the crown round p (the nearest tree whose crown it is in): its sun (0..1) and how open to the sky the spot is
+    static bool CrownLight(Vector3 p, out float sunK, out float open)
+    {
+        sunK = 0f; open = 1f;
+        int ci = Mathf.FloorToInt(p.x / CrownCell), cj = Mathf.FloorToInt(p.z / CrownCell);
+        int best = -1; float bd = 1e9f;
+        for (int dj = -1; dj <= 1; dj++) for (int di = -1; di <= 1; di++)
+        {
+            if (!crowns.TryGetValue(CellKey(ci + di, cj + dj), out var l)) continue;
+            for (int q = 0; q < l.Count; q++)
+            {
+                var f = ModelLib.TreeFeet[l[q]]; float w = ModelLib.TreeWidth[l[q]];
+                float dx = p.x - f.x, dz = p.z - f.z, d = dx * dx + dz * dz;
+                if (d < bd && d < w * w * 0.36f && p.y > f.y - 0.5f && p.y < f.y + f.w * 1.15f) { bd = d; best = l[q]; }
+            }
+        }
+        if (best < 0) return false;
+        var t = ModelLib.TreeFeet[best]; float rh = Mathf.Max(ModelLib.TreeWidth[best] * 0.5f, 0.3f), rv = Mathf.Max(t.w * 0.36f, 0.3f);
+        // the crown: the upper ~70 % of the tree, an ellipsoid; q = where p is in it (1 = on its surface)
+        var q3 = new Vector3((p.x - t.x) / rh, (p.y - (t.y + t.w * 0.62f)) / rv, (p.z - t.z) / rh);
+        float qm = q3.magnitude;
+        var cn = qm > 1e-3f ? new Vector3(q3.x / rh, q3.y / rv, q3.z / rh).normalized : Vector3.up;
+        var ls = new Vector3(toSun.x / rh, toSun.y / rv, toSun.z / rh); float lm = ls.magnitude; if (lm < 1e-5f) return false; ls /= lm;
+        // the path from p through the leaves out of the crown towards the sun (in crown radii, 0 .. 2)
+        float b = Vector3.Dot(q3, ls), cq = Mathf.Min(qm * qm, 1f) - 1f;
+        float path = -b + Mathf.Sqrt(Mathf.Max(b * b - cq, 0f));
+        float through = Mathf.Exp(-2.4f * path), facing = Mathf.Clamp01(Vector3.Dot(cn, toSun) * 0.5f + 0.5f);
+        sunK = through * (0.3f + 0.7f * facing);
+        open = 0.5f + 0.5f * Mathf.Clamp01(qm) * (0.75f + 0.25f * Mathf.Clamp01(cn.y + 0.5f));
+        return true;
+    }
+
     // the light of vertex i (rgb halved: the shader doubles it; alpha: the ground's shadow-mask data)
     static Color BakeVertex(int i, Vector3[] v, Vector3[] n, bool hasN, bool groundShade, bool foliage, bool cards, ref int hint, ref int hint2, bool obj = false, bool land = false)
     {
@@ -303,8 +361,11 @@ public static class LightBake
         // upwards: push the sideways part out so walls keep a clear sun side and shade side
         if (nn.y < 0.92f && nn.y > -0.5f) { nn.x *= 1.5f; nn.z *= 1.5f; nn.Normalize(); }
         float ndl = Mathf.Max(0, Vector3.Dot(nn, toSun));
+        // a model tree's leaves: lit as the crown they make (CrownLight), not leaf by leaf
+        float open = 1f;
+        if (foliage && !cards && CrownK > 0f && crowns != null && CrownLight(p, out float cs, out open)) { ndl = Mathf.Lerp(ndl, cs, CrownK); open = Mathf.Lerp(1f, open, CrownK); }
         float sun = ndl > 0.01f ? SunSoft(p.x + nn.x * 0.2f, p.z + nn.z * 0.2f, p.y + 0.05f) : 0;
-        float ao = Open(p.x + nn.x * 0.3f, p.z + nn.z * 0.3f, p.y, nn, out float contact);
+        float ao = Open(p.x + nn.x * 0.3f, p.z + nn.z * 0.3f, p.y, nn, out float contact) * open;
         // hemisphere: sky from above, warm bounce from the ground below, half of each on a wall. The sky is brighter on
         // the sun's side (the glow round the sun, the bright haze under it): a wall turned that way gets more of it, a
         // wall turned away less (Sky.SkyDir, as the cars' ambient), so shade sides are not all one tone
