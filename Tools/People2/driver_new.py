@@ -37,7 +37,9 @@ CREW_SKIP = ('name', 'num', 'flagname')   # the driver's own stickers the crew d
 APOSE = True   # bind the driver in the fitted suit's own pose (arms ~48 deg down), not the game's T-pose (apose)
 COLLAR_TRIM = False   # the collar's dark piping welt and the contact shadow below it: off (Adi: "something black on the neck")
 NECK_CLEAN = True     # the cloth round the collar's foot: smooth normals, kept inside it below its foot (neck_normals; Adi: "the edges near the neck are not clear")
-DECAL_HI = 2   # the hero's logos also in their own texture this many times finer (people2_dec.png; 0 = only the atlas page)
+DECAL_HI = 2   # the hero's logos also drawn this many times finer for their own texture (people2_dec.png; 0 = only the atlas page)
+DECAL_TEX = 1024   # ... which is then filtered down to this size: the page's own (2048^2 was 4x the memory for a first mip no
+                   # view uses: the menu reads mips 3-4, a close-up 1-2; drawn at 2x, the logos' edges are anti-aliased from it)
 NECK_Y = 1.55            # Body_Suited faces below this keep (neck); above is the face / skull inside the helmet
 HELMET_LODS = [None, 900, 400, 150]
 HELMET_SCALE = 1.08

@@ -336,9 +336,9 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
     """A: atlas (suit tile + its normal layer already placed); suit_raw[k]: the glb prim dict of Suit_LOD{k} (raw rest
     positions, uvs); suit_parts[k]: its Part (game pose); suit_obj: the fitted suit's vertices (.npy, or the OBJ; Anny frame, for the snaps);
     page = (x, y, w, h) atlas pixels for the decal page. Returns {lod: [(DecalPart, atlas uv, 'dsuit'), ...]}.
-    hi > 0: the page is also drawn hi x finer into A.dec (an atlas of the page's own size x hi, same layout; build.py
-    writes it as <pack>_dec.png and People2Hero samples it for this page's uvs): the stickers again from their sources
-    at that size, the cloth under them (smooth) scaled up. At 2x a 6 cm logo gets ~450 texels, and the texture is
+    hi > 0: the page is also drawn hi x finer into A.dec (an atlas of the page's own size x hi, same layout; people3.py
+    filters it to driver_new.DECAL_TEX, build.py writes it as <pack>_dec.png and People2Hero samples it for this page's
+    uvs): the stickers again from their sources at that size, the cloth under them (smooth) scaled up. The texture is
     the logos' alone (ASTC 4x4 on Android, sharp mips: Assets/Editor/F2PeopleImport.cs) where the atlas is ASTC 6x6."""
     V = np.load(suit_obj).astype(float) if suit_obj.endswith('.npy') else np.array([l.split()[1:4] for l in open(suit_obj) if l.startswith('v ')], float)
     S = stickers(); PL = [pl for pl in placements(V) if pl[0] not in skip]   # (skip: sticker names left off, e.g. the crew's)

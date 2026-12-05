@@ -13,8 +13,8 @@
 // pack's occlusion per vertex (v3, vertex colour b: Tools/People2/driver_new.py hero_ao, baked in the bind pose against the
 // whole figure) darkens the sky light under the helmet, the arms and in the folds, and the key light a little (soft shadow
 // below Ultra); 0 in older packs. The logos and words printed on the suit (the atlas' decal page) come from their own
-// texture when the pack has one (F2_DECTEX, People.cs: <pack>_dec.png, the page drawn 2x finer, ASTC 4x4 and sharp mips
-// where the atlas is ASTC 6x6): read only for that page's pixels (a branch on a float test), so it costs the rest
+// texture when the pack has one (F2_DECTEX, People.cs: <pack>_dec.png, the page drawn 2x finer and filtered down, ASTC
+// 4x4 and sharp mips where the atlas is ASTC 6x6): read only for that page's pixels (a branch on a float test), so it costs the rest
 // nothing. Precision: no comparisons on half, no step() (GLES3 / Vulkan rule); float maths.
 Shader "F2/People2Hero"
 {
@@ -96,7 +96,7 @@ Shader "F2/People2Hero"
             {
                 float4 t = tex2Dbias(_MainTex, float4(i.uv, 0.0, -0.6));
                 #ifdef F2_DECTEX
-                // the decal page from its own finer texture (same -0.6 mip bias: the gradients x 2^-0.6)
+                // the decal page from its own texture (same -0.6 mip bias: the gradients x 2^-0.6)
                 float2 du = (i.uv - _DecRect.xy) * _DecRect.zw;
                 float2 dgx = ddx(du) * 0.66, dgy = ddy(du) * 0.66;
                 float2 dq = abs(du - 0.5);

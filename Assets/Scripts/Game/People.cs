@@ -278,7 +278,7 @@ public static class People
                         nt.wrapMode = TextureWrapMode.Clamp;
                         hero = new Material(hsh) { name = "People2Hero", mainTexture = tex, hideFlags = HideFlags.DontUnloadUnusedAsset };
                         hero.SetTexture("_NrmTex", nt);
-                        // the hero's logos drawn 2x finer in their own texture (<pack>_dec.png: Tools/People2/anny/decals.py), read
+                        // the hero's logos in their own texture (<pack>_dec.png, ASTC 4x4: Tools/People2/anny/decals.py), read
                         // instead of the atlas' decal page (its top-left 1024^2: uv x 0..0.25, y 0.5..1) by People2Hero (F2_DECTEX)
                         var dt = Resources.Load<Texture2D>(path + "_dec");
                         if (dt != null)

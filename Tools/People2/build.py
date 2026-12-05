@@ -923,9 +923,9 @@ def main():
         # the hero driver's detail normals (People2Hero.shader), imported linear (Assets/Editor/F2PeopleImport.cs)
         nm = A.nrm_png()
         if nm is not None: Image.fromarray(nm, 'RGB').save(f'{repo}/Assets/Resources/People2/people2_nrm.png', optimize=True)
-        # the hero's logos, finer, in their own texture (People.cs sets it on People2Hero for the atlas' decal page)
+        # the hero's logos in their own texture (People.cs sets it on People2Hero for the atlas' decal page)
         dp = f'{repo}/Assets/Resources/People2/people2_dec.png'
-        if getattr(A, 'dec', None) is not None: Image.fromarray(A.dec.rgba, 'RGBA').save(dp, optimize=True)
+        if getattr(A, 'dec', None) is not None: Image.fromarray(A.dec.png, 'RGBA').save(dp, optimize=True)
         elif os.path.exists(dp): os.remove(dp)
         if prev: Image.fromarray(A.rgba[..., :3]).save(f'{prev}/atlas_public.jpg')
     if 'crew' in only:

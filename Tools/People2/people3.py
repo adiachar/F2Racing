@@ -188,7 +188,12 @@ def build_drivers(repo, Q):
     bodies = [B.body_record('Driver', 2, src, Q, var, h)]
     A.finish()
     D = getattr(A, 'dec', None)   # (the hero's logos drawn finer: their cloth normalised exactly as the atlas' own page)
-    if D is not None: D.finish(meds=D.page_meds(A), k=D.hi)
+    if D is not None:
+        D.finish(meds=D.page_meds(A), k=D.hi)
+        # the texture at driver_new.DECAL_TEX: drawn 2x, filtered down per channel (alpha is the tint code, not coverage)
+        n = driver_new.DECAL_TEX; im = Image.fromarray(D.rgba, 'RGBA')
+        if im.width != n: im = Image.merge('RGBA', [c.resize((n, n * im.height // im.width), Image.LANCZOS) for c in im.split()])
+        D.png = np.asarray(im)
     return A, bodies
 
 
