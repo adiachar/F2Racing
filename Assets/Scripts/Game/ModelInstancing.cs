@@ -55,7 +55,18 @@ public class ModelInstancing : MonoBehaviour
         if (!SystemInfo.SupportsTextureFormat(TextureFormat.RGBAHalf)) return false;
         var s = Sh; return s != null && s.isSupported;
     }
-    internal static void FromQuery(Dictionary<string, string> q) { if (q != null && DebugShots.Get(q, "inst", "1") == "0") Allowed = false; }
+    // the edge-on clump fade (FoliageInst.shader): saturate(|cos| x scale - offset); shot parameter edge=scale,offset
+    // (edge=0,-1: off, for A/B shots)
+    public static Vector4 EdgeFade = new Vector4(2.5f, 0.5f, 0f, 0f);
+    static readonly int EdgeId = Shader.PropertyToID("_EdgeFade");
+    internal static void FromQuery(Dictionary<string, string> q)
+    {
+        if (q == null) return;
+        if (DebugShots.Get(q, "inst", "1") == "0") Allowed = false;
+        var e = DebugShots.Get(q, "edge", "").Split(',');
+        if (e.Length == 2 && float.TryParse(e[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float k)
+            && float.TryParse(e[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float b)) EdgeFade = new Vector4(k, b, 0f, 0f);
+    }
     // the instancer of the world under root (null: none, or an older world's that is still being destroyed)
     public static ModelInstancing ForRoot(GameObject root) => Cur != null && root != null && Cur.transform.IsChildOf(root.transform) ? Cur : null;
     // the shader EnvSurface keeps in step with the graphics level (null when this world has no instances)
@@ -103,6 +114,7 @@ public class ModelInstancing : MonoBehaviour
         mat = new Material(Sh) { name = "ModelFoliageInst", enableInstancing = true };
         mat.CopyPropertiesFromMaterial(foliage); // atlas, cut-off, wind, sun direction, back-light: as the merged trees
         mat.enableInstancing = true;
+        mat.SetVector(EdgeId, EdgeFade);
         // meshes: per tree species LOD 0 and LOD 1, one mesh with every species' impostor, per shrub model one
         var meshes = new List<Mesh>(); var mTris = new List<int>();
         int ns = trees.Length; var treeMesh = new int[ns * 2];
