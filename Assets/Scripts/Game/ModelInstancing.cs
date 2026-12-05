@@ -63,6 +63,7 @@ public class ModelInstancing : MonoBehaviour
     {
         if (q == null) return;
         if (DebugShots.Get(q, "inst", "1") == "0") Allowed = false;
+        if (DebugShots.Get(q, "mtrees", "0") == "1") ModelLib.TreeModels = true; // the park's model trees (A/B against the cards)
         var e = DebugShots.Get(q, "edge", "").Split(',');
         if (e.Length == 2 && float.TryParse(e[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float k)
             && float.TryParse(e[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float b)) EdgeFade = new Vector4(k, b, 0f, 0f);
