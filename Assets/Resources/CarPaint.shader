@@ -206,17 +206,25 @@ Shader "F2/CarPaint"
         float ring = (1.0 - smoothstep(0.0035, 0.0045, fd)) * smoothstep(0.0018, 0.0028, fd) * 0.7 + (1.0 - smoothstep(0.0018, 0.0018 + w, fd)) * 0.35;
         return float2(saturate(seam), saturate(ring)) * fade;
     }
-    // Race grime on the body paint (g 0..1: CarModel adds to it with the distance driven, faster off the track): a dusty
-    // brown film that builds from the floor up and towards the tail (the rear wheels' spray), mottled and streaked along
-    // the airflow, takes the shine off the paint; on the upward faces at the back, fine specks of tyre rubber (marbles)
-    // once the car is close enough to see them. Procedural from the object position: no texture, nothing while g is 0.
-    float4 _F2GrimeK; // x overall strength, y colour brightness, z how much the shine goes (CarModelGrime.cs sets 1, 1, 1 at boot; DebugShots grimek= grimeb= grimes=)
+    // Race grime on the body paint (g 0..1: CarModel adds to it with the distance driven, faster off the track): a dark
+    // brown road film that builds from the floor up and towards the tail (the rear wheels' spray), streaked along the
+    // airflow (thin bands across the flow, long along it), over the stickers too, takes the shine off the paint; on the
+    // upward faces at the back, fine specks of tyre rubber (marbles) once the car is close enough to see them. Procedural
+    // from the object position: no texture, nothing while g is 0.
+    float4 _F2GrimeK; // x overall strength, y colour brightness, z how much the shine goes (CarModelGrime.cs sets 2, 0.3, 1 at boot; DebugShots grimek= grimeb= grimes=)
+    float GrimeHash(float2 c) { return frac(sin(dot(c, float2(12.9898, 78.233))) * 43758.5453); }
+    float GrimeNoise(float2 c)
+    {
+        float2 i = floor(c), f = frac(c); f = f * f * (3.0 - 2.0 * f);
+        return lerp(lerp(GrimeHash(i), GrimeHash(i + float2(1.0, 0.0)), f.x), lerp(GrimeHash(i + float2(0.0, 1.0)), GrimeHash(i + float2(1.0, 1.0)), f.x), f.y);
+    }
     void Grime(float3 p, float3 n, float fwm, float g, inout half3 base, inout half coatK, inout half gloss0, inout half specK)
     {
         float low = smoothstep(0.80, 0.30, p.y), back = smoothstep(1.2, -1.5, p.z);
-        float s1 = sin(p.y * 61.0 + sin(p.z * 3.1 + p.x * 7.0) * 2.3), s2 = sin(p.z * 17.0 + p.y * 9.0 + sin(p.x * 31.0) * 1.7);
-        float streak = lerp(0.55, 0.55 + 0.30 * s1 + 0.15 * s2, saturate(1.5 - fwm * 60.0)); // (the fine mottling fades out with distance)
-        float dirt = saturate(g * _F2GrimeK.x * (0.10 + 0.85 * low + 0.45 * back) * streak * 1.6) * 0.82;
+        float fine = saturate(1.5 - fwm * 60.0); // (the streaking fades out with distance)
+        float band = (p.y + p.x) * 34.0;
+        float streak = lerp(0.5, GrimeNoise(float2(band, p.z * 3.5)) * 0.6 + GrimeNoise(float2(band * 2.7 + 7.0, p.z * 9.0)) * 0.4, fine);
+        float dirt = saturate(g * _F2GrimeK.x * (0.12 + 0.8 * low + 0.5 * back) * (0.35 + 1.3 * streak)) * 0.88;
         base = (half3)lerp((float3)base, float3(0.11, 0.088, 0.064) * _F2GrimeK.y, dirt);
         float dull = saturate(dirt * _F2GrimeK.z); // (a dusty film is matte: no clear-coat sheen, no broad sun highlight)
         coatK *= (half)(1.0 - 0.75 * dull); specK *= (half)(1.0 - 0.8 * dull); gloss0 = (half)lerp((float)gloss0, 0.3, dull * 0.8);
@@ -233,7 +241,7 @@ Shader "F2/CarPaint"
     }
     // the body paint's own detail: bare carbon skirt (weave while big enough: wf), panel seams and fasteners, matte paint
     // (m 0..1: a dull coat and a broad sheen), race grime (g). ~25 ALU; the weave only on skirt pixels, the grime only while g > 0.
-    void BodyDetail(float3 op, float3 on, float fwm, float wf, float m, float g, inout half3 base, inout half coatK, inout half gloss0, inout half specK)
+    void BodyDetail(float3 op, float3 on, float fwm, float wf, float m, inout half3 base, inout half coatK, inout half gloss0, inout half specK)
     {
         coatK *= (half)(1.0 - 0.7 * m); gloss0 = (half)lerp((float)gloss0, 0.62, m);
         float2 pl = PanelLines(op, fwm);
@@ -245,7 +253,6 @@ Shader "F2/CarPaint"
             base = (half3)lerp((float3)base, CARBON_BASE * wv.x, sk);
             coatK = (half)lerp((float)coatK, 0.35, sk); gloss0 = (half)lerp((float)gloss0, 0.88, sk); specK = (half)lerp((float)specK, wv.y, sk);
         }
-        if (g > 0.004) Grime(op, on, fwm, g * (1.0 - sk), base, coatK, gloss0, specK);
     }
     // Stickers (see the top). slot: the triangle's sticker slot (mesh UV0.y, 0 = none); op / on: object position and
     // the normal as seen (back faces turned round); dpx / dpy: ddx / ddy of op, taken OUTSIDE any branch (the atlas
@@ -535,7 +542,7 @@ Shader "F2/CarPaint"
                     float near = (1.0 - _Far) * saturate(2.0 - 1200.0 * fwm); // (WeaveFade from the footprint above)
                     // the body paint's skirt, seams and matte; the wings matte too
                     float4 dB = MP(_DecoB);
-                    if (MIs(id, 0) > 0.5) BodyDetail(i.op, on, fwm, near, saturate(dB.w), saturate(MP(_GhostV).z), base, coatK, gloss0, specK);
+                    if (MIs(id, 0) > 0.5) BodyDetail(i.op, on, fwm, near, saturate(dB.w), base, coatK, gloss0, specK);
                     else { float mw = MIs(id, 1) * saturate(dB.w); coatK *= (half)(1.0 - 0.7 * mw); gloss0 = (half)lerp((float)gloss0, 0.62, mw); }
                     float cw = saturate(MIs(id, 2) + MIs(id, 1) * smoothstep(-0.25, -0.6, on.y));
                     if (cw > 0.0)
@@ -588,6 +595,7 @@ Shader "F2/CarPaint"
                     fabric = step(11.5, id) * step(id, 13.5) + step(16.5, id) * step(id, 19.5);
                     // stickers (painted body, wings, carbon: only their triangles carry a slot)
                     Sticker(i.on.w, i.op, onF, dpx, dpy, MP(_Color).rgb, MP(_LivB).rgb, MP(_LivC).rgb, MP(_DecoA), dB, base, coatK, gloss0);
+                    { float gm = saturate(MP(_GhostV).z) * MIs(id, 0); if (gm > 0.004) Grime(i.op, onF, fwm, gm, base, coatK, gloss0, specK); } // (race grime last: it covers the stickers too)
                 }
                 #elif defined(_CARBON)
                 {
@@ -677,9 +685,12 @@ Shader "F2/CarPaint"
                     // the player's car: the body paint's skirt, seams and matte (the material with the livery split),
                     // then the stickers on the body, wings and carbon (_LivP: the livery primary; _Color is the part's own)
                     #if !defined(_CARBON)
-                    if (_Livery > 0.5) BodyDetail(i.op, onF, fwm, saturate(2.0 - 1200.0 * fwm), saturate(_DecoB.w), saturate(_Grime), base, coatK, gloss0, specK);
+                    if (_Livery > 0.5) BodyDetail(i.op, onF, fwm, saturate(2.0 - 1200.0 * fwm), saturate(_DecoB.w), base, coatK, gloss0, specK);
                     #endif
                     Sticker(i.on.w, i.op, onF, dpx, dpy, _LivP.rgb, _Color2.rgb, _Color3.rgb, _DecoA, _DecoB, base, coatK, gloss0);
+                    #if !defined(_CARBON)
+                    if (_Livery > 0.5 && _Grime > 0.004) Grime(i.op, onF, fwm, saturate(_Grime), base, coatK, gloss0, specK);
+                    #endif
                 }
                 #endif
                 // mirror glass (the metal part's faces out at the mirrors, |x| > 0.45; all other metal is near the

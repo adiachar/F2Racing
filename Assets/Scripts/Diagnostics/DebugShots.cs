@@ -154,8 +154,8 @@ public partial class GameManager
         if (DebugShots.GetF(q, "print", 1f) < 0.5f) Shader.SetGlobalFloat("_F2PrintK", 0f); // print=0: the solid compound ring (CarMicro.cs), for before / after shots
         if (DebugShots.GetF(q, "micro", 1f) < 0.5f) Shader.SetGlobalFloat("_F2MicroK", 0f); // micro=0: the car close-up detail (CarMicro.cs) off, for before / after shots
         CarModel.ShotGrime = DebugShots.GetF(q, "grime", -1f); // grime=0..1: every car's body that dirty (CarModelGrime.cs)
-        if (q.ContainsKey("grimek") || q.ContainsKey("grimeb") || q.ContainsKey("grimes")) // grimek= strength, grimeb= colour brightness, grimes= how much the shine goes (1 = as shipped)
-            CarModel.SetGrimeK(new Vector4(Mathf.Clamp(DebugShots.GetF(q, "grimek", 1f), 0f, 4f), Mathf.Clamp(DebugShots.GetF(q, "grimeb", 1f), 0f, 4f), Mathf.Clamp(DebugShots.GetF(q, "grimes", 1f), 0f, 4f), 0f));
+        if (q.ContainsKey("grimek") || q.ContainsKey("grimeb") || q.ContainsKey("grimes")) // grimek= strength, grimeb= colour brightness, grimes= how much the shine goes (as shipped: 2, 0.3, 1)
+            CarModel.SetGrimeK(new Vector4(Mathf.Clamp(DebugShots.GetF(q, "grimek", 2f), 0f, 4f), Mathf.Clamp(DebugShots.GetF(q, "grimeb", 0.3f), 0f, 4f), Mathf.Clamp(DebugShots.GetF(q, "grimes", 1f), 0f, 4f), 0f));
         CarModel.ShotFlap = DebugShots.GetF(q, "flap", -1f); // flap=0..1: every car's rear wing that far open (CarModelFlap.cs; physics frozen in shots)
         if (q.ContainsKey("flapt") || q.ContainsKey("flapm") || q.ContainsKey("flaplift") || q.ContainsKey("flapmlift")) // flapt= / flapm= (deg), flaplift= / flapmlift= (cm): how far the top / middle flap opens (CarModelFlap.cs)
         {

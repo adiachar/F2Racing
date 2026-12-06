@@ -14,7 +14,7 @@ public partial class CarModel
     float grime, grimeShown = -1f;
     public static float ShotGrime = -1f; // DebugShots grime=: >= 0 overrides every car's grime (screenshots)
     // CarPaint _F2GrimeK: x overall strength, y colour brightness, z how much the shine goes (DebugShots grimek= grimeb= grimes= try others)
-    public static Vector4 GrimeK = new Vector4(1f, 1f, 1f, 0f);
+    public static Vector4 GrimeK = new Vector4(2f, 0.3f, 1f, 0f);
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void GrimeBoot() { SetGrimeK(GrimeK); }
     public static void SetGrimeK(Vector4 k) { GrimeK = k; Shader.SetGlobalVector("_F2GrimeK", k); }
