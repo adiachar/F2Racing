@@ -60,7 +60,7 @@ public partial class GameManager
     // FinishRace, first thing: the player's look before the championship is recorded (InSeasonRound may end with it)
     void PostCapture()
     {
-        try { postLivery = InSeasonRound ? Livery.ForTeam(Season.Data.team, Season.TeamColour(Season.Data.team)) : Livery.Player[liveryIdx]; postLiveryOk = true; }
+        try { postLivery = PlayerSuit.Current; postLiveryOk = true; } // (the season's team colours are set already: PlayerSuit)
         catch (System.Exception) { postLiveryOk = false; }
     }
 

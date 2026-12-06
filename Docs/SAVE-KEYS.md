@@ -101,6 +101,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `steerLock` | Float | GameManagerSettings.cs |
 | `steerRet` | Float | GameManagerSettings.cs |
 | `storyMode` | Int | StoryFilm.cs |
+| `suit` | Int | PlayerSuit.cs |
 | `tc` | Int | GameManager.cs, GameManagerSettings.cs |
 | `teamRadio` | Int | GameManagerSettings.cs, TeamRadio.cs |
 | `tilt` | Int | GameManager.cs |

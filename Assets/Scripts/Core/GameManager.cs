@@ -257,7 +257,7 @@ public partial class GameManager : MonoBehaviour
     void Save()
     {
         PlayerPrefs.SetInt("tc", (int)tc); PlayerPrefs.SetInt("tilt", tilt ? 1 : 0); PlayerPrefs.SetInt("tiltInv", invertTilt ? 1 : 0);
-        PlayerPrefs.SetInt("map", mapIdx); PlayerPrefs.SetInt("cam", camMode); PlayerPrefs.SetInt("snd", sound ? 1 : 0); PlayerPrefs.SetInt("lineMode", lineMode); PlayerPrefs.SetInt("abs", absOn ? 1 : 0); PlayerPrefs.SetInt("class", classIdx); PlayerPrefs.SetInt("tyres", compIdx); PlayerPrefs.SetInt("gfx", gfxIdx); PlayerPrefs.SetInt("tiltSmooth", smoothIdx); PlayerPrefs.SetInt("speedSteer", speedSteerIdx); PlayerPrefs.SetInt("rivals", rivalIdx); PlayerPrefs.SetInt("diff", diffIdx); PlayerPrefs.SetInt("haptics", Haptics.enabled ? 1 : 0); Livery.PlayerIndex = liveryIdx;
+        PlayerPrefs.SetInt("map", mapIdx); PlayerPrefs.SetInt("cam", camMode); PlayerPrefs.SetInt("snd", sound ? 1 : 0); PlayerPrefs.SetInt("lineMode", lineMode); PlayerPrefs.SetInt("abs", absOn ? 1 : 0); PlayerPrefs.SetInt("class", classIdx); PlayerPrefs.SetInt("tyres", compIdx); PlayerPrefs.SetInt("gfx", gfxIdx); PlayerPrefs.SetInt("tiltSmooth", smoothIdx); PlayerPrefs.SetInt("speedSteer", speedSteerIdx); PlayerPrefs.SetInt("rivals", rivalIdx); PlayerPrefs.SetInt("diff", diffIdx); PlayerPrefs.SetInt("haptics", Haptics.enabled ? 1 : 0); PlayerPrefs.SetInt("livery", liveryIdx);
         PlayerPrefs.SetInt("tyreSet", tyreSet); Weather.Save();
         SaveSettings(); // also writes the old "bal", "tiltDz", "tiltRange" and "brakeBias" keys
         PlayerPrefs.Save();
@@ -1553,7 +1553,7 @@ public partial class GameManager : MonoBehaviour
             if (choice == MenuUI.Choice.RaceAgain) { ResetCar(); ui.page = MenuUI.Page.None; }
             else if (choice == MenuUI.Choice.Replay) StartReplay();
             else if (choice == MenuUI.Choice.Settings) menuOpen = true;
-            else if (choice == MenuUI.Choice.Livery) { liveryIdx = Livery.PlayerIndex; if (model != null) model.SetLivery(Livery.Player[liveryIdx]); } // Garage
+            else if (choice == MenuUI.Choice.Livery) { liveryIdx = Livery.PlayerIndex; PlayerSuit.SetOwn(liveryIdx); if (model != null) model.SetLivery(Livery.Player[liveryIdx]); } // Garage
             else if (choice != MenuUI.Choice.None) SessionChoice(choice); // weekend flow (Qualifying.cs)
             return;
         }

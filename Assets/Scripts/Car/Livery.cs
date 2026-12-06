@@ -23,7 +23,7 @@ public struct Livery
         new Livery("Volt",          C(0.36f, 0.75f, 0.02f), C(0.03f, 0.03f, 0.04f), C(0.95f, 0.95f, 0.95f), 1),
         new Livery("Dusk Violet",   C(0.24f, 0.05f, 0.45f), C(1.00f, 0.45f, 0.05f), C(0.03f, 0.03f, 0.04f), 2),
     };
-    public static int PlayerIndex { get => Mathf.Clamp(PlayerPrefs.GetInt("livery", 0), 0, Player.Length - 1); set => PlayerPrefs.SetInt("livery", value); }
+    public static int PlayerIndex { get => Mathf.Clamp(PlayerPrefs.GetInt("livery", 0), 0, Player.Length - 1); set { PlayerPrefs.SetInt("livery", value); PlayerSuit.SetOwn(value); } }
 
     // rival teams, in the order the teams first appear in the grid (AiDriver.DriverProfile.Grid, Season.Teams). Adi: names
     // "like F1 but slightly different but understandable" and the colours of the real 2026 teams (invented names, no

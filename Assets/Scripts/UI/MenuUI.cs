@@ -201,8 +201,8 @@ public sealed partial class MenuUI
     // the livery the driver's suit shows: the team's in a championship, else the player's own
     Livery PlayerLivery()
     {
-        if (mode == ModeChampionship && Season.Active && !Season.Over) return Livery.ForTeam(Season.Data.team, Season.TeamColour(Season.Data.team));
-        return Livery.Player[Livery.PlayerIndex];
+        if (mode == ModeChampionship && Season.Active && !Season.Over) PlayerSuit.SetTeam(Season.Data.team); // (the career hub: his team's)
+        return PlayerSuit.Current;                                                                           // (else the last he joined / picked: it stays)
     }
 
     public void GoHome() { page = Page.Start; navDir = -1; GUIUtility.keyboardControl = 0; UiKit.Mark(KeyNav); }

@@ -53,8 +53,8 @@
 //                   (towards the crowd / TV camera). Local frame: +z = facing, +x = the drivers' right, y up.
 //     driverSpots = 3 local points P1, P2, P3 (y = the top of each step); default PodiumSpots (P1 0/1.05/0, P2 +1.7/0.75,
 //                   P3 -1.7/0.5). teamOfTop3[i] = Livery.Teams index of the driver in P(i+1) (the player's own entry is
-//                   ignored: he gets playerLivery, default Livery.Player[Livery.PlayerIndex] (in a season pass the team's livery,
-//                   as PreRace does), and the yellow PlayerHelmet); playerPos 1..3.
+//                   ignored: he gets playerLivery, default PlayerSuit.Current (the team's livery in a
+//                   season, his own pick otherwise), and the yellow PlayerHelmet); playerPos 1..3.
 //   cast.drivers[0..2] (P1..P3; drivers are the pack drivers in team suits; the player = driver_01, rivals driver_02 / _01),
 //   cast.player (or null), cast.official1 / official2 / photographer / presenter, cast.fans (list), cast.all.
 //   Each is a CastMember: .rig (People.Rig: Place / LookAt / Show / SetLodAt...), .Place(worldPos, yaw), and
@@ -757,6 +757,13 @@ public static class People
         Color.RGBToHSV(c, out float h, out float s, out float v);
         return Color.HSVToRGB(h, s * 0.9f, Mathf.Min(v * (1f - 0.18f * s), 0.86f));   // (white cloth is never paper white: Adi, "too white")
     }
+    // the suit's cloth and trim colours of a livery, as DriverPalette gives them (the in-car driver's body mesh, DriverModel)
+    public static void SuitColours(Livery l, out Color suit, out Color trim)
+    {
+        Color prim = l.primary, sec = l.secondary, dark = C(0.05f, 0.05f, 0.06f);
+        trim = Mathf.Abs(Lum(sec) - Lum(prim)) < 0.12f ? (Lum(prim) > 0.5f ? dark : C(0.9f, 0.9f, 0.91f)) : sec;
+        suit = Cloth(prim); trim = Cloth(trim);
+    }
     public static void DriverPalette(Vector4[] pal, Livery l, Color helmet)
     {
         Color prim = l.primary, sec = l.secondary, dark = C(0.05f, 0.05f, 0.06f);
@@ -845,7 +852,7 @@ public static class People
             float fy = facing.eulerAngles.y; Vector3 fwd = facing * Vector3.forward;
             if (spots == null || spots.Length < 3) spots = PodiumSpots;
             int pp = playerOn ? Mathf.Clamp(playerPos, 1, 3) - 1 : -1, rival = 0;
-            Livery pl = playerLiv ?? Livery.Player[Livery.PlayerIndex];
+            Livery pl = playerLiv ?? PlayerSuit.Current;
             for (int i = 0; i < 3; i++)
             {
                 bool me = i == pp;

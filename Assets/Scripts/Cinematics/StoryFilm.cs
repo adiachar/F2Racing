@@ -253,7 +253,7 @@ public partial class GameManager
             }
             savedWeather = Weather.Index;
             bool season = Season.Active && Season.Data != null && Season.Data.team >= 0 && Season.Data.team < Season.Teams.Count;
-            team = season ? Livery.ForTeam(Season.Data.team, Season.TeamColour(Season.Data.team)) : Livery.Player[Mathf.Clamp(g.liveryIdx, 0, Livery.Player.Length - 1)];
+            team = PlayerSuit.Current; // (the team he joined, or his own livery: PlayerSuit)
             // navy with a white centre stripe: a brighter navy than a modern livery (the wet clear coat mirrors the grey sky)
             // and a navy edge line, so only the stripe and the wings are white
             teo = new Livery("Varga", new Color(0.05f, 0.13f, 0.46f), new Color(0.93f, 0.93f, 0.95f), new Color(0.03f, 0.07f, 0.26f), 3);

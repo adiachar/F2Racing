@@ -124,6 +124,8 @@ public partial class GameManager
         PlayerPrefs.SetInt("gfx", gfxIdx);
         string cl = DebugShots.Get(q, "class", "F1").ToUpperInvariant();
         classIdx = cl == "F3" ? 2 : cl == "F2" ? 1 : 0;
+        int lv = DebugShots.GetInt(q, "livery", -1); // livery=0..5: the player's own livery, so the shots show a non-default suit (PlayerSuit.cs)
+        if (lv >= 0 && lv < Livery.Player.Length) { liveryIdx = lv; Livery.PlayerIndex = lv; }
         string tod = DebugShots.Get(q, "tod", "afternoon").ToLowerInvariant();
         int t = System.Array.FindIndex(TimeOfDay.Names, n => n.ToLowerInvariant() == tod); TimeOfDay.Index = t >= 0 ? t : TimeOfDay.Default;
         string wx = DebugShots.Get(q, "weather", "dry").ToLowerInvariant();
