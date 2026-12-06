@@ -129,7 +129,7 @@ public partial class GameManager
         brakeMigPct = LoadF("brakeMig", 0, 0, 6); engBrakePct = LoadF("engBrake", 100, 50, 150);
         diffPowerPct = LoadF("diffPower", 15, 5, 40); diffCoastPct = LoadF("diffCoast", 25, 5, 50);
         rideFmm = LoadF("rideF", 0, -5, 10); rideRmm = LoadF("rideR", 0, -10, 15);
-        gripPct = LoadF("tstGrip", 100, 80, 110); rearGripPct = LoadF("tstRear", 100, 80, 110); downPct = LoadF("tstDown", AeroVals[0], 20, 100); handTest = PlayerPrefs.GetInt("tstOn", 0) == 1;
+        gripPct = LoadF("tstGrip", 100, 80, 110); rearGripPct = LoadF("tstRear", 100, 80, 110); downPct = LoadF("tstDown", AeroVals[0], 20, 100); handTest = false; // the Handling test is gone from Settings (Adi, Dec 6): always the real car, whatever an old save says
         yawPct = LoadF("tstYaw", 100, 100, 180); thrCurvePct = LoadF("tstThr", 0, 0, 100); slideDeg = LoadF("tstSlide", 0, 0, 20);
         fovChase = LoadF("fovChase", 62, 50, 80); fovCockpit = LoadF("fovCockpit", 55, 45, 80);
         seatUpCm = LoadF("seatUp", 0, -8, 8); seatFwdCm = LoadF("seatFwd", 0, -10, 10); camShakePct = LoadF("camShake", 100, 0, 200); haloBackPct = LoadF("haloBack", 50, 0, 100);
