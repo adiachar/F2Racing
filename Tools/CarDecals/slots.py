@@ -63,10 +63,12 @@ def build():
     S.append(box('NT', 5, (-0.075, 0.45, 1.30), (1, 0, 0), (0, 0, 1), (0, 1, 0), (0.15, 0.15), (0, 0.35), (0, 1, 0), nmin=0.45))
     S.append(box('NN', 6, (0.08, 0.33, 2.157), (-1, 0, 0), (0, 0, -1), (0, 1, 0), (0.16, 0.107), (0, 0.28), (0, 1, 0), nmin=0.4))
     # rear wing flap (steep, ~34 deg): its rear face (what the chase cam sees) carries the title sponsor, read from
-    # behind; its front face (TV, side) sponsor 2, read from in front. ev runs up the flap towards its top edge.
+    # behind; ev runs up the flap towards its top edge. Its front (top) face sponsor 2, read from behind and above with
+    # the wing open (Dec 2026: the flap then lies almost flat on the straights and the chase cam looks down on that face;
+    # read from in front, it showed upside down there): ev runs down the flap, towards its leading edge.
     fe = np.array((0, 0.555, -0.832)); fn = np.array((0, -0.832, -0.555))
     S.append(box('RWF', 0, (-0.31, 0.853, -1.887), (1, 0, 0), fe, fn, (0.62, 0.155), (-0.05, 0.05), fn, nmin=0.3))
-    S.append(box('RWFi', 1, (0.31, 0.853, -1.887), (-1, 0, 0), fe, -fn, (0.62, 0.155), (-0.05, 0.05), -fn, nmin=0.3))
+    S.append(box('RWFi', 1, tuple(np.array((-0.31, 0.853, -1.887)) + 0.155 * fe), (1, 0, 0), -fe, -fn, (0.62, 0.155), (-0.05, 0.05), -fn, nmin=0.3))
     # main plane top: the team's name, read from behind
     S.append(box('RWM', 4, (-0.28, 0.70, -1.86), (1, 0, 0), (0, 0, 1), (0, 1, 0), (0.56, 0.14), (0, 0.17), (0, 1, 0), nmin=0.3))
     # twins: index of the back-face slot (1-based, 0 = none): X <-> Xi, X_R <-> Xi_R
