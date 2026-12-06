@@ -360,6 +360,7 @@ Shader "F2/CarPaint"
     // stretch across the opening slot: their feet (y 0.818) move with the middle flap, their heads (y 0.870) with the top
     // flap. float maths only (no compare: the tags are exact 0 / 1 / 2 / 3); ~26 ALU per vertex, nothing per pixel.
     float _Flap;
+    float4 _F2FlapOpen; // fully open: x = the top flap's turn, y = the middle flap's (radians), z = the top flap's lift (CarModelFlap.cs)
     void FlapOpen(inout float4 vtx, inout float3 nrm, float tag)
     {
         #if defined(_MERGED)
@@ -372,11 +373,12 @@ Shader "F2/CarPaint"
         float pyl = saturate(tag - 2.0);                       // 1 on the pylons between them only
         float up = pyl * saturate((vtx.y - 0.818) * 19.2);     // a pylon: 0 at its foot, 1 at its head
         float wT = top + up, wM = mid + pyl - up;              // how much of each flap's turn this vertex takes
-        float aT = k * 0.62, aM = k * 0.38;
+        float aT = k * _F2FlapOpen.x, aM = k * _F2FlapOpen.y;
         float sT = sin(aT), cT = cos(aT), sM = sin(aM), cM = cos(aM);
         float2 dT = vtx.zy - float2(-1.955, 0.905), dM = vtx.zy - float2(-1.917, 0.845);
         float2 qT = float2(-1.955, 0.905) + float2(cT * dT.x - sT * dT.y, sT * dT.x + cT * dT.y);
         float2 qM = float2(-1.917, 0.845) + float2(cM * dM.x - sM * dM.y, sM * dM.x + cM * dM.y);
+        qT.y += k * _F2FlapOpen.z; qM.y += k * 0.5 * _F2FlapOpen.z;
         vtx.zy += wT * (qT - vtx.zy) + wM * (qM - vtx.zy);
         float2 nT = float2(cT * nrm.z - sT * nrm.y, sT * nrm.z + cT * nrm.y), nM = float2(cM * nrm.z - sM * nrm.y, sM * nrm.z + cM * nrm.y);
         nrm.zy += wT * (nT - nrm.zy) + wM * (nM - nrm.zy);

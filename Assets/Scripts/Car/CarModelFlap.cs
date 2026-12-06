@@ -31,6 +31,13 @@ public partial class CarModel
         return (a + ab * t - p).magnitude;
     }
     static readonly int FlapId = Shader.PropertyToID("_Flap");
+
+    // how far the flaps turn fully open (radians about their trailing edges) and how far the top one lifts (model units):
+    // CarPaint's _F2FlapOpen, set once at boot (DebugShots flapt= / flapm= / flaplift= try others in screenshots)
+    public static float OpenTop = 0.62f, OpenMid = 0.38f, OpenLift = 0f;
+    public static void SetFlapOpen() { Shader.SetGlobalVector("_F2FlapOpen", new Vector4(OpenTop, OpenMid, OpenLift, 0f)); }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void FlapOpenBoot() { SetFlapOpen(); }
     Material[] flapMats;   // the player's / twin-paint rival's materials that carry flap vertices
     float flapShown = -1f, ghostX;
 

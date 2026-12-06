@@ -142,6 +142,13 @@ public partial class GameManager
         if (DebugShots.GetF(q, "print", 1f) < 0.5f) Shader.SetGlobalFloat("_F2PrintK", 0f); // print=0: the solid compound ring (CarMicro.cs), for before / after shots
         if (DebugShots.GetF(q, "micro", 1f) < 0.5f) Shader.SetGlobalFloat("_F2MicroK", 0f); // micro=0: the car close-up detail (CarMicro.cs) off, for before / after shots
         CarModel.ShotFlap = DebugShots.GetF(q, "flap", -1f); // flap=0..1: every car's rear wing that far open (CarModelFlap.cs; physics frozen in shots)
+        if (q.ContainsKey("flapt") || q.ContainsKey("flapm") || q.ContainsKey("flaplift")) // flapt= / flapm= (deg), flaplift= (cm): how far the flaps open (CarModelFlap.cs)
+        {
+            CarModel.OpenTop = Mathf.Clamp(DebugShots.GetF(q, "flapt", CarModel.OpenTop * Mathf.Rad2Deg), 0f, 90f) * Mathf.Deg2Rad;
+            CarModel.OpenMid = Mathf.Clamp(DebugShots.GetF(q, "flapm", CarModel.OpenMid * Mathf.Rad2Deg), 0f, 90f) * Mathf.Deg2Rad;
+            CarModel.OpenLift = Mathf.Clamp(DebugShots.GetF(q, "flaplift", CarModel.OpenLift * 100f), 0f, 10f) * 0.01f;
+            CarModel.SetFlapOpen();
+        }
         shotDrs = Mathf.RoundToInt(DebugShots.GetF(q, "drs", -1f)); // drs=0|1|2: the player's DRS off / armed / open (RaceHud.DrsTick)
         shotPen = Mathf.Max(0f, DebugShots.GetF(q, "pen", 0f)); shotPenG = Mathf.Min(1f, DebugShots.GetF(q, "peng", -1f)); // pen=, peng= (PenaltyServe.cs)
     }
