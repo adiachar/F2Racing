@@ -13,7 +13,10 @@
 //     (People.DriverHelmet) he walks bare-headed with the helmet in his outer hand and, at the cockpit edge, lifts it
 //     with both hands out in front of his chest, over his head and down on (then the rig swaps to its helmet gear);
 //     BodyClear keeps the helmet and his arms out of his body and legs on the way
-//  3. a dip to black (he climbs in), then his eyes: hands on the wheel, the visor comes down, ignition (the wheel display
+//  3. he climbs in (People "DClimbR" / "DClimbL", Tools/Anim/climb.py, in the car's frame; seen from the car's other side,
+//     high): hands on the halo, up on the sidepod, over into the seat, onto the seat's back edge, legs into the footwell
+//     under the wheel, down into the seat, hands to the wheel (no anim pack clips: the old dip straight from the edge);
+//     a dip to black, then his eyes: hands on the wheel, the visor comes down, ignition (the wheel display
 //     lights up, LED sweep), the engine catches with two blips; the pit crew stands round the car (PitCrew, its stop
 //     clock held just before the release)
 //  4. the release: the light goes green, the car pulls out of the box and the crew steps away (low from the fast lane),
@@ -100,7 +103,7 @@ public partial class GameManager
     sealed class PreRace
     {
         public const float SkipFade = 0.3f;
-        enum K { FlyCorner, FlyGrid, FlyPits, Garage, GridWalk, Edge, Cockpit, BoxOut, PitExit, GridTv }
+        enum K { FlyCorner, FlyGrid, FlyPits, Garage, GridWalk, Edge, Cockpit, BoxOut, PitExit, GridTv, Climb }
         sealed class Cap { public string eyebrow, title, sub, block; public float from; }
         struct Shot { public K k; public float t0, dur; public Cap cap; }
 
@@ -112,7 +115,8 @@ public partial class GameManager
         const float WalkV = 1.55f;          // m/s, the garage walk at most
         const float TvMain = 2.4f, Handover = 1.6f;
         const float Ign = 1.1f;             // ignition, from the start of the onboard shot
-        const float DipHalf = 0.28f;        // the dip to black between the cockpit edge and the onboard
+        const float DipHalf = 0.28f;        // the dip to black between the cockpit edge (or the climb in) and the onboard
+        const float ClimbHold = 0.25f;      // the climb's last pose (seated, hands on the wheel) held into the dip
         const float WalkLead = 0.6f;        // he is already walking as the grid-walk shot opens
         const float WalkTime = DGridWalk + WalkLead - 0.45f; // ... and stops at the cockpit just before its end
         static readonly Color HelmetCol = new Color(1f, 0.82f, 0.18f); // the player's helmet (CarModel.PlayerHelmet)
@@ -142,6 +146,7 @@ public partial class GameManager
         GameObject root; People.Rig rig; People.Blobs blob;
         readonly People.PoseBuf pa = new People.PoseBuf(), pb = new People.PoseBuf();
         Vector3 rigPos; bool rigShown; int calfR = -1;
+        int climbR = -1, climbL = -1; float climbT0 = -1f; // his climb into the car (People "DClimbR" / "DClimbL"; -1: none)
         // the helmet he carries and puts on (null: the helmet is part of the rig from the start)
         Transform helm; MeshRenderer helmMr; Quaternion helmFrameInv; Vector3 helmCentre; bool helmWorn, carried; Vector3 lastCarryC; BodyClear clear;
         const float HelmR = 0.145f, GripUp = 0.10f, GripFwd = 0.06f, PutOnLen = 1.35f;
@@ -248,6 +253,7 @@ public partial class GameManager
                         blob = new People.Blobs(root.transform, 1, "PlayerDriverShadow");
                         rig.Show(false); blob.Show(false); rigShown = false;
                         rigOk = true;
+                        climbR = People.Clip("DClimbR"); climbL = People.Clip("DClimbL");
                     }
                 }
                 catch (System.Exception e) { Debug.LogWarning("PreRace: no driver rig (" + e.Message + ")"); DestroyRig(); rigOk = false; }
@@ -257,7 +263,7 @@ public partial class GameManager
             if (pits)
             {
                 Add(K.FlyCorner, DFlyCorner, capCircuit); Add(K.FlyPits, DFlyGrid, capPole);
-                if (rigOk) { Add(K.Garage, DBoxWalk, capDriver); Add(K.GridWalk, DGridWalk - 0.4f, null); Add(K.Edge, DEdge, null); }
+                if (rigOk) { Add(K.Garage, DBoxWalk, capDriver); Add(K.GridWalk, DGridWalk - 0.4f, null); Add(K.Edge, DEdge, null); AddClimb(); }
                 else capDriver.from = 0.9f;
                 Add(K.Cockpit, DCockpit, rigOk ? null : capDriver);
                 Add(K.BoxOut, DBoxOut, null); Add(K.PitExit, DPitExit, capPit);
@@ -269,7 +275,7 @@ public partial class GameManager
                 {
                     Add(K.FlyCorner, DFlyCorner, capCircuit); Add(K.FlyGrid, DFlyGrid, capPole);
                     if (rigOk && bayOk) Add(K.Garage, DGarage, capDriver);
-                    if (rigOk) { Add(K.GridWalk, DGridWalk, bayOk ? capGrid : capDriver); Add(K.Edge, DEdge, null); }
+                    if (rigOk) { Add(K.GridWalk, DGridWalk, bayOk ? capGrid : capDriver); Add(K.Edge, DEdge, null); AddClimb(); }
                 }
                 if (shortMode || !rigOk) capDriver.from = 0.9f; // over the onboard: after the visor is down
                 Add(K.Cockpit, DCockpit, shortMode || !rigOk ? capDriver : null);
@@ -279,8 +285,9 @@ public partial class GameManager
             for (int i = 0; i < shots.Count; i++)
             {
                 var s = shots[i];
-                if (s.k == K.Cockpit) { ignAt = s.t0 + Ign; if (i > 0 && shots[i - 1].k == K.Edge) dipAt = s.t0; if (pits) crewFrom = s.t0; }
+                if (s.k == K.Cockpit) { ignAt = s.t0 + Ign; if (i > 0 && (shots[i - 1].k == K.Edge || shots[i - 1].k == K.Climb)) dipAt = s.t0; if (pits) crewFrom = s.t0; }
                 if (s.k == K.Edge) edgeEnd = s.t0 + s.dur;
+                if (s.k == K.Climb) climbT0 = s.t0;
                 if (s.k == K.GridWalk && !pits) walkStart = s.t0 - WalkLead;
                 if (s.k == K.Garage && pits) { walkStart = s.t0 - 0.3f; walkTime = DBoxWalk + DGridWalk - 0.4f + 0.3f - 0.45f; }
                 if (s.k == K.BoxOut) moveAt = s.t0 + MoveDelay;
@@ -305,6 +312,7 @@ public partial class GameManager
         }
 
         void Add(K k, float d, Cap c) { shots.Add(new Shot { k = k, t0 = total, dur = d, cap = c }); total += d; }
+        void AddClimb() { if (climbR >= 0 && climbL >= 0) Add(K.Climb, People.Length(climbR) + ClimbHold, null); } // (an older anim pack: the dip from the edge)
         int ShotAt(float t) { int si = 0; for (int i = 0; i < shots.Count; i++) if (t >= shots[i].t0) si = i; return si; }
 
         // ---------------------------------------------------------------- per frame (LateUpdate)
@@ -361,6 +369,7 @@ public partial class GameManager
                 case K.PitExit: PitExit(u, out pos, out rot, out fov); break;
                 case K.GridWalk: GridWalk(u, out pos, out rot, out fov); break;
                 case K.Edge: Edge(u, out pos, out rot, out fov); near = 0.3f; break;
+                case K.Climb: ClimbCam(u, out pos, out rot, out fov); near = 0.3f; break;
                 case K.Cockpit: Onboard(lt, out pos, out rot, out fov); break;
                 default:
                     if (handover) Crane((lt - TvMain) / Handover, out pos, out rot, out fov);
@@ -517,10 +526,10 @@ public partial class GameManager
         void Rig(K k)
         {
             if (rig == null) return;
-            bool on = k == K.Garage || k == K.GridWalk || k == K.Edge;
+            bool on = k == K.Garage || k == K.GridWalk || k == K.Edge || k == K.Climb;
             if (on != rigShown) { rigShown = on; rig.Show(on); if (blob != null) blob.Show(on); }
             if (!on) return;
-            float ground;
+            float ground, blobA = 1f;
             if (k == K.Garage && !pits)
             {
                 // out of the garage into the box, at a steady walk
@@ -534,6 +543,22 @@ public partial class GameManager
                 rig.LookAt(pos + Flat(dir) * 4f + Vector3.up * 1.5f, 0.4f);
                 Carry(false, T);
                 rigPos = pos;
+            }
+            else if (k == K.Climb)
+            {
+                // into his car (Tools/Anim/climb.py): hands on the halo, up on the sidepod, over into the seat, down onto
+                // the seat's back edge, legs into the footwell under the wheel, down into the seat, hands to the wheel. The
+                // clip is in the car's own frame (metres along its body's axes, from the road), so the rig stands at the
+                // body's origin, turned with it; he climbs in on the side he walked up on (where the edge shot left him)
+                var bt = g.model.body != null ? g.model.body : g.model.transform;
+                float ct = T - climbT0;
+                People.Sample(Vector3.Dot(outer, bt.right) >= 0f ? climbR : climbL, ct, pa);
+                rig.tr.SetPositionAndRotation(bt.position, bt.rotation); rig.tr.localScale = Vector3.one * rig.scale;
+                rig.Apply(pa);
+                if (helm != null && !helmWorn) { helmWorn = true; rig.SetGear(People.GHelmet); helm.gameObject.SetActive(false); } // (on since the edge)
+                ground = GroundAt(rig.Pelvis, bt.position.y);
+                rigPos = rig.Pelvis; rigPos.y = ground;
+                blobA = 1f - Smooth((ct - 0.75f) / 0.35f); // (his feet leave the ground: the car's shadow is his)
             }
             else
             {
@@ -595,7 +620,7 @@ public partial class GameManager
             {
                 blob.Begin();
                 Vector3 gp = rig.Pelvis; gp.y = ground;
-                blob.Set(0, gp, rig.tr.forward, 0.45f * rig.scale, 0.8f, 0.72f);
+                blob.Set(0, gp, rig.tr.forward, 0.45f * rig.scale, 0.8f, 0.72f * blobA);
                 blob.Flush();
             }
         }
@@ -805,7 +830,20 @@ public partial class GameManager
             fov = Fit(Mathf.Lerp(32f, 28f, e));
             rot = Aim(pos, subj, fov, -0.2f * Sgn(Vector3.Dot(f, right)), 0.28f) * Shake(0.3f, 0.8f, 17.9f);
         }
-        // 3b. his eyes: looking down at the wheel, visor down (Gui), ignition, then up to the road
+        // 3b. climbing in: from the car's other side, ahead of the cockpit and high (the halo, his hands on it and the
+        // seat in view; his legs on the far sidepod behind the car's flank), a slow push in
+        void ClimbCam(float u, out Vector3 pos, out Quaternion rot, out float fov)
+        {
+            float e = Smooth(u);
+            var bt = g.model.body != null ? g.model.body : g.model.transform;
+            float s = Vector3.Dot(outer, bt.right) >= 0f ? 1f : -1f;
+            Quaternion q = bt.rotation; Vector3 o = bt.position;
+            pos = Above(o + q * new Vector3(-1.6f * s, 2.3f - 0.2f * e, 1.6f - 0.2f * e), 0.5f);
+            Vector3 subj = o + q * new Vector3(0.35f * s, 0.9f, 0.35f);
+            fov = Fit(Mathf.Lerp(48f, 44f, e));
+            rot = Aim(pos, subj, fov, 0f, 0f) * Shake(0.25f, 0.7f, 23.1f);
+        }
+        // 3c. his eyes: looking down at the wheel, visor down (Gui), ignition, then up to the road
         void Onboard(float lt, out Vector3 pos, out Quaternion rot, out float fov)
         {
             var tr = g.model.transform;
