@@ -1380,6 +1380,7 @@ public partial class GameManager : MonoBehaviour
                 }
                 if (bestBl * 2 > tgt.Count) bestAt = -1;
             }
+            if (shotFreeze) Debug.Log("[TvCam] slot " + c + " at " + bestAt + " cost " + bestCost + " pos " + bestPos + " lines " + tgt.Count);
             if (bestAt < 0) continue;
             tvPts.Add(bestPos); tvAt.Add(bestAt); prevAt = bestAt;
         }
