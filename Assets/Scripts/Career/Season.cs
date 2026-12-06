@@ -352,6 +352,7 @@ public static class Season
         Data.displaced = DisplacedFor(Data.team);
         Data.rivalTeam = Career.PickRivalTeam();
         Data.prologue = true;
+        PlayerSuit.SetTeam(Data.team); // his suit is in the team's colours from now on (PlayerSuit.cs)
         Save();
     }
 

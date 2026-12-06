@@ -165,7 +165,7 @@ public partial class GameManager
     void SessionStarted()
     {
         if (model != null)
-            model.SetLivery(InSeasonRound ? Livery.ForTeam(Season.Data.team, Season.TeamColour(Season.Data.team)) : Livery.Player[liveryIdx]);
+            model.SetLivery(PlayerSuit.ForSession(InSeasonRound, InSeasonRound ? Season.Data.team : 0, liveryIdx)); // (the car and his suit: the team's in a career round, else the livery he picked)
         if (!qualiSession || line == null) { qualiSession = false; return; }
         bestLap = lastLap = null; lapNo = 1;
         quali = new Qualifying(MenuUI.QualiMinutes[ui.qualiIdx] * 60.0, MapNames[mapIdx], System.Environment.TickCount);

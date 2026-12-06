@@ -124,6 +124,14 @@ public partial class GameManager
         PlayerPrefs.SetInt("gfx", gfxIdx);
         string cl = DebugShots.Get(q, "class", "F1").ToUpperInvariant();
         classIdx = cl == "F3" ? 2 : cl == "F2" ? 1 : 0;
+        int lv = DebugShots.GetInt(q, "livery", -1); // livery=0..5: the player's own livery, so the shots show a non-default suit (PlayerSuit.cs)
+        if (lv >= 0 && lv < Livery.Player.Length) { liveryIdx = lv; Livery.PlayerIndex = lv; }
+        // helmet=-1 auto, 0 classic, 1..4 a design, 100+t team t's (PlayerHelmet.cs); hshell / hmain / hdetail = swatch 0..11 for a design;
+        // hvisor=-1 the helmet's own visor, 0..8 a mirror visor
+        int hl = DebugShots.GetInt(q, "helmet", -99); if (hl != -99) PlayerHelmet.SetChoice(hl);
+        int hv = DebugShots.GetInt(q, "hvisor", -99); if (hv != -99) PlayerHelmet.SetVisor(hv);
+        int hs = DebugShots.GetInt(q, "hshell", -1), hm = DebugShots.GetInt(q, "hmain", -1), hd = DebugShots.GetInt(q, "hdetail", -1);
+        if (hs >= 0) PlayerHelmet.SetSwatch(0, hs); if (hm >= 0) PlayerHelmet.SetSwatch(1, hm); if (hd >= 0) PlayerHelmet.SetSwatch(2, hd);
         string tod = DebugShots.Get(q, "tod", "afternoon").ToLowerInvariant();
         int t = System.Array.FindIndex(TimeOfDay.Names, n => n.ToLowerInvariant() == tod); TimeOfDay.Index = t >= 0 ? t : TimeOfDay.Default;
         string wx = DebugShots.Get(q, "weather", "dry").ToLowerInvariant();
@@ -403,6 +411,7 @@ public class DebugShots : MonoBehaviour
         bool ack = Get(q, "ack", "0") == "1";
         int drSet = GetInt(q, "dr", -1); if (drSet >= 0) MenuProfile.SetDr(drSet); // driver rating before the shots (DriverRating.cs)
         string menuPage = Get(q, "menu", "").ToLowerInvariant();
+        if (menuPage == "helmet") { MenuUI.ShotHelmetFlag = true; menuPage = "driver"; } // (the Helmet page: PlayerHelmet.cs)
         if (menuPage == "home" || menuPage == "driver" || menuPage == "setup" || menuPage == "settings" || menuPage == "mode" || menuPage == "circuit"
             || menuPage == "loading" || menuPage == "season" || menuPage == "quali")
         {

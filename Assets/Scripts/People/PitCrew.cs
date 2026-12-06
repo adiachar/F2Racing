@@ -885,7 +885,7 @@ public partial class GameManager
             var d = rivals[i]; var col = new Color(d.who.r, d.who.g, d.who.b); int ti = TeamIndex(d.who);
             pitTeam[i] = ti; pitLiv[i] = Livery.ForTeam(ti, col); if (!teams.ContainsKey(ti)) teams[ti] = pitLiv[i];
         }
-        pitCrew = PitCrew.Create(track.N, Livery.Player[Livery.PlayerIndex], teams);
+        pitCrew = PitCrew.Create(track.N, PlayerSuit.Current, teams);
         if (pitCrew != null) pitCrew.onTick = PitCrewTick;
         if (PitLaneOn) for (int i = 0; i < rivals.Count; i++) { rivals[i].pitLane = Lane; rivals[i].pitBay = pitCrew != null ? pitCrew.TeamBay(pitTeam[i]) : -1; }
     }
@@ -896,7 +896,7 @@ public partial class GameManager
     {
         if (pitCrew == null || cam == null || rivalCrewRun == null || rivals.Count != rivalCrewRun.Length) return;
         Vector3 cp = cam.transform.position;
-        var pliv = Livery.Player[Livery.PlayerIndex];
+        var pliv = PlayerSuit.Current; // (the team's in a career round; a cached struct, no pref read per frame)
         bool near = (pitCrew.BayPos(pitCrew.PlayerBay) - cp).sqrMagnitude < 250f * 250f, playerCrew = false;
         if (pRun != null && pRun.bay >= 0 && pRun != pCrewRun && !pRun.Done)
         {
@@ -1011,6 +1011,6 @@ public partial class GameManager
         r.ApplyTo(car); car.vx = car.vy = 0; car.r = 0; car.delta = 0;
         px = car.x; py = car.y; ph = car.heading; pd = car.delta; psi = car.steerIn; acc = 0;
         idx = prevIdx = r.idx; playerLat = r.lateral; offTime = wrongTime = 0; camVel = Vector3.zero;
-        return pitCrew.Begin(-1, r.bay, Livery.Player[Livery.PlayerIndex], Weather.Stripe(carSet), Weather.Stripe(NextSet), 0f, PlayerPitModel, () => (float)r.Clock);
+        return pitCrew.Begin(-1, r.bay, PlayerSuit.Current, Weather.Stripe(carSet), Weather.Stripe(NextSet), 0f, PlayerPitModel, () => (float)r.Clock);
     }
 }

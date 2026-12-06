@@ -109,7 +109,7 @@ public class PitGarage : MonoBehaviour
         gfx = gfxLevel; order = BayOrder(N); fineDist = gfx >= 3 ? 50f : 36f;
         liv = new Livery[n]; names = new string[n]; team = new bool[n]; anim = new bool[n];
         for (int b = 0; b < n; b++) liv[b] = Neutral();
-        var pl = Livery.Player[Livery.PlayerIndex]; int pb = order[0];
+        var pl = PlayerSuit.Current; int pb = order[0];
         liv[pb] = pl; names[pb] = PlayerBrand(pl); team[pb] = true;
         for (int t = 0; t < Livery.Teams.Length; t++) { int b = TeamBay(order, t); if (!team[b]) { liv[b] = Livery.Teams[t]; names[b] = TeamName(Livery.Teams[t]); team[b] = true; } }
         owned = new GameObject("PitGarages");

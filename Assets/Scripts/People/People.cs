@@ -53,8 +53,8 @@
 //                   (towards the crowd / TV camera). Local frame: +z = facing, +x = the drivers' right, y up.
 //     driverSpots = 3 local points P1, P2, P3 (y = the top of each step); default PodiumSpots (P1 0/1.05/0, P2 +1.7/0.75,
 //                   P3 -1.7/0.5). teamOfTop3[i] = Livery.Teams index of the driver in P(i+1) (the player's own entry is
-//                   ignored: he gets playerLivery, default Livery.Player[Livery.PlayerIndex] (in a season pass the team's livery,
-//                   as PreRace does), and the yellow PlayerHelmet); playerPos 1..3.
+//                   ignored: he gets playerLivery, default PlayerSuit.Current (the team's livery in a
+//                   season, his own pick otherwise), and the yellow PlayerHelmet); playerPos 1..3.
 //   cast.drivers[0..2] (P1..P3; drivers are the pack drivers in team suits; the player = driver_01, rivals driver_02 / _01),
 //   cast.player (or null), cast.official1 / official2 / photographer / presenter, cast.fans (list), cast.all.
 //   Each is a CastMember: .rig (People.Rig: Place / LookAt / Show / SetLodAt...), .Place(worldPos, yaw), and
@@ -283,6 +283,7 @@ public static class People
                 var tex = jpg.Length == 0 ? LoadAtlas(path + "_atlas") : DecodeAtlas(jpg, png, path, ver < 2);
                 if (tex != null)
                 {
+                    LoadHelm();
                     mat = new Material(sh) { name = "People2", mainTexture = tex, hideFlags = HideFlags.DontUnloadUnusedAsset };
                     var hs = Resources.Load<Shader>("People/People2Hair");
                     if (hs != null && hs.isSupported) hair = new Material(hs) { name = "People2Hair", mainTexture = tex, hideFlags = HideFlags.DontUnloadUnusedAsset };
@@ -388,6 +389,7 @@ public static class People
                                      weight0 = bwt[i * 4] * k, weight1 = bwt[i * 4 + 1] * k, weight2 = bwt[i * 4 + 2] * k, weight3 = bwt[i * 4 + 3] * k };
         }
         for (int i = 0; i < tri.Length; i++) tri[i] = r.ReadUInt16();
+        VisorCoords(pos, col);
         int[] trh = null;
         if (nh > 0) { trh = new int[nh * 3]; for (int i = 0; i < trh.Length; i++) trh[i] = r.ReadUInt16(); }
         var m = new Mesh { name = name, hideFlags = HideFlags.DontUnloadUnusedAsset };
@@ -757,6 +759,13 @@ public static class People
         Color.RGBToHSV(c, out float h, out float s, out float v);
         return Color.HSVToRGB(h, s * 0.9f, Mathf.Min(v * (1f - 0.18f * s), 0.86f));   // (white cloth is never paper white: Adi, "too white")
     }
+    // the suit's cloth and trim colours of a livery, as DriverPalette gives them (the in-car driver's body mesh, DriverModel)
+    public static void SuitColours(Livery l, out Color suit, out Color trim)
+    {
+        Color prim = l.primary, sec = l.secondary, dark = C(0.05f, 0.05f, 0.06f);
+        trim = Mathf.Abs(Lum(sec) - Lum(prim)) < 0.12f ? (Lum(prim) > 0.5f ? dark : C(0.9f, 0.9f, 0.91f)) : sec;
+        suit = Cloth(prim); trim = Cloth(trim);
+    }
     public static void DriverPalette(Vector4[] pal, Livery l, Color helmet)
     {
         Color prim = l.primary, sec = l.secondary, dark = C(0.05f, 0.05f, 0.06f);
@@ -775,7 +784,49 @@ public static class People
 
     // the hero driver's own helmet (the menu's, MenuStudio.Dress): red shell with a white band, whatever the livery
     public static readonly Color HeroHelmetShell = new Color(0.80f, 0.06f, 0.09f), HeroHelmetBand = new Color(0.93f, 0.93f, 0.92f);
-    public static void HeroHelmet(Vector4[] pal) { P(pal, RHelmet, HeroHelmetShell, 0.8f); P(pal, RHelmetTop, HeroHelmetBand, 0.8f); }
+    // the player's helmet: what he picked in the Driver menu's Helmet page (PlayerHelmet.cs), as every dress-up of his driver asks
+    public static void HeroHelmet(Vector4[] pal) { global::PlayerHelmet.Apply(pal); }
+    // the classic helmet (red shell, white band: the atlas' own band design)
+    public static void ClassicHelmet(Vector4[] pal) { P(pal, RHelmet, HeroHelmetShell, 0.8f); P(pal, RHelmetTop, HeroHelmetBand, 0.8f); }
+    // a helmet DESIGN (People2Helm.cginc, Tools/People2/helmets.py): cell = the mask in Resources/People2/people2_helm.png (1..15),
+    // colours: shell, accents 1..3, the visor's two tints. The shader finds them in palette slots 15 / 21 / 22 / 16 / 23 and the cell in slot 23's gloss (2 + cell).
+    public const int HelmCells = 16, HelmA2 = 21, HelmA3 = 22, HelmSlot = 23;
+    // the visor: its upper tint in slot 16 (RVisor), the lower one in slot 23's rgb (the sun strip takes accent 1)
+    public static void HelmetDesign(Vector4[] pal, int cell, Color shell, Color a1, Color a2, Color a3, Color visorTop, Color visorBottom)
+    {
+        P(pal, RHelmet, shell, 0.85f); P(pal, RHelmetTop, a1, 0.85f); P(pal, HelmA2, a2, 0.85f); P(pal, HelmA3, a3, 0.85f);
+        P(pal, RVisor, visorTop, 1f);
+        var vb = visorBottom.linear;
+        pal[HelmSlot] = new Vector4(vb.r, vb.g, vb.b, 2f + cell);
+    }
+    // the visor (region 16) carries its own coordinates in its vertex colour (G = 0 at its lower edge .. 1 at the top, B = 0 .. 1
+    // across) for the design's mirror visor (People2Helm.cginc); the shaders ignore G / B on region 16 otherwise. Per mesh.
+    internal static void VisorCoords(Vector3[] pos, Color32[] col)
+    {
+        float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue; int n = 0;
+        for (int i = 0; i < col.Length; i++)
+        {
+            if (col[i].r != RVisor) continue;
+            n++; x0 = Mathf.Min(x0, pos[i].x); x1 = Mathf.Max(x1, pos[i].x); y0 = Mathf.Min(y0, pos[i].y); y1 = Mathf.Max(y1, pos[i].y);
+        }
+        if (n < 3 || x1 - x0 < 1e-5f || y1 - y0 < 1e-5f) return;
+        for (int i = 0; i < col.Length; i++)
+        {
+            if (col[i].r != RVisor) continue;
+            col[i].g = (byte)Mathf.RoundToInt(255f * Mathf.InverseLerp(y0, y1, pos[i].y));
+            col[i].b = (byte)Mathf.RoundToInt(255f * Mathf.InverseLerp(x0, x1, pos[i].x));
+        }
+    }
+    // the design masks (one 2048^2 texture, read only by helmet pixels): false without the file
+    static Texture2D helmTex;
+    public static bool HelmReady => helmTex != null;
+    static void LoadHelm()
+    {
+        if (helmTex != null) return;
+        var ht = Resources.Load<Texture2D>("People2/people2_helm"); if (ht == null) return;
+        ht.wrapMode = TextureWrapMode.Clamp; helmTex = ht;
+        Shader.SetGlobalTexture("_F2HelmTex", ht);
+    }
 
     // the pit crew's overalls (people4): the team colour as cloth, its white details (side panels, armhole stripes, yoke,
     // collar, leg stripes) in the trim, black gloves, boots and belt, the helmet in the livery's paint (team colour, trim
@@ -845,7 +896,7 @@ public static class People
             float fy = facing.eulerAngles.y; Vector3 fwd = facing * Vector3.forward;
             if (spots == null || spots.Length < 3) spots = PodiumSpots;
             int pp = playerOn ? Mathf.Clamp(playerPos, 1, 3) - 1 : -1, rival = 0;
-            Livery pl = playerLiv ?? Livery.Player[Livery.PlayerIndex];
+            Livery pl = playerLiv ?? PlayerSuit.Current;
             for (int i = 0; i < 3; i++)
             {
                 bool me = i == pp;

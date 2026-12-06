@@ -28,7 +28,7 @@ using UnityEngine;
 public sealed partial class MenuUI
 {
     // Start = the Home page. Play = the Mode / Circuit / Setup flow (step).
-    public enum Page { None, Start, Loading, Results, Season, QualiResult, Play, Driver }
+    public enum Page { None, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet }
     // Livery: Setup changed Livery.PlayerIndex (GameManager puts it on the car)
     public enum Choice { None, RaceAgain, Replay, Settings, StartRace, Livery }
 
@@ -197,12 +197,12 @@ public sealed partial class MenuUI
     int releaseFrame = -1, drawFrame = -10; bool purged = true, escDue, restyleDue;
     int navDir = 1; const int KeyNav = 0x5A20;
 
-    static bool StudioPage(Page p) => p == Page.Start || p == Page.Play || p == Page.Driver || p == Page.Season;
+    static bool StudioPage(Page p) => p == Page.Start || p == Page.Play || p == Page.Driver || p == Page.Helmet || p == Page.Season;
     // the livery the driver's suit shows: the team's in a championship, else the player's own
     Livery PlayerLivery()
     {
-        if (mode == ModeChampionship && Season.Active && !Season.Over) return Livery.ForTeam(Season.Data.team, Season.TeamColour(Season.Data.team));
-        return Livery.Player[Livery.PlayerIndex];
+        if (mode == ModeChampionship && Season.Active && !Season.Over) PlayerSuit.SetTeam(Season.Data.team); // (the career hub: his team's)
+        return PlayerSuit.Current;                                                                           // (else the last he joined / picked: it stays)
     }
 
     public void GoHome() { page = Page.Start; navDir = -1; GUIUtility.keyboardControl = 0; UiKit.Mark(KeyNav); }
@@ -244,6 +244,7 @@ public sealed partial class MenuUI
                 else GoHome();
                 break;
             case Page.Driver: case Page.Results: GoHome(); break;
+            case Page.Helmet: GoPage(Page.Driver); break;
             case Page.Season: season.Back(); break; // story cards, contract, full tables, then Home (SeasonUI.cs)
         }
     }
@@ -284,7 +285,7 @@ public sealed partial class MenuUI
         if (ev.type == EventType.Repaint && studio.Alive)
         {
             if (restyleDue) { restyleDue = false; studio.Restyle(PlayerLivery()); }
-            int shot = page == Page.Start ? MenuStudio.ShotHome : page == Page.Driver ? MenuStudio.ShotDriver : MenuStudio.ShotHidden;
+            int shot = page == Page.Start ? MenuStudio.ShotHome : page == Page.Driver ? MenuStudio.ShotDriver : page == Page.Helmet ? MenuStudio.ShotHelmet : MenuStudio.ShotHidden;
             studio.Tick(shot, page == Page.Start);
             stripes.Sync(studio.Cam, page == Page.Start);
         }
@@ -300,6 +301,7 @@ public sealed partial class MenuUI
             case Page.Start: ch = DrawHome(ref map); break;
             case Page.Play: ch = DrawPlay(ref map, ref cls, ref riv, ref diff, loaded, loadedFor); break;
             case Page.Driver: DrawDriverPage(); break;
+            case Page.Helmet: DrawHelmetPage(); break;
             case Page.Loading: DrawLoading(map); break;
             case Page.Results: ch = DrawResults(); break;
             case Page.Season: ch = season.DrawHub(ref map); break;

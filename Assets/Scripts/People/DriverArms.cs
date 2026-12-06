@@ -69,6 +69,7 @@ public static class DriverArms
         for (int i = 0; i < nv; i++) p.col[i] = new Color32(r.ReadByte(), 0, 0, 255);
         for (int i = 0; i < nv; i++) p.col[i].g = r.ReadByte();
         for (int i = 0; i < nv; i++) p.col[i].b = r.ReadByte();
+        People.VisorCoords(p.pos, p.col);   // (the helmet's visor: its own coordinates for the design's mirror visor)
         var bi = r.ReadBytes(nv * 4); var bwt = r.ReadBytes(nv * 4);
         const float k = 1f / 255f;
         for (int i = 0; i < nv; i++)

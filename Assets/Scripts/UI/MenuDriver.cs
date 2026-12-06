@@ -336,6 +336,9 @@ public sealed partial class MenuUI
         Ladder(ix + half + U(16), y, half, "Safety rating", MenuProfile.SrStr, Progression.GradesUp, 5 - MenuProfile.Grade);
         UiKit.PopAlpha();
 
+        // the helmet page (MenuHelmet.cs)
+        if (UiKit.Link(new Rect(x0, y0 + U(268), lw, U(44)), "Helmet", "Designs and colours \u203a")) GoPage(Page.Helmet);
+
         // ---- the action row: Back, and the career stats on the right
         if (UiKit.Link(new Rect(x0, f.actY - U(22), U(96), U(44)), "\u2039  Back", "Home")) Back();
         float sx = x1;
@@ -364,7 +367,7 @@ public sealed partial class MenuUI
     }
 
     // shot mode (DebugShots.cs menu=home|driver): open a menu page
-    internal void ShotPage(bool driver) { if (driver) GoPage(Page.Driver); else GoHome(); }
+    internal void ShotPage(bool driver) { if (driver) GoPage(ShotHelmetFlag ? Page.Helmet : Page.Driver); else GoHome(); }
     internal void ShotSetup(bool more) { mode = ModeQuick; GoPlay(StepSetup, 1); setupMore = more; } // DebugShots menu=setup more=0|1
     internal void ShotPlay(int toStep, int m) { mode = Mathf.Clamp(m, 0, ModeNames.Length - 1); GoPlay(toStep, 1); } // DebugShots menu=mode|circuit
     internal bool shotHoldLoad;                                                     // DebugShots menu=loading: the page stays up, nothing is built

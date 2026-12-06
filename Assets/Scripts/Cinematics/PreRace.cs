@@ -191,7 +191,7 @@ public partial class GameManager
 
             // the player: livery (as SessionStarted gives the car), suit colours, names
             bool season = g.InSeasonRound;
-            Livery liv = season ? Livery.ForTeam(Season.Data.team, Season.TeamColour(Season.Data.team)) : Livery.Player[Mathf.Clamp(g.liveryIdx, 0, Livery.Player.Length - 1)];
+            Livery liv = PlayerSuit.Current; // (PlayerSuit.ForSession has just set it for this session: the team's in a career round)
             suit = liv.primary; trimCol = Trim(liv);
             MenuProfile.Load();
             string driver = MenuProfile.Name, num = MenuProfile.NumStr;
@@ -477,7 +477,7 @@ public partial class GameManager
             if (pc == null || crewFrom < 0f) return;
             crewT = Mathf.Min(CrewHeld + Mathf.Max(0f, moveAt > 0f ? T - (moveAt - MoveDelay) : 0f), PitCrew.ReleaseT + 1.9f);
             bool want = boxRun != null && T >= crewFrom - DipHalf && T < cutAt;
-            if (want && !crewOn) crewOn = pc.Begin(-1, bay, Livery.Player[Livery.PlayerIndex], Weather.Stripe(g.carSet), Weather.Stripe(g.carSet), 0f, g.PlayerPitModel, crewClock);
+            if (want && !crewOn) crewOn = pc.Begin(-1, bay, PlayerSuit.Current, Weather.Stripe(g.carSet), Weather.Stripe(g.carSet), 0f, g.PlayerPitModel, crewClock);
             else if (!want && crewOn) { crewOn = false; if (pc.Owns(-1)) pc.Stop(); }
         }
 
