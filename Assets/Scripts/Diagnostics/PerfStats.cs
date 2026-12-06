@@ -27,6 +27,10 @@ public class PerfStats : MonoBehaviour
 {
     static PerfStats inst;
     static bool show, log; static int showRead = -1;
+    // shot-mode A/B switches to find what in here trips the WebGL "memory access out of bounds" at a chase -> cockpit
+    // switch (Dec 2026, Medium, Spa): statsgui=0 no overlay drawing, statsmem=0 no memory sweep, statsother=0 no sweep of
+    // the non-world renderers, statsworld=0 no sweep of the world renderers, statsrate=0 no refresh between shots
+    static bool noGui, noMem, noOther, noWorld, noRate;
     public static bool Show
     {
         get { if (showRead < 0) { showRead = 1; show = PlayerPrefs.GetInt("perfStats", 0) == 1; } return show; }
@@ -37,7 +41,11 @@ public class PerfStats : MonoBehaviour
     internal static void FromQuery(Dictionary<string, string> q)
     {
         if (q == null || DebugShots.Get(q, "stats", "0") != "1") return;
-        show = true; showRead = 1; log = true; Ensure();
+        show = true; showRead = 1; log = true;
+        noGui = DebugShots.Get(q, "statsgui", "1") == "0"; noMem = DebugShots.Get(q, "statsmem", "1") == "0";
+        noOther = DebugShots.Get(q, "statsother", "1") == "0"; noWorld = DebugShots.Get(q, "statsworld", "1") == "0";
+        noRate = DebugShots.Get(q, "statsrate", "1") == "0";
+        Ensure();
     }
     internal static void ShotLog(string label)
     {
@@ -107,7 +115,7 @@ public class PerfStats : MonoBehaviour
 
     void Update()
     {
-        if (!Show) return;
+        if (!Show || noRate) return;
         if (Time.unscaledTime >= nextT) Refresh(false);
     }
 
@@ -120,7 +128,7 @@ public class PerfStats : MonoBehaviour
         matSet.Clear(); varSet.Clear();
         for (int k = 0; k < distTris.Length; k++) distTris[k] = 0; offCorTris = 0; offCorDrawn = 0; groupTris.Clear();
         rlodDrawn = 0; rlodTris = rlodSaved = 0;
-        if (cam != null && sv != null)
+        if (cam != null && sv != null && !noWorld)
         {
             if (corrFor != sv || corr == null || corr.Length != sv.Rs.Length) Corridor(sv);
             GeometryUtility.CalculateFrustumPlanes(cam, planes);
@@ -175,7 +183,7 @@ public class PerfStats : MonoBehaviour
         }
         mats = matSet.Count; variants = varSet.Count;
         // everything else that is drawn (cars, people, sky, HUD-free 3D)
-        foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+        if (!noOther) foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
         {
             if (!r.isVisible || r.forceRenderingOff || (sv != null && r is MeshRenderer && r.transform.IsChildOf(sv.transform))) continue;
             oDrawn++;
@@ -190,7 +198,7 @@ public class PerfStats : MonoBehaviour
                 otherTop.TryGetValue(key, out long ot); otherTop[key] = ot + rt;
             }
         }
-        if (full || Time.unscaledTime >= nextMem) { nextMem = Time.unscaledTime + 5f; Memory(); }
+        if (!noMem && (full || Time.unscaledTime >= nextMem)) { nextMem = Time.unscaledTime + 5f; Memory(); }
         text = Line().Replace("  ", "\n");
         lines = 1; for (int k = 0; k < text.Length; k++) if (text[k] == '\n') lines++;
     }
@@ -285,7 +293,7 @@ public class PerfStats : MonoBehaviour
     GUIStyle style, btn;
     void OnGUI()
     {
-        if (!Show) return;
+        if (!Show || noGui) return;
         if (Event.current.type != EventType.Repaint) { if (!log) Lab(); return; }
         if (style == null) style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(11, Screen.height / 60), wordWrap = false };
         style.fontSize = Mathf.Max(11, Screen.height / 60);
