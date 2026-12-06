@@ -265,6 +265,53 @@ if (args.Length > 0 && args[0] == "steergrip")
 // slide, through Match grip) and either lifts to 40 % or keeps the pedal. Caught = back under 3 deg and staying there;
 // SPUN = past 60 deg. The game's car (36 % downforce, auto gearbox). Variants: side0 (no slide side grip, the model
 // before Dec 5), side0.3, ... (CarConfig.slideSideGrip), kpk15, izz13, diff08. Pure check, changes nothing.
+// ---- hands: dotnet run -- hands ---- (Adi, Dec 6: "with TC off the car is trying to control the spin using steering")
+// TC Off, a steady left-hander, then full throttle with the thumb held still (no correction): does the steering move by
+// itself? Match grip (as the game) / Match grip without the turn-in yaw damping / the wheels held still (a real wheel).
+if (args.Length > 0 && args[0] == "hands")
+{
+    if (Environment.GetEnvironmentVariable("HO") is string ho) PlayerSteer.HeldOver = double.Parse(ho, CultureInfo.InvariantCulture);
+    foreach (int cls in new[] { 0, 1, 2 })
+    foreach (var (kmh, g0) in new[] { (70.0, 1.4), (100.0, 1.5), (150.0, 1.7) })
+    {
+        var parts = new List<string>();
+        foreach (int mode in new[] { 0, 1, 2 })
+        {
+            var c = CarConfig.ForClass(cls); c.tc = TcMode.Off; c.abs = true; c.clA *= 0.36; c.clAX *= 0.36;
+            if (c.clutchBite > 0) { c.clutchBite = 6500; c.clutchEngage = 20; } c.ersStartRamp = 0.4; c.steerSpeed = 30; c.steerReturn = 18; c.speedSens = 0;
+            double yd = PlayerSteer.YawDamp; if (mode == 1) PlayerSteer.YawDamp = 0;
+            var car = new FormulaCar(c) { vx = kmh / 3.6 }; var hands = new PlayerSteer.Hands();
+            double v0 = kmh / 3.6, R = v0 * v0 / (g0 * 9.81), steer = -0.05, outS = 0;
+            for (int i = 0; i < 240 * 6; i++)
+            {
+                double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+                steer = Math.Clamp(steer - 1.5 * (v / R - car.r) * H, -1, 1);
+                double thr = Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1), brk = Math.Clamp((v - v0 - 1) * 0.3, 0, 1);
+                outS = PlayerSteer.Grip(car, steer, hands); car.Step(new CarInput(outS, thr, brk), H);
+            }
+            double d0 = car.delta * 180 / Math.PI, dMin = d0, b0 = Math.Atan2(car.vy, car.vx), maxB = 0; bool spun = false; double hold = outS;
+            for (int i = 0; i < 240 * 2; i++)
+            {
+                double sIn = mode == 2 ? hold : PlayerSteer.Grip(car, steer, hands);
+                car.Step(new CarInput(sIn, 1, 0), H);
+                double bd = -(Math.Atan2(car.vy, car.vx) - b0) * 180 / Math.PI; maxB = Math.Max(maxB, bd);
+                if (Environment.GetEnvironmentVariable("TRACE") == "1" && cls == 0 && kmh == double.Parse(Environment.GetEnvironmentVariable("TK") ?? "100") && mode == 0 && i % 12 == 0)
+                {
+                    double aF = c.wheelbase * (1 - c.frontWeight), thF = Math.Atan2(car.vy + aF * car.r, Math.Max(Math.Abs(car.vx), 4)) * 180 / Math.PI;
+                    Console.WriteLine($"   t {i * H:F2} sIn {sIn:F3} steer {steer:F3} delta {car.delta * 180 / Math.PI:F2} thetaF {thF:F2} r {car.r:F3} useR {car.useR:F2} fzF {car.fzF:F0} slide {bd:F1}");
+                }
+                dMin = Math.Min(dMin, car.delta * 180 / Math.PI);
+                if (bd > 60) { spun = true; break; }
+            }
+            PlayerSteer.YawDamp = yd;
+            string[] nm = { "Match grip", "no damping", "wheel held" };
+            parts.Add($"{nm[mode]}: wheel {d0:F1} -> {dMin:F1} deg, slide {maxB:F0} deg{(spun ? " SPUN" : "")}");
+        }
+        Console.WriteLine($"{CarConfig.ClassNames[cls],-16} {kmh,3:F0} km/h: {string.Join(" | ", parts)}");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "catch")
 {
     string variant = args.Length > 1 ? args[1] : "base";
@@ -522,6 +569,9 @@ if (args.Length > 0 && args[0] == "turnin")
 {
     bool trace = args.Length > 1 && args[1] == "trace";
     int clsT = int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0");
+    if (Environment.GetEnvironmentVariable("RS") == "0") PlayerSteer.RawSlides = false;
+    if (Environment.GetEnvironmentVariable("HO") is string ho) PlayerSteer.HeldOver = double.Parse(ho, CultureInfo.InvariantCulture);
+    if (Environment.GetEnvironmentVariable("ND") is string nd) PlayerSteer.NoDampOff = nd == "1";
     double yawDamp = Environment.GetEnvironmentVariable("YD") != null ? double.Parse(Environment.GetEnvironmentVariable("YD"), CultureInfo.InvariantCulture) : PlayerSteer.YawDamp;
     PlayerSteer.YawDamp = yawDamp;
     CarConfig Cfg(TcMode tc)
@@ -534,7 +584,7 @@ if (args.Length > 0 && args[0] == "turnin")
     double Spd(FormulaCar c) => Math.Sqrt(c.vx * c.vx + c.vy * c.vy);
     FormulaCar Straight(double kmh)
     {
-        var c = new FormulaCar(Cfg(TcMode.High)) { vx = kmh / 3.6 };
+        var c = new FormulaCar(Cfg(Environment.GetEnvironmentVariable("TC") == "off" ? TcMode.Off : TcMode.High)) { vx = kmh / 3.6 };
         for (int i = 0; i < 480; i++) { double v = Spd(c); c.Step(new CarInput(0, Math.Clamp(0.3 + (kmh / 3.6 - v) * 0.6, 0, 1), Math.Clamp((v - kmh / 3.6 - 1) * 0.3, 0, 1)), H); }
         c.heading = 0; c.x = c.y = 0; return c;
     }
