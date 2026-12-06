@@ -41,6 +41,19 @@ class Poser:
         self.t = self.G.t.copy()
         self.len = {j: np.linalg.norm(self.t[j]) for j in range(22)}
 
+    def twist_of(self, Wlo, Whd, hd):
+        """the hand's turn about the forearm's axis (rad) from a straight wrist on this forearm"""
+        Rr = (Wlo @ self.L0[hd]).T @ Whd                      # the hand in its straight-wrist frame
+        a = self.L0[hd].T @ np.array([0, 1.0, 0])             # the forearm's axis in that frame
+        q = R.mat_quat(Rr)                                    # x, y, z, w
+        if q[3] < 0: q = -q                                   # (the short way round)
+        return 2 * np.arctan2(q[:3] @ a, q[3])
+
+    def wrist_bend(self, Wlo, Whd, hd):
+        """the wrist's bend (deg) after the twist: the angle between the hand's and the straight wrist's axes"""
+        a = (Wlo @ self.L0[hd]) @ np.array([0, 1.0, 0]); b = Whd @ np.array([0, 1.0, 0])
+        return np.degrees(np.arccos(np.clip(a @ b, -1, 1)))
+
     def solve(self, P):
         """P: dict
              pelvis (3,) m, body (3x3, ypr) | chest (3x3, relative to the body; spread over spine 1-3) |
@@ -67,7 +80,8 @@ class Poser:
             W[up] = C @ self.R0[up]; place(up)
             h = P.get('hand_' + s)
             if h is not None:
-                tgt, pole, hrot, w = (list(h) + [None, 1.0])[:4] if len(h) < 4 else h
+                tgt, pole, hrot, w = (list(h) + [None, 1.0])[:4] if len(h) < 4 else h[:4]
+                twist = len(h) > 4 and h[4]
                 rest_wrist = X[up] + W[up] @ (self.t[lo] + self.L0[lo] @ self.t[hd])
                 tgt = rest_wrist + (np.asarray(tgt, float) - rest_wrist) * (1.0 if w is None else w)
                 e, wpos = two_bone(X[up], tgt, self.len[lo], self.len[hd], np.asarray(pole, float))
@@ -75,6 +89,11 @@ class Poser:
                 place(lo); W[lo] = W[up] @ self.L0[lo]
                 W[lo] = rot_between(W[lo] @ self.t[hd], wpos - X[lo]) @ W[lo]
                 place(hd); W[hd] = (hrot @ self.R0[hd]) if hrot is not None else W[lo] @ self.L0[hd]
+                if hrot is not None and twist:
+                    # the forearm turns about its own axis with the hand (pronation / supination, up to TwistMax): the
+                    # wrist then only bends, as a wrist does (the hand's rotation is kept exactly)
+                    phi = self.twist_of(W[lo], W[hd], hd)
+                    W[lo] = W[lo] @ axis_angle(np.array([0, 1.0, 0]), float(np.clip(phi, -TwistMax, TwistMax)))
             else:
                 place(lo); W[lo] = W[up] @ self.L0[lo]; place(hd); W[hd] = W[lo] @ self.L0[hd]
         for s, (th, ca, an, ba) in LEG.items():
@@ -91,6 +110,9 @@ class Poser:
         for j in range(22):
             q[j] = R.mat_quat(W[j] if par[j] < 0 else W[par[j]].T @ W[j])
         return q, X[0] / G.pscale, X
+
+
+TwistMax = np.radians(100.0)   # the forearm's turn either way from its IK roll (posekit hand tuples with twist=True)
 
 
 def rot_between(a, b): return R.rot_between(a, b)
