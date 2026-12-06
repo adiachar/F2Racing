@@ -57,6 +57,7 @@ public partial class GameManager
     // GameManager.LateUpdate, last: the still camera replaces whatever camera the shot used
     void ShotCamera(Transform tr)
     {
+        if (cam != null && tvLastFrame == Time.frameCount) ShotTv();
         if (cam == null || (!shotFly && shotOverview < 0f)) return;
         if (shotOverview >= 0f)
         {
@@ -88,7 +89,6 @@ public partial class GameManager
     // cam=tv: what the TV camera stands in and films through (tvprobe=1), its spot wide (tvwide=) or from above (tvtop=1)
     void ShotTv()
     {
-        if (cam == null) return;
         if (shotTvProbe && Time.unscaledTime > shotTvProbeT + 1.5f) { shotTvProbeT = Time.unscaledTime; TvProbe(); }
         if (shotTvTop)
         {

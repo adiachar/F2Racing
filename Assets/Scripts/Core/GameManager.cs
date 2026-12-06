@@ -1069,7 +1069,6 @@ public partial class GameManager : MonoBehaviour
             TvCamera(tr, Time.deltaTime);
             CockpitBits(false); // seen from outside: helmet and halo shown, cockpit floor hidden, as in chase
             cam.nearClipPlane = ChaseNear;
-            if (shotFreeze) ShotTv(); // (temporary probe, ShotCine.cs)
             return;
         }
         if (PitCamera()) return; // the player's own pit stop: a short cinematic of the box (PitCrew.cs)
