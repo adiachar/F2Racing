@@ -1,14 +1,15 @@
 // LensFlare.cs — sun lens flare in ONE draw call: a single mesh of 8 screen-space quads (sun bloom, subtle lens dirt,
 // a thin blue anamorphic streak through the sun, five ghosts along the line through the screen centre), additive,
-// Resources/LensFlare.shader (no textures). Created by Sky.Create; Low graphics (Sky.NoGlare) draws nothing.
+// Resources/LensFlare.shader (no textures). Created by Sky.Create. Ultra graphics only (Adi, 6 Dec 2026: "lens flare on
+// Ultra only, not a setting"): below Ultra (UltraLook.Live false) it draws nothing and the veiling glare stays off.
 // Visibility: the sun must be on screen or just off its edge, and not blocked: LightBake.Sun (the roof map the light bake
 // uses: trees, buildings, grandstands, bridges, tunnels) is asked from the camera, smoothed so it fades instead of popping.
-// Setting: PlayerPrefs int "LensFlare" (default 1 = on, 0 = off), re-read about once a second.
+// The old setting (PlayerPrefs int "LensFlare") is no longer read: on Ultra the flare is always on.
 using UnityEngine;
 
 public class LensFlare : MonoBehaviour
 {
-    public const string PrefKey = "LensFlare";
+    public const string PrefKey = "LensFlare"; // (the old setting's key: no longer read)
     const int Quads = 12;
     static readonly float[] GhostAt = { -0.32f, 0.42f, -0.70f, 1.35f, -1.15f, -0.48f, 0.78f, -1.55f };      // along sun -> centre -> opposite side
     static readonly float[] GhostH  = { 0.060f, 0.040f, 0.110f, 0.050f, 0.075f, 0.022f, 0.030f, 0.160f };    // half height, NDC
@@ -24,7 +25,7 @@ public class LensFlare : MonoBehaviour
     static Material mat;
     Mesh mesh; MeshRenderer mr; Camera cam; Vector3 sunDir;
     readonly Vector3[] pos = new Vector3[Quads * 4]; readonly Color32[] col = new Color32[Quads * 4];
-    float occl = 1f, vis; int prefCheck; bool prefOn = true;
+    float occl = 1f, vis;
     // veiling glare (Grade.cginc _F2Veil): the picture lifts and flattens a little when the camera looks into the sun
     static readonly int VeilId = Shader.PropertyToID("_F2Veil");
     float veilSet = -1f;
@@ -76,9 +77,8 @@ public class LensFlare : MonoBehaviour
 
     void LateUpdate()
     {
-        if (--prefCheck <= 0) { prefCheck = 60; prefOn = PlayerPrefs.GetInt(PrefKey, 1) != 0; }
         float gain = Sky.FlareGain;
-        if (Sky.NoGlare || !prefOn || gain < 0.01f) { Hide(); return; }
+        if (!UltraLook.Live || Sky.NoGlare || gain < 0.01f) { Hide(); return; }
         if (cam == null || !cam.isActiveAndEnabled) { cam = Camera.main; if (cam == null) { Hide(); return; } }
         var ct = cam.transform;
         var vp = cam.WorldToViewportPoint(ct.position + sunDir * 1000f);

@@ -533,7 +533,7 @@ public class Sky : MonoBehaviour
             sky.glareMax = GlareMax(k, Weather.Wetness); // a cloudy sky diffuses the sun; none in the rain
             sky.glare.enabled = false;
         }
-        LensFlare.Create(go.transform, sky.sunDir); // one extra draw call; Low graphics hides it (Sky.NoGlare)
+        LensFlare.Create(go.transform, sky.sunDir); // one extra draw call; Ultra only (LensFlare.cs: UltraLook.Live)
         sky.probe = probe; sky.probeRef = probe; Current = sky;
         TimeOfDay.BuiltRoot = root.gameObject;
         if (tod == TimeOfDay.Kind.Night)
