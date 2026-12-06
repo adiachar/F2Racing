@@ -54,7 +54,7 @@ public static class RenderScale
         get => PlayerPrefs.GetFloat("renderAdapt", 0f);
         set { PlayerPrefs.SetFloat("renderAdapt", Mathf.Max(0f, value)); Apply(); }
     }
-    static float testScale; // WebGL shot mode only (URL rs=0.71): the HUD-native path at that scale, for screenshots
+    static float testScale; // shot mode only (WebGL URL / Android f2shot extra rs=0.71): the HUD-native path at that scale, for screenshots
     public static bool TestMode => testScale > 0f;
 #if UNITY_ANDROID && !UNITY_EDITOR
     static bool Supported => true;
@@ -65,8 +65,8 @@ public static class RenderScale
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Boot()
     {
-#if UNITY_WEBGL && !UNITY_EDITOR
-        var q = DebugShots.Query();
+#if (UNITY_WEBGL || UNITY_ANDROID) && !UNITY_EDITOR
+        var q = DebugShots.Query(); // (Android: the f2shot launch extra, phone timing; null on a normal launch)
         float rs = DebugShots.GetF(q, "rs", 0f);
         if (rs > 0.2f && rs < 1f) testScale = rs;
         Sharp = Mathf.Clamp01(DebugShots.GetF(q, "rsharp", Sharp));
