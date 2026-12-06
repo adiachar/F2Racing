@@ -31,7 +31,7 @@
 //    "Fan1-16" (FanBodyOf), ~5k / 1.5k / 0.55k tris. Hair cards (Rocketbox) = a second sub-mesh on the first two LODs,
 //    drawn with People2Hair.shader (alpha clip, own material: the bodies' opaque pass keeps early-Z).
 //  * Resources/People2/people4.bytes + people4_atlas.png (public, CC0: Adi's Anny driver, Tools/People2 people3.build_crew),
-//    loaded only when asked for (PrepareCrew / CrewBody; a race never loads it): the pit crew "Crew1-3" (mechanics'
+//    loaded only when asked for (PrepareCrew / CrewBody: a race with a pit lane, PitCrew / PitGarage): the pit crew "Crew1-3" (mechanics'
 //    overalls: the team colour top with the driver's white side panels, armhole stripes and back yoke, charcoal
 //    trousers with a white leg stripe, black gloves and boots, the full-face crew helmet in the team livery; the team
 //    sponsors, no driver name or number), ~1.70 / 1.75 / 1.82 m, ~4.8k / 1.7k / 0.6k tris (3 LODs, the nearest with
@@ -232,7 +232,7 @@ public static class People
     }
 
     // The pit crew (Resources/People2/people4: "Crew1-3", the mechanics in team overalls and crew helmets; ~0.8 MB + its
-    // atlas) are not loaded with the rest (a race never needs them): on first use (CrewBody), or call this behind a
+    // atlas) are not loaded with the rest (only a pit lane's crews and the story films need them): on first use (CrewBody), or call this behind a
     // loading screen. False without the people data or the pack.
     static bool crewLoaded;
     public static bool PrepareCrew()

@@ -8,10 +8,13 @@
 //    gloves and full-face helmets with dark visors and a top stripe; engineers team shirts, dark trousers and headsets
 //    with a boom mic; mechanics overalls with caps or bare heads. Male / female bodies, heights, skin tones and hair vary
 //    per person. Colours come from the team's Livery (a palette per person, People.shader).
-//    With the People2 packs (People.cs) the crew are realistic textured people instead: the Rocketbox engineers (team
-//    shirts; the stop crew in the crew helmet, men in trousers only), engineers / mechanics mixed with the Mixamo Ch08 /
-//    Ch13 / Remy when the private pack is there, recoloured in the team's colours by the same palette, 3 LODs by camera
-//    distance (Rig.SetLodAt); after the release some clap (mocap).
+//    With the People2 packs (People.cs) the crew are realistic textured people instead: the stop crew and the two garage
+//    mechanics are the pit crew pack (people4 "Crew1-3", built from the driver model: the team colour overalls with the
+//    driver's white panels, gloves, boots, a full-face crew helmet in the livery; People.CrewBody / DressCrew, ~4.8k /
+//    1.7k / 0.6k tris), the two engineers the Rocketbox engineers (team shirts, headsets; mixed with the Mixamo Ch08 /
+//    Ch13 / Remy when the private pack is there; without people4 the stop crew are those too, in the crew helmet),
+//    recoloured in the team's colours by the same palette, 3 LODs by camera distance (Rig.SetLodAt); after the release
+//    some clap (mocap).
 //  * Animation: per role, keys (position on the box floor, facing, a pose) with Hermite paths (no stop-start at
 //    pass-through keys), eased with anticipation (weight back before the dash) and overshoot-and-settle. A pose is a
 //    clip, or two mixed (half-crouched ready = crouch + idle): idle, crouch, kneel-and-work (wheel gun), push / brace
@@ -87,6 +90,7 @@ public class PitCrew : MonoBehaviour
     sealed class Person
     {
         public int role, corner, side, kind, seed, cheer, body, gear, outfit;
+        public bool pack; // a body of the pit crew pack (People.CrewBody: Crew1-3), dressed with DressCrew
         public float scale, delay, gunW;
         public Key[] keys; public float[] phase;
         public People.Rig rig;
@@ -261,9 +265,13 @@ public class PitCrew : MonoBehaviour
             int kind = i < 18 ? KCrew : i < 20 ? KEng : KMech;
             var p = new Person { kind = kind, seed = i * 13 + 5, delay = 0.09f * Rnd(i, 8) };
             p.cheer = (int)(Rnd(i, 9) * 2.999f);
-            p.body = People.CrewBodyOf(p.seed, kind == KEng ? 0.4f : kind == KMech ? 0.2f : 0.08f, kind == KCrew);
+            // the stop crew and the garage mechanics: the pit crew pack (Crew1-3: the driver's overalls and a crew helmet in
+            // the team livery; Adi: our own crew, not the old models), else the old bodies; the engineers stay in team shirts
+            int pit = kind != KEng ? People.CrewBody(People.OMechanic, p.seed) : -1;
+            p.pack = pit >= 0;
+            p.body = p.pack ? pit : People.CrewBodyOf(p.seed, kind == KEng ? 0.4f : kind == KMech ? 0.2f : 0.08f, kind == KCrew);
             p.scale = People.HeightOf(p.seed, p.body);
-            p.gear = kind == KCrew ? People.GHelmet : kind == KEng ? People.GHeadset : Rnd(i, 4) < 0.6f ? People.GCap : People.GBare;
+            p.gear = kind == KCrew || p.pack ? People.GHelmet : kind == KEng ? People.GHeadset : Rnd(i, 4) < 0.6f ? People.GCap : People.GBare;
             p.outfit = kind == KCrew ? People.OCrew : kind == KEng ? People.OEngineer : People.OMechanic;
             if (rigged) p.rig = new People.Rig(pplRoot.transform, p.body, p.gear, "Crew" + i) { scale = p.scale };
             crew[i] = p;
@@ -359,7 +367,7 @@ public class PitCrew : MonoBehaviour
         Vector3 right = Vector3.Cross(Vector3.up, fwd); gs = Vector3.Dot(side, right) >= 0f ? 1f : -1f;
         F = Matrix4x4.TRS(centre, Quaternion.LookRotation(fwd, Vector3.up), Vector3.one); Fi = F.inverse; fYaw = Quaternion.LookRotation(fwd, Vector3.up).eulerAngles.y;
         // palettes
-        foreach (var p in crew) p.rig?.Dress(p.outfit, l, p.seed);
+        foreach (var p in crew) { if (p.rig == null) continue; if (p.pack) p.rig.DressCrew(l, p.seed); else p.rig.Dress(p.outfit, l, p.seed); }
         var pp = props.pal;
         pp[SRubber] = C(0.05f, 0.05f, 0.055f); pp[SRim] = C(0.58f, 0.60f, 0.64f); pp[SOldBand] = oldTyre; pp[SNewBand] = newTyre;
         pp[SMetal] = C(0.45f, 0.46f, 0.50f); pp[SGun] = GunCol(l); pp[SBlack] = C(0.04f, 0.04f, 0.045f); pp[SHose] = C(0.07f, 0.07f, 0.08f);
