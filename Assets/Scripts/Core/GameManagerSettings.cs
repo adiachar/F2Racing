@@ -413,6 +413,9 @@ public partial class GameManager
         aud.Slider("Effects volume", "Wind, kerbs, gravel and grass.", 0, 100, 5, 100, () => volFx, v => { volFx = v; ApplyAudio(); }, Pct);
         aud.Choice("Team radio", "Your race engineer: Full, Key info or Off.",
             TeamRadioNames, 0, () => teamRadioMode, v => { teamRadioMode = Mathf.Clamp(v, 0, 2); PlayerPrefs.SetInt("teamRadio", teamRadioMode); });
+        aud.Choice("Commentary", "Race start: they introduce the race. Full race: they also call the whole race.",
+            Commentary.ModeNames, Commentary.ModeStart, () => Commentary.Mode, v => Commentary.Mode = v); // (Commentary.cs; PlayerPrefs "commentaryMode")
+        aud.Slider("Commentary volume", "The TV commentators. 0 = off.", 0, 100, 5, 100, () => Commentary.Volume, v => Commentary.Volume = v, Pct); // ("volCommentary")
 
         // ---- GAME
         var game = new SettingsUI.Tab("GAME");

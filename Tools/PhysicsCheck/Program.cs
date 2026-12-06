@@ -18,6 +18,19 @@ PlayerSteer.Hands HandsOf(FormulaCar c) => handsTable.GetValue(c, _ => new Playe
 // A steady corner on flat ground at a set speed and radius (steering held by a yaw-rate controller, throttle holding
 // the speed), then FULL throttle with the steering frozen for 2.5 s: does the rear step out (body slip angle grows),
 // and how fast. Per class, TC Off / Low, rear grip 100 / 94 / 88 %. Pure check, changes nothing.
+if (args.Length > 0 && args[0] == "lengths") // each circuit's length and the race laps of every race-distance setting (Commentary.cs: the voiced lap counts)
+{
+    var pct = new[] { 10.0, 25, 50, 100 }; var all = new SortedSet<int> { 1, 3, 5, 10 };
+    foreach (var def in FormulaSim.Circuits.All)
+    {
+        if (def.id == "test") continue;
+        var t = def.Build(); var laps = new List<int>();
+        foreach (var p in pct) { int n = Math.Max(1, (int)Math.Ceiling(305000.0 * p / 100 / t.length)); laps.Add(n); all.Add(n); }
+        Console.WriteLine($"{def.id,-12} {t.length,7:F0} m  laps {string.Join(" ", laps)}");
+    }
+    Console.WriteLine("all lap counts: " + string.Join(" ", all));
+    return;
+}
 if (args.Length > 0 && args[0] == "boost") // guard: the BOOST button must deploy and must add power at speed (run: dotnet run -c Release -- boost)
 {
     double Run(bool boost, out int act)

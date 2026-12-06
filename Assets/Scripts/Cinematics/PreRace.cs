@@ -153,6 +153,11 @@ public partial class GameManager
         }
         public bool BackToBox(float t) => pits && boxRun == null && cutAt > 0f && t < cutAt; // shot mode: the car has left its box already
         public float Total => total;
+        // the commentary (Commentary.cs): the cinematic's clock, the moment the car pulls out of its pit box (-1: none), its kind
+        public float Now => T;
+        public float ReleaseAt => moveAt;
+        public bool Pits => pits;
+        public bool Full => full;
 
         // the field
         readonly double playerS, playerLat, cornerS; readonly float cornerSign;
