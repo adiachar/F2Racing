@@ -846,7 +846,7 @@ public static class RealWorld
         FreeGrids(); D = null; // (the flags HasBuildings ... stay for the rest of this load)
         LoadMs += (float)sw.Elapsed.TotalMilliseconds;
         Debug.Log("RealWorld " + t.def.id + ": " + BuildingCount + " buildings, " + TreeCount + " trees (bank cells " + bankStat[0] + ", planted " + bankStat[1] + ", cut near/blocked/kind/flag/free " + bankStat[2] + "/" + bankStat[3] + "/" + bankStat[4] + "/" + bankStat[5] + "/" + bankStat[6] + "), " + BandCount + " forest-edge cards, " + (OldForest ? "old woods, " : "woods: " + WoodGaps + " gap cells, " + WoodYoung + " young, " + WoodFront + " out in front, cards to " + woodFarD.ToString("F0") + " m, bands to " + BandFarD.ToString("F0") + " m, ") + OutfieldCount + " hedge/copse plants, "
-                  + FarCount + " far tree-line strips, " + (DuneStat.Length > 0 ? "dunes " + DuneStat + ", " : "") + "land tiles " + LandLodTris[0] + " -> far twins " + LandLodTris[1] + " tris, " + CarCount + " parked cars, " + svcRuns.Count + " service roads, " + svcProps.Count + " huts/vehicle groups, " + LampCount + " park lamps, " + BenchCount + " benches, undergrowth " + UBush + " bushes / " + UBramble + " brambles / " + UYoung + " young trees / " + UFern + " ferns / " + UClump + " clumps / " + UBand + " fence-band cards, " + Vertices + " vertices, " + LoadMs.ToString("F0") + " ms (" + Timing + ")");
+                  + FarCount + " far tree-line strips" + (HillCount > 0 ? " (" + HillCount + " on the hills)" : "") + ", " + (DuneStat.Length > 0 ? "dunes " + DuneStat + ", " : "") + "land tiles " + LandLodTris[0] + " -> far twins " + LandLodTris[1] + " tris, " + CarCount + " parked cars, " + svcRuns.Count + " service roads, " + svcProps.Count + " huts/vehicle groups, " + LampCount + " park lamps, " + BenchCount + " benches, undergrowth " + UBush + " bushes / " + UBramble + " brambles / " + UYoung + " young trees / " + UFern + " ferns / " + UClump + " clumps / " + UBand + " fence-band cards, " + Vertices + " vertices, " + LoadMs.ToString("F0") + " ms (" + Timing + ")");
     }
 
     static void FreeGrids()
@@ -2983,7 +2983,8 @@ public static class RealWorld
     static void FarTrees()
     {
         farMB = null; FarCount = 0;
-        if (street || gEff == null) return;
+        if (street) { if (!NoHillTrees) HillTrees(); return; } // (a street circuit: no wood edges facing it; its hills instead)
+        if (gEff == null) return;
         float from = FarFrom, to = Mathf.Min(RenderSettings.fogEndDistance * 1.02f, gfx <= 1 ? 1500f : 2300f);
         int cap = gfx <= 1 ? 800 : gfx == 2 ? 1400 : gfx == 3 ? 2200 : 3000;
         float ch = CanopyHeight(), cx = (bbX0 + bbX1) * 0.5f, cz = (bbZ0 + bbZ1) * 0.5f, keep = Mathf.Min(1f, 1.25f * B / 16f);
@@ -3048,6 +3049,90 @@ public static class RealWorld
             if (!OldForest && c.wood) leaf *= StandShade(c.x, c.z);
             TreeLine(mb, new Vector3(c.x, y, c.z), along, outward, w * (0.85f + 0.3f * (float)rnd.NextDouble()), h, leaf, rnd, spiky);
             FarCount++;
+        }
+        if (mb.tri.Count > 0) farMB = mb;
+    }
+    // ---------------------------------------------------------------- the trees on the far hills (street circuits)
+    // Monaco: the hills above the town (scrub, pine woods, villa gardens) were bare green slopes past the card trees,
+    // and a street circuit gets no far tree lines (FarTrees: no wood edges facing it). Now the land the lap can see, from
+    // 500 m out to the fog, carries far tree-line strips (TreeLine: opaque, one face towards the circuit, in the far tree
+    // lines' mesh and draw call): the woods dense, the scrub in clumps with open ground between, the parks and the villa
+    // gardens here and there, bare rock almost none. A strip that no point of the lap sees (behind a crest, on a slope
+    // facing away: eight points round the lap, a car's height up) is left out; over the cap, the ones past 1 km are
+    // thinned evenly and widened, so the far hills keep their cover. Shot param hills=0: without (A/B).
+    public static bool NoHillTrees; public static int HillCount;
+    struct HCand { public float x, z, d, h, w; public byte kind; }
+    static void HillTrees()
+    {
+        HillCount = 0;
+        if (!HasTerrain || gGround == null || trk == null) return;
+        float from = 500f, to = Mathf.Min(RenderSettings.fogEndDistance * 1.02f, gfx <= 1 ? 1500f : 2300f);
+        int cap = gfx <= 1 ? 900 : gfx == 2 ? 1500 : gfx == 3 ? 2400 : 3200;
+        float S = gfx <= 1 ? 30f : gfx == 2 ? 25f : 20f, ch = CanopyHeight();
+        float cx = (bbX0 + bbX1) * 0.5f, cz = (bbZ0 + bbZ1) * 0.5f;
+        const int NE = 8; var ex = new float[NE]; var ey = new float[NE]; var ez = new float[NE];
+        for (int e = 0; e < NE; e++) { var p = trk.pts[e * trk.N / NE]; ex[e] = (float)p.x; ez[e] = (float)p.y; ey[e] = Ground(ex[e], ez[e]) + 1.5f; }
+        var rnd = new System.Random(57); var cand = new List<HCand>();
+        for (float z = rz0 + S * 0.5f; z < rz1; z += S)
+            for (float x = rx0 + S * 0.5f; x < rx1; x += S)
+            {
+                float px = x + ((float)rnd.NextDouble() - 0.5f) * 0.8f * S, pz = z + ((float)rnd.NextDouble() - 0.5f) * 0.8f * S, r = (float)rnd.NextDouble();
+                float ddx = Mathf.Max(Mathf.Max(bbX0 - px, 0f), px - bbX1), ddz = Mathf.Max(Mathf.Max(bbZ0 - pz, 0f), pz - bbZ1);
+                float d = Mathf.Sqrt(ddx * ddx + ddz * ddz); if (d < from || d > to) continue;
+                int kind = KindAt(px, pz, out int _);
+                float p, h, w;
+                switch (kind)
+                {
+                    case 1: p = 0.95f; h = ch * (0.95f + 0.35f * r); w = S * 1.5f; break;                                  // woods
+                    case 0: p = 0.12f + 0.7f * Smooth((Noise(px / 90f, pz / 90f, 401) - 0.35f) / 0.3f); h = ch * (0.6f + 0.35f * r); w = S * 1.1f; break; // scrub, pines in clumps
+                    case 8: p = 0.55f; h = ch * (0.9f + 0.3f * r); w = S; break;                                          // parks
+                    case 3: p = 0.28f; h = ch * (0.8f + 0.3f * r); w = S * 0.75f; break;                                  // villa gardens
+                    case 2: p = 0.12f; h = ch * 0.7f; w = S * 0.8f; break;                                                // terraces
+                    case 9: p = 0.08f; h = ch * 0.6f; w = S * 0.7f; break;                                                // bare rock
+                    default: continue;
+                }
+                if (Hash(Mathf.FloorToInt(px * 0.37f), Mathf.FloorToInt(pz * 0.37f)) > p) continue;
+                if (kind == 1 && Dist(px, pz) < woodFarD + 30f) continue; // (the card trees' woods)
+                if (RoadOrBuilt(px, pz) || RoadOrBuilt(px + 5f, pz) || RoadOrBuilt(px - 5f, pz) || RoadOrBuilt(px, pz + 5f) || RoadOrBuilt(px, pz - 5f)) continue;
+                if ((Waterfront.HasWater && Waterfront.InWater(px, pz)) || !Environment.Free(px, pz, 8f)) continue;
+                // seen from some point of the lap (the terrain only: the hills stand over the town's roofs)
+                float gy = Ground(px, pz), ty = gy + h * 0.8f; bool seen = false;
+                for (int e = 0; e < NE && !seen; e++)
+                {
+                    bool clear = true;
+                    for (int u = 1; u <= 12 && clear; u++)
+                    {
+                        float f = u / 13f, mx = ex[e] + (px - ex[e]) * f, mz = ez[e] + (pz - ez[e]) * f;
+                        if (Ground(mx, mz) > ey[e] + (ty - ey[e]) * f - 0.5f) clear = false;
+                    }
+                    seen = clear;
+                }
+                if (!seen) continue;
+                cand.Add(new HCand { x = px, z = pz, d = d, h = h, w = w * (0.8f + 0.4f * (float)rnd.NextDouble()), kind = (byte)kind });
+            }
+        cand.Sort((a, b) => a.d.CompareTo(b.d));
+        int nNear = 0; while (nNear < cand.Count && cand[nNear].d < 1000f) nNear++;
+        float q = cand.Count <= cap ? 1f : Mathf.Max(0f, (cap - nNear) / (float)Mathf.Max(1, cand.Count - nNear)), acc = 0f;
+        float widen = q < 1f ? Mathf.Min(2f, 1f / Mathf.Sqrt(Mathf.Max(0.05f, q))) : 1f;
+        var mb = farMB ?? new MB();
+        for (int c = 0; c < cand.Count && HillCount < cap && mb.v.Count < 250000; c++)
+        {
+            var t = cand[c];
+            if (c >= nNear && q < 1f) { acc += q; if (acc < 1f) continue; acc -= 1f; }
+            float w = c >= nNear ? t.w * widen : t.w;
+            var outward = new Vector3(cx - t.x, 0f, cz - t.z).normalized; var along = new Vector3(-outward.z, 0f, outward.x);
+            // the foot below the land under all of the strip (the far land's coarser mesh too): 2 m into it
+            float y0 = Mathf.Min(Mathf.Min(Ground(t.x, t.z), MeshY(t.x, t.z)), Mathf.Min(Ground(t.x + along.x * w * 0.5f, t.z + along.z * w * 0.5f), Ground(t.x - along.x * w * 0.5f, t.z - along.z * w * 0.5f)));
+            float sink = Mathf.Max(0f, Ground(t.x, t.z) - y0) + 2f;
+            float r = (float)rnd.NextDouble(), hue = (float)rnd.NextDouble();
+            Color leaf;
+            if (t.kind == 1) leaf = Color.Lerp(env.leaf, env.leaf2, 0.4f + 0.6f * r).linear * (0.7f + 0.2f * (float)rnd.NextDouble());        // dark pine woods
+            else if (t.kind == 0 || t.kind == 9) leaf = Color.Lerp(env.leaf, env.leaf2, 0.6f * r).linear * (0.8f + 0.2f * (float)rnd.NextDouble()); // scrub
+            else leaf = Color.Lerp(env.leaf, env.leaf2, r).linear * (0.75f + 0.25f * (float)rnd.NextDouble());                             // gardens, parks
+            if (hue < 0.25f || t.kind == 0) { leaf.r *= 1.12f; leaf.b *= 0.8f; } else if (hue < 0.45f) { leaf.r *= 0.85f; leaf.b *= 1.1f; } // olive / blue-green
+            leaf *= 0.9f + 0.2f * Noise(t.x / 70f, t.z / 70f, 307); leaf.a = 1f;
+            TreeLine(mb, new Vector3(t.x, Ground(t.x, t.z) - sink, t.z), along, outward, w, t.h + sink, leaf, rnd, false);
+            HillCount++; FarCount++;
         }
         if (mb.tri.Count > 0) farMB = mb;
     }
