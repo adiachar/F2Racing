@@ -1,25 +1,37 @@
 // CarModelFlap.cs — the rear wing opens on the straights (2026 active aero "straight mode", FormulaCar.aeroX), on the
-// player's car and on every rival, near and far. Nothing is added to the draw: the flap's vertices carry a tag in UV0.x
-// (1 = upper flap, made once per mesh at load, cached with the mesh) and CarPaint's vertex shader turns them about the
-// flap's trailing edge by the car's opening (plain _Flap on the player's materials, _GhostV.y on a merged rival's
-// instanced block). Physics untouched: aeroX is only read.
+// player's car and on every rival, near and far. Nothing is added to the draw: the moving vertices carry a tag in UV0.x
+// (1 = the top flap, 2 = the middle flap; made once per mesh at load, cached with the mesh) and CarPaint's vertex shader
+// turns each flap about its own trailing edge by the car's opening (plain _Flap on the player's materials, _GhostV.y on
+// a merged rival's instanced block). Fully open, both flaps lie almost flat (top ~38 -> ~2 deg, middle ~24 -> ~3 deg):
+// two open slots over the main plane, as a 2026 wing in straight mode (Dec 2026, Adi: a bigger gap; before, only the top
+// flap turned, ~29 deg, and the slot stayed small). Physics untouched: aeroX is only read.
 //
-// Which vertices: the imported model's rear wing (car, car_lod, car_far: same frame, model units) has its upper flap as
-// its own connected pieces: one full-width element (y > 0.835, centre behind z -1.88) plus small parts on it (end caps,
-// stickers: narrow, centre behind z -1.905 and above y 0.865). The main plane (lower, further forward), the actuator
-// pods and the endplates do not pass those tests and stay put.
+// Which vertices: the imported model's rear wing (car, car_lod, car_far: same frame, model units) is three elements
+// (main plane, middle flap, top flap) plus small parts on them (end fittings, the brackets between them, stickers). Each
+// connected piece of the wing goes with the element its vertices lie nearest on average (the elements' centre-section
+// chords below, side view): the top or middle flap within 5 cm turns with it, anything else (the main plane, the
+// endplates and their lights, a piece taller than 9 cm or reaching behind the top flap) stays put. A bracket between
+// two elements goes with the one it mostly sits on, so nothing is left standing in the open slots.
 using System.Collections.Generic;
 using UnityEngine;
 
 public partial class CarModel
 {
-    // hinge (model units, as CarPaint.shader's FlapOpen): the flap's trailing edge, across the car
-    public const float FlapHingeY = 0.905f, FlapHingeZ = -1.955f;
+    // the wing's elements at rest, centre section, side view (model units: z, y; leading edge, trailing edge). The hinges
+    // are in CarPaint.shader's FlapOpen: the top flap's trailing edge (z -1.955, y 0.905), the middle flap's (-1.917, 0.845)
+    static readonly Vector2 TopLe = new Vector2(-1.884f, 0.850f), TopTe = new Vector2(-1.959f, 0.909f);
+    static readonly Vector2 MidLe = new Vector2(-1.789f, 0.787f), MidTe = new Vector2(-1.920f, 0.847f);
+    static readonly Vector2 MainLe = new Vector2(-1.710f, 0.740f), MainTe = new Vector2(-1.903f, 0.779f);
+    static float SegDist(Vector2 p, Vector2 a, Vector2 b)
+    {
+        var ab = b - a; float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+        return (a + ab * t - p).magnitude;
+    }
     static readonly int FlapId = Shader.PropertyToID("_Flap");
     Material[] flapMats;   // the player's / twin-paint rival's materials that carry flap vertices
     float flapShown = -1f, ghostX;
 
-    // UV0 with x = 1 on the rear-wing flap's vertices; null when the mesh has none (most parts)
+    // UV0 with x = 1 on the top flap's vertices, 2 on the middle flap's; null when the mesh has none (most parts)
     static Vector2[] FlapUV(Vector3[] pos, int[] idx)
     {
         if (pos == null || idx == null || pos.Length == 0) return null;
@@ -47,24 +59,27 @@ public partial class CarModel
             int ra = Find(a); par[Find(b)] = ra; par[Find(c)] = ra;
         }
         var mn = new Vector3[nw]; var mx = new Vector3[nw];
+        var dTop = new float[nw]; var dMid = new float[nw]; var dMain = new float[nw]; var cnt = new int[nw];
         for (int i = 0; i < nw; i++) { mn[i] = Vector3.one * 1e9f; mx[i] = -Vector3.one * 1e9f; }
         for (int i = 0; i < nv; i++)
         {
             if (wid[i] < 0) continue;
             int r = Find(wid[i]); mn[r] = Vector3.Min(mn[r], pos[i]); mx[r] = Vector3.Max(mx[r], pos[i]);
+            var zy = new Vector2(pos[i].z, pos[i].y); // (every copy of a welded vertex counts: a plain average)
+            dTop[r] += SegDist(zy, TopLe, TopTe); dMid[r] += SegDist(zy, MidLe, MidTe); dMain[r] += SegDist(zy, MainLe, MainTe); cnt[r]++;
         }
-        var flap = new bool[nw]; bool found = false;
+        var tag = new float[nw]; bool found = false;
         for (int r = 0; r < nw; r++)
         {
-            if (par[r] != r) continue;
-            float xs = mx[r].x - mn[r].x, cz = (mn[r].z + mx[r].z) * 0.5f, cy = (mn[r].y + mx[r].y) * 0.5f;
-            bool element = xs > 0.6f && mn[r].y > 0.835f && cz < -1.88f;
-            bool onFlap = xs < 0.1f && cz < -1.905f && cy > 0.865f;
-            if (element || onFlap) { flap[r] = true; found = true; }
+            if (par[r] != r || cnt[r] == 0) continue;
+            if (mn[r].z < -1.975f || mx[r].y - mn[r].y > 0.09f) continue; // the endplates, their lights, anything behind the top flap
+            float dt = dTop[r] / cnt[r], dm = dMid[r] / cnt[r], d = Mathf.Min(dt, dm);
+            if (d >= 0.05f || d >= dMain[r] / cnt[r]) continue;            // the main plane, or nowhere near a flap
+            tag[r] = dt <= dm ? 1f : 2f; found = true;
         }
         if (!found) return null;
         var uv = new Vector2[nv];
-        for (int i = 0; i < nv; i++) if (wid[i] >= 0 && flap[Find(wid[i])]) uv[i].x = 1f;
+        for (int i = 0; i < nv; i++) if (wid[i] >= 0) uv[i].x = tag[Find(wid[i])];
         return uv;
     }
 

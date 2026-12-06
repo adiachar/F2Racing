@@ -355,9 +355,11 @@ Shader "F2/CarPaint"
     #else
         #define GHOST_G _Ghost
     #endif
-    // 2026 active aero: the rear wing's upper flap opens on the straights (CarModelFlap.cs). Its vertices carry
-    // uv.x = 1; they turn about the flap's trailing edge (model units: y 0.905, z -1.955, along x) so the leading edge
-    // lifts, ~29 degrees at full opening. float maths only; ~10 ALU per vertex, nothing per pixel.
+    // 2026 active aero: the rear wing's two flaps open on the straights (CarModelFlap.cs). The top flap's vertices
+    // carry uv.x = 1, the middle flap's 2; each turns about its own trailing edge (model units, along x: the top flap's
+    // z -1.955 y 0.905, the middle flap's z -1.917 y 0.845) so its leading edge lifts: fully open, the top flap turns
+    // 0.62 rad (~36 deg) and the middle one 0.38 rad (~22 deg), both then almost flat. float maths only (no compare:
+    // the tags are exact 0 / 1 / 2); ~14 ALU per vertex, nothing per pixel.
     float _Flap;
     void FlapOpen(inout float4 vtx, inout float3 nrm, float tag)
     {
@@ -366,10 +368,13 @@ Shader "F2/CarPaint"
         #else
         float k = _Flap;
         #endif
-        float a = k * saturate(tag) * 0.5;
+        float top = saturate(tag) * saturate(2.0 - tag); // 1 on the top flap only
+        float mid = saturate(tag - 1.0);                  // 1 on the middle flap only
+        float a = k * (top * 0.62 + mid * 0.38);
+        float2 h = lerp(float2(-1.955, 0.905), float2(-1.917, 0.845), mid);
         float s = sin(a), c = cos(a);
-        float2 d = vtx.zy - float2(-1.955, 0.905);
-        vtx.zy = float2(-1.955, 0.905) + float2(c * d.x - s * d.y, s * d.x + c * d.y);
+        float2 d = vtx.zy - h;
+        vtx.zy = h + float2(c * d.x - s * d.y, s * d.x + c * d.y);
         nrm.zy = float2(c * nrm.z - s * nrm.y, s * nrm.z + c * nrm.y);
     }
     ENDCG
