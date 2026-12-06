@@ -6,7 +6,7 @@
 //  * masthead: "APEX/WORLD SERIES" (the slash in the accent) and the dark nav pill (PLAY raised grey: Home is where play starts)
 //  * left: the driver's number "01" in heavy italic with a thin accent bar, his name, LEVEL with a thin line
 //    and the XP, the driver rating and the safety rating as quiet type (a grey caption, the grade in heavy italic, the
-//    value) split by a hairline; the whole block opens the Driver page. Under it, above the tiles: the licence credits
+//    value) split by a hairline; the whole block opens the Driver page. (The licence credits moved to a splash before Home: MenuCredits.cs)
 //  * right: the next race as a dark grey slanted card (a page-colour gap round it): a red kicker ("NEXT · QUICK RACE"; the
 //    round in a championship), the circuit in off-white italic capitals, laps / pole / weather, the circuit outline in off-white;
 //    a tap changes it (the Circuit step, or the career hub)
@@ -136,9 +136,6 @@ public sealed partial class MenuUI
         if (UiKit.BlackButton(UiKit.Rise(race, ea, 8f), homeRace, 18.8f)) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepSetup, 1); } // the career: straight to its hub
         UiKit.PopAlpha();
 
-        // ---- the licence credits for the people, car and steering-wheel models (CC BY / MIT) and the map data: always on
-        // Home, a small wrapped block above the tiles
-        HomeCredits(x0 + U(3), block.yMax + U(4), ty - U(8), e0);
         return ch;
     }
 
@@ -183,21 +180,4 @@ public sealed partial class MenuUI
         return hit;
     }
 
-    // the credits block: wrapped small grey text from (x, top) down to bottom, as wide as the stripes leave free
-    int credKey; float credSize = 6f, credH;
-    void HomeCredits(float x, float top, float bottom, float alpha)
-    {
-        // as wide as the left column allows: clear of the floor ellipse under the driver (screen centre) and the lines
-        float w = Mathf.Min(U(270), Mathf.Min(MenuStripes.ClearLeftOf(bottom), Screen.width * 0.5f - U(100)) - U(14) - x);
-        if (w < U(60) || bottom - top < U(12)) return;
-        int key = Mathf.RoundToInt(w) * 7919 + Mathf.RoundToInt(bottom - top) * 31 + Screen.height;
-        if (key != credKey)
-        {
-            credKey = key; credSize = 6.2f;
-            while (credSize > 4.6f && UiKit.Height(HomeCredit, UiKit.Body, credSize, w) > bottom - top) credSize -= 0.2f;
-            credH = UiKit.Height(HomeCredit, UiKit.Body, credSize, w);
-        }
-        UiKit.Text(new Rect(x, bottom - credH, w, credH + U(2)), HomeCredit, UiKit.Body, credSize, UiKit.A(UiKit.InkMuted, alpha), TextAnchor.UpperLeft, true);
-    }
-    const string HomeCredit = People.Credit + "\n" + CarModel.CarCredit + "\n" + CarModel.WheelCredit + "  ·  " + RealWorld.Attribution;
 }
