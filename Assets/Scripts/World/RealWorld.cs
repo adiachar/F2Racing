@@ -845,7 +845,7 @@ public static class RealWorld
         KeepGround();
         FreeGrids(); D = null; // (the flags HasBuildings ... stay for the rest of this load)
         LoadMs += (float)sw.Elapsed.TotalMilliseconds;
-        Debug.Log("RealWorld " + t.def.id + ": " + BuildingCount + " buildings, " + TreeCount + " trees (bank cells " + bankStat[0] + ", planted " + bankStat[1] + ", cut near/blocked/kind/flag/free " + bankStat[2] + "/" + bankStat[3] + "/" + bankStat[4] + "/" + bankStat[5] + "/" + bankStat[6] + "), " + BandCount + " forest-edge cards, " + (OldForest ? "old woods, " : "woods: " + WoodGaps + " gap cells, " + WoodYoung + " young, " + WoodFront + " out in front, cards to " + woodFarD.ToString("F0") + " m, ") + OutfieldCount + " hedge/copse plants, "
+        Debug.Log("RealWorld " + t.def.id + ": " + BuildingCount + " buildings, " + TreeCount + " trees (bank cells " + bankStat[0] + ", planted " + bankStat[1] + ", cut near/blocked/kind/flag/free " + bankStat[2] + "/" + bankStat[3] + "/" + bankStat[4] + "/" + bankStat[5] + "/" + bankStat[6] + "), " + BandCount + " forest-edge cards, " + (OldForest ? "old woods, " : "woods: " + WoodGaps + " gap cells, " + WoodYoung + " young, " + WoodFront + " out in front, cards to " + woodFarD.ToString("F0") + " m, bands to " + BandFarD.ToString("F0") + " m, ") + OutfieldCount + " hedge/copse plants, "
                   + FarCount + " far tree-line strips, " + (DuneStat.Length > 0 ? "dunes " + DuneStat + ", " : "") + "land tiles " + LandLodTris[0] + " -> far twins " + LandLodTris[1] + " tris, " + CarCount + " parked cars, " + svcRuns.Count + " service roads, " + svcProps.Count + " huts/vehicle groups, " + LampCount + " park lamps, " + BenchCount + " benches, undergrowth " + UBush + " bushes / " + UBramble + " brambles / " + UYoung + " young trees / " + UFern + " ferns / " + UClump + " clumps / " + UBand + " fence-band cards, " + Vertices + " vertices, " + LoadMs.ToString("F0") + " ms (" + Timing + ")");
     }
 
@@ -1969,7 +1969,7 @@ public static class RealWorld
     }
     static float thr2 = -1f;
     static float StandH(float x, float z) => 0.72f + 0.56f * Smooth((Noise(x / 80f, z / 80f, 304) - 0.25f) / 0.5f);
-    static float Clump(float x, float z) { float g = Noise(x / 48f, z / 48f, 303); return 0.08f + 0.92f * Smooth((g - 0.2f) / 0.17f) + 0.25f * Smooth((g - 0.6f) / 0.12f); }
+    static float Clump(float x, float z) { float g = Noise(x / 48f, z / 48f, 303); return 0.08f + 0.92f * Smooth((g - 0.15f) / 0.15f) + 0.25f * Smooth((g - 0.6f) / 0.12f); }
     static float Second(float x, float z) => thr2 < 0f ? 0f : Smooth((thr2 + 0.06f - Noise(x / 120f, z / 120f, 305)) / 0.12f);
     static float StandShade(float x, float z) => 0.9f + 0.2f * Noise(x / 70f, z / 70f, 307);
     static float FarFrom => TreeReach * 0.78f; // the far tree lines take over (FarTrees)
@@ -1977,8 +1977,11 @@ public static class RealWorld
     static void Woods(int i, int j, int k, float x, float z, float d, float ef, ref float p, List<TCand> cand, System.Random rnd)
     {
         float cl = Clump(x, z); p *= cl; if (cl < 0.3f) WoodGaps++;
-        if (cl < 0.35f && rnd.NextDouble() < 0.7 * (1f - cl / 0.35f))
-            cand.Add(new TCand { x = x + ((float)rnd.NextDouble() - 0.5f) * B, z = z + ((float)rnd.NextDouble() - 0.5f) * B, pr = d, e = ef, src = 4 });
+        if (cl < 0.4f) // a gap: dense young trees (the ground under them stays green: not marked planted)
+        {
+            float py = 1.5f * (1f - cl / 0.4f); int n = (int)py + (rnd.NextDouble() < py - (int)py ? 1 : 0);
+            for (int q = 0; q < n; q++) cand.Add(new TCand { x = x + ((float)rnd.NextDouble() - 0.5f) * B, z = z + ((float)rnd.NextDouble() - 0.5f) * B, pr = d, e = ef, src = 4 });
+        }
         if (ef < B && i > 0 && j > 0 && rnd.NextDouble() < 0.07)
         {
             var o = new Vector2(gEff[k - 1] - gEff[k + 1], gEff[k - gnx] - gEff[k + gnx]); // down the depth: out of the wood
@@ -2071,7 +2074,7 @@ public static class RealWorld
             if (Flagged(x, z) || Flagged(x + 2.5f, z) || Flagged(x - 2.5f, z) || Flagged(x, z + 2.5f) || Flagged(x, z - 2.5f)) { if (bk) bankStat[5]++; continue; }
             if (!Environment.Free(x, z, 3f)) { if (bk) bankStat[6]++; continue; }
             if (bk) bankStat[1]++;
-            MarkPlanted(x, z);
+            if (t.src != 4) MarkPlanted(x, z); // (young trees in a gap: the land keeps its green undergrowth, not leaf litter)
             // kind and size
             TreeKind tk;
             float r = (float)rnd.NextDouble();
@@ -2148,16 +2151,16 @@ public static class RealWorld
     // Forest-edge bands: where the depth into the woods crosses BandAt (and, near the track, BandAt + 18 m) a band card
     // (Environment.EmitBand) stands along the edge facing out, as tall as the canopy; they overlap about twice, so the
     // woods behind the first rows of trees read as a deep layered forest with ragged tops, never as a raised green mass.
-    // Natural woods: every band within reach is found first and the nearest `cap` of them are made (the scan used to stop
-    // at the cap, so the end of the map in scan order had no bands at all: Spa's and Spielberg's), only out to where the
-    // far tree lines take over; each as tall as its stand.
+    // Natural woods: every band within reach is found first, then the cap is spread over them (all within 250 m, the farther
+    // ones thinned evenly); the scan used to stop at the cap, so the end of the map in scan order had no bands at all
+    // (Spa's). Each band is as tall as its stand.
     const float BandAt = 26f;
     struct BandC { public float x, z, d, ox, oz; public int row; }
     static void Bands(System.Random rnd)
     {
         float reach = TreeReach * 1.1f, ch = CanopyHeight(); int count = 0, cap = gfx <= 1 ? 2000 : 4000;
         float[] at = { BandAt, BandAt + 18f };
-        bool all = !OldForest; if (all) reach = Mathf.Min(reach, FarFrom + 60f);
+        bool all = !OldForest;
         var bc = all ? new List<BandC>() : null;
         for (int j = 1; j < gnz - 1 && count < cap; j++)
             for (int i = 1; i < gnx - 1 && count < cap; i++)
@@ -2181,15 +2184,20 @@ public static class RealWorld
                     count++;
                 }
             }
+        BandFarD = 0f;
         if (all)
         {
+            // over the cap: every band within 250 m, the farther ones thinned evenly (q of them) out to the full reach
             bc.Sort((a, c) => a.d.CompareTo(c.d));
-            foreach (var c in bc)
+            int nNear = 0; while (nNear < bc.Count && bc[nNear].d < 250f) nNear++;
+            float q = bc.Count <= cap ? 1f : Mathf.Max(0f, (cap - nNear) / (float)Mathf.Max(1, bc.Count - nNear)), acc = 0f;
+            for (int b = 0; b < bc.Count && count < cap; b++)
             {
-                if (count >= cap) break;
+                var c = bc[b];
+                if (b >= nNear && q < 1f) { acc += q; if (acc < 1f) continue; acc -= 1f; }
                 var outward = new Vector3(c.ox, 0f, c.oz);
                 Band(c.x, c.z, new Vector3(-outward.z, 0f, outward.x), outward, c.row, ch, rnd);
-                count++;
+                count++; BandFarD = c.d;
             }
         }
         BandCount = count;
@@ -2208,7 +2216,7 @@ public static class RealWorld
         var mb = Buf(STree, Block(x, z), Environment.CardVerts);
         Environment.EmitBand(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), along, outward, w, h, lc, rnd);
     }
-    public static int BandCount;
+    public static int BandCount; static float BandFarD;
 
     // ================================================================ forest floor and undergrowth (round 8)
     // The woods stood on mown lawn with a hard line at the trunks. Now:
