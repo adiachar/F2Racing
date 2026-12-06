@@ -314,6 +314,12 @@ public class DebugShots : MonoBehaviour
     internal static int GetInt(Dictionary<string, string> q, string k, int def) => int.TryParse(Get(q, k, ""), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : def;
     internal static float GetF(Dictionary<string, string> q, string k, float def) => float.TryParse(Get(q, k, ""), NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v : def;
     static readonly char[] ListSep = { ',', '|', ';', ' ' };
+    // k=r,g,b[,w]: a Vector4 (w defaults to 1; missing / short: identity)
+    static Vector4 Vec4(Dictionary<string, string> q, string k)
+    {
+        float[] f = Floats(Get(q, k, ""));
+        return f.Length >= 3 ? new Vector4(f[0], f[1], f[2], f.Length >= 4 ? f[3] : 1f) : Vector4.one;
+    }
     static float[] Floats(string s)
     {
         var parts = s.Split(ListSep, System.StringSplitOptions.RemoveEmptyEntries); var r = new List<float>(parts.Length);
@@ -351,6 +357,7 @@ public class DebugShots : MonoBehaviour
         LightBake.CrownK = GetF(q, "crown", LightBake.CrownK);
         Sky.AmbK = GetF(q, "amb", 1f); Sky.SkyDir = GetF(q, "skydir", Sky.SkyDir); CarSunShadow.SoftK = GetF(q, "soft", CarSunShadow.SoftK);
         Sky.CarFill = GetF(q, "carfill", Sky.CarFill); Grade.ShoulderFit = Get(q, "shoulder", "1") != "0"; // car-only sky fill; the curve's top fitted to the contrast (A/B)
+        Sky.TuneSun = Vec4(q, "tsun"); Sky.TuneSky = Vec4(q, "tsky"); Sky.TuneAmb = Vec4(q, "tamb"); Sky.TuneGrade = Vec4(q, "tgrade"); Sky.TuneFog = GetF(q, "tfog", -1f); // morning / evening light trials (Sky.Tune*)
         UltraShadow.ShotOff = Get(q, "selfsh", "1") == "0"; // selfsh=0: the cars' own shadows off on High / Ultra (A/B)
         UltraShadow.DappleOff = Get(q, "dapple", "1") == "0"; // dapple=0: trees' / stands' shadows on the cars off, the whole car dims at once (A/B)
         Shader.SetGlobalFloat("_F2SheenOff", Get(q, "sheen", "1") == "0" ? 1f : 0f); Shader.SetGlobalFloat("_F2SheenTune", GetF(q, "sheenk", 1f) - 1f); // sheen=0: the road's into-the-sun sheen off; sheenk=: its strength (A/B, tuning)

@@ -143,7 +143,7 @@ public class Sky : MonoBehaviour
                 // (213,237,146): one tint for every circuit with the red channel not starved, and a taller peach haze band
                 // (CloudParams) over the bottom degrees: warm orange at the horizon -> pale -> soft blue, no green
                 k.tint = SunsetTint; k.atmosphere = 1.4f; k.exposure = 1.2f; k.haze = Mathf.Max(k.haze, 0.9f);
-                k.fog = Color.Lerp(k.fog, new Color(0.86f, 0.62f, 0.44f), 0.8f); // as seen on screen (Setup divides the grade out)
+                k.fog = Color.Lerp(k.fog, new Color(0.86f, 0.62f, 0.44f), TuneFog >= 0f ? TuneFog : 0.8f); // as seen on screen (Setup divides the grade out)
                 cloudLit = new Color(1f, 0.82f, 0.66f) * 0.92f; cloudShade = new Color(0.85f, 0.78f, 0.80f); cloudSun = new Color(1.4f, 0.85f, 0.42f);
                 todGlare = 1.25f; wetGrey = 0.75f;
                 break;
@@ -167,6 +167,11 @@ public class Sky : MonoBehaviour
     // in linear and the world's 1.45 -> 1.78 (+22 % in the bake) was +57 % on the paint: blown sun side, dark shade side.
     // carSun keeps the cars ~+15 % over their earlier tuned balance (same direction as the world, same depth).
     public static float AmbK = 1f; // the sky fill's strength against the sun (1 = as tuned)
+    // screenshot trials of the morning / evening light (DebugShots tsun= tsky= tamb= tgrade= tfog=; identity = as tuned):
+    // sun colour x rgb and intensity x w; the bake's sky light x rgb and its gain x w; the cars' trilight sky / horizon
+    // x rgb (w unused); the grade's tint x rgb and exposure x w; the evening fog's orange share (-1 = as tuned)
+    public static Vector4 TuneSun = Vector4.one, TuneSky = Vector4.one, TuneAmb = Vector4.one, TuneGrade = Vector4.one;
+    public static float TuneFog = -1f;
 
     // ---------------------------------------------------------------- the sky light's direction (cars, drivers, people)
     // A clear sky is not the same brightness all round: the half on the sun's side (the glow round the sun, the bright
@@ -251,6 +256,13 @@ public class Sky : MonoBehaviour
                 RenderSettings.ambientSkyColor = new Color(0.06f, 0.07f, 0.11f); RenderSettings.ambientEquatorColor = new Color(0.16f, 0.15f, 0.14f);
                 RenderSettings.ambientGroundColor = new Color(0.10f, 0.09f, 0.08f);
                 break;
+        }
+        if (t == TimeOfDay.Kind.Morning || t == TimeOfDay.Kind.Evening)
+        {
+            sun.color = new Color(sun.color.r * TuneSun.x, sun.color.g * TuneSun.y, sun.color.b * TuneSun.z); sun.intensity *= TuneSun.w; carSun *= TuneSun.w;
+            sky = new Color(sky.r * TuneSky.x, sky.g * TuneSky.y, sky.b * TuneSky.z); ambGain *= TuneSky.w;
+            var ta = new Color(TuneAmb.x, TuneAmb.y, TuneAmb.z);
+            RenderSettings.ambientSkyColor *= ta; RenderSettings.ambientEquatorColor *= ta;
         }
         // warm ground bounce under the blue sky (the cars' trilight ambient: sky above, bounce below)
         if (t != TimeOfDay.Kind.Night && t != TimeOfDay.Kind.Evening) RenderSettings.ambientGroundColor *= new Color(0.92f, 0.85f, 0.75f);
@@ -454,6 +466,8 @@ public class Sky : MonoBehaviour
         dryLook = AtTime(For(t, street), tod); haveLook = true;
         if (sun != null) SunAt(sun, tod); // before the road reads the sun colour and the bake reads its direction
         dryGrade = Grade.At(Grade.For(t.def != null ? t.def.id : ""), tod);
+        if (tod == TimeOfDay.Kind.Morning || tod == TimeOfDay.Kind.Evening)
+        { dryGrade.tint = Vector3.Scale(dryGrade.tint, new Vector3(TuneGrade.x, TuneGrade.y, TuneGrade.z)); dryGrade.exposure *= TuneGrade.w; }
         Grade.Push(Grade.Wetted(dryGrade, Weather.Wetness));
         // fog is authored as the colour it should have ON SCREEN; the grade (exposure x warm tint) would push a pale
         // fog into the tone shoulder and turn the horizon cream, so divide it out for the clear-sky times of day
