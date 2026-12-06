@@ -206,6 +206,17 @@ namespace FormulaSim
         // wind (the game sets car.windX / windY): side force and its yaw moment act at the centre of pressure
         public double sideCyA = 4.5;         // m^2 per radian of aero yaw (est.: side force slope x frontal area)
         public double sideCp = -0.3;         // m, centre of pressure ahead (+) of the CG (est.: behind, so the car weathervanes)
+        // a car sliding well sideways (Adi, Dec 6: "it should stop harder"): the air hits its whole side. There was
+        // none, so a car fully sideways at 200 km/h slowed at 1.5 g (no downforce left) against 2.2 g with the
+        // wheels locked; the side air makes it ~2.0 g at 200 km/h and ~1.6 g at 100 (PhysicsCheck 'sideways').
+        // Below 8 deg of slide the side air is part of the tyre calibration, so normal driving is unchanged.
+        public double sideDragA = 3.0;       // m^2, drag area of the car's side (est.: ~3 m^2 side area x Cd ~1)
+        // soft ground (Adi, Dec 6: "I should be able to move back to the track even if I am in the gravel, but just
+        // slow"): gravel held the car back with 0.55 g at any speed, more than its tyres can push on gravel (0.4-0.5 g),
+        // so a car that stopped in a trap could never move again (PhysicsCheck 'gravel': 1 m in 10 s at full throttle).
+        // The drag comes from the tyres ploughing through the stones, which grows with speed: full from softDragV,
+        // softDragMin of it at walking pace. Above softDragV nothing changes (a trap still stops a car as before).
+        public double softDragMin = 0.3, softDragV = 15; // share, m/s
         // kerbs: a kerb under one side tilts the car, so the roll springs move load onto the kerb side
         public bool kerbTransfer = true;
         public double kerbLift = 0.5;        // share of a surface's bump height that lifts the tyre on average (est.)
@@ -285,7 +296,7 @@ namespace FormulaSim
             // top speed: F2 620 hp (Mecachrome 3.4 V6 turbo), F3 380 hp (3.4 V6), both with DRS. FIA Monza 2025 maximum
             // speeds: F2 316 km/h in qualifying, 331 in the feature race (tow + DRS); F3 288 / 306. DRS (activeAero)
             // with these drag areas and a longer top gear gives ~325 / ~295 km/h flat out in still air.
-            if (k == 1) { var c = LegacyF2(); c.activeAero = true; c.cdAX = 0.80; c.gearTopSpeeds = new double[] { 128, 168, 207, 245, 285, 335 }; c.chassis = true; c.brakeTemps = true; c.speedSens = 0.5; c.mu = 1.70; c.clA = 4.0; c.clAX = 3.4; c.fuel = true; c.fuelFlow = 120; c.tyreSurface = true; c.kerbTransfer = true; c.splitGrip = true; c.crestLoad = true; c.relaxLen = 0.33; c.downshiftKick = 0.3; return c; }
+            if (k == 1) { var c = LegacyF2(); c.activeAero = true; c.cdAX = 0.80; c.gearTopSpeeds = new double[] { 128, 168, 207, 245, 285, 335 }; c.chassis = true; c.brakeTemps = true; c.speedSens = 0.5; c.mu = 1.70; c.clA = 4.0; c.clAX = 3.4; c.fuel = true; c.fuelFlow = 120; c.tyreSurface = true; c.kerbTransfer = true; c.splitGrip = true; c.crestLoad = true; c.sideDragA = 3.0; c.softDragMin = 0.3; c.relaxLen = 0.33; c.downshiftKick = 0.3; return c; }
             if (k == 2) return new CarConfig
             {
                 mass = 673, inertiaZ = 720, wheelbase = 2.95, frontWeight = 0.44, cgHeight = 0.29, wheelRadius = 0.30,
@@ -294,7 +305,7 @@ namespace FormulaSim
                 peakTorque = 360, torqueRpm = new double[] { 3000, 5000, 6500, 7500, 8000, 8500 }, torqueFrac = new[] { 0.55, 0.82, 0.97, 1.0, 0.97, 0.88 },
                 redline = 8500, idleRpm = 2500, gearTopSpeeds = new double[] { 115, 150, 182, 212, 248, 302 }, driveEff = 0.88,
                 ersPower = 0, shiftTime = 0.05, brakeForce = 17000, brakeBias = 0.58, maxLockDeg = 18, speedSens = 0.5,
-                fuelFlow = 75, sideCyA = 3.5, turboLag = 0, relaxLen = 0.30, clutchBite = 0, // naturally aspirated (no turbo hole to bridge)
+                fuelFlow = 75, sideCyA = 3.5, sideDragA = 2.5, turboLag = 0, relaxLen = 0.30, clutchBite = 0, // naturally aspirated (no turbo hole to bridge)
             };
             return new CarConfig();
         }
@@ -308,7 +319,7 @@ namespace FormulaSim
             peakTorque = 600, torqueRpm = new double[] { 2000, 4000, 5500, 6500, 7500, 8750 }, torqueFrac = new[] { 0.40, 0.62, 0.88, 1.0, 0.97, 0.84 },
             redline = 8750, idleRpm = 3000, gearTopSpeeds = new double[] { 128, 168, 207, 245, 283, 320 }, driveEff = 0.80,
             ersPower = 0, shiftTime = 0.05, brakeForce = 22500, brakeBias = 0.60, maxLockDeg = 18,
-            fuel = false, tyreSurface = false, kerbTransfer = false, splitGrip = false, crestLoad = false, bbw = false, brakeFullGrip = false, frontSlipHeat = false, // the JS prototype had none of these (golden test)
+            fuel = false, tyreSurface = false, kerbTransfer = false, splitGrip = false, crestLoad = false, sideDragA = 0, softDragMin = 1, bbw = false, brakeFullGrip = false, frontSlipHeat = false, // the JS prototype had none of these (golden test)
             turboLag = 0, relaxLen = 0, downshiftKick = 0, clutchBite = 0,
         };
     }
@@ -551,6 +562,7 @@ namespace FormulaSim
 
         // how much a surface dirties the tyres (fully dirty after about 30 m on it)
         static double Dirty(SurfaceType t) => t == SurfaceType.Grass || t == SurfaceType.Gravel ? 1 : t == SurfaceType.Astroturf ? 0.5 : 0;
+        const double SoftRoll = 0.1;        // rolling drag above which a surface ploughs (gravel; see CarConfig.softDragMin)
         static double OffTrack(SurfaceType t) => t == SurfaceType.Grass || t == SurfaceType.Gravel ? 1 : 0; // cooler than the asphalt (CarConfig.grassCool)
         static double Clamp(double v, double a, double b) => v < a ? a : v > b ? b : v;
         static double Approach(double v, double t, double d) => v < t ? Math.Min(v + d, t) : Math.Max(v - d, t);
@@ -1214,9 +1226,16 @@ namespace FormulaSim
             }
 
             // ---------- resistances ----------
-            double roll = (c.rollRes + surfaceDrag) * m * G;
+            double r0 = wRoll[0], r1 = wRoll[1], r2 = wRoll[2], r3 = wRoll[3];
+            if (c.softDragMin < 1 && speed < c.softDragV)
+            {
+                // gravel at low speed (CarConfig.softDragMin): only the ploughing surfaces, kerbs and grass are unchanged
+                double soft = c.softDragMin + (1 - c.softDragMin) * speed / c.softDragV;
+                if (r0 > SoftRoll) r0 *= soft; if (r1 > SoftRoll) r1 *= soft; if (r2 > SoftRoll) r2 *= soft; if (r3 > SoftRoll) r3 *= soft;
+            }
+            double roll = (c.rollRes + (r0 + r1 + r2 + r3) / 4) * m * G;
             // drag on one side only (two wheels in the gravel) pulls the car round towards that side
-            double dragL = (wRoll[0] + wRoll[2]) * m * G / 4, dragR = (wRoll[1] + wRoll[3]) * m * G / 4;
+            double dragL = (r0 + r2) * m * G / 4, dragR = (r1 + r3) * m * G / 4;
             if (c.damage && damage.Punctured)
             {
                 // a flat tyre drags on its side and pulls the car that way
@@ -1230,6 +1249,12 @@ namespace FormulaSim
             double cd = Math.Cos(delta), sd = Math.Sin(delta);
             double Fx = FxF * cd - FyF * sd + FxRl - resist - m * G * grade; // gravity pulls the car back on a climb
             double Fy = FxF * sd + FyF * cd + FyR + m * G * Math.Sin(bank); // on a banked road gravity pulls down the slope
+            if (c.sideDragA > 0 && (beta > 0.14 || beta < -0.14))
+            {
+                // sliding well sideways: the air pushes on the car's side (CarConfig.sideDragA), faded in from 8 to 16 deg
+                double ks = Math.Min(1, (Math.Abs(beta) - 0.14) / 0.14);
+                Fy -= 0.5 * RHO * c.sideDragA * Math.Abs(vy) * vy * ks * ks * (3 - 2 * ks);
+            }
             double Mz = a * (FxF * sd + FyF * cd) - b * FyR + (c.track / 2) * (dragL - dragR) * dir;
             if (gFR + gFL > 0 && speed > LowV)
             {

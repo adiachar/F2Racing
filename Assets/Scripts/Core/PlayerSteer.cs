@@ -22,8 +22,9 @@
 // GameManager sets it with this mode). Only the input changes: FormulaCar is untouched, the AI never comes here, and the
 // car's own steering rack speed (Steering speed / Return to centre) still acts after this.
 // Yaw damping (Dec 6, car physics lane item 5): see YawDamp below; the wheels ease off while the car over-rotates.
-// TC Off (Adi, Dec 6: "the car is trying to control the spin using steering"): see RawSlides; in a slide the side the
-// car turns to keeps its lock, so the wheels stay where the thumb / tilt holds them ('hands' measures it).
+// TC Off (Adi, Dec 6: "the car is trying to control the spin using steering", "I want the full control"): see RawSlides;
+// in a slide both sides keep their lock and the countersteer side gets a fixed reserve, so the wheels stay where the
+// thumb / tilt holds them ('hands' and 'catch' measure it). The Steering assist setting is off with TC Off as well.
 // Pure C# (no UnityEngine) and no allocation: Tools/PhysicsCheck compiles this file ('steergrip', 'turnin' and 'hands' measure it).
 using System;
 using FormulaSim;
@@ -40,15 +41,17 @@ public static class PlayerSteer
     // it back, scaled by s like the loss: overshoot 0-28 % (Challenger / Rookie 0-40 %), steady grip unchanged; 0.012
     // starts to oscillate at 250-300 km/h on full input.
     public static bool RawSlides = true;     // TC Off: no easing off in a slide (see Grip)
+    public static double CsReserve = 2;      // TC Off: extra countersteer lock in a slide, x the peak-grip slip angle (see Grip)
     public static double YawDamp = 0.0075;
     const double DampV0 = 14;                  // m/s: no damping below (50 km/h), in full from twice that
 
     // How far the thumb has just turned in, one per player car (GameManager keeps it): the yaw damping acts while the
     // input grows (a turn-in, a catch) and fades out about half a second after the thumb stops, so a hit or a slide with
     // the thumb held gets the car's own, undamped response (Adi's real contact). null = damping always on.
-    public sealed class Hands { public double slow = double.NaN, heldL = double.NaN, heldR = double.NaN, hold; public int side; }
+    public sealed class Hands { public double slow = double.NaN, heldL = double.NaN, heldR = double.NaN, heldA, hold, cs, sPrev; public int side; }
     public static bool NoDampOff = false;    // TC Off: no turn-in yaw damping either (off: it is the hands easing on turn-in)
     public static double HeldRelease = 0.1;  // s
+    public static double ThumbMoving = 0.5;  // input units per second: the thumb counts as moving (TC Off hold release)
     public static double HeldOver = 1.5;     // m/s^2 of sideways speed gained against the nose: the tail is stepping out
     const double TurnTau = 0.5, TurnSpan = 0.05;  // s: how fast the "held" level follows the thumb; input above it for full damping
 
@@ -78,24 +81,33 @@ public static class PlayerSteer
         bool raw = RawSlides && c.tc == TcMode.Off && h != null;
         if (raw)
         {
-            // TC Off (Adi, Dec 6): no help in a slide, the wheels stay where the thumb / tilt holds them. Following the
-            // front axle's travel eased the lock off by itself as the tail stepped out (7 -> 2 deg with the thumb still).
-            // While the tail steps out (or the rears are past their peak) the side the car turns to keeps the lock it had
-            // just before; the countersteer side still scales with the slide, so a full countersteer still reaches the
-            // catch. Given back over HeldRelease once the car settles.
-            if (double.IsNaN(h.heldL)) { h.heldL = left; h.heldR = right; }
+            // TC Off (Adi, Dec 6: "I want the full control if the traction control is off"): no help in a slide, the
+            // wheels stay where the thumb / tilt holds them. Following the front axle's travel moved them by themselves:
+            // the lock eased off as the tail stepped out (7 -> 2 deg with the thumb still), and a held countersteer grew
+            // and shrank with the slide. So while the tail steps out (or the rears are past their peak) both sides keep the
+            // angles they had just before, and the countersteer side gets a fixed reserve of CsReserve x the peak slip
+            // angle on top (PhysicsCheck 'catch': as many catches as following the slide, 0 of 72 spun). The reserve is
+            // only set while the thumb is not countersteering, so it never moves a wheel the thumb is holding. Once the car
+            // settles the held angles are given back over HeldRelease, but only while the thumb moves (or is centred):
+            // handing them back under a still thumb eased the wheel off by itself just as a slide ended (Rookie 100 km/h:
+            // 4.6 -> 2.9 deg for 0.15 s; Adi: "pushing me straight after the small slide stops").
+            if (double.IsNaN(h.heldL)) { h.heldL = left; h.heldR = right; h.heldA = aPk; h.sPrev = s; }
             bool sliding = car.useR > 1 || (vx * car.r - car.ay) * Math.Sign(car.r) > HeldOver;
-            h.hold = sliding ? 1 : Math.Max(0, h.hold - dt / HeldRelease);
-            if (h.hold <= 0) { h.heldL = left; h.heldR = right; h.side = 0; }
+            double moving = Math.Abs(s) < 0.02 || ThumbMoving <= 0 ? 1 : Math.Min(1, Math.Abs(s - h.sPrev) / (dt * ThumbMoving));
+            h.sPrev = s;
+            h.hold = sliding ? 1 : Math.Max(0, h.hold - moving * dt / HeldRelease);
+            if (h.hold <= 0) { h.heldL = left; h.heldR = right; h.heldA = aPk; h.side = 0; h.cs = 0; }
             else
             {
                 if (h.side == 0) h.side = car.r >= 0 ? 1 : -1;      // the side the car turns to, kept for this slide
-                double k = h.hold * h.hold * (3 - 2 * h.hold);
-                if (h.side > 0) left += (h.heldL - left) * k; else right += (h.heldR - right) * k;
+                if (h.side > 0 ? s <= 0.02 : s >= -0.02) h.cs = 1;  // the thumb is not countersteering (+ s = right)
+                double k = h.hold * h.hold * (3 - 2 * h.hold), resv = CsReserve * h.heldA * h.cs;
+                left += (h.heldL + (h.side < 0 ? resv : 0) - left) * k;
+                right += (h.heldR - (h.side > 0 ? resv : 0) - right) * k;
             }
         }
         double delta = s > 0 ? s * right : -s * left;
-        if (YawDamp > 0 && vx > DampV0 && !(raw && NoDampOff))
+        if (YawDamp > 0 && vx > DampV0 && !(raw && (NoDampOff || (h.hold > 0 && car.useR > 1))))
         {
             // yaw damping (Dec 6): vx r - ay = how fast the car is gaining sideways speed against its nose (the tail
             // stepping out, or the nose swinging in faster than the tyres can carry the car round); the wheels ease off

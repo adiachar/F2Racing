@@ -74,6 +74,7 @@ if (args.Length > 0 && args[0] == "spin")
 // Prints FAIL lines and exits 1 if any of that breaks. Pure check, changes nothing.
 if (args.Length > 0 && args[0] == "tcoff")
 {
+    if (Environment.GetEnvironmentVariable("CSR") is string csr) PlayerSteer.CsReserve = double.Parse(csr, CultureInfo.InvariantCulture);
     int fails = 0;
     CarConfig GameCar(int cls, TcMode tc)
     {
@@ -298,8 +299,131 @@ if (args.Length > 0 && args[0] == "grasscool")
     return;
 }
 
+// ---- after: dotnet run -- after ---- (Adi, Dec 6: "after the small slide stops it pushes me straight or the opposite way")
+// A steady left-hander, thumb held still all the way: a small slide (power with TC Off, a lock-up with ABS Off, a lift)
+// for 0.3 s, then back to the steady pedals. Yaw rate against the steady one before (100 % = turning as before; below 0 =
+// turning the other way) from the slide's end: lowest, and the heading lost against the steady turn after 2 s.
+// steer: Match grip (the game) / the wheel held still (the same wheel angle, no mapping).
+if (args.Length > 0 && args[0] == "gravel")
+{
+    // Adi, Dec 6: "I should be able to move back to the track even if I am in the gravel, but just slow". All four
+    // wheels in a gravel trap: full throttle from rest (speed after 2 / 5 / 10 s, metres in 10 s), and how far a car
+    // that runs in at 150 / 100 km/h goes, coasting or braking.
+    var gd = SurfaceTable.Get(SurfaceType.Gravel);
+    FormulaCar InGravel(int cls, TcMode tc, double kmh)
+    {
+        var c = CarConfig.ForClass(cls); c.tc = tc; c.abs = true; c.clA *= 0.36; c.clAX *= 0.36; c.autoShift = true;
+        if (Environment.GetEnvironmentVariable("SDM") is string sdm) c.softDragMin = double.Parse(sdm, CultureInfo.InvariantCulture);
+        if (Environment.GetEnvironmentVariable("SDV") is string sdv) c.softDragV = double.Parse(sdv, CultureInfo.InvariantCulture);
+        var car = new FormulaCar(c) { vx = kmh / 3.6 };
+        for (int w = 0; w < 4; w++) car.SetWheelSurface(w, SurfaceType.Gravel, gd.mu, gd.roll, gd.bump);
+        return car;
+    }
+    foreach (int cls in new[] { 0, 1, 2 })
+    {
+        var parts = new List<string>();
+        foreach (var tc in new[] { TcMode.High, TcMode.Off })
+        {
+            var car = InGravel(cls, tc, 0); double dist = 0, v2 = 0, v5 = 0;
+            for (int i = 0; i < 240 * 10; i++)
+            {
+                car.Step(new CarInput(0, 1, 0), H); dist += Math.Max(0, car.vx) * H;
+                if (i == 240 * 2 - 1) v2 = car.vx * 3.6; if (i == 240 * 5 - 1) v5 = car.vx * 3.6;
+            }
+            parts.Add($"TC {tc}: {v2:F0}/{v5:F0}/{car.vx * 3.6:F0} km/h, {dist:F0} m in 10 s");
+        }
+        foreach (double kmh in new[] { 150.0, 100.0 })
+        foreach (bool brake in new[] { false, true })
+        {
+            var car = InGravel(cls, TcMode.High, kmh); double dist = 0;
+            for (int i = 0; i < 240 * 20 && car.vx > 0.3; i++) { car.Step(new CarInput(0, 0, brake ? 1 : 0), H); dist += car.vx * H; }
+            parts.Add($"{kmh:F0} {(brake ? "brake" : "coast")} {dist:F0} m");
+        }
+        Console.WriteLine($"{CarConfig.ClassNames[cls],-15} {string.Join(" | ", parts)}");
+    }
+    return;
+}
+
+if (args.Length > 0 && args[0] == "sideways")
+{
+    // Adi, Dec 6: a car sliding fully sideways should scrub speed harder? Compares the speed lost sliding sideways
+    // (all four tyres sliding, like a spin) with a straight stop on ABS and with the wheels locked.
+    foreach (int cls in new[] { 0, 1, 2 })
+    foreach (double kmh in new[] { 100.0, 150.0, 200.0 })
+    {
+        var parts = new List<string>();
+        foreach (string kind in new[] { "ABS", "locked", "side held", "side spin" })
+        {
+            var c = CarConfig.ForClass(cls); c.abs = kind == "ABS"; c.clA *= 0.36; c.clAX *= 0.36; c.tc = TcMode.Off;
+            bool side = kind.StartsWith("side");
+            var car = new FormulaCar(c) { vx = side ? 0.3 : kmh / 3.6, vy = side ? kmh / 3.6 : 0 };
+            double v0 = kmh / 3.6, dist = 0, v1 = double.NaN, tStop = double.NaN, fz = 0; int n = 0;
+            for (int i = 0; i < 240 * 10; i++)
+            {
+                car.Step(new CarInput(0, 0, 1), H);
+                if (kind == "side held") { car.r = 0; double sp = Math.Sqrt(car.vx * car.vx + car.vy * car.vy), bb = Math.Atan2(car.vy, car.vx); if (bb < 1.4) { car.vx = sp * Math.Cos(1.45); car.vy = sp * Math.Sin(1.45); } }
+                double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy); dist += v * H;
+                if (i < 240) { fz += car.fzF + car.fzR; n++; }
+                if (i == 239) v1 = v;
+                if (v < 3) { tStop = i * H; break; }
+            }
+            double g1 = (v0 - v1) / 9.81, load = fz / n / (c.mass * 9.81);
+            parts.Add($"{kind} {g1:F2} g, stop {dist:F0} m, load {load:F2}x");
+        }
+        Console.WriteLine($"{CarConfig.ClassNames[cls],-15} {kmh,3:F0} km/h: {string.Join(" | ", parts)}");
+    }
+    return;
+}
+
+if (args.Length > 0 && args[0] == "after")
+{
+    if (Environment.GetEnvironmentVariable("TM") is string tm) PlayerSteer.ThumbMoving = double.Parse(tm, CultureInfo.InvariantCulture);
+    if (Environment.GetEnvironmentVariable("CSR") is string csr) PlayerSteer.CsReserve = double.Parse(csr, CultureInfo.InvariantCulture);
+    if (Environment.GetEnvironmentVariable("HR") is string hr) PlayerSteer.HeldRelease = double.Parse(hr, CultureInfo.InvariantCulture);
+    foreach (int cls in new[] { 0, 2 })
+    foreach (var (kmh, g0) in new[] { (100.0, 1.5), (150.0, 1.7) })
+    foreach (var kind in new[] { "power", "lock", "lift" })
+    {
+        var parts = new List<string>();
+        foreach (int mode in new[] { 0, 1 })
+        {
+            var c = CarConfig.ForClass(cls); c.tc = Environment.GetEnvironmentVariable("ATC") == "high" ? TcMode.High : TcMode.Off; c.abs = kind != "lock"; c.clA *= 0.36; c.clAX *= 0.36; if (Environment.GetEnvironmentVariable("SSG") is string ssg) c.slideSideGrip = double.Parse(ssg, CultureInfo.InvariantCulture);
+            if (c.clutchBite > 0) { c.clutchBite = 6500; c.clutchEngage = 20; } c.ersStartRamp = 0.4; c.steerSpeed = 30; c.steerReturn = 18; c.speedSens = 0;
+            var car = new FormulaCar(c) { vx = kmh / 3.6 }; var hands = new PlayerSteer.Hands();
+            double v0 = kmh / 3.6, R = v0 * v0 / (g0 * 9.81), steer = -0.05, outS = 0, thr0 = 0.3;
+            for (int i = 0; i < 240 * 6; i++)
+            {
+                double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+                steer = Math.Clamp(steer - 1.5 * (v / R - car.r) * H, -1, 1);
+                thr0 = Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1); double brk = Math.Clamp((v - v0 - 1) * 0.3, 0, 1);
+                outS = PlayerSteer.Grip(car, steer, hands); car.Step(new CarInput(outS, thr0, brk), H);
+            }
+            double r0 = car.r, h0 = car.heading, hold = outS, rMin = double.MaxValue, slideMax = 0, b0 = Math.Atan2(car.vy, car.vx), ay0 = car.ay, ayMin = double.MaxValue, p0 = car.heading + b0;
+            var tr = new List<string>(); bool trace = Environment.GetEnvironmentVariable("TRACE") == kind + cls + kmh + mode;
+            for (int i = 0; i < 240 * 3; i++)
+            {
+                double t = i * H; bool slide = t < 0.3;
+                double thr = slide ? (kind == "power" ? 1 : kind == "lock" ? 0 : 0) : thr0, brk = slide && kind == "lock" ? 1 : 0;
+                double sIn = mode == 1 ? hold : PlayerSteer.Grip(car, steer, hands);
+                car.Step(new CarInput(sIn, thr, brk), H);
+                double bd = -(Math.Atan2(car.vy, car.vx) - b0) * 180 / Math.PI; slideMax = Math.Max(slideMax, Math.Abs(bd));
+                if (t >= 0.3) { rMin = Math.Min(rMin, car.r); ayMin = Math.Min(ayMin, car.ay); }
+                if (trace && i % 12 == 0) tr.Add($"t{t:F2} r{car.r / r0 * 100:F0}% d{car.delta * 180 / Math.PI:F1} slip{bd:F1} uF{car.useF:F2} uR{car.useR:F2}");
+            }
+            // heading lost against the steady turn (deg; + = turned less than the steady turn would have)
+            double lost = (r0 * 3 - (car.heading - h0)) * 180 / Math.PI, pathLost = (r0 * 3 - (car.heading + Math.Atan2(car.vy, car.vx) - p0)) * 180 / Math.PI;
+            parts.Add($"{(mode == 0 ? "Match grip" : "wheel held")}: slide {slideMax:F0}, nose turn lowest {rMin / r0 * 100:F0}%, path g lowest {ayMin / ay0 * 100:F0}%, path {pathLost:+0;-0} deg less");
+            if (trace) Console.WriteLine("   " + string.Join(" | ", tr));
+        }
+        Console.WriteLine($"{CarConfig.ClassNames[cls],-15} {kmh,3:F0} {kind,-5}: {string.Join(" | ", parts)}");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "hands")
 {
+    if (Environment.GetEnvironmentVariable("TM") is string tm) PlayerSteer.ThumbMoving = double.Parse(tm, CultureInfo.InvariantCulture);
+    if (Environment.GetEnvironmentVariable("CSR") is string csr) PlayerSteer.CsReserve = double.Parse(csr, CultureInfo.InvariantCulture);
     if (Environment.GetEnvironmentVariable("HO") is string ho) PlayerSteer.HeldOver = double.Parse(ho, CultureInfo.InvariantCulture);
     foreach (int cls in new[] { 0, 1, 2 })
     foreach (var (kmh, g0) in new[] { (70.0, 1.4), (100.0, 1.5), (150.0, 1.7) })
@@ -325,10 +449,10 @@ if (args.Length > 0 && args[0] == "hands")
                 double sIn = mode == 2 ? hold : PlayerSteer.Grip(car, steer, hands);
                 car.Step(new CarInput(sIn, 1, 0), H);
                 double bd = -(Math.Atan2(car.vy, car.vx) - b0) * 180 / Math.PI; maxB = Math.Max(maxB, bd);
-                if (Environment.GetEnvironmentVariable("TRACE") == "1" && cls == 0 && kmh == double.Parse(Environment.GetEnvironmentVariable("TK") ?? "100") && mode == 0 && i % 12 == 0)
+                if (Environment.GetEnvironmentVariable("TRACE") == "1" && cls == int.Parse(Environment.GetEnvironmentVariable("TCLS") ?? "0") && kmh == double.Parse(Environment.GetEnvironmentVariable("TK") ?? "100") && mode == 0 && i % 12 == 0)
                 {
                     double aF = c.wheelbase * (1 - c.frontWeight), thF = Math.Atan2(car.vy + aF * car.r, Math.Max(Math.Abs(car.vx), 4)) * 180 / Math.PI;
-                    Console.WriteLine($"   t {i * H:F2} sIn {sIn:F3} steer {steer:F3} delta {car.delta * 180 / Math.PI:F2} thetaF {thF:F2} r {car.r:F3} useR {car.useR:F2} fzF {car.fzF:F0} slide {bd:F1}");
+                    Console.WriteLine($"   t {i * H:F2} sIn {sIn:F3} steer {steer:F3} delta {car.delta * 180 / Math.PI:F2} thetaF {thF:F2} r {car.r:F3} useR {car.useR:F2} hold {hands.hold:F2} side {hands.side} ex {(car.vx * car.r - car.ay) * Math.Sign(car.r):F1} slide {bd:F1}");
                 }
                 dMin = Math.Min(dMin, car.delta * 180 / Math.PI);
                 if (bd > 60) { spun = true; break; }
@@ -344,6 +468,8 @@ if (args.Length > 0 && args[0] == "hands")
 
 if (args.Length > 0 && args[0] == "catch")
 {
+    if (Environment.GetEnvironmentVariable("TM") is string tm) PlayerSteer.ThumbMoving = double.Parse(tm, CultureInfo.InvariantCulture);
+    if (Environment.GetEnvironmentVariable("CSR") is string csr) PlayerSteer.CsReserve = double.Parse(csr, CultureInfo.InvariantCulture);
     string variant = args.Length > 1 ? args[1] : "base";
     double LiftTo = args.Length > 2 ? double.Parse(args[2], CultureInfo.InvariantCulture) : 0.4;
     CarConfig Car(int cls)
@@ -597,9 +723,12 @@ if (args.Length > 0 && args[0] == "contact")
 //  diag: raw steering (no Match grip) at small inputs: the car's own damping in the linear range
 if (args.Length > 0 && args[0] == "turnin")
 {
+    if (Environment.GetEnvironmentVariable("TM") is string tm) PlayerSteer.ThumbMoving = double.Parse(tm, CultureInfo.InvariantCulture);
+    if (Environment.GetEnvironmentVariable("CSR") is string csr) PlayerSteer.CsReserve = double.Parse(csr, CultureInfo.InvariantCulture);
     bool trace = args.Length > 1 && args[1] == "trace";
     int clsT = int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0");
     if (Environment.GetEnvironmentVariable("RS") == "0") PlayerSteer.RawSlides = false;
+    if (Environment.GetEnvironmentVariable("HR") is string hr2) PlayerSteer.HeldRelease = double.Parse(hr2, CultureInfo.InvariantCulture);
     if (Environment.GetEnvironmentVariable("HO") is string ho) PlayerSteer.HeldOver = double.Parse(ho, CultureInfo.InvariantCulture);
     if (Environment.GetEnvironmentVariable("ND") is string nd) PlayerSteer.NoDampOff = nd == "1";
     double yawDamp = Environment.GetEnvironmentVariable("YD") != null ? double.Parse(Environment.GetEnvironmentVariable("YD"), CultureInfo.InvariantCulture) : PlayerSteer.YawDamp;
