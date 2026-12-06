@@ -30,7 +30,7 @@ public sealed class MenuStudio
 {
     public const int Layer = 30;
     public const int MenuFps = 30, MenuFpsBusy = 60; // idle / while something moves (UiKit.MenuRate)
-    public const int ShotHome = 0, ShotDriver = 1, ShotHidden = 3;
+    public const int ShotHome = 0, ShotDriver = 1, ShotHelmet = 2, ShotHidden = 3;
     static readonly Vector3 Origin = new Vector3(0f, -1500f, 0f);
     // stage position (studio frame, metres): the driver at the centre facing the camera (-z)
     static readonly Vector3 DriverAt = Vector3.zero;
@@ -199,9 +199,7 @@ public sealed class MenuStudio
     {
         if (rigSmr == null) return;
         People.DriverPalette(pal, l, HelmetCol); // (suit in the team colour, trim on the stripes / belt / cuffs, yellow helmet)
-        // (the hero driver's red race suit (People2 pack, own colours): the helmet in it, red with a white band)
-        Color hr = new Color(0.80f, 0.06f, 0.09f).linear, hw = new Color(0.93f, 0.93f, 0.92f).linear;
-        pal[People.RHelmet] = new Vector4(hr.r, hr.g, hr.b, 0.8f); pal[People.RHelmetTop] = new Vector4(hw.r, hw.g, hw.b, 0.8f);
+        People.HeroHelmet(pal); // (the helmet he picked on the Helmet page: PlayerHelmet.cs; the classic one is red with a white band)
         rigBlock.Clear();
         rigBlock.SetVectorArray("_Pal", pal);
         rigBlock.CopySHCoefficientArraysFrom(sh);
@@ -500,6 +498,7 @@ public sealed class MenuStudio
     {
         Vector3 subject, pos; float fov, fx;
         if (shot == ShotDriver) { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0.12f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
+        else if (shot == ShotHelmet) { subject = new Vector3(0f, 1.60f, 0f); pos = new Vector3(0.10f, 1.62f, -6.0f); fov = 6.0f; fx = 0.5f; } // (the Helmet page: his head, the helmet on, filling the middle)
         else { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
         if (zoom > 1f) { subject.y = zoomY; pos.y = zoomY; fov /= zoom; }
         subject += Origin; pos += Origin;

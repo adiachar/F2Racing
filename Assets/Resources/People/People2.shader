@@ -29,6 +29,7 @@ Shader "F2/People2"
 
             sampler2D _MainTex;
             float4 _Pal[24];
+            #include "People2Helm.cginc"
 
             struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; float4 color : COLOR; float2 uv : TEXCOORD0; };
             struct v2f
@@ -36,6 +37,7 @@ Shader "F2/People2"
                 float4 pos : SV_POSITION; float2 uv : TEXCOORD0;
                 float3 pal : TEXCOORD1; float3 lit : TEXCOORD2; float3 add : TEXCOORD3; float3 acc : TEXCOORD4;
                 UNITY_FOG_COORDS(5)
+                float hm : TEXCOORD6;   // 1 on the helmet shell / brow (regions 14, 15): the player's helmet design
             };
 
             v2f vert (appdata v)
@@ -58,6 +60,8 @@ Shader "F2/People2"
                 float fr = 1.0 - saturate(dot(n, V)); fr *= fr;
                 float3 refl = ShadeSH9(float4(reflect(-V, n), 1.0)) * (gloss * gloss) * (0.15 + 0.6 * fr);
                 o.pal = pal.rgb;
+                float rg = v.color.r * 255.0;
+                o.hm = (rg > 13.5 && rg < 15.5) ? 1.0 : 0.0;
                 o.lit = diff * _LightColor0.rgb + amb * 1.1;
                 o.add = spec * _LightColor0.rgb + refl + fr * 0.06 * amb; // (+ a faint sheen at grazing angles: cloth, skin)
                 UNITY_TRANSFER_FOG(o, o.pos);
@@ -69,6 +73,7 @@ Shader "F2/People2"
                 float4 t = tex2D(_MainTex, i.uv);
                 float amt = saturate(t.a * 2.0), share = saturate(t.a * 2.0 - 1.0);
                 float3 alb = lerp(t.rgb, lerp(i.pal, i.acc, share) * t.rgb * 2.0, amt);
+                UNITY_BRANCH if (i.hm > 0.5 && _Pal[23].w > 1.5) alb = F2HelmAlbedo(i.uv, _Pal[23].w);   // the player's helmet design (People2Helm.cginc)
                 fixed4 c = fixed4(alb * i.lit + i.add, 1);
                 UNITY_APPLY_FOG(i.fogCoord, c);
                 c.rgb = F2Grade(c.rgb);

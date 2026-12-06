@@ -283,6 +283,7 @@ public static class People
                 var tex = jpg.Length == 0 ? LoadAtlas(path + "_atlas") : DecodeAtlas(jpg, png, path, ver < 2);
                 if (tex != null)
                 {
+                    LoadHelm();
                     mat = new Material(sh) { name = "People2", mainTexture = tex, hideFlags = HideFlags.DontUnloadUnusedAsset };
                     var hs = Resources.Load<Shader>("People/People2Hair");
                     if (hs != null && hs.isSupported) hair = new Material(hs) { name = "People2Hair", mainTexture = tex, hideFlags = HideFlags.DontUnloadUnusedAsset };
@@ -782,7 +783,28 @@ public static class People
 
     // the hero driver's own helmet (the menu's, MenuStudio.Dress): red shell with a white band, whatever the livery
     public static readonly Color HeroHelmetShell = new Color(0.80f, 0.06f, 0.09f), HeroHelmetBand = new Color(0.93f, 0.93f, 0.92f);
-    public static void HeroHelmet(Vector4[] pal) { P(pal, RHelmet, HeroHelmetShell, 0.8f); P(pal, RHelmetTop, HeroHelmetBand, 0.8f); }
+    // the player's helmet: what he picked in the Driver menu's Helmet page (PlayerHelmet.cs), as every dress-up of his driver asks
+    public static void HeroHelmet(Vector4[] pal) { global::PlayerHelmet.Apply(pal); }
+    // the classic helmet (red shell, white band: the atlas' own band design)
+    public static void ClassicHelmet(Vector4[] pal) { P(pal, RHelmet, HeroHelmetShell, 0.8f); P(pal, RHelmetTop, HeroHelmetBand, 0.8f); }
+    // a helmet DESIGN (People2Helm.cginc, Tools/People2/helmets.py): cell = the mask in Resources/People2/people2_helm.png (1..15),
+    // colours: shell, accents 1..3. The shader finds it in palette slots 15 / 21 / 22 and the cell in slot 23's gloss (2 + cell).
+    public const int HelmCells = 16, HelmA2 = 21, HelmA3 = 22, HelmSlot = 23;
+    public static void HelmetDesign(Vector4[] pal, int cell, Color shell, Color a1, Color a2, Color a3)
+    {
+        P(pal, RHelmet, shell, 0.85f); P(pal, RHelmetTop, a1, 0.85f); P(pal, HelmA2, a2, 0.85f); P(pal, HelmA3, a3, 0.85f);
+        pal[HelmSlot] = new Vector4(0f, 0f, 0f, 2f + cell);
+    }
+    // the design masks (one 2048^2 texture, read only by helmet pixels): false without the file
+    static Texture2D helmTex;
+    public static bool HelmReady => helmTex != null;
+    static void LoadHelm()
+    {
+        if (helmTex != null) return;
+        var ht = Resources.Load<Texture2D>("People2/people2_helm"); if (ht == null) return;
+        ht.wrapMode = TextureWrapMode.Clamp; helmTex = ht;
+        Shader.SetGlobalTexture("_F2HelmTex", ht);
+    }
 
     // the pit crew's overalls (people4): the team colour as cloth, its white details (side panels, armhole stripes, yoke,
     // collar, leg stripes) in the trim, black gloves, boots and belt, the helmet in the livery's paint (team colour, trim

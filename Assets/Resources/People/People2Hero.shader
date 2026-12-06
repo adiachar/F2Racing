@@ -41,6 +41,7 @@ Shader "F2/People2Hero"
             sampler2D _MainTex, _NrmTex, _DecTex;
             float4 _DecRect;
             float4 _Pal[24];
+            #include "People2Helm.cginc"
             float4 _F2Caps[36]; float _F2CapN;   // (PeopleCapsules.cs: the hero drivers' helmet / torso / arm capsules; 0 in a race)
 
             // the key light past the capsules: per capsule the closest approach of the ray from p towards the light to its
@@ -75,6 +76,7 @@ Shader "F2/People2Hero"
                 float3 wn : TEXCOORD3; float4 wt : TEXCOORD4; float3 wp : TEXCOORD5;
                 UNITY_FOG_COORDS(6)
                 float occ : TEXCOORD7;
+                float hm : TEXCOORD8;   // 1 on the helmet shell / brow (regions 14, 15): the player's helmet design
             };
 
             v2f vert (appdata v)
@@ -87,6 +89,8 @@ Shader "F2/People2Hero"
                 o.wn = UnityObjectToWorldNormal(v.normal);
                 o.wt = float4(UnityObjectToWorldDir(v.tangent.xyz), v.tangent.w * unity_WorldTransformParams.w);
                 o.wp = mul(unity_ObjectToWorld, v.vertex).xyz;
+                float rg = v.color.r * 255.0;
+                o.hm = (rg > 13.5 && rg < 15.5) ? 1.0 : 0.0;
                 o.occ = v.color.b;   // (pack v3: the hero's occlusion baked in its bind pose; 0 = open)
                 UNITY_TRANSFER_FOG(o, o.pos);
                 return o;
@@ -105,6 +109,8 @@ Shader "F2/People2Hero"
                 float3 d = tex2D(_NrmTex, i.uv).rgb;
                 float amt = saturate(t.a * 2.0), share = saturate(t.a * 2.0 - 1.0);
                 float3 alb = lerp(t.rgb, lerp(i.pal.rgb, i.acc, share) * t.rgb * 2.0, amt);
+                // the player's helmet design (People2Helm.cginc): the masks give the colours, the atlas and its detail normals step aside
+                UNITY_BRANCH if (i.hm > 0.5 && _Pal[23].w > 1.5) { alb = F2HelmAlbedo(i.uv, _Pal[23].w); d = float3(0.5, 0.5, 1.0); amt = 0.0; }
                 float gloss = i.pal.a;
                 float matte = 1.0 - saturate(gloss * 3.0);
                 // dyed cloth is never as pure as paint: the matte team colour a little greyer (not the lacquered helmet)

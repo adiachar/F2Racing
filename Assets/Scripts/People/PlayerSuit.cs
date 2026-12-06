@@ -18,6 +18,11 @@ public static class PlayerSuit
     static int code = int.MinValue; static Livery cur;
 
     public static Livery Current { get { if (code == int.MinValue) Load(); return cur; } }
+    // counts every change of the suit (PlayerHelmet.cs rebuilds its look when it moves); TeamIndex: the championship team he drives
+    // for (-1 = his own livery)
+    public static int Version { get; private set; }
+    public static int TeamIndex { get { if (code == int.MinValue) Load(); return code >= TeamBase ? code - TeamBase : -1; } }
+    public static int OwnIndex { get { if (code == int.MinValue) Load(); return Mathf.Clamp(code < 0 ? Livery.PlayerIndex : code, 0, Livery.Player.Length - 1); } }
 
     static void Load() { code = PlayerPrefs.GetInt(Key, -1); Apply(); }
     static void Apply()
@@ -25,7 +30,7 @@ public static class PlayerSuit
         if (code >= TeamBase) { int t = code - TeamBase; cur = Livery.ForTeam(t, Season.TeamColour(t)); }
         else cur = Livery.Player[Mathf.Clamp(code < 0 ? Livery.PlayerIndex : code, 0, Livery.Player.Length - 1)];
     }
-    static void Set(int c) { if (code == int.MinValue) Load(); if (c == code) return; code = c; PlayerPrefs.SetInt(Key, c); Apply(); }
+    static void Set(int c) { if (code == int.MinValue) Load(); if (c == code) return; code = c; PlayerPrefs.SetInt(Key, c); Apply(); Version++; }
 
     // he joined (or plays for) championship team t / picked his own livery i
     public static void SetTeam(int t) => Set(TeamBase + Mathf.Max(0, t));
