@@ -6,8 +6,10 @@
 // Full, on a circuit with a pit lane (the real order of an F1 race start):
 //  1. two drone shots (wide, 48-64 deg, eased drift): high over the showcase corner (the longest sustained bend in the
 //     second half of the lap), then down over the start straight onto the team's garage
-//  2. the player's car stands in its pit box (PitRun.InBox, posed every frame: no physics), the rivals are already on the
-//     grid. The driver (People.cs rig, helmet on, race suit in the team colours: the menu driver's look, MenuStudio.cs)
+//  2. the player's car stands in its pit box (PitRun.InBox, posed every frame: no physics), and so does every rival (Adi,
+//     Dec 6): the first car of each team in its team's box, its team-mate in the garage behind it on the painted car
+//     outline, nose to the lane (drawn there only: their physics stays held on the grid; RivalBox, GameManager's draw)
+//     until the cut to the grid. The driver (People.cs rig, helmet on, race suit in the team colours: the menu driver's look, MenuStudio.cs)
 //     walks from the back of the garage to the car (wide from the fast lane, then low at the nose), stands at the
 //     cockpit edge with a hand on the tub and reaches for his visor. With the driver pack's separate helmet
 //     (People.DriverHelmet) he walks bare-headed with the helmet in his outer hand and, at the cockpit edge, lifts it
@@ -48,6 +50,13 @@ public partial class GameManager
     bool PreRaceHold => intro != null;                              // race clock held, cars on their brakes (GameManagerStart)
     float PreRaceThrottle => intro != null ? intro.Throttle : 0f;  // the engine-start blips (grid revs)
     bool PreRaceCarPosed => intro != null && intro.Posed;           // the car is in its pit box / the pit lane: no physics step (GameManager.Update)
+    // GameManager.Update, the rivals' draw: rival i drawn in its team's pit box / garage while the player's car is in the
+    // pits (its physics stays on the grid: a pose for the picture only)
+    bool PreRaceRivalBox(int i, out double x, out double y, out double h)
+    {
+        if (intro != null) return intro.RivalBox(i, out x, out y, out h);
+        x = y = h = 0; return false;
+    }
 
     // StartSession, after the car is reset: the intro, if this is a race start and the setting wants it
     void PreRaceBegin()
@@ -118,6 +127,7 @@ public partial class GameManager
         const float DipHalf = 0.28f;        // the dip to black between the cockpit edge (or the climb in) and the onboard
         const float ClimbHold = 0.25f;      // the climb's last pose (seated, hands on the wheel) held into the dip
         const float WalkLead = 0.6f;        // he is already walking as the grid-walk shot opens
+        const float GarageCarIn = 3.65f;    // a team-mate's car in the garage: its centre this far inside the garage front (the floor's car outline)
         const float WalkTime = DGridWalk + WalkLead - 0.45f; // ... and stops at the cockpit just before its end
         static readonly Color HelmetCol = new Color(1f, 0.82f, 0.18f); // the player's helmet (CarModel.PlayerHelmet)
         static readonly int DashId = Shader.PropertyToID("_Dash"), LedId = Shader.PropertyToID("_Led");
@@ -133,6 +143,14 @@ public partial class GameManager
         float moveAt = -1f, exitAt = -1f, cutAt = -1f, crewFrom = -1f, crewT = CrewHeld; bool crewOn; System.Func<float> crewClock;
         double uMoveEnd, uExit0;
         public bool Posed => boxRun != null;
+        // the rivals in the pits (drawn only, while the player's car is in its pit sequence): pose per rival, ok = placed
+        readonly double[] rbX, rbY, rbH; readonly bool[] rbOk;
+        public bool RivalBox(int i, out double x, out double y, out double h)
+        {
+            bool on = boxRun != null && rbOk != null && i >= 0 && i < rbOk.Length && rbOk[i];
+            x = on ? rbX[i] : 0; y = on ? rbY[i] : 0; h = on ? rbH[i] : 0;
+            return on;
+        }
         public bool BackToBox(float t) => pits && boxRun == null && cutAt > 0f && t < cutAt; // shot mode: the car has left its box already
         public float Total => total;
 
@@ -204,6 +222,41 @@ public partial class GameManager
                     outer = Flat(bg - bf * Vector3.Dot(bg, bf)); // the driver comes from the garage side
                 }
                 catch (System.Exception e) { Debug.LogWarning("PreRace: no pit box (" + e.Message + ")"); if (boxRun != null) boxRun.Cancel(); boxRun = null; pits = false; }
+            }
+            // every rival in its team's pit box (the first of the team, in grid order) or garage (the second); a third of
+            // a team, a box that is the player's or no box at all: stays on the grid
+            if (pits)
+            {
+                try
+                {
+                    int nr = g.rivals.Count, nb = System.Math.Min(lane.bayU.Length, Trackside.Bays.Count);
+                    rbX = new double[nr]; rbY = new double[nr]; rbH = new double[nr]; rbOk = new bool[nr];
+                    var taken = new int[nb];
+                    for (int i = 0; i < nr; i++)
+                    {
+                        int b = g.rivals[i].pitBay;
+                        if (b < 0 || b >= nb || b == bay || taken[b] >= 2) continue;
+                        if (taken[b]++ == 0)
+                        {
+                            // in the box: where a pit stop stops it (PitRun's pose at the box), along the working lane
+                            double L = lane.bayLat[b], u0 = lane.bayU[b];
+                            lane.Pos(u0, L, out rbX[i], out rbY[i]);
+                            lane.Pos(u0 - 0.5, L, out double xa, out double ya); lane.Pos(u0 + 0.5, L, out double xb, out double yb);
+                            rbH[i] = System.Math.Atan2(yb - ya, xb - xa);
+                        }
+                        else
+                        {
+                            // in the garage, on the painted car outline (PitGarage: 1.0-6.3 m inside the front), nose to the lane
+                            var pb = Trackside.Bays[b];
+                            if (pb.side.sqrMagnitude < 0.25f || pb.garageDist < 1f || pb.garageDist > 40f) continue;
+                            Vector3 sd = Flat(pb.side);
+                            Vector3 c = pb.centre + sd * (pb.garageDist + GarageCarIn);
+                            rbX[i] = c.x; rbY[i] = c.z; rbH[i] = System.Math.Atan2(-sd.z, -sd.x);
+                        }
+                        rbOk[i] = true;
+                    }
+                }
+                catch (System.Exception e) { Debug.LogWarning("PreRace: rivals not in the pits (" + e.Message + ")"); if (rbOk != null) System.Array.Clear(rbOk, 0, rbOk.Length); }
             }
 
             // captions (built once: nothing is formatted per frame)
