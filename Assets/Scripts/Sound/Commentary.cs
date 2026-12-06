@@ -16,8 +16,9 @@
 //  * One line at a time, never over the team radio (each waits for the other); while commentary owns the start the
 //    radio leaves out its radio check and its "lights out" call. The engine is ducked a little while they talk
 //    (EngineAudio.voiceDuck, its own factor: the radio's and the intro's engine volume stay theirs).
-//  * Setting: PlayerPrefs int "commentary": 0 Off, 1 Race start (default), 2 Full race (Adi: in-race commentary only
-//    when asked for). Muted with the game's sound; follows the master volume.
+//  * Settings > Audio: "Commentary" (PlayerPrefs int "commentaryMode": 0 Race start (default), 1 Full race; Adi: in-race
+//    commentary only when asked for) and "Commentary volume" (float "volCommentary", 0-100, 0 = off). Muted with the
+//    game's sound; follows the master volume.
 // Cost: the start pack (3.5 MB) loaded once, the race pack (~2.5 MB) the first time "Full race" is on; per line a decode
 // and an upload of a few hundred kB of samples (< 1 ms); per frame a handful of comparisons, the race scan 5 times a
 // second (CommentaryRace.cs). Nothing allocates per frame.
@@ -32,14 +33,22 @@ public partial class Commentary : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot() { if (FindFirstObjectByType<Commentary>() == null) new GameObject("Commentary").AddComponent<Commentary>(); }
 
-    public const string PrefKey = "commentary";
-    public const int ModeOff = 0, ModeStart = 1, ModeFull = 2;
-    public static readonly string[] ModeNames = { "Off", "Race start", "Full race" };
+    public const string PrefKey = "commentaryMode"; // (never on main as "commentary": that test key held 0 Off / 1 / 2)
+    public const int ModeStart = 0, ModeFull = 1;
+    public static readonly string[] ModeNames = { "Race start", "Full race" };
     static int mode = -1;
     public static int Mode
     {
         get { if (mode < 0) mode = Mathf.Clamp(PlayerPrefs.GetInt(PrefKey, ModeStart), 0, ModeNames.Length - 1); return mode; }
         set { mode = Mathf.Clamp(value, 0, ModeNames.Length - 1); PlayerPrefs.SetInt(PrefKey, mode); }
+    }
+    // the commentators' volume, 0-100 (0 = off; Adi, Dec 6): PlayerPrefs float "volCommentary"
+    public const string VolKey = "volCommentary";
+    static float vol = -1f;
+    public static float Volume
+    {
+        get { if (vol < 0f) vol = Mathf.Clamp(PlayerPrefs.GetFloat(VolKey, 100f), 0f, 100f); return vol; }
+        set { vol = Mathf.Clamp(value, 0f, 100f); PlayerPrefs.SetFloat(VolKey, vol); }
     }
     static Commentary inst;
     public static bool Talking => inst != null && (inst.playing || inst.replyClip >= 0); // TeamRadio waits (an answer due too)
@@ -272,9 +281,9 @@ public partial class Commentary : MonoBehaviour
         clock += dt;
 
         var ae = view.audio;
-        baseVol = ae != null ? Mathf.Clamp01(ae.masterVol) * 0.95f : 0.95f;
+        baseVol = (ae != null ? Mathf.Clamp01(ae.masterVol) : 1f) * 0.95f * Volume * 0.01f;
         bool mute = !view.sound || (ae != null && ae.muted);
-        if (!view.race || Mode == ModeOff || mute)
+        if (!view.race || Volume <= 0f || mute)
         {
             if (playing || script.Count > 0) StopAll();
             owns = false; active = false; builtSerial = -1; // back on: the next start (a start already running stays quiet)

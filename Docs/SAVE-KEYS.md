@@ -9,7 +9,7 @@ Guard: `cd Tools/CompileCheck && dotnet run -c Release -- keys ../../Assets/Scri
 writes (constants folded, helpers followed to their callers) and fails if one is missing from this table or listed here
 but gone from the code. New key: add a row. Removed on purpose: delete the row.
 
-## PlayerPrefs (117 keys)
+## PlayerPrefs (118 keys)
 | key | type | used in |
 |---|---|---|
 | `LensFlare` | Int | GameManagerSettings.cs, LensFlare.cs |
@@ -31,7 +31,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `class` | Int | GameManager.cs |
 | `classBeforeCareer` | Int | CareerSession.cs |
 | `coach` | Int | GameManagerCoach.cs |
-| `commentary` | Int | Commentary.cs |
+| `commentaryMode` | Int | Commentary.cs |
 | `damage` | Int | GameManagerSettings.cs |
 | `diff` | Int | GameManager.cs |
 | `diffCoast` | Float | GameManagerSettings.cs |
@@ -124,6 +124,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `tyreWear` | Int | TyrePit.cs, GameManagerSettings.cs |
 | `tyres` | Int | GameManager.cs |
 | `units` | Int | GameManagerSettings.cs, SteeringWheel.cs |
+| `volCommentary` | Float | Commentary.cs |
 | `volEngine` | Float | GameManagerSettings.cs |
 | `volFx` | Float | GameManagerSettings.cs |
 | `volMaster` | Float | GameManagerSettings.cs |
