@@ -19,7 +19,7 @@ public static class PlayerHelmet
 
     public static readonly string[] Patterns =
     {
-        "Classic", "Pinstripe", "Racing", "Split", "Swoosh", "Chevron", "Roundel", "Chequer", "Flames", "Sash", "Hoops", "Bib", "Dots", "Fade", "Wings", "Dart",
+        "Classic", "Pinstripe", "Racing", "Split", "Swoosh", "Chevron", "Roundel", "Chequer", "Flames", "Sash", "Hoops", "Wave", "Dots", "Sunset", "Wings", "Dart",
     };
     public const int PatternCount = 15;
     // the mask cell of each team's helmet (Livery.Teams order) and of his own liveries (Livery.Player order)

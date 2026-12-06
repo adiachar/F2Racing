@@ -124,124 +124,139 @@ def line_of(d, off=0.0, w=0.012):                                   # a thin lin
 
 
 # each design returns (a1, a2, a3, pin): masks 0..1 and a pin-line value 0..1 (0.5 = none, 0 black, 1 white)
-def pin(like, black=None, white=None):
+def pins(like, *lines):
+    """pin-lines from signed distances: lines = (d, width, kind) with kind 0 = black, 1 = white; later lines win"""
     p = np.full(like.shape, 0.5)
-    if black is not None: p = np.where(black > 0.5, 0.0, p)
-    if white is not None: p = np.where(white > 0.5, 1.0, p)
+    for d, w, kind in lines:
+        m = sm(np.abs(d) - w, 0.006)
+        p = p * (1 - m) + kind * m
     return p
 
 
-def d_pinstripe(c):                                    # one wide centre stripe, a pin-stripe either side
-    d1 = c.AX - 0.17
-    a1 = sm(d1); a2 = band(c.AX, 0.255, 0.022)
-    return a1, a2, 0 * a1, pin(a1, black=line_of(d1, 0.0, 0.010) * (1 - a2))
+def tri(t):                                            # a triangle wave, -0.5 .. 0.5
+    return np.abs(t % 1.0 - 0.5) - 0.25
 
 
-def d_racing(c):                                       # two racing stripes and a pin-stripe
-    a1 = band(c.AX, 0.20, 0.075); a2 = band(c.AX, 0.40, 0.022)
-    return a1, a2, 0 * a1, pin(a1)
+def d_pinstripe(c):                                    # a wide centre stripe in pin-stripes, a trim ring round the neck
+    d1 = c.AX - 0.17; dr = np.abs(c.Y + 0.60) - 0.05
+    a1 = np.maximum(sm(d1), sm(dr)); a2 = band(c.AX, 0.30, 0.020) * (1 - sm(dr))
+    return a1, a2, 0 * a1, pins(a1, (d1, 0.008, 0), (dr, 0.007, 0))
 
 
-def d_split(c):                                        # two halves, a pin-line down the middle
-    a1 = sm(-c.X, 0.02); a2 = band(c.X, 0.0, 0.028, 0.01)
-    return a1, a2, 0 * a1, pin(a1)
+def d_racing(c):                                       # two racing stripes, a pin-stripe, outlined
+    d1 = np.abs(c.AX - 0.19) - 0.07
+    a1 = sm(d1); a2 = band(c.AX, 0.375, 0.020)
+    return a1, a2, 0 * a1, pins(a1, (d1, 0.008, 0))
 
 
-def d_swoosh(c):                                       # a flash from the chin, sweeping up and back to a point on each flank
+def d_split(c):                                        # a lightning split down the middle, a pin-line, two tones
+    xb = 0.16 * tri(c.Y * 2.1 + 0.3 * c.Z)
+    d = -(c.X - xb) ; a1 = sm(-d)
+    a2 = band(c.X - xb, 0.115, 0.018)
+    return a1, a2, 0 * a1, pins(a1, (c.X - xb, 0.009, 0))
+
+
+def d_swoosh(c):                                       # a flash from the chin sweeping up and back to a point, two trailing lines
     u = np.clip((1.0 - c.Z) / 2.0, 0, 1)
     yl = -0.70 + 1.40 * u ** 1.15; yu = -0.02 + 0.74 * u
-    d = np.maximum(yl - c.Y, c.Y - yu)                  # < 0 inside the wedge
+    d = np.maximum(yl - c.Y, c.Y - yu)
+    taper = 1 - smooth(0.80, 1.0, u)
     a1 = sm(d) * c.side
-    a2 = sm(np.abs(c.Y - (yu + 0.075)) - 0.022) * c.side * (1 - smooth(0.88, 1.0, u))
-    return a1, a2, 0 * a1, pin(a1, black=line_of(d, 0.0, 0.008) * c.side * (1 - a2))
+    a2 = sm(np.abs(c.Y - (yu + 0.075)) - 0.020) * c.side * taper
+    a3 = sm(np.abs(c.Y - (yl - 0.075)) - 0.016) * c.side * taper * smooth(0.0, 0.25, u)
+    return a1, a2, a3, pins(a1, (d, 0.008, 0)) * 1.0 + 0 * c.side
 
 
-def d_chevron(c):                                      # arrow heads on the flanks pointing at the visor
+def d_chevron(c):                                      # three arrow heads on the flanks pointing at the visor, outlined
     t = np.abs(c.Y - 0.02) + 0.9 * c.Z
-    a1 = band(t, 0.52, 0.11) * c.side; a2 = band(t, 0.17, 0.06) * c.side
-    return a1, a2, 0 * a1, pin(a1)
+    d1 = np.abs(t - 0.52) - 0.10
+    a1 = sm(d1) * c.side; a2 = band(t, 0.20, 0.05) * c.side; a3 = band(t, -0.08, 0.028) * c.side
+    return a1, a2, a3, pins(a1, (d1, 0.008, 0)) * c.side + 0.5 * (1 - c.side)
 
 
-def d_roundel(c):                                      # a roundel on each flank
+def d_roundel(c):                                      # a roundel on each flank, ringed
     sx = np.where(c.X >= 0, 1.0, -1.0)
     r = np.sqrt((c.X - sx * 0.80) ** 2 + (c.Y - 0.22) ** 2 + (c.Z + 0.12) ** 2)
-    d1 = r - 0.55
-    a1 = sm(d1); a2 = sm(r - 0.37); a3 = sm(r - 0.18)
-    return a1, a2, a3, pin(a1, white=line_of(d1, 0.0, 0.010) * 0)
+    a1 = sm(r - 0.55); a2 = np.maximum(sm(r - 0.40), band(r, 0.64, 0.018)); a3 = sm(r - 0.19)
+    return a1, a2, a3, pins(a1, (r - 0.55, 0.008, 0), (r - 0.40, 0.006, 1), (r - 0.64 - 0.0, 0.0, 0))
 
 
-def d_chequer(c):                                      # a chequered band round the helmet
+def d_chequer(c):                                      # a chequered band, pin-stripes above and below, a ring round the neck
     h = 0.115
     row = np.floor((c.Y + 0.05) / h); col = np.floor(c.az / h)
     chk = ((row + col) % 2 == 0).astype(float)
-    inb = band(c.Y, 0.06 + 0.0, h, 0.008)
-    a1 = inb * chk
-    a2 = band(c.Y, 0.06, h + 0.065, 0.008) * (1 - band(c.Y, 0.06, h + 0.02, 0.008))
-    return a1, a2, 0 * a1, pin(a1)
+    db = np.abs(c.Y - 0.06) - h
+    a1 = sm(db, 0.008) * chk
+    a2 = np.maximum(band(c.Y, 0.06, h + 0.07, 0.008) * (1 - band(c.Y, 0.06, h + 0.025, 0.008)), band(c.Y, -0.60, 0.04))
+    return a1, a2, 0 * a1, pins(a1, (db, 0.007, 0))
 
 
-def d_flames(c):                                       # flame tongues climbing the shell from the chin, leaning back
+def d_flames(c):                                       # flame tongues climbing the shell from the chin, leaning back, three layers
     k = 7.0
     g = (c.az * k / (2 * math.pi) + 0.55 * c.Y) % 1.0
     T = (1.0 - np.abs(2 * g - 1.0)) ** 1.35
     F1 = c.Y - (-0.52 + 1.25 * T); F2 = c.Y - (-0.52 + 0.80 * T); F3 = c.Y - (-0.52 + 0.34 * T)
-    return sm(F1, 0.012), sm(F2, 0.012), sm(F3, 0.012), pin(F1, black=line_of(F1, 0, 0.007) * (1 - sm(F2, 0.012)))
+    return sm(F1, 0.012), sm(F2, 0.012), sm(F3, 0.012), pins(F1, (F1, 0.007, 0), (F3, 0.005, 1))
 
 
-def d_sash(c):                                         # a diagonal sash over the crown, front low to back high
+def d_sash(c):                                         # a diagonal sash over the crown, front low to back high, pin-stripes either side
     d = 0.78 * c.Y + 0.62 * c.Z - 0.05
-    a1 = band(d, 0.0, 0.22); a2 = band(d, 0.36, 0.045)
-    return a1, a2, 0 * a1, pin(a1)
+    d1 = np.abs(d) - 0.22
+    a1 = sm(d1); a2 = band(d, 0.37, 0.035); a3 = band(d, -0.37, 0.035)
+    return a1, a2, a3, pins(a1, (d1, 0.008, 0))
 
 
-def d_hoops(c):                                        # three bands round the helmet
-    a1 = band(c.Y, 0.46, 0.085); a2 = band(c.Y, 0.20, 0.045); a3 = band(c.Y, -0.30, 0.085)
-    return a1, a2, a3, pin(a1)
+def d_hoops(c):                                        # three bands round the helmet, outlined
+    d1 = np.abs(c.Y - 0.46) - 0.085; d3 = np.abs(c.Y + 0.30) - 0.085
+    a1 = sm(d1); a2 = band(c.Y, 0.20, 0.040); a3 = sm(d3)
+    return a1, a2, a3, pins(a1, (d1, 0.007, 0), (d3, 0.007, 0))
 
 
-def d_bib(c):                                          # the lower shell in a second colour, wavy edge, a pin-line above
+def d_wave(c):                                         # the lower shell in a second colour with a wavy edge, two pin-lines
     e = -0.08 + 0.07 * np.sin(c.az * 5.0)
     a1 = sm(c.Y - e, 0.012)
-    a2 = sm(np.abs(c.Y - (e + 0.085)) - 0.02, 0.012)
-    return a1, a2, 0 * a1, pin(a1)
+    a2 = band(c.Y, e + 0.095, 0.020); a3 = band(c.Y, e + 0.17, 0.012)
+    return a1, a2, a3, pins(a1, (c.Y - e, 0.008, 0))
 
 
-def d_dots(c):                                         # polka dots
+def d_dots(c):                                         # polka dots with a halo ring
     cell = 0.30
     row = np.floor(c.Y / cell + 0.5)
-    az = c.az + 0.5 * (cell / 1.0) * (row % 2)
-    ac = (np.floor(az / cell + 0.5)) * cell
+    az = c.az + 0.5 * cell * (row % 2)
+    ac = np.floor(az / cell + 0.5) * cell
     dy = c.Y - row * cell; dx = (az - ac) * np.sqrt(np.clip(1 - np.minimum(np.abs(c.Y), 0.95) ** 2, 0.05, 1))
     r = np.sqrt(dx ** 2 + dy ** 2)
-    a1 = sm(r - 0.085) * smooth(0.95, 0.75, np.abs(c.Y))
-    return a1, 0 * a1, 0 * a1, pin(a1)
+    fade = smooth(0.95, 0.75, np.abs(c.Y))
+    a1 = sm(r - 0.09) * fade
+    return a1, 0 * a1, 0 * a1, pins(a1, (r - 0.09, 0.006, 0))
 
 
-def d_fade(c):                                         # a soft blend from the crown colour into the shell colour
-    a1 = smooth(-0.3, 0.75, c.Y)
-    return a1, 0 * a1, 0 * a1, pin(a1)
+def d_sunset(c):                                       # a soft blend base -> main -> detail up the shell, a pin-line on the horizon
+    a1 = smooth(-0.55, 0.15, c.Y); a2 = smooth(0.10, 0.85, c.Y); a3 = band(c.Y, 0.10, 0.012)
+    return a1, a2, a3, pins(a1)
 
 
-def d_wings(c):                                        # three swept feathers on each flank
-    out = []
+def d_wings(c):                                        # three swept feathers on each flank, outlined
+    out = []; ds = []
     for y0, sl, w0 in ((-0.05, 0.10, 0.07), (0.10, 0.27, 0.06), (0.26, 0.44, 0.05)):
         yc = y0 + sl * (0.9 - c.Z); w = w0 * np.clip((c.Z + 1.0) / 1.9, 0.05, 1.0) ** 0.6
-        out.append(sm(np.abs(c.Y - yc) - w) * c.side)
+        d = np.abs(c.Y - yc) - w; ds.append(d); out.append(sm(d) * c.side)
     a1 = np.clip(out[0] + out[2], 0, 1); a2 = out[1]
-    return a1, a2, 0 * a1, pin(a1)
+    return a1, a2, 0 * a1, pins(a1, (ds[0], 0.006, 0), (ds[2], 0.006, 0)) * c.side + 0.5 * (1 - c.side)
 
 
-def d_dart(c):                                         # a wedge down the crown, wide at the back, a point at the visor
+def d_dart(c):                                         # a wedge down the crown, wide at the back, a point at the visor, double line
     w = 0.07 + 0.38 * np.clip((1.0 - c.Z) / 2.0, 0, 1)
     top = smooth(-0.1, 0.25, c.Y)
-    a1 = sm(c.AX - w) * top; a2 = sm(np.abs(c.AX - (w + 0.07)) - 0.018) * top
-    return a1, a2, 0 * a1, pin(a1)
+    d1 = c.AX - w
+    a1 = sm(d1) * top; a2 = sm(np.abs(c.AX - (w + 0.075)) - 0.018) * top
+    return a1, a2, 0 * a1, pins(a1, (d1, 0.008, 0)) * top + 0.5 * (1 - top)
 
 
 # the 15 patterns, in cell order after cell 0 (the original look): name, function
 PATTERNS = [('Pinstripe', d_pinstripe), ('Racing', d_racing), ('Split', d_split), ('Swoosh', d_swoosh), ('Chevron', d_chevron),
             ('Roundel', d_roundel), ('Chequer', d_chequer), ('Flames', d_flames), ('Sash', d_sash), ('Hoops', d_hoops),
-            ('Bib', d_bib), ('Dots', d_dots), ('Fade', d_fade), ('Wings', d_wings), ('Dart', d_dart)]
+            ('Wave', d_wave), ('Dots', d_dots), ('Sunset', d_sunset), ('Wings', d_wings), ('Dart', d_dart)]
 
 
 def rgb(h): return tuple(int(h[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
@@ -254,8 +269,8 @@ FREE_COLS = {
     'Chevron': ('#f2f2f2', '#2457c5', '#e0262f', '#f2f2f2'), 'Roundel': ('#101010', '#f2f2f2', '#d6001c', '#f2f2f2'),
     'Chequer': ('#c8102e', '#f2f2f2', '#101010', '#f2f2f2'), 'Flames': ('#101010', '#e6410f', '#f6a800', '#ffe27a'),
     'Sash': ('#2a2d34', '#f2f2f2', '#d6001c', '#f2f2f2'), 'Hoops': ('#f2f2f2', '#16a085', '#101010', '#16a085'),
-    'Bib': ('#2457c5', '#f2f2f2', '#f6a800', '#f2f2f2'), 'Dots': ('#f6c800', '#101010', '#101010', '#101010'),
-    'Fade': ('#e8e8e8', '#5b2a86', '#101010', '#101010'), 'Wings': ('#101010', '#f2f2f2', '#c8102e', '#f2f2f2'),
+    'Wave': ('#2457c5', '#f2f2f2', '#f6a800', '#f2f2f2'), 'Dots': ('#f6c800', '#101010', '#101010', '#101010'),
+    'Sunset': ('#e8e8e8', '#f6a800', '#d6001c', '#101010'), 'Wings': ('#101010', '#f2f2f2', '#c8102e', '#f2f2f2'),
     'Dart': ('#c8102e', '#f2f2f2', '#101010', '#f2f2f2'),
 }
 # the 11 team helmets: a pattern in the team's own colours (Livery.Teams: primary, secondary, accent)
@@ -268,7 +283,7 @@ TEAMS = [
     ('Ashton Marlin', 'Wings',     ((0.00, 0.27, 0.17), (0.72, 0.95, 0.08), (0.02, 0.02, 0.03))),
     ('Alpinist',      'Split',     ((0.02, 0.32, 0.92), (1.00, 0.32, 0.65), (0.97, 0.97, 0.98))),
     ('Audax',         'Hoops',     ((0.58, 0.60, 0.63), (0.03, 0.03, 0.035), (0.92, 0.06, 0.12))),
-    ('Haze',          'Bib',       ((0.93, 0.93, 0.95), (0.03, 0.03, 0.04), (0.86, 0.04, 0.09))),
+    ('Haze',          'Wave',       ((0.93, 0.93, 0.95), (0.03, 0.03, 0.04), (0.86, 0.04, 0.09))),
     ('Racing Bisons', 'Dart',      ((0.94, 0.94, 0.96), (0.08, 0.22, 0.78), (0.88, 0.05, 0.11))),
     ('Cadence',       'Chequer',   ((0.03, 0.03, 0.035), (0.95, 0.95, 0.96), (0.70, 0.72, 0.75))),
 ]
@@ -365,8 +380,19 @@ def gbuffer(H, az, el, size=360, dist=0.80, fov=26.0):
     return dict(uv=uvb, n=nb, p=pb, reg=rb, eye=eye, size=size)
 
 
+def env(R):
+    """a studio: a bright overhead soft box, a window on the left, a warm card on the right, a dark floor, a pale sky"""
+    y = R[..., 1:2]; x = R[..., 0:1]; z = R[..., 2:3]
+    sky = np.array([0.55, 0.62, 0.74]); floor = np.array([0.10, 0.09, 0.09])
+    c = floor + (sky - floor) * smooth(-0.35, 0.55, y)
+    top = smooth(0.80, 0.90, y) * (1 - smooth(0.25, 0.45, np.abs(x))) * (1 - smooth(0.35, 0.60, np.abs(z)))
+    win = smooth(0.55, 0.65, -x) * (1 - smooth(0.30, 0.50, np.abs(y - 0.15))) * (1 - smooth(0.5, 0.8, np.abs(z)))
+    card = smooth(0.70, 0.80, x) * (1 - smooth(0.2, 0.4, np.abs(y))) * 0.5
+    return c + top * 2.6 + win * 1.6 + card * np.array([1.0, 0.9, 0.8])
+
+
 def shade(G, mask, cols, original=None, bg=(0.93, 0.93, 0.94)):
-    """the shader's maths on the gbuffer: albedo = lerp(base, accents, masks), the pin-line, then a lacquer-like light"""
+    """the shader's maths on the gbuffer: albedo = lerp(base, accents, masks), the pin-line, then a lacquered, clear-coated look"""
     S = G['size']; reg = G['reg']; has = reg >= 0
     n = G['n'] / (np.linalg.norm(G['n'], axis=2, keepdims=True) + 1e-9)
     base, c1, c2, c3 = [srgb2lin(c) for c in cols]
@@ -375,24 +401,25 @@ def shade(G, mask, cols, original=None, bg=(0.93, 0.93, 0.94)):
     alb = np.broadcast_to(base, (S, S, 3)).copy()
     for k, ck in enumerate((c1, c2, c3)): alb = alb * (1 - m[..., k:k + 1]) + ck * m[..., k:k + 1]
     ln = (m[..., 3:4] - 0.5) * 2.0
-    alb = np.where(ln > 0, alb * (1 - ln) + srgb2lin((0.95, 0.95, 0.95)) * ln, alb * (1 + ln) + srgb2lin((0.03, 0.03, 0.035)) * (-ln))
+    kk = np.clip(np.abs(ln) - 0.02, 0, 1) * 1.02
+    lc = np.where(ln > 0, srgb2lin((0.92, 0.92, 0.93)), srgb2lin((0.03, 0.03, 0.035)))
+    alb = alb * (1 - kk) + lc * kk
     vis = reg == 16
-    alb = np.where(vis[..., None], srgb2lin((0.02, 0.025, 0.04)), alb)
-    gloss = np.where(vis, 1.0, 0.85)[..., None]
+    alb = np.where(vis[..., None], srgb2lin((0.015, 0.02, 0.03)), alb)
     L = np.array([0.45, 0.70, 0.55]); L /= np.linalg.norm(L)
     V = G['eye'][None, None, :] - G['p']; V /= np.linalg.norm(V, axis=2, keepdims=True) + 1e-9
-    nl = np.sum(n * L, axis=2, keepdims=True)
+    nl = np.sum(n * L, axis=2, keepdims=True); nv = np.clip(np.sum(n * V, axis=2, keepdims=True), 0, 1)
     diff = np.clip((nl + 0.25) / 1.25, 0, 1)
-    sky = np.array([0.50, 0.58, 0.72]); gnd = np.array([0.25, 0.23, 0.22])
+    sky = np.array([0.50, 0.58, 0.72]); gnd = np.array([0.22, 0.20, 0.19])
     amb = gnd + (sky - gnd) * (n[..., 1:2] * 0.5 + 0.5)
-    H = L + V; H /= np.linalg.norm(H, axis=2, keepdims=True) + 1e-9
-    spec = np.power(np.clip(np.sum(n * H, axis=2, keepdims=True), 0, 1), 64) * 0.9 * gloss * np.clip(nl * 4, 0, 1)
+    Hh = L + V; Hh /= np.linalg.norm(Hh, axis=2, keepdims=True) + 1e-9
     R = 2 * np.sum(n * V, axis=2, keepdims=True) * n - V
-    fr = (1 - np.clip(np.sum(n * V, axis=2, keepdims=True), 0, 1)) ** 2
-    refl = (gnd + (sky - gnd) * (R[..., 1:2] * 0.5 + 0.5)) * gloss ** 2 * (0.10 + 0.5 * fr)
-    box = smooth(0.78, 0.92, R[..., 1:2]) * 0.35
-    col = alb * (diff * 1.15 + amb * 0.85) + spec + refl + box * gloss
-    img = lin2srgb(col / (1 + 0.15 * col))
+    fres = 0.05 + 0.95 * (1 - nv) ** 5
+    clear = np.where(vis[..., None], 0.10 + 0.55 * fres, 0.10 + 0.9 * fres)       # (a lacquer's clear coat: a soft box in the paint)
+    spec = np.power(np.clip(np.sum(n * Hh, axis=2, keepdims=True), 0, 1), 90) * 1.4 * np.clip(nl * 4, 0, 1)
+    rim = (1 - nv) ** 3 * 0.22 * np.array([0.8, 0.9, 1.0])
+    col = alb * (diff * 1.10 + amb * 0.70) * (1 - clear * 0.5) + env(R) * clear * np.where(vis[..., None], 0.55, 1.0) + spec * np.where(vis[..., None], 0.5, 1.0) + rim * (alb + 0.15)
+    img = lin2srgb(col / (1 + 0.28 * col))
     out = np.where(has[..., None], img, np.array(bg))
     return (out * 255).astype(np.uint8)
 
