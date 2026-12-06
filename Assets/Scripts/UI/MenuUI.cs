@@ -58,7 +58,7 @@ public sealed partial class MenuUI
     // one car in the results; GameManager fills these when the player takes the flag
     // penalty: time penalties (s), already taken off progress (GameManagerProgress.cs); shown as "+5s"
     // dr / grid: the car's driver rating points and grid slot (GameManager.PgRateRows; DriverRating.cs), 0 = not rated
-    public struct Row { public string name; public Color colour; public bool player; public double progress, best, penalty; public int dr, grid; }
+    public struct Row { public string name; public Color colour; public bool player, dnf; public double progress, best, penalty; public int dr, grid; } // dnf: retired (RaceRetire.cs)
 
     readonly string[] mapNames; readonly int playgroundIdx; readonly int[] rivalCounts; readonly string[] diffNames;
     readonly MapPreview[] previews; readonly double[] lengths;   // per circuit, built when first needed
@@ -86,7 +86,7 @@ public sealed partial class MenuUI
     int tipIdx;
 
     // results
-    Row[] results; string[] gaps, bests, pens; int fastestRow = -1; int resLaps, resPos, resStops; double resTime, resPenalty;
+    Row[] results; string[] gaps, bests, pens; int fastestRow = -1; int resLaps, resPos, resStops; double resTime, resPenalty; bool resDnf;
     string resHead, resPosStr, resOfStr, resTimeStr, resBestStr, resStopsStr, resPenStr; bool resPlayerFastest;
     string noteParsed; string noteLine, notePts, noteChamp;   // resultNote split for display
 
@@ -163,19 +163,19 @@ public sealed partial class MenuUI
         list.Sort((a, b) => b.progress.CompareTo(a.progress));
         results = list.ToArray(); gaps = new string[results.Length]; bests = new string[results.Length]; pens = new string[results.Length]; resultNote = null; seasonNext = false;
         fastestRow = -1; for (int i = 0; i < results.Length; i++) if (results[i].best > 0 && !double.IsNaN(results[i].best) && (fastestRow < 0 || results[i].best < results[fastestRow].best)) fastestRow = i;
-        resLaps = laps; resTime = raceTime; resPos = 1; resPlayerFastest = false; resStops = pitStops; resPenalty = penalty;
+        resLaps = laps; resTime = raceTime; resPos = 1; resPlayerFastest = false; resStops = pitStops; resPenalty = penalty; resDnf = false;
         double lead = results.Length > 0 ? results[0].progress : 0, myBest = double.NaN;
         for (int i = 0; i < results.Length; i++)
         {
-            if (results[i].player) { resPos = i + 1; myBest = results[i].best; resPlayerFastest = i == fastestRow; }
+            if (results[i].player) { resPos = i + 1; myBest = results[i].best; resPlayerFastest = i == fastestRow; resDnf = results[i].dnf; }
             double behind = lead - results[i].progress;
             int lapsDown = (int)System.Math.Floor(behind);
-            gaps[i] = i == 0 ? "Winner" : lapsDown >= 1 ? $"+{lapsDown} lap{(lapsDown > 1 ? "s" : "")}" : $"+{behind * refLap:0.0}s";
+            gaps[i] = results[i].dnf ? "DNF" : i == 0 ? "Winner" : lapsDown >= 1 ? $"+{lapsDown} lap{(lapsDown > 1 ? "s" : "")}" : $"+{behind * refLap:0.0}s";
             bests[i] = Fmt(results[i].best);
             pens[i] = results[i].penalty > 0 ? $"+{results[i].penalty:0}s" : null;
         }
         resHead = $"Race result  ·  {circuit}  ·  {laps} lap{(laps > 1 ? "s" : "")}";
-        resPosStr = "P" + resPos; resOfStr = results.Length > 1 ? "of " + results.Length : "time trial";
+        resPosStr = resDnf ? "DNF" : "P" + resPos; resOfStr = results.Length > 1 ? "of " + results.Length : "time trial";
         resTimeStr = Fmt(resTime); resBestStr = Fmt(myBest);
         resStopsStr = resStops > 0 ? resStops.ToString() : null;
         resPenStr = resPenalty > 0 ? $"+{resPenalty:0} s" : null;

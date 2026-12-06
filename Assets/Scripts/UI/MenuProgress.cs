@@ -151,7 +151,7 @@ public sealed partial class MenuUI
     {
         var o = MenuProfile.Last;
         int n = results.Length;
-        rvWord = n < 2 ? "Finished" : resPos == 1 ? "Winner" : resPos <= 3 ? "Podium" : resPos <= 10 ? "In the points" : "Finished";
+        rvWord = resDnf ? "Retired" : n < 2 ? "Finished" : resPos == 1 ? "Winner" : resPos <= 3 ? "Podium" : resPos <= 10 ? "In the points" : "Finished";
         rvWord = UiKit.Caps(rvWord);
         rvOf = (n > 1 ? "of " + n : "Time trial") + "  \u00b7  " + resTimeStr;
         // XP: 32 steps of the count-up; when the line passes into the next level (the reveal clock)
@@ -232,7 +232,7 @@ public sealed partial class MenuUI
         UiKit.PushAlpha(e);
         {
             int n = results.Length;
-            bool top10 = n >= 2 && resPos <= 10;
+            bool top10 = n >= 2 && resPos <= 10 && !resDnf;
             float ws = UiKit.Fit(rvWord, UiKit.Heavy, 12f, wL - U(24), 8f), ww = UiKit.StampWidth(rvWord, ws) + U(10);
             UiKit.Stamp(UiKit.Rise(new Rect(colL, top + U(88), ww, U(24)), e, 10f), rvWord, top10 ? UiKit.Chosen : UiKit.Chip, UiKit.Fg, ws);
         }

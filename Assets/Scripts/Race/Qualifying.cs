@@ -277,10 +277,12 @@ public partial class GameManager
         if (c == MenuUI.Choice.StartRace) RaceFromQuali();
     }
 
-    // FinishRace, after the results are shown: places gained, fastest lap, and the championship
-    void RaceFinished(MenuUI.Row[] rows)
+    // FinishRace, after the results are shown: places gained, fastest lap, and the championship. retiredLap >= 0: the
+    // player retired on that lap (0 = before lights out; RaceRetire.cs): a DNF, no points
+    void RaceFinished(MenuUI.Row[] rows, int retiredLap = -1)
     {
         int n = rows.Length; if (n == 0) return;
+        bool dnf = retiredLap >= 0;
         var order = new List<int>(); for (int i = 0; i < n; i++) order.Add(i);
         order.Sort((a, b) => rows[b].progress.CompareTo(rows[a].progress));
         int finish = order.IndexOf(0) + 1, start = playerSlot + 1;
@@ -289,7 +291,8 @@ public partial class GameManager
         if (n > 1)
         {
             int g = start - finish;
-            note = $"Grid P{start} → P{finish} ({(g > 0 ? "+" + g + " places" : g < 0 ? g + " places" : "no change")})";
+            note = dnf ? $"Grid P{start}  ·  " + (retiredLap > 0 ? $"Retired on lap {retiredLap}" : "Retired before the start")
+                       : $"Grid P{start} → P{finish} ({(g > 0 ? "+" + g + " places" : g < 0 ? g + " places" : "no change")})";
             if (fl >= 0) note += $"  ·  Fastest lap {rows[fl].name} {Qualifying.Fmt(rows[fl].best)}";
         }
         ui.seasonNext = false;
@@ -300,7 +303,7 @@ public partial class GameManager
             var ids = new int[n]; for (int p = 0; p < n; p++) ids[p] = Id(order[p]);
             var grid = new int[n];
             for (int s = 0, k = 0; s < n; s++) grid[s] = s == playerSlot ? 0 : (k < rivals.Count ? Season.IdOf(rivals[k++].who) : -1);
-            var o = Season.Record(ids, grid, fl >= 0 ? Id(fl) : -1);
+            var o = Season.Record(ids, grid, fl >= 0 ? Id(fl) : -1, dnf);
             string ch = o.rankBefore == 0 ? $"Championship P{o.rankAfter}" : $"Championship P{o.rankAfter} ({(o.rankBefore > o.rankAfter ? "up " + (o.rankBefore - o.rankAfter) : o.rankBefore < o.rankAfter ? "down " + (o.rankAfter - o.rankBefore) : "same")})";
             note += $"  ·  <b>+{o.pointsGained} pts</b>  ·  {ch}";
             ui.seasonNext = true;
