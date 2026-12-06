@@ -303,6 +303,37 @@ if (args.Length > 0 && args[0] == "grasscool")
 // for 0.3 s, then back to the steady pedals. Yaw rate against the steady one before (100 % = turning as before; below 0 =
 // turning the other way) from the slide's end: lowest, and the heading lost against the steady turn after 2 s.
 // steer: Match grip (the game) / the wheel held still (the same wheel angle, no mapping).
+if (args.Length > 0 && args[0] == "sideways")
+{
+    // Adi, Dec 6: a car sliding fully sideways should scrub speed harder? Compares the speed lost sliding sideways
+    // (all four tyres sliding, like a spin) with a straight stop on ABS and with the wheels locked.
+    foreach (int cls in new[] { 0, 1, 2 })
+    foreach (double kmh in new[] { 100.0, 150.0, 200.0 })
+    {
+        var parts = new List<string>();
+        foreach (string kind in new[] { "ABS", "locked", "side held", "side spin" })
+        {
+            var c = CarConfig.ForClass(cls); c.abs = kind == "ABS"; c.clA *= 0.36; c.clAX *= 0.36; c.tc = TcMode.Off;
+            bool side = kind.StartsWith("side");
+            var car = new FormulaCar(c) { vx = side ? 0.3 : kmh / 3.6, vy = side ? kmh / 3.6 : 0 };
+            double v0 = kmh / 3.6, dist = 0, v1 = double.NaN, tStop = double.NaN, fz = 0; int n = 0;
+            for (int i = 0; i < 240 * 10; i++)
+            {
+                car.Step(new CarInput(0, 0, 1), H);
+                if (kind == "side held") { car.r = 0; double sp = Math.Sqrt(car.vx * car.vx + car.vy * car.vy), bb = Math.Atan2(car.vy, car.vx); if (bb < 1.4) { car.vx = sp * Math.Cos(1.45); car.vy = sp * Math.Sin(1.45); } }
+                double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy); dist += v * H;
+                if (i < 240) { fz += car.fzF + car.fzR; n++; }
+                if (i == 239) v1 = v;
+                if (v < 3) { tStop = i * H; break; }
+            }
+            double g1 = (v0 - v1) / 9.81, load = fz / n / (c.mass * 9.81);
+            parts.Add($"{kind} {g1:F2} g, stop {dist:F0} m, load {load:F2}x");
+        }
+        Console.WriteLine($"{CarConfig.ClassNames[cls],-15} {kmh,3:F0} km/h: {string.Join(" | ", parts)}");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "after")
 {
     if (Environment.GetEnvironmentVariable("HR") is string hr) PlayerSteer.HeldRelease = double.Parse(hr, CultureInfo.InvariantCulture);
