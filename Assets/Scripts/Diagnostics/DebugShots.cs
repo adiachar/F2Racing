@@ -30,6 +30,8 @@
 //   himirror 0 = High's live mirrors off (CarMirrors.cs: the fixed dark glass, as Medium)   default 1
 //   hilive   0 = High's slow live reflection cube off (CarEnv.cs: the baked cubes, as Medium)   default 1
 //   hievery  1 = the live mirrors and live cube drawn every frame, so one frame's PERF_STATS holds their cost   default 0
+//   mirrorfar   m: High's live mirrors' far plane (CarMirrors.HighFar)                                     default 120
+//   mirrorlod   x: High's live mirrors' LOD bias while drawn, x the game's (CarMirrors.HighLodBias)         default 0.06
 //   flap     0..1: every car's rear-wing flap this far open (CarModelFlap.cs)   default: from the physics (closed in shots)
 //   drs      0 | 1 | 2: the player's DRS off / armed / open (Rookie, Challenger: the HUD's DRS box; RaceHud.DrsTick)   default as it is
 //   ghost    m: the practice ghost car (GameManagerPractice.cs) this far ahead of the player on the racing line
@@ -380,6 +382,8 @@ public class DebugShots : MonoBehaviour
         if (Get(q, "ckeep", "1") == "0") CarModel.CockpitKeepOff = true; // ckeep=0: the cockpit view draws the whole plane-trimmed body, as before car_cockpit_keep (A/B)
         if (Get(q, "himirror", "1") == "0") CarMirrors.HighOff = true; // himirror=0: High keeps the fixed dark mirror glass, as before the live mirrors came to High (A/B)
         if (Get(q, "hilive", "1") == "0") CarEnv.HighLiveOff = true; // hilive=0: High keeps the baked reflection cubes, as before the slow live cube came to High (A/B)
+        CarMirrors.HighFar = Mathf.Clamp(GetF(q, "mirrorfar", CarMirrors.HighFar), 20f, 400f); // mirrorfar=: High mirrors' far plane (A/B of the cost)
+        CarMirrors.HighLodBias = Mathf.Clamp(GetF(q, "mirrorlod", CarMirrors.HighLodBias), 0.005f, 1f); // mirrorlod=: High mirrors' LOD bias factor (A/B)
         if (Get(q, "hievery", "0") == "1") CarMirrors.EveryFrame = true; // hievery=1: the live mirrors and the live cube drawn every frame (one frame's PERF_STATS holds their whole cost)
         ShotsCanvas(Mathf.Clamp(GetInt(q, "w", 1280), 64, 8192), Mathf.Clamp(GetInt(q, "h", 720), 64, 8192));
     }

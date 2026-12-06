@@ -48,7 +48,7 @@ public class CarEnv : MonoBehaviour
     const int LiveSize = 64, HighLiveSize = 48, LiveEvery = 2, HighLiveEvery = 4; const float LiveFar = 250f, HighLiveFar = 180f, LiveUp = 1.3f;
     public static bool HighLiveOff;
     const float HighLiveLodBias = 0.3f; // High: LOD bias while a face is drawn (x the game's)
-    RenderTexture live; Camera liveCam; int liveFace, liveDone, liveTick; bool liveOn, liveUltra; Transform liveFor; Renderer[] liveHide; bool[] liveHideWas;
+    RenderTexture live; Camera liveCam; int liveFace, liveDone; bool liveOn, liveUltra; Transform liveFor; Renderer[] liveHide; bool[] liveHideWas;
 
     public static void Attach(Transform root, Track t)
     {
@@ -114,8 +114,9 @@ public class CarEnv : MonoBehaviour
     // ---- live cube (Ultra; High refreshed slowly) -----------------------------------------------------------------
     void LiveStep(bool ultra)
     {
-        if (++liveTick < (ultra ? LiveEvery : HighLiveEvery) && !CarMirrors.EveryFrame) return; // a face every second (Ultra) / fourth (High) frame (hievery=1: every frame, to measure)
-        liveTick = 0;
+        // a face every second (Ultra) / fourth (High) frame, always an odd one: CarMirrors draws on even frames, so the
+        // two never land in one frame (LiveEvery / HighLiveEvery are powers of two). hievery=1: every frame, to measure
+        if ((Time.frameCount & ((ultra ? LiveEvery : HighLiveEvery) - 1)) != 1 && !CarMirrors.EveryFrame) return;
         if (live == null)
         {
             int size = ultra ? LiveSize : HighLiveSize; liveUltra = ultra;

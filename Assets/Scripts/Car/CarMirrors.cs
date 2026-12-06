@@ -3,12 +3,12 @@
 //
 // One small camera at the driver's head looks back over the car (both mirrors' views side by side, ~100 degrees across)
 // into one render texture: no MSAA, 120 m far plane, no shadows. It is drawn only while the main camera sits at the
-// cockpit / halo position (from the chase or TV views the mirrors are a few pixels), and only every second frame
-// (30 Hz at 60 fps). Ultra: 384 x 96, everything the main camera draws. High (graphics levels plan step 3, Dec 2026):
-// 256 x 64, the LODs picked for the mirror's real size (6 % of the LOD bias while it is drawn) and the player's own body
-// left out (its rear tyres stay). (No per-layer cull distance: the road and verges are 256 m tiles whose centres sit far
-// off, so a 40 m cull took the road out of the glass.) CarPaint's mirror glass (the "metal" part's faces at
-// |x| > 0.45, object y 0.702 .. 0.745) reads its half of the texture (_F2MirrorTex, _F2MirrorOn 1), flipped as a mirror
+// cockpit / halo position (from the chase or TV views the mirrors are a few pixels), and only on even frames (30 Hz at
+// 60 fps; CarEnv's live cube draws on odd ones, so the two never land in one frame). Ultra: 384 x 96, everything the
+// main camera draws. High (graphics levels plan step 3, Dec 2026): 256 x 64, the LODs picked for the mirror's real
+// size (6 % of the LOD bias while it is drawn) and the player's own body left out (its rear tyres stay). (No per-layer
+// cull distance: the road and verges are 256 m tiles whose centres sit far off, so a 40 m cull took the road out of the
+// glass.) CarPaint's mirror glass (the "metal" part's faces at |x| > 0.45, object y 0.702 .. 0.745) reads its half of the texture (_F2MirrorTex, _F2MirrorOn 1), flipped as a mirror
 // flips, and shows it as the glass's final colour (the texture already holds the graded world: no second grade).
 // Nothing per frame allocates; off = one bool test. DebugShots himirror=0 keeps High's mirrors off (A/B).
 using UnityEngine;
@@ -17,12 +17,13 @@ public class CarMirrors : MonoBehaviour
 {
     const int W = 384, H = 96;          // Ultra
     const int HighW = 256, HighH = 64;  // High
-    const float HighLodBias = 0.06f;    // High: LOD bias while the mirrors are drawn (x the game's)
+    public static float HighLodBias = 0.06f; // High: LOD bias while the mirrors are drawn (x the game's); DebugShots mirrorlod=
+    public static float HighFar = 120f;      // High: far plane (m); DebugShots mirrorfar= (A/B)
     public static bool HighOff;         // DebugShots himirror=0
     public static bool EveryFrame;      // DebugShots hievery=1: drawn every frame, so one frame's PERF_STATS holds its cost (measuring)
     static readonly int OnId = Shader.PropertyToID("_F2MirrorOn"), TexId = Shader.PropertyToID("_F2MirrorTex");
     static int levelAt = -1000; static bool high;
-    Camera cam; RenderTexture rt; bool on, madeUltra; int frame;
+    Camera cam; RenderTexture rt; bool on, madeUltra;
     Renderer[] ownHide = new Renderer[0]; bool[] ownWas = new bool[0];
 
     // the game runs at High now (WorldBuilder.LiveGfx reads QualitySettings: at most once a second, as UltraLook)
@@ -44,7 +45,7 @@ public class CarMirrors : MonoBehaviour
         if (!on) return;
         if (cam != null && madeUltra != ultra) Release(); // the level changed between High and Ultra: made again at its size
         if (cam == null && !Make(ultra)) { on = false; Shader.SetGlobalFloat(OnId, 0f); return; }
-        if ((++frame & 1) != 0 && !EveryFrame) return; // every second frame: a mirror at 30-60 Hz reads the same at race speed
+        if ((Time.frameCount & 1) != 0 && !EveryFrame) return; // even frames: a mirror at 30-60 Hz reads the same at race speed
         cam.cullingMask = main.cullingMask;
         if (ultra) { cam.Render(); return; }
         // High: the LODs picked as for the mirror's real size. Its narrow view (26 deg) would pick them as for a
@@ -91,7 +92,7 @@ public class CarMirrors : MonoBehaviour
         cam = go.AddComponent<Camera>();
         cam.enabled = false; cam.targetTexture = rt;
         cam.fieldOfView = 26f; cam.aspect = (float)w / h; // ~100 degrees across: both mirrors' views side by side
-        cam.nearClipPlane = 0.35f; cam.farClipPlane = 120f;
+        cam.nearClipPlane = 0.35f; cam.farClipPlane = ultra ? 120f : HighFar;
         cam.allowMSAA = false; cam.allowHDR = false; cam.useOcclusionCulling = false;
         cam.clearFlags = CameraClearFlags.Skybox;
         cam.renderingPath = RenderingPath.Forward;
