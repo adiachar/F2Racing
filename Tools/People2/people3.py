@@ -168,6 +168,38 @@ def lod_exact(P, I, UV, KW, kind, target):
     return P2, I2, UV2, KW[vi], kind[fi]
 
 
+def far_lod(m, target):
+    """a lighter copy of a finished mesh dict (driver_new.finalize_n): quadric collapse that keeps vertices where they
+    were (B.decimate, optimal=False), on the position-welded mesh with the uv per corner (seams kept); every corner then
+    takes the source vertex at its position with the nearest uv (normals, weights, regions as they were), every face
+    its kind from the nearest source face. (the pit crew's far LOD: PitGarage bakes six of them per box)"""
+    from scipy.spatial import cKDTree
+    P, I, UV = m['P'], m['I'], m['UV']
+    Pw, inv = np.unique(np.round(P, 6), axis=0, return_inverse=True); inv = inv.reshape(-1)
+    P2, I2, W2 = B.decimate(Pw, inv[I], UV[I], target, keep_border=False, optimal=False)
+    d, wi = cKDTree(Pw).query(P2)
+    if d.max() > 1e-4: print('    (moved vertices:', int((d > 1e-4).sum()), ')')
+    cand = {}
+    for v, w in enumerate(inv): cand.setdefault(int(w), []).append(v)
+    corner = np.empty(I2.shape, int)
+    for f in range(len(I2)):
+        for c in range(3):
+            cs = cand[int(wi[I2[f, c]])]
+            corner[f, c] = cs[int(np.argmin(((UV[cs] - W2[f, c]) ** 2).sum(1)))]
+    used, I3 = np.unique(corner.reshape(-1), return_inverse=True); I3 = I3.reshape(-1, 3)
+    out = dict(m)
+    for k in ('P', 'N', 'UV', 'KW', 'R', 'A', 'KWF'):
+        if k in m: out[k] = m[k][used]
+    out['I'] = I3; out['IH'] = np.zeros((0, 3), int)
+    if 'FK' in m:
+        kd = cKDTree(np.c_[P[I].mean(1), UV[I].mean(1) * 0.5]); _, fi = kd.query(np.c_[out['P'][I3].mean(1), out['UV'][I3].mean(1) * 0.5])
+        out['FK'] = m['FK'][fi]
+    return out
+
+
+CREW_FAR = 300   # the crew's LOD 2 (was ~0.6k): six per box in PitGarage's far bake, as many triangles as the old low-poly people
+
+
 def lods_of(body, targets):
     P, I, UV, KW, kind = body
     out = []
@@ -203,11 +235,13 @@ def build_crew(repo, Q):
     """people4 pack (loaded on first use: People.CrewBody): the pit crew from Adi's driver (driver_new.py crew=True):
     crew overalls (anny/suit_paint.py SUIT_DESIGN=crew: team colour top, charcoal trousers part, trim stripes; tinted
     like the driver's suit), gloves, boots and the full-face helmet without the driver's number, his sponsors but not
-    his name; three heights (the same mesh scaled about the feet); LODs ~4.4k / 1.7k / 0.6k (no 20k hero LOD)"""
+    his name; three heights (the same mesh scaled about the feet); LODs ~4.4k / 1.7k / 0.3k (no 20k hero LOD; the last
+    one far_lod: the idle crews at every box are baked from it)"""
     import copy
     import driver_new
     A = B.Atlas(4096, 2048)
     src, var, h = driver_new.build(repo, A, Q, (0, 0, 1024, 1024), crew=True)
+    var[0][-1] = far_lod(var[0][-1], CREW_FAR)
     bodies = []
     for name, sc in CREW_HEIGHTS:
         s2 = copy.copy(src); s2.P2 = {k: v * sc for k, v in src.P2.items()}; s2.P = {k: v * sc for k, v in src.P.items()}   # (P: the A-pose bind)
