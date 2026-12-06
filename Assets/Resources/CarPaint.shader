@@ -107,9 +107,10 @@ Shader "F2/CarPaint"
     // lod of a tile with `scale` tiles per unit (64 texels each) for a footprint fwm, and how much of the detail is left
     float MicroLod(float fwm, float scale) { return log2(max(fwm * scale * 64.0, 1.0)); }
     // Rubber up close, on the TREAD and shoulders only (the sidewalls stay smooth and clean, as on a real F1 tyre): fine
-    // grain in the highlight size and the sky mirror, and a few pale scuffs / marbles. op: the wheel frame (x = axle), on:
-    // its normal. Cylindrical (an integer number of tiles round the tyre: no seam). Pixels where a 1.1 mm texel is
-    // smaller than a pixel (beyond ~3 m) and every sidewall pixel leave before any read.
+    // grain in the highlight size and the sky mirror. (No pale scuffs / marbles any more, Dec 2026, Adi: "remove those
+    // particles": the second, coarser read drew light grey flakes over the whole tread, near and in the chase view.)
+    // op: the wheel frame (x = axle), on: its normal. Cylindrical (an integer number of tiles round the tyre: no seam).
+    // Pixels where a 1.1 mm texel is smaller than a pixel (beyond ~3 m) and every sidewall pixel leave before any read.
     void TyreMicro(float3 op, float3 on, float fwm, inout half3 base, inout half coatK, inout half glossAdd)
     {
         float tw = 1.0 - smoothstep(0.55, 0.85, abs(on.x)); // 1 on the tread, 0 on the flat sidewall
@@ -118,11 +119,8 @@ Shader "F2/CarPaint"
         if (mk < 0.002) return;
         float th = atan2(op.z, op.y);
         float4 g = tex2Dlod(_F2Micro, float4(th * 4.6208, op.x * 14.0, 0.0, lg));                      // 29 tiles round
-        float4 sc = tex2Dlod(_F2Micro, float4(th * 0.6366, op.x * 2.0, 0.0, MicroLod(fwm, 2.0)));     // 4 tiles round: scuffs ~2.5 cm
         glossAdd += (half)((g.r - 0.5) * 0.16 * mk);
         coatK *= 1.0 + (half)((g.g - 0.5) * 0.5 * mk);
-        float marb = smoothstep(0.66, 0.92, sc.b) * (0.55 + 0.45 * g.a);
-        base += half3(0.021, 0.021, 0.02) * (half)(marb * mk);
     }
     // The compound print on the sidewall ring, minimal like the real tyre (CarMicro.cs bakes it into a 1024 x 48 R8 strip: the angle round
     // the wheel across, the print area's radius up: two solid arcs down the sides, the wordmark on top, a short text at the
