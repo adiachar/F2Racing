@@ -18,9 +18,9 @@
 // that draw), so the cars ahead and beside slide over the bodywork and the reflections match the exact place on the
 // lap. The baked cubes stay ready underneath (back in use the moment Ultra is off).
 // High (graphics levels plan step 4, Dec 2026): the same live cube, refreshed slowly: 48 px faces (the baked cubes'
-// size), one face every fourth frame (the whole cube every 24 frames: 0.4 s at 60 fps), 180 m far, the trackside
-// (Default layer) to 120 m and the LODs at 30 % of the bias while a face is drawn. DebugShots hilive=0 keeps High on the
-// baked cubes (A/B).
+// size), one face every fourth frame (the whole cube every 24 frames: 0.4 s at 60 fps), 180 m far and the LODs at 30 %
+// of the bias while a face is drawn (no per-layer cull: the 256 m road tiles' centres sit far off, a cull drops the
+// road). DebugShots hilive=0 keeps High on the baked cubes (A/B).
 using FormulaSim;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -47,9 +47,7 @@ public class CarEnv : MonoBehaviour
     // live cube: Ultra every second frame at 64 px; High every fourth frame at 48 px (HighLiveOff: DebugShots hilive=0)
     const int LiveSize = 64, HighLiveSize = 48, LiveEvery = 2, HighLiveEvery = 4; const float LiveFar = 250f, HighLiveFar = 180f, LiveUp = 1.3f;
     public static bool HighLiveOff;
-    const float HighLiveLodBias = 0.3f, HighLiveTrackside = 120f; // High: LOD bias while a face is drawn (x the game's), Default-layer reach
-    static readonly float[] noCull = new float[32], highCull = MakeHighCull();
-    static float[] MakeHighCull() { var c = new float[32]; c[0] = HighLiveTrackside; return c; }
+    const float HighLiveLodBias = 0.3f; // High: LOD bias while a face is drawn (x the game's)
     RenderTexture live; Camera liveCam; int liveFace, liveDone, liveTick; bool liveOn, liveUltra; Transform liveFor; Renderer[] liveHide; bool[] liveHideWas;
 
     public static void Attach(Transform root, Track t)
@@ -145,7 +143,6 @@ public class CarEnv : MonoBehaviour
         Vector3 dPos = dome != null ? dome.position : Vector3.zero, dScale = dome != null ? dome.localScale : Vector3.one;
         Vector3 p = Where() + Vector3.up * LiveUp;
         float far = ultra ? LiveFar : HighLiveFar; liveCam.farClipPlane = far;
-        liveCam.layerCullDistances = ultra ? noCull : highCull; liveCam.layerCullSpherical = !ultra;
         if (dome != null) { dome.position = p; dome.localScale = Vector3.one * (far * Sky.CloudFill); }
         float lodBias = QualitySettings.lodBias; var shadows = QualitySettings.shadows;
         QualitySettings.lodBias = lodBias * (ultra ? BakeLodBias : HighLiveLodBias); QualitySettings.shadows = ShadowQuality.Disable;
