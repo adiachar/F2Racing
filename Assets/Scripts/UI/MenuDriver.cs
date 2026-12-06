@@ -84,18 +84,20 @@ public static class MenuProfile
         Load();
         var rp = Pending; Pending = null;
         Races++;
+        bool dnf = false; // retired (RaceRetire.cs): no finish, place or fastest-lap XP, no win / podium; DR with the quit cost (DriverRating.Race)
+        if (rows != null) for (int i = 0; i < rows.Length; i++) if (rows[i].player) dnf = rows[i].dnf;
         bool field = cars > 1;
-        if (field && pos == 1) Wins++;
-        if (field && pos <= 3) Podiums++;
+        if (field && pos == 1 && !dnf) Wins++;
+        if (field && pos <= 3 && !dnf) Podiums++;
         var o = new RaceOutcome { xpBefore = Xp, levelBefore = Level, srBefore = Sr, gradeBefore = Grade };
 
         // ---- XP: (label, value) sources, the biggest three are listed
         int laps = rp != null ? rp.laps : 0, ot = rp != null ? Mathf.Min(rp.overtakes, Progression.MaxOvertakes) : 0, cl = rp != null ? rp.cleanLaps : 0;
-        int xPos = field ? Mathf.Max(0, cars - pos) * Progression.XpPerPlace + (pos == 1 ? Progression.XpWin : pos <= 3 ? Progression.XpPodium : 0) : 0;
+        int xPos = field && !dnf ? Mathf.Max(0, cars - pos) * Progression.XpPerPlace + (pos == 1 ? Progression.XpWin : pos <= 3 ? Progression.XpPodium : 0) : 0;
         bool pole = PolePending && field && rp != null && rp.fromPole; PolePending = false;
         var names = new[] { "Finish", "Position", "Laps", "Overtakes", "Clean laps", "Pole", "Fastest lap" };
-        var vals = new[] { Progression.XpFinish, xPos, laps * Progression.XpPerLap, ot * Progression.XpOvertake, cl * Progression.XpCleanLap,
-                           pole ? Progression.XpPole : 0, field && fastest ? Progression.XpFastest : 0 };
+        var vals = new[] { dnf ? 0 : Progression.XpFinish, xPos, laps * Progression.XpPerLap, ot * Progression.XpOvertake, cl * Progression.XpCleanLap,
+                           pole ? Progression.XpPole : 0, field && fastest && !dnf ? Progression.XpFastest : 0 };
         int gain = 0; foreach (int v in vals) gain += v;
         int raw = gain; gain = Progression.WithDifficulty(gain, XpMult); // harder difficulty = more XP
         Xp += gain;
