@@ -2217,6 +2217,11 @@ public static class RealWorld
         }
         var mb = Buf(STree, Block(x, z), Environment.CardVerts);
         Environment.EmitBand(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), along, outward, w, h, lc, rnd);
+        // near the road, the band is a wall for the TV cameras too (GameManager.BuildTvCams reads CardCrowns as crowns of
+        // radius 0.3 h from 0.3 h up): three crowns across it, lowered so they cover its dense lower part, so no camera
+        // stands in it or films through it
+        if (!OldForest && Dist(x, z) < 150f)
+            for (int s = -1; s <= 1; s++) { var p = new Vector3(x, y, z) + along * (s * w / 3f); CardCrowns.Add(new Vector4(p.x, y - 0.3f * h, p.z, h)); }
     }
     public static int BandCount; static float BandFarD;
 
