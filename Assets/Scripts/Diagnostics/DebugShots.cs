@@ -1,7 +1,13 @@
 // DebugShots.cs — automatic in-game screenshots for the WebGL build (Tools/Shots/shoot.py drives it headless).
-// Off unless the page URL has ?shot=1, and the URL is only read in a WebGL player build, so Android (and the editor)
-// never enter it. Example:
+// Off unless the page URL has ?shot=1, and the URL is only read in a WebGL player build, so the editor never enters
+// it. Example:
 //   index.html?shot=1&track=Monza&cars=6&quality=High&cam=chase,cockpit,tv&s=300,850,1450&w=1280&h=720&tod=afternoon
+// Android (phone timing over USB, performance lane): the same query as the launch intent's string extra "f2shot",
+// read once; a normal launch has none, so the game never enters it. No screenshots or canvas size there (native
+// screen); with stats=1 the PERF_STATS lines (with the GPU ms) go to logcat:
+//   adb shell am force-stop com.adiachar.f2racing
+//   adb shell am start -n com.adiachar.f2racing/<activity> --es f2shot "shot=1\&track=Monza\&quality=High\&stats=1\&settle=8"
+//   adb logcat -s Unity | grep PERF_STATS
 // Parameters (all optional except shot=1):
 //   track    circuit name or id (Circuits.All, e.g. Monza, Spa)          default Monza
 //   cars     rivals placed around the player (0-21)                       default 6
@@ -307,16 +313,14 @@ public class DebugShots : MonoBehaviour
     readonly List<double> storyTimes = new List<double>(); // t=...: story film frames (story=, StoryFilm.cs)
     string error;
 
-    // the page URL's query (WebGL player only; null everywhere else, so shot mode cannot start)
+    // the page URL's query (WebGL player) or the launch intent's "f2shot" extra (Android player); null everywhere
+    // else and on a normal launch, so shot mode cannot start
     internal static Dictionary<string, string> Query()
     {
-#if UNITY_WEBGL && !UNITY_EDITOR
-        string url = Application.absoluteURL;
-        if (string.IsNullOrEmpty(url)) return null;
-        int h = url.IndexOf('#'); if (h >= 0) url = url.Substring(0, h);
-        int at = url.IndexOf('?'); if (at < 0) return null;
+        string query = RawQuery();
+        if (string.IsNullOrEmpty(query)) return null;
         var d = new Dictionary<string, string>();
-        foreach (var part in url.Substring(at + 1).Split('&'))
+        foreach (var part in query.Split('&'))
         {
             if (part.Length == 0) continue;
             int e = part.IndexOf('=');
@@ -325,6 +329,32 @@ public class DebugShots : MonoBehaviour
             d[k.Trim().ToLowerInvariant()] = v.Trim();
         }
         return d;
+    }
+#if UNITY_ANDROID && !UNITY_EDITOR
+    static bool androidRead; static string androidQuery;
+#endif
+    static string RawQuery()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        string url = Application.absoluteURL;
+        if (string.IsNullOrEmpty(url)) return null;
+        int h = url.IndexOf('#'); if (h >= 0) url = url.Substring(0, h);
+        int at = url.IndexOf('?'); return at < 0 ? null : url.Substring(at + 1);
+#elif UNITY_ANDROID && !UNITY_EDITOR
+        if (!androidRead) // once: Query() is asked again later (RenderScale, MenuStudio)
+        {
+            androidRead = true;
+            try
+            {
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var intent = activity?.Call<AndroidJavaObject>("getIntent"))
+                    androidQuery = intent?.Call<string>("getStringExtra", "f2shot");
+            }
+            catch (System.Exception) { androidQuery = null; }
+            if (!string.IsNullOrEmpty(androidQuery)) Debug.Log("[Shots] f2shot " + androidQuery);
+        }
+        return androidQuery;
 #else
         return null;
 #endif
