@@ -248,10 +248,9 @@ public sealed class SettingsUI
             if (it.hidden != null && it.hidden()) continue;
             float y = row * rowH - scroll[tab]; row++;
             if (y + rowH < 0 || y > listH) continue;
-            float ra = UiKit.EaseOut((since - (row - 1) * 0.03f) / 0.28f);
+            float ra = UiKit.EaseOut(since / 0.1f); // all rows fade together, no stagger, no slide
             UiKit.PushAlpha(ra);
-            y += S(8) * (1f - ra);
-            string why = it.locked != null ? it.locked() : null;
+                        string why = it.locked != null ? it.locked() : null;
             bool live = why == null;
             int id = tab * 10000 + i * 20;
             UiKit.Hair(0, cw - S(8), y + rowH - UiKit.HairPx, UiKit.PaperTrack);
@@ -371,7 +370,7 @@ public sealed class SettingsUI
         {
             // grey slanted chips; the chosen one black (an Off / On toggle's Off dark grey) and sliding
             bool toggle = n == 2 && it.options[0] == OffOnNames[0] && it.options[1] == OffOnNames[1];
-            float pos = UiKit.Smooth(id ^ 0x1C000000, sel, 16f), ch = S(32), cy0 = r.center.y - ch * 0.5f;
+            float pos = UiKit.Smooth(id ^ 0x1C000000, sel, 60f), ch = S(32), cy0 = r.center.y - ch * 0.5f;
             for (int k = 0; k < n; k++) UiKit.Slant(new Rect(r.x + k * (sw + gap), cy0, sw, ch), UiKit.Chip);
             Color selC = UiKit.Chosen; // the chosen chip raised grey
             UiKit.Slant(new Rect(r.x + pos * (sw + gap), cy0, sw, ch), selC);
