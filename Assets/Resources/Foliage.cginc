@@ -52,7 +52,13 @@ void FoliageVert(float4 wp, float3 col, float swayW, float phase, float sway, in
 // Into the sun (lighting lane, Dec 2026): a backlit crown reads dark with bright edges. Most of the glow goes to the
 // clumps' outlines, where the atlas alpha falls off (the leaves there are a single layer: the sun shines through),
 // less to the bright leaves inside a clump, and the crown's body facing the camera (its shaded side) dims a little.
-// col.a = BackLight (0 looking away from the sun). No extra read; float masks (no compares on half).
+// col.a = BackLight (0 looking away from the sun). No extra read; float masks (no compares on half). Medium and up:
+// Low keeps the plain glow below (ShadeLow), as cheap as before.
+half3 ShadeLow (fixed4 t, half4 col)
+{
+    half thin = saturate(dot(t.rgb, half3(0.3, 0.59, 0.11)) * 7.0 - 0.15);
+    return t.rgb * (col.rgb + _Trans.rgb * (col.a * thin));
+}
 half3 Shade (fixed4 t, half4 col)
 {
     half thin = saturate(dot(t.rgb, half3(0.3, 0.59, 0.11)) * 7.0 - 0.15);
@@ -98,7 +104,7 @@ half4 FoliageFragLow(v2f i)
     t.a *= (fixed)i.edge;
 #endif
     clip((float)t.a - (float)_Cutoff);
-    half4 c = half4(Shade(t, i.color), 1);
+    half4 c = half4(ShadeLow(t, i.color), 1);
     UNITY_APPLY_FOG(i.fogCoord, c);
     c.rgb = F2Grade(c.rgb);
     return c;
