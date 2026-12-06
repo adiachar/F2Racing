@@ -18,7 +18,7 @@ public class F2PeopleImport : AssetPostprocessor
 {
     public const string Folder = "Assets/Resources/People2/";
 
-    public override uint GetVersion() => 8;
+    public override uint GetVersion() => 9;
 
     void OnPreprocessTexture()
     {
@@ -47,7 +47,7 @@ public class F2PeopleImport : AssetPostprocessor
         ti.textureCompression = TextureImporterCompression.Compressed;
         ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
         {
-            name = "Android", overridden = true, maxTextureSize = 4096,
+            name = "Android", overridden = true, maxTextureSize = 2048,
             format = TextureImporterFormat.ASTC_6x6, textureCompression = TextureImporterCompression.CompressedHQ,
             compressionQuality = 100, resizeAlgorithm = TextureResizeAlgorithm.Mitchell,
         });
@@ -60,8 +60,9 @@ public class F2PeopleImport : AssetPostprocessor
     }
 
     // people2_helm: the helmet design cells (Tools/People2/helmets.py): 4 x 4 cells of 768 (3072^2), R / G / B = the accents' weights,
-    // A = ink (white / black, any opacity); linear data, mips, clamp, read only by helmet pixels (People2Helm.cginc); Android ASTC 6x6
-    // (the logos' edges stay clean; 4.2 MB + mips), WebGL 2048 (cells of 512: the logos a little softer, 4 MB DXT5)
+    // A = ink (white / black, any opacity); linear data, mips, clamp, read only by helmet pixels (People2Helm.cginc). Both platforms
+    // use 2048^2 (cells of 512; the 3072^2 source is scaled down): a power of two, so it really compresses (the first test build kept
+    // the NPOT 3072 file uncompressed on Android: 48 MB). Android ASTC 6x6 (~2.4 MB with mips), WebGL DXT5 (~5 MB with mips)
     static void Helm(TextureImporter ti)
     {
         ti.textureType = TextureImporterType.Default;
@@ -81,7 +82,7 @@ public class F2PeopleImport : AssetPostprocessor
         ti.textureCompression = TextureImporterCompression.Compressed;
         ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
         {
-            name = "Android", overridden = true, maxTextureSize = 4096,
+            name = "Android", overridden = true, maxTextureSize = 2048,
             format = TextureImporterFormat.ASTC_6x6, textureCompression = TextureImporterCompression.CompressedHQ,
             compressionQuality = 100, resizeAlgorithm = TextureResizeAlgorithm.Mitchell,
         });

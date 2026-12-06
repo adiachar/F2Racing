@@ -45,6 +45,7 @@ public sealed class MenuStudio
     int savedFps = -1; bool fogWas, fogOff;
     Vector3 camPos, camLook; float camFov; bool camSet; float zoom = 1f, zoomY = 0.8f; // (?zoom= ?zoomy=: closer shots for checking)
     float driverYaw, spinVel, dragLastX, dragLastT; bool dragging;
+    int lastShot = -1; float yawGoal, helmYaw = -32f; bool yawEase;   // the Helmet page turns him to a three-quarter view (drag still turns him)
     int gKind = -1, gLast = -1; float gT, gLen, nextG;          // the current gesture (-1 none), its time and length
     int calfR = -1, footR = -1;                                // the right calf and foot bones (People has no constants for them)
     // the menu stance (Adi: "need better stance"): 0 the old relaxed idle, 1 arms folded, 2 hands on hips, 3 one hand
@@ -78,7 +79,7 @@ public sealed class MenuStudio
         if (mainCam != null && mainCam != cam) mainCam.enabled = false; // the circuit is not drawn behind the menu
         if (preCb == null) { preCb = OnPre; postCb = OnPost; }
         Camera.onPreRender += preCb; Camera.onPostRender += postCb;
-        nextG = Time.unscaledTime + 4f; gKind = -1; camSet = false; driverYaw = spinVel = 0f; dragging = false;
+        nextG = Time.unscaledTime + 4f; gKind = -1; camSet = false; driverYaw = spinVel = 0f; dragging = false; lastShot = -1; yawEase = false;
     }
 
     public void Release()
@@ -164,6 +165,7 @@ public sealed class MenuStudio
         if (pose == 5) BuildHelmet(hm);
         if (calfR < 0 || footR < 0) pose = 0;
         bodyYaw = pose == 0 ? 0f : DebugShots.GetF(q, "byaw", -12f); // a quarter turn: his left shoulder towards the camera
+        helmYaw = DebugShots.GetF(q, "hyaw", -32f);                   // the Helmet page's turn (DebugShots hyaw=)
         rig.tr.localRotation = Quaternion.Euler(0f, 180f + bodyYaw, 0f);
         clear = rigSmr != null && rigSmr.sharedMesh != null && rigSmr.sharedMesh.isReadable ? new BodyClear(rig, rigSmr.sharedMesh) : null;
         clipDbg = DebugShots.GetInt(q, "clipdbg", 0) == 1; clipLogT = 0f; useClear = DebugShots.GetInt(q, "clear", 1) == 1;
@@ -250,6 +252,20 @@ public sealed class MenuStudio
         if (cam.cullingMask != mask) cam.cullingMask = mask; // hidden: the camera only clears (the page covers it)
         if (!show) return;
         float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f), t = Time.unscaledTime;
+        if (shot != lastShot)
+        {
+            if (shot == ShotHelmet || lastShot == ShotHelmet) { yawGoal = shot == ShotHelmet ? helmYaw : 0f; yawEase = true; spinVel = 0f; }
+            lastShot = shot;
+        }
+        if (yawEase)
+        {
+            if (dragging) yawEase = false;
+            else
+            {
+                driverYaw = Mathf.LerpAngle(driverYaw, yawGoal, 1f - Mathf.Exp(-4.5f * dt));
+                if (Mathf.Abs(Mathf.DeltaAngle(driverYaw, yawGoal)) < 0.05f) { driverYaw = yawGoal; yawEase = false; }
+            }
+        }
         if (!dragging && Mathf.Abs(spinVel) > 0.05f)
         {
             driverYaw += spinVel * dt;
@@ -498,7 +514,7 @@ public sealed class MenuStudio
     {
         Vector3 subject, pos; float fov, fx;
         if (shot == ShotDriver) { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0.12f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
-        else if (shot == ShotHelmet) { subject = new Vector3(0f, 1.60f, 0f); pos = new Vector3(0.10f, 1.62f, -6.0f); fov = 6.0f; fx = 0.5f; } // (the Helmet page: his head, the helmet on, filling the middle)
+        else if (shot == ShotHelmet) { subject = new Vector3(0f, 1.60f, 0f); pos = new Vector3(0.10f, 1.62f, -6.0f); fov = 6.6f; fx = 0.466f; } // (the Helmet page: his head, the helmet on, filling the middle)
         else { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
         if (zoom > 1f) { subject.y = zoomY; pos.y = zoomY; fov /= zoom; }
         subject += Origin; pos += Origin;

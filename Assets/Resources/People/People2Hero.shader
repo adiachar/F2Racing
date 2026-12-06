@@ -113,7 +113,8 @@ Shader "F2/People2Hero"
                 float amt = saturate(t.a * 2.0), share = saturate(t.a * 2.0 - 1.0);
                 float3 alb = lerp(t.rgb, lerp(i.pal.rgb, i.acc, share) * t.rgb * 2.0, amt);
                 // the player's helmet design (People2Helm.cginc): the masks give the colours, the atlas and its detail normals step aside
-                UNITY_BRANCH if (i.hm > 0.5 && _Pal[23].w > 1.5) { alb = F2HelmAlbedo(i.uv, _Pal[23].w); d = float3(0.5, 0.5, 1.0); amt = 0.0; }
+                float hd = 0.0;   // 1 on a helmet design's paint
+                UNITY_BRANCH if (i.hm > 0.5 && _Pal[23].w > 1.5) { alb = F2HelmAlbedo(i.uv, _Pal[23].w); d = float3(0.5, 0.5, 1.0); amt = 0.0; hd = 1.0; }
                 float gloss = i.pal.a;
                 float matte = 1.0 - saturate(gloss * 3.0);
                 // dyed cloth is never as pure as paint: the matte team colour a little greyer (not the lacquered helmet)
@@ -151,12 +152,12 @@ Shader "F2/People2Hero"
                 float nv = saturate(dot(n, V));
                 float fr = 1.0 - nv; fr *= fr;
                 float3 R = reflect(-V, n);
-                float3 refl = ShadeSH9(float4(R, 1.0)) * (gloss * gloss) * (0.15 + 0.6 * fr) * ao;
+                float3 refl = ShadeSH9(float4(R, 1.0)) * (gloss * gloss) * (0.15 + 0.6 * fr) * ao * (1.0 - 0.4 * hd);
                 // lacquer (helmet shell, visor): two studio soft boxes in the reflection, an overhead strip and a side panel
                 float lac = saturate((gloss - 0.55) * 3.0);
                 float box = smoothstep(0.78, 0.92, R.y) * (1.0 - smoothstep(0.22, 0.40, abs(R.x)))
                           + 0.5 * smoothstep(0.80, 0.93, R.x) * (1.0 - smoothstep(0.15, 0.35, abs(R.y)));
-                refl += box * lac * (0.30 + 0.30 * fr) * (0.5 * _LightColor0.rgb + 0.3);
+                refl += box * lac * (0.30 + 0.30 * fr) * (0.5 * _LightColor0.rgb + 0.3) * (1.0 - 0.7 * hd);   // (a design's paint keeps its colour: the studio boxes only touch it lightly)
                 // fabric sheen: soft light skimming the cloth at grazing angles, tinted by the cloth (matte parts only)
             #if defined(F2_ULTRA_SHADOWS)
                 float kocc = 1.0 - 0.2 * occ;    // (Ultra: real shadows on the key light, only the folds' share)
