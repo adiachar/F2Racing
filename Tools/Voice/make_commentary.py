@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# make_commentary.py — builds Assets/Resources/Commentary/comm.bytes, the race commentary's voice pack (Commentary.cs).
+# make_commentary.py — builds the race commentary's voice packs (Commentary.cs): Assets/Resources/Commentary/comm.bytes
+# (the race start, always loaded) and race.bytes (in-race, Settings "Full race": loaded only then).
 #
 #   python3 make_commentary.py --models /path/to/kokoro                 (kokoro-v1.0.onnx + voices-v1.0.bin, README.md)
 #   python3 make_commentary.py --models ... --preview /tmp/comm         (also a WAV per line and a sample race start)
@@ -23,11 +24,11 @@ from scipy import signal
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import make_radio as mr
-from commentary_lines import lines
+from commentary_lines import lines, race_lines
 
 SR_TTS, OUT_SR = 24000, 16000
 VOICE = {"L": ("am_michael", "en-us"), "X": ("bm_lewis", "en-gb")}
-OUT = os.path.normpath(os.path.join(HERE, "..", "..", "Assets", "Resources", "Commentary", "comm.bytes"))
+OUT_DIR = os.path.normpath(os.path.join(HERE, "..", "..", "Assets", "Resources", "Commentary"))
 
 
 def synth_all(models, cache, todo):
@@ -84,44 +85,56 @@ def process(raw, spk, e, rise):
     return booth(excite(raw, shift, rng, rise, 0.95 if lead else 1.0), e)
 
 
+def build(todo, takes, out):
+    names = [t[0] for t in todo]
+    clips, blobs = {}, {}
+    for name, spk, text, speed, e, rise in todo:
+        y = process(takes[name], spk, e, rise)
+        clips[name] = y; blobs[name] = mr.adpcm_encode(y)
+    head = bytearray(b"CMT1") + struct.pack("<ii", OUT_SR, len(names)); data = bytearray()
+    for nm in names:
+        b = blobs[nm]; n = len(clips[nm]); off = len(data); data += b
+        nb = nm.encode("ascii"); head += struct.pack("<B", len(nb)) + nb + struct.pack("<ii", n, off)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "wb") as f: f.write(head + data)
+    secs = sum(len(c) for c in clips.values()) / OUT_SR
+    longest = max(names, key=lambda k: len(clips[k]))
+    print(f"{out}: {len(names)} clips, {secs:.0f} s, {(len(head) + len(data)) / 1024:.0f} kB; longest {longest} {len(clips[longest]) / OUT_SR:.2f} s")
+    return {nm: mr.adpcm_decode(blobs[nm], len(clips[nm])) for nm in names}
+
+
+def sequence(dec, seq, path):
+    parts = []
+    for nm, gap in seq: parts += [dec[nm], np.zeros(int(gap * OUT_SR), np.float32)]
+    mr.write_wav(path, np.concatenate(parts), OUT_SR)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", default=os.path.expanduser("~/kokoro"))
     ap.add_argument("--cache", default=os.path.expanduser("~/.cache/f2racing-comm"))
-    ap.add_argument("--out", default=OUT)
+    ap.add_argument("--out", default=OUT_DIR)
     ap.add_argument("--preview", default=None)
     a = ap.parse_args()
 
-    todo = lines()
-    names = [t[0] for t in todo]
+    start, race = lines(), race_lines()
+    names = [t[0] for t in start + race]
     assert len(set(names)) == len(names), "duplicate clip names"
-    takes = synth_all(a.models, a.cache, todo)
-    clips, blobs = {}, {}
-    for name, spk, text, speed, e, rise in todo:
-        y = process(takes[name], spk, e, rise)
-        b = mr.adpcm_encode(y); clips[name] = y; blobs[name] = b
-    head = bytearray(b"CMT1") + struct.pack("<ii", OUT_SR, len(names)); data = bytearray()
-    for nm in names:
-        b = blobs[nm]; n = len(clips[nm]); off = len(data); data += b
-        if len(data) & 1: data += b"\0"
-        nb = nm.encode("ascii"); head += struct.pack("<B", len(nb)) + nb + struct.pack("<ii", n, off)
-    os.makedirs(os.path.dirname(a.out), exist_ok=True)
-    with open(a.out, "wb") as f: f.write(head + data)
-    secs = sum(len(c) for c in clips.values()) / OUT_SR
-    longest = max(names, key=lambda k: len(clips[k]))
-    print(f"{a.out}: {len(names)} clips, {secs:.0f} s, {(len(head) + len(data)) / 1024:.0f} kB; longest {longest} {len(clips[longest]) / OUT_SR:.2f} s")
+    takes = synth_all(a.models, a.cache, start + race)
+    dec = build(start, takes, os.path.join(a.out, "comm.bytes"))
+    dec.update(build(race, takes, os.path.join(a.out, "race.bytes")))
 
     if a.preview:
         os.makedirs(a.preview, exist_ok=True)
-        dec = {nm: mr.adpcm_decode(blobs[nm], len(clips[nm])) for nm in names}
-        for nm in names: mr.write_wav(os.path.join(a.preview, nm + ".wav"), dec[nm], OUT_SR)
+        for nm, y in dec.items(): mr.write_wav(os.path.join(a.preview, nm + ".wav"), y, OUT_SR)
         # a race start as the game plays it: Monza, quick race, P7, 53 laps, dry
-        seq = [("open_q_monza_a", 0.35), ("circ_monza", 0.35), ("pole_lindqvist", 0.3), ("grid_p7", 0.4), ("exp_mid", 0.4),
-               ("laps_53", 0.35), ("wx_dry", 1.2), ("pit_open", 2.0), ("tyres_dry", 2.5), ("form_go", 0.5), ("form_x_a", 3.0),
-               ("lights_a", 5.2), ("go_a", 3.0), ("st_up2", 1.0)]
-        parts = []
-        for nm, gap in seq: parts += [dec[nm], np.zeros(int(gap * OUT_SR), np.float32)]
-        mr.write_wav(os.path.join(a.preview, "_race_start.wav"), np.concatenate(parts), OUT_SR)
+        sequence(dec, [("open_q_monza_a", 0.35), ("circ_monza", 0.35), ("pole_lindqvist", 0.3), ("grid_p7", 0.4), ("exp_mid", 1.2),
+                       ("pit_open", 0.5), ("laps_53", 0.4), ("wx_dry", 2.0), ("tyres_dry", 2.0), ("form_go", 1.0), ("form_x_a", 4.6),
+                       ("lights_a", 4.0), ("go_a", 4.0), ("st_up2", 1.0)], os.path.join(a.preview, "_race_start.wav"))
+        # moments of a race (Full race)
+        sequence(dec, [("on_voss", 0.4), ("ovx_a", 3.0), ("hit_a", 0.4), ("hitx_a", 3.0), ("lead_hartwell", 3.0), ("by_rowe", 3.0),
+                       ("chase_a", 0.4), ("battlex", 3.0), ("sc_out", 3.0), ("green", 3.0), ("final_lead", 3.0),
+                       ("fin_win", 0.4), ("fin_winx", 1.0)], os.path.join(a.preview, "_race_moments.wav"))
 
 
 if __name__ == "__main__":

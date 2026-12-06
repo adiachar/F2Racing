@@ -1,10 +1,11 @@
-// Commentary.cs — two TV commentators (Adi, Dec 6: two men), the lead (play-by-play) and the expert (colour). For now
-// they introduce the race: the circuit (or the championship round), the weather, pole, the player's grid slot and what
-// to expect from it, the race length, the pit exit opening, the tyre call, the formation lap, the lights, lights out and
-// a word on the player's start. In-race commentary ("Full race") comes later.
-//  * Voices: Assets/Resources/Commentary/comm.bytes, made offline by Tools/Voice/make_commentary.py (Kokoro neural TTS,
-//    lifted for energy and compressed like a broadcast; 16 kHz IMA ADPCM). Decoded here, so it works the same on Android
-//    and WebGL. Each line is one whole recorded sentence (no stitched words): it always sounds natural.
+// Commentary.cs — two TV commentators (Adi, Dec 6: two men), the lead (play-by-play) and the expert (colour). They
+// introduce the race: the circuit (or the championship round), the weather, pole, the player's grid slot and what to
+// expect from it, the race length, the pit exit opening, the tyre call, the formation lap, the lights, lights out and a
+// word on the player's start. With "Full race" they then call the race (CommentaryRace.cs).
+//  * Voices: Assets/Resources/Commentary/comm.bytes (the start) and race.bytes (in-race: loaded only with "Full race"),
+//    made offline by Tools/Voice/make_commentary.py (Kokoro neural TTS, lifted for energy and compressed like a
+//    broadcast; 16 kHz IMA ADPCM). Decoded here, so it works the same on Android and WebGL. Each line is one whole
+//    recorded sentence, names included (no stitched words): it always sounds natural.
 //  * A start script, built once per start (GameManager.startSerial): ~10 lines in order, each tied to the start's phases
 //    (the pre-race cinematic, the starting-tyres card, the formation lap, the grid, lights out): a line waits for its
 //    phase (and, for the pit exit, for the moment the car is released) and is dropped once its phase has passed. "Lights
@@ -13,24 +14,25 @@
 //  * One line at a time, never over the team radio (each waits for the other); while commentary owns the start the
 //    radio leaves out its radio check and its "lights out" call. The engine is ducked a little while they talk
 //    (EngineAudio.voiceDuck, its own factor: the radio's and the intro's engine volume stay theirs).
-//  * Setting: PlayerPrefs int "commentary": 0 Off, 1 Race start (default). Muted with the game's sound; follows the
-//    master volume.
-// Cost: the pack (~2.5 MB) loaded once; per line a decode and an upload of a few hundred kB of samples (< 1 ms, a few
-// times per race start); per frame a handful of comparisons. Nothing allocates per frame.
+//  * Setting: PlayerPrefs int "commentary": 0 Off, 1 Race start (default), 2 Full race (Adi: in-race commentary only
+//    when asked for). Muted with the game's sound; follows the master volume.
+// Cost: the start pack (3.5 MB) loaded once, the race pack (~2.5 MB) the first time "Full race" is on; per line a decode
+// and an upload of a few hundred kB of samples (< 1 ms); per frame a handful of comparisons, the race scan 5 times a
+// second (CommentaryRace.cs). Nothing allocates per frame.
 // Attaches itself (no change to GameManager's update): it finds the GameManager and reads the start through
 // GameManager.CommentaryRead (the partial at the end of this file), read only.
 using System.Collections.Generic;
 using FormulaSim;
 using UnityEngine;
 
-public class Commentary : MonoBehaviour
+public partial class Commentary : MonoBehaviour
 {
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot() { if (FindFirstObjectByType<Commentary>() == null) new GameObject("Commentary").AddComponent<Commentary>(); }
 
     public const string PrefKey = "commentary";
-    public const int ModeOff = 0, ModeStart = 1;
-    public static readonly string[] ModeNames = { "Off", "Race start" };
+    public const int ModeOff = 0, ModeStart = 1, ModeFull = 2;
+    public static readonly string[] ModeNames = { "Off", "Race start", "Full race" };
     static int mode = -1;
     public static int Mode
     {
@@ -38,20 +40,23 @@ public class Commentary : MonoBehaviour
         set { mode = Mathf.Clamp(value, 0, ModeNames.Length - 1); PlayerPrefs.SetInt(PrefKey, mode); }
     }
     static Commentary inst;
-    public static bool Talking => inst != null && inst.playing;                 // TeamRadio waits while this is true
+    public static bool Talking => inst != null && (inst.playing || inst.replyClip >= 0); // TeamRadio waits (an answer due too)
     public static bool OwnsStart => inst != null && inst.enabled && inst.owns;   // TeamRadio: no radio check, no "lights out"
 
     // ---------------------------------------------------------------- the start, as GameManager shows it (read only)
     public const int PNone = 0, PIntro = 1, PCard = 2, PForm = 3, PGrid = 4, PRace = 5;
     public sealed class View
     {
-        public bool paused, race, sound = true;
+        public bool paused, results, race, sound = true;
         public EngineAudio audio;
         public int serial, phase;                     // start count (GameManager.startSerial) / PIntro .. PRace
         public float introT, introRelease = -1f;      // the cinematic's clock / the moment the car leaves its pit box (-1 none)
         public bool introPits;                        // the cinematic starts in the pit box (Full, with a pit lane)
         public double raceTime, countdown;
         public bool jumped;
+        // the race (CommentaryRace.cs)
+        public int lap, laps; public bool inPit, seasonRound;
+        public FormulaCar car; public List<AiDriver> rivals; public RaceControl rc;
     }
     // what the script is built from (read once per start, GameManager.CommentaryBrief)
     public sealed class Brief
@@ -64,9 +69,10 @@ public class Commentary : MonoBehaviour
     // ---------------------------------------------------------------- the pack (IMA ADPCM, see make_commentary.py)
     const int MaxLen = 16000 * 9, Chunk = 4000;
     int rate = 16000;
-    byte[] data; int dataStart;
-    readonly Dictionary<string, int> clipOf = new Dictionary<string, int>(256);
-    int[] clipAt = new int[0], clipLen = new int[0];
+    readonly byte[][] pack = new byte[2][]; readonly int[] packStart = new int[2]; // 0 the start, 1 in-race
+    readonly Dictionary<string, int> clipOf = new Dictionary<string, int>(320);
+    readonly List<int> clipAt = new List<int>(320), clipLen = new List<int>(320), clipPack = new List<int>(320);
+    bool racePack;
     static readonly int[] StepTab = {
         7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118,
         130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060,
@@ -76,32 +82,34 @@ public class Commentary : MonoBehaviour
     float[] buf, chunk;
     AudioSource src; AudioClip clip;
 
-    bool LoadPack()
+    // a pack's clips added to the table (both packs share the rate)
+    bool LoadPack(string res, int k)
     {
-        var ta = Resources.Load<TextAsset>("Commentary/comm");
+        var ta = Resources.Load<TextAsset>(res);
         if (ta == null) return false;
         var b = ta.bytes; Resources.UnloadAsset(ta);
         if (b.Length < 12 || b[0] != 'C' || b[1] != 'M' || b[2] != 'T' || b[3] != '1') return false;
-        rate = System.BitConverter.ToInt32(b, 4); int count = System.BitConverter.ToInt32(b, 8), p = 12;
-        clipAt = new int[count]; clipLen = new int[count];
+        int r = System.BitConverter.ToInt32(b, 4), count = System.BitConverter.ToInt32(b, 8), p = 12;
+        if (r < 8000 || r > 48000 || (k > 0 && r != rate)) return false;
+        rate = r;
         for (int i = 0; i < count; i++)
         {
             int nl = b[p++]; string name = System.Text.Encoding.ASCII.GetString(b, p, nl); p += nl;
-            clipLen[i] = System.BitConverter.ToInt32(b, p); clipAt[i] = System.BitConverter.ToInt32(b, p + 4); p += 8;
-            clipOf[name] = i;
+            clipOf[name] = clipAt.Count;
+            clipLen.Add(System.BitConverter.ToInt32(b, p)); clipAt.Add(System.BitConverter.ToInt32(b, p + 4)); clipPack.Add(k); p += 8;
         }
-        dataStart = p; data = b;
-        buf = new float[MaxLen]; chunk = new float[Chunk];
-        return rate >= 8000 && rate <= 48000;
+        packStart[k] = p; pack[k] = b;
+        if (buf == null) { buf = new float[MaxLen]; chunk = new float[Chunk]; }
+        return true;
     }
 
     int Clip(string name) => name != null && clipOf.TryGetValue(name, out int c) ? c : -1;
-    float Seconds(int c) => c >= 0 ? clipLen[c] / (float)rate : 0f;
 
     // one clip into buf from 0, the next 0.2 s zeroed (see Play); returns the sample count
     int Decode(int c)
     {
-        int n = System.Math.Min(clipLen[c], MaxLen - rate / 5), off = dataStart + clipAt[c], pred = 0, ix = 0;
+        var data = pack[clipPack[c]];
+        int n = System.Math.Min(clipLen[c], MaxLen - rate / 5), off = packStart[clipPack[c]] + clipAt[c], pred = 0, ix = 0;
         for (int i = 0; i < n; i++)
         {
             int code = (data[off + (i >> 1)] >> ((i & 1) << 2)) & 15;
@@ -136,7 +144,8 @@ public class Commentary : MonoBehaviour
     // once per start: the lines in priority order (the first one that may play now plays next)
     void Build(Brief s)
     {
-        script.Clear(); finished = false; saidGo = false; reacted = false;
+        script.Clear(); finished = false; saidGo = false; reacted = false; raceOn = false;
+        if (Mode == ModeFull && !racePack) racePack = LoadPack("Commentary/race", 1); // (once, the first race with "Full race")
         string cid = s.circuit;
         bool front = s.slot <= 2, mid = s.slot <= 9, wet = s.weather > 0;
         // phase moments first (they cut ahead of the introduction as their phase begins)
@@ -210,7 +219,7 @@ public class Commentary : MonoBehaviour
     {
         if (playing) src.Stop();
         playing = fading = false; pendingClip = -1; lastEnd = clock;
-        script.Clear(); finished = true;
+        script.Clear(); finished = true; raceOn = false;
     }
 
     // ---------------------------------------------------------------- engine ducking (EngineAudio.voiceDuck: commentary's own)
@@ -229,7 +238,7 @@ public class Commentary : MonoBehaviour
     void Awake()
     {
         inst = this;
-        if (!LoadPack()) { Debug.LogWarning("Commentary: Resources/Commentary/comm.bytes missing"); enabled = false; return; }
+        if (!LoadPack("Commentary/comm", 0)) { Debug.LogWarning("Commentary: Resources/Commentary/comm.bytes missing"); enabled = false; return; }
         src = gameObject.AddComponent<AudioSource>();
         src.playOnAwake = false; src.loop = false; src.spatialBlend = 0f; src.dopplerLevel = 0f; src.priority = 0; src.bypassReverbZones = true;
         clip = AudioClip.Create("Commentary", MaxLen, 1, rate, false);
@@ -247,7 +256,7 @@ public class Commentary : MonoBehaviour
         }
         view.race = false; view.audio = null;
         gm.CommentaryRead(view);
-        bool paused = view.paused;
+        bool paused = view.paused && !view.results; // (the results page: the finish call plays on)
         if (paused != srcPaused) { srcPaused = paused; if (playing) { if (paused) src.Pause(); else src.UnPause(); } }
         if (paused) { Duck(false, dt); return; }
         clock += dt;
@@ -273,9 +282,17 @@ public class Commentary : MonoBehaviour
                 var po = FindLine("pit_open"); if (po != null) { if (view.introPits && view.introRelease > 0f) po.at = view.introRelease + 0.2f; else po.done = true; }
             }
         }
+        // the results page: only the finish call plays on (a retirement, or leaving mid-start: quiet at once)
+        if (raceOn && !raceDone && view.lap > view.laps && Mode == ModeFull) Finish();
+        if (view.results && !(raceOn && raceDone))
+        {
+            if (playing || script.Count > 0 || raceOn) StopAll();
+            Duck(false, dt); return;
+        }
         owns = active && !finished;
         if (view.phase != phaseNow) { phaseNow = view.phase; phaseT = 0f; OnPhase(); } else phaseT += dt;
-        if (active) Direct();
+        if (active && !finished) Direct();
+        else if (raceOn) Race(dt);
         Run(dt);
         Duck(playing, dt);
     }
@@ -301,8 +318,8 @@ public class Commentary : MonoBehaviour
             }
             if (!reacted && since >= 6.5)
             {
-                if (playing || TeamRadio.Talking || clock < lastEnd + GapSame) { if (since > 14) reacted = true; return; }
-                reacted = true; finished = true;
+                if (playing || TeamRadio.Talking || clock < lastEnd + GapSame) { if (since > 14) EndStart(); return; }
+                EndStart();
                 int pos = gm.CommentaryPos(), c;
                 if (view.jumped) c = reactJump;
                 else if (gridPos == 1 && pos == 1) c = reactLead;
@@ -329,6 +346,13 @@ public class Commentary : MonoBehaviour
             Play(l.clip, l.expert);
             return;
         }
+    }
+
+    // the start is over: the race (Full race) or quiet
+    void EndStart()
+    {
+        reacted = true; finished = true; owns = false;
+        if (Mode == ModeFull && racePack) RaceBegin();
     }
 
     void Run(float dt)
@@ -358,8 +382,11 @@ public partial class GameManager
     {
         v.audio = audioEngine; v.sound = sound;
         v.paused = Paused || replaying;
+        v.results = ui != null && ui.page == MenuUI.Page.Results;
         v.race = GridStart && !qualiSession && car != null && rivals != null;
         if (!v.race) return;
+        v.lap = pLap; v.laps = raceLaps; v.inPit = pRun != null; v.seasonRound = InSeasonRound;
+        v.car = car; v.rivals = rivals; v.rc = raceCtl;
         v.serial = startSerial;
         v.raceTime = raceTime; v.countdown = Countdown; v.jumped = jumped;
         v.phase = intro != null ? Commentary.PIntro : StartTyresHold ? Commentary.PCard : form != null ? Commentary.PForm

@@ -132,3 +132,73 @@ def lines():
     add("st_lead", "L", "And our driver holds onto the lead!", 1.2, 0.9)
     add("st_jump", "X", "Hold on, did our driver move before the lights? That looks like a jump start!", 1.15, 0.7)
     return L
+
+
+# ------------------------------------------------------------------ in-race (Settings "Full race"; its own pack, race.bytes)
+def race_lines():
+    L = []
+    def add(name, spk, text, speed, e, rise=0.0): L.append((name, spk, text, speed, e, rise))
+
+    # names: the leader, the winner, a pass on / by the player
+    for key, nm in DRIVERS.items():
+        add(f"lead_{key}", "L", f"{nm} takes the lead!", 1.2, 0.85)
+        add(f"win_{key}", "L", f"{nm} wins the race!", 1.2, 1.0)
+        add(f"by_{key}", "L", f"{nm} is through on our driver!", 1.2, 0.8)
+        add(f"on_{key}", "L", f"Our driver is past {nm}!", 1.2, 0.85)
+    # the player's passes
+    add("ov_a", "L", "Up the inside... and through! What a move from our driver!", 1.2, 0.95)
+    add("ov_b", "L", "And that's a place gained for our driver!", 1.2, 0.8)
+    add("ov_c", "L", "Our driver makes it stick! Brilliant!", 1.2, 0.9)
+    add("ovx_a", "X", "Lovely. Late on the brakes, and no way back for the other car.", 1.14, 0.55)
+    add("ovx_b", "X", "That's how you do it. Patient, then decisive.", 1.14, 0.5)
+    add("ovx_c", "X", "A great exit from the corner set that one up perfectly.", 1.14, 0.5)
+    add("lost_a", "L", "Oh, our driver loses a place there!", 1.2, 0.75)
+    add("lost_b", "L", "And our driver has been passed! That's a place gone.", 1.2, 0.7)
+    add("lostx_a", "X", "Not much our driver could do. The other car just had more speed there.", 1.14, 0.45)
+    add("lostx_b", "X", "A bit too defensive, and it cost a place.", 1.14, 0.45)
+    # the lead
+    add("lead_you_a", "L", "Our driver takes the lead! What a moment!", 1.2, 1.0)
+    add("lead_you_b", "L", "Into the lead goes our driver! Fantastic!", 1.2, 1.0)
+    add("leadx", "X", "Now the hard part. Leading from the front, with everyone chasing.", 1.14, 0.5)
+    add("lead_lost", "L", "And our driver has lost the lead!", 1.2, 0.8)
+    # contact, off the track
+    add("hit_a", "L", "Contact! Our driver has touched another car!", 1.22, 0.95)
+    add("hit_b", "L", "Ooh, that's a big hit for our driver!", 1.22, 0.95)
+    add("hitx_a", "X", "That will need a look. Let's hope there's no damage.", 1.14, 0.5)
+    add("hitx_b", "X", "That could hurt the lap times from here.", 1.14, 0.45)
+    add("off_a", "L", "Wide! Our driver runs off the track!", 1.22, 0.85)
+    add("off_b", "L", "Oh, a moment for our driver! Off the circuit there!", 1.22, 0.85)
+    add("offx", "X", "Lucky to keep it out of the barriers there.", 1.14, 0.5)
+    # battles
+    add("chase_a", "L", "Our driver is right on the gearbox of the car ahead!", 1.2, 0.7)
+    add("chase_b", "L", "The gap is closing! Our driver is reeling them in!", 1.2, 0.7)
+    add("press_a", "L", "Our driver is under real pressure now.", 1.18, 0.6)
+    add("press_b", "L", "There's a car right on our driver's tail!", 1.2, 0.65)
+    add("battlex", "X", "This is getting good. Watch those braking zones.", 1.14, 0.5)
+    # laps, pits, flags, weather
+    add("half", "L", "We're halfway through the race.", 1.17, 0.5)
+    add("togo5", "L", "Five laps to go!", 1.17, 0.6)
+    add("final_a", "L", "Final lap! Here we go!", 1.2, 0.9, 0.1)
+    add("final_lead", "L", "Final lap, and our driver leads! Can they hold on?", 1.2, 0.9, 0.12)
+    add("pit_in", "L", "Our driver is into the pits.", 1.17, 0.55)
+    add("pit_out", "X", "A good stop. Back out on track.", 1.14, 0.45)
+    add("sc_out", "L", "The safety car is out!", 1.2, 0.8)
+    add("vsc_out", "L", "Virtual safety car! Everyone has to slow down.", 1.2, 0.75)
+    add("sc_in", "L", "The safety car comes in this lap. Get ready for the restart!", 1.2, 0.8)
+    add("green", "L", "Green flag! We're racing again!", 1.22, 0.9)
+    add("rain", "L", "And it's starting to rain!", 1.2, 0.8)
+    # quiet spells (the expert)
+    add("fill_a", "X", "Tyre management is going to be crucial in the second half of this race.", 1.13, 0.4)
+    add("fill_b", "X", "The gaps are fairly stable now. Everyone settling into a rhythm.", 1.13, 0.4)
+    add("fill_c", "X", "The track is getting quicker every lap, as more rubber goes down.", 1.13, 0.4)
+    add("fill_d", "X", "Strategy could decide this one. Watch for who blinks first in the pit lane.", 1.13, 0.45)
+    add("fill_e", "X", "Look at the concentration. One small mistake here, and it's all over.", 1.13, 0.45)
+    # the finish
+    add("fin_win", "L", "And our driver wins it! What a drive! What an absolute drive!", 1.2, 1.0)
+    add("fin_winx", "X", "Unbelievable! A flawless race from start to finish!", 1.14, 0.8)
+    add("fin_p2", "L", "Our driver takes the flag in second! On the podium!", 1.2, 0.9)
+    add("fin_p3", "L", "Our driver finishes third! A podium!", 1.2, 0.9)
+    add("fin_pts", "L", "Our driver crosses the line, and it's points today.", 1.18, 0.6)
+    add("fin_out", "L", "Our driver crosses the line. Not the result they wanted today.", 1.17, 0.45)
+    add("fin_champ", "L", "And that makes our driver the champion! What a season!", 1.2, 1.0)
+    return L
