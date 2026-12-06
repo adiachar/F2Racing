@@ -344,7 +344,16 @@ public static class WorldBuilder
                 int i = r == rows ? t.N : r * step;
                 int ii = i % t.N; var p = t.pts[ii];
                 float inner = Wd / 2 + (side > 0 ? t.kerbL[ii] : t.kerbR[ii]) + (park ? 2f : 0f);
-                if (park && (side > 0 ? t.runL[ii] : t.runR[ii]) == SurfaceType.Gravel) inner = Mathf.Max(inner, gOut);
+                // behind a gravel trap the verge starts at its outer edge, but only where the trap covers the whole
+                // span on both sides of this row: the verge's slanted edge where it steps out (or back in) then lies
+                // under the gravel, not in front of it (a row cut back at the trap's first point left a ~2 x 6 m
+                // triangle of no ground at every trap's start, seen through to the land below)
+                if (park)
+                {
+                    var run = side > 0 ? t.runL : t.runR; bool under = true;
+                    for (int q = i - step; q <= i + step - 1 && under; q++) under = run[(q % t.N + t.N) % t.N] == SurfaceType.Gravel;
+                    if (under) inner = Mathf.Max(inner, gOut);
+                }
                 inner -= 0.05f; // tucked under the strip in front
                 float outer = outerMax;
                 for (int k = 0; k < 5; k++)
