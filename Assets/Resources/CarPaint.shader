@@ -356,9 +356,9 @@ Shader "F2/CarPaint"
     // 2026 active aero: the rear wing's two flaps open on the straights (CarModelFlap.cs). The top flap's vertices
     // carry uv.x = 1, the middle flap's 2; each turns about its own trailing edge (model units, along x: the top flap's
     // z -1.955 y 0.905, the middle flap's z -1.917 y 0.845) so its leading edge lifts: fully open, the top flap turns
-    // 0.62 rad (~36 deg) and the middle one 0.38 rad (~22 deg), both then almost flat. The top flap's pylons (3) move
-    // with the point they hang from (z -1.895, y 0.862) and stay upright. float maths only (no compare: the tags are
-    // exact 0 / 1 / 2 / 3); ~20 ALU per vertex, nothing per pixel.
+    // 0.62 rad (~36 deg) and the middle one 0.38 rad (~22 deg), both then almost flat. The pylons between them (3)
+    // stretch across the opening slot: their feet (y 0.818) move with the middle flap, their heads (y 0.870) with the top
+    // flap. float maths only (no compare: the tags are exact 0 / 1 / 2 / 3); ~26 ALU per vertex, nothing per pixel.
     float _Flap;
     void FlapOpen(inout float4 vtx, inout float3 nrm, float tag)
     {
@@ -369,15 +369,17 @@ Shader "F2/CarPaint"
         #endif
         float top = saturate(tag) * saturate(2.0 - tag);       // 1 on the top flap only
         float mid = saturate(tag - 1.0) * saturate(3.0 - tag); // 1 on the middle flap only
-        float hang = saturate(tag - 2.0);                      // 1 on the top flap's pylons only
-        float a = k * ((top + hang) * 0.62 + mid * 0.38);
-        float2 h = lerp(float2(-1.955, 0.905), float2(-1.917, 0.845), mid);
-        float s = sin(a), c = cos(a);
-        float2 p = lerp(vtx.zy, float2(-1.895, 0.862), hang); // a pylon: the point it hangs from turns
-        float2 d = p - h;
-        float2 q = h + float2(c * d.x - s * d.y, s * d.x + c * d.y);
-        vtx.zy = lerp(q, vtx.zy + (q - p), hang);              // ... and the pylon moves with it, upright
-        nrm.zy = lerp(float2(c * nrm.z - s * nrm.y, s * nrm.z + c * nrm.y), nrm.zy, hang);
+        float pyl = saturate(tag - 2.0);                       // 1 on the pylons between them only
+        float up = pyl * saturate((vtx.y - 0.818) * 19.2);     // a pylon: 0 at its foot, 1 at its head
+        float wT = top + up, wM = mid + pyl - up;              // how much of each flap's turn this vertex takes
+        float aT = k * 0.62, aM = k * 0.38;
+        float sT = sin(aT), cT = cos(aT), sM = sin(aM), cM = cos(aM);
+        float2 dT = vtx.zy - float2(-1.955, 0.905), dM = vtx.zy - float2(-1.917, 0.845);
+        float2 qT = float2(-1.955, 0.905) + float2(cT * dT.x - sT * dT.y, sT * dT.x + cT * dT.y);
+        float2 qM = float2(-1.917, 0.845) + float2(cM * dM.x - sM * dM.y, sM * dM.x + cM * dM.y);
+        vtx.zy += wT * (qT - vtx.zy) + wM * (qM - vtx.zy);
+        float2 nT = float2(cT * nrm.z - sT * nrm.y, sT * nrm.z + cT * nrm.y), nM = float2(cM * nrm.z - sM * nrm.y, sM * nrm.z + cM * nrm.y);
+        nrm.zy += wT * (nT - nrm.zy) + wM * (nM - nrm.zy);
     }
     ENDCG
     SubShader
