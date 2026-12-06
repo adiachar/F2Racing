@@ -210,16 +210,17 @@ Shader "F2/CarPaint"
     // brown film that builds from the floor up and towards the tail (the rear wheels' spray), mottled and streaked along
     // the airflow, takes the shine off the paint; on the upward faces at the back, fine specks of tyre rubber (marbles)
     // once the car is close enough to see them. Procedural from the object position: no texture, nothing while g is 0.
-    float _F2GrimeK; // overall strength (CarModelGrime.cs sets it at boot: 1; DebugShots grimek= tries others)
-    void Grime(float3 p, float3 n, float fwm, float g, inout half3 base, inout half coatK, inout half gloss0)
+    float4 _F2GrimeK; // x overall strength, y colour brightness, z how much the shine goes (CarModelGrime.cs sets 1, 1, 1 at boot; DebugShots grimek= grimeb= grimes=)
+    void Grime(float3 p, float3 n, float fwm, float g, inout half3 base, inout half coatK, inout half gloss0, inout half specK)
     {
         float low = smoothstep(0.80, 0.30, p.y), back = smoothstep(1.2, -1.5, p.z);
         float s1 = sin(p.y * 61.0 + sin(p.z * 3.1 + p.x * 7.0) * 2.3), s2 = sin(p.z * 17.0 + p.y * 9.0 + sin(p.x * 31.0) * 1.7);
         float streak = lerp(0.55, 0.55 + 0.30 * s1 + 0.15 * s2, saturate(1.5 - fwm * 60.0)); // (the fine mottling fades out with distance)
-        float dirt = saturate(g * _F2GrimeK * (0.10 + 0.85 * low + 0.45 * back) * streak * 1.6) * 0.82;
-        base = (half3)lerp((float3)base, float3(0.085, 0.07, 0.055), dirt);
-        coatK *= (half)(1.0 - 0.55 * dirt); gloss0 = (half)lerp((float)gloss0, 0.35, dirt * 0.8);
-        float up = smoothstep(0.35, 0.75, n.y) * smoothstep(-0.1, -0.9, p.z) * saturate(g * _F2GrimeK * 1.4);
+        float dirt = saturate(g * _F2GrimeK.x * (0.10 + 0.85 * low + 0.45 * back) * streak * 1.6) * 0.82;
+        base = (half3)lerp((float3)base, float3(0.11, 0.088, 0.064) * _F2GrimeK.y, dirt);
+        float dull = saturate(dirt * _F2GrimeK.z); // (a dusty film is matte: no clear-coat sheen, no broad sun highlight)
+        coatK *= (half)(1.0 - 0.75 * dull); specK *= (half)(1.0 - 0.8 * dull); gloss0 = (half)lerp((float)gloss0, 0.3, dull * 0.8);
+        float up = smoothstep(0.35, 0.75, n.y) * smoothstep(-0.1, -0.9, p.z) * saturate(g * _F2GrimeK.x * 1.4);
         float fadeSp = saturate(2.0 - fwm * 130.0);
         if (up * fadeSp > 0.01)
         {
@@ -244,7 +245,7 @@ Shader "F2/CarPaint"
             base = (half3)lerp((float3)base, CARBON_BASE * wv.x, sk);
             coatK = (half)lerp((float)coatK, 0.35, sk); gloss0 = (half)lerp((float)gloss0, 0.88, sk); specK = (half)lerp((float)specK, wv.y, sk);
         }
-        if (g > 0.004) Grime(op, on, fwm, g * (1.0 - sk), base, coatK, gloss0);
+        if (g > 0.004) Grime(op, on, fwm, g * (1.0 - sk), base, coatK, gloss0, specK);
     }
     // Stickers (see the top). slot: the triangle's sticker slot (mesh UV0.y, 0 = none); op / on: object position and
     // the normal as seen (back faces turned round); dpx / dpy: ddx / ddy of op, taken OUTSIDE any branch (the atlas
