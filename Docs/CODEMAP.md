@@ -25,13 +25,14 @@ the cars' look: model, LODs, decals and liveries, reflections, mirrors, steering
 - `SkidMarks.cs` (122) dark rubber streaks left on the asphalt when a tyre slides, spins or locks.
 - `SteeringWheel.cs` (773) the player's steering wheel in the cockpit. The wheel is a real F1 wheel model (Resources/Wheel:
 
-## Career/ (7 files, 1,250 lines)
+## Career/ (8 files, 1,333 lines)
 the career: season save, goals, story cards, difficulty, driver progression and rating
 
 - `Career.cs` (166) the career's goals (Season.cs keeps the save; Story.cs tells the story; SeasonUI.cs shows both).
 - `CareerDifficulty.cs` (97) GRID Autosport-style difficulty presets (Settings > ASSISTS "Difficulty", the career hub and the
 - `CareerSession.cs` (104) the career's hooks in the game loop (part of GameManager; the career itself: Season.cs, Career.cs,
 - `DriverRating.cs` (121) GT Sport / GT7-style Driver Rating (DR): grades E, D, C, B, A, A+ from DR points.
+- `OnlineGate.cs` (83) the Online mode's unlock rules (level 10, safety A, driver rating D; locks again below safety B); no backend yet.
 - `Progression.cs` (132) Phase 2 driver progression (offline, kept in PlayerPrefs by MenuProfile, MenuDriver.cs):
 - `Season.cs` (423) the career: a saved championship season with a team, tiers, round progress and the story's state.
 - `Story.cs` (214) the career's story: short full-screen cards between rounds (SeasonUI.DrawCard draws them, Paper style).
