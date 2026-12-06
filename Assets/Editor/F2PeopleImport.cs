@@ -18,7 +18,7 @@ public class F2PeopleImport : AssetPostprocessor
 {
     public const string Folder = "Assets/Resources/People2/";
 
-    public override uint GetVersion() => 7;
+    public override uint GetVersion() => 8;
 
     void OnPreprocessTexture()
     {
@@ -40,15 +40,15 @@ public class F2PeopleImport : AssetPostprocessor
         ti.mipmapFilter = TextureImporterMipFilter.BoxFilter;
         ti.streamingMipmaps = false;
         ti.npotScale = TextureImporterNPOTScale.ToNearest;
-        ti.maxTextureSize = 2048;
+        ti.maxTextureSize = 4096;
         ti.filterMode = FilterMode.Trilinear;
         ti.anisoLevel = 1;
         ti.wrapMode = TextureWrapMode.Clamp;
         ti.textureCompression = TextureImporterCompression.Compressed;
         ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
         {
-            name = "Android", overridden = true, maxTextureSize = 2048,
-            format = TextureImporterFormat.ASTC_5x5, textureCompression = TextureImporterCompression.CompressedHQ,
+            name = "Android", overridden = true, maxTextureSize = 4096,
+            format = TextureImporterFormat.ASTC_6x6, textureCompression = TextureImporterCompression.CompressedHQ,
             compressionQuality = 100, resizeAlgorithm = TextureResizeAlgorithm.Mitchell,
         });
         ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
@@ -59,8 +59,9 @@ public class F2PeopleImport : AssetPostprocessor
         });
     }
 
-    // people2_helm: the helmet design masks (Tools/People2/helmets.py): 4 x 4 cells of 512, R / G / B = accent shares, A = pin-line;
-    // linear data, mips, clamp, read only by helmet pixels (People2Helm.cginc); Android ASTC 5x5 (the pin-lines stay clean), WebGL the default
+    // people2_helm: the helmet design cells (Tools/People2/helmets.py): 4 x 4 cells of 768 (3072^2), R / G / B = the accents' weights,
+    // A = ink (white / black, any opacity); linear data, mips, clamp, read only by helmet pixels (People2Helm.cginc); Android ASTC 6x6
+    // (the logos' edges stay clean; 4.2 MB + mips), WebGL 2048 (cells of 512: the logos a little softer, 4 MB DXT5)
     static void Helm(TextureImporter ti)
     {
         ti.textureType = TextureImporterType.Default;
@@ -73,15 +74,15 @@ public class F2PeopleImport : AssetPostprocessor
         ti.mipmapFilter = TextureImporterMipFilter.BoxFilter;
         ti.streamingMipmaps = false;
         ti.npotScale = TextureImporterNPOTScale.None;
-        ti.maxTextureSize = 2048;
+        ti.maxTextureSize = 4096;
         ti.filterMode = FilterMode.Trilinear;
         ti.anisoLevel = 1;
         ti.wrapMode = TextureWrapMode.Clamp;
         ti.textureCompression = TextureImporterCompression.Compressed;
         ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
         {
-            name = "Android", overridden = true, maxTextureSize = 2048,
-            format = TextureImporterFormat.ASTC_5x5, textureCompression = TextureImporterCompression.CompressedHQ,
+            name = "Android", overridden = true, maxTextureSize = 4096,
+            format = TextureImporterFormat.ASTC_6x6, textureCompression = TextureImporterCompression.CompressedHQ,
             compressionQuality = 100, resizeAlgorithm = TextureResizeAlgorithm.Mitchell,
         });
         ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings

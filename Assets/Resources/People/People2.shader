@@ -38,6 +38,7 @@ Shader "F2/People2"
                 float3 pal : TEXCOORD1; float3 lit : TEXCOORD2; float3 add : TEXCOORD3; float3 acc : TEXCOORD4;
                 UNITY_FOG_COORDS(5)
                 float hm : TEXCOORD6;   // 1 on the helmet shell / brow (regions 14, 15): the player's helmet design
+                float3 hv : TEXCOORD7;  // the visor (region 16): z = 1, xy = its own coordinates (the vertex colour B, G: People.cs)
             };
 
             v2f vert (appdata v)
@@ -46,7 +47,9 @@ Shader "F2/People2"
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = v.uv;
                 float4 pal = _Pal[(int)(v.color.r * 255.0 + 0.5)];
-                o.acc = _Pal[(int)(v.color.g * 255.0 + 0.5)].rgb;
+                float rg = v.color.r * 255.0;
+                float isV = (rg > 15.5 && rg < 16.5) ? 1.0 : 0.0;
+                o.acc = _Pal[isV > 0.5 ? 0 : (int)(v.color.g * 255.0 + 0.5)].rgb;
                 float3 n = normalize(UnityObjectToWorldNormal(v.normal));
                 float3 wp = mul(unity_ObjectToWorld, v.vertex).xyz;
                 float3 L = normalize(_WorldSpaceLightPos0.xyz);
@@ -60,8 +63,8 @@ Shader "F2/People2"
                 float fr = 1.0 - saturate(dot(n, V)); fr *= fr;
                 float3 refl = ShadeSH9(float4(reflect(-V, n), 1.0)) * (gloss * gloss) * (0.15 + 0.6 * fr);
                 o.pal = pal.rgb;
-                float rg = v.color.r * 255.0;
                 o.hm = (rg > 13.5 && rg < 15.5) ? 1.0 : 0.0;
+                o.hv = float3(v.color.b, v.color.g, isV);
                 o.lit = diff * _LightColor0.rgb + amb * 1.1;
                 o.add = spec * _LightColor0.rgb + refl + fr * 0.06 * amb; // (+ a faint sheen at grazing angles: cloth, skin)
                 UNITY_TRANSFER_FOG(o, o.pos);
@@ -74,7 +77,14 @@ Shader "F2/People2"
                 float amt = saturate(t.a * 2.0), share = saturate(t.a * 2.0 - 1.0);
                 float3 alb = lerp(t.rgb, lerp(i.pal, i.acc, share) * t.rgb * 2.0, amt);
                 UNITY_BRANCH if (i.hm > 0.5 && _Pal[23].w > 1.5) alb = F2HelmAlbedo(i.uv, _Pal[23].w);   // the player's helmet design (People2Helm.cginc)
-                fixed4 c = fixed4(alb * i.lit + i.add, 1);
+                float3 shown = alb * i.lit + i.add;
+                UNITY_BRANCH if (i.hv.z > 0.5 && _Pal[23].w > 1.5)   // the design's mirror visor, the cheap way (the hero shader has the full one)
+                {
+                    float vv = saturate(i.hv.y);
+                    float3 tint = lerp(_Pal[23].rgb, i.pal, smoothstep(0.0, 0.85, vv * 0.8 + 0.25));
+                    shown = lerp(tint * (0.30 + 0.45 * i.lit) + i.add, _Pal[15].rgb * i.lit * 0.8, smoothstep(0.80, 0.84, vv));
+                }
+                fixed4 c = fixed4(shown, 1);
                 UNITY_APPLY_FOG(i.fogCoord, c);
                 c.rgb = F2Grade(c.rgb);
                 return c;

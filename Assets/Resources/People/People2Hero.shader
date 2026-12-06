@@ -77,6 +77,7 @@ Shader "F2/People2Hero"
                 UNITY_FOG_COORDS(6)
                 float occ : TEXCOORD7;
                 float hm : TEXCOORD8;   // 1 on the helmet shell / brow (regions 14, 15): the player's helmet design
+                float3 hv : TEXCOORD9;  // the visor (region 16): z = 1, xy = its own coordinates (People.cs puts them in the vertex colour B, G)
             };
 
             v2f vert (appdata v)
@@ -85,13 +86,15 @@ Shader "F2/People2Hero"
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = v.uv;
                 o.pal = _Pal[(int)(v.color.r * 255.0 + 0.5)];
-                o.acc = _Pal[(int)(v.color.g * 255.0 + 0.5)].rgb;
+                float rg = v.color.r * 255.0;
+                float isV = (rg > 15.5 && rg < 16.5) ? 1.0 : 0.0;
+                o.acc = _Pal[isV > 0.5 ? 0 : (int)(v.color.g * 255.0 + 0.5)].rgb;
                 o.wn = UnityObjectToWorldNormal(v.normal);
                 o.wt = float4(UnityObjectToWorldDir(v.tangent.xyz), v.tangent.w * unity_WorldTransformParams.w);
                 o.wp = mul(unity_ObjectToWorld, v.vertex).xyz;
-                float rg = v.color.r * 255.0;
                 o.hm = (rg > 13.5 && rg < 15.5) ? 1.0 : 0.0;
-                o.occ = v.color.b;   // (pack v3: the hero's occlusion baked in its bind pose; 0 = open)
+                o.hv = float3(v.color.b, v.color.g, isV);
+                o.occ = isV > 0.5 ? 0.0 : v.color.b;   // (pack v3: the hero's occlusion baked in its bind pose; 0 = open)
                 UNITY_TRANSFER_FOG(o, o.pos);
                 return o;
             }
@@ -169,6 +172,12 @@ Shader "F2/People2Hero"
                 // the camera falls off a little, as round a form under a soft box
                 float form = lerp(1.0, 0.80 + 0.20 * sqrt(nv), matte);
                 float3 col = alb * lit * form + sheen * cav + (spec * kocc * _LightColor0.rgb + refl) * cav + fr * 0.04 * amb;
+                // the helmet design's mirror visor (People2Helm.cginc): a dichroic gradient with a sun strip, not the flat smoked glass
+                UNITY_BRANCH if (i.hv.z > 0.5 && _Pal[23].w > 1.5)
+                {
+                    float3 e = ShadeSH9(float4(R, 1.0)) * 0.9 * ao + box * (0.5 * _LightColor0.rgb + 0.3) * 1.8;
+                    col = F2VisorColour(i.pal.rgb, _Pal[23].rgb, saturate(i.hv.y), R, nv, diff * kocc, e, spec * kocc * _LightColor0.rgb);
+                }
                 // a camera's shoulder (Adi: under the bright menu light the suit looked flat and fake, the red at full
                 // strength and the white blown out): the brightest channel rolls off above 0.5 towards 0.88 with the hue
                 // kept, so lit white still shows its folds, and strong highlights lose a little colour as on film

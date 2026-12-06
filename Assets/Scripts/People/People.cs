@@ -389,6 +389,7 @@ public static class People
                                      weight0 = bwt[i * 4] * k, weight1 = bwt[i * 4 + 1] * k, weight2 = bwt[i * 4 + 2] * k, weight3 = bwt[i * 4 + 3] * k };
         }
         for (int i = 0; i < tri.Length; i++) tri[i] = r.ReadUInt16();
+        VisorCoords(pos, col);
         int[] trh = null;
         if (nh > 0) { trh = new int[nh * 3]; for (int i = 0; i < trh.Length; i++) trh[i] = r.ReadUInt16(); }
         var m = new Mesh { name = name, hideFlags = HideFlags.DontUnloadUnusedAsset };
@@ -788,12 +789,33 @@ public static class People
     // the classic helmet (red shell, white band: the atlas' own band design)
     public static void ClassicHelmet(Vector4[] pal) { P(pal, RHelmet, HeroHelmetShell, 0.8f); P(pal, RHelmetTop, HeroHelmetBand, 0.8f); }
     // a helmet DESIGN (People2Helm.cginc, Tools/People2/helmets.py): cell = the mask in Resources/People2/people2_helm.png (1..15),
-    // colours: shell, accents 1..3. The shader finds it in palette slots 15 / 21 / 22 and the cell in slot 23's gloss (2 + cell).
+    // colours: shell, accents 1..3, the visor's two tints. The shader finds them in palette slots 15 / 21 / 22 / 16 / 23 and the cell in slot 23's gloss (2 + cell).
     public const int HelmCells = 16, HelmA2 = 21, HelmA3 = 22, HelmSlot = 23;
-    public static void HelmetDesign(Vector4[] pal, int cell, Color shell, Color a1, Color a2, Color a3)
+    // the visor: its upper tint in slot 16 (RVisor), the lower one in slot 23's rgb (the sun strip takes accent 1)
+    public static void HelmetDesign(Vector4[] pal, int cell, Color shell, Color a1, Color a2, Color a3, Color visorTop, Color visorBottom)
     {
         P(pal, RHelmet, shell, 0.85f); P(pal, RHelmetTop, a1, 0.85f); P(pal, HelmA2, a2, 0.85f); P(pal, HelmA3, a3, 0.85f);
-        pal[HelmSlot] = new Vector4(0f, 0f, 0f, 2f + cell);
+        P(pal, RVisor, visorTop, 1f);
+        var vb = visorBottom.linear;
+        pal[HelmSlot] = new Vector4(vb.r, vb.g, vb.b, 2f + cell);
+    }
+    // the visor (region 16) carries its own coordinates in its vertex colour (G = 0 at its lower edge .. 1 at the top, B = 0 .. 1
+    // across) for the design's mirror visor (People2Helm.cginc); the shaders ignore G / B on region 16 otherwise. Per mesh.
+    internal static void VisorCoords(Vector3[] pos, Color32[] col)
+    {
+        float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue; int n = 0;
+        for (int i = 0; i < col.Length; i++)
+        {
+            if (col[i].r != RVisor) continue;
+            n++; x0 = Mathf.Min(x0, pos[i].x); x1 = Mathf.Max(x1, pos[i].x); y0 = Mathf.Min(y0, pos[i].y); y1 = Mathf.Max(y1, pos[i].y);
+        }
+        if (n < 3 || x1 - x0 < 1e-5f || y1 - y0 < 1e-5f) return;
+        for (int i = 0; i < col.Length; i++)
+        {
+            if (col[i].r != RVisor) continue;
+            col[i].g = (byte)Mathf.RoundToInt(255f * Mathf.InverseLerp(y0, y1, pos[i].y));
+            col[i].b = (byte)Mathf.RoundToInt(255f * Mathf.InverseLerp(x0, x1, pos[i].x));
+        }
     }
     // the design masks (one 2048^2 texture, read only by helmet pixels): false without the file
     static Texture2D helmTex;

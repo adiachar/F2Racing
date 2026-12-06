@@ -90,7 +90,7 @@ drivers, pit crews and people in the pits: models, animation, body clearance
 - `DriverWave.cs` (182) the player's driver waving to the crowd from the cockpit on the cool-down lap (PostRace.cs calls it
 - `People.cs` (1029) rigged, animated low-poly people for the pits (crew, engineers, mechanics, people walking in the lane).
 - `PeopleCapsules.cs` (68) soft shadows of the hero driver's helmet and arms on his own suit, from capsules (Adi: the game
-- `PlayerHelmet.cs` (115) which helmet the player wears: Auto follows his suit, Classic, a team's, or one of 15 designs in 3 chosen colours (saved `helmet`, `helmCol`); People.HeroHelmet asks it.
+- `PlayerHelmet.cs` (152) which helmet the player wears: Auto follows his suit, Classic, a team's (11, each with its own badge, name and sponsors), or one of 4 free designs in 3 chosen colours, under one of 9 mirror visors (saved `helmet`, `helmCol`, `helmVisor`); People.HeroHelmet asks it.
 - `PlayerSuit.cs` (45) which team's suit the player wears: one saved current suit (key `suit`) for the home screen, walk-to-car, story film, in-car driver, podium and pit crew.
 - `PeoplePits.cs` (150) the people around the pit boxes that are not the stop crew (PitCrew.cs): engineers on stools at the
 - `PitCrew.cs` (1009) an animated pit stop with a real F1-style pit crew. One crew (18 crew members, two engineers in headsets
@@ -149,7 +149,7 @@ engine and rival audio (synthesised), team radio, commentary
 every screen: UiKit, menus, settings, career pages, race HUD and maps
 
 - `MenuDriver.cs` (389) the Driver page of the front end (MenuUI), and the player's profile (MenuProfile).
-- `MenuHelmet.cs` (124) the Helmet page of the Driver section (MenuUI, Page.Helmet): Auto / Classic / Team / Design, swatches for the colours (PlayerHelmet.cs).
+- `MenuHelmet.cs` (135) the Helmet page of the Driver section (MenuUI, Page.Helmet): Auto / Classic / Team / Design, swatches for the colours, a Visor stepper (PlayerHelmet.cs).
 - `MenuHome.cs` (128) the Home page of the front end (MenuUI, Page.Start) in the "Paper" look (UiKit.cs), over the 3D studio
 - `MenuPlay.cs` (419) the Play flow of the front end (MenuUI, Page.Play) in the "Paper" look (UiKit.cs): one screen per
 - `MenuPractice.cs` (76) the Play flow's Practice mode (MenuPlay.cs): the circuit's lap records for the chosen car

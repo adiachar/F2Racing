@@ -6,8 +6,9 @@
 //     Auto    his helmet follows his suit (a championship team's, else his own livery's: PlayerSuit.cs)
 //     Classic the original red helmet with the white band
 //     Team    ‹ team ›       the 11 team helmets, each in its own colours
-//     Design  ‹ design ›     15 patterns in three colours of his choice: swatch rows for the shell, the main and the detail colour
-// All saved by PlayerHelmet.cs ("helmet", "helmCol"). Nothing allocates per frame: the headline is rebuilt when the choice moves.
+//     Design  ‹ design ›     4 designs in three colours of his choice: swatch rows for the shell, the main and the detail colour
+// and, in the left column under the name, a Visor stepper (Default | 9 mirror visors) for every helmet but the Classic.
+// All saved by PlayerHelmet.cs ("helmet", "helmCol", "helmVisor"). Nothing allocates per frame: the headline is rebuilt when the choice moves.
 using UnityEngine;
 
 public sealed partial class MenuUI
@@ -15,7 +16,7 @@ public sealed partial class MenuUI
     const string KeyHelmet = "helmet";
     static readonly string[] HelmetModes = { "Auto", "Classic", "Team", "Design" };
     static readonly string[] HelmetSwatchRows = { "Shell", "Main", "Detail" };
-    static string[] helmetTeamNames, helmetDesignNames;
+    static string[] helmetTeamNames, helmetDesignNames, helmetVisorNames;
     int helmetLastTeam = -1, helmetLastDesign = -1;
     int helmetNameKey = int.MinValue; string helmetName = "", helmetSub = "";
     internal static bool ShotHelmetFlag;                      // DebugShots menu=helmet
@@ -32,6 +33,9 @@ public sealed partial class MenuUI
             for (int i = 0; i < helmetTeamNames.Length; i++) helmetTeamNames[i] = Livery.Teams[i].name;
             helmetDesignNames = new string[PlayerHelmet.PatternCount];
             for (int i = 0; i < helmetDesignNames.Length; i++) helmetDesignNames[i] = PlayerHelmet.Patterns[i + 1];
+            helmetVisorNames = new string[PlayerHelmet.VisorCount + 1];
+            helmetVisorNames[0] = "Default";
+            for (int i = 0; i < PlayerHelmet.VisorCount; i++) helmetVisorNames[i + 1] = PlayerHelmet.VisorNames[i];
         }
         int key = PlayerHelmet.Choice * 100003 + PlayerSuit.Version * 7 + PlayerHelmet.Swatch(0);
         if (key == helmetNameKey) return;
@@ -57,6 +61,13 @@ public sealed partial class MenuUI
         UiKit.Kicker(new Rect(left.x + U(1), left.y + U(60), lw, U(14)), "Helmet", 9.4f);
         UiKit.Text(new Rect(left.x, left.y + U(76), lw, U(40)), helmetName, UiKit.HeavyItalic, UiKit.Fit(helmetName, UiKit.HeavyItalic, 30f, lw - U(6), 14f), UiKit.Fg);
         UiKit.Text(new Rect(left.x + U(1), left.y + U(118), lw, U(18)), helmetSub, UiKit.Medium, 11f, UiKit.InkSub);
+        if (mode != 1)                                       // the visor: any helmet but the Classic
+        {
+            UiKit.Kicker(new Rect(left.x + U(1), left.y + U(150), lw, U(13)), "Visor", 8.5f);
+            int vi = PlayerHelmet.Visor + 1;
+            int nv = UiKit.Stepper(new Rect(left.x, left.y + U(165), lw, U(38)), helmetVisorNames[vi], vi, helmetVisorNames.Length, true, 13f);
+            if (nv != vi) { PlayerHelmet.SetVisor(nv - 1); restyleDue = true; }
+        }
         UiKit.PopAlpha();
 
         // ---- right: the choices
