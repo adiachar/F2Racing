@@ -105,7 +105,7 @@ public static class Grade
             case TimeOfDay.Kind.Evening: // golden hour: warm, a touch more contrast. The orange comes from the low sun; the
                 // tint keeps green in the middle (a red-up / green-down tint turned the blue sky fill in the shade purple and
                 // the tyres rust) and the lift stays near-neutral (a blue lift made the shadows violet)
-                g.tint = Mul(g.tint, V(1.05f, 1.00f, 0.88f)); g.contrast += 0.04f; g.exposure *= 1.10f;
+                g.tint = Mul(g.tint, V(1.05f, 1.02f, 0.88f)); g.contrast += 0.04f; g.exposure *= 1.155f; // (Dec 6: green 1.00 -> 1.02 and exposure 1.10 -> 1.155 with Sky's cooler shade)
                 g.lift += V(0.002f, 0.002f, 0.003f); g.gain = Mul(g.gain, V(1.01f, 1.00f, 0.98f));
                 break;
             case TimeOfDay.Kind.Night:   // floodlit: neutral-cool white light, deep blacks, punchy

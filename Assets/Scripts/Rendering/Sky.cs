@@ -143,7 +143,7 @@ public class Sky : MonoBehaviour
                 // (213,237,146): one tint for every circuit with the red channel not starved, and a taller peach haze band
                 // (CloudParams) over the bottom degrees: warm orange at the horizon -> pale -> soft blue, no green
                 k.tint = SunsetTint; k.atmosphere = 1.4f; k.exposure = 1.2f; k.haze = Mathf.Max(k.haze, 0.9f);
-                k.fog = Color.Lerp(k.fog, new Color(0.86f, 0.62f, 0.44f), TuneFog >= 0f ? TuneFog : 0.8f); // as seen on screen (Setup divides the grade out)
+                k.fog = Color.Lerp(k.fog, new Color(0.86f, 0.62f, 0.44f), TuneFog >= 0f ? TuneFog : 0.5f); // as seen on screen (Setup divides the grade out); 0.8 browned the mid distance
                 cloudLit = new Color(1f, 0.82f, 0.66f) * 0.92f; cloudShade = new Color(0.85f, 0.78f, 0.80f); cloudSun = new Color(1.4f, 0.85f, 0.42f);
                 todGlare = 1.25f; wetGrey = 0.75f;
                 break;
@@ -245,9 +245,13 @@ public class Sky : MonoBehaviour
                 RenderSettings.ambientSkyColor = new Color(0.62f, 0.69f, 0.81f); RenderSettings.ambientEquatorColor = new Color(0.55f, 0.56f, 0.57f);
                 break;
             case TimeOfDay.Kind.Evening: // golden hour: a strong, low, warm sun lights every wall that faces it
-                sun.transform.rotation = Quaternion.Euler(PhotoSunElev(t, 13f), 70, 0); sun.color = new Color(1f, 0.80f, 0.56f); sun.intensity = 2.0f; ambGain = 1.0f; carSun = 1.72f;
-                sky = new Color(0.33f, 0.33f, 0.36f); // the dusk dome is orange low down, blue above: near-neutral fill (0.29,0.32,0.45 made the shade purple)
-                RenderSettings.ambientSkyColor = new Color(0.56f, 0.57f, 0.63f); RenderSettings.ambientEquatorColor = new Color(0.58f, 0.52f, 0.46f);
+                // Dec 6 (lighting lane, Adi's roadmap item 3): warm sun, cool shade. The shade was a murky brown (road ~50 sRGB,
+                // olive grass): a cleaner, brighter sky fill with more green than blue in it (blue-heavy fills went purple
+                // under the warm sun and grade), a yellower and stronger sun (the orange one turned sunlit asphalt pink with
+                // the blue fill), less orange fog (Look) and a little more exposure (Grade.At). Shade road ~65, blue-grey.
+                sun.transform.rotation = Quaternion.Euler(PhotoSunElev(t, 13f), 70, 0); sun.color = new Color(1f, 0.80f, 0.504f); sun.intensity = 2.3f; ambGain = 1.25f; carSun = 1.98f;
+                sky = new Color(0.33f, 0.376f, 0.432f); // the dusk dome: orange low down, blue above
+                RenderSettings.ambientSkyColor = new Color(0.532f, 0.57f, 0.668f); RenderSettings.ambientEquatorColor = new Color(0.551f, 0.52f, 0.488f);
                 RenderSettings.ambientGroundColor *= new Color(1f, 0.85f, 0.7f);
                 break;
             case TimeOfDay.Kind.Night:   // the "sun" is the moon; the cars get the floodlights (Create)
