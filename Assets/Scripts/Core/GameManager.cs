@@ -1482,13 +1482,24 @@ public partial class GameManager : MonoBehaviour
         if (i0 >= recCount - 1) { StopReplay(); return; }
         float a = f - i0;
         int k0 = (recHead - recCount + i0 + 2 * RecCap) % RecCap, k1 = (k0 + 1) % RecCap;
-        void Show(CarModel m, RecPose p, RecPose q)
+        int km = i0 > 0 ? (k0 + RecCap - 1) % RecCap : k0, k2 = i0 + 2 < recCount ? (k1 + 1) % RecCap : k1; // neighbours for the smooth curve
+        float wr = (float)car.cfg.wheelRadius;
+        // position on a Catmull-Rom curve through the 30 Hz poses (a straight line between them made the car's speed step
+        // 30 times a second: the replay "lag"); the wheel spin follows the distance driven (a wheel turns several
+        // radians per pose at speed, so the recorded angle alone can not be blended)
+        void Show(CarModel m, RecPose o, RecPose p, RecPose q, RecPose n)
         {
             double dh = System.Math.Atan2(System.Math.Sin(q.h - p.h), System.Math.Cos(q.h - p.h));
-            m.Apply(p.x + (q.x - p.x) * a, p.y + (q.y - p.y) * a, p.h + dh * a, p.d + (q.d - p.d) * a, p.sf, p.sr, p.lon + (q.lon - p.lon) * a, p.lat + (q.lat - p.lat) * a);
+            float a2 = a * a, a3 = a2 * a;
+            float cx = 0.5f * (2f * p.x + (q.x - o.x) * a + (2f * o.x - 5f * p.x + 4f * q.x - n.x) * a2 + (3f * p.x - o.x - 3f * q.x + n.x) * a3);
+            float cy = 0.5f * (2f * p.y + (q.y - o.y) * a + (2f * o.y - 5f * p.y + 4f * q.y - n.y) * a2 + (3f * p.y - o.y - 3f * q.y + n.y) * a3);
+            float dx = q.x - p.x, dy = q.y - p.y, turn = Mathf.Sqrt(dx * dx + dy * dy) / wr;
+            float sf = p.sf + turn * a + Mathf.DeltaAngle(0, (q.sf - p.sf - turn) * Mathf.Rad2Deg) * Mathf.Deg2Rad * a;
+            float sr = p.sr + turn * a + Mathf.DeltaAngle(0, (q.sr - p.sr - turn) * Mathf.Rad2Deg) * Mathf.Deg2Rad * a;
+            m.Apply(cx, cy, p.h + dh * a, p.d + (q.d - p.d) * a, sf, sr, p.lon + (q.lon - p.lon) * a, p.lat + (q.lat - p.lat) * a);
             m.SetBrake(p.brake);
         }
-        Show(model, recMe[k0], recMe[k1]);
+        Show(model, recMe[km], recMe[k0], recMe[k1], recMe[k2]);
         // near cars (as the live race: the zoomed TV lens counts distance as shorter by the zoom) use the detailed model,
         // the others the light one
         float zoom = Mathf.Clamp(cam.fieldOfView / 62f, 0.05f, 1f); Vector3 cp = cam.transform.position;
@@ -1498,7 +1509,7 @@ public partial class GameManager : MonoBehaviour
             float ddx = pr.x - cp.x, ddz = pr.y - cp.z;
             bool near = (ddx * ddx + ddz * ddz) * zoom * zoom < (rivalNear[i] ? 60f * 60f : 52f * 52f) || rivalFar[i] == null;
             if (near != rivalNear[i]) { rivalNear[i] = near; rivalModels[i].gameObject.SetActive(near); if (rivalFar[i] != null) rivalFar[i].gameObject.SetActive(!near); }
-            Show(near ? rivalModels[i] : rivalFar[i], pr, recRiv[i][k1]);
+            Show(near ? rivalModels[i] : rivalFar[i], recRiv[i][km], pr, recRiv[i][k1], recRiv[i][k2]);
         }
     }
 
