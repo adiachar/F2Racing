@@ -45,7 +45,7 @@ public sealed class MenuStudio
     int savedFps = -1; bool fogWas, fogOff;
     Vector3 camPos, camLook; float camFov; bool camSet; float zoom = 1f, zoomY = 0.8f; // (?zoom= ?zoomy=: closer shots for checking)
     float driverYaw, spinVel, dragLastX, dragLastT; bool dragging;
-    int lastShot = -1; float yawGoal, helmYaw = -32f; bool yawEase;   // the Helmet page turns him to a three-quarter view (drag still turns him)
+    int lastShot = -1; float yawGoal, helmYaw = -60f; bool yawEase;   // the Helmet page turns him to a three-quarter view (drag still turns him)
     int gKind = -1, gLast = -1; float gT, gLen, nextG;          // the current gesture (-1 none), its time and length
     int calfR = -1, footR = -1;                                // the right calf and foot bones (People has no constants for them)
     // the menu stance (Adi: "need better stance"): 0 the old relaxed idle, 1 arms folded, 2 hands on hips, 3 one hand
@@ -165,7 +165,7 @@ public sealed class MenuStudio
         if (pose == 5) BuildHelmet(hm);
         if (calfR < 0 || footR < 0) pose = 0;
         bodyYaw = pose == 0 ? 0f : DebugShots.GetF(q, "byaw", -12f); // a quarter turn: his left shoulder towards the camera
-        helmYaw = DebugShots.GetF(q, "hyaw", -32f);                   // the Helmet page's turn (DebugShots hyaw=)
+        helmYaw = DebugShots.GetF(q, "hyaw", -60f);                   // the Helmet page's turn (DebugShots hyaw=)
         rig.tr.localRotation = Quaternion.Euler(0f, 180f + bodyYaw, 0f);
         clear = rigSmr != null && rigSmr.sharedMesh != null && rigSmr.sharedMesh.isReadable ? new BodyClear(rig, rigSmr.sharedMesh) : null;
         clipDbg = DebugShots.GetInt(q, "clipdbg", 0) == 1; clipLogT = 0f; useClear = DebugShots.GetInt(q, "clear", 1) == 1;

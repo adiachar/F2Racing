@@ -1056,7 +1056,7 @@ public partial class GameManager
                 // on the road, low and long: Teo and his car against the wall in the rain
                 float e = PrSmooth(u / 0.55f);
                 Vector3 p = PrAbove(car - o * (8.5f - 1.0f * e) - tg * 4.5f + Vector3.up * 1.25f, 1.0f);
-                Cam(p, Vector3.Lerp(head - Vector3.up * 0.3f, car + Vector3.up * 0.4f, 0.35f), 30f, -0.18f, 0.05f, Hand(0.16f, 0.4f, 5.3f, lt), 0.5f);
+                Cam(p, Vector3.Lerp(head - Vector3.up * 0.3f, car + Vector3.up * 0.4f, 0.35f), 34f, -0.18f, 0.05f, Hand(0.16f, 0.4f, 5.3f, lt), 0.5f);
             }
             else
             {
