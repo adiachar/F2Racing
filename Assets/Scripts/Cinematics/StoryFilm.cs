@@ -58,6 +58,7 @@ using UnityEngine;
 // the setting and the hand-over between the career page (SeasonUI) and the film (GameManager.StoryFilm)
 public static class StoryFilms
 {
+    public static int ShotTeam = -1; // shot builds: the career team for story shots (DebugShots team=N); -1 = the first midfield team
     public const int ModeFilm = 0, ModeCards = 1, ModeOff = 2;
     public static readonly string[] ModeNames = { "Film", "Cards", "Off" };
     static int mode = -1;
@@ -163,6 +164,7 @@ public partial class GameManager
     static List<StoryCard> StoryShotCards(string name, int round)
     {
         if (!Season.Active) Season.Load();
+        if (StoryFilms.ShotTeam >= 0 && StoryFilms.ShotTeam < Season.Teams.Count && (!Season.Active || Season.Data.team != StoryFilms.ShotTeam)) Season.New(StoryFilms.ShotTeam); // (shot param team=N)
         if (!Season.Active)
         {
             int team = 0;
