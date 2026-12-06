@@ -114,6 +114,10 @@ public partial class GameManager
         if (map < 0) { shots.Fail("unknown track " + tr); map = System.Array.FindIndex(Circuits.All, c => c.id == "monza"); if (map < 0) map = 0; }
         mapIdx = map; playground = false;
         shotCars = Mathf.Clamp(DebugShots.GetInt(q, "cars", 6), 0, StartGrid.Slots - 1);
+        // team=0..N: the player's car in that rival team's livery (Livery.Teams); livery=0..5: one of the player's own (Livery.Player). For livery sheets.
+        int shotTeam = DebugShots.GetInt(q, "team", -1);
+        if (shotTeam >= 0) { Livery.Player[0] = Livery.Teams[Mathf.Clamp(shotTeam, 0, Livery.Teams.Length - 1)]; liveryIdx = 0; }
+        else if (DebugShots.Get(q, "livery", "") != "") liveryIdx = Mathf.Clamp(DebugShots.GetInt(q, "livery", 0), 0, Livery.Player.Length - 1);
         shotHud = DebugShots.Get(q, "hud", "0") == "1";
         shotIntro = DebugShots.Get(q, "intro", "") != ""; // intro=t1,t2,...: frames of the pre-race intro (PreRace.cs)
         shotTyres = DebugShots.Get(q, "tyrepick", "0") == "1"; // the starting-tyres card (TyrePit.cs)
