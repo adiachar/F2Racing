@@ -13,6 +13,10 @@ public partial class CarModel
     static readonly int GrimeId = Shader.PropertyToID("_Grime");
     float grime, grimeShown = -1f;
     public static float ShotGrime = -1f; // DebugShots grime=: >= 0 overrides every car's grime (screenshots)
+    public static float GrimeK = 1f;     // overall strength (CarPaint _F2GrimeK; DebugShots grimek= tries others)
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void GrimeBoot() { SetGrimeK(1f); }
+    public static void SetGrimeK(float k) { GrimeK = k; Shader.SetGlobalFloat("_F2GrimeK", k); }
 
     void FeedGrime(float metres, bool onTrack)
     {

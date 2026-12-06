@@ -210,22 +210,23 @@ Shader "F2/CarPaint"
     // brown film that builds from the floor up and towards the tail (the rear wheels' spray), mottled and streaked along
     // the airflow, takes the shine off the paint; on the upward faces at the back, fine specks of tyre rubber (marbles)
     // once the car is close enough to see them. Procedural from the object position: no texture, nothing while g is 0.
+    float _F2GrimeK; // overall strength (CarModelGrime.cs sets it at boot: 1; DebugShots grimek= tries others)
     void Grime(float3 p, float3 n, float fwm, float g, inout half3 base, inout half coatK, inout half gloss0)
     {
         float low = smoothstep(0.80, 0.30, p.y), back = smoothstep(1.2, -1.5, p.z);
         float s1 = sin(p.y * 61.0 + sin(p.z * 3.1 + p.x * 7.0) * 2.3), s2 = sin(p.z * 17.0 + p.y * 9.0 + sin(p.x * 31.0) * 1.7);
         float streak = lerp(0.55, 0.55 + 0.30 * s1 + 0.15 * s2, saturate(1.5 - fwm * 60.0)); // (the fine mottling fades out with distance)
-        float dirt = saturate(g * (0.15 + 0.60 * low + 0.35 * back) * streak * 1.3) * 0.75;
-        base = (half3)lerp((float3)base, float3(0.17, 0.145, 0.12), dirt);
+        float dirt = saturate(g * _F2GrimeK * (0.10 + 0.85 * low + 0.45 * back) * streak * 1.6) * 0.82;
+        base = (half3)lerp((float3)base, float3(0.085, 0.07, 0.055), dirt);
         coatK *= (half)(1.0 - 0.55 * dirt); gloss0 = (half)lerp((float)gloss0, 0.35, dirt * 0.8);
-        float up = smoothstep(0.35, 0.75, n.y) * smoothstep(-0.1, -0.9, p.z) * saturate(g * 1.4);
+        float up = smoothstep(0.35, 0.75, n.y) * smoothstep(-0.1, -0.9, p.z) * saturate(g * _F2GrimeK * 1.4);
         float fadeSp = saturate(2.0 - fwm * 130.0);
         if (up * fadeSp > 0.01)
         {
             float2 c = p.xz * 55.0, id = floor(c), lc = frac(c) - 0.5;
             float h = frac(sin(dot(id, float2(12.9898, 78.233))) * 43758.5453), h2 = frac(h * 91.7);
             float d = length(lc - (float2(h2, frac(h * 37.3)) - 0.5) * 0.5);
-            float spk = (1.0 - smoothstep(0.07, 0.13, d)) * step(1.0 - 0.30 * g, h);
+            float spk = (1.0 - smoothstep(0.09, 0.16, d)) * step(1.0 - 0.40 * g, h);
             base = (half3)lerp((float3)base, float3(0.02, 0.02, 0.022), spk * up * fadeSp * 0.85);
         }
     }
