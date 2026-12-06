@@ -439,9 +439,18 @@ public partial class GameManager
         var liveryNames = new string[Livery.Player.Length]; for (int i = 0; i < liveryNames.Length; i++) liveryNames[i] = Livery.Player[i].name;
         game.Choice("Livery", "Your car's colours.", liveryNames, 0, () => liveryIdx, v => { liveryIdx = v; if (model != null) model.SetLivery(Livery.Player[liveryIdx]); }).NoReset();
         game.Button("Restart", "Start this session again from the grid.", () => "Restart session", () => { ResetCar(); CloseSettings(); }).HiddenWhen(() => !InRace || !RestartOk);
+        game.Button("Retire from race", "Give up this championship race: you finish DNF with no points and go to the results. Tap twice.", RetireLabel, RetireTap).HiddenWhen(() => !CanRetire);
         game.Button("Leave", "End this session and go to the start menu. Career: leaving qualifying = no time (back of the grid); leaving a race on Hard or above = retired.", () => "Back to menu", () => { CloseSettings(); ui.page = MenuUI.Page.Start; }).HiddenWhen(() => !InRace);
         game.Button("Reset progress (debug)", "Level, XP, safety rating and career stats back to a new driver. Tap twice. For testing only.", ProgressResetLabel, ProgressResetTap).HiddenWhen(() => InRace);
 
         return new List<SettingsUI.Tab> { con, asst, setup, camTab, gfx, aud, game };
+    }
+
+    float retireArmedT = -10;
+    string RetireLabel() => Time.realtimeSinceStartup - retireArmedT < 3f ? "Tap again to retire" : "Retire from race";
+    void RetireTap()
+    {
+        float now = Time.realtimeSinceStartup;
+        if (now - retireArmedT < 3f) { retireArmedT = -10; RetireFromRace(); } else retireArmedT = now;
     }
 }

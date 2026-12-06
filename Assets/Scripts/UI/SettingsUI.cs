@@ -201,7 +201,7 @@ public sealed class SettingsUI
         var cur = tabs[tab];
         int tabAtStart = tab;
         int shown = 0; foreach (var it in cur.items) if (it.hidden == null || !it.hidden()) shown++;
-        float maxScroll = Mathf.Max(0, shown * rowH - listH);
+        float maxScroll = Mathf.Max(0, (shown + 1) * rowH - listH); // +1: the reset row at the end of the list
 
         // ---- pointer state for this event
         clickId = -1;
@@ -237,7 +237,7 @@ public sealed class SettingsUI
         if (nTab != tab) { tab = nTab; resetArmedTab = -1; UiKit.Mark(KeyTabSwitch); }
 
         // ---- rows (a scrolling list); they slide in after a tab switch
-        if (tab != tabAtStart) { cur = tabs[tab]; shown = 0; foreach (var it in cur.items) if (it.hidden == null || !it.hidden()) shown++; maxScroll = Mathf.Max(0, shown * rowH - listH); scroll[tab] = Mathf.Clamp(scroll[tab], 0, maxScroll); }
+        if (tab != tabAtStart) { cur = tabs[tab]; shown = 0; foreach (var it in cur.items) if (it.hidden == null || !it.hidden()) shown++; maxScroll = Mathf.Max(0, (shown + 1) * rowH - listH); scroll[tab] = Mathf.Clamp(scroll[tab], 0, maxScroll); }
         float since = UiKit.Since(KeyTabSwitch);
         GUI.BeginGroup(view);
         origin = view.position; clip = view;
@@ -248,10 +248,9 @@ public sealed class SettingsUI
             if (it.hidden != null && it.hidden()) continue;
             float y = row * rowH - scroll[tab]; row++;
             if (y + rowH < 0 || y > listH) continue;
-            float ra = UiKit.EaseOut((since - (row - 1) * 0.03f) / 0.28f);
+            float ra = UiKit.EaseOut(since / 0.1f); // all rows fade together, no stagger, no slide
             UiKit.PushAlpha(ra);
-            y += S(8) * (1f - ra);
-            string why = it.locked != null ? it.locked() : null;
+                        string why = it.locked != null ? it.locked() : null;
             bool live = why == null;
             int id = tab * 10000 + i * 20;
             UiKit.Hair(0, cw - S(8), y + rowH - UiKit.HairPx, UiKit.PaperTrack);
@@ -267,9 +266,32 @@ public sealed class SettingsUI
             GUI.color = oc;
             UiKit.PopAlpha();
         }
+        // the reset row: the last row of the list (scrolls with it, nothing sticks to the bottom of the screen)
+        {
+            float now0 = Time.realtimeSinceStartup, ry = row * rowH - scroll[tab];
+            bool armed0 = resetArmedTab == tab && now0 - resetArmedT < 3f, done0 = now0 - resetDoneT < 1.5f;
+            if (ry < listH && ry + rowH > 0)
+            {
+                string rt0 = UiKit.Upper(done0 ? "Defaults restored" : armed0 ? "Tap again to reset" : "Reset tab to defaults");
+                float rbw0 = UiKit.Width(rt0, UiKit.HeavyItalic, 12.5f) + S(8);
+                var rr0 = new Rect(0, ry + (rowH - S(44)) / 2, rbw0, S(44));
+                if (Btn(rr0, IdReset, null, LookNone, true))
+                {
+                    if (!armed0) { resetArmedTab = tab; resetArmedT = now0; resetDoneT = -10; }
+                    else
+                    {
+                        foreach (var it in cur.items) if (it.resettable && it.kind != Kind.Action) Set(it, it.def);
+                        resetArmedTab = -1; resetDoneT = now0; dirty = true;
+                    }
+                }
+                UiKit.Text(new Rect(rr0.x, rr0.y + S(3), rr0.width, S(20)), rt0, UiKit.HeavyItalic, 12.5f, UiKit.Fg);
+                if (armed0) UiKit.Rect(new Rect(rr0.x, rr0.y + S(21), rbw0 - S(8), Mathf.Max(2f, Mathf.Round(S(2f)))), UiKit.Red);
+                UiKit.Text(new Rect(rr0.x, rr0.y + S(24), S(320), S(18)), armed0 ? "Every row on this tab goes back to its default" : "Every row on this tab, back to its default", UiKit.Body, 11f, UiKit.InkSub);
+            }
+        }
         if (maxScroll > 0)
         {
-            float bar = Mathf.Max(S(20), listH * listH / (shown * rowH)), bw = S(3);
+            float bar = Mathf.Max(S(20), listH * listH / ((shown + 1) * rowH)), bw = S(3);
             UiKit.Rect(new Rect(cw - bw, S(4), bw, listH - S(8)), UiKit.PaperTrack);
             UiKit.Rect(new Rect(cw - bw, S(4) + (listH - S(8) - bar) * scroll[tab] / maxScroll, bw, bar), mode == Scrolling ? UiKit.Fg : UiKit.InkSub);
         }
@@ -277,26 +299,9 @@ public sealed class SettingsUI
         origin = Vector2.zero; clip = new Rect(0, 0, sw, sh);
 
         // ---- the action row: "Reset tab to defaults" (two taps) and a hint on the left, the red DONE / RESUME right
-        float now = Time.realtimeSinceStartup, ah = S(44), ay = f.actY - ah * 0.5f;
-        float doneW = Mathf.Max(S(150), UiKit.BlackButtonWidth(inRace ? "Resume" : "Done"));
+                float doneW = Mathf.Max(S(150), UiKit.BlackButtonWidth(inRace ? "Resume" : "Done"));
         if (Btn(new Rect(f.x1 - doneW, f.actY - S(24), doneW, S(48)), IdClose, inRace ? "Resume" : "Done", LookAccent, true, 16f)) close = true;
-        bool armed = resetArmedTab == tab && now - resetArmedT < 3f, done = now - resetDoneT < 1.5f;
-        string rt = done ? "Defaults restored" : armed ? "Tap again to reset" : "Reset tab to defaults";
-        string rtu = UiKit.Upper(rt);
-        float rbw = UiKit.Width(rtu, UiKit.HeavyItalic, 12.5f) + S(8);
-        var rr = new Rect(f.x0, ay, rbw, ah);
-        if (Btn(rr, IdReset, null, LookNone, true))
-        {
-            if (!armed) { resetArmedTab = tab; resetArmedT = now; resetDoneT = -10; }
-            else
-            {
-                foreach (var it in cur.items) if (it.resettable && it.kind != Kind.Action) Set(it, it.def);
-                resetArmedTab = -1; resetDoneT = now; dirty = true;
-            }
-        }
-        UiKit.Text(new Rect(rr.x, rr.y + S(3), rr.width, S(20)), rtu, UiKit.HeavyItalic, 12.5f, UiKit.Fg);
-        if (armed) UiKit.Rect(new Rect(rr.x, rr.y + S(21), rbw - S(8), Mathf.Max(2f, Mathf.Round(S(2f)))), UiKit.Red); // armed: a red underline (no small red text)
-        UiKit.Text(new Rect(rr.x, rr.y + S(24), S(300), S(18)), armed ? "Every row on this tab goes back to its default" : maxScroll <= 0 ? "Changes apply at once" : "Drag the list to scroll  ·  changes apply at once", UiKit.Body, 11f, UiKit.InkSub);
+        UiKit.Text(new Rect(f.x0, f.actY - S(9), S(420), S(18)), maxScroll <= 0 ? "Changes apply at once" : "Drag the list to scroll  ·  changes apply at once", UiKit.Body, 11f, UiKit.InkSub);
         UiKit.PopAlpha();
 
         if (evt == EvUp)
@@ -365,7 +370,7 @@ public sealed class SettingsUI
         {
             // grey slanted chips; the chosen one black (an Off / On toggle's Off dark grey) and sliding
             bool toggle = n == 2 && it.options[0] == OffOnNames[0] && it.options[1] == OffOnNames[1];
-            float pos = UiKit.Smooth(id ^ 0x1C000000, sel, 16f), ch = S(32), cy0 = r.center.y - ch * 0.5f;
+            float pos = UiKit.Smooth(id ^ 0x1C000000, sel, 60f), ch = S(32), cy0 = r.center.y - ch * 0.5f;
             for (int k = 0; k < n; k++) UiKit.Slant(new Rect(r.x + k * (sw + gap), cy0, sw, ch), UiKit.Chip);
             Color selC = UiKit.Chosen; // the chosen chip raised grey
             UiKit.Slant(new Rect(r.x + pos * (sw + gap), cy0, sw, ch), selC);

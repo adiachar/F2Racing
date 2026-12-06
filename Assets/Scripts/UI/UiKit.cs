@@ -361,7 +361,8 @@ public static class UiKit
         return age;
     }
     // entry animation for the n-th element on a screen: 0..1 over ~0.35 s, staggered
-    public static float Enter(string screen, int n, float stagger = 0.04f, float dur = 0.35f) => EaseOut((Opened(screen) - n * stagger) / dur);
+    // minimal motion (Adi, Dec 6): no stagger, a short 0.12 s fade-in, and callers' small slides become invisible
+    public static float Enter(string screen, int n, float stagger = 0.04f, float dur = 0.35f) => Mathf.Clamp01(Opened(screen) / 0.12f);
 
     // ---------- touch ----------
     // The press logic of every control here: a press inside r makes it the hot control, it fires on release inside
@@ -388,7 +389,7 @@ public static class UiKit
                 break;
         }
         bool down = GUIUtility.hotControl == id && r.Contains(e.mousePosition);
-        press = Anim(id, down ? 1f : 0f, 22f);
+        press = Anim(id, down ? 1f : 0f, 40f); // a quick tone change, no more
         return clicked;
     }
 
