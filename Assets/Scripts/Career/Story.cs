@@ -51,20 +51,29 @@ public static class Story
     static string Fill(string s) => s.Replace("{RF}", Season.RivalFull).Replace("{RS}", Season.RivalShort).Replace("{RT}", RivalTeam).Replace("{T}", TeamName);
 
     // ------------------------------------------------------------ the start
+    // The career's story starts at the signing (SeasonUI: the contract is picked first, Season.New(team) has set PlayerSuit): the
+    // team's box and the team's colours on the player, Lena's welcome, then why he is here (Teo, Viktor), his first lap out of
+    // the box and Mia. "Prologue" on the full tables page plays it again.
     public static List<StoryCard> Prologue()
     {
+        var w = Welcome();
+        bool prem = Season.Active && Season.Viktor;
+        string tier = Season.TierNames[Season.Active ? Season.Tier : 0];
         return new List<StoryCard>
         {
-            S(C("Prologue", "Twenty years ago, Teo Varga was one corner from the world title.", "Viktor Raske dived for a gap that wasn't there. Teo hit the wall. Raske took the trophy."), StoryCard.SCrash),
+            S(C(TeamName + "  ·  " + tier + " tier", "You signed for " + TeamName + ".", "New overalls, a box with your name on it, and one promise to keep."), StoryCard.SEstablish),
+            w[0],
+            S(C("Why you are here", "Twenty years ago, Teo Varga was one corner from the world title.", "Viktor Raske dived for a gap that wasn't there. Teo hit the wall. Raske took the trophy."), StoryCard.SCrash),
             S(Memory(TeoName + "  ·  your mentor", "He never raced at the top again.", "He came home, built a kart track by the harbour, and found a kid who always wanted one more lap. You."), StoryCard.SAftermath),
-            S(Memory("Last winter", Q("Bring it home, kid."), "His old helmet is in your bag now. You promised."), StoryCard.SHelmet),
+            S(Memory("Last winter", Q("Bring it home, kid."), "His old helmet is in your bag now, next to the " + TeamName + " overalls. You promised."), StoryCard.SHelmet),
             new StoryCard { kind = StoryCard.Quote, who = StoryCard.Viktor, kicker = "Viktor Raske  ·  seven-time champion", title = Q("Teo Varga? I don't remember him."), body = "Thirteen seasons at the top. Cold, precise, unbeaten. He wants an eighth title.", scene = StoryCard.SRival },
-            S(Season.Active && Season.Viktor
-                ? C("Premier class", "The world title starts here.", "Ten rounds. One trophy. Viktor Raske wants his eighth.")
-                : C("Rookie tier", "Every champion starts somewhere.", "Ten rounds. The top three move up. Raske's son Nico is on the grid, with his father's elbows."), StoryCard.SPitLane),
+            S(prem
+                ? C("Premier class", "The world title starts here.", "Ten rounds in " + TeamName + " colours. One trophy. Viktor Raske wants his eighth.")
+                : C("Rookie tier", "Every champion starts somewhere.", "Ten rounds in " + TeamName + " colours. The top three move up. Raske's son Nico is on the grid, with his father's elbows."), StoryCard.SPitLane),
+            w[1],
         };
     }
-    // after the contract is signed
+    // Lena's welcome and Mia's first message (inside Prologue)
     public static List<StoryCard> Welcome()
     {
         return new List<StoryCard>

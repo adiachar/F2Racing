@@ -6,8 +6,9 @@ cards, contract page, quali results), `CareerDifficulty.cs` (presets), `CareerSe
 
 ## Flow
 1. Home: in Championship mode the black button is **Start career / Continue career** and opens the career (no circuit pick).
-2. New career: prologue cards -> **Contract offers** (the six midfield teams + the difficulty preset) -> **Sign** -> welcome
-   cards (team principal, Mia) -> round 1 story + goals -> **hub**.
+2. New career: **Contract offers** first (the six midfield teams + the difficulty preset) -> **Sign** -> the story, for that
+   team, with the player in the team's suit (PlayerSuit): the team's box, Lena's welcome, the prologue (Teo, Raske), the
+   first lap out of the box, Mia -> round 1 story + goals -> **hub**.
 3. Hub: round X of 10, calendar strip, next-race line (circuit, tier car, laps, grid state), your position / points / team,
    gap to Raske, this round's goals and the season goals (boxes), drivers top 5 + you, teams top 3 + yours + the rival team.
    Black button: **Qualifying** -> (results; grid saved) -> **Race**. Links: Back, Practice, Skip qualifying (= start from
@@ -91,14 +92,15 @@ thirteen seasons at the top, cold and precise, chasing an eighth title. *Nico Ra
 rival in the Rookie and Challenger tiers. *Mia Varga* (10) — Teo's granddaughter, your biggest fan. *Lena Brandt* — your
 team principal.
 
-**Prologue.**
+**Prologue** (plays after "Sign", for the team he chose; every card with the team's name is built from it).
+0. {TEAM} · ROOKIE TIER — You signed for {team}. — New overalls, a box with your name on it, and one promise to keep. / Lena: "Welcome to {team}..." (below)
 1. Twenty years ago, Teo Varga was one corner from the world title. — Viktor Raske dived for a gap that wasn't there. Teo hit the wall. Raske took the trophy.
 2. He never raced at the top again. — He came home, built a kart track by the harbour, and found a kid who always wanted one more lap. You.
-3. LAST WINTER — "Bring it home, kid." — His old helmet is in your bag now. You promised.
+3. LAST WINTER — "Bring it home, kid." — His old helmet is in your bag now, next to the {team} overalls. You promised.
 4. RASKE — "Teo Varga? I don't remember him." — Thirteen seasons at the top. Cold, precise, unbeaten. He wants an eighth title.
-5. ROOKIE TIER — Every champion starts somewhere. — Ten rounds. The top three move up. Raske's son Nico is on the grid, with his father's elbows.
+5. ROOKIE TIER — Every champion starts somewhere. — Ten rounds in {team} colours. The top three move up. Raske's son Nico is on the grid, with his father's elbows.
 
-**Welcome.** Lena: "Welcome to {team}. We're not here to make up the numbers." (Season goal: beat {rival team}.) Mia:
+**Welcome** (Lena's is card 0.5, right after the signing; Mia's is the last prologue card). Lena: "Welcome to {team}. We're not here to make up the numbers." (Season goal: beat {rival team}.) Mia:
 "Grandpa said you brake later than anyone. Prove it!!"
 
 **Before each round** (chapter card with the red round number, one voice, the goals):
