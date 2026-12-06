@@ -1979,7 +1979,7 @@ public static class RealWorld
         float cl = Clump(x, z); p *= cl; if (cl < 0.3f) WoodGaps++;
         if (cl < 0.4f) // a gap: dense young trees (the ground under them stays green: not marked planted)
         {
-            float py = 1.5f * (1f - cl / 0.4f); int n = (int)py + (rnd.NextDouble() < py - (int)py ? 1 : 0);
+            float py = 2.2f * (1f - cl / 0.4f); int n = (int)py + (rnd.NextDouble() < py - (int)py ? 1 : 0);
             for (int q = 0; q < n; q++) cand.Add(new TCand { x = x + ((float)rnd.NextDouble() - 0.5f) * B, z = z + ((float)rnd.NextDouble() - 0.5f) * B, pr = d, e = ef, src = 4 });
         }
         if (ef < B && i > 0 && j > 0 && rnd.NextDouble() < 0.07)
@@ -2074,7 +2074,8 @@ public static class RealWorld
             if (Flagged(x, z) || Flagged(x + 2.5f, z) || Flagged(x - 2.5f, z) || Flagged(x, z + 2.5f) || Flagged(x, z - 2.5f)) { if (bk) bankStat[5]++; continue; }
             if (!Environment.Free(x, z, 3f)) { if (bk) bankStat[6]++; continue; }
             if (bk) bankStat[1]++;
-            if (t.src != 4) MarkPlanted(x, z); // (young trees in a gap: the land keeps its green undergrowth, not leaf litter)
+            // (a gap, its young trees and the odd old one: the land keeps its green undergrowth, not leaf litter)
+            if (OldForest || !(t.src == 4 || (t.src == 1 && Clump(x, z) < 0.4f))) MarkPlanted(x, z);
             // kind and size
             TreeKind tk;
             float r = (float)rnd.NextDouble();
@@ -2082,10 +2083,11 @@ public static class RealWorld
             if (t.src == 1 && OldForest) tk = env.tree2 != TreeKind.None && r < env.tree2Share ? env.tree2 : env.tree;
             else if (woods)
             {
-                // the second species in its own patches; the first rows of a conifer wood partly broad-leaf (the mantle)
-                tk = env.tree2 != TreeKind.None && r < Second(x, z) ? env.tree2 : env.tree;
-                mantle = t.src == 1 && t.e < 8f && rnd.NextDouble() < 0.35;
-                if (mantle && (env.tree == TreeKind.Spruce || env.tree == TreeKind.Pine) && env.tree2 == TreeKind.Broadleaf && rnd.NextDouble() < 0.6) tk = TreeKind.Broadleaf;
+                // the second species in its own patches (a gap is replanted with the first); the first rows of a conifer
+                // wood partly broad-leaf (the mantle)
+                tk = env.tree2 != TreeKind.None && t.src != 4 && r < Second(x, z) ? env.tree2 : env.tree;
+                mantle = t.src == 1 && t.e < 8f && rnd.NextDouble() < 0.3;
+                if (mantle && (env.tree == TreeKind.Spruce || env.tree == TreeKind.Pine) && env.tree2 == TreeKind.Broadleaf && rnd.NextDouble() < 0.5) tk = TreeKind.Broadleaf;
             }
             else if (t.src == 3) tk = r < 0.55f ? TreeKind.Scrub : env.tree2 != TreeKind.None && r < 0.55f + 0.45f * env.tree2Share ? env.tree2 : env.tree;
             else if (med) tk = env.tree2 != TreeKind.None && r < env.tree2Share ? env.tree2 : env.tree;
