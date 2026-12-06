@@ -52,4 +52,4 @@ All lines are made up: no real teams, drivers or sponsors.
 `Assets/Scripts/Sound/Commentary.cs` plays at a race start (lead `am_michael`, expert `bm_lewis`; the lines are in
 `commentary_lines.py`, clip names looked up by Commentary.cs). It needs `praat-parselmouth` too
 (`pip install praat-parselmouth`): the energy (raised, livelier pitch) is made with Praat's PSOLA. 16 kHz IMA ADPCM,
-~3.5 MB for 143 lines. `--preview DIR` writes a WAV per line and `_race_start.wav`, a race start in order.
+~4.1 MB for the start (203 lines) and ~3.1 MB in-race (`race.bytes`, 237 lines, loaded only with "Full race"). `--preview DIR` writes a WAV per line, `_race_start.wav` and `_race_moments.wav`.

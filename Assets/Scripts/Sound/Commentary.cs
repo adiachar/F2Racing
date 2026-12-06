@@ -1,7 +1,9 @@
 // Commentary.cs — two TV commentators (Adi, Dec 6: two men), the lead (play-by-play) and the expert (colour). They
-// introduce the race: the circuit (or the championship round), the weather, pole, the player's grid slot and what to
-// expect from it, the race length, the pit exit opening, the tyre call, the formation lap, the lights, lights out and a
-// word on the player's start. With "Full race" they then call the race (CommentaryRace.cs).
+// introduce the race, every line true for this race (Adi, Dec 6): the time of day, the circuit (or the championship
+// round), the mode and car class, the player's championship place, the circuit's character, the weather, pole and the
+// front row, the player's grid slot and what to expect from it, the race length, the pit exit opening, the tyre call,
+// the formation lap, the lights, lights out, who leads away and a word on the player's start. With "Full race" they
+// then call the race, the whole field and not only the player (CommentaryRace.cs).
 //  * Voices: Assets/Resources/Commentary/comm.bytes (the start) and race.bytes (in-race: loaded only with "Full race"),
 //    made offline by Tools/Voice/make_commentary.py (Kokoro neural TTS, lifted for energy and compressed like a
 //    broadcast; 16 kHz IMA ADPCM). Decoded here, so it works the same on Android and WebGL. Each line is one whole
@@ -55,15 +57,16 @@ public partial class Commentary : MonoBehaviour
         public double raceTime, countdown;
         public bool jumped;
         // the race (CommentaryRace.cs)
-        public int lap, laps; public bool inPit, seasonRound;
+        public int lap, laps; public bool inPit, seasonRound, pitLane; public double lastLap = double.NaN;
         public FormulaCar car; public List<AiDriver> rivals; public RaceControl rc;
     }
     // what the script is built from (read once per start, GameManager.CommentaryBrief)
     public sealed class Brief
     {
         public int laps, slot, cars, weather, round = -1;    // round: a career round on its own circuit (-1 otherwise)
-        public string circuit, pole;                         // circuit id (Circuits.All), pole sitter's name (null = the player)
+        public string circuit, pole, second;                 // circuit id (Circuits.All), pole sitter's name (null = the player), P2's (null = the player / none)
         public bool rival, viktor, full;                     // career nemesis in the field / Viktor (Premier) / Race start Full
+        public int tod, mode, cls, champ;                    // TimeOfDay.Kind built / 0 quick 1 weekend 2 career / car class / career standing (0 = say nothing)
     }
 
     // ---------------------------------------------------------------- the pack (IMA ADPCM, see make_commentary.py)
@@ -132,6 +135,7 @@ public partial class Commentary : MonoBehaviour
     sealed class Line { public int clip = -1, min, max, after = -1; public float at, until = 1e9f; public bool expert, done; }
     readonly List<Line> script = new List<Line>(24);
     int goClip = -1, reactUp2, reactUp1, reactSame, reactDown, reactLead, reactJump;
+    int[] leadsOf = new int[0]; // "Voss leads the way!" per rival
 
     Line Add(string name, int min, int max, bool expert, float at = 0f, int after = -1)
     {
@@ -155,25 +159,31 @@ public partial class Commentary : MonoBehaviour
         Add(s.weather == 2 ? "form_x_wet" : rng.Next(2) == 0 ? "form_x_a" : "form_x_b", PForm, PForm, true, 6f, fg);
         var tyres = Add(wet ? "tyres_wet" : "tyres_dry", PCard, PCard, true, 0.4f);
         Add("pit_open", PIntro, PIntro, false, 0f); // (its time is set below: the release)
-        // the introduction
+        // the introduction: the time of day, where, what kind of race
+        int greetAt = script.Count;
+        var gr = Add("greet_" + s.tod, PIntro, PCard, false, 0.4f);
+        int gi = gr != null ? greetAt : -1;
         int openAt = script.Count;
         string open = s.round >= 0 ? "open_r" + s.round : cid != null && Clip("open_q_" + cid + "_a") >= 0 ? (rng.Next(2) == 0 ? "open_q_" + cid + "_a" : "open_q_" + cid + "_b") : (rng.Next(2) == 0 ? "open_any_a" : "open_any_b");
-        var op = Add(open, PIntro, PCard, false, 0.5f);
-        int oi = op != null ? openAt : -1;
+        var op = Add(open, PIntro, PCard, false, 0.5f, gi);
+        int oi = op != null ? openAt : gi;
         if (tyres != null) tyres.after = oi;
+        Add((s.mode == 2 ? "mode_career_" : s.mode == 1 ? "mode_weekend_" : "mode_quick_") + s.cls, PIntro, PForm, false, 0f, oi);
+        if (s.champ >= 1 && s.champ <= 3) Add("champ_p" + s.champ, PIntro, PForm, false, 0f, oi);
         if (s.full && cid != null) Add("circ_" + cid, PIntro, PForm, true, 0f, oi);
+        // the front row, then the player
         if (s.pole == null) Add("pole_you", PIntro, PForm, false, 0f, oi);
-        else
-        {
-            Add("pole_" + Key(s.pole), PIntro, PForm, false, 0f, oi);
-            Add("grid_p" + (s.slot + 1), PIntro, PForm, false, 0f, oi);
-        }
+        else Add("pole_" + Key(s.pole), PIntro, PForm, false, 0f, oi);
+        if (s.second != null) Add("row2_" + Key(s.second), PIntro, PForm, false, 0f, oi);
+        if (s.pole != null) Add("grid_p" + (s.slot + 1), PIntro, PForm, false, 0f, oi);
         if (s.full) Add(front ? "exp_front" : mid ? "exp_mid" : s.laps >= 8 ? "exp_back_long" : "exp_back_short", PIntro, PForm, true, 0f, oi);
         if (s.full && s.rival && s.pole != null && Key(s.pole) != "raske") Add(s.viktor ? "nem_v" : "nem_n", PIntro, PForm, false, 0f, oi);
         Add("laps_" + s.laps, PIntro, PForm, false, 0f, oi);
         if (s.full) Add(s.weather == 0 ? "wx_dry" : s.weather == 1 ? "wx_damp" : "wx_wet", PIntro, PForm, true, 0f, oi);
         // lights out and the word on the start
         goClip = Clip(Pick("go_a", "go_b", "go_c"));
+        if (leadsOf.Length != s.cars - 1) leadsOf = new int[System.Math.Max(0, s.cars - 1)];
+        for (int i = 0; i < leadsOf.Length; i++) leadsOf[i] = Clip("leads_" + Key(gm.CommentaryName(i)));
         reactUp2 = Clip("st_up2"); reactUp1 = Clip("st_up1"); reactSame = Clip("st_same"); reactDown = Clip("st_down");
         reactLead = Clip("st_lead"); reactJump = Clip("st_jump");
         gridPos = s.slot + 1;
@@ -219,7 +229,7 @@ public partial class Commentary : MonoBehaviour
     {
         if (playing) src.Stop();
         playing = fading = false; pendingClip = -1; lastEnd = clock;
-        script.Clear(); finished = true; raceOn = false;
+        script.Clear(); finished = true; raceOn = false; replyClip = -1;
     }
 
     // ---------------------------------------------------------------- engine ducking (EngineAudio.voiceDuck: commentary's own)
@@ -293,6 +303,7 @@ public partial class Commentary : MonoBehaviour
         if (view.phase != phaseNow) { phaseNow = view.phase; phaseT = 0f; OnPhase(); } else phaseT += dt;
         if (active && !finished) Direct();
         else if (raceOn) Race(dt);
+        else if (replyClip >= 0) Say(); // (Race start: the answer after who leads)
         Run(dt);
         Duck(playing, dt);
     }
@@ -320,14 +331,18 @@ public partial class Commentary : MonoBehaviour
             {
                 if (playing || TeamRadio.Talking || clock < lastEnd + GapSame) { if (since > 14) EndStart(); return; }
                 EndStart();
-                int pos = gm.CommentaryPos(), c;
+                int pos = gm.CommentaryPos(out int leader), c;
                 if (view.jumped) c = reactJump;
                 else if (gridPos == 1 && pos == 1) c = reactLead;
                 else if (pos <= gridPos - 2) c = reactUp2;
                 else if (pos == gridPos - 1) c = reactUp1;
                 else if (pos > gridPos) c = reactDown;
                 else c = reactSame;
-                Play(c, c == reactSame || c == reactJump);
+                bool cx = c == reactSame || c == reactJump;
+                // a rival leads: who, first; the player's start as the answer
+                int lc = leader >= 0 && leader < leadsOf.Length ? leadsOf[leader] : -1;
+                if (lc >= 0 && c >= 0) { Play(lc, false); replyClip = c; replyAt = -1f; replyExpert = cx; }
+                else Play(c, cx);
             }
             return;
         }
@@ -385,7 +400,8 @@ public partial class GameManager
         v.results = ui != null && ui.page == MenuUI.Page.Results;
         v.race = GridStart && !qualiSession && car != null && rivals != null;
         if (!v.race) return;
-        v.lap = pLap; v.laps = raceLaps; v.inPit = pRun != null; v.seasonRound = InSeasonRound;
+        v.lap = pLap; v.laps = raceLaps; v.inPit = pRun != null; v.seasonRound = InSeasonRound; v.pitLane = PitLaneOn;
+        v.lastLap = lastLap ?? double.NaN;
         v.car = car; v.rivals = rivals; v.rc = raceCtl;
         v.serial = startSerial;
         v.raceTime = raceTime; v.countdown = Countdown; v.jumped = jumped;
@@ -402,16 +418,28 @@ public partial class GameManager
         s.laps = raceLaps; s.slot = playerSlot; s.cars = rivals.Count + 1; s.weather = Weather.Index;
         s.circuit = mapIdx >= 0 && mapIdx < Circuits.All.Length && Circuits.All[mapIdx].id != "test" ? Circuits.All[mapIdx].id : null;
         s.pole = playerSlot == 0 || rivals.Count == 0 ? null : rivals[0].who.name;
+        s.second = playerSlot == 1 ? null : rivals.Count > (playerSlot == 0 ? 0 : 1) ? rivals[playerSlot == 0 ? 0 : 1].who.name : null; // (rival k is in the k-th free slot)
         s.full = intro != null ? intro.Full : preRaceIdx == 0;
-        s.round = -1; s.rival = false; s.viktor = false;
+        s.tod = (int)TimeOfDay.Current; s.cls = Mathf.Clamp(classIdx, 0, 2);
+        s.mode = InSeasonRound ? 2 : sessionMode == MenuUI.ModeWeekend ? 1 : 0;
+        s.round = -1; s.rival = false; s.viktor = false; s.champ = 0;
         if (InSeasonRound && Season.Data != null)
         {
             int r = Season.Data.round;
             if (r >= 0 && r < Season.Rounds && Season.CircuitIndex(r) == mapIdx) s.round = r;
+            if (r >= 1) s.champ = Season.Rank(0); // (after a round has been raced: the standing is real)
             s.viktor = Season.Viktor;
             for (int i = 0; i < rivals.Count; i++) { var n = rivals[i].who.name; if (n == Season.NicoName || n == Season.ViktorName) s.rival = true; }
         }
     }
 
-    internal int CommentaryPos() => track != null && rivals != null ? Position() : 1;
+    // the player's place and the leader (rival index, -1 the player)
+    internal int CommentaryPos(out int leader)
+    {
+        leader = -1; if (track == null || rivals == null) return 1;
+        double rl = RefLap(), mine = pLap + (idx < 0 ? 0 : (double)idx / track.N) - pitLoss / rl, best = mine;
+        for (int k = 0; k < rivals.Count; k++) { double p = rivals[k].progress - RivalPen(k) / rl; if (p > best) { best = p; leader = k; } }
+        return Position();
+    }
+    internal string CommentaryName(int k) => rivals != null && k >= 0 && k < rivals.Count ? rivals[k].who.name : null;
 }

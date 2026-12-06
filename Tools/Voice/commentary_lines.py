@@ -20,15 +20,15 @@ CIRCUITS = {  # circuit id (Circuits.All) -> (spoken name with "the", short spok
 
 CIRCUIT_FLAVOUR = {
     "monaco": "Porto Rayahlay. Tight streets, barriers everywhere, and almost nowhere to pass. Grid position is everything here.",
-    "spa": "The Ardennes Forest. Long, fast and flowing, and the weather here can change in a heartbeat.",
+    "spa": "The Ardennes Forest. Long, fast and flowing, right through the trees.",
     "monza": "Parco is the temple of speed. Low wings, long straights, and huge braking into the chicanes.",
     "silverstone": "The Old Airfield. Fast, sweeping corners. This is where a great car really shines.",
     "suzuka": "Eesay Bay. That figure of eight, the snaking esses. A proper driver's circuit.",
     "austin": "Texas Hill Country. That steep climb up to turn one always makes for a wild start.",
-    "budapest": "The Danube Valley Ring. Twisty, dusty, and so hard to overtake.",
+    "budapest": "The Danube Valley Ring. Twisty, tight, and so hard to overtake.",
     "catalunya": "Every team knows the Vayyess inside out, so the margins today will be tiny.",
     "spielberg": "The Styrian Alpine Ring. A short lap, big climbs, and heavy braking zones made for overtaking.",
-    "zandvoort": "The North Sea Dunes. Banked corners, dunes all around, and a packed crowd.",
+    "zandvoort": "The North Sea Dunes. Banked corners, and a real roller coaster of a lap.",
 }
 
 # the career calendar (Season.CalendarIds), round by round
@@ -81,22 +81,38 @@ def lines():
     L = []
     def add(name, spk, text, speed, e, rise=0.0): L.append((name, spk, text, speed, e, rise))
 
-    # ---- the opening: quick race (two per circuit), career (one per round), anywhere else
+    # ---- the opening, real for this race (Adi, Dec 6): the time of day, the circuit (or the championship round), the
+    #      mode and the car class, the player's championship place
+    add("greet_0", "L", "Good morning, everyone!", 1.17, 0.65)
+    add("greet_1", "L", "Good afternoon, everyone!", 1.17, 0.65)
+    add("greet_2", "L", "Good evening, everyone!", 1.17, 0.65)
+    add("greet_3", "L", "Good evening, everyone! It's a night race, under the lights!", 1.17, 0.75)
     for cid, (full, _) in CIRCUITS.items():
-        add(f"open_q_{cid}_a", "L", f"Welcome to {full}! It's race day, and the grid is ready to go!", 1.17, 0.7)
-        add(f"open_q_{cid}_b", "L", f"Hello, and welcome to {full}! What a day for a motor race!", 1.17, 0.7)
-    add("open_any_a", "L", "Welcome, everyone! It's race day, and the grid is ready to go!", 1.17, 0.7)
-    add("open_any_b", "L", "Hello, and welcome! What a day for a motor race!", 1.17, 0.7)
+        add(f"open_q_{cid}_a", "L", f"Welcome to {full}!", 1.17, 0.7)
+        add(f"open_q_{cid}_b", "L", f"We're live at {full}!", 1.17, 0.7)
+    add("open_any_a", "L", "Welcome to race day!", 1.17, 0.7)
+    add("open_any_b", "L", "We're live, and it's race day!", 1.17, 0.7)
     for r, t in enumerate(ROUNDS): add(f"open_r{r}", "L", t, 1.17, 0.7)
+    CLASS = ["Apex Premier", "Apex Challenger", "Apex Rookie"]   # CarConfig.ClassNames
+    QUICK = ["The fastest cars there are!", "Close cars, and close racing!", "Where the stars of tomorrow learn their trade."]
+    for k, c in enumerate(CLASS):
+        add(f"mode_quick_{k}", "L", f"A single race today, in the {c} class. {QUICK[k]}", 1.17, 0.6)
+        add(f"mode_weekend_{k}", "L", f"The race weekend comes down to this. It's race time, in the {c} class!", 1.17, 0.65)
+        add(f"mode_career_{k}", "L", f"Championship points are on the line today, in the {c} series!", 1.17, 0.65)
+    add("champ_p1", "L", "And our driver comes into this race leading the championship!", 1.17, 0.7)
+    add("champ_p2", "L", "Our driver is second in the championship, and closing in!", 1.17, 0.65)
+    add("champ_p3", "L", "Our driver is third in the championship, still very much in the fight.", 1.17, 0.6)
 
     # ---- the expert on the circuit and the weather
     for cid, t in CIRCUIT_FLAVOUR.items(): add(f"circ_{cid}", "X", t, 1.13, 0.4)
-    add("wx_dry", "X", "Dry and warm conditions today, so the grip should be good right from the start.", 1.13, 0.4)
+    add("wx_dry", "X", "Dry conditions, so the grip should be good right from the start.", 1.13, 0.4)
     add("wx_damp", "X", "The track is still damp in places, so the opening laps could be very tricky.", 1.13, 0.45)
-    add("wx_wet", "X", "And it's properly wet out there. One mistake in this spray could end the race.", 1.13, 0.5)
+    add("wx_wet", "X", "And it's properly wet out there. One mistake in these conditions could end the race.", 1.13, 0.5)
 
     # ---- the grid: pole, the player's slot, what to expect
     for key, nm in DRIVERS.items(): add(f"pole_{key}", "L", f"{nm} starts from pole position today.", 1.17, 0.55)
+    for key, nm in DRIVERS.items(): add(f"row2_{key}", "L", f"{nm} lines up alongside, on the front row.", 1.17, 0.55)
+    for key, nm in DRIVERS.items(): add(f"leads_{key}", "L", f"{nm} leads the way!", 1.2, 0.85)
     add("pole_you", "L", "And it's our driver on pole position!", 1.17, 0.8)
     add("grid_p2", "L", "And our driver starts second, right there on the front row!", 1.17, 0.65)
     for p in range(3, 23): add(f"grid_p{p}", "L", f"And our driver lines up {ordinal(p)} on the grid.", 1.17, 0.5)
@@ -111,13 +127,13 @@ def lines():
         else: add(f"laps_{n}", "L", f"{words(n).capitalize()} laps of racing lie ahead.", 1.17, 0.55)
 
     # ---- the pit exit (Full start with a pit lane), the tyre card, the formation lap
-    add("pit_open", "L", "The pit exit is open, and the cars are heading out to the grid!", 1.17, 0.6)
+    add("pit_open", "L", "The pit exit is open! Time to head out to the grid.", 1.17, 0.6)
     add("tyres_dry", "X", "Now, the big decision. Which tyres to start the race on?", 1.13, 0.45)
     add("tyres_wet", "X", "Now, the big call on tyres. Slicks, intermediates, or full wets?", 1.13, 0.5)
     add("form_go", "L", "And they're away on the formation lap!", 1.17, 0.7)
     add("form_x_a", "X", "Lots of weaving now, to get some heat into the tyres and the brakes.", 1.13, 0.4)
     add("form_x_b", "X", "Brake checks, a bit of weaving... the nerves are really building now.", 1.13, 0.45)
-    add("form_x_wet", "X", "Spray everywhere already, and this is only the formation lap!", 1.13, 0.5)
+    add("form_x_wet", "X", "The track is wet, so this lap is all about finding the grip.", 1.13, 0.5)
 
     # ---- the lights and the start
     add("lights_a", "L", "The grid is set... here come the lights!", 1.15, 0.8, 0.12)
@@ -145,17 +161,24 @@ def race_lines():
         add(f"win_{key}", "L", f"{nm} wins the race!", 1.2, 1.0)
         add(f"by_{key}", "L", f"{nm} is through on our driver!", 1.2, 0.8)
         add(f"on_{key}", "L", f"Our driver is past {nm}!", 1.2, 0.85)
+    for key, nm in DRIVERS.items():
+        add(f"pass_{key}", "L", f"{nm} makes a move, and gets through!", 1.2, 0.85)
+        add(f"pit_{key}", "L", f"{nm} comes into the pits.", 1.18, 0.55)
+        add(f"fl_{key}", "L", f"Fastest lap of the race for {nm}!", 1.2, 0.7)
+        add(f"hitr_{key}", "L", f"Contact for {nm}!", 1.22, 0.9)
+    add("battle_p1", "L", "What a battle for the lead!", 1.2, 0.85)
+    for p in range(2, 11): add(f"battle_p{p}", "L", f"There's a real fight for {ordinal(p)} place!", 1.2, 0.75)
     # the player's passes
-    add("ov_a", "L", "Up the inside... and through! What a move from our driver!", 1.2, 0.95)
+    add("ov_a", "L", "And through goes our driver! What a move!", 1.2, 0.95)
     add("ov_b", "L", "And that's a place gained for our driver!", 1.2, 0.8)
     add("ov_c", "L", "Our driver makes it stick! Brilliant!", 1.2, 0.9)
-    add("ovx_a", "X", "Lovely. Late on the brakes, and no way back for the other car.", 1.14, 0.55)
-    add("ovx_b", "X", "That's how you do it. Patient, then decisive.", 1.14, 0.5)
-    add("ovx_c", "X", "A great exit from the corner set that one up perfectly.", 1.14, 0.5)
+    add("ovx_a", "X", "That's a well-earned place.", 1.14, 0.55)
+    add("ovx_b", "X", "Good racing, that.", 1.14, 0.5)
+    add("ovx_c", "X", "Now, can our driver pull away?", 1.14, 0.5)
     add("lost_a", "L", "Oh, our driver loses a place there!", 1.2, 0.75)
     add("lost_b", "L", "And our driver has been passed! That's a place gone.", 1.2, 0.7)
-    add("lostx_a", "X", "Not much our driver could do. The other car just had more speed there.", 1.14, 0.45)
-    add("lostx_b", "X", "A bit too defensive, and it cost a place.", 1.14, 0.45)
+    add("lostx_a", "X", "Now our driver has to fight back.", 1.14, 0.45)
+    add("lostx_b", "X", "That's a place that will have to be won back.", 1.14, 0.45)
     # the lead
     add("lead_you_a", "L", "Our driver takes the lead! What a moment!", 1.2, 1.0)
     add("lead_you_b", "L", "Into the lead goes our driver! Fantastic!", 1.2, 1.0)
@@ -166,9 +189,11 @@ def race_lines():
     add("hit_b", "L", "Ooh, that's a big hit for our driver!", 1.22, 0.95)
     add("hitx_a", "X", "That will need a look. Let's hope there's no damage.", 1.14, 0.5)
     add("hitx_b", "X", "That could hurt the lap times from here.", 1.14, 0.45)
+    add("wall_a", "L", "Into the barrier! Our driver has hit the wall!", 1.22, 0.95)
+    add("wall_b", "L", "Our driver clips the barrier!", 1.22, 0.85)
     add("off_a", "L", "Wide! Our driver runs off the track!", 1.22, 0.85)
     add("off_b", "L", "Oh, a moment for our driver! Off the circuit there!", 1.22, 0.85)
-    add("offx", "X", "Lucky to keep it out of the barriers there.", 1.14, 0.5)
+    add("offx", "X", "That will have cost some time.", 1.14, 0.5)
     # battles
     add("chase_a", "L", "Our driver is right on the gearbox of the car ahead!", 1.2, 0.7)
     add("chase_b", "L", "The gap is closing! Our driver is reeling them in!", 1.2, 0.7)
@@ -181,7 +206,7 @@ def race_lines():
     add("final_a", "L", "Final lap! Here we go!", 1.2, 0.9, 0.1)
     add("final_lead", "L", "Final lap, and our driver leads! Can they hold on?", 1.2, 0.9, 0.12)
     add("pit_in", "L", "Our driver is into the pits.", 1.17, 0.55)
-    add("pit_out", "X", "A good stop. Back out on track.", 1.14, 0.45)
+    add("pit_out", "X", "And our driver is back out on track.", 1.14, 0.45)
     add("sc_out", "L", "The safety car is out!", 1.2, 0.8)
     add("vsc_out", "L", "Virtual safety car! Everyone has to slow down.", 1.2, 0.75)
     add("sc_in", "L", "The safety car comes in this lap. Get ready for the restart!", 1.2, 0.8)
@@ -190,12 +215,12 @@ def race_lines():
     # quiet spells (the expert)
     add("fill_a", "X", "Tyre management is going to be crucial in the second half of this race.", 1.13, 0.4)
     add("fill_b", "X", "The gaps are fairly stable now. Everyone settling into a rhythm.", 1.13, 0.4)
-    add("fill_c", "X", "The track is getting quicker every lap, as more rubber goes down.", 1.13, 0.4)
+    add("fill_c", "X", "It's all about consistency now, lap after lap.", 1.13, 0.4)
     add("fill_d", "X", "Strategy could decide this one. Watch for who blinks first in the pit lane.", 1.13, 0.45)
     add("fill_e", "X", "Look at the concentration. One small mistake here, and it's all over.", 1.13, 0.45)
     # the finish
     add("fin_win", "L", "And our driver wins it! What a drive! What an absolute drive!", 1.2, 1.0)
-    add("fin_winx", "X", "Unbelievable! A flawless race from start to finish!", 1.14, 0.8)
+    add("fin_winx", "X", "Unbelievable! What a performance!", 1.14, 0.8)
     add("fin_p2", "L", "Our driver takes the flag in second! On the podium!", 1.2, 0.9)
     add("fin_p3", "L", "Our driver finishes third! A podium!", 1.2, 0.9)
     add("fin_pts", "L", "Our driver crosses the line, and it's points today.", 1.18, 0.6)
