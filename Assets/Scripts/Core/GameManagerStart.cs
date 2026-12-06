@@ -59,7 +59,7 @@ public partial class GameManager
     void StartReset()
     {
         PreRaceAbort(); FormAbort(); // a new start drops a running pre-race intro (PreRace.cs) or formation lap (GameManagerFormation.cs)
-        jumped = false; gridThr = 0;
+        jumped = false; gridThr = 0; startSerial++; // (Commentary.cs: a new start)
         gridX = car.x; gridY = car.y; gridRpm = car.cfg.idleRpm;
         Countdown = GridStart ? GridWait + 4 + UnityEngine.Random.Range(0.2f, 3.0f) : 0;
         StartTyresReset(); // the starting-tyres card on the grid (TyrePit.cs): needs Countdown / GridStart

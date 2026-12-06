@@ -54,6 +54,7 @@ public class EngineAudio : MonoBehaviour
     // volume settings, 0..1 (GameManager, Audio tab): everything, engine (with turbo, MGU-K and the rivals' engines),
     // tyres, and effects (wind, whooshes, kerbs, gravel, grass)
     public volatile float masterVol = 1, engineVol = 1, tyreVol = 1, fxVol = 1;
+    public volatile float voiceDuck = 1;       // the engine a little quieter while the commentators talk (Commentary.cs; its own factor)
 
     // ---- written by Feed() (GameManager's audio block, once per frame) ----
     public volatile float loadF = 1, loadR = 1;      // axle load against the static load (downforce makes it 2-3x)
@@ -406,7 +407,7 @@ public class EngineAudio : MonoBehaviour
         float chunkSec = frames / fs;
         float tRpm = Mathf.Clamp(Fin(rpm, 4000), 1500, 16000), tThr = Mathf.Clamp01(Fin(throttle, 0)), sp = Mathf.Max(0, Fin(speed, 0)), red = Mathf.Max(3000, Fin(redline, 12000));
         bool mute = muted;
-        float vMaster = Mathf.Clamp01(masterVol) * Volume, vEng = Mathf.Clamp01(engineVol), vTyre = Mathf.Clamp01(tyreVol), vFx = Mathf.Clamp01(fxVol);
+        float vMaster = Mathf.Clamp01(masterVol) * Volume, vEng = Mathf.Clamp01(engineVol) * Mathf.Clamp01(voiceDuck), vTyre = Mathf.Clamp01(tyreVol), vFx = Mathf.Clamp01(fxVol);
         // no Feed for a while (replay, a long stall): fade everything out
         int fseq = feedSeq; bool fed = fseq != 0;
         if (fseq != lastFeed) { lastFeed = fseq; staleN = 0; } else staleN += frames;

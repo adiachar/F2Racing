@@ -134,9 +134,10 @@ the picture as a whole: sky, colour grade, lens flare, render scale, Ultra extra
 - `UltraShadow.cs` (292) real sun shadows on the cars and the drivers, at the Ultra and High graphics levels (Adi: "realistic
 - `WeatherFx.cs` (176) rain and tyre spray for Weather.cs, cheap enough for low-end phones.
 
-## Sound/ (3 files, 1,847 lines)
-engine and rival audio (synthesised), team radio
+## Sound/ (4 files, 2,242 lines)
+engine and rival audio (synthesised), team radio, commentary
 
+- `Commentary.cs` (390) two TV commentators introduce the race and call the start (recorded lines, Tools/Voice).
 - `EngineAudio.cs` (778) the car's sound, synthesised sample by sample from the physics, with no recorded clips.
 - `RivalAudio.cs` (220) the other cars, heard in 3D. Part of EngineAudio (it is mixed inside EngineAudio's audio
 - `TeamRadio.cs` (852) F1-style team radio. The race engineer talks to the player during a race (start, position, gaps,

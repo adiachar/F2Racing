@@ -45,3 +45,11 @@ All lines are made up: no real teams, drivers or sponsors.
 
 - Piper TTS: its voice models are only on huggingface.co, which this build environment's network blocks.
 - espeak-ng alone: robotic; only kept as Kokoro's phonemizer.
+
+## Race commentary
+
+`make_commentary.py` builds `Assets/Resources/Commentary/comm.bytes`, the two TV commentators that
+`Assets/Scripts/Sound/Commentary.cs` plays at a race start (lead `am_michael`, expert `bm_lewis`; the lines are in
+`commentary_lines.py`, clip names looked up by Commentary.cs). It needs `praat-parselmouth` too
+(`pip install praat-parselmouth`): the energy (raised, livelier pitch) is made with Praat's PSOLA. 16 kHz IMA ADPCM,
+~3.5 MB for 143 lines. `--preview DIR` writes a WAV per line and `_race_start.wav`, a race start in order.
