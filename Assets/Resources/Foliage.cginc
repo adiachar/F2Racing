@@ -48,11 +48,19 @@ void FoliageVert(float4 wp, float3 col, float swayW, float phase, float sway, in
 }
 
 // lit leaf colour: baked light, plus the light through the leaves when looking towards the sun (the brighter,
-// outer leaves of the painted crown are the thin ones: they glow, the dark interior does not)
+// outer leaves of the painted crown are the thin ones: they glow, the dark interior does not).
+// Into the sun (lighting lane, Dec 2026): a backlit crown reads dark with bright edges. Most of the glow goes to the
+// clumps' outlines, where the atlas alpha falls off (the leaves there are a single layer: the sun shines through),
+// less to the bright leaves inside a clump, and the crown's body facing the camera (its shaded side) dims a little.
+// col.a = BackLight (0 looking away from the sun). No extra read; float masks (no compares on half).
 half3 Shade (fixed4 t, half4 col)
 {
     half thin = saturate(dot(t.rgb, half3(0.3, 0.59, 0.11)) * 7.0 - 0.15);
-    return t.rgb * (col.rgb + _Trans.rgb * (col.a * thin));
+    float rim = saturate((1.0 - (float)t.a) * 2.5);                 // 1 at a clump's outline .. 0 inside it
+    float b = (float)col.a;
+    half glow = (half)(b * (0.45 * (float)thin + 1.4 * rim * (0.5 + 0.5 * (float)thin)));
+    half dim = (half)(1.0 - 0.22 * b);
+    return t.rgb * (col.rgb * dim + _Trans.rgb * glow);
 }
 
 // Medium / High pixel: alpha to coverage with the mid-distance cut-off (see Foliage.shader)

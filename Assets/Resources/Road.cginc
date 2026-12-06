@@ -87,6 +87,7 @@ float4 _Loops;           // x: timing-loop pitch (m), y / z: the sector ends (m 
 float4 _Wear;            // per circuit (WorldBuilder): x repair patches, y rubber, z sealed cracks, w off-line dust (0..1)
 float _Wet; // global (Weather.cs: 0, 0.5 or 1; float: it is compared, below)
 float _F2EnvOn; UNITY_DECLARE_TEXCUBE(_F2EnvCube); // global (CarEnv.cs): the wet mirror's one read (HQ, wet only)
+float _F2SheenOff, _F2SheenTune; // globals, screenshots only (DebugShots sheen=0 / sheenk=): the into-the-sun sheen off / its strength - 1 (unset: on, x1)
 
 // box-filtered coverage of the band a..b along x, for a pixel w wide (same units): crisp, never aliased
 half Band(float x, float a, float b, float w)
@@ -648,6 +649,24 @@ fixed4 frag (v2f i) : SV_Target
     half3 spec = _SunCol.rgb * ((lobe * 0.24 + s16 * 0.28) * gloss * sunVis * kv);
     half3 skyF = unity_FogColor.rgb * (fres * 0.13 * (0.6 + 0.4 * gloss));
     half3 add = spec + skyF;
+    // ---- into the sun (lighting lane, Dec 2026): rough asphalt's own sun sheen, a GGX lobe (roughness 0.6, F0 0.04).
+    // Looking along the road towards the sun it shines in a broad bright band, brightest at the grazing chase / cockpit
+    // views and under a low sun; the rubbered line and the paint a little more; nothing looking away from the sun, and
+    // faded from above (kv). Scaled by the sun that reaches the pixel (the bake's visibility x the shade mask), so tree
+    // and stand shadows cut it; capped (a low sun's glare would white the road out). ~15 ALU, no reads. Float maths.
+    {
+        float3 Ls = _SunDir.xyz;
+        float3 Hs = normalize(Ls + V);
+        float3 Nf = (float3)N;
+        float nh = saturate(dot(Nf, Hs)), nls = saturate(dot(Nf, Ls)), nvs = saturate(dot(Nf, V)), vh = saturate(dot(V, Hs));
+        float dd = nh * nh * (0.36 - 1.0) + 1.0;
+        float fv = 1.0 - vh, fv2 = fv * fv;
+        float Fs = 0.04 + 0.96 * fv2 * fv2 * fv;
+        // pi x the BRDF (D's 1/pi cancels): the same units as the diffuse (col = albedo x light)
+        float bp = 0.36 / (dd * dd) * Fs / (4.0 * (nls * 0.7 + 0.3) * (nvs * 0.7 + 0.3));
+        float sk = min(bp, 1.5) * (0.75 + 0.7 * (float)(gloss - 0.35)) * (1.0 + _F2SheenTune) * (1.0 - _F2SheenOff) * (1.0 - 0.7 * _Wet);
+        add += sunc * (half)((float)i.misc.w * (float)shade * sk * (float)kv);
+    }
     UNITY_BRANCH
     if (_Wet > 0.0)
     {
