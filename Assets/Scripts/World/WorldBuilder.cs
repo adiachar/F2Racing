@@ -339,12 +339,25 @@ public static class WorldBuilder
         for (int side = 1; side >= -1; side -= 2)
         {
             int start = v.Count;
+            var kb = side > 0 ? t.kerbL : t.kerbR; var run = park ? (side > 0 ? t.runL : t.runR) : null;
             for (int r = 0; r <= rows; r++)
             {
                 int i = r == rows ? t.N : r * step;
                 int ii = i % t.N; var p = t.pts[ii];
-                float inner = Wd / 2 + (side > 0 ? t.kerbL[ii] : t.kerbR[ii]) + (park ? 2f : 0f);
-                if (park && (side > 0 ? t.runL[ii] : t.runR[ii]) == SurfaceType.Gravel) inner = Mathf.Max(inner, gOut);
+                // The verge's inner edge must lie under whatever covers the ground in front of it on BOTH spans this
+                // row bounds (points i - step .. i + step - 1; the turf strip, the kerb and the gravel are cut per
+                // span): so the narrowest kerb there (the 2 m turf strip steps out by the kerb's width where a kerb
+                // starts; a row at the kerb's first point left a 1.4 x 2 m triangle of no ground, seen through to the
+                // land below), and the trap's outer edge only where the gravel covers both spans (a row cut back at
+                // a trap's first point left a ~2 x 6 m triangle). Load time only.
+                float kMin = float.MaxValue; bool under = run != null;
+                for (int q = i - step; q <= i + step - 1; q++)
+                {
+                    int w = (q % t.N + t.N) % t.N; kMin = Mathf.Min(kMin, kb[w]);
+                    if (under) under = run[w] == SurfaceType.Gravel;
+                }
+                float inner = Wd / 2 + kMin + (park ? 2f : 0f);
+                if (under) inner = Mathf.Max(inner, gOut);
                 inner -= 0.05f; // tucked under the strip in front
                 float outer = outerMax;
                 for (int k = 0; k < 5; k++)
@@ -374,6 +387,36 @@ public static class WorldBuilder
                         if (side > 0) { tri.Add(a + 1); tri.Add(b + 1); tri.Add(a); tri.Add(b + 1); tri.Add(b); tri.Add(a); }
                         else { tri.Add(a); tri.Add(b); tri.Add(a + 1); tri.Add(b); tri.Add(b + 1); tri.Add(a + 1); }
                     }
+            }
+            // Grass in front of a trap with no kerb: the turf strip ends 2 m from the track edge there, the gravel
+            // starts behind the kerb line (3.4 m; grass between, as Track.SurfaceAt has it) and the verge above starts
+            // at the trap's outer edge, so the 1.4 m between had no ground (strips of up to ~100 m on every parkland
+            // track). One 2-column strip per such run, tucked under the turf and the gravel, in this mesh (no draw).
+            if (run == null) continue;
+            for (int k = 0; k < t.N;)
+            {
+                if (run[k] != SurfaceType.Gravel || kb[k] >= Kerb - 0.01f) { k++; continue; }
+                int j = k; while (j < t.N && run[j] == SurfaceType.Gravel && kb[j] < Kerb - 0.01f) j++;
+                int f0 = v.Count;
+                for (int i = k; i <= j; i++)
+                {
+                    int ii = i % t.N; var p = t.pts[ii]; float along = (float)(i * t.ds);
+                    float km = Mathf.Min(kb[Mathf.Max(i - 1, k) % t.N], kb[Mathf.Min(i, j - 1) % t.N]); // (the turf of both spans)
+                    for (int c = 0; c < 2; c++)
+                    {
+                        float l = c == 0 ? Wd / 2 + km + 2f - 0.05f : Wd / 2 + Kerb + 2f + 0.05f;
+                        float x = (float)(p.x + p.nx * l * side), z = (float)(p.y + p.ny * l * side);
+                        v.Add(new Vector3(x, 0.014f + Dk(ii, x, z), z)); uv.Add(new Vector2(x, z)); uv2.Add(new Vector2(l, along));
+                        tint.Add(Environment.GroundTint(x, z, Environment.Lift(x, z)));
+                    }
+                    if (i < j)
+                    {
+                        int a = f0 + (i - k) * 2, b = a + 2; // as above: a + 1 lies further out
+                        if (side > 0) { tri.Add(a + 1); tri.Add(b + 1); tri.Add(a); tri.Add(b + 1); tri.Add(b); tri.Add(a); }
+                        else { tri.Add(a); tri.Add(b); tri.Add(a + 1); tri.Add(b); tri.Add(b + 1); tri.Add(a + 1); }
+                    }
+                }
+                k = j;
             }
         }
         var go = MeshObj("Verge", v, uv, tri, grass, true, uv2); go.transform.SetParent(root);
