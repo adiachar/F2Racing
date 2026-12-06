@@ -501,7 +501,7 @@ public partial class GameManager
             if (dmR != null) dmR.enabled = true;
             if (m.helmet != null) m.helmet.gameObject.SetActive(true);
             if (!m.gameObject.activeSelf && (m == g.model)) m.gameObject.SetActive(true);
-            if (liveryChanged) m.SetLivery(g.InSeasonRound ? Livery.ForTeam(Season.Data.team, Season.TeamColour(Season.Data.team)) : Livery.Player[Mathf.Clamp(g.liveryIdx, 0, Livery.Player.Length - 1)]);
+            if (liveryChanged) m.SetLivery(PlayerSuit.Current); // (the car goes back in the suit's livery: PlayerSuit)
             liveryChanged = false; dmR = null; modelFor = null;
         }
         // the player's car standing at p facing f (in its box), or rolling (spin: wheel angle, rad)
