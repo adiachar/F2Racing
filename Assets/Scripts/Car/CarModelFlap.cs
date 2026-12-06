@@ -1,7 +1,7 @@
 // CarModelFlap.cs — the rear wing opens on the straights (2026 active aero "straight mode", FormulaCar.aeroX), on the
 // player's car and on every rival, near and far. Nothing is added to the draw: the moving vertices carry a tag in UV0.x
-// (1 = the top flap, 2 = the middle flap; made once per mesh at load, cached with the mesh) and CarPaint's vertex shader
-// turns each flap about its own trailing edge by the car's opening (plain _Flap on the player's materials, _GhostV.y on
+// (1 = the top flap, 2 = the middle flap, 3 = a bracket hanging under the top flap; made once per mesh at load, cached
+// with the mesh) and CarPaint's vertex shader turns each flap about its own trailing edge by the car's opening (plain _Flap on the player's materials, _GhostV.y on
 // a merged rival's instanced block). Fully open, both flaps lie almost flat (top ~38 -> ~2 deg, middle ~24 -> ~3 deg):
 // two open slots over the main plane, as a 2026 wing in straight mode (Dec 2026, Adi: a bigger gap; before, only the top
 // flap turned, ~29 deg, and the slot stayed small). Physics untouched: aeroX is only read.
@@ -11,7 +11,9 @@
 // connected piece of the wing goes with the element its vertices lie nearest on average (the elements' centre-section
 // chords below, side view): the top or middle flap within 5 cm turns with it, anything else (the main plane, the
 // endplates and their lights, a piece taller than 9 cm or reaching behind the top flap) stays put. A bracket between
-// two elements goes with the one it mostly sits on, so nothing is left standing in the open slots.
+// two elements goes with the one it mostly sits on, so nothing is left standing in the open slots; the brackets that
+// hang more than 1.5 cm under the top flap's leading edge (its pylons) move with the flap but stay upright (tag 3),
+// rather than swinging forward out of its leading edge as teeth.
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -31,7 +33,7 @@ public partial class CarModel
     Material[] flapMats;   // the player's / twin-paint rival's materials that carry flap vertices
     float flapShown = -1f, ghostX;
 
-    // UV0 with x = 1 on the top flap's vertices, 2 on the middle flap's; null when the mesh has none (most parts)
+    // UV0 with x = 1 on the top flap's vertices, 2 on the middle flap's, 3 on the top flap's pylons; null when the mesh has none (most parts)
     static Vector2[] FlapUV(Vector3[] pos, int[] idx)
     {
         if (pos == null || idx == null || pos.Length == 0) return null;
@@ -76,6 +78,9 @@ public partial class CarModel
             float dt = dTop[r] / cnt[r], dm = dMid[r] / cnt[r], d = Mathf.Min(dt, dm);
             if (d >= 0.05f || d >= dMain[r] / cnt[r]) continue;            // the main plane, or nowhere near a flap
             tag[r] = dt <= dm ? 1f : 2f; found = true;
+            // a pylon under the top flap: its lowest point well below the flap's chord line (extended) at its front end
+            float chordY = TopLe.y + (TopTe.y - TopLe.y) * (mx[r].z - TopLe.x) / (TopTe.x - TopLe.x);
+            if (tag[r] == 1f && mn[r].y < chordY - 0.015f) tag[r] = 3f;
         }
         if (!found) return null;
         var uv = new Vector2[nv];

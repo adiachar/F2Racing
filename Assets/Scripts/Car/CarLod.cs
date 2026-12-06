@@ -132,7 +132,7 @@ public partial class CarModel
     {
         if (src == null || !src.isReadable) return null;
         var v = src.vertices; var n = src.normals; var c = src.colors32; var tri = src.triangles; var uv = src.uv;
-        bool hasU = uv.Length == v.Length; // UV0.x = rear-wing flap 0 / 1 / 2 (CarModelFlap.cs): the two flaps and the fixed vertices never share a cluster
+        bool hasU = uv.Length == v.Length; // UV0.x = rear-wing flap 0..3 (CarModelFlap.cs): the moving pieces and the fixed vertices never share a cluster
         int nv = v.Length; if (nv == 0 || tri.Length == 0 || n.Length != nv || c.Length != nv) return null;
         posKey.Clear(); vtxKey.Clear();
         var pSum = new List<Vector3>(nv / 3); var pCnt = new List<int>(nv / 3);
