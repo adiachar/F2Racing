@@ -130,6 +130,7 @@ public partial class GameManager
         // hvisor=-1 the helmet's own visor, 0..8 a mirror visor
         int hl = DebugShots.GetInt(q, "helmet", -99); if (hl != -99) PlayerHelmet.SetChoice(hl);
         int hv = DebugShots.GetInt(q, "hvisor", -99); if (hv != -99) PlayerHelmet.SetVisor(hv);
+        float hdbg = DebugShots.GetF(q, "hdbg", 0f); if (hdbg > 0f) Shader.SetGlobalFloat("_F2HelmDbg", hdbg);   // TEMP: People2Hero shows one term of the helmet's light
         int hs = DebugShots.GetInt(q, "hshell", -1), hm = DebugShots.GetInt(q, "hmain", -1), hd = DebugShots.GetInt(q, "hdetail", -1);
         if (hs >= 0) PlayerHelmet.SetSwatch(0, hs); if (hm >= 0) PlayerHelmet.SetSwatch(1, hm); if (hd >= 0) PlayerHelmet.SetSwatch(2, hd);
         string tod = DebugShots.Get(q, "tod", "afternoon").ToLowerInvariant();

@@ -41,6 +41,7 @@ Shader "F2/People2Hero"
             sampler2D _MainTex, _NrmTex, _DecTex;
             float4 _DecRect;
             float4 _Pal[24];
+            float _F2HelmDbg;
             #include "People2Helm.cginc"
             float4 _F2Caps[36]; float _F2CapN;   // (PeopleCapsules.cs: the hero drivers' helmet / torso / arm capsules; 0 in a race)
 
@@ -152,12 +153,12 @@ Shader "F2/People2Hero"
                 float nv = saturate(dot(n, V));
                 float fr = 1.0 - nv; fr *= fr;
                 float3 R = reflect(-V, n);
-                float3 refl = ShadeSH9(float4(R, 1.0)) * (gloss * gloss) * (0.15 + 0.6 * fr) * ao * (1.0 - 0.4 * hd);
+                float3 refl = ShadeSH9(float4(R, 1.0)) * (gloss * gloss) * (0.15 + 0.6 * fr) * ao * (1.0 - 0.75 * hd);
                 // lacquer (helmet shell, visor): two studio soft boxes in the reflection, an overhead strip and a side panel
                 float lac = saturate((gloss - 0.55) * 3.0);
                 float box = smoothstep(0.78, 0.92, R.y) * (1.0 - smoothstep(0.22, 0.40, abs(R.x)))
                           + 0.5 * smoothstep(0.80, 0.93, R.x) * (1.0 - smoothstep(0.15, 0.35, abs(R.y)));
-                refl += box * lac * (0.30 + 0.30 * fr) * (0.5 * _LightColor0.rgb + 0.3) * (1.0 - 0.7 * hd);   // (a design's paint keeps its colour: the studio boxes only touch it lightly)
+                refl += box * lac * (0.30 + 0.30 * fr) * (0.5 * _LightColor0.rgb + 0.3) * (1.0 - 0.85 * hd);   // (a design's paint keeps its colour: the studio boxes only touch it lightly)
                 // fabric sheen: soft light skimming the cloth at grazing angles, tinted by the cloth (matte parts only)
             #if defined(F2_ULTRA_SHADOWS)
                 float kocc = 1.0 - 0.2 * occ;    // (Ultra: real shadows on the key light, only the folds' share)
@@ -172,7 +173,11 @@ Shader "F2/People2Hero"
                 // the front by the studio's rims, read as holes cut through to the page) matte cloth turning away from
                 // the camera falls off a little, as round a form under a soft box
                 float form = lerp(1.0, 0.80 + 0.20 * sqrt(nv), matte);
-                float3 col = alb * lit * form + sheen * cav + (spec * kocc * _LightColor0.rgb + refl) * cav + fr * 0.04 * amb;
+                float3 hl = lerp(_LightColor0.rgb, min(_LightColor0.rgb, 1.0), hd);   // (a design's highlight: never brighter than the paint)
+                float3 col = alb * lit * form + sheen * cav + (spec * kocc * hl + refl) * cav + fr * 0.04 * amb;
+                UNITY_BRANCH if (hd > 0.5 && _F2HelmDbg > 0.5)   // TEMP debug (DebugShots hdbg=): one term of the helmet's light on its own
+                    col = _F2HelmDbg < 1.5 ? alb : _F2HelmDbg < 2.5 ? spec * kocc * _LightColor0.rgb : _F2HelmDbg < 3.5 ? ShadeSH9(float4(R, 1.0)) * (gloss * gloss) * (0.15 + 0.6 * fr) * ao
+                        : _F2HelmDbg < 4.5 ? box * lac * (0.30 + 0.30 * fr) * (0.5 * _LightColor0.rgb + 0.3) : _F2HelmDbg < 5.5 ? lit : _F2HelmDbg < 6.5 ? _LightColor0.rgb * 0.25 : ShadeSH9(float4(0, 1, 0, 1)) * 0.5;
                 // the helmet design's mirror visor (People2Helm.cginc): a dichroic gradient with a sun strip, not the flat smoked glass
                 UNITY_BRANCH if (i.hv.z > 0.5 && _Pal[23].w > 1.5)
                 {
