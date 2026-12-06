@@ -74,6 +74,7 @@ if (args.Length > 0 && args[0] == "spin")
 // Prints FAIL lines and exits 1 if any of that breaks. Pure check, changes nothing.
 if (args.Length > 0 && args[0] == "tcoff")
 {
+    if (Environment.GetEnvironmentVariable("CSR") is string csr) PlayerSteer.CsReserve = double.Parse(csr, CultureInfo.InvariantCulture);
     int fails = 0;
     CarConfig GameCar(int cls, TcMode tc)
     {
@@ -336,6 +337,8 @@ if (args.Length > 0 && args[0] == "sideways")
 
 if (args.Length > 0 && args[0] == "after")
 {
+    if (Environment.GetEnvironmentVariable("TM") is string tm) PlayerSteer.ThumbMoving = double.Parse(tm, CultureInfo.InvariantCulture);
+    if (Environment.GetEnvironmentVariable("CSR") is string csr) PlayerSteer.CsReserve = double.Parse(csr, CultureInfo.InvariantCulture);
     if (Environment.GetEnvironmentVariable("HR") is string hr) PlayerSteer.HeldRelease = double.Parse(hr, CultureInfo.InvariantCulture);
     foreach (int cls in new[] { 0, 2 })
     foreach (var (kmh, g0) in new[] { (100.0, 1.5), (150.0, 1.7) })
@@ -379,6 +382,8 @@ if (args.Length > 0 && args[0] == "after")
 
 if (args.Length > 0 && args[0] == "hands")
 {
+    if (Environment.GetEnvironmentVariable("TM") is string tm) PlayerSteer.ThumbMoving = double.Parse(tm, CultureInfo.InvariantCulture);
+    if (Environment.GetEnvironmentVariable("CSR") is string csr) PlayerSteer.CsReserve = double.Parse(csr, CultureInfo.InvariantCulture);
     if (Environment.GetEnvironmentVariable("HO") is string ho) PlayerSteer.HeldOver = double.Parse(ho, CultureInfo.InvariantCulture);
     foreach (int cls in new[] { 0, 1, 2 })
     foreach (var (kmh, g0) in new[] { (70.0, 1.4), (100.0, 1.5), (150.0, 1.7) })
@@ -404,10 +409,10 @@ if (args.Length > 0 && args[0] == "hands")
                 double sIn = mode == 2 ? hold : PlayerSteer.Grip(car, steer, hands);
                 car.Step(new CarInput(sIn, 1, 0), H);
                 double bd = -(Math.Atan2(car.vy, car.vx) - b0) * 180 / Math.PI; maxB = Math.Max(maxB, bd);
-                if (Environment.GetEnvironmentVariable("TRACE") == "1" && cls == 0 && kmh == double.Parse(Environment.GetEnvironmentVariable("TK") ?? "100") && mode == 0 && i % 12 == 0)
+                if (Environment.GetEnvironmentVariable("TRACE") == "1" && cls == int.Parse(Environment.GetEnvironmentVariable("TCLS") ?? "0") && kmh == double.Parse(Environment.GetEnvironmentVariable("TK") ?? "100") && mode == 0 && i % 12 == 0)
                 {
                     double aF = c.wheelbase * (1 - c.frontWeight), thF = Math.Atan2(car.vy + aF * car.r, Math.Max(Math.Abs(car.vx), 4)) * 180 / Math.PI;
-                    Console.WriteLine($"   t {i * H:F2} sIn {sIn:F3} steer {steer:F3} delta {car.delta * 180 / Math.PI:F2} thetaF {thF:F2} r {car.r:F3} useR {car.useR:F2} fzF {car.fzF:F0} slide {bd:F1}");
+                    Console.WriteLine($"   t {i * H:F2} sIn {sIn:F3} steer {steer:F3} delta {car.delta * 180 / Math.PI:F2} thetaF {thF:F2} r {car.r:F3} useR {car.useR:F2} hold {hands.hold:F2} side {hands.side} ex {(car.vx * car.r - car.ay) * Math.Sign(car.r):F1} slide {bd:F1}");
                 }
                 dMin = Math.Min(dMin, car.delta * 180 / Math.PI);
                 if (bd > 60) { spun = true; break; }
@@ -423,6 +428,8 @@ if (args.Length > 0 && args[0] == "hands")
 
 if (args.Length > 0 && args[0] == "catch")
 {
+    if (Environment.GetEnvironmentVariable("TM") is string tm) PlayerSteer.ThumbMoving = double.Parse(tm, CultureInfo.InvariantCulture);
+    if (Environment.GetEnvironmentVariable("CSR") is string csr) PlayerSteer.CsReserve = double.Parse(csr, CultureInfo.InvariantCulture);
     string variant = args.Length > 1 ? args[1] : "base";
     double LiftTo = args.Length > 2 ? double.Parse(args[2], CultureInfo.InvariantCulture) : 0.4;
     CarConfig Car(int cls)
@@ -676,6 +683,8 @@ if (args.Length > 0 && args[0] == "contact")
 //  diag: raw steering (no Match grip) at small inputs: the car's own damping in the linear range
 if (args.Length > 0 && args[0] == "turnin")
 {
+    if (Environment.GetEnvironmentVariable("TM") is string tm) PlayerSteer.ThumbMoving = double.Parse(tm, CultureInfo.InvariantCulture);
+    if (Environment.GetEnvironmentVariable("CSR") is string csr) PlayerSteer.CsReserve = double.Parse(csr, CultureInfo.InvariantCulture);
     bool trace = args.Length > 1 && args[1] == "trace";
     int clsT = int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0");
     if (Environment.GetEnvironmentVariable("RS") == "0") PlayerSteer.RawSlides = false;

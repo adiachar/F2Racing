@@ -248,9 +248,11 @@ public partial class GameManager
 
     // steering assist: when the car slides (its nose points away from where it is going), steer into the slide
     // for the driver. Normal cornering has a few degrees of slide angle, so the first 2.3 degrees are left alone.
+    // Never with TC Off (Adi, Dec 6: "I want the full control if the traction control is off"): it countersteered by
+    // itself (Low 35 %, High 70 % of full input), the default Low and the Easy / Medium presets kept it on.
     float AssistSteer(float steer)
     {
-        if (steerAssist == 0 || car == null || car.reverse) return steer;
+        if (steerAssist == 0 || car == null || car.reverse || car.cfg.tc == TcMode.Off) return steer;
         float v = (float)System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
         if (v < 8f) return steer;
         float beta = (float)System.Math.Atan2(car.vy, System.Math.Max(System.Math.Abs(car.vx), 1));
@@ -338,7 +340,7 @@ public partial class GameManager
             .LockedWhen(() => InRace && InSeasonRound ? "Change it between sessions." : null);
         asst.Choice("Traction control", "Cuts power when the rear wheels spin.", offLowHigh, (int)TcMode.High, () => (int)tc, v => { tc = (TcMode)v; if (car != null) car.cfg.tc = tc; Tweaked(); });
         asst.Toggle("ABS brakes", "Stops the wheels locking under braking.", true, () => absOn, v => { absOn = v; if (car != null) car.cfg.abs = absOn; Tweaked(); });
-        asst.Choice("Steering assist", "Helps catch a slide.", offLowHigh, 1, () => steerAssist, v => { steerAssist = v; Tweaked(); });
+        asst.Choice("Steering assist", "Helps catch a slide. Never with TC Off.", offLowHigh, 1, () => steerAssist, v => { steerAssist = v; Tweaked(); });
         asst.Choice("Braking assist", "Brakes for corners for you.", offLowHigh, 1, () => brakeAssist, v => { brakeAssist = v; Tweaked(); })
             .LockedWhen(() => mapIdx == PlaygroundIdx ? "Circuits only: the playground has no racing line." : null);
         asst.Choice("Racing line", "The ideal line: green go, yellow brake soon, red brake.", new[] { "Off", "Braking only", "Full" }, RacingLineView.Full, () => lineMode,
