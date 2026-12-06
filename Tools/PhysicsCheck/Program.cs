@@ -268,6 +268,36 @@ if (args.Length > 0 && args[0] == "steergrip")
 // ---- hands: dotnet run -- hands ---- (Adi, Dec 6: "with TC off the car is trying to control the spin using steering")
 // TC Off, a steady left-hander, then full throttle with the thumb held still (no correction): does the steering move by
 // itself? Match grip (as the game) / Match grip without the turn-in yaw damping / the wheels held still (a real wheel).
+// ---- grasscool: dotnet run -- grasscool ---- (Adi, Dec 6: "reduce the tyre temperature when it is on grass")
+// Premier at 150 km/h with warm tyres: 3 s with two / four wheels on the grass, then back on the track. Front tyre surface
+// and carcass temperature, and the grip the temperature gives (dirt not counted), grassCool off -> on.
+if (args.Length > 0 && args[0] == "grasscool")
+{
+    var cmp = CompoundTable.Get(new CarConfig().compound);
+    foreach (int onGrass in new[] { 2, 4 })
+    {
+        var parts = new List<string>();
+        foreach (double gc in new[] { 0.0, new CarConfig().grassCool })
+        {
+            var cfg = new CarConfig { grassCool = gc }; var car = new FormulaCar(cfg) { vx = 150 / 3.6, gear = 5 };
+            car.tyreTF = car.tyreTR = cmp.opt; car.tyreSF = car.tyreSR = cmp.opt;
+            var dg = SurfaceTable.Get(SurfaceType.Grass); var da = SurfaceTable.Get(SurfaceType.Asphalt);
+            double K(FormulaCar f) { double g = f.tyreTF + cfg.tyreSurfGrip * (f.tyreSF - f.tyreTF), e = (g - cmp.opt) / cmp.window; return Math.Max(0.75, 1 - cfg.tyreLoss * e * e); }
+            var marks = new List<string>();
+            for (int i = 0; i < 240 * 16; i++)
+            {
+                double t = i * H; bool grass = t >= 1 && t < 4;
+                for (int w = 0; w < 4; w++) { bool g = grass && (onGrass == 4 || w % 2 == 0); var d = g ? dg : da; car.SetWheelSurface(w, g ? SurfaceType.Grass : SurfaceType.Asphalt, d.mu, d.roll, d.bump); }
+                car.vx = 150 / 3.6; car.vy = 0; car.r = 0; car.Step(new CarInput(0, 0.5, 0), H);
+                if (i == 240 * 4 - 1 || i == 240 * 6 - 1 || i == 240 * 14 - 1) marks.Add($"{(i + 1) * H - 4:F0}s {car.tyreSF:F0}/{car.tyreTF:F0} C {Math.Round((K(car) - 1) * 100, 1) + 0.0:+0.0;-0.0;0.0}%");
+            }
+            parts.Add($"{(gc > 0 ? "on" : "off")}: {string.Join(", ", marks)}");
+        }
+        Console.WriteLine($"{onGrass} wheels on grass 3 s (front surface/carcass, temperature grip; at leaving the grass, then 2 s and 10 s on the track) {string.Join(" | ", parts)}");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "hands")
 {
     if (Environment.GetEnvironmentVariable("HO") is string ho) PlayerSteer.HeldOver = double.Parse(ho, CultureInfo.InvariantCulture);

@@ -183,6 +183,10 @@ namespace FormulaSim
         public bool tyreSurface = true;
         public double tyreSurfCap = 1500;    // J/K per axle (est.: ~1 mm of tread on two tyres)
         public double tyreSurfLink = 2000;   // W/K surface-to-carcass conduction per axle (est.: ~0.75 s time constant)
+        // off the track (Adi's idea, OK'd Dec 6): grass and gravel are cooler than the asphalt (grassBelow deg C under trackTemp) and
+        // take heat from the tyre surface they roll on: W/K per axle with both tyres on it, from 15 m/s (est.: about the
+        // surface's own link to the carcass). A few seconds on the grass leave the surface ~20-30 C cooler.
+        public double grassCool = 2000, grassBelow = 15;
         public double tyreSurfGrip = 0.3;    // share of the surface-carcass difference that the grip feels (0.5 made the trained AI slide off more)
         public double tyrePressF = 25, tyrePressR = 23; // psi set at blanket temperature (typical Pirelli starting pressures, est.)
         // brakes: bias migration moves the balance rearwards as the pedal is eased (front % = brakeBias - migration x
@@ -547,6 +551,7 @@ namespace FormulaSim
 
         // how much a surface dirties the tyres (fully dirty after about 30 m on it)
         static double Dirty(SurfaceType t) => t == SurfaceType.Grass || t == SurfaceType.Gravel ? 1 : t == SurfaceType.Astroturf ? 0.5 : 0;
+        static double OffTrack(SurfaceType t) => t == SurfaceType.Grass || t == SurfaceType.Gravel ? 1 : 0; // cooler than the asphalt (CarConfig.grassCool)
         static double Clamp(double v, double a, double b) => v < a ? a : v > b ? b : v;
         static double Approach(double v, double t, double d) => v < t ? Math.Min(v + d, t) : Math.Max(v - d, t);
         static double Hypot(double a, double b) => Math.Sqrt(a * a + b * b);
@@ -1258,21 +1263,24 @@ namespace FormulaSim
                     double pF = Math.Abs(FyF * vxs * Math.Tan(alphaF)) + Math.Abs(FxF) * Math.Abs(vx) * (lockF ? 0.6 : kapF) + 0.6 * c.rollRes * fzF * speed;
                     double pR = Math.Abs(FyR * vxs * Math.Tan(alphaR)) + Math.Abs(FxRl * (wR * rw - vx)) + 0.6 * c.rollRes * fzR * speed;
                     double cool = c.tyreCool0 + c.tyreCoolV * speed, fs = c.frontSlipHeat ? c.tyreFrontSize : 1;
+                    // grass and gravel under the tyres cool them (CarConfig.grassCool)
+                    double gk = c.grassCool * Math.Min(1, speed / 15) * 0.5, grassT = c.trackTemp - c.grassBelow;
+                    double gcF = gk * (OffTrack(wType[0]) + OffTrack(wType[1])), gcR = gk * (OffTrack(wType[2]) + OffTrack(wType[3]));
                     if (c.tyreSurface)
                     {
                         // two nodes: sliding heats the thin surface layer, which passes the heat to the carcass;
                         // air and road cool the carcass as before
                         double qF = c.tyreSurfLink * fs * (tyreSF - tyreTF), qR = c.tyreSurfLink * (tyreSR - tyreTR);
-                        tyreSF += dt * (c.tyreHeatShare * pF - qF) / (c.tyreSurfCap * fs);
-                        tyreSR += dt * (c.tyreHeatShare * pR - qR) / c.tyreSurfCap;
+                        tyreSF += dt * (c.tyreHeatShare * pF - qF - gcF * (tyreSF - grassT)) / (c.tyreSurfCap * fs);
+                        tyreSR += dt * (c.tyreHeatShare * pR - qR - gcR * (tyreSR - grassT)) / c.tyreSurfCap;
                         tyreTF += dt * (qF - fs * cool * (tyreTF - c.trackTemp)) / (c.tyreHeatCap * fs);
                         tyreTR += dt * (qR - cool * (tyreTR - c.trackTemp)) / c.tyreHeatCap;
                         tyreSF = Clamp(tyreSF, 20, 250); tyreSR = Clamp(tyreSR, 20, 250);
                     }
                     else
                     {
-                        tyreTF += dt * (c.tyreHeatShare * pF - fs * cool * (tyreTF - c.trackTemp)) / (c.tyreHeatCap * fs);
-                        tyreTR += dt * (c.tyreHeatShare * pR - cool * (tyreTR - c.trackTemp)) / c.tyreHeatCap;
+                        tyreTF += dt * (c.tyreHeatShare * pF - fs * cool * (tyreTF - c.trackTemp) - gcF * (tyreTF - grassT)) / (c.tyreHeatCap * fs);
+                        tyreTR += dt * (c.tyreHeatShare * pR - cool * (tyreTR - c.trackTemp) - gcR * (tyreTR - grassT)) / c.tyreHeatCap;
                     }
                     tyreTF = Clamp(tyreTF, 20, 200); tyreTR = Clamp(tyreTR, 20, 200);
                     // dirt: picked up on grass, gravel and astroturf, worn off by driving on the track
