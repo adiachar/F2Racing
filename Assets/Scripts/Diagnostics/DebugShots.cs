@@ -372,7 +372,7 @@ public class DebugShots : MonoBehaviour
         if (Get(q, "autofill", "1") == "0") MapEdits.AutoOff = true; // autofill=0: without the generated scenery fill (MapEdits/Auto, A/B)
         if (Get(q, "treecards", "1") == "0") EnvTex.NoTreeCards = true; // treecards=0: the painted tree cards, not the rendered ones (A/B)
         if (Get(q, "trim", "1") == "0") EnvTex.NoTrim = true; // trim=0: tree cards as full rectangles, not their trimmed outlines (A/B)
-        if (Get(q, "forest", "1") == "0") RealWorld.OldForest = true; // forest=0: the real-map woods as before the natural stands (A/B)
+        if (Get(q, "forest", "1") == "0") RealWorld.OldForest = true; if (Get(q, "hills", "1") == "0") RealWorld.NoHillTrees = true; // forest=0: the real-map woods as before the natural stands; hills=0: no trees on a street circuit's far hills (A/B)
         if (Get(q, "fullcar", "0") == "1") GameManager.ShotFullCarHigh = true; // fullcar=1: High draws the full player car in the chase / far / TV views too, as before (A/B)
         if (Get(q, "ckeep", "1") == "0") CarModel.CockpitKeepOff = true; // ckeep=0: the cockpit view draws the whole plane-trimmed body, as before car_cockpit_keep (A/B)
         ShotsCanvas(Mathf.Clamp(GetInt(q, "w", 1280), 64, 8192), Mathf.Clamp(GetInt(q, "h", 720), 64, 8192));
