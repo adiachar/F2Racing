@@ -214,7 +214,7 @@ public partial class GameManager
         // the stages: the player's box and the Argent box (x along the lane, z towards the garage), or the main straight
         Vector3 pC, pA, pG, rC, rA, rG; float pGd, rGd, pHW = 6f; int pBay = -1, rBay = -1;
         // the flashback corner and the two cars' lines through it (L: m from the centre line, + = the outside)
-        double cS, sStart; float cSign, cHw, wallL, lOut, lApex, lTc, lA;
+        double cS, sStart; float cSign, cHw, wallL, wallB, lOut, lApex, lTc, lA;
         const float V0 = 58f, Dec = 10f, VMin = 30f, TBr = 2.8f, TC = 4.0f, KSlide = 1.2f;
         readonly Livery team, argent, teo, marshal;
         // given back at the end
@@ -352,10 +352,30 @@ public partial class GameManager
             cS = ShowcaseCorner(tk, out cSign);
             TrackAt(cS, out _, out _, out int ci);
             cHw = (float)tk.HalfWidth(ci);
-            wallL = Mathf.Clamp((float)g.wallAt - 1.2f, cHw + 1.2f, cHw + 9f);
+            wallB = Mathf.Clamp((float)g.wallAt - 1.2f, cHw + 1.2f, cHw + 9f);   // (the marshals' line, a little inside the wall)
+            wallL = wallB;
             lOut = 0.55f * cHw; lApex = -0.6f * cHw;
             lTc = LT(TC); lA = lTc - 1.95f;
             sStart = cS - 12.0 - S(TC);
+            // Teo's car stops against the barrier, not through it (Adi: "the car is half inside the barrier"): its centre used to stop 1.2 m
+            // from the wall, but spun round it reaches ~2.7 m towards it; stop it where its nose / tail / wheel just touches the wall
+            for (int i = 0; i < 3; i++) wallL = Mathf.Clamp((float)g.wallAt - CrashRestReach() - 0.15f, cHw + 0.5f, cHw + 9f);
+        }
+        // the car's nose, tail and half width from its centre (m), as CarModel draws it
+        const float CarNose = 3.0f, CarTail = 2.6f, CarHalfW = 1.0f;
+        // how far the stopped crash car (Teo's) reaches from its centre towards the wall, at the heading it rests in
+        float CrashRestReach()
+        {
+            const float tau = TC + 8f, td = TC + 1.6f;   // (stopped; the slide's heading freezes at td, as PoseCrashCar)
+            CrashAt(false, tau, out double s, out _, out float sy);
+            CrashAt(false, td, out double s1, out float L1, out _);
+            CrashAt(false, td + 0.04f, out double s2, out float L2, out _);
+            TrackAt(s, out Vector3 tg, out _, out _);
+            Vector3 f = Flat(Lane(s2, L2) - Lane(s1, L1), tg);
+            double h = System.Math.Atan2(f.z, f.x) + sy * cSign;
+            Vector3 fw = new Vector3((float)System.Math.Cos(h), 0f, (float)System.Math.Sin(h)), o = Outside(s);
+            float ff = Vector3.Dot(fw, o), rr = fw.z * o.x - fw.x * o.z;   // along the car and across it, towards the wall
+            return Mathf.Max(CarNose * ff, -CarTail * ff) + CarHalfW * Mathf.Abs(rr);
         }
         static float S(float tau) => tau < TBr ? V0 * tau - 0.5f * Dec * tau * tau : V0 * TBr - 0.5f * Dec * TBr * TBr + VMin * (tau - TBr);
         float LT(float tau) => lOut - (lOut - lApex) * PrSmooth((tau - 3.0f) / 1.4f);
@@ -1005,7 +1025,7 @@ public partial class GameManager
             double sStop = sStart + S(TC) + VMin * KSlide;
             Vector3 o = Outside(sStop);
             float wave = PrSmooth((tau - TC - 1.0f) / 0.6f);
-            Vector3 a = Lane(sStop + 15.0, wallL + 2.6f), b = Lane(sStop - 9.0, wallL + 2.4f);
+            Vector3 a = Lane(sStop + 15.0, wallB + 2.6f), b = Lane(sStop - 9.0, wallB + 2.4f);
             Put(mar1, a, Yaw(-o) - 20f); Put(mar2, b, Yaw(-o) + 15f);
             if (mar1 != null) mar1.flag = wave;
             if (mar2 != null) mar2.flag = wave;
