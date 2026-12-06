@@ -1185,6 +1185,20 @@ public partial class GameManager : MonoBehaviour
     }
     // the ground a TV camera stands on / looks over: the circuit's own, or the real hills past the verge (RealWorld)
     static float CamGround(float x, float z) => Mathf.Max(WorldBuilder.H(x, z), RealWorld.FinalGround(x, z));
+    // lines from a camera spot to the car's heights along the stretch it films that pass through a solid or the ground (tvNear)
+    static int TvBlocked(Vector3 pos, List<Vector3> tgt)
+    {
+        int n = 0;
+        foreach (var v in tgt)
+        {
+            bool hit = false;
+            for (int u = 1; u <= 3 && !hit; u++) { var m = Vector3.Lerp(pos, v, u * 0.25f); hit = CamGround(m.x, m.z) > m.y - 0.3f; }
+            var vEnd = Vector3.MoveTowards(v, pos, 2f);
+            if (!hit) foreach (var so in tvNear) if (Trackside.Hits(so, pos, vEnd, 0.2f)) { hit = true; break; }
+            if (hit) n++;
+        }
+        return n;
+    }
     void BuildTvCams()
     {
         tvPts.Clear(); tvAt.Clear(); tvCur = -1; tvCarIdx = -1; tvFor = playground ? -1 : builtFor;
@@ -1351,6 +1365,20 @@ public partial class GameManager : MonoBehaviour
                     bestPos = new Vector3((float)tx, WorldBuilder.HOn(W(at0), tq.x, tq.y) + 5.0f, (float)tz);
                     bestAt = W(at0);
                 }
+            }
+            // still blocked (a wall of trees: Suzuka s~3800 filmed straight into leaves): lift the best spot 6 / 10 / 14 m
+            // (a tower platform / crane) and keep the lift that clears most lines; a slot that stays mostly blocked gets no
+            // camera at all (the previous one keeps the car, the next one takes over)
+            if (bestAt >= 0 && bestCost >= 4f)
+            {
+                int bestBl = TvBlocked(bestPos, tgt); float bestScore = bestBl * 4f;
+                for (int ex = 6; ex <= 14 && bestBl > 0; ex += 4)
+                {
+                    var hp = bestPos + Vector3.up * ex;
+                    int bl = TvBlocked(hp, tgt); float sc = bl * 4f + ex * 0.2f;
+                    if (sc < bestScore) { bestScore = sc; bestBl = bl; bestPos = hp; }
+                }
+                if (bestBl * 2 > tgt.Count) bestAt = -1;
             }
             if (bestAt < 0) continue;
             tvPts.Add(bestPos); tvAt.Add(bestAt); prevAt = bestAt;
