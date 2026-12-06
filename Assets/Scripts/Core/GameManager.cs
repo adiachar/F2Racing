@@ -1469,8 +1469,7 @@ public partial class GameManager : MonoBehaviour
         if (!CanReplay) return;
         replaying = true; replayT = 0; tvCarIdx = -1; tvCur = -1;
         ui.page = MenuUI.Page.None;
-        // replay with the detailed rival models (the zoomed TV view sees them close up)
-        for (int i = 0; i < rivals.Count; i++) { rivalNear[i] = true; rivalModels[i].gameObject.SetActive(true); if (rivalFar[i] != null) rivalFar[i].gameObject.SetActive(false); }
+        // the rivals' detailed / light model is chosen by distance in ReplayStep, as in the live race (all 21 detailed was the replay lag)
         ReplayStep(0);
     }
 
@@ -1490,7 +1489,17 @@ public partial class GameManager : MonoBehaviour
             m.SetBrake(p.brake);
         }
         Show(model, recMe[k0], recMe[k1]);
-        for (int i = 0; i < rivals.Count && i < recRiv.Length; i++) Show(rivalModels[i], recRiv[i][k0], recRiv[i][k1]);
+        // near cars (as the live race: the zoomed TV lens counts distance as shorter by the zoom) use the detailed model,
+        // the others the light one
+        float zoom = Mathf.Clamp(cam.fieldOfView / 62f, 0.05f, 1f); Vector3 cp = cam.transform.position;
+        for (int i = 0; i < rivals.Count && i < recRiv.Length; i++)
+        {
+            var pr = recRiv[i][k0];
+            float ddx = pr.x - cp.x, ddz = pr.y - cp.z;
+            bool near = (ddx * ddx + ddz * ddz) * zoom * zoom < (rivalNear[i] ? 60f * 60f : 52f * 52f) || rivalFar[i] == null;
+            if (near != rivalNear[i]) { rivalNear[i] = near; rivalModels[i].gameObject.SetActive(near); if (rivalFar[i] != null) rivalFar[i].gameObject.SetActive(!near); }
+            Show(near ? rivalModels[i] : rivalFar[i], pr, recRiv[i][k1]);
+        }
     }
 
     // ---------------------------------------------------------------- front end (MenuUI.cs): start menu, loading, results
