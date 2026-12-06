@@ -94,6 +94,7 @@ def wheel_rot():
 
 
 # ---------------------------------------------------------------- keys (entering from the right; L mirrors them)
+HEAD_RATE = (45.0, 70.0)   # the head turns no faster than this relative to his chest (deg/s: sideways, up / down)
 H0 = 35   # the grips' turn about the tube towards the fingers' side (deg): from outside (fingers in) and inside (out)
 H1 = 35
 # pelvis (m), body (yaw, pitch, roll deg; yaw -90 = facing -x, into the car from its right), chest (pitch, yaw),
@@ -112,28 +113,28 @@ KEYS = [
          fL=((1.06, 0.095, 0.30), -92, 0, 0), fR=((1.02, 0.095, 0.53), -80, 0, 0), look=(0.2, 0.75, 0.5)),
     dict(t=0.90, pelvis=(0.99, 0.9, 0.42), body=(-78, 28, 0), chest=(8, 0),
          hL=('h', 1, 0.39, 8, 'in'), hR=('h', 1, 0.50, H0, 'in'),
-         fL=((1.06, 0.095, 0.30), -92, 0, 0), fR=((0.90, 0.62, 0.49), -80, 25, 0), look=(0.5, 0.7, 0.48)),
+         fL=((1.06, 0.095, 0.30), -92, 0, 0), fR=((0.90, 0.62, 0.49), -80, 25, 0), look=(0.0, 0.62, 0.50)),
     dict(t=1.05, pelvis=(0.97, 0.93, 0.42), body=(-78, 28, 0), chest=(8, 0),
          hL=('h', 1, 0.39, 8, 'in'), hR=('h', 1, 0.50, H0, 'in'),
-         fL=((1.06, 0.095, 0.30), -92, 0, 0), fR=((0.70, 0.90, 0.49), -80, 10, 0), look=(0.5, 0.7, 0.48)),
+         fL=((1.06, 0.095, 0.30), -92, 0, 0), fR=((0.70, 0.90, 0.49), -80, 10, 0), look=(0.0, 0.62, 0.50)),
     dict(t=1.22, pelvis=(0.93, 0.97, 0.42), body=(-78, 30, 0), chest=(8, 0),
          hL=('h', 1, 0.39, 8, 'in'), hR=('h', 1, 0.50, H0, 'in'),
-         fL=((1.06, 0.095, 0.30), -92, 0, 0), fR=((0.56, 0.795, 0.49), -80, 0, 0), look=(0.4, 0.7, 0.48)),
+         fL=((1.06, 0.095, 0.30), -92, 0, 0), fR=((0.56, 0.795, 0.49), -80, 0, 0), look=(0.0, 0.62, 0.50)),
     dict(t=1.50, pelvis=(0.78, 1.18, 0.41), body=(-78, 36, 0), chest=(8, 0),
          hL=('h', 1, 0.39, 8, 'in'), hR=('h', 1, 0.50, H0, 'in'),
-         fL=((0.94, 0.50, 0.31), -90, 20, 10), fR=((0.56, 0.795, 0.49), -80, 0, 0), look=(0.5, 0.7, 0.4)),
+         fL=((0.94, 0.50, 0.31), -90, 20, 10), fR=((0.56, 0.795, 0.49), -80, 0, 0), look=(0.0, 0.62, 0.48)),
     dict(t=1.62, pelvis=(0.74, 1.21, 0.4), body=(-78, 37, 0), chest=(8, 0),
          hL=('h', 1, 0.39, 8, 'in'), hR=('h', 1, 0.50, H0, 'in'),
-         fL=((0.72, 0.90, 0.31), -90, 10, 0), fR=((0.56, 0.795, 0.49), -80, 0, 0), look=(0.4, 0.65, 0.4)),
+         fL=((0.72, 0.90, 0.31), -90, 10, 0), fR=((0.56, 0.795, 0.49), -80, 0, 0), look=(0.0, 0.62, 0.48)),
     dict(t=1.78, pelvis=(0.68, 1.22, 0.4), body=(-78, 38, 0), chest=(8, 0),
          hL=('h', 1, 0.39, 8, 'in'), hR=('h', 1, 0.50, H0, 'in'),
-         fL=((0.60, 0.795, 0.31), -92, 0, 0), fR=((0.56, 0.795, 0.49), -80, 0, 0), look=(0.1, 0.55, 0.45)),
+         fL=((0.60, 0.795, 0.31), -92, 0, 0), fR=((0.56, 0.795, 0.49), -80, 0, 0), look=(0.0, 0.60, 0.50)),
     dict(t=2.05, maxlow=0.12, pelvis=(0.6, 1.26, 0.4), body=(-74, 36, 0), chest=(8, 0),
          hL=('h', 1, 0.39, 8, 'in'), hR=('h', 1, 0.50, H0, 'in'),
-         fL=((0.60, 0.795, 0.31), -92, 0, 0), fR=((0.31, 1.12, 0.40), -70, 15, 0), kR=(0.0, 1.0, 0.6), look=(0.1, 0.45, 0.45)),
+         fL=((0.60, 0.795, 0.31), -92, 0, 0), fR=((0.31, 1.12, 0.40), -70, 15, 0), kR=(0.0, 1.0, 0.6), look=(0.0, 0.58, 0.55)),
     dict(t=2.25, maxlow=0.12, pelvis=(0.52, 1.26, 0.41), body=(-70, 36, 0), chest=(8, 0),
          hL=('h', 1, 0.39, 8, 'in'), hR=('h', 1, 0.50, H0, 'in'),
-         fL=((0.84, 0.86, 0.30), -92, 30, 20), kL=(0.0, -0.6, 1.0), fR=((0.09, 0.82, 0.44), -35, 0, 0), kR=(0.0, 1.0, 0.6), look=(0.0, 0.4, 0.45)),
+         fL=((0.84, 0.86, 0.30), -92, 30, 20), kL=(0.0, -0.6, 1.0), fR=((0.09, 0.82, 0.44), -35, 0, 0), kR=(0.0, 1.0, 0.6), look=(0.0, 0.58, 0.60)),
     dict(t=2.45, maxlow=0.12, pelvis=(0.40, 1.24, 0.41), body=(-66, 36, 0), chest=(8, 0),
          hL=('b', (-0.24, 0.24, 0.20)), hR=('h', 1, 0.50, H0, 'in'),
          fL=((0.90, 0.85, 0.30), -92, 40, 30), fR=((0.03, 0.50, 0.45), -20, 0, 0), kL=(0.0, -0.6, 1.0), kR=(0.0, 1.0, 0.6), look=(0.0, 0.4, 0.45)),
@@ -332,10 +333,42 @@ class Climb:
             fy, fp, toe = ch(lambda k, s=s: np.array(k['f' + s][1:], float))
             P['foot_' + s] = (a, body @ pk, K.ry(fy) @ K.rx(fp), toe)
         look = ch(lambda k: np.array(k['look'], float))
-        C = body @ chest; hpos = pelvis + C @ np.array([0, 0.62, 0.03])
-        d = K.nz(look - hpos); hy = np.degrees(np.arctan2(d[0], d[2])); hpch = np.degrees(np.arcsin(-d[1]))
-        P['head'] = C.T @ K.ry(hy) @ K.rx(hpch * 0.7)
+        P['head'] = self.head_at(t, pelvis, yaw, pitch, cp, look)
         return P
+
+    def head_raw(self, t, pelvis, yaw, pitch, cp, look):
+        """(yaw, pitch) of the head relative to his chest, deg: the head turns to the point he looks at, but only as far as
+        a calm head does (a lead of at most 18 deg sideways, 40 deg down / 45 up from the chest), and the sideways aim fades into the body's
+        own direction when the point is almost straight below the head (there the bearing swings wildly)"""
+        C = K.ypr(yaw, pitch, 0.0) @ K.ry(0.0) @ K.rx(cp)
+        hpos = pelvis + C @ np.array([0, 0.62, 0.03]); d = look - hpos; hor = np.hypot(d[0], d[2]); d = d / (np.linalg.norm(d) + 1e-9)
+        w = np.clip(hor / 0.45, 0, 1); w = w * w * (3 - 2 * w)
+        rel = (np.degrees(np.arctan2(d[0], d[2])) - yaw + 180.0) % 360.0 - 180.0
+        hy = 18.0 * np.tanh(0.45 * rel * w / 18.0)
+        hp = np.degrees(np.arcsin(-d[1])) * 0.7 - (pitch + cp)
+        hp = 40.0 * np.tanh(hp / 40.0) if hp > 0 else 45.0 * np.tanh(hp / 45.0)
+        return hy, hp
+
+    def head_at(self, t, pelvis, yaw, pitch, cp, look):
+        if getattr(self, '_head', None) is not None:      # (build(): the smoothed track)
+            i = t * FPS; a = int(np.clip(np.floor(i), 0, len(self._head) - 1)); b = min(a + 1, len(self._head) - 1); u = i - a
+            hy, hp = self._head[a] * (1 - u) + self._head[b] * u
+        else: hy, hp = self.head_raw(t, pelvis, yaw, pitch, cp, look)
+        return K.ry(hy) @ K.rx(hp)
+
+    def smooth_head(self, n):
+        """the head's track over the whole clip: low-passed (a head does not jerk), at most HEAD_RATE deg/s"""
+        self._head = None; raw = np.zeros((n, 2)); keys = self.keys
+        def ch(f, t): return K.catmull([(k['t'], f(k)) for k in keys], t)
+        for i in range(n):
+            t = i / FPS
+            raw[i] = self.head_raw(t, ch(lambda k: np.array(k['pelvis'], float), t), *ch(lambda k: np.array(k['body'], float), t)[:2],
+                                   ch(lambda k: np.array(k['chest'], float), t)[0], ch(lambda k: np.array(k['look'], float), t))
+        sg = 0.2 * FPS; r = np.arange(-int(3 * sg), int(3 * sg) + 1); g = np.exp(-0.5 * (r / sg) ** 2); g /= g.sum()
+        sm = np.stack([np.convolve(np.pad(raw[:, c], (len(r) // 2, len(r) // 2), mode='edge'), g, mode='valid') for c in range(2)], 1)
+        step = np.array(HEAD_RATE) / FPS
+        for i in range(1, n): sm[i] = sm[i - 1] + np.clip(sm[i] - sm[i - 1], -step, step)
+        self._head = sm
 
     def fit(self, verbose=False):
         """where a key's hands cannot reach their grips, he bends over more and sinks lower (the least of both that
@@ -357,7 +390,7 @@ class Climb:
 
     def build(self, Pz=None, verbose=False):
         self.Pz = Pz or K.Poser(); self._hands = self.hands(); self.fit(verbose)
-        n = int(round(self.keys[-1]['t'] * FPS)) + 1
+        n = int(round(self.keys[-1]['t'] * FPS)) + 1; self.smooth_head(n)
         Q, Pp, Xs, info = [], [], [], []
         for i in range(n):
             P = self.pose_at(i / FPS); q, p, X = self.Pz.solve(P); Q.append(q); Pp.append(p); Xs.append(X)
