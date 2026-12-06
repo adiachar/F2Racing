@@ -304,6 +304,46 @@ if (args.Length > 0 && args[0] == "grasscool")
 // for 0.3 s, then back to the steady pedals. Yaw rate against the steady one before (100 % = turning as before; below 0 =
 // turning the other way) from the slide's end: lowest, and the heading lost against the steady turn after 2 s.
 // steer: Match grip (the game) / the wheel held still (the same wheel angle, no mapping).
+if (args.Length > 0 && args[0] == "gravel")
+{
+    // Adi, Dec 6: "I should be able to move back to the track even if I am in the gravel, but just slow". All four
+    // wheels in a gravel trap: full throttle from rest (speed after 2 / 5 / 10 s, metres in 10 s), and how far a car
+    // that runs in at 150 / 100 km/h goes, coasting or braking.
+    var gd = SurfaceTable.Get(SurfaceType.Gravel);
+    FormulaCar InGravel(int cls, TcMode tc, double kmh)
+    {
+        var c = CarConfig.ForClass(cls); c.tc = tc; c.abs = true; c.clA *= 0.36; c.clAX *= 0.36; c.autoShift = true;
+        if (Environment.GetEnvironmentVariable("SDM") is string sdm) c.softDragMin = double.Parse(sdm, CultureInfo.InvariantCulture);
+        if (Environment.GetEnvironmentVariable("SDV") is string sdv) c.softDragV = double.Parse(sdv, CultureInfo.InvariantCulture);
+        var car = new FormulaCar(c) { vx = kmh / 3.6 };
+        for (int w = 0; w < 4; w++) car.SetWheelSurface(w, SurfaceType.Gravel, gd.mu, gd.roll, gd.bump);
+        return car;
+    }
+    foreach (int cls in new[] { 0, 1, 2 })
+    {
+        var parts = new List<string>();
+        foreach (var tc in new[] { TcMode.High, TcMode.Off })
+        {
+            var car = InGravel(cls, tc, 0); double dist = 0, v2 = 0, v5 = 0;
+            for (int i = 0; i < 240 * 10; i++)
+            {
+                car.Step(new CarInput(0, 1, 0), H); dist += Math.Max(0, car.vx) * H;
+                if (i == 240 * 2 - 1) v2 = car.vx * 3.6; if (i == 240 * 5 - 1) v5 = car.vx * 3.6;
+            }
+            parts.Add($"TC {tc}: {v2:F0}/{v5:F0}/{car.vx * 3.6:F0} km/h, {dist:F0} m in 10 s");
+        }
+        foreach (double kmh in new[] { 150.0, 100.0 })
+        foreach (bool brake in new[] { false, true })
+        {
+            var car = InGravel(cls, TcMode.High, kmh); double dist = 0;
+            for (int i = 0; i < 240 * 20 && car.vx > 0.3; i++) { car.Step(new CarInput(0, 0, brake ? 1 : 0), H); dist += car.vx * H; }
+            parts.Add($"{kmh:F0} {(brake ? "brake" : "coast")} {dist:F0} m");
+        }
+        Console.WriteLine($"{CarConfig.ClassNames[cls],-15} {string.Join(" | ", parts)}");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "sideways")
 {
     // Adi, Dec 6: a car sliding fully sideways should scrub speed harder? Compares the speed lost sliding sideways
