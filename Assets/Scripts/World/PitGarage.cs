@@ -17,9 +17,11 @@
 // uses) is shared by every bay and drawn GPU-instanced (PitGarage.shader); per bay only the team colours and the row of its
 // name in the atlas change (MaterialPropertyBlock, instanced properties). The idle crew is the same: the rigged people
 // (People.cs) posed once and baked into one static mesh per LOD (no skinning, no animation), shared by every team's box,
-// coloured per team by its palette (one draw call per box near the camera). Cost on a phone: the garages are 2-3
+// coloured per team by its palette (one draw call per box near the camera). The idle crew are the pit crew pack's people
+// (people4 Crew1-3 in the team's overalls and crew helmets, People.CrewPalette, textured), as the animated PitCrew; the
+// old low-poly bodies without that pack. Cost on a phone: the garages are 2-3
 // instanced draws in all (detailed within ~36-50 m of the camera, simple beyond, closed shutters); the crews one draw per
-// box within ~160 m (LOD1, ~2k triangles, beyond 28 m), the engineers one more (Medium and up). Nothing per frame but
+// box within ~160 m (~10k triangles within 28 m, ~3.6k beyond), the engineers one more (Medium and up). Nothing per frame but
 // a distance check per bay (no allocations).
 // Teams: every team of the grid has its box from the start (Livery.Teams by team index, PitGarage.TeamBay: the bays
 // nearest the start line, the player's first), whatever the session; PitCrew.Init / SetTeams confirms the race's teams.
@@ -37,7 +39,7 @@ public class PitGarage : MonoBehaviour
     static readonly List<TSpot> tspots = new List<TSpot>(); // template spots recorded while the detailed mesh is built
 
     int gfx, hsI = 1; int[] order; Livery[] liv; string[] names; bool[] team, anim;
-    Mesh tplFine, tplSimple, tplClosed; Mesh[] crewMesh = new Mesh[2], staffMesh = new Mesh[2];
+    Mesh tplFine, tplSimple, tplClosed; Mesh[] crewMesh = new Mesh[2], staffMesh = new Mesh[2]; bool crewPack;
     MeshFilter[] gMf; MeshRenderer[] gMr; MeshFilter[] cMf, sMf; MeshRenderer[] cMr, sMr; Vector3[] bayPos; Matrix4x4[] bayM;
     int[] gLod, cLod, sLod; MaterialPropertyBlock mpb; readonly Vector4[] pal = new Vector4[People.NReg];
     PeoplePits people; float fineDist = 40f;
@@ -173,7 +175,7 @@ public class PitGarage : MonoBehaviour
         if (cMr != null)
             for (int b = 0; b < n; b++)
             {
-                if (cMr[b] != null) { People.Palette(pal, People.OCrew, liv[b], b * 17 + 5); mpb.Clear(); mpb.SetVectorArray("_Pal", pal); cMr[b].SetPropertyBlock(mpb); cLod[b] = -2; }
+                if (cMr[b] != null) { if (crewPack) People.CrewPalette(pal, liv[b], b * 17 + 5); else People.Palette(pal, People.OCrew, liv[b], b * 17 + 5); mpb.Clear(); mpb.SetVectorArray("_Pal", pal); cMr[b].SetPropertyBlock(mpb); cLod[b] = -2; }
                 if (sMr[b] != null) { People.Palette(pal, People.OEngineer, liv[b], b * 17 + 11); mpb.Clear(); mpb.SetVectorArray("_Pal", pal); sMr[b].SetPropertyBlock(mpb); sLod[b] = -2; }
             }
     }
@@ -273,7 +275,11 @@ public class PitGarage : MonoBehaviour
         var crew = new List<Who>(); var staff = new List<Who>();
         for (int i = 0; i < CrewAt.GetLength(0); i++)
         {
-            int seed = 300 + i * 37, body = People.BodyOf(seed, 0.1f);
+            // the pit crew pack (Crew1-3: the driver's overalls, a crew helmet in the livery; Adi: our own crew, as PitCrew),
+            // else the old low-poly bodies
+            int seed = 300 + i * 37, pit = People.CrewBody(People.OMechanic, seed), body = pit >= 0 ? pit : People.BodyOf(seed, 0.1f);
+            if (i == 0) crewPack = pit >= 0;
+            if (crewPack != pit >= 0) body = People.BodyOf(seed, 0.1f); // (one material per bake)
             Vector3 p = GB.Flip(new Vector3(CrewAt[i, 0], 0f, gd + CrewAt[i, 1]), hsI), f = GB.Flip(new Vector3(CrewAt[i, 2], 0f, CrewAt[i, 3]), hsI);
             crew.Add(new Who { body = body, gear = People.GHelmet, clip = (int)CrewAt[i, 4], clip2 = (int)CrewAt[i, 5], mix = CrewAt[i, 6], t = seed * 0.731f,
                                scale = People.HeightOf(seed, body), pos = p, yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg });
@@ -287,35 +293,38 @@ public class PitGarage : MonoBehaviour
             Vector3 p = GB.Flip(s.pos, hsI) + f * (0.3f * sc) + Vector3.up * 0.17f; // (seated: the pelvis over the stool, as PeoplePits)
             staff.Add(new Who { body = body, gear = People.GHeadset, clip = People.Sit, clip2 = -1, t = seed * 0.731f, scale = sc, pos = p, yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg });
         }
-        for (int l = 0; l < 2; l++) { crewMesh[l] = Bake(crew, l, "PitIdleCrew" + l); staffMesh[l] = staff.Count > 0 ? Bake(staff, l, "PitIdleStaff" + l) : null; }
+        // (the pack crew: its LOD 1 near, ~1.7k tris a person, LOD 2 far, ~0.6k; the old bodies LOD 0 / 1)
+        for (int l = 0; l < 2; l++) { crewMesh[l] = Bake(crew, crewPack ? l + 1 : l, "PitIdleCrew" + l); staffMesh[l] = staff.Count > 0 ? Bake(staff, l, "PitIdleStaff" + l) : null; }
+        var crewMat = crewPack ? People.MatOf(crew[0].body) : People.Mat();
         cMf = new MeshFilter[n]; cMr = new MeshRenderer[n]; sMf = new MeshFilter[n]; sMr = new MeshRenderer[n]; cLod = new int[n]; sLod = new int[n];
         for (int b = 0; b < n; b++)
         {
             cLod[b] = sLod[b] = -2;
             if (!team[b] && !CanBeTeam(b)) continue;
-            Make(b, "PitIdleCrew_", crewMesh[0], out cMf[b], out cMr[b]);
-            if (staffMesh[0] != null) Make(b, "PitIdleStaff_", staffMesh[0], out sMf[b], out sMr[b]);
+            Make(b, "PitIdleCrew_", crewMesh[0], crewMat, out cMf[b], out cMr[b]);
+            if (staffMesh[0] != null) Make(b, "PitIdleStaff_", staffMesh[0], People.Mat(), out sMf[b], out sMr[b]);
         }
     }
     // a bay that may get a team later (SetTeams): the bays the team mapping can reach
     bool CanBeTeam(int b) { for (int k = 0; k < order.Length && k <= 24; k++) if (order[k] == b) return true; return false; }
 
-    void Make(int b, string name, Mesh m, out MeshFilter mf, out MeshRenderer mr)
+    void Make(int b, string name, Mesh m, Material mat, out MeshFilter mf, out MeshRenderer mr)
     {
         var go = new GameObject(name + b); go.layer = LightBake.CarLayer; // lit by the cars' sun, like the rigged people
         go.transform.SetParent(owned.transform, false); go.transform.SetPositionAndRotation(bayM[b].GetColumn(3), bayM[b].rotation);
         mf = go.AddComponent<MeshFilter>(); mf.sharedMesh = m;
-        mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = People.Mat();
+        mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = mat;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
         mr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; mr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
         mr.enabled = false;
     }
 
     // people posed (a clip, or two mixed) on a temporary rig, skinned once on the CPU (SkinnedMeshRenderer.BakeMesh) and
-    // merged into one static mesh in the bay frame; vertex colour R = the region (People.shader's palette index)
+    // merged into one static mesh in the bay frame; vertex colour R = the region (People.shader's palette index); the
+    // textured pack bodies (People2.shader) keep their atlas uv
     Mesh Bake(List<Who> who, int lod, string name)
     {
-        var V = new List<Vector3>(); var Nn = new List<Vector3>(); var Cc = new List<Color32>(); var T = new List<int>();
+        var V = new List<Vector3>(); var Nn = new List<Vector3>(); var Cc = new List<Color32>(); var T = new List<int>(); var U = new List<Vector2>(); bool anyUv = false;
         var tmp = new Mesh(); var pa = new People.PoseBuf(); var pb = new People.PoseBuf();
         foreach (var w in who)
         {
@@ -328,11 +337,11 @@ public class PitGarage : MonoBehaviour
             if (smr != null && smr.sharedMesh != null)
             {
                 smr.BakeMesh(tmp, true);
-                var cols = smr.sharedMesh.colors32; var vs = tmp.vertices; var ns = tmp.normals; var ts = tmp.triangles;
+                var cols = smr.sharedMesh.colors32; var uvs = smr.sharedMesh.uv; var vs = tmp.vertices; var ns = tmp.normals; var ts = tmp.triangles;
                 if (cols.Length == vs.Length && ns.Length == vs.Length)
                 {
-                    var q = Quaternion.Euler(0f, w.yaw, 0f); int b0 = V.Count;
-                    for (int i = 0; i < vs.Length; i++) { V.Add(w.pos + q * vs[i]); Nn.Add(q * ns[i]); Cc.Add(cols[i]); }
+                    var q = Quaternion.Euler(0f, w.yaw, 0f); int b0 = V.Count; bool hasUv = uvs.Length == vs.Length; anyUv |= hasUv;
+                    for (int i = 0; i < vs.Length; i++) { V.Add(w.pos + q * vs[i]); Nn.Add(q * ns[i]); Cc.Add(cols[i]); U.Add(hasUv ? uvs[i] : Vector2.zero); }
                     for (int i = 0; i < ts.Length; i++) T.Add(b0 + ts[i]);
                 }
             }
@@ -341,7 +350,7 @@ public class PitGarage : MonoBehaviour
         Destroy(tmp);
         var m = new Mesh { name = name };
         if (V.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-        m.SetVertices(V); m.SetNormals(Nn); m.SetColors(Cc); m.SetTriangles(T, 0);
+        m.SetVertices(V); m.SetNormals(Nn); m.SetColors(Cc); if (anyUv) m.SetUVs(0, U); m.SetTriangles(T, 0);
         m.RecalculateBounds(); m.UploadMeshData(true);
         ownedAssets.Add(m);
         return m;
