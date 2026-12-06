@@ -810,6 +810,83 @@ if (args.Length > 0 && args[0] == "bridge")
 // Per circuit: the kerbed corners (tightest point within 40 m, R < 280 m), the raised kerb stretches (Track.KerbLift,
 // chosen in CircuitDef.Layout), the lift profile across a raised kerb, and an AI lap with and without them (lap time,
 // share of the time a tyre rides a raised kerb, highest lift seen).
+// ---- split grip: dotnet run -- splitgrip ----
+// Each side of an axle brakes and drives with its own grip (CarConfig.splitGrip). Hands off the wheel, the left-hand
+// tyres on a slippery surface: how far the car turns (deg, + = left) with split grip off -> on. Braking pulls it to the
+// grippy side, power to the slippery side. Then the same on an even road (must not change) and the cost per step.
+if (args.Length > 0 && args[0] == "splitgrip")
+{
+    var surf = new (string name, SurfaceType t)[] { ("kerb", SurfaceType.Kerb), ("sausage", SurfaceType.SausageKerb), ("grass", SurfaceType.Grass), ("gravel", SurfaceType.Gravel) };
+    double Run(int cls, bool split, SurfaceType left, bool brake, bool absOn, TcMode tc, double kmh, double secs, out double endKmh)
+    {
+        var cfg = CarConfig.ForClass(cls); cfg.splitGrip = split; cfg.abs = absOn; cfg.tc = tc; if (System.Environment.GetEnvironmentVariable("SG") is string sg) cfg.splitGain = double.Parse(sg, CultureInfo.InvariantCulture);
+        var car = new FormulaCar(cfg) { vx = kmh / 3.6 };
+        car.gear = 1; for (int g = 0; g < cfg.gearTopSpeeds.Length; g++) if (cfg.gearTopSpeeds[g] > kmh * 1.15) { car.gear = g + 1; break; }
+        var dl = SurfaceTable.Get(left); var da = SurfaceTable.Get(SurfaceType.Asphalt);
+        double h0 = car.heading;
+        for (int i = 0; i < (int)(secs * 240); i++)
+        {
+            for (int w = 0; w < 4; w++) { var d = w % 2 == 0 ? dl : da; car.SetWheelSurface(w, w % 2 == 0 ? left : SurfaceType.Asphalt, d.mu, d.roll, d.bump); }
+            car.Step(new CarInput(0, brake ? 0 : 1, brake ? 1 : 0), H);
+            if (car.vx < 15) break;
+        }
+        endKmh = car.vx * 3.6;
+        return (car.heading - h0) * 180 / Math.PI;
+    }
+    string[] cls = { "Premier", "Challenger", "Rookie" };
+    foreach (int k in new[] { 0, 1, 2 })
+    {
+        Console.WriteLine($"{cls[k]}:");
+        foreach (var (nm, t) in surf)
+        {
+            var parts = new List<string>();
+            foreach (var (lab, brake, abs, tc, v, sec) in new[] { ("brake 200 ABS", true, true, TcMode.High, 200.0, 1.5), ("brake 200 no ABS", true, false, TcMode.High, 200.0, 1.5), ("power 100 TC High", false, true, TcMode.High, 100.0, 1.5), ("power 100 TC Off", false, true, TcMode.Off, 100.0, 1.5) })
+            {
+                double a0 = Run(k, false, t, brake, abs, tc, v, sec, out _), a1 = Run(k, true, t, brake, abs, tc, v, sec, out double ev);
+                parts.Add($"{lab} {a0:+0.0;-0.0} -> {a1:+0.0;-0.0}");
+            }
+            Console.WriteLine($"  left tyres on {nm,-8}: {string.Join(" | ", parts)}");
+        }
+    }
+    // even road: identical with the flag on or off
+    bool same = true;
+    foreach (int k in new[] { 0, 1, 2 })
+        foreach (var (brake, tc) in new[] { (true, TcMode.High), (false, TcMode.Off) })
+        {
+            var c0 = CarConfig.ForClass(k); c0.splitGrip = false; var c1 = CarConfig.ForClass(k); c1.splitGrip = true;
+            var a = new FormulaCar(c0) { vx = 50, gear = 4 }; var b = new FormulaCar(c1) { vx = 50, gear = 4 };
+            for (int i = 0; i < 240 * 3; i++) { var inp = new CarInput(Math.Sin(i * 0.01) * 0.6, brake ? 0.3 : 1, brake ? 0.5 : 0); a.Step(inp, H); b.Step(inp, H); }
+            if (a.x != b.x || a.y != b.y || a.heading != b.heading) same = false;
+        }
+    Console.WriteLine($"even road, split grip off vs on: {(same ? "identical" : "DIFFERENT")}");
+    // guard: braking with two wheels on grass turns the car to the track, power turns it to the grass, a flat kerb only tugs
+    double gB = Run(0, true, SurfaceType.Grass, true, true, TcMode.High, 200, 1.5, out _), gP = Run(0, true, SurfaceType.Grass, false, true, TcMode.High, 100, 1.5, out _);
+    double kB = Run(0, true, SurfaceType.Kerb, true, true, TcMode.High, 200, 1.5, out _);
+    bool okSplit = same && gB < -5 && gP > 5 && Math.Abs(kB) < 8;
+    // cost: a car with one side on a kerb (the split runs every step), flag off vs on
+    double Cost(bool split)
+    {
+        var cfg = CarConfig.ForClass(0); cfg.splitGrip = split; cfg.splitGain = 0; var car = new FormulaCar(cfg) { vx = 60, gear = 5 }; // gain 0: same path of the car, only the sum's cost differs
+        var dk = SurfaceTable.Get(SurfaceType.Kerb); var da = SurfaceTable.Get(SurfaceType.Asphalt);
+        var sw = System.Diagnostics.Stopwatch.StartNew(); int n = 0;
+        while (sw.ElapsedMilliseconds < 800)
+            for (int i = 0; i < 2400; i++, n++)
+            {
+                for (int w = 0; w < 4; w++) car.SetWheelSurface(w, w % 2 == 0 ? SurfaceType.Kerb : SurfaceType.Asphalt, w % 2 == 0 ? dk.mu : da.mu, 0, w % 2 == 0 ? dk.bump : 0);
+                car.Step(new CarInput(Math.Sin(n * 0.002) * 0.3, (n / 2000) % 2 == 0 ? 1 : 0, (n / 2000) % 2 == 0 ? 0 : 0.6), H);
+                if (car.vx < 30 || car.vx > 80) { car.vx = 60; car.vy = 0; car.r = 0; }
+            }
+        return sw.Elapsed.TotalMilliseconds * 1e6 / n;
+    }
+    Cost(false); Cost(true);
+    double bOff = double.MaxValue, bOn = double.MaxValue;
+    for (int q = 0; q < 5; q++) { bOff = Math.Min(bOff, Cost(false)); bOn = Math.Min(bOn, Cost(true)); }
+    Console.WriteLine($"cost per car step, one side on a kerb (best of 5): off {bOff:F0} ns, on {bOn:F0} ns ({bOn - bOff:+0;-0} ns); on an even road it is skipped");
+    Console.WriteLine($"splitgrip: {(okSplit ? "PASS" : "FAIL")} (Premier, hands off 1.5 s: grass braking {gB:+0.0;-0.0} deg, grass power {gP:+0.0;-0.0} deg, kerb braking {kB:+0.0;-0.0} deg)");
+    if (!okSplit) System.Environment.Exit(1);
+    return;
+}
+
 if (args.Length > 0 && args[0] == "kerbs")
 {
     var prof = FormulaSim.Circuits.Suzuka.Build(); int pi = Array.FindIndex(prof.raiseL, r => r >= 1);

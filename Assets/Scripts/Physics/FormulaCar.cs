@@ -206,6 +206,11 @@ namespace FormulaSim
         public bool kerbTransfer = true;
         public double kerbLift = 0.5;        // share of a surface's bump height that lifts the tyre on average (est.)
         public double kerbRaise = 0.1;       // share of a raised kerb's lift (Track.KerbLift) that rolls the chassis; the tyre's sidewall takes the rest (est.)
+        // split grip (car physics lane, Dec 6, Adi OK'd): the left and right tyres of an axle brake and drive with their own grip,
+        // so a side on grass, a kerb or a damaged tyre pulls the car round (towards the grippy side on the brakes, towards
+        // the slippery side under power). Only the part a difference in surface makes: on an even road nothing changes.
+        public bool splitGrip = true;
+        public double splitGain = 0.4;       // share of that pull that reaches the car (est.)
         // tyres that ran through grass, gravel or astroturf pick up dirt and grip less until it wears off
         public double dirtLoss = 0.08, dirtClear = 400; // grip lost when fully dirty; metres driven to clear about 63 %
         // ---- damage (FormulaCar.Damage, FormulaCar.ApplyImpact) ----
@@ -271,7 +276,7 @@ namespace FormulaSim
             // top speed: F2 620 hp (Mecachrome 3.4 V6 turbo), F3 380 hp (3.4 V6), both with DRS. FIA Monza 2025 maximum
             // speeds: F2 316 km/h in qualifying, 331 in the feature race (tow + DRS); F3 288 / 306. DRS (activeAero)
             // with these drag areas and a longer top gear gives ~325 / ~295 km/h flat out in still air.
-            if (k == 1) { var c = LegacyF2(); c.activeAero = true; c.cdAX = 0.80; c.gearTopSpeeds = new double[] { 128, 168, 207, 245, 285, 335 }; c.chassis = true; c.brakeTemps = true; c.speedSens = 0.5; c.mu = 1.70; c.clA = 4.0; c.clAX = 3.4; c.fuel = true; c.fuelFlow = 120; c.tyreSurface = true; c.kerbTransfer = true; c.relaxLen = 0.33; c.downshiftKick = 0.3; return c; }
+            if (k == 1) { var c = LegacyF2(); c.activeAero = true; c.cdAX = 0.80; c.gearTopSpeeds = new double[] { 128, 168, 207, 245, 285, 335 }; c.chassis = true; c.brakeTemps = true; c.speedSens = 0.5; c.mu = 1.70; c.clA = 4.0; c.clAX = 3.4; c.fuel = true; c.fuelFlow = 120; c.tyreSurface = true; c.kerbTransfer = true; c.splitGrip = true; c.relaxLen = 0.33; c.downshiftKick = 0.3; return c; }
             if (k == 2) return new CarConfig
             {
                 mass = 673, inertiaZ = 720, wheelbase = 2.95, frontWeight = 0.44, cgHeight = 0.29, wheelRadius = 0.30,
@@ -294,7 +299,7 @@ namespace FormulaSim
             peakTorque = 600, torqueRpm = new double[] { 2000, 4000, 5500, 6500, 7500, 8750 }, torqueFrac = new[] { 0.40, 0.62, 0.88, 1.0, 0.97, 0.84 },
             redline = 8750, idleRpm = 3000, gearTopSpeeds = new double[] { 128, 168, 207, 245, 283, 320 }, driveEff = 0.80,
             ersPower = 0, shiftTime = 0.05, brakeForce = 22500, brakeBias = 0.60, maxLockDeg = 18,
-            fuel = false, tyreSurface = false, kerbTransfer = false, bbw = false, brakeFullGrip = false, frontSlipHeat = false, // the JS prototype had none of these (golden test)
+            fuel = false, tyreSurface = false, kerbTransfer = false, splitGrip = false, bbw = false, brakeFullGrip = false, frontSlipHeat = false, // the JS prototype had none of these (golden test)
             turboLag = 0, relaxLen = 0, downshiftKick = 0, clutchBite = 0,
         };
     }
@@ -537,6 +542,35 @@ namespace FormulaSim
         static double Clamp(double v, double a, double b) => v < a ? a : v > b ? b : v;
         static double Approach(double v, double t, double d) => v < t ? Math.Min(v + d, t) : Math.Max(v - d, t);
         static double Hypot(double a, double b) => Math.Sqrt(a * a + b * b);
+        // split grip (CarConfig.splitGrip): the part of an axle's force X that a difference in surface moves to the right,
+        // as (F right - F left) / X, less the same with the axle's mean surface (gR0 / gL0), so an even road gives 0.
+        // cap: the axle's grip left for X after its side force, gR / gL: each side's grip. Brakes (keep false): both
+        // sides are asked for dmd and each gives at most its own grip. Drive (keep true): the slippery side spins at its
+        // grip and the differential puts the rest of X on the other side. At most one division per side split.
+        static double SplitDiff(double X, double cap, double dmd, double gR, double gL, double gR0, double gL0, bool keep)
+        {
+            double x = Math.Abs(X);
+            if (x < 1 || !(cap > 0)) return 0;
+            return keep ? SplitKeep(x, cap, gR, gL) - SplitKeep(x, cap, gR0, gL0) : SplitBrake(cap, dmd, gR, gL) - SplitBrake(cap, dmd, gR0, gL0);
+        }
+        static double SplitKeep(double x, double cap, double r, double l)
+        {
+            // the weak side gives min(x / 2, cap w / g), the strong side the rest
+            double g = r + l, fw2 = 2 * cap * (r < l ? r : l), gx = g * x;
+            if (fw2 >= gx) return 0;
+            double e = 1 - fw2 / gx;
+            return r >= l ? e : -e;
+        }
+        static double SplitBrake(double cap, double dmd, double r, double l)
+        {
+            // each side gives min(dmd, cap side / g)
+            double g = r + l, dg = dmd * g, cr = cap * r, cl = cap * l;
+            bool sr = dg > cr, sl = dg > cl;
+            if (!sr && !sl) return 0;
+            if (sr && sl) return (r - l) / g;
+            double fR = sr ? cr / g : dmd, fL = sl ? cl / g : dmd;
+            return (fR - fL) / (fR + fL);
+        }
 
         public static double GearRatio(CarConfig c, int gear) =>
             (c.redline * 2 * Math.PI / 60 * c.wheelRadius) / (c.gearTopSpeeds[gear - 1] / 3.6);
@@ -850,30 +884,47 @@ namespace FormulaSim
                     for (int w = 0; w < 4; w++) vib = Math.Max(vib, Math.Min(1, wLift[w] / 0.03 * vk));
                 }
             }
-            double AxleGrip(double fz, double fz0, double share, double camber, double muL, double muR, double dk)
+            // gR / gL: each side's grip (load and surface), gR0 / gL0: the same with the axle's mean surface (split grip)
+            double AxleGrip(double fz, double fz0, double share, double camber, double muL, double muR, double dk, out double gR, out double gL, out double gR0, out double gL0)
             {
                 double half = fz / 2, n = fz0 / 2, d = Math.Min(half * 0.95, dLat * share);
                 double mo = rightOuter ? muR : muL, mi = rightOuter ? muL : muR;
+                double co = 1, ci = 1;
                 if (c.chassis)
                 {
                     // camber: the wheels lean in at the top. In a corner that suits the loaded outer tyre and hurts
                     // the inner one; in a straight line it costs a little braking and traction.
                     double lean = Math.Abs(camber), straight = 1 - 0.004 * lean;
                     double po = lean - rollDeg, pi = -lean - rollDeg;
-                    mo *= straight + (1 + 0.012 * po - 0.0016 * po * po - straight) * wLat;
-                    mi *= straight + (1 + 0.012 * pi - 0.0016 * pi * pi - straight) * wLat;
+                    co = straight + (1 + 0.012 * po - 0.0016 * po * po - straight) * wLat;
+                    ci = straight + (1 + 0.012 * pi - 0.0016 * pi * pi - straight) * wLat;
+                    mo *= co; mi *= ci;
                 }
+                double pO, pI, sum;
                 if (dk != 0)
                 {
                     // signed transfer to the right-hand tyre: cornering plus kerb, at most 95 % of the axle's half load
                     double sR = Clamp((rightOuter ? d : -d) + dk, -half * 0.95, half * 0.95);
                     double mR = rightOuter ? mo : mi, mL = rightOuter ? mi : mo;
-                    return n * (Math.Pow((half + sR) / n, c.loadExp) * mR + Math.Pow((half - sR) / n, c.loadExp) * mL);
+                    double pR = Math.Pow((half + sR) / n, c.loadExp), pL = Math.Pow((half - sR) / n, c.loadExp);
+                    sum = n * (pR * mR + pL * mL);
+                    pO = rightOuter ? pR : pL; pI = rightOuter ? pL : pR;
                 }
-                return n * (Math.Pow((half + d) / n, c.loadExp) * mo + Math.Pow((half - d) / n, c.loadExp) * mi);
+                else
+                {
+                    pO = Math.Pow((half + d) / n, c.loadExp); pI = Math.Pow((half - d) / n, c.loadExp);
+                    sum = n * (pO * mo + pI * mi);
+                }
+                gR = gL = gR0 = gL0 = 0;
+                if (c.splitGrip && Math.Abs(muL - muR) > 0.015 * (muL + muR)) // 3 % apart or more (a clean road off the line is less)
+                {
+                    double mAvg = 0.5 * (muL + muR), gO = pO * mo, gI = pI * mi, gO0 = pO * mAvg * co, gI0 = pI * mAvg * ci;
+                    gR = rightOuter ? gO : gI; gL = rightOuter ? gI : gO; gR0 = rightOuter ? gO0 : gI0; gL0 = rightOuter ? gI0 : gO0;
+                }
+                return sum;
             }
-            double DF = c.mu * tempKF * AxleGrip(fzF, nF0, c.latTransferFront, c.camberF, Wm(0), Wm(1), dkF);
-            double DRl = c.mu * c.rearGrip * tempKR * AxleGrip(fzR, nR0, 1 - c.latTransferFront, c.camberR, Wm(2), Wm(3), dkR);
+            double DF = c.mu * tempKF * AxleGrip(fzF, nF0, c.latTransferFront, c.camberF, Wm(0), Wm(1), dkF, out double gFR, out double gFL, out double gFR0, out double gFL0);
+            double DRl = c.mu * c.rearGrip * tempKR * AxleGrip(fzR, nR0, 1 - c.latTransferFront, c.camberR, Wm(2), Wm(3), dkR, out double gRR, out double gRL, out double gRR0, out double gRL0);
 
             // ---------- engine / drive ----------
             double ratio = GearRatio(c, gear);
@@ -1149,6 +1200,19 @@ namespace FormulaSim
             double Fx = FxF * cd - FyF * sd + FxRl - resist - m * G * grade; // gravity pulls the car back on a climb
             double Fy = FxF * sd + FyF * cd + FyR + m * G * Math.Sin(bank); // on a banked road gravity pulls down the slope
             double Mz = a * (FxF * sd + FyF * cd) - b * FyR + (c.track / 2) * (dragL - dragR) * dir;
+            if (gFR + gFL > 0 && speed > LowV)
+            {
+                // split grip, front: the brakes push both sides alike, so the side with less grip gives out first
+                double cap = Math.Sqrt(Math.Max(0, DF * DF - FyF * FyF)), dmd = Bd * bias * kBF / 2;
+                Mz += c.splitGain * (c.track / 2) * FxF * SplitDiff(FxF, cap, dmd, gFR, gFL, gFR0, gFL0, false) * cd;
+            }
+            if (gRR + gRL > 0 && speed > LowV)
+            {
+                // split grip, rear: brakes as at the front; under power the differential feeds the side that grips
+                bool drive = !(brk > 0 && fdrive <= 0);
+                double cap = Math.Sqrt(Math.Max(0, DRl * DRl - FyR * FyR)), dmd = drive ? 0 : brakeT / rw / 2;
+                Mz += c.splitGain * (c.track / 2) * FxRl * SplitDiff(FxRl, cap, dmd, gRR, gRL, gRR0, gRL0, drive);
+            }
             if (windy) { Fy += windSide; Mz += windSide * c.sideCp; }
             // brake balance actually reaching the road: front share of all retarding force (brakes, engine, MGU-K)
             double retF = Math.Max(0, -FxF * dir), retR = Math.Max(0, -FxRl * dir);
