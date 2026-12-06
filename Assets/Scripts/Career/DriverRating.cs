@@ -12,7 +12,7 @@
 //    Beating a higher-rated rival (E small) gains the most; losing to a lower-rated one costs the most.
 //    lenF = 0.6 (1 lap) .. 1 (5+ laps); fieldF = 0.5 (1-2 rivals) .. 1 (10+ rivals).
 //  * A race quit or restarted after lights out (a DNF; GameManagerProgress.ProgressAbandon) counts as last behind
-//    everyone, minus QuitCost more. Free practice, qualifying, time trials (no rivals) and the playground give nothing.
+//    everyone, minus QuitCost more. So does a retirement (Settings > Game, RaceRetire.cs: the DNF row in Race). Free practice, qualifying, time trials (no rivals) and the playground give nothing.
 //  * Tuning (an offline simulation of this formula): a good player on Hard (P2-P4 from the back, 5 laps, 10 rivals) reaches B in ~9-12
 //    races and settles high B / low A; dominating Medium tops out in B; A+ needs a player who keeps winning against
 //    the Real-pace field.
@@ -108,7 +108,7 @@ public static class DriverRating
         }
         beaten = n - me;
         avgPts = Mathf.RoundToInt(PointsOf((float)(avg / n)));
-        dLevel = Delta(sum, n, laps, false);
+        dLevel = Delta(sum, n, laps, rows[me].dnf); // retired (RaceRetire.cs): the quit cost as well
         return true;
     }
 

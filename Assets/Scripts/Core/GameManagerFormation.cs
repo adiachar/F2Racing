@@ -1,6 +1,7 @@
 // GameManagerFormation.cs — the formation lap before a race start (Settings > Race start: Full), another part of
 // GameManager (a partial class; the lap itself is the nested Formation class). It follows the garage / pit-exit
-// cinematic (PreRace.cs) and ends with every car in its grid slot and the normal start: GridWait, five red lights.
+// cinematic (PreRace.cs) and the starting-tyres card (TyrePit.cs: the set is picked on the grid before the lap) and
+// ends with every car in its grid slot and the normal start: GridWait, five red lights.
 //  * Every car drives one lap in grid order from its slot. The pace: 58% of the racing line's speed, 160 km/h at most,
 //    gentle braking / accelerating ramps (a table per track point, built once). Each car follows the car ahead of it in
 //    grid order at a speed gap (8.6 m + 0.5 s, i.e. a rolling start out of the slots), no passing; over the last 320 m
@@ -39,6 +40,10 @@ public partial class GameManager
         try { form = new Formation(this); }
         catch (System.Exception e) { Debug.LogWarning("Formation: " + e.Message); var f = form; form = null; if (f != null) f.Finish(false); }
     }
+    // the end of the Full cinematic (or straight away when it could not run): the starting-tyres card first, then the
+    // lap (Adi, Dec 6: the tyres are picked before the formation lap, so the lap warms the set the car starts on;
+    // TyrePit.StartTyresGo begins it). No card (shot mode, qualifying): the lap at once.
+    void FormAfterTyres() { if (startTyresOn && !shotIntro) formAfterTyres = true; else FormBegin(); }
     // a new start, a restart, an error: dropped at once (the cars stay where they are; ResetCar places them anyway).
     // snap: every car back onto its slot (shot mode, going back to the cinematic)
     void FormAbort(bool snap = false) { var f = form; form = null; if (f != null) f.Finish(snap); }

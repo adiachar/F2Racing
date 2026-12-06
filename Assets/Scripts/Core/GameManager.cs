@@ -1485,7 +1485,7 @@ public partial class GameManager : MonoBehaviour
         SessionStarted(); // qualifying timing, team livery (Qualifying.cs)
         PracticeBegin(); // practice: lap records and the best lap's ghost (GameManagerPractice.cs)
         acc = 0; ui.page = MenuUI.Page.None;
-        PreRaceBegin(); // the pre-race intro (PreRace.cs), then the formation lap, then the starting-tyres card (TyrePit.cs) just before the lights
+        PreRaceBegin(); // the pre-race intro (PreRace.cs), then the starting-tyres card (TyrePit.cs), then the formation lap, then the lights
     }
 
     // the player has done raceLaps: freeze the race and rank every car by distance covered

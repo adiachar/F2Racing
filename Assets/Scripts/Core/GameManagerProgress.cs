@@ -18,6 +18,7 @@
 //  * ProgressFinish (FinishRace): rival time penalties into the result order, each car's driver rating and grid slot
 //    into the rows (PgRateRows; DriverRating.cs), the race handed to MenuProfile.
 //  * A race quit or restarted after lights out (ProgressAbandon) costs driver rating as a last place (DriverRating.cs).
+//    A retirement (Settings > Game, RaceRetire.cs) goes through ProgressFinish with the player's row as a DNF.
 //  * DrawProgressToast (RaceHud): small, top centre, 2 s: "Contact  ·  Safety –4", "VER  +5 s  ·  collision".
 // Race penalties (not the safety rating) follow Settings > Flags & safety car (raceCtl, as the track-limit strikes).
 // Nothing is allocated per frame: arrays are made per session, toast strings only when something happens.
@@ -113,8 +114,9 @@ public partial class GameManager
         return DriverRating.Delta(sum, rivals.Count, raceLaps, true);
     }
 
-    // FinishRace, before the results open: rival penalties into the order, the race to the profile
-    void ProgressFinish(MenuUI.Row[] rows)
+    // FinishRace, before the results open: rival penalties into the order, the race to the profile. dnf: the player
+    // retired (RaceRetire.cs): no clean-race bonus
+    void ProgressFinish(MenuUI.Row[] rows, bool dnf = false)
     {
         double refLap = RefLap();
         PgRateRows(rows); // driver rating inputs (DriverRating.cs)
@@ -124,7 +126,7 @@ public partial class GameManager
         if (pgRace == null) return;
         if (idx >= 0) { PgLaps(); PgSectors(); }      // the last lap and sector (FinishRace runs before this frame's tick)
         if (pgExc) PgExcEnd(raceTime, true);
-        if (pgRace.clean && pgRace.laps >= 1) pgRace.gainClean += pgRace.Pull(Progression.CleanRacePull);
+        if (pgRace.clean && pgRace.laps >= 1 && !dnf) pgRace.gainClean += pgRace.Pull(Progression.CleanRacePull);
         MenuProfile.Pending = pgRace; pgRace = null; pgDrArmed = false;
     }
 

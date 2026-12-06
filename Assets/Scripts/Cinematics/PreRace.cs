@@ -23,7 +23,7 @@
 //     then a cut to the pit exit: the car runs the last metres down the lane at the 80 km/h limiter onto the track
 //     (the lane's own path, PitLane.cs, as a function of time: driven, not simulated; a cut skips the middle)
 //  5. a dip to black: the reconnaissance lap is cut, the car is in its grid slot; a low TV shot down the grid, then the
-//     formation lap (GameManagerFormation.cs) and the lights.
+//     starting-tyres card (TyrePit.cs), the formation lap (GameManagerFormation.cs) and the lights.
 //  Without a pit lane: the drones, the driver walks up to his car on the grid, the cockpit, the grid, the formation lap.
 // While it runs the race clock is held at 0 (GameManagerStart: StartInput / StartAfterStep / PreRaceRevs), so every car
 // stays held on its brakes in its slot and the lights wait. The HUD is replaced by F1-TV lower-third captions, a "TAP TO
@@ -60,9 +60,9 @@ public partial class GameManager
         try
         {
             var p = new PreRace(this, mode == 0);
-            if (p.Valid) intro = p; else { p.Finish(); if (mode == 0) FormBegin(); }
+            if (p.Valid) intro = p; else { p.Finish(); if (mode == 0) FormAfterTyres(); }
         }
-        catch (System.Exception e) { Debug.LogWarning("PreRace: " + e.Message); PreRaceAbort(); if (mode == 0) FormBegin(); }
+        catch (System.Exception e) { Debug.LogWarning("PreRace: " + e.Message); PreRaceAbort(); if (mode == 0) FormAfterTyres(); }
     }
 
     // StartReset (any new start): a running intro is dropped at once
@@ -1071,7 +1071,7 @@ public partial class GameManager
 
         // ---------------------------------------------------------------- the end: everything back as it was
         // (full: the formation lap follows, GameManagerFormation.cs)
-        void End() { bool f = full; var gm = g; gm.PreRaceAbort(); if (f) gm.FormBegin(); }
+        void End() { bool f = full; var gm = g; gm.PreRaceAbort(); if (f) gm.FormAfterTyres(); } // the starting tyres, then the formation lap
 
         // played out, skipped, dropped by a new start or an error: all restore the same things (GameManager.PreRaceAbort)
         public void Finish()
