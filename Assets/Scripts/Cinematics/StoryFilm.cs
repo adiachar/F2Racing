@@ -214,7 +214,7 @@ public partial class GameManager
         // the stages: the player's box and the Argent box (x along the lane, z towards the garage), or the main straight
         Vector3 pC, pA, pG, rC, rA, rG; float pGd, rGd, pHW = 6f; int pBay = -1, rBay = -1;
         // the flashback corner and the two cars' lines through it (L: m from the centre line, + = the outside)
-        double cS, sStart; float cSign, cHw, wallL, wallB, lOut, lApex, lTc, lA;
+        double cS, sStart; float cSign, cHw, wallL, wallB, faceL, lOut, lApex, lTc, lA;
         const float V0 = 58f, Dec = 10f, VMin = 30f, TBr = 2.8f, TC = 4.0f, KSlide = 1.2f;
         readonly Livery team, argent, teo, marshal;
         // given back at the end
@@ -357,13 +357,26 @@ public partial class GameManager
             lOut = 0.55f * cHw; lApex = -0.6f * cHw;
             lTc = LT(TC); lA = lTc - 1.95f;
             sStart = cS - 12.0 - S(TC);
-            // Teo's car stops against the barrier, not through it (Adi: "the car is half inside the barrier"): its centre used to stop 1.2 m
-            // from the wall, but spun round it reaches ~2.7 m towards it; stop it where its nose / tail / wheel just touches the wall
-            for (int i = 0; i < 3; i++) wallL = Mathf.Clamp((float)g.wallAt - CrashRestReach() - 0.15f, cHw + 0.5f, cHw + 9f);
+            // Teo's car stops against the barrier, not through it (Adi: "the car is half inside the barrier", then "it hits the wall behind
+            // the barrier instead of the barrier itself"). The barrier a car meets is the front of the tyre wall (Trackside.cs: depth 1.25 m,
+            // 0.65 m on a street circuit, in front of the physics wall line), not the wall line; the car's centre used to stop 1.2 m short
+            // of the wall line, but spun round it reaches ~2.7 m towards it. faceL = the barrier's front face (m from the centreline);
+            // the slide stops where the car's nose / tail / wheel just touches it, and never goes into it on the way (PoseCrashCar)
+            var tk0 = g.track; bool street = tk0.def != null ? tk0.def.style == CircuitStyle.Street : tk0.width < 10.0;
+            faceL = (float)g.wallAt + 0.05f - (street ? 0.65f : 1.25f);   // (Trackside: the wall line is wallAt + 0.05, the tyre wall's front face that less its depth)
+            for (int i = 0; i < 3; i++) wallL = Mathf.Clamp(faceL - CrashRestReach() - 0.1f, cHw + 0.5f, cHw + 9f);
         }
         // the car's nose, tail and half width from its centre (m), as CarModel draws it
         const float CarNose = 3.0f, CarTail = 2.6f, CarHalfW = 1.0f;
-        // how far the stopped crash car (Teo's) reaches from its centre towards the wall, at the heading it rests in
+        // how far a car heading f (spun by yaw) at lap distance s reaches from its centre towards the outside barrier
+        float Reach(Vector3 f, float yaw, double s)
+        {
+            double h = System.Math.Atan2(f.z, f.x) + yaw;
+            Vector3 fw = new Vector3((float)System.Math.Cos(h), 0f, (float)System.Math.Sin(h)), o = Outside(s);
+            float ff = Vector3.Dot(fw, o), rr = fw.z * o.x - fw.x * o.z;   // along the car and across it, towards the barrier
+            return Mathf.Max(CarNose * ff, -CarTail * ff) + CarHalfW * Mathf.Abs(rr);
+        }
+        // the stopped crash car's (Teo's) reach, at the heading it rests in
         float CrashRestReach()
         {
             const float tau = TC + 8f, td = TC + 1.6f;   // (stopped; the slide's heading freezes at td, as PoseCrashCar)
@@ -371,11 +384,7 @@ public partial class GameManager
             CrashAt(false, td, out double s1, out float L1, out _);
             CrashAt(false, td + 0.04f, out double s2, out float L2, out _);
             TrackAt(s, out Vector3 tg, out _, out _);
-            Vector3 f = Flat(Lane(s2, L2) - Lane(s1, L1), tg);
-            double h = System.Math.Atan2(f.z, f.x) + sy * cSign;
-            Vector3 fw = new Vector3((float)System.Math.Cos(h), 0f, (float)System.Math.Sin(h)), o = Outside(s);
-            float ff = Vector3.Dot(fw, o), rr = fw.z * o.x - fw.x * o.z;   // along the car and across it, towards the wall
-            return Mathf.Max(CarNose * ff, -CarTail * ff) + CarHalfW * Mathf.Abs(rr);
+            return Reach(Flat(Lane(s2, L2) - Lane(s1, L1), tg), sy * cSign, s);
         }
         static float S(float tau) => tau < TBr ? V0 * tau - 0.5f * Dec * tau * tau : V0 * TBr - 0.5f * Dec * TBr * TBr + VMin * (tau - TBr);
         float LT(float tau) => lOut - (lOut - lApex) * PrSmooth((tau - 3.0f) / 1.4f);
@@ -438,7 +447,9 @@ public partial class GameManager
             CrashAt(arg, td, out double s1, out float L1, out _);
             CrashAt(arg, td + 0.04f, out double s2, out float L2, out _);
             TrackAt(s, out Vector3 tg, out _, out _);
-            Vector3 p = Lane(s, L), f = Flat(Lane(s2, L2) - Lane(s1, L1), tg);
+            Vector3 f = Flat(Lane(s2, L2) - Lane(s1, L1), tg);
+            if (!arg) L = Mathf.Min(L, faceL - Reach(f, sy * cSign, s) - 0.1f);   // never into the barrier, on the way or at rest
+            Vector3 p = Lane(s, L);
             PoseCar(c, p, p + f, tg, sy * cSign, s, tau > 2.2f && tau < TC + 0.3f);
         }
         static Vector3 Flat(Vector3 d, Vector3 fallback) { d.y = 0f; return d.sqrMagnitude > 1e-6f ? d.normalized : fallback; }
