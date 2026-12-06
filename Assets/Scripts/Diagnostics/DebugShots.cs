@@ -67,6 +67,7 @@
 //            chase | far | cockpit | halo. Use cars=0 (the rivals are not moved).
 //   treecards 0 = the procedural (painted) tree cards instead of the rendered ones (Resources/Textures/treecards.bytes) for A/B
 //   trim     0 = tree cards drawn as their full rectangles instead of the trimmed outlines (EnvTex.Outline) for A/B
+//   forest   0 = the real-map woods as before the natural stands (RealWorld.OldForest: one fence of equal trees) for A/B
 //   lab      PerfLab switches tapped once the circuit is up, comma list (A/B with a GPU timer; use stats=1, which holds
 //            them every frame): 0 trees, 1 fences, 2 grade, 4 particles, 5 rivals, 7 shadows, 8 world, 9 sky, 10 MSAA 4->2
 //   foliagelod  150 = the tree cards' cheap pixel (Low's: one read, a plain cut, no sway) on any level, for A/B
@@ -141,6 +142,14 @@ public partial class GameManager
         if (DebugShots.GetF(q, "print", 1f) < 0.5f) Shader.SetGlobalFloat("_F2PrintK", 0f); // print=0: the solid compound ring (CarMicro.cs), for before / after shots
         if (DebugShots.GetF(q, "micro", 1f) < 0.5f) Shader.SetGlobalFloat("_F2MicroK", 0f); // micro=0: the car close-up detail (CarMicro.cs) off, for before / after shots
         CarModel.ShotFlap = DebugShots.GetF(q, "flap", -1f); // flap=0..1: every car's rear wing that far open (CarModelFlap.cs; physics frozen in shots)
+        if (q.ContainsKey("flapt") || q.ContainsKey("flapm") || q.ContainsKey("flaplift") || q.ContainsKey("flapmlift")) // flapt= / flapm= (deg), flaplift= / flapmlift= (cm): how far the top / middle flap opens (CarModelFlap.cs)
+        {
+            CarModel.OpenTop = Mathf.Clamp(DebugShots.GetF(q, "flapt", CarModel.OpenTop * Mathf.Rad2Deg), 0f, 90f) * Mathf.Deg2Rad;
+            CarModel.OpenMid = Mathf.Clamp(DebugShots.GetF(q, "flapm", CarModel.OpenMid * Mathf.Rad2Deg), 0f, 90f) * Mathf.Deg2Rad;
+            CarModel.OpenLift = Mathf.Clamp(DebugShots.GetF(q, "flaplift", CarModel.OpenLift * 100f), 0f, 10f) * 0.01f;
+            CarModel.OpenMidLift = Mathf.Clamp(DebugShots.GetF(q, "flapmlift", CarModel.OpenMidLift * 100f), 0f, 10f) * 0.01f;
+            CarModel.SetFlapOpen();
+        }
         shotDrs = Mathf.RoundToInt(DebugShots.GetF(q, "drs", -1f)); // drs=0|1|2: the player's DRS off / armed / open (RaceHud.DrsTick)
         shotPen = Mathf.Max(0f, DebugShots.GetF(q, "pen", 0f)); shotPenG = Mathf.Min(1f, DebugShots.GetF(q, "peng", -1f)); // pen=, peng= (PenaltyServe.cs)
     }
@@ -313,6 +322,12 @@ public class DebugShots : MonoBehaviour
     internal static int GetInt(Dictionary<string, string> q, string k, int def) => int.TryParse(Get(q, k, ""), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : def;
     internal static float GetF(Dictionary<string, string> q, string k, float def) => float.TryParse(Get(q, k, ""), NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v : def;
     static readonly char[] ListSep = { ',', '|', ';', ' ' };
+    // k=r,g,b[,w]: a Vector4 (w defaults to 1; missing / short: identity)
+    static Vector4 Vec4(Dictionary<string, string> q, string k)
+    {
+        float[] f = Floats(Get(q, k, ""));
+        return f.Length >= 3 ? new Vector4(f[0], f[1], f[2], f.Length >= 4 ? f[3] : 1f) : Vector4.one;
+    }
     static float[] Floats(string s)
     {
         var parts = s.Split(ListSep, System.StringSplitOptions.RemoveEmptyEntries); var r = new List<float>(parts.Length);
@@ -350,12 +365,14 @@ public class DebugShots : MonoBehaviour
         LightBake.CrownK = GetF(q, "crown", LightBake.CrownK);
         Sky.AmbK = GetF(q, "amb", 1f); Sky.SkyDir = GetF(q, "skydir", Sky.SkyDir); CarSunShadow.SoftK = GetF(q, "soft", CarSunShadow.SoftK);
         Sky.CarFill = GetF(q, "carfill", Sky.CarFill); Grade.ShoulderFit = Get(q, "shoulder", "1") != "0"; // car-only sky fill; the curve's top fitted to the contrast (A/B)
+        Sky.TuneSun = Vec4(q, "tsun"); Sky.TuneSky = Vec4(q, "tsky"); Sky.TuneAmb = Vec4(q, "tamb"); Sky.TuneGrade = Vec4(q, "tgrade"); Sky.TuneFog = GetF(q, "tfog", -1f); // morning / evening light trials (Sky.Tune*)
         UltraShadow.ShotOff = Get(q, "selfsh", "1") == "0"; // selfsh=0: the cars' own shadows off on High / Ultra (A/B)
         UltraShadow.DappleOff = Get(q, "dapple", "1") == "0"; // dapple=0: trees' / stands' shadows on the cars off, the whole car dims at once (A/B)
         Shader.SetGlobalFloat("_F2SheenOff", Get(q, "sheen", "1") == "0" ? 1f : 0f); Shader.SetGlobalFloat("_F2SheenTune", GetF(q, "sheenk", 1f) - 1f); // sheen=0: the road's into-the-sun sheen off; sheenk=: its strength (A/B, tuning)
         if (Get(q, "autofill", "1") == "0") MapEdits.AutoOff = true; // autofill=0: without the generated scenery fill (MapEdits/Auto, A/B)
         if (Get(q, "treecards", "1") == "0") EnvTex.NoTreeCards = true; // treecards=0: the painted tree cards, not the rendered ones (A/B)
         if (Get(q, "trim", "1") == "0") EnvTex.NoTrim = true; // trim=0: tree cards as full rectangles, not their trimmed outlines (A/B)
+        if (Get(q, "forest", "1") == "0") RealWorld.OldForest = true; // forest=0: the real-map woods as before the natural stands (A/B)
         if (Get(q, "fullcar", "0") == "1") GameManager.ShotFullCarHigh = true; // fullcar=1: High draws the full player car in the chase / far / TV views too, as before (A/B)
         if (Get(q, "ckeep", "1") == "0") CarModel.CockpitKeepOff = true; // ckeep=0: the cockpit view draws the whole plane-trimmed body, as before car_cockpit_keep (A/B)
         ShotsCanvas(Mathf.Clamp(GetInt(q, "w", 1280), 64, 8192), Mathf.Clamp(GetInt(q, "h", 720), 64, 8192));

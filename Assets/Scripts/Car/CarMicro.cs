@@ -1,5 +1,5 @@
 // CarMicro.cs — two tiny textures for the car shader (CarPaint.shader): the close-up detail (the clear coat's orange peel
-// and the grain and pale scuffs on the tyre TREAD) and the compound print on the tyre sidewalls. Drawing only.
+// and the fine grain on the tyre TREAD; no pale scuffs since Dec 2026) and the compound print on the tyre sidewalls. Drawing only.
 // Made once, before the first scene (under a millisecond): a 64 x 64 tile of random values (RGBA, linear, repeat,
 // mipmapped: bilinear makes it a smooth value noise, and the mips fade it to neutral by themselves, so the detail costs
 // nothing in the distance). 21 KB with mips. Globals: _F2Micro, _F2MicroK (1 = on; 0 until the texture exists, which

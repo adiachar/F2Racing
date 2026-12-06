@@ -107,9 +107,10 @@ Shader "F2/CarPaint"
     // lod of a tile with `scale` tiles per unit (64 texels each) for a footprint fwm, and how much of the detail is left
     float MicroLod(float fwm, float scale) { return log2(max(fwm * scale * 64.0, 1.0)); }
     // Rubber up close, on the TREAD and shoulders only (the sidewalls stay smooth and clean, as on a real F1 tyre): fine
-    // grain in the highlight size and the sky mirror, and a few pale scuffs / marbles. op: the wheel frame (x = axle), on:
-    // its normal. Cylindrical (an integer number of tiles round the tyre: no seam). Pixels where a 1.1 mm texel is
-    // smaller than a pixel (beyond ~3 m) and every sidewall pixel leave before any read.
+    // grain in the highlight size and the sky mirror. (No pale scuffs / marbles any more, Dec 2026, Adi: "remove those
+    // particles": the second, coarser read drew light grey flakes over the whole tread, near and in the chase view.)
+    // op: the wheel frame (x = axle), on: its normal. Cylindrical (an integer number of tiles round the tyre: no seam).
+    // Pixels where a 1.1 mm texel is smaller than a pixel (beyond ~3 m) and every sidewall pixel leave before any read.
     void TyreMicro(float3 op, float3 on, float fwm, inout half3 base, inout half coatK, inout half glossAdd)
     {
         float tw = 1.0 - smoothstep(0.55, 0.85, abs(on.x)); // 1 on the tread, 0 on the flat sidewall
@@ -118,11 +119,8 @@ Shader "F2/CarPaint"
         if (mk < 0.002) return;
         float th = atan2(op.z, op.y);
         float4 g = tex2Dlod(_F2Micro, float4(th * 4.6208, op.x * 14.0, 0.0, lg));                      // 29 tiles round
-        float4 sc = tex2Dlod(_F2Micro, float4(th * 0.6366, op.x * 2.0, 0.0, MicroLod(fwm, 2.0)));     // 4 tiles round: scuffs ~2.5 cm
         glossAdd += (half)((g.r - 0.5) * 0.16 * mk);
         coatK *= 1.0 + (half)((g.g - 0.5) * 0.5 * mk);
-        float marb = smoothstep(0.66, 0.92, sc.b) * (0.55 + 0.45 * g.a);
-        base += half3(0.021, 0.021, 0.02) * (half)(marb * mk);
     }
     // The compound print on the sidewall ring, minimal like the real tyre (CarMicro.cs bakes it into a 1024 x 48 R8 strip: the angle round
     // the wheel across, the print area's radius up: two solid arcs down the sides, the wordmark on top, a short text at the
@@ -355,10 +353,14 @@ Shader "F2/CarPaint"
     #else
         #define GHOST_G _Ghost
     #endif
-    // 2026 active aero: the rear wing's upper flap opens on the straights (CarModelFlap.cs). Its vertices carry
-    // uv.x = 1; they turn about the flap's trailing edge (model units: y 0.905, z -1.955, along x) so the leading edge
-    // lifts, ~29 degrees at full opening. float maths only; ~10 ALU per vertex, nothing per pixel.
+    // 2026 active aero: the rear wing's two flaps open on the straights (CarModelFlap.cs). The top flap's vertices
+    // carry uv.x = 1, the middle flap's 2; each turns about its own trailing edge (model units, along x: the top flap's
+    // z -1.955 y 0.905, the middle flap's z -1.917 y 0.845) so its leading edge lifts: fully open, the top flap turns
+    // 0.62 rad (~36 deg) and the middle one 0.38 rad (~22 deg), both then almost flat. The pylons between them (3)
+    // stretch across the opening slot: their feet (y 0.818) move with the middle flap, their heads (y 0.870) with the top
+    // flap. float maths only (no compare: the tags are exact 0 / 1 / 2 / 3); ~26 ALU per vertex, nothing per pixel.
     float _Flap;
+    float4 _F2FlapOpen; // fully open: x = the top flap's turn, y = the middle flap's (radians), z = the top flap's lift, w = the middle flap's (CarModelFlap.cs)
     void FlapOpen(inout float4 vtx, inout float3 nrm, float tag)
     {
         #if defined(_MERGED)
@@ -366,11 +368,20 @@ Shader "F2/CarPaint"
         #else
         float k = _Flap;
         #endif
-        float a = k * saturate(tag) * 0.5;
-        float s = sin(a), c = cos(a);
-        float2 d = vtx.zy - float2(-1.955, 0.905);
-        vtx.zy = float2(-1.955, 0.905) + float2(c * d.x - s * d.y, s * d.x + c * d.y);
-        nrm.zy = float2(c * nrm.z - s * nrm.y, s * nrm.z + c * nrm.y);
+        float top = saturate(tag) * saturate(2.0 - tag);       // 1 on the top flap only
+        float mid = saturate(tag - 1.0) * saturate(3.0 - tag); // 1 on the middle flap only
+        float pyl = saturate(tag - 2.0);                       // 1 on the pylons between them only
+        float up = pyl * saturate((vtx.y - 0.818) * 19.2);     // a pylon: 0 at its foot, 1 at its head
+        float wT = top + up, wM = mid + pyl - up;              // how much of each flap's turn this vertex takes
+        float aT = k * _F2FlapOpen.x, aM = k * _F2FlapOpen.y;
+        float sT = sin(aT), cT = cos(aT), sM = sin(aM), cM = cos(aM);
+        float2 dT = vtx.zy - float2(-1.955, 0.905), dM = vtx.zy - float2(-1.917, 0.845);
+        float2 qT = float2(-1.955, 0.905) + float2(cT * dT.x - sT * dT.y, sT * dT.x + cT * dT.y);
+        float2 qM = float2(-1.917, 0.845) + float2(cM * dM.x - sM * dM.y, sM * dM.x + cM * dM.y);
+        qT.y += k * _F2FlapOpen.z; qM.y += k * _F2FlapOpen.w;
+        vtx.zy += wT * (qT - vtx.zy) + wM * (qM - vtx.zy);
+        float2 nT = float2(cT * nrm.z - sT * nrm.y, sT * nrm.z + cT * nrm.y), nM = float2(cM * nrm.z - sM * nrm.y, sM * nrm.z + cM * nrm.y);
+        nrm.zy += wT * (nT - nrm.zy) + wM * (nM - nrm.zy);
     }
     ENDCG
     SubShader

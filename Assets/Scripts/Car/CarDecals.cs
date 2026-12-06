@@ -156,12 +156,18 @@ public static partial class CarDecals
         float ua = a.x * rx + a.y * ry + a.z * rz + rw, ub = b.x * rx + b.y * ry + b.z * rz + rw, uc = c.x * rx + c.y * ry + c.z * rz + rw;
         return Mathf.Max(ua, Mathf.Max(ub, uc)) > 0f && Mathf.Min(ua, Mathf.Min(ub, uc)) < 1f;
     }
-    // UV0 of a body part: x = the rear-wing flap tag (CarModelFlap.FlapUV, may be null), y = the sticker slot (may be null)
+    // UV0 of a body part: x = the rear-wing flap tag (CarModelFlap.FlapUV, may be null), y = the sticker slot (may be null).
+    // The middle flap and the pylons (tags 2, 3) carry no sticker: the top flap's two sticker boxes reach 2 cm under it,
+    // onto the middle flap's trailing part, hidden while the wing is shut and in plain view once it opens.
     public static Vector2[] Uv(Vector2[] flap, float[] slot, int n)
     {
         if (slot == null) return flap;
         var uv = new Vector2[n];
-        for (int i = 0; i < n; i++) uv[i] = new Vector2(flap != null && i < flap.Length ? flap[i].x : 0f, i < slot.Length ? slot[i] : 0f);
+        for (int i = 0; i < n; i++)
+        {
+            float f = flap != null && i < flap.Length ? flap[i].x : 0f;
+            uv[i] = new Vector2(f, f > 1.5f || i >= slot.Length ? 0f : slot[i]);
+        }
         return uv;
     }
 

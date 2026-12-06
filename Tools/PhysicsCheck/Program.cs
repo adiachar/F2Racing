@@ -887,6 +887,73 @@ if (args.Length > 0 && args[0] == "splitgrip")
     return;
 }
 
+// ---- crests: dotnet run -- crests ---- vertical curvature of each circuit (from Track.h) at the racing line's speed:
+// how much lighter (crest) or heavier (compression) the car gets, in g of load (v^2 x curvature / 9.81)
+if (args.Length > 0 && args[0] == "crests")
+{
+    { // the car over a crest / through a dip whose vertical g at 250 km/h is gv: load and grip change, then braking 250 -> 100 km/h on it
+        double loadExp = new CarConfig().loadExp; var parts = new List<string>(); bool okC = true;
+        foreach (double gv in new[] { -0.5, -0.25, 0.5, 1.0 })
+        {
+            double v0 = 250 / 3.6, R = v0 * v0 / (9.81 * Math.Abs(gv)), sgn = Math.Sign(gv);
+            double Load(bool on) { var car = new FormulaCar(new CarConfig { crestLoad = on }) { vx = v0, gear = 6 }; double s = 0;
+                for (int i = 0; i < 240 * 2; i++) { car.grade = sgn * s / R; car.vx = v0; car.Step(new CarInput(0, 0.6, 0), H); s += car.vx * H; } return car.fzF + car.fzR; }
+            double Brake(bool on) { var car = new FormulaCar(new CarConfig { crestLoad = on }) { vx = v0, gear = 6 }; double s = 0;
+                for (int i = 0; i < 240; i++) { car.grade = 0; car.vx = v0; car.Step(new CarInput(0, 0.6, 0), H); }
+                double s0 = 0; for (int i = 0; i < 240 * 2; i++) { car.grade = sgn * s0 / R + 0; car.Step(new CarInput(0, 0, 1), H); s0 += car.vx * H; if (car.vx < 100 / 3.6) break; } return s0; }
+            double l0 = Load(false), l1 = Load(true), b0 = Brake(false), b1 = Brake(true);
+            if (gv < 0 ? !(l1 < l0 * 0.97 && b1 > b0) : !(l1 > l0 * 1.03 && b1 < b0)) okC = false; // lighter and longer braking over a crest, the other way in a dip
+            parts.Add($"{(gv < 0 ? "crest" : "dip")} {gv:+0.00;-0.00} g: load {(l1 / l0 - 1) * 100:+0;-0}%, grip {(Math.Pow(l1 / l0, loadExp) - 1) * 100:+0;-0}%, braking 250->100 {b0:F0} -> {b1:F0} m");
+        }
+        Console.WriteLine("Premier at 250 km/h (grade only; the brake test starts at the top of the hill): " + string.Join(" | ", parts));
+        // a flat road (grade 0) is unchanged
+        var f0 = new FormulaCar(new CarConfig { crestLoad = false }) { vx = 60, gear = 6 }; var f1 = new FormulaCar(new CarConfig { crestLoad = true }) { vx = 60, gear = 6 };
+        for (int i = 0; i < 240 * 3; i++) { var inp = new CarInput(Math.Sin(i * 0.01) * 0.5, 0.8, i > 480 ? 0.6 : 0); f0.Step(inp, H); f1.Step(inp, H); }
+        if (f0.x != f1.x || f0.y != f1.y || f0.heading != f1.heading) okC = false;
+        if (args.Length > 1 && args[1] == "guard") { Console.WriteLine($"crests: {(okC ? "PASS" : "FAIL")} (lighter over a crest, heavier in a dip, flat road unchanged)"); if (!okC) System.Environment.Exit(1); return; }
+    }
+    foreach (var def in FormulaSim.Circuits.All)
+    {
+        var t = def.Build(); if (t.h == null) { Console.WriteLine($"{def.name}: flat"); continue; }
+        var line = RacingLine.Compute(t, new CarConfig()); var line0 = RacingLine.Compute(t, new CarConfig { crestLoad = false }); int N = t.N; int w = Math.Max(1, (int)Math.Round(10 / t.ds));
+        double lo = 0, hi = 0; double sLo = 0, sHi = 0, vLo = 0, vHi = 0; var big = new List<string>();
+        for (int i = 0; i < N; i++)
+        {
+            double hp = t.h[(i + w) % N], hm = t.h[((i - w) % N + N) % N], h0 = t.h[i], d = w * t.ds;
+            double k = (hp - 2 * h0 + hm) / (d * d); // 1/m, + = dip (compression), - = crest
+            double v = line.speed[i], g = v * v * k / 9.81;
+            if (g < lo) { lo = g; sLo = t.pts[i].s; vLo = v; }
+            if (g > hi) { hi = g; sHi = t.pts[i].s; vHi = v; }
+        }
+        Console.WriteLine($"{def.name,-28} crest {lo:+0.00;-0.00} g at {sLo:F0} m ({vLo * 3.6:F0} km/h) | compression {hi:+0.00;-0.00} g at {sHi:F0} m ({vHi * 3.6:F0} km/h)");
+        // an AI lap with crest load off / on (CarConfig.crestLoad): lap time, what the car felt (g of load from car.vCurv,
+        // against the track's own curvature at the car's point), lowest front load
+        int ci = Array.IndexOf(FormulaSim.Circuits.All, def); var hf = new HeightField(t);
+        (double lap, double gLo, double gHi, double refLo, double refHi, double rms, int offs) Lap(bool on)
+        {
+            var cfg = new CarConfig { crestLoad = on }; var ln = on ? line : line0;
+            var d = new AiDriver(t, ln, cfg, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.For(ci));
+            d.Place(N - 30, ln.off[N - 30]); double tt = 0; int st = 0; double a = 0, b = 0, ra = 0, rb = 0, se = 0; int ne = 0, offs = 0; bool wasOff = false;
+            while (d.lap < 3 && tt < 600)
+            {
+                if (st++ % 4 == 0) { d.Think(4 * H, tt, null, null, -1, 0); WheelContact.Update(t, ln, d.car, d.idx, d.lateral, 1); d.car.grade = hf.GradeAlong(d.car.x, d.car.y, d.car.heading, d.idx); }
+                d.car.Step(d.LastInput, H); tt += H;
+                if (d.lap >= 1)
+                {
+                    double v2 = d.car.vx * d.car.vx / 9.81, g = v2 * d.car.vCurv;
+                    int i = d.idx; double k = (t.h[(i + w) % N] - 2 * t.h[i] + t.h[((i - w) % N + N) % N]) / (w * t.ds * w * t.ds), rg = v2 * k;
+                    a = Math.Min(a, g); b = Math.Max(b, g); ra = Math.Min(ra, rg); rb = Math.Max(rb, rg); if (on) { se += (g - rg) * (g - rg); ne++; }
+                    bool off = Math.Abs(d.lateral) > t.HalfWidth(i) + 1; if (off && !wasOff) offs++; wasOff = off;
+                }
+            }
+            return (d.lastLap, a, b, ra, rb, Math.Sqrt(se / Math.Max(1, ne)), offs);
+        }
+        var l0 = Lap(false); var l1 = Lap(true);
+        Console.WriteLine($"    AI lap {l0.lap:F3} -> {l1.lap:F3} s ({l1.lap - l0.lap:+0.000;-0.000}), offs {l0.offs} -> {l1.offs}; felt {l1.gLo:+0.00;-0.00} .. {l1.gHi:+0.00;-0.00} g (track {l1.refLo:+0.00;-0.00} .. {l1.refHi:+0.00;-0.00} g, rms diff {l1.rms:F2} g)");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "kerbs")
 {
     var prof = FormulaSim.Circuits.Suzuka.Build(); int pi = Array.FindIndex(prof.raiseL, r => r >= 1);
