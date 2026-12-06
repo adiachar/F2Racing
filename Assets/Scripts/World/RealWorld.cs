@@ -845,7 +845,7 @@ public static class RealWorld
         KeepGround();
         FreeGrids(); D = null; // (the flags HasBuildings ... stay for the rest of this load)
         LoadMs += (float)sw.Elapsed.TotalMilliseconds;
-        Debug.Log("RealWorld " + t.def.id + ": " + BuildingCount + " buildings, " + TreeCount + " trees (bank cells " + bankStat[0] + ", planted " + bankStat[1] + ", cut near/blocked/kind/flag/free " + bankStat[2] + "/" + bankStat[3] + "/" + bankStat[4] + "/" + bankStat[5] + "/" + bankStat[6] + "), " + BandCount + " forest-edge cards, " + OutfieldCount + " hedge/copse plants, "
+        Debug.Log("RealWorld " + t.def.id + ": " + BuildingCount + " buildings, " + TreeCount + " trees (bank cells " + bankStat[0] + ", planted " + bankStat[1] + ", cut near/blocked/kind/flag/free " + bankStat[2] + "/" + bankStat[3] + "/" + bankStat[4] + "/" + bankStat[5] + "/" + bankStat[6] + "), " + BandCount + " forest-edge cards, " + (OldForest ? "old woods, " : "woods: " + WoodGaps + " gap cells, " + WoodYoung + " young, " + WoodFront + " out in front, cards to " + woodFarD.ToString("F0") + " m, ") + OutfieldCount + " hedge/copse plants, "
                   + FarCount + " far tree-line strips, " + (DuneStat.Length > 0 ? "dunes " + DuneStat + ", " : "") + "land tiles " + LandLodTris[0] + " -> far twins " + LandLodTris[1] + " tris, " + CarCount + " parked cars, " + svcRuns.Count + " service roads, " + svcProps.Count + " huts/vehicle groups, " + LampCount + " park lamps, " + BenchCount + " benches, undergrowth " + UBush + " bushes / " + UBramble + " brambles / " + UYoung + " young trees / " + UFern + " ferns / " + UClump + " clumps / " + UBand + " fence-band cards, " + Vertices + " vertices, " + LoadMs.ToString("F0") + " ms (" + Timing + ")");
     }
 
@@ -1940,7 +1940,7 @@ public static class RealWorld
     }
 
     // ---------------------------------------------------------------- trees (Environment's card atlas)
-    struct TCand { public float x, z, h, pr; public byte src; }
+    struct TCand { public float x, z, h, pr, e; public byte src; } // src: 0 mapped, 1 woods, 2 other, 3 street bank, 4 young (a gap), 5 in front of the edge
     static readonly int[] bankStat = new int[7]; // load-time log: street-bank planting (cells, planted, rejections)
     struct MPend { public float x, y, z, edge, sz; public Color lc; public int nc; }
     // grid points (B) with a planted tree within a cell: the land map keeps the leaf litter there, treetops elsewhere
@@ -1951,9 +1951,50 @@ public static class RealWorld
         for (int j = Mathf.Max(0, cj - 1); j <= Mathf.Min(gnz - 1, cj + 1); j++)
             for (int i = Mathf.Max(0, ci - 1); i <= Mathf.Min(gnx - 1, ci + 1); i++) gPlant[j * gnx + i] = 1f;
     }
+    // ---------------------------------------------------------------- natural woods (Dec 6)
+    // A wood is a patchwork of stands, not a fence of one tree: every ~80 m patch has its own age (StandH: young
+    // stands ~0.7 of the canopy, old ones ~1.3), the second species grows in patches of its own (~120 m, Second: they
+    // cover env.tree2Share of the woods) instead of one tree in eight at random, the edge has gaps (~15 % of it, with
+    // young trees in them: a felled and replanted patch) and denser clumps (Clump, ~48 m), the first rows have smaller
+    // trees (the forest mantle: broad-leaf ones in a spruce wood), and now and then a tree stands out in the field in
+    // front. The bands and the far tree lines follow the same stands. Load time only; OldForest (shots forest=0) = as before.
+    public static bool OldForest;
+    public static int WoodGaps, WoodYoung, WoodFront; static float woodFarD;
+    static readonly float[] NoiseQT = { 0f, 0.149f, 0.211f, 0.258f, 0.299f, 0.338f, 0.373f, 0.406f, 0.439f, 0.47f, 0.501f };
+    // the value v with P(Noise() < v) = p (measured over 100,000 points; symmetric about 0.5)
+    static float NoiseQ(float p)
+    {
+        if (p > 0.5f) return 1f - NoiseQ(1f - p);
+        float f = Mathf.Clamp01(p) * 20f; int i = Mathf.Min(9, (int)f); return Mathf.Lerp(NoiseQT[i], NoiseQT[i + 1], f - i);
+    }
+    static float thr2 = -1f;
+    static float StandH(float x, float z) => 0.72f + 0.56f * Smooth((Noise(x / 80f, z / 80f, 304) - 0.25f) / 0.5f);
+    static float Clump(float x, float z) { float g = Noise(x / 48f, z / 48f, 303); return 0.08f + 0.92f * Smooth((g - 0.2f) / 0.17f) + 0.25f * Smooth((g - 0.6f) / 0.12f); }
+    static float Second(float x, float z) => thr2 < 0f ? 0f : Smooth((thr2 + 0.06f - Noise(x / 120f, z / 120f, 305)) / 0.12f);
+    static float StandShade(float x, float z) => 0.9f + 0.2f * Noise(x / 70f, z / 70f, 307);
+    static float FarFrom => TreeReach * 0.78f; // the far tree lines take over (FarTrees)
+    // a woods cell (Trees' grid): its clump / gap density, young trees in a gap, now and then a tree out in front of the edge
+    static void Woods(int i, int j, int k, float x, float z, float d, float ef, ref float p, List<TCand> cand, System.Random rnd)
+    {
+        float cl = Clump(x, z); p *= cl; if (cl < 0.3f) WoodGaps++;
+        if (cl < 0.35f && rnd.NextDouble() < 0.7 * (1f - cl / 0.35f))
+            cand.Add(new TCand { x = x + ((float)rnd.NextDouble() - 0.5f) * B, z = z + ((float)rnd.NextDouble() - 0.5f) * B, pr = d, e = ef, src = 4 });
+        if (ef < B && i > 0 && j > 0 && rnd.NextDouble() < 0.07)
+        {
+            var o = new Vector2(gEff[k - 1] - gEff[k + 1], gEff[k - gnx] - gEff[k + gnx]); // down the depth: out of the wood
+            if (o.sqrMagnitude > 1e-4f)
+            {
+                o.Normalize(); float off = 5f + 8f * (float)rnd.NextDouble();
+                cand.Add(new TCand { x = x + o.x * off, z = z + o.y * off, pr = d, e = -off, src = 5 });
+            }
+        }
+    }
+
     static void Trees()
     {
         crowns.Clear(); System.Array.Clear(bankStat, 0, bankStat.Length);
+        WoodGaps = WoodYoung = WoodFront = 0; woodFarD = 0f;
+        thr2 = env.tree2 != TreeKind.None && env.tree2Share > 0f ? NoiseQ(env.tree2Share) : -1f;
         gPlant = new float[gnx * gnz];
         if (!HasVegetation) return; // (no vegetation in the data: Environment.Trees planted the usual ones)
         int budget = TreeBudget; float reach = TreeReach, near = wallLat + (street ? 1.5f : 3f);
@@ -1982,6 +2023,7 @@ public static class RealWorld
                         // rows of trees from the wood's edge to just past the first band (BandAt), thinning inwards
                         float ef = gEff[k]; src = 1;
                         p = ef > BandAt + 6f ? 0f : (ef < 12f ? 1.3f : ef < 24f ? 0.8f : 0.45f) * (d < 150f ? Mathf.Max(1f, env.treeMul) : 1f) * (d < 200f ? 1f : 0.7f);
+                        if (!OldForest) { if (d > FarFrom + 40f) p = 0f; else if (p > 0f) Woods(i, j, k, x, z, d, ef, ref p, cand, rnd); } // (past FarFrom: the far tree lines)
                         break;
                     }
                     case 8: p = 0.45f; break;
@@ -2006,7 +2048,7 @@ public static class RealWorld
                 if (d > 300f) p *= 0.6f;
                 int cnt = (int)p + (rnd.NextDouble() < p - (int)p ? 1 : 0);
                 for (int q = 0; q < cnt; q++)
-                    cand.Add(new TCand { x = x + ((float)rnd.NextDouble() - 0.5f) * B, z = z + ((float)rnd.NextDouble() - 0.5f) * B, h = 0f, pr = d + (src == 1 ? 0f : 60f), src = src });
+                    cand.Add(new TCand { x = x + ((float)rnd.NextDouble() - 0.5f) * B, z = z + ((float)rnd.NextDouble() - 0.5f) * B, h = 0f, pr = d + (src == 1 ? 0f : 60f), e = kind == 1 ? gEff[k] : -1f, src = src });
             }
         cand.Sort((a, c) => a.pr.CompareTo(c.pr));
         bool low = gfx <= 1; int cards = low ? 2 : 3; float ch = CanopyHeight();
@@ -2025,6 +2067,7 @@ public static class RealWorld
             if (Trackside.Blocked(x, z, street ? 3f : 7.5f) || PadDist(x, z) < 8f) { if (bk) bankStat[3]++; continue; }
             if (Waterfront.HasWater && Waterfront.InWater(x, z)) continue;
             int kind = KindAt(x, z, out int id); if (kind == 5) { if (bk) bankStat[4]++; continue; }
+            if (t.src == 5 && kind != 0 && kind != 1 && kind != 2 && kind != 8) continue; // (out in front: only on open land)
             if (Flagged(x, z) || Flagged(x + 2.5f, z) || Flagged(x - 2.5f, z) || Flagged(x, z + 2.5f) || Flagged(x, z - 2.5f)) { if (bk) bankStat[5]++; continue; }
             if (!Environment.Free(x, z, 3f)) { if (bk) bankStat[6]++; continue; }
             if (bk) bankStat[1]++;
@@ -2032,7 +2075,15 @@ public static class RealWorld
             // kind and size
             TreeKind tk;
             float r = (float)rnd.NextDouble();
-            if (t.src == 1) tk = env.tree2 != TreeKind.None && r < env.tree2Share ? env.tree2 : env.tree;
+            bool woods = t.src == 1 || t.src >= 4, mantle = false;
+            if (t.src == 1 && OldForest) tk = env.tree2 != TreeKind.None && r < env.tree2Share ? env.tree2 : env.tree;
+            else if (woods)
+            {
+                // the second species in its own patches; the first rows of a conifer wood partly broad-leaf (the mantle)
+                tk = env.tree2 != TreeKind.None && r < Second(x, z) ? env.tree2 : env.tree;
+                mantle = t.src == 1 && t.e < 8f && rnd.NextDouble() < 0.35;
+                if (mantle && (env.tree == TreeKind.Spruce || env.tree == TreeKind.Pine) && env.tree2 == TreeKind.Broadleaf && rnd.NextDouble() < 0.6) tk = TreeKind.Broadleaf;
+            }
             else if (t.src == 3) tk = r < 0.55f ? TreeKind.Scrub : env.tree2 != TreeKind.None && r < 0.55f + 0.45f * env.tree2Share ? env.tree2 : env.tree;
             else if (med) tk = env.tree2 != TreeKind.None && r < env.tree2Share ? env.tree2 : env.tree;
             else tk = env.tree == TreeKind.Scrub && r < 0.5f ? TreeKind.Scrub : TreeKind.Broadleaf;
@@ -2044,15 +2095,30 @@ public static class RealWorld
                 // the data's default height (no tag: 10 m, Monaco 8 m): as big as the circuit's trees are (Monza: 20-30 m park trees)
                 if (Mathf.Abs(t.h - 10f) < 0.05f || Mathf.Abs(t.h - 8f) < 0.05f) sz = Mathf.Max(sz, (0.75f + 0.5f * (float)rnd.NextDouble()) * env.treeSize);
             }
-            else if (t.src == 1 && tk != TreeKind.Scrub) sz = ch / bh * (0.9f + 0.35f * (float)rnd.NextDouble());
+            else if (t.src == 1 && OldForest && tk != TreeKind.Scrub) sz = ch / bh * (0.9f + 0.35f * (float)rnd.NextDouble());
+            else if (woods && tk != TreeKind.Scrub)
+            {
+                // the stand's age, then each tree; young trees in a gap 0.3-0.55 of the canopy, the mantle 0.55-0.85
+                sz = ch / bh * (t.src == 4 ? 0.3f + 0.25f * (float)rnd.NextDouble() : StandH(x, z) * (0.85f + 0.3f * (float)rnd.NextDouble()));
+                if (mantle) sz *= 0.55f + 0.3f * (float)rnd.NextDouble();
+            }
             else sz = (0.7f + 0.8f * (float)rnd.NextDouble()) * env.treeSize;
             sz = Mathf.Clamp(sz, 0.4f, 2.6f);
             if (tk != TreeKind.Scrub && d < near + 14f) sz = Mathf.Min(sz, 1.25f * Mathf.Max(1f, env.treeSize * 0.95f)); // no giant right at the fence
             float y = Mathf.Min(Ground(x, z), MeshY(x, z)) - 0.35f;
-            var lc = (t.src == 1 && rnd.NextDouble() < env.tree2Share ? env.leaf2 : env.leaf).linear;
+            Color lc;
+            if (!woods || OldForest) lc = (t.src == 1 && rnd.NextDouble() < env.tree2Share ? env.leaf2 : env.leaf).linear;
+            else
+            {
+                // each species its own leaf colour (one species twice, Monza: the patches), every stand a little lighter or darker
+                bool two = env.tree2 == env.tree ? rnd.NextDouble() < Second(x, z) : tk == env.tree2 && env.tree2 != TreeKind.None;
+                lc = (two ? env.leaf2 : env.leaf).linear * StandShade(x, z); lc.a = 1f;
+                if (t.src == 4) WoodYoung++; else if (t.src == 5) WoodFront++;
+                woodFarD = Mathf.Max(woodFarD, d);
+            }
             int nc = d > TwoCardsFrom ? 2 : cards; // far trees: two cards (LOD by distance)
             if (d < 260f) crowns.Add(new Vector3(x, z, Mathf.Clamp(3.6f * sz, 2.5f, 7f))); // (the forest floor under it: FloorMask)
-            if (mdl && tk == TreeKind.Broadleaf)
+            if (mdl && tk == TreeKind.Broadleaf && t.src != 4 && !mantle) // (a model is full grown: young and mantle trees stay cards)
             {
                 float edge = TrackDist(x, z, ModelLib.Reach + wallLat + 1f) - wallLat;
                 if (edge < ModelLib.Reach) { pend.Add(new MPend { x = x, y = y, z = z, edge = edge, sz = sz, lc = lc, nc = nc }); TreeCount++; continue; }
@@ -2082,11 +2148,17 @@ public static class RealWorld
     // Forest-edge bands: where the depth into the woods crosses BandAt (and, near the track, BandAt + 18 m) a band card
     // (Environment.EmitBand) stands along the edge facing out, as tall as the canopy; they overlap about twice, so the
     // woods behind the first rows of trees read as a deep layered forest with ragged tops, never as a raised green mass.
+    // Natural woods: every band within reach is found first and the nearest `cap` of them are made (the scan used to stop
+    // at the cap, so the end of the map in scan order had no bands at all: Spa's and Spielberg's), only out to where the
+    // far tree lines take over; each as tall as its stand.
     const float BandAt = 26f;
+    struct BandC { public float x, z, d, ox, oz; public int row; }
     static void Bands(System.Random rnd)
     {
         float reach = TreeReach * 1.1f, ch = CanopyHeight(); int count = 0, cap = gfx <= 1 ? 2000 : 4000;
         float[] at = { BandAt, BandAt + 18f };
+        bool all = !OldForest; if (all) reach = Mathf.Min(reach, FarFrom + 60f);
+        var bc = all ? new List<BandC>() : null;
         for (int j = 1; j < gnz - 1 && count < cap; j++)
             for (int i = 1; i < gnx - 1 && count < cap; i++)
             {
@@ -2104,15 +2176,37 @@ public static class RealWorld
                     if (outward.sqrMagnitude < 1e-4f) continue;
                     outward.Normalize(); var along = new Vector3(-outward.z, 0f, outward.x);
                     if (Trackside.Blocked(x, z, 6f) || PadDist(x, z) < 30f || (Waterfront.HasWater && Waterfront.InWater(x, z)) || !Environment.Free(x, z, 6f)) continue;
-                    float y = Mathf.Min(Ground(x, z), MeshY(x, z)) - 0.5f;
-                    float h = ch * (0.95f + 0.3f * (float)rnd.NextDouble()) * (row == 0 ? 1f : 1.15f), w = B * 2.4f * (0.9f + 0.25f * (float)rnd.NextDouble());
-                    var lc = Color.Lerp(env.leaf, env.leaf2, env.tree2Share * Noise(x / 60f, z / 60f, 95)).linear;
-                    var mb = Buf(STree, Block(x, z), Environment.CardVerts);
-                    Environment.EmitBand(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), along, outward, w, h, lc, rnd);
+                    if (all) { bc.Add(new BandC { x = x, z = z, d = d, ox = outward.x, oz = outward.z, row = row }); continue; }
+                    Band(x, z, along, outward, row, ch, rnd);
                     count++;
                 }
             }
+        if (all)
+        {
+            bc.Sort((a, c) => a.d.CompareTo(c.d));
+            foreach (var c in bc)
+            {
+                if (count >= cap) break;
+                var outward = new Vector3(c.ox, 0f, c.oz);
+                Band(c.x, c.z, new Vector3(-outward.z, 0f, outward.x), outward, c.row, ch, rnd);
+                count++;
+            }
+        }
         BandCount = count;
+    }
+    static void Band(float x, float z, Vector3 along, Vector3 outward, int row, float ch, System.Random rnd)
+    {
+        float y = Mathf.Min(Ground(x, z), MeshY(x, z)) - 0.5f;
+        float h = ch * (0.95f + 0.3f * (float)rnd.NextDouble()) * (row == 0 ? 1f : 1.15f), w = B * 2.4f * (0.9f + 0.25f * (float)rnd.NextDouble());
+        Color lc;
+        if (OldForest) lc = Color.Lerp(env.leaf, env.leaf2, env.tree2Share * Noise(x / 60f, z / 60f, 95)).linear;
+        else
+        {
+            h *= StandH(x, z);
+            lc = Color.Lerp(env.leaf, env.leaf2, Mathf.Max(Second(x, z), env.tree2Share * Noise(x / 60f, z / 60f, 95))).linear * StandShade(x, z); lc.a = 1f;
+        }
+        var mb = Buf(STree, Block(x, z), Environment.CardVerts);
+        Environment.EmitBand(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), along, outward, w, h, lc, rnd);
     }
     public static int BandCount;
 
@@ -2858,12 +2952,12 @@ public static class RealWorld
     // outline. Both faces; normals tipped up like the backdrop's so they light evenly; the fog and the aerial
     // perspective turn them blue-grey with distance. One mesh, one draw call.
     static MB farMB;
-    struct FCand { public float x, z, d, ox, oz, h; }
+    struct FCand { public float x, z, d, ox, oz, h; public bool wood; }
     static void FarTrees()
     {
         farMB = null; FarCount = 0;
         if (street || gEff == null) return;
-        float from = TreeReach * 0.78f, to = Mathf.Min(RenderSettings.fogEndDistance * 1.02f, gfx <= 1 ? 1500f : 2300f);
+        float from = FarFrom, to = Mathf.Min(RenderSettings.fogEndDistance * 1.02f, gfx <= 1 ? 1500f : 2300f);
         int cap = gfx <= 1 ? 800 : gfx == 2 ? 1400 : gfx == 3 ? 2200 : 3000;
         float ch = CanopyHeight(), cx = (bbX0 + bbX1) * 0.5f, cz = (bbZ0 + bbZ1) * 0.5f, keep = Mathf.Min(1f, 1.25f * B / 16f);
         var rnd = new System.Random(41); var cand = new List<FCand>();
@@ -2875,11 +2969,12 @@ public static class RealWorld
                 float x = rx0 + i * B, z = rz0 + j * B;
                 float ddx = Mathf.Max(Mathf.Max(bbX0 - x, 0f), x - bbX1), ddz = Mathf.Max(Mathf.Max(bbZ0 - z, 0f), z - bbZ1);
                 if (ddx * ddx + ddz * ddz > to * to) continue; // (cheap reject before the field lookup)
-                float e = gEff[k]; Vector2 o; float h;
+                float e = gEff[k]; Vector2 o; float h; bool wood = false;
                 if (e >= L && (gEff[k - 1] < L || gEff[k + 1] < L || gEff[k - gnx] < L || gEff[k + gnx] < L))
                 {
                     o = new Vector2(gEff[k - 1] - gEff[k + 1], gEff[k - gnx] - gEff[k + gnx]); // out of the wood
                     h = ch * (0.85f + 0.3f * (float)rnd.NextDouble());
+                    wood = true;
                 }
                 else if (e <= 0f)
                 {
@@ -2903,7 +2998,7 @@ public static class RealWorld
                 if (o.x * tc.x + o.y * tc.y < -0.2f) continue; // edges facing away from the circuit are hidden behind their wood
                 float d = Dist(x, z); if (d < from || d > to) continue;
                 if (Trackside.Blocked(x, z, 8f) || (Waterfront.HasWater && Waterfront.InWater(x, z)) || !Environment.Free(x, z, 8f)) continue;
-                cand.Add(new FCand { x = x, z = z, d = d, ox = o.x, oz = o.y, h = h });
+                cand.Add(new FCand { x = x, z = z, d = d, ox = o.x, oz = o.y, h = h, wood = wood });
             }
         cand.Sort((a, b) => a.d.CompareTo(b.d));
         var mb = new MB();
@@ -2914,16 +3009,25 @@ public static class RealWorld
             var outward = new Vector3(c.ox, 0f, c.oz); var along = new Vector3(-c.oz, 0f, c.ox);
             float y = Mathf.Min(Ground(c.x, c.z), MeshY(c.x, c.z)) - 0.4f;
             float r = (float)rnd.NextDouble(), hue = (float)rnd.NextDouble();
-            var leaf = Color.Lerp(env.leaf, env.leaf2, env.tree2Share * r + 0.25f * (float)rnd.NextDouble()).linear * (0.72f + 0.2f * (float)rnd.NextDouble());
+            float share = env.tree2Share * r, h = c.h; bool spiky = false;
+            if (!OldForest && c.wood)
+            {
+                // natural woods: the stand's height and species (spruce: a row of pointed tops, not round crowns)
+                float s2 = Second(c.x, c.z); share = Mathf.Max(s2 * 0.85f, share); h *= StandH(c.x, c.z);
+                spiky = (s2 > 0.5f ? env.tree2 : env.tree) == TreeKind.Spruce;
+            }
+            var leaf = Color.Lerp(env.leaf, env.leaf2, share + 0.25f * (float)rnd.NextDouble()).linear * (0.72f + 0.2f * (float)rnd.NextDouble());
             if (hue < 0.2f) { leaf.r *= 1.12f; leaf.b *= 0.8f; } else if (hue < 0.4f) { leaf.r *= 0.85f; leaf.b *= 1.1f; } // olive / blue-green stands
-            TreeLine(mb, new Vector3(c.x, y, c.z), along, outward, w * (0.85f + 0.3f * (float)rnd.NextDouble()), c.h, leaf, rnd);
+            if (!OldForest && c.wood) leaf *= StandShade(c.x, c.z);
+            TreeLine(mb, new Vector3(c.x, y, c.z), along, outward, w * (0.85f + 0.3f * (float)rnd.NextDouble()), h, leaf, rnd, spiky);
             FarCount++;
         }
         if (mb.tri.Count > 0) farMB = mb;
     }
     // one strip of a far tree line: a base 1 m into the ground, the top two rounded crowns (a notch between them), fanned
     // from the middle of the base; a poplar spike now and then; the face towards the circuit only (Tri1)
-    static void TreeLine(MB b, Vector3 foot, Vector3 along, Vector3 outward, float w, float h, Color leaf, System.Random rnd)
+    // spiky: spruce, a pointed top on every other point (five across the strip, ~5 m apart) over dips at about half height
+    static void TreeLine(MB b, Vector3 foot, Vector3 along, Vector3 outward, float w, float h, Color leaf, System.Random rnd, bool spiky)
     {
         const int P = 9;
         var nrm = (outward * 0.55f + Vector3.up).normalized;
@@ -2936,7 +3040,8 @@ public static class RealWorld
         for (int q = 0; q < P; q++)
         {
             float u = q / (float)(P - 1), hh;
-            if (u <= split) { float s = 2f * u / split - 1f; hh = h1 * (0.6f + 0.4f * Mathf.Sqrt(Mathf.Max(0f, 1f - s * s))); }
+            if (spiky) hh = (q & 1) == 0 ? (u <= split ? h1 : h2) * 1.05f : h * (0.52f + 0.16f * (float)rnd.NextDouble());
+            else if (u <= split) { float s = 2f * u / split - 1f; hh = h1 * (0.6f + 0.4f * Mathf.Sqrt(Mathf.Max(0f, 1f - s * s))); }
             else { float s = 2f * (u - split) / (1f - split) - 1f; hh = h2 * (0.6f + 0.4f * Mathf.Sqrt(Mathf.Max(0f, 1f - s * s))); }
             hh *= 0.96f + 0.08f * (float)rnd.NextDouble();
             Add(b, foot + along * ((u - 0.5f) * w) + Vector3.up * hh, nrm, Color.Lerp(low, top, 0.55f + 0.45f * hh / hm));

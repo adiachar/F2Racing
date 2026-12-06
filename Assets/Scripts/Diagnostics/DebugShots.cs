@@ -67,6 +67,7 @@
 //            chase | far | cockpit | halo. Use cars=0 (the rivals are not moved).
 //   treecards 0 = the procedural (painted) tree cards instead of the rendered ones (Resources/Textures/treecards.bytes) for A/B
 //   trim     0 = tree cards drawn as their full rectangles instead of the trimmed outlines (EnvTex.Outline) for A/B
+//   forest   0 = the real-map woods as before the natural stands (RealWorld.OldForest: one fence of equal trees) for A/B
 //   lab      PerfLab switches tapped once the circuit is up, comma list (A/B with a GPU timer; use stats=1, which holds
 //            them every frame): 0 trees, 1 fences, 2 grade, 4 particles, 5 rivals, 7 shadows, 8 world, 9 sky, 10 MSAA 4->2
 //   foliagelod  150 = the tree cards' cheap pixel (Low's: one read, a plain cut, no sway) on any level, for A/B
@@ -356,6 +357,7 @@ public class DebugShots : MonoBehaviour
         if (Get(q, "autofill", "1") == "0") MapEdits.AutoOff = true; // autofill=0: without the generated scenery fill (MapEdits/Auto, A/B)
         if (Get(q, "treecards", "1") == "0") EnvTex.NoTreeCards = true; // treecards=0: the painted tree cards, not the rendered ones (A/B)
         if (Get(q, "trim", "1") == "0") EnvTex.NoTrim = true; // trim=0: tree cards as full rectangles, not their trimmed outlines (A/B)
+        if (Get(q, "forest", "1") == "0") RealWorld.OldForest = true; // forest=0: the real-map woods as before the natural stands (A/B)
         if (Get(q, "fullcar", "0") == "1") GameManager.ShotFullCarHigh = true; // fullcar=1: High draws the full player car in the chase / far / TV views too, as before (A/B)
         if (Get(q, "ckeep", "1") == "0") CarModel.CockpitKeepOff = true; // ckeep=0: the cockpit view draws the whole plane-trimmed body, as before car_cockpit_keep (A/B)
         ShotsCanvas(Mathf.Clamp(GetInt(q, "w", 1280), 64, 8192), Mathf.Clamp(GetInt(q, "h", 720), 64, 8192));
