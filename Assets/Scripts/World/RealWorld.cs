@@ -1973,6 +1973,17 @@ public static class RealWorld
     static float Second(float x, float z) => thr2 < 0f ? 0f : Smooth((thr2 + 0.06f - Noise(x / 120f, z / 120f, 305)) / 0.12f);
     static float StandShade(float x, float z) => 0.9f + 0.2f * Noise(x / 70f, z / 70f, 307);
     static float FarFrom => TreeReach * 0.78f; // the far tree lines take over (FarTrees)
+    // A card tree near the road for the TV cameras (GameManager.BuildTvCams reads CardCrowns as a crown box of radius 0.3 w
+    // from 0.3 w up, w = the 4th value, and a thin trunk): natural woods make the box as wide as the tree's cards (a broad
+    // crown is ~0.44 of its height across, not 0.3: a camera could stand inside the cards and film leaves), from 0.3 of the
+    // height up; forest=0 keeps the old boxes. Half-widths as Environment.EmitTree draws them.
+    static float HalfW(TreeKind k, float sz) => k == TreeKind.Spruce ? 3.6f * sz : k == TreeKind.Pine ? 4.75f * sz : k == TreeKind.Palm ? 4.2f * sz
+        : k == TreeKind.Scrub ? 1.9f * sz : 4.4f * (sz > 1.2f ? 1.2f + (sz - 1.2f) * 0.6f : sz);
+    static void TvCrown(float x, float y, float z, float h, float halfW)
+    {
+        if (OldForest || halfW <= 0.3f * h) { CardCrowns.Add(new Vector4(x, y, z, h)); return; }
+        CardCrowns.Add(new Vector4(x, y + 0.3f * h - halfW, z, halfW / 0.3f));
+    }
     // a woods cell (Trees' grid): its clump / gap density, young trees in a gap, now and then a tree out in front of the edge
     static void Woods(int i, int j, int k, float x, float z, float d, float ef, ref float p, List<TCand> cand, System.Random rnd)
     {
@@ -2130,7 +2141,7 @@ public static class RealWorld
             }
             var mb = Buf(STree, Block(x, z), 3 * Environment.CardVerts);
             Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), tk, sz, lc, rnd, nc);
-            if (d < 150f && tk != TreeKind.Scrub) CardCrowns.Add(new Vector4(x, y, z, bh * sz));
+            if (d < 150f && tk != TreeKind.Scrub) TvCrown(x, y, z, bh * sz, HalfW(tk, sz));
             TreeCount++;
         }
         if (mdl)
@@ -2141,7 +2152,7 @@ public static class RealWorld
                 {
                     var mb = Buf(STree, Block(mp.x, mp.z), 3 * Environment.CardVerts);
                     Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(mp.x, mp.y, mp.z), TreeKind.Broadleaf, mp.sz, mp.lc, rnd, mp.nc);
-                    if (mp.edge < 150f) CardCrowns.Add(new Vector4(mp.x, mp.y, mp.z, BaseH(TreeKind.Broadleaf) * mp.sz));
+                    if (mp.edge < 150f) TvCrown(mp.x, mp.y, mp.z, BaseH(TreeKind.Broadleaf) * mp.sz, HalfW(TreeKind.Broadleaf, mp.sz));
                 }
             ModelLib.PlaceProps(trk);
             ParkFurniture();
@@ -2944,6 +2955,7 @@ public static class RealWorld
                     if (otk == TreeKind.None || otk == TreeKind.Palm) otk = TreeKind.Broadleaf;
                     Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), otk, sz, lc, rnd, c.d > TwoCardsFrom ? 2 : cards);
                     Stamp(x, z, Mathf.Min(6f, 2.2f * sz));
+                    if (!OldForest && c.d < 150f) TvCrown(x, y, z, BaseH(otk) * sz, HalfW(otk, sz)); // (copse trees: TV camera walls too)
                 }
                 else
                 {
