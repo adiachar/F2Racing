@@ -2,9 +2,10 @@
 // player's car and on every rival, near and far. Nothing is added to the draw: the moving vertices carry a tag in UV0.x
 // (1 = the top flap, 2 = the middle flap, 3 = a pylon between them; made once per mesh at load, cached with the mesh)
 // and CarPaint's vertex shader turns each flap about its own trailing edge by the car's opening (plain _Flap on the
-// player's materials, _GhostV.y on a merged rival's instanced block). Fully open, both flaps lie almost flat (top
-// ~38 -> ~2 deg, middle ~24 -> ~3 deg): two open slots over the main plane, as a 2026 wing in straight mode (Dec 2026,
-// Adi: a bigger gap; before, only the top flap turned, ~29 deg, and the slot stayed small). Physics untouched: aeroX is only read.
+// player's materials, _GhostV.y on a merged rival's instanced block). Fully open, both flaps turn just past flat (top
+// ~38 -> ~-6 deg, middle ~24 -> ~-4 deg) and rise (top 4 cm, middle 6.5 cm): they stack up under the endplate tops and
+// leave one big open slot over the main plane, clear from behind (Dec 2026, Adi: "much wider"; before, the flaps lay
+// flat where they were and the two slots between them stayed thin). Physics untouched: aeroX is only read.
 //
 // Which vertices: the imported model's rear wing (car, car_lod, car_far: same frame, model units) is three elements
 // (main plane, middle flap, top flap) plus small parts on them (end fittings, the brackets between them, stickers). Each
@@ -34,7 +35,7 @@ public partial class CarModel
 
     // how far the flaps turn fully open (radians about their trailing edges) and lift (model units): CarPaint's
     // _F2FlapOpen, set once at boot (DebugShots flapt= / flapm= / flaplift= / flapmlift= try others in screenshots)
-    public static float OpenTop = 0.62f, OpenMid = 0.38f, OpenLift = 0f, OpenMidLift = 0f;
+    public static float OpenTop = 0.768f, OpenMid = 0.489f, OpenLift = 0.04f, OpenMidLift = 0.065f; // 44 deg, 28 deg, 4 cm, 6.5 cm
     public static void SetFlapOpen() { Shader.SetGlobalVector("_F2FlapOpen", new Vector4(OpenTop, OpenMid, OpenLift, OpenMidLift)); }
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void FlapOpenBoot() { SetFlapOpen(); }
