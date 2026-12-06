@@ -107,7 +107,7 @@ public partial class CarModel
         float q = Mathf.Round(Mathf.Clamp01(x) * 16f) / 16f;
         if (q == flapShown) return;
         flapShown = q;
-        if (merged) { if (mpb != null) { mpb.SetVector(GhostVId, new Vector4(ghostX, q, 0f, 0f)); mpbDirty = true; } return; }
+        if (merged) { if (mpb != null) { mpb.SetVector(GhostVId, new Vector4(ghostX, q, Mathf.Max(grimeShown, 0f), 0f)); mpbDirty = true; } return; }
         if (flapMats == null) return;
         for (int i = 0; i < flapMats.Length; i++) if (flapMats[i] != null) flapMats[i].SetFloat(FlapId, q);
     }

@@ -304,6 +304,7 @@ public partial class CarModel : MonoBehaviour
     public void CopyLook(CarModel from)
     {
         if (from == null) return;
+        grime = from.grime; // (the player's car swaps between its full and lite model: the dirt stays)
         if (from.hasLivery) SetLivery(from.lastLivery);
         if (from.hasStripe) SetStripe(from.stripeCol);
     }
@@ -829,7 +830,7 @@ public partial class CarModel : MonoBehaviour
     // block would split the rivals' instanced draws, and Flush replaces the block anyway)
     static readonly int GhostVId = Shader.PropertyToID("_GhostV");
     public bool IsMerged => merged;
-    public void SetGhost(float g) { if (!merged || mpb == null) return; ghostX = g; mpb.SetVector(GhostVId, new Vector4(g, Mathf.Max(flapShown, 0f), 0f, 0f)); Flush(); } // (y: the rear-wing flap, CarModelFlap.cs)
+    public void SetGhost(float g) { if (!merged || mpb == null) return; ghostX = g; mpb.SetVector(GhostVId, new Vector4(g, Mathf.Max(flapShown, 0f), Mathf.Max(grimeShown, 0f), 0f)); Flush(); } // (y: the rear-wing flap, CarModelFlap.cs; z: the race grime, CarModelGrime.cs)
     void OnEnable() { if (merged) Flush(); }
     // a wing is damaged: split the wing pieces off the merged body (+5 draw calls, only while it is damaged)
     void MergedSplit(bool want)
@@ -1160,6 +1161,7 @@ public partial class CarModel : MonoBehaviour
         }
         FeedFlap((float)car.aeroX); // the rear wing opens on the straights (CarModelFlap.cs)
         float speed = Mathf.Sqrt((float)(car.vx * car.vx + car.vy * car.vy));
+        FeedGrime(speed * dt, onTrack); // the body gets dirtier with the distance driven (CarModelGrime.cs)
         harvesting = !double.IsNaN(car.ersKw) && car.ersKw < -5 && speed > 10f;
         UpdateLights();
         if (car.damage.Any || dmgShown || seenHits != car.damage.hits || dLifeAny) ShowDamage(car, dt, speed);
