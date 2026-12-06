@@ -41,7 +41,7 @@ float3 F2VisorColour(float3 t1, float3 t2, float vv, float3 R, float nv, float d
     float3 tint = lerp(t2, t1, gm);
     float fres = 0.05 + 0.95 * pow(1.0 - nv, 5.0);
     float3 v = tint * (0.14 + 0.85 * e) * (0.55 + 0.45 * vv) + tint * 0.12 * diff + specCol * 1.1 + e * (0.04 + 0.30 * fres) * (0.4 + 0.6 * tint);
-    float sm = smoothstep(0.80, 0.84, vv);
+    float sm = smoothstep(0.80, 0.84, vv) * saturate((dot(t1, float3(0.299, 0.587, 0.114)) - 0.04) * 8.0);   // (the sun strip is a mirror coat: not on the black visor)
     float3 sc = _Pal[15].rgb * (diff * 0.9 + 0.35) + e * 0.04;
     return lerp(v, sc, sm);
 }

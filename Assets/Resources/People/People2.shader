@@ -82,7 +82,7 @@ Shader "F2/People2"
                 {
                     float vv = saturate(i.hv.y);
                     float3 tint = lerp(_Pal[23].rgb, i.pal, smoothstep(0.0, 0.85, vv * 0.8 + 0.25));
-                    shown = lerp(tint * (0.30 + 0.45 * i.lit) + i.add, _Pal[15].rgb * i.lit * 0.8, smoothstep(0.80, 0.84, vv));
+                    shown = lerp(tint * (0.30 + 0.45 * i.lit) + i.add, _Pal[15].rgb * i.lit * 0.8, smoothstep(0.80, 0.84, vv) * saturate((dot(i.pal, float3(0.299, 0.587, 0.114)) - 0.04) * 8.0));
                 }
                 fixed4 c = fixed4(shown, 1);
                 UNITY_APPLY_FOG(i.fogCoord, c);
