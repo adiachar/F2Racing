@@ -211,6 +211,11 @@ namespace FormulaSim
         // the slippery side under power). Only the part a difference in surface makes: on an even road nothing changes.
         public bool splitGrip = true;
         public double splitGain = 0.4;       // share of that pull that reaches the car (est.)
+        // crests and compressions (car physics lane, Dec 6): over a hilltop the car goes light (m v^2 / R less load), in a
+        // dip it is pressed down (Eau Rouge). The road's vertical curvature comes from how car.grade changes along the way,
+        // smoothed over crestLen metres, so the game needs no new input; a flat circuit (grade 0) is unchanged.
+        public bool crestLoad = true;
+        public double crestLen = 15;         // m
         // tyres that ran through grass, gravel or astroturf pick up dirt and grip less until it wears off
         public double dirtLoss = 0.08, dirtClear = 400; // grip lost when fully dirty; metres driven to clear about 63 %
         // ---- damage (FormulaCar.Damage, FormulaCar.ApplyImpact) ----
@@ -276,7 +281,7 @@ namespace FormulaSim
             // top speed: F2 620 hp (Mecachrome 3.4 V6 turbo), F3 380 hp (3.4 V6), both with DRS. FIA Monza 2025 maximum
             // speeds: F2 316 km/h in qualifying, 331 in the feature race (tow + DRS); F3 288 / 306. DRS (activeAero)
             // with these drag areas and a longer top gear gives ~325 / ~295 km/h flat out in still air.
-            if (k == 1) { var c = LegacyF2(); c.activeAero = true; c.cdAX = 0.80; c.gearTopSpeeds = new double[] { 128, 168, 207, 245, 285, 335 }; c.chassis = true; c.brakeTemps = true; c.speedSens = 0.5; c.mu = 1.70; c.clA = 4.0; c.clAX = 3.4; c.fuel = true; c.fuelFlow = 120; c.tyreSurface = true; c.kerbTransfer = true; c.splitGrip = true; c.relaxLen = 0.33; c.downshiftKick = 0.3; return c; }
+            if (k == 1) { var c = LegacyF2(); c.activeAero = true; c.cdAX = 0.80; c.gearTopSpeeds = new double[] { 128, 168, 207, 245, 285, 335 }; c.chassis = true; c.brakeTemps = true; c.speedSens = 0.5; c.mu = 1.70; c.clA = 4.0; c.clAX = 3.4; c.fuel = true; c.fuelFlow = 120; c.tyreSurface = true; c.kerbTransfer = true; c.splitGrip = true; c.crestLoad = true; c.relaxLen = 0.33; c.downshiftKick = 0.3; return c; }
             if (k == 2) return new CarConfig
             {
                 mass = 673, inertiaZ = 720, wheelbase = 2.95, frontWeight = 0.44, cgHeight = 0.29, wheelRadius = 0.30,
@@ -299,7 +304,7 @@ namespace FormulaSim
             peakTorque = 600, torqueRpm = new double[] { 2000, 4000, 5500, 6500, 7500, 8750 }, torqueFrac = new[] { 0.40, 0.62, 0.88, 1.0, 0.97, 0.84 },
             redline = 8750, idleRpm = 3000, gearTopSpeeds = new double[] { 128, 168, 207, 245, 283, 320 }, driveEff = 0.80,
             ersPower = 0, shiftTime = 0.05, brakeForce = 22500, brakeBias = 0.60, maxLockDeg = 18,
-            fuel = false, tyreSurface = false, kerbTransfer = false, splitGrip = false, bbw = false, brakeFullGrip = false, frontSlipHeat = false, // the JS prototype had none of these (golden test)
+            fuel = false, tyreSurface = false, kerbTransfer = false, splitGrip = false, crestLoad = false, bbw = false, brakeFullGrip = false, frontSlipHeat = false, // the JS prototype had none of these (golden test)
             turboLag = 0, relaxLen = 0, downshiftKick = 0, clutchBite = 0,
         };
     }
@@ -385,6 +390,9 @@ namespace FormulaSim
         public double floorHit;             // 0..1 how hard the plank is on the road now (downforce lost, see CarConfig.floorLoss)
         public double grade;                // slope of the road in the direction the car points (rise per metre, + = uphill)
         public double bank;                 // rad, road banking across the car (+ = the road rises to the car's right)
+        public double vCurv;                // 1/m, the road's vertical curvature under the car (+ = a dip, - = a crest; CarConfig.crestLoad)
+        double gradeLast = double.NaN, gradeRun;
+        const double CrestMaxK = 0.004;     // 1/m: no circuit bends tighter than a 250 m vertical radius (Eau Rouge ~600 m)
         public double wheelSpin;
         public double lockV = double.NaN, csBlend, lockAngle;
         public double wR = double.NaN;      // rear wheel spin speed (rad/s)
@@ -718,6 +726,22 @@ namespace FormulaSim
             double L = c.wheelbase, b = L * fw, a = L - b; // a: CG->front, b: CG->rear
             double speed = Hypot(vx, vy);
 
+            // ---------- crests and compressions: the vertical curvature from how the grade changes along the way ----------
+            if (c.crestLoad)
+            {
+                if (double.IsNaN(gradeLast) || vx < 5 || Math.Abs(vy) > 0.3 * vx) { gradeLast = grade; gradeRun = 0; vCurv = 0; } // sideways, the grade turns with the car
+                else
+                {
+                    gradeRun += vx * dt;
+                    if (gradeRun >= 1)
+                    {
+                        double raw = Clamp((grade - gradeLast) / gradeRun, -CrestMaxK, CrestMaxK);
+                        vCurv += (raw - vCurv) * Math.Min(1, gradeRun / c.crestLen);
+                        gradeLast = grade; gradeRun = 0;
+                    }
+                }
+            }
+
             // ---------- steering filter ----------
             double target = Clamp(input.steer, -1, 1);
             double beta = Math.Atan2(vy, Math.Max(Math.Abs(vx), 1));
@@ -835,8 +859,10 @@ namespace FormulaSim
             if (m != c.mass) { double rb = L * c.frontWeight; nF0 = c.mass * G * rb / L; nR0 = c.mass * G * (L - rb) / L; }
             // banking: the road takes part of the weight and of the cornering load as extra normal force
             double bankN = bank == 0 ? 0 : m * G * (Math.Cos(bank) - 1) + m * ayF * Math.Sin(bank);
-            fzF = Math.Max(300, fz0F - transfer + down * aeroF + bankN * b / L);
-            fzR = Math.Max(300, fz0R + transfer + down * (1 - aeroF) + bankN * a / L);
+            // over a crest the car goes light, in a dip it is pressed down (m v^2 x vertical curvature, by the static split)
+            double vertN = c.crestLoad ? m * vx * vx * vCurv : 0;
+            fzF = Math.Max(300, fz0F - transfer + down * aeroF + bankN * b / L + vertN * b / L);
+            fzR = Math.Max(300, fz0R + transfer + down * (1 - aeroF) + bankN * a / L + vertN * a / L);
             ayF = ayF + (ay - ayF) * Math.Min(1, dt * 10);
             double dLat = m * Math.Abs(ayF) * hcg / c.track;
             if (c.chassis)

@@ -23,6 +23,7 @@ namespace FormulaSim
         public double lapTime;   // s, integrated over the speed profile
         public double[] grade;   // road slope at each point (rise per metre, + = uphill); null on a flat circuit
         public double[] bank;    // road banking at each point (rad, see Track.bank); null = none
+        public double[] vcurv;   // vertical curvature at each point (1/m, + = a dip; CarConfig.crestLoad); null = flat or off
         public double[] soc;     // planned battery state of charge (0..1) at each point, hybrid cars only (HUD: target charge)
         public double[] deploy;  // MGU-K deploy map 0..2 (FormulaCar.deployMap): 0 on short bursts, 2 out of corners onto long straights
 
@@ -39,6 +40,12 @@ namespace FormulaSim
                 for (int i = 0; i < t.N; i++) rl.grade[i] = (t.h[(i + 1) % t.N] - t.h[(i - 1 + t.N) % t.N]) / (2 * t.ds);
             }
             rl.bank = t.bank;
+            if (t.h != null && cfg.crestLoad)
+            {
+                // over 10 m each way, about what the car feels (FormulaCar smooths it over crestLen)
+                rl.vcurv = new double[t.N]; int w = Math.Max(1, (int)Math.Round(10 / t.ds)); double d2 = w * t.ds * w * t.ds;
+                for (int i = 0; i < t.N; i++) rl.vcurv[i] = (t.h[(i + w) % t.N] - 2 * t.h[i] + t.h[((i - w) % t.N + t.N) % t.N]) / d2;
+            }
             rl.SpeedProfile(cfg, safety, brakeUse);
             return rl;
         }
@@ -114,16 +121,19 @@ namespace FormulaSim
             }
             // on a banked bend (b > 0 leans into the bend): the tyres only have to give the cornering force the
             // slope does not, and the road presses the car down harder (same split as the weight)
-            double gripB(double v, double kap, double b)
+            // over a crest (kv < 0) the car goes light, in a dip it is pressed down (CarConfig.crestLoad)
+            double gripB(double v, double kap, double b, double kv)
             {
-                double extra = m * G * (Math.Cos(b) - 1) + m * v * v * kap * Math.Sin(b);
+                double extra = m * G * (Math.Cos(b) - 1) + m * v * v * kap * Math.Sin(b) + m * v * v * kv;
                 double down = kq * v * v * c.clA;
                 double fF = Math.Max(300, fz0F + down * c.aeroFront + extra * c.frontWeight), fR = Math.Max(300, fz0R + down * (1 - c.aeroFront) + extra * (1 - c.frontWeight));
                 return safety * c.mu * (fz0F * Math.Pow(fF / fz0F, e) + c.rearGrip * fz0R * Math.Pow(fR / fz0R, e));
             }
             double B(int i) => bank == null ? 0 : bank[i] * Math.Sign(curv[i]);   // + = leaning into the bend
             double Lat(int i, double v) { double kap = Math.Abs(curv[i]), b = B(i); return b == 0 ? m * v * v * kap : Math.Abs(m * v * v * kap * Math.Cos(b) - m * G * Math.Sin(b)); }
-            double Grip(int i, double v) { double b = B(i); return b == 0 ? grip(v) : gripB(v, Math.Abs(curv[i]), b); }
+            double KV(int i) => vcurv == null ? 0 : vcurv[i];
+            double Grip(int i, double v) { double b = B(i), kv = KV(i); return b == 0 && kv == 0 ? grip(v) : gripB(v, Math.Abs(curv[i]), b, kv); }
+            bool plain = bank == null && vcurv == null;
             double pMax = 0;
             for (double rpm = c.idleRpm; rpm <= c.redline; rpm += 100) pMax = Math.Max(pMax, FormulaCar.TorqueAt(c, rpm) * rpm * 2 * Math.PI / 60);
             pMax *= c.driveEff;
@@ -142,9 +152,9 @@ namespace FormulaSim
                     for (int it = 0; it < 40; it++) { double mid = (lo2 + hi2) / 2; if (Lat(i, mid) <= Grip(i, mid)) lo2 = mid; else hi2 = mid; }
                     vc[i] = lo2; continue;
                 }
-                if (m * vTop * vTop * kap <= grip(vTop)) { vc[i] = vTop; continue; }
+                if (m * vTop * vTop * kap <= Grip(i, vTop)) { vc[i] = vTop; continue; }
                 double lo = 0, hi = vTop;
-                for (int it = 0; it < 40; it++) { double mid = (lo + hi) / 2; if (m * mid * mid * kap <= grip(mid)) lo = mid; else hi = mid; }
+                for (int it = 0; it < 40; it++) { double mid = (lo + hi) / 2; if (m * mid * mid * kap <= Grip(i, mid)) lo = mid; else hi = mid; }
                 vc[i] = lo;
             }
             vCorner = vc;
@@ -163,7 +173,7 @@ namespace FormulaSim
                 {
                     int j = (i + 1) % N; double vi = v[i], q = kq * vi * vi;
                     // friction circle: grip used for cornering isn't available for accelerating; only the rear drives
-                    double total = bank == null ? grip(vi) : Grip(i, vi), lat = bank == null ? m * vi * vi * Math.Abs(curv[i]) : Lat(i, vi);
+                    double total = plain ? grip(vi) : Grip(i, vi), lat = bank == null ? m * vi * vi * Math.Abs(curv[i]) : Lat(i, vi);
                     double spare = Math.Sqrt(Math.Max(0, total * total - lat * lat)) * (1 - c.frontWeight);
                     double push = pMax / Math.Max(vi, 5);
                     if (ers && c.ersManage) push += c.driveEff * Math.Min(soc[i] > 0 ? 1e9 : 0, FormulaCar.ErsFull(c, vi, soc[i], dep[i])) / Math.Max(vi, 15);
@@ -175,7 +185,7 @@ namespace FormulaSim
                 for (int pass = 0; pass < 2; pass++) for (int i = N - 1; i >= 0; i--)
                 {
                     int j = (i + 1) % N; double vj = v[j], q = kq * vj * vj;
-                    double total = bank == null ? grip(vj) : Grip(j, vj), lat = bank == null ? m * vj * vj * Math.Abs(curv[j]) : Lat(j, vj);
+                    double total = plain ? grip(vj) : Grip(j, vj), lat = bank == null ? m * vj * vj * Math.Abs(curv[j]) : Lat(j, vj);
                     // braking in a straight line is not held back by the cornering margin (safety) as well as by brakeUse:
                     // only the cornering force is, so a driver brakes at brakeUse of the tyres' full grip. The margin
                     // still holds on the cornering force: the grip ellipse is the full grip lengthwise and safety x it
