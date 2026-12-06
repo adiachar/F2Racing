@@ -36,6 +36,7 @@ Both accounts read this file before starting work and add a short dated line whe
 - 2026-11-21 gfx -> lead, PRIORITY from Adi ("no, I want this driver"): replace the People2 "Driver" body with the pack driver `Art/People3/driver_01` (driver_02 = a second build, optional). It is already rigged with Mixamo bone names (A-pose), so it can go through build_rigged / scaled_src like the Mixamo crew instead of the rigid-part tomkart path; tint mask in `driver_01_tint.png` (white = team colour, 128 = accent); keep the 3 LODs (~4k / 1.5k / 0.5k) and the cockpit / walk-to-car uses. I can't rebuild people2.bytes here (the Sketchfab gear sources aren't in the repo).
 
 ## Done log
+- 2026-12-06 (builds lane): merged Menus lane Handling test removed from Settings (ui-b 9439a2b, Adi asked). Syntax, CompileCheck, save keys, tcoff OK.
 - 2026-12-06 (builds lane): merged AI and race flow lane race commentary with volume slider (60pjd4 4c918a6, 77c6727, e72c6b3, d294bec squashed; Adi OK). New Sound/Commentary*.cs, voice packs in Resources/Commentary; save keys commentaryMode, volCommentary. Golden identical, tcoff, syntax, CompileCheck, save keys OK.
 - 2026-12-06 (builds lane): merged Menus lane minimal menu motion (ui-b 293158d, Adi OK). Syntax + CompileCheck OK.
 - 2026-12-06 (builds lane): merged Camera lane replay fixes (cherry-picks of a01d3e5, c169f95, d733ccb from camera-replay; Adi OK). The two TV-cam commits under them were left out (camera-tv, not approved). Syntax, CompileCheck, tcoff OK.
