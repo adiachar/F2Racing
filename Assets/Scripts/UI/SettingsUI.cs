@@ -38,7 +38,7 @@ public sealed class SettingsUI
         public int icon = -1;                 // the row's glyph (UiKit.GlyphNames); set from the label when not given
         public int[] optIcon;                 // optional: a glyph per choice
         public int[] optThumb;                // optional: a thumbnail per choice (UiThumbs.png); the row is taller then
-        public string helpShort;              // the first sentence of help (made once)
+        public string helpShort, hStr; public float hW, hH;   // hStr / hW / hH: the help text's wrapped height, measured when the text or width changes              // the first sentence of help (made once)
         public Item Icon(string name) { icon = UiKit.GlyphIndex(name); return this; }
         public Item OptionIcons(params string[] names) { optIcon = new int[names.Length]; for (int i = 0; i < names.Length; i++) optIcon[i] = UiKit.GlyphIndex(names[i]); return this; }
         public Item OptionThumbs(params int[] t) { optThumb = t; return this; }
@@ -107,37 +107,87 @@ public sealed class SettingsUI
     static string AutoIcon(string l)
     {
         l = l.ToLowerInvariant();
-        if (l.Contains("graphics level")) return "gfx";
-        if (l.Contains("frame rate")) return "speed";
-        if (l.Contains("resolution")) return "monitor";
-        if (l.Contains("shadow")) return "shadow";
-        if (l.Contains("fps") || l.Contains("stats") || l.Contains("graph") || l.Contains("units")) return "gauge";
-        if (l.Contains("retire") || l == "leave") return "exit";
-        if (l.Contains("reset progress") || l.Contains("damage")) return "warn";
-        if (l.Contains("restart")) return "restart";
-        if (l.Contains("steering assist")) return "grab";
-        if (l.Contains("tilt")) return "tilt";
-        if (l.Contains("steering")) return "steer";
-        if (l.Contains("brak") || l.Contains("abs")) return "brake";
-        if (l.Contains("throttle")) return "bolt";
-        if (l.Contains("traction") || l.Contains("tyre")) return "tire";
-        if (l.Contains("racing line")) return "line";
-        if (l.Contains("difficulty")) return "trophy";
-        if (l == "car") return "carside";
-        if (l.Contains("halo") || l.Contains("field of view") || l.Contains("seat")) return "eye";
-        if (l.Contains("shake") || l.Contains("jolt") || l.Contains("vibration")) return "vibrate";
-        if (l.Contains("look back")) return "back";
-        if (l.Contains("camera")) return "camera";
-        if (l.Contains("volume") || l == "sound") return "sound";
-        if (l.Contains("radio") || l.Contains("commentary")) return "mic";
-        if (l == "map") return "map";
-        if (l.Contains("tower") || l.Contains("sector") || l.Contains("delta")) return "timer";
-        if (l.Contains("driver read-out")) return "user";
-        if (l.Contains("flags")) return "flag";
-        if (l.Contains("race start") || l.Contains("post-race")) return "flag";
-        if (l.Contains("distance")) return "ruler";
-        if (l.Contains("story")) return "film";
-        if (l.Contains("livery")) return "palette";
+        switch (l)
+        {
+            case "steering": return "steer";
+            case "steering sensitivity": return "sens";
+            case "steering curve": return "curve";
+            case "maximum steering lock": return "maxlock";
+            case "return to centre": return "center";
+            case "steering at speed": return "speed";
+            case "tilt direction": return "swap";
+            case "tilt centre": return "compass";
+            case "tilt dead zone": return "deadzone";
+            case "tilt for full lock": return "angle";
+            case "tilt response": return "pulse";
+            case "tilt smoothing": return "smooth";
+            case "throttle pedal": return "bolt";
+            case "brake pedal": return "pedal";
+            case "brake sensitivity": return "gauge";
+            case "brake curve": return "chart";
+            case "difficulty": return "trophy";
+            case "career restarts": return "restart";
+            case "traction control": return "tire";
+            case "abs brakes": return "lockc";
+            case "steering assist": return "grab";
+            case "braking assist": return "brake";
+            case "racing line": return "line";
+            case "car": return "carside";
+            case "tyre compound": return "tire";
+            case "aero balance": return "wind";
+            case "brake bias": return "scales";
+            case "brake migration": return "merge";
+            case "engine braking": return "engine";
+            case "diff lock, on throttle": return "lockc";
+            case "diff lock, off throttle": return "unlock";
+            case "front ride height": return "up";
+            case "rear ride height": return "down";
+            case "camera": return "camera";
+            case "chase field of view": return "aperture";
+            case "cockpit field of view": return "eye";
+            case "cockpit seat height": return "vert";
+            case "cockpit seat position": return "cockpit";
+            case "camera shake": return "vibrate";
+            case "braking jolt": return "jolt";
+            case "halo cam: helmet in view": return "halo";
+            case "halo in cockpit": return "far";
+            case "look back button": return "back";
+            case "tilt lock": return "tilt";
+            case "graphics level": return "gfx";
+            case "frame rate": return "speed";
+            case "3d resolution": return "monitor";
+            case "resolution scale": return "corners";
+            case "shadows": return "shadow";
+            case "show fps": return "gauge";
+            case "render stats (debug)": return "chart";
+            case "performance graph (debug)": return "pulse";
+            case "sound": return "sound";
+            case "master volume": return "sliders";
+            case "engine volume": return "engine";
+            case "tyre volume": return "tire";
+            case "effects volume": return "pulse";
+            case "team radio": return "headset";
+            case "commentary": return "mic";
+            case "commentary volume": return "chart";
+            case "speed units": return "gauge";
+            case "driver read-out": return "user";
+            case "map": return "map";
+            case "timing tower": return "chart";
+            case "sector times": return "timer";
+            case "live delta": return "pulse";
+            case "damage": return "carside";
+            case "flags & safety car": return "flag";
+            case "race start": return "bolt";
+            case "post-race": return "trophy";
+            case "story": return "film";
+            case "race distance": return "ruler";
+            case "vibration": return "vibrate";
+            case "livery": return "palette";
+            case "restart": return "restart";
+            case "retire from race": return "exit";
+            case "leave": return "back";
+            case "reset progress (debug)": return "warn";
+        }
         return "sliders";
     }
 
@@ -311,13 +361,16 @@ public sealed class SettingsUI
             int id = tab * 10000 + i * 20;
             UiKit.Hair(0, cw - S(8), y + rh - UiKit.HairPx, UiKit.PaperTrack);
             var oc = GUI.color; if (!live) GUI.color = new Color(oc.r, oc.g, oc.b, oc.a * 0.38f);
-            // the round icon plate, then the label and one short line
-            float px = S(38), tx = px + S(10);
-            UiKit.Rect(new Rect(0, y + (rowH - px) * 0.5f, px, px), UiKit.Chip, 999f);
-            UiKit.Glyph(new Rect(px * 0.2f, y + (rowH - px) * 0.5f + px * 0.2f, px * 0.6f, px * 0.6f), it.icon, UiKit.Fg);
-            UiKit.Text(new Rect(tx, y + S(6), lw - tx - S(10), S(19)), it.label, UiKit.Heavy, UiKit.Fit(it.label, UiKit.Heavy, LabelSize, lw - tx - S(10), 10.5f), UiKit.Fg);
+            // the round icon plate, then the label and one short line, the plate and the text block centred on the row
+            float px = S(38), tx = px + S(10), tw = lw - tx - S(12);
+            string hs = live ? (it.optHelp != null && it.kind == Kind.Choice ? it.optHelp[Mathf.Clamp(Mathf.RoundToInt(it.get()), 0, it.optHelp.Length - 1)] : it.helpShort) : why;
+            if (!ReferenceEquals(hs, it.hStr) || it.hW != tw) { it.hStr = hs; it.hW = tw; it.hH = UiKit.Height(hs, UiKit.Body, HelpSize, tw); }
+            float block = S(19) + S(3) + it.hH, top = y + (rh - block) * 0.5f, pcy = y + rh * 0.5f;
+            UiKit.Rect(new Rect(0, pcy - px * 0.5f, px, px), UiKit.Chip, 999f);
+            UiKit.Glyph(new Rect(px * 0.2f, pcy - px * 0.3f, px * 0.6f, px * 0.6f), it.icon, UiKit.Fg);
+            UiKit.Text(new Rect(tx, top, tw, S(19)), it.label, UiKit.Heavy, UiKit.Fit(it.label, UiKit.Heavy, LabelSize, tw, 10.5f), UiKit.Fg);
             GUI.color = oc;
-            UiKit.Text(new Rect(tx, y + S(25), lw - tx - S(12), rh - S(27)), live ? (it.optHelp != null && it.kind == Kind.Choice ? it.optHelp[Mathf.Clamp(Mathf.RoundToInt(it.get()), 0, it.optHelp.Length - 1)] : it.helpShort) : why, UiKit.Body, HelpSize, live ? UiKit.InkSub : UiKit.BadInk, TextAnchor.UpperLeft, true);
+            UiKit.Text(new Rect(tx, top + S(22), tw, it.hH + S(2)), hs, UiKit.Body, HelpSize, live ? UiKit.InkSub : UiKit.BadInk, TextAnchor.UpperLeft, true);
             if (!live) GUI.color = new Color(oc.r, oc.g, oc.b, oc.a * 0.38f);
             float chH = it.optThumb != null ? rh - S(14) : S(44);
             var cr = new Rect(lw, y + (rh - chH) / 2, ctlW - S(8), chH);

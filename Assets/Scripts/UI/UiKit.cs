@@ -409,7 +409,9 @@ public static class UiKit
     // UiThumbs.png: 4x4 cells of 2:1 game shots (graphics level, 3D resolution). Both are tinted / drawn with one call, no per-frame work.
     public static readonly string[] GlyphNames = { "gfx", "tire", "grab", "brake", "line", "chase", "far", "cockpit", "tv", "halo", "tilt", "drag", "sound", "shadow",
         "monitor", "steer", "sliders", "gauge", "camera", "eye", "flag", "vibrate", "trophy", "map", "timer", "headset", "carside", "user", "warn", "palette",
-        "restart", "exit", "film", "ruler", "back", "check", "cross", "speed", "bolt", "mic" };
+        "restart", "exit", "film", "ruler", "back", "check", "cross", "speed", "bolt", "mic",
+        "sens", "curve", "maxlock", "center", "swap", "deadzone", "angle", "pulse", "smooth", "pedal", "chart", "wind", "scales", "merge", "engine", "lockc", "unlock", "up", "down", "vert",
+        "compass", "corners", "aperture", "jolt" };
     static Texture2D glyphTex, thumbTex;
     public static int GlyphIndex(string name) { for (int i = 0; i < GlyphNames.Length; i++) if (GlyphNames[i] == name) return i; return -1; }
     public static void Glyph(Rect r, int idx, Color c)
