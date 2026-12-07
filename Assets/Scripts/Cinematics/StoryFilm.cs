@@ -908,21 +908,6 @@ public partial class GameManager
         static Vector3 Head(FilmActor a, Vector3 fallback) => a != null ? a.pos + Vector3.up * (1.66f * a.rig.scale) : fallback;
         static Vector3 Fwd(FilmActor a) => a != null ? Quaternion.Euler(0f, a.yaw, 0f) * Vector3.forward : Vector3.forward;
         static Vector3 Right(FilmActor a) => a != null ? Quaternion.Euler(0f, a.yaw, 0f) * Vector3.right : Vector3.right;
-        // the top of a's shoulder on the side nearer `from` (from his stand and facing: no lag behind his pose)
-        static Vector3 NearShoulder(FilmActor a, Vector3 from)
-        {
-            if (a == null) return from;
-            Vector3 rt = Right(a), d = from - a.pos; float sc = a.rig.scale;
-            Vector3 side = Vector3.Dot(d, rt) >= 0f ? rt : -rt;
-            return a.pos + Vector3.up * (1.5f * sc) + side * (0.17f * sc);
-        }
-        // the top of a's right (or left) shoulder
-        static Vector3 Shoulder(FilmActor a, bool rightSide, Vector3 fallback)
-        {
-            if (a == null) return fallback;
-            float sc = a.rig.scale;
-            return a.pos + Vector3.up * (1.5f * sc) + Right(a) * ((rightSide ? 0.17f : -0.17f) * sc);
-        }
         // a walk from a to b, starting at time t0 at v m/s: where he is, the way he faces (deg) and the walk weight (1 while he
         // walks, easing to 0 as he stops); walkDist drives the clip, so the feet stay planted (FilmActor)
         static void WalkTo(FilmActor f, Vector3 a, Vector3 b, float t, float t0, float v, float endYaw)
@@ -1332,14 +1317,15 @@ public partial class GameManager
             float sh = Ramp(lt, 3.0f, 0.45f) * (1f - Ramp(lt, 5.0f, 0.45f));
             Vector3 meet = (dp + mp) * 0.5f + Vector3.up * 1.0f;
             if (drv != null) { drv.shake = sh; drv.shakeAt = meet; }
-            float pat = Ramp(lt, 3.5f, 0.5f) * (1f - Ramp(lt, 6.6f, 0.5f));
-            if (mate != null) { mate.shake = sh; mate.shakeAt = meet; mate.pat = pat; mate.patAt = Shoulder(drv, true, meet) - Vector3.up * 0.13f; } // (face to face: his left hand on the player's right upper arm)
+            // (a warm one: his left hand comes over the clasped hands; a hand on the shoulder face to face is past arm's reach)
+            float pat = Ramp(lt, 3.45f, 0.4f) * (1f - Ramp(lt, 4.75f, 0.4f));
+            if (mate != null) { mate.shake = sh; mate.shakeAt = meet; mate.pat = pat; mate.patAt = meet + Vector3.up * 0.075f; mate.patHand = -1; }
             // after it: both look at the car, the team-mate talks, the player nods
             float atCar = Ramp(lt, 5.4f, 0.6f);
             Look(drv, Vector3.Lerp(Vector3.Lerp(nose, mh, Ramp(lt, 1.3f, 0.6f)), cockpit, atCar * 0.8f), 0.85f);
             Look(mate, Vector3.Lerp(dh, cockpit, atCar * 0.6f), 0.85f);
             Look(lena, Vector3.Lerp(dh, mh, 0.5f), 0.7f);
-            if (mate != null) mate.talk = 0.6f * Ramp(lt, 5.6f, 0.4f) * (1f - pat * 0.6f);
+            if (mate != null) mate.talk = 0.6f * Ramp(lt, 5.6f, 0.4f);
             if (drv != null) drv.nod = Ramp(lt, 6.4f, 0.3f) * (1f - Ramp(lt, 7.3f, 0.3f));
             Vector3 mid = (dh + mh) * 0.5f;
             if (lt < 3.0f)
@@ -1353,8 +1339,8 @@ public partial class GameManager
             {
                 // the handshake from the side, at chest height: the hands in the middle, both helmets in the frame
                 float e = PrSmooth((lt - 3.0f) / 2.6f);
-                Vector3 p = meet + handSide * (1.75f - 0.15f * e) + Vector3.up * 0.25f;
-                Cam(p, meet + Vector3.up * 0.42f, 40f, 0f, -0.02f, Hand(0.1f, 0.5f, 24.7f, lt), 0.12f);
+                Vector3 p = meet + handSide * (2.45f - 0.2f * e) + Vector3.up * 0.3f;
+                Cam(p, meet + Vector3.up * 0.2f, 44f, 0f, 0.18f, Hand(0.1f, 0.5f, 24.7f, lt), 0.12f);
             }
             else
             {
@@ -1402,10 +1388,11 @@ public partial class GameManager
             Vector3 mid2 = (dh + mh) * 0.5f, toL = PrFlat(lh - mid2);
             if (u < 0.34f)
             {
-                // the three of them in profile from the lane, over the car's cockpit (the car low in the frame), a slow push
+                // the three of them from the lane, diagonally past the car's nose (the two drivers apart, not one behind the
+                // other), the car low in the frame, a slow push
                 float e = PrSmooth(u / 0.34f);
                 Vector3 mid = (lh + dh + mh) * (1f / 3f);
-                Vector3 p = mid - pG * (5.2f - 0.5f * e) + pA * 0.5f; p.y = mid.y + 0.05f;
+                Vector3 p = mid - pG * (4.3f - 0.4f * e) + pA * (3.4f - 0.3f * e); p.y = mid.y + 0.05f;
                 Cam(p, mid - Vector3.up * 0.3f, 32f, 0f, 0.04f, Hand(0.14f, 0.5f, 15.5f, lt));
             }
             else if (u < 0.67f)
@@ -1465,11 +1452,10 @@ public partial class GameManager
             if (mate != null)
             {
                 // (close beside him, half turned to him: a hand reaches his shoulder with the elbow bent, not a stiff arm)
-                Vector3 mp = P(PX(1.5f), PZ(2.32f));
+                Vector3 mp = P(PX(1.45f), PZ(2.3f));
                 Put(mate, mp, Yaw(PrFlat(lp - mp) + PrFlat(dp - mp)));
-                mate.radius = 0.27f; if (drv != null) drv.radius = 0.27f;
-                Vector3 sh = NearShoulder(drv, mp) - Vector3.up * 0.06f;
-                mate.pat = Ramp(lt, 1.4f, 0.7f); mate.patAt = sh;
+                mate.radius = 0.25f; if (drv != null) drv.radius = 0.25f;
+                mate.pat = Ramp(lt, 1.4f, 0.7f); mate.patOn = drv;
                 Look(mate, dh - Vector3.up * 0.1f, 0.8f);
             }
             Vector3 mid = (lh + dh) * 0.5f;
@@ -1528,7 +1514,7 @@ public partial class GameManager
             if (mate != null && drv != null)
             {
                 // his team-mate stops cheering, a hand on his shoulder, and reads the message with him
-                mate.cheer *= 1f - ph; mate.pat = Ramp(u, 0.5f, 0.08f); mate.patAt = NearShoulder(drv, mate.pos) - Vector3.up * 0.05f;
+                mate.cheer *= 1f - ph; mate.pat = Ramp(u, 0.5f, 0.08f);
                 Vector3 phn = drv.prop != null && drv.prop.gameObject.activeSelf ? drv.prop.position : drv.pos + Vector3.up * 1.2f + Fwd(drv) * 0.3f;
                 Look(mate, Vector3.Lerp(Head(drv, drv.pos + Vector3.up * 1.66f), phn, ph), 0.8f);
             }
@@ -1567,11 +1553,11 @@ public partial class GameManager
             Vector3 dh = Head(drv, dp + Vector3.up * 1.66f);
             Look(lena, dh, 0.6f); Look(m1, dh, 0.5f); Look(m2, dh, 0.5f); Look(m3, dh, 0.4f);
             // the team-mate at his side, half a step back, turned to him: he cheers with him
-            Vector3 mp = P(PX(GX - 0.66f), PZ(2.3f));
+            Vector3 mp = P(PX(GX - 0.6f), PZ(2.28f));
             Put(mate, mp, Yaw(-pG + PrFlat(dp - mp) * 0.6f)); // (to the lane, half turned to him, close at his side)
             Look(mate, dh, 0.7f);
-            if (mate != null) { mate.cheer = Ramp(lt, 0.35f, 0.4f); mate.radius = 0.27f; }
-            if (drv != null) drv.radius = 0.27f;
+            if (mate != null) { mate.cheer = Ramp(lt, 0.35f, 0.4f); mate.radius = 0.25f; mate.patOn = drv; }
+            if (drv != null) drv.radius = 0.25f;
             if (lena != null) lena.clap = Ramp(lt, 0.3f, 0.4f);
             if (m1 != null) m1.cheer = Ramp(lt, 0.2f, 0.4f);
             if (m2 != null) m2.clap = Ramp(lt, 0.5f, 0.4f);
@@ -1615,7 +1601,7 @@ public partial class GameManager
             Group(lt);
             float sky = Ramp(u, 0.52f, 0.12f);
             if (drv != null) { drv.cheer = 1f - sky; drv.lookUp = sky; }
-            if (mate != null) { mate.cheer *= 1f - sky; mate.pat = Ramp(u, 0.56f, 0.12f); mate.patAt = NearShoulder(drv, mate.pos) - Vector3.up * 0.05f; }
+            if (mate != null) { mate.cheer *= 1f - sky; mate.pat = Ramp(u, 0.56f, 0.12f); }
             Vector3 dp = drv != null ? drv.pos : P(GX, PZ(2.1f));
             Vector3 dh = Head(drv, dp + Vector3.up * 1.66f), fw = Fwd(drv), rt = Right(drv);
             if (u < 0.5f)

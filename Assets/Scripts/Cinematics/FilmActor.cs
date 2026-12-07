@@ -27,6 +27,8 @@ public sealed class FilmActor
     // two-person gestures: a handshake (the right hand at shakeAt, the point both hands meet; pumped by the scene clock so
     // both hands move together) and a hand on a shoulder (the left hand on patAt: a team-mate's shoulder)
     public float shake, pat; public Vector3 shakeAt, patAt;
+    public FilmActor patOn;   // pat: on this person's nearer shoulder (his bones as posed; else patAt)
+    public int patHand;       // pat: -1 the left hand, +1 the right, 0 the hand on the target's side
     public float upright = 0.85f;                         // how much of the idle clip's crouch is taken out
     public float radius = 0.3f;                           // personal space for StoryFilm's spacing (m, at scale 1)
     public float lodK = 0.75f, shadow = 0.65f;
@@ -192,8 +194,14 @@ public sealed class FilmActor
         {
             // a hand resting on someone's shoulder (a team-mate's): the hand on that side of him, the palm down on it, the
             // elbow down and out
-            bool lh = Vector3.Dot(patAt - pos, right) < 0f; float sd = lh ? -1f : 1f;
-            r.Arm(lh, patAt, pat, right * (0.6f * sd) - up * 0.7f - fwd * 0.2f);
+            Vector3 pt = patAt;
+            if (patOn != null)
+            {
+                var ob = patOn.rig.b; Vector3 sl = ob[People.JUpL].position, sr = ob[People.JUpR].position, me = b[People.JSpine3].position;
+                pt = ((sl - me).sqrMagnitude < (sr - me).sqrMagnitude ? sl : sr) + up * (0.06f * s);
+            }
+            bool lh = patHand != 0 ? patHand < 0 : Vector3.Dot(pt - pos, right) < 0f; float sd = lh ? -1f : 1f;
+            r.Arm(lh, pt, pat, right * (0.6f * sd) - up * 0.7f - fwd * 0.2f);
             Palm(lh, -up, pat);
         }
         // nothing inside the body: the hands and forearms pushed out of the torso and the thighs
