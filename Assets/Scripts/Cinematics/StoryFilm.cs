@@ -156,6 +156,10 @@ public partial class GameManager
         if (page) StoryFilms.Done(seen > 0);
     }
 
+    // shot mode (DebugShots.cs audit=, PoseAudit.cs): the scene names and the shot film's length (s)
+    internal static string[] StoryShotScenes => StoryFilm.SceneNames;
+    internal float StoryShotLen => story != null ? story.Total : 0f;
+
     // shot mode (DebugShots.cs): the film `name` frozen at t s
     internal void ShotStory(string name, float t, int round)
     {
@@ -214,6 +218,7 @@ public partial class GameManager
         readonly List<StoryCard> cards = new List<StoryCard>();
         readonly float[] t0, dur, bodyAt;
         readonly float total;
+        public float Total => total;
         public readonly bool Shot; public float ShotT;
         public bool Valid => cards.Count > 0;
         float T, skipT; int beat = -1, shown; bool finished, skipAll;

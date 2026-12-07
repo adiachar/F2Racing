@@ -112,6 +112,7 @@ public partial class GameManager
     }
 
     // ---------------------------------------------------------------- shot mode (DebugShots.cs: post=t, pos=, postmode=)
+    internal float ShotPostLen => post != null ? post.RevealAt : 0f; // (audit=: PoseAudit.cs)
     internal void ShotPost(float t, int pos, bool full)
     {
         if (track == null || line == null || car == null) return;

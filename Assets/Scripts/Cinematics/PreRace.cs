@@ -103,6 +103,7 @@ public partial class GameManager
 
     // shot mode: freeze the intro at t seconds (DebugShots.cs); a time before the formation lap after one: the
     // cinematic again from the start (the car back in its pit box)
+    internal float ShotIntroLen => intro != null ? intro.Total : 0f; // (audit=: PoseAudit.cs)
     internal void ShotIntro(float t)
     {
         shotIntroT = Mathf.Max(0f, t);
