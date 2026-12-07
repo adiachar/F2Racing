@@ -28,7 +28,7 @@ using UnityEngine;
 public sealed partial class MenuUI
 {
     // Start = the Home page. Play = the Mode / Circuit / Setup flow (step).
-    public enum Page { None, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet }
+    public enum Page { None, Credits, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet }
     // Livery: Setup changed Livery.PlayerIndex (GameManager puts it on the car)
     public enum Choice { None, RaceAgain, Replay, Settings, StartRace, Livery }
 
@@ -295,9 +295,11 @@ public sealed partial class MenuUI
         navChoice = Choice.None;
         if (UiKit.NavRequest != UiKit.NavNone) { int nr = UiKit.NavRequest; UiKit.NavRequest = UiKit.NavNone; if (StudioPage(page)) Nav(nr); }
 
+        if (page == Page.Start && !creditsDone) { creditsDone = true; page = Page.Credits; creditsT0 = Time.unscaledTime; } // once per launch: the credits splash before Home
         var ch = Choice.None;
         switch (page)
         {
+            case Page.Credits: DrawCredits(); break;
             case Page.Start: ch = DrawHome(ref map); break;
             case Page.Play: ch = DrawPlay(ref map, ref cls, ref riv, ref diff, loaded, loadedFor); break;
             case Page.Driver: DrawDriverPage(); break;

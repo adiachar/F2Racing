@@ -43,7 +43,7 @@ public partial class GameManager
     int teamRadioMode;
     static readonly string[] TeamRadioNames = { "Full", "Key info", "Off" };
     // game
-    int unitsIdx; bool hudInfo = true, hudMap = true, hudTower = true, hudSectors = true, hudDelta = true;
+    int unitsIdx; bool hudInfo = true, hudMap = true, hudTower = true, hudNameTags = true, hudSectors = true, hudDelta = true;
 
     float steerGain => steerGainPct * 0.01f;
     float FpsTarget => fpsLock;                           // the steady rate asked for now (GameManagerPerf.cs)
@@ -141,7 +141,7 @@ public partial class GameManager
         teamRadioMode = LoadI("teamRadio", 0, 2);
         volMaster = LoadF("volMaster", 100, 0, 100); volEngine = LoadF("volEngine", 100, 0, 100); volFx = LoadF("volFx", 100, 0, 100); volTyres = LoadF("volTyres", 100, 0, 100);
         unitsIdx = LoadI("units", 0, 1); hudInfo = PlayerPrefs.GetInt("hudInfo", 1) == 1; hudMap = PlayerPrefs.GetInt("hudMap", 1) == 1;
-        hudTower = PlayerPrefs.GetInt("hudTower", 1) == 1; hudSectors = PlayerPrefs.GetInt("hudSectors", 1) == 1; hudDelta = PlayerPrefs.GetInt("hudDelta", 1) == 1;
+        hudTower = PlayerPrefs.GetInt("hudTower", 1) == 1; hudNameTags = PlayerPrefs.GetInt("hudNameTags", 1) == 1; hudSectors = PlayerPrefs.GetInt("hudSectors", 1) == 1; hudDelta = PlayerPrefs.GetInt("hudDelta", 1) == 1;
         preRaceIdx = LoadI("preRace", 0, PreRaceNames.Length - 1); // race start: Full / Short / Off (PreRace.cs; the old "Race intro" On / Short / Off, same values)
     }
 
@@ -171,7 +171,7 @@ public partial class GameManager
         PlayerPrefs.SetInt("teamRadio", teamRadioMode);
         PlayerPrefs.SetFloat("volMaster", volMaster); PlayerPrefs.SetFloat("volEngine", volEngine); PlayerPrefs.SetFloat("volFx", volFx); PlayerPrefs.SetFloat("volTyres", volTyres);
         PlayerPrefs.SetInt("units", unitsIdx); PlayerPrefs.SetInt("hudInfo", hudInfo ? 1 : 0); PlayerPrefs.SetInt("hudMap", hudMap ? 1 : 0);
-        PlayerPrefs.SetInt("hudTower", hudTower ? 1 : 0); PlayerPrefs.SetInt("hudSectors", hudSectors ? 1 : 0); PlayerPrefs.SetInt("hudDelta", hudDelta ? 1 : 0);
+        PlayerPrefs.SetInt("hudTower", hudTower ? 1 : 0); PlayerPrefs.SetInt("hudNameTags", hudNameTags ? 1 : 0); PlayerPrefs.SetInt("hudSectors", hudSectors ? 1 : 0); PlayerPrefs.SetInt("hudDelta", hudDelta ? 1 : 0);
         PlayerPrefs.SetInt("preRace", preRaceIdx);
     }
 
@@ -307,7 +307,7 @@ public partial class GameManager
         // ---- CONTROLS
         var con = new SettingsUI.Tab("CONTROLS");
         con.Choice("Steering", "Drag a thumb on the left of the screen, or tilt the phone like a wheel.", new[] { "Drag", "Tilt" }, 0,
-            () => tilt ? 1 : 0, v => { tilt = v == 1; tiltCenter = 0; ApplyScreenLock(); });
+            () => tilt ? 1 : 0, v => { tilt = v == 1; tiltCenter = 0; ApplyScreenLock(); }).OptionIcons("drag", "tilt");
         con.Slider("Steering sensitivity", "How far the wheel turns for the same drag or tilt.", 10, 100, 5, 90, () => steerGainPct, v => steerGainPct = v, Pct);
         con.Slider("Steering curve", "1.0 is linear. Higher = finer control near the centre, same full lock.", 1f, 2.5f, 0.05f, 1f, () => steerCurve, v => steerCurve = v, v => v.ToString("0.00"));
         con.Slider("Maximum steering lock", "Limits how far the front wheels can turn.", 50, 100, 1, 100, () => steerLockPct, v => { steerLockPct = v; SetupChanged(); },
@@ -366,7 +366,7 @@ public partial class GameManager
 
         // ---- CAMERA
         var camTab = new SettingsUI.Tab("CAMERA");
-        camTab.Choice("Camera", "Also on the Cam button while driving.", new[] { "Chase", "Far", "Cockpit", "Halo", "TV" }, 0, () => camMode, v => camMode = v);
+        camTab.Choice("Camera", "Also on the Cam button while driving.", new[] { "Chase", "Far", "Cockpit", "Halo", "TV" }, 0, () => camMode, v => camMode = v).OptionIcons("chase", "far", "cockpit", "halo", "tv");
         camTab.Slider("Chase field of view", "Wider shows more and feels faster. For both chase cameras.", 50, 80, 1, 62, () => fovChase, v => fovChase = v, v => $"{v:0}°");
         camTab.Slider("Cockpit field of view", "Wider shows more of the car. The halo camera widens with it.", 45, 80, 1, 55, () => fovCockpit, v => fovCockpit = v, v => $"{v:0}°");
         camTab.Slider("Cockpit seat height", "Raises or lowers the driver's eyes.", -8, 8, 0.5f, 0, () => seatUpCm, v => seatUpCm = v, v => Signed(v, "0.0", " cm"));
@@ -375,20 +375,19 @@ public partial class GameManager
         camTab.Toggle("Braking jolt", "The camera jolts forward for a moment when you brake hard.", true, () => brakeJolt, v => brakeJolt = v);
         camTab.Slider("Halo cam: helmet in view", "Moves the halo camera back so your helmet shows at the bottom.", 0, 100, 10, 50, () => haloBackPct, v => haloBackPct = v, Pct);
         camTab.Choice("Halo in cockpit", "Show the halo in the cockpit view, as a real driver sees it, or hide all of it.", new[] { "Hide", "Show" }, 1, () => haloInCockpit ? 1 : 0, v => haloInCockpit = v == 1);
-        camTab.Choice("Lens flare", "Sun flare (off on Low graphics).", new[] { "Off", "On" }, 1, () => PlayerPrefs.GetInt(LensFlare.PrefKey, 1), v => PlayerPrefs.SetInt(LensFlare.PrefKey, v));
         camTab.Toggle("Look back button", "LOOK BACK on the left: hold it to see behind you, let go to look ahead (not in the TV view). Key: E.", true, () => LookBackBtn, v => LookBackBtn = v); // GameManagerLookBack.cs
         camTab.Choice("Tilt lock", "Keeps the picture level with your eyes when you tilt the phone, in real time.", new[] { "Off", "Cockpit", "All views" }, 0, () => horizonMode, v => horizonMode = v);
 
         // ---- GRAPHICS
         var gfx = new SettingsUI.Tab("GRAPHICS");
-        gfx.Choice("Graphics level", "Lower is faster. Ultra: real shadows and the most detail, for top phones only.", GfxChoice, 1, () => Mathf.Max(0, gfxIdx - 1), v => { gfxIdx = v + 1; FpsForget(); ApplyGraphics(gfxIdx); }).OptionHelp(GfxHelp);
+        gfx.Choice("Graphics level", "Lower is faster. Ultra: real shadows and the most detail, for top phones only.", GfxChoice, 1, () => Mathf.Max(0, gfxIdx - 1), v => { gfxIdx = v + 1; FpsForget(); ApplyGraphics(gfxIdx); }).OptionHelp(GfxHelp).OptionThumbs(0, 1, 2, 3);
         gfx.Choice("Frame rate", "Auto keeps a steady rate. 30 saves battery.",
             FpsNames, 0, () => fpsIdx, v => { fpsIdx = v; FpsForget(); ApplyFrameRate(); });
         // the base 3D render size (RenderScale.cs): Auto picks ~1.3 Mpx on Android; the Resolution scale below is on top of it
         int[] rsVals = { 0, 100, 85, 70 };
         string[] rsNames = { "Auto (" + Mathf.RoundToInt(RenderScale.AutoScale(RenderScale.NativeW, RenderScale.NativeH) * 100) + "%)", "100%", "85%", "70%" };
         gfx.Choice("3D resolution", "Size of the 3D picture. Auto suits most phones.", rsNames, 0,
-            () => System.Math.Max(0, System.Array.IndexOf(rsVals, RenderScale.Pct)), v => { RenderScale.Pct = rsVals[v]; FpsForget(); });
+            () => System.Math.Max(0, System.Array.IndexOf(rsVals, RenderScale.Pct)), v => { RenderScale.Pct = rsVals[v]; FpsForget(); }).OptionThumbs(4, 5, 6, 7);
         gfx.Slider("Resolution scale", "Sharpness of the 3D picture (the HUD stays sharp). Lower = faster.", 50, 100, 5, 100, () => resPct, v => { resPct = v; FpsForget(); ApplyResolution(); }, Pct);
         gfx.Toggle("Shadows", "Live shadows from cars and scenery. Off = faster.", true, () => shadowsOn, v => { shadowsOn = v; FpsForget(); ApplyGraphics(gfxLevel); })
             .LockedWhen(() => gfxLevel >= 3 ? null : LightBake.Active ? "This circuit has its shadows baked in: nothing to switch." : gfxLevel <= 1 ? "Shadows are off at the Low graphics level." : null); // High / Ultra: the cars' and drivers' own shadows (UltraShadow.cs)
@@ -416,6 +415,7 @@ public partial class GameManager
         game.Choice("Map", "Top right: radar, full map or both.", MapModeNames, MapBoth,
             () => MapMode, v => MapMode = v); // (Radar.cs; PlayerPrefs "hudMapMode2")
         game.Toggle("Timing tower", "Order, gaps and tyres on the left in a race. Tap it for gap / interval, the arrow for all cars.", true, () => hudTower, v => hudTower = v);
+        game.Toggle("Name tags", "Driver names floating above the rival cars in a race.", true, () => hudNameTags, v => hudNameTags = v);
         game.Toggle("Sector times", "Three sectors under the lap time: purple = fastest of all, green = your best, yellow = slower.", true, () => hudSectors, v => hudSectors = v);
         game.Toggle("Live delta", "Time up or down on your best lap, live.", true, () => hudDelta, v => hudDelta = v);
         game.Choice("Damage", "Visual only: parts fly off. Full: damage hurts the car.", new[] { "Off", "Visual only", "Full" }, 1, () => InRace && InSeasonRound ? DamageNow : damageMode, v => { damageMode = v; SetupChanged(); Tweaked(); })

@@ -432,7 +432,7 @@ public class DebugShots : MonoBehaviour
         if (storyName.Length > 0 && storyTimes.Count > 0)
         {
             // the career story film (StoryFilm.cs), frozen at each time
-            int storyRound = GetInt(q, "round", 0);
+            int storyRound = GetInt(q, "round", 0); StoryFilms.ShotTeam = GetInt(q, "team", -1);
             for (int k = 0; k < storyTimes.Count; k++)
             {
                 gm.ShotStory(storyName, (float)storyTimes[k], storyRound);

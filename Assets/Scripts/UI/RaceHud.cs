@@ -75,6 +75,7 @@ public partial class GameManager
         HudTick();
         DrawRaceCard();
         if (form == null) DrawTower(); // (the formation lap keeps the grid order: no tower)
+        DrawNameTags(); // driver codes floating above the rivals' cars
         DrawWheel(speed);
         DrawErsButtons();
         DrawBanners();
@@ -483,6 +484,41 @@ public partial class GameManager
             }
         }
         return who != null && codes.TryGetValue(who.name, out var s) ? s : Season.CodeOf(who); // the career's renamed nemesis (Season.cs)
+    }
+
+    // ---------------------------------------------------------------- name tags above the rivals' cars
+    // The driver's 3-letter code (cached string, same as the tower) on a small glass pill with a team-colour edge, above the 3
+    // rivals ahead of you and the 3 behind (race order), within 80 m in front of the camera; it shrinks and fades with distance. Placed with the viewport (not
+    // WorldToScreenPoint), so it stays right while RenderScale draws the race camera into its own target. One pill draw,
+    // one edge draw and one text per car; nothing is allocated.
+    const float TagRange = 80f;
+    void DrawNameTags()
+    {
+        if (!hudNameTags || cam == null || playground || menuOpen || replaying || rivals.Count == 0) return;
+        var cp = cam.transform.position; var cf = cam.transform.forward;
+        int myRank = -1; for (int q = 0; q < ordN; q++) if (ord[q] == 0) { myRank = q; break; }
+        if (myRank < 0) return;
+        for (int q = Mathf.Max(0, myRank - 3); q <= myRank + 3 && q < ordN; q++) // the 3 cars ahead and the 3 behind (Adi)
+        {
+            int i = ord[q] - 1; if (i < 0 || i >= rivals.Count) continue;
+            var rm = rivalNear[i] ? rivalModels[i] : rivalFar[i];
+            if (rm == null) continue;
+            var wp = rm.transform.position;
+            float dx = wp.x - cp.x, dy = wp.y - cp.y, dz = wp.z - cp.z;
+            float fw = dx * cf.x + dy * cf.y + dz * cf.z; if (fw < 3f) continue; // behind the lens
+            float d2 = dx * dx + dy * dy + dz * dz; if (d2 > TagRange * TagRange) continue;
+            float k = 1f - Mathf.Sqrt(d2) / TagRange; // 1 near, 0 at the range
+            var vp = cam.WorldToViewportPoint(new Vector3(wp.x, wp.y + 1.5f, wp.z));
+            if (vp.x < 0.02f || vp.x > 0.98f || vp.y < 0.05f || vp.y > 0.95f) continue;
+            float sc = 0.7f + 0.5f * k, a = Mathf.Clamp01(k * 3f), w = S(30) * sc, h = S(13) * sc;
+            var r = new Rect(Mathf.Round(vp.x * Screen.width - w * 0.5f), Mathf.Round((1f - vp.y) * Screen.height - h), w, h);
+            var who = rivals[i].who;
+            var o = GUI.color; GUI.color = new Color(1f, 1f, 1f, a);
+            UiKit.Rect(r, new Color(0.03f, 0.035f, 0.05f, 0.72f), 3f);
+            UiKit.Rect(new Rect(r.x, r.y, Mathf.Max(2f, S(2.2f) * sc), h), new Color(who.r, who.g, who.b));
+            TF(r, Code(who), UiKit.Bold, 6.8f * sc, Color.white, TextAnchor.MiddleCenter);
+            GUI.color = o;
+        }
     }
 
     // ---------------------------------------------------------------- timing tower (top left)

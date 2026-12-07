@@ -404,6 +404,35 @@ public static class UiKit
     // 0-3 are drawn from rects (no textures; the HUD and captions use them). 4+ are white line icons (24-unit grid,
     // 2-unit stroke, round caps: arrow, trophy, flag, stopwatch, bolt, check, chevrons, plus, minus) rasterised ONCE
     // into a small texture each (128 px, mipmapped, anti-aliased) the first time they are drawn, then tinted.
+    // ---------- glyphs and thumbnails (Settings): two baked atlases in Resources/Ui (Tools/UiIcons/build_atlas.py), loaded once ----------
+    // UiIcons.png: 8x8 cells of white icons (Phosphor MIT, Lucide ISC; credits in the in-game licence text), order = GlyphNames.
+    // UiThumbs.png: 4x4 cells of 2:1 game shots (graphics level, 3D resolution). Both are tinted / drawn with one call, no per-frame work.
+    public static readonly string[] GlyphNames = { "gfx", "tire", "grab", "brake", "line", "chase", "far", "cockpit", "tv", "halo", "tilt", "drag", "sound", "shadow",
+        "monitor", "steer", "sliders", "gauge", "camera", "eye", "flag", "vibrate", "trophy", "map", "timer", "headset", "carside", "user", "warn", "palette",
+        "restart", "exit", "film", "ruler", "back", "check", "cross", "speed", "bolt", "mic",
+        "sens", "curve", "maxlock", "center", "swap", "deadzone", "angle", "pulse", "smooth", "pedal", "chart", "wind", "scales", "merge", "engine", "lockc", "unlock", "up", "down", "vert",
+        "compass", "corners", "aperture", "jolt" };
+    static Texture2D glyphTex, thumbTex;
+    public static int GlyphIndex(string name) { for (int i = 0; i < GlyphNames.Length; i++) if (GlyphNames[i] == name) return i; return -1; }
+    public static void Glyph(Rect r, int idx, Color c)
+    {
+        if (idx < 0 || c.a <= 0.002f) return;
+        var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        if (glyphTex == null) { glyphTex = Resources.Load<Texture2D>("Ui/UiIcons"); if (glyphTex == null) return; }
+        var oc = GUI.color; GUI.color = TintOf(c);
+        GUI.DrawTextureWithTexCoords(r, glyphTex, new Rect((idx % 8) * 0.125f, 1f - (idx / 8 + 1) * 0.125f, 0.125f, 0.125f));
+        GUI.color = oc;
+    }
+    public static void Thumb(Rect r, int idx, float alpha = 1f)
+    {
+        if (idx < 0) return;
+        var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        if (thumbTex == null) { thumbTex = Resources.Load<Texture2D>("Ui/UiThumbs"); if (thumbTex == null) return; }
+        var oc = GUI.color; var c = oc; c.a *= alpha; GUI.color = c;
+        GUI.DrawTextureWithTexCoords(r, thumbTex, new Rect((idx % 4) * 0.25f, 1f - (idx / 4 + 1) * 0.25f, 0.25f, 0.25f));
+        GUI.color = oc;
+    }
+
     public const int IconSettings = 0, IconClose = 1, IconBack = 2, IconNext = 3;
     public const int IconArrow = 4, IconTrophy = 5, IconFlag = 6, IconStopwatch = 7, IconBolt = 8, IconCheck = 9,
                      IconChevL = 10, IconChevR = 11, IconPlus = 12, IconMinus = 13, IconUp = 14, IconDown = 15, IconCount = 16;
