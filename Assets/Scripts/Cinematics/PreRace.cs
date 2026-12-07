@@ -6,12 +6,12 @@
 // Full, on a circuit with a pit lane (the real order of an F1 race start):
 //  1. two drone shots (wide, 48-64 deg, eased drift): high over the showcase corner (the longest sustained bend in the
 //     second half of the lap), then down over the start straight onto the team's garage
-//  2. the player's car stands in its pit box (PitRun.InBox, posed every frame: no physics), and so does every rival (Adi,
-//     Dec 6): the first car of each team in its team's box, its team-mate in the garage behind it on the painted car
-//     outline, nose to the lane (drawn there only: their physics stays held on the grid; RivalBox, GameManager's draw)
-//     until the cut to the grid. The driver (People.cs rig, helmet on, race suit in the team colours: the menu driver's look, MenuStudio.cs)
+//  2. the player's car stands in its pit box (PitRun.InBox, posed every frame: no physics), every rival in its team's
+//     garage, two side by side, nose to the lane (Adi, Dec 7; GameManager.PitOutLayout; drawn there only: their physics
+//     stays held on the grid; RivalBox, GameManager's draw). (Where that layout is not possible: the first car of each
+//     team in its team's box, its team-mate in the garage behind it, as before, and the old ending 4-5 below.) The driver (People.cs rig, helmet on, race suit in the team colours: the menu driver's look, MenuStudio.cs)
 //     walks from the back of the garage to the car (wide from the fast lane, then low at the nose), stands at the
-//     cockpit edge with a hand on the tub and reaches for his visor. With the driver pack's separate helmet
+//     cockpit edge with a hand on the tub and looks into the cockpit (no reach for the visor: Adi, Dec 7). With the driver pack's separate helmet
 //     (People.DriverHelmet) he walks bare-headed with the helmet in his outer hand and, at the cockpit edge, lifts it
 //     with both hands out in front of his chest, over his head and down on (then the rig swaps to its helmet gear);
 //     BodyClear keeps the helmet and his arms out of his body and legs on the way
@@ -21,11 +21,13 @@
 //     a dip to black, then his eyes: hands on the wheel, the visor comes down, ignition (the wheel display
 //     lights up, LED sweep), the engine catches with two blips; the pit crew stands round the car (PitCrew, its stop
 //     clock held just before the release)
-//  4. the release: the light goes green, the car pulls out of the box and the crew steps away (low from the fast lane),
-//     then a cut to the pit exit: the car runs the last metres down the lane at the 80 km/h limiter onto the track
-//     (the lane's own path, PitLane.cs, as a function of time: driven, not simulated; a cut skips the middle)
-//  5. a dip to black: the reconnaissance lap is cut, the car is in its grid slot; a low TV shot down the grid, then the
-//     starting-tyres card (TyrePit.cs), the formation lap (GameManagerFormation.cs) and the lights.
+//  4. the end of the film: the formation lap starts right here in the pits (GameManagerFormation.cs, Adi Dec 7): the
+//     starting-tyres card over the car in its box, then every car drives out of the pits, the way out and one lap back
+//     to the grid are the formation lap; then the lights.
+//  (old ending, where the layout is not possible: 4. the release: the light goes green, the car pulls out of the box
+//     and the crew steps away (low from the fast lane), then a cut to the pit exit: the last metres down the lane at the
+//     80 km/h limiter (driven, not simulated); 5. a dip to black: the car is in its grid slot; a low TV shot down the
+//     grid, then the starting-tyres card (TyrePit.cs), the formation lap from the grid and the lights.)
 //  Without a pit lane: the drones, the driver walks up to his car on the grid, the cockpit, the grid, the formation lap.
 // While it runs the race clock is held at 0 (GameManagerStart: StartInput / StartAfterStep / PreRaceRevs), so every car
 // stays held on its brakes in its slot and the lights wait. The HUD is replaced by F1-TV lower-third captions, a "TAP TO
@@ -49,7 +51,7 @@ public partial class GameManager
 
     bool PreRaceHold => intro != null;                              // race clock held, cars on their brakes (GameManagerStart)
     float PreRaceThrottle => intro != null ? intro.Throttle : 0f;  // the engine-start blips (grid revs)
-    bool PreRaceCarPosed => intro != null && intro.Posed;           // the car is in its pit box / the pit lane: no physics step (GameManager.Update)
+    bool PreRaceCarPosed => (intro != null && intro.Posed) || FormPlayerPosed; // the car is in its pit box / the pit lane: no physics step (GameManager.Update; the formation lap's way out of the pits too)
     // GameManager.Update, the rivals' draw: rival i drawn in its team's pit box / garage while the player's car is in the
     // pits (its physics stays on the grid: a pose for the picture only)
     bool PreRaceRivalBox(int i, out double x, out double y, out double h)
@@ -139,7 +141,7 @@ public partial class GameManager
         float ignAt = -1f, walkStart, walkTime, edgeEnd = -1f, dipAt = -1f; // dipAt: the cut into the onboard (a dip to black)
         public bool Valid => shots.Count > 0;
         // the pit box and the pit lane (full, with a pit lane): the car posed on its lane path until the cut to the grid
-        readonly bool pits; readonly int bay; PitRun boxRun; readonly PitLane lane;
+        readonly bool pits, pitOut; readonly int bay; PitRun boxRun; readonly PitLane lane; // pitOut: the formation lap starts here in the pits (GameManagerFormation.cs)
         float moveAt = -1f, exitAt = -1f, cutAt = -1f, crewFrom = -1f, crewT = CrewHeld; bool crewOn; System.Func<float> crewClock;
         double uMoveEnd, uExit0;
         public bool Posed => boxRun != null;
@@ -228,9 +230,30 @@ public partial class GameManager
                 }
                 catch (System.Exception e) { Debug.LogWarning("PreRace: no pit box (" + e.Message + ")"); if (boxRun != null) boxRun.Cancel(); boxRun = null; pits = false; }
             }
-            // every rival in its team's pit box (the first of the team, in grid order) or garage (the second); a third of
-            // a team, a box that is the player's or no box at all: stays on the grid
+            // every rival in its team's garage, two side by side, nose to the lane (GameManager.PitOutLayout: the formation
+            // lap then starts here, every car drives out of the pits; Adi, Dec 7)
             if (pits)
+            {
+                try
+                {
+                    int nr = g.rivals.Count;
+                    var ou = new double[nr]; var ol = new double[nr];
+                    pitOut = g.PitOutLayout(ou, ol);
+                    if (pitOut)
+                    {
+                        rbX = new double[nr]; rbY = new double[nr]; rbH = new double[nr]; rbOk = new bool[nr];
+                        for (int i = 0; i < nr; i++)
+                        {
+                            lane.Pos(ou[i], ol[i], out rbX[i], out rbY[i]); lane.Pos(ou[i], ol[i] - lane.side, out double xl, out double yl);
+                            rbH[i] = System.Math.Atan2(yl - rbY[i], xl - rbX[i]); rbOk[i] = true;
+                        }
+                    }
+                }
+                catch (System.Exception e) { Debug.LogWarning("PreRace: no pit-out (" + e.Message + ")"); pitOut = false; }
+            }
+            // (no pit-out here: every rival in its team's pit box (the first of the team, in grid order) or garage (the
+            // second); a third of a team, a box that is the player's or no box at all: stays on the grid)
+            if (pits && !pitOut)
             {
                 try
                 {
@@ -324,8 +347,7 @@ public partial class GameManager
                 if (rigOk) { Add(K.Garage, DBoxWalk, capDriver); Add(K.GridWalk, DGridWalk - 0.4f, null); Add(K.Edge, DEdge, null); AddClimb(); }
                 else capDriver.from = 0.9f;
                 Add(K.Cockpit, DCockpit, rigOk ? null : capDriver);
-                Add(K.BoxOut, DBoxOut, null); Add(K.PitExit, DPitExit, capPit);
-                Add(K.GridTv, TvMain, capGrid);
+                if (!pitOut) { Add(K.BoxOut, DBoxOut, null); Add(K.PitExit, DPitExit, capPit); Add(K.GridTv, TvMain, capGrid); } // (pit-out: the formation lap takes it from the box)
             }
             else
             {
@@ -476,7 +498,7 @@ public partial class GameManager
             var pc = g.pitCrew;
             if (pc == null || crewFrom < 0f) return;
             crewT = Mathf.Min(CrewHeld + Mathf.Max(0f, moveAt > 0f ? T - (moveAt - MoveDelay) : 0f), PitCrew.ReleaseT + 1.9f);
-            bool want = boxRun != null && T >= crewFrom - DipHalf && T < cutAt;
+            bool want = boxRun != null && T >= crewFrom - DipHalf && (cutAt < 0f || T < cutAt);
             if (want && !crewOn) crewOn = pc.Begin(-1, bay, PlayerSuit.Current, Weather.Stripe(g.carSet), Weather.Stripe(g.carSet), 0f, g.PlayerPitModel, crewClock);
             else if (!want && crewOn) { crewOn = false; if (pc.Owns(-1)) pc.Stop(); }
         }
@@ -621,7 +643,7 @@ public partial class GameManager
             else
             {
                 // along his car to the cockpit (from behind it): he slows, stops, turns to the car and stands as the
-                // menu driver does; a hand on the tub, a look into the cockpit, then a hand to his visor
+                // menu driver does; a hand on the tub, a look into the cockpit (no hand to the visor: Adi, Dec 7)
                 // (in the pit box: straight out of the back of the garage to the car's side, at most WalkV)
                 CarFrame(out Vector3 c, out Vector3 f, out float along);
                 float wt = walkTime;
@@ -650,14 +672,9 @@ public partial class GameManager
                 float onTub = Smooth((rt - (wt + 0.1f)) / 0.45f);
                 if (helm != null && edgeEnd > 0f) onTub *= 1f - Smooth((T - (edgeEnd - 1.95f)) / 0.3f); // (both hands go to the helmet)
                 rig.Arm(noseLeft, rim, onTub, -face + Vector3.up * 0.3f);
-                // the other hand to the visor at the end of the edge shot (it comes down in the onboard)
-                float visor = edgeEnd > 0f && helm == null ? Smooth((T - (edgeEnd - 0.95f)) / 0.45f) : 0f;
-                if (visor > 0.001f)
-                {
-                    float side = noseLeft ? 1f : -1f; // the visor hand is the other one
-                    Vector3 hp = rig.b[People.JHead].position;
-                    rig.Arm(!noseLeft, hp + fwd * 0.17f + right * (0.05f * side) - up * (0.02f + 0.05f * Smooth((T - (edgeEnd - 0.45f)) / 0.35f)), visor, right * side - up * 0.6f);
-                }
+                // (no hand to the visor: it read as a hand moving inside the helmet, Adi Dec 7; the visor comes down in the
+                // onboard, Gui)
+                const float visor = 0f;
                 // the head: ahead while walking, into the cockpit as he arrives, then up (ready)
                 Vector3 head = rig.b[People.JHead].position;
                 Vector3 cockpit = c + f * (along + 0.1f) + Vector3.up * 0.75f;
@@ -1129,7 +1146,8 @@ public partial class GameManager
 
         // ---------------------------------------------------------------- the end: everything back as it was
         // (full: the formation lap follows, GameManagerFormation.cs)
-        void End() { bool f = full; var gm = g; gm.PreRaceAbort(); if (f) gm.FormAfterTyres(); } // the starting tyres, then the formation lap
+        // the starting tyres, then the formation lap; from the pits: the lap starts in the box, the card over it
+        void End() { bool f = full, po = pitOut; var gm = g; gm.PreRaceAbort(); if (po) gm.FormBeginPits(); else if (f) gm.FormAfterTyres(); }
 
         // played out, skipped, dropped by a new start or an error: all restore the same things (GameManager.PreRaceAbort)
         public void Finish()

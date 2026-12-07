@@ -1,7 +1,7 @@
 // PeoplePits.cs — the people around the pit boxes that are not the stop crew (PitCrew.cs): engineers on stools at the
 // garage desks and on the pit-wall stands (headsets, seated, now and then talking), a mechanic in each detailed garage
 // (arms folded / working at the trolley), and a few team members walking along the garage fronts (they turn back
-// before a box where a stop is on). Placed by PitGarage (Spot) at the player's box and two either side; the other teams'
+// before a box where a stop is on; hidden while the cars drive out of the garages, PitGarage.PitOutClear). Placed by PitGarage (Spot) at the player's box and two either side; the other teams'
 // boxes have the same engineers baked into a static mesh (PitGarage.BakeCrews). Rigs from People.cs (realistic People2
 // bodies when the packs are there: People.CrewBodyOf = the Rocketbox engineers (team shirts, headsets) mixed with the Mixamo
 // crew, a Rocketbox marshal among the walkers; mocap walk / idle / talk when the private Mixamo pack is there).
@@ -78,7 +78,7 @@ public sealed class PeoplePits : MonoBehaviour
             if (ag.walker) Walk(ag, dt);
             Vector3 at = ag.walker ? Vector3.Lerp(ag.a, ag.b, ag.x / Mathf.Max(ag.len, 0.01f)) : ag.s.pos;
             float d = (at - cp).magnitude;
-            if (d > 230f) { r.Show(false); continue; }
+            if (d > 230f || (ag.walker && PitGarage.PitOutClear)) { r.Show(false); continue; } // (the cars drive out of the garages: PitGarage.PitOutClear)
             r.Show(true);
             r.SetLodAt(d);
             bool animate = !ag.posed || People.AnimDue(d, frame, i); // rate by distance (People.AnimDue)
