@@ -791,7 +791,8 @@ public class PitCrew : MonoBehaviour
         r.Arm(false, F.MultiplyPoint3x4(tr), wr);
         // arms crossed: the forearms kept off each other (the clip's pass through on some bodies), at full weight all
         // through the folding and the unfolding too (a fading weight let the hands slide through each other as they parted)
-        if (k.p.c == People.FoldArms || k.q2.c == People.FoldArms) FilmActor.SeparateForearms(r, r.tr.forward, r.tr.right, 1f);
+        if (k.p.c == People.FoldArms || k.q2.c == People.FoldArms)
+            FilmActor.SeparateForearms(r, r.tr.forward, r.tr.right, 1f, k.p.c != k.q2.c && x > 0f && x < 1f ? 0.09f : 0f);
         // head: look at what matters now, wandering a little
         {
             Vector3 lt = LookAt(p, s, lift) + rx * (1.2f * (Mathf.PerlinNoise(rt * 0.27f, p.seed * 0.71f) - 0.5f));

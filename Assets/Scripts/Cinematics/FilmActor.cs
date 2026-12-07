@@ -311,13 +311,16 @@ public sealed class FilmActor
     // folded arms: on some bodies the fold clip's forearms pass through each other (the pose audit, PoseAudit.cs); the
     // outer forearm is lifted off the inner one, out to two forearms' thickness, by weight w. Two passes, no allocation.
     // (Also PitCrew's watching mechanic, arms crossed.)
-    public static void SeparateForearms(People.Rig rig, Vector3 fwd, Vector3 right, float w)
+    // reach > 0: each forearm's segment runs on past the wrist by that much (m at scale 1), so the hands are kept apart
+    // too (arms unfolding: the hands slide out past each other)
+    public static void SeparateForearms(People.Rig rig, Vector3 fwd, Vector3 right, float w, float reach = 0f)
     {
         if (w <= 0.001f) return;
-        var b = rig.b; float need = 0.075f * rig.scale;
+        var b = rig.b; float need = 0.075f * rig.scale, ext = reach * rig.scale;
         for (int it = 0; it < 2; it++)
         {
             Vector3 eL = b[People.JLoL].position, wL = b[People.JHandL].position, eR = b[People.JLoR].position, wR = b[People.JHandR].position;
+            if (ext > 0f) { wL += (wL - eL).normalized * ext; wR += (wR - eR).normalized * ext; }
             float d = float.MaxValue;
             for (int i = 0; i <= 6; i++) { float x = SegPoint(eR, wR, Vector3.Lerp(eL, wL, i / 6f)); if (x < d) d = x; }
             for (int i = 0; i <= 6; i++) { float x = SegPoint(eL, wL, Vector3.Lerp(eR, wR, i / 6f)); if (x < d) d = x; }

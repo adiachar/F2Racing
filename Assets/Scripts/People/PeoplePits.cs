@@ -82,7 +82,7 @@ public sealed class PeoplePits : MonoBehaviour
             r.Show(true);
             r.SetLodAt(d);
             bool animate = !ag.posed || People.AnimDue(d, frame, i); // rate by distance (People.AnimDue)
-            if (animate) { Pose(ag, now); ag.posed = true; }
+            if (animate) { Pose(ag, now, d); ag.posed = true; }
             if (d < 120f)
             {
                 Vector3 pel = r.Pelvis; pel.y = ag.walker ? r.tr.position.y : ag.s.pos.y; // (seated: the floor under the stool)
@@ -113,7 +113,7 @@ public sealed class PeoplePits : MonoBehaviour
         else if (ag.x <= 0f) { ag.x = 0f; ag.dir = 1f; ag.pause = 1.5f + 2f * Hash(ag.s.seed, (int)ag.dist + 1); }
     }
 
-    void Pose(Agent ag, float now)
+    void Pose(Agent ag, float now, float d)
     {
         var r = ag.rig; float t = now + ag.s.seed * 0.731f;
         if (ag.walker)
@@ -140,7 +140,10 @@ public sealed class PeoplePits : MonoBehaviour
                 if (talk > 0f) { People.Sample(People.SitTalk, t, buf2); People.Blend(buf, buf2, talk, buf); }
                 break;
             }
-            case 1: r.Place(pos, yw); People.Sample(People.FoldArms, t, buf); break;
+            case 1:
+                r.Place(pos, yw); People.Sample(People.FoldArms, t, buf); r.Apply(buf);
+                if (d < 40f) FilmActor.SeparateForearms(r, r.tr.forward, r.tr.right, 1f); // (arms folded: the clip's forearms pass through each other on some bodies; near only)
+                return;
             case 2: r.Place(pos, yw); People.Sample(s.kind == 1 ? ((s.seed & 1) == 0 || !People.Mocap ? People.Headset : People.MTalk2) : People.MTalk, t, buf); break;
             default: r.Place(pos, yw); People.Sample(People.Interact, t, buf); break;
         }
