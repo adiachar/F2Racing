@@ -452,7 +452,7 @@ public class DebugShots : MonoBehaviour
                 if (f == "#post") gm.ShotPost(0f, aPos, aFull); else if (f == "#intro") gm.ShotIntro(0f); else gm.ShotStory(f, 0f, aRound);
                 float a0 = Time.realtimeSinceStartup; int af0 = Time.frameCount;
                 while (Time.frameCount - af0 < 8 || Time.realtimeSinceStartup - a0 < settle + warm) yield return null;
-                float len = f == "#post" ? gm.ShotPostLen : f == "#intro" ? gm.ShotIntroLen : gm.StoryShotLen;
+                float len = f == "#post" ? gm.ShotPostLen : f == "#intro" ? gm.ShotIntroLen + GetF(q, "auditplus", 30f) : gm.StoryShotLen; // (intro: on into the pit-out)
                 Debug.Log("AUDIT_FILM " + tag + " len=" + len.ToString("0.00", CultureInfo.InvariantCulture));
                 for (float t = 0f; t <= len + 1e-3f; t += step)
                 {

@@ -1324,7 +1324,7 @@ public partial class GameManager
             if (drv != null) { drv.shake = sh; drv.shakeAt = meet; }
             // (a warm one: his left hand comes over the clasped hands; a hand on the shoulder face to face is past arm's reach)
             float pat = Ramp(lt, 3.45f, 0.4f) * (1f - Ramp(lt, 4.75f, 0.4f));
-            if (mate != null) { mate.shake = sh; mate.shakeAt = meet; mate.pat = pat; mate.patAt = meet + Vector3.up * 0.075f; mate.patHand = -1; }
+            if (mate != null) { mate.shake = sh; mate.shakeAt = meet; mate.pat = pat; mate.patAt = meet + Vector3.up * 0.088f; mate.patHand = -1; }
             // after it: both look at the car, the team-mate talks, the player nods
             float atCar = Ramp(lt, 5.4f, 0.6f);
             Look(drv, Vector3.Lerp(Vector3.Lerp(nose, mh, Ramp(lt, 1.3f, 0.6f)), cockpit, atCar * 0.8f), 0.85f);

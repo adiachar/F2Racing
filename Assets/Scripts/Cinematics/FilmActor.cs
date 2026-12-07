@@ -40,7 +40,7 @@ public sealed class FilmActor
 
     readonly BodyClear clear;
     // the hands at rest (a straight wrist) and the palm's direction in the hand's own frame (the rest pose is a T-pose: palms down)
-    readonly Quaternion restHandL, restHandR; readonly Vector3 palmL, palmR;
+    readonly Quaternion restHandL, restHandR; readonly Vector3 palmL, palmR, finL, finR; // (and the fingers' direction)
     static readonly People.PoseBuf pa = new People.PoseBuf(), pb = new People.PoseBuf();
 
     public FilmActor(People.Rig r, bool solveBody)
@@ -48,7 +48,9 @@ public sealed class FilmActor
         rig = r;
         { Transform hl = r.b[People.JHandL], hr = r.b[People.JHandR];
           restHandL = hl.localRotation; restHandR = hr.localRotation;
-          palmL = Quaternion.Inverse(hl.rotation) * Vector3.down; palmR = Quaternion.Inverse(hr.rotation) * Vector3.down; }
+          palmL = Quaternion.Inverse(hl.rotation) * Vector3.down; palmR = Quaternion.Inverse(hr.rotation) * Vector3.down;
+          finL = Quaternion.Inverse(hl.rotation) * (hl.position - r.b[People.JLoL].position).normalized;
+          finR = Quaternion.Inverse(hr.rotation) * (hr.position - r.b[People.JLoR].position).normalized; }
         if (solveBody)
         {
             var smr = r.go.GetComponent<SkinnedMeshRenderer>();
@@ -71,6 +73,18 @@ public sealed class FilmActor
         n -= a * Vector3.Dot(n, a); want -= a * Vector3.Dot(want, a);
         if (n.sqrMagnitude < 1e-6f || want.sqrMagnitude < 1e-6f) return;
         L.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(n, want, a) * Mathf.Clamp01(w), a) * L.rotation;
+    }
+    // the wrist bent sideways (about the palm's normal, at most maxDeg) so the fingers point along `want`, by weight w:
+    // two clapping hands come in along converging forearms, and their fingers would cross through each other
+    void Fingers(bool left, Vector3 want, float w, float maxDeg)
+    {
+        if (w <= 0.001f) return;
+        Transform H = rig.b[left ? People.JHandL : People.JHandR];
+        Vector3 n = H.rotation * (left ? palmL : palmR), f = H.rotation * (left ? finL : finR);
+        want -= n * Vector3.Dot(want, n); f -= n * Vector3.Dot(f, n);
+        if (want.sqrMagnitude < 1e-6f || f.sqrMagnitude < 1e-6f) return;
+        float a = Mathf.Clamp(Vector3.SignedAngle(f, want, n), -maxDeg, maxDeg) * Mathf.Clamp01(w);
+        H.rotation = Quaternion.AngleAxis(a, n) * H.rotation;
     }
     static void Turn(Transform b, float deg, Vector3 axis) { b.rotation = Quaternion.AngleAxis(deg, axis) * b.rotation; }
     static float Wave01(float t, float hz) => 0.5f - 0.5f * Mathf.Cos(t * hz * 2f * Mathf.PI);
@@ -137,11 +151,12 @@ public sealed class FilmActor
         {
             // hands meet in front of the chest ~2.2 times a second (they close fast, open slower)
             float ph = Mathf.Repeat(tt * 2.2f, 1f), open = ph < 0.25f ? 1f - ph / 0.25f : (ph - 0.25f) / 0.75f;
-            open = 0.018f + 0.10f * Mathf.Sqrt(Mathf.Clamp01(open));
-            Vector3 c = chest + fwd * (0.30f * s) - up * (0.10f * s);
+            open = 0.024f + 0.10f * Mathf.Sqrt(Mathf.Clamp01(open));
+            Vector3 c = chest + fwd * (0.34f * s) - up * (0.10f * s);
             r.Arm(true, c - right * (open * s), clap, -right - up * 0.7f);
             r.Arm(false, c + right * (open * s), clap, right - up * 0.7f);
             Palm(true, right + up * 0.2f, clap); Palm(false, -right + up * 0.2f, clap);   // (palms facing)
+            Fingers(true, fwd + up * 0.5f, clap, 40f); Fingers(false, fwd + up * 0.5f, clap, 40f); // (side by side, not through each other)
         }
         if (cheer > 0.001f)
         {
@@ -203,11 +218,12 @@ public sealed class FilmActor
                 var ob = patOn.rig.b; Vector3 sl = ob[People.JUpL].position, sr = ob[People.JUpR].position, me = b[People.JSpine3].position;
                 pt = ((sl - me).sqrMagnitude < (sr - me).sqrMagnitude ? sl : sr) + up * (0.06f * s);
             }
+            else if (shake > 0.001f) pt += up * (0.03f * s * Mathf.Sin(t * 1.6f * TwoPi) * shake); // (over the clasped hands: it rides their pumping)
             bool lh = patHand != 0 ? patHand < 0 : Vector3.Dot(pt - pos, right) < 0f; float sd = lh ? -1f : 1f;
             r.Arm(lh, pt, pat, right * (0.6f * sd) - up * 0.7f - fwd * 0.2f);
             Palm(lh, -up, pat);
         }
-        if (fold > 0.5f) Unfold(fwd, right, s);
+        if (fold > 0.5f) SeparateForearms(r, fwd, right, fold);
         // nothing inside the body: the hands and forearms pushed out of the torso and the thighs
         if (clear != null && stand > 0.5f && fold < 0.5f && cheer < 0.5f && shake < 0.5f && pat < 0.5f)
             clear.Solve(-fwd - right * 0.6f, -fwd + right * 0.6f);
@@ -260,10 +276,12 @@ public sealed class FilmActor
     }
 
     // folded arms: on some bodies the fold clip's forearms pass through each other (the pose audit, PoseAudit.cs); the
-    // outer forearm is lifted off the inner one, out to two forearms' thickness. Two passes, no allocation.
-    void Unfold(Vector3 fwd, Vector3 right, float s)
+    // outer forearm is lifted off the inner one, out to two forearms' thickness, by weight w. Two passes, no allocation.
+    // (Also PitCrew's watching mechanic, arms crossed.)
+    public static void SeparateForearms(People.Rig rig, Vector3 fwd, Vector3 right, float w)
     {
-        var b = rig.b; float need = 0.075f * s;
+        if (w <= 0.001f) return;
+        var b = rig.b; float need = 0.075f * rig.scale;
         for (int it = 0; it < 2; it++)
         {
             Vector3 eL = b[People.JLoL].position, wL = b[People.JHandL].position, eR = b[People.JLoR].position, wR = b[People.JHandR].position;
@@ -273,7 +291,7 @@ public sealed class FilmActor
             if (d >= need) return;
             Vector3 c = b[People.JSpine3].position;
             bool leftOut = Vector3.Dot((eL + wL) * 0.5f - c, fwd) > Vector3.Dot((eR + wR) * 0.5f - c, fwd);
-            rig.Arm(leftOut, rig.Palm(leftOut) + fwd * ((need - d) * 1.6f), fold, (leftOut ? -right : right) - Vector3.up * 0.5f);
+            rig.Arm(leftOut, rig.Palm(leftOut) + fwd * ((need - d) * 1.6f), w, (leftOut ? -right : right) - Vector3.up * 0.5f);
         }
     }
     static float SegPoint(Vector3 a, Vector3 b, Vector3 p)

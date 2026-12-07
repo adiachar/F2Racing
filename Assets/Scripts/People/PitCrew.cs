@@ -463,10 +463,12 @@ public class PitCrew : MonoBehaviour
             K(A, U(1.7f), f - sf * 0.85f, a, Ready), K(0.1f, U(1.7f), f - sf * 0.85f, a, Ready),
             K(0.24f, U(1.8f), f - sf * 0.9f, a, ReadyBack, 0f, 2),
             K(0.5f, U(0.58f), f - sf * 0.12f, a, Low, 0f, 1), K(TOff, U(0.55f), f - sf * 0.06f, a, Low),
-            K(0.88f, U(1.25f), f - sf * 0.15f, a, Carry), K(1.05f, U(1.9f), f - sf * 0.45f, ad, Carry), K(1.36f, U(2.85f), f - sf * 1.45f, ad, Carry),
-            K(1.46f, U(2.9f), f - sf * 1.5f, ad, Low, 0f, 1), K(TDrop, U(2.9f), f - sf * 1.5f, ad, Low),
-            K(1.9f, U(2.95f), f - sf * 1.5f, ad, Stand), K(2.3f, U(3.0f), f - sf * 1.5f, a, Rest),
-            K(2.85f, U(3.0f), f - sf * 1.5f, a, After(p), 0f, 1), K(3.6f, U(3.0f), f - sf * 1.5f, a, Rest),
+            // (the old wheel put down beside its own axle, inboard: the front and the rear man of a side 1.3 m apart, not
+            // in one spot as before, where they stood inside each other)
+            K(0.88f, U(1.25f), f - sf * 0.15f, a, Carry), K(1.05f, U(1.9f), f - sf * 0.4f, ad, Carry), K(1.36f, U(2.85f), f - sf * 0.88f, ad, Carry),
+            K(1.46f, U(2.9f), f - sf * 0.9f, ad, Low, 0f, 1), K(TDrop, U(2.9f), f - sf * 0.9f, ad, Low),
+            K(1.9f, U(2.95f), f - sf * 0.9f, ad, Stand), K(2.3f, U(3.0f), f - sf * 0.9f, a, Rest),
+            K(2.85f, U(3.0f), f - sf * 0.9f, a, After(p), 0f, 1), K(3.6f, U(3.0f), f - sf * 0.9f, a, Rest),
         };
     }
     Key[] OnKeys(int c, Person p)
@@ -477,8 +479,10 @@ public class PitCrew : MonoBehaviour
         {
             K(A, U(3.0f), f + sf * 1.4f, a, Carry, 1f), K(0.26f, U(3.0f), f + sf * 1.4f, a, Carry, 1f),
             K(0.62f, U(1.6f), f + sf * 0.4f, a, Carry, 1f), K(0.88f, U(0.62f), f + sf * 0.05f, a, Low, 1f),
-            K(TOn, U(0.56f), f, a, Low, 1f), K(1.24f, U(1.2f), f + sf * 0.3f, a, Ready, 0f, 1), K(1.6f, U(1.75f), f + sf * 0.8f, a, Rest),
-            K(2.85f, U(1.75f), f + sf * 0.8f, a, After(p), 0f, 1), K(3.6f, U(1.75f), f + sf * 0.8f, a, Rest),
+            // (then a step back and inboard of the wheel: the gunner stands up behind it, at f + 0.8 — both there stood
+            // inside each other)
+            K(TOn, U(0.56f), f, a, Low, 1f), K(1.24f, U(1.2f), f + sf * 0.1f, a, Ready, 0f, 1), K(1.6f, U(1.75f), f - sf * 0.25f, a, Rest),
+            K(2.85f, U(1.75f), f - sf * 0.25f, a, After(p), 0f, 1), K(3.6f, U(1.75f), f - sf * 0.25f, a, Rest),
         };
     }
     // the side stabilisers: hands on the car's sides at the cockpit while it is in the air
@@ -785,6 +789,9 @@ public class PitCrew : MonoBehaviour
         if (pt > 0.001f) { Vector3 po = Ro(new Vector3(0.42f, 1.42f, 0.62f)); tr = wr > 0f ? Vector3.Lerp(tr, po, pt) : po; wr = Mathf.Max(wr, pt); }
         r.Arm(true, F.MultiplyPoint3x4(tl), wl);
         r.Arm(false, F.MultiplyPoint3x4(tr), wr);
+        // arms crossed: the forearms kept off each other (the clip's pass through on some bodies)
+        float crossW = (k.p.c == People.FoldArms ? 1f - x : 0f) + (k.q2.c == People.FoldArms ? x : 0f);
+        if (crossW > 0.001f) FilmActor.SeparateForearms(r, r.tr.forward, r.tr.right, crossW);
         // head: look at what matters now, wandering a little
         {
             Vector3 lt = LookAt(p, s, lift) + rx * (1.2f * (Mathf.PerlinNoise(rt * 0.27f, p.seed * 0.71f) - 0.5f));
