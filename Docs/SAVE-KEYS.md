@@ -69,6 +69,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `hudMapMode2` | Int | Radar.cs |
 | `hudSectors` | Int | GameManagerSettings.cs |
 | `hudTower` | Int | GameManagerSettings.cs |
+| `hudNameTags` | Int | GameManagerSettings.cs |
 | `laps` | Int | MenuUI.cs, MenuPlay.cs |
 | `lineMode` | Int | GameManager.cs |
 | `livery` | Int | Livery.cs |
