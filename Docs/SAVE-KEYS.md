@@ -9,10 +9,9 @@ Guard: `cd Tools/CompileCheck && dotnet run -c Release -- keys ../../Assets/Scri
 writes (constants folded, helpers followed to their callers) and fails if one is missing from this table or listed here
 but gone from the code. New key: add a row. Removed on purpose: delete the row.
 
-## PlayerPrefs (123 keys)
+## PlayerPrefs (122 keys)
 | key | type | used in |
 |---|---|---|
-| `LensFlare` | Int | GameManagerSettings.cs, LensFlare.cs |
 | `abs` | Int | GameManager.cs |
 | `aeroPct` | Int | GameManagerSettings.cs |
 | `bal` | Int | GameManagerSettings.cs |
