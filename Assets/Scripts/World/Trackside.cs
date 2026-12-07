@@ -2086,22 +2086,22 @@ public static class Trackside
         // inside the circuit's own flat ground (RealWorld ramps into the real terrain beyond it) and off whatever the real
         // map builds there later (RealWorld.MapClash: buildings, water, paddock paving, roads). The crowd is cards in the
         // crowd layer (Standing, as the stands' standing rows); flags, banners, gazebos, toilets and trucks are boxes in
-        // the atlas mesh (no draw call); footprints keep the trees and the map's service roads out. Medium: up to 7 zones,
-        // two rows, toilets and a food truck; High: 11, three rows, gazebos too; Ultra: 15. Low: none.
+        // the atlas mesh (no draw call); footprints keep the trees and the map's service roads out. Medium: up to 12 zones,
+        // two rows, toilets and a food truck; High: 18, three rows, gazebos too; Ultra: 24. Low: none.
         if (!low && !street && fences)
         {
-            int maxZ = ultra ? 15 : high ? 11 : 7, rowsZ = high ? 3 : 2, segN = Mathf.Max(1, Mathf.RoundToInt(6f / ds)), zoneNo = 0;
+            int maxZ = ultra ? 24 : high ? 18 : 12, rowsZ = high ? 3 : 2, segN = Mathf.Max(1, Mathf.RoundToInt(6f / ds)), zoneNo = 0;
             float flatOut = Mathf.Min(wallLat + 16f, hw + Mathf.Max(Environment.Cur.flatTo - 2f, 12f)) + 8f; // (RealWorld.Prepare's c0)
-            var zAt = new List<int>(); var zFeet = new List<Vector4>();
+            var zAt = new List<int>(); var zFeet = new List<Vector4>(); var zSg = new List<int>(); int rFence = 0, rFlat = 0, rFree = 0, rMap = 0, rSmall = 0;
             // candidates: the outside of the corners (sharpest first: the best views), then the fenced straights every
-            // 280 m, sides alternating
+            // 220 m, sides alternating
             var cI = new List<int>(); var cS = new List<int>(); var cLo = new List<int>(); var cHi = new List<int>();
             foreach (int apex in corners)
             {
                 if (curvAbs[apex] < 1f / 450f) continue;
-                cI.Add(apex); cS.Add(Outside(apex)); cLo.Add(-Mathf.RoundToInt(50f / ds)); cHi.Add(Mathf.RoundToInt(90f / ds));
+                cI.Add(apex); cS.Add(Outside(apex)); cLo.Add(-Mathf.RoundToInt(60f / ds)); cHi.Add(Mathf.RoundToInt(120f / ds));
             }
-            int stStep = Mathf.Max(1, Mathf.RoundToInt(280f / ds)), stHalf = Mathf.RoundToInt(55f / ds);
+            int stStep = Mathf.Max(1, Mathf.RoundToInt(220f / ds)), stHalf = Mathf.RoundToInt(60f / ds);
             for (int i = stStep / 2, k = 0; i < N; i += stStep, k++)
             {
                 float kk = 0f; for (int j = -stHalf; j <= stHalf; j += 2) kk = Mathf.Max(kk, curvAbs[W(i + j)]);
@@ -2130,14 +2130,14 @@ public static class Trackside
             for (int ci = 0; ci < cI.Count && zAt.Count < maxZ; ci++)
             {
                 int apex = cI[ci], sg = cS[ci], s = SI(sg), cards = 0, firstJ = int.MaxValue, lastJ = int.MinValue;
-                bool near = false; foreach (int u in zAt) if (Gap(u, apex) < Mathf.RoundToInt(230f / ds)) near = true;
+                bool near = false; foreach (int u in zAt) if (Gap(u, apex) < Mathf.RoundToInt(170f / ds)) near = true;
                 if (near) continue;
                 zFeet.Clear();
                 float lastRow0 = 3.3f;
                 for (int j = cLo[ci]; j + segN <= cHi[ci]; j += segN)
                 {
                     int i0 = W(apex + j), i1 = W(apex + j + segN);
-                    if (!fenceZ[s, i0] || !fenceZ[s, i1] || InPit(i0, sg) || InPit(i1, sg)) continue;
+                    if (!fenceZ[s, i0] || !fenceZ[s, i1] || InPit(i0, sg) || InPit(i1, sg)) { rFence++; continue; }
                     if (Rand(i0, 120) < 0.1f) continue; // people stand in clusters: a gap now and then
                     var p0 = t.pts[i0]; var p1 = t.pts[i1];
                     Vector3 D0 = Nrm(p0) * sg, D1 = Nrm(p1) * sg, Dm = (D0 + D1).normalized;
@@ -2150,9 +2150,11 @@ public static class Trackside
                         float o0 = Off(i0, sg) + back, o1 = Off(i1, sg) + back;
                         Vector3 a = P(p0) + D0 * o0, b = P(p1) + D1 * o1, mid = (a + b) * 0.5f;
                         float len = (b - a).magnitude;
-                        prev = len >= 2f && len <= 3f * segN * ds && Mathf.Max(o0, o1) < flatOut - 1f
-                            && Free(a, o0 - 2f) && Free(b, o1 - 2f) && Free(mid, (o0 + o1) * 0.5f - 2f) && !RealWorld.MapClash(mid.x, mid.z, 1.5f);
-                        if (!prev) break;
+                        bool okFlat = Mathf.Max(o0, o1) < flatOut - 1f;
+                        bool okFree = okFlat && Free(a, o0 - 2f) && Free(b, o1 - 2f) && Free(mid, (o0 + o1) * 0.5f - 2f);
+                        bool okMap = okFree && !RealWorld.MapClash(mid.x, mid.z, 1.5f);
+                        prev = len >= 2f && len <= 3f * segN * ds && okMap;
+                        if (!prev) { if (row == 0) { if (!okFlat) rFlat++; else if (!okFree) rFree++; else if (!okMap) rMap++; } break; }
                         // each row a little higher than the one in front (the back rows stand on the bank, on tiptoe)
                         Fans(a, b, row * 0.22f, Dm, (int)(Rand(i0, 95 + row) * 3f) % 3, 8800 + i0 * 3 + row);
                         zFeet.Add(new Vector4(mid.x, mid.z, b.x - a.x, b.z - a.z));
@@ -2181,14 +2183,14 @@ public static class Trackside
                         aoOn = true;
                     }
                 }
-                if (cards < 6) { foreach (var fp in zFeet) { var dir = new Vector3(fp.z, 0f, fp.w); AddFoot(new Vector3(fp.x, 0f, fp.y), dir, dir.magnitude * 0.5f, 1.2f); } continue; }
+                if (cards < 6) { rSmall++; foreach (var fp in zFeet) { var dir = new Vector3(fp.z, 0f, fp.w); AddFoot(new Vector3(fp.x, 0f, fp.y), dir, dir.magnitude * 0.5f, 1.2f); } continue; }
                 // footprints only now: Free above must not see this zone's own cards
                 foreach (var fp in zFeet)
                 {
                     var dir = new Vector3(fp.z, 0f, fp.w);
                     AddFoot(new Vector3(fp.x, 0f, fp.y), dir, dir.magnitude * 0.5f, 1.2f);
                 }
-                zAt.Add(apex);
+                zAt.Add(apex); zSg.Add(sg);
                 // the fan zone behind the crowd: one or two units along the stretch the crowd covers
                 float rowsBack = 3.3f + rowsZ * 1.05f + 0.5f;
                 int units = 0, zn = zoneNo++;
@@ -2266,8 +2268,10 @@ public static class Trackside
                 }
             }
             // (load time only) where the zones went, in metres along the lap: for the screenshot spots
-            var zl = new System.Text.StringBuilder("[Trackside] fan zones:");
-            foreach (int u in zAt) zl.Append(' ').Append(Mathf.RoundToInt(u * ds));
+            var zl = new System.Text.StringBuilder("[Trackside] fan zones ").Append(zAt.Count).Append('/').Append(cI.Count)
+                .Append(" (segments off: fence ").Append(rFence).Append(", flat ").Append(rFlat).Append(", free ").Append(rFree)
+                .Append(", map ").Append(rMap).Append("; small zones ").Append(rSmall).Append("):");
+            for (int u = 0; u < zAt.Count; u++) zl.Append(' ').Append(Mathf.RoundToInt(zAt[u] * ds)).Append(zSg[u] > 0 ? '+' : '-');
             Debug.Log(zl.ToString());
         }
 
