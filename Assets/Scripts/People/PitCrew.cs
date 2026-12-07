@@ -782,7 +782,9 @@ public class PitCrew : MonoBehaviour
             case Ext: tr = Ro(new Vector3(0.24f, 0.86f, 0.06f)); wr = 1f; break; // the extinguisher at the side
         }
         // arms raised (signal "done", celebration with fist pumps after the release) and the release man pointing the car out
-        float rl = Mathf.Lerp(k.p.rl, k.q2.rl, x), rr = Mathf.Lerp(k.p.rr, k.q2.rr, x), pt = Mathf.Lerp(k.p.pt, k.q2.pt, x);
+        // (both arms going up from a pose without: the arms' IK leads the clip blend, whose half-blended arms crossed in front)
+        float xa = k.q2.rl > 0f && k.q2.rr > 0f && k.p.rl <= 0f && k.p.rr <= 0f ? Mathf.Clamp01(x * 2.5f) : x;
+        float rl = Mathf.Lerp(k.p.rl, k.q2.rl, xa), rr = Mathf.Lerp(k.p.rr, k.q2.rr, xa), pt = Mathf.Lerp(k.p.pt, k.q2.pt, x);
         float pump = st == St.Run && s > Release - 0.1f ? Mathf.Sin(rt * 8.5f + p.seed * 1.37f) : 0f;
         if (rl > 0.001f) { Vector3 up = Ro(new Vector3(-0.2f, 2.0f + 0.07f * pump, 0.1f)); tl = wl > 0f ? Vector3.Lerp(tl, up, rl) : up; wl = Mathf.Max(wl, rl); }
         if (rr > 0.001f) { Vector3 up = Ro(new Vector3(0.2f, 2.0f - 0.07f * pump, 0.1f)); tr = wr > 0f ? Vector3.Lerp(tr, up, rr) : up; wr = Mathf.Max(wr, rr); }
@@ -790,9 +792,11 @@ public class PitCrew : MonoBehaviour
         r.Arm(true, F.MultiplyPoint3x4(tl), wl);
         r.Arm(false, F.MultiplyPoint3x4(tr), wr);
         // arms crossed: the forearms kept off each other (the clip's pass through on some bodies), at full weight all
-        // through the folding and the unfolding too (a fading weight let the hands slide through each other as they parted)
-        if (k.p.c == People.FoldArms || k.q2.c == People.FoldArms)
-            FilmActor.SeparateForearms(r, r.tr.forward, r.tr.right, 1f, k.p.c != k.q2.c && x > 0f && x < 1f ? 0.09f : 0f);
+        // through the folding and the unfolding too; and the onlookers' hands kept apart while they change pose (two
+        // clips half blended slid the hands through each other)
+        bool folded = k.p.c == People.FoldArms || k.q2.c == People.FoldArms;
+        bool changing = k.p.c != k.q2.c && x > 0f && x < 1f && (p.role == Watch || p.role == Eng);
+        if (folded || changing) FilmActor.SeparateForearms(r, r.tr.forward, r.tr.right, 1f, changing ? 0.09f : 0f);
         // head: look at what matters now, wandering a little
         {
             Vector3 lt = LookAt(p, s, lift) + rx * (1.2f * (Mathf.PerlinNoise(rt * 0.27f, p.seed * 0.71f) - 0.5f));
