@@ -418,7 +418,7 @@ namespace FormulaSim
         public double lockV = double.NaN, csBlend, lockAngle;
         public double wR = double.NaN;      // rear wheel spin speed (rad/s)
         public double slipRatioR, Fdrive, FxR, DR, torque;
-        public double FyFNow, FyRNow, DFNow, MzDiff; // diagnostics (PhysicsCheck): side forces (N, car frame, + = left), front grip, diff yaw moment
+        public double FyFNow, FyRNow, DFNow, MzDiff, FxFNow, FxRNow, AirYNow, ResistNow; // diagnostics (PhysicsCheck): tyre forces (N, car frame, + = forwards / left), front grip, diff yaw moment, side air, drag + rolling
         public double aeroX;                // 0 = wings closed (corner mode), 1 = open (straight mode)
         public double ersEnergy = double.NaN, ersHarvested, ersKw; // battery (J), harvested this lap (J), MGU-K power now (kW, - = charging)
         // fuel (kg) left, used this lap / last lap, and the car's mass now (kg)
@@ -1254,14 +1254,15 @@ namespace FormulaSim
 
             // ---------- integrate ----------
             double cd = Math.Cos(delta), sd = Math.Sin(delta);
-            FyFNow = FxF * sd + FyF * cd; FyRNow = FyR; DFNow = DF;
+            FyFNow = FxF * sd + FyF * cd; FyRNow = FyR; DFNow = DF; FxFNow = FxF * cd - FyF * sd; FxRNow = FxRl; ResistNow = resist; AirYNow = 0;
             double Fx = FxF * cd - FyF * sd + FxRl - resist - m * G * grade; // gravity pulls the car back on a climb
             double Fy = FxF * sd + FyF * cd + FyR + m * G * Math.Sin(bank); // on a banked road gravity pulls down the slope
             if (c.sideDragA > 0 && (beta > 0.14 || beta < -0.14))
             {
                 // sliding well sideways: the air pushes on the car's side (CarConfig.sideDragA), faded in from 8 to 16 deg
                 double ks = Math.Min(1, (Math.Abs(beta) - 0.14) / 0.14);
-                Fy -= 0.5 * RHO * c.sideDragA * Math.Abs(vy) * vy * ks * ks * (3 - 2 * ks);
+                AirYNow = -0.5 * RHO * c.sideDragA * Math.Abs(vy) * vy * ks * ks * (3 - 2 * ks);
+                Fy += AirYNow;
             }
             double Mz = a * (FxF * sd + FyF * cd) - b * FyR + (c.track / 2) * (dragL - dragR) * dir;
             if (gFR + gFL > 0 && speed > LowV)
