@@ -4,10 +4,16 @@
 // (Adi: "in every story see through every frames ... the hand cross each other and move inside the helmet".)
 // Each hit is one console line "AUDIT <film> t=<s> <who> <what> d=<m>"; Tools/Shots/audit.py groups them into spans.
 // A normal game never registers a rig (People.Rig.AuditOn is false), so none of this runs there.
+using System.Collections.Generic;
 using UnityEngine;
 
 public static class PoseAudit
 {
+    // a helmet held in someone's hands this frame (FilmActor, PreRace): its centre and shell radius, by its holder
+    static readonly Dictionary<People.Rig, Vector4> held = new Dictionary<People.Rig, Vector4>();
+    static readonly Dictionary<People.Rig, int> heldAt = new Dictionary<People.Rig, int>();
+    public static void Held(People.Rig r, Vector3 c, float radius) { held[r] = new Vector4(c.x, c.y, c.z, radius); heldAt[r] = Time.frameCount; }
+
     // sizes at scale 1 (m): the head (helmet) centre above the head joint, the radii a point closer than counts as inside
     const float HeadUp = 0.09f, HeadFwd = 0.02f, HeadIn = 0.13f, TorsoIn = 0.085f, ForearmsIn = 0.06f, HandArmIn = 0.04f, HandsIn = 0.022f, OtherHeadIn = 0.15f, BodiesIn = 0.3f, OtherTorsoIn = 0.08f;
     public static int Hits;
@@ -86,6 +92,21 @@ public static class PoseAudit
                 if ((o.tr.position - r.tr.position).sqrMagnitude > 9f) continue;
                 float y = SegSeg(ta, tb, o.b[People.JSpine1].position, o.b[People.JNeck].position);
                 if (y < BodiesIn * Mathf.Min(s, o.scale)) Hit(film, t, r, "body-inside-" + o.go.name, y);
+            }
+            // a held helmet: no hand or forearm inside its shell (a palm on it is ~2 cm out), not pressed into his own head
+            if (held.TryGetValue(r, out Vector4 hv) && heldAt.TryGetValue(r, out int hf) && Time.frameCount - hf <= 3)
+            {
+                Vector3 c = new Vector3(hv.x, hv.y, hv.z); float rad = hv.w;
+                for (int k = 0; k < 2; k++)
+                {
+                    bool left = k == 0; Vector3 e = left ? eL : eR, w = left ? wL : wR, tip = left ? tL : tR; string side = left ? "L" : "R";
+                    float dh = SegPoint(w, tip, c);
+                    if (dh < rad - 0.012f) Hit(film, t, r, "hand" + side + "-through-held-helmet", dh);
+                    float df = SegPoint(e, w, c);
+                    if (df < rad + 0.015f) Hit(film, t, r, "forearm" + side + "-through-held-helmet", df);
+                }
+                float dhd = (HeadC(r) - c).magnitude;
+                if (dhd < rad + 0.12f * s) Hit(film, t, r, "held-helmet-into-own-head", dhd);
             }
             float x = SegSeg(eL, wL, eR, wR);
             if (x < ForearmsIn * s) Hit(film, t, r, "forearms-through-each-other", x);

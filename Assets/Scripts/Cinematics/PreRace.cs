@@ -729,7 +729,7 @@ public partial class GameManager
             }
             Vector3 hUp = (-up + side * 0.25f).normalized, hFwd = (fwd - hUp * Vector3.Dot(fwd, hUp)).normalized;
             Quaternion rot = Quaternion.LookRotation(hFwd, hUp) * helmFrameInv;
-            helm.SetPositionAndRotation(c - rot * helmCentre, rot);
+            helm.SetPositionAndRotation(c - rot * helmCentre, rot); // (carried upside down, his hand in its opening: not audited)
             if (clear != null) clear.SetProp(true, c, HelmR, left);
             lastCarryC = c - rig.Pelvis; carried = true; // (relative to him: where the put-on starts from)
         }
@@ -763,6 +763,7 @@ public partial class GameManager
             rot = Quaternion.Slerp(Quaternion.Slerp(carryRot, worn, s1 * 0.6f), worn, Mathf.Max(s2, s3));
             if (clear != null) { clear.SetProp(false, c, HelmR, left); if (u < 0.65f) c = clear.ClearProp(c, HelmR); }
             helm.SetPositionAndRotation(c - rot * helmCentre, rot);
+            if (People.Rig.AuditOn) PoseAudit.Held(rig, c, HelmR * rig.scale); // (shot builds only: the pose audit)
             // the hands on the shell's sides (the other hand joins as it comes up)
             float two = Smooth((u - 0.08f) / 0.25f);
             Vector3 hs = right * (HelmR + 0.012f), lift = -up * 0.02f;

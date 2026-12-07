@@ -1197,10 +1197,11 @@ public partial class GameManager
             }
             else
             {
-                // his face, a little below his eyes, from the front right: he looks up
+                // his face, a little below his eyes, from the front right (wide of the helmet in his hands, so it sits low
+                // in the frame, not across it): he looks up
                 float e = PrSmooth((u - 0.72f) / 0.28f);
-                Vector3 p = head + fw * (1.75f - 0.2f * e) + rt * 0.55f - Vector3.up * 0.12f;
-                Cam(p, head - Vector3.up * 0.06f, 25f, 0.18f, 0.08f, Hand(0.12f, 0.5f, 7.1f, lt), 0.15f);
+                Vector3 p = head + fw * (1.6f - 0.15f * e) + rt * 0.85f - Vector3.up * 0.05f;
+                Cam(p, head - Vector3.up * 0.1f, 25f, 0.18f, 0.08f, Hand(0.12f, 0.5f, 7.1f, lt), 0.15f);
             }
         }
 
