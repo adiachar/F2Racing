@@ -19,6 +19,14 @@
 // when the car passes the next track point, ~every 2 m) and reads the mask like the road does. Before, one sample at
 // the car's middle faded the whole shadow in and out, which flickered and vanished under dappled trees (Adi). Without
 // a mask (no bake) the old single sample stays.
+// Smooth edges (Adi, Dec 7: "flicking, not smooth"): drawn plain, each texel (~4 cm) was all shadow or none, so the
+// edges were stair steps and the thin rear-wing elements came out as broken dashes; and the texture's rectangle was
+// worked out afresh on every redraw, so while the car turned the texel grid slid under the shadow and the steps
+// crawled. Now the copy is drawn with 4x MSAA into one shared scratch target (resolved into the car's texture by
+// one small copy: each texel holds how MUCH of it is in shadow) and the rectangle sits on a steady grid in the car's
+// frame (texel size in steps of 2^(1/12), corner on whole texels): a redraw moves the shadow, not the grid under it.
+// Cost per redraw: the same draw with 4 samples (on chip), one 128 x 256 copy; still only when the sun moves
+// against the car. Without MSAA support it draws straight into the car's texture as before.
 // Nothing per frame allocates: the request list is a fixed array, the blocks and the command buffer are reused.
 using FormulaSim;
 using UnityEngine;
@@ -42,6 +50,7 @@ public sealed class CarSunShadow : MonoBehaviour
     // ---- shared
     static Material writer; static bool writerTried; static Mesh mesh; static Bounds meshB;
     static CommandBuffer cmd;
+    static RenderTexture msaa; static bool msaaTried; // the shared 4x MSAA scratch target (null: none, draw straight)
     static readonly CarSunShadow[] want = new CarSunShadow[64]; static readonly float[] wantP = new float[64];
     static int wantN, drawnFrame = -1;
     static Vector4 skyArea = new Vector4(-2.2f, 2.2f, -3.6f, 3.8f); // x0, x1, z0, z1 (CarModel.ContactArea)
@@ -179,6 +188,9 @@ public sealed class CarSunShadow : MonoBehaviour
 
     static float D2(Track t, int k, Vector3 cp) { var p = t.pts[(k % t.N + t.N) % t.N]; float dx = (float)p.x - cp.x, dz = (float)p.y - cp.z; return dx * dx + dz * dz; }
 
+    // the grid's texel size: the next step of 2^(1/12) up from t (so it changes only when the shadow outgrows it)
+    static float GridStep(float t) => Mathf.Pow(2f, Mathf.Ceil(Mathf.Log(Mathf.Max(t, 1e-4f), 2f) * 12f) / 12f);
+
     // how far a point 1 unit up lands from its foot (the sun's ray, car frame)
     static Vector2 Off(Vector3 l) { float y = Mathf.Max(l.y, 0.1f); return new Vector2(l.x / y, l.z / y); }
 
@@ -222,6 +234,21 @@ public sealed class CarSunShadow : MonoBehaviour
             rt = new RenderTexture(d) { name = "CarSunShadow", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             if (!rt.Create()) { Destroy(rt); rt = null; enabled = false; return false; }
         }
+        if (!msaaTried)
+        {
+            msaaTried = true;
+            var md = new RenderTextureDescriptor(W, H, rt.format, 0) { useMipMap = false, msaaSamples = 4, sRGB = false };
+            int ns = SystemInfo.GetRenderTextureSupportedMSAASampleCount(md);
+            if (ns >= 2)
+            {
+                md.msaaSamples = Mathf.Min(ns, 4);
+                // the samples stay on chip where the GPU can (Vulkan / Metal): only the resolved texels are stored
+                msaa = new RenderTexture(md) { name = "CarSunShadowMSAA", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp,
+                    memorylessMode = RenderTextureMemoryless.MSAA, hideFlags = HideFlags.DontSave };
+                if (!msaa.Create()) { Destroy(msaa); msaa = null; }
+            }
+            Debug.Log(msaa != null ? $"CarSunShadow: {msaa.antiAliasing}x MSAA edges" : "CarSunShadow: no MSAA (plain edges)");
+        }
         Vector3 l = sunNow; float py = planeNow;
         float dy = Mathf.Max(l.y, 0.1f);
         Vector2 off = new Vector2(l.x / dy, l.z / dy);
@@ -233,7 +260,11 @@ public sealed class CarSunShadow : MonoBehaviour
         float tMax = h / dy, edge = tMax * SoftK + SoftMin;      // the widest soft edge: room for it round the shadow
         float m = 0.6f * edge + 0.05f;
         x0 -= m; x1 += m; z0 -= m; z1 += m;
-        float texel = Mathf.Max((x1 - x0) / W, (z1 - z0) / H);
+        // the steady grid (see the top): the texel size in steps of 2^(1/12), the corner on whole texels, W x H texels
+        float tx = GridStep((x1 - x0) / (W - 1)), tz = GridStep((z1 - z0) / (H - 1));
+        x0 = Mathf.Floor(x0 / tx) * tx; x1 = x0 + W * tx;
+        z0 = Mathf.Floor(z0 / tz) * tz; z1 = z0 + H * tz;
+        float texel = Mathf.Max(tx, tz);
         // look round over about the widest edge (at least 4 texels, at most 32)
         float look = Mathf.Clamp(Mathf.Log(Mathf.Max(edge / texel, 1f), 2f), 2f, 5f);
 
@@ -241,10 +272,13 @@ public sealed class CarSunShadow : MonoBehaviour
         cmd.SetGlobalVector(WSunId, new Vector4(l.x, l.y, l.z, 1f / dy));
         cmd.SetGlobalVector(WMapId, new Vector4(x0, z0, 1f / (x1 - x0), 1f / (z1 - z0)));
         cmd.SetGlobalVector(WPId, new Vector4(py, 1f / tMax, scale, 0f));
-        cmd.SetRenderTarget(rt, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store);
+        // (MSAA: the samples are resolved at the end of the draw and never stored)
+        if (msaa != null) cmd.SetRenderTarget(msaa, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Resolve);
+        else cmd.SetRenderTarget(rt, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store);
         cmd.ClearRenderTarget(false, true, Color.clear);
         cmd.SetViewProjectionMatrices(Matrix4x4.identity, Ortho01);
         cmd.DrawMesh(mesh, Matrix4x4.identity, writer, 0, 0);
+        if (msaa != null) cmd.Blit(msaa, rt); // the resolved coverage (R) and mean distance x coverage (G) into the car's texture
         cmd.GenerateMips(rt);
 
         blob.GetPropertyBlock(bpb);
