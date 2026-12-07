@@ -77,7 +77,9 @@ public static class Trackside
     static void SetChunk(int i)
     {
         int c = i / chunkPts;
-        A = atlasL.Get(c); C = crowdL.Get(c); F = fenceL.Get(c); G = grimeL.Get(c); Pm = postL.Get(i / postPts); S = fansL.Get(c / 4);
+        A = atlasL.Get(c); C = crowdL.Get(c); F = fenceL.Get(c); G = grimeL.Get(c); Pm = postL.Get(i / postPts);
+        S = fansL.Get(0); // the standing fans: one mesh for the whole lap (a few thousand triangles), so one draw call wherever
+                          // the camera is, where chunks cost one each in view (the long views saw up to four)
     }
 
     // a vertical face from p0 to p1 cut into equal pieces of about pieceLen, each showing the whole region r: one precast
