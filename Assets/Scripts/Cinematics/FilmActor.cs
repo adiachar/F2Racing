@@ -74,17 +74,16 @@ public sealed class FilmActor
         if (n.sqrMagnitude < 1e-6f || want.sqrMagnitude < 1e-6f) return;
         L.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(n, want, a) * Mathf.Clamp01(w), a) * L.rotation;
     }
-    // the wrist bent sideways (about the palm's normal, at most maxDeg) so the fingers point along `want`, by weight w:
-    // two clapping hands come in along converging forearms, and their fingers would cross through each other
+    // the wrist bent (mostly back, as a clapping wrist does) so the fingers point along `want`, at most maxDeg, by weight
+    // w: two clapping hands come in along converging forearms, and their fingers would cross through each other
     void Fingers(bool left, Vector3 want, float w, float maxDeg)
     {
-        if (w <= 0.001f) return;
+        if (w <= 0.001f || want.sqrMagnitude < 1e-6f) return;
         Transform H = rig.b[left ? People.JHandL : People.JHandR];
-        Vector3 n = H.rotation * (left ? palmL : palmR), f = H.rotation * (left ? finL : finR);
-        want -= n * Vector3.Dot(want, n); f -= n * Vector3.Dot(f, n);
-        if (want.sqrMagnitude < 1e-6f || f.sqrMagnitude < 1e-6f) return;
-        float a = Mathf.Clamp(Vector3.SignedAngle(f, want, n), -maxDeg, maxDeg) * Mathf.Clamp01(w);
-        H.rotation = Quaternion.AngleAxis(a, n) * H.rotation;
+        Vector3 f = H.rotation * (left ? finL : finR);
+        float ang = Vector3.Angle(f, want); if (ang < 0.5f) return;
+        float k = Mathf.Min(1f, maxDeg / ang) * Mathf.Clamp01(w);
+        H.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(f, want), k) * H.rotation;
     }
     static void Turn(Transform b, float deg, Vector3 axis) { b.rotation = Quaternion.AngleAxis(deg, axis) * b.rotation; }
     static float Wave01(float t, float hz) => 0.5f - 0.5f * Mathf.Cos(t * hz * 2f * Mathf.PI);
@@ -156,7 +155,7 @@ public sealed class FilmActor
             r.Arm(true, c - right * (open * s), clap, -right - up * 0.7f);
             r.Arm(false, c + right * (open * s), clap, right - up * 0.7f);
             Palm(true, right + up * 0.2f, clap); Palm(false, -right + up * 0.2f, clap);   // (palms facing)
-            Fingers(true, fwd + up * 0.5f, clap, 55f); Fingers(false, fwd + up * 0.5f, clap, 55f); // (side by side, not through each other)
+            Fingers(true, fwd + up * 0.6f, clap, 70f); Fingers(false, fwd + up * 0.6f, clap, 70f); // (side by side, not through each other)
         }
         if (cheer > 0.001f)
         {
