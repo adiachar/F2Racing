@@ -38,7 +38,7 @@ public class SeasonRound
 [Serializable]
 public class CareerGoal
 {
-    public int kind, n, who;  // Career.GoalFinish / GoalQuali / GoalAhead: n = position, who = roster id
+    public int kind, n, who;  // Career.GoalFinish / GoalQuali / GoalAhead / GoalTeam: n = position, who = roster id (GoalTeam: the team to outscore)
     public string text;
     public bool done;
 }

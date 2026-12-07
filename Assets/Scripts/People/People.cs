@@ -611,6 +611,8 @@ public static class People
         // a race driver's suit in a livery (as MenuStudio / PreRace): team colour, a contrasting trim on the accent (stripes,
         // belt, cuffs), the helmet in `helmet` with the team colour as its second colour, dark visor
         public void DressDriver(Livery l, Color helmet) { stance = DriverStance; DriverPalette(pal, l, helmet); mpb.SetVectorArray("_Pal", pal); smr.SetPropertyBlock(mpb); }
+        // the player's driver: the suit in livery l and the helmet he picked on the Helmet page (PlayerHelmet.cs), as the menu
+        public void DressHero(Livery l) { stance = DriverStance; DriverPalette(pal, l, PlayerHelmet); HeroHelmet(pal); mpb.SetVectorArray("_Pal", pal); smr.SetPropertyBlock(mpb); }
         // a pit crew mechanic (CrewBody) in a team's overalls and helmet (CrewPalette)
         public void DressCrew(Livery l, int seed) { CrewPalette(pal, l, seed); mpb.SetVectorArray("_Pal", pal); smr.SetPropertyBlock(mpb); }
         public void Show(bool on) { if (on != shown) { shown = on; go.SetActive(on); } }
