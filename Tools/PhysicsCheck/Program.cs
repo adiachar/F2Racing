@@ -317,6 +317,23 @@ if (args.Length > 0 && args[0] == "grasscool")
 // for 0.3 s, then back to the steady pedals. Yaw rate against the steady one before (100 % = turning as before; below 0 =
 // turning the other way) from the slide's end: lowest, and the heading lost against the steady turn after 2 s.
 // steer: Match grip (the game) / the wheel held still (the same wheel angle, no mapping).
+if (args.Length > 0 && args[0] == "wetline")
+{
+    // Weather.WetLine (game side): in the wet the racing line grips 6 % less than a car width off it. The ideal lap
+    // (RacingLine) at the full wet's grip (0.77 of a dry slick) on the line, with and without the slick line, and dry.
+    foreach (var def in FormulaSim.Circuits.All)
+    {
+        var t = def.Build(); var parts = new List<string>();
+        foreach (var (lab, f) in new[] { ("dry", 1.0), ("wet before", 0.77), ("wet on the line now", 0.77 * 0.94) })
+        {
+            var cc = new CarConfig(); cc.clA *= 0.36; cc.clAX *= 0.36; cc.mu *= f;
+            parts.Add($"{lab} {RacingLine.Compute(t, cc).lapTime:F2} s");
+        }
+        Console.WriteLine($"  {def.id,-12} {string.Join(" | ", parts)}");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "grassrejoin")
 {
     // Adi, Dec 7 (a sim racer's video, Imola Acque Minerali): a right-hander, the car runs wide and both left (outer)

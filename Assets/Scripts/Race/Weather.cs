@@ -2,7 +2,9 @@
 //  * the setting itself (saved as "weather"), and the global shader value _Wet (0 dry, 0.5 damp, 1 wet) that the
 //    road (Road.cginc) and the car paint (CarPaint.shader) read, so the wet look costs no extra draw call;
 //  * grip: after WheelContact.Update has set each wheel's grip from its surface, Apply scales car.wMu for the
-//    weather and the tyre fitted. In the damp the racing line has dried, so wheels on it grip more;
+//    weather and the tyre fitted. In the damp the racing line has dried, so wheels on it grip more; in the wet the
+//    rubber laid on the racing line turns slick, so wheels on it grip WetLine (6 %) less than a car width off it
+//    (Adi, Dec 7, from a sim racer's video: the rough track off the line bites better in the rain);
 //  * the tyre sets: the three slick compounds of CompoundTable plus Intermediate and Wet. While CompoundTable has
 //    only the slicks, an Intermediate or Wet runs on the Soft compound's temperature and wear model, and its
 //    grip comes from the table below (the tyre's weather factor relative to a dry slick).
@@ -50,13 +52,18 @@ public static class Weather
                                           { 0.88, 0.84, 0.88, 0.72 },   // intermediate
                                           { 0.78, 0.78, 0.79, 0.77 } }; // full wet
 
-    // grip factor of a set on track asphalt, dryLine 0..1 (how much of the tyre is on the dried line; damp only)
-    public static double TrackFactor(int set, double dryLine = 0)
+    // the wet: the share of grip the rubbered racing line loses against the track a car width off it (est.: no
+    // published figure; drivers leave the line in the rain for the rougher, cleaner surface beside it)
+    public const double WetLine = 0.06;
+
+    // grip factor of a set on track asphalt, onLine 0..1: how much of the tyre is on the racing line (the damp: the
+    // dried line grips more; the wet: the rubbered line grips less; dry: no effect). The AI drives the line: 1.
+    public static double TrackFactor(int set, double onLine = 0)
     {
         int k = Kind(set);
         if (Index == 0) return Asphalt[k, 0];
-        if (Index == 2) return Asphalt[k, 3];
-        return Asphalt[k, 1] + (Asphalt[k, 2] - Asphalt[k, 1]) * dryLine;
+        if (Index == 2) return Asphalt[k, 3] * (1 - WetLine * onLine);
+        return Asphalt[k, 1] + (Asphalt[k, 2] - Asphalt[k, 1]) * onLine;
     }
 
     // A wet-weather tyre on a track without the water to cool it (game side: the player's car, after TyreRules.Apply and
@@ -102,8 +109,8 @@ public static class Weather
         double ch = System.Math.Cos(car.heading), sh = System.Math.Sin(car.heading);
         for (int w = 0; w < 4; w++)
         {
-            double dry = 0;
-            if (Index == 1 && line != null)
+            double dry = 0; // how much of the tyre is on the racing line (TrackFactor)
+            if (Index != 0 && line != null)
             {
                 // the same wheel position as WheelContact: lateral offset and track point under the tyre
                 double along = w < 2 ? aw : -bw, side = (w % 2 == 0 ? 1 : -1) * c.track / 2;
@@ -111,7 +118,7 @@ public static class Weather
                 double wl = lat + dx * p.nx + dy * p.ny;
                 int wi = ((idx + (int)System.Math.Round((dx * p.tx + dy * p.ty) / t.ds)) % t.N + t.N) % t.N;
                 double off = System.Math.Abs(wl - line.off[wi]);
-                dry = System.Math.Max(0, System.Math.Min(1, (2.2 - off) / 1.2)); // dry within ~1 m of the line, wet by 2.2 m
+                dry = System.Math.Max(0, System.Math.Min(1, (2.2 - off) / 1.2)); // on it within ~1 m of the line, off it by 2.2 m
             }
             car.wMu[w] *= TrackFactor(set, dry) * SurfaceExtra(car.wType[w]);
         }
