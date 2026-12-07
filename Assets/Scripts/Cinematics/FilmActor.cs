@@ -202,9 +202,16 @@ public sealed class FilmActor
 
         // ---------------------------------------------------------------- the head
         // holding something: eyes on it, turned towards `look` by lookW; else `look` by lookW
+        // (a slow drift of a degree or two over the point, as a living head never holds still; on his own clip clock)
         float holdW = Mathf.Max(phone, helmet);
-        if (holdW > 0.001f) r.LookAt(Vector3.Lerp(phone >= helmet ? phonePalm : helmetC, look, lookW), Mathf.Max(0.9f * holdW, lookW));
-        else if (lookW > 0.001f) r.LookAt(look, lookW);
+        Vector3 lk = look;
+        if (lookW > 0.001f)
+        {
+            float dist = Vector3.Distance(b[People.JHead].position, look);
+            lk += (right * (0.035f * Mathf.Sin(tt * 0.43f + 0.7f) + 0.015f * Mathf.Sin(tt * 1.13f)) + up * (0.02f * Mathf.Sin(tt * 0.61f + 2.1f))) * dist;
+        }
+        if (holdW > 0.001f) r.LookAt(Vector3.Lerp(phone >= helmet ? phonePalm : helmetC, lk, lookW), Mathf.Max(0.9f * holdW, lookW));
+        else if (lookW > 0.001f) r.LookAt(lk, lookW);
         if (lookUp > 0.001f) Turn(b[People.JHead], -22f * lookUp, right); // the head back, eyes to the sky
         if (nod > 0.001f) Turn(b[People.JHead], 6f * nod * Mathf.Max(0f, Mathf.Sin(tt * 1.4f * TwoPi)), right);
 

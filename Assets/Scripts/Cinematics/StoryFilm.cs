@@ -25,19 +25,27 @@
 //                   in both hands: wide from the lane, over his shoulder onto the helmet, his face as he looks up.
 //      SRival       the Argent box: their car, two mechanics at the wheels, Viktor (Nico in the junior tiers) in Argent
 //                   black, arms folded: wide over the car, then low on him; he turns from his car to the lens.
-//      SPitLane     the player's car leaves its box for the first time: the crew's backs from the garage mouth, a low
-//                   tracking shot beside it, then from behind as it drives off down the lane.
-//      SBriefing    Lena (team principal: a woman engineer, headset, team shirt) talks to the player past the car's nose,
-//                   mechanics at the wheels: a two-shot, over his shoulder on her, over hers on him (he nods).
+//      SPitLane     the player's car leaves its box for the first time, his team-mate's car leading down the fast lane:
+//                   the crew's backs from the garage mouth, a low tracking shot beside it, then from behind as both drive off.
+//      SBriefing    Lena (team principal: a woman engineer, headset, team shirt) briefs both drivers (the player and his
+//                   team-mate, side by side), mechanics at the wheels: the three of them past the car's nose, between the
+//                   two helmets onto her, the two of them from beside her (they nod, the team-mate glances at the player).
 //      SMia         a message from Mia (10, at home: she is never on screen): he reads it on his phone by the car; over
 //                   his shoulder on the lit screen; he looks up.
 //      SMiaCheer    a podium / a win: the crew and Lena cheer and clap round him; then Mia's message on his phone.
-//      SEstablish   a chapter: the team's box from a descending crane, then low on the car's nose.
+//      SEstablish   a chapter: the team's box from a descending crane, then low on the car's nose; the two drivers talk
+//                   by their car.
 //      SRivalLeaves the Argent car pulls out of its box and drives off down the lane past a low camera.
 //      SMemory      a memory of Teo: his navy car alone through the showcase corner (cold grade): outside, onboard from
 //                   the roll hoop, low on the inside.
-//      SDebrief     Lena, arms folded, and the player, head down: wide from the lane, then close on him.
-//      SCelebrate   the season's end: the team cheers round him; then low on him as he looks up at the sky.
+//      SDebrief     Lena, arms folded, and the player, head down, his team-mate's hand on his shoulder: wide from the
+//                   lane, then close on him.
+//      SCelebrate   the season's end: the team cheers round him, his team-mate at his side; then low on him as he looks
+//                   up at the sky, the team-mate's hand on his shoulder.
+//      SMate        his team-mate (Adi: "show my team driver", "both of us work on winning the championship"; the second
+//                   pack driver in the team suit, his own plain helmet) walks out of the garage to him; they shake hands,
+//                   the team-mate's other hand on his shoulder, then both look at the car: wide from the lane, the
+//                   handshake from the side, the two of them past the car's nose. Lena watches.
 //    The garage scenes use the player's box (PitGarage.BayOrder: the box nearest the start line, as PitCrew) and the
 //    Argent box (PitGarage.TeamBay team 0) of the loaded circuit; without a pit building the same layouts stand on the
 //    main straight. The player's own car model is used (posed, its driver hidden while he is on foot); the other cars
@@ -48,9 +56,10 @@
 //    under the dip to black and destroys it at the next; the rain weather of the flashback is set and given back. Finish
 //    gives everything back (rivals, the pit people, the car's look, weather, camera). No per-frame allocation (captions
 //    built once, measured once per beat and screen size).
-// Shot mode (DebugShots.cs): story=prologue|welcome|pre|end|<scene name> [round=N] t=t1,t2,... freezes the film at each
-// time (s from its start). Prologue (5 beats, rookie): crash 0-12.5 (slow motion 2.4-6.4, contact 3.7, wall 6.4-),
-// aftermath 12.5-20, helmet 20-29.5, rival 29.5-38, pit lane 38-47.5 (a longer caption makes a beat longer).
+// Shot mode (DebugShots.cs): story=prologue|welcome|pre|end|<scene name> [round=N] [team=N] t=t1,t2,... freezes the film
+// at each time (s from its start). Prologue (9 beats, rookie, Willard): the team's box 0-8, Lena 8-17, the team-mate
+// 17-27, crash 27-40 (slow motion +2.4-6.4, contact +3.7), aftermath 40-50, helmet 50-59, rival 59-68, pit lane 68-79,
+// Mia 79- (a longer caption, or another team's longer names, makes a beat longer).
 using System.Collections.Generic;
 using FormulaSim;
 using UnityEngine;
