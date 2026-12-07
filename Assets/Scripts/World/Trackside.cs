@@ -2265,6 +2265,10 @@ public static class Trackside
                     units++;
                 }
             }
+            // (load time only) where the zones went, in metres along the lap: for the screenshot spots
+            var zl = new System.Text.StringBuilder("[Trackside] fan zones:");
+            foreach (int u in zAt) zl.Append(' ').Append(Mathf.RoundToInt(u * ds));
+            Debug.Log(zl.ToString());
         }
 
         // ---------------------------------------------------------------- tyre marks and dirt at likely impacts
