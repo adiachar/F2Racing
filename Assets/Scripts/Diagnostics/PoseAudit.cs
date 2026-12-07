@@ -13,6 +13,10 @@ public static class PoseAudit
     static readonly Dictionary<People.Rig, Vector4> held = new Dictionary<People.Rig, Vector4>();
     static readonly Dictionary<People.Rig, int> heldAt = new Dictionary<People.Rig, int>();
     public static void Held(People.Rig r, Vector3 c, float radius) { held[r] = new Vector4(c.x, c.y, c.z, radius); heldAt[r] = Time.frameCount; }
+    // how far each hand's IK ended from the point on the shell it was sent to (FilmActor's cradle; -1 = not sent)
+    static readonly Dictionary<People.Rig, Vector2> miss = new Dictionary<People.Rig, Vector2>();
+    public static void Miss(People.Rig r, float l, float rr) { miss[r] = new Vector2(l, rr); }
+    static string F3(float v) => v.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture);
 
     // sizes at scale 1 (m): the head (helmet) centre above the head joint, the radii a point closer than counts as inside
     const float HeadUp = 0.09f, HeadFwd = 0.02f, HeadIn = 0.13f, TorsoIn = 0.085f, ForearmsIn = 0.06f, HandArmIn = 0.04f, HandsIn = 0.022f, OtherHeadIn = 0.15f, BodiesIn = 0.3f, OtherTorsoIn = 0.08f;
@@ -104,6 +108,14 @@ public static class PoseAudit
                     if (dh < rad - 0.012f) Hit(film, t, r, "hand" + side + "-through-held-helmet", dh);
                     float df = SegPoint(e, w, c);
                     if (df < rad + 0.015f) Hit(film, t, r, "forearm" + side + "-through-held-helmet", df);
+                }
+                // how the hands sit on it: each palm centre's distance out from the shell (~0.02 = resting on it), and
+                // the IK's miss of its point (a "GRIP" line every step, for tuning; not a hit)
+                {
+                    Vector3 pL = wL + (tL - wL) * (0.075f / 0.16f), pR = wR + (tR - wR) * (0.075f / 0.16f);
+                    Vector2 m = miss.TryGetValue(r, out Vector2 mv) ? mv : new Vector2(-1f, -1f);
+                    Debug.Log("GRIP " + film + " t=" + t.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " " + r.go.name
+                              + " gapL=" + F3((pL - c).magnitude - rad) + " gapR=" + F3((pR - c).magnitude - rad) + " missL=" + F3(m.x) + " missR=" + F3(m.y));
                 }
                 float dhd = (HeadC(r) - c).magnitude;
                 if (dhd < rad + 0.12f * s) Hit(film, t, r, "held-helmet-into-own-head", dhd);

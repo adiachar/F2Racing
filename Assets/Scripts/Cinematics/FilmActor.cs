@@ -89,20 +89,24 @@ public sealed class FilmActor
     }
     // a hand onto a point of a surface: the palm (its centre) at `target`, facing `palmWant`, the fingers along
     // `fingWant`; the wrist's bend moves the palm, so one correction pass puts it back on the point. No allocation.
-    void HandOn(bool left, Vector3 target, Vector3 palmWant, Vector3 fingWant, float w, Vector3 pole)
+    // Returns how far the palm centre ended from `target` (m).
+    float HandOn(bool left, Vector3 target, Vector3 palmWant, Vector3 fingWant, float w, Vector3 pole)
     {
-        if (w <= 0.001f) return;
+        if (w <= 0.001f) return 0f;
         Transform H = rig.b[left ? People.JHandL : People.JHandR];
-        Vector3 aim = target;
-        for (int pass = 0; pass < 2; pass++)
+        Vector3 aim = target; float off = 0f;
+        for (int pass = 0; pass < 3; pass++)
         {
             rig.Arm(left, aim, w, pole);
             Palm(left, palmWant, w); Fingers(left, fingWant, w, 60f);
             Vector3 pc = H.position + H.rotation * (left ? finL : finR) * (0.075f * rig.scale);
-            Vector3 miss = target - pc; if (miss.sqrMagnitude < 0.004f * 0.004f) break;
-            aim += miss * w;
+            Vector3 miss = target - pc; off = miss.magnitude; if (off < 0.004f) break;
+            if (pass < 2) aim += miss * w;
         }
+        return off;
     }
+    // the palm centre where the hand really is (the wrist plus the fingers' axis)
+    Vector3 PalmAt(bool left) { Transform H = rig.b[left ? People.JHandL : People.JHandR]; return H.position + H.rotation * (left ? finL : finR) * (0.075f * rig.scale); }
     static void Turn(Transform b, float deg, Vector3 axis) { b.rotation = Quaternion.AngleAxis(deg, axis) * b.rotation; }
     static float Wave01(float t, float hz) => 0.5f - 0.5f * Mathf.Cos(t * hz * 2f * Mathf.PI);
     const float TwoPi = 2f * Mathf.PI;
@@ -209,11 +213,16 @@ public sealed class FilmActor
             // little, as a thumb goes over an old helmet. Each palm sits on the shell (its radius and half a glove out).
             helmetC = pel + up * (0.26f * s) + fwd * (0.36f * s) - right * (0.02f * s);
             float onShell = (HelmR + 0.022f) * s;
-            HandOn(true, helmetC - up * onShell - fwd * (0.01f * s), up, fwd + right * 0.35f, helmet, -right * 0.7f - up * 0.6f);
+            Vector3 under = up + fwd * (0.01f / 0.167f);
+            float mL = HandOn(true, helmetC - under * onShell, up, fwd + right * 0.35f, helmet, -right * 0.7f - up * 0.6f);
+            // the helmet rests on the carrying palm where the arm really got to (an arm short of its point would leave the
+            // helmet floating over an empty hand); the other hand then goes onto the shell where it is
+            helmetC = Vector3.Lerp(helmetC, PalmAt(true) + under * onShell, helmet);
             float stroke = 0.12f * Mathf.Sin(tt * 0.55f);
             Vector3 d = (right * 0.82f + up * (0.52f + stroke) - fwd * 0.08f).normalized;
-            HandOn(false, helmetC + d * onShell, -d, fwd - up * 0.35f, helmet, right - up * 0.7f);
+            float mR = HandOn(false, helmetC + d * onShell, -d, fwd - up * 0.35f, helmet, right - up * 0.7f);
             helmetAt = helmetC;
+            if (People.Rig.AuditOn) PoseAudit.Miss(r, mL, mR); // (shot builds only)
         }
         if (flag > 0.001f)
         {
