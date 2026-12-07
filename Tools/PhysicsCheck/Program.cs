@@ -317,6 +317,93 @@ if (args.Length > 0 && args[0] == "grasscool")
 // for 0.3 s, then back to the steady pedals. Yaw rate against the steady one before (100 % = turning as before; below 0 =
 // turning the other way) from the slide's end: lowest, and the heading lost against the steady turn after 2 s.
 // steer: Match grip (the game) / the wheel held still (the same wheel angle, no mapping).
+if (args.Length > 0 && args[0] == "liftslide")
+{
+    // Adi, Dec 7: in a long left-hander, gas makes the rear step out (not enough?), and after the lift, once the rear
+    // grips again, the whole car (front too) seems to slide out to the right. A steady left-hander at a real corner's
+    // radius and line speed (Spa Blanchimont / Pouhon, Suzuka Dunlop / Spoon / 130R; TC Off, 36 % downforce), then full
+    // gas for GAS s, then the pedal back (LIFT: 0 = off, else the steady throttle), the thumb held throughout (Match
+    // grip, as the game) or the wheel itself held (WH=1). Prints a trace (TR=1) or a summary per corner and class.
+    // Variants: DIFF=0 no differential yaw moment, SSG slideSideGrip, HEAT=0 no tyre temperature grip change,
+    // RELAX=0 no tyre relaxation.
+    var corners = new (string name, double R, double kmh)[] { ("Spa Blanchimont", 183, 240), ("Spa Pouhon", 111, 177), ("Suzuka Dunlop", 91, 155), ("Suzuka Spoon", 64, 123), ("Suzuka 130R", 153, 216) };
+    double gasT = double.Parse(Environment.GetEnvironmentVariable("GAS") ?? "0.6", CultureInfo.InvariantCulture);
+    string liftTo = Environment.GetEnvironmentVariable("LIFT") ?? "steady";
+    bool tr = Environment.GetEnvironmentVariable("TR") == "1", wheelHeld = Environment.GetEnvironmentVariable("WH") == "1";
+    string only = Environment.GetEnvironmentVariable("ONLY");
+    int[] classes = (Environment.GetEnvironmentVariable("CLS") ?? "0,2").Split(',').Select(int.Parse).ToArray();
+    foreach (var (cname, R0, kmh0) in corners)
+    foreach (int cls in classes)
+    {
+        if (only != null && !cname.Contains(only)) continue;
+        var outs = new List<string>(); double[] refDev = null;
+        foreach (bool ev in new[] { false, true })
+        {
+            var c = CarConfig.ForClass(cls); c.tc = TcMode.Off; c.abs = true; c.clA *= 0.36; c.clAX *= 0.36;
+            if (c.clutchBite > 0) { c.clutchBite = 6500; c.clutchEngage = 20; } c.ersStartRamp = 0.4; c.steerSpeed = 30; c.steerReturn = 18; c.speedSens = 0;
+            if (Environment.GetEnvironmentVariable("DIFF") == "0") { c.diffPower = 0; c.diffCoast = 0; c.diffPreload = 0; }
+            if (Environment.GetEnvironmentVariable("DSF") is string dsf) c.diffSlideFade = double.Parse(dsf, CultureInfo.InvariantCulture);
+            if (Environment.GetEnvironmentVariable("SSG") is string ssg) c.slideSideGrip = double.Parse(ssg, CultureInfo.InvariantCulture);
+            if (Environment.GetEnvironmentVariable("HEAT") == "0") c.tyreLoss = 0;
+            if (Environment.GetEnvironmentVariable("RELAX") == "0") c.relaxLen = 0;
+            var car = new FormulaCar(c) { vx = kmh0 / 3.6 }; var hands = new PlayerSteer.Hands();
+            double v0 = kmh0 / 3.6, steer = -0.05, thrS = 0.3, outS = 0;
+            // settle on a circle of radius R0 at v0 (a left-hander: centre to the left)
+            for (int i = 0; i < 240 * 8; i++)
+            {
+                double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+                steer = Math.Clamp(steer - 1.5 * (v / R0 - car.r) * H, -1, 1);
+                thrS = Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1); double brk = Math.Clamp((v - v0 - 1) * 0.3, 0, 1);
+                outS = PlayerSteer.Grip(car, steer, hands); car.Step(new CarInput(outS, thrS, brk), H);
+            }
+            // the circle the car is on now: centre from its position, course and the path radius
+            double chi = car.heading + Math.Atan2(car.vy, car.vx), vNow = Math.Sqrt(car.vx * car.vx + car.vy * car.vy), Rp = vNow / Math.Max(1e-3, car.r);
+            double cxp = car.x - Math.Sin(chi) * Rp, cyp = car.y + Math.Cos(chi) * Rp;
+            double r0 = car.r, ay0 = car.ay, held = outS, liftThr = liftTo == "0" ? 0 : thrS, d0w = car.delta;
+            var dev = new double[240 * 4]; var line = new System.Text.StringBuilder();
+            double maxBeta = 0, maxDevOut = 0, aFpk = 0, minPathG = 9, minR = 9, vEnd = 0;
+            for (int i = 0; i < 240 * 4; i++)
+            {
+                double t = i * H, thr = !ev ? thrS : t < gasT ? 1 : liftThr;
+                double sIn = wheelHeld ? held : PlayerSteer.Grip(car, steer, hands);
+                car.Step(new CarInput(sIn, thr, 0), H);
+                double dist = Math.Sqrt((car.x - cxp) * (car.x - cxp) + (car.y - cyp) * (car.y - cyp)); dev[i] = dist - Rp; // + = outwards (to the right)
+                double beta = -Math.Atan2(car.vy, car.vx) * 180 / Math.PI; // + = the tail out to the right
+                double aF = car.alphaF * 180 / Math.PI, aR = car.alphaR * 180 / Math.PI;
+                if (ev) { maxBeta = Math.Max(maxBeta, beta); if (t > gasT) { maxDevOut = Math.Max(maxDevOut, dev[i] - refDev[i]); minPathG = Math.Min(minPathG, car.ay / ay0); minR = Math.Min(minR, car.r / r0); } vEnd = Math.Sqrt(car.vx * car.vx + car.vy * car.vy) * 3.6; }
+                if (ev && tr && i % 12 == 0)
+                    Console.WriteLine($"   t{t:F2} thr{thr:F2} v{Math.Sqrt(car.vx * car.vx + car.vy * car.vy) * 3.6:F0} wheel{car.delta * 180 / Math.PI:F1} slip{beta:F1} r{car.r / r0 * 100:F0}% g{car.ay / ay0 * 100:F0}% out{dev[i] - refDev[i]:F2}m | F: a{aF:F1} Fy{car.FyFNow / 1000:F1}k use{car.useF:F2} fz{car.fzF / 1000:F1}k | R: a{aR:F1} Fy{car.FyRNow / 1000:F1}k use{car.useR:F2} fz{car.fzR / 1000:F1}k kap{car.slipRatioR:F2} | diff{car.MzDiff / 1000:F1}kNm grip{car.gripF:F3}/{car.gripR:F3} surf{car.tyreSF:F0}/{car.tyreSR:F0}C");
+            }
+            if (!ev) refDev = dev;
+            else outs.Add($"tail out {maxBeta:F1} deg | after the lift: g lowest {minPathG * 100:F0}%, nose turn lowest {minR * 100:F0}%, {kmh0:F0} -> {vEnd:F0} km/h, wider by {maxDevOut:F2} m (1 s {dev[(int)((gasT + 1) * 240)] - refDev[(int)((gasT + 1) * 240)]:F2} m, 2 s {dev[(int)Math.Min(959, (gasT + 2) * 240)] - refDev[(int)Math.Min(959, (gasT + 2) * 240)]:F2} m)");
+        }
+        Console.WriteLine($"{cname,-16} {CarConfig.ClassNames[cls],-15} R{R0:F0} {kmh0:F0} km/h: {string.Join(" ", outs)}");
+    }
+    return;
+}
+
+if (args.Length > 1 && args[0] == "corners")
+{
+    // the corners of a circuit's racing line (Premier at the game's 36 % downforce): start, length, tightest radius, speed
+    var def = FormulaSim.Circuits.All.First(d => d.id == args[1]); var t = def.Build();
+    var cc = CarConfig.ForClass(int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0")); cc.clA *= 0.36; cc.clAX *= 0.36;
+    var line = RacingLine.Compute(t, cc); int N = t.N; double sAt = 0; var sArr = new double[N];
+    for (int i = 0; i < N; i++) { sArr[i] = sAt; sAt += line.ds[i]; }
+    int k = 0; var list = new List<string>();
+    while (k < N)
+    {
+        double cv = line.curv[k];
+        if (Math.Abs(cv) < 1.0 / 900) { k++; continue; }
+        int sg = Math.Sign(cv), j = k; double rmin = 1e9, vmin = 1e9; int at = k;
+        while (j < N && line.curv[j] * sg > 1.0 / 1400) { double r = 1 / Math.Abs(line.curv[j]); if (r < rmin) { rmin = r; at = j; } vmin = Math.Min(vmin, line.speed[j]); j++; }
+        double len = (j < N ? sArr[j] : sAt) - sArr[k];
+        if (len > 25) list.Add($"{(sg > 0 ? "LEFT " : "RIGHT")} at {sArr[k],5:F0} m, {len,4:F0} m long, tightest R {rmin,4:F0} m at {sArr[at],5:F0}, slowest {vmin * 3.6,3:F0} km/h, line {line.speed[at] * 3.6:F0} km/h at the tightest");
+        k = j;
+    }
+    for (int i = 0; i < list.Count; i++) Console.WriteLine($"  {i + 1,2} (#{list.Count - i} from last) {list[i]}");
+    return;
+}
+
 if (args.Length > 0 && args[0] == "gravel")
 {
     // Adi, Dec 6: "I should be able to move back to the track even if I am in the gravel, but just slow". All four
@@ -493,6 +580,7 @@ if (args.Length > 0 && args[0] == "catch")
         if (variant == "kpk15") c.peakRatio = 0.15;
         if (variant == "izz13") c.inertiaZ *= 1.3;
         if (variant == "diff08") c.diffPower = 0.08;
+        if (Environment.GetEnvironmentVariable("DSF") is string dsf) c.diffSlideFade = double.Parse(dsf, CultureInfo.InvariantCulture);
         return c;
     }
     int caughtN = 0, total = 0, spunN = 0, liftSpun = 0, liftN = 0; double sumMax = 0;

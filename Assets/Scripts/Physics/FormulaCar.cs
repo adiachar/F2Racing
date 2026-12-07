@@ -160,6 +160,12 @@ namespace FormulaSim
         public bool frontSlipHeat = true;                 // front braking heat from the slip ratio (see Step)
         public double tyreFrontSize = 0.9;                // front tyres' heat capacity and cooled area against the rears' (280 vs 375 mm wide; with frontSlipHeat)
         public double diffPreload = 60, diffPower = 0.15, diffCoast = 0.25; // differential: Nm preload, locking per unit of drive / overrun torque
+        // the diff's yaw moment needs tyres that can still take the torque it moves from one rear wheel to the other.
+        // Under power with both rears spinning (combined slip past the peak) each tyre's force is set by its grip, so the
+        // moment fades out from the peak to diffSlideFade past it (Adi, Dec 7: "the rear does not seem to move towards the
+        // right enough"; it held a power slide back with ~1 kNm, as much as the tyres' own yaw moment). Braking and
+        // coasting are unchanged (lock-ups were tuned with it). 0 = always.
+        public double diffSlideFade = 0.5;
         public double towDrag = 0.30, towDown = 0.10;     // slipstream right behind another car: drag and downforce lost
         // floor strikes: with the plank on the road the ground, not the tyres, carries part of the downforce (and the
         // floor's seal is upset), and the skid block rubs: tyre load lost at a hard strike, plank friction (est.)
@@ -412,6 +418,7 @@ namespace FormulaSim
         public double lockV = double.NaN, csBlend, lockAngle;
         public double wR = double.NaN;      // rear wheel spin speed (rad/s)
         public double slipRatioR, Fdrive, FxR, DR, torque;
+        public double FyFNow, FyRNow, DFNow, MzDiff; // diagnostics (PhysicsCheck): side forces (N, car frame, + = left), front grip, diff yaw moment
         public double aeroX;                // 0 = wings closed (corner mode), 1 = open (straight mode)
         public double ersEnergy = double.NaN, ersHarvested, ersKw; // battery (J), harvested this lap (J), MGU-K power now (kW, - = charging)
         // fuel (kg) left, used this lap / last lap, and the car's mass now (kg)
@@ -1247,6 +1254,7 @@ namespace FormulaSim
 
             // ---------- integrate ----------
             double cd = Math.Cos(delta), sd = Math.Sin(delta);
+            FyFNow = FxF * sd + FyF * cd; FyRNow = FyR; DFNow = DF;
             double Fx = FxF * cd - FyF * sd + FxRl - resist - m * G * grade; // gravity pulls the car back on a climb
             double Fy = FxF * sd + FyF * cd + FyR + m * G * Math.Sin(bank); // on a banked road gravity pulls down the slope
             if (c.sideDragA > 0 && (beta > 0.14 || beta < -0.14))
@@ -1277,7 +1285,9 @@ namespace FormulaSim
             {
                 // differential: resists the rear wheels turning at different speeds, more so under power or on overrun
                 double tLock = c.diffPreload + (fdrive > 0 ? c.diffPower : c.diffCoast) * Math.Abs(FxRl) * rw;
-                Mz -= tLock / rw * (c.track / 2) * Math.Tanh(r * c.track / 2 / 0.3);
+                double dSlide = c.diffSlideFade > 0 && fdrive > 0 && tR.s > 1 ? Math.Max(0, 1 - (tR.s - 1) / c.diffSlideFade) : 1; // CarConfig.diffSlideFade
+                MzDiff = -dSlide * tLock / rw * (c.track / 2) * Math.Tanh(r * c.track / 2 / 0.3);
+                Mz += MzDiff;
                 // tyre heat: sliding and flexing heat the tyres, air and road cool them
                 if (speed > 1)
                 {
