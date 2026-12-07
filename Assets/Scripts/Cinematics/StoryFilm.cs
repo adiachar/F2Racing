@@ -195,7 +195,7 @@ public partial class GameManager
         int sc = System.Array.IndexOf(StoryFilm.SceneNames, name);
         if (sc <= 0) return null;
         var c = new StoryCard { kind = StoryCard.Chapter, scene = sc, kicker = "Scene  ·  " + name, title = "A short line of the story, as big as a chapter title.", body = "The body under it comes in a moment later." };
-        if (sc == StoryCard.SRival || sc == StoryCard.SRivalLeaves) { c.kind = StoryCard.Quote; c.who = Season.Viktor ? StoryCard.Viktor : StoryCard.Nico; c.kicker = "Viktor Raske  ·  seven-time champion"; c.title = "“Teo Varga? I don't remember him.”"; }
+        if (sc == StoryCard.SRival || sc == StoryCard.SRivalLeaves) { c.kind = StoryCard.Quote; c.who = Season.Viktor ? StoryCard.Viktor : StoryCard.Nico; c.kicker = "Viktor Raske  ·  seven-time champion"; c.title = "“Teo Varga. The bravest man I ever raced.”"; }
         else if (sc == StoryCard.SMia || sc == StoryCard.SMiaCheer) { c.kind = StoryCard.Message; c.who = StoryCard.Mia; c.kicker = "Message  ·  Mia Varga, 10"; c.title = "“YOU WERE ON THE BIG SCREEN!! Everyone at the café cheered.”"; c.body = null; }
         else if (sc == StoryCard.SBriefing || sc == StoryCard.SDebrief) { c.kind = StoryCard.Message; c.who = StoryCard.Boss; c.kicker = "Message  ·  Lena Brandt, team principal"; c.title = "“Clean race, clean car. The rest will come.”"; c.body = null; }
         else if (sc == StoryCard.SEstablish) c.figure = "02";

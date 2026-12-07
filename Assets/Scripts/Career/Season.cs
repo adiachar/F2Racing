@@ -63,7 +63,7 @@ public class SeasonData
     // ---- career (version 2)
     public int tier;              // 0 Rookie, 1 Challenger, 2 Premier
     public int seasonNo = 1;
-    public int rivalTeam = -1;    // the team to beat in the teams' table
+    public int rivalTeam = -1;    // no longer used (Dec 7: the story is not about beating another team): always -1, kept for old saves
     public int stage;             // Season.StageNone / StageQuali / StageGrid / StageRace
     public int[] qualiGrid;       // roster ids in grid order once set (qualifying, or from the back)
     public int qualiPos;          // the player's qualifying position (0 = no time)
@@ -350,7 +350,7 @@ public static class Season
     {
         Data = new SeasonData { team = Mathf.Clamp(team, 0, Teams.Count - 1), round = 0, points = new int[RosterCount], prevRank = new int[RosterCount], tier = 0, seasonNo = 1 };
         Data.displaced = DisplacedFor(Data.team);
-        Data.rivalTeam = Career.PickRivalTeam();
+        Data.rivalTeam = -1;
         Data.prologue = true;
         PlayerSuit.SetTeam(Data.team); // his suit is in the team's colours from now on (PlayerSuit.cs)
         Save();
@@ -368,7 +368,7 @@ public static class Season
         Data.round = 0; Data.points = new int[RosterCount]; Data.prevRank = new int[RosterCount]; Data.results.Clear();
         Data.stage = StageNone; Data.qualiGrid = null; Data.qualiPos = 0;
         Data.goals.Clear(); Data.goalsFor = -1; Data.storyPre = -1; Data.storyPost = 0; Data.endShown = false; Data.bonusXp = 0;
-        Data.rivalTeam = Career.PickRivalTeam();
+        Data.rivalTeam = -1;
         Save();
     }
     public static CareerSeason LastSeason => Data != null && Data.history.Count > 0 ? Data.history[Data.history.Count - 1] : null;
@@ -415,7 +415,7 @@ public static class Season
             }
             d.tier = Mathf.Clamp(d.tier, 0, TierPremier);
             Data = d;
-            if (Data.rivalTeam < 0 || Data.rivalTeam >= Teams.Count) Data.rivalTeam = Career.PickRivalTeam();
+            Data.rivalTeam = -1; // no rival team any more (an old save's frozen goals keep their own team)
             return true;
         }
         catch (Exception e) { Debug.LogWarning("Season load failed: " + e.Message); return false; }
