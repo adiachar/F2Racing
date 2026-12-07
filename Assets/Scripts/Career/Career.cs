@@ -159,7 +159,7 @@ public static class Career
         // 1. the teams' table: one place above where the team's pace puts it
         int pr = PredictedTeamRank(d.team), want = Mathf.Max(1, pr - 1), tr = System.Array.IndexOf(Season.TeamStandings(), d.team) + 1;
         bool there = tr > 0 && tr <= want;
-        text[0] = want > 1 ? "Lift " + TeamName(d.team) + " to P" + want + " or better in the teams' table"
+        text[0] = want > 1 ? "Lift " + TeamName(d.team) + " to P" + want + " in the teams' table"
                 : pr == 1 ? "Keep " + TeamName(d.team) + " on top of the teams' table" : "Lift " + TeamName(d.team) + " to the top of the teams' table";
         state[0] = over ? (there ? Done : Failed) : any && there ? OnCourse : Open;
         // 2. promotion / the title
