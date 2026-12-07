@@ -2409,6 +2409,7 @@ if (args.Length > 0 && args[0] == "tyres")
 if (args.Length > 1 && args[0] == "race" && args[1] == "strat")
 {
     var tracks = Circuits();
+    int Cnt0(AiDriver d, string f) => d.GetType().GetField(f)?.GetValue(d) is int i ? i : 0;   // (by reflection: builds against the old AiDriver too)
     // race strat <mult | auto>: the game's "Tyre wear" setting (TyreRules): plans for short races, then a driven 10-lap race
     if (args.Length > 2)
     {
@@ -2446,7 +2447,7 @@ if (args.Length > 1 && args[0] == "race" && args[1] == "strat")
                     {
                         double wr = Math.Max(ds[k].car.wearF, ds[k].car.wearR); int lp = ds[k].lap;
                         ds[k].Think(4 * H, time, ds, null, -1, 0);
-                        if (ds[k].setSerial != setSeen[k]) { setSeen[k] = ds[k].setSerial; log[k].Add($"L{lp}:{TyreSets.Letter[ds[k].tyreSet]}(worn {wr * 100:F0}%)"); }
+                        if (ds[k].setSerial != setSeen[k]) { setSeen[k] = ds[k].setSerial; int call = Cnt0(ds[k], "lastCall"); log[k].Add($"L{lp}:{TyreSets.Letter[ds[k].tyreSet]}(worn {wr * 100:F0}%){(call == 1 ? " undercut" : call == 2 ? " cover" : call == 3 ? " overcut" : "")}"); }
                     }
                     for (int k = 0; k < n; k++) rcs.Feed(k, ds[k]); rcs.Update(4 * H, time, time > 2);
                     for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) Traffic.Collide(ds[i].car, ds[j].car);
@@ -2454,7 +2455,7 @@ if (args.Length > 1 && args[0] == "race" && args[1] == "strat")
                 foreach (var d in ds) { if (steps % 4 == 1) WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); d.car.Step(d.LastInput, H); }
                 time += H;
             }
-            Console.WriteLine($"{id} {laps} laps x{m:F1} driven ({time:F0} s), finishing order:");
+            Console.WriteLine($"{id} {laps} laps x{m:F1} driven ({time:F0} s), finishing order (pit calls: undercuts {ds.Sum(d => Cnt0(d, "undercuts"))}, covers {ds.Sum(d => Cnt0(d, "covers"))}, overcuts {ds.Sum(d => Cnt0(d, "overcuts"))}):");
             foreach (int k in Enumerable.Range(0, n).OrderByDescending(k => ds[k].progress))
                 Console.WriteLine($"  {ds[k].who.name,-13} plan {plan0[k],-26} stops: {string.Join(" ", log[k]),-44} wear at the flag {Math.Max(ds[k].car.wearF, ds[k].car.wearR) * 100:F0}%");
         }
@@ -2778,7 +2779,9 @@ if (args.Length > 0 && args[0] == "traffic")
         var sum = new TrafficTally(); int races = 0;
         double plDiff = double.Parse(Environment.GetEnvironmentVariable("PLDIFF") ?? "0.97", CultureInfo.InvariantCulture);   // the player's pace (AiDriver difficulty)
         Console.WriteLine($"traffic race: 21 rivals + blind scripted player (P5, difficulty {plDiff:F2}: slower than the top rivals), 5 laps, tow + Overtake Mode, damage {(dmgFull ? "FULL" : "off")}");
+        int seeds = int.Parse(Environment.GetEnvironmentVariable("SEEDS") ?? "1");   // SEEDS=n: every race n times with other dice (1: as before)
         for (int ti = 0; ti < defs.Length; ti++)
+        for (int sd = 0; sd < seeds; sd++)
         {
             if (only != null && !only.Contains(defs[ti].id)) continue;
             var t = defs[ti].Build(); var line = RacingLine.Compute(t, TCfg(false));
@@ -2788,15 +2791,16 @@ if (args.Length > 0 && args[0] == "traffic")
                 int gi = t.GridIndex(g); double lat = (g % 2 == 0 ? 1 : -1) * 1.8;
                 if (g == plSlot)
                 {
-                    pl = new AiDriver(t, line, TCfg(dmgFull), new DriverProfile { name = "PLAYER", pace = 0.85, consistency = 1, aggression = 0.5 }, TTune(ti), plDiff, 99);
+                    pl = new AiDriver(t, line, TCfg(dmgFull), new DriverProfile { name = "PLAYER", pace = 0.85, consistency = 1, aggression = 0.5 }, TTune(ti), plDiff, 99 + 1000 * sd);
                     pl.Place(gi, lat); continue;
                 }
-                var d = new AiDriver(t, line, TCfg(dmgFull), DriverProfile.Grid[slot], TTune(ti), 1, slot + 1); d.Place(gi, lat); ais.Add(d); slot++;
+                var d = new AiDriver(t, line, TCfg(dmgFull), DriverProfile.Grid[slot], TTune(ti), 1, slot + 1 + 1000 * sd); d.Place(gi, lat); ais.Add(d); slot++;
             }
             var sw = System.Diagnostics.Stopwatch.StartNew();
             int rl = int.Parse(Environment.GetEnvironmentVariable("RACELAPS") ?? "5"); var r = Run(t, line, ais, pl, (rl + 1) * 130, rl); races++; // RACELAPS: race length (default 5)
             int plPos = 1 + ais.Count(d => d.progress > pl.progress);
             Console.WriteLine($"  {defs[ti].name,-28} {r.time,4:F0} s ({sw.Elapsed.TotalSeconds,4:F1} s): contacts {r.events,3} (AI-caused {r.aiFault,3}, of them rear-ends {r.aiRear,2}; with the player {r.plEvents,2}: AI-caused {r.aiOnPlFault}, player-caused {r.plFault}); overtakes {r.overtakes,3}, on the player {r.aiOnPl,2} (he re-passed {r.plOnAi}); player P{plPos}; defensive moves {r.defMoves}; resets {r.resets} (player {r.plResets}); impacts {r.impacts}; AI 4-wheels-off {r.aiOffT:F1} s ({r.offEvents} times); wings damaged at the flag {ais.Count(d => d.car.damage.WingsDamaged)}/{ais.Count} (any damage {ais.Count(d => d.car.damage.Any)})");
+            Console.WriteLine($"      race craft: attacks {ais.Sum(d => Cnt(d, "attacksMade"))}, dives {ais.Sum(d => Cnt(d, "divesMade"))}; cutbacks planned {ais.Sum(d => Cnt(d, "cutbacksPlanned"))}, tried {ais.Sum(d => Cnt(d, "cutbacksMade"))}, passes {ais.Sum(d => Cnt(d, "cutbackPasses"))}; exits covered {ais.Sum(d => Cnt(d, "exitCovers"))}");
             if (Environment.GetEnvironmentVariable("LAPS") == "1") Console.WriteLine($"      best laps: player {pl.bestLap:F2}; " + string.Join(" ", ais.OrderByDescending(d => d.progress).Select(d => $"{d.who.name.Split(' ')[1]} {d.bestLap:F2}")));
             foreach (var s in r.log.Take(Environment.GetEnvironmentVariable("LOGALL") == "1" ? 100000 : 4)) Console.WriteLine("        " + s);
             sum.Add(r);

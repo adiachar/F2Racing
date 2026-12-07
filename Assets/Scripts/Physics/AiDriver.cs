@@ -131,6 +131,11 @@ namespace FormulaSim
         public int tyreSet; public int setSerial;       // set on the car (TyreSets numbering), +1 at every change of set
         public double paceScale = 1;                    // the game's grip factor of the set fitted against the set planned for
         public int boxReason;                           // 0 plan, 1 damage, 2 cheap stop under the safety car, 3 weather
+        // pit calls against the cars around (PitCall, at the line; the plan itself stays TyreStrategy's): pitCall = why the
+        // coming stop is when it is (0 the plan, 1 undercut, 2 cover, 3 overcut: stayed out); lastCall / lastBoxReason: of the last stop
+        public int pitCall, lastCall, lastBoxReason, undercuts, covers, overcuts;
+        object heldRef; double heldLap;                 // the car that held him up this lap (race craft's capRef) and for how long
+        AiDriver coverRef; int coverStops;              // the car right behind at the last line, and his stops then
         bool scChecked;
         // the pit lane (PitLane.cs, set by the game): with it a stop is driven down the lane into the team's box (pitBay)
         // instead of the instant stop at the line; without it (the headless tools) everything is as before
@@ -230,6 +235,7 @@ namespace FormulaSim
                     pitLoss += (rc != null ? rc.PitLoss(PitLoss) : PitLoss) + (car.damage.WingsDamaged ? WingChange : 0);
                     Service(lap);
                 }
+                if (strat != null && raceLaps > 0 && !boxing) PitCall(others);
                 if (strat != null && raceLaps > 0 && !boxing && strat.BoxThisLap(lap, Math.Max(car.wearF, car.wearR))) { boxing = true; boxReason = 0; }
                 lapPace = 1 + (rng.NextDouble() - 0.5) * 0.02 * (1 - who.consistency); // good laps and bad laps
             }
@@ -330,6 +336,12 @@ namespace FormulaSim
             double vtFree = vt;
             vt = Math.Min(vt, Math.Min(speedCap, pathCap));   // traffic and the own lane's curvature (both off when alone)
             held = vt < vtFree - 0.3;
+            // held up by a car (not by his own lane): for the undercut call at the line (PitCall)
+            if (held && capRef != null && speedCap <= pathCap)
+            {
+                if (capRef == heldRef) heldLap += dt;
+                else if (heldLap < 2) { heldRef = capRef; heldLap = dt; }
+            }
             bool capped = false;   // held below its own speed by race control: no feed-forward braking, no flat-out rule
             if (paceScale != 1) vt *= paceScale;
             if (rc != null)
@@ -438,7 +450,7 @@ namespace FormulaSim
                 }
                 int keepLap = lap; Place(idx, offR, keep); lap = keepLap; progress = lap + (double)idx / N - pitLoss / RefLap; // a reset is not a new grid slot: the lap count stays
                 int g = 1; while (g < car.cfg.gearTopSpeeds.Length && keep * 3.6 > car.cfg.gearTopSpeeds[g - 1] * 0.8) g++;
-                car.gear = g; stuckT = offT = 0; offset = offsetTarget = 0; recovered = true; mode = 0; atkRef = null; heldT = 0; diveOn = false;
+                car.gear = g; stuckT = offT = 0; offset = offsetTarget = 0; recovered = true; mode = 0; atkRef = null; heldT = 0; diveOn = false; cbRef = null; exRef = null; exOn = false;
             }
             input = new CarInput(steer, thr, brk);
             return input;
@@ -451,7 +463,49 @@ namespace FormulaSim
             car.RepairWings(); car.FixPunctures();
             car.wearF = car.wearR = 0; car.dirtF = car.dirtR = 0; car.tyreTF = car.tyreTR = car.cfg.tyreStart; car.tyreSF = car.tyreSR = double.NaN;
             if (strat != null) { tyreSet = strat.OnStop(lapNow, boxReason); TyreRules.Fit(car.cfg, tyreSet); setSerial++; }
-            boxReason = 0;
+            lastBoxReason = boxReason; lastCall = pitCall; boxReason = 0; pitCall = 0;
+        }
+
+        // At the line, before the plan's own call (TyreStrategy.BoxThisLap): the stop moved for the cars around (Adi, Dec 7).
+        //  * undercut: held up a good part of the lap by the car ahead (who is not stopping himself), the stop due within
+        //    3 laps: box now, for the new tyres' pace while he is still out on his old ones;
+        //  * cover: the car that was right behind (1.5 s) at the last line has stopped since, for tyres: box now, before
+        //    his new tyres take the place;
+        //  * overcut: the car right ahead (2 s) boxes this lap and so would he: stay out 1-2 laps more in clean air while the
+        //    other car's new tyres come in, if his own last that long.
+        // Early only while the set after the stop still lasts to the flag before its cliff; never in the last 3 laps. Own dice (craftRng).
+        void PitCall(IList<AiDriver> others)
+        {
+            AiDriver ahead = null, behind = null; double gA = 2.0, gB = 1.5;
+            if (others != null)
+                for (int i = 0; i < others.Count; i++)
+                {
+                    var o = others[i]; if (o == this || o.idx < 0) continue;
+                    double g = (o.progress - progress) * RefLap;   // s: + ahead in the race
+                    if (g > 0 && g < gA) { gA = g; ahead = o; } else if (g < 0 && -g < gB) { gB = -g; behind = o; }
+                }
+            AiDriver covered = coverRef; int coveredStops = coverStops;
+            coverRef = behind; coverStops = behind != null ? behind.pitStops : 0;
+            object heldBy = heldRef; double heldS = heldLap; heldRef = null; heldLap = 0;
+            int ns = strat.NextStop, left = raceLaps - lap, due = ns - lap;   // due: laps to the planned stop (0: at the end of this one)
+            if (ns < 0 || left < 3 || pit != null) return;
+            int nextSet = strat.next + 1 < strat.sets.Count ? strat.sets[strat.next + 1] : strat.current;
+            bool lastStop = strat.next + 1 >= strat.stopAfter.Count;
+            bool lasts = !lastStop || left * strat.softRate / TyreSets.Life(nextSet) <= TyreStrategy.CliffWear - 0.04;   // the next set, from here to the flag, before its cliff
+            if (due >= 1 && due <= 3 && lasts && heldBy != null && heldS > Math.Max(6, 0.08 * RefLap) && aheadGap < 80
+                && !(heldBy is AiDriver hb && (hb.boxing || hb.InPit)) && craftRng.NextDouble() < 0.45 + 0.45 * who.aggression)
+            { boxing = true; boxReason = 0; pitCall = 1; undercuts++; return; }
+            if (due >= 1 && due <= 4 && lasts && covered != null && covered.pitStops > coveredStops && covered.lastBoxReason == 0
+                && craftRng.NextDouble() < 0.4 + 0.5 * who.consistency)
+            { boxing = true; boxReason = 0; pitCall = 2; covers++; return; }
+            int done = lap - strat.stintStart; double wear = Math.Max(car.wearF, car.wearR);
+            if (due == 0 && ahead != null && ahead.boxing && ahead.boxReason == 0 && done >= 2 && left >= 4 && wear > 0)
+            {
+                double r = wear / done; int k = wear + 3 * r <= TyreStrategy.CliffWear - 0.02 ? 2 : wear + 2 * r <= TyreStrategy.CliffWear - 0.02 ? 1 : 0;
+                if (!lastStop && strat.stopAfter[strat.next + 1] - (ns + k) < 2) k = 0;   // the stint after it keeps 2 laps
+                if (k > 0 && left - k >= 2 && craftRng.NextDouble() < 0.35 + 0.5 * who.consistency)
+                { strat.stopAfter[strat.next] = ns + k; pitCall = 3; overcuts++; }
+            }
         }
 
         // In the pit lane: call every physics step instead of car.Step. The car follows its PitRun (no time is added: the
