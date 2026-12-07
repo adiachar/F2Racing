@@ -2082,19 +2082,22 @@ public static class Trackside
 
         // ---------------------------------------------------------------- race-day fan zones (general admission)
         // Race day at a real circuit: away from the grandstands people stand two or three deep behind the catch fence on
-        // the outside of the corners and along the straights, a few waving flags, their banners tied to the fence, and
+        // the outside of the corners and along the straights, on a temporary terrace (a 0.5 m step per row, a coloured
+        // scrim along the front: from a car's height the boards hide people standing on the ground), a few waving flags,
+        // their banners tied to the fence, and
         // behind them the fan zone: pop-up gazebos, a row of portable toilets, a food truck. Laid out after the circuit's
         // own furniture (stands, towers, cranes, masts and boards keep their spots), only where the catch fence stands,
         // inside the circuit's own flat ground (RealWorld ramps into the real terrain beyond it) and off whatever the real
-        // map builds there later (RealWorld.MapClash: buildings, water, paddock paving, roads). The crowd is cards in the
-        // crowd layer (Standing, as the stands' standing rows); flags, banners, gazebos, toilets and trucks are boxes in
-        // the atlas mesh (no draw call); footprints keep the trees and the map's service roads out. Medium: up to 12 zones,
+        // map builds there later (RealWorld.MapClash: buildings, water, paddock paving, roads). The crowd is cut-out cards in
+        // one mesh for the lap (TracksideArt.CrowdStanding, one draw call); terraces, flags, banners, gazebos, toilets and
+        // trucks are faces in the atlas mesh (no draw call); footprints keep the trees and the map's service roads out. Medium: up to 12 zones,
         // two rows, toilets and a food truck; High: 18, three rows, gazebos too; Ultra: 24. Low: none.
         if (!low && !street && fences)
         {
             int maxZ = ultra ? 24 : high ? 18 : 12, rowsZ = high ? 3 : 2, segN = Mathf.Max(1, Mathf.RoundToInt(6f / ds)), zoneNo = 0;
+            const float RowBack = 3.3f, RowStep = 1.05f, StepH0 = 0.5f, StepH = 0.5f; // rows behind the barrier line; the terrace's steps
             float flatOut = Mathf.Min(wallLat + 16f, hw + Mathf.Max(Environment.Cur.flatTo - 2f, 12f)) + 8f; // (RealWorld.Prepare's c0)
-            var zAt = new List<int>(); var zFeet = new List<Vector4>(); var zSg = new List<int>(); int rFence = 0, rFlat = 0, rFree = 0, rMap = 0, rSmall = 0;
+            var zAt = new List<int>(); var zFeet = new List<Vector4>(); var zSg = new List<int>(); var segJ = new List<int>(); var segR = new List<int>(); int rFence = 0, rFlat = 0, rFree = 0, rMap = 0, rSmall = 0;
             // candidates: the outside of the corners (sharpest first: the best views), then the fenced straights every
             // 220 m, sides alternating
             var cI = new List<int>(); var cS = new List<int>(); var cLo = new List<int>(); var cHi = new List<int>();
@@ -2134,44 +2137,67 @@ public static class Trackside
                 int apex = cI[ci], sg = cS[ci], s = SI(sg), cards = 0, firstJ = int.MaxValue, lastJ = int.MinValue;
                 bool near = false; foreach (int u in zAt) if (Gap(u, apex) < Mathf.RoundToInt(170f / ds)) near = true;
                 if (near) continue;
-                zFeet.Clear();
-                float lastRow0 = 3.3f;
+                zFeet.Clear(); segJ.Clear(); segR.Clear();
+                int rowsHere = rowsZ > 2 && Rand(apex, 121) < 0.4f ? 2 : rowsZ; // the third row only where the crowd is thick
+                // first pass: the rows each 6 m segment takes (the terrace's steps need their neighbours' counts)
                 for (int j = cLo[ci]; j + segN <= cHi[ci]; j += segN)
                 {
                     int i0 = W(apex + j), i1 = W(apex + j + segN);
                     if (!fenceZ[s, i0] || !fenceZ[s, i1] || InPit(i0, sg) || InPit(i1, sg)) { rFence++; continue; }
                     if (Rand(i0, 120) < 0.1f) continue; // people stand in clusters: a gap now and then
                     var p0 = t.pts[i0]; var p1 = t.pts[i1];
-                    Vector3 D0 = Nrm(p0) * sg, D1 = Nrm(p1) * sg, Dm = (D0 + D1).normalized;
-                    SetChunk(i0);
-                    bool prev = true; int placed = 0;
-                    for (int row = 0; row < rowsZ && prev; row++)
+                    Vector3 D0 = Nrm(p0) * sg, D1 = Nrm(p1) * sg;
+                    int placed = 0;
+                    for (int row = 0; row < rowsHere; row++)
                     {
-                        if (row == 2 && Rand(i0, 121) < 0.4f) break; // the third row only where the crowd is thick
-                        float back = 3.3f + row * 1.05f + 0.25f * Rand(i0, 90 + row);
+                        float back = RowBack + row * RowStep;
                         float o0 = Off(i0, sg) + back, o1 = Off(i1, sg) + back;
                         Vector3 a = P(p0) + D0 * o0, b = P(p1) + D1 * o1, mid = (a + b) * 0.5f;
                         float len = (b - a).magnitude;
-                        bool okFlat = Mathf.Max(o0, o1) < flatOut - 1f;
+                        bool okFlat = Mathf.Max(o0, o1) + RowStep * 0.5f < flatOut - 1f;
                         bool okFree = okFlat && Free(a, o0 - 2f) && Free(b, o1 - 2f) && Free(mid, (o0 + o1) * 0.5f - 2f);
                         bool okMap = okFree && !RealWorld.MapClash(mid.x, mid.z, 1.5f);
-                        prev = len >= 2f && len <= 3f * segN * ds && okMap;
-                        if (!prev) { if (row == 0) { if (!okFlat) rFlat++; else if (!okFree) rFree++; else if (!okMap) rMap++; } break; }
-                        // each row a little higher than the one in front (the back rows stand on the bank, on tiptoe)
-                        Fans(a, b, row * 0.22f, Dm, (int)(Rand(i0, 95 + row) * 3f) % 3, 8800 + i0 * 3 + row);
-                        zFeet.Add(new Vector4(mid.x, mid.z, b.x - a.x, b.z - a.z));
-                        if (row == 0) lastRow0 = back;
-                        placed++; cards++;
+                        if (!(len >= 2f && len <= 3f * segN * ds && okMap)) { if (row == 0) { if (!okFlat) rFlat++; else if (!okFree) rFree++; else if (!okMap) rMap++; } break; }
+                        placed++;
                     }
                     if (placed == 0) continue;
+                    segJ.Add(j); segR.Add(placed); cards += placed;
                     firstJ = Mathf.Min(firstJ, j); lastJ = Mathf.Max(lastJ, j + segN);
-                    Vector3 T0 = Tan(p0), up = Vector3.up;
-                    // a flag held up in the crowd now and then (on a pole above the heads)
+                }
+                if (cards < 6) { rSmall++; continue; } // a few people on their own: leave the spot empty
+                // second pass: the terrace (a step per row, so every row sees over the boards and the heads in front),
+                // the people on it, flags held up in the crowd, banners tied to the fence
+                int scrim = Rand(apex, 133) < 0.5f ? TracksideArt.BannerGreen : TracksideArt.BannerBlue;
+                for (int k = 0; k < segJ.Count; k++)
+                {
+                    int j = segJ[k], n = segR[k], i0 = W(apex + j), i1 = W(apex + j + segN);
+                    int nL = k > 0 && segJ[k - 1] == j - segN ? segR[k - 1] : 0, nR = k + 1 < segJ.Count && segJ[k + 1] == j + segN ? segR[k + 1] : 0;
+                    var p0 = t.pts[i0]; var p1 = t.pts[i1];
+                    Vector3 D0 = Nrm(p0) * sg, D1 = Nrm(p1) * sg, Dm = (D0 + D1).normalized, T0 = Tan(p0), up = Vector3.up;
+                    Vector3 g0 = P(p0) + D0 * Off(i0, sg), g1 = P(p1) + D1 * Off(i1, sg); // the barrier line at both ends
+                    SetChunk(i0);
+                    for (int row = 0; row < n; row++)
+                    {
+                        float back = RowBack + row * RowStep, h = StepH0 + row * StepH, hp = row == 0 ? -0.15f : h - StepH;
+                        float fr = back - RowStep * 0.5f, re = back + RowStep * 0.5f;
+                        Vector3 lf = g0 + D0 * fr, rf = g1 + D1 * fr, le = g0 + D0 * re, rr = g1 + D1 * re;
+                        // the deck, the riser in front of it (the bottom one a coloured scrim), the ends where the
+                        // neighbour has no step this high, the back behind the top step
+                        Quad(A, lf + up * h, rf + up * h, rr + up * h, le + up * h, up, TracksideArt.Sw(TracksideArt.Concrete));
+                        Quad(A, lf + up * hp, rf + up * hp, rf + up * h, lf + up * h, -Dm, TracksideArt.Sw(row == 0 ? scrim : TracksideArt.RoofUnder));
+                        if (row >= nL) Quad(A, le - up * 0.15f, lf - up * 0.15f, lf + up * h, le + up * h, (lf - rf).normalized, TracksideArt.Sw(TracksideArt.Scaffold));
+                        if (row >= nR) Quad(A, rf - up * 0.15f, rr - up * 0.15f, rr + up * h, rf + up * h, (rf - lf).normalized, TracksideArt.Sw(TracksideArt.Scaffold));
+                        if (row == n - 1) Quad(A, rr - up * 0.15f, le - up * 0.15f, le + up * h, rr + up * h, Dm, TracksideArt.Sw(TracksideArt.Scaffold));
+                        Vector3 a = g0 + D0 * back, b = g1 + D1 * back, mid = (a + b) * 0.5f;
+                        Fans(a, b, h - 0.02f, Dm, (int)(Rand(i0, 95 + row) * 3f) % 3, 8800 + i0 * 3 + row);
+                        zFeet.Add(new Vector4(mid.x, mid.z, b.x - a.x, b.z - a.z));
+                    }
+                    // a flag held up in the front row now and then (on a pole above the heads)
                     if (Rand(i0, 122) < 0.3f)
                     {
                         var fc = flagCols[(int)(Rand(i0, 123) * flagCols.Length) % flagCols.Length];
-                        Vector3 fp = P(p0) + D0 * (Off(i0, sg) + lastRow0 + 0.5f) + T0 * (segN * ds * Rand(i0, 124));
-                        Flag(fp, T0, D0, 0.95f, 1.15f, 0.72f, fc[0], fc[1], fc[2]);
+                        Vector3 fp = g0 + D0 * (RowBack + 0.3f) + T0 * (segN * ds * Rand(i0, 124));
+                        Flag(fp, T0, D0, StepH0 + 0.95f, 1.15f, 0.72f, fc[0], fc[1], fc[2]);
                     }
                     // a fans' banner tied to the catch fence, facing the track (behind the fence's mesh)
                     if (Rand(i0, 125) < 0.2f)
@@ -2185,16 +2211,16 @@ public static class Trackside
                         aoOn = true;
                     }
                 }
-                if (cards < 6) { rSmall++; foreach (var fp in zFeet) { var dir = new Vector3(fp.z, 0f, fp.w); AddFoot(new Vector3(fp.x, 0f, fp.y), dir, dir.magnitude * 0.5f, 1.2f); } continue; }
-                // footprints only now: Free above must not see this zone's own cards
-                foreach (var fp in zFeet)
+                // footprints only now (Free above must not see this zone's own rows); the terrace and its people are
+                // solids for the TV cameras
+                for (int q = 0; q < zFeet.Count; q++)
                 {
-                    var dir = new Vector3(fp.z, 0f, fp.w);
-                    AddFoot(new Vector3(fp.x, 0f, fp.y), dir, dir.magnitude * 0.5f, 1.2f);
+                    var fp = zFeet[q]; var dir = new Vector3(fp.z, 0f, fp.w);
+                    AddFoot(new Vector3(fp.x, 0f, fp.y), dir, dir.magnitude * 0.5f, RowStep * 0.5f + 0.1f, StepH0 + StepH * 2f + 1.7f);
                 }
                 zAt.Add(apex); zSg.Add(sg);
                 // the fan zone behind the crowd: one or two units along the stretch the crowd covers
-                float rowsBack = 3.3f + rowsZ * 1.05f + 0.5f;
+                float rowsBack = RowBack + rowsZ * RowStep + 0.5f;
                 int units = 0, zn = zoneNo++;
                 for (int u = 0; u < 6 && units < (high ? 3 : 2); u++)
                 {
