@@ -1557,11 +1557,16 @@ public partial class GameManager
             Put(m3, P(PX(GX + 1.0f), PZ(3.0f)), Yaw(-pG) - 6f);
             Vector3 dh = Head(drv, dp + Vector3.up * 1.66f);
             Look(lena, dh, 0.6f); Look(m1, dh, 0.5f); Look(m2, dh, 0.5f); Look(m3, dh, 0.4f);
-            // the team-mate at his side, half a step back, turned to him: he cheers with him
-            Vector3 mp = P(PX(GX - 0.6f), PZ(2.28f));
+            // the team-mate at his side, half a step back, turned to him: he cheers with him, the fist on his far side only
+            // (both fists up beside each other's heads would cross: Adi, "things cross each other")
+            Vector3 mp = P(PX(GX - 0.78f), PZ(2.3f));
             Put(mate, mp, Yaw(-pG + PrFlat(dp - mp) * 0.6f)); // (to the lane, half turned to him, close at his side)
             Look(mate, dh, 0.7f);
-            if (mate != null) { mate.cheer = Ramp(lt, 0.35f, 0.4f); mate.radius = 0.25f; mate.patOn = drv; }
+            if (mate != null)
+            {
+                mate.cheer = Ramp(lt, 0.35f, 0.4f); mate.radius = 0.25f; mate.patOn = drv;
+                mate.cheerSide = Vector3.Dot(dp - mp, Right(mate)) > 0f ? -1 : 1;
+            }
             if (drv != null) drv.radius = 0.25f;
             if (lena != null) lena.clap = Ramp(lt, 0.3f, 0.4f);
             if (m1 != null) m1.cheer = Ramp(lt, 0.2f, 0.4f);

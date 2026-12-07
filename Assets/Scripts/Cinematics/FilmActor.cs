@@ -24,6 +24,7 @@ public sealed class FilmActor
     public float phase, speed = 1f;                       // clip clock offset and rate
     public float kneel, walk, walkDist;                   // base: kneeling 0..1, walking 0..1 and the distance walked (m)
     public float wave, clap, cheer, fold, talk, phone, helmet, flag, nod, lookUp;
+    public int cheerSide;     // cheer: 0 both fists, -1 the left only, +1 the right only (the other arm stays down: next to someone)
     // two-person gestures: a handshake (the right hand at shakeAt, the point both hands meet; pumped by the scene clock so
     // both hands move together) and a hand on a shoulder (the left hand on patAt: a team-mate's shoulder)
     public float shake, pat; public Vector3 shakeAt, patAt;
@@ -147,9 +148,10 @@ public sealed class FilmActor
             // both fists raised beside the head, the elbows bent and out (a "yes!", not hands up), a slow pump; a little
             // higher when he looks to the sky
             float pL = Mathf.Sin(tt * 1.3f * TwoPi), pR = Mathf.Sin(tt * 1.3f * TwoPi + 0.5f), hi = 0.17f + 0.12f * lookUp;
-            r.Arm(true, shL + up * ((hi + 0.045f * pL) * s) - right * (0.26f * s) + fwd * (0.16f * s), cheer, -right - up * 0.5f);
-            r.Arm(false, shR + up * ((hi + 0.045f * pR) * s) + right * (0.26f * s) + fwd * (0.16f * s), cheer, right - up * 0.5f);
-            Palm(true, right * 0.8f + fwd * 0.4f, cheer); Palm(false, -right * 0.8f + fwd * 0.4f, cheer);   // (the palms in, as a fist)
+            float cL = cheerSide <= 0 ? cheer : 0f, cR = cheerSide >= 0 ? cheer : 0f;
+            r.Arm(true, shL + up * ((hi + 0.045f * pL) * s) - right * (0.26f * s) + fwd * (0.16f * s), cL, -right - up * 0.5f);
+            r.Arm(false, shR + up * ((hi + 0.045f * pR) * s) + right * (0.26f * s) + fwd * (0.16f * s), cR, right - up * 0.5f);
+            Palm(true, right * 0.8f + fwd * 0.4f, cL); Palm(false, -right * 0.8f + fwd * 0.4f, cR);   // (the palms in, as a fist)
         }
         if (wave > 0.001f)
         {
@@ -177,8 +179,9 @@ public sealed class FilmActor
         }
         if (flag > 0.001f)
         {
-            // a marshal's flag over the head, waved from side to side
-            Vector3 p = shR + up * (0.40f * s) + fwd * (0.20f * s) + right * (0.06f * s) + right * (0.17f * s * Mathf.Sin(tt * 1.15f * TwoPi));
+            // a marshal's flag held high, waved from side to side in front of and beside his head (never through it:
+            // the hand swings from over the shoulder outwards, a little forward of the face)
+            Vector3 p = shR + up * (0.40f * s) + fwd * (0.28f * s) + right * (0.12f * s) + right * (0.13f * s * Mathf.Sin(tt * 1.15f * TwoPi));
             r.Arm(false, p, flag, right - up * 0.3f);
         }
         if (shake > 0.001f)
@@ -204,6 +207,7 @@ public sealed class FilmActor
             r.Arm(lh, pt, pat, right * (0.6f * sd) - up * 0.7f - fwd * 0.2f);
             Palm(lh, -up, pat);
         }
+        if (fold > 0.5f) Unfold(fwd, right, s);
         // nothing inside the body: the hands and forearms pushed out of the torso and the thighs
         if (clear != null && stand > 0.5f && fold < 0.5f && cheer < 0.5f && shake < 0.5f && pat < 0.5f)
             clear.Solve(-fwd - right * 0.6f, -fwd + right * 0.6f);
@@ -253,6 +257,30 @@ public sealed class FilmActor
             }
         }
         r.SetLodAt(Vector3.Distance(cam, pos) * lodK);
+    }
+
+    // folded arms: on some bodies the fold clip's forearms pass through each other (the pose audit, PoseAudit.cs); the
+    // outer forearm is lifted off the inner one, out to two forearms' thickness. Two passes, no allocation.
+    void Unfold(Vector3 fwd, Vector3 right, float s)
+    {
+        var b = rig.b; float need = 0.075f * s;
+        for (int it = 0; it < 2; it++)
+        {
+            Vector3 eL = b[People.JLoL].position, wL = b[People.JHandL].position, eR = b[People.JLoR].position, wR = b[People.JHandR].position;
+            float d = float.MaxValue;
+            for (int i = 0; i <= 6; i++) { float x = SegPoint(eR, wR, Vector3.Lerp(eL, wL, i / 6f)); if (x < d) d = x; }
+            for (int i = 0; i <= 6; i++) { float x = SegPoint(eL, wL, Vector3.Lerp(eR, wR, i / 6f)); if (x < d) d = x; }
+            if (d >= need) return;
+            Vector3 c = b[People.JSpine3].position;
+            bool leftOut = Vector3.Dot((eL + wL) * 0.5f - c, fwd) > Vector3.Dot((eR + wR) * 0.5f - c, fwd);
+            rig.Arm(leftOut, rig.Palm(leftOut) + fwd * ((need - d) * 1.6f), fold, (leftOut ? -right : right) - Vector3.up * 0.5f);
+        }
+    }
+    static float SegPoint(Vector3 a, Vector3 b, Vector3 p)
+    {
+        Vector3 ab = b - a; float l2 = ab.sqrMagnitude;
+        float u = l2 > 1e-10f ? Mathf.Clamp01(Vector3.Dot(p - a, ab) / l2) : 0f;
+        return (a + ab * u - p).magnitude;
     }
 
     // one arm hanging relaxed: the palm a little below the hip, just outside the thigh, elbow slightly bent and back

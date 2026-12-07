@@ -9,19 +9,19 @@ using UnityEngine;
 public static class PoseAudit
 {
     // sizes at scale 1 (m): the head (helmet) centre above the head joint, the radii a point closer than counts as inside
-    const float HeadUp = 0.09f, HeadFwd = 0.02f, HeadIn = 0.12f, TorsoIn = 0.085f, ArmsIn = 0.045f, OtherHeadIn = 0.12f, OtherTorsoIn = 0.08f;
+    const float HeadUp = 0.09f, HeadFwd = 0.02f, HeadIn = 0.13f, TorsoIn = 0.085f, ForearmsIn = 0.06f, HandArmIn = 0.04f, HandsIn = 0.022f, OtherHeadIn = 0.15f, BodiesIn = 0.3f, OtherTorsoIn = 0.08f;
     public static int Hits;
 
     static bool Live(People.Rig r) => r != null && r.go != null && r.go.activeInHierarchy && r.Shown;
 
     static Vector3 HeadC(People.Rig r) => r.b[People.JHead].position + (r.HeadUp * HeadUp + r.HeadFwd * HeadFwd) * r.scale;
 
-    // the forearm (elbow -> fingertips) of one arm
+    // one arm: the elbow, the wrist and the fingertips (along the hand's own finger axis, so a bent wrist counts)
     static void Arm(People.Rig r, bool left, out Vector3 e, out Vector3 w, out Vector3 tip)
     {
-        e = r.b[left ? People.JLoL : People.JLoR].position; w = r.b[left ? People.JHandL : People.JHandR].position;
-        Vector3 d = w - e; float l = d.magnitude;
-        tip = l > 1e-5f ? w + d / l * (0.16f * r.scale) : w;
+        e = r.b[left ? People.JLoL : People.JLoR].position; var H = r.b[left ? People.JHandL : People.JHandR]; w = H.position;
+        Vector3 f = H.rotation * (left ? r.AuditFinL : r.AuditFinR);
+        tip = f.sqrMagnitude > 0.5f ? w + f * (0.16f * r.scale) : w;
     }
 
     static float SegPoint(Vector3 a, Vector3 b, Vector3 p)
@@ -62,7 +62,7 @@ public static class PoseAudit
             {
                 bool left = k == 0; Vector3 e = left ? eL : eR, w = left ? wL : wR, tip = left ? tL : tR;
                 string side = left ? "L" : "R";
-                float d = SegPoint(e, tip, hc);
+                float d = Mathf.Min(SegPoint(e, w, hc), SegPoint(w, tip, hc));
                 if (d < HeadIn * s) Hit(film, t, r, "arm" + side + "-in-own-head", d);
                 Vector3 palm = Vector3.Lerp(w, tip, 0.45f);
                 d = SegSeg(palm, tip, ta, tb);
@@ -77,8 +77,22 @@ public static class PoseAudit
                     if (d < OtherTorsoIn * o.scale) Hit(film, t, r, "hand" + side + "-in-torso-of-" + o.go.name, d);
                 }
             }
-            float x = SegSeg(eL, tL, eR, tR);
-            if (x < ArmsIn * s) Hit(film, t, r, "arms-through-each-other", x);
+            // the forearms through each other (their axes closer than two forearms' thickness), a hand through the other
+            // forearm, the two hands through each other (palms pressed together, as a clap, are ~0.03 apart: fine)
+            // two people standing inside each other (their spines closer than two torsos' depth)
+            for (int j = i + 1; j < list.Count; j++)
+            {
+                var o = list[j]; if (!Live(o)) continue;
+                if ((o.tr.position - r.tr.position).sqrMagnitude > 9f) continue;
+                float y = SegSeg(ta, tb, o.b[People.JSpine1].position, o.b[People.JNeck].position);
+                if (y < BodiesIn * Mathf.Min(s, o.scale)) Hit(film, t, r, "body-inside-" + o.go.name, y);
+            }
+            float x = SegSeg(eL, wL, eR, wR);
+            if (x < ForearmsIn * s) Hit(film, t, r, "forearms-through-each-other", x);
+            x = Mathf.Min(SegSeg(wL, tL, eR, wR), SegSeg(wR, tR, eL, wL));
+            if (x < HandArmIn * s) Hit(film, t, r, "hand-through-other-forearm", x);
+            x = SegSeg(wL, tL, wR, tR);
+            if (x < HandsIn * s) Hit(film, t, r, "hands-through-each-other", x);
         }
     }
 }
