@@ -179,6 +179,7 @@ public static class RealWorld
         Active = Ready = HasBuildings = HasVegetation = HasWaterAreas = HasTerrain = false;
         D = null; trk = t; FreeGrids(); Vertices = BuildingCount = TreeCount = 0; LoadMs = 0; CardCrowns.Clear(); keepG = null; gDune = null; DuneStat = "";
         ModelLib.Reset(); // (real tree / shrub / lamp models are queued per build)
+        clashGrid = null; // (MapClash: the next map's own grid)
         if (t == null || t.def == null || t.N < 8) return;
         var sw = System.Diagnostics.Stopwatch.StartNew();
         WorldData w = null;
@@ -349,6 +350,77 @@ public static class RealWorld
 
     // the ground height at (x, z) for the scenery (landmarks): the real terrain while it is known, else the circuit's
     public static float GroundY(float x, float z) => Ready && gGround != null ? Ground(x, z) : WorldBuilder.H(x, z);
+
+    // ---------------------------------------------------------------- map clash test (load time)
+    // Is (x, z) within r of a mapped building, or on mapped water, motorsport paving (paddock, service areas), rock or
+    // wetland, or within r of a mapped road or railway (paths are fine)? Trackside.Build runs before Prepare, so its race
+    // day fan zones (crowds, gazebos, toilets, food stands) ask here to keep off what the map builds there later. A 40 m
+    // grid of the features' boxes (grown by 12 m), made on the first call; cleared with the map (Load).
+    static List<int>[] clashGrid; static int cgNx, cgNz; static float cgX0, cgZ0; const float CG = 40f, CGPad = 12f;
+    public static bool MapClash(float x, float z, float r)
+    {
+        if (!Active || D == null) return false;
+        if (clashGrid == null) ClashGrid();
+        int i = Mathf.FloorToInt((x - cgX0) / CG), j = Mathf.FloorToInt((z - cgZ0) / CG);
+        if (i < 0 || j < 0 || i >= cgNx || j >= cgNz) return false;
+        var l = clashGrid[j * cgNx + i]; if (l == null) return false;
+        for (int q = 0; q < l.Count; q++)
+        {
+            int f = l[q];
+            if (f < D.bN) { if (NearPoly(D.bX, D.bZ, D.bOff[f], D.bCnt[f], x, z, r)) return true; continue; }
+            f -= D.bN;
+            if (f < D.aN) { if (InPoly(D.aX, D.aZ, D.aOff[f], D.aCnt[f], x, z)) return true; continue; }
+            f -= D.aN;
+            float half = D.lW[f] * 0.5f + r; int o = D.lOff[f], n = D.lCnt[f];
+            for (int k = 0; k + 1 < n; k++) if (SegDist2(D.lX[o + k], D.lZ[o + k], D.lX[o + k + 1], D.lZ[o + k + 1], x, z) < half * half) return true;
+        }
+        return false;
+    }
+    static void ClashGrid()
+    {
+        cgX0 = rx0; cgZ0 = rz0; cgNx = Mathf.Max(1, Mathf.CeilToInt((rx1 - rx0) / CG)); cgNz = Mathf.Max(1, Mathf.CeilToInt((rz1 - rz0) / CG));
+        clashGrid = new List<int>[cgNx * cgNz];
+        void Add(int f, float[] px, float[] pz, int o, int n)
+        {
+            float x0 = float.MaxValue, z0 = float.MaxValue, x1 = float.MinValue, z1 = float.MinValue;
+            for (int k = 0; k < n; k++) { x0 = Mathf.Min(x0, px[o + k]); x1 = Mathf.Max(x1, px[o + k]); z0 = Mathf.Min(z0, pz[o + k]); z1 = Mathf.Max(z1, pz[o + k]); }
+            int i0 = Mathf.Max(0, Mathf.FloorToInt((x0 - CGPad - cgX0) / CG)), i1 = Mathf.Min(cgNx - 1, Mathf.FloorToInt((x1 + CGPad - cgX0) / CG));
+            int j0 = Mathf.Max(0, Mathf.FloorToInt((z0 - CGPad - cgZ0) / CG)), j1 = Mathf.Min(cgNz - 1, Mathf.FloorToInt((z1 + CGPad - cgZ0) / CG));
+            if ((i1 - i0 + 1) * (j1 - j0 + 1) > 4096) return; // (a huge polygon: a whole lake or industrial estate; skip rather than flood the grid)
+            for (int j = j0; j <= j1; j++)
+                for (int i = i0; i <= i1; i++) { var l = clashGrid[j * cgNx + i]; if (l == null) clashGrid[j * cgNx + i] = l = new List<int>(4); l.Add(f); }
+        }
+        for (int b = 0; b < D.bN; b++) if (D.bCnt[b] >= 3) Add(b, D.bX, D.bZ, D.bOff[b], D.bCnt[b]);
+        for (int a = 0; a < D.aN; a++)
+        {
+            int k = D.aKind[a];
+            if (D.aCnt[a] >= 3 && (k == 5 || k == 9 || k == 10 || k == 11)) Add(D.bN + a, D.aX, D.aZ, D.aOff[a], D.aCnt[a]);
+        }
+        for (int l = 0; l < D.lN; l++) if (D.lCnt[l] >= 2 && D.lKind[l] != 4) Add(D.bN + D.aN + l, D.lX, D.lZ, D.lOff[l], D.lCnt[l]);
+    }
+    static bool InPoly(float[] px, float[] pz, int o, int n, float x, float z)
+    {
+        bool inside = false;
+        for (int i = 0, j = n - 1; i < n; j = i++)
+        {
+            float xi = px[o + i], zi = pz[o + i], xj = px[o + j], zj = pz[o + j];
+            if ((zi > z) != (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+        }
+        return inside;
+    }
+    static bool NearPoly(float[] px, float[] pz, int o, int n, float x, float z, float r)
+    {
+        if (InPoly(px, pz, o, n, x, z)) return true;
+        float rr = r * r;
+        for (int i = 0, j = n - 1; i < n; j = i++) if (SegDist2(px[o + j], pz[o + j], px[o + i], pz[o + i], x, z) < rr) return true;
+        return false;
+    }
+    static float SegDist2(float ax, float az, float bx, float bz, float x, float z)
+    {
+        float dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
+        float t = L > 1e-6f ? Mathf.Clamp01(((x - ax) * dx + (z - az) * dz) / L) : 0f;
+        float ex = ax + dx * t - x, ez = az + dz * t - z; return ex * ex + ez * ez;
+    }
 
     // ---------------------------------------------------------------- land-use polygons -> texel ids
     static void RasterAreas()
