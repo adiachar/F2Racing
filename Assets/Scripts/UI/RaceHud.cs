@@ -487,8 +487,8 @@ public partial class GameManager
     }
 
     // ---------------------------------------------------------------- name tags above the rivals' cars
-    // The driver's 3-letter code (cached string, same as the tower) on a small glass pill with a team-colour edge, above each
-    // rival within 80 m in front of the camera; it shrinks and fades with distance. Placed with the viewport (not
+    // The driver's 3-letter code (cached string, same as the tower) on a small glass pill with a team-colour edge, above the 3
+    // rivals ahead of you and the 3 behind (race order), within 80 m in front of the camera; it shrinks and fades with distance. Placed with the viewport (not
     // WorldToScreenPoint), so it stays right while RenderScale draws the race camera into its own target. One pill draw,
     // one edge draw and one text per car; nothing is allocated.
     const float TagRange = 80f;
@@ -496,8 +496,11 @@ public partial class GameManager
     {
         if (!hudNameTags || cam == null || playground || menuOpen || replaying || rivals.Count == 0) return;
         var cp = cam.transform.position; var cf = cam.transform.forward;
-        for (int i = 0; i < rivals.Count; i++)
+        int myRank = -1; for (int q = 0; q < ordN; q++) if (ord[q] == 0) { myRank = q; break; }
+        if (myRank < 0) return;
+        for (int q = Mathf.Max(0, myRank - 3); q <= myRank + 3 && q < ordN; q++) // the 3 cars ahead and the 3 behind (Adi)
         {
+            int i = ord[q] - 1; if (i < 0 || i >= rivals.Count) continue;
             var rm = rivalNear[i] ? rivalModels[i] : rivalFar[i];
             if (rm == null) continue;
             var wp = rm.transform.position;
