@@ -340,13 +340,13 @@ public sealed class SeasonUI
         // shoulders (taller than shown: the plate's bottom cuts them square)
         UiKit.Rect(new Rect(cx - sw * 0.5f, baseY - sh, sw, sh + sh * 0.6f), ink, sw * 0.42f / U(1));
         UiKit.Rect(new Rect(cx - headR * 0.45f, headY + headR * 0.6f, headR * 0.9f, baseY - sh - headY), ink); // neck
-        if (who == StoryCard.Teo)
+        if (who == StoryCard.Teo || who == StoryCard.Mate)
         {
-            // the helmet: a bigger shell, the visor as a paper band, a red stripe over the top
+            // the helmet: a bigger shell, the visor as a paper band, a stripe over the top (Teo: red; the team-mate: his team's)
             float hr = headR * 1.3f;
             UiKit.Rect(new Rect(cx - hr, headY - hr, 2 * hr, 2 * hr * 0.98f), ink, hr / U(1));
             UiKit.Rect(new Rect(cx - hr * 0.78f, headY - hr * 0.1f, hr * 1.5f, hr * 0.38f), UiKit.Paper, hr * 0.12f / U(1));
-            UiKit.Rect(new Rect(cx - hr * 0.12f, headY - hr, hr * 0.24f, hr * 0.85f), UiKit.Red);
+            UiKit.Rect(new Rect(cx - hr * 0.12f, headY - hr, hr * 0.24f, hr * 0.85f), who == StoryCard.Mate && Season.Active ? Season.TeamColour(Season.Data.team) : UiKit.Red);
         }
         else
         {
@@ -355,7 +355,7 @@ public sealed class SeasonUI
         }
         // the collar: the team's colour
         Color col = who == StoryCard.Viktor || who == StoryCard.Nico ? Season.Colour(Season.RivalId)
-                  : who == StoryCard.Boss && Season.Active ? Season.TeamColour(Season.Data.team) : UiKit.PaperTrack;
+                  : (who == StoryCard.Boss || who == StoryCard.Mate) && Season.Active ? Season.TeamColour(Season.Data.team) : UiKit.PaperTrack;
         if (who != StoryCard.Teo && who != StoryCard.Mia) UiKit.Rect(new Rect(cx - sw * 0.16f, baseY - sh, sw * 0.32f, Mathf.Max(2f, sh * 0.14f)), col);
         // cut the plate's bottom square; a bar in the speaker's colour, the name under it
         UiKit.Rect(new Rect(r.x - U(2), baseY, r.width + U(4), sh), UiKit.Paper);

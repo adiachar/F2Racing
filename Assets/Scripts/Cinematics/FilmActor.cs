@@ -9,7 +9,8 @@
 //      - gestures on top by IK, each a weight 0..1 that the scene sets from its own clock every frame (so a frozen
 //        shot-mode frame is the frame that plays): wave, clap, cheer (both fists up), fold (arms folded: only the arms of
 //        the fold clip), talk (small open-hand movements), phone (held at the chest, the head down to it), helmet (held
-//        in both hands in front of him), flag (a marshal's flag waved over the head), nod, look.
+//        in both hands in front of him), flag (a marshal's flag waved over the head), nod, look; and with another person:
+//        shake (a handshake, both pumped on the scene clock) and pat (a hand on a team-mate's shoulder).
 //  * BodyClear (the menu driver's solver) keeps the hands, forearms and elbows out of the torso and the thighs.
 //  * The props (phone, flag, helmet) are placed from the hands every Tick.
 // Per frame: one to three clip samples, a few IK solves, no allocation.
@@ -23,6 +24,9 @@ public sealed class FilmActor
     public float phase, speed = 1f;                       // clip clock offset and rate
     public float kneel, walk, walkDist;                   // base: kneeling 0..1, walking 0..1 and the distance walked (m)
     public float wave, clap, cheer, fold, talk, phone, helmet, flag, nod, lookUp;
+    // two-person gestures: a handshake (the right hand at shakeAt, the point both hands meet; pumped by the scene clock so
+    // both hands move together) and a hand on a shoulder (the left hand on patAt: a team-mate's shoulder)
+    public float shake, pat; public Vector3 shakeAt, patAt;
     public float upright = 0.85f;                         // how much of the idle clip's crouch is taken out
     public float radius = 0.3f;                           // personal space for StoryFilm's spacing (m, at scale 1)
     public float lodK = 0.75f, shadow = 0.65f;
@@ -175,8 +179,25 @@ public sealed class FilmActor
             Vector3 p = shR + up * (0.40f * s) + fwd * (0.20f * s) + right * (0.06f * s) + right * (0.17f * s * Mathf.Sin(tt * 1.15f * TwoPi));
             r.Arm(false, p, flag, right - up * 0.3f);
         }
+        if (shake > 0.001f)
+        {
+            // a handshake: the right hand forward to the point both hands meet (half a hand to his own right of it, so the
+            // two palms close on each other), the palm to his left, thumb up; pumped from the elbow on the scene clock t
+            // (not his own clip clock), so both hands go up and down together
+            Vector3 p = shakeAt + right * (0.022f * s) + up * (0.03f * s * Mathf.Sin(t * 1.6f * TwoPi));
+            r.Arm(false, p, shake, right * 0.5f - up);
+            Palm(false, -right + up * 0.1f, shake);
+        }
+        if (pat > 0.001f)
+        {
+            // a hand resting on someone's shoulder (a team-mate's): the hand on that side of him, the palm down on it, the
+            // elbow down and out
+            bool lh = Vector3.Dot(patAt - pos, right) < 0f; float sd = lh ? -1f : 1f;
+            r.Arm(lh, patAt, pat, right * (0.6f * sd) - up * 0.7f - fwd * 0.2f);
+            Palm(lh, -up, pat);
+        }
         // nothing inside the body: the hands and forearms pushed out of the torso and the thighs
-        if (clear != null && stand > 0.5f && fold < 0.5f && cheer < 0.5f)
+        if (clear != null && stand > 0.5f && fold < 0.5f && cheer < 0.5f && shake < 0.5f && pat < 0.5f)
             clear.Solve(-fwd - right * 0.6f, -fwd + right * 0.6f);
 
         // ---------------------------------------------------------------- the head

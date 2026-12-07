@@ -1,6 +1,7 @@
 // Career.cs — the career's goals (Season.cs keeps the save; Story.cs tells the story; SeasonUI.cs shows both).
 //  * Round goals: two per round, scripted per calendar round (finish in the top N, qualify in the top N, finish ahead of
-//    a named driver: the nemesis, your teammate or the rival team's lead driver). Positional targets adapt to the
+//    a named driver: the nemesis or the rival team's lead driver; and team goals: you and your team-mate together outscore
+//    the rival team that weekend; Adi: "both of us work on winning the championship"). Positional targets adapt to the
 //    player's form (the average finish of the last three rounds, never easier than the script). They are frozen when
 //    the round is first shown (Season.Data.goals), judged when the race is recorded (+50 XP each, x the difficulty).
 //  * Season goals: beat the rival team in the teams' table (the nearest stronger team, not the nemesis' team); finish in
@@ -11,7 +12,7 @@ using UnityEngine;
 
 public static class Career
 {
-    public const int GoalFinish = 0, GoalQuali = 1, GoalAhead = 2;
+    public const int GoalFinish = 0, GoalQuali = 1, GoalAhead = 2, GoalTeam = 3; // GoalTeam: who = the team to outscore
     // season goal states
     public const int Open = 0, OnCourse = 1, Done = 2, Failed = 3;
 
@@ -30,6 +31,9 @@ public static class Career
         return best;
     }
     public static string TeamName(int t) => t >= 0 && t < Season.Teams.Count ? Season.Teams[t] : "";
+    // "C. Salazar-Rey" -> "Salazar-Rey" (how the story and the goals name a driver)
+    public static string Surname(string n) { if (string.IsNullOrEmpty(n)) return ""; int i = n.IndexOf(". ", System.StringComparison.Ordinal); return i >= 0 && i + 2 < n.Length ? n.Substring(i + 2) : n; }
+    public static string MateName => TeammateId() > 0 ? Surname(Season.Name(TeammateId())) : "";
 
     // the team to beat: the nearest stronger team by driver pace (never the nemesis' team), else the nearest weaker one
     public static int PickRivalTeam()
@@ -71,6 +75,7 @@ public static class Career
     static CareerGoal Finish(int n) => new CareerGoal { kind = GoalFinish, n = n };
     static CareerGoal Quali(int n) => new CareerGoal { kind = GoalQuali, n = n };
     static CareerGoal Ahead(int who) => new CareerGoal { kind = GoalAhead, who = who };
+    static CareerGoal Team(int t) => new CareerGoal { kind = GoalTeam, who = t };
 
     // this round's two goals, made once and saved
     public static void FreezeGoals()
@@ -81,20 +86,22 @@ public static class Career
         CareerGoal a, b;
         switch (d.round)
         {
-            case 0: a = Finish(Adapt(10)); b = Ahead(mate); break;
+            case 0: a = Finish(Adapt(10)); b = Team(d.rivalTeam); break;
             case 1: a = Quali(Adapt(10)); b = Finish(Adapt(10)); break;
-            case 2: a = Ahead(mate); b = Finish(Adapt(8)); break;
+            case 2: a = Team(d.rivalTeam); b = Finish(Adapt(8)); break;
             case 3: a = Ahead(lead); b = Quali(Adapt(10)); break;
-            case 4: a = Finish(Adapt(8)); b = Ahead(mate); break;
+            case 4: a = Finish(Adapt(8)); b = Team(d.rivalTeam); break;
             case 5: a = Ahead(nem); b = Finish(Adapt(8)); break;
             case 6: a = Quali(Adapt(8)); b = Ahead(lead); break;
-            case 7: a = Finish(Adapt(6)); b = Ahead(mate); break;
+            case 7: a = Finish(Adapt(6)); b = Team(d.rivalTeam); break;
             case 8: a = Ahead(nem); b = Quali(Adapt(6)); break;
             default: a = TitleFight() ? Finish(1) : Finish(Adapt(5)); b = Ahead(nem); break;
         }
         if (b.kind == GoalAhead && a.kind == GoalAhead && a.who == b.who) b = Finish(Adapt(8));
         if (a.kind == GoalAhead && a.who <= 0) a = Finish(Adapt(10));
         if (b.kind == GoalAhead && b.who <= 0) b = Finish(Adapt(8));
+        if (a.kind == GoalTeam && (a.who < 0 || a.who == d.team)) a = Finish(Adapt(10));
+        if (b.kind == GoalTeam && (b.who < 0 || b.who == d.team)) b = Finish(Adapt(8));
         a.text = Text(a, mate); b.text = Text(b, mate);
         d.goals.Clear(); d.goals.Add(a); d.goals.Add(b);
         d.goalsFor = d.round;
@@ -107,6 +114,7 @@ public static class Career
         {
             case GoalFinish: return g.n <= 1 ? "Win the race" : g.n == 3 ? "Finish on the podium" : g.n >= 10 ? "Score points (top 10)" : "Finish in the top " + g.n;
             case GoalQuali: return g.n <= 1 ? "Take pole position" : "Qualify in the top " + g.n;
+            case GoalTeam: return mate > 0 ? "Outscore " + TeamName(g.who) + " with " + Surname(Season.Name(mate)) : "Outscore " + TeamName(g.who) + " this weekend";
             default:
                 if (g.who == Season.RivalId) return "Finish ahead of " + Season.RivalShort;
                 if (g.who == mate) return "Beat your teammate " + Season.Name(g.who);
@@ -122,6 +130,18 @@ public static class Career
         {
             case GoalFinish: return me > 0 && me <= g.n;
             case GoalQuali: return qualiPos > 0 && qualiPos <= g.n;
+            case GoalTeam:
+            {
+                // the weekend's points of the two cars of each team (the player's team: him and his team-mate)
+                var d = Season.Data; if (d == null) return false;
+                int ours = 0, theirs = 0;
+                for (int i = 0; i < order.Length && i < Season.Points.Length; i++)
+                {
+                    int t = Season.TeamOf(order[i]);
+                    if (t == d.team) ours += Season.Points[i]; else if (t == g.who) theirs += Season.Points[i];
+                }
+                return ours > theirs;
+            }
             default: { int him = System.Array.IndexOf(order, g.who) + 1; return me > 0 && (him <= 0 || me < him); }
         }
     }
