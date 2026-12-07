@@ -151,12 +151,12 @@ public sealed class FilmActor
         {
             // hands meet in front of the chest ~2.2 times a second (they close fast, open slower)
             float ph = Mathf.Repeat(tt * 2.2f, 1f), open = ph < 0.25f ? 1f - ph / 0.25f : (ph - 0.25f) / 0.75f;
-            open = 0.024f + 0.10f * Mathf.Sqrt(Mathf.Clamp01(open));
+            open = 0.03f + 0.10f * Mathf.Sqrt(Mathf.Clamp01(open));
             Vector3 c = chest + fwd * (0.34f * s) - up * (0.10f * s);
             r.Arm(true, c - right * (open * s), clap, -right - up * 0.7f);
             r.Arm(false, c + right * (open * s), clap, right - up * 0.7f);
             Palm(true, right + up * 0.2f, clap); Palm(false, -right + up * 0.2f, clap);   // (palms facing)
-            Fingers(true, fwd + up * 0.5f, clap, 40f); Fingers(false, fwd + up * 0.5f, clap, 40f); // (side by side, not through each other)
+            Fingers(true, fwd + up * 0.5f, clap, 55f); Fingers(false, fwd + up * 0.5f, clap, 55f); // (side by side, not through each other)
         }
         if (cheer > 0.001f)
         {

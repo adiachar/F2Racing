@@ -386,7 +386,7 @@ public class PitCrew : MonoBehaviour
         float gd = garageDist;
         { Person p = crew[n++]; p.role = Eng; p.keys = Still(p, gd + 1.0f, -1.0f, -105f, Rest, (2.6f, Rest), (2.9f, Fist)); }
         { Person p = crew[n++]; p.role = Eng; p.keys = Still(p, gd + 0.9f, 1.2f, -78f, Rest); }
-        { Person p = crew[n++]; p.role = Watch; p.side = 0; p.keys = Still(p, gd + 0.5f, -2.4f, -70f, Crossed, (2.55f, Crossed), (2.85f, Cheer)); }
+        { Person p = crew[n++]; p.role = Watch; p.side = 0; p.keys = Still(p, gd + 0.5f, -2.4f, -70f, Crossed, (2.55f, Crossed), (2.75f, Rest), (2.95f, Cheer)); } // (the arms down to his sides first, then up: unfolding straight into the cheer swept the hands through his helmet)
         { Person p = crew[n++]; p.role = Watch; p.side = 1; p.keys = Still(p, gd + 0.5f, 2.4f, -112f, Hips, (2.6f, Hips), (2.9f, Fist)); }
         foreach (var p in crew)
         {
