@@ -317,6 +317,76 @@ if (args.Length > 0 && args[0] == "grasscool")
 // for 0.3 s, then back to the steady pedals. Yaw rate against the steady one before (100 % = turning as before; below 0 =
 // turning the other way) from the slide's end: lowest, and the heading lost against the steady turn after 2 s.
 // steer: Match grip (the game) / the wheel held still (the same wheel angle, no mapping).
+if (args.Length > 0 && args[0] == "grassrejoin")
+{
+    // Adi, Dec 7 (a sim racer's video, Imola Acque Minerali): a right-hander, the car runs wide and both left (outer)
+    // tyres go onto the grass; the front left comes back onto the road first while the rear left, the most loaded rear
+    // tyre, is still on the grass, the wheel still turned into the corner: the fronts out-grip the rears and the car
+    // spins. Here: the same right-hander at USE (0.9) of the grip, steady pedal, TC Off, the wheel held where it was;
+    // GRASS s with both left tyres on grass, then the front left back on the road with the rear left still on the
+    // grass for 0.1 / 0.25 / 0.5 s, then all on the road. Compared with both back at once and with the rear back first.
+    double useT = double.Parse(Environment.GetEnvironmentVariable("USE") ?? "0.9", CultureInfo.InvariantCulture);
+    double grassT = double.Parse(Environment.GetEnvironmentVariable("GRASS") ?? "0.5", CultureInfo.InvariantCulture);
+    int[] classes = (Environment.GetEnvironmentVariable("CLS") ?? "0,1,2").Split(',').Select(int.Parse).ToArray();
+    int[] speeds = (Environment.GetEnvironmentVariable("SPEEDS") ?? "100,140,180").Split(',').Select(int.Parse).ToArray();
+    var sg = SurfaceTable.Get(SurfaceType.Grass); var sa = SurfaceTable.Get(SurfaceType.Asphalt);
+    CarConfig Cfg(int cls)
+    {
+        var c = CarConfig.ForClass(cls); c.tc = TcMode.Off; c.abs = true; c.clA *= 0.36; c.clAX *= 0.36;
+        if (c.clutchBite > 0) { c.clutchBite = 6500; c.clutchEngage = 20; } c.ersStartRamp = 0.4; c.steerSpeed = 30; c.steerReturn = 18; c.speedSens = 0;
+        return c;
+    }
+    // a right-hander: the yaw rate is negative (+ = left)
+    (FormulaCar car, double steer, double thr, double use) Settle(int cls, double R, double v0)
+    {
+        var car = new FormulaCar(Cfg(cls)) { vx = v0 }; var hands = new PlayerSteer.Hands();
+        double steer = 0.05, thr = 0.3, use = 0, outS = 0;
+        for (int i = 0; i < 240 * 8; i++)
+        {
+            double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+            steer = Math.Clamp(steer - 1.5 * (-v / R - car.r) * H, -1, 1);
+            thr = Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1); double brk = Math.Clamp((v - v0 - 1) * 0.3, 0, 1);
+            outS = PlayerSteer.Grip(car, steer, hands); car.Step(new CarInput(outS, thr, brk), H);
+            if (i > 240 * 7) use = Math.Max(use, Math.Max(car.useF, car.useR));
+        }
+        return (car, outS, thr, use);
+    }
+    Console.WriteLine($"Right-hander at {useT * 100:F0} % of the grip, TC Off, steady pedal, the wheel held into the turn; both left tyres on grass {grassT:F2} s, then back onto the road");
+    Console.WriteLine("  tail out = the rear swinging out to the left (deg); turn = the car's rotation into the corner, peak vs before (%); SPIN = tail past 60 deg");
+    foreach (int cls in classes)
+    {
+        Console.WriteLine(CarConfig.ClassNames[cls]);
+        foreach (int kmh in speeds)
+        {
+            double v0 = kmh / 3.6, lo = Math.Log(8), hi = Math.Log(3000);
+            for (int it = 0; it < 18; it++) { double mid = (lo + hi) / 2; if (Settle(cls, Math.Exp(mid), v0).use > useT) lo = mid; else hi = mid; }
+            double R0 = Math.Exp(hi);
+            var parts = new List<string>();
+            // case: (label, front-left back at, rear-left back at), seconds after the grass starts; never = no grass
+            foreach (var (lab, fBack, rBack) in new[] { ("never on grass", -1.0, -1.0), ("both back at once", grassT, grassT),
+                ("front first, rear 0.1 s later", grassT, grassT + 0.1), ("rear 0.25 s later", grassT, grassT + 0.25), ("rear 0.5 s later", grassT, grassT + 0.5),
+                ("rear first, front 0.25 s later", grassT + 0.25, grassT) })
+            {
+                var (car, held, thrS, _) = Settle(cls, R0, v0);
+                double r0 = car.r, maxTail = 0, maxTurn = 0; bool spun = false;
+                for (int i = 0; i < 240 * 3; i++)
+                {
+                    double t = i * H; bool flG = fBack >= 0 && t < fBack, rlG = rBack >= 0 && t < rBack;
+                    car.SetWheelSurface(0, flG ? SurfaceType.Grass : SurfaceType.Asphalt, flG ? sg.mu : sa.mu, flG ? sg.roll : sa.roll, flG ? sg.bump : sa.bump);
+                    car.SetWheelSurface(2, rlG ? SurfaceType.Grass : SurfaceType.Asphalt, rlG ? sg.mu : sa.mu, rlG ? sg.roll : sa.roll, rlG ? sg.bump : sa.bump);
+                    car.Step(new CarInput(held, thrS, 0), H);
+                    double tail = Math.Atan2(car.vy, car.vx) * 180 / Math.PI; // + = the tail out to the left in a right-hander
+                    maxTail = Math.Max(maxTail, tail); if (tail > 60) spun = true;
+                    if (t > grassT - 0.05) maxTurn = Math.Max(maxTurn, car.r / r0);
+                }
+                parts.Add($"{lab}: {(spun ? "SPIN" : $"tail {maxTail:F1}, turn {maxTurn * 100:F0} %")}");
+            }
+            Console.WriteLine($"  {kmh} km/h R{R0:F0}: {string.Join(" | ", parts)}");
+        }
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "liftsweep")
 {
     // Adi, Dec 7: the liftslide test at every speed from 50 to 200 km/h. Each speed gets the left-hander whose radius
