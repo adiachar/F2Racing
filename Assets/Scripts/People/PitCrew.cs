@@ -796,7 +796,7 @@ public class PitCrew : MonoBehaviour
         // clips half blended slid the hands through each other)
         bool folded = k.p.c == People.FoldArms || k.q2.c == People.FoldArms;
         bool changing = k.p.c != k.q2.c && x > 0f && x < 1f && (p.role == Watch || p.role == Eng);
-        if (folded || changing) FilmActor.SeparateForearms(r, r.tr.forward, r.tr.right, 1f, changing ? 0.09f : 0f);
+        if (folded || changing) FilmActor.SeparateForearms(r, r.tr.forward, r.tr.right, 1f, changing ? 0.16f : 0f);
         // head: look at what matters now, wandering a little
         {
             Vector3 lt = LookAt(p, s, lift) + rx * (1.2f * (Mathf.PerlinNoise(rt * 0.27f, p.seed * 0.71f) - 0.5f));
