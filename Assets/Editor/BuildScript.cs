@@ -74,7 +74,7 @@ public static class BuildScript
         if (icon != null) PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
         else Debug.LogWarning("BuildScript: Assets/Icons/AppIcon.png not found, default icon kept");
         PlayerSettings.companyName = "adiachar";
-        PlayerSettings.productName = "F2 Racing";
+        PlayerSettings.productName = "Real Grit GP";
         PlayerSettings.bundleVersion = "0.1.0";
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
         PlayerSettings.allowedAutorotateToPortrait = false;
@@ -83,7 +83,7 @@ public static class BuildScript
         PlayerSettings.allowedAutorotateToLandscapeRight = true;
         PlayerSettings.colorSpace = ColorSpace.Linear;
 
-        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.adiachar.f2racing");
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.adiachar.realgritgp");
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel23;
