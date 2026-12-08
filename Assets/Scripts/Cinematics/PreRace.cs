@@ -159,9 +159,10 @@ public partial class GameManager
         // a rival pulling out of its garage (RollOut): accel, speed (m/s); where it starts to slow, and the soft stop past it
         // (2.5 + 3 = 5.5 m: the nose 0.65 m past the working lane's line, 2.9 m clear of a car in the fast lane)
         const float RollA = 1.6f, RollV = 3.0f, RollKnee = 2.5f, RollSoft = 3.0f;
-        // TEMP (tuning, shot mode only): the pull-out shot's camera (m along the lane from the box, m out from the box line
-        // to the garages, height) and aim, fov, how much it follows his car, drift over the shot
-        readonly float PoU = -30f, PoQ = -9f, PoH = 7f, PaU = 14f, PaQ = 4f, PoFov = 38f, PoFollow = 0.25f, PoDrift = 3f, PaDrift = 6f;
+        // the pull-out shot (PitsOut): the camera 90 m down the lane from his box, over the fast lane (5 m from the box line
+        // towards the pit wall), 4 m up, drifting 3 m back up the lane; it looks back up the lane at the garage row 20 m
+        // down from his box (4 m in from the box line), a 30 deg lens, turning a little with his car as it comes closer
+        const float PoU = 90f, PoQ = -5f, PoH = 4f, PaU = 20f, PaQ = 4f, PoFov = 30f, PoFollow = 0.3f, PoDrift = -3f;
         const float WalkTime = DGridWalk + WalkLead - 0.45f; // ... and stops at the cockpit just before its end
         static readonly Color HelmetCol = new Color(1f, 0.82f, 0.18f); // the player's helmet (CarModel.PlayerHelmet)
         static readonly int DashId = Shader.PropertyToID("_Dash"), LedId = Shader.PropertyToID("_Led");
@@ -385,14 +386,6 @@ public partial class GameManager
                     }
                 }
                 catch (System.Exception e) { Debug.LogWarning("PreRace: no driver rig (" + e.Message + ")"); DestroyRig(); rigOk = false; }
-            }
-
-            if (g.shotIntro) // TEMP tuning
-            {
-                var q = DebugShots.Query();
-                PoU = DebugShots.GetF(q, "pou", PoU); PoQ = DebugShots.GetF(q, "poq", PoQ); PoH = DebugShots.GetF(q, "poh", PoH);
-                PaU = DebugShots.GetF(q, "pau", PaU); PaQ = DebugShots.GetF(q, "paq", PaQ); PoFov = DebugShots.GetF(q, "pof", PoFov);
-                PoFollow = DebugShots.GetF(q, "pfw", PoFollow); PoDrift = DebugShots.GetF(q, "pod", PoDrift); PaDrift = DebugShots.GetF(q, "pad", PaDrift);
             }
 
             // the running order
@@ -909,27 +902,27 @@ public partial class GameManager
             fov = Fit(Mathf.Lerp(40f, 35f, e));
             rot = Aim(pos, subj, fov, 0.12f * Sgn(Vector3.Dot(f, right)), 0.04f) * Shake(0.25f, 0.7f, 9.7f);
         }
-        // (pit box) 4a. the release: low from the fast lane ahead, by the pit wall; the car pulls out of the box towards us,
+        // (pit box) 4a. the release: low in the fast lane ahead (clear of the pit-wall stands); the car pulls out of the box towards us,
         //    the crew stepping away behind it
         void BoxOut(float u, out Vector3 pos, out Quaternion rot, out float fov)
         {
             double uc = System.Math.Min(boxRun != null ? boxRun.BoxU + 44 : 0, lane.sExit - 2);
-            lane.Pos(uc, lane.BaseLat(uc) - lane.side * 2.6, out double x, out double y);
+            lane.Pos(uc, lane.BaseLat(uc) + lane.side * 0.8, out double x, out double y); // (the fast lane, clear of the pit-wall stands)
             pos = new Vector3((float)x, 0f, (float)y); pos.y = GroundAt(pos, g.model.transform.position.y) + 1.05f;
             Vector3 subj = g.model.transform.position + Vector3.up * 0.5f;
             float dist = Mathf.Max(4f, (subj - pos).magnitude);
             fov = Fit(Mathf.Clamp(2f * Mathf.Atan(4.2f / dist) * Mathf.Rad2Deg, 12f, 48f));
             rot = Aim(pos, subj, fov, 0f, -0.05f) * Shake(0.12f, 0.6f, 29.3f);
         }
-        // (pit box) 4b. the field pulls out of the garages: high over the pit wall, along the garage row (his car on its way
-        // down the lane, the rivals nosing out of their garages)
+        // (pit box) 4b. the field pulls out of the garages: from far down the lane, back up it along the garage row (his car
+        // comes down the fast lane towards the camera, the rivals nose out of their garages on the way)
         void PitsOut(float u, out Vector3 pos, out Quaternion rot, out float fov)
         {
             float e = Smooth(u);
             double bu = boxRun != null ? boxRun.BoxU : lane.bayU[bay], bq = lane.side * lane.bayLat[bay];
             lane.Pos(bu + PoU + PoDrift * e, lane.side * (bq + PoQ), out double x, out double y);
             pos = new Vector3((float)x, 0f, (float)y); float gy = GroundAt(pos, g.model.transform.position.y); pos.y = gy + PoH;
-            lane.Pos(bu + PaU + PaDrift * e, lane.side * (bq + PaQ), out double ax, out double ay);
+            lane.Pos(bu + PaU, lane.side * (bq + PaQ), out double ax, out double ay);
             Vector3 aim = new Vector3((float)ax, gy + 0.8f, (float)ay);
             Vector3 subj = Vector3.Lerp(aim, g.model.transform.position + Vector3.up * 0.5f, PoFollow);
             fov = Fit(PoFov);
