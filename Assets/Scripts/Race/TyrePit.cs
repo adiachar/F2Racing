@@ -231,6 +231,8 @@ public partial class GameManager
     }
 
     static readonly Color TwWorn = new Color(0.93f, 0.16f, 0.14f), TwTread = new Color(0.95f, 0.96f, 0.98f);
+    // HUD only: how much of the surface heat the tyre colours and numbers show (the physics grip feels 0.3, so a slide barely moved them; Adi)
+    const double HudSurfShare = 0.75;
     double twGripTF = double.NaN, twGripTR = double.NaN;    // the temperature grip feels (carcass + surface share), for the left wing too
     // cueX: centre of the COLD / HOT chip (Adi: over the temperature read-out, i.e. the left wing when it is shown)
     void DrawTyreWidget(Rect r, float chipY, float chipH, float cueX)
@@ -249,7 +251,7 @@ public partial class GameManager
         var c = car.cfg; var cd = CompoundTable.Get(c.compound);
         bool temps = c.chassis && !double.IsNaN(car.tyreTF);
         double gF = car.tyreTF, gR = car.tyreTR;
-        if (temps && c.tyreSurface && !double.IsNaN(car.tyreSF)) { gF += c.tyreSurfGrip * (car.tyreSF - car.tyreTF); gR += c.tyreSurfGrip * (car.tyreSR - car.tyreTR); }
+        if (temps && c.tyreSurface && !double.IsNaN(car.tyreSF)) { gF += HudSurfShare * (car.tyreSF - car.tyreTF); gR += HudSurfShare * (car.tyreSR - car.tyreTR); }
         double eF = temps ? (gF - cd.opt) / cd.window : double.NaN, eR = temps ? (gR - cd.opt) / cd.window : double.NaN;
         twGripTF = temps ? gF : double.NaN; twGripTR = temps ? gR : double.NaN;
         float bw = S(3.4f), bh = carH * 0.42f, gap = S(2.2f);
