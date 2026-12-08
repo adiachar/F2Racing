@@ -113,10 +113,11 @@ pure C# simulation (namespace FormulaSim, no UnityEngine): car, tyres, aero, ERS
 - `TrackData.cs` (115) real circuit centrelines (longitude, latitude), from the open "f1-circuits" dataset
 - `TrackDataTum.cs` (9780) circuit centrelines with measured track widths from the TUM racetrack database
 
-## Race/ (10 files, 1,979 lines)
+## Race/ (11 files, 2,040 lines)
 race rules and sessions: qualifying, tyres and pit stops, penalties, pit lane, sectors and timing, start grid, lap records, weather
 
 - `CornerCoach.cs` (207) the corner coach (Practice): after a lap, compares it with a reference lap (the best lap's recording,
+- `GameManagerMate.cs` (61) the player's team-mate (part of GameManager): one of a quick race's rivals in the player's livery, beside him on the grid; in any race he shares the player's garage and pit box.
 - `LapRecords.cs` (178) the player's lap records per circuit and car class (Practice, GameManagerPractice.cs), kept between
 - `PenaltyServe.cs` (262) live time penalties for the player (GT style), another part of GameManager. A time penalty the
 - `PitRoad.cs` (177) the player drives the pit entry and exit roads himself (Adi: "let me enter more inside the pit lane

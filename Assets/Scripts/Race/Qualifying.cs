@@ -179,7 +179,7 @@ public partial class GameManager
     List<DriverProfile> WeekendField()
     {
         if (InSeasonRound) return Season.Field();
-        return RivalField.Pick(RivalCounts[rivalIdx]);   // whole teams, front to back (as the quick race: RivalField.cs)
+        return QuickField(RivalCounts[rivalIdx], null);   // whole teams, front to back, and his team-mate (as the quick race: GameManagerMate.cs)
     }
     static List<DriverProfile> PaceOrder(List<DriverProfile> l) { var o = new List<DriverProfile>(l); o.Sort((a, b) => b.pace.CompareTo(a.pace)); return o; }
 

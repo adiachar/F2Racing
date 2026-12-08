@@ -810,7 +810,7 @@ public partial class GameManager
                 else
                 {
                     var w = g.rivals[who - 1].who;
-                    liv = Livery.ForTeam(TeamIndex(w), new Color(w.r, w.g, w.b)); helm = liv.secondary; helmTop = liv.primary;
+                    liv = g.RivalLivery(w); helm = liv.secondary; helmTop = liv.primary; // (his team-mate: the player's livery)
                 }
                 var r = new People.Rig(root.transform, body, People.GCap, "PodiumDriver" + q);
                 r.SetLod(0); r.stance = People.DriverStance; DressDriver(r, liv, helm, helmTop, 31 + who * 7);

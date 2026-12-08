@@ -229,12 +229,13 @@ public class PitCrew : MonoBehaviour
         return pitMat;
     }
 
-    // trackN = points on the track; player = the player's livery; teams = rival liveries by team index (garage colours)
-    public static PitCrew Create(int trackN, Livery player, Dictionary<int, Livery> teams)
+    // trackN = points on the track; player = the player's livery; teams = rival liveries by team index (garage colours);
+    // playerTeam = the career team the player drives for (-1: his own livery): its own box is shut (the team-mate shares his)
+    public static PitCrew Create(int trackN, Livery player, Dictionary<int, Livery> teams, int playerTeam = -1)
     {
         if (Trackside.Bays.Count == 0) return null;
         var go = new GameObject("PitCrew");
-        var c = go.AddComponent<PitCrew>(); c.Init(trackN, player, teams);
+        var c = go.AddComponent<PitCrew>(); c.Init(trackN, player, teams, playerTeam);
         live = c;
         return c;
     }
@@ -242,7 +243,7 @@ public class PitCrew : MonoBehaviour
     static float Rnd(int a, int b) { float x = Mathf.Sin(a * 12.9898f + b * 78.233f) * 43758.5453f; return x - Mathf.Floor(x); }
     static Color C(float r, float g, float b) => new Color(r, g, b);
 
-    void Init(int N, Livery player, Dictionary<int, Livery> teams)
+    void Init(int N, Livery player, Dictionary<int, Livery> teams, int playerTeam)
     {
         var bays = Trackside.Bays; int n = bays.Count;
         order = PitGarage.BayOrder(N);
@@ -250,6 +251,7 @@ public class PitCrew : MonoBehaviour
         var gl = new Livery[n]; var gn = new string[n];
         gl[PlayerBay] = player; gn[PlayerBay] = PitGarage.PlayerBrand(player);
         if (teams != null) foreach (var kv in teams) { int b = TeamBay(kv.Key); if (gn[b] == null) { gl[b] = kv.Value; gn[b] = PitGarage.TeamName(kv.Value); } }
+        if (playerTeam >= 0) { int b = TeamBay(playerTeam); if (gn[b] == null) gn[b] = ""; } // ("": shut; the team's two cars share the player's garage)
         PitGarage.SetTeams(gl, gn);
         rigged = People.Ready;
         pplRoot = new GameObject("PitPeople"); pplRoot.transform.SetParent(transform, false);
@@ -893,12 +895,14 @@ public partial class GameManager
         var teams = new Dictionary<int, Livery>();
         for (int i = 0; i < rivals.Count; i++)
         {
-            var d = rivals[i]; var col = new Color(d.who.r, d.who.g, d.who.b); int ti = TeamIndex(d.who);
-            pitTeam[i] = ti; pitLiv[i] = Livery.ForTeam(ti, col); if (!teams.ContainsKey(ti)) teams[ti] = pitLiv[i];
+            // (the player's team-mate: the player's livery, garage and box, GameManagerMate.cs; pitTeam -1)
+            var d = rivals[i]; bool mate = IsMate(d.who); int ti = mate ? -1 : TeamIndex(d.who);
+            pitTeam[i] = ti; pitLiv[i] = RivalLivery(d.who); if (!mate && !teams.ContainsKey(ti)) teams[ti] = pitLiv[i];
         }
-        pitCrew = PitCrew.Create(track.N, PlayerSuit.Current, teams);
+        // (the session's livery, not PlayerSuit.Current: SessionStarted sets that only after this; a career team's own box shut)
+        pitCrew = PitCrew.Create(track.N, SessionLivery(), teams, InSeasonRound ? Season.Data.team : -1);
         if (pitCrew != null) pitCrew.onTick = PitCrewTick;
-        if (PitLaneOn) for (int i = 0; i < rivals.Count; i++) { rivals[i].pitLane = Lane; rivals[i].pitBay = pitCrew != null ? pitCrew.TeamBay(pitTeam[i]) : -1; }
+        if (PitLaneOn) for (int i = 0; i < rivals.Count; i++) { rivals[i].pitLane = Lane; rivals[i].pitBay = pitCrew == null ? -1 : pitTeam[i] < 0 ? pitCrew.PlayerBay : pitCrew.TeamBay(pitTeam[i]); }
     }
 
     // every frame (from the crew's Update): the crew waits while BOX is armed or a car is coming in, and does the stop on the

@@ -303,10 +303,13 @@ public partial class GameManager : MonoBehaviour
         int count = playground || line == null || raceLaps == 0 ? 0 : RivalCounts[rivalIdx]; // free practice: alone
         if (shotCars >= 0 && !playground && line != null && raceLaps > 0) count = shotCars; // screenshot mode (DebugShots.cs)
         // weekend / championship / qualifying field in grid order (Qualifying.cs); a quick race: whole teams from the front to
-        // the back, on a qualifying-like grid (RivalField.cs; the screenshot mode keeps a fixed order)
-        var field = SessionField(ref count) ?? RivalField.Pick(count, shotCars >= 0 ? null : new System.Random());
+        // the back, on a qualifying-like grid (RivalField.cs; the screenshot mode keeps a fixed order), the player's
+        // team-mate among them, beside him on the grid (GameManagerMate.cs)
+        var field = SessionField(ref count); bool quick = field == null;
+        if (quick) field = QuickField(count, shotCars >= 0 ? null : new System.Random());
         rivalSet = Weather.BestSet(); // the rivals start on the right tyres for the weather
         ChooseGridSlot(count + 1);
+        if (quick) MateBesidePlayer(field, count);
         for (int k = 0; k < count; k++)
         {
             var who = field[k];
@@ -322,7 +325,7 @@ public partial class GameManager : MonoBehaviour
             d.car.windX = windX; d.car.windY = windY;
             rivals.Add(d); rivalSpin.Add(0);
             var col = new Color(who.r, who.g, who.b);
-            var liv = Livery.ForTeam(TeamIndex(who), col); // the team's two-tone livery, primary = team colour
+            var liv = RivalLivery(who); // the team's two-tone livery, primary = team colour (his team-mate: the player's)
             var near = CarModel.CreateFromAsset("Car/car_lod", col, true) ?? CarModel.Create(d.car.cfg.wheelbase, d.car.cfg.frontWeight, d.car.cfg.wheelRadius);
             near.SetLivery(liv); rivalModels.Add(near);
             var far = CarModel.CreateFromAsset("Car/car_far", col, true); if (far != null) { far.SetLivery(liv); far.gameObject.SetActive(false); }

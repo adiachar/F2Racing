@@ -99,7 +99,8 @@ public class PitGarage : MonoBehaviour
         pg.Init(N, gfxLevel);
     }
 
-    // the session's teams (PitCrew.Init): l[b] and nm[b] per bay, nm[b] == null = keep what the bay has
+    // the session's teams (PitCrew.Init): l[b] and nm[b] per bay, nm[b] == null = keep what the bay has, "" = no team (shut:
+    // a career team's own box, its two cars share the player's garage)
     public static void SetTeams(Livery[] l, string[] nm)
     {
         var pg = live;
@@ -108,6 +109,7 @@ public class PitGarage : MonoBehaviour
         for (int b = 0; b < pg.liv.Length; b++)
         {
             if (nm[b] == null) continue;
+            if (nm[b].Length == 0) { if (pg.team[b]) { pg.liv[b] = Neutral(); pg.names[b] = null; pg.team[b] = false; changed = true; } continue; }
             if (pg.team[b] && pg.names[b] == nm[b] && pg.liv[b].primary == l[b].primary && pg.liv[b].secondary == l[b].secondary && pg.liv[b].accent == l[b].accent) continue;
             pg.liv[b] = l[b]; pg.names[b] = nm[b]; pg.team[b] = true; changed = true;
         }

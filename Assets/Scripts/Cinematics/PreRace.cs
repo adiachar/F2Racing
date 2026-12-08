@@ -620,7 +620,7 @@ public partial class GameManager
         void VigOn(int vi)
         {
             vigOn = vi; int i = vigRival[vi]; var who = g.rivals[i].who;
-            var liv = Livery.ForTeam(TeamIndex(who), new Color(who.r, who.g, who.b));
+            var liv = g.RivalLivery(who); // (the player's team-mate: the player's livery, GameManagerMate.cs)
             vCar.SetLivery(liv); vCar.SetStripe(Weather.Stripe(g.rivals[i].tyreSet));
             vCar.gameObject.SetActive(true);
             if (vCarDm != null) vCarDm.enabled = false;
