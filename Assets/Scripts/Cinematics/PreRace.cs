@@ -1300,7 +1300,7 @@ public partial class GameManager
             "A. Albrecht", "Anton Albrecht", "F. Alvaro", "Facundo Alvaro", "P. Garnier", "Paul Garnier", "N. Holz", "Niklas Holz",
             "E. Okafor", "Emeka Okafor", "Y. Tanaka", "Yuto Tanaka", "O. Bergman", "Oskar Bergman", "G. Bastos", "Gabriel Bastos",
             "F. Colombo", "Fabio Colombo", "A. Lindahl", "Axel Lindahl", "S. Paredes", "Santiago Paredes", "V. Bergstrom", "Viggo Bergstrom",
-            "L. Strand", "Lukas Strand", "N. Raske", "Nico Raske", "V. Raske", "Viktor Raske" };
+            "L. Strand", "Lukas Strand", "N. Raske", "Nico Raske", "V. Raske", "Viktor Raske", "J. Varenne", "Julien Varenne" }; // (Varenne: the quick race's team-mate, GameManagerMate.cs)
         static string FullName(string n)
         {
             for (int i = 0; i + 1 < FullNames.Length; i += 2) if (FullNames[i] == n) return FullNames[i + 1];
