@@ -321,14 +321,20 @@ public sealed class FilmActor
         {
             Vector3 eL = b[People.JLoL].position, wL = b[People.JHandL].position, eR = b[People.JLoR].position, wR = b[People.JHandR].position;
             if (ext > 0f) { wL += (wL - eL).normalized * ext; wR += (wR - eR).normalized * ext; }
-            float d = float.MaxValue;
-            for (int i = 0; i <= 6; i++) { float x = SegPoint(eR, wR, Vector3.Lerp(eL, wL, i / 6f)); if (x < d) d = x; }
-            for (int i = 0; i <= 6; i++) { float x = SegPoint(eL, wL, Vector3.Lerp(eR, wR, i / 6f)); if (x < d) d = x; }
+            // the closest points of the two segments: the arm in front there is the one lifted further forward (the
+            // forearms' midpoints chose wrongly when they crossed out at the hands, unfolding)
+            float d = float.MaxValue; Vector3 cl = eL, cr = eR;
+            for (int i = 0; i <= 6; i++) { Vector3 q = Vector3.Lerp(eL, wL, i / 6f), o = SegClosest(eR, wR, q); float x = (q - o).magnitude; if (x < d) { d = x; cl = q; cr = o; } }
+            for (int i = 0; i <= 6; i++) { Vector3 q = Vector3.Lerp(eR, wR, i / 6f), o = SegClosest(eL, wL, q); float x = (q - o).magnitude; if (x < d) { d = x; cl = o; cr = q; } }
             if (d >= need) return;
-            Vector3 c = b[People.JSpine3].position;
-            bool leftOut = Vector3.Dot((eL + wL) * 0.5f - c, fwd) > Vector3.Dot((eR + wR) * 0.5f - c, fwd);
+            bool leftOut = Vector3.Dot(cl - cr, fwd) > 0f;
             rig.Arm(leftOut, rig.Palm(leftOut) + fwd * ((need - d) * 1.6f), w, (leftOut ? -right : right) - Vector3.up * 0.5f);
         }
+    }
+    static Vector3 SegClosest(Vector3 a, Vector3 b, Vector3 p)
+    {
+        Vector3 ab = b - a; float l2 = ab.sqrMagnitude;
+        return a + ab * (l2 > 1e-10f ? Mathf.Clamp01(Vector3.Dot(p - a, ab) / l2) : 0f);
     }
     static float SegPoint(Vector3 a, Vector3 b, Vector3 p)
     {
