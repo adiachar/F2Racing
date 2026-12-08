@@ -156,6 +156,10 @@ public partial class GameManager
         if (page) StoryFilms.Done(seen > 0);
     }
 
+    // shot mode (DebugShots.cs audit=, PoseAudit.cs): the scene names and the shot film's length (s)
+    internal static string[] StoryShotScenes => StoryFilm.SceneNames;
+    internal float StoryShotLen => story != null ? story.Total : 0f;
+
     // shot mode (DebugShots.cs): the film `name` frozen at t s
     internal void ShotStory(string name, float t, int round)
     {
@@ -191,7 +195,7 @@ public partial class GameManager
         int sc = System.Array.IndexOf(StoryFilm.SceneNames, name);
         if (sc <= 0) return null;
         var c = new StoryCard { kind = StoryCard.Chapter, scene = sc, kicker = "Scene  ·  " + name, title = "A short line of the story, as big as a chapter title.", body = "The body under it comes in a moment later." };
-        if (sc == StoryCard.SRival || sc == StoryCard.SRivalLeaves) { c.kind = StoryCard.Quote; c.who = Season.Viktor ? StoryCard.Viktor : StoryCard.Nico; c.kicker = "Viktor Raske  ·  seven-time champion"; c.title = "“Teo Varga? I don't remember him.”"; }
+        if (sc == StoryCard.SRival || sc == StoryCard.SRivalLeaves) { c.kind = StoryCard.Quote; c.who = Season.Viktor ? StoryCard.Viktor : StoryCard.Nico; c.kicker = "Viktor Raske  ·  seven-time champion"; c.title = "“Teo Varga. The bravest man I ever raced.”"; }
         else if (sc == StoryCard.SMia || sc == StoryCard.SMiaCheer) { c.kind = StoryCard.Message; c.who = StoryCard.Mia; c.kicker = "Message  ·  Mia Varga, 10"; c.title = "“YOU WERE ON THE BIG SCREEN!! Everyone at the café cheered.”"; c.body = null; }
         else if (sc == StoryCard.SBriefing || sc == StoryCard.SDebrief) { c.kind = StoryCard.Message; c.who = StoryCard.Boss; c.kicker = "Message  ·  Lena Brandt, team principal"; c.title = "“Clean race, clean car. The rest will come.”"; c.body = null; }
         else if (sc == StoryCard.SEstablish) c.figure = "02";
@@ -214,6 +218,7 @@ public partial class GameManager
         readonly List<StoryCard> cards = new List<StoryCard>();
         readonly float[] t0, dur, bodyAt;
         readonly float total;
+        public float Total => total;
         public readonly bool Shot; public float ShotT;
         public bool Valid => cards.Count > 0;
         float T, skipT; int beat = -1, shown; bool finished, skipAll;
@@ -1192,10 +1197,11 @@ public partial class GameManager
             }
             else
             {
-                // his face, a little below his eyes, from the front right: he looks up
+                // his face, a little below his eyes, from the front right (wide of the helmet in his hands, so it sits low
+                // in the frame, not across it): he looks up
                 float e = PrSmooth((u - 0.72f) / 0.28f);
-                Vector3 p = head + fw * (1.75f - 0.2f * e) + rt * 0.55f - Vector3.up * 0.12f;
-                Cam(p, head - Vector3.up * 0.06f, 25f, 0.18f, 0.08f, Hand(0.12f, 0.5f, 7.1f, lt), 0.15f);
+                Vector3 p = head + fw * (1.6f - 0.15f * e) + rt * 0.85f - Vector3.up * 0.05f;
+                Cam(p, head - Vector3.up * 0.1f, 25f, 0.18f, 0.08f, Hand(0.12f, 0.5f, 7.1f, lt), 0.15f);
             }
         }
 
@@ -1319,7 +1325,7 @@ public partial class GameManager
             if (drv != null) { drv.shake = sh; drv.shakeAt = meet; }
             // (a warm one: his left hand comes over the clasped hands; a hand on the shoulder face to face is past arm's reach)
             float pat = Ramp(lt, 3.45f, 0.4f) * (1f - Ramp(lt, 4.75f, 0.4f));
-            if (mate != null) { mate.shake = sh; mate.shakeAt = meet; mate.pat = pat; mate.patAt = meet + Vector3.up * 0.075f; mate.patHand = -1; }
+            if (mate != null) { mate.shake = sh; mate.shakeAt = meet; mate.pat = pat; mate.patAt = meet + Vector3.up * 0.088f; mate.patHand = -1; }
             // after it: both look at the car, the team-mate talks, the player nods
             float atCar = Ramp(lt, 5.4f, 0.6f);
             Look(drv, Vector3.Lerp(Vector3.Lerp(nose, mh, Ramp(lt, 1.3f, 0.6f)), cockpit, atCar * 0.8f), 0.85f);
@@ -1552,11 +1558,16 @@ public partial class GameManager
             Put(m3, P(PX(GX + 1.0f), PZ(3.0f)), Yaw(-pG) - 6f);
             Vector3 dh = Head(drv, dp + Vector3.up * 1.66f);
             Look(lena, dh, 0.6f); Look(m1, dh, 0.5f); Look(m2, dh, 0.5f); Look(m3, dh, 0.4f);
-            // the team-mate at his side, half a step back, turned to him: he cheers with him
-            Vector3 mp = P(PX(GX - 0.6f), PZ(2.28f));
+            // the team-mate at his side, half a step back, turned to him: he cheers with him, the fist on his far side only
+            // (both fists up beside each other's heads would cross: Adi, "things cross each other")
+            Vector3 mp = P(PX(GX - 0.78f), PZ(2.3f));
             Put(mate, mp, Yaw(-pG + PrFlat(dp - mp) * 0.6f)); // (to the lane, half turned to him, close at his side)
             Look(mate, dh, 0.7f);
-            if (mate != null) { mate.cheer = Ramp(lt, 0.35f, 0.4f); mate.radius = 0.25f; mate.patOn = drv; }
+            if (mate != null)
+            {
+                mate.cheer = Ramp(lt, 0.35f, 0.4f); mate.radius = 0.25f; mate.patOn = drv;
+                mate.cheerSide = Vector3.Dot(dp - mp, Right(mate)) > 0f ? -1 : 1;
+            }
             if (drv != null) drv.radius = 0.25f;
             if (lena != null) lena.clap = Ramp(lt, 0.3f, 0.4f);
             if (m1 != null) m1.cheer = Ramp(lt, 0.2f, 0.4f);

@@ -360,6 +360,7 @@ public class DebugShots : MonoBehaviour
             if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v)) postTimes.Add(v);
         foreach (var st in Get(q, "t", "1").Split(ListSep, System.StringSplitOptions.RemoveEmptyEntries))
             if (double.TryParse(st, NumberStyles.Float, CultureInfo.InvariantCulture, out double sv)) storyTimes.Add(sv);
+        People.Rig.AuditOn = GetF(q, "audit", 0f) > 0f; // audit=STEP: the pose audit (PoseAudit.cs), every rig registered
         Title("SHOT_BOOT");
         PerfStats.FromQuery(q); // stats=1: render stats overlay + a PERF_STATS console line per shot (PerfStats.cs)
         ModelInstancing.FromQuery(q); // inst=0: model trees merged as before (A/B against the GPU-instanced ones)
@@ -429,6 +430,42 @@ public class DebugShots : MonoBehaviour
             if (ack) { while (ShotsAck() < 0 && Time.realtimeSinceStartup - tr < ackTimeout) yield return null; }
             else { while (Time.realtimeSinceStartup - tr < hold) yield return null; }
             Title("SHOT_DONE 1");
+            yield break;
+        }
+        if (GetF(q, "audit", 0f) > 0f)
+        {
+            // pose audit (PoseAudit.cs): each film stepped every `audit` s, its people checked; no screenshots, the
+            // cameras off while stepping (auditcam=1 keeps them). story=all | name+name..., post=0 [pos=], intro=0
+            float step = Mathf.Max(0.02f, GetF(q, "audit", 0.1f)); bool camOff = Get(q, "auditcam", "0") != "1";
+            int aRound = GetInt(q, "round", 0); StoryFilms.ShotTeam = GetInt(q, "team", -1);
+            var films = new List<string>(); var offCams = new List<Camera>();
+            string aStory = Get(q, "story", "").ToLowerInvariant();
+            if (aStory == "all") { var sn = GameManager.StoryShotScenes; for (int k = 1; k < sn.Length; k++) films.Add(sn[k]); films.Add("prologue"); films.Add("welcome"); films.Add("pre"); films.Add("end"); }
+            else foreach (var f in aStory.Split('+')) if (f.Length > 0) films.Add(f);
+            if (postTimes.Count > 0) films.Add("#post");
+            if (introTimes.Count > 0) films.Add("#intro");
+            int aPos = Mathf.Max(1, GetInt(q, "pos", 1)); bool aFull = Get(q, "postmode", "full").ToLowerInvariant() != "short";
+            for (int fi = 0; fi < films.Count; fi++)
+            {
+                string f = films[fi]; string tag = f == "#post" ? "post" + aPos : f == "#intro" ? "intro" : f;
+                Title("SHOT_AUDIT " + tag);
+                if (f == "#post") gm.ShotPost(0f, aPos, aFull); else if (f == "#intro") gm.ShotIntro(0f); else gm.ShotStory(f, 0f, aRound);
+                float a0 = Time.realtimeSinceStartup; int af0 = Time.frameCount;
+                while (Time.frameCount - af0 < 8 || Time.realtimeSinceStartup - a0 < settle + warm) yield return null;
+                float len = f == "#post" ? gm.ShotPostLen : f == "#intro" ? gm.ShotIntroLen + GetF(q, "auditplus", 30f) : gm.StoryShotLen; // (intro: on into the pit-out)
+                Debug.Log("AUDIT_FILM " + tag + " len=" + len.ToString("0.00", CultureInfo.InvariantCulture));
+                for (float t = 0f; t <= len + 1e-3f; t += step)
+                {
+                    if (f == "#post") gm.ShotPost(t, aPos, aFull); else if (f == "#intro") gm.ShotIntro(t); else gm.ShotStory(f, t, aRound);
+                    yield return null; yield return null;
+                    PoseAudit.Check(tag, t);
+                    if (camOff) foreach (var c in Camera.allCameras) { c.enabled = false; if (!offCams.Contains(c)) offCams.Add(c); }
+                }
+                foreach (var c in offCams) if (c != null) c.enabled = true;
+                offCams.Clear();
+            }
+            Debug.Log("AUDIT_DONE hits=" + PoseAudit.Hits);
+            Title("SHOT_DONE 0");
             yield break;
         }
         string storyName = Get(q, "story", "").ToLowerInvariant();

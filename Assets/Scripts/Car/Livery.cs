@@ -19,8 +19,8 @@ public struct Livery
         new Livery("Scarlet Dart",  C(0.62f, 0.02f, 0.14f), C(0.97f, 0.94f, 0.88f), C(0.02f, 0.05f, 0.25f), 2), // (Dec 2026: crimson, cream pods, navy line: no real red team wears that)
         new Livery("Teal Comet",    C(0.00f, 0.42f, 0.46f), C(0.03f, 0.04f, 0.05f), C(1.00f, 0.42f, 0.04f), 1),
         new Livery("Midnight Gold", C(0.025f, 0.025f, 0.03f), C(0.82f, 0.58f, 0.10f), C(0.95f, 0.95f, 0.95f), 3),
-        new Livery("Glacier",       C(0.04f, 0.45f, 0.95f), C(0.97f, 0.97f, 0.98f), C(0.02f, 0.06f, 0.30f), 2),
-        new Livery("Volt",          C(0.36f, 0.75f, 0.02f), C(0.03f, 0.03f, 0.04f), C(0.95f, 0.95f, 0.95f), 1),
+        new Livery("Glacier",       C(0.04f, 0.50f, 0.95f), C(0.72f, 0.64f, 0.97f), C(0.02f, 0.06f, 0.30f), 2), // (Dec 2026: lavender pods, not white: no real blue-and-white team)
+        new Livery("Volt",          C(0.36f, 0.75f, 0.02f), C(0.20f, 0.06f, 0.45f), C(0.95f, 0.95f, 0.95f), 1), // (Dec 2026: violet cover and nose, not black: no real lime-and-black team)
         new Livery("Dusk Violet",   C(0.24f, 0.05f, 0.45f), C(1.00f, 0.45f, 0.05f), C(0.03f, 0.03f, 0.04f), 2),
     };
     public static int PlayerIndex { get => Mathf.Clamp(PlayerPrefs.GetInt("livery", 0), 0, Player.Length - 1); set { PlayerPrefs.SetInt("livery", value); PlayerSuit.SetOwn(value); } }

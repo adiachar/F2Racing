@@ -5,8 +5,8 @@
 //    accents (wall stripe, LED line, floor band, beam cover, the team's name on the header, the back wall and the stand)
 //  * the overhead gantry over the box: arms from the header, a beam with hose reels, air lines, two hanging timing screens,
 //    a name board on the beam and the release light (PitCrew hangs its own, live one over it during a stop)
-//  * tyre sets in blankets (black covers with a team band) on trolleys and lined up at the garage front, blanketed stacks,
-//    a wheel rack, roll cabinets and a tool board, quick-lift jacks parked, wheel guns laid ready with their hoses to wall
+//  * tyre sets in blankets (black covers with a team band) on trolleys and at the garage front's edges, blanketed stacks,
+//    a wheel rack, roll cabinets and a tool board, quick-lift jacks parked behind the desk, wheel guns laid ready with their hoses to wall
 //    reels, a fire extinguisher, a spare front wing, the engineers' desk with screens, a lollipop on its stand
 //  * on the lane: the team's colour inside the white box lines and its name painted between the box and the garage
 //  * the pit-wall stand: raised platform, desk with a bank of screens, stools, roof with a name fascia
@@ -23,6 +23,9 @@
 // instanced draws in all (detailed within ~36-50 m of the camera, simple beyond, closed shutters); the crews one draw per
 // box within ~160 m (~10k triangles within 28 m, ~3.6k beyond), the engineers one more (Medium and up). Nothing per frame but
 // a distance check per bay (no allocations).
+// A race start from the pits (GameManagerFormation): both of a team's cars stand in its garage, 1.8 m either side of the
+// middle, 3.4 m in; the floor in front of them is kept clear (tyre sets at the edges, jacks behind the desk) and the idle
+// crews are hidden while they drive out (PitOutClear).
 // Teams: every team of the grid has its box from the start (Livery.Teams by team index, PitGarage.TeamBay: the bays
 // nearest the start line, the player's first), whatever the session; PitCrew.Init / SetTeams confirms the race's teams.
 // The holder lives OUTSIDE the world root (a link object under the root destroys it with the world), so the light bake
@@ -32,6 +35,10 @@ using UnityEngine;
 
 public class PitGarage : MonoBehaviour
 {
+    // the formation lap's way out of the pits (GameManagerFormation.cs): every team's idle crew off its garage front (the
+    // cars drive out through it); PeoplePits' walkers too
+    public static bool PitOutClear;
+
     // ---------------------------------------------------------------- state (of the live link; an older world's link only cleans up)
     GameObject owned; readonly List<Object> ownedAssets = new List<Object>();
     static PitGarage live;
@@ -211,7 +218,7 @@ public class PitGarage : MonoBehaviour
             if (want != gLod[b]) { gLod[b] = want; gMf[b].sharedMesh = want == 0 ? tplFine : want == 1 ? tplSimple : tplClosed; }
             if (cMf == null) continue;
             // the idle crew: hidden where the animated crew stands (a stop on, or waiting for a car), far away, or no team
-            int wc = team[b] && b != ab && d2 < 160f * 160f ? (d2 < 28f * 28f ? 0 : 1) : -1;
+            int wc = team[b] && b != ab && !PitOutClear && d2 < 160f * 160f ? (d2 < 28f * 28f ? 0 : 1) : -1;
             if (wc != cLod[b] && cMf[b] != null) { cLod[b] = wc; if (wc >= 0) cMf[b].sharedMesh = crewMesh[wc]; cMr[b].enabled = wc >= 0; }
             if (sMf[b] != null)
             {
@@ -448,14 +455,19 @@ public class PitGarage : MonoBehaviour
             g.Box(t + new Vector3(0.05f, 0.95f, 0.02f), new Vector3(0.12f, 0.03f, 0.04f), Ac);
             for (int k = 0; k < 4; k++) g.Box(t + new Vector3((k & 1) * 0.4f - 0.2f, 0.04f, (k >> 1) * 0.36f - 0.18f), new Vector3(0.03f, 0.04f, 0.03f), Black);
         }
-        // quick-lift jacks parked along the front, wheel guns laid ready with hoses to the wall reels, extinguisher
+        // quick-lift jacks parked behind the engineers' desk, lying across the garage (the garage front is where the two
+        // cars stand before a race start: they drive out over it, GameManagerFormation), wheel guns laid ready with hoses
+        // to the wall reels, extinguisher
         for (int s = -1; s <= 1; s += 2)
         {
-            Vector3 jb = new Vector3(s * 1.7f, 0, zF + 0.45f);
-            g.Box(jb + new Vector3(0, 0.08f, 0), new Vector3(0.18f, 0.07f, 0.22f), S);
+            Vector3 jb = new Vector3(s * -0.95f, 0, zB - (s < 0 ? 0.45f : 0.9f));
+            g.Box(jb + new Vector3(0, 0.08f, 0), new Vector3(0.22f, 0.07f, 0.18f), S);
             g.Box(jb + new Vector3(0, 0.2f, 0), new Vector3(0.1f, 0.05f, 0.1f), Black);
-            g.Seg(jb + new Vector3(0, 0.12f, 0.15f), jb + new Vector3(0, 0.22f, 1.45f), 0.045f, Black);
-            g.Seg(jb + new Vector3(-0.18f, 0.22f, 1.45f), jb + new Vector3(0.18f, 0.22f, 1.45f), 0.04f, Black);
+            g.Seg(jb + new Vector3(s * 0.15f, 0.12f, 0), jb + new Vector3(s * 1.3f, 0.22f, 0), 0.045f, Black);
+            g.Seg(jb + new Vector3(s * 1.3f, 0.22f, -0.18f), jb + new Vector3(s * 1.3f, 0.22f, 0.18f), 0.04f, Black);
+        }
+        for (int s = -1; s <= 1; s += 2)
+        {
             Vector3 gp = new Vector3(s * 0.75f, 0.06f, zF + 0.4f);
             g.Box(gp, new Vector3(0.07f, 0.06f, 0.16f), Ac, s * 20f);
             g.Box(gp + new Vector3(0, -0.01f, -0.16f), new Vector3(0.025f, 0.035f, 0.05f), Steel, s * 20f);
@@ -691,7 +703,7 @@ public class PitGarage : MonoBehaviour
 
     // ---------------------------------------------------------------- the team's box on the lane (both levels of detail)
     // the team colour just inside the white box lines (Trackside.cs), the name painted between the box and the garage, a
-    // lollipop on its stand at the front of the box, four tyre sets in blankets lined up at the garage front
+    // lollipop on its stand at the front of the box, two tyre sets in blankets at the garage front's edges
     static void Lane(GB g, float gd, bool fine)
     {
         const float y = 0.058f, hf = 2.9f, hs = 1.35f, w = 0.14f;
@@ -711,10 +723,11 @@ public class PitGarage : MonoBehaviour
             if (fine) g.Wheel(lb + new Vector3(0, 1.62f, 0), 0f, 0.27f, 0.025f, TP, TP, C(0.95f, 0.95f, 0.95f));
             else g.Box(lb + new Vector3(0, 1.62f, 0), new Vector3(0.02f, 0.25f, 0.25f), TP);
         }
-        // tyre sets at the garage front
-        for (int k = 0; k < 4; k++)
+        // tyre sets at the garage front, at the bay's edges (both cars drive out of the garage between them before a race
+        // start, GameManagerFormation; >= 0.2 m clear)
+        for (int k = 0; k < 2; k++)
         {
-            float x = (k < 2 ? -1f : 1f) * (k % 2 == 0 ? 2.45f : 1.45f);
+            float x = (k == 0 ? -1f : 1f) * 3.2f;
             Vector3 c = new Vector3(x, 0.36f, gd - 0.42f);
             if (fine) { g.Wheel(c, 0f, 0.36f, 0.38f, Blanket, Blanket, Blanket, GB.Cell(6)); g.Wheel(c, 0f, 0.365f, 0.12f, TP, TP, TP, GB.White, false); }
             else { g.Box(c, new Vector3(0.19f, 0.36f, 0.36f), Blanket); g.Box(c, new Vector3(0.06f, 0.37f, 0.37f), TP); }

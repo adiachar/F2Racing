@@ -386,7 +386,7 @@ public class PitCrew : MonoBehaviour
         float gd = garageDist;
         { Person p = crew[n++]; p.role = Eng; p.keys = Still(p, gd + 1.0f, -1.0f, -105f, Rest, (2.6f, Rest), (2.9f, Fist)); }
         { Person p = crew[n++]; p.role = Eng; p.keys = Still(p, gd + 0.9f, 1.2f, -78f, Rest); }
-        { Person p = crew[n++]; p.role = Watch; p.side = 0; p.keys = Still(p, gd + 0.5f, -2.4f, -70f, Crossed, (2.55f, Crossed), (2.85f, Cheer)); }
+        { Person p = crew[n++]; p.role = Watch; p.side = 0; p.keys = Still(p, gd + 0.5f, -2.4f, -70f, Crossed, (2.55f, Crossed), (2.75f, Rest), (2.95f, Cheer)); } // (the arms down to his sides first, then up: unfolding straight into the cheer swept the hands through his helmet)
         { Person p = crew[n++]; p.role = Watch; p.side = 1; p.keys = Still(p, gd + 0.5f, 2.4f, -112f, Hips, (2.6f, Hips), (2.9f, Fist)); }
         foreach (var p in crew)
         {
@@ -463,10 +463,12 @@ public class PitCrew : MonoBehaviour
             K(A, U(1.7f), f - sf * 0.85f, a, Ready), K(0.1f, U(1.7f), f - sf * 0.85f, a, Ready),
             K(0.24f, U(1.8f), f - sf * 0.9f, a, ReadyBack, 0f, 2),
             K(0.5f, U(0.58f), f - sf * 0.12f, a, Low, 0f, 1), K(TOff, U(0.55f), f - sf * 0.06f, a, Low),
-            K(0.88f, U(1.25f), f - sf * 0.15f, a, Carry), K(1.05f, U(1.9f), f - sf * 0.45f, ad, Carry), K(1.36f, U(2.85f), f - sf * 1.45f, ad, Carry),
-            K(1.46f, U(2.9f), f - sf * 1.5f, ad, Low, 0f, 1), K(TDrop, U(2.9f), f - sf * 1.5f, ad, Low),
-            K(1.9f, U(2.95f), f - sf * 1.5f, ad, Stand), K(2.3f, U(3.0f), f - sf * 1.5f, a, Rest),
-            K(2.85f, U(3.0f), f - sf * 1.5f, a, After(p), 0f, 1), K(3.6f, U(3.0f), f - sf * 1.5f, a, Rest),
+            // (the old wheel put down beside its own axle, inboard: the front and the rear man of a side 1.3 m apart, not
+            // in one spot as before, where they stood inside each other)
+            K(0.88f, U(1.25f), f - sf * 0.15f, a, Carry), K(1.05f, U(1.9f), f - sf * 0.4f, ad, Carry), K(1.36f, U(2.85f), f - sf * 0.88f, ad, Carry),
+            K(1.46f, U(2.9f), f - sf * 0.9f, ad, Low, 0f, 1), K(TDrop, U(2.9f), f - sf * 0.9f, ad, Low),
+            K(1.9f, U(2.95f), f - sf * 0.9f, ad, Stand), K(2.3f, U(3.0f), f - sf * 0.9f, a, Rest),
+            K(2.85f, U(3.0f), f - sf * 0.9f, a, After(p), 0f, 1), K(3.6f, U(3.0f), f - sf * 0.9f, a, Rest),
         };
     }
     Key[] OnKeys(int c, Person p)
@@ -477,8 +479,10 @@ public class PitCrew : MonoBehaviour
         {
             K(A, U(3.0f), f + sf * 1.4f, a, Carry, 1f), K(0.26f, U(3.0f), f + sf * 1.4f, a, Carry, 1f),
             K(0.62f, U(1.6f), f + sf * 0.4f, a, Carry, 1f), K(0.88f, U(0.62f), f + sf * 0.05f, a, Low, 1f),
-            K(TOn, U(0.56f), f, a, Low, 1f), K(1.24f, U(1.2f), f + sf * 0.3f, a, Ready, 0f, 1), K(1.6f, U(1.75f), f + sf * 0.8f, a, Rest),
-            K(2.85f, U(1.75f), f + sf * 0.8f, a, After(p), 0f, 1), K(3.6f, U(1.75f), f + sf * 0.8f, a, Rest),
+            // (then a step back and inboard of the wheel: the gunner stands up behind it, at f + 0.8 — both there stood
+            // inside each other)
+            K(TOn, U(0.56f), f, a, Low, 1f), K(1.24f, U(1.2f), f + sf * 0.1f, a, Ready, 0f, 1), K(1.6f, U(1.75f), f - sf * 0.25f, a, Rest),
+            K(2.85f, U(1.75f), f - sf * 0.25f, a, After(p), 0f, 1), K(3.6f, U(1.75f), f - sf * 0.25f, a, Rest),
         };
     }
     // the side stabilisers: hands on the car's sides at the cockpit while it is in the air
@@ -778,19 +782,29 @@ public class PitCrew : MonoBehaviour
             case Ext: tr = Ro(new Vector3(0.24f, 0.86f, 0.06f)); wr = 1f; break; // the extinguisher at the side
         }
         // arms raised (signal "done", celebration with fist pumps after the release) and the release man pointing the car out
-        float rl = Mathf.Lerp(k.p.rl, k.q2.rl, x), rr = Mathf.Lerp(k.p.rr, k.q2.rr, x), pt = Mathf.Lerp(k.p.pt, k.q2.pt, x);
+        // (both arms going up from a pose without: the arms' IK leads the clip blend, whose half-blended arms crossed in front)
+        float xa = k.q2.rl > 0f && k.q2.rr > 0f && k.p.rl <= 0f && k.p.rr <= 0f ? Mathf.Clamp01(x * 2.5f) : x;
+        float rl = Mathf.Lerp(k.p.rl, k.q2.rl, xa), rr = Mathf.Lerp(k.p.rr, k.q2.rr, xa), pt = Mathf.Lerp(k.p.pt, k.q2.pt, x);
         float pump = st == St.Run && s > Release - 0.1f ? Mathf.Sin(rt * 8.5f + p.seed * 1.37f) : 0f;
-        if (rl > 0.001f) { Vector3 up = Ro(new Vector3(-0.2f, 2.0f + 0.07f * pump, 0.1f)); tl = wl > 0f ? Vector3.Lerp(tl, up, rl) : up; wl = Mathf.Max(wl, rl); }
-        if (rr > 0.001f) { Vector3 up = Ro(new Vector3(0.2f, 2.0f - 0.07f * pump, 0.1f)); tr = wr > 0f ? Vector3.Lerp(tr, up, rr) : up; wr = Mathf.Max(wr, rr); }
+        // (the raised hands a little wide of the head, so an arm going up never sweeps through the helmet)
+        if (rl > 0.001f) { Vector3 up = Ro(new Vector3(-0.26f, 2.0f + 0.07f * pump, 0.1f)); tl = wl > 0f ? Vector3.Lerp(tl, up, rl) : up; wl = Mathf.Max(wl, rl); }
+        if (rr > 0.001f) { Vector3 up = Ro(new Vector3(0.26f, 2.0f - 0.07f * pump, 0.1f)); tr = wr > 0f ? Vector3.Lerp(tr, up, rr) : up; wr = Mathf.Max(wr, rr); }
         if (pt > 0.001f) { Vector3 po = Ro(new Vector3(0.42f, 1.42f, 0.62f)); tr = wr > 0f ? Vector3.Lerp(tr, po, pt) : po; wr = Mathf.Max(wr, pt); }
         r.Arm(true, F.MultiplyPoint3x4(tl), wl);
         r.Arm(false, F.MultiplyPoint3x4(tr), wr);
+        // arms crossed: the forearms kept off each other (the clip's pass through on some bodies), at full weight all
+        // through the folding and the unfolding too; and the onlookers' hands kept apart while they change pose (two
+        // clips half blended slid the hands through each other)
+        bool folded = k.p.c == People.FoldArms || k.q2.c == People.FoldArms;
+        bool changing = k.p.c != k.q2.c && x > 0f && x < 1f && (p.role == Watch || p.role == Eng);
+        if (folded || changing) FilmActor.SeparateForearms(r, r.tr.forward, r.tr.right, 1f, changing ? 0.16f : 0f);
         // head: look at what matters now, wandering a little
         {
             Vector3 lt = LookAt(p, s, lift) + rx * (1.2f * (Mathf.PerlinNoise(rt * 0.27f, p.seed * 0.71f) - 0.5f));
             r.LookAt(F.MultiplyPoint3x4(lt), 0.85f);
         }
         p.handL = Fi.MultiplyPoint3x4(r.Palm(true)); p.handR = Fi.MultiplyPoint3x4(r.Palm(false)); p.foreDir = Fi.MultiplyVector(r.ForearmDir(false));
+        if (People.Rig.AuditOn) r.AuditNote = "role" + p.role + " st=" + st + " se=" + se.ToString("0.00") + " clip" + k.p.c + ">" + k.q2.c + " x=" + x.ToString("0.00") + " w=" + wl.ToString("0.0") + "/" + wr.ToString("0.0") + " rl=" + rl.ToString("0.0") + "/" + rr.ToString("0.0") + " loco=" + loco.ToString("0.0"); // (shot builds only)
     }
 
     void PlaceProps(float s, float lift)

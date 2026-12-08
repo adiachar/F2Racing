@@ -548,6 +548,12 @@ public static class People
         readonly Vector4[] pal = new Vector4[NReg];
         int gear = -1, lod = -1; bool shown = true; Material[] curMats;
         public float scale = 1f;
+        // shot builds only (DebugShots audit=): every rig made while AuditOn, for Diagnostics/PoseAudit.cs
+        public static bool AuditOn; public static readonly List<Rig> AuditList = new List<Rig>();
+        public Vector3 AuditFinL, AuditFinR; // the fingers' direction in each hand's own frame (from the rest pose; always set)
+        public string AuditNote;             // what the rig is doing (PitCrew; added to each audit hit; shot builds only)
+        public Vector3 HeadUp => b[JHead].rotation * body.headUp;
+        public Vector3 HeadFwd => b[JHead].rotation * body.headFwd;
         public int Lod => lod;
         public bool Shown => shown;
 
@@ -569,6 +575,10 @@ public static class People
             smr.updateWhenOffscreen = false; smr.skinnedMotionVectors = false;
             smr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; smr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
             this.gear = gear; SetLod(0);
+            // the fingers' axis in each hand's frame (the rest pose: straight wrists), for the audit and FilmActor.SeparateForearms
+            AuditFinL = Quaternion.Inverse(b[JHandL].rotation) * (b[JHandL].position - b[JLoL].position).normalized;
+            AuditFinR = Quaternion.Inverse(b[JHandR].rotation) * (b[JHandR].position - b[JLoR].position).normalized;
+            if (AuditOn) AuditList.Add(this);
         }
         // pull the torso, neck, head and legs towards the bind pose (upright, legs straight, feet flat at hip width) by w,
         // the pelvis back to its standing height: a confident upright stance over any clip (MenuStudio). No allocation.

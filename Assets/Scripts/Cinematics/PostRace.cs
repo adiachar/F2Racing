@@ -20,17 +20,19 @@
 //     out here from the same numbers), the crowd invading the track below it. Elsewhere: a podium set built here in front
 //     of the garages, in the pit lane next to the line (or beside the track without a pit building): platform, three
 //     steps with gold / silver / bronze bands, a backdrop with a red band and a chequer strip. The top three stand on
-//     P2 / P1 / P3 (People rigs: the race driver body, team colours, the player's own look and yellow helmet), an
-//     official hands the winner the cup, he lifts it (two-arm IK on the handles, pumps), confetti, champagne (two-hand
-//     bottle grip, spray particles), the crew clapping, a crane push-in, a medium handover shot, a low hero shot, an
-//     orbit and a high wide. Every car is hidden meanwhile. Fades to paper.
+//     P2 / P1 / P3 (People rigs: the race driver body, team colours, the player's own look and yellow helmet), acted
+//     calmly by FilmActor.cs (never the Celebrate / MWave / MClap clips: they read as a dance, Adi Dec 7): the winner
+//     raises a hand to the crowd, an official hands him the cup, he lifts it (two-arm IK on the handles) and holds it
+//     up, P2 and P3 lift theirs, confetti, the crews clapping (IK claps); no champagne (Adi, Dec 7). A crane push-in, a
+//     medium handover shot, a low hero shot of the cup going up, and a high wide of the three holding their cups to
+//     end on. Every car is hidden meanwhile. Fades to paper.
 //  4. Progress reveal (MenuProgress.cs: ui.OpenResults(true)): XP count-up and line, level up, safety grade, points.
 //  5. The results page as before (Replay / Menu / Race again or Next round).
 // A tap anywhere skips to the next part (a dip to black, or the paper fade at the end of the podium).
 // Physics untouched: the player's car gets CarInput only (the hook wraps car.Step's input), the rivals the existing
 // formation caps; the hold is GameManager's normal paused step (no physics step at all). Tools/PhysicsCheck unchanged.
 // Cost: everything is made when the sequence starts (texts, the pace table) or at the podium cut under black (podium
-// meshes, 3 + 1 + 4..12 people, 4 particle systems, <= 296 particles) and destroyed at the end. Per frame: the camera,
+// meshes, 3 + 1 + 4..12 people, 1 particle system, <= 200 particles) and destroyed at the end. Per frame: the camera,
 // the rivals' caps, the poses; no allocation (all strings built once, IMGUI text widths measured once per screen size).
 // Shot mode (DebugShots.cs): post=t1,t2,... (s from the flag; pos=<finishing place>, postmode=full|short): a made-up
 // finish with the cars posed along the line as a function of t; past the podium the reveal page (t - its start), and
@@ -110,6 +112,7 @@ public partial class GameManager
     }
 
     // ---------------------------------------------------------------- shot mode (DebugShots.cs: post=t, pos=, postmode=)
+    internal float ShotPostLen => post != null ? post.RevealAt : 0f; // (audit=: PoseAudit.cs)
     internal void ShotPost(float t, int pos, bool full)
     {
         if (track == null || line == null || car == null) return;
@@ -153,7 +156,7 @@ public partial class GameManager
     {
         // ---------------------------------------------------------------- timeline (s from the flag)
         const float SloFrom = -1.0f, SloRate = 0.42f, LiveFor = 0.6f;
-        public const float SloLen = 3.6f, CoolShot = 4.6f, CoolLen = CoolShot * 4f, PodTop = 12.6f, PodOther = 6.4f, Dip = 0.3f, PaperFade = 0.45f;
+        public const float SloLen = 3.6f, CoolShot = 4.6f, CoolLen = CoolShot * 4f, PodTop = 9.4f, PodOther = 6.4f, Dip = 0.3f, PaperFade = 0.45f;
         const double CoolMax = 150 / 3.6, CoolShare = 0.6, CoolDecel = 5.5, CoolBrake = 3.0, CoolAccel = 3.5;
 
         readonly GameManager g; readonly Track tk; readonly int N;
@@ -742,7 +745,7 @@ public partial class GameManager
 }
 
 // =========================================================================================================================
-// The podium: where it stands, the set (if the circuit has none), the people, the cups, bottles, confetti and champagne,
+// The podium: where it stands, the set (if the circuit has none), the people, the cups and confetti,
 // the cameras. Made at the cut to the podium (under black), destroyed with the sequence.
 public partial class GameManager
 {
@@ -758,25 +761,25 @@ public partial class GameManager
         readonly Vector3[] spot = new Vector3[3];             // standing points P1, P2, P3
         float baseY;                                          // the floor the official stands on
         readonly People.Rig[] drv = new People.Rig[3];
+        readonly FilmActor[] act = new FilmActor[3];          // the drivers' calm acting (FilmActor.cs): stance, the winner's wave
         readonly float[] drvYaw = new float[3];
-        People.Rig official; Vector3 offSpot, offSide; float offYaw0, offYaw1;
-        People.Rig[] crowd; float[] crowdPhase; Vector3[] crowdAt;
+        People.Rig official; FilmActor offAct; Vector3 offSpot, offSide; float offYaw0, offYaw1;
+        People.Rig[] crowd; FilmActor[] crowdAct; float[] crowdPhase; Vector3[] crowdAt;
         People.Blobs blobs;
-        readonly Transform[] cup = new Transform[3], bottle = new Transform[3];
-        ParticleSystem confetti; readonly ParticleSystem[] spray = new ParticleSystem[3];
+        readonly Transform[] cup = new Transform[3];
+        ParticleSystem confetti;
         readonly List<Object> owned = new List<Object>();
-        readonly People.PoseBuf bufA = new People.PoseBuf(), bufB = new People.PoseBuf();
-        bool confettiOn; readonly bool[] sprayOn = new bool[3]; bool bottlesShown;
+        bool confettiOn;
         // timing (s from the cut to the podium)
-        readonly float hand0, hand1, lift0, lift1, liftOthers, champ, wide2, len, burst;
+        readonly float hand0, hand1, lift0, lift1, liftOthers, wide2, len, burst;
         static readonly Color HelmetCol = new Color(1f, 0.82f, 0.18f); // the player's helmet (as the pre-race driver)
 
         public PostPodium(GameManager owner, int[] order, Livery playerLiv, bool playerTop3)
         {
             g = owner; top3 = playerTop3;
             count = Mathf.Min(3, order.Length);
-            if (top3) { hand0 = 3.15f; hand1 = 3.8f; lift0 = 4.4f; lift1 = 5.0f; liftOthers = 5.4f; champ = 7.2f; wide2 = 10.6f; len = PostRace.PodTop; burst = 5.05f; TagsUntil = 3.0f; }
-            else { hand0 = hand1 = -1f; lift0 = 1.6f; lift1 = 2.2f; liftOthers = 2.6f; champ = 99f; wide2 = 99f; len = PostRace.PodOther; burst = 2.25f; TagsUntil = len - 0.4f; }
+            if (top3) { hand0 = 3.15f; hand1 = 3.8f; lift0 = 4.4f; lift1 = 5.0f; liftOthers = 5.4f; wide2 = 7.6f; len = PostRace.PodTop; burst = 5.05f; TagsUntil = 3.0f; }
+            else { hand0 = hand1 = -1f; lift0 = 1.6f; lift1 = 2.2f; liftOthers = 2.6f; wide2 = 99f; len = PostRace.PodOther; burst = 2.25f; TagsUntil = len - 0.4f; }
             root = new GameObject("PostPodium");
             monza = Place();
             if (!monza) BuildSet();
@@ -787,17 +790,14 @@ public partial class GameManager
             var silver = Paint(new Color(0.86f, 0.88f, 0.92f), 0.55f, 0.92f, 1f);
             var bronze = Paint(new Color(0.80f, 0.48f, 0.26f), 0.55f, 0.9f, 1f);
             var lacquer = Paint(new Color(0.03f, 0.03f, 0.035f), 1f, 0.9f, 0f);
-            var glass = Paint(new Color(0.04f, 0.14f, 0.07f), 1f, 0.95f, 0.15f);
             Material[] metal = { gold, silver, bronze };
 
-            // the cups (one mesh: base + cup and handles) and the bottles (glass + foil)
-            var cupMesh = TrophyMesh(); var bottleMesh = BottleMesh();
+            // the cups (one mesh: base + cup and handles)
+            var cupMesh = TrophyMesh();
             for (int q = 0; q < count; q++)
             {
                 cup[q] = Part("Cup" + q, cupMesh, new[] { lacquer, metal[q] }).transform;
                 cup[q].localScale = Vector3.one * (q == 0 ? 1f : 0.82f);
-                bottle[q] = Part("Bottle" + q, bottleMesh, new[] { glass, gold }).transform;
-                bottle[q].gameObject.SetActive(false);
             }
 
             // the drivers: the race-suited body in team colours; the player's own look
@@ -816,6 +816,7 @@ public partial class GameManager
                 r.SetLod(0); r.stance = People.DriverStance; DressDriver(r, liv, helm, helmTop, 31 + who * 7);
                 drvYaw[q] = Yaw(F); r.Place(spot[q], drvYaw[q]);
                 drv[q] = r;
+                act[q] = new FilmActor(r, true) { pos = spot[q], yaw = drvYaw[q], phase = q * 1.3f, lodK = 1f };
             }
             // the official with the winner's cup: in front of the steps, between P1 and P3
             offSide = PrFlat(count > 2 ? spot[2] - spot[0] : -R);
@@ -826,9 +827,10 @@ public partial class GameManager
             official.Dress(People.OEngineer, new Livery("Official", new Color(0.09f, 0.11f, 0.17f), new Color(0.92f, 0.92f, 0.94f), new Color(0.8f, 0.65f, 0.2f)), 4711);
             offYaw0 = Yaw(PrFlat(O - offSpot)); offYaw1 = Yaw(PrFlat(F - offSide * 0.4f));
             official.Place(offSpot, offYaw0);
+            offAct = new FilmActor(official, false) { pos = offSpot, yaw = offYaw0, lodK = 1f, speed = 0.9f };
             // the crowd: team crews clapping (on the track below the Monza podium, in front of the set elsewhere)
             int nc = lvl >= 3 ? 12 : lvl == 2 ? 8 : 4;
-            crowd = new People.Rig[nc]; crowdPhase = new float[nc]; crowdAt = new Vector3[nc];
+            crowd = new People.Rig[nc]; crowdAct = new FilmActor[nc]; crowdPhase = new float[nc]; crowdAt = new Vector3[nc];
             for (int k = 0; k < nc; k++)
             {
                 int seed = 900 + k * 37; int cb = People.CrewBodyOf(seed, 0.3f);
@@ -836,9 +838,11 @@ public partial class GameManager
                 c.Dress(k % 2 == 0 ? People.OMechanic : People.OEngineer, Livery.Teams[(k * 5 + 3) % Livery.Teams.Length], seed);
                 Vector3 at = CrowdSpot(k, nc);
                 crowdAt[k] = at; crowdPhase[k] = Hash(k, 3) * 4f;
-                c.Place(at, Yaw(PrFlat(new Vector3(O.x, at.y, O.z) - at)));
+                float cy = Yaw(PrFlat(new Vector3(O.x, at.y, O.z) - at));
+                c.Place(at, cy);
                 c.SetLodAt(30f);
                 crowd[k] = c;
+                crowdAct[k] = new FilmActor(c, false) { pos = at, yaw = cy, phase = crowdPhase[k], speed = 0.9f + 0.2f * Hash(k, 4), lodK = 1f, look = O + Vector3.up * 0.8f, lookW = 0.7f };
             }
             // contact shadows under everybody
             blobs = new People.Blobs(root.transform, count + 1 + nc, "PodiumShadows");
@@ -846,7 +850,7 @@ public partial class GameManager
             blobs.Set(count, offSpot, F, 0.34f, 0.8f, 0.5f);
             for (int k = 0; k < nc; k++) blobs.Set(count + 1 + k, crowdAt[k], F, 0.34f, 0.8f, 0.45f);
             blobs.Flush();
-            // confetti and champagne (<= 296 particles in all)
+            // confetti (<= 200 particles)
             MakeParticles();
             Ok = count > 0;
         }
@@ -964,37 +968,31 @@ public partial class GameManager
             cam.transform.SetPositionAndRotation(cpos, Quaternion.LookRotation(clook - cpos, Vector3.up) * PrShake(0.1f, 0.5f, 3.3f, u));
             float asp = Mathf.Max(0.5f, cam.aspect);
             cam.fieldOfView = asp > 16f / 9f ? 2f * Mathf.Rad2Deg * Mathf.Atan(Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad) * (16f / 9f) / asp) : fov;
-            bool close = top3 && u >= hand0 && u < champ;
+            bool close = top3 && u >= hand0 && u < wide2;
             int frame = Time.frameCount;
-            bool champagne = u >= champ;
-            if (champagne != bottlesShown) { bottlesShown = champagne; for (int q = 0; q < count; q++) if (bottle[q] != null) bottle[q].gameObject.SetActive(champagne); }
 
-            // the drivers
+            // the drivers: FilmActor's calm stance (no clip that reads as a dance); the winner raises a hand to the crowd
+            // before the handover; the cups by two-arm IK on their handles
             for (int q = 0; q < count; q++)
             {
-                var r = drv[q]; if (r == null) continue;
-                r.SetLodAt((spot[q] - cpos).magnitude);
-                bool waving = q == 0 && top3 && u < hand0;
-                People.Sample(People.MIdle, u + q * 1.3f, bufA);
-                if (q == 0 && top3)
-                {
-                    People.Sample(People.MWave, u, bufB);
-                    float wv = PrSmooth((hand0 - 0.15f - u) / 0.35f) * PrSmooth((u - 0.2f) / 0.4f);
-                    People.Blend(bufA, bufB, wv, bufA);
-                }
-                r.Apply(bufA);
-                Vector3 fwd = r.tr.forward, right = r.tr.right, up = Vector3.up;
+                var r = drv[q]; var a = act[q]; if (r == null || a == null) continue;
+                a.pos = spot[q]; a.yaw = drvYaw[q];
+                a.wave = q == 0 && top3 ? PrSmooth((hand0 - 0.15f - u) / 0.35f) * PrSmooth((u - 0.2f) / 0.4f) : 0f;
+                Vector3 up = Vector3.up;
+                // the head: the camera in the close shots, the crowd otherwise
+                a.look = close ? cpos : spot[q] + F * 10f + up * (monza ? -3f : 0.5f); a.lookW = close ? 0.55f : 0.35f;
+                a.Tick(u, cpos);
+                Vector3 fwd = r.tr.forward, right = r.tr.right;
                 Vector3 chest = r.b[People.JSpine3].position, head = r.b[People.JHead].position;
                 float s = cup[q] != null ? cup[q].localScale.x : 1f;
-                // where the cup is: chest, lifted, at the feet (champagne), or (the winner, before the handover) the official's
+                // where the cup is: at the chest, lifted (and held up to the end), or (the winner, before the handover) the official's
                 Vector3 atChest = new Vector3(chest.x, chest.y - 0.12f - 0.455f * s, chest.z) + fwd * 0.30f;
                 Vector3 lifted = new Vector3(head.x, head.y + (q == 0 ? 0.42f : 0.22f) - 0.455f * s, head.z) + fwd * 0.06f;
                 float lt = q == 0 ? PrSmooth((u - lift0) / (lift1 - lift0)) : PrSmooth((u - liftOthers) / 0.6f);
-                if (q == 0) lt *= 1f - PrSmooth((u - (champ - 0.2f)) / 0.2f); else lt *= 1f - PrSmooth((u - (champ - 0.6f)) / 0.4f);
-                float pump = q == 0 && u > lift1 && u < champ ? 0.05f * Mathf.Max(0f, Mathf.Sin((u - lift1) * 5.2f)) : 0f;
-                Vector3 hold = Vector3.Lerp(atChest, lifted, lt) + up * pump;
+                float sway = 0.012f * lt * Mathf.Sin(u * 1.1f + q * 1.7f); // held steady, a breath of movement
+                Vector3 hold = Vector3.Lerp(atChest, lifted, lt) + right * sway;
                 Quaternion rot = Quaternion.Euler(0f, drvYaw[q], 0f);
-                float wArms = waving ? 0f : 1f;
+                float wArms = q == 0 && top3 && u < hand0 ? 0f : 1f;
                 if (q == 0 && top3)
                 {
                     // the handover
@@ -1004,21 +1002,7 @@ public partial class GameManager
                     rot = Quaternion.Slerp(orot, rot, k);
                     wArms = PrSmooth((u - hand0) / 0.4f);
                 }
-                if (champagne)
-                {
-                    // the cup at his feet, the bottle in both hands, spraying
-                    if (cup[q] != null) cup[q].SetPositionAndRotation(new Vector3(spot[q].x, spot[q].y, spot[q].z) + fwd * 0.42f + right * (q == 2 ? 0.3f : -0.3f), rot);
-                    Vector3 aim = Aim(q, u, fwd, right);
-                    var bt = bottle[q];
-                    if (bt != null)
-                    {
-                        bt.SetPositionAndRotation(chest - up * 0.18f + fwd * 0.16f, Quaternion.FromToRotation(Vector3.up, aim));
-                        Vector3 pole = -up * 0.6f;
-                        r.Arm(true, bt.TransformPoint(new Vector3(0f, 0.11f, 0f)) - right * 0.035f, 1f, -right + pole);
-                        r.Arm(false, bt.TransformPoint(new Vector3(0f, 0.235f, 0f)) + right * 0.02f, 1f, right + pole);
-                    }
-                }
-                else if (cup[q] != null)
+                if (cup[q] != null)
                 {
                     cup[q].SetPositionAndRotation(hold, rot);
                     if (wArms > 0.001f)
@@ -1028,19 +1012,15 @@ public partial class GameManager
                         r.Arm(false, hr, wArms, right - up * 0.5f);
                     }
                 }
-                // the head: the camera in the close shots, the crowd otherwise
-                r.LookAt(close ? cpos : spot[q] + F * 10f + up * (monza ? -3f : 0.5f), close ? 0.55f : 0.35f);
             }
-            // the official: holds the cup until the handover, then turns to the crowd and claps
-            if (official != null)
+            // the official: holds the cup until the handover, then turns to the crowd and claps (IK claps, FilmActor)
+            if (official != null && offAct != null)
             {
                 float turn = top3 ? PrSmooth((u - hand1 - 0.1f) / 0.6f) : 1f;
-                official.Place(offSpot, Mathf.LerpAngle(offYaw0, offYaw1, turn));
-                official.SetLodAt((offSpot - cpos).magnitude);
-                People.Sample(People.MIdle, u, bufA);
-                People.Sample(People.MClap, u, bufB);
-                People.Blend(bufA, bufB, top3 ? PrSmooth((u - hand1 - 0.6f) / 0.4f) : 1f, bufA);
-                official.Apply(bufA);
+                offAct.pos = offSpot; offAct.yaw = Mathf.LerpAngle(offYaw0, offYaw1, turn);
+                offAct.clap = top3 ? PrSmooth((u - hand1 - 0.6f) / 0.4f) : 1f;
+                offAct.look = O + Vector3.up * 0.6f; offAct.lookW = 0.6f;
+                offAct.Tick(u, cpos);
                 if (top3 && u < hand1 + 0.1f && cup[0] != null)
                 {
                     float w = 1f - PrSmooth((u - hand0 - 0.25f) / 0.45f);
@@ -1051,20 +1031,18 @@ public partial class GameManager
                         official.Arm(false, cup[0].TransformPoint(new Vector3(0.2f, 0.25f, 0f)), w, right - Vector3.up * 0.5f);
                     }
                 }
-                official.LookAt(O + Vector3.up * 0.6f, 0.6f);
             }
-            // the crowd
+            // the crowd: the crews clapping (IK claps, FilmActor), each on its own clock
             for (int k = 0; k < crowd.Length; k++)
             {
-                var c = crowd[k]; if (c == null) continue;
+                var c = crowd[k]; var ca = crowdAct[k]; if (c == null || ca == null) continue;
                 float d = (crowdAt[k] - cpos).magnitude;
                 c.SetLodAt(d);
                 if (!People.AnimDue(d, frame, k) && !shot) continue;
-                People.Sample(People.MClap, u + crowdPhase[k], bufA);
-                c.Apply(bufA);
-                c.LookAt(O + Vector3.up * 0.8f, 0.7f);
+                ca.clap = 1f;
+                ca.Tick(u, cpos);
             }
-            // confetti when the winner's cup goes up, champagne
+            // confetti when the winner's cup goes up
             Particles(u, shot);
         }
 
@@ -1074,17 +1052,6 @@ public partial class GameManager
             rot = Quaternion.Euler(0f, offYaw0, 0f);
             Vector3 fwd = rot * Vector3.forward;
             return offSpot + Vector3.up * (official != null ? 1.02f * official.scale : 1.0f) + fwd * 0.34f;
-        }
-
-        // where a bottle points: the winner at the crowd (sweeping), the others at the winner; shaken
-        Vector3 Aim(int q, float u, Vector3 fwd, Vector3 right)
-        {
-            float sw = Mathf.Sin(u * 2.3f + q * 1.7f), shake = Mathf.Sin(u * 21f + q) * 0.05f;
-            Vector3 a;
-            if (q == 0) a = fwd + right * (0.45f * sw) + Vector3.up * 0.75f;
-            else { Vector3 to = PrFlat(spot[0] - spot[q]); a = fwd * 0.45f + to * 0.85f + Vector3.up * (0.6f + 0.1f * sw); }
-            a += right * shake + Vector3.up * shake;
-            return a.normalized;
         }
 
         // ---------------------------------------------------------------- cameras
@@ -1118,21 +1085,14 @@ public partial class GameManager
                 pos = mid + F * 3.7f - offSide * 1.3f + up * (monza ? 0.9f : 0.4f);
                 look = mid + up * 0.1f; fov = 36f;
             }
-            else if (u < champ)
+            else if (u < wide2)
             {
                 // low hero shot of the cup going up, a slow arc
-                float k = (u - lift0) / (champ - lift0), ang = Mathf.Lerp(-16f, 14f, k);
+                float k = (u - lift0) / (wide2 - lift0), ang = Mathf.Lerp(-16f, 14f, k);
                 Vector3 dir = Quaternion.Euler(0f, ang, 0f) * F;
                 pos = O + dir * (monza ? 1.35f : 2.6f) + up * (monza ? -0.35f : -0.3f);
                 Vector3 head = drv[0] != null ? drv[0].b[People.JHead].position : O + up * 1.7f;
                 look = head + up * 0.25f; fov = monza ? 52f : 44f;
-            }
-            else if (u < wide2)
-            {
-                // the champagne: an orbit round the podium
-                float k = (u - champ) / (wide2 - champ), ang = Mathf.Lerp(-38f, 38f, UiKit.EaseInOut(k));
-                pos = O + (Quaternion.Euler(0f, ang, 0f) * F) * 5.4f + up * 1.7f;
-                look = O + up * 0.7f - F * 0.2f; fov = 44f;
             }
             else
             {
@@ -1161,14 +1121,10 @@ public partial class GameManager
             var sh = Resources.Load<Shader>("WeatherFx");
             if (sh == null || !sh.isSupported) sh = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
             if (sh == null || !sh.isSupported) return;
-            var sqTex = Tex(8, false); var softTex = Tex(32, true);
+            var sqTex = Tex(8, false);
             var mConf = new Material(sh) { mainTexture = sqTex, name = "Confetti" }; owned.Add(mConf);
-            var mSpray = new Material(sh) { mainTexture = softTex, name = "Champagne" }; owned.Add(mSpray);
-            foreach (var m in new[] { mConf, mSpray })
-            {
-                if (m.HasProperty("_Fade")) m.SetVector("_Fade", new Vector4(0.25f, 1f / 0.5f, 0f, 0f)); // only the camera fade
-                if (m.HasProperty("_TintColor")) m.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f));
-            }
+            if (mConf.HasProperty("_Fade")) mConf.SetVector("_Fade", new Vector4(0.25f, 1f / 0.5f, 0f, 0f)); // only the camera fade
+            if (mConf.HasProperty("_TintColor")) mConf.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f));
             // confetti: one burst over the podium
             var go = new GameObject("Confetti"); go.transform.SetParent(root.transform, false);
             go.transform.SetPositionAndRotation(O + Vector3.up * 3.2f + F * 1.2f, Quaternion.LookRotation(Vector3.up, F));
@@ -1192,30 +1148,6 @@ public partial class GameManager
             col.color = new ParticleSystem.MinMaxGradient(fade);
             var pr = go.GetComponent<ParticleSystemRenderer>(); pr.sharedMaterial = mConf; pr.renderMode = ParticleSystemRenderMode.Billboard;
             pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; pr.receiveShadows = false;
-            // champagne: a stream out of each bottle while it sprays
-            if (!top3) return;
-            for (int q = 0; q < count; q++)
-            {
-                if (bottle[q] == null) continue;
-                var sg = new GameObject("Champagne" + q); sg.transform.SetParent(bottle[q], false);
-                sg.transform.localPosition = new Vector3(0f, 0.33f, 0f); sg.transform.localRotation = Quaternion.LookRotation(Vector3.up, Vector3.forward);
-                var ps = sg.AddComponent<ParticleSystem>();
-                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                var m = ps.main;
-                m.loop = true; m.playOnAwake = false; m.duration = 1f; m.simulationSpace = ParticleSystemSimulationSpace.World;
-                m.startLifetime = new ParticleSystem.MinMaxCurve(0.7f, 1.0f); m.startSpeed = new ParticleSystem.MinMaxCurve(6f, 8.5f);
-                m.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.08f); m.gravityModifier = 0.7f; m.maxParticles = 32;
-                m.startColor = new Color(1f, 0.96f, 0.84f, 0.75f);
-                var e = ps.emission; e.enabled = true; e.rateOverTime = 32f;
-                var s = ps.shape; s.enabled = true; s.shapeType = ParticleSystemShapeType.Cone; s.angle = 7f; s.radius = 0.01f;
-                var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 3.5f));
-                var c = ps.colorOverLifetime; c.enabled = true;
-                var gf = new Gradient(); gf.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0f, 1f) });
-                c.color = new ParticleSystem.MinMaxGradient(gf);
-                var r = sg.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = mSpray; r.renderMode = ParticleSystemRenderMode.Billboard;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
-                spray[q] = ps;
-            }
         }
         void Particles(float u, bool shot)
         {
@@ -1224,17 +1156,8 @@ public partial class GameManager
                 if (shot) { if (u >= burst) confetti.Simulate(u - burst, true, true); else confetti.Clear(true); }
                 else if (!confettiOn && u >= burst) { confettiOn = true; confetti.Play(); }
             }
-            float s0 = champ + 0.45f, s1 = len - 0.3f;
-            for (int q = 0; q < count; q++)
-            {
-                var ps = spray[q]; if (ps == null) continue;
-                float st = s0 + q * 0.25f;
-                bool on = u >= st && u < s1;
-                if (shot) { if (on) ps.Simulate(Mathf.Min(u - st, 1.5f), true, true); else ps.Clear(true); continue; }
-                if (on != sprayOn[q]) { sprayOn[q] = on; if (on) ps.Play(); else ps.Stop(true, ParticleSystemStopBehavior.StopEmitting); }
-            }
         }
-        // white alpha textures: a square (confetti) or a soft blob (spray)
+        // white alpha textures: a square (confetti) or a soft blob
         Texture2D Tex(int n, bool soft)
         {
             var px = new Color32[n * n];
@@ -1318,15 +1241,6 @@ public partial class GameManager
                                 new Vector2(0.15f, 0.52f), new Vector2(0.12f, 0.43f), new Vector2(0.06f, 0.365f), new Vector2(0f, 0.355f) }, 28);
             for (int sgn = -1; sgn <= 1; sgn += 2) mb.Handle(1, sgn, 0.15f, 0.455f, 0.09f, 0.085f, 0.012f);
             var m = mb.Make("Trophy"); owned.Add(m); return m;
-        }
-        // a champagne bottle: submesh 0 the dark glass, 1 the gold foil on the neck (0.32 m)
-        Mesh BottleMesh()
-        {
-            var mb = new MeshB(2);
-            mb.Lathe(0, new[] { new Vector2(0f, 0f), new Vector2(0.045f, 0f), new Vector2(0.045f, 0f), new Vector2(0.046f, 0.19f), new Vector2(0.04f, 0.22f),
-                                new Vector2(0.024f, 0.25f), new Vector2(0.016f, 0.27f) }, 18);
-            mb.Lathe(1, new[] { new Vector2(0.026f, 0.245f), new Vector2(0.0175f, 0.272f), new Vector2(0.017f, 0.316f), new Vector2(0.019f, 0.322f), new Vector2(0.019f, 0.322f), new Vector2(0f, 0.325f) }, 18);
-            var m = mb.Make("Bottle"); owned.Add(m); return m;
         }
     }
 

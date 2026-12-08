@@ -182,7 +182,7 @@ public static partial class CarDecals
         2, 6, 11, 25,    // Ostrel: QUELBA, TEMPIX, SKYRAL, HALCYR
         5, 10, 15, 22,   // Brevane: OBRANI, MORLEX, WIXORA, LUMAXA
         7, 9, 16, 24,    // Maldris: HULGEN, VASKIN, ZEPHRA, ORBIQ
-        8, 14, 17, 29,   // Ixion: BRELTO, YALDEN, TRIVOX, ELVORA
+        8, 14, 17, 29,   // Ixion: TORVEX, YALDEN, TRIVOX, ELVORA
         19, 20, 23, 30,  // Lorken: PLEXOR, GALVIK, KYNETO, MIRAXO
         26, 27, 28, 31,  // Eskar: VANTRIX, QUORVA, BRAXEN, DELTRYN
         11, 13, 15, 21,  // Sandrel: SKYRAL, CORVIK, WIXORA, STRAVO

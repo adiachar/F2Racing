@@ -9,7 +9,8 @@
 //    -1 = the old automatic pick, AutoSet).
 //  * The starting tyres: at every race start from the grid (quick race, weekend, career; not qualifying) a card over the
 //    grid, after the pre-race intro and BEFORE the formation lap (Adi, Dec 6: the lap warms the set the car starts on;
-//    no formation lap: just before the lights; the race clock is held at 0 while it is up): S / M / H chips (+ I / W
+//    no formation lap: just before the lights; the race clock is held at 0 while it is up; a formation lap from the pits:
+//    over the player's car in its box, the pit exit opens after START, GameManagerFormation.cs): S / M / H chips (+ I / W
 //    when the track is wet, or when one of them is the current setting), each with its life and a one-line pro / con,
 //    the current setting ("tyreSet") picked; START fits the set (tyreSet, carSet, the physics compound, the stripe) and
 //    saves it as the setting. Settings > Setup "Tyre compound" is locked in a race / qualifying (GameManagerSettings).
@@ -160,7 +161,8 @@ public partial class GameManager
     {
         if (!startTyresOn) return false;
         if (car == null || ui == null || ui.Showing) { startTyresOn = false; return false; }
-        if (intro != null || form != null) return false; // the intro first (PreRace.cs); a formation lap starts after START (GameManagerFormation.cs)
+        if (intro != null || (form != null && !FormCardWait)) return false; // the intro first (PreRace.cs); a formation lap starts after START (GameManagerFormation.cs), or waits for it with the car in its box
+
         HudInit(); HudLayout();
         UiKit.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.38f));
         int n = Mathf.Clamp(startTyresN, 3, Weather.Sets);
