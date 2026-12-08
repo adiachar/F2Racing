@@ -54,7 +54,7 @@ SPONSORS = [
     ('QUELBA', 'kanit', None, 0, 0.0, 'tri'),          ('NIMRAX', 'orbitron', {'wght': 900}, 0, 0.06, None),
     ('KAVBRO', 'saira', {'wght': 900, 'wdth': 125}, 0, 0.0, 'dbl'), ('OBRANI', 'russo', None, 0, 0.12, 'dot'),
     ('TEMPIX', 'archivo_xbi', None, 0, 0.0, 'box'),    ('HULGEN', 'exo', {'wght': 900}, 0, 0.03, 'dot'),
-    ('BRELTO', 'shoulders', {'wght': 900}, -8, 0.04, 'bar'), ('VASKIN', 'audiowide', None, 0, 0.04, None),
+    ('TORVEX', 'shoulders', {'wght': 900}, -8, 0.04, 'bar'), ('VASKIN', 'audiowide', None, 0, 0.04, None),
     ('MORLEX', 'chakra', None, 0, 0.02, 'chev'),       ('SKYRAL', 'zendots', None, 0, 0.02, None),
     ('FENRIQ', 'tit_black', None, -12, 0.03, 'bar'),   ('CORVIK', 'oxanium', {'wght': 800}, 0, 0.05, 'box'),
     ('YALDEN', 'archivo_xb', None, 0, 0.10, None),     ('WIXORA', 'kanit', None, 0, 0.0, 'under'),
