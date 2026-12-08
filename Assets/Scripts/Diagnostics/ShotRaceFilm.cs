@@ -61,6 +61,9 @@ public partial class GameManager
             rivals[k].car.gridHold = false;
             if (p.Length > 3) rivals[k].who.pace = Mathf.Clamp01((float)Num(p[3]));
         }
+        // every car in the gear for its speed (Place / ShotPlace leave 1st: at 280 km/h the engine braking spins the car)
+        car.cfg.autoShift = true; FilmGear(car);
+        for (int k = 0; k < rivals.Count; k++) FilmGear(rivals[k].car);
         raceTime = Countdown + 30; // past the lights and the launch: everyone races
         filmClock0 = simTime;
         filmKcam = false; filmKcamInit = false;
@@ -74,6 +77,13 @@ public partial class GameManager
             filmKcam = true;
         }
         feel.Reset(); gLon = gLat = 0; shotFeelDt = 0;
+    }
+
+    static void FilmGear(FormulaCar c)
+    {
+        double kmh = c.vx * 3.6; var top = c.cfg.gearTopSpeeds; int g = 1;
+        while (g < top.Length && top[g - 1] < kmh * 1.08) g++;
+        c.gear = g;
     }
 
     static double Num(string s) =>

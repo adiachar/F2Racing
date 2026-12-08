@@ -66,7 +66,7 @@
 //            springs step once per frame. Every cam twice: cam=<name>_old (Braking jolt off), then <name>_new (on);
 //            chase | far | cockpit | halo. Use cars=0 (the rivals are not moved).
 //   film     race: a race moment filmed frame by frame for the store trailer (ShotRaceFilm.cs: pace, plat, ev, tcoff, rv,
-//            kcam), fps (default 30) for filmdur s (default 4), one film per cam
+//            kcam), fps (default 30) for filmdur s (default 4) after preroll s (default 1, not filmed), one film per cam
 //   treecards 0 = the procedural (painted) tree cards instead of the rendered ones (Resources/Textures/treecards.bytes) for A/B
 //   trim     0 = tree cards drawn as their full rectangles instead of the trimmed outlines (EnvTex.Outline) for A/B
 //   forest   0 = the real-map woods as before the natural stands (RealWorld.OldForest: one fence of equal trees) for A/B
@@ -549,10 +549,12 @@ public class DebugShots : MonoBehaviour
                 while (Time.frameCount - f0 < 8 || Time.realtimeSinceStartup - ts < wait) yield return null;
                 Time.captureFramerate = Mathf.RoundToInt(fps); Time.timeScale = 0f; gm.shotRun = true;
                 yield return null; yield return null;
-                for (int f = 0; f < frames; f++)
+                int pre = Mathf.RoundToInt(Mathf.Clamp(GetF(q, "preroll", 1f), 0f, 10f) * fps); // preroll= s run unfilmed first (gears, AI, camera settle)
+                for (int f = -pre; f < frames; f++)
                 {
                     yield return new WaitForEndOfFrame(); Time.timeScale = 1f;  // the next frame: one 1/fps step
                     yield return new WaitForEndOfFrame(); Time.timeScale = 0f;  // drawn; stopped again from the next frame
+                    if (f < 0) continue;
                     yield return null;
                     string fs = ((f + 1) / fps).ToString("0.000", CultureInfo.InvariantCulture);
                     Title($"SHOT_READY {k} {total} s={fs} cam={cam}");

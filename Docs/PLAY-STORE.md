@@ -25,7 +25,7 @@ Package `com.adiachar.realgritgp` (permanent once uploaded), ARM64 only, IL2CPP,
 7. Upload AAB to Closed testing, add testers, run 14 days, then apply for production.
 
 ## Privacy policy (draft)
-F2 Racing does not collect, store on a server, or share any personal data. Game progress and settings are saved only on your device. The game has no ads, no analytics and no account. Contact: adithyaacharya710@gmail.com. (Adi: confirm you want that email public.)
+Real Grit GP does not collect, send or share any personal data. The driver name and country you type in, your game progress and your settings are saved only on your device, and you can change them on the Driver page at any time. The game has no ads, no analytics and no account. Contact: adithyaacharya710@gmail.com. (Adi: confirm you want that email public.)
 
 ## Listing text (draft, made-up names only)
 Title: Real Grit GP
