@@ -296,7 +296,7 @@ def draw_brevane(cv):                           # wine, a pearl chin cover, tona
     badge(cv, 3, -0.42, 0.10, 0.36, 0, cid=3)
     spon(cv, 'OBRANI', 0.98, -0.66, 0.105, 3, 'k')
     spon(cv, 'MORLEX', -0.30, -0.66, 0.10, 0, 'k')
-    spon(cv, 'WIXORA', -0.55, 1.02, 0.10, -6, 'w')
+    spon(cv, 'TALVEN', -0.55, 1.02, 0.10, -6, 'w')
     spon(cv, 'LUMAXA', 0.95, 0.68, 0.095, 4, 'w')
 
 
@@ -363,7 +363,7 @@ def draw_eskar(cv):                             # jade, white bars running back 
     badge(cv, 7, 0.95, -0.62, 0.30, 0, cid=1, flip=True)
     spon(cv, 'BRAXEN', -0.55, 1.02, 0.10, -6, 'w')
     spon(cv, 'DELTRYN', -0.35, -0.62, 0.10, 0, 'w')
-    spon(cv, 'QUORVA', 0.95, 0.68, 0.095, 4, 'w')
+    spon(cv, 'SALVEK', 0.95, 0.68, 0.095, 4, 'w')
     spon(cv, 'ZANTRO', 0.50, 1.04, 0.09, 4, 'w')
 
 
@@ -465,7 +465,7 @@ def draw_topo(cv):                              # contour lines, like a map of t
         plate(cv, a, b, w, h, ang, 0)
     strip_text(cv, 0, name='HALCYR', cid=None)
     pbadge(cv, -0.40, 0.04, 0.30)
-    spon(cv, 'QUORVA', -0.50, 1.02, 0.105, -6, 'w')
+    spon(cv, 'SALVEK', -0.50, 1.02, 0.105, -6, 'w')
     spon(cv, 'BRAXEN', -0.30, -0.55, 0.10, 0, 'w')
     spon(cv, 'DELTRYN', 0.98, -0.64, 0.095, 3, 'w')
     # clear plates for the logos
@@ -487,7 +487,7 @@ def draw_slip(cv):                              # five swooshes riding one curve
     finish(cv, 1, 2)
     strip_text(cv, 0, name='MIRAXO', cid=None)
     pbadge(cv, -0.45, -0.10, 0.34)
-    spon(cv, 'QUORVA', -0.50, 1.02, 0.105, -6, 'w')
+    spon(cv, 'SALVEK', -0.50, 1.02, 0.105, -6, 'w')
     spon(cv, 'ZEPHRA', 0.98, -0.64, 0.10, 3, 'w')
     spon(cv, 'ELVORA', -0.28, -0.66, 0.095, 0, 'w')
 
@@ -509,7 +509,7 @@ def draw_stealth(cv):                           # tone-on-tone: a quiet shell wi
     strip_text(cv, 0, name='DELTRYN', cid=None)
     pbadge(cv, -0.40, 0.10, 0.30)
     spon(cv, 'GALVIK', -0.50, 1.02, 0.105, -6, 'w')
-    spon(cv, 'QUORVA', -0.28, -0.68, 0.10, 0, 'w')
+    spon(cv, 'SALVEK', -0.28, -0.68, 0.10, 0, 'w')
     spon(cv, 'BRAXEN', 0.98, -0.66, 0.095, 3, 'w')
 
 
@@ -527,7 +527,7 @@ DESIGNS = [
     Dz('Verrick', 10, False, (T('#2924b3'), T('#f5f5f7'), T('#ff9e0d'), T('#f5f5f7')), (T('#58b6ff'), T('#101a5c'), T('#ff9e0d')), draw_verrick, brow=BR(cid=2, team=9, tcid=0, sides=('KAVBRO', 'ZEPHRA'))),
     Dz('Auriel', 11, False, (T('#0a0a0c'), T('#f2f2f4'), T('#6bf2b8'), T('#f2f2f4')), (T('#9ad8ff'), T('#14161c'), T('#6bf2b8')), draw_auriel, brow=BR(cid=2, team=10, tcid=0, sides=('OMNIRA', 'HULGEN'))),
     Dz('Apex', 12, True, (T('#f2f2f4'), T('#1737c8'), T('#ff6a00'), T('#101012')), (T('#ff7ad0'), T('#ff8a1a'), T('#ff6a00')), draw_apex, brow=BR(cid=2, name='PLEXOR', sides=('GALVIK', 'MIRAXO'))),
-    Dz('Topo', 13, True, (T('#c4f016'), T('#0b0b0d'), T('#0b0b0d'), T('#f2f2f4')), (T('#ff4fb0'), T('#2a1a6a'), T('#0b0b0d')), draw_topo, brow=BR(cid=2, name='HALCYR', sides=('QUORVA', 'DELTRYN'))),
-    Dz('Slipstream', 14, True, (T('#f4f4f6'), T('#e0101c'), T('#101012'), T('#ffb400')), (T('#ff9a3a'), T('#3a0f20'), T('#e0101c')), draw_slip, brow=BR(cid=1, name='MIRAXO', sides=('QUORVA', 'ZEPHRA'))),
-    Dz('Stealth', 15, True, (T('#16171c'), T('#d6001c'), T('#aab0b8'), T('#f2f2f2')), (T('#9ad8ff'), T('#202433'), T('#d6001c')), draw_stealth, brow=BR(cid=1, name='DELTRYN', sides=('GALVIK', 'QUORVA'))),
+    Dz('Topo', 13, True, (T('#c4f016'), T('#0b0b0d'), T('#0b0b0d'), T('#f2f2f4')), (T('#ff4fb0'), T('#2a1a6a'), T('#0b0b0d')), draw_topo, brow=BR(cid=2, name='HALCYR', sides=('SALVEK', 'DELTRYN'))),
+    Dz('Slipstream', 14, True, (T('#f4f4f6'), T('#e0101c'), T('#101012'), T('#ffb400')), (T('#ff9a3a'), T('#3a0f20'), T('#e0101c')), draw_slip, brow=BR(cid=1, name='MIRAXO', sides=('SALVEK', 'ZEPHRA'))),
+    Dz('Stealth', 15, True, (T('#16171c'), T('#d6001c'), T('#aab0b8'), T('#f2f2f2')), (T('#9ad8ff'), T('#202433'), T('#d6001c')), draw_stealth, brow=BR(cid=1, name='DELTRYN', sides=('GALVIK', 'SALVEK'))),
 ]
