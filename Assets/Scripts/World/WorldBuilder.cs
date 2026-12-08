@@ -327,6 +327,7 @@ public static class WorldBuilder
     // barrier, on the ground material (so it meets the terrain without a seam) but with uv2 = (metres from the
     // centreline, metres along) for the mowing stripes and the worn strip at the barrier. Columns at the barrier line
     // let the bake shade its foot. Cut back wherever it would reach another part of the circuit or fold inside a bend.
+    struct VRow { public int i, kind; public double u; } // a verge row round the pits: track point, lap distance from the line, 0 / 1 ramp / 2 lane (BuildVerge)
     static void BuildVerge(Track t, Material grass, float wallLat, Transform root)
     {
         float Wd = (float)t.width; var env = Environment.Cur;
@@ -336,13 +337,14 @@ public static class WorldBuilder
         var v = new List<Vector3>(); var uv = new List<Vector2>(); var uv2 = new List<Vector2>(); var tri = new List<int>(); var tint = new List<Color>();
         const int K = 5; var lat = new float[K];
         int step = Mathf.Max(1, Mathf.RoundToInt(2f / (float)t.ds)), rows = (t.N + step - 1) / step; // a row every ~2 m (4 m showed straight segments in tight bends)
+        var pitLane = Trackside.Lane;
         for (int side = 1; side >= -1; side -= 2)
         {
             int start = v.Count;
             var kb = side > 0 ? t.kerbL : t.kerbR; var run = park ? (side > 0 ? t.runL : t.runR) : null;
-            for (int r = 0; r <= rows; r++)
+            // this row's five columns (lat) at track point i (i = N: the lap's end)
+            void Lats(int i)
             {
-                int i = r == rows ? t.N : r * step;
                 int ii = i % t.N; var p = t.pts[ii];
                 // The verge's inner edge must lie under whatever covers the ground in front of it on BOTH spans this
                 // row bounds (points i - step .. i + step - 1; the turf strip, the kerb and the gravel are cut per
@@ -372,6 +374,21 @@ public static class WorldBuilder
                 for (int c = 1; c < K; c++) lat[c] = Mathf.Clamp(lat[c], lat[c - 1] + 0.02f, Mathf.Max(outer, lat[c - 1] + 0.02f));
                 // on a bridge deck the verge ends at the parapet
                 if (Height != null && Height.OnDeck(ii)) { float dw = (float)Height.DeckHalf - 0.3f; for (int c = 0; c < K; c++) lat[c] = Mathf.Min(lat[c], dw - (K - 1 - c) * 0.02f); }
+            }
+            // the pit side: the rows within reach of the pit road (from rS round the line to rE) are made below, apart
+            int rE = -1, rS = rows + 1;
+            if (pitLane != null && side == pitLane.side)
+            {
+                double uS = pitLane.sEntry - PitRoad.Taper - 3.0, uE = pitLane.sExit + PitRoad.Taper + 3.0;
+                rE = Mathf.Clamp(Mathf.CeilToInt((float)(uE / t.ds) / step), 1, rows - 2);           // the first row at or past uE
+                rS = Mathf.Clamp(Mathf.FloorToInt((float)(uS / t.ds + t.N) / step), rE + 1, rows - 1); // the last row at or before uS
+            }
+            int rLo = Mathf.Max(0, rE), rHi = Mathf.Min(rows, rS);
+            for (int r = rLo; r <= rHi; r++)
+            {
+                int i = r == rows ? t.N : r * step;
+                int ii = i % t.N; var p = t.pts[ii];
+                Lats(i);
                 float along = (float)(i * t.ds);
                 for (int c = 0; c < K; c++)
                 {
@@ -379,14 +396,94 @@ public static class WorldBuilder
                     v.Add(new Vector3(x, 0.012f + Dk(ii, x, z), z)); uv.Add(new Vector2(x, z)); uv2.Add(new Vector2(lat[c], along));
                     tint.Add(Environment.GroundTint(x, z, Environment.Lift(x, z)));
                 }
-                if (r < rows)
+                if (r < rHi)
                     for (int c = 0; c < K - 1; c++)
                     {
-                        int a = start + r * K + c, b = a + K; // a: this row, b: next row; a + 1 lies further out
+                        int a = start + (r - rLo) * K + c, b = a + K; // a: this row, b: next row; a + 1 lies further out
                         // keep the faces pointing up whichever side of the track this is (the left normal is +lateral)
                         if (side > 0) { tri.Add(a + 1); tri.Add(b + 1); tri.Add(a); tri.Add(b + 1); tri.Add(b); tri.Add(a); }
                         else { tri.Add(a); tri.Add(b); tri.Add(a + 1); tri.Add(b); tri.Add(b + 1); tri.Add(a + 1); }
                     }
+            }
+            if (rE >= 0)
+            {
+                // The grass round the pit road (Trackside.PitVis: the pit lane and its entry / exit roads, one finely cut
+                // surface on the track's shader since Dec 8): left out under it, so it can never rise through it (the
+                // verge's one 15 m span across the lane cut through the lane's floor on curved slopes: Catalunya, Suzuka,
+                // Zandvoort). Each row keeps its columns outside the road and gets two at the road's edges, 0.3 m in (the
+                // grass ends under the road's edge); the lane rows end the grass under the lane's wall-side edge (the
+                // garages stand beyond). Where the lane starts and ends (track points sA, sB) the row is made twice, as
+                // ramp and as lane, so no triangle reaches under the working lane. Rows of different columns are
+                // stitched by lateral order; a triangle with all three corners under the road is left out. Its own
+                // piece of the mesh (RibbonLod keeps it at full detail, the rest of the side stays a clean grid); its end
+                // rows have no road (the ramps' mouths start on the track), so they match the grid's rows exactly.
+                // ~400 rows, load time only.
+                double L = t.N * t.ds;
+                var seq = new List<VRow>();
+                for (int r = rS; r <= rows; r++) { int i = r == rows ? t.N : r * step; seq.Add(new VRow { i = i, u = (i - t.N) * t.ds - (i == t.N ? 1e-6 : 0.0) }); }
+                for (int r = 0; r <= rE; r++) seq.Add(new VRow { i = r * step, u = r * step * t.ds });
+                // the joint rows: as ramp (kind 1), then as lane (kind 2) where the lane starts; the other way where it ends
+                for (int jn = 0; jn < 2; jn++)
+                {
+                    double uj = jn == 0 ? pitLane.sA : pitLane.sB;
+                    int ij = ((Mathf.RoundToInt((float)(uj / t.ds)) % t.N) + t.N) % t.N;
+                    int at = 0; while (at < seq.Count && (seq[at].u < uj - 0.01 || (seq[at].i == t.N && uj >= 0.0))) at++; // (u = 0: after the lap's end row)
+                    while (at < seq.Count && System.Math.Abs(seq[at].u - uj) <= 0.01) seq.RemoveAt(at);
+                    seq.Insert(at, new VRow { i = ij, u = uj, kind = jn == 0 ? 1 : 2 });
+                    seq.Insert(at + 1, new VRow { i = ij, u = uj, kind = jn == 0 ? 2 : 1 });
+                }
+                var la = new List<float>(8); var lb = new List<float>(8);
+                int pStart = -1; float pA = 0f, pB = 0f, pAlong = 0f; bool pHole = false;
+                for (int k = 0; k < seq.Count; k++)
+                {
+                    var q = seq[k]; int ii = q.i % t.N; var p = t.pts[ii];
+                    Lats(q.i);
+                    float along = (float)(q.i * t.ds);
+                    // the road's cover across this row: [ha, hb], 0.3 m inside its edges
+                    float ha = 0f, hb = 0f; bool hole = false;
+                    bool laneRow = q.kind == 2 || (q.kind == 0 && q.u > pitLane.sA && q.u < pitLane.sB);
+                    if (laneRow) { ha = Trackside.PitLaneIn + 0.3f; hb = float.MaxValue; hole = true; }
+                    else if (Trackside.PitVis(q.u, out float vin, out float vout, out _)) { ha = vin + 0.3f; hb = vout - 0.3f; hole = true; }
+                    if (hole)
+                    {
+                        ha = Mathf.Max(ha, lat[0]); hb = Mathf.Min(hb, lat[K - 1]);
+                        hole = hb - ha > 0.1f;
+                    }
+                    lb.Clear();
+                    if (!hole) for (int c = 0; c < K; c++) lb.Add(lat[c]);
+                    else
+                    {
+                        for (int c = 0; c < K; c++) if (lat[c] < ha - 0.05f) lb.Add(lat[c]);
+                        lb.Add(ha); lb.Add(hb);
+                        for (int c = 0; c < K; c++) if (lat[c] > hb + 0.05f) lb.Add(lat[c]);
+                    }
+                    int sStart = v.Count;
+                    for (int c = 0; c < lb.Count; c++)
+                    {
+                        float x = (float)(p.x + p.nx * lb[c] * side), z = (float)(p.y + p.ny * lb[c] * side);
+                        v.Add(new Vector3(x, 0.012f + Dk(ii, x, z), z)); uv.Add(new Vector2(x, z)); uv2.Add(new Vector2(lb[c], along));
+                        tint.Add(Environment.GroundTint(x, z, Environment.Lift(x, z)));
+                    }
+                    // stitch to the row before (not across the line, where the lap distance starts again)
+                    if (pStart >= 0 && System.Math.Abs(along - pAlong) < L * 0.5)
+                    {
+                        int ia = 0, ib = 0, na = la.Count, nb = lb.Count;
+                        while (ia < na - 1 || ib < nb - 1)
+                        {
+                            bool advA = ib >= nb - 1 || (ia < na - 1 && la[ia + 1] <= lb[ib + 1]);
+                            int x0 = pStart + ia, y0 = sStart + ib, z0;
+                            bool cov = pHole && la[ia] >= pA - 0.01f && la[ia] <= pB + 0.01f && hole && lb[ib] >= ha - 0.01f && lb[ib] <= hb + 0.01f;
+                            if (advA) { z0 = pStart + ia + 1; cov = cov && la[ia + 1] <= pB + 0.01f; ia++; }
+                            else { z0 = sStart + ib + 1; cov = cov && lb[ib + 1] <= hb + 0.01f; ib++; }
+                            if (cov) continue; // (all three corners under the road)
+                            // the same facing as the grid above: (row before, this row, next) on the right side, reversed on the left
+                            if (side > 0) { tri.Add(x0); tri.Add(z0); tri.Add(y0); }
+                            else { tri.Add(x0); tri.Add(y0); tri.Add(z0); }
+                        }
+                    }
+                    pStart = sStart; pA = ha; pB = hb; pHole = hole; pAlong = along;
+                    var tmp = la; la = lb; lb = tmp;
+                }
             }
             // Grass in front of a trap with no kerb: the turf strip ends 2 m from the track edge there, the gravel
             // starts behind the kerb line (3.4 m; grass between, as Track.SurfaceAt has it) and the verge above starts
@@ -878,7 +975,7 @@ public static class WorldBuilder
             roadMat.SetColor("_Asphalt", asph);
             roadMat.SetColor("_Dust", dust);
             roadMat.SetVector("_Wear", wear);
-            RoadSurface.Attach(root.gameObject, roadSh);
+            RoadSurface.Attach(root.gameObject, roadSh, Resources.Load<Shader>("RoadPit"));
         }
         else
         {
@@ -1104,7 +1201,22 @@ public static class WorldBuilder
         Trackside.AfterBake(root.gameObject);
         // the road is lit now (vertex colours): hand it to Road.shader
         if (roadR != null) { if (LightBake.Active) roadR.sharedMaterial = roadMat; else RoadShaded = false; }
-        if (roadR != null && LightBake.Active) RoadShadow.Build(t, root.gameObject, roadR, sun); // sharp sun shadows on the road (before batching)
+        // the pit road (Trackside.PitSurface): the track's material on the pit variant of its shader (same asphalt, dust,
+        // wear and sheen; no timing loops); it keeps its plain baked material if the road has none
+        var pitR = Trackside.PitRoadR;
+        if (pitR != null && roadR != null && LightBake.Active)
+        {
+            var pitSh = Resources.Load<Shader>("RoadPit");
+            if (pitSh != null && pitSh.isSupported)
+            {
+                var pm = new Material(roadMat) { name = "RoadPit", shader = pitSh };
+                pm.SetVector("_Loops", new Vector4(1e5f, -1e4f, -1e4f, 0f));
+                pitR.sharedMaterial = pm;
+            }
+            else pitR = null;
+        }
+        else pitR = null;
+        if (roadR != null && LightBake.Active) RoadShadow.Build(t, root.gameObject, roadR, sun, pitR); // sharp sun shadows on the road (before batching)
         EnvSurface.Attach(root.gameObject, GroundShaded ? groundSh : null, FoliageShader, ModelInstancing.ShaderFor(root.gameObject)); // Low: LOD 150 (mip bias, no sway)
         RibbonLod.Build(t, root.gameObject); // the road, kerbs, verges, gravel, run-off strips, pavements: 256 m tiles with a far twin (RibbonLod.cs)
         SectorVisibility.Prepare(t, root.gameObject); // cut circuit-wide meshes into tiles, per-sector view sets (SectorVisibility.cs)

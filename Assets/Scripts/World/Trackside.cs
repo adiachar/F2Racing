@@ -471,8 +471,9 @@ public static class Trackside
     // track as one surface; PitRoad.Edges, the same shape the tyres drive on) out to the fast lane along the ramps, its
     // mouth widening out of the track over PitRoad.Taper m before the entry / narrowing back after the exit; a white line
     // on the inner edge once it has left the track; footprints keep the scenery off them. Laid just above the turf strip
-    // behind the kerb (0.035) and the kerbs.
-    static void PitRoads(Track t, PitLane lane, float edge)
+    // behind the kerb (0.035) and the kerbs. quads false: the footprints only (the shaded pit road, PitSurface: the same
+    // footprints, so the trees and scenery round the pits stay exactly where they were)
+    static void PitRoads(Track t, PitLane lane, float edge, bool quads = true)
     {
         float step = 3f, hR = 0.05f, hL = 0.06f;
         for (int part = 0; part < 2; part++)
@@ -492,19 +493,139 @@ public static class Trackside
                 Vector3 ca = P(pa), cb = P(pb), Da = Nrm(pa) * lane.side, Db = Nrm(pb) * lane.side, up = Vector3.up;
                 // positions along the track inside the point spacing (the ramps are sampled finer than the track)
                 ca += Tan(pa) * (float)(ua - PitLane.RelS(t, a)); cb += Tan(pb) * (float)(ub - PitLane.RelS(t, b));
-                Quad(A, ca + Da * ia + up * hR, cb + Db * ib + up * hR, cb + Db * ob + up * hR, ca + Da * oa + up * hR, up, TracksideArt.Sw(TracksideArt.PitAsphalt));
-                float ha = (float)t.HalfWidth(a), hb = (float)t.HalfWidth(b);
-                if (ia > ha + 0.25f && ib > hb + 0.25f)
-                    Quad(A, ca + Da * ia + up * hL, cb + Db * ib + up * hL, cb + Db * (ib + 0.15f) + up * hL, ca + Da * (ia + 0.15f) + up * hL, up, TracksideArt.Sw(TracksideArt.LineWhite));
+                if (quads)
+                {
+                    Quad(A, ca + Da * ia + up * hR, cb + Db * ib + up * hR, cb + Db * ob + up * hR, ca + Da * oa + up * hR, up, TracksideArt.Sw(TracksideArt.PitAsphalt));
+                    float ha = (float)t.HalfWidth(a), hb = (float)t.HalfWidth(b);
+                    if (ia > ha + 0.25f && ib > hb + 0.25f)
+                        Quad(A, ca + Da * ia + up * hL, cb + Db * ib + up * hL, cb + Db * (ib + 0.15f) + up * hL, ca + Da * (ia + 0.15f) + up * hL, up, TracksideArt.Sw(TracksideArt.LineWhite));
+                }
                 if (k % 4 == 0) AddFoot((ca + cb) * 0.5f + (Da + Db) * 0.25f * (ia + oa), Tan(pa), step * 2f + 1f, (oa - ia) * 0.5f + 0.5f);
             }
         }
     }
 
+    // ================================================================ the pit road, shaded like the track
+    // (Adi: "the pit stop should have proper lines on the edges, feel like a road itself instead of a separate thing";
+    // "the grass below the pit stop is visible above the pit stop".) The pit lane and its entry / exit roads as one mesh
+    // on RoadPit.shader (Road.cginc's pit variant, the material a copy of the track's: the same asphalt tone, grain,
+    // dust, repair patches, rubber, sun sheen and sharp shadow mask; white lines along both edges and the lane's
+    // divider) instead of a flat, dark atlas swatch. Rows every ~2 m along, columns ~2 m apart across, laid 4-5 cm above
+    // the ground and draped like the track, so it follows the hills as the road does (the old 8 x 12 m lane quads and
+    // one-quad-wide ramps cut through curved slopes, and the verge, one 15 m span across the lane, rose through them);
+    // WorldBuilder.BuildVerge leaves the grass out under it (PitVis). Off the track the ramps carry a 15 cm skirt along
+    // their edges (no gap against the grass, seen low across). Only where Road.shader draws the track
+    // (WorldBuilder.RoadShaded); otherwise the atlas quads, as before. ~2-3k vertices, one draw while the pits are in view.
+    public static MeshRenderer PitRoadR;           // the pit road (null: none, or the atlas quads); WorldBuilder puts it on RoadPit.shader after the bake
+    public static float PitLaneIn, PitLaneOut;      // the lane's edges (m from the centreline, on Lane.side)
+    sealed class PitMB
+    {
+        public readonly List<Vector3> v = new List<Vector3>();
+        public readonly List<Vector2> uv = new List<Vector2>(), uv2 = new List<Vector2>(), uv3 = new List<Vector2>();
+        public readonly List<Vector4> uv4 = new List<Vector4>();
+        public readonly List<int> tri = new List<int>();
+    }
+    static PitMB pitMB;
+    const float PitLaneH = 0.04f, PitRampH = 0.05f, PitSkirt = 0.15f, PitRow = 2f;
+
+    // the pit road's visible edges at track distance u (m from the centreline, unsigned, on Lane.side): the lane (inside
+    // sA..sB: laneIn..laneOut) or a ramp (PitRoad.Edges, the road the tyres drive; once it has left the track its inner
+    // edge reaches 0.25 m further in, so its white line runs into the lane's). line: the inner edge's white line 0..1
+    // (0 while the road still lies on the track, whose own edge line is there). false: no pit road at u.
+    public static bool PitVis(double u, out float vin, out float vout, out float line)
+    {
+        vin = vout = line = 0f;
+        var lane = Lane; if (lane == null) return false;
+        if (u > lane.sA && u < lane.sB) { vin = PitLaneIn; vout = PitLaneOut; line = 1f; return true; }
+        return RampVis(lane, u, out vin, out vout, out line);
+    }
+    static bool RampVis(PitLane lane, double u, out float vin, out float vout, out float line)
+    {
+        bool ok = PitRoad.Edges(lane, u, out double di, out double dOut);
+        float hw = (float)lane.track.HalfWidth(lane.TrackIdx(u));
+        line = Mathf.Clamp01(((float)di - hw - 0.25f) / 1.5f);
+        vin = (float)di - 0.25f * line; vout = Mathf.Max((float)dOut, vin);
+        return ok;
+    }
+
+    static void PitSurface(Track t, PitLane lane)
+    {
+        var m = new PitMB(); pitMB = m;
+        double u0 = lane.sEntry - PitRoad.Taper, u1 = lane.sExit + PitRoad.Taper;
+        PitPart(m, t, lane, u0, lane.sA, false, u0);
+        PitPart(m, t, lane, lane.sA, lane.sB, true, u0);
+        PitPart(m, t, lane, lane.sB, u1, false, u0);
+        PitRoads(t, lane, 0f, false); // footprints along the ramps, as before (the lane is under the pit building's)
+    }
+    // one stretch of the pit road (cut where it crosses the line: the lap distance in uv0 starts again at 0 there)
+    static void PitPart(PitMB m, Track t, PitLane lane, double ua, double ub, bool onLane, double uBase)
+    {
+        if (ub - ua < 0.5) return;
+        if (ua < 0 && ub > 0) { PitStrip(m, t, lane, ua, 0, onLane, uBase); PitStrip(m, t, lane, 0, ub, onLane, uBase); }
+        else PitStrip(m, t, lane, ua, ub, onLane, uBase);
+    }
+    // rows every ~2 m from ua to ub. A row: the lane, 6 columns across laneIn..laneOut; a ramp, 3 columns across its
+    // width plus a skirt down each edge (own vertices: the normals break at the edge, as the kerbs' faces do).
+    // uv0 = the track's coordinates (signed lateral, metres along the lap), uv4 = the road's own (lateral from its
+    // centre, metres along it, half width, line flags: the inner line 0..1, + 2 on the lane), uv2 = (driving line
+    // offset, rubber), uv3 = edge dirt (Road.cginc, ROAD_PIT)
+    static void PitStrip(PitMB m, Track t, PitLane lane, double ua, double ub, bool onLane, double uBase)
+    {
+        int n = Mathf.Max(1, Mathf.CeilToInt((float)(ub - ua) / PitRow));
+        int C = onLane ? 6 : 3, K = C + 5; // [skirt in, edge in, columns 0..C, edge out, skirt out]
+        float L = (float)(t.N * t.ds), h = onLane ? PitLaneH : PitRampH;
+        bool neg = ub <= 0; // the stretch before the line: lap distance = u + L
+        int start = m.v.Count, sd = lane.side;
+        for (int k = 0; k <= n; k++)
+        {
+            double u = ua + (ub - ua) * k / n;
+            float vin, vout, line;
+            if (onLane) { vin = PitLaneIn; vout = PitLaneOut; line = 1f; }
+            else RampVis(lane, u, out vin, out vout, out line);
+            float pc = (vin + vout) * 0.5f, hwv = Mathf.Max((vout - vin) * 0.5f, 0.001f);
+            float drive = onLane ? PitLaneIn + 3.25f : (float)System.Math.Abs(lane.BaseLat(u));
+            var rubber = new Vector2(Mathf.Clamp(drive - pc, -hwv, hwv), 0.3f);
+            float along = neg ? Mathf.Min((float)u + L, L - 0.01f) : (float)u;
+            float pAlong = (float)(u - uBase) + 40f, flags = onLane ? 3f : line;
+            float skIn = onLane ? 0f : PitSkirt * line, skOut = onLane ? 0f : PitSkirt;
+            for (int c = 0; c < K; c++)
+            {
+                int cc = Mathf.Clamp(c - 2, 0, C);
+                float lat = vin + (vout - vin) * cc / C;
+                float y = c == 0 ? h - skIn : c == K - 1 ? h - skOut : h;
+                float pl = c == 0 ? -hwv - 0.1f : c == K - 1 ? hwv + 0.1f : lat - pc;
+                lane.Pos(u, sd * lat, out double x, out double z);
+                m.v.Add(new Vector3((float)x, y, (float)z));
+                m.uv.Add(new Vector2(sd * lat, along));
+                m.uv4.Add(new Vector4(pl, pAlong, hwv, flags));
+                m.uv2.Add(rubber);
+                m.uv3.Add(new Vector2(0.15f, 0.15f));
+            }
+            if (k == 0) continue;
+            var pp = t.pts[lane.TrackIdx(u)];
+            Vector3 Dn = Nrm(pp) * sd;
+            int r0 = start + (k - 1) * K, r1 = start + k * K;
+            for (int c = 0; c + 1 < K; c++)
+            {
+                if (c == 1 || c == K - 3) continue; // (an edge and its copy: same place, no face between)
+                if (onLane && (c == 0 || c == K - 2)) continue; // (the lane's edges are under the pit wall and the garages: no skirt)
+                Vector3 want = c == 0 ? -Dn : c == K - 2 ? Dn : Vector3.up;
+                PitQuad(m, r0 + c, r0 + c + 1, r1 + c + 1, r1 + c, want);
+            }
+        }
+    }
+    static void PitQuad(PitMB m, int a, int b, int c, int d, Vector3 want)
+    {
+        Vector3 pa = m.v[a], pb = m.v[b], pc = m.v[c], pd = m.v[d];
+        Vector3 nrm = Vector3.Cross(pb - pa, pc - pa) + Vector3.Cross(pc - pa, pd - pa);
+        if (Vector3.Dot(nrm, want) >= 0f) { m.tri.Add(a); m.tri.Add(b); m.tri.Add(c); m.tri.Add(a); m.tri.Add(c); m.tri.Add(d); }
+        else { m.tri.Add(a); m.tri.Add(c); m.tri.Add(b); m.tri.Add(a); m.tri.Add(d); m.tri.Add(c); }
+    }
+
     // ================================================================ build
     public static void Build(Track t, Transform root, bool street)
     {
-        Bays.Clear(); Lane = null; feet.Clear(); Tall.Clear(); Solids.Clear(); TvMounts.Clear(); fenceRs.Clear(); fansRs.Clear(); optional.Clear(); postRs.Clear(); fenceMat = null; fansMat = null; Late = null;
+        Bays.Clear(); Lane = null; PitRoadR = null; pitMB = null; PitLaneIn = PitLaneOut = 0f; feet.Clear(); Tall.Clear(); Solids.Clear(); TvMounts.Clear(); fenceRs.Clear(); fansRs.Clear(); optional.Clear(); postRs.Clear(); fenceMat = null; fansMat = null; Late = null;
         if (t == null || t.N < 8 || root == null) return;
         { var tod = TimeOfDay.For(street); Shader.SetGlobalFloat("_F2Night", tod == TimeOfDay.Kind.Night ? 1f : tod == TimeOfDay.Kind.Evening ? 0.45f : 0f); } // lit windows (Baked)
         int N = t.N; float ds = (float)t.ds;
@@ -679,6 +800,9 @@ public static class Trackside
         {
             int sg = pitSide;
             float laneIn = wallLat + 0.5f, laneOut = laneIn + laneW, backL = laneOut + garD;
+            // the pit road on the track's own shader (PitSurface) where the track has it; the atlas floor otherwise
+            var pitSh = WorldBuilder.RoadShaded ? Resources.Load<Shader>("RoadPit") : null;
+            bool pitShaded = pitSh != null && pitSh.isSupported;
             int bays = Mathf.Max(1, Mathf.RoundToInt((pitB - pitA) * ds / bay));
             for (int b = 0; b < bays; b++)
             {
@@ -688,29 +812,33 @@ public static class Trackside
                 var pa = t.pts[ia]; var pb = t.pts[ib];
                 Vector3 ca = P(pa), cb = P(pb), Da = Nrm(pa) * sg, Db = Nrm(pb) * sg, T = Tan(pa), D = (Da + Db).normalized;
                 Vector3 up = Vector3.up;
-                // pit lane floor and the dividing line between the fast lane and the working lane
-                Quad(A, ca + Da * laneIn + up * 0.03f, cb + Db * laneIn + up * 0.03f, cb + Db * laneOut + up * 0.03f, ca + Da * laneOut + up * 0.03f, up, TracksideArt.Sw(TracksideArt.PitAsphalt));
-                float lineL = laneIn + 6.5f;
-                Quad(A, ca + Da * lineL + up * 0.04f, cb + Db * lineL + up * 0.04f, cb + Db * (lineL + 0.15f) + up * 0.04f, ca + Da * (lineL + 0.15f) + up * 0.04f, up, TracksideArt.Sw(TracksideArt.LineWhite));
+                // pit lane floor and the dividing line between the fast lane and the working lane (the shaded pit road
+                // draws both itself, and the edge lines; the markings below sit above either: 5.6-6.5 cm)
+                if (!pitShaded)
+                {
+                    Quad(A, ca + Da * laneIn + up * 0.03f, cb + Db * laneIn + up * 0.03f, cb + Db * laneOut + up * 0.03f, ca + Da * laneOut + up * 0.03f, up, TracksideArt.Sw(TracksideArt.PitAsphalt));
+                    float lineL = laneIn + 6.5f;
+                    Quad(A, ca + Da * lineL + up * 0.04f, cb + Db * lineL + up * 0.04f, cb + Db * (lineL + 0.15f) + up * 0.04f, ca + Da * (lineL + 0.15f) + up * 0.04f, up, TracksideArt.Sw(TracksideArt.LineWhite));
+                }
                 // the pit box: a white rectangle on the working lane where the car stops (centre 8.6 m out from the wall lane edge)
                 {
                     float boxLat = laneIn + 8.6f; Vector3 mid = (ca + cb) * 0.5f + D * boxLat;
                     float lw = 0.1f, hf = 3.0f, hs = 1.45f;
-                    void Strip(float g0, float g1, float h0, float h1) { Vector3 bq = mid + up * 0.045f; Quad(A, bq + T * g0 + D * h0, bq + T * g1 + D * h0, bq + T * g1 + D * h1, bq + T * g0 + D * h1, up, TracksideArt.Sw(TracksideArt.LineWhite)); }
+                    void Strip(float g0, float g1, float h0, float h1) { Vector3 bq = mid + up * 0.056f; Quad(A, bq + T * g0 + D * h0, bq + T * g1 + D * h0, bq + T * g1 + D * h1, bq + T * g0 + D * h1, up, TracksideArt.Sw(TracksideArt.LineWhite)); }
                     Strip(-hf, hf, -hs, -hs + lw); Strip(-hf, hf, hs - lw, hs); Strip(-hf, -hf + lw, -hs, hs); Strip(hf - lw, hf, -hs, hs);
                     Strip(-0.05f, 0.05f, -hs - 0.5f, -hs); // nose mark: where the front axle stops
                     Bays.Add(new PitBay { centre = new Vector3(mid.x, 0, mid.z), fwd = T, side = D, garageDist = laneOut - boxLat, idx = ia });
                 }
                 // pit-lane markings: a white line along the wall side of the fast lane; the speed-limit lines across the lane
                 // at both ends of the pits, "SPEED LIMIT 80" painted (elongated, for the driver) before the entry line
-                Quad(A, ca + Da * (laneIn + 0.25f) + up * 0.04f, cb + Db * (laneIn + 0.25f) + up * 0.04f, cb + Db * (laneIn + 0.37f) + up * 0.04f, ca + Da * (laneIn + 0.37f) + up * 0.04f, up, TracksideArt.Sw(TracksideArt.LineWhite));
+                if (!pitShaded) Quad(A, ca + Da * (laneIn + 0.25f) + up * 0.04f, cb + Db * (laneIn + 0.25f) + up * 0.04f, cb + Db * (laneIn + 0.37f) + up * 0.04f, ca + Da * (laneIn + 0.37f) + up * 0.04f, up, TracksideArt.Sw(TracksideArt.LineWhite));
                 if (b == 0 || b == bays - 1)
                 {
                     Vector3 e0 = b == 0 ? ca : cb, eD = b == 0 ? Da : Db, eT = T * (b == 0 ? 1f : -1f);
-                    Quad(A, e0 + eD * laneIn + up * 0.042f, e0 + eD * laneIn + eT * 0.35f + up * 0.042f, e0 + eD * laneOut + eT * 0.35f + up * 0.042f, e0 + eD * laneOut + up * 0.042f, up, TracksideArt.Sw(TracksideArt.LineWhite));
+                    Quad(A, e0 + eD * laneIn + up * 0.058f, e0 + eD * laneIn + eT * 0.35f + up * 0.058f, e0 + eD * laneOut + eT * 0.35f + up * 0.058f, e0 + eD * laneOut + up * 0.058f, up, TracksideArt.Sw(TracksideArt.LineWhite));
                     if (b == 0 && !low)
                     {
-                        Vector3 R = Vector3.Cross(up, T).normalized, lc = ca + Da * (laneIn + 3.25f) - T * 2.2f + up * 0.043f;
+                        Vector3 R = Vector3.Cross(up, T).normalized, lc = ca + Da * (laneIn + 3.25f) - T * 2.2f + up * 0.065f;
                         Quad(A, lc - R * 3.1f - T * 1.3f, lc + R * 3.1f - T * 1.3f, lc + R * 3.1f + T * 1.3f, lc - R * 3.1f + T * 1.3f, up, TracksideArt.PitText);
                     }
                 }
@@ -927,7 +1055,8 @@ public static class Trackside
                     pitBu.Add(PitLane.RelS(t, pitNear.idx) + (pitBay.centre.x - pitTp.x) * pitTp.tx + (pitBay.centre.z - pitTp.y) * pitTp.ty); pitBl.Add(pitNear.lateral);
                 }
                 Lane = new PitLane(t, sg, pitA * ds, pitB * ds, laneIn + 3.25, pitBu, pitBl);
-                PitRoads(t, Lane, hw + kerb + 0.3f);
+                PitLaneIn = laneIn; PitLaneOut = laneOut;
+                if (pitShaded) PitSurface(t, Lane); else PitRoads(t, Lane, hw + kerb + 0.3f);
                 PitGarage.Build(N, root, gfx); // garage interiors, gantries, pit-wall stands (outside the world root; see PitGarage.cs)
             }
             // paddock motorhomes behind the garages (High, parkland)
@@ -2643,6 +2772,24 @@ public static class Trackside
         Emit(parent, "Trackside", atlasL, atlasMat, null);
         Emit(parent, "Crowd", crowdL, crowdMat, null);
         Emit(parent, "Posts", postL, atlasMat, postRs); // thin posts: hidden beyond ~85 m (TracksideLod)
+        if (pitMB != null && pitMB.tri.Count > 0)
+        {
+            // the pit road: baked like the track on a plain material first; WorldBuilder hands it to RoadPit.shader after
+            // the bake and RoadShadow splits its light as the road's (both read uv0, the track's coordinates)
+            var mesh = new Mesh { name = "Trackside_PitRoad" };
+            mesh.SetVertices(pitMB.v); mesh.SetUVs(0, pitMB.uv); mesh.SetUVs(2, pitMB.uv2); mesh.SetUVs(3, pitMB.uv3); mesh.SetUVs(4, pitMB.uv4);
+            mesh.SetTriangles(pitMB.tri, 0);
+            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            var go = new GameObject("PitRoad");
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = WorldBuilder.Mat(new Color(0.42f, 0.42f, 0.43f), null, 0.15f);
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            PitRoadR = r;
+        }
+        pitMB = null;
         if (fences)
         {
             fenceMat = WorldBuilder.Mat(Color.white, TracksideArt.Fence(), 0.1f);

@@ -115,7 +115,8 @@ public static class RoadShadow
     static Vector2 Land(Vector3 p, float g) { float d = Mathf.Max(0f, p.y - g) / sy; return new Vector2(p.x - sH.x * d, p.z - sH.y * d); }
 
     // ---------------------------------------------------------------- build
-    public static void Build(Track t, GameObject root, MeshRenderer road, Light sun)
+    // pit: the pit road (Trackside.PitSurface, on RoadPit.shader), split like the road (its uv0 holds track coordinates too)
+    public static void Build(Track t, GameObject root, MeshRenderer road, Light sun, MeshRenderer pit = null)
     {
         Reset();
         if (t == null || road == null || sun == null) return;
@@ -226,6 +227,8 @@ public static class RoadShadow
         Color sunLin = sun.color.linear * sun.intensity * LightBake.SunTint;
         var rmf = road.GetComponent<MeshFilter>();
         Vector4 amb = SplitRoad(rmf != null ? rmf.sharedMesh : null, sunLin, px, W, C, Hs, dA);
+        var pmf = pit != null ? pit.GetComponent<MeshFilter>() : null;
+        if (pmf != null) SplitRoad(pmf.sharedMesh, sunLin, px, W, C, Hs, dA); // (its ambient is not the open road's: not averaged in)
         int gv = 0;
         foreach (var gmf in root.GetComponentsInChildren<MeshFilter>(true))
         {
