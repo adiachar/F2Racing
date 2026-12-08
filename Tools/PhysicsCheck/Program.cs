@@ -2595,7 +2595,7 @@ if (args.Length > 0 && args[0] == "traffic")
     // the race craft's state (by reflection, so this test also builds against the old AiDriver for the before / after)
     string Dbg(AiDriver d) => d.GetType().GetProperty("CraftDebug")?.GetValue(d) as string ?? "";
     int Cnt(AiDriver d, string f) => d.GetType().GetField(f)?.GetValue(d) is int i ? i : 0;
-    TrafficTally Run(Track t, RacingLine line, List<AiDriver> ais, AiDriver pl, double tMax, int laps)
+    TrafficTally Run(Track t, RacingLine line, List<AiDriver> ais, AiDriver pl, double tMax, int laps, Func<double, bool> hook = null)
     {
         var tl = new TrafficTally(); var hf = t.h != null ? new HeightField(t) : null;
         int n = ais.Count, m = n + (pl != null ? 1 : 0), N = t.N;
@@ -2630,6 +2630,7 @@ if (args.Length > 0 && args[0] == "traffic")
                 for (int k = 0; k < m; k++) { C(k).car.tow = tows[k]; otr.Update(C(k).car, C(k).idx, time, C(k).lap >= 2); }
                 // DRS=1 (the junior classes): the straight-mode wings only when armed (within 1 s at a detection point), as the game
                 if (tDrs && tCls > 0) for (int k = 0; k < m; k++) OvertakeRule.Drs(C(k).car, true, 4 * H);
+                if (hook != null && hook(time)) break;   // (door: the player's own lane; true = done)
                 if (pl != null) pl.Think(4 * H, time, null, null, -1, 0);
                 for (int k = 0; k < n; k++) ais[k].Think(4 * H, time, ais, pl?.car, pl != null ? pl.idx : -1, pl != null ? pl.lateral : 0);
                 if (atkLog && pl != null)
@@ -2831,6 +2832,74 @@ if (args.Length > 0 && args[0] == "traffic")
             }
             Console.WriteLine($"DUEL TOTAL (rival {delta:F1} s/lap faster, {duels} duels of 5 laps): passes on the player {sum.aiOnPl} ({(double)sum.aiOnPl / Math.Max(1, duels):F2} per duel; at least one in {passedOnce} of {duels}; first after {(nFirst > 0 ? tFirst / nFirst : 0):F0} s on average), re-passed {sum.plOnAi}; contacts {sum.events}, AI-caused {sum.aiFault} (rear-ends {sum.aiRear}), player-caused {sum.plFault}; AI 4-wheels-off {sum.aiOffT:F1} s ({sum.offEvents} times)");
         }
+    }
+    if (what == "door")
+    {
+        // Adi, Dec 8: "the rivals are crashing my car to get the normal racing line instead of leaving gap if I am already
+        // half to their side". Every corner of every circuit that brakes by 20 m/s or more, 120 m before its braking point,
+        // both at the same speed: (in) the rival on the racing line (the outside of the corner), the player 2.6 m to the
+        // inside of him; (out) the player on the racing line, the rival 2.6 m to the inside. The rival's centre 1.0 / 2.5 /
+        // 3.4 m ahead of the player's (the player's front wheels at the rival's cockpit / sidepod / rear wheels). The player
+        // keeps his lane as a player does (not the racing line's shape): on the inside to the braking point, then eases to
+        // the apex; on the outside he stays out to the apex; then the racing line. Rivals: Voss (aggression 0.95), Holz
+        // (0.45). Counted to 120 m past the apex: contacts by who caused them, and who leads.
+        var drv = new[] { 1, 11 }; double[] gaps = { 1.0, 2.5, 3.4 }; string[] sideName = { "in", "out" };
+        var tot = new TrafficTally(); int runs = 0, skipped = 0;
+        var nRun = new int[2, 3]; var nAiC = new int[2, 3]; var nPlC = new int[2, 3]; var nPlAhead = new int[2, 3];
+        bool dlog = Environment.GetEnvironmentVariable("DOORLOG") == "1";
+        foreach (var cd in defs)
+        {
+            if (only != null && !only.Contains(cd.id)) continue;
+            int ti = Array.IndexOf(defs, cd); var t = cd.Build(); var line = RacingLine.Compute(t, TCfg(false)); int N = t.N;
+            for (int i = 0; i < N; i++)
+            {
+                int i0 = (i - 1 + N) % N, i1 = (i + 1) % N;
+                if (!(line.speed[i1] < line.speed[i] - 0.05) || line.speed[i] < line.speed[i0] - 0.05) continue;   // braking starts at i
+                int ap = i; for (int k = 1; k < N / 4; k++) { int j = (i + k) % N; if (line.speed[j] > line.speed[ap] + 0.05) break; if (line.speed[j] <= line.speed[ap]) ap = j; }
+                int cin = Math.Sign(line.curv[ap]); if (line.speed[i] - line.speed[ap] < 20 || cin == 0) continue;
+                int aIdx = (i - (int)Math.Round(120 / t.ds) + N) % N, toAp = (ap - i + N) % N;
+                for (int sd = 0; sd < 2; sd++)
+                {
+                    double room = t.HalfWidth(aIdx) - 1.0, onL = line.off[aIdx], offL = onL + cin * 2.6;
+                    if (Math.Abs(offL) > room) { skipped++; continue; }
+                    double plLat = sd == 0 ? offL : onL, aiLat = sd == 0 ? onL : offL;
+                    for (int gi = 0; gi < gaps.Length; gi++)
+                        foreach (int dv in drv)
+                        {
+                            int pIdx = (aIdx - (int)Math.Round(gaps[gi] / t.ds) + N) % N;
+                            double v0 = Math.Min(line.speed[aIdx], line.speed[pIdx]) * 0.97;
+                            var tuP = TTune(ti);
+                            var pl = new AiDriver(t, line, TCfg(dmgFull), new DriverProfile { name = "PLAYER", pace = 1, consistency = 1, aggression = 0.5 }, tuP, 1.0, 99);
+                            var ai = new AiDriver(t, line, TCfg(dmgFull), DriverProfile.Grid[dv], TTune(ti), 1, dv + 1);
+                            pl.Place(pIdx, plLat, v0); ai.Place(aIdx, aiLat, v0); pl.lap += 2; ai.lap += 2;
+                            bool released = false; double hold = plLat; int endIdx = (ap + (int)Math.Round(120 / t.ds)) % N;
+                            Func<double, bool> hook = tm =>
+                            {
+                                if (pl.idx < 0) return false;
+                                int past = (pl.idx - endIdx + N) % N; if (past < N / 2 && tm > 1) return true;   // 120 m past the apex
+                                if (released) return false;
+                                int rel = (pl.idx - i + N) % N; double f = rel > N / 2 ? 0 : rel >= toAp ? 1 : rel / (double)toAp;
+                                if (f >= 1) { released = true; return false; }
+                                double tgt = sd == 0 ? hold + (line.off[ap] - hold) * f * f * (3 - 2 * f) : hold;
+                                double v = Math.Sqrt(pl.car.vx * pl.car.vx + pl.car.vy * pl.car.vy);
+                                int j = (pl.idx + Math.Max(1, (int)Math.Round((tuP.look0 + tuP.lookV * v) / t.ds))) % N; double rm = t.HalfWidth(j) - 1.0;
+                                pl.offset = Math.Max(-rm, Math.Min(rm, tgt)) - line.off[j];
+                                return false;
+                            };
+                            var r = Run(t, line, new List<AiDriver> { ai }, pl, 30, 0, hook);
+                            tot.Add(r); runs++; nRun[sd, gi]++;
+                            if (r.aiFault > 0) nAiC[sd, gi]++;
+                            if (r.plFault > 0) nPlC[sd, gi]++;
+                            bool pAhead = pl.progress > ai.progress; if (pAhead) nPlAhead[sd, gi]++;
+                            if (dlog && r.events > 0) Console.WriteLine($"    {cd.id} {t.pts[i].s:F0} m ({sideName[sd]}, {gaps[gi]:F1} m, {DriverProfile.Grid[dv].name}): contacts {r.events} (rival {r.aiFault}, player {r.plFault}); {(pAhead ? "player" : "rival")} ahead | {string.Join(" / ", r.log)}");
+                        }
+                }
+            }
+        }
+        for (int sd = 0; sd < 2; sd++)
+            for (int gi = 0; gi < gaps.Length; gi++)
+                Console.WriteLine($"  player on the {(sd == 0 ? "inside " : "outside")}, rival {gaps[gi]:F1} m ahead: {nRun[sd, gi],4} runs; rival-caused contact in {nAiC[sd, gi],3}, player-caused in {nPlC[sd, gi],3}; player ahead after the corner in {nPlAhead[sd, gi],4}");
+        Console.WriteLine($"DOOR TOTAL ({runs} runs, {skipped} corners x sides with no room to start): contacts {tot.events}, rival-caused {tot.aiFault}, player-caused {tot.plFault}; resets {tot.resets}");
     }
     if (what == "all" || what == "race")
     {
