@@ -1,43 +1,44 @@
 // PreRace.cs — the cinematic before a race start, built around the player's driver (F1 25 / GT7 style), another part
 // of GameManager (a partial class; the cinematic itself is the nested PreRace class). Any tap skips it.
 // Setting "Race start" (Settings > GAME, saved as "preRace", same values as the old "Race intro" On / Short / Off):
-//   Full (default): the garage, the pit exit and the formation lap (GameManagerFormation.cs), then the lights
+//   Full (default): the pit lane, the run down the grid and the formation lap (GameManagerFormation.cs), then the lights
 //   Short: engine start in the cockpit and the grid, then the lights          Off: straight to the lights
-// Full, on a circuit with a pit lane (the real order of an F1 race start):
-//  1. two drone shots (wide, 48-64 deg, eased drift): high over the showcase corner (the longest sustained bend in the
-//     second half of the lap), then down over the start straight onto the team's garage
-//  2. the player's car stands in its pit box (PitRun.InBox, posed every frame: no physics), every rival in its team's
-//     garage, two side by side, nose to the lane (Adi, Dec 7; PitOutLayout; drawn there only: their physics stays held
-//     on the grid; RivalBox, GameManager's draw). (Where that layout is not possible: the first car of each team in its
-//     team's box, its team-mate in the garage behind it; they stay there.) The driver (People.cs rig, helmet on, race suit in the team colours: the menu driver's look, MenuStudio.cs)
-//     walks from the back of the garage to the car (wide from the fast lane, then low at the nose), stands at the
-//     cockpit edge with a hand on the tub and looks into the cockpit (no reach for the visor: Adi, Dec 7). With the driver pack's separate helmet
-//     (People.DriverHelmet) he walks bare-headed with the helmet in his outer hand and, at the cockpit edge, lifts it
-//     with both hands out in front of his chest, over his head and down on (then the rig swaps to its helmet gear);
-//     BodyClear keeps the helmet and his arms out of his body and legs on the way
-//  3. he climbs in (People "DClimbR" / "DClimbL", Tools/Anim/climb.py, in the car's frame; seen from the car's other side,
-//     high): hands on the halo, up on the sidepod, over into the seat, onto the seat's back edge, legs into the footwell
-//     under the wheel, down into the seat, hands to the wheel (no anim pack clips: the old dip straight from the edge);
-//     a dip to black, then his eyes: hands on the wheel, the visor comes down, ignition (the wheel display
-//     lights up, LED sweep), the engine catches with two blips; the pit crew stands round the car (PitCrew, its stop
-//     clock held just before the release)
-//  4. the release: the light goes green, the car pulls out of the box and the crew steps away (low from the fast lane;
-//     the lane's own path, PitLane.cs, as a function of time: driven, not simulated), then high along the garage row:
-//     the field pulls out of the garages too (Adi, Dec 8: every car moves out, none is seen all the way out). Each
-//     rival rolls straight out of its garage, nose first, from a moment of its own after the release (0.1-2.1 s; the
-//     team-mate in the player's own garage waits for the crew), and slows to a stop on the working lane, clear of the
-//     fast lane (RollOut; the idle crews and the walkers step off the garage fronts: PitGarage.PitOutClear)
-//  5. a dip to black: the car is in its grid slot; a low TV shot down the grid, then the starting-tyres card
-//     (TyrePit.cs), the formation lap from the grid (GameManagerFormation.cs, as before Dec 7) and the lights.
-//  Without a pit lane: the drones, the driver walks up to his car on the grid, the cockpit, the grid, the formation lap.
+// Full, on a circuit with a pit lane (Adi's shot list, Dec 8):
+//  1. two drone shots (wide, eased drift): high over the showcase corner (the longest sustained bend in the second half
+//     of the lap), then down over the start straight onto the pit lane: every car stands in its team's pit box on the
+//     working lane, OUTSIDE the garages (PitLayout: a team's two cars side by side, nose down the lane, the first in grid
+//     order on the lane side; a lone car in the middle of its box; the player's car on the garage side of his box).
+//     Their physics stays held on the grid: they are drawn there only (RivalBox, GameManager's draw).
+//  2. three rival drivers getting ready (Adi: "random ... any team driver", "not the only driver here"): three of the
+//     lane-side cars, picked at random every race, each with one moment of ~2.6 s (helmets on, no faces): talking with
+//     his race engineer beside his car (over the engineer's shoulder: FilmActor talk / nod, BodyClear), leaning on his
+//     car with both hands on the halo and his head bowed (the climb clip held where the hands are on the halo), climbing
+//     in (the climb clip, from his car's front quarter). His car is shown by a stand-in with its own driver model
+//     switched off (the merged rival car has its driver baked into the body): the player's light car (MakePlayerCar)
+//     in his livery, built once for the film; the rival's own models are hidden while it stands in.
+//  3. the player's driver (People.cs rig, the menu driver's look) walks out of the garage to his car (wide from the fast
+//     lane, then from inside the garage over his shoulder), stands at the cockpit edge, puts his helmet on, climbs in
+//     (People "DClimbR" / "DClimbL", Tools/Anim/climb.py) and a dip to black, his eyes: the visor comes down, ignition,
+//     the engine catches with two blips.
+//  4. the pit lane opens: the field pulls out one by one from the front (downstream box first, the lane-side car of a
+//     box before the garage-side one, DRel apart): each swings out onto the fast lane (a smootherstep over 8 m + 2.6 m
+//     per m across, ~4 m/s2 to the 80 km/h limiter) and on down the lane; wide from over the fast lane past the first
+//     box, back up the row. Then behind his car as it pulls out after the car in front. Every pose is a function of the
+//     field's clock (no physics); Tools/PitOut checked it clear of every car and tyre stack (>= 0.17 m).
+//  5. a dip to black: every car in its grid slot; the camera runs down the grid from the front row to his car, every
+//     driver's full name over his car (left and right as it passes), and settles on his car. Then the starting-tyres
+//     card (TyrePit.cs), the formation lap (skippable) and the lights.
+//  Without a pit lane (or a box layout that does not fit): the drones, the driver walks up to his car on the grid, the
+//  cockpit, the run down the grid, the formation lap.
 // While it runs the race clock is held at 0 (GameManagerStart: StartInput / StartAfterStep / PreRaceRevs), so every car
 // stays held on its brakes in its slot and the lights wait. The HUD is replaced by F1-TV lower-third captions, a "TAP TO
 // SKIP" hint and thin letterbox bars. The view mode (camMode) is set per shot (TV for the outside shots: rival detail by
 // zoom, no car cull, the sound heard from the camera; cockpit for the onboard: the full car model) and given back at the end.
-// Cost: one People rig and one contact-shadow quad, created in PreRaceBegin and destroyed in Finish (played out,
-// skipped, a restart or an error); nothing of it runs in the race. Nothing allocates per frame (captions are built once).
-// Shot mode (DebugShots.cs): ?intro=t1,t2,... freezes the cinematic at those times (s), one frame each; times past its
-// end show the formation lap (GameManagerFormation.cs: the cars posed along it).
+// Cost: the player's driver rig, two rigs for the rival moments, one stand-in car and the contact shadows, created in
+// PreRaceBegin and destroyed in Finish (played out, skipped, a restart or an error); nothing of it runs in the race.
+// Nothing allocates per frame (captions and name tags are built once).
+// Shot mode (DebugShots.cs): ?intro=t1,t2,... freezes the cinematic at those times (s), one frame each (the rival
+// moments always pick the same drivers there); times past its end show the formation lap (GameManagerFormation.cs).
 using System.Collections.Generic;
 using FormulaSim;
 using UnityEngine;
@@ -53,36 +54,13 @@ public partial class GameManager
     bool PreRaceHold => intro != null;                              // race clock held, cars on their brakes (GameManagerStart)
     float PreRaceThrottle => intro != null ? intro.Throttle : 0f;  // the engine-start blips (grid revs)
     bool PreRaceCarPosed => intro != null && intro.Posed;           // the car is in its pit box / the pit lane: no physics step (GameManager.Update)
-    // GameManager.Update, the rivals' draw: rival i drawn in its team's pit box / garage while the player's car is in the
-    // pits (its physics stays on the grid: a pose for the picture only); roll: m it has rolled out of its garage (wheels)
-    bool PreRaceRivalBox(int i, out double x, out double y, out double h, out float roll)
+    // GameManager.Update, the rivals' draw: rival i drawn in its team's pit box, or on its way out of it, while the player's
+    // car is in the pits (its physics stays on the grid: a pose for the picture only); roll: m it has driven (wheels),
+    // steer: its front wheels' angle (rad)
+    bool PreRaceRivalBox(int i, out double x, out double y, out double h, out float roll, out float steer)
     {
-        if (intro != null) return intro.RivalBox(i, out x, out y, out h, out roll);
-        x = y = h = 0; roll = 0f; return false;
-    }
-
-    // the race start's picture of the garages (Adi, Dec 7): every rival in its team's garage, nose to the lane, two side
-    // by side (the team's first in grid order on the downstream side, the second upstream; a car of the player's own bay
-    // upstream: he walks out past the middle). u, lat: the car centre's lane distance and signed offset (PitLane).
-    // false: not here (no pit lane or crew, a rival without a bay, a third car in one bay): PreRace's older picture.
-    const double PitCarIn = 3.4, PitCarSide = 1.8; // a car in its garage: centre this far inside the garage front, this far off the bay's middle
-    bool PitOutLayout(double[] u, double[] lat)
-    {
-        var lane = Trackside.Lane; var pc = pitCrew;
-        if (lane == null || pc == null || !PitLaneOn || u == null || lat == null || u.Length < rivals.Count || lat.Length < rivals.Count) return false;
-        int nb = System.Math.Min(lane.bayU.Length, Trackside.Bays.Count), pb = pc.PlayerBay;
-        if (pb < 0 || pb >= nb) return false;
-        var used = new int[nb]; used[pb] = 1; // (the player's bay: one place left, upstream)
-        for (int i = 0; i < rivals.Count; i++)
-        {
-            int b = rivals[i].pitBay;
-            if (b < 0 || b >= nb || used[b] >= 2) return false;
-            var bay = Trackside.Bays[b];
-            if (bay.garageDist < 1f || bay.garageDist > 40f || lane.bayU[b] < lane.sEntry + 20 || lane.bayU[b] > lane.sExit - 40) return false;
-            u[i] = lane.bayU[b] + (used[b]++ == 0 ? PitCarSide : -PitCarSide);
-            lat[i] = lane.bayLat[b] + lane.side * (bay.garageDist + PitCarIn);
-        }
-        return true;
+        if (intro != null) return intro.RivalBox(i, out x, out y, out h, out roll, out steer);
+        x = y = h = 0; roll = steer = 0f; return false;
     }
 
     // StartSession, after the car is reset: the intro, if this is a race start and the setting wants it
@@ -140,30 +118,30 @@ public partial class GameManager
     sealed class PreRace
     {
         public const float SkipFade = 0.3f;
-        enum K { FlyCorner, FlyGrid, FlyPits, Garage, GridWalk, Edge, Cockpit, BoxOut, PitsOut, GridTv, Climb }
-        sealed class Cap { public string eyebrow, title, sub, block; public float from; }
-        struct Shot { public K k; public float t0, dur; public Cap cap; }
+        enum K { FlyCorner, FlyGrid, FlyPits, Garage, GridWalk, Edge, Cockpit, GridTv, Climb, Vig, Walk2, LaneOut, PlayerOut, GridRun }
+        sealed class Cap { public string eyebrow, title, sub, block; public float from; public Color edge; } // edge: the title bar's colour edge (alpha 0: the accent)
+        struct Shot { public K k; public float t0, dur; public Cap cap; public int arg; }
 
         // timings (s)
         const float DFlyCorner = 2.4f, DFlyGrid = 2.6f, DGarage = 2.2f, DGridWalk = 2.8f, DEdge = 1.9f, DCockpit = 3.8f;
-        const float DBoxWalk = 3.2f, DBoxOut = 2.6f, DPitsOut = 2.6f; // (full, with a pit lane: the garage walk, the release, the field pulling out)
-        const float MoveDelay = 0.4f;       // the car pulls away this long into the release shot (the crew's light goes green first)
-        const float CrewHeld = 2.0f;        // the crew's stop clock while the car waits (PitCrew: jacks down, guns off; green 2.12, release 2.4)
+        const float DFlyPits = 3.0f, DVig = 2.6f, DBoxWalk = 3.2f, DWalk2 = 2.0f, DLaneOut = 5.0f, DPlayerOut = 4.2f; // (full, with a pit lane)
         const float WalkV = 1.55f;          // m/s, the garage walk at most
         const float TvMain = 2.4f, Handover = 1.6f;
         const float Ign = 1.1f;             // ignition, from the start of the onboard shot
         const float DipHalf = 0.28f;        // the dip to black between the cockpit edge (or the climb in) and the onboard
         const float ClimbHold = 0.25f;      // the climb's last pose (seated, hands on the wheel) held into the dip
         const float WalkLead = 0.6f;        // he is already walking as the grid-walk shot opens
-        const float GarageCarIn = 3.65f;    // a team-mate's car in the garage: its centre this far inside the garage front (the floor's car outline)
-        // a rival pulling out of its garage (RollOut): accel, speed (m/s); where it starts to slow, and the soft stop past it
-        // (2.5 + 3 = 5.5 m: the nose 0.65 m past the working lane's line, 2.9 m clear of a car in the fast lane)
-        const float RollA = 1.6f, RollV = 3.0f, RollKnee = 2.5f, RollSoft = 3.0f;
-        // the pull-out shot (PitsOut): the camera 90 m down the lane from his box, over the fast lane (5 m from the box line
-        // towards the pit wall), 4 m up, drifting 3 m back up the lane; it looks back up the lane at the garage row 20 m
-        // down from his box (4 m in from the box line), a 30 deg lens, turning a little with his car as it comes closer
-        const float PoU = 90f, PoQ = -5f, PoH = 4f, PaU = 20f, PaQ = 4f, PoFov = 30f, PoFollow = 0.3f, PoDrift = -3f;
         const float WalkTime = DGridWalk + WalkLead - 0.45f; // ... and stops at the cockpit just before its end
+        // the field in its pit boxes (PitLayout): q = m from the box's centre line towards the garage, of the car's origin;
+        // along = the origin's place along the box from its middle (the car's body centred in the box lines). Two cars of
+        // a team stand 0.76 m apart, the garage-side one 0.19 m clear of the tyre sets at the garage front (PitGarage.Lane)
+        const double QLaneCar = -1.12, QGarageCar = 1.5, QLone = 0.25, BoxAlong = -0.45;
+        // the pull-out: a car every DRel s from the front, AccOut (m/s2) to the limiter; the swing onto the fast lane takes
+        // SwingK0 + SwingK1 m per m across (a smootherstep: radius >= 15 m). Tools/PitOut/pitout.py checks the clearances
+        const float DRel = 1.1f, AccOut = 4f, LaneLead = 0.6f; // (LaneLead: the first car moves this long into the lane shot)
+        const double SwingK0 = 8, SwingK1 = 2.6;
+        // the run down the grid: m/s, the ease at each end, the hold on the front row before it moves, the settle on his car (s)
+        const float RunV = 12f, RunEase = 0.8f, RunLead = 0.9f, RunSettle = 2.2f;
         static readonly Color HelmetCol = new Color(1f, 0.82f, 0.18f); // the player's helmet (CarModel.PlayerHelmet)
         static readonly int DashId = Shader.PropertyToID("_Dash"), LedId = Shader.PropertyToID("_Led");
 
@@ -173,39 +151,31 @@ public partial class GameManager
         float T, total, skipT; bool skipping, finished, cranked, buzzed, ledsCleared;
         float ignAt = -1f, walkStart, walkTime, edgeEnd = -1f, dipAt = -1f; // dipAt: the cut into the onboard (a dip to black)
         public bool Valid => shots.Count > 0;
-        // the pit box and the pit lane (full, with a pit lane): the car posed on its lane path until the cut to the grid
-        readonly bool pits, pitOut; readonly int bay; PitRun boxRun; readonly PitLane lane; // pitOut: every rival in a garage (PitOutLayout), they pull out at the release
-        float moveAt = -1f, cutAt = -1f, crewFrom = -1f, crewT = CrewHeld; bool crewOn; System.Func<float> crewClock;
-        public bool Posed => boxRun != null;
-        // the rivals in the pits (drawn only, while the player's car is in its pit sequence): pose per rival, ok = placed;
-        // rbGo: s after the release it starts to pull out of its garage (-1: it stays)
-        readonly double[] rbX, rbY, rbH; readonly bool[] rbOk; readonly float[] rbGo;
-        public bool RivalBox(int i, out double x, out double y, out double h, out float roll)
-        {
-            bool on = boxRun != null && rbOk != null && i >= 0 && i < rbOk.Length && rbOk[i];
-            x = on ? rbX[i] : 0; y = on ? rbY[i] : 0; h = on ? rbH[i] : 0; roll = 0f;
-            if (on && rbGo != null && rbGo[i] >= 0f && moveAt > 0f)
-            {
-                roll = RollOut(T - moveAt - rbGo[i]);
-                x += System.Math.Cos(h) * roll; y += System.Math.Sin(h) * roll;
-            }
-            return on;
-        }
-        // m a rival has rolled out of its garage t s after it pulled away: up to RollV, then a soft stop on the working lane
-        static float RollOut(float t)
-        {
-            if (t <= 0f) return 0f;
-            const float tA = RollV / RollA;
-            float f = t < tA ? 0.5f * RollA * t * t : 0.5f * RollA * tA * tA + RollV * (t - tA);
-            return f <= RollKnee ? f : RollKnee + RollSoft * (1f - Mathf.Exp(-(f - RollKnee) / RollSoft));
-        }
-        public bool BackToBox(float t) => pits && boxRun == null && cutAt > 0f && t < cutAt; // shot mode: the car has left its box already
+        // the pit lane (full, with a pit lane): every car in its box, then on its way out, until the cut to the grid
+        readonly bool pits; readonly int bay; readonly PitLane lane;
+        bool posed;                         // the player's car on its pit path (no physics) until the cut to the grid
+        readonly int nr;                    // rivals; car k = rival k, car nr = the player's
+        double[] oU, oQ, oSw; float[] oRel; // car k: its origin's lane distance and q in its box, its swing length, its release (field clock)
+        double uFront, qFront, uBack;       // the box that leaves first (the furthest down the lane): its cars' u, its centre's q; the last box's u
+        float laneT0 = -1f, playerT0 = -1f, rcPlayer0, cutAt = -1f, moveAt = -1f; // the field clock's shots; the cut to the grid; the lane opens
+        public bool Posed => posed;
+        public bool BackToBox(float t) => pits && !posed && cutAt > 0f && t < cutAt; // shot mode: the car has left its box already
         public float Total => total;
-        // the commentary (Commentary.cs): the cinematic's clock, the moment the car pulls out of its pit box (-1: none), its kind
+        // the commentary (Commentary.cs): the cinematic's clock, the moment the pit lane opens (-1: none), its kind
         public float Now => T;
         public float ReleaseAt => moveAt;
         public bool Pits => pits;
         public bool Full => full;
+        // rival i in its box or on its way out (GameManager.Update, before this frame's Frame: at the time it will show)
+        public bool RivalBox(int i, out double x, out double y, out double h, out float roll, out float steer)
+        {
+            x = y = h = 0; roll = steer = 0f;
+            if (!posed || finished || oU == null || i < 0 || i >= nr) return false;
+            float t = g.shotIntro ? T : T + Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            OutPose(i, RClock(t), g.rivals[i].car.cfg.wheelbase, out x, out y, out h, out _, out _, out double st, out double d);
+            roll = (float)d; steer = (float)st;
+            return true;
+        }
 
         // the field
         readonly double playerS, playerLat, cornerS; readonly float cornerSign;
@@ -225,6 +195,16 @@ public partial class GameManager
         readonly List<SkinnedMeshRenderer> hiddenDrivers = new List<SkinnedMeshRenderer>();
         readonly List<SteeringWheel> darkWheels = new List<SteeringWheel>(); readonly List<Texture> darkTex = new List<Texture>();
         CarModel dmFor; SkinnedMeshRenderer dmR;
+        // the rival moments (Vig shots): which rival, what he does (talk with his engineer, lean on his car, climb in)
+        const int VTalk = 0, VLean = 1, VClimb = 2;
+        int nVig; readonly int[] vigRival = new int[3], vigKind = new int[3]; readonly Cap[] vigCap = new Cap[3];
+        int vigOn = -1;                              // the moment set up now (-1 none)
+        FilmActor vD, vE; People.Blobs vBlob;        // the rival driver (helmet on), his race engineer (headset)
+        CarModel vCar; SkinnedMeshRenderer vCarDm;   // the stand-in car (the player's light car, its driver switched off)
+        Vector3 vO, vF, vS; float vSide;             // the stand-in car: ground point, forward, the side he stands on (towards the fast lane); +1 = its right
+        // the run down the grid (GridRun): the car in each slot (-1 the player), the name tags (built once)
+        int[] slotCar; string[] tagName, tagPos; Color[] tagCol; float[] tagW, tagPW; float tagWFor = -1f;
+        float runTravel; double runS0, runS1;
 
         public PreRace(GameManager owner, bool fullMode)
         {
@@ -232,6 +212,7 @@ public partial class GameManager
             g = owner; userCam = g.camMode == TvMode ? TvMode : Mathf.Clamp(g.camMode, 0, 3); crane = !full && (userCam == 0 || userCam == 1); // (full: the formation lap's own shots follow)
             var tk = g.track;
             int slot = g.playerSlot, cars = g.rivals.Count + 1;
+            nr = g.rivals.Count;
             playerS = StartGrid.SlotS(tk, slot); playerLat = StartGrid.SlotLat(tk, slot);
             TrackAt(playerS, out _, out Vector3 slotN, out _);
             outer = slotN * (playerLat >= 0 ? 1f : -1f);
@@ -262,77 +243,20 @@ public partial class GameManager
                 }
             }
             catch (System.Exception) { bayOk = false; }
-            // full: the car starts in its pit box when the circuit has a pit lane (else on the grid, as before)
+            // full: every car starts in its team's pit box when the circuit has a pit lane and the boxes take the field
+            // (else on the grid, as before)
             lane = Lane;
             pits = full && bayOk && g.PitLaneOn && g.pitCrew != null && lane != null && bay >= 0 && bay < lane.bayU.Length;
+            int[] bayOf = null; bool[] laneCar = null;
             if (pits)
             {
-                try
+                try { pits = PitLayout(out bayOf, out laneCar); }
+                catch (System.Exception e) { Debug.LogWarning("PreRace: no pit layout (" + e.Message + ")"); pits = false; }
+                if (pits)
                 {
-                    boxRun = PitRun.InBox(lane, bay, g.playerPitKey, 0);
-                    boxRun.ApplyTo(g.car); g.car.vx = g.car.vy = 0; g.car.r = 0; g.car.delta = 0;
-                    g.SnapDrawn();
+                    posed = true; PoseOwn();
                     outer = Flat(bg - bf * Vector3.Dot(bg, bf)); // the driver comes from the garage side
                 }
-                catch (System.Exception e) { Debug.LogWarning("PreRace: no pit box (" + e.Message + ")"); if (boxRun != null) boxRun.Cancel(); boxRun = null; pits = false; }
-            }
-            // every rival in its team's garage, two side by side, nose to the lane (PitOutLayout, Adi Dec 7); at the release
-            // they pull out too, each from a moment of its own (Adi, Dec 8), but the team-mate in the player's garage: it
-            // waits for the crew round the box
-            if (pits)
-            {
-                try
-                {
-                    int nr = g.rivals.Count;
-                    var ou = new double[nr]; var ol = new double[nr];
-                    pitOut = g.PitOutLayout(ou, ol);
-                    if (pitOut)
-                    {
-                        rbX = new double[nr]; rbY = new double[nr]; rbH = new double[nr]; rbOk = new bool[nr]; rbGo = new float[nr];
-                        for (int i = 0; i < nr; i++)
-                        {
-                            lane.Pos(ou[i], ol[i], out rbX[i], out rbY[i]); lane.Pos(ou[i], ol[i] - lane.side, out double xl, out double yl);
-                            rbH[i] = System.Math.Atan2(yl - rbY[i], xl - rbX[i]); rbOk[i] = true;
-                            rbGo[i] = g.rivals[i].pitBay == bay ? -1f : 0.1f + 2f * Mathf.Repeat(0.618034f * (i + 1), 1f);
-                        }
-                    }
-                }
-                catch (System.Exception e) { Debug.LogWarning("PreRace: no pit-out (" + e.Message + ")"); pitOut = false; rbGo = null; }
-            }
-            // (no pit-out here: every rival in its team's pit box (the first of the team, in grid order) or garage (the
-            // second); a third of a team, a box that is the player's or no box at all: stays on the grid)
-            if (pits && !pitOut)
-            {
-                try
-                {
-                    int nr = g.rivals.Count, nb = System.Math.Min(lane.bayU.Length, Trackside.Bays.Count);
-                    rbX = new double[nr]; rbY = new double[nr]; rbH = new double[nr]; rbOk = new bool[nr];
-                    var taken = new int[nb];
-                    for (int i = 0; i < nr; i++)
-                    {
-                        int b = g.rivals[i].pitBay;
-                        if (b < 0 || b >= nb || b == bay || taken[b] >= 2) continue;
-                        if (taken[b]++ == 0)
-                        {
-                            // in the box: where a pit stop stops it (PitRun's pose at the box), along the working lane
-                            double L = lane.bayLat[b], u0 = lane.bayU[b];
-                            lane.Pos(u0, L, out rbX[i], out rbY[i]);
-                            lane.Pos(u0 - 0.5, L, out double xa, out double ya); lane.Pos(u0 + 0.5, L, out double xb, out double yb);
-                            rbH[i] = System.Math.Atan2(yb - ya, xb - xa);
-                        }
-                        else
-                        {
-                            // in the garage, on the painted car outline (PitGarage: 1.0-6.3 m inside the front), nose to the lane
-                            var pb = Trackside.Bays[b];
-                            if (pb.side.sqrMagnitude < 0.25f || pb.garageDist < 1f || pb.garageDist > 40f) continue;
-                            Vector3 sd = Flat(pb.side);
-                            Vector3 c = pb.centre + sd * (pb.garageDist + GarageCarIn);
-                            rbX[i] = c.x; rbY[i] = c.z; rbH[i] = System.Math.Atan2(-sd.z, -sd.x);
-                        }
-                        rbOk[i] = true;
-                    }
-                }
-                catch (System.Exception e) { Debug.LogWarning("PreRace: rivals not in the pits (" + e.Message + ")"); if (rbOk != null) System.Array.Clear(rbOk, 0, rbOk.Length); }
             }
 
             // captions (built once: nothing is formatted per frame)
@@ -342,7 +266,7 @@ public partial class GameManager
                            : g.sessionMode == MenuUI.ModeWeekend ? "Race weekend" : "Quick race";
             string circuit = g.mapIdx >= 0 && g.mapIdx < MapNames.Length ? MapNames[g.mapIdx] : "Circuit";
             string lenLaps = km.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " km  ·  " + g.raceLaps + " laps";
-            string pole = slot == 0 || g.rivals.Count == 0 ? driver : g.rivals[0].who.name;
+            string pole = slot == 0 || g.rivals.Count == 0 ? driver : FullName(g.rivals[0].who.name);
             string poleTeam = slot == 0 || g.rivals.Count == 0 ? team : g.rivals[0].who.team;
             string gridP = "P" + (slot + 1);
             var capCircuit = new Cap { eyebrow = session, title = circuit, sub = lenLaps };
@@ -387,16 +311,24 @@ public partial class GameManager
                 }
                 catch (System.Exception e) { Debug.LogWarning("PreRace: no driver rig (" + e.Message + ")"); DestroyRig(); rigOk = false; }
             }
+            // three rivals getting ready (pits): their stand-in car and two rigs
+            if (pits && rigOk)
+            {
+                try { VigBuild(bayOf, laneCar, slot); }
+                catch (System.Exception e) { Debug.LogWarning("PreRace: no rival moments (" + e.Message + ")"); VigDestroy(); nVig = 0; }
+            }
+            if (full) BuildTags(slot, driver);
 
             // the running order
             if (pits)
             {
-                Add(K.FlyCorner, DFlyCorner, capCircuit); Add(K.FlyPits, DFlyGrid, capPole);
-                if (rigOk) { Add(K.Garage, DBoxWalk, capDriver); Add(K.GridWalk, DGridWalk - 0.4f, null); Add(K.Edge, DEdge, null); AddClimb(); }
+                Add(K.FlyCorner, DFlyCorner, capCircuit); Add(K.FlyPits, DFlyPits, capPole);
+                for (int v = 0; v < nVig; v++) Add(K.Vig, DVig, vigCap[v], v);
+                if (rigOk) { Add(K.Garage, DBoxWalk, capDriver); Add(K.Walk2, DWalk2, null); Add(K.Edge, DEdge, null); AddClimb(); }
                 else capDriver.from = 0.9f;
                 Add(K.Cockpit, DCockpit, rigOk ? null : capDriver);
-                Add(K.BoxOut, DBoxOut, null); Add(K.PitsOut, DPitsOut, capPit); // (the release, the field pulls out; no pit exit: Adi, Dec 8)
-                Add(K.GridTv, TvMain, capGrid);
+                Add(K.LaneOut, DLaneOut, capPit); Add(K.PlayerOut, DPlayerOut, null);
+                AddGridRun(capGrid);
             }
             else
             {
@@ -404,36 +336,130 @@ public partial class GameManager
                 {
                     Add(K.FlyCorner, DFlyCorner, capCircuit); Add(K.FlyGrid, DFlyGrid, capPole);
                     if (rigOk && bayOk) Add(K.Garage, DGarage, capDriver);
-                    if (rigOk) { Add(K.GridWalk, DGridWalk, bayOk ? capGrid : capDriver); Add(K.Edge, DEdge, null); AddClimb(); }
+                    if (rigOk) { Add(K.GridWalk, DGridWalk, bayOk ? null : capDriver); Add(K.Edge, DEdge, null); AddClimb(); }
                 }
                 if (shortMode || !rigOk) capDriver.from = 0.9f; // over the onboard: after the visor is down
                 Add(K.Cockpit, DCockpit, shortMode || !rigOk ? capDriver : null);
-                Add(K.GridTv, TvMain + (crane ? Handover : 0f), shortMode ? capStart : full ? capGrid : rigOk ? capStart : capGrid);
+                if (full) AddGridRun(capGrid);
+                else Add(K.GridTv, TvMain + (crane ? Handover : 0f), capStart);
             }
             walkTime = WalkTime;
             for (int i = 0; i < shots.Count; i++)
             {
                 var s = shots[i];
-                if (s.k == K.Cockpit) { ignAt = s.t0 + Ign; if (i > 0 && (shots[i - 1].k == K.Edge || shots[i - 1].k == K.Climb)) dipAt = s.t0; if (pits) crewFrom = s.t0; }
+                if (s.k == K.Cockpit) { ignAt = s.t0 + Ign; if (i > 0 && (shots[i - 1].k == K.Edge || shots[i - 1].k == K.Climb)) dipAt = s.t0; }
                 if (s.k == K.Edge) edgeEnd = s.t0 + s.dur;
                 if (s.k == K.Climb) climbT0 = s.t0;
                 if (s.k == K.GridWalk && !pits) walkStart = s.t0 - WalkLead;
-                if (s.k == K.Garage && pits) { walkStart = s.t0 - 0.3f; walkTime = DBoxWalk + DGridWalk - 0.4f + 0.3f - 0.45f; }
-                if (s.k == K.BoxOut) moveAt = s.t0 + MoveDelay;
-                if (s.k == K.GridTv && pits) cutAt = s.t0;
+                if (s.k == K.Garage && pits) { walkStart = s.t0 - 0.3f; walkTime = DBoxWalk + DWalk2 + 0.3f - 0.45f; }
+                if (s.k == K.LaneOut) { laneT0 = s.t0; moveAt = s.t0 + LaneLead; }
+                if (s.k == K.PlayerOut) playerT0 = s.t0;
+                if (s.k == K.GridRun && pits) cutAt = s.t0;
             }
-            if (pits) crewClock = () => crewT;
-        }
-        // the car's lane distance t s after it pulls away: AOut to the limiter, then the limiter
-        double BoxU(double t)
-        {
-            if (t <= 0) return boxRun != null ? boxRun.BoxU : 0;
-            double vL = PitLane.Limiter, tA = vL / PitLane.AOut, u0 = boxRun != null ? boxRun.BoxU : 0;
-            return t < tA ? u0 + 0.5 * PitLane.AOut * t * t : u0 + 0.5 * PitLane.AOut * tA * tA + vL * (t - tA);
+            // the cut behind his car: as the car in front of him pulls away, or (his box among the first) where the lane
+            // shot left the field
+            if (pits && laneT0 >= 0f && playerT0 >= 0f) rcPlayer0 = Mathf.Max(oRel[nr] - DRel - 0.3f, playerT0 - laneT0 - LaneLead);
         }
 
-        void Add(K k, float d, Cap c) { shots.Add(new Shot { k = k, t0 = total, dur = d, cap = c }); total += d; }
+        // ---------------------------------------------------------------- the pit boxes and the way out
+        // every car in its team's box: the player on the garage side of his (he walks out to it), his team-mate on the lane
+        // side; elsewhere the team's first in grid order on the lane side, a lone car in the middle of its box. false: the
+        // boxes do not take this field (a rival without a box, three in one, a box too near the lane's ends)
+        bool PitLayout(out int[] bayOf, out bool[] laneCar)
+        {
+            int nb = System.Math.Min(lane.bayU.Length, Trackside.Bays.Count);
+            bayOf = new int[nr + 1]; laneCar = new bool[nr + 1];
+            if (bay < 0 || bay >= nb) return false;
+            var cnt = new int[nb]; var first = new int[nb];
+            for (int b = 0; b < nb; b++) first[b] = -1;
+            bayOf[nr] = bay; cnt[bay] = 1;
+            for (int i = 0; i < nr; i++)
+            {
+                int b = g.rivals[i].pitBay;
+                if (b < 0 || b >= nb || ++cnt[b] > 2) return false;
+                bayOf[i] = b; if (first[b] < 0) first[b] = i;
+            }
+            oU = new double[nr + 1]; oQ = new double[nr + 1]; oSw = new double[nr + 1]; oRel = new float[nr + 1];
+            uFront = double.MinValue; uBack = double.MaxValue;
+            for (int k = 0; k <= nr; k++)
+            {
+                int b = bayOf[k]; var pbay = Trackside.Bays[b];
+                if (pbay.garageDist < 2.9f || pbay.garageDist > 40f || lane.bayU[b] < lane.sEntry + 20 || lane.bayU[b] > lane.sExit - 40) return false;
+                bool lone = cnt[b] == 1, ln = !lone && (b == bay ? k != nr : first[b] == k);
+                laneCar[k] = lone || ln;
+                double qb = lane.side * lane.bayLat[b];
+                oU[k] = lane.bayU[b] + BoxAlong; oQ[k] = qb + (lone ? QLone : ln ? QLaneCar : QGarageCar);
+                oSw[k] = SwingK0 + SwingK1 * System.Math.Abs(lane.side * lane.BaseLat(oU[k]) - oQ[k]);
+                if (oU[k] > uFront) { uFront = oU[k]; qFront = qb; }
+                if (oU[k] < uBack) uBack = oU[k];
+            }
+            // the release order: the box furthest down the lane first, its lane-side car before the garage-side one
+            var ord = new int[nr + 1]; for (int k = 0; k <= nr; k++) ord[k] = k;
+            var lc = laneCar; var ou = oU;
+            System.Array.Sort(ord, (p, q) => { int c = ou[q].CompareTo(ou[p]); return c != 0 ? c : lc[q].CompareTo(lc[p]); });
+            for (int r = 0; r <= nr; r++) oRel[ord[r]] = r * DRel;
+            return true;
+        }
+        // the field's clock (s since the first car pulled out; < 0: all in their boxes) at film time t
+        float RClock(float t)
+        {
+            if (laneT0 < 0f || t < laneT0) return -1f;
+            if (playerT0 < 0f || t < playerT0) return t - laneT0 - LaneLead;
+            return rcPlayer0 + (t - playerT0);
+        }
+        // car k's path d m after it pulled away: out of its box onto the fast lane, then the lane's own line to the track
+        void PathAt(int k, double d, out double x, out double y)
+        {
+            double u = oU[k] + d, qf = lane.side * lane.BaseLat(u), w = d <= 0 ? 0 : d >= oSw[k] ? 1 : SmootherStep(d / oSw[k]);
+            lane.Pos(u, lane.side * (oQ[k] + (qf - oQ[k]) * w), out x, out y);
+        }
+        static double SmootherStep(double x) => x * x * x * (x * (6 * x - 15) + 10);
+        // car k at field clock rc: its pose (world x, y, heading), speed, acceleration, front wheels' angle, m driven
+        void OutPose(int k, float rc, double wheelbase, out double x, out double y, out double h, out double v, out double a, out double steer, out double d)
+        {
+            double t = rc - oRel[k], vL = PitLane.Limiter, t1 = vL / AccOut;
+            if (t <= 0) { d = 0; v = 0; a = 0; }
+            else if (t < t1) { d = 0.5 * AccOut * t * t; v = AccOut * t; a = AccOut; }
+            else { d = 0.5 * AccOut * t1 * t1 + vL * (t - t1); v = vL; a = 0; }
+            PathAt(k, d, out x, out y);
+            PathAt(k, d - 1, out double x0, out double y0); PathAt(k, d + 1, out double x1, out double y1);
+            h = System.Math.Atan2(y1 - y0, x1 - x0);
+            double h0 = System.Math.Atan2(y - y0, x - x0), h1 = System.Math.Atan2(y1 - y, x1 - x);
+            steer = System.Math.Atan(wheelbase * System.Math.Atan2(System.Math.Sin(h1 - h0), System.Math.Cos(h1 - h0))); // (1 m apart: the curvature)
+        }
+        // the player's car on its path (a function of T: shot mode freezes it like the rest), drawn there at once
+        void PoseOwn()
+        {
+            var c = g.car;
+            OutPose(nr, RClock(T), c.cfg.wheelbase, out double x, out double y, out double h, out double v, out double a, out double st, out _);
+            c.x = x; c.y = y; c.heading = h; c.vx = v; c.vy = 0; c.delta = st;
+            c.r = v * System.Math.Tan(st) / c.cfg.wheelbase; c.axLong = a; c.ax = a; c.ay = v * c.r;
+            c.throttle = a > 0.3 ? 0.45 : v > 1 ? 0.15 : 0; c.brake = v > 0.3 ? 0 : 1;
+            if (v > 0.5)
+            {
+                c.wR = v / c.cfg.wheelRadius;
+                var tops = c.cfg.gearTopSpeeds; int gr = 1;
+                if (tops != null && tops.Length > 0)
+                {
+                    while (gr < tops.Length && v * 3.6 > tops[gr - 1] * 0.8) gr++;
+                    c.rpm = System.Math.Max(c.cfg.idleRpm, c.cfg.redline * v * 3.6 / System.Math.Max(1, tops[gr - 1]));
+                }
+                c.gear = gr;
+            }
+            g.SnapDrawn();
+        }
+
+        void Add(K k, float d, Cap c, int arg = 0) { shots.Add(new Shot { k = k, t0 = total, dur = d, cap = c, arg = arg }); total += d; }
         void AddClimb() { if (climbR >= 0 && climbL >= 0) Add(K.Climb, People.Length(climbR) + ClimbHold, null); } // (an older anim pack: the dip from the edge)
+        // the run down the grid: from just ahead of the front row to just ahead of his car, then it settles on his car
+        void AddGridRun(Cap cap)
+        {
+            runS0 = StartGrid.SlotS(g.track, 0) + 9.0; runS1 = playerS + 7.0;
+            double D = System.Math.Max(0.0, runS0 - runS1);
+            runTravel = (float)(D / RunV) + RunEase;
+            cap.from = RunLead + runTravel - 0.3f;
+            Add(K.GridRun, RunLead + runTravel + RunSettle, cap);
+        }
         int ShotAt(float t) { int si = 0; for (int i = 0; i < shots.Count; i++) if (t >= shots[i].t0) si = i; return si; }
 
         // ---------------------------------------------------------------- per frame (LateUpdate)
@@ -465,17 +491,17 @@ public partial class GameManager
             if (s.k == K.Cockpit || (dipAt > 0f && T >= dipAt - DipHalf * 0.5f && T < dipAt)) want = 2;
             g.camMode = want;
 
-            // the pit box and the pit lane: the car on its lane path, the crew round it; under the dip: to the grid. From the
-            // release shot on the garage fronts are clear for the rivals pulling out (PitGarage, PeoplePits: a cut hides it)
-            if (boxRun != null)
+            // the pit lane: the player's car in its box / on its way out; under the dip: to the grid. The garage fronts
+            // stay clear the whole time (the idle crews and the walkers off them: PitGarage.PitOutClear)
+            if (posed)
             {
                 if (cutAt > 0f && T >= cutAt) ToGrid();
-                else { PoseBox(); PitGarage.PitOutClear = pitOut && moveAt > 0f && T >= moveAt - MoveDelay; }
+                else { PoseOwn(); PitGarage.PitOutClear = true; }
             }
-            Crew();
+            VigFrame(s.k == K.Vig ? s.arg : -1, lt);
 
             // the driver is in his car from the onboard shot on; before that he is on foot
-            bool inCar = s.k == K.Cockpit || s.k == K.GridTv || s.k == K.BoxOut || s.k == K.PitsOut;
+            bool inCar = s.k == K.Cockpit || s.k == K.GridTv || s.k == K.LaneOut || s.k == K.PlayerOut || s.k == K.GridRun;
             CarBits(s.k == K.Cockpit, inCar);
             Engine();
             Rig(s.k);
@@ -486,9 +512,12 @@ public partial class GameManager
                 case K.FlyCorner: FlyCorner(u, out pos, out rot, out fov); near = 1f; break;
                 case K.FlyGrid: FlyGrid(u, out pos, out rot, out fov); near = 0.7f; break;
                 case K.FlyPits: FlyPits(u, out pos, out rot, out fov); near = 0.7f; break;
+                case K.Vig: VigCam(u, out pos, out rot, out fov); near = 0.3f; break;
                 case K.Garage: if (pits) BoxWide(u, out pos, out rot, out fov); else Garage(u, out pos, out rot, out fov); break;
-                case K.BoxOut: BoxOut(u, out pos, out rot, out fov); break;
-                case K.PitsOut: PitsOut(u, out pos, out rot, out fov); near = 0.5f; break;
+                case K.Walk2: Walk2(u, out pos, out rot, out fov); near = 0.3f; break;
+                case K.LaneOut: LaneOut(u, out pos, out rot, out fov); near = 0.5f; break;
+                case K.PlayerOut: PlayerOut(u, out pos, out rot, out fov); near = 0.5f; break;
+                case K.GridRun: GridRun(lt, out pos, out rot, out fov); near = 0.4f; break;
                 case K.GridWalk: GridWalk(u, out pos, out rot, out fov); break;
                 case K.Edge: Edge(u, out pos, out rot, out fov); near = 0.3f; break;
                 case K.Climb: ClimbCam(u, out pos, out rot, out fov); near = 0.3f; break;
@@ -506,53 +535,190 @@ public partial class GameManager
             return true;
         }
 
-        // ---------------------------------------------------------------- the pit box and the pit lane
-        // the car on its lane path at this moment (a function of T: shot mode freezes it like the rest): in the box until
-        // the release, then out of the box to the limiter and on down the lane (until the cut to the grid)
-        void PoseBox()
-        {
-            var r = boxRun; var c = g.car;
-            double u, v, mv = moveAt > 0f ? T - moveAt : -1; bool accel = false;
-            if (mv <= 0) { u = r.BoxU; v = 0; }
-            else
-            {
-                u = BoxU(mv); double tA = PitLane.Limiter / PitLane.AOut;
-                accel = mv < tA; v = accel ? PitLane.AOut * mv : PitLane.Limiter;
-            }
-            u = System.Math.Min(u, lane.sExit - 0.5);
-            r.phase = mv > 0 ? 2 : 1;
-            // the path's curvature 1 m either side (the steering), then the pose itself (a frozen run only poses: Step(0))
-            r.u = u + 1; r.Step(0); double h1 = r.heading;
-            r.u = u - 1; r.Step(0); double h0 = r.heading;
-            r.u = u; r.v = v; r.Step(0);
-            r.ApplyTo(c);
-            double k = System.Math.Atan2(System.Math.Sin(h1 - h0), System.Math.Cos(h1 - h0)) / 2;
-            c.delta = v > 0.3 ? System.Math.Atan(c.cfg.wheelbase * k) : 0; c.r = v * k;
-            c.throttle = accel ? 0.5 : v > 1 ? 0.18 : 0; c.brake = v > 0.3 ? 0 : 1; c.axLong = accel ? PitLane.AOut : 0;
-            g.SnapDrawn();
-        }
-
-        // the pit crew round the car from the onboard on: its stop clock held just before the release, then running (the
-        // light goes green, the car is released and they step away)
-        void Crew()
-        {
-            var pc = g.pitCrew;
-            if (pc == null || crewFrom < 0f) return;
-            crewT = Mathf.Min(CrewHeld + Mathf.Max(0f, moveAt > 0f ? T - (moveAt - MoveDelay) : 0f), PitCrew.ReleaseT + 1.9f);
-            bool want = boxRun != null && T >= crewFrom - DipHalf && (cutAt < 0f || T < cutAt);
-            if (want && !crewOn) crewOn = pc.Begin(-1, bay, PlayerSuit.Current, Weather.Stripe(g.carSet), Weather.Stripe(g.carSet), 0f, g.PlayerPitModel, crewClock);
-            else if (!want && crewOn) { crewOn = false; if (pc.Owns(-1)) pc.Stop(); }
-        }
-
-        // under the dip after the field pulls out: the reconnaissance lap is cut, the car stands in its grid slot
+        // under the dip after the field pulls out: the reconnaissance lap is cut, every car stands in its grid slot
         void ToGrid()
         {
             PitGarage.PitOutClear = false;
-            if (crewOn) { crewOn = false; if (g.pitCrew != null && g.pitCrew.Owns(-1)) g.pitCrew.Stop(); }
-            if (boxRun != null) { boxRun.Cancel(); boxRun = null; }
+            posed = false;
             g.ParkOnGrid();
             TrackAt(playerS, out _, out Vector3 slotN, out _);
             outer = slotN * (playerLat >= 0 ? 1f : -1f);
+        }
+
+        // ---------------------------------------------------------------- three rivals getting ready
+        // (Adi, Dec 8: "random ... any team driver", "a sense that I'm not the only driver here"; helmets on, no faces;
+        // "hands don't cross or go through": FilmActor's BodyClear, the climb clip's own checked grips, PoseAudit)
+        void VigBuild(int[] bayOf, bool[] laneCar, int slot)
+        {
+            if (climbR < 0 || climbL < 0 || People.DriverBody < 0 || root == null) return;
+            var cand = new List<int>();
+            for (int i = 0; i < nr; i++) if (bayOf[i] != bay && laneCar[i]) cand.Add(i); // (a lane-side or lone car: he stands in the free lane)
+            if (cand.Count == 0) return;
+            var rng = g.shotIntro ? new System.Random(20261208) : new System.Random(); // (shot mode: the same three every time)
+            int[] kinds = { VTalk, VLean, VClimb };
+            for (int i = 2; i > 0; i--) { int j = rng.Next(i + 1); int t = kinds[i]; kinds[i] = kinds[j]; kinds[j] = t; }
+            int n = Mathf.Min(3, cand.Count);
+            for (int v = 0; v < n; v++) { int j = rng.Next(cand.Count); vigRival[v] = cand[j]; cand.RemoveAt(j); vigKind[v] = kinds[v]; }
+            // the stand-in car: the player's light car with its driver model switched off (a rival car's driver is baked
+            // into its body); not the reflection probe's target (CarEnvTarget: that stays the player's car)
+            var envT = CarEnv.Target;
+            vCar = g.MakePlayerCar(false);
+            if (vCar == null) return;
+            var et = vCar.GetComponent<CarEnvTarget>(); if (et != null) Object.DestroyImmediate(et);
+            CarEnv.Target = envT;
+            var dm = vCar.GetComponentInChildren<DriverModel>(true); if (dm != null) vCarDm = dm.GetComponent<SkinnedMeshRenderer>();
+            if (vCarDm != null) vCarDm.enabled = false;
+            vCar.gameObject.SetActive(false);
+            vD = new FilmActor(new People.Rig(root.transform, People.DriverBody, People.GHelmet, "RivalDriver"), true);
+            int eb = People.EngineerBodyOf(7, 0f);
+            vE = new FilmActor(new People.Rig(root.transform, eb, People.GHeadset, "RivalEngineer") { scale = People.HeightOf(7, eb) }, true);
+            vE.phase = 1.3f; vD.phase = 0.4f;
+            vD.rig.Show(false); vE.rig.Show(false);
+            vBlob = new People.Blobs(root.transform, 2, "RivalShadows"); vBlob.Show(false);
+            for (int v = 0; v < n; v++)
+            {
+                int k = vigRival[v], sl = k < slot ? k : k + 1; var who = g.rivals[k].who;
+                vigCap[v] = new Cap { eyebrow = who.team, title = FullName(who.name), sub = "Starts P" + (sl + 1), from = 0.3f, edge = new Color(who.r, who.g, who.b, 1f) };
+            }
+            nVig = n;
+        }
+        void VigDestroy()
+        {
+            VigOff();
+            if (vBlob != null) { vBlob.Destroy(); vBlob = null; }
+            if (vD != null) { vD.rig.Destroy(); vD = null; }
+            if (vE != null) { vE.rig.Destroy(); vE = null; }
+            if (vCar != null) { Object.Destroy(vCar.gameObject); vCar = null; vCarDm = null; }
+        }
+        // a rival's own car models hidden while the stand-in shows his (LateUpdate: after GameManager's draw loop, which
+        // switches near / far on by itself), or back as that loop left them
+        void HideRival(int i, bool hide)
+        {
+            if (i < 0 || i >= g.rivalModels.Count) return;
+            var m = g.rivalModels[i]; var f = i < g.rivalFar.Count ? g.rivalFar[i] : null;
+            if (hide)
+            {
+                if (m != null && m.gameObject.activeSelf) m.gameObject.SetActive(false);
+                if (f != null && f.gameObject.activeSelf) f.gameObject.SetActive(false);
+                return;
+            }
+            bool near = f == null || (i < g.rivalNear.Count && g.rivalNear[i]);
+            if (m != null) m.gameObject.SetActive(near);
+            if (f != null) f.gameObject.SetActive(!near);
+        }
+        void VigOff()
+        {
+            if (vigOn < 0) return;
+            HideRival(vigRival[vigOn], false);
+            vigOn = -1;
+            if (vCar != null) vCar.gameObject.SetActive(false);
+            if (vD != null) vD.rig.Show(false);
+            if (vE != null) vE.rig.Show(false);
+            if (vBlob != null) vBlob.Show(false);
+        }
+        // moment vi set up at its cut: the stand-in car in his livery on his box, him and (talking) his engineer dressed
+        void VigOn(int vi)
+        {
+            vigOn = vi; int i = vigRival[vi]; var who = g.rivals[i].who;
+            var liv = Livery.ForTeam(TeamIndex(who), new Color(who.r, who.g, who.b));
+            vCar.SetLivery(liv); vCar.SetStripe(Weather.Stripe(g.rivals[i].tyreSet));
+            vCar.gameObject.SetActive(true);
+            if (vCarDm != null) vCarDm.enabled = false;
+            OutPose(i, -1f, g.rivals[i].car.cfg.wheelbase, out double x, out double y, out double h, out _, out _, out _, out _);
+            vCar.Apply(x, y, h, 0, 0, 0, 0, 0);
+            var tr = vCar.transform; vO = tr.position; vF = Flat(tr.forward);
+            int b = g.rivals[i].pitBay;
+            vS = b >= 0 && b < Trackside.Bays.Count ? -Flat(Trackside.Bays[b].side) : Vector3.Cross(Vector3.up, vF);
+            vS = Flat(vS - vF * Vector3.Dot(vS, vF));
+            var bt = vCar.body != null ? vCar.body : tr;
+            vSide = Vector3.Dot(vS, bt.right) >= 0f ? 1f : -1f;
+            vD.rig.DressDriver(liv, liv.secondary); vD.rig.Show(true); // (the helmet as on his car: shell in the second colour, the crown in the first)
+            bool talk = vigKind[vi] == VTalk;
+            vE.rig.Dress(People.OEngineer, liv, 31 + i); vE.rig.Show(talk);
+            vBlob.Show(true);
+        }
+        void VigFrame(int vi, float lt)
+        {
+            if (vi != vigOn) { VigOff(); if (vi >= 0 && vCar != null && vD != null) VigOn(vi); }
+            if (vigOn < 0) return;
+            HideRival(vigRival[vigOn], true);
+            int kind = vigKind[vigOn];
+            Vector3 camP = g.cam.transform.position, up = Vector3.up;
+            vBlob.Begin();
+            if (kind == VTalk)
+            {
+                // beside his car, with his race engineer: the engineer talks, he listens and nods; then he answers
+                Vector3 dp = vO + vF * 0.15f + vS * 1.55f, ep = vO + vF * 1.05f + vS * 2.35f;
+                dp.y = GroundAt(dp, vO.y); ep.y = GroundAt(ep, vO.y);
+                Vector3 de = Flat(ep - dp);
+                vD.pos = dp; vD.yaw = Yaw(de); vE.pos = ep; vE.yaw = Yaw(-de);
+                float a = Smooth((lt - 1.25f) / 0.35f); // (his turn to speak)
+                vE.talk = Smooth(lt / 0.3f) * (1f - a) + 0.15f * a; vE.nod = 0.6f * a * Smooth((lt - 1.6f) / 0.3f);
+                vD.talk = 0.75f * a; vD.nod = 0.7f * Smooth((lt - 0.35f) / 0.3f) * (1f - a);
+                vD.look = ep + up * (1.6f * vE.rig.scale); vD.lookW = 0.85f;
+                vE.look = dp + up * 1.62f; vE.lookW = 0.85f;
+                vD.Tick(lt + 3.1f, camP); vE.Tick(lt, camP);
+                vBlob.Set(0, new Vector3(dp.x, dp.y, dp.z), vD.rig.tr.forward, 0.45f, 0.8f, 0.7f);
+                vBlob.Set(1, new Vector3(ep.x, ep.y, ep.z), vE.rig.tr.forward, 0.45f * vE.rig.scale, 0.8f, 0.7f);
+            }
+            else
+            {
+                // the climb clip in his car's frame (Tools/Anim/climb.py): leaning, it stops where both hands are on the halo
+                // and both feet down, the head bowed over the seat (eyes closed, a quiet moment), lifted a little at the end;
+                // climbing, from the leg over the halo to sliding into the seat
+                var rg = vD.rig; var bt = vCar.body != null ? vCar.body : vCar.transform;
+                int clip = vSide > 0f ? climbR : climbL;
+                float ct = kind == VLean ? Mathf.Min(0.3f + lt * 0.7f, 0.65f) : Mathf.Min(1.0f + lt, People.Length(clip));
+                People.Sample(clip, ct, pa);
+                rg.tr.SetPositionAndRotation(bt.position, bt.rotation); rg.tr.localScale = Vector3.one * rg.scale;
+                rg.Apply(pa);
+                if (kind == VLean)
+                {
+                    float bow = Smooth((lt - 0.55f) / 0.8f) * (1f - 0.4f * Smooth((lt - 2.0f) / 0.5f));
+                    var b = rg.b; Vector3 pr = Flat(b[People.JUpR].position - b[People.JUpL].position);
+                    Turn(b[People.JSpine3], 0.8f * Mathf.Sin(lt * 1.5f), pr); // (breathing)
+                    rg.LookAt(bt.position + bt.rotation * new Vector3(0f, 0.32f, 0.45f), bow); // (down onto the seat)
+                }
+                rg.SetLodAt(Vector3.Distance(camP, rg.Pelvis) * 0.6f);
+                Vector3 gp = rg.Pelvis; float ground = GroundAt(gp, vO.y); gp.y = ground;
+                float blobA = kind == VLean ? 1f : 1f - Smooth((ct - 0.75f) / 0.35f);
+                vBlob.Set(0, gp, Flat(vO - gp), 0.45f, 0.8f, 0.72f * blobA);
+                vBlob.Set(1, gp, Vector3.forward, 0.01f, 0.01f, 0f);
+            }
+            vBlob.Flush();
+        }
+        static float Yaw(Vector3 d) => Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+        // the camera on a rival moment: over the engineer's shoulder onto him / from his car's front quarter, low and long
+        // onto his bowed head / high from the front quarter onto the cockpit as he climbs in
+        void VigCam(float u, out Vector3 pos, out Quaternion rot, out float fov)
+        {
+            float e = Smooth(u); Vector3 up = Vector3.up;
+            int kind = vigOn >= 0 ? vigKind[vigOn] : VTalk;
+            if (vigOn < 0) { pos = vO + up * 2f; rot = Quaternion.identity; fov = 40f; return; }
+            if (kind == VTalk)
+            {
+                Vector3 de = Flat(vE.pos - vD.pos), perp = Vector3.Cross(up, de);
+                if (Vector3.Dot(perp, vS) < 0f) perp = -perp;
+                pos = vE.pos + de * (1.45f - 0.25f * e) + perp * 0.55f; pos.y = GroundAt(pos, vO.y) + 1.62f;
+                Vector3 subj = vD.HeadPos - up * 0.15f;
+                Vector3 right = Vector3.Cross(up, subj - pos).normalized;
+                fov = Fit(Mathf.Lerp(31f, 27f, e));
+                rot = Aim(pos, subj, fov, 0.2f * Sgn(Vector3.Dot(perp, right)), 0.12f) * Shake(0.22f, 0.7f, 41.3f);
+            }
+            else if (kind == VLean)
+            {
+                pos = vO + vF * (2.9f - 0.3f * e) + vS * (2.4f - 0.15f * e); pos.y = GroundAt(pos, vO.y) + 1.3f;
+                Vector3 subj = vD.rig.b[People.JHead].position - up * 0.2f;
+                fov = Fit(Mathf.Lerp(28f, 25f, e));
+                rot = Aim(pos, subj, fov, 0f, 0.1f) * Shake(0.18f, 0.6f, 43.7f);
+            }
+            else
+            {
+                pos = vO + vF * (2.7f - 0.3f * e) + vS * 2.2f; pos.y = GroundAt(pos, vO.y) + 2.1f - 0.15f * e;
+                Vector3 subj = vO + vF * 0.3f + vS * 0.35f + up * 0.95f;
+                fov = Fit(Mathf.Lerp(38f, 35f, e));
+                rot = Aim(pos, subj, fov, 0f, 0f) * Shake(0.22f, 0.7f, 47.9f);
+            }
         }
 
         static bool SkipPressed()
@@ -648,7 +814,7 @@ public partial class GameManager
         void Rig(K k)
         {
             if (rig == null) return;
-            bool on = k == K.Garage || k == K.GridWalk || k == K.Edge || k == K.Climb;
+            bool on = k == K.Garage || k == K.GridWalk || k == K.Walk2 || k == K.Edge || k == K.Climb;
             if (on != rigShown) { rigShown = on; rig.Show(on); if (blob != null) blob.Show(on); }
             if (!on) return;
             float ground, blobA = 1f;
@@ -690,7 +856,7 @@ public partial class GameManager
                 CarFrame(out Vector3 c, out Vector3 f, out float along);
                 float wt = walkTime;
                 Vector3 b = c + f * (along + 0.05f) + outer * 1.2f;
-                Vector3 a = pits ? b + outer * Mathf.Min(gd + 6.2f - 1.2f, WalkV * (wt - 0.25f)) : c + f * (along - 4.6f) + outer * 1.95f;
+                Vector3 a = pits ? b + outer * Mathf.Min(gd - Vector3.Dot(b - bc, bg) + 5.2f, WalkV * (wt - 0.25f)) : c + f * (along - 4.6f) + outer * 1.95f; // (pits: from 5.2 m inside the garage)
                 float rt = T - walkStart, len = Vector3.Distance(a, b), v0 = len / (wt - 0.25f), d;
                 if (rt < wt - 0.5f) d = v0 * Mathf.Max(0f, rt);
                 else if (rt < wt) { float tau = rt - (wt - 0.5f); d = v0 * (wt - 0.5f) + v0 * (tau - tau * tau); }
@@ -880,18 +1046,23 @@ public partial class GameManager
             fov = Fit(25f);
             rot = Aim(pos, subj, fov, -0.28f * Sgn(Vector3.Dot(-bg, right)), 0.06f) * Shake(0.35f, 0.9f, 10.9f);
         }
-        // (pit box) 1b. down over the start straight onto the team's garage, the drone easing to a stop off the pit wall
+        // (pits) 1b. down over the start straight onto the pit lane: the drone eases to a stop off the pit wall, looking
+        //    along the row of boxes (every car in its box, outside the garages)
         void FlyPits(float u, out Vector3 pos, out Quaternion rot, out float fov)
         {
-            float e = Smooth(u);
-            CarFrame(out Vector3 c, out Vector3 f, out _);
-            Vector3 a = c - outer * 62f - f * 75f + Vector3.up * 40f, b = c - outer * 17f - f * 15f + Vector3.up * 7.5f;
+            float e = Smooth(u); Vector3 up = Vector3.up;
+            double um = 0.5 * (uFront + uBack), qm = qFront + 0.2;
+            lane.Pos(um, lane.side * qm, out double mx, out double my);
+            lane.Pos(um + 1, lane.side * qm, out double fx, out double fy); lane.Pos(um, lane.side * (qm + 1), out double gx, out double gy);
+            Vector3 m = new Vector3((float)mx, 0f, (float)my); m.y = GroundAt(m, g.model.transform.position.y);
+            Vector3 f = Flat(new Vector3((float)(fx - mx), 0f, (float)(fy - my))), o = Flat(new Vector3((float)(gx - mx), 0f, (float)(gy - my)));
+            Vector3 a = m - o * 64f - f * 85f + up * 42f, b = m - o * 19f - f * 30f + up * 9f;
             pos = Above(Vector3.Lerp(a, b, e), 3f);
-            fov = Fit(Mathf.Lerp(56f, 44f, e));
-            rot = Aim(pos, c + outer * 2.5f + Vector3.up * 1.2f, fov, 0f, -0.1f) * Shake(0.18f, 0.4f, 5.9f);
+            fov = Fit(Mathf.Lerp(56f, 46f, e));
+            rot = Aim(pos, m + o * 0.5f + up * 0.6f, fov, 0f, -0.05f) * Shake(0.18f, 0.4f, 5.9f);
         }
-        // (pit box) 2a. the team's garage: wide and high from the fast lane over the car in its box, he walks out of the
-        //    back of the garage towards it (a slow push in)
+        // (pits) 3a. the team's box: wide and high from the fast lane over his car, he walks out of the back of the garage
+        //    towards it (a slow push in)
         void BoxWide(float u, out Vector3 pos, out Quaternion rot, out float fov)
         {
             float e = Smooth(u);
@@ -902,31 +1073,65 @@ public partial class GameManager
             fov = Fit(Mathf.Lerp(40f, 35f, e));
             rot = Aim(pos, subj, fov, 0.12f * Sgn(Vector3.Dot(f, right)), 0.04f) * Shake(0.25f, 0.7f, 9.7f);
         }
-        // (pit box) 4a. the release: low in the fast lane ahead (clear of the pit-wall stands); the car pulls out of the box towards us,
-        //    the crew stepping away behind it
-        void BoxOut(float u, out Vector3 pos, out Quaternion rot, out float fov)
-        {
-            double uc = System.Math.Min(boxRun != null ? boxRun.BoxU + 44 : 0, lane.sExit - 2);
-            lane.Pos(uc, lane.BaseLat(uc) + lane.side * 0.8, out double x, out double y); // (the fast lane, clear of the pit-wall stands)
-            pos = new Vector3((float)x, 0f, (float)y); pos.y = GroundAt(pos, g.model.transform.position.y) + 1.05f;
-            Vector3 subj = g.model.transform.position + Vector3.up * 0.5f;
-            float dist = Mathf.Max(4f, (subj - pos).magnitude);
-            fov = Fit(Mathf.Clamp(2f * Mathf.Atan(4.2f / dist) * Mathf.Rad2Deg, 12f, 48f));
-            rot = Aim(pos, subj, fov, 0f, -0.05f) * Shake(0.12f, 0.6f, 29.3f);
-        }
-        // (pit box) 4b. the field pulls out of the garages: from far down the lane, back up it along the garage row (his car
-        // comes down the fast lane towards the camera, the rivals nose out of their garages on the way)
-        void PitsOut(float u, out Vector3 pos, out Quaternion rot, out float fov)
+        // (pits) 3b. from inside the garage, behind him and to one side at head height, as he walks out to his car
+        void Walk2(float u, out Vector3 pos, out Quaternion rot, out float fov)
         {
             float e = Smooth(u);
-            double bu = boxRun != null ? boxRun.BoxU : lane.bayU[bay], bq = lane.side * lane.bayLat[bay];
-            lane.Pos(bu + PoU + PoDrift * e, lane.side * (bq + PoQ), out double x, out double y);
-            pos = new Vector3((float)x, 0f, (float)y); float gy = GroundAt(pos, g.model.transform.position.y); pos.y = gy + PoH;
-            lane.Pos(bu + PaU, lane.side * (bq + PaQ), out double ax, out double ay);
-            Vector3 aim = new Vector3((float)ax, gy + 0.8f, (float)ay);
-            Vector3 subj = Vector3.Lerp(aim, g.model.transform.position + Vector3.up * 0.5f, PoFollow);
-            fov = Fit(PoFov);
-            rot = Aim(pos, subj, fov, 0f, 0f) * Shake(0.06f, 0.45f, 21.7f);
+            CarFrame(out Vector3 c, out Vector3 f, out float along);
+            pos = c + f * (along + 0.95f) + outer * (5.6f - 0.7f * e); pos.y = GroundAt(pos, c.y) + 1.62f;
+            Vector3 subj = Vector3.Lerp(rigPos + Vector3.up * 1.35f, c + f * along + Vector3.up * 0.6f, 0.4f);
+            fov = Fit(Mathf.Lerp(46f, 42f, e));
+            rot = Aim(pos, subj, fov, 0f, 0.05f) * Shake(0.3f, 0.8f, 19.1f);
+        }
+        // (pits) 4a. the pit lane opens: from over the fast lane past the first box, back up the row; the field pulls out
+        //    one by one from the front and comes down the lane towards (and under) the camera
+        void LaneOut(float u, out Vector3 pos, out Quaternion rot, out float fov)
+        {
+            float e = Smooth(u);
+            double uc = System.Math.Min(uFront + 27 - 2.0 * e, lane.sExit - 5);
+            double qc = lane.side * lane.BaseLat(uc) - 1.3; // (over the fast lane, its pit-wall half)
+            lane.Pos(uc, lane.side * qc, out double x, out double y);
+            pos = new Vector3((float)x, 0f, (float)y); float gy = GroundAt(pos, g.model.transform.position.y); pos.y = gy + 4.6f;
+            lane.Pos(uFront - 14, lane.side * (qFront - 1.5), out double ax, out double ay);
+            Vector3 subj = new Vector3((float)ax, gy + 0.7f, (float)ay);
+            fov = Fit(36f);
+            rot = Aim(pos, subj, fov, 0f, 0f) * Shake(0.08f, 0.45f, 21.7f);
+        }
+        // (pits) 4b. behind his car as it pulls out after the car in front: on his own path 8.5 m back, 3 m up
+        void PlayerOut(float u, out Vector3 pos, out Quaternion rot, out float fov)
+        {
+            OutPose(nr, RClock(T), g.car.cfg.wheelbase, out _, out _, out _, out _, out _, out _, out double d);
+            PathAt(nr, d - 8.5, out double x, out double y);
+            var tr = g.model.transform;
+            pos = new Vector3((float)x, 0f, (float)y); pos.y = GroundAt(pos, tr.position.y) + 3.0f;
+            Vector3 subj = tr.position + Flat(tr.forward) * 5f + Vector3.up * 0.4f;
+            fov = Fit(44f);
+            rot = Aim(pos, subj, fov, 0f, 0.05f) * Shake(0.15f, 0.6f, 27.1f);
+        }
+        // 5. down the grid: from just ahead of the front row, between the two columns above head height, the camera runs
+        //    back to his car (every driver's name over his car as it passes: Tags) and settles on it from its front quarter
+        void GridRun(float lt, out Vector3 pos, out Quaternion rot, out float fov)
+        {
+            float tv = lt - RunLead;
+            double sc = runS0 - RunDist(tv);
+            float settle = Smooth((tv - runTravel + 0.6f) / 1.4f);
+            Vector3 p = TrackAt(sc, out _, out Vector3 n, out _);
+            pos = p + n * (float)(playerLat * 0.5 * settle) + Vector3.up * (1.7f - 0.45f * settle);
+            Vector3 look = TrackAt(sc - 18.0, out _, out _, out _) + Vector3.up * 0.4f;
+            Vector3 subj = Vector3.Lerp(look, g.model.transform.position + Vector3.up * 0.55f, settle);
+            fov = Fit(Mathf.Lerp(52f, 36f, settle));
+            rot = Aim(pos, subj, fov, 0f, 0f) * Shake(0.1f, 0.5f, 33.1f);
+        }
+        // m the grid run has gone t s after it starts: eased in, RunV, eased out (runTravel s in all)
+        double RunDist(float t)
+        {
+            double D = runS0 - runS1; if (D <= 0 || t <= 0f) return 0;
+            float T1 = runTravel, ta = Mathf.Min(RunEase, T1 * 0.5f);
+            if (t >= T1) return D;
+            double v = D / (T1 - ta);
+            if (t < ta) return 0.5 * v / ta * t * t;
+            if (t < T1 - ta) return 0.5 * v * ta + v * (t - ta);
+            double r = T1 - t; return D - 0.5 * v / ta * r * r;
         }
         // 2b. on the grid: low at the front quarter, his car's nose in the foreground, he walks up to the cockpit
         void GridWalk(float u, out Vector3 pos, out Quaternion rot, out float fov)
@@ -1086,6 +1291,75 @@ public partial class GameManager
             return bestS;
         }
 
+        // ---------------------------------------------------------------- the run down the grid: every driver's full name
+        // (Adi, Dec 8: "the full name tag of the car on the right side and the car on the left side ... till our car").
+        // The grid's drivers are listed by initial (AiDriver.DriverProfile.Grid, Season); their first names, made up here
+        static readonly string[] FullNames = {
+            "K. Arden", "Kai Arden", "M. Voss", "Marcel Voss", "L. Hartwell", "Liam Hartwell", "N. Lindqvist", "Nils Lindqvist",
+            "G. Rowe", "Gideon Rowe", "O. Pascoe", "Owen Pascoe", "I. Haddad", "Idris Haddad", "C. Salazar-Rey", "Cristian Salazar-Rey",
+            "A. Albrecht", "Anton Albrecht", "F. Alvaro", "Facundo Alvaro", "P. Garnier", "Paul Garnier", "N. Holz", "Niklas Holz",
+            "E. Okafor", "Emeka Okafor", "Y. Tanaka", "Yuto Tanaka", "O. Bergman", "Oskar Bergman", "G. Bastos", "Gabriel Bastos",
+            "F. Colombo", "Fabio Colombo", "A. Lindahl", "Axel Lindahl", "S. Paredes", "Santiago Paredes", "V. Bergstrom", "Viggo Bergstrom",
+            "L. Strand", "Lukas Strand", "N. Raske", "Nico Raske", "V. Raske", "Viktor Raske" };
+        static string FullName(string n)
+        {
+            for (int i = 0; i + 1 < FullNames.Length; i += 2) if (FullNames[i] == n) return FullNames[i + 1];
+            return n ?? "";
+        }
+        const float TagSz = 8.5f;
+        void BuildTags(int slot, string driver)
+        {
+            int ns = nr + 1; slotCar = new int[ns]; tagName = new string[ns]; tagPos = new string[ns]; tagCol = new Color[ns];
+            tagW = new float[ns]; tagPW = new float[ns];
+            for (int k = 0; k < nr; k++)
+            {
+                int sl = k < slot ? k : k + 1; if (sl >= ns) continue;
+                var who = g.rivals[k].who;
+                slotCar[sl] = k; tagName[sl] = FullName(who.name).ToUpperInvariant(); tagCol[sl] = new Color(who.r, who.g, who.b);
+            }
+            if (slot >= 0 && slot < ns) { slotCar[slot] = -1; tagName[slot] = (driver ?? "").ToUpperInvariant(); tagCol[slot] = suit; }
+            for (int sl = 0; sl < ns; sl++) { tagPos[sl] = (sl + 1).ToString(System.Globalization.CultureInfo.InvariantCulture); if (tagName[sl] == null) tagName[sl] = ""; }
+        }
+        // the name tags over the cars ahead of the run's camera (from 3.5 to 38 m ahead), the nearest drawn last: the grid
+        // position on the team colour, the full name on a dark plate; his own underlined in the accent
+        void Tags(float lb)
+        {
+            if (tagName == null) return;
+            float k1 = UiKit.U(1f);
+            if (tagWFor != k1)
+            {
+                tagWFor = k1; // (measured once per screen size)
+                for (int i = 0; i < tagName.Length; i++)
+                {
+                    tagW[i] = UiKit.Width(tagName[i], UiKit.Black, TagSz) + UiKit.U(14f);
+                    tagPW[i] = Mathf.Max(UiKit.U(18f), UiKit.Width(tagPos[i], UiKit.Black, TagSz) + UiKit.U(10f));
+                }
+            }
+            var cam = g.cam; Vector3 cp = cam.transform.position, cf = Flat(cam.transform.forward);
+            float H = Screen.height, h = UiKit.U(17f);
+            for (int sl = tagName.Length - 1; sl >= 0; sl--)
+            {
+                int k = slotCar[sl]; Vector3 p;
+                if (k < 0) p = g.model.transform.position;
+                else { if (k >= g.rivals.Count) continue; var c = g.rivals[k].car; p = new Vector3((float)c.x, 0f, (float)c.y); p.y = GroundAt(p, cp.y - 1.5f); }
+                float ahead = Vector3.Dot(p - cp, cf);
+                float a = Mathf.Clamp01((ahead - 3.5f) / 2.5f) * Mathf.Clamp01((38f - ahead) / 9f);
+                if (a <= 0.01f) continue;
+                Vector3 sp = cam.WorldToScreenPoint(p + Vector3.up * 1.32f);
+                if (sp.z < 0.5f) continue;
+                float pw = tagPW[sl], nw = tagW[sl], x = sp.x - (pw + nw) * 0.5f, y = H - sp.y - h;
+                if (y < lb + UiKit.U(2f) || y > H - lb - h) continue;
+                Color tc = tagCol[sl];
+                UiKit.PushAlpha(a);
+                UiKit.Rect(new Rect(x, y, pw, h), tc);
+                UiKit.Text(new Rect(x, y, pw, h), tagPos[sl], UiKit.Black, TagSz, Lum(tc) > 0.6f ? UiKit.Ink : Color.white, TextAnchor.MiddleCenter);
+                UiKit.Rect(new Rect(x + pw, y, nw, h), new Color(0.035f, 0.04f, 0.055f, 0.86f));
+                UiKit.Text(new Rect(x + pw + UiKit.U(7f), y, nw - UiKit.U(7f), h), tagName[sl], UiKit.Black, TagSz, Color.white);
+                if (k < 0) UiKit.Rect(new Rect(x, y + h, pw + nw, UiKit.U(1.8f)), UiKit.AccentHi);
+                UiKit.PopAlpha();
+            }
+        }
+
         // ---------------------------------------------------------------- overlay (OnGUI, instead of the HUD)
         public void Gui()
         {
@@ -1115,6 +1389,7 @@ public partial class GameManager
             if (s.k == K.GridTv && crane) bars = 1f - Smooth((lt - TvMain) / (Handover * 0.8f));
             if (skipping) bars *= 1f - skipT / SkipFade;
             float lb = UiKit.U(18f) * bars;
+            if (s.k == K.GridRun) Tags(lb); // (the drivers' names, under the bars)
             if (lb > 0.5f) { UiKit.Rect(new Rect(0, 0, W, lb), Color.black); UiKit.Rect(new Rect(0, H - lb, W, lb), Color.black); }
 
             // the caption of this shot (lower third)
@@ -1167,7 +1442,7 @@ public partial class GameManager
             w = Mathf.Max(w, UiKit.Width(eye, UiKit.Bold, EyeSz) + UiKit.U(8) - box);
             float full = box + w, hAll = eh + gap + h1 + h2;
             float x = safe.x + UiKit.U(18), y = safe.yMax - lb - UiKit.U(16) - hAll;
-            Color team = card ? suit : UiKit.Accent;
+            Color team = card ? suit : c.edge.a > 0f ? c.edge : UiKit.Accent;
             UiKit.PushAlpha(fade);
             GUI.BeginGroup(new Rect(x, y, full * wipe + 1f, hAll + UiKit.U(4)));
             UiKit.Rect(new Rect(0, UiKit.U(2), UiKit.U(3), eh - UiKit.U(4)), UiKit.AccentHi);
@@ -1201,10 +1476,10 @@ public partial class GameManager
             finished = true;
             try
             {
-                // still in the pit box / lane (a skip, a restart): the car to its grid slot, the crew away
-                if (crewOn) { crewOn = false; if (g.pitCrew != null && g.pitCrew.Owns(-1)) g.pitCrew.Stop(); }
-                if (boxRun != null) { boxRun.Cancel(); boxRun = null; g.ParkOnGrid(); }
+                // still in the pit box / lane (a skip, a restart): the car to its grid slot; the rival moments put away
+                if (posed) { posed = false; g.ParkOnGrid(); }
                 PitGarage.PitOutClear = false;
+                VigDestroy();
                 for (int i = 0; i < hiddenDrivers.Count; i++) if (hiddenDrivers[i] != null) hiddenDrivers[i].enabled = true;
                 hiddenDrivers.Clear();
                 for (int i = 0; i < darkWheels.Count; i++) if (darkWheels[i] != null && darkWheels[i].Mat != null) darkWheels[i].Mat.SetTexture(DashId, darkTex[i]);
@@ -1229,6 +1504,7 @@ public partial class GameManager
 
         void DestroyRig()
         {
+            VigDestroy();
             if (blob != null) { blob.Destroy(); blob = null; }
             if (rig != null) { rig.Destroy(); rig = null; }
             if (root != null) { Object.Destroy(root); root = null; }
