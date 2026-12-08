@@ -361,8 +361,10 @@ public partial class GameManager : MonoBehaviour
             double dist = System.Math.Abs(car.vx) * 4 * H; foreach (var r in rivals) dist += System.Math.Abs(r.car.vx) * 4 * H;
             rubber = System.Math.Min(1, rubber + dist / (track.length * 25));
             marbles = System.Math.Min(1, marbles + dist / (track.length * 400));
+            bool boxBusy = boxArmed || pRun != null; // the player's box: his team-mate (pitTeam -1, PitCrew.cs) does not box with him
             for (int i = 0; i < rivals.Count; i++)
             {
+                rivals[i].boxHeld = boxBusy && pitTeam != null && i < pitTeam.Length && pitTeam[i] < 0;
                 rivals[i].Think(4 * H, simTime, rivals, PsAiSees(), idx, playerLat); // PsAiSees: the player's car, or null while he is a penalty ghost (PenaltyServe.cs)
                 if (rivals[i].InPit) continue; // driven along the pit lane (PitStep below)
                 var rc = rivals[i].car; rc.grade = WorldBuilder.Height != null ? WorldBuilder.Height.GradeAlong(rc.x, rc.y, rc.heading, rivals[i].idx) : 0;

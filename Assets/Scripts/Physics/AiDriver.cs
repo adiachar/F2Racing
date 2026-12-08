@@ -143,6 +143,9 @@ namespace FormulaSim
         // the pit lane (PitLane.cs, set by the game): with it a stop is driven down the lane into the team's box (pitBay)
         // instead of the instant stop at the line; without it (the headless tools) everything is as before
         public PitLane pitLane; public int pitBay = -1; public PitRun pit; int pitLapAfter;
+        // set by the game: the box this car stops in is busy (the player's team-mate, who shares his box: the player has BOX
+        // armed or is in the pit lane). A stop then waits a lap at the pit entry (Drivers lane / Adi, Dec 9)
+        public bool boxHeld;
         public bool InPit => pit != null;
         // the formation lap (set by the game; formation false = everything exactly as before): no lap is counted, no pit
         // entry, no passing, no ERS buttons, never "stuck" while it waits in the queue. formCap caps the speed (m/s: the
@@ -253,7 +256,7 @@ namespace FormulaSim
                 else scChecked = false;
             }
             // boxing, at the pit entry (and not on the last lap): into the pit lane
-            if (boxing && !formation && pitLane != null && raceLaps > 0 && lap >= 1 && lap < raceLaps && prevIdx >= 0 && v > 3)
+            if (boxing && !boxHeld && !formation && pitLane != null && raceLaps > 0 && lap >= 1 && lap < raceLaps && prevIdx >= 0 && v > 3)
             {
                 double u0 = PitLane.RelS(track, prevIdx), u1 = PitLane.RelS(track, idx);
                 if (u0 < pitLane.sEntry && u1 >= pitLane.sEntry && u1 - u0 < 30)
