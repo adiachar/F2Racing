@@ -334,6 +334,40 @@ if (args.Length > 0 && args[0] == "wetline")
     return;
 }
 
+if (args.Length > 0 && args[0] == "coarse")
+{
+    // Adi, Dec 8: rivals must have the same physics as the player. A rival far from the player and out of view steps
+    // at 120 Hz (GameManagerPerf.RivalCoarse: two ticks at once). Solo AI lap at 240 Hz vs 120 Hz, Premier at 36 %.
+    foreach (var def in FormulaSim.Circuits.All)
+    {
+        var t = def.Build(); int ci = Array.IndexOf(FormulaSim.Circuits.All, def); int N = t.N;
+        var cc = CarConfig.ForClass(0); cc.clA *= 0.36; cc.clAX *= 0.36;
+        var line = RacingLine.Compute(t, cc);
+        double Lap(bool coarse)
+        {
+            var c = CarConfig.ForClass(0); c.clA *= 0.36; c.clAX *= 0.36;
+            var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, 0, 36));
+            int at = N - 30 - (coarse && Environment.GetEnvironmentVariable("JIT") == "1" ? 2 : 0);
+            d.Place(at, line.off[at]); double tt = 0; int st = 0;
+            while (d.lap < 3 && tt < 900)
+            {
+                if (st % 4 == 0) { d.Think(4 * H, tt, null, null, -1, 0); WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); }
+                if (!coarse) d.car.Step(d.LastInput, H); else if (st % 2 == 1) d.car.Step(d.LastInput, 2 * H);
+                st++; tt += H;
+            }
+            return d.lastLap;
+        }
+        bool jit = Environment.GetEnvironmentVariable("JIT") == "1"; double a = Lap(false), b = jit ? LapJ() : Lap(true);
+        double LapJ() { var c = CarConfig.ForClass(0); c.clA *= 0.36; c.clAX *= 0.36;
+            var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, 0, 36));
+            d.Place(N - 32, line.off[N - 32]); double tt = 0; int st = 0;
+            while (d.lap < 3 && tt < 900) { if (st % 4 == 0) { d.Think(4 * H, tt, null, null, -1, 0); WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); } d.car.Step(d.LastInput, H); st++; tt += H; }
+            return d.lastLap; }
+        Console.WriteLine($"  {def.id,-12} 240 Hz {a:F3} s | 120 Hz {b:F3} s ({b - a:+0.000;-0.000})");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "provoke")
 {
     // Adi, Dec 8: "At a speed of 100 to 200 the car is not oversteering. I could not make it oversteer ... the front is
@@ -601,7 +635,7 @@ if (args.Length > 0 && args[0] == "liftslide")
                         Console.WriteLine($"   t{t:F2} thr{thr:F1} v{vv * 3.6:F0} tail{-bv * 180 / Math.PI:F1} nose turn{car.r / r0 * 100:F0}% | across the path (g, + = in): front {nF:+0.00;-0.00} rear {nR:+0.00;-0.00} air {nA:+0.00;-0.00} drag {nD:+0.00;-0.00} = {nT:F2} of {need:F2} needed ({nT / need * 100:F0}%) | felt sideways {car.ay / ay0 * 100:F0}% | wider {dev[i] - refDev[i]:F2} m");
                 }
                 if (ev && tr && i % 12 == 0)
-                    Console.WriteLine($"   t{t:F2} thr{thr:F2} v{Math.Sqrt(car.vx * car.vx + car.vy * car.vy) * 3.6:F0} wheel{car.delta * 180 / Math.PI:F1} slip{beta:F1} r{car.r / r0 * 100:F0}% g{car.ay / ay0 * 100:F0}% out{dev[i] - refDev[i]:F2}m | F: a{aF:F1} Fy{car.FyFNow / 1000:F1}k use{car.useF:F2} fz{car.fzF / 1000:F1}k | R: a{aR:F1} Fy{car.FyRNow / 1000:F1}k use{car.useR:F2} fz{car.fzR / 1000:F1}k kap{car.slipRatioR:F2} | diff{car.MzDiff / 1000:F1}kNm grip{car.gripF:F3}/{car.gripR:F3} surf{car.tyreSF:F0}/{car.tyreSR:F0}C");
+                    Console.WriteLine($"   t{t:F2} thr{thr:F2} v{Math.Sqrt(car.vx * car.vx + car.vy * car.vy) * 3.6:F0} wheel{car.delta * 180 / Math.PI:F1} slip{beta:F1} r{car.r / r0 * 100:F0}% g{car.ay / ay0 * 100:F0}% out{dev[i] - refDev[i]:F2}m | F: a{aF:F1} Fy{car.FyFNow / 1000:F1}k use{car.useF:F2} fz{car.fzF / 1000:F1}k | R: a{aR:F1} Fy{car.FyRNow / 1000:F1}k use{car.useR:F2} fz{car.fzR / 1000:F1}k kap{car.slipRatioR:F2} | diff{car.MzDiff / 1000:F1}kNm grip{car.gripF:F3}/{car.gripR:F3} surf{car.tyreSF:F0}/{car.tyreSR:F0}C carc{car.tyreTF:F0}/{car.tyreTR:F0}C");
             }
             if (ev && fb) Console.WriteLine($"   forces across the path, after 0.1 s: front lowest {fbMinF:+0.00;-0.00} g, rear lowest {fbMinR:+0.00;-0.00} g (below 0 = pushing out), all together lowest {fbMinT * 100:F0}% of what the circle needs; felt sideways {fbMinFelt * 100:F0}..{fbMaxFelt * 100:F0}% of steady");
             if (!ev) refDev = dev;
@@ -1070,6 +1104,7 @@ if (args.Length > 0 && args[0] == "turnin")
         var c = CarConfig.ForClass(clsT); c.tc = tc; c.abs = true; c.clA *= 0.36; c.clAX *= 0.36;
         if (c.clutchBite > 0) { c.clutchBite = 6500; c.clutchEngage = 20; } c.ersStartRamp = 0.4; c.speedSens = 0;
         c.steerSpeed = 30; c.steerReturn = 18;                                   // the game's (GameManagerSettings.SteerRate)
+        if (Environment.GetEnvironmentVariable("ABS") == "0") c.abs = false;
         if (Environment.GetEnvironmentVariable("BIAS") is string bz) c.brakeBias = double.Parse(bz, CultureInfo.InvariantCulture); // the setup's brake bias
         return c;
     }
@@ -1239,7 +1274,7 @@ if (args.Length > 0 && args[0] == "drift")
 if (args.Length > 0 && args[0] == "brakes")
 {
     foreach (double kmh in new[] { 300.0, 200.0, 120.0 })
-    foreach (double df in new[] { 1.0, 0.6 })
+    foreach (double df in new[] { 1.0, 0.36 })
     foreach (bool abs in new[] { true, false })
     foreach (var (dname, r0, st) in new[] { ("yaw kick", 0.03, 0.0), ("steer 3%", 0.0, 0.03) })
     {
