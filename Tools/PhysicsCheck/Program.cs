@@ -334,6 +334,61 @@ if (args.Length > 0 && args[0] == "wetline")
     return;
 }
 
+if (args.Length > 0 && args[0] == "provoke")
+{
+    // Adi, Dec 8: "At a speed of 100 to 200 the car is not oversteering. I could not make it oversteer ... the front is
+    // not holding the grip and sliding with the rear instead of letting the rear rotate". A left-hander with the thumb
+    // at FULL (the fronts at their peak: the car's limit), speed held; then each way a driver provokes the rear, thumb
+    // still at full, for 2.5 s. Prints the biggest tail-out angle (SPIN past 60 deg) and, at its biggest yaw rate, the
+    // side force each axle still gives (share of its steady force). Variants: SSG, FLOOR (the 0.75 floor), GEARUP=1
+    // (one gear higher: more room to the limiter), ABS=0, DSF, TRACE=<move>.
+    int[] classes = (Environment.GetEnvironmentVariable("CLS") ?? "0,1,2").Split(',').Select(int.Parse).ToArray();
+    int[] speeds = (Environment.GetEnvironmentVariable("SPEEDS") ?? "100,120,140,160,180,200").Split(',').Select(int.Parse).ToArray();
+    bool gearUp = Environment.GetEnvironmentVariable("GEARUP") == "1"; string trc = Environment.GetEnvironmentVariable("TRACE");
+    string[] moves = { "gas", "lift", "brake30", "brake100", "lift+gas" };
+    Console.WriteLine("thumb at full (front tyres at their peak), TC Off; biggest tail-out angle in 2.5 s (deg), SPIN = past 60");
+    foreach (int cls in classes)
+    {
+        Console.WriteLine(CarConfig.ClassNames[cls]);
+        foreach (int kmh in speeds)
+        {
+            var parts = new List<string>(); string head = "";
+            foreach (string mv in moves)
+            {
+                var c = CarConfig.ForClass(cls); c.tc = TcMode.Off; c.abs = Environment.GetEnvironmentVariable("ABS") != "0"; c.clA *= 0.36; c.clAX *= 0.36;
+                if (c.clutchBite > 0) { c.clutchBite = 6500; c.clutchEngage = 20; } c.ersStartRamp = 0.4; c.steerSpeed = 30; c.steerReturn = 18; c.speedSens = 0;
+                if (Environment.GetEnvironmentVariable("SSG") is string ssg) c.slideSideGrip = double.Parse(ssg, CultureInfo.InvariantCulture);
+                if (Environment.GetEnvironmentVariable("DSF") is string dsf) c.diffSlideFade = double.Parse(dsf, CultureInfo.InvariantCulture);
+                var car = new FormulaCar(c) { vx = kmh / 3.6 }; var hands = new PlayerSteer.Hands(); double v0 = kmh / 3.6, thrS = 0.3;
+                for (int i = 0; i < 240 * 8; i++)
+                {
+                    double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+                    thrS = Math.Clamp(0.3 + (v0 - v) * 0.6, 0, 1); double brk = Math.Clamp((v - v0 - 1) * 0.3, 0, 1);
+                    car.Step(new CarInput(PlayerSteer.Grip(car, -Math.Min(1, i / 240.0), hands), thrS, brk), H);
+                }
+                if (gearUp) { c.autoShift = false; if (car.gear < c.gearTopSpeeds.Length) car.gear++; for (int i = 0; i < 240; i++) car.Step(new CarInput(PlayerSteer.Grip(car, -1, hands), thrS, 0), H); }
+                double fF0 = car.FyFNow, fR0 = car.FyRNow, r0 = car.r, maxTail = 0, maxR = 0, fFat = 1, fRat = 1, maxKap = 0; bool spun = false;
+                head = $"{car.ay / 9.81:F1} g, gear {car.gear}, use F {car.useF:F2} R {car.useR:F2}";
+                for (int i = 0; i < 600; i++)
+                {
+                    double t = i * H, thr = thrS, brk = 0;
+                    if (mv == "gas") thr = 1; else if (mv == "lift") thr = 0; else if (mv == "brake30") { thr = 0; brk = 0.3; } else if (mv == "brake100") { thr = 0; brk = 1; }
+                    else if (mv == "lift+gas") thr = t < 0.4 ? 0 : 1;
+                    car.Step(new CarInput(PlayerSteer.Grip(car, -1, hands), thr, brk), H);
+                    double tail = -Math.Atan2(car.vy, car.vx) * 180 / Math.PI; maxTail = Math.Max(maxTail, tail); if (tail > 60) spun = true;
+                    maxKap = Math.Max(maxKap, Math.Abs(car.slipRatioR));
+                    if (car.r > maxR && car.vx > 5) { maxR = car.r; fFat = car.FyFNow / fF0; fRat = car.FyRNow / fR0; }
+                    if (trc == mv && Environment.GetEnvironmentVariable("XY") == "1" && i % 8 == 0) Console.WriteLine(FormattableString.Invariant($"XY,{t:F3},{car.x:F3},{car.y:F3},{car.heading:F4},{tail:F1},{car.delta:F4},{Math.Sqrt(car.vx * car.vx + car.vy * car.vy) * 3.6:F0}"));
+                    if (trc == mv && i % 24 == 0) Console.WriteLine($"     t{t:F1} v{car.vx * 3.6:F0} g{car.gear} tail{tail:F1} r{car.r / r0 * 100:F0}% F: a{car.alphaF * 180 / Math.PI:F1} Fy{car.FyFNow / fF0 * 100:F0}% use{car.useF:F2} | R: a{car.alphaR * 180 / Math.PI:F1} Fy{car.FyRNow / fR0 * 100:F0}% use{car.useR:F2} kap{car.slipRatioR:F2} rpm{car.rpm:F0}");
+                }
+                parts.Add($"{mv} {(spun ? "SPIN" : $"{maxTail:F0}")} (F{fFat * 100:F0}/R{fRat * 100:F0}% k{maxKap:F2})");
+            }
+            Console.WriteLine($"  {kmh} km/h [{head}]: {string.Join(" | ", parts)}");
+        }
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "grassrejoin")
 {
     // Adi, Dec 7 (a sim racer's video, Imola Acque Minerali): a right-hander, the car runs wide and both left (outer)
@@ -488,6 +543,7 @@ if (args.Length > 0 && args[0] == "liftslide")
     // Variants: DIFF=0 no differential yaw moment, SSG slideSideGrip, HEAT=0 no tyre temperature grip change,
     // RELAX=0 no tyre relaxation.
     var corners = new (string name, double R, double kmh)[] { ("Spa Blanchimont", 183, 240), ("Spa Pouhon", 111, 177), ("Suzuka Dunlop", 91, 155), ("Suzuka Spoon", 64, 123), ("Suzuka 130R", 153, 216) };
+    if (Environment.GetEnvironmentVariable("CORNER") is string cn) { var q = cn.Split(','); corners = new[] { ("Custom", double.Parse(q[0], CultureInfo.InvariantCulture), double.Parse(q[1], CultureInfo.InvariantCulture)) }; }
     double gasT = double.Parse(Environment.GetEnvironmentVariable("GAS") ?? "0.6", CultureInfo.InvariantCulture);
     string liftTo = Environment.GetEnvironmentVariable("LIFT") ?? "steady";
     bool fb = Environment.GetEnvironmentVariable("FB") == "1";
@@ -755,6 +811,7 @@ if (args.Length > 0 && args[0] == "catch")
         if (variant == "izz13") c.inertiaZ *= 1.3;
         if (variant == "diff08") c.diffPower = 0.08;
         if (Environment.GetEnvironmentVariable("DSF") is string dsf) c.diffSlideFade = double.Parse(dsf, CultureInfo.InvariantCulture);
+        if (Environment.GetEnvironmentVariable("SSG") is string ssgC) c.slideSideGrip = double.Parse(ssgC, CultureInfo.InvariantCulture);
         return c;
     }
     int caughtN = 0, total = 0, spunN = 0, liftSpun = 0, liftN = 0; double sumMax = 0;
@@ -1013,6 +1070,7 @@ if (args.Length > 0 && args[0] == "turnin")
         var c = CarConfig.ForClass(clsT); c.tc = tc; c.abs = true; c.clA *= 0.36; c.clAX *= 0.36;
         if (c.clutchBite > 0) { c.clutchBite = 6500; c.clutchEngage = 20; } c.ersStartRamp = 0.4; c.speedSens = 0;
         c.steerSpeed = 30; c.steerReturn = 18;                                   // the game's (GameManagerSettings.SteerRate)
+        if (Environment.GetEnvironmentVariable("BIAS") is string bz) c.brakeBias = double.Parse(bz, CultureInfo.InvariantCulture); // the setup's brake bias
         return c;
     }
     double Spd(FormulaCar c) => Math.Sqrt(c.vx * c.vx + c.vy * c.vy);

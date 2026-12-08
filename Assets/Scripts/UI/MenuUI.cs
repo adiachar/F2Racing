@@ -133,7 +133,7 @@ public sealed partial class MenuUI
     // facts the track data does not carry (official figures)
     static string Country(string id) => id switch
     {
-        "monaco" => "Monaco", "spa" => "Belgium", "monza" => "Italy", "silverstone" => "Great Britain", "suzuka" => "Japan",
+        "monaco" => "Riviera", "spa" => "Belgium", "monza" => "Italy", "silverstone" => "Great Britain", "suzuka" => "Japan",
         "austin" => "United States", "budapest" => "Hungary", "catalunya" => "Spain", "spielberg" => "Austria", "zandvoort" => "Netherlands",
         _ => "Test circuit",
     };

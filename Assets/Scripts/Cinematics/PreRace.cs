@@ -267,7 +267,7 @@ public partial class GameManager
             // captions (built once: nothing is formatted per frame)
             float km = (float)(tk.length / 1000.0);
             int round = season ? Mathf.Clamp(Season.Data.round, 0, Season.GpNames.Length - 1) : 0;
-            string session = season ? "Round " + (round + 1) + "  ·  " + Season.GpNames[round] + " Grand Prix"
+            string session = season ? "Round " + (round + 1) + "  ·  " + Season.GpNames[round]
                            : g.sessionMode == MenuUI.ModeWeekend ? "Race weekend" : "Quick race";
             string circuit = g.mapIdx >= 0 && g.mapIdx < MapNames.Length ? MapNames[g.mapIdx] : "Circuit";
             string lenLaps = km.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " km  ·  " + g.raceLaps + " laps";

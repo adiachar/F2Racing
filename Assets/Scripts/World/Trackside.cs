@@ -45,8 +45,9 @@ public static class Trackside
     }
 
     // build state (load time only)
-    static Layer atlasL, crowdL, fenceL, grimeL, postL;
-    static MB A, C, F, G, Pm;       // the current chunk of each layer (P: thin posts, in short chunks culled by distance)
+    static Layer atlasL, crowdL, fenceL, grimeL, postL, fansL;
+    static MB A, C, F, G, Pm, S;    // the current chunk of each layer (P: thin posts, in short chunks culled by distance; S: the fan
+                                    // zones' standing crowd, cut out, in chunks four times as long: few cards, one draw each)
     static int chunkPts = 125, postPts = 20;
     static Color tint = Color.white;
     static Vector4 seatTint = new Vector4(0.36f, 0.37f, 0.40f, 1f); // crowd quads: colour of the empty seats (F2_CROWD)
@@ -77,6 +78,8 @@ public static class Trackside
     {
         int c = i / chunkPts;
         A = atlasL.Get(c); C = crowdL.Get(c); F = fenceL.Get(c); G = grimeL.Get(c); Pm = postL.Get(i / postPts);
+        S = fansL.Get(0); // the standing fans: one mesh for the whole lap (a few thousand triangles), so one draw call wherever
+                          // the camera is, where chunks cost one each in view (the long views saw up to four)
     }
 
     // a vertical face from p0 to p1 cut into equal pieces of about pieceLen, each showing the whole region r: one precast
@@ -149,6 +152,21 @@ public static class Trackside
         tint = ct; aoOn = false;
         Quad(C, a + up * y, b + up * y, b + back + up * (y + h), a + back + up * (y + h), -D + up * 0.2f,
              new Vector4(u0, band * 0.25f + 0.01f, u0 + len, band * 0.25f + 0.24f));
+        tint = keepT; aoOn = keepAo;
+    }
+
+    // standing fans (the race-day fan zones): a cut-out card of people (TracksideArt.CrowdStanding, BakedCutout) from a to
+    // b (a at the viewer's left), feet at height y, leaning back a little away from the viewer (D points from the viewer
+    // into the crowd); band 0..2 picks one of the texture's three rows of people
+    static void Fans(Vector3 a, Vector3 b, float y, Vector3 D, int band, int seed)
+    {
+        const float H = TracksideArt.FanRows / TracksideArt.FanPxM;
+        Vector3 up = Vector3.up, back = D * 0.1f;
+        float len = (b - a).magnitude * TracksideArt.FanPxM / TracksideArt.FanW, u0 = Rand(seed, 61);
+        float v0 = band * TracksideArt.FanBand / (float)TracksideArt.FanH, v1 = v0 + TracksideArt.FanRows / (float)TracksideArt.FanH;
+        var keepT = tint; bool keepAo = aoOn;
+        float k = 0.92f + 0.14f * Rand(seed, 62); tint = new Color(k, k, k); aoOn = false;
+        Quad(S, a + up * y, b + up * y, b + back + up * (y + H), a + back + up * (y + H), -D + up * 0.15f, new Vector4(u0, v0, u0 + len, v1));
         tint = keepT; aoOn = keepAo;
     }
 
@@ -430,9 +448,9 @@ public static class Trackside
     public static readonly List<PitBay> Bays = new List<PitBay>();
     // the pit lane cars drive (PitLane.cs): entry ramp, fast lane along the garages, exit ramp; null = no pit building
     public static PitLane Lane;
-    static Material fenceMat;
+    static Material fenceMat, fansMat;
     static Material glassMat;
-    static readonly List<Renderer> fenceRs = new List<Renderer>(), optional = new List<Renderer>(), postRs = new List<Renderer>();
+    static readonly List<Renderer> fenceRs = new List<Renderer>(), optional = new List<Renderer>(), postRs = new List<Renderer>(), fansRs = new List<Renderer>();
 
     static Vector3 P(TrackPoint p, float h = 0f) { return new Vector3((float)p.x, h, (float)p.y); }
     static Vector3 Tan(TrackPoint p) { return new Vector3((float)p.tx, 0f, (float)p.ty).normalized; }
@@ -486,7 +504,7 @@ public static class Trackside
     // ================================================================ build
     public static void Build(Track t, Transform root, bool street)
     {
-        Bays.Clear(); Lane = null; feet.Clear(); Tall.Clear(); Solids.Clear(); TvMounts.Clear(); fenceRs.Clear(); optional.Clear(); postRs.Clear(); fenceMat = null; Late = null;
+        Bays.Clear(); Lane = null; feet.Clear(); Tall.Clear(); Solids.Clear(); TvMounts.Clear(); fenceRs.Clear(); fansRs.Clear(); optional.Clear(); postRs.Clear(); fenceMat = null; fansMat = null; Late = null;
         if (t == null || t.N < 8 || root == null) return;
         { var tod = TimeOfDay.For(street); Shader.SetGlobalFloat("_F2Night", tod == TimeOfDay.Kind.Night ? 1f : tod == TimeOfDay.Kind.Evening ? 0.45f : 0f); } // lit windows (Baked)
         int N = t.N; float ds = (float)t.ds;
@@ -500,7 +518,7 @@ public static class Trackside
         bool fences = !low && WorldBuilder.BakeReady && cutSh != null && cutSh.isSupported;
         bool decals = !low && Resources.Load<Material>("Shadow") != null; decalsOn = decals;
         var grid = new Grid(t, 25f); var big = new Grid(t, 60f);
-        atlasL = new Layer(); crowdL = new Layer(); fenceL = new Layer(); grimeL = new Layer(); postL = new Layer();
+        atlasL = new Layer(); crowdL = new Layer(); fenceL = new Layer(); grimeL = new Layer(); postL = new Layer(); fansL = new Layer();
         chunkPts = Mathf.Max(20, Mathf.RoundToInt(250f / ds)); postPts = Mathf.Max(8, Mathf.RoundToInt(40f / ds));
         tint = Color.white; aoOn = true;
         SetChunk(0);
@@ -1444,60 +1462,6 @@ public static class Trackside
             }
         }
 
-        // ---------------------------------------------------------------- spectators along the catch fence (general admission)
-        // Race day at a parkland circuit: people stand two deep behind the catch fence on the outside of the big corners
-        // where there is no grandstand. Crowd cards (the stands' texture and material, Standing): a full front row and a
-        // back row on a low step with gaps; a footprint keeps the woods and the town out. High: up to 6 corners; Medium:
-        // up to 4, only in chunks whose crowd layer already draws (no new draw call); Low: none. Procedural circuits
-        // only: on a real-world map (Monza) the map's own stands and buildings come later and would clash with them.
-        if (!low && !street && !RealWorld.HasBuildings)
-        {
-            int maxSp = high ? 6 : 4, spots = 0, segN = Mathf.Max(1, Mathf.RoundToInt(7f / ds));
-            int spBefore = Mathf.RoundToInt(40f / ds), spAfter = Mathf.RoundToInt(70f / ds);
-            var spAt = new List<int>();
-            var spFeet = new List<Vector4>();
-            foreach (int apex in corners)
-            {
-                if (spots >= maxSp) break;
-                if (curvAbs[apex] < 1f / 300f || Gap(apex, 0) < Mathf.RoundToInt(250f / ds)) continue;
-                bool near = false; foreach (int u in spAt) if (Gap(u, apex) < Mathf.RoundToInt(300f / ds)) near = true;
-                if (near) continue;
-                int sg = Outside(apex), s = SI(sg), cards = 0;
-                spFeet.Clear();
-                for (int j = -spBefore; j + segN <= spAfter; j += segN)
-                {
-                    int i0 = W(apex + j), i1 = W(apex + j + segN);
-                    if (!fenceZ[s, i0] || !fenceZ[s, i1] || InPit(i0, sg) || InPit(i1, sg)) continue;
-                    var p0 = t.pts[i0]; var p1 = t.pts[i1];
-                    Vector3 D0 = Nrm(p0) * sg, D1 = Nrm(p1) * sg;
-                    SetChunk(i0);
-                    if (!high && C.v.Count == 0) continue;
-                    bool front = false;
-                    for (int row = 0; row < 2; row++)
-                    {
-                        if (row == 1 && (!front || Rand(i0, 93) < 0.25f)) continue; // the back row only behind a front row
-                        float back = 3.4f + row * 1.1f + 0.3f * Rand(i0, 90 + row);
-                        float o0 = Off(i0, sg) + back, o1 = Off(i1, sg) + back;
-                        Vector3 a = P(p0) + D0 * o0, b = P(p1) + D1 * o1, mid = (a + b) * 0.5f;
-                        float len = (b - a).magnitude;
-                        if (len < 2f || len > 3f * segN * ds) continue;
-                        if (!Free(a, o0 - 2f) || !Free(b, o1 - 2f) || !Free(mid, (o0 + o1) * 0.5f - 2f)) continue;
-                        Standing(a, b, row * 0.3f, 1.7f, (D0 + D1).normalized, Rand(i0, 95 + row) < 0.45f ? 1 : 0, 8800 + i0 * 3 + row);
-                        spFeet.Add(new Vector4(mid.x, mid.z, b.x - a.x, b.z - a.z));
-                        if (row == 0) front = true;
-                        cards++;
-                    }
-                }
-                // footprints only now: Free above must not see this corner's own cards
-                foreach (var fp in spFeet)
-                {
-                    var dir = new Vector3(fp.z, 0f, fp.w);
-                    AddFoot(new Vector3(fp.x, 0f, fp.y), dir, dir.magnitude * 0.5f, 1.2f);
-                }
-                if (cards > 0) { spAt.Add(apex); spots++; }
-            }
-        }
-
         // ---------------------------------------------------------------- circuit furniture behind the barriers
         // What a real circuit is cluttered with, all in the atlas mesh (no draw calls): TV camera towers on the outside of
         // the corners (scaffold wrapped in mesh, a platform with a banner, the camera), a recovery crane parked behind the
@@ -2116,6 +2080,232 @@ public static class Trackside
             }
         }
 
+        // ---------------------------------------------------------------- race-day fan zones (general admission)
+        // Race day at a real circuit: away from the grandstands people stand two or three deep behind the catch fence on
+        // the outside of the corners and along the straights, on a temporary terrace (a 0.5 m step per row, a coloured
+        // scrim along the front: from a car's height the boards hide people standing on the ground), a few waving flags,
+        // their banners tied to the fence, and
+        // behind them the fan zone: pop-up gazebos, a row of portable toilets, a food truck. Laid out after the circuit's
+        // own furniture (stands, towers, cranes, masts and boards keep their spots), only where the catch fence stands,
+        // inside the circuit's own flat ground (RealWorld ramps into the real terrain beyond it) and off whatever the real
+        // map builds there later (RealWorld.MapClash: buildings, water, paddock paving, roads). The crowd is cut-out cards in
+        // one mesh for the lap (TracksideArt.CrowdStanding, one draw call); terraces, flags, banners, gazebos, toilets and
+        // trucks are faces in the atlas mesh (no draw call); footprints keep the trees and the map's service roads out. Medium: up to 12 zones,
+        // two rows, toilets and a food truck; High: 18, three rows, gazebos too; Ultra: 24. Low: none.
+        if (!low && !street && fences)
+        {
+            int maxZ = ultra ? 24 : high ? 18 : 12, rowsZ = high ? 3 : 2, segN = Mathf.Max(1, Mathf.RoundToInt(6f / ds)), zoneNo = 0;
+            const float RowBack = 3.3f, RowStep = 1.05f, StepH0 = 0.5f, StepH = 0.5f; // rows behind the barrier line; the terrace's steps
+            float flatOut = Mathf.Min(wallLat + 16f, hw + Mathf.Max(Environment.Cur.flatTo - 2f, 12f)) + 8f; // (RealWorld.Prepare's c0)
+            var zAt = new List<int>(); var zFeet = new List<Vector4>(); var zSg = new List<int>(); var segJ = new List<int>(); var segR = new List<int>(); int rFence = 0, rFlat = 0, rFree = 0, rMap = 0, rSmall = 0;
+            // candidates: the outside of the corners (sharpest first: the best views), then the fenced straights every
+            // 220 m, sides alternating
+            var cI = new List<int>(); var cS = new List<int>(); var cLo = new List<int>(); var cHi = new List<int>();
+            foreach (int apex in corners)
+            {
+                if (curvAbs[apex] < 1f / 450f) continue;
+                cI.Add(apex); cS.Add(Outside(apex)); cLo.Add(-Mathf.RoundToInt(60f / ds)); cHi.Add(Mathf.RoundToInt(120f / ds));
+            }
+            int stStep = Mathf.Max(1, Mathf.RoundToInt(220f / ds)), stHalf = Mathf.RoundToInt(60f / ds);
+            for (int i = stStep / 2, k = 0; i < N; i += stStep, k++)
+            {
+                float kk = 0f; for (int j = -stHalf; j <= stHalf; j += 2) kk = Mathf.Max(kk, curvAbs[W(i + j)]);
+                if (kk > 1f / 600f) continue;
+                cI.Add(i); cS.Add((k & 1) == 0 ? 1 : -1); cLo.Add(-stHalf); cHi.Add(stHalf);
+            }
+            // fan colours: flags in three vertical stripes, banners in two or three horizontal ones
+            int[][] flagCols = {
+                new[] { TracksideArt.StripeRed, TracksideArt.PaintWhite, TracksideArt.SeatGreen }, new[] { TracksideArt.StripeBlue, TracksideArt.PaintWhite, TracksideArt.StripeRed },
+                new[] { TracksideArt.TyreBlack, TracksideArt.PaintYellow, TracksideArt.StripeRed }, new[] { TracksideArt.StripeRed, TracksideArt.PaintWhite, TracksideArt.StripeRed },
+                new[] { TracksideArt.SeatGreen, TracksideArt.PaintWhite, TracksideArt.MarshalOrange }, new[] { TracksideArt.StripeBlue, TracksideArt.PaintYellow, TracksideArt.StripeBlue },
+                new[] { TracksideArt.MarshalOrange, TracksideArt.MarshalOrange, TracksideArt.MarshalOrange }, new[] { TracksideArt.PaintWhite, TracksideArt.StripeRed, TracksideArt.PaintWhite } };
+            Color[] tentCols = { Color.white, Color.white, new Color(0.95f, 0.25f, 0.22f), new Color(0.3f, 0.5f, 0.95f), new Color(0.98f, 0.85f, 0.3f), new Color(0.35f, 0.75f, 0.45f) };
+            int[] looCols = { TracksideArt.StripeBlue, TracksideArt.BannerGreen, TracksideArt.PaintBlue, TracksideArt.SeatGrey };
+            // a spot for a fan-zone unit: centre lateral lat, half lengths hl (along) / hd (across), clear of everything
+            bool Spot(Vector3 c, Vector3 T, float lat, float hl, float hd)
+            {
+                if (lat + hd > flatOut - 1f) return false;
+                for (int q = 0; q < 4; q++)
+                {
+                    Vector3 corner = c + T * ((q & 1) == 0 ? -hl : hl) + Vector3.Cross(Vector3.up, T).normalized * ((q & 2) == 0 ? -hd : hd);
+                    if (!Free(corner, lat - hd - 2f) || RealWorld.MapClash(corner.x, corner.z, 1f)) return false;
+                }
+                return Free(c, lat - 2f) && !RealWorld.MapClash(c.x, c.z, Mathf.Max(hl, hd));
+            }
+            for (int ci = 0; ci < cI.Count && zAt.Count < maxZ; ci++)
+            {
+                int apex = cI[ci], sg = cS[ci], s = SI(sg), cards = 0, firstJ = int.MaxValue, lastJ = int.MinValue;
+                bool near = false; foreach (int u in zAt) if (Gap(u, apex) < Mathf.RoundToInt(170f / ds)) near = true;
+                if (near) continue;
+                zFeet.Clear(); segJ.Clear(); segR.Clear();
+                int rowsHere = rowsZ > 2 && Rand(apex, 121) < 0.4f ? 2 : rowsZ; // the third row only where the crowd is thick
+                // first pass: the rows each 6 m segment takes (the terrace's steps need their neighbours' counts)
+                for (int j = cLo[ci]; j + segN <= cHi[ci]; j += segN)
+                {
+                    int i0 = W(apex + j), i1 = W(apex + j + segN);
+                    if (!fenceZ[s, i0] || !fenceZ[s, i1] || InPit(i0, sg) || InPit(i1, sg)) { rFence++; continue; }
+                    if (Rand(i0, 120) < 0.1f) continue; // people stand in clusters: a gap now and then
+                    var p0 = t.pts[i0]; var p1 = t.pts[i1];
+                    Vector3 D0 = Nrm(p0) * sg, D1 = Nrm(p1) * sg;
+                    // room behind the terrace: never in front of a stand or a building (it would block their view)
+                    Vector3 bk = (P(p0) + D0 * Off(i0, sg) + P(p1) + D1 * Off(i1, sg)) * 0.5f + (D0 + D1).normalized * (RowBack + rowsHere * RowStep + 3f);
+                    if (Blocked(bk.x, bk.z, 3f)) { rFree++; continue; }
+                    int placed = 0;
+                    for (int row = 0; row < rowsHere; row++)
+                    {
+                        float back = RowBack + row * RowStep;
+                        float o0 = Off(i0, sg) + back, o1 = Off(i1, sg) + back;
+                        Vector3 a = P(p0) + D0 * o0, b = P(p1) + D1 * o1, mid = (a + b) * 0.5f;
+                        float len = (b - a).magnitude;
+                        bool okFlat = Mathf.Max(o0, o1) + RowStep * 0.5f < flatOut - 1f;
+                        bool okFree = okFlat && Free(a, o0 - 2f) && Free(b, o1 - 2f) && Free(mid, (o0 + o1) * 0.5f - 2f) && !Blocked(a.x, a.z, 1.5f) && !Blocked(b.x, b.z, 1.5f);
+                        bool okMap = okFree && !RealWorld.MapClash(mid.x, mid.z, 1.5f);
+                        if (!(len >= 2f && len <= 3f * segN * ds && okMap)) { if (row == 0) { if (!okFlat) rFlat++; else if (!okFree) rFree++; else if (!okMap) rMap++; } break; }
+                        placed++;
+                    }
+                    if (placed == 0) continue;
+                    segJ.Add(j); segR.Add(placed); cards += placed;
+                    firstJ = Mathf.Min(firstJ, j); lastJ = Mathf.Max(lastJ, j + segN);
+                }
+                if (cards < 6) { rSmall++; continue; } // a few people on their own: leave the spot empty
+                // second pass: the terrace (a step per row, so every row sees over the boards and the heads in front),
+                // the people on it, flags held up in the crowd, banners tied to the fence
+                int scrim = Rand(apex, 133) < 0.5f ? TracksideArt.BannerGreen : TracksideArt.BannerBlue;
+                for (int k = 0; k < segJ.Count; k++)
+                {
+                    int j = segJ[k], n = segR[k], i0 = W(apex + j), i1 = W(apex + j + segN);
+                    int nL = k > 0 && segJ[k - 1] == j - segN ? segR[k - 1] : 0, nR = k + 1 < segJ.Count && segJ[k + 1] == j + segN ? segR[k + 1] : 0;
+                    var p0 = t.pts[i0]; var p1 = t.pts[i1];
+                    Vector3 D0 = Nrm(p0) * sg, D1 = Nrm(p1) * sg, Dm = (D0 + D1).normalized, T0 = Tan(p0), up = Vector3.up;
+                    Vector3 g0 = P(p0) + D0 * Off(i0, sg), g1 = P(p1) + D1 * Off(i1, sg); // the barrier line at both ends
+                    SetChunk(i0);
+                    for (int row = 0; row < n; row++)
+                    {
+                        float back = RowBack + row * RowStep, h = StepH0 + row * StepH, hp = row == 0 ? -0.15f : h - StepH;
+                        float fr = back - RowStep * 0.5f, re = back + RowStep * 0.5f;
+                        Vector3 lf = g0 + D0 * fr, rf = g1 + D1 * fr, le = g0 + D0 * re, rr = g1 + D1 * re;
+                        // the deck, the riser in front of it (the bottom one a coloured scrim), the ends where the
+                        // neighbour has no step this high, the back behind the top step
+                        Quad(A, lf + up * h, rf + up * h, rr + up * h, le + up * h, up, TracksideArt.Sw(TracksideArt.Concrete));
+                        Quad(A, lf + up * hp, rf + up * hp, rf + up * h, lf + up * h, -Dm, TracksideArt.Sw(row == 0 ? scrim : TracksideArt.RoofUnder));
+                        if (row >= nL) Quad(A, le - up * 0.15f, lf - up * 0.15f, lf + up * h, le + up * h, (lf - rf).normalized, TracksideArt.Sw(TracksideArt.Scaffold));
+                        if (row >= nR) Quad(A, rf - up * 0.15f, rr - up * 0.15f, rr + up * h, rf + up * h, (rf - lf).normalized, TracksideArt.Sw(TracksideArt.Scaffold));
+                        if (row == n - 1) Quad(A, rr - up * 0.15f, le - up * 0.15f, le + up * h, rr + up * h, Dm, TracksideArt.Sw(TracksideArt.Scaffold));
+                        Vector3 a = g0 + D0 * back, b = g1 + D1 * back, mid = (a + b) * 0.5f;
+                        Fans(a, b, h - 0.02f, Dm, (int)(Rand(i0, 95 + row) * 3f) % 3, 8800 + i0 * 3 + row);
+                        zFeet.Add(new Vector4(mid.x, mid.z, b.x - a.x, b.z - a.z));
+                    }
+                    // a flag held up in the front row now and then (on a pole above the heads)
+                    if (Rand(i0, 122) < 0.3f)
+                    {
+                        var fc = flagCols[(int)(Rand(i0, 123) * flagCols.Length) % flagCols.Length];
+                        Vector3 fp = g0 + D0 * (RowBack + 0.3f) + T0 * (segN * ds * Rand(i0, 124));
+                        Flag(fp, T0, D0, StepH0 + 0.95f, 1.15f, 0.72f, fc[0], fc[1], fc[2]);
+                    }
+                    // a fans' banner tied to the catch fence, facing the track (behind the fence's mesh)
+                    if (Rand(i0, 125) < 0.2f)
+                    {
+                        var fc = flagCols[(int)(Rand(i0, 126) * flagCols.Length) % flagCols.Length];
+                        float w = 2.4f + 1.4f * Rand(i0, 127), o = Off(i0, sg) + 0.42f;
+                        Vector3 bc = P(p0) + D0 * o + T0 * (segN * ds * 0.5f);
+                        float y0 = 1.25f, hb = 0.9f, bh = hb / 3f;
+                        aoOn = false;
+                        for (int q = 0; q < 3; q++) Panel(A, bc, -D0, w * 0.5f, y0 + q * bh, y0 + (q + 1) * bh, TracksideArt.Sw(fc[2 - q]));
+                        aoOn = true;
+                    }
+                }
+                // footprints only now (Free above must not see this zone's own rows); the terrace and its people are
+                // solids for the TV cameras
+                for (int q = 0; q < zFeet.Count; q++)
+                {
+                    var fp = zFeet[q]; var dir = new Vector3(fp.z, 0f, fp.w);
+                    AddFoot(new Vector3(fp.x, 0f, fp.y), dir, dir.magnitude * 0.5f, RowStep * 0.5f + 0.1f, StepH0 + StepH * 2f + 1.7f);
+                }
+                zAt.Add(apex); zSg.Add(sg);
+                // the fan zone behind the crowd: one or two units along the stretch the crowd covers
+                float rowsBack = RowBack + rowsZ * RowStep + 0.5f;
+                int units = 0, zn = zoneNo++;
+                for (int u = 0; u < 6 && units < (high ? 3 : 2); u++)
+                {
+                    int kind = (zn + u) % 3; // 0 toilets, 1 food truck, 2 gazebos (High)
+                    if (kind == 2 && !high) continue;
+                    int span = lastJ - firstJ; if (span < 4) break;
+                    int i = W(apex + firstJ + Mathf.RoundToInt(span * (0.15f + 0.7f * Rand(zn * 7 + u, 130))));
+                    var p = t.pts[i]; Vector3 T = Tan(p), D = Nrm(p) * sg, up = Vector3.up;
+                    float hl = kind == 0 ? 3.4f : kind == 1 ? 3.2f : 4.0f, hd = kind == 0 ? 0.8f : kind == 1 ? 1.4f : 1.8f;
+                    float lat = Off(i, sg) + rowsBack + 1.5f + hd + 1.5f * Rand(zn * 7 + u, 131);
+                    Vector3 c = P(p) + D * lat;
+                    if (!Spot(c, T, lat, hl + 0.6f, hd + 0.6f)) continue;
+                    SetChunk(i);
+                    if (kind == 0)
+                    {
+                        // portable toilets: a row of 5 (doors to the track), plastic bodies with a white roof
+                        int lc = looCols[(int)(Rand(zn, 132) * looCols.Length) % looCols.Length];
+                        for (int q = 0; q < 5; q++)
+                        {
+                            Vector3 lp = c + T * ((q - 2) * 1.28f);
+                            Box(A, lp + up * 1.1f, T, up, D, 0.58f, 1.1f, 0.62f, lc);
+                            Box(A, lp + up * 2.25f, T, up, D, 0.62f, 0.05f, 0.66f, TracksideArt.PaintWhite);
+                            aoOn = false; Panel(A, lp - D * 0.63f + up * 0f, -D, 0.42f, 1.75f, 1.9f, TracksideArt.Sw(TracksideArt.PaintWhite)); aoOn = true; // vent
+                        }
+                        AddFoot(c, T, hl, hd, 2.4f); AoPad(c, T, D, 3.2f, 0.62f, 0.8f);
+                    }
+                    else if (kind == 1)
+                    {
+                        // food truck: white box body on four wheels, its serving hatch and a striped awning facing the
+                        // crowd (the track side), a sign board on the roof
+                        Box(A, c + up * 1.65f, T, up, D, 2.5f, 1.05f, 1.12f, TracksideArt.BuildWhite);
+                        Box(A, c + T * 2.95f + up * 1.2f, T, up, D, 0.5f, 0.75f, 1.05f, TracksideArt.BuildWhite);
+                        for (int q = 0; q < 4; q++)
+                            Box(A, c + T * ((q & 1) == 0 ? -1.7f : 2.6f) + D * ((q & 2) == 0 ? -0.95f : 0.95f) + up * 0.36f, T, up, D, 0.36f, 0.36f, 0.14f, TracksideArt.TyreBlack);
+                        aoOn = false;
+                        Panel(A, c - D * 1.13f - T * 0.4f, -D, 1.6f, 1.2f, 2.15f, TracksideArt.Sw(TracksideArt.GlassDark));
+                        Vector3 aw0 = c - D * 1.13f + up * 2.4f, aw1 = c - D * 2.1f + up * 2.05f;
+                        for (int q = 0; q < 6; q++)
+                        {
+                            float u0 = -2.0f + q * (3.2f / 6f), u1 = u0 + 3.2f / 6f;
+                            int sw = (q & 1) == 0 ? TracksideArt.StripeRed : TracksideArt.PaintWhite;
+                            Quad(A, aw1 + T * u0, aw1 + T * u1, aw0 + T * u1, aw0 + T * u0, (-D + up * 1.2f).normalized, TracksideArt.Sw(sw));
+                            Quad(A, aw0 + T * u0 + up * -0.01f, aw0 + T * u1 + up * -0.01f, aw1 + T * u1 + up * -0.01f, aw1 + T * u0 + up * -0.01f, (D - up * 1.2f).normalized, TracksideArt.Sw(sw));
+                        }
+                        Panel(A, c - D * 0.3f + up * 2.7f, -D, 1.5f, 0f, 0.55f, TracksideArt.Ad((zn * 3 + 5) % TracksideArt.AdCount));
+                        Panel(A, c - D * 0.28f + up * 2.7f, D, 1.5f, 0f, 0.55f, TracksideArt.Sw(TracksideArt.ConcreteDark));
+                        aoOn = true;
+                        AddFoot(c, T, hl, hd, 3.3f); AoPad(c, T, D, 2.6f, 1.12f, 1f);
+                    }
+                    else
+                    {
+                        // two pop-up gazebos side by side: four legs, a valance, a pyramid roof (team colours or white)
+                        for (int g = 0; g < 2; g++)
+                        {
+                            Vector3 gc = c + T * (g == 0 ? -1.85f : 1.85f); const float e = 1.5f, eave = 2.15f, peak = 2.85f;
+                            var keepT = tint; tint = tentCols[(int)(Rand(zn * 5 + g, 133) * tentCols.Length) % tentCols.Length];
+                            for (int q = 0; q < 4; q++)
+                                Post(A, gc + T * ((q & 1) == 0 ? -e : e) + D * ((q & 2) == 0 ? -e : e), -D, T, 0.03f, 0f, eave, TracksideArt.Steel);
+                            Vector3 top = gc + up * peak;
+                            for (int q = 0; q < 4; q++)
+                            {
+                                Vector3 n4 = q == 0 ? -D : q == 1 ? T : q == 2 ? D : -T, r4 = Vector3.Cross(up, n4).normalized;
+                                Vector3 ea = gc + n4 * e - r4 * e + up * eave, eb = gc + n4 * e + r4 * e + up * eave;
+                                Tri(A, ea, eb, top, (n4 + up * 1.8f).normalized, TracksideArt.Sw(TracksideArt.RoofWhite));
+                                Tri(A, eb, ea, top - up * 0.02f, (-n4 - up * 1.8f).normalized, TracksideArt.Sw(TracksideArt.RoofWhite));
+                                Quad(A, ea - up * 0.24f, eb - up * 0.24f, eb, ea, n4, TracksideArt.Sw(TracksideArt.RoofWhite));
+                            }
+                            tint = keepT;
+                        }
+                        AddFoot(c, T, hl, hd, 2.9f); AoPad(c, T, D, 3.4f, 1.5f, 0.7f);
+                    }
+                    units++;
+                }
+            }
+            // (load time only) where the zones went, in metres along the lap: for the screenshot spots
+            var zl = new System.Text.StringBuilder("[Trackside] fan zones ").Append(zAt.Count).Append('/').Append(cI.Count)
+                .Append(" (segments off: fence ").Append(rFence).Append(", flat ").Append(rFlat).Append(", free ").Append(rFree)
+                .Append(", map ").Append(rMap).Append("; small zones ").Append(rSmall).Append("):");
+            for (int u = 0; u < zAt.Count; u++) zl.Append(' ').Append(Mathf.RoundToInt(zAt[u] * ds)).Append(zSg[u] > 0 ? '+' : '-');
+            Debug.Log(zl.ToString());
+        }
+
         // ---------------------------------------------------------------- tyre marks and dirt at likely impacts
         if (decals)
         {
@@ -2459,12 +2649,20 @@ public static class Trackside
             Emit(Late.transform, "Fence", fenceL, fenceMat, fenceRs);
             optional.AddRange(fenceRs);
         }
+        if (fences && fansL.parts.Count > 0)
+        {
+            // the fan zones' standing crowd: cut out like the fences (BakedCutout after the bake, no veil), not in the
+            // bake's shadow map, hidden with the optional layers (Low)
+            fansMat = WorldBuilder.Mat(Color.white, TracksideArt.CrowdStanding(), 0.1f);
+            Emit(Late.transform, "Fans", fansL, fansMat, fansRs);
+            optional.AddRange(fansRs);
+        }
         if (decals)
         {
             var gm = new Material(Resources.Load<Material>("Shadow")) { mainTexture = TracksideArt.Grime() };
             Emit(Late.transform, "Grime", grimeL, gm, optional);
         }
-        atlasL = crowdL = fenceL = grimeL = postL = null; A = C = F = G = Pm = null;
+        atlasL = crowdL = fenceL = grimeL = postL = fansL = null; A = C = F = G = Pm = S = null;
     }
 
     static void Emit(Transform parent, string name, Layer layer, Material mat, List<Renderer> collect)
@@ -2512,12 +2710,23 @@ public static class Trackside
                 foreach (var r in fenceRs) if (r != null) { r.enabled = false; optional.Remove(r); }
             }
         }
+        if (fansMat != null)
+        {
+            var sh = Resources.Load<Shader>("BakedCutout");
+            if (LightBake.Active && sh != null && sh.isSupported)
+            {
+                fansMat.shader = sh;
+                fansMat.SetFloat("_Cutoff", 0.5f); fansMat.SetFloat("_Veil", 0f);
+                fansMat.renderQueue = 2450;
+            }
+            else foreach (var r in fansRs) if (r != null) { r.enabled = false; optional.Remove(r); } // (opaque cards would be walls)
+        }
         // the crowd on the baked shader: seat-block colours and the people's shimmer (Baked.shader F2_CROWD)
         if (crowdMat != null && crowdMat.shader != null && crowdMat.shader.name == "F2/Baked") crowdMat.EnableKeyword("F2_CROWD");
         crowdMat = null;
         // glass reflections (Baked.shader F2_GLASS) once the atlas material is on the baked shader; TracksideLod switches them
         TracksideLod.Glass = glassMat != null && glassMat.shader != null && glassMat.shader.name == "F2/Baked" && WorldBuilder.Gfx >= 2 ? glassMat : null;
         if ((optional.Count > 0 || postRs.Count > 0) && root != null) TracksideLod.Attach(root, optional.ToArray(), postRs.ToArray());
-        glassMat = null; fenceMat = null; fenceRs.Clear(); optional.Clear(); postRs.Clear();
+        glassMat = null; fenceMat = null; fansMat = null; fenceRs.Clear(); fansRs.Clear(); optional.Clear(); postRs.Clear();
     }
 }

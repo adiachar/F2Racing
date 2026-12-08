@@ -105,9 +105,9 @@ public static class Story
     // ------------------------------------------------------------ before a round
     static readonly string[] RoundTitle =
     {
-        "Suzuka. Your first race.", "Monaco. No room for mistakes.", "Barcelona. Nowhere to hide.", "Austria. A short lap, long straights.",
-        "Britain. Fast, cold, flat out.", "Spa. Teo's favourite.", "Hungary. Tight, hot, relentless.", "Zandvoort. Banked corners, orange smoke.",
-        "Monza. The temple of speed.", "Austin. The last round.",
+        "Ise Bay. Your first race.", "Porto Reale. No room for mistakes.", "Vallès. Nowhere to hide.", "Murtal. A short lap, long straights.",
+        "Old Airfield. Fast, cold, flat out.", "Ardennes. Teo's favourite.", "Danube Valley. Tight, hot, relentless.", "North Sea. Banked corners, orange smoke.",
+        "Parco. Nothing but speed.", "Hill Country. The last round.",
     };
     static readonly string[] RoundBody =
     {
@@ -116,7 +116,7 @@ public static class Story
         "Every team knows this lap by heart. {M} shares his notes: ‘Turn three is where you win it.’",
         "{RT} brought a new floor. Lena wants them behind you on Sunday.",
         "Halfway. The paddock has started to say your name the right way.",
-        "‘Eau Rouge is a question,’ he used to say. ‘Answer it flat.’ {RF} is watching your laps.",
+        "‘The dip before the climb is a question,’ he used to say. ‘Answer it flat.’ {RF} is watching your laps.",
         "Nowhere to pass. Saturday decides Sunday.",
         "Mia's whole class is watching on the big screen at school.",
         "{RS} won here last year by eleven seconds. Lena: ‘Take his slipstream. Then take his place.’",
@@ -129,11 +129,11 @@ public static class Story
         if (r == 0 && d.seasonNo > 1) l.Add(SeasonStart());
         string kicker = "Round " + (r + 1) + " of " + Season.Rounds + "  ·  " + Season.GpNames[r] + "  ·  " + Season.TierNames[Season.Tier] + " tier";
         string title = RoundTitle[r], body = Fill(RoundBody[r]);
-        if (r == 0 && d.seasonNo > 1) { title = "Suzuka. A new season starts here."; body = "Lena's orders: start the way you mean to finish."; }
+        if (r == 0 && d.seasonNo > 1) { title = "Ise Bay. A new season starts here."; body = "Lena's orders: start the way you mean to finish."; }
         if (r == Season.Rounds - 1 && Career.TitleFight())
         {
             var st = Season.Standings(); int gap = d.points[st[0]] - d.points[0];
-            title = "Austin. Everything comes down to this.";
+            title = "Hill Country. Everything comes down to this.";
             body = gap <= 0 ? "You lead the championship. One race. Teo's helmet is in the garage." : gap + " points behind. One race. Teo's helmet is in the garage.";
         }
         l.Add(C(kicker, title, body, Figures[r]));
@@ -141,14 +141,14 @@ public static class Story
         switch (r)
         {
             case 0: l.Add(Msg(StoryCard.Boss, "Clean race, clean car. The rest will come.")); break;
-            case 1: l.Add(Rival(v ? "Monaco forgives nobody. Least of all rookies." : "Nice helmet. Shame about the driver.")); break;
+            case 1: l.Add(Rival(v ? "Porto Reale forgives nobody. Least of all rookies." : "Nice helmet. Shame about the driver.")); break;
             case 2: l.Add(Msg(StoryCard.Mia, "Grandpa's café has your poster up now. The baker says it's crooked. It's not.")); break;
             case 3: l.Add(Msg(StoryCard.Boss, RivalTeam + " are the team to beat this year. Start today.")); break;
             case 4: l.Add(Rival(v ? "He is fast. Fast is not enough." : "My father says rookies learn the hard way. I say they don't learn at all.")); break;
-            case 5: l.Add(Memory("A memory", Q("Flat through Eau Rouge, kid. Your heart lifts before the car does."), "Teo, the first time he showed you an onboard lap of Spa.")); break;
+            case 5: l.Add(Memory("A memory", Q("Flat through the dip and up the hill, kid. Your heart lifts before the car does."), "Teo, the first time he showed you an onboard lap of the Ardennes.")); break;
             case 6: l.Add(MateSays("Saturday decides it here. I'll give you my tow in qualifying. Then we race {RT}, not each other.")); break;
             case 7: l.Add(Msg(StoryCard.Mia, "My teacher said I can do my project on you. I'm calling it ‘The Promise’.")); break;
-            case 8: l.Add(Rival(v ? "I have seven trophies. Give me a reason to remember your name." : "Monza is about courage. You'll need to borrow some.")); break;
+            case 8: l.Add(Rival(v ? "I have seven trophies. Give me a reason to remember your name." : "Parco is about courage. You'll need to borrow some.")); break;
             default: l.Add(Msg(StoryCard.Mia, "Whatever happens, Grandpa would be proud. (But WIN.)")); break;
         }
         if (d.goalsFor != r) Career.FreezeGoals();
