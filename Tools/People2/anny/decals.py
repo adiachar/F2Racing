@@ -88,7 +88,7 @@ def hex_logo(S=600):
     return im
 
 
-def bank_logo(word='Quorva'):
+def bank_logo(word='Salvek'):
     """a red disc with a white rim and arrow over a white word with a dark edge (invented bank)"""
     t = text_img(word, FXB, C('ffffff'), H=170, pad=0.12)
     o = Image.new('RGBA', (t.width + 16, t.height + 16), (0, 0, 0, 0))
@@ -151,7 +151,7 @@ def stickers():
         # (drawn ~2x or more the size they get in the hero's decal texture, 0.135 mm a texel: the shapes are drawn
         #  without anti-aliasing, the resize to the patch smooths their edges)
         # (the made-up names keep the canvas sizes of the ones they replaced: fit())
-        'disc': disc_logo(1600), 'shield': shield_logo(900), 'hex': hex_logo(1000), 'bank': fit(bank_logo('Quorva'), 861, 491),
+        'disc': disc_logo(1600), 'shield': shield_logo(900), 'hex': hex_logo(1000), 'bank': fit(bank_logo('Salvek'), 861, 491),
         'vorlek': fit(text_img('VORLEK', FBK, W_, H=260, pad=0.1), 778, 234),
         'galvik': fit(two_line_l('GALVIK', 'LOGISTICS', FBI, FXB, W_, acc=C('e0141e')), 985, 271),
         'chev': chev_logo(700),
