@@ -123,7 +123,8 @@ public class SectorVisibility : MonoBehaviour
     static readonly List<Vector3> sV = new List<Vector3>(), sN = new List<Vector3>();
     static readonly List<Vector4> sT = new List<Vector4>();
     static readonly List<Color> sC = new List<Color>(); static readonly List<Color32> sC32 = new List<Color32>();
-    static readonly List<Vector4>[] sUv = { new List<Vector4>(), new List<Vector4>(), new List<Vector4>(), new List<Vector4>() };
+    const int UvCh = 8; // every UV channel (TEXCOORD0..7: the pit road's own coordinates are in channel 4)
+    static readonly List<Vector4>[] sUv = { new List<Vector4>(), new List<Vector4>(), new List<Vector4>(), new List<Vector4>(), new List<Vector4>(), new List<Vector4>(), new List<Vector4>(), new List<Vector4>() };
     static readonly List<int> sTri = new List<int>();
 
     static int Split(MeshRenderer r, MeshFilter mf, Mesh m)
@@ -149,8 +150,8 @@ public class SectorVisibility : MonoBehaviour
         bool hasCol = m.HasVertexAttribute(VertexAttribute.Color);
         bool col32 = hasCol && m.GetVertexAttributeFormat(VertexAttribute.Color) == VertexAttributeFormat.UNorm8;
         var cF = hasCol && !col32 ? m.colors : null; var cB = col32 ? m.colors32 : null;
-        var uvAll = new List<Vector4>[4]; var dim = new int[4];
-        for (int ch = 0; ch < 4; ch++)
+        var uvAll = new List<Vector4>[UvCh]; var dim = new int[UvCh];
+        for (int ch = 0; ch < UvCh; ch++)
         {
             var at = VertexAttribute.TexCoord0 + ch;
             if (!m.HasVertexAttribute(at)) continue;
@@ -163,7 +164,7 @@ public class SectorVisibility : MonoBehaviour
         {
             if (cnt[tIdx] == 0) continue;
             sV.Clear(); sN.Clear(); sT.Clear(); sC.Clear(); sC32.Clear(); sTri.Clear();
-            for (int ch = 0; ch < 4; ch++) sUv[ch].Clear();
+            for (int ch = 0; ch < UvCh; ch++) sUv[ch].Clear();
             for (int k = 0; k < nt; k++)
             {
                 if (of[k] != tIdx) continue;
@@ -177,7 +178,7 @@ public class SectorVisibility : MonoBehaviour
                         if (tan != null) sT.Add(tan[vi]);
                         if (cF != null) sC.Add(cF[vi]);
                         if (cB != null) sC32.Add(cB[vi]);
-                        for (int ch = 0; ch < 4; ch++) if (uvAll[ch] != null) sUv[ch].Add(uvAll[ch][vi]);
+                        for (int ch = 0; ch < UvCh; ch++) if (uvAll[ch] != null) sUv[ch].Add(uvAll[ch][vi]);
                     }
                     sTri.Add(map[vi]);
                 }
@@ -191,7 +192,7 @@ public class SectorVisibility : MonoBehaviour
             if (tan != null) dst.SetTangents(sT);
             if (cF != null) dst.SetColors(sC);
             if (cB != null) dst.SetColors(sC32);
-            for (int ch = 0; ch < 4; ch++) if (uvAll[ch] != null) SetUv(dst, ch, dim[ch], sUv[ch]);
+            for (int ch = 0; ch < UvCh; ch++) if (uvAll[ch] != null) SetUv(dst, ch, dim[ch], sUv[ch]);
             dst.SetTriangles(sTri, 0, true);
             if (!first)
             {
