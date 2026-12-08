@@ -37,6 +37,8 @@ namespace FormulaSim
         // exits spun with a 0.25-0.4 s countersteer). The force's size stays the same; its direction turns back towards
         // the side by this share of the side grip lost, growing over the first unit of slip past the peak (0 = the old
         // model). Within the peak (TC High, every AI car) nothing changes: PhysicsCheck golden identical.
+        // Dec 8 (Adi, card "Yes, fully"): only under braking (locked or dragging rears). Rears spun up by the engine get
+        // nothing back: with it a car on full gas and full lock straightened itself at 38 deg instead of spinning.
         public double slideSideGrip = 0.5;
         public double wheelInertia = 1.8;    // kg m^2, both rear wheels + tyres + discs (est.)
         public double engineInertia = 0.045; // kg m^2, felt at the wheel x ratio^2
@@ -1160,7 +1162,7 @@ namespace FormulaSim
                 if (sv < 1e-6) return new RearForce { Fx = 0, Fy = 0, s = 0, kap = kap };
                 double f = Magic(c, sv * aPk, lrR);
                 double F = DRl * (sv > 1 ? Math.Max(f, 0.75) : f);
-                if (sv > 1 && c.slideSideGrip > 0)
+                if (sv > 1 && c.slideSideGrip > 0 && sx < 0) // braking only: rears spun up by the engine let go (Adi, Dec 8)
                 {
                     // past the peak: part of the side grip the slip took is given back (CarConfig.slideSideGrip)
                     double uy = syR / sv, want = Math.Sign(syR) * Math.Min(1, Math.Abs(syR));
