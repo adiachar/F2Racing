@@ -54,7 +54,7 @@ public static class PoseAudit
     {
         Hits++;
         Debug.Log("AUDIT " + film + " t=" + t.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " " + r.go.name + " " + what
-                  + " d=" + d.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture));
+                  + " d=" + d.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + (r.AuditNote != null ? " [" + r.AuditNote + "]" : ""));
     }
 
     public static void Check(string film, float t)

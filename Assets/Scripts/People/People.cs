@@ -551,6 +551,7 @@ public static class People
         // shot builds only (DebugShots audit=): every rig made while AuditOn, for Diagnostics/PoseAudit.cs
         public static bool AuditOn; public static readonly List<Rig> AuditList = new List<Rig>();
         public Vector3 AuditFinL, AuditFinR; // the fingers' direction in each hand's own frame (from the rest pose)
+        public string AuditNote;             // what the rig is doing (PitCrew; added to each audit hit; shot builds only)
         public Vector3 HeadUp => b[JHead].rotation * body.headUp;
         public Vector3 HeadFwd => b[JHead].rotation * body.headFwd;
         public int Lod => lod;

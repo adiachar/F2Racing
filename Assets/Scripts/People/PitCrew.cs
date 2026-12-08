@@ -803,6 +803,7 @@ public class PitCrew : MonoBehaviour
             r.LookAt(F.MultiplyPoint3x4(lt), 0.85f);
         }
         p.handL = Fi.MultiplyPoint3x4(r.Palm(true)); p.handR = Fi.MultiplyPoint3x4(r.Palm(false)); p.foreDir = Fi.MultiplyVector(r.ForearmDir(false));
+        if (People.Rig.AuditOn) r.AuditNote = "role" + p.role + " st=" + st + " se=" + se.ToString("0.00") + " clip" + k.p.c + ">" + k.q2.c + " x=" + x.ToString("0.00") + " w=" + wl.ToString("0.0") + "/" + wr.ToString("0.0") + " rl=" + rl.ToString("0.0") + "/" + rr.ToString("0.0") + " loco=" + loco.ToString("0.0"); // (shot builds only)
     }
 
     void PlaceProps(float s, float lift)
