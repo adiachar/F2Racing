@@ -1240,7 +1240,7 @@ if (args.Length > 0 && args[0] == "drift")
 if (args.Length > 0 && args[0] == "brakes")
 {
     foreach (double kmh in new[] { 300.0, 200.0, 120.0 })
-    foreach (double df in new[] { 1.0, 0.6 })
+    foreach (double df in new[] { 1.0, 0.36 })
     foreach (bool abs in new[] { true, false })
     foreach (var (dname, r0, st) in new[] { ("yaw kick", 0.03, 0.0), ("steer 3%", 0.0, 0.03) })
     {
