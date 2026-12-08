@@ -51,6 +51,7 @@ public partial class GameManager
     // GameManager.LateUpdate, last: the still camera replaces whatever camera the shot used
     void ShotCamera(Transform tr)
     {
+        if (FilmKerbCamera()) return; // film=race kcam= (ShotRaceFilm.cs)
         if (cam == null || (!shotFly && shotOverview < 0f)) return;
         if (shotOverview >= 0f)
         {
