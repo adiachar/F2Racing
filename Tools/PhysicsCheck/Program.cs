@@ -334,6 +334,40 @@ if (args.Length > 0 && args[0] == "wetline")
     return;
 }
 
+if (args.Length > 0 && args[0] == "coarse")
+{
+    // Adi, Dec 8: rivals must have the same physics as the player. A rival far from the player and out of view steps
+    // at 120 Hz (GameManagerPerf.RivalCoarse: two ticks at once). Solo AI lap at 240 Hz vs 120 Hz, Premier at 36 %.
+    foreach (var def in FormulaSim.Circuits.All)
+    {
+        var t = def.Build(); int ci = Array.IndexOf(FormulaSim.Circuits.All, def); int N = t.N;
+        var cc = CarConfig.ForClass(0); cc.clA *= 0.36; cc.clAX *= 0.36;
+        var line = RacingLine.Compute(t, cc);
+        double Lap(bool coarse)
+        {
+            var c = CarConfig.ForClass(0); c.clA *= 0.36; c.clAX *= 0.36;
+            var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, 0, 36));
+            int at = N - 30 - (coarse && Environment.GetEnvironmentVariable("JIT") == "1" ? 2 : 0);
+            d.Place(at, line.off[at]); double tt = 0; int st = 0;
+            while (d.lap < 3 && tt < 900)
+            {
+                if (st % 4 == 0) { d.Think(4 * H, tt, null, null, -1, 0); WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); }
+                if (!coarse) d.car.Step(d.LastInput, H); else if (st % 2 == 1) d.car.Step(d.LastInput, 2 * H);
+                st++; tt += H;
+            }
+            return d.lastLap;
+        }
+        bool jit = Environment.GetEnvironmentVariable("JIT") == "1"; double a = Lap(false), b = jit ? LapJ() : Lap(true);
+        double LapJ() { var c = CarConfig.ForClass(0); c.clA *= 0.36; c.clAX *= 0.36;
+            var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, 0, 36));
+            d.Place(N - 32, line.off[N - 32]); double tt = 0; int st = 0;
+            while (d.lap < 3 && tt < 900) { if (st % 4 == 0) { d.Think(4 * H, tt, null, null, -1, 0); WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); } d.car.Step(d.LastInput, H); st++; tt += H; }
+            return d.lastLap; }
+        Console.WriteLine($"  {def.id,-12} 240 Hz {a:F3} s | 120 Hz {b:F3} s ({b - a:+0.000;-0.000})");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "provoke")
 {
     // Adi, Dec 8: "At a speed of 100 to 200 the car is not oversteering. I could not make it oversteer ... the front is
