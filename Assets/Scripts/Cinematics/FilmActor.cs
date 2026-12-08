@@ -317,18 +317,33 @@ public sealed class FilmActor
     {
         if (w <= 0.001f) return;
         var b = rig.b; float need = 0.075f * rig.scale, ext = reach * rig.scale;
-        for (int it = 0; it < 2; it++)
+        for (int it = 0; it < 3; it++)
         {
             Vector3 eL = b[People.JLoL].position, wL = b[People.JHandL].position, eR = b[People.JLoR].position, wR = b[People.JHandR].position;
             if (ext > 0f) { wL += (wL - eL).normalized * ext; wR += (wR - eR).normalized * ext; }
-            // the closest points of the two segments: the arm in front there is the one lifted further forward (the
-            // forearms' midpoints chose wrongly when they crossed out at the hands, unfolding)
-            float d = float.MaxValue; Vector3 cl = eL, cr = eR;
+            float d = float.MaxValue; Vector3 cl = eL, cr = eR; // (the two segments' closest points)
             for (int i = 0; i <= 6; i++) { Vector3 q = Vector3.Lerp(eL, wL, i / 6f), o = SegClosest(eR, wR, q); float x = (q - o).magnitude; if (x < d) { d = x; cl = q; cr = o; } }
             for (int i = 0; i <= 6; i++) { Vector3 q = Vector3.Lerp(eR, wR, i / 6f), o = SegClosest(eL, wL, q); float x = (q - o).magnitude; if (x < d) { d = x; cl = o; cr = q; } }
             if (d >= need) return;
-            bool leftOut = Vector3.Dot(cl - cr, fwd) > 0f;
-            rig.Arm(leftOut, rig.Palm(leftOut) + fwd * ((need - d) * 1.6f), w, (leftOut ? -right : right) - Vector3.up * 0.5f);
+            if (ext <= 0f)
+            {
+                // arms held folded: the arm in front (by the forearms' middles) lifted forward by its IK, two passes
+                if (it >= 2) return;
+                Vector3 c = b[People.JSpine3].position;
+                bool leftOut = Vector3.Dot((eL + wL) * 0.5f - c, fwd) > Vector3.Dot((eR + wR) * 0.5f - c, fwd);
+                rig.Arm(leftOut, rig.Palm(leftOut) + fwd * ((need - d) * 1.6f), w, (leftOut ? -right : right) - Vector3.up * 0.5f);
+            }
+            else
+            {
+                // arms changing pose: the forearm in front where they are closest swung forward about its own elbow (an IK
+                // re-solve swung the whole arm round its pole and crossed it again), more the nearer the elbow they touch
+                bool lo = Vector3.Dot(cl - cr, fwd) > 0f;
+                Transform Lo = b[lo ? People.JLoL : People.JLoR];
+                Vector3 e = Lo.position, h = b[lo ? People.JHandL : People.JHandR].position;
+                float len = (h - e).magnitude + ext, u = Mathf.Clamp(((lo ? cl : cr) - e).magnitude / Mathf.Max(len, 1e-4f), 0.35f, 1f);
+                Vector3 nh = h + fwd * ((need - d) * 1.25f / u * Mathf.Clamp01(w));
+                Lo.rotation = Quaternion.FromToRotation(h - e, nh - e) * Lo.rotation;
+            }
         }
     }
     static Vector3 SegClosest(Vector3 a, Vector3 b, Vector3 p)
