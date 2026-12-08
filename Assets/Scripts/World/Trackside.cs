@@ -2147,6 +2147,9 @@ public static class Trackside
                     if (Rand(i0, 120) < 0.1f) continue; // people stand in clusters: a gap now and then
                     var p0 = t.pts[i0]; var p1 = t.pts[i1];
                     Vector3 D0 = Nrm(p0) * sg, D1 = Nrm(p1) * sg;
+                    // room behind the terrace: never in front of a stand or a building (it would block their view)
+                    Vector3 bk = (P(p0) + D0 * Off(i0, sg) + P(p1) + D1 * Off(i1, sg)) * 0.5f + (D0 + D1).normalized * (RowBack + rowsHere * RowStep + 3f);
+                    if (Blocked(bk.x, bk.z, 3f)) { rFree++; continue; }
                     int placed = 0;
                     for (int row = 0; row < rowsHere; row++)
                     {
@@ -2155,7 +2158,7 @@ public static class Trackside
                         Vector3 a = P(p0) + D0 * o0, b = P(p1) + D1 * o1, mid = (a + b) * 0.5f;
                         float len = (b - a).magnitude;
                         bool okFlat = Mathf.Max(o0, o1) + RowStep * 0.5f < flatOut - 1f;
-                        bool okFree = okFlat && Free(a, o0 - 2f) && Free(b, o1 - 2f) && Free(mid, (o0 + o1) * 0.5f - 2f);
+                        bool okFree = okFlat && Free(a, o0 - 2f) && Free(b, o1 - 2f) && Free(mid, (o0 + o1) * 0.5f - 2f) && !Blocked(a.x, a.z, 1.5f) && !Blocked(b.x, b.z, 1.5f);
                         bool okMap = okFree && !RealWorld.MapClash(mid.x, mid.z, 1.5f);
                         if (!(len >= 2f && len <= 3f * segN * ds && okMap)) { if (row == 0) { if (!okFlat) rFlat++; else if (!okFree) rFree++; else if (!okMap) rMap++; } break; }
                         placed++;
