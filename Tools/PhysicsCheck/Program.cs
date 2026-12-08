@@ -1070,6 +1070,7 @@ if (args.Length > 0 && args[0] == "turnin")
         var c = CarConfig.ForClass(clsT); c.tc = tc; c.abs = true; c.clA *= 0.36; c.clAX *= 0.36;
         if (c.clutchBite > 0) { c.clutchBite = 6500; c.clutchEngage = 20; } c.ersStartRamp = 0.4; c.speedSens = 0;
         c.steerSpeed = 30; c.steerReturn = 18;                                   // the game's (GameManagerSettings.SteerRate)
+        if (Environment.GetEnvironmentVariable("ABS") == "0") c.abs = false;
         if (Environment.GetEnvironmentVariable("BIAS") is string bz) c.brakeBias = double.Parse(bz, CultureInfo.InvariantCulture); // the setup's brake bias
         return c;
     }
