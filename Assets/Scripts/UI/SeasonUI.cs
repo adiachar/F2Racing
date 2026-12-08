@@ -329,7 +329,7 @@ public sealed class SeasonUI
     }
 
     // a portrait plate: a head-and-shoulders silhouette on a tint, the speaker's name under it. Teo is a memory:
-    // grey, in his old helmet. Mia is small, with a red hair band. Raske wears Argent's colour at the collar.
+    // grey, in his old helmet. Mia is small, with a red hair band. Raske wears Tavrin's colour at the collar.
     static void Portrait(Rect r, int who)
     {
         UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);

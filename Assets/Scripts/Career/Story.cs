@@ -3,7 +3,7 @@
 //  touched wheel to wheel in the last corner that mattered: a racing accident, nobody's villain. He went home, built a
 //  kart track and taught you. Last winter, from a hospital bed: "Bring it home, kid." You promised.
 //  Adi (Dec 7): "let it be not about beating or hating another team". So the story is about Teo's promise, your team,
-//  Mia, and earning respect: no team to beat, no taunts. Viktor Raske (seven-time champion, Mercator, Livery.Teams[0])
+//  Mia, and earning respect: no team to beat, no taunts. Viktor Raske (seven-time champion, Tavrin, Livery.Teams[0])
 //  respected Teo and watches his student with a mentor's eye; his son Nico (the junior tiers) is a rookie like you and a
 //  friendly rival. Mia Varga (10), Teo's granddaughter, sends you messages. Lena Brandt is your team principal: she
 //  builds the team one race at a time. Your team-mate (Career.TeammateId) is your partner, not your rival (Adi: "both of

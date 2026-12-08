@@ -10,7 +10,7 @@
 #
 # The art is drawn flat on a paint canvas (helm_canvas.py: a side-view map of the shell, mirrored to the other cheek) by
 # the design functions in helm_designs.py: layered livery shapes, tone-on-tone pin-lines, the invented sponsors of the
-# cars (Tools/CarDecals), the team's own badge and name (/mnt/project-files/logos), then baked into the mesh's UV cells here.
+# cars (Tools/CarDecals), the team's own badge and name (Tools/People2/helm_logos), then baked into the mesh's UV cells here.
 # This file is also the preview renderer (a small z-buffer on the real mesh) and the shader's twin.
 #
 #   python3 Tools/People2/helmets.py bake                 # writes Assets/Resources/People2/people2_helm.png

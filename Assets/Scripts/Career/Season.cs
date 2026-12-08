@@ -7,7 +7,7 @@
 //    world title (the story's promise, Story.cs).
 //  * Roster: id 0 = the player, id k = DriverProfile.Grid[k - 1] (invented drivers and teams). The player signs for a
 //    midfield team; if it already has two drivers, its slower one moves to the team with a free seat. Roster id 1 (the
-//    grid's fastest, Mercator) is the story's nemesis under another name: Nico Raske in the junior tiers, his father
+//    grid's fastest, Tavrin) is the story's Raske family under another name: Nico Raske in the junior tiers, his father
 //    Viktor Raske (seven-time champion) in Premier (Profile / Name; same pace, same AI).
 //  * Points: 25-18-15-12-10-8-6-4-2-1 for the top ten of each round's race finish.
 //  * Round progress (stage), saved after every session so nothing can be retried by leaving or killing the app:

@@ -228,7 +228,10 @@ def BR(cid=None, ink=None, team=None, name=None, tcid=None, tink='w', sides=(Non
 
 
 # ================================================================================================ the 11 teams
-def draw_mercator(cv):                          # black, a silver blade swept back from the visor, teal pin-lines
+# (Dec 2026, Play Store: the teams are invented, Livery.Teams / Tools/Logos: Tavrin, Kovari, Ostrel, Brevane, Maldris, Ixion,
+# Lorken, Eskar, Sandrel, Verrick, Auriel. Each helmet is its team's colours and badge on a livery shape of its own; no
+# shape keeps the colours of the teams these replaced.)
+def draw_tavrin(cv):                            # violet, a gold blade swept back from the visor, a white blade inside it
     blade = band_poly([(1.55, 1.00), (0.75, 0.80), (0.0, 0.46), (-0.8, -0.05), (-1.5, -0.6)], 0.34, 0.07)
     cv.paint(blade, 1)
     blade2 = band_poly([(1.5, 0.52), (0.8, 0.40), (0.1, 0.12), (-0.6, -0.30), (-1.2, -0.72)], 0.10, 0.03)
@@ -237,7 +240,6 @@ def draw_mercator(cv):                          # black, a silver blade swept ba
     pin(cv, blade, 0.006, 'k', 0.6, 0.0, True)
     lineset(cv, crv([(-1.7, -0.62), (-0.6, -0.55), (0.4, -0.66), (1.7, -0.72)]), (0, 0.045, 0.09), 0.008, 'w', 0.35)
     finish(cv, 1, 2)
-    strip_text(cv, 0, cid=0)
     badge(cv, 0, -0.42, -0.30, 0.32, 0, cid=1)
     spon(cv, 'VORLEK', -0.05, 1.02, 0.105, -4, 'w')
     spon(cv, 'NIMRAX', -0.28, -0.52, 0.10, 0, 'w')
@@ -245,116 +247,7 @@ def draw_mercator(cv):                          # black, a silver blade swept ba
     spon(cv, 'CORVIK', 0.95, 0.68, 0.095, 4, 'w')
 
 
-def draw_red_bison(cv):                         # navy, two red horns of colour sweeping back, yellow edges
-    up = band_poly([(0.62, 0.50), (-0.2, 0.62), (-0.9, 0.86), (-1.55, 1.25)], 0.05, 0.34)
-    lo = band_poly([(0.70, -0.52), (-0.2, -0.52), (-0.9, -0.64), (-1.55, -0.80)], 0.05, 0.36)
-    for m in (up, lo):
-        cv.paint(m, 1)
-        outline(cv, m, 0.012, 'w', 0.9, 0.010)
-    cv.paint(hc.edge(up, 0.016, False, 0.034), 2, 0.95)
-    cv.paint(hc.edge(lo, 0.016, False, 0.034), 2, 0.95)
-    # a red chevron over the crown
-    ch = hc.stroke([(0.15, 1.52), (-0.45, 1.20), (-1.05, 1.30)], 0.05)
-    cv.paint(ch, 1)
-    finish(cv, 2, 1)
-    strip_text(cv, 1, cid=0)
-    badge(cv, 1, -0.38, 0.02, 0.38, 0, cid=1)
-    spon(cv, 'ZANTRO', 0.95, 0.68, 0.10, 4, 'w')
-    spon(cv, 'KAVBRO', -0.50, 1.02, 0.10, -6, 'w')
-    spon(cv, 'FENRIQ', 0.98, -0.62, 0.10, 3, 'w')
-    spon(cv, 'STRAVO', -0.28, -0.52, 0.095, 0, 'w')
-
-
-def draw_ferrara(cv):                           # red, white chin cover, tonal pin-lines, the shield
-    edge = crv([(-1.7, -0.30), (-1.0, -0.42), (-0.3, -0.52), (0.4, -0.50), (1.0, -0.55), (1.7, -0.50)])
-    cv.paint(under(edge), 2)
-    cv.ink(line_on(lambda a: edge(a) + 0.045, 0.012), 'k', 0.95)
-    cv.ink(line_on(lambda a: edge(a) + 0.085, 0.007), 'k', 0.45)
-    top = crv([(-1.7, 0.60), (-1.0, 0.62), (-0.2, 0.56), (0.5, 0.50), (1.2, 0.52), (1.7, 0.55)])
-    lineset(cv, top, (0.0, 0.05, 0.10, 0.15), 0.010, 'k', 0.40)
-    lineset(cv, edge, (0.14, 0.19, 0.24), 0.008, 'k', 0.32)
-    cv.ink(hc.stroke([(-1.55, 1.20), (-0.9, 1.35), (-0.2, 1.45), (0.4, 1.50), (1.0, 1.52), (1.6, 1.54)], 0.05), 'w', 0.9)
-    finish(cv, 2, 2)
-    strip_text(cv, 2, cid=0)
-    badge(cv, 2, -0.42, 0.10, 0.36, 0, ink='w', flip=True)
-    spon(cv, 'QUELBA', 0.98, -0.66, 0.105, 3, 'k')
-    spon(cv, 'TEMPIX', -0.30, -0.66, 0.10, 0, 'k')
-    spon(cv, 'SKYRAL', -0.55, 1.02, 0.10, -6, 'w')
-    spon(cv, 'HALCYR', 0.95, 0.68, 0.095, 4, 'w')
-
-
-def draw_mclaurel(cv):                          # papaya, a black crown panel with a stepped edge, white lines
-    zig = hc.poly([(-1.75, 1.8), (1.75, 1.8), (1.75, 0.62), (1.2, 0.62), (0.95, 0.90), (0.55, 0.62), (0.15, 0.30), (-0.30, 0.70),
-                   (-0.75, 0.40), (-1.2, 0.95), (-1.75, 0.55)])
-    cv.paint(zig, 1)
-    outline(cv, zig, 0.016, 'w', 0.95, 0.012)
-    pin(cv, zig, 0.007, 'k', 0.45, 0.045)
-    low = hc.poly([(-1.75, -0.30), (-1.0, -0.50), (-0.25, -0.38), (0.45, -0.58), (1.0, -0.50), (1.75, -0.62), (1.75, -1.8), (-1.75, -1.8)])
-    cv.paint(low, 1)
-    outline(cv, low, 0.014, 'w', 0.9, 0.010)
-    finish(cv, 2, 2)
-    strip_text(cv, 3, cid=1)
-    badge(cv, 3, -0.40, -0.28, 0.34, 0, cid=1)
-    spon(cv, 'OBRANI', 0.95, 0.68, 0.10, 4, 'k')
-    spon(cv, 'MORLEX', 0.98, -0.66, 0.10, 3, 'w')
-    spon(cv, 'WIXORA', -0.30, 0.38, 0.105, 0, 'k')
-    spon(cv, 'LUMAXA', -0.55, 1.02, 0.095, -6, 'w')
-
-
-def draw_willard(cv):                           # deep blue, white speed lines, light-blue flashes
-    for i, (w0, w1, y0) in enumerate(((0.12, 0.02, 0.0), (0.09, 0.015, -0.10), (0.06, 0.01, -0.19))):
-        s = band_poly([(0.55, 0.50 + y0 * 0.5), (-0.2, 0.40 + y0), (-0.9, 0.16 + y0), (-1.5, -0.2 + y0 * 1.4)], w0, w1)
-        cv.paint(s, 1)
-    fl = band_poly([(1.45, 0.95), (0.6, 0.92), (-0.1, 1.0), (-0.9, 1.15), (-1.5, 1.35)], 0.15, 0.04)
-    cv.paint(fl, 2)
-    pin(cv, fl, 0.007, 'w', 0.9, 0.014)
-    ch = band_poly([(1.2, -0.62), (0.4, -0.70), (-0.4, -0.66), (-1.2, -0.62)], 0.10, 0.04)
-    cv.paint(ch, 1)
-    finish(cv, 2, 2)
-    strip_text(cv, 4, cid=0)
-    badge(cv, 4, -0.55, -0.42, 0.30, 0, cid=1)
-    spon(cv, 'HULGEN', -0.30, 0.34, 0.10, 0, 'w')
-    spon(cv, 'VASKIN', 0.98, -0.62, 0.095, 3, 'w')
-    spon(cv, 'ZEPHRA', 0.95, 0.68, 0.095, 4, 'w')
-    spon(cv, 'ORBIQ', -0.55, 1.02, 0.09, -6, 'w')
-
-
-def draw_marlin(cv):                            # british green, long lime pin-stripes, a black chin
-    edge = crv([(-1.7, -0.45), (-0.8, -0.52), (0.2, -0.50), (1.0, -0.56), (1.7, -0.52)])
-    cv.paint(under(edge), 2)
-    pin(cv, hc.under(edge) if False else under(edge), 0.008, 'w', 0.0, 0)
-    cv.paint(line_on(lambda a: edge(a) + 0.03, 0.014), 1)
-    for k, o in enumerate((0.0, 0.07, 0.14, 0.21, 0.28)):
-        cv.paint(line_on(crv([(-1.7, 0.30 + o * 1.2), (-0.8, 0.22 + o), (0.2, 0.14 + o * 0.7), (0.9, 0.10 + o * 0.4), (1.7, 0.06 + o * 0.3)]), 0.014 - 0.002 * k), 1, 1.0 - 0.1 * k)
-    sw = band_poly([(1.5, 1.15), (0.5, 1.12), (-0.5, 1.02), (-1.5, 0.82)], 0.12, 0.02)
-    cv.paint(sw, 1)
-    finish(cv, 1, 1)
-    strip_text(cv, 5, cid=2)
-    badge(cv, 5, -0.45, 0.30, 0.34, 0, cid=1)
-    spon(cv, 'BRELTO', -0.55, 1.02, 0.10, -6, 'w')
-    spon(cv, 'YALDEN', 0.98, -0.64, 0.10, 3, 'w')
-    spon(cv, 'TRIVOX', -0.28, -0.60, 0.095, 0, 'w')
-    spon(cv, 'ELVORA', 0.95, 0.68, 0.09, 4, 'w')
-
-
-def draw_alpinist(cv):                          # blue, a pink peaks band, white outlines
-    pts = [(-1.75, 0.45), (-1.45, 0.80), (-1.15, 0.50), (-0.85, 0.92), (-0.55, 0.52), (-0.25, 1.0), (0.05, 0.62), (0.35, 1.05), (0.65, 0.72), (1.0, 1.10), (1.75, 0.95)]
-    peaks = hc.poly(pts + [(1.75, 1.8), (-1.75, 1.8)])
-    cv.paint(peaks, 1)
-    outline(cv, peaks, 0.014, 'w', 0.95, 0.012)
-    low = hc.poly([(-1.75, -0.45), (-0.9, -0.62), (-0.2, -0.50), (0.5, -0.74), (1.2, -0.62), (1.75, -0.70), (1.75, -1.8), (-1.75, -1.8)])
-    cv.paint(low, 3)
-    outline(cv, low, 0.012, 'w', 0.9, 0.010)
-    finish(cv, 2, 1)
-    strip_text(cv, 6, cid=1)
-    badge(cv, 6, -0.45, -0.18, 0.36, 0, ink='w')
-    spon(cv, 'PLEXOR', 0.98, -0.64, 0.10, 3, 'w')
-    spon(cv, 'GALVIK', -0.28, -0.70, 0.095, 0, 'w')
-    spon(cv, 'KYNETO', 0.95, 0.68, 0.095, 4, 'w')
-    spon(cv, 'MIRAXO', -0.35, 0.34, 0.095, 0, 'w')
-
-
-def draw_audax(cv):                             # silver, black armour plates over the crown, red slashes
+def draw_kovari(cv):                            # canary yellow, charcoal plates over the crown and chin, cyan slashes
     pl = hc.poly([(-1.75, 1.8), (1.75, 1.8), (1.75, 0.86), (1.0, 0.86), (0.55, 0.60), (0.0, 0.56), (-0.6, 0.70), (-1.1, 0.50), (-1.75, 0.46)])
     cv.paint(pl, 1)
     pin(cv, pl, 0.008, 'w', 0.6, 0.016)
@@ -365,36 +258,132 @@ def draw_audax(cv):                             # silver, black armour plates ov
     cv.paint(ch, 1)
     pin(cv, ch, 0.007, 'w', 0.6, 0.014)
     finish(cv, 2, 2)
-    strip_text(cv, 7, cid=1)
-    badge(cv, 7, -0.45, 0.20, 0.34, 0, cid=1)
-    spon(cv, 'VANTRIX', -0.28, -0.52, 0.105, 0, 'k')
-    spon(cv, 'QUORVA', 0.98, -0.62, 0.095, 3, 'k')
-    spon(cv, 'BRAXEN', 0.95, 0.68, 0.095, 4, 'k')
-    spon(cv, 'DELTRYN', -0.45, 1.02, 0.10, -6, 'w')
+    badge(cv, 1, -0.45, 0.20, 0.34, 0, cid=1)
+    spon(cv, 'ZANTRO', -0.28, -0.52, 0.105, 0, 'k')
+    spon(cv, 'KAVBRO', 0.98, -0.62, 0.095, 3, 'w')
+    spon(cv, 'STRAVO', 0.95, 0.68, 0.095, 4, 'k')
+    spon(cv, 'FENRIQ', -0.45, 1.02, 0.10, -6, 'w')
 
 
-def draw_haze(cv):                              # white, a red sun over the cheek, wave lines, a black chin
-    sun = hc.disc(-0.45, 0.06, 0.40)
-    cv.paint(sun, 2)
-    for k in range(5):                                      # the sunset: gaps in the lower half, wider towards the bottom
-        y = 0.00 - 0.075 * k
-        cv.paint(hc.poly([(-1.1, y + 0.012 + 0.006 * k), (0.3, y + 0.012 + 0.006 * k), (0.3, y - 0.012 - 0.006 * k), (-1.1, y - 0.012 - 0.006 * k)]), 0)
-    cv.ink(hc.edge(sun, 0.007, False, 0.012), 'k', 0.55)
-    edge = crv([(-1.7, -0.58), (-0.8, -0.66), (0.2, -0.60), (1.0, -0.66), (1.7, -0.62)])
-    cv.paint(under(edge), 1)
-    cv.ink(line_on(lambda a: edge(a) + 0.04, 0.010), 'k', 0.95)
-    cv.paint(line_on(lambda a: edge(a) + 0.075, 0.012), 2)
-    lineset(cv, crv([(-1.7, 0.70), (-0.7, 0.88), (0.3, 0.82), (1.7, 0.78)]), (0, 0.045), 0.010, 'k', 0.35)
+def draw_ostrel(cv):                            # deep teal, two sand wings sweeping back, coral edges
+    up = band_poly([(0.62, 0.50), (-0.2, 0.62), (-0.9, 0.86), (-1.55, 1.25)], 0.05, 0.34)
+    lo = band_poly([(0.70, -0.52), (-0.2, -0.52), (-0.9, -0.64), (-1.55, -0.80)], 0.05, 0.36)
+    for m in (up, lo):
+        cv.paint(m, 1)
+        outline(cv, m, 0.012, 'w', 0.9, 0.010)
+    cv.paint(hc.edge(up, 0.016, False, 0.034), 2, 0.95)
+    cv.paint(hc.edge(lo, 0.016, False, 0.034), 2, 0.95)
+    ch = hc.stroke([(0.15, 1.52), (-0.45, 1.20), (-1.05, 1.30)], 0.05)
+    cv.paint(ch, 2)
+    finish(cv, 2, 1)
+    badge(cv, 2, -0.38, 0.02, 0.38, 0, cid=1)
+    spon(cv, 'QUELBA', 0.95, 0.68, 0.10, 4, 'w')
+    spon(cv, 'SKYRAL', -0.50, 1.02, 0.10, -6, 'w')
+    spon(cv, 'TEMPIX', 0.98, -0.62, 0.10, 3, 'w')
+    spon(cv, 'HALCYR', -0.28, -0.52, 0.095, 0, 'k')
+
+
+def draw_brevane(cv):                           # wine, a pearl chin cover, tonal pin-lines, a gold stroke over the crown
+    edge = crv([(-1.7, -0.30), (-1.0, -0.42), (-0.3, -0.52), (0.4, -0.50), (1.0, -0.55), (1.7, -0.50)])
+    cv.paint(under(edge), 2)
+    cv.paint(line_on(lambda a: edge(a) + 0.045, 0.012), 3)
+    cv.ink(line_on(lambda a: edge(a) + 0.085, 0.007), 'k', 0.45)
+    top = crv([(-1.7, 0.60), (-1.0, 0.62), (-0.2, 0.56), (0.5, 0.50), (1.2, 0.52), (1.7, 0.55)])
+    lineset(cv, top, (0.0, 0.05, 0.10, 0.15), 0.010, 'k', 0.40)
+    lineset(cv, edge, (0.14, 0.19, 0.24), 0.008, 'k', 0.32)
+    cv.paint(hc.stroke([(-1.55, 1.20), (-0.9, 1.35), (-0.2, 1.45), (0.4, 1.50), (1.0, 1.52), (1.6, 1.54)], 0.05), 3)
+    finish(cv, 2, 3)
+    badge(cv, 3, -0.42, 0.10, 0.36, 0, cid=3)
+    spon(cv, 'OBRANI', 0.98, -0.66, 0.105, 3, 'k')
+    spon(cv, 'MORLEX', -0.30, -0.66, 0.10, 0, 'k')
+    spon(cv, 'WIXORA', -0.55, 1.02, 0.10, -6, 'w')
+    spon(cv, 'LUMAXA', 0.95, 0.68, 0.095, 4, 'w')
+
+
+def draw_maldris(cv):                           # magenta, a graphite crown panel with a stepped edge, a graphite chin, white lines
+    zig = hc.poly([(-1.75, 1.8), (1.75, 1.8), (1.75, 0.62), (1.2, 0.62), (0.95, 0.90), (0.55, 0.62), (0.15, 0.30), (-0.30, 0.70),
+                   (-0.75, 0.40), (-1.2, 0.95), (-1.75, 0.55)])
+    cv.paint(zig, 1)
+    outline(cv, zig, 0.016, 'w', 0.95, 0.012)
+    pin(cv, zig, 0.007, 'k', 0.45, 0.045)
+    low = hc.poly([(-1.75, -0.30), (-1.0, -0.50), (-0.25, -0.38), (0.45, -0.58), (1.0, -0.50), (1.75, -0.62), (1.75, -1.8), (-1.75, -1.8)])
+    cv.paint(low, 1)
+    outline(cv, low, 0.014, 'w', 0.9, 0.010)
+    finish(cv, 2, 2)
+    badge(cv, 4, -0.40, -0.28, 0.34, 0, cid=1)
+    spon(cv, 'HULGEN', 0.95, 0.68, 0.10, 4, 'w')
+    spon(cv, 'VASKIN', 0.98, -0.66, 0.10, 3, 'w')
+    spon(cv, 'ZEPHRA', -0.30, 0.38, 0.105, 0, 'w')
+    spon(cv, 'YALDEN', -0.55, 1.02, 0.095, -6, 'w')
+
+
+def draw_ixion(cv):                             # cyan, black speed lines, a white flash over the crown, a black chin band
+    for i, (w0, w1, y0) in enumerate(((0.12, 0.02, 0.0), (0.09, 0.015, -0.10), (0.06, 0.01, -0.19))):
+        s = band_poly([(0.55, 0.50 + y0 * 0.5), (-0.2, 0.40 + y0), (-0.9, 0.16 + y0), (-1.5, -0.2 + y0 * 1.4)], w0, w1)
+        cv.paint(s, 1)
+    fl = band_poly([(1.45, 0.95), (0.6, 0.92), (-0.1, 1.0), (-0.9, 1.15), (-1.5, 1.35)], 0.15, 0.04)
+    cv.paint(fl, 2)
+    pin(cv, fl, 0.007, 'k', 0.9, 0.014)
+    ch = band_poly([(1.2, -0.62), (0.4, -0.70), (-0.4, -0.66), (-1.2, -0.62)], 0.10, 0.04)
+    cv.paint(ch, 1)
+    finish(cv, 2, 2)
+    badge(cv, 5, -0.55, -0.42, 0.30, 0, cid=1)
+    spon(cv, 'TRIVOX', -0.30, 0.34, 0.10, 0, 'k')
+    spon(cv, 'ELVORA', 0.98, -0.62, 0.095, 3, 'w')
+    spon(cv, 'TORVEX', 0.95, 0.68, 0.095, 4, 'k')
+    spon(cv, 'PLEXOR', -0.55, 1.02, 0.09, -6, 'k')
+
+
+def draw_lorken(cv):                            # copper, a cream band of peaks over the crown, a black chin, white outlines
+    pts = [(-1.75, 0.45), (-1.45, 0.80), (-1.15, 0.50), (-0.85, 0.92), (-0.55, 0.52), (-0.25, 1.0), (0.05, 0.62), (0.35, 1.05), (0.65, 0.72), (1.0, 1.10), (1.75, 0.95)]
+    peaks = hc.poly(pts + [(1.75, 1.8), (-1.75, 1.8)])
+    cv.paint(peaks, 1)
+    outline(cv, peaks, 0.014, 'w', 0.95, 0.012)
+    low = hc.poly([(-1.75, -0.45), (-0.9, -0.62), (-0.2, -0.50), (0.5, -0.74), (1.2, -0.62), (1.75, -0.70), (1.75, -1.8), (-1.75, -1.8)])
+    cv.paint(low, 3)
+    outline(cv, low, 0.012, 'w', 0.9, 0.010)
+    finish(cv, 2, 1)
+    badge(cv, 6, -0.45, -0.18, 0.36, 0, cid=1)
+    spon(cv, 'KYNETO', 0.98, -0.64, 0.10, 3, 'w')
+    spon(cv, 'GALVIK', -0.28, -0.70, 0.095, 0, 'w')
+    spon(cv, 'MIRAXO', 0.95, 0.68, 0.095, 4, 'w')
+    spon(cv, 'VORLEK', -0.35, 0.34, 0.095, 0, 'w')
+
+
+def draw_eskar(cv):                             # jade, white bars running back (every third one yellow), white lines low down
+    rows = [(0.72, 1.10), (0.55, 1.45), (0.38, 0.85), (0.21, 1.25), (0.04, 0.70), (-0.13, 1.15), (-0.30, 0.95)]
+    for i, (y, ln) in enumerate(rows):
+        a1_ = 0.10 - ln
+        c = 1 if i % 3 != 1 else 2
+        cv.paint(hc.stroke([(a1_, y), (0.10, y)], 0.055), c)
+        cv.paint(hc.disc(0.10, y, 0.0275), c)
+        cv.paint(hc.disc(a1_, y, 0.0275), c)
+    lineset(cv, crv([(-1.7, -0.55), (-0.5, -0.62), (0.6, -0.70), (1.7, -0.74)]), (0, 0.05), 0.009, 'w', 0.45)
     finish(cv, 1, 2)
-    strip_text(cv, 8, cid=2)
-    badge(cv, 8, 0.0, 0.58, 0.30, 0, cid=2)
-    spon(cv, 'SKYRAL', -0.50, -0.50, 0.10, 0, 'k')
-    spon(cv, 'CORVIK', 0.98, -0.66, 0.095, 3, 'w')
-    spon(cv, 'WIXORA', 0.95, 0.68, 0.095, 4, 'k')
-    spon(cv, 'STRAVO', -0.55, 1.02, 0.095, -6, 'k')
+    badge(cv, 7, 0.95, -0.62, 0.30, 0, cid=1, flip=True)
+    spon(cv, 'BRAXEN', -0.55, 1.02, 0.10, -6, 'w')
+    spon(cv, 'DELTRYN', -0.35, -0.62, 0.10, 0, 'w')
+    spon(cv, 'QUORVA', 0.95, 0.68, 0.095, 4, 'w')
+    spon(cv, 'ZANTRO', 0.50, 1.04, 0.09, 4, 'w')
 
 
-def draw_bisons(cv):                            # white, a blue crown band with red edges, the ring badge
+def draw_sandrel(cv):                           # white, long lime pin-stripes and a lime crown band, a graphite chin
+    edge = crv([(-1.7, -0.45), (-0.8, -0.52), (0.2, -0.50), (1.0, -0.56), (1.7, -0.52)])
+    cv.paint(under(edge), 2)
+    cv.paint(line_on(lambda a: edge(a) + 0.03, 0.014), 1)
+    for k, o in enumerate((0.0, 0.07, 0.14, 0.21, 0.28)):
+        cv.paint(line_on(crv([(-1.7, 0.30 + o * 1.2), (-0.8, 0.22 + o), (0.2, 0.14 + o * 0.7), (0.9, 0.10 + o * 0.4), (1.7, 0.06 + o * 0.3)]), 0.014 - 0.002 * k), 1, 1.0 - 0.1 * k)
+    sw = band_poly([(1.5, 1.15), (0.5, 1.12), (-0.5, 1.02), (-1.5, 0.82)], 0.12, 0.02)
+    cv.paint(sw, 1)
+    finish(cv, 1, 2)
+    badge(cv, 8, -0.45, 0.30, 0.34, 0, cid=2)
+    spon(cv, 'TORVEX', -0.55, 1.02, 0.10, -6, 'k')
+    spon(cv, 'SKYRAL', 0.98, -0.64, 0.10, 3, 'w')
+    spon(cv, 'CORVIK', -0.28, -0.60, 0.095, 0, 'w')
+    spon(cv, 'STRAVO', 0.95, 0.68, 0.09, 4, 'k')
+
+
+def draw_verrick(cv):                           # indigo, a white crown band and chin with amber edge lines
     top = crv([(-1.7, 0.50), (-0.8, 0.62), (0.0, 0.58), (0.8, 0.70), (1.7, 0.64)])
     cv.paint(over(top), 1)
     cv.paint(line_on(lambda a: top(a) - 0.04, 0.020), 2)
@@ -403,34 +392,32 @@ def draw_bisons(cv):                            # white, a blue crown band with 
     low = crv([(-1.7, -0.58), (-0.8, -0.66), (0.2, -0.58), (1.0, -0.64), (1.7, -0.6)])
     cv.paint(under(low), 1)
     cv.paint(line_on(lambda a: low(a) + 0.04, 0.016), 2)
-    lineset(cv, crv([(-1.7, 0.1), (-0.5, 0.18), (0.6, 0.06), (1.7, -0.08)]), (0, 0.04), 0.010, 'k', 0.2)
+    lineset(cv, crv([(-1.7, 0.1), (-0.5, 0.18), (0.6, 0.06), (1.7, -0.08)]), (0, 0.04), 0.010, 'w', 0.2)
     finish(cv, 1, 2)
-    strip_text(cv, 9, cid=1)
     badge(cv, 9, -0.35, -0.02, 0.36, 0, cid=1)
-    spon(cv, 'KAVBRO', -0.50, 1.02, 0.10, -6, 'w')
-    spon(cv, 'ZEPHRA', 0.95, 0.68, 0.095, 4, 'w')
-    spon(cv, 'ELVORA', 0.98, -0.66, 0.095, 3, 'w')
-    spon(cv, 'FENRIQ', -0.30, -0.64, 0.095, 0, 'w')
+    spon(cv, 'KAVBRO', -0.50, 1.02, 0.10, -6, 'k')
+    spon(cv, 'ZEPHRA', 0.95, 0.68, 0.095, 4, 'k')
+    spon(cv, 'ELVORA', 0.98, -0.66, 0.095, 3, 'k')
+    spon(cv, 'FENRIQ', -0.30, -0.64, 0.095, 0, 'k')
 
 
-def draw_cadence(cv):                           # black, white rhythm bars running back, silver lines
-    rows = [(0.72, 1.10), (0.55, 1.45), (0.38, 0.85), (0.21, 1.25), (0.04, 0.70), (-0.13, 1.15), (-0.30, 0.95)]
-    for i, (y, ln) in enumerate(rows):
-        a1_ = 0.10 - ln
-        s = hc.stroke([(a1_, y), (0.10, y)], 0.055)
-        cv.paint(s, 1 if i % 3 != 1 else 2)
-        cv.paint(disc_(0.10, y, 0.0275) if False else hc.disc(0.10, y, 0.0275), 1 if i % 3 != 1 else 2)
-        cv.paint(hc.disc(a1_, y, 0.0275), 1 if i % 3 != 1 else 2)
-    lineset(cv, crv([(-1.7, -0.55), (-0.5, -0.62), (0.6, -0.70), (1.7, -0.74)]), (0, 0.05), 0.009, 'w', 0.45)
+def draw_auriel(cv):                            # black, a mint sun over the cheek cut by dark lines, a white chin band
+    sun = hc.disc(-0.45, 0.06, 0.40)
+    cv.paint(sun, 2)
+    for k in range(5):                                      # (gaps in its lower half, wider towards the bottom)
+        y = 0.00 - 0.075 * k
+        cv.paint(hc.poly([(-1.1, y + 0.012 + 0.006 * k), (0.3, y + 0.012 + 0.006 * k), (0.3, y - 0.012 - 0.006 * k), (-1.1, y - 0.012 - 0.006 * k)]), 0)
+    edge = crv([(-1.7, -0.58), (-0.8, -0.66), (0.2, -0.60), (1.0, -0.66), (1.7, -0.62)])
+    cv.paint(under(edge), 1)
+    cv.ink(line_on(lambda a: edge(a) + 0.04, 0.010), 'k', 0.95)
+    cv.paint(line_on(lambda a: edge(a) + 0.075, 0.012), 2)
+    lineset(cv, crv([(-1.7, 0.70), (-0.7, 0.88), (0.3, 0.82), (1.7, 0.78)]), (0, 0.045), 0.010, 'w', 0.35)
     finish(cv, 1, 2)
-    strip_text(cv, 10, cid=0)
-    badge(cv, 10, 0.95, -0.62, 0.30, 0, cid=1, flip=True)
-    spon(cv, 'OMNIRA', -0.55, 1.02, 0.10, -6, 'w')
-    spon(cv, 'TRIVOX', -0.35, -0.62, 0.10, 0, 'w')
-    spon(cv, 'HALCYR', 0.95, 0.68, 0.095, 4, 'w')
-    spon(cv, 'MIRAXO', 0.50, 1.04, 0.09, 4, 'w')
-
-
+    badge(cv, 10, 0.0, 0.58, 0.30, 0, cid=2)
+    spon(cv, 'OMNIRA', -0.50, -0.50, 0.10, 0, 'w')
+    spon(cv, 'MIRAXO', 0.98, -0.66, 0.095, 3, 'k')
+    spon(cv, 'HULGEN', 0.95, 0.68, 0.095, 4, 'w')
+    spon(cv, 'NIMRAX', -0.55, 1.02, 0.095, -6, 'w')
 
 # ================================================================================================ the 4 free designs
 def pbadge(cv, a, b, h=0.30, ang=0.0, ink='w'):
@@ -452,7 +439,7 @@ def draw_apex(cv):                              # layered swooshes: a wide colou
     pbadge(cv, -0.40, 0.04, 0.32)
     spon(cv, 'GALVIK', -0.50, 1.02, 0.105, -6, 'w')
     spon(cv, 'KYNETO', 0.98, -0.64, 0.10, 3, 'w')
-    spon(cv, 'VANTRIX', -0.28, -0.60, 0.10, 0, 'w')
+    spon(cv, 'TEMPIX', -0.28, -0.60, 0.10, 0, 'w')
     spon(cv, 'MIRAXO', 0.95, 0.68, 0.095, 4, 'w')
 
 
@@ -476,7 +463,7 @@ def draw_topo(cv):                              # contour lines, like a map of t
     finish(cv, 2, 1)
     for (a, b, w, h, ang) in ((-0.30, -0.55, 0.62, 0.17, 0), (-0.50, 1.02, 0.60, 0.16, -6), (0.98, -0.64, 0.52, 0.16, 3), (-0.40, 0.04, 0.42, 0.42, 0)):
         plate(cv, a, b, w, h, ang, 0)
-    strip_text(cv, 0, name='ORBIQ', cid=None)
+    strip_text(cv, 0, name='HALCYR', cid=None)
     pbadge(cv, -0.40, 0.04, 0.30)
     spon(cv, 'QUORVA', -0.50, 1.02, 0.105, -6, 'w')
     spon(cv, 'BRAXEN', -0.30, -0.55, 0.10, 0, 'w')
@@ -528,19 +515,19 @@ def draw_stealth(cv):                           # tone-on-tone: a quiet shell wi
 
 T = rgb
 DESIGNS = [
-    Dz('Mercator', 1, False, (T('#0b0d12'), T('#a9b1b9'), T('#00b8a3'), T('#f0f2f4')), (T('#a8dcff'), T('#14243a'), T('#aab2ba')), draw_mercator, brow=BR(cid=1, team=0, tcid=0, sides=('VORLEK', 'NIMRAX'))),
-    Dz('Red Bison', 2, False, (T('#0a1236'), T('#d0101e'), T('#ffc20d'), T('#f0f0f4')), (T('#ff3f5e'), T('#2c0a34'), T('#ffc20d')), draw_red_bison, brow=BR(cid=2, team=1, tcid=0, sides=('ZANTRO', 'KAVBRO'))),
-    Dz('Ferrara', 3, False, (T('#c20a14'), T('#f2f2f4'), T('#f2f2f4'), T('#101012')), (T('#ff5a7a'), T('#2a0a10'), T('#f2f2f4')), draw_ferrara, brow=BR(cid=2, team=2, tcid=0, sides=('QUELBA', 'SKYRAL'))),
-    Dz('McLaurel', 4, False, (T('#ff6a00'), T('#101012'), T('#f2f2f4'), T('#ffcc00')), (T('#ff4fb0'), T('#ff8a1a'), T('#f2f2f4')), draw_mclaurel, brow=BR(cid=2, team=3, tcid=1, sides=('OBRANI', 'LUMAXA'))),
-    Dz('Willard', 5, False, (T('#0a2a9e'), T('#f2f2f4'), T('#35a4ff'), T('#061a66')), (T('#58b6ff'), T('#0b1e5c'), T('#35a4ff')), draw_willard, brow=BR(cid=2, team=4, tcid=0, sides=('HULGEN', 'ZEPHRA'))),
-    Dz('Ashton Marlin', 6, False, (T('#00462b'), T('#b8f20e'), T('#0b0c0e'), T('#f0f0f2')), (T('#d4ff3a'), T('#0c3a22'), T('#b8f20e')), draw_marlin, brow=BR(cid=1, team=5, tcid=2, sides=('BRELTO', 'ELVORA'))),
-    Dz('Alpinist', 7, False, (T('#0b52ec'), T('#ff52a6'), T('#f4f4f6'), T('#07268a')), (T('#ff6ac8'), T('#3a2cff'), T('#ff52a6')), draw_alpinist, brow=BR(cid=2, team=6, tcid=1, sides=('PLEXOR', 'KYNETO'))),
-    Dz('Audax', 8, False, (T('#969ba3'), T('#0c0c0f'), T('#e8142a'), T('#f0f0f2')), (T('#eef0f4'), T('#3c414c'), T('#e8142a')), draw_audax, brow=BR(cid=2, team=7, tcid=1, sides=('VANTRIX', 'DELTRYN'))),
-    Dz('Haze', 9, False, (T('#eeeef1'), T('#09090b'), T('#e00a17'), T('#9aa0a8')), (T('#ffb347'), T('#7a1030'), T('#e00a17')), draw_haze, brow=BR(cid=1, team=8, tcid=2, sides=('SKYRAL', 'WIXORA'))),
-    Dz('Racing Bisons', 10, False, (T('#f0f0f4'), T('#1737c8'), T('#e0101c'), T('#0a1a66')), (T('#5b8bff'), T('#101a5c'), T('#1737c8')), draw_bisons, brow=BR(cid=1, team=9, tcid=0, sides=('KAVBRO', 'ZEPHRA'))),
-    Dz('Cadence', 11, False, (T('#0b0b0d'), T('#f1f1f3'), T('#aeb3bb'), T('#ffd400')), (T('#d0d4dc'), T('#14161c'), T('#f1f1f3')), draw_cadence, brow=BR(cid=1, team=10, tcid=0, sides=('OMNIRA', 'HALCYR'))),
+    Dz('Tavrin', 1, False, (T('#380c7a'), T('#e0a314'), T('#f5f5f7'), T('#f5f5f7')), (T('#ffb347'), T('#2a0a48'), T('#e0a314')), draw_tavrin, brow=BR(cid=1, team=0, tcid=0, sides=('VORLEK', 'NIMRAX'))),
+    Dz('Kovari', 2, False, (T('#facc05'), T('#16171b'), T('#00bdeb'), T('#f5f5f7')), (T('#58b6ff'), T('#0b1e5c'), T('#00bdeb')), draw_kovari, brow=BR(cid=1, team=1, tcid=0, sides=('ZANTRO', 'KAVBRO'))),
+    Dz('Ostrel', 3, False, (T('#00616b'), T('#e6d19e'), T('#ff5c42'), T('#f5f5f7')), (T('#ff9a3a'), T('#3a0f20'), T('#ff5c42')), draw_ostrel, brow=BR(cid=1, team=2, tcid=0, sides=('QUELBA', 'SKYRAL'))),
+    Dz('Brevane', 4, False, (T('#5c051f'), T('#e0a314'), T('#e0dbe6'), T('#e0a314')), (T('#ffb347'), T('#7a1030'), T('#e0a314')), draw_brevane, brow=BR(cid=2, team=3, tcid=0, sides=('OBRANI', 'LUMAXA'))),
+    Dz('Maldris', 5, False, (T('#c70570'), T('#16171c'), T('#f5f5f7'), T('#f5f5f7')), (T('#ff4fb0'), T('#2c0a34'), T('#c70570')), draw_maldris, brow=BR(cid=1, team=4, tcid=0, sides=('HULGEN', 'ZEPHRA'))),
+    Dz('Ixion', 6, False, (T('#009edb'), T('#0b0b0e'), T('#f5f5f7'), T('#ff8000')), (T('#9ad8ff'), T('#14161c'), T('#f5f5f7')), draw_ixion, brow=BR(cid=1, team=5, tcid=0, sides=('TRIVOX', 'ELVORA'))),
+    Dz('Lorken', 7, False, (T('#8c4012'), T('#f2e0b8'), T('#0c0c0f'), T('#0c0c0f')), (T('#ffb347'), T('#2a1408'), T('#f2e0b8')), draw_lorken, brow=BR(cid=3, team=6, tcid=1, sides=('KYNETO', 'MIRAXO'))),
+    Dz('Eskar', 8, False, (T('#007a5c'), T('#f2f2f5'), T('#fad90d'), T('#f2f2f5')), (T('#d4ff3a'), T('#0c3a22'), T('#fad90d')), draw_eskar, brow=BR(cid=1, team=7, tcid=0, sides=('BRAXEN', 'DELTRYN'))),
+    Dz('Sandrel', 9, False, (T('#ededf2'), T('#9ee60d'), T('#1a1c21'), T('#1a1c21')), (T('#d4ff3a'), T('#202433'), T('#9ee60d')), draw_sandrel, brow=BR(cid=2, team=8, tcid=1, sides=('SKYRAL', 'CORVIK'))),
+    Dz('Verrick', 10, False, (T('#2924b3'), T('#f5f5f7'), T('#ff9e0d'), T('#f5f5f7')), (T('#58b6ff'), T('#101a5c'), T('#ff9e0d')), draw_verrick, brow=BR(cid=2, team=9, tcid=0, sides=('KAVBRO', 'ZEPHRA'))),
+    Dz('Auriel', 11, False, (T('#0a0a0c'), T('#f2f2f4'), T('#6bf2b8'), T('#f2f2f4')), (T('#9ad8ff'), T('#14161c'), T('#6bf2b8')), draw_auriel, brow=BR(cid=2, team=10, tcid=0, sides=('OMNIRA', 'HULGEN'))),
     Dz('Apex', 12, True, (T('#f2f2f4'), T('#1737c8'), T('#ff6a00'), T('#101012')), (T('#ff7ad0'), T('#ff8a1a'), T('#ff6a00')), draw_apex, brow=BR(cid=2, name='PLEXOR', sides=('GALVIK', 'MIRAXO'))),
-    Dz('Topo', 13, True, (T('#c4f016'), T('#0b0b0d'), T('#0b0b0d'), T('#f2f2f4')), (T('#ff4fb0'), T('#2a1a6a'), T('#0b0b0d')), draw_topo, brow=BR(cid=2, name='ORBIQ', sides=('QUORVA', 'DELTRYN'))),
+    Dz('Topo', 13, True, (T('#c4f016'), T('#0b0b0d'), T('#0b0b0d'), T('#f2f2f4')), (T('#ff4fb0'), T('#2a1a6a'), T('#0b0b0d')), draw_topo, brow=BR(cid=2, name='HALCYR', sides=('QUORVA', 'DELTRYN'))),
     Dz('Slipstream', 14, True, (T('#f4f4f6'), T('#e0101c'), T('#101012'), T('#ffb400')), (T('#ff9a3a'), T('#3a0f20'), T('#e0101c')), draw_slip, brow=BR(cid=1, name='MIRAXO', sides=('QUORVA', 'ZEPHRA'))),
     Dz('Stealth', 15, True, (T('#16171c'), T('#d6001c'), T('#aab0b8'), T('#f2f2f2')), (T('#9ad8ff'), T('#202433'), T('#d6001c')), draw_stealth, brow=BR(cid=1, name='DELTRYN', sides=('GALVIK', 'QUORVA'))),
 ]

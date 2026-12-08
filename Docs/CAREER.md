@@ -42,7 +42,7 @@ SeasonData { version 2, team, displaced, round (0-9; 10 = season over), points[2
   prologue, storyPre, storyPost, endShown, bonusXp,
   history: [CareerSeason { seasonNo, tier, team, rank, points, champion, promoted }] }
 ```
-Roster id 0 = the player, id k = `DriverProfile.Grid[k-1]`. Id 1 (the grid's fastest, Argent) is shown as **N. Raske**
+Roster id 0 = the player, id k = `DriverProfile.Grid[k-1]`. Id 1 (the grid's fastest, Tavrin) is shown as **N. Raske**
 in the junior tiers and **V. Raske** in Premier (same pace and AI; HUD code RAS). A version-1 save (the old championship)
 is taken over as a Premier season.
 
@@ -96,8 +96,8 @@ win a race (Premier).
 
 **Cast.** *You* — a rookie from a harbour town. *Teo Varga* — your late mentor; twenty years ago he was one corner from
 the world title when he and Viktor Raske touched, wheel to wheel in the rain (a racing accident, nobody's villain).
-*Viktor Raske* — seven-time champion, Argent; he respected Teo and watches Teo's student with a mentor's eye. *Nico
-Raske* — his son, Argent junior, a rookie like you and a friendly rival in the Rookie and Challenger tiers. *Mia Varga*
+*Viktor Raske* — seven-time champion, Tavrin; he respected Teo and watches Teo's student with a mentor's eye. *Nico
+Raske* — his son, Tavrin junior, a rookie like you and a friendly rival in the Rookie and Challenger tiers. *Mia Varga*
 (10) — Teo's granddaughter, your biggest fan. *Lena Brandt* — your team principal; she builds the team one race at a time.
 
 **Prologue** (plays after "Sign", for the team he chose; every card with the team's name is built from it).
@@ -144,4 +144,4 @@ you.") or your team-mate ("Shake it off. We fix it tonight, together, and go aga
   sometimes. He never stopped. Neither will you."
 
 ## Story films (StoryFilm.cs)
-Settings > GAME "Story": **Film** (default) plays each run of story cards as short real-time 3D scenes (the circuit loaded behind the menu, the game's cars and People rigs; the card's lines as captions; tap = next scene, SKIP ends it), **Cards** = the text cards, **Off** = only the goals cards. Scenes: prologue crash in the rain (Teo and Raske wheel to wheel, they touch, slow motion, the wall), Teo at his car, the player at his car ("Bring it home, kid"), Raske at the Argent garage, Mia waving in the pit lane; per round Lena's briefing / debrief, Mia waving / cheering, Raske's garage or his car leaving, a Teo memory lap, a chapter crane over the team's box (the two drivers by their car), the season-end celebration; your team-mate (Dec 7): his handshake in the box, Lena briefing you both, his car leading yours out of the pits, his hand on your shoulder in the debrief and the celebration. The goals cards stay cards. Shots: `story=prologue&t=1,5,10` (DebugShots.cs).
+Settings > GAME "Story": **Film** (default) plays each run of story cards as short real-time 3D scenes (the circuit loaded behind the menu, the game's cars and People rigs; the card's lines as captions; tap = next scene, SKIP ends it), **Cards** = the text cards, **Off** = only the goals cards. Scenes: prologue crash in the rain (Teo and Raske wheel to wheel, they touch, slow motion, the wall), Teo at his car, the player at his car ("Bring it home, kid"), Raske at the Tavrin garage, Mia waving in the pit lane; per round Lena's briefing / debrief, Mia waving / cheering, Raske's garage or his car leaving, a Teo memory lap, a chapter crane over the team's box (the two drivers by their car), the season-end celebration; your team-mate (Dec 7): his handshake in the box, Lena briefing you both, his car leading yours out of the pits, his hand on your shoulder in the debrief and the celebration. The goals cards stay cards. Shots: `story=prologue&t=1,5,10` (DebugShots.cs).

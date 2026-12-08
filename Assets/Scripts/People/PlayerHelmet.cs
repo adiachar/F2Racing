@@ -41,21 +41,21 @@ public static class PlayerHelmet
     static readonly Color[] VisorTop = { H(0x5a6070), H(0xf2f4f8), H(0xffb347), H(0xa8dcff), H(0xff4fb0), H(0xff3f5e), H(0xd4ff3a), H(0x58b6ff), H(0xff6ac8) };
     static readonly Color[] VisorBot = { H(0x08090c), H(0x3a3f4a), H(0x7a1030), H(0x14243a), H(0xff8a1a), H(0x2c0a34), H(0x0c3a22), H(0x0b1e5c), H(0x3a2cff) };
 
-    // the 11 team helmets (Livery.Teams order; the same colours the art was drawn in: shell, accents 1..3)
+    // the 11 team helmets (Livery.Teams order, Dec 2026 invented teams; the same colours the art was drawn in, Tools/People2/helm_designs.py: shell, accents 1..3)
     struct TeamLook { public Color shell, a1, a2, a3; }
     static readonly TeamLook[] Teams =
     {
-        T(0x0b0d12, 0xa9b1b9, 0x00b8a3, 0xf0f2f4),   // Mercator
-        T(0x0a1236, 0xd0101e, 0xffc20d, 0xf0f0f4),   // Red Bison
-        T(0xc20a14, 0xf2f2f4, 0xf2f2f4, 0x101012),   // Ferrara
-        T(0xff6a00, 0x101012, 0xf2f2f4, 0xffcc00),   // McLaurel
-        T(0x0a2a9e, 0xf2f2f4, 0x35a4ff, 0x061a66),   // Willard
-        T(0x00462b, 0xb8f20e, 0x0b0c0e, 0xf0f0f2),   // Ashton Marlin
-        T(0x0b52ec, 0xff52a6, 0xf4f4f6, 0x07268a),   // Alpinist
-        T(0x969ba3, 0x0c0c0f, 0xe8142a, 0xf0f0f2),   // Audax
-        T(0xeeeef1, 0x09090b, 0xe00a17, 0x9aa0a8),   // Haze
-        T(0xf0f0f4, 0x1737c8, 0xe0101c, 0x0a1a66),   // Racing Bisons
-        T(0x0b0b0d, 0xf1f1f3, 0xaeb3bb, 0xffd400),   // Cadence
+        T(0x380c7a, 0xe0a314, 0xf5f5f7, 0xf5f5f7),   // Tavrin
+        T(0xfacc05, 0x16171b, 0x00bdeb, 0xf5f5f7),   // Kovari
+        T(0x00616b, 0xe6d19e, 0xff5c42, 0xf5f5f7),   // Ostrel
+        T(0x5c051f, 0xe0a314, 0xe0dbe6, 0xe0a314),   // Brevane
+        T(0xc70570, 0x16171c, 0xf5f5f7, 0xf5f5f7),   // Maldris
+        T(0x009edb, 0x0b0b0e, 0xf5f5f7, 0xff8000),   // Ixion
+        T(0x8c4012, 0xf2e0b8, 0x0c0c0f, 0x0c0c0f),   // Lorken
+        T(0x007a5c, 0xf2f2f5, 0xfad90d, 0xf2f2f5),   // Eskar
+        T(0xededf2, 0x9ee60d, 0x1a1c21, 0x1a1c21),   // Sandrel
+        T(0x2924b3, 0xf5f5f7, 0xff9e0d, 0xf5f5f7),   // Verrick
+        T(0x0a0a0c, 0xf2f2f4, 0x6bf2b8, 0xf2f2f4),   // Auriel
     };
     // the visor every helmet starts with (Adi: black, like a normal helmet): smoked black glass, no mirror coat, no sun strip
     static readonly Color BlackTop = H(0x1a1c22), BlackBot = H(0x030304);

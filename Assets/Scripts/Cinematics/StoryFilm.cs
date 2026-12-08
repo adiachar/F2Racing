@@ -14,16 +14,16 @@
 //    pit people are switched off for the film (only the cast stands in the garage), everyone is kept a body apart and
 //    out of the cars, and the camera is kept out of people.
 //      SCrash       PROLOGUE, twenty years ago: rain and a cold dusk grade. Teo Varga's navy car (white centre stripe) and
-//                   the silver-black Argent car side by side into the circuit's showcase corner (the longest bend in the
+//                   the violet-and-gold Tavrin car side by side into the circuit's showcase corner (the longest bend in the
 //                   second half of the lap, as PreRace). Long lens from the outside of the entry; then slow motion (0.3x)
-//                   from a low camera tracking alongside on the inside, wheel to wheel: the Argent car dives up the
+//                   from a low camera tracking alongside on the inside, wheel to wheel: the Tavrin car dives up the
 //                   inside, contact (a flash, a jolt, carbon chips thrown off); then over the outside wall: Teo's car spins
-//                   into the barrier, two marshals wave yellow flags, the Argent car drives away.
+//                   into the barrier, two marshals wave yellow flags, the Tavrin car drives away.
 //      SAftermath   Teo's car stopped at the wall in the rain, Teo (navy overalls, an old driver's helmet) beside it,
 //                   looking at it, then up the road after Raske; low and long from the road, then a crane up and away.
 //      SHelmet      "Last winter": today, dry. The player alone at his car in the box, Teo's old helmet (white, navy crown)
 //                   in both hands: wide from the lane, over his shoulder onto the helmet, his face as he looks up.
-//      SRival       the Argent box: their car, two mechanics at the wheels, Viktor (Nico in the junior tiers) in Argent
+//      SRival       the Tavrin box: their car, two mechanics at the wheels, Viktor (Nico in the junior tiers) in Tavrin
 //                   black, arms folded: wide over the car, then low on him; he turns from his car to the lens.
 //      SPitLane     the player's car leaves its box for the first time, his team-mate's car leading down the fast lane:
 //                   the crew's backs from the garage mouth, a low tracking shot beside it, then from behind as both drive off.
@@ -35,7 +35,7 @@
 //      SMiaCheer    a podium / a win: the crew and Lena cheer and clap round him; then Mia's message on his phone.
 //      SEstablish   a chapter: the team's box from a descending crane, then low on the car's nose; the two drivers talk
 //                   by their car.
-//      SRivalLeaves the Argent car pulls out of its box and drives off down the lane past a low camera.
+//      SRivalLeaves the Tavrin car pulls out of its box and drives off down the lane past a low camera.
 //      SMemory      a memory of Teo: his navy car alone through the showcase corner (cold grade): outside, onboard from
 //                   the roll hoop, low on the inside.
 //      SDebrief     Lena, arms folded, and the player, head down, his team-mate's hand on his shoulder: wide from the
@@ -47,9 +47,9 @@
 //                   the team-mate's other hand on his shoulder, then both look at the car: wide from the lane, the
 //                   handshake from the side, the two of them past the car's nose. Lena watches.
 //    The garage scenes use the player's box (PitGarage.BayOrder: the box nearest the start line, as PitCrew) and the
-//    Argent box (PitGarage.TeamBay team 0) of the loaded circuit; without a pit building the same layouts stand on the
+//    Tavrin box (PitGarage.TeamBay team 0) of the loaded circuit; without a pit building the same layouts stand on the
 //    main straight. The player's own car model is used (posed, its driver hidden while he is on foot); the other cars
-//    are the rivals' merged LOD cars (CarModel.CreateFromAsset("Car/car_lod")) in the Teo / Argent liveries.
+//    are the rivals' merged LOD cars (CarModel.CreateFromAsset("Car/car_lod")) in the Teo / Tavrin liveries.
 //  * Cost: runs only in the menu (the career page) or in shot mode; while it runs the game is paused as on any menu
 //    page, the studio is released and the main camera draws the circuit, the rivals left from the last race are hidden.
 //    Each beat builds only what it shows (<= 6 rigs, <= 2 extra cars, a shadow mesh, props, 16 debris chips in one mesh)
@@ -57,7 +57,7 @@
 //    gives everything back (rivals, the pit people, the car's look, weather, camera). No per-frame allocation (captions
 //    built once, measured once per beat and screen size).
 // Shot mode (DebugShots.cs): story=prologue|welcome|pre|end|<scene name> [round=N] [team=N] t=t1,t2,... freezes the film
-// at each time (s from its start). Prologue (9 beats, rookie, Willard): the team's box 0-8, Lena 8-17, the team-mate
+// at each time (s from its start). Prologue (9 beats, rookie, the first midfield team): the team's box 0-8, Lena 8-17, the team-mate
 // 17-27, crash 27-40 (slow motion +2.4-6.4, contact +3.7), aftermath 40-50, helmet 50-59, rival 59-68, pit lane 68-79,
 // Mia 79- (a longer caption, or another team's longer names, makes a beat longer).
 using System.Collections.Generic;
@@ -228,12 +228,12 @@ public partial class GameManager
         int measKey = -1; float titleSz = 24f, titleH, bodyH, capW, figW;
         readonly string skipTxt = UiKit.Caps("Skip");
 
-        // the stages: the player's box and the Argent box (x along the lane, z towards the garage), or the main straight
+        // the stages: the player's box and the Tavrin box (x along the lane, z towards the garage), or the main straight
         Vector3 pC, pA, pG, rC, rA, rG; float pGd, rGd, pHW = 6f; int pBay = -1, rBay = -1;
         // the flashback corner and the two cars' lines through it (L: m from the centre line, + = the outside)
         double cS, sStart; float cSign, cHw, wallL, wallB, faceL, lOut, lApex, lTc, lA;
         const float V0 = 58f, Dec = 10f, VMin = 30f, TBr = 2.8f, TC = 4.0f, KSlide = 1.2f;
-        readonly Livery team, argent, teo, marshal;
+        readonly Livery team, raskeTeam, teo, marshal;
         // given back at the end
         readonly int savedWeather;
         CarModel modelFor; SkinnedMeshRenderer dmR; bool liveryChanged;
@@ -274,8 +274,8 @@ public partial class GameManager
             // navy with a white centre stripe: a brighter navy than a modern livery (the wet clear coat mirrors the grey sky)
             // and a navy edge line, so only the stripe and the wings are white
             teo = new Livery("Varga", new Color(0.05f, 0.13f, 0.46f), new Color(0.93f, 0.93f, 0.95f), new Color(0.03f, 0.07f, 0.26f), 3);
-            // the nemesis team (Livery.Teams[0], Tavrin since Dec 2026): its own livery (the story file's old name for it was Argent)
-            argent = Livery.Teams[0];
+            // the Raskes' team (Livery.Teams[0], Tavrin): its own livery
+            raskeTeam = Livery.Teams[0];
             marshal = new Livery("Marshal", new Color(1f, 0.42f, 0.05f), new Color(0.95f, 0.95f, 0.95f), new Color(0.1f, 0.1f, 0.1f));
             // the pit crew pack (People2/people4: the mechanics in team overalls and crew helmets) loads on first use: here,
             // before the first frame, so no beat hitches on it
@@ -300,7 +300,7 @@ public partial class GameManager
             if (bays.Count > 0)
             {
                 var order = PitGarage.BayOrder(tk.N);
-                pBay = order[0]; rBay = PitGarage.TeamBay(order, 0); // the player's box, Argent's (team 0)
+                pBay = order[0]; rBay = PitGarage.TeamBay(order, 0); // the player's box, Tavrin's (team 0)
                 Bay(bays[pBay], out pC, out pA, out pG, out pGd);
                 Bay(bays[rBay], out rC, out rA, out rG, out rGd);
                 // the box's half width, as PitGarage builds it (half the way to the next bay): its pillars stand there
@@ -564,7 +564,7 @@ public partial class GameManager
         // ---------------------------------------------------------------- building a beat (under its dip to black)
         // The cast: the player = the pack driver (Anny: his own face, the bare head; Teo's old helmet in his hands); Teo,
         // twenty years ago = a Rocketbox engineer in the crew helmet (an old driver's helmet) and navy overalls; Raske /
-        // Nico = a Rocketbox engineer in Argent black; Lena = a woman engineer with a headset; mechanics = engineers in
+        // Nico = a Rocketbox engineer in Tavrin colours; Lena = a woman engineer with a headset; mechanics = engineers in
         // team kit; marshals = the Rocketbox marshals. Mia is never on screen: she is ten and at home (Story.cs: the café,
         // school); her messages arrive on the player's phone.
         void BuildBeat(int b)
@@ -580,7 +580,7 @@ public partial class GameManager
                 case StoryCard.SCrash:
                 case StoryCard.SAftermath:
                     carT = Car(teo);
-                    if (sc == StoryCard.SCrash) { carA = Car(argent); debris = new Debris(root.transform, DebrisMat(), 16, 7); }
+                    if (sc == StoryCard.SCrash) { carA = Car(raskeTeam); debris = new Debris(root.transform, DebrisMat(), 16, 7); }
                     else { teoA = Teo(); }
                     mar1 = Marshal(311); mar2 = Marshal(733);
                     if (mar2 != null) mar2.phase = 0.45f;
@@ -594,16 +594,16 @@ public partial class GameManager
                     break;
                 case StoryCard.SRival:
                 {
-                    carA = Car(argent);
+                    carA = Car(raskeTeam);
                     riv = Rival(c.who == StoryCard.Nico);
-                    m1 = Crew(501, argent); if (m1 != null) Kneel(m1);
-                    m2 = Crew(502, argent); if (m2 != null) { Kneel(m2); m2.phase = 1.1f; }
+                    m1 = Crew(501, raskeTeam); if (m1 != null) Kneel(m1);
+                    m2 = Crew(502, raskeTeam); if (m2 != null) { Kneel(m2); m2.phase = 1.1f; }
                     break;
                 }
                 case StoryCard.SRivalLeaves:
-                    carA = Car(argent);
-                    m1 = Crew(511, argent);
-                    m2 = Engineer(512, argent, false);
+                    carA = Car(raskeTeam);
+                    m1 = Crew(511, raskeTeam);
+                    m2 = Engineer(512, raskeTeam, false);
                     break;
                 case StoryCard.SPitLane:
                     useModel = true; driverIn = true;
@@ -708,13 +708,13 @@ public partial class GameManager
             if (a != null) { a.rig.Dress(People.OCrew, teo, 4207); a.lodK = 0.6f; }
             return a;
         }
-        // Raske (Nico in the junior tiers): Argent black, his own face, arms folded
+        // Raske (Nico in the junior tiers): Tavrin colours, his own face, arms folded
         FilmActor Rival(bool nico)
         {
             int seed = nico ? 9113 : 9001;
             int body = People.EngineerBodyOf(seed, 0f);
             var a = Person(body, People.GBare, "StoryRival", nico ? 1.0f : People.HeightOf(seed, body), true);
-            if (a != null) { a.rig.Dress(People.OEngineer, argent, seed); a.fold = 1f; a.lodK = 0.5f; }
+            if (a != null) { a.rig.Dress(People.OEngineer, raskeTeam, seed); a.fold = 1f; a.lodK = 0.5f; }
             return a;
         }
         // a mechanic: the pit crew pack (Crew1-3, built from the driver model: team overalls, gloves, boots, a full-face crew

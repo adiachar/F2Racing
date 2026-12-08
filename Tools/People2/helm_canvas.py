@@ -21,7 +21,7 @@ K = 400.0                     # canvas px per radian
 RMAX = 1.70                   # canvas radius (rad); the seam circle is pi/2
 N = int(round(2 * RMAX * K))
 SS = 3                        # supersampling of the shapes
-LOGOS = '/mnt/project-files/logos/hires'
+LOGOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'helm_logos')   # the team badges and wordmarks at 4x (Tools/Logos/gen.py --hires; Dec 2026 invented teams) + the player's badge
 
 _AB = None
 
@@ -209,8 +209,7 @@ def sponsors():
     return out
 
 
-TEAM_FILES = ['mercator', 'red_bison', 'ferrara', 'mclaurel', 'willard', 'ashton_marlin', 'alpinist', 'audax', 'haze',
-              'racing_bisons', 'cadence']
+TEAM_FILES = ['tavrin', 'kovari', 'ostrel', 'brevane', 'maldris', 'ixion', 'lorken', 'eskar', 'sandrel', 'verrick', 'auriel']
 
 
 def team_wordmark(t):
