@@ -72,7 +72,10 @@ namespace FormulaSim
         };
     }
 
-    // A fictional driver. The spread of ability follows a real grid: a few stars, a strong midfield, some backmarkers.
+    // A fictional driver. The spread of ability follows a real grid, team by team (Adi Dec 8; the same at every rival
+    // level, DiffScale scales them all): Tavrin on top with two close drivers, Kovari and Ostrel level for second, Brevane,
+    // Maldris and Ixion level, Lorken, Eskar and Sandrel in the midfield fight, then Verrick and Auriel; team-mates always
+    // within 0.03 of pace (about 0.2 s a lap). Never reorder the list: a career roster id is its index + 1 (saves).
     public class DriverProfile
     {
         public string name, team;
@@ -87,26 +90,26 @@ namespace FormulaSim
         public static readonly DriverProfile[] Grid =
         {
             D("K. Arden",      "Tavrin",    1.00, 0.95, 0.70, 0.52f, 0.28f, 0.90f),
-            D("M. Voss",       "Kovari",    0.99, 0.97, 0.95, 0.92f, 0.68f, 0.00f),
-            D("L. Hartwell",   "Ostrel",    0.96, 0.96, 0.75, 0.00f, 0.62f, 0.62f),
-            D("N. Lindqvist",  "Brevane",   0.95, 0.93, 0.60, 0.62f, 0.10f, 0.28f),
-            D("G. Rowe",       "Tavrin",    0.93, 0.94, 0.65, 0.52f, 0.28f, 0.90f),
-            D("O. Pascoe",     "Brevane",   0.92, 0.90, 0.55, 0.62f, 0.10f, 0.28f),
-            D("I. Haddad",     "Kovari",    0.88, 0.82, 0.80, 0.92f, 0.68f, 0.00f),
-            D("C. Salazar-Rey", "Maldris",   0.85, 0.92, 0.60, 0.88f, 0.10f, 0.55f),
-            D("A. Albrecht",   "Maldris",   0.83, 0.90, 0.50, 0.88f, 0.10f, 0.55f),
+            D("M. Voss",       "Kovari",    0.95, 0.97, 0.95, 0.92f, 0.68f, 0.00f),
+            D("L. Hartwell",   "Ostrel",    0.94, 0.96, 0.75, 0.00f, 0.62f, 0.62f),
+            D("N. Lindqvist",  "Brevane",   0.91, 0.93, 0.60, 0.62f, 0.10f, 0.28f),
+            D("G. Rowe",       "Tavrin",    0.98, 0.94, 0.65, 0.52f, 0.28f, 0.90f),
+            D("O. Pascoe",     "Brevane",   0.90, 0.90, 0.55, 0.62f, 0.10f, 0.28f),
+            D("I. Haddad",     "Kovari",    0.93, 0.82, 0.80, 0.92f, 0.68f, 0.00f),
+            D("C. Salazar-Rey", "Maldris",   0.83, 0.92, 0.60, 0.88f, 0.10f, 0.55f),
+            D("A. Albrecht",   "Maldris",   0.81, 0.90, 0.50, 0.88f, 0.10f, 0.55f),
             D("F. Alvaro",     "Ixion",     0.82, 0.96, 0.85, 0.00f, 0.66f, 0.92f),
-            D("P. Garnier",    "Lorken",    0.78, 0.88, 0.65, 0.72f, 0.40f, 0.16f),
-            D("N. Holz",       "Eskar",     0.75, 0.93, 0.45, 0.05f, 0.60f, 0.46f),
-            D("E. Okafor",     "Sandrel",   0.72, 0.85, 0.70, 0.56f, 0.57f, 0.59f),
-            D("Y. Tanaka",     "Verrick",   0.68, 0.80, 0.75, 0.30f, 0.28f, 0.88f),
-            D("O. Bergman",    "Sandrel",   0.65, 0.78, 0.80, 0.56f, 0.57f, 0.59f),
-            D("G. Bastos",     "Eskar",     0.60, 0.80, 0.55, 0.05f, 0.60f, 0.46f),
-            D("F. Colombo",    "Lorken",    0.52, 0.70, 0.75, 0.72f, 0.40f, 0.16f),
-            D("A. Lindahl",    "Verrick",   0.48, 0.72, 0.60, 0.30f, 0.28f, 0.88f),
-            D("S. Paredes",    "Auriel",    0.40, 0.84, 0.50, 0.16f, 0.17f, 0.19f),
-            D("V. Bergstrom",  "Auriel",    0.33, 0.86, 0.35, 0.16f, 0.17f, 0.19f),
-            D("L. Strand",     "Ixion",     0.15, 0.62, 0.55, 0.00f, 0.66f, 0.92f),
+            D("P. Garnier",    "Lorken",    0.74, 0.88, 0.65, 0.72f, 0.40f, 0.16f),
+            D("N. Holz",       "Eskar",     0.73, 0.93, 0.45, 0.05f, 0.60f, 0.46f),
+            D("E. Okafor",     "Sandrel",   0.74, 0.85, 0.70, 0.56f, 0.57f, 0.59f),
+            D("Y. Tanaka",     "Verrick",   0.62, 0.80, 0.75, 0.30f, 0.28f, 0.88f),
+            D("O. Bergman",    "Sandrel",   0.71, 0.78, 0.80, 0.56f, 0.57f, 0.59f),
+            D("G. Bastos",     "Eskar",     0.72, 0.80, 0.55, 0.05f, 0.60f, 0.46f),
+            D("F. Colombo",    "Lorken",    0.72, 0.70, 0.75, 0.72f, 0.40f, 0.16f),
+            D("A. Lindahl",    "Verrick",   0.60, 0.72, 0.60, 0.30f, 0.28f, 0.88f),
+            D("S. Paredes",    "Auriel",    0.50, 0.84, 0.50, 0.16f, 0.17f, 0.19f),
+            D("V. Bergstrom",  "Auriel",    0.48, 0.86, 0.35, 0.16f, 0.17f, 0.19f),
+            D("L. Strand",     "Ixion",     0.81, 0.80, 0.55, 0.00f, 0.66f, 0.92f),
         };
     }
 

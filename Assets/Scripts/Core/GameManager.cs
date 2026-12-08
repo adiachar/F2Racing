@@ -302,14 +302,14 @@ public partial class GameManager : MonoBehaviour
         rivals.Clear(); rivalModels.Clear(); rivalSpin.Clear(); rivalFar.Clear(); rivalNear.Clear();
         int count = playground || line == null || raceLaps == 0 ? 0 : RivalCounts[rivalIdx]; // free practice: alone
         if (shotCars >= 0 && !playground && line != null && raceLaps > 0) count = shotCars; // screenshot mode (DebugShots.cs)
-        var field = SessionField(ref count); // weekend / championship / qualifying field in grid order, null = quick race (Qualifying.cs)
-        var grid = DriverProfile.Grid;
+        // weekend / championship / qualifying field in grid order (Qualifying.cs); a quick race: whole teams from the front to
+        // the back, on a qualifying-like grid (RivalField.cs; the screenshot mode keeps a fixed order)
+        var field = SessionField(ref count) ?? RivalField.Pick(count, shotCars >= 0 ? null : new System.Random());
         rivalSet = Weather.BestSet(); // the rivals start on the right tyres for the weather
         ChooseGridSlot(count + 1);
         for (int k = 0; k < count; k++)
         {
-            // spread the picks over the whole field: stars, midfield and backmarkers
-            var who = field != null ? field[k] : grid[count == 1 ? 0 : Mathf.RoundToInt(k * (grid.Length - 1) / (float)(count - 1))];
+            var who = field[k];
             var rc = CarConfig.ForClass(classIdx); rc.fuelStart = RaceFuel(); ScaleAero(rc);
             rc.compound = Weather.PhysicsCompound(rivalSet); rc.damage = DamageNow == 2; // a career round always has damage (CareerSession.cs)
             TyreRulesFor(rc, rivalSet); // the session's tyre wear and temperature, as the player's (TyrePit.cs)
