@@ -31,3 +31,15 @@ F2 Racing does not collect, store on a server, or share any personal data. Game 
 Title: F2 Racing
 Short (80): Drive open-wheel race cars with real handling, rival AI and a full career.
 Full: Race single-seater cars on detailed circuits. Realistic grip, tyre wear and ERS, smart rivals, qualifying, race weekends and a career season. Runs smoothly on phones, with no ads and no purchases.
+
+## IP safety audit (2026-12-08, code read only, nothing changed)
+Not legal advice. Goal: nothing in the game, listing, icon, screenshots or video may use real marks.
+Risks found (player-visible), in order:
+1. **Car model**: based on "2026 Ferrari SF-26" (Sketchfab, CC BY). Logos removed, but the body is a real team's car shape. Replace with an original body, or at least do not show it in store assets until decided. (`CarModel.CarCredit`)
+2. **Real place names in text**: `Story.cs` (Suzuka, Monaco, Spa, Monza, Eau Rouge, Zandvoort, Austin), `Season.GpNames`, `MenuUI` country names. Names of places are mostly OK, but "Monaco Grand Prix"-style strings are not: `PreRace.cs` builds "<name> Grand Prix". Use made-up circuit names in the UI and store text.
+3. **Track layouts** are real circuits (TUM racetrack data). Layouts are not copyright, but real circuit names and logos are marks. Keep the layouts, rename them.
+4. **"F1" / "F2" / "F3" classes** (`DebugShots`, class picker) and the old name "F2 Racing": Formula 1/2/3 are FIA/FOM marks. Rename classes (e.g. Class A/B/C or Junior/Pro/Elite) and never write F1/Formula in the listing, tags or screenshots.
+5. **Brand words** only appear in code comments (Pirelli, Brembo, Red Bull Ring, driver names): harmless, but not in any visible text. Check textures/signage in-game once (trackside boards, tyre sidewalls).
+6. **Third-party assets** (Rocketbox MIT, Sketchfab CC BY, Quaternius): credits must stay in the in-game credits screen; check each licence allows commercial use.
+7. Team names already look made up (Argent, Raske...). Keep it that way; do not use real driver names.
+Store listing: no "F1", "Formula", "FIA", team or circuit names, and no "Real Racing" wording.
