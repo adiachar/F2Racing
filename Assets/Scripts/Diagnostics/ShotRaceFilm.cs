@@ -12,6 +12,8 @@
 //           the steering keeps chasing the line, so it counter-steers), l = line offset +value m (run wide / cut in),
 //           b = brake held at value (a lock-up / late brake)
 //   tcoff   1 = the player's traction control off (slides on throttle)
+//   ck      counter-steer gain of the scripted driver (default 0.6; 0.4 = a visible slide, caught). Tune a shot first
+//           headless: Tools/FilmCheck (dotnet run -c Release -- monza 1900 7 0.97 0 "4.0:4.6:g:1", env CK / TCOFF)
 //   rv      rivals placed by hand, ';' list of ahead:lat[:dkmh[:pace]] (m ahead of the player, negative = behind;
 //           lat = m left of the racing line; dkmh = their start speed minus ours; pace = their AI raw pace 0..1)
 //   kcam    s,lat,h: a fixed trackside camera at lap distance s, lat m left of the centreline, h m above the ground; it
@@ -35,6 +37,7 @@ public partial class GameManager
         filmPace = DebugShots.GetF(q, "pace", 0.97f);
         filmLat = DebugShots.GetF(q, "plat", 0f);
         if (DebugShots.Get(q, "tcoff", "0") == "1") car.cfg.tc = TcMode.Off;
+        FilmDriver.CounterK = DebugShots.GetF(q, "ck", 0.6f); // ck: how quickly the driver catches a slide (0.4 = a visible slide)
         filmEv.Clear();
         foreach (var e in DebugShots.Get(q, "ev", "").Split(','))
         {
@@ -99,30 +102,8 @@ public partial class GameManager
             var e = filmEv[k]; if (t < e[0] || t >= e[1]) continue;
             switch ((int)e[2]) { case 0: pace *= e[3]; break; case 1: gas = e[3]; break; case 2: lat += e[3]; break; default: brake = e[3]; break; }
         }
-        var c = car; int N = track.N;
-        int i = idx >= 0 ? idx : track.Nearest(c.x, c.y).idx;
-        double v = System.Math.Sqrt(c.vx * c.vx + c.vy * c.vy);
-        // steering: pure pursuit on the (offset) racing line; when the rear steps out the target swings to the other
-        // side of the nose, so this counter-steers by itself
-        double Ld = 6 + 0.25 * v; int ia = (i + System.Math.Max(1, (int)System.Math.Round(Ld / track.ds))) % N;
-        double room = track.HalfWidth(ia) + 0.5;
-        double off = System.Math.Max(-room, System.Math.Min(room, line.off[ia] + lat));
-        var pa = track.pts[ia];
-        double tx = pa.x + pa.nx * off - c.x, ty = pa.y + pa.ny * off - c.y;
-        double ch = System.Math.Cos(c.heading), sh = System.Math.Sin(c.heading);
-        double fx = ch * tx + sh * ty, fy = -sh * tx + ch * ty;
-        double d2 = System.Math.Max(1.0, fx * fx + fy * fy);
-        double delta = System.Math.Atan(c.cfg.wheelbase * 2 * fy / d2);
-        double lockNow = c.lockAngle > 1e-4 ? c.lockAngle : c.cfg.maxLockDeg * System.Math.PI / 180;
-        double steer = System.Math.Max(-1, System.Math.Min(1, -delta / lockNow));
-        // pedals: the line's speed a little ahead, times the film pace
-        int ib = (i + System.Math.Max(1, (int)System.Math.Round((3 + 0.12 * v) / track.ds))) % N;
-        double err = pace * line.speed[ib] - v;
-        double thr = System.Math.Max(0, System.Math.Min(1, err * 0.8)), brk = System.Math.Max(0, System.Math.Min(1, -err * 0.5));
-        if (brk > 0.02) thr = 0;
-        if (gas >= 0) { thr = gas; brk = 0; }
-        if (brake >= 0) { brk = brake; thr = 0; }
-        return new CarInput(steer, thr, brk);
+        int i = idx >= 0 ? idx : track.Nearest(car.x, car.y).idx;
+        return FilmDriver.Drive(track, line, car, i, pace, lat, gas, brake); // FilmDriver.cs (Tools/FilmCheck runs it headless)
     }
 
     // ShotCamera (ShotCine.cs), first: the fixed trackside camera of kcam=, aimed at the nearest car, shaking as it passes
