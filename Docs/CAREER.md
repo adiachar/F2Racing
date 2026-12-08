@@ -71,16 +71,16 @@ Round goals (two, frozen when the round is first shown; positions adapt to your 
 
 | Round | Goal 1 | Goal 2 |
 |---|---|---|
-| 1 Japan | Score points (top 10) | Score N+ points with your team-mate |
-| 2 Monaco | Qualify top 10 | Score points |
-| 3 Spain | Score N+ points with your team-mate | Top 8 |
-| 4 Austria | Finish higher than you start | Qualify top 10 |
-| 5 Britain | Top 8 | Score N+ points with your team-mate |
-| 6 Belgium | Finish higher than you start | Top 8 |
-| 7 Hungary | Qualify top 8 | Finish higher than you start |
-| 8 Netherlands | Top 6 | Score N+ points with your team-mate |
-| 9 Italy | Finish higher than you start | Qualify top 6 |
-| 10 USA | Win (in the title fight: ≤25 pts behind) or top 5 | Score N+ points with your team-mate |
+| 1 Ise Bay | Score points (top 10) | Score N+ points with your team-mate |
+| 2 Porto Reale | Qualify top 10 | Score points |
+| 3 Vallès | Score N+ points with your team-mate | Top 8 |
+| 4 Murtal | Finish higher than you start | Qualify top 10 |
+| 5 Old Airfield | Top 8 | Score N+ points with your team-mate |
+| 6 Ardennes | Finish higher than you start | Top 8 |
+| 7 Danube Valley | Qualify top 8 | Finish higher than you start |
+| 8 North Sea | Top 6 | Score N+ points with your team-mate |
+| 9 Parco | Finish higher than you start | Qualify top 6 |
+| 10 Hill Country | Win (in the title fight: ≤25 pts behind) or top 5 | Score N+ points with your team-mate |
 
 Team goals (Adi, Dec 7: "both of us work on winning the championship"): your points plus your team-mate's in that race
 reach N (`Career.GoalTeam`, n = N), N from where the team's driver pace puts it in the teams' table (P1-2: 25, P3-4: 12,
@@ -90,7 +90,7 @@ by older builds keep their text and rule (GoalAhead; GoalTeam with n = 0 = outsc
 
 Season goals: lift your team one place above where its pace puts it in the teams' table ("Keep {team} on top" when it is
 already the strongest); top 3 = promotion (junior tiers) / win the world title (Premier); stand on a podium (junior) /
-win a Grand Prix (Premier).
+win a race (Premier).
 
 ## Story
 
@@ -113,16 +113,16 @@ Raske* — his son, Argent junior, a rookie like you and a friendly rival in the
 "Grandpa said you brake later than anyone. Prove it!!"
 
 **Before each round** (chapter card with the red round number, one voice, the goals):
-1. Suzuka. Your first race. — Lena's orders: bring the car home. Mia has set three alarms. / Lena: "Clean race, clean car. The rest will come."
-2. Monaco. No room for mistakes. — Teo won here once, in the rain. / Raske: "Monaco forgives nobody. Teo knew that. Be patient, and the walls stay away." (Nico: "Nice helmet. My dad has a photo of the man who wore it.")
-3. Barcelona. Nowhere to hide. — {team-mate} shares his notes: 'Turn three is where you win it.' / Mia: "Grandpa's café has your poster up now. The baker says it's crooked. It's not."
-4. Austria. A short lap, long straights. — The factory brought a new floor. Lena: 'Show them what it can do.' / Lena: "New parts, same plan: learn, improve, bring both cars home."
-5. Britain. Fast, cold, flat out. — The paddock has started to say your name the right way. / Raske: "Fast is a start. Fast every lap, that is a champion." (Nico: "Dad says rookies learn the hard way. We're both rookies. Race you clean on Sunday?")
-6. Spa. Teo's favourite. — 'Eau Rouge is a question. Answer it flat.' / Teo (memory): "Flat through Eau Rouge, kid. Your heart lifts before the car does."
-7. Hungary. Tight, hot, relentless. — Saturday decides Sunday. / {team-mate}: "Saturday decides it here. I'll give you my tow in qualifying. Then we bring both cars home."
-8. Zandvoort. Banked corners, orange smoke. — Mia's whole class is watching. / Mia: "I'm calling my school project 'The Promise'."
-9. Monza. The temple of speed. — Long straights, big slipstreams. Lena: 'Use every tow you can find. Brave, but clean.' / Raske: "Teo was fearless here. I hope he taught you that too." (Nico: "Monza is all slipstream. Want to trade tows in qualifying?")
-10. Austin. The last round. — Whatever happens, finish it the way Teo taught you. (In the title fight: "Everything comes down to this. N points behind. Teo's helmet is in the garage.") / Mia: "Whatever happens, Grandpa would be proud. (But WIN.)"
+1. Ise Bay. Your first race. — Lena's orders: bring the car home. Mia has set three alarms. / Lena: "Clean race, clean car. The rest will come."
+2. Porto Reale. No room for mistakes. — Teo won here once, in the rain. / Raske: "Porto Reale forgives nobody. Teo knew that. Be patient, and the walls stay away." (Nico: "Nice helmet. My dad has a photo of the man who wore it.")
+3. Vallès. Nowhere to hide. — {team-mate} shares his notes: 'Turn three is where you win it.' / Mia: "Grandpa's café has your poster up now. The baker says it's crooked. It's not."
+4. Murtal. A short lap, long straights. — The factory brought a new floor. Lena: 'Show them what it can do.' / Lena: "New parts, same plan: learn, improve, bring both cars home."
+5. Old Airfield. Fast, cold, flat out. — The paddock has started to say your name the right way. / Raske: "Fast is a start. Fast every lap, that is a champion." (Nico: "Dad says rookies learn the hard way. We're both rookies. Race you clean on Sunday?")
+6. Ardennes. Teo's favourite. — 'The dip before the climb is a question. Answer it flat.' / Teo (memory): "Flat through the dip and up the hill, kid. Your heart lifts before the car does."
+7. Danube Valley. Tight, hot, relentless. — Saturday decides Sunday. / {team-mate}: "Saturday decides it here. I'll give you my tow in qualifying. Then we bring both cars home."
+8. North Sea. Banked corners, orange smoke. — Mia's whole class is watching. / Mia: "I'm calling my school project 'The Promise'."
+9. Parco. Nothing but speed. — Long straights, big slipstreams. Lena: 'Use every tow you can find. Brave, but clean.' / Raske: "Teo was fearless here. I hope he taught you that too." (Nico: "Parco is all slipstream. Want to trade tows in qualifying?")
+10. Hill Country. The last round. — Whatever happens, finish it the way Teo taught you. (In the title fight: "Everything comes down to this. N points behind. Teo's helmet is in the garage.") / Mia: "Whatever happens, Grandpa would be proud. (But WIN.)"
 
 **After each round**: the result card (P, points, championship position, goals MET / MISSED, +XP), then one voice: a win
 -> Mia ("YOU WON!!! I screamed so loud the dog hid under the bed.") and, if you beat him, Raske; a podium -> Mia; beat
