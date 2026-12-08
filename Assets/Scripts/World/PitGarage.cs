@@ -10,8 +10,9 @@
 //    reels, a fire extinguisher, a spare front wing, the engineers' desk with screens, a lollipop on its stand
 //  * on the lane: the team's colour inside the white box lines and its name painted between the box and the garage
 //  * the pit-wall stand: raised platform, desk with a bank of screens, stools, roof with a name fascia
-//  * people: an idle crew in team fire suits and helmets at every team's box (6 people), engineers in headsets at the desk
-//    and on the stand; the full animated crew (PitCrew.cs) replaces the idle one at a box while that box has a stop on.
+//  * people: a crew in team fire suits and helmets at work inside every team's garage (6 people: tyres on the trolleys and
+//    the stacks, the spare wing, the wheel rack, the timing screens), engineers in headsets at the desk and on the stand;
+//    the full animated crew (PitCrew.cs) replaces it at a box while that box has a stop on.
 //    Around the player's box the engineers and a mechanic are animated rigs (PeoplePits.cs), plus people walking.
 // Duplicated, not rebuilt per bay: ONE mesh per level of detail (detailed / simple / closed shutter for the bays no team
 // uses) is shared by every bay and drawn GPU-instanced (PitGarage.shader); per bay only the team colours and the row of its
@@ -38,6 +39,9 @@ public class PitGarage : MonoBehaviour
     // the race start's pull-out from the garages (PreRace.cs): every team's idle crew off its garage front (the cars
     // drive out through it); PeoplePits' walkers too
     public static bool PitOutClear;
+    // the garages' inner half width (the detailed bay's walls at +-this, its trolleys and stacks against them): PitCrew puts
+    // its garage mechanics at the trolleys by it
+    internal static float BayHalfWidth = 3.92f;
 
     // ---------------------------------------------------------------- state (of the live link; an older world's link only cleans up)
     GameObject owned; readonly List<Object> ownedAssets = new List<Object>();
@@ -123,7 +127,7 @@ public class PitGarage : MonoBehaviour
         mpb = new MaterialPropertyBlock();
         // the handedness of the bay frame (x along the lane, z to the garage): one pit side per circuit
         var b0 = bays[pb]; hsI = Vector3.Dot(Vector3.Cross(Vector3.up, b0.side), b0.fwd) >= 0f ? 1 : -1;
-        float HW = HalfWidth(pb) - 0.08f, gd = b0.garageDist;
+        float HW = HalfWidth(pb) - 0.08f, gd = b0.garageDist; BayHalfWidth = HW;
         // the shared meshes
         tspots.Clear();
         if (gfx >= 2) tplFine = Template(0, HW, gd);
@@ -264,21 +268,24 @@ public class PitGarage : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- the idle crews (rigged people posed once, baked)
-    // lane crew: in fire suits and helmets, at the garage front between the box and the garage, facing the lane or the
-    // incoming cars; ready crouches, folded arms, talking
+    // the crew at work inside the garage (Adi, Dec 8: no one standing about at the front; tyres, the spare wing, the wheel
+    // rack, the timing screens): in team fire suits and helmets, along the side walls and at the back, never on the front
+    // metre of the floor nor where the two cars stand in the garage before a start (1.8 m either side of the middle,
+    // 3.4 m in: |x| 0.85-2.75, 0.65-6.15 m in) or in front of it (the working lane)
     struct Who { public int body, gear, clip, clip2; public float mix, t, scale; public Vector3 pos; public float yaw; }
-    static readonly float[,] CrewAt = { // x, z from the garage front (- = towards the lane), facing x, z, clip, clip2, mix
-        { -2.9f, -1.25f, 0.25f, -1f, People.Crouch, People.Idle, 0.45f },
-        { -1.9f, -1.50f, -0.35f, -1f, People.Idle, -1, 0f },
-        { -0.7f, -1.20f, 0.30f, -1f, People.FoldArms, -1, 0f },
-        { 0.5f, -1.45f, -0.65f, -1f, People.Talk, -1, 0f },
-        { 1.7f, -1.25f, -1f, -0.45f, People.Idle, -1, 0f },
-        { 2.8f, -1.40f, -0.2f, -1f, People.Crouch, People.Idle, 0.55f },
+    static readonly float[,] CrewAt = { // x (wall: from the side wall, on x's side), z in from the garage front, facing x, z, clip, clip2, mix, wall
+        { -0.55f, 2.42f, 0f, -1f, People.Kneel, -1, 0f, 1f },      // on a knee at the left trolley's end, on its lower tyre
+        { 0.55f, 2.50f, 0f, -1f, People.Interact, -1, 0f, 1f },    // at the right trolley's end, on its upper tyre
+        { 0.50f, 4.20f, -0.1f, -1f, People.Interact, -1, 0f, 1f }, // the blankets on the right stack
+        { -0.40f, 4.00f, 0.1f, 1f, People.Interact, -1, 0f, 1f },  // on the spare front wing's end plate (left wall)
+        { -2.50f, 7.75f, 0f, 1f, People.Interact, -1, 0f, 0f },    // the wheels on the rack (back left)
+        { -1.70f, 6.75f, 0.5f, 1f, People.Idle, -1, 0f, 0f },      // the timing screens over the engineers' shoulders
     };
+    // (PitCrew's two garage mechanics do the first two jobs at a box with a stop on, where this crew is hidden)
 
     void BakeCrews()
     {
-        int n = liv.Length; float gd = Trackside.Bays[order[0]].garageDist;
+        int n = liv.Length; float gd = Trackside.Bays[order[0]].garageDist, HW = BayHalfWidth;
         var crew = new List<Who>(); var staff = new List<Who>();
         for (int i = 0; i < CrewAt.GetLength(0); i++)
         {
@@ -287,7 +294,8 @@ public class PitGarage : MonoBehaviour
             int seed = 300 + i * 37, pit = People.CrewBody(People.OMechanic, seed), body = pit >= 0 ? pit : People.BodyOf(seed, 0.1f);
             if (i == 0) crewPack = pit >= 0;
             if (crewPack != pit >= 0) body = People.BodyOf(seed, 0.1f); // (one material per bake)
-            Vector3 p = GB.Flip(new Vector3(CrewAt[i, 0], 0f, gd + CrewAt[i, 1]), hsI), f = GB.Flip(new Vector3(CrewAt[i, 2], 0f, CrewAt[i, 3]), hsI);
+            float cx = CrewAt[i, 7] > 0.5f ? Mathf.Sign(CrewAt[i, 0]) * (HW - Mathf.Abs(CrewAt[i, 0])) : CrewAt[i, 0];
+            Vector3 p = GB.Flip(new Vector3(cx, 0f, gd + CrewAt[i, 1]), hsI), f = GB.Flip(new Vector3(CrewAt[i, 2], 0f, CrewAt[i, 3]), hsI);
             crew.Add(new Who { body = body, gear = People.GHelmet, clip = (int)CrewAt[i, 4], clip2 = (int)CrewAt[i, 5], mix = CrewAt[i, 6], t = seed * 0.731f,
                                scale = People.HeightOf(seed, body), pos = p, yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg });
         }
@@ -439,8 +447,8 @@ public class PitGarage : MonoBehaviour
                 g.Person(1, seed + k, st, Vector3.forward, 0);
             }
         }
-        // a mechanic watching from the cabinets (arms crossed)
-        g.Person(2, seed + 5, new Vector3(HW - 1.5f, 0, zB - 1.25f), new Vector3(-0.35f, 0, -1f), 1);
+        // a mechanic at work at the roll cabinets' worktop (Adi, Dec 8: working, not standing with arms crossed)
+        g.Person(2, seed + 5, new Vector3(HW - 1.5f, 0, zB - 1.25f), new Vector3(0.1f, 0, 1f), 3);
         // spare front wing on its stand (left wall), tool trolley (right)
         {
             Vector3 c = new Vector3(-HW + 0.35f, 0, zF + 5.2f);

@@ -1,5 +1,5 @@
 // PitCrew.cs — an animated pit stop with a real F1-style pit crew. One crew (18 crew members, two engineers in headsets
-// and two mechanics watching from the garage door; their tools and four tyre pairs) is built once per circuit and re-used for
+// and two mechanics at work on the tyre trolleys inside the garage; their tools and four tyre pairs) is built once per circuit and re-used for
 // every stop; it is only drawn (and only animated) while a stop is on and within ~120 m of the camera.
 //
 //  * People: rigged low-poly humans (People.cs: Quaternius' CC0 Universal Base Characters, ~1.2-1.3k triangles, LOD1
@@ -13,21 +13,20 @@
 //    driver's white panels, gloves, boots, a full-face crew helmet in the livery; People.CrewBody / DressCrew, ~4.8k /
 //    1.7k / 0.6k tris), the two engineers the Rocketbox engineers (team shirts, headsets; mixed with the Mixamo Ch08 /
 //    Ch13 / Remy when the private pack is there; without people4 the stop crew are those too, in the crew helmet),
-//    recoloured in the team's colours by the same palette, 3 LODs by camera distance (Rig.SetLodAt); after the release
-//    some clap (mocap).
+//    recoloured in the team's colours by the same palette, 3 LODs by camera distance (Rig.SetLodAt). Adi (Dec 8): nobody
+//    raises a hand, points, pumps a fist, claps or cheers; after the release the crew just stand easy.
 //  * Animation: per role, keys (position on the box floor, facing, a pose) with Hermite paths (no stop-start at
 //    pass-through keys), eased with anticipation (weight back before the dash) and overshoot-and-settle. A pose is a
 //    clip, or two mixed (half-crouched ready = crouch + idle): idle, crouch, kneel-and-work (wheel gun), push / brace
-//    (jacks, side stabilisers), celebrate; engineers stand with a hand on the headset. Moving, the walk / jog / sprint
+//    (jacks, side stabilisers), work (the garage mechanics); engineers stand with a hand on the headset. Moving, the walk / jog / sprint
 //    cycle is blended in, its phase from the distance covered (no foot sliding, back-pedalling plays the walk backwards).
-//    Two-bone IK puts the hands on the gun at the nut, on the tyre, on the jack handle and on the car, raises an arm to
-//    signal "done" and both in the celebration (fist pumps); the head turns to what matters (the incoming car, the nut,
-//    the jack, the departing car). Staggered start / finish per person. Everything is a function of the stop clock
+//    Two-bone IK puts the hands on the gun at the nut, on the tyre, on the jack handle and on the car; the head turns to
+//    what matters (the incoming car, the nut, the jack, the departing car; the garage mechanics: their work). Staggered start / finish per person. Everything is a function of the stop clock
 //    (frozen shots still show a pose) apart from the idle clips' own life.
 //  * Stop (~2.4 s from the car stopping to the release, PitLane.Service): front jack in under the nose as the car stops,
 //    rear jack in from the side, car up 8 cm (0.15-0.45 s), guns on, old wheels off (0.72 s) and carried away, new wheels
-//    on (1.06 s, compound band), guns tightened, gunners stand and signal, jacks down (1.7-1.95 s), release light green
-//    (2.12 s), car away (2.4 s), jacks swung clear, crew celebrate. The crew works ON THE REAL CAR (the player's model or
+//    on (1.06 s, compound band), guns tightened, gunners stand, jacks down (1.7-1.95 s), release light green
+//    (2.12 s), car away (2.4 s), jacks swung clear, crew stand easy. The crew works ON THE REAL CAR (the player's model or
 //    the rival's model in view): its clock is the run's (PitRun.Clock), the car is lifted (LateUpdate), its wheels are
 //    hidden while off, and the compound band changes when the new wheels go on. A longer stop (wing change) holds at Hold.
 //  * Props = 1 draw call (tyres, wheel guns with hoses to the gantry reels, quick-lift jacks, the release light on the
@@ -73,13 +72,7 @@ public class PitCrew : MonoBehaviour
         Brace0 = P(People.Push, 0.86f, People.Idle, 0.5f),
         Brace = P(People.Push, 0.66f),
         HoldCar = P(People.Push, 0.80f, People.Crouch, 0.35f),
-        Signal = P(People.Idle, 0.93f, rl: 1f),
-        Point = P(People.Idle, 0.93f, pt: 1f),
-        Cheer = P(People.Celebrate, 0.945f, rl: 1f, rr: 1f),
-        Clap = P(People.MClap, 0.94f),
-        Fist = P(People.Celebrate, 0.935f, People.Idle, 0.4f, rl: 1f),
-        Crossed = P(People.FoldArms, 0.925f),
-        Hips = P(People.Talk, 0.93f);
+        Work = P(People.Interact, 0.93f); // (Adi, Dec 8: no raised arms, pointing, fist pumps or cheering; the garage mechanics work)
 
     // u = towards the garage, f = along the car, a = facing (0 = nose, 90 = garage), w = hands on; e = ease into it (0 smooth,
     // 1 overshoot, 2 anticipation). Evaluated: p .. q2 by x (the eased blend between the two keys around the time)
@@ -89,12 +82,12 @@ public class PitCrew : MonoBehaviour
     const int Gun = 0, Off = 1, On = 2, FJack = 3, RJack = 4, Helper = 5, Rel = 6, Ext = 7, Eng = 8, Watch = 9;
     sealed class Person
     {
-        public int role, corner, side, kind, seed, cheer, body, gear, outfit;
+        public int role, corner, side, kind, seed, body, gear, outfit;
         public bool pack; // a body of the pit crew pack (People.CrewBody: Crew1-3), dressed with DressCrew
         public float scale, delay, gunW;
         public Key[] keys; public float[] phase;
         public People.Rig rig;
-        public Vector3 dropSpot, dropAx, ground, handL, handR, tyre, tyreAx, tip, pivot, hdir, gunAt, foreDir; public float yaw;
+        public Vector3 dropSpot, dropAx, ground, handL, handR, tyre, tyreAx, tip, pivot, hdir, gunAt, foreDir, work; public float yaw; // work: what a garage mechanic works on
     }
     const int NPeople = 22;
 
@@ -264,7 +257,6 @@ public class PitCrew : MonoBehaviour
         {
             int kind = i < 18 ? KCrew : i < 20 ? KEng : KMech;
             var p = new Person { kind = kind, seed = i * 13 + 5, delay = 0.09f * Rnd(i, 8) };
-            p.cheer = (int)(Rnd(i, 9) * 2.999f);
             // the stop crew and the garage mechanics: the pit crew pack (Crew1-3: the driver's overalls and a crew helmet in
             // the team livery; Adi: our own crew, not the old models), else the old bodies; the engineers stay in team shirts
             int pit = kind != KEng ? People.CrewBody(People.OMechanic, p.seed) : -1;
@@ -381,13 +373,17 @@ public class PitCrew : MonoBehaviour
         for (int c = 0; c < 4; c++) { Person p = crew[n++]; p.role = On; p.corner = c; p.keys = OnKeys(c, p); }
         crew[n].role = FJack; crew[n++].keys = null; crew[n].role = RJack; crew[n++].keys = null;
         for (int s = -1; s <= 1; s += 2) { Person p = crew[n++]; p.role = Helper; p.side = s; p.keys = HelperKeys(s, p); }
-        { Person p = crew[n++]; p.role = Rel; float ar = Mathf.Atan2(-2.0f, -(frontEnd + 0.8f)) * Mathf.Rad2Deg; p.keys = Still(p, 2.0f, frontEnd + 0.8f, ar, Stand, (1.95f, Stand), (2.14f, Point), (2.6f, Point), (2.95f, Fist)); }
+        { Person p = crew[n++]; p.role = Rel; float ar = Mathf.Atan2(-2.0f, -(frontEnd + 0.8f)) * Mathf.Rad2Deg; p.keys = Still(p, 2.0f, frontEnd + 0.8f, ar, Stand, (2.6f, Rest)); }
         { Person p = crew[n++]; p.role = Ext; p.keys = Still(p, 2.5f, rearEnd - 0.4f, -80f, Rest); }
         float gd = garageDist;
-        { Person p = crew[n++]; p.role = Eng; p.keys = Still(p, gd + 1.0f, -1.0f, -105f, Rest, (2.6f, Rest), (2.9f, Fist)); }
+        { Person p = crew[n++]; p.role = Eng; p.keys = Still(p, gd + 1.0f, -1.0f, -105f, Rest); }
         { Person p = crew[n++]; p.role = Eng; p.keys = Still(p, gd + 0.9f, 1.2f, -78f, Rest); }
-        { Person p = crew[n++]; p.role = Watch; p.side = 0; p.keys = Still(p, gd + 0.5f, -2.4f, -70f, Crossed, (2.55f, Crossed), (2.75f, Rest), (2.95f, Cheer)); } // (the arms down to his sides first, then up: unfolding straight into the cheer swept the hands through his helmet)
-        { Person p = crew[n++]; p.role = Watch; p.side = 1; p.keys = Still(p, gd + 0.5f, 2.4f, -112f, Hips, (2.6f, Hips), (2.9f, Fist)); }
+        // the two garage mechanics at work inside the garage on the tyre trolleys by the front corners, the same two jobs as
+        // the idle crew PitGarage hides at this box (PitGarage.CrewAt): on a knee at the left trolley's end on its lower
+        // tyre, standing at the right one's on its upper tyre (clear of the front metre of the floor)
+        float hw = PitGarage.BayHalfWidth;
+        { Person p = crew[n++]; p.role = Watch; p.side = 0; p.work = new Vector3(gs * (gd + 2.0f), 0.55f, -(hw - 0.62f)); p.keys = Still(p, gd + 2.42f, -(hw - 0.55f), -90f, Kneel); }
+        { Person p = crew[n++]; p.role = Watch; p.side = 1; p.work = new Vector3(gs * (gd + 2.0f), 1.3f, hw - 0.62f); p.keys = Still(p, gd + 2.5f, hw - 0.55f, -90f, Work); }
         foreach (var p in crew)
         {
             if (p.keys != null) Tangents(p.keys);
@@ -438,7 +434,7 @@ public class PitCrew : MonoBehaviour
 
     // ---------------------------------------------------------------- the choreography (keys per role; times in s, 0 = car stopped)
     float KeyYaw(float a) => Mathf.Atan2(gs * Mathf.Sin(a * Mathf.Deg2Rad), Mathf.Cos(a * Mathf.Deg2Rad)) * Mathf.Rad2Deg;
-    static Pose After(Person p) => p.cheer == 2 ? (People.Mocap && (p.seed & 2) != 0 ? Clap : Cheer) : p.cheer == 1 ? Fist : Rest; // after the release: some cheer (or clap), some pump a fist
+    static Pose After(Person p) => Rest; // after the release: arms down, calm (Adi: no cheering, fist pumps or clapping)
 
     Key[] GunKeys(int c, Person p)
     {
@@ -450,7 +446,7 @@ public class PitCrew : MonoBehaviour
             K(-0.46f, U(2.12f), f + sf * 0.6f, a, ReadyBack, 0f, 2),                       // weight back...
             K(-0.12f, U(0.8f), f + sf * 0.4f, a, Kneel, 0.75f, 1),                          // ...and down onto one knee at the wheel
             K(0.04f, U(0.8f), f + sf * 0.4f, a, Kneel, 1f), K(Hold, U(0.8f), f + sf * 0.4f, a, Kneel, 1f),
-            K(1.72f, U(1.25f), f + sf * 0.5f, a, Signal, 0f, 1), K(2.05f, U(1.3f), f + sf * 0.5f, a, Signal), // up, arm raised: done
+            K(1.72f, U(1.25f), f + sf * 0.5f, a, Stand, 0f, 1), K(2.05f, U(1.3f), f + sf * 0.5f, a, Stand), // up and a step back: done (no arm raised)
             K(2.4f, U(1.95f), f + sf * 0.75f, a, Stand), K(2.8f, U(2.0f), f + sf * 0.8f, a, After(p), 0f, 1), K(3.6f, U(2.0f), f + sf * 0.8f, a, Rest),
         };
     }
@@ -587,7 +583,7 @@ public class PitCrew : MonoBehaviour
             Jack(p, se, out Vector3 g, out float yaw, out _, out _, out _, out float hold);
             var kj = new Key { t = se, u = g.x, f = g.z, a = yaw, w = hold, p = Brace0, q2 = Brace, x = Lift(se) / LiftH };
             float ch = Smooth((se - 2.45f) / 0.35f);
-            if (ch > 0f) { kj.p = Brace0; kj.q2 = After(p); kj.x = p.cheer == 0 ? ch : BackOut(Mathf.Clamp01((se - 2.45f) / 0.35f)); }
+            if (ch > 0f) { kj.p = Brace0; kj.q2 = After(p); kj.x = ch; }
             return kj;
         }
         var k = Eval(p.keys, se); k.u *= gs; k.a = KeyYaw(k.a); return k;
@@ -617,6 +613,7 @@ public class PitCrew : MonoBehaviour
     // what a person looks at (crew space)
     Vector3 LookAt(Person p, float s, float lift)
     {
+        if (p.role == Watch) return p.work; // (the garage mechanics keep their eyes on their work)
         if (st != St.Run || s < -0.15f)
         {
             float d = st == St.Run ? Mathf.Min(0f, s) * 7f : -14f; // the car coming in from behind, out of the fast lane
@@ -781,7 +778,7 @@ public class PitCrew : MonoBehaviour
             case Rel: tl = Ro(new Vector3(-0.06f, 1.12f, 0.28f)); wl = 1f; break; // the release handset at the chest
             case Ext: tr = Ro(new Vector3(0.24f, 0.86f, 0.06f)); wr = 1f; break; // the extinguisher at the side
         }
-        // arms raised (signal "done", celebration with fist pumps after the release) and the release man pointing the car out
+        // arms raised / pointing (no pose uses them since Adi's Dec 8 ask; kept for the pose data's rl / rr / pt)
         // (both arms going up from a pose without: the arms' IK leads the clip blend, whose half-blended arms crossed in front)
         float xa = k.q2.rl > 0f && k.q2.rr > 0f && k.p.rl <= 0f && k.p.rr <= 0f ? Mathf.Clamp01(x * 2.5f) : x;
         float rl = Mathf.Lerp(k.p.rl, k.q2.rl, xa), rr = Mathf.Lerp(k.p.rr, k.q2.rr, xa), pt = Mathf.Lerp(k.p.pt, k.q2.pt, x);
@@ -800,7 +797,7 @@ public class PitCrew : MonoBehaviour
         if (folded || changing) FilmActor.SeparateForearms(r, r.tr.forward, r.tr.right, 1f, changing ? 0.16f : 0f);
         // head: look at what matters now, wandering a little
         {
-            Vector3 lt = LookAt(p, s, lift) + rx * (1.2f * (Mathf.PerlinNoise(rt * 0.27f, p.seed * 0.71f) - 0.5f));
+            Vector3 lt = LookAt(p, s, lift) + rx * ((p.role == Watch ? 0.3f : 1.2f) * (Mathf.PerlinNoise(rt * 0.27f, p.seed * 0.71f) - 0.5f));
             r.LookAt(F.MultiplyPoint3x4(lt), 0.85f);
         }
         p.handL = Fi.MultiplyPoint3x4(r.Palm(true)); p.handR = Fi.MultiplyPoint3x4(r.Palm(false)); p.foreDir = Fi.MultiplyVector(r.ForearmDir(false));
