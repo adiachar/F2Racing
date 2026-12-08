@@ -40,6 +40,9 @@ namespace FormulaSim
         // Dec 8 (Adi, card "Yes, fully"): only under braking (locked or dragging rears). Rears spun up by the engine get
         // nothing back: with it a car on full gas and full lock straightened itself at 38 deg instead of spinning.
         public double slideSideGrip = 0.5;
+        // the same for rears spun up by the engine (Adi, Dec 8 night, card "Half way": with 0 slides were too hard to
+        // catch, PhysicsCheck 'catch' 20 of 72 spun; 0.25: 10 of 72, and the car still spins on full gas and full lock)
+        public double slideSideGripPower = 0.25;
         public double wheelInertia = 1.8;    // kg m^2, both rear wheels + tyres + discs (est.)
         public double engineInertia = 0.045; // kg m^2, felt at the wheel x ratio^2
         public double track = 1.58;          // m, track width (1.9 m car, 280/375 mm tyres)
@@ -1162,11 +1165,12 @@ namespace FormulaSim
                 if (sv < 1e-6) return new RearForce { Fx = 0, Fy = 0, s = 0, kap = kap };
                 double f = Magic(c, sv * aPk, lrR);
                 double F = DRl * (sv > 1 ? Math.Max(f, 0.75) : f);
-                if (sv > 1 && c.slideSideGrip > 0 && sx < 0) // braking only: rears spun up by the engine let go (Adi, Dec 8)
+                double ssg = sx < 0 ? c.slideSideGrip : c.slideSideGripPower; // braking / rears spun up by the engine
+                if (sv > 1 && ssg > 0)
                 {
                     // past the peak: part of the side grip the slip took is given back (CarConfig.slideSideGrip)
                     double uy = syR / sv, want = Math.Sign(syR) * Math.Min(1, Math.Abs(syR));
-                    uy += (want - uy) * c.slideSideGrip * Math.Min(1, sv - 1);
+                    uy += (want - uy) * ssg * Math.Min(1, sv - 1);
                     double ux = Math.Sign(sx) * Math.Sqrt(Math.Max(0, 1 - uy * uy));
                     return new RearForce { Fx = F * ux, Fy = -F * uy, s = sv, kap = kap };
                 }
