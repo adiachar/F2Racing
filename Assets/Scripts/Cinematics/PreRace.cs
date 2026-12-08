@@ -124,7 +124,7 @@ public partial class GameManager
 
         // timings (s)
         const float DFlyCorner = 2.4f, DFlyGrid = 2.6f, DGarage = 2.2f, DGridWalk = 2.8f, DEdge = 1.9f, DCockpit = 3.8f;
-        const float DFlyPits = 3.0f, DVig = 2.6f, DBoxWalk = 3.2f, DWalk2 = 2.0f, DLaneOut = 5.0f, DPlayerOut = 4.2f; // (full, with a pit lane)
+        const float DFlyPits = 3.0f, DVig = 2.6f, DBoxWalk = 3.2f, DWalk2 = 2.0f, DLaneOut = 5.0f, DPlayerOut = 4.6f; // (full, with a pit lane)
         const float WalkV = 1.55f;          // m/s, the garage walk at most
         const float TvMain = 2.4f, Handover = 1.6f;
         const float Ign = 1.1f;             // ignition, from the start of the onboard shot
@@ -358,7 +358,7 @@ public partial class GameManager
             }
             // the cut behind his car: as the car in front of him pulls away, or (his box among the first) where the lane
             // shot left the field
-            if (pits && laneT0 >= 0f && playerT0 >= 0f) rcPlayer0 = Mathf.Max(oRel[nr] - DRel - 0.3f, playerT0 - laneT0 - LaneLead);
+            if (pits && laneT0 >= 0f && playerT0 >= 0f) rcPlayer0 = Mathf.Max(oRel[nr] - DRel + 0.2f, playerT0 - laneT0 - LaneLead);
         }
 
         // ---------------------------------------------------------------- the pit boxes and the way out
@@ -688,8 +688,8 @@ public partial class GameManager
             vBlob.Flush();
         }
         static float Yaw(Vector3 d) => Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
-        // the camera on a rival moment: over the engineer's shoulder onto him / from his car's front quarter, low and long
-        // onto his bowed head / high from the front quarter onto the cockpit as he climbs in
+        // the camera on a rival moment: over the engineer's shoulder onto him / across the cockpit from the car's other
+        // side onto his bowed head / high from the front quarter onto the cockpit as he climbs in
         void VigCam(float u, out Vector3 pos, out Quaternion rot, out float fov)
         {
             float e = Smooth(u); Vector3 up = Vector3.up;
@@ -707,9 +707,9 @@ public partial class GameManager
             }
             else if (kind == VLean)
             {
-                pos = vO + vF * (2.9f - 0.3f * e) + vS * (2.4f - 0.15f * e); pos.y = GroundAt(pos, vO.y) + 1.3f;
-                Vector3 subj = vD.rig.b[People.JHead].position - up * 0.2f;
-                fov = Fit(Mathf.Lerp(28f, 25f, e));
+                pos = vO - vS * (1.55f - 0.1f * e) + vF * (1.25f - 0.2f * e); pos.y = GroundAt(pos, vO.y) + 1.75f; // (across the cockpit: his bowed head, his hands on the halo)
+                Vector3 subj = vD.rig.b[People.JHead].position - up * 0.18f;
+                fov = Fit(Mathf.Lerp(31f, 27f, e));
                 rot = Aim(pos, subj, fov, 0f, 0.1f) * Shake(0.18f, 0.6f, 43.7f);
             }
             else
@@ -1056,10 +1056,10 @@ public partial class GameManager
             lane.Pos(um + 1, lane.side * qm, out double fx, out double fy); lane.Pos(um, lane.side * (qm + 1), out double gx, out double gy);
             Vector3 m = new Vector3((float)mx, 0f, (float)my); m.y = GroundAt(m, g.model.transform.position.y);
             Vector3 f = Flat(new Vector3((float)(fx - mx), 0f, (float)(fy - my))), o = Flat(new Vector3((float)(gx - mx), 0f, (float)(gy - my)));
-            Vector3 a = m - o * 64f - f * 85f + up * 42f, b = m - o * 19f - f * 30f + up * 9f;
+            Vector3 a = m - o * 64f - f * 85f + up * 42f, b = m - o * 13f - f * 25f + up * 13f;
             pos = Above(Vector3.Lerp(a, b, e), 3f);
-            fov = Fit(Mathf.Lerp(56f, 46f, e));
-            rot = Aim(pos, m + o * 0.5f + up * 0.6f, fov, 0f, -0.05f) * Shake(0.18f, 0.4f, 5.9f);
+            fov = Fit(Mathf.Lerp(56f, 48f, e));
+            rot = Aim(pos, m + o * 0.5f + up * 0.6f, fov, 0f, 0f) * Shake(0.18f, 0.4f, 5.9f);
         }
         // (pits) 3a. the team's box: wide and high from the fast lane over his car, he walks out of the back of the garage
         //    towards it (a slow push in)
@@ -1070,7 +1070,7 @@ public partial class GameManager
             pos = c - outer * (6.4f - 0.6f * e) + f * (along + 2.6f - 0.5f * e); pos.y = GroundAt(pos, c.y) + 2.5f - 0.3f * e;
             Vector3 subj = Vector3.Lerp(rigPos + Vector3.up * 1.2f, c + Vector3.up * 0.6f, 0.25f);
             Vector3 right = Vector3.Cross(Vector3.up, subj - pos).normalized;
-            fov = Fit(Mathf.Lerp(40f, 35f, e));
+            fov = Fit(Mathf.Lerp(36f, 31f, e));
             rot = Aim(pos, subj, fov, 0.12f * Sgn(Vector3.Dot(f, right)), 0.04f) * Shake(0.25f, 0.7f, 9.7f);
         }
         // (pits) 3b. from inside the garage, behind him and to one side at head height, as he walks out to his car
@@ -1306,7 +1306,7 @@ public partial class GameManager
             for (int i = 0; i + 1 < FullNames.Length; i += 2) if (FullNames[i] == n) return FullNames[i + 1];
             return n ?? "";
         }
-        const float TagSz = 8.5f;
+        const float TagSz = 9.5f;
         void BuildTags(int slot, string driver)
         {
             int ns = nr + 1; slotCar = new int[ns]; tagName = new string[ns]; tagPos = new string[ns]; tagCol = new Color[ns];
@@ -1320,8 +1320,8 @@ public partial class GameManager
             if (slot >= 0 && slot < ns) { slotCar[slot] = -1; tagName[slot] = (driver ?? "").ToUpperInvariant(); tagCol[slot] = suit; }
             for (int sl = 0; sl < ns; sl++) { tagPos[sl] = (sl + 1).ToString(System.Globalization.CultureInfo.InvariantCulture); if (tagName[sl] == null) tagName[sl] = ""; }
         }
-        // the name tags over the cars ahead of the run's camera (from 3.5 to 38 m ahead), the nearest drawn last: the grid
-        // position on the team colour, the full name on a dark plate; his own underlined in the accent
+        // the name tags just over the cars ahead of the run's camera (the nearest rows: 3.5 to 26 m ahead), the nearest drawn
+        // last: the grid position on the team colour, the full name on a dark plate; his own underlined in the accent
         void Tags(float lb)
         {
             if (tagName == null) return;
@@ -1336,18 +1336,18 @@ public partial class GameManager
                 }
             }
             var cam = g.cam; Vector3 cp = cam.transform.position, cf = Flat(cam.transform.forward);
-            float H = Screen.height, h = UiKit.U(17f);
+            float H = Screen.height, h = UiKit.U(19f);
             for (int sl = tagName.Length - 1; sl >= 0; sl--)
             {
                 int k = slotCar[sl]; Vector3 p;
                 if (k < 0) p = g.model.transform.position;
                 else { if (k >= g.rivals.Count) continue; var c = g.rivals[k].car; p = new Vector3((float)c.x, 0f, (float)c.y); p.y = GroundAt(p, cp.y - 1.5f); }
                 float ahead = Vector3.Dot(p - cp, cf);
-                float a = Mathf.Clamp01((ahead - 3.5f) / 2.5f) * Mathf.Clamp01((38f - ahead) / 9f);
+                float a = Mathf.Clamp01((ahead - 3.5f) / 2.5f) * Mathf.Clamp01((26f - ahead) / 7f);
                 if (a <= 0.01f) continue;
-                Vector3 sp = cam.WorldToScreenPoint(p + Vector3.up * 1.32f);
+                Vector3 sp = cam.WorldToScreenPoint(p + Vector3.up * 1.02f); // (the top of the halo)
                 if (sp.z < 0.5f) continue;
-                float pw = tagPW[sl], nw = tagW[sl], x = sp.x - (pw + nw) * 0.5f, y = H - sp.y - h;
+                float pw = tagPW[sl], nw = tagW[sl], x = sp.x - (pw + nw) * 0.5f, y = H - sp.y - h - UiKit.U(4f);
                 if (y < lb + UiKit.U(2f) || y > H - lb - h) continue;
                 Color tc = tagCol[sl];
                 UiKit.PushAlpha(a);
