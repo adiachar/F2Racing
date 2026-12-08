@@ -23,9 +23,9 @@
 // instanced draws in all (detailed within ~36-50 m of the camera, simple beyond, closed shutters); the crews one draw per
 // box within ~160 m (~10k triangles within 28 m, ~3.6k beyond), the engineers one more (Medium and up). Nothing per frame but
 // a distance check per bay (no allocations).
-// A race start from the pits (GameManagerFormation): both of a team's cars stand in its garage, 1.8 m either side of the
-// middle, 3.4 m in; the floor in front of them is kept clear (tyre sets at the edges, jacks behind the desk) and the idle
-// crews are hidden while they drive out (PitOutClear).
+// The race start's cinematic (PreRace.cs): both of a team's cars stand in its garage, 1.8 m either side of the middle,
+// 3.4 m in; the floor in front of them is kept clear (tyre sets at the edges, jacks behind the desk) and the idle crews
+// are hidden while they pull out (PitOutClear).
 // Teams: every team of the grid has its box from the start (Livery.Teams by team index, PitGarage.TeamBay: the bays
 // nearest the start line, the player's first), whatever the session; PitCrew.Init / SetTeams confirms the race's teams.
 // The holder lives OUTSIDE the world root (a link object under the root destroys it with the world), so the light bake
@@ -35,8 +35,8 @@ using UnityEngine;
 
 public class PitGarage : MonoBehaviour
 {
-    // the formation lap's way out of the pits (GameManagerFormation.cs): every team's idle crew off its garage front (the
-    // cars drive out through it); PeoplePits' walkers too
+    // the race start's pull-out from the garages (PreRace.cs): every team's idle crew off its garage front (the cars
+    // drive out through it); PeoplePits' walkers too
     public static bool PitOutClear;
 
     // ---------------------------------------------------------------- state (of the live link; an older world's link only cleans up)
@@ -456,7 +456,7 @@ public class PitGarage : MonoBehaviour
             for (int k = 0; k < 4; k++) g.Box(t + new Vector3((k & 1) * 0.4f - 0.2f, 0.04f, (k >> 1) * 0.36f - 0.18f), new Vector3(0.03f, 0.04f, 0.03f), Black);
         }
         // quick-lift jacks parked behind the engineers' desk, lying across the garage (the garage front is where the two
-        // cars stand before a race start: they drive out over it, GameManagerFormation), wheel guns laid ready with hoses
+        // cars stand before a race start: they pull out over it, PreRace.cs), wheel guns laid ready with hoses
         // to the wall reels, extinguisher
         for (int s = -1; s <= 1; s += 2)
         {
@@ -724,7 +724,7 @@ public class PitGarage : MonoBehaviour
             else g.Box(lb + new Vector3(0, 1.62f, 0), new Vector3(0.02f, 0.25f, 0.25f), TP);
         }
         // tyre sets at the garage front, at the bay's edges (both cars drive out of the garage between them before a race
-        // start, GameManagerFormation; >= 0.2 m clear)
+        // start, PreRace.cs; >= 0.2 m clear)
         for (int k = 0; k < 2; k++)
         {
             float x = (k == 0 ? -1f : 1f) * 3.2f;

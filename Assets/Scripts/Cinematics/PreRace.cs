@@ -7,9 +7,9 @@
 //  1. two drone shots (wide, 48-64 deg, eased drift): high over the showcase corner (the longest sustained bend in the
 //     second half of the lap), then down over the start straight onto the team's garage
 //  2. the player's car stands in its pit box (PitRun.InBox, posed every frame: no physics), every rival in its team's
-//     garage, two side by side, nose to the lane (Adi, Dec 7; GameManager.PitOutLayout; drawn there only: their physics
-//     stays held on the grid; RivalBox, GameManager's draw). (Where that layout is not possible: the first car of each
-//     team in its team's box, its team-mate in the garage behind it, as before, and the old ending 4-5 below.) The driver (People.cs rig, helmet on, race suit in the team colours: the menu driver's look, MenuStudio.cs)
+//     garage, two side by side, nose to the lane (Adi, Dec 7; PitOutLayout; drawn there only: their physics stays held
+//     on the grid; RivalBox, GameManager's draw). (Where that layout is not possible: the first car of each team in its
+//     team's box, its team-mate in the garage behind it; they stay there.) The driver (People.cs rig, helmet on, race suit in the team colours: the menu driver's look, MenuStudio.cs)
 //     walks from the back of the garage to the car (wide from the fast lane, then low at the nose), stands at the
 //     cockpit edge with a hand on the tub and looks into the cockpit (no reach for the visor: Adi, Dec 7). With the driver pack's separate helmet
 //     (People.DriverHelmet) he walks bare-headed with the helmet in his outer hand and, at the cockpit edge, lifts it
@@ -21,13 +21,14 @@
 //     a dip to black, then his eyes: hands on the wheel, the visor comes down, ignition (the wheel display
 //     lights up, LED sweep), the engine catches with two blips; the pit crew stands round the car (PitCrew, its stop
 //     clock held just before the release)
-//  4. the end of the film: the formation lap starts right here in the pits (GameManagerFormation.cs, Adi Dec 7): the
-//     starting-tyres card over the car in its box, then every car drives out of the pits, the way out and one lap back
-//     to the grid are the formation lap; then the lights.
-//  (old ending, where the layout is not possible: 4. the release: the light goes green, the car pulls out of the box
-//     and the crew steps away (low from the fast lane), then a cut to the pit exit: the last metres down the lane at the
-//     80 km/h limiter (driven, not simulated); 5. a dip to black: the car is in its grid slot; a low TV shot down the
-//     grid, then the starting-tyres card (TyrePit.cs), the formation lap from the grid and the lights.)
+//  4. the release: the light goes green, the car pulls out of the box and the crew steps away (low from the fast lane;
+//     the lane's own path, PitLane.cs, as a function of time: driven, not simulated), then high along the garage row:
+//     the field pulls out of the garages too (Adi, Dec 8: every car moves out, none is seen all the way out). Each
+//     rival rolls straight out of its garage, nose first, from a moment of its own after the release (0.1-2.1 s; the
+//     team-mate in the player's own garage waits for the crew), and slows to a stop on the working lane, clear of the
+//     fast lane (RollOut; the idle crews and the walkers step off the garage fronts: PitGarage.PitOutClear)
+//  5. a dip to black: the car is in its grid slot; a low TV shot down the grid, then the starting-tyres card
+//     (TyrePit.cs), the formation lap from the grid (GameManagerFormation.cs, as before Dec 7) and the lights.
 //  Without a pit lane: the drones, the driver walks up to his car on the grid, the cockpit, the grid, the formation lap.
 // While it runs the race clock is held at 0 (GameManagerStart: StartInput / StartAfterStep / PreRaceRevs), so every car
 // stays held on its brakes in its slot and the lights wait. The HUD is replaced by F1-TV lower-third captions, a "TAP TO
@@ -51,13 +52,37 @@ public partial class GameManager
 
     bool PreRaceHold => intro != null;                              // race clock held, cars on their brakes (GameManagerStart)
     float PreRaceThrottle => intro != null ? intro.Throttle : 0f;  // the engine-start blips (grid revs)
-    bool PreRaceCarPosed => (intro != null && intro.Posed) || FormPlayerPosed; // the car is in its pit box / the pit lane: no physics step (GameManager.Update; the formation lap's way out of the pits too)
+    bool PreRaceCarPosed => intro != null && intro.Posed;           // the car is in its pit box / the pit lane: no physics step (GameManager.Update)
     // GameManager.Update, the rivals' draw: rival i drawn in its team's pit box / garage while the player's car is in the
-    // pits (its physics stays on the grid: a pose for the picture only)
-    bool PreRaceRivalBox(int i, out double x, out double y, out double h)
+    // pits (its physics stays on the grid: a pose for the picture only); roll: m it has rolled out of its garage (wheels)
+    bool PreRaceRivalBox(int i, out double x, out double y, out double h, out float roll)
     {
-        if (intro != null) return intro.RivalBox(i, out x, out y, out h);
-        x = y = h = 0; return false;
+        if (intro != null) return intro.RivalBox(i, out x, out y, out h, out roll);
+        x = y = h = 0; roll = 0f; return false;
+    }
+
+    // the race start's picture of the garages (Adi, Dec 7): every rival in its team's garage, nose to the lane, two side
+    // by side (the team's first in grid order on the downstream side, the second upstream; a car of the player's own bay
+    // upstream: he walks out past the middle). u, lat: the car centre's lane distance and signed offset (PitLane).
+    // false: not here (no pit lane or crew, a rival without a bay, a third car in one bay): PreRace's older picture.
+    const double PitCarIn = 3.4, PitCarSide = 1.8; // a car in its garage: centre this far inside the garage front, this far off the bay's middle
+    bool PitOutLayout(double[] u, double[] lat)
+    {
+        var lane = Trackside.Lane; var pc = pitCrew;
+        if (lane == null || pc == null || !PitLaneOn || u == null || lat == null || u.Length < rivals.Count || lat.Length < rivals.Count) return false;
+        int nb = System.Math.Min(lane.bayU.Length, Trackside.Bays.Count), pb = pc.PlayerBay;
+        if (pb < 0 || pb >= nb) return false;
+        var used = new int[nb]; used[pb] = 1; // (the player's bay: one place left, upstream)
+        for (int i = 0; i < rivals.Count; i++)
+        {
+            int b = rivals[i].pitBay;
+            if (b < 0 || b >= nb || used[b] >= 2) return false;
+            var bay = Trackside.Bays[b];
+            if (bay.garageDist < 1f || bay.garageDist > 40f || lane.bayU[b] < lane.sEntry + 20 || lane.bayU[b] > lane.sExit - 40) return false;
+            u[i] = lane.bayU[b] + (used[b]++ == 0 ? PitCarSide : -PitCarSide);
+            lat[i] = lane.bayLat[b] + lane.side * (bay.garageDist + PitCarIn);
+        }
+        return true;
     }
 
     // StartSession, after the car is reset: the intro, if this is a race start and the setting wants it
@@ -115,13 +140,13 @@ public partial class GameManager
     sealed class PreRace
     {
         public const float SkipFade = 0.3f;
-        enum K { FlyCorner, FlyGrid, FlyPits, Garage, GridWalk, Edge, Cockpit, BoxOut, PitExit, GridTv, Climb }
+        enum K { FlyCorner, FlyGrid, FlyPits, Garage, GridWalk, Edge, Cockpit, BoxOut, PitsOut, GridTv, Climb }
         sealed class Cap { public string eyebrow, title, sub, block; public float from; }
         struct Shot { public K k; public float t0, dur; public Cap cap; }
 
         // timings (s)
         const float DFlyCorner = 2.4f, DFlyGrid = 2.6f, DGarage = 2.2f, DGridWalk = 2.8f, DEdge = 1.9f, DCockpit = 3.8f;
-        const float DBoxWalk = 3.2f, DBoxOut = 3.3f, DPitExit = 3.0f; // (full, with a pit lane: the garage walk, the release, the pit exit)
+        const float DBoxWalk = 3.2f, DBoxOut = 2.6f, DPitsOut = 2.6f; // (full, with a pit lane: the garage walk, the release, the field pulling out)
         const float MoveDelay = 0.4f;       // the car pulls away this long into the release shot (the crew's light goes green first)
         const float CrewHeld = 2.0f;        // the crew's stop clock while the car waits (PitCrew: jacks down, guns off; green 2.12, release 2.4)
         const float WalkV = 1.55f;          // m/s, the garage walk at most
@@ -131,6 +156,12 @@ public partial class GameManager
         const float ClimbHold = 0.25f;      // the climb's last pose (seated, hands on the wheel) held into the dip
         const float WalkLead = 0.6f;        // he is already walking as the grid-walk shot opens
         const float GarageCarIn = 3.65f;    // a team-mate's car in the garage: its centre this far inside the garage front (the floor's car outline)
+        // a rival pulling out of its garage (RollOut): accel, speed (m/s); where it starts to slow, and the soft stop past it
+        // (2.5 + 3 = 5.5 m: the nose 0.65 m past the working lane's line, 2.9 m clear of a car in the fast lane)
+        const float RollA = 1.6f, RollV = 3.0f, RollKnee = 2.5f, RollSoft = 3.0f;
+        // TEMP (tuning, shot mode only): the pull-out shot's camera (m along the lane from the box, m out from the box line
+        // to the garages, height) and aim, fov, how much it follows his car, drift over the shot
+        readonly float PoU = -30f, PoQ = -9f, PoH = 7f, PaU = 14f, PaQ = 4f, PoFov = 38f, PoFollow = 0.25f, PoDrift = 3f, PaDrift = 6f;
         const float WalkTime = DGridWalk + WalkLead - 0.45f; // ... and stops at the cockpit just before its end
         static readonly Color HelmetCol = new Color(1f, 0.82f, 0.18f); // the player's helmet (CarModel.PlayerHelmet)
         static readonly int DashId = Shader.PropertyToID("_Dash"), LedId = Shader.PropertyToID("_Led");
@@ -142,17 +173,30 @@ public partial class GameManager
         float ignAt = -1f, walkStart, walkTime, edgeEnd = -1f, dipAt = -1f; // dipAt: the cut into the onboard (a dip to black)
         public bool Valid => shots.Count > 0;
         // the pit box and the pit lane (full, with a pit lane): the car posed on its lane path until the cut to the grid
-        readonly bool pits, pitOut; readonly int bay; PitRun boxRun; readonly PitLane lane; // pitOut: the formation lap starts here in the pits (GameManagerFormation.cs)
-        float moveAt = -1f, exitAt = -1f, cutAt = -1f, crewFrom = -1f, crewT = CrewHeld; bool crewOn; System.Func<float> crewClock;
-        double uMoveEnd, uExit0;
+        readonly bool pits, pitOut; readonly int bay; PitRun boxRun; readonly PitLane lane; // pitOut: every rival in a garage (PitOutLayout), they pull out at the release
+        float moveAt = -1f, cutAt = -1f, crewFrom = -1f, crewT = CrewHeld; bool crewOn; System.Func<float> crewClock;
         public bool Posed => boxRun != null;
-        // the rivals in the pits (drawn only, while the player's car is in its pit sequence): pose per rival, ok = placed
-        readonly double[] rbX, rbY, rbH; readonly bool[] rbOk;
-        public bool RivalBox(int i, out double x, out double y, out double h)
+        // the rivals in the pits (drawn only, while the player's car is in its pit sequence): pose per rival, ok = placed;
+        // rbGo: s after the release it starts to pull out of its garage (-1: it stays)
+        readonly double[] rbX, rbY, rbH; readonly bool[] rbOk; readonly float[] rbGo;
+        public bool RivalBox(int i, out double x, out double y, out double h, out float roll)
         {
             bool on = boxRun != null && rbOk != null && i >= 0 && i < rbOk.Length && rbOk[i];
-            x = on ? rbX[i] : 0; y = on ? rbY[i] : 0; h = on ? rbH[i] : 0;
+            x = on ? rbX[i] : 0; y = on ? rbY[i] : 0; h = on ? rbH[i] : 0; roll = 0f;
+            if (on && rbGo != null && rbGo[i] >= 0f && moveAt > 0f)
+            {
+                roll = RollOut(T - moveAt - rbGo[i]);
+                x += System.Math.Cos(h) * roll; y += System.Math.Sin(h) * roll;
+            }
             return on;
+        }
+        // m a rival has rolled out of its garage t s after it pulled away: up to RollV, then a soft stop on the working lane
+        static float RollOut(float t)
+        {
+            if (t <= 0f) return 0f;
+            const float tA = RollV / RollA;
+            float f = t < tA ? 0.5f * RollA * t * t : 0.5f * RollA * tA * tA + RollV * (t - tA);
+            return f <= RollKnee ? f : RollKnee + RollSoft * (1f - Mathf.Exp(-(f - RollKnee) / RollSoft));
         }
         public bool BackToBox(float t) => pits && boxRun == null && cutAt > 0f && t < cutAt; // shot mode: the car has left its box already
         public float Total => total;
@@ -231,8 +275,9 @@ public partial class GameManager
                 }
                 catch (System.Exception e) { Debug.LogWarning("PreRace: no pit box (" + e.Message + ")"); if (boxRun != null) boxRun.Cancel(); boxRun = null; pits = false; }
             }
-            // every rival in its team's garage, two side by side, nose to the lane (GameManager.PitOutLayout: the formation
-            // lap then starts here, every car drives out of the pits; Adi, Dec 7)
+            // every rival in its team's garage, two side by side, nose to the lane (PitOutLayout, Adi Dec 7); at the release
+            // they pull out too, each from a moment of its own (Adi, Dec 8), but the team-mate in the player's garage: it
+            // waits for the crew round the box
             if (pits)
             {
                 try
@@ -242,15 +287,16 @@ public partial class GameManager
                     pitOut = g.PitOutLayout(ou, ol);
                     if (pitOut)
                     {
-                        rbX = new double[nr]; rbY = new double[nr]; rbH = new double[nr]; rbOk = new bool[nr];
+                        rbX = new double[nr]; rbY = new double[nr]; rbH = new double[nr]; rbOk = new bool[nr]; rbGo = new float[nr];
                         for (int i = 0; i < nr; i++)
                         {
                             lane.Pos(ou[i], ol[i], out rbX[i], out rbY[i]); lane.Pos(ou[i], ol[i] - lane.side, out double xl, out double yl);
                             rbH[i] = System.Math.Atan2(yl - rbY[i], xl - rbX[i]); rbOk[i] = true;
+                            rbGo[i] = g.rivals[i].pitBay == bay ? -1f : 0.1f + 2f * Mathf.Repeat(0.618034f * (i + 1), 1f);
                         }
                     }
                 }
-                catch (System.Exception e) { Debug.LogWarning("PreRace: no pit-out (" + e.Message + ")"); pitOut = false; }
+                catch (System.Exception e) { Debug.LogWarning("PreRace: no pit-out (" + e.Message + ")"); pitOut = false; rbGo = null; }
             }
             // (no pit-out here: every rival in its team's pit box (the first of the team, in grid order) or garage (the
             // second); a third of a team, a box that is the player's or no box at all: stays on the grid)
@@ -341,6 +387,14 @@ public partial class GameManager
                 catch (System.Exception e) { Debug.LogWarning("PreRace: no driver rig (" + e.Message + ")"); DestroyRig(); rigOk = false; }
             }
 
+            if (g.shotIntro) // TEMP tuning
+            {
+                var q = DebugShots.Query();
+                PoU = DebugShots.GetF(q, "pou", PoU); PoQ = DebugShots.GetF(q, "poq", PoQ); PoH = DebugShots.GetF(q, "poh", PoH);
+                PaU = DebugShots.GetF(q, "pau", PaU); PaQ = DebugShots.GetF(q, "paq", PaQ); PoFov = DebugShots.GetF(q, "pof", PoFov);
+                PoFollow = DebugShots.GetF(q, "pfw", PoFollow); PoDrift = DebugShots.GetF(q, "pod", PoDrift); PaDrift = DebugShots.GetF(q, "pad", PaDrift);
+            }
+
             // the running order
             if (pits)
             {
@@ -348,7 +402,8 @@ public partial class GameManager
                 if (rigOk) { Add(K.Garage, DBoxWalk, capDriver); Add(K.GridWalk, DGridWalk - 0.4f, null); Add(K.Edge, DEdge, null); AddClimb(); }
                 else capDriver.from = 0.9f;
                 Add(K.Cockpit, DCockpit, rigOk ? null : capDriver);
-                if (!pitOut) { Add(K.BoxOut, DBoxOut, null); Add(K.PitExit, DPitExit, capPit); Add(K.GridTv, TvMain, capGrid); } // (pit-out: the formation lap takes it from the box)
+                Add(K.BoxOut, DBoxOut, null); Add(K.PitsOut, DPitsOut, capPit); // (the release, the field pulls out; no pit exit: Adi, Dec 8)
+                Add(K.GridTv, TvMain, capGrid);
             }
             else
             {
@@ -372,17 +427,9 @@ public partial class GameManager
                 if (s.k == K.GridWalk && !pits) walkStart = s.t0 - WalkLead;
                 if (s.k == K.Garage && pits) { walkStart = s.t0 - 0.3f; walkTime = DBoxWalk + DGridWalk - 0.4f + 0.3f - 0.45f; }
                 if (s.k == K.BoxOut) moveAt = s.t0 + MoveDelay;
-                if (s.k == K.PitExit) exitAt = s.t0;
                 if (s.k == K.GridTv && pits) cutAt = s.t0;
             }
-            if (pits)
-            {
-                // the release shot accelerates the car out of the box to the limiter; the pit-exit shot then shows its last
-                // metres to the end of the lane (a cut: the middle of the lane is skipped)
-                uMoveEnd = BoxU(exitAt - moveAt);
-                uExit0 = System.Math.Max(uMoveEnd, lane.sExit - 4 - PitLane.Limiter * DPitExit);
-                crewClock = () => crewT;
-            }
+            if (pits) crewClock = () => crewT;
         }
         // the car's lane distance t s after it pulls away: AOut to the limiter, then the limiter
         double BoxU(double t)
@@ -425,16 +472,17 @@ public partial class GameManager
             if (s.k == K.Cockpit || (dipAt > 0f && T >= dipAt - DipHalf * 0.5f && T < dipAt)) want = 2;
             g.camMode = want;
 
-            // the pit box and the pit lane: the car on its lane path, the crew round it; under the dip: to the grid
+            // the pit box and the pit lane: the car on its lane path, the crew round it; under the dip: to the grid. From the
+            // release shot on the garage fronts are clear for the rivals pulling out (PitGarage, PeoplePits: a cut hides it)
             if (boxRun != null)
             {
                 if (cutAt > 0f && T >= cutAt) ToGrid();
-                else PoseBox();
+                else { PoseBox(); PitGarage.PitOutClear = pitOut && moveAt > 0f && T >= moveAt - MoveDelay; }
             }
             Crew();
 
             // the driver is in his car from the onboard shot on; before that he is on foot
-            bool inCar = s.k == K.Cockpit || s.k == K.GridTv || s.k == K.BoxOut || s.k == K.PitExit;
+            bool inCar = s.k == K.Cockpit || s.k == K.GridTv || s.k == K.BoxOut || s.k == K.PitsOut;
             CarBits(s.k == K.Cockpit, inCar);
             Engine();
             Rig(s.k);
@@ -447,7 +495,7 @@ public partial class GameManager
                 case K.FlyPits: FlyPits(u, out pos, out rot, out fov); near = 0.7f; break;
                 case K.Garage: if (pits) BoxWide(u, out pos, out rot, out fov); else Garage(u, out pos, out rot, out fov); break;
                 case K.BoxOut: BoxOut(u, out pos, out rot, out fov); break;
-                case K.PitExit: PitExit(u, out pos, out rot, out fov); break;
+                case K.PitsOut: PitsOut(u, out pos, out rot, out fov); near = 0.5f; break;
                 case K.GridWalk: GridWalk(u, out pos, out rot, out fov); break;
                 case K.Edge: Edge(u, out pos, out rot, out fov); near = 0.3f; break;
                 case K.Climb: ClimbCam(u, out pos, out rot, out fov); near = 0.3f; break;
@@ -467,18 +515,17 @@ public partial class GameManager
 
         // ---------------------------------------------------------------- the pit box and the pit lane
         // the car on its lane path at this moment (a function of T: shot mode freezes it like the rest): in the box until
-        // the release, out of the box to the limiter, then (after the cut) the last metres to the pit exit
+        // the release, then out of the box to the limiter and on down the lane (until the cut to the grid)
         void PoseBox()
         {
             var r = boxRun; var c = g.car;
             double u, v, mv = moveAt > 0f ? T - moveAt : -1; bool accel = false;
             if (mv <= 0) { u = r.BoxU; v = 0; }
-            else if (exitAt < 0f || T < exitAt)
+            else
             {
                 u = BoxU(mv); double tA = PitLane.Limiter / PitLane.AOut;
                 accel = mv < tA; v = accel ? PitLane.AOut * mv : PitLane.Limiter;
             }
-            else { u = uExit0 + PitLane.Limiter * (T - exitAt); v = PitLane.Limiter; }
             u = System.Math.Min(u, lane.sExit - 0.5);
             r.phase = mv > 0 ? 2 : 1;
             // the path's curvature 1 m either side (the steering), then the pose itself (a frozen run only poses: Step(0))
@@ -504,9 +551,10 @@ public partial class GameManager
             else if (!want && crewOn) { crewOn = false; if (pc.Owns(-1)) pc.Stop(); }
         }
 
-        // under the dip after the pit exit: the reconnaissance lap is cut, the car stands in its grid slot
+        // under the dip after the field pulls out: the reconnaissance lap is cut, the car stands in its grid slot
         void ToGrid()
         {
+            PitGarage.PitOutClear = false;
             if (crewOn) { crewOn = false; if (g.pitCrew != null && g.pitCrew.Owns(-1)) g.pitCrew.Stop(); }
             if (boxRun != null) { boxRun.Cancel(); boxRun = null; }
             g.ParkOnGrid();
@@ -873,16 +921,19 @@ public partial class GameManager
             fov = Fit(Mathf.Clamp(2f * Mathf.Atan(4.2f / dist) * Mathf.Rad2Deg, 12f, 48f));
             rot = Aim(pos, subj, fov, 0f, -0.05f) * Shake(0.12f, 0.6f, 29.3f);
         }
-        // (pit box) 4b. the pit exit: on the track past the end of the lane, long lens back up the exit at the car
-        void PitExit(float u, out Vector3 pos, out Quaternion rot, out float fov)
+        // (pit box) 4b. the field pulls out of the garages: high over the pit wall, along the garage row (his car on its way
+        // down the lane, the rivals nosing out of their garages)
+        void PitsOut(float u, out Vector3 pos, out Quaternion rot, out float fov)
         {
-            Vector3 p = TrackAt(lane.sExit + 22.0, out _, out Vector3 n, out int i);
-            float hw = (float)g.track.HalfWidth(i);
-            pos = p + n * (lane.side * Mathf.Max(1f, hw - 3.2f)) + Vector3.up * 1.3f;
-            Vector3 subj = g.model.transform.position + Vector3.up * 0.5f;
-            float dist = Mathf.Max(4f, (subj - pos).magnitude);
-            fov = Fit(Mathf.Clamp(2f * Mathf.Atan(4.8f / dist) * Mathf.Rad2Deg, 9f, 45f));
-            rot = Aim(pos, subj, fov, 0f, -0.05f) * Shake(0.1f, 0.5f, 31.1f);
+            float e = Smooth(u);
+            double bu = boxRun != null ? boxRun.BoxU : lane.bayU[bay], bq = lane.side * lane.bayLat[bay];
+            lane.Pos(bu + PoU + PoDrift * e, lane.side * (bq + PoQ), out double x, out double y);
+            pos = new Vector3((float)x, 0f, (float)y); float gy = GroundAt(pos, g.model.transform.position.y); pos.y = gy + PoH;
+            lane.Pos(bu + PaU + PaDrift * e, lane.side * (bq + PaQ), out double ax, out double ay);
+            Vector3 aim = new Vector3((float)ax, gy + 0.8f, (float)ay);
+            Vector3 subj = Vector3.Lerp(aim, g.model.transform.position + Vector3.up * 0.5f, PoFollow);
+            fov = Fit(PoFov);
+            rot = Aim(pos, subj, fov, 0f, 0f) * Shake(0.06f, 0.45f, 21.7f);
         }
         // 2b. on the grid: low at the front quarter, his car's nose in the foreground, he walks up to the cockpit
         void GridWalk(float u, out Vector3 pos, out Quaternion rot, out float fov)
@@ -1148,8 +1199,7 @@ public partial class GameManager
 
         // ---------------------------------------------------------------- the end: everything back as it was
         // (full: the formation lap follows, GameManagerFormation.cs)
-        // the starting tyres, then the formation lap; from the pits: the lap starts in the box, the card over it
-        void End() { bool f = full, po = pitOut; var gm = g; gm.PreRaceAbort(); if (po) gm.FormBeginPits(); else if (f) gm.FormAfterTyres(); }
+        void End() { bool f = full; var gm = g; gm.PreRaceAbort(); if (f) gm.FormAfterTyres(); } // the starting tyres, then the formation lap
 
         // played out, skipped, dropped by a new start or an error: all restore the same things (GameManager.PreRaceAbort)
         public void Finish()
@@ -1161,6 +1211,7 @@ public partial class GameManager
                 // still in the pit box / lane (a skip, a restart): the car to its grid slot, the crew away
                 if (crewOn) { crewOn = false; if (g.pitCrew != null && g.pitCrew.Owns(-1)) g.pitCrew.Stop(); }
                 if (boxRun != null) { boxRun.Cancel(); boxRun = null; g.ParkOnGrid(); }
+                PitGarage.PitOutClear = false;
                 for (int i = 0; i < hiddenDrivers.Count; i++) if (hiddenDrivers[i] != null) hiddenDrivers[i].enabled = true;
                 hiddenDrivers.Clear();
                 for (int i = 0; i < darkWheels.Count; i++) if (darkWheels[i] != null && darkWheels[i].Mat != null) darkWheels[i].Mat.SetTexture(DashId, darkTex[i]);

@@ -118,7 +118,6 @@ public partial class GameManager
     // clock held at 0, the engine-start revs while it stands (driving, the lane's own revs: PitRun.ApplyTo)
     void PreRaceRevs()
     {
-        if (form != null) FormPosedStep(); // the formation lap's way out of the pits: its clock, every car in the pits (GameManagerFormation.cs)
         raceTime = -H;
         if (car.vx > 0.5) { gridRpm = car.rpm; return; }
         gridThr = PreRaceThrottle;

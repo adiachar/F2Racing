@@ -862,7 +862,7 @@ public partial class GameManager : MonoBehaviour
         {
             var c = rivals[i].car;
             rivalSpin[i] = Mathf.Repeat(rivalSpin[i] + Mathf.Clamp((float)(c.vx / c.cfg.wheelRadius) * dt, -0.5f, 0.5f), Mathf.PI * 2);
-            bool boxed = PreRaceRivalBox(i, out double bx, out double by, out double bh); // the pre-race intro: in its team's pit box / garage (PreRace.cs)
+            bool boxed = PreRaceRivalBox(i, out double bx, out double by, out double bh, out float broll); // the pre-race intro: in its team's pit box / garage, or pulling out of it (PreRace.cs)
             // close rivals use the detailed model, distant ones the light one
             // (a zoomed-in TV camera sees far cars big: their distance counts as shorter by the zoom)
             float ddx = (float)(boxed ? bx : c.x) - cam.transform.position.x, ddz = (float)(boxed ? by : c.y) - cam.transform.position.z, zoom = camMode == TvMode ? Mathf.Clamp(cam.fieldOfView / 62f, 0.05f, 1f) : 1f;
@@ -871,7 +871,7 @@ public partial class GameManager : MonoBehaviour
             var rm = near ? rivalModels[i] : rivalFar[i];
             // drawn at the same in-between moment as the player's car, or they would shake against it
             double back = (1 - acc / H) * H - RivalBehind(i), cch = System.Math.Cos(c.heading), csh = System.Math.Sin(c.heading);
-            if (boxed) rm.Apply(bx, by, bh, 0, rivalSpin[i], rivalSpin[i], 0, 0);
+            if (boxed) { float bsp = rivalSpin[i] + broll / (float)c.cfg.wheelRadius; rm.Apply(bx, by, bh, 0, bsp, bsp, 0, 0); } // (its wheels turn as it rolls out)
             else rm.Apply(c.x - (c.vx * cch - c.vy * csh) * back, c.y - (c.vx * csh + c.vy * cch) * back, c.heading - c.r * back, c.delta, rivalSpin[i], rivalSpin[i], 0, 0);
             rm.SetBrake(c.brake > 0.05);
             rm.Feed(c, dt);

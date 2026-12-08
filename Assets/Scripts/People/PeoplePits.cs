@@ -1,7 +1,7 @@
 // PeoplePits.cs — the people around the pit boxes that are not the stop crew (PitCrew.cs): engineers on stools at the
 // garage desks and on the pit-wall stands (headsets, seated, now and then talking), a mechanic in each detailed garage
 // (arms folded / working at the trolley), and a few team members walking along the garage fronts (they turn back
-// before a box where a stop is on; hidden while the cars drive out of the garages, PitGarage.PitOutClear). Placed by PitGarage (Spot) at the player's box and two either side; the other teams'
+// before a box where a stop is on; hidden while the cars pull out of the garages at the race start, PitGarage.PitOutClear). Placed by PitGarage (Spot) at the player's box and two either side; the other teams'
 // boxes have the same engineers baked into a static mesh (PitGarage.BakeCrews). Rigs from People.cs (realistic People2
 // bodies when the packs are there: People.CrewBodyOf = the Rocketbox engineers (team shirts, headsets) mixed with the Mixamo
 // crew, a Rocketbox marshal among the walkers; mocap walk / idle / talk when the private Mixamo pack is there).
