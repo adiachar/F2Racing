@@ -43,3 +43,4 @@ Risks found (player-visible), in order:
 6. **Third-party assets** (Rocketbox MIT, Sketchfab CC BY, Quaternius): credits must stay in the in-game credits screen; check each licence allows commercial use.
 7. Team names already look made up (Argent, Raske...). Keep it that way; do not use real driver names.
 Store listing: no "F1", "Formula", "FIA", team or circuit names, and no "Real Racing" wording.
+Listing: do not mention multiplayer or online racing (the Online panel is locked, no backend).
