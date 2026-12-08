@@ -786,8 +786,9 @@ public class PitCrew : MonoBehaviour
         float xa = k.q2.rl > 0f && k.q2.rr > 0f && k.p.rl <= 0f && k.p.rr <= 0f ? Mathf.Clamp01(x * 2.5f) : x;
         float rl = Mathf.Lerp(k.p.rl, k.q2.rl, xa), rr = Mathf.Lerp(k.p.rr, k.q2.rr, xa), pt = Mathf.Lerp(k.p.pt, k.q2.pt, x);
         float pump = st == St.Run && s > Release - 0.1f ? Mathf.Sin(rt * 8.5f + p.seed * 1.37f) : 0f;
-        if (rl > 0.001f) { Vector3 up = Ro(new Vector3(-0.2f, 2.0f + 0.07f * pump, 0.1f)); tl = wl > 0f ? Vector3.Lerp(tl, up, rl) : up; wl = Mathf.Max(wl, rl); }
-        if (rr > 0.001f) { Vector3 up = Ro(new Vector3(0.2f, 2.0f - 0.07f * pump, 0.1f)); tr = wr > 0f ? Vector3.Lerp(tr, up, rr) : up; wr = Mathf.Max(wr, rr); }
+        // (the raised hands a little wide of the head, so an arm going up never sweeps through the helmet)
+        if (rl > 0.001f) { Vector3 up = Ro(new Vector3(-0.26f, 2.0f + 0.07f * pump, 0.1f)); tl = wl > 0f ? Vector3.Lerp(tl, up, rl) : up; wl = Mathf.Max(wl, rl); }
+        if (rr > 0.001f) { Vector3 up = Ro(new Vector3(0.26f, 2.0f - 0.07f * pump, 0.1f)); tr = wr > 0f ? Vector3.Lerp(tr, up, rr) : up; wr = Mathf.Max(wr, rr); }
         if (pt > 0.001f) { Vector3 po = Ro(new Vector3(0.42f, 1.42f, 0.62f)); tr = wr > 0f ? Vector3.Lerp(tr, po, pt) : po; wr = Mathf.Max(wr, pt); }
         r.Arm(true, F.MultiplyPoint3x4(tl), wl);
         r.Arm(false, F.MultiplyPoint3x4(tr), wr);

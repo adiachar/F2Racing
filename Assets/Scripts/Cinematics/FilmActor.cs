@@ -317,7 +317,7 @@ public sealed class FilmActor
     {
         if (w <= 0.001f) return;
         var b = rig.b; float need = 0.075f * rig.scale, hl = hand * rig.scale;
-        for (int it = 0; it < 3; it++)
+        for (int it = 0; it < 4; it++)
         {
             Vector3 eL = b[People.JLoL].position, wL = b[People.JHandL].position, eR = b[People.JLoR].position, wR = b[People.JHandR].position;
             float d = float.MaxValue; Vector3 cl = eL, cr = eR; // (the closest points: on the left arm, on the right arm)
@@ -343,7 +343,7 @@ public sealed class FilmActor
                 bool lo = Vector3.Dot(cl - cr, fwd) > 0f;
                 Transform Lo = b[lo ? People.JLoL : People.JLoR];
                 Vector3 e = Lo.position, h = b[lo ? People.JHandL : People.JHandR].position;
-                float len = (h - e).magnitude + hl, u = Mathf.Clamp(((lo ? cl : cr) - e).magnitude / Mathf.Max(len, 1e-4f), 0.35f, 1f);
+                float len = (h - e).magnitude + hl, u = Mathf.Clamp(((lo ? cl : cr) - e).magnitude / Mathf.Max(len, 1e-4f), 0.15f, 1f);
                 Vector3 nh = h + fwd * ((need - d) * 1.25f / u * Mathf.Clamp01(w));
                 Lo.rotation = Quaternion.FromToRotation(h - e, nh - e) * Lo.rotation;
             }
