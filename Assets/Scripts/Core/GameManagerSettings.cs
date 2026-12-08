@@ -427,7 +427,7 @@ public partial class GameManager
             PostRaceNames, 0, () => PostRaceMode, v => PostRaceMode = v);
         game.Choice("Story", "Career story: Film, Cards or Off.",
             StoryFilms.ModeNames, StoryFilms.ModeFilm, () => StoryFilms.Mode, v => StoryFilms.Mode = v); // (StoryFilm.cs)
-        game.Choice("Race distance", "Menu laps, or a share of a full Grand Prix.", RaceDistNames, 0, () => raceDistIdx, v => raceDistIdx = v);
+        game.Choice("Race distance", "Menu laps, or a share of a full race.", RaceDistNames, 0, () => raceDistIdx, v => raceDistIdx = v);
         game.Toggle("Vibration", "Kerbs, rough ground and wall hits shake the phone.", true, () => Haptics.enabled, v => { Haptics.enabled = v; if (v) Haptics.Pulse(40, 160); });
         var liveryNames = new string[Livery.Player.Length]; for (int i = 0; i < liveryNames.Length; i++) liveryNames[i] = Livery.Player[i].name;
         game.Choice("Livery", "Your car's colours.", liveryNames, 0, () => liveryIdx, v => { liveryIdx = v; PlayerSuit.SetOwn(v); if (model != null) model.SetLivery(Livery.Player[liveryIdx]); }).NoReset();
