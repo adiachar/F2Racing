@@ -31,7 +31,7 @@ public sealed partial class MenuUI
         "Practice, then a timed qualifying session that sets the grid, then the race.",
         "Your career: a rookie, a promise, a nemesis. Ten rounds a season, from the Rookie tier to the world title.",
         "Solo laps on any circuit. Your lap records and sector bests are kept, and a ghost car drives your best lap.",
-        "Race other drivers online. Opens at level 10 with a safe-driving rating of A and a driver rating of D.",
+        "Race other drivers. Opens at level 10 with a safe-driving rating of A and a driver rating of D.",
     };
     string champStatus = "";
     int ctaKey = -1; string ctaSub;
@@ -102,7 +102,7 @@ public sealed partial class MenuUI
     }
 
     // ================================================================== 1 mode
-    static readonly string[] ModeTitle = { "QUICK\nRACE", "RACE\nWEEKEND", "CHAMPION-\nSHIP", "PRACTICE", "ONLINE" };
+    static readonly string[] ModeTitle = { "QUICK\nRACE", "RACE\nWEEKEND", "CHAMPION-\nSHIP", "PRACTICE", "MULTI-\nPLAYER" };
     const int ModeOnlineCard = 4; // a panel only: Online is never a game mode (no backend yet; OnlineGate.cs)
     static readonly int[] ModeOrder = { ModeQuick, ModeWeekend, ModeChampionship, ModePractice, ModeOnlineCard }; // the panels, left to right
     int quickFootKey = -1; string quickFoot = "";
@@ -153,7 +153,7 @@ public sealed partial class MenuUI
         float ts = 18f;
         if (UiKit.Width("CHAMPION-", UiKit.HeavyItalic, ts) > w) ts = UiKit.Fit("CHAMPION-", UiKit.HeavyItalic, ts, w, 12f);
         UiKit.Text(new Rect(px, y, w + U(6), U(ts * 2.1f)), title, UiKit.HeavyItalic, ts, fg, TextAnchor.UpperLeft);
-        y += U(ts * (i == ModePractice || online ? 1.15f : 2.15f)) + U(6);
+        y += U(ts * (i == ModePractice ? 1.15f : 2.15f)) + U(6);
         // the description: as big as fits above the footer (sized once per width)
         float dh = r.yMax - U(36) - y; int dk = Mathf.RoundToInt(w) * 31 + Mathf.RoundToInt(dh);
         if (descKey[i] != dk)
