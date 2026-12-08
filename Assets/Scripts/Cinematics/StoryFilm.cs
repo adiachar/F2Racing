@@ -269,8 +269,8 @@ public partial class GameManager
             // navy with a white centre stripe: a brighter navy than a modern livery (the wet clear coat mirrors the grey sky)
             // and a navy edge line, so only the stripe and the wings are white
             teo = new Livery("Varga", new Color(0.05f, 0.13f, 0.46f), new Color(0.93f, 0.93f, 0.95f), new Color(0.03f, 0.07f, 0.26f), 3);
-            // Argent (the team Mercator, Livery.Teams[0]): carbon black, the silver only on the engine cover and nose (as the team's livery), a darker line
-            argent = new Livery(Livery.Teams[0].name, new Color(0.03f, 0.035f, 0.04f), new Color(0.66f, 0.69f, 0.72f), new Color(0.02f, 0.02f, 0.025f), 1);
+            // the nemesis team (Livery.Teams[0], Tavrin since Dec 2026): its own livery (the story file's old name for it was Argent)
+            argent = Livery.Teams[0];
             marshal = new Livery("Marshal", new Color(1f, 0.42f, 0.05f), new Color(0.95f, 0.95f, 0.95f), new Color(0.1f, 0.1f, 0.1f));
             // the pit crew pack (People2/people4: the mechanics in team overalls and crew helmets) loads on first use: here,
             // before the first frame, so no beat hitches on it

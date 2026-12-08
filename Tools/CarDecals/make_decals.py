@@ -6,7 +6,7 @@
 #   y 704..959  12 team badges 128 x 128, 8 per row (0..10 the teams, 11 the player's)
 #   y 960..1023 digits 0..9, 48 x 64 (race numbers: two side by side)
 # Sponsors are invented (the trackside boards' names, TracksideArt.AdNames, and 16 more): no real brand. Team marks:
-# the team logos thread's art (/mnt/project-files/logos, approved by Adi 2026-12-05). Fonts: SIL OFL (Archivo and
+# Tools/Logos (Dec 2026: the new, invented team names; Tools/Logos/gen.py; PNGs in Tools/Logos/png). Fonts: SIL OFL (Archivo and
 # Titillium from Assets/Resources/Fonts; the rest from github.com/google/fonts, fetched once into ~/.cache).
 # usage: python3 make_decals.py [--logos DIR] [--out decals.bytes] [--preview png]
 import sys, os, argparse, urllib.request
@@ -67,8 +67,7 @@ SPONSORS = [
     ('BRAXEN', 'saira', {'wght': 900, 'wdth': 112}, 0, 0.0, 'box'), ('ELVORA', 'tit_black', None, 0, 0.10, 'chev'),
     ('MIRAXO', 'exo', {'wght': 900}, 0, 0.04, None),   ('DELTRYN', 'archivo_xbi', None, 0, 0.0, 'tri'),
 ]
-TEAMS = ['mercator', 'red_bison', 'ferrara', 'mclaurel', 'willard', 'ashton_marlin', 'alpinist', 'audax', 'haze',
-         'racing_bisons', 'cadence']
+TEAMS = ['tavrin', 'kovari', 'ostrel', 'brevane', 'maldris', 'ixion', 'lorken', 'eskar', 'sandrel', 'verrick', 'auriel']
 S = 4                     # drawn at 4x, then reduced (clean edges)
 W = H = 1024
 CW, CH = 256, 64
@@ -177,7 +176,7 @@ def cs_table():
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('--logos', default='/mnt/project-files/logos')
+    ap.add_argument('--logos', default=os.path.join(ROOT, 'Tools', 'Logos', 'png'))
     ap.add_argument('--out', default=os.path.join(ROOT, 'Assets', 'Resources', 'Car', 'decals.bytes'))
     ap.add_argument('--cs', default=os.path.join(ROOT, 'Assets', 'Scripts', 'Car', 'CarDecalsSlots.cs'))
     ap.add_argument('--preview', default=None)
