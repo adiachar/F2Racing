@@ -268,7 +268,7 @@ namespace FormulaSim
             if (deploy != null) car.deployMap = deploy[idx];   // the same energy rule as the player's car, with its own map
 
             // ---- traffic: every car around, the player too (race craft: AiRacecraft.cs) ----
-            speedCap = double.MaxValue; aheadGap = behindGap = 1e9;
+            speedCap = double.MaxValue; capDec = -1; aheadGap = behindGap = 1e9;
             // overtaking needs a straight: no pulling out where the line is curving
             bool straight = Math.Abs(line.curv[idx]) < 0.004 && Math.Abs(line.curv[(idx + 15) % N]) < 0.006;
             if (!Racecraft(dt, v, straight, noPass, blueFlag, others, player, playerIdx, playerLateral, simTime))
@@ -360,8 +360,12 @@ namespace FormulaSim
             }
             if (formation && formCap < vt) { vt = Math.Max(0, formCap); capped = true; }   // the formation lap's pace / queue / grid slot
             target = vt;
-            double err = vt - v;
-            double thr = Clamp(err * tune.kThr, 0, 1), brk = Clamp(-err * tune.kBrk, 0, 1);
+            // held by traffic whose cap says what it needs (capDec, AiRacecraft): the throttle goes by the cap (a lift), the
+            // brakes by his own profile and that need only, not by the gap to the cap (Adi Dec 9: braking hard for every
+            // small gap behind the player). Alone, or held otherwise, as before
+            bool soft = held && capDec >= 0 && !capped && speedCap <= pathCap && car.cfg.brakeForce > 0;
+            double err = vt - v, errB = soft ? Math.Min(vtFree, pathCap) * paceScale - v : err;
+            double thr = Clamp(err * tune.kThr, 0, 1), brk = Clamp(-errB * tune.kBrk, 0, 1);
             if (brakingZone && !capped && car.cfg.brakeFullGrip && car.cfg.brakeForce > 0)
             {
                 // feed-forward: the pedal the profile's deceleration needs (less drag), corrected by the speed error, so
@@ -370,11 +374,17 @@ namespace FormulaSim
                 double vb0 = diveOn ? DiveSpeed(ip) : V(ip), vb1 = diveOn ? DiveSpeed(iq) : V(iq);   // a dive brakes harder, later
                 double aReq = Math.Max(0, (vb0 * vb0 - vb1 * vb1) / (2 * dsq)) * lapPace * lapPace * (mistakeT > 0 ? 0.85 : 1) * dmgScale * dmgScale;
                 double ff = (car.massNow > 0 ? car.massNow : car.cfg.mass) * aReq - 0.5 * 1.225 * car.cfg.cdA * v * v;
-                brk = Clamp(ff / car.cfg.brakeForce - err * tune.kBrk, 0, 1);
+                brk = Clamp(ff / car.cfg.brakeForce - errB * tune.kBrk, 0, 1);
+            }
+            if (soft && v > vt)
+            {
+                // that need, and back to the cap over SoftT s (the old speed-error gain was full braking for 2 m/s over it)
+                double fT = (car.massNow > 0 ? car.massNow : car.cfg.mass) * (capDec + (v - vt) / SoftT) - 0.5 * 1.225 * car.cfg.cdA * v * v;
+                brk = Math.Max(brk, Clamp(fT / car.cfg.brakeForce, 0, 1)); thr = 0;
             }
             if (brk > 0.02) thr = 0;
             // held back by a car in the lane (or a tight off-line lane): brake for it, not only on the profile's error
-            if (held && v > vt + 0.3) { brk = Math.Max(brk, Clamp((v - vt) * 0.3, 0, 1)); thr = 0; }
+            if (!soft && held && v > vt + 0.3) { brk = Math.Max(brk, Clamp((v - vt) * 0.3, 0, 1)); thr = 0; }
             ErsButtons(v, (straight || (ersAttack && line.phase[idx] > 0)) && !noPass && !blueFlag && !capped, brakingZone);   // attacking: from the exit
             // (pulling out to pass on a straight swings the car across at up to 1.5 g: still flat there. A lift shut the
             // junior wings, the brakes shed the tow's speed and the run was gone: PhysicsCheck Dec 5, duel passes 5 -> 24)

@@ -3067,6 +3067,167 @@ if (args.Length > 0 && args[0] == "traffic")
             Console.WriteLine($"LOWAERO2 class {cls} DF {dfL:F2}: {{ {string.Join(", ", row.Select(r => "{ " + r + " }"))} }}");
         }
     }
+    if (what == "follow")
+    {
+        // Adi, Dec 9: "after my car overtaking a rival car, the rival car is falling too behind me". The blind player
+        // just ahead of one rival (0.6 s), the player's pace set DELTA s a lap faster than the rival's alone (default 0:
+        // as fast); 4 laps. The rival's laps behind him against his laps alone from the same start (no car ahead): the
+        // time a car ahead costs him. Rivals: Voss (aggression 0.95), Lindqvist (0.60), Holz (0.45).
+        double SoloLapF(Track t, RacingLine line, DriverProfile w, int ti, double diff, int seed)
+        {
+            var d = new AiDriver(t, line, TCfg(false), w, TTune(ti), diff, seed); var hf = t.h != null ? new HeightField(t) : null;
+            d.Place(t.N - 30, line.off[t.N - 30]); double time = 0; int steps = 0;
+            while (d.lap < 3 && time < 600)
+            {
+                if (steps++ % 4 == 0) { d.Think(4 * H, time, null, null, -1, 0); WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); if (hf != null) d.car.grade = hf.GradeAlong(d.car.x, d.car.y, d.car.heading, d.idx); }
+                d.car.Step(d.LastInput, H); time += H;
+            }
+            return d.lastLap;
+        }
+        double delta = double.Parse(Environment.GetEnvironmentVariable("DELTA") ?? "0", CultureInfo.InvariantCulture);
+        bool flog = Environment.GetEnvironmentVariable("FOLLOWLOG") == "1";
+        var drivers = new[] { 1, 3, 11 };
+        double lossSum = 0; int lossN = 0; var tot = new TrafficTally();
+        Console.WriteLine($"traffic follow: the player 0.6 s ahead of one rival, {delta:F1} s a lap faster alone; the rival's laps 2-4 behind him vs alone");
+        foreach (var cd in defs)
+        {
+            if (only != null && !only.Contains(cd.id)) continue;
+            int ti = Array.IndexOf(defs, cd); var t = cd.Build(); var line = RacingLine.Compute(t, TCfg(false)); int N = t.N;
+            var row = new List<string>();
+            foreach (int dv in drivers)
+            {
+                var w = DriverProfile.Grid[dv];
+                var plWho = new DriverProfile { name = "PLAYER", pace = w.pace, consistency = 1, aggression = 0.5 };
+                var aiWho = new DriverProfile { name = w.name, pace = w.pace, consistency = 1, aggression = w.aggression };
+                double aiLap = SoloLapF(t, line, aiWho, ti, 1, dv + 1);
+                double d0 = 1.0, f0 = SoloLapF(t, line, plWho, ti, d0, 99) - aiLap + delta, d1 = 0.985, f1 = SoloLapF(t, line, plWho, ti, d1, 99) - aiLap + delta;
+                for (int it = 0; it < 3 && Math.Abs(f1) > 0.02 && Math.Abs(f1 - f0) > 1e-6; it++)
+                {
+                    double d2 = Math.Max(0.9, Math.Min(1.05, d1 - f1 * (d1 - d0) / (f1 - f0)));
+                    d0 = d1; f0 = f1; d1 = d2; f1 = SoloLapF(t, line, plWho, ti, d1, 99) - aiLap + delta;
+                }
+                int pIdx = t.GridIndex(0); double v0 = line.speed[pIdx] * 0.9;
+                int aIdx = (pIdx - (int)Math.Round(Math.Max(15, 0.6 * v0) / t.ds) + N) % N;
+                double[] Laps(bool withPl, out TrafficTally tl)
+                {
+                    var pl = withPl ? new AiDriver(t, line, TCfg(dmgFull), plWho, TTune(ti), d1, 99) : null;
+                    var ai = new AiDriver(t, line, TCfg(dmgFull), aiWho, TTune(ti), 1, dv + 1);
+                    if (pl != null) { pl.Place(pIdx, line.off[pIdx], v0); pl.lap += 2; }
+                    ai.Place(aIdx, line.off[aIdx], v0); ai.lap += 2;
+                    var laps = new List<double>(); int lapWas = ai.lap;
+                    tl = Run(t, line, new List<AiDriver> { ai }, pl, 5 * 200, ai.lap + 4, tm => { if (ai.lap != lapWas) { lapWas = ai.lap; if (!double.IsNaN(ai.lastLap)) laps.Add(ai.lastLap); } return false; });
+                    return laps.ToArray();
+                }
+                var alone = Laps(false, out _); var behind = Laps(true, out var r); tot.Add(r);
+                double loss = 0; int n = 0; var parts = new List<string>();
+                for (int k = 1; k < Math.Min(alone.Length, behind.Length); k++) { loss += behind[k] - alone[k]; n++; parts.Add($"{behind[k] - alone[k]:+0.00;-0.00}"); }
+                if (n > 0) { lossSum += loss / n; lossN++; }
+                row.Add($"{w.name.Split(' ')[1]} {(n > 0 ? loss / n : double.NaN):+0.00;-0.00}{(r.aiOnPl > 0 ? $" passed{r.aiOnPl}" : "")}{(r.aiFault > 0 ? $" c{r.aiFault}" : "")}{(flog ? " [" + string.Join(" ", parts) + "]" : "")}");
+            }
+            Console.WriteLine($"  {cd.name,-28} s a lap lost behind the player: {string.Join(", ", row)}");
+        }
+        Console.WriteLine($"FOLLOW TOTAL: {lossSum / Math.Max(1, lossN):F2} s a lap lost behind the player on average ({lossN} runs); contacts {tot.events}, AI-caused {tot.aiFault}; passes on the player {tot.aiOnPl}");
+    }
+    if (what == "slowpl")
+    {
+        // Adi, Dec 9: "rivals car are being stuck behind me when i stop or slow at normal racing line instead of cleanly
+        // overtaking me using the available space". The player stopped (0) or crawling (SLOWQ x the line's speed there,
+        // default 0.35) on the racing line, every SPOTSTEP m (default 300) round the lap; one rival 150 m behind at race
+        // speed. Counted: does he get by within 25 s, how long from 40 m behind him to past him, contacts.
+        const double CarLenT = 4.7;
+        double stepM = double.Parse(Environment.GetEnvironmentVariable("SPOTSTEP") ?? "300", CultureInfo.InvariantCulture);
+        double slowQ = double.Parse(Environment.GetEnvironmentVariable("SLOWQ") ?? "0.35", CultureInfo.InvariantCulture);
+        bool slog = Environment.GetEnvironmentVariable("SLOWLOG") == "1";
+        var drv = new[] { 1, 11 };
+        var tot = new TrafficTally(); int runs = 0, passed = 0; double tSum = 0, tMaxAll = 0; var stuckList = new List<string>();
+        int[] runsK = new int[2], passK = new int[2]; double[] tK = new double[2];
+        foreach (var cd in defs)
+        {
+            if (only != null && !only.Contains(cd.id)) continue;
+            int ti = Array.IndexOf(defs, cd); var t = cd.Build(); var line = RacingLine.Compute(t, TCfg(false)); int N = t.N; double L = t.length;
+            int cRuns = 0, cPass = 0; double cT = 0; var cTally = new TrafficTally();
+            for (double sp = 100; sp < L - 50; sp += stepM)
+            {
+                int pIdx = (int)Math.Round(sp / t.ds) % N;
+                for (int kind = 0; kind < 2; kind++)
+                    foreach (int dv in drv)
+                    {
+                        double vSlow = kind == 0 ? 0 : slowQ * line.speed[pIdx];
+                        var pl = new AiDriver(t, line, TCfg(dmgFull), new DriverProfile { name = "PLAYER", pace = 1, consistency = 1, aggression = 0.5 }, TTune(ti), 1.0, 99);
+                        var ai = new AiDriver(t, line, TCfg(dmgFull), DriverProfile.Grid[dv], TTune(ti), 1, dv + 1);
+                        int aIdx = (pIdx - (int)Math.Round(150 / t.ds) + N) % N;
+                        pl.Place(pIdx, line.off[pIdx], vSlow); pl.formation = true; pl.formCap = vSlow;
+                        ai.Place(aIdx, line.off[aIdx], line.speed[aIdx] * 0.95); pl.lap += 2; ai.lap += 2;
+                        double tNear = -1, tPast = -1; string trace = "";
+                        var r = Run(t, line, new List<AiDriver> { ai }, pl, 25, 0, tm =>
+                        {
+                            if (pl.idx < 0 || ai.idx < 0) return false;
+                            double g = (pl.progress - ai.progress) * L;
+                            if (tNear < 0 && g < 40) tNear = tm;
+                            if (slog && tNear >= 0 && tPast < 0 && ((int)(tm * 60)) % 15 == 0 && trace.Length < 1600) trace += $"\n          t {tm:F2} g {g:F0} lat {ai.lateral:F1}/{pl.lateral:F1} v {Math.Sqrt(ai.car.vx * ai.car.vx + ai.car.vy * ai.car.vy) * 3.6:F0} b {ai.LastInput.brake:F2} | {Dbg(ai).Substring(0, Math.Min(Dbg(ai).Length, 100))}";
+                            if (tPast < 0 && g < -CarLenT) tPast = tm;
+                            return tPast >= 0 && tm > tPast + 2;
+                        });
+                        runs++; cRuns++; runsK[kind]++; tot.Add(r); cTally.Add(r);
+                        if (tPast >= 0 && tNear >= 0) { double dt0 = tPast - tNear; passed++; cPass++; passK[kind]++; tSum += dt0; tK[kind] += dt0; cT += dt0; tMaxAll = Math.Max(tMaxAll, dt0); if (dt0 > 6) stuckList.Add($"{cd.id} {sp:F0} m {(kind == 0 ? "stopped" : "slow")} {DriverProfile.Grid[dv].name}: {dt0:F1} s"); }
+                        else stuckList.Add($"{cd.id} {sp:F0} m {(kind == 0 ? "stopped" : "slow")} {DriverProfile.Grid[dv].name}: never by{(slog ? trace : "")}");
+                    }
+            }
+            Console.WriteLine($"  {cd.name,-28} {cPass}/{cRuns} got by, {cT / Math.Max(1, cPass):F1} s on average from 40 m behind; contacts {cTally.events} (rival-caused {cTally.aiFault})");
+        }
+        foreach (var x in stuckList.Take(Environment.GetEnvironmentVariable("LOGALL") == "1" ? 10000 : 25)) Console.WriteLine("    " + x);
+        if (Environment.GetEnvironmentVariable("CONTACTLOG") == "1") foreach (var x in tot.log) Console.WriteLine("    C " + x);
+        Console.WriteLine($"SLOWPL TOTAL: {passed}/{runs} got by (stopped {passK[0]}/{runsK[0]} in {tK[0] / Math.Max(1, passK[0]):F1} s, slow {passK[1]}/{runsK[1]} in {tK[1] / Math.Max(1, passK[1]):F1} s; longest {tMaxAll:F1} s); contacts {tot.events}, rival-caused {tot.aiFault}, player-caused {tot.plFault}");
+    }
+    if (what == "passed2")
+    {
+        // Adi, Dec 9 (the pass itself, every straight): the player alongside one rival on a straight, his nose 2 m ahead and
+        // 4 m/s faster, 2.9 m to the side, then back to the racing line in front of the rival once 9 m ahead (over 1.2 s),
+        // at full pace; the rival at difficulty 0.975. Over the next 12 s: the rival's time lost against the same start
+        // alone, his seconds braking (over 30 %) with a traffic cap on, his hardest such braking; contacts.
+        var drv = new[] { 1, 11 }; var tot = new TrafficTally(); int runs = 0; double lossSum = 0, brkSum = 0, hardSum = 0; int hardN = 0;
+        foreach (var cd in defs)
+        {
+            if (only != null && !only.Contains(cd.id)) continue;
+            int ti = Array.IndexOf(defs, cd); var t = cd.Build(); var line = RacingLine.Compute(t, TCfg(false)); int N = t.N; double L = t.length;
+            int cRuns = 0; double cLoss = 0, cBrk = 0; var cT = new TrafficTally(); int lastSpot = -100000;
+            for (int i = 0; i < N; i++)
+            {
+                if ((i - lastSpot) * t.ds < 250 || line.speed[i] < 50) continue;
+                bool ok = true; for (int k = 0; k * t.ds < 200 && ok; k++) if (Math.Abs(line.curv[(i + k) % N]) > 0.003) ok = false;
+                if (!ok) continue;
+                double room = t.HalfWidth(i) - 1.0; int side = line.off[i] > 0 ? -1 : 1; double plLat = line.off[i] + side * 2.9;
+                if (Math.Abs(plLat) > room) continue;
+                lastSpot = i;
+                foreach (int dv in drv)
+                {
+                    var aiWho = DriverProfile.Grid[dv]; double v0 = line.speed[i] * 0.97;
+                    var alone = new List<double>();
+                    { var a1 = new AiDriver(t, line, TCfg(dmgFull), aiWho, TTune(ti), 0.975, dv + 1); a1.Place(i, line.off[i], v0); a1.lap += 2; Run(t, line, new List<AiDriver> { a1 }, null, 12, 0, tm => { alone.Add(a1.progress * L); return false; }); }
+                    var pl = new AiDriver(t, line, TCfg(dmgFull), new DriverProfile { name = "PLAYER", pace = 1, consistency = 1, aggression = 0.5 }, TTune(ti), 1.0, 99);
+                    var ai = new AiDriver(t, line, TCfg(dmgFull), aiWho, TTune(ti), 0.975, dv + 1);
+                    int pIdx = (i + 1) % N; pl.Place(pIdx, plLat, Math.Max(v0 + 4, line.speed[pIdx])); ai.Place(i, line.off[i], v0); pl.lap += 2; ai.lap += 2;
+                    bool done = false; double relT = 0, offStart = 0, brkT = 0, hard = 0, progEnd = 0; var tuP = TTune(ti);
+                    var r = Run(t, line, new List<AiDriver> { ai }, pl, 12, 0, tm =>
+                    {
+                        if (pl.idx < 0 || ai.idx < 0) return false;
+                        double gapM = (pl.progress - ai.progress) * L, v = Math.Sqrt(pl.car.vx * pl.car.vx + pl.car.vy * pl.car.vy);
+                        int j = (pl.idx + Math.Max(1, (int)Math.Round((tuP.look0 + tuP.lookV * v) / t.ds))) % N; double rm = t.HalfWidth(j) - 1.0;
+                        if (!done) { pl.offset = Math.Max(-rm - line.off[j], Math.Min(rm - line.off[j], ai.offset + side * 2.9)); if (gapM > 9) { done = true; relT = tm; offStart = pl.offset; } }
+                        else if (tm - relT < 1.2) pl.offset = offStart * (1 - (tm - relT) / 1.2);
+                        double b = ai.LastInput.brake;
+                        if (b > 0.3 && !Dbg(ai).Contains("cap -1")) { brkT += 4 * H; hard = Math.Max(hard, b); if (Environment.GetEnvironmentVariable("P2LOG") == "1") Console.WriteLine($"      {cd.id} {t.pts[i].s:F0} {aiWho.name} t {tm:F2} g {gapM:F1} lat {ai.lateral:F1}/{pl.lateral:F1} v {Math.Sqrt(ai.car.vx * ai.car.vx + ai.car.vy * ai.car.vy) * 3.6:F0}/{v * 3.6:F0} b {b:F2} ax {pl.car.ax:F1} | {Dbg(ai).Substring(0, Math.Min(Dbg(ai).Length, 90))}"); }
+                        progEnd = ai.progress * L;
+                        return false;
+                    });
+                    int ka = alone.FindIndex(x => x >= progEnd); double lost = ka < 0 ? 0 : 12 - ka * 4 * H;
+                    runs++; cRuns++; lossSum += lost; cLoss += lost; brkSum += brkT; cBrk += brkT; if (hard > 0) { hardSum += hard; hardN++; } tot.Add(r); cT.Add(r);
+                }
+            }
+            Console.WriteLine($"  {cd.name,-28} {cRuns} passes: the rival lost {cLoss / Math.Max(1, cRuns):F2} s, braking for traffic {cBrk / Math.Max(1, cRuns):F2} s; contacts {cT.events} (rival-caused {cT.aiFault})");
+        }
+        Console.WriteLine($"PASSED2 TOTAL: {runs} passes; the rival lost {lossSum / Math.Max(1, runs):F2} s in the 12 s after, braking for traffic {brkSum / Math.Max(1, runs):F2} s (hardest {hardSum / Math.Max(1, hardN):F2} on average where he did); contacts {tot.events}, rival-caused {tot.aiFault}, player-caused {tot.plFault}");
+    }
     if (what == "solo")
     {
         // every grid driver alone for 3 laps (no traffic): resets and 4-wheels-off of the solo driving itself (DF= as above)
