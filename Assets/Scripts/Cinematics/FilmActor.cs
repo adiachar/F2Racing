@@ -338,13 +338,15 @@ public sealed class FilmActor
             }
             else
             {
-                // arms changing pose: the arm in front where they are closest swung forward about its own elbow (an IK
-                // re-solve swung the whole arm round its pole and crossed it again), more the nearer the elbow they touch
+                // arms changing pose: the arm in front where they are closest swung away from the other (and a little
+                // forward) about its own elbow (an IK re-solve swung the whole arm round its pole and crossed it again),
+                // more the nearer the elbow they touch
                 bool lo = Vector3.Dot(cl - cr, fwd) > 0f;
                 Transform Lo = b[lo ? People.JLoL : People.JLoR];
                 Vector3 e = Lo.position, h = b[lo ? People.JHandL : People.JHandR].position;
                 float len = (h - e).magnitude + hl, u = Mathf.Clamp(((lo ? cl : cr) - e).magnitude / Mathf.Max(len, 1e-4f), 0.15f, 1f);
-                Vector3 nh = h + fwd * ((need - d) * 1.25f / u * Mathf.Clamp01(w));
+                Vector3 away = lo ? cl - cr : cr - cl; away = away.sqrMagnitude > 1e-8f ? away.normalized : fwd; // (straight away from the other arm, leaning forward)
+                Vector3 nh = h + (away + fwd * 0.5f).normalized * ((need - d) * 1.25f / u * Mathf.Clamp01(w));
                 Lo.rotation = Quaternion.FromToRotation(h - e, nh - e) * Lo.rotation;
             }
         }
