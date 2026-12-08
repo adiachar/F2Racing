@@ -11,9 +11,12 @@
 //    even if it brakes as hard as it can, after his own reaction time; its deceleration now is read in) — the bolder
 //    the driver, the shorter his reaction margin, so the aggressive ones sit right on the gearbox;
 //  * side by side, leaves a car's width (2.4 m centre to centre) to every car with overlap, all along his path: does
-//    not turn in on it, does not squeeze it on the exit, does not cut back across a car he has just passed. When there
-//    is no room for both on his path in the next 1.2 s, the car that is behind backs out (tucks in behind), the one
-//    ahead holds his line (also against the player: level or ahead, he does not lift);
+//    not turn in on it, does not squeeze it on the exit, does not cut back across a car he has just passed. The player's
+//    lane ahead is the nearer of his lane now and his offset along the racing line (a player keeps his lane where the
+//    line moves across: Adi Dec 8, a rival turned in on him half alongside). When there is no room for both on his path
+//    in the next 1.2 s, the car that is behind backs out (tucks in behind), the one ahead holds his line; against the
+//    player the rival only counts as ahead while the player's front wheels are behind its rear wheels (Adi, Dec 8:
+//    with more overlap the corner is the player's too, and the rival backs out when there is no room for both);
 //  * under VSC / safety car: no racing, the queue's plain gap keeping as before; a stopped car is still driven round;
 //  * takes a different line when the racing line is occupied: a car in his way that is clearly slower is passed on
 //    whichever side has room, even in a bend;
@@ -64,6 +67,7 @@ namespace FormulaSim
         const int MaxSeen = 48, MaxBounds = 8, MaxPath = 96;
         const double Sep = 2.4;           // m, centre to centre beside another car (1.9 m wide cars, room for error)
         const double CarLen = 4.7;        // m, centre to centre nose to tail
+        const double PlOverlap = 3.5;     // m, the player this far behind (centre to centre) or less: his front wheels level with my rear wheels
         const double DrsRun = 5.0;        // s: the longest straight-line run to get alongside with DRS (Racecraft, DrsPull)
         const double DiveGain = 0.45;     // share of the late-braking gain a dive really makes on the car ahead (Racecraft)
         const double DiveK0 = 1.10, DiveKA = 0.08;   // late-braking dive: braking share x (DiveK0 + DiveKA x aggression), at most 98 % of the tyres
@@ -171,13 +175,24 @@ namespace FormulaSim
             return Clamp(line.off[j] + d, -hw, hw);
         }
 
+        // the same as a bound for this car, seen car c on its side sgn (+1: he is on my left). The player is not an AI
+        // driving a lane parallel to the racing line: he may keep his lane (his lateral now) where the line moves across,
+        // so the nearer of the two to me (Adi, Dec 8: half alongside him, a rival turned in on him for the racing line)
+        double LatNear(int c, int j, double tau, int sgn)
+        {
+            double L = LatOf(c, j, tau);
+            if (!sPl[c]) return L;
+            double hw = track.HalfWidth(j) - 0.9, h = Clamp(sLat[c], -hw, hw);
+            return sgn > 0 ? Math.Min(L, h) : Math.Max(L, h);
+        }
+
         // the room the cars beside leave at point j (tau s ahead): lo..hi for this car's centre (lo > hi: no room)
         void BoundsAt(int j, double tau, double room, out double lo, out double hi)
         {
             lo = -room; hi = room;
             for (int b = 0; b < bounds; b++)
             {
-                double Lc = LatOf(bCar[b], j, tau);
+                double Lc = LatNear(bCar[b], j, tau, bSide[b]);
                 if (bSide[b] > 0) hi = Math.Min(hi, Lc - Sep); else lo = Math.Max(lo, Lc + Sep);
             }
         }
@@ -602,12 +617,13 @@ namespace FormulaSim
                     for (int k = 0; k <= n; k++)
                     {
                         int j = (idx + k * st) % N; double tau = k * st * track.ds / Math.Max(8, v), room = track.HalfWidth(j) - 1.0;
-                        double Lc = LatOf(c, j, tau);
+                        double Lc = LatNear(c, j, tau, bSide[b]);
                         bool fits = bSide[b] > 0 ? Lc - Sep >= -room : Lc + Sep <= room;
                         if (fits) continue;
-                        // no room for both: the one behind gives way
+                        // no room for both: the one behind gives way. The player only counts as behind once his front
+                        // wheels are behind my rear wheels: with that much overlap the corner is his too (Adi, Dec 8)
                         double gP = sGap[c] - w * tau;    // + = he is ahead
-                        bool iLead = sPl[c] ? gP < -0.5 : gP < -0.5 || (gP <= 0.5 && sRef[c] is AiDriver od && string.CompareOrdinal(who.name, od.who.name) < 0);
+                        bool iLead = sPl[c] ? gP < -PlOverlap : gP < -0.5 || (gP <= 0.5 && sRef[c] is AiDriver od && string.CompareOrdinal(who.name, od.who.name) < 0);
                         // an attack with half a car alongside (three quarters diving up the inside: my nose past his rear
                         // wheels) keeps its line, and an AI attacked like that gives the room (one of the two always yields)
                         double ovA = CarLen * (diveOn ? 0.75 : 0.5);
