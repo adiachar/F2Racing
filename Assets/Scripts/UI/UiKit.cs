@@ -423,6 +423,15 @@ public static class UiKit
         GUI.DrawTextureWithTexCoords(r, glyphTex, new Rect((idx % 8) * 0.125f, 1f - (idx / 8 + 1) * 0.125f, 0.125f, 0.125f));
         GUI.color = oc;
     }
+    // a country flag from UiFlags.png (512x512, cells of 64x64, the flag 64x48 at the top; cell = MenuProfile.Countries index)
+    static Texture2D flagTex;
+    public static void Flag(Rect r, int idx)
+    {
+        if (idx <= 0 || idx >= 64) return;
+        var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        if (flagTex == null) { flagTex = Resources.Load<Texture2D>("Ui/UiFlags"); if (flagTex == null) return; }
+        GUI.DrawTextureWithTexCoords(r, flagTex, new Rect((idx % 8) * 0.125f, 1f - (idx / 8) * 0.125f - 0.09375f, 0.125f, 0.09375f));
+    }
     public static void Thumb(Rect r, int idx, float alpha = 1f)
     {
         if (idx < 0) return;
