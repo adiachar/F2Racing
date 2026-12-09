@@ -153,7 +153,7 @@ namespace F2Online
         // events (none run yet): shown locked
         public static readonly MpEvent[] Events =
         {
-            new MpEvent { Id = "ev1", Title = "Weekend Sprint Cup", Detail = "3 rounds  ·  20 drivers", Track = 0, LockLine = "Coming soon" },
+            new MpEvent { Id = "ev1", Title = "Weekend Sprint Cup", Detail = "3 rounds  ·  20 drivers", Track = 4, LockLine = "Coming soon" },
             new MpEvent { Id = "ev2", Title = "Night Endurance", Detail = "1 hour  ·  pit stops", Track = 1, LockLine = "Coming soon" },
             new MpEvent { Id = "ev3", Title = "Rookie Time Trial", Detail = "Best lap wins", Track = 2, LockLine = "Coming soon" },
             new MpEvent { Id = "ev4", Title = "Nations Grand Prix", Detail = "Race for your country", Track = 3, LockLine = "Coming soon" },
