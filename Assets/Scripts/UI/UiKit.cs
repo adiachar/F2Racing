@@ -699,10 +699,10 @@ public static class UiKit
     public static void Kicker(Rect r, string s, float size = 10.5f, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, Caps(s), Heavy, size * 0.92f, InkSub, anchor);
     public static void Kicker(Rect r, string s, Color c, float size = 10.5f, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, Caps(s), Heavy, size * 0.92f, c, anchor);
 
-    // ---------- the masthead: "REAL/GRIT GP" (tap = Home) and the nav as a dark pill, the page's item a raised grey pill
+    // ---------- the masthead: "REAL/GRID GP" (tap = Home) and the nav as a dark pill, the page's item a raised grey pill
     public const int NavNone = -1, NavPlay = 0, NavDriver = 1, NavSettings = 2, NavHome = 3;
     static readonly string[] NavNames = { "PLAY", "DRIVER", "SETTINGS" };
-    const string BrandA = "REAL", BrandSlash = "/", BrandB = "GRIT GP";
+    const string BrandA = "REAL", BrandSlash = "/", BrandB = "GRID GP";
     const float BrandSize = 13f, NavSize = 9.5f;
     // Set by a page that is not MenuUI's (Settings) when its nav is tapped; MenuUI.Draw takes it (then sets it back to NavNone).
     public static int NavRequest = NavNone;

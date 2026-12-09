@@ -1,5 +1,5 @@
 // MenuUI.cs — the front end, drawn with IMGUI in the "F · Soft dark" look (UiKit.cs) from GameManager.OnGUI. Every menu
-// page has the same frame: the masthead ("REAL/GRIT GP", the nav PLAY / DRIVER / SETTINGS as a dark pill with the
+// page has the same frame: the masthead ("REAL/GRID GP", the nav PLAY / DRIVER / SETTINGS as a dark pill with the
 // page's item a raised grey pill), the content, and the action row at the bottom (Back as a text link on the left, secondary
 // actions as raised grey slanted blocks, the one accent-coloured slanted primary button with its arrow on the right). The
 // accent (UiKit.Team) is the brand red, or the player's team colour (SyncAccent).
