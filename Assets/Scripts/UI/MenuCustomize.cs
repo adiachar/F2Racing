@@ -1,6 +1,6 @@
 // MenuCustomize.cs — first launch, after the driver ID: dress the driver (Adi, Dec 9): suit colour and helmet style / visor, the 3D
 // driver turning in the middle. Everything goes through the Drivers lane's API (Livery.PlayerIndex, PlayerHelmet.SetChoice / SetVisor)
-// and `restyleDue` redraws the studio. Gloves and boots rows come with PlayerKit. Shown once (`customDone`), then Home.
+// and `restyleDue` redraws the studio. Shown once (`customDone`), then Home.
 using UnityEngine;
 
 public sealed partial class MenuUI
@@ -44,16 +44,24 @@ public sealed partial class MenuUI
         UiKit.Text(new Rect(col.x, y - U(8), col.width, U(14)), Livery.Player[Livery.PlayerIndex].name, UiKit.Body, 9.4f, UiKit.InkSub);
         y += U(20);
 
-        UiKit.Kicker(new Rect(col.x, y, col.width, U(13)), "Helmet", 8.5f);
+        float hw = (col.width - U(10)) * 0.5f, x2 = col.x + hw + U(10);
+        UiKit.Kicker(new Rect(col.x, y, hw, U(13)), "Helmet", 8.5f);
+        UiKit.Kicker(new Rect(x2, y, hw, U(13)), "Visor", 8.5f);
         int hs = HelmetStyleIndex(PlayerHelmet.Choice);
-        int nh = UiKit.Stepper(new Rect(col.x, y + U(15), col.width, U(40)), HelmetStyles[hs], hs, HelmetStyles.Length);
+        int nh = UiKit.Stepper(new Rect(col.x, y + U(15), hw, U(40)), HelmetStyles[hs], hs, HelmetStyles.Length, true, 11f);
         if (nh != hs) { PlayerHelmet.SetChoice(HelmetStyleChoice(nh)); restyleDue = true; }
+        int vi = PlayerHelmet.Visor + 1;
+        int nv = UiKit.Stepper(new Rect(x2, y + U(15), hw, U(40)), visorLabels[Mathf.Clamp(vi, 0, visorLabels.Length - 1)], vi, visorLabels.Length, true, 11f);
+        if (nv != vi) { PlayerHelmet.SetVisor(nv - 1); restyleDue = true; }
         y += U(64);
 
-        UiKit.Kicker(new Rect(col.x, y, col.width, U(13)), "Visor", 8.5f);
-        int vi = PlayerHelmet.Visor + 1;
-        int nv = UiKit.Stepper(new Rect(col.x, y + U(15), col.width, U(40)), visorLabels[Mathf.Clamp(vi, 0, visorLabels.Length - 1)], vi, visorLabels.Length);
-        if (nv != vi) { PlayerHelmet.SetVisor(nv - 1); restyleDue = true; }
+        UiKit.Kicker(new Rect(col.x, y, hw, U(13)), "Gloves", 8.5f);
+        UiKit.Kicker(new Rect(x2, y, hw, U(13)), "Boots", 8.5f);
+        int gi = PlayerKit.Gloves + 1, bi = PlayerKit.Boots + 1;
+        int ng = UiKit.Stepper(new Rect(col.x, y + U(15), hw, U(40)), PlayerKit.Name(gi - 1), gi, PlayerKit.Count + 1, true, 11f);
+        if (ng != gi) { PlayerKit.SetGloves(ng - 1); restyleDue = true; }
+        int nb = UiKit.Stepper(new Rect(x2, y + U(15), hw, U(40)), PlayerKit.Name(bi - 1), bi, PlayerKit.Count + 1, true, 11f);
+        if (nb != bi) { PlayerKit.SetBoots(nb - 1); restyleDue = true; }
 
         float bw = Mathf.Min(UiKit.BlackButtonWidth("Continue", 18f) + U(24), col.width);
         if (UiKit.BlackButton(new Rect(col.xMax - bw, f.actY - U(22), bw, U(46)), "Continue", 18f))
