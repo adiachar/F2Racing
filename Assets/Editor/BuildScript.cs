@@ -68,6 +68,11 @@ public static class BuildScript
         AssetDatabase.SaveAssets();
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
 
+        // App icon (Adi's pick, option A): one 1024 px picture, Unity scales it for every launcher size.
+        AssetDatabase.ImportAsset("Assets/Icons/AppIcon.png", ImportAssetOptions.ForceSynchronousImport);
+        var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Icons/AppIcon.png");
+        if (icon != null) PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+        else Debug.LogWarning("BuildScript: Assets/Icons/AppIcon.png not found, default icon kept");
         PlayerSettings.companyName = "adiachar";
         PlayerSettings.productName = "F2 Racing";
         PlayerSettings.bundleVersion = "0.1.0";
