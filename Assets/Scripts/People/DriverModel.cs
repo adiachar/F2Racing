@@ -602,6 +602,7 @@ public class DriverModel : MonoBehaviour
             if (packPal == null) packPal = new Vector4[People.NReg];
             People.DriverPalette(packPal, new Livery("", suit, trim, trim), helmA);
             if (helmNear != null) People.HeroHelmet(packPal); // (the pack helmet: as the menu's, red with the white band)
+            else PlayerKit.Apply(packPal);                     // (his gloves: the colour he picked, PlayerKit.cs; HeroHelmet does it too)
             armsBlock.SetVectorArray("_Pal", packPal);
             armsNear.SetPropertyBlock(armsBlock); armsFar.SetPropertyBlock(armsBlock);
             if (helmNear != null) { helmNear.SetPropertyBlock(armsBlock); helmFar.SetPropertyBlock(armsBlock); }

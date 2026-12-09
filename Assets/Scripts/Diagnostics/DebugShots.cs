@@ -135,6 +135,9 @@ public partial class GameManager
         int hv = DebugShots.GetInt(q, "hvisor", -99); if (hv != -99) PlayerHelmet.SetVisor(hv);
         int hs = DebugShots.GetInt(q, "hshell", -1), hm = DebugShots.GetInt(q, "hmain", -1), hd = DebugShots.GetInt(q, "hdetail", -1);
         if (hs >= 0) PlayerHelmet.SetSwatch(0, hs); if (hm >= 0) PlayerHelmet.SetSwatch(1, hm); if (hd >= 0) PlayerHelmet.SetSwatch(2, hd);
+        // gloves / boots = -1 match the suit, 0..11 a swatch (PlayerKit.cs)
+        int kg = DebugShots.GetInt(q, "gloves", -99); if (kg != -99) PlayerKit.SetGloves(kg);
+        int kb = DebugShots.GetInt(q, "boots", -99); if (kb != -99) PlayerKit.SetBoots(kb);
         string tod = DebugShots.Get(q, "tod", "afternoon").ToLowerInvariant();
         int t = System.Array.FindIndex(TimeOfDay.Names, n => n.ToLowerInvariant() == tod); TimeOfDay.Index = t >= 0 ? t : TimeOfDay.Default;
         string wx = DebugShots.Get(q, "weather", "dry").ToLowerInvariant();
