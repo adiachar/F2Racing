@@ -82,6 +82,15 @@ debug-only tools: screenshot mode, performance lab, render stats, frame log
 ## Game/ (0 files, 0 lines)
 
 
+## Online/ (6 files, 1,036 lines)
+multiplayer: the online account now (sign-in, Player ID, racing name); rooms and races later (Docs/MULTIPLAYER.md). `Net/` is pure C# (namespace F2Online, no UnityEngine; Tools/NetCheck runs it against a server)
+- `MpUnity.cs` (101) the Unity side of the online account: HTTPS through UnityWebRequest, the phone keys in PlayerPrefs ("mp.*"), a timer tick that runs only while something waits; Mp.Account is made on first use.
+- `Net/MpAccount.cs` (373) the player's online account: guest or Google sign-in, silent sign-in after, the profile, the live name check (MpNameCheck) and name claims, country, sign out and delete.
+- `Net/MpClient.cs` (251) the link to the server (Nakama REST): sessions refreshed before they run out and after a 401, weak-network retries, timers.
+- `Net/MpHttp.cs` (23) what the online code needs from the platform: IMpHttp (one HTTPS request) and IMpStore (strings kept on the phone).
+- `Net/MpJson.cs` (214) a small JSON reader and writer for the online menus' server messages (menu-time only).
+- `Net/MpNames.cs` (74) the racing-name rules the phone checks itself (mirrored from Server/nakama/src/rules.ts) and the line shown for every answer.
+
 ## People/ (10 files, 3,673 lines)
 drivers, pit crews and people in the pits: models, animation, body clearance
 
