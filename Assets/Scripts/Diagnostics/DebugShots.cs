@@ -421,7 +421,8 @@ public class DebugShots : MonoBehaviour
         int drSet = GetInt(q, "dr", -1); if (drSet >= 0) MenuProfile.SetDr(drSet); // driver rating before the shots (DriverRating.cs)
         string menuPage = Get(q, "menu", "").ToLowerInvariant();
         if (menuPage == "helmet") { MenuUI.ShotHelmetFlag = true; menuPage = "driver"; }
-        if (menuPage == "welcome" || menuPage == "custom") { MenuUI.ShotFirst = menuPage == "welcome" ? 1 : 2; menuPage = "home"; } // first-launch pages (MenuWelcome / MenuCustomize) // (the Helmet page: PlayerHelmet.cs)
+        MenuUI.ShotModeLayout = GetInt(q, "modelayout", -1); // the mode page layout (MenuPlay: 0 five cards, 1 four + strip)
+        if (menuPage == "welcome" || menuPage == "custom") { MenuUI.ShotFirst = menuPage == "welcome" ? 1 : 2; MenuUI.ShotCustCat = GetInt(q, "custcat", 0); menuPage = "home"; } // first-launch pages (MenuWelcome / MenuCustomize) // (the Helmet page: PlayerHelmet.cs)
         if (menuPage == "home" || menuPage == "driver" || menuPage == "setup" || menuPage == "settings" || menuPage == "mode" || menuPage == "circuit"
             || menuPage == "loading" || menuPage == "season" || menuPage == "quali")
         {

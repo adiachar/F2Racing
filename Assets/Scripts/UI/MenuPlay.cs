@@ -112,16 +112,55 @@ public sealed partial class MenuUI
         int qk = lapsIdx * 100 + riv;
         if (qk != quickFootKey) { quickFootKey = qk; quickFoot = (lapsText[lapsIdx] + "  \u00b7  " + (rivalCounts[riv] == 0 ? "solo" : rivalCounts[riv] + " rivals")).ToUpperInvariant(); }
         PracticeStrings(map, menuCls);
-        float px0 = x0 + U(17), W = x1 - U(17) - px0, gap = U(13), cw = (W - 4 * gap) / 5f;
-        for (int k = 0; k < 5; k++)
+        // layout (Adi, Dec 9: the cards got narrow with Multiplayer as a fifth): 1 = the four mode cards as wide as before and
+        // Multiplayer as a full-width strip under them; 0 = five cards edge to edge with tight gaps (ShotModeLayout picks for shots)
+        if (ShotModeLayout != 0)
         {
-            int i = ModeOrder[k];
-            if (ModeCard(new Rect(px0 + k * (cw + gap), cTop, cw, bottom - cTop), i, k))
+            float px0 = x0 + U(17), W = x1 - U(17) - px0, gap = U(13), cw = (W - 3 * gap) / 4f, sh = U(46), cb = bottom - sh - U(12);
+            for (int k = 0; k < 4; k++)
             {
-                if (i == ModeOnlineCard) GoPage(Page.Multi);
-                else if (mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
+                int i = ModeOrder[k];
+                if (ModeCard(new Rect(px0 + k * (cw + gap), cTop, cw, cb - cTop), i, k) && mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
+            }
+            if (MultiStrip(new Rect(px0, bottom - sh, W, sh))) GoPage(Page.Multi);
+        }
+        else
+        {
+            float px0 = x0, W = x1 - px0, gap = U(8), cw = (W - 4 * gap) / 5f;
+            for (int k = 0; k < 5; k++)
+            {
+                int i = ModeOrder[k];
+                if (ModeCard(new Rect(px0 + k * (cw + gap), cTop, cw, bottom - cTop), i, k))
+                {
+                    if (i == ModeOnlineCard) GoPage(Page.Multi);
+                    else if (mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
+                }
             }
         }
+    }
+    internal static int ShotModeLayout = -1;   // DebugShots modelayout=0|1 (before / after shots)
+
+    // Multiplayer as a wide strip under the mode cards: the headset, the name, a line, an arrow; true when tapped
+    static int stripGlyph = -2;
+    bool MultiStrip(Rect r)
+    {
+        if (stripGlyph == -2) stripGlyph = UiKit.GlyphIndex("headset");
+        float e = UiKit.Enter(KeyMode, 5, 0.05f, 0.4f);
+        r = UiKit.Rise(r, e, 10f);
+        UiKit.PushAlpha(e);
+        bool hit = UiKit.Press(r, true, out float p);
+        const float sk = UiKit.SkewPanel;
+        UiKit.Slant(r, Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), sk);
+        float sl = UiKit.SlantW(r.height, sk), x = r.x + sl * 0.5f + U(15);
+        UiKit.Glyph(new Rect(x, r.center.y - U(11), U(22), U(22)), stripGlyph, UiKit.Fg);
+        x += U(34);
+        float tw = UiKit.Width("MULTIPLAYER", UiKit.HeavyItalic, 16f);
+        UiKit.Text(new Rect(x, r.y, tw + U(6), r.height), "MULTIPLAYER", UiKit.HeavyItalic, 16f, UiKit.Fg);
+        x += tw + U(16);
+        UiKit.Text(new Rect(x, r.y, r.xMax - x - U(60), r.height), "Race real drivers  \u00b7  rooms and events", UiKit.Body, 9.4f, UiKit.InkSub);
+        UiKit.Icon(new Rect(r.xMax - sl * 0.5f - U(34), r.center.y - U(9), U(18), U(18)), UiKit.IconChevR, UiKit.Fg);
+        UiKit.PopAlpha();
+        return hit;
     }
 
     readonly int[] descKey = { -1, -1, -1, -1, -1 }; readonly float[] descSize = new float[5];

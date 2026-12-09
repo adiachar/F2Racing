@@ -43,6 +43,7 @@ public sealed class MenuStudio
     readonly People.PoseBuf buf = new People.PoseBuf(), buf2 = new People.PoseBuf();
     Camera.CameraCallback preCb, postCb;
     int savedFps = -1; bool fogWas, fogOff;
+    public float CustomFx = 0.5f; public int CustomFocus;   // the Your driver page: the driver's screen x (0..1) and the part in view (0 body, 1 head, 2 hands, 3 feet)
     Vector3 camPos, camLook; float camFov; bool camSet; float zoom = 1f, zoomY = 0.8f; bool oldFrame; // (?oldframe=1: the Dec 8 framing, for before/after shots) // (?zoom= ?zoomy=: closer shots for checking)
     float driverYaw, spinVel, dragLastX, dragLastT; bool dragging;
     int lastShot = -1; float yawGoal, helmYaw = -60f; bool yawEase;   // the Helmet page turns him to a three-quarter view (drag still turns him)
@@ -516,7 +517,16 @@ public sealed class MenuStudio
         if (shot == ShotDriver) { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0.12f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
         else if (shot == ShotHelmet) { subject = new Vector3(0f, 1.60f, 0f); pos = new Vector3(0.10f, 1.62f, -6.0f); fov = 6.6f; fx = 0.466f; } // (the Helmet page: his head, the helmet on, filling the middle)
         // first-launch "Your driver" page: head to boots (the boots are dressed there), big, in the space left of the panel
-        else if (shot == ShotCustom) { subject = new Vector3(0f, 1.065f, 0f); pos = new Vector3(0.08f, 1.065f, -6.0f); fov = 22f; fx = 0.31f; }
+        else if (shot == ShotCustom)
+        {
+            // the part being dressed fills the space between the category rail and the options (CustomFx): body, head, hands, feet
+            fx = CustomFx;
+            if (CustomFocus == 1) { subject = new Vector3(0f, 1.60f, 0f); fov = 9.5f; }
+            else if (CustomFocus == 2) { subject = new Vector3(0f, 0.95f, 0f); fov = 14f; }
+            else if (CustomFocus == 3) { subject = new Vector3(0f, 0.16f, 0f); fov = 9f; }
+            else { subject = new Vector3(0f, 1.065f, 0f); fov = 22f; }
+            pos = new Vector3(0.08f, subject.y, -6.0f);
+        }
         // Home (Adi, Dec 9: "small, so much empty space"): a hero shot from the knees up, the helmet just under the masthead,
         // the legs passing behind the mode tiles
         else { subject = new Vector3(0f, 1.20f, 0f); pos = new Vector3(0f, 1.20f, -6.0f); fov = 19f; fx = 0.5f; }
