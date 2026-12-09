@@ -21,7 +21,7 @@ public sealed partial class MenuUI
         UiKit.PushAlpha(a);
         // the game's name, big, with a short brand-red rule
         float ty = f.head - U(34) + U(10) * (1f - a);
-        UiKit.Text(new Rect(f.x0, ty, f.w, U(50)), "REAL GRIT GP", UiKit.HeavyItalic, 40f, UiKit.Fg, TextAnchor.MiddleCenter);
+        UiKit.Text(new Rect(f.x0, ty, f.w, U(50)), "REAL GRID GP", UiKit.HeavyItalic, 40f, UiKit.Fg, TextAnchor.MiddleCenter);
         UiKit.Slant(new Rect(sw * 0.5f - U(36), ty + U(54), U(72), Mathf.Round(U(3f))), UiKit.Red);
         float w = Mathf.Min(f.w * 0.78f, U(560)), size = 8.4f, h = UiKit.Height(CreditsText, UiKit.Body, size, w);
         float maxH = f.foot - f.head - U(90);
