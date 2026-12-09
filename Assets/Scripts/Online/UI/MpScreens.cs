@@ -1,0 +1,150 @@
+// MpScreens.cs — the multiplayer screens and their entry points for the menus (Docs/MULTIPLAYER.md). The Menus lane
+// owns the Play page's Multiplayer tile, the first-launch order and the Settings account row, and calls these; the
+// Multiplayer lane owns the screens behind them: the Play multiplayer hub, sign-in and racing name, the room list,
+// host a room, the room (grid, ready, ghost, chat) and the results back in the room.
+//  * Open: a multiplayer screen is showing. The menus skip drawing their own page while it is (MpUiHost draws the
+//    screen on top, in its own OnGUI, so nothing else is needed). Closed fires when the player leaves the screens.
+//  * Nothing here runs until the first Open: MpUiHost is made then, and it is switched off whenever no screen shows.
+//  * Without a server yet (Mp.Ready false) there are no rooms and no counts (nothing made up is shown; Adi, Dec 9:
+//    "make sure the numbers are real"). Screenshots (Shot) use test rooms.
+using System;
+using F2Online;
+using UnityEngine;
+
+public static class MpScreens
+{
+    public enum Page { None, Hub, SignIn, Name, Rooms, Host, Lobby, Results }
+
+    internal static Page Cur = Page.None;
+    static Page afterSignIn = Page.Hub;
+    static Action firstLaunchDone;
+    public static Action Closed;                     // the player left the multiplayer screens (back to the Play page)
+
+    public static bool Open { get { return Cur != Page.None; } }
+    public static bool Ready { get { return Mp.Ready; } }                    // the server is known
+    public static bool SignedIn { get { return Mp.Ready && Mp.Account.State == MpState.Online; } }
+    public static bool IsGuest { get { return SignedIn && !Mp.Account.Google; } }
+    public static bool Live { get { return Mp.Ready || Mp.TestRooms; } }     // a server (or the screenshots' test rooms)
+    // friends online, as initials for the hub's avatars, and its line ("3 friends online"); null until the friends
+    // list comes from the server (phase 2): never made up
+    public static string[] FriendsOnline;
+    public static string FriendsLine = "";
+
+    // the Play page's Multiplayer tile
+    public static void OpenHub() { Go(NeedsSignIn() ? Page.SignIn : Page.Hub, Page.Hub); }
+    public static void OpenBrowser() { Go(NeedsSignIn() ? Page.SignIn : Page.Rooms, Page.Rooms); }
+    public static void OpenCreateRoom() { Go(NeedsSignIn() ? Page.SignIn : Page.Host, Page.Host); }
+    public static void QuickJoin()
+    {
+        if (NeedsSignIn()) { Go(Page.SignIn, Page.Hub); return; }
+        Go(Page.Rooms, Page.Rooms);
+        MpUiRooms.QuickJoin();
+    }
+
+    // first launch: sign-in, then the racing name; done() when the player has a name (or chose to play offline)
+    public static void OpenSignIn(Action done)
+    {
+        firstLaunchDone = done;
+        Go(Page.SignIn, Page.None);
+    }
+
+    // Settings, for a guest: keep this racer on any phone
+    public static void LinkGoogle() { MpUiSignIn.LinkGoogle(); }
+    public static void SignOut() { if (Mp.Ready) Mp.Account.SignOut(); }
+
+    // Draw: kept for the menus' seam; MpUiHost already draws the open screen
+    public static void Draw() { }
+
+    public static void Back()
+    {
+        switch (Cur)
+        {
+            case Page.Rooms: case Page.Host: Go(Page.Hub, afterSignIn); break;
+            case Page.Lobby: case Page.Results: Mp.Rooms.Leave(); Go(Page.Rooms, afterSignIn); break;
+            case Page.Name: Go(Page.SignIn, afterSignIn); break;
+            default: Close(); break;
+        }
+    }
+
+    public static void Close()
+    {
+        Cur = Page.None;
+        if (Mp.Ready) Mp.Account.Stop();
+        MpUiHost.Sync();
+        if (Closed != null) Closed();
+    }
+
+    // previews and screenshots (DebugShots menu=mp mpscreen=...): open a screen on test data
+    public static void Shot(string screen)
+    {
+        Mp.TestRooms = true;
+        if (screen == "hub" || screen == "") { FriendsOnline = new[] { "KR", "M7", "TT" }; FriendsLine = "3 friends online"; }
+        switch (screen)
+        {
+            case "signin": Go(Page.SignIn, Page.Hub); break;
+            case "name": Go(Page.Name, Page.Hub); MpUiSignIn.ShotName(); break;
+            case "rooms": Go(Page.Rooms, Page.Rooms); break;
+            case "host": Go(Page.Host, Page.Host); break;
+            case "lobby": Go(Page.Rooms, Page.Rooms); MpUiRooms.ShotLobby(false); break;
+            case "results": Go(Page.Rooms, Page.Rooms); MpUiRooms.ShotLobby(true); break;
+            default: Go(Page.Hub, Page.Hub); break;
+        }
+    }
+
+    static bool NeedsSignIn()
+    {
+        if (!Mp.Ready) return false;
+        Mp.Account.Start();
+        return Mp.Account.State == MpState.NeedSignIn || (Mp.Account.State == MpState.Online && Mp.Account.Name.Length == 0);
+    }
+
+    internal static void Go(Page s, Page after)
+    {
+        if (s == Page.SignIn || s == Page.Name) afterSignIn = after;
+        Cur = s;
+        if (s == Page.Rooms) Mp.Rooms.Refresh();
+        MpUiHost.Sync();
+    }
+
+    // the sign-in steps finished (a name was taken, or "play offline for now")
+    internal static void SignInDone()
+    {
+        if (firstLaunchDone != null) { var d = firstLaunchDone; firstLaunchDone = null; Cur = Page.None; MpUiHost.Sync(); d(); return; }
+        if (afterSignIn == Page.None) { Close(); return; }
+        Go(afterSignIn, afterSignIn);
+    }
+}
+
+// draws the open multiplayer screen over the menus; enabled only while one is open
+public sealed class MpUiHost : MonoBehaviour
+{
+    static MpUiHost host;
+
+    internal static void Sync()
+    {
+        if (host == null)
+        {
+            if (!MpScreens.Open) return;
+            var go = new GameObject("MpUi");
+            DontDestroyOnLoad(go);
+            host = go.AddComponent<MpUiHost>();
+        }
+        host.enabled = MpScreens.Open;
+    }
+
+    void OnGUI()
+    {
+        GUI.depth = -20;                       // over the menus' own OnGUI
+        UiKit.Refresh();
+        switch (MpScreens.Cur)
+        {
+            case MpScreens.Page.Hub: MpUiHub.Draw(); break;
+            case MpScreens.Page.SignIn: MpUiSignIn.DrawSignIn(); break;
+            case MpScreens.Page.Name: MpUiSignIn.DrawName(); break;
+            case MpScreens.Page.Rooms: MpUiRooms.DrawList(); break;
+            case MpScreens.Page.Host: MpUiRooms.DrawHost(); break;
+            case MpScreens.Page.Lobby: MpUiRooms.DrawLobby(false); break;
+            case MpScreens.Page.Results: MpUiRooms.DrawLobby(true); break;
+        }
+    }
+}

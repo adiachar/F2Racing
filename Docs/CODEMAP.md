@@ -82,16 +82,21 @@ debug-only tools: screenshot mode, performance lab, render stats, frame log
 ## Game/ (0 files, 0 lines)
 
 
-## Online/ (8 files, 1,400 lines)
-multiplayer: the online account now (sign-in, Player ID, racing name); rooms and races later (Docs/MULTIPLAYER.md). `Net/` is pure C# (namespace F2Online, no UnityEngine; Tools/NetCheck runs it against a server)
-- `MpScreens.cs` (27) the multiplayer screens' entry points for the menus (hub, first launch, Settings call these).
-- `MpUnity.cs` (115) the Unity side of the online account: HTTPS through UnityWebRequest, the phone keys in PlayerPrefs ("mp.*"), a timer tick that runs only while something waits; Mp.Account is made on first use.
+## Online/ (13 files, 2,683 lines)
+multiplayer: the online account, rooms and their screens (Docs/MULTIPLAYER.md). `Net/` is pure C# (namespace F2Online, no UnityEngine; Tools/NetCheck runs it against a server)
+- `MpGoogle.cs` (15) Google sign-in on the phone (an ID token for the server); answers with a line to show until the game's Google sign-in IDs are set up.
+- `MpUnity.cs` (116) the Unity side of the online account: HTTPS through UnityWebRequest, the phone keys in PlayerPrefs ("mp.*"), a timer tick that runs only while something waits; Mp.Account / Mp.Rooms made on first use.
 - `Net/MpAccount.cs` (373) the player's online account: guest or Google sign-in, silent sign-in after, the profile, the live name check (MpNameCheck) and name claims, country, sign out and delete.
 - `Net/MpClient.cs` (251) the link to the server (Nakama REST): sessions refreshed before they run out and after a 401, weak-network retries, timers.
 - `Net/MpHttp.cs` (23) what the online code needs from the platform: IMpHttp (one HTTPS request) and IMpStore (strings kept on the phone).
 - `Net/MpJson.cs` (214) a small JSON reader and writer for the online menus' server messages (menu-time only).
-- `Net/MpRooms.cs` (290) the rooms and events contract for the screens (IMpRooms, rooms, lobby seats and chat, events) and MpRoomsMock, fake rooms until the server's are live.
 - `Net/MpNames.cs` (74) the racing-name rules the phone checks itself (mirrored from Server/nakama/src/rules.ts) and the line shown for every answer.
+- `Net/MpRooms.cs` (403) the rooms and events contract for the screens (IMpRooms, rooms, lobby seats, chat, results, events); MpRoomsOff (no server: nothing shown) and MpRoomsMock (test rooms for screenshots only).
+- `UI/MpScreens.cs` (150) the multiplayer screens' entry points for the menus (OpenHub, OpenSignIn, LinkGoogle...) and MpUiHost, which draws the open screen over the menus (switched off when none is open).
+- `UI/MpUi.cs` (173) small drawing pieces shared by the multiplayer screens: page, slanted text field, ping meter, country tag, ready dot, avatar, the room chat panel.
+- `UI/MpUiHub.cs` (185) the Play multiplayer page: the hero (live count, QUICK MATCH, join / host, friends, join by code) and the locked events.
+- `UI/MpUiRooms.cs` (467) the room list, host a room, the room (grid, ready, ghost, invite code, chat) and the result back in the room.
+- `UI/MpUiSignIn.cs` (239) "Race real drivers" (Google or guest sign-in) and "Pick your racing name" (live check, ideas), with the racer card.
 
 ## People/ (10 files, 3,673 lines)
 drivers, pit crews and people in the pits: models, animation, body clearance

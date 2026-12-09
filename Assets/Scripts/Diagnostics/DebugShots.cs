@@ -48,6 +48,7 @@
 //            reveal the results table)
 //   dr       driver rating points before the post= finish (DriverRating.cs), e.g. 9600 + pos=1 = a C -> B grade up
 //   menu     home | driver | setup (more=1, mode=practice) | settings (tab=N) | mode | circuit (mode=quick|weekend|
+//            (mp: a multiplayer screen on test rooms, mpscreen=hub|signin|name|rooms|host|lobby|results; Online/UI)
 //            champ|practice) | loading (mode=..., quali=1) | season (sub=hub|full|pick|card|goals, tab=N, card=N) | quali:
 //            a menu page instead of race frames (one shot, then done; season / quali show a made-up career / session)
 //   story    prologue | welcome | pre | end | <scene>: the career story film (StoryFilm.cs) instead of race frames, frozen
@@ -417,9 +418,10 @@ public class DebugShots : MonoBehaviour
         string menuPage = Get(q, "menu", "").ToLowerInvariant();
         if (menuPage == "helmet") { MenuUI.ShotHelmetFlag = true; menuPage = "driver"; } // (the Helmet page: PlayerHelmet.cs)
         if (menuPage == "home" || menuPage == "driver" || menuPage == "setup" || menuPage == "settings" || menuPage == "mode" || menuPage == "circuit"
-            || menuPage == "loading" || menuPage == "season" || menuPage == "quali")
+            || menuPage == "loading" || menuPage == "season" || menuPage == "quali" || menuPage == "mp")
         {
-            if (menuPage == "setup") { gm.ShotSetup(GetInt(q, "more", 0) == 1); if (Get(q, "mode", "") == "practice") gm.ShotPracticeSetup(); }
+            if (menuPage == "mp") { gm.ShotMenu(false); MpScreens.Shot(Get(q, "mpscreen", "hub")); } // multiplayer screens on test rooms (Online/UI)
+            else if (menuPage == "setup") { gm.ShotSetup(GetInt(q, "more", 0) == 1); if (Get(q, "mode", "") == "practice") gm.ShotPracticeSetup(); }
             else if (menuPage == "settings") gm.ShotSettings(GetInt(q, "tab", 0));
             else if (menuPage == "home" || menuPage == "driver") gm.ShotMenu(menuPage == "driver");
             else gm.ShotMenuPage(menuPage, q);

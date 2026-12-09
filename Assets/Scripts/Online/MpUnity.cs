@@ -29,13 +29,15 @@ public static class Mp
         }
     }
 
-    // rooms: fake rooms (MpRoomsMock) until the server's rooms are live; the screens don't change when they are
+    // rooms: none (MpRoomsOff) until the server's rooms are live; nothing made up is shown to a player. TestRooms
+    // (screenshots only, DebugShots menu=mp) swaps in MpRoomsMock.
     static IMpRooms rooms;
+    public static bool TestRooms;
     public static IMpRooms Rooms
     {
         get
         {
-            if (rooms == null) rooms = new MpRoomsMock(Account.Client);
+            if (rooms == null || (TestRooms && !(rooms is MpRoomsMock))) rooms = TestRooms ? (IMpRooms)new MpRoomsMock(Account.Client) : new MpRoomsOff();
             return rooms;
         }
     }

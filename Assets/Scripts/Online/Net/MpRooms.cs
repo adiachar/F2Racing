@@ -56,6 +56,17 @@ namespace F2Online
 
     public enum MpPhase { Lobby, Racing, Results }
 
+    // one line of a race's result, as the server judged it (texts made once, when the result arrives)
+    public sealed class MpResultRow
+    {
+        public string PlayerId = "", Name = "", Country = "";
+        public int Pos;
+        public string Time = "";           // the winner's race time, the others' gap ("+1.384", "1 LAP", "DNF")
+        public int Xp;
+        public string XpText = "";         // "+125 XP"
+        public bool Me;
+    }
+
     // the room the player is in (after Join / QuickJoin / Create), with its seats and chat. After a race everyone comes
     // back here (Phase = Results, then Lobby): the chat and the seats stay.
     public sealed class MpLobby
@@ -64,7 +75,7 @@ namespace F2Online
         public MpPhase Phase = MpPhase.Lobby;
         public readonly List<MpSeat> Seats = new List<MpSeat>();
         public readonly List<MpChatLine> Chat = new List<MpChatLine>();   // oldest first, the last 100 kept
-        public readonly List<string> Results = new List<string>();        // after a race: finishing order (Player IDs)
+        public readonly List<MpResultRow> Results = new List<MpResultRow>(); // after a race: the finishing order
         public string InviteCode = "";     // 6 letters, for "join by code"
         public bool IAmHost;
         public bool CanStart { get { if (!IAmHost || Seats.Count < 1) return false; foreach (var s in Seats) if (!s.Ready && !s.Host) return false; return true; } }
@@ -86,6 +97,9 @@ namespace F2Online
         string Problem { get; }                   // one line when the last refresh failed, else ""
         MpLobby Lobby { get; }                    // null when not in a room
         Action Changed { get; set; }
+        int DriversOnline { get; }                // signed-in drivers right now (the hub's live count), -1 unknown
+        int RoomsOpen { get; }                    // public rooms with space
+        int BestPingMs { get; }                   // the nearest room server, -1 unknown
 
         void Refresh();                           // the screen opened, or pull to refresh
         void Join(string roomId, Action<string> done);
@@ -122,6 +136,7 @@ namespace F2Online
                 case "signin": return "Sign in to play online";
                 case "player": return "No driver with that Player ID";
                 case "rude": return "Keep the chat clean";
+                case "offline": return "Online rooms open when the game's servers go live";
                 case "fast": return "Slow down a little";
                 default: return "Something went wrong. Try again";
             }
@@ -141,7 +156,37 @@ namespace F2Online
         };
     }
 
-    // Fake rooms with the same behaviour as the server version (answers after a short wait), so the screens can be
+    // No server yet (or none reachable): no rooms, no counts (Adi, Dec 9: "make sure the numbers are real"; nothing
+    // made up is ever shown to a player). Every call answers "offline".
+    public sealed class MpRoomsOff : IMpRooms
+    {
+        static readonly List<MpRoomInfo> none = new List<MpRoomInfo>();
+        public IReadOnlyList<MpRoomInfo> List { get { return none; } }
+        public bool Loading { get { return false; } }
+        public string Problem { get { return "Online rooms open when the game's servers go live"; } }
+        public MpLobby Lobby { get { return null; } }
+        public Action Changed { get; set; }
+        public int DriversOnline { get { return -1; } }
+        public int RoomsOpen { get { return -1; } }
+        public int BestPingMs { get { return -1; } }
+        public void Refresh() { }
+        public void Join(string roomId, Action<string> done) { done("offline"); }
+        public void JoinByCode(string code, Action<string> done) { done("offline"); }
+        public void QuickJoin(Action<string> done) { done("offline"); }
+        public void Create(MpRoomSettings s, Action<string> done) { done("offline"); }
+        public void Leave() { }
+        public void SetReady(bool ready) { }
+        public void SetGhost(bool ghost) { }
+        public void Invite(string playerId, Action<string> done) { done("offline"); }
+        public void Kick(string playerId) { }
+        public void StartRace(Action<string> done) { done("offline"); }
+        public void SayChat(string text, Action<string> done) { done("offline"); }
+        public void Mute(string playerId, bool mute) { }
+        public bool Muted(string playerId) { return false; }
+    }
+
+    // Test rooms for screenshots and tests only (never shown to players: Mp.TestRooms), with the same behaviour as
+    // the server version (answers after a short wait), so the screens can be
     // built and tested now. Replaced by the server version behind IMpRooms.
     public sealed class MpRoomsMock : IMpRooms
     {
@@ -154,6 +199,9 @@ namespace F2Online
         public MpLobby Lobby { get; private set; }
         public Action Changed { get; set; }
         public string MyName = "You", MyCountry = "IN", MyId = "1000000000";
+        public int DriversOnline { get { return 1284; } }
+        public int RoomsOpen { get { int n = 0; foreach (var r in list) if (!r.Full && !r.Racing) n++; return list.Count == 0 ? 96 : n; } }
+        public int BestPingMs { get { return 24; } }
 
         public MpRoomsMock(MpClient clock) { this.clock = clock; Problem = ""; }
 
@@ -179,12 +227,59 @@ namespace F2Online
                     list.Add(new MpRoomInfo
                     {
                         Id = "room" + i, Name = RoomNames[i], HostName = Hosts[i], HostCountry = Countries[i],
-                        Track = i % 6, Laps = 3 + (i % 3) * 2, Players = Math.Min(max, 1 + (i * 7) % max), Max = max,
+                        Track = 1 + i % 10, Laps = 3 + (i % 3) * 2, Players = Math.Min(max, 1 + (i * 7) % max), Max = max,
                         AllowGhost = i % 2 == 0, Racing = i == 4, PingMs = 18 + (i * 13) % 90, Region = "Bangalore",
                     });
                 }
                 list.Sort((a, b) => Rank(a).CompareTo(Rank(b)));
             });
+        }
+
+        // screenshots: the list now, and straight into a room (results: after a race in it)
+        public void FillNow()
+        {
+            Refresh();
+            clock.CancelAll();
+            Loading = false;
+            list.Clear();
+            for (int i = 0; i < RoomNames.Length; i++)
+            {
+                int max = i % 3 == 0 ? 20 : i % 3 == 1 ? 12 : 8;
+                list.Add(new MpRoomInfo { Id = "room" + i, Name = RoomNames[i], HostName = Hosts[i], HostCountry = Countries[i], Track = 1 + i % 10,
+                    Laps = 3 + (i % 3) * 2, Players = Math.Min(max, 1 + (i * 7) % max), Max = max, AllowGhost = i % 2 == 0, Racing = i == 4,
+                    PingMs = 18 + (i * 13) % 90, Region = "Bangalore" });
+            }
+            list.Sort((a, b) => Rank(a).CompareTo(Rank(b)));
+            Fire();
+        }
+
+        public void EnterNow(bool results)
+        {
+            if (list.Count == 0) FillNow();
+            var r = list[0];
+            r.Players = Math.Min(r.Max - 1, 8);
+            Enter(r, false);
+            var me = Lobby.Me;
+            if (me != null) { me.Grid = 1; Lobby.Seats.Remove(me); Lobby.Seats.Insert(1, me); }
+            for (int i = 0; i < Lobby.Seats.Count; i++) Lobby.Seats[i].Grid = i;
+            if (results)
+            {
+                Lobby.Phase = MpPhase.Results;
+                string[] gaps = { "32:41.207", "+1.384", "+4.910", "+9.552", "+15.031", "+21.770", "+33.402", "1 LAP", "DNF" };
+                for (int i = 0; i < Lobby.Seats.Count; i++)
+                {
+                    var st = Lobby.Seats[i]; int xp = Math.Max(40, 140 - i * 15);
+                    Lobby.Results.Add(new MpResultRow { PlayerId = st.PlayerId, Name = st.Name, Country = st.Country, Pos = i + 1, Time = gaps[Math.Min(i, gaps.Length - 1)], Xp = xp, XpText = "+" + xp + " XP", Me = st.Me });
+                    st.Ready = i % 2 == 0 && !st.Me;
+                }
+                Lobby.Chat.Clear();
+                Add(new MpChatLine { Text = "Race over: " + Lobby.Seats[0].Name + " wins", System = true });
+                Add(new MpChatLine { PlayerId = Lobby.Seats[0].PlayerId, Name = Lobby.Seats[0].Name, Text = "GG! That last lap was close" });
+                Add(new MpChatLine { PlayerId = MyId, Name = MyName, Text = "GG, almost had you at the last chicane", Me = true });
+                if (Lobby.Seats.Count > 2) Add(new MpChatLine { PlayerId = Lobby.Seats[2].PlayerId, Name = Lobby.Seats[2].Name, Text = "Good race everyone" });
+                if (Lobby.Seats.Count > 3) Add(new MpChatLine { PlayerId = Lobby.Seats[3].PlayerId, Name = Lobby.Seats[3].Name, Text = "One more?" });
+            }
+            Fire();
         }
 
         static int Rank(MpRoomInfo r) { return (r.Full || r.Racing ? 1000 : 0) + r.PingMs; }
