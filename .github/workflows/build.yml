@@ -65,6 +65,17 @@ jobs:
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
           tool-cache: false
+      - name: Online server address (repo variables MP_SERVER_URL / MP_SERVER_KEY; unset = online stays off)
+        env:
+          MP_SERVER_URL: ${{ vars.MP_SERVER_URL }}
+          MP_SERVER_KEY: ${{ vars.MP_SERVER_KEY }}
+        run: |
+          if [ -n "$MP_SERVER_URL" ]; then
+            printf '%s\n%s\n' "$MP_SERVER_URL" "$MP_SERVER_KEY" > Assets/Resources/mpserver.txt
+            echo "online server: $MP_SERVER_URL"
+          else
+            echo "no MP_SERVER_URL: online stays off"
+          fi
       - uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
