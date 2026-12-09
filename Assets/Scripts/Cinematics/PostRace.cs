@@ -806,14 +806,14 @@ public partial class GameManager
             {
                 int who = order[q];
                 Livery liv; Color helm, helmTop;
-                if (who == 0) { liv = playerLiv; helm = People.HeroHelmetShell; helmTop = People.HeroHelmetBand; } // (the hero's red helmet, as the menu)
+                if (who == 0) { liv = playerLiv; helm = People.HeroHelmetShell; helmTop = People.HeroHelmetBand; } // (then DressDriver puts on the helmet and kit he picked, as the menu)
                 else
                 {
                     var w = g.rivals[who - 1].who;
                     liv = g.RivalLivery(w); helm = liv.secondary; helmTop = liv.primary; // (his team-mate: the player's livery)
                 }
                 var r = new People.Rig(root.transform, body, People.GCap, "PodiumDriver" + q);
-                r.SetLod(0); r.stance = People.DriverStance; DressDriver(r, liv, helm, helmTop, 31 + who * 7);
+                r.SetLod(0); r.stance = People.DriverStance; DressDriver(r, liv, helm, helmTop, 31 + who * 7, who == 0);
                 drvYaw[q] = Yaw(F); r.Place(spot[q], drvYaw[q]);
                 drv[q] = r;
                 act[q] = new FilmActor(r, true) { pos = spot[q], yaw = drvYaw[q], phase = q * 1.3f, lodK = 1f };
@@ -1206,7 +1206,7 @@ public partial class GameManager
         static float Hash(int a, int b) { float x = Mathf.Sin(a * 12.9898f + b * 78.233f) * 43758.5453f; return x - Mathf.Floor(x); }
 
         // a race suit in the livery, dark gloves and boots, the helmet (worn on the podium as the model has it) in its colours
-        static void DressDriver(People.Rig r, Livery l, Color helm, Color helmTop, int seed)
+        static void DressDriver(People.Rig r, Livery l, Color helm, Color helmTop, int seed, bool hero)
         {
             var pal = new Vector4[People.NReg];
             Color prim = l.primary, sec = l.secondary, dark = new Color(0.05f, 0.05f, 0.06f);
@@ -1220,6 +1220,7 @@ public partial class GameManager
             P(pal, People.RFace, skin, 0.18f); P(pal, People.RHair, new Color(0.20f, 0.13f, 0.08f), 0.1f);
             P(pal, People.RHelmet, helm, 0.85f); P(pal, People.RHelmetTop, helmTop, 0.85f); P(pal, People.RVisor, new Color(0.02f, 0.025f, 0.04f), 1f);
             P(pal, People.RCap, prim, 0.2f); P(pal, People.RCapBrim, trim, 0.2f);
+            if (hero) People.HeroHelmet(pal); // (the player: the helmet he picked and his gloves / boots, as the menu: PlayerHelmet.cs, PlayerKit.cs)
             var smr = r.go.GetComponent<SkinnedMeshRenderer>();
             if (smr == null) return;
             var mpb = new MaterialPropertyBlock();

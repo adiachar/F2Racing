@@ -24,6 +24,9 @@ public static class MenuProfile
         "—", "Argentina", "Australia", "Austria", "Belgium", "Brazil", "Canada", "China", "Denmark", "Finland", "France",
         "Germany", "Great Britain", "Ireland", "Italy", "Japan", "Mexico", "Monaco", "Netherlands", "New Zealand", "Norway",
         "Poland", "Portugal", "South Africa", "Spain", "Sweden", "Switzerland", "Thailand", "United States",
+        // appended (saved indices stay valid): more countries, typed or stepped to on the first-launch page
+        "India", "Indonesia", "Malaysia", "Singapore", "South Korea", "Vietnam", "Philippines", "Pakistan", "Bangladesh", "Sri Lanka", "Nepal",
+        "United Arab Emirates", "Saudi Arabia", "Qatar", "Turkey", "Egypt", "Nigeria", "Kenya", "Chile", "Colombia", "Peru", "Czechia", "Hungary", "Greece", "Romania", "Ukraine",
     };
     static bool loaded;
     public static string Name = "Driver", NumStr = "1", LevelStr = "Level 1", XpStr = "0 / 250 XP", SrStr = "70";
@@ -289,6 +292,7 @@ public sealed partial class MenuUI
     // ================================================================== driver
     void DrawDriverPage()
     {
+        if (countryOpen) { DrawCountryOverlay(); return; }
         MenuProfile.Load();
         // no page fill: the studio camera clears to the page colour and the driver stands in the middle
         var f = Masthead(UiKit.NavDriver);
@@ -319,9 +323,7 @@ public sealed partial class MenuUI
         if (num != MenuProfile.Num) MenuProfile.SetNum(num);
         y += U(64);
         UiKit.Kicker(new Rect(ix, y, iw, U(13)), "Country", 8.5f);
-        string cn = MenuProfile.Countries[MenuProfile.Country];
-        int ci = UiKit.Stepper(new Rect(ix, y + U(15), iw, U(40)), cn, MenuProfile.Country, MenuProfile.Countries.Length);
-        if (ci != MenuProfile.Country) MenuProfile.SetCountry(ci);
+        CountryField(new Rect(ix, y + U(15), iw, U(40)));
         y += U(66);
 
         // level and XP (a blue line)
@@ -385,6 +387,12 @@ public sealed partial class MenuUI
     // frame while typing)
     void NameField(Rect r)
     {
+        EnsureNameStyle();
+        if (nameTyped == null) nameTyped = MenuProfile.Typed;
+        NameFieldDraw(r);
+    }
+    void EnsureNameStyle()
+    {
         if (nameStyle == null || nameStyleH != Screen.height)
         {
             nameStyleH = Screen.height;
@@ -400,7 +408,9 @@ public sealed partial class MenuUI
             GUI.skin.settings.cursorColor = UiKit.Red;
             GUI.skin.settings.selectionColor = UiKit.A(UiKit.Red, 0.25f);
         }
-        if (nameTyped == null) nameTyped = MenuProfile.Typed;
+    }
+    void NameFieldDraw(Rect r)
+    {
         bool focused = GUIUtility.keyboardControl != 0; // the only keyboard control on the page (no per-frame string)
         if (focused) UiKit.SlantFrame(r, UiKit.Red, UiKit.Paper, Mathf.Max(2f, Mathf.Round(U(1.4f))));
         else UiKit.Slant(r, UiKit.Chip);

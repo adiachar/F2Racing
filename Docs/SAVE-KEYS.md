@@ -9,7 +9,7 @@ Guard: `cd Tools/CompileCheck && dotnet run -c Release -- keys ../../Assets/Scri
 writes (constants folded, helpers followed to their callers) and fails if one is missing from this table or listed here
 but gone from the code. New key: add a row. Removed on purpose: delete the row.
 
-## PlayerPrefs (123 keys)
+## PlayerPrefs (125 keys)
 | key | type | used in |
 |---|---|---|
 | `abs` | Int | GameManager.cs |
@@ -31,6 +31,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `classBeforeCareer` | Int | CareerSession.cs |
 | `coach` | Int | GameManagerCoach.cs |
 | `commentaryMode` | Int | Commentary.cs |
+| `customDone` | Int | MenuWelcome.cs |
 | `damage` | Int | GameManagerSettings.cs |
 | `diff` | Int | GameManager.cs |
 | `diffCoast` | Float | GameManagerSettings.cs |
@@ -75,10 +76,12 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `livery` | Int | Livery.cs |
 | `lookBackBtn` | Int | GameManagerLookBack.cs |
 | `map` | Int | GameManager.cs |
+| `mpIntro` | Int | MenuWelcome.cs |
 | `onlineOpen` | Int | OnlineGate.cs |
 | `perfStats` | Int | PerfStats.cs |
 | `postRace` | Int | PostRace.cs |
 | `preRace` | Int | GameManagerSettings.cs |
+| `profileSet` | Int | MenuWelcome.cs |
 | `qualiLen` | Int | MenuUI.cs, MenuPlay.cs |
 | `raceDist` | Int | GameManagerSettings.cs |
 | `renderAdapt` | Float | RenderScale.cs |
@@ -106,6 +109,8 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `helmet` | Int | PlayerHelmet.cs |
 | `helmCol` | Int | PlayerHelmet.cs |
 | `helmVisor` | Int | PlayerHelmet.cs |
+| `kitGlove` | Int | PlayerKit.cs |
+| `kitBoot` | Int | PlayerKit.cs |
 | `tc` | Int | GameManager.cs, GameManagerSettings.cs |
 | `teamRadio` | Int | GameManagerSettings.cs, TeamRadio.cs |
 | `tilt` | Int | GameManager.cs |

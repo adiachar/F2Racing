@@ -110,6 +110,7 @@ drivers, pit crews and people in the pits: models, animation, body clearance
 - `People.cs` (1029) rigged, animated low-poly people for the pits (crew, engineers, mechanics, people walking in the lane).
 - `PeopleCapsules.cs` (68) soft shadows of the hero driver's helmet and arms on his own suit, from capsules (Adi: the game
 - `PlayerHelmet.cs` (152) which helmet the player wears: Auto follows his suit, Classic, a team's (11, each with its own badge, name and sponsors), or one of 4 free designs in 3 chosen colours, under one of 9 mirror visors (saved `helmet`, `helmCol`, `helmVisor`); People.HeroHelmet asks it.
+- `PlayerKit.cs` (42) the colour of the player's gloves and boots: match the suit or one of the 12 helmet swatches (saved `kitGlove`, `kitBoot`); People.HeroHelmet and the in-car arms (DriverModel) ask it.
 - `PlayerSuit.cs` (45) which team's suit the player wears: one saved current suit (key `suit`) for the home screen, walk-to-car, story film, in-car driver, podium and pit crew.
 - `PeoplePits.cs` (150) the people around the pit boxes that are not the stop crew (PitCrew.cs): engineers on stools at the
 - `PitCrew.cs` (1009) an animated pit stop with a real F1-style pit crew. One crew (18 crew members, two engineers in headsets
