@@ -1,0 +1,14 @@
+{
+  "name": "f2racing-nakama",
+  "version": "1.0.0",
+  "private": true,
+  "description": "F2Racing server module for Nakama (Docs/MULTIPLAYER.md)",
+  "scripts": {
+    "build": "tsc",
+    "test": "node test/rules.test.mjs && node test/smoke.mjs"
+  },
+  "devDependencies": {
+    "nakama-runtime": "git+https://github.com/heroiclabs/nakama-common.git#v1.49.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,23 @@
+# Nakama settings for local tests only (test/smoke.mjs). Keys here are throwaway test values, never used on a real
+# server; the real server's settings come from Server/deploy (keys from GitHub secrets).
+name: f2-local
+logger:
+  level: WARN
+  stdout: true
+session:
+  token_expiry_sec: 7200          # 2 hours, renewed by the refresh token
+  refresh_token_expiry_sec: 2592000  # 30 days
+socket:
+  server_key: local-test-key
+runtime:
+  js_entrypoint: index.js
+  http_key: local-test-http-key
+  env:
+    - GOOGLE_CLIENT_IDS=test-web-client.apps.googleusercontent.com
+google_auth:
+  client_ids:
+    - test-web-client.apps.googleusercontent.com
+console:
+  username: localadmin
+  password: local-test-console
+  signing_key: local-test-console-signing
