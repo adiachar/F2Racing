@@ -286,7 +286,7 @@ public sealed partial class MenuUI
         if (ev.type == EventType.Repaint && studio.Alive)
         {
             if (restyleDue) { restyleDue = false; studio.Restyle(PlayerLivery()); }
-            int shot = page == Page.Start ? MenuStudio.ShotHome : page == Page.Driver || page == Page.Customize ? MenuStudio.ShotDriver : page == Page.Helmet ? MenuStudio.ShotHelmet : MenuStudio.ShotHidden;
+            int shot = page == Page.Start ? MenuStudio.ShotHome : page == Page.Customize ? MenuStudio.ShotCustom : page == Page.Driver ? MenuStudio.ShotDriver : page == Page.Helmet ? MenuStudio.ShotHelmet : MenuStudio.ShotHidden;
             studio.Tick(shot, page == Page.Start);
             stripes.Sync(studio.Cam, page == Page.Start);
         }
