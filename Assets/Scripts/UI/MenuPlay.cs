@@ -31,7 +31,7 @@ public sealed partial class MenuUI
         "Practice, then a timed qualifying session that sets the grid, then the race.",
         "Your career: a rookie, a promise, a nemesis. Ten rounds a season, from the Rookie tier to the world title.",
         "Solo laps on any circuit. Your lap records and sector bests are kept, and a ghost car drives your best lap.",
-        "Race other drivers. Opens at level 10 with a safe-driving rating of A and a driver rating of D.",
+        "Race real drivers. Host a room, join one, or enter events.",
     };
     string champStatus = "";
     int ctaKey = -1; string ctaSub;
@@ -113,11 +113,14 @@ public sealed partial class MenuUI
         if (qk != quickFootKey) { quickFootKey = qk; quickFoot = (lapsText[lapsIdx] + "  \u00b7  " + (rivalCounts[riv] == 0 ? "solo" : rivalCounts[riv] + " rivals")).ToUpperInvariant(); }
         PracticeStrings(map, menuCls);
         float px0 = x0 + U(17), W = x1 - U(17) - px0, gap = U(13), cw = (W - 4 * gap) / 5f;
-        OnlineGate.Refresh();
         for (int k = 0; k < 5; k++)
         {
             int i = ModeOrder[k];
-            if (ModeCard(new Rect(px0 + k * (cw + gap), cTop, cw, bottom - cTop), i, k) && mode != i && i != ModeOnlineCard) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
+            if (ModeCard(new Rect(px0 + k * (cw + gap), cTop, cw, bottom - cTop), i, k))
+            {
+                if (i == ModeOnlineCard) GoPage(Page.Multi);
+                else if (mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
+            }
         }
     }
 
@@ -129,8 +132,8 @@ public sealed partial class MenuUI
         float e = UiKit.Enter(KeyMode, 1 + k, 0.05f, 0.4f);
         r = UiKit.Rise(r, e, 10f);
         bool online = i == ModeOnlineCard;
-        UiKit.PushAlpha(online && !OnlineGate.Open ? e * 0.62f : e);
-        bool hit = UiKit.Press(r, !online, out float p);
+        UiKit.PushAlpha(e);
+        bool hit = UiKit.Press(r, true, out float p);
         float s = UiKit.Smooth(0x6D00 + i, mode == i && !online ? 1f : 0f, 12f);
         const float sk = UiKit.SkewPanel;
         Color bg = Color.Lerp(Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), UiKit.ChosenPanel, s);
@@ -146,7 +149,7 @@ public sealed partial class MenuUI
         }
         float sl = UiKit.SlantW(r.height, sk), px = r.x + sl * 0.5f + U(15), w = r.width - sl - U(28);
         float y = r.y + U(17);
-        if (online) UiKit.Glyph(new Rect(px, y, U(25), U(25)), UiKit.GlyphIndex(OnlineGate.Open ? "unlock" : "lockc"), fg);
+        if (online) UiKit.Glyph(new Rect(px, y, U(25), U(25)), UiKit.GlyphIndex("headset"), fg);
         else UiKit.Icon(new Rect(px, y, U(25), U(25)), ModeIcon(i), fg);
         y += U(36);
         string title = ModeTitle[i];
@@ -174,7 +177,7 @@ public sealed partial class MenuUI
         }
         else
         {
-            string ft = online ? (OnlineGate.Open ? "COMING SOON" : "LOCKED  \u00b7  LEVEL " + OnlineGate.NeedLevel) : i == ModeQuick ? quickFoot : i == ModeWeekend ? "PRACTICE  \u00b7  QUALI  \u00b7  RACE" : prBestFoot;
+            string ft = online ? "RACE REAL DRIVERS" : i == ModeQuick ? quickFoot : i == ModeWeekend ? "PRACTICE  \u00b7  QUALI  \u00b7  RACE" : prBestFoot;
             UiKit.Text(new Rect(px - sl * 0.1f, fy, w, U(16)), ft, UiKit.Heavy, UiKit.Fit(ft, UiKit.Heavy, 8.7f, w, 6.5f), ff);
         }
         UiKit.PopAlpha();
