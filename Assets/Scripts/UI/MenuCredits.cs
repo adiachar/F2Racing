@@ -9,7 +9,7 @@ public sealed partial class MenuUI
     float creditsT0 = -1f;
     const float CreditsSecs = 3f, CreditsMinSecs = 1.2f; // the logo stays at least ~1 s, a tap skips after that
     const string CreditsText = People.Credit + "\n\n" + CarModel.CarCredit + "\n\n" + CarModel.WheelCredit + "\n\n" + RealWorld.Attribution
-        + "\n\nIcons: Phosphor Icons (MIT licence) and Lucide (ISC licence).";
+        + "\n\nIcons: Phosphor Icons (MIT licence) and Lucide (ISC licence). Flags: flag-icons by Panayiotis Lipiridis (MIT licence).";
 
     void DrawCredits()
     {
