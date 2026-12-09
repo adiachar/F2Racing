@@ -31,6 +31,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `classBeforeCareer` | Int | CareerSession.cs |
 | `coach` | Int | GameManagerCoach.cs |
 | `commentaryMode` | Int | Commentary.cs |
+| `customDone` | Int | MenuWelcome.cs |
 | `damage` | Int | GameManagerSettings.cs |
 | `diff` | Int | GameManager.cs |
 | `diffCoast` | Float | GameManagerSettings.cs |

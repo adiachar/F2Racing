@@ -37,7 +37,8 @@ public sealed partial class MenuUI
         if (UiKit.BlackButton(new Rect(sw * 0.5f - bw * 0.5f, y, bw, U(46)), "Continue", 18f))
         {
             PlayerPrefs.SetInt("profileSet", 1); PlayerPrefs.Save();
-            GUIUtility.keyboardControl = 0; GoHome();
+            GUIUtility.keyboardControl = 0;
+            if (PlayerPrefs.GetInt("customDone", 0) == 0) GoPage(Page.Customize); else GoHome();
         }
         UiKit.PopAlpha();
     }
