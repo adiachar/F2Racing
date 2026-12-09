@@ -118,6 +118,7 @@ static class Program
         JsonChecks();
         NameRuleChecks();
         ServerChecks();
+        RoomChecks();
         Console.WriteLine(fails == 0 ? "netcheck: all " + checks + " passed" : "netcheck: " + fails + " of " + checks + " FAILED");
         return fails == 0 ? 0 : 1;
     }
@@ -374,5 +375,204 @@ static class Program
         int st8 = -1;
         a8.Client.Refresh(r => st8 = r.Status);
         Ok("signed-out refresh token refused", a8.Wait(() => st8 >= 0) && st8 == 401, st8.ToString());
+    }
+    // ---- rooms: the game's MpRoomsNet and MpRealtime against the server's rooms (Server/nakama/src/rooms.ts) ----
+
+    // a WebSocket that a test can cut, as a lost mobile network does (no goodbye, the phone just hears nothing)
+    sealed class CutWire : IMpWire
+    {
+        readonly MpWebSocket inner = new MpWebSocket();
+        bool cut;
+        public void Open(string u) { cut = false; inner.Open(u); }
+        public void Send(string t) { inner.Send(t); }
+        public void Close() { inner.Close(); }
+        public void Cut() { inner.Close(); cut = true; }
+        public bool Take(out int kind, out string text)
+        {
+            if (cut) { cut = false; kind = MpWire.Closed; text = null; return true; }
+            return inner.Take(out kind, out text);
+        }
+    }
+
+    sealed class RoomPhone
+    {
+        public Phone P = new Phone();
+        public CutWire Wire;
+        public MpRealtime Rt;
+        public MpRoomsNet Rooms;
+        public readonly List<string> Said = new List<string>();
+        public int Xp;
+        public RoomPhone(string name)
+        {
+            P.Acc.Start();
+            P.Acc.PlayAsGuest();
+            P.Online();
+            string w = null;
+            P.Acc.ClaimName(name, (why, ideas) => w = why);
+            P.Wait(() => w != null);
+            Rt = new MpRealtime(P.Client, () => Wire = new CutWire());
+            Rooms = new MpRoomsNet(P.Acc, Rt);
+            Rooms.Said = why => Said.Add(why);
+            Rooms.XpEarned = x => Xp += x;
+            Rooms.TrackNameOf = i => "Track " + i;
+        }
+        public string Id { get { return P.Acc.PlayerId; } }
+    }
+
+    static bool RoomPump(Func<bool> cond, double sec, params RoomPhone[] phones)
+    {
+        double end = Clock() + sec;
+        while (Clock() < end)
+        {
+            Action a;
+            while (main.TryDequeue(out a)) a();
+            foreach (var p in phones) { p.Rt.Poll(); p.P.Client.Tick(); }
+            if (cond()) return true;
+            Thread.Sleep(3);
+        }
+        return cond();
+    }
+
+    static string Done(Action<Action<string>> call, params RoomPhone[] phones)
+    {
+        string why = null;
+        call(w => why = w);
+        RoomPump(() => why != null, 15, phones);
+        return why ?? "(no answer)";
+    }
+
+    static MpSeat SeatOf(MpLobby l, string pid) { if (l == null) return null; foreach (var s in l.Seats) if (s.PlayerId == pid) return s; return null; }
+
+    static void RoomChecks()
+    {
+        var probe = new Phone();
+        int probeStatus = -1;
+        probe.Http.Send("GET", url + "/healthcheck", null, null, 3, (s, t) => probeStatus = s);
+        Pump(() => probeStatus >= 0, 5);
+        if (probeStatus != 200) { Console.WriteLine("(room checks: skipped, no server at " + url + ")"); return; }
+
+        string tag = Tag();
+        var a = new RoomPhone("Host_" + tag); var b = new RoomPhone("Guest_" + tag); var c = new RoomPhone("Third_" + tag);
+        var all = new[] { a, b, c };
+        Ok("room phones signed in with names", a.P.Acc.Name.Length > 0 && b.P.Acc.Name.Length > 0 && c.P.Acc.Name.Length > 0);
+
+        // 1. the screens open: the live link, the counts and the ping
+        a.Rooms.Watch(true); b.Rooms.Watch(true);
+        Ok("live link up", RoomPump(() => a.Rt.Connected && b.Rt.Connected, 10, all));
+        Ok("drivers online counted", RoomPump(() => a.Rooms.DriversOnline >= 1 && b.Rooms.DriversOnline >= 1, 10, all), a.Rooms.DriversOnline + " " + b.Rooms.DriversOnline);
+        Ok("rooms open counted", RoomPump(() => a.Rooms.RoomsOpen >= 0, 10, all), a.Rooms.RoomsOpen.ToString());
+        Ok("ping measured", RoomPump(() => a.Rooms.BestPingMs >= 0, 5, all) && a.Rooms.BestPingMs < 1000, a.Rooms.BestPingMs.ToString());
+
+        // 2. host a room
+        string why = Done(d => a.Rooms.Create(new MpRoomSettings { Name = "NetCheck " + tag, Track = 2, Laps = 5, Max = 8, AllowGhost = true }, d), all);
+        Ok("create a room", why == "", why);
+        Ok("room state arrives", RoomPump(() => a.Rooms.Lobby != null && a.Rooms.Lobby.Seats.Count == 1 && a.Rooms.Lobby.IAmHost, 5, all));
+        var la = a.Rooms.Lobby;
+        Ok("room details", la != null && la.Room.Name == "NetCheck " + tag && la.Room.Laps == 5 && la.Room.Max == 8 && la.Room.TrackName == "Track 2" && la.InviteCode.Length == 6,
+            la == null ? "null" : la.Room.Name + " " + la.Room.Laps + " " + la.Room.Max + " " + la.Room.TrackName + " " + la.InviteCode);
+        Ok("my seat", la != null && la.Me != null && la.Me.Name == a.P.Acc.Name && la.Me.Host && la.Me.PlayerId == a.Id);
+        string roomId = la != null ? la.Room.Id : "";
+
+        // 3. the room list shows it (the server indexes rooms about once a second)
+        RoomPump(() => false, 1.3, all);
+        b.Rooms.Refresh();
+        RoomPump(() => !b.Rooms.Loading, 10, all);
+        MpRoomInfo listed = null;
+        foreach (var r in b.Rooms.List) if (r.Id == roomId) listed = r;
+        Ok("listed", listed != null && listed.Players == 1 && listed.HostName == a.P.Acc.Name && listed.AllowGhost && !listed.Racing && listed.Max == 8, b.Rooms.Problem);
+
+        // 4. join: both see two seats; the newcomer gets the chat so far
+        why = Done(d => b.Rooms.Join(roomId, d), all);
+        Ok("join", why == "", why);
+        Ok("both see two seats", RoomPump(() => a.Rooms.Lobby.Seats.Count == 2 && b.Rooms.Lobby != null && b.Rooms.Lobby.Seats.Count == 2, 5, all));
+        Ok("guest is not host", b.Rooms.Lobby != null && !b.Rooms.Lobby.IAmHost && b.Rooms.Lobby.Me != null && !b.Rooms.Lobby.Me.Host);
+        Ok("joined line", RoomPump(() => b.Rooms.Lobby.Chat.Exists(l => l.System && l.Text == b.P.Acc.Name + " joined"), 5, all));
+
+        // 5. chat both ways; too fast is answered on the phone
+        why = Done(d => b.Rooms.SayChat("Good luck everyone", d), all);
+        Ok("chat sent", why == "", why);
+        Ok("chat arrives", RoomPump(() => a.Rooms.Lobby.Chat.Exists(l => !l.System && l.Text == "Good luck everyone" && l.Name == b.P.Acc.Name && !l.Me), 5, all));
+        Ok("own line marked", RoomPump(() => b.Rooms.Lobby.Chat.Exists(l => l.Text == "Good luck everyone" && l.Me), 5, all));
+        why = Done(d => b.Rooms.SayChat("again", d), all);
+        Ok("too fast", why == "fast", why);
+        RoomPump(() => false, 1.1, all);
+        Done(d => b.Rooms.SayChat("you fucking noob", d), all);
+        Ok("rude words starred", RoomPump(() => a.Rooms.Lobby.Chat.Exists(l => l.Text == "you ******* noob"), 5, all));
+        Ok("rude note", RoomPump(() => b.Said.Contains("rude"), 5, all), string.Join(",", b.Said));
+        b.Rooms.Mute(b.Id, false);
+        a.Rooms.Mute(b.Id, true);
+        Ok("mute hides the lines", !a.Rooms.Lobby.Chat.Exists(l => !l.System && l.PlayerId == b.Id) && a.Rooms.Muted(b.Id));
+        a.Rooms.Mute(b.Id, false);
+
+        // 6. ghost and ready, then the start
+        b.Rooms.SetGhost(true);
+        Ok("ghost shown to the host", RoomPump(() => SeatOf(a.Rooms.Lobby, b.Id) != null && SeatOf(a.Rooms.Lobby, b.Id).Ghost, 5, all));
+        why = Done(d => a.Rooms.StartRace(d), all);
+        Ok("can't start before everyone is ready", why == "notready", why);
+        b.Rooms.SetReady(true);
+        Ok("ready shown to the host", RoomPump(() => a.Rooms.Lobby.CanStart, 5, all));
+        Ok("room pings shown", RoomPump(() => SeatOf(a.Rooms.Lobby, b.Id).PingMs >= 0, 8, all), SeatOf(a.Rooms.Lobby, b.Id).PingMs.ToString());
+        why = Done(d => a.Rooms.StartRace(d), all);
+        Ok("start", why == "", why);
+        Ok("race starts for both", RoomPump(() => a.Rooms.Go != null && b.Rooms.Go != null && b.Rooms.Lobby.Phase == MpPhase.Racing, 5, all));
+        Ok("race details", a.Rooms.Go != null && a.Rooms.Go.Laps == 5 && a.Rooms.Go.Track == 2 && a.Rooms.Go.Grid.Length == 2 && a.Rooms.Go.Grid[0] == a.Id
+            && a.Rooms.Go.Ghosts.Length == 1 && a.Rooms.Go.Ghosts[0] == b.Id && b.Rooms.Go.Seed == a.Rooms.Go.Seed);
+
+        // 7. the result, the XP (once), and the host takes the room back to the grid
+        a.Rooms.Finish(90.0, false); b.Rooms.Finish(91.234, false);
+        Ok("results", RoomPump(() => a.Rooms.Lobby.Phase == MpPhase.Results && b.Rooms.Lobby.Results.Count == 2, 5, all));
+        var res = b.Rooms.Lobby.Results;
+        Ok("result rows", res.Count == 2 && res[0].PlayerId == a.Id && res[0].Time == "1:30.000" && res[1].Time == "+1.234" && res[1].Me && res[1].XpText == "+50 XP",
+            res.Count == 2 ? res[0].Time + " " + res[1].Time + " " + res[1].XpText : res.Count.ToString());
+        RoomPump(() => false, 0.5, all);
+        Ok("xp given once", a.Xp == 110 && b.Xp == 50, a.Xp + " " + b.Xp);
+        a.Rooms.SetReady(true);
+        Ok("host: back to the grid", RoomPump(() => a.Rooms.Lobby.Phase == MpPhase.Lobby && b.Rooms.Lobby.Phase == MpPhase.Lobby, 5, all));
+
+        // 8. a friend joins by code; a lost network keeps the seat and comes back by itself
+        string code = a.Rooms.Lobby.InviteCode;
+        c.Rooms.Watch(true);
+        why = Done(d => c.Rooms.JoinByCode(code.ToLowerInvariant(), d), all);
+        Ok("join by code", why == "", why);
+        Ok("three seats", RoomPump(() => a.Rooms.Lobby.Seats.Count == 3, 5, all));
+        why = Done(d => c.Rooms.JoinByCode("ZZZZZZ", d), all);
+        Ok("wrong code (already in a room: answered, room kept)", why == "code" || why == "", why);
+        if (c.Rooms.Lobby == null) Done(d => c.Rooms.JoinByCode(code, d), all);
+        c.Wire.Cut();
+        Ok("dropped: the room still holds the seat", RoomPump(() => a.Rooms.Lobby.Seats.Count == 3, 1, all));
+        Ok("back by itself", RoomPump(() => c.Rt.Connected && c.Rooms.Lobby != null, 15, all));
+        int before = a.Rooms.Lobby.Chat.Count;
+        RoomPump(() => false, 1.5, all);
+        why = Done(d => c.Rooms.SayChat("back", d), all);
+        Ok("chat after coming back", why == "" && RoomPump(() => a.Rooms.Lobby.Chat.Exists(l => l.Text == "back"), 5, all), why);
+        Ok("still three seats", a.Rooms.Lobby.Seats.Count == 3);
+
+        // 9. invites and kicks
+        why = Done(d => a.Rooms.Invite("123", d), all);
+        Ok("invite: bad Player ID", why == "player", why);
+        why = Done(d => a.Rooms.Invite(c.Id, d), all);
+        Ok("invite sent", why == "", why);
+        a.Rooms.Kick(b.Id);
+        Ok("kicked: out of the room, told why", RoomPump(() => b.Rooms.Lobby == null && b.Said.Contains("kicked"), 5, all), string.Join(",", b.Said));
+        Ok("host sees two seats", RoomPump(() => a.Rooms.Lobby.Seats.Count == 2, 5, all));
+        why = Done(d => b.Rooms.Join(roomId, d), all);
+        Ok("kicked can't come back", why == "kicked", why);
+
+        // 10. leaving: the seat frees at once; the host leaving hands the room on
+        c.Rooms.Leave();
+        Ok("leave frees the seat", RoomPump(() => a.Rooms.Lobby.Seats.Count == 1, 5, all));
+        why = Done(d => c.Rooms.Join(roomId, d), all);
+        Ok("join again", why == "", why);
+        a.Rooms.Leave();
+        Ok("host hands on", RoomPump(() => c.Rooms.Lobby != null && c.Rooms.Lobby.IAmHost && c.Rooms.Lobby.Seats.Count == 1, 5, all));
+
+        // 11. quick join finds a room with space
+        RoomPump(() => false, 2.1, all);
+        why = Done(d => b.Rooms.QuickJoin(d), all);
+        Ok("quick join", why == "" && b.Rooms.Lobby != null, why);
+
+        // 12. screens closed and out of rooms: the link closes
+        foreach (var p in all) { p.Rooms.Leave(); p.Rooms.Watch(false); }
+        Ok("link closed", RoomPump(() => !a.Rt.Active && !b.Rt.Active && !c.Rt.Active, 5, all));
     }
 }

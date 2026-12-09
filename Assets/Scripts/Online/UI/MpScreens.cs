@@ -69,7 +69,8 @@ public static class MpScreens
     public static void Close()
     {
         Cur = Page.None;
-        if (Mp.Ready) Mp.Account.Stop();
+        if (Mp.Ready) { if (watching) Mp.Rooms.Watch(false); Mp.Account.Stop(); }
+        watching = false;
         MpUiHost.Sync();
         if (Closed != null) Closed();
     }
@@ -106,6 +107,15 @@ public static class MpScreens
         MpUiHost.Sync();
     }
 
+    // the live link and the counts while a rooms screen shows, once the account is signed in (MpUiHost, each frame)
+    static bool watching;
+    internal static void KeepWatch()
+    {
+        if (watching || !Mp.Ready || Cur == Page.SignIn || Cur == Page.Name || Mp.Account.State != MpState.Online) return;
+        watching = true;
+        Mp.Rooms.Watch(true);
+    }
+
     // the sign-in steps finished (a name was taken, or "play offline for now")
     internal static void SignInDone()
     {
@@ -132,19 +142,27 @@ public sealed class MpUiHost : MonoBehaviour
         host.enabled = MpScreens.Open;
     }
 
+    void Awake() { useGUILayout = false; }      // GUI.* only: no extra Layout pass (as GameManager)
+
     void OnGUI()
     {
         GUI.depth = -20;                       // over the menus' own OnGUI
         UiKit.Refresh();
-        switch (MpScreens.Cur)
+        if (Event.current.type == EventType.Repaint) MpScreens.KeepWatch();
+        UiKit.Exact = true;                    // the front end's exact colours (UiKit.Exact), as MenuUI draws them
+        try
         {
-            case MpScreens.Page.Hub: MpUiHub.Draw(); break;
-            case MpScreens.Page.SignIn: MpUiSignIn.DrawSignIn(); break;
-            case MpScreens.Page.Name: MpUiSignIn.DrawName(); break;
-            case MpScreens.Page.Rooms: MpUiRooms.DrawList(); break;
-            case MpScreens.Page.Host: MpUiRooms.DrawHost(); break;
-            case MpScreens.Page.Lobby: MpUiRooms.DrawLobby(false); break;
-            case MpScreens.Page.Results: MpUiRooms.DrawLobby(true); break;
+            switch (MpScreens.Cur)
+            {
+                case MpScreens.Page.Hub: MpUiHub.Draw(); break;
+                case MpScreens.Page.SignIn: MpUiSignIn.DrawSignIn(); break;
+                case MpScreens.Page.Name: MpUiSignIn.DrawName(); break;
+                case MpScreens.Page.Rooms: MpUiRooms.DrawList(); break;
+                case MpScreens.Page.Host: MpUiRooms.DrawHost(); break;
+                case MpScreens.Page.Lobby: MpUiRooms.DrawLobby(false); break;
+                case MpScreens.Page.Results: MpUiRooms.DrawLobby(true); break;
+            }
         }
+        finally { UiKit.Exact = false; }
     }
 }

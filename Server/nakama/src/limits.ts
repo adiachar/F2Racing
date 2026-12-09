@@ -34,3 +34,17 @@ function limitProfile(nk: nkruntime.Nakama, who: string): boolean {
 function limitSignIn(nk: nkruntime.Nakama, ip: string): boolean {
     return overLimit(nk, ip, "auth60", 60, 60) || overLimit(nk, ip, "authh", 1000, 3600);
 }
+// rooms (rooms.ts): the list and counts, making rooms (quick join can make one), codes, invites
+function limitRooms(nk: nkruntime.Nakama, who: string): boolean {
+    return overLimit(nk, who, "rlst10", 20, 10) || overLimit(nk, who, "rlsth", 1500, 3600);
+}
+function limitRoomCreate(nk: nkruntime.Nakama, who: string): boolean {
+    return overLimit(nk, who, "rmk60", 10, 60) || overLimit(nk, who, "rmkh", 60, 3600);
+}
+// a code is 6 of 24 letters (191 million): 10 tries a minute make guessing hopeless
+function limitRoomCode(nk: nkruntime.Nakama, who: string): boolean {
+    return overLimit(nk, who, "rcd60", 10, 60) || overLimit(nk, who, "rcdd", 200, 86400);
+}
+function limitInvite(nk: nkruntime.Nakama, who: string): boolean {
+    return overLimit(nk, who, "inv60", 20, 60) || overLimit(nk, who, "invd", 500, 86400);
+}

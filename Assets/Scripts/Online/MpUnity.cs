@@ -4,8 +4,10 @@
 //    nothing. Mp.Ready says whether this build knows its server.
 //  * The server's address and client key come from Resources/mpserver.txt ("url" line, then "key" line), written by
 //    the build from its settings; the repo holds none. Without the file, Ready is false and the panel stays as it is.
-//  * MpTick runs only while a timer is waiting (a retry, the name check's pause) and switches itself off after:
-//    no Update at all in a race.
+//  * MpTick runs only while a timer is waiting (a retry, the name check's pause) or the rooms' live link is up (the
+//    multiplayer screens are open, or the player is in a room), and switches itself off after: no Update at all in a
+//    single-player race.
+//  * Rooms: MpRoomsNet on the real server (Android, desktop); the web build has no sockets, so its rooms stay off.
 using System;
 using System.Text;
 using F2Online;
@@ -29,17 +31,47 @@ public static class Mp
         }
     }
 
-    // rooms: none (MpRoomsOff) until the server's rooms are live; nothing made up is shown to a player. TestRooms
-    // (screenshots only, DebugShots menu=mp) swaps in MpRoomsMock.
+    // rooms: the server's (MpRoomsNet) when this build knows its server, else none (MpRoomsOff); nothing made up is
+    // shown to a player. TestRooms (screenshots only, DebugShots menu=mp) swaps in MpRoomsMock.
     static IMpRooms rooms;
+    static MpTick tick;
     public static bool TestRooms;
     public static IMpRooms Rooms
     {
         get
         {
-            if (rooms == null || (TestRooms && !(rooms is MpRoomsMock))) rooms = TestRooms ? (IMpRooms)new MpRoomsMock(Account.Client) : new MpRoomsOff();
+            if (TestRooms) { if (!(rooms is MpRoomsMock)) rooms = new MpRoomsMock(Account.Client); return rooms; }
+            if (rooms == null) rooms = MakeRooms();
             return rooms;
         }
+    }
+
+    static IMpRooms MakeRooms()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        return new MpRoomsOff();                   // no threads or sockets on the web build
+#else
+        if (!Ready) return new MpRoomsOff();
+        var acc = Account;
+        var rt = new MpRealtime(acc.Client, () => new MpWebSocket());
+        tick.Realtime = rt;
+        var net = new MpRoomsNet(acc, rt);
+        net.TrackNameOf = i => i >= 0 && i < FormulaSim.Circuits.All.Length ? FormulaSim.Circuits.All[i].name : "";
+        net.QuickTrack = QuickTrack;
+        net.XpEarned = xp => MenuProfile.AddXp(xp);         // room races count for the player's level
+        return net;
+#endif
+    }
+
+    // a quick match's circuit when it has to make a room: any real circuit (never the test track)
+    static int QuickTrack()
+    {
+        var all = FormulaSim.Circuits.All;
+        int n = 0;
+        for (int i = 0; i < all.Length; i++) if (all[i].style != FormulaSim.CircuitStyle.Test) n++;
+        int k = UnityEngine.Random.Range(0, Mathf.Max(1, n));
+        for (int i = 0; i < all.Length; i++) if (all[i].style != FormulaSim.CircuitStyle.Test && k-- == 0) return i;
+        return 0;
     }
 
     public static MpEvent[] Events { get { return MpRooms.Events; } }
@@ -63,11 +95,12 @@ public static class Mp
         var cfg = new MpConfig { Url = url, ServerKey = key };
         var go = new GameObject("MpTick");
         UnityEngine.Object.DontDestroyOnLoad(go);
-        var tick = go.AddComponent<MpTick>();
+        tick = go.AddComponent<MpTick>();
         tick.enabled = false;
         var client = new MpClient(new MpUnityHttp(), cfg, () => Time.realtimeSinceStartupAsDouble);
         tick.Client = client;
-        client.Wake = () => { if (tick != null) tick.enabled = true; };
+        var t = tick;
+        client.Wake = () => { if (t != null) t.enabled = true; };
         account = new MpAccount(client, new MpPrefs());
     }
 }
@@ -75,12 +108,14 @@ public static class Mp
 public sealed class MpTick : MonoBehaviour
 {
     internal MpClient Client;
+    internal MpRealtime Realtime;
 
     void Update()
     {
         if (Client == null) { enabled = false; return; }
+        if (Realtime != null) Realtime.Poll();
         Client.Tick();
-        if (!Client.HasTimers) enabled = false;
+        if (!Client.HasTimers && (Realtime == null || !Realtime.Active)) enabled = false;
     }
 }
 

@@ -32,6 +32,23 @@ namespace F2Online
 
         public static Dictionary<string, object> Obj(object o) { return o as Dictionary<string, object>; }
 
+        // an object field, or null
+        public static Dictionary<string, object> Obj(object o, string key)
+        {
+            var d = o as Dictionary<string, object>; object v;
+            if (d == null || !d.TryGetValue(key, out v)) return null;
+            return v as Dictionary<string, object>;
+        }
+
+        // a whole-number field (true/false read as 1/0, as the server's flags are)
+        public static int Int(object o, string key, int fallback = 0)
+        {
+            var d = o as Dictionary<string, object>; object v;
+            if (d != null && d.TryGetValue(key, out v) && v is bool b) return b ? 1 : 0;
+            double n = Num(o, key, double.NaN);
+            return double.IsNaN(n) ? fallback : (int)Math.Round(n);
+        }
+
         public static string Str(object o, string key, string fallback = "")
         {
             var d = o as Dictionary<string, object>; object v;

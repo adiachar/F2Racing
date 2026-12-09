@@ -73,17 +73,58 @@ the Multiplayer lane (branch `claude/project-thread-bquosx`).
 `Resources/mpserver.txt` (line 1 the URL, line 2 Nakama's client key), written by the build from its settings; the
 repo holds none. Without it `Mp.Ready` is false and the panel stays "coming soon".
 
+## Rooms (built, Dec 9)
+Each room is a Nakama authoritative match (`f2_room`, `Server/nakama/src/rooms.ts`, 5 ticks a second) that owns the
+seats, ready and ghost flags, the host, the chat and the race phase. The game side is `Net/MpRoomsNet.cs` (IMpRooms)
+over `Net/MpSocket.cs` (the real-time socket); the web build has no sockets, so its rooms stay off.
+- Live counts (never made up): drivers online = phones with the online screens open (a hidden presence in a stream,
+  joined by `mp_hello` over the socket); rooms open = public rooms with space; ping = the socket's own round trip, and
+  each seat's ping from the room's ping messages. Counts are cached 3 s on the server.
+- A room: 8, 12, 16 or 20 seats; 3, 5, 10 or 15 laps; everyone or friends only (by code or invite); ghost allowed or
+  off. Codes are 6 letters without I or O, never listed. Grid slots in join order; the host role passes to the next
+  slot when the host leaves; an empty room ends after 30 s; any room ends after 6 hours.
+- Chat: 120 characters, at most one line a second and 5 in 10 s, rude words starred (the name rules' lists, also
+  spelled out "f u c k"), control and direction characters dropped; mute is per phone. A newcomer gets the last 30.
+- Weak network: a dropped link keeps the seat 20 s; the phone reconnects (1, 2, 4, 8, 15 s) and joins again by itself.
+  Leaving on purpose frees the seat at once. The host can remove a player (10 minutes out).
+- Race: the host starts when every connected seat is ready; the room sends GO (seed, the lights' time 6 s ahead,
+  grid, ghosts). Until phase 3's race server times races, each phone reports its own finish; the room orders them,
+  gives XP (50 + 10 per driver beaten + 50 for the win; 10 without a finish; 25 alone) and shows the results for
+  90 s or until the host takes the room back to the grid. The phone adds the XP to the player's level.
+
+### Room RPCs and messages
+| id | in | out |
+|---|---|---|
+| `mp_hello` (socket) | `{}` | `{ok, online, open, region}`; counts this phone as online while the socket is open |
+| `mp_stats` | `{}` | `{ok, online, open, region}` |
+| `mp_rooms` | `{}` | `{ok, rooms: [{id, name, host, hcc, track, tn, laps, car, n, max, ghost, racing}], online, open, region}` (space first, 50 at most) |
+| `mp_room_create` | `{name, track, tn, laps, car, max, priv, ghost}` | `{ok, id, code}`; why `rude`, `name`, `rate` |
+| `mp_room_code` | `{code}` | `{ok, id}`; why `code`, `rate` |
+| `mp_quick` | `{track, tn, car, skip}` | `{ok, id, made}`: the fullest public lobby with space, else a new room |
+| `mp_room_invite` | `{room, to}` | `{ok}`; why `player`, `gone`, `notin`, `rate`; the friend gets notification 110 |
+
+Phone to room: 1 ready `{r}`, 2 ghost `{g}`, 3 chat `{t}`, 4 kick `{id}`, 5 start, 6 finish `{ms}` or `{dnf}`,
+7 again (host, results to grid), 8 ping `{c, rtt}`. Room to phone: 100 state, 101 chat line `{id, n, t, s}`,
+102 history `{lines}`, 103 note `{why}` (fast, rude, notready, kicked, gone), 104 go, 108 pong `{c}`. Client
+ListMatches, match create, matchmaker, chat channels, parties and status calls are refused.
+
+Room limits: list and counts 20 in 10 s; making rooms 10 a minute; codes 10 a minute; invites 20 a minute.
+
 ## Testing
 - `cd Server/nakama && npm ci && npx tsc && node test/rules.test.mjs`: name rules.
 - A local server (Postgres 16 + Nakama 3.42 with `--config test/local.yml --runtime.path <dir with build/index.js>`),
   then `node test/smoke.mjs http://127.0.0.1:7350 local-test-key 3000`: 48 checks with robot players (Dec 9:
   all pass; ~800 sign-ups a second; name check p95 ~34 ms).
 - `cd Tools/NetCheck && dotnet run -c Release -- http://127.0.0.1:7350 local-test-key`: the game's own client code
-  against that server (125 checks, Dec 9: all pass), including the phone's name rules against the server's.
+  against that server (174 checks, Dec 9: all pass), including the phone's name rules against the server's and the
+  rooms (create, list, join, chat, ready, ghost, start, results, XP, code, cut network and back, invite, kick, leave).
+- `node test/rooms.mjs http://127.0.0.1:7350 local-test-key [--long]`: rooms with robot players over the socket
+  (61 checks; --long adds the empty-room close and 200 robots in 20 rooms: Dec 9, 64 pass, chat line p95 172 ms).
 
 ## Next
-- Phase 1 screens: sign-in and name (previews to Adi first), Google sign-in on Android, the server on DigitalOcean
-  Bangalore (docker compose: Postgres, Nakama, Caddy TLS).
-- Phase 2: friends, invites (friends can invite friends), rooms (friends and public), host list, random join, ready-up.
+- Google sign-in on Android; the server (Adi, Dec 9: paid with Google Pay, so AWS Mumbai on its free plan or a
+  Hostinger India VPS; docker compose: Postgres, Nakama, Caddy TLS). The whole world plays from day one on one server;
+  more regions later (accounts and rooms stay on the main server, races go to the nearest race server).
+- Phase 2: friends list, receiving invites in the game (the server already sends them).
 - Phase 3: the race server and race traffic (20 Hz states, interpolation, auto-ghost for stale or wrong-way cars).
 - Phase 4: hardening (cheat checks, reconnect, load tests).

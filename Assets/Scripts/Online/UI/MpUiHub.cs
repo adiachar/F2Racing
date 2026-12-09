@@ -89,9 +89,10 @@ static class MpUiHub
             else UiKit.Rect(r, UiKit.ChipHi);
         }
         // the text side dark, the picture showing on the right; a dark floor for the tiles
-        float k = r.width * 0.5f;
-        UiKit.Gradient(new Rect(r.x, r.y, k, r.height), UiKit.A(UiKit.Paper, 0.97f), UiKit.A(UiKit.Paper, 0.86f), 0f, true);
-        UiKit.Gradient(new Rect(r.x + k, r.y, r.width - k, r.height), UiKit.A(UiKit.Paper, 0.86f), UiKit.A(UiKit.Paper, 0.12f), 0f, true);
+        // (the two halves meet on a whole pixel: a fractional seam shows as a thin light line)
+        float x0 = Mathf.Round(r.x), km = Mathf.Round(r.x + r.width * 0.5f), x1 = Mathf.Round(r.xMax);
+        UiKit.Gradient(new Rect(x0, r.y, km - x0, r.height), UiKit.A(UiKit.Paper, 0.97f), UiKit.A(UiKit.Paper, 0.86f), 0f, true);
+        UiKit.Gradient(new Rect(km, r.y, x1 - km, r.height), UiKit.A(UiKit.Paper, 0.86f), UiKit.A(UiKit.Paper, 0.12f), 0f, true);
         float fh = r.height * 0.42f;
         UiKit.Gradient(new Rect(r.x, r.yMax - fh, r.width, fh), UiKit.A(UiKit.Paper, 0f), UiKit.A(UiKit.Paper, 0.94f));
         // the lean: page-coloured wedges over the top-left and bottom-right corners, the accent along the top
@@ -122,19 +123,27 @@ static class MpUiHub
         if (HeroTile(new Rect(x - U(6), y, tw, th), UiKit.IconFlag, "JOIN A ROOM", roomsText)) MpScreens.OpenBrowser();
         if (HeroTile(new Rect(x - U(6) + tw + U(9), y, tw, th), UiKit.IconPlus, "HOST A ROOM", "Your rules")) MpScreens.OpenCreateRoom();
 
-        // footer: friends online (from the server's friends list, phase 2), join by code
+        // footer: friends online (from the server's friends list, phase 2), invite, join by code. The links keep
+        // their room: the friends line gives way first when the hero is narrow.
         float fy = r.yMax - U(30), fx = x - s * 0.3f;
+        float invW = UiKit.Width("INVITE FRIENDS", UiKit.HeavyItalic, 9f), joinW = UiKit.Width("JOIN BY CODE", UiKit.HeavyItalic, 9f);
+        float joinX = r.xMax - s - U(22) - joinW;
         var fr = MpScreens.FriendsOnline;
         if (fr != null && fr.Length > 0)
         {
             float d = U(20);
             for (int i = 0; i < fr.Length && i < 3; i++) MpUi.Avatar(new Rect(fx + d * 0.72f * i, fy, d, d), fr[i], true);
             float ax = fx + d * (0.72f * (Mathf.Min(3, fr.Length) - 1) + 1f) + U(8);
-            UiKit.Text(new Rect(ax, fy, U(100), d), MpScreens.FriendsLine, UiKit.Semi, 9f, UiKit.InkSoft);
-            fx = ax + UiKit.Width(MpScreens.FriendsLine, UiKit.Semi, 9f) + U(14);
+            float flw = UiKit.Width(MpScreens.FriendsLine, UiKit.Semi, 9f);
+            fx = ax;
+            if (ax + flw + U(14) + invW + U(16) <= joinX)
+            {
+                UiKit.Text(new Rect(ax, fy, flw + U(4), d), MpScreens.FriendsLine, UiKit.Semi, 9f, UiKit.InkSoft);
+                fx = ax + flw + U(14);
+            }
         }
-        if (UiKit.Link(new Rect(fx, fy - U(12), U(110), U(44)), "Invite friends", null, true, 9f)) MpScreens.OpenCreateRoom();
-        if (UiKit.Link(new Rect(r.xMax - s - U(130), fy - U(12), U(110), U(44)), "Join by code", null, true, 9f, TextAnchor.MiddleRight))
+        if (UiKit.Link(new Rect(fx, fy - U(12), invW + U(8), U(44)), "Invite friends", null, true, 9f)) MpScreens.OpenCreateRoom();
+        if (UiKit.Link(new Rect(joinX - U(8), fy - U(12), joinW + U(8), U(44)), "Join by code", null, true, 9f, TextAnchor.MiddleRight))
         {
             MpScreens.OpenBrowser();
             MpUiRooms.OpenCode();

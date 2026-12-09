@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ctx = vm.createContext({});
 vm.runInContext(fs.readFileSync(path.join(here, "../build/index.js"), "utf8"), ctx);
-const { nameShape, nameKey, nameProblem, nameIdeas } = ctx;
+const { nameShape, nameKey, nameProblem, nameIdeas, chatClean, roomNameClean, textTidy } = ctx;
 
 let fails = 0;
 function eq(what, got, want) {
@@ -54,6 +54,30 @@ for (const typed of ["Adi", "averyveryverylongname", "9lives", "x", "Admin", "a_
     for (const i of ideas) if (nameProblem(i) !== "") { fails++; console.log(`FAIL idea ${i} for ${typed}: ${nameProblem(i)}`); }
     if (new Set(ideas).size !== ideas.length) { fails++; console.log(`FAIL ideas repeat for ${typed}`); }
 }
+
+// chat: rude words become stars, the rest stays as typed
+const cc = (t) => { const r = chatClean(t); return [r.text, r.rude]; };
+eq("chat plain", cc("Good luck everyone!"), ["Good luck everyone!", false]);
+eq("chat rude", cc("you fucking noob"), ["you ******* noob", true]);
+eq("chat leet", cc("$h1t driving"), ["**** driving", true]);
+eq("chat whole only", cc("nice pass, shital"), ["nice pass, shital", false]);
+eq("chat whole word", cc("ass"), ["***", true]);
+eq("chat class ok", cc("class act"), ["class act", false]);
+eq("chat hindi", cc("abe chutiya"), ["abe *******", true]);
+eq("chat spelled", cc("f u c k you"), ["* * * * you", true]);
+eq("chat dotted", cc("f.u.c.k"), ["*.*.*.*", true]);
+eq("chat initials ok", cc("G G W P"), ["G G W P", false]);
+eq("chat lauda masked (a Hindi swear word too)", cc("Niki Lauda style"), ["Niki ***** style", true]);
+eq("chat therapist ok", cc("my therapist"), ["my therapist", false]);
+eq("chat tidy", cc("  hi \n\t there  "), ["hi there", false]);
+eq("chat rtl", cc("ab" + String.fromCharCode(0x202e) + "cd"), ["ab cd", false]);
+eq("chat max", chatClean("x".repeat(200)).text.length, 120);
+eq("chat emoji cut", chatClean("y".repeat(119) + "\u{1F600}").text, "y".repeat(119));
+eq("chat empty", cc("   "), ["", false]);
+eq("room name", roomNameClean("  Sunday   sprint "), "Sunday sprint");
+eq("room name empty", roomNameClean("   "), "");
+eq("room name rude", roomNameClean("bitch room"), null);
+eq("room name long", roomNameClean("a".repeat(40)).length, 24);
 
 console.log(fails ? `rules: ${fails} FAILED` : "rules: all passed");
 process.exit(fails ? 1 : 0);

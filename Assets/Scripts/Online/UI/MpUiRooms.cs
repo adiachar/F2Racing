@@ -23,6 +23,7 @@ static class MpUiRooms
         if (hooked && r.Changed != null) return;
         hooked = true;
         r.Changed = () => dirty = true;
+        r.Said = Note;                           // "fast", "rude", "notready", "kicked", "gone" from the room
     }
     static void Note(string why) { note = MpRooms.Say(why); noteT = Time.unscaledTime; }
     static bool NoteOn { get { return note.Length > 0 && Time.unscaledTime - noteT < 3.5f; } }
@@ -166,7 +167,10 @@ static class MpUiRooms
         float hx = x - U(2) + MpUi.Cc(new Rect(x - U(2), r.y + U(20), U(20), U(12)), w.cc);
         UiKit.Text(new Rect(hx, r.y + U(20), c1, U(12)), w.host, UiKit.Regular, 8.2f, UiKit.InkMuted);
         x += c1;
-        UiKit.Text(new Rect(x, r.y, c2, r.height), w.track, UiKit.Heavy, UiKit.Fit(w.track, UiKit.Heavy, 8.6f, c2 - U(6), 6.5f), UiKit.InkSoft);
+        // a long circuit name goes on two lines
+        float tsz = UiKit.Fit(w.track, UiKit.Heavy, 8.6f, c2 - U(8), 7.4f);
+        bool twoLines = UiKit.Width(w.track, UiKit.Heavy, tsz) > c2 - U(8);
+        UiKit.Text(new Rect(x, r.y, c2 - U(8), r.height), w.track, UiKit.Heavy, twoLines ? 7.4f : tsz, UiKit.InkSoft, TextAnchor.MiddleLeft, twoLines);
         x += c2;
         UiKit.Text(new Rect(x, r.y, c3, r.height), w.laps, UiKit.Heavy, 8.6f, UiKit.InkSoft);
         x += c3;
@@ -228,7 +232,7 @@ static class MpUiRooms
     static int trackIdx = 3, lapsSel = 1, maxSel = 1, whoSel, ghostSel;
     static readonly int[] LapsVals = { 3, 5, 10, 15 }, MaxVals = { 8, 12, 16, 20 };
     static readonly string[] LapsNames = { "3", "5", "10", "15" }, MaxNames = { "8", "12", "16", "20" };
-    static readonly string[] WhoNames = { "Everyone", "Friends only" }, GhostNames = { "Players choose", "Off" };
+    static readonly string[] WhoNames = { "Everyone", "Friends" }, GhostNames = { "Allowed", "Off" };
     static string sumRace = "", sumSeats = "", trackShown = "";
     static int sumKey = -1;
 
@@ -315,9 +319,9 @@ static class MpUiRooms
         gridHead = "GRID  " + l.Seats.Count + " / " + l.Room.Max;
         gridInfo = tn + "  ·  " + l.Room.Laps + " LAPS  ·  " + ready + " READY";
         chatCount = l.Seats.Count + (l.Seats.Count == 1 ? " DRIVER" : " DRIVERS");
-        resHead = "RACE OVER  ·  " + tn;
+        resHead = "RACE OVER";
         int myPos = 0; foreach (var rr in l.Results) if (rr.Me) myPos = rr.Pos;
-        resInfo = (myPos > 0 ? "YOU FINISHED P" + myPos + "  ·  " : "") + ready + " / " + l.Seats.Count + " READY FOR THE NEXT RACE";
+        resInfo = tn + "  ·  " + (myPos > 0 ? "YOU FINISHED P" + myPos + "  ·  " : "") + ready + " / " + l.Seats.Count + " READY FOR THE NEXT RACE";
     }
 
     internal static void DrawLobby(bool results)
@@ -338,7 +342,7 @@ static class MpUiRooms
         if (!results)
         {
             UiKit.Text(new Rect(x0, y, U(220), U(22)), gridHead, UiKit.HeavyItalic, 17f, UiKit.Fg);
-            UiKit.Text(new Rect(x0, y + U(21), U(300), U(12)), gridInfo, UiKit.Heavy, 8f, UiKit.InkSub);
+            UiKit.Text(new Rect(x0, y + U(21), x1 - x0 - U(96), U(12)), gridInfo, UiKit.Heavy, UiKit.Fit(gridInfo, UiKit.Heavy, 8f, x1 - x0 - U(96), 6.5f), UiKit.InkSub);
             if (UiKit.SlantButton(new Rect(x1 - U(88), y + U(2), U(84), U(26)), "+ Invite", UiKit.Chosen, false, 9.5f)) inviteOpen = true;
             Grid(new Rect(x0, y + U(40), x1 - x0, f.foot - y - U(46)), l);
             // the action row
@@ -349,7 +353,6 @@ static class MpUiRooms
                 bool g = me != null && me.Ghost;
                 if (Switch(new Rect(sx, ay + U(4), U(32), U(18)), g)) rooms.SetGhost(!g);
                 UiKit.Text(new Rect(sx + U(40), ay, U(90), U(26)), "GHOST ME", UiKit.HeavyItalic, 10.5f, UiKit.Fg);
-                UiKit.Text(new Rect(sx + U(102), ay, U(40), U(26)), g ? "(on)" : "(off)", UiKit.Regular, 8.4f, UiKit.InkMuted);
             }
             else UiKit.Text(new Rect(sx, ay, U(150), U(26)), "No ghosts in this room", UiKit.Semi, 9f, UiKit.InkMuted);
             if (UiKit.SlantButton(new Rect(x1 - U(250), ay - U(4), U(80), U(34)), "Leave", UiKit.Chosen, false, 11f)) { rooms.Leave(); MpScreens.Go(MpScreens.Page.Rooms, MpScreens.Page.Rooms); return; }
@@ -366,7 +369,7 @@ static class MpUiRooms
         else
         {
             UiKit.Text(new Rect(x0, y, x1 - x0, U(22)), resHead, UiKit.HeavyItalic, 17f, UiKit.Fg);
-            UiKit.Text(new Rect(x0, y + U(21), x1 - x0, U(12)), resInfo, UiKit.Heavy, 8f, UiKit.InkSub);
+            UiKit.Text(new Rect(x0, y + U(21), x1 - x0, U(12)), resInfo, UiKit.Heavy, UiKit.Fit(resInfo, UiKit.Heavy, 8f, x1 - x0, 6.5f), UiKit.InkSub);
             Results(new Rect(x0, y + U(40), x1 - x0, f.foot - y - U(46)), l);
             float ay = f.actY - U(18);
             if (UiKit.SlantButton(new Rect(x0, ay - U(4), U(110), U(34)), "Leave room", UiKit.Chosen, false, 11f)) { rooms.Leave(); MpScreens.Go(MpScreens.Page.Rooms, MpScreens.Page.Rooms); return; }

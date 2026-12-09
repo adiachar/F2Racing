@@ -1,7 +1,7 @@
 // main.ts: the F2Racing server module for Nakama (Docs/MULTIPLAYER.md). Built into build/index.js by `npm run build`
 // (tsc joins every file of tsconfig.json "files" into one script; no imports). Nakama runs InitModule at start-up.
 
-const MODULE_VERSION = "1";
+const MODULE_VERSION = "2";
 
 function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, initializer: nkruntime.Initializer) {
     playerTableInit(nk);
@@ -32,6 +32,26 @@ function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunt
     initializer.registerRpc("mp_name_check", rpcNameCheck);
     initializer.registerRpc("mp_name_claim", rpcNameClaim);
     initializer.registerRpc("mp_set_country", rpcSetCountry);
+    // rooms.ts
+    initializer.registerMatch(ROOM_MODULE, {
+        matchInit: roomInit, matchJoinAttempt: roomJoinAttempt, matchJoin: roomJoin, matchLeave: roomLeave,
+        matchLoop: roomLoop, matchTerminate: roomTerminate, matchSignal: roomSignal
+    });
+    initializer.registerRpc("mp_hello", rpcHello);
+    initializer.registerRpc("mp_stats", rpcStats);
+    initializer.registerRpc("mp_rooms", rpcRooms);
+    initializer.registerRpc("mp_room_create", rpcRoomCreate);
+    initializer.registerRpc("mp_room_code", rpcRoomCode);
+    initializer.registerRpc("mp_quick", rpcQuick);
+    initializer.registerRpc("mp_room_invite", rpcRoomInvite);
+    initializer.registerBeforeListMatches(denyListMatches);
+    initializer.registerRtBefore("MatchCreate", denyRt);
+    initializer.registerRtBefore("MatchmakerAdd", denyRt);
+    initializer.registerRtBefore("ChannelJoin", denyRt);
+    initializer.registerRtBefore("ChannelMessageSend", denyRt);
+    initializer.registerRtBefore("PartyCreate", denyRt);
+    initializer.registerRtBefore("StatusFollow", denyRt);
+    initializer.registerRtBefore("StatusUpdate", denyRt);
     logger.info("F2Racing module %s loaded", MODULE_VERSION);
 }
 

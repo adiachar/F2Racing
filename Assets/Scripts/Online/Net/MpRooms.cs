@@ -2,8 +2,8 @@
 // and events. Pure C#, no Unity. Adi, Dec 9: Multiplayer is open to all; its page has "Play multiplayer" (rooms: see
 // every public room, join one, quick join, or host your own) on the left and events (locked for now) on the right.
 //  * The screens use only IMpRooms, MpRoomInfo, MpRoomSettings, MpLobby, MpSeat and MpEvent (through Mp.Rooms and
-//    Mp.Events in Online/MpUnity.cs). The server version replaces MpRoomsMock behind the same interface; the screens
-//    don't change.
+//    Mp.Events in Online/MpUnity.cs). The server version is MpRoomsNet (Net/MpRoomsNet.cs); MpRoomsMock is for
+//    screenshots only.
 //  * Every call answers through a callback (why: "" = done, else a reason for MpRooms.Say) and Changed fires after
 //    any change, on the main thread. Lists are kept between frames (no allocations while a screen just draws).
 //  * Room sizes: 2 to 20 players. Ghost: each player picks before the start (off by default); a host can switch the
@@ -102,6 +102,8 @@ namespace F2Online
         int BestPingMs { get; }                   // the nearest room server, -1 unknown
 
         void Refresh();                           // the screen opened, or pull to refresh
+        void Watch(bool on);                      // the screens are open: keep the link and the counts fresh
+        Action<string> Said { get; set; }         // the room told this player something (a reason for MpRooms.Say)
         void Join(string roomId, Action<string> done);
         void JoinByCode(string code, Action<string> done);
         void QuickJoin(Action<string> done);      // the best public room with space (nearest, fullest), else hosts one
@@ -138,6 +140,8 @@ namespace F2Online
                 case "rude": return "Keep the chat clean";
                 case "offline": return "Online rooms open when the game's servers go live";
                 case "fast": return "Slow down a little";
+                case "name": return "Pick a racing name first";
+                case "notin": return "Join the room first";
                 default: return "Something went wrong. Try again";
             }
         }
@@ -166,10 +170,12 @@ namespace F2Online
         public string Problem { get { return "Online rooms open when the game's servers go live"; } }
         public MpLobby Lobby { get { return null; } }
         public Action Changed { get; set; }
+        public Action<string> Said { get; set; }
         public int DriversOnline { get { return -1; } }
         public int RoomsOpen { get { return -1; } }
         public int BestPingMs { get { return -1; } }
         public void Refresh() { }
+        public void Watch(bool on) { }
         public void Join(string roomId, Action<string> done) { done("offline"); }
         public void JoinByCode(string code, Action<string> done) { done("offline"); }
         public void QuickJoin(Action<string> done) { done("offline"); }
@@ -198,6 +204,8 @@ namespace F2Online
         public string Problem { get; private set; }
         public MpLobby Lobby { get; private set; }
         public Action Changed { get; set; }
+        public Action<string> Said { get; set; }
+        public void Watch(bool on) { }
         public string MyName = "You", MyCountry = "IN", MyId = "1000000000";
         public int DriversOnline { get { return 1284; } }
         public int RoomsOpen { get { int n = 0; foreach (var r in list) if (!r.Full && !r.Racing) n++; return list.Count == 0 ? 96 : n; } }
