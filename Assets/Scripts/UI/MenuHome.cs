@@ -3,7 +3,7 @@
 // backdrop behind him (MenuStripes.cs: a dark grey floor ellipse under his feet, two thin livery lines right of him in
 // the accent and mid grey, leaning 22°, passing behind the next-race card).
 // Layout (the "F · Soft dark — Home" mockup (FHome.dc.html), 1200 x 540 px = 2400 x 1080 at 0.5x; 1 px = 0.72 units):
-//  * masthead: "APEX/WORLD SERIES" (the slash in the accent) and the dark nav pill (PLAY raised grey: Home is where play starts)
+//  * masthead: "REAL/GRIT GP" (the slash in the accent) and the dark nav pill (PLAY raised grey: Home is where play starts)
 //  * left: the driver's number "01" in heavy italic with a thin accent bar, his name, LEVEL with a thin line
 //    and the XP, the driver rating and the safety rating as quiet type (a grey caption, the grade in heavy italic, the
 //    value) split by a hairline; the whole block opens the Driver page. (The licence credits moved to a splash before Home: MenuCredits.cs)
