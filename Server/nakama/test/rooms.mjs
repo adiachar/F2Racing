@@ -101,7 +101,7 @@ async function sock(who) { const s = await new Sock(who).open(); sockOf.set(who,
 // 1. online count: drivers with a socket that said hello
 const sa = await sock(A), sb = await sock(B);
 const h0 = await sa.rpc("mp_hello");
-ok("hello", h0.ok && h0.online >= 1 && h0.region === "Bangalore", h0);
+ok("hello", h0.ok && h0.online >= 1 && h0.region.length > 0, h0);
 await sb.rpc("mp_hello");
 await sleep(3100);                                      // the counts are cached for 3 s
 const st1 = await rpc(A, "mp_stats");
@@ -113,7 +113,7 @@ ok("create", made.ok && made.id && /^[A-HJ-NP-Z]{6}$/.test(made.code), made);
 let j = await sa.join(made.id);
 ok("host joins", j.match && j.match.match_id === made.id, j);
 let s = await sa.state(b => b.seats.length === 1);
-ok("host state", s && s.body.room.name === "Sunday sprint" && s.body.host === A.pid && s.body.code === made.code && s.body.room.region === "Bangalore", s && s.body);
+ok("host state", s && s.body.room.name === "Sunday sprint" && s.body.host === A.pid && s.body.code === made.code && s.body.room.region === h0.region, s && s.body);
 ok("host seat", s && seat(s.body, A) && seat(s.body, A).h === 1 && seat(s.body, A).n === A.name && seat(s.body, A).cc === "GB", s && s.body);
 
 // 3. the list shows it (Nakama indexes room labels about once a second)

@@ -1,0 +1,27 @@
+# Nakama settings for the real server (no secrets here: setup.sh passes them from .env).
+name: f2-main
+logger:
+  level: WARN
+  stdout: true
+  format: json
+session:
+  token_expiry_sec: 7200             # 2 hours, renewed by the refresh token
+  refresh_token_expiry_sec: 2592000  # 30 days
+socket:
+  max_message_size_bytes: 4096       # the game's messages are small (a chat line is 120 characters)
+  max_request_size_bytes: 65536
+  ping_period_ms: 15000
+  pong_wait_ms: 25000
+  outgoing_queue_size: 64
+database:
+  max_open_conns: 100
+  max_idle_conns: 50
+runtime:
+  js_entrypoint: index.js
+  js_min_count: 8
+  js_max_count: 64
+match:
+  input_queue_size: 128
+  max_empty_sec: 0
+console:
+  max_message_size_bytes: 409600
