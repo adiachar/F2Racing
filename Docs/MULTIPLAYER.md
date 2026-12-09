@@ -11,9 +11,16 @@ the Multiplayer lane (branch `claude/project-thread-bquosx`).
 - Nothing runs before the Multiplayer panel opens (`Mp.Account` is made on first use), and nothing runs in a single-player
   race. Phase 3's race traffic will have its own fixed-size buffers (no per-frame allocations).
 - Physics stays frozen: each phone drives its own car with the same physics; the server only judges.
-- Friends rooms are open to all; public rooms keep `OnlineGate` (level 10, safety A, driver rating D). Friends rooms
-  give XP only; public rooms also move safety and driver rating (1.5x). Ghost mode: each player chooses before the
-  start (off by default); the host can switch the option off.
+- Adi, Dec 9: Multiplayer is open to all (no OnlineGate lock on the tile). Its page: "Play multiplayer" on the left
+  (room browser with every public room, quick join, host your own, friends-only rooms by invite or code), events on
+  the right, shown locked for now. Rooms give XP; public rooms also move safety and driver rating (1.5x). Ghost mode:
+  each player chooses before the start (off by default); the host can switch the option off. Room chat before and
+  after each race (Free Fire style), with quick lines, mute, and the name rules' rude-word filter.
+- First launch (Menus lane's flow): splash, sign-in ("Race real drivers": Google or guest), racing name, the Drivers
+  lane's suit and helmet page, Home. A guest gets "Continue with Google" in Settings. Skipped while `Mp.Ready` is false.
+- Screens: the Menus lane owns the hub, first launch and the Settings row and calls `MpScreens` (Online/MpScreens.cs);
+  this lane owns the screens behind it and the data (`Mp.Account`, `Mp.Rooms` = `IMpRooms` in Net/MpRooms.cs, fake
+  rooms in `MpRoomsMock` until the server's rooms are live).
 
 ## Pieces
 | piece | where | what |

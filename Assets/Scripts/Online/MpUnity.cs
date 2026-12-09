@@ -29,6 +29,19 @@ public static class Mp
         }
     }
 
+    // rooms: fake rooms (MpRoomsMock) until the server's rooms are live; the screens don't change when they are
+    static IMpRooms rooms;
+    public static IMpRooms Rooms
+    {
+        get
+        {
+            if (rooms == null) rooms = new MpRoomsMock(Account.Client);
+            return rooms;
+        }
+    }
+
+    public static MpEvent[] Events { get { return MpRooms.Events; } }
+
     static void ReadServer()
     {
         if (read) return;
