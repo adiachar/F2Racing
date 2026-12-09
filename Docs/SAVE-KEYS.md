@@ -106,6 +106,8 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `helmet` | Int | PlayerHelmet.cs |
 | `helmCol` | Int | PlayerHelmet.cs |
 | `helmVisor` | Int | PlayerHelmet.cs |
+| `kitGlove` | Int | PlayerKit.cs |
+| `kitBoot` | Int | PlayerKit.cs |
 | `tc` | Int | GameManager.cs, GameManagerSettings.cs |
 | `teamRadio` | Int | GameManagerSettings.cs, TeamRadio.cs |
 | `tilt` | Int | GameManager.cs |

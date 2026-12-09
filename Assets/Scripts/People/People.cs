@@ -796,8 +796,9 @@ public static class People
 
     // the hero driver's own helmet (the menu's, MenuStudio.Dress): red shell with a white band, whatever the livery
     public static readonly Color HeroHelmetShell = new Color(0.80f, 0.06f, 0.09f), HeroHelmetBand = new Color(0.93f, 0.93f, 0.92f);
-    // the player's helmet: what he picked in the Driver menu's Helmet page (PlayerHelmet.cs), as every dress-up of his driver asks
-    public static void HeroHelmet(Vector4[] pal) { global::PlayerHelmet.Apply(pal); }
+    // the player's helmet and kit: what he picked in the Driver menu's Helmet page (PlayerHelmet.cs) and his gloves / boots
+    // colours (PlayerKit.cs), as every dress-up of his driver asks
+    public static void HeroHelmet(Vector4[] pal) { global::PlayerHelmet.Apply(pal); global::PlayerKit.Apply(pal); }
     // the classic helmet (red shell, white band: the atlas' own band design)
     public static void ClassicHelmet(Vector4[] pal) { P(pal, RHelmet, HeroHelmetShell, 0.8f); P(pal, RHelmetTop, HeroHelmetBand, 0.8f); }
     // a helmet DESIGN (People2Helm.cginc, Tools/People2/helmets.py): cell = the mask in Resources/People2/people2_helm.png (1..15),
