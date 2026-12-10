@@ -84,6 +84,8 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `profileSet` | Int | MenuWelcome.cs |
 | `qualiLen` | Int | MenuUI.cs, MenuPlay.cs |
 | `raceDist` | Int | GameManagerSettings.cs |
+| `recClean` | Int | GameManagerSettings.cs |
+| `recRaces` | Int | GameManagerSettings.cs |
 | `renderAdapt` | Float | RenderScale.cs |
 | `renderBase` | Int | RenderScale.cs |
 | `renderHud` | Int | RenderScale.cs |

@@ -771,6 +771,7 @@ public partial class GameManager : MonoBehaviour
         if (tilt) TiltOrientation(); // the screen turned to the other landscape side: pick the tilt axis again
         if (menuOpen && Input.GetKeyDown(KeyCode.Escape)) CloseSettings(); // Android "back"
         float dt = Mathf.Min(Time.deltaTime, 0.1f);
+        RaceRecorder.Tick(recRaces, RecLive); // Record races: a video of the race from the start to the flag (RaceRecorder.cs); off = one test
         if (replaying) { ReplayStep(dt); if (flashT > 0) flashT -= dt; return; } // the race is over: only the recording moves
         if (Paused || PostFreeze) dt = 0; // the settings menu and the front end pause the game; PostFreeze: the post-race film holds the race (PostRace.cs)
         if (hitT > 0) hitT -= dt;
@@ -1503,8 +1504,12 @@ public partial class GameManager : MonoBehaviour
     bool Paused => (menuOpen && !online) || (ui != null && ui.Showing) || (shotFreeze && !shotRun); // shotFreeze: screenshot mode (DebugShots.cs); shotRun: its film=race runs the race (ShotRaceFilm.cs)
 
     // called once the menu's "Loading…" frame is on screen: build the chosen circuit and start the session
+    // Record races: the player is racing (no menu page, intro, formation lap, post-race film, story or replay)
+    bool RecLive => track != null && !ui.Showing && !replaying && intro == null && form == null && post == null && story == null;
+
     void StartSession()
     {
+        if (recRaces) RaceRecorder.Arm(false); // Record races: Android's OK, once a run of the game, while the session loads
         AutoGfxAtSessionStart(); // Auto's graphics step held back from the last session (GameManagerPerf.cs), before the world is built
         ui.ReleaseStudio(); ApplyFrameRate(); // the menu's 3D gone, the race frame rate back (MenuStudio.cs caps the menu)
         FrameLog.SessionStart(); // the debug overlay's 2-minute summary starts again
@@ -1552,7 +1557,10 @@ public partial class GameManager : MonoBehaviour
         var et = Event.current.type; bool hud = !menuOpen && !ui.Showing;
         if (hud && et != EventType.Repaint && et != EventType.MouseDown && et != EventType.MouseUp) return; // the race HUD reacts to nothing else: every steering-thumb move was a full HUD pass
         if (hud && PerfLab.HudOff) return;
+        bool recClean = recRaces && this.recClean && RaceRecorder.Recording;
+        if (hud && recClean && et == EventType.Repaint) return; // Record races, Recorded HUD: Hide: nothing drawn; the taps still land (RaceRecorder.cs)
         PerfLab.GuiBegin(); OnGuiBody(); PerfLab.GuiEnd();
+        RaceRecorder.Gui(recClean); // the REC badge, the "saved" note
     }
     void OnGuiBody()
     {
