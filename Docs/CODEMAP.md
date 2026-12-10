@@ -209,7 +209,7 @@ the circuit and its surroundings, built at load: road, trackside, real-world bui
 - `RoadSurface.cs` (63) keeps Road.shader in step with the graphics level, without touching GameManager.
 - `Scenery.cs` (292) the backdrop: distant hills around every circuit, town buildings along street circuits (Monaco),
 - `SectorVisibility.cs` (533) track-sector visibility for the static world (the way console racing games do it: the lap is
-- `Trackside.cs` (2979) procedural Grand Prix dressing, built from the circuit data like the rest of the world:
+- `Trackside.cs` (3147) procedural Grand Prix dressing, built from the circuit data like the rest of the world:
 - `TracksideArt.cs` (1091) the procedural textures the trackside is drawn with (made once per circuit load, no files):
 - `TracksideLod.cs` (66) hides the optional trackside layers (alpha-tested fences, ground decals) when the game is at the
 - `VectorFont.cs` (140) a smooth stroke font for the trackside lettering (ad boards, banners, signs, braking boards).

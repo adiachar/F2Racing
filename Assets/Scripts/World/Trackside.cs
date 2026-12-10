@@ -666,8 +666,13 @@ public static class Trackside
             return o;
         }
         // is p clear of every part of the circuit by at least "need" (capped by the coarse grid's reach)?
+        // the ad gantries' columns: kept out of the shared footprints (Blocked: the trees, the scenery and the map's
+        // buildings would rearrange round them, and the rest of the world must stay as it is); only what Trackside
+        // builds after them (boards, fan zones) keeps off them, here
+        var gantryLegs = new List<Vector3>();
         bool Free(Vector3 p, float need)
         {
+            for (int q = 0; q < gantryLegs.Count; q++) if ((gantryLegs[q] - p).sqrMagnitude < 9f) return false;
             if (Waterfront.InWater(p.x, p.z) || WorldBuilder.Pad.Contains(new Vector2(p.x, p.z)) || Blocked(p.x, p.z, 0.3f)) return false;
             return big.MinDist(p) >= Mathf.Min(need, big.cell - 1f);
         }
@@ -2219,6 +2224,7 @@ public static class Trackside
         }
 
         // ---------------------------------------------------------------- banner bridges over the straights
+        var overAt = new List<int> { 0 }; // what already spans the track: the start gantry, then the bridges (the ad gantries keep their distance)
         if (!low)
         {
             float[] want2 = monza ? new[] { 520f, 2650f, 4650f } : new[] { (float)t.length * 0.3f, (float)t.length * 0.65f };
@@ -2265,10 +2271,166 @@ public static class Trackside
                         Panel(A, c + T * (fc * 1.12f) + Nn * off, T * fc, (po + 0.6f) * 0.5f, deckY + 0.3f, deckY + 3.0f, TracksideArt.Ad(BoldAds[(ab + h2 + (fc > 0 ? 3 : 0)) % BoldAds.Length]));
                         aoOn = true;
                     }
-                bn++;
+                bn++; overAt.Add(found);
                 AddFoot(cL, T, 1f, 1f, deckY + 0.6f); AddFoot(cR, T, 1f, 1f, deckY + 0.6f); Tall.Add(cL); Tall.Add(cR);
                 AddSolid(c, Nn, po + 0.7f, 1.3f, deckY - 0.5f, deckY + 3.1f, true); // deck and banners across the track (a long lens looked straight into one)
             }
+        }
+
+        // ---------------------------------------------------------------- advertising gantries over the track
+        // What the start gantry is, at more places round the lap, as at a real circuit: sponsors' gantries across the
+        // straights and the gentle bends, about one overhead structure every 650 m of lap where the layout allows
+        // (2 to 6 of them; farthest-first, so they spread out, 380 m or more from the start gantry, the bridges and each
+        // other). Two white columns BEHIND the barriers (0.9 m outside each side's own wall line, so there is nothing new
+        // to hit and nothing for the physics), and across them, alternating: a steel truss with a row of sponsor boards
+        // above it (the start gantry's look), or a girder wrapped in banners. Invented advertisers, both faces.
+        // Cost: all in the atlas mesh (no draw call), kept lean: only faces that can be seen (the chords' outer faces,
+        // flat web bars, no column bases behind the Armco): ~150 triangles a truss, ~50 a girder. (Not in the near-only
+        // post layer: tall parts there grow its chunks' bounds and SectorVisibility then shows more of them.) The
+        // straights' advertising boards give their caps, ends and feet to the near-only layer (below), which takes
+        // more triangles out of the far views than the gantries put in.
+        // Built on the straight line between the two feet (Drape lifts every vertex by the ground under it: G takes
+        // that out again), so a gantry is straight whatever the verge does under it.
+        int gantries = 0;
+        if (!low)
+        {
+            bool hasBoreG = t.def != null && t.def.tunnelTo > t.def.tunnelFrom; // (Monaco's tunnel, and 40 m either side of it)
+            double boreFromG = hasBoreG ? t.def.tunnelFrom - 40.0 : 0.0, boreToG = hasBoreG ? t.def.tunnelTo + 40.0 : 0.0;
+            int halfRun = Mathf.RoundToInt(36f / ds), runStep = Mathf.Max(1, halfRun / 6), candStep = Mathf.Max(1, Mathf.RoundToInt(20f / ds));
+            int pitPad = Mathf.RoundToInt(150f / ds);
+            bool NearPits(int i) { if (pitB < pitA) return false; int rel = i > N / 2 ? i - N : i; return rel >= pitA - pitPad && rel <= pitB + pitPad; }
+            bool Site(int i)
+            {
+                for (int j = -halfRun; j <= halfRun; j += runStep)
+                {
+                    int k = W(i + j);
+                    if (curvAbs[k] > 1f / 450f || NearPits(k)) return false;
+                }
+                var p = t.pts[i];
+                if (hasBoreG && p.s > boreFromG && p.s < boreToG) return false;
+                Vector3 c = P(p), Nn = Nrm(p);
+                float poL = Off(i, 1) + 0.9f, poR = Off(i, -1) + 0.9f;
+                Vector3 cL = c + Nn * poL, cR = c - Nn * poR;
+                if (!Free(cL, 0f) || !Free(cR, 0f) || Blocked(cL.x, cL.z, 1.2f) || Blocked(cR.x, cR.z, 1.2f)) return false;
+                if (grid.MinDist(cL) < poL - 1.5f || grid.MinDist(cR) < poR - 1.5f) return false;              // another leg of the circuit there
+                if (RealWorld.MapClash(cL.x, cL.z, 1.5f) || RealWorld.MapClash(cR.x, cR.z, 1.5f)) return false;   // a mapped building, road, water
+                if (Waterfront.InTunnel(c.x, c.z) || WorldBuilder.UnderBridge(c.x, c.z) || WorldBuilder.UnderBridge(cL.x, cL.z) || WorldBuilder.UnderBridge(cR.x, cR.z)) return false;
+                // the ground: the two feet about level, and nothing between them rising towards the beam
+                float hL = WorldBuilder.H(cL.x, cL.z), hR = WorldBuilder.H(cR.x, cR.z);
+                if (Mathf.Abs(hL - hR) > 1.5f) return false;
+                for (float x = -poR; x <= poL; x += 2f)
+                {
+                    Vector3 q = c + Nn * x;
+                    if (WorldBuilder.H(q.x, q.z) - Mathf.Lerp(hR, hL, (x + poR) / (poL + poR)) > 0.6f) return false;
+                }
+                return true;
+            }
+            var cand = new List<int>();
+            for (int i = 0; i < N; i += candStep) if (Site(i)) cand.Add(i);
+            int wantG = Mathf.Clamp(Mathf.RoundToInt((float)t.length / 650f) - overAt.Count, 2, 6), minGap = Mathf.RoundToInt(380f / ds);
+            var picks = new List<int>();
+            while (picks.Count < wantG)
+            {
+                int best = -1, bestGap = minGap - 1;
+                foreach (int i in cand)
+                {
+                    int g = N;
+                    foreach (int o in overAt) g = Mathf.Min(g, Gap(i, o));
+                    if (g > bestGap) { bestGap = g; best = i; }
+                }
+                if (best < 0) break;
+                picks.Add(best); overAt.Add(best);
+            }
+            picks.Sort();
+            for (int n = 0; n < picks.Count; n++)
+            {
+                int i = picks[n];
+                SetChunk(i);
+                bool truss = (n & 1) == 0 && !street;
+                var p = t.pts[i];
+                Vector3 c = P(p), T = Tan(p), Nn = Nrm(p), up = Vector3.up;
+                float poL = Off(i, 1) + 0.9f, poR = Off(i, -1) + 0.9f, spanW = poL + poR;
+                Vector3 cL = c + Nn * poL, cR = c - Nn * poR;
+                float hL = WorldBuilder.H(cL.x, cL.z), hR = WorldBuilder.H(cR.x, cR.z);
+                // a point of the gantry: x m left of the centreline, z m along the track, y m above the line between the feet
+                Vector3 G(float x, float z, float y)
+                {
+                    Vector3 q = c + Nn * x + T * z;
+                    return q + up * (y + Mathf.Lerp(hR, hL, (x + poR) / spanW) - WorldBuilder.H(q.x, q.z));
+                }
+                // a face across the track from xa (the viewer's left) to xb, y0..y1, at z; n = the side it is seen from
+                void Across(MB m, float xa, float xb, float z, float y0, float y1, Vector3 n, Vector4 r) => Quad(m, G(xa, z, y0), G(xb, z, y0), G(xb, z, y1), G(xa, z, y1), n, r);
+                float topY = truss ? 7.3f : 7.9f;
+                for (int sg = -1; sg <= 1; sg += 2)
+                {
+                    Vector3 pc = sg > 0 ? cL : cR; float px = sg > 0 ? poL : -poR;
+                    Box(A, pc + up * (topY * 0.5f + skirt * 0.5f), Nn, up, T, 0.22f, topY * 0.5f - skirt * 0.5f, 0.22f, TracksideArt.GantryWhite);
+                    // knee brace: a flat bar, both faces
+                    Vector3 k0 = G(px - 0.2f * sg, 0f, 4.9f), k1 = G(px - 1.6f * sg, 0f, truss ? 6.45f : 6.3f), kw = up * 0.07f;
+                    Quad(A, k0 - kw, k1 - kw, k1 + kw, k0 + kw, T, TracksideArt.Sw(TracksideArt.Steel)); Quad(A, k0 - kw, k1 - kw, k1 + kw, k0 + kw, -T, TracksideArt.Sw(TracksideArt.Steel));
+                    gantryLegs.Add(pc); AddSolid(pc, T, 0.5f, 0.5f, -1f, topY + 0.3f, true); Tall.Add(pc);
+                }
+                var steel = TracksideArt.Sw(TracksideArt.Steel);
+                int ad0 = n * 3 + 2;
+                if (truss)
+                {
+                    const float ty0 = 6.45f, ty1 = 7.25f, tz = 0.35f;
+                    for (int f = -1; f <= 1; f += 2)
+                    {
+                        // the four chords (12 cm square): the outer faces, and the lower ones' undersides
+                        float zo = (tz + 0.06f) * f, zi = (tz - 0.06f) * f; Vector3 fn = T * f;
+                        for (int q = 0; q < 2; q++)
+                        {
+                            float yc = q == 0 ? ty0 : ty1, ya0 = yc - 0.06f, ya1 = yc + 0.06f;
+                            Quad(A, G(-poR, zo, ya0), G(poL, zo, ya0), G(poL, zo, ya1), G(-poR, zo, ya1), fn, steel);
+                            if (q == 0) Quad(A, G(-poR, zi, ya0), G(poL, zi, ya0), G(poL, zo, ya0), G(-poR, zo, ya0), -up, steel);
+                        }
+                        // webs (uprights and diagonals): flat bars on the two outer faces, each seen from its own side
+                        int bays = Mathf.Max(5, Mathf.RoundToInt(spanW / 3.2f)); float zw = (tz + 0.065f) * f;
+                        for (int k = 0; k <= bays; k++)
+                        {
+                            float x0 = -poR + spanW * k / bays, x1 = -poR + spanW * (k + 1) / bays;
+                            Quad(A, G(x0 - 0.04f, zw, ty0), G(x0 + 0.04f, zw, ty0), G(x0 + 0.04f, zw, ty1), G(x0 - 0.04f, zw, ty1), fn, steel);
+                            if (k == bays) break;
+                            float ya = (k & 1) == 0 ? ty0 : ty1, yb = (k & 1) == 0 ? ty1 : ty0;
+                            Quad(A, G(x0, zw, ya - 0.04f), G(x1, zw, yb - 0.04f), G(x1, zw, yb + 0.04f), G(x0, zw, ya + 0.04f), fn, steel);
+                        }
+                    }
+                    // the sponsors' boards above the truss, side by side at their real proportions (4 : 1), both faces
+                    const float by0 = 7.33f, by1 = 8.58f, bw = (by1 - by0) * 4f, bz = 0.06f;
+                    int nb = Mathf.Max(1, Mathf.FloorToInt((spanW - 1.5f) / bw)); float xm = (poL - poR) * 0.5f, hbw = nb * bw * 0.5f;
+                    aoOn = false;
+                    for (int k = 0; k < nb; k++)
+                    {
+                        float xa = xm + hbw - k * bw, xb = xa - bw; // (seen by the cars coming: their left is +Nn)
+                        Across(A, xa, xb, -bz, by0, by1, -T, TracksideArt.Ad(BoldAds[(ad0 + k / 2) % BoldAds.Length]));
+                        Across(A, xb, xa, bz, by0, by1, T, TracksideArt.Ad(BoldAds[(ad0 + 4 + k / 2) % BoldAds.Length]));
+                    }
+                    aoOn = true;
+                    AddSolid(c + Nn * xm, Nn, spanW * 0.5f + 0.4f, 0.8f, ty0 - 0.6f, by1 + 0.3f, true);
+                }
+                else
+                {
+                    // the girder: 1.6 m deep, wrapped in banners on both faces (4 : 1 each, stretched to fill the span)
+                    const float gy0 = 6.3f, gy1 = 7.9f, gz = 0.4f;
+                    int nb = Mathf.Max(1, Mathf.RoundToInt((spanW - 0.44f) / ((gy1 - gy0) * 4f))); float xl = poL - 0.22f, bw = (spanW - 0.44f) / nb;
+                    aoOn = false;
+                    for (int k = 0; k < nb; k++)
+                    {
+                        float xa = xl - k * bw, xb = xa - bw;
+                        Across(A, xa, xb, -gz, gy0, gy1, -T, TracksideArt.Ad(BoldAds[(ad0 + k / 2) % BoldAds.Length]));
+                        Across(A, xb, xa, gz, gy0, gy1, T, TracksideArt.Ad(BoldAds[(ad0 + 4 + k / 2) % BoldAds.Length]));
+                    }
+                    Quad(A, G(xl, -gz, gy1), G(-poR + 0.22f, -gz, gy1), G(-poR + 0.22f, gz, gy1), G(xl, gz, gy1), up, steel);
+                    Quad(A, G(xl, gz, gy0), G(-poR + 0.22f, gz, gy0), G(-poR + 0.22f, -gz, gy0), G(xl, -gz, gy0), -up, TracksideArt.Sw(TracksideArt.GantryDark));
+                    aoOn = true;
+                    AddSolid(c + Nn * ((poL - poR) * 0.5f), Nn, spanW * 0.5f + 0.4f, 0.8f, gy0 - 0.6f, gy1 + 0.3f, true);
+                }
+                gantries++;
+            }
+            var gl = new System.Text.StringBuilder("[Trackside] ad gantries ").Append(gantries).Append('/').Append(wantG).Append(" from ").Append(cand.Count).Append(" places:");
+            foreach (int i in picks) gl.Append(' ').Append(Mathf.RoundToInt((float)t.pts[i].s));
+            Debug.Log(gl.ToString());
         }
 
         // ---------------------------------------------------------------- advertising boards on the straights
@@ -2294,16 +2456,22 @@ public static class Trackside
                     float behind = street ? 0.9f : 0.7f, h = street ? 2.0f : 1.35f;
                     Vector3 c = P(p) + D * (Off(k, sg) + behind);
                     if (grid.MinDist(c) < minClear || Blocked(c.x, c.z, 2.9f) || Waterfront.InWater(c.x, c.z)) continue;
+                    bool atLeg = false; for (int q = 0; q < gantryLegs.Count; q++) if ((gantryLegs[q] - c).sqrMagnitude < 3.6f * 3.6f) atLeg = true;
+                    if (atLeg) continue; // (a gantry's column stands there)
                     SetChunk(k);
                     Panel(A, c, -D, 2.8f, 0.25f, h, TracksideArt.Ad(adNo++));
                     Panel(A, c + D * 0.06f, D, 2.8f, skirt, h, TracksideArt.Sw(TracksideArt.ConcreteDark));
-                    // a 6 cm thick board: top cap and ends, so it reads as a solid panel, not a sheet
+                    // a 6 cm thick board: top cap and ends, so it reads as a solid panel, not a sheet. They and the two
+                    // feet (6 cm and 10 cm wide: under a pixel beyond ~85 m) go in the near-only post layer where this
+                    // stretch has one (the Armco's posts; a street circuit's walls have none: the atlas mesh there):
+                    // 18 of a board's 22 triangles are then drawn only close by.
+                    MB Bn = !street && Pm.v.Count > 0 ? Pm : A;
                     Vector3 rt = Vector3.Cross(-D, up).normalized * 2.8f, th6 = D * 0.06f;
-                    Quad(A, c - rt + up * h, c + rt + up * h, c + rt + th6 + up * h, c - rt + th6 + up * h, up, TracksideArt.Sw(TracksideArt.Steel));
-                    Quad(A, c + rt + up * 0.25f, c + rt + th6 + up * 0.25f, c + rt + th6 + up * h, c + rt + up * h, rt, TracksideArt.Sw(TracksideArt.PostDark));
-                    Quad(A, c - rt + th6 + up * 0.25f, c - rt + up * 0.25f, c - rt + up * h, c - rt + th6 + up * h, -rt, TracksideArt.Sw(TracksideArt.PostDark));
-                    Post(A, c + D * 0.03f - T * 2.6f, -D, T, 0.05f, skirt, 0.25f, TracksideArt.PostDark);
-                    Post(A, c + D * 0.03f + T * 2.6f, -D, T, 0.05f, skirt, 0.25f, TracksideArt.PostDark);
+                    Quad(Bn, c - rt + up * h, c + rt + up * h, c + rt + th6 + up * h, c - rt + th6 + up * h, up, TracksideArt.Sw(TracksideArt.Steel));
+                    Quad(Bn, c + rt + up * 0.25f, c + rt + th6 + up * 0.25f, c + rt + th6 + up * h, c + rt + up * h, rt, TracksideArt.Sw(TracksideArt.PostDark));
+                    Quad(Bn, c - rt + th6 + up * 0.25f, c - rt + up * 0.25f, c - rt + up * h, c - rt + th6 + up * h, -rt, TracksideArt.Sw(TracksideArt.PostDark));
+                    Post(Bn, c + D * 0.03f - T * 2.6f, -D, T, 0.05f, skirt, 0.25f, TracksideArt.PostDark);
+                    Post(Bn, c + D * 0.03f + T * 2.6f, -D, T, 0.05f, skirt, 0.25f, TracksideArt.PostDark);
                     adCount++;
                 }
             }
