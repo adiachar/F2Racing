@@ -10,7 +10,8 @@
     <Compile Include="Program.cs" />
     <Compile Include="../../Assets/Scripts/Physics/*.cs" />
     <Compile Include="../../Assets/Scripts/Race/RivalField.cs" /> <!-- pure C#: the quick race's rivals and grid order (PACEGRID=3) -->
-    <Compile Include="../../Assets/Scripts/Core/PlayerThrottle.cs" /> <!-- pure C#: the player's throttle aids, for the tcoff check -->
+    <Compile Include="../../Assets/Scripts/Core/PlayerThrottle.cs" />
+    <Compile Include="../../Assets/Scripts/Race/QualiPace.cs" /> <!-- pure C#: simulated qualifying laps, for the qualipace check --> <!-- pure C#: the player's throttle aids, for the tcoff check -->
     <Compile Include="../../Assets/Scripts/Core/PlayerSteer.cs" /> <!-- pure C#: Match grip steering, for the steergrip check -->
   </ItemGroup>
 </Project>
