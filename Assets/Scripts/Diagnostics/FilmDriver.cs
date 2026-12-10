@@ -45,3 +45,53 @@ public static class FilmDriver
         return new CarInput(steer, thr, brk);
     }
 }
+
+// one scripted car of a film: its pace (share of the line's speed), its line (m left of the racing line) and timed
+// events t0:t1:kind:value (p pace x, g throttle held, l line +m, b brake held; l eases in and out over 0.6 s so a car
+// changes lanes smoothly). Used for the player (pace=, plat=, ev=) and for hand-driven rivals (r0=, r1=, ...).
+public sealed class FilmScript
+{
+    public double pace = 0.97, lat;
+    public readonly System.Collections.Generic.List<double[]> ev = new System.Collections.Generic.List<double[]>();
+
+    // "pace|lat|t0:t1:k:v,t0:t1:k:v"
+    public static FilmScript Parse(string s)
+    {
+        var f = new FilmScript(); if (string.IsNullOrEmpty(s)) return f;
+        var p = s.Split('|');
+        if (p.Length > 0 && p[0].Length > 0) f.pace = Num(p[0]);
+        if (p.Length > 1 && p[1].Length > 0) f.lat = Num(p[1]);
+        if (p.Length > 2) f.AddEvents(p[2]);
+        return f;
+    }
+
+    public void AddEvents(string list)
+    {
+        foreach (var e in (list ?? "").Split(','))
+        {
+            var q = e.Split(':'); if (q.Length != 4) continue;
+            int kind = q[2] == "p" ? 0 : q[2] == "g" ? 1 : q[2] == "l" ? 2 : q[2] == "b" ? 3 : -1;
+            if (kind >= 0) ev.Add(new[] { Num(q[0]), Num(q[1]), kind, Num(q[3]) });
+        }
+    }
+
+    public CarInput Input(Track track, RacingLine line, FormulaCar c, int i, double t)
+    {
+        double pc = pace, lt = lat, gas = -1, brk = -1;
+        for (int k = 0; k < ev.Count; k++)
+        {
+            var e = ev[k]; if (t < e[0] || t >= e[1]) continue;
+            switch ((int)e[2])
+            {
+                case 0: pc *= e[3]; break;
+                case 1: gas = e[3]; break;
+                case 2: lt += e[3] * Math.Min(1, Math.Min((t - e[0]) / 0.6, (e[1] - t) / 0.6)); break;
+                default: brk = e[3]; break;
+            }
+        }
+        return FilmDriver.Drive(track, line, c, i, pc, lt, gas, brk);
+    }
+
+    static double Num(string s) =>
+        double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) ? v : 0;
+}

@@ -18,6 +18,8 @@
 //           headless: Tools/FilmCheck (dotnet run -c Release -- monza 1900 7 0.97 0 "4.0:4.6:g:1", env CK / TCOFF)
 //   rv      rivals placed by hand, ';' list of ahead:lat[:dkmh[:pace]] (m ahead of the player, negative = behind;
 //           lat = m left of the racing line; dkmh = their start speed minus ours; pace = their AI raw pace 0..1)
+//   r0, r1.. rival k driven by a script instead of his AI, for clean side-by-side moves: pace|lat|events (events as ev=;
+//           an l event eases in and out over 0.6 s), e.g. r0=1.02|-2.6|3.4:6:p:1.1. Tune with Tools/FilmCheck first
 //   kcam    s,lat,h: a fixed trackside camera at lap distance s, lat m left of the centreline, h m above the ground; it
 //           follows the nearest car and shakes as cars pass (fov= sets its lens)
 using System.Collections.Generic;
@@ -29,6 +31,7 @@ public partial class GameManager
     internal bool shotRun;                 // film=race: the race runs (Paused ignores shotFreeze), stepped frame by frame
     double filmPace = 0.97, filmLat, filmClock0;
     readonly List<double[]> filmEv = new List<double[]>(); // t0, t1, kind (0 p, 1 g, 2 l, 3 b), value
+    readonly List<FilmScript> filmRivals = new List<FilmScript>(); // r0=, r1=, ...: hand-driven rivals (null = his own AI)
     bool filmKcam; Vector3 filmKcamPos; Vector3 filmKcamLook; bool filmKcamInit;
 
     internal void RaceFilmBegin(Dictionary<string, string> q, double s0, int camIdx, double kmh)
@@ -56,6 +59,8 @@ public partial class GameManager
             var pp = track.pts[i]; double l0 = System.Math.Max(-hw, System.Math.Min(hw, line.off[i] + filmLat));
             car.x = pp.x + pp.nx * l0; car.y = pp.y + pp.ny * l0; px = car.x; py = car.y;
         }
+        filmRivals.Clear();
+        for (int k = 0; k < rivals.Count; k++) filmRivals.Add(q.ContainsKey("r" + k) ? FilmScript.Parse(q["r" + k]) : null);
         var rv = DebugShots.Get(q, "rv", "").Split(';');
         for (int k = 0; k < rv.Length && k < rivals.Count; k++)
         {
@@ -94,6 +99,15 @@ public partial class GameManager
 
     static double Num(string s) =>
         double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) ? v : 0;
+
+    // rival i's input while a film runs, when r<i>= scripts him (GameManagerStart.RivalStartInput); false = his own AI
+    bool FilmRivalInput(int i, AiDriver d, out CarInput input)
+    {
+        input = default;
+        if (!shotRun || i >= filmRivals.Count || filmRivals[i] == null || d.idx < 0) return false;
+        input = filmRivals[i].Input(track, line, d.car, d.idx, simTime - filmClock0);
+        return true;
+    }
 
     // every physics step (GameManager.Update, innermost of the input wrappers): the scripted driver while a film runs
     CarInput FilmInput(CarInput input)

@@ -155,6 +155,7 @@ public partial class GameManager
             d.car.grade = WorldBuilder.Height != null ? WorldBuilder.Height.GradeAlong(d.car.x, d.car.y, d.car.heading, d.idx) : 0;
             return new CarInput(0, 0, 1);
         }
+        if (shotRun && FilmRivalInput(i, d, out CarInput fi)) return fi; // film=race r<i>= (ShotRaceFilm.cs; shot builds only)
         var li = d.LastInput; double c = Clutch(t);
         return c >= 1 ? li : new CarInput(li.steer, li.throttle * c, li.brake);
     }
