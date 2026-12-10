@@ -35,6 +35,7 @@ Ownership is by area. A worker thread owns the files its brief names; everything
 - Full compile in ~15 s (finds type errors SyntaxCheck cannot see): `cd Tools/CompileCheck && dotnet run -c Release`; touched a save key: `dotnet run -c Release -- keys ../../Assets/Scripts` (Docs/SAVE-KEYS.md).
 - After the cloud build, read the Android and WebGL job logs and grep for `Shader error|Invalid Bytecode|error CS` (must find nothing). Shader errors do NOT fail the build. If Android fails with "Gradle plugin not found", it's transient: re-run the failed job. GitHub: use `gh api` (REST) or the GitHub tools you have; `gh pr`, `gh run view` and other porcelain commands are refused.
 - Screenshots: `python3 Tools/Shots/shoot.py --out /tmp/s --cam chase,cockpit --s 300,2500 --quality High [--param hud=1 stats=1]`.
+- Smoke test (touched the game loop, penalties, Back to track or anything that runs every frame): on the branch's WebGL build, `python3 Tools/Shots/shoot.py --build <zip> --out /tmp/smoke --cam chase --s 300 --quality Low --strict --param film=race filmdur=4 fps=10 flags=0 ev=0.5:0.6:r:0`, and once more with `flags=1`. It runs a real race, presses Back to track and fails on any exception in the game's console (one exception in `Update` stops the sound and the HUD for good: Dec 10).
 
 ## Builds Adi downloads
 - `main` → https://github.com/adiachar/F2Racing/releases/tag/latest

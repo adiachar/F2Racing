@@ -689,7 +689,7 @@ public partial class GameManager
             for (int q = 0; q < 3; q++)
             {
                 if (tagText[q] == null || !pod.Head(q, out Vector3 hp)) continue;
-                Vector3 sp = g.cam.WorldToScreenPoint(hp + Vector3.up * 0.42f);
+                Vector3 sp = g.cam.WorldToViewportPoint(hp + Vector3.up * 0.42f); sp.x *= Screen.width; sp.y *= Screen.height; // (viewport: right with RenderScale's smaller target too)
                 if (sp.z <= 0.5f) continue;
                 float w = wTag[q] + UiKit.U(14f), h = UiKit.U(14f);
                 var r = new Rect(Mathf.Round(sp.x - w * 0.5f), Mathf.Round(Screen.height - sp.y - h), w, h);

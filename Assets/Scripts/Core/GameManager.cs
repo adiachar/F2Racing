@@ -368,6 +368,7 @@ public partial class GameManager : MonoBehaviour
                 if (RivalIsNet(i)) continue; // a racer on another phone: placed from the stream (GameManagerOnline.cs)
                 rivals[i].boxHeld = boxBusy && pitTeam != null && i < pitTeam.Length && pitTeam[i] < 0;
                 rivals[i].Think(4 * H, simTime, rivals, PsAiSees(), idx, playerLat); // PsAiSees: the player's car, or null while he is a penalty ghost (PenaltyServe.cs)
+                if (rivals[i].recovered) RvRejoin(i); // put back on the track: a ghost for a few seconds, as the player is (PenaltyServe.cs)
                 if (rivals[i].InPit) continue; // driven along the pit lane (PitStep below)
                 var rc = rivals[i].car; rc.grade = WorldBuilder.Height != null ? WorldBuilder.Height.GradeAlong(rc.x, rc.y, rc.heading, rivals[i].idx) : 0;
                 if (rivals[i].idx >= 0) Traffic.Wall(rivals[i].car, track.pts[rivals[i].idx], rivals[i].lateral, wallAt);
@@ -377,7 +378,9 @@ public partial class GameManager : MonoBehaviour
             for (int i = 0; i < rivals.Count; i++)
             {
                 if (rivals[i].InPit) continue; // cars in the pit lane touch nobody
-                for (int j = i + 1; j < rivals.Count; j++) if (!rivals[j].InPit && NetContact(i, j)) RivalContact(i, j); // = Traffic.Collide(rivals[i].car, rivals[j].car), judged (GameManagerProgress.cs)
+                bool gi = rvGhosts > 0 && i < rvOn.Length && rvOn[i]; // a rejoin ghost touches nobody (PenaltyServe.cs)
+                if (gi) continue;
+                for (int j = i + 1; j < rivals.Count; j++) if (!rivals[j].InPit && NetContact(i, j) && !(rvGhosts > 0 && j < rvOn.Length && rvOn[j])) RivalContact(i, j); // = Traffic.Collide(rivals[i].car, rivals[j].car), judged (GameManagerProgress.cs)
                 if (pRun == null && NetContact(i, -1)) PlayerContact(i);                                                   // = Traffic.Collide(rivals[i].car, car), judged
             }
         }
@@ -853,6 +856,7 @@ public partial class GameManager : MonoBehaviour
         double rx = px + (car.x - px) * al, ry = py + (car.y - py) * al, rh = ph + dh * al, rd = pd + (car.delta - pd) * al;
         renderDelta = rd; renderSteer = psi + (car.steerIn - psi) * al; // the steering wheel at the same moment as the car
         model.Apply(rx, ry, rh, rd, visF, visR, gLon, gLat);
+        if (feel.bodyPitch != 0f || feel.bodyRoll != 0f) model.body.localRotation *= Quaternion.Euler(feel.bodyPitch, 0f, feel.bodyRoll); // the body judders in a slide / spin (DriverFeel.cs)
         if (LightBake.Active && LightBake.CarSun != null)
         {
             // the cars' sun dims when the player's car is in shade: the road's own sharp sun mask where it stands

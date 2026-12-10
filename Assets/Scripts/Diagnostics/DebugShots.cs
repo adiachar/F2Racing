@@ -67,6 +67,8 @@
 //            (default 2.2). The physics stays frozen (a separate FormulaCar gives the speed and the forces) and the camera
 //            springs step once per frame. Every cam twice: cam=<name>_old (Braking jolt off), then <name>_new (on);
 //            chase | far | cockpit | halo. Use cars=0 (the rivals are not moved).
+//   film     slide: the same for the slide / spin camera shake: a free car on the start pose goes power-oversteer (steering in at
+//            0.3 s, throttle lifted at 1.3 s); every cam twice: _old (no slide shake), _new (shake on). filmdur 3, kmh 140 suit.
 //   film     race: a race moment filmed frame by frame for the store trailer (ShotRaceFilm.cs: pace, plat, ev, tcoff, rv,
 //            kcam), fps (default 30) for filmdur s (default 4) after preroll s (default 1, not filmed), one film per cam
 //   treecards 0 = the procedural (painted) tree cards instead of the rendered ones (Resources/Textures/treecards.bytes) for A/B
@@ -244,9 +246,11 @@ public partial class GameManager
     // ---------------------------------------------------------------- film=brake (camera previews, see the header)
     internal float shotFeelDt;   // shot mode: the camera springs' step (s) for the next LateUpdate; 0 = they hold (the game is frozen)
     FormulaCar filmCar; double filmS, filmBrake, filmGas; float filmT;
+    bool filmSlide; double slX, slY, slH; // film=slide: a free car (power oversteer, then a lift) from the start pose on a flat plane
 
-    internal void ShotFilmBegin(double s0, int camIdx, double kmh, bool jolt)
+    internal void ShotFilmBegin(double s0, int camIdx, double kmh, bool jolt, bool slide = false)
     {
+        filmSlide = slide;
         int i = ((int)System.Math.Round(s0 / track.ds) % track.N + track.N) % track.N;
         if (kmh <= 0) kmh = line.speed[i] * 3.6;
         ShotPlace(s0, camIdx, kmh);
@@ -257,6 +261,7 @@ public partial class GameManager
         filmCar.vx = kmh / 3.6;
         filmS = s0; filmBrake = 0; filmGas = 1; filmT = 0;
         gLon = (float)filmCar.axLong;
+        slX = car.x; slY = car.y; slH = car.heading; filmCar.x = filmCar.y = filmCar.heading = 0;
         ShotFilmPose();
     }
 
@@ -268,6 +273,17 @@ public partial class GameManager
         bool brk = filmT > brakeAt;
         filmBrake = brk ? System.Math.Min(1, filmBrake + 8 * dt) : 0;
         filmGas = brk ? System.Math.Max(0, filmGas - 10 * dt) : 1;
+        if (filmSlide)
+        {
+            // flat out, then steering in at 0.3 s: the rear lets go; the throttle is lifted at 1.3 s and the car straightens up
+            double st = filmT > 0.3 ? 0.5 : 0, th = filmT < 1.3 ? 1 : 0;
+            int ns = Mathf.Max(1, Mathf.RoundToInt(dt * 240f));
+            for (int k = 0; k < ns; k++) filmCar.Step(new CarInput(st, th, 0), H);
+            gLon += ((float)filmCar.axLong - gLon) * Mathf.Min(1, dt * 6); gLat += ((float)filmCar.ay - gLat) * Mathf.Min(1, dt * 6);
+            float ws = (float)(filmCar.vx / car.cfg.wheelRadius);
+            visF = Mathf.Repeat(visF + Mathf.Clamp(ws * dt, -0.5f, 0.5f), Mathf.PI * 2); visR = visF;
+            ShotFilmPose(); shotFeelDt = dt; return;
+        }
         int n = Mathf.Max(1, Mathf.RoundToInt(dt * 240f));
         for (int k = 0; k < n; k++) { double v0 = filmCar.vx; filmCar.Step(new CarInput(0, filmGas, filmBrake), H); filmS += 0.5 * (v0 + filmCar.vx) * H; }
         gLon += ((float)filmCar.axLong - gLon) * Mathf.Min(1, dt * 6); gLat = 0; // the game's own smoothing (Update)
@@ -280,6 +296,16 @@ public partial class GameManager
     // the player's car on the racing line at filmS, between its points (snapped to a point it would judder)
     void ShotFilmPose()
     {
+        if (filmSlide)
+        {
+            double cs = System.Math.Cos(slH), sn = System.Math.Sin(slH);
+            car.x = slX + filmCar.x * cs - filmCar.y * sn; car.y = slY + filmCar.x * sn + filmCar.y * cs; car.heading = slH + filmCar.heading;
+            car.vx = filmCar.vx; car.vy = filmCar.vy; car.r = filmCar.r; car.useF = filmCar.useF; car.useR = filmCar.useR; car.lockF = filmCar.lockF; car.lockR = filmCar.lockR;
+            car.vib = 0; car.bottoming = false; car.ax = filmCar.ax; car.ay = filmCar.ay; car.axLong = filmCar.axLong; car.brake = filmCar.brake; car.throttle = filmCar.throttle;
+            car.gear = filmCar.gear; car.rpm = filmCar.rpm; car.delta = filmCar.delta; car.steerIn = filmCar.steerIn;
+            px = car.x; py = car.y; ph = car.heading; pd = car.delta; psi = car.steerIn; acc = 0;
+            return;
+        }
         int N = track.N; double u = filmS / track.ds; int i = (int)System.Math.Floor(u); double f = u - i;
         i = (i % N + N) % N; int j = (i + 1) % N, a = (i + N - 1) % N, b = (j + 1) % N;
         double h0 = System.Math.Atan2(line.y[j] - line.y[a], line.x[j] - line.x[a]), h1 = System.Math.Atan2(line.y[b] - line.y[i], line.x[b] - line.x[i]);
@@ -582,7 +608,7 @@ public class DebugShots : MonoBehaviour
             Title("SHOT_DONE " + k);
             yield break;
         }
-        if (Get(q, "film", "") == "brake")
+        if (Get(q, "film", "") == "brake" || Get(q, "film", "") == "slide")
         {
             // film=brake (see the header): each cam with the Braking jolt off, then on
             float fps = Mathf.Clamp(GetF(q, "fps", 30f), 5f, 60f), dur = Mathf.Clamp(GetF(q, "filmdur", 2.2f), 0.2f, 10f), brakeAt = GetF(q, "brakeat", 0.5f);
@@ -592,7 +618,8 @@ public class DebugShots : MonoBehaviour
                 foreach (string cam in cams)
                 {
                     if (cam == "tv") continue;
-                    gm.ShotFilmBegin(spots[0], GameManager.ShotCam(cam), kmh, vi == 1);
+                    bool slideFilm = Get(q, "film", "") == "slide"; DriverFeel.SlideShakeOn = !slideFilm || vi == 1;
+                    gm.ShotFilmBegin(spots[0], GameManager.ShotCam(cam), kmh, slideFilm || vi == 1, slideFilm);
                     float wait = settle + (k == 0 ? warm : 0f), ts = Time.realtimeSinceStartup;
                     int f0 = Time.frameCount;
                     while (Time.frameCount - f0 < 8 || Time.realtimeSinceStartup - ts < wait) yield return null;
