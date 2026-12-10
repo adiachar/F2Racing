@@ -122,7 +122,7 @@ public sealed partial class MenuUI
         // Multiplayer as a wide strip in the action row (DrawPlay); 0 = five cards edge to edge with tight gaps (ShotModeLayout picks for shots)
         if (ShotModeLayout != 0)
         {
-            float px0 = x0 + U(17), W = x1 - U(17) - px0, gap = U(13), cw = (W - 3 * gap) / 4f;
+            float px0 = x0 + U(8), W = x1 - U(8) - px0, gap = U(4), cw = (W - 3 * gap) / 4f; // (Adi, Dec 10: "more closer")
             for (int k = 0; k < 4; k++)
             {
                 int i = ModeOrder[k];
