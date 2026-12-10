@@ -73,7 +73,7 @@ public sealed partial class MenuUI
             string nx = step == StepMode ? (champ ? "Setup" : "Choose circuit") : "Setup";
             if (UiKit.BlackButton(NextRect(f, nx), nx)) GoPlay(step == StepMode && champ ? StepSetup : step == StepMode ? StepCircuit : StepSetup, 1);
             // Multiplayer: a wide strip between Back and the next step (the four mode cards keep their width)
-            if (step == StepMode && ShotModeLayout != 0)
+            if (step == StepMode)
             {
                 var nr = NextRect(f, nx); float mx = f.x0 + U(122);
                 if (MultiStrip(new Rect(mx, f.actY - U(22), nr.x - U(26) - mx, U(44)))) GoPage(Page.Multi);
@@ -118,37 +118,19 @@ public sealed partial class MenuUI
         int qk = lapsIdx * 100 + riv;
         if (qk != quickFootKey) { quickFootKey = qk; quickFoot = (lapsText[lapsIdx] + "  \u00b7  " + (rivalCounts[riv] == 0 ? "solo" : rivalCounts[riv] + " rivals")).ToUpperInvariant(); }
         PracticeStrings(map, menuCls);
-        // layout (Adi, Dec 9: the cards got narrow with Multiplayer as a fifth): 1 = the four mode cards as wide as before and
-        // Multiplayer as a wide strip in the action row (DrawPlay); 0 = five cards edge to edge with tight gaps (ShotModeLayout picks for shots)
-        if (ShotModeLayout != 0)
+        // the four mode cards (Adi, Dec 9-10: as wide as before, a very narrow gap); Multiplayer is a strip in the action row (DrawPlay)
+        // (Adi, Dec 10: "wider, very narrow gap"): the slanted cards overlap their boxes by the slant, so between two cards
+        // there is only a thin parallel line of `gap`, and the four fill the frame's width
+        float h = bottom - cTop, sl = UiKit.SlantW(h, UiKit.SkewPanel), gap = Mathf.Max(2f, U(3f));
+        float px0 = x0, W = x1 - x0, cw = (W + 3f * (sl - gap)) / 4f;
+        for (int k = 0; k < 4; k++)
         {
-            // (Adi, Dec 10: "wider, very narrow gap"): the slanted cards overlap their boxes by the slant, so between two cards
-            // there is only a thin parallel line of `gap`, and the four fill the frame's width
-            float h = bottom - cTop, sl = UiKit.SlantW(h, UiKit.SkewPanel), gap = Mathf.Max(2f, U(3f));
-            float px0 = x0, W = x1 - x0, cw = (W + 3f * (sl - gap)) / 4f;
-            for (int k = 0; k < 4; k++)
-            {
-                int i = ModeOrder[k];
-                if (ModeCard(new Rect(px0 + k * (cw - sl + gap), cTop, cw, h), i, k) && mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
-            }
-        }
-        else
-        {
-            float px0 = x0, W = x1 - px0, gap = U(8), cw = (W - 4 * gap) / 5f;
-            for (int k = 0; k < 5; k++)
-            {
-                int i = ModeOrder[k];
-                if (ModeCard(new Rect(px0 + k * (cw + gap), cTop, cw, bottom - cTop), i, k))
-                {
-                    if (i == ModeOnlineCard) GoPage(Page.Multi);
-                    else if (mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
-                }
-            }
+            int i = ModeOrder[k];
+            if (ModeCard(new Rect(px0 + k * (cw - sl + gap), cTop, cw, h), i, k) && mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
         }
     }
-    internal static int ShotModeLayout = -1;   // DebugShots modelayout=0|1 (before / after shots)
 
-    // Multiplayer as a wide strip under the mode cards: the headset, the name, a line, an arrow; true when tapped
+    // Multiplayer as a wide strip in the action row, between Back and the next step: the headset, the name, a line, an arrow; true when tapped
     static int stripGlyph = -2;
     bool MultiStrip(Rect r)
     {
