@@ -25,6 +25,7 @@ public class DriverFeel
     const float RearSlideShake = 0.6f, SpinShake = 1f;                          // body judder level: rear axle sliding, car turned 7-35 deg across its path
     const float BodyJudderPitch = 0.35f, BodyJudderRoll = 0.6f;                 // deg at level 1
     const float FrontScrubShake = 0.35f, BodyAbsPitch = 0.12f;                  // understeer judder level; deg of nod pulse while the ABS works
+    const float BodyCatchRoll = 2.2f, WCatch = 13f;                             // deg the body rocks over when a 6 m/s sideways slide grabs; its spring (rad/s)
     const float BodySpeedPitch = 0.10f, BodySpeedRoll = 0.14f;                  // deg at 324 km/h (cockpit / halo)
     public float bodyPitch, bodyRoll;                                           // deg: the car body's judder while it slides (0 otherwise)
     const float UndersteerShake = 0.35f;                                        // shake level at 1.5x the peak slip
@@ -85,14 +86,14 @@ public class DriverFeel
             v = (v - w * t) * e; x = target + (d + t) * e;
         }
     }
-    Spring sPitch, sRoll, sYaw, sSway, sSurge, sShake, sLunge, sSlide, sAbs;
+    Spring sPitch, sRoll, sYaw, sSway, sSurge, sShake, sLunge, sSlide, sAbs, sCatch; float vyEnv;
     float ph1, ph2, ph3, ph4;
     int lastGear = -1;
     CarModel bound; ShiftLights leds;
 
     public void Reset()
     {
-        sPitch = sRoll = sYaw = sSway = sSurge = sShake = sLunge = sSlide = sAbs = new Spring(); bodyPitch = bodyRoll = 0f;
+        sPitch = sRoll = sYaw = sSway = sSurge = sShake = sLunge = sSlide = sAbs = sCatch = new Spring(); vyEnv = 0f; bodyPitch = bodyRoll = 0f;
         hNod = hTilt = hLook = new Spring(); headPitch = headYaw = headRoll = 0;
         offset = Vector3.zero; pitch = yaw = roll = 0; lastGear = -1;
         lunge = decelF = decelEnv = 0;
@@ -152,6 +153,21 @@ public class DriverFeel
         // understeer: the scrubbing fronts give a lighter, finer judder (FrontSlide: the front slip against its peak)
         if (SlideShakeOn && speed > 6f) slideT = Mathf.Max(slideT, FrontScrubShake * Mathf.Clamp01((FrontSlide - 1.03f) / 0.47f) * Mathf.Clamp01((speed - 6f) / 20f));
         sSlide.Step(slideT, WShake, dt);
+        // the catch (Adi, Dec 10): a car sliding sideways slows, then in the last tenth of a second the tyres grab and it
+        // stops dead (the physics spikes to ~2 g there). The body rocks over once, towards where it was sliding, and settles.
+        // vyEnv remembers how fast it was sliding sideways a moment ago (fades over ~0.4 s); the kick comes when that
+        // sideways speed has just gone
+        if (dt > 0f)
+        {
+            float vy = (float)car.vy, avy = Mathf.Abs(vy);
+            if (avy > Mathf.Abs(vyEnv)) vyEnv = vy; else vyEnv *= Mathf.Exp(-dt / 0.4f);
+            if (SlideShakeOn && avy < 0.4f && Mathf.Abs(vyEnv) > 1.5f)
+            {
+                sCatch.v += Mathf.Sign(vyEnv) * Mathf.Clamp01(Mathf.Abs(vyEnv) / 6f) * (WCatch * 2.7182818f); // peak 1 for a 6 m/s slide
+                vyEnv = 0f;
+            }
+        }
+        sCatch.Step(0f, WCatch, dt);
         // ABS working: the brakes release and bite ~13 times a second, felt as a fine nodding pulse (not a lock-up shake)
         sAbs.Step(SlideShakeOn && car.absActive && speed > 8f ? 1f : 0f, WShake, dt);
         sShake.Step(shakeT, WShake, dt);
@@ -169,6 +185,7 @@ public class DriverFeel
         float lv = Mathf.Clamp01(sSlide.x), heavy = Mathf.Sin(ph1 * Tau);
         bodyRoll = sSlide.x * BodyJudderRoll * Mathf.Lerp(nC, heavy, lv * 0.6f);
         bodyPitch = sSlide.x * BodyJudderPitch * nB + sAbs.x * BodyAbsPitch * heavy;
+        bodyRoll += sCatch.x * BodyCatchRoll;
         // very high speed, cockpit and halo views (Adi, Dec 10): the car itself buzzes in front of the driver, from
         // ~215 km/h, full at 324 (the chase views keep a still car)
         if (view != 0)
