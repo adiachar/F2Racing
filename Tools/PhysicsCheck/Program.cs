@@ -568,6 +568,34 @@ if (args.Length > 0 && args[0] == "regrip")
     return;
 }
 
+if (args.Length > 0 && args[0] == "slidestop")
+{
+    // Adi, Dec 10: "why is the car not having that sudden shake after coming to a stop by sudden last second grip".
+    // The car sliding sideways (and at 45 deg) at 50 km/h, pedals off, wheel straight: the deceleration, body roll and
+    // pitch every 0.05 s over the last second before it stops, and just after.
+    int cls = int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0");
+    foreach (double ang in new[] { 90.0, 45.0 })
+    {
+        var c = CarConfig.ForClass(cls); c.tc = TcMode.Off; c.clA *= 0.36; c.clAX *= 0.36;
+        var car = new FormulaCar(c); double v0 = 50 / 3.6;
+        for (int i = 0; i < 120; i++) car.Step(new CarInput(0, 0, 0), H);
+        car.vx = v0 * Math.Cos(ang * Math.PI / 180); car.vy = v0 * Math.Sin(ang * Math.PI / 180); car.r = 0;
+        var log = new List<(double t, double v, double g, double roll, double pitch, double r)>(); double pv = v0;
+        for (int i = 0; i < 240 * 6; i++)
+        {
+            car.Step(new CarInput(0, 0, 0), H);
+            double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+            if (i % 12 == 11) { log.Add((i * H, v, (pv - v) / (12 * H) / 9.81, car.bodyRoll * 180 / Math.PI, Environment.GetEnvironmentVariable("ALL") == "1" ? Math.Atan2(car.vy, car.vx) * 180 / Math.PI : car.pitch * 180 / Math.PI, car.r)); pv = v; }
+        }
+        int stop = log.FindIndex(l => l.v < 0.05); if (stop < 0) stop = log.Count - 8;
+        Console.WriteLine($"  {CarConfig.ClassNames[cls]} sliding at {ang:F0} deg from 50 km/h, stops after {log[stop].t:F2} s:");
+        if (Environment.GetEnvironmentVariable("ALL") == "1") { for (int k = 0; k < log.Count; k += 2) Console.WriteLine($"      t{log[k].t,5:F2} v{log[k].v * 3.6,5:F1} decel {log[k].g,5:F2} g roll {log[k].roll,6:F2} yaw {log[k].r,6:F2} slip {log[k].pitch:F0}"); continue; }
+        for (int k = Math.Max(0, stop - 12); k < Math.Min(log.Count, stop + 8); k++)
+            Console.WriteLine($"      t{log[k].t - log[stop].t,6:F2} v{log[k].v * 3.6,5:F1} km/h  decel {log[k].g,5:F2} g  roll {log[k].roll,6:F2} deg  pitch {log[k].pitch,6:F2} deg  yaw {log[k].r,6:F2}");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "wearsides")
 {
     // left / right tyre wear (FormulaCar.WearOf): 3 AI laps of each circuit; a clockwise circuit (mostly right-handers)
