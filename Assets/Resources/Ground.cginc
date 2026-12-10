@@ -5,8 +5,8 @@
 // Mesh data: uv0 = world (x, z) in metres; uv2 = (distance from the track centreline m, distance along the lap m) on
 // verges and gravel traps, (0, 0) on the open land, where the track-relative terms below are all zero.
 // Third read (verges, gravel, run-offs only): the sun-shadow mask _F2RoadShadow (RoadShadow.cs), see the end of frag.
-// Track-relative terms (pure maths, no reads): mowing stripes along the track, worn darker grass at the barrier,
-// tyre ruts in the gravel near its inner edge. Define GROUND_HQ for Medium/High (ruts; Low keeps stripes).
+// Track-relative terms (pure maths, no reads): the lawn's worn inner edge, worn darker grass at the barrier,
+// tyre ruts in the gravel near its inner edge. Define GROUND_HQ for Medium/High (ruts, clumps, the worn edge's soil).
 // Gravel (_Ruts.y > 0): damp darker stones along the inner edge and at the barrier (both levels); HQ: raked ridges along
 // the trap, single stones picked out near the camera, ruts along it and diagonal ones where cars went off.
 // Run-off strip (_Turf = 1, the 2 m strip behind the kerbs; uv3 = (strip inner edge m, signed: + grass beyond the
@@ -61,7 +61,7 @@ float GBand(float x, float a, float b, float w)
 float _MacroScale, _MipBias;
 float4 _Gain;        // linear rgb gain of a photo albedo to the circuit's mean colour (EnvTex.PhotoAlbedo); 1 = as is
 fixed4 _DryTint;      // rgb multiplier of dry patches, a = how much
-float4 _Stripe;       // from (m), to (m), stripe width (m), strength
+float4 _Stripe;       // x: the lawn's inner edge (m from the centreline), w > 0: a mown lawn (its worn inner edge); y, z unused
 float4 _Wall;         // barrier line (m), darkening, -, -
 float4 _Ruts;         // gravel inner edge (m), strength, -, -
 float _Clumps;        // grass only (1): the detail's alpha as clumps / tufts and lush or thin patches (HQ), 0 = off
@@ -208,21 +208,9 @@ fixed4 frag (v2f i) : SV_Target
 #endif
     }
 
-    // mowing stripes: bands along the track, light / dark as the mower went up and down; box-filtered so they never
-    // shimmer, and faded where a band is thinner than a couple of pixels
-    half band = (half)saturate((lat - _Stripe.x) * 0.7) * (half)saturate((_Stripe.y - lat) * 0.25);
-#ifdef GROUND_HQ
-    // the mower's lines wander a little, and the contrast comes and goes along the lap (grass leaning one way or
-    // the other, cut on different days)
-    float ph = (lat + 0.22 * sin(i.trk.y * 0.037) + 0.08 * sin(i.trk.y * 0.13)) / _Stripe.z, wp = wl / _Stripe.z;
-    half vary = (half)(0.55 + 0.45 * sin(i.trk.y * 0.0091 + lat * 0.05));
-#else
-    float ph = lat / _Stripe.z, wp = wl / _Stripe.z;
-    half vary = 1.0;
-#endif
-    half sq = (half)saturate((abs(frac(ph) - 0.5) * 2.0 - 0.5) / max(2.0 * wp, 1e-3) + 0.5);
-    half fadeFar = (half)saturate(1.5 - wp * 3.0);
-    col *= 1.0 + _Stripe.w * band * fadeFar * vary * (sq * 2.0 - 1.0) * (0.75 + 0.5 * mac.b) * (half)(1.0 - forest);
+    // (no mowing stripes any more, Adi Dec 10: light / dark bands along the track read as a golf course, not as the
+    // rough-mown grass beside a circuit; the lawn's variety is the macro's patches and the detail's clumps. 3 sin, a
+    // frac and a box filter fewer per ground pixel. _Stripe.x is still the lawn's inner edge, .w > 0 a mown lawn.)
 
     // worn, darker strip along the barrier (mowers and marshals cannot reach under it)
     half nb = (half)saturate(1.0 - abs(lat - _Wall.x) * 0.6);
