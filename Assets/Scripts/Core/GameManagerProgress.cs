@@ -121,15 +121,40 @@ public partial class GameManager
     void ProgressFinish(MenuUI.Row[] rows, bool dnf = false)
     {
         double refLap = RefLap();
+        PgSettleAtFlag(rows, refLap, dnf); // open corner-cut cases are decided now, before the order is made
         PgRateRows(rows); // driver rating inputs (DriverRating.cs)
         for (int i = 0; i < rivals.Count && i + 1 < rows.Length; i++)
             if (RivalPen(i) > 0) { rows[i + 1].progress -= RivalPen(i) / refLap; rows[i + 1].penalty = RivalPen(i); }
         if (rows.Length > 0) rows[0].penalty = PlayerPenaltyTotal();
         if (pgRace == null) return;
         if (idx >= 0) { PgLaps(); PgSectors(); }      // the last lap and sector (FinishRace runs before this frame's tick)
-        if (pgExc) PgExcEnd(raceTime, true);
         if (pgRace.clean && pgRace.laps >= 1 && !dnf) pgRace.gainClean += pgRace.Pull(Progression.CleanRacePull);
         MenuProfile.Pending = pgRace; pgRace = null; pgDrArmed = false;
+    }
+
+    // The flag falls with a corner cut still open (Adi, Dec 10: "a corner cut just before finishing the race should
+    // affect the standings"): the stewards decide at once. The player: an excursion still running is judged, a place
+    // gained off track and not given back = 10 s, a cut under review = its 5 / 10 s; the penalty goes into his time
+    // and his place in the order (FinishRace made his row before this). The rivals: the same for theirs.
+    void PgSettleAtFlag(MenuUI.Row[] rows, double refLap, bool dnf)
+    {
+        if (pgRace == null || track == null) return;
+        if (!PgRules || dnf) { if (pgExc) PgExcEnd(raceTime, true); return; }
+        double t = raceTime, pen0 = pgPen;
+        if (pgExc) PgExcEnd(t, true);
+        if (pgOwedT > 0) { PgOwedPlaces(t); if (pgOwedT > 0) PgOwedPlaces(pgOwedT); }   // given back by now, or kept: 10 s
+        if (pgRevT > 0) PgReview(pgRevT);
+        if (pgPen > pen0 && rows.Length > 0 && refLap > 0) rows[0].progress -= (pgPen - pen0) / refLap;
+        var ln = line; bool ok = ln != null && ln.speed != null && ln.N == track.N && ln.lapTime > 0;
+        for (int i = 0; i < rivals.Count && i < pgAiExcIdx.Length; i++)
+        {
+            var d = rivals[i];
+            if (ok && pgAiExcIdx[i] >= 0 && d.idx >= 0 && !d.InPit && t - pgAiTouchT[i] >= 3
+                && PgGain(pgAiExcIdx[i], d.idx, t - pgAiExcT[i], double.IsNaN(d.bestLap) ? ln.lapTime * 1.08 : d.bestLap, out double gain))
+            { pgAiRevGain[i] = pgAiRevT[i] > 0 ? System.Math.Max(pgAiRevGain[i], gain) : gain; pgAiRevT[i] = t; }
+            pgAiExcIdx[i] = -1;
+            if (pgAiRevT[i] > 0) { pgAiRevT[i] = 0; RivalPenalty(i, PgCutSecs(pgAiRevGain[i]), "corner cut"); }
+        }
     }
 
     // ---------------------------------------------------------------- every frame (Update, after the physics)
