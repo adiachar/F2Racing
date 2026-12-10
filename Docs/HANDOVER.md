@@ -41,6 +41,7 @@ The car physics took weeks to calibrate against real 2026 F1 data, and the owner
   - Dec 8 night: `slideSideGripPower` 0.25 for rears spun up by the engine (Adi found 0 too hard to catch; card "Half way"); `catch` 10 of 72 spun; braking keeps `slideSideGrip` 0.5; golden unchanged.
   - Dec 9: `slideSideGripPower` back to 0 (Adi: "real, not fake or half"). Do not add a slide helper under power again without his explicit ask.
   - Dec 10: Adi wants no hidden helpers at all ("real, not fake"): `slideSideGrip` 0 and `slideFloor` 0 (the tyre model alone past the peak). A helper may only exist as a Settings option he can turn off.
+  - Dec 10: tyre package: left/right wear (`WearOf`), flat spots (ABS-off lock-ups), graining and blisters, aquaplaning (`Weather.Aqua`). Each tested on all three classes (Adi: "keep all three cars in mind"). Grip is per tyre inside `AxleGrip`; temperature and the wear the grip uses stay per axle. `lockDir` waits for Adi's OK. Adi does not want steering wheel forces.
 - PhysicsCheck has diagnostic modes. Use them instead of guessing:
   - `spin`: power oversteer.
   - `brakes`: straight-line braking stability.

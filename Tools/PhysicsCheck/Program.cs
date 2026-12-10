@@ -334,6 +334,181 @@ if (args.Length > 0 && args[0] == "wetline")
     return;
 }
 
+if (args.Length > 0 && args[0] == "flatspot")
+{
+    // flat spots (FormulaCar.flatF / flatR): full pedal from 200 km/h, ABS on (none) and ABS off (the wheels lock)
+    foreach (int cls in new[] { 0, 1, 2 })
+    foreach (bool abs in new[] { true, false })
+    foreach (double secs in new[] { 0.5, 1.0, 3.0 })
+    {
+        var c = CarConfig.ForClass(cls); c.abs = abs; c.clA *= 0.36; c.clAX *= 0.36;
+        var car = new FormulaCar(c) { vx = 200 / 3.6 };
+        for (int i = 0; i < 240; i++) car.Step(new CarInput(0, 0.5, 0), H);
+        double g0 = car.gripF;
+        for (int i = 0; i < (int)(secs * 240) && car.vx > 3; i++) car.Step(new CarInput(0, 0, 1), H);
+        double fl = car.flatF, fr = car.flatR;
+        for (int i = 0; i < 240 * 4; i++) { car.Step(new CarInput(0, car.vx < 150 / 3.6 ? 1 : 0.3, 0), H); }
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-13} ABS {(abs ? "on " : "off")} full brake {secs:F1} s from 200 km/h: flat spot front {fl * 100:F0} % rear {fr * 100:F0} %, shake at {car.vx * 3.6:F0} km/h {car.vib * 100:F0} %, front grip {g0:F3} -> {car.gripF:F3}");
+    }
+    return;
+}
+
+if (args.Length > 0 && args[0] == "grain")
+{
+    // graining and blistering (FormulaCar.grainF/R, blistF/R). 3 AI laps of Monza per compound: off the blankets (70 C),
+    // and without blankets (40 C). Then a TC Off slide held on the throttle: the rears overheat and blister.
+    var def = FormulaSim.Circuits.All[0]; var t = def.Build(); int N = t.N;
+    foreach (Compound cp in new[] { Compound.Soft, Compound.Medium, Compound.Hard })
+    foreach (double start in new[] { 70.0, 40.0 })
+    {
+        var cc = CarConfig.ForClass(int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0")); cc.clA *= 0.36; cc.clAX *= 0.36; cc.compound = cp; cc.tyreStart = start; cc.mu *= double.Parse(Environment.GetEnvironmentVariable("WETF") ?? "1");
+        var line = RacingLine.Compute(t, cc);
+        var d = new AiDriver(t, line, cc, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(0, int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0"), 36));
+        d.Place(N - 30, line.off[N - 30]); double tt = 0, gF = 0, gR = 0; int st = 0, lap = 0; var laps = new List<string>();
+        while (d.lap < 4 && tt < 900)
+        {
+            if (st % 4 == 0) { d.Think(4 * H, tt, null, null, -1, 0); WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); }
+            d.car.Step(d.LastInput, H); st++; tt += H; gF = Math.Max(gF, d.car.grainF); gR = Math.Max(gR, d.car.grainR);
+            if (d.lap != lap) { lap = d.lap; if (lap > 1) laps.Add($"{d.lastLap:F2} (grain {d.car.grainF * 100:F0}/{d.car.grainR * 100:F0} %)"); }
+        }
+        Console.WriteLine($"  {cp,-6} start {start:F0} C: worst graining front {gF * 100:F0} % rear {gR * 100:F0} %, blisters {d.car.blistF * 100:F0}/{d.car.blistR * 100:F0} %, laps {string.Join(", ", laps)}, tyres {d.car.tyreTF:F0}/{d.car.tyreTR:F0} C");
+    }
+    foreach (double secs in new[] { 5.0, 15.0, 30.0 })
+    {
+        var c = CarConfig.ForClass(int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0")); c.clA *= 0.36; c.clAX *= 0.36; c.tc = 0;
+        var car = new FormulaCar(c) { vx = 80 / 3.6 };
+        for (int i = 0; i < (int)(secs * 240); i++) car.Step(new CarInput(0.6, 1, 0), H);
+        Console.WriteLine($"  TC Off, full throttle and lock held {secs:F0} s: rear carcass {car.tyreTR:F0} C, blisters rear {car.blistR * 100:F0} %, rear grip {car.gripR:F3}");
+    }
+    return;
+}
+
+if (args.Length > 0 && args[0] == "aqua")
+{
+    // Weather.Aqua (game side; the same numbers here): aquaplaning in the wet. Rivals on full wets, 3 laps with and
+    // without it (lap, widest off the line); then a stop from 300 km/h on each tyre, with and without.
+    double[] from = { 130 / 3.6, 200 / 3.6, 290 / 3.6 }; double[] wetF = { 0.62, 0.72, 0.77 };
+    double Aq(int kind, double v) { double d = v - from[kind]; return d <= 0 ? 0 : d >= 120 / 3.6 ? 0.35 : 0.35 * d / (120 / 3.6); }
+    foreach (var def in FormulaSim.Circuits.All)
+    {
+        var t = def.Build(); int ci = Array.IndexOf(FormulaSim.Circuits.All, def); int N = t.N; var parts = new List<string>();
+        var cc = CarConfig.ForClass(int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0")); cc.clA *= 0.36; cc.clAX *= 0.36;
+        var line = RacingLine.Compute(t, cc);
+        foreach (bool on in new[] { false, true })
+        {
+            var c = CarConfig.ForClass(int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0")); c.clA *= 0.36; c.clAX *= 0.36; c.compound = Compound.Soft;
+            var tune = AiTuning.ForGame(ci, int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0"), 36); tune.grip *= 0.77 * 0.94;
+            var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, tune);
+            d.Place(N - 30, line.off[N - 30]); double tt = 0, off = 0, vmax = 0; int st = 0;
+            while (d.lap < 3 && tt < 900)
+            {
+                if (st % 4 == 0)
+                {
+                    d.Think(4 * H, tt, null, null, -1, 0); WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1);
+                    double aq = on ? Aq(2, Math.Abs(d.car.vx)) : 0;
+                    for (int w = 0; w < 4; w++) d.car.wMu[w] *= 0.77 * 0.94 * (1 - (w < 2 ? aq : aq * 0.6));
+                }
+                d.car.Step(d.LastInput, H); st++; tt += H; vmax = Math.Max(vmax, d.car.vx);
+                if (d.lap >= 1) off = Math.Max(off, Math.Abs(d.lateral - line.off[d.idx]));
+            }
+            parts.Add($"{(on ? "with" : "without")}: lap {d.lastLap:F2} s, off the line {off:F2} m, top {vmax * 3.6:F0} km/h");
+        }
+        Console.WriteLine($"  {def.id,-12} {string.Join(" | ", parts)}");
+    }
+    for (int kind = 0; kind < 3; kind++)
+    {
+        var parts = new List<string>();
+        foreach (bool on in new[] { false, true })
+        {
+            var c = CarConfig.ForClass(int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0")); c.clA *= 0.36; c.clAX *= 0.36;
+            var car = new FormulaCar(c) { vx = 300 / 3.6 }; double x0 = car.x; var sd = SurfaceTable.Get(SurfaceType.Asphalt);
+            while (car.vx > 1)
+            {
+                double aq = on ? Aq(kind, car.vx) : 0;
+                for (int w = 0; w < 4; w++) car.SetWheelSurface(w, SurfaceType.Asphalt, sd.mu * wetF[kind] * (1 - (w < 2 ? aq : aq * 0.6)), sd.roll, sd.bump);
+                car.Step(new CarInput(0, 0, 1), H);
+            }
+            parts.Add($"{(on ? "with" : "without")} {car.x - x0:F0} m");
+        }
+        Console.WriteLine($"  stop from 300 km/h in the wet, {(kind == 0 ? "slick" : kind == 1 ? "intermediate" : "full wet")}: {string.Join(", ", parts)}");
+    }
+    return;
+}
+
+if (args.Length > 0 && args[0] == "bias")
+{
+    // brake bias with ABS off (Adi, Dec 10): which axle locks, and how the car turns while braking into a corner.
+    // 200 km/h, the wheel turned in and held (steering as the wheel: no mapping), brake pedal 60 % and 100 % for 1.5 s.
+    foreach (int cls in new[] { 0, 1, 2 })
+    foreach (double pedal in new[] { 0.6, 1.0 })
+    foreach (double bias in new[] { 0.50, 0.54, 0.58, 0.62, 0.66, 0.70 })
+    {
+        var c = CarConfig.ForClass(cls); c.abs = false; c.tc = TcMode.Off; c.clA *= 0.36; c.clAX *= 0.36; c.brakeBias = bias; c.speedSens = 0;
+        var car = new FormulaCar(c) { vx = 200 / 3.6 };
+        for (int i = 0; i < 240; i++) { car.vx = 200 / 3.6; car.Step(new CarInput(0.04, 0.4, 0), H); }
+        double h0 = car.heading, maxB = 0; int lf = 0, lr = 0, n = 0;
+        for (int i = 0; i < 360 && car.vx > 5; i++)
+        {
+            car.Step(new CarInput(0.04, 0, pedal), H); n++;
+            if (car.lockF) lf++; if (car.lockR) lr++;
+            double b = Math.Abs(Math.Atan2(car.vy, Math.Max(0.1, car.vx))) * 180 / Math.PI; if (b > maxB) maxB = b;
+        }
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-13} pedal {pedal * 100,3:F0} % bias {bias * 100:F0} % front: locked front {lf * 100.0 / n,3:F0} % rear {lr * 100.0 / n,3:F0} % of the time, turned {(car.heading - h0) * 180 / Math.PI,6:F1} deg, slide {maxB,5:F1} deg, speed {car.vx * 3.6:F0} km/h{(maxB > 15 ? "  SPUN" : "")}");
+    }
+    return;
+}
+
+if (args.Length > 0 && args[0] == "lockturn")
+{
+    // Adi, Dec 10: turning left, braking, a lock-up: which way does the car head? A steady left-hander at 160 km/h with
+    // the wheel held, then the full brake pedal for 2 s (wheel still held): ABS on / ABS off / no brake (the corner's
+    // line). Writes /tmp/lock_<case>.csv (t, x, y, heading, tail, wheel angle, km/h, front locked, rear locked).
+    int cls = int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0"); double st = double.Parse(Environment.GetEnvironmentVariable("ST") ?? "-0.06", CultureInfo.InvariantCulture);
+    foreach (string kind in new[] { "abs", "lock", "none" })
+    {
+        var c = CarConfig.ForClass(cls); c.abs = kind == "abs"; c.clA *= 0.36; c.clAX *= 0.36; c.speedSens = 0; if (Environment.GetEnvironmentVariable("LOCKDIR") == "0") c.lockDir = false;
+        var car = new FormulaCar(c) { vx = 160 / 3.6 };
+        for (int i = 0; i < 240 * 3; i++) { car.vx = 160 / 3.6; car.Step(new CarInput(st, 0.4, 0), H); }
+        double x0 = car.x, y0 = car.y, h0 = car.heading, r0 = car.r, ay0 = car.vx * car.r / 9.81; var rows = new List<string>(); int lf = 0, lr = 0;
+        double ch = Math.Cos(-h0), sh = Math.Sin(-h0);
+        for (int i = 0; i < 240 * 2 + 120 && car.vx > 3; i++)
+        {
+            bool braking = i >= 120 && kind != "none";
+            if (!braking) car.vx = 160 / 3.6;
+            car.Step(braking ? new CarInput(st, 0, 1) : new CarInput(st, 0.4, 0), H);
+            if (car.lockF) lf++; if (car.lockR) lr++;
+            double dx = car.x - x0, dy = car.y - y0;
+            if (kind == "lock" && Environment.GetEnvironmentVariable("TR") == "1" && i >= 96 && i % 24 == 0) Console.WriteLine($"    t{(i - 120) * H,5:F2} v{car.vx * 3.6,4:F0} r{car.r / r0 * 100,5:F0}% slip{Math.Atan2(car.vy, Math.Max(0.1, car.vx)) * 180 / Math.PI,6:F1} FyF{car.FyFNow / 1000,6:F1} FyR{car.FyRNow / 1000,6:F1} FxF{car.FxFNow / 1000,6:F1} FxR{car.FxRNow / 1000,6:F1} DF{car.DFNow / 1000,5:F1} Mzdiff{car.MzDiff / 1000,5:F1} lock{(car.lockF ? "F" : "-")}{(car.lockR ? "R" : "-")}");
+            if (i % 8 == 0) rows.Add(string.Format(CultureInfo.InvariantCulture, "{0},{1:F2},{2:F3},{3:F3},{4:F4},{5:F1},{6:F4},{7:F0},{8},{9}", i, i * H, dx * ch - dy * sh, dx * sh + dy * ch, car.heading - h0, Math.Atan2(car.vy, Math.Max(0.1, car.vx)) * 180 / Math.PI, car.delta, car.vx * 3.6, car.lockF ? 1 : 0, car.lockR ? 1 : 0));
+        }
+        File.WriteAllLines($"/tmp/lock_{kind}.csv", rows);
+        Console.WriteLine($"  {CarConfig.ClassNames[cls]} {kind,-4}: corner {ay0:F2} g before; after: turned {(car.heading - h0) * 180 / Math.PI:F1} deg, yaw rate {car.r / r0 * 100:F0} % of the corner's, body slip {Math.Atan2(car.vy, Math.Max(0.1, car.vx)) * 180 / Math.PI:F1} deg, locked front {lf} rear {lr} ticks, {car.vx * 3.6:F0} km/h");
+    }
+    return;
+}
+
+if (args.Length > 0 && args[0] == "wearsides")
+{
+    // left / right tyre wear (FormulaCar.WearOf): 3 AI laps of each circuit; a clockwise circuit (mostly right-handers)
+    // wears the left tyres more, an anticlockwise one the right tyres
+    foreach (var def in FormulaSim.Circuits.All)
+    {
+        var t = def.Build(); int ci = Array.IndexOf(FormulaSim.Circuits.All, def); int N = t.N;
+        var cc = CarConfig.ForClass(int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0")); cc.clA *= 0.36; cc.clAX *= 0.36;
+        var line = RacingLine.Compute(t, cc);
+        var d = new AiDriver(t, line, cc, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0"), 36));
+        d.Place(N - 30, line.off[N - 30]); double tt = 0, turn = 0; int st = 0;
+        while (d.lap < 3 && tt < 900)
+        {
+            if (st % 4 == 0) { d.Think(4 * H, tt, null, null, -1, 0); WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); }
+            d.car.Step(d.LastInput, H); st++; tt += H; turn += d.car.r * H;
+        }
+        var c = d.car;
+        Console.WriteLine($"  {def.id,-12} {(turn < 0 ? "clockwise    " : "anticlockwise")} wear % FL {c.WearOf(0) * 100:F1} FR {c.WearOf(1) * 100:F1} | RL {c.WearOf(2) * 100:F1} RR {c.WearOf(3) * 100:F1} | axle F {c.wearF * 100:F1} R {c.wearR * 100:F1}");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "coarse")
 {
     // Adi, Dec 8: rivals must have the same physics as the player. A rival far from the player and out of view steps

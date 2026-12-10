@@ -45,6 +45,21 @@ namespace FormulaSim
         // least share of its peak force a rear tyre past the peak keeps (was a fixed 0.75: a helper). 0 = the magic
         // formula alone, which settles at about 0.59 of the peak for a tyre sliding flat out.
         public double slideFloor = 0;
+        // flat spots: metres a locked tyre slides for a full flat spot, and the grip a full one costs (est.: a hard
+        // lock-up from 200 km/h, about 1 s and 50 m, gives a clear vibration; a bad flat spot costs a few % of grip)
+        // Locked front tyres (ABS off): the friction of a locked tyre points against the patch's travel, so its sideways
+        // part is sin(angle between the car's travel and the wheel) of it. false = the old fixed 12 % of the grip
+        // sideways, which was too much in a small slide and too little in a big one (with all four locked in a corner
+        // the nose swung back against the corner: Adi, Dec 10, "pushed to the opposite side").
+        public bool lockDir = false; // waits for Adi's OK (asked Dec 10)
+        public double flatDist = 150, flatGrip = 0.04;
+        // Graining: a tyre whose carcass is still cold (1.25 windows below its best: only the Hard is, a little, off 70 C blankets) tears its surface into little rolls of
+        // rubber when it is made to slide sideways; the rolls cost grip until they wear off again with clean running.
+        // grainTime s of hard cornering (grainPower W of sliding) on a fully cold tyre grains it fully, grainGrip of the
+        // grip is lost then, and it cleans up over grainClear m in the window. Blistering: a carcass a window above its
+        // best overheats inside and the tread blows out in patches; that is permanent until new tyres (blistTime s
+        // fully overheated, blistGrip lost). (est.: Pirelli describes both; the sizes are estimates, a few % each.)
+        public double grainTime = 20, grainPower = 40e3, grainClear = 8000, grainGrip = 0.05, blistTime = 30, blistGrip = 0.06;
         // the same for rears spun up by the engine (Adi, Dec 8 night, card "Half way": with 0 slides were too hard to
         // catch, PhysicsCheck 'catch' 20 of 72 spun; 0.25: 10 of 72, and the car still spins on full gas and full lock)
         // Dec 9 (Adi: "i want it real not fake or half"): 0 again, no helper under power; the tyre model alone.
@@ -404,6 +419,14 @@ namespace FormulaSim
         public double surfaceDrag { get => (wRoll[0] + wRoll[1] + wRoll[2] + wRoll[3]) / 4; set { for (int i = 0; i < 4; i++) wRoll[i] = value; } }
         // tyre wear 0 (new) .. 1 (finished), front and rear
         public double wearF, wearR;
+        // how much more the left tyre of an axle is worn than the axle's mean (the right one: that much less)
+        public double wearSideF, wearSideR;
+        // flat spots, 0 none .. 1 a bad one: a locked tyre sliding along the road wears one patch flat (ABS off only: with
+        // ABS the wheels never lock). It stays until the tyres are changed: the car shakes with speed and grips a little less.
+        public double flatF, flatR;
+        public double grainF, grainR, blistF, blistR; // 0..1, graining (wears off) and blisters (stay) per axle
+        // wear of one tyre (0 FL, 1 FR, 2 RL, 3 RR), 0 new .. 1 finished
+        public double WearOf(int w) { double v = (w < 2 ? wearF : wearR) + (w % 2 == 0 ? 1 : -1) * (w < 2 ? wearSideF : wearSideR); return v < 0 ? 0 : v > 1 ? 1 : v; }
         public double gripF = 1, gripR = 1;
         public double brakeTF = double.NaN, brakeTR;           // deg C, front and rear brakes
         // friction of carbon brakes vs temperature: ~55% at room temperature, full from ~400 C, fading above 1000 C
@@ -704,7 +727,7 @@ namespace FormulaSim
             }
         }
 
-        struct Combined { public double Fx, Fy, use; public bool slide, limited; }
+        struct Combined { public double Fx, Fy, use, lockK, fxLock, fyRoll; public bool slide, limited; }
 
         // front axle: longitudinal demand Fx combined with lateral Fy inside the friction circle D
         static Combined Combine(double Fx, double Fy, double D, bool limiter, double latPriority = 0.75)
@@ -726,7 +749,8 @@ namespace FormulaSim
                     double sk = k * k * (3 - 2 * k);
                     double fxOut = lockAt + (0.85 * D - lockAt) * sk;
                     double fyCap = Math.Sqrt(Math.Max(0, D * D - fxOut * fxOut)) * (1 - sk) + 0.12 * D * sk;
-                    return new Combined { Fx = Math.Sign(Fx) * fxOut, Fy = Clamp(Fy, -fyCap, fyCap), slide = sk > 0.5, limited = limited, use = 1 + 0.1 * sk };
+                    double fyRoll = Math.Sqrt(Math.Max(0, D * D - fxOut * fxOut)) * (1 - sk); // the part still rolling
+                    return new Combined { Fx = Math.Sign(Fx) * fxOut, Fy = Clamp(Fy, -fyCap, fyCap), slide = sk > 0.5, limited = limited, use = 1 + 0.1 * sk, lockK = sk, fxLock = fxOut, fyRoll = Clamp(Fy, -fyRoll, fyRoll) };
                 }
             }
             double fyMax = Math.Sqrt(Math.Max(0, D * D - Fx * Fx));
@@ -866,7 +890,10 @@ namespace FormulaSim
                 tyrePR = (c.tyrePressR + 14.7) * (tyreTR + 273.15) / (c.tyreStart + 273.15) - 14.7;
                 // compound grip, and worn tyres grip less (slowly at first, then they fall off a cliff)
                 tempKF *= cmp.grip * (1 - 0.05 * wearF - 0.12 * Math.Pow(wearF, 4));
+                if (flatF > 0) tempKF *= 1 - c.flatGrip * flatF; if (flatR > 0) tempKR *= 1 - c.flatGrip * flatR; // CarConfig.flatGrip
                 tempKR *= cmp.grip * (1 - 0.05 * wearR - 0.12 * Math.Pow(wearR, 4));
+                if (grainF + blistF > 0) tempKF *= (1 - c.grainGrip * grainF) * (1 - c.blistGrip * blistF); // CarConfig.grainTime
+                if (grainR + blistR > 0) tempKR *= (1 - c.grainGrip * grainR) * (1 - c.blistGrip * blistR);
                 // toe: the wheels are set a fraction of a degree off straight, which scrubs a little
                 double tf = c.toeF * Math.PI / 180, tr2 = c.toeR * Math.PI / 180;
                 drag += (tf * tf + tr2 * tr2) * 2 * 250e3 * (vx > 1 ? 1 : 0);
@@ -923,6 +950,7 @@ namespace FormulaSim
             double vk = Math.Min(1, speed / 15);
             vib = 0;
             for (int w = 0; w < 4; w++) vib = Math.Max(vib, wBump[w] / 0.012 * vk);
+            if (flatF + flatR > 0) vib = Math.Max(vib, Math.Max(flatF, flatR) * Math.Min(1, speed / 50)); // a flat spot thumps once a turn
             vib = Math.Min(1, vib);
             double Wm(int w) => (c.damage ? wMu[w] * dmgMu[w] : wMu[w]) * (1 - Math.Min(0.3, wBump[w] * 4.5 * vk));
             // in a left turn (ayF > 0) the right-hand tyres are the outer, loaded ones
@@ -1157,6 +1185,18 @@ namespace FormulaSim
             double FxF = -dir * Bd * bias * kBF;
             var rF = Combine(FxF, FyF, DF, c.abs);
             FxF = rF.Fx; FyF = rF.Fy;
+            if (rF.lockK > 0 && c.lockDir)
+            {
+                // a locked tyre is a block of rubber dragged over the road: its friction points against the way the
+                // patch is travelling, whichever way the wheel is steered (CarConfig.lockDir). As at the rear (RearTyre).
+                double vfyL = vy + a * r, cdL = Math.Cos(delta), sdL = Math.Sin(delta);
+                double uL = vx * cdL + vfyL * sdL, latL = vfyL * cdL - vx * sdL, hL = Math.Sqrt(uL * uL + latL * latL);
+                if (hL > 0.5)
+                {
+                    FxF = rF.Fx * (1 - rF.lockK + rF.lockK * Math.Abs(uL) / hL);
+                    FyF = rF.fyRoll - rF.lockK * rF.fxLock * latL / hL;
+                }
+            }
             lockF = rF.slide; useF = rF.use;
 
             // ---------- rear axle: wheel speed + combined slip ----------
@@ -1308,8 +1348,9 @@ namespace FormulaSim
                     // the grip (the rear's comes from its wheel speed); a flat 4 % of the braking power left the
                     // fronts 15-20 C below their window while the rears were in it
                     double kapF = c.frontSlipHeat ? Math.Max(0.04, c.peakRatio * Math.Min(1, Math.Abs(FxF) / Math.Max(1, DF))) : 0.04;
-                    double pF = Math.Abs(FyF * vxs * Math.Tan(alphaF)) + Math.Abs(FxF) * Math.Abs(vx) * (lockF ? 0.6 : kapF) + 0.6 * c.rollRes * fzF * speed;
-                    double pR = Math.Abs(FyR * vxs * Math.Tan(alphaR)) + Math.Abs(FxRl * (wR * rw - vx)) + 0.6 * c.rollRes * fzR * speed;
+                    double latPF = Math.Abs(FyF * vxs * Math.Tan(alphaF)), latPR = Math.Abs(FyR * vxs * Math.Tan(alphaR)); // sideways sliding power
+                    double pF = latPF + Math.Abs(FxF) * Math.Abs(vx) * (lockF ? 0.6 : kapF) + 0.6 * c.rollRes * fzF * speed;
+                    double pR = latPR + Math.Abs(FxRl * (wR * rw - vx)) + 0.6 * c.rollRes * fzR * speed;
                     double cool = c.tyreCool0 + c.tyreCoolV * speed, fs = c.frontSlipHeat ? c.tyreFrontSize : 1;
                     // grass and gravel under the tyres cool them (CarConfig.grassCool)
                     double gk = c.grassCool * Math.Min(1, speed / 15) * 0.5, grassT = c.trackTemp - c.grassBelow;
@@ -1336,10 +1377,28 @@ namespace FormulaSim
                     dirtF = Clamp(dirtF + (Dirty(wType[0]) + Dirty(wType[1])) * 0.5 * speed * dt / 30 - dirtF * dClear, 0, 1);
                     dirtR = Clamp(dirtR + (Dirty(wType[2]) + Dirty(wType[3])) * 0.5 * speed * dt / 30 - dirtR * dClear, 0, 1);
                     // wear follows the sliding energy; overheated tyres wear faster
-                    double life = CompoundTable.Get(c.compound).life * c.tyreLife;
+                    var cw = CompoundTable.Get(c.compound);
+                    double life = cw.life * c.tyreLife;
                     double hotF = 1 + Math.Max(0, tyreTF - 115) / 25, hotR = 1 + Math.Max(0, tyreTR - 115) / 25;
+                    double wF0 = wearF, wR0 = wearR;
                     wearF = Math.Min(1, wearF + pF * c.wearPerJ * hotF / life * dt);
                     wearR = Math.Min(1, wearR + pR * c.wearPerJ * hotR / life * dt);
+                    // left / right: the loaded outer tyre does more of the axle's work, so it takes that share of the
+                    // axle's wear (its share of the axle's load). The axle's own wear, which the grip uses, is unchanged.
+                    if (wF0 <= 0) { wearSideF = 0; flatF = 0; grainF = 0; blistF = 0; } if (wR0 <= 0) { wearSideR = 0; flatR = 0; grainR = 0; blistR = 0; } // new tyres
+                    // graining (cold carcass made to slide sideways; cleans up in the window) and blisters (overheated carcass)
+                    double coldT = cw.opt - 1.25 * cw.window, hotT = cw.opt + cw.window;
+                    if (tyreTF < coldT) grainF = Math.Min(1, grainF + dt * Math.Min(1, (coldT - tyreTF) / (0.5 * cw.window)) * Math.Min(1, latPF / c.grainPower) / c.grainTime);
+                    else if (grainF > 0) grainF -= grainF * Math.Min(1, speed * dt / c.grainClear);
+                    if (tyreTR < coldT) grainR = Math.Min(1, grainR + dt * Math.Min(1, (coldT - tyreTR) / (0.5 * cw.window)) * Math.Min(1, latPR / c.grainPower) / c.grainTime);
+                    else if (grainR > 0) grainR -= grainR * Math.Min(1, speed * dt / c.grainClear);
+                    if (tyreTF > hotT && blistF < 1) blistF = Math.Min(1, blistF + dt * Math.Min(1, (tyreTF - hotT) / 15) / c.blistTime);
+                    if (tyreTR > hotT && blistR < 1) blistR = Math.Min(1, blistR + dt * Math.Min(1, (tyreTR - hotT) / 15) / c.blistTime);
+                    if (lockF && brk > 0 && flatF < 1) flatF = Math.Min(1, flatF + speed * dt / c.flatDist);
+                    if (lockR && flatR < 1) flatR = Math.Min(1, flatR + speed * dt / c.flatDist);
+                    double so = rightOuter ? -1 : 1; // + = the left tyre is the outer one
+                    wearSideF += so * Math.Min(0.95, 2 * dLat * c.latTransferFront / Math.Max(1, fzF)) * (wearF - wF0);
+                    wearSideR += so * Math.Min(0.95, 2 * dLat * (1 - c.latTransferFront) / Math.Max(1, fzR)) * (wearR - wR0);
                 }
             }
             if (c.brakeTemps && !double.IsNaN(brakeTF))

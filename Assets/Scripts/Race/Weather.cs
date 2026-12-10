@@ -5,6 +5,7 @@
 //    weather and the tyre fitted. In the damp the racing line has dried, so wheels on it grip more; in the wet the
 //    rubber laid on the racing line turns slick, so wheels on it grip WetLine (6 %) less than a car width off it
 //    (Adi, Dec 7, from a sim racer's video: the rough track off the line bites better in the rain);
+//  * aquaplaning in the wet (Aqua): above a speed that depends on the tread, the tyres ride on the water;
 //  * the tyre sets: the three slick compounds of CompoundTable plus Intermediate and Wet. While CompoundTable has
 //    only the slicks, an Intermediate or Wet runs on the Soft compound's temperature and wear model, and its
 //    grip comes from the table below (the tyre's weather factor relative to a dry slick).
@@ -55,6 +56,21 @@ public static class Weather
     // the wet: the share of grip the rubbered racing line loses against the track a car width off it (est.: no
     // published figure; drivers leave the line in the rain for the rougher, cleaner surface beside it)
     public const double WetLine = 0.06;
+
+    // Aquaplaning, the wet only (Adi, Dec 10): above a speed the tread cannot clear the water any more and the tyre starts
+    // to ride on it. A slick has no tread (from 130 km/h), an intermediate clears about 30 l/s (from 200), a full wet
+    // about 85 l/s (from 290: the rivals, who fit it in the wet, only meet it at the end of the longest straights). The
+    // loss grows to AquaMax over the next AquaSpan of speed. The front tyres meet the water first and clear a path for
+    // the rears (AquaRear of the loss), so an aquaplaning car goes straight on. (est.: the onset speeds and the size;
+    // Pirelli publishes the water the wet tyres clear at 300 km/h.) One multiply per wheel when it is wet, nothing else.
+    static readonly double[] AquaFrom = { 130 / 3.6, 200 / 3.6, 290 / 3.6 }; // m/s: slick, intermediate, full wet
+    public const double AquaSpan = 120 / 3.6, AquaMax = 0.35, AquaRear = 0.6;
+    public static double Aqua(int set, double speed)
+    {
+        if (Index != 2) return 0;
+        double d = speed - AquaFrom[Kind(set)];
+        return d <= 0 ? 0 : d >= AquaSpan ? AquaMax : AquaMax * d / AquaSpan;
+    }
 
     // grip factor of a set on track asphalt, onLine 0..1: how much of the tyre is on the racing line (the damp: the
     // dried line grips more; the wet: the rubbered line grips less; dry: no effect). The AI drives the line: 1.
@@ -107,6 +123,7 @@ public static class Weather
         var c = car.cfg; var p = t.pts[idx];
         double bw = c.wheelbase * c.frontWeight, aw = c.wheelbase - bw;
         double ch = System.Math.Cos(car.heading), sh = System.Math.Sin(car.heading);
+        double aq = Aqua(set, System.Math.Abs(car.vx));
         for (int w = 0; w < 4; w++)
         {
             double dry = 0; // how much of the tyre is on the racing line (TrackFactor)
@@ -120,7 +137,7 @@ public static class Weather
                 double off = System.Math.Abs(wl - line.off[wi]);
                 dry = System.Math.Max(0, System.Math.Min(1, (2.2 - off) / 1.2)); // on it within ~1 m of the line, off it by 2.2 m
             }
-            car.wMu[w] *= TrackFactor(set, dry) * SurfaceExtra(car.wType[w]);
+            car.wMu[w] *= TrackFactor(set, dry) * SurfaceExtra(car.wType[w]) * (1 - (w < 2 ? aq : aq * AquaRear));
         }
     }
 
