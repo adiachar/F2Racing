@@ -1878,6 +1878,24 @@ public static class Trackside
                         }
                         postCarry = d - len;
                         topY = beams[beams.Length - 1];
+                        // Medium up, where no catch fence carries boards: sponsor banners tied over the rails, as on the
+                        // guardrails of a real circuit: runs of three segments, every third run, one 4:1 name every ~2.8 m,
+                        // 1.5 cm in front of the ridges. Two triangles a name in the atlas mesh: no draw call.
+                        if (!low && !fz && (segNo / 3 + s) % 3 == 1 && !InPit(i, sg))
+                        {
+                            float yb0 = beams[0] - 0.02f, yt0 = beams[beams.Length - 1] + 0.02f;
+                            int nbn = Mathf.Max(1, Mathf.RoundToInt(len / ((yt0 - yb0) * 4f)));
+                            Vector3 ba = a - da * 0.015f, bb = b - db * 0.015f;
+                            if (Vector3.Dot(Vector3.Cross(up, mid), len3) < 0f) { var sw3 = ba; ba = bb; bb = sw3; } // names read left to right from the track
+                            int adB = BoldAds[(segNo / 3 * 3 + s * 5) % BoldAds.Length]; // one advertiser a run
+                            aoOn = false;
+                            for (int q = 0; q < nbn; q++)
+                            {
+                                Vector3 qa = Vector3.Lerp(ba, bb, (float)q / nbn), qb = Vector3.Lerp(ba, bb, (float)(q + 1) / nbn);
+                                Quad(A, qa + up * yb0, qb + up * yb0, qb + up * yt0, qa + up * yt0, -mid, TracksideArt.Ad(adB));
+                            }
+                            aoOn = true;
+                        }
                         if (decals) FootShade(a - da * 0.9f, a + da * 0.15f, b - db * 0.9f, b + db * 0.15f, fenceU / 4f, (fenceU + len) / 4f);
                     }
                     // debris / catch fence above the barrier (parkland: 3.7 m dark-green mesh), advertising boards in front of it
@@ -2248,8 +2266,8 @@ public static class Trackside
             // Blocks of 4 boards every ~120 m: on the straights (alternating sides) and, Medium up, on the outside of the
             // gentle bends too (where a real circuit hangs them, facing the cars and the TV cameras). The cap: 40 / 90 on
             // Low / Medium, High and Ultra 15 / 18 a km of lap (at least 90); when a lap has more candidate blocks than
-            // that, an evenly spaced pick is taken first, so the boards spread over the whole lap (they used to run out
-            // two thirds of the way round a long lap: Spa).
+            // that, an evenly spaced pick is taken first, so the boards spread over the whole lap instead of running out
+            // before its end. (Monza 90 from 30 places, Spa 105 from 31, Suzuka 60 from 16 on High.)
             int adCount = 0, adNo = 0, sideToggle = 0;
             int maxBoards = low ? 40 : high ? Mathf.Max(90, Mathf.RoundToInt((float)t.length * (ultra ? 0.018f : 0.015f))) : 90; // High / Ultra: 15 / 18 a km (~26 triangles each, no draw call)
             const int perBlock = 4;
