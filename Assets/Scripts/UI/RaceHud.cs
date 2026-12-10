@@ -518,7 +518,7 @@ public partial class GameManager
     {
         if (!hudNameTags || cam == null || playground || menuOpen || replaying || rivals.Count == 0) return;
         var cp = cam.transform.position; var cf = cam.transform.forward;
-        int centre = tagFocus >= 0 ? tagFocus : 0; // the player, or the car a spectator follows
+        int focus = online ? mpTagFocus : tagFocus, centre = focus >= 0 ? focus : 0; // the player, or the car a spectator follows
         int myRank = -1; for (int q = 0; q < ordN; q++) if (ord[q] == centre) { myRank = q; break; }
         if (myRank < 0) return;
         for (int q = Mathf.Max(0, myRank - 3); q <= myRank + 3 && q < ordN; q++) // the 3 cars ahead and the 3 behind (Adi)
