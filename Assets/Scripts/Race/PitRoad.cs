@@ -101,12 +101,12 @@ public partial class GameManager
             if (pitRoad && barrier)
             {   // the road between its walls: the pit wall on the track side, the outer edge
                 double c = (ri + ro) * 0.5, half = (ro - ri) * 0.5 + 0.2;
-                return Traffic.Wall(car, track.pts[idx], playerLat - lane.side * c, half);
+                return Traffic.Wall(car, track.pts[idx], playerLat - lane.side * c, half, false);
             }
             if (pitRoad)
             {   // the road crosses the track's wall line: the far wall of the track, the road's outer edge (or the wall line)
                 double hi = System.Math.Max(wallAt, ro + 0.2), c = (hi - wallAt) * 0.5;
-                return Traffic.Wall(car, track.pts[idx], playerLat - lane.side * c, (hi + wallAt) * 0.5);
+                return Traffic.Wall(car, track.pts[idx], playerLat - lane.side * c, (hi + wallAt) * 0.5, false);
             }
         }
         return Traffic.Wall(car, track.pts[idx], playerLat, wallAt);
