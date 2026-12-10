@@ -2279,11 +2279,11 @@ public static class Trackside
         // other). Two white columns BEHIND the barriers (0.9 m outside each side's own wall line, so there is nothing new
         // to hit and nothing for the physics), and across them, alternating: a steel truss with a row of sponsor boards
         // above it (the start gantry's look), or a girder wrapped in banners. Invented advertisers, both faces.
-        // Cost: all in meshes that are drawn anyway (no draw call). The atlas mesh (seen at any distance) gets only what
-        // shows from afar: the columns, the chords' outer faces, the boards (about 50 / 42 triangles a gantry); the fine
-        // parts (truss webs, knee braces, column bases, undersides: thinner than a pixel beyond ~85 m) go in the near-only
-        // post layer with the Armco posts (TracksideLod). The straights' advertising boards give their caps, ends and feet to that layer
-        // too (below), which takes more triangles out of the far views than the gantries put in.
+        // Cost: all in the atlas mesh (no draw call), kept lean: only faces that can be seen (the chords' outer faces,
+        // flat web bars, no column bases behind the Armco): ~150 triangles a truss, ~50 a girder. (Not in the near-only
+        // post layer: tall parts there grow its chunks' bounds and SectorVisibility then shows more of them.) The
+        // straights' advertising boards give their caps, ends and feet to the near-only layer (below), which takes
+        // more triangles out of the far views than the gantries put in.
         // Built on the straight line between the two feet (Drape lifts every vertex by the ground under it: G takes
         // that out again), so a gantry is straight whatever the verge does under it.
         int gantries = 0;
@@ -2341,8 +2341,7 @@ public static class Trackside
             {
                 int i = picks[n];
                 SetChunk(i);
-                MB Nr = Pm.v.Count > 0 ? Pm : A;      // the near-only layer, where this stretch has one already (Armco posts): never a mesh of its own
-                bool truss = (n & 1) == 0 && Nr != A; // (a street circuit's walls have no post layer: the plain girder there)
+                bool truss = (n & 1) == 0 && !street;
                 var p = t.pts[i];
                 Vector3 c = P(p), T = Tan(p), Nn = Nrm(p), up = Vector3.up;
                 float poL = Off(i, 1) + 0.9f, poR = Off(i, -1) + 0.9f, spanW = poL + poR;
@@ -2361,8 +2360,9 @@ public static class Trackside
                 {
                     Vector3 pc = sg > 0 ? cL : cR; float px = sg > 0 ? poL : -poR;
                     Box(A, pc + up * (topY * 0.5f + skirt * 0.5f), Nn, up, T, 0.22f, topY * 0.5f - skirt * 0.5f, 0.22f, TracksideArt.GantryWhite);
-                    Box(Nr, pc + up * (0.4f + skirt * 0.5f), Nn, up, T, 0.4f, 0.4f - skirt * 0.5f, 0.4f, TracksideArt.Concrete);
-                    Strut(Nr, G(px - 0.15f * sg, 0f, 4.9f), G(px - 1.6f * sg, 0f, truss ? 6.45f : 6.3f), 0.07f, TracksideArt.Steel);
+                    // knee brace: a flat bar, both faces
+                    Vector3 k0 = G(px - 0.2f * sg, 0f, 4.9f), k1 = G(px - 1.6f * sg, 0f, truss ? 6.45f : 6.3f), kw = up * 0.07f;
+                    Quad(A, k0 - kw, k1 - kw, k1 + kw, k0 + kw, T, TracksideArt.Sw(TracksideArt.Steel)); Quad(A, k0 - kw, k1 - kw, k1 + kw, k0 + kw, -T, TracksideArt.Sw(TracksideArt.Steel));
                     AddFoot(pc, T, 0.8f, 0.8f, topY + 0.3f); Tall.Add(pc);
                 }
                 var steel = TracksideArt.Sw(TracksideArt.Steel);
@@ -2372,25 +2372,23 @@ public static class Trackside
                     const float ty0 = 6.45f, ty1 = 7.25f, tz = 0.35f;
                     for (int f = -1; f <= 1; f += 2)
                     {
-                        // the four chords (12 cm square): the outer face in the atlas mesh, the other three near-only
+                        // the four chords (12 cm square): the outer faces, and the lower ones' undersides
                         float zo = (tz + 0.06f) * f, zi = (tz - 0.06f) * f; Vector3 fn = T * f;
                         for (int q = 0; q < 2; q++)
                         {
                             float yc = q == 0 ? ty0 : ty1, ya0 = yc - 0.06f, ya1 = yc + 0.06f;
                             Quad(A, G(-poR, zo, ya0), G(poL, zo, ya0), G(poL, zo, ya1), G(-poR, zo, ya1), fn, steel);
-                            Quad(Nr, G(-poR, zi, ya0), G(poL, zi, ya0), G(poL, zi, ya1), G(-poR, zi, ya1), -fn, steel);
-                            Quad(Nr, G(-poR, zi, ya1), G(poL, zi, ya1), G(poL, zo, ya1), G(-poR, zo, ya1), up, steel);
-                            Quad(Nr, G(-poR, zi, ya0), G(poL, zi, ya0), G(poL, zo, ya0), G(-poR, zo, ya0), -up, steel);
+                            if (q == 0) Quad(A, G(-poR, zi, ya0), G(poL, zi, ya0), G(poL, zo, ya0), G(-poR, zo, ya0), -up, steel);
                         }
                         // webs (uprights and diagonals): flat bars on the two outer faces, each seen from its own side
-                        int bays = Mathf.Max(6, Mathf.RoundToInt(spanW / 2.4f)); float zw = (tz + 0.065f) * f;
+                        int bays = Mathf.Max(5, Mathf.RoundToInt(spanW / 3.2f)); float zw = (tz + 0.065f) * f;
                         for (int k = 0; k <= bays; k++)
                         {
                             float x0 = -poR + spanW * k / bays, x1 = -poR + spanW * (k + 1) / bays;
-                            Quad(Nr, G(x0 - 0.04f, zw, ty0), G(x0 + 0.04f, zw, ty0), G(x0 + 0.04f, zw, ty1), G(x0 - 0.04f, zw, ty1), fn, steel);
+                            Quad(A, G(x0 - 0.04f, zw, ty0), G(x0 + 0.04f, zw, ty0), G(x0 + 0.04f, zw, ty1), G(x0 - 0.04f, zw, ty1), fn, steel);
                             if (k == bays) break;
                             float ya = (k & 1) == 0 ? ty0 : ty1, yb = (k & 1) == 0 ? ty1 : ty0;
-                            Quad(Nr, G(x0, zw, ya - 0.04f), G(x1, zw, yb - 0.04f), G(x1, zw, yb + 0.04f), G(x0, zw, ya + 0.04f), fn, steel);
+                            Quad(A, G(x0, zw, ya - 0.04f), G(x1, zw, yb - 0.04f), G(x1, zw, yb + 0.04f), G(x0, zw, ya + 0.04f), fn, steel);
                         }
                     }
                     // the sponsors' boards above the truss, side by side at their real proportions (4 : 1), both faces
@@ -2403,10 +2401,6 @@ public static class Trackside
                         Across(A, xa, xb, -bz, by0, by1, -T, TracksideArt.Ad(BoldAds[(ad0 + k / 2) % BoldAds.Length]));
                         Across(A, xb, xa, bz, by0, by1, T, TracksideArt.Ad(BoldAds[(ad0 + 4 + k / 2) % BoldAds.Length]));
                     }
-                    Quad(Nr, G(xm + hbw, -bz, by1), G(xm - hbw, -bz, by1), G(xm - hbw, bz, by1), G(xm + hbw, bz, by1), up, steel);
-                    Quad(Nr, G(xm + hbw, bz, by0), G(xm - hbw, bz, by0), G(xm - hbw, -bz, by0), G(xm + hbw, -bz, by0), -up, steel);
-                    Quad(Nr, G(xm + hbw, bz, by0), G(xm + hbw, -bz, by0), G(xm + hbw, -bz, by1), G(xm + hbw, bz, by1), Nn, steel);
-                    Quad(Nr, G(xm - hbw, -bz, by0), G(xm - hbw, bz, by0), G(xm - hbw, bz, by1), G(xm - hbw, -bz, by1), -Nn, steel);
                     aoOn = true;
                     AddSolid(c + Nn * xm, Nn, spanW * 0.5f + 0.4f, 0.8f, ty0 - 0.6f, by1 + 0.3f, true);
                 }
@@ -2423,7 +2417,7 @@ public static class Trackside
                         Across(A, xb, xa, gz, gy0, gy1, T, TracksideArt.Ad(BoldAds[(ad0 + 4 + k / 2) % BoldAds.Length]));
                     }
                     Quad(A, G(xl, -gz, gy1), G(-poR + 0.22f, -gz, gy1), G(-poR + 0.22f, gz, gy1), G(xl, gz, gy1), up, steel);
-                    Quad(Nr, G(xl, gz, gy0), G(-poR + 0.22f, gz, gy0), G(-poR + 0.22f, -gz, gy0), G(xl, -gz, gy0), -up, TracksideArt.Sw(TracksideArt.GantryDark));
+                    Quad(A, G(xl, gz, gy0), G(-poR + 0.22f, gz, gy0), G(-poR + 0.22f, -gz, gy0), G(xl, -gz, gy0), -up, TracksideArt.Sw(TracksideArt.GantryDark));
                     aoOn = true;
                     AddSolid(c + Nn * ((poL - poR) * 0.5f), Nn, spanW * 0.5f + 0.4f, 0.8f, gy0 - 0.6f, gy1 + 0.3f, true);
                 }
