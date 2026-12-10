@@ -51,7 +51,7 @@ namespace FormulaSim
         // part is sin(angle between the car's travel and the wheel) of it. false = the old fixed 12 % of the grip
         // sideways, which was too much in a small slide and too little in a big one (with all four locked in a corner
         // the nose swung back against the corner: Adi, Dec 10, "pushed to the opposite side").
-        public bool lockDir = false; // waits for Adi's OK (asked Dec 10)
+        public bool lockDir = true; // Adi OK'd Dec 10
         public double flatDist = 150, flatGrip = 0.04;
         // Graining: a tyre whose carcass is still cold (1.25 windows below its best: only the Hard is, a little, off 70 C blankets) tears its surface into little rolls of
         // rubber when it is made to slide sideways; the rolls cost grip until they wear off again with clean running.
