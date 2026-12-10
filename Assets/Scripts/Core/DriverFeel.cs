@@ -22,6 +22,7 @@ public class DriverFeel
     // the front axle's slip against its peak (EngineAudio sets it; 1 = at the peak, 0 = off the road / locked / paused):
     // past the peak the scrubbing fronts judder the car (understeer), a light shake that grows with the slide
     public static float FrontSlide;
+    const float RearSlideShake = 0.6f, SpinShake = 0.9f, LockShake = 0.35f;     // shake level: rear axle sliding, car turned 7-35 deg across its path, locked wheels
     const float UndersteerShake = 0.35f;                                        // shake level at 1.5x the peak slip
 
     // ---- amplitudes (cockpit; the halo cam and the chase camera use a share of them, see Step) ----
@@ -45,6 +46,7 @@ public class DriverFeel
     // guard's pedal ripple, kerbs mid-braking and a second press while still slowing give nothing (PhysicsCheck lap
     // data, Monza: one clean lunge per braking zone). Size follows how hard the car stops: 1 = a full press at top speed
     // with the game's downforce (~3.6 g), about 0.5 into a slow corner, nothing for a lift or a gear change.
+    public static bool SlideShakeOn = true;                                     // the shake while sliding / spinning (shot previews switch it for before / after)
     public static bool LungeOn = true;                                          // Settings > Camera > Braking jolt
     const float LungeTau = 0.03f, LungeEnvTau = 0.5f, LungeFullG = 3.6f, WLunge = 11f, LungeMax = 1.2f;
     // at lunge 1 (cockpit / halo / chase / far): head forward (m), nod down (deg); the chase cameras move closer (GameManager)
@@ -132,6 +134,17 @@ public class DriverFeel
         float vib = (float)car.vib; if (float.IsNaN(vib)) vib = 0;
         float shakeT = Mathf.Max(vib * Mathf.Min(1, speed / 20f), car.bottoming && speed > 15 ? BottomShake : 0);
         shakeT = Mathf.Max(shakeT, UndersteerShake * Mathf.Clamp01((FrontSlide - 1.03f) / 0.47f));
+        // a sliding car (Adi, Dec 10): the rear axle past its grip, the body turned across its direction of travel (a spin), or
+        // locked wheels buzz the view; all from slip the physics already has, scaled by speed so a parked spin stays calm
+        if (SlideShakeOn && speed > 6f)
+        {
+            float sp = Mathf.Clamp01((speed - 6f) / 20f);
+            float beta = Mathf.Abs(Mathf.Atan2((float)car.vy, Mathf.Abs((float)car.vx)));              // body slip angle (rad)
+            float slideT = Mathf.Max(RearSlideShake * Mathf.Clamp01(((float)car.useR - 1.002f) / 0.02f),
+                                     SpinShake * Mathf.Clamp01((beta - 0.12f) / 0.5f));
+            if (car.lockF || car.lockR) slideT = Mathf.Max(slideT, LockShake);
+            shakeT = Mathf.Max(shakeT, slideT * sp);
+        }
         sShake.Step(shakeT, WShake, dt);
         float shake = sShake.x * shk, buzz = Mathf.Clamp01(speed / BuzzFullSpeed); buzz *= buzz * shk;
         // smooth pseudo-noise: a few sines at unrelated rates (no tables, no Perlin lookups)
