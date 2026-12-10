@@ -951,7 +951,7 @@ public partial class GameManager : MonoBehaviour
                 if (SurfaceTable.OnTrack(ty)) onTrack++; else if (ty == SurfaceType.Kerb || ty == SurfaceType.SausageKerb) onKerb++;
             }
             surface = onTrack == 4 ? 0 : onTrack + onKerb == 4 ? 1 : 2;
-            if (onTrack + onKerb == 0) cut = true; // track limits: all four tyres beyond the kerbs
+            if (onTrack == 0) cut = true; // track limits: all four tyres off the asphalt, kerbs count as off (Adi, Dec 10: warn when slightly off, like F1's white line)
             return;
         }
         var s = surface == 0 ? Surfaces.Asphalt : surface == 1 ? Surfaces.Kerb : Surfaces.Grass;

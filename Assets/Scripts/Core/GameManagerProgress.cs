@@ -12,8 +12,8 @@
 //    PenaltyServe.cs). A rival that
 //    causes one gets the same time penalty. Being hit costs nothing.
 //  * ProgressTick (Update, every frame): off-track excursions (all four wheels off; time gained against the racing
-//    line at the player's pace = a corner cut, reviewed for 6 s then judged by the time gained, 0 / 5 / 10 s; a place
-//    gained that way must be given back within 15 s or a penalty: PgReview),
+//    line at the player's pace = a corner cut, reviewed for 6 s then +5 s (+10 s for 2 s gained or more); a place
+//    gained that way must be given back within 15 s or +10 s: PgReview),
 //    barrier hits, clean sectors and laps, overtakes for XP, the rivals' track limits (3 warnings, then +5 s, like the
 //    player's in RaceControl). Off track or into a barrier within 2 s of being hit by a car = no penalty.
 //  * ProgressFinish (FinishRace): rival time penalties into the result order, each car's driver rating and grid slot
@@ -253,12 +253,12 @@ public partial class GameManager
     // (Adi, Dec 10: "it should feel like the incident was noted and is being reviewed, then a penalty only if it was
     // false play, its length by how much was cut, like real F1"). A cut that gained time opens a review: a toast
     // "Incident noted · Corner cut · Under review" for PgReviewS seconds. Then the verdict: places gained and not given
-    // back (PgOwedPlaces, 15 s) = a penalty; places given back = no further action; no place involved = by the time
-    // clearly gained: under PgNfaGain no further action, under PgTenGain 5 s, else 10 s. Another cut during a review
+    // back (PgOwedPlaces, 15 s) = 10 s; otherwise (none gained, or given back) by the time
+    // clearly gained: +5 s, or +10 s from PgTenGain (Adi, Dec 10: a cut is +5 s from the start). Another cut during a review
     // joins it (the biggest gain counts).
-    const float PgReviewS = 6f; const double PgNfaGain = 0.7, PgTenGain = 2.0;
+    const float PgReviewS = 6f; const double PgTenGain = 2.0;
     double pgRevT, pgRevGain;   // verdict time (0 = no review open); the biggest gain in it
-    static int PgCutSecs(double gain) => gain < PgNfaGain ? 0 : gain < PgTenGain ? 5 : 10;
+    static int PgCutSecs(double gain) => gain < PgTenGain ? 5 : 10;
 
     void PgReviewOpen(double t, double gain)
     {
@@ -271,7 +271,6 @@ public partial class GameManager
     {
         if (pgRevT <= 0 || t < pgRevT || pgOwedT > 0) return; // places owed: PgOwedPlaces decides
         int secs = PgCutSecs(pgRevGain); pgRevT = 0;
-        if (secs == 0) { PgToastInfo("Corner cut  ·  No further action"); return; }
         PlayerPenalty(secs, "CORNER CUT  ·  GAINED " + pgRevGain.ToString("0.0") + " S");
     }
 
@@ -301,11 +300,11 @@ public partial class GameManager
             if (d.idx < 0 || d.InPit || d.lap + (double)d.idx / track.N > me) pgOwed[i] = false;
             else any = true;
         }
-        if (!any) { pgOwedT = 0; pgRevT = 0; PgToastInfo("Place given back  ·  No further action"); return; }
+        if (!any) { pgOwedT = 0; PgToastInfo("Place given back"); return; } // the cut itself is still judged (PgReview)
         if (t < pgOwedT) return;
         for (int i = 0; i < pgOwed.Length; i++) pgOwed[i] = false;
         pgOwedT = 0; pgRevT = 0;
-        PlayerPenalty(System.Math.Max(5, PgCutSecs(pgRevGain)), "LEAVING THE TRACK AND GAINING AN ADVANTAGE");
+        PlayerPenalty(10, "LEAVING THE TRACK AND GAINING AN ADVANTAGE"); // the place kept: 10 s, the cut included
     }
 
     // a barrier hit (GameManager sets hitT = 1.5 in the physics step it happens): one per 3 s, not right after being hit
