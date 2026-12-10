@@ -492,6 +492,9 @@ public partial class GameManager
     // WorldToScreenPoint), so it stays right while RenderScale draws the race camera into its own target. One pill draw,
     // one edge draw and one text per car; nothing is allocated.
     const float TagRange = 80f;
+    // Spectator view (multiplayer): the race entry the camera follows (0 = the player, i + 1 = rivals[i]); -1 = the player.
+    // The tags then go on that car and the 3 ahead and 3 behind it (the player's own car never gets one).
+    internal int tagFocus = -1;
     const int TagMax = 16; // longest name shown whole (Adi: full names, with a cap)
     static readonly Dictionary<string, string> tagNames = new Dictionary<string, string>(); // keyed by the raw name, so a renamed racer (career nemesis, online player) gets its own tag
     static readonly Dictionary<string, float> tagWidths = new Dictionary<string, float>();
@@ -515,7 +518,8 @@ public partial class GameManager
     {
         if (!hudNameTags || cam == null || playground || menuOpen || replaying || rivals.Count == 0) return;
         var cp = cam.transform.position; var cf = cam.transform.forward;
-        int myRank = -1; for (int q = 0; q < ordN; q++) if (ord[q] == 0) { myRank = q; break; }
+        int centre = tagFocus >= 0 ? tagFocus : 0; // the player, or the car a spectator follows
+        int myRank = -1; for (int q = 0; q < ordN; q++) if (ord[q] == centre) { myRank = q; break; }
         if (myRank < 0) return;
         for (int q = Mathf.Max(0, myRank - 3); q <= myRank + 3 && q < ordN; q++) // the 3 cars ahead and the 3 behind (Adi)
         {
