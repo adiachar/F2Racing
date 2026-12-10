@@ -34,6 +34,7 @@ public static class Mp
     // rooms: the server's (MpRoomsNet) when this build knows its server, else none (MpRoomsOff); nothing made up is
     // shown to a player. TestRooms (screenshots only, DebugShots menu=mp) swaps in MpRoomsMock.
     static IMpRooms rooms;
+    public static IMpRooms RoomsIfMade { get { return rooms; } }    // null until a multiplayer screen first asked (made lazily)
     static MpTick tick;
     public static bool TestRooms;
     public static IMpRooms Rooms

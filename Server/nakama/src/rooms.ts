@@ -14,7 +14,7 @@ const ROOM_KICK_BAN_S = 600;          // a removed player can't come back for 10
 const ROOM_RESULTS_S = 90;            // results stay up this long, then the room goes back to the lobby
 const ROOM_LIFE_S = 6 * 3600;         // a room ends after 6 hours however busy (a new one is one tap away)
 const ROOM_CHAT_KEEP = 30;            // lines a newcomer gets
-const ROOM_GO_DELAY_MS = 6000;        // from "start" to the lights: every phone loads the track
+const ROOM_GO_DELAY_MS = 12000;       // from "start" to the lights: every phone loads the track and sees the five lights
 const ROOM_LAPS = [3, 5, 10, 15];
 const ROOM_SIZES = [8, 12, 16, 20];
 const ROOM_MSG_MAX = 512;             // bytes in one message from a phone
@@ -375,7 +375,7 @@ function roomLoop(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
                 t.pingMs = now;
                 const rtt = Math.floor(Number(v.rtt));
                 if (rtt >= 0 && rtt < 10000 && rtt !== t.ping) { t.ping = rtt; s.dirty = true; }
-                roomSend(d, OP_PONG, { c: v.c }, [t.p]);
+                roomSend(d, OP_PONG, { c: v.c, now: now }, [t.p]);
                 break;
             }
         }

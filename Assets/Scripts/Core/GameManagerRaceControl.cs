@@ -40,7 +40,7 @@ public partial class GameManager
         raceCtl = null; rcPlayerSlot = -1; rcCutSeen = false; rcWeather = Weather.Index; rcWasNeutral = false;
         rcSetSeen = new int[rivals.Count];
         for (int i = 0; i < rivals.Count; i++) { rcSetSeen[i] = -1; rivals[i].rc = null; rivals[i].slot = -1; }
-        if (flagsMode == 1 && raceLaps > 0 && !playground && track != null && line != null && rivals.Count > 0)
+        if (flagsMode == 1 && !online && raceLaps > 0 && !playground && track != null && line != null && rivals.Count > 0)
         {
             raceCtl = new RaceControl(track, line, mapIdx * 101 + rivals.Count) { totalLaps = raceLaps }; rcLine = line;
             raceCtl.Init(rivals.Count + 1);

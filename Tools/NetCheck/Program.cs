@@ -601,6 +601,9 @@ static class Program
         Ok("moves on smoothly", q2.X > q1.X + 15 && q2.X < q1.X + 35 && Math.Abs(q2.Y - 5) < 0.01 && q2.Lap == 1, q1.X.ToString("0.0") + " -> " + q2.X.ToString("0.0"));
         MpCar none;
         Ok("own car not drawn", !a.Rooms.Race.Pose(0, a.Rooms.Now, out none));
+        double lightsA = a.Rooms.LocalTime(a.Rooms.Go.AtUnixMs), lightsB = b.Rooms.LocalTime(b.Rooms.Go.AtUnixMs);
+        Ok("room clock known, lights in the future", !double.IsNaN(lightsA) && !double.IsNaN(lightsB) && lightsA - a.Rooms.Now > -10 && lightsA - a.Rooms.Now < 14,
+            (lightsA - a.Rooms.Now).ToString("0.000") + " " + (lightsB - b.Rooms.Now).ToString("0.000"));
         Ok("stream packets", c.Rooms.Race.Packets >= 10 && c.Rooms.Race.BadPackets == 0, c.Rooms.Race.Packets + " " + c.Rooms.Race.BadPackets);
         c.Rooms.Leave();
         Ok("viewer left", RoomPump(() => a.Rooms.Lobby.Viewers.Count == 0, 5, all));

@@ -66,6 +66,20 @@ public static class MpScreens
         }
     }
 
+    // a room race starts (GameManagerOnline): the screens go, the room and the link stay
+    public static void Hide()
+    {
+        Cur = Page.None;
+        MpUiHost.Sync();
+    }
+
+    // after a room race: the room's page again (its results while the room shows them)
+    public static void ShowRoom()
+    {
+        if (!Mp.Ready || Mp.Rooms.Lobby == null) return;
+        Go(Mp.Rooms.Lobby.Phase == MpPhase.Results ? Page.Results : Page.Lobby, Page.Hub);
+    }
+
     public static void Close()
     {
         Cur = Page.None;

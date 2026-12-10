@@ -81,6 +81,9 @@ namespace F2Online
             rt.SendCar(roomId, Race.Encode(ref c));
         }
         public double Now { get { return client.Clock(); } }
+        // a time of the room's clock (unix ms, as Go.AtUnixMs) on this phone's clock (Now); NaN until a ping came back
+        public double LocalTime(double unixMs) { return double.IsNaN(serverOffsetMs) ? double.NaN : (unixMs - serverOffsetMs) / 1000.0; }
+        double serverOffsetMs = double.NaN; int bestRtt = int.MaxValue;
 
         // join a room to watch its races (no seat): the room list's Watch, or a friend's room
         public void JoinWatch(string id, Action<string> done) { Enter(id, "", done, true); }
@@ -428,6 +431,12 @@ namespace F2Online
                 case OpPong:
                     double c = MpJson.Num(j, "c", -1);
                     if (c >= 0) lastRtt = (int)Math.Max(0, Math.Round(client.Clock() * 1000 - c));
+                    double sn = MpJson.Num(j, "now", -1);
+                    // the room's clock: from the quickest round trip seen (its half is the error at most)
+                    if (c >= 0 && sn > 0 && lastRtt >= 0 && lastRtt <= bestRtt)
+                    {
+                        bestRtt = lastRtt; serverOffsetMs = sn - (c + lastRtt * 0.5);
+                    }
                     var me = Lobby.Me;
                     if (me != null && lastRtt >= 0) me.PingMs = lastRtt;
                     break;
