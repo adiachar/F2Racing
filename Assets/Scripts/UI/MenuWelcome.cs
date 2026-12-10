@@ -10,6 +10,25 @@ public sealed partial class MenuUI
     // the end of the splash: the profile page on the first launch, else Home
     void AfterSplash()
     {
+        // with a server: the first time (also on a phone that already had a profile) sign in and pick a racing name first
+        // (MpScreens), then the local steps that are still due; `mpIntro` marks it done
+        if (MpMenu.Ready && PlayerPrefs.GetInt("mpIntro", 0) == 0) { page = Page.Start; MpScreens.OpenSignIn(AfterMpIntro); return; }
+        AfterSplashLocal();
+    }
+
+    void AfterMpIntro()
+    {
+        PlayerPrefs.SetInt("mpIntro", 1);
+        string n = MpScreens.SignedIn ? global::Mp.Account.Name : "";
+        if (n.Length > 0) { MenuProfile.SetName(n); PlayerPrefs.SetInt("profileSet", 1); }
+        PlayerPrefs.Save();
+        if (PlayerPrefs.GetInt("profileSet", 0) == 0) AfterSplashLocal();
+        else if (PlayerPrefs.GetInt("customDone", 0) == 0) GoPage(Page.Customize);
+        else GoHome();
+    }
+
+    void AfterSplashLocal()
+    {
         if (PlayerPrefs.GetInt("profileSet", 0) == 0) { page = Page.Welcome; welcomeT0 = Time.unscaledTime; nameTyped = ""; MenuProfile.SetName(""); }
         else GoHome();
     }

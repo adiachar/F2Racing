@@ -1,0 +1,9 @@
+# HTTPS for the game (a free certificate from Let's Encrypt, renewed by itself) in front of Nakama's API and socket.
+{$DOMAIN} {
+	encode gzip
+	# the client's real address, always: a phone can't fake it (the sign-in limit counts per address)
+	reverse_proxy nakama:7350 {
+		header_up X-Forwarded-For {remote_host}
+	}
+	# no access log: the socket's URL carries the session token
+}

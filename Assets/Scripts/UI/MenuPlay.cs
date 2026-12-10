@@ -76,7 +76,7 @@ public sealed partial class MenuUI
             if (step == StepMode)
             {
                 var nr = NextRect(f, nx); float mx = f.x0 + U(122);
-                if (MultiStrip(new Rect(mx, f.actY - U(22), nr.x - U(26) - mx, U(44)))) GoPage(Page.Multi);
+                if (MultiStrip(new Rect(mx, f.actY - U(22), nr.x - U(26) - mx, U(44)))) { if (MpMenu.Ready) MpMenu.OpenHub(); else GoPage(Page.Multi); }
             }
         }
         return ch;
