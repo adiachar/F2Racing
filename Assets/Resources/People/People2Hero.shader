@@ -41,6 +41,7 @@ Shader "F2/People2Hero"
             sampler2D _MainTex, _NrmTex, _DecTex;
             float4 _DecRect;
             float4 _Pal[24];
+            #include "People2Helm.cginc"
             float4 _F2Caps[36]; float _F2CapN;   // (PeopleCapsules.cs: the hero drivers' helmet / torso / arm capsules; 0 in a race)
 
             // the key light past the capsules: per capsule the closest approach of the ray from p towards the light to its
@@ -75,6 +76,8 @@ Shader "F2/People2Hero"
                 float3 wn : TEXCOORD3; float4 wt : TEXCOORD4; float3 wp : TEXCOORD5;
                 UNITY_FOG_COORDS(6)
                 float occ : TEXCOORD7;
+                float hm : TEXCOORD8;   // 1 on the helmet shell / brow (regions 14, 15): the player's helmet design
+                float3 hv : TEXCOORD9;  // the visor (region 16): z = 1, xy = its own coordinates (People.cs puts them in the vertex colour B, G)
             };
 
             v2f vert (appdata v)
@@ -83,11 +86,15 @@ Shader "F2/People2Hero"
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = v.uv;
                 o.pal = _Pal[(int)(v.color.r * 255.0 + 0.5)];
-                o.acc = _Pal[(int)(v.color.g * 255.0 + 0.5)].rgb;
+                float rg = v.color.r * 255.0;
+                float isV = (rg > 15.5 && rg < 16.5) ? 1.0 : 0.0;
+                o.acc = _Pal[isV > 0.5 ? 0 : (int)(v.color.g * 255.0 + 0.5)].rgb;
                 o.wn = UnityObjectToWorldNormal(v.normal);
                 o.wt = float4(UnityObjectToWorldDir(v.tangent.xyz), v.tangent.w * unity_WorldTransformParams.w);
                 o.wp = mul(unity_ObjectToWorld, v.vertex).xyz;
-                o.occ = v.color.b;   // (pack v3: the hero's occlusion baked in its bind pose; 0 = open)
+                o.hm = (rg > 13.5 && rg < 15.5) ? 1.0 : 0.0;
+                o.hv = float3(v.color.b, v.color.g, isV);
+                o.occ = isV > 0.5 ? 0.0 : v.color.b;   // (pack v3: the hero's occlusion baked in its bind pose; 0 = open)
                 UNITY_TRANSFER_FOG(o, o.pos);
                 return o;
             }
@@ -105,6 +112,9 @@ Shader "F2/People2Hero"
                 float3 d = tex2D(_NrmTex, i.uv).rgb;
                 float amt = saturate(t.a * 2.0), share = saturate(t.a * 2.0 - 1.0);
                 float3 alb = lerp(t.rgb, lerp(i.pal.rgb, i.acc, share) * t.rgb * 2.0, amt);
+                // the player's helmet design (People2Helm.cginc): the masks give the colours, the atlas and its detail normals step aside
+                float hd = 0.0;   // 1 on a helmet design's paint
+                UNITY_BRANCH if (i.hm > 0.5 && _Pal[23].w > 1.5) { alb = F2HelmAlbedo(i.uv, _Pal[23].w); d = float3(0.5, 0.5, 1.0); amt = 0.0; hd = 1.0; }
                 float gloss = i.pal.a;
                 float matte = 1.0 - saturate(gloss * 3.0);
                 // dyed cloth is never as pure as paint: the matte team colour a little greyer (not the lacquered helmet)
@@ -142,12 +152,12 @@ Shader "F2/People2Hero"
                 float nv = saturate(dot(n, V));
                 float fr = 1.0 - nv; fr *= fr;
                 float3 R = reflect(-V, n);
-                float3 refl = ShadeSH9(float4(R, 1.0)) * (gloss * gloss) * (0.15 + 0.6 * fr) * ao;
+                float3 refl = ShadeSH9(float4(R, 1.0)) * (gloss * gloss) * (0.15 + 0.6 * fr) * ao * (1.0 - 0.88 * hd);
                 // lacquer (helmet shell, visor): two studio soft boxes in the reflection, an overhead strip and a side panel
                 float lac = saturate((gloss - 0.55) * 3.0);
                 float box = smoothstep(0.78, 0.92, R.y) * (1.0 - smoothstep(0.22, 0.40, abs(R.x)))
                           + 0.5 * smoothstep(0.80, 0.93, R.x) * (1.0 - smoothstep(0.15, 0.35, abs(R.y)));
-                refl += box * lac * (0.30 + 0.30 * fr) * (0.5 * _LightColor0.rgb + 0.3);
+                refl += box * lac * (0.30 + 0.30 * fr) * (0.5 * _LightColor0.rgb + 0.3) * (1.0 - 0.85 * hd);   // (a design's paint keeps its colour: the studio boxes only touch it lightly)
                 // fabric sheen: soft light skimming the cloth at grazing angles, tinted by the cloth (matte parts only)
             #if defined(F2_ULTRA_SHADOWS)
                 float kocc = 1.0 - 0.2 * occ;    // (Ultra: real shadows on the key light, only the folds' share)
@@ -157,12 +167,19 @@ Shader "F2/People2Hero"
                 float kocc = (1.0 - 0.3 * occ) * F2Capsules(i.wp + N0 * 0.025, L);
             #endif
                 float3 sheen = alb * (fr * fr * 0.5 + fr * 0.12) * (diff * kocc * _LightColor0.rgb * 0.6 + amb * 0.5) * matte;   // (softer: the previews' cloth has no velvet rim)
-                float3 lit = (diff * kocc * _LightColor0.rgb + amb * 0.9) * (0.35 + 0.65 * cav);   // (ambient 1.1 -> 0.9: more shape from the key light, less flat fill)
+                float3 lit = (diff * kocc * _LightColor0.rgb + amb * 0.9) * (0.35 + 0.65 * cav) * (1.0 - 0.25 * hd);   // (ambient 1.1 -> 0.9: more shape from the key light, less flat fill; a design's paint a little less lit: saturated colours stay below the shoulder)
                 // (Adi: "the chest sides look off": the white side panels, side-on to the camera and lit as brightly as
                 // the front by the studio's rims, read as holes cut through to the page) matte cloth turning away from
                 // the camera falls off a little, as round a form under a soft box
                 float form = lerp(1.0, 0.80 + 0.20 * sqrt(nv), matte);
-                float3 col = alb * lit * form + sheen * cav + (spec * kocc * _LightColor0.rgb + refl) * cav + fr * 0.04 * amb;
+                float3 hl = lerp(_LightColor0.rgb, min(_LightColor0.rgb, 1.0), hd);   // (a design's highlight: never brighter than the paint)
+                float3 col = alb * lit * form + sheen * cav + (spec * kocc * hl + refl) * cav + fr * 0.04 * amb;
+                // the helmet design's mirror visor (People2Helm.cginc): a dichroic gradient with a sun strip, not the flat smoked glass
+                UNITY_BRANCH if (i.hv.z > 0.5 && _Pal[23].w > 1.5)
+                {
+                    float3 e = ShadeSH9(float4(R, 1.0)) * 0.9 * ao + box * (0.5 * _LightColor0.rgb + 0.3) * 1.8;
+                    col = F2VisorColour(i.pal.rgb, _Pal[23].rgb, saturate(i.hv.y), R, nv, diff * kocc, e, spec * kocc * _LightColor0.rgb);
+                }
                 // a camera's shoulder (Adi: under the bright menu light the suit looked flat and fake, the red at full
                 // strength and the white blown out): the brightest channel rolls off above 0.5 towards 0.88 with the hue
                 // kept, so lit white still shows its folds, and strong highlights lose a little colour as on film
@@ -176,7 +193,7 @@ Shader "F2/People2Hero"
                 e = max(m - kn, 0.0);
                 float m2 = m - e + cl * (1.0 - exp(-e / cl));
                 cg *= m2 / m;
-                cg = lerp(cg, float3(m2, m2, m2), lerp(0.25, 0.4, matte) * saturate(e * 1.5));
+                cg = lerp(cg, float3(m2, m2, m2), lerp(0.25, 0.4, matte) * saturate(e * 1.5) * (1.0 - 0.7 * hd));   // (lacquered paint keeps its colour in the highlights)
                 col = cg / ex;
                 fixed4 c = fixed4(col, 1);
                 UNITY_APPLY_FOG(i.fogCoord, c);

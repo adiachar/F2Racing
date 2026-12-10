@@ -35,6 +35,7 @@ public partial class GameManager
         cars = Mathf.Clamp(cars, 1, StartGrid.Slots);
         playerSlot = g == 0 ? cars - 1 : g == 1 ? UnityEngine.Random.Range(0, cars) : g == 2 ? 0 : Mathf.Min(g - 2, cars - 1);
         int q = GridSlotOverride(cars); if (q >= 0) playerSlot = q; // the qualifying result (Qualifying.cs)
+        if (online) playerSlot = OnlineGridSlot(); // a room's grid (GameManagerOnline.cs)
     }
 
     // rival k (0-based) takes the k-th free slot; also rolls his reaction time
@@ -59,9 +60,9 @@ public partial class GameManager
     void StartReset()
     {
         PreRaceAbort(); FormAbort(); // a new start drops a running pre-race intro (PreRace.cs) or formation lap (GameManagerFormation.cs)
-        jumped = false; gridThr = 0;
+        jumped = false; gridThr = 0; startSerial++; // (Commentary.cs: a new start)
         gridX = car.x; gridY = car.y; gridRpm = car.cfg.idleRpm;
-        Countdown = GridStart ? GridWait + 4 + UnityEngine.Random.Range(0.2f, 3.0f) : 0;
+        Countdown = GridStart ? (online ? OnlineCountdown() : GridWait + 4 + UnityEngine.Random.Range(0.2f, 3.0f)) : 0; // a room: the same lights on every phone (GameManagerOnline.cs)
         StartTyresReset(); // the starting-tyres card on the grid (TyrePit.cs): needs Countdown / GridStart
         if (track != null && world != null)
         {

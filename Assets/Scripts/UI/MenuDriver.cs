@@ -24,6 +24,9 @@ public static class MenuProfile
         "—", "Argentina", "Australia", "Austria", "Belgium", "Brazil", "Canada", "China", "Denmark", "Finland", "France",
         "Germany", "Great Britain", "Ireland", "Italy", "Japan", "Mexico", "Monaco", "Netherlands", "New Zealand", "Norway",
         "Poland", "Portugal", "South Africa", "Spain", "Sweden", "Switzerland", "Thailand", "United States",
+        // appended (saved indices stay valid): more countries, typed or stepped to on the first-launch page
+        "India", "Indonesia", "Malaysia", "Singapore", "South Korea", "Vietnam", "Philippines", "Pakistan", "Bangladesh", "Sri Lanka", "Nepal",
+        "United Arab Emirates", "Saudi Arabia", "Qatar", "Turkey", "Egypt", "Nigeria", "Kenya", "Chile", "Colombia", "Peru", "Czechia", "Hungary", "Greece", "Romania", "Ukraine",
     };
     static bool loaded;
     public static string Name = "Driver", NumStr = "1", LevelStr = "Level 1", XpStr = "0 / 250 XP", SrStr = "70";
@@ -84,18 +87,20 @@ public static class MenuProfile
         Load();
         var rp = Pending; Pending = null;
         Races++;
+        bool dnf = false; // retired (RaceRetire.cs): no finish, place or fastest-lap XP, no win / podium; DR with the quit cost (DriverRating.Race)
+        if (rows != null) for (int i = 0; i < rows.Length; i++) if (rows[i].player) dnf = rows[i].dnf;
         bool field = cars > 1;
-        if (field && pos == 1) Wins++;
-        if (field && pos <= 3) Podiums++;
+        if (field && pos == 1 && !dnf) Wins++;
+        if (field && pos <= 3 && !dnf) Podiums++;
         var o = new RaceOutcome { xpBefore = Xp, levelBefore = Level, srBefore = Sr, gradeBefore = Grade };
 
         // ---- XP: (label, value) sources, the biggest three are listed
         int laps = rp != null ? rp.laps : 0, ot = rp != null ? Mathf.Min(rp.overtakes, Progression.MaxOvertakes) : 0, cl = rp != null ? rp.cleanLaps : 0;
-        int xPos = field ? Mathf.Max(0, cars - pos) * Progression.XpPerPlace + (pos == 1 ? Progression.XpWin : pos <= 3 ? Progression.XpPodium : 0) : 0;
+        int xPos = field && !dnf ? Mathf.Max(0, cars - pos) * Progression.XpPerPlace + (pos == 1 ? Progression.XpWin : pos <= 3 ? Progression.XpPodium : 0) : 0;
         bool pole = PolePending && field && rp != null && rp.fromPole; PolePending = false;
         var names = new[] { "Finish", "Position", "Laps", "Overtakes", "Clean laps", "Pole", "Fastest lap" };
-        var vals = new[] { Progression.XpFinish, xPos, laps * Progression.XpPerLap, ot * Progression.XpOvertake, cl * Progression.XpCleanLap,
-                           pole ? Progression.XpPole : 0, field && fastest ? Progression.XpFastest : 0 };
+        var vals = new[] { dnf ? 0 : Progression.XpFinish, xPos, laps * Progression.XpPerLap, ot * Progression.XpOvertake, cl * Progression.XpCleanLap,
+                           pole ? Progression.XpPole : 0, field && fastest && !dnf ? Progression.XpFastest : 0 };
         int gain = 0; foreach (int v in vals) gain += v;
         int raw = gain; gain = Progression.WithDifficulty(gain, XpMult); // harder difficulty = more XP
         Xp += gain;
@@ -287,6 +292,7 @@ public sealed partial class MenuUI
     // ================================================================== driver
     void DrawDriverPage()
     {
+        if (countryOpen) { DrawCountryOverlay(); return; }
         MenuProfile.Load();
         // no page fill: the studio camera clears to the page colour and the driver stands in the middle
         var f = Masthead(UiKit.NavDriver);
@@ -317,9 +323,7 @@ public sealed partial class MenuUI
         if (num != MenuProfile.Num) MenuProfile.SetNum(num);
         y += U(64);
         UiKit.Kicker(new Rect(ix, y, iw, U(13)), "Country", 8.5f);
-        string cn = MenuProfile.Countries[MenuProfile.Country];
-        int ci = UiKit.Stepper(new Rect(ix, y + U(15), iw, U(40)), cn, MenuProfile.Country, MenuProfile.Countries.Length);
-        if (ci != MenuProfile.Country) MenuProfile.SetCountry(ci);
+        CountryField(new Rect(ix, y + U(15), iw, U(40)));
         y += U(66);
 
         // level and XP (a blue line)
@@ -333,6 +337,9 @@ public sealed partial class MenuUI
         Ladder(ix, y, half, "Driver rating", MenuProfile.DrStr, DriverRating.Grades, MenuProfile.DrGrade);
         Ladder(ix + half + U(16), y, half, "Safety rating", MenuProfile.SrStr, Progression.GradesUp, 5 - MenuProfile.Grade);
         UiKit.PopAlpha();
+
+        // the helmet page (MenuHelmet.cs)
+        if (UiKit.Link(new Rect(x0, y0 + U(268), lw, U(44)), "Helmet", "Designs and colours \u203a")) GoPage(Page.Helmet);
 
         // ---- the action row: Back, and the career stats on the right
         if (UiKit.Link(new Rect(x0, f.actY - U(22), U(96), U(44)), "\u2039  Back", "Home")) Back();
@@ -362,7 +369,12 @@ public sealed partial class MenuUI
     }
 
     // shot mode (DebugShots.cs menu=home|driver): open a menu page
-    internal void ShotPage(bool driver) { if (driver) GoPage(Page.Driver); else GoHome(); }
+    internal static int ShotFirst, ShotCustCat;   // DebugShots menu=welcome (1) | custom (2): the first-launch pages; custcat=0..4
+    internal void ShotPage(bool driver)
+    {
+        if (ShotFirst > 0) { creditsDone = true; if (ShotFirst == 1) { page = Page.Welcome; welcomeT0 = Time.unscaledTime; } else { GoPage(Page.Customize); custCat = Mathf.Clamp(ShotCustCat, 0, CatCount - 1); } return; }
+        if (driver) GoPage(ShotHelmetFlag ? Page.Helmet : Page.Driver); else GoHome();
+    }
     internal void ShotSetup(bool more) { mode = ModeQuick; GoPlay(StepSetup, 1); setupMore = more; } // DebugShots menu=setup more=0|1
     internal void ShotPlay(int toStep, int m) { mode = Mathf.Clamp(m, 0, ModeNames.Length - 1); GoPlay(toStep, 1); } // DebugShots menu=mode|circuit
     internal bool shotHoldLoad;                                                     // DebugShots menu=loading: the page stays up, nothing is built
@@ -380,6 +392,12 @@ public sealed partial class MenuUI
     // frame while typing)
     void NameField(Rect r)
     {
+        EnsureNameStyle();
+        if (nameTyped == null) nameTyped = MenuProfile.Typed;
+        NameFieldDraw(r);
+    }
+    void EnsureNameStyle()
+    {
         if (nameStyle == null || nameStyleH != Screen.height)
         {
             nameStyleH = Screen.height;
@@ -395,7 +413,9 @@ public sealed partial class MenuUI
             GUI.skin.settings.cursorColor = UiKit.Red;
             GUI.skin.settings.selectionColor = UiKit.A(UiKit.Red, 0.25f);
         }
-        if (nameTyped == null) nameTyped = MenuProfile.Typed;
+    }
+    void NameFieldDraw(Rect r)
+    {
         bool focused = GUIUtility.keyboardControl != 0; // the only keyboard control on the page (no per-frame string)
         if (focused) UiKit.SlantFrame(r, UiKit.Red, UiKit.Paper, Mathf.Max(2f, Mathf.Round(U(1.4f))));
         else UiKit.Slant(r, UiKit.Chip);

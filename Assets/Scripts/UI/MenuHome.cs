@@ -3,10 +3,10 @@
 // backdrop behind him (MenuStripes.cs: a dark grey floor ellipse under his feet, two thin livery lines right of him in
 // the accent and mid grey, leaning 22°, passing behind the next-race card).
 // Layout (the "F · Soft dark — Home" mockup (FHome.dc.html), 1200 x 540 px = 2400 x 1080 at 0.5x; 1 px = 0.72 units):
-//  * masthead: "APEX/WORLD SERIES" (the slash in the accent) and the dark nav pill (PLAY raised grey: Home is where play starts)
+//  * masthead: "REAL/GRID GP" (the slash in the accent) and the dark nav pill (PLAY raised grey: Home is where play starts)
 //  * left: the driver's number "01" in heavy italic with a thin accent bar, his name, LEVEL with a thin line
 //    and the XP, the driver rating and the safety rating as quiet type (a grey caption, the grade in heavy italic, the
-//    value) split by a hairline; the whole block opens the Driver page. Under it, above the tiles: the licence credits
+//    value) split by a hairline; the whole block opens the Driver page. (The licence credits moved to a splash before Home: MenuCredits.cs)
 //  * right: the next race as a dark grey slanted card (a page-colour gap round it): a red kicker ("NEXT · QUICK RACE"; the
 //    round in a championship), the circuit in off-white italic capitals, laps / pole / weather, the circuit outline in off-white;
 //    a tap changes it (the Circuit step, or the career hub)
@@ -25,6 +25,15 @@ public sealed partial class MenuUI
     static readonly int[] HomeTileOrder = { ModeChampionship, ModeWeekend, ModePractice, ModeQuick }; // the tiles: the first three that are not the current mode
     readonly int[] homeTiles = new int[3]; readonly string[] homeTileSub = new string[3];
     int homeMap = -1;
+    // the first time Home opens in a launch its parts slide in one after another (Adi, Dec 8: slight, premium); after ~2 s
+    // this is 1 and the old short fade applies again. No allocation: three floats.
+    float homeT0 = -1f;
+    float Intro(int n)
+    {
+        float age = Time.unscaledTime - homeT0;
+        if (age > 2f) return UiKit.Enter(KeyHome, n);
+        return UiKit.EaseOut((age - 0.06f * n - 0.05f) / 0.6f);
+    }
 
     // the home page's strings: rebuilt when the mode, circuit, race length, weather, time, season or profile changes
     void HomeStrings(int map)
@@ -82,6 +91,9 @@ public sealed partial class MenuUI
         // no page fill: the studio camera clears to the page colour, the backdrop and the driver stand in the middle
         var f = Masthead(UiKit.NavPlay);
         HomeStrings(map);
+        if (homeT0 < 0f) homeT0 = Time.unscaledTime;
+        if (Time.unscaledTime - homeT0 < 2f) UiKit.Busy(0.1f);
+        UiKit.Opened(KeyHome);
         float y0 = f.safe.y, x0 = f.x0, x1 = f.x1;
         var ch = Choice.None;
 
@@ -100,18 +112,18 @@ public sealed partial class MenuUI
 
         // ---- left: the driver (number, name, level, DR / SR) -> Driver page
         float lw = Mathf.Min(U(262), f.w * 0.32f);
-        float e0 = UiKit.Enter(KeyHome, 0, 0.05f, 0.45f);
+        float e0 = Intro(0);
         UiKit.PushAlpha(e0);
-        var block = UiKit.Slide(new Rect(x0 + U(3), y0 + U(62), lw, U(196)), e0, -10f);
+        var block = UiKit.Slide(new Rect(x0 + U(3), y0 + U(62), lw, U(196)), e0, -34f);
         bool hitDriver = DriverBlock(block, y0, true);
         UiKit.PopAlpha();
         if (hitDriver) GoPage(Page.Driver);
 
         // ---- right: the next race, a dark grey slanted card with a page-colour gap round it
         float rw = Mathf.Min(U(260), f.w * 0.33f);
-        float e1 = UiKit.Enter(KeyHome, 1, 0.05f, 0.45f);
+        float e1 = Intro(1);
         UiKit.PushAlpha(e1);
-        var card = UiKit.Slide(new Rect(x1 - U(6) - rw, y0 + U(72), rw, U(154)), e1, 10f);
+        var card = UiKit.Slide(new Rect(x1 - U(6) - rw, y0 + U(72), rw, U(154)), e1, 34f);
         if (NextCard(card)) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepCircuit, 1); }
         UiKit.PopAlpha();
 
@@ -119,26 +131,28 @@ public sealed partial class MenuUI
         studio.Spin(new Rect(block.xMax + U(8), f.head + U(4), card.x - U(8) - block.xMax - U(8), ty - U(8) - f.head - U(4)));
 
         // ---- the tiles (the modes RACE does not start) and RACE, the one coloured block
-        float ea = UiKit.Enter(KeyHome, 3, 0.04f, 0.45f);
-        UiKit.PushAlpha(ea);
-        float lx = bx0;
+                float lx = bx0;
         for (int i = 0; i < 3; i++)
         {
             int m = homeTiles[i];
             float w = Mathf.Max(U(141), UiKit.TileWidth(ModeNames[m], homeTileSub[i], th)) * tk;
-            if (UiKit.Tile(UiKit.Rise(new Rect(lx, ty, w, th), ea, 8f), ModeIcon(m), ModeNames[m], homeTileSub[i]))
+            float ei = Intro(2 + i);
+            UiKit.PushAlpha(ei);
+            bool tHit = UiKit.Tile(UiKit.Rise(new Rect(lx, ty, w, th), ei, 18f), ModeIcon(m), ModeNames[m], homeTileSub[i]);
+            UiKit.PopAlpha();
+            if (tHit)
             {
                 mode = m; PlayerPrefs.SetInt("gameMode", mode);
                 if (m == ModeChampionship) season.Open(); else GoPlay(StepCircuit, 1);
             }
             lx += w + gap;
         }
-        if (UiKit.BlackButton(UiKit.Rise(race, ea, 8f), homeRace, 18.8f)) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepSetup, 1); } // the career: straight to its hub
+        float er = Intro(5);
+        UiKit.PushAlpha(er);
+        bool raceHit = UiKit.BlackButton(UiKit.Rise(race, er, 18f), homeRace, 18.8f);
         UiKit.PopAlpha();
+        if (raceHit) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepSetup, 1); } // the career: straight to its hub
 
-        // ---- the licence credits for the people, car and steering-wheel models (CC BY / MIT) and the map data: always on
-        // Home, a small wrapped block above the tiles
-        HomeCredits(x0 + U(3), block.yMax + U(4), ty - U(8), e0);
         return ch;
     }
 
@@ -183,21 +197,4 @@ public sealed partial class MenuUI
         return hit;
     }
 
-    // the credits block: wrapped small grey text from (x, top) down to bottom, as wide as the stripes leave free
-    int credKey; float credSize = 6f, credH;
-    void HomeCredits(float x, float top, float bottom, float alpha)
-    {
-        // as wide as the left column allows: clear of the floor ellipse under the driver (screen centre) and the lines
-        float w = Mathf.Min(U(270), Mathf.Min(MenuStripes.ClearLeftOf(bottom), Screen.width * 0.5f - U(100)) - U(14) - x);
-        if (w < U(60) || bottom - top < U(12)) return;
-        int key = Mathf.RoundToInt(w) * 7919 + Mathf.RoundToInt(bottom - top) * 31 + Screen.height;
-        if (key != credKey)
-        {
-            credKey = key; credSize = 6.2f;
-            while (credSize > 4.6f && UiKit.Height(HomeCredit, UiKit.Body, credSize, w) > bottom - top) credSize -= 0.2f;
-            credH = UiKit.Height(HomeCredit, UiKit.Body, credSize, w);
-        }
-        UiKit.Text(new Rect(x, bottom - credH, w, credH + U(2)), HomeCredit, UiKit.Body, credSize, UiKit.A(UiKit.InkMuted, alpha), TextAnchor.UpperLeft, true);
-    }
-    const string HomeCredit = People.Credit + "\n" + CarModel.CarCredit + "\n" + CarModel.WheelCredit + "  ·  " + RealWorld.Attribution;
 }

@@ -361,7 +361,8 @@ public static class UiKit
         return age;
     }
     // entry animation for the n-th element on a screen: 0..1 over ~0.35 s, staggered
-    public static float Enter(string screen, int n, float stagger = 0.04f, float dur = 0.35f) => EaseOut((Opened(screen) - n * stagger) / dur);
+    // minimal motion (Adi, Dec 6): no stagger, a short 0.12 s fade-in, and callers' small slides become invisible
+    public static float Enter(string screen, int n, float stagger = 0.04f, float dur = 0.35f) => Mathf.Clamp01(Opened(screen) / 0.12f);
 
     // ---------- touch ----------
     // The press logic of every control here: a press inside r makes it the hot control, it fires on release inside
@@ -388,7 +389,7 @@ public static class UiKit
                 break;
         }
         bool down = GUIUtility.hotControl == id && r.Contains(e.mousePosition);
-        press = Anim(id, down ? 1f : 0f, 22f);
+        press = Anim(id, down ? 1f : 0f, 40f); // a quick tone change, no more
         return clicked;
     }
 
@@ -403,6 +404,53 @@ public static class UiKit
     // 0-3 are drawn from rects (no textures; the HUD and captions use them). 4+ are white line icons (24-unit grid,
     // 2-unit stroke, round caps: arrow, trophy, flag, stopwatch, bolt, check, chevrons, plus, minus) rasterised ONCE
     // into a small texture each (128 px, mipmapped, anti-aliased) the first time they are drawn, then tinted.
+    // ---------- glyphs and thumbnails (Settings): two baked atlases in Resources/Ui (Tools/UiIcons/build_atlas.py), loaded once ----------
+    // UiIcons.png: 8x8 cells of white icons (Phosphor MIT, Lucide ISC; credits in the in-game licence text), order = GlyphNames.
+    // UiThumbs.png: 4x4 cells of 2:1 game shots (graphics level, 3D resolution). Both are tinted / drawn with one call, no per-frame work.
+    public static readonly string[] GlyphNames = { "gfx", "tire", "grab", "brake", "line", "chase", "far", "cockpit", "tv", "halo", "tilt", "drag", "sound", "shadow",
+        "monitor", "steer", "sliders", "gauge", "camera", "eye", "flag", "vibrate", "trophy", "map", "timer", "headset", "carside", "user", "warn", "palette",
+        "restart", "exit", "film", "ruler", "back", "check", "cross", "speed", "bolt", "mic",
+        "sens", "curve", "maxlock", "center", "swap", "deadzone", "angle", "pulse", "smooth", "pedal", "chart", "wind", "scales", "merge", "engine", "lockc", "unlock", "up", "down", "vert",
+        "compass", "corners", "aperture", "jolt",
+        // UiIcons2.png (4x4 cells, glyphs 64..): the driver's kit (Tools/UiIcons/build_atlas2.py; Phosphor MIT, Material Symbols Apache 2.0)
+        "suit", "helmet", "visor", "glove", "boot" };
+    static Texture2D glyphTex, glyph2Tex, thumbTex;
+    public static int GlyphIndex(string name) { for (int i = 0; i < GlyphNames.Length; i++) if (GlyphNames[i] == name) return i; return -1; }
+    public static void Glyph(Rect r, int idx, Color c)
+    {
+        if (idx < 0 || c.a <= 0.002f) return;
+        var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        if (idx >= 64)
+        {
+            if (glyph2Tex == null) { glyph2Tex = Resources.Load<Texture2D>("Ui/UiIcons2"); if (glyph2Tex == null) return; }
+            int j = idx - 64; var oc2 = GUI.color; GUI.color = TintOf(c);
+            GUI.DrawTextureWithTexCoords(r, glyph2Tex, new Rect((j % 4) * 0.25f, 1f - (j / 4 + 1) * 0.25f, 0.25f, 0.25f));
+            GUI.color = oc2; return;
+        }
+        if (glyphTex == null) { glyphTex = Resources.Load<Texture2D>("Ui/UiIcons"); if (glyphTex == null) return; }
+        var oc = GUI.color; GUI.color = TintOf(c);
+        GUI.DrawTextureWithTexCoords(r, glyphTex, new Rect((idx % 8) * 0.125f, 1f - (idx / 8 + 1) * 0.125f, 0.125f, 0.125f));
+        GUI.color = oc;
+    }
+    // a country flag from UiFlags.png (512x512, cells of 64x64, the flag 64x48 at the top; cell = MenuProfile.Countries index)
+    static Texture2D flagTex;
+    public static void Flag(Rect r, int idx)
+    {
+        if (idx <= 0 || idx >= 64) return;
+        var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        if (flagTex == null) { flagTex = Resources.Load<Texture2D>("Ui/UiFlags"); if (flagTex == null) return; }
+        GUI.DrawTextureWithTexCoords(r, flagTex, new Rect((idx % 8) * 0.125f, 1f - (idx / 8) * 0.125f - 0.09375f, 0.125f, 0.09375f));
+    }
+    public static void Thumb(Rect r, int idx, float alpha = 1f)
+    {
+        if (idx < 0) return;
+        var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        if (thumbTex == null) { thumbTex = Resources.Load<Texture2D>("Ui/UiThumbs"); if (thumbTex == null) return; }
+        var oc = GUI.color; var c = oc; c.a *= alpha; GUI.color = c;
+        GUI.DrawTextureWithTexCoords(r, thumbTex, new Rect((idx % 4) * 0.25f, 1f - (idx / 4 + 1) * 0.25f, 0.25f, 0.25f));
+        GUI.color = oc;
+    }
+
     public const int IconSettings = 0, IconClose = 1, IconBack = 2, IconNext = 3;
     public const int IconArrow = 4, IconTrophy = 5, IconFlag = 6, IconStopwatch = 7, IconBolt = 8, IconCheck = 9,
                      IconChevL = 10, IconChevR = 11, IconPlus = 12, IconMinus = 13, IconUp = 14, IconDown = 15, IconCount = 16;
@@ -651,10 +699,10 @@ public static class UiKit
     public static void Kicker(Rect r, string s, float size = 10.5f, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, Caps(s), Heavy, size * 0.92f, InkSub, anchor);
     public static void Kicker(Rect r, string s, Color c, float size = 10.5f, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, Caps(s), Heavy, size * 0.92f, c, anchor);
 
-    // ---------- the masthead: "APEX/WORLD SERIES" (tap = Home) and the nav as a dark pill, the page's item a raised grey pill
+    // ---------- the masthead: "REAL/GRID GP" (tap = Home) and the nav as a dark pill, the page's item a raised grey pill
     public const int NavNone = -1, NavPlay = 0, NavDriver = 1, NavSettings = 2, NavHome = 3;
     static readonly string[] NavNames = { "PLAY", "DRIVER", "SETTINGS" };
-    const string BrandA = "APEX", BrandSlash = "/", BrandB = "WORLD SERIES";
+    const string BrandA = "REAL", BrandSlash = "/", BrandB = "GRID GP";
     const float BrandSize = 13f, NavSize = 9.5f;
     // Set by a page that is not MenuUI's (Settings) when its nav is tapped; MenuUI.Draw takes it (then sets it back to NavNone).
     public static int NavRequest = NavNone;

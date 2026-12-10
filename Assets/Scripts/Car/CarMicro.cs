@@ -19,8 +19,8 @@ public static class CarMicro
     // kept, and flagged DontUnloadUnusedAsset: a texture only a global shader property points to is otherwise unloaded at
     // the first scene load (the shader then reads white)
     static Texture2D microTex, printTex;
-    public const string Brand = "BRELTO";     // an invented tyre maker (the same name is on a trackside board)
-    const string Second = "B ZERO";          // its tyre range, the short text at the bottom
+    public const string Brand = "TORVEX";     // an invented tyre maker (the same name is on a trackside board; Dec 2026: was a pun on a real tyre brand)
+    const string Second = "R SPEC";          // its tyre range, the short text at the bottom
     const int PrintW = 1024, PrintH = 48;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]

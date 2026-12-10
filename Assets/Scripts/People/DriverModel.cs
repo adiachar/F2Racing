@@ -585,13 +585,14 @@ public class DriverModel : MonoBehaviour
 
     // sRGB colours: suit (livery primary), trim and gloves (secondary), helmet shell and helmet design. Sent as vectors
     // in linear (the merged path reads them as is), as CarModel does for the rivals.
-    // the player's suit is Adi's design (red, white yoke and sleeve stripes, black panels): fixed, whatever the livery
-    static readonly Color SuitRed = new Color(0.702f, 0.071f, 0.110f), SuitWhite = new Color(0.925f, 0.925f, 0.918f);
+    // the suit is in the team's colours (CarModel.SetLivery passes the car's livery = PlayerSuit.Current, which a session sets
+    // first): the body mesh as the menu / walk / podium suit (People.SuitColours), the pack arms by DriverPalette; Adi's
+    // design (yoke, sleeve stripes, black panels) stays, the colours follow the team. The helmet stays the hero's red.
     public void SetColours(Color suit, Color trim, Color helmA, Color helmB)
     {
         if (mat == null) return;
-        suit = SuitRed; trim = SuitWhite;
-        mat.SetVector("_Color", Lin(suit)); mat.SetVector("_LivB", Lin(trim)); mat.SetVector("_LivC", Vector4.zero);
+        People.SuitColours(new Livery("", suit, trim, trim), out Color bodySuit, out Color bodyTrim);
+        mat.SetVector("_Color", Lin(bodySuit)); mat.SetVector("_LivB", Lin(bodyTrim)); mat.SetVector("_LivC", Vector4.zero);
         mat.SetVector("_HelmA", Lin(helmA)); mat.SetVector("_HelmB", Lin(helmB));
         mat.SetVector("_Axle", Vector4.zero); mat.SetVector("_TyreWD", Vector4.zero);
         mat.SetVector("_GlowF", Vector4.zero); mat.SetVector("_GlowR", Vector4.zero); mat.SetVector("_LightCol", Vector4.zero);
@@ -601,6 +602,7 @@ public class DriverModel : MonoBehaviour
             if (packPal == null) packPal = new Vector4[People.NReg];
             People.DriverPalette(packPal, new Livery("", suit, trim, trim), helmA);
             if (helmNear != null) People.HeroHelmet(packPal); // (the pack helmet: as the menu's, red with the white band)
+            else PlayerKit.Apply(packPal);                     // (his gloves: the colour he picked, PlayerKit.cs; HeroHelmet does it too)
             armsBlock.SetVectorArray("_Pal", packPal);
             armsNear.SetPropertyBlock(armsBlock); armsFar.SetPropertyBlock(armsBlock);
             if (helmNear != null) { helmNear.SetPropertyBlock(armsBlock); helmFar.SetPropertyBlock(armsBlock); }

@@ -35,6 +35,13 @@ public sealed class SettingsUI
         public Item OptionHelp(string[] lines) { optHelp = lines; return this; }
         public Func<float> get; public Action<float> set; public Func<float, string> fmt;
         public Action act; public Func<string> actText;
+        public int icon = -1;                 // the row's glyph (UiKit.GlyphNames); set from the label when not given
+        public int[] optIcon;                 // optional: a glyph per choice
+        public int[] optThumb;                // optional: a thumbnail per choice (UiThumbs.png); the row is taller then
+        public string helpShort, hStr; public float hW, hH;   // hStr / hW / hH: the help text's wrapped height, measured when the text or width changes              // the first sentence of help (made once)
+        public Item Icon(string name) { icon = UiKit.GlyphIndex(name); return this; }
+        public Item OptionIcons(params string[] names) { optIcon = new int[names.Length]; for (int i = 0; i < names.Length; i++) optIcon[i] = UiKit.GlyphIndex(names[i]); return this; }
+        public Item OptionThumbs(params int[] t) { optThumb = t; return this; }
         public Func<string> locked;   // returns why the row cannot be used right now, or null
         public Func<bool> hidden;
         public Item LockedWhen(Func<string> why) { locked = why; return this; }
@@ -74,6 +81,14 @@ public sealed class SettingsUI
     public SettingsUI(List<Tab> tabs, Action commit)
     {
         this.tabs = tabs; this.commit = commit; scroll = new float[tabs.Count];
+        int off = UiKit.GlyphIndex("cross"), on = UiKit.GlyphIndex("check");
+        foreach (var t in tabs) foreach (var it in t.items)
+        {
+            if (it.icon < 0) it.icon = UiKit.GlyphIndex(AutoIcon(it.label));
+            if (it.optIcon == null && it.kind == Kind.Choice && it.options.Length == 2 && it.options[0] == "Off" && it.options[1] == "On") it.optIcon = new[] { off, on };
+            string h = it.help ?? ""; int dot = h.IndexOf(". ", StringComparison.Ordinal);
+            it.helpShort = dot > 8 ? h.Substring(0, dot + 1) : h;
+        }
     }
 
     // ------------------------------------------------------------------ pointer (one finger or the mouse)
@@ -83,7 +98,98 @@ public sealed class SettingsUI
     int evt, mode, pressId = -1, clickId = -1;
     bool pressSlider, pressInList, dirty;
     Vector2 mp, pressPos, origin; float pressScroll; Rect clip;
+    float rowHCur;
+    float RH(Item it) => it.optThumb != null ? rowHCur * 1.9f : rowHCur;
+    float TotalH(Tab t) { float h = rowHCur; foreach (var it in t.items) if (it.hidden == null || !it.hidden()) h += RH(it); return h; } // + the reset row
     int resetArmedTab = -1; float resetArmedT = -10, resetDoneT = -10;
+
+    // a glyph for each setting, from its label (made once, in the constructor)
+    static string AutoIcon(string l)
+    {
+        l = l.ToLowerInvariant();
+        switch (l)
+        {
+            case "steering": return "steer";
+            case "steering sensitivity": return "sens";
+            case "steering curve": return "curve";
+            case "maximum steering lock": return "maxlock";
+            case "return to centre": return "center";
+            case "steering at speed": return "speed";
+            case "tilt direction": return "swap";
+            case "tilt centre": return "compass";
+            case "tilt dead zone": return "deadzone";
+            case "tilt for full lock": return "angle";
+            case "tilt response": return "pulse";
+            case "tilt smoothing": return "smooth";
+            case "throttle pedal": return "bolt";
+            case "brake pedal": return "pedal";
+            case "brake sensitivity": return "gauge";
+            case "brake curve": return "chart";
+            case "difficulty": return "trophy";
+            case "career restarts": return "restart";
+            case "traction control": return "tire";
+            case "abs brakes": return "lockc";
+            case "steering assist": return "grab";
+            case "braking assist": return "brake";
+            case "racing line": return "line";
+            case "car": return "carside";
+            case "tyre compound": return "tire";
+            case "aero balance": return "wind";
+            case "brake bias": return "scales";
+            case "brake migration": return "merge";
+            case "engine braking": return "engine";
+            case "diff lock, on throttle": return "lockc";
+            case "diff lock, off throttle": return "unlock";
+            case "front ride height": return "up";
+            case "rear ride height": return "down";
+            case "camera": return "camera";
+            case "chase field of view": return "aperture";
+            case "cockpit field of view": return "eye";
+            case "cockpit seat height": return "vert";
+            case "cockpit seat position": return "cockpit";
+            case "camera shake": return "vibrate";
+            case "braking jolt": return "jolt";
+            case "halo cam: helmet in view": return "halo";
+            case "halo in cockpit": return "far";
+            case "look back button": return "back";
+            case "tilt lock": return "tilt";
+            case "graphics level": return "gfx";
+            case "frame rate": return "speed";
+            case "3d resolution": return "monitor";
+            case "resolution scale": return "corners";
+            case "shadows": return "shadow";
+            case "show fps": return "gauge";
+            case "render stats (debug)": return "chart";
+            case "performance graph (debug)": return "pulse";
+            case "sound": return "sound";
+            case "master volume": return "sliders";
+            case "engine volume": return "engine";
+            case "tyre volume": return "tire";
+            case "effects volume": return "pulse";
+            case "team radio": return "headset";
+            case "commentary": return "mic";
+            case "commentary volume": return "chart";
+            case "speed units": return "gauge";
+            case "driver read-out": return "user";
+            case "map": return "map";
+            case "timing tower": return "chart";
+            case "sector times": return "timer";
+            case "live delta": return "pulse";
+            case "damage": return "carside";
+            case "flags & safety car": return "flag";
+            case "race start": return "bolt";
+            case "post-race": return "trophy";
+            case "story": return "film";
+            case "race distance": return "ruler";
+            case "vibration": return "vibrate";
+            case "livery": return "palette";
+            case "restart": return "restart";
+            case "retire from race": return "exit";
+            case "leave": return "back";
+            case "reset progress (debug)": return "warn";
+        }
+        return "sliders";
+    }
 
     static int EventKind(Event e)
     {
@@ -196,12 +302,12 @@ public sealed class SettingsUI
         float listH = f.foot - S(8) - bodyY;
         var view = new Rect(cx, bodyY, cw, listH);
         float lw = Mathf.Min(cw * 0.42f, S(300)), ctlW = cw - lw - S(10);
-        float rowH = lw < S(220) ? S(70) : S(60); // a narrow label column (4:3 screens): room for three lines of help
+        float rowH = lw < S(220) ? S(70) : S(60); rowHCur = rowH; // a narrow label column (4:3 screens): room for three lines of help
         tab = Mathf.Clamp(tab, 0, tabs.Count - 1);
         var cur = tabs[tab];
         int tabAtStart = tab;
         int shown = 0; foreach (var it in cur.items) if (it.hidden == null || !it.hidden()) shown++;
-        float maxScroll = Mathf.Max(0, shown * rowH - listH);
+        float maxScroll = Mathf.Max(0, TotalH(cur) - listH); // includes the reset row at the end of the list
 
         // ---- pointer state for this event
         clickId = -1;
@@ -237,39 +343,69 @@ public sealed class SettingsUI
         if (nTab != tab) { tab = nTab; resetArmedTab = -1; UiKit.Mark(KeyTabSwitch); }
 
         // ---- rows (a scrolling list); they slide in after a tab switch
-        if (tab != tabAtStart) { cur = tabs[tab]; shown = 0; foreach (var it in cur.items) if (it.hidden == null || !it.hidden()) shown++; maxScroll = Mathf.Max(0, shown * rowH - listH); scroll[tab] = Mathf.Clamp(scroll[tab], 0, maxScroll); }
+        if (tab != tabAtStart) { cur = tabs[tab]; shown = 0; foreach (var it in cur.items) if (it.hidden == null || !it.hidden()) shown++; maxScroll = Mathf.Max(0, TotalH(cur) - listH); scroll[tab] = Mathf.Clamp(scroll[tab], 0, maxScroll); }
         float since = UiKit.Since(KeyTabSwitch);
         GUI.BeginGroup(view);
         origin = view.position; clip = view;
-        int row = 0;
+        int row = 0; float yAcc = 0;
         for (int i = 0; i < cur.items.Count; i++)
         {
             var it = cur.items[i];
             if (it.hidden != null && it.hidden()) continue;
-            float y = row * rowH - scroll[tab]; row++;
-            if (y + rowH < 0 || y > listH) continue;
-            float ra = UiKit.EaseOut((since - (row - 1) * 0.03f) / 0.28f);
+            float rh = RH(it), y = yAcc - scroll[tab]; yAcc += rh; row++;
+            if (y + rh < 0 || y > listH) continue;
+            float ra = UiKit.EaseOut(since / 0.1f); // all rows fade together, no stagger, no slide
             UiKit.PushAlpha(ra);
-            y += S(8) * (1f - ra);
-            string why = it.locked != null ? it.locked() : null;
+                        string why = it.locked != null ? it.locked() : null;
             bool live = why == null;
             int id = tab * 10000 + i * 20;
-            UiKit.Hair(0, cw - S(8), y + rowH - UiKit.HairPx, UiKit.PaperTrack);
+            UiKit.Hair(0, cw - S(8), y + rh - UiKit.HairPx, UiKit.PaperTrack);
             var oc = GUI.color; if (!live) GUI.color = new Color(oc.r, oc.g, oc.b, oc.a * 0.38f);
-            UiKit.Text(new Rect(0, y + S(6), lw - S(10), S(19)), it.label, UiKit.Heavy, UiKit.Fit(it.label, UiKit.Heavy, LabelSize, lw - S(10), 10.5f), UiKit.Fg);
+            // the round icon plate, then the label and one short line, the plate and the text block centred on the row
+            float px = S(38), tx = px + S(10), tw = lw - tx - S(12);
+            string hs = live ? (it.optHelp != null && it.kind == Kind.Choice ? it.optHelp[Mathf.Clamp(Mathf.RoundToInt(it.get()), 0, it.optHelp.Length - 1)] : it.helpShort) : why;
+            if (!ReferenceEquals(hs, it.hStr) || it.hW != tw) { it.hStr = hs; it.hW = tw; it.hH = UiKit.Height(hs, UiKit.Body, HelpSize, tw); }
+            float block = S(19) + S(3) + it.hH, top = y + (rh - block) * 0.5f, pcy = y + rh * 0.5f;
+            UiKit.Rect(new Rect(0, pcy - px * 0.5f, px, px), UiKit.Chip, 999f);
+            UiKit.Glyph(new Rect(px * 0.2f, pcy - px * 0.3f, px * 0.6f, px * 0.6f), it.icon, UiKit.Fg);
+            UiKit.Text(new Rect(tx, top, tw, S(19)), it.label, UiKit.Heavy, UiKit.Fit(it.label, UiKit.Heavy, LabelSize, tw, 10.5f), UiKit.Fg);
             GUI.color = oc;
-            UiKit.Text(new Rect(0, y + S(25), lw - S(12), rowH - S(27)), live ? (it.optHelp != null && it.kind == Kind.Choice ? it.optHelp[Mathf.Clamp(Mathf.RoundToInt(it.get()), 0, it.optHelp.Length - 1)] : it.help) : why, UiKit.Body, HelpSize, live ? UiKit.InkSub : UiKit.BadInk, TextAnchor.UpperLeft, true);
+            UiKit.Text(new Rect(tx, top + S(22), tw, it.hH + S(2)), hs, UiKit.Body, HelpSize, live ? UiKit.InkSub : UiKit.BadInk, TextAnchor.UpperLeft, true);
             if (!live) GUI.color = new Color(oc.r, oc.g, oc.b, oc.a * 0.38f);
-            var cr = new Rect(lw, y + (rowH - S(44)) / 2, ctlW - S(8), S(44));
+            float chH = it.optThumb != null ? rh - S(14) : S(44);
+            var cr = new Rect(lw, y + (rh - chH) / 2, ctlW - S(8), chH);
             if (it.kind == Kind.Slider) DrawSlider(it, cr, id, live);
             else if (it.kind == Kind.Choice) DrawChoice(it, cr, id, live);
             else if (Btn(new Rect(cr.x, cr.y, Mathf.Min(cr.width, S(280)), cr.height), id, it.actText != null ? it.actText() : it.label, LookGlass, live, 12f)) { it.act?.Invoke(); dirty = true; }
             GUI.color = oc;
             UiKit.PopAlpha();
         }
+        // the reset row: the last row of the list (scrolls with it, nothing sticks to the bottom of the screen)
+        {
+            float now0 = Time.realtimeSinceStartup, ry = yAcc - scroll[tab];
+            bool armed0 = resetArmedTab == tab && now0 - resetArmedT < 3f, done0 = now0 - resetDoneT < 1.5f;
+            if (ry < listH && ry + rowH > 0)
+            {
+                string rt0 = UiKit.Upper(done0 ? "Defaults restored" : armed0 ? "Tap again to reset" : "Reset tab to defaults");
+                float rbw0 = UiKit.Width(rt0, UiKit.HeavyItalic, 12.5f) + S(8);
+                var rr0 = new Rect(0, ry + (rowH - S(44)) / 2, rbw0, S(44));
+                if (Btn(rr0, IdReset, null, LookNone, true))
+                {
+                    if (!armed0) { resetArmedTab = tab; resetArmedT = now0; resetDoneT = -10; }
+                    else
+                    {
+                        foreach (var it in cur.items) if (it.resettable && it.kind != Kind.Action) Set(it, it.def);
+                        resetArmedTab = -1; resetDoneT = now0; dirty = true;
+                    }
+                }
+                UiKit.Text(new Rect(rr0.x, rr0.y + S(3), rr0.width, S(20)), rt0, UiKit.HeavyItalic, 12.5f, UiKit.Fg);
+                if (armed0) UiKit.Rect(new Rect(rr0.x, rr0.y + S(21), rbw0 - S(8), Mathf.Max(2f, Mathf.Round(S(2f)))), UiKit.Red);
+                UiKit.Text(new Rect(rr0.x, rr0.y + S(24), S(320), S(18)), armed0 ? "Every row on this tab goes back to its default" : "Every row on this tab, back to its default", UiKit.Body, 11f, UiKit.InkSub);
+            }
+        }
         if (maxScroll > 0)
         {
-            float bar = Mathf.Max(S(20), listH * listH / (shown * rowH)), bw = S(3);
+            float bar = Mathf.Max(S(20), listH * listH / TotalH(cur)), bw = S(3);
             UiKit.Rect(new Rect(cw - bw, S(4), bw, listH - S(8)), UiKit.PaperTrack);
             UiKit.Rect(new Rect(cw - bw, S(4) + (listH - S(8) - bar) * scroll[tab] / maxScroll, bw, bar), mode == Scrolling ? UiKit.Fg : UiKit.InkSub);
         }
@@ -277,26 +413,9 @@ public sealed class SettingsUI
         origin = Vector2.zero; clip = new Rect(0, 0, sw, sh);
 
         // ---- the action row: "Reset tab to defaults" (two taps) and a hint on the left, the red DONE / RESUME right
-        float now = Time.realtimeSinceStartup, ah = S(44), ay = f.actY - ah * 0.5f;
-        float doneW = Mathf.Max(S(150), UiKit.BlackButtonWidth(inRace ? "Resume" : "Done"));
+                float doneW = Mathf.Max(S(150), UiKit.BlackButtonWidth(inRace ? "Resume" : "Done"));
         if (Btn(new Rect(f.x1 - doneW, f.actY - S(24), doneW, S(48)), IdClose, inRace ? "Resume" : "Done", LookAccent, true, 16f)) close = true;
-        bool armed = resetArmedTab == tab && now - resetArmedT < 3f, done = now - resetDoneT < 1.5f;
-        string rt = done ? "Defaults restored" : armed ? "Tap again to reset" : "Reset tab to defaults";
-        string rtu = UiKit.Upper(rt);
-        float rbw = UiKit.Width(rtu, UiKit.HeavyItalic, 12.5f) + S(8);
-        var rr = new Rect(f.x0, ay, rbw, ah);
-        if (Btn(rr, IdReset, null, LookNone, true))
-        {
-            if (!armed) { resetArmedTab = tab; resetArmedT = now; resetDoneT = -10; }
-            else
-            {
-                foreach (var it in cur.items) if (it.resettable && it.kind != Kind.Action) Set(it, it.def);
-                resetArmedTab = -1; resetDoneT = now; dirty = true;
-            }
-        }
-        UiKit.Text(new Rect(rr.x, rr.y + S(3), rr.width, S(20)), rtu, UiKit.HeavyItalic, 12.5f, UiKit.Fg);
-        if (armed) UiKit.Rect(new Rect(rr.x, rr.y + S(21), rbw - S(8), Mathf.Max(2f, Mathf.Round(S(2f)))), UiKit.Red); // armed: a red underline (no small red text)
-        UiKit.Text(new Rect(rr.x, rr.y + S(24), S(300), S(18)), armed ? "Every row on this tab goes back to its default" : maxScroll <= 0 ? "Changes apply at once" : "Drag the list to scroll  ·  changes apply at once", UiKit.Body, 11f, UiKit.InkSub);
+        UiKit.Text(new Rect(f.x0, f.actY - S(9), S(420), S(18)), maxScroll <= 0 ? "Changes apply at once" : "Drag the list to scroll  ·  changes apply at once", UiKit.Body, 11f, UiKit.InkSub);
         UiKit.PopAlpha();
 
         if (evt == EvUp)
@@ -354,18 +473,37 @@ public sealed class SettingsUI
         if ((active && evt == EvDrag) || tap) Set(it, it.min + Mathf.Clamp01((mp.x - (origin.x + x0)) / w) * (it.max - it.min));
     }
 
+    // a choice shown as pictures (graphics level, 3D resolution): a game shot per option, the chosen one framed, its name under it
+    void DrawThumbChoice(Item it, Rect r, int id, bool live, int n, int sel)
+    {
+        float gap = S(8), cw = (r.width - (n - 1) * gap) / n, th = cw * 0.5f, lh = S(16), top = r.center.y - (th + S(6) + lh) * 0.5f;
+        for (int k = 0; k < n; k++)
+        {
+            var cr = new Rect(r.x + k * (cw + gap), top, cw, th + S(6) + lh);
+            bool tapped = Btn(cr, id + 1 + k, null, LookNone, live, SegSize);
+            float on = UiKit.Smooth(id ^ 0x2D000000 ^ (k << 8), k == sel ? 1f : 0f, 30f);
+            var pic = new Rect(cr.x, cr.y, cw, th);
+            UiKit.Rect(pic, UiKit.Chip, 4f);
+            UiKit.Thumb(pic, it.optThumb[k], Mathf.Lerp(0.55f, 1f, on));
+            if (on > 0.01f) UiKit.Outline(new Rect(pic.x - S(1), pic.y - S(1), pic.width + S(2), pic.height + S(2)), new Color(UiKit.Team.r, UiKit.Team.g, UiKit.Team.b, on), 4f, 2f);
+            UiKit.Text(new Rect(cr.x, pic.yMax + S(5), cw, lh), UiKit.Upper(it.options[k]), UiKit.HeavyItalic, SegSize * 0.85f, Color.Lerp(UiKit.InkSub, UiKit.Fg, on), TextAnchor.MiddleCenter);
+            if (tapped && k != sel) Set(it, k);
+        }
+    }
+
     static readonly string[] OffOnNames = { "Off", "On" };
     void DrawChoice(Item it, Rect r, int id, bool live)
     {
         int n = it.options.Length, sel = Mathf.Clamp(Mathf.RoundToInt(it.get()), 0, n - 1);
+        if (it.optThumb != null) { DrawThumbChoice(it, r, id, live, n, sel); return; }
         float gap = S(4), sw = (r.width - (n - 1) * gap) / n;
         bool fits = n <= 5;
-        for (int k = 0; k < n && fits; k++) if (UiKit.Width(UiKit.Upper(it.options[k]), UiKit.HeavyItalic, SegSize * 0.9f) + S(18) > sw) fits = false;
+        for (int k = 0; k < n && fits; k++) if (UiKit.Width(UiKit.Upper(it.options[k]), UiKit.HeavyItalic, SegSize * 0.9f) + S(18) + (it.optIcon != null ? S(20) : 0f) > sw) fits = false;
         if (fits)
         {
             // grey slanted chips; the chosen one black (an Off / On toggle's Off dark grey) and sliding
             bool toggle = n == 2 && it.options[0] == OffOnNames[0] && it.options[1] == OffOnNames[1];
-            float pos = UiKit.Smooth(id ^ 0x1C000000, sel, 16f), ch = S(32), cy0 = r.center.y - ch * 0.5f;
+            float pos = UiKit.Smooth(id ^ 0x1C000000, sel, 60f), ch = S(32), cy0 = r.center.y - ch * 0.5f;
             for (int k = 0; k < n; k++) UiKit.Slant(new Rect(r.x + k * (sw + gap), cy0, sw, ch), UiKit.Chip);
             Color selC = UiKit.Chosen; // the chosen chip raised grey
             UiKit.Slant(new Rect(r.x + pos * (sw + gap), cy0, sw, ch), selC);
@@ -375,7 +513,14 @@ public sealed class SettingsUI
                 bool tapped = Btn(sr, id + 1 + k, null, LookNone, live, SegSize);
                 float on = Mathf.Clamp01(1f - Mathf.Abs(pos - k));
                 string o = UiKit.Upper(it.options[k]);
-                UiKit.Text(new Rect(sr.x, cy0, sr.width, ch), o, UiKit.HeavyItalic, SegSize * 0.9f, Color.Lerp(UiKit.InkSub, UiKit.Fg, on), TextAnchor.MiddleCenter);
+                var tcol = Color.Lerp(UiKit.InkSub, UiKit.Fg, on);
+                if (it.optIcon != null && it.optIcon[k] >= 0)
+                {
+                    float gs = S(15), tw0 = UiKit.Width(o, UiKit.HeavyItalic, SegSize * 0.9f), x0 = sr.center.x - (tw0 + gs + S(5)) * 0.5f;
+                    UiKit.Glyph(new Rect(x0, cy0 + (ch - gs) * 0.5f, gs, gs), it.optIcon[k], Color.Lerp(UiKit.InkSub, UiKit.Team, on));
+                    UiKit.Text(new Rect(x0 + gs + S(5), cy0, tw0 + S(6), ch), o, UiKit.HeavyItalic, SegSize * 0.9f, tcol, TextAnchor.MiddleLeft);
+                }
+                else UiKit.Text(new Rect(sr.x, cy0, sr.width, ch), o, UiKit.HeavyItalic, SegSize * 0.9f, tcol, TextAnchor.MiddleCenter);
                 if (tapped && k != sel) Set(it, k);
             }
             return;

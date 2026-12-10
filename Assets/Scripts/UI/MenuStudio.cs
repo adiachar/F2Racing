@@ -30,7 +30,7 @@ public sealed class MenuStudio
 {
     public const int Layer = 30;
     public const int MenuFps = 30, MenuFpsBusy = 60; // idle / while something moves (UiKit.MenuRate)
-    public const int ShotHome = 0, ShotDriver = 1, ShotHidden = 3;
+    public const int ShotHome = 0, ShotDriver = 1, ShotHelmet = 2, ShotHidden = 3, ShotCustom = 4;
     static readonly Vector3 Origin = new Vector3(0f, -1500f, 0f);
     // stage position (studio frame, metres): the driver at the centre facing the camera (-z)
     static readonly Vector3 DriverAt = Vector3.zero;
@@ -43,8 +43,10 @@ public sealed class MenuStudio
     readonly People.PoseBuf buf = new People.PoseBuf(), buf2 = new People.PoseBuf();
     Camera.CameraCallback preCb, postCb;
     int savedFps = -1; bool fogWas, fogOff;
-    Vector3 camPos, camLook; float camFov; bool camSet; float zoom = 1f, zoomY = 0.8f; // (?zoom= ?zoomy=: closer shots for checking)
+    public float CustomFx = 0.5f; public int CustomFocus;   // the Your driver page: the driver's screen x (0..1) and the part in view (0 body, 1 head, 2 hands, 3 feet)
+    Vector3 camPos, camLook; float camFov; bool camSet; float zoom = 1f, zoomY = 0.8f; bool oldFrame; // (?oldframe=1: the Dec 8 framing, for before/after shots) // (?zoom= ?zoomy=: closer shots for checking)
     float driverYaw, spinVel, dragLastX, dragLastT; bool dragging;
+    int lastShot = -1; float yawGoal, helmYaw = -60f; bool yawEase;   // the Helmet page turns him to a three-quarter view (drag still turns him)
     int gKind = -1, gLast = -1; float gT, gLen, nextG;          // the current gesture (-1 none), its time and length
     int calfR = -1, footR = -1;                                // the right calf and foot bones (People has no constants for them)
     // the menu stance (Adi: "need better stance"): 0 the old relaxed idle, 1 arms folded, 2 hands on hips, 3 one hand
@@ -78,7 +80,7 @@ public sealed class MenuStudio
         if (mainCam != null && mainCam != cam) mainCam.enabled = false; // the circuit is not drawn behind the menu
         if (preCb == null) { preCb = OnPre; postCb = OnPost; }
         Camera.onPreRender += preCb; Camera.onPostRender += postCb;
-        nextG = Time.unscaledTime + 4f; gKind = -1; camSet = false; driverYaw = spinVel = 0f; dragging = false;
+        nextG = Time.unscaledTime + 4f; gKind = -1; camSet = false; driverYaw = spinVel = 0f; dragging = false; lastShot = -1; yawEase = false;
     }
 
     public void Release()
@@ -164,12 +166,13 @@ public sealed class MenuStudio
         if (pose == 5) BuildHelmet(hm);
         if (calfR < 0 || footR < 0) pose = 0;
         bodyYaw = pose == 0 ? 0f : DebugShots.GetF(q, "byaw", -12f); // a quarter turn: his left shoulder towards the camera
+        helmYaw = DebugShots.GetF(q, "hyaw", -60f);                   // the Helmet page's turn (DebugShots hyaw=)
         rig.tr.localRotation = Quaternion.Euler(0f, 180f + bodyYaw, 0f);
         clear = rigSmr != null && rigSmr.sharedMesh != null && rigSmr.sharedMesh.isReadable ? new BodyClear(rig, rigSmr.sharedMesh) : null;
         clipDbg = DebugShots.GetInt(q, "clipdbg", 0) == 1; clipLogT = 0f; useClear = DebugShots.GetInt(q, "clear", 1) == 1;
         hangDrop = DebugShots.GetF(q, "hdrop", 0.97f); hangOut = DebugShots.GetF(q, "hout", 0.09f); hangFwd = DebugShots.GetF(q, "hfwd", 0.15f);
         chestLean = DebugShots.GetF(q, "chest", 2f); shFwd = DebugShots.GetF(q, "shf", 0.06f); shDrop = DebugShots.GetF(q, "shd", 0.006f);
-        zoom = Mathf.Clamp(DebugShots.GetF(q, "zoom", 1f), 1f, 6f); zoomY = DebugShots.GetF(q, "zoomy", 0.8f);
+        zoom = Mathf.Clamp(DebugShots.GetF(q, "zoom", 1f), 1f, 6f); zoomY = DebugShots.GetF(q, "zoomy", 0.8f); oldFrame = DebugShots.Get(q, "oldframe", "0") == "1";
         rigBlock = new MaterialPropertyBlock();
         Dress(liv);
         People.Sample(People.Idle, 0f, buf); rig.Apply(buf);
@@ -199,9 +202,7 @@ public sealed class MenuStudio
     {
         if (rigSmr == null) return;
         People.DriverPalette(pal, l, HelmetCol); // (suit in the team colour, trim on the stripes / belt / cuffs, yellow helmet)
-        // (the hero driver's red race suit (People2 pack, own colours): the helmet in it, red with a white band)
-        Color hr = new Color(0.80f, 0.06f, 0.09f).linear, hw = new Color(0.93f, 0.93f, 0.92f).linear;
-        pal[People.RHelmet] = new Vector4(hr.r, hr.g, hr.b, 0.8f); pal[People.RHelmetTop] = new Vector4(hw.r, hw.g, hw.b, 0.8f);
+        People.HeroHelmet(pal); // (the helmet he picked on the Helmet page: PlayerHelmet.cs; the classic one is red with a white band)
         rigBlock.Clear();
         rigBlock.SetVectorArray("_Pal", pal);
         rigBlock.CopySHCoefficientArraysFrom(sh);
@@ -252,6 +253,20 @@ public sealed class MenuStudio
         if (cam.cullingMask != mask) cam.cullingMask = mask; // hidden: the camera only clears (the page covers it)
         if (!show) return;
         float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f), t = Time.unscaledTime;
+        if (shot != lastShot)
+        {
+            if (shot == ShotHelmet || lastShot == ShotHelmet) { yawGoal = shot == ShotHelmet ? helmYaw : 0f; yawEase = true; spinVel = 0f; }
+            lastShot = shot;
+        }
+        if (yawEase)
+        {
+            if (dragging) yawEase = false;
+            else
+            {
+                driverYaw = Mathf.LerpAngle(driverYaw, yawGoal, 1f - Mathf.Exp(-4.5f * dt));
+                if (Mathf.Abs(Mathf.DeltaAngle(driverYaw, yawGoal)) < 0.05f) { driverYaw = yawGoal; yawEase = false; }
+            }
+        }
         if (!dragging && Mathf.Abs(spinVel) > 0.05f)
         {
             driverYaw += spinVel * dt;
@@ -500,7 +515,22 @@ public sealed class MenuStudio
     {
         Vector3 subject, pos; float fov, fx;
         if (shot == ShotDriver) { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0.12f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
-        else { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
+        else if (shot == ShotHelmet) { subject = new Vector3(0f, 1.60f, 0f); pos = new Vector3(0.10f, 1.62f, -6.0f); fov = 6.6f; fx = 0.466f; } // (the Helmet page: his head, the helmet on, filling the middle)
+        // first-launch "Your driver" page: head to boots (the boots are dressed there), big, in the space left of the panel
+        else if (shot == ShotCustom)
+        {
+            // the part being dressed fills the space between the category rail and the options (CustomFx): body, head, hands, feet
+            fx = CustomFx;
+            if (CustomFocus == 1) { subject = new Vector3(0f, 1.60f, 0f); fov = 9.5f; }
+            else if (CustomFocus == 2) { subject = new Vector3(0f, 0.78f, 0f); fov = 12.5f; }
+            else if (CustomFocus == 3) { subject = new Vector3(0f, 0.12f, 0f); fov = 7f; }
+            else { subject = new Vector3(0f, 1.065f, 0f); fov = 22f; }
+            pos = new Vector3(0.08f, subject.y, -6.0f);
+        }
+        // Home (Adi, Dec 9: "small, so much empty space"): a hero shot from the knees up, the helmet just under the masthead,
+        // the legs passing behind the mode tiles
+        else { subject = new Vector3(0f, 1.20f, 0f); pos = new Vector3(0f, 1.20f, -6.0f); fov = 19f; fx = 0.5f; }
+        if (oldFrame && shot != ShotHelmet) { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(shot == ShotHome ? 0f : 0.12f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
         if (zoom > 1f) { subject.y = zoomY; pos.y = zoomY; fov /= zoom; }
         subject += Origin; pos += Origin;
         float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : 1.78f;

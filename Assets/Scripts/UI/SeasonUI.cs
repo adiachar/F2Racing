@@ -13,9 +13,9 @@
 //    button: Qualifying / Race (the grid is set) / Next season. Black blocks: Practice, Skip qualifying (= start from
 //    the back), Difficulty (tap: the next preset), Setup (laps, weather). "All" opens the full tables (drivers / teams
 //    / calendar, the pill tabs) with "New career" (asks twice: accent when armed) and "Prologue".
-//  * Contract offers (a new career, after the prologue): the midfield teams as grey slanted cells with a small mark in
+//  * Contract offers (a new career: the first page; the story starts after "Sign", for that team): the midfield teams as grey slanted cells with a small mark in
 //    the team's colour (the chosen one black with a thin accent bar), the difficulty presets (Easy ... Master, Custom)
-//    as the pill tabs with what each sets; "Sign" starts the career (Season.New) and its welcome.
+//    as the pill tabs with what each sets; "Sign" starts the career (Season.New: his suit is the team's) and its story.
 //  * Qualifying results: your position as the giant italic figure with the accent bar, your best and pole, the
 //    classification with gaps, the "Start race" button (grid = this order) or the "Menu" link. In a career the grid is
 //    saved at once.
@@ -83,7 +83,8 @@ public sealed class SeasonUI
     void StartNew()
     {
         Season.Data = null; // the old save stays on disk until "Sign" (Back = it comes back on the next Open)
-        cards = StoryFilms.Filter(Story.Prologue()); cardIdx = 0; filmTo = filmRefusedAt = -1; picking = true; confirmNew = false; full = false;
+        cards = null; cardIdx = 0; filmTo = filmRefusedAt = -1; picking = true; // (the contract is picked first: the story starts at the signing, for that team)
+        confirmNew = false; full = false;
         pickTeam = -1; for (int t = 0; t < Season.Teams.Count && pickTeam < 0; t++) if (Season.Midfield(t)) pickTeam = t;
         pickDiff = Difficulty.Current; // Custom stays Custom: nothing the player set changes unless he picks a preset
     }
@@ -92,7 +93,7 @@ public sealed class SeasonUI
     {
         var d = Season.Data; var l = new List<StoryCard>();
         Season.ResolvePending(); // qualifying left = no time; a race left on Hard+ = retired (Season.cs)
-        if (!d.prologue) { l.AddRange(Story.Prologue()); l.AddRange(Story.Welcome()); d.prologue = true; }
+        if (!d.prologue) { l.AddRange(Story.Prologue()); d.prologue = true; } // (an old save: the story, now with his team)
         if (d.storyPost < d.results.Count) { l.AddRange(Story.PostRound(d.results.Count - 1)); d.storyPost = d.results.Count; }
         if (Season.Over) { if (!d.endShown) { l.AddRange(Story.SeasonEnd()); d.endShown = true; } }
         else if (d.storyPre < d.round) { l.AddRange(Story.PreRound()); d.storyPre = d.round; }
@@ -268,7 +269,7 @@ public sealed class SeasonUI
 
         // the action row: Skip (all the cards), ticks for the run, Continue
         bool last = cardIdx >= cards.Count - 1;
-        string label = last ? (picking ? "Contract offers" : Season.Over ? "Standings" : "To the hub") : "Continue";
+        string label = last ? (Season.Over ? "Standings" : "To the hub") : "Continue";
         float bw = Mathf.Max(U(170), UiKit.BlackButtonWidth(label));
         if (UiKit.BlackButton(new Rect(f.x1 - bw, f.actY - U(24), bw, U(48)), label)) next = true;
         float lx = f.x0;
@@ -328,7 +329,7 @@ public sealed class SeasonUI
     }
 
     // a portrait plate: a head-and-shoulders silhouette on a tint, the speaker's name under it. Teo is a memory:
-    // grey, in his old helmet. Mia is small, with a red hair band. Raske wears Argent's colour at the collar.
+    // grey, in his old helmet. Mia is small, with a red hair band. Raske wears Tavrin's colour at the collar.
     static void Portrait(Rect r, int who)
     {
         UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);
@@ -339,13 +340,13 @@ public sealed class SeasonUI
         // shoulders (taller than shown: the plate's bottom cuts them square)
         UiKit.Rect(new Rect(cx - sw * 0.5f, baseY - sh, sw, sh + sh * 0.6f), ink, sw * 0.42f / U(1));
         UiKit.Rect(new Rect(cx - headR * 0.45f, headY + headR * 0.6f, headR * 0.9f, baseY - sh - headY), ink); // neck
-        if (who == StoryCard.Teo)
+        if (who == StoryCard.Teo || who == StoryCard.Mate)
         {
-            // the helmet: a bigger shell, the visor as a paper band, a red stripe over the top
+            // the helmet: a bigger shell, the visor as a paper band, a stripe over the top (Teo: red; the team-mate: his team's)
             float hr = headR * 1.3f;
             UiKit.Rect(new Rect(cx - hr, headY - hr, 2 * hr, 2 * hr * 0.98f), ink, hr / U(1));
             UiKit.Rect(new Rect(cx - hr * 0.78f, headY - hr * 0.1f, hr * 1.5f, hr * 0.38f), UiKit.Paper, hr * 0.12f / U(1));
-            UiKit.Rect(new Rect(cx - hr * 0.12f, headY - hr, hr * 0.24f, hr * 0.85f), UiKit.Red);
+            UiKit.Rect(new Rect(cx - hr * 0.12f, headY - hr, hr * 0.24f, hr * 0.85f), who == StoryCard.Mate && Season.Active ? Season.TeamColour(Season.Data.team) : UiKit.Red);
         }
         else
         {
@@ -354,7 +355,7 @@ public sealed class SeasonUI
         }
         // the collar: the team's colour
         Color col = who == StoryCard.Viktor || who == StoryCard.Nico ? Season.Colour(Season.RivalId)
-                  : who == StoryCard.Boss && Season.Active ? Season.TeamColour(Season.Data.team) : UiKit.PaperTrack;
+                  : (who == StoryCard.Boss || who == StoryCard.Mate) && Season.Active ? Season.TeamColour(Season.Data.team) : UiKit.PaperTrack;
         if (who != StoryCard.Teo && who != StoryCard.Mia) UiKit.Rect(new Rect(cx - sw * 0.16f, baseY - sh, sw * 0.32f, Mathf.Max(2f, sh * 0.14f)), col);
         // cut the plate's bottom square; a bar in the speaker's colour, the name under it
         UiKit.Rect(new Rect(r.x - U(2), baseY, r.width + U(4), sh), UiKit.Paper);
@@ -832,7 +833,7 @@ public sealed class SeasonUI
         {
             Difficulty.Set(pickDiff);
             Season.New(pickTeam); picking = false; tab = 0; cacheKey = int.MinValue;
-            var l = Story.Welcome(); l.AddRange(Story.PreRound()); Season.Data.storyPre = 0; Season.Save();
+            var l = Story.Prologue(); l.AddRange(Story.PreRound()); Season.Data.storyPre = 0; Season.Save(); // (the story starts at the signing: his team's box, his team's suit)
             cards = StoryFilms.Filter(l); cardIdx = 0; filmTo = filmRefusedAt = -1;
         }
     }
@@ -847,8 +848,10 @@ public sealed class SeasonUI
         if (sub == "pick" || sub == "card")
         {
             Season.Data = null; StartNew();
-            if (sub == "pick") cards = null;
-            else { cardIdx = Mathf.Clamp(n, 0, cards.Count - 1); filmRefusedAt = 0; }
+            if (sub == "pick") return;
+            int ct = 0; for (int t = 0; t < Season.Teams.Count; t++) if (Season.Midfield(t)) { ct = t; break; }
+            Season.New(ct); picking = false; cards = Story.Prologue();
+            cardIdx = Mathf.Clamp(n, 0, cards.Count - 1); filmRefusedAt = 0;
             return;
         }
         int team = 0; for (int t = 0; t < Season.Teams.Count; t++) if (Season.Midfield(t)) { team = t; break; }

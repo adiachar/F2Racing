@@ -177,21 +177,21 @@ public static partial class CarDecals
     // teams, as real sponsors are.
     static readonly int[] TeamSponsors =
     {
-        0, 3, 18, 13,    // Mercator: VORLEK, NIMRAX, OMNIRA, CORVIK
-        1, 4, 12, 21,    // Red Bison: ZANTRO, KAVBRO, FENRIQ, STRAVO
-        2, 6, 11, 25,    // Ferrara: QUELBA, TEMPIX, SKYRAL, HALCYR
-        5, 10, 15, 22,   // McLaurel: OBRANI, MORLEX, WIXORA, LUMAXA
-        7, 9, 16, 24,    // Willard: HULGEN, VASKIN, ZEPHRA, ORBIQ
-        8, 14, 17, 29,   // Ashton Marlin: BRELTO, YALDEN, TRIVOX, ELVORA
-        19, 20, 23, 30,  // Alpinist: PLEXOR, GALVIK, KYNETO, MIRAXO
-        26, 27, 28, 31,  // Audax: VANTRIX, QUORVA, BRAXEN, DELTRYN
-        11, 13, 15, 21,  // Haze: SKYRAL, CORVIK, WIXORA, STRAVO
-        4, 16, 29, 12,   // Racing Bisons: KAVBRO (the sister team's), ZEPHRA, ELVORA, FENRIQ
-        18, 17, 25, 30,  // Cadence: OMNIRA, TRIVOX, HALCYR, MIRAXO
+        0, 3, 18, 13,    // Tavrin: VORLEK, NIMRAX, OMNIRA, CORVIK
+        1, 4, 12, 21,    // Kovari: ZANTRO, KAVBRO, FENRIQ, STRAVO
+        2, 6, 11, 25,    // Ostrel: QUELBA, TEMPIX, SKYRAL, HALCYR
+        5, 10, 15, 22,   // Brevane: OBRANI, MORLEX, TALVEN, LUMAXA
+        7, 9, 16, 24,    // Maldris: HULGEN, VASKIN, ZEPHRA, RENKAL
+        8, 14, 17, 29,   // Ixion: TORVEX, YALDEN, TRIVOX, ELVORA
+        19, 20, 23, 30,  // Lorken: PLEXOR, GALVIK, KYNETO, MIRAXO
+        26, 27, 28, 31,  // Eskar: DORVEN, SALVEK, BRAXEN, DELTRYN
+        11, 13, 15, 21,  // Sandrel: SKYRAL, CORVIK, TALVEN, STRAVO
+        4, 16, 29, 12,   // Verrick: KAVBRO (Kovari's too), ZEPHRA, ELVORA, FENRIQ
+        18, 17, 25, 30,  // Auriel: OMNIRA, TRIVOX, HALCYR, MIRAXO
     };
-    static readonly int[] PlayerSponsors = { 6, 20, 24, 27 }; // TEMPIX, GALVIK, ORBIQ, QUORVA
+    static readonly int[] PlayerSponsors = { 6, 20, 24, 27 }; // TEMPIX, GALVIK, RENKAL, SALVEK
     static readonly int[] TeamNumbers = { 9, 16, 1, 30, 7, 27, 4, 81, 23, 55, 14, 18, 10, 43, 5, 87, 31, 50, 6, 37, 11, 77 };
-    static readonly float[] TeamMatte = { 1f, 1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f }; // Mercator, Red Bison: matte paint
+    static readonly float[] TeamMatte = { 1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f }; // Tavrin: matte paint
     static readonly int[] lastNum = new int[16], teamCount = new int[16];
     static int numFrame = -1;
 

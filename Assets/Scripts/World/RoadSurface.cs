@@ -13,14 +13,14 @@ using UnityEngine;
 
 public class RoadSurface : MonoBehaviour
 {
-    Shader shader; int level = -1;
+    Shader shader, pitShader; int level = -1; // (pitShader: RoadPit.shader, the pit road: the same two levels)
     static readonly int MacroId = Shader.PropertyToID("_F2RoadMacro");
     static readonly int DetailId = Shader.PropertyToID("_F2RoadDetail");
     static readonly int MotionId = Shader.PropertyToID("_F2RoadMotion");
     static readonly int NearId = Shader.PropertyToID("_F2RoadNear");
     Camera cam; Vector3 lastPos; bool havePos; float motion = -1f;
 
-    public static void Attach(GameObject root, Shader roadShader)
+    public static void Attach(GameObject root, Shader roadShader, Shader pitShader = null)
     {
         Shader.SetGlobalTexture(MacroId, EnvTex.RoadMacro());
         Shader.SetGlobalTexture(DetailId, EnvTex.RoadDetail());
@@ -28,7 +28,7 @@ public class RoadSurface : MonoBehaviour
         Shader.SetGlobalFloat(NearId, WorldBuilder.Gfx >= 4 ? 45f : 0f); // Ultra: the close-up road detail reaches 115 m, not 70 m
         RoadShadow.Reset(); // no shadow mask until RoadShadow.Build (after the bake) makes one
         var rs = root.AddComponent<RoadSurface>();
-        rs.shader = roadShader;
+        rs.shader = roadShader; rs.pitShader = pitShader;
         rs.Apply();
     }
 
@@ -41,6 +41,7 @@ public class RoadSurface : MonoBehaviour
         if (lvl == level) return;
         level = lvl;
         shader.maximumLOD = lvl == 0 ? 150 : 300;
+        if (pitShader != null) pitShader.maximumLOD = shader.maximumLOD;
     }
 
     void Motion()

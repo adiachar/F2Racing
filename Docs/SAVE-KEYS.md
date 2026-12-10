@@ -9,10 +9,9 @@ Guard: `cd Tools/CompileCheck && dotnet run -c Release -- keys ../../Assets/Scri
 writes (constants folded, helpers followed to their callers) and fails if one is missing from this table or listed here
 but gone from the code. New key: add a row. Removed on purpose: delete the row.
 
-## PlayerPrefs (116 keys)
+## PlayerPrefs (128 keys)
 | key | type | used in |
 |---|---|---|
-| `LensFlare` | Int | GameManagerSettings.cs, LensFlare.cs |
 | `abs` | Int | GameManager.cs |
 | `aeroPct` | Int | GameManagerSettings.cs |
 | `bal` | Int | GameManagerSettings.cs |
@@ -31,6 +30,8 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `class` | Int | GameManager.cs |
 | `classBeforeCareer` | Int | CareerSession.cs |
 | `coach` | Int | GameManagerCoach.cs |
+| `commentaryMode` | Int | Commentary.cs |
+| `customDone` | Int | MenuWelcome.cs |
 | `damage` | Int | GameManagerSettings.cs |
 | `diff` | Int | GameManager.cs |
 | `diffCoast` | Float | GameManagerSettings.cs |
@@ -69,14 +70,18 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `hudMapMode2` | Int | Radar.cs |
 | `hudSectors` | Int | GameManagerSettings.cs |
 | `hudTower` | Int | GameManagerSettings.cs |
+| `hudNameTags` | Int | GameManagerSettings.cs |
 | `laps` | Int | MenuUI.cs, MenuPlay.cs |
 | `lineMode` | Int | GameManager.cs |
 | `livery` | Int | Livery.cs |
 | `lookBackBtn` | Int | GameManagerLookBack.cs |
 | `map` | Int | GameManager.cs |
+| `mpIntro` | Int | MenuWelcome.cs |
+| `onlineOpen` | Int | OnlineGate.cs |
 | `perfStats` | Int | PerfStats.cs |
 | `postRace` | Int | PostRace.cs |
 | `preRace` | Int | GameManagerSettings.cs |
+| `profileSet` | Int | MenuWelcome.cs |
 | `qualiLen` | Int | MenuUI.cs, MenuPlay.cs |
 | `raceDist` | Int | GameManagerSettings.cs |
 | `renderAdapt` | Float | RenderScale.cs |
@@ -100,6 +105,12 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `steerLock` | Float | GameManagerSettings.cs |
 | `steerRet` | Float | GameManagerSettings.cs |
 | `storyMode` | Int | StoryFilm.cs |
+| `suit` | Int | PlayerSuit.cs |
+| `helmet` | Int | PlayerHelmet.cs |
+| `helmCol` | Int | PlayerHelmet.cs |
+| `helmVisor` | Int | PlayerHelmet.cs |
+| `kitGlove` | Int | PlayerKit.cs |
+| `kitBoot` | Int | PlayerKit.cs |
 | `tc` | Int | GameManager.cs, GameManagerSettings.cs |
 | `teamRadio` | Int | GameManagerSettings.cs, TeamRadio.cs |
 | `tilt` | Int | GameManager.cs |
@@ -123,11 +134,22 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `tyreWear` | Int | TyrePit.cs, GameManagerSettings.cs |
 | `tyres` | Int | GameManager.cs |
 | `units` | Int | GameManagerSettings.cs, SteeringWheel.cs |
+| `volCommentary` | Float | Commentary.cs |
 | `volEngine` | Float | GameManagerSettings.cs |
 | `volFx` | Float | GameManagerSettings.cs |
 | `volMaster` | Float | GameManagerSettings.cs |
 | `volTyres` | Float | GameManagerSettings.cs |
 | `weather` | Int | Weather.cs |
+
+## Online account (PlayerPrefs through `MpPrefs` in Online/MpUnity.cs, listed by hand)
+The keys reach PlayerPrefs through an interface (IMpStore), so the `keys` guard can't see them: keep this list by hand.
+| key | type | what | used in |
+|---|---|---|---|
+| `mp.device` | String | this phone's sign-in key for its online account ("f2-" + 32 hex); empty = no account on this phone | Net/MpAccount.cs |
+| `mp.token` | String | the current session token (2 h) | Net/MpAccount.cs |
+| `mp.refresh` | String | the session's refresh token (30 days, renewed on use) | Net/MpAccount.cs |
+| `mp.relink` | String | "1" while `mp.device` still has to be added to a Google account | Net/MpAccount.cs |
+| `mp.profile` | String | the last profile the server sent (JSON: Player ID, name, country), shown when offline | Net/MpAccount.cs |
 
 ## Files (Application.persistentDataPath)
 | path | what | written by |

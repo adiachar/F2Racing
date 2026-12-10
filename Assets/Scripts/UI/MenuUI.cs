@@ -1,5 +1,5 @@
 // MenuUI.cs — the front end, drawn with IMGUI in the "F · Soft dark" look (UiKit.cs) from GameManager.OnGUI. Every menu
-// page has the same frame: the masthead ("APEX/WORLD SERIES", the nav PLAY / DRIVER / SETTINGS as a dark pill with the
+// page has the same frame: the masthead ("REAL/GRID GP", the nav PLAY / DRIVER / SETTINGS as a dark pill with the
 // page's item a raised grey pill), the content, and the action row at the bottom (Back as a text link on the left, secondary
 // actions as raised grey slanted blocks, the one accent-coloured slanted primary button with its arrow on the right). The
 // accent (UiKit.Team) is the brand red, or the player's team colour (SyncAccent).
@@ -28,7 +28,7 @@ using UnityEngine;
 public sealed partial class MenuUI
 {
     // Start = the Home page. Play = the Mode / Circuit / Setup flow (step).
-    public enum Page { None, Start, Loading, Results, Season, QualiResult, Play, Driver }
+    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet }
     // Livery: Setup changed Livery.PlayerIndex (GameManager puts it on the car)
     public enum Choice { None, RaceAgain, Replay, Settings, StartRace, Livery }
 
@@ -58,7 +58,7 @@ public sealed partial class MenuUI
     // one car in the results; GameManager fills these when the player takes the flag
     // penalty: time penalties (s), already taken off progress (GameManagerProgress.cs); shown as "+5s"
     // dr / grid: the car's driver rating points and grid slot (GameManager.PgRateRows; DriverRating.cs), 0 = not rated
-    public struct Row { public string name; public Color colour; public bool player; public double progress, best, penalty; public int dr, grid; }
+    public struct Row { public string name; public Color colour; public bool player, dnf; public double progress, best, penalty; public int dr, grid; } // dnf: retired (RaceRetire.cs)
 
     readonly string[] mapNames; readonly int playgroundIdx; readonly int[] rivalCounts; readonly string[] diffNames;
     readonly MapPreview[] previews; readonly double[] lengths;   // per circuit, built when first needed
@@ -86,7 +86,7 @@ public sealed partial class MenuUI
     int tipIdx;
 
     // results
-    Row[] results; string[] gaps, bests, pens; int fastestRow = -1; int resLaps, resPos, resStops; double resTime, resPenalty;
+    Row[] results; string[] gaps, bests, pens; int fastestRow = -1; int resLaps, resPos, resStops; double resTime, resPenalty; bool resDnf;
     string resHead, resPosStr, resOfStr, resTimeStr, resBestStr, resStopsStr, resPenStr; bool resPlayerFastest;
     string noteParsed; string noteLine, notePts, noteChamp;   // resultNote split for display
 
@@ -133,7 +133,7 @@ public sealed partial class MenuUI
     // facts the track data does not carry (official figures)
     static string Country(string id) => id switch
     {
-        "monaco" => "Monaco", "spa" => "Belgium", "monza" => "Italy", "silverstone" => "Great Britain", "suzuka" => "Japan",
+        "monaco" => "Riviera", "spa" => "Belgium", "monza" => "Italy", "silverstone" => "Great Britain", "suzuka" => "Japan",
         "austin" => "United States", "budapest" => "Hungary", "catalunya" => "Spain", "spielberg" => "Austria", "zandvoort" => "Netherlands",
         _ => "Test circuit",
     };
@@ -163,19 +163,19 @@ public sealed partial class MenuUI
         list.Sort((a, b) => b.progress.CompareTo(a.progress));
         results = list.ToArray(); gaps = new string[results.Length]; bests = new string[results.Length]; pens = new string[results.Length]; resultNote = null; seasonNext = false;
         fastestRow = -1; for (int i = 0; i < results.Length; i++) if (results[i].best > 0 && !double.IsNaN(results[i].best) && (fastestRow < 0 || results[i].best < results[fastestRow].best)) fastestRow = i;
-        resLaps = laps; resTime = raceTime; resPos = 1; resPlayerFastest = false; resStops = pitStops; resPenalty = penalty;
+        resLaps = laps; resTime = raceTime; resPos = 1; resPlayerFastest = false; resStops = pitStops; resPenalty = penalty; resDnf = false;
         double lead = results.Length > 0 ? results[0].progress : 0, myBest = double.NaN;
         for (int i = 0; i < results.Length; i++)
         {
-            if (results[i].player) { resPos = i + 1; myBest = results[i].best; resPlayerFastest = i == fastestRow; }
+            if (results[i].player) { resPos = i + 1; myBest = results[i].best; resPlayerFastest = i == fastestRow; resDnf = results[i].dnf; }
             double behind = lead - results[i].progress;
             int lapsDown = (int)System.Math.Floor(behind);
-            gaps[i] = i == 0 ? "Winner" : lapsDown >= 1 ? $"+{lapsDown} lap{(lapsDown > 1 ? "s" : "")}" : $"+{behind * refLap:0.0}s";
+            gaps[i] = results[i].dnf ? "DNF" : i == 0 ? "Winner" : lapsDown >= 1 ? $"+{lapsDown} lap{(lapsDown > 1 ? "s" : "")}" : $"+{behind * refLap:0.0}s";
             bests[i] = Fmt(results[i].best);
             pens[i] = results[i].penalty > 0 ? $"+{results[i].penalty:0}s" : null;
         }
         resHead = $"Race result  ·  {circuit}  ·  {laps} lap{(laps > 1 ? "s" : "")}";
-        resPosStr = "P" + resPos; resOfStr = results.Length > 1 ? "of " + results.Length : "time trial";
+        resPosStr = resDnf ? "DNF" : "P" + resPos; resOfStr = results.Length > 1 ? "of " + results.Length : "time trial";
         resTimeStr = Fmt(resTime); resBestStr = Fmt(myBest);
         resStopsStr = resStops > 0 ? resStops.ToString() : null;
         resPenStr = resPenalty > 0 ? $"+{resPenalty:0} s" : null;
@@ -197,12 +197,12 @@ public sealed partial class MenuUI
     int releaseFrame = -1, drawFrame = -10; bool purged = true, escDue, restyleDue;
     int navDir = 1; const int KeyNav = 0x5A20;
 
-    static bool StudioPage(Page p) => p == Page.Start || p == Page.Play || p == Page.Driver || p == Page.Season;
+    static bool StudioPage(Page p) => p == Page.Start || p == Page.Play || p == Page.Multi || p == Page.Customize || p == Page.Driver || p == Page.Helmet || p == Page.Season;
     // the livery the driver's suit shows: the team's in a championship, else the player's own
     Livery PlayerLivery()
     {
-        if (mode == ModeChampionship && Season.Active && !Season.Over) return Livery.ForTeam(Season.Data.team, Season.TeamColour(Season.Data.team));
-        return Livery.Player[Livery.PlayerIndex];
+        if (mode == ModeChampionship && Season.Active && !Season.Over) PlayerSuit.SetTeam(Season.Data.team); // (the career hub: his team's)
+        return PlayerSuit.Current;                                                                           // (else the last he joined / picked: it stays)
     }
 
     public void GoHome() { page = Page.Start; navDir = -1; GUIUtility.keyboardControl = 0; UiKit.Mark(KeyNav); }
@@ -244,6 +244,8 @@ public sealed partial class MenuUI
                 else GoHome();
                 break;
             case Page.Driver: case Page.Results: GoHome(); break;
+            case Page.Multi: GoPlay(StepMode, -1); break;
+            case Page.Helmet: GoPage(Page.Driver); break;
             case Page.Season: season.Back(); break; // story cards, contract, full tables, then Home (SeasonUI.cs)
         }
     }
@@ -269,6 +271,7 @@ public sealed partial class MenuUI
     }
     Choice DrawPage(ref int map, ref int cls, ref int riv, ref int diff, Track loaded, int loadedFor)
     {
+        if (MpScreens.Open) { drawFrame = Time.frameCount; return Choice.None; } // a multiplayer screen is drawn over the menus (MpUiHost)
         SyncAccent();
         var ev = Event.current;
         int f = Time.frameCount;
@@ -284,7 +287,7 @@ public sealed partial class MenuUI
         if (ev.type == EventType.Repaint && studio.Alive)
         {
             if (restyleDue) { restyleDue = false; studio.Restyle(PlayerLivery()); }
-            int shot = page == Page.Start ? MenuStudio.ShotHome : page == Page.Driver ? MenuStudio.ShotDriver : MenuStudio.ShotHidden;
+            int shot = page == Page.Start ? MenuStudio.ShotHome : page == Page.Customize ? MenuStudio.ShotCustom : page == Page.Driver ? MenuStudio.ShotDriver : page == Page.Helmet ? MenuStudio.ShotHelmet : MenuStudio.ShotHidden;
             studio.Tick(shot, page == Page.Start);
             stripes.Sync(studio.Cam, page == Page.Start);
         }
@@ -294,12 +297,18 @@ public sealed partial class MenuUI
         navChoice = Choice.None;
         if (UiKit.NavRequest != UiKit.NavNone) { int nr = UiKit.NavRequest; UiKit.NavRequest = UiKit.NavNone; if (StudioPage(page)) Nav(nr); }
 
+        if (page == Page.Start && !creditsDone) { creditsDone = true; page = Page.Credits; creditsT0 = Time.unscaledTime; } // once per launch: the credits splash before Home
         var ch = Choice.None;
         switch (page)
         {
+            case Page.Credits: DrawCredits(); break;
+            case Page.Welcome: DrawWelcome(); break;
+            case Page.Multi: DrawMulti(); break;
+            case Page.Customize: DrawCustomize(); break;
             case Page.Start: ch = DrawHome(ref map); break;
             case Page.Play: ch = DrawPlay(ref map, ref cls, ref riv, ref diff, loaded, loadedFor); break;
             case Page.Driver: DrawDriverPage(); break;
+            case Page.Helmet: DrawHelmetPage(); break;
             case Page.Loading: DrawLoading(map); break;
             case Page.Results: ch = DrawResults(); break;
             case Page.Season: ch = season.DrawHub(ref map); break;

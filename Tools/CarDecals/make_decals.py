@@ -6,7 +6,7 @@
 #   y 704..959  12 team badges 128 x 128, 8 per row (0..10 the teams, 11 the player's)
 #   y 960..1023 digits 0..9, 48 x 64 (race numbers: two side by side)
 # Sponsors are invented (the trackside boards' names, TracksideArt.AdNames, and 16 more): no real brand. Team marks:
-# the team logos thread's art (/mnt/project-files/logos, approved by Adi 2026-12-05). Fonts: SIL OFL (Archivo and
+# Tools/Logos (Dec 2026: the new, invented team names; Tools/Logos/gen.py; PNGs in Tools/Logos/png). Fonts: SIL OFL (Archivo and
 # Titillium from Assets/Resources/Fonts; the rest from github.com/google/fonts, fetched once into ~/.cache).
 # usage: python3 make_decals.py [--logos DIR] [--out decals.bytes] [--preview png]
 import sys, os, argparse, urllib.request
@@ -54,21 +54,20 @@ SPONSORS = [
     ('QUELBA', 'kanit', None, 0, 0.0, 'tri'),          ('NIMRAX', 'orbitron', {'wght': 900}, 0, 0.06, None),
     ('KAVBRO', 'saira', {'wght': 900, 'wdth': 125}, 0, 0.0, 'dbl'), ('OBRANI', 'russo', None, 0, 0.12, 'dot'),
     ('TEMPIX', 'archivo_xbi', None, 0, 0.0, 'box'),    ('HULGEN', 'exo', {'wght': 900}, 0, 0.03, 'dot'),
-    ('BRELTO', 'shoulders', {'wght': 900}, -8, 0.04, 'bar'), ('VASKIN', 'audiowide', None, 0, 0.04, None),
+    ('TORVEX', 'shoulders', {'wght': 900}, -8, 0.04, 'bar'), ('VASKIN', 'audiowide', None, 0, 0.04, None),
     ('MORLEX', 'chakra', None, 0, 0.02, 'chev'),       ('SKYRAL', 'zendots', None, 0, 0.02, None),
     ('FENRIQ', 'tit_black', None, -12, 0.03, 'bar'),   ('CORVIK', 'oxanium', {'wght': 800}, 0, 0.05, 'box'),
-    ('YALDEN', 'archivo_xb', None, 0, 0.10, None),     ('WIXORA', 'kanit', None, 0, 0.0, 'under'),
+    ('YALDEN', 'archivo_xb', None, 0, 0.10, None),     ('TALVEN', 'kanit', None, 0, 0.0, 'under'),
     ('ZEPHRA', 'saira', {'wght': 800, 'wdth': 100}, 0, 0.02, 'tri'), ('TRIVOX', 'russo', None, 0, 0.08, 'box'),
     ('OMNIRA', 'archivo_xb', None, 0, 0.14, 'under'),      ('PLEXOR', 'orbitron', {'wght': 800}, -6, 0.03, 'chev'),
     ('GALVIK', 'archivo_xbi', None, 0, 0.05, 'under'), ('STRAVO', 'exo', {'wght': 800}, 0, 0.0, 'bar'),
     ('LUMAXA', 'audiowide', None, 0, 0.02, 'dbl'),     ('KYNETO', 'shoulders', {'wght': 900}, -10, 0.10, 'dbl'),
-    ('ORBIQ', 'zendots', None, 0, 0.04, 'dot'),        ('HALCYR', 'tit_bi', None, 0, 0.06, 'under'),
-    ('VANTRIX', 'chakra', None, 0, 0.0, 'tri'),        ('QUORVA', 'oxanium', {'wght': 800}, -8, 0.02, None),
+    ('RENKAL', 'zendots', None, 0, 0.04, 'dot'),        ('HALCYR', 'tit_bi', None, 0, 0.06, 'under'),
+    ('DORVEN', 'chakra', None, 0, 0.0, 'tri'),        ('SALVEK', 'oxanium', {'wght': 800}, -8, 0.02, None),
     ('BRAXEN', 'saira', {'wght': 900, 'wdth': 112}, 0, 0.0, 'box'), ('ELVORA', 'tit_black', None, 0, 0.10, 'chev'),
     ('MIRAXO', 'exo', {'wght': 900}, 0, 0.04, None),   ('DELTRYN', 'archivo_xbi', None, 0, 0.0, 'tri'),
 ]
-TEAMS = ['mercator', 'red_bison', 'ferrara', 'mclaurel', 'willard', 'ashton_marlin', 'alpinist', 'audax', 'haze',
-         'racing_bisons', 'cadence']
+TEAMS = ['tavrin', 'kovari', 'ostrel', 'brevane', 'maldris', 'ixion', 'lorken', 'eskar', 'sandrel', 'verrick', 'auriel']
 S = 4                     # drawn at 4x, then reduced (clean edges)
 W = H = 1024
 CW, CH = 256, 64
@@ -177,7 +176,7 @@ def cs_table():
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('--logos', default='/mnt/project-files/logos')
+    ap.add_argument('--logos', default=os.path.join(ROOT, 'Tools', 'Logos', 'png'))
     ap.add_argument('--out', default=os.path.join(ROOT, 'Assets', 'Resources', 'Car', 'decals.bytes'))
     ap.add_argument('--cs', default=os.path.join(ROOT, 'Assets', 'Scripts', 'Car', 'CarDecalsSlots.cs'))
     ap.add_argument('--preview', default=None)

@@ -60,12 +60,13 @@ def disc_logo(S=600):
 
 
 def shield_logo(S=600):
-    """a yellow shield, a chequered band over it, a black bolt (invented team crest)"""
+    """a graphite shield with a white rim, a chequered band over it, an orange bolt (invented team crest; was yellow with a
+    black bolt: too near a famous team's badge for the Play Store)"""
     W, H = int(S * 0.8), S
     im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); dr = ImageDraw.Draw(im)
     def sh(inset):
         i = inset; return [(i, i), (W - 1 - i, i), (W - 1 - i, H * 0.62), (W / 2, H - 1 - i * 1.4), (i, H * 0.62)]
-    dr.polygon(sh(0), fill=C('111111') + (255,)); dr.polygon(sh(S * 0.03), fill=C('f6c400') + (255,))
+    dr.polygon(sh(0), fill=C('f4f4f2') + (255,)); dr.polygon(sh(S * 0.03), fill=C('2b3038') + (255,))
     n = 6; cw = (W - 2 * S * 0.03) / n
     for k in range(n):
         for j in range(2):
@@ -73,7 +74,7 @@ def shield_logo(S=600):
             x0 = S * 0.03 + k * cw; y0 = S * 0.03 + j * S * 0.055
             dr.rectangle([x0, y0, x0 + cw, y0 + S * 0.055], fill=c + (255,))
     bolt = [(0.58, 0.20), (0.28, 0.58), (0.47, 0.58), (0.36, 0.88), (0.72, 0.46), (0.53, 0.46), (0.66, 0.20)]
-    dr.polygon([(x * W, y * H) for x, y in bolt], fill=C('111111') + (255,))
+    dr.polygon([(x * W, y * H) for x, y in bolt], fill=C('ff8a1a') + (255,))
     return im
 
 
@@ -87,9 +88,9 @@ def hex_logo(S=600):
     return im
 
 
-def bank_logo(S=600):
+def bank_logo(word='Salvek'):
     """a red disc with a white rim and arrow over a white word with a dark edge (invented bank)"""
-    t = text_img('Novabank', FXB, C('ffffff'), H=170, pad=0.12)
+    t = text_img(word, FXB, C('ffffff'), H=170, pad=0.12)
     o = Image.new('RGBA', (t.width + 16, t.height + 16), (0, 0, 0, 0))
     a = np.asarray(t)[..., 3]; k = cv2.dilate(a, np.ones((9, 9), np.uint8)); sh_ = np.zeros((a.shape[0], a.shape[1], 4), np.uint8); sh_[..., 3] = k; sh_[..., :3] = 40
     o.alpha_composite(Image.fromarray(sh_), (8, 8)); o.alpha_composite(t, (8, 8))
@@ -133,7 +134,15 @@ def flag_name(name):
 
 DRIVER = 'ADI'
 # stickers printed in one ink straight on the cloth: their white takes the suit's trim colour per team (see build())
-INK = {'kora', 'arven', 'chev', 'meridian', 'vantix', 'krone', 'pyr', 'name', 'num', 'flagname'}
+INK = {'vorlek', 'galvik', 'chev', 'deltryn', 'kyneto', 'fenriq', 'pyr', 'name', 'num', 'flagname'}
+
+
+def fit(im, W, H):
+    """im scaled to fit a W x H canvas, centred. The sponsors are all made up (Play Store: no real brand on the suit);
+    a renamed one keeps the canvas size of the one it replaced, so its patch, uvs and the decal page's layout stay as
+    they were (people2.bytes / people4.bytes unchanged, only the atlas pixels change)."""
+    s = min(W / im.width, H / im.height); im = im.resize((max(1, round(im.width * s)), max(1, round(im.height * s))), Image.LANCZOS)
+    out = Image.new('RGBA', (W, H), (0, 0, 0, 0)); out.alpha_composite(im, ((W - im.width) // 2, (H - im.height) // 2)); return out
 
 
 def stickers():
@@ -141,13 +150,14 @@ def stickers():
     return {
         # (drawn ~2x or more the size they get in the hero's decal texture, 0.135 mm a texel: the shapes are drawn
         #  without anti-aliasing, the resize to the patch smooths their edges)
-        'disc': disc_logo(1600), 'shield': shield_logo(900), 'hex': hex_logo(1000), 'bank': bank_logo(),
-        'kora': text_img('KORA', FBK, W_, H=260, pad=0.1),
-        'arven': two_line_l('ARVEN', 'LOGISTICS', FBI, FXB, W_, acc=C('e0141e')),
+        # (the made-up names keep the canvas sizes of the ones they replaced: fit())
+        'disc': disc_logo(1600), 'shield': shield_logo(900), 'hex': hex_logo(1000), 'bank': fit(bank_logo('Salvek'), 861, 491),
+        'vorlek': fit(text_img('VORLEK', FBK, W_, H=260, pad=0.1), 778, 234),
+        'galvik': fit(two_line_l('GALVIK', 'LOGISTICS', FBI, FXB, W_, acc=C('e0141e')), 985, 271),
         'chev': chev_logo(700),
-        'meridian': text_img('MERIDIAN', FXB, W_, H=220, pad=0.12),
-        'vantix': text_img('vantix', FBI, W_, H=220, pad=0.12),
-        'krone': text_img('KRONE', FBK, W_, H=220, pad=0.12, logo='ring'),
+        'deltryn': fit(text_img('DELTRYN', FXB, W_, H=220, pad=0.12), 1116, 198),
+        'kyneto': fit(text_img('kyneto', FBI, W_, H=220, pad=0.12), 724, 207),
+        'fenriq': fit(text_img('FENRIQ', FBK, W_, H=220, pad=0.12, logo='ring'), 1026, 205),
         'pyr': text_img('PYRANTH', FXB, W_, H=200, pad=0.12, logo='tri'),
         'name': text_img(DRIVER, FBK, W_, H=520, pad=0.1),
         'num': text_img('19', FBK, W_, H=260, pad=0.1),
@@ -169,8 +179,8 @@ def placements(V):
     put('shield', snap(0.074, 0.455, -1), FR, (1, 0, 0), 0.040)
     put('hex', snap(-0.083, 0.405, -1), FR, (1, 0, 0), 0.052)
     put('bank', snap(0.083, 0.408, -1), FR, (1, 0, 0), 0.066)
-    put('kora', snap(-0.083, 0.352, -1), FR, (1, 0, 0), 0.062)
-    put('arven', snap(0.083, 0.352, -1), FR, (1, 0, 0), 0.068)
+    put('vorlek', snap(-0.083, 0.352, -1), FR, (1, 0, 0), 0.062)
+    put('galvik', snap(0.083, 0.352, -1), FR, (1, 0, 0), 0.068)
     put('num', snap(-0.095, 0.088, -1), FR, (1, 0, 0), 0.028, cut=0.2)
     put('flagname', snap(0.095, 0.088, -1), FR, (1, 0, 0), 0.058, cut=0.2)
     # shoulder tops (front), small marks
@@ -184,9 +194,9 @@ def placements(V):
     # sleeves: the long name down the forearm, small marks stacked on the upper arm (outer front)
     for s in (1, -1):
         sh = np.array([s * 0.168, -0.016, 0.481]); el = np.array([s * 0.337, -0.021, 0.293]); wr = np.array([s * 0.457, -0.191, 0.176])
-        for a0, a1, nm, w, t, o in ((el, wr, 'meridian', 0.105, 0.5, (0.35 * s, -1.0, 0.2)),
-                                    (sh, el, 'vantix', 0.052, 0.36, (0.6 * s, -1.0, 0.5)),
-                                    (sh, el, 'krone', 0.056, 0.62, (0.6 * s, -1.0, 0.4))):
+        for a0, a1, nm, w, t, o in ((el, wr, 'deltryn', 0.105, 0.5, (0.35 * s, -1.0, 0.2)),
+                                    (sh, el, 'kyneto', 0.052, 0.36, (0.6 * s, -1.0, 0.5)),
+                                    (sh, el, 'fenriq', 0.056, 0.62, (0.6 * s, -1.0, 0.4))):
             ax = a1 - a0; ax /= np.linalg.norm(ax)
             o = np.array(o, float); o -= ax * (o @ ax); o /= np.linalg.norm(o)
             # (the sleeve's surface in the slice through c0 across the bone: a ball alone let the forearm's name and

@@ -8,7 +8,8 @@
 //    under the top buttons, each with its life at this wear ("~4 laps"); a tap picks the set the crew fits (pitChoice,
 //    -1 = the old automatic pick, AutoSet).
 //  * The starting tyres: at every race start from the grid (quick race, weekend, career; not qualifying) a card over the
-//    grid, AFTER the pre-race intro / formation lap and just before the lights (the race clock is held at 0 while it is up): S / M / H chips (+ I / W
+//    grid, after the pre-race intro and BEFORE the formation lap (Adi, Dec 6: the lap warms the set the car starts on;
+//    no formation lap: just before the lights; the race clock is held at 0 while it is up): S / M / H chips (+ I / W
 //    when the track is wet, or when one of them is the current setting), each with its life and a one-line pro / con,
 //    the current setting ("tyreSet") picked; START fits the set (tyreSet, carSet, the physics compound, the stripe) and
 //    saves it as the setting. Settings > Setup "Tyre compound" is locked in a race / qualifying (GameManagerSettings).
@@ -101,7 +102,8 @@ public partial class GameManager
     }
 
     // ---------------------------------------------------------------- the starting tyres (race start from the grid)
-    bool startTyresOn, shotTyres;                           // card armed for this start (it shows once the intro and the formation lap are over) / shot mode tyrepick=1
+    bool startTyresOn, shotTyres;                           // card armed for this start (it shows once the intro is over, before the formation lap) / shot mode tyrepick=1
+    bool formAfterTyres;                                    // the formation lap waits for START on the card (FormAfterTyres, GameManagerFormation.cs)
     int startTyresSel, startTyresN = 3;                     // the set picked on the card / chips shown (3 slicks, 5 with I / W)
     readonly string[] startHint = new string[Weather.Sets], startFitTxt = new string[Weather.Sets];
     string startTyresSub;
@@ -110,7 +112,8 @@ public partial class GameManager
     // StartReset (any new start): the card comes up on the grid of a race
     void StartTyresReset()
     {
-        startTyresOn = GridStart && !qualiSession && !replaying && car != null && (!shotFreeze || shotTyres);
+        formAfterTyres = false;
+        startTyresOn = GridStart && !online && !qualiSession && !replaying && car != null && (!shotFreeze || shotTyres);
         if (!startTyresOn) return;
         int w = Weather.Index;
         startTyresSel = Mathf.Clamp(tyreSet, 0, Weather.Sets - 1);
@@ -148,7 +151,8 @@ public partial class GameManager
         startTyresOn = false;
         if (startTyresSel != carSet) StartTyresFit(startTyresSel);
         Flash("Starting on " + Weather.TyreName(carSet));
-        // the lights follow
+        if (formAfterTyres) { formAfterTyres = false; FormBegin(); } // the formation lap warms the set just fitted (Adi, Dec 6)
+        // (no formation lap: the lights follow)
     }
 
     // OnGUI, before the HUD: true = the card drew the screen (no HUD under it)
@@ -156,7 +160,7 @@ public partial class GameManager
     {
         if (!startTyresOn) return false;
         if (car == null || ui == null || ui.Showing) { startTyresOn = false; return false; }
-        if (intro != null || form != null) return false; // the intro / formation lap first (PreRace.cs, GameManagerFormation.cs)
+        if (intro != null || form != null) return false; // the intro first (PreRace.cs); a formation lap starts after START (GameManagerFormation.cs)
         HudInit(); HudLayout();
         UiKit.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.38f));
         int n = Mathf.Clamp(startTyresN, 3, Weather.Sets);
@@ -225,6 +229,8 @@ public partial class GameManager
     }
 
     static readonly Color TwWorn = new Color(0.93f, 0.16f, 0.14f), TwTread = new Color(0.95f, 0.96f, 0.98f);
+    // HUD only: how much of the surface heat the tyre colours and numbers show (the physics grip feels 0.3, so a slide barely moved them; Adi)
+    const double HudSurfShare = 0.75;
     double twGripTF = double.NaN, twGripTR = double.NaN;    // the temperature grip feels (carcass + surface share), for the left wing too
     // cueX: centre of the COLD / HOT chip (Adi: over the temperature read-out, i.e. the left wing when it is shown)
     void DrawTyreWidget(Rect r, float chipY, float chipH, float cueX)
@@ -243,7 +249,7 @@ public partial class GameManager
         var c = car.cfg; var cd = CompoundTable.Get(c.compound);
         bool temps = c.chassis && !double.IsNaN(car.tyreTF);
         double gF = car.tyreTF, gR = car.tyreTR;
-        if (temps && c.tyreSurface && !double.IsNaN(car.tyreSF)) { gF += c.tyreSurfGrip * (car.tyreSF - car.tyreTF); gR += c.tyreSurfGrip * (car.tyreSR - car.tyreTR); }
+        if (temps && c.tyreSurface && !double.IsNaN(car.tyreSF)) { gF += HudSurfShare * (car.tyreSF - car.tyreTF); gR += HudSurfShare * (car.tyreSR - car.tyreTR); }
         double eF = temps ? (gF - cd.opt) / cd.window : double.NaN, eR = temps ? (gR - cd.opt) / cd.window : double.NaN;
         twGripTF = temps ? gF : double.NaN; twGripTR = temps ? gR : double.NaN;
         float bw = S(3.4f), bh = carH * 0.42f, gap = S(2.2f);

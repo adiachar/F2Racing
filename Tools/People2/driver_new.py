@@ -199,7 +199,7 @@ def paint_helmet(A, shell, frame, hc, hs, hshift, crew=False):
     pf = vf[ty:ty + th, tx:tx + tw]; cfm = cf[ty:ty + th, tx:tx + tw]
     if cfm.any():
         A.rgb[ty:ty + th, tx:tx + tw][cfm] = 0.035; A.tint[ty:ty + th, tx:tx + tw][cfm] = 0.0; A.acc[ty:ty + th, tx:tx + tw][cfm] = 0.0
-        word = decals.text_img('KORA', decals.FBK, (245, 245, 242), H=200, pad=0.06)
+        word = decals.fit(decals.text_img('VORLEK', decals.FBK, (245, 245, 242), H=200, pad=0.06), 586, 168)   # (made up; the old word's size)
         wa = np.asarray(word, np.float32) / 255.0
         fx, fy, fz = pf[..., 0], pf[..., 1], pf[..., 2]
         # (along the strip: the angle round the head, so the word wraps with the brow)

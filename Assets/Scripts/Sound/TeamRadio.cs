@@ -26,6 +26,8 @@ public class TeamRadio : MonoBehaviour
     public const string PrefKey = "teamRadio";
     public const int ModeFull = 0, ModeKey = 1, ModeOff = 2;
     public static readonly string[] ModeNames = { "Full", "Key info", "Off" };
+    static TeamRadio inst;
+    public static bool Talking => inst != null && inst.playing; // the commentary waits (Commentary.cs), as the radio waits for it
 
     // ---------------------------------------------------------------- the race, as GameManager shows it (read only)
     public sealed class View
@@ -197,6 +199,7 @@ public class TeamRadio : MonoBehaviour
             cur = null;
         }
         for (int i = pending.Count - 1; i >= 0; i--) if (pending[i].expires < clock) pending.RemoveAt(i);
+        if (Commentary.Talking) return; // never over the commentators
         int best = -1;
         for (int i = 0; i < pending.Count; i++)
         {
@@ -279,6 +282,7 @@ public class TeamRadio : MonoBehaviour
 
     void Awake()
     {
+        inst = this;
         for (int i = 1; i <= MaxPos; i++) PosText[i] = "P" + i;
         if (!LoadPack()) { Debug.LogWarning("TeamRadio: Resources/Radio/radio.bytes missing"); enabled = false; return; }
         src = gameObject.AddComponent<AudioSource>();
@@ -449,7 +453,7 @@ public class TeamRadio : MonoBehaviour
         seasonRound = view.seasonRound;
 
         // ---- before the start and the start
-        if (!saidCheck && mode == ModeFull && rt > 0.25 && rt < cd - 4.5)
+        if (!saidCheck && mode == ModeFull && rt > 0.25 && rt < cd - 4.5 && !Commentary.OwnsStart) // (the commentators have the start)
         {
             saidCheck = true;
             Post(E(PRace, false, true, "Radio check.", TNone, 2f).A(C.radio_check).Then(D("Loud and clear.", C.d_loud_clear)));
@@ -457,7 +461,7 @@ public class TeamRadio : MonoBehaviour
         if (!saidLights && started)
         {
             saidLights = true; gridPos = posNow = posCand = posSaid = Position(); posCandT = clock;
-            if (rt - cd < 1.5) Post(E(PRace, true, true, "Lights out, good luck.", TNone, 1.5f).A(C.lights));
+            if (rt - cd < 1.5 && !Commentary.OwnsStart) Post(E(PRace, true, true, "Lights out, good luck.", TNone, 1.5f).A(C.lights));
         }
         if (!started) { Timing(); return; }
         if (view.jumped && !saidJump)

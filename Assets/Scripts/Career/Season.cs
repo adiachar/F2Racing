@@ -7,7 +7,7 @@
 //    world title (the story's promise, Story.cs).
 //  * Roster: id 0 = the player, id k = DriverProfile.Grid[k - 1] (invented drivers and teams). The player signs for a
 //    midfield team; if it already has two drivers, its slower one moves to the team with a free seat. Roster id 1 (the
-//    grid's fastest, Mercator) is the story's nemesis under another name: Nico Raske in the junior tiers, his father
+//    grid's fastest, Tavrin) is the story's Raske family under another name: Nico Raske in the junior tiers, his father
 //    Viktor Raske (seven-time champion) in Premier (Profile / Name; same pace, same AI).
 //  * Points: 25-18-15-12-10-8-6-4-2-1 for the top ten of each round's race finish.
 //  * Round progress (stage), saved after every session so nothing can be retried by leaving or killing the app:
@@ -38,7 +38,7 @@ public class SeasonRound
 [Serializable]
 public class CareerGoal
 {
-    public int kind, n, who;  // Career.GoalFinish / GoalQuali / GoalAhead: n = position, who = roster id
+    public int kind, n, who;  // Career.GoalFinish / GoalQuali / GoalAhead / GoalTeam: n = position, who = roster id (GoalTeam: the team to outscore)
     public string text;
     public bool done;
 }
@@ -63,7 +63,7 @@ public class SeasonData
     // ---- career (version 2)
     public int tier;              // 0 Rookie, 1 Challenger, 2 Premier
     public int seasonNo = 1;
-    public int rivalTeam = -1;    // the team to beat in the teams' table
+    public int rivalTeam = -1;    // no longer used (Dec 7: the story is not about beating another team): always -1, kept for old saves
     public int stage;             // Season.StageNone / StageQuali / StageGrid / StageRace
     public int[] qualiGrid;       // roster ids in grid order once set (qualifying, or from the back)
     public int qualiPos;          // the player's qualifying position (0 = no time)
@@ -82,8 +82,8 @@ public static class Season
 {
     public const string Year = "2026";
     public static readonly string[] CalendarIds = { "suzuka", "monaco", "catalunya", "spielberg", "silverstone", "spa", "budapest", "zandvoort", "monza", "austin" };
-    public static readonly string[] GpNames = { "Japan", "Monaco", "Spain", "Austria", "Britain", "Belgium", "Hungary", "Netherlands", "Italy", "United States" };
-    public static readonly string[] GpCodes = { "JPN", "MON", "ESP", "AUT", "GBR", "BEL", "HUN", "NED", "ITA", "USA" };
+    public static readonly string[] GpNames = { "Ise Bay", "Porto Reale", "Vallès", "Murtal", "Old Airfield", "Ardennes", "Danube Valley", "North Sea", "Parco", "Hill Country" };
+    public static readonly string[] GpCodes = { "ISE", "POR", "VAL", "MUR", "AIR", "ARD", "DAN", "NSE", "PAR", "HIL" };
     public static readonly int[] Points = { 25, 18, 15, 12, 10, 8, 6, 4, 2, 1 };
     public static int Rounds => CalendarIds.Length;
     public const string PlayerName = "You";
@@ -350,8 +350,9 @@ public static class Season
     {
         Data = new SeasonData { team = Mathf.Clamp(team, 0, Teams.Count - 1), round = 0, points = new int[RosterCount], prevRank = new int[RosterCount], tier = 0, seasonNo = 1 };
         Data.displaced = DisplacedFor(Data.team);
-        Data.rivalTeam = Career.PickRivalTeam();
+        Data.rivalTeam = -1;
         Data.prologue = true;
+        PlayerSuit.SetTeam(Data.team); // his suit is in the team's colours from now on (PlayerSuit.cs)
         Save();
     }
 
@@ -367,7 +368,7 @@ public static class Season
         Data.round = 0; Data.points = new int[RosterCount]; Data.prevRank = new int[RosterCount]; Data.results.Clear();
         Data.stage = StageNone; Data.qualiGrid = null; Data.qualiPos = 0;
         Data.goals.Clear(); Data.goalsFor = -1; Data.storyPre = -1; Data.storyPost = 0; Data.endShown = false; Data.bonusXp = 0;
-        Data.rivalTeam = Career.PickRivalTeam();
+        Data.rivalTeam = -1;
         Save();
     }
     public static CareerSeason LastSeason => Data != null && Data.history.Count > 0 ? Data.history[Data.history.Count - 1] : null;
@@ -414,7 +415,7 @@ public static class Season
             }
             d.tier = Mathf.Clamp(d.tier, 0, TierPremier);
             Data = d;
-            if (Data.rivalTeam < 0 || Data.rivalTeam >= Teams.Count) Data.rivalTeam = Career.PickRivalTeam();
+            Data.rivalTeam = -1; // no rival team any more (an old save's frozen goals keep their own team)
             return true;
         }
         catch (Exception e) { Debug.LogWarning("Season load failed: " + e.Message); return false; }

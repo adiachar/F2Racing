@@ -1,0 +1,14 @@
+{
+  "files": ["./src/rules.ts", "./src/limits.ts", "./src/player.ts", "./src/hooks.ts", "./src/chat.ts", "./src/rooms.ts", "./src/main.ts"],
+  "compilerOptions": {
+    "typeRoots": ["./node_modules"],
+    "types": ["nakama-runtime"],
+    "outFile": "./build/index.js",
+    "target": "es5",
+    "lib": ["es5"],
+    "strict": true,
+    "noUnusedLocals": false,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  }
+}

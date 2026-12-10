@@ -1,7 +1,7 @@
 // PeoplePits.cs — the people around the pit boxes that are not the stop crew (PitCrew.cs): engineers on stools at the
 // garage desks and on the pit-wall stands (headsets, seated, now and then talking), a mechanic in each detailed garage
 // (arms folded / working at the trolley), and a few team members walking along the garage fronts (they turn back
-// before a box where a stop is on). Placed by PitGarage (Spot) at the player's box and two either side; the other teams'
+// before a box where a stop is on; hidden while the cars pull out of the garages at the race start, PitGarage.PitOutClear). Placed by PitGarage (Spot) at the player's box and two either side; the other teams'
 // boxes have the same engineers baked into a static mesh (PitGarage.BakeCrews). Rigs from People.cs (realistic People2
 // bodies when the packs are there: People.CrewBodyOf = the Rocketbox engineers (team shirts, headsets) mixed with the Mixamo
 // crew, a Rocketbox marshal among the walkers; mocap walk / idle / talk when the private Mixamo pack is there).
@@ -78,11 +78,11 @@ public sealed class PeoplePits : MonoBehaviour
             if (ag.walker) Walk(ag, dt);
             Vector3 at = ag.walker ? Vector3.Lerp(ag.a, ag.b, ag.x / Mathf.Max(ag.len, 0.01f)) : ag.s.pos;
             float d = (at - cp).magnitude;
-            if (d > 230f) { r.Show(false); continue; }
+            if (d > 230f || (ag.walker && PitGarage.PitOutClear)) { r.Show(false); continue; } // (the cars drive out of the garages: PitGarage.PitOutClear)
             r.Show(true);
             r.SetLodAt(d);
             bool animate = !ag.posed || People.AnimDue(d, frame, i); // rate by distance (People.AnimDue)
-            if (animate) { Pose(ag, now); ag.posed = true; }
+            if (animate) { Pose(ag, now, d); ag.posed = true; }
             if (d < 120f)
             {
                 Vector3 pel = r.Pelvis; pel.y = ag.walker ? r.tr.position.y : ag.s.pos.y; // (seated: the floor under the stool)
@@ -113,7 +113,7 @@ public sealed class PeoplePits : MonoBehaviour
         else if (ag.x <= 0f) { ag.x = 0f; ag.dir = 1f; ag.pause = 1.5f + 2f * Hash(ag.s.seed, (int)ag.dist + 1); }
     }
 
-    void Pose(Agent ag, float now)
+    void Pose(Agent ag, float now, float d)
     {
         var r = ag.rig; float t = now + ag.s.seed * 0.731f;
         if (ag.walker)
@@ -140,7 +140,10 @@ public sealed class PeoplePits : MonoBehaviour
                 if (talk > 0f) { People.Sample(People.SitTalk, t, buf2); People.Blend(buf, buf2, talk, buf); }
                 break;
             }
-            case 1: r.Place(pos, yw); People.Sample(People.FoldArms, t, buf); break;
+            case 1:
+                r.Place(pos, yw); People.Sample(People.FoldArms, t, buf); r.Apply(buf);
+                if (d < 40f) FilmActor.SeparateForearms(r, r.tr.forward, r.tr.right, 1f); // (arms folded: the clip's forearms pass through each other on some bodies; near only)
+                return;
             case 2: r.Place(pos, yw); People.Sample(s.kind == 1 ? ((s.seed & 1) == 0 || !People.Mocap ? People.Headset : People.MTalk2) : People.MTalk, t, buf); break;
             default: r.Place(pos, yw); People.Sample(People.Interact, t, buf); break;
         }

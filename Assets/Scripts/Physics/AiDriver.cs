@@ -72,7 +72,10 @@ namespace FormulaSim
         };
     }
 
-    // A fictional driver. The spread of ability follows a real grid: a few stars, a strong midfield, some backmarkers.
+    // A fictional driver. The spread of ability follows a real grid, team by team (Adi Dec 8; the same at every rival
+    // level, DiffScale scales them all): Tavrin on top with two close drivers, Kovari and Ostrel level for second, Brevane,
+    // Maldris and Ixion level, Lorken, Eskar and Sandrel in the midfield fight, then Verrick and Auriel; team-mates always
+    // within 0.03 of pace (about 0.2 s a lap). Never reorder the list: a career roster id is its index + 1 (saves).
     public class DriverProfile
     {
         public string name, team;
@@ -86,27 +89,27 @@ namespace FormulaSim
         // invented names and teams (no real drivers, teams or liveries)
         public static readonly DriverProfile[] Grid =
         {
-            D("K. Arden",    "Mercator",  1.00, 0.95, 0.70, 0.00f, 0.84f, 0.71f),
-            D("M. Voss",     "Red Bison",    0.99, 0.97, 0.95, 0.28f, 0.51f, 0.84f),
-            D("L. Hartwell", "Ferrara",         0.96, 0.96, 0.75, 0.93f, 0.07f, 0.19f),
-            D("N. Lindqvist","McLaurel",        0.95, 0.93, 0.60, 0.96f, 0.46f, 0.00f),
-            D("G. Rowe",     "Mercator",  0.93, 0.94, 0.65, 0.00f, 0.84f, 0.71f),
-            D("O. Pascoe",   "McLaurel",        0.92, 0.90, 0.55, 0.96f, 0.46f, 0.00f),
-            D("I. Haddad",   "Red Bison",    0.88, 0.82, 0.80, 0.28f, 0.51f, 0.84f),
-            D("C. Salazar-Rey","Willard",    0.85, 0.92, 0.60, 0.09f, 0.41f, 0.86f),
-            D("A. Albrecht", "Willard",    0.83, 0.90, 0.50, 0.09f, 0.41f, 0.86f),
-            D("F. Alvaro",   "Ashton Marlin",       0.82, 0.96, 0.85, 0.13f, 0.60f, 0.44f),
-            D("P. Garnier",  "Alpinist",   0.78, 0.88, 0.65, 1.00f, 0.45f, 0.72f),
-            D("N. Holz",     "Audax",    0.75, 0.93, 0.45, 0.66f, 0.10f, 0.12f),
-            D("E. Okafor",   "Haze",         0.72, 0.85, 0.70, 0.56f, 0.57f, 0.59f),
-            D("Y. Tanaka",   "Racing Bisons",   0.68, 0.80, 0.75, 0.42f, 0.60f, 1.00f),
-            D("O. Bergman",  "Haze",         0.65, 0.78, 0.80, 0.56f, 0.57f, 0.59f),
-            D("G. Bastos",   "Audax",    0.60, 0.80, 0.55, 0.66f, 0.10f, 0.12f),
-            D("F. Colombo",  "Alpinist",   0.52, 0.70, 0.75, 1.00f, 0.45f, 0.72f),
-            D("A. Lindahl",  "Racing Bisons",   0.48, 0.72, 0.60, 0.42f, 0.60f, 1.00f),
-            D("S. Paredes",  "Cadence",       0.40, 0.84, 0.50, 0.16f, 0.16f, 0.18f),
-            D("V. Bergstrom","Cadence",       0.33, 0.86, 0.35, 0.16f, 0.16f, 0.18f),
-            D("L. Strand",   "Ashton Marlin",       0.15, 0.62, 0.55, 0.13f, 0.60f, 0.44f),
+            D("K. Arden",      "Tavrin",    1.00, 0.95, 0.70, 0.52f, 0.28f, 0.90f),
+            D("M. Voss",       "Kovari",    0.95, 0.97, 0.95, 0.92f, 0.68f, 0.00f),
+            D("L. Hartwell",   "Ostrel",    0.94, 0.96, 0.75, 0.00f, 0.62f, 0.62f),
+            D("N. Lindqvist",  "Brevane",   0.91, 0.93, 0.60, 0.62f, 0.10f, 0.28f),
+            D("G. Rowe",       "Tavrin",    0.98, 0.94, 0.65, 0.52f, 0.28f, 0.90f),
+            D("O. Pascoe",     "Brevane",   0.90, 0.90, 0.55, 0.62f, 0.10f, 0.28f),
+            D("I. Haddad",     "Kovari",    0.93, 0.82, 0.80, 0.92f, 0.68f, 0.00f),
+            D("C. Salazar-Rey", "Maldris",   0.83, 0.92, 0.60, 0.88f, 0.10f, 0.55f),
+            D("A. Albrecht",   "Maldris",   0.81, 0.90, 0.50, 0.88f, 0.10f, 0.55f),
+            D("F. Alvaro",     "Ixion",     0.82, 0.96, 0.85, 0.00f, 0.66f, 0.92f),
+            D("P. Garnier",    "Lorken",    0.74, 0.88, 0.65, 0.72f, 0.40f, 0.16f),
+            D("N. Holz",       "Eskar",     0.73, 0.93, 0.45, 0.05f, 0.60f, 0.46f),
+            D("E. Okafor",     "Sandrel",   0.74, 0.85, 0.70, 0.56f, 0.57f, 0.59f),
+            D("Y. Tanaka",     "Verrick",   0.62, 0.80, 0.75, 0.30f, 0.28f, 0.88f),
+            D("O. Bergman",    "Sandrel",   0.71, 0.78, 0.80, 0.56f, 0.57f, 0.59f),
+            D("G. Bastos",     "Eskar",     0.72, 0.80, 0.55, 0.05f, 0.60f, 0.46f),
+            D("F. Colombo",    "Lorken",    0.72, 0.70, 0.75, 0.72f, 0.40f, 0.16f),
+            D("A. Lindahl",    "Verrick",   0.60, 0.72, 0.60, 0.30f, 0.28f, 0.88f),
+            D("S. Paredes",    "Auriel",    0.50, 0.84, 0.50, 0.16f, 0.17f, 0.19f),
+            D("V. Bergstrom",  "Auriel",    0.48, 0.86, 0.35, 0.16f, 0.17f, 0.19f),
+            D("L. Strand",     "Ixion",     0.81, 0.80, 0.55, 0.00f, 0.66f, 0.92f),
         };
     }
 
@@ -131,10 +134,18 @@ namespace FormulaSim
         public int tyreSet; public int setSerial;       // set on the car (TyreSets numbering), +1 at every change of set
         public double paceScale = 1;                    // the game's grip factor of the set fitted against the set planned for
         public int boxReason;                           // 0 plan, 1 damage, 2 cheap stop under the safety car, 3 weather
+        // pit calls against the cars around (PitCall, at the line; the plan itself stays TyreStrategy's): pitCall = why the
+        // coming stop is when it is (0 the plan, 1 undercut, 2 cover, 3 overcut: stayed out); lastCall / lastBoxReason: of the last stop
+        public int pitCall, lastCall, lastBoxReason, undercuts, covers, overcuts;
+        object heldRef; double heldLap;                 // the car that held him up this lap (race craft's capRef) and for how long
+        AiDriver coverRef; int coverStops;              // the car right behind at the last line, and his stops then
         bool scChecked;
         // the pit lane (PitLane.cs, set by the game): with it a stop is driven down the lane into the team's box (pitBay)
         // instead of the instant stop at the line; without it (the headless tools) everything is as before
         public PitLane pitLane; public int pitBay = -1; public PitRun pit; int pitLapAfter;
+        // set by the game: the box this car stops in is busy (the player's team-mate, who shares his box: the player has BOX
+        // armed or is in the pit lane). A stop then waits a lap at the pit entry (Drivers lane / Adi, Dec 9)
+        public bool boxHeld;
         public bool InPit => pit != null;
         // the formation lap (set by the game; formation false = everything exactly as before): no lap is counted, no pit
         // entry, no passing, no ERS buttons, never "stuck" while it waits in the queue. formCap caps the speed (m/s: the
@@ -230,6 +241,7 @@ namespace FormulaSim
                     pitLoss += (rc != null ? rc.PitLoss(PitLoss) : PitLoss) + (car.damage.WingsDamaged ? WingChange : 0);
                     Service(lap);
                 }
+                if (strat != null && raceLaps > 0 && !boxing) PitCall(others);
                 if (strat != null && raceLaps > 0 && !boxing && strat.BoxThisLap(lap, Math.Max(car.wearF, car.wearR))) { boxing = true; boxReason = 0; }
                 lapPace = 1 + (rng.NextDouble() - 0.5) * 0.02 * (1 - who.consistency); // good laps and bad laps
             }
@@ -244,7 +256,7 @@ namespace FormulaSim
                 else scChecked = false;
             }
             // boxing, at the pit entry (and not on the last lap): into the pit lane
-            if (boxing && !formation && pitLane != null && raceLaps > 0 && lap >= 1 && lap < raceLaps && prevIdx >= 0 && v > 3)
+            if (boxing && !boxHeld && !formation && pitLane != null && raceLaps > 0 && lap >= 1 && lap < raceLaps && prevIdx >= 0 && v > 3)
             {
                 double u0 = PitLane.RelS(track, prevIdx), u1 = PitLane.RelS(track, idx);
                 if (u0 < pitLane.sEntry && u1 >= pitLane.sEntry && u1 - u0 < 30)
@@ -259,7 +271,7 @@ namespace FormulaSim
             if (deploy != null) car.deployMap = deploy[idx];   // the same energy rule as the player's car, with its own map
 
             // ---- traffic: every car around, the player too (race craft: AiRacecraft.cs) ----
-            speedCap = double.MaxValue; aheadGap = behindGap = 1e9;
+            speedCap = double.MaxValue; capDec = -1; aheadGap = behindGap = 1e9;
             // overtaking needs a straight: no pulling out where the line is curving
             bool straight = Math.Abs(line.curv[idx]) < 0.004 && Math.Abs(line.curv[(idx + 15) % N]) < 0.006;
             if (!Racecraft(dt, v, straight, noPass, blueFlag, others, player, playerIdx, playerLateral, simTime))
@@ -330,6 +342,12 @@ namespace FormulaSim
             double vtFree = vt;
             vt = Math.Min(vt, Math.Min(speedCap, pathCap));   // traffic and the own lane's curvature (both off when alone)
             held = vt < vtFree - 0.3;
+            // held up by a car (not by his own lane): for the undercut call at the line (PitCall)
+            if (held && capRef != null && speedCap <= pathCap)
+            {
+                if (capRef == heldRef) heldLap += dt;
+                else if (heldLap < 2) { heldRef = capRef; heldLap = dt; }
+            }
             bool capped = false;   // held below its own speed by race control: no feed-forward braking, no flat-out rule
             if (paceScale != 1) vt *= paceScale;
             if (rc != null)
@@ -345,8 +363,12 @@ namespace FormulaSim
             }
             if (formation && formCap < vt) { vt = Math.Max(0, formCap); capped = true; }   // the formation lap's pace / queue / grid slot
             target = vt;
-            double err = vt - v;
-            double thr = Clamp(err * tune.kThr, 0, 1), brk = Clamp(-err * tune.kBrk, 0, 1);
+            // held by traffic whose cap says what it needs (capDec, AiRacecraft): the throttle goes by the cap (a lift), the
+            // brakes by his own profile and that need only, not by the gap to the cap (Adi Dec 9: braking hard for every
+            // small gap behind the player). Alone, or held otherwise, as before
+            bool soft = held && capDec >= 0 && !capped && speedCap <= pathCap && car.cfg.brakeForce > 0;
+            double err = vt - v, errB = soft ? Math.Min(vtFree, pathCap) * paceScale - v : err;
+            double thr = Clamp(err * tune.kThr, 0, 1), brk = Clamp(-errB * tune.kBrk, 0, 1);
             if (brakingZone && !capped && car.cfg.brakeFullGrip && car.cfg.brakeForce > 0)
             {
                 // feed-forward: the pedal the profile's deceleration needs (less drag), corrected by the speed error, so
@@ -355,11 +377,17 @@ namespace FormulaSim
                 double vb0 = diveOn ? DiveSpeed(ip) : V(ip), vb1 = diveOn ? DiveSpeed(iq) : V(iq);   // a dive brakes harder, later
                 double aReq = Math.Max(0, (vb0 * vb0 - vb1 * vb1) / (2 * dsq)) * lapPace * lapPace * (mistakeT > 0 ? 0.85 : 1) * dmgScale * dmgScale;
                 double ff = (car.massNow > 0 ? car.massNow : car.cfg.mass) * aReq - 0.5 * 1.225 * car.cfg.cdA * v * v;
-                brk = Clamp(ff / car.cfg.brakeForce - err * tune.kBrk, 0, 1);
+                brk = Clamp(ff / car.cfg.brakeForce - errB * tune.kBrk, 0, 1);
+            }
+            if (soft && v > vt)
+            {
+                // that need, and back to the cap over SoftT s (the old speed-error gain was full braking for 2 m/s over it)
+                double fT = (car.massNow > 0 ? car.massNow : car.cfg.mass) * (capDec + (v - vt) / SoftT) - 0.5 * 1.225 * car.cfg.cdA * v * v;
+                brk = Math.Max(brk, Clamp(fT / car.cfg.brakeForce, 0, 1)); thr = 0;
             }
             if (brk > 0.02) thr = 0;
             // held back by a car in the lane (or a tight off-line lane): brake for it, not only on the profile's error
-            if (held && v > vt + 0.3) { brk = Math.Max(brk, Clamp((v - vt) * 0.3, 0, 1)); thr = 0; }
+            if (!soft && held && v > vt + 0.3) { brk = Math.Max(brk, Clamp((v - vt) * 0.3, 0, 1)); thr = 0; }
             ErsButtons(v, (straight || (ersAttack && line.phase[idx] > 0)) && !noPass && !blueFlag && !capped, brakingZone);   // attacking: from the exit
             // (pulling out to pass on a straight swings the car across at up to 1.5 g: still flat there. A lift shut the
             // junior wings, the brakes shed the tow's speed and the run was gone: PhysicsCheck Dec 5, duel passes 5 -> 24)
@@ -438,7 +466,7 @@ namespace FormulaSim
                 }
                 int keepLap = lap; Place(idx, offR, keep); lap = keepLap; progress = lap + (double)idx / N - pitLoss / RefLap; // a reset is not a new grid slot: the lap count stays
                 int g = 1; while (g < car.cfg.gearTopSpeeds.Length && keep * 3.6 > car.cfg.gearTopSpeeds[g - 1] * 0.8) g++;
-                car.gear = g; stuckT = offT = 0; offset = offsetTarget = 0; recovered = true; mode = 0; atkRef = null; heldT = 0; diveOn = false;
+                car.gear = g; stuckT = offT = 0; offset = offsetTarget = 0; recovered = true; mode = 0; atkRef = null; heldT = 0; diveOn = false; cbRef = null; exRef = null; exOn = false;
             }
             input = new CarInput(steer, thr, brk);
             return input;
@@ -451,7 +479,49 @@ namespace FormulaSim
             car.RepairWings(); car.FixPunctures();
             car.wearF = car.wearR = 0; car.dirtF = car.dirtR = 0; car.tyreTF = car.tyreTR = car.cfg.tyreStart; car.tyreSF = car.tyreSR = double.NaN;
             if (strat != null) { tyreSet = strat.OnStop(lapNow, boxReason); TyreRules.Fit(car.cfg, tyreSet); setSerial++; }
-            boxReason = 0;
+            lastBoxReason = boxReason; lastCall = pitCall; boxReason = 0; pitCall = 0;
+        }
+
+        // At the line, before the plan's own call (TyreStrategy.BoxThisLap): the stop moved for the cars around (Adi, Dec 7).
+        //  * undercut: held up a good part of the lap by the car ahead (who is not stopping himself), the stop due within
+        //    3 laps: box now, for the new tyres' pace while he is still out on his old ones;
+        //  * cover: the car that was right behind (1.5 s) at the last line has stopped since, for tyres: box now, before
+        //    his new tyres take the place;
+        //  * overcut: the car right ahead (2 s) boxes this lap and so would he: stay out 1-2 laps more in clean air while the
+        //    other car's new tyres come in, if his own last that long.
+        // Early only while the set after the stop still lasts to the flag before its cliff; never in the last 3 laps. Own dice (craftRng).
+        void PitCall(IList<AiDriver> others)
+        {
+            AiDriver ahead = null, behind = null; double gA = 2.0, gB = 1.5;
+            if (others != null)
+                for (int i = 0; i < others.Count; i++)
+                {
+                    var o = others[i]; if (o == this || o.idx < 0) continue;
+                    double g = (o.progress - progress) * RefLap;   // s: + ahead in the race
+                    if (g > 0 && g < gA) { gA = g; ahead = o; } else if (g < 0 && -g < gB) { gB = -g; behind = o; }
+                }
+            AiDriver covered = coverRef; int coveredStops = coverStops;
+            coverRef = behind; coverStops = behind != null ? behind.pitStops : 0;
+            object heldBy = heldRef; double heldS = heldLap; heldRef = null; heldLap = 0;
+            int ns = strat.NextStop, left = raceLaps - lap, due = ns - lap;   // due: laps to the planned stop (0: at the end of this one)
+            if (ns < 0 || left < 3 || pit != null) return;
+            int nextSet = strat.next + 1 < strat.sets.Count ? strat.sets[strat.next + 1] : strat.current;
+            bool lastStop = strat.next + 1 >= strat.stopAfter.Count;
+            bool lasts = !lastStop || left * strat.softRate / TyreSets.Life(nextSet) <= TyreStrategy.CliffWear - 0.04;   // the next set, from here to the flag, before its cliff
+            if (due >= 1 && due <= 3 && lasts && heldBy != null && heldS > Math.Max(6, 0.08 * RefLap) && aheadGap < 80
+                && !(heldBy is AiDriver hb && (hb.boxing || hb.InPit)) && craftRng.NextDouble() < 0.45 + 0.45 * who.aggression)
+            { boxing = true; boxReason = 0; pitCall = 1; undercuts++; return; }
+            if (due >= 1 && due <= 4 && lasts && covered != null && covered.pitStops > coveredStops && covered.lastBoxReason == 0
+                && craftRng.NextDouble() < 0.4 + 0.5 * who.consistency)
+            { boxing = true; boxReason = 0; pitCall = 2; covers++; return; }
+            int done = lap - strat.stintStart; double wear = Math.Max(car.wearF, car.wearR);
+            if (due == 0 && ahead != null && ahead.boxing && ahead.boxReason == 0 && done >= 2 && left >= 4 && wear > 0)
+            {
+                double r = wear / done; int k = wear + 3 * r <= TyreStrategy.CliffWear - 0.02 ? 2 : wear + 2 * r <= TyreStrategy.CliffWear - 0.02 ? 1 : 0;
+                if (!lastStop && strat.stopAfter[strat.next + 1] - (ns + k) < 2) k = 0;   // the stint after it keeps 2 laps
+                if (k > 0 && left - k >= 2 && craftRng.NextDouble() < 0.35 + 0.5 * who.consistency)
+                { strat.stopAfter[strat.next] = ns + k; pitCall = 3; overcuts++; }
+            }
         }
 
         // In the pit lane: call every physics step instead of car.Step. The car follows its PitRun (no time is added: the

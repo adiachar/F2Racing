@@ -9,7 +9,7 @@
 // settings at half size (2048 x 1024: memory). people2_dec (the hero's logos and suit text: the atlas' decal page drawn
 // 2x finer and filtered down to 1024^2, People2Hero reads it for that page): ASTC 4x4 on Android (small letters keep their
 // edges; 6x6 smeared a letter into one or two blocks at the menu's distance; 1.4 MB with mips), Kaiser mips (sharper than
-// box) for it and both atlases, trilinear, aniso 4. Only *_nrm, people2_atlas, people4_atlas and people2_dec under
+// box) for it and both atlases, trilinear, aniso 4. Only *_nrm, people2_atlas, people4_atlas, people2_dec and people2_helm under
 // Resources/People2 are touched.
 using UnityEditor;
 using UnityEngine;
@@ -18,7 +18,7 @@ public class F2PeopleImport : AssetPostprocessor
 {
     public const string Folder = "Assets/Resources/People2/";
 
-    public override uint GetVersion() => 6;
+    public override uint GetVersion() => 9;
 
     void OnPreprocessTexture()
     {
@@ -28,6 +28,7 @@ public class F2PeopleImport : AssetPostprocessor
         if (n == "people2_atlas") { Atlas((TextureImporter)assetImporter, 4096); return; }
         if (n == "people4_atlas") { Atlas((TextureImporter)assetImporter, 2048); return; }
         if (n == "people2_dec") { Atlas((TextureImporter)assetImporter, 1024, TextureImporterFormat.ASTC_4x4); return; }
+        if (n == "people2_helm") { Helm((TextureImporter)assetImporter); return; }
         if (!n.EndsWith("_nrm")) return;
         var ti = (TextureImporter)assetImporter;
         ti.textureType = TextureImporterType.Default;
@@ -39,7 +40,7 @@ public class F2PeopleImport : AssetPostprocessor
         ti.mipmapFilter = TextureImporterMipFilter.BoxFilter;
         ti.streamingMipmaps = false;
         ti.npotScale = TextureImporterNPOTScale.ToNearest;
-        ti.maxTextureSize = 2048;
+        ti.maxTextureSize = 4096;
         ti.filterMode = FilterMode.Trilinear;
         ti.anisoLevel = 1;
         ti.wrapMode = TextureWrapMode.Clamp;
@@ -47,7 +48,7 @@ public class F2PeopleImport : AssetPostprocessor
         ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
         {
             name = "Android", overridden = true, maxTextureSize = 2048,
-            format = TextureImporterFormat.ASTC_5x5, textureCompression = TextureImporterCompression.CompressedHQ,
+            format = TextureImporterFormat.ASTC_6x6, textureCompression = TextureImporterCompression.CompressedHQ,
             compressionQuality = 100, resizeAlgorithm = TextureResizeAlgorithm.Mitchell,
         });
         ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
@@ -55,6 +56,41 @@ public class F2PeopleImport : AssetPostprocessor
             name = "WebGL", overridden = true, maxTextureSize = 2048,
             format = TextureImporterFormat.Automatic, textureCompression = TextureImporterCompression.Compressed,
             compressionQuality = 50, resizeAlgorithm = TextureResizeAlgorithm.Mitchell,
+        });
+    }
+
+    // people2_helm: the helmet design cells (Tools/People2/helmets.py): 4 x 4 cells of 768 (3072^2), R / G / B = the accents' weights,
+    // A = ink (white / black, any opacity); linear data, mips, clamp, read only by helmet pixels (People2Helm.cginc). Both platforms
+    // use 2048^2 (cells of 512; the 3072^2 source is scaled down): a power of two, so it really compresses (the first test build kept
+    // the NPOT 3072 file uncompressed on Android: 48 MB). Android ASTC 6x6 (~2.4 MB with mips), WebGL DXT5 (~5 MB with mips)
+    static void Helm(TextureImporter ti)
+    {
+        ti.textureType = TextureImporterType.Default;
+        ti.textureShape = TextureImporterShape.Texture2D;
+        ti.sRGBTexture = false;
+        ti.isReadable = false;
+        ti.alphaSource = TextureImporterAlphaSource.FromInput;
+        ti.alphaIsTransparency = false;
+        ti.mipmapEnabled = true;
+        ti.mipmapFilter = TextureImporterMipFilter.BoxFilter;
+        ti.streamingMipmaps = false;
+        ti.npotScale = TextureImporterNPOTScale.None;
+        ti.maxTextureSize = 4096;
+        ti.filterMode = FilterMode.Trilinear;
+        ti.anisoLevel = 1;
+        ti.wrapMode = TextureWrapMode.Clamp;
+        ti.textureCompression = TextureImporterCompression.Compressed;
+        ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+        {
+            name = "Android", overridden = true, maxTextureSize = 2048,
+            format = TextureImporterFormat.ASTC_6x6, textureCompression = TextureImporterCompression.CompressedHQ,
+            compressionQuality = 100, resizeAlgorithm = TextureResizeAlgorithm.Mitchell,
+        });
+        ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+        {
+            name = "WebGL", overridden = true, maxTextureSize = 2048,
+            format = TextureImporterFormat.Automatic, textureCompression = TextureImporterCompression.Compressed,
+            compressionQuality = 100, resizeAlgorithm = TextureResizeAlgorithm.Mitchell,
         });
     }
 

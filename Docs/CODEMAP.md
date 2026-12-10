@@ -25,13 +25,14 @@ the cars' look: model, LODs, decals and liveries, reflections, mirrors, steering
 - `SkidMarks.cs` (122) dark rubber streaks left on the asphalt when a tyre slides, spins or locks.
 - `SteeringWheel.cs` (773) the player's steering wheel in the cockpit. The wheel is a real F1 wheel model (Resources/Wheel:
 
-## Career/ (7 files, 1,250 lines)
+## Career/ (8 files, 1,333 lines)
 the career: season save, goals, story cards, difficulty, driver progression and rating
 
 - `Career.cs` (166) the career's goals (Season.cs keeps the save; Story.cs tells the story; SeasonUI.cs shows both).
 - `CareerDifficulty.cs` (97) GRID Autosport-style difficulty presets (Settings > ASSISTS "Difficulty", the career hub and the
 - `CareerSession.cs` (104) the career's hooks in the game loop (part of GameManager; the career itself: Season.cs, Career.cs,
 - `DriverRating.cs` (121) GT Sport / GT7-style Driver Rating (DR): grades E, D, C, B, A, A+ from DR points.
+- `OnlineGate.cs` (83) the Online mode's unlock rules (level 10, safety A, driver rating D; locks again below safety B); no backend yet.
 - `Progression.cs` (132) Phase 2 driver progression (offline, kept in PlayerPrefs by MenuProfile, MenuDriver.cs):
 - `Season.cs` (423) the career: a saved championship season with a team, tiers, round progress and the story's state.
 - `Story.cs` (214) the career's story: short full-screen cards between rounds (SeasonUI.DrawCard draws them, Paper style).
@@ -41,7 +42,7 @@ pre-race and post-race films, career story films
 
 - `FilmActor.cs` (237) one person in a story film (StoryFilm.cs), acted by code on a People.Rig.
 - `PostRace.cs` (1428) the cinematic after the chequered flag (F1 25 / GT7 style) instead of the hard cut to the results table.
-- `PreRace.cs` (1077) the cinematic before a race start, built around the player's driver (F1 25 / GT7 style), another part
+- `PreRace.cs` (1115) the cinematic before a race start, built around the player's driver (F1 25 / GT7 style), another part
 - `StoryFilm.cs` (1692) the career story told with the game's own 3D instead of text cards (Adi: "show the story through
 
 ## Core/ (20 files, 5,499 lines)
@@ -72,7 +73,7 @@ the game loop: GameManager (a partial class; its other parts live with their fea
 ## Diagnostics/ (5 files, 1,636 lines)
 debug-only tools: screenshot mode, performance lab, render stats, frame log
 
-- `DebugShots.cs` (477) automatic in-game screenshots for the WebGL build (Tools/Shots/shoot.py drives it headless).
+- `DebugShots.cs` (624) automatic in-game screenshots for the WebGL build (Tools/Shots/shoot.py drives it headless).
 - `FrameLog.cs` (545) on-device frame-time diagnostics (Settings > GRAPHICS > "Performance graph (debug)", off by default;
 - `PerfLab.cs` (221) on-device performance measurement and one-tap A/B switches (debug only; nothing runs unless the
 - `PerfStats.cs` (316) debug-only render statistics overlay (Settings > GRAPHICS > "Render stats (debug)", or the WebGL shot
@@ -81,7 +82,25 @@ debug-only tools: screenshot mode, performance lab, render stats, frame log
 ## Game/ (0 files, 0 lines)
 
 
-## People/ (8 files, 3,513 lines)
+## Online/ (15 files, 3,594 lines)
+multiplayer: the online account, rooms and their screens (Docs/MULTIPLAYER.md). `Net/` is pure C# (namespace F2Online, no UnityEngine; Tools/NetCheck runs it against a server)
+- `MpGoogle.cs` (15) Google sign-in on the phone (an ID token for the server); answers with a line to show until the game's Google sign-in IDs are set up.
+- `MpUnity.cs` (151) the Unity side of the online account: HTTPS through UnityWebRequest, the phone keys in PlayerPrefs ("mp.*"), a tick that runs only while something waits or the rooms' link is up; Mp.Account / Mp.Rooms (the server's rooms, none on the web build) made on first use.
+- `Net/MpAccount.cs` (373) the player's online account: guest or Google sign-in, silent sign-in after, the profile, the live name check (MpNameCheck) and name claims, country, sign out and delete.
+- `Net/MpClient.cs` (251) the link to the server (Nakama REST): sessions refreshed before they run out and after a 401, weak-network retries, timers.
+- `Net/MpHttp.cs` (23) what the online code needs from the platform: IMpHttp (one HTTPS request) and IMpStore (strings kept on the phone).
+- `Net/MpJson.cs` (231) a small JSON reader and writer for the online menus' server messages (menu-time only).
+- `Net/MpSocket.cs` (321) the live link for rooms: a WebSocket read on a background task into a queue (MpWebSocket) and Nakama's real-time envelopes (MpRealtime: RPCs, join, leave, room messages, ping, reconnect).
+- `Net/MpNames.cs` (74) the racing-name rules the phone checks itself (mirrored from Server/nakama/src/rules.ts) and the line shown for every answer.
+- `Net/MpRoomsNet.cs` (500) the rooms on the real server (IMpRooms): the list and live counts by RPC, a room as a live match (state, chat, notes, race start, results and XP), reconnect and join again.
+- `Net/MpRooms.cs` (411) the rooms and events contract for the screens (IMpRooms, rooms, lobby seats, chat, results, events); MpRoomsOff (no server: nothing shown) and MpRoomsMock (test rooms for screenshots only).
+- `UI/MpScreens.cs` (168) the multiplayer screens' entry points for the menus (OpenHub, OpenSignIn, LinkGoogle...) and MpUiHost, which draws the open screen over the menus (switched off when none is open).
+- `UI/MpUi.cs` (173) small drawing pieces shared by the multiplayer screens: page, slanted text field, ping meter, country tag, ready dot, avatar, the room chat panel.
+- `UI/MpUiHub.cs` (194) the Play multiplayer page: the hero (live count, QUICK MATCH, join / host, friends, join by code) and the locked events.
+- `UI/MpUiRooms.cs` (470) the room list, host a room, the room (grid, ready, ghost, invite code, chat) and the result back in the room.
+- `UI/MpUiSignIn.cs` (239) "Race real drivers" (Google or guest sign-in) and "Pick your racing name" (live check, ideas), with the racer card.
+
+## People/ (10 files, 3,673 lines)
 drivers, pit crews and people in the pits: models, animation, body clearance
 
 - `BodyClear.cs` (327) keeps a posed People rig's body parts out of each other (Adi: "no body part should cross or move into
@@ -90,6 +109,9 @@ drivers, pit crews and people in the pits: models, animation, body clearance
 - `DriverWave.cs` (182) the player's driver waving to the crowd from the cockpit on the cool-down lap (PostRace.cs calls it
 - `People.cs` (1029) rigged, animated low-poly people for the pits (crew, engineers, mechanics, people walking in the lane).
 - `PeopleCapsules.cs` (68) soft shadows of the hero driver's helmet and arms on his own suit, from capsules (Adi: the game
+- `PlayerHelmet.cs` (152) which helmet the player wears: Auto follows his suit, Classic, a team's (11, each with its own badge, name and sponsors), or one of 4 free designs in 3 chosen colours, under one of 9 mirror visors (saved `helmet`, `helmCol`, `helmVisor`); People.HeroHelmet asks it.
+- `PlayerKit.cs` (42) the colour of the player's gloves and boots: match the suit or one of the 12 helmet swatches (saved `kitGlove`, `kitBoot`); People.HeroHelmet and the in-car arms (DriverModel) ask it.
+- `PlayerSuit.cs` (45) which team's suit the player wears: one saved current suit (key `suit`) for the home screen, walk-to-car, story film, in-car driver, podium and pit crew.
 - `PeoplePits.cs` (150) the people around the pit boxes that are not the stop crew (PitCrew.cs): engineers on stools at the
 - `PitCrew.cs` (1009) an animated pit stop with a real F1-style pit crew. One crew (18 crew members, two engineers in headsets
 
@@ -110,14 +132,16 @@ pure C# simulation (namespace FormulaSim, no UnityEngine): car, tyres, aero, ERS
 - `TrackData.cs` (115) real circuit centrelines (longitude, latitude), from the open "f1-circuits" dataset
 - `TrackDataTum.cs` (9780) circuit centrelines with measured track widths from the TUM racetrack database
 
-## Race/ (9 files, 1,908 lines)
+## Race/ (11 files, 2,040 lines)
 race rules and sessions: qualifying, tyres and pit stops, penalties, pit lane, sectors and timing, start grid, lap records, weather
 
 - `CornerCoach.cs` (207) the corner coach (Practice): after a lap, compares it with a reference lap (the best lap's recording,
+- `GameManagerMate.cs` (61) the player's team-mate (part of GameManager): one of a quick race's rivals in the player's livery, beside him on the grid; in any race he shares the player's garage and pit box.
 - `LapRecords.cs` (178) the player's lap records per circuit and car class (Practice, GameManagerPractice.cs), kept between
 - `PenaltyServe.cs` (262) live time penalties for the player (GT style), another part of GameManager. A time penalty the
 - `PitRoad.cs` (177) the player drives the pit entry and exit roads himself (Adi: "let me enter more inside the pit lane
 - `Qualifying.cs` (388) the qualifying session of a race weekend, and the weekend's session flow (part of GameManager).
+- `RivalField.cs` (71) the rivals of a quick race and its qualifying: whole teams spread from the front to the back of the field,
 - `Sectors.cs` (199) live timing for the HUD (RaceHud.cs): three sectors per circuit, sector times for every car with
 - `StartGrid.cs` (74) the starting grid: where each slot is, and the same numbers for the painted grid boxes.
 - `TyrePit.cs` (301) tyre wear, temperature and the pit compound choice (part of GameManager):
@@ -134,17 +158,20 @@ the picture as a whole: sky, colour grade, lens flare, render scale, Ultra extra
 - `UltraShadow.cs` (292) real sun shadows on the cars and the drivers, at the Ultra and High graphics levels (Adi: "realistic
 - `WeatherFx.cs` (176) rain and tyre spray for Weather.cs, cheap enough for low-end phones.
 
-## Sound/ (3 files, 1,847 lines)
-engine and rival audio (synthesised), team radio
+## Sound/ (5 files, 2,520 lines)
+engine and rival audio (synthesised), team radio, commentary
 
+- `Commentary.cs` (400) two TV commentators introduce the race and call the start (recorded lines, Tools/Voice).
+- `CommentaryRace.cs` (270) the commentators during the race ("Full race"): passes, the lead, contact, flags, the finish.
 - `EngineAudio.cs` (778) the car's sound, synthesised sample by sample from the physics, with no recorded clips.
 - `RivalAudio.cs` (220) the other cars, heard in 3D. Part of EngineAudio (it is mixed inside EngineAudio's audio
 - `TeamRadio.cs` (852) F1-style team radio. The race engineer talks to the player during a race (start, position, gaps,
 
-## UI/ (12 files, 6,075 lines)
+## UI/ (13 files, 6,205 lines)
 every screen: UiKit, menus, settings, career pages, race HUD and maps
 
 - `MenuDriver.cs` (389) the Driver page of the front end (MenuUI), and the player's profile (MenuProfile).
+- `MenuHelmet.cs` (135) the Helmet page of the Driver section (MenuUI, Page.Helmet): Auto / Classic / Team / Design, swatches for the colours, a Visor stepper (PlayerHelmet.cs).
 - `MenuHome.cs` (128) the Home page of the front end (MenuUI, Page.Start) in the "Paper" look (UiKit.cs), over the 3D studio
 - `MenuPlay.cs` (419) the Play flow of the front end (MenuUI, Page.Play) in the "Paper" look (UiKit.cs): one screen per
 - `MenuPractice.cs` (76) the Play flow's Practice mode (MenuPlay.cs): the circuit's lap records for the chosen car
@@ -175,14 +202,14 @@ the circuit and its surroundings, built at load: road, trackside, real-world bui
 - `PitGarage.cs` (952) every team's garage along the pit lane, its pit box and its pit-wall stand across the lane, and the idle
 - `ProcNoise.cs` (42) the value-noise helpers that load-time texture and mesh code shared as identical copies
 - `RacingLineView.cs` (278) the racing-line guide on the road (GRID Autosport style): chevrons along the optimal line
-- `RealWorld.cs` (3413) the real surroundings of a circuit, built from Resources/World/<Name>.bytes (WorldData.cs: buildings,
+- `RealWorld.cs` (3500) the real surroundings of a circuit, built from Resources/World/<Name>.bytes (WorldData.cs: buildings,
 - `RibbonLod.cs` (521) a far LOD for the circuit's own ribbons: the road (with its kerbs), the verges, the gravel traps, the
 - `RoadShadow.cs` (570) a sharp sun-shadow mask for the road and kerbs, made once when the track loads (no per-frame cost).
 - `RoadSurface.cs` (63) keeps Road.shader in step with the graphics level, without touching GameManager.
 - `Scenery.cs` (292) the backdrop: distant hills around every circuit, town buildings along street circuits (Monaco),
 - `SectorVisibility.cs` (533) track-sector visibility for the static world (the way console racing games do it: the lap is
-- `Trackside.cs` (2391) procedural Grand Prix dressing, built from the circuit data like the rest of the world:
-- `TracksideArt.cs` (917) the procedural textures the trackside is drawn with (made once per circuit load, no files):
+- `Trackside.cs` (2951) procedural Grand Prix dressing, built from the circuit data like the rest of the world:
+- `TracksideArt.cs` (1091) the procedural textures the trackside is drawn with (made once per circuit load, no files):
 - `TracksideLod.cs` (66) hides the optional trackside layers (alpha-tested fences, ground decals) when the game is at the
 - `VectorFont.cs` (140) a smooth stroke font for the trackside lettering (ad boards, banners, signs, braking boards).
 - `Waterfront.cs` (163) harbour water and tunnels, built from the circuit data (CircuitDef.water*, tunnel*).

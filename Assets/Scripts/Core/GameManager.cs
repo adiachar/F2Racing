@@ -257,7 +257,7 @@ public partial class GameManager : MonoBehaviour
     void Save()
     {
         PlayerPrefs.SetInt("tc", (int)tc); PlayerPrefs.SetInt("tilt", tilt ? 1 : 0); PlayerPrefs.SetInt("tiltInv", invertTilt ? 1 : 0);
-        PlayerPrefs.SetInt("map", mapIdx); PlayerPrefs.SetInt("cam", camMode); PlayerPrefs.SetInt("snd", sound ? 1 : 0); PlayerPrefs.SetInt("lineMode", lineMode); PlayerPrefs.SetInt("abs", absOn ? 1 : 0); PlayerPrefs.SetInt("class", classIdx); PlayerPrefs.SetInt("tyres", compIdx); PlayerPrefs.SetInt("gfx", gfxIdx); PlayerPrefs.SetInt("tiltSmooth", smoothIdx); PlayerPrefs.SetInt("speedSteer", speedSteerIdx); PlayerPrefs.SetInt("rivals", rivalIdx); PlayerPrefs.SetInt("diff", diffIdx); PlayerPrefs.SetInt("haptics", Haptics.enabled ? 1 : 0); Livery.PlayerIndex = liveryIdx;
+        PlayerPrefs.SetInt("map", mapIdx); PlayerPrefs.SetInt("cam", camMode); PlayerPrefs.SetInt("snd", sound ? 1 : 0); PlayerPrefs.SetInt("lineMode", lineMode); PlayerPrefs.SetInt("abs", absOn ? 1 : 0); PlayerPrefs.SetInt("class", classIdx); PlayerPrefs.SetInt("tyres", compIdx); PlayerPrefs.SetInt("gfx", gfxIdx); PlayerPrefs.SetInt("tiltSmooth", smoothIdx); PlayerPrefs.SetInt("speedSteer", speedSteerIdx); PlayerPrefs.SetInt("rivals", rivalIdx); PlayerPrefs.SetInt("diff", diffIdx); PlayerPrefs.SetInt("haptics", Haptics.enabled ? 1 : 0); PlayerPrefs.SetInt("livery", liveryIdx);
         PlayerPrefs.SetInt("tyreSet", tyreSet); Weather.Save();
         SaveSettings(); // also writes the old "bal", "tiltDz", "tiltRange" and "brakeBias" keys
         PlayerPrefs.Save();
@@ -302,14 +302,18 @@ public partial class GameManager : MonoBehaviour
         rivals.Clear(); rivalModels.Clear(); rivalSpin.Clear(); rivalFar.Clear(); rivalNear.Clear();
         int count = playground || line == null || raceLaps == 0 ? 0 : RivalCounts[rivalIdx]; // free practice: alone
         if (shotCars >= 0 && !playground && line != null && raceLaps > 0) count = shotCars; // screenshot mode (DebugShots.cs)
-        var field = SessionField(ref count); // weekend / championship / qualifying field in grid order, null = quick race (Qualifying.cs)
-        var grid = DriverProfile.Grid;
+        if (online) count = OnlineRivalCount(); // a room: the other racers (GameManagerOnline.cs)
+        // weekend / championship / qualifying field in grid order (Qualifying.cs); a quick race: whole teams from the front to
+        // the back, on a qualifying-like grid (RivalField.cs; the screenshot mode keeps a fixed order), the player's
+        // team-mate among them, beside him on the grid (GameManagerMate.cs)
+        var field = online ? OnlineField(count) : SessionField(ref count); bool quick = field == null;
+        if (quick) field = QuickField(count, shotCars >= 0 ? null : new System.Random());
         rivalSet = Weather.BestSet(); // the rivals start on the right tyres for the weather
         ChooseGridSlot(count + 1);
+        if (quick) MateBesidePlayer(field, count);
         for (int k = 0; k < count; k++)
         {
-            // spread the picks over the whole field: stars, midfield and backmarkers
-            var who = field != null ? field[k] : grid[count == 1 ? 0 : Mathf.RoundToInt(k * (grid.Length - 1) / (float)(count - 1))];
+            var who = field[k];
             var rc = CarConfig.ForClass(classIdx); rc.fuelStart = RaceFuel(); ScaleAero(rc);
             rc.compound = Weather.PhysicsCompound(rivalSet); rc.damage = DamageNow == 2; // a career round always has damage (CareerSession.cs)
             TyreRulesFor(rc, rivalSet); // the session's tyre wear and temperature, as the player's (TyrePit.cs)
@@ -322,7 +326,7 @@ public partial class GameManager : MonoBehaviour
             d.car.windX = windX; d.car.windY = windY;
             rivals.Add(d); rivalSpin.Add(0);
             var col = new Color(who.r, who.g, who.b);
-            var liv = Livery.ForTeam(TeamIndex(who), col); // the team's two-tone livery, primary = team colour
+            var liv = RivalLivery(who); // the team's two-tone livery, primary = team colour (his team-mate: the player's)
             var near = CarModel.CreateFromAsset("Car/car_lod", col, true) ?? CarModel.Create(d.car.cfg.wheelbase, d.car.cfg.frontWeight, d.car.cfg.wheelRadius);
             near.SetLivery(liv); rivalModels.Add(near);
             var far = CarModel.CreateFromAsset("Car/car_far", col, true); if (far != null) { far.SetLivery(liv); far.gameObject.SetActive(false); }
@@ -358,8 +362,11 @@ public partial class GameManager : MonoBehaviour
             double dist = System.Math.Abs(car.vx) * 4 * H; foreach (var r in rivals) dist += System.Math.Abs(r.car.vx) * 4 * H;
             rubber = System.Math.Min(1, rubber + dist / (track.length * 25));
             marbles = System.Math.Min(1, marbles + dist / (track.length * 400));
+            bool boxBusy = boxArmed || pRun != null; // the player's box: his team-mate (pitTeam -1, PitCrew.cs) does not box with him
             for (int i = 0; i < rivals.Count; i++)
             {
+                if (RivalIsNet(i)) continue; // a racer on another phone: placed from the stream (GameManagerOnline.cs)
+                rivals[i].boxHeld = boxBusy && pitTeam != null && i < pitTeam.Length && pitTeam[i] < 0;
                 rivals[i].Think(4 * H, simTime, rivals, PsAiSees(), idx, playerLat); // PsAiSees: the player's car, or null while he is a penalty ghost (PenaltyServe.cs)
                 if (rivals[i].InPit) continue; // driven along the pit lane (PitStep below)
                 var rc = rivals[i].car; rc.grade = WorldBuilder.Height != null ? WorldBuilder.Height.GradeAlong(rc.x, rc.y, rc.heading, rivals[i].idx) : 0;
@@ -370,14 +377,15 @@ public partial class GameManager : MonoBehaviour
             for (int i = 0; i < rivals.Count; i++)
             {
                 if (rivals[i].InPit) continue; // cars in the pit lane touch nobody
-                for (int j = i + 1; j < rivals.Count; j++) if (!rivals[j].InPit) RivalContact(i, j); // = Traffic.Collide(rivals[i].car, rivals[j].car), judged (GameManagerProgress.cs)
-                if (pRun == null) PlayerContact(i);                                                   // = Traffic.Collide(rivals[i].car, car), judged
+                for (int j = i + 1; j < rivals.Count; j++) if (!rivals[j].InPit && NetContact(i, j)) RivalContact(i, j); // = Traffic.Collide(rivals[i].car, rivals[j].car), judged (GameManagerProgress.cs)
+                if (pRun == null && NetContact(i, -1)) PlayerContact(i);                                                   // = Traffic.Collide(rivals[i].car, car), judged
             }
         }
         double hw = track.width / 2;
         for (int i = 0; i < rivals.Count; i++)
         {
             var d = rivals[i];
+            if (RivalIsNet(i)) continue; // (GameManagerOnline.cs)
             if (d.InPit) { if (i < rivalLod.Length) rivalLod[i].Reset(); d.PitStep(H, simTime); continue; } // the pit lane (PitLane.cs)
             if (aiTick % 4 == 1) { WheelContact.Update(track, line, d.car, d.idx, d.lateral, rubber, marbles); Weather.Apply(track, line, d.car, d.idx, d.lateral, d.tyreSet); }
             if (i < rivalLod.Length && rivalLod[i].Tick(d.car, RivalStartInput(i, d), H, rivalRate[i])) continue; // far: 120 / 60 Hz
@@ -753,6 +761,7 @@ public partial class GameManager : MonoBehaviour
     void Update()
     {
         UiKit.Refresh();
+        OnlineTick(); // a room's race: load it; after it, the room's page (GameManagerOnline.cs)
         if (ui.LoadDue) StartSession();
         Thermal.Tick(); // the phone's thermal state, clocks and refresh rate, read every 2 s (Thermal.cs): Auto frame rate, debug overlay
         DisplayModeTick(); // a 40 fps lock asks for the panel's 120 Hz mode, else 60 / 30 only (GameManagerPerf.cs)
@@ -792,7 +801,7 @@ public partial class GameManager : MonoBehaviour
                 if (WorldBuilder.Height != null) car.grade = playground ? 0 : WorldBuilder.Height.GradeAlong(car.x, car.y, car.heading, idx);
                 car.deployMap = !playground && line != null && line.deploy != null && idx >= 0 && idx < line.deploy.Length ? line.deploy[idx] : 1; // same energy strategy as the AI
                 TyreScrub(); // sliding wears the tread x3 (player only, TyrePit.cs)
-                car.Step(PostInput(PsInput(StartInput(input))), H); // the start: revs only on the grid, launch clutch after lights out; PsInput: serving a live penalty (PenaltyServe.cs); PostInput: the cool-down lap's autopilot (PostRace.cs)
+                car.Step(PostInput(PsInput(StartInput(FilmInput(input)))), H); // the start: revs only on the grid, launch clutch after lights out; PsInput: serving a live penalty (PenaltyServe.cs); PostInput: the cool-down lap's autopilot (PostRace.cs)
                 StartAfterStep();
                 double preVx = car.vx, preVy = car.vy; // Wall does not turn the car, so the body-frame change is the real one
                 if (!playground && idx >= 0 && PitRoadWall()) // the track's barriers, or the pit road's own on it (PitRoad.cs)
@@ -823,6 +832,7 @@ public partial class GameManager : MonoBehaviour
         if (!Paused) Rumble(wallDv);
         if (!playground) LapsAndRecover(dt);
         QualiUpdate(); // qualifying clock and flag (Qualifying.cs)
+        OnlineFrame(); // a room's race: the lights on the room's clock, the other racers' cars, this car out (GameManagerOnline.cs)
         if (raceLaps > 0 && !playground && pLap > raceLaps && !ui.Showing && post == null) FinishRace(); // pLap 1 = crossing the line from the grid (post: the post-race film is on, PostRace.cs)
         // g-forces for body pitch/roll and camera are low-passed, so tiny physics wobble never shakes the picture
         float kg = Mathf.Min(1, dt * 6);
@@ -862,15 +872,17 @@ public partial class GameManager : MonoBehaviour
         {
             var c = rivals[i].car;
             rivalSpin[i] = Mathf.Repeat(rivalSpin[i] + Mathf.Clamp((float)(c.vx / c.cfg.wheelRadius) * dt, -0.5f, 0.5f), Mathf.PI * 2);
+            bool boxed = PreRaceRivalBox(i, out double bx, out double by, out double bh, out float broll, out float bst); // the pre-race intro: in its team's pit box, or pulling out of it (PreRace.cs)
             // close rivals use the detailed model, distant ones the light one
             // (a zoomed-in TV camera sees far cars big: their distance counts as shorter by the zoom)
-            float ddx = (float)c.x - cam.transform.position.x, ddz = (float)c.y - cam.transform.position.z, zoom = camMode == TvMode ? Mathf.Clamp(cam.fieldOfView / 62f, 0.05f, 1f) : 1f;
+            float ddx = (float)(boxed ? bx : c.x) - cam.transform.position.x, ddz = (float)(boxed ? by : c.y) - cam.transform.position.z, zoom = camMode == TvMode ? Mathf.Clamp(cam.fieldOfView / 62f, 0.05f, 1f) : 1f;
             bool near = (ddx * ddx + ddz * ddz) * zoom * zoom < (rivalNear[i] ? 60f * 60f : 52f * 52f) || rivalFar[i] == null;
             if (near != rivalNear[i]) { rivalNear[i] = near; rivalModels[i].gameObject.SetActive(near); if (rivalFar[i] != null) rivalFar[i].gameObject.SetActive(!near); }
             var rm = near ? rivalModels[i] : rivalFar[i];
             // drawn at the same in-between moment as the player's car, or they would shake against it
             double back = (1 - acc / H) * H - RivalBehind(i), cch = System.Math.Cos(c.heading), csh = System.Math.Sin(c.heading);
-            rm.Apply(c.x - (c.vx * cch - c.vy * csh) * back, c.y - (c.vx * csh + c.vy * cch) * back, c.heading - c.r * back, c.delta, rivalSpin[i], rivalSpin[i], 0, 0);
+            if (boxed) { float bsp = rivalSpin[i] + broll / (float)c.cfg.wheelRadius; rm.Apply(bx, by, bh, bst, bsp, bsp, 0, 0); } // (its wheels roll and steer as it pulls out)
+            else rm.Apply(c.x - (c.vx * cch - c.vy * csh) * back, c.y - (c.vx * csh + c.vy * cch) * back, c.heading - c.r * back, c.delta, rivalSpin[i], rivalSpin[i], 0, 0);
             rm.SetBrake(c.brake > 0.05);
             rm.Feed(c, dt);
         }
@@ -1063,7 +1075,8 @@ public partial class GameManager : MonoBehaviour
         if (PreRaceCamera()) return; // the pre-race intro has the camera (PreRace.cs)
         if (FormCamera()) return; // a TV shot of the formation lap (GameManagerFormation.cs)
         if (PostCamera()) return; // the post-race film: flag, cool-down lap, podium (PostRace.cs)
-        var tr = model.transform;
+        var tr = CamTarget(); // the player's car, or the racer a viewer follows (GameManagerOnline.cs)
+        if (SpecTopCamera(tr)) return; // a viewer's view from above (GameManagerOnline.cs)
         if (camMode == TvMode || replaying)
         {
             TvCamera(tr, Time.deltaTime);
@@ -1440,8 +1453,7 @@ public partial class GameManager : MonoBehaviour
         if (!CanReplay) return;
         replaying = true; replayT = 0; tvCarIdx = -1; tvCur = -1;
         ui.page = MenuUI.Page.None;
-        // replay with the detailed rival models (the zoomed TV view sees them close up)
-        for (int i = 0; i < rivals.Count; i++) { rivalNear[i] = true; rivalModels[i].gameObject.SetActive(true); if (rivalFar[i] != null) rivalFar[i].gameObject.SetActive(false); }
+        // the rivals' detailed / light model is chosen by distance in ReplayStep, as in the live race (all 21 detailed was the replay lag)
         ReplayStep(0);
     }
 
@@ -1454,19 +1466,40 @@ public partial class GameManager : MonoBehaviour
         if (i0 >= recCount - 1) { StopReplay(); return; }
         float a = f - i0;
         int k0 = (recHead - recCount + i0 + 2 * RecCap) % RecCap, k1 = (k0 + 1) % RecCap;
-        void Show(CarModel m, RecPose p, RecPose q)
+        int km = i0 > 0 ? (k0 + RecCap - 1) % RecCap : k0, k2 = i0 + 2 < recCount ? (k1 + 1) % RecCap : k1; // neighbours for the smooth curve
+        float wr = (float)car.cfg.wheelRadius;
+        // position on a Catmull-Rom curve through the 30 Hz poses (a straight line between them made the car's speed step
+        // 30 times a second: the replay "lag"); the wheel spin follows the distance driven (a wheel turns several
+        // radians per pose at speed, so the recorded angle alone can not be blended)
+        void Show(CarModel m, RecPose o, RecPose p, RecPose q, RecPose n)
         {
             double dh = System.Math.Atan2(System.Math.Sin(q.h - p.h), System.Math.Cos(q.h - p.h));
-            m.Apply(p.x + (q.x - p.x) * a, p.y + (q.y - p.y) * a, p.h + dh * a, p.d + (q.d - p.d) * a, p.sf, p.sr, p.lon + (q.lon - p.lon) * a, p.lat + (q.lat - p.lat) * a);
+            float a2 = a * a, a3 = a2 * a;
+            float cx = 0.5f * (2f * p.x + (q.x - o.x) * a + (2f * o.x - 5f * p.x + 4f * q.x - n.x) * a2 + (3f * p.x - o.x - 3f * q.x + n.x) * a3);
+            float cy = 0.5f * (2f * p.y + (q.y - o.y) * a + (2f * o.y - 5f * p.y + 4f * q.y - n.y) * a2 + (3f * p.y - o.y - 3f * q.y + n.y) * a3);
+            float dx = q.x - p.x, dy = q.y - p.y, turn = Mathf.Sqrt(dx * dx + dy * dy) / wr;
+            float sf = p.sf + turn * a + Mathf.DeltaAngle(0, (q.sf - p.sf - turn) * Mathf.Rad2Deg) * Mathf.Deg2Rad * a;
+            float sr = p.sr + turn * a + Mathf.DeltaAngle(0, (q.sr - p.sr - turn) * Mathf.Rad2Deg) * Mathf.Deg2Rad * a;
+            m.Apply(cx, cy, p.h + dh * a, p.d + (q.d - p.d) * a, sf, sr, p.lon + (q.lon - p.lon) * a, p.lat + (q.lat - p.lat) * a);
             m.SetBrake(p.brake);
         }
-        Show(model, recMe[k0], recMe[k1]);
-        for (int i = 0; i < rivals.Count && i < recRiv.Length; i++) Show(rivalModels[i], recRiv[i][k0], recRiv[i][k1]);
+        Show(model, recMe[km], recMe[k0], recMe[k1], recMe[k2]);
+        // near cars (as the live race: the zoomed TV lens counts distance as shorter by the zoom) use the detailed model,
+        // the others the light one
+        float zoom = Mathf.Clamp(cam.fieldOfView / 62f, 0.05f, 1f); Vector3 cp = cam.transform.position;
+        for (int i = 0; i < rivals.Count && i < recRiv.Length; i++)
+        {
+            var pr = recRiv[i][k0];
+            float ddx = pr.x - cp.x, ddz = pr.y - cp.z;
+            bool near = (ddx * ddx + ddz * ddz) * zoom * zoom < (rivalNear[i] ? 60f * 60f : 52f * 52f) || rivalFar[i] == null;
+            if (near != rivalNear[i]) { rivalNear[i] = near; rivalModels[i].gameObject.SetActive(near); if (rivalFar[i] != null) rivalFar[i].gameObject.SetActive(!near); }
+            Show(near ? rivalModels[i] : rivalFar[i], recRiv[i][km], pr, recRiv[i][k1], recRiv[i][k2]);
+        }
     }
 
     // ---------------------------------------------------------------- front end (MenuUI.cs): start menu, loading, results
     MenuUI ui; int raceLaps; int lineFor = -1; // raceLaps 0 = free practice (no rivals, no finish)
-    bool Paused => menuOpen || (ui != null && ui.Showing) || shotFreeze; // shotFreeze: screenshot mode (DebugShots.cs)
+    bool Paused => (menuOpen && !online) || (ui != null && ui.Showing) || (shotFreeze && !shotRun); // shotFreeze: screenshot mode (DebugShots.cs); shotRun: its film=race runs the race (ShotRaceFilm.cs)
 
     // called once the menu's "Loading…" frame is on screen: build the chosen circuit and start the session
     void StartSession()
@@ -1475,22 +1508,23 @@ public partial class GameManager : MonoBehaviour
         ui.ReleaseStudio(); ApplyFrameRate(); // the menu's 3D gone, the race frame rate back (MenuStudio.cs caps the menu)
         FrameLog.SessionStart(); // the debug overlay's 2-minute summary starts again
         raceLaps = ui.practice ? 0 : MenuUI.LapCounts[ui.lapsIdx];
-        PrepareSession(); // weekend / championship: qualifying, circuit of the round, grid (Qualifying.cs)
+        if (online) OnlinePrepareSession(); else PrepareSession(); // weekend / championship: qualifying, circuit of the round, grid (Qualifying.cs); a room: its laps (GameManagerOnline.cs)
         if ((lineFor != classIdx || lineAero != AeroPct) && world != null) { Destroy(world); world = null; } // new class: rebuild with its racing line
         LoadMap(); ApplyWeather(); // the menu may have changed the weather
-        if (raceLaps > 0) raceLaps = RaceDistanceLaps(raceLaps); // Settings > Race distance (GameManagerRaceControl.cs)
+        if (raceLaps > 0 && !online) raceLaps = RaceDistanceLaps(raceLaps); // Settings > Race distance (GameManagerRaceControl.cs)
         menuOpen = false; ApplyScreenLock();
         trainOn = false; trainState = 0;
         ResetCar(); Save();
         SessionStarted(); // qualifying timing, team livery (Qualifying.cs)
         PracticeBegin(); // practice: lap records and the best lap's ghost (GameManagerPractice.cs)
         acc = 0; ui.page = MenuUI.Page.None;
-        PreRaceBegin(); // the pre-race intro (PreRace.cs), then the formation lap, then the starting-tyres card (TyrePit.cs) just before the lights
+        if (!online) PreRaceBegin(); // the pre-race intro (PreRace.cs), then the starting-tyres card (TyrePit.cs), then the formation lap, then the lights
     }
 
     // the player has done raceLaps: freeze the race and rank every car by distance covered
     void FinishRace()
     {
+        OnlineFinish(raceTime - (GridStart ? Countdown : 0) + pitLoss); // a room: the time to the room (GameManagerOnline.cs)
         PostCapture(); // the player's look for the podium, before the championship is recorded (PostRace.cs)
         var rows = new MenuUI.Row[rivals.Count + 1];
         rows[0] = new MenuUI.Row { name = "You", colour = new Color(1f, 0.25f, 0.2f), player = true, progress = pLap + (double)System.Math.Max(idx, 0) / track.N - pitLoss / RefLap(), best = bestLap ?? double.NaN };
@@ -1531,7 +1565,7 @@ public partial class GameManager : MonoBehaviour
             if (choice == MenuUI.Choice.RaceAgain) { ResetCar(); ui.page = MenuUI.Page.None; }
             else if (choice == MenuUI.Choice.Replay) StartReplay();
             else if (choice == MenuUI.Choice.Settings) menuOpen = true;
-            else if (choice == MenuUI.Choice.Livery) { liveryIdx = Livery.PlayerIndex; if (model != null) model.SetLivery(Livery.Player[liveryIdx]); } // Garage
+            else if (choice == MenuUI.Choice.Livery) { liveryIdx = Livery.PlayerIndex; PlayerSuit.SetOwn(liveryIdx); if (model != null) model.SetLivery(Livery.Player[liveryIdx]); } // Garage
             else if (choice != MenuUI.Choice.None) SessionChoice(choice); // weekend flow (Qualifying.cs)
             return;
         }
@@ -1540,6 +1574,7 @@ public partial class GameManager : MonoBehaviour
         if (PostGui()) return; // the post-race film's overlays instead of the HUD (PostRace.cs)
         if (StartTyresGui()) return; // the starting-tyres card on the grid instead of the HUD (TyrePit.cs)
         if (ShotsHideHud) return; // screenshot mode: clean frames (DebugShots.cs)
+        if (SpecGui()) return; // watching a room's race: the tower and the views instead of the driver's HUD (GameManagerOnline.cs)
         HudInit(); HudLayout();
         if (replaying)
         {

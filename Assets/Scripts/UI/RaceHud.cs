@@ -75,6 +75,7 @@ public partial class GameManager
         HudTick();
         DrawRaceCard();
         if (form == null) DrawTower(); // (the formation lap keeps the grid order: no tower)
+        DrawNameTags(); // driver names floating above the rivals' cars
         DrawWheel(speed);
         DrawErsButtons();
         DrawBanners();
@@ -483,6 +484,65 @@ public partial class GameManager
             }
         }
         return who != null && codes.TryGetValue(who.name, out var s) ? s : Season.CodeOf(who); // the career's renamed nemesis (Season.cs)
+    }
+
+    // ---------------------------------------------------------------- name tags above the rivals' cars
+    // The driver's full name (capped at TagMax characters; longer names are cut with "…") on a small glass pill with a team-colour edge, above the 3
+    // rivals ahead of you and the 3 behind (race order), within 80 m in front of the camera; it shrinks and fades with distance. Placed with the viewport (not
+    // WorldToScreenPoint), so it stays right while RenderScale draws the race camera into its own target. One pill draw,
+    // one edge draw and one text per car; nothing is allocated.
+    const float TagRange = 80f;
+    // Spectator view (multiplayer): the race entry the camera follows (0 = the player, i + 1 = rivals[i]); -1 = the player.
+    // The tags then go on that car and the 3 ahead and 3 behind it (the player's own car never gets one).
+    internal int tagFocus = -1;
+    const int TagMax = 16; // longest name shown whole (Adi: full names, with a cap)
+    static readonly Dictionary<string, string> tagNames = new Dictionary<string, string>(); // keyed by the raw name, so a renamed racer (career nemesis, online player) gets its own tag
+    static readonly Dictionary<string, float> tagWidths = new Dictionary<string, float>();
+    static int tagWidthH;
+    // the capped name and its width at size 6.8, made once per name (widths again only when the screen height changes)
+    string TagName(DriverProfile who, out float width)
+    {
+        if (tagWidthH != Screen.height) { tagWidths.Clear(); tagWidthH = Screen.height; }
+        string raw = string.IsNullOrEmpty(who.name) ? Code(who) : who.name;
+        if (!tagNames.TryGetValue(raw, out var s))
+        {
+            s = raw.Trim();
+            if (s.Length > TagMax) s = s.Substring(0, TagMax - 1).TrimEnd() + "\u2026"; // past the cap: cut with "…" (the multiplayer name cap is 16 too)
+            s = s.ToUpperInvariant();
+            tagNames[raw] = s;
+        }
+        if (!tagWidths.TryGetValue(raw, out width)) { width = UiKit.Width(s, UiKit.Bold, 6.8f); tagWidths[raw] = width; }
+        return s;
+    }
+    void DrawNameTags()
+    {
+        if (!hudNameTags || cam == null || playground || menuOpen || replaying || rivals.Count == 0) return;
+        var cp = cam.transform.position; var cf = cam.transform.forward;
+        int centre = tagFocus >= 0 ? tagFocus : 0; // the player, or the car a spectator follows
+        int myRank = -1; for (int q = 0; q < ordN; q++) if (ord[q] == centre) { myRank = q; break; }
+        if (myRank < 0) return;
+        for (int q = Mathf.Max(0, myRank - 3); q <= myRank + 3 && q < ordN; q++) // the 3 cars ahead and the 3 behind (Adi)
+        {
+            int i = ord[q] - 1; if (i < 0 || i >= rivals.Count) continue;
+            var rm = rivalNear[i] ? rivalModels[i] : rivalFar[i];
+            if (rm == null) continue;
+            var wp = rm.transform.position;
+            float dx = wp.x - cp.x, dy = wp.y - cp.y, dz = wp.z - cp.z;
+            float fw = dx * cf.x + dy * cf.y + dz * cf.z; if (fw < 3f) continue; // behind the lens
+            float d2 = dx * dx + dy * dy + dz * dz; if (d2 > TagRange * TagRange) continue;
+            float k = 1f - Mathf.Sqrt(d2) / TagRange; // 1 near, 0 at the range
+            var vp = cam.WorldToViewportPoint(new Vector3(wp.x, wp.y + 1.5f, wp.z));
+            if (vp.x < 0.02f || vp.x > 0.98f || vp.y < 0.05f || vp.y > 0.95f) continue;
+            var who = rivals[i].who;
+            string nm = TagName(who, out float nw);
+            float sc = 0.7f + 0.5f * k, a = Mathf.Clamp01(k * 3f), w = (nw + S(12)) * sc, h = S(13) * sc;
+            var r = new Rect(Mathf.Round(vp.x * Screen.width - w * 0.5f), Mathf.Round((1f - vp.y) * Screen.height - h), w, h);
+            var o = GUI.color; GUI.color = new Color(1f, 1f, 1f, a);
+            UiKit.Rect(r, new Color(0.03f, 0.035f, 0.05f, 0.72f), 3f);
+            UiKit.Rect(new Rect(r.x, r.y, Mathf.Max(2f, S(2.2f) * sc), h), new Color(who.r, who.g, who.b));
+            TF(new Rect(r.x + S(2.2f) * sc, r.y, r.width - S(2.2f) * sc, r.height), nm, UiKit.Bold, 6.8f * sc, Color.white, TextAnchor.MiddleCenter);
+            GUI.color = o;
+        }
     }
 
     // ---------------------------------------------------------------- timing tower (top left)

@@ -25,6 +25,7 @@
 //  * Grime: soft dark ground decals in four columns (base shadow, tyre mark, dirt, rubber smear).
 //  Atlas alpha: 1 everywhere except glass (glazing, curtain-wall panes, balustrades, the dark-glass swatch), where it
 //  is lower the more mirror-like the glass; Baked.shader's F2_GLASS (Medium / High) reflects the sky there.
+using System.Collections.Generic;
 using UnityEngine;
 using static ProcNoise;
 
@@ -38,7 +39,8 @@ public static class TracksideArt
         PostDark = 7, TyreBlack = 8, GantryWhite = 9, GantryDark = 10, LampRed = 11, StandFrame = 12, RoofWhite = 13, RoofUnder = 14,
         SeatBlue = 15, SeatGrey = 16, BuildWhite = 17, BuildGrey = 18, GlassDark = 19, MarshalOrange = 20, PitAsphalt = 21,
         LineWhite = 22, BannerGreen = 23, Scaffold = 24, BeltRed = 25, BeltWhite = 26, BeltBlue = 27, LampYellow = 28,
-        StripeRed = 29, StripeTeal = 30, StripeYellow = 31, StripeBlue = 32, SeatRed = 33, SeatGreen = 34, BannerBlue = 35;
+        StripeRed = 29, StripeTeal = 30, StripeYellow = 31, StripeBlue = 32, SeatRed = 33, SeatGreen = 34, BannerBlue = 35,
+        LampRedOff = 48, LampGreenOff = 49; // (36..47 lie under the run-off tile block: not swatches)
 
     static readonly Color32[] Swatch =
     {
@@ -51,6 +53,12 @@ public static class TracksideArt
         new Color32(58, 60, 64, 255), new Color32(204, 36, 34, 255), new Color32(232, 232, 230, 255), new Color32(34, 74, 168, 255),
         new Color32(255, 204, 44, 255), new Color32(178, 30, 40, 255), new Color32(20, 140, 140, 255), new Color32(236, 190, 30, 255),
         new Color32(30, 70, 160, 255), new Color32(170, 34, 38, 255), new Color32(30, 120, 64, 255), new Color32(28, 60, 130, 255),
+        // 36..47: unused (the run-off tile block is drawn there)
+        new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255),
+        new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255),
+        new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255),
+        // 48, 49: the start lights' lamps switched off (dark red and dark green glass)
+        new Color32(44, 9, 9, 255), new Color32(9, 32, 19, 255),
     };
 
     // UV rect (u0, v0, u1, v1) of a swatch: a single point at the cell centre
@@ -173,7 +181,7 @@ public static class TracksideArt
 
     // ---------------------------------------------------------------- invented advertisers
     static readonly string[] AdNames = { "VORLEK", "ZANTRO", "QUELBA", "NIMRAX", "KAVBRO", "OBRANI", "TEMPIX", "HULGEN",
-                                         "BRELTO", "VASKIN", "MORLEX", "SKYRAL", "FENRIQ", "CORVIK", "YALDEN", "WIXORA" };
+                                         "TORVEX", "VASKIN", "MORLEX", "SKYRAL", "FENRIQ", "CORVIK", "YALDEN", "TALVEN" };
     static readonly Color32[] AdBack = {
         new Color32(24, 64, 160, 255), new Color32(240, 196, 30, 255), new Color32(20, 120, 70, 255), new Color32(236, 112, 24, 255),
         new Color32(240, 240, 236, 255), new Color32(20, 20, 24, 255), new Color32(196, 28, 34, 255), new Color32(18, 128, 136, 255),
@@ -768,6 +776,145 @@ public static class TracksideArt
         return t;
     }
 
+    // ---------------------------------------------------------------- standing fans (race-day fan zones), alpha-tested
+    // Trackside's general-admission crowds behind the catch fences (BakedCutout, cut out against whatever is behind).
+    // 1024 x 256 RGBA32 at 40 texels a metre: three bands (84 rows each: 2.1 m, people up to ~1.9 m, the top rows
+    // clear so a band never bleeds into the next one's feet), each a tiling 25.6 m row of people seen from the front,
+    // shoulder to shoulder (a person every ~0.5 m, arms overlapping), heads at 1.6-1.9 m, drawn back to front. Upper
+    // bodies from the pack's crowd sprites (Resources/Textures/crowd_people, 32 x 64 cells: head and torso look the same
+    // seated or standing; one in six cheering, arms up), legs painted below (jeans, dark or light trousers, shorts,
+    // shoes). Without the pack: painted torsos and heads. Mips keep the full size's coverage at the cut-off (each level's
+    // alpha scaled so as many texels pass the test), so a crowd 100 m away stays a crowd, not a row of floating heads.
+    public const int FanW = 1024, FanH = 256, FanBand = 84, FanRows = 80; // FanRows: the rows a card shows (2.0 m)
+    public const float FanPxM = 40f; // texels a metre (both ways)
+    // c over dst with coverage cov, straight alpha (dst may be clear): the cut-out's soft edge stays soft
+    static Color32 Paint(Color32 dst, Color32 c, float cov)
+    {
+        if (cov <= 0f) return dst;
+        if (cov >= 1f) return new Color32(c.r, c.g, c.b, 255);
+        float da = dst.a / 255f, a = cov + da * (1f - cov), w = a > 0f ? cov / a : 1f;
+        return new Color32(B(dst.r + (c.r - dst.r) * w), B(dst.g + (c.g - dst.g) * w), B(dst.b + (c.b - dst.b) * w), B(a * 255f));
+    }
+    public static Texture2D CrowdStanding()
+    {
+        const int W = FanW, H = FanH;
+        var px = new Color32[W * H];
+        for (int k = 0; k < px.Length; k++) px[k] = new Color32(70, 66, 62, 0);
+        int nDown, nUp; var ppl = CrowdPeople(out nDown, out nUp);
+        Color32[] shirts = {
+            new Color32(230, 40, 40, 255), new Color32(245, 245, 245, 255), new Color32(30, 30, 34, 255), new Color32(240, 130, 20, 255),
+            new Color32(250, 210, 40, 255), new Color32(40, 90, 200, 255), new Color32(30, 140, 70, 255), new Color32(120, 120, 128, 255),
+            new Color32(200, 60, 140, 255), new Color32(90, 170, 220, 255), new Color32(150, 20, 30, 255), new Color32(60, 40, 90, 255) };
+        Color32[] skin = { new Color32(236, 196, 160, 255), new Color32(214, 164, 124, 255), new Color32(168, 116, 80, 255), new Color32(110, 74, 50, 255) };
+        Color32[] legs = { new Color32(52, 70, 110, 255), new Color32(40, 52, 82, 255), new Color32(70, 90, 130, 255), new Color32(32, 32, 36, 255),
+                           new Color32(150, 135, 105, 255), new Color32(90, 90, 92, 255), new Color32(60, 78, 120, 255) };
+        for (int band = 0; band < 3; band++)
+        {
+            int y0 = band * FanBand + 2; // feet
+            // a person every 18-22 texels; drawn in a shuffled order so the overlaps go both ways
+            var xs = new List<int>(); for (float x = Hash(band, 0, 140) * 8f; x < W; x += 18f + 4f * Hash((int)x, band, 141)) xs.Add((int)x);
+            int n = xs.Count; var order = new int[n]; for (int k = 0; k < n; k++) order[k] = k;
+            for (int k = n - 1; k > 0; k--) { int j = (int)(Hash(k, band, 142) * (k + 1)) % (k + 1); int tmp = order[k]; order[k] = order[j]; order[j] = tmp; }
+            foreach (int oi in order)
+            {
+                int cx = xs[oi], id = oi * 7 + band * 1009;
+                float hgt = 1.6f + 0.3f * Hash(id, 1, 143);                   // height (m)
+                int top = y0 + Mathf.RoundToInt(hgt * FanPxM);                // head's top row
+                bool up = ppl != null && nUp > 0 && Hash(id, 2, 144) < 0.16f;
+                // the sprite's head and torso (its rows 29..63; PNG rows bottom-up, arms-down cells in y 64..127)
+                const int s0 = 29, s1 = 64;
+                int hip = top - (s1 - s0);                                     // where the torso's bottom lands
+                Color32 lc = legs[(int)(Hash(id, 3, 145) * legs.Length) % legs.Length], sk = skin[(int)(Hash(id, 4, 146) * skin.Length) % skin.Length];
+                bool shorts = Hash(id, 5, 147) < 0.22f;
+                // legs: two columns from the hip to the feet, shaded at the sides, shoes at the bottom
+                for (int y = y0; y < hip + 2 && y < y0 + FanBand - 3; y++)
+                    for (int lgx = -1; lgx <= 1; lgx += 2)
+                    {
+                        float lx = cx + 16 + lgx * 3.2f; int xa = Mathf.FloorToInt(lx - 3f), xb = Mathf.CeilToInt(lx + 3f);
+                        for (int x = xa; x <= xb; x++)
+                        {
+                            float cov = Cov(Mathf.Abs(x + 0.5f - lx) - 2.6f, 1f); if (cov <= 0f) continue;
+                            float f = (y - y0) / (float)Mathf.Max(1, hip - y0);
+                            Color32 c = y < y0 + 3 ? new Color32(28, 26, 26, 255) : shorts && f < 0.55f ? sk : lc;
+                            c = Mul(c, 0.85f + 0.2f * (1f - Mathf.Abs(x + 0.5f - lx) / 3f));
+                            int xx = ((x % W) + W) % W;
+                            px[y * W + xx] = Paint(px[y * W + xx], c, cov);
+                        }
+                    }
+                // upper body
+                if (ppl != null)
+                {
+                    int cell = (int)(Hash(id, 6, 148) * (up ? nUp : nDown)) % (up ? nUp : nDown);
+                    for (int sy = s0; sy < s1; sy++)
+                    {
+                        int y = hip + (sy - s0); if (y < y0 || y >= y0 + FanBand - 3) continue;
+                        for (int sx = 0; sx < PCW; sx++)
+                        {
+                            var sp = ppl[((up ? 0 : PCH) + sy) * PPW + cell * PCW + sx];
+                            if (sp.a < 8) continue;
+                            int xx = ((cx + sx) % W + W) % W;
+                            px[y * W + xx] = Paint(px[y * W + xx], new Color32(sp.r, sp.g, sp.b, 255), sp.a / 255f);
+                        }
+                    }
+                }
+                else
+                {
+                    // painted: a torso in a shirt colour and a round head
+                    Color32 sh = shirts[(int)(Hash(id, 7, 149) * shirts.Length) % shirts.Length];
+                    for (int y = hip; y <= top && y < y0 + FanBand - 3; y++)
+                        for (int x = cx + 6; x < cx + 26; x++)
+                        {
+                            float lx = x + 0.5f - (cx + 16), ly = y - hip;
+                            float headR = 4.2f, hy = (top - hip) - headR - 0.5f;
+                            float head = Cov(Mathf.Sqrt(lx * lx + (ly - hy) * (ly - hy)) - headR, 1f);
+                            float torso = Cov(Mathf.Abs(lx) - (ly < hy - headR - 2f ? 7f : 3f), 1f) * Cov(ly - (hy - headR + 0.5f), 1f);
+                            float cov = Mathf.Max(head, torso); if (cov <= 0f) continue;
+                            int xx = ((x % W) + W) % W;
+                            px[y * W + xx] = Paint(px[y * W + xx], head > torso ? sk : sh, cov);
+                        }
+                }
+            }
+        }
+        // mips by hand: colour averaged over the opaque texels only (no dark fringe), alpha scaled per level so the
+        // share of texels at or above the cut-off (0.5) stays the full size's
+        var t = new Texture2D(W, H, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 2 };
+        t.SetPixels32(px, 0);
+        int cover0 = 0; for (int k = 0; k < px.Length; k++) if (px[k].a >= 128) cover0++;
+        float share = cover0 / (float)px.Length;
+        var cur = px; int cw = W, ch = H;
+        for (int lv = 1; lv < t.mipmapCount; lv++)
+        {
+            int nw = Mathf.Max(1, cw / 2), nh = Mathf.Max(1, ch / 2);
+            var nx = new Color32[nw * nh]; var al = new float[nw * nh];
+            for (int y = 0; y < nh; y++)
+                for (int x = 0; x < nw; x++)
+                {
+                    float r = 0, g = 0, b = 0, a = 0;
+                    for (int q = 0; q < 4; q++)
+                    {
+                        int sx = Mathf.Min(cw - 1, x * 2 + (q & 1)), sy = Mathf.Min(ch - 1, y * 2 + (q >> 1));
+                        var c = cur[sy * cw + sx]; float w = c.a / 255f; r += c.r * w; g += c.g * w; b += c.b * w; a += w;
+                    }
+                    al[y * nw + x] = a * 0.25f;
+                    nx[y * nw + x] = a > 0f ? new Color32(B(r / a), B(g / a), B(b / a), 0) : new Color32(70, 66, 62, 0);
+                }
+            // the scale that keeps the share: binary search on the count above 0.5
+            float lo = 1f, hi = 4f;
+            for (int it = 0; it < 10; it++)
+            {
+                float m = (lo + hi) * 0.5f; int cnt = 0;
+                for (int k = 0; k < al.Length; k++) if (al[k] * m >= 0.5f) cnt++;
+                if (cnt / (float)al.Length < share) lo = m; else hi = m;
+            }
+            float sc = (lo + hi) * 0.5f;
+            for (int k = 0; k < nx.Length; k++) nx[k].a = B(Mathf.Min(1f, al[k] * sc) * 255f);
+            t.SetPixels32(nx, lv);
+            cur = nx; cw = nw; ch = nh;
+        }
+        t.Apply(false, true);
+        return t;
+    }
+
     // ---------------------------------------------------------------- chain-link fence (1 m tile), alpha-tested
     public static Texture2D Fence()
     {
@@ -859,12 +1006,29 @@ public static class TracksideArt
     }
 
     // ---------------------------------------------------------------- start lights
-    // The gantry's lamps are baked into the merged trackside mesh, so the lit lamps are one small extra mesh of ten
-    // glowing quads laid just in front of them (same layout as Trackside's gantry at track point 0): one draw call,
-    // rebuilt only when the count changes. litCount 0..5 = columns lit from the left; 0 hides it.
+    // The gantry's lamps are unlit glass in the merged trackside mesh (Trackside: five units of four hooded lamps, the
+    // two lower rows red, and a small repeater panel on the left column). The LIT red lamps are one small extra mesh
+    // laid just in front of that glass: per lamp a disc (a hot centre fading to deep red at the rim, like an LED
+    // cluster) and a soft glow ring that fades to nothing. One draw call, on screen only from the first red light to
+    // lights out (hidden otherwise: nothing drawn during the race); its colours are rewritten only when the count
+    // changes. litCount 0..5 = columns lit from the driver's left; 0 hides it.
+    // Layout shared with Trackside's gantry (m): Sl = the main units (column pitch, row pitch, lamp radius, height of
+    // the units' middle, how far before the line the units hang, half their depth), Sr = the repeater (5 x 2 lamps).
+    public const float SlDx = 0.95f, SlDy = 0.38f, SlR = 0.15f, SlY = 5.45f, SlBack = 0.35f, SlDepth = 0.09f;
+    public const float SrDx = 0.21f, SrDy = 0.22f, SrR = 0.075f, SrY = 3.1f, SrHalfW = 0.6f, SrBack = 0.1f, SrDepth = 0.06f;
+    public static float GantryPo;   // the columns' offset from the centreline (set by Trackside when it builds the gantry)
+    public static int ShotLights = -1; // screenshots (DebugShots lights=N): this many columns lit, whatever the race says
+    const int SlSeg = 12, SlPer = 1 + 3 * SlSeg, SlLamps = 20;
     static GameObject lightsGo; static Mesh lightsMesh; static FormulaSim.Track lightsFor; static int lightsLit = -1;
+    static Color32[] lightsCol; static Material lightsMat;
+    // centre of a main lamp (row 0 = top; rows 2, 3 = the red ones) and of a repeater lamp, on the glass, before draping
+    public static Vector3 StartLamp(Vector3 c, Vector3 T, Vector3 Nn, int col, int row)
+        => c - T * (SlBack + SlDepth) + Nn * ((2 - col) * SlDx) + Vector3.up * (SlY + (1.5f - row) * SlDy);
+    public static Vector3 RepeaterLamp(Vector3 c, Vector3 T, Vector3 Nn, int col, int row)
+        => c - T * (SrBack + SrDepth) + Nn * (GantryPo - 0.22f - SrHalfW + (2 - col) * SrDx) + Vector3.up * (SrY + (0.5f - row) * SrDy);
     public static void SetStartLights(int litCount, FormulaSim.Track t = null, Transform parent = null)
     {
+        if (ShotLights >= 0) litCount = ShotLights;
         litCount = Mathf.Clamp(litCount, 0, 5);
         if (t != null && (lightsGo == null || lightsFor != t)) BuildStartLights(t, parent);
         if (lightsGo == null) return;
@@ -872,43 +1036,54 @@ public static class TracksideArt
         lightsLit = litCount;
         lightsGo.SetActive(litCount > 0);
         if (litCount == 0) return;
-        var cols = new Color32[40];
-        for (int q = 0; q < 10; q++)
+        Color32 hot = new Color32(255, 84, 48, 255), red = new Color32(244, 10, 6, 255), glow = new Color32(255, 22, 10, 96),
+                edge = new Color32(255, 22, 10, 0), off = new Color32(0, 0, 0, 0);
+        for (int q = 0; q < SlLamps; q++)
         {
-            int col = q / 2; var c = col < litCount ? new Color32(255, 30, 20, 255) : new Color32(0, 0, 0, 0);
-            for (int k = 0; k < 4; k++) cols[q * 4 + k] = c;
+            bool on = (q % 10) / 2 < litCount; int b = q * SlPer;
+            lightsCol[b] = on ? hot : off;
+            for (int k = 0; k < SlSeg; k++)
+            {
+                lightsCol[b + 1 + k] = on ? red : off; lightsCol[b + 1 + SlSeg + k] = on ? glow : off; lightsCol[b + 1 + 2 * SlSeg + k] = on ? edge : off;
+            }
         }
-        lightsMesh.colors32 = cols;
+        lightsMesh.colors32 = lightsCol;
     }
 
     static void BuildStartLights(FormulaSim.Track t, Transform parent)
     {
         if (lightsGo != null) Object.Destroy(lightsGo);
+        if (lightsMesh != null) Object.Destroy(lightsMesh);
         var p = t.pts[0];
         Vector3 c = new Vector3((float)p.x, 0f, (float)p.y), T = new Vector3((float)p.tx, 0f, (float)p.ty).normalized;
         Vector3 Nn = new Vector3((float)p.nx, 0f, (float)p.ny).normalized, up = Vector3.up;
-        const float beamY = 6.8f; // as Trackside's gantry
-        Vector3 panel = c + up * (beamY - 1.2f) - T * 0.3f;
-        Vector3 right = Vector3.Cross(-T, up).normalized;
-        var v = new Vector3[40]; var tri = new int[60];
-        for (int col = 0; col < 5; col++)
-            for (int row = 0; row < 2; row++)
+        var v = new Vector3[SlLamps * SlPer]; var tri = new int[SlLamps * SlSeg * 9];
+        for (int q = 0; q < SlLamps; q++)
+        {
+            // lamps 0..9: the main units' two red rows (column by column); 10..19: the repeater
+            bool rep = q >= 10; int col = (q % 10) / 2, row = q % 2, b = q * SlPer, ti = q * SlSeg * 9;
+            Vector3 lc = (rep ? RepeaterLamp(c, T, Nn, col, row) : StartLamp(c, T, Nn, col, 2 + row)) - T * 0.02f;
+            float r = rep ? SrR : SlR, rg = r * (rep ? 2.3f : 2.5f);
+            v[b] = lc;
+            for (int k = 0; k < SlSeg; k++)
             {
-                int q = col * 2 + row, b = q * 4;
-                Vector3 lc = panel + Nn * ((col - 2) * 0.95f) + up * (row == 0 ? 0.3f : -0.3f) - T * 0.19f;
-                const float h = 0.17f;
-                v[b] = lc - right * h - up * h; v[b + 1] = lc + right * h - up * h; v[b + 2] = lc + right * h + up * h; v[b + 3] = lc - right * h + up * h;
-                for (int k = 0; k < 4; k++) v[b + k].y += WorldBuilder.H(v[b + k].x, v[b + k].z);
-                tri[q * 6] = b; tri[q * 6 + 1] = b + 2; tri[q * 6 + 2] = b + 1; tri[q * 6 + 3] = b; tri[q * 6 + 4] = b + 3; tri[q * 6 + 5] = b + 2;
+                float a = k * Mathf.PI * 2f / SlSeg; Vector3 d = Nn * Mathf.Cos(a) + up * Mathf.Sin(a);
+                v[b + 1 + k] = lc + d * r; v[b + 1 + SlSeg + k] = lc + d * r; v[b + 1 + 2 * SlSeg + k] = lc + d * rg;
+                int k1 = (k + 1) % SlSeg, i0 = b + 1 + k, i1 = b + 1 + k1, g0 = i0 + SlSeg, g1 = i1 + SlSeg, e0 = g0 + SlSeg, e1 = g1 + SlSeg;
+                tri[ti++] = b; tri[ti++] = i0; tri[ti++] = i1;                       // the lamp
+                tri[ti++] = g0; tri[ti++] = e0; tri[ti++] = e1; tri[ti++] = g0; tri[ti++] = e1; tri[ti++] = g1; // its glow
             }
-        lightsMesh = new Mesh { name = "StartLights", vertices = v, triangles = tri, colors32 = new Color32[40] };
+        }
+        for (int k = 0; k < v.Length; k++) v[k].y += WorldBuilder.H(v[k].x, v[k].z);
+        lightsCol = new Color32[v.Length];
+        lightsMesh = new Mesh { name = "StartLights", vertices = v, triangles = tri, colors32 = lightsCol };
         lightsMesh.RecalculateBounds();
         lightsGo = new GameObject("StartLights");
         if (parent != null) lightsGo.transform.SetParent(parent, false);
         lightsGo.AddComponent<MeshFilter>().sharedMesh = lightsMesh;
         var mr = lightsGo.AddComponent<MeshRenderer>();
-        var sh = Shader.Find("Sprites/Default"); // always in builds; vertex colour, no lighting, both faces
-        mr.sharedMaterial = new Material(sh);
+        if (lightsMat == null) lightsMat = new Material(Shader.Find("Sprites/Default")); // always in builds; vertex colour, no lighting, both faces
+        mr.sharedMaterial = lightsMat;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
         lightsGo.SetActive(false);
         lightsFor = t; lightsLit = -1;
