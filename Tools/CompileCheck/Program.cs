@@ -383,14 +383,16 @@ if (mode == "keys")
     }
     if (!File.Exists(doc)) { Console.WriteLine("no " + doc); return 1; }
     // the table rows of the "## PlayerPrefs" section
-    var listed = new HashSet<string>(); bool inPrefs = false;
+    // plus the "## Online account" rows (listed by hand: mostly read through IMpStore, which this scan can't see)
+    var listed = new HashSet<string>(); var byHand = new HashSet<string>(); bool inPrefs = false, inOnline = false;
     foreach (var l in File.ReadAllLines(doc))
     {
-        if (l.StartsWith("## ")) inPrefs = l.StartsWith("## PlayerPrefs");
+        if (l.StartsWith("## ")) { inPrefs = l.StartsWith("## PlayerPrefs"); inOnline = l.StartsWith("## Online account"); }
         else if (inPrefs && l.StartsWith("| `")) listed.Add(l.Substring(3, l.IndexOf('`', 3) - 3));
+        else if (inOnline && l.StartsWith("| `")) byHand.Add(l.Substring(3, l.IndexOf('`', 3) - 3));
     }
     int bad = 0;
-    foreach (var kv in found) if (!listed.Contains(kv.Key)) { bad++; Console.WriteLine("NOT LISTED: \"" + kv.Key + "\" (" + string.Join("; ", kv.Value) + "). A new save key? Add a row to " + doc + ". A renamed one? Old saves keep the old name: read the old key once and copy it."); }
+    foreach (var kv in found) if (!listed.Contains(kv.Key) && !byHand.Contains(kv.Key)) { bad++; Console.WriteLine("NOT LISTED: \"" + kv.Key + "\" (" + string.Join("; ", kv.Value) + "). A new save key? Add a row to " + doc + ". A renamed one? Old saves keep the old name: read the old key once and copy it."); }
     foreach (var k in listed) if (!found.ContainsKey(k)) { bad++; Console.WriteLine("LISTED BUT NOT IN THE CODE: \"" + k + "\". Removed on purpose? Then take its row out of " + doc + "."); }
     Console.WriteLine(bad == 0 ? "save keys OK: " + found.Count + " keys, all listed in " + Path.GetFileName(doc) : bad + " save key problem(s)");
     return bad == 0 ? 0 : 1;
