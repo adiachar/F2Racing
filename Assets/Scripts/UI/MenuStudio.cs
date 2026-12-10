@@ -522,8 +522,8 @@ public sealed class MenuStudio
             // the part being dressed fills the space between the category rail and the options (CustomFx): body, head, hands, feet
             fx = CustomFx;
             if (CustomFocus == 1) { subject = new Vector3(0f, 1.60f, 0f); fov = 9.5f; }
-            else if (CustomFocus == 2) { subject = new Vector3(0f, 0.95f, 0f); fov = 14f; }
-            else if (CustomFocus == 3) { subject = new Vector3(0f, 0.16f, 0f); fov = 9f; }
+            else if (CustomFocus == 2) { subject = new Vector3(0f, 0.92f, 0f); fov = 11.5f; }
+            else if (CustomFocus == 3) { subject = new Vector3(0f, 0.22f, 0f); fov = 8f; }
             else { subject = new Vector3(0f, 1.065f, 0f); fov = 22f; }
             pos = new Vector3(0.08f, subject.y, -6.0f);
         }

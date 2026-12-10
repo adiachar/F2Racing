@@ -174,7 +174,8 @@ public sealed partial class MenuUI
             UiKit.Slant(new Rect(bx, r.y, r.xMax - bx, r.height), lv.secondary, UiKit.Skew, true, true);
             if (p > 0.01f) UiKit.Slant(r, UiKit.A(Color.black, 0.18f * p));
             float sl = UiKit.SlantW(r.height);
-            UiKit.TextShadow(new Rect(r.x + sl * 0.5f + U(12), r.yMax - U(22), r.width * 0.6f, U(18)), lv.name, UiKit.HeavyItalic, 11f, Color.white);
+            float nw = bx - U(10) - (r.x + sl * 0.5f + U(12));
+            UiKit.TextShadow(new Rect(r.x + sl * 0.5f + U(12), r.yMax - U(22), nw, U(18)), lv.name, UiKit.HeavyItalic, UiKit.Fit(lv.name, UiKit.HeavyItalic, 11f, nw, 8f), Color.white);
             if (hit && i != cur) { Livery.PlayerIndex = i; restyleDue = true; }
         }
     }

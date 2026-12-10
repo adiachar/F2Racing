@@ -72,6 +72,12 @@ public sealed partial class MenuUI
         {
             string nx = step == StepMode ? (champ ? "Setup" : "Choose circuit") : "Setup";
             if (UiKit.BlackButton(NextRect(f, nx), nx)) GoPlay(step == StepMode && champ ? StepSetup : step == StepMode ? StepCircuit : StepSetup, 1);
+            // Multiplayer: a wide strip between Back and the next step (the four mode cards keep their width)
+            if (step == StepMode && ShotModeLayout != 0)
+            {
+                var nr = NextRect(f, nx); float mx = f.x0 + U(122);
+                if (MultiStrip(new Rect(mx, f.actY - U(22), nr.x - U(26) - mx, U(44)))) GoPage(Page.Multi);
+            }
         }
         return ch;
     }
@@ -113,16 +119,15 @@ public sealed partial class MenuUI
         if (qk != quickFootKey) { quickFootKey = qk; quickFoot = (lapsText[lapsIdx] + "  \u00b7  " + (rivalCounts[riv] == 0 ? "solo" : rivalCounts[riv] + " rivals")).ToUpperInvariant(); }
         PracticeStrings(map, menuCls);
         // layout (Adi, Dec 9: the cards got narrow with Multiplayer as a fifth): 1 = the four mode cards as wide as before and
-        // Multiplayer as a full-width strip under them; 0 = five cards edge to edge with tight gaps (ShotModeLayout picks for shots)
+        // Multiplayer as a wide strip in the action row (DrawPlay); 0 = five cards edge to edge with tight gaps (ShotModeLayout picks for shots)
         if (ShotModeLayout != 0)
         {
-            float px0 = x0 + U(17), W = x1 - U(17) - px0, gap = U(13), cw = (W - 3 * gap) / 4f, sh = U(46), cb = bottom - sh - U(12);
+            float px0 = x0 + U(17), W = x1 - U(17) - px0, gap = U(13), cw = (W - 3 * gap) / 4f;
             for (int k = 0; k < 4; k++)
             {
                 int i = ModeOrder[k];
-                if (ModeCard(new Rect(px0 + k * (cw + gap), cTop, cw, cb - cTop), i, k) && mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
+                if (ModeCard(new Rect(px0 + k * (cw + gap), cTop, cw, bottom - cTop), i, k) && mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
             }
-            if (MultiStrip(new Rect(px0, bottom - sh, W, sh))) GoPage(Page.Multi);
         }
         else
         {
