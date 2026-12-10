@@ -12,7 +12,8 @@
 //    PenaltyServe.cs). A rival that
 //    causes one gets the same time penalty. Being hit costs nothing.
 //  * ProgressTick (Update, every frame): off-track excursions (all four wheels off; time gained against the racing
-//    line at the player's pace = a corner cut; a place gained that way must be given back within 15 s or +5 s),
+//    line at the player's pace = a corner cut, reviewed for 6 s then judged by the time gained, 0 / 5 / 10 s; a place
+//    gained that way must be given back within 15 s or a penalty: PgReview),
 //    barrier hits, clean sectors and laps, overtakes for XP, the rivals' track limits (3 warnings, then +5 s, like the
 //    player's in RaceControl). Off track or into a barrier within 2 s of being hit by a car = no penalty.
 //  * ProgressFinish (FinishRace): rival time penalties into the result order, each car's driver rating and grid slot
@@ -65,7 +66,7 @@ public partial class GameManager
         pgPairT = new double[n * n]; pgPairJ = new bool[n * n];
         for (int i = 0; i < n; i++) { pgTouchT[i] = pgCausedT[i] = pgAiPenT[i] = pgAiTouchT[i] = -1e9; pgAiCutLap[i] = -1; }
         for (int k = 0; k < pgPairT.Length; k++) pgPairT[k] = -1e9;
-        pgCaused1 = pgCaused2 = pgVictimT = pgTeleT = pgBarrierT = pgCollPenT = -1e9; pgOwedT = 0;
+        pgCaused1 = pgCaused2 = pgVictimT = pgTeleT = pgBarrierT = pgCollPenT = -1e9; pgOwedT = 0; pgRevT = pgRevGain = 0;
         pgPrevX = double.NaN; pgExc = false; pgSec = -1; pgLap = 0; pgLapClean = true; pgLapPit = false;
         pgPen = 0; pgToastT = 0;
         PsReset(); // live penalties (PenaltyServe.cs)
@@ -152,6 +153,7 @@ public partial class GameManager
         PgBarrier(t);
         PgOvertakes(t);
         PgOwedPlaces(t);
+        PgReview(t);
         if (PgRules) PgAiLimits(t);
     }
 
@@ -217,11 +219,11 @@ public partial class GameManager
         pgExc = false;
         if (!pgExcAll4 || pgExcForced) return;
         Unclean();
-        if (judge && PgTimeGained(t))
+        if (judge && PgTimeGained(t, out double gain))
         {
             float lost = pgRace.Penalise(Progression.PenCut); pgRace.cuts++; pgRace.lossCut += lost;
-            PgToastSr("Corner cut", lost);
-            if (PgRules) PgCheckAdvantage(t);
+            if (PgRules) { PgCheckAdvantage(t); PgReviewOpen(t, gain); } // the stewards look at it (PgReview)
+            else PgToastSr("Corner cut", lost);
         }
         else
         {
@@ -230,9 +232,11 @@ public partial class GameManager
         }
     }
 
-    // time gained off track: the stretch took clearly less than the racing line needs at the player's own pace
-    bool PgTimeGained(double t)
+    // time gained off track: the stretch took clearly less than the racing line needs at the player's own pace.
+    // gain: the seconds clearly gained (beyond the allowance), what the stewards' verdict scales with
+    bool PgTimeGained(double t, out double gain)
     {
+        gain = 0;
         var ln = line; int N = track.N;
         if (ln == null || ln.speed == null || ln.N != N || ln.lapTime <= 0 || idx < 0) return false;
         int k = ((idx - pgExcIdx0) % N + N) % N;
@@ -241,7 +245,34 @@ public partial class GameManager
         for (int j = 0; j < k; j++) refT += track.ds / System.Math.Max(5.0, ln.speed[(pgExcIdx0 + j) % N]);
         double pace = bestLap ?? lastLap ?? ln.lapTime * 1.08;
         double ratio = System.Math.Max(0.97, System.Math.Min(1.4, pace / ln.lapTime)), expect = refT * ratio;
-        return t - pgExcT0 < expect - System.Math.Max(0.3, 0.1 * expect);
+        gain = expect - System.Math.Max(0.3, 0.1 * expect) - (t - pgExcT0);
+        return gain > 0;
+    }
+
+    // ---------------------------------------------------------------- corner cuts: noted, reviewed, decided
+    // (Adi, Dec 10: "it should feel like the incident was noted and is being reviewed, then a penalty only if it was
+    // false play, its length by how much was cut, like real F1"). A cut that gained time opens a review: a toast
+    // "Incident noted · Corner cut · Under review" for PgReviewS seconds. Then the verdict: places gained and not given
+    // back (PgOwedPlaces, 15 s) = a penalty; places given back = no further action; no place involved = by the time
+    // clearly gained: under PgNfaGain no further action, under PgTenGain 5 s, else 10 s. Another cut during a review
+    // joins it (the biggest gain counts).
+    const float PgReviewS = 6f; const double PgNfaGain = 0.7, PgTenGain = 2.0;
+    double pgRevT, pgRevGain;   // verdict time (0 = no review open); the biggest gain in it
+    static int PgCutSecs(double gain) => gain < PgNfaGain ? 0 : gain < PgTenGain ? 5 : 10;
+
+    void PgReviewOpen(double t, double gain)
+    {
+        pgRevGain = pgRevT > 0 ? System.Math.Max(pgRevGain, gain) : gain;
+        pgRevT = t + PgReviewS;
+        if (pgOwedT <= 0) PgToast("Incident noted  ·  Corner cut  ·  Under review", true, PgReviewS);
+    }
+
+    void PgReview(double t)
+    {
+        if (pgRevT <= 0 || t < pgRevT || pgOwedT > 0) return; // places owed: PgOwedPlaces decides
+        int secs = PgCutSecs(pgRevGain); pgRevT = 0;
+        if (secs == 0) { PgToastInfo("Corner cut  ·  No further action"); return; }
+        PlayerPenalty(secs, "CORNER CUT  ·  GAINED " + pgRevGain.ToString("0.0") + " S");
     }
 
     // a corner cut that gained places: those cars must be let by within 15 s, or +5 s
@@ -270,11 +301,11 @@ public partial class GameManager
             if (d.idx < 0 || d.InPit || d.lap + (double)d.idx / track.N > me) pgOwed[i] = false;
             else any = true;
         }
-        if (!any) { pgOwedT = 0; PgToastInfo("Place given back"); return; }
+        if (!any) { pgOwedT = 0; pgRevT = 0; PgToastInfo("Place given back  ·  No further action"); return; }
         if (t < pgOwedT) return;
         for (int i = 0; i < pgOwed.Length; i++) pgOwed[i] = false;
-        pgOwedT = 0;
-        PlayerPenalty(5, "LEAVING THE TRACK AND GAINING AN ADVANTAGE");
+        pgOwedT = 0; pgRevT = 0;
+        PlayerPenalty(System.Math.Max(5, PgCutSecs(pgRevGain)), "LEAVING THE TRACK AND GAINING AN ADVANTAGE");
     }
 
     // a barrier hit (GameManager sets hitT = 1.5 in the physics step it happens): one per 3 s, not right after being hit
@@ -440,13 +471,14 @@ public partial class GameManager
     // ---------------------------------------------------------------- toast (RaceHud.DrawRaceHud)
     void PgToastSr(string what, float lost) { if (lost >= 0.05f) PgToast(what + "  ·  Safety " + Progression.Signed(-lost), true); }
     void PgToastInfo(string s) => PgToast(s, false);
-    void PgToast(string s, bool warn) { pgToast = s; pgToastT = 2f; pgToastW = -1f; pgToastWarn = warn; }
+    void PgToast(string s, bool warn, float dur = 2f) { pgToast = s; pgToastT = pgToastDur = dur; pgToastW = -1f; pgToastWarn = warn; }
+    float pgToastDur = 2f;
 
     void DrawProgressToast()
     {
         if (pgToastT <= 0f || pgToast == null || playground) return;
         if (pgToastW < 0f || pgToastH != Screen.height) { pgToastW = UiKit.Width(pgToast, UiKit.Semi, 8.5f); pgToastH = Screen.height; } // once per toast
-        float a = Mathf.Clamp01((2f - pgToastT) / 0.15f) * Mathf.Clamp01(pgToastT / 0.3f);
+        float a = Mathf.Clamp01((pgToastDur - pgToastT) / 0.15f) * Mathf.Clamp01(pgToastT / 0.3f);
         float w = pgToastW + S(30), h = S(20), x = Mathf.Round(Screen.width * 0.5f - w * 0.5f), y = hudT + S(2) - (1f - a) * S(4);
         var old = Fade(a);
         var r = new Rect(x, y, w, h);

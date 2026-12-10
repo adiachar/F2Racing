@@ -443,6 +443,7 @@ public partial class GameManager : MonoBehaviour
         car.otArmed = o.otArmed; car.otEnergy = o.otEnergy; car.otIdx = o.otIdx; car.otRefill = o.otRefill;
         car.deployMap = o.deployMap; car.windX = o.windX; car.windY = o.windY;
         offTime = wrongTime = 0; cut = true; Flash("Back on track");
+        psRejoin = RejoinGhostS; // a ghost for a few seconds: cars behind pass through, not into him (PenaltyServe.cs)
     }
 
     void Flash(string s) { flash = s; flashT = 1.4f; }

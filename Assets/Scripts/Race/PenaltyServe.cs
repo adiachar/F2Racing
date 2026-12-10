@@ -17,6 +17,9 @@
 //    hit each other) and the rivals' race craft does not see him (PsAiSees: AiDriver.Think gets no player car). After
 //    the penalty he stays a ghost until no car overlaps him, then fades back in over 1 s (the rivals see him again
 //    during that second; contact returns at its end).
+//  * Rejoin (Adi, Dec 10): "Back on track" (Recover) makes him the same ghost for RejoinGhostS (3 s), any session with
+//    rivals on track; then held while a car overlaps him and the 1 s fade-in, as after a penalty. No penalty, no
+//    autopilot: he drives.
 //  * Look: CarGhost.Set (F2_GHOST twin materials, a dithered screen-door fade, CarGhost.cginc drops 0.65 g of the
 //    pixels): g blinks softly between BlinkLo and 1 at BlinkHz (GT style: ~37-62 % of the car gone). Set is called every
 //    frame while a ghost (the twins copy the live brake glow / wheel blur / LEDs). Prepared at session start for BOTH
@@ -39,6 +42,8 @@ public partial class GameManager
     double psOwed, psBatch, psServed, psBank, psVScale = 1;   // s still to serve, this batch (bar), served, lost not yet booked
     double psAuto, psCapNow;                                // autopilot weight on the inputs 0..1; its rate-limited speed target
     bool psServing, psLive, psGhost, psFading;              // serving now; serving is possible; ghost (no contact); fading in
+    float psRejoin;                                         // s left of the ghost after "Back on track" (Recover, GameManager.cs)
+    const float RejoinGhostS = 3f;
     float psVis;                                            // ghost look 0..1 (before the blink)
     float shotPen = 0f, shotPenG = -1f;                     // screenshots: pen= seconds being served, peng= pinned blink value
     // the look (psSecs: "3.2 s" per tenth, made once per value)
@@ -49,7 +54,7 @@ public partial class GameManager
 
     void PsReset()
     {
-        psOwed = psBatch = psServed = psBank = 0; psServing = psGhost = psFading = false; psVis = 0f; psAuto = 0;
+        psOwed = psBatch = psServed = psBank = 0; psServing = psGhost = psFading = false; psVis = 0f; psAuto = 0; psRejoin = 0;
         psLive = true;
         PsWrite(0f);
         // twins + shader variants warmed now, not mid-race: the model in use and its LOD twin (PickPlayerModel)
@@ -135,12 +140,13 @@ public partial class GameManager
     void PsFrame(float dt)
     {
         if (shotFreeze) { PsShot(); return; }
-        bool live = PsOn && !ui.Showing && !replaying && track != null && idx >= 0;
-        if (!live) { psServing = false; psAuto = 0; if (psGhost || psVis > 0f) { psGhost = psFading = false; psVis = 0f; } PsLook(); return; }
+        bool rejoin = psRejoin > 0 && !playground && rivals.Count > 0;
+        bool live = (PsOn || rejoin) && !ui.Showing && !replaying && track != null && idx >= 0;
+        if (!live) { psServing = false; psAuto = 0; psRejoin = 0; if (psGhost || psVis > 0f) { psGhost = psFading = false; psVis = 0f; } PsLook(); return; }
         // serving waits: safety car / VSC, the pit lane, the last 200 m of the race, before the start
         bool hold = raceCtl.Neutral || pRun != null || pitRoad || raceTime < Countdown + 1
             || (pLap >= raceLaps && (track.N - idx) * track.ds < HoldLastM);
-        psServing = psOwed > 0 && !hold;
+        psServing = PsOn && psOwed > 0 && !hold;
         if (psServing && line != null)
         {
             double grip = System.Math.Max(0.3, System.Math.Min(1.2, Weather.TrackFactor(carSet, 1)));
@@ -150,7 +156,8 @@ public partial class GameManager
         }
         else psBank = 0;
         // ghost: on while serving; afterwards held until no car overlaps him, then a 1 s fade-in
-        if (psServing) { psGhost = true; psFading = false; psVis = Mathf.Min(1f, psVis + dt / GhostFadeOut); }
+        if (psRejoin > 0 && !Paused) psRejoin -= dt;
+        if (psServing || psRejoin > 0) { psGhost = true; psFading = false; psVis = Mathf.Min(1f, psVis + dt / GhostFadeOut); }
         else if (psGhost)
         {
             if (PsOverlap()) { psFading = false; psVis = Mathf.Min(1f, psVis + dt / GhostFadeOut); }
