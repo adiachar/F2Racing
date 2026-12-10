@@ -40,6 +40,7 @@ The car physics took weeks to calibrate against real 2026 F1 data, and the owner
   - Dec 8: `slideSideGrip` acts only under braking now (Adi: at 100-200 km/h the car would not oversteer, "the front is sliding with the rear instead of letting the rear rotate"; card "Yes, fully"). Rears spun up by the engine let go: Premier at 160 km/h, full gas and full lock, spins instead of straightening itself at 38 deg (PhysicsCheck `provoke`); `catch` 5 -> 20 of 72 spun; golden unchanged.
   - Dec 8 night: `slideSideGripPower` 0.25 for rears spun up by the engine (Adi found 0 too hard to catch; card "Half way"); `catch` 10 of 72 spun; braking keeps `slideSideGrip` 0.5; golden unchanged.
   - Dec 9: `slideSideGripPower` back to 0 (Adi: "real, not fake or half"). Do not add a slide helper under power again without his explicit ask.
+  - Dec 10: Adi wants no hidden helpers at all ("real, not fake"): `slideSideGrip` 0 and `slideFloor` 0 (the tyre model alone past the peak). A helper may only exist as a Settings option he can turn off.
 - PhysicsCheck has diagnostic modes. Use them instead of guessing:
   - `spin`: power oversteer.
   - `brakes`: straight-line braking stability.

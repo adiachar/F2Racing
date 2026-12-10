@@ -39,7 +39,12 @@ namespace FormulaSim
         // model). Within the peak (TC High, every AI car) nothing changes: PhysicsCheck golden identical.
         // Dec 8 (Adi, card "Yes, fully"): only under braking (locked or dragging rears). Rears spun up by the engine get
         // nothing back: with it a car on full gas and full lock straightened itself at 38 deg instead of spinning.
-        public double slideSideGrip = 0.5;
+        // Dec 10 (Adi: "I want all the helpers to be removed ... If there is helper control, it should be in settings"):
+        // 0 now, so locked or dragging rears follow the tyre model alone (with ABS on they never get there).
+        public double slideSideGrip = 0;
+        // least share of its peak force a rear tyre past the peak keeps (was a fixed 0.75: a helper). 0 = the magic
+        // formula alone, which settles at about 0.59 of the peak for a tyre sliding flat out.
+        public double slideFloor = 0;
         // the same for rears spun up by the engine (Adi, Dec 8 night, card "Half way": with 0 slides were too hard to
         // catch, PhysicsCheck 'catch' 20 of 72 spun; 0.25: 10 of 72, and the car still spins on full gas and full lock)
         // Dec 9 (Adi: "i want it real not fake or half"): 0 again, no helper under power; the tyre model alone.
@@ -1165,7 +1170,7 @@ namespace FormulaSim
                 double kap = (w * rw - vxNow) / vden, sx = kap / kPk, sv = Hypot(sx, syR);
                 if (sv < 1e-6) return new RearForce { Fx = 0, Fy = 0, s = 0, kap = kap };
                 double f = Magic(c, sv * aPk, lrR);
-                double F = DRl * (sv > 1 ? Math.Max(f, 0.75) : f);
+                double F = DRl * (sv > 1 ? Math.Max(f, c.slideFloor) : f); // CarConfig.slideFloor
                 double ssg = sx < 0 ? c.slideSideGrip : c.slideSideGripPower; // braking / rears spun up by the engine
                 if (sv > 1 && ssg > 0)
                 {
