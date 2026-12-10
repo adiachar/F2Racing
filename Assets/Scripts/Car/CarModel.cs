@@ -1703,7 +1703,7 @@ public partial class CarModel : MonoBehaviour
         for (int w = 0; w < 4; w++)
         {
             float su = (float)d.Susp(w), sx = (w & 1) == 0 ? -1f : 1f, fl = Mathf.Min(1f, (float)d.Punct(w));
-            wToe[w] = sx * 6f * su; wCamber[w] = sx * 7f * su;   // exaggerated against the physics' 1.5 deg so it reads
+            wToe[w] = sx * 2f * su; wCamber[w] = sx * 2.5f * su;   // a bent corner: a small lean and toe, the wheels stay nearly straight (was 6 / 7 deg: it looked like a splayed, broken car)
             if (su > 0) wheelDmg = true;
             if (wPiv[w] != null) wPiv[w].localPosition = wBase[w] + Vector3.down * (tyreR * 0.14f * fl);
             if (wTyre[w] != null) wTyre[w].localScale = fl > 0 ? new Vector3(1.06f, 1f - 0.14f * fl, 1f - 0.14f * fl) : Vector3.one;
