@@ -1307,6 +1307,15 @@ public partial class GameManager
             return n ?? "";
         }
         const float TagSz = 9.5f;
+        // a tag shows the driver's name only, 16 characters at most: "First Last"; longer: "F. Last"; still longer: cut
+        static string TagName(string n)
+        {
+            n = (n ?? "").Trim();
+            if (n.Length <= 16) return n;
+            int sp = n.IndexOf(' ');
+            if (sp > 0) { string s2 = n.Substring(0, 1) + ". " + n.Substring(sp + 1); if (s2.Length <= 16) return s2; n = s2; }
+            return n.Substring(0, 16).TrimEnd();
+        }
         void BuildTags(int slot, string driver)
         {
             int ns = nr + 1; slotCar = new int[ns]; tagName = new string[ns]; tagPos = new string[ns]; tagCol = new Color[ns];
@@ -1315,9 +1324,9 @@ public partial class GameManager
             {
                 int sl = k < slot ? k : k + 1; if (sl >= ns) continue;
                 var who = g.rivals[k].who;
-                slotCar[sl] = k; tagName[sl] = FullName(who.name).ToUpperInvariant(); tagCol[sl] = new Color(who.r, who.g, who.b);
+                slotCar[sl] = k; tagName[sl] = TagName(FullName(who.name)).ToUpperInvariant(); tagCol[sl] = new Color(who.r, who.g, who.b);
             }
-            if (slot >= 0 && slot < ns) { slotCar[slot] = -1; tagName[slot] = (driver ?? "").ToUpperInvariant(); tagCol[slot] = suit; }
+            if (slot >= 0 && slot < ns) { slotCar[slot] = -1; tagName[slot] = TagName(driver).ToUpperInvariant(); tagCol[slot] = suit; }
             for (int sl = 0; sl < ns; sl++) { tagPos[sl] = (sl + 1).ToString(System.Globalization.CultureInfo.InvariantCulture); if (tagName[sl] == null) tagName[sl] = ""; }
         }
         // the name tags just over the cars ahead of the run's camera (the nearest rows: 3.5 to 26 m ahead), the nearest drawn
