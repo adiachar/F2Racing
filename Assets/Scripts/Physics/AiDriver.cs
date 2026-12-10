@@ -594,14 +594,28 @@ namespace FormulaSim
 
         // Hitting the barrier: the speed into the wall is lost (a little bounces back), scraping along it
         // costs speed through friction, and a hit with the nose swings the car round.
-        public static bool Wall(FormulaCar c, TrackPoint p, double lateral, double wall)
+        // The whole body counts (the same capsule as car-to-car contact), so a car going in nose or tail first stops
+        // with its nose at the barrier, not with its centre there and the nose through it. Alongside the wall this
+        // is the old test exactly. body = false: the old centre-only test (the pit road's own narrow walls).
+        // Inside a tight bend the barrier stands closer (Trackside.Off: 0.8 of the radius); the wall follows it.
+        public static bool Wall(FormulaCar c, TrackPoint p, double lateral, double wall, bool body = true)
         {
             const double Half = 0.95, Bounce = 0.2, Scrape = 0.45;
-            double over = Math.Abs(lateral) - (wall - Half);
-            if (over <= 0) return false;
-            double sgn = lateral > 0 ? 1 : -1, nx = p.nx * sgn, ny = p.ny * sgn; // points out of the track
-            c.x -= nx * over; c.y -= ny * over;
+            double a = Math.Abs(lateral), sgn = lateral > 0 ? 1 : -1;
+            if (body)
+            {
+                double k = p.curv * sgn;
+                if (k * (wall + 0.05) > 0.8) wall = 0.8 / k - 0.05;
+                if (a <= wall - (Half + FrontC)) return false;      // (nearly every call ends here)
+            }
+            else if (a <= wall - Half) return false;
+            double nx = p.nx * sgn, ny = p.ny * sgn; // points out of the track
             double ch = Math.Cos(c.heading), sh = Math.Sin(c.heading);
+            double over = a - (wall - Half);
+            double fn = ch * nx + sh * ny;                         // how far the nose points at the wall (-1 = tail first)
+            if (body) over += fn > 0 ? FrontC * fn : RearC * fn;
+            if (over <= 0) return false;
+            c.x -= nx * over; c.y -= ny * over;
             double wx = c.vx * ch - c.vy * sh, wy = c.vx * sh + c.vy * ch;
             double vn = wx * nx + wy * ny;
             if (vn <= 0) return true;
@@ -619,7 +633,8 @@ namespace FormulaSim
             wx = nx * vn2 + tx * vt2; wy = ny * vn2 + ty * vt2;
             c.vx = wx * ch + wy * sh; c.vy = -wx * sh + wy * ch;
             // the nose (or tail, in reverse) is what touches: the push acts ahead of the centre of gravity
-            double arm = c.cfg.wheelbase * (1 - c.cfg.frontWeight) * (c.vx >= 0 ? 1 : -1);
+            // (the tail, too, when the car slides into the wall tail first)
+            double arm = c.cfg.wheelbase * (1 - c.cfg.frontWeight) * (c.vx >= 0 && !(body && fn < -0.2) ? 1 : -1);
             double cross = ch * -ny - sh * -nx;
             double dr = 0.35 * arm * J * c.cfg.mass / c.cfg.inertiaZ * cross;
             c.r = c.r * 0.6 + (dr < -3 ? -3 : dr > 3 ? 3 : dr);
