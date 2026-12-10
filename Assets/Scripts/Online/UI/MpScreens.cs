@@ -61,7 +61,10 @@ public static class MpScreens
         {
             case Page.Rooms: case Page.Host: Go(Page.Hub, afterSignIn); break;
             case Page.Lobby: case Page.Results: Mp.Rooms.Leave(); Go(Page.Rooms, afterSignIn); break;
-            case Page.Name: Go(Page.SignIn, afterSignIn); break;
+            case Page.Name:
+                if (firstLaunchDone != null) SignInDone();          // first launch: back = play offline for now (SignIn would send the guest straight back here)
+                else Go(Page.SignIn, afterSignIn);
+                break;
             default: Close(); break;
         }
     }
