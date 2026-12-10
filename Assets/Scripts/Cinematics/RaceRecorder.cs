@@ -194,7 +194,7 @@ public static class RaceRecorder
         {
             string s = ShotForce ? "Race video saved to Gallery" : toast;
             float w = UiKit.Width(s, UiKit.Semi, 10f) + u * 40f, h = u * 30f;
-            var r = new Rect(sw * 0.5f - w * 0.5f, sh - safe.y - u * 64f, w, h);
+            var r = new Rect(sw * 0.5f - w * 0.5f, sh - safe.yMax + u * 10f, w, h);   // top middle, between the logo and the nav
             UiKit.Rect(r, new Color(0.05f, 0.06f, 0.08f, 0.86f), 999f);
             UiKit.Glyph(new Rect(r.x + u * 13f, r.center.y - u * 7f, u * 14f, u * 14f), glyphFilm, Color.white);
             UiKit.Text(new Rect(r.x + u * 33f, r.y, w - u * 36f, h), s, UiKit.Semi, 10f, Color.white);
