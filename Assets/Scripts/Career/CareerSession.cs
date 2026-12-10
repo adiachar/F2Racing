@@ -18,7 +18,7 @@ public partial class GameManager
     int diffSeen = -1;                    // Difficulty.Version applied last
 
     // the restart button and the Restart setting are offered
-    bool RestartOk => !InSeasonRound || careerRestarts;
+    bool RestartOk => !online && (!InSeasonRound || careerRestarts); // a room race can't restart (GameManagerOnline.cs)
     // damage for this session: always on in a career round
     int DamageNow => InSeasonRound ? Difficulty.CareerDamage(damageMode) : damageMode;
     // settings rows that would restart or change a career round are locked during one

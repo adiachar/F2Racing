@@ -1,0 +1,59 @@
+// main.ts: the F2Racing server module for Nakama (Docs/MULTIPLAYER.md). Built into build/index.js by `npm run build`
+// (tsc joins every file of tsconfig.json "files" into one script; no imports). Nakama runs InitModule at start-up.
+
+const MODULE_VERSION = "2";
+
+function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, initializer: nkruntime.Initializer) {
+    playerTableInit(nk);
+    // hooks.ts (Nakama reads these register calls from InitModule's own body)
+    initializer.registerBeforeAuthenticateDevice(beforeAuthDevice);
+    initializer.registerBeforeAuthenticateGoogle(beforeAuthGoogle);
+    initializer.registerBeforeLinkGoogle(beforeLinkGoogle);
+    initializer.registerBeforeAuthenticateEmail(denySignIn);
+    initializer.registerBeforeAuthenticateCustom(denySignIn);
+    initializer.registerBeforeAuthenticateFacebook(denySignIn);
+    initializer.registerBeforeAuthenticateFacebookInstantGame(denySignIn);
+    initializer.registerBeforeAuthenticateGameCenter(denySignIn);
+    initializer.registerBeforeAuthenticateApple(denySignIn);
+    initializer.registerBeforeAuthenticateSteam(denySignIn);
+    initializer.registerBeforeLinkEmail(denyLink);
+    initializer.registerBeforeLinkCustom(denyLink);
+    initializer.registerBeforeLinkFacebook(denyLink);
+    initializer.registerBeforeLinkFacebookInstantGame(denyLink);
+    initializer.registerBeforeLinkGameCenter(denyLink);
+    initializer.registerBeforeLinkApple(denyLink);
+    initializer.registerBeforeLinkSteam(denyLink);
+    initializer.registerBeforeImportFacebookFriends(denyImport);
+    initializer.registerBeforeImportSteamFriends(denyImport);
+    initializer.registerBeforeUpdateAccount(denyAccountUpdate);
+    initializer.registerBeforeWriteStorageObjects(denyStorageWrite);
+    initializer.registerBeforeCreateGroup(denyGroupCreate);
+    initializer.registerRpc("mp_profile", rpcProfile);
+    initializer.registerRpc("mp_name_check", rpcNameCheck);
+    initializer.registerRpc("mp_name_claim", rpcNameClaim);
+    initializer.registerRpc("mp_set_country", rpcSetCountry);
+    // rooms.ts
+    initializer.registerMatch(ROOM_MODULE, {
+        matchInit: roomInit, matchJoinAttempt: roomJoinAttempt, matchJoin: roomJoin, matchLeave: roomLeave,
+        matchLoop: roomLoop, matchTerminate: roomTerminate, matchSignal: roomSignal
+    });
+    initializer.registerRpc("mp_hello", rpcHello);
+    initializer.registerRpc("mp_stats", rpcStats);
+    initializer.registerRpc("mp_rooms", rpcRooms);
+    initializer.registerRpc("mp_room_create", rpcRoomCreate);
+    initializer.registerRpc("mp_room_code", rpcRoomCode);
+    initializer.registerRpc("mp_quick", rpcQuick);
+    initializer.registerRpc("mp_room_invite", rpcRoomInvite);
+    initializer.registerBeforeListMatches(denyListMatches);
+    initializer.registerRtBefore("MatchCreate", denyRt);
+    initializer.registerRtBefore("MatchmakerAdd", denyRt);
+    initializer.registerRtBefore("ChannelJoin", denyRt);
+    initializer.registerRtBefore("ChannelMessageSend", denyRt);
+    initializer.registerRtBefore("PartyCreate", denyRt);
+    initializer.registerRtBefore("StatusFollow", denyRt);
+    initializer.registerRtBefore("StatusUpdate", denyRt);
+    logger.info("F2Racing module %s loaded", MODULE_VERSION);
+}
+
+// keep InitModule from being dropped by any later minifier
+!InitModule && InitModule.bind(null);

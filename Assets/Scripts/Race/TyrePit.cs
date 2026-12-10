@@ -113,7 +113,7 @@ public partial class GameManager
     void StartTyresReset()
     {
         formAfterTyres = false;
-        startTyresOn = GridStart && !qualiSession && !replaying && car != null && (!shotFreeze || shotTyres);
+        startTyresOn = GridStart && !online && !qualiSession && !replaying && car != null && (!shotFreeze || shotTyres);
         if (!startTyresOn) return;
         int w = Weather.Index;
         startTyresSel = Mathf.Clamp(tyreSet, 0, Weather.Sets - 1);

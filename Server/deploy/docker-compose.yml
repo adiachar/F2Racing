@@ -1,0 +1,63 @@
+# The F2Racing online server: Postgres, Nakama with our module, and Caddy in front (HTTPS, WebSocket).
+# Made and started by setup.sh; the secrets are in .env next to this file, written on the server (never in the repo).
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nakama
+      POSTGRES_USER: nakama
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=256MB"]
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "nakama"]
+      interval: 5s
+      retries: 20
+
+  nakama:
+    image: heroiclabs/nakama:3.42.0
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-ec"]
+    # migrate the database, then start; every secret comes from .env on the command line, none from files in git
+    command:
+      - >
+        /nakama/nakama migrate up --database.address "nakama:${DB_PASSWORD}@db:5432/nakama" &&
+        exec /nakama/nakama --config /nakama/data/nakama.yml
+        --database.address "nakama:${DB_PASSWORD}@db:5432/nakama"
+        --socket.server_key "${SERVER_KEY}"
+        --session.encryption_key "${SESSION_KEY}"
+        --session.refresh_encryption_key "${REFRESH_KEY}"
+        --runtime.http_key "${HTTP_KEY}"
+        --console.username f2admin
+        --console.password "${CONSOLE_PASSWORD}"
+        --console.signing_key "${CONSOLE_KEY}"
+        --runtime.env "REGION=${REGION}"
+        --runtime.env "GOOGLE_CLIENT_IDS=${GOOGLE_CLIENT_IDS}"
+        --google_auth.client_ids "${GOOGLE_CLIENT_IDS}"
+    volumes:
+      - ./nakama.yml:/nakama/data/nakama.yml:ro
+      - ./modules:/nakama/data/modules:ro
+    ports:
+      - "127.0.0.1:7351:7351"     # the admin console: only through an SSH tunnel, never open to the internet
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [nakama]
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+
+volumes:
+  dbdata:
+  caddydata:

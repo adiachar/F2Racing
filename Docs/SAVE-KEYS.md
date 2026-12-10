@@ -9,7 +9,7 @@ Guard: `cd Tools/CompileCheck && dotnet run -c Release -- keys ../../Assets/Scri
 writes (constants folded, helpers followed to their callers) and fails if one is missing from this table or listed here
 but gone from the code. New key: add a row. Removed on purpose: delete the row.
 
-## PlayerPrefs (127 keys)
+## PlayerPrefs (128 keys)
 | key | type | used in |
 |---|---|---|
 | `abs` | Int | GameManager.cs |
@@ -76,6 +76,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `livery` | Int | Livery.cs |
 | `lookBackBtn` | Int | GameManagerLookBack.cs |
 | `map` | Int | GameManager.cs |
+| `mpIntro` | Int | MenuWelcome.cs |
 | `onlineOpen` | Int | OnlineGate.cs |
 | `perfStats` | Int | PerfStats.cs |
 | `postRace` | Int | PostRace.cs |
@@ -139,6 +140,16 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `volMaster` | Float | GameManagerSettings.cs |
 | `volTyres` | Float | GameManagerSettings.cs |
 | `weather` | Int | Weather.cs |
+
+## Online account (PlayerPrefs through `MpPrefs` in Online/MpUnity.cs, listed by hand)
+The keys reach PlayerPrefs through an interface (IMpStore), so the `keys` guard can't see them: keep this list by hand.
+| key | type | what | used in |
+|---|---|---|---|
+| `mp.device` | String | this phone's sign-in key for its online account ("f2-" + 32 hex); empty = no account on this phone | Net/MpAccount.cs |
+| `mp.token` | String | the current session token (2 h) | Net/MpAccount.cs |
+| `mp.refresh` | String | the session's refresh token (30 days, renewed on use) | Net/MpAccount.cs |
+| `mp.relink` | String | "1" while `mp.device` still has to be added to a Google account | Net/MpAccount.cs |
+| `mp.profile` | String | the last profile the server sent (JSON: Player ID, name, country), shown when offline | Net/MpAccount.cs |
 
 ## Files (Application.persistentDataPath)
 | path | what | written by |
