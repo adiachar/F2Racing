@@ -10,7 +10,7 @@ const LONG = process.argv.includes("--long");
 const WS = BASE.replace(/^http/, "ws");
 
 let fails = 0, checks = 0;
-function ok(what, cond, detail) { checks++; if (!cond) { fails++; console.log(`FAIL ${what}${detail !== undefined ? ": " + JSON.stringify(detail) : ""}`); } }
+function ok(what, cond, detail) { if (process.env.V) console.log("ok?", what, !!cond); checks++; if (!cond) { fails++; console.log(`FAIL ${what}${detail !== undefined ? ": " + JSON.stringify(detail) : ""}`); } }
 const basic = "Basic " + Buffer.from(KEY + ":").toString("base64");
 let ipSeq = Math.floor(Math.random() * 60000);
 const freshIp = () => { ipSeq++; return `10.${200 + ((ipSeq >> 16) & 15)}.${(ipSeq >> 8) & 255}.${ipSeq & 255}`; };
@@ -54,7 +54,9 @@ class Sock {
             this.ws.onmessage = (ev) => {
                 const m = JSON.parse(ev.data);
                 if (m.cid && this.wait.has(m.cid)) { const f = this.wait.get(m.cid); this.wait.delete(m.cid); f(m); return; }
-                if (m.match_data) {
+                if (m.match_data && Number(m.match_data.op_code) === 105) {
+                    this.got.push({ op: 105, body: Buffer.from(m.match_data.data || "", "base64"), at: Date.now() });
+                } else if (m.match_data) {
                     const body = JSON.parse(Buffer.from(m.match_data.data || "", "base64").toString("utf8") || "null");
                     this.got.push({ op: Number(m.match_data.op_code), body, at: Date.now() });
                 } else if (m.notifications) for (const n of m.notifications.notifications) this.notes.push(n);
@@ -74,6 +76,9 @@ class Sock {
     send(op, body) {
         this.ws.send(JSON.stringify({ match_data_send: { match_id: this.room, op_code: String(op), data: Buffer.from(JSON.stringify(body)).toString("base64"), reliable: true } }));
     }
+    sendRaw(op, buf) {
+        this.ws.send(JSON.stringify({ match_data_send: { match_id: this.room, op_code: String(op), data: Buffer.from(buf).toString("base64"), reliable: false } }));
+    }
     // the first message (from index `from`) that passes test, within ms
     async next(test, ms = 3000, from = 0) {
         const end = Date.now() + ms;
@@ -87,7 +92,7 @@ class Sock {
     state(test, ms, from) { return this.next(m => m.op === 100 && (!test || test(m.body)), ms, from); }
     close() { this.ws.close(); }
 }
-const OP = { READY: 1, GHOST: 2, CHAT: 3, KICK: 4, START: 5, FINISH: 6, AGAIN: 7, PING: 8, STATE: 100, LINE: 101, HISTORY: 102, NOTE: 103, GO: 104, PONG: 108 };
+const OP = { READY: 1, GHOST: 2, CHAT: 3, KICK: 4, START: 5, FINISH: 6, AGAIN: 7, PING: 8, CAR: 9, STATE: 100, LINE: 101, HISTORY: 102, NOTE: 103, GO: 104, PONG: 108 };
 const seat = (st, who) => st.seats.find(s => s.id === who.pid);
 
 // ---- the robots ----
@@ -187,6 +192,50 @@ ok("go time ahead", goA && goA.body.at > Date.now() + 3000, goA);
 await sleep(2100);
 const racing = (await rpc(C, "mp_rooms")).rooms.find(r => r.id === made.id);
 ok("listed as racing", racing && racing.racing === 1, racing);
+
+// 7b. the race stream and a viewer (phase 3)
+const car = (x, y, speed, flags = 0) => {
+    const b = Buffer.alloc(20); b[1] = 1; b[2] = flags; b.writeInt8(-20, 3);
+    b.writeFloatLE(x, 4); b.writeFloatLE(y, 8); b.writeFloatLE(1.25, 12); b.writeUInt16LE(12000, 16); b.writeUInt16LE(Math.round(speed * 100), 18);
+    return b;
+};
+const cars = (m) => { const out = []; for (let i = 0; i < m.body[2]; i++) { const o = 4 + i * 20; out.push({ slot: m.body[o], x: m.body.readFloatLE(o + 4), flags: m.body[o + 2] }); } return out; };
+const sv = await sock(C);
+let mV = sv.mark();
+const vj = await sv.join(made.id, { watch: "1" });
+ok("viewer joins", !!(vj && vj.match), vj && vj.error);
+const vgo = await sv.next(m => m.op === OP.GO, 3000, mV);
+ok("viewer gets the race", vgo && vgo.body.grid.length === 2 && vgo.body.seed === goA.body.seed, vgo);
+s = await sa.state(b => b.watch && b.watch.length === 1, 3000, mA);
+ok("viewer listed, no seat", s && s.body.watch[0].id === C.pid && s.body.seats.length === 2 && !seat(s.body, C), s && s.body);
+const vis = (await rpc(D, "mp_rooms")).rooms.find(r => r.id === made.id);
+ok("viewers don't take seats", vis && vis.n === 2, vis);
+mA = sa.mark(); mB = sb.mark(); mV = sv.mark();
+sa.sendRaw(9, car(100.5, -40, 61.2));
+let cm = await sv.next(m => m.op === 105, 3000, mV);
+let cl = cm ? cars(cm) : [];
+ok("viewer gets the car", cl.length === 1 && cl[0].slot === 0 && Math.abs(cl[0].x - 100.5) < 0.01, cl);
+cm = await sb.next(m => m.op === 105, 3000, mB);
+ok("racer gets the car", cm && cars(cm)[0].slot === 0, cm && cars(cm));
+mV = sv.mark();
+sb.sendRaw(9, car(10, 10, 130));               // too fast
+sa.sendRaw(9, car(200, -40, 61));              // a 100 m jump
+sv.sendRaw(9, car(0, 0, 10));                  // a viewer can't drive
+await sleep(500);
+ok("bad cars dropped", sv.got.slice(mV).filter(m => m.op === 105).length === 0, sv.got.slice(mV).map(m => m.op === 105 ? cars(m) : m.op));
+sa.sendRaw(9, car(200, -40, 61, 8));           // a reset may jump
+sb.sendRaw(9, car(12, 10, 50));
+await sleep(400);
+const seen = []; for (const m of sv.got.slice(mV)) if (m.op === 105) seen.push(...cars(m));
+ok("reset and second car", seen.some(c => c.slot === 0 && Math.abs(c.x - 200) < 0.01) && seen.some(c => c.slot === 1), seen);
+mA = sa.mark();
+sv.send(OP.CHAT, { t: "go go go" });
+const vline = await sa.next(m => m.op === OP.LINE && m.body.t === "go go go", 3000, mA);
+ok("viewer chats", vline && vline.body.id === C.pid, vline);
+sv.send(OP.READY, { r: 1 });
+await sv.leave(); sv.close();
+s = await sa.state(b => b.watch && b.watch.length === 0, 3000, mA);
+ok("viewer left", !!s);
 
 // 8. results: times the phones report (phase 3's race server will judge them), XP by place
 mA = sa.mark();

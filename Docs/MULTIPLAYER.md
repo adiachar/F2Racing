@@ -110,6 +110,39 @@ ListMatches, match create, matchmaker, chat channels, parties and status calls a
 
 Room limits: list and counts 20 in 10 s; making rooms 10 a minute; codes 10 a minute; invites 20 a minute.
 
+## Phase 3: racing in rooms and watching (plan, Dec 10)
+Adi, Dec 10: viewers who watch the race like a real F1 broadcast (pick a car, TV cameras, a view from above, live timing),
+and every car shows its driver's full name above it.
+
+**Server.** No separate race server for now: the room itself relays the race (one t3.small in Sydney carries it).
+- The room ticks 10 times a second (all room times are in seconds, so nothing else changes).
+- Racing phones send their car about 10 times a second (op 9, 16 bytes, binary): grid slot, lap, flags, x, y
+  (float32), heading, speed, steer. The room keeps the newest per seat and, each tick of a race, sends every phone and
+  viewer one packet with all cars (op 105, 4 + 16 bytes a car: 20 cars = 324 bytes, about 3 KB/s down).
+- Viewers join a room with `watch: 1`: no seat, no grid slot, up to 30 a room, not in the room list's seat count. They get
+  the room state, the chat (they may chat), the car stream and the results. A racer can't become a viewer mid-race.
+- Cheats: speeds over 120 m/s and jumps over 30 m between packets are dropped and counted; the race result stays
+  as each phone reports it until phase 4 judges laps on the server.
+
+**Phone (racer).** The race is the normal race with the other racers in place of the AI cars: each remote racer is a
+rival whose car is placed from the stream (interpolated 150 ms behind, extrapolated up to 300 ms when packets are
+late), never stepped by the physics or the AI (Physics/ stays frozen). Contact: with ghosts off, the player's car
+touches the remote cars as it touches rivals (only the player's car reacts); ghosts on: no contact, drawn see-through.
+A remote car that sends nothing for 3 s fades out until it is back. Name tags: the Race HUD lane's full-name tag
+(16 letters, then "…") from each rival's name.
+
+**Phone (viewer).** No player car. The camera follows the chosen car (tap a car in the timing tower), and the
+buttons switch: chase, onboard, TV (the trackside cameras), above (a view straight down over the chosen car that
+pulls back with speed), and the whole track (the map, big). The timing tower shows every car's position, gap and
+last lap. The HUD tags centre on the followed car (GameManager.tagFocus).
+
+**Performance.** Fixed buffers for the stream (no allocation per packet or per frame), one packet in and one out per
+tick, remote cars drawn with the AI cars' level of detail.
+
+**Order of work.** 1) room relay and viewers (server + tests); 2) the stream in the phone (MpRace: buffers,
+interpolation, NetCheck tests); 3) the race with remote rivals (GameManagerOnline.cs, asked of the gameplay lane);
+4) the viewer cameras and tower; 5) preview shots for Adi, then the build.
+
 ## Testing
 - `cd Server/nakama && npm ci && npx tsc && node test/rules.test.mjs`: name rules.
 - A local server (Postgres 16 + Nakama 3.42 with `--config test/local.yml --runtime.path <dir with build/index.js>`),
@@ -126,5 +159,5 @@ Room limits: list and counts 20 in 10 s; making rooms 10 a minute; codes 10 a mi
   Hostinger India VPS; docker compose: Postgres, Nakama, Caddy TLS). The whole world plays from day one on one server;
   more regions later (accounts and rooms stay on the main server, races go to the nearest race server).
 - Phase 2: friends list, receiving invites in the game (the server already sends them).
-- Phase 3: the race server and race traffic (20 Hz states, interpolation, auto-ghost for stale or wrong-way cars).
+- Phase 3: racing in rooms and watching (see "Phase 3" above).
 - Phase 4: hardening (cheat checks, reconnect, load tests).
