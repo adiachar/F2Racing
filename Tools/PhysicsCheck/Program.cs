@@ -560,7 +560,7 @@ if (args.Length > 0 && args[0] == "regrip")
             double fy = Math.Abs(car.FyRNow) / fy0;
             if (t < gas) slipAtLift = slip; maxSlip = Math.Max(maxSlip, Math.Abs(slip));
             if (t >= gas && tGrip < 0 && Math.Abs(kap) < 0.05) tGrip = t - gas;
-            if (i % 24 == 0 && t <= gas + 1.5) rows.Add($"t{t - gas,5:F1} spin{kap * 100,4:F0}% sideF{fy * 100,4:F0}% slip{slip,5:F1} yaw{car.r / r0 * 100,5:F0}%");
+            if (i % 24 == 0 && t <= gas + 1.5) rows.Add($"t{t - gas,5:F1} spin{kap * 100,4:F0}% sideF{fy * 100,4:F0}% slip{slip,5:F1} yaw{car.r / r0 * 100,5:F0}% FyR{car.FyRNow / 1000,5:F1} FxR{car.FxRNow / 1000,5:F1} FyF{car.FyFNow / 1000,5:F1} gear{car.gear} useR{car.useR:F2}");
         }
         Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {kmh:F0} km/h: tail out {slipAtLift:F1} deg at the lift, worst {maxSlip:F1} deg; wheels stop spinning {tGrip:F2} s after the lift{(maxSlip > 45 ? "  SPUN" : "")}");
         if (Environment.GetEnvironmentVariable("TR") == "1") foreach (var r in rows) Console.WriteLine("      " + r);
