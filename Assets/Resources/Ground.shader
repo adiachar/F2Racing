@@ -25,6 +25,8 @@ Shader "F2/Ground"
         _Forest ("Forest-floor mask in uv3.y (1 only where the mesh has it: RealWorld.VergeFloor)", Float) = 0
         _RunGreen ("Run-off paint green", Color) = (0.25, 0.48, 0.29, 1)
         _RunBlue ("Run-off paint blue", Color) = (0.19, 0.33, 0.58, 1)
+        _EdgeGrass ("Run-off strip: grass beyond it (linear rgb / the turf's mean green)", Vector) = (0.55, 1.2, 0.3, 1)
+        _EdgeGravel ("Run-off strip: gravel beyond it (linear rgb / the turf's mean green)", Vector) = (4.2, 3.8, 3.0, 1)
     }
     SubShader
     {

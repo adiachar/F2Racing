@@ -328,6 +328,38 @@ public static class WorldBuilder
     // centreline, metres along) for the mowing stripes and the worn strip at the barrier. Columns at the barrier line
     // let the bake shade its foot. Cut back wherever it would reach another part of the circuit or fold inside a bend.
     struct VRow { public int i, kind; public double u; } // a verge row round the pits: track point, lap distance from the line, 0 / 1 ramp / 2 lane (BuildVerge)
+    // How dry the lawn's edge next to the track is at track point ii (0..1; side +1 left, -1 right): in ~40 m stretches
+    // along the lap (noise round a circle: the same value where the lap closes) and more on the outside of the corner
+    // exits, where cars run wide and drag dust over it. The verge's inner column and the run-off strip's outer edge (the
+    // grass growing over it) both take DryTint of it, so they stay one colour. Load time only.
+    static float DryEdge(Track t, KerbInfo[,] rk, int ii, int side)
+    {
+        float th = (float)(ii * 2.0 * System.Math.PI / t.N), nr = (float)(t.N * t.ds / (2.0 * System.Math.PI * 41.0));
+        return Mathf.Clamp01(0.25f + 0.5f * ProcNoise.Noise(Mathf.Cos(th) * nr + 91f, Mathf.Sin(th) * nr + side * 37f, 73) + (rk != null ? 0.4f * rk[side > 0 ? 0 : 1, ii].exit : 0f));
+    }
+    // (never above 1 in any channel: a tint that brightens also scales up the baked light's steps along the lap, and the
+    // far LOD, RibbonLod, then keeps more rows for them. DebugShots drymode=0: the first version, paler, up to x 1.16)
+    static Color DryTint(Color c, float dry) => ShotDryPale
+        ? new Color(c.r * (1f + 0.16f * dry), c.g * (1f + 0.03f * dry), c.b * (1f - 0.20f * dry), 1f)
+        : new Color(c.r, c.g * (1f - 0.10f * dry), c.b * (1f - 0.30f * dry), 1f);
+    // The far LOD (RibbonLod) keeps every FarS-th track row (8 m) and drops the others where they lie on the straight
+    // line between the kept ones (position, baked colour, UVs). So a vertex tint that changes along the lap is given at
+    // those rows ("knots") and is linear in between, and its steps (turf panels) fall on them: the far twins then need
+    // no extra rows for it. Track point i (0..N) lies between the knots a0 and a1 (a1 = N at the lap's end, the same
+    // point as 0), f of the way along.
+    static int FarS(Track t) => Mathf.Max(1, Mathf.RoundToInt(8f / (float)t.ds));
+    static void FarKnot(Track t, int i, out int a0, out int a1, out float f)
+    {
+        int s = FarS(t); a0 = Mathf.Min(i, t.N - 1) / s * s; a1 = Mathf.Min(a0 + s, t.N); f = (i - a0) / (float)(a1 - a0);
+    }
+    // DebugShots edget= (bits, A/B and far-row counts): 1 no dry lawn edge, 2 no turf panels, 4 no verge tint on the
+    // strip's outer edge, 8 no tone drift along the strip; drymode=0: the paler dry tint (above)
+    public static int ShotEdgeOff; public static bool ShotDryPale;
+    // DebugShots edgeg=: scales the grass colour that grows over the run-off strip's edge (tuning shots; 1 in the game)
+    public static float ShotEdgeGrass = 1f;
+    // how far the gravel traps' end rows go towards the lawn's colour (0.35: a softer cut across; more reads as mossy
+    // stones, pictures of Suzuka). DebugShots trapend=: 0 the plain cut, 1 the lawn's colour at the end row
+    public const float TrapEndK = 0.35f; public static float ShotTrapEnd = TrapEndK;
     static void BuildVerge(Track t, Material grass, float wallLat, Transform root)
     {
         float Wd = (float)t.width; var env = Environment.Cur;
@@ -338,6 +370,13 @@ public static class WorldBuilder
         const int K = 5; var lat = new float[K];
         int step = Mathf.Max(1, Mathf.RoundToInt(2f / (float)t.ds)), rows = (t.N + step - 1) / step; // a row every ~2 m (4 m showed straight segments in tight bends)
         var pitLane = Trackside.Lane;
+        // the lawn next to the track (vertex tint of the inner column, fading out to the next one; free at run time):
+        // drier, dustier and paler than the grass further back, in stretches along the lap, and more on the outside of
+        // the corner exits where cars run wide and drag dust over it. Not under a gravel trap, not on sandy circuits.
+        // (given at the far LOD's knots and linear in between: FarKnot)
+        bool dryEdge = EnvTex.IsGreen(env.grass) && (ShotEdgeOff & 1) == 0; var rkV = dryEdge && park ? KerbLayout(t) : null; bool rowUnder = false;
+        float kS = FarS(t) / (float)step; // a knot cell in verge rows
+        var lateAt = new List<int>(); var lateC = new List<Color>();
         for (int side = 1; side >= -1; side -= 2)
         {
             int start = v.Count;
@@ -360,6 +399,7 @@ public static class WorldBuilder
                 }
                 float inner = Wd / 2 + kMin + (park ? 2f : 0f);
                 if (under) inner = Mathf.Max(inner, gOut);
+                rowUnder = under;
                 inner -= 0.05f; // tucked under the strip in front
                 float outer = outerMax;
                 for (int k = 0; k < 5; k++)
@@ -390,10 +430,25 @@ public static class WorldBuilder
                 int ii = i % t.N; var p = t.pts[ii];
                 Lats(i);
                 float along = (float)(i * t.ds);
+                float dry = 0f;
+                if (dryEdge && !rowUnder)
+                {
+                    // (none at the rows shared with the pit side's own piece below, whose inner columns are not tinted:
+                    // zero at every knot within a cell of them, then in over 8 rows)
+                    float DryAt(int a)
+                    {
+                        float d = DryEdge(t, rkV, a % t.N, side);
+                        if (rE >= 0) { float ra = a / (float)step; d *= Mathf.Clamp01((ra - rE - kS) / 8f) * Mathf.Clamp01((rS - kS - ra) / 8f); }
+                        return d;
+                    }
+                    FarKnot(t, i, out int a0, out int a1, out float kf);
+                    dry = Mathf.Lerp(DryAt(a0), DryAt(a1), kf);
+                }
                 for (int c = 0; c < K; c++)
                 {
                     float x = (float)(p.x + p.nx * lat[c] * side), z = (float)(p.y + p.ny * lat[c] * side);
                     v.Add(new Vector3(x, 0.012f + Dk(ii, x, z), z)); uv.Add(new Vector2(x, z)); uv2.Add(new Vector2(lat[c], along));
+                    if (c == 0 && dry > 0f) { lateAt.Add(tint.Count); lateC.Add(DryTint(Color.white, dry)); } // (on top of the shadow split: BakeTint.AddLate)
                     tint.Add(Environment.GroundTint(x, z, Environment.Lift(x, z)));
                 }
                 if (r < rHi)
@@ -518,6 +573,13 @@ public static class WorldBuilder
         }
         var go = MeshObj("Verge", v, uv, tri, grass, true, uv2); go.transform.SetParent(root);
         BakeTint.Add(go.GetComponent<MeshFilter>().sharedMesh, tint.ToArray());
+        if (lateAt.Count > 0)
+        {
+            var tl = new Color[tint.Count];
+            for (int i = 0; i < tl.Length; i++) tl[i] = Color.white;
+            for (int i = 0; i < lateAt.Count; i++) tl[lateAt[i]] = lateC[i];
+            BakeTint.AddLate(go.GetComponent<MeshFilter>().sharedMesh, tl);
+        }
     }
     // How much rubber each track point's racing line carries (0..1, Road.shader uv2.y). Tyres lay rubber where they
     // work hardest: a simple speed model along the line (lateral grip with downforce, engine, brakes; load time only,
@@ -1034,10 +1096,43 @@ public static class WorldBuilder
                 // a 2 m strip behind the kerb (or the track edge) all the way round (physically astroturf, Track.SurfaceAt):
                 // astroturf, or green / blue painted asphalt run-off on the outside of the corners (Monza). With
                 // Ground.shader (_Turf mode): uv0 = uv2 = (metres from the centreline, metres along), uv3 = (the strip's
-                // inner edge m, paint 0/1 + 0.45 x tyre marks of cars running wide over it); each 1-point segment has
-                // its own vertices, so a turf / paint change is a crisp line across
+                // inner edge m, negative where a gravel trap lies beyond this segment (the shader lets the trap's stones
+                // or the verge's grass spill over the strip's outer edge); paint 0/1 + 0.45 x tyre marks of cars running
+                // wide over it); each 1-point segment has its own vertices, so a turf / paint change is a crisp line across.
+                // Vertex tint (BakeTint.AddLate, free at run time): the slow drift in tone along the lap (it was two sin per pixel
+                // in the shader), and the turf's panels: it is laid in rolls of 16-40 m and patched over the years, so
+                // each has its own age (a few per cent lighter or darker, older ones a little faded and yellower), with
+                // a crisp joint across. The outer vertices also take the tint of the verge that starts there (the land's
+                // patches, the lawn's dry edge: BuildVerge), so the grass the shader grows over the strip's edge is the
+                // colour of the lawn behind it, and the turf picks up a little of it towards that side (dust, cuttings)
                 v = new List<Vector3>(); uv = new List<Vector2>(); tri = new List<int>();
-                var uv2t = new List<Vector2>(); var uv3t = new List<Vector2>(); var rk = KerbLayout(t);
+                var uv2t = new List<Vector2>(); var uv3t = new List<Vector2>(); var tintT = new List<Color>(); var rk = KerbLayout(t);
+                var pRnd = new System.Random(7411 + t.N); var pEnd = new int[2]; var pTone = new Color[2];
+                // (all of it given at the far LOD's knots, every 4th track point, and linear in between, the panels'
+                // joints on them: FarKnot. The drift's two waves fit the lap a whole number of times: no step at the line)
+                int vS = FarS(t); int offT = ShotEdgeOff;
+                var vgC = new Color[2, t.N / vS + 3]; var vgHas = new bool[2, t.N / vS + 3];
+                float lapM = (float)(t.N * t.ds), twoPi = 2f * Mathf.PI;
+                float dW1 = Mathf.Max(1f, Mathf.Round(lapM * 0.042f / twoPi)), dW2 = Mathf.Max(2f, Mathf.Round(lapM * 0.157f / twoPi));
+                // the strip's tint at knot a (track point 0..N; N = 0): the drift, and at the outer edge x the verge's tint
+                Color KnotTint(int a, int ts, bool outer)
+                {
+                    float th = (a % t.N) * twoPi / t.N;
+                    float drift = (offT & 8) != 0 ? 0.93f : 0.93f + 0.045f * Mathf.Sin(th * dW1) + 0.025f * Mathf.Sin(th * dW2 + 1.3f);
+                    if (!outer || (offT & 4) != 0) return new Color(drift, drift, drift, 1f);
+                    int jj = a % t.N, knot = jj / vS;
+                    if (!vgHas[ts, knot])
+                    {
+                        var pj = t.pts[jj]; float sdj = ts == 0 ? 1f : -1f;
+                        float bj = Wd / 2 + (ts == 0 ? t.kerbL[jj] : t.kerbR[jj]) + 2f;
+                        float x = (float)(pj.x + pj.nx * bj * sdj), z = (float)(pj.y + pj.ny * bj * sdj);
+                        var c = Environment.GroundTint(x, z, Environment.Lift(x, z));
+                        if (green && (offT & 1) == 0) c = DryTint(c, DryEdge(t, rk, jj, ts == 0 ? 1 : -1));
+                        vgC[ts, knot] = c; vgHas[ts, knot] = true;
+                    }
+                    var g = vgC[ts, knot];
+                    return new Color(g.r * drift, g.g * drift, g.b * drift, 1f);
+                }
                 Runs(i => true, (k, j) =>
                 {
                     for (int i = k; i < j; i++)
@@ -1049,13 +1144,36 @@ public static class WorldBuilder
                             Strip(t, i, i + 1, sd * a, sd * b, 0.035f, 4, v, uv, tri);
                             if (!GroundShaded) continue;
                             float paint = rk[ts, i].paint ? 1f : 0f;
+                            var runS = ts == 0 ? t.runL : t.runR;
+                            // (a paved run-off beyond, Runoffs.cs: no grass grows over the strip there; the stones' pale
+                            // dust instead, the little there is over the paint)
+                            // (a trap's flag changes at the trap's own end rows, which the far LOD keeps anyway; a paved
+                            // zone has no ribbon of its own, so its flag changes on the knots: no extra far rows)
+                            var rb = runS != null ? runS[i % t.N] : SurfaceType.Grass;
+                            bool pavedB = runS != null && rb != SurfaceType.Gravel && runS[i / vS * vS % t.N] == SurfaceType.RunoffAsphalt;
+                            float beyond = rb == SurfaceType.Gravel || pavedB ? -1f : 1f;
+                            if (i >= pEnd[ts])
+                            {
+                                float age = (float)pRnd.NextDouble(); age *= age; // most panels fairly fresh
+                                float lum = 0.985f - 0.09f * age + 0.03f * ((float)pRnd.NextDouble() - 0.5f); // (never above 1)
+                                pTone[ts] = (offT & 2) != 0 ? Color.white : new Color(lum * (1f + 0.05f * age), lum, lum * (1f - 0.06f * age), 1f);
+                                pEnd[ts] = i + vS * Mathf.Max(2, Mathf.RoundToInt((12f + 28f * (float)pRnd.NextDouble()) / (float)(t.ds * vS))); // 16-40 m, on the knots
+                            }
                             for (int q = first; q < v.Count; q++)
                             {
                                 bool lv = (q - first) % 2 == 0; // Strip: (left, right) per point; left = larger lateral
                                 float lat = sd > 0 ? (lv ? b : a) : (lv ? a : b);
                                 int pi = i + (q - first) / 2; float along = (float)(pi * t.ds);
                                 uv[q] = new Vector2(lat, along); uv2t.Add(new Vector2(lat, along));
-                                uv3t.Add(new Vector2(a, paint + 0.45f * rk[ts, pi % t.N].exit));
+                                uv3t.Add(new Vector2(a * beyond, paint + 0.45f * rk[ts, pi % t.N].exit));
+                                var pt = paint > 0.5f ? Color.white : pTone[ts]; // (paint: one coat, no panels)
+                                bool outer = lat > a + 1f && beyond > 0f;        // the outer vertex, grass beyond
+                                FarKnot(t, pi, out int a0, out int a1, out float kf);
+                                Color c0 = KnotTint(a0, ts, outer), c1 = KnotTint(a1, ts, outer);
+                                // (never above 1: a brighter tint would scale up the baked light's steps, see DryTint)
+                                tintT.Add(new Color(Mathf.Lerp(Mathf.Min(1f, pt.r * c0.r), Mathf.Min(1f, pt.r * c1.r), kf),
+                                    Mathf.Lerp(Mathf.Min(1f, pt.g * c0.g), Mathf.Min(1f, pt.g * c1.g), kf),
+                                    Mathf.Lerp(Mathf.Min(1f, pt.b * c0.b), Mathf.Min(1f, pt.b * c1.b), kf), 1f));
                             }
                         }
                     }
@@ -1069,15 +1187,28 @@ public static class WorldBuilder
                     tm.SetFloat("_Turf", 1f);
                     if (StripPaintAll(t)) { tm.SetColor("_RunGreen", StripRedA); tm.SetColor("_RunBlue", StripRedB); }
                     if (tph != null) tm.SetVector("_Gain", tgain);
+                    // the ground beyond the strip's outer edge, spilling over it (Ground.cginc): the verge's mean colour
+                    // as it is drawn (a touch drier: the grass at a track's edge) and the trap's stones, both relative
+                    // to the turf detail's mean green, whose grain they take (linear, vectors: values above 1)
+                    // (x 1.31: the mean of the strip's own vertex tint, drift x panels, which the verge does not have, and
+                    // the lawn's clumps and light; matched on pictures of Spa and Suzuka, shot parameter edgeg=)
+                    var eg = EnvTex.GroundMean(grassMean); const float turfG = 1f / 0.118f; float egK = turfG * 1.31f * ShotEdgeGrass;
+                    tm.SetVector("_EdgeGrass", new Vector4(eg.r * egK, eg.g * egK, eg.b * egK, 1f));
+                    tm.SetVector("_EdgeGravel", new Vector4(0.50f * turfG * 1.1f, 0.45f * turfG * 1.1f, 0.36f * turfG * 1.1f, 1f));
                     tm.mainTextureScale = tph != null ? Vector2.one : new Vector2(1f / 2f, 1f / 4f); // one tile = 1 x 1 m (photo) / 2 m across x 4 m along (EnvTex.Turf)
                     var tgo = MeshObj("Astroturf", v, uv, tri, tm, true, uv2t); tgo.transform.SetParent(root);
                     tgo.GetComponent<MeshFilter>().sharedMesh.SetUVs(3, uv3t);
+                    BakeTint.AddLate(tgo.GetComponent<MeshFilter>().sharedMesh, tintT.ToArray());
                 }
                 else MeshObj("Astroturf", v, uv, tri, Mat(Color.white, EnvTex.Turf())).transform.SetParent(root); // (the turf colour is in the texture)
                 // gravel traps out to the barrier: Ground.shader with the stone texture in world space; uv2 = (metres from
                 // the centreline, metres along) for the churned inner edge and the ruts of cars that went off
                 v = new List<Vector3>(); uv = new List<Vector2>(); tri = new List<int>(); var uv2g = new List<Vector2>();
                 float gIn = Wd / 2 + Kerb + 2f, gOut = Wd / 2 + (float)t.def.barrier - 0.4f;
+                // (a trap's two ends: no ruler-straight cut across against the lawn. The vertex tint (BakeTint, free at
+                // run time) takes the stones a third of the way to the lawn's colour at the end row, fading out to the next row the far
+                // LOD keeps (2-8 m, linear: no extra rows in the far twins), so the grass thins out into the gravel)
+                var tintG = new List<Color>(); var egG = EnvTex.GroundMean(grassMean);
                 void GStrip(int k, int j, float side)
                 {
                     int first = v.Count;
@@ -1088,6 +1219,18 @@ public static class WorldBuilder
                         float lat = side > 0 ? (leftVert ? gOut : gIn) : (leftVert ? gIn : gOut);
                         uv2g.Add(new Vector2(lat, (float)((k + (q - first) / 2) * t.ds)));
                         uv[q] = new Vector2(v[q].x, v[q].z);
+                        int pr = k + (q - first) / 2; float fe = 0f;
+                        if (ShotTrapEnd > 0f && j - k >= 2 * vS)
+                        {
+                            int g0 = (k / vS + 1) * vS, g1 = ((j - 1) / vS) * vS; // the kept rows next to the two ends
+                            if (pr < g0) fe = (g0 - pr) / (float)(g0 - k); else if (pr > g1) fe = (pr - g1) / (float)(j - g1);
+                        }
+                        if (fe > 0f)
+                        {
+                            var vg = Environment.GroundTint(v[q].x, v[q].z, Environment.Lift(v[q].x, v[q].z));
+                            tintG.Add(Color.Lerp(Color.white, new Color(Mathf.Min(1f, egG.r * vg.r / 0.50f), Mathf.Min(1f, egG.g * vg.g / 0.45f), Mathf.Min(1f, egG.b * vg.b / 0.36f), 1f), fe * ShotTrapEnd));
+                        }
+                        else tintG.Add(Color.white);
                     }
                 }
                 Runs(i => t.runL[i] == SurfaceType.Gravel, (k, j) => GStrip(k, System.Math.Min(j, t.N), 1));
@@ -1105,7 +1248,8 @@ public static class WorldBuilder
                 }
                 else gm = Mat(Color.white, EnvTex.Gravel());
                 gm.mainTextureScale = new Vector2(1f / 2.5f, 1f / 2.5f);
-                MeshObj("Gravel", v, uv, tri, gm, true, uv2g).transform.SetParent(root);
+                var ggo = MeshObj("Gravel", v, uv, tri, gm, true, uv2g); ggo.transform.SetParent(root);
+                if (GroundShaded) BakeTint.AddLate(ggo.GetComponent<MeshFilter>().sharedMesh, tintG.ToArray());
             }
         }
         if (Street(t))
@@ -1217,6 +1361,7 @@ public static class WorldBuilder
         }
         else pitR = null;
         if (roadR != null && LightBake.Active) RoadShadow.Build(t, root.gameObject, roadR, sun, pitR); // sharp sun shadows on the road (before batching)
+        BakeTint.ApplyLate(LightBake.Active); // the ribbons' own tints, on top of the shadow split (BakeTint.cs), before their far LOD
         EnvSurface.Attach(root.gameObject, GroundShaded ? groundSh : null, FoliageShader, ModelInstancing.ShaderFor(root.gameObject)); // Low: LOD 150 (mip bias, no sway)
         RibbonLod.Build(t, root.gameObject); // the road, kerbs, verges, gravel, run-off strips, pavements: 256 m tiles with a far twin (RibbonLod.cs)
         SectorVisibility.Prepare(t, root.gameObject); // cut circuit-wide meshes into tiles, per-sector view sets (SectorVisibility.cs)

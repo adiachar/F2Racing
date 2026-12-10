@@ -552,8 +552,9 @@ fixed4 frag (v2f i) : SV_Target
         half age = lerp(0.33, (half)(bh * bh), bF);
         half bt = 1.0 + (half)(0.1 * (frac(bh * 23.1 + 0.37) - 0.5)) * bF;
         // (kerb white 0.62 x the line paint: in the sun the blocks clipped to 251; the red is held down in _KerbRed)
-        half3 kRed = lerp(_KerbRed.rgb, half3(0.40, 0.095, 0.08), age * 0.75);
-        half3 kWhite = _Paint.rgb * 0.62 * lerp(half3(1.0, 1.0, 1.0), half3(0.86, 0.84, 0.77), age);
+        // (old red: a dirty brick red, not orange (was 0.40, 0.095, 0.08); old white greys more than it yellows)
+        half3 kRed = lerp(_KerbRed.rgb, half3(0.37, 0.060, 0.055), age * 0.75);
+        half3 kWhite = _Paint.rgb * 0.62 * lerp(half3(1.0, 1.0, 1.0), half3(0.86, 0.85, 0.80), age);
         half3 kc = lerp(kWhite, kRed, red);
         kc = lerp(kc, lerp(_KerbYellow.rgb, half3(0.66, 0.52, 0.14), age * 0.7), (half)isSaus) * bt;
         // the cast concrete under the paint (pores, trowel marks, hairline cracks; RoadDetail G, std 0.15 near the
@@ -642,7 +643,8 @@ fixed4 frag (v2f i) : SV_Target
     half eb = (half)saturate((ae - (float)i.dirt.z) * (float)i.dirt.w);
     eb *= eb;
     half3 soil = _Dust.rgb * half3(0.98, 0.9, 0.78) * (0.95 + 0.3 * grain);
-    col = lerp(col, soil, eb * ed * (0.5 - 0.15 * kerbF) * (0.55 + 0.45 * blotch) * (1.0 - 0.6 * rub));
+    // (kerbs 0.35 -> 0.23: the even tan film turned the red blocks orange; their own outer dust and specks stay)
+    col = lerp(col, soil, eb * ed * (0.5 - 0.27 * kerbF) * (0.55 + 0.45 * blotch) * (1.0 - 0.6 * rub));
     half stoneP = saturate(eb * (ed - 0.25) * 0.75);
     col = lerp(col, half3(0.62, 0.58, 0.52), stoneP * 0.12);
 
@@ -702,12 +704,14 @@ fixed4 frag (v2f i) : SV_Target
     half s = saturate(dot((half3)V, R));
     half lobe = saturate(s * 1.6 - 0.6); lobe *= lobe;
     half s2 = s * s, s4 = s2 * s2, s8 = s4 * s4, s16 = s8 * s8;
-    half gloss = 0.35 + 0.2 * rub + 0.4 * paint + 0.12 * kerbF + 0.35 * tar; // (kerbs 0.5 -> 0.12: the white sheen turned the red blocks pink)
+    half gloss = 0.35 + 0.2 * rub + 0.4 * paint + 0.35 * tar; // (kerbs: no extra gloss; their sheen is held down in kv below)
     // (dry sheen held down: RR3's sunlit asphalt is a neutral mid grey, about 150-160 sRGB)
     half f = 1.0 - saturate(dot((half3)V, N)); half f2 = f * f; half fres = f2 * f2 * f;
     // the dry sheen fades at steep views (TV cameras, high replays): it made the road pale and pinkish from above;
     // full at chase / cockpit angles (N.V < ~0.2)
-    half kv = saturate(f + 0.2); kv *= kv;
+    // kerbs: a quarter of the sheen at most (matt non-slip paint; the white sheen and the sun's broad lobe below turned
+    // the red blocks salmon pink looking towards the sun). The gloss term's kerb share went, so the op count is the same
+    half kv = saturate(f + 0.2 - 0.5 * kerbF); kv *= kv;
     half3 spec = _SunCol.rgb * ((lobe * 0.24 + s16 * 0.28) * gloss * sunVis * kv);
     half3 skyF = unity_FogColor.rgb * (fres * 0.13 * (0.6 + 0.4 * gloss));
     half3 add = spec + skyF;

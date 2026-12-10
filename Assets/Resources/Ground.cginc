@@ -9,9 +9,12 @@
 // tyre ruts in the gravel near its inner edge. Define GROUND_HQ for Medium/High (ruts; Low keeps stripes).
 // Gravel (_Ruts.y > 0): damp darker stones along the inner edge and at the barrier (both levels); HQ: raked ridges along
 // the trap, single stones picked out near the camera, ruts along it and diagonal ones where cars went off.
-// Run-off strip (_Turf = 1, the 2 m strip behind the kerbs; uv3 = (strip inner edge m, paint 0/1 + 0.45 x exit marks)):
-// astroturf (the fibre texture, worn soil at its outer edge) or green / blue painted asphalt run-off (coarse paint over
-// the aggregate in the detail alpha); HQ: tyre marks of cars running wide crossing it at a shallow angle.
+// Run-off strip (_Turf = 1, the 2 m strip behind the kerbs; uv3 = (strip inner edge m, signed: + grass beyond the
+// strip, - a gravel trap; paint 0/1 + 0.45 x exit marks)): astroturf (the fibre texture) or green / blue painted asphalt
+// run-off (coarse paint over the aggregate in the detail alpha); its outer edge is ragged: the verge's grass grows over
+// it in tufts, or the trap's stones lie scattered on it (_EdgeGrass / _EdgeGravel, no ruler line against the ground
+// beyond); HQ: tyre marks of cars running wide crossing it at a shallow angle. The slow drift in tone along the lap and
+// the turf's panels are per vertex (WorldBuilder, BakeTint).
 // Forest floor (verge only; uv3.y = 0..1 mask from RealWorld.VergeFloor: the mapped woods and the trees' crowns, ramping
 // in behind the barrier): dark brown-green leaf litter with mossy patches (the detail's clumps / the macro), no
 // mowing stripes or barrier wear under it, so the verge meets the woods' floor on the land without a hard line.
@@ -65,6 +68,7 @@ float _Clumps;        // grass only (1): the detail's alpha as clumps / tufts an
 float _Turf;          // run-off strip behind the kerbs (1): astroturf / painted run-off, 0 = off
 float _Forest;        // verge with a forest-floor mask in uv3.y (1, RealWorld.VergeFloor), 0 = no uv3: branch skipped
 fixed4 _RunGreen, _RunBlue; // the run-off paints
+float4 _EdgeGrass, _EdgeGravel; // run-off strip: the ground beyond its outer edge (linear rgb / the turf detail's mean green), grass verge / gravel trap
 sampler2D _F2RoadShadow; // global (RoadShadow.cs): sun shadows in track space, here continued onto verges and run-offs
 float4 _F2RoadShadowP;   // x: strips per metre along, y: 1 / strips, z: across scale of the fine zone (1/m), w: outer half width (m)
 float4 _F2RoadShadowQ;   // the coarser outer zone: x: where it starts (m), y: its across scale (1/m), z: its first column (0..0.5)
@@ -161,7 +165,7 @@ fixed4 frag (v2f i) : SV_Target
     UNITY_BRANCH
     if (_Turf > 0.5)
     {
-        float rel = lat - i.run.x;                                  // metres out from the strip's inner edge, 0..2
+        float rel = lat - abs(i.run.x);                             // metres out from the strip's inner edge, 0..2
         float paintF = i.run.y > 0.95 ? 1.0 : 0.0;
         float marksA = saturate((i.run.y - paintF) * (1.0 / 0.45));
 #ifdef GROUND_HQ
@@ -175,18 +179,21 @@ fixed4 frag (v2f i) : SV_Target
         half3 pc = lerp(_RunGreen.rgb, _RunBlue.rgb, (half)blueF);
         pc *= (0.9 + 0.2 * mac.r) * (1.0 + 0.55 * agg);
         pc = lerp(pc, half3(0.16, 0.16, 0.15), (half)saturate(agg * 3.0 - 0.6) * 0.35);
-        // turf: the fibre texture (rgb); then turf and paint a quarter less saturated (both read as a uniform teal band),
-        // a slow drift in tone along the lap (~150 m and ~40 m), and a faint grey film of rubber / dust next to the kerb
-        // (the same for the green paint)
+        // turf: the fibre texture (rgb); then turf and paint a quarter less saturated (both read as a uniform teal band)
+        // and a grey film of rubber / dust next to the kerb, wider in patches (the macro's dry-patch mask, unused here;
+        // the same for the green paint). (The slow drift in tone along the lap is in the vertex colours now: two sin less.)
         half3 tc = col;
         col = lerp(tc, pc, (half)paintF);
         half tl = dot(col, half3(0.3, 0.59, 0.11));
-        col = lerp(half3(tl, tl, tl), col, 0.8) * (half)(0.93 + 0.07 * sin(along * 0.042) + 0.04 * sin(along * 0.157 + 1.3));
-        col = lerp(col, half3(0.16, 0.16, 0.15), (half)saturate(1.0 - rel * 1.6) * 0.22);
-        // outer edge: soil and worn grass creep onto it in patches (and dust over the paint); inner edge: rubber dust
-        float wob = 0.18 * sin(along * 0.31 + mac.b * 5.0) + 0.1 * sin(along * 1.7);
-        half soilE = (half)saturate((rel - 1.62 - wob) * 3.0) * (half)saturate(mac.b * 1.6 + 0.1);
-        col = lerp(col, half3(0.085, 0.065, 0.04) * (0.8 + 0.4 * mac.r), soilE * (0.75 - 0.35 * (half)paintF));
+        col = lerp(half3(tl, tl, tl), col, 0.8);
+        col = lerp(col, half3(0.16, 0.16, 0.15), (half)saturate(1.0 - rel * (1.7 - 0.9 * (float)mac.g)) * 0.24);
+        // outer edge: no ruler line against the ground beyond. The verge's grass grows over the strip's edge in tufts (or
+        // the trap's stones lie scattered on it: uv3.x < 0), 0.1-0.6 m deep, wandering along the lap (the macro's clumps
+        // and one slow wave) and ragged at the scale of the detail's alpha; less over the paint. The grass / stones take
+        // the turf detail's grain (its green channel), so they are not a flat tone. (Was: a brown soil line, two sin.)
+        float eN = rel - 1.68 - 0.22 * paintF + (float)agg * 1.1 + (float)mac.b - 0.5 + 0.12 * sin(along * 1.3 + (float)mac.r * 11.0);
+        half3 beyond = (half3)(i.run.x > 0.0 ? _EdgeGrass.rgb : _EdgeGravel.rgb) * (tc.g * (1.0 + 0.9 * agg));
+        col = lerp(col, beyond, (half)saturate(eN * 12.0));
         col *= 1.0 - 0.25 * (half)saturate(1.0 - rel * 3.0);
 #ifdef GROUND_HQ
         // tyre marks of cars running wide at corner exits: pairs crossing the strip at a shallow angle (~1 m outwards

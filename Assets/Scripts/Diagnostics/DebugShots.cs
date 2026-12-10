@@ -158,6 +158,10 @@ public partial class GameManager
         UltraLook.Force = DebugShots.GetF(q, "ultralook", 0f) > 0.5f; // ultralook=1: the Ultra look extras (mirrors, bloom, live reflections) on at any level
         if (DebugShots.GetF(q, "print", 1f) < 0.5f) Shader.SetGlobalFloat("_F2PrintK", 0f); // print=0: the solid compound ring (CarMicro.cs), for before / after shots
         if (DebugShots.GetF(q, "micro", 1f) < 0.5f) Shader.SetGlobalFloat("_F2MicroK", 0f); // micro=0: the car close-up detail (CarMicro.cs) off, for before / after shots
+        WorldBuilder.ShotTrapEnd = DebugShots.GetF(q, "trapend", WorldBuilder.TrapEndK); // trapend=0..1: how far the gravel traps' end rows take the lawn's colour (0: cut straight across, as before; A/B shots)
+        WorldBuilder.ShotEdgeGrass = DebugShots.GetF(q, "edgeg", 1f); // edgeg=: the grass growing over the run-off strip's edge, brighter / darker (tuning shots)
+        WorldBuilder.ShotEdgeOff = (int)DebugShots.GetF(q, "edget", 0f);   // edget= bits: 1 no dry lawn edge, 2 no turf panels, 4 no verge tint on the strip, 8 no tone drift (A/B, far-row counts)
+        WorldBuilder.ShotDryPale = DebugShots.GetF(q, "drymode", 1f) < 0.5f; // drymode=0: the lawn's dry edge paler (brightening tint) instead of only yellower
         CarModel.ShotFlap = DebugShots.GetF(q, "flap", -1f); // flap=0..1: every car's rear wing that far open (CarModelFlap.cs; physics frozen in shots)
         if (q.ContainsKey("flapt") || q.ContainsKey("flapm") || q.ContainsKey("flaplift") || q.ContainsKey("flapmlift")) // flapt= / flapm= (deg), flaplift= / flapmlift= (cm): how far the top / middle flap opens (CarModelFlap.cs)
         {

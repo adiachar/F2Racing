@@ -10,7 +10,36 @@ public static class BakeTint
     static readonly List<Mesh> meshes = new List<Mesh>();
     static readonly List<Color[]> tints = new List<Color[]>();
 
-    public static void Clear() { meshes.Clear(); tints.Clear(); }
+    // Late tints (the circuit's ribbons: the lawn's dry edge, the run-off strip's tones, the gravel traps' ends): they
+    // are multiplied in after RoadShadow has split the ground's baked light into sun and shade (WorldBuilder.Build).
+    // A tint under that split shifts it wherever it changes the hue, and the far LOD (RibbonLod) then keeps other rows;
+    // on top of it a tint that never brightens can only make the baked light's steps smaller.
+    static readonly List<Mesh> lateM = new List<Mesh>();
+    static readonly List<Color[]> lateT = new List<Color[]>();
+
+    public static void Clear() { meshes.Clear(); tints.Clear(); lateM.Clear(); lateT.Clear(); }
+
+    public static void AddLate(Mesh m, Color[] tint)
+    {
+        if (m == null || tint == null || tint.Length == 0) return;
+        lateM.Add(m); lateT.Add(tint);
+    }
+    public static void ApplyLate(bool baked)
+    {
+        if (baked) Mul(lateM, lateT);
+        lateM.Clear(); lateT.Clear();
+    }
+    static void Mul(List<Mesh> ms, List<Color[]> ts)
+    {
+        for (int k = 0; k < ms.Count; k++)
+        {
+            var m = ms[k]; if (m == null) continue;
+            var c = m.colors; var t = ts[k];
+            if (c == null || c.Length != t.Length) continue;
+            for (int i = 0; i < c.Length; i++) { c[i].r *= t[i].r; c[i].g *= t[i].g; c[i].b *= t[i].b; }
+            m.colors = c;
+        }
+    }
 
     public static void Add(Mesh m, Color[] tint)
     {
@@ -21,15 +50,7 @@ public static class BakeTint
     // baked: multiply the baked light by the tint. Not baked: the plain diffuse shader ignores vertex colours, so skip.
     public static void Apply(bool baked)
     {
-        if (baked)
-            for (int k = 0; k < meshes.Count; k++)
-            {
-                var m = meshes[k]; if (m == null) continue;
-                var c = m.colors; var t = tints[k];
-                if (c == null || c.Length != t.Length) continue;
-                for (int i = 0; i < c.Length; i++) { c[i].r *= t[i].r; c[i].g *= t[i].g; c[i].b *= t[i].b; }
-                m.colors = c;
-            }
-        Clear();
+        if (baked) Mul(meshes, tints);
+        meshes.Clear(); tints.Clear();
     }
 }

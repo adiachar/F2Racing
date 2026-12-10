@@ -212,6 +212,8 @@ public static class EnvTex
     // GroundDetail's alpha (linear data, mean ~0.5): clumps of ~0.75 m at the 4.5 m tile; Ground.shader HQ reads it
     // again at the 15 m tile, where the same field makes ~2.6 m patches (tufts / lush and thin patches)
     static float Clumps(float u, float v, int x, int y) => Mathf.SmoothStep(0f, 1f, (Fbm(u, v, 6, 3, 301) - 0.32f) / 0.36f);
+    // the mean colour the ground detail is drawn with for a palette colour (GroundDetail / GroundPhoto tint the lawns)
+    public static Color GroundMean(Color albedo) => IsGreen(albedo) ? new Color(albedo.r * GrassTint.x, albedo.g * GrassTint.y, albedo.b * GrassTint.z, albedo.a) : albedo;
     public static Texture2D GroundDetail(Color albedo)
     {
         if (IsGreen(albedo))
