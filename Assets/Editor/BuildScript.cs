@@ -68,8 +68,13 @@ public static class BuildScript
         AssetDatabase.SaveAssets();
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
 
+        // App icon (Adi's pick, option A): one 1024 px picture, Unity scales it for every launcher size.
+        AssetDatabase.ImportAsset("Assets/Icons/AppIcon.png", ImportAssetOptions.ForceSynchronousImport);
+        var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Icons/AppIcon.png");
+        if (icon != null) PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+        else Debug.LogWarning("BuildScript: Assets/Icons/AppIcon.png not found, default icon kept");
         PlayerSettings.companyName = "adiachar";
-        PlayerSettings.productName = "F2 Racing";
+        PlayerSettings.productName = "Real Grid GP";
         PlayerSettings.bundleVersion = "0.1.0";
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
         PlayerSettings.allowedAutorotateToPortrait = false;
@@ -78,7 +83,7 @@ public static class BuildScript
         PlayerSettings.allowedAutorotateToLandscapeRight = true;
         PlayerSettings.colorSpace = ColorSpace.Linear;
 
-        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.adiachar.f2racing");
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.adiachar.realgridgp");
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel23;
@@ -125,6 +130,25 @@ public static class BuildScript
         Prepare();
         var target = EditorUserBuildSettings.activeBuildTarget;
         string path = Arg("-customBuildPath") ?? (target == BuildTarget.Android ? "build/Android/F2Racing.apk" : "build/" + target);
+        // Google Play release: F2_AAB=1 builds a signed .aab (Play needs a bundle, not an APK). The upload key comes only
+        // from environment variables (never stored in the repo): F2_KEYSTORE_PATH, F2_KEYSTORE_PASS, F2_KEY_ALIAS, F2_KEY_PASS;
+        // F2_VERSION_CODE must go up with every upload to Play.
+        if (target == BuildTarget.Android && System.Environment.GetEnvironmentVariable("F2_AAB") == "1")
+        {
+            EditorUserBuildSettings.buildAppBundle = true;
+            if (Arg("-customBuildPath") == null) path = "build/Android/F2Racing.aab";
+            string ks = System.Environment.GetEnvironmentVariable("F2_KEYSTORE_PATH");
+            if (string.IsNullOrEmpty(ks)) { Debug.LogError("[F2] F2_AAB=1 needs F2_KEYSTORE_PATH (upload keystore)"); EditorApplication.Exit(1); return; }
+            PlayerSettings.Android.useCustomKeystore = true;
+            PlayerSettings.Android.keystoreName = ks;
+            PlayerSettings.Android.keystorePass = System.Environment.GetEnvironmentVariable("F2_KEYSTORE_PASS");
+            PlayerSettings.Android.keyaliasName = System.Environment.GetEnvironmentVariable("F2_KEY_ALIAS");
+            PlayerSettings.Android.keyaliasPass = System.Environment.GetEnvironmentVariable("F2_KEY_PASS");
+            if (int.TryParse(System.Environment.GetEnvironmentVariable("F2_VERSION_CODE"), out int vc)) PlayerSettings.Android.bundleVersionCode = vc;
+            // newest installed Android SDK platform: Play requires a recent target API level
+            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+        }
+        else EditorUserBuildSettings.buildAppBundle = false;
         Debug.Log($"[F2] Building {target} -> {path}");
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {

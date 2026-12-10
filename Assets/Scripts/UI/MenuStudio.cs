@@ -30,7 +30,7 @@ public sealed class MenuStudio
 {
     public const int Layer = 30;
     public const int MenuFps = 30, MenuFpsBusy = 60; // idle / while something moves (UiKit.MenuRate)
-    public const int ShotHome = 0, ShotDriver = 1, ShotHelmet = 2, ShotHidden = 3;
+    public const int ShotHome = 0, ShotDriver = 1, ShotHelmet = 2, ShotHidden = 3, ShotCustom = 4;
     static readonly Vector3 Origin = new Vector3(0f, -1500f, 0f);
     // stage position (studio frame, metres): the driver at the centre facing the camera (-z)
     static readonly Vector3 DriverAt = Vector3.zero;
@@ -43,7 +43,8 @@ public sealed class MenuStudio
     readonly People.PoseBuf buf = new People.PoseBuf(), buf2 = new People.PoseBuf();
     Camera.CameraCallback preCb, postCb;
     int savedFps = -1; bool fogWas, fogOff;
-    Vector3 camPos, camLook; float camFov; bool camSet; float zoom = 1f, zoomY = 0.8f; // (?zoom= ?zoomy=: closer shots for checking)
+    public float CustomFx = 0.5f; public int CustomFocus;   // the Your driver page: the driver's screen x (0..1) and the part in view (0 body, 1 head, 2 hands, 3 feet)
+    Vector3 camPos, camLook; float camFov; bool camSet; float zoom = 1f, zoomY = 0.8f; bool oldFrame; // (?oldframe=1: the Dec 8 framing, for before/after shots) // (?zoom= ?zoomy=: closer shots for checking)
     float driverYaw, spinVel, dragLastX, dragLastT; bool dragging;
     int lastShot = -1; float yawGoal, helmYaw = -60f; bool yawEase;   // the Helmet page turns him to a three-quarter view (drag still turns him)
     int gKind = -1, gLast = -1; float gT, gLen, nextG;          // the current gesture (-1 none), its time and length
@@ -171,7 +172,7 @@ public sealed class MenuStudio
         clipDbg = DebugShots.GetInt(q, "clipdbg", 0) == 1; clipLogT = 0f; useClear = DebugShots.GetInt(q, "clear", 1) == 1;
         hangDrop = DebugShots.GetF(q, "hdrop", 0.97f); hangOut = DebugShots.GetF(q, "hout", 0.09f); hangFwd = DebugShots.GetF(q, "hfwd", 0.15f);
         chestLean = DebugShots.GetF(q, "chest", 2f); shFwd = DebugShots.GetF(q, "shf", 0.06f); shDrop = DebugShots.GetF(q, "shd", 0.006f);
-        zoom = Mathf.Clamp(DebugShots.GetF(q, "zoom", 1f), 1f, 6f); zoomY = DebugShots.GetF(q, "zoomy", 0.8f);
+        zoom = Mathf.Clamp(DebugShots.GetF(q, "zoom", 1f), 1f, 6f); zoomY = DebugShots.GetF(q, "zoomy", 0.8f); oldFrame = DebugShots.Get(q, "oldframe", "0") == "1";
         rigBlock = new MaterialPropertyBlock();
         Dress(liv);
         People.Sample(People.Idle, 0f, buf); rig.Apply(buf);
@@ -515,7 +516,21 @@ public sealed class MenuStudio
         Vector3 subject, pos; float fov, fx;
         if (shot == ShotDriver) { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0.12f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
         else if (shot == ShotHelmet) { subject = new Vector3(0f, 1.60f, 0f); pos = new Vector3(0.10f, 1.62f, -6.0f); fov = 6.6f; fx = 0.466f; } // (the Helmet page: his head, the helmet on, filling the middle)
-        else { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
+        // first-launch "Your driver" page: head to boots (the boots are dressed there), big, in the space left of the panel
+        else if (shot == ShotCustom)
+        {
+            // the part being dressed fills the space between the category rail and the options (CustomFx): body, head, hands, feet
+            fx = CustomFx;
+            if (CustomFocus == 1) { subject = new Vector3(0f, 1.60f, 0f); fov = 9.5f; }
+            else if (CustomFocus == 2) { subject = new Vector3(0f, 0.78f, 0f); fov = 12.5f; }
+            else if (CustomFocus == 3) { subject = new Vector3(0f, 0.12f, 0f); fov = 7f; }
+            else { subject = new Vector3(0f, 1.065f, 0f); fov = 22f; }
+            pos = new Vector3(0.08f, subject.y, -6.0f);
+        }
+        // Home (Adi, Dec 9: "small, so much empty space"): a hero shot from the knees up, the helmet just under the masthead,
+        // the legs passing behind the mode tiles
+        else { subject = new Vector3(0f, 1.20f, 0f); pos = new Vector3(0f, 1.20f, -6.0f); fov = 19f; fx = 0.5f; }
+        if (oldFrame && shot != ShotHelmet) { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(shot == ShotHome ? 0f : 0.12f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
         if (zoom > 1f) { subject.y = zoomY; pos.y = zoomY; fov /= zoom; }
         subject += Origin; pos += Origin;
         float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : 1.78f;

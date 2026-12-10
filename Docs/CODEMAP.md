@@ -73,7 +73,7 @@ the game loop: GameManager (a partial class; its other parts live with their fea
 ## Diagnostics/ (5 files, 1,636 lines)
 debug-only tools: screenshot mode, performance lab, render stats, frame log
 
-- `DebugShots.cs` (477) automatic in-game screenshots for the WebGL build (Tools/Shots/shoot.py drives it headless).
+- `DebugShots.cs` (624) automatic in-game screenshots for the WebGL build (Tools/Shots/shoot.py drives it headless).
 - `FrameLog.cs` (545) on-device frame-time diagnostics (Settings > GRAPHICS > "Performance graph (debug)", off by default;
 - `PerfLab.cs` (221) on-device performance measurement and one-tap A/B switches (debug only; nothing runs unless the
 - `PerfStats.cs` (316) debug-only render statistics overlay (Settings > GRAPHICS > "Render stats (debug)", or the WebGL shot
@@ -208,8 +208,8 @@ the circuit and its surroundings, built at load: road, trackside, real-world bui
 - `RoadSurface.cs` (63) keeps Road.shader in step with the graphics level, without touching GameManager.
 - `Scenery.cs` (292) the backdrop: distant hills around every circuit, town buildings along street circuits (Monaco),
 - `SectorVisibility.cs` (533) track-sector visibility for the static world (the way console racing games do it: the lap is
-- `Trackside.cs` (2391) procedural Grand Prix dressing, built from the circuit data like the rest of the world:
-- `TracksideArt.cs` (917) the procedural textures the trackside is drawn with (made once per circuit load, no files):
+- `Trackside.cs` (2951) procedural Grand Prix dressing, built from the circuit data like the rest of the world:
+- `TracksideArt.cs` (1091) the procedural textures the trackside is drawn with (made once per circuit load, no files):
 - `TracksideLod.cs` (66) hides the optional trackside layers (alpha-tested fences, ground decals) when the game is at the
 - `VectorFont.cs` (140) a smooth stroke font for the trackside lettering (ad boards, banners, signs, braking boards).
 - `Waterfront.cs` (163) harbour water and tunnels, built from the circuit data (CircuitDef.water*, tunnel*).

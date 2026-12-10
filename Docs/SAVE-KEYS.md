@@ -10,6 +10,7 @@ writes (constants folded, helpers followed to their callers) and fails if one is
 but gone from the code. New key: add a row. Removed on purpose: delete the row.
 
 ## PlayerPrefs (125 keys)
+## PlayerPrefs (127 keys)
 | key | type | used in |
 |---|---|---|
 | `abs` | Int | GameManager.cs |

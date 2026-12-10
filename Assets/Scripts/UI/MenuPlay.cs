@@ -72,6 +72,12 @@ public sealed partial class MenuUI
         {
             string nx = step == StepMode ? (champ ? "Setup" : "Choose circuit") : "Setup";
             if (UiKit.BlackButton(NextRect(f, nx), nx)) GoPlay(step == StepMode && champ ? StepSetup : step == StepMode ? StepCircuit : StepSetup, 1);
+            // Multiplayer: a wide strip between Back and the next step (the four mode cards keep their width)
+            if (step == StepMode)
+            {
+                var nr = NextRect(f, nx); float mx = f.x0 + U(122);
+                if (MultiStrip(new Rect(mx, f.actY - U(22), nr.x - U(26) - mx, U(44)))) { if (MpMenu.Ready) MpMenu.OpenHub(); else GoPage(Page.Multi); }
+            }
         }
         return ch;
     }
@@ -112,16 +118,39 @@ public sealed partial class MenuUI
         int qk = lapsIdx * 100 + riv;
         if (qk != quickFootKey) { quickFootKey = qk; quickFoot = (lapsText[lapsIdx] + "  \u00b7  " + (rivalCounts[riv] == 0 ? "solo" : rivalCounts[riv] + " rivals")).ToUpperInvariant(); }
         PracticeStrings(map, menuCls);
-        float px0 = x0 + U(17), W = x1 - U(17) - px0, gap = U(13), cw = (W - 4 * gap) / 5f;
-        for (int k = 0; k < 5; k++)
+        // the four mode cards (Adi, Dec 9-10: as wide as before, a very narrow gap); Multiplayer is a strip in the action row (DrawPlay)
+        // (Adi, Dec 10: "wider, very narrow gap"): the slanted cards overlap their boxes by the slant, so between two cards
+        // there is only a thin parallel line of `gap`, and the four fill the frame's width
+        float h = bottom - cTop, sl = UiKit.SlantW(h, UiKit.SkewPanel), gap = Mathf.Max(2f, U(3f));
+        float px0 = x0, W = x1 - x0, cw = (W + 3f * (sl - gap)) / 4f;
+        for (int k = 0; k < 4; k++)
         {
             int i = ModeOrder[k];
-            if (ModeCard(new Rect(px0 + k * (cw + gap), cTop, cw, bottom - cTop), i, k))
-            {
-                if (i == ModeOnlineCard) { if (MpMenu.Ready) MpMenu.OpenHub(); else GoPage(Page.Multi); }
-                else if (mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
-            }
+            if (ModeCard(new Rect(px0 + k * (cw - sl + gap), cTop, cw, h), i, k) && mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
         }
+    }
+
+    // Multiplayer as a wide strip in the action row, between Back and the next step: the headset, the name, a line, an arrow; true when tapped
+    static int stripGlyph = -2;
+    bool MultiStrip(Rect r)
+    {
+        if (stripGlyph == -2) stripGlyph = UiKit.GlyphIndex("headset");
+        float e = UiKit.Enter(KeyMode, 5, 0.05f, 0.4f);
+        r = UiKit.Rise(r, e, 10f);
+        UiKit.PushAlpha(e);
+        bool hit = UiKit.Press(r, true, out float p);
+        const float sk = UiKit.SkewPanel;
+        UiKit.Slant(r, Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), sk);
+        float sl = UiKit.SlantW(r.height, sk), x = r.x + sl * 0.5f + U(15);
+        UiKit.Glyph(new Rect(x, r.center.y - U(11), U(22), U(22)), stripGlyph, UiKit.Fg);
+        x += U(34);
+        float tw = UiKit.Width("MULTIPLAYER", UiKit.HeavyItalic, 16f);
+        UiKit.Text(new Rect(x, r.y, tw + U(6), r.height), "MULTIPLAYER", UiKit.HeavyItalic, 16f, UiKit.Fg);
+        x += tw + U(16);
+        UiKit.Text(new Rect(x, r.y, r.xMax - x - U(60), r.height), "Race real drivers  \u00b7  rooms and events", UiKit.Body, 9.4f, UiKit.InkSub);
+        UiKit.Icon(new Rect(r.xMax - sl * 0.5f - U(34), r.center.y - U(9), U(18), U(18)), UiKit.IconChevR, UiKit.Fg);
+        UiKit.PopAlpha();
+        return hit;
     }
 
     readonly int[] descKey = { -1, -1, -1, -1, -1 }; readonly float[] descSize = new float[5];
@@ -133,9 +162,10 @@ public sealed partial class MenuUI
         r = UiKit.Rise(r, e, 10f);
         bool online = i == ModeOnlineCard;
         UiKit.PushAlpha(e);
-        bool hit = UiKit.Press(r, true, out float p);
-        float s = UiKit.Smooth(0x6D00 + i, mode == i && !online ? 1f : 0f, 12f);
         const float sk = UiKit.SkewPanel;
+        float slh = UiKit.SlantW(r.height, sk) * 0.5f;   // the tap area: the card's middle (the boxes of neighbours overlap by the slant)
+        bool hit = UiKit.Press(new Rect(r.x + slh, r.y, r.width - 2f * slh, r.height), true, out float p);
+        float s = UiKit.Smooth(0x6D00 + i, mode == i && !online ? 1f : 0f, 12f);
         Color bg = Color.Lerp(Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), UiKit.ChosenPanel, s);
         Color fg = UiKit.Fg, fs = UiKit.InkSub, ff = Color.Lerp(UiKit.InkSub, UiKit.Fg, s);
         UiKit.Slant(r, bg, sk);

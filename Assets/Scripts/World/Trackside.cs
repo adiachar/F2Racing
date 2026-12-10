@@ -129,6 +129,14 @@ public static class Trackside
         if (Vector3.Dot(Vector3.Cross(b - a, c - a), n) >= 0) { m.tri.Add(k); m.tri.Add(k + 1); m.tri.Add(k + 2); }
         else { m.tri.Add(k); m.tri.Add(k + 2); m.tri.Add(k + 1); }
     }
+    // a flat disc of n sides facing nrm (a lamp's glass): a fan of n - 2 triangles, one swatch
+    static void Disc(MB m, Vector3 c, Vector3 nrm, Vector3 right, float r, int n, Vector4 sw)
+    {
+        Vector3 upv = Vector3.Cross(nrm, right).normalized; if (upv.y < 0f) upv = -upv;
+        Vector3 P0(int k) { float a = k * Mathf.PI * 2f / n; return c + right * (Mathf.Cos(a) * r) + upv * (Mathf.Sin(a) * r); }
+        Vector3 v0 = P0(0);
+        for (int k = 1; k + 1 < n; k++) Tri(m, v0, P0(k), P0(k + 1), nrm, sw);
+    }
     // UV rect r on a vertical face from height y0 to y1 when r's v range stands for the heights 0..rh (m): v follows the
     // height, so a face carried below the ground (skirt < 0, hills) keeps its texture's real size above the ground and
     // only the buried part samples past the region's foot (BarrierArt lays the regions out so that is a dusty foot)
@@ -2087,35 +2095,99 @@ public static class Trackside
         }
 
         // ---------------------------------------------------------------- start/finish gantry at track point 0
+        // As at a real Grand Prix start: a steel truss across the track on two columns (concrete bases, knee braces),
+        // the title advertiser on a fascia above it, and under it the start signal facing the grid: five black light
+        // units side by side, each four hooded round lamps in a column (the two lower rows red: the start lights, the
+        // two upper rows green: the formation lap's). Here the lamps are unlit glass; the lit red ones and their glow
+        // are TracksideArt.SetStartLights' overlay (same layout: TracksideArt.StartLamp), shown from the first red light
+        // to lights out only. A repeater panel (5 x 2 red lamps) on the left column, low enough to be seen under the
+        // halo from the front rows. All in the atlas mesh of the first chunk: no draw call of its own.
         {
             SetChunk(0);
             var p = t.pts[0];
             Vector3 c = P(p), T = Tan(p), Nn = Nrm(p), up = Vector3.up;
             float po = Mathf.Min(wallLat - 0.4f, street ? hw + kerb + 0.6f : hw + kerb + 2.5f);
-            const float postH = 7.2f, beamY = 6.8f;
+            TracksideArt.GantryPo = po;
+            const float postH = 7.3f, ty0 = 6.45f, ty1 = 7.25f, tz = 0.35f; // the truss: bottom and top chords, half depth
             for (int sg = -1; sg <= 1; sg += 2)
             {
-                Box(A, c + Nn * (po * sg) + up * (postH * 0.5f + skirt * 0.5f), Nn, up, T, 0.3f, postH * 0.5f - skirt * 0.5f, 0.3f, TracksideArt.GantryWhite);
-                Tall.Add(c + Nn * (po * sg));
-                AddSolid(c + Nn * (po * sg), T, 0.5f, 0.5f, -1f, postH + 0.3f, true);
+                Vector3 pc = c + Nn * (po * sg);
+                Box(A, pc + up * (postH * 0.5f + skirt * 0.5f), Nn, up, T, 0.22f, postH * 0.5f - skirt * 0.5f, 0.22f, TracksideArt.GantryWhite);
+                Box(A, pc + up * (0.4f + skirt * 0.5f), Nn, up, T, 0.4f, 0.4f - skirt * 0.5f, 0.4f, TracksideArt.Concrete);
+                Strut(A, pc - Nn * (0.15f * sg) + up * 5.1f, pc - Nn * (1.5f * sg) + up * ty0, 0.07f, TracksideArt.Steel);
+                Tall.Add(pc);
+                AddSolid(pc, T, 0.5f, 0.5f, -1f, postH + 0.3f, true);
             }
-            Box(A, c + up * beamY, Nn, up, T, po + 0.3f, 0.45f, 0.5f, TracksideArt.GantryWhite, true);
-            AddSolid(c - T * 0.2f, Nn, po + 0.4f, 0.75f, beamY - 2.1f, beamY + 0.6f, true); // beam and light panel
-            // advertiser on both faces of the beam
-            Panel(A, c + up * 0f - T * 0.52f, -T, po * 0.6f, beamY - 0.42f, beamY + 0.42f, TracksideArt.Ad(1));
-            Panel(A, c + T * 0.52f, T, po * 0.6f, beamY - 0.42f, beamY + 0.42f, TracksideArt.Ad(4));
-            // light panel under the beam facing the cars approaching the line (they come from -T): 5 columns x 2 lamps
-            Vector3 panel = c + up * (beamY - 1.2f) - T * 0.3f;
-            Box(A, panel, Nn, up, T, 2.5f, 0.75f, 0.15f, TracksideArt.GantryDark, true);
-            for (int col = 0; col < 5; col++)
-                for (int row = 0; row < 2; row++)
+            // the truss: four chords, and on both faces flat web bars (uprights and diagonals), seen from either side
+            var steel = TracksideArt.Sw(TracksideArt.Steel);
+            void Bar(Vector3 a0, Vector3 b0, Vector3 n, float half)
+            {
+                Vector3 sd = Vector3.Cross(n, (b0 - a0).normalized).normalized * half;
+                Quad(A, a0 - sd, a0 + sd, b0 + sd, b0 - sd, n, steel); Quad(A, a0 - sd, a0 + sd, b0 + sd, b0 - sd, -n, steel);
+            }
+            for (int f = -1; f <= 1; f += 2)
+            {
+                Vector3 fo = T * (tz * f);
+                Strut(A, c - Nn * po + fo + up * ty0, c + Nn * po + fo + up * ty0, 0.06f, TracksideArt.Steel);
+                Strut(A, c - Nn * po + fo + up * ty1, c + Nn * po + fo + up * ty1, 0.06f, TracksideArt.Steel);
+                int bays = Mathf.Max(4, Mathf.RoundToInt(2f * po / (low ? 2.6f : 1.7f)));
+                for (int k = 0; k <= bays; k++)
                 {
-                    Vector3 lc = panel + Nn * ((col - 2) * 0.95f) + up * (row == 0 ? 0.3f : -0.3f) - T * 0.17f;
-                    aoOn = false;
-                    Panel(A, lc, -T, 0.18f, -0.18f, 0.18f, TracksideArt.Sw(TracksideArt.LampRed));
-                    aoOn = true;
-                    Box(A, lc + up * 0.24f - T * 0.1f, Nn, up, T, 0.22f, 0.03f, 0.12f, TracksideArt.GantryDark); // visor
+                    Vector3 x0 = c + Nn * (-po + 2f * po * k / bays) + fo;
+                    Bar(x0 + up * ty0, x0 + up * ty1, T * f, 0.04f);
+                    if (k == bays) break;
+                    Vector3 x1 = c + Nn * (-po + 2f * po * (k + 1) / bays) + fo;
+                    if ((k & 1) == 0) Bar(x0 + up * ty0, x1 + up * ty1, T * f, 0.035f); else Bar(x0 + up * ty1, x1 + up * ty0, T * f, 0.035f);
                 }
+            }
+            // the fascia above the truss: the title advertiser on both faces, side by side at its real proportions (4 : 1)
+            {
+                float hb = po * 0.62f, fy = ty1 + 0.06f;
+                Box(A, c + up * (fy + 0.5f), Nn, up, T, hb, 0.5f, 0.06f, TracksideArt.GantryWhite, true);
+                int n = Mathf.Clamp(Mathf.FloorToInt(2f * hb / 3.8f), 1, 3);
+                for (int k = 0; k < n; k++)
+                {
+                    float off = (k - (n - 1) * 0.5f) * (2f * hb / n);
+                    Panel(A, c - T * 0.07f + Nn * off, -T, 1.8f, fy + 0.05f, fy + 0.95f, TracksideArt.Ad(1));
+                    Panel(A, c + T * 0.07f + Nn * off, T, 1.8f, fy + 0.05f, fy + 0.95f, TracksideArt.Ad(4));
+                }
+            }
+            AddSolid(c - T * 0.2f, Nn, po + 0.4f, 0.75f, TracksideArt.SlY - 1f, ty1 + 1.2f, true); // truss, fascia and light units
+            // the light units on a rail under the truss's front chord
+            {
+                const float dx = TracksideArt.SlDx, dy = TracksideArt.SlDy, lr = TracksideArt.SlR;
+                float uh = 2f * dy + 0.05f;
+                Vector3 hang = c - T * TracksideArt.SlBack;
+                Box(A, hang + up * (TracksideArt.SlY + uh + 0.07f), Nn, up, T, 2f * dx + 0.33f, 0.07f, 0.06f, TracksideArt.GantryDark, true);
+                var dark = TracksideArt.Sw(TracksideArt.GantryDark);
+                aoOn = false;
+                for (int col = 0; col < 5; col++)
+                {
+                    Box(A, hang + Nn * ((2 - col) * dx) + up * TracksideArt.SlY, Nn, up, T, 0.27f, uh, TracksideArt.SlDepth, TracksideArt.GantryDark, true);
+                    for (int row = 0; row < 4; row++)
+                    {
+                        Vector3 lc = TracksideArt.StartLamp(c, T, Nn, col, row) - T * 0.012f;
+                        Disc(A, lc, -T, Nn, lr, 10, TracksideArt.Sw(row < 2 ? TracksideArt.LampGreenOff : TracksideArt.LampRedOff));
+                        // the hood: an arc over the lamp, 15 cm out, both faces (seen from below on the grid and from the stands)
+                        const int hs = 4; float hr = lr + 0.035f;
+                        for (int q = 0; q < hs; q++)
+                        {
+                            float a0 = Mathf.Deg2Rad * (-15f + 210f * q / hs), a1 = Mathf.Deg2Rad * (-15f + 210f * (q + 1) / hs);
+                            Vector3 d0 = Nn * Mathf.Cos(a0) + up * Mathf.Sin(a0), d1 = Nn * Mathf.Cos(a1) + up * Mathf.Sin(a1), nq = (d0 + d1).normalized;
+                            Vector3 h0 = lc + d0 * hr, h1 = lc + d1 * hr;
+                            Quad(A, h0, h1, h1 - T * 0.15f, h0 - T * 0.15f, nq, dark); Quad(A, h0, h1, h1 - T * 0.15f, h0 - T * 0.15f, -nq, dark);
+                        }
+                    }
+                }
+                // the repeater on the left column
+                Vector3 rc = c + Nn * (po - 0.22f - TracksideArt.SrHalfW) - T * TracksideArt.SrBack + up * TracksideArt.SrY;
+                Box(A, rc, Nn, up, T, TracksideArt.SrHalfW, 0.27f, TracksideArt.SrDepth, TracksideArt.GantryDark, true);
+                Box(A, rc + up * 0.29f - T * 0.1f, Nn, up, T, TracksideArt.SrHalfW + 0.02f, 0.02f, 0.16f, TracksideArt.GantryDark, true); // its brow
+                for (int col = 0; col < 5; col++)
+                    for (int row = 0; row < 2; row++)
+                        Disc(A, TracksideArt.RepeaterLamp(c, T, Nn, col, row) - T * 0.012f, -T, Nn, TracksideArt.SrR, 8, TracksideArt.Sw(TracksideArt.LampRedOff));
+                aoOn = true;
+            }
         }
 
         // ---------------------------------------------------------------- banner bridges over the straights

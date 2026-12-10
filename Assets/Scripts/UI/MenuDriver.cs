@@ -369,7 +369,12 @@ public sealed partial class MenuUI
     }
 
     // shot mode (DebugShots.cs menu=home|driver): open a menu page
-    internal void ShotPage(bool driver) { if (driver) GoPage(ShotHelmetFlag ? Page.Helmet : Page.Driver); else GoHome(); }
+    internal static int ShotFirst, ShotCustCat;   // DebugShots menu=welcome (1) | custom (2): the first-launch pages; custcat=0..4
+    internal void ShotPage(bool driver)
+    {
+        if (ShotFirst > 0) { creditsDone = true; if (ShotFirst == 1) { page = Page.Welcome; welcomeT0 = Time.unscaledTime; } else { GoPage(Page.Customize); custCat = Mathf.Clamp(ShotCustCat, 0, CatCount - 1); } return; }
+        if (driver) GoPage(ShotHelmetFlag ? Page.Helmet : Page.Driver); else GoHome();
+    }
     internal void ShotSetup(bool more) { mode = ModeQuick; GoPlay(StepSetup, 1); setupMore = more; } // DebugShots menu=setup more=0|1
     internal void ShotPlay(int toStep, int m) { mode = Mathf.Clamp(m, 0, ModeNames.Length - 1); GoPlay(toStep, 1); } // DebugShots menu=mode|circuit
     internal bool shotHoldLoad;                                                     // DebugShots menu=loading: the page stays up, nothing is built

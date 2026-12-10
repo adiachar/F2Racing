@@ -42,7 +42,8 @@ namespace FormulaSim
         public double slideSideGrip = 0.5;
         // the same for rears spun up by the engine (Adi, Dec 8 night, card "Half way": with 0 slides were too hard to
         // catch, PhysicsCheck 'catch' 20 of 72 spun; 0.25: 10 of 72, and the car still spins on full gas and full lock)
-        public double slideSideGripPower = 0.25;
+        // Dec 9 (Adi: "i want it real not fake or half"): 0 again, no helper under power; the tyre model alone.
+        public double slideSideGripPower = 0;
         public double wheelInertia = 1.8;    // kg m^2, both rear wheels + tyres + discs (est.)
         public double engineInertia = 0.045; // kg m^2, felt at the wheel x ratio^2
         public double track = 1.58;          // m, track width (1.9 m car, 280/375 mm tyres)

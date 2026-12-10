@@ -39,7 +39,8 @@ public static class TracksideArt
         PostDark = 7, TyreBlack = 8, GantryWhite = 9, GantryDark = 10, LampRed = 11, StandFrame = 12, RoofWhite = 13, RoofUnder = 14,
         SeatBlue = 15, SeatGrey = 16, BuildWhite = 17, BuildGrey = 18, GlassDark = 19, MarshalOrange = 20, PitAsphalt = 21,
         LineWhite = 22, BannerGreen = 23, Scaffold = 24, BeltRed = 25, BeltWhite = 26, BeltBlue = 27, LampYellow = 28,
-        StripeRed = 29, StripeTeal = 30, StripeYellow = 31, StripeBlue = 32, SeatRed = 33, SeatGreen = 34, BannerBlue = 35;
+        StripeRed = 29, StripeTeal = 30, StripeYellow = 31, StripeBlue = 32, SeatRed = 33, SeatGreen = 34, BannerBlue = 35,
+        LampRedOff = 48, LampGreenOff = 49; // (36..47 lie under the run-off tile block: not swatches)
 
     static readonly Color32[] Swatch =
     {
@@ -52,6 +53,12 @@ public static class TracksideArt
         new Color32(58, 60, 64, 255), new Color32(204, 36, 34, 255), new Color32(232, 232, 230, 255), new Color32(34, 74, 168, 255),
         new Color32(255, 204, 44, 255), new Color32(178, 30, 40, 255), new Color32(20, 140, 140, 255), new Color32(236, 190, 30, 255),
         new Color32(30, 70, 160, 255), new Color32(170, 34, 38, 255), new Color32(30, 120, 64, 255), new Color32(28, 60, 130, 255),
+        // 36..47: unused (the run-off tile block is drawn there)
+        new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255),
+        new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255),
+        new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255),
+        // 48, 49: the start lights' lamps switched off (dark red and dark green glass)
+        new Color32(44, 9, 9, 255), new Color32(9, 32, 19, 255),
     };
 
     // UV rect (u0, v0, u1, v1) of a swatch: a single point at the cell centre
@@ -999,12 +1006,29 @@ public static class TracksideArt
     }
 
     // ---------------------------------------------------------------- start lights
-    // The gantry's lamps are baked into the merged trackside mesh, so the lit lamps are one small extra mesh of ten
-    // glowing quads laid just in front of them (same layout as Trackside's gantry at track point 0): one draw call,
-    // rebuilt only when the count changes. litCount 0..5 = columns lit from the left; 0 hides it.
+    // The gantry's lamps are unlit glass in the merged trackside mesh (Trackside: five units of four hooded lamps, the
+    // two lower rows red, and a small repeater panel on the left column). The LIT red lamps are one small extra mesh
+    // laid just in front of that glass: per lamp a disc (a hot centre fading to deep red at the rim, like an LED
+    // cluster) and a soft glow ring that fades to nothing. One draw call, on screen only from the first red light to
+    // lights out (hidden otherwise: nothing drawn during the race); its colours are rewritten only when the count
+    // changes. litCount 0..5 = columns lit from the driver's left; 0 hides it.
+    // Layout shared with Trackside's gantry (m): Sl = the main units (column pitch, row pitch, lamp radius, height of
+    // the units' middle, how far before the line the units hang, half their depth), Sr = the repeater (5 x 2 lamps).
+    public const float SlDx = 0.95f, SlDy = 0.38f, SlR = 0.15f, SlY = 5.45f, SlBack = 0.35f, SlDepth = 0.09f;
+    public const float SrDx = 0.21f, SrDy = 0.22f, SrR = 0.075f, SrY = 3.1f, SrHalfW = 0.6f, SrBack = 0.1f, SrDepth = 0.06f;
+    public static float GantryPo;   // the columns' offset from the centreline (set by Trackside when it builds the gantry)
+    public static int ShotLights = -1; // screenshots (DebugShots lights=N): this many columns lit, whatever the race says
+    const int SlSeg = 12, SlPer = 1 + 3 * SlSeg, SlLamps = 20;
     static GameObject lightsGo; static Mesh lightsMesh; static FormulaSim.Track lightsFor; static int lightsLit = -1;
+    static Color32[] lightsCol; static Material lightsMat;
+    // centre of a main lamp (row 0 = top; rows 2, 3 = the red ones) and of a repeater lamp, on the glass, before draping
+    public static Vector3 StartLamp(Vector3 c, Vector3 T, Vector3 Nn, int col, int row)
+        => c - T * (SlBack + SlDepth) + Nn * ((2 - col) * SlDx) + Vector3.up * (SlY + (1.5f - row) * SlDy);
+    public static Vector3 RepeaterLamp(Vector3 c, Vector3 T, Vector3 Nn, int col, int row)
+        => c - T * (SrBack + SrDepth) + Nn * (GantryPo - 0.22f - SrHalfW + (2 - col) * SrDx) + Vector3.up * (SrY + (0.5f - row) * SrDy);
     public static void SetStartLights(int litCount, FormulaSim.Track t = null, Transform parent = null)
     {
+        if (ShotLights >= 0) litCount = ShotLights;
         litCount = Mathf.Clamp(litCount, 0, 5);
         if (t != null && (lightsGo == null || lightsFor != t)) BuildStartLights(t, parent);
         if (lightsGo == null) return;
@@ -1012,43 +1036,54 @@ public static class TracksideArt
         lightsLit = litCount;
         lightsGo.SetActive(litCount > 0);
         if (litCount == 0) return;
-        var cols = new Color32[40];
-        for (int q = 0; q < 10; q++)
+        Color32 hot = new Color32(255, 84, 48, 255), red = new Color32(244, 10, 6, 255), glow = new Color32(255, 22, 10, 96),
+                edge = new Color32(255, 22, 10, 0), off = new Color32(0, 0, 0, 0);
+        for (int q = 0; q < SlLamps; q++)
         {
-            int col = q / 2; var c = col < litCount ? new Color32(255, 30, 20, 255) : new Color32(0, 0, 0, 0);
-            for (int k = 0; k < 4; k++) cols[q * 4 + k] = c;
+            bool on = (q % 10) / 2 < litCount; int b = q * SlPer;
+            lightsCol[b] = on ? hot : off;
+            for (int k = 0; k < SlSeg; k++)
+            {
+                lightsCol[b + 1 + k] = on ? red : off; lightsCol[b + 1 + SlSeg + k] = on ? glow : off; lightsCol[b + 1 + 2 * SlSeg + k] = on ? edge : off;
+            }
         }
-        lightsMesh.colors32 = cols;
+        lightsMesh.colors32 = lightsCol;
     }
 
     static void BuildStartLights(FormulaSim.Track t, Transform parent)
     {
         if (lightsGo != null) Object.Destroy(lightsGo);
+        if (lightsMesh != null) Object.Destroy(lightsMesh);
         var p = t.pts[0];
         Vector3 c = new Vector3((float)p.x, 0f, (float)p.y), T = new Vector3((float)p.tx, 0f, (float)p.ty).normalized;
         Vector3 Nn = new Vector3((float)p.nx, 0f, (float)p.ny).normalized, up = Vector3.up;
-        const float beamY = 6.8f; // as Trackside's gantry
-        Vector3 panel = c + up * (beamY - 1.2f) - T * 0.3f;
-        Vector3 right = Vector3.Cross(-T, up).normalized;
-        var v = new Vector3[40]; var tri = new int[60];
-        for (int col = 0; col < 5; col++)
-            for (int row = 0; row < 2; row++)
+        var v = new Vector3[SlLamps * SlPer]; var tri = new int[SlLamps * SlSeg * 9];
+        for (int q = 0; q < SlLamps; q++)
+        {
+            // lamps 0..9: the main units' two red rows (column by column); 10..19: the repeater
+            bool rep = q >= 10; int col = (q % 10) / 2, row = q % 2, b = q * SlPer, ti = q * SlSeg * 9;
+            Vector3 lc = (rep ? RepeaterLamp(c, T, Nn, col, row) : StartLamp(c, T, Nn, col, 2 + row)) - T * 0.02f;
+            float r = rep ? SrR : SlR, rg = r * (rep ? 2.3f : 2.5f);
+            v[b] = lc;
+            for (int k = 0; k < SlSeg; k++)
             {
-                int q = col * 2 + row, b = q * 4;
-                Vector3 lc = panel + Nn * ((col - 2) * 0.95f) + up * (row == 0 ? 0.3f : -0.3f) - T * 0.19f;
-                const float h = 0.17f;
-                v[b] = lc - right * h - up * h; v[b + 1] = lc + right * h - up * h; v[b + 2] = lc + right * h + up * h; v[b + 3] = lc - right * h + up * h;
-                for (int k = 0; k < 4; k++) v[b + k].y += WorldBuilder.H(v[b + k].x, v[b + k].z);
-                tri[q * 6] = b; tri[q * 6 + 1] = b + 2; tri[q * 6 + 2] = b + 1; tri[q * 6 + 3] = b; tri[q * 6 + 4] = b + 3; tri[q * 6 + 5] = b + 2;
+                float a = k * Mathf.PI * 2f / SlSeg; Vector3 d = Nn * Mathf.Cos(a) + up * Mathf.Sin(a);
+                v[b + 1 + k] = lc + d * r; v[b + 1 + SlSeg + k] = lc + d * r; v[b + 1 + 2 * SlSeg + k] = lc + d * rg;
+                int k1 = (k + 1) % SlSeg, i0 = b + 1 + k, i1 = b + 1 + k1, g0 = i0 + SlSeg, g1 = i1 + SlSeg, e0 = g0 + SlSeg, e1 = g1 + SlSeg;
+                tri[ti++] = b; tri[ti++] = i0; tri[ti++] = i1;                       // the lamp
+                tri[ti++] = g0; tri[ti++] = e0; tri[ti++] = e1; tri[ti++] = g0; tri[ti++] = e1; tri[ti++] = g1; // its glow
             }
-        lightsMesh = new Mesh { name = "StartLights", vertices = v, triangles = tri, colors32 = new Color32[40] };
+        }
+        for (int k = 0; k < v.Length; k++) v[k].y += WorldBuilder.H(v[k].x, v[k].z);
+        lightsCol = new Color32[v.Length];
+        lightsMesh = new Mesh { name = "StartLights", vertices = v, triangles = tri, colors32 = lightsCol };
         lightsMesh.RecalculateBounds();
         lightsGo = new GameObject("StartLights");
         if (parent != null) lightsGo.transform.SetParent(parent, false);
         lightsGo.AddComponent<MeshFilter>().sharedMesh = lightsMesh;
         var mr = lightsGo.AddComponent<MeshRenderer>();
-        var sh = Shader.Find("Sprites/Default"); // always in builds; vertex colour, no lighting, both faces
-        mr.sharedMaterial = new Material(sh);
+        if (lightsMat == null) lightsMat = new Material(Shader.Find("Sprites/Default")); // always in builds; vertex colour, no lighting, both faces
+        mr.sharedMaterial = lightsMat;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
         lightsGo.SetActive(false);
         lightsFor = t; lightsLit = -1;

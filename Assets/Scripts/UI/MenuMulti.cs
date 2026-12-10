@@ -5,7 +5,7 @@ using UnityEngine;
 
 public sealed partial class MenuUI
 {
-    static readonly string[] EventName = { "Weekend Cup", "Ise Bay Sprint", "Night Series", "Rookie Open", "Endurance Hour", "Grit Masters" };
+    static readonly string[] EventName = { "Weekend Cup", "Ise Bay Sprint", "Night Series", "Rookie Open", "Endurance Hour", "Grid Masters" };
     static readonly string[] EventSub = { "Weekly  ·  all drivers", "Sprint  ·  8 laps", "Lights on  ·  rain", "Level 1 to 10", "One hour  ·  pit stops", "Top 100 drivers" };
     float multiToastT = -9f;
 

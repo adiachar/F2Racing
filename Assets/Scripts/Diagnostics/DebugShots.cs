@@ -66,6 +66,8 @@
 //            (default 2.2). The physics stays frozen (a separate FormulaCar gives the speed and the forces) and the camera
 //            springs step once per frame. Every cam twice: cam=<name>_old (Braking jolt off), then <name>_new (on);
 //            chase | far | cockpit | halo. Use cars=0 (the rivals are not moved).
+//   film     race: a race moment filmed frame by frame for the store trailer (ShotRaceFilm.cs: pace, plat, ev, tcoff, rv,
+//            kcam), fps (default 30) for filmdur s (default 4) after preroll s (default 1, not filmed), one film per cam
 //   treecards 0 = the procedural (painted) tree cards instead of the rendered ones (Resources/Textures/treecards.bytes) for A/B
 //   trim     0 = tree cards drawn as their full rectangles instead of the trimmed outlines (EnvTex.Outline) for A/B
 //   forest   0 = the real-map woods as before the natural stands (RealWorld.OldForest: one fence of equal trees) for A/B
@@ -388,6 +390,7 @@ public class DebugShots : MonoBehaviour
         if (Get(q, "autofill", "1") == "0") MapEdits.AutoOff = true; // autofill=0: without the generated scenery fill (MapEdits/Auto, A/B)
         if (Get(q, "treecards", "1") == "0") EnvTex.NoTreeCards = true; // treecards=0: the painted tree cards, not the rendered ones (A/B)
         if (Get(q, "trim", "1") == "0") EnvTex.NoTrim = true; // trim=0: tree cards as full rectangles, not their trimmed outlines (A/B)
+        { int sl; if (int.TryParse(Get(q, "lights", "-1"), out sl)) TracksideArt.ShotLights = sl; } // lights=N: N start light columns lit in the shot
         if (Get(q, "forest", "1") == "0") RealWorld.OldForest = true; if (Get(q, "hills", "1") == "0") RealWorld.NoHillTrees = true; // forest=0: the real-map woods as before the natural stands; hills=0: no trees on a street circuit's far hills (A/B)
         if (Get(q, "fullcar", "0") == "1") GameManager.ShotFullCarHigh = true; // fullcar=1: High draws the full player car in the chase / far / TV views too, as before (A/B)
         if (Get(q, "ckeep", "1") == "0") CarModel.CockpitKeepOff = true; // ckeep=0: the cockpit view draws the whole plane-trimmed body, as before car_cockpit_keep (A/B)
@@ -419,7 +422,8 @@ public class DebugShots : MonoBehaviour
         bool ack = Get(q, "ack", "0") == "1";
         int drSet = GetInt(q, "dr", -1); if (drSet >= 0) MenuProfile.SetDr(drSet); // driver rating before the shots (DriverRating.cs)
         string menuPage = Get(q, "menu", "").ToLowerInvariant();
-        if (menuPage == "helmet") { MenuUI.ShotHelmetFlag = true; menuPage = "driver"; } // (the Helmet page: PlayerHelmet.cs)
+        if (menuPage == "helmet") { MenuUI.ShotHelmetFlag = true; menuPage = "driver"; }
+        if (menuPage == "welcome" || menuPage == "custom") { MenuUI.ShotFirst = menuPage == "welcome" ? 1 : 2; MenuUI.ShotCustCat = GetInt(q, "custcat", 0); menuPage = "home"; } // first-launch pages (MenuWelcome / MenuCustomize) // (the Helmet page: PlayerHelmet.cs)
         if (menuPage == "home" || menuPage == "driver" || menuPage == "setup" || menuPage == "settings" || menuPage == "mode" || menuPage == "circuit"
             || menuPage == "loading" || menuPage == "season" || menuPage == "quali" || menuPage == "mp")
         {
@@ -531,6 +535,40 @@ public class DebugShots : MonoBehaviour
                 else { while (Time.realtimeSinceStartup - tr < hold) yield return null; }
             }
             Title("SHOT_DONE " + introTimes.Count);
+            yield break;
+        }
+        if (Get(q, "film", "") == "race")
+        {
+            // film=race (ShotRaceFilm.cs): the race runs, one 1/fps step per filmed frame. Between frames the clock is
+            // stopped (Time.timeScale 0), so a slow machine still films smooth motion; the step is made at the end of a
+            // frame, so a whole frame (Update, cameras, drawing) sees exactly one 1/fps step
+            float fps = Mathf.Clamp(GetF(q, "fps", 30f), 5f, 60f), dur = Mathf.Clamp(GetF(q, "filmdur", 4f), 0.2f, 20f);
+            int frames = Mathf.RoundToInt(dur * fps), total = frames * cams.Count, k = 0;
+            foreach (string cam in cams)
+            {
+                gm.RaceFilmBegin(q, spots[0], GameManager.ShotCam(cam), kmh);
+                float wait = settle + (k == 0 ? warm : 0f), ts = Time.realtimeSinceStartup;
+                int f0 = Time.frameCount;
+                while (Time.frameCount - f0 < 8 || Time.realtimeSinceStartup - ts < wait) yield return null;
+                Time.captureFramerate = Mathf.RoundToInt(fps); Time.timeScale = 0f; gm.shotRun = true;
+                yield return null; yield return null;
+                int pre = Mathf.RoundToInt(Mathf.Clamp(GetF(q, "preroll", 1f), 0f, 10f) * fps); // preroll= s run unfilmed first (gears, AI, camera settle)
+                for (int f = -pre; f < frames; f++)
+                {
+                    yield return new WaitForEndOfFrame(); Time.timeScale = 1f;  // the next frame: one 1/fps step
+                    yield return new WaitForEndOfFrame(); Time.timeScale = 0f;  // drawn; stopped again from the next frame
+                    if (f < 0) continue;
+                    yield return null;
+                    string fs = ((f + 1) / fps).ToString("0.000", CultureInfo.InvariantCulture);
+                    Title($"SHOT_READY {k} {total} s={fs} cam={cam}");
+                    float tr = Time.realtimeSinceStartup;
+                    if (ack) { while (ShotsAck() < k && Time.realtimeSinceStartup - tr < ackTimeout) yield return null; }
+                    else { while (Time.realtimeSinceStartup - tr < hold) yield return null; }
+                    k++;
+                }
+                gm.shotRun = false; Time.timeScale = 1f; Time.captureFramerate = 0;
+            }
+            Title("SHOT_DONE " + k);
             yield break;
         }
         if (Get(q, "film", "") == "brake")
