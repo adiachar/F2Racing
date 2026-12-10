@@ -36,6 +36,7 @@ Both accounts read this file before starting work and add a short dated line whe
 - 2026-11-21 gfx -> lead, PRIORITY from Adi ("no, I want this driver"): replace the People2 "Driver" body with the pack driver `Art/People3/driver_01` (driver_02 = a second build, optional). It is already rigged with Mixamo bone names (A-pose), so it can go through build_rigged / scaled_src like the Mixamo crew instead of the rigid-part tomkart path; tint mask in `driver_01_tint.png` (white = team colour, 128 = accent); keep the 3 LODs (~4k / 1.5k / 0.5k) and the cockpit / walk-to-car uses. I can't rebuild people2.bytes here (the Sketchfab gear sources aren't in the repo).
 
 ## Done log
+- 2026-12-10 Menus (claude/ui-b, preview with Adi): Home driver centred in the middle empty space (between the driver block's text and the next-race card), MenuStudio.HomeFx set by MenuHome.
 - 2026-12-10 (builds lane): merged Menus lane 6335b63 (name asked once, first-launch steps resume, racing name read-only when signed in), Adi OK. CompileCheck keys mode now also accepts the "Online account" rows of SAVE-KEYS.md (MpMenu reads mp.device / mp.profile directly).
 - 2026-12-10 (builds lane): merged AI and race flow lane up to 2c8f5ab (rejoin ghost, corner-cut review +5 s, track-limit warning, rivals fight back / the run / out-braking / battery defence), Adi approved. Golden + traffic solo identical, tcoff/qualipace/contact PASS. Not a2f6f5f.
 - 2026-12-10 (builds lane): merged Trees and scenery lane fa84613 (2-6 ad gantries over the track per lap, atlas mesh, no new draws), Adi OK on card.

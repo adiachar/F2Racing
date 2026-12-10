@@ -43,6 +43,7 @@ public sealed class MenuStudio
     readonly People.PoseBuf buf = new People.PoseBuf(), buf2 = new People.PoseBuf();
     Camera.CameraCallback preCb, postCb;
     int savedFps = -1; bool fogWas, fogOff;
+    public float HomeFx = 0.462f;   // Home: the driver's screen x (0..1), the middle of the page's empty space (MenuHome)
     public float CustomFx = 0.5f; public int CustomFocus;   // the Your driver page: the driver's screen x (0..1) and the part in view (0 body, 1 head, 2 hands, 3 feet)
     Vector3 camPos, camLook; float camFov; bool camSet; float zoom = 1f, zoomY = 0.8f; bool oldFrame; // (?oldframe=1: the Dec 8 framing, for before/after shots) // (?zoom= ?zoomy=: closer shots for checking)
     float driverYaw, spinVel, dragLastX, dragLastT; bool dragging;
@@ -529,7 +530,8 @@ public sealed class MenuStudio
         }
         // Home (Adi, Dec 9: "small, so much empty space"): a hero shot from the knees up, the helmet just under the masthead,
         // the legs passing behind the mode tiles
-        else { subject = new Vector3(0f, 1.20f, 0f); pos = new Vector3(0f, 1.20f, -6.0f); fov = 19f; fx = 0.5f; }
+        // standing in the middle of the empty space between the driver block and the next-race card (Adi, Dec 10: HomeFx)
+        else { subject = new Vector3(0f, 1.20f, 0f); pos = new Vector3(0f, 1.20f, -6.0f); fov = 19f; fx = HomeFx; }
         if (oldFrame && shot != ShotHelmet) { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(shot == ShotHome ? 0f : 0.12f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
         if (zoom > 1f) { subject.y = zoomY; pos.y = zoomY; fov /= zoom; }
         subject += Origin; pos += Origin;

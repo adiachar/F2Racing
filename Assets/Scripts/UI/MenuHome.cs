@@ -127,6 +127,12 @@ public sealed partial class MenuUI
         if (NextCard(card)) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepCircuit, 1); }
         UiKit.PopAlpha();
 
+        // ---- the driver in the middle of the empty space (Adi, Dec 10: "slightly to the right"): between where the block's
+        // text ends (about 0.71 of its width: number, level, ratings) and the card's slanted left edge, from the resting
+        // rects so the intro slide does not move him
+        float inkL = x0 + U(3) + lw * 0.71f, inkR = x1 - U(6) - rw + UiKit.SlantW(U(154)) * 0.5f;
+        studio.HomeFx = 0.5f * (inkL + inkR) / Mathf.Max(1f, Screen.width);
+
         // ---- drag across the middle: turn the driver
         studio.Spin(new Rect(block.xMax + U(8), f.head + U(4), card.x - U(8) - block.xMax - U(8), ty - U(8) - f.head - U(4)));
 
