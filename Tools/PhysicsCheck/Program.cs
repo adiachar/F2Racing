@@ -539,6 +539,35 @@ if (args.Length > 0 && args[0] == "threshold")
     return;
 }
 
+if (args.Length > 0 && args[0] == "regrip")
+{
+    // Adi, Dec 10: "if the rear tire slows down, the grip should come to stop the car from sliding more". A steady
+    // left-hander (wheel held), TC Off: full gas for GAS s (the rears spin up and step out), then the pedal fully off.
+    // Every 0.1 s: wheel spin (slip ratio), the rear's side force against the steady corner's, body slip, yaw rate.
+    double gas = double.Parse(Environment.GetEnvironmentVariable("GAS") ?? "0.8", CultureInfo.InvariantCulture);
+    foreach (int cls in new[] { 0, 1, 2 })
+    foreach (double kmh in new[] { 90.0, 140.0 })
+    {
+        var c = CarConfig.ForClass(cls); c.tc = TcMode.Off; c.clA *= 0.36; c.clAX *= 0.36; c.speedSens = 0;
+        var car = new FormulaCar(c) { vx = kmh / 3.6 };
+        double st = -(kmh < 100 ? 0.16 : 0.07);
+        for (int i = 0; i < 240 * 3; i++) { car.vx = kmh / 3.6; car.Step(new CarInput(st, 0.35, 0), H); }
+        double fy0 = Math.Abs(car.FyRNow), r0 = car.r; var rows = new List<string>(); double tGrip = -1, maxSlip = 0, slipAtLift = 0;
+        for (int i = 0; i < 240 * 4; i++)
+        {
+            double t = i * H; car.Step(new CarInput(st, t < gas ? 1 : 0, 0), H);
+            double kap = (car.wR * c.wheelRadius - car.vx) / Math.Max(1, Math.Abs(car.vx)), slip = -Math.Atan2(car.vy, Math.Max(0.1, car.vx)) * 180 / Math.PI;
+            double fy = Math.Abs(car.FyRNow) / fy0;
+            if (t < gas) slipAtLift = slip; maxSlip = Math.Max(maxSlip, Math.Abs(slip));
+            if (t >= gas && tGrip < 0 && Math.Abs(kap) < 0.05) tGrip = t - gas;
+            if (i % 24 == 0 && t <= gas + 1.5) rows.Add($"t{t - gas,5:F1} spin{kap * 100,4:F0}% sideF{fy * 100,4:F0}% slip{slip,5:F1} yaw{car.r / r0 * 100,5:F0}%");
+        }
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {kmh:F0} km/h: tail out {slipAtLift:F1} deg at the lift, worst {maxSlip:F1} deg; wheels stop spinning {tGrip:F2} s after the lift{(maxSlip > 45 ? "  SPUN" : "")}");
+        if (Environment.GetEnvironmentVariable("TR") == "1") foreach (var r in rows) Console.WriteLine("      " + r);
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "wearsides")
 {
     // left / right tyre wear (FormulaCar.WearOf): 3 AI laps of each circuit; a clockwise circuit (mostly right-handers)
