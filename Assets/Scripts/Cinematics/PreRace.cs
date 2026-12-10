@@ -1354,7 +1354,9 @@ public partial class GameManager
                 float ahead = Vector3.Dot(p - cp, cf);
                 float a = Mathf.Clamp01((ahead - 3.5f) / 2.5f) * Mathf.Clamp01((26f - ahead) / 7f);
                 if (a <= 0.01f) continue;
-                Vector3 sp = cam.WorldToScreenPoint(p + Vector3.up * 1.02f); // (the top of the halo)
+                // viewport x screen, not WorldToScreenPoint: on the phone the race camera draws into RenderScale's smaller target, and
+                // its pixels are not the screen's (the tags slid left / down, off their cars)
+                Vector3 sp = cam.WorldToViewportPoint(p + Vector3.up * 1.02f); sp.x *= Screen.width; sp.y *= H; // (the top of the halo)
                 if (sp.z < 0.5f) continue;
                 float pw = tagPW[sl], nw = tagW[sl], x = sp.x - (pw + nw) * 0.5f, y = H - sp.y - h - UiKit.U(4f);
                 if (y < lb + UiKit.U(2f) || y > H - lb - h) continue;
