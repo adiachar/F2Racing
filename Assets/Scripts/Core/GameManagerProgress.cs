@@ -14,8 +14,8 @@
 //  * ProgressTick (Update, every frame): off-track excursions (all four wheels off; time gained against the racing
 //    line at the player's pace = a corner cut, reviewed for 6 s then +5 s (+10 s for 2 s gained or more); a place
 //    gained that way must be given back within 15 s or +10 s: PgReview),
-//    barrier hits, clean sectors and laps, overtakes for XP, the rivals' track limits (3 warnings, then +5 s, like the
-//    player's in RaceControl). Off track or into a barrier within 2 s of being hit by a car = no penalty.
+//    barrier hits, clean sectors and laps, overtakes for XP, the rivals' corner cuts (the player's rule: time gained =
+//    under review, then +5 / +10 s). Off track or into a barrier within 2 s of being hit by a car = no penalty.
 //  * ProgressFinish (FinishRace): rival time penalties into the result order, each car's driver rating and grid slot
 //    into the rows (PgRateRows; DriverRating.cs), the race handed to MenuProfile.
 //  * A race quit or restarted after lights out (ProgressAbandon) costs driver rating as a last place (DriverRating.cs).
@@ -32,7 +32,8 @@ public partial class GameManager
     // per rival (index = rivals[i]); pair arrays index i * n + j
     double[] pgTouchT = new double[0], pgCausedT = new double[0], pgAiPen = new double[0], pgAiPenT = new double[0], pgAiTouchT = new double[0], pgPairT = new double[0];
     bool[] pgJudged = new bool[0], pgPairJ = new bool[0], pgOwed = new bool[0], pgAhead0 = new bool[0];
-    int[] pgRel = new int[0], pgPass = new int[0], pgAiStrikes = new int[0], pgAiCutLap = new int[0];
+    int[] pgRel = new int[0], pgPass = new int[0], pgAiExcIdx = new int[0];
+    double[] pgAiExcT = new double[0], pgAiRevT = new double[0], pgAiRevGain = new double[0];   // the rivals' corner cuts (PgAiLimits)
     // the player
     double pgCaused1 = -1e9, pgCaused2 = -1e9, pgVictimT = -1e9, pgTeleT = -1e9, pgBarrierT = -1e9, pgCollPenT = -1e9, pgOwedT;
     double pgPrevX = double.NaN, pgPrevY, pgExcT0, pgF1 = 1.0 / 3, pgF2 = 2.0 / 3;
@@ -62,9 +63,9 @@ public partial class GameManager
         int n = rivals.Count;
         pgTouchT = new double[n]; pgCausedT = new double[n]; pgAiPen = new double[n]; pgAiPenT = new double[n]; pgAiTouchT = new double[n];
         pgJudged = new bool[n]; pgOwed = new bool[n]; pgAhead0 = new bool[n];
-        pgRel = new int[n]; pgPass = new int[n]; pgAiStrikes = new int[n]; pgAiCutLap = new int[n];
+        pgRel = new int[n]; pgPass = new int[n]; pgAiExcIdx = new int[n]; pgAiExcT = new double[n]; pgAiRevT = new double[n]; pgAiRevGain = new double[n];
         pgPairT = new double[n * n]; pgPairJ = new bool[n * n];
-        for (int i = 0; i < n; i++) { pgTouchT[i] = pgCausedT[i] = pgAiPenT[i] = pgAiTouchT[i] = -1e9; pgAiCutLap[i] = -1; }
+        for (int i = 0; i < n; i++) { pgTouchT[i] = pgCausedT[i] = pgAiPenT[i] = pgAiTouchT[i] = -1e9; pgAiExcIdx[i] = -1; }
         for (int k = 0; k < pgPairT.Length; k++) pgPairT[k] = -1e9;
         pgCaused1 = pgCaused2 = pgVictimT = pgTeleT = pgBarrierT = pgCollPenT = -1e9; pgOwedT = 0; pgRevT = pgRevGain = 0;
         pgPrevX = double.NaN; pgExc = false; pgSec = -1; pgLap = 0; pgLapClean = true; pgLapPit = false;
@@ -237,15 +238,23 @@ public partial class GameManager
     bool PgTimeGained(double t, out double gain)
     {
         gain = 0;
+        var ln = line;
+        if (ln == null || ln.speed == null || ln.N != track.N || ln.lapTime <= 0 || idx < 0) return false;
+        return PgGain(pgExcIdx0, idx, t - pgExcT0, bestLap ?? lastLap ?? ln.lapTime * 1.08, out gain);
+    }
+
+    // the same for any car (the player's and the rivals'): the stretch from point i0 to i1 took `took` s; pace = the
+    // car's own lap time
+    bool PgGain(int i0, int i1, double took, double pace, out double gain)
+    {
+        gain = 0;
         var ln = line; int N = track.N;
-        if (ln == null || ln.speed == null || ln.N != N || ln.lapTime <= 0 || idx < 0) return false;
-        int k = ((idx - pgExcIdx0) % N + N) % N;
+        int k = ((i1 - i0) % N + N) % N;
         if (k > N / 2 || k * track.ds < 30) return false;
         double refT = 0;
-        for (int j = 0; j < k; j++) refT += track.ds / System.Math.Max(5.0, ln.speed[(pgExcIdx0 + j) % N]);
-        double pace = bestLap ?? lastLap ?? ln.lapTime * 1.08;
+        for (int j = 0; j < k; j++) refT += track.ds / System.Math.Max(5.0, ln.speed[(i0 + j) % N]);
         double ratio = System.Math.Max(0.97, System.Math.Min(1.4, pace / ln.lapTime)), expect = refT * ratio;
-        gain = expect - System.Math.Max(0.3, 0.1 * expect) - (t - pgExcT0);
+        gain = expect - System.Math.Max(0.3, 0.1 * expect) - took;
         return gain > 0;
     }
 
@@ -335,17 +344,36 @@ public partial class GameManager
         }
     }
 
-    // the rivals' track limits: all four wheels off at speed, once per lap; the 4th = +5 s (as the player's)
+    // the rivals' corner cuts, by the player's rule (Adi, Dec 10: the same for everyone): all four wheels off at speed
+    // opens an excursion; back on the road, time clearly gained against the racing line at his own pace = a corner cut,
+    // under review for PgReviewS seconds, then +5 s (+10 s from PgTenGain). Off the road without a gain: nothing (was:
+    // 3 warnings for any four-wheels-off, then +5 s). Pushed off (touched within 3 s): no case.
     void PgAiLimits(double t)
     {
         if (t < Countdown + 2) return;
-        for (int i = 0; i < rivals.Count && i < pgAiStrikes.Length; i++)
+        var ln = line; bool ok = ln != null && ln.speed != null && ln.N == track.N && ln.lapTime > 0;
+        for (int i = 0; i < rivals.Count && i < pgAiExcIdx.Length; i++)
         {
             var d = rivals[i];
-            if (d.idx < 0 || d.InPit || d.recovered || pgAiCutLap[i] == d.lap || d.car.vx < 15 || t - pgAiTouchT[i] < 3) continue;
-            if (WheelsOn(d.car) > 0) continue;
-            pgAiCutLap[i] = d.lap;
-            if (++pgAiStrikes[i] > 3) { pgAiStrikes[i] = 0; RivalPenalty(i, 5, "track limits"); }
+            if (pgAiRevT[i] > 0 && t >= pgAiRevT[i])
+            {
+                pgAiRevT[i] = 0; RivalPenalty(i, PgCutSecs(pgAiRevGain[i]), "corner cut");
+            }
+            if (d.idx < 0 || d.InPit || d.recovered || !ok) { pgAiExcIdx[i] = -1; continue; }
+            int on = WheelsOn(d.car);
+            if (pgAiExcIdx[i] < 0)
+            {
+                if (on == 0 && d.car.vx >= 15 && t - pgAiTouchT[i] >= 3) { pgAiExcIdx[i] = d.idx; pgAiExcT[i] = t; }
+                continue;
+            }
+            if (t - pgAiTouchT[i] < 3 || t - pgAiExcT[i] > 20) { pgAiExcIdx[i] = -1; continue; }   // hit while off, or stuck out there: no case
+            if (on < 3) continue;
+            int i0 = pgAiExcIdx[i]; pgAiExcIdx[i] = -1;
+            double pace = double.IsNaN(d.bestLap) ? ln.lapTime * 1.08 : d.bestLap;
+            if (!PgGain(i0, d.idx, t - pgAiExcT[i], pace, out double gain)) continue;
+            if (pgAiRevT[i] <= 0) { pgAiRevGain[i] = gain; if (pgToastT <= 0f) PgToastInfo(Code(d.who) + "  ·  Corner cut  ·  Under review"); }
+            else pgAiRevGain[i] = System.Math.Max(pgAiRevGain[i], gain);
+            pgAiRevT[i] = t + PgReviewS;
         }
     }
 
