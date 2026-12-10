@@ -123,6 +123,7 @@ race rules and sessions: qualifying, tyres and pit stops, penalties, pit lane, s
 - `PenaltyServe.cs` (262) live time penalties for the player (GT style), another part of GameManager. A time penalty the
 - `PitRoad.cs` (177) the player drives the pit entry and exit roads himself (Adi: "let me enter more inside the pit lane
 - `Qualifying.cs` (388) the qualifying session of a race weekend, and the weekend's session flow (part of GameManager).
+- `QualiPace.cs` (pure C#, also in PhysicsCheck) simulated qualifying laps: the AI's speed-profile lap x its real driven ratio, measured per session; CI check `qualipace`.
 - `RivalField.cs` (71) the rivals of a quick race and its qualifying: whole teams spread from the front to the back of the field,
 - `Sectors.cs` (199) live timing for the HUD (RaceHud.cs): three sectors per circuit, sector times for every car with
 - `StartGrid.cs` (74) the starting grid: where each slot is, and the same numbers for the painted grid boxes.

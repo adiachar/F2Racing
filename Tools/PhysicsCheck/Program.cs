@@ -334,6 +334,35 @@ if (args.Length > 0 && args[0] == "wetline")
     return;
 }
 
+if (args.Length > 0 && args[0] == "qualipace")
+{
+    // guard (CI): a simulated qualifying lap (QualiPace.cs, as Qualifying.BaseLap uses it) must match what the same
+    // driver really drives on track (paces between the measured levels). Dec 10: the old profile x 1.012 was 1-6 % too fast, the player qualified last.
+    bool ok = true; double sumE = 0; int nE = 0;
+    foreach (var def in FormulaSim.Circuits.All)
+    {
+        var t = def.Build(); int ci = Array.IndexOf(FormulaSim.Circuits.All, def);
+        CarConfig Car() { var c = CarConfig.ForClass(0); c.clA *= 0.36; c.clAX *= 0.36; return c; }
+        var line = RacingLine.Compute(t, Car());
+        var tune = AiTuning.ForGame(ci, 0, 36);
+        var rr = new double[QualiPace.Paces.Length]; QualiPace.Measure(t, line, Car, tune, 1, rr);
+        var outp = new List<string>();
+        foreach (double pace in new[] { 0.60, 0.85, 0.95 })
+        {
+            double sim = QualiPace.Lap(QualiPace.ProfileLap(line, Car(), tune, 1, pace), pace, rr);
+            double drv = QualiPace.ProfileLap(line, Car(), tune, 1, pace) * QualiPace.Ratio(t, line, Car, tune, 1, pace);
+            double e = (sim / drv - 1) * 100; if (Math.Abs(e) > 2.5) ok = false; sumE += e; nE++;
+            outp.Add($"pace {pace:F2}: sim {sim:F2} driven {drv:F2} ({e:+0.0;-0.0}%)");
+        }
+        Console.WriteLine($"  {def.id,-12} ratios {string.Join("/", rr.Select(r => r.ToString("F3")))}  " + string.Join(" | ", outp));
+    }
+    // one driver's AI lap is not monotonic in pace (+-1.7 %), so each lap may miss by 2.5 %; on average it must not lean
+    if (Math.Abs(sumE / nE) > 0.5) ok = false;
+    Console.WriteLine((ok ? "qualipace: PASS" : "qualipace: FAIL") + $" (each simulated lap within 2.5 % of the driven lap, mean {sumE / nE:+0.00;-0.00} %, limit 0.5 %)");
+    if (!ok) Environment.Exit(1);
+    return;
+}
+
 if (args.Length > 0 && args[0] == "coarse")
 {
     // Adi, Dec 8: rivals must have the same physics as the player. A rival far from the player and out of view steps
