@@ -28,8 +28,9 @@ public partial class GameManager
     void OnlineGo()
     {
         var r = mpHooked;
-        if (r == null || r.Go == null || r.Lobby == null || r.Lobby.IAmViewer || r.Race.MySlot < 0) return;  // viewers: MpWatch (later)
-        mpNet = r; mpGo = r.Go; mpGoPending = true;
+        if (r == null || r.Go == null || r.Lobby == null) return;
+        if (!r.Lobby.IAmViewer && r.Race.MySlot < 0) return;     // not on this race's grid (joined after the start)
+        mpNet = r; mpGo = r.Go; mpGoPending = true; mpSpec = r.Lobby.IAmViewer;
     }
 
     // Update, first thing: a pending GO loads the circuit (the menu's loading page, then StartSession)
@@ -59,13 +60,13 @@ public partial class GameManager
     }
 
     // SetupRivals: one rival for every other racer on the room's grid (their names, the made-up teams' colours)
-    int OnlineRivalCount() => Mathf.Clamp(mpGo.Grid.Length - 1, 0, StartGrid.Slots - 1);
+    int OnlineRivalCount() => Mathf.Clamp(mpGo.Grid.Length - (mpSpec ? 0 : 1), 0, StartGrid.Slots - 1);
 
     System.Collections.Generic.List<DriverProfile> OnlineField(int count)
     {
         var field = new System.Collections.Generic.List<DriverProfile>(count);
         rivalNet = new int[count]; rivalGhost = new bool[count];
-        int me = mpNet.Race.MySlot;
+        int me = mpSpec ? count : mpNet.Race.MySlot;   // a viewer: every racer is a rival
         for (int k = 0; k < count; k++)
         {
             int slot = k < me ? k : k + 1;
@@ -86,7 +87,7 @@ public partial class GameManager
     }
 
     // ChooseGridSlot: the room's grid
-    int OnlineGridSlot() => Mathf.Max(0, mpNet.Race.MySlot);
+    int OnlineGridSlot() => mpSpec ? Mathf.Min(mpGo.Grid.Length, StartGrid.Slots - 1) : Mathf.Max(0, mpNet.Race.MySlot);
 
     // StartReset: the hold after the fifth light comes from the room's seed, so every phone has the same lights
     double OnlineCountdown() => GridWait + 4 + 0.2 + (mpGo.Seed % 2801) / 1000.0;
@@ -95,7 +96,7 @@ public partial class GameManager
 
     // contact with rival i: never between two racers on other phones (each phone drives its own car); with the player
     // only when neither races as a ghost
-    bool NetContact(int i, int j) => !(RivalIsNet(i) && (j < 0 ? (mpGhostMe || rivalGhost[i]) : RivalIsNet(j)));
+    bool NetContact(int i, int j) => !(RivalIsNet(i) && (j < 0 ? (mpSpec || mpGhostMe || rivalGhost[i]) : RivalIsNet(j)));
 
     // Update, after the physics: the clock to the room's lights, the remote cars from the stream, this car out
     void OnlineFrame()
@@ -119,6 +120,7 @@ public partial class GameManager
             d.idx = near.idx; d.lateral = near.lateral;
             d.lap = c.Lap; d.progress = c.Progress;
         }
+        if (mpSpec) { SpecFrame(); return; }
         // this phone's car
         if (raceTime < 0.5) return;
         mpOut.X = (float)car.x; mpOut.Y = (float)car.y; mpOut.Heading = (float)car.heading;
@@ -148,8 +150,119 @@ public partial class GameManager
     void OnlineEnd()
     {
         if (!online) return;
-        online = false; mpGo = null; rivalNet = new int[0]; rivalGhost = new bool[0]; mpLightsLocal = double.NaN;
+        if (mpSpec && model != null) model.gameObject.SetActive(true);
+        if (mpSpec && mpCamSave >= 0) camMode = mpCamSave;
+        online = false; mpSpec = false; mpTagFocus = -1; mpCamSave = -1; mpGo = null; rivalNet = new int[0]; rivalGhost = new bool[0]; mpLightsLocal = double.NaN;
         if (mpNet != null && mpNet.Lobby != null) MpScreens.ShowRoom();
         mpNet = null;
+    }
+
+    // ---------------------------------------------------------------- watching (a viewer: no car of its own)
+    // The viewer's own car waits hidden on the slot behind the last racer (never touched: no contact, no sound of
+    // note); the camera follows the chosen racer: chase, far chase, the trackside TV cameras, or from above. The
+    // timing tower lists every racer (tap one to follow it); the name tags centre on that car (tagFocus).
+    bool mpSpec;                          // this session watches a room's race
+    int specCar;                          // the rival followed (index in rivals)
+    int specCam;                          // 0 chase, 1 far, 2 TV, 3 above
+    // the race entry the HUD's name tags centre on (0 player, i + 1 rivals[i]; -1 player). The Race HUD lane's
+    // GameManager.tagFocus reads it once both are on main (RaceHud: tagFocus = online ? mpTagFocus : tagFocus)
+    internal int mpTagFocus = -1;
+    int mpCamSave = -1;                   // the player's own view, back after watching
+    static readonly string[] SpecCamNames = { "CHASE", "FAR", "TV", "ABOVE" };
+    static readonly string[] PosText = MakePosText();
+    static string[] MakePosText() { var a = new string[41]; for (int i = 0; i < a.Length; i++) a[i] = "P" + i; return a; }
+    readonly int[] specOrder = new int[StartGrid.Slots];
+    string[] specGap = new string[0]; float specGapT;
+    Vector3 specCamPos; bool specCamSet;
+
+    void SpecFrame()
+    {
+        if (model != null && model.gameObject.activeSelf) model.gameObject.SetActive(false);
+        car.x = gridX; car.y = gridY; car.vx = car.vy = car.r = 0;                 // held in its slot
+        if (rivals.Count == 0) return;
+        specCar = Mathf.Clamp(specCar, 0, rivals.Count - 1);
+        mpTagFocus = specCar + 1;
+        if (mpCamSave < 0) mpCamSave = camMode;
+        camMode = specCam == 2 ? TvMode : specCam == 1 ? 1 : 0;
+        if (mpNet.Lobby != null && mpNet.Lobby.Phase == MpPhase.Results) OnlineEnd();   // the race is over: the room's results
+    }
+
+    // LateUpdate: the transform the camera follows (the followed racer's car when watching)
+    Transform CamTarget()
+    {
+        if (!mpSpec || rivals.Count == 0) return model.transform;
+        int i = Mathf.Clamp(specCar, 0, rivals.Count - 1);
+        return rivalNear[i] || rivalFar[i] == null ? rivalModels[i].transform : rivalFar[i].transform;
+    }
+
+    // LateUpdate: the view from above (true: done)
+    bool SpecTopCamera(Transform tr)
+    {
+        if (!mpSpec || specCam != 3) { specCamSet = false; return false; }
+        float v = (float)rivals[Mathf.Clamp(specCar, 0, rivals.Count - 1)].car.vx;
+        var want = tr.position + Vector3.up * (34f + v * 0.25f) - tr.forward * 12f;
+        if (!specCamSet) { specCamPos = want; specCamSet = true; }
+        specCamPos = Vector3.Lerp(specCamPos, want, 1f - Mathf.Exp(-Time.deltaTime / 0.25f));
+        cam.transform.position = specCamPos;
+        cam.transform.LookAt(tr.position + tr.forward * 6f);
+        cam.fieldOfView = 50f; cam.nearClipPlane = ChaseNear;
+        CockpitBits(false);
+        return true;
+    }
+
+    // OnGUI instead of the driver's HUD: the timing tower, the views, leave (true: drawn)
+    bool SpecGui()
+    {
+        if (!mpSpec) return false;
+        HudInit(); HudLayout();
+        int n = rivals.Count;
+        for (int i = 0; i < n; i++) specOrder[i] = i;
+        for (int i = 1; i < n; i++)                                               // by distance covered (a few cars: insertion sort)
+        {
+            int k = specOrder[i], j = i - 1;
+            while (j >= 0 && rivals[specOrder[j]].progress < rivals[k].progress) { specOrder[j + 1] = specOrder[j]; j--; }
+            specOrder[j + 1] = k;
+        }
+        if (specGap.Length != n) specGap = new string[n];
+        if (Time.unscaledTime > specGapT)                                         // gaps, twice a second
+        {
+            specGapT = Time.unscaledTime + 0.5f;
+            double lead = n > 0 ? rivals[specOrder[0]].progress : 0, lap = RefLap();
+            for (int p = 0; p < n; p++)
+            {
+                int i = specOrder[p];
+                double g = (lead - rivals[i].progress) * lap;
+                specGap[i] = p == 0 ? "LAP " + Mathf.Clamp(rivals[i].lap, 1, raceLaps) + "/" + raceLaps
+                    : g >= lap ? "+" + (int)((lead - rivals[i].progress)) + " LAP" : "+" + g.ToString("0.0");
+            }
+        }
+        // the tower
+        float rowH = S(19), w = S(170), x = hudL, y = hudT;
+        Panel(new Rect(x, y, w, rowH * n + S(8)));
+        for (int p = 0; p < n; p++)
+        {
+            int i = specOrder[p];
+            var r = new Rect(x + S(4), y + S(4) + p * rowH, w - S(8), rowH);
+            bool on = i == specCar;
+            if (on) GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0, new Color(1f, 1f, 1f, 0.14f), 0, S(5));
+            var who = rivals[i].who;
+            TF(new Rect(r.x + S(4), r.y, S(22), r.height), PosText[Mathf.Min(p + 1, 40)], UiKit.Black, 8f, Color.white);
+            GUI.DrawTexture(new Rect(r.x + S(27), r.y + S(5), S(3), r.height - S(10)), white, ScaleMode.StretchToFill, true, 0, new Color(who.r, who.g, who.b), 0, 0);
+            TF(new Rect(r.x + S(34), r.y, S(80), r.height), who.name, UiKit.Semi, 8f, on ? Color.white : new Color(0.85f, 0.88f, 0.92f));
+            TF(new Rect(r.x, r.y, r.width - S(4), r.height), specGap[i] ?? "", UiKit.Semi, 7.5f, HudGrey, TextAnchor.MiddleRight);
+            if (GUI.Button(r, GUIContent.none, GUIStyle.none)) { specCar = i; specCamSet = false; tvCur = -1; }
+        }
+        // the views and leave
+        float bw = S(64), bh = S(28), bx = hudR - 4 * (bw + S(6)) + S(6), by = hudB - bh;
+        for (int k = 0; k < 4; k++)
+            if (PillBtn(new Rect(bx + k * (bw + S(6)), by, bw, bh), SpecCamNames[k], null, HudAccent, specCam == k)) { specCam = k; specCamSet = false; tvCur = -1; }
+        if (PillBtn(new Rect(hudR - S(92), hudT, S(92), bh), "LEAVE", null, HudAccent))
+        {
+            var net = mpNet;
+            OnlineEnd();
+            if (net != null) { net.Leave(); MpScreens.OpenBrowser(); }
+        }
+        TF(new Rect(hudR - S(240), hudT, S(140), bh), "WATCHING", UiKit.Black, 9f, HudAccent, TextAnchor.MiddleRight);
+        return true;
     }
 }

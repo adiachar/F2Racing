@@ -59,7 +59,7 @@ static class MpUiRooms
     }
 
     // ---------------------------------------------------------------- the list
-    struct Row { public string name, host, cc, track, laps, drivers, ghost, ping, state; public float fill; public int ms; public bool join; }
+    struct Row { public string name, host, cc, track, laps, drivers, ghost, ping, state; public float fill; public int ms; public bool join, watch; }
     static Row[] rows = new Row[0];
     static int rowCount;
     static string headSub = "", lastProblem = "";
@@ -100,6 +100,7 @@ static class MpUiRooms
                 laps = r.Laps + " LAPS", drivers = r.Players + " / " + r.Max + " DRIVERS", fill = r.Max > 0 ? r.Players / (float)r.Max : 0f,
                 ghost = r.AllowGhost ? "GHOST OK" : "NO GHOST", ping = r.PingMs < 0 ? "" : r.PingMs + " ms", ms = r.PingMs,
                 state = r.Full ? "FULL" : r.Racing ? "RACING" : "", join = !r.Full,
+                watch = (r.Racing || r.Full) && Mp.Rooms is F2Online.MpRoomsNet,  // a race on (or no seat): watch it (Adi, Dec 10)
             };
         }
         int n = Mp.Rooms.DriversOnline;
@@ -185,7 +186,15 @@ static class MpUiRooms
             UiKit.Text(new Rect(x + U(17), r.y, c6, r.height), w.ping, UiKit.Heavy, 8.4f, UiKit.InkSoft);
         }
         float jw = U(66), jx = r.xMax - s - jw - U(4);
-        if (w.join)
+        if (w.watch)
+        {
+            if (UiKit.SlantButton(new Rect(jx, r.y + U(5), jw, r.height - U(10)), "Watch", UiKit.Chosen, false, 10f, !busy))
+            {
+                busy = true;
+                ((F2Online.MpRoomsNet)Mp.Rooms).JoinWatch(Mp.Rooms.List[rowRoom[i]].Id, Entered);
+            }
+        }
+        else if (w.join)
         {
             if (UiKit.SlantButton(new Rect(jx, r.y + U(5), jw, r.height - U(10)), "Join", UiKit.Chosen, false, 10f, !busy))
             {
@@ -194,7 +203,7 @@ static class MpUiRooms
             }
         }
         else UiKit.Text(new Rect(jx, r.y, jw, r.height), w.state, UiKit.Heavy, 8.4f, UiKit.InkMuted, TextAnchor.MiddleRight);
-        if (w.join && w.state.Length > 0) UiKit.Text(new Rect(jx - U(64), r.y, U(58), r.height), w.state, UiKit.Heavy, 7.6f, UiKit.InkMuted, TextAnchor.MiddleRight);
+        if ((w.join || w.watch) && w.state.Length > 0) UiKit.Text(new Rect(jx - U(64), r.y, U(58), r.height), w.state, UiKit.Heavy, 7.6f, UiKit.InkMuted, TextAnchor.MiddleRight);
     }
 
     // a drag on the list (not on a button) scrolls it
@@ -348,7 +357,9 @@ static class MpUiRooms
             // the action row
             float ay = f.actY - U(18);
             float sx = x0;
-            if (l.Room.AllowGhost)
+            if (l.IAmViewer)
+                UiKit.Text(new Rect(sx, ay, x1 - x0 - U(260), U(26)), "WATCHING  ·  the race opens here when it starts", UiKit.HeavyItalic, 10f, UiKit.Fg);
+            else if (l.Room.AllowGhost)
             {
                 bool g = me != null && me.Ghost;
                 if (Switch(new Rect(sx, ay + U(4), U(32), U(18)), g)) rooms.SetGhost(!g);
@@ -360,7 +371,7 @@ static class MpUiRooms
             {
                 if (UiKit.BlackButton(new Rect(x1 - U(162), ay - U(6), U(162), U(38)), "Start race", 13f, l.CanStart)) rooms.StartRace(why => { if (why.Length > 0) Note(why); });
             }
-            else
+            else if (!l.IAmViewer)
             {
                 bool rd = me != null && me.Ready;
                 if (UiKit.SlantButton(new Rect(x1 - U(162), ay - U(6), U(162), U(38)), rd ? "Ready" : "I'm ready", rd ? UiKit.Chosen : UiKit.Team, !rd, 13f)) rooms.SetReady(!rd);
@@ -374,7 +385,7 @@ static class MpUiRooms
             float ay = f.actY - U(18);
             if (UiKit.SlantButton(new Rect(x0, ay - U(4), U(110), U(34)), "Leave room", UiKit.Chosen, false, 11f)) { rooms.Leave(); MpScreens.Go(MpScreens.Page.Rooms, MpScreens.Page.Rooms); return; }
             bool rd = me != null && me.Ready;
-            if (UiKit.SlantButton(new Rect(x1 - U(180), ay - U(6), U(180), U(38)), rd ? "Ready" : "Race again", rd ? UiKit.Chosen : UiKit.Team, !rd, 13f)) rooms.SetReady(!rd);
+            if (!l.IAmViewer && UiKit.SlantButton(new Rect(x1 - U(180), ay - U(6), U(180), U(38)), rd ? "Ready" : "Race again", rd ? UiKit.Chosen : UiKit.Team, !rd, 13f)) rooms.SetReady(!rd);
         }
         if (NoteOn) UiKit.Text(new Rect(x0, f.actY - U(44), x1 - x0, U(14)), note, UiKit.Semi, 9f, UiKit.BadInk, TextAnchor.MiddleRight);
         MpUi.Chat(chatR, l, rooms, "Room chat", chatCount);

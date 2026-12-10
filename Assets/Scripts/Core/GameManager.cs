@@ -1075,7 +1075,8 @@ public partial class GameManager : MonoBehaviour
         if (PreRaceCamera()) return; // the pre-race intro has the camera (PreRace.cs)
         if (FormCamera()) return; // a TV shot of the formation lap (GameManagerFormation.cs)
         if (PostCamera()) return; // the post-race film: flag, cool-down lap, podium (PostRace.cs)
-        var tr = model.transform;
+        var tr = CamTarget(); // the player's car, or the racer a viewer follows (GameManagerOnline.cs)
+        if (SpecTopCamera(tr)) return; // a viewer's view from above (GameManagerOnline.cs)
         if (camMode == TvMode || replaying)
         {
             TvCamera(tr, Time.deltaTime);
@@ -1573,6 +1574,7 @@ public partial class GameManager : MonoBehaviour
         if (PostGui()) return; // the post-race film's overlays instead of the HUD (PostRace.cs)
         if (StartTyresGui()) return; // the starting-tyres card on the grid instead of the HUD (TyrePit.cs)
         if (ShotsHideHud) return; // screenshot mode: clean frames (DebugShots.cs)
+        if (SpecGui()) return; // watching a room's race: the tower and the views instead of the driver's HUD (GameManagerOnline.cs)
         HudInit(); HudLayout();
         if (replaying)
         {
