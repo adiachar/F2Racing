@@ -2429,7 +2429,9 @@ public static class Trackside
                 }
                 gantries++;
             }
-            Debug.Log("[Trackside] ad gantries " + gantries + "/" + wantG + " from " + cand.Count + " places");
+            var gl = new System.Text.StringBuilder("[Trackside] ad gantries ").Append(gantries).Append('/').Append(wantG).Append(" from ").Append(cand.Count).Append(" places:");
+            foreach (int i in picks) gl.Append(' ').Append(Mathf.RoundToInt((float)t.pts[i].s));
+            Debug.Log(gl.ToString());
         }
 
         // ---------------------------------------------------------------- advertising boards on the straights
