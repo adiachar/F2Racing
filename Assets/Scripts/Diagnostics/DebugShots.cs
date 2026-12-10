@@ -357,6 +357,8 @@ public class DebugShots : MonoBehaviour
         gm = owner; q = query;
         foreach (var c in Get(q, "cam", "chase").ToLowerInvariant().Split(ListSep, System.StringSplitOptions.RemoveEmptyEntries)) cams.Add(c == "tv" || c == "far" || c == "cockpit" || c == "halo" ? c : "chase");
         if (cams.Count == 0) cams.Add("chase");
+        string spec = Get(q, "spec", "").ToLowerInvariant();   // the multiplayer viewer's screen (GameManagerOnline.cs)
+        if (spec.Length > 0) gm.ShotSpec(spec == "far" ? 1 : spec == "tv" ? 2 : spec == "above" ? 3 : 0, int.TryParse(Get(q, "speccar", "0"), out int sc) ? sc : 0);
         foreach (var s in Get(q, "s", "300,850,1450,2500,3920,5150").Split(ListSep, System.StringSplitOptions.RemoveEmptyEntries))
             if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v)) spots.Add(v);
         if (spots.Count == 0) spots.Add(300);

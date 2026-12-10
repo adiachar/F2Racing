@@ -101,6 +101,7 @@ public partial class GameManager
     // Update, after the physics: the clock to the room's lights, the remote cars from the stream, this car out
     void OnlineFrame()
     {
+        if (!online && mpSpec) { SpecLook(); return; }       // screenshots of the viewer's screen on a local race (ShotSpec)
         if (!online || mpNet == null) return;
         if (mpNet.Go != mpGo) { OnlineEnd(); return; }       // the room left the race (closed, or this player removed)
         double now = mpNet.Now;
@@ -177,15 +178,23 @@ public partial class GameManager
 
     void SpecFrame()
     {
-        if (model != null && model.gameObject.activeSelf) model.gameObject.SetActive(false);
         car.x = gridX; car.y = gridY; car.vx = car.vy = car.r = 0;                 // held in its slot
+        SpecLook();
+        if (mpNet.Lobby != null && mpNet.Lobby.Phase == MpPhase.Results) OnlineEnd();   // the race is over: the room's results
+    }
+
+    void SpecLook()
+    {
+        if (model != null && model.gameObject.activeSelf) model.gameObject.SetActive(false);
         if (rivals.Count == 0) return;
         specCar = Mathf.Clamp(specCar, 0, rivals.Count - 1);
         mpTagFocus = specCar + 1;
         if (mpCamSave < 0) mpCamSave = camMode;
         camMode = specCam == 2 ? TvMode : specCam == 1 ? 1 : 0;
-        if (mpNet.Lobby != null && mpNet.Lobby.Phase == MpPhase.Results) OnlineEnd();   // the race is over: the room's results
     }
+
+    // screenshots (DebugShots spec=chase|far|tv|above, speccar=k): the viewer's screen over a local race
+    internal void ShotSpec(int view, int carIdx) { mpSpec = true; specCam = Mathf.Clamp(view, 0, 3); specCar = Mathf.Max(0, carIdx); }
 
     // LateUpdate: the transform the camera follows (the followed racer's car when watching)
     Transform CamTarget()
