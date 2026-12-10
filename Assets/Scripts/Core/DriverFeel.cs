@@ -23,10 +23,10 @@ public class DriverFeel
     // past the peak the scrubbing fronts judder the car (understeer), a light shake that grows with the slide
     public static float FrontSlide;
     const float RearSlideShake = 0.6f, SpinShake = 1f;                          // body judder level: rear axle sliding, car turned 7-35 deg across its path
-    const float BodyJudderPitch = 0.35f, BodyJudderRoll = 0.6f;                 // deg at level 1
-    const float FrontScrubShake = 0.35f, BodyAbsPitch = 0.12f;                  // understeer judder level; deg of nod pulse while the ABS works
-    const float BodyCatchRoll = 2.2f, WCatch = 13f;                             // deg the body rocks over when a 6 m/s sideways slide grabs; its spring (rad/s)
-    const float BodySpeedPitch = 0.10f, BodySpeedRoll = 0.14f;                  // deg at 324 km/h (cockpit / halo)
+    const float BodyJudderPitch = 0.18f, BodyJudderRoll = 0.3f;                 // deg at level 1
+    const float FrontScrubShake = 0.35f, BodyAbsPitch = 0.06f;                  // understeer judder level; deg of nod pulse while the ABS works
+    const float BodyCatchRoll = 1.2f, WCatch = 13f;                             // deg the body rocks over when a 6 m/s sideways slide grabs; its spring (rad/s)
+    const float BodySpeedPitch = 0.05f, BodySpeedRoll = 0.07f;                  // deg at 324 km/h (cockpit / halo)
     public float bodyPitch, bodyRoll;                                           // deg: the car body's judder while it slides (0 otherwise)
     const float UndersteerShake = 0.35f;                                        // shake level at 1.5x the peak slip
 
@@ -186,11 +186,12 @@ public class DriverFeel
         bodyRoll = sSlide.x * BodyJudderRoll * Mathf.Lerp(nC, heavy, lv * 0.6f);
         bodyPitch = sSlide.x * BodyJudderPitch * nB + sAbs.x * BodyAbsPitch * heavy;
         bodyRoll += sCatch.x * BodyCatchRoll;
+        float bk = Mathf.Clamp(Intensity, 0f, 2f); bodyPitch *= bk; bodyRoll *= bk; // kept minimal (Adi); the Camera shake setting scales it, 0 = none
         // very high speed, cockpit and halo views (Adi, Dec 10): the car itself buzzes in front of the driver, from
         // ~215 km/h, full at 324 (the chase views keep a still car)
         if (view != 0)
         {
-            float hs = Mathf.Clamp01((speed - 60f) / 30f); hs *= hs * Mathf.Max(0, Intensity);
+            float hs = Mathf.Clamp01((speed - 60f) / 30f); hs *= hs * Mathf.Clamp(Intensity, 0f, 2f);
             bodyPitch += hs * BodySpeedPitch * nA; bodyRoll += hs * BodySpeedRoll * nB;
         }
         float k = Mathf.Max(0, Intensity);
