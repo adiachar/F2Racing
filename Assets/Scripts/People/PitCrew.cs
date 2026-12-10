@@ -252,6 +252,9 @@ public class PitCrew : MonoBehaviour
         gl[PlayerBay] = player; gn[PlayerBay] = PitGarage.PlayerBrand(player);
         if (teams != null) foreach (var kv in teams) { int b = TeamBay(kv.Key); if (gn[b] == null) { gl[b] = kv.Value; gn[b] = PitGarage.TeamName(kv.Value); } }
         if (playerTeam >= 0) { int b = TeamBay(playerTeam); if (gn[b] == null) gn[b] = ""; } // ("": shut; the team's two cars share the player's garage)
+        // a grid team with no car in this race (a quick race with 5 / 10 / 15 rivals brings only some teams): its garage shut
+        // too, no open box with nobody in it (Adi, Dec 10); the shutter bay is the one PitGarage already draws, no cost
+        for (int t = 0; t < Livery.Teams.Length; t++) { int b = TeamBay(t); if (gn[b] == null) gn[b] = ""; }
         PitGarage.SetTeams(gl, gn);
         rigged = People.Ready;
         pplRoot = new GameObject("PitPeople"); pplRoot.transform.SetParent(transform, false);
