@@ -27,6 +27,7 @@
 //   print    0 = the tyre sidewall print off (the solid compound ring)   default 1
 //   micro    0 = the car close-up detail off (CarMicro.cs: tyre tread grain, paint peel)   default 1
 //   ultralook 1 = the Ultra-only look extras on (UltraLook.cs: live mirrors, bloom, live car reflections)   default 0
+//   susp     0..1: the player's front suspension bent this much (the bent-wheel look: toe and camber, CarModel.ShowDamage)   default 0
 //   flap     0..1: every car's rear-wing flap this far open (CarModelFlap.cs)   default: from the physics (closed in shots)
 //   drs      0 | 1 | 2: the player's DRS off / armed / open (Rookie, Challenger: the HUD's DRS box; RaceHud.DrsTick)   default as it is
 //   ghost    m: the practice ghost car (GameManagerPractice.cs) this far ahead of the player on the racing line
@@ -96,7 +97,7 @@ using UnityEngine;
 public partial class GameManager
 {
     bool shotFreeze;          // shot mode: no physics steps (part of Paused)
-    int shotCars = -1; float shotDmg;        // shot mode: number of rivals (overrides the menu's count), -1 = normal play
+    int shotCars = -1; float shotDmg, shotSusp;        // shot mode: number of rivals (overrides the menu's count), -1 = normal play
     float shotLat = float.NaN;               // shot mode, lat=: the player's car this far from the centreline (m, + = left), not on the racing line
     int shotDrs = -1;                        // shot mode, drs=: the player's DRS 0 off / 1 armed / 2 open, -1 = as it is
     bool shotHud;             // shot mode: draw the HUD
@@ -154,6 +155,7 @@ public partial class GameManager
         ShotsCineParams(q); // fly=, at=, fov=, three=, overview=, yaw= (ShotCine.cs)
         shotLat = DebugShots.GetF(q, "lat", float.NaN); // lat=<m>: the player's car off the racing line (kerb / road close-ups)
         shotDmg = Mathf.Clamp01(DebugShots.GetF(q, "dmg", 0f)); // dmg=: every rival's front-left wing damaged this much (CarLod: split pieces cull with LOD0)
+        shotSusp = Mathf.Clamp01(DebugShots.GetF(q, "susp", 0f)); // susp=: the player's front suspension bent this much (bent-wheel look: CarModel.ShowDamage)
         shotGhost = Mathf.Max(0f, DebugShots.GetF(q, "ghost", 0f)); // ghost=: the practice ghost this many m ahead (GameManagerPractice.cs)
         UltraLook.Force = DebugShots.GetF(q, "ultralook", 0f) > 0.5f; // ultralook=1: the Ultra look extras (mirrors, bloom, live reflections) on at any level
         if (DebugShots.GetF(q, "print", 1f) < 0.5f) Shader.SetGlobalFloat("_F2PrintK", 0f); // print=0: the solid compound ring (CarMicro.cs), for before / after shots
@@ -230,6 +232,7 @@ public partial class GameManager
             rivals[k].car.gridHold = false;
             if (shotDmg > 0f) rivals[k].car.damage.wingFL = shotDmg;
         }
+        if (shotSusp > 0f) { car.damage.SetSusp(0, shotSusp); car.damage.SetSusp(1, shotSusp); }
         if (shotDrs >= 0) { car.otArmed = shotDrs >= 1; car.aeroX = shotDrs >= 2 ? 1 : 0; } // drs= (the HUD's DRS box)
         ShotsAlongside(i, hw); // side=<m>: rival 0 alongside (GameManagerLookBack.cs)
         ShotsThreeWide(i, hw); // three=1 (ShotCine.cs)
