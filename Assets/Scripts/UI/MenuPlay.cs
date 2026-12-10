@@ -122,11 +122,14 @@ public sealed partial class MenuUI
         // Multiplayer as a wide strip in the action row (DrawPlay); 0 = five cards edge to edge with tight gaps (ShotModeLayout picks for shots)
         if (ShotModeLayout != 0)
         {
-            float px0 = x0 + U(8), W = x1 - U(8) - px0, gap = U(4), cw = (W - 3 * gap) / 4f; // (Adi, Dec 10: "more closer")
+            // (Adi, Dec 10: "wider, very narrow gap"): the slanted cards overlap their boxes by the slant, so between two cards
+            // there is only a thin parallel line of `gap`, and the four fill the frame's width
+            float h = bottom - cTop, sl = UiKit.SlantW(h, UiKit.SkewPanel), gap = Mathf.Max(2f, U(3f));
+            float px0 = x0, W = x1 - x0, cw = (W + 3f * (sl - gap)) / 4f;
             for (int k = 0; k < 4; k++)
             {
                 int i = ModeOrder[k];
-                if (ModeCard(new Rect(px0 + k * (cw + gap), cTop, cw, bottom - cTop), i, k) && mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
+                if (ModeCard(new Rect(px0 + k * (cw - sl + gap), cTop, cw, h), i, k) && mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
             }
         }
         else
@@ -177,9 +180,10 @@ public sealed partial class MenuUI
         r = UiKit.Rise(r, e, 10f);
         bool online = i == ModeOnlineCard;
         UiKit.PushAlpha(e);
-        bool hit = UiKit.Press(r, true, out float p);
-        float s = UiKit.Smooth(0x6D00 + i, mode == i && !online ? 1f : 0f, 12f);
         const float sk = UiKit.SkewPanel;
+        float slh = UiKit.SlantW(r.height, sk) * 0.5f;   // the tap area: the card's middle (the boxes of neighbours overlap by the slant)
+        bool hit = UiKit.Press(new Rect(r.x + slh, r.y, r.width - 2f * slh, r.height), true, out float p);
+        float s = UiKit.Smooth(0x6D00 + i, mode == i && !online ? 1f : 0f, 12f);
         Color bg = Color.Lerp(Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), UiKit.ChosenPanel, s);
         Color fg = UiKit.Fg, fs = UiKit.InkSub, ff = Color.Lerp(UiKit.InkSub, UiKit.Fg, s);
         UiKit.Slant(r, bg, sk);
