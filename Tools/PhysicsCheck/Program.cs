@@ -502,10 +502,11 @@ if (args.Length > 0 && args[0] == "stops")
             var c = CarConfig.ForClass(cls); c.abs = abs; c.clA *= df; c.clAX *= df;
             if (Environment.GetEnvironmentVariable("LOCKDIR") == "0") c.lockDir = false;
             var car = new FormulaCar(c) { vx = kmh / 3.6 };
+            if (Environment.GetEnvironmentVariable("DMG") is string dm) { double v = double.Parse(dm, CultureInfo.InvariantCulture); car.damage.suspFL = v; car.damage.wingFL = v; c.damage = true; }
             for (int i = 0; i < 240; i++) { car.vx = kmh / 3.6; car.Step(new CarInput(0, 0.3, 0), H); }
-            double x0 = car.x; int n = 0, lk = 0;
+            double x0 = car.x, y0 = car.y, h0 = car.heading; int n = 0, lk = 0;
             while (car.vx > 0.3 && n < 240 * 20) { car.Step(new CarInput(0, 0, pedal), H); n++; if (car.lockF || car.lockR) lk++; }
-            parts.Add($"{kmh:F0}{(pedal < 1 ? "@60%" : "")} {car.x - x0:F0}m{(lk > 0 ? $"/L{lk * 100 / Math.Max(1, n)}%" : "")}");
+            parts.Add($"{kmh:F0}{(pedal < 1 ? "@60%" : "")} {Math.Sqrt((car.x - x0) * (car.x - x0) + (car.y - y0) * (car.y - y0)):F0}m{(lk > 0 ? $"/L{lk * 100 / Math.Max(1, n)}%" : "")}{(Math.Abs(car.heading - h0) > 0.05 ? $"/turned{(car.heading - h0) * 57.3:F0}" : "")}");
         }
         Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} DF {df * 100,3:F0}% ABS {(abs ? "on " : "off")}: {string.Join("  ", parts)}");
     }
