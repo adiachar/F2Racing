@@ -118,6 +118,7 @@ static class Program
         JsonChecks();
         NameRuleChecks();
         ServerChecks();
+        RaceChecks();
         RoomChecks();
         Console.WriteLine(fails == 0 ? "netcheck: all " + checks + " passed" : "netcheck: " + fails + " of " + checks + " FAILED");
         return fails == 0 ? 0 : 1;
@@ -443,6 +444,62 @@ static class Program
 
     static MpSeat SeatOf(MpLobby l, string pid) { if (l == null) return null; foreach (var s in l.Seats) if (s.PlayerId == pid) return s; return null; }
 
+    // MpRace without a server: the packet layout, base64, interpolation, late packets, stale cars, the tick wrap
+    static void RaceChecks()
+    {
+        var r = new MpRace();
+        r.Begin(3, 0);
+        var car = new MpCar { Lap = 3, Flags = MpCar.Ghost, Steer = -0.5f, X = 1234.5f, Y = -77.25f, Progress = 2.75f, Heading = 4.0f, Speed = 81.37f };
+        var bytes = r.Encode(ref car);
+        var back = new MpCar();
+        MpRace.Decode(bytes, 0, ref back);
+        Ok("car bytes round trip", back.Lap == 3 && back.Flags == MpCar.Ghost && Math.Abs(back.Steer + 0.5f) < 0.01f && back.X == 1234.5f && back.Y == -77.25f
+            && back.Progress == 2.75f && Math.Abs(back.Heading - 4.0f) < 0.001f && Math.Abs(back.Speed - 81.37f) < 0.006f, back.X + " " + back.Heading + " " + back.Speed);
+        var sb = new System.Text.StringBuilder();
+        MpRace.ToBase64(bytes, MpRace.CarBytes, sb);
+        Ok("base64 like .NET", sb.ToString() == Convert.ToBase64String(bytes, 0, MpRace.CarBytes));
+        var into = new byte[64];
+        string b64 = Convert.ToBase64String(new byte[] { 1, 2, 3, 250, 251 });
+        int n = MpRace.FromBase64(b64, 0, b64.Length, into);
+        Ok("base64 decode", n == 5 && into[0] == 1 && into[3] == 250 && into[4] == 251, n.ToString());
+        Ok("base64 bad", MpRace.FromBase64("ab$d", 0, 4, into) == -1);
+
+        // a viewer gets slot 1 moving at 40 m/s along x, a packet every 0.1 s of room time, arriving 50 ms later
+        var v = new MpRace();
+        v.Begin(3, -1);
+        var pkt = new byte[4 + MpRace.CarBytes];
+        Action<int, double, float, int> send = (tick, at, x, flags) =>
+        {
+            var cc = new MpCar { Lap = 1, Flags = flags, X = x, Y = 0, Heading = 0, Speed = 40, Progress = x / 4000f };
+            var enc = new MpRace(); enc.Begin(3, 1);
+            var e = enc.Encode(ref cc);
+            pkt[0] = (byte)tick; pkt[1] = (byte)(tick >> 8); pkt[2] = 1; pkt[3] = 0;
+            Array.Copy(e, 0, pkt, 4, MpRace.CarBytes);
+            v.Take(pkt, pkt.Length, at);
+        };
+        for (int k = 0; k < 10; k++) send(65530 + k, 100.05 + k * 0.1, k * 4f, 0);  // the tick wraps past 65535
+        MpCar p;
+        bool got = v.Pose(1, 100.95, out p);    // newest room time 0.9 s in, drawn 0.2 s behind: x about 28
+        Ok("interpolated across the tick wrap", got && Math.Abs(p.X - 28) < 0.6, got ? p.X.ToString("0.00") : "none");
+        got = v.Pose(1, 101.25, out p);         // 0.1 s past the newest: extrapolated, x about 40
+        Ok("extrapolated", got && Math.Abs(p.X - 40) < 0.6, got ? p.X.ToString("0.00") : "none");
+        got = v.Pose(1, 102.5, out p);          // long past: held at most 0.3 s ahead (x 36 + 12)
+        Ok("extrapolation capped", got && Math.Abs(p.X - 48) < 0.6, got ? p.X.ToString("0.00") : "none");
+        Ok("stale car hidden", !v.Pose(1, 104.0, out p));
+        Ok("no other cars", !v.Pose(0, 100.95, out p) && !v.Pose(2, 100.95, out p));
+        send(65532, 104.1, 99f, 0);             // an old packet arriving late is ignored
+        v.Newest(1, out p);
+        Ok("late packet ignored", Math.Abs(p.X - 36) < 0.01, p.X.ToString());
+        v.Take(new byte[7], 7, 105);
+        Ok("bad packet counted", v.BadPackets == 1);
+        var s = new MpRace(); s.Begin(2, 0);
+        int sent = 0;
+        for (double t = 0; t < 1.0; t += 1.0 / 120) if (s.SendDue(t)) sent++;
+        Ok("sends 10 a second", sent >= 10 && sent <= 11, sent.ToString());
+        var w = new MpRace(); w.Begin(2, -1);
+        Ok("viewer never sends", !w.SendDue(5));
+    }
+
     static void RoomChecks()
     {
         var probe = new Phone();
@@ -517,6 +574,36 @@ static class Program
         Ok("race starts for both", RoomPump(() => a.Rooms.Go != null && b.Rooms.Go != null && b.Rooms.Lobby.Phase == MpPhase.Racing, 5, all));
         Ok("race details", a.Rooms.Go != null && a.Rooms.Go.Laps == 5 && a.Rooms.Go.Track == 2 && a.Rooms.Go.Grid.Length == 2 && a.Rooms.Go.Grid[0] == a.Id
             && a.Rooms.Go.Ghosts.Length == 1 && a.Rooms.Go.Ghosts[0] == b.Id && b.Rooms.Go.Seed == a.Rooms.Go.Seed);
+
+        // 6b. the race stream (phase 3): a viewer joins; the host's car reaches the guest and the viewer, moving
+        why = Done(d => c.Rooms.JoinWatch(roomId, d), all);
+        Ok("viewer joins", why == "", why);
+        Ok("viewer gets the race", RoomPump(() => c.Rooms.Go != null && c.Rooms.Lobby.IAmViewer && c.Rooms.Race.MySlot == -1 && c.Rooms.Go.Seed == a.Rooms.Go.Seed, 5, all));
+        Ok("viewer listed, no seat", RoomPump(() => a.Rooms.Lobby.Viewers.Count == 1 && a.Rooms.Lobby.Seats.Count == 2, 5, all), a.Rooms.Lobby.Viewers.Count + " " + a.Rooms.Lobby.Seats.Count);
+        Ok("racer slots", a.Rooms.Race.MySlot == 0 && b.Rooms.Race.MySlot == 1, a.Rooms.Race.MySlot + " " + b.Rooms.Race.MySlot);
+        double t0 = Clock();
+        Func<bool> drive = () =>
+        {
+            double t = Clock() - t0;
+            var car = new MpCar { Lap = 1, X = (float)(t * 50), Y = 5, Heading = 0, Speed = 50, Progress = (float)(t / 90), Steer = 0.1f };
+            a.Rooms.SendCar(ref car);
+            return false;
+        };
+        Func<bool> seesA = () => { drive(); MpCar p1, p2; return b.Rooms.Race.Pose(0, b.Rooms.Now, out p1) && c.Rooms.Race.Pose(0, c.Rooms.Now, out p2) && p1.X > 10 && p2.X > 10; };
+        Ok("host's car reaches guest and viewer", RoomPump(seesA, 5, all));
+        MpCar q1, q2;
+        RoomPump(drive, 1.0, all);
+        b.Rooms.Race.Pose(0, b.Rooms.Now, out q1);
+        double lag = (Clock() - t0) * 50 - q1.X;
+        Ok("drawn about 0.2-0.4 s behind", lag > 3 && lag < 30, lag.ToString("0.0") + " m");
+        RoomPump(drive, 0.5, all);
+        b.Rooms.Race.Pose(0, b.Rooms.Now, out q2);
+        Ok("moves on smoothly", q2.X > q1.X + 15 && q2.X < q1.X + 35 && Math.Abs(q2.Y - 5) < 0.01 && q2.Lap == 1, q1.X.ToString("0.0") + " -> " + q2.X.ToString("0.0"));
+        MpCar none;
+        Ok("own car not drawn", !a.Rooms.Race.Pose(0, a.Rooms.Now, out none));
+        Ok("stream packets", c.Rooms.Race.Packets >= 10 && c.Rooms.Race.BadPackets == 0, c.Rooms.Race.Packets + " " + c.Rooms.Race.BadPackets);
+        c.Rooms.Leave();
+        Ok("viewer left", RoomPump(() => a.Rooms.Lobby.Viewers.Count == 0, 5, all));
 
         // 7. the result, the XP (once), and the host takes the room back to the grid
         a.Rooms.Finish(90.0, false); b.Rooms.Finish(91.234, false);

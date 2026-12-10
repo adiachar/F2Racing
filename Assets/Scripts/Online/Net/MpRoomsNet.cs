@@ -57,6 +57,8 @@ namespace F2Online
 
         public MpRaceGo Go;                                // the race being started (Lobby.Phase = Racing)
         public Action RaceGo;                              // fired when Go arrives
+        public readonly MpRace Race = new MpRace();        // the race stream of the room's running race (Go != null)
+        bool watchJoin;                                    // the room was joined to watch
         public Action<int> XpEarned;                       // once per room race: the XP this player got
         public Func<int, string> TrackNameOf = i => "";    // the game's circuit names (the room shows the host's otherwise)
         public Func<int> QuickTrack = () => 0;             // the circuit for a room quick join makes
@@ -68,7 +70,20 @@ namespace F2Online
             rt.Opened = OnOpened;
             rt.Lost = OnLost;
             rt.MatchData = OnData;
+            rt.RaceData = (id, b, n) => { if (Go != null && id == roomId) Race.Take(b, n, client.Clock()); };
         }
+
+        // ---- the race (GameManagerOnline) ----
+        // this phone's car, called every frame of a room race: goes out about 10 times a second
+        public void SendCar(ref MpCar c)
+        {
+            if (Go == null || roomId.Length == 0 || !Race.SendDue(client.Clock())) return;
+            rt.SendCar(roomId, Race.Encode(ref c));
+        }
+        public double Now { get { return client.Clock(); } }
+
+        // join a room to watch its races (no seat): the room list's Watch, or a friend's room
+        public void JoinWatch(string id, Action<string> done) { Enter(id, "", done, true); }
 
         void Fire() { if (Changed != null) Changed(); }
         void Say(string why) { if (Said != null) Said(why); }
@@ -159,9 +174,9 @@ namespace F2Online
             client.After(0.1, check);
         }
 
-        void Enter(string id, string code, Action<string> done)
+        void Enter(string id, string code, Action<string> done, bool watch = false)
         {
-            if (Lobby != null && roomId == id) { done(""); return; }
+            if (Lobby != null && roomId == id && watchJoin == watch) { done(""); return; }
             if (roomId.Length > 0) Leave();
             if (account.State != MpState.Online) { done("signin"); return; }
             if (account.Name.Length == 0) { done("name"); return; }
@@ -169,12 +184,13 @@ namespace F2Online
             {
                 if (!ok) { done("net"); return; }
                 pendingId = id; pendingMsgs.Clear();
-                rt.Join(id, code.Length > 0 ? new MpJson.W().Add("code", code).Done() : null, why =>
+                rt.Join(id, JoinMeta(code, watch), why =>
                 {
                     if (pendingId == id) pendingId = "";
                     if (why.Length > 0) { pendingMsgs.Clear(); done(why); return; }
-                    roomId = id; joinCode = code;
+                    roomId = id; joinCode = code; watchJoin = watch;
                     var l = new MpLobby();
+                    l.IAmViewer = watch;
                     var known = Find(id);
                     if (known != null) { l.Room.Name = known.Name; l.Room.Track = known.Track; l.Room.TrackName = known.TrackName; l.Room.Laps = known.Laps; l.Room.Max = known.Max; l.Room.AllowGhost = known.AllowGhost; }
                     l.Room.Id = id; l.Room.Region = region;
@@ -190,6 +206,15 @@ namespace F2Online
                     done("");
                 });
             });
+        }
+
+        static string JoinMeta(string code, bool watch)
+        {
+            if (code.Length == 0 && !watch) return null;
+            var mw = new MpJson.W();
+            if (code.Length > 0) mw.Add("code", code);
+            if (watch) mw.Add("watch", "1");                // metadata values are strings
+            return mw.Done();
         }
 
         MpRoomInfo Find(string id) { foreach (var r in list) if (r.Id == id) return r; return null; }
@@ -268,7 +293,7 @@ namespace F2Online
             if (roomId.Length > 0 && rejoining)
             {
                 string id = roomId;
-                rt.Join(id, joinCode.Length > 0 ? new MpJson.W().Add("code", joinCode).Done() : null, why =>
+                rt.Join(id, JoinMeta(joinCode, watchJoin), why =>
                 {
                     if (roomId != id) return;
                     rejoining = false;
@@ -397,6 +422,7 @@ namespace F2Online
                         CarClass = MpJson.Int(j, "car"), AtUnixMs = MpJson.Num(j, "at"), Grid = MpJson.Strs(j, "grid"), Ghosts = MpJson.Strs(j, "ghosts")
                     };
                     Lobby.Phase = MpPhase.Racing;
+                    Race.Begin(Go.Grid.Length, watchJoin ? -1 : Array.IndexOf(Go.Grid, account.PlayerId));
                     if (RaceGo != null) RaceGo();
                     break;
                 case OpPong:
@@ -421,6 +447,9 @@ namespace F2Online
         void State(object j)
         {
             var l = Lobby;
+            l.Viewers.Clear();
+            var vs = MpJson.Arr(j, "watch");
+            if (vs != null) foreach (var v in vs) l.Viewers.Add(MpJson.Str(v, "n"));
             var room = MpJson.Obj(j, "room");
             l.Room.Name = MpJson.Str(room, "name", l.Room.Name);
             l.Room.Track = MpJson.Int(room, "track", l.Room.Track);

@@ -220,8 +220,49 @@ namespace F2Online
             }
         }
 
+        // the race stream (op 105) skips the JSON parser: its bytes go straight into raceBuf (MpRace.Take)
+        public Action<string, byte[], int> RaceData;                         // room id, bytes, count
+        readonly byte[] raceBuf = new byte[4 + MpRace.MaxCars * MpRace.CarBytes];
+        const string RaceTag = "\"op_code\":\"105\"";
+        bool RaceFast(string text)
+        {
+            if (RaceData == null || text.IndexOf(RaceTag, StringComparison.Ordinal) < 0) return false;
+            int d = text.IndexOf("\"data\":\"", StringComparison.Ordinal);
+            if (d < 0) return true;
+            d += 8;
+            int e = text.IndexOf('"', d);
+            if (e < 0) return true;
+            int n = MpRace.FromBase64(text, d, e - d, raceBuf);
+            if (n < 0) return true;
+            int m = text.IndexOf("\"match_id\":\"", StringComparison.Ordinal);
+            string id = "";
+            if (m >= 0) { m += 12; int me = text.IndexOf('"', m); if (me > m) id = matchIdOf(text, m, me); }
+            RaceData(id, raceBuf, n);
+            return true;
+        }
+        string lastMatchId = "";
+        string matchIdOf(string text, int from, int to)     // the room id, made into a string once per room
+        {
+            if (lastMatchId.Length == to - from && string.CompareOrdinal(text, from, lastMatchId, 0, to - from) == 0) return lastMatchId;
+            lastMatchId = text.Substring(from, to - from);
+            return lastMatchId;
+        }
+
+        // this phone's car (MpRace.Encode's bytes), not acknowledged: a lost one is followed by the next
+        readonly StringBuilder carSb = new StringBuilder(256);
+        public void SendCar(string matchId, byte[] bytes)
+        {
+            if (!open) return;
+            carSb.Length = 0;
+            carSb.Append("{\"match_data_send\":{\"match_id\":\"").Append(matchId).Append("\",\"op_code\":\"9\",\"data\":\"");
+            MpRace.ToBase64(bytes, MpRace.CarBytes, carSb);
+            carSb.Append("\",\"reliable\":false}}");
+            wire.Send(carSb.ToString());
+        }
+
         void Handle(string text)
         {
+            if (RaceFast(text)) return;
             var env = MpJson.TryParse(text) as Dictionary<string, object>;
             if (env == null) return;
             string cid = MpJson.Str(env, "cid");

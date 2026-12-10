@@ -78,6 +78,8 @@ namespace F2Online
         public readonly List<MpResultRow> Results = new List<MpResultRow>(); // after a race: the finishing order
         public string InviteCode = "";     // 6 letters, for "join by code"
         public bool IAmHost;
+        public bool IAmViewer;             // joined to watch: no seat, no ready (Docs/MULTIPLAYER.md, "Phase 3")
+        public readonly List<string> Viewers = new List<string>();          // viewers' names
         public bool CanStart { get { if (!IAmHost || Seats.Count < 1) return false; foreach (var s in Seats) if (!s.Ready && !s.Host) return false; return true; } }
         public MpSeat Me { get { foreach (var s in Seats) if (s.Me) return s; return null; } }
     }
