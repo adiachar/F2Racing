@@ -368,6 +368,7 @@ public partial class GameManager : MonoBehaviour
                 if (RivalIsNet(i)) continue; // a racer on another phone: placed from the stream (GameManagerOnline.cs)
                 rivals[i].boxHeld = boxBusy && pitTeam != null && i < pitTeam.Length && pitTeam[i] < 0;
                 rivals[i].Think(4 * H, simTime, rivals, PsAiSees(), idx, playerLat); // PsAiSees: the player's car, or null while he is a penalty ghost (PenaltyServe.cs)
+                if (rivals[i].recovered) RvRejoin(i); // put back on the track: a ghost for a few seconds, as the player is (PenaltyServe.cs)
                 if (rivals[i].InPit) continue; // driven along the pit lane (PitStep below)
                 var rc = rivals[i].car; rc.grade = WorldBuilder.Height != null ? WorldBuilder.Height.GradeAlong(rc.x, rc.y, rc.heading, rivals[i].idx) : 0;
                 if (rivals[i].idx >= 0) Traffic.Wall(rivals[i].car, track.pts[rivals[i].idx], rivals[i].lateral, wallAt);
@@ -377,7 +378,9 @@ public partial class GameManager : MonoBehaviour
             for (int i = 0; i < rivals.Count; i++)
             {
                 if (rivals[i].InPit) continue; // cars in the pit lane touch nobody
-                for (int j = i + 1; j < rivals.Count; j++) if (!rivals[j].InPit && NetContact(i, j)) RivalContact(i, j); // = Traffic.Collide(rivals[i].car, rivals[j].car), judged (GameManagerProgress.cs)
+                bool gi = rvGhosts > 0 && i < rvOn.Length && rvOn[i]; // a rejoin ghost touches nobody (PenaltyServe.cs)
+                if (gi) continue;
+                for (int j = i + 1; j < rivals.Count; j++) if (!rivals[j].InPit && NetContact(i, j) && !(rvGhosts > 0 && j < rvOn.Length && rvOn[j])) RivalContact(i, j); // = Traffic.Collide(rivals[i].car, rivals[j].car), judged (GameManagerProgress.cs)
                 if (pRun == null && NetContact(i, -1)) PlayerContact(i);                                                   // = Traffic.Collide(rivals[i].car, car), judged
             }
         }

@@ -52,6 +52,81 @@ public partial class GameManager
 
     bool PsOn => psLive && raceCtl != null && raceLaps > 0 && !playground;
 
+    // ---------------------------------------------------------------- the rivals' rejoin ghost (Adi, Dec 10: "for all
+    // the rivals also, not only for me"). A rival put back on the track by its own recovery (AiDriver: recovered) is a
+    // ghost like the player after "Back on track": the same look, no contact with any car for RejoinGhostS seconds, then
+    // held until no car overlaps it and faded in. Nothing runs while no rival is a ghost (rvGhosts == 0).
+    bool[] rvOn = new bool[0]; float[] rvGhostT = new float[0], rvVis = new float[0]; int rvGhosts;
+
+    void RvReset()
+    {
+        RvClear();
+        int n = rivals.Count;
+        if (rvOn.Length != n) { rvOn = new bool[n]; rvGhostT = new float[n]; rvVis = new float[n]; }
+        // the rivals' ghost material and its shader variant made now, not at the first recovery mid-race (the merged
+        // rivals share one material: one near and one far car is enough)
+        if (n > 0 && !playground)
+        {
+            if (rivalModels.Count > 0 && rivalModels[0] != null) PsPrepare(rivalModels[0]);
+            if (rivalFar.Count > 0 && rivalFar[0] != null) PsPrepare(rivalFar[0]);
+        }
+    }
+
+    void RvClear()
+    {
+        for (int i = 0; i < rvOn.Length; i++) { if (rvOn[i]) RvLook(i, 0f); rvOn[i] = false; rvGhostT[i] = 0f; rvVis[i] = 0f; }
+        rvGhosts = 0;
+    }
+
+    // StepRivals, right after a rival's think: it has just been put back on the track
+    void RvRejoin(int i)
+    {
+        if (i < 0 || i >= rvOn.Length || i >= rivals.Count || playground) return;
+        if (!rvOn[i]) { rvOn[i] = true; rvGhosts++; }
+        rvGhostT[i] = RejoinGhostS;
+    }
+
+    void RvLook(int i, float g)
+    {
+        if (i < rivalModels.Count && rivalModels[i] != null) CarGhost.Set(rivalModels[i].gameObject, g);
+        if (i < rivalFar.Count && rivalFar[i] != null) CarGhost.Set(rivalFar[i].gameObject, g);
+    }
+
+    // every frame while a rival is a ghost
+    void RvFrame(float dt)
+    {
+        if (ui.Showing || replaying || track == null || rvOn.Length != rivals.Count) { RvClear(); return; }
+        float blink = PsBlink;
+        for (int i = 0; i < rvOn.Length; i++)
+        {
+            if (!rvOn[i]) continue;
+            if (rvGhostT[i] > 0f && !Paused) rvGhostT[i] -= dt;
+            if (rvGhostT[i] > 0f || rivals[i].InPit || RvOverlap(i)) rvVis[i] = Mathf.Min(1f, rvVis[i] + dt / GhostFadeOut);
+            else
+            {
+                rvVis[i] -= dt / GhostFadeIn;
+                if (rvVis[i] <= 0f) { rvVis[i] = 0f; rvOn[i] = false; rvGhosts--; RvLook(i, 0f); continue; }
+            }
+            RvLook(i, rvVis[i] * blink);
+        }
+    }
+
+    // a car over ghost rival i (the player's or a rival's): it stays a ghost until it is clear
+    bool RvOverlap(int i)
+    {
+        var c = rivals[i].car; double ch = System.Math.Cos(c.heading), sh = System.Math.Sin(c.heading);
+        for (int j = -1; j < rivals.Count; j++)
+        {
+            if (j == i || (j >= 0 && rivals[j].InPit)) continue;
+            var o = j < 0 ? car : rivals[j].car;
+            double dx = o.x - c.x, dy = o.y - c.y;
+            if (dx * dx + dy * dy > 49) continue;
+            double along = dx * ch + dy * sh, side = -dx * sh + dy * ch;
+            if (System.Math.Abs(along) < 6.0 && System.Math.Abs(side) < 2.4) return true;
+        }
+        return false;
+    }
+
     void PsReset()
     {
         psOwed = psBatch = psServed = psBank = 0; psServing = psGhost = psFading = false; psVis = 0f; psAuto = 0; psRejoin = 0;
@@ -60,6 +135,7 @@ public partial class GameManager
         // twins + shader variants warmed now, not mid-race: the model in use and its LOD twin (PickPlayerModel)
         if (model != null) CarGhost.Prepare(model.gameObject);
         PsPrepare(carFull); PsPrepare(carLite);
+        RvReset();
     }
     void PsPrepare(CarModel m)
     {
@@ -139,6 +215,7 @@ public partial class GameManager
     // ---------------------------------------------------------------- every frame (RcFrame)
     void PsFrame(float dt)
     {
+        if (rvGhosts > 0) RvFrame(dt);   // the rivals' rejoin ghosts
         if (shotFreeze && !shotRun) { PsShot(); return; }   // (film=race runs the real frame: the Back to track smoke test)
         bool rejoin = psRejoin > 0 && !playground && rivals.Count > 0;
         bool live = (PsOn || rejoin) && !ui.Showing && !replaying && track != null && idx >= 0;

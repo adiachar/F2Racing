@@ -10,7 +10,8 @@
 //   ev      timed player events, comma list of t0:t1:kind:value (s from the film start):
 //           p = pace x value (1.12 = too fast into a corner: understeer), g = throttle held at value (power oversteer;
 //           the steering keeps chasing the line, so it counter-steers), l = line offset +value m (run wide / cut in),
-//           b = brake held at value (a lock-up / late brake), r = the Back to track button pressed once at t0
+//           b = brake held at value (a lock-up / late brake), r = the Back to track button pressed once at t0,
+//           v = rival number value put back on the track at t0 (its rejoin ghost, PenaltyServe.cs)
 //   flags   0 = the session without race control (Settings > Flags & safety car Off, as qualifying has none)
 //   Smoke test (Tools/Shots/shoot.py --strict fails on any exception in the console): CLAUDE.md, "Before every push"
 //   tcoff   1 = the player's traction control off (slides on throttle)
@@ -45,7 +46,7 @@ public partial class GameManager
         foreach (var e in DebugShots.Get(q, "ev", "").Split(','))
         {
             var p = e.Split(':'); if (p.Length != 4) continue;
-            int kind = p[2] == "p" ? 0 : p[2] == "g" ? 1 : p[2] == "l" ? 2 : p[2] == "b" ? 3 : p[2] == "r" ? 4 : -1;
+            int kind = p[2] == "p" ? 0 : p[2] == "g" ? 1 : p[2] == "l" ? 2 : p[2] == "b" ? 3 : p[2] == "r" ? 4 : p[2] == "v" ? 6 : -1;
             if (kind < 0) continue;
             filmEv.Add(new[] { Num(p[0]), Num(p[1]), kind, Num(p[3]) });
         }
@@ -104,6 +105,7 @@ public partial class GameManager
         {
             var e = filmEv[k];
             if ((int)e[2] == 4) { if (t >= e[0]) { e[2] = 5; Recover(); } continue; }   // r: Back to track, once
+            if ((int)e[2] == 6) { if (t >= e[0]) { e[2] = 5; RvRejoin((int)e[3]); } continue; }   // v: a rival's rejoin ghost
             if ((int)e[2] == 5 || t < e[0] || t >= e[1]) continue;
             switch ((int)e[2]) { case 0: pace *= e[3]; break; case 1: gas = e[3]; break; case 2: lat += e[3]; break; default: brake = e[3]; break; }
         }
