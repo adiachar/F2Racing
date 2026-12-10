@@ -15,7 +15,10 @@ public static class RaceRecorder
     const int JOff = 0, JAsking = 1, JReady = 2, JRecording = 3, JSaving = 4, JDenied = 5;
     const float Tail = 3f;   // seconds still recorded after the race stops being live (the flag)
 
-    public static bool ShotForce;            // DebugShots rec=1: the rows, the REC badge and the saved note without a phone
+    public static int ShotMode;              // DebugShots rec=1: the settings rows and the REC badge without a phone, 2: the
+                                             // rows and the saved note, 3: a recording with the HUD hidden (previews)
+    static bool ShotForce => ShotMode > 0;
+    public static bool ShotClean => ShotMode == 3;
     static bool supportKnown, supported;
     static bool rec, waitSave, asking, deniedNow, beginFailed;
     static float poll, offSince = -1f, badgeT0 = -100f, toastT0 = -100f;
@@ -172,8 +175,8 @@ public static class RaceRecorder
     {
         if (Event.current.type != EventType.Repaint) return;
         float now = Time.unscaledTime;
-        bool badge = ShotForce || (rec && !cleanHud && now - badgeT0 < 3f);
-        bool note = ShotForce || now - toastT0 < 4f;
+        bool badge = ShotMode == 1 || (rec && !cleanHud && now - badgeT0 < 3f);
+        bool note = ShotMode == 2 || now - toastT0 < 4f;
         if (!badge && !note) return;
         float u = UiKit.U(1f), sw = Screen.width, sh = Screen.height;
         var safe = Screen.safeArea;

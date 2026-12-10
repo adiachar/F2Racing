@@ -373,6 +373,9 @@ public partial class GameManager
         // ---- CAMERA
         var camTab = new SettingsUI.Tab("CAMERA");
         camTab.Choice("Camera", "Also on the Cam button while driving.", new[] { "Chase", "Far", "Cockpit", "Halo", "TV" }, 0, () => camMode, v => camMode = v).OptionIcons("chase", "far", "cockpit", "halo", "tv");
+        // race videos (RaceRecorder.cs; Android 10+, hidden elsewhere)
+        camTab.Toggle("Record races", "Saves each race as a video in your gallery (Movies, REAL GRID GP), from the start to the flag, with the game's sound. Android asks once each time the game opens.", false, () => recRaces, v => { recRaces = v; if (v) RaceRecorder.Arm(true); else RaceRecorder.Stop(); }).HiddenWhen(() => !RaceRecorder.Supported);
+        camTab.Choice("Recorded HUD", "Hide: a clean picture for trailers, no HUD or touch controls on screen while it records (they still work where they always are). Show: the video shows what you see.", new[] { "Show", "Hide" }, 0, () => recClean ? 1 : 0, v => recClean = v == 1).HiddenWhen(() => !RaceRecorder.Supported || !recRaces);
         camTab.Slider("Chase field of view", "Wider shows more and feels faster. For both chase cameras.", 50, 80, 1, 62, () => fovChase, v => fovChase = v, v => $"{v:0}°");
         camTab.Slider("Cockpit field of view", "Wider shows more of the car. The halo camera widens with it.", 45, 80, 1, 55, () => fovCockpit, v => fovCockpit = v, v => $"{v:0}°");
         camTab.Slider("Cockpit seat height", "Raises or lowers the driver's eyes.", -8, 8, 0.5f, 0, () => seatUpCm, v => seatUpCm = v, v => Signed(v, "0.0", " cm"));
@@ -383,9 +386,6 @@ public partial class GameManager
         camTab.Choice("Halo in cockpit", "Show the halo in the cockpit view, as a real driver sees it, or hide all of it.", new[] { "Hide", "Show" }, 1, () => haloInCockpit ? 1 : 0, v => haloInCockpit = v == 1);
         camTab.Toggle("Look back button", "LOOK BACK on the left: hold it to see behind you, let go to look ahead (not in the TV view). Key: E.", true, () => LookBackBtn, v => LookBackBtn = v); // GameManagerLookBack.cs
         camTab.Choice("Tilt lock", "Keeps the picture level with your eyes when you tilt the phone, in real time.", new[] { "Off", "Cockpit", "All views" }, 0, () => horizonMode, v => horizonMode = v);
-        // race videos (RaceRecorder.cs; Android 10+, hidden elsewhere)
-        camTab.Toggle("Record races", "Saves each race as a video in your gallery (Movies, REAL GRID GP), from the start to the flag, with the game's sound. Android asks once each time the game opens.", false, () => recRaces, v => { recRaces = v; if (v) RaceRecorder.Arm(true); else RaceRecorder.Stop(); }).HiddenWhen(() => !RaceRecorder.Supported);
-        camTab.Choice("Recorded HUD", "Hide: a clean picture for trailers, no HUD or touch controls on screen while it records (they still work where they always are). Show: the video shows what you see.", new[] { "Show", "Hide" }, 0, () => recClean ? 1 : 0, v => recClean = v == 1).HiddenWhen(() => !RaceRecorder.Supported || !recRaces);
 
         // ---- GRAPHICS
         var gfx = new SettingsUI.Tab("GRAPHICS");

@@ -457,7 +457,7 @@ public class DebugShots : MonoBehaviour
         gm.haloBackPct = Mathf.Clamp(GetF(q, "haloback", gm.haloBackPct), 0f, 100f); // halo cam "helmet in view" (0-100)
         bool ack = Get(q, "ack", "0") == "1";
         int drSet = GetInt(q, "dr", -1); if (drSet >= 0) MenuProfile.SetDr(drSet); // driver rating before the shots (DriverRating.cs)
-        RaceRecorder.ShotForce = Get(q, "rec", "0") == "1"; // Record races preview: its settings rows, the REC badge and the saved note (RaceRecorder.cs)
+        RaceRecorder.ShotMode = GetInt(q, "rec", 0); // Record races preview: 1 the settings rows + REC badge, 2 + the saved note, 3 the HUD hidden (RaceRecorder.cs)
         string menuPage = Get(q, "menu", "").ToLowerInvariant();
         if (menuPage == "helmet") { MenuUI.ShotHelmetFlag = true; menuPage = "driver"; }
         if (menuPage == "welcome" || menuPage == "custom") { MenuUI.ShotFirst = menuPage == "welcome" ? 1 : 2; MenuUI.ShotCustCat = GetInt(q, "custcat", 0); menuPage = "home"; } // first-launch pages (MenuWelcome / MenuCustomize) // (the Helmet page: PlayerHelmet.cs)

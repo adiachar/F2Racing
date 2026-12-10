@@ -1561,7 +1561,7 @@ public partial class GameManager : MonoBehaviour
         var et = Event.current.type; bool hud = !menuOpen && !ui.Showing;
         if (hud && et != EventType.Repaint && et != EventType.MouseDown && et != EventType.MouseUp) return; // the race HUD reacts to nothing else: every steering-thumb move was a full HUD pass
         if (hud && PerfLab.HudOff) return;
-        bool recClean = recRaces && this.recClean && RaceRecorder.Recording;
+        bool recClean = (recRaces && this.recClean && RaceRecorder.Recording) || RaceRecorder.ShotClean;
         if (hud && recClean && et == EventType.Repaint) return; // Record races, Recorded HUD: Hide: nothing drawn; the taps still land (RaceRecorder.cs)
         PerfLab.GuiBegin(); OnGuiBody(); PerfLab.GuiEnd();
         RaceRecorder.Gui(recClean); // the REC badge, the "saved" note
