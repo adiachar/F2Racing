@@ -51,7 +51,10 @@ namespace FormulaSim
         // part is sin(angle between the car's travel and the wheel) of it. false = the old fixed 12 % of the grip
         // sideways, which was too much in a small slide and too little in a big one (with all four locked in a corner
         // the nose swung back against the corner: Adi, Dec 10, "pushed to the opposite side").
-        public bool lockDir = true; // Adi OK'd Dec 10
+        public bool lockDir = true;
+        // ABS off: the wheels lock only with the pedal fully down (Adi, Dec 10: "Only full break should give lockup"). Any
+        // pedal below lockPedal brakes at most to the tyres' limit, as ABS does; the full pedal goes straight to the brakes.
+        public bool lockFullOnly = true; public double lockPedal = 0.98; // Adi OK'd Dec 10
         public double flatDist = 150, flatGrip = 0.04;
         // Graining: a tyre whose carcass is still cold (1.25 windows below its best: only the Hard is, a little, off 70 C blankets) tears its surface into little rolls of
         // rubber when it is made to slide sideways; the rolls cost grip until they wear off again with clean running.
@@ -950,7 +953,6 @@ namespace FormulaSim
             double vk = Math.Min(1, speed / 15);
             vib = 0;
             for (int w = 0; w < 4; w++) vib = Math.Max(vib, wBump[w] / 0.012 * vk);
-            if (flatF + flatR > 0) vib = Math.Max(vib, Math.Max(flatF, flatR) * Math.Min(1, speed / 50)); // a flat spot thumps once a turn
             vib = Math.Min(1, vib);
             double Wm(int w) => (c.damage ? wMu[w] * dmgMu[w] : wMu[w]) * (1 - Math.Min(0.3, wBump[w] * 4.5 * vk));
             // in a left turn (ayF > 0) the right-hand tyres are the outer, loaded ones
@@ -1183,7 +1185,8 @@ namespace FormulaSim
                 kBF = BrakeMu(brakeTF); kBR = BrakeMu(brakeTR);
             }
             double FxF = -dir * Bd * bias * kBF;
-            var rF = Combine(FxF, FyF, DF, c.abs);
+            bool absNow = c.abs || (c.lockFullOnly && brk < c.lockPedal); // CarConfig.lockFullOnly
+            var rF = Combine(FxF, FyF, DF, absNow);
             FxF = rF.Fx; FyF = rF.Fy;
             if (rF.lockK > 0 && c.lockDir)
             {
@@ -1250,7 +1253,7 @@ namespace FormulaSim
                 double sxMax = Math.Max(c.tc == TcMode.High ? 0.3 : 0.6, Math.Sqrt(Math.Max(0, sMax * sMax - syR * syR)));
                 if (KapOf(wv) > sxMax * kPk) { wv = (vxNow + sxMax * kPk * vden) / rw; tcActive = true; }
             }
-            if (brk > 0 && c.abs && dir > 0)
+            if (brk > 0 && absNow && dir > 0)
             {
                 // ABS keeps the rears well short of peak slip, so they keep side grip and a straight-line stop stays
                 // straight (Adi approved, Nov 25; was max(0.35, sqrt(0.9 - sy^2)): rears at the peak, a spin at 300 km/h)
@@ -1266,7 +1269,7 @@ namespace FormulaSim
             useR = tR.s <= 1 ? Hypot(FxRl, FyR) / DRl : 1 + 0.1 * Math.Min(tR.s - 1, 1);
             spinR = fdrive > 0 && tR.kap > 1.5 * kPk;
             lockR = brk > 0 && tR.kap < -0.5;
-            absActive = (rF.limited || rearAbs) && fdrive <= 0;
+            absActive = c.abs && (rF.limited || rearAbs) && fdrive <= 0; // (ABS off below full pedal limits too, but it is not ABS)
             if (c.ersPower > 0)
             {
                 // the battery only pays for electric drive that reaches the road (traction control cuts the rest)
