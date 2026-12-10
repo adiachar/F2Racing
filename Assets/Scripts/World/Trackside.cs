@@ -2245,18 +2245,35 @@ public static class Trackside
 
         // ---------------------------------------------------------------- advertising boards on the straights
         {
+            // Blocks of 4 boards every ~120 m: on the straights (alternating sides) and, Medium up, on the outside of the
+            // gentle bends too (where a real circuit hangs them, facing the cars and the TV cameras). The cap: 40 / 90 on
+            // Low / Medium, High and Ultra 15 / 18 a km of lap (at least 90); when a lap has more candidate blocks than
+            // that, an evenly spaced pick is taken first, so the boards spread over the whole lap (they used to run out
+            // two thirds of the way round a long lap: Spa).
             int adCount = 0, adNo = 0, sideToggle = 0;
-            int maxBoards = low ? 40 : 90; const int perBlock = 4;
+            int maxBoards = low ? 40 : high ? Mathf.Max(90, Mathf.RoundToInt((float)t.length * (ultra ? 0.018f : 0.015f))) : 90; // High / Ultra: 15 / 18 a km (~26 triangles each, no draw call)
+            const int perBlock = 4;
             int startSkip = Mathf.CeilToInt(130f / ds);
             int blockStep = Mathf.Max(perBlock * 3 + 1, Mathf.RoundToInt(120f / ds));
             int bStep = Mathf.Max(2, Mathf.RoundToInt(6f / ds));
-            for (int i = 0; i < N && adCount < maxBoards; i += blockStep)
+            var adBlocks = new List<Vector2Int>(); int adBends = 0;
+            for (int i = startSkip; i <= N - startSkip; i += blockStep)
             {
-                if (i < startSkip || i > N - startSkip) continue;
                 float kMax = 0f;
                 for (int j = -15; j <= 15 + perBlock * bStep; j++) kMax = Mathf.Max(kMax, curvAbs[W(i + j)]);
-                if (kMax > 1f / 600f) continue;
-                int sg = (sideToggle++ & 1) == 0 ? 1 : -1;
+                if (kMax <= 1f / 600f) adBlocks.Add(new Vector2Int(i, (sideToggle++ & 1) == 0 ? 1 : -1));
+                else if (!low && kMax <= 1f / 250f) { adBlocks.Add(new Vector2Int(i, Outside(W(i + perBlock * bStep / 2)))); adBends++; }
+            }
+            // visiting order: first an evenly spaced pick of as many blocks as the cap needs, then (if boards were left
+            // out for the pits, a clash or the water) the blocks between them, until the cap
+            int nBlocks = Mathf.Min(adBlocks.Count, (maxBoards + perBlock - 1) / perBlock);
+            var adPick = new bool[adBlocks.Count]; var adOrder = new List<int>(adBlocks.Count);
+            for (int q = 0; q < nBlocks; q++) { int bi = (int)((long)q * adBlocks.Count / nBlocks); adPick[bi] = true; adOrder.Add(bi); }
+            for (int bi = 0; bi < adBlocks.Count; bi++) if (!adPick[bi]) adOrder.Add(bi);
+            for (int q = 0; q < adOrder.Count && adCount < maxBoards; q++)
+            {
+                var blk = adBlocks[adOrder[q]];
+                int i = blk.x, sg = blk.y;
                 for (int b = 0; b < perBlock && adCount < maxBoards; b++)
                 {
                     int k = W(i + b * bStep);
@@ -2279,6 +2296,7 @@ public static class Trackside
                     adCount++;
                 }
             }
+            Debug.Log("[Trackside] ad boards " + adCount + "/" + maxBoards + " from " + adBlocks.Count + " places (" + adBends + " on bends)");
         }
 
         // ---------------------------------------------------------------- race-day fan zones (general admission)
