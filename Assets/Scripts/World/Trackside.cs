@@ -1851,8 +1851,8 @@ public static class Trackside
                         int nr = Mathf.Max(1, Mathf.RoundToInt(len / 4f));
                         // Medium up, where no catch fence carries boards: sponsor banners tied over the rails, as on the
                         // guardrails of a real circuit (runs of three segments, every third run). A banner hides the rails'
-                        // fronts, so those are not built there: the banner's 2 triangles a name replace ~16 a metre of W
-                        // profile and stand-in, and a bannered stretch costs fewer triangles than a bare one.
+                        // fronts, so those are not built there, and a bannered stretch costs fewer triangles than a bare
+                        // one, near and far (see the banner below).
                         bool banner = !low && !fz && (segNo / 3 + s) % 3 == 1 && !InPit(i, sg);
                         for (int k = 0; k + 1 < beams.Length && !banner; k += 2)
                         {
@@ -1893,11 +1893,17 @@ public static class Trackside
                             if (Vector3.Dot(Vector3.Cross(up, mid), len3) < 0f) { var sw3 = ba; ba = bb; bb = sw3; } // names read left to right from the track
                             int adB = BoldAds[(segNo / 3 * 3 + s * 5) % BoldAds.Length]; // one advertiser a run
                             aoOn = false;
+                            // the names in the near-only post layer (hidden beyond ~85 m with the posts, TracksideLod, where a
+                            // 0.7 m name is ~5 px tall); behind them, one quad for the whole segment in the banner's ground
+                            // colour (a texel by its right edge) stands in for them far away: far, 2 triangles a segment
+                            // instead of the rails' 4; near, ~2 a name instead of the W profile's ~64 a segment
                             for (int q = 0; q < nbn; q++)
                             {
                                 Vector3 qa = Vector3.Lerp(ba, bb, (float)q / nbn), qb = Vector3.Lerp(ba, bb, (float)(q + 1) / nbn);
-                                Quad(A, qa + up * yb0, qb + up * yb0, qb + up * yt0, qa + up * yt0, -mid, TracksideArt.Ad(adB));
+                                Quad(Pm, qa + up * yb0, qb + up * yb0, qb + up * yt0, qa + up * yt0, -mid, TracksideArt.Ad(adB));
                             }
+                            Vector3 fa0 = a - da * 0.008f, fb0 = b - db * 0.008f;
+                            Quad(A, fa0 + up * yb0, fb0 + up * yb0, fb0 + up * yt0, fa0 + up * yt0, -mid, TracksideArt.Sub(TracksideArt.Ad(adB), 0.985f, 0.985f, 0.5f, 0.5f));
                             aoOn = true;
                         }
                         if (decals) FootShade(a - da * 0.9f, a + da * 0.15f, b - db * 0.9f, b + db * 0.15f, fenceU / 4f, (fenceU + len) / 4f);
