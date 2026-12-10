@@ -596,6 +596,36 @@ if (args.Length > 0 && args[0] == "slidestop")
     return;
 }
 
+if (args.Length > 0 && args[0] == "stoptime")
+{
+    // Adi, Dec 10: a real F1 car: 322 km/h to 0 in about 4 s, 200 to 0 in 2-2.5 s, 100 to 0 in under 15 m.
+    foreach (int cls in new[] { 0, 1, 2 })
+    foreach (double df in new[] { 0.36, 1.0 })
+    {
+        var parts = new List<string>();
+        foreach (double kmh in new[] { 322.0, 200.0, 100.0 })
+        {
+            var c = CarConfig.ForClass(cls); c.abs = true; c.clA *= df; c.clAX *= df;
+            var car = new FormulaCar(c) { vx = kmh / 3.6 };
+            for (int i = 0; i < 240; i++) { car.vx = kmh / 3.6; car.Step(new CarInput(0, 0.3, 0), H); }
+            double x0 = car.x, pk = 0; int n = 0;
+            while (car.vx > 0.3 && n < 240 * 20) { car.Step(new CarInput(0, 0, 1), H); n++; pk = Math.Max(pk, -car.ax / 9.81); }
+            parts.Add($"{kmh:F0}-0: {n * H:F2} s, {car.x - x0:F0} m, peak {pk:F1} g");
+        }
+        {
+            // Brembo, Monza 2022, Turn 1: 334 -> 76 km/h in 139 m and 2.81 s, 4.3 g
+            var c = CarConfig.ForClass(cls); c.abs = true; c.clA *= df; c.clAX *= df;
+            var car = new FormulaCar(c) { vx = 334 / 3.6 };
+            for (int i = 0; i < 240; i++) { car.vx = 334 / 3.6; car.Step(new CarInput(0, 0.3, 0), H); }
+            double x0 = car.x, pk = 0; int n = 0;
+            while (car.vx > 76 / 3.6) { car.Step(new CarInput(0, 0, 1), H); n++; pk = Math.Max(pk, -car.ax / 9.81); }
+            parts.Add($"334-76: {n * H:F2} s, {car.x - x0:F0} m, peak {pk:F1} g");
+        }
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} downforce {df * 100,3:F0} %: {string.Join(" | ", parts)}");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "wearsides")
 {
     // left / right tyre wear (FormulaCar.WearOf): 3 AI laps of each circuit; a clockwise circuit (mostly right-handers)
