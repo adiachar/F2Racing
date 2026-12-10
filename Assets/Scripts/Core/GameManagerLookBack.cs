@@ -126,8 +126,9 @@ public partial class GameManager
     }
 
     // ---------------------------------------------------------------- screenshots (DebugShots.cs)
-    // ShotsBoot: lookback=1, map=both|radar|full|off (track = full; not saved), tilt=1, side=<m>, twear=<0..1>, ttemp=<C>
-    float shotTWear = -1f, shotTTemp = -1f;
+    // ShotsBoot: lookback=1, map=both|radar|full|off (track = full; not saved), tilt=1, side=<m>, twear=<0..1>, ttemp=<C>,
+    // tsurf=<C over the carcass>, tside=<left-right wear>, tflat= / tgrain= / tblist=<0..1> (front; rear half of it)
+    float shotTWear = -1f, shotTTemp = -1f, shotTSurf, shotTSide, shotTFlat, shotTGrain, shotTBlist;
     void ShotsHudParams(Dictionary<string, string> q)
     {
         shotLookBack = DebugShots.Get(q, "lookback", "0") == "1";
@@ -136,13 +137,19 @@ public partial class GameManager
         if (DebugShots.Get(q, "tilt", "0") == "1") tilt = true;
         shotSide = DebugShots.GetF(q, "side", 0f);
         shotTWear = DebugShots.GetF(q, "twear", -1f); shotTTemp = DebugShots.GetF(q, "ttemp", -1f);
+        shotTSurf = DebugShots.GetF(q, "tsurf", 0f); shotTSide = DebugShots.GetF(q, "tside", 0f);
+        shotTFlat = DebugShots.GetF(q, "tflat", 0f); shotTGrain = DebugShots.GetF(q, "tgrain", 0f); shotTBlist = DebugShots.GetF(q, "tblist", 0f);
     }
     // ShotPlace, after the rivals are spread: the tyre widget's state (twear= wear 0..1 front, rear a little less;
     // ttemp= carcass C, the surface the same), then rival 0 level with the player (1.5 m ahead), shotSide m off the line
     void ShotsAlongside(int i, double hw)
     {
         if (shotTWear >= 0f) { car.wearF = Mathf.Clamp01(shotTWear); car.wearR = Mathf.Clamp01(shotTWear * 0.85f); }
-        if (shotTTemp > 0f) { car.tyreTF = shotTTemp; car.tyreTR = shotTTemp + 6f; car.tyreSF = car.tyreTF; car.tyreSR = car.tyreTR; }
+        if (shotTTemp > 0f) { car.tyreTF = shotTTemp; car.tyreTR = shotTTemp + 6f; car.tyreSF = car.tyreTF + shotTSurf; car.tyreSR = car.tyreTR + shotTSurf; }
+        if (shotTSide != 0f) { car.wearSideF = shotTSide; car.wearSideR = shotTSide * 0.5f; }
+        if (shotTFlat > 0f) { car.flatF = shotTFlat; car.flatR = shotTFlat * 0.5f; }
+        if (shotTGrain > 0f) { car.grainF = shotTGrain; car.grainR = shotTGrain * 0.5f; }
+        if (shotTBlist > 0f) { car.blistF = shotTBlist; car.blistR = shotTBlist * 0.5f; }
         if (shotSide == 0f || rivals.Count == 0 || track == null || line == null) return;
         int N = track.N, j = (i + Mathf.Max(1, (int)System.Math.Round(1.5 / track.ds))) % N;
         double rl = System.Math.Max(-hw, System.Math.Min(hw, line.off[j] + shotSide));
