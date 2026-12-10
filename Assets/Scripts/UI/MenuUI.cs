@@ -271,6 +271,7 @@ public sealed partial class MenuUI
     }
     Choice DrawPage(ref int map, ref int cls, ref int riv, ref int diff, Track loaded, int loadedFor)
     {
+        if (MpScreens.Open) { drawFrame = Time.frameCount; return Choice.None; } // a multiplayer screen is drawn over the menus (MpUiHost)
         SyncAccent();
         var ev = Event.current;
         int f = Time.frameCount;
