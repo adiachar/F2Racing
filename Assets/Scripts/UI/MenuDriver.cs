@@ -28,7 +28,18 @@ public static class MenuProfile
         "India", "Indonesia", "Malaysia", "Singapore", "South Korea", "Vietnam", "Philippines", "Pakistan", "Bangladesh", "Sri Lanka", "Nepal",
         "United Arab Emirates", "Saudi Arabia", "Qatar", "Turkey", "Egypt", "Nigeria", "Kenya", "Chile", "Colombia", "Peru", "Czechia", "Hungary", "Greece", "Romania", "Ukraine",
     };
+    // ISO 3166-1 codes in the same order (the multiplayer account keeps the country as a code: Mp.Account.Country)
+    static readonly string[] IsoCodes =
+    {
+        "", "AR", "AU", "AT", "BE", "BR", "CA", "CN", "DK", "FI", "FR", "DE", "GB", "IE", "IT", "JP", "MX", "MC", "NL", "NZ", "NO",
+        "PL", "PT", "ZA", "ES", "SE", "CH", "TH", "US",
+        "IN", "ID", "MY", "SG", "KR", "VN", "PH", "PK", "BD", "LK", "NP",
+        "AE", "SA", "QA", "TR", "EG", "NG", "KE", "CL", "CO", "PE", "CZ", "HU", "GR", "RO", "UA",
+    };
+    public static string Iso(int c) => c > 0 && c < IsoCodes.Length ? IsoCodes[c] : "";
+    public static int CountryOf(string cc) { if (!string.IsNullOrEmpty(cc)) for (int i = 1; i < IsoCodes.Length; i++) if (IsoCodes[i] == cc) return i; return 0; }
     static bool loaded;
+    public static bool HasName = true;   // a name was typed (false while the field is empty: shown as "Driver")
     public static string Name = "Driver", NumStr = "1", LevelStr = "Level 1", XpStr = "0 / 250 XP", SrStr = "70";
     public static string RacesStr = "0", WinsStr = "0", PodiumsStr = "0", PolesStr = "0";
     public static int Num = 1, Country, Races, Wins, Podiums, Poles, Xp, Level = 1, Grade = 1;
@@ -47,7 +58,8 @@ public static class MenuProfile
     {
         if (loaded) return; loaded = true;
         Name = PlayerPrefs.GetString("drvName", "Driver");
-        if (string.IsNullOrEmpty(Name)) Name = "Driver";
+        HasName = !string.IsNullOrEmpty(Name);
+        if (!HasName) Name = "Driver";
         Num = Mathf.Clamp(PlayerPrefs.GetInt("drvNum", 1), 1, 99);
         Country = Mathf.Clamp(PlayerPrefs.GetInt("drvCountry", 0), 0, Countries.Length - 1);
         Races = PlayerPrefs.GetInt("drvRaces", 0); Wins = PlayerPrefs.GetInt("drvWins", 0);
@@ -73,7 +85,8 @@ public static class MenuProfile
         Load();
         if (s == null) s = "";
         PlayerPrefs.SetString("drvName", s);
-        Name = s.Length == 0 ? "Driver" : s;
+        HasName = s.Length > 0;
+        Name = HasName ? s : "Driver";
     }
     public static string Typed => PlayerPrefs.GetString("drvName", "Driver");
     public static void SetNum(int n) { Load(); Num = Mathf.Clamp(n, 1, 99); PlayerPrefs.SetInt("drvNum", Num); Build(); }
@@ -316,9 +329,11 @@ public sealed partial class MenuUI
 
         // name and number on one row, country under them (every ‹ › is a 44-unit target)
         float numW = Mathf.Min(U(130), iw * 0.42f), nameW = iw - numW - U(14);
-        UiKit.Kicker(new Rect(ix, y, nameW, U(13)), "Name", 8.5f);
+        bool locked = NameLocked;
+        UiKit.Kicker(new Rect(ix, y, nameW, U(13)), locked ? "Racing name" : "Name", 8.5f);
         UiKit.Kicker(new Rect(ix + nameW + U(14), y, numW, U(13)), "Number", 8.5f);
-        NameField(new Rect(ix, y + U(15), nameW, U(40)));
+        if (locked) LockedName(new Rect(ix, y + U(15), nameW, U(40)), false);
+        else NameField(new Rect(ix, y + U(15), nameW, U(40)));
         int num = UiKit.Stepper(new Rect(ix + nameW + U(14), y + U(15), numW, U(40)), MenuProfile.NumStr, MenuProfile.Num - 1, 99) + 1;
         if (num != MenuProfile.Num) MenuProfile.SetNum(num);
         y += U(64);
@@ -369,10 +384,20 @@ public sealed partial class MenuUI
     }
 
     // shot mode (DebugShots.cs menu=home|driver): open a menu page
-    internal static int ShotFirst, ShotCustCat;   // DebugShots menu=welcome (1) | custom (2): the first-launch pages; custcat=0..4
+    // DebugShots menu=welcome (1) | custom (2): the first-launch pages; custcat=0..4 (the kit's category), or on the welcome
+    // page: 0 nothing typed, 1 a name and a country, 2 signed in (the racing name read-only), 3 the Driver page signed in
+    internal static int ShotFirst, ShotCustCat;
     internal void ShotPage(bool driver)
     {
-        if (ShotFirst > 0) { creditsDone = true; if (ShotFirst == 1) { page = Page.Welcome; welcomeT0 = Time.unscaledTime; } else { GoPage(Page.Customize); custCat = Mathf.Clamp(ShotCustCat, 0, CatCount - 1); } return; }
+        if (ShotFirst == 1)
+        {
+            creditsDone = true; OpenWelcome();
+            if (ShotCustCat >= 1) { MenuProfile.SetName(ShotCustCat == 1 ? "Adi" : "Speedy_Adi"); nameTyped = MenuProfile.Name; MenuProfile.SetCountry(29); }
+            if (ShotCustCat >= 2) lockedShot = true;
+            if (ShotCustCat == 3) GoPage(Page.Driver);
+            return;
+        }
+        if (ShotFirst > 0) { creditsDone = true; GoPage(Page.Customize); custCat = Mathf.Clamp(ShotCustCat, 0, CatCount - 1); return; }
         if (driver) GoPage(ShotHelmetFlag ? Page.Helmet : Page.Driver); else GoHome();
     }
     internal void ShotSetup(bool more) { mode = ModeQuick; GoPlay(StepSetup, 1); setupMore = more; } // DebugShots menu=setup more=0|1
@@ -390,11 +415,53 @@ public sealed partial class MenuUI
 
     // the name: an IMGUI text field (the on-screen keyboard opens on a phone) on a grey slanted plate (white with a red
     // frame while typing)
-    void NameField(Rect r)
+    void NameField(Rect r, string hint = "Driver")
     {
         EnsureNameStyle();
         if (nameTyped == null) nameTyped = MenuProfile.Typed;
-        NameFieldDraw(r);
+        NameFieldDraw(r, hint);
+    }
+
+    // one name everywhere (Adi, Dec 10: "is the name asked twice?"): signed in to multiplayer, the racing name (unique,
+    // checked by the server, changed in Multiplayer) is the driver's name in races, on Home and on the Driver page, shown
+    // read-only; offline, the name typed here (it fills the racing-name field when multiplayer is opened later)
+    bool lockedShot;   // screenshots: the read-only racing name without a server
+    string racerName = ""; bool racerDue = true; Page racerPage = (Page)(-1);
+    bool NameLocked => lockedShot || racerName.Length > 0;
+
+    // each menu frame: the racer's name read again on a page change or after the multiplayer screens (racerDue), and put in
+    // the profile when it differs (otherwise an int and a string compare, no allocation)
+    void SyncAccount()
+    {
+        if (page != racerPage) { racerPage = page; racerDue = true; }
+        if (racerDue) { racerDue = false; racerName = MpMenu.RacerName(); }
+        if (racerName.Length > 0 && racerName != MenuProfile.Name) { MenuProfile.SetName(racerName); nameTyped = racerName; PlayerPrefs.Save(); }
+    }
+
+    // the country chosen here also on the racer (the hub's chip and room seats show the account's country code)
+    static readonly System.Action<bool> countrySent = ok => { };
+    static void PushCountry()
+    {
+        if (!MpScreens.SignedIn) return;
+        string cc = MenuProfile.Iso(MenuProfile.Country);
+        if (cc != global::Mp.Account.Country) global::Mp.Account.SetCountry(cc, countrySent);
+    }
+
+    // the racing name, read-only: the name, a lock, and "Multiplayer" where it is changed (tag: room for the word)
+    static readonly int GlyphLock = UiKit.GlyphIndex("lockc");
+    void LockedName(Rect r, bool tag)
+    {
+        UiKit.Slant(r, UiKit.Chip);
+        float sk = UiKit.SlantW(r.height), x = r.x + sk + U(8), right = r.xMax - sk - U(8);
+        float g = U(15);
+        UiKit.Glyph(new Rect(right - g, r.center.y - g * 0.5f, g, g), GlyphLock, UiKit.InkMuted);
+        right -= g + U(6);
+        if (tag)
+        {
+            UiKit.Text(new Rect(right - U(90), r.y, U(90), r.height), "Multiplayer", UiKit.Semi, 9.5f, UiKit.InkMuted, TextAnchor.MiddleRight);
+            right -= U(96);
+        }
+        UiKit.Text(new Rect(x, r.y, right - x, r.height), MenuProfile.Name, UiKit.HeavyItalic, 15f, UiKit.Fg);
     }
     void EnsureNameStyle()
     {
@@ -414,7 +481,7 @@ public sealed partial class MenuUI
             GUI.skin.settings.selectionColor = UiKit.A(UiKit.Red, 0.25f);
         }
     }
-    void NameFieldDraw(Rect r)
+    void NameFieldDraw(Rect r, string hint)
     {
         bool focused = GUIUtility.keyboardControl != 0; // the only keyboard control on the page (no per-frame string)
         if (focused) UiKit.SlantFrame(r, UiKit.Red, UiKit.Paper, Mathf.Max(2f, Mathf.Round(U(1.4f))));
@@ -423,6 +490,6 @@ public sealed partial class MenuUI
         var fr = new Rect(r.x + sk + U(8), r.y, r.width - 2f * sk - U(12), r.height);
         string s = GUI.TextField(fr, nameTyped, 16, nameStyle);
         if (s != nameTyped) { nameTyped = s; MenuProfile.SetName(s.Trim()); }
-        if (!focused && nameTyped.Length == 0) UiKit.Text(fr, "Driver", UiKit.HeavyItalic, 15f, UiKit.InkMuted);
+        if (!focused && nameTyped.Length == 0) UiKit.Text(fr, hint, UiKit.HeavyItalic, 15f, UiKit.InkMuted);
     }
 }
