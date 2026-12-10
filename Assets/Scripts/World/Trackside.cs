@@ -1849,7 +1849,12 @@ public static class Trackside
                         // galvanised rail sections of ~4 m (zinc mottling, splice bolts, grime low down)
                         var rs = TracksideArt.Sw(TracksideArt.Steel);
                         int nr = Mathf.Max(1, Mathf.RoundToInt(len / 4f));
-                        for (int k = 0; k + 1 < beams.Length; k += 2)
+                        // Medium up, where no catch fence carries boards: sponsor banners tied over the rails, as on the
+                        // guardrails of a real circuit (runs of three segments, every third run). A banner hides the rails'
+                        // fronts, so those are not built there: the banner's 2 triangles a name replace ~16 a metre of W
+                        // profile and stand-in, and a bannered stretch costs fewer triangles than a bare one.
+                        bool banner = !low && !fz && (segNo / 3 + s) % 3 == 1 && !InPit(i, sg);
+                        for (int k = 0; k + 1 < beams.Length && !banner; k += 2)
                         {
                             float yb = beams[k], yt = beams[k + 1];
                             if (dirty && k == 0) tint = new Color(0.72f, 0.69f, 0.64f);
@@ -1878,10 +1883,9 @@ public static class Trackside
                         }
                         postCarry = d - len;
                         topY = beams[beams.Length - 1];
-                        // Medium up, where no catch fence carries boards: sponsor banners tied over the rails, as on the
-                        // guardrails of a real circuit: runs of three segments, every third run, one 4:1 name every ~2.8 m,
-                        // 1.5 cm in front of the ridges. Two triangles a name in the atlas mesh: no draw call.
-                        if (!low && !fz && (segNo / 3 + s) % 3 == 1 && !InPit(i, sg))
+                        // the banner: one 4:1 name every ~2.8 m, 1.5 cm in front of the ridges, over both beams (atlas mesh,
+                        // no draw call); the rails' back plate and the posts stay
+                        if (banner)
                         {
                             float yb0 = beams[0] - 0.02f, yt0 = beams[beams.Length - 1] + 0.02f;
                             int nbn = Mathf.Max(1, Mathf.RoundToInt(len / ((yt0 - yb0) * 4f)));
@@ -2264,13 +2268,11 @@ public static class Trackside
         // ---------------------------------------------------------------- advertising boards on the straights
         {
             // Blocks of 4 boards every ~120 m: on the straights (alternating sides) and, Medium up, on the outside of the
-            // gentle bends too (where a real circuit hangs them, facing the cars and the TV cameras). The cap: 40 / 90 on
-            // Low / Medium, High and Ultra 15 / 18 a km of lap (at least 90); when a lap has more candidate blocks than
-            // that, an evenly spaced pick is taken first, so the boards spread over the whole lap instead of running out
-            // before its end. (Monza 90 from 30 places, Spa 105 from 31, Suzuka 60 from 16 on High.)
+            // gentle bends too (where a real circuit hangs them, facing the cars and the TV cameras). The cap stays 40 / 90
+            // (Low / Medium up); when a lap has more candidate blocks than that, an evenly spaced pick is taken first, so
+            // the boards spread over the whole lap instead of running out before its end.
             int adCount = 0, adNo = 0, sideToggle = 0;
-            int maxBoards = low ? 40 : high ? Mathf.Max(90, Mathf.RoundToInt((float)t.length * (ultra ? 0.018f : 0.015f))) : 90; // High / Ultra: 15 / 18 a km (~26 triangles each, no draw call)
-            const int perBlock = 4;
+            int maxBoards = low ? 40 : 90; const int perBlock = 4;
             int startSkip = Mathf.CeilToInt(130f / ds);
             int blockStep = Mathf.Max(perBlock * 3 + 1, Mathf.RoundToInt(120f / ds));
             int bStep = Mathf.Max(2, Mathf.RoundToInt(6f / ds));
