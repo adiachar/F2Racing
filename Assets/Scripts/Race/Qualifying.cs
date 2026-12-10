@@ -170,6 +170,7 @@ public partial class GameManager
         bestLap = lastLap = null; lapNo = 1;
         quali = new Qualifying(MenuUI.QualiMinutes[ui.qualiIdx] * 60.0, MapNames[mapIdx], System.Environment.TickCount);
         quali.AddPlayer(Season.PlayerName, InSeasonRound ? Season.Teams[Season.Data.team] : "", InSeasonRound ? Season.TeamColour(Season.Data.team) : new Color(1f, 0.25f, 0.2f));
+        CalibrateQualiPace(); // the AI's real lap vs its profile, once per session (QualiPace.cs)
         foreach (var who in WeekendField()) quali.AddRival(who, BaseLap(who));
         qFlagLap = -1; qPrevTime = raceTime;
         Flash($"Qualifying  ·  {MenuUI.QualiMinutes[ui.qualiIdx]} min");
@@ -183,21 +184,24 @@ public partial class GameManager
     }
     static List<DriverProfile> PaceOrder(List<DriverProfile> l) { var o = new List<DriverProfile>(l); o.Sort((a, b) => b.pace.CompareTo(a.pace)); return o; }
 
-    // a rival's clean qualifying lap here: his own speed profile on this line, as AiDriver builds it, plus a little
-    // for the driving itself (the AI never quite matches its profile)
+    // a rival's clean qualifying lap here: his own speed profile on this line, as AiDriver builds it, scaled by how much
+    // slower the AI really drives than its profile (QualiPace.cs: measured once per session)
+    readonly double[] qRatios = { 1.03, 1.03, 1.03 };
+    CarConfig QualiCar()
+    {
+        var rc = CarConfig.ForClass(classIdx); ScaleAero(rc); rc.compound = Weather.PhysicsCompound(Weather.BestSet());
+        return rc;
+    }
+    AiTuning QualiTune() { var tune = AiTuning.ForGame(builtFor, classIdx, AeroPct); tune.grip *= Weather.TrackFactor(Weather.BestSet(), 1); return tune; } // as the race's rivals (GameManager.SetupRivals)
+    void CalibrateQualiPace()
+    {
+        var tune = QualiTune(); double diff = DiffScale[diffIdx];
+        QualiPace.Measure(track, line, QualiCar, tune, diff, qRatios, WorldBuilder.Height);
+    }
     double BaseLap(DriverProfile who)
     {
-        int set = Weather.BestSet();
-        var rc = CarConfig.ForClass(classIdx); ScaleAero(rc); rc.compound = Weather.PhysicsCompound(set);
-        var tune = AiTuning.ForGame(builtFor, classIdx, AeroPct); tune.grip *= Weather.TrackFactor(set, 1); // as the race's rivals (GameManager.SetupRivals)
-        double diff = DiffScale[diffIdx];
-        double grip = tune.grip * diff * (0.86 + 0.14 * who.pace), brake = tune.brakeUse * diff * (0.84 + 0.16 * who.pace);
-        var keepS = line.speed; var keepB = line.braking; var keepP = line.phase; var keepC = line.vCorner; double keepT = line.lapTime;
-        var keepD = line.deploy; var keepE = line.soc;
-        line.SpeedProfile(rc, grip, brake);
-        double t = line.lapTime;
-        line.speed = keepS; line.braking = keepB; line.phase = keepP; line.vCorner = keepC; line.lapTime = keepT; line.deploy = keepD; line.soc = keepE;
-        return (t > 0 ? t : RefLap()) * 1.012;
+        double t = QualiPace.ProfileLap(line, QualiCar(), QualiTune(), DiffScale[diffIdx], who.pace);
+        return t > 0 ? QualiPace.Lap(t, who.pace, qRatios) : RefLap() * 1.03;
     }
 
     // SetupRivals: the field for this session (null = the quick race's own picks). May change the car count.

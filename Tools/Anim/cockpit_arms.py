@@ -12,6 +12,8 @@
 #    DriverModel's IK puts the wrist there;
 #  * sleeves: the pack's upper arm / forearm, mapped joint by joint onto DriverGeo's shoulder / elbow / wrist (stretched
 #    along each bone to its length, the forearm's twist halfway between the upper arm's and the hand's, as DriverGeo);
+#  * the sleeve's white cuff (clean_cuff): a straight 15 mm band on the white swatch (the coarse sleeve made the painted
+#    strip ragged) and the glove pulled in under the sleeve (its gauntlet poked out through the cuff in red);
 #  * three meshes: [0] the cockpit view (glove LOD 0, sleeves LOD 1, ~4.2k triangles), [1] every other view (LOD 2 of
 #    both, ~0.4k), [2] the open right glove for the win wave (DriverWave.cs; LOD 0 as it is, in its own frame, unskinned),
 #    [3] / [4] the menu driver's helmet near / far (LOD 0 / 1, unskinned, in the helmet stand-in's frame); vertex attributes as People2 / People2Hero read them (atlas uv, region, accent, occlusion = how deep in
@@ -323,6 +325,167 @@ def merge(*parts):
     return out
 
 
+def swatch_uv(pk):
+    """the suit's two solid swatch texels (anny/suit_paint.py: white = the collar's, the most common uv of the suit's
+    LOD 0 faces above the shoulders, alpha 1 = the trim colour; red = the next one, two swatch widths (1/32 of the suit
+    tile = 1/64 of the atlas) to its right, alpha 0.5 = the team colour, the same grey as the painted cloth)"""
+    m = pk['lods'][0]; hi = (m['P'][:, 1] > 1.40) & (m['reg'] != RGlove)
+    u, c = np.unique(m['UV'][hi], axis=0, return_counts=True); w = u[np.argmax(c)]
+    r = w.copy(); r[0] = int(round(w[0] + 65535 / 64))
+    return w, r
+
+
+def ray_hit(O, D, tri):
+    """the nearest hit (t > 0) of each ray O + t D on the triangles tri (n, 3, 3); inf where it misses"""
+    v0 = tri[:, 0]; e1 = tri[:, 1] - v0; e2 = tri[:, 2] - v0; out = np.full(len(O), np.inf)
+    for i in range(len(O)):
+        p = np.cross(D[i], e2); det = (e1 * p).sum(1); ok = np.abs(det) > 1e-12; inv = 1.0 / np.where(ok, det, 1.0)
+        tv = O[i] - v0; u = (tv * p).sum(1) * inv; q = np.cross(tv, e1); v = (q @ D[i]) * inv; t = (e2 * q).sum(1) * inv
+        h = ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-5)
+        if h.any(): out[i] = t[h].min()
+    return out
+
+
+def clean_cuff(m, bind, wuv, band=0.015, margin=0.016, cut=True):
+    """(Adi, cockpit view: "this should be like a white band and not red should come in") the sleeve's white cuff: on the
+    cockpit mesh's coarse sleeve (LOD 1, 2-7 cm triangles) the 13 mm painted strip came out ragged (painted white up to
+    14 mm into the cloth before it, red teeth into it), and the glove's gauntlet poked out through it in red. Per arm,
+    along the forearm (elbow -> wrist): the sleeve's open end found per direction round the arm; the faces cut along a
+    line `band` from it (everything past it on the white swatch texel: a clean band in the trim colour, straight edge)
+    and along a line `margin` before that (the cloth between on the red swatch texel: the same tinted red as the
+    painted cloth, without the painted strip's ragged edge); the glove inside the sleeve pulled in under the cloth
+    (3 mm inside it). wuv = (white uv, red uv). cut=False: only the glove (the far mesh)."""
+    P, I = m['P'].copy(), m['I']
+    out = {k: list(m[k]) for k in ('P', 'N', 'UV', 'reg', 'acc', 'bone', 'bw', 'occ')}
+    NS = 24; f = np.full(len(P), -1.0)
+    for s, sg in ((0, -1.0), (1, 1.0)):
+        ep, wq = bind[3 + 3 * s][0], bind[4 + 3 * s][0]
+        ax = nz(wq - ep); e1 = nz(np.cross(ax, [0.0, 1.0, 0.0])); e2 = np.cross(ax, e1); Lf = np.linalg.norm(wq - ep)
+        side = (P[:, 0] * sg) > 0
+        sv = side & (m['reg'] != RGlove); gv = side & (m['reg'] == RGlove)
+        d = P - ep; along = d @ ax; th = np.arctan2(d @ e2, d @ e1); r = np.hypot(d @ e1, d @ e2)
+        # the sleeve's open end at the wrist: boundary edges of the position-welded sleeve (uv seams are not edges)
+        key = np.round(P, 6); _, wid = np.unique(key, axis=0, return_inverse=True); wid = wid.reshape(-1)
+        sf = I[sv[I].all(1)]
+        e = np.sort(np.concatenate([wid[sf[:, [0, 1]]], wid[sf[:, [1, 2]]], wid[sf[:, [2, 0]]]]), 1)
+        ue, cnt = np.unique(e, axis=0, return_counts=True); bnd = np.unique(ue[cnt == 1].ravel())
+        rep = np.zeros(wid.max() + 1, int); rep[wid] = np.arange(len(wid))
+        bv = rep[bnd]; bv = bv[along[bv] > 0.6 * Lf]
+        if len(bv) < 6: print('  cuff: no sleeve end found (%s)' % ('LR'[s])); continue
+        # the end's distance along the arm per direction (24 sectors, mean and farthest; empty ones from their
+        # neighbours, periodic)
+        sec = ((th + np.pi) / (2 * np.pi) * NS).astype(int) % NS
+        def per_sector(fn):
+            v_ = np.full(NS, np.nan)
+            for k in range(NS):
+                q = bv[sec[bv] == k]
+                if len(q): v_[k] = fn(along[q])
+            ok = ~np.isnan(v_); xs = np.arange(NS)
+            return np.interp(xs, np.r_[xs[ok] - NS, xs[ok], xs[ok] + NS], np.r_[v_[ok], v_[ok], v_[ok]])
+        endv, endx = per_sector(np.mean), per_sector(np.max)
+        def at(tab, t):
+            x = (t + np.pi) / (2 * np.pi) * NS - 0.5
+            i0 = np.floor(x).astype(int); w = x - i0
+            return tab[i0 % NS] * (1 - w) + tab[(i0 + 1) % NS] * w
+        E = at(endv, th)
+        # the glove under the cloth: each glove vertex inside the sleeve (up to its farthest end in that direction)
+        # no further out than the sleeve's surface straight out from the forearm's axis, less 3 mm (a ray from the
+        # axis through the vertex; the coarse sleeve's flat faces sit up to 3 mm inside its own vertices)
+        sf = I[sv[I].all(1)]; sf = sf[along[sf].max(1) > 0.4 * Lf]
+        g = np.where(gv & (along > 0.4 * Lf) & (along < at(endx, th) + 0.003))[0]
+        perp = d[g] - np.outer(along[g], ax); hit = ray_hit(ep + np.outer(along[g], ax), perp / r[g][:, None], P[sf])
+        q = r[g] > hit - 0.003; g, perp, hit = g[q], perp[q], hit[q]
+        if len(g):
+            P[g] = ep + np.outer(along[g], ax) + perp * ((hit - 0.003) / r[g])[:, None]
+        # then the glove's faces too: where a point on one is still outside the cloth well inside the sleeve (the
+        # glove's faces span the sleeve's hollows), its corners inside the sleeve pulled in further, a few passes
+        gfa = I[gv[I].all(1)]; gfa = gfa[(along[gfa].max(1) > 0.4 * Lf) & (along[gfa].min(1) < endx.max() + 0.003)]
+        bc = np.array([[a_, b_, 1 - a_ - b_] for a_ in np.linspace(0, 1, 6) for b_ in np.linspace(0, 1, 6) if a_ + b_ <= 1])
+        for _ in range(6):
+            pq = np.einsum('kj,fjc->fkc', bc, P[gfa]).reshape(-1, 3); fq = np.repeat(np.arange(len(gfa)), len(bc))
+            dq = pq - ep; aq = dq @ ax; pp = dq - np.outer(aq, ax); rq = np.linalg.norm(pp, axis=1)
+            k = np.where(aq < at(endv, np.arctan2(dq @ e2, dq @ e1)) - 0.003)[0]
+            hq = ray_hit(ep + np.outer(aq[k], ax), pp[k] / rq[k][:, None], P[sf]); bad = rq[k] > hq - 0.002
+            if not bad.any(): break
+            need = {}
+            for j in np.where(bad)[0]:
+                sc = (hq[j] - 0.003) / rq[k[j]]
+                for v in gfa[fq[k[j]]]:
+                    if along[v] < at(endx, th[v:v + 1])[0] + 0.003: need[wid[v]] = min(need.get(wid[v], 1.0), sc)
+            if not need: break
+            need = {v: need[wid[v]] for v in np.where(gv & np.isin(wid, list(need)))[0]}   # (every copy of a position)
+            for v, sc in need.items():
+                a_ = (P[v] - ep) @ ax; P[v] = ep + a_ * ax + (P[v] - ep - a_ * ax) * sc; out['P'][v] = P[v]
+            g = np.union1d(g, list(need))
+        print('  cuff %s: sleeve end %.0f-%.0f mm along the forearm (%.0f mm long), glove pulled in under it at %d vertices'
+              % ('LR'[s], 1000 * endv.min(), 1000 * endx.max(), 1000 * Lf, len(g)))
+        f = np.where(sv, along - (E - band), f)
+    if not cut:
+        m = dict(m); m['P'] = np.array(out['P']); return m
+    fl = list(f)
+    def split(tris, lv):
+        """faces cut along f = lv: (faces above, faces below); new vertices shared along an edge, f = lv"""
+        cache = {}
+        def mid(a, b):
+            k = (min(a, b), max(a, b))
+            if k in cache: return cache[k]
+            t = (fl[a] - lv) / (fl[a] - fl[b])
+            out['P'].append(out['P'][a] * (1 - t) + out['P'][b] * t)
+            out['N'].append(nz(out['N'][a] * (1 - t) + out['N'][b] * t))
+            out['UV'].append(np.round(out['UV'][a].astype(float) * (1 - t) + out['UV'][b].astype(float) * t).astype(out['UV'][a].dtype))
+            out['reg'].append(out['reg'][a]); out['acc'].append(out['acc'][a]); out['occ'].append(out['occ'][a] * (1 - t) + out['occ'][b] * t)
+            wb = {}
+            for v, ww in ((a, 1 - t), (b, t)):
+                for j, w in zip(out['bone'][v], out['bw'][v]):
+                    if w > 0: wb[int(j)] = wb.get(int(j), 0.0) + w * ww
+            top = sorted(wb.items(), key=lambda kv: -kv[1])[:4]; tot = sum(w for _, w in top)
+            bo = np.zeros(4, int); bw = np.zeros(4)
+            for i, (j, w) in enumerate(top): bo[i] = j; bw[i] = w / tot
+            out['bone'].append(bo); out['bw'].append(bw); fl.append(lv)
+            cache[k] = len(out['P']) - 1; return cache[k]
+        up, dn = [], []
+        for tri in tris:
+            sgn = [fl[v] > lv + 1e-7 for v in tri]
+            if all(sgn): up.append(list(tri)); continue
+            if not any(sgn) or all(fl[v] > lv - 1e-7 for v in tri): (up if sum(sgn) else dn).append(list(tri)); continue
+            # the vertex alone on its side, then the other two (winding kept); a vertex on the line goes with the upper
+            sgn = [fl[v] > lv - 1e-7 for v in tri]
+            lone = [i for i in range(3) if sgn[i] == (sum(sgn) == 1)][0]
+            a, b, c = tri[lone], tri[(lone + 1) % 3], tri[(lone + 2) % 3]
+            ab = b if abs(fl[b] - lv) < 1e-7 else mid(a, b); ac = c if abs(fl[c] - lv) < 1e-7 else mid(a, c)
+            one, two = [a, ab, ac], [[ab, b, c], [ab, c, ac]]
+            if sgn[lone]: up.append(one); dn.extend(two)
+            else: dn.append(one); up.extend(two)
+        return up, dn
+    pos, neg = split(I, 0.0)
+    mar, neg = split(neg, -margin)
+    if os.environ.get('CUFF_DIAG'):   # (how far before the margin's line the painted white still reaches)
+        from PIL import Image
+        A = np.asarray(Image.open(os.path.join(ROOT, 'Assets', 'Resources', 'People2', 'people2_atlas.png')))[..., 3]
+        H_, W_ = A.shape; worst = 0.0; bc = np.array([[a_, b_, 1 - a_ - b_] for a_ in np.linspace(0, 1, 9) for b_ in np.linspace(0, 1, 9) if a_ + b_ <= 1])
+        for t in neg:
+            fv = np.array([fl[v] for v in t])
+            if fv.min() < -0.08 or not (np.array([out['reg'][v] for v in t]) != RGlove).all(): continue
+            uv = np.array([out['UV'][v] for v in t], float) / 65535.0; q = bc @ uv; fq = bc @ fv
+            al = A[((1 - q[:, 1]) * H_).astype(int).clip(0, H_ - 1), (q[:, 0] * W_).astype(int).clip(0, W_ - 1)]
+            if (al > 200).any(): worst = min(worst, fq[al > 200].min() + margin)
+        print('  cuff diag: painted white on the cloth up to %.1f mm before the margin line' % (-1000 * worst))
+    # the band's and the margin's faces on their own copies of their vertices, on the white / red texel
+    def recolour(tris, uv):
+        cp = {}
+        for v in sorted({v for t in tris for v in t}):
+            cp[v] = len(out['P'])
+            for k in out: out[k].append(out[k][v] if k != 'UV' else np.asarray(uv, dtype=out['UV'][v].dtype))
+            fl.append(fl[v])
+        return [[cp[v] for v in t] for t in tris]
+    pos = recolour(pos, wuv[0]); mar = recolour(mar, wuv[1])
+    res = {k: np.array(v) for k, v in out.items()}
+    T = np.array(neg + mar + pos, int); res['I'] = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 2] != T[:, 0])]
+    print('  cuff: %d faces on the white band (%.0f mm), %d on the plain red before it (%.0f mm), %d vertices in all'
+          % (len(pos), 1000 * band, len(mar), 1000 * margin, len(res['P'])))
+    return res
+
+
 def build(steer=0.0):
     pk = read_pack()
     grips = {}
@@ -331,13 +494,14 @@ def build(steer=0.0):
         print(side, 'fingers (MCP, PIP, DIP deg):', {f: a.tolist() for f, a in G.angles.items()}, 'grip in hand', G.gih.round(4))
     gih = (grips['Left'].gih + grips['Right'].gih) * 0.5
     for G in grips.values(): G.gih = gih
-    near = merge(build_part(pk, 0, 'glove', grips, steer), build_part(pk, 1, 'sleeve', grips, steer))
-    far = merge(build_part(pk, 2, 'glove', grips, steer), build_part(pk, 2, 'sleeve', grips, steer))
-    print('cockpit mesh: %d vertices, %d triangles; far mesh: %d vertices, %d triangles' % (len(near['P']), len(near['I']), len(far['P']), len(far['I'])))
     # the bind pose (rest wheel, the arms' grip point): DriverGeo's 8 bones
     wp, wr = rest_wheel(); bind = [(np.zeros(3), np.eye(3)), (HEAD_PIVOT, np.eye(3))]
     for s in (0, 1):
         b = solve_arm(s, wp, wr, gih); bind += [b['upper'], b['fore'], b['hand']]
+    near = merge(build_part(pk, 0, 'glove', grips, steer), build_part(pk, 1, 'sleeve', grips, steer))
+    far = merge(build_part(pk, 2, 'glove', grips, steer), build_part(pk, 2, 'sleeve', grips, steer))
+    near = clean_cuff(near, bind, swatch_uv(pk)); far = clean_cuff(far, bind, None, cut=False)
+    print('cockpit mesh: %d vertices, %d triangles; far mesh: %d vertices, %d triangles' % (len(near['P']), len(near['I']), len(far['P']), len(far['I'])))
     wave = wave_glove(pk)
     print('wave glove: %d vertices, %d triangles' % (len(wave['P']), len(wave['I'])))
     hn, hf = helmet_part(pk, 0), helmet_part(pk, 1)
