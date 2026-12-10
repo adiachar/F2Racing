@@ -513,6 +513,32 @@ if (args.Length > 0 && args[0] == "stops")
     return;
 }
 
+if (args.Length > 0 && args[0] == "threshold")
+{
+    // ABS off, a driver at the threshold: the pedal eased each tick to just below the lock point (a skilled foot), vs
+    // full pedal locked, vs ABS. All classes, 36 % downforce, from 100 / 200 km/h.
+    foreach (int cls in new[] { 0, 1, 2 })
+    {
+        var parts = new List<string>();
+        foreach (double kmh in new[] { 100.0, 200.0 })
+        foreach (string mode in new[] { "abs", "locked", "threshold" })
+        {
+            var c = CarConfig.ForClass(cls); c.abs = mode == "abs"; c.clA *= 0.36; c.clAX *= 0.36;
+            var car = new FormulaCar(c) { vx = kmh / 3.6 };
+            for (int i = 0; i < 240; i++) { car.vx = kmh / 3.6; car.Step(new CarInput(0, 0.3, 0), H); }
+            double x0 = car.x, p = 1; int n = 0;
+            while (car.vx > 0.3 && n < 240 * 20)
+            {
+                car.Step(new CarInput(0, 0, mode == "threshold" ? p : 1), H); n++;
+                if (mode == "threshold") p = car.lockF || car.lockR ? p * 0.97 : Math.Min(1, p * 1.004);
+            }
+            parts.Add($"{kmh:F0} {mode} {car.x - x0:F1}m");
+        }
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {string.Join("  ", parts)}");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "wearsides")
 {
     // left / right tyre wear (FormulaCar.WearOf): 3 AI laps of each circuit; a clockwise circuit (mostly right-handers)
