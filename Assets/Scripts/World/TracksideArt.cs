@@ -58,7 +58,7 @@ public static class TracksideArt
         new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255),
         new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255), new Color32(128, 128, 128, 255),
         // 48, 49: the start lights' lamps switched off (dark red and dark green glass)
-        new Color32(70, 13, 13, 255), new Color32(13, 50, 28, 255),
+        new Color32(44, 9, 9, 255), new Color32(9, 32, 19, 255),
     };
 
     // UV rect (u0, v0, u1, v1) of a swatch: a single point at the cell centre
@@ -1036,8 +1036,8 @@ public static class TracksideArt
         lightsLit = litCount;
         lightsGo.SetActive(litCount > 0);
         if (litCount == 0) return;
-        Color32 hot = new Color32(255, 150, 110, 255), red = new Color32(255, 26, 14, 255), glow = new Color32(255, 34, 16, 120),
-                edge = new Color32(255, 34, 16, 0), off = new Color32(0, 0, 0, 0);
+        Color32 hot = new Color32(255, 84, 48, 255), red = new Color32(244, 10, 6, 255), glow = new Color32(255, 22, 10, 96),
+                edge = new Color32(255, 22, 10, 0), off = new Color32(0, 0, 0, 0);
         for (int q = 0; q < SlLamps; q++)
         {
             bool on = (q % 10) / 2 < litCount; int b = q * SlPer;
