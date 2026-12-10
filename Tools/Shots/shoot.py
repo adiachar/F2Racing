@@ -313,6 +313,8 @@ def run(args):
             nonlocal errors
             if m.type == "error":
                 errors += 1
+                if "Exception" in m.text:
+                    meta["exceptions"] = meta.get("exceptions", 0) + 1
             LOG.write(f"[{time.time() - T0:7.1f}s] console.{m.type}: {m.text.rstrip()}\n")
             LOG.flush()
             text = m.text.strip()
@@ -435,6 +437,9 @@ def run(args):
     if len(shots) > 1 or (shots and not args.menu):
         contact_sheet(shots, labels, os.path.join(args.out, "contact_sheet.png"), cols=args.cols)
     log(f"done: {len(shots)} image(s), {errors} console error(s); log {os.path.join(args.out, 'console.log')}")
+    if args.strict and meta.get("exceptions"):
+        log(f"STRICT: FAIL, {meta['exceptions']} exception(s) in the game's console (console.log)")
+        return 1
     return 1 if meta.get("error") else 0
 
 
@@ -466,6 +471,7 @@ def main():
     ap.add_argument("--chrome", default=CHROME)
     ap.add_argument("--headed", action="store_true")
     ap.add_argument("--verbose", action="store_true", help="print every console line")
+    ap.add_argument("--strict", action="store_true", help="exit 1 when the game logged an exception (smoke tests)")
     ap.add_argument("--preset", choices=sorted(PRESETS), help="ready-made spot set: sun, sun-evening, sparks, lod (see PRESETS)")
     args = ap.parse_args()
     if args.preset:

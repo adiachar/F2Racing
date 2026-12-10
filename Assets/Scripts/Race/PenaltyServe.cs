@@ -139,7 +139,7 @@ public partial class GameManager
     // ---------------------------------------------------------------- every frame (RcFrame)
     void PsFrame(float dt)
     {
-        if (shotFreeze) { PsShot(); return; }
+        if (shotFreeze && !shotRun) { PsShot(); return; }   // (film=race runs the real frame: the Back to track smoke test)
         bool rejoin = psRejoin > 0 && !playground && rivals.Count > 0;
         bool live = (PsOn || rejoin) && !ui.Showing && !replaying && track != null && idx >= 0;
         if (!live) { psServing = false; psAuto = 0; psRejoin = 0; if (psGhost || psVis > 0f) { psGhost = psFading = false; psVis = 0f; } PsLook(); return; }

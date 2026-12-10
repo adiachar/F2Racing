@@ -10,7 +10,9 @@
 //   ev      timed player events, comma list of t0:t1:kind:value (s from the film start):
 //           p = pace x value (1.12 = too fast into a corner: understeer), g = throttle held at value (power oversteer;
 //           the steering keeps chasing the line, so it counter-steers), l = line offset +value m (run wide / cut in),
-//           b = brake held at value (a lock-up / late brake)
+//           b = brake held at value (a lock-up / late brake), r = the Back to track button pressed once at t0
+//   flags   0 = the session without race control (Settings > Flags & safety car Off, as qualifying has none)
+//   Smoke test (Tools/Shots/shoot.py --strict fails on any exception in the console): CLAUDE.md, "Before every push"
 //   tcoff   1 = the player's traction control off (slides on throttle)
 //   ck      counter-steer gain of the scripted driver (default 0.6; 0.4 = a visible slide, caught). Tune a shot first
 //           headless: Tools/FilmCheck (dotnet run -c Release -- monza 1900 7 0.97 0 "4.0:4.6:g:1", env CK / TCOFF)
@@ -37,12 +39,13 @@ public partial class GameManager
         filmPace = DebugShots.GetF(q, "pace", 0.97f);
         filmLat = DebugShots.GetF(q, "plat", 0f);
         if (DebugShots.Get(q, "tcoff", "0") == "1") car.cfg.tc = TcMode.Off;
+        if (DebugShots.Get(q, "flags", "1") == "0") { raceCtl = null; for (int k = 0; k < rivals.Count; k++) rivals[k].rc = null; }
         FilmDriver.CounterK = DebugShots.GetF(q, "ck", 0.6f); // ck: how quickly the driver catches a slide (0.4 = a visible slide)
         filmEv.Clear();
         foreach (var e in DebugShots.Get(q, "ev", "").Split(','))
         {
             var p = e.Split(':'); if (p.Length != 4) continue;
-            int kind = p[2] == "p" ? 0 : p[2] == "g" ? 1 : p[2] == "l" ? 2 : p[2] == "b" ? 3 : -1;
+            int kind = p[2] == "p" ? 0 : p[2] == "g" ? 1 : p[2] == "l" ? 2 : p[2] == "b" ? 3 : p[2] == "r" ? 4 : -1;
             if (kind < 0) continue;
             filmEv.Add(new[] { Num(p[0]), Num(p[1]), kind, Num(p[3]) });
         }
@@ -99,7 +102,9 @@ public partial class GameManager
         double t = simTime - filmClock0, pace = filmPace, lat = filmLat, gas = -1, brake = -1;
         for (int k = 0; k < filmEv.Count; k++)
         {
-            var e = filmEv[k]; if (t < e[0] || t >= e[1]) continue;
+            var e = filmEv[k];
+            if ((int)e[2] == 4) { if (t >= e[0]) { e[2] = 5; Recover(); } continue; }   // r: Back to track, once
+            if ((int)e[2] == 5 || t < e[0] || t >= e[1]) continue;
             switch ((int)e[2]) { case 0: pace *= e[3]; break; case 1: gas = e[3]; break; case 2: lat += e[3]; break; default: brake = e[3]; break; }
         }
         int i = idx >= 0 ? idx : track.Nearest(car.x, car.y).idx;
