@@ -199,7 +199,7 @@ public partial class GameManager
     // LateUpdate: the transform the camera follows (the followed racer's car when watching)
     Transform CamTarget()
     {
-        if (!mpSpec || rivals.Count == 0) return model.transform;
+        if (!mpSpec || rivals.Count == 0 || rivalModels.Count != rivals.Count) return model.transform;
         int i = Mathf.Clamp(specCar, 0, rivals.Count - 1);
         return rivalNear[i] || rivalFar[i] == null ? rivalModels[i].transform : rivalFar[i].transform;
     }
@@ -207,7 +207,7 @@ public partial class GameManager
     // LateUpdate: the view from above (true: done)
     bool SpecTopCamera(Transform tr)
     {
-        if (!mpSpec || specCam != 3) { specCamSet = false; return false; }
+        if (!mpSpec || specCam != 3 || rivals.Count == 0) { specCamSet = false; return false; }
         float v = (float)rivals[Mathf.Clamp(specCar, 0, rivals.Count - 1)].car.vx;
         var want = tr.position + Vector3.up * (34f + v * 0.25f) - tr.forward * 12f;
         if (!specCamSet) { specCamPos = want; specCamSet = true; }
