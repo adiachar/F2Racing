@@ -2821,6 +2821,7 @@ if (args.Length > 0 && args[0] == "traffic")
     // CLASS=1 / 2: the Apex Challenger / Rookie car (CarConfig.ForClass, as the game builds every car of that class); default the Premier car
     int tCls = int.Parse(Environment.GetEnvironmentVariable("CLASS") ?? "0");
     bool tDrs = Environment.GetEnvironmentVariable("DRS") == "1";
+    bool tPlSees = false;
     // the rivals' gains as the game sets them for this downforce (AiTuning.ForGame); NOLOWAERO=1: the plain trained gains
     AiTuning TTune(int ti) => Environment.GetEnvironmentVariable("NOLOWAERO") == "1" ? AiTuning.For(ti) : AiTuning.ForGame(ti, tCls, tDf * 100);
     CarConfig TCfg(bool dmg) { var c = tCls > 0 ? CarConfig.ForClass(tCls) : new CarConfig(); c.damage = dmg; c.clA *= tDf; c.clAX *= tDf; if (Environment.GetEnvironmentVariable("ACTIVEAERO") == "0") c.activeAero = false; return c; }
@@ -2843,6 +2844,7 @@ if (args.Length > 0 && args[0] == "traffic")
         for (int k = 0; k < m; k++) lastReset[k] = -99;
         var otr = new OvertakeRule(t, line); double wall = Traffic.WallOffset(t);
         var tows = new double[m]; var offNow = new bool[m];
+        bool plSees = tPlSees || Environment.GetEnvironmentVariable("PLSEES") == "1";
         bool diveLog = Environment.GetEnvironmentVariable("DIVELOG") == "1"; var diveWas = new bool[m];
         bool atkLog = Environment.GetEnvironmentVariable("ATKLOG") == "1"; var atkWas = new int[m]; var endWas = new int[m]; var atkEnd = new int[m][];
         bool nanDbg = Environment.GetEnvironmentVariable("NANDBG") == "1"; var nb = new (double, double, double, double, double, double)[m];
@@ -2870,7 +2872,7 @@ if (args.Length > 0 && args[0] == "traffic")
                 // DRS=1 (the junior classes): the straight-mode wings only when armed (within 1 s at a detection point), as the game
                 if (tDrs && tCls > 0) for (int k = 0; k < m; k++) OvertakeRule.Drs(C(k).car, true, 4 * H);
                 if (hook != null && hook(time)) break;   // (door: the player's own lane; true = done)
-                if (pl != null) pl.Think(4 * H, time, null, null, -1, 0);
+                if (pl != null) pl.Think(4 * H, time, plSees ? ais : null, null, -1, 0);   // (PLSEES / defend: the "player" races the rivals as an AI does)
                 for (int k = 0; k < n; k++) ais[k].Think(4 * H, time, ais, pl?.car, pl != null ? pl.idx : -1, pl != null ? pl.lateral : 0);
                 if (atkLog && pl != null)
                     for (int k = 0; k < n; k++)
@@ -3439,7 +3441,7 @@ if (args.Length > 0 && args[0] == "traffic")
         // (difficulty PLD, default 0.94, against the rival's 0.975): a rival that fights back gets the place back. Over the
         // next 45 s: how often he attacks, how soon after the pass, how often he is back ahead; contacts.
         double pld = double.Parse(Environment.GetEnvironmentVariable("PLD") ?? "0.94", CultureInfo.InvariantCulture);
-        var drv = new[] { 1, 11 }; var tot = new TrafficTally(); int runs = 0, back = 0, tried = 0; double firstSum = 0, backSum = 0, gapSum = 0;
+        var drv = new[] { 1, 11 }; var tot = new TrafficTally(); int runs = 0, back = 0, tried = 0; double firstSum = 0, backSum = 0, gapSum = 0, nearSum = 0, closeSum = 0; var ends = new int[6]; int atkSum = 0, diveSum = 0; bool fblog = Environment.GetEnvironmentVariable("FBLOG") == "1";
         foreach (var cd in defs)
         {
             if (only != null && !only.Contains(cd.id)) continue;
@@ -3473,9 +3475,13 @@ if (args.Length > 0 && args[0] == "traffic")
                             if (backT < 0 && gapM < -6) backT = tm - relT;
                         }
                         gapEnd = gapM;
+                        if (done && backT < 0) { if (gapM < 25) nearSum += 4 * H; if (gapM < 9) closeSum += 4 * H; }
+                        if (fblog && done && backT < 0 && ((int)(tm * 60)) % 20 == 0) Console.WriteLine($"      {cd.id} {aiWho.name.Split(' ')[1]} t {tm - relT:F1} g {gapM:F1} lat {ai.lateral:F1}/{pl.lateral:F1} v {Math.Sqrt(ai.car.vx * ai.car.vx + ai.car.vy * ai.car.vy) * 3.6:F0}/{v * 3.6:F0} ph {line.phase[ai.idx]} | {Dbg(ai).Substring(0, Math.Min(Dbg(ai).Length, 110))}");
                         return false;
                     });
                     if (!done) continue;
+                    { var ae = (int[])ai.GetType().GetField("attackEnds").GetValue(ai); for (int e = 0; e < 6; e++) ends[e] += ae[e]; atkSum += Cnt(ai, "attacksMade") - atk0; diveSum += Cnt(ai, "divesMade"); }
+                    if (fblog) Console.WriteLine($"    == {cd.id} {t.pts[i].s:F0} {aiWho.name}: first {firstAtk:F1} back {backT:F1} gapEnd {gapEnd:F1}");
                     runs++; cRuns++; tot.Add(r); cT.Add(r); gapSum += gapEnd;
                     if (firstAtk >= 0) { tried++; cTried++; firstSum += firstAtk; }
                     if (backT >= 0) { back++; cBack++; backSum += backT; }
@@ -3483,7 +3489,51 @@ if (args.Length > 0 && args[0] == "traffic")
             }
             Console.WriteLine($"  {cd.name,-28} {cRuns} passes: the rival attacked back in {cTried}, was back ahead in {cBack}; contacts {cT.events} (rival-caused {cT.aiFault})");
         }
-        Console.WriteLine($"FIGHTBACK TOTAL (player {pld:F3}): {runs} passes; attacked back {tried} ({100.0 * tried / Math.Max(1, runs):F0} %, first after {firstSum / Math.Max(1, tried):F1} s); back ahead {back} ({100.0 * back / Math.Max(1, runs):F0} %, after {backSum / Math.Max(1, back):F1} s); gap at the end {gapSum / Math.Max(1, runs):F1} m; contacts {tot.events}, rival-caused {tot.aiFault}, player-caused {tot.plFault}");
+        Console.WriteLine($"FIGHTBACK TOTAL (player {pld:F3}): {runs} passes; attacked back {tried} ({100.0 * tried / Math.Max(1, runs):F0} %, first after {firstSum / Math.Max(1, tried):F1} s); back ahead {back} ({100.0 * back / Math.Max(1, runs):F0} %, after {backSum / Math.Max(1, back):F1} s); gap at the end {gapSum / Math.Max(1, runs):F1} m; behind within 25 m {nearSum / Math.Max(1, runs):F1} s, within 9 m {closeSum / Math.Max(1, runs):F1} s a run; attacks {atkSum}, dives {diveSum}, ended [past {ends[0]}, door {ends[1]}, not gaining {ends[2]}, dive no overlap {ends[3]}, gave way {ends[4]}, lost {ends[5]}]; contacts {tot.events}, rival-caused {tot.aiFault}, player-caused {tot.plFault}");
+    }
+    if (what == "defend")
+    {
+        // Adi, Dec 10: "rivals defending their position". The "player" here sees the rival and attacks him as an AI does
+        // (difficulty 1, Voss's aggression), from 0.5 s behind a rival at difficulty RVD (default 0.94: slower in the
+        // corners and on the brakes) on every straight of passed2; 40 s. Counted: how often and how soon the player gets
+        // by, the rival's defensive moves and exit covers, contacts.
+        tPlSees = true;
+        double rvd = double.Parse(Environment.GetEnvironmentVariable("RVD") ?? "0.94", CultureInfo.InvariantCulture);
+        var drv = new[] { 1, 11 }; var tot = new TrafficTally(); int runs = 0, by = 0, defs0 = 0, exits = 0, plAtk = 0; double bySum = 0;
+        foreach (var cd in defs)
+        {
+            if (only != null && !only.Contains(cd.id)) continue;
+            int ti = Array.IndexOf(defs, cd); var t = cd.Build(); var line = RacingLine.Compute(t, TCfg(false)); int N = t.N; double L = t.length;
+            int cRuns = 0, cBy = 0, cDef = 0; var cT = new TrafficTally(); int lastSpot = -100000;
+            for (int i = 0; i < N; i++)
+            {
+                if ((i - lastSpot) * t.ds < 250 || line.speed[i] < 50) continue;
+                bool ok = true; for (int k = 0; k * t.ds < 200 && ok; k++) if (Math.Abs(line.curv[(i + k) % N]) > 0.003) ok = false;
+                if (!ok) continue;
+                lastSpot = i;
+                foreach (int dv in drv)
+                {
+                    var aiWho = DriverProfile.Grid[dv]; double v0 = line.speed[i] * 0.97;
+                    var pl = new AiDriver(t, line, TCfg(dmgFull), new DriverProfile { name = "PLAYER", pace = 1, consistency = 1, aggression = 0.95 }, TTune(ti), 1.0, 99);
+                    var ai = new AiDriver(t, line, TCfg(dmgFull), aiWho, TTune(ti), rvd, dv + 1);
+                    int pIdx = (i - (int)Math.Round(Math.Max(12, 0.5 * v0) / t.ds) + N) % N;
+                    pl.Place(pIdx, line.off[pIdx], v0); ai.Place(i, line.off[i], v0); pl.lap += 2; ai.lap += 2;
+                    double byT = -1;
+                    var r = Run(t, line, new List<AiDriver> { ai }, pl, 40, 0, tm =>
+                    {
+                        if (pl.idx < 0 || ai.idx < 0) return false;
+                        double gapM = (pl.progress - ai.progress) * L;
+                        if (byT < 0 && gapM > 6) byT = tm;
+                        return false;
+                    });
+                    runs++; cRuns++; tot.Add(r); cT.Add(r); defs0 += Cnt(ai, "defMoves"); cDef += Cnt(ai, "defMoves"); exits += Cnt(ai, "exitCovers"); plAtk += Cnt(pl, "attacksMade");
+                    if (byT >= 0) { by++; cBy++; bySum += byT; }
+                }
+            }
+            Console.WriteLine($"  {cd.name,-28} {cRuns} runs: the player got by in {cBy}; defensive moves {cDef}; contacts {cT.events} (rival-caused {cT.aiFault})");
+        }
+        Console.WriteLine($"DEFEND TOTAL (rival {rvd:F3}): {runs} runs; the player got by in {by} ({100.0 * by / Math.Max(1, runs):F0} %, after {bySum / Math.Max(1, by):F1} s); the player's attacks {plAtk}; the rival's defensive moves {defs0}, exits covered {exits}; contacts {tot.events}, rival-caused {tot.aiFault}, player-caused {tot.plFault}");
+        tPlSees = false;
     }
     if (what == "solo")
     {

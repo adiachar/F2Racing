@@ -576,7 +576,7 @@ namespace FormulaSim
             if (!onStraight || soc < 0.25 || (aheadGap > 60 && behindGap > 40)) boostWant = false;
             // the push for the pass: the last seconds of the attack straight, close behind or alongside (where the car
             // ahead clips or its map ramps down), with charge to spare
-            car.boostOn = boostWant || (ersPush && onStraight && soc > 0.35) || (ersVsPlayer && onStraight && soc > 0.25);
+            car.boostOn = boostWant || (ersPush && onStraight && soc > 0.35) || (ersVsPlayer && onStraight && soc > 0.25) || (ersDefPl && onStraight && soc > 0.3);   // (the player right behind: defending with it, Dec 10)
         }
 
         public CarInput LastInput => input;
