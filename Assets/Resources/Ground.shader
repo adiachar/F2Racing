@@ -17,7 +17,7 @@ Shader "F2/Ground"
         _MipBias ("Detail mip bias (>= 0)", Float) = 0
         _Gain ("Photo albedo gain (linear rgb)", Vector) = (1, 1, 1, 1)
         _DryTint ("Dry patch tint (a = amount)", Color) = (1.2, 1.08, 0.72, 0.5)
-        _Stripe ("Stripes: from m, to m, width m, strength", Vector) = (0, 0, 3, 0)
+        _Stripe ("Lawn: inner edge m, -, -, mown (worn edge) > 0", Vector) = (0, 0, 3, 0)
         _Wall ("Barrier: line m, darkening", Vector) = (-100, 0, 0, 0)
         _Ruts ("Ruts: inner edge m, strength", Vector) = (1000, 0, 0, 0)
         _Clumps ("Grass clumps from the detail alpha (0 off, 1 on)", Float) = 0

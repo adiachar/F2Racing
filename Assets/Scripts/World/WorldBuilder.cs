@@ -808,7 +808,7 @@ public static class WorldBuilder
         sunGo.transform.rotation = Quaternion.Euler(38, -35, 0); // afternoon (~4 pm): 38 deg makes shadows ~40 % longer than 48 (walls, barriers, cars)
         var skyLook = Sky.Setup(t, Street(t), sun);
 
-        // ground: Ground.shader (world-space detail + a macro layer, mowing stripes, barrier wear, gravel ruts) on the
+        // ground: Ground.shader (world-space detail + a macro layer, barrier wear, the lawn's worn edge, gravel ruts) on the
         // baked light; uv0 is the world position in metres everywhere, so the open land, the verges and the far sheet
         // share one material and meet without a seam. Without the baked shaders: the plain diffuse look as before.
         var groundSh = Resources.Load<Shader>("Ground"); var foliageSh = Resources.Load<Shader>("Foliage");
@@ -833,6 +833,7 @@ public static class WorldBuilder
             // (vectors, not colours: multipliers above 1 must not go through the sRGB -> linear conversion)
             grass.SetVector("_DryTint", green ? new Vector4(1.22f, 1.10f, 0.70f, 0.38f) : new Vector4(1.08f, 1.04f, 0.95f, 0.25f));
             float stripeFrom = Wd / 2 + Kerb + (t.def != null && t.def.style == CircuitStyle.Parkland ? 2f : 0f);
+            // (x: the lawn's inner edge, w > 0: a mown lawn, for its worn inner edge; the mowing stripes are gone)
             grass.SetVector("_Stripe", new Vector4(stripeFrom, wallLat + 7f, 3.2f, green && !Street(t) ? 0.16f : 0f));
             grass.SetVector("_Wall", new Vector4(wallLat, 0.16f, 0, 0));
             grass.SetFloat("_Clumps", green ? 1f : 0f); // (EnvTex.GroundDetail's alpha: clumps and patches)

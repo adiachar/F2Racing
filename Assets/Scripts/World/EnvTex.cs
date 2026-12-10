@@ -190,7 +190,7 @@ public static class EnvTex
     {
         gain = Vector4.one;
         if (!IsGreen(albedo)) return null;
-        albedo = new Color(albedo.r * GrassTint.x, albedo.g * GrassTint.y, albedo.b * GrassTint.z, albedo.a);
+        albedo = Lawn(albedo);
         return PhotoAlbedo("grass", albedo, out gain);
     }
     // Gravel's photo twin (Resources/Photo/gravel: Poly Haven gravel_floor_02 at 1024), the same mean as MakeGravel
@@ -209,16 +209,28 @@ public static class EnvTex
 
     // RR3 reference: sunlit lawns are warm yellow-olive, not neon green (linear multipliers on the circuit's grass mean)
     static readonly Vector3 GrassTint = new Vector3(1.09f, 0.80f, 1.25f);
+    // The lawn's colour as it is drawn, for a circuit's palette green (linear). Real grass reflects far more red and
+    // blue than a "green" palette colour holds (measured foliage: R ~0.65 G, B ~0.4 G), and the colour grade deepens
+    // the saturation again, so a pure palette green came out neon on the screen (Suzuka: 52, 117, 11). The palette
+    // keeps its brightness (its green) and part of its hue; the rest is that natural ratio (Adi Dec 10: "realistic
+    // grass colour like in Gran Turismo"). Constants only. DebugShots gnat= / gr= / gb= (tuning shots).
+    // Suzuka's sunlit lawn on the screen: 52, 117, 11 before, 83, 114, 39 now (High; Low 89, 115, 48).
+    public static float ShotNat = 0.85f, ShotR = 0.66f, ShotB = 0.40f; // (pictures of Suzuka, Spa, Silverstone: 1 and more red / blue read as dry khaki)
+    static Color Lawn(Color a)
+    {
+        var c = new Color(a.r * GrassTint.x, a.g * GrassTint.y, a.b * GrassTint.z, a.a);
+        return new Color(Mathf.Lerp(c.r, c.g * ShotR, ShotNat), c.g, Mathf.Lerp(c.b, c.g * ShotB, ShotNat), a.a);
+    }
     // GroundDetail's alpha (linear data, mean ~0.5): clumps of ~0.75 m at the 4.5 m tile; Ground.shader HQ reads it
     // again at the 15 m tile, where the same field makes ~2.6 m patches (tufts / lush and thin patches)
     static float Clumps(float u, float v, int x, int y) => Mathf.SmoothStep(0f, 1f, (Fbm(u, v, 6, 3, 301) - 0.32f) / 0.36f);
     // the mean colour the ground detail is drawn with for a palette colour (GroundDetail / GroundPhoto tint the lawns)
-    public static Color GroundMean(Color albedo) => IsGreen(albedo) ? new Color(albedo.r * GrassTint.x, albedo.g * GrassTint.y, albedo.b * GrassTint.z, albedo.a) : albedo;
+    public static Color GroundMean(Color albedo) => IsGreen(albedo) ? Lawn(albedo) : albedo;
     public static Texture2D GroundDetail(Color albedo)
     {
         if (IsGreen(albedo))
         {
-            albedo = new Color(albedo.r * GrassTint.x, albedo.g * GrassTint.y, albedo.b * GrassTint.z, albedo.a);
+            albedo = Lawn(albedo);
             var gp = LoadPhoto("grass");
             if (gp != null) // real turf: photo structure, the circuit's green; softened chroma keeps it from going patchy
                 return Count(Albedo(gp.W, gp.H, albedo, (u, v, x, y) =>

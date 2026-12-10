@@ -126,10 +126,33 @@ static class MpUiSignIn
         a.Names.Text = typed; a.Names.Why = ""; a.Names.Line = MpNames.Say(""); a.Names.Busy = false;
     }
 
+    static bool prefilled;
+
+    // the menus' driver name in the racing names' letters: spaces to _, other signs dropped, at most MpNames.Max
+    static string NameFrom(string n)
+    {
+        if (string.IsNullOrEmpty(n) || n == "Driver") return "";
+        var sb = new System.Text.StringBuilder(MpNames.Max);
+        foreach (char c in n.Trim())
+        {
+            if (sb.Length >= MpNames.Max) break;
+            if (c == ' ') { if (sb.Length > 0 && sb[sb.Length - 1] != '_') sb.Append('_'); }
+            else if (char.IsLetterOrDigit(c) || c == '_' || c == '.') sb.Append(c);
+        }
+        return sb.ToString().Trim('_', '.');
+    }
+
     internal static void DrawName()
     {
         var acc = Mp.Account;
         var nc = acc.Names;
+        // a player who already gave a name on the menus' Welcome page doesn't type it again (Menus lane, Dec 10)
+        if (!prefilled && typed.Length == 0 && acc.Name.Length == 0 && PlayerPrefs.GetInt("profileSet", 0) == 1)
+        {
+            prefilled = true;
+            typed = NameFrom(MenuProfile.Name);
+            if (typed.Length > 0) nc.Type(typed);
+        }
         var f = MpUi.Page("Multiplayer  ·  Your racer");
         float x = f.x0 + U(20), y = f.head + U(14), w = f.w * 0.5f;
         UiKit.Kicker(new Rect(x, y, w, U(14)), "Your racer", UiKit.RedOnInk, 9.5f);
