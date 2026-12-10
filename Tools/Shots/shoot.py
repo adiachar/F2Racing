@@ -459,7 +459,7 @@ def main():
     ap.add_argument("--weather", default="dry", choices=["dry", "damp", "wet"])
     ap.add_argument("--settle", type=float, default=2.0, help="seconds the game waits after each placement")
     ap.add_argument("--warm", type=float, default=5.0, help="extra seconds before the first shot")
-    ap.add_argument("--param", action="append", help="extra URL parameter k=v (e.g. hud=1, class=F2, kmh=250)")
+    ap.add_argument("--param", action="append", nargs="+", help="extra URL parameters k=v, one or several per --param (e.g. hud=1 class=F2 kmh=250)")
     ap.add_argument("--menu", action="store_true", help="no shot mode: screenshot the start menu (works with any build)")
     ap.add_argument("--menu-wait", type=float, default=8.0, help="seconds after start before the menu screenshot")
     ap.add_argument("--load-timeout", type=int, default=1200, help="seconds for Unity to start / the circuit to build")
@@ -474,6 +474,7 @@ def main():
     ap.add_argument("--strict", action="store_true", help="exit 1 when the game logged an exception (smoke tests)")
     ap.add_argument("--preset", choices=sorted(PRESETS), help="ready-made spot set: sun, sun-evening, sparks, lod (see PRESETS)")
     args = ap.parse_args()
+    args.param = [kv for group in (args.param or []) for kv in group]  # --param a=1 b=2 and --param a=1 --param b=2 both work
     if args.preset:
         given = {a.split("=", 1)[0][2:] for a in sys.argv[1:] if a.startswith("--")}
         for k, v in PRESETS[args.preset].items():
