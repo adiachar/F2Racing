@@ -232,21 +232,6 @@ public partial class GameManager
     // HUD only: the tyre colours and the left wing's numbers show the SURFACE temperature (tyreSF / tyreSR), so a slide
     // shows as heat at once (Adi); the COLD / HOT chip still follows the temperature the grip feels (CarConfig.tyreSurfGrip)
     double twGripTF = double.NaN, twGripTR = double.NaN;    // the surface temperature per axle, for the left wing too
-    // tyre condition (FormulaCar: flat spots, graining, blisters per axle, 0..1): the wheel's edge turns its colour, and
-    // the worst one past CondShow gets a chip. Fixed strings: nothing allocated.
-    const double CondShow = 0.2;
-    static readonly string[] CondText = { "FLAT F", "FLAT R", "GRAIN F", "GRAIN R", "BLISTER F", "BLISTER R" };
-    static readonly Color TwFlat = new Color(1f, 0.72f, 0.18f), TwGrain = new Color(0.62f, 0.82f, 1f), TwBlist = new Color(1f, 0.30f, 0.62f);
-    // the worst condition of one axle: 0 flat, 1 grain, 2 blister (-1 none) and its amount
-    int AxleCond(bool front, out double amt)
-    {
-        double fl = front ? car.flatF : car.flatR, gr = front ? car.grainF : car.grainR, bl = front ? car.blistF : car.blistR;
-        int k = -1; amt = 0;
-        if (fl > amt) { k = 0; amt = fl; }
-        if (gr > amt) { k = 1; amt = gr; }
-        if (bl > amt) { k = 2; amt = bl; }
-        return k;
-    }
     // cueX: centre of the COLD / HOT chip (Adi: over the temperature read-out, i.e. the left wing when it is shown)
     void DrawTyreWidget(Rect r, float chipY, float chipH, float cueX)
     {
@@ -268,8 +253,6 @@ public partial class GameManager
         if (surf) { gF += c.tyreSurfGrip * (car.tyreSF - car.tyreTF); gR += c.tyreSurfGrip * (car.tyreSR - car.tyreTR); }
         double eF = temps ? (gF - cd.opt) / cd.window : double.NaN, eR = temps ? (gR - cd.opt) / cd.window : double.NaN;
         twGripTF = !temps ? double.NaN : surf ? car.tyreSF : car.tyreTF; twGripTR = !temps ? double.NaN : surf ? car.tyreSR : car.tyreTR;
-        double amtF = 0, amtR = 0; int condF = -1, condR = -1;
-        if (temps) { condF = AxleCond(true, out amtF); condR = AxleCond(false, out amtR); }
         float bw = S(3.4f), bh = carH * 0.42f, gap = S(2.2f);
         bool blink = Mathf.Repeat(Time.unscaledTime * 2.5f, 1f) < 0.5f;
         for (int wh = 0; wh < 4; wh++)
@@ -284,9 +267,7 @@ public partial class GameManager
             if (tread < 1f - (float)TyreStrategy.CliffWear && blink) tc.a *= 0.35f;
             if (tread < 0.995f) UiKit.Rect(new Rect(br.x, br.y, bw, Mathf.Max(S(1f), bh * (1f - tread))), TwWorn, 1.2f);
             if (tread > 0.01f) UiKit.Rect(new Rect(br.x, br.yMax - bh * tread, bw, Mathf.Max(S(1f), bh * tread)), tc, 1.2f);
-            int cond = front ? condF : condR; double amt = front ? amtF : amtR;
-            if (cond >= 0 && amt > 0.05) UiKit.Outline(br, cond == 0 ? TwFlat : cond == 1 ? TwGrain : TwBlist, 1.2f, amt > CondShow ? 1f : 0.6f);
-            else UiKit.Outline(br, TwEdge, 1.2f, 0.5f);
+            UiKit.Outline(br, TwEdge, 1.2f, 0.5f);
         }
         if (!temps) return;
         // COLD / HOT: grip lost to temperature on the worse axle (as FormulaCar), with some hysteresis
@@ -294,13 +275,6 @@ public partial class GameManager
         if (loss > 0.022) tyreCue = e < 0 ? -1 : 1; else if (loss < 0.012) tyreCue = 0;
         if (tyreCue != 0)
             Chip(new Rect(cueX - S(16), chipY, S(32), chipH), tyreCue < 0 ? "COLD" : "HOT", tyreCue < 0 ? TwCold : TwHot, Color.white);
-        // the worst tyre condition past CondShow: one chip beside COLD / HOT (or in its place)
-        bool fW = amtF >= amtR; int cw = fW ? condF : condR; double ca = fW ? amtF : amtR;
-        if (cw >= 0 && ca > CondShow)
-        {
-            float w = cw == 2 ? S(42) : S(36), x = tyreCue != 0 ? cueX + S(18) : cueX - w * 0.5f;
-            Chip(new Rect(x, chipY, w, chipH), CondText[cw * 2 + (fW ? 0 : 1)], cw == 0 ? TwFlat : cw == 1 ? TwGrain : TwBlist, new Color(0.04f, 0.04f, 0.05f));
-        }
     }
 
     // the car outline, top-down, nose up: white with alpha (tinted when drawn). Signed distances, built once.
