@@ -852,6 +852,7 @@ public partial class GameManager : MonoBehaviour
         double rx = px + (car.x - px) * al, ry = py + (car.y - py) * al, rh = ph + dh * al, rd = pd + (car.delta - pd) * al;
         renderDelta = rd; renderSteer = psi + (car.steerIn - psi) * al; // the steering wheel at the same moment as the car
         model.Apply(rx, ry, rh, rd, visF, visR, gLon, gLat);
+        if (feel.bodyPitch != 0f || feel.bodyRoll != 0f) model.body.localRotation *= Quaternion.Euler(feel.bodyPitch, 0f, feel.bodyRoll); // the body judders in a slide / spin (DriverFeel.cs)
         if (LightBake.Active && LightBake.CarSun != null)
         {
             // the cars' sun dims when the player's car is in shade: the road's own sharp sun mask where it stands

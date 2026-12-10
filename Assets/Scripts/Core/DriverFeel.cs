@@ -22,7 +22,10 @@ public class DriverFeel
     // the front axle's slip against its peak (EngineAudio sets it; 1 = at the peak, 0 = off the road / locked / paused):
     // past the peak the scrubbing fronts judder the car (understeer), a light shake that grows with the slide
     public static float FrontSlide;
-    const float RearSlideShake = 0.6f, SpinShake = 0.9f, LockShake = 0.35f;     // shake level: rear axle sliding, car turned 7-35 deg across its path, locked wheels
+    const float RearSlideShake = 0.6f, SpinShake = 1f;                          // body judder level: rear axle sliding, car turned 7-35 deg across its path
+    const float BodyJudderPitch = 0.35f, BodyJudderRoll = 0.6f;                 // deg at level 1
+    const float BodySpeedPitch = 0.10f, BodySpeedRoll = 0.14f;                  // deg at 324 km/h (cockpit / halo)
+    public float bodyPitch, bodyRoll;                                           // deg: the car body's judder while it slides (0 otherwise)
     const float UndersteerShake = 0.35f;                                        // shake level at 1.5x the peak slip
 
     // ---- amplitudes (cockpit; the halo cam and the chase camera use a share of them, see Step) ----
@@ -81,14 +84,14 @@ public class DriverFeel
             v = (v - w * t) * e; x = target + (d + t) * e;
         }
     }
-    Spring sPitch, sRoll, sYaw, sSway, sSurge, sShake, sLunge;
+    Spring sPitch, sRoll, sYaw, sSway, sSurge, sShake, sLunge, sSlide;
     float ph1, ph2, ph3, ph4;
     int lastGear = -1;
     CarModel bound; ShiftLights leds;
 
     public void Reset()
     {
-        sPitch = sRoll = sYaw = sSway = sSurge = sShake = sLunge = new Spring();
+        sPitch = sRoll = sYaw = sSway = sSurge = sShake = sLunge = sSlide = new Spring(); bodyPitch = bodyRoll = 0f;
         hNod = hTilt = hLook = new Spring(); headPitch = headYaw = headRoll = 0;
         offset = Vector3.zero; pitch = yaw = roll = 0; lastGear = -1;
         lunge = decelF = decelEnv = 0;
@@ -134,17 +137,18 @@ public class DriverFeel
         float vib = (float)car.vib; if (float.IsNaN(vib)) vib = 0;
         float shakeT = Mathf.Max(vib * Mathf.Min(1, speed / 20f), car.bottoming && speed > 15 ? BottomShake : 0);
         shakeT = Mathf.Max(shakeT, UndersteerShake * Mathf.Clamp01((FrontSlide - 1.03f) / 0.47f));
-        // a sliding car (Adi, Dec 10): the rear axle past its grip, the body turned across its direction of travel (a spin), or
-        // locked wheels buzz the view; all from slip the physics already has, scaled by speed so a parked spin stays calm
+        // a sliding / spinning car (Adi, Dec 10: "it's the car vibration, the camera stays static"): the car BODY judders
+        // (GameManager turns model.body by bodyPitch / bodyRoll after CarModel.Apply), the camera takes nothing from it.
+        // From slip the physics already has: the rear axle past its grip, or the body turned across its direction of
+        // travel; scaled by speed so a parked spin stays calm. Not from locked wheels (Adi: no shake in a lock-up).
+        float slideT = 0f;
         if (SlideShakeOn && speed > 6f)
         {
-            float sp = Mathf.Clamp01((speed - 6f) / 20f);
             float beta = Mathf.Abs(Mathf.Atan2((float)car.vy, Mathf.Abs((float)car.vx)));              // body slip angle (rad)
-            float slideT = Mathf.Max(RearSlideShake * Mathf.Clamp01(((float)car.useR - 1.002f) / 0.02f),
-                                     SpinShake * Mathf.Clamp01((beta - 0.12f) / 0.5f));
-            if (car.lockF || car.lockR) slideT = Mathf.Max(slideT, LockShake);
-            shakeT = Mathf.Max(shakeT, slideT * sp);
+            slideT = Mathf.Max(RearSlideShake * Mathf.Clamp01(((float)car.useR - 1.002f) / 0.02f),
+                               SpinShake * Mathf.Clamp01((beta - 0.12f) / 0.5f)) * Mathf.Clamp01((speed - 6f) / 20f);
         }
+        sSlide.Step(slideT, WShake, dt);
         sShake.Step(shakeT, WShake, dt);
         float shake = sShake.x * shk, buzz = Mathf.Clamp01(speed / BuzzFullSpeed); buzz *= buzz * shk;
         // smooth pseudo-noise: a few sines at unrelated rates (no tables, no Perlin lookups)
@@ -155,6 +159,14 @@ public class DriverFeel
         float nB = Mathf.Sin(ph3 * Tau) * 0.7f + Mathf.Sin(ph2 * Tau + 1.7f) * 0.3f;
         float nC = Mathf.Sin(ph4 * Tau) * 0.6f + Mathf.Sin(ph3 * Tau + 0.9f) * 0.4f;
 
+        bodyPitch = sSlide.x * BodyJudderPitch * nB; bodyRoll = sSlide.x * BodyJudderRoll * nC;
+        // very high speed, cockpit and halo views (Adi, Dec 10): the car itself buzzes in front of the driver, from
+        // ~215 km/h, full at 324 (the chase views keep a still car)
+        if (view != 0)
+        {
+            float hs = Mathf.Clamp01((speed - 60f) / 30f); hs *= hs * Mathf.Max(0, Intensity);
+            bodyPitch += hs * BodySpeedPitch * nA; bodyRoll += hs * BodySpeedRoll * nB;
+        }
         float k = Mathf.Max(0, Intensity);
         lunge = LungeOn ? Mathf.Clamp(sLunge.x, 0f, LungeMax) * k : 0f;
         float lSurge = view == 1 ? LungeSurge : view == 2 ? LungeHaloSurge : 0f, lNod = view == 1 ? LungeNod : view == 2 ? LungeHaloNod : chaseFar ? LungeFarNod : LungeChaseNod;
