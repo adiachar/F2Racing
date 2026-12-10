@@ -94,6 +94,6 @@ public sealed partial class MenuUI
             if (countryMatches == 0) UiKit.Text(new Rect(0, 0, w, rowH), "No match", UiKit.Body, 12f, UiKit.InkMuted);
             GUI.EndGroup();
         }
-        if (pick > 0) { MenuProfile.SetCountry(pick); countryOpen = false; GUIUtility.keyboardControl = 0; }
+        if (pick > 0) { MenuProfile.SetCountry(pick); PushCountry(); countryOpen = false; GUIUtility.keyboardControl = 0; }
     }
 }

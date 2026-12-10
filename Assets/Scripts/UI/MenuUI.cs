@@ -271,7 +271,9 @@ public sealed partial class MenuUI
     }
     Choice DrawPage(ref int map, ref int cls, ref int riv, ref int diff, Track loaded, int loadedFor)
     {
-        if (MpScreens.Open) { drawFrame = Time.frameCount; return Choice.None; } // a multiplayer screen is drawn over the menus (MpUiHost)
+        if (MpScreens.Open) { drawFrame = Time.frameCount; racerDue = true; return Choice.None; } // a multiplayer screen is drawn over the menus (MpUiHost)
+        WatchMpIntro();   // the first-launch sign-in closed by its Back: on as "play offline" (MenuWelcome.cs)
+        SyncAccount();    // signed in: the racing name is the driver's name (MenuDriver.cs)
         SyncAccent();
         var ev = Event.current;
         int f = Time.frameCount;
