@@ -3432,6 +3432,59 @@ if (args.Length > 0 && args[0] == "traffic")
         }
         Console.WriteLine($"PASSED2 TOTAL: {runs} passes; the rival lost {lossSum / Math.Max(1, runs):F2} s in the 12 s after, braking for traffic {brkSum / Math.Max(1, runs):F2} s (hardest {hardSum / Math.Max(1, hardN):F2} on average where he did); contacts {tot.events}, rival-caused {tot.aiFault}, player-caused {tot.plFault}");
     }
+    if (what == "fightback")
+    {
+        // Adi, Dec 10: "a rival slows down after being overtaken instead of fighting back". The pass of passed2 (the player
+        // alongside on a straight, 4 m/s faster, back to the line 9 m ahead), but the player is then SLOWER than the rival
+        // (difficulty PLD, default 0.94, against the rival's 0.975): a rival that fights back gets the place back. Over the
+        // next 45 s: how often he attacks, how soon after the pass, how often he is back ahead; contacts.
+        double pld = double.Parse(Environment.GetEnvironmentVariable("PLD") ?? "0.94", CultureInfo.InvariantCulture);
+        var drv = new[] { 1, 11 }; var tot = new TrafficTally(); int runs = 0, back = 0, tried = 0; double firstSum = 0, backSum = 0, gapSum = 0;
+        foreach (var cd in defs)
+        {
+            if (only != null && !only.Contains(cd.id)) continue;
+            int ti = Array.IndexOf(defs, cd); var t = cd.Build(); var line = RacingLine.Compute(t, TCfg(false)); int N = t.N; double L = t.length;
+            int cRuns = 0, cBack = 0, cTried = 0; var cT = new TrafficTally(); int lastSpot = -100000;
+            for (int i = 0; i < N; i++)
+            {
+                if ((i - lastSpot) * t.ds < 250 || line.speed[i] < 50) continue;
+                bool ok = true; for (int k = 0; k * t.ds < 200 && ok; k++) if (Math.Abs(line.curv[(i + k) % N]) > 0.003) ok = false;
+                if (!ok) continue;
+                double room = t.HalfWidth(i) - 1.0; int side = line.off[i] > 0 ? -1 : 1; double plLat = line.off[i] + side * 2.9;
+                if (Math.Abs(plLat) > room) continue;
+                lastSpot = i;
+                foreach (int dv in drv)
+                {
+                    var aiWho = DriverProfile.Grid[dv]; double v0 = line.speed[i] * 0.97;
+                    var pl = new AiDriver(t, line, TCfg(dmgFull), new DriverProfile { name = "PLAYER", pace = 1, consistency = 1, aggression = 0.5 }, TTune(ti), pld, 99);
+                    var ai = new AiDriver(t, line, TCfg(dmgFull), aiWho, TTune(ti), 0.975, dv + 1);
+                    int pIdx = (i + 1) % N; pl.Place(pIdx, plLat, Math.Max(v0 + 4, line.speed[pIdx])); ai.Place(i, line.off[i], v0); pl.lap += 2; ai.lap += 2;
+                    bool done = false; double relT = 0, offStart = 0, firstAtk = -1, backT = -1, gapEnd = 0; var tuP = TTune(ti); int atk0 = 0;
+                    var r = Run(t, line, new List<AiDriver> { ai }, pl, 45, 0, tm =>
+                    {
+                        if (pl.idx < 0 || ai.idx < 0) return false;
+                        double gapM = (pl.progress - ai.progress) * L, v = Math.Sqrt(pl.car.vx * pl.car.vx + pl.car.vy * pl.car.vy);
+                        int j = (pl.idx + Math.Max(1, (int)Math.Round((tuP.look0 + tuP.lookV * v) / t.ds))) % N; double rm = t.HalfWidth(j) - 1.0;
+                        if (!done) { pl.offset = Math.Max(-rm - line.off[j], Math.Min(rm - line.off[j], ai.offset + side * 2.9)); if (gapM > 9) { done = true; relT = tm; offStart = pl.offset; atk0 = Cnt(ai, "attacksMade"); } }
+                        else
+                        {
+                            pl.offset = tm - relT < 1.2 ? offStart * (1 - (tm - relT) / 1.2) : 0;
+                            if (firstAtk < 0 && Cnt(ai, "attacksMade") > atk0) firstAtk = tm - relT;
+                            if (backT < 0 && gapM < -6) backT = tm - relT;
+                        }
+                        gapEnd = gapM;
+                        return false;
+                    });
+                    if (!done) continue;
+                    runs++; cRuns++; tot.Add(r); cT.Add(r); gapSum += gapEnd;
+                    if (firstAtk >= 0) { tried++; cTried++; firstSum += firstAtk; }
+                    if (backT >= 0) { back++; cBack++; backSum += backT; }
+                }
+            }
+            Console.WriteLine($"  {cd.name,-28} {cRuns} passes: the rival attacked back in {cTried}, was back ahead in {cBack}; contacts {cT.events} (rival-caused {cT.aiFault})");
+        }
+        Console.WriteLine($"FIGHTBACK TOTAL (player {pld:F3}): {runs} passes; attacked back {tried} ({100.0 * tried / Math.Max(1, runs):F0} %, first after {firstSum / Math.Max(1, tried):F1} s); back ahead {back} ({100.0 * back / Math.Max(1, runs):F0} %, after {backSum / Math.Max(1, back):F1} s); gap at the end {gapSum / Math.Max(1, runs):F1} m; contacts {tot.events}, rival-caused {tot.aiFault}, player-caused {tot.plFault}");
+    }
     if (what == "solo")
     {
         // every grid driver alone for 3 laps (no traffic): resets and 4-wheels-off of the solo driving itself (DF= as above)
