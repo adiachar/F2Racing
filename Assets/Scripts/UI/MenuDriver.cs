@@ -369,10 +369,10 @@ public sealed partial class MenuUI
     }
 
     // shot mode (DebugShots.cs menu=home|driver): open a menu page
-    internal static int ShotFirst;   // DebugShots menu=welcome (1) | custom (2): the first-launch pages
+    internal static int ShotFirst, ShotCustCat;   // DebugShots menu=welcome (1) | custom (2): the first-launch pages; custcat=0..4
     internal void ShotPage(bool driver)
     {
-        if (ShotFirst > 0) { creditsDone = true; if (ShotFirst == 1) { page = Page.Welcome; welcomeT0 = Time.unscaledTime; } else GoPage(Page.Customize); return; }
+        if (ShotFirst > 0) { creditsDone = true; if (ShotFirst == 1) { page = Page.Welcome; welcomeT0 = Time.unscaledTime; } else { GoPage(Page.Customize); custCat = Mathf.Clamp(ShotCustCat, 0, CatCount - 1); } return; }
         if (driver) GoPage(ShotHelmetFlag ? Page.Helmet : Page.Driver); else GoHome();
     }
     internal void ShotSetup(bool more) { mode = ModeQuick; GoPlay(StepSetup, 1); setupMore = more; } // DebugShots menu=setup more=0|1

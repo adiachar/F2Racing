@@ -411,13 +411,22 @@ public static class UiKit
         "monitor", "steer", "sliders", "gauge", "camera", "eye", "flag", "vibrate", "trophy", "map", "timer", "headset", "carside", "user", "warn", "palette",
         "restart", "exit", "film", "ruler", "back", "check", "cross", "speed", "bolt", "mic",
         "sens", "curve", "maxlock", "center", "swap", "deadzone", "angle", "pulse", "smooth", "pedal", "chart", "wind", "scales", "merge", "engine", "lockc", "unlock", "up", "down", "vert",
-        "compass", "corners", "aperture", "jolt" };
-    static Texture2D glyphTex, thumbTex;
+        "compass", "corners", "aperture", "jolt",
+        // UiIcons2.png (4x4 cells, glyphs 64..): the driver's kit (Tools/UiIcons/build_atlas2.py; Phosphor MIT, Material Symbols Apache 2.0)
+        "suit", "helmet", "visor", "glove", "boot" };
+    static Texture2D glyphTex, glyph2Tex, thumbTex;
     public static int GlyphIndex(string name) { for (int i = 0; i < GlyphNames.Length; i++) if (GlyphNames[i] == name) return i; return -1; }
     public static void Glyph(Rect r, int idx, Color c)
     {
         if (idx < 0 || c.a <= 0.002f) return;
         var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        if (idx >= 64)
+        {
+            if (glyph2Tex == null) { glyph2Tex = Resources.Load<Texture2D>("Ui/UiIcons2"); if (glyph2Tex == null) return; }
+            int j = idx - 64; var oc2 = GUI.color; GUI.color = TintOf(c);
+            GUI.DrawTextureWithTexCoords(r, glyph2Tex, new Rect((j % 4) * 0.25f, 1f - (j / 4 + 1) * 0.25f, 0.25f, 0.25f));
+            GUI.color = oc2; return;
+        }
         if (glyphTex == null) { glyphTex = Resources.Load<Texture2D>("Ui/UiIcons"); if (glyphTex == null) return; }
         var oc = GUI.color; GUI.color = TintOf(c);
         GUI.DrawTextureWithTexCoords(r, glyphTex, new Rect((idx % 8) * 0.125f, 1f - (idx / 8 + 1) * 0.125f, 0.125f, 0.125f));
@@ -690,10 +699,10 @@ public static class UiKit
     public static void Kicker(Rect r, string s, float size = 10.5f, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, Caps(s), Heavy, size * 0.92f, InkSub, anchor);
     public static void Kicker(Rect r, string s, Color c, float size = 10.5f, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, Caps(s), Heavy, size * 0.92f, c, anchor);
 
-    // ---------- the masthead: "APEX/WORLD SERIES" (tap = Home) and the nav as a dark pill, the page's item a raised grey pill
+    // ---------- the masthead: "REAL/GRID GP" (tap = Home) and the nav as a dark pill, the page's item a raised grey pill
     public const int NavNone = -1, NavPlay = 0, NavDriver = 1, NavSettings = 2, NavHome = 3;
     static readonly string[] NavNames = { "PLAY", "DRIVER", "SETTINGS" };
-    const string BrandA = "APEX", BrandSlash = "/", BrandB = "WORLD SERIES";
+    const string BrandA = "REAL", BrandSlash = "/", BrandB = "GRID GP";
     const float BrandSize = 13f, NavSize = 9.5f;
     // Set by a page that is not MenuUI's (Settings) when its nav is tapped; MenuUI.Draw takes it (then sets it back to NavNone).
     public static int NavRequest = NavNone;

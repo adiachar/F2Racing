@@ -353,7 +353,7 @@ public partial class GameManager
             () => tyreSet, v => { tyreSet = v; compIdx = (int)Weather.PhysicsCompound(v); })
             .LockedWhen(() => InRace && (raceLaps > 0 || qualiSession) ? "Choose at the start or in the pits." : null); // no swap mid-session (TyrePit.cs: the start card, the pit chips)
         setup.Slider("Aero balance", "Downforce on the front. More = sharper turn-in, looser rear.", 44, 54, 0.5f, 45, () => aeroBal, v => { aeroBal = v; SetupChanged(); }, v => $"{v:0.0}% F")
-            .LockedWhen(() => classIdx == 0 ? null : "Apex Premier car only.");
+            .LockedWhen(() => classIdx == 0 ? null : "Premier car only.");
         setup.Slider("Brake bias", "Braking on the front. Less = the car turns in more, rears lock sooner.", 50, 65, 0.5f, 57, () => brakeBiasPct, v => { brakeBiasPct = v; SetupChanged(); }, v => $"{v:0.0}% F");
         setup.Slider("Brake migration", "Moves the bias rearwards as you ease off the pedal. Helps turn-in.", 0, 6, 0.5f, 0, () => brakeMigPct, v => { brakeMigPct = v; SetupChanged(); }, v => $"{v:0.0}%");
         setup.Slider("Engine braking", "Rear braking off the throttle. More = more rotation, less stable.", 50, 150, 5, 100, () => engBrakePct, v => { engBrakePct = v; SetupChanged(); }, Pct);

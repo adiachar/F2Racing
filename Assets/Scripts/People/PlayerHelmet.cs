@@ -59,6 +59,8 @@ public static class PlayerHelmet
     };
     // the visor every helmet starts with (Adi: black, like a normal helmet): smoked black glass, no mirror coat, no sun strip
     static readonly Color BlackTop = H(0x1a1c22), BlackBot = H(0x030304);
+    // a visor's two tints for the menus' swatches (v = -1: the black visor)
+    public static Color VisorColor(int v, bool top) => v >= 0 && v < VisorCount ? (top ? VisorTop[v] : VisorBot[v]) : (top ? BlackTop : BlackBot);
 
     static Color H(int rgb) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
     static TeamLook T(int s, int a1, int a2, int a3) => new TeamLook { shell = H(s), a1 = H(a1), a2 = H(a2), a3 = H(a3) };
