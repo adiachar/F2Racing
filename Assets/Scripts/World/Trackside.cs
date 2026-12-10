@@ -666,8 +666,13 @@ public static class Trackside
             return o;
         }
         // is p clear of every part of the circuit by at least "need" (capped by the coarse grid's reach)?
+        // the ad gantries' columns: kept out of the shared footprints (Blocked: the trees, the scenery and the map's
+        // buildings would rearrange round them, and the rest of the world must stay as it is); only what Trackside
+        // builds after them (boards, fan zones) keeps off them, here
+        var gantryLegs = new List<Vector3>();
         bool Free(Vector3 p, float need)
         {
+            for (int q = 0; q < gantryLegs.Count; q++) if ((gantryLegs[q] - p).sqrMagnitude < 9f) return false;
             if (Waterfront.InWater(p.x, p.z) || WorldBuilder.Pad.Contains(new Vector2(p.x, p.z)) || Blocked(p.x, p.z, 0.3f)) return false;
             return big.MinDist(p) >= Mathf.Min(need, big.cell - 1f);
         }
@@ -2363,7 +2368,7 @@ public static class Trackside
                     // knee brace: a flat bar, both faces
                     Vector3 k0 = G(px - 0.2f * sg, 0f, 4.9f), k1 = G(px - 1.6f * sg, 0f, truss ? 6.45f : 6.3f), kw = up * 0.07f;
                     Quad(A, k0 - kw, k1 - kw, k1 + kw, k0 + kw, T, TracksideArt.Sw(TracksideArt.Steel)); Quad(A, k0 - kw, k1 - kw, k1 + kw, k0 + kw, -T, TracksideArt.Sw(TracksideArt.Steel));
-                    AddFoot(pc, T, 0.8f, 0.8f, topY + 0.3f); Tall.Add(pc);
+                    gantryLegs.Add(pc); AddSolid(pc, T, 0.5f, 0.5f, -1f, topY + 0.3f, true); Tall.Add(pc);
                 }
                 var steel = TracksideArt.Sw(TracksideArt.Steel);
                 int ad0 = n * 3 + 2;
@@ -2451,6 +2456,8 @@ public static class Trackside
                     float behind = street ? 0.9f : 0.7f, h = street ? 2.0f : 1.35f;
                     Vector3 c = P(p) + D * (Off(k, sg) + behind);
                     if (grid.MinDist(c) < minClear || Blocked(c.x, c.z, 2.9f) || Waterfront.InWater(c.x, c.z)) continue;
+                    bool atLeg = false; for (int q = 0; q < gantryLegs.Count; q++) if ((gantryLegs[q] - c).sqrMagnitude < 3.6f * 3.6f) atLeg = true;
+                    if (atLeg) continue; // (a gantry's column stands there)
                     SetChunk(k);
                     Panel(A, c, -D, 2.8f, 0.25f, h, TracksideArt.Ad(adNo++));
                     Panel(A, c + D * 0.06f, D, 2.8f, skirt, h, TracksideArt.Sw(TracksideArt.ConcreteDark));
