@@ -118,6 +118,7 @@ static class MpUiSignIn
     }
 
     // ---------------------------------------------------------------- the racing name
+    const string NameTitle = "PICK YOUR RACING NAME", NameRule = "3 to 16 characters: letters, numbers, _ and .  Start with a letter.";
     internal static void ShotName()
     {
         var a = Mp.Account;
@@ -144,6 +145,8 @@ static class MpUiSignIn
 
     internal static void DrawName()
     {
+        // the country's search list, opened from its field below, instead of the page (Menus lane, Dec 11: MenuCountry.cs)
+        if (CountryPicker.Open) { CountryPicker.Draw(); return; }
         var acc = Mp.Account;
         var nc = acc.Names;
         // a player who already gave a name on the menus' Welcome page doesn't type it again (Menus lane, Dec 10)
@@ -154,11 +157,13 @@ static class MpUiSignIn
             if (typed.Length > 0) nc.Type(typed);
         }
         var f = MpUi.Page("Multiplayer  ·  Your racer");
-        float x = f.x0 + U(20), y = f.head + U(14), w = f.w * 0.5f;
+        // the name and, under it, the country on this one page (Adi, Dec 11: no other page asks for them): the title on
+        // one line and the rows a little closer make the room
+        float x = f.x0 + U(20), y = f.head + U(8), w = f.w * 0.5f;
         UiKit.Kicker(new Rect(x, y, w, U(14)), "Your racer", UiKit.RedOnInk, 9.5f);
-        y += U(16);
-        UiKit.Text(new Rect(x, y, w, U(64)), "PICK YOUR\nRACING NAME", UiKit.HeavyItalic, 28f, UiKit.Fg, TextAnchor.UpperLeft);
-        y += U(74);
+        y += U(15);
+        UiKit.Text(new Rect(x, y, w, U(32)), NameTitle, UiKit.HeavyItalic, UiKit.Fit(NameTitle, UiKit.HeavyItalic, 26f, w, 16f), UiKit.Fg, TextAnchor.MiddleLeft);
+        y += U(38);
         UiKit.Kicker(new Rect(x, y, w, U(12)), "Racing name", UiKit.InkMuted, 8.5f);
         y += U(14);
         var fr = new Rect(x, y, U(330), U(40));
@@ -166,8 +171,8 @@ static class MpUiSignIn
         if (s != typed) { typed = s; claimWhy = ""; nc.Type(s); }
         float sk = UiKit.SlantW(fr.height);
         UiKit.Text(new Rect(fr.xMax - sk - U(60), fr.y, U(50), fr.height), Counter(typed.Length), UiKit.Heavy, 8.5f, UiKit.InkMuted, TextAnchor.MiddleRight);
-        y += U(48);
-        // the answer
+        y += U(45);
+        // the answer (nothing typed yet: the rule for a name)
         string why = claimWhy.Length > 0 ? claimWhy : nc.Why;
         string line = claimWhy.Length > 0 ? claimLine : nc.Line;
         bool ok = claimWhy.Length == 0 && !nc.Busy && (nc.Why == "" || nc.Why == "yours") && typed.Length > 0;
@@ -178,11 +183,13 @@ static class MpUiSignIn
             UiKit.Rect(dr, ok ? UiKit.GoodInk : UiKit.BadInk, 999f);
             UiKit.Icon(UiKit.Scale(dr, 0.72f), ok ? UiKit.IconCheck : UiKit.IconClose, UiKit.Paper);
         }
-        UiKit.Text(new Rect(x + (typed.Length > 0 && !nc.Busy ? d + U(7) : 0f), y - U(1), U(320), U(16)), typed.Length == 0 ? "" : line, UiKit.Semi, 10.5f, UiKit.Fg);
-        y += U(22);
+        if (typed.Length == 0) UiKit.Text(new Rect(x, y - U(1), U(330), U(16)), NameRule, UiKit.Body, 8.8f, UiKit.InkMuted);
+        else UiKit.Text(new Rect(x + (!nc.Busy ? d + U(7) : 0f), y - U(1), U(320), U(16)), line, UiKit.Semi, 10.5f, UiKit.Fg);
+        y += U(19);
         // ideas for a taken / reserved / rude name
         var ideas = nc.Ideas;
-        if (!ok && claimWhy.Length == 0 && ideas.Length > 0 && !nc.Busy)
+        bool showIdeas = !ok && claimWhy.Length == 0 && ideas.Length > 0 && !nc.Busy && typed.Length > 0;
+        if (showIdeas)
         {
             float ix = x;
             for (int i = 0; i < ideas.Length && i < 3; i++)
@@ -191,14 +198,13 @@ static class MpUiSignIn
                 if (UiKit.SlantButton(new Rect(ix, y, iw, U(28)), ideas[i], UiKit.Chosen, false, 11f)) { typed = ideas[i]; claimWhy = ""; nc.Type(typed); }
                 ix += iw + U(8);
             }
-            y += U(36);
+            y += U(32);
         }
-        else
-        {
-            UiKit.Text(new Rect(x, y, U(330), U(14)), "3 to 16 characters: letters, numbers, _ and .  Start with a letter.", UiKit.Body, 8.8f, UiKit.InkMuted);
-            y += U(22);
-        }
-        y += U(6);
+        // the country, under the name (flag and name; a tap opens the search list)
+        UiKit.Kicker(new Rect(x, y, w, U(12)), "Country", UiKit.InkMuted, 8.5f);
+        y += U(14);
+        CountryPicker.Field(new Rect(x, y, U(330), U(40)));
+        y += U(48);
         bool can = nc.CanClaim && !claiming && claimWhy.Length == 0 && typed == nc.Text;
         if (UiKit.BlackButton(new Rect(x - U(4), y, U(230), U(40)), claiming ? "Taking..." : "Take this name", 14f, can))
         {
@@ -212,9 +218,10 @@ static class MpUiSignIn
                 if (ideas2.Length > 0) { nc.Ideas = ideas2; }
             });
         }
-        y += U(50);
-        UiKit.Text(new Rect(x, y, U(330), U(14)), acc.Name.Length == 0 || acc.NameDays == 0 ? "Your first change is free. After that, once every 30 days." : MpNames.Say("wait", acc.NameDays),
-            UiKit.Body, 8.8f, UiKit.InkMuted);
+        y += U(43);
+        if (!showIdeas)   // (with the ideas row the button is where this line is)
+            UiKit.Text(new Rect(x, y, U(330), U(14)), acc.Name.Length == 0 || acc.NameDays == 0 ? "Your first change is free. After that, once every 30 days." : MpNames.Say("wait", acc.NameDays),
+                UiKit.Body, 8.8f, UiKit.InkMuted);
 
         RacerCard(new Rect(f.x1 - U(300), f.head + U(14), U(290), U(250)), true);
         if (MpUi.BackLink(f, null)) MpScreens.Back();
