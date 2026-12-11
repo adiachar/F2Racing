@@ -35,6 +35,7 @@ public sealed partial class MenuUI
     {
         if (!mpIntroOpen) return;
         mpIntroOpen = false;
+        CountryPicker.Close();
         PlayerPrefs.SetInt("mpIntro", 1); PlayerPrefs.SetInt("profileSet", 1);
         racerDue = true; SyncAccount();
         PlayerPrefs.Save();

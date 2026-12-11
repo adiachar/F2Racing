@@ -42,7 +42,7 @@ public sealed class MenuStudio
     readonly SphericalHarmonicsL2[] sh = new SphericalHarmonicsL2[1];
     readonly People.PoseBuf buf = new People.PoseBuf(), buf2 = new People.PoseBuf();
     Camera.CameraCallback preCb, postCb;
-    int savedFps = -1; bool fogWas, fogOff;
+    int savedFps = -1; bool fogWas, fogOff, wasHidden;
     public float HomeFx = 0.462f;   // Home: the driver's screen x (0..1), the middle of the page's empty space (MenuHome)
     public float CustomFx = 0.5f; public int CustomFocus;   // the Your driver page: the driver's screen x (0..1) and the part in view (0 body, 1 head, 2 hands, 3 feet)
     Vector3 camPos, camLook; float camFov; bool camSet; float zoom = 1f, zoomY = 0.8f; bool oldFrame; // (?oldframe=1: the Dec 8 framing, for before/after shots) // (?zoom= ?zoomy=: closer shots for checking)
@@ -81,7 +81,7 @@ public sealed class MenuStudio
         if (mainCam != null && mainCam != cam) mainCam.enabled = false; // the circuit is not drawn behind the menu
         if (preCb == null) { preCb = OnPre; postCb = OnPost; }
         Camera.onPreRender += preCb; Camera.onPostRender += postCb;
-        nextG = Time.unscaledTime + 4f; gKind = -1; camSet = false; driverYaw = spinVel = 0f; dragging = false; lastShot = -1; yawEase = false;
+        wasHidden = false; nextG = Time.unscaledTime + 4f; gKind = -1; camSet = false; driverYaw = spinVel = 0f; dragging = false; lastShot = -1; yawEase = false;
     }
 
     public void Release()
@@ -252,7 +252,8 @@ public sealed class MenuStudio
         bool show = shot != ShotHidden;
         int mask = show ? 1 << Layer : 0;
         if (cam.cullingMask != mask) cam.cullingMask = mask; // hidden: the camera only clears (the page covers it)
-        if (!show) return;
+        if (!show) { wasHidden = true; return; }
+        if (wasHidden) { wasHidden = false; camSet = false; } // shown again: the camera is at this page's shot at once (no glide in from a shot left while nothing was seen)
         float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f), t = Time.unscaledTime;
         if (shot != lastShot)
         {
