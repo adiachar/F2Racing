@@ -45,8 +45,14 @@ public static class CountryPicker
         if (hit) { Open = true; search = ""; last = null; scroll = 0f; focus = true; }
     }
 
+    // closes the list without a choice (the page under it is drawn again)
+    public static void Close() { if (Open) { Open = false; GUIUtility.keyboardControl = 0; } }
+
     public static void Draw()
     {
+        // the phone's back key closes the list, not the page under it
+        var ek = Event.current;
+        if (ek.type == EventType.KeyDown && ek.keyCode == KeyCode.Escape) { ek.Use(); Close(); return; }
         float sw = Screen.width;
         UiKit.PaperPage();
         UiKit.Busy(0.1f);

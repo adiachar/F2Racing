@@ -63,7 +63,7 @@ public static class MpScreens
             case Page.Lobby: case Page.Results: Mp.Rooms.Leave(); Go(Page.Rooms, afterSignIn); break;
             case Page.Name:
                 if (firstLaunchDone != null) SignInDone();          // first launch: back = play offline for now (SignIn would send the guest straight back here)
-                else Go(Page.SignIn, afterSignIn);
+                else Close();                                       // from the Multiplayer page: back leaves multiplayer (SignIn sent the signed-in guest straight back here: Back did nothing; Menus lane, Dec 11)
                 break;
             default: Close(); break;
         }
@@ -114,6 +114,15 @@ public static class MpScreens
         if (!Mp.Ready) return false;
         Mp.Account.Start();
         return Mp.Account.State == MpState.NeedSignIn || (Mp.Account.State == MpState.Online && Mp.Account.Name.Length == 0);
+    }
+
+    // sign in -> the racing name, keeping where the sign-in was headed. (Menus lane, Dec 11: Go(Name, Cur) made that
+    // "SignIn", and after "Take this name" the screens went SignIn -> SignInDone -> SignIn for ever: a blank page with
+    // no way out, for a player who signs in from the Multiplayer page. Found with Tools/Shots/flow_signin.py.)
+    internal static void ToName()
+    {
+        Cur = Page.Name;
+        MpUiHost.Sync();
     }
 
     internal static void Go(Page s, Page after)

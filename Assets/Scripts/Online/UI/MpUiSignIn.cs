@@ -43,7 +43,9 @@ static class MpUiSignIn
         // signed in: the name next (or done when there is one)
         if (acc.State == MpState.Online)
         {
-            if (acc.Name.Length == 0) { MpScreens.Go(MpScreens.Page.Name, MpScreens.Cur); return; }
+            // (the name page is drawn at once: a frame with no page on it showed what is under the screens; ToName
+            // keeps where the sign-in was headed: Menus lane, Dec 11)
+            if (acc.Name.Length == 0) { MpScreens.ToName(); DrawName(); return; }
             MpScreens.SignInDone(); return;
         }
         var f = MpUi.Page("Multiplayer");

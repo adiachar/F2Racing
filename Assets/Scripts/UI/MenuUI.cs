@@ -198,6 +198,29 @@ public sealed partial class MenuUI
     int navDir = 1; const int KeyNav = 0x5A20;
 
     static bool StudioPage(Page p) => p == Page.Start || p == Page.Play || p == Page.Multi || p == Page.Customize || p == Page.Driver || p == Page.Helmet || p == Page.Season;
+    // the pages the stage (and with it "no circuit drawn behind the menu") is kept under: those that show it, and the
+    // paper pages of the launch (the splash, the no-server name page), so that from the game's first frame to Home no
+    // frame draws the circuit and none can show it between two pages
+    static bool StageKept(Page p) => StudioPage(p) || p == Page.Credits || p == Page.Welcome;
+    int stageBorn = -1;
+
+    // A multiplayer screen (sign in, racing name, rooms) covers the menus, and on a frame where it changes its page it
+    // may draw nothing: what is under it shows. So under it never the circuit (Adi, Dec 11: "the car on the racetrack"
+    // flashed between the sign-in pages): the stage stays, hidden (its camera only clears to the paper, and the
+    // circuit's camera is off with it: no 3D is drawn under these screens); where there is no stage, the paper.
+    void UnderScreens()
+    {
+        if (Event.current.type != EventType.Repaint) return;
+        bool paper = true;
+        if (StageKept(page))
+        {
+            paper = !studio.Alive;   // (made now: this frame's cameras have drawn already)
+            if (paper) studio.Create(PlayerLivery());
+            studio.Tick(MenuStudio.ShotHidden, false);
+            stripes.Sync(studio.Cam, false);
+        }
+        if (paper) UiKit.PaperPage();
+    }
     // the livery the driver's suit shows: the team's in a championship, else the player's own
     Livery PlayerLivery()
     {
@@ -236,6 +259,7 @@ public sealed partial class MenuUI
     // Android back / Escape: one page or step back
     void Back()
     {
+        if (CountryPicker.Open) { CountryPicker.Close(); return; }   // the country list first
         switch (page)
         {
             case Page.Play:
@@ -271,7 +295,7 @@ public sealed partial class MenuUI
     }
     Choice DrawPage(ref int map, ref int cls, ref int riv, ref int diff, Track loaded, int loadedFor)
     {
-        if (MpScreens.Open) { drawFrame = Time.frameCount; racerDue = true; return Choice.None; } // a multiplayer screen is drawn over the menus (MpUiHost)
+        if (MpScreens.Open) { drawFrame = Time.frameCount; racerDue = true; UnderScreens(); return Choice.None; } // a multiplayer screen is drawn over the menus (MpUiHost)
         WatchMpIntro();   // the first-launch sign-in closed by its Back: on as "play offline" (MenuWelcome.cs)
         SyncAccount();    // signed in: the racing name is the driver's name (MenuDriver.cs)
         SyncAccent();
@@ -284,14 +308,19 @@ public sealed partial class MenuUI
             drawFrame = f;
         }
         // the studio lives while a menu page that can show it is up
-        if (StudioPage(page)) { if (!studio.Alive) studio.Create(PlayerLivery()); }
+        if (StageKept(page)) { if (!studio.Alive) { studio.Create(PlayerLivery()); stageBorn = f; } }
         else ReleaseStudio();
         if (ev.type == EventType.Repaint && studio.Alive)
         {
             if (restyleDue) { restyleDue = false; studio.Restyle(PlayerLivery()); }
-            int shot = page == Page.Start ? MenuStudio.ShotHome : page == Page.Customize ? MenuStudio.ShotCustom : page == Page.Driver ? MenuStudio.ShotDriver : page == Page.Helmet ? MenuStudio.ShotHelmet : MenuStudio.ShotHidden;
+            // (the launch splash: Home's stage is drawn under it, so Home is whole on its first frame)
+            bool home = page == Page.Start || page == Page.Credits;
+            int shot = home ? MenuStudio.ShotHome : page == Page.Customize ? MenuStudio.ShotCustom : page == Page.Driver ? MenuStudio.ShotDriver : page == Page.Helmet ? MenuStudio.ShotHelmet : MenuStudio.ShotHidden;
             studio.Tick(shot, page == Page.Start);
-            stripes.Sync(studio.Cam, page == Page.Start);
+            stripes.Sync(studio.Cam, home);
+            // the stage made on this frame: the frame's cameras had drawn the circuit before it, and a page that shows
+            // the stage would show the car on the track for that frame (Adi, Dec 11). The paper under it, this once.
+            if (stageBorn == f) UiKit.PaperPage();
         }
         drawLoaded = loaded; drawLoadedFor = loadedFor;
         if (escDue) { escDue = false; Back(); }
