@@ -332,7 +332,7 @@ public sealed partial class MenuUI
         bool locked = NameLocked;
         UiKit.Kicker(new Rect(ix, y, nameW, U(13)), locked ? "Racing name" : "Name", 8.5f);
         UiKit.Kicker(new Rect(ix + nameW + U(14), y, numW, U(13)), "Number", 8.5f);
-        if (locked) LockedName(new Rect(ix, y + U(15), nameW, U(40)), false);
+        if (locked) LockedName(new Rect(ix, y + U(15), nameW, U(40)));
         else NameField(new Rect(ix, y + U(15), nameW, U(40)));
         int num = UiKit.Stepper(new Rect(ix + nameW + U(14), y + U(15), numW, U(40)), MenuProfile.NumStr, MenuProfile.Num - 1, 99) + 1;
         if (num != MenuProfile.Num) MenuProfile.SetNum(num);
@@ -385,7 +385,7 @@ public sealed partial class MenuUI
 
     // shot mode (DebugShots.cs menu=home|driver): open a menu page
     // DebugShots menu=welcome (1) | custom (2): the first-launch pages; custcat=0..4 (the kit's category), or on the welcome
-    // page: 0 nothing typed, 1 a name and a country, 2 signed in (the racing name read-only), 3 the Driver page signed in
+    // page (builds without a server only): 0 nothing typed, 1 a name and a country, 3 the Driver page with a racing name
     internal static int ShotFirst, ShotCustCat;
     internal void ShotPage(bool driver)
     {
@@ -393,8 +393,7 @@ public sealed partial class MenuUI
         {
             creditsDone = true; OpenWelcome();
             if (ShotCustCat >= 1) { MenuProfile.SetName(ShotCustCat == 1 ? "Adi" : "Speedy_Adi"); nameTyped = MenuProfile.Name; MenuProfile.SetCountry(29); }
-            if (ShotCustCat >= 2) lockedShot = true;
-            if (ShotCustCat == 3) GoPage(Page.Driver);
+            if (ShotCustCat >= 2) { lockedShot = true; GoPage(Page.Driver); }
             return;
         }
         if (ShotFirst > 0) { creditsDone = true; GoPage(Page.Customize); custCat = Mathf.Clamp(ShotCustCat, 0, CatCount - 1); return; }
@@ -434,34 +433,18 @@ public sealed partial class MenuUI
     void SyncAccount()
     {
         if (page != racerPage) { racerPage = page; racerDue = true; }
-        if (racerDue) { racerDue = false; racerName = MpMenu.RacerName(); }
+        if (racerDue) { racerDue = false; racerName = MpMenu.RacerName(); if (racerName.Length > 0) MpMenu.CountryChanged(); } // (and the two countries made one)
         if (racerName.Length > 0 && racerName != MenuProfile.Name) { MenuProfile.SetName(racerName); nameTyped = racerName; PlayerPrefs.Save(); }
     }
 
-    // the country chosen here also on the racer (the hub's chip and room seats show the account's country code)
-    static readonly System.Action<bool> countrySent = ok => { };
-    static void PushCountry()
-    {
-        if (!MpScreens.SignedIn) return;
-        string cc = MenuProfile.Iso(MenuProfile.Country);
-        if (cc != global::Mp.Account.Country) global::Mp.Account.SetCountry(cc, countrySent);
-    }
-
-    // the racing name, read-only: the name, a lock, and "Multiplayer" where it is changed (tag: room for the word)
+    // the racing name, read-only: the name and a lock (it changes in Multiplayer)
     static readonly int GlyphLock = UiKit.GlyphIndex("lockc");
-    void LockedName(Rect r, bool tag)
+    void LockedName(Rect r)
     {
         UiKit.Slant(r, UiKit.Chip);
-        float sk = UiKit.SlantW(r.height), x = r.x + sk + U(8), right = r.xMax - sk - U(8);
-        float g = U(15);
+        float sk = UiKit.SlantW(r.height), x = r.x + sk + U(8), right = r.xMax - sk - U(8), g = U(15);
         UiKit.Glyph(new Rect(right - g, r.center.y - g * 0.5f, g, g), GlyphLock, UiKit.InkMuted);
-        right -= g + U(6);
-        if (tag)
-        {
-            UiKit.Text(new Rect(right - U(90), r.y, U(90), r.height), "Multiplayer", UiKit.Semi, 9.5f, UiKit.InkMuted, TextAnchor.MiddleRight);
-            right -= U(96);
-        }
-        UiKit.Text(new Rect(x, r.y, right - x, r.height), MenuProfile.Name, UiKit.HeavyItalic, 15f, UiKit.Fg);
+        UiKit.Text(new Rect(x, r.y, right - g - U(6) - x, r.height), MenuProfile.Name, UiKit.HeavyItalic, 15f, UiKit.Fg);
     }
     void EnsureNameStyle()
     {
