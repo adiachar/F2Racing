@@ -548,7 +548,7 @@ if (args.Length > 0 && args[0] == "regrip")
     foreach (int cls in new[] { 0, 1, 2 })
     foreach (double kmh in new[] { 90.0, 140.0 })
     {
-        var c = CarConfig.ForClass(cls); c.tc = TcMode.Off; c.clA *= 0.36; c.clAX *= 0.36; c.speedSens = 0;
+        var c = CarConfig.ForClass(cls); c.tc = TcMode.Off; c.clA *= 0.36; c.clAX *= 0.36; c.speedSens = 0; if (Environment.GetEnvironmentVariable("FLOOR") is string fl) c.slideFloor = double.Parse(fl, CultureInfo.InvariantCulture);
         var car = new FormulaCar(c) { vx = kmh / 3.6 };
         double st = -(kmh < 100 ? 0.16 : 0.07);
         for (int i = 0; i < 240 * 3; i++) { car.vx = kmh / 3.6; car.Step(new CarInput(st, 0.35, 0), H); }
@@ -576,7 +576,7 @@ if (args.Length > 0 && args[0] == "slidestop")
     int cls = int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0");
     foreach (double ang in new[] { 90.0, 45.0 })
     {
-        var c = CarConfig.ForClass(cls); c.tc = TcMode.Off; c.clA *= 0.36; c.clAX *= 0.36;
+        var c = CarConfig.ForClass(cls); c.tc = TcMode.Off; c.clA *= 0.36; c.clAX *= 0.36; if (Environment.GetEnvironmentVariable("FLOOR") is string fl) c.slideFloor = double.Parse(fl, CultureInfo.InvariantCulture);
         var car = new FormulaCar(c); double v0 = 50 / 3.6;
         for (int i = 0; i < 120; i++) car.Step(new CarInput(0, 0, 0), H);
         car.vx = v0 * Math.Cos(ang * Math.PI / 180); car.vy = v0 * Math.Sin(ang * Math.PI / 180); car.r = 0;
