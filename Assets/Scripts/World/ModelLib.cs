@@ -89,6 +89,24 @@ public static class ModelLib
         return d;
     }
 
+    // EnvTex.LeafGrade on the atlas's leaf clumps and far cards: the upper half (uv.y >= 0.5; wood, lamps and the
+    // undergrowth tiles are below), sRGB bytes through linear and back
+    static void GradeLeaves(Color32[] pc, int w, int h)
+    {
+        int from = (h / 2) * w, n = pc.Length - from; if (n <= 0) return;
+        var r = new float[n]; var g = new float[n]; var b = new float[n];
+        for (int i = 0; i < n; i++) { var c = pc[from + i]; r[i] = Lin(c.r); g[i] = Lin(c.g); b[i] = Lin(c.b); }
+        EnvTex.LeafGrade(r, g, b, 0, n);
+        for (int i = 0; i < n; i++) { pc[from + i].r = Srgb(r[i]); pc[from + i].g = Srgb(g[i]); pc[from + i].b = Srgb(b[i]); }
+    }
+    static float[] linLut;
+    static float Lin(byte v)
+    {
+        if (linLut == null) { linLut = new float[256]; for (int i = 0; i < 256; i++) linLut[i] = Mathf.GammaToLinearSpace(i / 255f); }
+        return linLut[v];
+    }
+    static byte Srgb(float v) => (byte)Mathf.Clamp(Mathf.RoundToInt(Mathf.LinearToGammaSpace(Mathf.Clamp01(v)) * 255f), 0, 255);
+
     // colour from a JPEG, alpha from a PNG (ImageConversion, like EnvTex.LoadPhoto), joined into one RGBA texture with mips
     static Texture2D DecodeAtlas(byte[] data)
     {
@@ -99,6 +117,7 @@ public static class ModelLib
         if (!ImageConversion.LoadImage(tc, jpg, false) || !ImageConversion.LoadImage(ta, png, false)) { Object.Destroy(tc); Object.Destroy(ta); throw new System.Exception("atlas decode"); }
         var pc = tc.GetPixels32(); var pa = ta.GetPixels32(); int w = tc.width, h = tc.height;
         for (int i = 0; i < pc.Length; i++) pc[i].a = pa[i].r;
+        GradeLeaves(pc, w, h); // the leaf half only (EnvTex.LeafGrade): load time
         UnderOk = EnvTex.PaintUnder(pc, w, h); // (the undergrowth card tiles, in a free corner)
         Object.Destroy(tc); Object.Destroy(ta);
         var t = new Texture2D(w, h, TextureFormat.RGBA32, true, false) { name = "ModelAtlas", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 2 };
