@@ -141,6 +141,7 @@ public partial class GameManager
         {
             ui.ReleaseStudio(); // the menu's 3D off, the main camera on (the menu makes the studio again afterwards)
             cam.enabled = true;
+            FilmCarNow(); // the full car for the film (GameManagerPerf)
             var f = new StoryFilm(this, l, shot);
             if (f.Valid) story = f; else f.Finish();
         }

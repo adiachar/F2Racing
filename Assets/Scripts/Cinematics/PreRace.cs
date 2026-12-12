@@ -73,6 +73,7 @@ public partial class GameManager
         if (mode >= 2) return;
         try
         {
+            FilmCarNow(); // the full car for the film (on Low / Medium the light car's holes showed up close: Adi, Dec 12)
             var p = new PreRace(this, mode == 0);
             if (p.Valid) intro = p; else { p.Finish(); if (mode == 0) FormAfterTyres(); }
         }
@@ -805,6 +806,7 @@ public partial class GameManager
             var pal = new Vector4[People.NReg];
             People.DriverPalette(pal, l, HelmetCol); // (as MenuStudio: team suit, trim on the accent, yellow helmet)
             People.HeroHelmet(pal); // (the hero's red helmet with the white band, as the menu and the in-car driver)
+            r.stance = People.DriverStance; // (feet at hip width, as the story's drivers: Adi, Dec 12 "let him stand straight")
             var smr = r.go.GetComponent<SkinnedMeshRenderer>();
             if (smr == null) return;
             var mpb = new MaterialPropertyBlock();
@@ -872,7 +874,9 @@ public partial class GameManager
                 float stop = Smooth((rt - (wt - 0.35f)) / 0.6f);
                 rig.Place(pos, Mathf.LerpAngle(walkYaw, faceYaw, Smooth((rt - (wt - 0.2f)) / 0.7f)));
                 People.Sample(People.WalkClip, d / Stride(v0) * People.Length(People.WalkClip), pa);
-                People.Sample(People.MIdle, T, pb);
+                // standing at his car: the plain upright idle (the story's people's), not the menu's wide, forward-leaning
+                // stance (Adi, Dec 12: "let him stand straight, not like he is about to hit someone")
+                People.Sample(People.Idle, Mathf.Repeat(T, Mathf.Max(0.2f, People.Length(People.Idle))), pb);
                 People.Blend(pa, pb, stop, pa);
                 rig.Apply(pa);
                 Stance(T, stop);
