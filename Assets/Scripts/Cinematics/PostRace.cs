@@ -23,7 +23,7 @@
 //     P2 / P1 / P3 (People rigs: the race driver body, team colours, the player's own look and yellow helmet), acted
 //     calmly by FilmActor.cs (never the Celebrate / MWave / MClap clips: they read as a dance, Adi Dec 7): the winner
 //     raises a hand to the crowd, an official beside him on the top step hands him the cup level, base in both hands;
-//     he takes it by the stem with both hands and lifts it in front of and above his helmet (CupLift tilts it until
+//     he takes it by the stem, moves his hands to its base and lifts it over his helmet (CupLift tilts it until
 //     its base and bowl clear the helmet: Adi, Dec 12, "the trophy's lower part is inside the helmet"), holds it
 //     up, P2 and P3 lift theirs the same way, confetti, the crews clapping (IK claps); no champagne (Adi, Dec 7). A crane push-in, a
 //     medium handover shot, a low hero shot of the cup going up, and a high wide of the three holding their cups to
@@ -1023,11 +1023,14 @@ public partial class GameManager
                 Vector3 fwd = r.tr.forward, right = r.tr.right;
                 Vector3 chest = r.b[People.JSpine3].position;
                 float s = cup[q] != null ? cup[q].localScale.x : 1f;
-                // the grip point (on the stem): at the waist in front of him, or lifted
-                Vector3 atWaist = chest + fwd * 0.30f - up * 0.24f;
-                Vector3 lifted = CupLift(r, q, s, fwd, q == 0 ? 1f : 0.8f, q == 0 ? 22f : 40f);
+                // the cup's bottom: at the waist in front of him (held by the stem), or lifted over his head (held by
+                // the base, a hand on either side of it: by the stem the base came down in front of his visor). The
+                // winner changes his grip at the waist before he lifts, the left hand first (rgL, rgR)
+                float rgL = win ? PrSmooth((u - (lift0 - 0.85f)) / 0.4f) : 1f, rgR = win ? PrSmooth((u - (lift0 - 0.45f)) / 0.4f) : 1f;
+                Vector3 atWaist = chest + fwd * 0.30f - up * (0.24f + GripY * s);
+                Vector3 lifted = CupLift(r, q, s, fwd, q == 0 ? 1f : 0.9f, q == 0 ? 8f : 16f) - up * (GripBase * s);
                 float sway = 0.012f * lt * Mathf.Sin(u * 1.1f + q * 1.7f); // held steady, a breath of movement
-                Vector3 hold = Vector3.Lerp(atWaist, lifted, lt) + right * sway - up * (GripY * s); // (the cup's bottom)
+                Vector3 hold = Vector3.Lerp(atWaist, lifted, lt) + right * sway;
                 Quaternion rot = Quaternion.Euler(0f, a.yaw, 0f);
                 float wArms = 1f;
                 if (win)
@@ -1049,9 +1052,10 @@ public partial class GameManager
                         Vector3 stem = hold + up * (GripY * s);
                         Vector3 poleL = Vector3.Lerp(-right - up * 0.5f, -right + fwd * 0.35f - up * 0.15f, lt);
                         Vector3 poleR = Vector3.Lerp(right - up * 0.5f, right + fwd * 0.35f - up * 0.15f, lt);
-                        Vector3 fing = fwd + up * 0.35f;
-                        a.Grip(true, stem - right * (0.042f * s) - up * (0.028f * s), right, fing, wArms, poleL);
-                        a.Grip(false, stem + right * (0.042f * s) + up * (0.028f * s), -right, fing, wArms, poleR);
+                        Vector3 fing = fwd + up * 0.35f, fingB = Vector3.Lerp(fwd + up * 0.25f, up + fwd * 0.35f, lt);
+                        Vector3 bs = hold + up * (GripBase * s);
+                        a.Grip(true, Vector3.Lerp(stem - right * (0.042f * s) - up * (0.028f * s), bs - right * (0.135f * s), rgL), right, Vector3.Lerp(fing, fingB, rgL), wArms, poleL);
+                        a.Grip(false, Vector3.Lerp(stem + right * (0.042f * s) + up * (0.028f * s), bs + right * (0.135f * s), rgR), -right, Vector3.Lerp(fing, fingB, rgR), wArms, poleR);
                     }
                 }
             }
@@ -1106,16 +1110,16 @@ public partial class GameManager
             return offSpot + Vector3.up * ((0.9f + 0.05f * outK) * sc) + fwd * (0.34f + 0.03f * outK);
         }
 
-        // Where the hands hold a lifted cup (the point on its stem, GripY up from its bottom): from between the shoulders
+        // Where the hands hold a lifted cup (the middle of its base, GripBase up from its bottom): from between the shoulders
         // up and forward at `deg` from straight up, `ext` of the arms' reach out; tilted further forward (4 deg at a time,
         // to 68) until the cup's base and its bowl are both clear of the helmet. A few sums per driver a frame.
-        const float GripY = 0.215f;
+        const float GripY = 0.215f, GripBase = 0.05f; // (the stem / the base's side, up from the cup's bottom)
         Vector3 CupLift(People.Rig r, int q, float s, Vector3 fwd, float ext, float deg)
         {
             Vector3 up = Vector3.up;
             Transform ul = r.b[People.JUpL], ur = r.b[People.JUpR], head = r.b[People.JHead];
             Vector3 sh = (ul.position + ur.position) * 0.5f;
-            float half = 0.5f * (ul.position - ur.position).magnitude - 0.042f * s; // (shoulder to the hand's place, sideways)
+            float half = 0.5f * (ul.position - ur.position).magnitude - 0.135f * s; // (shoulder to the hand's place, sideways)
             float reach = 0.95f * armLen[q], d = Mathf.Sqrt(Mathf.Max(0.04f, reach * reach - half * half)) * ext;
             Vector3 hc = head.TransformPoint(helmC); float hr = helmR * r.scale + 0.03f; // (3 cm of air)
             Vector3 g = sh;
@@ -1123,7 +1127,7 @@ public partial class GameManager
             {
                 float rad = a * Mathf.Deg2Rad;
                 g = sh + (up * Mathf.Cos(rad) + fwd * Mathf.Sin(rad)) * d;
-                Vector3 bot = g - up * (GripY * s);
+                Vector3 bot = g - up * (GripBase * s);
                 Vector3 h = bot - hc; h.y = 0f; float hd = h.magnitude;
                 if (DiscClear(hd, hc.y, hr, 0.125f * s, bot.y, bot.y + 0.105f * s) && DiscClear(hd, hc.y, hr, 0.176f * s, bot.y + 0.35f * s, bot.y + 0.59f * s)) break;
             }

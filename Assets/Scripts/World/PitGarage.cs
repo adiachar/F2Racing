@@ -414,11 +414,11 @@ public class PitGarage : MonoBehaviour
 
     // ---------------------------------------------------------------- the race-start film's dressing (Film)
     // the crew lined up at the garage front, either side of the way out (x, z in from the garage front, the arms folded
-    // 0..1, the head turned, m to his right at 3 m: towards the middle): upright, facing the lane. PreRace plays the player's own six (animated)
+    // 0..1, the head turned, m to his right at 3 m: towards the middle): upright, facing the lane (arms down: folded, the hands sat high on the chest up close). PreRace plays the player's own six (animated)
     // on the same spots (FilmFrontSpot).
     static readonly float[,] FrontAt = {
-        { -1.42f, 0.42f, 0f, -1.5f }, { -2.06f, 0.30f, 1f, -0.9f }, { -2.72f, 0.46f, 0f, 0f },
-        { 1.42f, 0.34f, 1f, 1.5f }, { 2.08f, 0.46f, 0f, 0.9f }, { 2.74f, 0.32f, 0.9f, 0f },
+        { -1.42f, 0.42f, 0f, -1.5f }, { -2.06f, 0.30f, 0f, -0.9f }, { -2.72f, 0.46f, 0f, 0f },
+        { 1.42f, 0.34f, 0f, 1.5f }, { 2.08f, 0.46f, 0f, 0.9f }, { 2.74f, 0.32f, 0f, 0.6f },
     };
     public const int FilmFrontCount = 6;
     // spot i of bay b's front crew in the world: where he stands (on the bay's floor plane) and faces; false = no garages
@@ -452,9 +452,9 @@ public class PitGarage : MonoBehaviour
         // talking at the data stand
         Add(inside, 811, 2.72f, 1.22f, -1f, 0f, People.Kneel, true, 0f, 1f, 0f);
         Add(inside, 848, 1.72f, 2.62f, 1f, 0f, People.Interact, false, 0f, 0f, 0f);
-        Add(inside, 885, -2.25f, 2.55f, 0.15f, -1f, People.Idle, true, 1f, 0f, 1.2f);
+        Add(inside, 885, -2.25f, 2.55f, 0.15f, -1f, People.Idle, true, 0f, 0f, 1.2f);
         Add(inside, 922, 1.78f, 5.72f, 1f, -0.2f, People.Talk, false, 0f, 0f, 0f);
-        Add(inside, 959, 2.62f, 5.50f, -1f, 0.25f, People.Idle, true, 0.9f, 0f, 0f);
+        Add(inside, 959, 2.62f, 5.50f, -1f, 0.25f, People.Idle, true, 0f, 0f, 0f);
         for (int i = 0; i < FilmFrontCount; i++) Add(front, 1003 + i * 37, FrontAt[i, 0], FrontAt[i, 1], -0.12f * Mathf.Sign(FrontAt[i, 0]), -1f, People.Idle, true, FrontAt[i, 2], 0f, FrontAt[i, 3]);
         for (int l = 0; l < 2; l++) { filmIn[l] = Bake(inside, crewPack ? l + 1 : l, "PitFilmCrew" + l); filmFront[l] = Bake(front, crewPack ? l + 1 : l, "PitFilmFront" + l); }
         eMr = new MeshRenderer[n]; iMr = new MeshRenderer[n]; fMr = new MeshRenderer[n]; iMf = new MeshFilter[n]; fMf = new MeshFilter[n]; fLod = new int[n];
