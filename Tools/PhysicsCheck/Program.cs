@@ -20,6 +20,67 @@ PlayerSteer.Hands HandsOf(FormulaCar c) => handsTable.GetValue(c, _ => new Playe
 // A steady corner on flat ground at a set speed and radius (steering held by a yaw-rate controller, throttle holding
 // the speed), then FULL throttle with the steering frozen for 2.5 s: does the rear step out (body slip angle grows),
 // and how fast. Per class, TC Off / Low, rear grip 100 / 94 / 88 %. Pure check, changes nothing.
+if (args.Length > 0 && args[0] == "coolpilot") // the after-race autopilot (PostRace.PlayerStep, copied): old and new, from the flag at racing speed, off the line
+{
+    double SafeK = double.Parse(Environment.GetEnvironmentVariable("SAFEK") ?? "0.7", CultureInfo.InvariantCulture), A0 = double.Parse(Environment.GetEnvironmentVariable("A0") ?? "10", CultureInfo.InvariantCulture), AV = double.Parse(Environment.GetEnvironmentVariable("AV") ?? "0.002", CultureInfo.InvariantCulture);
+    const double Hc = 1.0 / 240, CoolMax = 150 / 3.6, CoolShare = 0.6, CoolDecel = 5.5, CoolBrake = 3.0, CoolAccel = 3.5;
+    foreach (bool nw in new[] { false, true })
+    {
+        int spins = 0, offs = 0, runs = 0; double worst = 0;
+        foreach (var def in FormulaSim.Circuits.All)
+        foreach (double latO in new[] { -4.0, 0.0, 4.0 })
+        foreach (double vK in new[] { 1.0, 0.8 })
+        {
+            var t = def.Build(); var cc = CarConfig.ForClass(0); cc.clA *= 0.36; cc.clAX *= 0.36; cc.abs = true; cc.tc = TcMode.High;
+            var line = RacingLine.Compute(t, cc); int N = t.N; double ds = t.ds;
+            var pace = new double[N]; var safeV = new double[N];
+            for (int i = 0; i < N; i++) { pace[i] = Math.Min(CoolMax, Math.Max(9, CoolShare * line.speed[i])); safeV[i] = SafeK * line.speed[i]; }
+            for (int r = 0; r < 2; r++) for (int i = N - 1; i >= 0; i--) { int j = (i + 1) % N; pace[i] = Math.Min(pace[i], Math.Sqrt(pace[j] * pace[j] + 2 * CoolBrake * ds)); safeV[i] = Math.Min(safeV[i], Math.Sqrt(safeV[j] * safeV[j] + 2 * CoolDecel * ds)); }
+            for (int r = 0; r < 2; r++) for (int i = 0; i < N; i++) { int j = (i + 1) % N; pace[j] = Math.Min(pace[j], Math.Sqrt(pace[i] * pace[i] + 2 * CoolAccel * ds)); }
+            var d = new AiDriver(t, line, cc, DriverProfile.Grid[0], AiTuning.ForGame(Array.IndexOf(FormulaSim.Circuits.All, def), 0, 36), 1, 1);
+            int i0 = 0; double hw0 = t.HalfWidth(i0) - 1.0, lat0 = Math.Max(-hw0, Math.Min(hw0, line.off[i0] + latO)), vFlag = vK * line.speed[i0];
+            d.Place(i0, lat0, vFlag); var c = d.car; int idx = i0; double lat = lat0, latFlag = lat0 - line.off[i0], time = 0, maxSlip = 0; bool off = false; int steps = 0;
+            while (time < 22)
+            {
+                // where the car is
+                double bd = 1e18; int bi = idx;
+                for (int k = -5; k <= 25; k++) { int j = ((idx + k) % N + N) % N; double dx = c.x - t.pts[j].x, dy = c.y - t.pts[j].y, q = dx * dx + dy * dy; if (q < bd) { bd = q; bi = j; } }
+                idx = bi; lat = (c.x - t.pts[idx].x) * t.pts[idx].nx + (c.y - t.pts[idx].y) * t.pts[idx].ny;
+                if (steps++ % 4 == 0) WheelContact.Update(t, line, c, idx, lat, 1);
+                double v = Math.Sqrt(c.vx * c.vx + c.vy * c.vy); int i3 = (idx + 3) % N;
+                double ramp = vFlag - CoolDecel * time, safe = nw ? safeV[i3] : 0.9 * line.speed[i3];
+                double cap = Math.Max(pace[i3], Math.Min(ramp, safe));
+                if (nw) latFlag = latFlag > 0 ? Math.Max(0, latFlag - 1.2 * Hc) : Math.Min(0, latFlag + 1.2 * Hc);
+                double Ld = nw ? 6 + 0.45 * v : 5 + 0.22 * v; int ia = (idx + Math.Max(1, (int)Math.Round(Ld / ds))) % N;
+                double room = t.HalfWidth(ia) - 1.0, offA = Math.Max(-room, Math.Min(room, line.off[ia] + (nw ? latFlag : 0)));
+                var pa = t.pts[ia]; double tx = pa.x + pa.nx * offA - c.x, ty = pa.y + pa.ny * offA - c.y, ch = Math.Cos(c.heading), sh = Math.Sin(c.heading);
+                double fx = ch * tx + sh * ty, fy = -sh * tx + ch * ty, d2 = Math.Max(1.0, fx * fx + fy * fy), delta = Math.Atan(c.cfg.wheelbase * 2 * fy / d2);
+                if (nw) { double dMax = Math.Atan(c.cfg.wheelbase * (A0 + AV * v * v) / Math.Max(25, v * v)); delta = Math.Max(-dMax, Math.Min(dMax, delta)); }
+                double lockNow = c.lockAngle > 1e-4 ? c.lockAngle : c.cfg.maxLockDeg * Math.PI / 180, steer = Math.Max(-1, Math.Min(1, -delta / lockNow)), err = cap - v;
+                double thr = Math.Max(0, Math.Min(v < 12 ? 0.35 : 0.6, err * 0.35)), brk = Math.Max(0, Math.Min(0.7, -err * 0.45)); if (brk > 0.02) thr = 0;
+                c.Step(new CarInput(steer, thr, brk), Hc); time += Hc;
+                if (v > 5) maxSlip = Math.Max(maxSlip, Math.Abs(Math.Atan2(c.vy, Math.Max(1, c.vx))) * 57.3);
+                if (Math.Abs(lat) > t.HalfWidth(idx) + 0.95) off = true;
+            }
+            runs++; if (maxSlip > 20) spins++; if (off) offs++; worst = Math.Max(worst, maxSlip);
+            if (maxSlip > 20 || off) Console.WriteLine($"    {(nw ? "new" : "old")} {def.id,-11} lat {latO,4:F0} v {vFlag * 3.6,3:F0}: max slide {maxSlip,5:F1} deg{(off ? ", off the track" : "")}");
+        }
+        Console.WriteLine($"COOLPILOT {(nw ? "new" : "old")}: {runs} runs, spins (slide over 20 deg) {spins}, off the track {offs}, worst slide {worst:F1} deg");
+    }
+    return;
+}
+if (args.Length > 0 && args[0] == "linedump") // linedump <circuit id> [step m]: the racing line against the track, every step
+{
+    var def = FormulaSim.Circuits.All.First(d => d.id == args[1]); var t = def.Build(); var cc = CarConfig.ForClass(0); cc.clA *= 0.36; cc.clAX *= 0.36;
+    var line = RacingLine.Compute(t, cc); int st = (int)Math.Round((args.Length > 2 ? double.Parse(args[2], CultureInfo.InvariantCulture) : 20) / t.ds);
+    Console.WriteLine($"{def.id}: lap {line.lapTime:F2} s, N {t.N}, ds {t.ds:F2}");
+    for (int i = 0; i < t.N; i += st)
+    {
+        double kt = t.pts[i].curv, kl = line.curv[i];
+        Console.WriteLine($"  s {t.pts[i].s,5:F0} trackR {(Math.Abs(kt) < 1e-4 ? 9999 : 1 / kt),6:F0} lineR {(Math.Abs(kl) < 1e-4 ? 9999 : 1 / kl),6:F0} off {line.off[i],5:F1} / {t.HalfWidth(i):F1} kerb {(t.kerbL[i] > 0 ? "L" : "-")}{(t.kerbR[i] > 0 ? "R" : "-")} v {line.speed[i] * 3.6,4:F0} ph {line.phase[i]}");
+    }
+    return;
+}
 if (args.Length > 0 && args[0] == "lengths") // each circuit's length and the race laps of every race-distance setting (Commentary.cs: the voiced lap counts)
 {
     var pct = new[] { 10.0, 25, 50, 100 }; var all = new SortedSet<int> { 1, 3, 5, 10 };
@@ -3043,6 +3104,17 @@ if (args.Length > 0 && args[0] == "traffic")
                 if (hook != null && hook(time)) break;   // (door: the player's own lane; true = done)
                 if (pl != null) pl.Think(4 * H, time, plSees ? ais : null, null, -1, 0);   // (PLSEES / defend: the "player" races the rivals as an AI does)
                 for (int k = 0; k < n; k++) ais[k].Think(4 * H, time, ais, pl?.car, pl != null ? pl.idx : -1, pl != null ? pl.lateral : 0);
+                if (Environment.GetEnvironmentVariable("TOPTRACE") is string ttr && (steps / 4) % 8 == 0)
+                {
+                    var tp = ttr.Split(','); double tf = double.Parse(tp[1], CultureInfo.InvariantCulture), tt = double.Parse(tp[2], CultureInfo.InvariantCulture);
+                    if (time >= tf && time <= tt) foreach (var q in ais) if (q.who.name == tp[0] && q.idx >= 0)
+                    {
+                        AiDriver ah = null; double bg = 1e9;
+                        foreach (var o in ais) { if (o == q || o.idx < 0) continue; double dg = (o.idx - q.idx) * t.ds; if (dg < -t.length / 2) dg += t.length; if (dg > 0 && dg < bg && Math.Abs(o.lateral - q.lateral) < 3) { bg = dg; ah = o; } }
+                        double vq = Math.Sqrt(q.car.vx * q.car.vx + q.car.vy * q.car.vy);
+                        Console.WriteLine($"   T {time,6:F1} s {t.pts[q.idx].s,5:F0} v {vq * 3.6,4:F0} ln {line.speed[q.idx] * 3.6,4:F0} tgt {q.target * 3.6,4:F0} thr {q.LastInput.throttle:F2} br {q.LastInput.brake:F2} tow {q.car.tow:F2} ot {(q.car.otOn ? 1 : 0)} bo {(q.car.boostOn ? 1 : 0)} | ahead {(ah == null ? "-" : ah.who.name.Split(' ')[1]),-10} g {bg,5:F1} dv {(ah == null ? 0 : (vq - Math.Sqrt(ah.car.vx * ah.car.vx + ah.car.vy * ah.car.vy)) * 3.6),5:F1} km/h his tow {(ah == null ? 0 : ah.car.tow):F2} ot {(ah != null && ah.car.otOn ? 1 : 0)} bo {(ah != null && ah.car.boostOn ? 1 : 0)} | {q.CraftDebug}");
+                    }
+                }
                 if (atkLog && pl != null)
                     for (int k = 0; k < n; k++)
                     {
@@ -3324,6 +3396,9 @@ if (args.Length > 0 && args[0] == "traffic")
         // PACEGRID=1: the rivals line up by pace (as after qualifying) instead of in the Grid's list order
         var order = Enumerable.Range(0, DriverProfile.Grid.Length).ToList();
         if (Environment.GetEnvironmentVariable("PACEGRID") == "1") order = order.OrderByDescending(i => DriverProfile.Grid[i].pace).ThenBy(i => i).ToList();
+        // TOP11=1: the grid by pace, but the fastest rival starts 11th: where does he finish? (Adi, Dec 13)
+        bool top11 = Environment.GetEnvironmentVariable("TOP11") == "1"; string topName = null; double top11Sum = 0; int top11N = 0;
+        if (top11) { order = order.OrderByDescending(i => DriverProfile.Grid[i].pace).ThenBy(i => i).ToList(); int top = order[0]; order.RemoveAt(0); order.Insert(9, top); topName = DriverProfile.Grid[top].name; }
         var teamPos = new Dictionary<string, double>(); var teamN = new Dictionary<string, int>(); int tmPairs = 0, tmUpsets = 0;
         for (int ti = 0; ti < defs.Length; ti++)
         for (int sd = 0; sd < seeds; sd++)
@@ -3350,6 +3425,7 @@ if (args.Length > 0 && args[0] == "traffic")
             var sw = System.Diagnostics.Stopwatch.StartNew();
             int rl = int.Parse(Environment.GetEnvironmentVariable("RACELAPS") ?? "5"); var r = Run(t, line, ais, pl, (rl + 1) * 130, rl); races++; // RACELAPS: race length (default 5)
             int plPos = 1 + ais.Count(d => d.progress > pl.progress);
+            if (top11) { var td = ais.First(d => d.who.name == topName); int tp11 = 1 + ais.Count(d => d.progress > td.progress) + (pl.progress > td.progress ? 1 : 0); top11Sum += tp11; top11N++; Console.WriteLine($"  TOP11 {defs[ti].name}: {topName} started 11th, finished {tp11} after {rl} laps (player finished {plPos}); best lap {td.bestLap:F2} (field best {ais.Min(d => d.bestLap):F2}); attacks {Cnt(td, "attacksMade")}, dives {Cnt(td, "divesMade")}, passes {Cnt(td, "overtakesMade")}, ended [past {td.attackEnds[0]}, door {td.attackEnds[1]}, not gaining {td.attackEnds[2]}, dive no overlap {td.attackEnds[3]}, gave way {td.attackEnds[4]}, lost {td.attackEnds[5]}]"); }
             {
                 // the teams' finishing places, and team-mates: how often the slower one (pace) finished ahead
                 var fin = ais.OrderByDescending(d => d.progress).ToList();
@@ -3363,6 +3439,7 @@ if (args.Length > 0 && args[0] == "traffic")
             foreach (var s in r.log.Take(Environment.GetEnvironmentVariable("LOGALL") == "1" ? 100000 : 4)) Console.WriteLine("        " + s);
             sum.Add(r);
         }
+        if (top11 && top11N > 0) Console.WriteLine($"TOP11 TOTAL: started 11th, average finish {top11Sum / top11N:F1} over {top11N} races");
         Console.WriteLine("TEAMS by average finish (AI order): " + string.Join(", ", teamPos.Keys.OrderBy(k => teamPos[k] / teamN[k]).Select(k => $"{k} {teamPos[k] / teamN[k]:F1}")) + $"; team-mates: the slower one ahead in {tmUpsets} of {tmPairs}");
         Console.WriteLine("TEAMRAW " + string.Join(" ", teamPos.Keys.Select(k => $"{k}={teamPos[k]}/{teamN[k]}")) + $" upsets={tmUpsets}/{tmPairs}");
         Console.WriteLine($"TRAFFIC RACE TOTAL ({races} races): contacts {sum.events}, AI-caused {sum.aiFault} (rear-ends {sum.aiRear}, on lap 1 {sum.aiFaultL1}), with the player {sum.plEvents} (AI-caused {sum.aiOnPlFault}, player-caused {sum.plFault}); overtakes {sum.overtakes}, on the player {sum.aiOnPl} ({(double)sum.aiOnPl / Math.Max(1, races):F1} per race), player re-passes {sum.plOnAi}; defensive moves {sum.defMoves}; resets {sum.resets}; impacts {sum.impacts}; AI 4-wheels-off {sum.aiOffT:F1} s ({sum.offEvents} times)");
