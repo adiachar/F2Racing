@@ -15,7 +15,6 @@ the cars' look: model, LODs, decals and liveries, reflections, mirrors, steering
 - `CarGhost.cs` (248) the "ghost" look of a car serving a live penalty (PenaltyServe.cs).
 - `CarLod.cs` (198) distance levels of detail for the rivals' merged meshes (another part of CarModel, see CarModel.cs
 - `CarMicro.cs` (109) two tiny textures for the car shader (CarPaint.shader): the close-up detail (the clear coat's orange peel
-- `CarMirrors.cs` (68) live rear-view mirrors on the player's car, Ultra graphics only (Lower levels keep the dark glass
 - `CarModel.cs` (1798) formula car built from code: lofted (smooth, shaped) bodywork, layered wings, halo,
 - `CarModelFlap.cs` (86) the rear wing opens on the straights (2026 active aero "straight mode", FormulaCar.aeroX), on the
 - `CarSunShadow.cs` (261) the cars' sun shadow on the road, every graphics level: the projection formula with SOFT edges
@@ -156,7 +155,7 @@ the picture as a whole: sky, colour grade, lens flare, render scale, Ultra extra
 - `LensFlare.cs` (137) sun lens flare in ONE draw call: a single mesh of 8 screen-space quads (sun bloom, subtle lens dirt,
 - `RenderScale.cs` (316) the base render resolution on phones (Docs/PERF-ARCHITECTURE.md, "Render resolution").
 - `Sky.cs` (759) the sky on top of Unity's procedural skybox, for almost nothing on a phone:
-- `UltraLook.cs` (21) when the Ultra-only look extras (CarMirrors, bloom in RenderScaleRT, live CarEnv reflections) run.
+- `UltraLook.cs` (22) when the Ultra-only look extras (bloom in RenderScaleRT, live CarEnv reflections) run.
 - `UltraShadow.cs` (292) real sun shadows on the cars and the drivers, at the Ultra and High graphics levels (Adi: "realistic
 - `WeatherFx.cs` (176) rain and tyre spray for Weather.cs, cheap enough for low-end phones.
 

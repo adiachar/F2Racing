@@ -26,7 +26,7 @@
 //   side     m: rival 0 level with the player, this far left of the racing line (negative = right): radar warning
 //   print    0 = the tyre sidewall print off (the solid compound ring)   default 1
 //   micro    0 = the car close-up detail off (CarMicro.cs: tyre tread grain, paint peel)   default 1
-//   ultralook 1 = the Ultra-only look extras on (UltraLook.cs: live mirrors, bloom, live car reflections)   default 0
+//   ultralook 1 = the Ultra-only look extras on (UltraLook.cs: bloom, live car reflections)   default 0
 //   susp     0..1: the player's front suspension bent this much (the bent-wheel look: toe and camber, CarModel.ShowDamage)   default 0
 //   flap     0..1: every car's rear-wing flap this far open (CarModelFlap.cs)   default: from the physics (closed in shots)
 //   drs      0 | 1 | 2: the player's DRS off / armed / open (Rookie, Challenger: the HUD's DRS box; RaceHud.DrsTick)   default as it is
@@ -160,7 +160,7 @@ public partial class GameManager
         shotDmg = Mathf.Clamp01(DebugShots.GetF(q, "dmg", 0f)); // dmg=: every rival's front-left wing damaged this much (CarLod: split pieces cull with LOD0)
         shotSusp = Mathf.Clamp01(DebugShots.GetF(q, "susp", 0f)); // susp=: the player's front suspension bent this much (bent-wheel look: CarModel.ShowDamage)
         shotGhost = Mathf.Max(0f, DebugShots.GetF(q, "ghost", 0f)); // ghost=: the practice ghost this many m ahead (GameManagerPractice.cs)
-        UltraLook.Force = DebugShots.GetF(q, "ultralook", 0f) > 0.5f; // ultralook=1: the Ultra look extras (mirrors, bloom, live reflections) on at any level
+        UltraLook.Force = DebugShots.GetF(q, "ultralook", 0f) > 0.5f; // ultralook=1: the Ultra look extras (bloom, live reflections) on at any level
         if (DebugShots.GetF(q, "print", 1f) < 0.5f) Shader.SetGlobalFloat("_F2PrintK", 0f); // print=0: the solid compound ring (CarMicro.cs), for before / after shots
         if (DebugShots.GetF(q, "micro", 1f) < 0.5f) Shader.SetGlobalFloat("_F2MicroK", 0f); // micro=0: the car close-up detail (CarMicro.cs) off, for before / after shots
         WorldBuilder.ShotTrapEnd = DebugShots.GetF(q, "trapend", WorldBuilder.TrapEndK); // trapend=0..1: how far the gravel traps' end rows take the lawn's colour (0: cut straight across, as before; A/B shots)
