@@ -675,7 +675,7 @@ public static class Environment
     // The normals are the quad's corner normals blended bilinearly and NOT normalised (LightBake.BakeCards recovers
     // the four corners from them and bakes the light as on the quad).
     public const int CardVerts = EnvTex.OutlineVerts;
-    static void Card4(List<Vector3> v, List<Vector3> n, List<Vector2> uv, List<Vector2> uv2, List<Color> col, List<int> tri,
+    internal static void Card4(List<Vector3> v, List<Vector3> n, List<Vector2> uv, List<Vector2> uv2, List<Color> col, List<int> tri,
                       Vector3 foot, Vector3 half, float h, EnvTex.Card card, float vFrom, bool flip, Vector3 outward, float sway, float phase, Color footC, Color topC)
     {
         int k = v.Count; var r = EnvTex.CardRect(card); bool crown = vFrom > 0f;
