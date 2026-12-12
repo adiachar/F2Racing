@@ -1102,7 +1102,7 @@ public partial class CarModel : MonoBehaviour
     static Material Kind(Material m, string kw) { if (m != null && m.HasProperty("_AO")) m.EnableKeyword(kw); return m; }
     readonly Material[] tyreMat = new Material[2], hubMat = new Material[2], faceMat = new Material[2];
     readonly List<Renderer> faces = new List<Renderer>();
-    readonly float[] brakeT = { 250f, 250f }, dust = new float[2], blur = new float[2], lastSpin = { float.NaN, float.NaN };
+    readonly float[] brakeT = { 250f, 250f }, dust = new float[2], blur = new float[2], lastSpin = { float.NaN, float.NaN }, printSet = { -1f, -1f };
     float tyreR = 0.33f, lastFeed = -10f; bool rival;
     public bool IsRival => rival;
     Vector3 lastPos, vel;
@@ -1118,7 +1118,7 @@ public partial class CarModel : MonoBehaviour
     }
 
     static readonly int GlowId = Shader.PropertyToID("_Glow"), DustId = Shader.PropertyToID("_Dust"), WearId = Shader.PropertyToID("_Wear"),
-        DirtId = Shader.PropertyToID("_Dirt"), BlurId = Shader.PropertyToID("_Blur");
+        DirtId = Shader.PropertyToID("_Dirt"), BlurId = Shader.PropertyToID("_Blur"), PrintBlurId = Shader.PropertyToID("_PrintBlur");
     readonly Color[] glowSet = { new Color(-1, 0, 0), new Color(-1, 0, 0) }; readonly float[] dustSet = { -1f, -1f }, tyreSet = { -1f, -1f, -1f, -1f };
     void UpdateBrakeLook(float dt)
     {
@@ -1130,7 +1130,7 @@ public partial class CarModel : MonoBehaviour
             // material writes only when the value moved (a cold disc stays black for most of a lap; dust creeps)
             if (glow == glowSet[k] && Mathf.Abs(dust[k] - dustSet[k]) < 0.002f) continue;
             glowSet[k] = glow; dustSet[k] = dust[k];
-            if (merged) { mpb.SetVector(k == 0 ? GlowFId : GlowRId, LinV(glow)); mpb.SetVector(AxleId, new Vector4(dust[0], dust[1], 0, 0)); mpbDirty = true; continue; }
+            if (merged) { mpb.SetVector(k == 0 ? GlowFId : GlowRId, LinV(glow)); mpb.SetVector(AxleId, new Vector4(dust[0], dust[1], printSet[0] < 0 ? 0 : printSet[0], printSet[1] < 0 ? 0 : printSet[1])); mpbDirty = true; continue; }
             if (hubMat[k] != null && hubMat[k].HasProperty(GlowId)) { hubMat[k].SetColor(GlowId, glow); hubMat[k].SetFloat(DustId, dust[k]); }
             if (faceMat[k] != null) { faceMat[k].SetColor(GlowId, glow); faceMat[k].SetFloat(DustId, dust[k]); }
         }
@@ -1780,17 +1780,23 @@ public partial class CarModel : MonoBehaviour
             vel = Vector3.Lerp(vel, (transform.position - lastPos) / dt, (transform.position - lastPos).sqrMagnitude > 100f ? 0f : Mathf.Min(1f, dt * 10f));
             lastPos = transform.position;
             // wheel blur from how far the wheel turns per frame (the eye sees the spokes strobe above ~0.3 rad per frame)
-            if (faces.Count > 0)
+            // Low: the wheel faces (transparent quads over the rims) are off
+            if (faces.Count > 0 && facesOff != LowDetail) { facesOff = LowDetail; foreach (var fr in faces) if (fr != null) fr.enabled = !facesOff; }
+            for (int k = 0; k < 2; k++)
             {
-                // Low: the wheel faces (transparent quads over the rims) are off
-                if (facesOff != LowDetail) { facesOff = LowDetail; foreach (var fr in faces) if (fr != null) fr.enabled = !facesOff; }
-                for (int k = 0; k < 2 && !facesOff; k++)
+                float ang = k == 0 ? (float)frontSpinRad : (float)rearSpinRad; // (no per-frame array)
+                float step = float.IsNaN(lastSpin[k]) ? 0 : Mathf.Abs(Mathf.DeltaAngle(lastSpin[k] * Mathf.Rad2Deg, ang * Mathf.Rad2Deg)) * Mathf.Deg2Rad;
+                lastSpin[k] = ang;
+                blur[k] = Mathf.Lerp(blur[k], Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.1f, 0.38f, step)), Mathf.Min(1f, dt * 8f));
+                if (faces.Count > 0 && !facesOff && faceMat[k] != null) faceMat[k].SetFloat(BlurId, blur[k]);
+                // the tyre print goes the same way: words on a slow wheel, ONE red ring on a fast one (CarPaint TyrePrintB); written
+                // only when it moves (a wheel at speed settles at 1, a locked one at 0)
+                float pq = blur[k] > 0.97f ? 1f : blur[k] < 0.03f ? 0f : blur[k];
+                if (Mathf.Abs(pq - printSet[k]) > 0.015f)
                 {
-                    float ang = k == 0 ? (float)frontSpinRad : (float)rearSpinRad; // (no per-frame array)
-                    float step = float.IsNaN(lastSpin[k]) ? 0 : Mathf.Abs(Mathf.DeltaAngle(lastSpin[k] * Mathf.Rad2Deg, ang * Mathf.Rad2Deg)) * Mathf.Deg2Rad;
-                    lastSpin[k] = ang;
-                    blur[k] = Mathf.Lerp(blur[k], Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.1f, 0.38f, step)), Mathf.Min(1f, dt * 8f));
-                    if (faceMat[k] != null) faceMat[k].SetFloat(BlurId, blur[k]);
+                    printSet[k] = pq;
+                    if (merged) { mpb.SetVector(AxleId, new Vector4(dust[0], dust[1], printSet[0] < 0 ? 0 : printSet[0], printSet[1] < 0 ? 0 : printSet[1])); mpbDirty = true; }
+                    else if (tyreMat[k] != null && tyreMat[k].HasProperty(PrintBlurId)) tyreMat[k].SetFloat(PrintBlurId, pq);
                 }
             }
         }
