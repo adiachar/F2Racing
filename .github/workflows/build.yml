@@ -34,6 +34,7 @@ jobs:
       - run: cd Tools/PhysicsCheck && dotnet run -c Release -- splitgrip
       - run: cd Tools/PhysicsCheck && dotnet run -c Release -- crests guard
       - run: sh Tools/Guards/low_no_particles.sh
+      - run: sh Tools/Guards/one_running_order.sh
 
   build:
     name: Build ${{ matrix.targetPlatform }}

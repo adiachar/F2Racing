@@ -61,7 +61,7 @@ public partial class GameManager
         bool rec = !double.IsNaN(rcPlayerPrevX) && (car.x - rcPlayerPrevX) * (car.x - rcPlayerPrevX) + (car.y - rcPlayerPrevY) * (car.y - rcPlayerPrevY) > 625;
         rcPlayerPrevX = car.x; rcPlayerPrevY = car.y;
         var dm = car.damage;
-        rcPlayerProg = pLap + (idx < 0 ? 0 : (double)idx / track.N) - pitLoss / RefLap();
+        rcPlayerProg = LiveProg(0); // the running order (GameManager.cs)
         raceCtl.cars[rcPlayerSlot] = new RcCar
         {
             idx = idx, dist = idx < 0 ? 0 : pLap + (double)idx / track.N, progress = rcPlayerProg,
