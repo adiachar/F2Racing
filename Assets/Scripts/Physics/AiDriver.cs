@@ -174,7 +174,9 @@ namespace FormulaSim
         readonly double[] deploy;         // this driver's MGU-K deploy map (RacingLine.deploy for his own profile), or null
         readonly Random rng;
         const double OffLaneM = 2.0, OffLaneS = 6;   // m off his own lane, within this long (s) of driving one off the line: the speed of the arc back to it (Think)
+        const double ShedK = 0.8, ArcMin = 0.75;   // early braking from over the profile: this share of its braking; the arc back: not under this x his speed
         double offLaneT = -99;
+        public double missS, offLaneS;   // s driven that far off his lane / slowed for the arc back (diagnostics)
         double offsetTarget, lapPace = 1, mistakeT, stuckT, offT, speedCap = double.MaxValue;
         bool wasBraking; int prevIdx = -1;
         CarInput input;
@@ -341,6 +343,28 @@ namespace FormulaSim
                 if (car.cfg.damage && car.damage.Any) { dmgScale = Math.Pow(Clamp(car.DamageGrip(vt), 0.3, 1.0), 1 / (2 - 2 * car.cfg.loadExp * share)); vt *= dmgScale; }
             }
             vt = Math.Min(vt, slideHold);
+            // over his own profile's speed with a braking zone coming (the tow, the boost, a defence on the battery): the
+            // profile brakes from ITS speed at its braking point, so from a higher one the car is still too fast at the
+            // turn-in and slides wide of the lane it holds (Adi Dec 12: a rival on the inside line ran wide, then slowed far
+            // too much to come back). Brake earlier, from the speed he has. In traffic only (alone: the driving is untouched)
+            bool shed = false;
+            if ((seen > 0 || simTime - offLaneT < OffLaneS) && !diveOn && !formation && v > 20 && v > V(idx) * lapPace + 1.0)
+            {
+                // backwards from 3 s ahead: the highest speed at each point from which braking at 80 % of the profile's own
+                // rate (on the straight before the zone: of the zone's first, hardest braking) still meets the profile
+                int stB = Math.Max(1, (int)Math.Round(4 / track.ds)), nB = (int)(v * 3.0 / track.ds) / stB;
+                double u2 = V((idx + nB * stB) % N), aZ = 0, vNext = u2; u2 *= u2; bool zone = false;
+                for (int k = nB - 1; k >= 0; k--)
+                {
+                    double vk = V((idx + k * stB) % N), d2v = vk * vk - vNext * vNext;
+                    if (d2v > 0.2 * stB * track.ds) { aZ = d2v; zone = true; u2 += ShedK * d2v; }   // the profile brakes here
+                    else if (zone) u2 += ShedK * aZ;                                                  // before it: he may brake already
+                    else u2 = vk * vk;                                                                // no braking beyond: the profile itself
+                    vNext = vk;
+                }
+                double uNow = Math.Sqrt(u2) * lapPace;
+                if (zone && uNow < v && uNow < vt) { vt = uNow; shed = true; }
+            }
             // off his lane (run wide, pushed out, the defended corner's exit missed): the arc from where the car is to its aim
             // point is tighter than the line's, and the profile's speed is the line's. The speed that arc allows with the grip
             // he uses on the line, and no flat-out rule until he is back (Adi Dec 12: rivals ran off the track after
@@ -351,7 +375,7 @@ namespace FormulaSim
             {
                 double kArc = 2 * Math.Abs(fy) / d2, den = kArc - muLat * 0.6125 * car.cfg.clA / car.cfg.mass;
                 double vArc = den <= 1e-6 ? 1e9 : Math.Sqrt(muLat * 9.81 / den);
-                if (vArc < vt) { vt = vArc; offLane = true; }
+                missS += dt; if (vArc < vt) { vt = Math.Max(vArc, ArcMin * vt); offLane = true; offLaneS += dt; }
             }
             double vtFree = vt;
             vt = Math.Min(vt, Math.Min(speedCap, pathCap));   // traffic and the own lane's curvature (both off when alone)
@@ -406,7 +430,7 @@ namespace FormulaSim
             // (pulling out to pass on a straight swings the car across at up to 1.5 g: still flat there. A lift shut the
             // junior wings, the brakes shed the tow's speed and the run was gone: PhysicsCheck Dec 5, duel passes 5 -> 24)
             bool pullOut = seen > 0 && mode == 1 && !noPass && !blueFlag && line.phase[idx] > 0;
-            if (!formation && !capped && (car.otOn || car.boostOn || car.tow > 0.15 || (seen > 0 && (mode == 1 || prepPass) && !noPass && !blueFlag)) && !held && !offLane && !brakingZone && v > 40 && Math.Abs(car.r * v) < (pullOut ? 16 : 6))
+            if (!formation && !capped && (car.otOn || car.boostOn || car.tow > 0.15 || (seen > 0 && (mode == 1 || prepPass) && !noPass && !blueFlag)) && !held && !offLane && !shed && !brakingZone && v > 40 && Math.Abs(car.r * v) < (pullOut ? 16 : 6))
             {
                 // the extra power (or the slipstream's lower drag) takes the car over its own speed profile: stay flat
                 // while the profile does not fall within the next 0.6 s (then the normal control sheds the extra speed
