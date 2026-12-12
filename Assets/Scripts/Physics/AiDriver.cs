@@ -295,7 +295,7 @@ namespace FormulaSim
             // ---- steering: aim at a point on the line ahead (pure pursuit) ----
             double Ld = tune.look0 + tune.lookV * v;
             int ia = (idx + Math.Max(1, (int)Math.Round(Ld / track.ds))) % N;
-            double room = track.HalfWidth(ia) - 1.0;
+            double room = Room(ia);
             double offA = Clamp(line.off[ia] + offset, -room, room);
             if (bounds > 0) offA = ApplyBounds(ia, offA, Ld / Math.Max(5, v), room);   // leave room for the cars beside
             if (formation) { if (formLatW > 0) offA += (Clamp(formLat, -room, room) - offA) * Math.Min(1, formLatW); offA = Clamp(offA + formWeave, -room, room); }
@@ -620,6 +620,9 @@ namespace FormulaSim
         public CarInput LastInput => input;
         double RefLap => line.lapTime > 0 ? line.lapTime : 90;
         static double Clamp(double v, double a, double b) => v < a ? a : v > b ? b : v;
+        // how far from the centre line the car's centre may be aimed: 1 m inside the edge, or the racing line itself
+        // where it runs over a kerb (RacingLine.KerbIn / KerbOut)
+        double Room(int i) { double r = track.HalfWidth(i) - 1.0, l = line.off[i]; if (l < 0) l = -l; return l > r ? l : r; }
     }
 
     // Car-to-car contact: each car's body is a capsule. Touching cars are pushed apart and get one rigid-body impulse at

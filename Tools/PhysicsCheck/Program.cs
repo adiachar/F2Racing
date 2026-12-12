@@ -7,6 +7,8 @@ using FormulaSim;
 const double H = 1.0 / 240;
 // VARWIDTH=1: build the measured circuits with their per-point widths (Track.VariableWidth)
 if (Environment.GetEnvironmentVariable("VARWIDTH") == "1") Track.VariableWidth = true;
+if (Environment.GetEnvironmentVariable("KERBIN") is string kin) RacingLine.KerbIn = double.Parse(kin, CultureInfo.InvariantCulture);
+if (Environment.GetEnvironmentVariable("KERBOUT") is string kout) RacingLine.KerbOut = double.Parse(kout, CultureInfo.InvariantCulture);
 if (Environment.GetEnvironmentVariable("MAPMAX") != null) RacingLine.MapMax = double.Parse(Environment.GetEnvironmentVariable("MAPMAX"), CultureInfo.InvariantCulture);
 Track[] Circuits() => FormulaSim.Circuits.All.Select(d => d.Build()).ToArray();
 string[] CircuitNames = FormulaSim.Circuits.All.Select(c => c.name).ToArray();
