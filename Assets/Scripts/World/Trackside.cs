@@ -279,9 +279,17 @@ public static class Trackside
     // a catch-fence post in the fence layer (F): the fence texture's opaque cable rows (v 0..2/64 of each 1 m tile), so it
     // shares the fence's material, visibility and distance veil
     static readonly Vector4 FenceSolid = new Vector4(0f, 0.006f, 0.03f, 0.025f);
-    static void FencePost(Vector3 b, Vector3 front, Vector3 along, float half, float y0, float y1)
+    // the catch fence's curved top: an arc through 75 degrees, its mid point at 40 (sin, 1 - cos, radians)
+    static readonly float FenceArcS1 = Mathf.Sin(40f * Mathf.Deg2Rad), FenceArcS2 = Mathf.Sin(75f * Mathf.Deg2Rad),
+        FenceArcC1 = 1f - Mathf.Cos(40f * Mathf.Deg2Rad), FenceArcC2 = 1f - Mathf.Cos(75f * Mathf.Deg2Rad),
+        FenceArcT1 = 40f * Mathf.Deg2Rad, FenceArcT2 = 75f * Mathf.Deg2Rad;
+    // slim: one quad across the post's diagonal instead of its three faces. The fence layer is drawn without culling
+    // (BakedCutout), so it shows from both sides, as wide as the post seen from the track (0.1 m) and seen along it
+    // from a car (0.1 m); it pays for the catch fence's curved top (Dec 13: the fence's triangles stay as they were)
+    static void FencePost(Vector3 b, Vector3 front, Vector3 along, float half, float y0, float y1, bool slim = false)
     {
         Vector3 f = front * half, s = along * half, up = Vector3.up; var r = FenceSolid;
+        if (slim) { Quad(F, b + f - s + up * y0, b - f + s + up * y0, b - f + s + up * y1, b + f - s + up * y1, (front + along).normalized, r); return; }
         Quad(F, b + f - s + up * y0, b + f + s + up * y0, b + f + s + up * y1, b + f - s + up * y1, front, r);
         Quad(F, b - f + s + up * y0, b + f + s + up * y0, b + f + s + up * y1, b - f + s + up * y1, along, r);
         Quad(F, b - f - s + up * y0, b + f - s + up * y0, b + f - s + up * y1, b - f - s + up * y1, -along, r);
@@ -553,7 +561,12 @@ public static class Trackside
         bool ok = PitRoad.Edges(lane, u, out double di, out double dOut);
         float hw = (float)lane.track.HalfWidth(lane.TrackIdx(u));
         line = Mathf.Clamp01(((float)di - hw - 0.25f) / 1.5f);
-        vin = (float)di - 0.25f * line; vout = Mathf.Max((float)dOut, vin);
+        // (Adi, Dec 13: the pit entry line leads the car into the lane and is the track's edge line before it.) While the
+        // road still lies on the track its inner edge reaches 0.55 m further in, so the road's inner white line (always
+        // drawn on the ramps, Road.cginc) lies exactly on the track's edge line (0.15..0.40 m in from the track's edge)
+        // and carries it on across the mouth; as the road leaves the track that line peels off with the road's inner
+        // edge into the lane's, and the track's own edge line comes out from under the road and runs on straight.
+        vin = (float)di - 0.25f * line - 0.55f * (1f - line); vout = Mathf.Max((float)dOut, vin);
         return ok;
     }
 
@@ -1918,12 +1931,19 @@ public static class Trackside
                     if (fz)
                     {
                         bool tall = !street;
-                        float back = IsWall(i) ? 0.25f : 0.3f, y0 = topY - 0.05f, y1 = topY + (tall ? 3.0f : 2.6f), y2 = topY + (tall ? 3.7f : 3.3f);
-                        Vector3 fa = a + da * back, fb = b + db * back, lean = -mid * 0.55f;
-                        Vector4 r1 = new Vector4(fenceU, y0, fenceU + len, y1), r2 = new Vector4(fenceU, y1, fenceU + len, y2);
+                        // (Adi, Dec 13: the curved catch fences of real circuits.) The mesh rises straight, then bends over
+                        // the track in a smooth arc (radius 1.5 m, street 1.2 m, through 75 degrees: 1.1 m / 0.9 m over,
+                        // the top at the old height), two quads instead of the old one straight lean; the stay at each 4 m
+                        // segment's start follows it (two pieces). Same triangles as before: the post is one diagonal quad (FencePost slim).
+                        float back = IsWall(i) ? 0.25f : 0.3f, y0 = topY - 0.05f, arcR = tall ? 1.5f : 1.2f;
+                        float y2 = topY + (tall ? 3.7f : 3.3f), y1 = y2 - arcR * FenceArcS2, yM = y1 + arcR * FenceArcS1;
+                        Vector3 fa = a + da * back, fb = b + db * back, lean = -mid * (arcR * FenceArcC2), leanM = -mid * (arcR * FenceArcC1);
+                        float vM = y1 + arcR * FenceArcT1, v2 = y1 + arcR * FenceArcT2; // (texture v: metres along the mesh)
+                        Vector4 r1 = new Vector4(fenceU, y0, fenceU + len, y1), r2 = new Vector4(fenceU, y1, fenceU + len, vM), r3 = new Vector4(fenceU, vM, fenceU + len, v2);
                         aoOn = false;
                         Quad(F, fa + up * y0, fb + up * y0, fb + up * y1, fa + up * y1, -mid, r1);
-                        Quad(F, fa + up * y1, fb + up * y1, fb + lean + up * y2, fa + lean + up * y2, -mid, r2);
+                        Quad(F, fa + up * y1, fb + up * y1, fb + leanM + up * yM, fa + leanM + up * yM, -mid, r2);
+                        Quad(F, fa + leanM + up * yM, fb + leanM + up * yM, fb + lean + up * y2, fa + lean + up * y2, -mid, r3);
                         if (!low && (segNo / 3 + s) % 4 != 3 && !InPit(i, sg))
                         {
                             // 1 m boards in runs of three segments, bold colours (yellow / red / white / blue)
@@ -1945,12 +1965,15 @@ public static class Trackside
                         // the fence's posts and its top stay go in the fence layer itself (the solid cable rows of its texture,
                         // FenceSolid), so whatever hides the fence (Low, also when Auto steps down mid-race; no cutout shader)
                         // hides them too: no orphan comb of posts along the Armco. Far away they thin to the fence's veil.
-                        FencePost(fa + da * 0.06f, -mid, len3 / Mathf.Max(len, 1e-3f), 0.05f, topY - 0.3f, y1);
+                        FencePost(fa + da * 0.06f, -mid, len3 / Mathf.Max(len, 1e-3f), 0.05f, topY - 0.3f, y1, true);
                         float fGap = ultra ? 2.5f : 5f; // (Ultra: the real ~2.5-3 m between catch-fence posts)
                         if (tall && !low)
                             for (float d = fGap; d < len - fGap * 0.4f; d += fGap)
                                 FencePost(Vector3.Lerp(fa, fb, d / len) + da * 0.06f, -mid, len3 / Mathf.Max(len, 1e-3f), 0.05f, topY - 0.3f, y1);
-                        Quad(F, fa + da * 0.06f + up * y1, fa + da * 0.06f + up * (y1 + 0.1f), fa + lean + up * (y2 + 0.05f), fa + lean + up * (y2 - 0.05f), Vector3.Cross(mid, up), FenceSolid);
+                        // the stay: the post bent over along the arc (a 0.1 m ribbon in two pieces)
+                        Vector3 sa = fa + da * 0.06f, sm = fa + leanM, sN = Vector3.Cross(mid, up);
+                        Quad(F, sa + up * y1, sa + up * (y1 + 0.1f), sm + up * (yM + 0.05f), sm + up * (yM - 0.05f), sN, FenceSolid);
+                        Quad(F, sm + up * (yM - 0.05f), sm + up * (yM + 0.05f), fa + lean + up * (y2 + 0.05f), fa + lean + up * (y2 - 0.05f), sN, FenceSolid);
                     }
                     fenceU += len;
                     segNo++;

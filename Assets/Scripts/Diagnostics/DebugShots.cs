@@ -177,6 +177,8 @@ public partial class GameManager
         if (DebugShots.GetF(q, "micro", 1f) < 0.5f) Shader.SetGlobalFloat("_F2MicroK", 0f); // micro=0: the car close-up detail (CarMicro.cs) off, for before / after shots
         WorldBuilder.ShotTrapEnd = DebugShots.GetF(q, "trapend", WorldBuilder.TrapEndK); // trapend=0..1: how far the gravel traps' end rows take the lawn's colour (0: cut straight across, as before; A/B shots)
         WorldBuilder.ShotEdgeGrass = DebugShots.GetF(q, "edgeg", 1f); // edgeg=: the grass growing over the run-off strip's edge, brighter / darker (tuning shots)
+        WorldBuilder.ShotStripGrass = DebugShots.GetF(q, "stripg", WorldBuilder.ShotStripGrass); WorldBuilder.ShotStripGrassKerb = DebugShots.GetF(q, "stripgk", WorldBuilder.ShotStripGrassKerb); // stripg= m: grass drawn in over the turf strip along the straights (0: turf all round; A/B shots)
+        WorldBuilder.ShotApron = (int)DebugShots.GetF(q, "apron", -1f); // apron=0..3: the painted aprons' scheme on any circuit (0 green / blue paint, 1 red / yellow, 2 blue / yellow, 3 red / white)
         WorldBuilder.ShotEdgeOff = (int)DebugShots.GetF(q, "edget", 0f);   // edget= bits: 1 no dry lawn edge, 2 no turf panels, 4 no verge tint on the strip, 8 no tone drift (A/B, far-row counts)
         WorldBuilder.ShotDryPale = DebugShots.GetF(q, "drymode", 1f) < 0.5f; // drymode=0: the lawn's dry edge paler (brightening tint) instead of only yellower
         EnvTex.LeafSat = DebugShots.GetF(q, "leafsat", EnvTex.LeafSat); EnvTex.LeafVal = DebugShots.GetF(q, "leafval", EnvTex.LeafVal); EnvTex.LeafCon = DebugShots.GetF(q, "leafcon", EnvTex.LeafCon); // the leaf grade (EnvTex.LeafGrade; 1,1,0 = before)

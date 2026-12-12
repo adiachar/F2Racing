@@ -280,6 +280,28 @@ public static class WorldBuilder
     // drawn by Trackside)
     static bool StripPaintAll(Track t) => t.def != null && t.def.id == "austin";
     static readonly Color StripRedA = new Color(0.50f, 0.085f, 0.075f), StripRedB = new Color(0.46f, 0.08f, 0.072f);
+    // Painted aprons (Adi, Dec 13: wide painted kerbs as on real circuits): on some circuits the 2 m painted strip on
+    // the outside of the corners is not green / blue run-off paint but a flat apron in the kerb's colours, in long
+    // blocks of two colours, so the kerb reads 2 m wider there. The blocks are one far-LOD knot cell long (8 m) with
+    // their joints on the knots, and their colour is the strip's vertex tint over one light paint (both material
+    // paints the same): no shader work, no far rows, nothing per frame. 0 = the green / blue paint.
+    // DebugShots apron=1..3 forces a scheme on any circuit (pictures).
+    public static int ShotApron = -1;
+    static readonly Color ApronBase = new Color(0.80f, 0.79f, 0.76f);
+    static int ApronScheme(Track t)
+    {
+        if (ShotApron >= 0) return ShotApron;
+        string id = t.def != null ? t.def.id : "";
+        return id == "spa" ? 1 : id == "catalunya" ? 2 : id == "spielberg" || id == "zandvoort" ? 3 : 0;
+    }
+    // block colours as tints over ApronBase: 1 red / yellow, 2 blue / yellow, 3 red / white
+    static Color ApronTint(int scheme, int block)
+    {
+        Color c = scheme == 2 ? (block == 0 ? new Color(0.06f, 0.15f, 0.42f) : new Color(0.76f, 0.57f, 0.09f))
+                : scheme == 3 ? (block == 0 ? new Color(0.50f, 0.07f, 0.065f) : new Color(0.74f, 0.73f, 0.70f))
+                : (block == 0 ? new Color(0.50f, 0.07f, 0.065f) : new Color(0.76f, 0.57f, 0.09f));
+        return new Color(c.r / ApronBase.r, c.g / ApronBase.g, c.b / ApronBase.b, 1f);
+    }
     static KerbInfo[,] KerbLayout(Track t)
     {
         int N = t.N; float ds = (float)t.ds; int W = Mathf.Max(1, Mathf.RoundToInt(40f / ds));
@@ -355,6 +377,8 @@ public static class WorldBuilder
     // DebugShots edget= (bits, A/B and far-row counts): 1 no dry lawn edge, 2 no turf panels, 4 no verge tint on the
     // strip's outer edge, 8 no tone drift along the strip; drymode=0: the paler dry tint (above)
     public static int ShotEdgeOff; public static bool ShotDryPale;
+    // DebugShots stripg=: how far (m) the grass is drawn in over the strip along the straights (0: turf all round, as before)
+    public static float ShotStripGrass = 2.9f, ShotStripGrassKerb = 0.7f; // (stripgk=: the same behind the kerbs)
     // DebugShots edgeg=: scales the grass colour that grows over the run-off strip's edge (tuning shots; 1 in the game)
     public static float ShotEdgeGrass = 1f;
     // how far the gravel traps' end rows go towards the lawn's colour (0.35: a softer cut across; more reads as mossy
@@ -1134,6 +1158,32 @@ public static class WorldBuilder
                     var g = vgC[ts, knot];
                     return new Color(g.r * drift, g.g * drift, g.b * drift, 1f);
                 }
+                // Along the straights (no kerb, no painted run-off, grass beyond) the strip is drawn as the verge's own
+                // grass right up to the track's edge, as on a real circuit: the dark turf band with its line against the
+                // lighter lawn ran round the whole lap (Adi, Dec 13). No shader work: the shader lets the verge's grass
+                // grow over the strip from 1.7 m out of its inner edge (uv3.x), so that edge is given further in there
+                // and the grass covers the whole strip. Given at the far LOD's knots, linear in between (the change
+                // from turf to grass takes one knot cell, 8 m); 0 at any knot within a cell of a kerb / paint / trap.
+                var gKnot = new float[2, t.N / vS + 3]; float grassIn = ShotStripGrass; int apron = StripPaintAll(t) ? 0 : ApronScheme(t);
+                for (int ts = 0; ts < 2; ts++)
+                {
+                    var kbS = ts == 0 ? t.kerbL : t.kerbR; var runG = ts == 0 ? t.runL : t.runR;
+                    // kerbs: false = no kerb, no paint, grass beyond; true = only no paint and grass beyond (a kerb allowed)
+                    bool Plain(int a, bool kerbs)
+                    {
+                        for (int q = a - vS; q <= a + vS; q++)
+                        {
+                            int w = (q % t.N + t.N) % t.N;
+                            if ((!kerbs && kbS[w] > 0.05f) || rk[ts, w].paint || (runG != null && runG[w] != SurfaceType.Grass)) return false;
+                        }
+                        return true;
+                    }
+                    // behind a kerb (no paint) the turf stays, but only ~1 m of it: the grass grows in over the rest
+                    if (green && grassIn > 0f)
+                        for (int kn = 0; kn * vS < t.N; kn++)
+                            gKnot[ts, kn] = Plain(kn * vS, false) && Plain(kn * vS - vS, false) && Plain(kn * vS + vS, false) ? grassIn
+                                : Plain(kn * vS, true) && Plain(kn * vS - vS, true) && Plain(kn * vS + vS, true) ? ShotStripGrassKerb : 0f;
+                }
                 Runs(i => true, (k, j) =>
                 {
                     for (int i = k; i < j; i++)
@@ -1166,10 +1216,11 @@ public static class WorldBuilder
                                 float lat = sd > 0 ? (lv ? b : a) : (lv ? a : b);
                                 int pi = i + (q - first) / 2; float along = (float)(pi * t.ds);
                                 uv[q] = new Vector2(lat, along); uv2t.Add(new Vector2(lat, along));
-                                uv3t.Add(new Vector2(a * beyond, paint + 0.45f * rk[ts, pi % t.N].exit));
-                                var pt = paint > 0.5f ? Color.white : pTone[ts]; // (paint: one coat, no panels)
-                                bool outer = lat > a + 1f && beyond > 0f;        // the outer vertex, grass beyond
                                 FarKnot(t, pi, out int a0, out int a1, out float kf);
+                                float gIn = Mathf.Lerp(gKnot[ts, a0 % t.N / vS], gKnot[ts, a1 % t.N / vS], kf);
+                                uv3t.Add(new Vector2((a - gIn) * beyond, paint + 0.45f * rk[ts, pi % t.N].exit));
+                                var pt = paint > 0.5f ? (apron > 0 ? ApronTint(apron, i / vS % 2) : Color.white) : pTone[ts]; // (paint: one coat, no panels; an apron: its 8 m blocks)
+                                bool outer = lat > a + 1f && beyond > 0f;        // the outer vertex, grass beyond
                                 Color c0 = KnotTint(a0, ts, outer), c1 = KnotTint(a1, ts, outer);
                                 // (never above 1: a brighter tint would scale up the baked light's steps, see DryTint)
                                 tintT.Add(new Color(Mathf.Lerp(Mathf.Min(1f, pt.r * c0.r), Mathf.Min(1f, pt.r * c1.r), kf),
@@ -1187,6 +1238,7 @@ public static class WorldBuilder
                     tm.SetVector("_DryTint", new Vector4(1, 1, 1, 0));
                     tm.SetFloat("_Turf", 1f);
                     if (StripPaintAll(t)) { tm.SetColor("_RunGreen", StripRedA); tm.SetColor("_RunBlue", StripRedB); }
+                    else if (apron > 0) { tm.SetColor("_RunGreen", ApronBase); tm.SetColor("_RunBlue", ApronBase); }
                     if (tph != null) tm.SetVector("_Gain", tgain);
                     // the ground beyond the strip's outer edge, spilling over it (Ground.cginc): the verge's mean colour
                     // as it is drawn (a touch drier: the grass at a track's edge) and the trap's stones, both relative
