@@ -59,7 +59,7 @@ public sealed class CarSunShadow : MonoBehaviour
     Transform car, body; MeshRenderer blob; MaterialPropertyBlock bpb; bool isRival, litSet, drawn; float lit = 1f; int phase;
     float blobS = -1f, blobOn = -1f, scale = 1f;
     RenderTexture rt;
-    Vector3 sunNow, sunDrawn; float planeNow, planeDrawn = -1e6f;
+    Vector3 sunNow, sunDrawn; float planeNow, planeDrawn = -1e6f, gridX, gridZ;
     Track trkFor; int trkI = -1, trkSet = -2; // the track point the quad's mask frame was set from
 
     // CarModel.AddSunShadow, after the contact quad is placed (the copy's units -> the car's)
@@ -145,9 +145,14 @@ public sealed class CarSunShadow : MonoBehaviour
             float top = meshB.max.y * scale;
             Vector2 dn = Off(sunNow), dd = Off(sunDrawn);
             float err = (top - planeNow) * (dn - dd).magnitude + Mathf.Abs(planeNow - planeDrawn) * (1f + dn.magnitude);
-            pr = err / (0.008f * Mathf.Max(1f, Mathf.Sqrt(d2) / 12f));
+            // the player's car is the one looked at all race: redrawn from 2 mm, the rivals from 8 mm (more when far)
+            pr = err / (isRival ? 0.008f * Mathf.Max(1f, Mathf.Sqrt(d2) / 12f) : 0.002f);
         }
-        if (pr >= 1f) Want(pr);
+        if (pr < 1f) return;
+        // The player's car: drawn now, for this frame's pose, and outside the rivals' budget. Queued with them it was a
+        // frame late and, with a field turning in together, waited its turn: the shadow moved in steps (Adi, Dec 12).
+        if (!isRival) { cmd.Clear(); if (Draw()) { var was = RenderTexture.active; Graphics.ExecuteCommandBuffer(cmd); RenderTexture.active = was; } cmd.Clear(); }
+        else Want(pr);
     }
     // the road mask's frame at the car: the nearest track point (walked from last frame's), its distance along the lap
     // and its tangent / left normal, written to the quad only when the point changes; false: no mask (no bake)
@@ -261,7 +266,12 @@ public sealed class CarSunShadow : MonoBehaviour
         float m = 0.6f * edge + 0.05f;
         x0 -= m; x1 += m; z0 -= m; z1 += m;
         // the steady grid (see the top): the texel size in steps of 2^(1/12), the corner on whole texels, W x H texels
-        float tx = GridStep((x1 - x0) / (W - 1)), tz = GridStep((z1 - z0) / (H - 1));
+        // (the size is kept while it still fits and is not over 1.25x what is needed: a change of size moves every
+        // edge a little at once, which showed as a small jump in the middle of a corner)
+        float nx = (x1 - x0) / (W - 1), nz = (z1 - z0) / (H - 1);
+        float tx = gridX >= nx && gridX <= nx * 1.25f ? gridX : GridStep(nx * 1.08f);
+        float tz = gridZ >= nz && gridZ <= nz * 1.25f ? gridZ : GridStep(nz * 1.08f);
+        gridX = tx; gridZ = tz;
         x0 = Mathf.Floor(x0 / tx) * tx; x1 = x0 + W * tx;
         z0 = Mathf.Floor(z0 / tz) * tz; z1 = z0 + H * tz;
         float texel = Mathf.Max(tx, tz);
