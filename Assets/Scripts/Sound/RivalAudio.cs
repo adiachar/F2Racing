@@ -139,11 +139,11 @@ public class RivalAudio
         System.Array.Clear(L, 0, n); System.Array.Clear(R, 0, n);
         if (cc < 0 || cc > 2) cc = 0;
         float kR = 1 - Mathf.Exp(-1f / (0.012f * fs)), kG = 1 - Mathf.Exp(-1f / (0.04f * fs)), crDecay = 1 - 1f / (0.012f * fs);
-        float[] cylG = EngineAudio.CylGainC[cc];
-        float uneven = EngineAudio.UnevenC[cc], tJit = EngineAudio.TimeJitC[cc];
-        float jitter = EngineAudio.JitterC[cc], b1Mul = EngineAudio.Body1MulC[cc], b1Q = EngineAudio.Body1QC[cc], b1W = EngineAudio.Body1WC[cc];
-        float toneBase = EngineAudio.ToneBaseC[cc], toneThr = EngineAudio.ToneThrC[cc], toneRpm = EngineAudio.ToneRpmC[cc], engGain = EngineAudio.EngGainC[cc];
-        float crThr = EngineAudio.CrackleThrC[cc], crFrac = EngineAudio.CrackleRpmC[cc];
+        float[] cylG = EngineVoices.CylGainC[cc];
+        float uneven = EngineVoices.UnevenC[cc], tJit = EngineVoices.TimeJitC[cc];
+        float jitter = EngineVoices.JitterC[cc], b1Mul = EngineVoices.Body1MulC[cc], b1Q = EngineVoices.Body1QC[cc], b1W = EngineVoices.Body1WC[cc];
+        float toneBase = EngineVoices.ToneBaseC[cc], toneThr = EngineVoices.ToneThrC[cc], toneRpm = EngineVoices.ToneRpmC[cc], engGain = EngineVoices.EngGainC[cc];
+        float crThr = EngineVoices.CrackleThrC[cc], crFrac = EngineVoices.CrackleRpmC[cc];
         for (int v = 0; v < MaxVoices; v++)
         {
             var vo = voices[v];
@@ -162,7 +162,7 @@ public class RivalAudio
             // shifts (the car's own revs already drop / blip; this adds the ignition cut and the pops)
             int us = vo.upSeq, ds = vo.downSeq;
             if (us != vo.seenUp) { vo.seenUp = us; vo.cutN = (int)(0.04f * fs); }
-            if (ds != vo.seenDown) { vo.seenDown = ds; vo.cutN = (int)(0.02f * fs); if (tT < 0.3f) { vo.popsLeft = EngineAudio.DownPopsC[cc]; vo.popWait = (int)(0.03f * fs); } }
+            if (ds != vo.seenDown) { vo.seenDown = ds; vo.cutN = (int)(0.02f * fs); if (tT < 0.3f) { vo.popsLeft = EngineVoices.DownPopsC[cc]; vo.popWait = (int)(0.03f * fs); } }
             // locals for speed
             double ph = vo.ph, hph = vo.hph; float rateK = vo.rateK, sg = vo.sg; var wt = vo.wt; int cyl = vo.cyl, cutN = vo.cutN, popsLeft = vo.popsLeft, popWait = vo.popWait;
             float cRpm = vo.cRpm, cThr = vo.cThr, cG = vo.cG, cL = vo.cL, cR = vo.cR, cDopp = vo.cDopp, cWh = vo.cWh, cTone = vo.cTone, pulseG = vo.pulseG, crackle = vo.crackle, cut = vo.cut;
