@@ -12,6 +12,7 @@ public static class P
     {
         string dir = a.Length > 0 ? a[0] : "out"; Directory.CreateDirectory(dir);
         string cls = a.Length > 1 ? a[1] : "all"; string vws = a.Length > 2 ? a[2] : "0,1";
+        if (cls == "steady") { Wav(Path.Combine(dir, "steady.wav"), Steady()); return; }
         if (cls == "tyres") { Wav(Path.Combine(dir, "tyres_rear_slide.wav"), Tyres(0)); Wav(Path.Combine(dir, "tyres_kerb.wav"), Tyres(1)); Wav(Path.Combine(dir, "tyres_spin.wav"), Tyres(2)); return; }
         foreach (int c in cls == "all" ? new[] { 0, 1, 2 } : new[] { int.Parse(cls) })
             foreach (var vs in vws.Split(',')) { int v = int.Parse(vs); Wav(Path.Combine(dir, $"class{c}_view{v}.wav"), Run(c, v)); }
@@ -74,6 +75,26 @@ public static class P
             if (kind == 0) { ea.gripR = 0.7f + 0.9f * u; ea.gripF = 0.7f; }
             if (kind == 1) { ea.shKerb = u < 0.5f ? 0.5f : 0; ea.vib = 0.6f; ea.gripR = ea.gripF = 0.5f; }
             if (kind == 2) { ea.lonR = 0.6f + 3f * u; ea.spinSpeed = 8 * u; ea.gripR = 0.8f; ea.gripF = 0.5f; ea.throttle = 1; }
+            Array.Clear(buf); render.Invoke(ea, new object[] { buf, 2, false });
+            for (int i = 0; i < 480; i++) o.Add(buf[i * 2]);
+        }
+        return o.ToArray();
+    }
+
+    static float Env(string k, float d) => float.TryParse(Environment.GetEnvironmentVariable(k), out var v) ? v : d;
+    // 4 s at fixed revs / throttle / speed; env CLS RPM THR SPD VIEW ENG FX TYRE (volumes 0..1)
+    static float[] Steady()
+    {
+        var ea = new EngineAudio(); var t = typeof(EngineAudio);
+        t.GetMethod("Start", BF).Invoke(ea, null); var render = t.GetMethod("Render", BF);
+        int cc = (int)Env("CLS", 2); var cfg = CarConfig.ForClass(cc);
+        ea.carClass = cc; ea.view = (int)Env("VIEW", 1); ea.redline = (float)cfg.redline;
+        ea.engineVol = Env("ENG", 1); ea.fxVol = Env("FX", 1); ea.tyreVol = Env("TYRE", 1);
+        var o = new List<float>(); var buf = new float[960];
+        for (int b = 0; b < 400; b++)
+        {
+            ea.rpm = Env("RPM", 7000); ea.throttle = Env("THR", 1); ea.speed = Env("SPD", 45); ea.feedSeq++;
+            ea.asphF = ea.asphR = 1; ea.boostIn = cc == 2 ? 0 : ea.throttle;
             Array.Clear(buf); render.Invoke(ea, new object[] { buf, 2, false });
             for (int i = 0; i < 480; i++) o.Add(buf[i * 2]);
         }
