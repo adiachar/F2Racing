@@ -1120,7 +1120,8 @@ public partial class GameManager
             Transform ul = r.b[People.JUpL], ur = r.b[People.JUpR], head = r.b[People.JHead];
             Vector3 sh = (ul.position + ur.position) * 0.5f;
             float half = 0.5f * (ul.position - ur.position).magnitude - 0.135f * s; // (shoulder to the hand's place, sideways)
-            float reach = 0.95f * armLen[q], d = Mathf.Sqrt(Mathf.Max(0.04f, reach * reach - half * half)) * ext;
+            float reach = 0.95f * (armLen[q] + 0.075f * r.scale), // (to the palm's middle: where the hand holds)
+                  d = Mathf.Sqrt(Mathf.Max(0.04f, reach * reach - half * half)) * ext;
             Vector3 hc = head.TransformPoint(helmC); float hr = helmR * r.scale + 0.03f; // (3 cm of air)
             Vector3 g = sh;
             for (float a = deg; a <= 68.01f; a += 4f)
