@@ -40,7 +40,9 @@ namespace FormulaSim
         // calibration and the trainer) it changes nothing. Solo spins over the 3 classes: 166 -> 36 (Dec 5 2026).
         static readonly double[][][] LowAero36 =
         {
-            new[] { new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 0.985, 1.0 }, new[] { 1.0, 1.0 }, new[] { 0.985, 0.97 }, new[] { 1.0, 1.0 }, new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 } },
+            // (Premier, Dec 13, with the apex-kerb line: Adi "I am way faster than them at Monza". "traffic solo" with TGRIP /
+            // TBRAKE: the fastest pair that still gave no reset and no more offs in 63 solo laps; over 1 = more than the trained share)
+            new[] { new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 0.985, 1.05 }, new[] { 1.015, 1.08 }, new[] { 1.0, 1.067 }, new[] { 1.0, 1.0 }, new[] { 0.975, 1.056 }, new[] { 1.015, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.05 }, new[] { 1.0, 1.05 } },
             new[] { new[] { 0.985, 0.97 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 0.97 }, new[] { 0.985, 0.97 }, new[] { 0.985, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 } },
             new[] { new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 0.97 }, new[] { 1.0, 1.0 }, new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 0.97 }, new[] { 1.0, 1.0 } },
         };
