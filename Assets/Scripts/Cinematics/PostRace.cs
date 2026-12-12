@@ -260,7 +260,7 @@ public partial class GameManager
                 if (pod != null) { pod.Destroy(); pod = null; }
                 wave.Release();
                 ShowCars(true);
-                var ae = g.audioEngine; if (ae != null) ae.engineVol = g.volEngine * 0.01f;
+                var ae = g.audioEngine; if (ae != null) { ae.engineVol = g.volEngine * 0.01f; ae.tyreVol = g.volTyres * 0.01f; }
                 g.tvWasOn = true; g.camVel = Vector3.zero; g.tvCur = -1; g.tvCarIdx = -1;
                 if (g.cam != null) { g.cam.nearClipPlane = ChaseNear; g.cam.fieldOfView = g.camMode == 2 ? g.fovCockpit : g.camMode == 3 ? g.fovCockpit + 11f + 0.06f * g.haloBackPct : g.fovChase; }
             }
@@ -271,6 +271,10 @@ public partial class GameManager
         public CarInput PlayerStep(CarInput input)
         {
             var c = g.car; c.boostOn = false; c.otOn = false; c.gridHold = false;
+            // the autopilot drives with the driver aids on, whatever the player races with (Adi Dec 12: the car spun all
+            // over the track after the flag: with ABS off a firm pedal locks the wheels, with TC off its throttle spins
+            // them). Settings only; the next race builds its car's config again (PlayerConfig)
+            c.cfg.abs = true; c.cfg.tc = TcMode.High;
             if (g.idx < 0) return new CarInput(0, 0, 0.3);
             double ts = g.simTime - simAtFlag;
             int i = g.idx, ia = (i + 3) % N;
@@ -295,7 +299,7 @@ public partial class GameManager
             double lockNow = c.lockAngle > 1e-4 ? c.lockAngle : c.cfg.maxLockDeg * System.Math.PI / 180;
             double steer = System.Math.Max(-1, System.Math.Min(1, -delta / lockNow));
             double err = cap - v;
-            double thr = System.Math.Max(0, System.Math.Min(v < 12 ? 0.35 : 0.6, err * 0.35)), brk = System.Math.Max(0, System.Math.Min(1, -err * 0.45));
+            double thr = System.Math.Max(0, System.Math.Min(v < 12 ? 0.35 : 0.6, err * 0.35)), brk = System.Math.Max(0, System.Math.Min(0.7, -err * 0.45));   // (never the full pedal)
             if (brk > 0.02) thr = 0;
             return new CarInput(steer, thr, brk);
         }
@@ -373,6 +377,8 @@ public partial class GameManager
             var ae = g.audioEngine; if (ae == null || Shot) return;
             float k = phase == 0 ? Mathf.Lerp(1f, 0.25f, Mathf.Clamp01(t / LiveFor)) : phase == 1 ? Mathf.Lerp(0.25f, 0.85f, Mathf.Clamp01((t - tCool) / 1.2f)) : 0f;
             ae.engineVol = g.volEngine * 0.01f * k;
+            // the tyres too: a slide at the flag hung on through the held picture and the podium (Adi Dec 12)
+            ae.tyreVol = g.volTyres * 0.01f * (phase == 0 ? Mathf.Clamp01(1f - t / LiveFor) : phase == 1 ? Mathf.Clamp01((t - tCool) / 1.2f) : 0f);
         }
 
         void ShowCars(bool on)
