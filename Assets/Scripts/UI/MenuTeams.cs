@@ -224,7 +224,7 @@ public sealed partial class MenuUI
     public const int StepTeam = 3;
     // by car class (CarConfig.ClassNames: 0 Premier, 1 Challenger, 2 Rookie); the cards show them the other way round
     // (no "Level 1 / 2 / 3" on them: Adi, Dec 12, "confusing if it is driver level or some other level")
-    static readonly string[] LevelNum = { "P", "C", "R" }, LevelCap = { "Top class  ·  fastest", "Middle class", "Entry class" };
+    static readonly string[] LevelNum = { "P", "C", "R" }, LevelCap = { "Top class", "Middle class", "Entry class" };
     static readonly string[] LevelLock = { "Driver level 10", "Driver level 5", "" };
     static readonly string[] LevelSpec = { "1,000 hp  ·  350 km/h", "620 hp  ·  325 km/h", "380 hp  ·  295 km/h" };
     static readonly float[] LevelFrac = { 1f, 0.66f, 0.4f };
