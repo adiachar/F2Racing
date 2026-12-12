@@ -33,8 +33,11 @@ public static class SuitName
     // People.HeroHelmet: the player's figure shows his name and number
     public static void Mark(Vector4[] pal) { if (pal != null && pal.Length > Slot && Refresh()) pal[Slot].w = 2f; }
 
-    // the words up to date with the profile (MenuProfile.SetName / SetNum call this too, so a name typed on the Driver
-    // page shows at once); false when the suit has no words to draw (no data file)
+    // MenuProfile.SetName / SetNum: a name typed on the Driver page shows on the suit at once. Nothing is made before the
+    // first dress-up of the player's figure, and nothing is redrawn while the words are the same.
+    public static void Changed() { if (ok) Refresh(); }
+
+    // the words up to date with the profile; false when the suit has no words to draw (no data file)
     public static bool Refresh()
     {
         if (!Load()) return false;
