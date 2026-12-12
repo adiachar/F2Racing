@@ -1499,7 +1499,7 @@ public static class EnvTex
     // (card atlas here, the model trees' leaf half in ModelLib.DecodeAtlas): no cost while racing. Linear colour.
     // LeafSat: share of the colour kept round the texel's luma; LeafVal: overall level; LeafCon: luma contrast
     // (lit clumps stay, the shade between them goes darker). Shots: leafsat= leafval= leafcon= (1, 1, 0 = as before).
-    public static float LeafSat = 0.62f, LeafVal = 0.9f, LeafCon = 0.35f;
+    public static float LeafSat = 0.5f, LeafVal = 0.62f, LeafCon = 0f; // (tuned on Spa / Monza against the GT shots: leaf luma p10/50/90 28/39/62 vs 29/38/66)
     public static void LeafGrade(float[] r, float[] g, float[] b, int from, int to)
     {
         if (LeafSat == 1f && LeafVal == 1f && LeafCon == 0f) return;
