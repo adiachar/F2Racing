@@ -127,7 +127,7 @@ public partial class GameManager
         mpOut.X = (float)car.x; mpOut.Y = (float)car.y; mpOut.Heading = (float)car.heading;
         mpOut.Speed = (float)System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
         mpOut.Steer = (float)(car.delta / 0.35);
-        mpOut.Lap = pLap; mpOut.Progress = (float)(pLap + (double)System.Math.Max(idx, 0) / track.N - pitLoss / RefLap());
+        mpOut.Lap = pLap; mpOut.Progress = (float)LiveProg(0);
         mpOut.Flags = (pRun != null ? MpCar.Pit : 0) | (mpGhostMe ? MpCar.Ghost : 0) | (mpFinishSent ? MpCar.Finished : 0);
         mpNet.SendCar(ref mpOut);
     }
