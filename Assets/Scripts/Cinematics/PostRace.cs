@@ -934,16 +934,42 @@ public partial class GameManager
             var bronze = Paint(new Color(0.80f, 0.48f, 0.26f), 0.5f, 0.85f, 1f);
             var steel = Paint(new Color(0.30f, 0.31f, 0.33f), 0.2f, 0.6f, 1f);
             var lamp = Paint(new Color(1f, 0.98f, 0.92f), 1f, 1f, 0f);
-            var mb = new MeshB(8); // 0 white, 1 ink, 2 red, 3 gold, 4 silver, 5 bronze, 6 steel, 7 lamp
+            var navy = Paint(new Color(0.035f, 0.045f, 0.085f), 0.8f, 0.8f, 0f);
+            var carpet = Paint(new Color(0.42f, 0.03f, 0.04f), 0f, 0.15f, 0f);
+            var mb = new MeshB(10); // 0 white, 1 ink, 2 red, 3 gold, 4 silver, 5 bronze, 6 steel, 7 lamp, 8 navy, 9 carpet
             Vector3 c = setC, up = Vector3.up;
             mb.Box(1, c + up * (SetPlat * 0.5f), R, up, F, 3.6f, SetPlat * 0.5f, 1.7f);                  // platform
             mb.Box(0, c + F * 1.69f + up * (SetPlat - 0.02f), R, up, F, 3.6f, 0.025f, 0.025f);           // its white front edge
+            // a red carpet over the platform in front of the steps
+            mb.Box(9, c + F * 0.98f + up * (SetPlat + 0.004f), R, up, F, 3.45f, 0.004f, 0.66f);
+            // the steps (Adi, Dec 12: "better standing things instead of very normal boxes", "the position number"): each a
+            // dark plinth set in under it, a white body, a top slab overhanging a little with a gold / silver / bronze lip
+            // and a light strip under it, a red line along the sides, and on the front an inset navy panel with its
+            // place in metal letters (1ST / 2ND / 3RD)
             float[] h = { 1.0f, 0.7f, 0.5f }, side = { 0f, 1f, -1f };
+            string[] place = { "1ST", "2ND", "3RD" };
             for (int q = 0; q < 3; q++)
             {
-                Vector3 sc = c - F * 0.5f + R * (side[q] * 1.9f) + up * (SetPlat + h[q] * 0.5f);
-                mb.Box(0, sc, R, up, F, 0.9f, h[q] * 0.5f, 0.8f);                                       // the step
-                mb.Box(3 + q, sc + F * 0.805f + up * (h[q] * 0.5f - 0.13f), R, up, F, 0.9f, 0.065f, 0.012f); // its gold / silver / bronze band
+                Vector3 g0 = c - F * 0.5f + R * (side[q] * 1.9f) + up * SetPlat; // the step's foot (its middle)
+                float H = h[q];
+                const float plinth = 0.09f, slab = 0.07f, hx = 0.9f, hz = 0.8f;
+                mb.Box(1, g0 + up * (plinth * 0.5f), R, up, F, hx - 0.05f, plinth * 0.5f, hz - 0.05f);
+                float b0 = plinth, b1 = H - slab;
+                mb.Box(0, g0 + up * ((b0 + b1) * 0.5f), R, up, F, hx - 0.02f, (b1 - b0) * 0.5f, hz - 0.02f);
+                mb.Box(0, g0 + up * (H - slab * 0.5f), R, up, F, hx + 0.02f, slab * 0.5f, hz + 0.02f);
+                // the metal lip round the slab's front and sides, the light strip under it
+                mb.Box(3 + q, g0 + F * (hz + 0.025f) + up * (H - slab * 0.5f), R, up, F, hx + 0.025f, slab * 0.5f + 0.004f, 0.006f);
+                for (int sd = -1; sd <= 1; sd += 2)
+                    mb.Box(3 + q, g0 + R * (sd * (hx + 0.025f)) + up * (H - slab * 0.5f), F, up, R * sd, hz + 0.025f, slab * 0.5f + 0.004f, 0.006f);
+                mb.Box(7, g0 + F * (hz - 0.012f) + up * (b1 - 0.012f), R, up, F, hx - 0.05f, 0.008f, 0.006f);
+                for (int sd = -1; sd <= 1; sd += 2)
+                    mb.Box(2, g0 + R * (sd * (hx - 0.015f)) + up * (b0 + 0.07f), F, up, R * sd, hz - 0.06f, 0.018f, 0.006f);
+                // the front panel and its letters
+                float p0 = b0 + 0.05f, p1 = b1 - 0.05f, ph = p1 - p0;
+                Vector3 pc = g0 + F * (hz - 0.012f) + up * ((p0 + p1) * 0.5f);
+                mb.Box(8, pc, R, up, F, hx - 0.12f, ph * 0.5f, 0.006f);
+                float digH = Mathf.Min(ph * 0.78f, 0.5f);
+                Lettering(mb, 3 + q, pc + F * 0.006f, R, up, F, place[q], digH, 1.6f * (hx - 0.12f));
             }
             // the backdrop: an ink wall, a red band, a chequer strip over it
             Vector3 b = c - F * 1.85f;
@@ -988,7 +1014,63 @@ public partial class GameManager
                 mb.Quad(7, lc + aim * 0.161f, ax * 0.085f, ay * 0.085f, aim);
             }
             var mesh = mb.Make("PodiumSet"); owned.Add(mesh);
-            Part("PodiumSet", mesh, new[] { white, ink, red, gold, silver, bronze, steel, lamp }).transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            Part("PodiumSet", mesh, new[] { white, ink, red, gold, silver, bronze, steel, lamp, navy, carpet }).transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        }
+
+        // ---------------------------------------------------------------- the step numbers
+        // A place in raised metal letters on a step's front (built once with the set): a big digit and its suffix in
+        // capitals at 0.42 of its height, top-aligned, the whole centred at c (on the face; n = the face's outward normal,
+        // rt = the reader's right). Each glyph is a few strokes (polylines in em units, arcs as 12-deg chords), each stroke
+        // segment a small box standing 1.6 cm off the face.
+        static void Lettering(MeshB mb, int sub, Vector3 c, Vector3 rt, Vector3 up, Vector3 n, string txt, float H, float maxW)
+        {
+            const float small = 0.42f, gap = 0.1f;
+            float w = 0f;
+            for (int i = 0; i < txt.Length; i++) { float sz = i == 0 ? 1f : small; w += GlyphW(txt[i]) * H * sz + (i > 0 ? gap * H * sz : gap * H * 0.6f); }
+            w -= gap * H * small;
+            if (w > maxW) { H *= maxW / w; w = maxW; }
+            float x = -w * 0.5f, top = H * 0.5f;
+            for (int i = 0; i < txt.Length; i++)
+            {
+                float sz = i == 0 ? 1f : small, gh = H * sz, sw = (i == 0 ? 0.15f : 0.17f) * gh;
+                Vector3 o = c + rt * x + up * (top - gh);
+                foreach (var stroke in Glyph(txt[i]))
+                    for (int k = 0; k + 1 < stroke.Length; k++)
+                    {
+                        Vector3 a = o + rt * (stroke[k].x * gh) + up * (stroke[k].y * gh), b = o + rt * (stroke[k + 1].x * gh) + up * (stroke[k + 1].y * gh);
+                        Vector3 d = b - a; float len = d.magnitude; if (len < 1e-5f) continue;
+                        Vector3 ax = d / len, az = Vector3.Cross(n, ax).normalized;
+                        // (ay = the face's normal: the box's open side is its back, against the panel)
+                        mb.Box(sub, (a + b) * 0.5f + n * 0.008f, ax, n, az, len * 0.5f + sw * 0.42f, 0.008f, sw * 0.5f);
+                    }
+                x += GlyphW(txt[i]) * gh + gap * (i == 0 ? H * 0.6f : gh);
+            }
+        }
+        static float GlyphW(char ch) => ch == '1' ? 0.5f : ch == '2' || ch == '3' ? 0.6f : 0.52f;
+        static Vector2 G2(float x, float y) => new Vector2(x, y);
+        // an elliptic arc from a0 to a1 degrees (counter-clockwise positive), 12-deg chords
+        static Vector2[] GArc(float cx, float cy, float rx, float ry, float a0, float a1)
+        {
+            int n = Mathf.Max(2, Mathf.CeilToInt(Mathf.Abs(a1 - a0) / 12f) + 1); var p = new Vector2[n];
+            for (int i = 0; i < n; i++) { float a = Mathf.Lerp(a0, a1, i / (n - 1f)) * Mathf.Deg2Rad; p[i] = new Vector2(cx + rx * Mathf.Cos(a), cy + ry * Mathf.Sin(a)); }
+            return p;
+        }
+        static Vector2[] GJoin(Vector2[] a, Vector2[] b) { var p = new Vector2[a.Length + b.Length]; a.CopyTo(p, 0); b.CopyTo(p, a.Length); return p; }
+        static Vector2[][] Glyph(char ch)
+        {
+            switch (ch)
+            {
+                case '1': return new[] { new[] { G2(0.06f, 0.76f), G2(0.30f, 0.98f), G2(0.30f, 0f) }, new[] { G2(0.04f, 0f), G2(0.50f, 0f) } };
+                case '2': return new[] { GJoin(GArc(0.30f, 0.70f, 0.27f, 0.27f, 165f, -38f), new[] { G2(0.03f, 0f), G2(0.60f, 0f) }) };
+                case '3': return new[] { GArc(0.30f, 0.745f, 0.25f, 0.235f, 155f, -90f), GArc(0.30f, 0.27f, 0.28f, 0.24f, 90f, -155f) };
+                case 'S': return new[] { GJoin(GArc(0.26f, 0.75f, 0.24f, 0.235f, 25f, 270f), GArc(0.26f, 0.26f, 0.26f, 0.255f, 90f, -155f)) };
+                case 'T': return new[] { new[] { G2(0f, 0.98f), G2(0.52f, 0.98f) }, new[] { G2(0.26f, 0.98f), G2(0.26f, 0f) } };
+                case 'N': return new[] { new[] { G2(0.02f, 0f), G2(0.02f, 0.98f), G2(0.50f, 0f), G2(0.50f, 0.98f) } };
+                case 'D': return new[] { GJoin(new[] { G2(0.20f, 0f), G2(0.02f, 0f), G2(0.02f, 0.98f), G2(0.20f, 0.98f) }, GArc(0.20f, 0.49f, 0.31f, 0.49f, 90f, -90f)) };
+                case 'R': return new[] { GJoin(new[] { G2(0.02f, 0f), G2(0.02f, 0.98f), G2(0.26f, 0.98f) }, GJoin(GArc(0.26f, 0.74f, 0.24f, 0.24f, 90f, -90f), new[] { G2(0.02f, 0.50f) })),
+                                         new[] { G2(0.22f, 0.50f), G2(0.52f, 0f) } };
+            }
+            return new Vector2[0][];
         }
 
         // ---------------------------------------------------------------- every frame (u: s from the cut)
