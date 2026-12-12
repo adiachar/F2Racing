@@ -133,6 +133,21 @@ def flag_name(name):
 
 
 DRIVER = 'ADI'
+# the driver's own words (the back name, the belt number, the name beside the belt's flag): drawn by the game from the
+# profile (Tools/People2/suit_name.py, SuitName.cs), so the page keeps only their cloth (the old print under them painted
+# out as under every sticker) and the flag; DRIVER / '19' still size the patches
+RUNTIME = {'name', 'num', 'flagname'}
+
+
+def runtime_blank(name, lay, ox, sw):
+    """the sticker layer without the words the game draws (the flag-name keeps its flag)"""
+    if name not in RUNTIME: return lay
+    lay = lay.copy()
+    if name == 'flagname':
+        t = text_img(DRIVER, FXB, (255, 255, 255), H=200, pad=0.12); fw = int(int(t.height * 0.62) * 1.45)
+        lay[:, max(int(ox + sw * (fw + 30) / (fw + 30 + t.width)), 0):] = 0
+    else: lay[...] = 0
+    return lay
 # stickers printed in one ink straight on the cloth: their white takes the suit's trim colour per team (see build())
 INK = {'vorlek', 'galvik', 'chev', 'deltryn', 'kyneto', 'fenriq', 'pyr', 'name', 'num', 'flagname'}
 
@@ -525,6 +540,7 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
         a = lay[..., 3:4]
         # paint out the old (blurry) logo under the sticker, then lay the sharp one over it
         hole = cv2.dilate((a[..., 0] > 0.01).astype(np.uint8), np.ones((7, 7), np.uint8), iterations=2)
+        lay = runtime_blank(s['name'], lay, ox, sw); a = lay[..., 3:4]
         b8 = np.clip(base * 255 + 0.5, 0, 255).astype(np.uint8)
         b8 = cv2.inpaint(b8, hole, 7, cv2.INPAINT_TELEA)
         base = b8.astype(np.float32) / 255.0
@@ -545,6 +561,7 @@ def build(A, suit_raw, suit_parts, suit_obj, page, lods=(0,), lift=0.003, verbos
             lay2 = np.zeros((RH, RW, 4), np.float32); ox2, oy2 = int(round(tx0 * hi)), int(round(ty0 * hi))
             xa, ya, xb, yb = max(ox2, 0), max(oy2, 0), min(ox2 + sw2, RW), min(oy2 + sh2, RH)
             if xb > xa and yb > ya: lay2[ya:yb, xa:xb] = st2[ya - oy2:yb - oy2, xa - ox2:xb - ox2]
+            lay2 = runtime_blank(s['name'], lay2, ox2, sw2)
             a2 = lay2[..., 3]; ink2 = ink_of(lay2[..., :3]) * float(s['name'] in INK)
             bt2 = np.clip(up(btn), 0, 1); ba2 = np.clip(up(bac), 0, 1)
             D.rgb[Y:Y + RH, X:X + RW] = b2 * (1 - a2[..., None]) + lay2[..., :3] * a2[..., None]; D.cov[Y:Y + RH, X:X + RW] = 1
