@@ -462,7 +462,7 @@ public class EngineAudio : MonoBehaviour
         float tScrape = sp > 10 ? scr * 0.13f * Mathf.Clamp01(sp / 50f) : 0;
         float gritDecay = Mathf.Exp(-1f / (0.003f * fs)), gritP = (60f + sp * 6f) / fs;
         float vb = Mathf.Clamp01(Fin(vib, 0));
-        float tKerb = sp > 5 ? Mathf.Clamp01(gKerb) * 0.30f * (0.6f + 0.4f * vb) : 0;
+        float tKerb = sp > 5 ? Mathf.Clamp01(gKerb) * 0.52f * (0.6f + 0.4f * vb) : 0;
         float sausP = sp > 5 ? Mathf.Clamp(sp * 0.8f, 4f, 25f) / fs : 0, tSaus = Mathf.Clamp01(gSaus) * 0.3f, sausDecay = Mathf.Exp(-1f / (0.035f * fs));
         float slideAmt = Mathf.Clamp01(Mathf.Max(xF, xR) - 0.5f);
         float tGrav = sp > 1 ? Mathf.Clamp01(gGrav * 2f) * Mathf.Clamp01(sp / 45f) : 0;
