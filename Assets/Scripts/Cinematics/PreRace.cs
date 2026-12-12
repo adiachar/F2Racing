@@ -11,7 +11,7 @@
 //     Their physics stays held on the grid: they are drawn there only (RivalBox, GameManager's draw).
 //  2. three rival drivers getting ready (Adi: "random ... any team driver", "not the only driver here"): three of the
 //     lane-side cars, picked at random every race, each with one moment of ~2.6 s (helmets on, no faces): talking with
-//     his race engineer beside his car (over the engineer's shoulder: FilmActor talk / nod, BodyClear), leaning on his
+//     his race engineer beside his car (a two-shot from the fast lane's side: FilmActor talk / nod, BodyClear), leaning on his
 //     car with both hands on the halo and his head bowed (the climb clip held where the hands are on the halo), climbing
 //     in (the climb clip, from his car's front quarter). His car is shown by a stand-in with its own driver model
 //     switched off (the merged rival car has its driver baked into the body): the player's full car (MakePlayerCar)
@@ -201,6 +201,8 @@ public partial class GameManager
         int nVig; readonly int[] vigRival = new int[3], vigKind = new int[3]; readonly Cap[] vigCap = new Cap[3];
         int vigOn = -1;                              // the moment set up now (-1 none)
         FilmActor vD, vE; People.Blobs vBlob;        // the rival driver (helmet on), his race engineer (headset)
+        // his own crew, lined up at the garage front (PitGarage's film spots): they watch him walk out to his car
+        FilmActor[] own; People.Blobs ownBlob; Vector3[] ownAt; float[] ownFold; bool ownShown;
         CarModel vCar; SkinnedMeshRenderer vCarDm;   // the stand-in car (the player's light car, its driver switched off)
         Vector3 vO, vF, vS; float vSide;             // the stand-in car: ground point, forward, the side he stands on (towards the fast lane); +1 = its right
         // the run down the grid (GridRun): the car in each slot (-1 the player), the name tags (built once)
@@ -311,6 +313,12 @@ public partial class GameManager
                     }
                 }
                 catch (System.Exception e) { Debug.LogWarning("PreRace: no driver rig (" + e.Message + ")"); DestroyRig(); rigOk = false; }
+            }
+            // the pit lane full (Adi, Dec 12): every garage's film dressing and crews (PitGarage.Film), his own crew
+            if (pits)
+            {
+                PitGarage.FilmPrepare(); PitGarage.Film = true; PitGarage.FilmOwnBay = -1;
+                if (rigOk) { try { CrewBuild(liv); } catch (System.Exception e) { Debug.LogWarning("PreRace: no crew (" + e.Message + ")"); CrewDestroy(); } }
             }
             // three rivals getting ready (pits): their stand-in car and two rigs
             if (pits && rigOk)
@@ -497,7 +505,7 @@ public partial class GameManager
             if (posed)
             {
                 if (cutAt > 0f && T >= cutAt) ToGrid();
-                else { PoseOwn(); PitGarage.PitOutClear = true; }
+                else { PoseOwn(); PitGarage.PitOutClear = true; PitGarage.Film = true; }
             }
             VigFrame(s.k == K.Vig ? s.arg : -1, lt);
 
@@ -506,6 +514,7 @@ public partial class GameManager
             CarBits(s.k == K.Cockpit, inCar);
             Engine();
             Rig(s.k);
+            CrewFrame(s.k, inCar);
 
             Vector3 pos; Quaternion rot; float fov, near = ChaseNear;
             switch (s.k)
@@ -539,11 +548,70 @@ public partial class GameManager
         // under the dip after the field pulls out: the reconnaissance lap is cut, every car stands in its grid slot
         void ToGrid()
         {
-            PitGarage.PitOutClear = false;
+            PitGarage.PitOutClear = false; PitGarage.Film = false;
             posed = false;
             g.ParkOnGrid();
             TrackAt(playerS, out _, out Vector3 slotN, out _);
             outer = slotN * (playerLat >= 0 ? 1f : -1f);
+        }
+
+        // ---------------------------------------------------------------- his own crew at the garage front
+        // six of his team's crew (the pit crew pack's bodies, crew helmets, the team's overalls) on PitGarage's front
+        // spots, three either side of the way out: standing at ease (some with their arms folded), their heads following
+        // him as he walks out between them (the two he passes closest give him a nod), then on him at his car; as his car
+        // pulls away three of them clap him out. FilmActor poses (no clip dancing); built once, ticked only in the pits.
+        void CrewBuild(Livery liv)
+        {
+            if (root == null || !PitGarage.FilmFrontSpot(bay, 0, out _, out _)) return;
+            int n = PitGarage.FilmFrontCount;
+            own = new FilmActor[n]; ownAt = new Vector3[n]; ownFold = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                PitGarage.FilmFrontSpot(bay, i, out Vector3 p, out Vector3 fw);
+                p.y = GroundAt(p, p.y);
+                int seed = 1003 + i * 37, pit = People.CrewBody(People.OMechanic, seed), body = pit >= 0 ? pit : People.CrewBodyOf(seed, 0.2f);
+                var r = new People.Rig(root.transform, body, pit >= 0 ? People.GHelmet : People.GCap, "OwnCrew" + i) { scale = People.HeightOf(seed, body) };
+                if (pit >= 0) r.DressCrew(liv, seed); else r.Dress(People.OMechanic, liv, seed);
+                Vector3 f = Flat(fw) + bf * (Vector3.Dot(bc - p, bf) * 0.06f); // (turned in a little, towards the way out)
+                ownAt[i] = p; ownFold[i] = PitGarage.FilmFrontFold(i);
+                own[i] = new FilmActor(r, false) { pos = p, yaw = Yaw(Flat(f)), phase = i * 1.37f, speed = 0.88f + 0.04f * i, fold = ownFold[i], lodK = 0.8f };
+                r.Show(false);
+            }
+            ownBlob = new People.Blobs(root.transform, n, "OwnCrewShadows"); ownBlob.Show(false);
+            PitGarage.FilmOwnBay = bay; // (the garage's own baked front crew is off: these stand there)
+        }
+        void CrewDestroy()
+        {
+            if (ownBlob != null) { ownBlob.Destroy(); ownBlob = null; }
+            if (own != null) for (int i = 0; i < own.Length; i++) if (own[i] != null) own[i].rig.Destroy();
+            own = null; ownShown = false;
+            PitGarage.FilmOwnBay = -1;
+        }
+        void CrewFrame(K k, bool inCar)
+        {
+            if (own == null) return;
+            Vector3 camP = g.cam.transform.position, up = Vector3.up;
+            bool on = posed && (ownAt[0] - camP).sqrMagnitude < 90f * 90f;
+            if (on != ownShown) { ownShown = on; for (int i = 0; i < own.Length; i++) own[i].rig.Show(on); ownBlob.Show(on); }
+            if (!on) return;
+            bool walking = rigShown && rig != null;
+            Vector3 carP = g.model.transform.position + up * 0.8f, headP = walking ? rig.b[People.JHead].position : carP;
+            float pass = walking ? 1f - Smooth((T - walkStart - (walkTime - 0.7f)) / 0.4f) : 0f; // (while he is still walking)
+            float outT = k == K.PlayerOut ? T - StartOf(K.PlayerOut) : -1f;
+            ownBlob.Begin();
+            for (int i = 0; i < own.Length; i++)
+            {
+                var a = own[i];
+                a.look = walking ? headP : carP; a.lookW = walking ? 0.8f : inCar ? 0.75f : 0f;
+                // the two on the inside nod to him as he comes by
+                float d = walking ? Flat(rigPos - ownAt[i]).magnitude : 9f;
+                a.nod = (i == 0 || i == 3) ? 0.7f * pass * Smooth((2.4f - d) / 1.0f) : 0f;
+                float clap = outT >= 0f && (i & 1) == 0 ? Smooth((outT - 0.25f - 0.12f * i) / 0.4f) : 0f;
+                a.clap = clap; a.fold = ownFold[i] * (1f - clap);
+                a.Tick(T, camP);
+                ownBlob.Set(i, ownAt[i], a.rig.tr.forward, 0.45f * a.rig.scale, 0.8f, 0.7f);
+            }
+            ownBlob.Flush();
         }
 
         // ---------------------------------------------------------------- three rivals getting ready
@@ -702,11 +770,15 @@ public partial class GameManager
             {
                 Vector3 de = Flat(vE.pos - vD.pos), perp = Vector3.Cross(up, de);
                 if (Vector3.Dot(perp, vS) < 0f) perp = -perp;
-                pos = vE.pos + de * (1.45f - 0.25f * e) + perp * 0.55f; pos.y = GroundAt(pos, vO.y) + 1.62f;
-                Vector3 subj = vD.HeadPos - up * 0.15f;
-                Vector3 right = Vector3.Cross(up, subj - pos).normalized;
-                fov = Fit(Mathf.Lerp(31f, 27f, e));
-                rot = Aim(pos, subj, fov, 0.2f * Sgn(Vector3.Dot(perp, right)), 0.12f) * Shake(0.22f, 0.7f, 41.3f);
+                perp.Normalize();
+                // a two-shot from the fast lane's side, a little round to the engineer's side so the driver is seen from
+                // his front quarter, both from the waist up, his car behind them (over the engineer's shoulder the
+                // engineer's head and headset filled the frame, far too close for that model: Adi, Dec 12)
+                Vector3 dn = de.normalized, mid = (vD.pos + vE.pos) * 0.5f;
+                pos = mid + dn * 0.75f + perp * (2.75f - 0.3f * e); pos.y = GroundAt(pos, vO.y) + 1.5f;
+                Vector3 subj = mid + up * 1.42f;
+                fov = Fit(Mathf.Lerp(31f, 29f, e));
+                rot = Aim(pos, subj, fov, 0f, 0.06f) * Shake(0.22f, 0.7f, 41.3f);
             }
             else if (kind == VLean)
             {
@@ -889,6 +961,17 @@ public partial class GameManager
                 Vector3 head = rig.b[People.JHead].position;
                 Vector3 cockpit = c + f * (along + 0.1f) + Vector3.up * 0.75f;
                 rig.LookAt(head + Flat(dir) * 4f, 0.35f * (1f - stop));
+                // a glance and a small nod to the crew he passes at the garage front (the inside man on his right)
+                if (own != null && pits)
+                {
+                    Vector3 to = ownAt[3] - pos; float ahead = Vector3.Dot(to, dir.normalized);
+                    float gl = Smooth((3.2f - to.magnitude) / 1.4f) * Smooth((ahead + 0.25f) / 0.6f) * (1f - stop);
+                    if (gl > 0.001f)
+                    {
+                        rig.LookAt(own[3].HeadPos, 0.55f * gl);
+                        Turn(rig.b[People.JHead], 5f * gl * Mathf.Max(0f, Mathf.Sin((rt) * 7f)), tr.right); // (the nod)
+                    }
+                }
                 rig.LookAt(cockpit, 0.85f * Smooth((rt - (wt - 0.6f)) / 0.8f) * (1f - visor));
                 rig.LookAt(head + fwd * 3f + up * 0.05f, 0.5f * visor);
                 // (Adi, Dec 12) at his car he stands still and looks up at the sky for a moment, as if to God, or to Teo;
@@ -900,7 +983,10 @@ public partial class GameManager
                     {
                         // the chest opens up a little with it (the upper spine back 5 deg twice), so the neck bends only part
                         // of the way and the helmet's underside and the collar stay natural (a 40 deg head tilt showed them)
-                        Quaternion back = Quaternion.AngleAxis(-5f * sky, tr.right);
+                        // a deep breath with it: the shoulders rise as he looks up and drop as he lets it go
+                        float br = Smooth((T - (edgeEnd - 3.7f)) / 1.1f) * (1f - Smooth((T - (edgeEnd - 2.5f)) / 1.0f));
+                        Turn(rig.b[People.JClavL], -3f * br, fwd); Turn(rig.b[People.JClavR], 3f * br, fwd);
+                        Quaternion back = Quaternion.AngleAxis(-5f * sky - 1.5f * br, tr.right);
                         rig.b[People.JSpine2].rotation = back * rig.b[People.JSpine2].rotation;
                         rig.b[People.JSpine3].rotation = back * rig.b[People.JSpine3].rotation;
                         head = rig.b[People.JHead].position;
@@ -1513,7 +1599,7 @@ public partial class GameManager
             {
                 // still in the pit box / lane (a skip, a restart): the car to its grid slot; the rival moments put away
                 if (posed) { posed = false; g.ParkOnGrid(); }
-                PitGarage.PitOutClear = false;
+                PitGarage.PitOutClear = false; PitGarage.Film = false; PitGarage.FilmOwnBay = -1;
                 VigDestroy();
                 for (int i = 0; i < hiddenDrivers.Count; i++) if (hiddenDrivers[i] != null) hiddenDrivers[i].enabled = true;
                 hiddenDrivers.Clear();
@@ -1539,7 +1625,7 @@ public partial class GameManager
 
         void DestroyRig()
         {
-            VigDestroy();
+            VigDestroy(); CrewDestroy();
             if (blob != null) { blob.Destroy(); blob = null; }
             if (rig != null) { rig.Destroy(); rig = null; }
             if (root != null) { Object.Destroy(root); root = null; }

@@ -39,6 +39,12 @@ public class PitGarage : MonoBehaviour
     // the race start's pull-out from the garages (PreRace.cs): every team's idle crew off its garage front (the cars
     // drive out through it); PeoplePits' walkers too
     public static bool PitOutClear;
+    // the race-start film in the pit lane (PreRace.cs; Adi, Dec 12: "the pit lane looks very empty ... the pit crews in
+    // front of the garage, more people working, more equipment"): while it is set every team's garage gets its film
+    // dressing (FilmSet: more equipment on the floor), five more people at work inside and a crew of six lined up at the
+    // garage front, and the idle crews stay in. Built at the film's start (FilmPrepare), switched off outside it: a race
+    // draws none of it. FilmOwnBay: the bay whose front crew the film plays itself (animated; -1 none).
+    public static bool Film; public static int FilmOwnBay = -1;
     // the garages' inner half width (the detailed bay's walls at +-this, its trolleys and stacks against them): PitCrew puts
     // its garage mechanics at the trolleys by it
     internal static float BayHalfWidth = 3.92f;
@@ -54,6 +60,8 @@ public class PitGarage : MonoBehaviour
     MeshFilter[] gMf; MeshRenderer[] gMr; MeshFilter[] cMf, sMf; MeshRenderer[] cMr, sMr; Vector3[] bayPos; Matrix4x4[] bayM;
     int[] gLod, cLod, sLod; MaterialPropertyBlock mpb; readonly Vector4[] pal = new Vector4[People.NReg];
     PeoplePits people; float fineDist = 40f;
+    bool filmBuilt; Mesh filmSet; readonly Mesh[] filmIn = new Mesh[2], filmFront = new Mesh[2]; Material crewMatF;
+    MeshRenderer[] eMr, iMr, fMr; MeshFilter[] iMf, fMf; int[] fLod;
     readonly List<TSpot> spotsL = new List<TSpot>();
 
     struct TSpot { public int kind, seed, pose; public Vector3 pos, fwd; } // bay frame (before the handedness flip)
@@ -170,6 +178,7 @@ public class PitGarage : MonoBehaviour
             mpb.SetVector("_TeamS", new Vector4(s.r, s.g, s.b, 0f));
             mpb.SetVector("_TeamA", new Vector4(a.r, a.g, a.b, 0f));
             gMr[b].SetPropertyBlock(mpb);
+            if (filmBuilt && eMr[b] != null) eMr[b].SetPropertyBlock(mpb);
             gLod[b] = -1; // re-pick the mesh (a bay may have become a team's)
         }
         // the animated engineers and mechanic at the player's box and two either side (Medium and up), people walking
@@ -188,7 +197,12 @@ public class PitGarage : MonoBehaviour
         if (cMr != null)
             for (int b = 0; b < n; b++)
             {
-                if (cMr[b] != null) { if (crewPack) People.CrewPalette(pal, liv[b], b * 17 + 5); else People.Palette(pal, People.OCrew, liv[b], b * 17 + 5); mpb.Clear(); mpb.SetVectorArray("_Pal", pal); cMr[b].SetPropertyBlock(mpb); cLod[b] = -2; }
+                if (cMr[b] != null)
+                {
+                    if (crewPack) People.CrewPalette(pal, liv[b], b * 17 + 5); else People.Palette(pal, People.OCrew, liv[b], b * 17 + 5);
+                    mpb.Clear(); mpb.SetVectorArray("_Pal", pal); cMr[b].SetPropertyBlock(mpb); cLod[b] = -2;
+                    if (filmBuilt && iMr[b] != null) { iMr[b].SetPropertyBlock(mpb); fMr[b].SetPropertyBlock(mpb); }
+                }
                 if (sMr[b] != null) { People.Palette(pal, People.OEngineer, liv[b], b * 17 + 11); mpb.Clear(); mpb.SetVectorArray("_Pal", pal); sMr[b].SetPropertyBlock(mpb); sLod[b] = -2; }
             }
     }
@@ -224,12 +238,25 @@ public class PitGarage : MonoBehaviour
             if (want != gLod[b]) { gLod[b] = want; gMf[b].sharedMesh = want == 0 ? tplFine : want == 1 ? tplSimple : tplClosed; }
             if (cMf == null) continue;
             // the idle crew: hidden where the animated crew stands (a stop on, or waiting for a car), far away, or no team
-            int wc = team[b] && b != ab && !PitOutClear && d2 < 160f * 160f ? (d2 < 28f * 28f ? 0 : 1) : -1;
+            // (the race-start film, Film: every crew stays in its garage, at work)
+            int wc = team[b] && (Film || (b != ab && !PitOutClear)) && d2 < 160f * 160f ? (d2 < 28f * 28f ? 0 : 1) : -1;
             if (wc != cLod[b] && cMf[b] != null) { cLod[b] = wc; if (wc >= 0) cMf[b].sharedMesh = crewMesh[wc]; cMr[b].enabled = wc >= 0; }
             if (sMf[b] != null)
             {
                 int ws = team[b] && !anim[b] && d2 < 120f * 120f ? (d2 < 28f * 28f ? 0 : 1) : -1;
                 if (ws != sLod[b]) { sLod[b] = ws; if (ws >= 0) sMf[b].sharedMesh = staffMesh[ws]; sMr[b].enabled = ws >= 0; }
+            }
+            // the film dressing: on in the race-start film only
+            if (filmBuilt && eMr[b] != null)
+            {
+                int wf = Film && team[b] && d2 < 140f * 140f ? (d2 < 28f * 28f ? 0 : 1) : -1;
+                if (wf != fLod[b])
+                {
+                    fLod[b] = wf; eMr[b].enabled = wf >= 0; iMr[b].enabled = wf >= 0;
+                    if (wf >= 0) { iMf[b].sharedMesh = filmIn[wf]; fMf[b].sharedMesh = filmFront[wf]; }
+                }
+                bool ff = wf >= 0 && b != FilmOwnBay;
+                if (fMr[b].enabled != ff) fMr[b].enabled = ff;
             }
         }
     }
@@ -274,7 +301,7 @@ public class PitGarage : MonoBehaviour
     // rack, the timing screens): in team fire suits and helmets, along the side walls and at the back, never on the front
     // metre of the floor nor where the two cars stand in the garage before a start (1.8 m either side of the middle,
     // 3.4 m in: |x| 0.85-2.75, 0.65-6.15 m in) or in front of it (the working lane)
-    struct Who { public int body, gear, clip, clip2; public float mix, t, scale; public Vector3 pos; public float yaw; }
+    struct Who { public int body, gear, clip, clip2; public float mix, t, scale; public Vector3 pos; public float yaw; public bool actor; public float fold, kneel, lookX; }
     static readonly float[,] CrewAt = { // x (wall: from the side wall, on x's side), z in from the garage front, facing x, z, clip, clip2, mix, wall
         { -0.55f, 2.42f, 0f, -1f, People.Kneel, -1, 0f, 1f },      // on a knee at the left trolley's end, on its lower tyre
         { 0.55f, 2.50f, 0f, -1f, People.Interact, -1, 0f, 1f },    // at the right trolley's end, on its upper tyre
@@ -312,7 +339,7 @@ public class PitGarage : MonoBehaviour
         }
         // (the pack crew: its LOD 1 near, ~1.7k tris a person, LOD 2 far, ~0.6k; the old bodies LOD 0 / 1)
         for (int l = 0; l < 2; l++) { crewMesh[l] = Bake(crew, crewPack ? l + 1 : l, "PitIdleCrew" + l); staffMesh[l] = staff.Count > 0 ? Bake(staff, l, "PitIdleStaff" + l) : null; }
-        var crewMat = crewPack ? People.MatOf(crew[0].body) : People.Mat();
+        var crewMat = crewPack ? People.MatOf(crew[0].body) : People.Mat(); crewMatF = crewMat;
         cMf = new MeshFilter[n]; cMr = new MeshRenderer[n]; sMf = new MeshFilter[n]; sMr = new MeshRenderer[n]; cLod = new int[n]; sLod = new int[n];
         for (int b = 0; b < n; b++)
         {
@@ -347,9 +374,21 @@ public class PitGarage : MonoBehaviour
         {
             var rig = new People.Rig(null, w.body, w.gear, "PitBake") { scale = w.scale };
             rig.SetLod(lod); rig.Place(Vector3.zero, 0f);
-            People.Sample(w.clip, w.t, pa);
-            if (w.clip2 >= 0 && w.mix > 0.001f) { People.Sample(w.clip2, w.t, pb); People.Blend(pa, pb, w.mix, pa); }
-            rig.Apply(pa);
+            if (w.actor)
+            {
+                // a film person: stood upright and posed by the films' own acting (FilmActor: arms folded, a knee down,
+                // the head turned a little), then the level of detail asked for
+                var fa = new FilmActor(rig, false) { pos = Vector3.zero, yaw = 0f, phase = w.t, fold = w.fold, kneel = w.kneel,
+                                                     look = new Vector3(w.lookX, 1.55f * w.scale, 3f), lookW = Mathf.Abs(w.lookX) > 0.01f ? 0.8f : 0f };
+                fa.Tick(0f, Vector3.zero);
+                rig.SetLod(lod);
+            }
+            else
+            {
+                People.Sample(w.clip, w.t, pa);
+                if (w.clip2 >= 0 && w.mix > 0.001f) { People.Sample(w.clip2, w.t, pb); People.Blend(pa, pb, w.mix, pa); }
+                rig.Apply(pa);
+            }
             var smr = rig.go.GetComponent<SkinnedMeshRenderer>();
             if (smr != null && smr.sharedMesh != null)
             {
@@ -371,6 +410,141 @@ public class PitGarage : MonoBehaviour
         m.RecalculateBounds(); m.UploadMeshData(true);
         ownedAssets.Add(m);
         return m;
+    }
+
+    // ---------------------------------------------------------------- the race-start film's dressing (Film)
+    // the crew lined up at the garage front, either side of the way out (x, z in from the garage front, the arms folded
+    // 0..1, the head turned, m to his right at 3 m: towards the middle): upright, facing the lane. PreRace plays the player's own six (animated)
+    // on the same spots (FilmFrontSpot).
+    static readonly float[,] FrontAt = {
+        { -1.42f, 0.42f, 0f, -1.5f }, { -2.06f, 0.30f, 1f, -0.9f }, { -2.72f, 0.46f, 0f, 0f },
+        { 1.42f, 0.34f, 1f, 1.5f }, { 2.08f, 0.46f, 0f, 0.9f }, { 2.74f, 0.32f, 0.9f, 0f },
+    };
+    public const int FilmFrontCount = 6;
+    // spot i of bay b's front crew in the world: where he stands (on the bay's floor plane) and faces; false = no garages
+    public static bool FilmFrontSpot(int b, int i, out Vector3 pos, out Vector3 fwd)
+    {
+        pos = Vector3.zero; fwd = Vector3.forward;
+        var pg = live;
+        if (pg == null || pg.bayM == null || b < 0 || b >= pg.bayM.Length || i < 0 || i >= FilmFrontCount) return false;
+        float gd = Trackside.Bays[pg.order[0]].garageDist;
+        pos = pg.bayM[b].MultiplyPoint3x4(GB.Flip(new Vector3(FrontAt[i, 0], 0.045f, gd + FrontAt[i, 1]), pg.hsI));
+        fwd = pg.bayM[b].MultiplyVector(Vector3.back);
+        return true;
+    }
+    public static float FilmFrontFold(int i) => i >= 0 && i < FilmFrontCount ? FrontAt[i, 2] : 0f;
+    // built once, at the film's start (PreRace's constructor: never in a race frame)
+    public static void FilmPrepare() { var pg = live; if (pg != null && !pg.filmBuilt) { try { pg.BuildFilm(); } catch (System.Exception e) { Debug.LogWarning("PitGarage: no film dressing (" + e.Message + ")"); } } }
+    void BuildFilm()
+    {
+        if (gfx < 2 || !People.Ready || cMf == null || gMf == null || crewMatF == null) return;
+        int n = liv.Length; float gd = Trackside.Bays[order[0]].garageDist;
+        var g = new GB { hs = hsI }; FilmSet(g, BayHalfWidth, gd); filmSet = Emit(g, "PitGarageFilmSet");
+        var inside = new List<Who>(); var front = new List<Who>();
+        void Add(List<Who> to, int seed, float x, float z, float fx, float fz, int clip, bool actor, float fold, float kneel, float lookX)
+        {
+            int pit = People.CrewBody(People.OMechanic, seed), body = crewPack && pit >= 0 ? pit : People.BodyOf(seed, 0.1f);
+            Vector3 p = GB.Flip(new Vector3(x, 0.045f, gd + z), hsI), f = GB.Flip(new Vector3(fx, 0f, fz), hsI);
+            to.Add(new Who { body = body, gear = People.GHelmet, clip = clip, clip2 = -1, t = seed * 0.731f, scale = People.HeightOf(seed, body), pos = p,
+                             yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, actor = actor, fold = fold, kneel = kneel, lookX = lookX * hsI });
+        }
+        // at work inside: on a knee at the front jack, at the tool cart, arms folded by the fan watching the lane, two
+        // talking at the data stand
+        Add(inside, 811, 2.72f, 1.22f, -1f, 0f, People.Kneel, true, 0f, 1f, 0f);
+        Add(inside, 848, 1.72f, 2.62f, 1f, 0f, People.Interact, false, 0f, 0f, 0f);
+        Add(inside, 885, -2.25f, 2.55f, 0.15f, -1f, People.Idle, true, 1f, 0f, 1.2f);
+        Add(inside, 922, 1.78f, 5.72f, 1f, -0.2f, People.Talk, false, 0f, 0f, 0f);
+        Add(inside, 959, 2.62f, 5.50f, -1f, 0.25f, People.Idle, true, 0.9f, 0f, 0f);
+        for (int i = 0; i < FilmFrontCount; i++) Add(front, 1003 + i * 37, FrontAt[i, 0], FrontAt[i, 1], -0.12f * Mathf.Sign(FrontAt[i, 0]), -1f, People.Idle, true, FrontAt[i, 2], 0f, FrontAt[i, 3]);
+        for (int l = 0; l < 2; l++) { filmIn[l] = Bake(inside, crewPack ? l + 1 : l, "PitFilmCrew" + l); filmFront[l] = Bake(front, crewPack ? l + 1 : l, "PitFilmFront" + l); }
+        eMr = new MeshRenderer[n]; iMr = new MeshRenderer[n]; fMr = new MeshRenderer[n]; iMf = new MeshFilter[n]; fMf = new MeshFilter[n]; fLod = new int[n];
+        for (int b = 0; b < n; b++)
+        {
+            fLod[b] = -1;
+            if (cMf[b] == null) continue;
+            Make(b, "PitFilmSet_", filmSet, Mat(), out _, out eMr[b]); eMr[b].gameObject.layer = gMr[b].gameObject.layer;
+            Make(b, "PitFilmCrew_", filmIn[0], crewMatF, out iMf[b], out iMr[b]);
+            Make(b, "PitFilmFront_", filmFront[0], crewMatF, out fMf[b], out fMr[b]);
+            gMr[b].GetPropertyBlock(mpb); eMr[b].SetPropertyBlock(mpb);
+            cMr[b].GetPropertyBlock(mpb); iMr[b].SetPropertyBlock(mpb); fMr[b].SetPropertyBlock(mpb);
+        }
+        filmBuilt = true;
+    }
+    // more equipment on the garage floor, either side of the way out through the middle (|x| < 1.35 stays free: the
+    // driver walks out there, the film's camera follows him): a quick-lift jack and a tool cart (right), a cooling fan
+    // and the starter trolley with its air bottles (left), a data stand with two screens, coolant drums, tyres in blankets
+    static void FilmSet(GB g, float HW, float gd)
+    {
+        float zF = gd; Color P = TP, Ac = TA;
+        g.light = 1f;
+        // the front jack, parked: a low frame on two rollers, the long handle up and back
+        {
+            Vector3 c = new Vector3(2.1f, 0, zF + 1.22f);
+            g.Box(c + new Vector3(0, 0.1f, 0), new Vector3(0.24f, 0.035f, 0.3f), Graph);
+            g.Wheel(c + new Vector3(0, 0.07f, -0.3f), 0f, 0.07f, 0.5f, Black, Black, Steel);
+            g.Box(c + new Vector3(0, 0.2f, -0.34f), new Vector3(0.2f, 0.07f, 0.03f), Ac);
+            g.Seg(c + new Vector3(-0.16f, 0.12f, 0.25f), c + new Vector3(-0.16f, 0.92f, 0.95f), 0.035f, Steel);
+            g.Seg(c + new Vector3(0.16f, 0.12f, 0.25f), c + new Vector3(0.16f, 0.92f, 0.95f), 0.035f, Steel);
+            g.Seg(c + new Vector3(-0.3f, 0.92f, 0.95f), c + new Vector3(0.3f, 0.92f, 0.95f), 0.04f, Black);
+        }
+        // the tool cart: drawers, a worktop with a tray, castors, the push bar
+        {
+            Vector3 t = new Vector3(2.3f, 0, zF + 2.62f);
+            g.Box(t + new Vector3(0, 0.5f, 0), new Vector3(0.24f, 0.4f, 0.36f), ExtRed);
+            for (int d = 0; d < 4; d++)
+            {
+                float y = 0.16f + d * 0.19f, x = t.x - 0.242f;
+                g.Quad(new Vector3(x, y, t.z - 0.33f), new Vector3(x, y, t.z + 0.33f), new Vector3(x, y + 0.15f, t.z + 0.33f), new Vector3(x, y + 0.15f, t.z - 0.33f), Vector3.left, C(0.55f, 0.05f, 0.04f), GB.White);
+                g.Quad(new Vector3(x - 0.004f, y + 0.1f, t.z - 0.2f), new Vector3(x - 0.004f, y + 0.1f, t.z + 0.2f), new Vector3(x - 0.004f, y + 0.13f, t.z + 0.2f), new Vector3(x - 0.004f, y + 0.13f, t.z - 0.2f), Vector3.left, Steel, GB.White);
+            }
+            g.Box(t + new Vector3(0, 0.92f, 0), new Vector3(0.26f, 0.02f, 0.38f), Black);
+            g.Box(t + new Vector3(0.02f, 0.97f, -0.12f), new Vector3(0.14f, 0.03f, 0.1f), Steel);
+            g.Box(t + new Vector3(-0.05f, 0.96f, 0.18f), new Vector3(0.05f, 0.02f, 0.12f), Ac);
+            for (int k = 0; k < 4; k++) g.Box(t + new Vector3((k & 1) * 0.4f - 0.2f, 0.05f, (k >> 1) * 0.6f - 0.3f), new Vector3(0.03f, 0.05f, 0.03f), Black);
+            g.Seg(t + new Vector3(0.2f, 1.02f, -0.36f), t + new Vector3(0.2f, 1.02f, 0.36f), 0.03f, Steel);
+        }
+        // the cooling fan: a drum on a low stand, blowing down the garage
+        {
+            Vector3 c = new Vector3(-2.2f, 0, zF + 1.45f);
+            g.Wheel(c + new Vector3(0, 0.5f, 0), 90f, 0.36f, 0.26f, AirYellow, Dark, Steel);
+            g.Box(c + new Vector3(-0.3f, 0.07f, 0), new Vector3(0.03f, 0.07f, 0.24f), Black);
+            g.Box(c + new Vector3(0.3f, 0.07f, 0), new Vector3(0.03f, 0.07f, 0.24f), Black);
+            g.Seg(c + new Vector3(-0.3f, 0.12f, 0), c + new Vector3(-0.36f, 0.5f, 0), 0.03f, Black);
+            g.Seg(c + new Vector3(0.3f, 0.12f, 0), c + new Vector3(0.36f, 0.5f, 0), 0.03f, Black);
+        }
+        // the starter trolley: the box, two air bottles, the hose coiled on its side, a handle
+        {
+            Vector3 c = new Vector3(-2.1f, 0, zF + 4.75f);
+            g.Box(c + new Vector3(0, 0.42f, 0), new Vector3(0.3f, 0.3f, 0.42f), Graph);
+            g.Quad(c + new Vector3(0.302f, 0.5f, -0.3f), c + new Vector3(0.302f, 0.5f, 0.3f), c + new Vector3(0.302f, 0.62f, 0.3f), c + new Vector3(0.302f, 0.62f, -0.3f), Vector3.right, P, GB.White);
+            g.CylV(c + new Vector3(-0.12f, 0.72f, -0.2f), 0.1f, 0.62f, 8, Steel, Dark, GB.White);
+            g.CylV(c + new Vector3(-0.12f, 0.72f, 0.2f), 0.1f, 0.62f, 8, Steel, Dark, GB.White);
+            g.Wheel(c + new Vector3(0.33f, 0.36f, 0f), 0f, 0.2f, 0.06f, AirYellow, AirYellow, Graph);
+            g.Wheel(c + new Vector3(0, 0.1f, -0.36f), 0f, 0.1f, 0.66f, Black, Black, Steel);
+            g.Wheel(c + new Vector3(0, 0.1f, 0.36f), 0f, 0.1f, 0.66f, Black, Black, Steel);
+            g.Seg(c + new Vector3(-0.3f, 0.7f, 0.42f), c + new Vector3(-0.3f, 1.05f, 0.6f), 0.03f, Steel);
+            g.Seg(c + new Vector3(0.3f, 0.7f, 0.42f), c + new Vector3(0.3f, 1.05f, 0.6f), 0.03f, Steel);
+            g.Seg(c + new Vector3(-0.3f, 1.05f, 0.6f), c + new Vector3(0.3f, 1.05f, 0.6f), 0.035f, Black);
+        }
+        // the data stand: a foot, a pole, two screens to the garage's middle and the lane
+        {
+            Vector3 c = new Vector3(2.5f, 0, zF + 4.55f);
+            g.Box(c + new Vector3(0, 0.03f, 0), new Vector3(0.28f, 0.03f, 0.28f), Black);
+            g.Box(c + new Vector3(0, 0.85f, 0), new Vector3(0.03f, 0.82f, 0.03f), Steel);
+            g.Screen(c + new Vector3(-0.05f, 1.58f, 0f), 0.36f, 0.21f, new Vector3(-0.8f, 0, -0.6f).normalized, 5, false);
+            g.Box(c + new Vector3(-0.022f, 1.58f, 0.021f), new Vector3(0.39f, 0.24f, 0.03f), Black, -53f);
+            g.Screen(c + new Vector3(-0.04f, 1.1f, 0f), 0.3f, 0.17f, new Vector3(-0.8f, 0, -0.6f).normalized, 4, false);
+            g.Box(c + new Vector3(-0.012f, 1.1f, 0.021f), new Vector3(0.33f, 0.2f, 0.03f), Black, -53f);
+        }
+        // coolant drums (back left), a set of tyres in blankets beside them
+        g.CylV(new Vector3(-2.85f, 0.045f, zF + 6.05f), 0.27f, 0.85f, 10, P, Dark, GB.White);
+        g.CylV(new Vector3(-2.3f, 0.045f, zF + 5.85f), 0.2f, 0.55f, 10, Steel, Dark, GB.White);
+        for (int k = 0; k < 2; k++)
+        {
+            Vector3 c = new Vector3(2.75f, 0.05f + k * 0.37f, zF + 3.55f);
+            g.CylV(c, 0.37f, 0.36f, 12, Blanket, Blanket, GB.Cell(6));
+            g.CylV(c + Vector3.up * 0.12f, 0.375f, 0.12f, 12, P, P, GB.White, false);
+        }
     }
 
     // ---------------------------------------------------------------- palette

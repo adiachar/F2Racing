@@ -22,8 +22,10 @@
 //     steps with gold / silver / bronze bands, a backdrop with a red band and a chequer strip. The top three stand on
 //     P2 / P1 / P3 (People rigs: the race driver body, team colours, the player's own look and yellow helmet), acted
 //     calmly by FilmActor.cs (never the Celebrate / MWave / MClap clips: they read as a dance, Adi Dec 7): the winner
-//     raises a hand to the crowd, an official hands him the cup, he lifts it (two-arm IK on the handles) and holds it
-//     up, P2 and P3 lift theirs, confetti, the crews clapping (IK claps); no champagne (Adi, Dec 7). A crane push-in, a
+//     raises a hand to the crowd, an official beside him on the top step hands him the cup level, base in both hands;
+//     he takes it by the stem with both hands and lifts it in front of and above his helmet (CupLift tilts it until
+//     its base and bowl clear the helmet: Adi, Dec 12, "the trophy's lower part is inside the helmet"), holds it
+//     up, P2 and P3 lift theirs the same way, confetti, the crews clapping (IK claps); no champagne (Adi, Dec 7). A crane push-in, a
 //     medium handover shot, a low hero shot of the cup going up, and a high wide of the three holding their cups to
 //     end on. Every car is hidden meanwhile. Fades to paper.
 //  4. Progress reveal (MenuProgress.cs: ui.OpenResults(true)): XP count-up and line, level up, safety grade, points.
@@ -156,7 +158,7 @@ public partial class GameManager
     {
         // ---------------------------------------------------------------- timeline (s from the flag)
         const float SloFrom = -1.0f, SloRate = 0.42f, LiveFor = 0.6f;
-        public const float SloLen = 3.6f, CoolShot = 4.6f, CoolLen = CoolShot * 4f, PodTop = 9.4f, PodOther = 6.4f, Dip = 0.3f, PaperFade = 0.45f;
+        public const float SloLen = 3.6f, CoolShot = 4.6f, CoolLen = CoolShot * 4f, PodTop = 11.4f, PodOther = 6.4f, Dip = 0.3f, PaperFade = 0.45f;
         const double CoolMax = 150 / 3.6, CoolShare = 0.6, CoolDecel = 5.5, CoolBrake = 3.0, CoolAccel = 3.5;
 
         readonly GameManager g; readonly Track tk; readonly int N;
@@ -771,15 +773,20 @@ public partial class GameManager
         readonly List<Object> owned = new List<Object>();
         bool confettiOn;
         // timing (s from the cut to the podium)
-        readonly float hand0, hand1, lift0, lift1, liftOthers, wide2, len, burst;
+        readonly float hand0, give, take, heroCut, lift0, lift1, liftOthers, wide2, len, burst;
+        readonly float[] armLen = new float[3];               // each driver's arm, shoulder to wrist (m)
+        Vector3 helmC = new Vector3(0f, 0.09f, 0.02f); float helmR = 0.16f; // the helmet in the head joint's frame (from its mesh)
+        bool offShown = true;
         static readonly Color HelmetCol = new Color(1f, 0.82f, 0.18f); // the player's helmet (as the pre-race driver)
 
         public PostPodium(GameManager owner, int[] order, Livery playerLiv, bool playerTop3)
         {
             g = owner; top3 = playerTop3;
             count = Mathf.Min(3, order.Length);
-            if (top3) { hand0 = 3.15f; hand1 = 3.8f; lift0 = 4.4f; lift1 = 5.0f; liftOthers = 5.4f; wide2 = 7.6f; len = PostRace.PodTop; burst = 5.05f; TagsUntil = 3.0f; }
-            else { hand0 = hand1 = -1f; lift0 = 1.6f; lift1 = 2.2f; liftOthers = 2.6f; wide2 = 99f; len = PostRace.PodOther; burst = 2.25f; TagsUntil = len - 0.4f; }
+            // (top 3) hand0: the cut to the two of them; give: the winner turns to the official and reaches; take: the cup is
+            // his; heroCut: the cut to him alone, the cup at his waist; lift0..lift1: it goes up; then the others', the wide
+            if (top3) { hand0 = 3.0f; give = 3.5f; take = 4.35f; heroCut = 5.6f; lift0 = 6.0f; lift1 = 6.7f; liftOthers = 7.1f; wide2 = 9.2f; len = PostRace.PodTop; burst = 6.75f; TagsUntil = 2.85f; }
+            else { hand0 = give = take = heroCut = -1f; lift0 = 1.6f; lift1 = 2.2f; liftOthers = 2.6f; wide2 = 99f; len = PostRace.PodOther; burst = 2.25f; TagsUntil = len - 0.4f; }
             root = new GameObject("PostPodium");
             monza = Place();
             if (!monza) BuildSet();
@@ -816,16 +823,22 @@ public partial class GameManager
                 r.SetLod(0); r.stance = People.DriverStance; DressDriver(r, liv, helm, helmTop, 31 + who * 7, who == 0);
                 drvYaw[q] = Yaw(F); r.Place(spot[q], drvYaw[q]);
                 drv[q] = r;
+                armLen[q] = (r.b[People.JLoL].position - r.b[People.JUpL].position).magnitude + (r.b[People.JHandL].position - r.b[People.JLoL].position).magnitude;
                 act[q] = new FilmActor(r, true) { pos = spot[q], yaw = drvYaw[q], phase = q * 1.3f, lodK = 1f };
             }
-            // the official with the winner's cup: in front of the steps, between P1 and P3
+            // the helmet's place and size in the head joint's frame, from its own mesh (CupLift keeps the cups out of it)
+            { var hm = People.DriverBody >= 0 && body == People.DriverBody ? People.DriverHelmet(0) : null;
+              if (hm != null) { var bb = hm.bounds; helmC = bb.center; helmR = Mathf.Clamp(Mathf.Max(bb.extents.x, Mathf.Max(bb.extents.y, bb.extents.z)), 0.12f, 0.2f); } }
+            // the official with the winner's cup. Top 3: beside the winner on the top step (P3's side, half a step back),
+            // so the cup changes hands at one height (Adi, Dec 12: handed up from the floor in front of the steps it looked
+            // bad, and on Monza he stood among the guests). Else on the floor in front of the steps, between P1 and P3
             offSide = PrFlat(count > 2 ? spot[2] - spot[0] : -R);
-            offSpot = new Vector3(O.x, baseY, O.z) + F * 1.05f + offSide * 1.0f;
-            offSpot.y = baseY;
+            if (top3) offSpot = O + offSide * 0.72f - F * 0.3f;
+            else { offSpot = new Vector3(O.x, baseY, O.z) + F * 1.05f + offSide * 1.0f; offSpot.y = baseY; }
             int ob = People.CrewBodyOf(4711, 0.3f);
             official = new People.Rig(root.transform, ob, People.GBare, "PodiumOfficial") { scale = People.HeightOf(4711, ob) };
             official.Dress(People.OEngineer, new Livery("Official", new Color(0.09f, 0.11f, 0.17f), new Color(0.92f, 0.92f, 0.94f), new Color(0.8f, 0.65f, 0.2f)), 4711);
-            offYaw0 = Yaw(PrFlat(O - offSpot)); offYaw1 = Yaw(PrFlat(F - offSide * 0.4f));
+            offYaw0 = Yaw(PrFlat(O + F * 0.12f - offSpot)); offYaw1 = Yaw(PrFlat(top3 ? F - offSide * 0.15f : F - offSide * 0.4f));
             official.Place(offSpot, offYaw0);
             offAct = new FilmActor(official, false) { pos = offSpot, yaw = offYaw0, lodK = 1f, speed = 0.9f };
             // the crowd: team crews clapping (on the track below the Monza podium, in front of the set elsewhere)
@@ -971,64 +984,102 @@ public partial class GameManager
             bool close = top3 && u >= hand0 && u < wide2;
             int frame = Time.frameCount;
 
-            // the drivers: FilmActor's calm stance (no clip that reads as a dance); the winner raises a hand to the crowd
-            // before the handover; the cups by two-arm IK on their handles
+            // the drivers: FilmActor's calm stance (no clip that reads as a dance). The winner raises a hand to the crowd,
+            // turns to the official beside him on the top step, takes the cup from his hands (level, no reach down to the
+            // floor), turns back with it at his waist, looks at it, then lifts it over his head and looks up at it. Every
+            // cup is held by its stem in both hands and lifted up and forward just far enough that its base and bowl stay
+            // clear of the helmet (Adi, Dec 12: the lifted cup's base was inside the helmet): CupLift
+            Vector3 up = Vector3.up;
+            float toOff = top3 ? PrSmooth((u - give) / 0.6f) * (1f - PrSmooth((u - take - 0.3f) / 0.7f)) : 0f; // the winner turned to the official
             for (int q = 0; q < count; q++)
             {
                 var r = drv[q]; var a = act[q]; if (r == null || a == null) continue;
-                a.pos = spot[q]; a.yaw = drvYaw[q];
-                a.wave = q == 0 && top3 ? PrSmooth((hand0 - 0.15f - u) / 0.35f) * PrSmooth((u - 0.2f) / 0.4f) : 0f;
-                Vector3 up = Vector3.up;
-                // the head: the camera in the close shots, the crowd otherwise
-                a.look = close ? cpos : spot[q] + F * 10f + up * (monza ? -3f : 0.5f); a.lookW = close ? 0.55f : 0.35f;
+                bool win = q == 0 && top3;
+                a.pos = spot[q];
+                a.yaw = win ? Mathf.LerpAngle(drvYaw[q], Yaw(PrFlat(offSpot - spot[q])), 0.8f * toOff) : drvYaw[q];
+                a.wave = win ? PrSmooth((hand0 - 0.15f - u) / 0.35f) * PrSmooth((u - 0.2f) / 0.4f) : 0f;
+                float lt = q == 0 ? PrSmooth((u - lift0) / (lift1 - lift0)) : PrSmooth((u - liftOthers) / 0.6f);
+                // the head: the crowd (the camera in the close shots); the winner: the official, down to the cup in his
+                // hands, up at it as it goes up, then out to the crowd again; the others watch the handover
+                Vector3 hd0 = spot[q] + up * 1.7f, ahead = Quaternion.Euler(0f, a.yaw, 0f) * Vector3.forward;
+                Vector3 crowdAt2 = close ? cpos : spot[q] + F * 10f + up * (monza ? -3f : 0.5f);
+                a.look = crowdAt2; a.lookW = close ? 0.55f : 0.35f;
+                if (win)
+                {
+                    float atOff = PrSmooth((u - give + 0.2f) / 0.4f) * (1f - PrSmooth((u - take) / 0.4f));
+                    float atCup = PrSmooth((u - take) / 0.4f) * (1f - PrSmooth((u - lift0 + 0.15f) / 0.35f));
+                    float atUp = PrSmooth((u - lift0) / 0.4f) * (1f - PrSmooth((u - lift1 - 0.9f) / 0.6f));
+                    Vector3 at = Vector3.Lerp(crowdAt2, offSpot + up * 1.62f, atOff);
+                    at = Vector3.Lerp(at, hd0 + ahead * 0.45f - up * 0.55f, atCup);
+                    at = Vector3.Lerp(at, hd0 + ahead * 0.5f + up * 0.75f, atUp);
+                    a.look = at; a.lookW = Mathf.Lerp(a.lookW, 0.8f, Mathf.Max(atOff, Mathf.Max(atCup, atUp)));
+                }
+                else if (top3 && q > 0)
+                {
+                    float watch = PrSmooth((u - hand0) / 0.5f) * (1f - PrSmooth((u - lift1 - 0.2f) / 0.6f));
+                    a.look = Vector3.Lerp(crowdAt2, spot[0] + up * 1.5f + F * 0.3f, watch); a.lookW = Mathf.Lerp(a.lookW, 0.6f, watch);
+                }
                 a.Tick(u, cpos);
                 Vector3 fwd = r.tr.forward, right = r.tr.right;
-                Vector3 chest = r.b[People.JSpine3].position, head = r.b[People.JHead].position;
+                Vector3 chest = r.b[People.JSpine3].position;
                 float s = cup[q] != null ? cup[q].localScale.x : 1f;
-                // where the cup is: at the chest, lifted (and held up to the end), or (the winner, before the handover) the official's
-                Vector3 atChest = new Vector3(chest.x, chest.y - 0.12f - 0.455f * s, chest.z) + fwd * 0.30f;
-                Vector3 lifted = new Vector3(head.x, head.y + (q == 0 ? 0.42f : 0.22f) - 0.455f * s, head.z) + fwd * 0.06f;
-                float lt = q == 0 ? PrSmooth((u - lift0) / (lift1 - lift0)) : PrSmooth((u - liftOthers) / 0.6f);
+                // the grip point (on the stem): at the waist in front of him, or lifted
+                Vector3 atWaist = chest + fwd * 0.30f - up * 0.24f;
+                Vector3 lifted = CupLift(r, q, s, fwd, q == 0 ? 1f : 0.8f, q == 0 ? 22f : 40f);
                 float sway = 0.012f * lt * Mathf.Sin(u * 1.1f + q * 1.7f); // held steady, a breath of movement
-                Vector3 hold = Vector3.Lerp(atChest, lifted, lt) + right * sway;
-                Quaternion rot = Quaternion.Euler(0f, drvYaw[q], 0f);
-                float wArms = q == 0 && top3 && u < hand0 ? 0f : 1f;
-                if (q == 0 && top3)
+                Vector3 hold = Vector3.Lerp(atWaist, lifted, lt) + right * sway - up * (GripY * s); // (the cup's bottom)
+                Quaternion rot = Quaternion.Euler(0f, a.yaw, 0f);
+                float wArms = 1f;
+                if (win)
                 {
-                    // the handover
-                    Vector3 oc = OfficialHold(out Quaternion orot);
-                    float k = PrSmooth((u - hand0 - 0.15f) / 0.5f);
-                    hold = Vector3.Lerp(oc, hold, k) + up * (0.12f * Mathf.Sin(k * Mathf.PI));
+                    // the handover: his hands close on the stem while the official still holds the base, then it is his
+                    Vector3 oc = OfficialHold(u, out Quaternion orot);
+                    float k = PrSmooth((u - take) / 0.6f);
+                    hold = Vector3.Lerp(oc, hold, k) + up * (0.03f * Mathf.Sin(k * Mathf.PI));
                     rot = Quaternion.Slerp(orot, rot, k);
-                    wArms = PrSmooth((u - hand0) / 0.4f);
+                    wArms = PrSmooth((u - give - 0.2f) / 0.55f);
                 }
                 if (cup[q] != null)
                 {
                     cup[q].SetPositionAndRotation(hold, rot);
                     if (wArms > 0.001f)
                     {
-                        Vector3 hl = cup[q].TransformPoint(new Vector3(-0.24f, 0.455f, 0f)), hr = cup[q].TransformPoint(new Vector3(0.24f, 0.455f, 0f));
-                        r.Arm(true, hl, wArms, -right - up * 0.5f);
-                        r.Arm(false, hr, wArms, right - up * 0.5f);
+                        // both hands on the stem, one over the other, palms to it, the fingers round its front; the elbows
+                        // out and down at the waist, out and a little forward when it is up
+                        Vector3 stem = hold + up * (GripY * s);
+                        Vector3 poleL = Vector3.Lerp(-right - up * 0.5f, -right + fwd * 0.35f - up * 0.15f, lt);
+                        Vector3 poleR = Vector3.Lerp(right - up * 0.5f, right + fwd * 0.35f - up * 0.15f, lt);
+                        Vector3 fing = fwd + up * 0.35f;
+                        a.Grip(true, stem - right * (0.042f * s) - up * (0.028f * s), right, fing, wArms, poleL);
+                        a.Grip(false, stem + right * (0.042f * s) + up * (0.028f * s), -right, fing, wArms, poleR);
                     }
                 }
             }
-            // the official: holds the cup until the handover, then turns to the crowd and claps (IK claps, FilmActor)
+            // the official: beside the winner on his step with the cup (top 3), holds it out to him, lets go as the winner
+            // has it, turns to the crowd and claps; gone when the film cuts to the winner alone (he has stepped down).
+            // Outside the top 3 (the far TV shot): on the floor in front of the steps, clapping
             if (official != null && offAct != null)
             {
-                float turn = top3 ? PrSmooth((u - hand1 - 0.1f) / 0.6f) : 1f;
-                offAct.pos = offSpot; offAct.yaw = Mathf.LerpAngle(offYaw0, offYaw1, turn);
-                offAct.clap = top3 ? PrSmooth((u - hand1 - 0.6f) / 0.4f) : 1f;
-                offAct.look = O + Vector3.up * 0.6f; offAct.lookW = 0.6f;
-                offAct.Tick(u, cpos);
-                if (top3 && u < hand1 + 0.1f && cup[0] != null)
+                bool on = !top3 || u < heroCut;
+                if (on != offShown) { offShown = on; official.Show(on); blobs.Set(count, offSpot, F, 0.34f, 0.8f, on ? 0.5f : 0f); blobs.Flush(); }
+                if (on)
                 {
-                    float w = 1f - PrSmooth((u - hand0 - 0.25f) / 0.45f);
-                    if (w > 0.001f)
+                    float turn = top3 ? PrSmooth((u - take - 0.45f) / 0.6f) : 1f;
+                    offAct.pos = offSpot; offAct.yaw = Mathf.LerpAngle(offYaw0, offYaw1, turn);
+                    offAct.clap = top3 ? PrSmooth((u - take - 0.9f) / 0.4f) : 1f;
+                    offAct.look = Vector3.Lerp(spot[0] + up * 1.68f, O + F * 10f + up * 0.6f, turn); offAct.lookW = 0.7f;
+                    offAct.Tick(u, cpos);
+                    if (top3 && cup[0] != null)
                     {
-                        Vector3 right = official.tr.right;
-                        official.Arm(true, cup[0].TransformPoint(new Vector3(-0.2f, 0.25f, 0f)), w, -right - Vector3.up * 0.5f);
-                        official.Arm(false, cup[0].TransformPoint(new Vector3(0.2f, 0.25f, 0f)), w, right - Vector3.up * 0.5f);
+                        float w = 1f - PrSmooth((u - take - 0.05f) / 0.4f);
+                        if (w > 0.001f)
+                        {
+                            // his palms on the two sides of the cup's base, under the winner's hands on the stem
+                            Vector3 right = official.tr.right, fw = official.tr.forward;
+                            Vector3 bs = cup[0].position + up * 0.045f;
+                            offAct.Grip(true, bs - right * 0.135f, right, fw + up * 0.2f, w, -right - up * 0.6f);
+                            offAct.Grip(false, bs + right * 0.135f, -right, fw + up * 0.2f, w, right - up * 0.6f);
+                        }
                     }
                 }
             }
@@ -1046,12 +1097,44 @@ public partial class GameManager
             Particles(u, shot);
         }
 
-        // the winner's cup in the official's hands (before the handover)
-        Vector3 OfficialHold(out Quaternion rot)
+        // the winner's cup in the official's hands (its bottom): at his chest, then held out to the winner
+        Vector3 OfficialHold(float u, out Quaternion rot)
         {
             rot = Quaternion.Euler(0f, offYaw0, 0f);
             Vector3 fwd = rot * Vector3.forward;
-            return offSpot + Vector3.up * (official != null ? 1.02f * official.scale : 1.0f) + fwd * 0.34f;
+            float sc = official != null ? official.scale : 1f, outK = PrSmooth((u - give + 0.35f) / 0.6f);
+            return offSpot + Vector3.up * ((0.9f + 0.05f * outK) * sc) + fwd * (0.34f + 0.03f * outK);
+        }
+
+        // Where the hands hold a lifted cup (the point on its stem, GripY up from its bottom): from between the shoulders
+        // up and forward at `deg` from straight up, `ext` of the arms' reach out; tilted further forward (4 deg at a time,
+        // to 68) until the cup's base and its bowl are both clear of the helmet. A few sums per driver a frame.
+        const float GripY = 0.215f;
+        Vector3 CupLift(People.Rig r, int q, float s, Vector3 fwd, float ext, float deg)
+        {
+            Vector3 up = Vector3.up;
+            Transform ul = r.b[People.JUpL], ur = r.b[People.JUpR], head = r.b[People.JHead];
+            Vector3 sh = (ul.position + ur.position) * 0.5f;
+            float half = 0.5f * (ul.position - ur.position).magnitude - 0.042f * s; // (shoulder to the hand's place, sideways)
+            float reach = 0.95f * armLen[q], d = Mathf.Sqrt(Mathf.Max(0.04f, reach * reach - half * half)) * ext;
+            Vector3 hc = head.TransformPoint(helmC); float hr = helmR * r.scale + 0.03f; // (3 cm of air)
+            Vector3 g = sh;
+            for (float a = deg; a <= 68.01f; a += 4f)
+            {
+                float rad = a * Mathf.Deg2Rad;
+                g = sh + (up * Mathf.Cos(rad) + fwd * Mathf.Sin(rad)) * d;
+                Vector3 bot = g - up * (GripY * s);
+                Vector3 h = bot - hc; h.y = 0f; float hd = h.magnitude;
+                if (DiscClear(hd, hc.y, hr, 0.125f * s, bot.y, bot.y + 0.105f * s) && DiscClear(hd, hc.y, hr, 0.176f * s, bot.y + 0.35f * s, bot.y + 0.59f * s)) break;
+            }
+            return g;
+        }
+        // a disc (radius rd, between heights y0 and y1, its axis hd from the sphere's centre sideways) outside a sphere
+        static bool DiscClear(float hd, float cy, float hr, float rd, float y0, float y1)
+        {
+            float dy = cy < y0 ? y0 - cy : cy > y1 ? cy - y1 : 0f;
+            if (dy >= hr) return true;
+            return hd >= rd + Mathf.Sqrt(hr * hr - dy * dy);
         }
 
         // ---------------------------------------------------------------- cameras
@@ -1076,23 +1159,25 @@ public partial class GameManager
                 pos = Vector3.Lerp(O + F * f0 + up * (3.3f + 0.3f * wide) + R * 1.8f, O + F * f1 + up * 2.2f + R * 0.9f, k);
                 look = O + up * 0.9f - F * 0.4f; fov = Mathf.Lerp(33f + 3.5f * wide, 33f + 2f * wide, k);
             }
-            else if (u < lift0)
+            else if (u < heroCut)
             {
-                // medium on the winner and the official
+                // the two of them from the front, a little to P2's side (the winner turns to the official on his other
+                // side): chest height, a slow push in. (Monza: over the guests on the slab, inside its glass)
                 Vector3 a = drv[0] != null ? drv[0].b[People.JSpine3].position : O + up * 1.3f;
                 Vector3 b = official != null ? official.b[People.JSpine3].position : a;
-                Vector3 mid = (a + b) * 0.5f;
-                pos = mid + F * 3.7f - offSide * 1.3f + up * (monza ? 0.9f : 0.4f);
-                look = mid + up * 0.1f; fov = 36f;
+                Vector3 mid = (a + b) * 0.5f; float k = PrSmooth((u - hand0) / (heroCut - hand0));
+                pos = mid + F * Mathf.Min(3.0f - 0.3f * k, camMax) - offSide * 0.9f + up * 0.15f;
+                look = mid + up * 0.06f; fov = 30f;
             }
             else if (u < wide2)
             {
-                // low hero shot of the cup going up, a slow arc
-                float k = (u - lift0) / (wide2 - lift0), ang = Mathf.Lerp(-16f, 14f, k);
+                // the winner alone, from the front at chest height, a slow arc: the cup at his waist, then up over his
+                // head (level enough to keep the roof and the guests out of the frame)
+                float k = (u - heroCut) / (wide2 - heroCut), ang = Mathf.Lerp(-14f, 12f, k);
                 Vector3 dir = Quaternion.Euler(0f, ang, 0f) * F;
-                pos = O + dir * (monza ? 1.35f : 2.6f) + up * (monza ? -0.35f : -0.3f);
+                pos = O + dir * Mathf.Min(2.9f, camMax) + up * 1.3f;
                 Vector3 head = drv[0] != null ? drv[0].b[People.JHead].position : O + up * 1.7f;
-                look = head + up * 0.25f; fov = monza ? 52f : 44f;
+                look = head + up * Mathf.Lerp(-0.12f, 0.3f, PrSmooth((u - lift0 + 0.2f) / 0.9f)); fov = 38f;
             }
             else
             {
