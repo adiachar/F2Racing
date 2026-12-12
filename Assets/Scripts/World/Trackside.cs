@@ -53,6 +53,7 @@ public static class Trackside
     static Vector4 seatTint = new Vector4(0.36f, 0.37f, 0.40f, 1f); // crowd quads: colour of the empty seats (F2_CROWD)
     static Material crowdMat;
     static readonly int[] BoldAds = { 1, 6, 4, 0, 15, 12, 3, 8, 13, 2 };
+    static readonly int[] WhiteAds = { 4, 13, 8 }, DarkAds = { 5, 9 }; // the sign gantries: white boxes with red / navy names; dark end plates
     // Per-circuit stand layouts (gap list item 18): where the real grandstands are, in priority order (the graphics
     // level takes the first 1 / 3 / 5, as the generic layout did). Each entry: { s (m along the lap, from the circuit's
     // corner data), side (2 = the outside of the sharpest bend within 60 m of s, +1 left, -1 right), m before the apex
@@ -2282,13 +2283,12 @@ public static class Trackside
         // straights and the gentle bends, about one overhead structure every 650 m of lap where the layout allows
         // (2 to 6 of them; farthest-first, so they spread out, 380 m or more from the start gantry, the bridges and each
         // other). Two white columns BEHIND the barriers (0.9 m outside each side's own wall line, so there is nothing new
-        // to hit and nothing for the physics), and across them, alternating: a steel truss with a row of sponsor boards
-        // above it (the start gantry's look), or a girder wrapped in banners. Invented advertisers, both faces.
-        // Cost: all in the atlas mesh (no draw call), kept lean: only faces that can be seen (the chords' outer faces,
-        // flat web bars, no column bases behind the Armco): ~150 triangles a truss, ~50 a girder. (Not in the near-only
-        // post layer: tall parts there grow its chunks' bounds and SectorVisibility then shows more of them.) The
-        // straights' advertising boards give their caps, ends and feet to the near-only layer (below), which takes
-        // more triangles out of the far views than the gantries put in.
+        // to hit and nothing for the physics), and across them a Gran Turismo-style sign gantry: a deep white box with one
+        // invented sponsor's name repeated, dark square end panels with a sponsor plate, steel lattice legs.
+        // Cost: all in the atlas mesh (no draw call), kept lean: ~120 triangles a gantry (the truss / girder before:
+        // ~150 / ~50). (Not in the near-only post layer: tall parts there grow its chunks' bounds and SectorVisibility
+        // then shows more of them.) The straights' advertising boards give their caps, ends and feet to the near-only
+        // layer (below), which takes more triangles out of the far views than the gantries put in.
         // Built on the straight line between the two feet (Drape lifts every vertex by the ground under it: G takes
         // that out again), so a gantry is straight whatever the verge does under it.
         int gantries = 0;
@@ -2346,7 +2346,6 @@ public static class Trackside
             {
                 int i = picks[n];
                 SetChunk(i);
-                bool truss = (n & 1) == 0 && !street;
                 var p = t.pts[i];
                 Vector3 c = P(p), T = Tan(p), Nn = Nrm(p), up = Vector3.up;
                 float poL = Off(i, 1) + 0.9f, poR = Off(i, -1) + 0.9f, spanW = poL + poR;
@@ -2360,71 +2359,57 @@ public static class Trackside
                 }
                 // a face across the track from xa (the viewer's left) to xb, y0..y1, at z; n = the side it is seen from
                 void Across(MB m, float xa, float xb, float z, float y0, float y1, Vector3 n, Vector4 r) => Quad(m, G(xa, z, y0), G(xb, z, y0), G(xb, z, y1), G(xa, z, y1), n, r);
-                float topY = truss ? 7.3f : 7.9f;
+                // Gran Turismo-style sign gantry (Adi's reference, Dec 12): a deep white sign box across the road with
+                // one sponsor's name repeated big, a dark square end panel with a sponsor's plate over each leg, and
+                // steel lattice legs (two posts across the line, flat web bars facing the traffic). ~120 triangles.
+                const float sy0 = 6.0f, sy1 = 8.6f, sz = 0.55f;          // the sign box: bottom, top, half depth
+                const float py0 = 5.6f, py1 = 9.0f, phw = 1.6f, pz = 0.7f; // the end panels: bottom, top, half width, half depth
+                var steel = TracksideArt.Sw(TracksideArt.Steel);
+                int brand = WhiteAds[n % WhiteAds.Length], plate = DarkAds[n % DarkAds.Length];
                 for (int sg = -1; sg <= 1; sg += 2)
                 {
                     Vector3 pc = sg > 0 ? cL : cR; float px = sg > 0 ? poL : -poR;
-                    Box(A, pc + up * (topY * 0.5f + skirt * 0.5f), Nn, up, T, 0.22f, topY * 0.5f - skirt * 0.5f, 0.22f, TracksideArt.GantryWhite);
-                    // knee brace: a flat bar, both faces
-                    Vector3 k0 = G(px - 0.2f * sg, 0f, 4.9f), k1 = G(px - 1.6f * sg, 0f, truss ? 6.45f : 6.3f), kw = up * 0.07f;
-                    Quad(A, k0 - kw, k1 - kw, k1 + kw, k0 + kw, T, TracksideArt.Sw(TracksideArt.Steel)); Quad(A, k0 - kw, k1 - kw, k1 + kw, k0 + kw, -T, TracksideArt.Sw(TracksideArt.Steel));
-                    gantryLegs.Add(pc); AddSolid(pc, T, 0.5f, 0.5f, -1f, topY + 0.3f, true); Tall.Add(pc);
-                }
-                var steel = TracksideArt.Sw(TracksideArt.Steel);
-                int ad0 = n * 3 + 2;
-                if (truss)
-                {
-                    const float ty0 = 6.45f, ty1 = 7.25f, tz = 0.35f;
-                    for (int f = -1; f <= 1; f += 2)
+                    // the leg: two posts 0.9 m apart across the line, webs between them on both faces (zig-zag)
+                    float xa = px - 0.45f, xb = px + 0.45f; const float wz = 0.12f;
+                    for (int q = 0; q < 2; q++)
                     {
-                        // the four chords (12 cm square): the outer faces, and the lower ones' undersides
-                        float zo = (tz + 0.06f) * f, zi = (tz - 0.06f) * f; Vector3 fn = T * f;
-                        for (int q = 0; q < 2; q++)
+                        float xq = q == 0 ? xa : xb;
+                        Strut(A, G(xq, 0f, -skirt), G(xq, 0f, py0), 0.09f, TracksideArt.Steel);
+                    }
+                    const int webs = 4; float wh = (py0 - 0.4f) / webs;
+                    for (int k = 0; k < webs; k++)
+                    {
+                        float y0 = 0.4f + k * wh, y1 = y0 + wh, x0 = (k & 1) == 0 ? xa : xb, x1 = (k & 1) == 0 ? xb : xa;
+                        for (int f = -1; f <= 1; f += 2)
                         {
-                            float yc = q == 0 ? ty0 : ty1, ya0 = yc - 0.06f, ya1 = yc + 0.06f;
-                            Quad(A, G(-poR, zo, ya0), G(poL, zo, ya0), G(poL, zo, ya1), G(-poR, zo, ya1), fn, steel);
-                            if (q == 0) Quad(A, G(-poR, zi, ya0), G(poL, zi, ya0), G(poL, zo, ya0), G(-poR, zo, ya0), -up, steel);
-                        }
-                        // webs (uprights and diagonals): flat bars on the two outer faces, each seen from its own side
-                        int bays = Mathf.Max(5, Mathf.RoundToInt(spanW / 3.2f)); float zw = (tz + 0.065f) * f;
-                        for (int k = 0; k <= bays; k++)
-                        {
-                            float x0 = -poR + spanW * k / bays, x1 = -poR + spanW * (k + 1) / bays;
-                            Quad(A, G(x0 - 0.04f, zw, ty0), G(x0 + 0.04f, zw, ty0), G(x0 + 0.04f, zw, ty1), G(x0 - 0.04f, zw, ty1), fn, steel);
-                            if (k == bays) break;
-                            float ya = (k & 1) == 0 ? ty0 : ty1, yb = (k & 1) == 0 ? ty1 : ty0;
-                            Quad(A, G(x0, zw, ya - 0.04f), G(x1, zw, yb - 0.04f), G(x1, zw, yb + 0.04f), G(x0, zw, ya + 0.04f), fn, steel);
+                            float zw = wz * f; Vector3 fn = T * f;
+                            Quad(A, G(x0, zw, y0 - 0.05f), G(x1, zw, y1 - 0.05f), G(x1, zw, y1 + 0.05f), G(x0, zw, y0 + 0.05f), fn, steel);
                         }
                     }
-                    // the sponsors' boards above the truss, side by side at their real proportions (4 : 1), both faces
-                    const float by0 = 7.33f, by1 = 8.58f, bw = (by1 - by0) * 4f, bz = 0.06f;
-                    int nb = Mathf.Max(1, Mathf.FloorToInt((spanW - 1.5f) / bw)); float xm = (poL - poR) * 0.5f, hbw = nb * bw * 0.5f;
+                    // the end panel: a dark box over the leg, a sponsor's plate on the face to each side
+                    Box(A, G(px, 0f, (py0 + py1) * 0.5f), Nn, up, T, phw, (py1 - py0) * 0.5f, pz, TracksideArt.GantryDark, true);
                     aoOn = false;
-                    for (int k = 0; k < nb; k++)
-                    {
-                        float xa = xm + hbw - k * bw, xb = xa - bw; // (seen by the cars coming: their left is +Nn)
-                        Across(A, xa, xb, -bz, by0, by1, -T, TracksideArt.Ad(BoldAds[(ad0 + k / 2) % BoldAds.Length]));
-                        Across(A, xb, xa, bz, by0, by1, T, TracksideArt.Ad(BoldAds[(ad0 + 4 + k / 2) % BoldAds.Length]));
-                    }
+                    float ph = phw * 2f / 4f * 0.9f, pm = py0 + (py1 - py0) * 0.42f; // the plate (4 : 1) a little below the middle
+                    Across(A, px + phw * 0.9f, px - phw * 0.9f, -pz - 0.02f, pm - ph * 0.5f, pm + ph * 0.5f, -T, TracksideArt.Ad(plate));
+                    Across(A, px - phw * 0.9f, px + phw * 0.9f, pz + 0.02f, pm - ph * 0.5f, pm + ph * 0.5f, T, TracksideArt.Ad(plate));
                     aoOn = true;
-                    AddSolid(c + Nn * xm, Nn, spanW * 0.5f + 0.4f, 0.8f, ty0 - 0.6f, by1 + 0.3f, true);
+                    gantryLegs.Add(pc); AddSolid(pc, T, 0.9f, 0.5f, -1f, py1 + 0.3f, true); Tall.Add(pc);
                 }
-                else
                 {
-                    // the girder: 1.6 m deep, wrapped in banners on both faces (4 : 1 each, stretched to fill the span)
-                    const float gy0 = 6.3f, gy1 = 7.9f, gz = 0.4f;
-                    int nb = Mathf.Max(1, Mathf.RoundToInt((spanW - 0.44f) / ((gy1 - gy0) * 4f))); float xl = poL - 0.22f, bw = (spanW - 0.44f) / nb;
+                    // the sign box between the panels: the brand repeated (4 : 1 tiles, stretched to fill), both faces
+                    float xl = poL - phw, xr = -poR + phw, w = xl - xr;
+                    int nb = Mathf.Max(1, Mathf.RoundToInt(w / ((sy1 - sy0) * 4f))); float bw = w / nb;
                     aoOn = false;
                     for (int k = 0; k < nb; k++)
                     {
                         float xa = xl - k * bw, xb = xa - bw;
-                        Across(A, xa, xb, -gz, gy0, gy1, -T, TracksideArt.Ad(BoldAds[(ad0 + k / 2) % BoldAds.Length]));
-                        Across(A, xb, xa, gz, gy0, gy1, T, TracksideArt.Ad(BoldAds[(ad0 + 4 + k / 2) % BoldAds.Length]));
+                        Across(A, xa, xb, -sz, sy0, sy1, -T, TracksideArt.Ad(brand));
+                        Across(A, xb, xa, sz, sy0, sy1, T, TracksideArt.Ad(brand));
                     }
-                    Quad(A, G(xl, -gz, gy1), G(-poR + 0.22f, -gz, gy1), G(-poR + 0.22f, gz, gy1), G(xl, gz, gy1), up, steel);
-                    Quad(A, G(xl, gz, gy0), G(-poR + 0.22f, gz, gy0), G(-poR + 0.22f, -gz, gy0), G(xl, -gz, gy0), -up, TracksideArt.Sw(TracksideArt.GantryDark));
+                    Quad(A, G(xl, -sz, sy1), G(xr, -sz, sy1), G(xr, sz, sy1), G(xl, sz, sy1), up, TracksideArt.Sw(TracksideArt.GantryWhite));
+                    Quad(A, G(xl, sz, sy0), G(xr, sz, sy0), G(xr, -sz, sy0), G(xl, -sz, sy0), -up, TracksideArt.Sw(TracksideArt.GantryWhite));
                     aoOn = true;
-                    AddSolid(c + Nn * ((poL - poR) * 0.5f), Nn, spanW * 0.5f + 0.4f, 0.8f, gy0 - 0.6f, gy1 + 0.3f, true);
+                    AddSolid(c + Nn * ((poL - poR) * 0.5f), Nn, spanW * 0.5f + 0.4f, 0.8f, sy0 - 0.6f, py1 + 0.3f, true);
                 }
                 gantries++;
             }
