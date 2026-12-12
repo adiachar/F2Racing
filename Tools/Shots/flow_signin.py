@@ -45,6 +45,70 @@ FRAMES_JS = """
 """
 
 
+# The game's saved settings (PlayerPrefs) in a web build: one file in the browser's IndexedDB ("/idbfs", store FILE_DATA,
+# key .../PlayerPrefs): "UnityPrf", 8 bytes, then entries [key length][key][0xFE int32 | 0xFD float32 | length + text],
+# zero padded. set_prefs writes whole numbers into it (the 'prefs' line of --drive), e.g. drvXp=6000 for a driver who has
+# raced a lot, so a page that depends on progress can be looked at without playing thirty races first.
+PREFS_READ_JS = """
+async () => {
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('/idbfs'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const st = db.transaction('FILE_DATA', 'readonly').objectStore('FILE_DATA');
+  const keys = await new Promise(res => { const r = st.getAllKeys(); r.onsuccess = () => res(r.result); });
+  const key = keys.find(k => String(k).endsWith('/PlayerPrefs'));
+  if (!key) { db.close(); return null; }
+  const v = await new Promise(res => { const r = st.get(key); r.onsuccess = () => res(r.result); });
+  const u = new Uint8Array(v.contents.buffer || v.contents);
+  let s = ''; for (const c of u) s += String.fromCharCode(c);
+  db.close();
+  return { key: String(key), mode: v.mode, b64: btoa(s) };
+}
+"""
+PREFS_WRITE_JS = """
+async ([key, mode, b64]) => {
+  const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('/idbfs'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const tx = db.transaction('FILE_DATA', 'readwrite');
+  tx.objectStore('FILE_DATA').put({ timestamp: new Date(), mode: mode, contents: u }, key);
+  await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+  db.close();
+  return u.length;
+}
+"""
+
+
+def patch_prefs(data, sets):
+    """data: the PlayerPrefs file; sets: {key: int}. Returns the new file."""
+    import struct
+    assert data[:8] == b"UnityPrf", "not a PlayerPrefs file"
+    head, i, entries = data[:16], 16, []
+    while i < len(data) and data[i] != 0:
+        kl = data[i]; key = data[i + 1:i + 1 + kl].decode("utf-8", "replace"); j = i + 1 + kl; t = data[j]
+        if t in (0xFE, 0xFD):
+            n = 5
+        elif t == 0x80:
+            n = 5 + struct.unpack_from("<I", data, j + 1)[0]
+        else:
+            n = 1 + t
+        entries.append((key, data[i:j + n])); i = j + n
+    out = [(k, raw) for k, raw in entries if k not in sets]
+    for k, v in sets.items():
+        kb = k.encode()
+        out.append((k, bytes([len(kb)]) + kb + b"\xfe" + struct.pack("<i", int(v))))
+    out.sort(key=lambda e: e[0])
+    body = head + b"".join(raw for _, raw in out)
+    return body + b"\0" * (max(len(data), (len(body) + 511) // 512 * 512) - len(body))
+
+
+def set_prefs(page, sets):
+    r = page.evaluate(PREFS_READ_JS)
+    if not r:
+        print("  prefs: the game has saved nothing yet (no PlayerPrefs file)", flush=True)
+        return False
+    new = patch_prefs(base64.b64decode(r["b64"]), sets)
+    page.evaluate(PREFS_WRITE_JS, [r["key"], r["mode"], base64.b64encode(new).decode()])
+    return True
+
+
 def jwt(exp):
     p = base64.urlsafe_b64encode(json.dumps({"exp": int(exp), "uid": "flow-test-user"}).encode()).decode().rstrip("=")
     return "e30." + p + ".sig"
@@ -103,7 +167,7 @@ def main():
     ap.add_argument("--stop", default="", choices=["", "name"], help="name: close the game on the racing-name page (then --relaunch with the same --profile)")
     ap.add_argument("--frames", action="store_true", help="keep EVERY frame the game draws after the first page (small pictures, frames/ and frames_N.jpg sheets): to find a wrong picture that shows for a moment between two pages")
     ap.add_argument("--query", default="", help="added to the page's address, e.g. 'shot=1&menu=mp&mpscreen=signin': the sign-in opened from the Multiplayer page instead of first launch")
-    ap.add_argument("--drive", default="", help="a text file read line by line while the game runs, to walk a flow by hand: 'tap X Y' (pixels), 'type TEXT', 'key Escape', 'shot NAME', 'wait SECONDS', 'quit'; lines are taken as they are added")
+    ap.add_argument("--drive", default="", help="a text file read line by line while the game runs, to walk a flow by hand: 'tap X Y' (pixels), 'type TEXT', 'key Escape', 'shot NAME', 'wait SECONDS', 'prefs KEY=NUMBER ...' (changes saved numbers, e.g. drvXp=6000, and opens the game again), 'quit'; lines are taken as they are added")
     ap.add_argument("--old", action="store_true", help="the name page as it was before Dec 11 (no country on it): to replay the old bug")
     ap.add_argument("--boot", type=float, default=0, help="seconds to wait for the game to start (0 = until the picture stops being the loader)")
     a = ap.parse_args()
@@ -251,6 +315,13 @@ def main():
                     wait(float(arg))
                 elif w[0] == "shot":
                     shot(arg or "step")
+                elif w[0] == "prefs":
+                    # saved numbers changed, then the game opened again so it reads them: "prefs drvXp=6000 quickTeam=-1"
+                    sets = {kv.split("=")[0]: int(kv.split("=")[1]) for kv in arg.split()}
+                    wait(3)   # (the game writes its own file a moment after a change: let that finish first)
+                    if set_prefs(page, sets):
+                        page.reload(wait_until="load", timeout=120_000)
+                        wait(a.boot if a.boot > 0 else 75)
                 print(f"done: {cmd}", flush=True)
         elif a.relaunch:
             wait(8); shot("first_page_later")
