@@ -969,7 +969,7 @@ public partial class GameManager
                 Vector3 pc = g0 + F * (hz - 0.012f) + up * ((p0 + p1) * 0.5f);
                 mb.Box(8, pc, R, up, F, hx - 0.12f, ph * 0.5f, 0.006f);
                 float digH = Mathf.Min(ph * 0.78f, 0.5f);
-                Lettering(mb, 3 + q, pc + F * 0.006f, R, up, F, place[q], digH, 1.6f * (hx - 0.12f));
+                Lettering(mb, 3 + q, pc + F * 0.006f, -R, up, F, place[q], digH, 1.6f * (hx - 0.12f)); // (read from the front: its right is the drivers' left)
             }
             // the backdrop: an ink wall, a red band, a chequer strip over it
             Vector3 b = c - F * 1.85f;
