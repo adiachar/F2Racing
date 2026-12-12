@@ -421,7 +421,7 @@ public static class ModelLib
     public static void Flush(Transform parent)
     {
         if (!active || (bufs.Count == 0 && ModelInstancing.QueueCount == 0)) { bufs.Clear(); ModelInstancing.ResetQueue(); return; }
-        Material fm = Environment.FoliageMaterial(); fm.mainTexture = atlas; fm.name = "ModelFoliage";
+        Material fm = Environment.FoliageMaterial(); fm.mainTexture = atlas; fm.name = "ModelFoliage"; fm.SetFloat("_ViewSide", 0f);
         Material pm = WorldBuilder.Mat(Color.white, atlas, 0.1f); pm.name = "ModelProps";
         var holder = new GameObject("Models").transform; holder.SetParent(parent, false);
         ModelInstancing.Flush(holder, fm, Lod0Dist, Lod1Dist, ModelsByKind(0), ModelsByKind(1));

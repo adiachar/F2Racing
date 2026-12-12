@@ -654,7 +654,7 @@ public static class Environment
         var atlas = EnvTex.Foliage();
         if (WorldBuilder.FoliageShader == null) return WorldBuilder.Mat(Color.white, atlas);
         var m = new Material(WorldBuilder.FoliageShader) { mainTexture = atlas };
-        m.SetFloat("_Cutoff", 0.5f);
+        m.SetFloat("_Cutoff", 0.5f); m.SetFloat("_ViewSide", 1f); // card crowns: darker seen from their shade side (Foliage.shader)
         var sun = RenderSettings.sun;
         if (sun != null)
         {
