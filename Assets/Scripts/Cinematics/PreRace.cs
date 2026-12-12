@@ -891,7 +891,7 @@ public partial class GameManager
                 // then down into the cockpit, and he climbs in (the edge shot is that long for it: DEdge)
                 if (edgeEnd > 0f)
                 {
-                    float sky = Smooth((T - (edgeEnd - 3.9f)) / 0.8f) * (1f - Smooth((T - (edgeEnd - 1.8f)) / 0.7f));
+                    float sky = SkyW();
                     if (sky > 0.001f)
                     {
                         // the chest opens up a little with it (the upper spine back 5 deg twice), so the neck bends only part
@@ -1160,11 +1160,17 @@ public partial class GameManager
             rot = Aim(pos, subj, fov, 0.25f * Sgn(Vector3.Dot(outer, right)), 0.05f) * Shake(0.3f, 0.85f, 13.3f);
         }
         // 3a. at the cockpit edge: across the cockpit from the other side (above the halo), long lens, a slow push in
+        // his look up at the sky at the cockpit edge (Rig): 0..1
+        float SkyW() => edgeEnd > 0f ? Smooth((T - (edgeEnd - 3.9f)) / 0.8f) * (1f - Smooth((T - (edgeEnd - 1.8f)) / 0.7f)) : 0f;
         void Edge(float u, out Vector3 pos, out Quaternion rot, out float fov)
         {
             float e = Smooth(u);
             CarFrame(out Vector3 c, out Vector3 f, out float along);
             pos = c + f * (along + 0.9f - 0.2f * e) - outer * (1.75f - 0.15f * e); pos.y = Mathf.Max(c.y, GroundAt(pos, c.y)) + 1.45f;
+            // as he looks up the camera rises over the car and looks down onto his raised face (from eye level the
+            // helmet's underside and the collar showed): a slow crane up and back down as he looks into the cockpit
+            float k = Smooth(SkyW() * 1.15f);
+            pos += outer * (0.45f * k); pos.y += 1.05f * k;
             Vector3 subj = rigPos + Vector3.up * 1.55f;
             Vector3 right = Vector3.Cross(Vector3.up, outer);
             fov = Fit(Mathf.Lerp(32f, 28f, e));
