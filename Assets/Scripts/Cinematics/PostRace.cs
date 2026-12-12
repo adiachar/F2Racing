@@ -1030,7 +1030,12 @@ public partial class GameManager
                 Vector3 atWaist = chest + fwd * 0.30f - up * (0.24f + GripY * s);
                 Vector3 lifted = CupLift(r, q, s, fwd, q == 0 ? 1f : 0.9f, q == 0 ? 8f : 16f) - up * (GripBase * s);
                 float sway = 0.012f * lt * Mathf.Sin(u * 1.1f + q * 1.7f); // held steady, a breath of movement
-                Vector3 hold = Vector3.Lerp(atWaist, lifted, lt) + right * sway;
+                // the way up: out in front of his chest first, then up and over (a straight line from the waist went
+                // through his visor: Adi, Dec 12), and never inside the helmet on the way (pushed out forward)
+                Vector3 front = chest + fwd * (0.62f + 0.1f * s) + up * 0.12f;
+                float lu = 1f - lt;
+                Vector3 hold = lu * lu * atWaist + 2f * lu * lt * front + lt * lt * lifted + right * sway;
+                if (lt > 0.001f && lt < 0.999f) hold = CupClear(r, s, hold, fwd);
                 Quaternion rot = Quaternion.Euler(0f, a.yaw, 0f);
                 float wArms = 1f;
                 if (win)
@@ -1122,7 +1127,7 @@ public partial class GameManager
             float half = 0.5f * (ul.position - ur.position).magnitude - 0.135f * s; // (shoulder to the hand's place, sideways)
             float reach = 0.95f * (armLen[q] + 0.075f * r.scale), // (to the palm's middle: where the hand holds)
                   d = Mathf.Sqrt(Mathf.Max(0.04f, reach * reach - half * half)) * ext;
-            Vector3 hc = head.TransformPoint(helmC); float hr = helmR * r.scale + 0.03f; // (3 cm of air)
+            Vector3 hc = head.TransformPoint(helmC); float hr = helmR * r.scale + HelmAir;
             Vector3 g = sh;
             for (float a = deg; a <= 68.01f; a += 4f)
             {
@@ -1134,6 +1139,19 @@ public partial class GameManager
             }
             return g;
         }
+        // the cup (bottom at b) moved out forward until its base and bowl are clear of the helmet (a few sums)
+        Vector3 CupClear(People.Rig r, float s, Vector3 b, Vector3 fwd)
+        {
+            Vector3 hc = r.b[People.JHead].TransformPoint(helmC); float hr = helmR * r.scale + HelmAir;
+            for (int i = 0; i < 12; i++)
+            {
+                Vector3 h = b - hc; h.y = 0f; float hd = h.magnitude;
+                if (DiscClear(hd, hc.y, hr, 0.125f * s, b.y, b.y + 0.105f * s) && DiscClear(hd, hc.y, hr, 0.176f * s, b.y + 0.35f * s, b.y + 0.59f * s)) break;
+                b += fwd * 0.03f;
+            }
+            return b;
+        }
+        const float HelmAir = 0.07f; // (m of air between the cup and the helmet: its shell is not a perfect sphere)
         // a disc (radius rd, between heights y0 and y1, its axis hd from the sphere's centre sideways) outside a sphere
         static bool DiscClear(float hd, float cy, float hr, float rd, float y0, float y1)
         {
@@ -1160,6 +1178,14 @@ public partial class GameManager
                 // a crane pushing in on the three of them
                 // (on the set: from no further out than the fence allows, a wider lens for it)
                 float k = UiKit.EaseInOut(u / hand0);
+                if (monza)
+                {
+                    // Monza: from the side of the steps on the slab, at their height (the guests' cut-out rows on the
+                    // slab in front of the steps are seen edge on, not as a wall of flat faces in front: Adi, Dec 12)
+                    pos = O + R * (6.4f - 1.4f * k) + F * (0.9f - 0.2f * k) + up * (1.35f - 0.15f * k);
+                    look = O + up * 0.95f - R * 0.6f; fov = Mathf.Lerp(40f, 36f, k);
+                    return;
+                }
                 float f0 = Mathf.Min(8.6f, camMax), f1 = Mathf.Min(6.2f, camMax - 1.4f), wide = 8.6f - f0;
                 pos = Vector3.Lerp(O + F * f0 + up * (3.3f + 0.3f * wide) + R * 1.8f, O + F * f1 + up * 2.2f + R * 0.9f, k);
                 look = O + up * 0.9f - F * 0.4f; fov = Mathf.Lerp(33f + 3.5f * wide, 33f + 2f * wide, k);
@@ -1188,6 +1214,15 @@ public partial class GameManager
             {
                 // the high wide to end on
                 float k = (u - wide2) / Mathf.Max(0.1f, len - wide2);
+                if (monza)
+                {
+                    // Monza: behind the three, high under the roof, over their shoulders and their cups out to the crowd
+                    // on the track below (from the front the guests' cut-out rows filled the picture like photos: Adi)
+                    float kk = PrSmooth(k);
+                    pos = O - F * (4.6f - 0.8f * kk) + up * (3.1f - 0.2f * kk) + R * (1.6f - 2.6f * kk);
+                    look = O + F * 9f - up * 3.2f; fov = 52f;
+                    return;
+                }
                 float fo = Mathf.Min(9.5f + 2f * k, camMax), wide = 9.5f + 2f * k - fo;
                 pos = O + F * fo + up * (3.6f + 1f * k + 0.3f * wide) - R * 2.6f;
                 look = O + up * 0.5f; fov = 34f + 2.2f * Mathf.Min(wide, 3f);
