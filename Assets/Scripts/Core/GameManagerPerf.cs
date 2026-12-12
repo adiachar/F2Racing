@@ -40,7 +40,12 @@ public partial class GameManager
     // and TV cams (and the cinematics, replays) draw car_lod (31k, the same shape within ~4 mm, the same stickers and
     // paint), as Low / Medium do: ~77k fewer triangles a frame on High (Cars lane, Dec 2026; was level >= 3)
     public static bool ShotFullCarHigh; // screenshots only (DebugShots fullcar=1): High draws the full car in every view, as before (A/B)
-    bool WantFullCar(int level) => level >= (ShotFullCarHigh ? 3 : 4) || (camMode == 2 || camMode == 3); // (also in a replay: your car keeps the model you drove with, no swap to the lite car when the replay starts)
+    bool WantFullCar(int level) => level >= (ShotFullCarHigh ? 3 : 4) || (camMode == 2 || camMode == 3) || filmFullCar || intro != null || story != null; // (also in a replay: your car keeps the model you drove with, no swap to the lite car when the replay starts)
+    // the race-start film and the story films show the player's car up close: the full car while they run (Adi, Dec 12:
+    // the light car's simplified body showed holes there). FilmCarNow swaps it in before a film is built, so the film
+    // never holds the other model; the next frame after the film swaps back by itself (PickPlayerModel)
+    bool filmFullCar;
+    void FilmCarNow() { filmFullCar = true; try { PickPlayerModel(); } finally { filmFullCar = false; } }
 
     // the model the current view needs, built the first time it is needed (the full car takes a moment to build:
     // on Low/Medium it is only built once the cockpit or halo view is chosen)
