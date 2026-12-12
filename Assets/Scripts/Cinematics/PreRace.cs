@@ -892,7 +892,16 @@ public partial class GameManager
                 if (edgeEnd > 0f)
                 {
                     float sky = Smooth((T - (edgeEnd - 3.9f)) / 0.8f) * (1f - Smooth((T - (edgeEnd - 1.8f)) / 0.7f));
-                    rig.LookAt(head + Flat(face) * 1.2f + Vector3.up * 3f, sky);
+                    if (sky > 0.001f)
+                    {
+                        // the chest opens up a little with it (the upper spine back 5 deg twice), so the neck bends only part
+                        // of the way and the helmet's underside and the collar stay natural (a 40 deg head tilt showed them)
+                        Quaternion back = Quaternion.AngleAxis(-5f * sky, tr.right);
+                        rig.b[People.JSpine2].rotation = back * rig.b[People.JSpine2].rotation;
+                        rig.b[People.JSpine3].rotation = back * rig.b[People.JSpine3].rotation;
+                        head = rig.b[People.JHead].position;
+                        rig.LookAt(head + Flat(face) * 1.2f + Vector3.up * 0.5f, sky); // (~23 deg up)
+                    }
                 }
                 // the helmet: carried in the outer hand, then on (lifted out in front, over the head and down)
                 if (helm != null)
