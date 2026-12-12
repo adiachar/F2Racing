@@ -114,12 +114,13 @@ public static class TeamCard
         float h = r.height, sl = UiKit.SlantW(h);
         // the team's block at the left end, its second colour as a thin line beside it
         float bw = Mathf.Min(h * 0.92f, r.width * 0.34f) + sl, lw = Mathf.Max(2f, Mathf.Round(U(2.5f)));
-        UiKit.PushAlpha(locked ? 0.34f : 1f);
-        UiKit.Slant(new Rect(r.x, r.y, bw, h), l.primary);
-        UiKit.Slant(new Rect(r.x + bw - sl, r.y, sl + lw, h), l.secondary);
+        // (a locked card: the colours mixed into the card's grey, not drawn half clear: a clear slanted block shows the seam
+        //  where its body and its ends overlap)
+        float dim = locked ? 0.36f : 1f;
+        UiKit.Slant(new Rect(r.x, r.y, bw, h), Color.Lerp(UiKit.Chip, l.primary, dim));
+        UiKit.Slant(new Rect(r.x + bw - sl, r.y, sl + lw, h), Color.Lerp(UiKit.Chip, l.secondary, dim));
         float bs = Mathf.Min(h * 0.64f, (bw - sl) * 0.86f);
-        Badge(new Rect(r.x + bw * 0.5f - bs * 0.5f, r.center.y - bs * 0.5f, bs, bs), cell, InkOn(l.primary));
-        UiKit.PopAlpha();
+        Badge(new Rect(r.x + bw * 0.5f - bs * 0.5f, r.center.y - bs * 0.5f, bs, bs), cell, UiKit.A(InkOn(l.primary), locked ? 0.45f : 1f));
         if (s > 0.01f)
         {
             // chosen: a thin accent bar along the top edge (as the mode cards)
