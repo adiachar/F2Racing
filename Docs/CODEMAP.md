@@ -179,6 +179,7 @@ every screen: UiKit, menus, settings, career pages, race HUD and maps
 - `MenuPractice.cs` (76) the Play flow's Practice mode (MenuPlay.cs): the circuit's lap records for the chosen car
 - `MenuProgress.cs` (436) the driver's progress on the results page (MenuUI.DrawResults, right of the timing table, past a
 - `MenuStudio.cs` (518) the 3D behind the front end (MenuUI): the player's driver standing alone on seamless paper, in soft
+- `MenuTeams.cs` (280) the car level and the team as cards (Adi, Dec 12): Play's fourth step "Car & team" (MenuUI.DrawTeamStep: three level cards lowest to highest, a grid of team cards with badges from Resources/Ui/UiTeams.png), `TeamCard` (the card and level drawing, the driver level a team asks for, each team's accent; also used by the career's contract page in SeasonUI.cs) and `QuickTeam` (the team picked outside the career, save key `quickTeam`).
 - `MenuUI.cs` (596) the front end, drawn with IMGUI in the "Paper" look (UiKit.cs) from GameManager.OnGUI. Every menu page
 - `RaceHud.cs` (1285) the in-race HUD, in the style of the 2025/26 F1 TV graphics and a modern onboard dash. Another part of
 - `Radar.cs` (390) the HUD maps, top right under the race card (RaceHud.cs: HudLayout's cardRect): the proximity radar (Gran

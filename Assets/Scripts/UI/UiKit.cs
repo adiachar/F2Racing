@@ -664,13 +664,25 @@ public static class UiKit
     // pressed: a dark block a touch lighter, a coloured one a touch darker
     public static Color PressedOf(Color bg) => bg.r * 0.299f + bg.g * 0.587f + bg.b * 0.114f < 0.3f && bg.maxColorComponent - Mathf.Min(bg.r, Mathf.Min(bg.g, bg.b)) < 0.1f
         ? Color.Lerp(bg, Color.white, 0.07f) : new Color(bg.r * 0.84f, bg.g * 0.84f, bg.b * 0.84f, bg.a);
-    // an accent that white capitals read on (contrast >= 3:1) and that is not black, grey or white; else the brand red
-    public static Color AccentOr(Color c)
+    // an accent in the hue of c that white capitals read on (contrast >= 3:1) and that shows on the dark page. A colour
+    // too light is darkened and one too dark lifted, keeping its hue (Adi, Dec 12: "only some teams change the line and
+    // the button colour": yellow, cyan, lime and mint fell back to the brand red; now every team has its own accent).
+    // Black, grey or white has no hue: false (AccentOr: the brand red; AccentFor: the livery's next colour).
+    public static bool AccentFit(Color c, out Color a)
     {
+        a = Red;
         float mx = c.maxColorComponent, mn = Mathf.Min(c.r, Mathf.Min(c.g, c.b));
+        if (mx <= 0.2f || (mx - mn) <= 0.45f * mx) return false;
         var l = c.linear; float lum = 0.2126f * l.r + 0.7152f * l.g + 0.0722f * l.b;
-        return mx > 0.2f && (mx - mn) > 0.45f * mx && lum >= 0.035f && lum <= 0.30f ? new Color(c.r, c.g, c.b, 1f) : Red;
+        float k = lum > AccentLumMax ? AccentLumMax / lum : lum < AccentLumMin ? AccentLumMin / Mathf.Max(lum, 0.0005f) : 1f;
+        if (k != 1f) c = new Color(Mathf.Min(1f, l.r * k), Mathf.Min(1f, l.g * k), Mathf.Min(1f, l.b * k)).gamma;
+        a = new Color(c.r, c.g, c.b, 1f);
+        return true;
     }
+    const float AccentLumMin = 0.045f, AccentLumMax = 0.30f;
+    public static Color AccentOr(Color c) => AccentFit(c, out Color a) ? a : Red;
+    // a livery's accent: its body colour, else the first of its other two colours that has a hue (a black or white car)
+    public static Color AccentFor(Livery l) => AccentFit(l.primary, out Color a) || AccentFit(l.secondary, out a) || AccentFit(l.accent, out a) ? a : Red;
 
     // ---------- the page ----------
     // The page grid: x0 / x1 = the margins inside the safe area; head = where the masthead ends; foot = the top of the

@@ -263,7 +263,8 @@ public sealed partial class MenuUI
         switch (page)
         {
             case Page.Play:
-                if (step == StepSetup) GoPlay(mode == ModeChampionship ? StepMode : StepCircuit, -1);
+                if (step == StepTeam) GoPlay(StepSetup, -1);
+                else if (step == StepSetup) GoPlay(mode == ModeChampionship ? StepMode : StepCircuit, -1);
                 else if (step == StepCircuit) GoPlay(StepMode, -1);
                 else GoHome();
                 break;
@@ -546,16 +547,19 @@ public sealed partial class MenuUI
         }
     }
 
-    // the accent (UiKit.Team): the career team's colour in a running championship, the player's livery colour when he
-    // has picked one, else the brand red; a colour white capitals do not read on (or black, grey, white) stays red
+    // the accent (UiKit.Team): the colour of the team whose suit the driver wears (the career's team in a running
+    // championship, else the team or the livery he last picked: PlayerSuit), fitted so white capitals read on it; every
+    // team has its own (Adi, Dec 12; UiKit.AccentFit). His first livery keeps the brand red.
     int accentFrame = -100;
     void SyncAccent()
     {
         if (Time.frameCount - accentFrame < 20 && !restyleDue) return;
         accentFrame = Time.frameCount;
-        if (mode == ModeChampionship && Season.Active && !Season.Over && Season.Data != null) { UiKit.Team = UiKit.AccentOr(Season.TeamColour(Season.Data.team)); return; }
-        int li = Livery.PlayerIndex;
-        UiKit.Team = li == 0 ? UiKit.Red : UiKit.AccentOr(Livery.Player[li].primary);
+        if (mode == ModeChampionship && Season.Active && !Season.Over && Season.Data != null) { UiKit.Team = TeamCard.Accent(Season.Data.team); return; }
+        int t = PlayerSuit.TeamIndex;
+        if (t >= 0) { UiKit.Team = TeamCard.Accent(t); return; }
+        int li = PlayerSuit.OwnIndex;
+        UiKit.Team = li == 0 ? UiKit.Red : UiKit.AccentFor(Livery.Player[li]);
     }
     internal static int ModeIcon(int m) => m == ModeWeekend ? UiKit.IconFlag : m == ModeChampionship ? UiKit.IconTrophy : m == ModePractice ? UiKit.IconStopwatch : UiKit.IconBolt;
 

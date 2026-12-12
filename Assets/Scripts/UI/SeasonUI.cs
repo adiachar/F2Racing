@@ -85,7 +85,7 @@ public sealed class SeasonUI
         Season.Data = null; // the old save stays on disk until "Sign" (Back = it comes back on the next Open)
         cards = null; cardIdx = 0; filmTo = filmRefusedAt = -1; picking = true; // (the contract is picked first: the story starts at the signing, for that team)
         confirmNew = false; full = false;
-        pickTeam = -1; for (int t = 0; t < Season.Teams.Count && pickTeam < 0; t++) if (Season.Midfield(t)) pickTeam = t;
+        pickTeam = BestOffer(); // (the fastest team that signs a driver of his level; before Dec 12: the first midfield team)
         pickDiff = Difficulty.Current; // Custom stays Custom: nothing the player set changes unless he picks a preset
     }
 
@@ -743,27 +743,38 @@ public sealed class SeasonUI
     }
 
     // ---------------------------------------------------------------- contract offers (a new career)
-    int pickInfoFor = -1; string pickInfo, pickEyebrow; string[] teamLine1, teamLine2, teamLine12; int[] offers;
+    // Every team as a card with its badge and colours, from the slowest to the fastest (TeamCard, MenuTeams.cs; Adi, Dec 12:
+    // "a grid of teams with the team logo"). A team opens at a driver level (the faster, the higher); the nemesis' team
+    // never signs him. The career's three levels stand beside the title as a ladder: he starts at level 1.
+    int pickInfoFor = -1; string pickInfo, pickEyebrow, pickNote = ""; string[] teamMate; int[] offers; int rivalTeam;
+    const string RivalLock = "RIVAL TEAM";
+    const int PickNoteKey = 0x7EA1;
+    static readonly string[] LadderNum = { "1", "2", "3" }, LadderCap = { "Level 1  ·  start here", "Level 2", "Level 3  ·  the title" },
+                             LadderName = { "APEX ROOKIE", "APEX CHALLENGER", "APEX PREMIER" };
+    static readonly float[] LadderFrac = { 0.4f, 0.66f, 1f };
+    bool PickOpen(int t) => t != rivalTeam && !TeamCard.Locked(t);
+    void PickSetup()
+    {
+        if (offers != null) return;
+        int nt = Season.Teams.Count;
+        rivalTeam = Season.TeamIndexOf(DriverProfile.Grid[Season.RivalId - 1].team);
+        offers = new int[nt]; teamMate = new string[nt];
+        for (int k = 0; k < nt; k++) offers[k] = Mathf.Min(TeamCard.ByPace(k), nt - 1);
+        for (int t = 0; t < nt; t++) { int mate = Season.TeammateFor(t); teamMate[t] = mate > 0 ? Season.Name(mate) : "Open seat"; }
+        pickEyebrow = "New career  ·  " + Season.Rounds + " rounds  ·  contract offers";
+    }
+    // the best team that would sign him now (the fastest open one)
+    int BestOffer()
+    {
+        PickSetup();
+        for (int k = offers.Length - 1; k >= 0; k--) if (PickOpen(offers[k])) return offers[k];
+        return offers[0];
+    }
     void DrawPick()
     {
         const string scr = "pick";
-        int nt = Season.Teams.Count;
-        if (offers == null)
-        {
-            var l = new List<int>(); for (int t = 0; t < nt; t++) if (Season.Midfield(t)) l.Add(t);
-            if (l.Count == 0) for (int t = 0; t < nt; t++) l.Add(t);
-            offers = l.ToArray();
-            teamLine1 = new string[nt]; teamLine2 = new string[nt]; teamLine12 = new string[nt];
-            for (int t = 0; t < nt; t++)
-            {
-                var ids = Season.GridDriversOf(t);
-                teamLine1[t] = ids.Count > 0 ? Season.Name(ids[0]) : "";
-                teamLine2[t] = ids.Count > 1 ? Season.Name(ids[1]) : "Open seat";
-                teamLine12[t] = teamLine1[t] + "  ·  " + teamLine2[t];
-            }
-            pickEyebrow = "New career  ·  Rookie tier  ·  " + Season.Rounds + " rounds  ·  contract offers";
-        }
-        if (System.Array.IndexOf(offers, pickTeam) < 0) pickTeam = offers[0];
+        PickSetup();
+        if (pickTeam < 0 || pickTeam >= offers.Length || !PickOpen(pickTeam)) pickTeam = BestOffer();
         if (pickInfoFor != pickTeam)
         {
             pickInfoFor = pickTeam;
@@ -772,45 +783,40 @@ public sealed class SeasonUI
             if (moved > 0) pickInfo += "  ·  " + Season.Name(moved) + " moves to " + Season.Teams[Mathf.Max(0, Season.OpenTeam())];
         }
         var f = Page(true);
-        Header(scr, f, f.w, pickEyebrow, "Pick your team", pickInfo);
+        // the career's levels: a ladder at the right of the title (level 1 lit: a new career starts there)
+        float lw = Mathf.Min(U(170), f.w * 0.21f), lg = U(6), ladX = f.x1 - 3f * lw - 2f * lg, hw = ladX - f.x0 - U(14);
+        bool note = UiKit.Since(PickNoteKey) < 3.5f;
+        if (note) UiKit.Busy(0.2f);
+        Header(scr, f, hw, pickEyebrow, "Pick your team", note ? pickNote : pickInfo);
+        float el = UiKit.Enter(scr, 2);
+        UiKit.PushAlpha(el);
+        UiKit.Kicker(new Rect(ladX + U(4), f.top - U(6), 3f * lw, U(13)), "Career level  ·  the top 3 of a season move up", 8.6f);
+        UiKit.PopAlpha();
+        for (int k = 0; k < 3; k++)
+            TeamCard.Level(new Rect(ladX + k * (lw + lg), f.top + U(9), lw, U(42)), LadderNum[k], LadderCap[k], LadderName[k], null, LadderFrac[k], k == 0, k > 0, null, 0x7E50 + k, el, false);
 
-        // the offers: a grid of ruled team cells; tap one to pick it (the chosen one: a red rule over it and a tint)
-        int no = offers.Length, cols = Mathf.Max(1, (no + 1) / 2), rows = (no + cols - 1) / cols;
+        // the teams: six a row; tap one to pick it (the chosen one: raised, an accent bar over it)
+        int cols = f.w >= U(720) ? 6 : 4;   // (a 16:9 or 4:3 screen: four a row, three short rows)
+        int no = offers.Length, rows = (no + cols - 1) / cols;
         float diffH = U(64);
         var a = new Rect(f.x0, f.top + U(60), f.w, f.foot - U(10) - diffH - (f.top + U(60)));
-        float gap = U(16), cw = (a.width - (cols - 1) * gap) / cols, ch = Mathf.Min(U(80), (a.height - (rows - 1) * U(8)) / rows);
+        float gap = U(8), cw = (a.width - (cols - 1) * gap) / cols, ch = Mathf.Min(U(58), (a.height - (rows - 1) * U(6)) / rows);
         for (int k = 0; k < no; k++)
         {
             int t = offers[k], c = k % cols, r = k / cols;
-            var cr = new Rect(a.x + c * (cw + gap), a.y + r * (ch + U(8)), cw, ch);
-            float e = UiKit.Enter(scr, 3 + c + r, 0.035f);
-            UiKit.PushAlpha(e);
-            cr = UiKit.Rise(cr, e, 10f);
-            if (UiKit.Press(cr, true, out float p)) pickTeam = t;
-            bool on = t == pickTeam;
-            float s = UiKit.Smooth(0x7E00 + t, on ? 1f : 0f, 12f);
-            UiKit.Slant(cr, Color.Lerp(Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), UiKit.ChosenPanel, s));
-            if (s > 0.01f)
+            var cr = new Rect(a.x + c * (cw + gap), a.y + r * (ch + U(6)), cw, ch);
+            bool rival = t == rivalTeam, locked = rival || TeamCard.Locked(t);
+            if (TeamCard.Draw(cr, t, Livery.Teams[Mathf.Min(t, Livery.Teams.Length - 1)], TeamCard.NameUpper(t), teamMate[t], TeamCard.Strength(t), t == pickTeam, locked, rival ? RivalLock : TeamCard.LockLine(t), 0x7E00 + t, UiKit.Enter(scr, 3 + c + r, 0.035f)))
             {
-                // chosen: black, a thin accent bar along its top edge
-                float bh = Mathf.Max(3f, Mathf.Round(U(3.5f))), sl0 = UiKit.SlantW(cr.height), sb = UiKit.SlantW(bh);
-                UiKit.PushAlpha(s); UiKit.Slant(new Rect(cr.x + sl0 - sb, cr.y, cr.width - sl0 + sb, bh), UiKit.Team); UiKit.PopAlpha();
+                if (!locked) pickTeam = t;
+                else
+                {
+                    MenuProfile.Load();
+                    pickNote = rival ? Season.Teams[t] + " is your rival's team: it has no seat for you"
+                                     : Season.Teams[t] + " signs drivers from level " + TeamCard.NeedLevel(t) + "  ·  you are level " + MenuProfile.Level;
+                    UiKit.Mark(PickNoteKey);
+                }
             }
-            float csl = UiKit.SlantW(cr.height), px = cr.x + csl * 0.5f + U(14), w = cr.width - csl - U(26);
-            // the team's colour: a thin slanted mark at the left end
-            UiKit.Slant(new Rect(cr.x + csl * 0.5f + U(4), cr.y + cr.height * 0.3f, U(3) + UiKit.SlantW(cr.height * 0.4f), cr.height * 0.4f), Season.TeamColour(t));
-            Color tc = UiKit.Fg, sc = UiKit.InkSub;
-            string tn = UiKit.Upper(Season.Teams[t]);
-            // the name, then the drivers: two lines on a tall cell, one on a short one
-            float ny = cr.height >= U(62) ? cr.y + U(8) : cr.center.y - U(17);
-            UiKit.Text(new Rect(px + csl * 0.3f, ny, w, U(20)), tn, UiKit.HeavyItalic, UiKit.Fit(tn, UiKit.HeavyItalic, 13f, w, 8.5f), tc);
-            if (cr.height >= U(62))
-            {
-                UiKit.Text(new Rect(px, cr.yMax - U(30), w, U(13)), teamLine1[t], UiKit.Body, UiKit.Fit(teamLine1[t], UiKit.Body, 9.5f, w, 7.5f), sc);
-                UiKit.Text(new Rect(px - csl * 0.2f, cr.yMax - U(17), w, U(13)), teamLine2[t], UiKit.Body, UiKit.Fit(teamLine2[t], UiKit.Body, 9.5f, w, 7.5f), sc);
-            }
-            else UiKit.Text(new Rect(px, ny + U(21), w, U(13)), teamLine12[t], UiKit.Body, UiKit.Fit(teamLine12[t], UiKit.Body, 9.5f, w, 7f), sc);
-            UiKit.PopAlpha();
         }
 
         // the difficulty: the six presets as text tabs, what the chosen one sets under them

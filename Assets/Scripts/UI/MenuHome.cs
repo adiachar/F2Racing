@@ -157,7 +157,7 @@ public sealed partial class MenuUI
         UiKit.PushAlpha(er);
         bool raceHit = UiKit.BlackButton(UiKit.Rise(race, er, 18f), homeRace, 18.8f);
         UiKit.PopAlpha();
-        if (raceHit) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepSetup, 1); } // the career: straight to its hub
+        if (raceHit) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepTeam, 1); } // the career: straight to its hub; else the last step (car, team, Start; Back = Setup)
 
         return ch;
     }

@@ -12,19 +12,20 @@
 //    as an ink line with a small accent start mark on the right, raised grey slanted ‹ › blocks beside it, a tap / swipe on
 //    the map = next / previous; slanted page ticks under it (the current one in the accent).
 //  * Setup: the session options as a 3 x 3 grid of grey slanted plates (caption over the value) with black slanted
-//    − + blocks: car, livery, rivals, rival level, grid, race length, qualifying, weather, time of day (car, length,
-//    grid, weather, time on the main grid; the rest behind "More options"); then Start (race / weekend / championship
-//    hub), Practice and, in a race weekend, Skip qualifying.
+//    − + blocks: race length, rivals, rival level, grid, qualifying, weather, time of day. The career's Setup shows its
+//    level and team instead (read only) and goes to the career hub.
+//  * Car & team (Adi, Dec 12; not in the career, whose contract page has them): the car level and the team as cards
+//    (MenuTeams.cs), then Start (race / weekend), Practice and, in a race weekend, Skip qualifying.
 // The content slides in from the side it was entered from (MenuUI.BeginNav); the masthead and the action row stay.
 using FormulaSim;
 using UnityEngine;
 
 public sealed partial class MenuUI
 {
-    public const int StepMode = 0, StepCircuit = 1, StepSetup = 2;
+    public const int StepMode = 0, StepCircuit = 1, StepSetup = 2;   // (StepTeam = 3: MenuTeams.cs)
     public int step;
     const string KeyMode = "mode", KeyCircuit = "circuit", KeySetup = "setup";
-    static readonly string[] StepNum = { "1", "2", "3" }, StepName = { "Mode", "Circuit", "Setup" };
+    static readonly string[] StepNum = { "1", "2", "3", "4" }, StepName = { "Mode", "Circuit", "Setup", "Car & team" };
     static readonly string[] ModeDesc =
     {
         "Pick a circuit, set the field and go straight to the grid.",
@@ -53,6 +54,7 @@ public sealed partial class MenuUI
         UiKit.PaperPage();
         var f = Masthead(UiKit.NavPlay);
         bool champ = mode == ModeChampionship;
+        if (champ && step > StepSetup) step = StepSetup;   // (the career has no Car & team step: its contract page)
         menuCls = cls;
         StepIndicator(f.x0, f.top - U(10), champ);
 
@@ -61,17 +63,18 @@ public sealed partial class MenuUI
         BeginNav();
         if (step == StepMode) DrawModeStep(f.x0, f.x1, cTop, bottom, map, riv);
         else if (step == StepCircuit) DrawCircuitStep(ref map, loaded, loadedFor, f.x0, f.x1, cTop, bottom);
+        else if (step == StepTeam) ch = DrawTeamStep(ref map, ref cls, ref riv, f.x0, f.x1, cTop, bottom);
         else ch = DrawSetupStep(ref map, ref cls, ref riv, ref diff, f.x0, f.x1, cTop, bottom);
         EndNav();
 
         // ---- the action row: Back (a link) on the left, the step's own actions
-        string backSub = step == StepMode ? "Home" : step == StepCircuit ? "Mode" : champ ? "Mode" : "Circuit";
+        string backSub = step == StepMode ? "Home" : step == StepCircuit ? "Mode" : step == StepTeam ? "Setup" : champ ? "Mode" : "Circuit";
         if (UiKit.Link(new Rect(f.x0, f.actY - U(22), U(96), U(44)), "\u2039  Back", backSub)) Back();
-        if (step == StepSetup) ch = SetupActions(f, map, riv, ch);
+        if (step == StepTeam || (step == StepSetup && champ)) ch = SetupActions(f, map, riv, ch);   // the last step starts the session
         else
         {
-            string nx = step == StepMode ? (champ ? "Setup" : "Choose circuit") : "Setup";
-            if (UiKit.BlackButton(NextRect(f, nx), nx)) GoPlay(step == StepMode && champ ? StepSetup : step == StepMode ? StepCircuit : StepSetup, 1);
+            string nx = step == StepMode ? (champ ? "Setup" : "Choose circuit") : step == StepCircuit ? "Setup" : "Car & team";
+            if (UiKit.BlackButton(NextRect(f, nx), nx)) GoPlay(step == StepMode && champ ? StepSetup : step + 1, 1);
             // Multiplayer: a wide strip between Back and the next step (the four mode cards keep their width)
             if (step == StepMode)
             {
@@ -84,12 +87,12 @@ public sealed partial class MenuUI
 
     static Rect NextRect(UiKit.Frame f, string label) { float w = Mathf.Max(U(170), UiKit.BlackButtonWidth(label)); return new Rect(f.x1 - w, f.actY - U(24), w, U(48)); }
 
-    // 1 MODE   2 CIRCUIT   3 SETUP: slanted tabs, the current one raised grey, the others dark grey (done ones: tap = back to it);
-    // the career's skipped circuit step faded
+    // 1 MODE   2 CIRCUIT   3 SETUP   4 CAR & TEAM: slanted tabs, the current one raised grey, the others dark grey (done ones:
+    // tap = back to it); the career's skipped circuit step faded, and it has no fourth step
     void StepIndicator(float x, float y, bool champ)
     {
         float h = U(24), gap = U(4), sk = UiKit.SlantW(h);
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < (champ ? 3 : 4); i++)
         {
             bool active = i == step, done = i < step, skipped = champ && i == StepCircuit;
             string nm = UiKit.Upper(StepName[i]);
@@ -355,16 +358,17 @@ public sealed partial class MenuUI
 
     // ================================================================== 3 setup
     static readonly string[] TeamColours = { "Team colours" };
-    // Setup tiles: 0 car, 1 livery, 2 rivals, 3 rival level / difficulty, 4 grid, 5 race length, 6 qualifying, 7 weather, 8 time of day
-    // (9 ghost: Practice only)
-    static readonly int[] TilesQuickMain = { 0, 5, 4, 7, 8 }, TilesWeekendMain = { 0, 5, 6, 4, 7, 8 }, TilesChampMain = { 0, 3, 5, 7, 8 }, TilesPracticeMain = { 0, 1, 9, 7, 8 };
-    static readonly int[] TilesQuickMore = { 1, 2, 3 }, TilesChampMore = { 1, 2, 4 }, TilesNone = { };
+    // Setup tiles: 0 career level, 1 team (both the career only, read only: the car level and the team of the other modes
+    // are the next step's cards, MenuTeams.cs), 2 rivals, 3 rival level / difficulty, 4 grid, 5 race length, 6 qualifying,
+    // 7 weather, 8 time of day (9 ghost: Practice only)
+    static readonly int[] TilesQuickMain = { 5, 2, 3, 4, 7, 8 }, TilesWeekendMain = { 5, 6, 4, 2, 3, 7, 8 }, TilesChampMain = { 0, 3, 5, 7, 8 }, TilesPracticeMain = { 9, 7, 8 };
+    static readonly int[] TilesChampMore = { 1, 2, 4 }, TilesNone = { };
+    static readonly string[] CareerLevel = { "Level 1  ·  Apex Rookie", "Level 2  ·  Apex Challenger", "Level 3  ·  Apex Premier" };   // by Season.Tier
     bool setupMore;
-    Choice DrawSetupStep(ref int map, ref int cls, ref int riv, ref int diff, float x0, float x1, float cTop, float bottom)
+    // the lines the Setup and the Car & team steps show about the session (built when a choice changes, not per frame)
+    void SetupStrings(int map, int riv)
     {
-        float W = x1 - x0;
-        var ch = Choice.None;
-        bool champ = mode == ModeChampionship, pg = map == playgroundIdx && !champ;
+        bool champ = mode == ModeChampionship;
         int hk = mode * 1000 + map;
         if (hk != setupKey)
         {
@@ -378,6 +382,13 @@ public sealed partial class MenuUI
             ctaKey = key;
             ctaSub = champ ? "Career hub  ·  next round" : mode == ModePractice ? "Solo laps  ·  records  ·  ghost of your best lap" : mode == ModeWeekend ? qualiText[qualiIdx] + " qualifying, then race" : lapsText[lapsIdx] + "  ·  " + (rivalCounts[riv] == 0 ? "solo" : rivalCounts[riv] + " rivals");
         }
+    }
+    Choice DrawSetupStep(ref int map, ref int cls, ref int riv, ref int diff, float x0, float x1, float cTop, float bottom)
+    {
+        float W = x1 - x0;
+        var ch = Choice.None;
+        bool champ = mode == ModeChampionship, pg = map == playgroundIdx && !champ;
+        SetupStrings(map, riv);
         float e1 = UiKit.Enter(KeySetup, 0);
         UiKit.PushAlpha(e1);
         // the mode: a thin grey slanted bar, the name in heavy italic capitals, the circuit under it
@@ -392,12 +403,13 @@ public sealed partial class MenuUI
         // ---- 3 x 3 dark grey slanted plates: caption / value, raised grey − + blocks
         float gy = cTop + U(50), cg = U(16);
         float th = Mathf.Max(U(46), (bottom - gy) / 3f), tw = (W - 2 * cg) / 3f;
-        // the main tiles: car, race length, (qualifying in a weekend), grid, weather, time of day; the rest sits behind "More options"
+        // the tiles: race length, rivals, rival level, grid, (qualifying in a weekend), weather, time of day; the career's
+        // read-only ones sit behind "More options"
         bool prac = mode == ModePractice;
-        int[] mainT = champ ? TilesChampMain : prac ? TilesPracticeMain : mode == ModeWeekend ? TilesWeekendMain : TilesQuickMain, moreT = champ ? TilesChampMore : prac ? TilesNone : TilesQuickMore;
+        int[] mainT = champ ? TilesChampMain : prac ? TilesPracticeMain : mode == ModeWeekend ? TilesWeekendMain : TilesQuickMain, moreT = champ ? TilesChampMore : TilesNone;
         int tileN = mainT.Length + (setupMore ? moreT.Length : 0);
-        if (prac) { if (!pg) RecordsPanel(map, cls, new Rect(x0, gy + 2 * th, W, Mathf.Max(U(46), bottom - gy - 2 * th)), UiKit.Enter(KeySetup, 4)); } // the circuit's lap records (MenuPractice.cs)
-        if (!prac)
+        if (prac) { if (!pg) RecordsPanel(map, cls, new Rect(x0, gy + th + U(6), W, Mathf.Max(U(46), bottom - gy - th - U(6))), UiKit.Enter(KeySetup, 4)); } // the circuit's lap records (MenuPractice.cs)
+        if (champ)
         {
             // "More options" / "Fewer options": a small grey slanted toggle with a + / − mark
             string mo = setupMore ? "Fewer options" : "More options";
@@ -418,18 +430,12 @@ public sealed partial class MenuUI
             float ei = UiKit.Enter(KeySetup, 1 + col + row);
             switch (t)
             {
-                case 0:
-                    if (champ) SetupTile(r, "Car  ·  tier", CarConfig.ClassNames[Season.Active ? Season.TierClass : CarConfig.ClassNames.Length - 1], 0, 1, false, 0, ei); // the career's tier decides
-                    else cls = SetupTile(r, "Car", CarConfig.ClassNames[cls], cls, CarConfig.ClassNames.Length, true, 0, ei);
+                case 0:   // the career's level decides the car (a new career starts at level 1)
+                    SetupTile(r, "Career level", CareerLevel[Season.Active ? Season.Tier : 0], 0, 1, false, 0, ei);
                     break;
-                case 1:
-                {
-                    // the player's colours (a championship round uses the team's)
-                    int li = Livery.PlayerIndex;
-                    int n = SetupTile(r, "Livery", champ ? TeamColours[0] : Livery.Player[li].name, li, Livery.Player.Length, !champ, 8, ei);
-                    if (n != li) { Livery.PlayerIndex = n; restyleDue = true; ch = Choice.Livery; }
+                case 1:   // the career's team (picked on its contract page)
+                    SetupTile(r, "Team", Season.Active && Season.Data != null ? Season.Teams[Mathf.Clamp(Season.Data.team, 0, Season.Teams.Count - 1)] : TeamColours[0], 0, 1, false, 8, ei);
                     break;
-                }
                 case 2: riv = SetupTile(r, "Rivals", champ ? "Full grid" : rivText[riv], riv, rivalCounts.Length, !pg && !champ, 1, ei); break;
                 case 3:
                     if (champ)
