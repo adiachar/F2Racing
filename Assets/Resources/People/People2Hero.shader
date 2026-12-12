@@ -15,7 +15,8 @@
 // below Ultra); 0 in older packs. The logos and words printed on the suit (the atlas' decal page) come from their own
 // texture when the pack has one (F2_DECTEX, People.cs: <pack>_dec.png, the page drawn 2x finer and filtered down, ASTC
 // 4x4 and sharp mips where the atlas is ASTC 6x6): read only for that page's pixels (a branch on a float test), so it costs the rest
-// nothing. Precision: no comparisons on half, no step() (GLES3 / Vulkan rule); float maths.
+// nothing. On the player's own figure the page's three driver stickers get his name and number from SuitName.cs (a small
+// coverage texture, one read, only for those stickers' texels; the page keeps only their cloth). Precision: no comparisons on half, no step() (GLES3 / Vulkan rule); float maths.
 Shader "F2/People2Hero"
 {
     Properties { _MainTex ("Atlas", 2D) = "white" {} _NrmTex ("Detail normals", 2D) = "bump" {} _DecTex ("Decal page", 2D) = "white" {} _DecRect ("Decal page rect (x, y, 1/w, 1/h)", Vector) = (-10, -10, 1, 1) }
@@ -40,6 +41,7 @@ Shader "F2/People2Hero"
 
             sampler2D _MainTex, _NrmTex, _DecTex;
             float4 _DecRect;
+            sampler2D _F2NameTex; float4 _F2NameR[3];   // (SuitName.cs: the player's name and number, three bands; the stickers' areas)
             float4 _Pal[24];
             #include "People2Helm.cginc"
             float4 _F2Caps[36]; float _F2CapN;   // (PeopleCapsules.cs: the hero drivers' helmet / torso / arm capsules; 0 in a race)
@@ -102,14 +104,37 @@ Shader "F2/People2Hero"
             fixed4 frag (v2f i) : SV_Target
             {
                 float4 t = tex2Dbias(_MainTex, float4(i.uv, 0.0, -0.6));
+                float ncov = 0.0;   // the player's own words here (SuitName.cs)
                 #ifdef F2_DECTEX
                 // the decal page from its own texture (same -0.6 mip bias: the gradients x 2^-0.6)
                 float2 du = (i.uv - _DecRect.xy) * _DecRect.zw;
                 float2 dgx = ddx(du) * 0.66, dgy = ddy(du) * 0.66;
                 float2 dq = abs(du - 0.5);
-                UNITY_BRANCH if (max(dq.x, dq.y) < 0.5) t = tex2Dgrad(_DecTex, du, dgx, dgy);
+                UNITY_BRANCH if (max(dq.x, dq.y) < 0.5)
+                {
+                    t = tex2Dgrad(_DecTex, du, dgx, dgy);
+                    // his name across the back, his number and name code on the belt (the page keeps only their cloth):
+                    // on his figure only (palette slot 22's gloss = 2), from the band of the sticker this texel is in
+                    UNITY_BRANCH if (_Pal[22].w > 1.5)
+                    {
+                        float2 nuv = float2(-1.0, -1.0), ngx = float2(0.0, 0.0), ngy = float2(0.0, 0.0);
+                        for (int k = 0; k < 3; k++)
+                        {
+                            float4 nr = _F2NameR[k];
+                            float2 ns = (du - nr.xy) * nr.zw;
+                            float2 nq = abs(ns - 0.5);
+                            float inK = max(nq.x, nq.y) < 0.5 ? 1.0 : 0.0;
+                            float2 nsc = nr.zw * float2(1.0, 1.0 / 3.0);
+                            nuv = lerp(nuv, float2(ns.x, (ns.y + (float)k) / 3.0), inK);
+                            ngx = lerp(ngx, dgx * nsc, inK); ngy = lerp(ngy, dgy * nsc, inK);
+                        }
+                        UNITY_BRANCH if (nuv.x > -0.5) ncov = tex2Dgrad(_F2NameTex, nuv, ngx, ngy).r;
+                        t.a = lerp(t.a, 1.0, ncov);   // (ink: the trim colour, as the print was)
+                    }
+                }
                 #endif
                 float3 d = tex2D(_NrmTex, i.uv).rgb;
+                d = lerp(d, float3(0.5, 0.5, 1.0), ncov * float3(0.7, 0.7, 1.0));   // (a print is stiffer: the folds fade under it)
                 float amt = saturate(t.a * 2.0), share = saturate(t.a * 2.0 - 1.0);
                 float3 alb = lerp(t.rgb, lerp(i.pal.rgb, i.acc, share) * t.rgb * 2.0, amt);
                 // the player's helmet design (People2Helm.cginc): the masks give the colours, the atlas and its detail normals step aside

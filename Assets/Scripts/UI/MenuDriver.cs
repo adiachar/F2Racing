@@ -87,9 +87,10 @@ public static class MenuProfile
         PlayerPrefs.SetString("drvName", s);
         HasName = s.Length > 0;
         Name = HasName ? s : "Driver";
+        SuitName.Changed();   // the suit's name patches (People/SuitName.cs): redrawn only when the words differ
     }
     public static string Typed => PlayerPrefs.GetString("drvName", "Driver");
-    public static void SetNum(int n) { Load(); Num = Mathf.Clamp(n, 1, 99); PlayerPrefs.SetInt("drvNum", Num); Build(); }
+    public static void SetNum(int n) { Load(); Num = Mathf.Clamp(n, 1, 99); PlayerPrefs.SetInt("drvNum", Num); Build(); SuitName.Changed(); }
     public static void SetCountry(int c) { Load(); Country = Mathf.Clamp(c, 0, Countries.Length - 1); PlayerPrefs.SetInt("drvCountry", Country); }
 
     // a race finished (pos 1-based of cars; fastest = the player set the race's fastest lap): career stats, XP from

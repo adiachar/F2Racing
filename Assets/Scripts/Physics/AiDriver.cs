@@ -676,6 +676,17 @@ namespace FormulaSim
         // Touching cars are pushed apart and get one impulse at the contact point: along the normal (a firm, slightly
         // bouncy nudge) and along the surface (rubbing friction, at most Rub x the push). The impulse acts on each car's
         // mass and yaw inertia, so a hit near a car's nose or tail swings it round and a hit at its middle shoves it.
+        // A circuit that crosses itself on a bridge (Suzuka): two cars close on the map but far apart along the lap are on
+        // different levels, one on the bridge and one under it, and must not touch (Adi, Dec 12). ia, ib = the cars'
+        // track points. Call it only for a track with a bridge, and only for cars already close on the map.
+        public const double LevelGap = 40; // m along the lap: cars that really touch are within a few metres of lap distance
+        public static bool OtherLevel(Track t, int ia, int ib)
+        {
+            if (ia < 0 || ib < 0) return false;
+            int d = ia > ib ? ia - ib : ib - ia; if (d > t.N / 2) d = t.N - d;
+            return d * t.ds > LevelGap;
+        }
+
         public static bool Collide(FormulaCar a, FormulaCar b)
         {
             double dx0 = b.x - a.x, dy0 = b.y - a.y;

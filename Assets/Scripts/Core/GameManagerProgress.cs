@@ -432,12 +432,16 @@ public partial class GameManager
         return 0;
     }
 
+    // a bridge track (Suzuka): cars on different levels do not touch (Traffic.OtherLevel)
+    bool OtherLevel(int ia, int ib) => WorldBuilder.Height != null && WorldBuilder.Height.HasBridges && Traffic.OtherLevel(track, ia, ib);
+
     // rival i and the player: Traffic.Collide(rivals[i].car, car) exactly as before, judged when it hit
     void PlayerContact(int i)
     {
         if (psGhost) return; // serving a penalty: a ghost, no contact with any car (PenaltyServe.cs)
         var rc = rivals[i].car;
         double dx = rc.x - car.x, dy = rc.y - car.y;
+        if (dx * dx + dy * dy <= 49 && OtherLevel(rivals[i].idx, idx)) return; // one on the bridge, one under it
         if (pgRace == null || idx < 0 || dx * dx + dy * dy > 49) { Traffic.Collide(rc, car); return; }
         double px0 = car.x, py0 = car.y, rx0 = rc.x, ry0 = rc.y;
         WorldV(car, out double pvx, out double pvy); WorldV(rc, out double rvx, out double rvy);
@@ -478,6 +482,7 @@ public partial class GameManager
     {
         var a = rivals[i].car; var b = rivals[j].car;
         double dx = b.x - a.x, dy = b.y - a.y; int n = rivals.Count;
+        if (dx * dx + dy * dy <= 49 && OtherLevel(rivals[i].idx, rivals[j].idx)) return; // one on the bridge, one under it
         if (pgRace == null || !PgRules || rivals[i].idx < 0 || dx * dx + dy * dy > 49 || n * n != pgPairT.Length) { Traffic.Collide(a, b); return; }
         double ax = a.x, ay = a.y, bx = b.x, by = b.y;
         WorldV(a, out double avx, out double avy); WorldV(b, out double bvx, out double bvy);

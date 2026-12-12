@@ -539,6 +539,120 @@ if (args.Length > 0 && args[0] == "threshold")
     return;
 }
 
+if (args.Length > 0 && args[0] == "regrip")
+{
+    // Adi, Dec 10: "if the rear tire slows down, the grip should come to stop the car from sliding more". A steady
+    // left-hander (wheel held), TC Off: full gas for GAS s (the rears spin up and step out), then the pedal fully off.
+    // Every 0.1 s: wheel spin (slip ratio), the rear's side force against the steady corner's, body slip, yaw rate.
+    double gas = double.Parse(Environment.GetEnvironmentVariable("GAS") ?? "0.8", CultureInfo.InvariantCulture);
+    foreach (int cls in new[] { 0, 1, 2 })
+    foreach (double kmh in new[] { 90.0, 140.0 })
+    {
+        var c = CarConfig.ForClass(cls); c.tc = TcMode.Off; c.clA *= 0.36; c.clAX *= 0.36; c.speedSens = 0; if (Environment.GetEnvironmentVariable("FLOOR") is string fl) c.slideFloor = double.Parse(fl, CultureInfo.InvariantCulture);
+        var car = new FormulaCar(c) { vx = kmh / 3.6 };
+        double st = -(kmh < 100 ? 0.16 : 0.07);
+        for (int i = 0; i < 240 * 3; i++) { car.vx = kmh / 3.6; car.Step(new CarInput(st, 0.35, 0), H); }
+        double fy0 = Math.Abs(car.FyRNow), r0 = car.r; var rows = new List<string>(); double tGrip = -1, maxSlip = 0, slipAtLift = 0;
+        for (int i = 0; i < 240 * 4; i++)
+        {
+            double t = i * H; car.Step(new CarInput(st, t < gas ? 1 : 0, 0), H);
+            double kap = (car.wR * c.wheelRadius - car.vx) / Math.Max(1, Math.Abs(car.vx)), slip = -Math.Atan2(car.vy, Math.Max(0.1, car.vx)) * 180 / Math.PI;
+            double fy = Math.Abs(car.FyRNow) / fy0;
+            if (t < gas) slipAtLift = slip; maxSlip = Math.Max(maxSlip, Math.Abs(slip));
+            if (t >= gas && tGrip < 0 && Math.Abs(kap) < 0.05) tGrip = t - gas;
+            if (i % 24 == 0 && t <= gas + 1.5) rows.Add($"t{t - gas,5:F1} spin{kap * 100,4:F0}% sideF{fy * 100,4:F0}% slip{slip,5:F1} yaw{car.r / r0 * 100,5:F0}% FyR{car.FyRNow / 1000,5:F1} FxR{car.FxRNow / 1000,5:F1} FyF{car.FyFNow / 1000,5:F1} gear{car.gear} useR{car.useR:F2}");
+        }
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {kmh:F0} km/h: tail out {slipAtLift:F1} deg at the lift, worst {maxSlip:F1} deg; wheels stop spinning {tGrip:F2} s after the lift{(maxSlip > 45 ? "  SPUN" : "")}");
+        if (Environment.GetEnvironmentVariable("TR") == "1") foreach (var r in rows) Console.WriteLine("      " + r);
+    }
+    return;
+}
+
+if (args.Length > 0 && args[0] == "slidestop")
+{
+    // Adi, Dec 10: "why is the car not having that sudden shake after coming to a stop by sudden last second grip".
+    // The car sliding sideways (and at 45 deg) at 50 km/h, pedals off, wheel straight: the deceleration, body roll and
+    // pitch every 0.05 s over the last second before it stops, and just after.
+    int cls = int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0");
+    foreach (double ang in new[] { 90.0, 45.0 })
+    {
+        var c = CarConfig.ForClass(cls); c.tc = TcMode.Off; c.clA *= 0.36; c.clAX *= 0.36; if (Environment.GetEnvironmentVariable("FLOOR") is string fl) c.slideFloor = double.Parse(fl, CultureInfo.InvariantCulture);
+        var car = new FormulaCar(c); double v0 = 50 / 3.6;
+        for (int i = 0; i < 120; i++) car.Step(new CarInput(0, 0, 0), H);
+        car.vx = v0 * Math.Cos(ang * Math.PI / 180); car.vy = v0 * Math.Sin(ang * Math.PI / 180); car.r = 0;
+        var log = new List<(double t, double v, double g, double roll, double pitch, double r)>(); double pv = v0;
+        for (int i = 0; i < 240 * 6; i++)
+        {
+            car.Step(new CarInput(0, 0, 0), H);
+            double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+            if (i % 12 == 11) { log.Add((i * H, v, (pv - v) / (12 * H) / 9.81, car.bodyRoll * 180 / Math.PI, Environment.GetEnvironmentVariable("ALL") == "1" ? Math.Atan2(car.vy, car.vx) * 180 / Math.PI : car.pitch * 180 / Math.PI, car.r)); pv = v; }
+        }
+        int stop = log.FindIndex(l => l.v < 0.05); if (stop < 0) stop = log.Count - 8;
+        Console.WriteLine($"  {CarConfig.ClassNames[cls]} sliding at {ang:F0} deg from 50 km/h, stops after {log[stop].t:F2} s:");
+        if (Environment.GetEnvironmentVariable("ALL") == "1") { for (int k = 0; k < log.Count; k += 2) Console.WriteLine($"      t{log[k].t,5:F2} v{log[k].v * 3.6,5:F1} decel {log[k].g,5:F2} g roll {log[k].roll,6:F2} yaw {log[k].r,6:F2} slip {log[k].pitch:F0}"); continue; }
+        for (int k = Math.Max(0, stop - 12); k < Math.Min(log.Count, stop + 8); k++)
+            Console.WriteLine($"      t{log[k].t - log[stop].t,6:F2} v{log[k].v * 3.6,5:F1} km/h  decel {log[k].g,5:F2} g  roll {log[k].roll,6:F2} deg  pitch {log[k].pitch,6:F2} deg  yaw {log[k].r,6:F2}");
+    }
+    return;
+}
+
+if (args.Length > 0 && args[0] == "stoptime")
+{
+    // Adi, Dec 10: a real F1 car: 322 km/h to 0 in about 4 s, 200 to 0 in 2-2.5 s, 100 to 0 in under 15 m.
+    foreach (int cls in new[] { 0, 1, 2 })
+    foreach (double df in new[] { 0.36, 1.0 })
+    {
+        var parts = new List<string>();
+        foreach (double kmh in new[] { 322.0, 200.0, 100.0 })
+        {
+            var c = CarConfig.ForClass(cls); c.abs = true; c.clA *= df; c.clAX *= df;
+            var car = new FormulaCar(c) { vx = kmh / 3.6 };
+            for (int i = 0; i < 240; i++) { car.vx = kmh / 3.6; car.Step(new CarInput(0, 0.3, 0), H); }
+            double x0 = car.x, pk = 0; int n = 0;
+            while (car.vx > 0.3 && n < 240 * 20) { car.Step(new CarInput(0, 0, 1), H); n++; pk = Math.Max(pk, -car.ax / 9.81); }
+            parts.Add($"{kmh:F0}-0: {n * H:F2} s, {car.x - x0:F0} m, peak {pk:F1} g");
+        }
+        {
+            // Brembo, Monza 2022, Turn 1: 334 -> 76 km/h in 139 m and 2.81 s, 4.3 g
+            var c = CarConfig.ForClass(cls); c.abs = true; c.clA *= df; c.clAX *= df;
+            var car = new FormulaCar(c) { vx = 334 / 3.6 };
+            for (int i = 0; i < 240; i++) { car.vx = 334 / 3.6; car.Step(new CarInput(0, 0.3, 0), H); }
+            double x0 = car.x, pk = 0; int n = 0;
+            while (car.vx > 76 / 3.6) { car.Step(new CarInput(0, 0, 1), H); n++; pk = Math.Max(pk, -car.ax / 9.81); }
+            parts.Add($"334-76: {n * H:F2} s, {car.x - x0:F0} m, peak {pk:F1} g");
+        }
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} downforce {df * 100,3:F0} %: {string.Join(" | ", parts)}");
+    }
+    return;
+}
+
+if (args.Length > 0 && args[0] == "levels")
+{
+    // Traffic.OtherLevel (Adi, Dec 12: cars on Suzuka's bridge crashed into cars under it). Every pair of track points
+    // within 7 m on the map: pairs on the same stretch of road must count as the same level, the bridge / underpass
+    // pairs as different levels. Also the closest two different parts of each lap come on the map (no bridge needed
+    // anywhere else, but it shows the 40 m rule is safe: neighbours along the lap are never split).
+    foreach (var def in FormulaSim.Circuits.All)
+    {
+        var t = def.Build(); var hf = new HeightField(t); int N = t.N, cross = 0, wrong = 0; double minFar = 1e9;
+        for (int i = 0; i < N; i++)
+        for (int j = i + 1; j < N; j++)
+        {
+            double dx = t.pts[i].x - t.pts[j].x, dy = t.pts[i].y - t.pts[j].y, d2 = dx * dx + dy * dy;
+            int dd = Math.Min(j - i, N - (j - i)); bool far = dd * t.ds > 60;
+            if (far && d2 < minFar) minFar = d2;
+            if (d2 > 49) continue;
+            bool other = Traffic.OtherLevel(t, i, j), deckDiff = hf.HasBridges && hf.OnDeck(i) != hf.OnDeck(j);
+            if (other) cross++;
+            if (other && !far) wrong++;           // split two points of the same stretch
+            if (other && !hf.HasBridges) wrong++; // no bridge: nothing may be split
+            if (deckDiff && dd * t.ds > 60 && !other) wrong++; // a bridge pair not split
+        }
+        Console.WriteLine($"  {def.id,-12} bridge {(hf.HasBridges ? "yes" : "no "),-3} pairs within 7 m on different levels: {cross,5}, wrong: {wrong}, two different parts of the lap come within {Math.Sqrt(minFar):F1} m");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "wearsides")
 {
     // left / right tyre wear (FormulaCar.WearOf): 3 AI laps of each circuit; a clockwise circuit (mostly right-handers)

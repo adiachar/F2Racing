@@ -48,6 +48,7 @@
 //            reveal (34.6 + its time, done ~5.4 s in: driver rating 2.1-3.5, safety 3.3-4.6) and from 30 s into the
 //            reveal the results table)
 //   dr       driver rating points before the post= finish (DriverRating.cs), e.g. 9600 + pos=1 = a C -> B grade up
+//   drvname / drvnum  the profile's name and number before the shots (MenuProfile; the suit's words, SuitName.cs)
 //   menu     home | driver | setup (more=1, mode=practice) | settings (tab=N) | mode | circuit (mode=quick|weekend|
 //            (mp: a multiplayer screen on test rooms, mpscreen=hub|signin|name|rooms|host|lobby|results; Online/UI)
 //            champ|practice) | loading (mode=..., quali=1) | season (sub=hub|full|pick|card|goals, tab=N, card=N) | quali:
@@ -457,6 +458,8 @@ public class DebugShots : MonoBehaviour
         gm.haloBackPct = Mathf.Clamp(GetF(q, "haloback", gm.haloBackPct), 0f, 100f); // halo cam "helmet in view" (0-100)
         bool ack = Get(q, "ack", "0") == "1";
         int drSet = GetInt(q, "dr", -1); if (drSet >= 0) MenuProfile.SetDr(drSet); // driver rating before the shots (DriverRating.cs)
+        string drvName = Get(q, "drvname", ""); if (drvName.Length > 0) MenuProfile.SetName(drvName); // the profile's name / number (the suit's words: SuitName.cs)
+        int drvNum = GetInt(q, "drvnum", 0); if (drvNum > 0) MenuProfile.SetNum(drvNum);
         RaceRecorder.ShotMode = GetInt(q, "rec", 0); // Record races preview: 1 the settings rows + REC badge, 2 + the saved note, 3 the HUD hidden (RaceRecorder.cs)
         string menuPage = Get(q, "menu", "").ToLowerInvariant();
         if (menuPage == "helmet") { MenuUI.ShotHelmetFlag = true; menuPage = "driver"; }
