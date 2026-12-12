@@ -105,6 +105,7 @@ public static class People
     static readonly List<int> engM = new List<int>(), engF = new List<int>(), fanL = new List<int>(), marshalL = new List<int>(), officialL = new List<int>();
     static int photoBody = -1, presenterBody = -1;
     static readonly List<int> pitL = new List<int>();   // the pit crew pack's mechanics (people4, PrepareCrew)
+    public static int LenaBody { get; private set; } = -1;   // the story's team principal: Eng3 with a hero head (people3.bytes "Lena", Tools/People2/hero_head.py); in no race crew list
     public const int GHelmet = 0, GHeadset = 1, GCap = 2, GBare = 3;
     public const int OCrew = 0, OEngineer = 1, OMechanic = 2, OMarshal = 3;
 
@@ -188,7 +189,7 @@ public static class People
             if (w >= 0 && all[w].stride > 0.3f) { ownWalk = w; WalkStride = all[w].stride; }
         }
         crewM.Clear(); crewF.Clear(); engM.Clear(); engF.Clear(); fanL.Clear(); marshalL.Clear(); officialL.Clear(); pitL.Clear();
-        DriverBody = -1; Driver2Body = -1; helmetMesh = null; photoBody = -1; presenterBody = -1; podiumLoaded = false; crewLoaded = false;
+        DriverBody = -1; Driver2Body = -1; LenaBody = -1; helmetMesh = null; photoBody = -1; presenterBody = -1; podiumLoaded = false; crewLoaded = false;
         int avatar = Classify(bl, bs.Length);
         if (avatar >= 0 && engM.Count + engF.Count == 0) crewM.Add(avatar);
         bodies = bl.ToArray(); clips = all;
@@ -204,6 +205,7 @@ public static class People
             if (n == "Driver") DriverBody = b;
             else if (n == "Driver2") Driver2Body = b;
             else if (n == "Avatar") avatar = b;
+            else if (n == "Lena") LenaBody = b;
             else if (n.StartsWith("Eng", System.StringComparison.Ordinal)) (bl[b].female ? engF : engM).Add(b);
             else if (n.StartsWith("Fan", System.StringComparison.Ordinal)) fanL.Add(b);
             else if (n.StartsWith("Marshal", System.StringComparison.Ordinal)) marshalL.Add(b);

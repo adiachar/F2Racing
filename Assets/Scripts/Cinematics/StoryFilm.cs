@@ -740,10 +740,18 @@ public partial class GameManager
             if (a != null) { a.rig.Dress(People.OEngineer, l, seed); a.phase = (seed % 5) * 0.41f; }
             return a;
         }
-        // Lena Brandt: a woman engineer with her own headset, the team's shirt
+        // Lena Brandt: a woman engineer with her own headset, the team's shirt. Her own body in the pack ("Lena": Eng3 with the
+        // head and headset at full detail: the race LODs cut it to 1200 triangles, a lumpy nose and a shredded headset band);
+        // without it (an older pack) Eng3 as before
         FilmActor Lena()
         {
-            var a = Engineer(4242, team, true);
+            FilmActor a;
+            if (People.LenaBody >= 0)
+            {
+                a = Person(People.LenaBody, People.GHeadset, "StoryEngineer", People.HeightOf(4242, People.LenaBody), false);
+                if (a != null) { a.rig.Dress(People.OEngineer, team, 4242); a.phase = (4242 % 5) * 0.41f; }
+            }
+            else a = Engineer(4242, team, true);
             if (a != null) { a.lodK = 0.5f; a.radius = 0.3f; }
             return a;
         }
