@@ -15,11 +15,11 @@
 //     helicopter, side tracking, a front onboard looking back at the driver (after a WIN only he waves: DriverWave.cs,
 //     the right arm up through the cockpit opening, an open glove above the halo; posed after the normal pose), a
 //     trackside TV camera. The classification slides in as a side panel, row by row.
-//  3. Podium (Full 12.6 s with the player in the top 3, else 6.4 s from a TV angle; Short the same). Monza: the real
-//     podium cantilevered over the track from the pit building (Trackside.cs builds it; its step positions are worked
-//     out here from the same numbers), the crowd invading the track below it. Elsewhere: a podium set built here in front
-//     of the garages, in the pit lane next to the line (or beside the track without a pit building): platform, three
-//     steps with gold / silver / bronze bands, a backdrop with a red band and a chequer strip. The top three stand on
+//  3. Podium (Full 12.6 s with the player in the top 3, else 6.4 s from a TV angle; Short the same). A podium set
+//     built here: in front of the garages, in the pit lane next to the line (Monza: out on the start straight past the
+//     line, open air, the crowd on the track in front; its podium on the pit building felt like a stand's roof, Adi
+//     Dec 12; beside the track without a pit building): platform, three steps with gold / silver / bronze bands, a
+//     backdrop with a red band and a chequer strip, side wings, gold trim, light strips, a lighting truss. The top three stand on
 //     P2 / P1 / P3 (People rigs: the race driver body, team colours, the player's own look and yellow helmet), acted
 //     calmly by FilmActor.cs (never the Celebrate / MWave / MClap clips: they read as a dance, Adi Dec 7): the winner
 //     raises a hand to the crowd, an official beside him on the top step hands him the cup level, base in both hands;
@@ -757,7 +757,7 @@ public partial class GameManager
         public float TagsUntil;
         readonly GameManager g;
         readonly GameObject root;
-        readonly bool top3, monza;
+        readonly bool top3;
         readonly int count;
         Vector3 O, F, R;                                      // P1's standing point, the way the drivers face, their right
         readonly Vector3[] spot = new Vector3[3];             // standing points P1, P2, P3
@@ -788,8 +788,8 @@ public partial class GameManager
             if (top3) { hand0 = 3.0f; give = 3.5f; take = 4.35f; heroCut = 5.6f; lift0 = 6.0f; lift1 = 6.7f; liftOthers = 7.1f; wide2 = 9.2f; len = PostRace.PodTop; burst = 6.75f; TagsUntil = 2.85f; }
             else { hand0 = give = take = heroCut = -1f; lift0 = 1.6f; lift1 = 2.2f; liftOthers = 2.6f; wide2 = 99f; len = PostRace.PodOther; burst = 2.25f; TagsUntil = len - 0.4f; }
             root = new GameObject("PostPodium");
-            monza = Place();
-            if (!monza) BuildSet();
+            Place();
+            BuildSet();
             int lvl = WorldBuilder.Gfx;
 
             // materials (the car paint: lit by the cars' sun, sky reflections; one per colour)
@@ -841,7 +841,7 @@ public partial class GameManager
             offYaw0 = Yaw(PrFlat(O + F * 0.12f - offSpot)); offYaw1 = Yaw(PrFlat(top3 ? F - offSide * 0.15f : F - offSide * 0.4f));
             official.Place(offSpot, offYaw0);
             offAct = new FilmActor(official, false) { pos = offSpot, yaw = offYaw0, lodK = 1f, speed = 0.9f };
-            // the crowd: team crews clapping (on the track below the Monza podium, in front of the set elsewhere)
+            // the crowd: team crews clapping (in front of the set)
             int nc = lvl >= 3 ? 12 : lvl == 2 ? 8 : 4;
             crowd = new People.Rig[nc]; crowdAct = new FilmActor[nc]; crowdPhase = new float[nc]; crowdAt = new Vector3[nc];
             for (int k = 0; k < nc; k++)
@@ -869,28 +869,24 @@ public partial class GameManager
         }
 
         // ---------------------------------------------------------------- where
-        // Monza: the podium Trackside.cs builds on the pit building (28 m past the line, steps over the track edge, the
-        // slab 12.9 + 0.45 m up: the same numbers as there). Else a set in the pit lane in front of the garages, or on the
-        // straight past the line without a pit building.
-        bool Place()
+        // the set: in the pit lane in front of the garages (Monza: on the start straight), or on the straight past the
+        // line without a pit building
+        void Place()
         {
             var tk = g.track; int N = tk.N; float ds = (float)tk.ds, hw = (float)tk.width * 0.5f;
             var lane = Trackside.Lane;
             bool hasLane = lane != null && lane.track == tk && lane.sB > lane.sA + 12;
-            if (tk.def != null && tk.def.id == "monza" && WorldBuilder.Gfx >= 2 && hasLane && 28.0 >= lane.sA && 28.0 <= lane.sB)
-            {
-                int ip = ((Mathf.RoundToInt(28f / ds) % N) + N) % N;
-                var p = tk.pts[ip];
-                Vector3 T = new Vector3((float)p.tx, 0f, (float)p.ty).normalized, D = new Vector3((float)p.nx, 0f, (float)p.ny).normalized * lane.side;
-                Vector3 c = new Vector3((float)p.x, 0f, (float)p.y) + D * hw;
-                float[] stepH = { 0.9f, 0.6f, 0.45f }, stepAt = { 0f, -1.9f, 1.9f };
-                for (int q = 0; q < 3; q++) { var s = c + T * stepAt[q]; s.y = WorldBuilder.H(s.x, s.z) + 13.35f + stepH[q]; spot[q] = s; }
-                F = -D; R = Vector3.Cross(Vector3.up, F); O = spot[0];
-                baseY = WorldBuilder.H(c.x, c.z) + 13.35f;
-                return true;
-            }
             Vector3 centre, Dn;
-            if (hasLane)
+            // Monza (Adi, Dec 12: its podium on the pit building felt like the roof of a stand): the same set out on the
+            // start straight past the line, open air, its back to the pit wall, the crowd on the track in front of it
+            bool straight = tk.def != null && tk.def.id == "monza" && hasLane;
+            if (straight)
+            {
+                int i = ((Mathf.RoundToInt(64f / ds) % N) + N) % N; var p = tk.pts[i];
+                Dn = new Vector3((float)p.nx, 0f, (float)p.ny).normalized * lane.side;
+                centre = new Vector3((float)p.x, 0f, (float)p.y) + Dn * (hw - 2.4f);
+            }
+            else if (hasLane)
             {
                 double u = System.Math.Max(lane.sA + 8, System.Math.Min(lane.sB - 8, 30.0));
                 double lat = lane.side * (lane.laneLat - 3.25 + 6.8); // the middle of the working lane, before the garages
@@ -911,11 +907,10 @@ public partial class GameManager
             // how far out in front of the winner (along F) a camera may stand: short of the pit wall and its catch fence
             // (7.3 m from the set's centre: the working lane's middle to the wall, Trackside's numbers) or of the far edge
             // of the track, with a margin (Adi: the podium was filmed through the fence)
-            camMax = (hasLane ? 7.3f : hw + Mathf.Min(1.5f, hw - 3f)) + 0.5f - 0.8f;
+            camMax = straight ? 2f * hw - 2.4f - 1.0f : (hasLane ? 7.3f : hw + Mathf.Min(1.5f, hw - 3f)) + 0.5f - 0.8f;
             float[] h = { 1.0f, 0.7f, 0.5f }, side = { 0f, 1f, -1f }; // P2 on the winner's right
             for (int q = 0; q < 3; q++) spot[q] = centre - F * 0.5f + R * (side[q] * 1.9f) + Vector3.up * (SetPlat + h[q]);
             O = spot[0];
-            return false;
         }
         Vector3 setC; const float SetPlat = 0.22f;
         float camMax = 99f; // (the set: the room in front of it, m from the winner along F)
@@ -923,13 +918,6 @@ public partial class GameManager
         Vector3 CrowdSpot(int k, int n)
         {
             float a = (k + 0.5f) / n - 0.5f; // -0.5 .. 0.5 across
-            if (monza)
-            {
-                // on the track under the podium, looking up
-                Vector3 c = new Vector3(O.x, 0f, O.z) + F * (5.5f + 3.5f * Hash(k, 1)) + R * (a * 14f + (Hash(k, 2) - 0.5f) * 1.5f);
-                c.y = WorldBuilder.H(c.x, c.z);
-                return c;
-            }
             Vector3 s = new Vector3(setC.x, 0f, setC.z) + F * (3.4f + 2.6f * Hash(k, 1)) + R * (a * 7.5f + (Hash(k, 2) - 0.5f) * 0.8f);
             s.y = WorldBuilder.H(s.x, s.z);
             return s;
@@ -944,7 +932,9 @@ public partial class GameManager
             var gold = Paint(new Color(1f, 0.76f, 0.30f), 0.5f, 0.85f, 1f);
             var silver = Paint(new Color(0.86f, 0.88f, 0.92f), 0.5f, 0.85f, 1f);
             var bronze = Paint(new Color(0.80f, 0.48f, 0.26f), 0.5f, 0.85f, 1f);
-            var mb = new MeshB(6); // 0 white, 1 ink, 2 red, 3 gold, 4 silver, 5 bronze
+            var steel = Paint(new Color(0.30f, 0.31f, 0.33f), 0.2f, 0.6f, 1f);
+            var lamp = Paint(new Color(1f, 0.98f, 0.92f), 1f, 1f, 0f);
+            var mb = new MeshB(8); // 0 white, 1 ink, 2 red, 3 gold, 4 silver, 5 bronze, 6 steel, 7 lamp
             Vector3 c = setC, up = Vector3.up;
             mb.Box(1, c + up * (SetPlat * 0.5f), R, up, F, 3.6f, SetPlat * 0.5f, 1.7f);                  // platform
             mb.Box(0, c + F * 1.69f + up * (SetPlat - 0.02f), R, up, F, 3.6f, 0.025f, 0.025f);           // its white front edge
@@ -968,8 +958,37 @@ public partial class GameManager
                     Vector3 q0 = b + F * 0.115f + R * (-4.25f + k * sq + sq * 0.5f) + up * (3.62f + row * sq + sq * 0.5f);
                     mb.Quad(0, q0, R * (sq * 0.5f), up * (sq * 0.5f), F);
                 }
+            // (Adi, Dec 12: "improve that too") a stage round it: gold trim along the backdrop, a light strip under the
+            // chequer and along the platform's foot, side wings angled forward (red with a white stripe), a lighting
+            // truss over the top on two posts with a row of spotlights aimed at the steps
+            mb.Box(3, b + F * 0.115f + up * 4.28f, R, up, F, 4.3f, 0.02f, 0.01f);
+            mb.Box(3, b + F * 0.115f + up * 0.06f, R, up, F, 4.3f, 0.02f, 0.01f);
+            mb.Box(7, b + F * 0.12f + up * 2.93f, R, up, F, 4.3f, 0.018f, 0.01f);
+            mb.Box(7, c + F * 1.72f + up * 0.04f, R, up, F, 3.6f, 0.015f, 0.015f);
+            for (int sd = -1; sd <= 1; sd += 2)
+            {
+                Vector3 wa = Quaternion.AngleAxis(-sd * 32f, up) * (R * sd), wn = Vector3.Cross(up, wa) * sd; // along the wing, its face
+                if (Vector3.Dot(wn, F) < 0f) wn = -wn;
+                Vector3 wc = b + R * (sd * 4.4f) + wa * 0.85f + up * 2.0f;
+                mb.Box(1, wc, wa, up, wn, 0.85f, 2.0f, 0.08f);
+                mb.Box(2, wc + wn * 0.09f + up * 1.2f, wa, up, wn, 0.85f, 0.17f, 0.01f);
+                mb.Box(0, wc + wn * 0.09f + up * 0.93f, wa, up, wn, 0.85f, 0.025f, 0.01f);
+                mb.Box(3, wc + wn * 0.09f + up * 1.98f, wa, up, wn, 0.85f, 0.02f, 0.01f);
+                // a truss post at the front of each wing
+                Vector3 pc = c + R * (sd * 4.05f) + F * 1.35f;
+                mb.Box(6, pc + up * 2.4f, R, up, F, 0.06f, 2.4f, 0.06f);
+            }
+            Vector3 tc = c + F * 1.35f + up * 4.75f;
+            for (int k = 0; k < 2; k++) mb.Box(6, tc + up * (k * 0.32f - 0.16f), R, up, F, 4.15f, 0.035f, 0.035f);
+            for (int k = 0; k < 6; k++)
+            {
+                Vector3 lc = tc + R * (-3.1f + k * 1.24f) - up * 0.32f;
+                Vector3 aim = (c + R * (-3.1f + k * 1.24f) * 0.5f + up * 1.6f - lc).normalized, ax = Vector3.Cross(up, aim).normalized, ay = Vector3.Cross(aim, ax);
+                mb.Box(1, lc, ax, ay, aim, 0.11f, 0.11f, 0.16f);
+                mb.Quad(7, lc + aim * 0.161f, ax * 0.085f, ay * 0.085f, aim);
+            }
             var mesh = mb.Make("PodiumSet"); owned.Add(mesh);
-            Part("PodiumSet", mesh, new[] { white, ink, red, gold, silver, bronze }).transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            Part("PodiumSet", mesh, new[] { white, ink, red, gold, silver, bronze, steel, lamp }).transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
         }
 
         // ---------------------------------------------------------------- every frame (u: s from the cut)
@@ -1002,7 +1021,7 @@ public partial class GameManager
                 // the head: the crowd (the camera in the close shots); the winner: the official, down to the cup in his
                 // hands, up at it as it goes up, then out to the crowd again; the others watch the handover
                 Vector3 hd0 = spot[q] + up * 1.7f, ahead = Quaternion.Euler(0f, a.yaw, 0f) * Vector3.forward;
-                Vector3 crowdAt2 = close ? cpos : spot[q] + F * 10f + up * (monza ? -3f : 0.5f);
+                Vector3 crowdAt2 = close ? cpos : spot[q] + F * 10f + up * 0.5f;
                 a.look = crowdAt2; a.lookW = close ? 0.55f : 0.35f;
                 if (win)
                 {
@@ -1168,7 +1187,7 @@ public partial class GameManager
             {
                 // a TV camera across from the podium, long lens, drifting slowly (the set: high enough to look over the
                 // pit wall's catch fence, ~5 m tall 7.8 m out)
-                pos = O + F * 24f + up * (monza ? 2f : camMax < 20f ? 13f : 8f) + R * (7f - 0.5f * u);
+                pos = O + F * 24f + up * (camMax < 20f ? 13f : 8f) + R * (7f - 0.5f * u);
                 look = O + up * 0.7f - F * 0.3f;
                 fov = Mathf.Lerp(19f, 15.5f, u / len);
                 return;
@@ -1178,14 +1197,6 @@ public partial class GameManager
                 // a crane pushing in on the three of them
                 // (on the set: from no further out than the fence allows, a wider lens for it)
                 float k = UiKit.EaseInOut(u / hand0);
-                if (monza)
-                {
-                    // Monza: from the side of the steps on the slab, at their height (the guests' cut-out rows on the
-                    // slab in front of the steps are seen edge on, not as a wall of flat faces in front: Adi, Dec 12)
-                    pos = O + R * (6.4f - 1.4f * k) + F * (0.9f - 0.2f * k) + up * (1.35f - 0.15f * k);
-                    look = O + up * 0.95f - R * 0.6f; fov = Mathf.Lerp(40f, 36f, k);
-                    return;
-                }
                 float f0 = Mathf.Min(8.6f, camMax), f1 = Mathf.Min(6.2f, camMax - 1.4f), wide = 8.6f - f0;
                 pos = Vector3.Lerp(O + F * f0 + up * (3.3f + 0.3f * wide) + R * 1.8f, O + F * f1 + up * 2.2f + R * 0.9f, k);
                 look = O + up * 0.9f - F * 0.4f; fov = Mathf.Lerp(33f + 3.5f * wide, 33f + 2f * wide, k);
@@ -1193,7 +1204,7 @@ public partial class GameManager
             else if (u < heroCut)
             {
                 // the two of them from the front, a little to P2's side (the winner turns to the official on his other
-                // side): chest height, a slow push in. (Monza: over the guests on the slab, inside its glass)
+                // side): chest height, a slow push in.
                 Vector3 a = drv[0] != null ? drv[0].b[People.JSpine3].position : O + up * 1.3f;
                 Vector3 b = official != null ? official.b[People.JSpine3].position : a;
                 Vector3 mid = (a + b) * 0.5f; float k = PrSmooth((u - hand0) / (heroCut - hand0));
@@ -1214,15 +1225,6 @@ public partial class GameManager
             {
                 // the high wide to end on
                 float k = (u - wide2) / Mathf.Max(0.1f, len - wide2);
-                if (monza)
-                {
-                    // Monza: behind the three, high under the roof, over their shoulders and their cups out to the crowd
-                    // on the track below (from the front the guests' cut-out rows filled the picture like photos: Adi)
-                    float kk = PrSmooth(k);
-                    pos = O - F * (4.6f - 0.8f * kk) + up * (3.1f - 0.2f * kk) + R * (1.6f - 2.6f * kk);
-                    look = O + F * 9f - up * 3.2f; fov = 52f;
-                    return;
-                }
                 float fo = Mathf.Min(9.5f + 2f * k, camMax), wide = 9.5f + 2f * k - fo;
                 pos = O + F * fo + up * (3.6f + 1f * k + 0.3f * wide) - R * 2.6f;
                 look = O + up * 0.5f; fov = 34f + 2.2f * Mathf.Min(wide, 3f);
