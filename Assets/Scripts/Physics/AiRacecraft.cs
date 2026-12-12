@@ -24,6 +24,14 @@
 //    player close behind (half a second) and closing: the battery boost against his run. PhysicsCheck Dec 10 at 36 %:
 //    fightback, back ahead of a player 3.5 / 7.5 / 12.5 % down on grip 18 -> 25, 28 -> 38, 38 -> 59 %, same contacts;
 //    11 races: overtakes 195 -> 240, contacts 324 -> 332 (AI-caused on the player 62 -> 36); defend: 25 -> 18 % got by;
+//  * in control (Adi, Dec 12: "rivals lose control when defending and go off the track"): off his own lane by 2 m and
+//    more within 6 s of driving one off the line (a defence, a fight, room left for a car), or after his own late-braking
+//    mistake, he drives the arc back to his aim point at the speed that arc allows and gives up the flat-out rules until
+//    he is back (AiDriver.Think: offLane); the profile's speed is the line's, and from a missed apex it put him off the
+//    road at the next bend. Alone the offset is 0: never, the solo driving is as before. Closing on the player he pulls
+//    out on a straight into any corner, not only one of the lap's places to pass. PhysicsCheck Dec 12 at 36 %: defend at
+//    1.00, the rival off the track 16 -> 1 times, resets 11 -> 0; 11 races: resets 45 -> 13, off the track 99 -> 40 s,
+//    contacts with the player 237 -> 234; solo x21: resets 15 -> 3 (the mistakes), mean best laps within 0.06 %;
 //  * side by side, leaves a car's width (2.4 m centre to centre) to every car with overlap, all along his path: does
 //    not turn in on it, does not squeeze it on the exit, does not cut back across a car he has just passed. The player's
 //    lane ahead is the nearer of his lane now and his offset along the racing line (a player keeps his lane where the
@@ -541,7 +549,7 @@ namespace FormulaSim
                 // the car ahead and sat there to the braking point)
                 bool run = !crowd && w > RunW && speedCap < v + 0.2 && g < 35 && brakeDist > v * RunT;
                 bool onStraight = simTime > atkCool && line.phase[idx] > 0 && !inBend && brakeDist > Math.Max(40, v * 0.7) && g < (run ? 35 : 30)
-                    && (canAlong || boxed || run) && (passZone || canDone || brakeDist > 1e8);
+                    && (canAlong || boxed || run) && (passZone || canDone || brakeDist > 1e8 || (sPl[c] && !crowd && w > 0.5));   // (the player, closing on him: into any corner, Adi Dec 12)
                 // up the inside into the braking zone of a place to pass (or of any corner when right on him), close enough
                 // for the late braking to get alongside
                 // (still closing in his tow: stays in it until about to be on his gearbox or the last moment to change

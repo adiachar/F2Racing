@@ -3010,6 +3010,7 @@ if (args.Length > 0 && args[0] == "traffic")
         for (int k = 0; k < m; k++) lastReset[k] = -99;
         var otr = new OvertakeRule(t, line); double wall = Traffic.WallOffset(t);
         var tows = new double[m]; var offNow = new bool[m];
+        Queue<string>[] offHist = Environment.GetEnvironmentVariable("OFFLOG") == "2" ? Enumerable.Range(0, m).Select(_ => new Queue<string>()).ToArray() : null; double histAt = double.Parse(Environment.GetEnvironmentVariable("HISTAT") ?? "0"), histLast = -99;
         bool plSees = tPlSees || Environment.GetEnvironmentVariable("PLSEES") == "1";
         bool diveLog = Environment.GetEnvironmentVariable("DIVELOG") == "1"; var diveWas = new bool[m];
         bool atkLog = Environment.GetEnvironmentVariable("ATKLOG") == "1"; var atkWas = new int[m]; var endWas = new int[m]; var atkEnd = new int[m][];
@@ -3073,10 +3074,13 @@ if (args.Length > 0 && args[0] == "traffic")
                     var d = C(k);
                     if (d.recovered) { tl.resets++; lastReset[k] = time; if (k == n) tl.plResets++; }
                     if (d.idx >= 0) Traffic.Wall(d.car, t.pts[d.idx], d.lateral, wall);
+                    if (offHist != null && k < n && d.idx >= 0 && (steps / 4) % 15 == 0) { var hq = offHist[k]; hq.Enqueue($"t{time:F1} v{Math.Sqrt(d.car.vx * d.car.vx + d.car.vy * d.car.vy) * 3.6:F0} tg{d.target * 3.6:F0} ln{line.speed[d.idx] * 3.6:F0} dev{d.lateral - line.off[d.idx]:F1} b{Math.Atan2(d.car.vy, Math.Max(5, d.car.vx)) * 57.3:F0} br{d.LastInput.brake:F1} th{d.LastInput.throttle:F1} {(d.car.boostActive ? "B" : "")}{(d.car.otActive ? "O" : "")} m{d.CraftMode} {System.Text.RegularExpressions.Regex.Match(Dbg(d), "path.*?/[-0-9.]+").Value} k{line.curv[d.idx] * 1000:F0} lo{line.off[d.idx]:F1}"); if (hq.Count > 22) hq.Dequeue(); }
+                    if (offHist != null && histAt > 0 && k < n && d.idx >= 0 && Math.Abs(t.pts[d.idx].s - histAt) < 3 && time - histLast > 5) { histLast = time; Console.WriteLine($"      AT {d.who.name} curv {line.curv[d.idx]:F4} lat {d.lateral:F1} hw {t.HalfWidth(d.idx):F1}\n        " + string.Join(" | ", offHist[k])); }
                     if (k < n && d.idx >= 0 && Math.Abs(d.lateral) > t.HalfWidth(d.idx) + 0.95)
                     {
+                        if (offHist != null && !offNow[k] && steps % 1 == 0) Console.WriteLine("        " + string.Join(" | ", offHist[k]));
                         tl.aiOffT += 4 * H; // all four wheels past the edge
-                        if (!offNow[k]) { tl.offEvents++; if (Environment.GetEnvironmentVariable("OFFLOG") == "1") Console.WriteLine($"      OFF {d.who.name} t {time:F1} s {t.pts[d.idx].s:F0} lat {d.lateral:F1} v {Math.Sqrt(d.car.vx * d.car.vx + d.car.vy * d.car.vy) * 3.6:F0} tgt {d.target * 3.6:F0} tow {d.car.tow:F2} {Dbg(d)}"); }
+                        if (!offNow[k]) { tl.offEvents++; if (Environment.GetEnvironmentVariable("OFFLOG") != null) Console.WriteLine($"      OFF {d.who.name} t {time:F1} s {t.pts[d.idx].s:F0} lat {d.lateral:F1} v {Math.Sqrt(d.car.vx * d.car.vx + d.car.vy * d.car.vy) * 3.6:F0} tgt {d.target * 3.6:F0} tow {d.car.tow:F2} curv {line.curv[d.idx]:F4} {Dbg(d)}"); }
                         offNow[k] = true;
                     }
                     else if (k < n) offNow[k] = false;
@@ -3698,7 +3702,7 @@ if (args.Length > 0 && args[0] == "traffic")
             }
             Console.WriteLine($"  {cd.name,-28} {cRuns} runs: the player got by in {cBy}; defensive moves {cDef}; contacts {cT.events} (rival-caused {cT.aiFault})");
         }
-        Console.WriteLine($"DEFEND TOTAL (rival {rvd:F3}): {runs} runs; the player got by in {by} ({100.0 * by / Math.Max(1, runs):F0} %, after {bySum / Math.Max(1, by):F1} s); the player's attacks {plAtk}; the rival's defensive moves {defs0}, exits covered {exits}; contacts {tot.events}, rival-caused {tot.aiFault}, player-caused {tot.plFault}");
+        Console.WriteLine($"DEFEND TOTAL (rival {rvd:F3}): {runs} runs; the player got by in {by} ({100.0 * by / Math.Max(1, runs):F0} %, after {bySum / Math.Max(1, by):F1} s); the player's attacks {plAtk}; the rival's defensive moves {defs0}, exits covered {exits}; contacts {tot.events}, rival-caused {tot.aiFault}, player-caused {tot.plFault}; the rival off the track {tot.offEvents} times ({tot.aiOffT:F1} s), resets {tot.resets - tot.plResets}");
         tPlSees = false;
     }
     if (what == "solo")
