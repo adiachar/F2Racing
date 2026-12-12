@@ -79,7 +79,7 @@ public class EngineAudio : MonoBehaviour
     // per-class engine voices (F1, F2, F3): the numbers live in EngineVoices.cs
 
     // tyre layer levels (at a full drive of 1)
-    const float LvScrubF = 0.6f, LvScrubR = 0.5f, LvGroan = 1.6f, LvSqueal = 2.0f, LvSpin = 0.5f, LvLock = 0.5f, LvChirp = 0.12f;
+    const float LvScrubF = 0.45f, LvScrubR = 0.38f, LvGroan = 1.1f, LvSqueal = 1.2f, LvSpin = 0.35f, LvLock = 0.5f, LvChirp = 0.12f;
     int rate = 48000;
     double firePh;          // firing phase 0..1
     int cyl;                // which cylinder fires next
@@ -462,7 +462,7 @@ public class EngineAudio : MonoBehaviour
         float tScrape = sp > 10 ? scr * 0.13f * Mathf.Clamp01(sp / 50f) : 0;
         float gritDecay = Mathf.Exp(-1f / (0.003f * fs)), gritP = (60f + sp * 6f) / fs;
         float vb = Mathf.Clamp01(Fin(vib, 0));
-        float tKerb = sp > 5 ? Mathf.Clamp01(gKerb) * 0.22f * (0.6f + 0.4f * vb) : 0;
+        float tKerb = sp > 5 ? Mathf.Clamp01(gKerb) * 0.30f * (0.6f + 0.4f * vb) : 0;
         float sausP = sp > 5 ? Mathf.Clamp(sp * 0.8f, 4f, 25f) / fs : 0, tSaus = Mathf.Clamp01(gSaus) * 0.3f, sausDecay = Mathf.Exp(-1f / (0.035f * fs));
         float slideAmt = Mathf.Clamp01(Mathf.Max(xF, xR) - 0.5f);
         float tGrav = sp > 1 ? Mathf.Clamp01(gGrav * 2f) * Mathf.Clamp01(sp / 45f) : 0;

@@ -12,6 +12,7 @@ public static class P
     {
         string dir = a.Length > 0 ? a[0] : "out"; Directory.CreateDirectory(dir);
         string cls = a.Length > 1 ? a[1] : "all"; string vws = a.Length > 2 ? a[2] : "0,1";
+        if (cls == "tyres") { Wav(Path.Combine(dir, "tyres_rear_slide.wav"), Tyres(0)); Wav(Path.Combine(dir, "tyres_kerb.wav"), Tyres(1)); Wav(Path.Combine(dir, "tyres_spin.wav"), Tyres(2)); return; }
         foreach (int c in cls == "all" ? new[] { 0, 1, 2 } : new[] { int.Parse(cls) })
             foreach (var vs in vws.Split(',')) { int v = int.Parse(vs); Wav(Path.Combine(dir, $"class{c}_view{v}.wav"), Run(c, v)); }
     }
@@ -57,6 +58,26 @@ public static class P
             T += (double)Blk / Fs;
         }
         return outL.ToArray();
+    }
+
+    // tyre scenarios at 45 m/s, 6 s each, engine on 8000 rpm / half throttle (Rookie): 0 rear slip 0.7 -> 1.6 of the peak, 1 kerb, 2 wheelspin
+    static float[] Tyres(int kind)
+    {
+        var ea = new EngineAudio(); var t = typeof(EngineAudio);
+        t.GetMethod("Start", BF).Invoke(ea, null); var render = t.GetMethod("Render", BF);
+        ea.carClass = 2; ea.view = 1; ea.redline = 8500; ea.engineVol = float.Parse(Environment.GetEnvironmentVariable("ENGVOL") ?? "0"); var o = new List<float>(); var buf = new float[960];
+        for (int b = 0; b < 600; b++)
+        {
+            float u = b / 600f;
+            ea.rpm = 7500; ea.throttle = 0.5f; ea.speed = 45; ea.feedSeq++;
+            ea.asphF = ea.asphR = 1; ea.loadF = ea.loadR = 1.5f; ea.boostIn = 0;
+            if (kind == 0) { ea.gripR = 0.7f + 0.9f * u; ea.gripF = 0.7f; }
+            if (kind == 1) { ea.shKerb = u < 0.5f ? 0.5f : 0; ea.vib = 0.6f; ea.gripR = ea.gripF = 0.5f; }
+            if (kind == 2) { ea.lonR = 0.6f + 3f * u; ea.spinSpeed = 8 * u; ea.gripR = 0.8f; ea.gripF = 0.5f; ea.throttle = 1; }
+            Array.Clear(buf); render.Invoke(ea, new object[] { buf, 2, false });
+            for (int i = 0; i < 480; i++) o.Add(buf[i * 2]);
+        }
+        return o.ToArray();
     }
 
     static void Wav(string path, float[] d)
