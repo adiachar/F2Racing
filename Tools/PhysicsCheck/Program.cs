@@ -626,6 +626,33 @@ if (args.Length > 0 && args[0] == "stoptime")
     return;
 }
 
+if (args.Length > 0 && args[0] == "levels")
+{
+    // Traffic.OtherLevel (Adi, Dec 12: cars on Suzuka's bridge crashed into cars under it). Every pair of track points
+    // within 7 m on the map: pairs on the same stretch of road must count as the same level, the bridge / underpass
+    // pairs as different levels. Also the closest two different parts of each lap come on the map (no bridge needed
+    // anywhere else, but it shows the 40 m rule is safe: neighbours along the lap are never split).
+    foreach (var def in FormulaSim.Circuits.All)
+    {
+        var t = def.Build(); var hf = new HeightField(t); int N = t.N, cross = 0, wrong = 0; double minFar = 1e9;
+        for (int i = 0; i < N; i++)
+        for (int j = i + 1; j < N; j++)
+        {
+            double dx = t.pts[i].x - t.pts[j].x, dy = t.pts[i].y - t.pts[j].y, d2 = dx * dx + dy * dy;
+            int dd = Math.Min(j - i, N - (j - i)); bool far = dd * t.ds > 60;
+            if (far && d2 < minFar) minFar = d2;
+            if (d2 > 49) continue;
+            bool other = Traffic.OtherLevel(t, i, j), deckDiff = hf.HasBridges && hf.OnDeck(i) != hf.OnDeck(j);
+            if (other) cross++;
+            if (other && !far) wrong++;           // split two points of the same stretch
+            if (other && !hf.HasBridges) wrong++; // no bridge: nothing may be split
+            if (deckDiff && dd * t.ds > 60 && !other) wrong++; // a bridge pair not split
+        }
+        Console.WriteLine($"  {def.id,-12} bridge {(hf.HasBridges ? "yes" : "no "),-3} pairs within 7 m on different levels: {cross,5}, wrong: {wrong}, two different parts of the lap come within {Math.Sqrt(minFar):F1} m");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "wearsides")
 {
     // left / right tyre wear (FormulaCar.WearOf): 3 AI laps of each circuit; a clockwise circuit (mostly right-handers)
