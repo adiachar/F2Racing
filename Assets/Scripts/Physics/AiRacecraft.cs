@@ -32,6 +32,16 @@
 //    out on a straight into any corner, not only one of the lap's places to pass. PhysicsCheck Dec 12 at 36 %: defend at
 //    1.00, the rival off the track 16 -> 1 times, resets 11 -> 0; 11 races: resets 45 -> 13, off the track 99 -> 40 s,
 //    contacts with the player 237 -> 234; solo x21: resets 15 -> 3 (the mistakes), mean best laps within 0.06 %;
+//  * holds the lane he takes (Adi, Dec 12: "after holding the inside line they lose control, go outside, then slow far too
+//    much to come back"): the lane he is told to drive comes back to the line at most 1.2 m ahead of the car (wound back
+//    faster than the car came across, the aim point asked for an arc the car could not make); the lane's speed is planned
+//    from where the car is, and where it joins the line under braking it gets the line's sideways force only (PathCap);
+//    over his profile's speed with a braking zone coming (the tow, the boost) he brakes earlier (AiDriver.Think: shed);
+//    the arc back from 2 m off his lane is never driven under 75 % of his speed (it braked to 45 km/h). Behind the
+//    player he sits closer (reaction margin x 0.5, 0.8 m less standing gap: "too scared to come near me"). PhysicsCheck
+//    Dec 12 at 36 %: defend at 1.00: slowed for the arc back 91 -> 1 s, the rival 14 m further in 40 s; fightback: back
+//    ahead of a player 6 / 10 % down on grip 22 -> 32, 33 -> 48 %, within 9 m of him 2.3 -> 5.2 s a run; 11 races:
+//    resets 13 -> 1, contacts 464 -> 287, AI-caused on the player 51 -> 40, passes on the player 30 -> 36;
 //  * side by side, leaves a car's width (2.4 m centre to centre) to every car with overlap, all along his path: does
 //    not turn in on it, does not squeeze it on the exit, does not cut back across a car he has just passed. The player's
 //    lane ahead is the nearer of his lane now and his offset along the racing line (a player keeps his lane where the
@@ -132,6 +142,8 @@ namespace FormulaSim
         bool atkSlow;                     // the attack is round a car far slower than the road there (stopped, crawling)
         public int cutbacksPlanned, cutbacksMade, cutbackPasses, exitCovers;   // cutbacks planned / tried / passes made, exits covered (diagnostics)
         double pathCap = double.MaxValue, laneRate = 2.2;
+        const double LaneLead = 1.2;      // m: the lane he is told to drive comes back towards the line at most this far ahead of the car (Racecraft)
+        const double PlTr = 0.5, PlS0 = 0.8;   // behind the player: his reaction margin x this, the standing gap less this (m)
         bool held;                        // this think: held below his own speed by a car in his lane
         bool prepPass;                    // this think: lining up a pass on the straight (closing up in the tow)
         // the braking zones of his own profile (FitGrip): for every point the end of the next one (the first point past
@@ -399,7 +411,8 @@ namespace FormulaSim
                 // (a car braking harder than that already: assume he keeps it up)
                 // (the player who has just passed me: on his gearbox at once, in his tow for the fight back)
                 bool fbP = sPl[c] && sRef[c] == passedBy && simTime - passedByT < FightBackPl && !noPass && !blueFlag && (lap >= 2 || seen <= 2);
-                double s0 = 5.3 + 0.02 * v, voE = vo, trC = fbP || heldT > 0.25 + (1 - who.aggression) ? tr * 0.7 : tr;   // ready to pass: right on his gearbox
+                double s0 = 5.3 + 0.02 * v, voE = vo, trC = fbP || heldT > 0.25 + (1 - who.aggression) ? tr * 0.7 : tr;
+                if (sPl[c] && (lap >= 2 || seen <= 2) && !noPass && !blueFlag) { trC *= PlTr; s0 -= PlS0; }   // the player: closer on his gearbox (Adi Dec 12: "too scared to come near me")   // ready to pass: right on his gearbox
                 // lining up a pass on a straight (no braking for 1 s): close right up in his tow to slingshot out of it
                 if (prepPass && !noPass && !blueFlag) { trC = Math.Min(trC, 0.04 + 0.04 * (1 - who.aggression)); s0 = CarLen + 1.5; }
                 // pressure: held up for a while, on his gearbox round the slow corners too (in the fast ones his dirty
@@ -756,6 +769,9 @@ namespace FormulaSim
             }
             if (mode != 0 || bounds > 0 || capCar >= 0) laneRate = Math.Max(laneRate, 2.2);
             offset += Clamp(offsetTarget - offset, -laneRate * dt, laneRate * dt);
+            // the lane he is told to drive never runs away from the car (Dec 12): wound back towards the line faster than the
+            // car comes across, the aim point asked for an arc the car could not make (it slid, then braked far too much)
+            { double dn = lateral - line.off[idx], sg = dn < 0 ? -1 : 1; if (offset * sg < dn * sg - LaneLead) offset = dn - sg * LaneLead; }
 
             // ---- the speed my own lane allows: an off-line path through a bend is tighter or wider than the line ----
             PathCap(v);
@@ -841,7 +857,11 @@ namespace FormulaSim
 
         void PathCap(double v)
         {
-            if (bounds == 0 && Math.Abs(offset) < 0.3 && Math.Abs(offsetTarget) < 0.3) return;   // on the line: nothing to do
+            // (Dec 12: from where the car IS, not only where it is told to be. A defender's lane is wound back to the line
+            // before the apex, but the car joins the line there from the inside, at an angle the line never has: the join is
+            // a tighter bit of corner than the line's, and at the line's speed he slid wide of the apex)
+            double devNow = lateral - line.off[idx];
+            if (bounds == 0 && Math.Abs(offset) < 0.3 && Math.Abs(offsetTarget) < 0.3 && Math.Abs(devNow) < 0.5) return;   // on the line: nothing to do
             int N = track.N, st = Math.Max(2, (int)Math.Round(5 / track.ds));
             double D = Math.Max(80, v * 1.6 + v * v / (2 * 0.7 * ACapMe(v)));
             int K = Math.Min(MaxPath - 1, (int)(D / (st * track.ds)) + 4);
@@ -866,7 +886,7 @@ namespace FormulaSim
                 bool blockStart = k % (W + 1) == 0;
                 qL[k] = blockStart ? wL[k] : Math.Min(wL[k], qL[k - 1]); qR[k] = blockStart ? wR[k] : Math.Min(wR[k], qR[k - 1]);
             }
-            double o = offset, dTau = st * track.ds / Math.Max(8, v);
+            double o = devNow, dTau = st * track.ds / Math.Max(8, v);
             for (int k = 0; k <= K; k++)
             {
                 int j = (idx + k * st) % N; double tau = k * dTau, room = track.HalfWidth(j) - 1.0;
@@ -895,7 +915,7 @@ namespace FormulaSim
             double q = 0.5 * 1.225 * car.cfg.clA / car.cfg.mass;
             for (int k = 3; k <= K - 3; k++)
             {
-                if (Math.Abs(pDev[k]) < 0.3) continue;   // on the line here: its own profile holds
+                if (Math.Abs(pDev[k]) < 0.3 && Math.Abs(pDev[k - 3]) < 0.3 && Math.Abs(pDev[k + 3]) < 0.3) continue;   // on the line here (and not just joining or leaving it): its own profile holds
                 double kp = Math.Abs(Curv3(pX[k - 3], pY[k - 3], pX[k], pY[k], pX[k + 3], pY[k + 3]));
                 double kl = Math.Abs(Curv3(lX[k - 3], lY[k - 3], lX[k], lY[k], lX[k + 3], lY[k + 3]));
                 if (kp <= kl * 1.03 || kp < 0.002) continue;
@@ -903,6 +923,11 @@ namespace FormulaSim
                 double den = kp - muLat * q;
                 double vAllow = den <= 1e-6 ? 1e9 : Math.Sqrt(muLat * 9.81 / den);
                 int j = (idx + k * st) % N; double Vj = diveOn ? DiveSpeed(j) : SpeedAt(j);
+                // braking into the corner and turning, the profile already uses the tyres up: a tighter lane there gets the
+                // line's own sideways force, so its speed is the profile's x sqrt(line's curvature / lane's). (The plain
+                // cornering limit above never binds under braking, so a lane joining the line at the turn-in was driven at the
+                // line's speed: Dec 12. Not for the attacker's lane: 11 races, half the passes on the player with it)
+                if (kl >= 0.0015 && line.phase[j] < 0 && mode != 1) vAllow = Math.Min(vAllow, Vj * Math.Sqrt(kl / kp));
                 if (vAllow >= Vj) continue;
                 // brake for it as the profile brakes for its own speed there (same deceleration, so the same distance
                 // lost: v^2 = V^2 - (Vj^2 - vAllow^2)), never above what a gentle 0.7 g-share stop would allow
