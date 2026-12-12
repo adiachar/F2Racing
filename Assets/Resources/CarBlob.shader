@@ -42,7 +42,7 @@ Shader "F2/CarBlob"
     #include "Grade.cginc"
     sampler2D _MainTex, _SoftTex; float4 _SoftTex_TexelSize; float _Ghost;
     float4 _BlobSun, _ShadowCol, _SoftRect, _SoftP, _SkyArea, _SoftK, _SoftTrk, _SoftTrkB;
-    float4 _F2RoadAmb, _F2SunLin;
+    float4 _F2RoadAmb, _F2SunLin; float _F2CarShadeKeep;
     sampler2D _F2RoadShadow; float4 _F2RoadShadowP, _F2RoadShadowQ; // (RoadShadow.cs globals)
     struct appdata { float4 vertex : POSITION; };
     struct v2f
@@ -105,7 +105,9 @@ Shader "F2/CarBlob"
         float a = tex2D(_MainTex, i.uv.xy).a;
         float c = 0.0;
         float rs = i.sk.w > 0.5 ? RoadSun(i.trk) : 1.0;
-        float s = i.sk.x * rs, on = i.sk.y * rs;   // a shaded patch of road: no sun to take away, the sky shade only
+        // a shaded patch of road: no sun to take away, the sky shade only. _F2CarShadeKeep (trial, DebugShots cshkeep=,
+        // 0 in the game): 1 = the car's sun shadow drawn over tree / stand shade too (Adi, Dec 13: "try it once")
+        float s = i.sk.x * lerp(rs, 1.0, _F2CarShadeKeep), on = i.sk.y * rs;
         if (s > 0.001)
         {
             float2 b = tex2Dlod(_SoftTex, float4(i.uv.zw, 0.0, _SoftP.w)).rg;   // look round: is anything casting here?
