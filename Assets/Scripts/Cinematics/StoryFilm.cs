@@ -13,15 +13,15 @@
 //    acted by FilmActor.cs (a natural stand, calm IK gestures; never the Celebrate clip, which danced), the game's own
 //    pit people are switched off for the film (only the cast stands in the garage), everyone is kept a body apart and
 //    out of the cars, and the camera is kept out of people.
-//      SCrash       PROLOGUE, twenty years ago: rain and a cold dusk grade. Teo Varga's navy car (white centre stripe) and
+//      SCrash       PROLOGUE, twenty years ago: rain and a cold dusk grade. Teo Varga's car in the player's team colours (Adi, Dec 12) and
 //                   the violet-and-gold Tavrin car side by side into the circuit's showcase corner (the longest bend in the
 //                   second half of the lap, as PreRace). Long lens from the outside of the entry; then slow motion (0.3x)
 //                   from a low camera tracking alongside on the inside, wheel to wheel: the Tavrin car dives up the
 //                   inside, contact (a flash, a jolt, carbon chips thrown off); then over the outside wall: Teo's car spins
 //                   into the barrier, two marshals wave yellow flags, the Tavrin car drives away.
-//      SAftermath   Teo's car stopped at the wall in the rain, Teo (navy overalls, an old driver's helmet) beside it,
+//      SAftermath   Teo's car stopped at the wall in the rain, Teo (the team's overalls, his white helmet) beside it,
 //                   looking at it, then up the road after Raske; low and long from the road, then a crane up and away.
-//      SHelmet      "Last winter": today, dry. The player alone at his car in the box, Teo's old helmet (white, navy crown)
+//      SHelmet      "Last winter": today, dry. The player alone at his car in the box, Teo's old helmet (white, the team colour on its crown)
 //                   in both hands: wide from the lane, over his shoulder onto the helmet, his face as he looks up.
 //      SRival       the Tavrin box: their car, two mechanics at the wheels, Viktor (Nico in the junior tiers) in Tavrin
 //                   black, arms folded: wide over the car, then low on him; he turns from his car to the lens.
@@ -36,7 +36,7 @@
 //      SEstablish   a chapter: the team's box from a descending crane, then low on the car's nose; the two drivers talk
 //                   by their car.
 //      SRivalLeaves the Tavrin car pulls out of its box and drives off down the lane past a low camera.
-//      SMemory      a memory of Teo: his navy car alone through the showcase corner (cold grade): outside, onboard from
+//      SMemory      a memory of Teo: his car (the team's colours) alone through the showcase corner (cold grade): outside, onboard from
 //                   the roll hoop, low on the inside.
 //      SDebrief     Lena, arms folded, and the player, head down, his team-mate's hand on his shoulder: wide from the
 //                   lane, then close on him.
@@ -49,7 +49,7 @@
 //    The garage scenes use the player's box (PitGarage.BayOrder: the box nearest the start line, as PitCrew) and the
 //    Tavrin box (PitGarage.TeamBay team 0) of the loaded circuit; without a pit building the same layouts stand on the
 //    main straight. The player's own car model is used (posed, its driver hidden while he is on foot); the other cars
-//    are the rivals' merged LOD cars (CarModel.CreateFromAsset("Car/car_lod")) in the Teo / Tavrin liveries.
+//    are the full car too (Car: at most two, kept for the film), each with its own driver in its livery and helmet.
 //  * Cost: runs only in the menu (the career page) or in shot mode; while it runs the game is paused as on any menu
 //    page, the studio is released and the main camera draws the circuit, the rivals left from the last race are hidden.
 //    Each beat builds only what it shows (<= 6 rigs, <= 2 extra cars, a shadow mesh, props, 16 debris chips in one mesh)
@@ -271,11 +271,11 @@ public partial class GameManager
             savedWeather = Weather.Index;
             bool season = Season.Active && Season.Data != null && Season.Data.team >= 0 && Season.Data.team < Season.Teams.Count;
             team = PlayerSuit.Current; // (the team he joined, or his own livery: PlayerSuit)
-            // navy with a white centre stripe: a brighter navy than a modern livery (the wet clear coat mirrors the grey sky)
-            // and a navy edge line, so only the stripe and the wings are white
-            teo = new Livery("Varga", new Color(0.05f, 0.13f, 0.46f), new Color(0.93f, 0.93f, 0.95f), new Color(0.03f, 0.07f, 0.26f), 3);
-            // the Raskes' team (Livery.Teams[0], Tavrin): its own livery
-            raskeTeam = Livery.Teams[0];
+            // Teo raced for the player's team (Adi, Dec 12: the flashback is about the same team and its car): its colours
+            teo = team;
+            // the Raskes' team (Livery.Teams[0], Tavrin): its own livery (another team's if the player drives for Tavrin, so
+            // the two cars of the crash never look alike)
+            raskeTeam = Livery.Teams[0].name == team.name && Livery.Teams.Length > 1 ? Livery.Teams[1] : Livery.Teams[0];
             marshal = new Livery("Marshal", new Color(1f, 0.42f, 0.05f), new Color(0.95f, 0.95f, 0.95f), new Color(0.1f, 0.1f, 0.1f));
             // the pit crew pack (People2/people4: the mechanics in team overalls and crew helmets) loads on first use: here,
             // before the first frame, so no beat hitches on it
@@ -579,14 +579,14 @@ public partial class GameManager
             {
                 case StoryCard.SCrash:
                 case StoryCard.SAftermath:
-                    carT = Car(teo);
-                    if (sc == StoryCard.SCrash) { carA = Car(raskeTeam); debris = new Debris(root.transform, DebrisMat(), 16, 7); }
+                    carT = Car(teo, TeoHelmet, sc == StoryCard.SCrash); // (after the crash Teo stands beside it: the seat is empty)
+                    if (sc == StoryCard.SCrash) { carA = Car(raskeTeam, RivalHelmet, true); debris = new Debris(root.transform, DebrisMat(), 16, 7); }
                     else { teoA = Teo(); }
                     mar1 = Marshal(311); mar2 = Marshal(733);
                     if (mar2 != null) mar2.phase = 0.45f;
                     break;
                 case StoryCard.SMemory:
-                    carT = Car(teo);
+                    carT = Car(teo, TeoHelmet, true);
                     break;
                 case StoryCard.SHelmet:
                     useModel = true;
@@ -594,20 +594,20 @@ public partial class GameManager
                     break;
                 case StoryCard.SRival:
                 {
-                    carA = Car(raskeTeam);
+                    carA = Car(raskeTeam, RivalHelmet, false); // (parked in its box, Viktor beside it)
                     riv = Rival(c.who == StoryCard.Nico);
                     m1 = Crew(501, raskeTeam); if (m1 != null) Kneel(m1);
                     m2 = Crew(502, raskeTeam); if (m2 != null) { Kneel(m2); m2.phase = 1.1f; }
                     break;
                 }
                 case StoryCard.SRivalLeaves:
-                    carA = Car(raskeTeam);
+                    carA = Car(raskeTeam, RivalHelmet, true);
                     m1 = Crew(511, raskeTeam);
                     m2 = Engineer(512, raskeTeam, false);
                     break;
                 case StoryCard.SPitLane:
                     useModel = true; driverIn = true;
-                    carM = Car(team); // (the team-mate's car: both cars go out)
+                    carM = Car(team, MateHelmet(team), true); // (the team-mate's car: both cars go out)
                     m1 = Crew(611, team); m2 = Crew(612, team); m3 = Crew(613, team);
                     lena = Lena();
                     break;
@@ -643,7 +643,7 @@ public partial class GameManager
 
         void ClearBeat()
         {
-            for (int i = 0; i < cars.Count; i++) if (cars[i] != null) Object.Destroy(cars[i].gameObject);
+            for (int i = 0; i < cars.Count; i++) if (cars[i] != null) cars[i].gameObject.SetActive(false); // (back to the pool)
             cars.Clear(); carT = carA = carM = null;
             if (blobs != null) { blobs.Destroy(); blobs = null; }
             if (debris != null) { debris.Destroy(); debris = null; }
@@ -660,11 +660,36 @@ public partial class GameManager
         }
 
         // ---------------------------------------------------------------- the cast
-        CarModel Car(Livery l)
+        // a car of the film: the full car, the same model as the player's (Adi, Dec 12: the light rival copy showed holes in
+        // its body and a patchy halo up close), with its own driver (DriverModel) in the livery and his own helmet, or an
+        // empty seat. At most two besides the player's, built on first use and kept for the film (hidden between beats, so
+        // no beat loads the car again), destroyed at its end; never the reflection probe's target (that stays the player's car)
+        readonly List<CarModel> pool = new List<CarModel>(2);
+        static readonly Color RivalHelmet = new Color(0.95f, 0.78f, 0.12f);
+        CarModel Car(Livery l, Color helmet, bool seated)
         {
-            var c = CarModel.CreateFromAsset("Car/car_lod", l.primary, true);
-            if (c == null) return null;
-            c.SetLivery(l); cars.Add(c);
+            CarModel c = null;
+            for (int i = 0; i < pool.Count && c == null; i++) if (pool[i] != null && !cars.Contains(pool[i])) c = pool[i];
+            if (c == null)
+            {
+                var envT = CarEnv.Target;
+                c = CarModel.CreateFromAsset("Car/car");
+                if (c == null) return null;
+                var et = c.GetComponent<CarEnvTarget>(); if (et != null) Object.DestroyImmediate(et);
+                CarEnv.Target = envT;
+                pool.Add(c);
+            }
+            c.gameObject.SetActive(true);
+            c.SetLivery(l);
+            var dm = c.GetComponentInChildren<DriverModel>(true); // (at a beat's start only)
+            if (dm != null)
+            {
+                dm.OwnHelmet(l, helmet);
+                var smr = dm.GetComponent<SkinnedMeshRenderer>(); if (smr != null) smr.enabled = seated;
+            }
+            if (c.helmet != null) c.helmet.gameObject.SetActive(seated);
+            c.SetBrake(false);
+            cars.Add(c);
             return c;
         }
         FilmActor Person(int body, int gear, string name, float scale, bool solve)
@@ -694,7 +719,7 @@ public partial class GameManager
         }
         static float Lum(Color c) => 0.3f * c.r + 0.59f * c.g + 0.11f * c.b;
         static Color MateHelmet(Livery l) => Lum(l.secondary) > 0.45f ? l.secondary : Lum(l.accent) > 0.45f ? l.accent : new Color(0.92f, 0.92f, 0.93f);
-        // Teo twenty years ago: the game's race driver in his navy and white, his white helmet on, visor down
+        // Teo twenty years ago: the game's race driver in the team's colours, his white helmet on, visor down
         FilmActor Teo()
         {
             if (People.DriverBody >= 0)
@@ -848,7 +873,7 @@ public partial class GameManager
             Quad(v, c, t, new Vector3(lo.x, hi.y, hi.z), new Vector3(hi.x, hi.y, hi.z), new Vector3(hi.x, hi.y, lo.z), new Vector3(lo.x, hi.y, lo.z), col, col); // top
             Quad(v, c, t, new Vector3(lo.x, lo.y, lo.z), new Vector3(hi.x, lo.y, lo.z), new Vector3(hi.x, lo.y, hi.z), new Vector3(lo.x, lo.y, hi.z), col, col); // bottom
         }
-        // Teo's old helmet (white, a navy crown) in the player's hands: the pack driver's own helmet mesh in Teo's colours
+        // Teo's old helmet (white, the team colour on its crown) in the player's hands: the pack driver's own helmet mesh in Teo's colours
         void HelmetProp(FilmActor a)
         {
             Mesh hm = HelmetAlone();
@@ -865,7 +890,20 @@ public partial class GameManager
             var body = People.bodies[People.DriverBody];
             a.helmetFrameInv = Quaternion.Inverse(Quaternion.LookRotation(body.headFwd, body.headUp));
             a.helmetCentre = hm.bounds.center;
+            a.helmetHalfW = HalfWidth(hm, body.headFwd, body.headUp);
             a.prop = go.transform; a.propKind = FilmActor.PropHelmet; a.helmet = 1f;
+        }
+        // the helmet's half width across its sides (its head frame's right axis, from its centre), measured once per mesh
+        static Mesh halfWOf; static float halfW;
+        static float HalfWidth(Mesh hm, Vector3 headFwd, Vector3 headUp)
+        {
+            if (hm == halfWOf) return halfW;
+            Vector3 r = Vector3.Cross(headUp, headFwd); if (r.sqrMagnitude < 1e-8f) return 0.13f;
+            r.Normalize();
+            var v = hm.vertices; Vector3 c = hm.bounds.center; float m = 0f;
+            for (int i = 0; i < v.Length; i++) { float d = Mathf.Abs(Vector3.Dot(v[i] - c, r)); if (d > m) m = d; }
+            halfWOf = hm; halfW = m > 0.05f && m < 0.25f ? m : 0.13f;
+            return halfW;
         }
         // the pack driver's helmet alone: its own mesh row when the pack ships one (DriverHelmet), else the helmet, crown and
         // visor triangles cut once from the worn-helmet hero mesh, in the Head joint's space (the pack is helmet-on only)
@@ -1877,6 +1915,8 @@ public partial class GameManager
             try
             {
                 ClearBeat();
+                for (int i = 0; i < pool.Count; i++) if (pool[i] != null) Object.Destroy(pool[i].gameObject);
+                pool.Clear();
                 var rm = g.rivalModels; var rf = g.rivalFar; var rn = g.rivalNear;
                 for (int i = 0; i < rm.Count; i++)
                 {

@@ -14,7 +14,7 @@
 //     his race engineer beside his car (over the engineer's shoulder: FilmActor talk / nod, BodyClear), leaning on his
 //     car with both hands on the halo and his head bowed (the climb clip held where the hands are on the halo), climbing
 //     in (the climb clip, from his car's front quarter). His car is shown by a stand-in with its own driver model
-//     switched off (the merged rival car has its driver baked into the body): the player's light car (MakePlayerCar)
+//     switched off (the merged rival car has its driver baked into the body): the player's full car (MakePlayerCar)
 //     in his livery, built once for the film; the rival's own models are hidden while it stands in.
 //  3. the player's driver (People.cs rig, the menu driver's look) walks out of the garage to his car (wide from the fast
 //     lane, then from inside the garage over his shoulder), stands at the cockpit edge, puts his helmet on, climbs in
@@ -559,10 +559,12 @@ public partial class GameManager
             for (int i = 2; i > 0; i--) { int j = rng.Next(i + 1); int t = kinds[i]; kinds[i] = kinds[j]; kinds[j] = t; }
             int n = Mathf.Min(3, cand.Count);
             for (int v = 0; v < n; v++) { int j = rng.Next(cand.Count); vigRival[v] = cand[j]; cand.RemoveAt(j); vigKind[v] = kinds[v]; }
-            // the stand-in car: the player's light car with its driver model switched off (a rival car's driver is baked
-            // into its body); not the reflection probe's target (CarEnvTarget: that stays the player's car)
+            // the stand-in car: the player's full car with its driver model switched off (a rival car's driver is baked
+            // into its body); not the reflection probe's target (CarEnvTarget: that stays the player's car). The full car,
+            // not the light one (Adi, Dec 12: up close the light car showed holes in its body, a patchy halo, and its open
+            // halo pillar cut through the climbing driver; the climb clip is fitted to the full car). Built once for the film.
             var envT = CarEnv.Target;
-            vCar = g.MakePlayerCar(false);
+            vCar = g.MakePlayerCar(true);
             if (vCar == null) return;
             var et = vCar.GetComponent<CarEnvTarget>(); if (et != null) Object.DestroyImmediate(et);
             CarEnv.Target = envT;
@@ -851,7 +853,8 @@ public partial class GameManager
             else
             {
                 // along his car to the cockpit (from behind it): he slows, stops, turns to the car and stands as the
-                // menu driver does; a hand on the tub, a look into the cockpit (no hand to the visor: Adi, Dec 7)
+                // menu driver does, a look into the cockpit (no hand to the visor: Adi, Dec 7; no hand to the tub either:
+                // Adi, Dec 12, the hand reaching down by the car read as him fiddling with something)
                 // (in the pit box: straight out of the back of the garage to the car's side, at most WalkV)
                 CarFrame(out Vector3 c, out Vector3 f, out float along);
                 float wt = walkTime;
@@ -874,12 +877,7 @@ public partial class GameManager
                 rig.Apply(pa);
                 Stance(T, stop);
                 var tr = rig.tr; Vector3 right = tr.right, fwd = tr.forward, up = tr.up;
-                // the hand nearer the car's nose on the cockpit rim
                 bool noseLeft = Vector3.Dot(Vector3.Cross(Vector3.up, face), f) < 0f;
-                Vector3 rim = c + f * (along + 0.25f) + outer * 0.5f; rim.y = c.y + 0.68f;
-                float onTub = Smooth((rt - (wt + 0.1f)) / 0.45f);
-                if (helm != null && edgeEnd > 0f) onTub *= 1f - Smooth((T - (edgeEnd - 1.95f)) / 0.3f); // (both hands go to the helmet)
-                rig.Arm(noseLeft, rim, onTub, -face + Vector3.up * 0.3f);
                 // (no hand to the visor: it read as a hand moving inside the helmet, Adi Dec 7; the visor comes down in the
                 // onboard, Gui)
                 const float visor = 0f;
