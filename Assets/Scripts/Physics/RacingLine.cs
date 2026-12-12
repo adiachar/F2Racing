@@ -51,6 +51,7 @@ namespace FormulaSim
         }
 
         // ---------------------------------------------------------------- line (buildRacingLine)
+        public static double KerbIn = 0.7, KerbOut = 0, KerbEase = 12;
         public static RacingLine Build(Track track, double margin = 1.3)
         {
             var pts = track.pts; int N = track.N;
@@ -58,6 +59,29 @@ namespace FormulaSim
             double Lim(int k) => track.halfW == null ? lim : track.halfW[k] - margin; // (variable width: per point)
             var off = new double[N];
             int w(int i) => ((i % N) + N) % N;
+            // Kerbs (Adi, Dec 12): where a side has a kerb the line may use it, the car's centre KerbIn m further out
+            // on the inside of a corner (the unloaded wheels ride the apex kerb) and KerbOut m on the outside (the
+            // loaded wheels on the exit kerb, which grips less); eased in and out over KerbEase m along the track.
+            double[] limL = null, limR = null;
+            if (track.kerbL != null && (KerbIn > 0 || KerbOut > 0))
+            {
+                var rawL = new double[N]; var rawR = new double[N];
+                for (int i = 0; i < N; i++)
+                {
+                    double c = pts[i].curv; bool turn = Math.Abs(c) > 1.0 / 280;
+                    if (track.kerbL[i] > 0) rawL[i] = turn && c > 0 ? KerbIn : KerbOut;
+                    if (track.kerbR[i] > 0) rawR[i] = turn && c < 0 ? KerbIn : KerbOut;
+                }
+                int h = Math.Max(1, (int)Math.Round(KerbEase / track.ds));
+                limL = new double[N]; limR = new double[N];
+                for (int i = 0; i < N; i++)
+                {
+                    double sl = 0, sr = 0, ml = double.MaxValue, mr = double.MaxValue;
+                    for (int k = -h; k <= h; k++) { int j = w(i + k); sl += rawL[j]; sr += rawR[j]; }
+                    for (int k = -h; k <= h; k++) { int j = w(i + k); if (track.kerbL[j] <= 0) ml = 0; if (track.kerbR[j] <= 0) mr = 0; }
+                    limL[i] = ml == 0 ? 0 : sl / (2 * h + 1); limR[i] = mr == 0 ? 0 : sr / (2 * h + 1); // (never out where the kerb ends within reach)
+                }
+            }
             double px(int i) { int k = w(i); return pts[k].x + pts[k].nx * off[k]; }
             double py(int i) { int k = w(i); return pts[k].y + pts[k].ny * off[k]; }
             // Minimise curvature (squared second difference) with Gauss-Seidel + clamping to the track.
@@ -72,7 +96,8 @@ namespace FormulaSim
                         double tx = (-px(i - 2 * s) + 4 * px(i - s) + 4 * px(i + s) - px(i + 2 * s)) / 6;
                         double ty = (-py(i - 2 * s) + 4 * py(i - s) + 4 * py(i + s) - py(i + 2 * s)) / 6;
                         double o = (tx - pts[i].x) * pts[i].nx + (ty - pts[i].y) * pts[i].ny;
-                        double li = Lim(i); off[i] += (Math.Max(-li, Math.Min(li, o)) - off[i]) * 0.7;
+                        double li = Lim(i), lp = li, ln = li; if (limL != null) { lp += limL[i]; ln += limR[i]; }
+                        off[i] += (Math.Max(-ln, Math.Min(lp, o)) - off[i]) * 0.7;
                     }
                 }
                 if (s > 1) for (int i = 0; i < N; i += s) // interpolate the points in between for the next level
