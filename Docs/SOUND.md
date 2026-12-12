@@ -1,0 +1,14 @@
+# Sound lane: how the game's sound is built
+
+Everything is synthesised (no recorded clips), in the audio callback, with no allocation. Files in `Assets/Scripts/Sound/`:
+- `EngineVoices.cs`: the per-class engine numbers (index 0 Premier/F1, 1 Challenger/F2, 2 Rookie/F3). Retuning a car's voice = edit this file only.
+- `EngineAudio.cs`: the player's car: engine, turbo, MGU-K, tyres, wind, kerbs, 3D camera view. `RivalAudio.cs`: the other cars (cheaper copy of the same engine).
+- `TeamRadio.cs`, `Commentary*.cs`: voice lines.
+
+## Hear a change without a phone: Tools/SoundLab
+`cd Tools/SoundLab && dotnet run -c Release -- /tmp/snd [class 0|1|2|all] [view 0,1]` renders the real EngineAudio source
+(Unity stubs in UnityStubs.cs) to WAV: idle, a full-throttle pull through the gears, a lift with downshifts. View 0 chase, 1 cockpit.
+Refactors must be bit-identical: render before and after and `cmp` the files. Delete `bin/` `obj/` after.
+
+## Log
+- 2026-12-12 voices moved to EngineVoices.cs (output bit-identical). Rookie retune v1: fuller 2nd/3rd firing orders, less fundamental boom (band 500 Hz-2 kHz was ~10 dB down; now filled).
