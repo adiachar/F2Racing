@@ -57,6 +57,7 @@ Shader "F2/CarPaint"
         _Under ("Carbon only underneath", Float) = 0
         _Wear ("Tyre wear", Range(0, 1)) = 0
         _Dirt ("Tyre dirt", Range(0, 1)) = 0
+        _PrintBlur ("Tyre print smear (fast wheel: one red ring)", Range(0, 1)) = 0
         _TyreR ("Tyre radius (object units)", Float) = 0.33
         _Dust ("Brake dust", Range(0, 1)) = 0
         _Glow ("Brake disc glow", Color) = (0, 0, 0, 0)
@@ -134,6 +135,16 @@ Shader "F2/CarPaint"
         float side = op.x >= 0.0 ? 1.0 : -1.0;
         float u = frac(0.5 + side * atan2(op.z, op.y) * 0.15915494); // (+: clockwise seen from outside the sidewall; checked on shots of both sides)
         return tex2Dlod(_F2Print, float4(u, v, 0.0, MicroLod(fwm, 10.4))).r;
+    }
+    // A fast wheel shows no words: pb (0..1, CarModel: how far the wheel turns per frame, the same smear as the rim's spokes) blends the
+    // print into ONE soft red ring round the middle of the print area, like the real tyre's colour band at speed. Only the needed side is
+    // computed: a still wheel reads the texture (as before), a fast one skips the texture read and does a few ALU ops (cheaper than before).
+    float TyrePrintB(float3 op, float v, float fwm, float pb)
+    {
+        float c = 0.0, l = 0.0;
+        if (pb < 0.995) c = TyrePrint(op, v, fwm);
+        if (pb > 0.005) l = 0.92 * (1.0 - smoothstep(0.09, 0.21, abs(v - 0.5)));
+        return lerp(c, l, pb);
     }
     // Highlight shoulder for the lit base colour (hue kept: the whole colour is scaled by one factor, so a white stays
     // white and never turns grey or tinted). The grade clips a neutral at ~0.6 (Monza), and sunlit white paint arrives
@@ -303,7 +314,7 @@ Shader "F2/CarPaint"
             UNITY_DEFINE_INSTANCED_PROP(float4, _GlowR)    // rear axle
             UNITY_DEFINE_INSTANCED_PROP(float4, _LightCol) // rear / rain light emission (brake, wet, harvest blink)
             UNITY_DEFINE_INSTANCED_PROP(float4, _StripeCol)// tyre compound stripe
-            UNITY_DEFINE_INSTANCED_PROP(float4, _Axle)     // brake dust front, rear
+            UNITY_DEFINE_INSTANCED_PROP(float4, _Axle)     // brake dust front, rear; tyre print smear front, rear (zw)
             UNITY_DEFINE_INSTANCED_PROP(float4, _TyreWD)   // tyre wear front, dirt front, wear rear, dirt rear
             UNITY_DEFINE_INSTANCED_PROP(float4, _HelmA)    // driver's helmet: shell colour
             UNITY_DEFINE_INSTANCED_PROP(float4, _HelmB)    // driver's helmet: design colour (brow band, centre stripe)
@@ -417,14 +428,13 @@ Shader "F2/CarPaint"
             float _Livery, _Mirror, _Under; // (compared / used in step(): full float, see the note at the top)
             float _Rim, _Cockpit;           // (masks: float)
             half _AO, _Wear, _Dirt, _TyreR, _Dust;
+            float _PrintBlur;               // the tyre print's smear 0..1 (compared: float)
             half4 _Glow;
             half _Coat, _Gloss, _Metal;
             half _CarLit;
             half _Wet;
             half4 _GroundRefl;
             float _F2EnvOn, _F2EnvMix; // (CarEnv.cs; compared: float)
-            float _F2MirrorOn;         // Ultra: live rear-view mirrors (CarMirrors.cs); 0 = the fixed dark glass
-            sampler2D _F2MirrorTex;
             UNITY_DECLARE_TEXCUBE(_F2EnvCube);
             UNITY_DECLARE_TEXCUBE_NOSAMPLER(_F2EnvCube2);
 
@@ -545,7 +555,7 @@ Shader "F2/CarPaint"
                     float pr = MIs(id, 9) * (1.0 - _Far) * step(0.5, _F2PrintK);
                     if (pr > 0.0)
                     {
-                        half cov = (half)TyrePrint(i.op, i.col.g, fwm);
+                        half cov = (half)TyrePrintB(i.op, i.col.g, fwm, lerp(MP(_Axle).w, MP(_Axle).z, front)); // (_Axle zw: the print smear, front / rear)
                         base = lerp(half3(0.015, 0.015, 0.016), base, cov);
                         coatK = lerp((half)0.1, coatK, cov); gloss0 = lerp((half)0.35, gloss0, cov);
                     }
@@ -623,7 +633,7 @@ Shader "F2/CarPaint"
                     // the compound stripe: its own ring of faces on both sidewalls (CarModel.LatheTyre, vertex G = 1), satin
                     // (as the old separate stripe's material); rivals get the same through part ID 9 (MMat)
                     float sb = i.col.g;
-                    if (sb > 0.5 && _F2PrintK > 0.5) sb = TyrePrint(i.op, saturate((r - 0.765) / 0.135), fwm); // the print inside the ring (CarModel.PrintR0 / PrintR1)
+                    if (sb > 0.5 && _F2PrintK > 0.5) sb = TyrePrintB(i.op, saturate((r - 0.765) / 0.135), fwm, _PrintBlur); // the print inside the ring (CarModel.PrintR0 / PrintR1)
                     base = lerp(base, _Color2.rgb, sb);
                     coatK = lerp(coatK, 0.25, sb); gloss0 = lerp(gloss0, 0.5, sb); glossAdd = lerp(glossAdd, 0.0, sb); specK = lerp(specK, 1.0, sb);
                 }
@@ -771,20 +781,6 @@ Shader "F2/CarPaint"
                 fixed4 c = fixed4(col, 1.0);
                 UNITY_APPLY_FOG(i.fogCoord, c);
                 c.rgb = F2Grade(c.rgb); // colour grade + tone curve (Grade.cginc)
-                // Ultra live mirrors (CarMirrors.cs): the glass's front face shows its half of the rear camera's picture
-                // (already graded), flipped as a mirror flips: the left glass (x < 0) the right half of the backward
-                // view (the car's left), its outer edge the far side. ~82% reflective, a little darker at the rim.
-                // The player's car only: the merged rivals keep their plain glass (that picture is the player's view).
-                #if !defined(_MERGED)
-                if (_F2MirrorOn * mir * step(0.0, fs) > 0.5)
-                {
-                    float sm = saturate((abs(i.op.x) - 0.45) / 0.18), vm = saturate((i.op.y - 0.702) / 0.043);
-                    float um = i.op.x < 0.0 ? 0.5 + 0.5 * sm : 0.5 - 0.5 * sm;
-                    float3 mc = tex2D(_F2MirrorTex, float2(um, vm)).rgb;
-                    float rim = saturate(min(min(sm, 1.0 - sm) * 14.0, min(vm, 1.0 - vm) * 10.0));
-                    c.rgb = mc * (0.82 * (0.7 + 0.3 * rim));
-                }
-                #endif
                 return c;
             }
             ENDCG

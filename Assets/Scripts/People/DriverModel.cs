@@ -609,6 +609,16 @@ public class DriverModel : MonoBehaviour
         }
     }
     static Vector4 Lin(Color c) { c = c.linear; return new Vector4(c.r, c.g, c.b, 1f); }
+    // a film driver's own helmet (StoryFilm: Teo, a rival, the team-mate), not the hero's red one: the pack helmet painted
+    // from DriverPalette (shell colour, the livery on the top). Call after SetColours (CarModel.SetLivery). Built at a beat's
+    // start only (one small array), never per frame.
+    public void OwnHelmet(Livery l, Color shell)
+    {
+        if (helmNear == null) return;
+        var pal = new Vector4[People.NReg]; People.DriverPalette(pal, l, shell);
+        var mpb = new MaterialPropertyBlock(); mpb.SetVectorArray("_Pal", pal);
+        helmNear.SetPropertyBlock(mpb); if (helmFar != null) helmFar.SetPropertyBlock(mpb);
+    }
 
     // head angles in degrees (DriverFeel.headPitch / headYaw / headRoll); the hands follow the steering wheel as it is now
     public void Pose(float pitch, float yaw, float roll)

@@ -847,8 +847,13 @@ public partial class GameManager : MonoBehaviour
         // (above ~0.5 rad per frame the eye sees the spokes stand still or run backwards, so the step is capped;
         // the wheels then read as "spinning fast" instead of wobbling)
         float wF = (float)(car.vx / car.cfg.wheelRadius), wRr = double.IsNaN(car.wR) ? wF : (float)car.wR;
-        visF = Mathf.Repeat(visF + Mathf.Clamp(wF * dt, -0.5f, 0.5f), Mathf.PI * 2);
-        visR = Mathf.Repeat(visR + Mathf.Clamp(wRr * dt, -0.5f, 0.5f), Mathf.PI * 2);
+        // a locked front tyre (full brake past the grip) slides on the road and stops turning: the visual front wheels spin down
+        // fast and spin up again when the tyre grips (Adi, Dec 12; visual only, the physics' lockF). A still wheel also shows its print.
+        float wdt = dt > 0f ? dt : shotFreeze ? Time.deltaTime : 0f; // (screenshots: the sim is frozen, the wheels still turn at the shot's kmh=)
+        frontLock += (((car.lockF && car.brake > 0.05) || shotLockF ? 1f : 0f) - frontLock) * Mathf.Min(1f, wdt * (car.lockF || shotLockF ? 14f : 7f));
+        wF *= 1f - frontLock;
+        visF = Mathf.Repeat(visF + Mathf.Clamp(wF * wdt, -0.5f, 0.5f), Mathf.PI * 2);
+        visR = Mathf.Repeat(visR + Mathf.Clamp(wRr * wdt, -0.5f, 0.5f), Mathf.PI * 2);
         // draw the car between the last two physics steps (frames don't line up with the 240 Hz steps;
         // without this the car moved 3, 4 or 5 steps per frame, a small rhythmic judder)
         if ((car.x - px) * (car.x - px) + (car.y - py) * (car.y - py) > 25) { px = car.x; py = car.y; ph = car.heading; pd = car.delta; psi = car.steerIn; } // reset / recover
@@ -1073,7 +1078,7 @@ public partial class GameManager : MonoBehaviour
     static string Fmt(double? t) { if (!t.HasValue) return "--:--.---"; int m = (int)(t.Value / 60); return $"{m}:{t.Value - m * 60:00.000}"; }
 
     // ---------------------------------------------------------------- camera
-    Vector3 camVel, chaseDir; float gLon, gLat, visF, visR, carLit = 1;
+    Vector3 camVel, chaseDir; float gLon, gLat, visF, visR, frontLock, carLit = 1;
     readonly DriverFeel feel = new DriverFeel(); // head / camera motion from the car's forces, steering wheel, shift lights (DriverFeel.cs)
     void LateUpdate()
     {

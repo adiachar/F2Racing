@@ -37,6 +37,7 @@ public sealed class FilmActor
     public Transform prop; public int propKind;           // PropPhone / PropFlag / PropHelmet, placed every Tick
     public const int PropNone = 0, PropPhone = 1, PropFlag = 2, PropHelmet = 3;
     public Quaternion helmetFrameInv = Quaternion.identity; public Vector3 helmetCentre; // (the held helmet's own frame)
+    public float helmetHalfW = 0.13f;   // the held helmet's half width across its sides (m, unscaled), from its mesh
     public const float HelmR = 0.145f;  // the helmet shell's radius (as PreRace)
     Vector3 helmetAt;                   // where the held helmet's centre is this frame
 
@@ -207,20 +208,16 @@ public sealed class FilmActor
         Vector3 helmetC = Vector3.zero;
         if (helmet > 0.001f)
         {
-            // Teo's old helmet cradled in front of him at the waist (Adi: "him remembering his grandfather, hands feel off":
-            // no longer both hands clamped on its sides, fingers up like claws): the left hand under it, palm up, carrying
-            // it; the right hand on its right flank, the palm on the shell and the fingers along it to the front, moving a
-            // little, as a thumb goes over an old helmet. Each palm sits on the shell (its radius and half a glove out).
-            helmetC = pel + up * (0.26f * s) + fwd * (0.36f * s) - right * (0.02f * s);
-            float onShell = (HelmR + 0.022f) * s;
-            Vector3 under = up + fwd * (0.01f / 0.167f);
-            float mL = HandOn(true, helmetC - under * onShell, up, fwd + right * 0.35f, helmet, -right * 0.7f - up * 0.6f);
-            // the helmet rests on the carrying palm where the arm really got to (an arm short of its point would leave the
-            // helmet floating over an empty hand); the other hand then goes onto the shell where it is
-            helmetC = Vector3.Lerp(helmetC, PalmAt(true) + under * onShell, helmet);
-            float stroke = 0.12f * Mathf.Sin(tt * 0.55f);
-            Vector3 d = (right * 0.82f + up * (0.52f + stroke) - fwd * 0.08f).normalized;
-            float mR = HandOn(false, helmetC + d * onShell, -d, fwd - up * 0.35f, helmet, right - up * 0.7f);
+            // Teo's old helmet held in front of him at the waist in both hands, one palm flat on each side of the shell
+            // (Adi, Dec 12: "not held properly, the hand is moving through it": the carrying hand under it and a right hand
+            // stroking over the crown went into the shell). The palms sit on its sides (its own half width, from the mesh,
+            // and half a glove out), the fingers forward along the shell; nothing moves but his breathing. The helmet then
+            // sits between where the two palms really got to, so it never floats or sinks into a hand.
+            helmetC = pel + up * (0.27f * s) + fwd * (0.34f * s);
+            float side = (helmetHalfW + 0.02f) * s;
+            float mL = HandOn(true, helmetC - right * side, right, fwd - up * 0.25f, helmet, -right * 0.8f - up * 0.6f);
+            float mR = HandOn(false, helmetC + right * side, -right, fwd - up * 0.25f, helmet, right * 0.8f - up * 0.6f);
+            helmetC = Vector3.Lerp(helmetC, 0.5f * (PalmAt(true) + PalmAt(false)), helmet);
             helmetAt = helmetC;
             if (People.Rig.AuditOn) PoseAudit.Miss(r, mL, mR); // (shot builds only)
         }

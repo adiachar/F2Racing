@@ -130,6 +130,8 @@ static class MpUiSignIn
     }
 
     static bool prefilled;
+    const string NeedCountry = "Choose your country to continue.";
+    static string countryTried = "";
 
     // the menus' driver name in the racing names' letters: spaces to _, other signs dropped, at most MpNames.Max
     static string NameFrom(string n)
@@ -207,7 +209,17 @@ static class MpUiSignIn
         y += U(14);
         CountryPicker.Field(new Rect(x, y, U(330), U(40)));
         y += U(48);
-        bool can = nc.CanClaim && !claiming && claimWhy.Length == 0 && typed == nc.Text;
+        // the button needs both fields: a name that can be taken and a country (Adi, Dec 12; Menus lane). A racer that
+        // already has a country (Google on a new phone) brings it, so it is not asked again
+        if (MenuProfile.Country == 0 && acc.Country.Length > 0 && acc.Country != countryTried)
+        {
+            countryTried = acc.Country;
+            int c0 = MenuProfile.CountryOf(acc.Country);
+            if (c0 > 0) MenuProfile.SetCountry(c0);
+        }
+        bool nameOk = nc.CanClaim && !claiming && claimWhy.Length == 0 && typed == nc.Text;
+        bool needCountry = MenuProfile.Country == 0;
+        bool can = nameOk && !needCountry;
         if (UiKit.BlackButton(new Rect(x - U(4), y, U(230), U(40)), claiming ? "Taking..." : "Take this name", 14f, can))
         {
             claiming = true;
@@ -221,7 +233,9 @@ static class MpUiSignIn
             });
         }
         y += U(43);
-        if (!showIdeas)   // (with the ideas row the button is where this line is)
+        if (nameOk && needCountry)   // the one thing still missing, said under the dim button
+            UiKit.Text(new Rect(x, y, U(330), U(14)), NeedCountry, UiKit.Semi, 9.5f, UiKit.RedOnInk);
+        else if (!showIdeas)   // (with the ideas row the button is where this line is)
             UiKit.Text(new Rect(x, y, U(330), U(14)), acc.Name.Length == 0 || acc.NameDays == 0 ? "Your first change is free. After that, once every 30 days." : MpNames.Say("wait", acc.NameDays),
                 UiKit.Body, 8.8f, UiKit.InkMuted);
 

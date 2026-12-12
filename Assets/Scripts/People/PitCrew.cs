@@ -903,7 +903,7 @@ public partial class GameManager
             pitTeam[i] = ti; pitLiv[i] = RivalLivery(d.who); if (!mate && !teams.ContainsKey(ti)) teams[ti] = pitLiv[i];
         }
         // (the session's livery, not PlayerSuit.Current: SessionStarted sets that only after this; a career team's own box shut)
-        pitCrew = PitCrew.Create(track.N, SessionLivery(), teams, InSeasonRound ? Season.Data.team : -1);
+        pitCrew = PitCrew.Create(track.N, SessionLivery(), teams, InSeasonRound ? Season.Data.team : QuickTeamNow);   // (QuickTeamNow: the team picked outside the career, -1 = none)
         if (pitCrew != null) pitCrew.onTick = PitCrewTick;
         if (PitLaneOn) for (int i = 0; i < rivals.Count; i++) { rivals[i].pitLane = Lane; rivals[i].pitBay = pitCrew == null ? -1 : pitTeam[i] < 0 ? pitCrew.PlayerBay : pitCrew.TeamBay(pitTeam[i]); }
     }

@@ -6,6 +6,7 @@
 // PACEGRID=3: the slower team-mate finished ahead in 12 % of the pairings with the faster one always in front, 30 %
 // with this; a wider qualifying-like spread over the whole grid put faster cars behind slow ones and doubled the
 // lap-1 pile-ups).
+// skipTeam (Dec 12, Menus lane: the player drives for that team, GameManagerMate.cs): no car of it is picked; null = as before.
 // Built once per session (allocates; never per frame).
 using System;
 using System.Collections.Generic;
@@ -14,19 +15,20 @@ using FormulaSim;
 public static class RivalField
 {
     // count rivals in grid order, team by team from the front (the faster team-mate first; with grid dice, either first)
-    public static List<DriverProfile> Pick(int count, Random grid = null)
+    public static List<DriverProfile> Pick(int count, Random grid = null, string skipTeam = null)
     {
-        var l = PickTeams(count);
+        var l = PickTeams(count, skipTeam);
         if (grid != null)
             for (int k = 0; k + 1 < l.Count; k++)
                 if (l[k].team == l[k + 1].team && l[k] != l[k + 1]) { if (grid.NextDouble() < 0.5) { var x = l[k]; l[k] = l[k + 1]; l[k + 1] = x; } k++; }
         return l;
     }
 
-    static List<DriverProfile> PickTeams(int count)
+    static List<DriverProfile> PickTeams(int count, string skipTeam)
     {
         var l = new List<DriverProfile>(); if (count <= 0) return l;
-        var teams = TeamsByPace(); int T = teams.Count, total = DriverProfile.Grid.Length;
+        var teams = TeamsByPace(skipTeam); int T = teams.Count, total = 0;
+        foreach (var t in teams) total += t.Count;   // (every driver of the grid when no team is skipped)
         if (count >= total)
         {
             foreach (var t in teams) l.AddRange(t);
@@ -46,11 +48,12 @@ public static class RivalField
 
     // the grid's teams, the fastest first (their drivers' average pace, then the best driver, then the name), each
     // with its faster driver first
-    static List<List<DriverProfile>> TeamsByPace()
+    static List<List<DriverProfile>> TeamsByPace(string skipTeam = null)
     {
         var teams = new List<List<DriverProfile>>();
         foreach (var g in DriverProfile.Grid)
         {
+            if (skipTeam != null && g.team == skipTeam) continue;
             List<DriverProfile> t = null;
             foreach (var x in teams) if (x[0].team == g.team) { t = x; break; }
             if (t == null) { t = new List<DriverProfile>(); teams.Add(t); }

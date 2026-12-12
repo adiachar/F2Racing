@@ -351,6 +351,9 @@ namespace FormulaSim
     {
         public const double VscFactor = 0.6, ScFactor = 0.55, ScMax = 50, QueueGap = 9, CarLen = 5.6;
         public const double PitLossSc = 12, PitLossVsc = 15;
+        // the VSC lasts 10-16 s, the last 4 s as "VSC ending" (was 18-33 s with 6 s: Adi Dec 12, cars put back on the track
+        // are ghosts now and hold nobody up, so the long neutral period only cost racing)
+        public const double VscMin = 10, VscVar = 6, VscEndS = 4;
         public Flag flag = Flag.Green;
         public bool yellow; public int yellowIdx = -1;
         public int serial;                      // +1 on every change of flag (the HUD shows a banner)
@@ -412,7 +415,7 @@ namespace FormulaSim
 
         void Set(Flag f) { if (f != flag) { flag = f; flagT = 0; serial++; } }
 
-        void DeployVsc() { Set(Flag.Vsc); vscCount++; vscLeft = 18 + rng.NextDouble() * 15; penalisedThis = false; vscDelta = 0.5; }
+        void DeployVsc() { Set(Flag.Vsc); vscCount++; vscLeft = VscMin + rng.NextDouble() * VscVar; penalisedThis = false; vscDelta = 0.5; }
 
         void DeploySc()
         {
@@ -461,7 +464,7 @@ namespace FormulaSim
             switch (flag)
             {
                 case Flag.Green: case Flag.Yellow: Set(yellow ? Flag.Yellow : Flag.Green); break;
-                case Flag.Vsc: vscLeft -= dt; if (vscLeft < 6) Set(Flag.VscEnding); break;
+                case Flag.Vsc: vscLeft -= dt; if (vscLeft < VscEndS) Set(Flag.VscEnding); break;
                 case Flag.VscEnding: vscLeft -= dt; if (vscLeft <= 0) Set(Flag.Green); break;
             }
             // ---- the safety car: drives the racing line at reduced speed

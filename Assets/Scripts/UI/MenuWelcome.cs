@@ -84,12 +84,14 @@ public sealed partial class MenuUI
         CountryField(new Rect(x, y + U(15), w, U(40)));
         y += U(70);
         float bw = Mathf.Min(UiKit.BlackButtonWidth("Continue", 18f) + U(24), w);
-        if (UiKit.BlackButton(new Rect(sw * 0.5f - bw * 0.5f, y, bw, U(46)), "Continue", 18f, MenuProfile.HasName))
+        if (UiKit.BlackButton(new Rect(sw * 0.5f - bw * 0.5f, y, bw, U(46)), "Continue", 18f, MenuProfile.HasName && MenuProfile.Country > 0))   // both fields (Adi, Dec 12)
         {
             PlayerPrefs.SetInt("profileSet", 1); PlayerPrefs.Save();
             GUIUtility.keyboardControl = 0;
             if (PlayerPrefs.GetInt("customDone", 0) == 0) GoPage(Page.Customize); else GoHome();
         }
+        if (MenuProfile.HasName && MenuProfile.Country == 0)
+            UiKit.Text(new Rect(x, y + U(49), w, U(14)), "Choose your country to continue.", UiKit.Semi, 9.5f, UiKit.Red, TextAnchor.MiddleCenter);
         UiKit.PopAlpha();
     }
 }
