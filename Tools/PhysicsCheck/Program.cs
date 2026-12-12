@@ -653,6 +653,29 @@ if (args.Length > 0 && args[0] == "levels")
     return;
 }
 
+if (args.Length > 0 && args[0] == "weave")
+{
+    // Adi, Dec 12: does weaving (zig-zag) on the formation lap heat the front tyres? 20 s at 100 km/h from 60 C tyres:
+    // straight, a gentle weave, and a hard weave (full understeer), all classes.
+    foreach (int cls in new[] { 0, 1, 2 })
+    {
+        var parts = new List<string>();
+        foreach (var (lab, amp) in new[] { ("straight", 0.0), ("gentle weave", 0.25), ("hard weave", 1.0) })
+        {
+            var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.tyreStart = 60;
+            var car = new FormulaCar(c) { vx = 100 / 3.6 }; double sMax = 0;
+            for (int i = 0; i < 240 * 20; i++)
+            {
+                double st = amp * Math.Sin(2 * Math.PI * i * H / 2.0);
+                car.Step(new CarInput(st, car.vx < 100 / 3.6 ? 0.6 : 0.1, 0), H); sMax = Math.Max(sMax, car.tyreSF);
+            }
+            parts.Add($"{lab}: front surface up to {sMax:F0} C, inside {car.tyreTF:F0} C, rear inside {car.tyreTR:F0} C");
+        }
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {string.Join(" | ", parts)}");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "wearsides")
 {
     // left / right tyre wear (FormulaCar.WearOf): 3 AI laps of each circuit; a clockwise circuit (mostly right-handers)
