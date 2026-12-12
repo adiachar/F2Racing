@@ -150,7 +150,7 @@ namespace FormulaSim
         const double SlowPl = 0.86;       // the player this far under the line's speed there (not pulling away) is driven round like a slow car (Adi, Dec 10: lifting on the line, the car behind slowed with him)
         // the cutback planned: on the car cbRef, for the corner whose braking zone ends at cbEnd (or cbEnd = where he was,
         // already in it), cutting under on its inside cbSide; atkCut: the attack now is one (a failed one keeps the straight's attack)
-        object cbRef; int cbEnd = -1, cbSide; double cbT = -99; bool atkCut, atkFb;
+        object cbRef; int cbEnd = -1, cbSide; double cbT = -99; bool atkCut, atkFb; double atkBlockT;
         // its defence: the car exRef to keep out of the inside (exSide) of the exit of the corner he covered or passed it
         // into; exOn: the exit kept tight now (since exOnT); exDone: decided for this corner
         object exRef; int exSide; double exT = -99, exOnT = -99; bool exOn, exDone;
@@ -205,6 +205,11 @@ namespace FormulaSim
             if (c < 0 || !car.otArmed || cf.ersPower > 0 || sWing[c] > 0.5 || cf.cdAX >= cf.cdA) return 0;
             return 0.6125 * v * v * (cf.cdA - cf.cdAX) / cf.mass;
         }
+
+        // a clearly faster rival (his pace rating YieldD and more over mine: another class of car and driver): no defensive
+        // move and no fight back against him, it only costs both time (1 = race him as anyone, 0 = let him go)
+        const double YieldD = 0.08;
+        double PaceYield(object o) => o is AiDriver od && od.who.pace - who.pace >= YieldD ? 0 : 1;
 
         // the speed profile at point i (as Think's V)
         double SpeedAt(int i) => speedFull == null ? speed[i] : speed[i] + (speedFull[i] - speed[i]) * (double.IsNaN(car.fuel) ? 1 : Clamp(car.fuel / car.cfg.fuelStart, 0, 1));
@@ -511,7 +516,11 @@ namespace FormulaSim
                         look = Math.Max(20, Math.Min(look, sV[atkC] * (Math.Max(0, g - CarLen * 0.5) / Math.Max(0.5, w) + 0.5)));
                         if (atkSlow) look = Math.Min(look, SlowLook(atkC, g, v, w));
                         double slack = SideRoom(atkC, atkSide, v, look);
-                        if (slack < -0.3 && g > 2.0 && atkT > 0.4 && !diveOn)
+                        // he moved across with me and sits in front of my new lane (his one defensive move): held behind him
+                        // there for a quarter of a second, the other side at once (it is open now, and he may not move again)
+                        if (capRef == atkRef && speedCap < v - 0.5 && !diveOn) atkBlockT += dt; else atkBlockT = 0;
+                        bool blocked = atkBlockT > 0.25 && atkSwitch == 0 && brakeDist > v * 0.8;
+                        if ((slack < -0.3 || blocked) && g > 2.0 && atkT > 0.4 && !diveOn)
                         {
                             // the door closed before I had half a car alongside: switch side once (switchback), else tuck in
                             if (atkSwitch == 0 && !inBend && !diveOn && SideRoom(atkC, -atkSide, v, look) > 0.2) { atkSide = -atkSide; atkSwitch = 1; atkT = 0; }
@@ -554,7 +563,7 @@ namespace FormulaSim
             {
                 int c = capCar; double g = sGap[c], vo = sV[c], w = v - vo;
                 double need = 0.25 + 1.0 * (1 - who.aggression);
-                bool fb = sRef[c] == passedBy && simTime - passedByT < (sPl[c] ? FightBackPl : FightBack);
+                bool fb = sRef[c] == passedBy && simTime - passedByT < (sPl[c] ? FightBackPl : FightBack) && PaceYield(sRef[c]) > 0.5;
                 if (fb) need = 0;                                                          // fight back at once
                 // stopped or crawling where cars are fast: around him. Also far slower than the road allows there (35 % under
                 // the line's speed: a player lifting or stopped on the line, Adi Dec 9), not pulling away (not the start),
@@ -587,7 +596,11 @@ namespace FormulaSim
                     canAlong = tR > 1 && w > -0.5 && g - 1.5 < Math.Max(0, w) * 0.5 * tR + 0.5 * dDrs * tR * tR;
                     canDone = canDone || (tR > 1 && w > -0.5 && g + CarLen + 2 < Math.Max(0, w) * 0.5 * tR + 0.5 * dDrs * tR * tR);
                 }
-                bool boxed = g < CarLen + 2.5 + 0.8 * Math.Max(0, w) && w > -0.5;
+                // on his gearbox: as close as the tow's close following lets him sit (s0 + its reaction margin x speed, below)
+                // and held there by it, with speed in hand. (Dec 13: the fixed 2.5 m was closer than that following ever
+                // gets at speed, so a car sat 5 m behind in the tow, on part throttle, down every straight and never moved)
+                bool boxed = w > -0.5 && (g < CarLen + 2.5 + 0.8 * Math.Max(0, w)
+                    || (g < CarLen + 3.5 + (0.04 + 0.04 * (1 - who.aggression)) * v + 0.8 * Math.Max(0, w) && speedCap < v + 1.0 && capCar == c));
                 bool crowd = lap < 2 && seen > 2;   // the lap-1 crowd: none of the two moves below
                 // the run (Dec 10): closing fast on a straight, with more speed than is safe behind him: out and past him with
                 // it, in place of lifting to his speed in his tow (a rival 25 km/h faster on a long straight lifted 15 m behind
@@ -679,7 +692,7 @@ namespace FormulaSim
                     bool committed = (sLat[att] - lateral) * cornerSign > 1.2;                // he is already on the inside: no late block
                     bool needMove = (lateral - cover) * cornerSign < -0.5;
                     // (against the player more often than not, Adi Dec 10: "defend like real people"; same one move, no late block)
-                    if (!committed && needMove && craftRng.NextDouble() < (sPl[att] ? DefPl + (1 - DefPl) * who.aggression : 0.35 + 0.6 * who.aggression))
+                    if (!committed && needMove && craftRng.NextDouble() < (sPl[att] ? DefPl + (1 - DefPl) * who.aggression : 0.35 + 0.6 * who.aggression) * PaceYield(sRef[att]))
                     { mode = 2; defOff = cover - line.off[idx]; defSide = cornerSign; defT = simTime; defCorner = false; defMoves++; }
                     // covered or not, he is the one who may cut back under on the exit
                     exRef = sRef[att]; exSide = cornerSign; exT = simTime; exDone = false;
