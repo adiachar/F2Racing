@@ -123,7 +123,7 @@ public partial class GameManager
         struct Shot { public K k; public float t0, dur; public Cap cap; public int arg; }
 
         // timings (s)
-        const float DFlyCorner = 2.4f, DFlyGrid = 2.6f, DGarage = 2.2f, DGridWalk = 2.8f, DEdge = 1.9f, DCockpit = 3.8f;
+        const float DFlyCorner = 2.4f, DFlyGrid = 2.6f, DGarage = 2.2f, DGridWalk = 2.8f, DEdge = 4.4f, DCockpit = 3.8f;
         const float DFlyPits = 3.0f, DVig = 2.6f, DBoxWalk = 3.2f, DWalk2 = 2.0f, DLaneOut = 5.0f, DPlayerOut = 4.6f; // (full, with a pit lane)
         const float WalkV = 1.55f;          // m/s, the garage walk at most
         const float TvMain = 2.4f, Handover = 1.6f;
@@ -887,6 +887,13 @@ public partial class GameManager
                 rig.LookAt(head + Flat(dir) * 4f, 0.35f * (1f - stop));
                 rig.LookAt(cockpit, 0.85f * Smooth((rt - (wt - 0.6f)) / 0.8f) * (1f - visor));
                 rig.LookAt(head + fwd * 3f + up * 0.05f, 0.5f * visor);
+                // (Adi, Dec 12) at his car he stands still and looks up at the sky for a moment, as if to God, or to Teo;
+                // then down into the cockpit, and he climbs in (the edge shot is that long for it: DEdge)
+                if (edgeEnd > 0f)
+                {
+                    float sky = Smooth((T - (edgeEnd - 3.9f)) / 0.8f) * (1f - Smooth((T - (edgeEnd - 1.8f)) / 0.7f));
+                    rig.LookAt(head + Flat(face) * 1.2f + Vector3.up * 3f, sky);
+                }
                 // the helmet: carried in the outer hand, then on (lifted out in front, over the head and down)
                 if (helm != null)
                 {
