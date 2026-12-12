@@ -742,9 +742,7 @@ public partial class GameManager
             }
             // (with a DriverModel the helmet is its head's stand-in; the code-built car's plain helmet goes with him)
             if (m.helmet != null) m.helmet.gameObject.SetActive(!cockpit && (inCar || dmR != null));
-            bool halo = !(cockpit && !g.haloInCockpit);
-            if (m.haloPillar != null) m.haloPillar.SetActive(halo);
-            if (m.haloHoop != null) m.haloHoop.SetActive(halo);
+            m.HaloPost(!(cockpit && !g.haloInCockpit)); // "Halo in cockpit: Hide": the centre post only (CarModel.HaloPost)
             if (m.cockpitFloor) m.cockpitFloor.SetActive(cockpit);
             if (dmR != null && dmR.enabled != inCar)
             {

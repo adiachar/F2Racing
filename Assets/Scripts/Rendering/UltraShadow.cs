@@ -241,6 +241,7 @@ public sealed class UltraShadow : MonoBehaviour
         if (m.helmet != null && m.helmet.gameObject.activeSelf) p |= 1;
         if (m.haloPillar != null && m.haloPillar.activeSelf) p |= 2;
         if (m.haloHoop != null && m.haloHoop.activeSelf) p |= 4;
+        if (m.HaloPostShown) p |= 16; // (the halo's centre post: its mesh is swapped, not its object)
         if (m.cockpitFloor != null && m.cockpitFloor.activeSelf) p |= 8;
         return p;
     }
