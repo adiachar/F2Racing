@@ -363,7 +363,7 @@ public sealed partial class MenuUI
     // 7 weather, 8 time of day (9 ghost: Practice only)
     static readonly int[] TilesQuickMain = { 5, 2, 3, 4, 7, 8 }, TilesWeekendMain = { 5, 6, 4, 2, 3, 7, 8 }, TilesChampMain = { 0, 3, 5, 7, 8 }, TilesPracticeMain = { 9, 7, 8 };
     static readonly int[] TilesChampMore = { 1, 2, 4 }, TilesNone = { };
-    static readonly string[] CareerLevel = { "Level 1  ·  Apex Rookie", "Level 2  ·  Apex Challenger", "Level 3  ·  Apex Premier" };   // by Season.Tier
+    static readonly string[] CareerLevel = { "Apex Rookie", "Apex Challenger", "Apex Premier" };   // by Season.Tier
     bool setupMore;
     // the lines the Setup and the Car & team steps show about the session (built when a choice changes, not per frame)
     void SetupStrings(int map, int riv)
@@ -431,7 +431,7 @@ public sealed partial class MenuUI
             switch (t)
             {
                 case 0:   // the career's level decides the car (a new career starts at level 1)
-                    SetupTile(r, "Career level", CareerLevel[Season.Active ? Season.Tier : 0], 0, 1, false, 0, ei);
+                    SetupTile(r, "Career class", CareerLevel[Season.Active ? Season.Tier : 0], 0, 1, false, 0, ei);
                     break;
                 case 1:   // the career's team (picked on its contract page)
                     SetupTile(r, "Team", Season.Active && Season.Data != null ? Season.Teams[Mathf.Clamp(Season.Data.team, 0, Season.Teams.Count - 1)] : TeamColours[0], 0, 1, false, 8, ei);

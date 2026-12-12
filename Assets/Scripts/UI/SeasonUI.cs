@@ -749,7 +749,7 @@ public sealed class SeasonUI
     int pickInfoFor = -1; string pickInfo, pickEyebrow, pickNote = ""; string[] teamMate; int[] offers; int rivalTeam;
     const string RivalLock = "RIVAL TEAM";
     const int PickNoteKey = 0x7EA1;
-    static readonly string[] LadderNum = { "1", "2", "3" }, LadderCap = { "Level 1  ·  start here", "Level 2", "Level 3  ·  the title" },
+    static readonly string[] LadderNum = { "R", "C", "P" }, LadderCap = { "You start here", "Next step", "The world title" },
                              LadderName = { "APEX ROOKIE", "APEX CHALLENGER", "APEX PREMIER" };
     static readonly float[] LadderFrac = { 0.4f, 0.66f, 1f };
     bool PickOpen(int t) => t != rivalTeam && !TeamCard.Locked(t);
@@ -790,7 +790,7 @@ public sealed class SeasonUI
         Header(scr, f, hw, pickEyebrow, "Pick your team", note ? pickNote : pickInfo);
         float el = UiKit.Enter(scr, 2);
         UiKit.PushAlpha(el);
-        UiKit.Kicker(new Rect(ladX + U(4), f.top - U(6), 3f * lw, U(13)), "Career level  ·  the top 3 of a season move up", 8.6f);
+        UiKit.Kicker(new Rect(ladX + U(4), f.top - U(6), 3f * lw, U(13)), "Career ladder  ·  the top 3 of a season move up", 8.6f);
         UiKit.PopAlpha();
         for (int k = 0; k < 3; k++)
             TeamCard.Level(new Rect(ladX + k * (lw + lg), f.top + U(9), lw, U(42)), LadderNum[k], LadderCap[k], LadderName[k], null, LadderFrac[k], k == 0, k > 0, null, 0x7E50 + k, el, false);
@@ -813,7 +813,7 @@ public sealed class SeasonUI
                 {
                     MenuProfile.Load();
                     pickNote = rival ? Season.Teams[t] + " is your rival's team: it has no seat for you"
-                                     : Season.Teams[t] + " signs drivers from level " + TeamCard.NeedLevel(t) + "  ·  you are level " + MenuProfile.Level;
+                                     : Season.Teams[t] + " signs drivers from driver level " + TeamCard.NeedLevel(t) + "  ·  you are level " + MenuProfile.Level;
                     UiKit.Mark(PickNoteKey);
                 }
             }

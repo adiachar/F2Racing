@@ -2,7 +2,7 @@
 // chosen with the team logo ... a grid of teams ... currently it's just the input and the user will not know which is
 // the top one and which is the lower one ... some teams are accessible only after certain levels of driver").
 //  * Play > 4 CAR & TEAM (quick race, race weekend, practice; MenuUI.DrawTeamStep): the three car levels in a row from
-//    the lowest to the highest (Level 1 Apex Rookie, 2 Apex Challenger, 3 Apex Premier: the number, power, top speed and
+//    the lowest to the highest (Apex Rookie, Apex Challenger, Apex Premier: a letter, power, top speed and
 //    a bar that grows with the level), and under them the teams as cards: the badge on the team's colour, the name,
 //    the team-mate, five strength marks. The first card is the player's own colours (a tap on it when chosen = the next
 //    of his liveries); the teams follow from the slowest to the fastest.
@@ -64,7 +64,7 @@ public static class TeamCard
             // levels a step (about two races a level at first, eight at level 16)
             need[t] = best < 0.70 ? 1 : best < 0.78 ? 2 : best < 0.88 ? 4 : best < 0.925 ? 7 : best < 0.945 ? 10 : best < 0.98 ? 13 : 16;
             pips[t] = Mathf.Clamp(Mathf.RoundToInt(1f + ((float)best - 0.5f) * 8f), 1, 5);
-            lockLine[t] = "LEVEL " + need[t];
+            lockLine[t] = "DRIVER LV " + need[t];
             nameUp[t] = Livery.Teams[t].name.ToUpperInvariant();
         }
         System.Array.Sort(order, (a, b) => pace[a] != pace[b] ? pace[a].CompareTo(pace[b]) : a.CompareTo(b));   // the slowest first
@@ -80,6 +80,12 @@ public static class TeamCard
     public static string Mate(int team) { Build(); return team >= 0 && team < mate.Length ? mate[team] : ""; }
     public static string LockLine(int team) { Build(); return lockLine[Mathf.Clamp(team, 0, lockLine.Length - 1)]; }
     public static string NameUpper(int team) { Build(); return nameUp[Mathf.Clamp(team, 0, nameUp.Length - 1)]; }
+    // the driver level a car class asks for (CarConfig.ClassNames: 0 Premier, 1 Challenger, 2 Rookie; Adi, Dec 12:
+    // "open challenger after driver level 5 and premier after driver level 7 or 10")
+    public static int ClassNeed(int cls) => cls == 0 ? 10 : cls == 1 ? 5 : 1;
+    public static bool ClassLocked(int cls) { MenuProfile.Load(); return MenuProfile.Level < ClassNeed(cls); }
+    // the fastest class he may drive that is not above cls
+    public static int ClassOpen(int cls) { cls = Mathf.Clamp(cls, 0, 2); while (cls < 2 && ClassLocked(cls)) cls++; return cls; }
     public static int Strength(int team) { Build(); return pips[Mathf.Clamp(team, 0, pips.Length - 1)]; }
     // the menus' accent for a team: its colour in the tables, else (white / grey / black cars) its livery's next colour
     public static Color Accent(int team)
@@ -170,13 +176,12 @@ public static class TeamCard
     {
         r = UiKit.Rise(r, e, 10f);
         UiKit.PushAlpha(e);
-        bool can = tappable && !locked;
-        bool hit = UiKit.Press(r, can, out float p) && can;
+        bool hit = UiKit.Press(r, tappable, out float p) && tappable;   // (a locked card is tapped too: the caller says what it needs)
         float s = UiKit.Smooth(key, chosen ? 1f : 0f, 12f);
         UiKit.Slant(r, Color.Lerp(Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), UiKit.ChosenPanel, s));
         float h = r.height, sl = UiKit.SlantW(h), bw = h * 0.74f + sl, cy = r.center.y;
+        UiKit.Slant(new Rect(r.x, r.y, bw, h), locked ? UiKit.ChipHi : Color.Lerp(UiKit.Chosen, UiKit.Team, s));   // (opaque: a half clear slant shows a seam)
         UiKit.PushAlpha(locked ? 0.5f : 1f);
-        UiKit.Slant(new Rect(r.x, r.y, bw, h), Color.Lerp(UiKit.Chosen, UiKit.Team, s));
         UiKit.Text(new Rect(r.x, r.y, bw, h), num, UiKit.HeavyItalic, 20f, UiKit.Fg, TextAnchor.MiddleCenter);
         if (s > 0.01f)
         {
@@ -186,13 +191,14 @@ public static class TeamCard
         bool wide = r.width >= U(230);
         float rw = wide ? Mathf.Min(U(88), r.width * 0.34f) : 0f, tx = r.x + bw + U(8), tw = r.xMax - sl * 0.6f - U(6) - tx - (wide ? rw + U(8) : 0f);
         float th = Mathf.Max(3f, U(4f)), tsl = UiKit.SlantW(th);
-        Color bar = Color.Lerp(UiKit.InkSoft, UiKit.Team, s);
+        Color bar = locked ? UiKit.RuleStrong : Color.Lerp(UiKit.InkSoft, UiKit.Team, s);
         UiKit.Kicker(new Rect(tx - sl * 0.2f, cy - U(wide ? 17f : 19f), tw, U(12)), caption, Color.Lerp(UiKit.InkSub, UiKit.RedOnInk, s), UiKit.Fit(UiKit.Caps(caption), UiKit.Heavy, wide ? 7.9f : 7.2f, tw, 6.2f) / 0.92f);
         if (wide)
         {
             UiKit.Text(new Rect(tx - sl * 0.42f, cy - U(5), tw, U(20)), nameUpper, UiKit.HeavyItalic, UiKit.Fit(nameUpper, UiKit.HeavyItalic, 12.5f, tw, 8f), UiKit.Fg);
             // the right end: the figures, the bar under them
             float rx = r.xMax - sl * 0.55f - rw - U(8);
+            if (locked && lockText != null) spec = lockText;
             if (spec != null) UiKit.Text(new Rect(rx - sl * 0.1f, cy - U(15), rw, U(13)), spec, UiKit.Semi, UiKit.Fit(spec, UiKit.Semi, 8.8f, rw, 6.5f), UiKit.InkSoft, TextAnchor.MiddleRight);
             var tr = new Rect(rx - sl * 0.45f, cy + U(5), rw + tsl, th);
             UiKit.Slant(tr, UiKit.PaperTrack);
@@ -206,7 +212,7 @@ public static class TeamCard
             UiKit.Slant(new Rect(tr.x, tr.y, Mathf.Max(tsl * 2f, tr.width * Mathf.Clamp01(frac)), th), bar);
         }
         UiKit.PopAlpha();
-        if (locked) { float g = U(10); UiKit.Glyph(new Rect(r.xMax - sl * 0.25f - g - U(7), r.y + U(6), g, g), glyphLock, UiKit.InkSub); }
+        if (locked) { float g = U(10); UiKit.Glyph(wide ? new Rect(tx - sl * 0.2f + tw - g, cy - U(16), g, g) : new Rect(r.xMax - sl * 0.25f - g - U(7), r.y + U(6), g, g), glyphLock, UiKit.InkSub); }
         UiKit.PopAlpha();
         return hit;
     }
@@ -217,7 +223,9 @@ public sealed partial class MenuUI
     // ================================================================== 4 car & team
     public const int StepTeam = 3;
     // by car class (CarConfig.ClassNames: 0 Premier, 1 Challenger, 2 Rookie); the cards show them the other way round
-    static readonly string[] LevelNum = { "3", "2", "1" }, LevelCap = { "Level 3  ·  top", "Level 2", "Level 1" };
+    // (no "Level 1 / 2 / 3" on them: Adi, Dec 12, "confusing if it is driver level or some other level")
+    static readonly string[] LevelNum = { "P", "C", "R" }, LevelCap = { "Top class  ·  fastest", "Middle class", "Entry class" };
+    static readonly string[] LevelLock = { "Driver level 10", "Driver level 5", "" };
     static readonly string[] LevelSpec = { "1,000 hp  ·  350 km/h", "620 hp  ·  325 km/h", "380 hp  ·  295 km/h" };
     static readonly float[] LevelFrac = { 1f, 0.66f, 0.4f };
     static string[] levelName, ownName;
@@ -246,16 +254,17 @@ public sealed partial class MenuUI
             if (qt >= 0) PlayerSuit.SetTeam(qt); else PlayerSuit.SetOwn(li);
             TeamPicked();
         }
+        if (TeamCard.ClassLocked(cls)) cls = TeamCard.ClassOpen(cls);   // (a class above his driver level: the fastest he may drive)
         if (teamLineFor != MenuProfile.Level)
         {
             teamLineFor = MenuProfile.Level;
-            teamLine = "Driver level " + MenuProfile.Level + "  ·  faster teams open as your level rises";
+            teamLine = "Your driver level: " + MenuProfile.Level + "  ·  faster cars and teams open as it rises";
         }
 
         // ---- the car level: lowest to highest, left to right
         float e0 = UiKit.Enter(KeyTeam, 0);
         UiKit.PushAlpha(e0);
-        UiKit.Kicker(new Rect(x0, cTop - U(6), W * 0.4f, U(13)), "Car level", 8.6f);
+        UiKit.Kicker(new Rect(x0, cTop - U(6), W * 0.4f, U(13)), "Car class", 8.6f);
         string cs = map == playgroundIdx ? "Free driving  ·  0-100  ·  top speed" : ctaSub;
         UiKit.Text(new Rect(x0 + W * 0.4f, cTop - U(7), W * 0.6f, U(14)), cs, UiKit.Heavy, UiKit.Fit(cs, UiKit.Heavy, 9.5f, W * 0.55f, 7.5f), UiKit.InkSub, TextAnchor.MiddleRight);
         UiKit.PopAlpha();
@@ -263,8 +272,12 @@ public sealed partial class MenuUI
         for (int k = 0; k < levelName.Length; k++)
         {
             int c = levelName.Length - 1 - k;   // the class of the k-th card (Rookie first)
-            if (TeamCard.Level(new Rect(x0 + k * (lw + lg), ly, lw, lh), LevelNum[c], LevelCap[c], levelName[c], LevelSpec[c], LevelFrac[c], c == cls, false, null, 0x7E40 + c, UiKit.Enter(KeyTeam, 1 + k)) && c != cls)
-                cls = c;
+            bool cl = TeamCard.ClassLocked(c);
+            if (TeamCard.Level(new Rect(x0 + k * (lw + lg), ly, lw, lh), LevelNum[c], LevelCap[c], levelName[c], LevelSpec[c], LevelFrac[c], c == cls, cl, LevelLock[c], 0x7E40 + c, UiKit.Enter(KeyTeam, 1 + k)) && c != cls)
+            {
+                if (!cl) cls = c;
+                else { teamNote = CarConfig.ClassNames[c] + " opens at driver level " + TeamCard.ClassNeed(c) + "  ·  you are level " + MenuProfile.Level; UiKit.Mark(TeamNoteKey); }
+            }
         }
 
         // ---- the team: his own colours, then the teams from the slowest to the fastest, six a row
