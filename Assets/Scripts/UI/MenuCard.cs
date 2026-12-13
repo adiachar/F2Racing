@@ -171,9 +171,10 @@ public sealed partial class MenuUI
         float x0 = f.x0, x1 = f.x1;
         float e0 = UiKit.Enter(KeyCard, 0, 0.05f, 0.45f), e1 = UiKit.Enter(KeyCard, 1, 0.05f, 0.45f);
         // ---- left: the card itself, as others see it
-        float ch = f.foot - f.top + U(36), cw = ch * CardAspect;
+        // the card takes the left column from under the masthead to the bottom (Back is the system back and Done)
+        float ct = f.head + U(4), ch = f.bottom - U(14) - ct, cw = ch * CardAspect;
         UiKit.PushAlpha(e0);
-        DriverCard(UiKit.Slide(new Rect(x0 + U(6), f.top - U(10), cw, ch), e0, -24f), c);
+        DriverCard(UiKit.Slide(new Rect(x0 + U(6), ct, cw, ch), e0, -24f), c);
         UiKit.PopAlpha();
 
         // ---- right: the pickers
@@ -214,6 +215,7 @@ public sealed partial class MenuUI
             if (sel) UiKit.Slant(UiKit.SlantGrow(r, U(3)), UiKit.Fg, CardLean);
             UiKit.Slant(r, st == 0 ? new Color(0.31f, 0.32f, 0.36f) : st >= 5 ? CardGold : StatusCol[st], CardLean);
             var ir = UiKit.SlantGrow(r, -Mathf.Max(1f, U(1.5f)), CardLean);
+            UiKit.Slant(ir, UiKit.Chip, CardLean);
             if (!open) UiKit.PushAlpha(0.4f);
             CardBackground(ir, i);
             if (!open) UiKit.PopAlpha();
@@ -226,7 +228,6 @@ public sealed partial class MenuUI
         }
         UiKit.PopAlpha();
         if (UiKit.Link(new Rect(x1 - U(110), f.actY - U(22), U(110), U(44)), "Done  ›", "", true, 13f, TextAnchor.MiddleRight)) GoHome();
-        if (UiKit.Link(new Rect(x0, f.actY - U(22), U(110), U(44)), "‹  Back", "Home")) GoHome();
     }
 
     // ---- Home's strip of your card (in the driver block, where the ratings were): picture, status emblem, title and level,
