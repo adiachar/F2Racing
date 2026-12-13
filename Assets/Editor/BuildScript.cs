@@ -159,7 +159,23 @@ public static class BuildScript
             else PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
             Debug.Log($"[F2] Play bundle: version code {PlayerSettings.Android.bundleVersionCode}, version {PlayerSettings.bundleVersion}, target SDK {(int)PlayerSettings.Android.targetSdkVersion}, keystore set {!string.IsNullOrEmpty(ks)}, alias set {!string.IsNullOrEmpty(PlayerSettings.Android.keyaliasName)}");
         }
-        else EditorUserBuildSettings.buildAppBundle = false;
+        else
+        {
+            EditorUserBuildSettings.buildAppBundle = false;
+            // test APKs: the same upload key when the workflow gives it (build.yml), so each new APK installs over the last
+            // one; without it Unity makes a new throwaway debug key every cloud build and the phone refuses the update
+            string ks = target == BuildTarget.Android ? Env("F2_KEYSTORE_PATH", "ANDROID_KEYSTORE_NAME") : null;
+            if (!string.IsNullOrEmpty(ks) && System.IO.File.Exists(ks))
+            {
+                PlayerSettings.Android.useCustomKeystore = true;
+                PlayerSettings.Android.keystoreName = ks;
+                PlayerSettings.Android.keystorePass = Env("F2_KEYSTORE_PASS", "ANDROID_KEYSTORE_PASS");
+                PlayerSettings.Android.keyaliasName = Env("F2_KEY_ALIAS", "ANDROID_KEYALIAS_NAME");
+                PlayerSettings.Android.keyaliasPass = Env("F2_KEY_PASS", "ANDROID_KEYALIAS_PASS");
+                Debug.Log("[F2] APK signed with the upload key");
+            }
+            else if (target == BuildTarget.Android) Debug.Log("[F2] APK signed with a throwaway debug key (no upload key given)");
+        }
         Debug.Log($"[F2] Building {target} -> {path}");
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {

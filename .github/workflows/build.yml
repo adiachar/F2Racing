@@ -87,6 +87,16 @@ jobs:
           targetPlatform: ${{ matrix.targetPlatform }}
           buildName: F2Racing
           buildMethod: BuildScript.Build
+          # one fixed signing key for test APKs too (secrets F2_KEYSTORE_B64 / _PASS, F2_KEY_ALIAS / _PASS), so a new APK
+          # installs over the last one (a throwaway debug key per build made the phone refuse every update). WebGL ignores it.
+          androidKeystoreName: f2upload.keystore
+          androidKeystoreBase64: ${{ secrets.F2_KEYSTORE_B64 }}
+          androidKeystorePass: ${{ secrets.F2_KEYSTORE_PASS }}
+          androidKeyaliasName: ${{ secrets.F2_KEY_ALIAS }}
+          androidKeyaliasPass: ${{ secrets.F2_KEY_PASS }}
+      - name: Remove the decoded keystore from the workspace
+        if: always()
+        run: sudo rm -f f2upload.keystore
       - uses: actions/upload-artifact@v4
         with:
           name: F2Racing-${{ matrix.targetPlatform }}
