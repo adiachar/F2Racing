@@ -50,7 +50,10 @@ function rpcFriendAdd(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkru
         if (edgeCount(nk, target, [FS_GOT]) >= FRIEND_ASKS_MAX) return JSON.stringify({ ok: false, why: "theirs" });
     } else if (edgeCount(nk, target, [FS_FRIENDS, FS_SENT]) >= FRIENDS_MAX) return JSON.stringify({ ok: false, why: "theirs" });
     nk.friendsAdd(userId, ctx.username || "", [target], [], {});
-    return JSON.stringify({ ok: true, fs: friendState(nk, userId, target) });
+    // two players asking each other at the same moment: one request lands as "they asked you"; asking is accepting
+    let now = friendState(nk, userId, target);
+    if (now === FS_GOT) { nk.friendsAdd(userId, ctx.username || "", [target], [], {}); now = friendState(nk, userId, target); }
+    return JSON.stringify({ ok: true, fs: now });
 }
 
 // mp_friend_remove: {id} -> {ok, fs: -1}

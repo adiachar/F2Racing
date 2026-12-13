@@ -87,9 +87,11 @@ function rpcCardSet(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunt
     if (races < Number(old.races) || wins < Number(old.wins) || podiums < Number(old.podiums) || level < Number(old.level) ||
         wins - Number(old.wins) > dRaces || podiums - Number(old.podiums) > dRaces || (level - Number(old.level) > 3 * Math.max(dRaces, 0) + 1 && Number(old.races) > 0))
         return JSON.stringify({ ok: false, why: "bad" });
-    nk.sqlExec("UPDATE f2_card SET num = $2, helmet = $3, avatar = $4, bg = $5, level = $6, dr = $7, sr = $8, races = $9, wins = $10, podiums = $11, updated_at = now() WHERE user_id = $1",
+    // the same checks again inside the write (two saves at once can't move a number down)
+    const res = nk.sqlExec("UPDATE f2_card SET num = $2, helmet = $3, avatar = $4, bg = $5, level = $6, dr = $7, sr = $8, races = $9, wins = $10, podiums = $11, updated_at = now()" +
+        " WHERE user_id = $1 AND races <= $9 AND wins <= $10 AND podiums <= $11 AND level <= $6",
         [userId, num, helmet, avatar, bg, level, dr, sr, races, wins, podiums]);
-    return JSON.stringify({ ok: true });
+    return JSON.stringify(res.rowsAffected > 0 ? { ok: true } : { ok: false, why: "bad" });
 }
 
 // mp_card: {id: Player ID} -> {ok, id, n, cc, num, helmet, avatar, bg, level, dr, sr, races, wins, podiums, rank: {t, dv, rp,
@@ -148,13 +150,14 @@ function rpcCardPhotoSet(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: n
     if (bytes.length > CARD_PHOTO_MAX) return JSON.stringify({ ok: false, why: "size" });
     const sz = jpegSize(bytes);
     if (!sz || sz.w !== CARD_PHOTO_PX || sz.h !== CARD_PHOTO_PX) return JSON.stringify({ ok: false, why: "format" });
-    const day = nk.sqlQuery("SELECT photo_day = CURRENT_DATE AS today, photo_n FROM f2_card WHERE user_id = $1", [userId])[0];
-    const nToday = day.today ? Number(day.photo_n) : 0;
-    if (nToday >= CARD_PHOTOS_A_DAY) return JSON.stringify({ ok: false, why: "day" });
-    // a new photo starts unreported and shown; a hidden one stays hidden until an admin looks (no way around a hide)
-    const rows = nk.sqlQuery("UPDATE f2_card SET photo = $2, photo_ver = photo_ver + 1, photo_day = CURRENT_DATE, photo_n = $3, avatar = $4," +
-        " photo_hidden = CASE WHEN photo_hidden = 2 THEN 2 ELSE 0 END WHERE user_id = $1 RETURNING photo_ver",
-        [userId, s, nToday + 1, CARD_AVATAR_PHOTO]);
+    // one statement counts the day and saves (two uploads at once can't both slip under the limit). A new photo starts
+    // unreported and shown; a hidden one stays hidden until an admin looks (no way around a hide).
+    const rows = nk.sqlQuery("UPDATE f2_card SET photo = $2, photo_ver = photo_ver + 1, avatar = $4," +
+        " photo_n = CASE WHEN photo_day = CURRENT_DATE THEN photo_n + 1 ELSE 1 END, photo_day = CURRENT_DATE," +
+        " photo_hidden = CASE WHEN photo_hidden = 2 THEN 2 ELSE 0 END" +
+        " WHERE user_id = $1 AND (photo_day IS DISTINCT FROM CURRENT_DATE OR photo_n < $3) RETURNING photo_ver",
+        [userId, s, CARD_PHOTOS_A_DAY, CARD_AVATAR_PHOTO]);
+    if (!rows.length) return JSON.stringify({ ok: false, why: "day" });
     return JSON.stringify({ ok: true, photo: Number(rows[0].photo_ver) });
 }
 
