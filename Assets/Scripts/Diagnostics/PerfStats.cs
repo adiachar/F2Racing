@@ -73,6 +73,10 @@ public class PerfStats : MonoBehaviour
     readonly HashSet<Material> matSet = new HashSet<Material>(); readonly HashSet<string> varSet = new HashSet<string>();
     readonly List<Material> matTmp = new List<Material>(8); readonly Dictionary<Material, string> varKey = new Dictionary<Material, string>(); // (lead, frame-time investigation: less garbage per refresh)
     readonly StringBuilder sb = new StringBuilder(768);
+    // managed allocation per frame (standing rule: nothing allocated per frame): the heap's growth from the end of one refresh
+    // to the start of the next (so PerfStats' own strings are left out), skipping a window with a garbage collection; the last
+    // 8 windows (about 4 s). Boehm counts in 4 KB blocks, so it reads to about 100 B a frame over that span.
+    long allocEnd = -1; int allocFrame, allocGc, allocI; readonly long[] allocB = new long[8]; readonly int[] allocF = new int[8];
     readonly Dictionary<string, long> otherTop = new Dictionary<string, long>();
     readonly long[] texTopB = new long[4]; readonly string[] texTopN = new string[4]; readonly long[] meshTopB = new long[4]; readonly string[] meshTopN = new string[4]; float meshRdMB; // (debug overlay: biggest meshes, * = CPU copy kept)
     // where the drawn world triangles are: by distance from the camera (box to eye) and outside the corridor (the box
@@ -113,6 +117,9 @@ public class PerfStats : MonoBehaviour
 
     void Refresh(bool full)
     {
+        long hu = UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong(); int fc = Time.frameCount;
+        if (allocEnd >= 0 && System.GC.CollectionCount(0) == allocGc && fc > allocFrame && hu >= allocEnd)
+        { allocB[allocI] = hu - allocEnd; allocF[allocI] = fc - allocFrame; allocI = (allocI + 1) & 7; }
         nextT = Time.unscaledTime + 0.5f;
         var cam = Camera.main; var sv = SectorVisibility.Cur;
         otherTop.Clear();
@@ -193,6 +200,7 @@ public class PerfStats : MonoBehaviour
         if (full || Time.unscaledTime >= nextMem) { nextMem = Time.unscaledTime + 5f; Memory(); }
         text = Line().Replace("  ", "\n");
         lines = 1; for (int k = 0; k < text.Length; k++) if (text[k] == '\n') lines++;
+        allocEnd = UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong(); allocFrame = Time.frameCount; allocGc = System.GC.CollectionCount(0);
     }
 
     void Memory()
@@ -264,6 +272,8 @@ public class PerfStats : MonoBehaviour
         // climbing gcs count between shots (Performance lane, UI checks)
         sb.Append("  heap=").Append((UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong() / 1048576f).ToString("0.0")).Append('/')
           .Append((UnityEngine.Profiling.Profiler.GetMonoHeapSizeLong() / 1048576f).ToString("0.0")).Append("MB gcs=").Append(System.GC.CollectionCount(0));
+        long ab = 0; int af = 0; for (int k = 0; k < 8; k++) { ab += allocB[k]; af += allocF[k]; }
+        sb.Append(" alloc=").Append(af > 0 ? (ab / af).ToString() : "n/a").Append("B/f");
         // frame timing (PerfLab.cs): Unity's CPU / main / render thread / GPU ms, and our own script brackets
         sb.Append("  ms cpu=").Append(Ms(PerfLab.CpuMs)).Append(" main=").Append(Ms(PerfLab.MainMs)).Append(" render=").Append(Ms(PerfLab.RenderMs)).Append(" gpu=").Append(Ms(PerfLab.GpuMs));
         sb.Append("  scripts update=").Append(Ms(PerfLab.UpdateMs)).Append(" ongui=").Append(Ms(PerfLab.GuiMs));
