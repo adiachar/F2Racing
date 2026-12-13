@@ -491,6 +491,7 @@ public class DebugShots : MonoBehaviour
             else gm.ShotMenuPage(menuPage, q);
             float ts = Time.realtimeSinceStartup; int f0 = Time.frameCount;
             while (Time.frameCount - f0 < 8 || Time.realtimeSinceStartup - ts < settle + warm) yield return null;
+            PerfStats.ShotLog("s=0 cam=menu-" + menuPage); // stats=1: the menu page's frame time, draws and memory (UI checks on a low-end profile)
             Title("SHOT_READY 0 1 s=0 cam=" + menuPage);
             float tr = Time.realtimeSinceStartup;
             if (ack) { while (ShotsAck() < 0 && Time.realtimeSinceStartup - tr < ackTimeout) yield return null; }
