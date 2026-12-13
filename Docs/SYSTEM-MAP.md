@@ -7,7 +7,7 @@ Changed what you own, added a system or a folder? Fix your line here in the same
 | Lane | Branch | Owns |
 |---|---|---|
 | Builds and merges (single merger) | `claude/project-thread-hprsk9` | `.github/`, `Assets/Editor/BuildScript.cs`, merging to `main`, this map |
-| Performance | `claude/project-thread-yaei7k` | `Docs/PERFORMANCE.md`, frame pacing, `Rendering/RenderScale.cs` perf knobs, phone profile checks for every UI build |
+| Performance | `claude/project-thread-yaei7k` | `Docs/PERFORMANCE.md`, `Tools/PerfAudit` (perf gates, `lowend.py` low-end UI check), frame pacing, `RenderScale` perf knobs; small shared edits in the `PerfStats` / `PerfLab` / `DebugShots` diagnostics; low-end phone numbers for every UI build |
 | Car physics | (frozen) | `Physics/*`: nobody changes it unless Adi asks; `Tools/PhysicsCheck` golden must stay identical |
 | AI and race flow | `claude/rivals-*` | `Physics/AiDriver.cs`, `Physics/AiRacecraft.cs` (decisions only), `Race/` (race control, penalties, retire) |
 | Cars | `claude/project-thread-cxll40` | `Car/` (except `CarSunShadow.cs`: Lighting), `Assets/Resources/CarPaint.shader`, tyres' look |
