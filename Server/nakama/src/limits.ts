@@ -48,3 +48,7 @@ function limitRoomCode(nk: nkruntime.Nakama, who: string): boolean {
 function limitInvite(nk: nkruntime.Nakama, who: string): boolean {
     return overLimit(nk, who, "inv60", 20, 60) || overLimit(nk, who, "invd", 500, 86400);
 }
+// ranked (ranked.ts): the rank and the boards (the ranked page asks for both when it opens, and after a race)
+function limitRank(nk: nkruntime.Nakama, who: string): boolean {
+    return overLimit(nk, who, "rnk10", 12, 10) || overLimit(nk, who, "rnkh", 900, 3600);
+}

@@ -43,17 +43,19 @@ interface RoomSeat {
     finishMs: number;               // race time the phone reported, 0 = none yet, -1 = did not finish
     car: Uint8Array | null;         // the newest car packet of this race (CAR_BYTES), fresh: not sent on yet
     carFresh: boolean; carX: number; carY: number; carBad: number;
+    carProg: number;                // laps done (+ fraction) in this car's newest packet: a ranked finish needs the full distance
     watch: boolean;                 // a viewer: no seat on the grid (in RoomState.watch, never in seats)
+    rp: number;                     // ranked rooms: the driver's RP when joining (matchmaking's room average)
 }
 interface RoomLine { id: string; n: string; t: string; s: number; }
-interface RoomResult { id: string; n: string; cc: string; pos: number; ms: number; xp: number; }
+interface RoomResult { id: string; n: string; cc: string; pos: number; ms: number; xp: number; rk?: any; }
 interface RoomState {
     name: string; track: number; tn: string; laps: number; car: number; max: number;
     priv: boolean; ghost: boolean; code: string; region: string;
     host: string;                   // the host's user ID
     seats: { [userId: string]: RoomSeat };
     watch: { [userId: string]: RoomSeat };    // viewers
-    pending: { [userId: string]: { pid: string; name: string; cc: string; tick: number; w: boolean } };
+    pending: { [userId: string]: { pid: string; name: string; cc: string; tick: number; w: boolean; rp: number } };
     kicked: { [userId: string]: number };     // until this tick
     invited: { [userId: string]: number };    // until this tick
     phase: number; phaseTick: number;
@@ -63,6 +65,9 @@ interface RoomState {
     results: RoomResult[];
     emptyTick: number; born: number;
     dirty: boolean; labelDirty: boolean;
+    // ranked (ranked.ts): no host, no ready; the race starts by itself RANKED_COUNTDOWN_MS after the room has
+    // "min" drivers (startAt, unix ms; 0 = not counting down). uidOf: Player ID -> user ID of the race's drivers.
+    ranked: boolean; min: number; minLap: number; startAt: number; uidOf: { [pid: string]: string };
 }
 
 function roomInt(v: any, lo: number, hi: number, dflt: number): number {
@@ -72,6 +77,11 @@ function roomInt(v: any, lo: number, hi: number, dflt: number): number {
 function roomBool(v: any): boolean { return v === true || v === "true" || v === 1 || v === "1"; }
 
 function roomLabel(s: RoomState): string {
+    if (s.ranked) {
+        let n = 0, sum = 0;
+        for (const k in s.seats) { n++; sum += s.seats[k].rp; }
+        return JSON.stringify({ f2: 1, rk: 1, priv: 1, open: s.phase === PHASE_LOBBY && n < s.max ? 1 : 0, rp: n ? Math.round(sum / n) : 0, n: n, max: s.max, racing: s.phase === PHASE_RACING ? 1 : 0 });
+    }
     let hostName = "", hostCc = "";
     const h = s.seats[s.host];
     if (h) { hostName = h.name; hostCc = h.cc; }
@@ -145,7 +155,8 @@ function roomState(s: RoomState): string {
     for (const k in s.watch) watch.push({ id: s.watch[k].pid, n: s.watch[k].name, cc: s.watch[k].cc });
     return JSON.stringify({
         watch: watch,
-        room: { name: s.name, track: s.track, tn: s.tn, laps: s.laps, car: s.car, max: s.max, priv: s.priv ? 1 : 0, ghost: s.ghost ? 1 : 0, region: s.region },
+        room: { name: s.name, track: s.track, tn: s.tn, laps: s.laps, car: s.car, max: s.max, priv: s.priv ? 1 : 0, ghost: s.ghost ? 1 : 0, region: s.region, rk: s.ranked ? 1 : 0, min: s.min },
+        startAt: s.startAt,
         code: s.code, host: host ? host.pid : "", phase: s.phase, seats: seats,
         results: s.phase === PHASE_RESULTS ? s.results : [], goAt: s.phase === PHASE_RACING ? s.goAt : 0
     });
@@ -153,6 +164,7 @@ function roomState(s: RoomState): string {
 
 // the host left (or never came): the next seat on the grid takes over, a connected one first
 function roomPassHost(s: RoomState, d: nkruntime.MatchDispatcher): void {
+    if (s.ranked) return;                       // a ranked room has no host
     const order = roomOrder(s);
     let next: RoomSeat | null = null;
     for (let i = 0; i < order.length && !next; i++) if (!order[i].away) next = order[i];
@@ -221,7 +233,8 @@ function roomInit(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
         host: String(params.host || ""),
         seats: {}, watch: {}, pending: {}, kicked: {}, invited: {},
         phase: PHASE_LOBBY, phaseTick: 0, chat: [], seed: 0, goAt: 0, raceEnd: 0, gone: [], results: [], grid: [], ghosts: [],
-        emptyTick: 0, born: 0, dirty: false, labelDirty: false
+        emptyTick: 0, born: 0, dirty: false, labelDirty: false,
+        ranked: roomBool(params.ranked), min: roomInt(params.min, 2, ROOM_MAX, 6), minLap: roomInt(params.minLap, 1, 600000, 25000), startAt: 0, uidOf: {}
     };
     return { state: s, tickRate: ROOM_TICK, label: roomLabel(s) };
 }
@@ -235,11 +248,13 @@ function roomJoinAttempt(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: n
     let taken = w ? roomWatchCount(s) : roomCount(s);
     for (const k in s.pending) if (s.pending[k].tick + 5 * ROOM_TICK > tick && k !== uid && s.pending[k].w === w) taken++;
     if (taken >= (w ? ROOM_WATCH_MAX : s.max)) return { state: s, accept: false, rejectMessage: "full" };
-    if (s.priv && uid !== s.host && !(s.invited[uid] > tick) && !(meta && String(meta.code || "").toUpperCase() === s.code))
+    if (s.ranked && (w || s.phase !== PHASE_LOBBY)) return { state: s, accept: false, rejectMessage: "full" };
+    if (s.priv && !s.ranked && uid !== s.host && !(s.invited[uid] > tick) && !(meta && String(meta.code || "").toUpperCase() === s.code))
         return { state: s, accept: false, rejectMessage: "code" };
     const me = playerRead(nk, uid);
     if (!me || !me.name) return { state: s, accept: false, rejectMessage: "name" };
-    s.pending[uid] = { pid: me.code, name: me.name, cc: me.country, tick: tick, w: w };
+    const rp = s.ranked ? rankRead(nk, uid, rankSeason(Date.now())).rp : 0;
+    s.pending[uid] = { pid: me.code, name: me.name, cc: me.country, tick: tick, w: w, rp: rp };
     return { state: s, accept: true };
 }
 
@@ -258,7 +273,7 @@ function roomJoin(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
             const seat: RoomSeat = {
                 p: p, pid: who.pid, name: who.name, cc: who.cc, ready: false, ghost: false, grid: who.w ? -1 : roomFreeGrid(s),
                 ping: -1, away: 0, chatMs: 0, chatN: 0, chatT: 0, pingMs: 0, racing: false, finishMs: 0,
-                car: null, carFresh: false, carX: 0, carY: 0, carBad: 0, watch: who.w
+                car: null, carFresh: false, carX: 0, carY: 0, carBad: 0, carProg: 0, watch: who.w, rp: who.rp
             };
             if (who.w) s.watch[p.userId] = seat; else s.seats[p.userId] = seat;
             roomLine(s, d, "", "", who.name + (who.w ? " is watching" : " joined"), true);
@@ -305,6 +320,7 @@ function roomLoop(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
         const v = roomMsg(m, nk);
         if (!v) continue;
         const isHost = m.sender.userId === s.host;
+        if (s.ranked && m.opCode !== OP_CHAT && m.opCode !== OP_PING && m.opCode !== OP_FINISH) continue;   // no host, no ready
         switch (m.opCode) {
             case OP_READY:
                 if (s.phase === PHASE_LOBBY && t.ready !== !!v.r) { t.ready = !!v.r; s.dirty = true; }
@@ -338,24 +354,7 @@ function roomLoop(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
                 let all = true;
                 for (const k in s.seats) if (k !== s.host && !s.seats[k].away && !s.seats[k].ready) all = false;
                 if (!all) { roomNote(d, t.p, "notready"); break; }
-                const grid: string[] = [], ghosts: string[] = [];
-                const order = roomOrder(s);
-                for (let j = 0; j < order.length; j++) {
-                    const r = order[j];
-                    r.racing = !r.away; r.finishMs = 0;
-                    if (!r.racing) continue;
-                    grid.push(r.pid);
-                    if (r.ghost && s.ghost) ghosts.push(r.pid);
-                }
-                s.phase = PHASE_RACING; s.phaseTick = tick; s.gone = [];
-                s.seed = Math.floor(Math.random() * 2147483647);
-                s.goAt = now + ROOM_GO_DELAY_MS;
-                // the longest a race may take: 3 minutes a lap, plus 2 (phase 3's race server will judge this itself)
-                s.raceEnd = tick + (s.laps * 180 + 120) * ROOM_TICK;
-                for (const k in s.seats) { const r = s.seats[k]; r.car = null; r.carFresh = false; r.carBad = 0; }
-                s.grid = grid; s.ghosts = ghosts;
-                roomSendGo(s, d, roomPresences(s));
-                roomLine(s, d, "", "", "The race is starting", true);
+                roomStartRace(s, d, tick, now);
                 s.dirty = true; s.labelDirty = true;
                 break;
             }
@@ -364,6 +363,12 @@ function roomLoop(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
                 if (s.phase !== PHASE_RACING || !t.racing || t.finishMs !== 0) break;
                 const ms = Math.floor(Number(v.ms));
                 t.finishMs = v.dnf ? -1 : ms >= 10000 && ms <= s.laps * 600000 ? ms : -1;
+                if (s.ranked && t.finishMs > 0) {
+                    // ranked: the phone's own time is not trusted. The time is the room's clock from the lights, and
+                    // the car must have streamed the whole distance (its packets pass the speed and jump checks)
+                    const el = now - s.goAt;
+                    t.finishMs = t.carProg >= s.laps - 0.05 && el >= s.laps * s.minLap ? el : -1;
+                }
                 s.dirty = true;
                 break;
             }
@@ -387,12 +392,30 @@ function roomLoop(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
         for (const k in s.seats) if (s.seats[k].racing && s.seats[k].finishMs === 0) open++;
         if (open === 0 || tick >= s.raceEnd) {
             s.results = roomResults(s);
+            if (s.ranked) {
+                try {
+                    const rk = rankedResults(nk, logger, s.results, s.uidOf);
+                    for (let i = 0; i < s.results.length; i++) { const v = rk[s.results[i].id]; if (v) s.results[i].rk = v; }
+                } catch (e) { logger.error("ranked results not saved: %s", String(e)); }
+            }
             s.phase = PHASE_RESULTS; s.phaseTick = tick;
             for (const k in s.seats) s.seats[k].ready = false;
             s.dirty = true; s.labelDirty = true;
         }
     } else if (s.phase === PHASE_RESULTS && tick - s.phaseTick >= ROOM_RESULTS_S * ROOM_TICK) {
+        if (s.ranked) {                         // a ranked room races once: "race again" finds a new one
+            const to = roomPresences(s);
+            if (to.length) roomSend(d, OP_NOTE, { why: "gone" }, to);
+            roomEnd(nk, s);
+            return null;
+        }
         roomToLobby(s, tick);
+    } else if (s.ranked && s.phase === PHASE_LOBBY) {
+        // the countdown: starts at "min" drivers here, stops if they drop below it, the race goes at its end
+        const n = roomCount(s);
+        if (n >= s.min && s.startAt === 0) { s.startAt = now + RANKED_COUNTDOWN_MS; s.dirty = true; }
+        else if (n < s.min && s.startAt !== 0) { s.startAt = 0; s.dirty = true; }
+        else if (s.startAt !== 0 && now >= s.startAt) { s.startAt = 0; roomStartRace(s, d, tick, now); }
     }
 
     // once a second: dropped connections that did not come back, the host, old bans and invites
@@ -429,6 +452,31 @@ function roomLoop(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
     return { state: s };
 }
 
+// the race starts: everyone connected races (a ranked room: the drivers' user IDs are kept for the result)
+function roomStartRace(s: RoomState, d: nkruntime.MatchDispatcher, tick: number, now: number): void {
+    const grid: string[] = [], ghosts: string[] = [];
+    const order = roomOrder(s);
+    for (let j = 0; j < order.length; j++) {
+        const r = order[j];
+        r.racing = !r.away; r.finishMs = 0;
+        if (!r.racing) continue;
+        grid.push(r.pid);
+        if (r.ghost && s.ghost) ghosts.push(r.pid);
+    }
+    s.phase = PHASE_RACING; s.phaseTick = tick; s.gone = [];
+    s.seed = Math.floor(Math.random() * 2147483647);
+    s.goAt = now + ROOM_GO_DELAY_MS;
+    // the longest a race may take: 3 minutes a lap, plus 2 (phase 3's race server will judge this itself)
+    s.raceEnd = tick + (s.laps * 180 + 120) * ROOM_TICK;
+    for (const k in s.seats) { const r = s.seats[k]; r.car = null; r.carFresh = false; r.carBad = 0; r.carProg = 0; }
+    s.grid = grid; s.ghosts = ghosts;
+    s.uidOf = {};
+    for (const k in s.seats) if (s.seats[k].racing) s.uidOf[s.seats[k].pid] = k;
+    roomSendGo(s, d, roomPresences(s));
+    roomLine(s, d, "", "", "The race is starting", true);
+    s.dirty = true; s.labelDirty = true;
+}
+
 // GO for the race now running, to everyone (or to one who joined during it); grid: racer IDs in grid order, the
 // slot in the car stream is the index in it
 function roomSendGo(s: RoomState, d: nkruntime.MatchDispatcher, to: nkruntime.Presence[]): void {
@@ -458,6 +506,7 @@ function roomCar(s: RoomState, t: RoomSeat, data: ArrayBuffer): void {
     for (let i = 0; i < CAR_BYTES; i++) t.car[i] = b[i];     // (no TypedArray.set in Nakama's JavaScript)
     t.car[0] = slot;
     t.carX = x; t.carY = y; t.carFresh = true;
+    if (pr > t.carProg && pr < s.laps + 1) t.carProg = pr;
 }
 
 function roomCarsOut(s: RoomState, d: nkruntime.MatchDispatcher, tick: number): void {

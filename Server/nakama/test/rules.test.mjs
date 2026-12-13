@@ -8,6 +8,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const ctx = vm.createContext({});
 vm.runInContext(fs.readFileSync(path.join(here, "../build/index.js"), "utf8"), ctx);
 const { nameShape, nameKey, nameProblem, nameIdeas, chatClean, roomNameClean, textTidy } = ctx;
+const { rankSeason, rankDaysLeft, rankWeekTracks, rankOf, rankShown, rankNext, rankDivFloor, rankRace, rankApply, rankSoftReset } = ctx;
 
 let fails = 0;
 function eq(what, got, want) {
@@ -78,6 +79,52 @@ eq("room name", roomNameClean("  Sunday   sprint "), "Sunday sprint");
 eq("room name empty", roomNameClean("   "), "");
 eq("room name rude", roomNameClean("bitch room"), null);
 eq("room name long", roomNameClean("a".repeat(40)).length, 24);
+
+// ranked (rankrules.ts)
+const D = (y, m, d) => Date.UTC(y, m - 1, d);
+eq("season before start", rankSeason(D(2026, 12, 1)), 1);
+eq("season 1", rankSeason(D(2026, 12, 14)), 1);
+eq("season 1 last day", rankSeason(D(2027, 1, 10) + 86399000), 1);
+eq("season 2", rankSeason(D(2027, 1, 11)), 2);
+eq("days left at start", rankDaysLeft(D(2026, 12, 14)), 28);
+eq("days left before start", rankDaysLeft(D(2026, 12, 13)), 28);
+eq("days left last hour", rankDaysLeft(D(2027, 1, 11) - 3600000), 1);
+const wk = rankWeekTracks(D(2026, 12, 14));
+eq("week tracks 3 distinct real circuits", [wk.length, new Set(wk).size, wk.every(t => t >= 1 && t <= 10)], [3, 3, true]);
+eq("week tracks change weekly", JSON.stringify(rankWeekTracks(D(2026, 12, 21))) !== JSON.stringify(wk), true);
+eq("same week same tracks", rankWeekTracks(D(2026, 12, 20)), wk);
+eq("bronze III", rankOf(0), { tier: 0, div: 0 });
+eq("bronze I", rankOf(599), { tier: 0, div: 2 });
+eq("silver III", rankOf(600), { tier: 1, div: 0 });
+eq("start silver II", rankOf(900), { tier: 1, div: 1 });
+eq("gold III", rankOf(1100), { tier: 2, div: 0 });
+eq("diamond I", rankOf(5000), { tier: 4, div: 2 });
+eq("champion top 100", rankShown(2500, 100), { tier: 5, div: 2 });
+eq("diamond 101st", rankShown(2500, 101), { tier: 4, div: 0 });
+eq("not champion below diamond", rankShown(2300, 1), { tier: 3, div: 2 });
+eq("next from gold II", rankNext(rankDivFloor(2, 1)), rankDivFloor(2, 2));
+eq("next from silver I", rankNext(1050), 1100);
+eq("next at diamond I", rankNext(3000), 0);
+eq("soft reset", [rankSoftReset(1900), rankSoftReset(900), rankSoftReset(500)], [1400, 900, 700]);
+// a race of equals: the winner gains, the last loses, the sum is about zero, a quitter is last
+const eqr = rankRace([1000, 1000, 1000, 1000], [true, true, true, false], [false, false, false, false]);
+eq("equal race order", eqr[0].d > eqr[1].d && eqr[1].d > eqr[2].d && eqr[2].d > eqr[3].d, true);
+eq("equal race sums to ~0", Math.abs(eqr.reduce((a, r) => a + r.d, 0)) <= 2, true);
+eq("winner of 4 equals", eqr[0].d, 28);
+// beating higher-rated drivers pays more, and is the "beat" part
+const up = rankRace([800, 1400, 1400], [true, true, true], [false, false, false]);
+eq("upset gain > equal win", up[0].d > 28, true);
+eq("beat part", up[0].beat, up[0].d);
+eq("losing to a lower driver costs", up[1].d < 0, true);
+eq("placement moves more", rankRace([1000, 1000], [true, true], [true, false])[0].d, 60);
+eq("never below 0", rankRace([10, 10], [false, true], [false, false])[0].d, -10);
+eq("alone: nothing", rankRace([1000], [true], [false])[0].d, 0);
+// promotion shield
+const f = rankDivFloor(2, 1);
+eq("promoted sets shield", rankApply(f - 5, 10, false), { rp: f + 5, shield: true });
+eq("shield holds the floor", rankApply(f + 5, -30, true), { rp: f, shield: false });
+eq("no shield drops", rankApply(f + 5, -30, false), { rp: f - 25, shield: false });
+eq("gain clears shield", rankApply(f + 5, 10, true), { rp: f + 15, shield: false });
 
 console.log(fails ? `rules: ${fails} FAILED` : "rules: all passed");
 process.exit(fails ? 1 : 0);
