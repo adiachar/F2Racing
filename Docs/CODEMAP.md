@@ -28,6 +28,7 @@ the cars' look: model, LODs, decals and liveries, reflections, mirrors, steering
 the career: season save, goals, story cards, difficulty, driver progression and rating
 
 - `Career.cs` (166) the career's goals (Season.cs keeps the save; Story.cs tells the story; SeasonUI.cs shows both).
+- `Challenges.cs` daily (3) and weekly (3) challenges seeded by date, progress from MenuProfile.RecordRace, streak with one forgiven day, XP on claim (Menus lane; page: MenuChallenges.cs).
 - `CareerDifficulty.cs` (97) GRID Autosport-style difficulty presets (Settings > ASSISTS "Difficulty", the career hub and the
 - `CareerSession.cs` (104) the career's hooks in the game loop (part of GameManager; the career itself: Season.cs, Career.cs,
 - `DriverRating.cs` (121) GT Sport / GT7-style Driver Rating (DR): grades E, D, C, B, A, A+ from DR points.
@@ -175,9 +176,12 @@ engine and rival audio (synthesised), team radio, commentary
 ## UI/ (13 files, 6,205 lines)
 every screen: UiKit, menus, settings, career pages, race HUD and maps
 
+- `MenuCard.cs` the driver card (Menus lane): MenuUI.DriverCard(rect, DriverCardInfo) for every player (lobby / results fill it from the server card), the player's own MyCard(), the card page (Page.Card: picture and background pickers) and Home's card strip; art Resources/Ui/UiCard.png (Tools/UiIcons/build_card.py).
+- `MenuChallenges.cs` the Challenges page (Page.Challenges, its own nav tab) and Home's Today chip (Challenges.cs).
 - `MenuDriver.cs` (389) the Driver page of the front end (MenuUI), and the player's profile (MenuProfile).
 - `MenuHelmet.cs` (135) the Helmet page of the Driver section (MenuUI, Page.Helmet): Auto / Classic / Team / Design, swatches for the colours, a Visor stepper (PlayerHelmet.cs).
 - `MenuHome.cs` (128) the Home page of the front end (MenuUI, Page.Start) in the "Paper" look (UiKit.cs), over the 3D studio
+- `MenuRanked.cs` Home's Ranked card (reads MpRank only; the button opens MpMenu.OpenRanked) and the track line above RACE.
 - `MenuPlay.cs` (419) the Play flow of the front end (MenuUI, Page.Play) in the "Paper" look (UiKit.cs): one screen per
 - `MenuPractice.cs` (76) the Play flow's Practice mode (MenuPlay.cs): the circuit's lap records for the chosen car
 - `MenuProgress.cs` (436) the driver's progress on the results page (MenuUI.DrawResults, right of the timing table, past a
