@@ -193,7 +193,7 @@ static class MpUiPlayers
         else if (mode == 2)
         {
             var b = new Rect(rx - U(62), row.y + U(5), U(62), row.height - U(10));
-            if (p.Invited) UiKit.Text(b, "✓ INVITED", UiKit.HeavyItalic, 8f, UiKit.InkSub, TextAnchor.MiddleCenter);
+            if (p.Invited) UiKit.Text(b, "INVITED", UiKit.HeavyItalic, 8f, UiKit.InkSub, TextAnchor.MiddleCenter);
             else if (UiKit.SlantButton(b, "Invite", UiKit.Chosen, false, 8.6f)) { btnHit = true; Invite(p.Id); }
             rx = b.x - U(10);
         }
