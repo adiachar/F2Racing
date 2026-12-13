@@ -3075,8 +3075,12 @@ if (args.Length > 0 && args[0] == "traffic")
     bool tPlSees = false;
     // GAMETYRES=set,wear,fuel (0,2,6.7: Soft, wear x2, 6.7 kg): the game's tyre temperature rules (TyreRules.Strong) and a race fuel load
     // the rivals' gains as the game sets them for this downforce (AiTuning.ForGame); NOLOWAERO=1: the plain trained gains
-    AiTuning TTune(int ti) => Environment.GetEnvironmentVariable("NOLOWAERO") == "1" ? AiTuning.For(ti) : AiTuning.ForGame(ti, tCls, tDf * 100);
-    CarConfig TCfg(bool dmg) { var c = tCls > 0 ? CarConfig.ForClass(tCls) : new CarConfig(); c.damage = dmg; c.clA *= tDf; c.clAX *= tDf; if (Environment.GetEnvironmentVariable("ACTIVEAERO") == "0") c.activeAero = false; if (Environment.GetEnvironmentVariable("GAMETYRES") is string gt) { var q = gt.Split(','); TyreRules.Strong = true; TyreRules.Apply(c, double.Parse(q[1], CultureInfo.InvariantCulture), true); TyreRules.Fit(c, int.Parse(q[0])); if (q.Length > 2) c.fuelStart = double.Parse(q[2], CultureInfo.InvariantCulture); } return c; }
+    // WET=0.724: a wet track as the game makes it for the rivals (Weather.cs: the full wet's grip on the racing line): the tyre grip of every car and the rivals' planned grip x this
+    // CUTIN=6.5: passed2 / fightback: the player moves back to the line this far ahead (m, centre to centre; default 9; a car is 5.6 m)
+    double cutIn = double.Parse(Environment.GetEnvironmentVariable("CUTIN") ?? "9", CultureInfo.InvariantCulture);
+    double tWet = double.Parse(Environment.GetEnvironmentVariable("WET") ?? "1", CultureInfo.InvariantCulture);
+    AiTuning TTune(int ti) { var tu = Environment.GetEnvironmentVariable("NOLOWAERO") == "1" ? AiTuning.For(ti) : AiTuning.ForGame(ti, tCls, tDf * 100); if (tWet != 1) tu.grip *= tWet; return tu; }
+    CarConfig TCfg(bool dmg) { var c = tCls > 0 ? CarConfig.ForClass(tCls) : new CarConfig(); c.damage = dmg; c.clA *= tDf; c.clAX *= tDf; if (tWet != 1) c.mu *= tWet; if (Environment.GetEnvironmentVariable("ACTIVEAERO") == "0") c.activeAero = false; if (Environment.GetEnvironmentVariable("GAMETYRES") is string gt) { var q = gt.Split(','); TyreRules.Strong = true; TyreRules.Apply(c, double.Parse(q[1], CultureInfo.InvariantCulture), true); TyreRules.Fit(c, int.Parse(q[0])); if (q.Length > 2) c.fuelStart = double.Parse(q[2], CultureInfo.InvariantCulture); } return c; }
     var only = Environment.GetEnvironmentVariable("RACEONLY")?.Split(',');
     var defs = FormulaSim.Circuits.All;
     double LatV(Track t, FormulaCar c, int i)
@@ -3695,7 +3699,7 @@ if (args.Length > 0 && args[0] == "traffic")
                         if (pl.idx < 0 || ai.idx < 0) return false;
                         double gapM = (pl.progress - ai.progress) * L, v = Math.Sqrt(pl.car.vx * pl.car.vx + pl.car.vy * pl.car.vy);
                         int j = (pl.idx + Math.Max(1, (int)Math.Round((tuP.look0 + tuP.lookV * v) / t.ds))) % N; double rm = t.HalfWidth(j) - 1.0;
-                        if (!done) { pl.offset = Math.Max(-rm - line.off[j], Math.Min(rm - line.off[j], ai.offset + side * 2.9)); if (gapM > 9) { done = true; relT = tm; offStart = pl.offset; } }
+                        if (!done) { pl.offset = Math.Max(-rm - line.off[j], Math.Min(rm - line.off[j], ai.offset + side * 2.9)); if (gapM > cutIn) { done = true; relT = tm; offStart = pl.offset; } }
                         else if (tm - relT < 1.2) pl.offset = offStart * (1 - (tm - relT) / 1.2);
                         double b = ai.LastInput.brake;
                         if (b > 0.3 && !Dbg(ai).Contains("cap -1")) { brkT += 4 * H; hard = Math.Max(hard, b); if (Environment.GetEnvironmentVariable("P2LOG") == "1") Console.WriteLine($"      {cd.id} {t.pts[i].s:F0} {aiWho.name} t {tm:F2} g {gapM:F1} lat {ai.lateral:F1}/{pl.lateral:F1} v {Math.Sqrt(ai.car.vx * ai.car.vx + ai.car.vy * ai.car.vy) * 3.6:F0}/{v * 3.6:F0} b {b:F2} ax {pl.car.ax:F1} | {Dbg(ai).Substring(0, Math.Min(Dbg(ai).Length, 90))}"); }
@@ -3744,7 +3748,7 @@ if (args.Length > 0 && args[0] == "traffic")
                         if (pl.idx < 0 || ai.idx < 0) return false;
                         double gapM = (pl.progress - ai.progress) * L, v = Math.Sqrt(pl.car.vx * pl.car.vx + pl.car.vy * pl.car.vy);
                         int j = (pl.idx + Math.Max(1, (int)Math.Round((tuP.look0 + tuP.lookV * v) / t.ds))) % N; double rm = t.HalfWidth(j) - 1.0;
-                        if (!done) { pl.offset = Math.Max(-rm - line.off[j], Math.Min(rm - line.off[j], ai.offset + side * 2.9)); if (gapM > 9) { done = true; relT = tm; offStart = pl.offset; atk0 = Cnt(ai, "attacksMade"); } }
+                        if (!done) { pl.offset = Math.Max(-rm - line.off[j], Math.Min(rm - line.off[j], ai.offset + side * 2.9)); if (gapM > cutIn) { done = true; relT = tm; offStart = pl.offset; atk0 = Cnt(ai, "attacksMade"); } }
                         else
                         {
                             pl.offset = tm - relT < 1.2 ? offStart * (1 - (tm - relT) / 1.2) : 0;

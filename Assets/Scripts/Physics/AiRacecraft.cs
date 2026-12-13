@@ -164,6 +164,7 @@ namespace FormulaSim
         public int cutbacksPlanned, cutbacksMade, cutbackPasses, exitCovers;   // cutbacks planned / tried / passes made, exits covered (diagnostics)
         double pathCap = double.MaxValue, laneRate = 2.2;
         const double LaneLead = 1.2;      // m: the lane he is told to drive comes back towards the line at most this far ahead of the car (Racecraft)
+        const double ChaseLead = 1.5, ChaseGap = 1.5, ChaseK = 0.5;   // behind the player on a straight (s to my next braking zone, m behind his tail, 1/s)
         const double PlTr = 0.5, PlS0 = 0.8;   // behind the player: his reaction margin x this, the standing gap less this (m)
         bool held;                        // this think: held below his own speed by a car in his lane
         bool prepPass;                    // this think: lining up a pass on the straight (closing up in the tow)
@@ -195,7 +196,17 @@ namespace FormulaSim
         double ACapMe(double v)
         {
             double q = 0.6125 * v * v; var c = car.cfg;
-            return ACap(v) * (c.mu * (9.81 + q * c.clA / c.mass)) / (RefCar.mu * (9.81 + q * RefCar.clA / RefCar.mass));
+            return ACap(v) * GripNow() * (c.mu * (9.81 + q * c.clA / c.mass)) / (RefCar.mu * (9.81 + q * RefCar.clA / RefCar.mass));
+        }
+        // ... and x the grip his tyres have now (Dec 13, the wet: 3 x the dry's rear-end bumps in a pack): the game's wet
+        // factor of the set fitted (wetGrip; the game's rain is not in cfg.mu) and the tyre temperature's share (colder in
+        // the rain, FormulaCar's own formula on the colder axle)
+        public double wetGrip = 1;
+        double GripNow()
+        {
+            if (double.IsNaN(car.tyreTF)) return wetGrip;
+            var cd = CompoundTable.Get(car.cfg.compound); double e = (Math.Min(car.tyreTF, car.tyreTR) - cd.opt) / cd.window;
+            return wetGrip * (e >= 0 ? 1 : Math.Max(0.75, 1 - car.cfg.tyreLoss * e * e));
         }
 
         // DRS (Rookie / Challenger cars, AiDriver OvertakeRule.Drs): armed, against seen car c whose wing is shut, the extra
@@ -466,8 +477,16 @@ namespace FormulaSim
                     if (vT < v) roomS += vT * vT / (2 * aF) - vT * vT / (2 * aL) + vT * Math.Max(0, trC + (v - vT) / aF - (vo - vT) / aL);
                 }
                 double vs = roomS <= 0 ? 0 : aF * (-trC + Math.Sqrt(trC * trC + 2 * roomS / aF));
+                // Adi, Dec 13 ("I pass a rival and take the line in front of him: he slows down"; PhysicsCheck fightback,
+                // CUTIN=7: in the 2 s after, the rival lifted in 36 % of the accelerating parts, capped at 230 km/h 8 m behind
+                // a player doing 234). The player ahead in my lane on a straight, not braking, no braking zone for me within
+                // ChaseLead s: his speed is safe at ChaseGap behind his gearbox, and a little more while further back, so I
+                // stay flat out in his tow. He brakes, or a braking zone comes: the safe-following speed as before.
+                bool chase = sPl[c] && (lap >= 2 || seen <= 2) && !noPass && !blueFlag && sAx[c] > -2 && gap > CarLen + 1.0 && brakeDist > v * ChaseLead;
+                if (chase) vs = Math.Max(vs, vo + ChaseK * (gap - CarLen - ChaseGap));
                 if (vs < speedCap)
                 {
+                    chaseFlat = chase;
                     // the player just ahead, closer than safe but pulling away and not braking (he has just passed me):
                     // ease back, a lift and a touch of brake (AiDriver: SoftT), not the hard braking for a car I am running
                     // into. Only him and not in the lap-1 crowd (PhysicsCheck Dec 9: for every car, or when closing too,
