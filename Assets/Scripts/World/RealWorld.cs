@@ -3141,8 +3141,8 @@ public static class RealWorld
         float from = 500f, to = Mathf.Min(RenderSettings.fogEndDistance * 1.02f, gfx <= 1 ? 1500f : 2300f);
         // (Dec 13: a third of the strips, each wider and with fewer points: the A/B on Adi's laptop measured +5 % GPU for
         // the first version; far hills read the same with fewer, bigger crowns)
-        int cap = gfx <= 1 ? 350 : gfx == 2 ? 550 : gfx == 3 ? 800 : 1100;
-        float S = gfx <= 1 ? 30f : gfx == 2 ? 25f : 20f, ch = CanopyHeight();
+        int cap = gfx <= 1 ? 350 : 550; // (High and Ultra as Medium: the laptop A/B measured no cost on Medium, +4..7 % GPU with High's denser set)
+        float S = gfx <= 1 ? 30f : 25f, ch = CanopyHeight();
         float cx = (bbX0 + bbX1) * 0.5f, cz = (bbZ0 + bbZ1) * 0.5f;
         const int NE = 8; var ex = new float[NE]; var ey = new float[NE]; var ez = new float[NE];
         for (int e = 0; e < NE; e++) { var p = trk.pts[e * trk.N / NE]; ex[e] = (float)p.x; ez[e] = (float)p.y; ey[e] = Ground(ex[e], ez[e]) + 1.5f; }
