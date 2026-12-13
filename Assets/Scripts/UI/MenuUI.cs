@@ -28,7 +28,7 @@ using UnityEngine;
 public sealed partial class MenuUI
 {
     // Start = the Home page. Play = the Mode / Circuit / Setup flow (step).
-    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet, Challenges }
+    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet, Challenges, Card }
     // Livery: Setup changed Livery.PlayerIndex (GameManager puts it on the car)
     public enum Choice { None, RaceAgain, Replay, Settings, StartRace, Livery }
 
@@ -211,7 +211,7 @@ public sealed partial class MenuUI
     int releaseFrame = -1, drawFrame = -10; bool purged = true, escDue, restyleDue;
     int navDir = 1; const int KeyNav = 0x5A20;
 
-    static bool StudioPage(Page p) => p == Page.Start || p == Page.Play || p == Page.Multi || p == Page.Customize || p == Page.Driver || p == Page.Helmet || p == Page.Season || p == Page.Challenges;
+    static bool StudioPage(Page p) => p == Page.Start || p == Page.Play || p == Page.Multi || p == Page.Customize || p == Page.Driver || p == Page.Helmet || p == Page.Season || p == Page.Challenges || p == Page.Card;
     // the pages the stage (and with it "no circuit drawn behind the menu") is kept under: those that show it, and the
     // paper pages of the launch (the splash, the no-server name page), so that from the game's first frame to Home no
     // frame draws the circuit and none can show it between two pages
@@ -283,7 +283,7 @@ public sealed partial class MenuUI
                 else if (step == StepCircuit) GoPlay(StepMode, -1);
                 else GoHome();
                 break;
-            case Page.Driver: case Page.Results: case Page.Challenges: GoHome(); break;
+            case Page.Driver: case Page.Results: case Page.Challenges: case Page.Card: GoHome(); break;
             case Page.Multi: GoPlay(StepMode, -1); break;
             case Page.Helmet: GoPage(Page.Driver); break;
             case Page.Season: season.Back(); break; // story cards, contract, full tables, then Home (SeasonUI.cs)
@@ -356,6 +356,7 @@ public sealed partial class MenuUI
             case Page.Play: ch = DrawPlay(ref map, ref cls, ref riv, ref diff, loaded, loadedFor); break;
             case Page.Driver: DrawDriverPage(); break;
             case Page.Challenges: DrawChallengesPage(); break;
+            case Page.Card: DrawCardPage(); break;
             case Page.Helmet: DrawHelmetPage(); break;
             case Page.Loading: DrawLoading(map); break;
             case Page.Results: ch = DrawResults(); break;

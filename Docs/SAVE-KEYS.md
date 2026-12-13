@@ -48,6 +48,8 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `difficulty` | Int | CareerDifficulty.cs, GameManagerSettings.cs |
 | `drvCountry` | Int | MenuDriver.cs |
 | `drvDr` | Int | MenuDriver.cs |
+| `drvPicture` | Int | MenuCard.cs |
+| `drvCardBg` | Int | MenuCard.cs |
 | `drvName` | String | MenuDriver.cs |
 | `drvNum` | Int | MenuDriver.cs |
 | `drvPodiums` | Int | MenuDriver.cs |
