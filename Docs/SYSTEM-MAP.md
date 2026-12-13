@@ -10,7 +10,7 @@ Changed what you own, added a system or a folder? Fix your line here in the same
 | Performance | `claude/project-thread-yaei7k` | `Docs/PERFORMANCE.md`, frame pacing, `Rendering/RenderScale.cs` perf knobs, phone profile checks for every UI build |
 | Car physics | (frozen) | `Physics/*`: nobody changes it unless Adi asks; `Tools/PhysicsCheck` golden must stay identical |
 | AI and race flow | `claude/rivals-*` | `Physics/AiDriver.cs`, `Physics/AiRacecraft.cs` (decisions only), `Race/` (race control, penalties, retire) |
-| Cars | `claude/project-thread-cxll40` | `Car/`, `Assets/Resources/CarPaint.shader`, tyres' look |
+| Cars | `claude/project-thread-cxll40` | `Car/` (except `CarSunShadow.cs`: Lighting), `Assets/Resources/CarPaint.shader`, tyres' look |
 | Drivers and people | (driver threads) | `People/`, driver models and suits |
 | Camera | `claude/camera-*` | `Cinematics/` (RaceTape, RaceRecorder, replay, films), race cameras |
 | Race HUD | `claude/project-thread-m7vxpn` | `UI/RaceHud.cs`, results tables (`Cinematics/PostRace.cs` layout) |
@@ -18,7 +18,9 @@ Changed what you own, added a system or a folder? Fix your line here in the same
 | Multiplayer | `claude/mp-*` | `Online/` (Net = pure C#, UI = its screens), `UI/MpMenu.cs` (the one seam the menus call), `Server/`, `Tools/NetCheck`, `Docs/MULTIPLAYER.md` |
 | Sound | `claude/project-thread-9u5muw` | `Sound/`, `Tools/SoundLab`, `Docs/SOUND.md` |
 | Tracks and road | `claude/project-thread-hribpa` | the road, kerbs, verges, run-offs and gravel (`WorldBuilder` road/verge/strip parts, `RoadSurface.cs`, `Road*.shader`/`Road.cginc`, `Ground.shader`/`Ground.cginc`, `EnvTex` ground/turf), barriers, catch fences and the pit road's surface and lines (`Trackside.cs` barrier/fence/pit-road parts), barrier collision line (`Traffic.Wall`/`WallOffset`, with the Car physics lane told) |
-| Trees, scenery, lighting | (graphics lanes) | the rest of `World/` and `Rendering/` (except RenderScale perf knobs), shaders in `Assets/Resources/` other than CarPaint and the road/ground ones |
+| Trees and scenery | `claude/project-thread-nwuthz` | trees (card trees: `Environment.cs` EmitTree/EmitBand/Trees, `EnvTex.Foliage` + `LeafGrade`; model trees: `ModelLib.cs`, `ModelInstancing.cs`; far/hill trees: `RealWorld.cs` HillTrees/TreeLine; `Foliage.shader`, `FoliageInst.shader`, `Foliage.cginc`), trackside dressing (`Trackside.cs` start gantry, ad gantries, boards, banners; `TracksideArt.cs`), crowds/stands/buildings dressing; shot tool `Diagnostics/TreeStudio.cs`. One home each: leaf colour = `EnvTex.LeafGrade` only; tree light = `LightBake` + `Foliage.shader` `_ViewSide` |
+| Lighting and shadows | `claude/project-thread-fz8qcm` | sun, sky light, time of day and grade (`Rendering/Sky.cs`, `Grade.cs`, `LensFlare.cs`, `UltraLook.cs`, `UltraShadow.cs`, `World/LightBake.cs`, `World/RoadShadow.cs`); car shadows (`Car/CarSunShadow.cs`: the one file in `Car/` that belongs to Lighting); shaders `CarBlob`, `CarShadow`, `UltraCaster`, `UltraShadow.cginc`, `Grade.cginc`, `Bloom`, `LensFlare`; shared with Tracks: the sun parts of `Road.cginc` and `Foliage.cginc` |
+| Other graphics | (ask the lane closest to it) | the rest of `World/` and `Rendering/` (RenderScale perf knobs: Performance) |
 | Logo / store | `claude/project-thread-97z1g2` | `Assets/Icons/`, the website (`gh-pages`) |
 
 ## Where the Dec 13 systems live (one home each: don't build a second one)
