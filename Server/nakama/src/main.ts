@@ -58,6 +58,12 @@ function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunt
     initializer.registerRpc("mp_card_report", rpcCardReport);
     initializer.registerRpc("mp_player_search", rpcPlayerSearch);
     initializer.registerRpc("mp_online_list", rpcOnlineList);
+    initializer.registerRpc("mp_friends", rpcFriends);
+    initializer.registerRpc("mp_friend_add", rpcFriendAdd);
+    initializer.registerRpc("mp_friend_remove", rpcFriendRemove);
+    initializer.registerBeforeAddFriends(denyFriends);
+    initializer.registerBeforeDeleteFriends(denyFriends);
+    initializer.registerBeforeBlockFriends(denyFriends);
     initializer.registerBeforeListMatches(denyListMatches);
     initializer.registerRtBefore("MatchCreate", denyRt);
     initializer.registerRtBefore("MatchmakerAdd", denyRt);

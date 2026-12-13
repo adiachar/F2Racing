@@ -7,7 +7,8 @@
 //  * online: 0 offline, 1 online, 2 racing. A driver who chose "appear offline" (mp_hello {hide: true}) shows 0 and is
 //    never listed. Racing is set by rooms.ts for the length of a race (localcache "race:<user>").
 // A row: {id, n, cc, on, lv, t, dv, av, ph}: Player ID, name, country, online, level, ranked tier/division (-1 when not
-// placed this season), card picture (avatar 0..7, 255 = photo) and photo version (0 = none). Tap a row: mp_card {id}.
+// placed this season), card picture (avatar 0..7, 255 = photo), photo version (0 = none) and friend state (friends.ts).
+// Tap a row: mp_card {id}.
 
 const SEARCH_MAX = 20;
 const ONLINE_LIST_MAX = 30;
@@ -30,8 +31,14 @@ const SEARCH_ROW_SQL =
     "SELECT p.user_id, p.player_code, p.name, p.country, c.level, c.avatar, c.photo_ver, c.photo_hidden, c.photo IS NOT NULL AS has_photo," +
     " r.rp, r.season, r.games FROM f2_player p LEFT JOIN f2_card c ON c.user_id = p.user_id LEFT JOIN f2_rank r ON r.user_id = p.user_id ";
 
-function searchRows(nk: nkruntime.Nakama, rows: any[], skip: string): any[] {
+// st: the caller's friend states by user ID (friends.ts), or null to look them up for these rows
+function searchRows(nk: nkruntime.Nakama, rows: any[], skip: string, st: { [id: string]: number } | null): any[] {
     const season = rankSeason(Date.now());
+    if (!st) {
+        const ids: string[] = [];
+        for (let i = 0; i < rows.length; i++) ids.push(String(rows[i].user_id));
+        st = skip ? friendStates(nk, skip, ids) : {};
+    }
     const out: any[] = [];
     for (let i = 0; i < rows.length; i++) {
         const r = rows[i];
@@ -46,7 +53,8 @@ function searchRows(nk: nkruntime.Nakama, rows: any[], skip: string): any[] {
         let av = r.avatar === null || r.avatar === undefined ? 0 : Number(r.avatar);
         if (av === CARD_AVATAR_PHOTO && !photo) av = 0;
         out.push({ id: String(r.player_code), n: r.name, cc: r.country || "", on: playerOnline(nk, uid),
-            lv: r.level === null || r.level === undefined ? 1 : Number(r.level), t: t, dv: dv, av: av, ph: photo });
+            lv: r.level === null || r.level === undefined ? 1 : Number(r.level), t: t, dv: dv, av: av, ph: photo,
+            fs: st[uid] === undefined || st[uid] === 3 ? -1 : st[uid] });
     }
     return out;
 }
@@ -71,7 +79,7 @@ function rpcPlayerSearch(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: n
             [key + "%", nameKey(q), SEARCH_MAX]);
         for (let i = 0; i < more.length; i++) rows.push(more[i]);
     }
-    const list = searchRows(nk, rows, "");
+    const list = searchRows(nk, rows, userId, null);
     list.sort(function (a, b) { return (b.on > 0 ? 1 : 0) - (a.on > 0 ? 1 : 0); });
     if (list.length > SEARCH_MAX) list.length = SEARCH_MAX;
     return JSON.stringify({ ok: true, rows: list });
@@ -104,7 +112,7 @@ function rpcOnlineList(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkr
         for (let i = 0; i < all.length && pick.length < ONLINE_LIST_MAX + 1; i++) pick.push(all[(start + i) % all.length]);
     }
     const rows = pick.length ? nk.sqlQuery(SEARCH_ROW_SQL + "WHERE p.user_id = ANY($1::uuid[])", [pick]) : [];
-    const list = searchRows(nk, rows, userId);
+    const list = searchRows(nk, rows, userId, null);
     list.sort(function (a, b) { return b.on - a.on || (b.lv - a.lv); });
     if (list.length > ONLINE_LIST_MAX) list.length = ONLINE_LIST_MAX;
     return JSON.stringify({ ok: true, rows: list, online: all.length });

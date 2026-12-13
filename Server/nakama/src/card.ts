@@ -28,7 +28,7 @@ const REPORT_TABLE =
 const CARD_AVATARS = 8, CARD_BGS = 6, CARD_HELMETS = 64;
 const CARD_BG_LEVEL = [1, 1, 25, 40, 60, 80];     // backgrounds 2..5 unlock at PRO, ELITE, MASTER, LEGEND
 const CARD_MAX_LEVEL = 100;
-const CARD_DR_MAX = 9999;
+const CARD_DR_MAX = 99999;                       // DriverRating.Max
 const CARD_PHOTO_MAX = 16384;                       // bytes of JPEG
 const CARD_PHOTO_PX = 128;
 const CARD_PHOTOS_A_DAY = 3;
@@ -123,7 +123,9 @@ function rpcCard(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime
         ok: true, id: id, n: r.name || "", cc: r.country || "", num: n(r.num, 1), helmet: n(r.helmet, 0),
         avatar: photo ? n(r.avatar, 0) : (n(r.avatar, 0) === CARD_AVATAR_PHOTO ? 0 : n(r.avatar, 0)), bg: n(r.bg, 0),
         level: n(r.level, 1), dr: n(r.dr, 0), sr: n(r.sr, 1), races: n(r.races, 0), wins: n(r.wins, 0), podiums: n(r.podiums, 0),
-        rank: rank, badge: badge, photo: photo, hidden: mine && Number(r.photo_hidden) === 1 ? 1 : 0
+        rank: rank, badge: badge, photo: photo, hidden: mine && Number(r.photo_hidden) === 1 ? 1 : 0,
+        fs: mine ? -1 : (function (f: number) { return f === 3 ? -1 : f; })(friendState(nk, userId, target)),
+        on: mine ? 1 : playerOnline(nk, target)
     });
 }
 

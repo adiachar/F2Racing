@@ -63,3 +63,7 @@ function limitReport(nk: nkruntime.Nakama, who: string): boolean {
 function limitSearch(nk: nkruntime.Nakama, who: string): boolean {
     return overLimit(nk, who, "srch10", 15, 10) || overLimit(nk, who, "srchh", 600, 3600);
 }
+// friends (friends.ts): requests, accepts, declines and removes
+function limitFriend(nk: nkruntime.Nakama, who: string): boolean {
+    return overLimit(nk, who, "frd60", 20, 60) || overLimit(nk, who, "frdd", 200, 86400);
+}

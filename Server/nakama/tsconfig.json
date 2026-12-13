@@ -9,6 +9,7 @@
     "./src/ranked.ts",
     "./src/card.ts",
     "./src/search.ts",
+    "./src/friends.ts",
     "./src/rooms.ts",
     "./src/main.ts"
   ],
