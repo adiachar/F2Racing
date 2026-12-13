@@ -3798,6 +3798,32 @@ if (args.Length > 0 && args[0] == "traffic")
     {
         // every grid driver alone for 3 laps (no traffic): resets and 4-wheels-off of the solo driving itself (DF= as above)
         var sum = new TrafficTally();
+        if (Environment.GetEnvironmentVariable("PACELOSS") is string plz)
+        {
+            for (int ti = 0; ti < defs.Length; ti++)
+            {
+                if (only != null && !only.Contains(defs[ti].id)) continue;
+                var t = defs[ti].Build(); var line = RacingLine.Compute(t, TCfg(false)); int g = int.Parse(plz);
+                var tu = TTune(ti); string ev(string k) => Environment.GetEnvironmentVariable(k); if (ev("TGRIP") != null) tu.grip *= double.Parse(ev("TGRIP"), CultureInfo.InvariantCulture); if (ev("TLOOK0") != null) tu.look0 *= double.Parse(ev("TLOOK0"), CultureInfo.InvariantCulture); if (ev("TLOOKV") != null) tu.lookV *= double.Parse(ev("TLOOKV"), CultureInfo.InvariantCulture);
+                var d = new AiDriver(t, line, TCfg(false), DriverProfile.Grid[g], tu, 1, g + 1); int gi = t.GridIndex(0); d.Place(gi, line.off[gi]);
+                int N = t.N; var va = new double[N]; var vp = new double[N]; var le = new double[N]; var th = new double[N]; var bk = new double[N];
+                Run(t, line, new List<AiDriver> { d }, null, 4 * 200, 3, tm => { if (d.idx >= 0) { int k = d.idx; va[k] = Math.Sqrt(d.car.vx * d.car.vx + d.car.vy * d.car.vy); vp[k] = d.PlanSpeed(k); le[k] = d.lateral - line.off[k]; th[k] = d.LastInput.throttle; bk[k] = d.LastInput.brake; } return false; });
+                for (int k = 0; k < N; k++) if (va[k] <= 0) { va[k] = va[(k + N - 1) % N]; vp[k] = vp[(k + N - 1) % N]; }
+                var ta = new double[4]; var tp = new double[4]; var ln = new double[4]; double leS = 0, leM = 0; var thS = new double[4];
+                for (int k = 0; k < N; k++)
+                {
+                    int k2 = (k + 5) % N, k0 = (k + N - 5) % N; double sl = (vp[k2] - vp[k0]) / (10 * t.ds);
+                    int c = sl < -0.03 ? 0 : sl > 0.03 ? (Math.Abs(line.curv[k]) < 0.003 ? 2 : 1) : 3;   // 0 brake, 1 exit (accelerating in a bend), 2 straight, 3 corner / flat
+                    ta[c] += line.ds[k] / Math.Max(5, va[k]); tp[c] += line.ds[k] / Math.Max(5, vp[k]); ln[c] += line.ds[k]; thS[c] += th[k] * line.ds[k];
+                    leS += le[k] * le[k]; leM = Math.Max(leM, Math.Abs(le[k]));
+                }
+                if (Environment.GetEnvironmentVariable("PACEDUMP") != null) for (int k = 0; k < N; k += 5) Console.WriteLine($"    s {t.pts[k].s,5:F0} R {(Math.Abs(line.curv[k]) < 1e-4 ? 9999 : 1 / line.curv[k]),6:F0} off {line.off[k],5:F2} err {le[k],5:F2} plan {vp[k] * 3.6,4:F0} v {va[k] * 3.6,4:F0} d {(va[k] - vp[k]) * 3.6,5:F1} thr {th[k]:F2} brk {bk[k]:F2}");
+                string[] nm = { "braking", "exit", "straight", "corner" }; double A = ta.Sum(), P = tp.Sum();
+                Console.WriteLine($"  {defs[ti].name,-28} {DriverProfile.Grid[g].name}: best lap {d.bestLap:F2}, driven {A:F2} s vs his plan {P:F2} s ({100 * (A / P - 1):F2} %); line error rms {Math.Sqrt(leS / N):F2} m, max {leM:F2} m");
+                for (int c = 0; c < 4; c++) Console.WriteLine($"      {nm[c],-9} {ln[c],5:F0} m: driven {ta[c],6:F2} s, plan {tp[c],6:F2} s, loss {ta[c] - tp[c],5:F2} s, mean throttle {thS[c] / Math.Max(1, ln[c]):F2}");
+            }
+            return;
+        }
         for (int ti = 0; ti < defs.Length; ti++)
         {
             if (only != null && !only.Contains(defs[ti].id)) continue;
