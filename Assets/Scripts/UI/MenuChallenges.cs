@@ -120,11 +120,13 @@ public sealed partial class MenuUI
         float sk = UiKit.SlantW(r.height), x = r.x + sk + U(12);
         UiKit.Kicker(new Rect(x, r.y, U(40), r.height), "Today", ready ? UiKit.Fg : UiKit.InkSub, 8.2f);
         string label = ready ? "Reward ready" : allDone ? "All done today" : "Daily challenges";
-        UiKit.Text(new Rect(x + U(42), r.y, r.width * 0.5f, r.height), label, UiKit.HeavyItalic, 11f, allDone ? UiKit.InkSub : UiKit.Fg);
         float rx = r.xMax - sk - U(14);
         if (ready) { UiKit.Text(new Rect(rx - U(60), r.y, U(60), r.height), "CLAIM \u203a", UiKit.HeavyItalic, 10.5f, ChGreen, TextAnchor.MiddleRight); rx -= U(66); }
         else UiKit.Icon(new Rect(rx - U(10), r.center.y - U(5), U(10), U(10)), UiKit.IconNext, UiKit.InkSub);
         float stepW = U(13), px = (ready ? rx : rx - U(18)) - 3f * stepW;
+        // the label ends before the steps (narrow screens: 4:3, 16:10 shrank nothing and ran into them)
+        float lx = x + U(42), lw = px - U(8) - lx;
+        if (lw > U(20)) UiKit.Text(new Rect(lx, r.y, lw, r.height), label, UiKit.HeavyItalic, UiKit.Fit(label, UiKit.HeavyItalic, 11f, lw, 7.5f), allDone ? UiKit.InkSub : UiKit.Fg);
         for (int i = 0; i < Challenges.Count; i++) UiKit.Slant(new Rect(px + i * stepW, r.center.y - U(3.5f), U(10), U(7)), i < Challenges.DoneToday ? ChGreen : UiKit.PaperTrack);
         return hit;
     }

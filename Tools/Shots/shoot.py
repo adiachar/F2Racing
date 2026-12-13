@@ -306,6 +306,9 @@ def run(args):
         ctx = browser.new_context(viewport={"width": args.w, "height": args.h}, device_scale_factor=1)
         page = ctx.new_page()
         page.add_init_script(INIT_JS % (args.w, args.h))
+        if args.cpu_throttle > 1:  # a slower phone CPU: the game's own CPU time grows about this much (Tools/PerfAudit/lowend.py)
+            ctx.new_cdp_session(page).send("Emulation.setCPUThrottlingRate", {"rate": args.cpu_throttle})
+            log(f"CPU slowed x{args.cpu_throttle:g}")
 
         seen = {}
 
@@ -472,6 +475,7 @@ def main():
     ap.add_argument("--headed", action="store_true")
     ap.add_argument("--verbose", action="store_true", help="print every console line")
     ap.add_argument("--strict", action="store_true", help="exit 1 when the game logged an exception (smoke tests)")
+    ap.add_argument("--cpu-throttle", type=float, default=0, help="slow the page's CPU this many times (low-end phone profile; 4 = the game's CPU time x4.3)")
     ap.add_argument("--preset", choices=sorted(PRESETS), help="ready-made spot set: sun, sun-evening, sparks, lod (see PRESETS)")
     args = ap.parse_args()
     args.param = [kv for group in (args.param or []) for kv in group]  # --param a=1 b=2 and --param a=1 --param b=2 both work

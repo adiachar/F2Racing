@@ -260,6 +260,10 @@ public class PerfStats : MonoBehaviour
         sb.Append(" mesh=").Append(meshMB.ToString("0.0")).Append("MB n=").Append(meshCount).Append(" readable=").Append(meshRdMB.ToString("0.0")).Append("MB mtop");
         for (int q = 0; q < 4; q++) if (meshTopB[q] > 0) sb.Append(' ').Append(meshTopN[q]).Append('=').Append((meshTopB[q] / 1048576f).ToString("0.0"));
         sb.Append("  fps=").Append((1f / Mathf.Max(Time.smoothDeltaTime, 1e-4f)).ToString("0"));
+        // managed heap in use / reserved (MB) and garbage collections so far: a UI that allocates per frame shows as a
+        // climbing gcs count between shots (Performance lane, UI checks)
+        sb.Append("  heap=").Append((UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong() / 1048576f).ToString("0.0")).Append('/')
+          .Append((UnityEngine.Profiling.Profiler.GetMonoHeapSizeLong() / 1048576f).ToString("0.0")).Append("MB gcs=").Append(System.GC.CollectionCount(0));
         // frame timing (PerfLab.cs): Unity's CPU / main / render thread / GPU ms, and our own script brackets
         sb.Append("  ms cpu=").Append(Ms(PerfLab.CpuMs)).Append(" main=").Append(Ms(PerfLab.MainMs)).Append(" render=").Append(Ms(PerfLab.RenderMs)).Append(" gpu=").Append(Ms(PerfLab.GpuMs));
         sb.Append("  scripts update=").Append(Ms(PerfLab.UpdateMs)).Append(" ongui=").Append(Ms(PerfLab.GuiMs));

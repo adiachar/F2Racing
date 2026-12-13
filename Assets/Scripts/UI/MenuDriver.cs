@@ -366,7 +366,9 @@ public sealed partial class MenuUI
         UiKit.PopAlpha();
 
         // the helmet page (MenuHelmet.cs)
-        if (UiKit.Link(new Rect(x0, y0 + U(268), lw, U(44)), "Helmet", "Designs and colours \u203a")) GoPage(Page.Helmet);
+        if (UiKit.Link(new Rect(x0, y0 + U(268), lw * 0.5f, U(44)), "Helmet", "Designs and colours \u203a")) GoPage(Page.Helmet);
+        // the driver card's picture and background (MenuCard.cs; Back returns here)
+        if (UiKit.Link(new Rect(x0 + lw * 0.5f + U(8), y0 + U(268), lw * 0.5f, U(44)), "Card", "Picture, background \u203a")) { cardFromDriver = true; GoPage(Page.Card); }
 
         // ---- the action row: Back, and the career stats on the right
         if (UiKit.Link(new Rect(x0, f.actY - U(22), U(96), U(44)), "\u2039  Back", "Home")) Back();

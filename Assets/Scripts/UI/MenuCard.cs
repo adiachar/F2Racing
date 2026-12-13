@@ -151,7 +151,7 @@ public sealed partial class MenuUI
         c.background = BackgroundStatus[myBackground] <= c.status ? myBackground : 0;
         c.dr = MenuProfile.DrStr; c.drCell = UiKit.BadgeDr + MenuProfile.DrGrade; c.drPips = DrPips();
         c.sr = Progression.GradesUp[Mathf.Clamp(5 - MenuProfile.Grade, 0, 5)]; c.srCell = SrCell();
-        c.races = MenuProfile.RacesStr; c.wins = MenuProfile.WinsStr; c.podiums = MenuProfile.PodiumsStr;
+        c.races = MenuProfile.Races.ToString("N0"); c.wins = MenuProfile.Wins.ToString("N0"); c.podiums = MenuProfile.Podiums.ToString("N0");
         c.ranked = MpRank.Available && MpRank.Placed;
         int tier = Mathf.Clamp(MpRank.Tier, 0, 5);
         c.rankCell = UiKit.BadgeRank + (c.ranked ? tier : 0);
@@ -163,6 +163,7 @@ public sealed partial class MenuUI
 
     // ================================================================== the card page: your card, its picture and background
     const string KeyCard = "card";
+    bool cardFromDriver;   // the card page was opened from the Driver page (Back / Done return there), else from Home
     static readonly int lockGlyph = UiKit.GlyphIndex("lockc");
     void DrawCardPage()
     {
@@ -227,7 +228,7 @@ public sealed partial class MenuUI
             UiKit.Text(new Rect(sx + es + U(3), r.yMax + U(19), tw + U(4), es), st == 0 ? "FREE" : StatusNames[st], UiKit.Heavy, 7f, st == 0 ? UiKit.InkSub : StatusInk(st));
         }
         UiKit.PopAlpha();
-        if (UiKit.Link(new Rect(x1 - U(110), f.actY - U(22), U(110), U(44)), "Done  ›", "", true, 13f, TextAnchor.MiddleRight)) GoHome();
+        if (UiKit.Link(new Rect(x1 - U(110), f.actY - U(22), U(110), U(44)), "Done  ›", "", true, 13f, TextAnchor.MiddleRight)) Back();
     }
 
     // ---- Home's strip of your card (in the driver block, where the ratings were): picture, status emblem, title and level,
@@ -241,19 +242,22 @@ public sealed partial class MenuUI
         UiKit.Slant(r, fc);
         UiKit.Slant(UiKit.SlantGrow(r, -Mathf.Max(1f, U(1.5f))), Color.Lerp(UiKit.Chip, UiKit.ChipHi, pr));
         float sk = UiKit.SlantW(r.height), h = r.height, ps = h - U(14), x = r.x + sk * 0.5f + U(8), y = r.y + U(7);
+        // narrow screens (4:3, 16:10): the medal goes first, then the emblem, so the title always has room
+        bool medal = r.width >= U(210), emblem = r.width >= U(165);
         CardPicture(new Rect(x, y, ps, ps), c.picture);
         x += ps + U(6);
-        StatusEmblem(new Rect(x - U(2), r.y + U(3), h - U(6), h - U(6)), t);
-        x += h - U(4);
-        // the ranked medal at the right end (dim until placed); the driver and safety badges are on the card itself
-        float bs = h - U(10), bx = r.xMax - sk * 0.5f - U(10) - bs;
+        if (emblem) { StatusEmblem(new Rect(x - U(2), r.y + U(3), h - U(6), h - U(6)), t); x += h - U(4); }
+        float bs = h - U(10), bx = medal ? r.xMax - sk * 0.5f - U(10) - bs : r.xMax - sk * 0.5f - U(6);
         float tw = bx - x - U(4);
         string title = StatusNames[t];
-        UiKit.Text(new Rect(x, r.y + U(7), tw, U(20)), title, UiKit.HeavyItalic, UiKit.Fit(title, UiKit.HeavyItalic, 15f, tw, 9f), StatusInk(t));
+        UiKit.Text(new Rect(x, r.y + U(7), tw, U(20)), title, UiKit.HeavyItalic, UiKit.Fit(title, UiKit.HeavyItalic, 15f, tw, 8f), StatusInk(t));
         UiKit.Text(new Rect(x, r.y + h * 0.5f + U(2), tw, U(14)), c.lv, UiKit.Heavy, 8.4f, UiKit.InkSub);
-        if (!c.ranked) UiKit.PushAlpha(0.45f);
-        UiKit.Badge(new Rect(bx, r.center.y - bs * 0.5f, bs, bs), c.rankCell);
-        if (!c.ranked) UiKit.PopAlpha();
+        if (medal)
+        {
+            if (!c.ranked) UiKit.PushAlpha(0.45f);
+            UiKit.Badge(new Rect(bx, r.center.y - bs * 0.5f, bs, bs), c.rankCell);
+            if (!c.ranked) UiKit.PopAlpha();
+        }
         return hit;
     }
 }

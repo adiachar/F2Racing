@@ -283,7 +283,8 @@ public sealed partial class MenuUI
                 else if (step == StepCircuit) GoPlay(StepMode, -1);
                 else GoHome();
                 break;
-            case Page.Driver: case Page.Results: case Page.Challenges: case Page.Card: GoHome(); break;
+            case Page.Card: if (cardFromDriver) GoPage(Page.Driver); else GoHome(); break;
+            case Page.Driver: case Page.Results: case Page.Challenges: GoHome(); break;
             case Page.Multi: GoPlay(StepMode, -1); break;
             case Page.Helmet: GoPage(Page.Driver); break;
             case Page.Season: season.Back(); break; // story cards, contract, full tables, then Home (SeasonUI.cs)
