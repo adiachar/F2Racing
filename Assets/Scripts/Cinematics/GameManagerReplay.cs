@@ -15,7 +15,9 @@ public partial class GameManager
 {
     readonly RaceTape tape = new RaceTape();
     const int RecHz = RaceTape.Hz;
-    float recAcc, replayT, replaySpeed = 1f; bool replaying, replayPaused;
+    float replayT, replaySpeed = 1f; bool replaying, replayPaused;
+    const int RecSteps = 12; // 240 Hz physics steps a pose: poses exactly 1/20 s of race time apart
+    int recStep;
     static readonly float[] ReplaySpeeds = { 1f, 2f, 4f };
     static readonly string[] ReplaySpeedNames = { "1x", "2x", "4x" };
     int replaySpeedIdx;
@@ -23,27 +25,30 @@ public partial class GameManager
     // a new race: the blocks for its expected length (laps at ~50 m/s, a margin) are made now, before the start
     void ClearRecording()
     {
-        recAcc = 0;
+        recStep = 0;
         float expect = raceLaps > 0 && track != null ? (float)(raceLaps * track.length / 50.0) * 1.15f + 60f : 600f;
         tape.Begin(rivals.Count + 1, expect);
     }
 
-    void Record(float dt, double x, double y, double h, double d)
+    // inside the physics loop, after every 240 Hz step (GameManager.Update): a pose every RecSteps steps, the cars' state
+    // at that exact moment of the race. (Poses taken once a frame landed 33-67 ms apart as the frame times wobbled
+    // while the replay plays them 50 ms apart: the cars sped up and slowed down, the "lag" in the replay video, Adi Dec 13.)
+    void RecordStep()
     {
-        recAcc += dt;
-        if (recAcc < 1f / RecHz) return;
-        recAcc = Mathf.Min(recAcc - 1f / RecHz, 1f / RecHz); // a long frame records one pose, it does not catch up
+        if (++recStep < RecSteps) return;
+        recStep = 0;
         if (!tape.Room()) return;
         // the steering wheel's display for the cockpit replay: rpm, gear, battery, ERS (as SteeringWheel.Feed reads them)
         float rpm = car.cfg.redline > 0 ? (float)(car.rpm / car.cfg.redline) : 0f;
         float soc = double.IsNaN(car.ersEnergy) || car.cfg.ersCapacity <= 0 ? 1f : Mathf.Clamp01((float)(car.ersEnergy / car.cfg.ersCapacity));
         float kw = double.IsNaN(car.ersKw) ? 0f : (float)car.ersKw;
         int ers = kw > 5f ? 1 : kw < -5f ? (car.throttle > 0.5 ? 3 : 2) : 0;
-        tape.Me((float)x, (float)y, (float)h, (float)d, visF, visR, gLon, gLat, car.brake > 0.05, rpm, car.reverse ? -1 : car.gear, soc, kw, ers);
+        tape.Me((float)car.x, (float)car.y, (float)car.heading, (float)car.delta, visF, visR, gLon, gLat, car.brake > 0.05, rpm, car.reverse ? -1 : car.gear, soc, kw, ers);
         for (int i = 0; i < rivals.Count && i + 1 < tape.Cars; i++)
         {
-            var c = rivals[i].car;
-            tape.Car(i + 1, (float)c.x, (float)c.y, (float)c.heading, (float)c.delta, rivalSpin[i], c.brake > 0.05);
+            // a rival stepped at 120 Hz far from the player can be a step old: carried forward to the same moment (as drawn)
+            var c = rivals[i].car; double b = RivalBehind(i), ch = System.Math.Cos(c.heading), sh = System.Math.Sin(c.heading);
+            tape.Car(i + 1, (float)(c.x + (c.vx * ch - c.vy * sh) * b), (float)(c.y + (c.vx * sh + c.vy * ch) * b), (float)(c.heading + c.r * b), (float)c.delta, rivalSpin[i], c.brake > 0.05);
         }
         tape.Next();
     }
