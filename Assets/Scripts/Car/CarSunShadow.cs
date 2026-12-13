@@ -14,11 +14,10 @@
 //    makes the soft edge with the GPU's own mip filter (CarBlob.shader): one pass, no stencil.
 // Off at night, in heavy rain and with the sun on the horizon; it fades out when the car leaves the ground. Far rivals
 // (car_far, CarModel.BlobAlone) keep only the sky shade, as before.
-// Shade (trees, stands, bridges): the shadow is shown only where the ROAD is sunlit, per pixel, from the road's own
-// sun-shadow mask (RoadShadow.cs): the quad gets the track's frame at the car (a point, its tangent and normal; set
-// when the car passes the next track point, ~every 2 m) and reads the mask like the road does. Before, one sample at
-// the car's middle faded the whole shadow in and out, which flickered and vanished under dappled trees (Adi). Without
-// a mask (no bake) the old single sample stays.
+// Shade (trees, stands, bridges): the shadow stays, the same as in the sun (Adi, Dec 13: he tried none / half / full
+// and chose full). Only the sky shade round the car still follows the shade: per pixel from the road's own sun-shadow
+// mask (RoadShadow.cs; the quad gets the track's frame at the car, set when the car passes the next track point,
+// ~every 2 m), or without a mask (no bake) from one sample at the car's middle.
 // Smooth edges (Adi, Dec 7: "flicking, not smooth"): drawn plain, each texel (~4 cm) was all shadow or none, so the
 // edges were stair steps and the thin rear-wing elements came out as broken dashes; and the texture's rectangle was
 // worked out afresh on every redraw, so while the car turned the texel grid slid under the shadow and the steps
@@ -132,8 +131,7 @@ public sealed class CarSunShadow : MonoBehaviour
             litSet = true;
         }
         float on = Mathf.Clamp01(lit);
-        a *= on;
-        Blob(drawn ? a : 0f, sun * on);
+        Blob(drawn ? a : 0f, sun * on); // (the shadow itself is not faded in shade: see the top)
         // the sun and the ground in the car's frame; redraw when the shadow would be off by more than ~8 mm here (kept up
         // to date while faded too, so it is right the moment it shows again)
         sunNow = car.InverseTransformDirection(s);

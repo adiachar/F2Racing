@@ -13,7 +13,7 @@ using UnityEngine;
 
 public static class MpScreens
 {
-    public enum Page { None, Hub, SignIn, Name, Rooms, Host, Lobby, Results }
+    public enum Page { None, Hub, SignIn, Name, Rooms, Host, Lobby, Results, Account }
 
     internal static Page Cur = Page.None;
     static Page afterSignIn = Page.Hub;
@@ -48,6 +48,17 @@ public static class MpScreens
         Go(Page.SignIn, Page.None);
     }
 
+    // "Your account" (sign out, delete account): the hub's player chip, or Settings (MpMenu.OpenAccount)
+    public static void OpenAccount()
+    {
+        if (NeedsSignIn()) { Go(Page.SignIn, Page.Hub); return; }
+        MpUiAccount.Reset();
+        Go(Page.Account, Page.Hub);
+    }
+
+    // the account is gone (MpUiAccount): the sign-in page, which says so
+    internal static void Deleted() { Go(Page.SignIn, Page.Hub); }
+
     // Settings, for a guest: keep this racer on any phone
     public static void LinkGoogle() { MpUiSignIn.LinkGoogle(); }
     public static void SignOut() { if (Mp.Ready) Mp.Account.SignOut(); }
@@ -59,7 +70,7 @@ public static class MpScreens
     {
         switch (Cur)
         {
-            case Page.Rooms: case Page.Host: Go(Page.Hub, afterSignIn); break;
+            case Page.Rooms: case Page.Host: case Page.Account: Go(Page.Hub, afterSignIn); break;
             case Page.Lobby: case Page.Results: Mp.Rooms.Leave(); Go(Page.Rooms, afterSignIn); break;
             case Page.Name:
                 if (firstLaunchDone != null) SignInDone();          // first launch: back = play offline for now (SignIn would send the guest straight back here)
@@ -102,6 +113,7 @@ public static class MpScreens
             case "signin": Go(Page.SignIn, Page.Hub); break;
             case "name": Go(Page.Name, Page.Hub); MpUiSignIn.ShotName(); break;
             case "rooms": Go(Page.Rooms, Page.Rooms); break;
+            case "account": case "accountask": Go(Page.Account, Page.Hub); MpUiAccount.Shot(screen == "accountask"); break;
             case "host": Go(Page.Host, Page.Host); break;
             case "lobby": Go(Page.Rooms, Page.Rooms); MpUiRooms.ShotLobby(false); break;
             case "results": Go(Page.Rooms, Page.Rooms); MpUiRooms.ShotLobby(true); break;
@@ -187,6 +199,7 @@ public sealed class MpUiHost : MonoBehaviour
                 case MpScreens.Page.Host: MpUiRooms.DrawHost(); break;
                 case MpScreens.Page.Lobby: MpUiRooms.DrawLobby(false); break;
                 case MpScreens.Page.Results: MpUiRooms.DrawLobby(true); break;
+                case MpScreens.Page.Account: MpUiAccount.Draw(); break;
             }
         }
         finally { UiKit.Exact = false; }

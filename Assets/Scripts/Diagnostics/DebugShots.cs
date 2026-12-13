@@ -15,6 +15,7 @@
 //   class    F1 | F2 | F3                                                 default F1
 //   kmh      player speed shown (wheels / spray only: physics is frozen)  default 0
 //   haloback halo cam "helmet in view" setting, 0-100                        default the saved setting
+//   halocockpit  "Halo in cockpit": 0 = Hide (the centre post), 1 = Show (not saved)  default the saved setting
 //   hud      1 = draw the race HUD                                        default 0 (clean frames)
 //   map      both | radar | full | off: the Map setting for this run (radar + full map, ...; not saved; needs hud=1)  default the saved setting
 //   twear    0..1: the player's tyre wear in every shot (front; rear x0.85), for the HUD's tyre widget   default as it is
@@ -133,6 +134,8 @@ public partial class GameManager
         // the world is built by Start's LoadMap right after this, before any SetGraphics: WorldBuilder.LiveGfx then reads
         // the pref, so it must hold the shot level (in memory; StartSession's Save writes the same value anyway)
         PlayerPrefs.SetInt("gfx", gfxIdx);
+        // menu=mp: the first-launch sign-in (MenuWelcome, mpIntro) would open over the asked screen
+        if (DebugShots.Get(q, "menu", "") == "mp") PlayerPrefs.SetInt("mpIntro", 1);
         string cl = DebugShots.Get(q, "class", "F1").ToUpperInvariant();
         classIdx = cl == "F3" ? 2 : cl == "F2" ? 1 : 0;
         int lv = DebugShots.GetInt(q, "livery", -1); // livery=0..5: the player's own livery, so the shots show a non-default suit (PlayerSuit.cs)
@@ -459,6 +462,7 @@ public class DebugShots : MonoBehaviour
         float settle = Mathf.Max(0f, GetF(q, "settle", 1f)), warm = Mathf.Max(0f, GetF(q, "warm", 3f)), hold = Mathf.Max(0f, GetF(q, "hold", 1.5f));
         float ackTimeout = Mathf.Max(1f, GetF(q, "acktimeout", 300f)), kmh = Mathf.Max(0f, GetF(q, "kmh", 0f));
         gm.haloBackPct = Mathf.Clamp(GetF(q, "haloback", gm.haloBackPct), 0f, 100f); // halo cam "helmet in view" (0-100)
+        gm.haloInCockpit = GetInt(q, "halocockpit", gm.haloInCockpit ? 1 : 0) != 0; // "Halo in cockpit" (not saved)
         bool ack = Get(q, "ack", "0") == "1";
         int drSet = GetInt(q, "dr", -1); if (drSet >= 0) MenuProfile.SetDr(drSet); // driver rating before the shots (DriverRating.cs)
         string drvName = Get(q, "drvname", ""); if (drvName.Length > 0) MenuProfile.SetName(drvName); // the profile's name / number (the suit's words: SuitName.cs)

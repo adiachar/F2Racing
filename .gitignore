@@ -123,3 +123,7 @@ __pycache__/
 /Assets/Resources/People2/mixamo/
 Assets/Resources/mpserver.txt
 Assets/Resources/mpserver.txt.meta
+
+# signing keys are never committed (CI writes them from secrets)
+*.keystore
+*.jks

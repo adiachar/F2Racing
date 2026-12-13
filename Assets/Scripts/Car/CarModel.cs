@@ -9,7 +9,21 @@ public partial class CarModel : MonoBehaviour
 {
     public Transform body;
     public GameObject cockpitFloor;
-    public GameObject haloPillar, haloHoop; // the halo's centre pillar and top hoop (own parts; the full car's halo is ONE part, halo_hoop with its pillar, so haloPillar is null there); GameManager hides both in the cockpit view only when "Halo in cockpit" is Hide
+    public GameObject haloPillar, haloHoop; // the halo's centre pillar and top hoop (own parts; the full car's halo is ONE part, halo_hoop with its pillar, so haloPillar is null there)
+    // "Halo in cockpit: Hide" (Adi, Dec 12): only the centre post goes, the hoop and the nose stay whole. The full car's
+    // halo_hoop renderer swaps its mesh for halo_ring (car.bytes: the same hoop surface alone; the old post pieces and the
+    // fairing it stands on are in halo_hoop, the nose's slot under them filled: Tools/CarMesh/make_halo_ring.py). No
+    // object or draw call of its own. car_lod (a separate halo_pillar part): the pillar is switched off.
+    Mesh haloFull, haloRing; MeshFilter haloFilter; bool haloPostShown = true;
+    public bool HaloPostShown => haloPostShown;
+    public void HaloPost(bool show)
+    {
+        if (show == haloPostShown) return; // (every frame from CockpitBits: nothing to do unless it changes)
+        haloPostShown = show;
+        if (haloPillar != null) haloPillar.SetActive(show);
+        if (haloRing != null && haloFilter != null) haloFilter.sharedMesh = show ? haloFull : haloRing;
+        else if (haloPillar == null && haloHoop != null) haloHoop.SetActive(show); // (no hoop-only mesh: the whole halo, as before)
+    }
     Transform steerWheel; float steerPitch;
     // turn the steering wheel in the cockpit: steer -1..1 (+ = right), about a third of a turn each way
     public void SetSteer(float steer) { if (steerWheel != null) steerWheel.localRotation = Quaternion.Euler(steerPitch, 0, -steer * 120f); }
@@ -513,6 +527,7 @@ public partial class CarModel : MonoBehaviour
                     made[p] = mesh;
                 }
             }
+            if (name == "halo_ring") { cm.haloRing = mesh; continue; } // halo_hoop's mesh without the post (HaloPost): no object of its own
             var go = new GameObject(name);
             Transform parent = cm.body;
             if (name.StartsWith("wheel_"))
@@ -542,7 +557,8 @@ public partial class CarModel : MonoBehaviour
             }
             if (name == "halo_pillar") cm.haloPillar = go;
             else if (name == "halo_hoop") cm.haloHoop = go;
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mf = go.AddComponent<MeshFilter>(); mf.sharedMesh = mesh;
+            if (name == "halo_hoop") { cm.haloFilter = mf; cm.haloFull = mesh; }
             var mat = mats[Mathf.Clamp(mid, 0, mats.Length - 1)];
             bool front = name.StartsWith("wheel_F");
             if (name.StartsWith("steer_")) mat = cm.WheelRig != null ? cm.WheelRig.Mat : steerMat;
@@ -700,6 +716,7 @@ public partial class CarModel : MonoBehaviour
             int mid = I(); var piv = new Vector3(F(), F(), F());
             if (name.StartsWith("wheel_")) piv.y = WheelY(name[6] == 'F'); // as CreateFromAsset
             int nv = I(), ni = I();
+            if (name == "halo_ring") { o += nv * 24 + (hasCol ? nv * 4 : 0) + ni * 4; continue; } // (the cockpit view's halo without its post: never on a rival)
             var pos = new Vector3[nv]; var nrm = new Vector3[nv]; var idx = new int[ni]; Color32[] col = null;
             for (int i = 0; i < nv; i++) pos[i] = new Vector3(F(), F(), F());
             for (int i = 0; i < nv; i++) nrm[i] = new Vector3(F(), F(), F());

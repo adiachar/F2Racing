@@ -174,7 +174,8 @@ public partial class GameManager
         // recording (slow motion)
         readonly int flagHead, flagCount;
         // cool-down
-        readonly double[] pace; readonly double[] vFlagR; double vFlag, simAtFlag;
+        readonly double[] pace, safeV; readonly double[] vFlagR; double vFlag, simAtFlag;
+        double latFlag, latT;                     // the player's offset from the racing line at the flag, eased back to it (and when)
         // texts (built once)
         readonly string sBig, sWord, sName, sSub, sEyeFlag, sEyeCool, sTitleCool, sEyePod, sTitlePod, sSubPod, sSkip, sPanel, sPanelSub;
         readonly string[] rowName, rowGap, rowPos; readonly Color[] rowCol; readonly bool[] rowMe; int rowsN;
@@ -216,6 +217,13 @@ public partial class GameManager
             for (int r = 0; r < 2; r++) for (int i = N - 1; i >= 0; i--) { int j = (i + 1) % N; pace[i] = System.Math.Min(pace[i], System.Math.Sqrt(pace[j] * pace[j] + 2 * CoolBrake * ds)); }
             for (int r = 0; r < 2; r++) for (int i = 0; i < N; i++) { int j = (i + 1) % N; pace[j] = System.Math.Min(pace[j], System.Math.Sqrt(pace[i] * pace[i] + 2 * CoolAccel * ds)); }
             var c = g.car; vFlag = System.Math.Sqrt(c.vx * c.vx + c.vy * c.vy);
+            // the speed the autopilot may carry: 70 % of the racing line's (half its cornering force), reached at a gentle CoolDecel from far enough
+            // back (Adi Dec 13: still spinning after the flag. The line's own braking is a racing driver's, at 4 g; the
+            // autopilot's half pedal arrived at the first corner far too fast)
+            safeV = new double[N];
+            for (int i = 0; i < N; i++) safeV[i] = ok ? 0.7 * ln.speed[i] * wet : 30;
+            for (int r = 0; r < 2; r++) for (int i = N - 1; i >= 0; i--) { int j = (i + 1) % N; safeV[i] = System.Math.Min(safeV[i], System.Math.Sqrt(safeV[j] * safeV[j] + 2 * CoolDecel * ds)); }
+            latFlag = g.idx >= 0 && ok ? g.playerLat - ln.off[g.idx] : 0; latT = g.simTime;
             vFlagR = new double[g.rivals.Count];
             for (int i = 0; i < g.rivals.Count; i++)
             {
@@ -262,7 +270,7 @@ public partial class GameManager
                 if (pod != null) { pod.Destroy(); pod = null; }
                 wave.Release();
                 ShowCars(true);
-                var ae = g.audioEngine; if (ae != null) ae.engineVol = g.volEngine * 0.01f;
+                var ae = g.audioEngine; if (ae != null) { ae.engineVol = g.volEngine * 0.01f; ae.tyreVol = g.volTyres * 0.01f; }
                 g.tvWasOn = true; g.camVel = Vector3.zero; g.tvCur = -1; g.tvCarIdx = -1;
                 if (g.cam != null) { g.cam.nearClipPlane = ChaseNear; g.cam.fieldOfView = g.camMode == 2 ? g.fovCockpit : g.camMode == 3 ? g.fovCockpit + 11f + 0.06f * g.haloBackPct : g.fovChase; }
             }
@@ -273,11 +281,19 @@ public partial class GameManager
         public CarInput PlayerStep(CarInput input)
         {
             var c = g.car; c.boostOn = false; c.otOn = false; c.gridHold = false;
+            // the autopilot drives with the driver aids on, whatever the player races with (Adi Dec 12: the car spun all
+            // over the track after the flag: with ABS off a firm pedal locks the wheels, with TC off its throttle spins
+            // them). Settings only; the next race builds its car's config again (PlayerConfig)
+            c.cfg.abs = true; c.cfg.tc = TcMode.High;
             if (g.idx < 0) return new CarInput(0, 0, 0.3);
             double ts = g.simTime - simAtFlag;
             int i = g.idx, ia = (i + 3) % N;
             double v = System.Math.Sqrt(c.vx * c.vx + c.vy * c.vy);
-            double ramp = vFlag - CoolDecel * ts, safe = g.line.speed != null && g.line.N == N ? 0.9 * g.line.speed[ia] : 30;
+            double ramp = vFlag - CoolDecel * ts, safe = safeV[ia];
+            // from where he crossed the line back to the racing line at 1.2 m/s, not in one jerk (the aim point jumped to
+            // the line, 20 m ahead: at 300 km/h that steering is far more than the tyres hold)
+            double dtL = System.Math.Max(0, System.Math.Min(0.1, g.simTime - latT)); latT = g.simTime;
+            latFlag = latFlag > 0 ? System.Math.Max(0, latFlag - 1.2 * dtL) : System.Math.Min(0, latFlag + 1.2 * dtL);
             double cap = System.Math.Max(pace[ia], System.Math.Min(ramp, safe));
             return Autopilot(cap, v);
         }
@@ -285,9 +301,9 @@ public partial class GameManager
         CarInput Autopilot(double cap, double v)
         {
             var c = g.car; int i = g.idx;
-            double Ld = 5 + 0.22 * v; int ia = (i + System.Math.Max(1, (int)System.Math.Round(Ld / tk.ds))) % N;
+            double Ld = 6 + 0.45 * v; int ia = (i + System.Math.Max(1, (int)System.Math.Round(Ld / tk.ds))) % N;
             double room = tk.HalfWidth(ia) - 1.0;
-            double off = System.Math.Max(-room, System.Math.Min(room, g.line.off[ia]));
+            double off = System.Math.Max(-room, System.Math.Min(room, g.line.off[ia] + latFlag));
             var pa = tk.pts[ia];
             double tx = pa.x + pa.nx * off - c.x, ty = pa.y + pa.ny * off - c.y;
             double ch = System.Math.Cos(c.heading), sh = System.Math.Sin(c.heading);
@@ -295,9 +311,13 @@ public partial class GameManager
             double d2 = System.Math.Max(1.0, fx * fx + fy * fy);
             double delta = System.Math.Atan(c.cfg.wheelbase * 2 * fy / d2);
             double lockNow = c.lockAngle > 1e-4 ? c.lockAngle : c.cfg.maxLockDeg * System.Math.PI / 180;
+            // never more steering than about 1 g of cornering (more at speed, with the downforce): PhysicsCheck coolpilot,
+            // 66 runs from the flag at racing speed, on and 4 m off the line: spins 29 -> 0, off the track 27 -> 0
+            double dMax = System.Math.Atan(c.cfg.wheelbase * (10 + 0.002 * v * v) / System.Math.Max(25, v * v));
+            delta = System.Math.Max(-dMax, System.Math.Min(dMax, delta));
             double steer = System.Math.Max(-1, System.Math.Min(1, -delta / lockNow));
             double err = cap - v;
-            double thr = System.Math.Max(0, System.Math.Min(v < 12 ? 0.35 : 0.6, err * 0.35)), brk = System.Math.Max(0, System.Math.Min(1, -err * 0.45));
+            double thr = System.Math.Max(0, System.Math.Min(v < 12 ? 0.35 : 0.6, err * 0.35)), brk = System.Math.Max(0, System.Math.Min(0.7, -err * 0.45));   // (never the full pedal)
             if (brk > 0.02) thr = 0;
             return new CarInput(steer, thr, brk);
         }
@@ -375,6 +395,8 @@ public partial class GameManager
             var ae = g.audioEngine; if (ae == null || Shot) return;
             float k = phase == 0 ? Mathf.Lerp(1f, 0.25f, Mathf.Clamp01(t / LiveFor)) : phase == 1 ? Mathf.Lerp(0.25f, 0.85f, Mathf.Clamp01((t - tCool) / 1.2f)) : 0f;
             ae.engineVol = g.volEngine * 0.01f * k;
+            // the tyres too: a slide at the flag hung on through the held picture and the podium (Adi Dec 12)
+            ae.tyreVol = g.volTyres * 0.01f * (phase == 0 ? Mathf.Clamp01(1f - t / LiveFor) : phase == 1 ? Mathf.Clamp01((t - tCool) / 1.2f) : 0f);
         }
 
         void ShowCars(bool on)
