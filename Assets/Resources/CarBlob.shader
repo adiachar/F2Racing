@@ -17,9 +17,10 @@
 //  _SkyArea:  the sky texture's corner (xy) and 1 / its size (zw)
 // skyShare per colour channel = graded(ambient) / graded(ambient + sun), the baked shade's own ratio on the road
 // (_F2RoadAmb, RoadShadow.cs; _F2SunLin), so a car's shadow and a tree's shadow on the asphalt are the same darkness.
-// Shade: the sun shadow shows only where the road itself is sunlit, read per pixel from the road's sun-shadow mask
-// (_F2RoadShadow, RoadShadow.cs, as Road.cginc / Ground.cginc read it): under a tree's dapples the car's shadow is cut
-// by the flecks like the real one (one more read). _SoftTrk / _SoftTrkB: the track's frame at the car (CarSunShadow).
+// Shade: the car's sun shadow is drawn over tree / stand shade too, the same as in the sun (Adi, Dec 13: "remove the
+// shadow feels off"; chose the full shadow over half or none). The road's sun-shadow mask (_F2RoadShadow, RoadShadow.cs,
+// as Road.cginc / Ground.cginc read it) still tells the SKY shade round the car whether the sun is there to take away.
+// _SoftTrk / _SoftTrkB: the track's frame at the car (CarSunShadow).
 // The ghost fade (CarGhost.cs, penalty) pales the sky shade with _Ghost. Everything is float (no half compares).
 Shader "F2/CarBlob"
 {
@@ -42,7 +43,7 @@ Shader "F2/CarBlob"
     #include "Grade.cginc"
     sampler2D _MainTex, _SoftTex; float4 _SoftTex_TexelSize; float _Ghost;
     float4 _BlobSun, _ShadowCol, _SoftRect, _SoftP, _SkyArea, _SoftK, _SoftTrk, _SoftTrkB;
-    float4 _F2RoadAmb, _F2SunLin; float _F2CarShadeKeep;
+    float4 _F2RoadAmb, _F2SunLin;
     sampler2D _F2RoadShadow; float4 _F2RoadShadowP, _F2RoadShadowQ; // (RoadShadow.cs globals)
     struct appdata { float4 vertex : POSITION; };
     struct v2f
@@ -105,9 +106,8 @@ Shader "F2/CarBlob"
         float a = tex2D(_MainTex, i.uv.xy).a;
         float c = 0.0;
         float rs = i.sk.w > 0.5 ? RoadSun(i.trk) : 1.0;
-        // a shaded patch of road: no sun to take away, the sky shade only. _F2CarShadeKeep (trial, DebugShots cshkeep=,
-        // 0 in the game): 1 = the car's sun shadow drawn over tree / stand shade too (Adi, Dec 13: "try it once")
-        float s = i.sk.x * lerp(rs, 1.0, _F2CarShadeKeep), on = i.sk.y * rs;
+        // the sun shadow everywhere (also over shade: Adi); a shaded patch of road has no sun for the sky shade to take
+        float s = i.sk.x, on = i.sk.y * rs;
         if (s > 0.001)
         {
             float2 b = tex2Dlod(_SoftTex, float4(i.uv.zw, 0.0, _SoftP.w)).rg;   // look round: is anything casting here?
