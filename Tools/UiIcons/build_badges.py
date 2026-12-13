@@ -63,7 +63,7 @@ def engrave(img, fp, cx, cy, p, col):
     clip_layer(img, lay, fp)
     if p >= 2:
         d2 = ImageDraw.Draw(img)
-        for f in (0.62, 0.40)[: 1 if p < 4 else 2]:
+        for f in (0.86,):   # one fine ring near the edge: nothing crosses the letter or the emblem
             q = [(cx + (x - cx) * f, cy + (y - cy) * f) for x, y in fp]; d2.line(q + [q[0]], fill=mix(col, (255, 255, 255), 0.4) + (48,), width=int(1.0 * K))
 def bevel(img, pts, cx, cy):
     # a light edge on the upper-left of the rim, a dark one lower-right
@@ -153,10 +153,12 @@ def medal(shape, p, col, label=None, emblem=None, scale=0.78, segs=0):
 # ---- ranked emblems (drawn in the medal's own box)
 def chevrons(n):
     def em(d, cx, cy, w, h, p):
-        step = h * 0.15; y0 = cy - (n - 1) * step / 2 + h * 0.05
+        # the stack centred on the medal with clear room above and below (Adi, Dec 13: the third line touched the bottom)
+        step, t, pk, hw = h * 0.115, h * 0.058, h * 0.10, w * 0.21
+        y0 = cy - ((n - 1) * step + t - pk) / 2
         for k in range(n):
-            y = y0 + k * step; t = h * 0.07
-            d.polygon([(cx - w * 0.24, y), (cx, y - h * 0.13), (cx + w * 0.24, y), (cx + w * 0.24, y + t), (cx, y - h * 0.13 + t), (cx - w * 0.24, y + t)], fill=FG)
+            y = y0 + k * step
+            d.polygon([(cx - hw, y), (cx, y - pk), (cx + hw, y), (cx + hw, y + t), (cx, y - pk + t), (cx - hw, y + t)], fill=FG)
     return em
 def gem(sides):
     def em(d, cx, cy, w, h, p):
