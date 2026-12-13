@@ -34,6 +34,7 @@ Ranked, driver card, challenges, badges, Players page and friends are on `claude
 | Accounts (guest placeholder account, Google sign-in, delete account) | `Online/Net/MpAccount.cs`, `Online/MpGoogle.cs`, `Online/UI/MpUiSignIn.cs`, `MpUiAccount.cs` | Nakama auth (`Server/deploy`) | Multiplayer |
 | Challenges (daily, weekly, streak) and XP | `Career/Challenges.cs` (logic, save keys), `UI/MenuChallenges.cs` (page), Home chip in `MenuHome.cs` | none (seeded by date) | Menus |
 | Driver rating (DR / SR), levels | `Career/Progression.cs` | none | Menus |
+| Running order / positions | `GameManager.LiveProg` (`Core/GameManager.cs`): the one measure for the race card, tower, name tags, radar, radio, commentary and the online stream; rival penalties only in results. Guard: `Tools/Guards/one_running_order.sh` (CI) | none | Race HUD |
 | Race recording and replay | `Cinematics/RaceTape.cs`, `RaceRecorder.cs`, `GameManagerReplay.cs` | none | Camera |
 
 ## Rules every lane keeps
