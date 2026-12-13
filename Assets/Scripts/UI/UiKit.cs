@@ -900,10 +900,11 @@ public static class UiKit
         PushAlpha(enabled ? 1f : 0.35f);
         Slant(r, Color.Lerp(Chip, ChipHi, p));
         float sk = SlantW(r.height), x = r.x + sk + U(10), isz = U(17);
-        Icon(new Rect(x, r.center.y - isz * 0.5f, isz, isz), icon, Fg);
-        x += isz + U(9);
-        float tw = r.xMax - sk - U(8) - x;
         string t = Upper(title);
+        // narrow screens (4:3, 16:10): the icon makes way when the name would not fit even at its smallest size
+        bool icon1 = Width(t, HeavyItalic, 7.5f) <= r.xMax - sk - U(8) - (x + isz + U(9));
+        if (icon1) { Icon(new Rect(x, r.center.y - isz * 0.5f, isz, isz), icon, Fg); x += isz + U(9); }
+        float tw = r.xMax - sk - U(8) - x;
         float th = U(14), sh = sub != null ? U(12) : 0f, y0 = r.center.y - (th + sh) * 0.5f;
         Text(new Rect(x, y0, tw + U(4), th), t, HeavyItalic, Fit(t, HeavyItalic, 10.8f, tw, 7.5f), Fg);
         if (sub != null) Text(new Rect(x - SlantW(sh) * 0.5f, y0 + th, tw + U(4), sh), sub, Body, Fit(sub, Body, 8.7f, tw, 6.5f), InkSub);

@@ -126,7 +126,7 @@ public sealed partial class MenuUI
         float stepW = U(13), px = (ready ? rx : rx - U(18)) - 3f * stepW;
         // the label ends before the steps (narrow screens: 4:3, 16:10 shrank nothing and ran into them)
         float lx = x + U(42), lw = px - U(8) - lx;
-        if (lw > U(20)) UiKit.Text(new Rect(lx, r.y, lw, r.height), label, UiKit.HeavyItalic, UiKit.Fit(label, UiKit.HeavyItalic, 11f, lw, 7.5f), allDone ? UiKit.InkSub : UiKit.Fg);
+        if (lw > U(20) && UiKit.Width(label, UiKit.HeavyItalic, 7.5f) <= lw) UiKit.Text(new Rect(lx, r.y, lw, r.height), label, UiKit.HeavyItalic, UiKit.Fit(label, UiKit.HeavyItalic, 11f, lw, 7.5f), allDone ? UiKit.InkSub : UiKit.Fg);
         for (int i = 0; i < Challenges.Count; i++) UiKit.Slant(new Rect(px + i * stepW, r.center.y - U(3.5f), U(10), U(7)), i < Challenges.DoneToday ? ChGreen : UiKit.PaperTrack);
         return hit;
     }
