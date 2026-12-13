@@ -51,9 +51,10 @@ static class MpUiAccount
         else
         {
             // the one extra question: what goes, and that it can't come back
-            var box = new Rect(x - U(4), y - U(4), U(360), U(52));
+            float boxW = Mathf.Min(U(360), f.x1 - U(300) - x - U(24));        // clear of the racer card
+            var box = new Rect(x - U(4), y - U(4), boxW, U(50));
             UiKit.Rect(box, UiKit.A(UiKit.Red, 0.14f), 6f);
-            UiKit.Text(new Rect(x + U(6), y, U(344), U(46)),
+            UiKit.Text(new Rect(x + U(6), y + U(2), boxW - U(16), U(44)),
                 acc.Google ? "Delete your racer for good? Your Player ID, racing name and country are removed from the server. This can't be undone."
                            : "Delete your racer for good? Your Player ID, racing name and country are removed from the server, and a guest racer can't be got back.",
                 UiKit.Body, 10f, UiKit.Fg, TextAnchor.UpperLeft, true);
