@@ -26,7 +26,7 @@ using UnityEngine.Experimental.Rendering;
 public class PerfStats : MonoBehaviour
 {
     static PerfStats inst;
-    static bool show, log; static int showRead = -1;
+    static bool show, log, noOverlay; static int showRead = -1;
     public static bool Show
     {
         get { if (showRead < 0) { showRead = 1; show = PlayerPrefs.GetInt("perfStats", 0) == 1; } return show; }
@@ -38,6 +38,7 @@ public class PerfStats : MonoBehaviour
     {
         if (q == null || DebugShots.Get(q, "stats", "0") != "1") return;
         show = true; showRead = 1; log = true; Ensure();
+        noOverlay = DebugShots.Get(q, "statsovl", "1") == "0"; // statsovl=0: log the lines, draw no overlay (its own cost out of the shot)
     }
     internal static void ShotLog(string label)
     {
@@ -302,6 +303,7 @@ public class PerfStats : MonoBehaviour
     {
         if (!Show) return;
         if (Event.current.type != EventType.Repaint) { if (!log) Lab(); return; }
+        if (noOverlay) return;
         if (style == null) style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(11, Screen.height / 60), wordWrap = false };
         style.fontSize = Mathf.Max(11, Screen.height / 60);
         float w = Screen.height * 0.75f, h = style.fontSize * 1.35f * lines;
