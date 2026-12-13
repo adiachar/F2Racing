@@ -504,8 +504,8 @@ static class MpUiRooms
         var s = UiKit.Safe;
         float w = Mathf.Min(U(360), s.width - U(40)), h = s.height - U(56);
         var c = new Rect(s.center.x - w * 0.5f, s.y + U(28), w, h);
-        UiKit.Rect(c, UiKit.Chip);
-        UiKit.Rect(new Rect(c.x, c.y, c.width, Mathf.Max(2f, U(1.5f))), UiKit.Chosen);
+        UiKit.Rect(c, UiKit.Paper);                       // the page's own colour: the field and the rows stand out on it
+        UiKit.Outline(c, UiKit.Chosen, 0f, Mathf.Max(1f, U(1f)));
         float x = c.x + U(18), iw = c.width - U(36), y = c.y + U(14);
         UiKit.Text(new Rect(x, y, iw, U(22)), "INVITE FRIENDS", UiKit.HeavyItalic, 14f, UiKit.Fg);
         if (l.InviteCode.Length > 0)

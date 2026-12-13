@@ -340,7 +340,7 @@ static class MpUiPlayers
         var e = Event.current;
         if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape) { e.Use(); CloseCard(); return; }
         var s = UiKit.Safe;
-        UiKit.Rect(new Rect(0, 0, Screen.width, Screen.height), UiKit.A(UiKit.Paper, 0.86f));
+        UiKit.Rect(new Rect(0, 0, Screen.width, Screen.height), UiKit.A(UiKit.Paper, 0.93f));
         // a tap anywhere else closes it (the card and the buttons take their own taps first: drawn after, used before)
         var c = Mp.Players.Shown;
         bool ready = c != null && c.Id == popupId;
