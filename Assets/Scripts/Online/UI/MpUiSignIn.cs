@@ -47,6 +47,7 @@ static class MpUiSignIn
             // (the name page is drawn at once: a frame with no page on it showed what is under the screens; ToName
             // keeps where the sign-in was headed: Menus lane, Dec 11)
             if (acc.Name.Length == 0) { MpScreens.ToName(); DrawName(); return; }
+            MpScreens.Returning = true;                     // a racer that already had a name: straight on (Adi, Dec 13)
             MpScreens.SignInDone(); return;
         }
         var f = MpUi.Page("Multiplayer");

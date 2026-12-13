@@ -37,6 +37,7 @@ public sealed partial class MenuUI
         mpIntroOpen = false;
         CountryPicker.Close();
         PlayerPrefs.SetInt("mpIntro", 1); PlayerPrefs.SetInt("profileSet", 1);
+        if (MpMenu.ReturningRacer) PlayerPrefs.SetInt("customDone", 1);   // an existing racer goes straight Home (Adi, Dec 13)
         racerDue = true; SyncAccount();
         PlayerPrefs.Save();
         AfterSplashLocal();

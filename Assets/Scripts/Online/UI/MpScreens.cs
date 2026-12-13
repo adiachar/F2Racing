@@ -18,7 +18,9 @@ public static class MpScreens
     internal static Page Cur = Page.None;
     static Page afterSignIn = Page.Hub;
     static Action firstLaunchDone;
-    public static Action Closed;                     // the player left the multiplayer screens (back to the Play page)
+    public static Action Closed;
+    // the sign-in found a racer that already has a name (Google on a new phone): the first launch skips the setup pages
+    public static bool Returning;                     // the player left the multiplayer screens (back to the Play page)
 
     public static bool Open { get { return Cur != Page.None; } }
     public static bool Ready { get { return Mp.Ready; } }                    // the server is known
