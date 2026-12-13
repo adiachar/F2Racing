@@ -15,7 +15,9 @@ public partial class GameManager
 {
     readonly RaceTape tape = new RaceTape();
     const int RecHz = RaceTape.Hz;
-    float recAcc, replayT, replaySpeed = 1f; bool replaying, replayPaused;
+    float replayT, replaySpeed = 1f; bool replaying, replayPaused;
+    const int RecSteps = 12; // 240 Hz physics steps a pose: poses exactly 1/20 s of race time apart
+    int recStep;
     static readonly float[] ReplaySpeeds = { 1f, 2f, 4f };
     static readonly string[] ReplaySpeedNames = { "1x", "2x", "4x" };
     int replaySpeedIdx;
@@ -23,27 +25,30 @@ public partial class GameManager
     // a new race: the blocks for its expected length (laps at ~50 m/s, a margin) are made now, before the start
     void ClearRecording()
     {
-        recAcc = 0;
+        recStep = 0;
         float expect = raceLaps > 0 && track != null ? (float)(raceLaps * track.length / 50.0) * 1.15f + 60f : 600f;
         tape.Begin(rivals.Count + 1, expect);
     }
 
-    void Record(float dt, double x, double y, double h, double d)
+    // inside the physics loop, after every 240 Hz step (GameManager.Update): a pose every RecSteps steps, the cars' state
+    // at that exact moment of the race. (Poses taken once a frame landed 33-67 ms apart as the frame times wobbled
+    // while the replay plays them 50 ms apart: the cars sped up and slowed down, the "lag" in the replay video, Adi Dec 13.)
+    void RecordStep()
     {
-        recAcc += dt;
-        if (recAcc < 1f / RecHz) return;
-        recAcc = Mathf.Min(recAcc - 1f / RecHz, 1f / RecHz); // a long frame records one pose, it does not catch up
+        if (++recStep < RecSteps) return;
+        recStep = 0;
         if (!tape.Room()) return;
         // the steering wheel's display for the cockpit replay: rpm, gear, battery, ERS (as SteeringWheel.Feed reads them)
         float rpm = car.cfg.redline > 0 ? (float)(car.rpm / car.cfg.redline) : 0f;
         float soc = double.IsNaN(car.ersEnergy) || car.cfg.ersCapacity <= 0 ? 1f : Mathf.Clamp01((float)(car.ersEnergy / car.cfg.ersCapacity));
         float kw = double.IsNaN(car.ersKw) ? 0f : (float)car.ersKw;
         int ers = kw > 5f ? 1 : kw < -5f ? (car.throttle > 0.5 ? 3 : 2) : 0;
-        tape.Me((float)x, (float)y, (float)h, (float)d, visF, visR, gLon, gLat, car.brake > 0.05, rpm, car.reverse ? -1 : car.gear, soc, kw, ers);
+        tape.Me((float)car.x, (float)car.y, (float)car.heading, (float)car.delta, visF, visR, gLon, gLat, car.brake > 0.05, rpm, car.reverse ? -1 : car.gear, soc, kw, ers);
         for (int i = 0; i < rivals.Count && i + 1 < tape.Cars; i++)
         {
-            var c = rivals[i].car;
-            tape.Car(i + 1, (float)c.x, (float)c.y, (float)c.heading, (float)c.delta, rivalSpin[i], c.brake > 0.05);
+            // a rival stepped at 120 Hz far from the player can be a step old: carried forward to the same moment (as drawn)
+            var c = rivals[i].car; double b = RivalBehind(i), ch = System.Math.Cos(c.heading), sh = System.Math.Sin(c.heading);
+            tape.Car(i + 1, (float)(c.x + (c.vx * ch - c.vy * sh) * b), (float)(c.y + (c.vx * sh + c.vy * ch) * b), (float)(c.heading + c.r * b), (float)c.delta, rivalSpin[i], c.brake > 0.05);
         }
         tape.Next();
     }
@@ -96,7 +101,7 @@ public partial class GameManager
         // position and heading on Catmull-Rom curves through the 20 Hz poses (a straight line between them made the car's
         // speed step at every pose: the old replay "lag"); the wheel spin follows the distance driven (a wheel turns
         // several radians per pose at speed, so the recorded angle alone can not be blended)
-        void Show(CarModel m, int carIdx)
+        float Show(CarModel m, int carIdx) // returns the car's speed there (m/s)
         {
             tape.Read(carIdx, im, out var o); tape.Read(carIdx, i0, out var p); tape.Read(carIdx, i1, out var q); tape.Read(carIdx, i2, out var nx);
             float a2 = a * a, a3 = a2 * a;
@@ -109,20 +114,35 @@ public partial class GameManager
             float sr = p.sr + turn * a + Turn(0f, q.sr - p.sr - turn) * a;
             m.Apply(cx, cy, ch, p.d + (q.d - p.d) * a, sf, sr, p.lon + (q.lon - p.lon) * a, p.lat + (q.lat - p.lat) * a);
             m.SetBrake(p.brake);
+            return Mathf.Sqrt(dx * dx + dy * dy) * RecHz;
         }
-        Show(model, 0);
+        float v0 = Show(model, 0);
         // near cars (as the live race: the zoomed TV lens counts distance as shorter by the zoom) use the detailed model,
         // the others the light one
         float zoom = Mathf.Clamp(cam.fieldOfView / 62f, 0.05f, 1f); Vector3 cp = cam.transform.position;
+        if (rivalV.Length != rivals.Count) rivalV = new float[rivals.Count]; // (once a race)
         for (int i = 0; i < rivals.Count && i + 1 < tape.Cars; i++)
         {
             tape.Read(i + 1, i0, out var pr);
             float ddx = pr.x - cp.x, ddz = pr.y - cp.z;
             bool near = (ddx * ddx + ddz * ddz) * zoom * zoom < (rivalNear[i] ? 60f * 60f : 52f * 52f) || rivalFar[i] == null;
             if (near != rivalNear[i]) { rivalNear[i] = near; rivalModels[i].gameObject.SetActive(near); if (rivalFar[i] != null) rivalFar[i].gameObject.SetActive(!near); }
-            Show(near ? rivalModels[i] : rivalFar[i], i + 1);
+            rivalV[i] = Show(near ? rivalModels[i] : rivalFar[i], i + 1);
+        }
+        // as the race looked (Adi, Dec 13: the replay and its video in the game's own graphics): the cars' sun in the
+        // shade of trees where the replayed car is, and the rain's spray behind the cars
+        var cpos = model.transform.position;
+        CarSunFrame(-1, cpos.x, cpos.z, Time.deltaTime);
+        if (weatherFx != null)
+        {
+            float k = replayPaused ? 0f : 1f;
+            weatherFx.Begin(gfxLevel, v0 * k);
+            weatherFx.Spray(model.transform, v0 * k);
+            for (int i = 0; i < rivals.Count && i + 1 < tape.Cars; i++) if (rivalNear[i]) weatherFx.Spray(rivalModels[i].transform, rivalV[i] * k);
+            weatherFx.End();
         }
     }
+    float[] rivalV = new float[0];
     static float Turn(float from, float to) => Mathf.Atan2(Mathf.Sin(to - from), Mathf.Cos(to - from)); // the shortest turn, radians
 
     // ---------------------------------------------------------------- the replay's screen: time, buttons, seek bar
@@ -285,7 +305,7 @@ public partial class GameManager
         videoAsk = false;
         if (!CanReplay || !RaceRecorder.Supported) return;
         videoCam = replayCam; replayPaused = true;
-        RaceRecorder.Arm(); videoWait = true;
+        RaceRecorder.Arm(true); videoWait = true;
     }
 
     // the film ends (the race's end, or STOP VIDEO): the file goes to the gallery, the replay returns where it was

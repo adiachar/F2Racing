@@ -174,16 +174,17 @@ namespace FormulaSim
         public void SetWeather(int wet) { if (strat != null) strat.WeatherChanged(wet, lap); }
 
         readonly Track track; readonly RacingLine line; readonly AiTuning tune;
-        readonly double[] speed;          // this driver's own target speeds
+        double[] speed;                   // this driver's own target speeds
         public double PlanSpeed(int i) => speedFull == null ? speed[i] : speed[i] + (speedFull[i] - speed[i]) * (double.IsNaN(car.fuel) ? 1 : Math.Max(0, Math.Min(1, car.fuel / car.cfg.fuelStart)));   // (test tools)
-        readonly double[] speedFull;      // the same on a full tank (null when the car starts in qualifying trim)
-        readonly double[] deploy;         // this driver's MGU-K deploy map (RacingLine.deploy for his own profile), or null
+        double[] speedFull;               // the same on a full tank (null when the car starts in qualifying trim)
+        double[] deploy;                  // this driver's MGU-K deploy map (RacingLine.deploy for his own profile), or null
         readonly Random rng;
         const double OffLaneM = 2.0, OffLaneS = 6;   // m off his own lane, within this long (s) of driving one off the line: the speed of the arc back to it (Think)
         const double ShedK = 0.8, ArcMin = 0.75;   // early braking from over the profile: this share of its braking; the arc back: not under this x his speed
         double offLaneT = -99;
         public double missS, offLaneS;   // s driven that far off his lane / slowed for the arc back (diagnostics)
         double offsetTarget, lapPace = 1, mistakeT, stuckT, offT, speedCap = double.MaxValue;
+        bool chaseFlat;                   // held only by the player just ahead on a straight (AiRacecraft: ChaseGap): flat out up to that cap
         bool wasBraking; int prevIdx = -1;
         CarInput input;
         // Overtake Mode and boost (FormulaCar.otOn / boostOn). Own dice, so the driving's random sequence (lap pace,
@@ -207,7 +208,22 @@ namespace FormulaSim
             // reach 84-91 C by themselves and with more grip than planned it left the road more (solo resets 1 -> 5).
             if (TyreRules.Strong && c.ersPower <= 0) c.tyreLoss *= RivalTyreLoss;
             car = new FormulaCar(c); car.SeedDamage(seed);
-            double grip = tune.grip * difficulty * (0.86 + 0.14 * who.pace), brake = tune.brakeUse * difficulty * (0.84 + 0.16 * who.pace);
+            planGrip = tune.grip * difficulty * (0.86 + 0.14 * who.pace); planBrake = tune.brakeUse * difficulty * (0.84 + 0.16 * who.pace);
+            BuildPlan(planGrip, planBrake);
+            // a late-braking dive (race craft only) brakes nearer the car's real limit instead
+            // of his everyday share (up to 98 %), more of the gap for the bold (never less than his own profile)
+            diveK = Math.Max(1, Math.Min(DiveK0 + DiveKA * who.aggression, 0.98 / Math.Max(0.5, planBrake)));
+        }
+
+        // The weather changed during the race (the game: Settings > Weather): the speed plan again for the grip of the new
+        // weather's tyres, k = that grip / the grip the driver was made with (tune.grip holds it). Before, a rival kept his
+        // dry plan on a wet track (and after his stop drove faster than it). Once per change, not per frame.
+        double planGrip, planBrake, planK = 1;
+        public void Regrip(double k) { if (Math.Abs(k - planK) < 1e-6) return; planK = k; BuildPlan(planGrip * k, planBrake); }
+
+        void BuildPlan(double grip, double brake)
+        {
+            var c = car.cfg;
             // SpeedProfile stores its result in the line object; keep a private copy and leave the line as it was
             var keepS = line.speed; var keepB = line.braking; var keepP = line.phase; var keepC = line.vCorner; double keepT = line.lapTime;
             var keepD = line.deploy; var keepE = line.soc;
@@ -221,9 +237,6 @@ namespace FormulaSim
             else speed = (double[])line.SpeedProfile(c, grip, brake).Clone();
             deploy = line.deploy != null ? (double[])line.deploy.Clone() : null;
             line.speed = keepS; line.braking = keepB; line.phase = keepP; line.vCorner = keepC; line.lapTime = keepT; line.deploy = keepD; line.soc = keepE;
-            // a late-braking dive (race craft only) brakes nearer the car's real limit instead
-            // of his everyday share (up to 98 %), more of the gap for the bold (never less than his own profile)
-            diveK = Math.Max(1, Math.Min(DiveK0 + DiveKA * who.aggression, 0.98 / Math.Max(0.5, brake)));
             FitGrip();   // race craft: the grip this driver uses (AiRacecraft.cs; changes nothing when he drives alone)
         }
 
@@ -289,7 +302,7 @@ namespace FormulaSim
             if (deploy != null) car.deployMap = deploy[idx];   // the same energy rule as the player's car, with its own map
 
             // ---- traffic: every car around, the player too (race craft: AiRacecraft.cs) ----
-            speedCap = double.MaxValue; capDec = -1; aheadGap = behindGap = 1e9;
+            speedCap = double.MaxValue; capDec = -1; aheadGap = behindGap = 1e9; chaseFlat = false;
             // overtaking needs a straight: no pulling out where the line is curving
             bool straight = Math.Abs(line.curv[idx]) < 0.004 && Math.Abs(line.curv[(idx + 15) % N]) < 0.006;
             if (!Racecraft(dt, v, straight, noPass, blueFlag, others, player, playerIdx, playerLateral, simTime))
@@ -469,6 +482,9 @@ namespace FormulaSim
             if (!capped && !held && !offLane && !(lap < 2 && seen > 2) && err > ThrBend && brk <= 0.02 && v > 40
                 && line.phase[idx] > 0 && Math.Abs(car.vy) < 0.045 * Math.Max(5, car.vx) && Math.Abs(car.r * v) < ThrLat) thr = 1;
             // superclip zone: stay flat while the MGU-K slows the car (the profile already has the speed it loses)
+            // in the player's tow on a straight: flat out up to the cap, not the speed-error throttle (it left him 9 km/h
+            // under a cap he needs full power to reach, so the player who had just passed him pulled away; Adi, Dec 13)
+            if (chaseFlat && held && !capped && !offLane && err > 0.3 && brk <= 0.02 && line.phase[idx] > 0 && Math.Abs(car.r * v) < ThrLat) thr = 1;
             if (!capped && !held && !offLane && deploy != null && deploy[idx] < 0 && err > -5 && Math.Abs(car.r * v) < 6) { thr = 1; brk = 0; }
             // trail-braking stability: braking or lifting deep in a long bend shifts load off the rear, and the hot,
             // fully loaded rear tyres step out (the car yaws faster than the line turns). Ease off the brake and hold

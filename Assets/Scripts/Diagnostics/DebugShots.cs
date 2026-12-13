@@ -28,6 +28,7 @@
 //   print    0 = the tyre sidewall print off (the solid compound ring)   default 1
 //   micro    0 = the car close-up detail off (CarMicro.cs: tyre tread grain, paint peel)   default 1
 //   ultralook 1 = the Ultra-only look extras on (UltraLook.cs: bloom, live car reflections)   default 0
+//   tyres    0..4: the player's tyre set (0-2 slicks, 3 intermediate, 4 wet) in any weather   default the weather's best
 //   lockf    1 = the player's front tyres locked: the front wheels stand still at any kmh= (GameManager visF)   default 0
 //   susp     0..1: the player's front suspension bent this much (the bent-wheel look: toe and camber, CarModel.ShowDamage)   default 0
 //   flap     0..1: every car's rear-wing flap this far open (CarModelFlap.cs)   default: from the physics (closed in shots)
@@ -62,8 +63,9 @@
 //   t        list of times (s) into the story film (story=)                default 1
 //   replay   list of times (s) into the race replay (GameManagerReplay.cs) of a made-up recording (every car along the
 //            racing line from s), paused, from each cam= (tv | chase | cockpit | halo); hud=1 shows its controls
-//   rec      1: the replay's download (Save video) button shows without a phone; with post= past the reveal, a recording to
-//            watch (the Watch race button); 2 with replay=: the Save video card up
+//   rec      1: race videos as on a phone: Settings > Camera > Record races, the replay's download (Save video) button;
+//            with post= past the reveal, a recording to watch (Watch race). 2 + the Save video card (replay=) and the
+//            saved note; 3 the race HUD hidden as Record races films it (Recorded HUD: Hide); 4 the REC badge
 //   pos      the player's finishing place for post= (default 1; > 3: a short podium seen from a TV angle)
 //   postmode full | short (default full; short: slow motion 0-3.6, podium 3.6-16.2 / 3.6-10 out of the top 3)
 //   fly / at / fov / three / overview / yaw: cinematic still cameras (ShotCine.cs)
@@ -158,6 +160,7 @@ public partial class GameManager
         string wx = DebugShots.Get(q, "weather", "dry").ToLowerInvariant();
         int w = System.Array.FindIndex(Weather.Names, n => n.ToLowerInvariant() == wx); Weather.Index = w >= 0 ? w : 0; Weather.PushGlobals();
         tyreSet = carSet = Weather.BestSet();
+        int shotSet = DebugShots.GetInt(q, "tyres", -1); if (shotSet >= 0 && shotSet < Weather.Sets) tyreSet = carSet = shotSet; // tyres=0..4: the player's set (3 inter, 4 wet: grooved tread)
         camMode = ShotCam(shots.cams.Count > 0 ? shots.cams[0] : "chase");
         tilt = false; lineMode = Mathf.Clamp(Mathf.RoundToInt(DebugShots.GetF(q, "line", 0f)), 0, 2); // line=1 braking only, 2 full: the racing line in the shots (default off: clean frames)
         ui.mode = MenuUI.ModeQuick; ui.quali = false;
@@ -474,7 +477,7 @@ public class DebugShots : MonoBehaviour
         int drSet = GetInt(q, "dr", -1); if (drSet >= 0) MenuProfile.SetDr(drSet); // driver rating before the shots (DriverRating.cs)
         string drvName = Get(q, "drvname", ""); if (drvName.Length > 0) MenuProfile.SetName(drvName); // the profile's name / number (the suit's words: SuitName.cs)
         int drvNum = GetInt(q, "drvnum", 0); if (drvNum > 0) MenuProfile.SetNum(drvNum);
-        RaceRecorder.ShotMode = GetInt(q, "rec", 0); // 1: the Save video button shows without a phone, and with post= past the reveal a recording to watch; 2 with replay=: the Save video card up (GameManagerReplay.cs)
+        RaceRecorder.ShotMode = GetInt(q, "rec", 0); // 1: race videos as on a phone (Settings > Camera > Record races, Watch race's download button; with post= past the reveal a recording to watch), 2 + the Save video card (replay=) / the saved note, 3 the HUD hidden as Record races films it, 4 the REC badge (RaceRecorder.cs)
         string menuPage = Get(q, "menu", "").ToLowerInvariant();
         if (menuPage == "helmet") { MenuUI.ShotHelmetFlag = true; menuPage = "driver"; }
         if (menuPage == "welcome" || menuPage == "custom") { MenuUI.ShotFirst = menuPage == "welcome" ? 1 : 2; MenuUI.ShotCustCat = GetInt(q, "custcat", 0); menuPage = "home"; } // first-launch pages (MenuWelcome / MenuCustomize) // (the Helmet page: PlayerHelmet.cs)

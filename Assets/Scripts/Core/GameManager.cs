@@ -781,7 +781,7 @@ public partial class GameManager : MonoBehaviour
         if (tilt) TiltOrientation(); // the screen turned to the other landscape side: pick the tilt axis again
         if (menuOpen && Input.GetKeyDown(KeyCode.Escape)) CloseSettings(); // Android "back"
         float dt = Mathf.Min(Time.deltaTime, 0.1f);
-        RaceRecorder.Tick(); VideoTick(); TapeKeep(); // the race's recording: "Save video" filming its replay, deleted when the results are left (GameManagerReplay.cs); idle = a few tests
+        RaceRecorder.Tick(recRaces, RecLive); VideoTick(); TapeKeep(); // race videos: Record races films the race live, Save video its replay (RaceRecorder.cs); the race's recording is deleted when the results are left (GameManagerReplay.cs); idle = a few tests
         if (replaying) { ReplayStep(dt); if (flashT > 0) flashT -= dt; return; } // the race is over: only the recording moves
         if (Paused || PostFreeze) dt = 0; // the settings menu and the front end pause the game; PostFreeze: the post-race film holds the race (PostRace.cs)
         if (hitT > 0) hitT -= dt;
@@ -799,6 +799,7 @@ public partial class GameManager : MonoBehaviour
         double wallDv = 0; // biggest speed change from a barrier hit this frame (m/s), for the haptics
         PerfLab.PhysBegin();
         long physT0 = System.Diagnostics.Stopwatch.GetTimestamp(); int physSteps = 0;
+        bool recOn = !Paused && raceLaps > 0 && !playground && PostRecord; // the race's recording (GameManagerReplay.cs; PostRecord: it ends just past the line)
         while (acc >= H)
         {
             px = car.x; py = car.y; ph = car.heading; pd = car.delta; psi = car.steerIn;
@@ -827,6 +828,7 @@ public partial class GameManager : MonoBehaviour
             if (rivals.Count > 0) StepRivals();
             raceTime += H;
             simTime += H; acc -= H;
+            if (recOn) RecordStep(); // a pose every 1/20 s of race time, at the step itself
             frontSpin += car.vx / car.cfg.wheelRadius * H;
             if (playground) TestBench();
             // spiral guard (Docs/PERF-INVESTIGATION.md): only if the physics of ONE frame has already taken longer than
@@ -869,20 +871,7 @@ public partial class GameManager : MonoBehaviour
         renderDelta = rd; renderSteer = psi + (car.steerIn - psi) * al; // the steering wheel at the same moment as the car
         model.Apply(rx, ry, rh, rd, visF, visR, gLon, gLat);
         if (feel.bodyPitch != 0f || feel.bodyRoll != 0f) model.body.localRotation *= Quaternion.Euler(feel.bodyPitch, 0f, feel.bodyRoll); // the body judders in a slide / spin (DriverFeel.cs)
-        if (LightBake.Active && LightBake.CarSun != null)
-        {
-            // the cars' sun dims when the player's car is in shade: the road's own sharp sun mask where it stands
-            // (RoadShadow.CarSun; the bake alone without one), so the car and its shadow agree with the road under trees
-            float lit = 1;
-            if (!playground)
-            {
-                if (idx < 0) litIdx = track.Nearest(car.x, car.y, litIdx).idx; // (screenshots: no physics step sets idx)
-                lit = RoadShadow.CarSun(idx >= 0 ? idx : litIdx, model.transform.position, model.transform.forward);
-            }
-            carLit += (lit - carLit) * Mathf.Min(1, dt * 8);
-            LightBake.CarSun.intensity = 1.25f * (0.12f + 0.88f * carLit) * Sky.CarSunShare; // (the cars' own sun level: Sky.SunAt carSun)
-            Shader.SetGlobalFloat("_CarLit", carLit);
-        }
+        CarSunFrame(idx, car.x, car.y, dt);
         if (UltraShadow.Enabled) { UltraShadow.MainCam = cam; UltraShadow.Car = model.transform; UltraShadow.Sun = LightBake.Active && LightBake.CarSun != null ? LightBake.CarSun : RenderSettings.sun; UltraShadow.Rivals = rivalModels; } // (Ultra: the shadow box follows the player's car)
         model.SetBrake(car.brake > 0.05); model.SetSteer((float)renderSteer);
         model.Feed(car, dt, surface == 0);
@@ -907,7 +896,6 @@ public partial class GameManager : MonoBehaviour
         RcFrame(dt); // safety car model, flags, penalties, rival tyre changes (GameManagerRaceControl.cs)
         ProgressTick(dt); // safety rating events, clean laps, overtakes, race rules (GameManagerProgress.cs)
         PracticeFrame(); // practice: lap records, the best lap's ghost (GameManagerPractice.cs)
-        if (!Paused && raceLaps > 0 && !playground && PostRecord) Record(dt, rx, ry, rh, rd); // (PostRecord: the replay ends just past the line)
         UpdateSkids();
         LineFrame(); // the racing-line guide (RacingLineView.cs)
         if (weatherFx != null)
@@ -934,6 +922,23 @@ public partial class GameManager : MonoBehaviour
         if (Paused) { audioEngine.throttle = 0; audioEngine.speed = 0; audioEngine.slide = 0; }
         audioEngine.muted = !sound || ui.Showing; // no engine on the menu pages (home, play, loading, results)
         if (flashT > 0) flashT -= dt;
+    }
+
+    // the cars' sun dims when the player's car is in shade: the road's own sharp sun mask where it stands
+    // (RoadShadow.CarSun; the bake alone without one), so the car and its shadow agree with the road under trees.
+    // at: the car's track point, or -1 to look it up from (x, y) (screenshots, the replay: no physics step sets idx)
+    void CarSunFrame(int at, double x, double y, float dt)
+    {
+        if (!LightBake.Active || LightBake.CarSun == null) return;
+        float lit = 1;
+        if (!playground)
+        {
+            if (at < 0) litIdx = track.Nearest(x, y, litIdx).idx;
+            lit = RoadShadow.CarSun(at >= 0 ? at : litIdx, model.transform.position, model.transform.forward);
+        }
+        carLit += (lit - carLit) * Mathf.Min(1, dt * 8);
+        LightBake.CarSun.intensity = 1.25f * (0.12f + 0.88f * carLit) * Sky.CarSunShare; // (the cars' own sun level: Sky.SunAt carSun)
+        Shader.SetGlobalFloat("_CarLit", carLit);
     }
 
     // vibration: a wall hit by how much speed it took, otherwise the kerb / rough-surface shake (car.vib)
@@ -1444,8 +1449,12 @@ public partial class GameManager : MonoBehaviour
 
     // called once the menu's "Loading…" frame is on screen: build the chosen circuit and start the session
 
+    // Record races: the player is racing (no menu page, intro, formation lap, post-race film, story or replay)
+    bool RecLive => track != null && !ui.Showing && !replaying && intro == null && form == null && post == null && story == null;
+
     void StartSession()
     {
+        if (recRaces) RaceRecorder.Arm(false); // Record races: Android's OK, once a run of the game, while the session loads
         AutoGfxAtSessionStart(); // Auto's graphics step held back from the last session (GameManagerPerf.cs), before the world is built
         ui.ReleaseStudio(); ApplyFrameRate(); // the menu's 3D gone, the race frame rate back (MenuStudio.cs caps the menu)
         FrameLog.SessionStart(); // the debug overlay's 2-minute summary starts again
@@ -1493,8 +1502,10 @@ public partial class GameManager : MonoBehaviour
         var et = Event.current.type; bool hud = !menuOpen && !ui.Showing;
         if (hud && !replaying && et != EventType.Repaint && et != EventType.MouseDown && et != EventType.MouseUp) return; // the race HUD reacts to nothing else: every steering-thumb move was a full HUD pass (the replay's seek bar is dragged)
         if (hud && PerfLab.HudOff) return;
+        bool recClean = (recRaces && this.recClean && RaceRecorder.LiveRecording) || RaceRecorder.ShotClean;
+        if (hud && recClean && !replaying && et == EventType.Repaint) return; // Record races, Recorded HUD: Hide: nothing drawn; the taps still land (RaceRecorder.cs)
         PerfLab.GuiBegin(); OnGuiBody(); PerfLab.GuiEnd();
-        RaceRecorder.Gui(); // the "video saved" note
+        RaceRecorder.Gui(recClean); // the REC badge, the "video saved" note
     }
     void OnGuiBody()
     {

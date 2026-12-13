@@ -139,6 +139,44 @@ Shader "F2/CarPaint"
     // A fast wheel shows no words: pb (0..1, CarModel: how far the wheel turns per frame, the same smear as the rim's spokes) blends the
     // print into ONE soft red ring round the middle of the print area, like the real tyre's colour band at speed. Only the needed side is
     // computed: a still wheel reads the texture (as before), a fast one skips the texture read and does a few ALU ops (cheaper than before).
+    // Wet-weather tread (Adi, Dec 13): the full wet and the intermediate are grooved, the slicks stay smooth. kind = the compound
+    // stripe's alpha (CarModel.SetStripe): 1 slick (the caller skips this: no cost in the dry), 0.5 intermediate, 0 full wet.
+    // Analytic, no texture: wet = channels round the wheel + curved drains (same cost as one chevron set); inter = fine chevron sipes. Anti-aliased from the pixel footprint (fwm, no derivatives in the branch); grooves too small to see
+    // (far away) or smeared by a fast wheel (pb) turn into their average, a slightly darker tread. Returns 0..1 = in a groove.
+    float TreadGroove(float3 op, float rT, float kind, float fwm, float pb)
+    {
+        float s = abs(op.x) / (0.45 * rT);                                 // 0 at the centre line .. ~1 at the shoulder
+        float th = atan2(op.z, op.y) * 0.15915494;                         // turns round the wheel
+        float lat = smoothstep(0.08, 0.15, s) * (1.0 - smoothstep(0.90, 0.98, s));
+        float aw = fwm / (0.45 * rT) * 0.7 + 0.002;                        // footprint across the tread (s units)
+        float g, mean;
+        if (kind < 0.25)
+        {
+            // full wet: four deep channels round the wheel (s = 0.22, 0.62 each side) and wide curved drains from the outer
+            // channel out to the shoulder, staggered (18 round the wheel), sweeping back like the real wet tyre
+            float ch = max(1.0 - smoothstep(0.05 - aw, 0.05 + aw, abs(s - 0.22)), 1.0 - smoothstep(0.045 - aw, 0.045 + aw, abs(s - 0.62)));
+            float n = 18.0, u = s - 0.62;
+            float t = th * n + u * u * 2.2 + u * 0.8;                       // a curve, not a straight chevron
+            float aa = fwm * (n / (6.2832 * rT) + 2.0 / (0.45 * rT)) * 0.7 + 0.002;
+            float e = 0.5 - abs(frac(t) - 0.5);
+            float drain = (1.0 - smoothstep(0.13 - aa, 0.13 + aa, e)) * smoothstep(0.60, 0.66, s) * (1.0 - smoothstep(0.92, 0.98, s));
+            g = max(ch, drain);
+            mean = 0.30 * lat;
+            g = lerp(g, mean, saturate(max(pb, max(aa, aw * 10.0) * 3.0 - 0.3)));
+        }
+        else
+        {
+            // intermediate: finer chevron sipes sweeping out from the centre
+            float n = 40.0, k = 2.6, w = 0.10;
+            float t = th * n + s * k;
+            float aa = fwm * (n / (6.2832 * rT) + k / (0.45 * rT)) * 0.7 + 0.002;
+            float e = 0.5 - abs(frac(t) - 0.5);
+            g = (1.0 - smoothstep(w - aa, w + aa, e)) * lat;
+            mean = 2.0 * w * lat * 0.9;
+            g = lerp(g, mean, saturate(max(pb, aa * 3.0 - 0.3)));
+        }
+        return g;
+    }
     float TyrePrintB(float3 op, float v, float fwm, float pb)
     {
         float c = 0.0, l = 0.0;
@@ -313,7 +351,7 @@ Shader "F2/CarPaint"
             UNITY_DEFINE_INSTANCED_PROP(float4, _GlowF)    // brake-disc glow, front axle
             UNITY_DEFINE_INSTANCED_PROP(float4, _GlowR)    // rear axle
             UNITY_DEFINE_INSTANCED_PROP(float4, _LightCol) // rear / rain light emission (brake, wet, harvest blink)
-            UNITY_DEFINE_INSTANCED_PROP(float4, _StripeCol)// tyre compound stripe
+            UNITY_DEFINE_INSTANCED_PROP(float4, _StripeCol)// tyre compound stripe; a: tread 1 slick, 0.5 inter, 0 wet
             UNITY_DEFINE_INSTANCED_PROP(float4, _Axle)     // brake dust front, rear; tyre print smear front, rear (zw)
             UNITY_DEFINE_INSTANCED_PROP(float4, _TyreWD)   // tyre wear front, dirt front, wear rear, dirt rear
             UNITY_DEFINE_INSTANCED_PROP(float4, _HelmA)    // driver's helmet: shell colour
@@ -549,6 +587,13 @@ Shader "F2/CarPaint"
                         glossAdd += 0.12 * fresh * (tread + shoulder);
                         specK = 1.0 + 0.7 * fresh * (tread * 0.6 + shoulder);
                         TyreMicro(i.op, onF, fwm, base, coatK, glossAdd); // tread grain and scuffs (the far car skips the whole tyre block)
+                        float kd = MP(_StripeCol).a; // (wet / inter tread: TreadGroove; slicks skip it)
+                        if (kd < 0.75)
+                        {
+                            float g = TreadGroove(i.op, lerp(_TyreRad.y, _TyreRad.x, front), kd, fwm, lerp(MP(_Axle).w, MP(_Axle).z, front)) * (float)tread;
+                            base = lerp(base, half3(0.004, 0.004, 0.005), (half)(0.95 * g));
+                            coatK *= (half)(1.0 - 0.92 * g); glossAdd -= (half)(0.2 * g); specK = lerp(specK, (half)1.0, (half)g);
+                        }
                     }
                     // the compound print on the stripe ring's faces (part 9; MMat painted the whole ring in the compound colour; G = how
                     // far across the print area, CarModel.MergeBuf): black rubber where the print has none
@@ -630,6 +675,13 @@ Shader "F2/CarPaint"
                     glossAdd += 0.12 * fresh * (tread + shoulder);
                     specK = 1.0 + 0.7 * fresh * (tread * 0.6 + shoulder);
                     TyreMicro(i.op, onF, fwm, base, coatK, glossAdd); // tread grain and scuffs
+                    float kd = (float)_Color2.a; // wet / inter tread (TreadGroove; the stripe's alpha, CarModel.SetStripe): slicks skip it
+                    if (kd < 0.75)
+                    {
+                        float g = TreadGroove(i.op, _TyreR, kd, fwm, _PrintBlur) * (float)tread;
+                        base = lerp(base, half3(0.004, 0.004, 0.005), (half)(0.95 * g));
+                        coatK *= (half)(1.0 - 0.92 * g); glossAdd -= (half)(0.2 * g); specK = lerp(specK, (half)1.0, (half)g);
+                    }
                     // the compound stripe: its own ring of faces on both sidewalls (CarModel.LatheTyre, vertex G = 1), satin
                     // (as the old separate stripe's material); rivals get the same through part ID 9 (MMat)
                     float sb = i.col.g;
