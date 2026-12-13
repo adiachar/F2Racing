@@ -128,6 +128,35 @@ ListMatches, match create, matchmaker, chat channels, parties and status calls a
 
 Room limits: list and counts 20 in 10 s; making rooms 10 a minute; codes 10 a minute; invites 20 a minute.
 
+## Players, driver card and friends (built, Dec 14)
+The Players page (hub's PLAYERS pill, `MpUiPlayers.cs`): search any driver, who is online now, friends and requests,
+your Player ID and "appear offline"; tap a driver for their driver card (the Menus lane's `MenuUI.DriverCard`) with
+Invite to room (a private room is made when you are in none), Add friend and Copy ID. The room's "+ Invite" opens the
+same friends list and search. Client: `F2Online.MpPlayers` (`Mp.Players`). Server: `search.ts`, `card.ts`, `friends.ts`.
+A row is `{id, n, cc, on (0 offline, 1 online, 2 racing), lv, t, dv (rank, -1 unplaced), av, ph, fs}`;
+fs is the friend state: -1 none, 0 friends, 1 you asked, 2 they asked you.
+
+| RPC | in | out |
+|---|---|---|
+| `mp_player_search` | `{q}`: a name start (2+ letters, compared like names: `nameKey`) or a 10-digit Player ID | `{ok, rows}` (20, online first); why `short`, `rate` |
+| `mp_online_list` | `{}` | `{ok, rows, online}`: up to 30 drivers online now (a different slice per caller, read every 10 s) |
+| `mp_card` | `{id}` | the card: `{n, cc, num, helmet, avatar, bg, level, dr, sr, races, wins, podiums, rank {t, dv, rp}, badge, photo, hidden, fs, on}` |
+| `mp_card_set` | `{num, helmet, avatar, bg, level, dr, sr, races, wins, podiums}` | `{ok}`; why `bad` (range, or a number going down), `locked` (bg above the level) |
+| `mp_card_photo_set` | `{jpg}`: base64 JPEG 128x128, 16 KB at most; `""` removes it | `{ok, photo}`; why `format`, `size`, `day` (3 a day) |
+| `mp_card_photo` | `{id}` | `{ok, photo, jpg}`; a hidden photo only to its owner |
+| `mp_card_report` | `{id}` | `{ok, hidden}`: 3 players reporting the same photo hide it (admin: `f2_card.photo_hidden` 0 shows it, 2 keeps it hidden) |
+| `mp_friends` | `{}` | `{ok, rows, asks, online}`: requests to you, friends online, friends, requests you sent |
+| `mp_friend_add` | `{id}` | `{ok, fs}`: a request, or accept theirs; why `self`, `player`, `full` (300), `theirs` (their list or 100 waiting requests), `rate` |
+| `mp_friend_remove` | `{id}` | `{ok, fs: -1}`: decline, take back, unfriend |
+
+* Online = the socket said `mp_hello` (multiplayer screens open or in a room); `{hide: true}` = appear offline.
+  Racing is set by the room for the race's length.
+* Friends live in Nakama's own friend graph (`user_edge`, indexed both ways); Nakama's own friend calls are refused
+  (hooks) so the limits above hold. Names search a `COLLATE "C"` index on `name_key`: 0.1 ms at a million players.
+* The phone still owns level, DR, safety and career numbers (XP stays on the phone: Adi, Dec 13); the server only
+  checks they are in range and never go down. Ranked rank is always the server's.
+* Tests: `node test/card.mjs`, `node test/search.mjs`, `node test/friends.mjs` (local server).
+
 ## Phase 3: racing in rooms and watching (plan, Dec 10)
 Adi, Dec 10: viewers who watch the race like a real F1 broadcast (pick a car, TV cameras, a view from above, live timing),
 and every car shows its driver's full name above it.
