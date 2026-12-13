@@ -28,6 +28,7 @@
 //   print    0 = the tyre sidewall print off (the solid compound ring)   default 1
 //   micro    0 = the car close-up detail off (CarMicro.cs: tyre tread grain, paint peel)   default 1
 //   ultralook 1 = the Ultra-only look extras on (UltraLook.cs: bloom, live car reflections)   default 0
+//   tyres    0..4: the player's tyre set (0-2 slicks, 3 intermediate, 4 wet) in any weather   default the weather's best
 //   lockf    1 = the player's front tyres locked: the front wheels stand still at any kmh= (GameManager visF)   default 0
 //   susp     0..1: the player's front suspension bent this much (the bent-wheel look: toe and camber, CarModel.ShowDamage)   default 0
 //   flap     0..1: every car's rear-wing flap this far open (CarModelFlap.cs)   default: from the physics (closed in shots)
@@ -159,6 +160,7 @@ public partial class GameManager
         string wx = DebugShots.Get(q, "weather", "dry").ToLowerInvariant();
         int w = System.Array.FindIndex(Weather.Names, n => n.ToLowerInvariant() == wx); Weather.Index = w >= 0 ? w : 0; Weather.PushGlobals();
         tyreSet = carSet = Weather.BestSet();
+        int shotSet = DebugShots.GetInt(q, "tyres", -1); if (shotSet >= 0 && shotSet < Weather.Sets) tyreSet = carSet = shotSet; // tyres=0..4: the player's set (3 inter, 4 wet: grooved tread)
         camMode = ShotCam(shots.cams.Count > 0 ? shots.cams[0] : "chase");
         tilt = false; lineMode = Mathf.Clamp(Mathf.RoundToInt(DebugShots.GetF(q, "line", 0f)), 0, 2); // line=1 braking only, 2 full: the racing line in the shots (default off: clean frames)
         ui.mode = MenuUI.ModeQuick; ui.quali = false;
