@@ -134,6 +134,8 @@ public partial class GameManager
         // the world is built by Start's LoadMap right after this, before any SetGraphics: WorldBuilder.LiveGfx then reads
         // the pref, so it must hold the shot level (in memory; StartSession's Save writes the same value anyway)
         PlayerPrefs.SetInt("gfx", gfxIdx);
+        // menu=mp: the first-launch sign-in (MenuWelcome, mpIntro) would open over the asked screen
+        if (DebugShots.Get(q, "menu", "") == "mp") PlayerPrefs.SetInt("mpIntro", 1);
         string cl = DebugShots.Get(q, "class", "F1").ToUpperInvariant();
         classIdx = cl == "F3" ? 2 : cl == "F2" ? 1 : 0;
         int lv = DebugShots.GetInt(q, "livery", -1); // livery=0..5: the player's own livery, so the shots show a non-default suit (PlayerSuit.cs)
