@@ -250,16 +250,18 @@ static class MpUiPlayers
         y += ps + U(14);
         UiKit.Kicker(new Rect(x, y, w, U(12)), "Your Player ID", 7.6f);
         y += U(14);
-        float iw = UiKit.Width(myId, UiKit.HeavyItalic, 15f);
-        UiKit.Text(new Rect(x, y, iw + U(4), U(22)), myId, UiKit.HeavyItalic, 15f, UiKit.Fg);
+        // narrow screens (4:3 tablets): the ID shrinks to leave the Copy button its room
+        float isz = UiKit.Fit(myId, UiKit.HeavyItalic, 15f, w - U(70), 9f), iw = UiKit.Width(myId, UiKit.HeavyItalic, isz);
+        UiKit.Text(new Rect(x, y, iw + U(4), U(22)), myId, UiKit.HeavyItalic, isz, UiKit.Fg);
         if (myId.Length > 0 && UiKit.SlantButton(new Rect(x + iw + U(12), y + U(1), U(56), U(20)), "Copy", UiKit.Chosen, false, 8f))
         {
             GUIUtility.systemCopyBuffer = Mp.Ready ? Mp.Account.PlayerId : "";
             Note("Player ID copied");
         }
         y += U(30);
-        UiKit.Text(new Rect(x, y, w - U(40), U(13)), "APPEAR OFFLINE", UiKit.HeavyItalic, 9f, UiKit.Fg);
-        UiKit.Text(new Rect(x, y + U(12), w - U(40), U(11)), "Others won't see you online", UiKit.Regular, 7f, UiKit.InkMuted);
+        float aw = w - U(42);
+        UiKit.Text(new Rect(x, y, aw, U(13)), "APPEAR OFFLINE", UiKit.HeavyItalic, UiKit.Fit("APPEAR OFFLINE", UiKit.HeavyItalic, 9f, aw, 6.5f), UiKit.Fg);
+        UiKit.Text(new Rect(x, y + U(12), aw, U(11)), "Others won't see you online", UiKit.Regular, UiKit.Fit("Others won't see you online", UiKit.Regular, 7f, aw, 5.5f), UiKit.InkMuted);
         bool hide = Mp.HideOnline;
         if (Switch(new Rect(x + w - U(32), y + U(3), U(32), U(18)), hide)) Mp.HideOnline = !hide;
     }
