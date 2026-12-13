@@ -288,7 +288,8 @@ public sealed partial class MenuUI
     bool DriverBlock(Rect block, float y0, bool tap)
     {
         float pd = 0f;
-        bool hit = tap && UiKit.Press(block, true, out pd);
+        // Home: the block's tap ends above the card strip (the first Press to see a tap uses it)
+        bool hit = tap && UiKit.Press(new Rect(block.x, block.y, block.width, y0 + U(206) - block.y), true, out pd);
         DriverStrings();
         float lw = block.width, x = block.x;
         Color ink = Color.Lerp(UiKit.Fg, UiKit.InkSub, pd);
@@ -302,7 +303,7 @@ public sealed partial class MenuUI
         UiKit.Meter(new Rect(mx, ly + U(6.5f), mw, Mathf.Max(2f, Mathf.Round(U(3f)))), MenuProfile.XpFrac);
         UiKit.Text(new Rect(mx + mw + U(8), ly, lw - (mx + mw + U(8) - x), U(16)), MenuProfile.XpStr, UiKit.Medium, UiKit.Fit(MenuProfile.XpStr, UiKit.Medium, 9.4f, lw - (mx + mw + U(8) - x), 7f), UiKit.InkSub);
         // Home: your card's strip (status, level, the three badges; tap = the card page). Driver page: DR and SR, GT-style
-        if (tap) { cardHit = CardStrip(new Rect(x, y0 + U(210), Mathf.Min(lw, U(250)), U(52))); return hit && !cardHit; }
+        if (tap) { cardHit = CardStrip(new Rect(x, y0 + U(210), Mathf.Min(lw, U(250)), U(52))); return hit; }
         float ry = y0 + U(212), w1 = RatingStat(x + U(1), ry, RankLabel(), UiKit.BadgeDr + MenuProfile.DrGrade, DrPips(), MenuProfile.DrStr);
         float sx = x + U(1) + w1 + U(20);
         UiKit.VHair(sx - U(10), ry + U(2), ry + U(38), UiKit.PaperTrack);

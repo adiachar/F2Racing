@@ -230,7 +230,7 @@ public sealed partial class MenuUI
     }
 
     // ---- Home's strip of your card (in the driver block, where the ratings were): picture, status emblem, title and level,
-    // the three badges; true when tapped (opens the card page)
+    // the ranked medal; true when tapped (opens the card page)
     static bool CardStrip(Rect r)
     {
         var c = MyCard();
@@ -244,18 +244,15 @@ public sealed partial class MenuUI
         x += ps + U(6);
         StatusEmblem(new Rect(x - U(2), r.y + U(3), h - U(6), h - U(6)), t);
         x += h - U(4);
-        float bs = h - U(16), bx = r.xMax - sk * 0.5f - U(10) - 3f * bs - 2f * U(2);
+        // the ranked medal at the right end (dim until placed); the driver and safety badges are on the card itself
+        float bs = h - U(10), bx = r.xMax - sk * 0.5f - U(10) - bs;
         float tw = bx - x - U(4);
         string title = StatusNames[t];
-        UiKit.Text(new Rect(x, r.y + U(7), tw, U(20)), title, UiKit.HeavyItalic, UiKit.Fit(title, UiKit.HeavyItalic, 14f, tw, 9f), StatusInk(t));
+        UiKit.Text(new Rect(x, r.y + U(7), tw, U(20)), title, UiKit.HeavyItalic, UiKit.Fit(title, UiKit.HeavyItalic, 15f, tw, 9f), StatusInk(t));
         UiKit.Text(new Rect(x, r.y + h * 0.5f + U(2), tw, U(14)), c.lv, UiKit.Heavy, 8.4f, UiKit.InkSub);
-        for (int i = 0; i < 3; i++)
-        {
-            bool dim = i == 0 && !c.ranked;
-            if (dim) UiKit.PushAlpha(0.45f);
-            UiKit.Badge(new Rect(bx + i * (bs + U(2)), r.center.y - bs * 0.5f, bs, bs), i == 0 ? c.rankCell : i == 1 ? c.drCell : c.srCell);
-            if (dim) UiKit.PopAlpha();
-        }
+        if (!c.ranked) UiKit.PushAlpha(0.45f);
+        UiKit.Badge(new Rect(bx, r.center.y - bs * 0.5f, bs, bs), c.rankCell);
+        if (!c.ranked) UiKit.PopAlpha();
         return hit;
     }
 }
