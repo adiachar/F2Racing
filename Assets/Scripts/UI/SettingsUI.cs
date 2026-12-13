@@ -333,7 +333,7 @@ public sealed class SettingsUI
         if (!inRace)
         {
             int nav = UiKit.Masthead(f, UiKit.NavSettings);
-            if (nav == UiKit.NavPlay || nav == UiKit.NavDriver || nav == UiKit.NavHome) { UiKit.NavRequest = nav; close = true; }
+            if (nav == UiKit.NavPlay || nav == UiKit.NavChallenges || nav == UiKit.NavDriver || nav == UiKit.NavHome) { UiKit.NavRequest = nav; close = true; }
         }
         else UiKit.Masthead(f, UiKit.NavNone, false, subtitle);
         UiKit.PushAlpha(ent);

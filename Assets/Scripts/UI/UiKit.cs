@@ -712,8 +712,8 @@ public static class UiKit
     public static void Kicker(Rect r, string s, Color c, float size = 10.5f, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, Caps(s), Heavy, size * 0.92f, c, anchor);
 
     // ---------- the masthead: "REAL/GRID GP" (tap = Home) and the nav as a dark pill, the page's item a raised grey pill
-    public const int NavNone = -1, NavPlay = 0, NavDriver = 1, NavSettings = 2, NavHome = 3;
-    static readonly string[] NavNames = { "PLAY", "DRIVER", "SETTINGS" };
+    public const int NavNone = -1, NavPlay = 0, NavChallenges = 1, NavDriver = 2, NavSettings = 3, NavHome = 4;
+    static readonly string[] NavNames = { "PLAY", "CHALLENGES", "DRIVER", "SETTINGS" };
     const string BrandA = "REAL", BrandSlash = "/", BrandB = "GRID GP";
     const float BrandSize = 13f, NavSize = 9.5f;
     // Set by a page that is not MenuUI's (Settings) when its nav is tapped; MenuUI.Draw takes it (then sets it back to NavNone).
@@ -738,6 +738,8 @@ public static class UiKit
         {
             int t = PillTabsTap(new Rect(f.x1, cy - U(15), 0f, U(30)), NavNames, active, NavSize, true, true, KeyNavPill);
             if (t >= 0) hit = t;
+            // a reward waiting in Challenges: a small red dot on its tab (the tab positions were just laid out above)
+            if (Challenges.HasReward && active != NavChallenges) Rect(new Rect(pillX[NavChallenges] + pillW[NavChallenges] - U(13), cy - U(10), U(6), U(6)), Red, 999f);
         }
         else if (caption != null)
         {
@@ -793,6 +795,22 @@ public static class UiKit
             Text(ir, nm, Heavy, size, Color.Lerp(InkSub, Fg, Mathf.Max(p, on)), TextAnchor.MiddleCenter);
         }
         return tap;
+    }
+
+    // ---- the rating badges (Resources/Ui/UiBadges.png, 6x3 cells; Tools/UiIcons/build_badges.py): one shield family for the
+    // driver rating (cells 0-5: E D C B A A+), the safety rating (6-11: E D C B A S) and the ranked tiers (12-17). r is the
+    // square the badge is drawn in; pips 1..3 = the step inside a grade (lit pips), -1 none (drawn when the badge is big enough)
+    public const int BadgeDr = 0, BadgeSr = 6, BadgeRank = 12;
+    static Texture2D badgeTex;
+    public static void Badge(Rect r, int cell, int pips = -1)
+    {
+        var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        if (badgeTex == null) { badgeTex = Resources.Load<Texture2D>("Ui/UiBadges"); if (badgeTex == null) return; }
+        GUI.DrawTextureWithTexCoords(r, badgeTex, new Rect((cell % 6) / 6f, 1f - (cell / 6 + 1) / 3f, 1f / 6f, 1f / 3f));
+        if (pips < 1 || r.height < U(26)) return;
+        float pw = r.width * 0.085f, ph = r.height * 0.034f, gap = r.width * 0.035f, tot = 3f * pw + 2f * gap;
+        float x = r.center.x + r.width * 0.02f - tot * 0.5f, y = r.y + r.height * 0.805f;
+        for (int i = 0; i < 3; i++) Slant(new Rect(x + i * (pw + gap), y, pw, ph), i < pips ? Fg : A(Fg, 0.22f));
     }
 
     // ---- the primary button: a red parallelogram, white ExtraBold Italic capitals and an arrow

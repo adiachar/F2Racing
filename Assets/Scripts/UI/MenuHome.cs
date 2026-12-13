@@ -125,6 +125,7 @@ public sealed partial class MenuUI
         UiKit.PushAlpha(e1);
         var card = UiKit.Slide(new Rect(x1 - U(6) - rw, y0 + U(72), rw, U(154)), e1, 34f);
         if (NextCard(card)) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepCircuit, 1); }
+        if (ChallengeChip(UiKit.Slide(new Rect(card.x, card.yMax + U(8), card.width, U(38)), e1, 34f))) GoPage(Page.Challenges);
         UiKit.PopAlpha();
 
         // ---- the driver in the middle of the empty space (Adi, Dec 10: "slightly to the right"): between where the block's
