@@ -28,7 +28,7 @@ RUNS = [  # name, extra shoot.py arguments
     ("Friends", ["--param", "menu=mp", "mpscreen=friends"]),
     ("Race + HUD", ["--track", "Monza", "--cars", "21", "--s", "300,1450", "--cam", "chase", "--param", "hud=1"]),
 ]
-NUM = {"ui": r" hud=([\d.]+)", "scripts": r"update=([\d.]+)", "draws": r"gpu draws=(\d+)", "setpass": r"setpass=(\d+)",
+NUM = {"ui": r"ongui=[\d.]+(?: physics=[\d.]+)? hud=([\d.]+)", "scripts": r"update=([\d.]+)", "draws": r"gpu draws=(\d+)", "setpass": r"setpass=(\d+)",
        "tex": r"tex=([\d.]+)MB", "mesh": r"mesh=([\d.]+)MB", "heap": r"heap=([\d.]+)", "gcs": r"gcs=(\d+)", "alloc": r"alloc=(\d+)B/f"}
 
 def run(args, name, extra, k, build=None, tag=""):

@@ -17,6 +17,18 @@ build is measured on this profile before it merges, and the numbers go with the 
   Multiplayer hub 99 draws (its screens draw in their own OnGUI: not timed), race + HUD 7.6-8.7 ms / 214-252 draws;
   textures 80-85 MB, meshes 58 MB. A 30 fps frame is 33 ms: the race HUD is already a quarter of it on a slow CPU, so
   HUD animations must add close to nothing.
+- A/B (Dec 13): `lowend.py --build new.zip --ab main.zip --runs 3` runs each screen on both builds in turn and takes
+  medians; UI ms still moves about 3 ms from run to run at x4 here (an unchanged page moved +3), draws and memory are
+  exact. `--only "Home,Driver card"`, `--size 1024x768` (odd screens). Screens also: Challenges, Driver card (DebugShots
+  menu=challenges|card on builds with those pages), Players search, Friends.
+- Garbage a frame: the "Alloc B/frame" column is PerfStats' alloc= (managed heap growth between two refreshes, its own
+  strings left out, windows with a GC skipped; PerfLab splits it into upd / co / late / rnd / gui / gmui phases). It
+  needs statsovl=0 (lowend.py passes it): the stats overlay's own long text makes 30-110 KB of garbage a frame through
+  IMGUI. Without it, main (Dec 13) allocates about 2 KB a frame in menus and under 2 KB in a race, which is the counter's
+  resolution (Boehm counts 4 KB blocks).
+- New UI, Dec 13 (ui-b + mp-ranked on main 0486db6, A/B vs main): Home 62 -> 96 draws, +1.6 MB textures; Driver page
+  119 -> 96; MP hub +3 draws; Card page 137 draws (+3 MB, UiCard atlas), Challenges 125, Players 92, Friends 100; no new
+  garbage; race draws, memory and HUD time unchanged. Passed.
 - Cheap premium UI: nothing allocated per frame (strings built when the value changes), reuse the atlases (UiKit,
   Ui/*.png), no extra RenderTextures or cameras, animate what is already drawn (alpha, scale, position, colour) and only
   while it moves (the menus idle at 30 fps), nothing heavy in a race.
