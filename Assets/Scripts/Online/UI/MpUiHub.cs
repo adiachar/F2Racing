@@ -70,6 +70,7 @@ static class MpUiHub
         float w = U(6) + r.height - U(6) + U(7) + (cc.Length > 0 ? U(22) : 0f) + nw + U(6) + iw + U(10);
         var pr = new Rect(r.x - w, r.y, w, r.height);
         UiKit.Rect(pr, UiKit.Chip, 999f);
+        if (Mp.Ready && UiKit.Press(pr, true, out float _)) MpScreens.OpenAccount();   // tap: your account (sign out, delete)
         float x = pr.x + U(4), d = r.height - U(8);
         MpUi.Avatar(new Rect(x, pr.y + U(4), d, d), initials, false);
         x += d + U(7);
