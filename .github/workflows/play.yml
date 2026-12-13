@@ -1,0 +1,93 @@
+# Google Play bundle: a signed Android App Bundle (.aab) for Play Console, run by hand (Actions > Play bundle > Run workflow).
+# Signed with the upload key from the repository secrets F2_KEYSTORE_B64, F2_KEYSTORE_PASS, F2_KEY_ALIAS, F2_KEY_PASS
+# (never stored in the repo). Version code: every upload to Play needs a higher one than the last (1 for the first).
+# Target API 36: Google Play's rule for new apps and updates from Aug 31 2026.
+name: Play bundle
+permissions:
+  contents: write
+on:
+  workflow_dispatch:
+    inputs:
+      versionCode:
+        description: 'Version code (must go up with every Play upload; 1 for the first)'
+        required: true
+        default: '1'
+
+concurrency:
+  group: play-bundle
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    name: Build signed AAB
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Packages/**', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: Library-Android-
+      - name: Private assets (licensed files that may not be public; skipped when the secret is not set)
+        env:
+          ASSETS_TOKEN: ${{ secrets.ASSETS_TOKEN }}
+        run: |
+          if [ -n "$ASSETS_TOKEN" ]; then
+            git clone --depth 1 "https://x-access-token:${ASSETS_TOKEN}@github.com/adiachar/F2Racing-assets.git" /tmp/private-assets
+            if [ -d /tmp/private-assets/People2/mixamo ]; then mkdir -p Assets/Resources/People2 && cp -r /tmp/private-assets/People2/mixamo Assets/Resources/People2/; fi
+            rm -rf /tmp/private-assets
+          fi
+      - name: Free disk space (the Unity build image is large)
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+      - name: Online server address (repo variables MP_SERVER_URL / MP_SERVER_KEY; unset = online stays off)
+        env:
+          MP_SERVER_URL: ${{ vars.MP_SERVER_URL }}
+          MP_SERVER_KEY: ${{ vars.MP_SERVER_KEY }}
+        run: |
+          if [ -n "$MP_SERVER_URL" ]; then printf '%s\n%s\n' "$MP_SERVER_URL" "$MP_SERVER_KEY" > Assets/Resources/mpserver.txt; echo "online server set"; fi
+      - name: Check the upload key secrets are set
+        env:
+          KS: ${{ secrets.F2_KEYSTORE_B64 }}
+          KP: ${{ secrets.F2_KEYSTORE_PASS }}
+          KA: ${{ secrets.F2_KEY_ALIAS }}
+          KK: ${{ secrets.F2_KEY_PASS }}
+        run: |
+          for v in KS KP KA KK; do eval "x=\$$v"; [ -n "$x" ] || { echo "::error::upload key secret missing ($v)"; exit 1; }; done
+          echo "upload key secrets: all 4 set"
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          buildName: RealGridGP
+          buildMethod: BuildScript.Build
+          androidExportType: androidAppBundle
+          androidKeystoreName: upload.keystore
+          androidKeystoreBase64: ${{ secrets.F2_KEYSTORE_B64 }}
+          androidKeystorePass: ${{ secrets.F2_KEYSTORE_PASS }}
+          androidKeyaliasName: ${{ secrets.F2_KEY_ALIAS }}
+          androidKeyaliasPass: ${{ secrets.F2_KEY_PASS }}
+          androidVersionCode: ${{ inputs.versionCode }}
+          androidTargetSdkVersion: AndroidApiLevel36
+      - name: Remove the decoded keystore from the workspace
+        if: always()
+        run: sudo rm -f upload.keystore
+      - name: Name the bundle with its version code
+        run: |
+          ls -la build/Android
+          mv build/Android/RealGridGP.aab "build/Android/RealGridGP-v${{ inputs.versionCode }}.aab"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RealGridGP-Play-v${{ inputs.versionCode }}
+          path: build/Android/RealGridGP-v${{ inputs.versionCode }}.aab
+          retention-days: 30
+      - name: Publish to the "play" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view play -R ${{ github.repository }} >/dev/null 2>&1 || gh release create play -R ${{ github.repository }} --target "${{ github.sha }}" --title "Play Console bundle" --notes "Signed Android App Bundle for Play Console (upload key). Newest upload replaces nothing: each version code is its own file." --prerelease
+          gh release upload play "build/Android/RealGridGP-v${{ inputs.versionCode }}.aab" -R ${{ github.repository }} --clobber
