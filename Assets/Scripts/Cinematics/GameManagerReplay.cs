@@ -6,8 +6,8 @@
 //    allocated while racing). Always on in a race; the post-race film's slow motion of the flag draws from it too.
 //  * "Watch race" on the results page: the whole race from the TV cameras, behind the car, the cockpit or the halo, with
 //    a seek bar, 10 s back / on, pause and 1x / 2x / 4x.
-//  * "Save video" (Android 10+): the replay filmed once, at normal speed, from the camera picked, into the gallery
-//    (RaceRecorder.cs); again from another camera as often as wanted while the results page is up.
+//  * Its download button, "Save video" (Android 10+): the whole race filmed once, at normal speed, from the camera
+//    picked, into the gallery (RaceRecorder.cs); then back to the replay, to save it again from another camera.
 //  * Deleted (its memory freed) as soon as the results page is left (TapeKeep).
 using UnityEngine;
 
@@ -55,7 +55,7 @@ public partial class GameManager
     void TapeKeep()
     {
         if (tape.Count == 0 || replaying || videoWait || ui == null || !ui.Showing || ui.page == MenuUI.Page.Results) return;
-        tape.Release(); videoPick = false;
+        tape.Release();
     }
 
     void StartReplay()
@@ -71,6 +71,7 @@ public partial class GameManager
     void StopReplay()
     {
         if (videoSaving) { videoSaving = false; RaceRecorder.End(); } // the video so far is finished and saved
+        videoAsk = false; videoWait = false;
         replaying = false; ui.page = MenuUI.Page.Results; // the frozen race is drawn again from the cars' own state
     }
 
@@ -85,7 +86,7 @@ public partial class GameManager
     {
         float total = tape.Seconds;
         if (!replayPaused) replayT += dt * replaySpeed;
-        if (replayT >= total) { StopReplay(); return; }
+        if (replayT >= total) { if (videoSaving) VideoEnd(); else StopReplay(); return; } // a video: back to the replay; watching: back to the results
         float f = Mathf.Max(0f, replayT) * RecHz; int i0 = (int)f;
         float a = f - i0;
         int n = tape.Count;
@@ -131,6 +132,8 @@ public partial class GameManager
     void ReplayGui()
     {
         if (videoSaving) { VideoGui(); return; } // filming: a clean picture (a tap shows the way out for 3 s)
+        var ev = Event.current;
+        if (videoAsk && ev.type != EventType.Repaint && ev.type != EventType.Layout) { VideoAskCard(); if (ev.isMouse || ev.type == EventType.KeyDown) ev.Use(); return; } // the card over the replay takes the taps
         float total = tape.Seconds;
         // top left: REPLAY and the time; top right: the way out
         int sec = (int)replayT, tot = (int)total;
@@ -142,6 +145,7 @@ public partial class GameManager
         TF(new Rect(cap.x + S(23), cap.y, S(60), cap.height), "REPLAY", UiKit.Black, 9f, Color.white);
         TF(new Rect(cap.x, cap.y, cap.width - S(11), cap.height), replayGuiTime, UiKit.Semi, 8f, HudGrey, TextAnchor.MiddleRight);
         if (PillBtn(new Rect(hudR - S(112), hudT, S(112), S(28)), "END REPLAY", null, HudAccent)) { StopReplay(); return; }
+        if (RaceRecorder.Supported && !videoWait && DownloadBtn(new Rect(hudR - S(112) - S(10) - S(28), hudT, S(28), S(28)))) { videoAsk = true; replayPaused = true; } // Save video (Android 10+)
 
         // bottom: -10 s, pause / play, +10 s, speed, then the seek bar across the rest
         float h = S(30), y = hudB - h, x = hudL;
@@ -179,6 +183,7 @@ public partial class GameManager
                 if (GUIUtility.hotControl == seekId) { GUIUtility.hotControl = 0; seekHeld = false; e.Use(); }
                 break;
         }
+        if (videoAsk && ev.type == EventType.Repaint) VideoAskCard(); // drawn over the controls
     }
     static float SeekAt(Rect rail, float px, float total) => Mathf.Clamp01((px - rail.x) / Mathf.Max(1f, rail.width)) * total;
     static string Clock(int s) { int m = s / 60; s -= m * 60; return m + (s < 10 ? ":0" : ":") + s; }
@@ -246,35 +251,49 @@ public partial class GameManager
     }
 
     // ---------------------------------------------------------------- "Save video": the replay filmed once (RaceRecorder.cs)
-    bool videoPick, videoWait, videoSaving; int videoCam; float videoTapT = -100f;
-    static readonly string[] VideoCamSubs = { "Trackside", "Behind the car", "Driver's eyes", "Above the head" };
-    static readonly string[] VideoCamTitles = { "TV", "Chase", "Cockpit", "Halo" };
+    // The download button on the Watch race screen (Adi, Dec 13: "a small download button near the video"): the whole race
+    // from the camera picked there, filmed once from the start at normal speed (it takes as long as the race), then back
+    // to the replay where it was, paused: another camera, another download, as often as wanted.
+    bool videoAsk, videoWait, videoSaving; int videoCam, videoBackCam, videoAskFor = -1; float videoTapT = -100f, videoBackT;
+    string videoAskSub = "";
+    static readonly string[] VideoCamWords = { "TV cameras", "chase camera", "cockpit camera", "halo camera" };
 
-    // each frame: Android's OK, then the replay from the start with the file open; Android stopping it (the status bar
+    // each frame: Android's OK, then the film from the start with the file open; Android stopping it (the status bar
     // chip, the screen locked) ends it, what was filmed is kept. Idle: one test.
     void VideoTick()
     {
         if (!videoWait && !videoSaving) return;
+        if (!replaying) { videoWait = false; if (videoSaving) { videoSaving = false; RaceRecorder.End(); } return; }
         if (videoWait)
         {
             int s = RaceRecorder.ArmState();
             if (s == 0) return;
             videoWait = false;
-            if (s < 0 || !CanReplay) return; // refused or not possible (RaceRecorder's note says so)
-            StartReplay(); replayCam = videoCam; replayCut = true;
+            if (s < 0) return; // refused or not possible (RaceRecorder's note says so); the replay stays paused where it was
+            videoBackT = replayT; videoBackCam = replayCam;
+            replayT = 0; replayPaused = false; replaySpeedIdx = 0; replaySpeed = 1f;
+            replayCam = videoCam; replayCut = true; tvCur = -1; tvCarIdx = -1;
             videoSaving = RaceRecorder.Begin();
-            if (!videoSaving) StopReplay();
+            if (!videoSaving) VideoBack();
             return;
         }
-        if (!RaceRecorder.Recording) { videoSaving = false; if (replaying) StopReplay(); }
+        if (!RaceRecorder.Recording) { videoSaving = false; VideoBack(); } // Android stopped it: what was filmed is kept
     }
 
-    void StartVideo(int camIdx)
+    void StartVideo()
     {
-        videoPick = false;
+        videoAsk = false;
         if (!CanReplay || !RaceRecorder.Supported) return;
-        videoCam = Mathf.Clamp(camIdx, 0, ReplayCamNames.Length - 1);
+        videoCam = replayCam; replayPaused = true;
         RaceRecorder.Arm(); videoWait = true;
+    }
+
+    // the film ends (the race's end, or STOP VIDEO): the file goes to the gallery, the replay returns where it was
+    void VideoEnd() { if (videoSaving) { videoSaving = false; RaceRecorder.End(); } VideoBack(); }
+    void VideoBack()
+    {
+        replayT = Mathf.Clamp(videoBackT, 0f, Mathf.Max(0f, tape.Seconds - 0.05f)); replayCam = videoBackCam; replayPaused = true;
+        replayCut = true; tvCur = -1; tvCarIdx = -1;
     }
 
     // filming: nothing on screen; a tap shows STOP VIDEO for 3 s (the file keeps what was filmed)
@@ -283,45 +302,40 @@ public partial class GameManager
         var e = Event.current; float now = Time.unscaledTime;
         bool show = now - videoTapT < 3f;
         var stop = new Rect(Screen.width * 0.5f - S(70), hudT, S(140), S(30));
-        if (show && PillBtn(stop, "STOP VIDEO", null, HudAccent, true)) { StopReplay(); return; }
+        if (show && PillBtn(stop, "STOP VIDEO", null, HudAccent, true)) { VideoEnd(); return; }
         if (e.type == EventType.MouseDown) videoTapT = now;
     }
 
-    // the camera picker over the results page: it takes the taps first (VideoPickInput, before the page), and is drawn
-    // over it (VideoPickDraw, after)
-    bool VideoPickInput()
+    // the small download button: a glass disc with an arrow into a tray
+    bool DownloadBtn(Rect r)
     {
-        if (!videoPick) return false;
-        var e = Event.current;
-        if (e.type != EventType.Repaint && e.type != EventType.Layout)
+        bool c = PillBtn(r, null, null, HudCyan);
+        if (Event.current.type == EventType.Repaint)
         {
-            VideoPickPanel();
-            if (e.isMouse || e.type == EventType.KeyDown) e.Use(); // the page under it gets nothing
+            float s = r.height, cx = r.center.x, t = Mathf.Max(1.5f, s * 0.075f);
+            var col = new Color(1f, 1f, 1f, 0.95f);
+            UiKit.Rect(new Rect(cx - t * 0.5f, r.y + s * 0.24f, t, s * 0.36f), col, 99f);                      // the stem
+            UiKit.Icon(new Rect(cx - s * 0.2f, r.y + s * 0.36f, s * 0.4f, s * 0.36f), UiKit.IconDown, col);  // the head
+            UiKit.Rect(new Rect(cx - s * 0.21f, r.y + s * 0.72f, s * 0.42f, t), col, 99f);                      // the tray
         }
-        return true;
+        return c;
     }
-    void VideoPickDraw() { if (videoPick && Event.current.type == EventType.Repaint) VideoPickPanel(); }
 
-    void VideoPickPanel()
+    // "save the whole race from this camera?" over the paused replay
+    void VideoAskCard()
     {
-        UiKit.Exact = true; // the front end's exact colours, as the results page under it (MenuUI.Draw)
-        try { VideoPickCard(); }
-        finally { UiKit.Exact = false; }
-    }
-    void VideoPickCard()
-    {
+        bool paint = Event.current.type == EventType.Repaint;
         float sw = Screen.width, sh = Screen.height;
-        if (Event.current.type == EventType.Repaint) UiKit.Rect(new Rect(0, 0, sw, sh), new Color(0f, 0f, 0f, 0.6f));
-        float w = Mathf.Min(sw - S(40), S(560)), h = S(176);
+        if (paint) UiKit.Rect(new Rect(0, 0, sw, sh), new Color(0f, 0f, 0f, 0.45f));
+        float w = Mathf.Min(sw - S(40), S(330)), h = S(128);
         var r = new Rect(Mathf.Round((sw - w) * 0.5f), Mathf.Round((sh - h) * 0.5f), w, h);
-        if (Event.current.type == EventType.Repaint) { UiKit.Shadow(r, 14f, 12f, 0.45f); UiKit.Rect(r, UiKit.Paper, 14f); UiKit.Outline(r, UiKit.Line, 14f, 0.7f); } // a solid card: the table must not show through
-        UiKit.Text(new Rect(r.x + S(22), r.y + S(12), w - S(44), S(26)), "SAVE VIDEO", UiKit.HeavyItalic, 15f, UiKit.Fg);
-        UiKit.Text(new Rect(r.x + S(22), r.y + S(38), w - S(44), S(18)), "The whole race, filmed once from the camera you pick. It plays as long as the race.", UiKit.Semi, 9f, UiKit.InkSub);
-        float gap = S(10), bw = (w - S(44) - gap * 3f) / 4f, by = r.y + S(70);
-        for (int i = 0; i < 4; i++)
-            if (UiKit.InkButton(new Rect(r.x + S(22) + i * (bw + gap), by, bw, S(46)), VideoCamTitles[i], VideoCamSubs[i], 11f)) { StartVideo(i); return; }
-        float lw = UiKit.LinkWidth("Cancel", null) + S(16);
-        if (UiKit.Link(new Rect(r.x + S(22), r.yMax - S(46), lw, S(38)), "Cancel", null)) videoPick = false;
+        if (paint) { UiKit.Shadow(r, 12f, 10f, 0.4f); UiKit.Rect(r, new Color(0.075f, 0.08f, 0.095f, 0.97f), 12f); UiKit.Outline(r, new Color(1f, 1f, 1f, 0.1f), 12f, 0.7f); } // solid: the race behind must not show through
+        if (videoAskFor != replayCam) { videoAskFor = replayCam; videoAskSub = "The whole race from the " + VideoCamWords[replayCam] + ", into your gallery. It plays once from the start, as long as the race (" + Clock((int)tape.Seconds) + ")."; } // (built when the camera changes)
+        TF(new Rect(r.x + S(16), r.y + S(10), w - S(32), S(22)), "SAVE VIDEO", UiKit.Black, 10f, Color.white);
+        UiKit.Text(new Rect(r.x + S(16), r.y + S(34), w - S(32), S(44)), videoAskSub, UiKit.Semi, 7.5f, HudGrey, TextAnchor.UpperLeft, true);
+        float bh = S(30), by = r.yMax - bh - S(12), bw = (w - S(32) - S(10)) * 0.5f;
+        if (PillBtn(new Rect(r.x + S(16), by, bw, bh), "CANCEL", null, HudGrey)) { videoAsk = false; return; }
+        if (PillBtn(new Rect(r.x + S(16) + bw + S(10), by, bw, bh), "SAVE", null, HudAccent, true)) StartVideo();
     }
 
     // ---------------------------------------------------------------- shot mode (DebugShots.cs: replay=t,..., rec=1|2)
@@ -362,21 +376,22 @@ public partial class GameManager
         }
     }
 
-    // replay=t: the replay paused t s into the (made-up) recording, from camera camIdx (0 TV, 1 chase, 2 cockpit, 3 halo)
-    internal void ShotReplay(float t, int camIdx, double s0)
+    // replay=t: the replay paused t s into the (made-up) recording, from camera camIdx (0 TV, 1 chase, 2 cockpit, 3 halo);
+    // ask: the Save video card up (rec=2)
+    internal void ShotReplay(float t, int camIdx, double s0, bool ask)
     {
         if (tape.Count < 2) ShotTape(s0, Mathf.Max(1500f, t + 60f)); // (a 25 min race on the clock)
         if (!replaying) StartReplay();
         replayCam = Mathf.Clamp(camIdx, 0, ReplayCamNames.Length - 1);
         ReplaySeek(t); replayPaused = true; replayCut = true; tvCur = -1; tvCarIdx = -1;
+        videoAsk = ask;
         ReplayStep(0);
     }
 
-    // rec=1 / 2 on the results page (post= past the reveal): a recording to watch, and (2) the Save video picker open
-    internal void ShotVideoPrep(bool pick)
+    // rec=1 on the results page (post= past the reveal): a recording to watch (the Watch race button)
+    internal void ShotVideoPrep()
     {
         if (ui == null || ui.page != MenuUI.Page.Results) return;
         if (tape.Count < 2) ShotTape(0, 1500f);
-        videoPick = pick;
     }
 }

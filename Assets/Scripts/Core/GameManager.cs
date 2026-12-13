@@ -1503,13 +1503,10 @@ public partial class GameManager : MonoBehaviour
         if (StoryGui()) return; // the career story film instead of the menu page (StoryFilm.cs)
         if (ui.Showing)
         {
-            ui.canReplay = CanReplay; ui.canSaveVideo = CanReplay && RaceRecorder.Supported; ui.playerCar = model; // (the menu's studio shows a copy of the car)
-            bool pick = VideoPickInput(); // "Save video": its camera picker takes the taps first, drawn over the page (GameManagerReplay.cs)
+            ui.canReplay = CanReplay; ui.playerCar = model; // (the menu's studio shows a copy of the car)
             var choice = ui.Draw(ref mapIdx, ref classIdx, ref rivalIdx, ref diffIdx, track, builtFor);
-            if (pick) VideoPickDraw();
             if (choice == MenuUI.Choice.RaceAgain) { ResetCar(); ui.page = MenuUI.Page.None; }
             else if (choice == MenuUI.Choice.Replay) StartReplay();
-            else if (choice == MenuUI.Choice.SaveVideo) videoPick = true;
             else if (choice == MenuUI.Choice.Settings) menuOpen = true;
             else if (choice == MenuUI.Choice.Livery) { liveryIdx = Livery.PlayerIndex; PlayerSuit.SetOwn(liveryIdx); if (model != null) model.SetLivery(Livery.Player[liveryIdx]); } // Garage
             else if (choice != MenuUI.Choice.None) SessionChoice(choice); // weekend flow (Qualifying.cs)
