@@ -19,6 +19,9 @@ public static class Mp
     static MpAccount account;
     static bool read, ready;
     static string url = "", key = "", google = "";
+    // the game's Google sign-in web client ID (public: it names the app, it opens nothing); the build's
+    // MP_GOOGLE_CLIENT_ID replaces it
+    const string GoogleWebClient = "340222501302-npkpr49jgkh9lmoedvdpjv9b7kldamsn.apps.googleusercontent.com";
 
     public static bool Ready { get { ReadServer(); return ready; } }
 
@@ -90,6 +93,7 @@ public static class Mp
         url = lines.Length > 0 ? lines[0].Trim().TrimEnd('/') : "";
         key = lines.Length > 1 ? lines[1].Trim() : "";
         google = lines.Length > 2 ? lines[2].Trim() : "";
+        if (google.Length == 0) google = GoogleWebClient;
         ready = url.StartsWith("https://") || url.StartsWith("http://");
         Resources.UnloadAsset(t);
     }
