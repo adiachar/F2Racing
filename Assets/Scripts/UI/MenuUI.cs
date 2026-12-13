@@ -646,14 +646,17 @@ public sealed partial class MenuUI
         if (cols == 1) tw = Mathf.Min(tw, U(560));
         float cw = (tw - (cols - 1) * colGap) / cols, headY = tp.y;
         float tableY = headY + U(16), rh = Mathf.Min(U(24), (tp.yMax - tableY) / Mathf.Max(1, perCol));
+        // two columns (9+ cars) are narrow: smaller captions and the best-lap column a little right, so "DR" and
+        // "BEST LAP" do not run together (Adi, Dec 13); the FL stamp drops out when it cannot fit (below)
+        float ks = cols == 2 ? 7.2f : 8.5f, bx0 = cols == 2 ? 0.565f : 0.55f;
         for (int c = 0; c < cols; c++)
         {
             float x = tp.x + c * (cw + colGap);
-            UiKit.Kicker(new Rect(x + U(10), headY, cw * 0.1f, U(14)), "Pos", 8.5f);
-            UiKit.Kicker(new Rect(x + cw * 0.15f, headY, cw * 0.4f, U(14)), "Driver", 8.5f);
-            UiKit.Kicker(new Rect(x + cw * 0.495f, headY, cw * 0.055f, U(14)), "DR", 8.5f);
-            UiKit.Kicker(new Rect(x + cw * 0.55f, headY, cw * 0.22f, U(14)), "Best lap", 8.5f);
-            UiKit.Kicker(new Rect(x + cw * 0.76f, headY, cw * 0.22f, U(14)), "Gap", 8.5f, TextAnchor.MiddleRight);
+            UiKit.Kicker(new Rect(x + U(10), headY, cw * 0.1f, U(14)), "Pos", ks);
+            UiKit.Kicker(new Rect(x + cw * 0.15f, headY, cw * 0.4f, U(14)), "Driver", ks);
+            UiKit.Kicker(new Rect(x + cw * 0.495f, headY, cw * 0.055f, U(14)), "DR", ks);
+            UiKit.Kicker(new Rect(x + cw * bx0, headY, cw * 0.22f, U(14)), "Best lap", ks);
+            UiKit.Kicker(new Rect(x + cw * 0.76f, headY, cw * 0.22f, U(14)), "Gap", ks, TextAnchor.MiddleRight);
             UiKit.Rect(new Rect(x, tableY - U(2), cw, Mathf.Max(2f, Mathf.Round(U(2f)))), UiKit.RuleStrong);
         }
         float fs = Mathf.Clamp(rh / U(1) * 0.5f, 9.5f, 12f);
@@ -674,14 +677,14 @@ public sealed partial class MenuUI
                 UiKit.Text(new Rect(x + cw * 0.495f, y, cw * 0.055f, rh), DriverRating.Grades[drg], r.player ? UiKit.HeavyItalic : UiKit.Heavy, fs * 0.85f, r.player ? UiKit.Fg : UiKit.InkMuted);
             }
             bool fl = i == fastestRow;
-            UiKit.Text(new Rect(x + cw * 0.55f, y, cw * 0.22f, rh), bests[i], fl ? UiKit.Heavy : UiKit.Body, fs, fl ? UiKit.Fg : UiKit.InkSub);
+            UiKit.Text(new Rect(x + cw * bx0, y, cw * 0.22f, rh), bests[i], fl ? UiKit.Heavy : UiKit.Body, fs, fl ? UiKit.Fg : UiKit.InkSub);
             if (fl)
             {
-                float sx = x + cw * 0.55f + UiKit.Width(bests[i], UiKit.Heavy, fs) + U(6), sw2 = UiKit.StampWidth("FL", 7.5f);
+                float sx = x + cw * bx0 + UiKit.Width(bests[i], UiKit.Heavy, fs) + U(6), sw2 = UiKit.StampWidth("FL", 7.5f);
                 // never over the gap ("Winner") on a narrow phone table (Dec 13): keep the stamp left of the gap's text
                 float gapL = x + cw * 0.98f - UiKit.Width(gaps[i], i == 0 ? UiKit.Heavy : UiKit.Body, fs) - U(6);
                 if (sx + sw2 > gapL) sx = gapL - sw2;
-                if (sx >= x + cw * 0.55f + UiKit.Width(bests[i], UiKit.Heavy, fs) + U(2)) // no room at all: the bold time alone marks it
+                if (sx >= x + cw * bx0 + UiKit.Width(bests[i], UiKit.Heavy, fs) + U(2)) // no room at all: the bold time alone marks it
                     UiKit.Stamp(new Rect(sx, y + rh * 0.5f - U(7f), sw2, U(14)), "FL", UiKit.Chosen, UiKit.Fg, 7.5f); // fastest lap
             }
             UiKit.Text(new Rect(x + cw * 0.76f, y, cw * 0.22f, rh), gaps[i], i == 0 ? UiKit.Heavy : UiKit.Body, fs, i == 0 ? UiKit.Fg : UiKit.InkSub, TextAnchor.MiddleRight);
