@@ -125,6 +125,9 @@ public static class BuildScript
         QualitySettings.SetQualityLevel(keep, false);
     }
 
+    // the first of these environment variables that is set (secrets never logged)
+    static string Env(string a, string b) { string v = System.Environment.GetEnvironmentVariable(a); return string.IsNullOrEmpty(v) ? System.Environment.GetEnvironmentVariable(b) : v; }
+
     public static void Build()
     {
         Prepare();
@@ -133,22 +136,46 @@ public static class BuildScript
         // Google Play release: F2_AAB=1 builds a signed .aab (Play needs a bundle, not an APK). The upload key comes only
         // from environment variables (never stored in the repo): F2_KEYSTORE_PATH, F2_KEYSTORE_PASS, F2_KEY_ALIAS, F2_KEY_PASS;
         // F2_VERSION_CODE must go up with every upload to Play.
-        if (target == BuildTarget.Android && System.Environment.GetEnvironmentVariable("F2_AAB") == "1")
+        // The Play workflow (.github/workflows/play.yml) uses GameCI's own names: ANDROID_EXPORT_TYPE=androidAppBundle,
+        // ANDROID_KEYSTORE_NAME (GameCI writes the file from the secret into the project), ANDROID_KEYSTORE_PASS,
+        // ANDROID_KEYALIAS_NAME, ANDROID_KEYALIAS_PASS, ANDROID_VERSION_CODE, ANDROID_TARGET_SDK_VERSION (AndroidApiLevel36).
+        if (target == BuildTarget.Android && (System.Environment.GetEnvironmentVariable("F2_AAB") == "1" || System.Environment.GetEnvironmentVariable("ANDROID_EXPORT_TYPE") == "androidAppBundle"))
         {
             EditorUserBuildSettings.buildAppBundle = true;
             if (Arg("-customBuildPath") == null) path = "build/Android/F2Racing.aab";
-            string ks = System.Environment.GetEnvironmentVariable("F2_KEYSTORE_PATH");
+            string ks = Env("F2_KEYSTORE_PATH", "ANDROID_KEYSTORE_NAME");
             if (string.IsNullOrEmpty(ks)) { Debug.LogError("[F2] F2_AAB=1 needs F2_KEYSTORE_PATH (upload keystore)"); EditorApplication.Exit(1); return; }
             PlayerSettings.Android.useCustomKeystore = true;
             PlayerSettings.Android.keystoreName = ks;
-            PlayerSettings.Android.keystorePass = System.Environment.GetEnvironmentVariable("F2_KEYSTORE_PASS");
-            PlayerSettings.Android.keyaliasName = System.Environment.GetEnvironmentVariable("F2_KEY_ALIAS");
-            PlayerSettings.Android.keyaliasPass = System.Environment.GetEnvironmentVariable("F2_KEY_PASS");
-            if (int.TryParse(System.Environment.GetEnvironmentVariable("F2_VERSION_CODE"), out int vc)) PlayerSettings.Android.bundleVersionCode = vc;
-            // newest installed Android SDK platform: Play requires a recent target API level
-            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+            PlayerSettings.Android.keystorePass = Env("F2_KEYSTORE_PASS", "ANDROID_KEYSTORE_PASS");
+            PlayerSettings.Android.keyaliasName = Env("F2_KEY_ALIAS", "ANDROID_KEYALIAS_NAME");
+            PlayerSettings.Android.keyaliasPass = Env("F2_KEY_PASS", "ANDROID_KEYALIAS_PASS");
+            if (int.TryParse(Env("F2_VERSION_CODE", "ANDROID_VERSION_CODE"), out int vc) && vc > 0) PlayerSettings.Android.bundleVersionCode = vc;
+            // Play needs a recent target API level (API 36 for new apps from Aug 31 2026): the workflow names it and GameCI
+            // installs that SDK platform; without it, the newest installed platform
+            string tsdk = System.Environment.GetEnvironmentVariable("ANDROID_TARGET_SDK_VERSION");
+            if (!string.IsNullOrEmpty(tsdk) && tsdk.StartsWith("AndroidApiLevel") && int.TryParse(tsdk.Substring(15), out int api))
+                PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)api;
+            else PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+            Debug.Log($"[F2] Play bundle: version code {PlayerSettings.Android.bundleVersionCode}, version {PlayerSettings.bundleVersion}, target SDK {(int)PlayerSettings.Android.targetSdkVersion}, keystore set {!string.IsNullOrEmpty(ks)}, alias set {!string.IsNullOrEmpty(PlayerSettings.Android.keyaliasName)}");
         }
-        else EditorUserBuildSettings.buildAppBundle = false;
+        else
+        {
+            EditorUserBuildSettings.buildAppBundle = false;
+            // test APKs: the same upload key when the workflow gives it (build.yml), so each new APK installs over the last
+            // one; without it Unity makes a new throwaway debug key every cloud build and the phone refuses the update
+            string ks = target == BuildTarget.Android ? Env("F2_KEYSTORE_PATH", "ANDROID_KEYSTORE_NAME") : null;
+            if (!string.IsNullOrEmpty(ks) && System.IO.File.Exists(ks))
+            {
+                PlayerSettings.Android.useCustomKeystore = true;
+                PlayerSettings.Android.keystoreName = ks;
+                PlayerSettings.Android.keystorePass = Env("F2_KEYSTORE_PASS", "ANDROID_KEYSTORE_PASS");
+                PlayerSettings.Android.keyaliasName = Env("F2_KEY_ALIAS", "ANDROID_KEYALIAS_NAME");
+                PlayerSettings.Android.keyaliasPass = Env("F2_KEY_PASS", "ANDROID_KEYALIAS_PASS");
+                Debug.Log("[F2] APK signed with the upload key");
+            }
+            else if (target == BuildTarget.Android) Debug.Log("[F2] APK signed with a throwaway debug key (no upload key given)");
+        }
         Debug.Log($"[F2] Building {target} -> {path}");
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {

@@ -20,10 +20,24 @@ Shader "F2/Foliage"
         _Wind ("Wind: dir x, dir z, amplitude m, speed", Vector) = (0.8, 0.6, 0.22, 1.3)
         _SunDir ("Towards the sun (world)", Vector) = (0.4, 0.6, -0.5, 0)
         _Trans ("Back-light: tint rgb, strength", Vector) = (1.2, 1.4, 0.5, 0.9)
+        _ViewSide ("Card crowns: seen from the sun side brighter, from the shade side darker", Float) = 0
     }
     CGINCLUDE
     // the shading itself lives in Foliage.cginc, shared with FoliageInst.shader (the GPU-instanced model trees)
     #include "Foliage.cginc"
+    float _ViewSide;
+    // A card's baked light is the same from every side (its normals are bent left / right, not towards the viewer), so a
+    // crown seen against the sun looked lit from the front while its shadow fell towards the camera. Per vertex: the
+    // light scaled by how much the camera stands on the sun's side of the crown, in the ground plane (a high sun lights
+    // every side alike: _SunDir.xz is short). Afternoon sun (|xz| ~0.8): x1.12 seen from the sun side, x0.56 from the shade side, x1 across.
+    // _ViewSide: 1 on the card trees (Environment.FoliageMaterial), 0 on the model trees (lit by their crown already)
+    // and at night (the sun's strength in _Trans.w). Floats only; no per-pixel cost.
+    float3 ViewSideLight(float3 col, float3 wp)
+    {
+        float2 toCam = _WorldSpaceCameraPos.xz - wp.xz;
+        float d = dot(toCam * rsqrt(max(dot(toCam, toCam), 1e-4)), _SunDir.xz) * saturate(_Trans.w * 8.0);
+        return col * (1.0 + _ViewSide * (0.35 * d - 0.2 * abs(d)));
+    }
     struct appdata
     {
         float4 vertex : POSITION;
@@ -36,7 +50,8 @@ Shader "F2/Foliage"
         v2f o;
         UNITY_INITIALIZE_OUTPUT(v2f, o);
         o.uv = v.uv;
-        FoliageVert(mul(unity_ObjectToWorld, v.vertex), v.color.rgb, v.uv2.x, v.uv2.y, sway, o);
+        float4 wp = mul(unity_ObjectToWorld, v.vertex);
+        FoliageVert(wp, ViewSideLight(v.color.rgb, wp.xyz), v.uv2.x, v.uv2.y, sway, o);
         return o;
     }
     ENDCG
@@ -76,7 +91,8 @@ Shader "F2/Foliage"
                 v2f o;
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = v.uv;
-                o.color = half4(v.color.rgb * 2.0, BackLight(mul(unity_ObjectToWorld, v.vertex).xyz));
+                float3 wp = mul(unity_ObjectToWorld, v.vertex).xyz;
+                o.color = half4(ViewSideLight(v.color.rgb, wp) * 2.0, BackLight(wp));
                 UNITY_TRANSFER_FOG(o, o.pos);
                 return o;
             }

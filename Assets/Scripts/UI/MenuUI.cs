@@ -87,7 +87,7 @@ public sealed partial class MenuUI
 
     // results
     Row[] results; string[] gaps, bests, pens; int fastestRow = -1; int resLaps, resPos, resStops; double resTime, resPenalty; bool resDnf;
-    string resHead, resPosStr, resOfStr, resTimeStr, resBestStr, resStopsStr, resPenStr; bool resPlayerFastest;
+    string resHead, resPosStr, resOfStr, resTimeStr, resBestStr, resStopsStr, resPenStr, resRoadStr; bool resPlayerFastest;
     string noteParsed; string noteLine, notePts, noteChamp;   // resultNote split for display
 
     public MenuUI(string[] mapNames, int playgroundIdx, int[] rivalCounts, string[] diffNames)
@@ -176,6 +176,20 @@ public sealed partial class MenuUI
         }
         resHead = $"Race result  ·  {circuit}  ·  {laps} lap{(laps > 1 ? "s" : "")}";
         resPosStr = resDnf ? "DNF" : "P" + resPos; resOfStr = results.Length > 1 ? "of " + results.Length : "time trial";
+        // where he crossed the line (time penalties are added after the flag, as in F1): say so when they moved him
+        // (Adi, Dec 12: "I finished P4 and it shows P2")
+        resRoadStr = null;
+        if (!resDnf && results.Length > 1 && refLap > 0)
+        {
+            int me = -1; for (int i = 0; i < results.Length; i++) if (results[i].player) { me = i; break; }
+            if (me >= 0)
+            {
+                double mine = results[me].progress + results[me].penalty / refLap; int road = 1;
+                for (int i = 0; i < results.Length; i++) if (i != me && !results[i].dnf && results[i].progress + results[i].penalty / refLap > mine) road++;
+                if (road != resPos)
+                    resRoadStr = "Crossed the line P" + road + "  ·  " + (road > resPos ? "up " + (road - resPos) : "down " + (resPos - road)) + " after time penalties (+s in the list)";
+            }
+        }
         resTimeStr = Fmt(resTime); resBestStr = Fmt(myBest);
         resStopsStr = resStops > 0 ? resStops.ToString() : null;
         resPenStr = resPenalty > 0 ? $"+{resPenalty:0} s" : null;
@@ -612,6 +626,7 @@ public sealed partial class MenuUI
         if (noteChamp != null) { float w = UiKit.StampWidth(noteChamp, 9f); UiKit.Stamp(new Rect(tagX, ty, w, U(18)), noteChamp, UiKit.Chip, UiKit.Fg, 9f); }
         float ly = notePts != null || noteChamp != null ? top + U(47) : top + U(24);
         if (noteLine != null) UiKit.Text(new Rect(bx, ly, bw, U(16)), noteLine, UiKit.Body, UiKit.Fit(noteLine, UiKit.Body, 11f, bw, 8f), UiKit.InkSub);
+        if (resRoadStr != null) { float ry = noteLine != null ? ly + U(16) : ly; UiKit.Text(new Rect(bx, ry, bw, U(16)), resRoadStr, UiKit.Body, UiKit.Fit(resRoadStr, UiKit.Body, 10.5f, bw, 8f), UiKit.BadInk); }
         UiKit.PopAlpha();
 
         // ---- timing table (left) and the driver's progress (right, MenuProgress.cs), a quiet rule between them

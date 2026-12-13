@@ -418,10 +418,17 @@ public partial class GameManager : MonoBehaviour
     }
     double RivalBehind(int i) => i < rivalLod.Length ? rivalLod[i].Behind(H) : 0;
 
+    // THE running order during a race: every live read-out (race card, timing tower, name tags, radar, radio,
+    // commentary) ranks by LiveProg, so they can never disagree (Adi, Dec 12: card / tower / what he saw on track
+    // differed). It is the order on the track: the player's own penalties are served on track (PenaltyServe: they are
+    // in pitLoss while he serves them); a rival's time penalty (RivalPen) is NOT taken off here: it shows as "+5s" on
+    // its tower row and is applied to the result at the flag (PgResults). Tools/Guards/one_running_order.sh checks that
+    // nothing else ranks the cars its own way. e: 0 = the player, i + 1 = rivals[i].
+    double LiveProg(int e) => e == 0 ? pLap + (idx < 0 ? 0 : (double)idx / track.N) - pitLoss / RefLap() : rivals[e - 1].progress;
     int Position()
     {
-        double mine = pLap + (idx < 0 ? 0 : (double)idx / track.N) - pitLoss / RefLap(); int pos = 1;
-        for (int k = 0; k < rivals.Count; k++) if (rivals[k].progress - RivalPen(k) / RefLap() > mine) pos++; // less a rival's time penalties
+        double mine = LiveProg(0); int pos = 1;
+        for (int k = 0; k < rivals.Count; k++) if (LiveProg(k + 1) > mine) pos++;
         return pos;
     }
 
@@ -1167,13 +1174,12 @@ public partial class GameManager : MonoBehaviour
         float halfW = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * Mathf.Max(1f, cam.aspect);
         return Mathf.Clamp(0.085f * 1.145f / Mathf.Max(halfW, 0.01f), 0.05f, 0.085f);
     }
-    // the whole halo (hoop + pillar) stays in every view; only the "Halo in cockpit: Hide" setting removes it, and only in the cockpit view. The dark cockpit floor is only shown there
+    // the whole halo (hoop + pillar) stays in every view; only the "Halo in cockpit: Hide" setting takes its centre post
+    // away (the hoop stays: CarModel.HaloPost), and only in the cockpit view. The dark cockpit floor is only shown there
     void CockpitBits(bool cockpit)
     {
         model.helmet.gameObject.SetActive(!cockpit);
-        bool showHalo = !(cockpit && !haloInCockpit);
-        if (model.haloPillar != null) model.haloPillar.SetActive(showHalo);
-        if (model.haloHoop != null) model.haloHoop.SetActive(showHalo);
+        model.HaloPost(!(cockpit && !haloInCockpit));
         if (model.cockpitFloor) model.cockpitFloor.SetActive(cockpit);
         // the driver: head under the car's forces (DriverFeel), hands on the wheel as turned this frame (DriverModel)
         feel.Head(replaying ? null : car, gLon, gLat, Paused ? shotFeelDt : Time.deltaTime);
@@ -1542,7 +1548,7 @@ public partial class GameManager : MonoBehaviour
         OnlineFinish(raceTime - (GridStart ? Countdown : 0) + pitLoss); // a room: the time to the room (GameManagerOnline.cs)
         PostCapture(); // the player's look for the podium, before the championship is recorded (PostRace.cs)
         var rows = new MenuUI.Row[rivals.Count + 1];
-        rows[0] = new MenuUI.Row { name = "You", colour = new Color(1f, 0.25f, 0.2f), player = true, progress = pLap + (double)System.Math.Max(idx, 0) / track.N - pitLoss / RefLap(), best = bestLap ?? double.NaN };
+        rows[0] = new MenuUI.Row { name = "You", colour = new Color(1f, 0.25f, 0.2f), player = true, progress = LiveProg(0), best = bestLap ?? double.NaN };
         for (int i = 0; i < rivals.Count; i++)
         {
             var w = rivals[i].who;

@@ -12,6 +12,7 @@ static class MpUiSignIn
 
     static string typed = "", claimWhy = "", claimLine = "", idText = "", googleNote = "";
     static bool claiming;
+    internal static string GoogleNote { get { return googleNote; } }
     static readonly string[] counter = new string[MpNames.Max + 1];
     static string lastId = "";
 
@@ -78,7 +79,7 @@ static class MpUiSignIn
 
     // Google's own button style for dark pages (rounded, #131314 with a grey edge, the G mark): Google's sign-in rules
     static Texture2D gMark; static bool gTried;
-    static bool GoogleButton(Rect r, bool enabled)
+    internal static bool GoogleButton(Rect r, bool enabled)
     {
         bool hit = UiKit.Press(r, enabled, out float p);
         UiKit.PushAlpha(enabled ? 1f : 0.4f);
@@ -244,7 +245,7 @@ static class MpUiSignIn
     }
 
     // the racer card on the right: Player ID, the name as typed, country, Google or guest
-    static void RacerCard(Rect r, bool named)
+    internal static void RacerCard(Rect r, bool named)
     {
         var acc = Mp.Account;
         UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);

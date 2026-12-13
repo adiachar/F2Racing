@@ -73,11 +73,12 @@ the game loop: GameManager (a partial class; its other parts live with their fea
 ## Diagnostics/ (5 files, 1,636 lines)
 debug-only tools: screenshot mode, performance lab, render stats, frame log
 
-- `DebugShots.cs` (624) automatic in-game screenshots for the WebGL build (Tools/Shots/shoot.py drives it headless).
+- `DebugShots.cs` (670) automatic in-game screenshots for the WebGL build (Tools/Shots/shoot.py drives it headless).
 - `FrameLog.cs` (545) on-device frame-time diagnostics (Settings > GRAPHICS > "Performance graph (debug)", off by default;
 - `PerfLab.cs` (221) on-device performance measurement and one-tap A/B switches (debug only; nothing runs unless the
 - `PerfStats.cs` (316) debug-only render statistics overlay (Settings > GRAPHICS > "Render stats (debug)", or the WebGL shot
-- `ShotCine.cs` (82) cinematic still cameras for the screenshot harness only (DebugShots / Tools/Shots/shoot.py; never in
+- `TreeStudio.cs` (104) screenshot harness only: every card tree in a plain studio (`treestudio=1..3`: conifers, broad-leaf, palms / scrub / forest edges).
+- `ShotCine.cs` (84) cinematic still cameras for the screenshot harness only (DebugShots / Tools/Shots/shoot.py; never in
 
 ## Game/ (0 files, 0 lines)
 
@@ -193,25 +194,25 @@ the circuit and its surroundings, built at load: road, trackside, real-world bui
 - `BakeTint.cs` (36) per-vertex colour detail (ambient occlusion at wall bases, dirt near impacts, crowd and tree variety)
 - `BarrierArt.cs` (335) the barrier textures of the trackside atlas (TracksideArt.Atlas), painted at their full size when the
 - `EnvSurface.cs` (28) keeps the scenery shaders (Ground.shader, Foliage.shader) in step with the graphics level, like
-- `EnvTex.cs` (1899) the scenery's surface textures, painted procedurally at load; where a CC0 photo is present in
-- `Environment.cs` (1524) what the land around each real circuit looks like, as DATA (one EnvDef per circuit id), and the
+- `EnvTex.cs` (1933) the scenery's surface textures, painted procedurally at load; where a CC0 photo is present in
+- `Environment.cs` (1523) what the land around each real circuit looks like, as DATA (one EnvDef per circuit id), and the
 - `FarSkyline.cs` (327) the real far horizon round a circuit (Montseny, the Styrian Alps, the Ardennes ridges, the
 - `Landmarks.cs` (132) hand-placed models (Adi's asset pack: buildings, grandstands, pit modules, gantries, kiosks ... 37
 - `LightBake.cs` (616) lighting worked out once, when the track loads, and stored in the vertex colours.
 - `MapEditMarker.cs` (23) one of Adi's edit markers in the Unity editor (F2Racing > Map Editor, Assets/Editor/F2MapEditor.cs).
 - `MapEdits.cs` (162) Adi's hand edits to a circuit's surroundings, made in the Unity editor with F2Racing > Map Editor
 - `ModelInstancing.cs` (328) GPU instancing for the real model trees and shrubs (ModelLib.cs, Medium / High, circuits with
-- `ModelLib.cs` (468) real, ready-made models (Poly Haven, CC0; see Resources/Models/CREDITS.txt) cut down for phones by
+- `ModelLib.cs` (486) real, ready-made models (Poly Haven, CC0; see Resources/Models/CREDITS.txt) cut down for phones by
 - `PitGarage.cs` (952) every team's garage along the pit lane, its pit box and its pit-wall stand across the lane, and the idle
 - `ProcNoise.cs` (42) the value-noise helpers that load-time texture and mesh code shared as identical copies
 - `RacingLineView.cs` (278) the racing-line guide on the road (GRID Autosport style): chevrons along the optimal line
-- `RealWorld.cs` (3500) the real surroundings of a circuit, built from Resources/World/<Name>.bytes (WorldData.cs: buildings,
+- `RealWorld.cs` (3574) the real surroundings of a circuit, built from Resources/World/<Name>.bytes (WorldData.cs: buildings,
 - `RibbonLod.cs` (521) a far LOD for the circuit's own ribbons: the road (with its kerbs), the verges, the gravel traps, the
 - `RoadShadow.cs` (570) a sharp sun-shadow mask for the road and kerbs, made once when the track loads (no per-frame cost).
 - `RoadSurface.cs` (63) keeps Road.shader in step with the graphics level, without touching GameManager.
 - `Scenery.cs` (292) the backdrop: distant hills around every circuit, town buildings along street circuits (Monaco),
 - `SectorVisibility.cs` (533) track-sector visibility for the static world (the way console racing games do it: the lap is
-- `Trackside.cs` (3147) procedural Grand Prix dressing, built from the circuit data like the rest of the world:
+- `Trackside.cs` (3208) procedural Grand Prix dressing, built from the circuit data like the rest of the world:
 - `TracksideArt.cs` (1091) the procedural textures the trackside is drawn with (made once per circuit load, no files):
 - `TracksideLod.cs` (66) hides the optional trackside layers (alpha-tested fences, ground decals) when the game is at the
 - `VectorFont.cs` (140) a smooth stroke font for the trackside lettering (ad boards, banners, signs, braking boards).

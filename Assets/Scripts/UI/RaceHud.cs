@@ -398,10 +398,9 @@ public partial class GameManager
             if (started && d.idx >= 0) rt.Loop(d.lap, d.idx, track.N, simTime);
         }
 
-        // running order (the same measure as Position())
+        // running order: LiveProg, the one measure Position() and every other read-out use (GameManager.cs)
         ordN = Mathf.Min(1 + rivals.Count, ord.Length);
-        prog[0] = pLap + (double)idx / track.N - pitLoss / RefLap();
-        for (int i = 1; i < ordN; i++) prog[i] = rivals[i - 1].progress - RivalPen(i - 1) / RefLap(); // less time penalties
+        for (int i = 0; i < ordN; i++) prog[i] = LiveProg(i);
         for (int i = 0; i < ordN; i++) ord[i] = i;
         for (int i = 1; i < ordN; i++) { int e = ord[i], j = i - 1; while (j >= 0 && prog[ord[j]] < prog[e]) { ord[j + 1] = ord[j]; j--; } ord[j + 1] = e; }
 
@@ -445,7 +444,7 @@ public partial class GameManager
     }
 
     CarTiming TimingOf(int e) => e == 0 ? myTime : rivTime[e - 1];
-    double Penalty(int e) => e == 0 ? pitLoss : RivalPen(e - 1);
+    double Penalty(int e) => e == 0 ? pitLoss : 0; // gaps on the track, as the order (a rival's time penalty: its "+5s" chip)
     int SetOf(int e) => e == 0 ? carSet : rivals[e - 1].tyreSet;
     int StopsOf(int e) => e == 0 ? pitStops : rivals[e - 1].pitStops;
 
@@ -631,6 +630,8 @@ public partial class GameManager
         Color team = me ? new Color(1f, 0.25f, 0.2f) : new Color(rivals[e - 1].who.r, rivals[e - 1].who.g, rivals[e - 1].who.b);
         UiKit.Rect(new Rect(x + S(19), y + S(3.5f), S(2.2f), rh - S(7)), team); // (a 2 px bar: square = the plain draw path)
         TF(new Rect(x + S(25), y, S(34), rh), me ? "YOU" : Code(rivals[e - 1].who), UiKit.Bold, 8.5f, Color.white);
+        int pen = me ? 0 : Mathf.RoundToInt((float)RivalPen(e - 1)); // a time penalty still to be added at the flag
+        if (pen > 0) TF(new Rect(x + S(45), y + S(0.5f), S(14), rh), HudNum.PenS(pen), UiKit.Bold, 5.6f, HudAmber);
         string gap = gapHold[e].Get(GapText(r), 0.25f);
         if (r == 0) TF(new Rect(x + S(56), y, S(48), rh), gap, UiKit.Semi, 6.2f, me ? Color.white : HudGrey, TextAnchor.MiddleRight);
         else TF(new Rect(x + S(56), y, S(48), rh), gap, UiKit.Semi, 7.8f, Color.white, TextAnchor.MiddleRight);
@@ -1297,6 +1298,8 @@ static class HudNum
     public static string Tenth(int d) { d = d < 0 ? 0 : d > 9 ? 9 : d; return tenthTexts[d] ??= "." + d; }
     public static string Pct(int v) { v = v < 0 ? 0 : v > 100 ? 100 : v; return pcts[v] ??= v + "%"; }
     public static string Kw(int v) { v = v < 0 ? 0 : v > 1000 ? 1000 : v; return kws[v] ??= v + " kW"; }
+    static readonly string[] pens = new string[61];
+    public static string PenS(int s) => s >= 0 && s < pens.Length ? pens[s] ??= "+" + s + "s" : "+" + s + "s";
     public static string Pos(int p) => p >= 0 && p < poss.Length ? poss[p] ??= "P" + p : "P" + p;
     public static string Of(int n) => n >= 0 && n < ofs.Length ? ofs[n] ??= "/" + n : "/" + n;
     public static string LapShort(int n) => n >= 0 && n < laps.Length ? laps[n] ??= "L" + n : "L" + n;

@@ -15,15 +15,17 @@
 //     helicopter, side tracking, a front onboard looking back at the driver (after a WIN only he waves: DriverWave.cs,
 //     the right arm up through the cockpit opening, an open glove above the halo; posed after the normal pose), a
 //     trackside TV camera. The classification slides in as a side panel, row by row.
-//  3. Podium (Full 12.6 s with the player in the top 3, else 6.4 s from a TV angle; Short the same). Monza: the real
-//     podium cantilevered over the track from the pit building (Trackside.cs builds it; its step positions are worked
-//     out here from the same numbers), the crowd invading the track below it. Elsewhere: a podium set built here in front
-//     of the garages, in the pit lane next to the line (or beside the track without a pit building): platform, three
-//     steps with gold / silver / bronze bands, a backdrop with a red band and a chequer strip. The top three stand on
+//  3. Podium (Full 12.6 s with the player in the top 3, else 6.4 s from a TV angle; Short the same). A podium set
+//     built here: in front of the garages, in the pit lane next to the line (Monza: out on the start straight past the
+//     line, open air, the crowd on the track in front; its podium on the pit building felt like a stand's roof, Adi
+//     Dec 12; beside the track without a pit building): platform, three steps with gold / silver / bronze bands, a
+//     backdrop with a red band and a chequer strip, side wings, gold trim, light strips, a lighting truss. The top three stand on
 //     P2 / P1 / P3 (People rigs: the race driver body, team colours, the player's own look and yellow helmet), acted
 //     calmly by FilmActor.cs (never the Celebrate / MWave / MClap clips: they read as a dance, Adi Dec 7): the winner
-//     raises a hand to the crowd, an official hands him the cup, he lifts it (two-arm IK on the handles) and holds it
-//     up, P2 and P3 lift theirs, confetti, the crews clapping (IK claps); no champagne (Adi, Dec 7). A crane push-in, a
+//     raises a hand to the crowd, an official beside him on the top step hands him the cup level, base in both hands;
+//     he takes it by the stem, moves his hands to its base and lifts it over his helmet (CupLift tilts it until
+//     its base and bowl clear the helmet: Adi, Dec 12, "the trophy's lower part is inside the helmet"), holds it
+//     up, P2 and P3 lift theirs the same way, confetti, the crews clapping (IK claps); no champagne (Adi, Dec 7). A crane push-in, a
 //     medium handover shot, a low hero shot of the cup going up, and a high wide of the three holding their cups to
 //     end on. Every car is hidden meanwhile. Fades to paper.
 //  4. Progress reveal (MenuProgress.cs: ui.OpenResults(true)): XP count-up and line, level up, safety grade, points.
@@ -156,7 +158,7 @@ public partial class GameManager
     {
         // ---------------------------------------------------------------- timeline (s from the flag)
         const float SloFrom = -1.0f, SloRate = 0.42f, LiveFor = 0.6f;
-        public const float SloLen = 3.6f, CoolShot = 4.6f, CoolLen = CoolShot * 4f, PodTop = 9.4f, PodOther = 6.4f, Dip = 0.3f, PaperFade = 0.45f;
+        public const float SloLen = 3.6f, CoolShot = 4.6f, CoolLen = CoolShot * 4f, PodTop = 11.4f, PodOther = 6.4f, Dip = 0.3f, PaperFade = 0.45f;
         const double CoolMax = 150 / 3.6, CoolShare = 0.6, CoolDecel = 5.5, CoolBrake = 3.0, CoolAccel = 3.5;
 
         readonly GameManager g; readonly Track tk; readonly int N;
@@ -172,7 +174,8 @@ public partial class GameManager
         // recording (slow motion)
         readonly int flagHead, flagCount;
         // cool-down
-        readonly double[] pace; readonly double[] vFlagR; double vFlag, simAtFlag;
+        readonly double[] pace, safeV; readonly double[] vFlagR; double vFlag, simAtFlag;
+        double latFlag, latT;                     // the player's offset from the racing line at the flag, eased back to it (and when)
         // texts (built once)
         readonly string sBig, sWord, sName, sSub, sEyeFlag, sEyeCool, sTitleCool, sEyePod, sTitlePod, sSubPod, sSkip, sPanel, sPanelSub;
         readonly string[] rowName, rowGap, rowPos; readonly Color[] rowCol; readonly bool[] rowMe; int rowsN;
@@ -214,6 +217,13 @@ public partial class GameManager
             for (int r = 0; r < 2; r++) for (int i = N - 1; i >= 0; i--) { int j = (i + 1) % N; pace[i] = System.Math.Min(pace[i], System.Math.Sqrt(pace[j] * pace[j] + 2 * CoolBrake * ds)); }
             for (int r = 0; r < 2; r++) for (int i = 0; i < N; i++) { int j = (i + 1) % N; pace[j] = System.Math.Min(pace[j], System.Math.Sqrt(pace[i] * pace[i] + 2 * CoolAccel * ds)); }
             var c = g.car; vFlag = System.Math.Sqrt(c.vx * c.vx + c.vy * c.vy);
+            // the speed the autopilot may carry: 70 % of the racing line's (half its cornering force), reached at a gentle CoolDecel from far enough
+            // back (Adi Dec 13: still spinning after the flag. The line's own braking is a racing driver's, at 4 g; the
+            // autopilot's half pedal arrived at the first corner far too fast)
+            safeV = new double[N];
+            for (int i = 0; i < N; i++) safeV[i] = ok ? 0.7 * ln.speed[i] * wet : 30;
+            for (int r = 0; r < 2; r++) for (int i = N - 1; i >= 0; i--) { int j = (i + 1) % N; safeV[i] = System.Math.Min(safeV[i], System.Math.Sqrt(safeV[j] * safeV[j] + 2 * CoolDecel * ds)); }
+            latFlag = g.idx >= 0 && ok ? g.playerLat - ln.off[g.idx] : 0; latT = g.simTime;
             vFlagR = new double[g.rivals.Count];
             for (int i = 0; i < g.rivals.Count; i++)
             {
@@ -260,7 +270,7 @@ public partial class GameManager
                 if (pod != null) { pod.Destroy(); pod = null; }
                 wave.Release();
                 ShowCars(true);
-                var ae = g.audioEngine; if (ae != null) ae.engineVol = g.volEngine * 0.01f;
+                var ae = g.audioEngine; if (ae != null) { ae.engineVol = g.volEngine * 0.01f; ae.tyreVol = g.volTyres * 0.01f; }
                 g.tvWasOn = true; g.camVel = Vector3.zero; g.tvCur = -1; g.tvCarIdx = -1;
                 if (g.cam != null) { g.cam.nearClipPlane = ChaseNear; g.cam.fieldOfView = g.camMode == 2 ? g.fovCockpit : g.camMode == 3 ? g.fovCockpit + 11f + 0.06f * g.haloBackPct : g.fovChase; }
             }
@@ -271,11 +281,19 @@ public partial class GameManager
         public CarInput PlayerStep(CarInput input)
         {
             var c = g.car; c.boostOn = false; c.otOn = false; c.gridHold = false;
+            // the autopilot drives with the driver aids on, whatever the player races with (Adi Dec 12: the car spun all
+            // over the track after the flag: with ABS off a firm pedal locks the wheels, with TC off its throttle spins
+            // them). Settings only; the next race builds its car's config again (PlayerConfig)
+            c.cfg.abs = true; c.cfg.tc = TcMode.High;
             if (g.idx < 0) return new CarInput(0, 0, 0.3);
             double ts = g.simTime - simAtFlag;
             int i = g.idx, ia = (i + 3) % N;
             double v = System.Math.Sqrt(c.vx * c.vx + c.vy * c.vy);
-            double ramp = vFlag - CoolDecel * ts, safe = g.line.speed != null && g.line.N == N ? 0.9 * g.line.speed[ia] : 30;
+            double ramp = vFlag - CoolDecel * ts, safe = safeV[ia];
+            // from where he crossed the line back to the racing line at 1.2 m/s, not in one jerk (the aim point jumped to
+            // the line, 20 m ahead: at 300 km/h that steering is far more than the tyres hold)
+            double dtL = System.Math.Max(0, System.Math.Min(0.1, g.simTime - latT)); latT = g.simTime;
+            latFlag = latFlag > 0 ? System.Math.Max(0, latFlag - 1.2 * dtL) : System.Math.Min(0, latFlag + 1.2 * dtL);
             double cap = System.Math.Max(pace[ia], System.Math.Min(ramp, safe));
             return Autopilot(cap, v);
         }
@@ -283,9 +301,9 @@ public partial class GameManager
         CarInput Autopilot(double cap, double v)
         {
             var c = g.car; int i = g.idx;
-            double Ld = 5 + 0.22 * v; int ia = (i + System.Math.Max(1, (int)System.Math.Round(Ld / tk.ds))) % N;
+            double Ld = 6 + 0.45 * v; int ia = (i + System.Math.Max(1, (int)System.Math.Round(Ld / tk.ds))) % N;
             double room = tk.HalfWidth(ia) - 1.0;
-            double off = System.Math.Max(-room, System.Math.Min(room, g.line.off[ia]));
+            double off = System.Math.Max(-room, System.Math.Min(room, g.line.off[ia] + latFlag));
             var pa = tk.pts[ia];
             double tx = pa.x + pa.nx * off - c.x, ty = pa.y + pa.ny * off - c.y;
             double ch = System.Math.Cos(c.heading), sh = System.Math.Sin(c.heading);
@@ -293,9 +311,13 @@ public partial class GameManager
             double d2 = System.Math.Max(1.0, fx * fx + fy * fy);
             double delta = System.Math.Atan(c.cfg.wheelbase * 2 * fy / d2);
             double lockNow = c.lockAngle > 1e-4 ? c.lockAngle : c.cfg.maxLockDeg * System.Math.PI / 180;
+            // never more steering than about 1 g of cornering (more at speed, with the downforce): PhysicsCheck coolpilot,
+            // 66 runs from the flag at racing speed, on and 4 m off the line: spins 29 -> 0, off the track 27 -> 0
+            double dMax = System.Math.Atan(c.cfg.wheelbase * (10 + 0.002 * v * v) / System.Math.Max(25, v * v));
+            delta = System.Math.Max(-dMax, System.Math.Min(dMax, delta));
             double steer = System.Math.Max(-1, System.Math.Min(1, -delta / lockNow));
             double err = cap - v;
-            double thr = System.Math.Max(0, System.Math.Min(v < 12 ? 0.35 : 0.6, err * 0.35)), brk = System.Math.Max(0, System.Math.Min(1, -err * 0.45));
+            double thr = System.Math.Max(0, System.Math.Min(v < 12 ? 0.35 : 0.6, err * 0.35)), brk = System.Math.Max(0, System.Math.Min(0.7, -err * 0.45));   // (never the full pedal)
             if (brk > 0.02) thr = 0;
             return new CarInput(steer, thr, brk);
         }
@@ -373,6 +395,8 @@ public partial class GameManager
             var ae = g.audioEngine; if (ae == null || Shot) return;
             float k = phase == 0 ? Mathf.Lerp(1f, 0.25f, Mathf.Clamp01(t / LiveFor)) : phase == 1 ? Mathf.Lerp(0.25f, 0.85f, Mathf.Clamp01((t - tCool) / 1.2f)) : 0f;
             ae.engineVol = g.volEngine * 0.01f * k;
+            // the tyres too: a slide at the flag hung on through the held picture and the podium (Adi Dec 12)
+            ae.tyreVol = g.volTyres * 0.01f * (phase == 0 ? Mathf.Clamp01(1f - t / LiveFor) : phase == 1 ? Mathf.Clamp01((t - tCool) / 1.2f) : 0f);
         }
 
         void ShowCars(bool on)
@@ -755,7 +779,7 @@ public partial class GameManager
         public float TagsUntil;
         readonly GameManager g;
         readonly GameObject root;
-        readonly bool top3, monza;
+        readonly bool top3;
         readonly int count;
         Vector3 O, F, R;                                      // P1's standing point, the way the drivers face, their right
         readonly Vector3[] spot = new Vector3[3];             // standing points P1, P2, P3
@@ -771,18 +795,23 @@ public partial class GameManager
         readonly List<Object> owned = new List<Object>();
         bool confettiOn;
         // timing (s from the cut to the podium)
-        readonly float hand0, hand1, lift0, lift1, liftOthers, wide2, len, burst;
+        readonly float hand0, give, take, heroCut, lift0, lift1, liftOthers, wide2, len, burst;
+        readonly float[] armLen = new float[3];               // each driver's arm, shoulder to wrist (m)
+        Vector3 helmC = new Vector3(0f, 0.09f, 0.02f); float helmR = 0.16f; // the helmet in the head joint's frame (from its mesh)
+        bool offShown = true;
         static readonly Color HelmetCol = new Color(1f, 0.82f, 0.18f); // the player's helmet (as the pre-race driver)
 
         public PostPodium(GameManager owner, int[] order, Livery playerLiv, bool playerTop3)
         {
             g = owner; top3 = playerTop3;
             count = Mathf.Min(3, order.Length);
-            if (top3) { hand0 = 3.15f; hand1 = 3.8f; lift0 = 4.4f; lift1 = 5.0f; liftOthers = 5.4f; wide2 = 7.6f; len = PostRace.PodTop; burst = 5.05f; TagsUntil = 3.0f; }
-            else { hand0 = hand1 = -1f; lift0 = 1.6f; lift1 = 2.2f; liftOthers = 2.6f; wide2 = 99f; len = PostRace.PodOther; burst = 2.25f; TagsUntil = len - 0.4f; }
+            // (top 3) hand0: the cut to the two of them; give: the winner turns to the official and reaches; take: the cup is
+            // his; heroCut: the cut to him alone, the cup at his waist; lift0..lift1: it goes up; then the others', the wide
+            if (top3) { hand0 = 3.0f; give = 3.5f; take = 4.35f; heroCut = 5.6f; lift0 = 6.0f; lift1 = 6.7f; liftOthers = 7.1f; wide2 = 9.2f; len = PostRace.PodTop; burst = 6.75f; TagsUntil = 2.85f; }
+            else { hand0 = give = take = heroCut = -1f; lift0 = 1.6f; lift1 = 2.2f; liftOthers = 2.6f; wide2 = 99f; len = PostRace.PodOther; burst = 2.25f; TagsUntil = len - 0.4f; }
             root = new GameObject("PostPodium");
-            monza = Place();
-            if (!monza) BuildSet();
+            Place();
+            BuildSet();
             int lvl = WorldBuilder.Gfx;
 
             // materials (the car paint: lit by the cars' sun, sky reflections; one per colour)
@@ -816,19 +845,25 @@ public partial class GameManager
                 r.SetLod(0); r.stance = People.DriverStance; DressDriver(r, liv, helm, helmTop, 31 + who * 7, who == 0);
                 drvYaw[q] = Yaw(F); r.Place(spot[q], drvYaw[q]);
                 drv[q] = r;
+                armLen[q] = (r.b[People.JLoL].position - r.b[People.JUpL].position).magnitude + (r.b[People.JHandL].position - r.b[People.JLoL].position).magnitude;
                 act[q] = new FilmActor(r, true) { pos = spot[q], yaw = drvYaw[q], phase = q * 1.3f, lodK = 1f };
             }
-            // the official with the winner's cup: in front of the steps, between P1 and P3
+            // the helmet's place and size in the head joint's frame, from its own mesh (CupLift keeps the cups out of it)
+            { var hm = People.DriverBody >= 0 && body == People.DriverBody ? People.DriverHelmet(0) : null;
+              if (hm != null) { var bb = hm.bounds; helmC = bb.center; helmR = Mathf.Clamp(Mathf.Max(bb.extents.x, Mathf.Max(bb.extents.y, bb.extents.z)), 0.12f, 0.2f); } }
+            // the official with the winner's cup. Top 3: beside the winner on the top step (P3's side, half a step back),
+            // so the cup changes hands at one height (Adi, Dec 12: handed up from the floor in front of the steps it looked
+            // bad, and on Monza he stood among the guests). Else on the floor in front of the steps, between P1 and P3
             offSide = PrFlat(count > 2 ? spot[2] - spot[0] : -R);
-            offSpot = new Vector3(O.x, baseY, O.z) + F * 1.05f + offSide * 1.0f;
-            offSpot.y = baseY;
+            if (top3) offSpot = O + offSide * 0.72f - F * 0.3f;
+            else { offSpot = new Vector3(O.x, baseY, O.z) + F * 1.05f + offSide * 1.0f; offSpot.y = baseY; }
             int ob = People.CrewBodyOf(4711, 0.3f);
             official = new People.Rig(root.transform, ob, People.GBare, "PodiumOfficial") { scale = People.HeightOf(4711, ob) };
             official.Dress(People.OEngineer, new Livery("Official", new Color(0.09f, 0.11f, 0.17f), new Color(0.92f, 0.92f, 0.94f), new Color(0.8f, 0.65f, 0.2f)), 4711);
-            offYaw0 = Yaw(PrFlat(O - offSpot)); offYaw1 = Yaw(PrFlat(F - offSide * 0.4f));
+            offYaw0 = Yaw(PrFlat(O + F * 0.12f - offSpot)); offYaw1 = Yaw(PrFlat(top3 ? F - offSide * 0.15f : F - offSide * 0.4f));
             official.Place(offSpot, offYaw0);
             offAct = new FilmActor(official, false) { pos = offSpot, yaw = offYaw0, lodK = 1f, speed = 0.9f };
-            // the crowd: team crews clapping (on the track below the Monza podium, in front of the set elsewhere)
+            // the crowd: team crews clapping (in front of the set)
             int nc = lvl >= 3 ? 12 : lvl == 2 ? 8 : 4;
             crowd = new People.Rig[nc]; crowdAct = new FilmActor[nc]; crowdPhase = new float[nc]; crowdAt = new Vector3[nc];
             for (int k = 0; k < nc; k++)
@@ -856,28 +891,24 @@ public partial class GameManager
         }
 
         // ---------------------------------------------------------------- where
-        // Monza: the podium Trackside.cs builds on the pit building (28 m past the line, steps over the track edge, the
-        // slab 12.9 + 0.45 m up: the same numbers as there). Else a set in the pit lane in front of the garages, or on the
-        // straight past the line without a pit building.
-        bool Place()
+        // the set: in the pit lane in front of the garages (Monza: on the start straight), or on the straight past the
+        // line without a pit building
+        void Place()
         {
             var tk = g.track; int N = tk.N; float ds = (float)tk.ds, hw = (float)tk.width * 0.5f;
             var lane = Trackside.Lane;
             bool hasLane = lane != null && lane.track == tk && lane.sB > lane.sA + 12;
-            if (tk.def != null && tk.def.id == "monza" && WorldBuilder.Gfx >= 2 && hasLane && 28.0 >= lane.sA && 28.0 <= lane.sB)
-            {
-                int ip = ((Mathf.RoundToInt(28f / ds) % N) + N) % N;
-                var p = tk.pts[ip];
-                Vector3 T = new Vector3((float)p.tx, 0f, (float)p.ty).normalized, D = new Vector3((float)p.nx, 0f, (float)p.ny).normalized * lane.side;
-                Vector3 c = new Vector3((float)p.x, 0f, (float)p.y) + D * hw;
-                float[] stepH = { 0.9f, 0.6f, 0.45f }, stepAt = { 0f, -1.9f, 1.9f };
-                for (int q = 0; q < 3; q++) { var s = c + T * stepAt[q]; s.y = WorldBuilder.H(s.x, s.z) + 13.35f + stepH[q]; spot[q] = s; }
-                F = -D; R = Vector3.Cross(Vector3.up, F); O = spot[0];
-                baseY = WorldBuilder.H(c.x, c.z) + 13.35f;
-                return true;
-            }
             Vector3 centre, Dn;
-            if (hasLane)
+            // Monza (Adi, Dec 12: its podium on the pit building felt like the roof of a stand): the same set out on the
+            // start straight past the line, open air, its back to the pit wall, the crowd on the track in front of it
+            bool straight = tk.def != null && tk.def.id == "monza" && hasLane;
+            if (straight)
+            {
+                int i = ((Mathf.RoundToInt(64f / ds) % N) + N) % N; var p = tk.pts[i];
+                Dn = new Vector3((float)p.nx, 0f, (float)p.ny).normalized * lane.side;
+                centre = new Vector3((float)p.x, 0f, (float)p.y) + Dn * (hw - 2.4f);
+            }
+            else if (hasLane)
             {
                 double u = System.Math.Max(lane.sA + 8, System.Math.Min(lane.sB - 8, 30.0));
                 double lat = lane.side * (lane.laneLat - 3.25 + 6.8); // the middle of the working lane, before the garages
@@ -898,11 +929,10 @@ public partial class GameManager
             // how far out in front of the winner (along F) a camera may stand: short of the pit wall and its catch fence
             // (7.3 m from the set's centre: the working lane's middle to the wall, Trackside's numbers) or of the far edge
             // of the track, with a margin (Adi: the podium was filmed through the fence)
-            camMax = (hasLane ? 7.3f : hw + Mathf.Min(1.5f, hw - 3f)) + 0.5f - 0.8f;
+            camMax = straight ? 2f * hw - 2.4f - 1.0f : (hasLane ? 7.3f : hw + Mathf.Min(1.5f, hw - 3f)) + 0.5f - 0.8f;
             float[] h = { 1.0f, 0.7f, 0.5f }, side = { 0f, 1f, -1f }; // P2 on the winner's right
             for (int q = 0; q < 3; q++) spot[q] = centre - F * 0.5f + R * (side[q] * 1.9f) + Vector3.up * (SetPlat + h[q]);
             O = spot[0];
-            return false;
         }
         Vector3 setC; const float SetPlat = 0.22f;
         float camMax = 99f; // (the set: the room in front of it, m from the winner along F)
@@ -910,13 +940,6 @@ public partial class GameManager
         Vector3 CrowdSpot(int k, int n)
         {
             float a = (k + 0.5f) / n - 0.5f; // -0.5 .. 0.5 across
-            if (monza)
-            {
-                // on the track under the podium, looking up
-                Vector3 c = new Vector3(O.x, 0f, O.z) + F * (5.5f + 3.5f * Hash(k, 1)) + R * (a * 14f + (Hash(k, 2) - 0.5f) * 1.5f);
-                c.y = WorldBuilder.H(c.x, c.z);
-                return c;
-            }
             Vector3 s = new Vector3(setC.x, 0f, setC.z) + F * (3.4f + 2.6f * Hash(k, 1)) + R * (a * 7.5f + (Hash(k, 2) - 0.5f) * 0.8f);
             s.y = WorldBuilder.H(s.x, s.z);
             return s;
@@ -931,16 +954,44 @@ public partial class GameManager
             var gold = Paint(new Color(1f, 0.76f, 0.30f), 0.5f, 0.85f, 1f);
             var silver = Paint(new Color(0.86f, 0.88f, 0.92f), 0.5f, 0.85f, 1f);
             var bronze = Paint(new Color(0.80f, 0.48f, 0.26f), 0.5f, 0.85f, 1f);
-            var mb = new MeshB(6); // 0 white, 1 ink, 2 red, 3 gold, 4 silver, 5 bronze
+            var steel = Paint(new Color(0.30f, 0.31f, 0.33f), 0.2f, 0.6f, 1f);
+            var lamp = Paint(new Color(1f, 0.98f, 0.92f), 1f, 1f, 0f);
+            var navy = Paint(new Color(0.035f, 0.045f, 0.085f), 0.8f, 0.8f, 0f);
+            var carpet = Paint(new Color(0.42f, 0.03f, 0.04f), 0f, 0.15f, 0f);
+            var mb = new MeshB(10); // 0 white, 1 ink, 2 red, 3 gold, 4 silver, 5 bronze, 6 steel, 7 lamp, 8 navy, 9 carpet
             Vector3 c = setC, up = Vector3.up;
             mb.Box(1, c + up * (SetPlat * 0.5f), R, up, F, 3.6f, SetPlat * 0.5f, 1.7f);                  // platform
             mb.Box(0, c + F * 1.69f + up * (SetPlat - 0.02f), R, up, F, 3.6f, 0.025f, 0.025f);           // its white front edge
+            // a red carpet over the platform in front of the steps
+            mb.Box(9, c + F * 0.98f + up * (SetPlat + 0.004f), R, up, F, 3.45f, 0.004f, 0.66f);
+            // the steps (Adi, Dec 12: "better standing things instead of very normal boxes", "the position number"): each a
+            // dark plinth set in under it, a white body, a top slab overhanging a little with a gold / silver / bronze lip
+            // and a light strip under it, a red line along the sides, and on the front an inset navy panel with its
+            // place in metal letters (1ST / 2ND / 3RD)
             float[] h = { 1.0f, 0.7f, 0.5f }, side = { 0f, 1f, -1f };
+            string[] place = { "1ST", "2ND", "3RD" };
             for (int q = 0; q < 3; q++)
             {
-                Vector3 sc = c - F * 0.5f + R * (side[q] * 1.9f) + up * (SetPlat + h[q] * 0.5f);
-                mb.Box(0, sc, R, up, F, 0.9f, h[q] * 0.5f, 0.8f);                                       // the step
-                mb.Box(3 + q, sc + F * 0.805f + up * (h[q] * 0.5f - 0.13f), R, up, F, 0.9f, 0.065f, 0.012f); // its gold / silver / bronze band
+                Vector3 g0 = c - F * 0.5f + R * (side[q] * 1.9f) + up * SetPlat; // the step's foot (its middle)
+                float H = h[q];
+                const float plinth = 0.09f, slab = 0.07f, hx = 0.9f, hz = 0.8f;
+                mb.Box(1, g0 + up * (plinth * 0.5f), R, up, F, hx - 0.05f, plinth * 0.5f, hz - 0.05f);
+                float b0 = plinth, b1 = H - slab;
+                mb.Box(0, g0 + up * ((b0 + b1) * 0.5f), R, up, F, hx - 0.02f, (b1 - b0) * 0.5f, hz - 0.02f);
+                mb.Box(0, g0 + up * (H - slab * 0.5f), R, up, F, hx + 0.02f, slab * 0.5f, hz + 0.02f);
+                // the metal lip round the slab's front and sides, the light strip under it
+                mb.Box(3 + q, g0 + F * (hz + 0.025f) + up * (H - slab * 0.5f), R, up, F, hx + 0.025f, slab * 0.5f + 0.004f, 0.006f);
+                for (int sd = -1; sd <= 1; sd += 2)
+                    mb.Box(3 + q, g0 + R * (sd * (hx + 0.025f)) + up * (H - slab * 0.5f), F, up, R * sd, hz + 0.025f, slab * 0.5f + 0.004f, 0.006f);
+                mb.Box(7, g0 + F * (hz - 0.012f) + up * (b1 - 0.012f), R, up, F, hx - 0.05f, 0.008f, 0.006f);
+                for (int sd = -1; sd <= 1; sd += 2)
+                    mb.Box(2, g0 + R * (sd * (hx - 0.015f)) + up * (b0 + 0.07f), F, up, R * sd, hz - 0.06f, 0.018f, 0.006f);
+                // the front panel and its letters
+                float p0 = b0 + 0.05f, p1 = b1 - 0.05f, ph = p1 - p0;
+                Vector3 pc = g0 + F * (hz - 0.012f) + up * ((p0 + p1) * 0.5f);
+                mb.Box(8, pc, R, up, F, hx - 0.12f, ph * 0.5f, 0.006f);
+                float digH = Mathf.Min(ph * 0.78f, 0.5f);
+                Lettering(mb, 3 + q, pc + F * 0.006f, -R, up, F, place[q], digH, 1.6f * (hx - 0.12f)); // (read from the front: its right is the drivers' left)
             }
             // the backdrop: an ink wall, a red band, a chequer strip over it
             Vector3 b = c - F * 1.85f;
@@ -955,8 +1006,93 @@ public partial class GameManager
                     Vector3 q0 = b + F * 0.115f + R * (-4.25f + k * sq + sq * 0.5f) + up * (3.62f + row * sq + sq * 0.5f);
                     mb.Quad(0, q0, R * (sq * 0.5f), up * (sq * 0.5f), F);
                 }
+            // (Adi, Dec 12: "improve that too") a stage round it: gold trim along the backdrop, a light strip under the
+            // chequer and along the platform's foot, side wings angled forward (red with a white stripe), a lighting
+            // truss over the top on two posts with a row of spotlights aimed at the steps
+            mb.Box(3, b + F * 0.115f + up * 4.28f, R, up, F, 4.3f, 0.02f, 0.01f);
+            mb.Box(3, b + F * 0.115f + up * 0.06f, R, up, F, 4.3f, 0.02f, 0.01f);
+            mb.Box(7, b + F * 0.12f + up * 2.93f, R, up, F, 4.3f, 0.018f, 0.01f);
+            mb.Box(7, c + F * 1.72f + up * 0.04f, R, up, F, 3.6f, 0.015f, 0.015f);
+            for (int sd = -1; sd <= 1; sd += 2)
+            {
+                Vector3 wa = Quaternion.AngleAxis(-sd * 32f, up) * (R * sd), wn = Vector3.Cross(up, wa) * sd; // along the wing, its face
+                if (Vector3.Dot(wn, F) < 0f) wn = -wn;
+                Vector3 wc = b + R * (sd * 4.4f) + wa * 0.85f + up * 2.0f;
+                mb.Box(1, wc, wa, up, wn, 0.85f, 2.0f, 0.08f);
+                mb.Box(2, wc + wn * 0.09f + up * 1.2f, wa, up, wn, 0.85f, 0.17f, 0.01f);
+                mb.Box(0, wc + wn * 0.09f + up * 0.93f, wa, up, wn, 0.85f, 0.025f, 0.01f);
+                mb.Box(3, wc + wn * 0.09f + up * 1.98f, wa, up, wn, 0.85f, 0.02f, 0.01f);
+                // a truss post at the front of each wing
+                Vector3 pc = c + R * (sd * 4.05f) + F * 1.35f;
+                mb.Box(6, pc + up * 2.4f, R, up, F, 0.06f, 2.4f, 0.06f);
+            }
+            Vector3 tc = c + F * 1.35f + up * 4.75f;
+            for (int k = 0; k < 2; k++) mb.Box(6, tc + up * (k * 0.32f - 0.16f), R, up, F, 4.15f, 0.035f, 0.035f);
+            for (int k = 0; k < 6; k++)
+            {
+                Vector3 lc = tc + R * (-3.1f + k * 1.24f) - up * 0.32f;
+                Vector3 aim = (c + R * (-3.1f + k * 1.24f) * 0.5f + up * 1.6f - lc).normalized, ax = Vector3.Cross(up, aim).normalized, ay = Vector3.Cross(aim, ax);
+                mb.Box(1, lc, ax, ay, aim, 0.11f, 0.11f, 0.16f);
+                mb.Quad(7, lc + aim * 0.161f, ax * 0.085f, ay * 0.085f, aim);
+            }
             var mesh = mb.Make("PodiumSet"); owned.Add(mesh);
-            Part("PodiumSet", mesh, new[] { white, ink, red, gold, silver, bronze }).transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            Part("PodiumSet", mesh, new[] { white, ink, red, gold, silver, bronze, steel, lamp, navy, carpet }).transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        }
+
+        // ---------------------------------------------------------------- the step numbers
+        // A place in raised metal letters on a step's front (built once with the set): a big digit and its suffix in
+        // capitals at 0.42 of its height, top-aligned, the whole centred at c (on the face; n = the face's outward normal,
+        // rt = the reader's right). Each glyph is a few strokes (polylines in em units, arcs as 12-deg chords), each stroke
+        // segment a small box standing 1.6 cm off the face.
+        static void Lettering(MeshB mb, int sub, Vector3 c, Vector3 rt, Vector3 up, Vector3 n, string txt, float H, float maxW)
+        {
+            const float small = 0.42f, gap = 0.1f;
+            float w = 0f;
+            for (int i = 0; i < txt.Length; i++) { float sz = i == 0 ? 1f : small; w += GlyphW(txt[i]) * H * sz + (i > 0 ? gap * H * sz : gap * H * 0.6f); }
+            w -= gap * H * small;
+            if (w > maxW) { H *= maxW / w; w = maxW; }
+            float x = -w * 0.5f, top = H * 0.5f;
+            for (int i = 0; i < txt.Length; i++)
+            {
+                float sz = i == 0 ? 1f : small, gh = H * sz, sw = (i == 0 ? 0.15f : 0.17f) * gh;
+                Vector3 o = c + rt * x + up * (top - gh);
+                foreach (var stroke in Glyph(txt[i]))
+                    for (int k = 0; k + 1 < stroke.Length; k++)
+                    {
+                        Vector3 a = o + rt * (stroke[k].x * gh) + up * (stroke[k].y * gh), b = o + rt * (stroke[k + 1].x * gh) + up * (stroke[k + 1].y * gh);
+                        Vector3 d = b - a; float len = d.magnitude; if (len < 1e-5f) continue;
+                        Vector3 ax = d / len, az = Vector3.Cross(n, ax).normalized;
+                        // (ay = the face's normal: the box's open side is its back, against the panel)
+                        mb.Box(sub, (a + b) * 0.5f + n * 0.008f, ax, n, az, len * 0.5f + sw * 0.42f, 0.008f, sw * 0.5f);
+                    }
+                x += GlyphW(txt[i]) * gh + gap * (i == 0 ? H * 0.6f : gh);
+            }
+        }
+        static float GlyphW(char ch) => ch == '1' ? 0.5f : ch == '2' || ch == '3' ? 0.6f : 0.52f;
+        static Vector2 G2(float x, float y) => new Vector2(x, y);
+        // an elliptic arc from a0 to a1 degrees (counter-clockwise positive), 12-deg chords
+        static Vector2[] GArc(float cx, float cy, float rx, float ry, float a0, float a1)
+        {
+            int n = Mathf.Max(2, Mathf.CeilToInt(Mathf.Abs(a1 - a0) / 12f) + 1); var p = new Vector2[n];
+            for (int i = 0; i < n; i++) { float a = Mathf.Lerp(a0, a1, i / (n - 1f)) * Mathf.Deg2Rad; p[i] = new Vector2(cx + rx * Mathf.Cos(a), cy + ry * Mathf.Sin(a)); }
+            return p;
+        }
+        static Vector2[] GJoin(Vector2[] a, Vector2[] b) { var p = new Vector2[a.Length + b.Length]; a.CopyTo(p, 0); b.CopyTo(p, a.Length); return p; }
+        static Vector2[][] Glyph(char ch)
+        {
+            switch (ch)
+            {
+                case '1': return new[] { new[] { G2(0.06f, 0.76f), G2(0.30f, 0.98f), G2(0.30f, 0f) }, new[] { G2(0.04f, 0f), G2(0.50f, 0f) } };
+                case '2': return new[] { GJoin(GArc(0.30f, 0.70f, 0.27f, 0.27f, 165f, -38f), new[] { G2(0.03f, 0f), G2(0.60f, 0f) }) };
+                case '3': return new[] { GArc(0.30f, 0.745f, 0.25f, 0.235f, 155f, -90f), GArc(0.30f, 0.27f, 0.28f, 0.24f, 90f, -155f) };
+                case 'S': return new[] { GJoin(GArc(0.26f, 0.75f, 0.24f, 0.235f, 25f, 270f), GArc(0.26f, 0.26f, 0.26f, 0.255f, 90f, -155f)) };
+                case 'T': return new[] { new[] { G2(0f, 0.98f), G2(0.52f, 0.98f) }, new[] { G2(0.26f, 0.98f), G2(0.26f, 0f) } };
+                case 'N': return new[] { new[] { G2(0.02f, 0f), G2(0.02f, 0.98f), G2(0.50f, 0f), G2(0.50f, 0.98f) } };
+                case 'D': return new[] { GJoin(new[] { G2(0.20f, 0f), G2(0.02f, 0f), G2(0.02f, 0.98f), G2(0.20f, 0.98f) }, GArc(0.20f, 0.49f, 0.31f, 0.49f, 90f, -90f)) };
+                case 'R': return new[] { GJoin(new[] { G2(0.02f, 0f), G2(0.02f, 0.98f), G2(0.26f, 0.98f) }, GJoin(GArc(0.26f, 0.74f, 0.24f, 0.24f, 90f, -90f), new[] { G2(0.02f, 0.50f) })),
+                                         new[] { G2(0.22f, 0.50f), G2(0.52f, 0f) } };
+            }
+            return new Vector2[0][];
         }
 
         // ---------------------------------------------------------------- every frame (u: s from the cut)
@@ -971,64 +1107,111 @@ public partial class GameManager
             bool close = top3 && u >= hand0 && u < wide2;
             int frame = Time.frameCount;
 
-            // the drivers: FilmActor's calm stance (no clip that reads as a dance); the winner raises a hand to the crowd
-            // before the handover; the cups by two-arm IK on their handles
+            // the drivers: FilmActor's calm stance (no clip that reads as a dance). The winner raises a hand to the crowd,
+            // turns to the official beside him on the top step, takes the cup from his hands (level, no reach down to the
+            // floor), turns back with it at his waist, looks at it, then lifts it over his head and looks up at it. Every
+            // cup is held by its stem in both hands and lifted up and forward just far enough that its base and bowl stay
+            // clear of the helmet (Adi, Dec 12: the lifted cup's base was inside the helmet): CupLift
+            Vector3 up = Vector3.up;
+            float toOff = top3 ? PrSmooth((u - give) / 0.6f) * (1f - PrSmooth((u - take - 0.3f) / 0.7f)) : 0f; // the winner turned to the official
             for (int q = 0; q < count; q++)
             {
                 var r = drv[q]; var a = act[q]; if (r == null || a == null) continue;
-                a.pos = spot[q]; a.yaw = drvYaw[q];
-                a.wave = q == 0 && top3 ? PrSmooth((hand0 - 0.15f - u) / 0.35f) * PrSmooth((u - 0.2f) / 0.4f) : 0f;
-                Vector3 up = Vector3.up;
-                // the head: the camera in the close shots, the crowd otherwise
-                a.look = close ? cpos : spot[q] + F * 10f + up * (monza ? -3f : 0.5f); a.lookW = close ? 0.55f : 0.35f;
+                bool win = q == 0 && top3;
+                a.pos = spot[q];
+                a.yaw = win ? Mathf.LerpAngle(drvYaw[q], Yaw(PrFlat(offSpot - spot[q])), 0.8f * toOff) : drvYaw[q];
+                a.wave = win ? PrSmooth((hand0 - 0.15f - u) / 0.35f) * PrSmooth((u - 0.2f) / 0.4f) : 0f;
+                float lt = q == 0 ? PrSmooth((u - lift0) / (lift1 - lift0)) : PrSmooth((u - liftOthers) / 0.6f);
+                // the head: the crowd (the camera in the close shots); the winner: the official, down to the cup in his
+                // hands, up at it as it goes up, then out to the crowd again; the others watch the handover
+                Vector3 hd0 = spot[q] + up * 1.7f, ahead = Quaternion.Euler(0f, a.yaw, 0f) * Vector3.forward;
+                Vector3 crowdAt2 = close ? cpos : spot[q] + F * 10f + up * 0.5f;
+                a.look = crowdAt2; a.lookW = close ? 0.55f : 0.35f;
+                if (win)
+                {
+                    float atOff = PrSmooth((u - give + 0.2f) / 0.4f) * (1f - PrSmooth((u - take) / 0.4f));
+                    float atCup = PrSmooth((u - take) / 0.4f) * (1f - PrSmooth((u - lift0 + 0.15f) / 0.35f));
+                    float atUp = PrSmooth((u - lift0) / 0.4f) * (1f - PrSmooth((u - lift1 - 0.9f) / 0.6f));
+                    Vector3 at = Vector3.Lerp(crowdAt2, offSpot + up * 1.62f, atOff);
+                    at = Vector3.Lerp(at, hd0 + ahead * 0.45f - up * 0.55f, atCup);
+                    at = Vector3.Lerp(at, hd0 + ahead * 0.5f + up * 0.75f, atUp);
+                    a.look = at; a.lookW = Mathf.Lerp(a.lookW, 0.8f, Mathf.Max(atOff, Mathf.Max(atCup, atUp)));
+                }
+                else if (top3 && q > 0)
+                {
+                    float watch = PrSmooth((u - hand0) / 0.5f) * (1f - PrSmooth((u - lift1 - 0.2f) / 0.6f));
+                    a.look = Vector3.Lerp(crowdAt2, spot[0] + up * 1.5f + F * 0.3f, watch); a.lookW = Mathf.Lerp(a.lookW, 0.6f, watch);
+                }
                 a.Tick(u, cpos);
                 Vector3 fwd = r.tr.forward, right = r.tr.right;
-                Vector3 chest = r.b[People.JSpine3].position, head = r.b[People.JHead].position;
+                Vector3 chest = r.b[People.JSpine3].position;
                 float s = cup[q] != null ? cup[q].localScale.x : 1f;
-                // where the cup is: at the chest, lifted (and held up to the end), or (the winner, before the handover) the official's
-                Vector3 atChest = new Vector3(chest.x, chest.y - 0.12f - 0.455f * s, chest.z) + fwd * 0.30f;
-                Vector3 lifted = new Vector3(head.x, head.y + (q == 0 ? 0.42f : 0.22f) - 0.455f * s, head.z) + fwd * 0.06f;
-                float lt = q == 0 ? PrSmooth((u - lift0) / (lift1 - lift0)) : PrSmooth((u - liftOthers) / 0.6f);
+                // the cup's bottom: at the waist in front of him (held by the stem), or lifted over his head (held by
+                // the base, a hand on either side of it: by the stem the base came down in front of his visor). The
+                // winner changes his grip at the waist before he lifts, the left hand first (rgL, rgR)
+                float rgL = win ? PrSmooth((u - (lift0 - 0.85f)) / 0.4f) : 1f, rgR = win ? PrSmooth((u - (lift0 - 0.45f)) / 0.4f) : 1f;
+                Vector3 atWaist = chest + fwd * 0.30f - up * (0.24f + GripY * s);
+                Vector3 lifted = CupLift(r, q, s, fwd, q == 0 ? 1f : 0.9f, q == 0 ? 8f : 16f) - up * (GripBase * s);
                 float sway = 0.012f * lt * Mathf.Sin(u * 1.1f + q * 1.7f); // held steady, a breath of movement
-                Vector3 hold = Vector3.Lerp(atChest, lifted, lt) + right * sway;
-                Quaternion rot = Quaternion.Euler(0f, drvYaw[q], 0f);
-                float wArms = q == 0 && top3 && u < hand0 ? 0f : 1f;
-                if (q == 0 && top3)
+                // the way up: out in front of his chest first, then up and over (a straight line from the waist went
+                // through his visor: Adi, Dec 12), and never inside the helmet on the way (pushed out forward)
+                Vector3 front = chest + fwd * (0.62f + 0.1f * s) + up * 0.12f;
+                float lu = 1f - lt;
+                Vector3 hold = lu * lu * atWaist + 2f * lu * lt * front + lt * lt * lifted + right * sway;
+                if (lt > 0.001f && lt < 0.999f) hold = CupClear(r, s, hold, fwd);
+                Quaternion rot = Quaternion.Euler(0f, a.yaw, 0f);
+                float wArms = 1f;
+                if (win)
                 {
-                    // the handover
-                    Vector3 oc = OfficialHold(out Quaternion orot);
-                    float k = PrSmooth((u - hand0 - 0.15f) / 0.5f);
-                    hold = Vector3.Lerp(oc, hold, k) + up * (0.12f * Mathf.Sin(k * Mathf.PI));
+                    // the handover: his hands close on the stem while the official still holds the base, then it is his
+                    Vector3 oc = OfficialHold(u, out Quaternion orot);
+                    float k = PrSmooth((u - take) / 0.6f);
+                    hold = Vector3.Lerp(oc, hold, k) + up * (0.03f * Mathf.Sin(k * Mathf.PI));
                     rot = Quaternion.Slerp(orot, rot, k);
-                    wArms = PrSmooth((u - hand0) / 0.4f);
+                    wArms = PrSmooth((u - give - 0.2f) / 0.55f);
                 }
                 if (cup[q] != null)
                 {
                     cup[q].SetPositionAndRotation(hold, rot);
                     if (wArms > 0.001f)
                     {
-                        Vector3 hl = cup[q].TransformPoint(new Vector3(-0.24f, 0.455f, 0f)), hr = cup[q].TransformPoint(new Vector3(0.24f, 0.455f, 0f));
-                        r.Arm(true, hl, wArms, -right - up * 0.5f);
-                        r.Arm(false, hr, wArms, right - up * 0.5f);
+                        // both hands on the stem, one over the other, palms to it, the fingers round its front; the elbows
+                        // out and down at the waist, out and a little forward when it is up
+                        Vector3 stem = hold + up * (GripY * s);
+                        Vector3 poleL = Vector3.Lerp(-right - up * 0.5f, -right + fwd * 0.35f - up * 0.15f, lt);
+                        Vector3 poleR = Vector3.Lerp(right - up * 0.5f, right + fwd * 0.35f - up * 0.15f, lt);
+                        Vector3 fing = fwd + up * 0.35f, fingB = Vector3.Lerp(fwd + up * 0.25f, up + fwd * 0.35f, lt);
+                        Vector3 bs = hold + up * (GripBase * s);
+                        a.Grip(true, Vector3.Lerp(stem - right * (0.042f * s) - up * (0.028f * s), bs - right * (0.135f * s), rgL), right, Vector3.Lerp(fing, fingB, rgL), wArms, poleL);
+                        a.Grip(false, Vector3.Lerp(stem + right * (0.042f * s) + up * (0.028f * s), bs + right * (0.135f * s), rgR), -right, Vector3.Lerp(fing, fingB, rgR), wArms, poleR);
                     }
                 }
             }
-            // the official: holds the cup until the handover, then turns to the crowd and claps (IK claps, FilmActor)
+            // the official: beside the winner on his step with the cup (top 3), holds it out to him, lets go as the winner
+            // has it, turns to the crowd and claps; gone when the film cuts to the winner alone (he has stepped down).
+            // Outside the top 3 (the far TV shot): on the floor in front of the steps, clapping
             if (official != null && offAct != null)
             {
-                float turn = top3 ? PrSmooth((u - hand1 - 0.1f) / 0.6f) : 1f;
-                offAct.pos = offSpot; offAct.yaw = Mathf.LerpAngle(offYaw0, offYaw1, turn);
-                offAct.clap = top3 ? PrSmooth((u - hand1 - 0.6f) / 0.4f) : 1f;
-                offAct.look = O + Vector3.up * 0.6f; offAct.lookW = 0.6f;
-                offAct.Tick(u, cpos);
-                if (top3 && u < hand1 + 0.1f && cup[0] != null)
+                bool on = !top3 || u < heroCut;
+                if (on != offShown) { offShown = on; official.Show(on); blobs.Set(count, offSpot, F, 0.34f, 0.8f, on ? 0.5f : 0f); blobs.Flush(); }
+                if (on)
                 {
-                    float w = 1f - PrSmooth((u - hand0 - 0.25f) / 0.45f);
-                    if (w > 0.001f)
+                    float turn = top3 ? PrSmooth((u - take - 0.45f) / 0.6f) : 1f;
+                    offAct.pos = offSpot; offAct.yaw = Mathf.LerpAngle(offYaw0, offYaw1, turn);
+                    offAct.clap = top3 ? PrSmooth((u - take - 0.9f) / 0.4f) : 1f;
+                    offAct.look = Vector3.Lerp(spot[0] + up * 1.68f, O + F * 10f + up * 0.6f, turn); offAct.lookW = 0.7f;
+                    offAct.Tick(u, cpos);
+                    if (top3 && cup[0] != null)
                     {
-                        Vector3 right = official.tr.right;
-                        official.Arm(true, cup[0].TransformPoint(new Vector3(-0.2f, 0.25f, 0f)), w, -right - Vector3.up * 0.5f);
-                        official.Arm(false, cup[0].TransformPoint(new Vector3(0.2f, 0.25f, 0f)), w, right - Vector3.up * 0.5f);
+                        float w = 1f - PrSmooth((u - take - 0.05f) / 0.4f);
+                        if (w > 0.001f)
+                        {
+                            // his palms on the two sides of the cup's base, under the winner's hands on the stem
+                            Vector3 right = official.tr.right, fw = official.tr.forward;
+                            Vector3 bs = cup[0].position + up * 0.045f;
+                            offAct.Grip(true, bs - right * 0.135f, right, fw + up * 0.2f, w, -right - up * 0.6f);
+                            offAct.Grip(false, bs + right * 0.135f, -right, fw + up * 0.2f, w, right - up * 0.6f);
+                        }
                     }
                 }
             }
@@ -1046,12 +1229,58 @@ public partial class GameManager
             Particles(u, shot);
         }
 
-        // the winner's cup in the official's hands (before the handover)
-        Vector3 OfficialHold(out Quaternion rot)
+        // the winner's cup in the official's hands (its bottom): at his chest, then held out to the winner
+        Vector3 OfficialHold(float u, out Quaternion rot)
         {
             rot = Quaternion.Euler(0f, offYaw0, 0f);
             Vector3 fwd = rot * Vector3.forward;
-            return offSpot + Vector3.up * (official != null ? 1.02f * official.scale : 1.0f) + fwd * 0.34f;
+            float sc = official != null ? official.scale : 1f, outK = PrSmooth((u - give + 0.35f) / 0.6f);
+            return offSpot + Vector3.up * ((0.9f + 0.05f * outK) * sc) + fwd * (0.34f + 0.03f * outK);
+        }
+
+        // Where the hands hold a lifted cup (the middle of its base, GripBase up from its bottom): from between the shoulders
+        // up and forward at `deg` from straight up, `ext` of the arms' reach out; tilted further forward (4 deg at a time,
+        // to 68) until the cup's base and its bowl are both clear of the helmet. A few sums per driver a frame.
+        const float GripY = 0.215f, GripBase = 0.05f; // (the stem / the base's side, up from the cup's bottom)
+        Vector3 CupLift(People.Rig r, int q, float s, Vector3 fwd, float ext, float deg)
+        {
+            Vector3 up = Vector3.up;
+            Transform ul = r.b[People.JUpL], ur = r.b[People.JUpR], head = r.b[People.JHead];
+            Vector3 sh = (ul.position + ur.position) * 0.5f;
+            float half = 0.5f * (ul.position - ur.position).magnitude - 0.135f * s; // (shoulder to the hand's place, sideways)
+            float reach = 0.95f * (armLen[q] + 0.075f * r.scale), // (to the palm's middle: where the hand holds)
+                  d = Mathf.Sqrt(Mathf.Max(0.04f, reach * reach - half * half)) * ext;
+            Vector3 hc = head.TransformPoint(helmC); float hr = helmR * r.scale + HelmAir;
+            Vector3 g = sh;
+            for (float a = deg; a <= 68.01f; a += 4f)
+            {
+                float rad = a * Mathf.Deg2Rad;
+                g = sh + (up * Mathf.Cos(rad) + fwd * Mathf.Sin(rad)) * d;
+                Vector3 bot = g - up * (GripBase * s);
+                Vector3 h = bot - hc; h.y = 0f; float hd = h.magnitude;
+                if (DiscClear(hd, hc.y, hr, 0.125f * s, bot.y, bot.y + 0.105f * s) && DiscClear(hd, hc.y, hr, 0.176f * s, bot.y + 0.35f * s, bot.y + 0.59f * s)) break;
+            }
+            return g;
+        }
+        // the cup (bottom at b) moved out forward until its base and bowl are clear of the helmet (a few sums)
+        Vector3 CupClear(People.Rig r, float s, Vector3 b, Vector3 fwd)
+        {
+            Vector3 hc = r.b[People.JHead].TransformPoint(helmC); float hr = helmR * r.scale + HelmAir;
+            for (int i = 0; i < 12; i++)
+            {
+                Vector3 h = b - hc; h.y = 0f; float hd = h.magnitude;
+                if (DiscClear(hd, hc.y, hr, 0.125f * s, b.y, b.y + 0.105f * s) && DiscClear(hd, hc.y, hr, 0.176f * s, b.y + 0.35f * s, b.y + 0.59f * s)) break;
+                b += fwd * 0.03f;
+            }
+            return b;
+        }
+        const float HelmAir = 0.07f; // (m of air between the cup and the helmet: its shell is not a perfect sphere)
+        // a disc (radius rd, between heights y0 and y1, its axis hd from the sphere's centre sideways) outside a sphere
+        static bool DiscClear(float hd, float cy, float hr, float rd, float y0, float y1)
+        {
+            float dy = cy < y0 ? y0 - cy : cy > y1 ? cy - y1 : 0f;
+            if (dy >= hr) return true;
+            return hd >= rd + Mathf.Sqrt(hr * hr - dy * dy);
         }
 
         // ---------------------------------------------------------------- cameras
@@ -1062,7 +1291,7 @@ public partial class GameManager
             {
                 // a TV camera across from the podium, long lens, drifting slowly (the set: high enough to look over the
                 // pit wall's catch fence, ~5 m tall 7.8 m out)
-                pos = O + F * 24f + up * (monza ? 2f : camMax < 20f ? 13f : 8f) + R * (7f - 0.5f * u);
+                pos = O + F * 24f + up * (camMax < 20f ? 13f : 8f) + R * (7f - 0.5f * u);
                 look = O + up * 0.7f - F * 0.3f;
                 fov = Mathf.Lerp(19f, 15.5f, u / len);
                 return;
@@ -1076,23 +1305,25 @@ public partial class GameManager
                 pos = Vector3.Lerp(O + F * f0 + up * (3.3f + 0.3f * wide) + R * 1.8f, O + F * f1 + up * 2.2f + R * 0.9f, k);
                 look = O + up * 0.9f - F * 0.4f; fov = Mathf.Lerp(33f + 3.5f * wide, 33f + 2f * wide, k);
             }
-            else if (u < lift0)
+            else if (u < heroCut)
             {
-                // medium on the winner and the official
+                // the two of them from the front, a little to P2's side (the winner turns to the official on his other
+                // side): chest height, a slow push in.
                 Vector3 a = drv[0] != null ? drv[0].b[People.JSpine3].position : O + up * 1.3f;
                 Vector3 b = official != null ? official.b[People.JSpine3].position : a;
-                Vector3 mid = (a + b) * 0.5f;
-                pos = mid + F * 3.7f - offSide * 1.3f + up * (monza ? 0.9f : 0.4f);
-                look = mid + up * 0.1f; fov = 36f;
+                Vector3 mid = (a + b) * 0.5f; float k = PrSmooth((u - hand0) / (heroCut - hand0));
+                pos = mid + F * Mathf.Min(3.0f - 0.3f * k, camMax) - offSide * 0.9f + up * 0.15f;
+                look = mid + up * 0.06f; fov = 30f;
             }
             else if (u < wide2)
             {
-                // low hero shot of the cup going up, a slow arc
-                float k = (u - lift0) / (wide2 - lift0), ang = Mathf.Lerp(-16f, 14f, k);
+                // the winner alone, from the front at chest height, a slow arc: the cup at his waist, then up over his
+                // head (level enough to keep the roof and the guests out of the frame)
+                float k = (u - heroCut) / (wide2 - heroCut), ang = Mathf.Lerp(-14f, 12f, k);
                 Vector3 dir = Quaternion.Euler(0f, ang, 0f) * F;
-                pos = O + dir * (monza ? 1.35f : 2.6f) + up * (monza ? -0.35f : -0.3f);
+                pos = O + dir * Mathf.Min(2.9f, camMax) + up * 1.3f;
                 Vector3 head = drv[0] != null ? drv[0].b[People.JHead].position : O + up * 1.7f;
-                look = head + up * 0.25f; fov = monza ? 52f : 44f;
+                look = head + up * Mathf.Lerp(-0.12f, 0.3f, PrSmooth((u - lift0 + 0.2f) / 0.9f)); fov = 38f;
             }
             else
             {

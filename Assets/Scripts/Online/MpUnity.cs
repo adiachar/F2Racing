@@ -2,7 +2,7 @@
 // keys in PlayerPrefs ("mp.*", Docs/SAVE-KEYS.md), and a timer tick. The logic itself is pure C# in Online/Net.
 //  * Mp.Account: made on first use (the Multiplayer panel), never before, so a game that never opens it pays
 //    nothing. Mp.Ready says whether this build knows its server.
-//  * The server's address and client key come from Resources/mpserver.txt ("url" line, then "key" line), written by
+//  * The server's address and client key come from Resources/mpserver.txt ("url" line, "key" line, then the Google web client ID), written by
 //    the build from its settings; the repo holds none. Without the file, Ready is false and the panel stays as it is.
 //  * MpTick runs only while a timer is waiting (a retry, the name check's pause) or the rooms' live link is up (the
 //    multiplayer screens are open, or the player is in a room), and switches itself off after: no Update at all in a
@@ -18,9 +18,15 @@ public static class Mp
 {
     static MpAccount account;
     static bool read, ready;
-    static string url = "", key = "";
+    static string url = "", key = "", google = "";
+    // the game's Google sign-in web client ID (public: it names the app, it opens nothing); the build's
+    // MP_GOOGLE_CLIENT_ID replaces it
+    const string GoogleWebClient = "340222501302-npkpr49jgkh9lmoedvdpjv9b7kldamsn.apps.googleusercontent.com";
 
     public static bool Ready { get { ReadServer(); return ready; } }
+
+    // the Google sign-in web client ID (third line of mpserver.txt); "" = Google sign-in is off in this build
+    public static string GoogleClientId { get { ReadServer(); return google; } }
 
     public static MpAccount Account
     {
@@ -86,6 +92,8 @@ public static class Mp
         var lines = t.text.Split('\n');
         url = lines.Length > 0 ? lines[0].Trim().TrimEnd('/') : "";
         key = lines.Length > 1 ? lines[1].Trim() : "";
+        google = lines.Length > 2 ? lines[2].Trim() : "";
+        if (google.Length == 0) google = GoogleWebClient;
         ready = url.StartsWith("https://") || url.StartsWith("http://");
         Resources.UnloadAsset(t);
     }

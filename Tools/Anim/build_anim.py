@@ -31,7 +31,13 @@ def pack(clips):
 
 def main():
     G = R.GameSkel()
-    if WALK == 'designed': walk = P.finish(G, P.design(G), verbose=False)
+    if WALK == 'designed':
+        # a man's walk (Adi, Dec 12: "the walk feels like women walk"): feet on their own lines, not one in front of the
+        # other (track +-9 cm, was +-6), half the hip drop and less hip sway / turn, more shoulder turn, the elbows a
+        # little out, a firmer wrist (less flick), chest up
+        walk = P.finish(G, P.design(G, sway=0.017, yaw=3.0, chest_yaw=8.5, obliq=1.4, step_w=0.092, verbose=False),
+                        chest_up=5.5, head_pitch=-2.0, verbose=False, abduct=(19.0, 20.0), fore_abduct=(4.0, 5.0),
+                        hand_gain=0.22, hand_zeta=0.6, swing=(-15.0, 17.0))
     else: walk = M.build_walk(G, os.path.join(MOCAP, WALK + '.bvh'))
     clips = [dict(name='DWalk', fps=walk['fps'], loop=True, stride=walk['stride'], q=walk['q'], p=walk['p'])]
     # the climb into the car (PreRace), from its right side and its mirror image from the left: in the car's frame

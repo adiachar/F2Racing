@@ -32,6 +32,36 @@
 //    out on a straight into any corner, not only one of the lap's places to pass. PhysicsCheck Dec 12 at 36 %: defend at
 //    1.00, the rival off the track 16 -> 1 times, resets 11 -> 0; 11 races: resets 45 -> 13, off the track 99 -> 40 s,
 //    contacts with the player 237 -> 234; solo x21: resets 15 -> 3 (the mistakes), mean best laps within 0.06 %;
+//  * holds the lane he takes (Adi, Dec 12: "after holding the inside line they lose control, go outside, then slow far too
+//    much to come back"): the lane he is told to drive comes back to the line at most 1.2 m ahead of the car (wound back
+//    faster than the car came across, the aim point asked for an arc the car could not make); the lane's speed is planned
+//    from where the car is, and where it joins the line under braking it gets the line's sideways force only (PathCap);
+//    over his profile's speed with a braking zone coming (the tow, the boost) he brakes earlier (AiDriver.Think: shed);
+//    the arc back from 2 m off his lane is never driven under 75 % of his speed (it braked to 45 km/h). Behind the
+//    player he sits closer (reaction margin x 0.5, 0.8 m less standing gap: "too scared to come near me"). PhysicsCheck
+//    Dec 12 at 36 %: defend at 1.00: slowed for the arc back 91 -> 1 s, the rival 14 m further in 40 s; fightback: back
+//    ahead of a player 6 / 10 % down on grip 22 -> 32, 33 -> 48 %, within 9 m of him 2.3 -> 5.2 s a run; 11 races:
+//    resets 13 -> 1, contacts 464 -> 287, AI-caused on the player 51 -> 40, passes on the player 30 -> 36;
+//  * the kerbs, the lead, half a car (Adi, Dec 12: "use every bit of the track, over the kerbs"; "bolder, hold the lead,
+//    leave the gap when I am half a car or more alongside"): the racing line runs the car's centre 0.7 m further in over
+//    an apex kerb (RacingLine.KerbIn; the unloaded wheels ride it; 0.8 m: one more qualifying lap off its simulated time), and the aim point may follow the line there (Room).
+//    The exit kerb is left alone: no lap time in it (the loaded wheels on the less grippy kerb) and half as many contacts
+//    again in the pack. The defensive move against the player: 0.85 + 0.15 x aggression (was 0.6 + 0.4); with no room for
+//    both, the player counts as alongside from half a car of overlap (was: any overlap). PhysicsCheck Dec 12 at 36 %:
+//    solo x21 mean best laps -0.26 %, resets 4 -> 1; 22 races: overtakes 438 -> 487, cars off the track 30 -> 25 s,
+//    contacts 630 -> 693, passes on the player 68 -> 66. Left out, no more passes on the player for more contacts: a shorter wait before the
+//    move on him, the dive on him into any corner;
+//  * in reach (Adi, Dec 13: "a rival feels slower behind me than ahead of me, not confident"; the fastest rival started
+//    11th and finished 11th in 55 test races): the safe-following speed no longer assumes the car ahead may brake to a
+//    stop: he slows for the corner ahead, to no less than 0.8 x its slowest speed (the player: 0.6 x), and rolls on at
+//    that while the follower still brakes (FollowK). Braking to stop behind a car that stops dead held every follower
+//    0.7 s back through each braking zone, on part throttle down the next straight, never in reach of a move. Passed
+//    by a car, he is on its gearbox at once (a rival too, 8 s), and with the next corner 1 to 5 s away he takes its
+//    inside line at once and holds it to the braking (fbIn). PhysicsCheck Dec 13 at 36 %, 11 races of 8 laps: overtakes
+//    264 -> 483, passes on the player 41 -> 50, AI-caused contacts on the player 79 -> 85, all contacts 358 -> 666 (the
+//    rivals among themselves, side by side far more often); fightback: back ahead of the player 30 -> 37 %, the first
+//    attack after 11.7 -> 8.2 s. No help for the car stuck in the pack, left out: the battery boost earlier in the tow,
+//    a dive from further back, no defending between rivals;
 //  * side by side, leaves a car's width (2.4 m centre to centre) to every car with overlap, all along his path: does
 //    not turn in on it, does not squeeze it on the exit, does not cut back across a car he has just passed. The player's
 //    lane ahead is the nearer of his lane now and his offset along the racing line (a player keeps his lane where the
@@ -92,7 +122,7 @@ namespace FormulaSim
         const double Sep = 2.4;           // m, centre to centre beside another car (1.9 m wide cars, room for error)
         const double CarLen = 4.7;        // m, centre to centre nose to tail
         const double SoftT = 0.4;         // s: held by a car, back down to the safe speed over this long (AiDriver.Think)
-        const double PlOverlap = 3.5;     // m, the player this far behind (centre to centre) or less: his front wheels level with my rear wheels
+        const double PlOverlap = 2.35;        // m, the player this far behind (centre to centre) or less: half a car alongside (Adi, Dec 12; was 3.5: his front wheels level with my rear wheels)
         const double DrsRun = 5.0;        // s: the longest straight-line run to get alongside with DRS (Racecraft, DrsPull)
         const double DiveGain = 0.45;     // share of the late-braking gain a dive really makes on the car ahead (Racecraft)
         const double DiveK0 = 1.10, DiveKA = 0.08;   // late-braking dive: braking share x (DiveK0 + DiveKA x aggression), at most 98 % of the tyres
@@ -116,10 +146,11 @@ namespace FormulaSim
         const double FightBack = 8, FightBackPl = 20;   // s after being passed: straight back at him (a rival / the player)
         const double RunW = 1.5, RunT = 1.5;   // the run: closing this fast (m/s) with this long (s) to the braking point
         const double EarlyAx = -4, EarlyM = 8, EarlyDv = 1.0, EarlyGap = 10;   // out-braking: he brakes this hard (m/s^2) where my own speed is this much (m/s) over the safe one, from this close (m, plus a car length)
+        const double DefPl = 0.85;        // the defensive move against the player: this often for the calmest driver, always for the boldest (Adi, Dec 12: "hold the lead"; was 0.6)
         const double SlowPl = 0.86;       // the player this far under the line's speed there (not pulling away) is driven round like a slow car (Adi, Dec 10: lifting on the line, the car behind slowed with him)
         // the cutback planned: on the car cbRef, for the corner whose braking zone ends at cbEnd (or cbEnd = where he was,
         // already in it), cutting under on its inside cbSide; atkCut: the attack now is one (a failed one keeps the straight's attack)
-        object cbRef; int cbEnd = -1, cbSide; double cbT = -99; bool atkCut;
+        object cbRef; int cbEnd = -1, cbSide; double cbT = -99; bool atkCut, atkFb; double atkBlockT;
         // its defence: the car exRef to keep out of the inside (exSide) of the exit of the corner he covered or passed it
         // into; exOn: the exit kept tight now (since exOnT); exDone: decided for this corner
         object exRef; int exSide; double exT = -99, exOnT = -99; bool exOn, exDone;
@@ -132,6 +163,8 @@ namespace FormulaSim
         bool atkSlow;                     // the attack is round a car far slower than the road there (stopped, crawling)
         public int cutbacksPlanned, cutbacksMade, cutbackPasses, exitCovers;   // cutbacks planned / tried / passes made, exits covered (diagnostics)
         double pathCap = double.MaxValue, laneRate = 2.2;
+        const double LaneLead = 1.2;      // m: the lane he is told to drive comes back towards the line at most this far ahead of the car (Racecraft)
+        const double PlTr = 0.5, PlS0 = 0.8;   // behind the player: his reaction margin x this, the standing gap less this (m)
         bool held;                        // this think: held below his own speed by a car in his lane
         bool prepPass;                    // this think: lining up a pass on the straight (closing up in the tow)
         // the braking zones of his own profile (FitGrip): for every point the end of the next one (the first point past
@@ -144,6 +177,7 @@ namespace FormulaSim
         bool ersDefPl;                    // this think: the player is close behind and closing (he defends with the battery too)
         bool ersVsPlayer;                 // this think: the car he is attacking is the player (Adi: rivals use boost / OT on him)
         public int overtakesMade, defMoves, divesMade, attacksMade;   // completed passes, defensive moves, dives, attacks (diagnostics)
+        const double FollowK = 0.8, FollowKPl = 0.6;   // the car ahead is expected to keep at least this share of the coming corner's slowest speed (a rival / the player)
         public readonly int[] attackEnds = new int[6];   // how attacks ended: 0 past him, 1 door closed, 2 not gaining, 3 dive without overlap, 4 gave way, 5 lost sight
         public int CraftMode => mode;
         int dbgWhy; double dbgBrake, dbgGap, dbgZ;   // the test tools' read-out: why the last attack started, the braking point then; the attack gap and zone end now
@@ -171,6 +205,11 @@ namespace FormulaSim
             if (c < 0 || !car.otArmed || cf.ersPower > 0 || sWing[c] > 0.5 || cf.cdAX >= cf.cdA) return 0;
             return 0.6125 * v * v * (cf.cdA - cf.cdAX) / cf.mass;
         }
+
+        // a clearly faster rival (his pace rating YieldD and more over mine: another class of car and driver): no defensive
+        // move and no fight back against him, it only costs both time (1 = race him as anyone, 0 = let him go)
+        const double YieldD = 0.08;
+        double PaceYield(object o) => o is AiDriver od && od.who.pace - who.pace >= YieldD ? 0 : 1;
 
         // the speed profile at point i (as Think's V)
         double SpeedAt(int i) => speedFull == null ? speed[i] : speed[i] + (speedFull[i] - speed[i]) * (double.IsNaN(car.fuel) ? 1 : Clamp(car.fuel / car.cfg.fuelStart, 0, 1));
@@ -252,7 +291,7 @@ namespace FormulaSim
             for (int k = 0; k <= n; k++)
             {
                 int j = (sIdx[c] + k * st) % N; double tau = k * st * track.ds / Math.Max(8, v);
-                double room = track.HalfWidth(j) - 1.0, mine = LatOf(c, j, tau) + sgn * 2.6;
+                double room = Room(j), mine = LatOf(c, j, tau) + sgn * 2.6;
                 slack = Math.Min(slack, room - sgn * mine);
             }
             // another car already in that lane, beside or just ahead
@@ -388,7 +427,7 @@ namespace FormulaSim
                 // on the room beside him is the side-by-side rule's, below)
                 double tauM = Clamp((gap - 5) / Math.Max(0.5, w), 0, diveOn && c == atkC ? 0.6 : 1.5);
                 int jo = (sIdx[c] + (int)Math.Round(vo * tauM / track.ds)) % N;
-                double roomJ = track.HalfWidth(jo) - 1.0, lme = Clamp(line.off[jo] + OffPlan(tauM), -roomJ, roomJ);
+                double roomJ = Room(jo), lme = Clamp(line.off[jo] + OffPlan(tauM), -roomJ, roomJ);
                 bool inLane = Math.Abs(side) < 2.1 || Math.Abs(LatOf(c, jo, tauM) - lme) < 2.1;
                 // pulling out to pass him: out of his lane before the nose reaches his gearbox (at the lane rate, with a
                 // margin) and clear of him further on: no braking behind him for it
@@ -399,7 +438,9 @@ namespace FormulaSim
                 // (a car braking harder than that already: assume he keeps it up)
                 // (the player who has just passed me: on his gearbox at once, in his tow for the fight back)
                 bool fbP = sPl[c] && sRef[c] == passedBy && simTime - passedByT < FightBackPl && !noPass && !blueFlag && (lap >= 2 || seen <= 2);
-                double s0 = 5.3 + 0.02 * v, voE = vo, trC = fbP || heldT > 0.25 + (1 - who.aggression) ? tr * 0.7 : tr;   // ready to pass: right on his gearbox
+                bool fbR = !sPl[c] && sRef[c] == passedBy && simTime - passedByT < FightBack && !noPass && !blueFlag && (lap >= 2 || seen <= 2);   // a rival who has just passed me: on his gearbox too (Adi, Dec 13)
+                double s0 = 5.3 + 0.02 * v, voE = vo, trC = fbP || fbR || heldT > 0.25 + (1 - who.aggression) ? tr * 0.7 : tr;
+                if (sPl[c] && (lap >= 2 || seen <= 2) && !noPass && !blueFlag) { trC *= PlTr; s0 -= PlS0; }   // the player: closer on his gearbox (Adi Dec 12: "too scared to come near me")   // ready to pass: right on his gearbox
                 // lining up a pass on a straight (no braking for 1 s): close right up in his tow to slingshot out of it
                 if (prepPass && !noPass && !blueFlag) { trC = Math.Min(trC, 0.04 + 0.04 * (1 - who.aggression)); s0 = CarLen + 1.5; }
                 // pressure: held up for a while, on his gearbox round the slow corners too (in the fast ones his dirty
@@ -414,6 +455,15 @@ namespace FormulaSim
                 if (c == cbC && (Math.Abs(side) >= 2.1 || line.phase[idx] >= 0) && (lap >= 2 || seen <= 2))
                 { trC = Math.Min(trC, 0.05 + 0.05 * (1 - who.aggression)); s0 = Math.Min(s0, CarLen + 1.5 + 0.01 * v); }
                 double aL = Math.Max(ACapMe(vo), -sAx[c] * 1.05), aF = ACapMe(v), roomS = gap - s0 + voE * voE / (2 * aL);
+                // he does not brake to a stop (Dec 13): he slows for the corner ahead, to no less than FollowK x its slowest
+                // speed (or x his speed now), and rolls on at that while I still brake. Braking to a stop behind a car that
+                // may stop dead kept a faster car 0.7 s back through every braking zone, never in reach of a move
+                double fk = lap < 2 && seen > 2 ? 0 : sPl[c] ? FollowKPl : FollowK;
+                if (fk > 0 && vo > 12 && sAx[c] > -1.2 * aL)
+                {
+                    double vT = fk * Math.Min(vo, SpeedAt(zoneEnd[sIdx[c]]));
+                    if (vT < v) roomS += vT * vT / (2 * aF) - vT * vT / (2 * aL) + vT * Math.Max(0, trC + (v - vT) / aF - (vo - vT) / aL);
+                }
                 double vs = roomS <= 0 ? 0 : aF * (-trC + Math.Sqrt(trC * trC + 2 * roomS / aF));
                 if (vs < speedCap)
                 {
@@ -466,7 +516,11 @@ namespace FormulaSim
                         look = Math.Max(20, Math.Min(look, sV[atkC] * (Math.Max(0, g - CarLen * 0.5) / Math.Max(0.5, w) + 0.5)));
                         if (atkSlow) look = Math.Min(look, SlowLook(atkC, g, v, w));
                         double slack = SideRoom(atkC, atkSide, v, look);
-                        if (slack < -0.3 && g > 2.0 && atkT > 0.4 && !diveOn)
+                        // he moved across with me and sits in front of my new lane (his one defensive move): held behind him
+                        // there for a quarter of a second, the other side at once (it is open now, and he may not move again)
+                        if (capRef == atkRef && speedCap < v - 0.5 && !diveOn) atkBlockT += dt; else atkBlockT = 0;
+                        bool blocked = atkBlockT > 0.25 && atkSwitch == 0 && brakeDist > v * 0.8;
+                        if ((slack < -0.3 || blocked) && g > 2.0 && atkT > 0.4 && !diveOn)
                         {
                             // the door closed before I had half a car alongside: switch side once (switchback), else tuck in
                             if (atkSwitch == 0 && !inBend && !diveOn && SideRoom(atkC, -atkSide, v, look) > 0.2) { atkSide = -atkSide; atkSwitch = 1; atkT = 0; }
@@ -478,7 +532,7 @@ namespace FormulaSim
                             }
                         }
                         // not getting there (pulled out of the tow and not gaining): back in line for the next chance
-                        else if (!diveOn && ((atkT > 2.5 && g > CarLen + 1 && w + DrsPull(v, atkC) * 1.5 < 0.2 && brakeDist > v * 1.6) || (atkT > 7 && g > 3))) { mode = 0; atkRef = null; heldT = 0.5 * heldT; atkCool = simTime + (atkCut ? 0.5 : 3); attackEnds[2]++; }
+                        else if (!diveOn && ((atkT > 2.5 && !atkFb && g > CarLen + 1 && w + DrsPull(v, atkC) * 1.5 < 0.2 && brakeDist > v * 1.6) || (atkT > 7 && g > 3))) { mode = 0; atkRef = null; heldT = 0.5 * heldT; atkCool = simTime + (atkCut ? 0.5 : 3); attackEnds[2]++; }
                     }
                 }
             }
@@ -502,14 +556,14 @@ namespace FormulaSim
                 if (g > -CarLen * 0.5 && g < 25 && run && SideRoom(cbC, cbSide, v, Math.Max(30, Math.Min(120, v * 2.0))) > 0.3)
                 {
                     attacksMade++; cutbacksMade++; dbgWhy = 5; dbgBrake = brakeDist; mode = 1; atkRef = cbRef; atkSide = cbSide; atkSwitch = 1; atkT = 0; atkC = cbC;
-                    lastSide = cbSide; lastSideT = simTime; atkCut = true; cbRef = null; cbC = -1; atkSlow = false;
+                    lastSide = cbSide; lastSideT = simTime; atkCut = true; atkFb = false; cbRef = null; cbC = -1; atkSlow = false;
                 }
             }
             if (mode != 1 && capCar >= 0 && ((!noPass && !blueFlag) || sV[capCar] < 8) && sGap[capCar] < 45)
             {
                 int c = capCar; double g = sGap[c], vo = sV[c], w = v - vo;
                 double need = 0.25 + 1.0 * (1 - who.aggression);
-                bool fb = sRef[c] == passedBy && simTime - passedByT < (sPl[c] ? FightBackPl : FightBack);
+                bool fb = sRef[c] == passedBy && simTime - passedByT < (sPl[c] ? FightBackPl : FightBack) && PaceYield(sRef[c]) > 0.5;
                 if (fb) need = 0;                                                          // fight back at once
                 // stopped or crawling where cars are fast: around him. Also far slower than the road allows there (35 % under
                 // the line's speed: a player lifting or stopped on the line, Adi Dec 9), not pulling away (not the start),
@@ -542,7 +596,11 @@ namespace FormulaSim
                     canAlong = tR > 1 && w > -0.5 && g - 1.5 < Math.Max(0, w) * 0.5 * tR + 0.5 * dDrs * tR * tR;
                     canDone = canDone || (tR > 1 && w > -0.5 && g + CarLen + 2 < Math.Max(0, w) * 0.5 * tR + 0.5 * dDrs * tR * tR);
                 }
-                bool boxed = g < CarLen + 2.5 + 0.8 * Math.Max(0, w) && w > -0.5;
+                // on his gearbox: as close as the tow's close following lets him sit (s0 + its reaction margin x speed, below)
+                // and held there by it, with speed in hand. (Dec 13: the fixed 2.5 m was closer than that following ever
+                // gets at speed, so a car sat 5 m behind in the tow, on part throttle, down every straight and never moved)
+                bool boxed = w > -0.5 && (g < CarLen + 2.5 + 0.8 * Math.Max(0, w)
+                    || (g < CarLen + 3.5 + (0.04 + 0.04 * (1 - who.aggression)) * v + 0.8 * Math.Max(0, w) && speedCap < v + 1.0 && capCar == c));
                 bool crowd = lap < 2 && seen > 2;   // the lap-1 crowd: none of the two moves below
                 // the run (Dec 10): closing fast on a straight, with more speed than is safe behind him: out and past him with
                 // it, in place of lifting to his speed in his tow (a rival 25 km/h faster on a long straight lifted 15 m behind
@@ -564,8 +622,12 @@ namespace FormulaSim
                 bool early = !crowd && simTime > atkCool - 1 && !inBend && zSide != 0 && cornerDist > 25 && brakeDist < v * 2.0 && brakeLen > 30
                     && sAx[c] < EarlyAx && ownBrake > g + EarlyM && speedCap < vFree - EarlyDv && g < CarLen + EarlyGap && w > -0.5;
                 if (early) dive = true;
+                // just passed by him, the next corner not too close and not far (1 to 5 s to its braking point): over to its
+                // inside at once and held there to the braking, to go back up his inside (Adi, Dec 13); else on his gearbox
+                bool fbIn = fb && !crowd && simTime > atkCool && !inBend && line.phase[idx] > 0 && zSide != 0 && brakeLen > 30
+                    && brakeDist > v * 1.0 && brakeDist < v * 5.0 && g < 25 && w > -3;
                 bool covered = zSide != 0 && brakeDist < 1e8 && g < CarLen + 4 + Math.Max(0, w) && (sRef[c] is AiDriver oc ? oc.mode == 2 : (sLat[c] - line.off[sIdx[c]]) * zSide > 1.5);
-                if ((slow && (!inCorner || v < 25 || slowHard)) || (heldT >= need && !noPass && !blueFlag && (onStraight || dive)))
+                if ((slow && (!inCorner || v < 25 || slowHard)) || (heldT >= need && !noPass && !blueFlag && (onStraight || dive || fbIn)))
                 {
                     double look = AttackLook(g, v, brakeDist, cornerDist);   // from him to the turn-in: the room to get alongside
                     // round a slow car the room counts only where he will be while I go by (at my own pace, not his)
@@ -576,12 +638,13 @@ namespace FormulaSim
                     {
                         // round the outside only when the pass is done before the braking point (not into the bend)
                         if (!slow && ins != 0 && sgn != ins && !canDone && brakeDist < 1e8 && !covered) continue;
+                        if (fbIn && !onStraight && !dive && sgn != zSide) continue;   // (the fight back's inside line only)
                         double sc = SideRoom(c, sgn, v, look);
                         if (sc < 0) continue;
                         sc = Math.Min(sc, 2) + (sgn == ins ? (dive ? 2.0 : 0.8) : 0) + (sgn == Math.Sign(lateral - sLat[c]) ? 0.4 : 0) + (sgn == lastSide && simTime - lastSideT < 8 ? 1.5 : 0);   // no weaving: the same side again
                         if (sc > best) { best = sc; bs = sgn; }
                     }
-                    if (bs != 0) { attacksMade++; dbgWhy = slow ? 4 : onStraight ? (canAlong ? 1 : boxed ? 2 : 7) : early ? 6 : 3; dbgBrake = brakeDist; mode = 1; atkRef = sRef[c]; atkSide = bs; atkSwitch = 0; atkT = 0; atkC = c; lastSide = bs; lastSideT = simTime; atkCut = false; atkSlow = slowGo; }
+                    if (bs != 0) { attacksMade++; dbgWhy = slow ? 4 : onStraight ? (canAlong ? 1 : boxed ? 2 : 7) : early ? 6 : 3; dbgBrake = brakeDist; mode = 1; atkRef = sRef[c]; atkSide = bs; atkSwitch = 0; atkT = 0; atkC = c; lastSide = bs; lastSideT = simTime; atkCut = false; atkSlow = slowGo; atkFb = fbIn && !onStraight && !dive; }
                 }
             }
             // energy for the attack: Overtake Mode from the exit onto the straight into a place to pass, within 1 s of
@@ -625,11 +688,11 @@ namespace FormulaSim
                 if (att >= 0)
                 {
                     defDone = true;   // decided for this straight, move or not
-                    double room = track.HalfWidth(idx) - 1.0, cover = cornerSign * (room - 2.0);
+                    double room = Room(idx), cover = cornerSign * (room - 2.0);
                     bool committed = (sLat[att] - lateral) * cornerSign > 1.2;                // he is already on the inside: no late block
                     bool needMove = (lateral - cover) * cornerSign < -0.5;
                     // (against the player more often than not, Adi Dec 10: "defend like real people"; same one move, no late block)
-                    if (!committed && needMove && craftRng.NextDouble() < (sPl[att] ? 0.6 + 0.4 * who.aggression : 0.35 + 0.6 * who.aggression))
+                    if (!committed && needMove && craftRng.NextDouble() < (sPl[att] ? DefPl + (1 - DefPl) * who.aggression : 0.35 + 0.6 * who.aggression) * PaceYield(sRef[att]))
                     { mode = 2; defOff = cover - line.off[idx]; defSide = cornerSign; defT = simTime; defCorner = false; defMoves++; }
                     // covered or not, he is the one who may cut back under on the exit
                     exRef = sRef[att]; exSide = cornerSign; exT = simTime; exDone = false;
@@ -692,14 +755,14 @@ namespace FormulaSim
                 WindowClamp(v);
             }
             {
-                double roomN = track.HalfWidth(idx) - 1.0;
+                double roomN = Room(idx);
                 offsetTarget = Clamp(offsetTarget, -roomN - line.off[idx], roomN - line.off[idx]);
             }
             if (bounds > 0)
             {
                 // the room the cars beside leave, at the aim point; and who backs out when there is none on my path
                 double Ld = tune.look0 + tune.lookV * v; int ia = (idx + Math.Max(1, (int)Math.Round(Ld / track.ds))) % N;
-                double tA = Ld / Math.Max(5, v), roomA = track.HalfWidth(ia) - 1.0;
+                double tA = Ld / Math.Max(5, v), roomA = Room(ia);
                 BoundsAt(ia, tA, roomA, out double lo, out double hi);
                 if (lo <= hi)
                 {
@@ -713,12 +776,12 @@ namespace FormulaSim
                     int c = bCar[b]; double vo = sV[c], w = v - vo;
                     for (int k = 0; k <= n; k++)
                     {
-                        int j = (idx + k * st) % N; double tau = k * st * track.ds / Math.Max(8, v), room = track.HalfWidth(j) - 1.0;
+                        int j = (idx + k * st) % N; double tau = k * st * track.ds / Math.Max(8, v), room = Room(j);
                         double Lc = LatNear(c, j, tau, bSide[b]);
                         bool fits = bSide[b] > 0 ? Lc - Sep >= -room : Lc + Sep <= room;
                         if (fits) continue;
-                        // no room for both: the one behind gives way. The player only counts as behind once his front
-                        // wheels are behind my rear wheels: with that much overlap the corner is his too (Adi, Dec 8)
+                        // no room for both: the one behind gives way. The player only counts as behind with less than half
+                        // a car alongside: with that much overlap the corner is his too (Adi, Dec 8 and Dec 12)
                         double gP = sGap[c] - w * tau;    // + = he is ahead
                         bool iLead = sPl[c] ? gP < -PlOverlap : gP < -0.5 || (gP <= 0.5 && sRef[c] is AiDriver od && string.CompareOrdinal(who.name, od.who.name) < 0);
                         // an attack with half a car alongside (three quarters diving up the inside: my nose past his rear
@@ -756,6 +819,9 @@ namespace FormulaSim
             }
             if (mode != 0 || bounds > 0 || capCar >= 0) laneRate = Math.Max(laneRate, 2.2);
             offset += Clamp(offsetTarget - offset, -laneRate * dt, laneRate * dt);
+            // the lane he is told to drive never runs away from the car (Dec 12): wound back towards the line faster than the
+            // car comes across, the aim point asked for an arc the car could not make (it slid, then braked far too much)
+            { double dn = lateral - line.off[idx], sg = dn < 0 ? -1 : 1; if (offset * sg < dn * sg - LaneLead) offset = dn - sg * LaneLead; }
 
             // ---- the speed my own lane allows: an off-line path through a bend is tighter or wider than the line ----
             PathCap(v);
@@ -841,7 +907,11 @@ namespace FormulaSim
 
         void PathCap(double v)
         {
-            if (bounds == 0 && Math.Abs(offset) < 0.3 && Math.Abs(offsetTarget) < 0.3) return;   // on the line: nothing to do
+            // (Dec 12: from where the car IS, not only where it is told to be. A defender's lane is wound back to the line
+            // before the apex, but the car joins the line there from the inside, at an angle the line never has: the join is
+            // a tighter bit of corner than the line's, and at the line's speed he slid wide of the apex)
+            double devNow = lateral - line.off[idx];
+            if (bounds == 0 && Math.Abs(offset) < 0.3 && Math.Abs(offsetTarget) < 0.3 && Math.Abs(devNow) < 0.5) return;   // on the line: nothing to do
             int N = track.N, st = Math.Max(2, (int)Math.Round(5 / track.ds));
             double D = Math.Max(80, v * 1.6 + v * v / (2 * 0.7 * ACapMe(v)));
             int K = Math.Min(MaxPath - 1, (int)(D / (st * track.ds)) + 4);
@@ -852,7 +922,7 @@ namespace FormulaSim
             int W = Math.Min(MaxPath - 1, (int)(win / (st * track.ds)) + 1), KW = Math.Min(2 * MaxPath - 1, K + W);
             for (int k = 0; k <= KW; k++)
             {
-                int j = (idx + k * st) % N; double room = track.HalfWidth(j) - 1.0;
+                int j = (idx + k * st) % N; double room = Room(j);
                 wL[k] = room - line.off[j]; wR[k] = room + line.off[j];
             }
             // window minima wL[k..k+W] in one backward pass (block suffix / prefix minima, van Herk), in place of an O(K W) loop
@@ -866,10 +936,10 @@ namespace FormulaSim
                 bool blockStart = k % (W + 1) == 0;
                 qL[k] = blockStart ? wL[k] : Math.Min(wL[k], qL[k - 1]); qR[k] = blockStart ? wR[k] : Math.Min(wR[k], qR[k - 1]);
             }
-            double o = offset, dTau = st * track.ds / Math.Max(8, v);
+            double o = devNow, dTau = st * track.ds / Math.Max(8, v);
             for (int k = 0; k <= K; k++)
             {
-                int j = (idx + k * st) % N; double tau = k * dTau, room = track.HalfWidth(j) - 1.0;
+                int j = (idx + k * st) % N; double tau = k * dTau, room = Room(j);
                 int e = Math.Min(KW, k + W);   // min over [k, e]: the suffix of k's block and the prefix of e's block
                 double mL = Math.Min(cap, Math.Min(sL[k], qL[e])), mR = Math.Min(cap, Math.Min(sR[k], qR[e]));
                 double tgt = Clamp(offsetTarget, -Math.Max(0, mR), Math.Max(0, mL));
@@ -895,7 +965,7 @@ namespace FormulaSim
             double q = 0.5 * 1.225 * car.cfg.clA / car.cfg.mass;
             for (int k = 3; k <= K - 3; k++)
             {
-                if (Math.Abs(pDev[k]) < 0.3) continue;   // on the line here: its own profile holds
+                if (Math.Abs(pDev[k]) < 0.3 && Math.Abs(pDev[k - 3]) < 0.3 && Math.Abs(pDev[k + 3]) < 0.3) continue;   // on the line here (and not just joining or leaving it): its own profile holds
                 double kp = Math.Abs(Curv3(pX[k - 3], pY[k - 3], pX[k], pY[k], pX[k + 3], pY[k + 3]));
                 double kl = Math.Abs(Curv3(lX[k - 3], lY[k - 3], lX[k], lY[k], lX[k + 3], lY[k + 3]));
                 if (kp <= kl * 1.03 || kp < 0.002) continue;
@@ -903,6 +973,11 @@ namespace FormulaSim
                 double den = kp - muLat * q;
                 double vAllow = den <= 1e-6 ? 1e9 : Math.Sqrt(muLat * 9.81 / den);
                 int j = (idx + k * st) % N; double Vj = diveOn ? DiveSpeed(j) : SpeedAt(j);
+                // braking into the corner and turning, the profile already uses the tyres up: a tighter lane there gets the
+                // line's own sideways force, so its speed is the profile's x sqrt(line's curvature / lane's). (The plain
+                // cornering limit above never binds under braking, so a lane joining the line at the turn-in was driven at the
+                // line's speed: Dec 12. Not for the attacker's lane: 11 races, half the passes on the player with it)
+                if (kl >= 0.0015 && line.phase[j] < 0 && mode != 1) vAllow = Math.Min(vAllow, Vj * Math.Sqrt(kl / kp));
                 if (vAllow >= Vj) continue;
                 // brake for it as the profile brakes for its own speed there (same deceleration, so the same distance
                 // lost: v^2 = V^2 - (Vj^2 - vAllow^2)), never above what a gentle 0.7 g-share stop would allow

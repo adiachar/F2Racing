@@ -11,6 +11,7 @@ public static class MpMenu
     public static void QuickJoin() { MpScreens.QuickJoin(); }          // the best open room
     public static void LinkGoogle() { MpScreens.LinkGoogle(); }        // Settings > Account: a guest continues with Google
     public static void SignOut() { MpScreens.SignOut(); }
+    public static void OpenAccount() { MpScreens.OpenAccount(); }      // Settings > Account: sign out, delete account (Google Play's rule)
 
     // the racing name of this phone's racer ("" = none). Live from the account once it is made (also in the moment after
     // a name is taken, while the account reloads its profile: Dec 11, the Welcome page asked the name again because this

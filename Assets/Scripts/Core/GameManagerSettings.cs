@@ -30,7 +30,7 @@ public partial class GameManager
     float fovChase = 62, fovCockpit = 55, seatUpCm, seatFwdCm, camShakePct = 100;
     internal bool brakeJolt = true;                      // Braking jolt: the view lurches forward as the brakes bite (DriverFeel lunge; DebugShots film)
     internal float haloBackPct = 50;                    // halo cam "helmet in view" 0-100 (GameManager.cs camera; DebugShots haloback=)
-    bool haloInCockpit = true;                           // cockpit view draws the halo (hoop + pillar); false hides all of it
+    internal bool haloInCockpit = true;                  // cockpit view draws the halo (hoop + pillar); false hides its centre pillar (the hoop stays)
     int horizonMode = 0;                                 // Tilt lock: 0 off, 1 cockpit views, 2 all views
     bool recRaces, recClean;                             // Record races (a video of each race in the gallery) and its HUD hidden (RaceRecorder.cs)
     // graphics
@@ -383,7 +383,7 @@ public partial class GameManager
         camTab.Slider("Camera shake", "How much the camera moves with braking, cornering, kerbs and bumps.", 0, 200, 10, 100, () => camShakePct, v => camShakePct = v, Pct);
         camTab.Toggle("Braking jolt", "The camera jolts forward for a moment when you brake hard.", true, () => brakeJolt, v => brakeJolt = v);
         camTab.Slider("Halo cam: helmet in view", "Moves the halo camera back so your helmet shows at the bottom.", 0, 100, 10, 50, () => haloBackPct, v => haloBackPct = v, Pct);
-        camTab.Choice("Halo in cockpit", "Show the halo in the cockpit view, as a real driver sees it, or hide all of it.", new[] { "Hide", "Show" }, 1, () => haloInCockpit ? 1 : 0, v => haloInCockpit = v == 1);
+        camTab.Choice("Halo in cockpit", "Show the whole halo in the cockpit view, as a real driver sees it, or hide its centre post (the top ring stays).", new[] { "Hide", "Show" }, 1, () => haloInCockpit ? 1 : 0, v => haloInCockpit = v == 1);
         camTab.Toggle("Look back button", "LOOK BACK on the left: hold it to see behind you, let go to look ahead (not in the TV view). Key: E.", true, () => LookBackBtn, v => LookBackBtn = v); // GameManagerLookBack.cs
         camTab.Choice("Tilt lock", "Keeps the picture level with your eyes when you tilt the phone, in real time.", new[] { "Off", "Cockpit", "All views" }, 0, () => horizonMode, v => horizonMode = v);
 

@@ -70,8 +70,25 @@ the Multiplayer lane (branch `claude/project-thread-bquosx`).
 `mp.device`, `mp.token`, `mp.refresh`, `mp.relink`, `mp.profile` (Docs/SAVE-KEYS.md, "Online account").
 
 ### Server address
-`Resources/mpserver.txt` (line 1 the URL, line 2 Nakama's client key), written by the build from its settings; the
+`Resources/mpserver.txt` (line 1 the URL, line 2 Nakama's client key, line 3 the Google web client ID), written by the build from its settings; the
 repo holds none. Without it `Mp.Ready` is false and the panel stays "coming soon".
+
+### Delete account (Dec 13, Google Play's rule)
+- "Your account" page (`Online/UI/MpUiAccount.cs`): tap the player chip on the multiplayer page, or `MpMenu.OpenAccount()`
+  from Settings. Add Google (guest), Sign out, Delete account (asks once more). Delete calls Nakama's `DELETE /v2/account`:
+  the account goes, `f2_player` (ID, name, country) goes with it (ON DELETE CASCADE), the name is free again, and the
+  phone's keys are wiped (tests: NetCheck 14, smoke "account delete").
+- Play Console also wants a web link for deletion requests: the Play Store thread owns that page.
+
+### Google sign-in (Dec 13)
+- Phone: `Plugins/Android/F2Google.androidlib` (Credential Manager 1.3.0 + googleid 1.1.1, Java, no Firebase) gives a
+  Google ID token whose audience is the **web** client ID; `Online/MpGoogle.cs` calls it only when the button is
+  tapped (a one-off waiter object hands the answer to the main thread). Web builds keep the guest sign-in.
+- Settings: repo variable `MP_GOOGLE_CLIENT_ID` (the web client ID; the build writes it as line 3); the server's
+  `GOOGLE_CLIENT_IDS` (same ID, `setup.sh`); and an **Android** OAuth client in the same Google Cloud project for
+  `com.adiachar.realgridgp` with each signing key's SHA-1: the cloud build's fixed key (secrets `F2_KEYSTORE_B64`,
+  `F2_KEYSTORE_PASS`, `F2_KEY_ALIAS`, `F2_KEY_PASS`; without them test APKs use a throwaway key and Google says no)
+  and Play's app-signing key (Play Console, App integrity).
 
 ## Rooms (built, Dec 9)
 Each room is a Nakama authoritative match (`f2_room`, `Server/nakama/src/rooms.ts`, 5 ticks a second) that owns the

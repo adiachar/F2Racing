@@ -446,8 +446,8 @@ public partial class GameManager
     internal int CommentaryPos(out int leader)
     {
         leader = -1; if (track == null || rivals == null) return 1;
-        double rl = RefLap(), mine = pLap + (idx < 0 ? 0 : (double)idx / track.N) - pitLoss / rl, best = mine;
-        for (int k = 0; k < rivals.Count; k++) { double p = rivals[k].progress - RivalPen(k) / rl; if (p > best) { best = p; leader = k; } }
+        double mine = LiveProg(0), best = mine; // the running order: LiveProg (GameManager.cs)
+        for (int k = 0; k < rivals.Count; k++) { double p = LiveProg(k + 1); if (p > best) { best = p; leader = k; } }
         return Position();
     }
     internal string CommentaryName(int k) => rivals != null && k >= 0 && k < rivals.Count ? rivals[k].who.name : null;

@@ -407,13 +407,13 @@ public partial class GameManager
         leader = -1; gapA = gapB = -1; mine = 0;
         if (track == null || rivals == null) return 1;
         double rl = RefLap(), len = track.length;
-        mine = pLap + (idx < 0 ? 0 : (double)idx / track.N) - pitLoss / rl;
+        mine = LiveProg(0); // the running order: LiveProg (GameManager.cs)
         double best = mine;
         int pos = 1, n = System.Math.Min(rivals.Count, ahead.Length);
         for (int k = 0; k < n; k++)
         {
             var d = rivals[k];
-            double p = d.progress - RivalPen(k) / rl, m = (p - mine) * len;
+            double p = LiveProg(k + 1), m = (p - mine) * len;
             prog[k] = p;
             bool a = p > mine; ahead[k] = a; if (a) pos++;
             near[k] = !d.InPit && System.Math.Abs(p - mine) < 0.08;
