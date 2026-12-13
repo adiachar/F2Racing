@@ -59,3 +59,7 @@ function limitCard(nk: nkruntime.Nakama, who: string): boolean {
 function limitReport(nk: nkruntime.Nakama, who: string): boolean {
     return overLimit(nk, who, "rpt60", 5, 60) || overLimit(nk, who, "rptd", 30, 86400);
 }
+// player search (search.ts): typing in the search box (the game waits for a pause in typing) and the online list
+function limitSearch(nk: nkruntime.Nakama, who: string): boolean {
+    return overLimit(nk, who, "srch10", 15, 10) || overLimit(nk, who, "srchh", 600, 3600);
+}

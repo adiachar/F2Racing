@@ -8,6 +8,7 @@
     "./src/rankrules.ts",
     "./src/ranked.ts",
     "./src/card.ts",
+    "./src/search.ts",
     "./src/rooms.ts",
     "./src/main.ts"
   ],

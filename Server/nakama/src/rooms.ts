@@ -354,7 +354,7 @@ function roomLoop(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
                 let all = true;
                 for (const k in s.seats) if (k !== s.host && !s.seats[k].away && !s.seats[k].ready) all = false;
                 if (!all) { roomNote(d, t.p, "notready"); break; }
-                roomStartRace(s, d, tick, now);
+                roomStartRace(nk, s, d, tick, now);
                 s.dirty = true; s.labelDirty = true;
                 break;
             }
@@ -399,6 +399,7 @@ function roomLoop(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
                 } catch (e) { logger.error("ranked results not saved: %s", String(e)); }
             }
             s.phase = PHASE_RESULTS; s.phaseTick = tick;
+            for (const k in s.seats) nk.localcacheDelete("race:" + s.seats[k].p.userId);
             for (const k in s.seats) s.seats[k].ready = false;
             s.dirty = true; s.labelDirty = true;
         }
@@ -415,7 +416,7 @@ function roomLoop(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
         const n = roomCount(s);
         if (n >= s.min && s.startAt === 0) { s.startAt = now + RANKED_COUNTDOWN_MS; s.dirty = true; }
         else if (n < s.min && s.startAt !== 0) { s.startAt = 0; s.dirty = true; }
-        else if (s.startAt !== 0 && now >= s.startAt) { s.startAt = 0; roomStartRace(s, d, tick, now); }
+        else if (s.startAt !== 0 && now >= s.startAt) { s.startAt = 0; roomStartRace(nk, s, d, tick, now); }
     }
 
     // once a second: dropped connections that did not come back, the host, old bans and invites
@@ -453,7 +454,7 @@ function roomLoop(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
 }
 
 // the race starts: everyone connected races (a ranked room: the drivers' user IDs are kept for the result)
-function roomStartRace(s: RoomState, d: nkruntime.MatchDispatcher, tick: number, now: number): void {
+function roomStartRace(nk: nkruntime.Nakama, s: RoomState, d: nkruntime.MatchDispatcher, tick: number, now: number): void {
     const grid: string[] = [], ghosts: string[] = [];
     const order = roomOrder(s);
     for (let j = 0; j < order.length; j++) {
@@ -461,6 +462,7 @@ function roomStartRace(s: RoomState, d: nkruntime.MatchDispatcher, tick: number,
         r.racing = !r.away; r.finishMs = 0;
         if (!r.racing) continue;
         grid.push(r.pid);
+        nk.localcachePut("race:" + r.p.userId, 1, s.laps * 180 + 120);   // player search shows "racing" (search.ts)
         if (r.ghost && s.ghost) ghosts.push(r.pid);
     }
     s.phase = PHASE_RACING; s.phaseTick = tick; s.gone = [];
@@ -586,9 +588,12 @@ function roomBody(payload: string): any {
 
 function roomRegion(ctx: nkruntime.Context): string { return ctx.env["REGION"] || ""; }
 
-// mp_hello (over the socket): counts this driver as online while the socket is open. -> {ok, online, open, region}
+// mp_hello (over the socket): counts this driver as online while the socket is open. {hide: true} is "appear offline"
+// (player search never shows this driver online; kept for a day, sent again on every connect). -> {ok, online, open, region}
 function rpcHello(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
     const userId = needUser(ctx);
+    if (roomBody(payload).hide === true) nk.localcachePut("hide:" + userId, 1, 86400);
+    else nk.localcacheDelete("hide:" + userId);
     if (ctx.sessionId) {
         nk.streamUserJoin(userId, ctx.sessionId, ONLINE_STREAM, true, false, "");
         nk.localcacheDelete("rs:stats");          // the count this driver sees includes this driver

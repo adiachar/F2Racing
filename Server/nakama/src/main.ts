@@ -7,6 +7,7 @@ function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunt
     playerTableInit(nk);
     rankTableInit(nk);
     cardTableInit(nk);
+    searchInit(nk);
     // hooks.ts (Nakama reads these register calls from InitModule's own body)
     initializer.registerBeforeAuthenticateDevice(beforeAuthDevice);
     initializer.registerBeforeAuthenticateGoogle(beforeAuthGoogle);
@@ -55,6 +56,8 @@ function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunt
     initializer.registerRpc("mp_card_photo", rpcCardPhoto);
     initializer.registerRpc("mp_card_photo_set", rpcCardPhotoSet);
     initializer.registerRpc("mp_card_report", rpcCardReport);
+    initializer.registerRpc("mp_player_search", rpcPlayerSearch);
+    initializer.registerRpc("mp_online_list", rpcOnlineList);
     initializer.registerBeforeListMatches(denyListMatches);
     initializer.registerRtBefore("MatchCreate", denyRt);
     initializer.registerRtBefore("MatchmakerAdd", denyRt);

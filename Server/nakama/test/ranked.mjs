@@ -133,6 +133,8 @@ async function race(who, fin, label) {
     // the lights go out at go.body.at; then each car streams the whole distance (5 laps) and reports its finish in
     // the order asked (the room times it by its own clock; "cheat": a finish with no laps streamed)
     await sleep(Math.max(0, go.body.at - Date.now()) + 300);
+    const sr = await rpc(who[0], "mp_player_search", { q: who[1].pid });
+    ok(label + " search shows racing", sr.ok && sr.rows[0] && sr.rows[0].on === 2, sr);
     const idx = who.map((w, i) => i).filter(i => typeof fin[i] === "number").sort((a, b) => fin[a] - fin[b]);
     for (let i = 0; i < who.length; i++) {
         if (fin[i] === "leave") await socks[i].leave();
@@ -152,6 +154,8 @@ async function race(who, fin, label) {
     const out = {};
     if (res) for (const r of res.body.results) out[r.id] = r.rk;
     if (process.env.V && res) console.log(label, JSON.stringify(res.body.results.map(r => [r.n, r.pos, r.ms, r.rk && r.rk.d])));
+    const sr2 = await rpc(who[0], "mp_player_search", { q: who[1].pid });
+    ok(label + " racing ends with the race", sr2.ok && sr2.rows[0] && sr2.rows[0].on !== 2, sr2);
     for (const s of socks) s.close();
     await sleep(300);
     return who.map(w => out[w.pid]);
