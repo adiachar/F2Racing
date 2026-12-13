@@ -734,8 +734,9 @@ public static class UiKit
         if (big && logoTex == null) logoTex = Resources.Load<Texture2D>("Ui/UiLogo");
         if (big && logoTex != null)
         {
-            float lh = U(52), lw = lh * logoTex.width / logoTex.height;
-            var lr = new Rect(f.x0 - U(2), y + U(3), lw, lh);
+            // centred on the nav pill, clear of the step row under it (Dec 13: the first one touched the screen top and the steps)
+            float lh = U(44), lw = lh * logoTex.width / logoTex.height;
+            var lr = new Rect(f.x0 - U(2), y + U(28) - lh * 0.5f, lw, lh);
             if (nav && Press(lr, true, out float lp)) hit = NavHome;
             if (Event.current.type == EventType.Repaint) GUI.DrawTexture(lr, logoTex, ScaleMode.StretchToFill, true);
             if (nav)
