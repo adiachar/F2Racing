@@ -192,7 +192,7 @@ namespace F2Online
         {
             Client.DeleteAccount(r =>
             {
-                if (r.Ok) { ForgetLocal(); Set(MpState.NeedSignIn); }
+                if (r.Ok) { ForgetLocal(); Set(MpState.NeedSignIn, "Your account and its data were deleted."); }
                 done(r.Ok);
             });
         }
