@@ -16,7 +16,7 @@
 //  * Results: your position as the giant italic number with the accent bar, points / championship tags, the race data,
 //    the timing table (the fastest lap tagged FL, time penalties "+5s" in a small bad tint) and beside it the driver's
 //    progress (MenuProgress.cs: +XP, the XP line filling, level up, the ratings and why).
-//    "Replay" (last 60 s, TV cameras) / "Menu" (Home) / "Race again".
+//    "Watch race" (the whole race, any camera) / "Save video" (to the gallery) / "Menu" (Home) / "Race again".
 // A plain C# class: GameManager owns the game settings and hands them in by ref; this class draws, keeps the page
 // that is up and the race-length setting. The game is paused while any page is showing (GameManager checks Showing).
 // Layout units: 390 units = screen height (UiKit.U). Touch targets are 44+ units; layouts keep to Screen.safeArea
@@ -30,7 +30,7 @@ public sealed partial class MenuUI
     // Start = the Home page. Play = the Mode / Circuit / Setup flow (step).
     public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet }
     // Livery: Setup changed Livery.PlayerIndex (GameManager puts it on the car)
-    public enum Choice { None, RaceAgain, Replay, Settings, StartRace, Livery }
+    public enum Choice { None, RaceAgain, Replay, Settings, StartRace, Livery, SaveVideo }
 
     // game mode (saved as "gameMode"): a quick race, a race weekend (qualifying + race), or the championship (SeasonUI.cs)
     // ModePractice: solo laps, lap records and the best lap's ghost (GameManagerPractice.cs); 3 so old saves keep their mode
@@ -53,7 +53,8 @@ public sealed partial class MenuUI
     public static readonly string[] GridNames = { "Back", "Random", "Pole", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10", "P11", "P12", "P13", "P14", "P15", "P16" };
     public int gridIdx;
     public void SetGrid(int v) { gridIdx = Mathf.Clamp(v, 0, GridNames.Length - 1); PlayerPrefs.SetInt("gridPos", gridIdx); }
-    public bool canReplay;                                 // GameManager: a recording of the race's end is there to play
+    public bool canReplay;                                 // GameManager: the race's recording is there to watch (GameManagerReplay.cs)
+    public bool canSaveVideo;                              // ... and can be saved as a video (Android 10+: RaceRecorder.cs)
 
     // one car in the results; GameManager fills these when the player takes the flag
     // penalty: time penalties (s), already taken off progress (GameManagerProgress.cs); shown as "+5s"
@@ -698,8 +699,14 @@ public sealed partial class MenuUI
         lx += lw + U(16);
         if (canReplay)
         {
-            float rw = UiKit.InkButtonWidth("Replay", "Last 60 s  ·  TV cameras");
-            if (UiKit.InkButton(new Rect(lx, f.actY - U(22), rw, U(44)), "Replay", "Last 60 s  ·  TV cameras")) ch = Choice.Replay;
+            float rw = UiKit.InkButtonWidth("Watch race", "Whole race  ·  any camera");
+            if (UiKit.InkButton(new Rect(lx, f.actY - U(22), rw, U(44)), "Watch race", "Whole race  ·  any camera")) ch = Choice.Replay;
+            lx += rw + U(12);
+        }
+        if (canSaveVideo)
+        {
+            float vw = UiKit.InkButtonWidth("Save video", "To your gallery");
+            if (UiKit.InkButton(new Rect(lx, f.actY - U(22), vw, U(44)), "Save video", "To your gallery")) ch = Choice.SaveVideo;
         }
         UiKit.PopAlpha();
         return ch;

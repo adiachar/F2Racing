@@ -720,7 +720,18 @@ public class SteeringWheel : MonoBehaviour
     {
         if (car == null || Mat == null) return;
         float f = car.cfg.redline > 0 ? (float)(car.rpm / car.cfg.redline) : 0f;
+        float soc = double.IsNaN(car.ersEnergy) || car.cfg.ersCapacity <= 0 ? 1f : Mathf.Clamp01((float)(car.ersEnergy / car.cfg.ersCapacity));
+        double kw = double.IsNaN(car.ersKw) ? 0 : car.ersKw;
+        int ers = kw > 5 ? 1 : kw < -5 ? (car.throttle > 0.5 ? 3 : 2) : 0;
+        Feed(f, car.reverse ? -1 : car.gear, (float)System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy), soc, ers, (float)kw, time);
+    }
+    // the same from values (the race replay's cockpit view: GameManagerReplay.cs): f = rpm / redline, gear -1 = reverse,
+    // speed in m/s, soc 0..1, ers 0 off / 1 deploy / 2-3 harvest, kw the ERS power
+    public void Feed(float f, int gearOrReverse, float speedMs, float soc, int ers, float kw, float time)
+    {
+        if (Mat == null) return;
         if (float.IsNaN(f)) f = 0f;
+        bool reverse = gearOrReverse < 0; int gear = reverse ? 0 : gearOrReverse;
         bool flash = f >= FlashAt;
         int state = flash ? (((int)(time * FlashHz * 2f) & 1) == 0 ? 16 : 17) : Mathf.Clamp(Mathf.RoundToInt((f - From) / (Full - From) * 15f), 0, 15);
         if (state != ledState)
@@ -728,7 +739,7 @@ public class SteeringWheel : MonoBehaviour
             ledState = state;
             Mat.SetVector(LedId, state == 16 ? new Vector4(15f, 1f, 0f, 0f) : state == 17 ? new Vector4(0f, 2f, 0f, 0f) : new Vector4(state, 0f, 0f, 0f));
         }
-        int g = car.reverse ? -1 : car.gear;
+        int g = reverse ? -1 : gear;
         if (g != lastGear)
         {
             if (lastGear != int.MinValue) { if (g > lastGear) flickR = time; else flickL = time; }
@@ -741,18 +752,15 @@ public class SteeringWheel : MonoBehaviour
         if (rend != null && !rend.isVisible) return;
         nextDraw = time + 1f / Hz;
         if (++unitsCheck >= 30) { unitsCheck = 0; bool m = PlayerPrefs.GetInt("units", 0) == 1; if (m != mph) { mph = m; shownKey = -1; } }
-        float speed = (float)System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy) * (mph ? 2.23694f : 3.6f);
-        float soc = double.IsNaN(car.ersEnergy) || car.cfg.ersCapacity <= 0 ? 1f : Mathf.Clamp01((float)(car.ersEnergy / car.cfg.ersCapacity));
-        double kw = double.IsNaN(car.ersKw) ? 0 : car.ersKw;
-        int ers = kw > 5 ? 1 : kw < -5 ? (car.throttle > 0.5 ? 3 : 2) : 0;
+        float speed = speedMs * (mph ? 2.23694f : 3.6f);
         double delta = Time.unscaledTime - liveDeltaAt < 0.75f ? liveDelta : double.NaN;
-        int spd = Mathf.RoundToInt(float.IsNaN(speed) ? 0f : speed), kwi = Mathf.RoundToInt((float)System.Math.Abs(kw));
+        int spd = Mathf.RoundToInt(float.IsNaN(speed) ? 0f : speed), kwi = Mathf.RoundToInt(Mathf.Abs(kw));
         int dcs = double.IsNaN(delta) ? int.MinValue : (int)System.Math.Round(System.Math.Max(-9.99, System.Math.Min(9.99, delta)) * 100.0);
-        long key = ((((((long)(car.reverse ? 9 : car.gear & 15) * 1000 + spd) * 20001 + (dcs == int.MinValue ? 20000 : dcs + 10000)) * 101
+        long key = ((((((long)(reverse ? 9 : gear & 15) * 1000 + spd) * 20001 + (dcs == int.MinValue ? 20000 : dcs + 10000)) * 101
                    + Mathf.RoundToInt(soc * 100f)) * 4 + ers) * 1000 + kwi) * 41 + Mathf.RoundToInt(Mathf.Clamp01(f) * 35f) + (flash && state == 16 ? 1L << 62 : 0L);
         if (key == shownKey) return; // nothing on the display changed
         shownKey = key;
-        dash.Draw(car.gear, car.reverse, spd, mph, delta, soc, ers, kwi, f, flash && state == 16);
+        dash.Draw(gear, reverse, spd, mph, delta, soc, ers, kwi, f, flash && state == 16);
         tex.SetPixels32(dash.px); tex.Apply(false, false);
     }
     // the paddle pulled towards the driver and let go: up in ~50 ms, back in ~110 ms
