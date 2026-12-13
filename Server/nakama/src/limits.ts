@@ -52,3 +52,10 @@ function limitInvite(nk: nkruntime.Nakama, who: string): boolean {
 function limitRank(nk: nkruntime.Nakama, who: string): boolean {
     return overLimit(nk, who, "rnk10", 12, 10) || overLimit(nk, who, "rnkh", 900, 3600);
 }
+// driver card (card.ts): reading cards (a grid of players can ask for many), setting your own, photo reports
+function limitCard(nk: nkruntime.Nakama, who: string): boolean {
+    return overLimit(nk, who, "crd10", 30, 10) || overLimit(nk, who, "crdh", 2000, 3600);
+}
+function limitReport(nk: nkruntime.Nakama, who: string): boolean {
+    return overLimit(nk, who, "rpt60", 5, 60) || overLimit(nk, who, "rptd", 30, 86400);
+}

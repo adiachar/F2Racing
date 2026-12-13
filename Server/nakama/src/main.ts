@@ -6,6 +6,7 @@ const MODULE_VERSION = "3";
 function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, initializer: nkruntime.Initializer) {
     playerTableInit(nk);
     rankTableInit(nk);
+    cardTableInit(nk);
     // hooks.ts (Nakama reads these register calls from InitModule's own body)
     initializer.registerBeforeAuthenticateDevice(beforeAuthDevice);
     initializer.registerBeforeAuthenticateGoogle(beforeAuthGoogle);
@@ -49,6 +50,11 @@ function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunt
     initializer.registerRpc("mp_rank", rpcRank);
     initializer.registerRpc("mp_rank_board", rpcRankBoard);
     initializer.registerRpc("mp_ranked_find", rpcRankedFind);
+    initializer.registerRpc("mp_card", rpcCard);
+    initializer.registerRpc("mp_card_set", rpcCardSet);
+    initializer.registerRpc("mp_card_photo", rpcCardPhoto);
+    initializer.registerRpc("mp_card_photo_set", rpcCardPhotoSet);
+    initializer.registerRpc("mp_card_report", rpcCardReport);
     initializer.registerBeforeListMatches(denyListMatches);
     initializer.registerRtBefore("MatchCreate", denyRt);
     initializer.registerRtBefore("MatchmakerAdd", denyRt);
