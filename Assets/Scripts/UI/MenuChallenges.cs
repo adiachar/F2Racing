@@ -51,16 +51,27 @@ public sealed partial class MenuUI
         ChIcon(new Rect(x0 + dw + gap, hy - U(1), U(16), U(16)), IcCalendar, UiKit.InkSub);
         UiKit.Kicker(new Rect(x0 + dw + gap + U(21), hy, ww * 0.5f, U(14)), "Weekly", 8.6f);
         UiKit.Text(new Rect(x0 + dw + gap, hy, ww, U(14)), Challenges.WeeklyLeft, UiKit.Medium, 8.6f, UiKit.InkSub, TextAnchor.MiddleRight);
+        // the order: a reward waiting first, then the closest to done, the claimed ones last (goal gradient: the nearest win on top)
+        Order(Challenges.Daily, ordD); Order(Challenges.Weekly, ordW);
         for (int i = 0; i < Challenges.Count; i++)
         {
             float ei = UiKit.Enter(KeyChallenges, 1 + i, 0.06f, 0.4f);
-            ChallengeCard(UiKit.Slide(new Rect(x0, cy + i * (chH + cg), dw, chH), ei, -10f), Challenges.Daily[i], false, i);
-            ChallengeCard(UiKit.Slide(new Rect(x0 + dw + gap, cy + i * (chH + cg), ww, chH), ei, 12f), Challenges.Weekly[i], true, i);
+            ChallengeCard(UiKit.Slide(new Rect(x0, cy + i * (chH + cg), dw, chH), ei, -10f), Challenges.Daily[ordD[i]], false, ordD[i]);
+            ChallengeCard(UiKit.Slide(new Rect(x0 + dw + gap, cy + i * (chH + cg), ww, chH), ei, 12f), Challenges.Weekly[ordW[i]], true, ordW[i]);
         }
         UiKit.Text(new Rect(x0, cy + 3 * (chH + cg) + U(2), W, U(14)), "Rewards are XP. Only races against rivals count, and a clean day keeps your streak going.", UiKit.Body, 9f, UiKit.InkMuted);
         UiKit.PopAlpha();
 
         if (UiKit.Link(new Rect(x0, f.actY - U(22), U(96), U(44)), "‹  Back", "Home")) Back();
+    }
+
+    readonly int[] ordD = { 0, 1, 2 }, ordW = { 0, 1, 2 };
+    static float OrderKey(Challenges.Item it) => it.Claimable ? -1f : it.claimed ? 2f : 1f - (it.target > 0 ? (float)it.prog / it.target : 0f);
+    static void Order(Challenges.Item[] set, int[] ord)
+    {
+        for (int i = 0; i < ord.Length; i++) ord[i] = i;
+        for (int i = 1; i < ord.Length; i++)
+            for (int j = i; j > 0 && OrderKey(set[ord[j]]) < OrderKey(set[ord[j - 1]]); j--) { int t = ord[j]; ord[j] = ord[j - 1]; ord[j - 1] = t; }
     }
 
     // one challenge: the title and what it counts, the bar and the count, and the reward / CLAIM at the right
@@ -83,7 +94,11 @@ public sealed partial class MenuUI
         UiKit.Meter(new Rect(tx, r.y + U(38.5f), mw, Mathf.Max(2f, Mathf.Round(U(4f)))), frac, done ? ChGreen : UiKit.Team);
         UiKit.Text(new Rect(tx + mw + U(8), r.y + U(33), U(60), U(14)), it.count, UiKit.Heavy, 8.8f, UiKit.InkSub);
         var br = new Rect(rx, r.center.y - bh * 0.5f, bw, bh);
-        if (it.Claimable) { if (UiKit.SlantButton(br, "Claim", ChGreen, false, 10f)) Challenges.Claim(weekly, idx); }
+        if (it.Claimable)
+        {
+            float gs = bh * 3.2f; UiKit.Rays(new Rect(br.center.x - gs * 0.5f, br.center.y - gs * 0.5f, gs, gs), ChGreen, 0.5f, true);   // a soft glow round the reward
+            if (UiKit.SlantButton(br, "Claim", ChGreen, false, 10f)) Challenges.Claim(weekly, idx);
+        }
         else if (claimed) { UiKit.Slant(br, ChGreenDim); UiKit.Text(br, "CLAIMED", UiKit.Heavy, 8.2f, UiKit.InkSub, TextAnchor.MiddleCenter); }
         else
         {

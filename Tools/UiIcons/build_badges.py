@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Builds Assets/Resources/Ui/UiBadges.png: 768x384, 6x3 cells of 128 px, the rating badges.
 Row 0: driver rating E D C B A A+   (cells 0-5)  slanted shields with a letter
-Row 1: safety rating E D C B A S     (cells 6-11) round dials with a letter
+Row 1: safety rating S1 .. S6        (cells 6-11) round dials: warning colours up to calm teal, a ring of six segments,
+                                     one lit per grade (more lit = safer, so S1 never reads as "number one")
 Row 2: ranked tiers (cells 12-17)    hexagon medals with chevrons / gems / a star
 The step up in each row must be felt at a glance (Adi, Dec 13): prestige p = 0..5 adds material and detail:
   p0 plain, flat, dull, thin rim       p1 clearer colour, a rim line and a little gloss
@@ -51,7 +52,51 @@ def crown(img, cx, top, rim):
         x = cx + dx * N; d.polygon([(x - 0.035 * N, top + 0.012 * N), (x, top - hgt * N), (x + 0.035 * N, top + 0.012 * N)], fill=rim + (255,))
 def spark(img, x, y, r):
     d = ImageDraw.Draw(img); d.polygon([(x, y - r), (x + r * 0.22, y - r * 0.22), (x + r, y), (x + r * 0.22, y + r * 0.22), (x, y + r), (x - r * 0.22, y + r * 0.22), (x - r, y), (x - r * 0.22, y - r * 0.22)], fill=(255, 255, 255, 235))
-def medal(shape, p, col, label=None, emblem=None, scale=0.78):
+def clip_layer(img, layer, pts):
+    m = Image.new("L", (N, N), 0); ImageDraw.Draw(m).polygon(pts, fill=255)
+    img.paste(layer, (0, 0), Image.composite(layer.split()[3], Image.new("L", (N, N), 0), m))
+def engrave(img, fp, cx, cy, p, col):
+    # the face's engraving: fine diagonal hatching (12 degrees, the game's slant) from p1, concentric rings of the outline from p2
+    lay = Image.new("RGBA", (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+    a = 10 + 4 * p
+    for k in range(-N, N, int(0.028 * N)): d.line([(k, N), (k + N * 0.2126, 0)], fill=(255, 255, 255, a), width=int(0.6 * K))
+    clip_layer(img, lay, fp)
+    if p >= 2:
+        d2 = ImageDraw.Draw(img)
+        for f in (0.62, 0.40)[: 1 if p < 4 else 2]:
+            q = [(cx + (x - cx) * f, cy + (y - cy) * f) for x, y in fp]; d2.line(q + [q[0]], fill=mix(col, (255, 255, 255), 0.4) + (48,), width=int(1.0 * K))
+def bevel(img, pts, cx, cy):
+    # a light edge on the upper-left of the rim, a dark one lower-right
+    d = ImageDraw.Draw(img); n = len(pts)
+    for j in range(n):
+        a, b = pts[j], pts[(j + 1) % n]; mx, my = (a[0] + b[0]) / 2 - cx, (a[1] + b[1]) / 2 - cy
+        lit = (-mx - my) / (abs(mx) + abs(my) + 1e-6)
+        c = (255, 255, 255, int(90 * max(0, lit))) if lit > 0 else (0, 0, 0, int(110 * -lit))
+        d.line([a, b], fill=c, width=int(1.6 * K))
+def rivets(img, pts, rim, n):
+    d = ImageDraw.Draw(img); r = 0.016 * N
+    idx = [int(j * len(pts) / n) for j in range(n)]
+    for j in idx:
+        x, y = pts[j]; d.ellipse([x - r, y - r, x + r, y + r], fill=mix(rim, (255, 255, 255), 0.5) + (255,)); d.ellipse([x - r * 0.45, y - r * 0.45, x + r * 0.2, y + r * 0.2], fill=(255, 255, 255, 220))
+def ribbon(img, cx, by, w, colr):
+    d = ImageDraw.Draw(img); hw, hh = w * 0.42, 0.055 * N; sk = 0.02 * N
+    tail = mix(colr, (0, 0, 0), 0.35) + (255,)
+    for sg in (-1, 1):
+        d.polygon([(cx + sg * (hw - 0.02 * N), by - hh * 0.2), (cx + sg * (hw + 0.07 * N), by - hh * 0.1), (cx + sg * (hw + 0.045 * N), by + hh * 0.5), (cx + sg * (hw + 0.075 * N), by + hh * 1.1), (cx + sg * (hw - 0.02 * N), by + hh)], fill=tail)
+    d.polygon([(cx - hw + sk, by), (cx + hw + sk, by), (cx + hw - sk, by + hh), (cx - hw - sk, by + hh)], fill=colr + (255,))
+    d.line([(cx - hw + sk + 0.01 * N, by + 0.01 * N), (cx + hw + sk - 0.01 * N, by + 0.01 * N)], fill=(255, 255, 255, 120), width=int(1 * K))
+def laurel(img, cx, cy, rad, colr):
+    d = ImageDraw.Draw(img)
+    for sg in (-1, 1):
+        for k in range(7):
+            a = math.radians(100 + k * 17); x = cx + sg * rad * math.cos(a - math.pi / 2 + math.pi / 2) * -1; 
+            ang = math.radians(200 - k * 19) if sg < 0 else math.radians(-20 + k * 19)
+            x, y = cx + rad * math.cos(ang), cy + rad * math.sin(ang) * 0.95
+            lw_, lh_ = 0.045 * N, 0.022 * N
+            leaf = Image.new("RGBA", (int(lw_ * 2), int(lw_ * 2)), (0, 0, 0, 0)); ImageDraw.Draw(leaf).ellipse([0, lw_ - lh_, lw_ * 2, lw_ + lh_], fill=colr + (255,))
+            leaf = leaf.rotate(-math.degrees(ang) + (90 if sg > 0 else -90) + 35 * sg, resample=Image.BICUBIC)
+            img.alpha_composite(leaf, (int(x - leaf.width / 2), int(y - leaf.height / 2)))
+def medal(shape, p, col, label=None, emblem=None, scale=0.78, segs=0):
     img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
     cx, cy = N / 2 + 0.02 * N, N / 2 + 0.015 * N
     w, h = (0.86 if shape is hexa else 0.90) * N * scale, (0.97 if shape is hexa else 0.98 if shape is shield else 0.90) * N * scale
@@ -65,15 +110,22 @@ def medal(shape, p, col, label=None, emblem=None, scale=0.78):
     if p >= 4:
         gl = Image.new("RGBA", (N, N), (0, 0, 0, 0)); fill_poly(gl, shape(cx, cy, w * 1.04, h * 1.04, 0), mix(col, (255, 255, 255), 0.25 if p == 4 else 0.5))
         gl = gl.filter(ImageFilter.GaussianBlur((7 if p == 4 else 11) * K)); a = gl.split()[3].point(lambda v: int(v * (0.55 if p == 4 else 0.9))); gl.putalpha(a); img.alpha_composite(gl)
+    if p == 5: laurel(img, cx, cy + 0.03 * N, max(w, h) * 0.56, mix(GOLD, (120, 90, 30), 0.25))
     blades(img, cx, cy, w, p, mix(rim, col, 0.15) if p < 5 else GOLD)
     if p == 5: crown(img, cx, cy - h / 2, GOLD)
     # rim: p0 flat, p2+ a two-tone metal (light top, dark bottom)
     fill_poly(img, outer, gradient(rim, mix(rim, col, 0.55)) if p >= 2 else rim)
-    gap = 0.030 * N if p >= 1 else 0.018 * N
+    if p >= 2: bevel(img, outer, cx, cy)
+    gap = (0.030 * N if p >= 1 else 0.018 * N) if not segs else 0.050 * N
     fill_poly(img, shape(cx, cy, w, h, 0.040 * N), mix(CHIP, (0, 0, 0), 0.25))
     face_in = 0.040 * N + gap
     fill_poly(img, shape(cx, cy, w, h, face_in), gradient(face0, face1) if p >= 1 else face0)
     fp = shape(cx, cy, w, h, face_in)
+    if segs:   # the safety ring: six segments in the gap, one lit per grade, from the top clockwise
+        d0 = ImageDraw.Draw(img); r0 = w / 2 - 0.040 * N - gap / 2
+        for k in range(6):
+            a0 = -90 + k * 60 + 5; d0.arc([cx - r0, cy - r0, cx + r0, cy + r0], a0, a0 + 50, fill=(mix(col, (255, 255, 255), 0.35) + (255,)) if k < segs else (70, 72, 80, 255), width=int(0.030 * N))
+    if p >= 1: engrave(img, fp, cx, cy, p, col)
     if p >= 1:   # gloss on the upper half
         gl = Image.new("RGBA", (N, N), (0, 0, 0, 0)); ImageDraw.Draw(gl).polygon([(0, 0), (N, 0), (N, cy - 0.04 * N), (0, cy + 0.08 * N)], fill=(255, 255, 255, 12 + p * 6))
         m = Image.new("L", (N, N), 0); ImageDraw.Draw(m).polygon(fp, fill=255); img.paste(gl, (0, 0), Image.composite(gl.split()[3], Image.new("L", (N, N), 0), m))
@@ -85,9 +137,15 @@ def medal(shape, p, col, label=None, emblem=None, scale=0.78):
     d = ImageDraw.Draw(img)
     if label:
         fs = int(h * (0.50 if len(label) < 2 else 0.40)); ft = ImageFont.truetype(FONT, fs); pos = (cx + 0.02 * N, cy - 0.01 * N + (0.015 * N if shape is shield else 0))
-        if p >= 3: d.text((pos[0] + 0.006 * N, pos[1] + 0.008 * N), label, font=ft, fill=(0, 0, 0, 110), anchor="mm")
-        d.text(pos, label, font=ft, fill=FG if p < 5 else (255, 248, 225), anchor="mm")
+        d.text((pos[0] + 0.006 * N, pos[1] + 0.009 * N), label, font=ft, fill=(0, 0, 0, 90 + 15 * p), anchor="mm")   # a drop shadow
+        if p >= 2:   # embossed: a dark outline, then the letter filled with a light-to-tint gradient
+            d.text(pos, label, font=ft, fill=(0, 0, 0, 0), anchor="mm", stroke_width=int(0.012 * N), stroke_fill=mix(col, (0, 0, 0), 0.55) + (255,))
+            lm = Image.new("L", (N, N), 0); ImageDraw.Draw(lm).text(pos, label, font=ft, fill=255, anchor="mm")
+            img.paste(gradient((255, 255, 255) if p < 5 else (255, 250, 228), mix(FG, col, 0.30) if p < 5 else (240, 200, 110)), (0, 0), lm)
+        else: d.text(pos, label, font=ft, fill=mix(FG, (150, 150, 155), 0.25 if p == 0 else 0), anchor="mm")
     if emblem: emblem(d, cx, cy, w, h, p)
+    if p >= 3: rivets(img, outer, mix(rim, col, 0.2), 6 if shape is not disc else 8)
+    if p >= 4: ribbon(img, cx, cy + h * 0.40, w, mix(col, (40, 40, 45), 0.15) if p == 4 else (0xC9, 0x3B, 0x2B))
     if p >= 4:
         spark(img, cx + w * 0.50, cy - h * 0.40, 0.045 * N); spark(img, cx - w * 0.52, cy + h * 0.18, 0.032 * N)
         if p == 5: spark(img, cx + w * 0.44, cy + h * 0.38, 0.030 * N)
@@ -111,7 +169,8 @@ def star(d, cx, cy, w, h, p):
     d.polygon([(cx + (R if k % 2 == 0 else r) * math.cos(math.radians(-90 + 36 * k)), cy + (R if k % 2 == 0 else r) * math.sin(math.radians(-90 + 36 * k))) for k in range(10)], fill=(255, 248, 225))
 cells = []
 for i, g in enumerate(("E", "D", "C", "B", "A", "A+")): cells.append(medal(shield, i, GR[g], g))
-for i, g in enumerate(("E", "D", "C", "B", "A", "S")): cells.append(medal(disc, i, GR[g], g))
+SAFE = [(0xC4, 0x55, 0x3A), (0xC9, 0x84, 0x3A), (0xB8, 0xA2, 0x4A), (0x8F, 0xA6, 0x5A), (0x5E, 0x9E, 0x6E), (0x4F, 0xA3, 0xA0)]   # warning -> calm
+for i in range(6): cells.append(medal(disc, i, SAFE[i], "S%d" % (i + 1), segs=i + 1))
 for i, em in enumerate([chevrons(1), chevrons(2), chevrons(3), gem(8), gem(4), star]): cells.append(medal(hexa, i, TIERS[i], None, em))
 atlas = Image.new("RGBA", (768, 384), (0, 0, 0, 0))
 for i, c in enumerate(cells): atlas.paste(c, ((i % 6) * 128, (i // 6) * 128))

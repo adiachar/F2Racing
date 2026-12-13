@@ -5,7 +5,8 @@
 //    Monday (2024-01-01 was a Monday).
 //  * Only a race against rivals counts (MenuProfile.RecordRace calls Record); practice, time trials and a retirement give nothing.
 //  * Reward: XP (MenuProfile.AddXp) when the challenge is claimed, plus a streak bonus of 2 % per day (up to 5 days) on the day's
-//    claim. The streak counts the days on which a daily challenge was finished; one missed day ends it.
+//    claim. The streak counts the days on which a daily challenge was finished; one missed day is forgiven (a rest day), two end
+//    it (Yu-kai Chou: design streaks for recovery, cap their pressure).
 //  * Saved (Docs/SAVE-KEYS.md): chDay (= day * 4 + tier), chDp (the three progress counts, 8 bits each), chDm (claimed bits);
 //    chWeek, chWp, chWm (the same for the week); chStreak, chStreakDay.
 // Nothing here runs per frame except Refresh (a date compare); strings are built when the set or a number changes.
@@ -113,7 +114,7 @@ public static class Challenges
             if (Daily[i].Done) doneToday++;
         }
         int sd = PlayerPrefs.GetInt("chStreakDay", int.MinValue), st = PlayerPrefs.GetInt("chStreak", 0);
-        streakShown = sd >= dayNum - 1 ? st : 0;
+        streakShown = sd >= dayNum - 2 ? st : 0;   // (a rest day keeps it)
         StreakStr = streakShown == 1 ? "1 day" : streakShown + " days";
         StreakBonusStr = StreakPct > 0 ? "+" + StreakPct + "% XP" : "";
         TodayStr = doneToday >= Count ? "All done" : doneToday + " / " + Count;
@@ -170,7 +171,7 @@ public static class Challenges
     {
         int sd = PlayerPrefs.GetInt("chStreakDay", int.MinValue), st = PlayerPrefs.GetInt("chStreak", 0);
         if (sd == dayNum) return;
-        PlayerPrefs.SetInt("chStreak", sd == dayNum - 1 ? st + 1 : 1); PlayerPrefs.SetInt("chStreakDay", dayNum); PlayerPrefs.Save();
+        PlayerPrefs.SetInt("chStreak", sd >= dayNum - 2 ? st + 1 : 1); PlayerPrefs.SetInt("chStreakDay", dayNum); PlayerPrefs.Save();
     }
 
     // the XP of a claimed challenge (with the streak bonus on the day's challenges and the week's)

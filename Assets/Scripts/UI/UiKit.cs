@@ -723,9 +723,29 @@ public static class UiKit
     // Draws the masthead and returns the item tapped (NavPlay / NavDriver / NavSettings / NavHome) or NavNone.
     // active: the nav item of this page (NavNone: none lit). nav = false: the brand only (session screens, a paused
     // race), with an optional caption on the right instead (a grey pill).
+    // BrandLogo: set by a page just before its Masthead call (the Mode step) for the big RGG logo (Resources/Ui/UiLogo.png, the
+    // new two-tone logo) in place of the small wordmark; read and cleared here, so no other page gets it
+    public static bool BrandLogo;
+    static Texture2D logoTex;
     public static int Masthead(Frame f, int active, bool nav = true, string caption = null)
     {
         int hit = NavNone; float y = f.safe.y, cy = y + U(28);
+        bool big = BrandLogo; BrandLogo = false;
+        if (big && logoTex == null) logoTex = Resources.Load<Texture2D>("Ui/UiLogo");
+        if (big && logoTex != null)
+        {
+            float lh = U(52), lw = lh * logoTex.width / logoTex.height;
+            var lr = new Rect(f.x0 - U(2), y + U(3), lw, lh);
+            if (nav && Press(lr, true, out float lp)) hit = NavHome;
+            if (Event.current.type == EventType.Repaint) GUI.DrawTexture(lr, logoTex, ScaleMode.StretchToFill, true);
+            if (nav)
+            {
+                int tb = PillTabsTap(new Rect(f.x1, cy - U(15), 0f, U(30)), NavNames, active, NavSize, true, true, KeyNavPill);
+                if (tb >= 0) hit = tb;
+                if (Challenges.HasReward && active != NavChallenges) Rect(new Rect(pillX[NavChallenges] + pillW[NavChallenges] - U(13), cy - U(10), U(6), U(6)), Red, 999f);
+            }
+            return hit;
+        }
         float wa = Width(BrandA, HeavyItalic, BrandSize), ws = Width(BrandSlash, HeavyItalic, BrandSize), wb = Width(BrandB, HeavyItalic, BrandSize);
         float bw = wa + ws + wb + U(4), pm = 0f;
         if (nav && Press(new Rect(f.x0 - U(8), y + U(4), bw + U(16), U(46)), true, out pm)) hit = NavHome;
@@ -811,6 +831,20 @@ public static class UiKit
         float pw = r.width * 0.085f, ph = r.height * 0.034f, gap = r.width * 0.035f, tot = 3f * pw + 2f * gap;
         float x = r.center.x + r.width * 0.02f - tot * 0.5f, y = r.y + r.height * 0.805f;
         for (int i = 0; i < 3; i++) Slant(new Rect(x + i * (pw + gap), y, pw, ph), i < pips ? Fg : A(Fg, 0.22f));
+    }
+
+    // ---- the "premium" treatment under a hero (Adi, Dec 13: the ranked rank-up picture): 12 degree light rays fading out round
+    // it and a soft glow, both from one texture (Resources/Ui/UiRays.png, Tools/UiIcons/build_rays.py), tinted by the caller
+    static Texture2D raysTex;
+    public static void Rays(Rect r, Color tint, float alpha, bool glowOnly = false)
+    {
+        var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        if (raysTex == null) { raysTex = Resources.Load<Texture2D>("Ui/UiRays"); if (raysTex == null) return; }
+        var oc = GUI.color; tint.a = alpha * oc.a;
+        GUI.color = tint;
+        GUI.DrawTextureWithTexCoords(r, raysTex, new Rect(0.5f, 0f, 0.5f, 1f));                 // the glow
+        if (!glowOnly) GUI.DrawTextureWithTexCoords(r, raysTex, new Rect(0f, 0f, 0.5f, 1f));    // the rays
+        GUI.color = oc;
     }
 
     // ---- the primary button: a red parallelogram, white ExtraBold Italic capitals and an arrow
