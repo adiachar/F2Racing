@@ -65,13 +65,14 @@ public static class Mp
         var net = new MpRoomsNet(acc, rt);
         net.TrackNameOf = i => i >= 0 && i < FormulaSim.Circuits.All.Length ? FormulaSim.Circuits.All[i].name : "";
         net.QuickTrack = QuickTrack;
+        net.HideOnline = () => HideOnline;
         net.XpEarned = xp => MenuProfile.AddXp(xp);         // room races count for the player's level
         return net;
 #endif
     }
 
     // a quick match's circuit when it has to make a room: any real circuit (never the test track)
-    static int QuickTrack()
+    public static int QuickTrack()
     {
         var all = FormulaSim.Circuits.All;
         int n = 0;
@@ -82,6 +83,20 @@ public static class Mp
     }
 
     public static MpEvent[] Events { get { return MpRooms.Events; } }
+
+    // player search, driver cards and friends (made on first use, like the account)
+    static MpPlayers players;
+    public static MpPlayers Players { get { if (players == null) players = new MpPlayers(Account.Client); return players; } }
+    // "appear offline" (Players page): kept on the phone, sent with each hello (Docs/SAVE-KEYS.md "mp.hide")
+    public static bool HideOnline
+    {
+        get { return PlayerPrefs.GetInt("mp.hide", 0) == 1; }
+        set
+        {
+            PlayerPrefs.SetInt("mp.hide", value ? 1 : 0);
+            if (rooms is MpRoomsNet net) net.Hello();
+        }
+    }
 
     static void ReadServer()
     {

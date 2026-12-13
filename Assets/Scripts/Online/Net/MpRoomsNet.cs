@@ -290,9 +290,17 @@ namespace F2Online
         }
 
         // ---- the link ----
+        // "appear offline" (the Players page's switch): player search never shows this driver online
+        public Func<bool> HideOnline = () => false;
+        // counts this driver as online while the link is up (sent again when "appear offline" changes)
+        public void Hello()
+        {
+            if (!rt.Connected) return;
+            rt.Rpc("mp_hello", HideOnline() ? "{\"hide\":true}" : "{}", r => { if (r.Ok && MpJson.Bool(r.Json, "ok")) { Counts(r.Json); Fire(); } });
+        }
         void OnOpened()
         {
-            rt.Rpc("mp_hello", "{}", r => { if (r.Ok && MpJson.Bool(r.Json, "ok")) { Counts(r.Json); Fire(); } });
+            Hello();
             if (roomId.Length > 0 && rejoining)
             {
                 string id = roomId;

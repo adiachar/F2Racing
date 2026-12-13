@@ -53,7 +53,7 @@
 //   dr       driver rating points before the post= finish (DriverRating.cs), e.g. 9600 + pos=1 = a C -> B grade up
 //   drvname / drvnum  the profile's name and number before the shots (MenuProfile; the suit's words, SuitName.cs)
 //   menu     home | driver | setup (more=1, mode=practice) | settings (tab=N) | mode | circuit (mode=quick|weekend|
-//            (mp: a multiplayer screen on test rooms, mpscreen=hub|signin|name|rooms|host|lobby|results; Online/UI)
+//            (mp: a multiplayer screen on test rooms, mpscreen=hub|signin|name|rooms|host|lobby|results|players|friends|card|invite; Online/UI)
 //            champ|practice) | loading (mode=..., quali=1) | season (sub=hub|full|pick|card|goals, tab=N, card=N) | quali:
 //            a menu page instead of race frames (one shot, then done; season / quali show a made-up career / session)
 //   story    prologue | welcome | pre | end | <scene>: the career story film (StoryFilm.cs) instead of race frames, frozen
