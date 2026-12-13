@@ -67,13 +67,15 @@ jobs:
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
           tool-cache: false
-      - name: Online server address (repo variables MP_SERVER_URL / MP_SERVER_KEY; unset = online stays off)
+      - name: Online server address (repo variables MP_SERVER_URL / MP_SERVER_KEY / MP_GOOGLE_CLIENT_ID; unset = off)
         env:
           MP_SERVER_URL: ${{ vars.MP_SERVER_URL }}
           MP_SERVER_KEY: ${{ vars.MP_SERVER_KEY }}
+          MP_GOOGLE_CLIENT_ID: ${{ vars.MP_GOOGLE_CLIENT_ID }}
         run: |
           if [ -n "$MP_SERVER_URL" ]; then
-            printf '%s\n%s\n' "$MP_SERVER_URL" "$MP_SERVER_KEY" > Assets/Resources/mpserver.txt
+            printf '%s\n%s\n%s\n' "$MP_SERVER_URL" "$MP_SERVER_KEY" "$MP_GOOGLE_CLIENT_ID" > Assets/Resources/mpserver.txt
+            [ -n "$MP_GOOGLE_CLIENT_ID" ] && echo "google sign-in: on" || echo "google sign-in: off (no MP_GOOGLE_CLIENT_ID)"
             echo "online server: $MP_SERVER_URL"
           else
             echo "no MP_SERVER_URL: online stays off"
@@ -87,6 +89,13 @@ jobs:
           targetPlatform: ${{ matrix.targetPlatform }}
           buildName: F2Racing
           buildMethod: BuildScript.Build
+          # one fixed signing key for test APKs too (secrets F2_KEYSTORE_B64 / _PASS, F2_KEY_ALIAS / _PASS): Google
+          # sign-in only trusts apps signed with a key registered in Google Cloud. Unset = Unity's throwaway debug key.
+          androidKeystoreName: f2upload.keystore
+          androidKeystoreBase64: ${{ secrets.F2_KEYSTORE_B64 }}
+          androidKeystorePass: ${{ secrets.F2_KEYSTORE_PASS }}
+          androidKeyaliasName: ${{ secrets.F2_KEY_ALIAS }}
+          androidKeyaliasPass: ${{ secrets.F2_KEY_PASS }}
       - uses: actions/upload-artifact@v4
         with:
           name: F2Racing-${{ matrix.targetPlatform }}

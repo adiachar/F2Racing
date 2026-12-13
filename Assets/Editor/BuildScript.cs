@@ -148,7 +148,22 @@ public static class BuildScript
             // newest installed Android SDK platform: Play requires a recent target API level
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
         }
-        else EditorUserBuildSettings.buildAppBundle = false;
+        else
+        {
+            EditorUserBuildSettings.buildAppBundle = false;
+            // test APKs: sign with the fixed key the cloud build passes (GameCI writes it from the F2_KEYSTORE_B64
+            // secret), so Google sign-in recognises every build; without it Unity's debug key is used
+            string ksn = Arg("-androidKeystoreName");
+            if (target == BuildTarget.Android && !string.IsNullOrEmpty(ksn) && File.Exists(ksn) && !string.IsNullOrEmpty(Arg("-androidKeystorePass")))
+            {
+                PlayerSettings.Android.useCustomKeystore = true;
+                PlayerSettings.Android.keystoreName = Path.GetFullPath(ksn);
+                PlayerSettings.Android.keystorePass = Arg("-androidKeystorePass");
+                PlayerSettings.Android.keyaliasName = Arg("-androidKeyaliasName");
+                PlayerSettings.Android.keyaliasPass = Arg("-androidKeyaliasPass");
+                Debug.Log("[F2] APK signed with the fixed key");
+            }
+        }
         Debug.Log($"[F2] Building {target} -> {path}");
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
