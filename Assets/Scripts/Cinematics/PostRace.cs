@@ -179,6 +179,7 @@ public partial class GameManager
         // texts (built once)
         readonly string sBig, sWord, sName, sSub, sEyeFlag, sEyeCool, sTitleCool, sEyePod, sTitlePod, sSubPod, sSkip, sPanel, sPanelSub;
         readonly string[] rowName, rowGap, rowPos; readonly Color[] rowCol; readonly bool[] rowMe; int rowsN;
+        float[] rowFs; float rowFsPw = -1f; // each name's size so it ends before the gap (a long player name ran over "WINNER", Dec 13)
         readonly string[] tagText = new string[3];
         float wKey = -1f, wLower, wBigWord, wSkip; readonly float[] wTag = new float[3];
         // camera
@@ -695,7 +696,17 @@ public partial class GameManager
                 Color pc = i == 0 ? UiKit.Gold : i == 1 ? UiKit.Silver : i == 2 ? UiKit.Bronze : Color.white;
                 TF(new Rect(rx, ry, UiKit.U(20f), rh), rowPos[i], UiKit.Black, 7.2f, pc, TextAnchor.MiddleCenter);
                 UiKit.Rect(new Rect(rx + UiKit.U(22f), ry + rh * 0.22f, Mathf.Max(2f, UiKit.U(2f)), rh * 0.56f), rowCol[i]);
-                TF(new Rect(rx + UiKit.U(28f), ry, pw * 0.62f, rh), rowName[i], rowMe[i] ? UiKit.Black : UiKit.Semi, 6.9f, Color.white);
+                if (rowFsPw != pw || rowFs == null || rowFs.Length != rowsN)
+                {
+                    if (rowFs == null || rowFs.Length != rowsN) rowFs = new float[rowsN];
+                    rowFsPw = pw;
+                    for (int q = 0; q < rowsN; q++)
+                    {
+                        float room = pw - UiKit.U(28f) - UiKit.U(8f) - UiKit.Width(rowGap[q], UiKit.Semi, 6.6f) - UiKit.U(6f);
+                        rowFs[q] = UiKit.Fit(rowName[q], rowMe[q] ? UiKit.Black : UiKit.Semi, 6.9f, Mathf.Max(UiKit.U(20f), room), 4.8f);
+                    }
+                }
+                TF(new Rect(rx + UiKit.U(28f), ry, pw * 0.62f, rh), rowName[i], rowMe[i] ? UiKit.Black : UiKit.Semi, rowFs[i], Color.white);
                 TF(new Rect(rx, ry, pw - UiKit.U(8f), rh), rowGap[i], UiKit.Semi, 6.6f, rowMe[i] ? Color.white : HudGrey, TextAnchor.MiddleRight);
                 UiKit.PopAlpha();
                 ry += rh;
