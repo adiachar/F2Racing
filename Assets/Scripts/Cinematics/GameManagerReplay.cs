@@ -304,11 +304,17 @@ public partial class GameManager
 
     void VideoPickPanel()
     {
+        UiKit.Exact = true; // the front end's exact colours, as the results page under it (MenuUI.Draw)
+        try { VideoPickCard(); }
+        finally { UiKit.Exact = false; }
+    }
+    void VideoPickCard()
+    {
         float sw = Screen.width, sh = Screen.height;
-        if (Event.current.type == EventType.Repaint) UiKit.Rect(new Rect(0, 0, sw, sh), new Color(0f, 0f, 0f, 0.5f));
+        if (Event.current.type == EventType.Repaint) UiKit.Rect(new Rect(0, 0, sw, sh), new Color(0f, 0f, 0f, 0.6f));
         float w = Mathf.Min(sw - S(40), S(560)), h = S(176);
         var r = new Rect(Mathf.Round((sw - w) * 0.5f), Mathf.Round((sh - h) * 0.5f), w, h);
-        UiKit.Panel(r);
+        if (Event.current.type == EventType.Repaint) { UiKit.Shadow(r, 14f, 12f, 0.45f); UiKit.Rect(r, UiKit.Paper, 14f); UiKit.Outline(r, UiKit.Line, 14f, 0.7f); } // a solid card: the table must not show through
         UiKit.Text(new Rect(r.x + S(22), r.y + S(12), w - S(44), S(26)), "SAVE VIDEO", UiKit.HeavyItalic, 15f, UiKit.Fg);
         UiKit.Text(new Rect(r.x + S(22), r.y + S(38), w - S(44), S(18)), "The whole race, filmed once from the camera you pick. It plays as long as the race.", UiKit.Semi, 9f, UiKit.InkSub);
         float gap = S(10), bw = (w - S(44) - gap * 3f) / 4f, by = r.y + S(70);
