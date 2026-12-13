@@ -172,6 +172,7 @@ namespace FormulaSim
 
         readonly Track track; readonly RacingLine line; readonly AiTuning tune;
         readonly double[] speed;          // this driver's own target speeds
+        public double PlanSpeed(int i) => speedFull == null ? speed[i] : speed[i] + (speedFull[i] - speed[i]) * (double.IsNaN(car.fuel) ? 1 : Math.Max(0, Math.Min(1, car.fuel / car.cfg.fuelStart)));   // (test tools)
         readonly double[] speedFull;      // the same on a full tank (null when the car starts in qualifying trim)
         readonly double[] deploy;         // this driver's MGU-K deploy map (RacingLine.deploy for his own profile), or null
         readonly Random rng;
@@ -189,6 +190,7 @@ namespace FormulaSim
         double aheadGap, behindGap;
 
         // difficulty scales every rival (1 = real pace)
+        const double ThrBend = 0.3, ThrLat = 14;   // m/s under the profile; m/s^2 sideways (flat out in a bend, Think)
         public AiDriver(Track track, RacingLine line, CarConfig cfg, DriverProfile who, AiTuning tune, double difficulty = 1, int seed = 1)
         {
             this.track = track; this.line = line; this.who = who; this.tune = tune;
@@ -450,6 +452,12 @@ namespace FormulaSim
                 for (int k = 0; k <= nF && flat; k += 4) { int j = (idx + k) % N; flat = line.phase[j] > 0 && v * v * Math.Abs(line.curv[j]) < 6; }
                 if (flat) thr = 1;
             }
+            // in a bend, clearly under his own profile where it accelerates: flat out as well (Dec 13, Adi "they are too slow":
+            // the speed-error throttle left the best driver 5 to 7 km/h under his plan on 70 % throttle through every fast
+            // bend, 0.5 s a lap at Monza). Not while the car slides, above ThrLat m/s^2 sideways (slow corners: the rear
+            // steps out), right behind a car or in the lap-1 crowd
+            if (!capped && !held && !offLane && aheadGap > 8 + 0.1 * v && !(lap < 2 && seen > 2) && err > ThrBend && brk <= 0.02 && v > 40
+                && line.phase[idx] > 0 && Math.Abs(car.vy) < 0.045 * Math.Max(5, car.vx) && Math.Abs(car.r * v) < ThrLat) thr = 1;
             // superclip zone: stay flat while the MGU-K slows the car (the profile already has the speed it loses)
             if (!capped && !held && !offLane && deploy != null && deploy[idx] < 0 && err > -5 && Math.Abs(car.r * v) < 6) { thr = 1; brk = 0; }
             // trail-braking stability: braking or lifting deep in a long bend shifts load off the rear, and the hot,
