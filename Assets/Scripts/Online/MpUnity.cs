@@ -99,12 +99,15 @@ public static class Mp
         }
     }
     // "appear offline" (Players page): kept on the phone, sent with each hello (Docs/SAVE-KEYS.md "mp.hide")
+    // cached: read once, so OnGUI never hits PlayerPrefs (a JNI call on Android)
+    static int hideOnline = -1;
     public static bool HideOnline
     {
-        get { return PlayerPrefs.GetInt("mp.hide", 0) == 1; }
+        get { if (hideOnline < 0) hideOnline = PlayerPrefs.GetInt("mp.hide", 0) == 1 ? 1 : 0; return hideOnline == 1; }
         set
         {
-            PlayerPrefs.SetInt("mp.hide", value ? 1 : 0);
+            hideOnline = value ? 1 : 0;
+            PlayerPrefs.SetInt("mp.hide", hideOnline);
             if (rooms is MpRoomsNet net) net.Hello();
         }
     }
