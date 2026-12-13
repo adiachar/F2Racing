@@ -73,11 +73,12 @@ the game loop: GameManager (a partial class; its other parts live with their fea
 ## Diagnostics/ (5 files, 1,636 lines)
 debug-only tools: screenshot mode, performance lab, render stats, frame log
 
-- `DebugShots.cs` (624) automatic in-game screenshots for the WebGL build (Tools/Shots/shoot.py drives it headless).
+- `DebugShots.cs` (670) automatic in-game screenshots for the WebGL build (Tools/Shots/shoot.py drives it headless).
 - `FrameLog.cs` (545) on-device frame-time diagnostics (Settings > GRAPHICS > "Performance graph (debug)", off by default;
 - `PerfLab.cs` (221) on-device performance measurement and one-tap A/B switches (debug only; nothing runs unless the
 - `PerfStats.cs` (316) debug-only render statistics overlay (Settings > GRAPHICS > "Render stats (debug)", or the WebGL shot
-- `ShotCine.cs` (82) cinematic still cameras for the screenshot harness only (DebugShots / Tools/Shots/shoot.py; never in
+- `TreeStudio.cs` (104) screenshot harness only: every card tree in a plain studio (`treestudio=1..3`: conifers, broad-leaf, palms / scrub / forest edges).
+- `ShotCine.cs` (84) cinematic still cameras for the screenshot harness only (DebugShots / Tools/Shots/shoot.py; never in
 
 ## Game/ (0 files, 0 lines)
 
@@ -159,12 +160,13 @@ the picture as a whole: sky, colour grade, lens flare, render scale, Ultra extra
 - `UltraShadow.cs` (292) real sun shadows on the cars and the drivers, at the Ultra and High graphics levels (Adi: "realistic
 - `WeatherFx.cs` (176) rain and tyre spray for Weather.cs, cheap enough for low-end phones.
 
-## Sound/ (5 files, 2,520 lines)
+## Sound/ (6 files; see Docs/SOUND.md)
 engine and rival audio (synthesised), team radio, commentary
 
 - `Commentary.cs` (400) two TV commentators introduce the race and call the start (recorded lines, Tools/Voice).
 - `CommentaryRace.cs` (270) the commentators during the race ("Full race"): passes, the lead, contact, flags, the finish.
-- `EngineAudio.cs` (778) the car's sound, synthesised sample by sample from the physics, with no recorded clips.
+- `EngineVoices.cs` the per-class engine numbers (Rookie / Challenger / Premier); Tools/SoundLab renders them to WAV.
+- `EngineAudio.cs` (~700) the car's sound, synthesised sample by sample from the physics, with no recorded clips.
 - `RivalAudio.cs` (220) the other cars, heard in 3D. Part of EngineAudio (it is mixed inside EngineAudio's audio
 - `TeamRadio.cs` (852) F1-style team radio. The race engineer talks to the player during a race (start, position, gaps,
 
@@ -192,15 +194,15 @@ the circuit and its surroundings, built at load: road, trackside, real-world bui
 - `BakeTint.cs` (36) per-vertex colour detail (ambient occlusion at wall bases, dirt near impacts, crowd and tree variety)
 - `BarrierArt.cs` (335) the barrier textures of the trackside atlas (TracksideArt.Atlas), painted at their full size when the
 - `EnvSurface.cs` (28) keeps the scenery shaders (Ground.shader, Foliage.shader) in step with the graphics level, like
-- `EnvTex.cs` (1899) the scenery's surface textures, painted procedurally at load; where a CC0 photo is present in
-- `Environment.cs` (1524) what the land around each real circuit looks like, as DATA (one EnvDef per circuit id), and the
+- `EnvTex.cs` (1933) the scenery's surface textures, painted procedurally at load; where a CC0 photo is present in
+- `Environment.cs` (1523) what the land around each real circuit looks like, as DATA (one EnvDef per circuit id), and the
 - `FarSkyline.cs` (327) the real far horizon round a circuit (Montseny, the Styrian Alps, the Ardennes ridges, the
 - `Landmarks.cs` (132) hand-placed models (Adi's asset pack: buildings, grandstands, pit modules, gantries, kiosks ... 37
 - `LightBake.cs` (616) lighting worked out once, when the track loads, and stored in the vertex colours.
 - `MapEditMarker.cs` (23) one of Adi's edit markers in the Unity editor (F2Racing > Map Editor, Assets/Editor/F2MapEditor.cs).
 - `MapEdits.cs` (162) Adi's hand edits to a circuit's surroundings, made in the Unity editor with F2Racing > Map Editor
 - `ModelInstancing.cs` (328) GPU instancing for the real model trees and shrubs (ModelLib.cs, Medium / High, circuits with
-- `ModelLib.cs` (468) real, ready-made models (Poly Haven, CC0; see Resources/Models/CREDITS.txt) cut down for phones by
+- `ModelLib.cs` (486) real, ready-made models (Poly Haven, CC0; see Resources/Models/CREDITS.txt) cut down for phones by
 - `PitGarage.cs` (952) every team's garage along the pit lane, its pit box and its pit-wall stand across the lane, and the idle
 - `ProcNoise.cs` (42) the value-noise helpers that load-time texture and mesh code shared as identical copies
 - `RacingLineView.cs` (278) the racing-line guide on the road (GRID Autosport style): chevrons along the optimal line

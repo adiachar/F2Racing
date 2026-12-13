@@ -1494,6 +1494,25 @@ public static class EnvTex
     }
 
     static Texture2D foliage;
+    // Leaf grade (Dec 12, from Gran Turismo references): real crowns read as a deep, muted olive-green with dark gaps
+    // between lit clumps; ours were ~3x as saturated and bright in the gaps. Applied once to the atlas texels at load
+    // (card atlas here, the model trees' leaf half in ModelLib.DecodeAtlas): no cost while racing. Linear colour.
+    // LeafSat: share of the colour kept round the texel's luma; LeafVal: overall level; LeafCon: luma contrast
+    // (lit clumps stay, the shade between them goes darker). Shots: leafsat= leafval= leafcon= (1, 1, 0 = as before).
+    public static float LeafSat = 0.5f, LeafVal = 0.62f, LeafCon = 0f; // (tuned on Spa / Monza against the GT shots: leaf luma p10/50/90 28/39/62 vs 29/38/66)
+    public static void LeafGrade(float[] r, float[] g, float[] b, int from, int to)
+    {
+        if (LeafSat == 1f && LeafVal == 1f && LeafCon == 0f) return;
+        const float Ym = 0.06f; // a typical lit leaf's luma (linear): the contrast pivot
+        for (int i = from; i < to; i++)
+        {
+            float y = 0.2126f * r[i] + 0.7152f * g[i] + 0.0722f * b[i];
+            float k = LeafVal * (LeafCon > 0f && y > 1e-5f ? Mathf.Pow(y / Ym, LeafCon) : 1f);
+            k = Mathf.Min(k, 1.6f); // no blown highlights
+            r[i] = (y + (r[i] - y) * LeafSat) * k; g[i] = (y + (g[i] - y) * LeafSat) * k; b[i] = (y + (b[i] - y) * LeafSat) * k;
+        }
+    }
+
     public static Texture2D Foliage()
     {
         if (foliage != null) return foliage;
@@ -1559,6 +1578,8 @@ public static class EnvTex
                 cr[i] = CardLeaf[k].r * 0.8f; cg[i] = CardLeaf[k].g * 0.8f; cb[i] = CardLeaf[k].b * 0.8f;
             }
         }
+
+        LeafGrade(cr, cg, cb, 0, AW * AH);
 
         // mip chain by hand: colour averaged by coverage (the cut-out fill never darkens the leaves), alpha remapped per
         // cell so each level keeps the full level's coverage at the cut-off (Castano): distant trees neither thin out
