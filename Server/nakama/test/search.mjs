@@ -43,10 +43,13 @@ async function online(who, hello) {
     await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
     let cid = 0; const wait = new Map();
     ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.cid && wait.has(m.cid)) { wait.get(m.cid)(m); wait.delete(m.cid); } };
-    const c = String(++cid);
-    const r = await new Promise((res) => { wait.set(c, res); ws.send(JSON.stringify({ cid: c, rpc: { id: "mp_hello", payload: JSON.stringify(hello || {}) } })); });
-    who.ws = ws;
-    return JSON.parse(r.rpc.payload);
+    const say = async (h) => {
+        const c = String(++cid);
+        const r = await new Promise((res) => { wait.set(c, res); ws.send(JSON.stringify({ cid: c, rpc: { id: "mp_hello", payload: JSON.stringify(h || {}) } })); });
+        return JSON.parse(r.rpc.payload);
+    };
+    who.ws = ws; who.hello = say;
+    return say(hello);
 }
 
 // names share a start so a prefix finds them all
@@ -90,10 +93,30 @@ ok("online list hides h and offline b", r.ok && !names.includes(h.name) && !name
 ok("online count", r.ok && r.online >= 2, r.online);
 r = await rpc(a, "mp_online_list", {});
 ok("not listed to myself", r.ok && !r.rows.some(x => x.n === a.name), r);
-// going offline
+// the game in the background: offline until it says hello again
+await c.hello({ away: true });
+r = await rpc(me, "mp_player_search", { q: c.pid });
+ok("background = offline", r.ok && r.rows[0].on === 0, r);
+await sleep(10500);
+r = await rpc(me, "mp_online_list", {});
+ok("background not in online list", r.ok && !r.rows.some(x => x.n === c.name), r.rows.map(x => x.n));
+await c.hello({});
+r = await rpc(me, "mp_player_search", { q: c.pid });
+ok("back in front = online", r.ok && r.rows[0].on === 1, r);
+// appear offline holds while connected, and after a reconnect that says hide again
+await h.hello({ hide: true });
+r = await rpc(me, "mp_player_search", { q: h.pid });
+ok("appear offline holds", r.ok && r.rows[0].on === 0, r);
+// a quick drop and reconnect doesn't flicker; a closed app goes offline within the grace
 a.ws.close(); await sleep(800);
 r = await rpc(me, "mp_player_search", { q: a.pid });
-ok("closed socket = offline", r.ok && r.rows[0].on === 0, r);
+ok("brief drop still online (no flicker)", r.ok && r.rows[0].on === 1, r);
+await online(a);
+r = await rpc(me, "mp_player_search", { q: a.pid });
+ok("reconnected online", r.ok && r.rows[0].on === 1, r);
+a.ws.close(); await sleep(13000);
+r = await rpc(me, "mp_player_search", { q: a.pid });
+ok("closed app offline after the grace", r.ok && r.rows[0].on === 0, r);
 // the card a row opens
 r = await rpc(me, "mp_card", { id: c.pid });
 ok("tap opens the card", r.ok && r.n === c.name, r);

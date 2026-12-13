@@ -105,6 +105,7 @@ const b0 = await rpc(A, "mp_rank_board", { scope: "near" });
 ok("near board empty before placement", b0.ok && b0.rows.length === 0, b0);
 
 // one ranked race of the given robots: finish times (ms, or "dnf", or "leave"); returns each robot's rk result
+const keepOf = (fin) => fin.findIndex(f => f !== "leave");
 async function race(who, fin, label) {
     const socks = [];
     let id = null;
@@ -140,6 +141,10 @@ async function race(who, fin, label) {
         if (fin[i] === "leave") await socks[i].leave();
         else if (fin[i] === "dnf") socks[i].send(OP.FINISH, { dnf: 1 });
         else if (fin[i] === "cheat") socks[i].send(OP.FINISH, { ms: 10001 });
+    }
+    for (let i = 0; i < who.length; i++) if (fin[i] === "leave") {
+        const sl = await rpc(who[keepOf(fin)], "mp_player_search", { q: who[i].pid });
+        ok(label + " left the room: not racing", sl.ok && sl.rows[0] && sl.rows[0].on !== 2, sl);
     }
     for (const i of idx) {
         const b = Buffer.alloc(20); b.writeFloatLE(10, 4); b.writeFloatLE(10, 8); b.writeFloatLE(5.0, 12); b.writeUInt16LE(5000, 18);

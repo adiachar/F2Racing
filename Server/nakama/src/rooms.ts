@@ -295,6 +295,7 @@ function roomLeave(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunti
         if (v) { if (v.p.sessionId === p.sessionId) { delete s.watch[p.userId]; s.dirty = true; s.labelDirty = true; } continue; }
         const t = s.seats[p.userId];
         if (!t || t.p.sessionId !== p.sessionId) continue;       // removed already, or an older connection
+        nk.localcacheDelete("race:" + p.userId);                  // player search: no longer racing
         // a dropped connection (weak network) keeps the seat for a while; leaving on purpose frees it now
         if (Number(p.reason) === 4 /* PresenceReasonDisconnect (a Go value: compare as a number) */) { t.away = tick; s.dirty = true; }
         else roomRemove(s, d, p.userId, " left");
@@ -589,11 +590,16 @@ function roomBody(payload: string): any {
 function roomRegion(ctx: nkruntime.Context): string { return ctx.env["REGION"] || ""; }
 
 // mp_hello (over the socket): counts this driver as online while the socket is open. {hide: true} is "appear offline"
-// (player search never shows this driver online; kept for a day, sent again on every connect). -> {ok, online, open, region}
+// (player search never shows this driver online; kept for a day, sent again on every connect); {away: true} the game
+// is in the background. -> {ok, online, open, region}
 function rpcHello(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
     const userId = needUser(ctx);
-    if (roomBody(payload).hide === true) nk.localcachePut("hide:" + userId, 1, 86400);
+    const b = roomBody(payload);
+    if (b.hide === true) nk.localcachePut("hide:" + userId, 1, 86400);
     else nk.localcacheDelete("hide:" + userId);
+    // {away: true}: the game went to the background (shown offline until it comes back and says hello again)
+    if (b.away === true) { nk.localcachePut("away:" + userId, 1, 86400); return JSON.stringify({ ok: true }); }
+    nk.localcacheDelete("away:" + userId);
     if (ctx.sessionId) {
         nk.streamUserJoin(userId, ctx.sessionId, ONLINE_STREAM, true, false, "");
         nk.localcacheDelete("rs:stats");          // the count this driver sees includes this driver
@@ -709,8 +715,9 @@ function rpcRoomInvite(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkr
     const b = roomBody(payload);
     const roomId = String(b.room || ""), to = String(b.to || "").replace(/\D/g, "");
     if (to.length !== 10) return JSON.stringify({ ok: false, why: "player" });
-    const rows = nk.sqlQuery("SELECT user_id FROM f2_player WHERE player_code = $1", [Number(to)]);
+    const rows = nk.sqlQuery("SELECT user_id, placeholder FROM f2_player WHERE player_code = $1", [Number(to)]);
     if (!rows.length) return JSON.stringify({ ok: false, why: "player" });
+    if (rows[0].placeholder) return JSON.stringify({ ok: false, why: "closed" });       // a placeholder driver (placeholder.ts)
     const target = String(rows[0].user_id);
     if (!roomId || !nk.matchGet(roomId)) return JSON.stringify({ ok: false, why: "gone" });
     let info: any = null;

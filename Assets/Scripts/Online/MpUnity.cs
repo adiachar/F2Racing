@@ -86,7 +86,18 @@ public static class Mp
 
     // player search, driver cards and friends (made on first use, like the account)
     static MpPlayers players;
-    public static MpPlayers Players { get { if (players == null) players = new MpPlayers(Account.Client); return players; } }
+    public static MpPlayers Players
+    {
+        get
+        {
+            if (players == null)
+            {
+                MpPlayers.StatusTitle = lv => MenuUI.StatusNames[MenuUI.StatusOf(lv)];
+                players = new MpPlayers(Account.Client);
+            }
+            return players;
+        }
+    }
     // "appear offline" (Players page): kept on the phone, sent with each hello (Docs/SAVE-KEYS.md "mp.hide")
     public static bool HideOnline
     {
@@ -120,6 +131,7 @@ public static class Mp
         var go = new GameObject("MpTick");
         UnityEngine.Object.DontDestroyOnLoad(go);
         tick = go.AddComponent<MpTick>();
+        go.AddComponent<MpPause>();
         tick.enabled = false;
         var client = new MpClient(new MpUnityHttp(), cfg, () => Time.realtimeSinceStartupAsDouble);
         tick.Client = client;
@@ -140,6 +152,16 @@ public sealed class MpTick : MonoBehaviour
         if (Realtime != null) Realtime.Poll();
         Client.Tick();
         if (!Client.HasTimers && (Realtime == null || !Realtime.Active)) enabled = false;
+    }
+}
+
+// the game going to the background and back: player search shows the driver offline meanwhile (mp_hello {away}).
+// No Update: Unity calls this only when the app pauses or resumes.
+public sealed class MpPause : MonoBehaviour
+{
+    void OnApplicationPause(bool paused)
+    {
+        if (Mp.RoomsIfMade is MpRoomsNet net) net.Hello(paused);
     }
 }
 

@@ -85,10 +85,11 @@ debug-only tools: screenshot mode, performance lab, render stats, frame log
 ## Game/ (0 files, 0 lines)
 
 
-## Online/ (15 files, 3,594 lines)
+## Online/ (18 files, 4,250 lines)
 multiplayer: the online account, rooms and their screens (Docs/MULTIPLAYER.md). `Net/` is pure C# (namespace F2Online, no UnityEngine; Tools/NetCheck runs it against a server)
 - `MpGoogle.cs` (15) Google sign-in on the phone (an ID token for the server); answers with a line to show until the game's Google sign-in IDs are set up.
-- `MpUnity.cs` (151) the Unity side of the online account: HTTPS through UnityWebRequest, the phone keys in PlayerPrefs ("mp.*"), a tick that runs only while something waits or the rooms' link is up; Mp.Account / Mp.Rooms (the server's rooms, none on the web build) made on first use.
+- `MpUnity.cs` (175) the Unity side of the online account: HTTPS through UnityWebRequest, the phone keys in PlayerPrefs ("mp.*"), a tick that runs only while something waits or the rooms' link is up; Mp.Account / Mp.Rooms / Mp.Players made on first use; Mp.HideOnline; MpPause (background = shown offline).
+- `MpRank.cs` (17) the ranked season's state the menus read (Home's Ranked card); the Multiplayer lane fills it, Version goes up on each change.
 - `Net/MpAccount.cs` (373) the player's online account: guest or Google sign-in, silent sign-in after, the profile, the live name check (MpNameCheck) and name claims, country, sign out and delete.
 - `Net/MpClient.cs` (251) the link to the server (Nakama REST): sessions refreshed before they run out and after a 401, weak-network retries, timers.
 - `Net/MpHttp.cs` (23) what the online code needs from the platform: IMpHttp (one HTTPS request) and IMpStore (strings kept on the phone).
@@ -96,11 +97,13 @@ multiplayer: the online account, rooms and their screens (Docs/MULTIPLAYER.md). 
 - `Net/MpSocket.cs` (321) the live link for rooms: a WebSocket read on a background task into a queue (MpWebSocket) and Nakama's real-time envelopes (MpRealtime: RPCs, join, leave, room messages, ping, reconnect).
 - `Net/MpNames.cs` (74) the racing-name rules the phone checks itself (mirrored from Server/nakama/src/rules.ts) and the line shown for every answer.
 - `Net/MpRoomsNet.cs` (500) the rooms on the real server (IMpRooms): the list and live counts by RPC, a room as a live match (state, chat, notes, race start, results and XP), reconnect and join again.
+- `Net/MpPlayers.cs` (240) player search, online now, a driver's card, friends (add, accept, decline, remove), invites marked per room, the player's own card sent to the server (Server/nakama/src/search.ts, card.ts, friends.ts).
 - `Net/MpRooms.cs` (411) the rooms and events contract for the screens (IMpRooms, rooms, lobby seats, chat, results, events); MpRoomsOff (no server: nothing shown) and MpRoomsMock (test rooms for screenshots only).
 - `UI/MpScreens.cs` (168) the multiplayer screens' entry points for the menus (OpenHub, OpenSignIn, LinkGoogle...) and MpUiHost, which draws the open screen over the menus (switched off when none is open).
 - `UI/MpUi.cs` (173) small drawing pieces shared by the multiplayer screens: page, slanted text field, ping meter, country tag, ready dot, avatar, the room chat panel.
 - `UI/MpUiHub.cs` (194) the Play multiplayer page: the hero (live count, QUICK MATCH, join / host, friends, join by code) and the locked events.
-- `UI/MpUiRooms.cs` (470) the room list, host a room, the room (grid, ready, ghost, invite code, chat) and the result back in the room.
+- `UI/MpUiPlayers.cs` (390) the Players page (search, online now, friends and requests, your Player ID, appear offline) and the driver card popup (MenuUI.DriverCard; invite, add friend, copy ID); its rows are also the room's invite list.
+- `UI/MpUiRooms.cs` (510) the room list, host a room, the room (grid, ready, ghost, chat), its invite sheet (code, friends, search) and the result back in the room.
 - `UI/MpUiSignIn.cs` (239) "Race real drivers" (Google or guest sign-in) and "Pick your racing name" (live check, ideas), with the racer card.
 
 ## People/ (10 files, 3,673 lines)

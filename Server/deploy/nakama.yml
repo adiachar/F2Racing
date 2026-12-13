@@ -10,8 +10,8 @@ session:
 socket:
   max_message_size_bytes: 4096       # the game's messages are small (a chat line is 120 characters)
   max_request_size_bytes: 65536
-  ping_period_ms: 15000
-  pong_wait_ms: 25000
+  ping_period_ms: 10000             # a dead phone (crash, lost signal) is dropped within about 20 s: rooms free
+  pong_wait_ms: 20000               # its seat and player search shows it offline
   outgoing_queue_size: 64
 database:
   max_open_conns: 100

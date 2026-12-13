@@ -28,16 +28,18 @@ function edgeCount(nk: nkruntime.Nakama, userId: string, states: number[]): numb
 function friendTarget(nk: nkruntime.Nakama, payload: string): string | null {
     const id = String(roomBody(payload).id || "").replace(/\D/g, "");
     if (id.length !== 10) return null;
-    const rows = nk.sqlQuery("SELECT user_id FROM f2_player WHERE player_code = $1 AND name IS NOT NULL", [Number(id)]);
-    return rows.length ? String(rows[0].user_id) : null;
+    const rows = nk.sqlQuery("SELECT user_id, placeholder FROM f2_player WHERE player_code = $1 AND name IS NOT NULL", [Number(id)]);
+    if (!rows.length) return null;
+    return rows[0].placeholder ? "closed" : String(rows[0].user_id);
 }
 
-// mp_friend_add: {id} -> {ok, fs} | {ok: false, why: player|self|full|theirs|rate}
+// mp_friend_add: {id} -> {ok, fs} | {ok: false, why: player|self|full|theirs|closed|rate}
 function rpcFriendAdd(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
     const userId = needUser(ctx);
     if (limitFriend(nk, userId)) return JSON.stringify({ ok: false, why: "rate" });
     const target = friendTarget(nk, payload);
     if (!target) return JSON.stringify({ ok: false, why: "player" });
+    if (target === "closed") return JSON.stringify({ ok: false, why: "closed" });       // a placeholder driver
     if (target === userId) return JSON.stringify({ ok: false, why: "self" });
     const st = friendState(nk, userId, target);
     if (st === FS_FRIENDS || st === FS_SENT) return JSON.stringify({ ok: true, fs: st });
@@ -56,7 +58,7 @@ function rpcFriendRemove(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: n
     const userId = needUser(ctx);
     if (limitFriend(nk, userId)) return JSON.stringify({ ok: false, why: "rate" });
     const target = friendTarget(nk, payload);
-    if (!target) return JSON.stringify({ ok: false, why: "player" });
+    if (!target || target === "closed") return JSON.stringify({ ok: false, why: "player" });
     const st = friendState(nk, userId, target);
     if (st === FS_FRIENDS || st === FS_SENT || st === FS_GOT) nk.friendsDelete(userId, ctx.username || "", [target], []);
     return JSON.stringify({ ok: true, fs: FS_NONE });

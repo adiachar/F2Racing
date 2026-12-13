@@ -99,7 +99,7 @@ function rpcCard(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime
     if (limitCard(nk, userId)) return JSON.stringify({ ok: false, why: "rate" });
     const id = String(roomBody(payload).id || "").replace(/\D/g, "");
     if (id.length !== 10) return JSON.stringify({ ok: false, why: "player" });
-    const rows = nk.sqlQuery("SELECT p.user_id, p.player_code, p.name, p.country, c.num, c.helmet, c.avatar, c.bg, c.level, c.dr, c.sr, c.races, c.wins, c.podiums," +
+    const rows = nk.sqlQuery("SELECT p.user_id, p.player_code, p.name, p.country, p.placeholder, c.num, c.helmet, c.avatar, c.bg, c.level, c.dr, c.sr, c.races, c.wins, c.podiums," +
         " c.photo_ver, c.photo_hidden, c.photo IS NOT NULL AS has_photo FROM f2_player p LEFT JOIN f2_card c ON c.user_id = p.user_id WHERE p.player_code = $1", [Number(id)]);
     if (!rows.length) return JSON.stringify({ ok: false, why: "player" });
     const r = rows[0];
@@ -125,7 +125,8 @@ function rpcCard(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime
         level: n(r.level, 1), dr: n(r.dr, 0), sr: n(r.sr, 1), races: n(r.races, 0), wins: n(r.wins, 0), podiums: n(r.podiums, 0),
         rank: rank, badge: badge, photo: photo, hidden: mine && Number(r.photo_hidden) === 1 ? 1 : 0,
         fs: mine ? -1 : (function (f: number) { return f === 3 ? -1 : f; })(friendState(nk, userId, target)),
-        on: mine ? 1 : playerOnline(nk, target)
+        on: mine ? 1 : r.placeholder ? 0 : playerOnline(nk, target),
+        closed: r.placeholder ? 1 : 0                    // a placeholder driver (placeholder.ts): no friend requests or invites
     });
 }
 

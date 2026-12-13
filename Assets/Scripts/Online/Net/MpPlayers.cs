@@ -14,12 +14,13 @@ namespace F2Online
     {
         public string Id = "", Name = "", Country = "";
         public int Online;                 // 0 offline, 1 online, 2 racing
-        public int Level = 1, Status;      // status: 0..5 ROOKIE .. LEGEND (by level)
+        public int Level = 1;
         public int Tier = -1, Div;         // ranked: -1 not placed this season; 0..5 Bronze .. Champion; div 0..2 = III II I
         public int Avatar, Photo;          // card picture 0..7 (255 = custom photo), photo version (0 = none)
         public int Friend = -1;            // -1 none, 0 friends, 1 you asked, 2 they asked you
         public string Sub = "", RankText = "", OnlineText = "", IdText = "";
         public bool Invited;               // sent an invite to the room from this list
+        public bool Closed;                // a placeholder driver: no friend requests or invites (Server placeholder.ts)
     }
 
     public sealed class MpCard
@@ -27,19 +28,18 @@ namespace F2Online
         public string Id = "", Name = "", Country = "";
         public int Num = 1, Helmet, Avatar, Background, Level = 1, Dr, Sr = 1, Races, Wins, Podiums;
         public int Tier = -1, Div, Rp, Photo, Friend = -1, Online;
-        public bool Hidden;
+        public bool Hidden, Closed;        // Closed: a placeholder driver (no friend requests or invites)
         public string IdText = "", OnlineText = "";
     }
 
     public sealed class MpPlayers
     {
-        public static readonly string[] StatusNames = { "ROOKIE", "CLUB", "PRO", "ELITE", "MASTER", "LEGEND" };
-        static readonly int[] StatusLevel = { 1, 10, 25, 40, 60, 80 };
+        // the status title for a level ("ELITE"): the menus' own (MenuUI.StatusNames, set by MpUnity), not a copy here
+        public static Func<int, string> StatusTitle = level => "";
         public static readonly string[] TierNames = { "BRONZE", "SILVER", "GOLD", "PLATINUM", "DIAMOND", "CHAMPION" };
         static readonly string[] Roman = { "III", "II", "I" };
         public const double SearchPause = 0.45;
 
-        public static int StatusOf(int level) { int s = 0; while (s < 5 && level >= StatusLevel[s + 1]) s++; return s; }
         public static string RankName(int tier, int div)
         {
             if (tier < 0) return "UNRANKED";
@@ -127,9 +127,9 @@ namespace F2Online
                     MpPlayerRow p;
                     if (spare.Count > 0) { p = spare[spare.Count - 1]; spare.RemoveAt(spare.Count - 1); } else p = new MpPlayerRow();
                     p.Id = MpJson.Str(o, "id"); p.Name = MpJson.Str(o, "n"); p.Country = MpJson.Str(o, "cc");
-                    p.Online = MpJson.Int(o, "on"); p.Level = MpJson.Int(o, "lv", 1); p.Status = StatusOf(p.Level);
+                    p.Online = MpJson.Int(o, "on"); p.Level = MpJson.Int(o, "lv", 1);
                     p.Tier = MpJson.Int(o, "t", -1); p.Div = MpJson.Int(o, "dv");
-                    p.Avatar = MpJson.Int(o, "av"); p.Photo = MpJson.Int(o, "ph"); p.Friend = MpJson.Int(o, "fs", -1);
+                    p.Avatar = MpJson.Int(o, "av"); p.Photo = MpJson.Int(o, "ph"); p.Friend = MpJson.Int(o, "fs", -1); p.Closed = MpJson.Int(o, "cl") == 1;
                     p.Invited = invited.Contains(p.Id);
                     Strings(p);
                     list.Add(p);
@@ -139,7 +139,7 @@ namespace F2Online
 
         public static void Strings(MpPlayerRow p)
         {
-            p.Sub = (p.Country.Length > 0 ? p.Country + "  ·  " : "") + "LV " + p.Level + "  ·  " + StatusNames[p.Status];
+            p.Sub = (p.Country.Length > 0 ? p.Country + "  ·  " : "") + "LV " + p.Level + "  ·  " + StatusTitle(p.Level);
             p.RankText = RankName(p.Tier, p.Div);
             p.OnlineText = p.Online == 2 ? "RACING" : p.Online == 1 ? "ONLINE" : "OFFLINE";
             p.IdText = SpacedId(p.Id);
@@ -162,7 +162,7 @@ namespace F2Online
                     Helmet = MpJson.Int(j, "helmet"), Avatar = MpJson.Int(j, "avatar"), Background = MpJson.Int(j, "bg"), Level = MpJson.Int(j, "level", 1),
                     Dr = MpJson.Int(j, "dr"), Sr = MpJson.Int(j, "sr", 1), Races = MpJson.Int(j, "races"), Wins = MpJson.Int(j, "wins"),
                     Podiums = MpJson.Int(j, "podiums"), Photo = MpJson.Int(j, "photo"), Friend = MpJson.Int(j, "fs", -1),
-                    Online = MpJson.Int(j, "on"), Hidden = MpJson.Int(j, "hidden") == 1,
+                    Online = MpJson.Int(j, "on"), Hidden = MpJson.Int(j, "hidden") == 1, Closed = MpJson.Int(j, "closed") == 1,
                 };
                 var rk = MpJson.Obj(j, "rank");
                 if (rk != null) { c.Tier = MpJson.Int(rk, "t", -1); c.Div = MpJson.Int(rk, "dv"); c.Rp = MpJson.Int(rk, "rp"); }
@@ -201,6 +201,7 @@ namespace F2Online
                 case "": return "";
                 case "full": return "Your friends list is full";
                 case "theirs": return "Their friends list is full";
+                case "closed": return "Not taking friend requests right now";
                 case "rate": return "Too fast, try again in a moment";
                 case "net": return "No connection";
                 default: return "Couldn't do that";

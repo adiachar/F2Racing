@@ -8,6 +8,7 @@ function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunt
     rankTableInit(nk);
     cardTableInit(nk);
     searchInit(nk);
+    placeholderInit(ctx, logger, nk);
     // hooks.ts (Nakama reads these register calls from InitModule's own body)
     initializer.registerBeforeAuthenticateDevice(beforeAuthDevice);
     initializer.registerBeforeAuthenticateGoogle(beforeAuthGoogle);

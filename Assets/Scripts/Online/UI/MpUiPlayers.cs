@@ -56,7 +56,7 @@ static class MpUiPlayers
         myName = nm;
         int lv = MenuProfile.Level;
         string cc = Mp.Ready ? Mp.Account.Country : "";
-        mySub = (cc.Length > 0 ? cc + "  ·  " : "") + "LV " + lv + "  ·  " + MpPlayers.StatusNames[MpPlayers.StatusOf(lv)];
+        mySub = (cc.Length > 0 ? cc + "  ·  " : "") + "LV " + lv + "  ·  " + MenuUI.StatusNames[MenuUI.StatusOf(lv)];
         myId = Mp.Ready ? MpPlayers.SpacedId(Mp.Account.PlayerId) : "";
         if (Mp.TestRooms) myId = "482 913 0571";
         CardStrings();
@@ -190,7 +190,7 @@ static class MpUiPlayers
             if (MiniButton(no, true)) { btnHit = true; string id = p.Id; Mp.Players.Remove(id, why => { if (why.Length > 0) Note(MpPlayers.FriendSay(why)); }); }
             rx = yes.x - U(10);
         }
-        else if (mode == 2)
+        else if (mode == 2 && !p.Closed)
         {
             var b = new Rect(rx - U(62), row.y + U(5), U(62), row.height - U(10));
             if (p.Invited) UiKit.Text(b, "INVITED", UiKit.HeavyItalic, 8f, UiKit.InkSub, TextAnchor.MiddleCenter);
@@ -365,7 +365,12 @@ static class MpUiPlayers
         UiKit.Text(new Rect(ax + (c.Online > 0 ? U(12) : 0f), y, aw, U(14)), popStatus, UiKit.HeavyItalic, 9f, c.Online > 0 ? UiKit.Fg : UiKit.InkMuted);
         y = cr.y + ch * 0.46f;
         bool me = Mp.Ready && c.Id == Mp.Account.PlayerId;
-        if (!me)
+        if (c.Closed && !me)
+        {
+            UiKit.Text(new Rect(ax, y, aw, U(30)), "Not taking friend requests or invites right now.", UiKit.Semi, 9f, UiKit.InkMuted, TextAnchor.UpperLeft, true);
+            if (UiKit.SlantButton(new Rect(ax, y + U(40), aw * 0.5f, U(30)), "Copy ID", UiKit.Chosen, false, 9.5f)) { GUIUtility.systemCopyBuffer = c.Id; Note("Player ID copied"); }
+        }
+        else if (!me)
         {
             if (UiKit.SlantButton(new Rect(ax, y, aw, U(40)), popInvite, UiKit.Team, true, UiKit.Fit(popInvite, UiKit.HeavyItalic, 13f, aw - U(50), 9f), !making)) Invite(c.Id);
             y += U(48);
@@ -430,7 +435,7 @@ static class MpUiPlayers
     static int shotN;
     static void Add(System.Collections.Generic.List<MpPlayerRow> l, string n, string cc, int lv, int tier, int div, int on, int av, int fs = -1)
     {
-        var r = new MpPlayerRow { Id = (1000000000 + (++shotN) * 7919).ToString(), Name = n, Country = cc, Level = lv, Status = MpPlayers.StatusOf(lv), Tier = tier, Div = div, Online = on, Avatar = av, Friend = fs };
+        var r = new MpPlayerRow { Id = (1000000000 + (++shotN) * 7919).ToString(), Name = n, Country = cc, Level = lv, Tier = tier, Div = div, Online = on, Avatar = av, Friend = fs };
         MpPlayers.Strings(r);
         l.Add(r);
     }

@@ -5,9 +5,11 @@
 //    who is online is read from memory once every ONLINE_LIST_S seconds for everyone; each caller gets a different
 //    slice of it.
 //  * online: 0 offline, 1 online, 2 racing. A driver who chose "appear offline" (mp_hello {hide: true}) shows 0 and is
-//    never listed. Racing is set by rooms.ts for the length of a race (localcache "race:<user>").
+//    never listed. Racing is set by rooms.ts for the length of a race (localcache "race:<user>"), and cleared when the
+//    driver leaves the room. Placeholder drivers (placeholder.ts) are always offline.
 // A row: {id, n, cc, on, lv, t, dv, av, ph}: Player ID, name, country, online, level, ranked tier/division (-1 when not
-// placed this season), card picture (avatar 0..7, 255 = photo), photo version (0 = none) and friend state (friends.ts).
+// placed this season), card picture (avatar 0..7, 255 = photo), photo version (0 = none), friend state (friends.ts) and
+// cl (1: a placeholder driver, closed to friend requests and invites).
 // Tap a row: mp_card {id}.
 
 const SEARCH_MAX = 20;
@@ -20,15 +22,19 @@ function searchInit(nk: nkruntime.Nakama): void {
     nk.sqlExec("CREATE INDEX IF NOT EXISTS f2_player_name_c ON f2_player ((name_key COLLATE \"C\"))", []);
 }
 
+// online: a socket is open (every socket of a user is in that user's notification stream, mode 0) and the game is in
+// front ("away" while it is in the background: mp_hello {away}). A drop shorter than ONLINE_GRACE_S (a phone switching
+// network and reconnecting) doesn't show as offline. Appear offline always wins.
+const ONLINE_GRACE_S = 12;
 function playerOnline(nk: nkruntime.Nakama, userId: string): number {
-    if (nk.localcacheGet("hide:" + userId) === 1) return 0;
-    // every open socket of a user is in the notification stream for that user (mode 0)
-    if (nk.streamCount({ mode: 0, subject: userId }) === 0) return 0;
+    if (nk.localcacheGet("hide:" + userId) === 1 || nk.localcacheGet("away:" + userId) === 1) return 0;
+    if (nk.streamCount({ mode: 0, subject: userId }) > 0) nk.localcachePut("on:" + userId, 1, ONLINE_GRACE_S);
+    else if (nk.localcacheGet("on:" + userId) !== 1) return 0;
     return nk.localcacheGet("race:" + userId) === 1 ? 2 : 1;
 }
 
 const SEARCH_ROW_SQL =
-    "SELECT p.user_id, p.player_code, p.name, p.country, c.level, c.avatar, c.photo_ver, c.photo_hidden, c.photo IS NOT NULL AS has_photo," +
+    "SELECT p.user_id, p.player_code, p.name, p.country, p.placeholder, c.level, c.avatar, c.photo_ver, c.photo_hidden, c.photo IS NOT NULL AS has_photo," +
     " r.rp, r.season, r.games FROM f2_player p LEFT JOIN f2_card c ON c.user_id = p.user_id LEFT JOIN f2_rank r ON r.user_id = p.user_id ";
 
 // st: the caller's friend states by user ID (friends.ts), or null to look them up for these rows
@@ -52,9 +58,9 @@ function searchRows(nk: nkruntime.Nakama, rows: any[], skip: string, st: { [id: 
         const photo = r.has_photo && Number(r.photo_hidden) === 0 ? Number(r.photo_ver) : 0;
         let av = r.avatar === null || r.avatar === undefined ? 0 : Number(r.avatar);
         if (av === CARD_AVATAR_PHOTO && !photo) av = 0;
-        out.push({ id: String(r.player_code), n: r.name, cc: r.country || "", on: playerOnline(nk, uid),
+        out.push({ id: String(r.player_code), n: r.name, cc: r.country || "", on: r.placeholder ? 0 : playerOnline(nk, uid),
             lv: r.level === null || r.level === undefined ? 1 : Number(r.level), t: t, dv: dv, av: av, ph: photo,
-            fs: st[uid] === undefined || st[uid] === 3 ? -1 : st[uid] });
+            fs: st[uid] === undefined || st[uid] === 3 ? -1 : st[uid], cl: r.placeholder ? 1 : 0 });
     }
     return out;
 }
@@ -96,7 +102,7 @@ function rpcOnlineList(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkr
         const ps = nk.streamUserList(ONLINE_STREAM, true, true);
         for (let i = 0; i < ps.length; i++) {
             const u = ps[i].userId;
-            if (seen[u] || nk.localcacheGet("hide:" + u) === 1) continue;
+            if (seen[u] || nk.localcacheGet("hide:" + u) === 1 || nk.localcacheGet("away:" + u) === 1) continue;
             seen[u] = true; all.push(u);
         }
         ids = all.join(",");
