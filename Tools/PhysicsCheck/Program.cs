@@ -81,6 +81,28 @@ if (args.Length > 0 && args[0] == "linedump") // linedump <circuit id> [step m]:
     }
     return;
 }
+if (args.Length > 0 && args[0] == "drszones") // the flat-out runs of every circuit (Rookie car, 36 % downforce) and the DRS / Overtake detection points
+{
+    foreach (var def in FormulaSim.Circuits.All)
+    {
+        var t = def.Build(); var cc = CarConfig.ForClass(2); cc.clA *= 0.36; cc.clAX *= 0.36; var line = RacingLine.Compute(t, cc); int N = t.N;
+        var rule = new OvertakeRule(t, line); var ph = line.phase;
+        int s0 = -1; for (int i = 0; i < N && s0 < 0; i++) if (ph[i] <= 0) s0 = i;
+        var runs = new List<(int start, int len)>(); int bridge = (int)Math.Round(40 / t.ds), st = -1, en = -1;
+        for (int k = 1; k <= N; k++) { int i = (s0 + k) % N; if (ph[i] > 0) { if (st < 0) st = k; else if (k - en > bridge) { runs.Add((st, en - st + 1)); st = k; } en = k; } }
+        if (st >= 0) runs.Add((st, en - st + 1));
+        Console.WriteLine($"{def.id}: lap {t.length:F0} m; Overtake Mode points at {string.Join(", ", rule.points.Select(q => $"{t.pts[q].s:F0} m"))}; DRS points at {string.Join(", ", rule.drsPoints.Select(q => $"{t.pts[q].s:F0} m"))}");
+        foreach (var r in runs.Where(r => r.len * t.ds >= 250).OrderBy(r => r.start))
+        {
+            int a0 = (s0 + r.start) % N, a1 = (s0 + r.start + r.len - 1) % N;
+            // which detection point arms this run: the last one before its end
+            int best = -1, bd = int.MaxValue; foreach (int q in rule.drsPoints) { int d = ((a1 - q) % N + N) % N; if (d < bd) { bd = d; best = q; } }
+            int toStart = ((a0 - best) % N + N) % N; if (toStart > N / 2) toStart -= N;
+            Console.WriteLine($"   flat-out run {t.pts[a0].s,5:F0} to {t.pts[a1].s,5:F0} m ({r.len * t.ds,5:F0} m), top {line.speed[a1] * 3.6,3:F0} km/h: armed by the point {toStart * t.ds,6:F0} m before its start");
+        }
+    }
+    return;
+}
 if (args.Length > 0 && args[0] == "lengths") // each circuit's length and the race laps of every race-distance setting (Commentary.cs: the voiced lap counts)
 {
     var pct = new[] { 10.0, 25, 50, 100 }; var all = new SortedSet<int> { 1, 3, 5, 10 };
@@ -3730,7 +3752,7 @@ if (args.Length > 0 && args[0] == "traffic")
                         }
                         gapEnd = gapM;
                         if (done && backT < 0) { if (gapM < 25) nearSum += 4 * H; if (gapM < 9) closeSum += 4 * H; }
-                        if (fblog && done && backT < 0 && ((int)(tm * 60)) % 20 == 0) Console.WriteLine($"      {cd.id} {aiWho.name.Split(' ')[1]} t {tm - relT:F1} g {gapM:F1} lat {ai.lateral:F1}/{pl.lateral:F1} v {Math.Sqrt(ai.car.vx * ai.car.vx + ai.car.vy * ai.car.vy) * 3.6:F0}/{v * 3.6:F0} ph {line.phase[ai.idx]} | {Dbg(ai).Substring(0, Math.Min(Dbg(ai).Length, 110))}");
+                        if (fblog && done && backT < 0 && ((int)(tm * 60)) % 12 == 0) Console.WriteLine($"      {cd.id} {aiWho.name.Split(' ')[1]} t {tm - relT:F1} g {gapM:F1} lat {ai.lateral:F1}/{pl.lateral:F1} v {Math.Sqrt(ai.car.vx * ai.car.vx + ai.car.vy * ai.car.vy) * 3.6:F0}/{v * 3.6:F0} ph {line.phase[ai.idx]} thr {ai.LastInput.throttle:F2} brk {ai.LastInput.brake:F2} tgt {ai.target * 3.6:F0} plan {ai.PlanSpeed(ai.idx) * 3.6:F0} | {Dbg(ai).Substring(0, Math.Min(Dbg(ai).Length, 110))}");
                         return false;
                     });
                     if (!done) continue;
