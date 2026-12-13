@@ -799,6 +799,7 @@ public partial class GameManager : MonoBehaviour
         double wallDv = 0; // biggest speed change from a barrier hit this frame (m/s), for the haptics
         PerfLab.PhysBegin();
         long physT0 = System.Diagnostics.Stopwatch.GetTimestamp(); int physSteps = 0;
+        bool recOn = !Paused && raceLaps > 0 && !playground && PostRecord; // the race's recording (GameManagerReplay.cs; PostRecord: it ends just past the line)
         while (acc >= H)
         {
             px = car.x; py = car.y; ph = car.heading; pd = car.delta; psi = car.steerIn;
@@ -827,6 +828,7 @@ public partial class GameManager : MonoBehaviour
             if (rivals.Count > 0) StepRivals();
             raceTime += H;
             simTime += H; acc -= H;
+            if (recOn) RecordStep(); // a pose every 1/20 s of race time, at the step itself
             frontSpin += car.vx / car.cfg.wheelRadius * H;
             if (playground) TestBench();
             // spiral guard (Docs/PERF-INVESTIGATION.md): only if the physics of ONE frame has already taken longer than
@@ -894,7 +896,6 @@ public partial class GameManager : MonoBehaviour
         RcFrame(dt); // safety car model, flags, penalties, rival tyre changes (GameManagerRaceControl.cs)
         ProgressTick(dt); // safety rating events, clean laps, overtakes, race rules (GameManagerProgress.cs)
         PracticeFrame(); // practice: lap records, the best lap's ghost (GameManagerPractice.cs)
-        if (!Paused && raceLaps > 0 && !playground && PostRecord) Record(dt, rx, ry, rh, rd); // (PostRecord: the replay ends just past the line)
         UpdateSkids();
         LineFrame(); // the racing-line guide (RacingLineView.cs)
         if (weatherFx != null)
