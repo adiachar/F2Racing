@@ -38,7 +38,7 @@ jobs:
 
   build:
     name: Build ${{ matrix.targetPlatform }}
-    needs: check
+    # (runs alongside the checks: a failing check still fails the run, and the build no longer waits ~1 min for them)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -49,8 +49,12 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: Library
-          key: Library-${{ matrix.targetPlatform }}-${{ hashFiles('Packages/**', 'ProjectSettings/ProjectVersion.txt') }}
-          restore-keys: Library-${{ matrix.targetPlatform }}-
+          # a fresh Library is saved after every build (a key that never changed kept restoring a weeks-old Library, so
+          # every build imported the same textures again); the newest one is restored
+          key: Library-${{ matrix.targetPlatform }}-${{ hashFiles('Packages/**', 'ProjectSettings/ProjectVersion.txt') }}-${{ github.sha }}
+          restore-keys: |
+            Library-${{ matrix.targetPlatform }}-${{ hashFiles('Packages/**', 'ProjectSettings/ProjectVersion.txt') }}-
+            Library-${{ matrix.targetPlatform }}-
       - name: Private assets (licensed files that may not be public; skipped when the secret is not set)
         env:
           ASSETS_TOKEN: ${{ secrets.ASSETS_TOKEN }}
@@ -67,6 +71,7 @@ jobs:
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
           tool-cache: false
+          large-packages: false   # the apt removal took ~2.5 min; the folders it also removes free enough space
       - name: Online server address (repo variables MP_SERVER_URL / MP_SERVER_KEY; unset = online stays off)
         env:
           MP_SERVER_URL: ${{ vars.MP_SERVER_URL }}
@@ -102,15 +107,22 @@ jobs:
           name: F2Racing-${{ matrix.targetPlatform }}
           path: build/${{ matrix.targetPlatform }}
           retention-days: 14
-      # stable download link: every successful build replaces the files on the "latest" release
+
+  # stable download link: once the checks AND both builds pass, the files replace those on the "latest" release
+  publish:
+    name: Publish
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
       - name: Publish to the "latest" release
-        if: success()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd build/${{ matrix.targetPlatform }}
-          if [ "${{ matrix.targetPlatform }}" = "Android" ]; then f=F2Racing.apk; else zip -qr "$RUNNER_TEMP/F2Racing-WebGL.zip" . && f="$RUNNER_TEMP/F2Racing-WebGL.zip"; fi
+          (cd art/F2Racing-WebGL && zip -qr "$RUNNER_TEMP/F2Racing-WebGL.zip" .)
           # main -> "latest"; any other branch (manual run) -> a release named after the branch, so tests never replace "latest"
           tag=latest; [ "${{ github.ref_name }}" != "main" ] && tag="${{ github.ref_name }}"
           gh release view "$tag" -R ${{ github.repository }} >/dev/null 2>&1 || gh release create "$tag" -R ${{ github.repository }} --target "${{ github.sha }}" --title "Build: $tag" --notes "Newest successful build of $tag (updated automatically)." --prerelease
-          gh release upload "$tag" "$f" -R ${{ github.repository }} --clobber
+          gh release upload "$tag" art/F2Racing-Android/F2Racing.apk "$RUNNER_TEMP/F2Racing-WebGL.zip" -R ${{ github.repository }} --clobber
