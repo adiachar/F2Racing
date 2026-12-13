@@ -17,7 +17,8 @@ Changed what you own, added a system or a folder? Fix your line here in the same
 | Menus | `claude/ui-b` | `UI/Menu*.cs`, `UI/UiKit.cs`, `UI/SettingsUI.cs`, `Career/` (Progression, Challenges), `Assets/Resources/Ui/*.png`, `Tools/UiIcons` |
 | Multiplayer | `claude/mp-*` | `Online/` (Net = pure C#, UI = its screens), `UI/MpMenu.cs` (the one seam the menus call), `Server/`, `Tools/NetCheck`, `Docs/MULTIPLAYER.md` |
 | Sound | `claude/project-thread-9u5muw` | `Sound/`, `Tools/SoundLab`, `Docs/SOUND.md` |
-| Tracks, trees, lighting | (graphics lanes) | `World/`, `Rendering/` (except RenderScale perf knobs), shaders in `Assets/Resources/` other than CarPaint |
+| Tracks and road | `claude/project-thread-hribpa` | the road, kerbs, verges, run-offs and gravel (`WorldBuilder` road/verge/strip parts, `RoadSurface.cs`, `Road*.shader`/`Road.cginc`, `Ground.shader`/`Ground.cginc`, `EnvTex` ground/turf), barriers, catch fences and the pit road's surface and lines (`Trackside.cs` barrier/fence/pit-road parts), barrier collision line (`Traffic.Wall`/`WallOffset`, with the Car physics lane told) |
+| Trees, scenery, lighting | (graphics lanes) | the rest of `World/` and `Rendering/` (except RenderScale perf knobs), shaders in `Assets/Resources/` other than CarPaint and the road/ground ones |
 | Logo / store | `claude/project-thread-97z1g2` | `Assets/Icons/`, the website (`gh-pages`) |
 
 ## Where the Dec 13 systems live (one home each: don't build a second one)
