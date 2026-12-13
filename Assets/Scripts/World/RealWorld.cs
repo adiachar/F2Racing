@@ -3139,7 +3139,9 @@ public static class RealWorld
         HillCount = 0;
         if (!HasTerrain || gGround == null || trk == null) return;
         float from = 500f, to = Mathf.Min(RenderSettings.fogEndDistance * 1.02f, gfx <= 1 ? 1500f : 2300f);
-        int cap = gfx <= 1 ? 900 : gfx == 2 ? 1500 : gfx == 3 ? 2400 : 3200;
+        // (Dec 13: a third of the strips, each wider and with fewer points: the A/B on Adi's laptop measured +5 % GPU for
+        // the first version; far hills read the same with fewer, bigger crowns)
+        int cap = gfx <= 1 ? 350 : gfx == 2 ? 550 : gfx == 3 ? 800 : 1100;
         float S = gfx <= 1 ? 30f : gfx == 2 ? 25f : 20f, ch = CanopyHeight();
         float cx = (bbX0 + bbX1) * 0.5f, cz = (bbZ0 + bbZ1) * 0.5f;
         const int NE = 8; var ex = new float[NE]; var ey = new float[NE]; var ez = new float[NE];
@@ -3185,7 +3187,7 @@ public static class RealWorld
         cand.Sort((a, b) => a.d.CompareTo(b.d));
         int nNear = 0; while (nNear < cand.Count && cand[nNear].d < 1000f) nNear++;
         float q = cand.Count <= cap ? 1f : Mathf.Max(0f, (cap - nNear) / (float)Mathf.Max(1, cand.Count - nNear)), acc = 0f;
-        float widen = q < 1f ? Mathf.Min(1.6f, 1f / Mathf.Sqrt(Mathf.Max(0.05f, q))) : 1f; HillCand = cand.Count;
+        float widen = q < 1f ? Mathf.Min(2.2f, 1f / Mathf.Sqrt(Mathf.Max(0.05f, q))) : 1f; HillCand = cand.Count;
         var mb = farMB ?? new MB();
         for (int c = 0; c < cand.Count && HillCount < cap && mb.v.Count < 250000; c++)
         {
@@ -3205,7 +3207,7 @@ public static class RealWorld
             else leaf = Color.Lerp(env.leaf, env.leaf2, r).linear * (0.55f + 0.2f * (float)rnd.NextDouble());
             if (hue < 0.3f) { leaf.r *= 1.15f; leaf.b *= 0.8f; } else if (hue < 0.45f) { leaf.r *= 0.85f; leaf.b *= 1.1f; } // olive / blue-green
             leaf *= 0.9f + 0.2f * Noise(t.x / 70f, t.z / 70f, 307); leaf.a = 1f;
-            TreeLine(mb, new Vector3(t.x, Ground(t.x, t.z) - sink, t.z), along, outward, w, t.h + sink, leaf, rnd, false);
+            TreeLine(mb, new Vector3(t.x, Ground(t.x, t.z) - sink, t.z), along, outward, w, t.h + sink, leaf, rnd, false, 6);
             HillCount++; FarCount++;
         }
         if (mb.tri.Count > 0) farMB = mb;
@@ -3213,9 +3215,9 @@ public static class RealWorld
     // one strip of a far tree line: a base 1 m into the ground, the top two rounded crowns (a notch between them), fanned
     // from the middle of the base; a poplar spike now and then; the face towards the circuit only (Tri1)
     // spiky: spruce, a pointed top on every other point (five across the strip, ~5 m apart) over dips at about half height
-    static void TreeLine(MB b, Vector3 foot, Vector3 along, Vector3 outward, float w, float h, Color leaf, System.Random rnd, bool spiky)
+    // P: points across the top (9; the far hills 6: from 500 m and more the crowns' outline needs no more, and no poplar spike)
+    static void TreeLine(MB b, Vector3 foot, Vector3 along, Vector3 outward, float w, float h, Color leaf, System.Random rnd, bool spiky, int P = 9)
     {
-        const int P = 9;
         var nrm = (outward * 0.55f + Vector3.up).normalized;
         float h1 = h * (0.8f + 0.35f * (float)rnd.NextDouble()), h2 = h * (0.8f + 0.35f * (float)rnd.NextDouble()), split = 0.38f + 0.24f * (float)rnd.NextDouble();
         Color low = leaf * 0.5f, top = leaf * 1.05f; low.a = top.a = 1f;
@@ -3236,7 +3238,7 @@ public static class RealWorld
         Tri1(b, k0 + 2, k0, k0 + 3);
         for (int q = 0; q + 1 < P; q++) Tri1(b, k0 + 2, k0 + 3 + q, k0 + 4 + q);
         Tri1(b, k0 + 2, k0 + 3 + P - 1, k0 + 1);
-        if (rnd.NextDouble() < env.poplar * 0.8f)
+        if (P >= 9 && rnd.NextDouble() < env.poplar * 0.8f)
         {
             float u = 0.2f + 0.6f * (float)rnd.NextDouble(), pw = 1.7f;
             int p0 = b.v.Count; var pc = foot + along * ((u - 0.5f) * w) - outward * 0.5f;
