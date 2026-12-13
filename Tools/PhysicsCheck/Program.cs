@@ -3073,9 +3073,10 @@ if (args.Length > 0 && args[0] == "traffic")
     int tCls = int.Parse(Environment.GetEnvironmentVariable("CLASS") ?? "0");
     bool tDrs = Environment.GetEnvironmentVariable("DRS") == "1";
     bool tPlSees = false;
+    // GAMETYRES=set,wear,fuel (0,2,6.7: Soft, wear x2, 6.7 kg): the game's tyre temperature rules (TyreRules.Strong) and a race fuel load
     // the rivals' gains as the game sets them for this downforce (AiTuning.ForGame); NOLOWAERO=1: the plain trained gains
     AiTuning TTune(int ti) => Environment.GetEnvironmentVariable("NOLOWAERO") == "1" ? AiTuning.For(ti) : AiTuning.ForGame(ti, tCls, tDf * 100);
-    CarConfig TCfg(bool dmg) { var c = tCls > 0 ? CarConfig.ForClass(tCls) : new CarConfig(); c.damage = dmg; c.clA *= tDf; c.clAX *= tDf; if (Environment.GetEnvironmentVariable("ACTIVEAERO") == "0") c.activeAero = false; return c; }
+    CarConfig TCfg(bool dmg) { var c = tCls > 0 ? CarConfig.ForClass(tCls) : new CarConfig(); c.damage = dmg; c.clA *= tDf; c.clAX *= tDf; if (Environment.GetEnvironmentVariable("ACTIVEAERO") == "0") c.activeAero = false; if (Environment.GetEnvironmentVariable("GAMETYRES") is string gt) { var q = gt.Split(','); TyreRules.Strong = true; TyreRules.Apply(c, double.Parse(q[1], CultureInfo.InvariantCulture), true); TyreRules.Fit(c, int.Parse(q[0])); if (q.Length > 2) c.fuelStart = double.Parse(q[2], CultureInfo.InvariantCulture); } return c; }
     var only = Environment.GetEnvironmentVariable("RACEONLY")?.Split(',');
     var defs = FormulaSim.Circuits.All;
     double LatV(Track t, FormulaCar c, int i)
@@ -3841,7 +3842,7 @@ if (args.Length > 0 && args[0] == "traffic")
                 }
                 if (Environment.GetEnvironmentVariable("PACEDUMP") != null) for (int k = 0; k < N; k += 5) Console.WriteLine($"    s {t.pts[k].s,5:F0} R {(Math.Abs(line.curv[k]) < 1e-4 ? 9999 : 1 / line.curv[k]),6:F0} off {line.off[k],5:F2} err {le[k],5:F2} plan {vp[k] * 3.6,4:F0} v {va[k] * 3.6,4:F0} d {(va[k] - vp[k]) * 3.6,5:F1} thr {th[k]:F2} brk {bk[k]:F2}");
                 string[] nm = { "braking", "exit", "straight", "corner" }; double A = ta.Sum(), P = tp.Sum();
-                Console.WriteLine($"  {defs[ti].name,-28} {DriverProfile.Grid[g].name}: best lap {d.bestLap:F2}, driven {A:F2} s vs his plan {P:F2} s ({100 * (A / P - 1):F2} %); line error rms {Math.Sqrt(leS / N):F2} m, max {leM:F2} m");
+                Console.WriteLine($"  {defs[ti].name,-28} {DriverProfile.Grid[g].name}: best lap {d.bestLap:F2}, driven {A:F2} s vs his plan {P:F2} s ({100 * (A / P - 1):F2} %); line error rms {Math.Sqrt(leS / N):F2} m, max {leM:F2} m; tyres F {d.car.tyreTF:F0} R {d.car.tyreTR:F0} C, wear {d.car.wearF:F2}/{d.car.wearR:F2}");
                 for (int c = 0; c < 4; c++) Console.WriteLine($"      {nm[c],-9} {ln[c],5:F0} m: driven {ta[c],6:F2} s, plan {tp[c],6:F2} s, loss {ta[c] - tp[c],5:F2} s, mean throttle {thS[c] / Math.Max(1, ln[c]):F2}");
             }
             return;
@@ -3858,7 +3859,7 @@ if (args.Length > 0 && args[0] == "traffic")
                 if (ev("TLOOKV") != null) tu.lookV *= double.Parse(ev("TLOOKV"), CultureInfo.InvariantCulture);
                 if (ev("TPREV") != null) tu.preview *= double.Parse(ev("TPREV"), CultureInfo.InvariantCulture);
                 if (ev("TBRAKE") != null) tu.brakeUse *= double.Parse(ev("TBRAKE"), CultureInfo.InvariantCulture);
-                var d = new AiDriver(t, line, TCfg(false), DriverProfile.Grid[g], tu, 1, g + 1); int gi = t.GridIndex(0); d.Place(gi, line.off[gi]);
+                var d = new AiDriver(t, line, TCfg(false), DriverProfile.Grid[g], tu, 1, g + 1); int gi = t.GridIndex(0); d.Place(gi, line.off[gi]); if (ev("PSCALE") != null) d.paceScale = double.Parse(ev("PSCALE"), CultureInfo.InvariantCulture);
                 row.Add(Run(t, line, new List<AiDriver> { d }, null, 4 * 200, 3)); if (!double.IsNaN(d.bestLap)) { bestSum += d.bestLap; bestN++; }
             }
             Console.WriteLine($"  {defs[ti].name,-28} solo x{DriverProfile.Grid.Length}: resets {row.resets}, AI 4-wheels-off {row.aiOffT:F1} s ({row.offEvents} times), mean best lap {bestSum / Math.Max(1, bestN):F3} s");
