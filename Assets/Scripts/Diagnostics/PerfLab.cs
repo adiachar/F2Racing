@@ -144,15 +144,19 @@ public static class PerfLab
     // the lead's exact brackets (GameManager.Update physics loop, GameManager.OnGUI): see Docs/COORDINATION.md
     public static void PhysBegin() { physT0 = Stopwatch.GetTimestamp(); }
     public static void PhysEnd() { physAcc += Stopwatch.GetTimestamp() - physT0; exactPhys = true; }
-    public static void GuiBegin() { gmGuiT0 = Stopwatch.GetTimestamp(); }
-    public static void GuiEnd() { gmGuiAcc += Stopwatch.GetTimestamp() - gmGuiT0; exactGui = true; }
+    public static void GuiBegin() { gmGuiT0 = Stopwatch.GetTimestamp(); gmH0 = Heap(); }
+    public static void GuiEnd() { gmGuiAcc += Stopwatch.GetTimestamp() - gmGuiT0; exactGui = true; long h = Heap(); if (h > gmH0) gmB += h - gmH0; }
     public static bool HasPhys => exactPhys;
     public static bool HasGmGui => exactGui;
 
-    internal static void UpdateBegin() { updT0 = Stopwatch.GetTimestamp(); }
-    internal static void UpdateEnd() { updAcc += Stopwatch.GetTimestamp() - updT0; }
-    internal static void GuiFirst() { guiT0 = Stopwatch.GetTimestamp(); }
-    internal static void GuiLast() { guiAcc += Stopwatch.GetTimestamp() - guiT0; }
+    internal static void UpdateBegin() { updT0 = Stopwatch.GetTimestamp(); updH0 = Heap(); }
+    internal static void UpdateEnd() { updAcc += Stopwatch.GetTimestamp() - updT0; long h = Heap(); if (h > updH0) updB += h - updH0; }
+    internal static void GuiFirst() { guiT0 = Stopwatch.GetTimestamp(); guiH0 = Heap(); }
+    internal static void GuiLast() { guiAcc += Stopwatch.GetTimestamp() - guiT0; long h = Heap(); if (h > guiH0) guiB += h - guiH0; }
+    // managed bytes allocated a frame inside the Update and OnGUI brackets (heap growth; a window with a garbage collection
+    // reads low): with PerfStats' alloc= (the whole frame) this says where per-frame garbage comes from (Performance lane)
+    static long updH0, guiH0, gmH0, updB, guiB, gmB; public static int UpdAllocB = -1, GuiAllocB = -1, GmGuiAllocB = -1;
+    static long Heap() => UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong();
 
     static ProfilerRecorder rCpu, rMain, rRender, rGpu; static bool recOn;
     internal static void StartRecorders()
@@ -186,6 +190,7 @@ public static class PerfLab
         if (winT < 0.5f) return;
         float k = (float)(TickMs / Mathf.Max(1, frames));
         UpdateMs = updAcc * k; GuiMs = guiAcc * k; PhysMs = physAcc * k; GmGuiMs = gmGuiAcc * k;
+        UpdAllocB = (int)(updB / Mathf.Max(1, frames)); GuiAllocB = (int)(guiB / Mathf.Max(1, frames)); GmGuiAllocB = (int)(gmB / Mathf.Max(1, frames)); updB = guiB = gmB = 0;
         updAcc = guiAcc = physAcc = gmGuiAcc = 0; frames = 0; winT = 0f;
         CpuMs = Avg(rCpu); MainMs = Avg(rMain); RenderMs = Avg(rRender); GpuMs = Avg(rGpu);
         if (CpuMs <= 0f || GpuMs < 0f)
