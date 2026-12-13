@@ -50,6 +50,11 @@ static class MpUi
         else UiKit.Slant(r, UiKit.Chip);
         float sk = UiKit.SlantW(r.height);
         var fr = new Rect(r.x + sk + U(8), r.y, r.width - 2f * sk - U(14), r.height);
+        // IMGUI gives the n-th text field of a frame the same control ID on every page, and a phone's keyboard keeps
+        // writing to that ID after it closes: the country search ("ind") was the first field too, so it came back as
+        // the racing name (Adi, Dec 13). A zero-size field takes the first ID here, so this one is never the
+        // search's twin.
+        GUI.TextField(new Rect(0f, 0f, 0f, 0f), "", 1, field);
         string s = GUI.TextField(fr, text ?? "", max, field);
         if (!focused && s.Length == 0) UiKit.Text(fr, placeholder, UiKit.HeavyItalic, size, UiKit.InkMuted);
         return s;

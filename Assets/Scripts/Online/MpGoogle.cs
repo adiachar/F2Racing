@@ -37,7 +37,8 @@ public static class MpGoogle
     {
         if (why == "cancel") return "";
         if (why == "none") return "No Google account on this phone. Add one in Settings, or play as guest.";
-        return "Google sign-in failed. Try again, or play as guest.";
+        string code = why != null && why.StartsWith("fail:") ? why.Substring(5) : "?";
+        return "Google sign-in failed (" + code + "). Try again, or play as guest.";
     }
 
     // Java calls this on its own thread; the Waiter hands the answer to the main thread
