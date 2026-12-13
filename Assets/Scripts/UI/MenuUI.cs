@@ -680,8 +680,9 @@ public sealed partial class MenuUI
                 float sx = x + cw * 0.55f + UiKit.Width(bests[i], UiKit.Heavy, fs) + U(6), sw2 = UiKit.StampWidth("FL", 7.5f);
                 // never over the gap ("Winner") on a narrow phone table (Dec 13): keep the stamp left of the gap's text
                 float gapL = x + cw * 0.98f - UiKit.Width(gaps[i], i == 0 ? UiKit.Heavy : UiKit.Body, fs) - U(6);
-                if (sx + sw2 > gapL) sx = Mathf.Max(x + cw * 0.55f, gapL - sw2);
-                UiKit.Stamp(new Rect(sx, y + rh * 0.5f - U(7f), sw2, U(14)), "FL", UiKit.Chosen, UiKit.Fg, 7.5f); // fastest lap
+                if (sx + sw2 > gapL) sx = gapL - sw2;
+                if (sx >= x + cw * 0.55f + UiKit.Width(bests[i], UiKit.Heavy, fs) + U(2)) // no room at all: the bold time alone marks it
+                    UiKit.Stamp(new Rect(sx, y + rh * 0.5f - U(7f), sw2, U(14)), "FL", UiKit.Chosen, UiKit.Fg, 7.5f); // fastest lap
             }
             UiKit.Text(new Rect(x + cw * 0.76f, y, cw * 0.22f, rh), gaps[i], i == 0 ? UiKit.Heavy : UiKit.Body, fs, i == 0 ? UiKit.Fg : UiKit.InkSub, TextAnchor.MiddleRight);
             UiKit.PopAlpha();
