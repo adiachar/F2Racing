@@ -301,8 +301,8 @@ public partial class GameManager
         if (!(main > 0f)) return;
         FrameLog.FtValid = true; FrameLog.FtMain = main; FrameLog.FtRend = rend;
         FrameLog.FtGpu = (float)ftBuf[0].gpuFrameTime; FrameLog.FtWait = (float)ftBuf[0].cpuMainThreadPresentWaitTime;
-        // the CPU governor's hint: this frame's CPU work against the lock's frame time (racing only; menus idle)
-        if (!Paused && !replaying) Thermal.Hint((long)(Mathf.Max(main, rend) * 1e6f), (long)(1e9f / Mathf.Max(1, fpsLock)));
+        // the CPU governor's hint: this frame's CPU work against the lock's frame time (racing and the replay; menus idle)
+        if (!Paused) Thermal.Hint((long)(Mathf.Max(main, rend) * 1e6f), (long)(1e9f / Mathf.Max(1, fpsLock))); // (the replay too: it draws the race as heavily, and its video is filmed at the race's rate)
     }
     void FpsNo120()
     {

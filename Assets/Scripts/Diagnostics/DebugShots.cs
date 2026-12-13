@@ -62,8 +62,9 @@
 //   t        list of times (s) into the story film (story=)                default 1
 //   replay   list of times (s) into the race replay (GameManagerReplay.cs) of a made-up recording (every car along the
 //            racing line from s), paused, from each cam= (tv | chase | cockpit | halo); hud=1 shows its controls
-//   rec      1: the replay's download (Save video) button shows without a phone; with post= past the reveal, a recording to
-//            watch (the Watch race button); 2 with replay=: the Save video card up
+//   rec      1: race videos as on a phone: Settings > Camera > Record races, the replay's download (Save video) button;
+//            with post= past the reveal, a recording to watch (Watch race). 2 + the Save video card (replay=) and the
+//            saved note; 3 the race HUD hidden as Record races films it (Recorded HUD: Hide); 4 the REC badge
 //   pos      the player's finishing place for post= (default 1; > 3: a short podium seen from a TV angle)
 //   postmode full | short (default full; short: slow motion 0-3.6, podium 3.6-16.2 / 3.6-10 out of the top 3)
 //   fly / at / fov / three / overview / yaw: cinematic still cameras (ShotCine.cs)
@@ -474,7 +475,7 @@ public class DebugShots : MonoBehaviour
         int drSet = GetInt(q, "dr", -1); if (drSet >= 0) MenuProfile.SetDr(drSet); // driver rating before the shots (DriverRating.cs)
         string drvName = Get(q, "drvname", ""); if (drvName.Length > 0) MenuProfile.SetName(drvName); // the profile's name / number (the suit's words: SuitName.cs)
         int drvNum = GetInt(q, "drvnum", 0); if (drvNum > 0) MenuProfile.SetNum(drvNum);
-        RaceRecorder.ShotMode = GetInt(q, "rec", 0); // 1: the Save video button shows without a phone, and with post= past the reveal a recording to watch; 2 with replay=: the Save video card up (GameManagerReplay.cs)
+        RaceRecorder.ShotMode = GetInt(q, "rec", 0); // 1: race videos as on a phone (Settings > Camera > Record races, Watch race's download button; with post= past the reveal a recording to watch), 2 + the Save video card (replay=) / the saved note, 3 the HUD hidden as Record races films it, 4 the REC badge (RaceRecorder.cs)
         string menuPage = Get(q, "menu", "").ToLowerInvariant();
         if (menuPage == "helmet") { MenuUI.ShotHelmetFlag = true; menuPage = "driver"; }
         if (menuPage == "welcome" || menuPage == "custom") { MenuUI.ShotFirst = menuPage == "welcome" ? 1 : 2; MenuUI.ShotCustCat = GetInt(q, "custcat", 0); menuPage = "home"; } // first-launch pages (MenuWelcome / MenuCustomize) // (the Helmet page: PlayerHelmet.cs)
