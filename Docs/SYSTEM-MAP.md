@@ -1,0 +1,44 @@
+# System map: which lane owns what (keep this short and current)
+
+Every lane reads this with `Docs/COORDINATION.md` before it starts and before each commit. File-by-file list: `Docs/CODEMAP.md`.
+Changed what you own, added a system or a folder? Fix your line here in the same commit. Need a change in someone else's file? Ask that lane (a request line in COORDINATION), don't edit it.
+
+## Lanes, their branches and what they own
+| Lane | Branch | Owns |
+|---|---|---|
+| Builds and merges (single merger) | `claude/project-thread-hprsk9` | `.github/`, `Assets/Editor/BuildScript.cs`, merging to `main`, this map |
+| Performance | `claude/project-thread-yaei7k` | `Docs/PERFORMANCE.md`, frame pacing, `Rendering/RenderScale.cs` perf knobs, phone profile checks for every UI build |
+| Car physics | (frozen) | `Physics/*`: nobody changes it unless Adi asks; `Tools/PhysicsCheck` golden must stay identical |
+| AI and race flow | `claude/rivals-*` | `Physics/AiDriver.cs`, `Physics/AiRacecraft.cs` (decisions only), `Race/` (race control, penalties, retire) |
+| Cars | `claude/project-thread-cxll40` | `Car/`, `Assets/Resources/CarPaint.shader`, tyres' look |
+| Drivers and people | (driver threads) | `People/`, driver models and suits |
+| Camera | `claude/camera-*` | `Cinematics/` (RaceTape, RaceRecorder, replay, films), race cameras |
+| Race HUD | `claude/project-thread-m7vxpn` | `UI/RaceHud.cs`, results tables (`Cinematics/PostRace.cs` layout) |
+| Menus | `claude/ui-b` | `UI/Menu*.cs`, `UI/UiKit.cs`, `UI/SettingsUI.cs`, `Career/` (Progression, Challenges), `Assets/Resources/Ui/*.png`, `Tools/UiIcons` |
+| Multiplayer | `claude/mp-*` | `Online/` (Net = pure C#, UI = its screens), `UI/MpMenu.cs` (the one seam the menus call), `Server/`, `Tools/NetCheck`, `Docs/MULTIPLAYER.md` |
+| Sound | `claude/project-thread-9u5muw` | `Sound/`, `Tools/SoundLab`, `Docs/SOUND.md` |
+| Tracks, trees, lighting | (graphics lanes) | `World/`, `Rendering/` (except RenderScale perf knobs), shaders in `Assets/Resources/` other than CarPaint |
+| Logo / store | `claude/project-thread-97z1g2` | `Assets/Icons/`, the website (`gh-pages`) |
+
+## Where the Dec 13 systems live (one home each: don't build a second one)
+Ranked, driver card, challenges, badges, Players page and friends are on `claude/ui-b` and `claude/mp-ranked-*` until they merge (checked Dec 13: both merge cleanly on main together and compile).
+
+| System | Game side | Server side | Owner |
+|---|---|---|---|
+| Ranked seasons (points, tiers, divisions, placement, shield, reset) | state the menus read: `Online/MpRank.cs` (filled only by Multiplayer); Home Ranked card `UI/MenuRanked.cs` | `Server/nakama/src/ranked.ts`, `rankrules.ts` | Multiplayer (rules, data), Menus (card look) |
+| Rank badges and medals | `UiKit.Badge` in `UI/UiKit.cs`, `Assets/Resources/Ui/UiBadges.png` (built by `Tools/UiIcons`) | none | Menus |
+| Rank-change animation (not built yet) | build it in `UI/MenuRanked.cs` on `UiKit.Badge`, reading `MpRank` (animate only while it moves) | none | Menus |
+| Driver card | drawn once by `UI/MenuCard.cs` / `MenuUI.DriverCard`; lobby, results and Players page reuse it | `Server/nakama/src/card.ts` (look, career numbers, photo, report and hide) | Menus (drawing), Multiplayer (data) |
+| Player search, online now, online status, appear offline | `Online/Net/MpPlayers.cs` (data), `Online/UI/MpUiPlayers.cs` (Players page) | `Server/nakama/src/search.ts` | Multiplayer |
+| Friends (request, accept, decline, remove) | `Online/Net/MpPlayers.cs`, `Online/UI/MpUiPlayers.cs` | `Server/nakama/src/friends.ts` (Nakama's friend graph) | Multiplayer |
+| Accounts (guest placeholder account, Google sign-in, delete account) | `Online/Net/MpAccount.cs`, `Online/MpGoogle.cs`, `Online/UI/MpUiSignIn.cs`, `MpUiAccount.cs` | Nakama auth (`Server/deploy`) | Multiplayer |
+| Challenges (daily, weekly, streak) and XP | `Career/Challenges.cs` (logic, save keys), `UI/MenuChallenges.cs` (page), Home chip in `MenuHome.cs` | none (seeded by date) | Menus |
+| Driver rating (DR / SR), levels | `Career/Progression.cs` | none | Menus |
+| Race recording and replay | `Cinematics/RaceTape.cs`, `RaceRecorder.cs`, `GameManagerReplay.cs` | none | Camera |
+
+## Rules every lane keeps
+- One system, one home: before adding a class, search CODEMAP and this map. Menus never talk to the server directly: only through `UI/MpMenu.cs` and the `Online/` read-only state (e.g. `MpRank`).
+- New file: in its feature's folder, with a one-line header comment, and a CODEMAP line in the same commit.
+- New save key: listed in `Docs/SAVE-KEYS.md` (`CompileCheck -- keys`). Never rename one.
+- Before asking for a merge: SyntaxCheck, CompileCheck (Android and WebGL), keys check, branch build with 0 `Shader error|Invalid Bytecode|error CS`; PhysicsCheck golden and guards if you touched anything near the game loop; `Tools/NetCheck` and `Server/nakama` `npm run build` + `node test/rules.test.mjs` if you touched `Online/` or `Server/`.
+- UI changes also need the Performance lane's low-end phone numbers before merging (standing rule at the top of COORDINATION).
