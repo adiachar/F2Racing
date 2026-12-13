@@ -31,7 +31,7 @@ public sealed partial class MenuUI
         float y = f.top;
         UiKit.Kicker(new Rect(x0, y, U(200), U(14)), "Challenges", UiKit.Team, 8.6f);
         UiKit.Text(new Rect(x0, y + U(13), W * 0.5f, U(30)), "Daily and weekly", UiKit.HeavyItalic, 21f, UiKit.Fg);
-        float cw = Mathf.Min(U(200), W * 0.28f), ch = U(30);
+        float cw = Mathf.Clamp(W * 0.28f, U(170), U(200)), ch = U(30);   // 4:3: at least room for the days and the five steps
         var chip = new Rect(x1 - cw, y + U(8), cw, ch);
         UiKit.Slant(chip, UiKit.Chip);
         float sk = UiKit.SlantW(ch), cx = chip.x + sk + U(8);
@@ -87,24 +87,28 @@ public sealed partial class MenuUI
         ChIcon(new Rect(tile.x + U(6), tile.y + U(6), ts - U(12), ts - U(12)), done ? IcCheck : it.kind, claimed ? UiKit.InkSub : UiKit.Fg);
         float tx = tile.xMax + U(10);
         float rx = r.xMax - sk - U(10) - bw, tw = rx - tx - U(10);
+        // narrow (4:3 tablets): the reward drops to a small pill in the bottom-right corner, the title gets the full width
+        bool narrow = tw < U(120);
+        float subW = tw;
+        if (narrow) { bw = U(62); bh = U(17); rx = r.xMax - sk * 0.25f - U(8) - bw; tw = r.xMax - sk - U(8) - tx; subW = rx - tx - U(6); }
         Color ink = claimed ? UiKit.InkSub : UiKit.Fg;
         UiKit.Text(new Rect(tx, r.y + U(4), tw, U(18)), it.title, UiKit.HeavyItalic, UiKit.Fit(it.title, UiKit.HeavyItalic, 12f, tw, 9f), ink);
-        UiKit.Text(new Rect(tx, r.y + U(21), tw, U(13)), it.sub, UiKit.Body, 8.8f, UiKit.InkSub);
-        float mw = tw * 0.62f, frac = it.target > 0 ? (float)it.prog / it.target : 0f;
+        UiKit.Text(new Rect(tx, r.y + U(21), subW, U(13)), it.sub, UiKit.Body, UiKit.Fit(it.sub, UiKit.Body, 8.8f, subW, 7f), UiKit.InkSub);
+        float mw = (narrow ? subW - U(34) : tw * 0.62f), frac = it.target > 0 ? (float)it.prog / it.target : 0f;
         UiKit.Meter(new Rect(tx, r.y + U(38.5f), mw, Mathf.Max(2f, Mathf.Round(U(4f)))), frac, done ? ChGreen : UiKit.Team);
         UiKit.Text(new Rect(tx + mw + U(8), r.y + U(33), U(60), U(14)), it.count, UiKit.Heavy, 8.8f, UiKit.InkSub);
-        var br = new Rect(rx, r.center.y - bh * 0.5f, bw, bh);
+        var br = narrow ? new Rect(rx, r.yMax - U(6) - bh, bw, bh) : new Rect(rx, r.center.y - bh * 0.5f, bw, bh);
         if (it.Claimable)
         {
             float gs = bh * 3.2f; UiKit.Rays(new Rect(br.center.x - gs * 0.5f, br.center.y - gs * 0.5f, gs, gs), ChGreen, 0.5f, true);   // a soft glow round the reward
-            if (UiKit.SlantButton(br, "Claim", ChGreen, false, 10f)) Challenges.Claim(weekly, idx);
+            if (UiKit.SlantButton(br, "Claim", ChGreen, false, narrow ? 8.4f : 10f)) Challenges.Claim(weekly, idx);
         }
         else if (claimed) { UiKit.Slant(br, ChGreenDim); UiKit.Text(br, "CLAIMED", UiKit.Heavy, 8.2f, UiKit.InkSub, TextAnchor.MiddleCenter); }
         else
         {
             UiKit.Slant(br, UiKit.Chosen);
             ChIcon(new Rect(br.x + UiKit.SlantW(bh) + U(2), br.center.y - U(6), U(12), U(12)), IcBolt, new Color(0.95f, 0.80f, 0.35f));
-            UiKit.Text(new Rect(br.x + U(14), br.y, br.width - U(14), br.height), it.reward, UiKit.HeavyItalic, weekly ? 10.5f : 9.5f, UiKit.Fg, TextAnchor.MiddleCenter);
+            UiKit.Text(new Rect(br.x + U(14), br.y, br.width - U(14), br.height), it.reward, UiKit.HeavyItalic, narrow ? 8.4f : weekly ? 10.5f : 9.5f, UiKit.Fg, TextAnchor.MiddleCenter);
         }
     }
 

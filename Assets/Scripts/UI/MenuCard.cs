@@ -183,13 +183,17 @@ public sealed partial class MenuUI
         float ix = x0 + cw + U(48), iw = x1 - ix, y = f.top - U(6);
         UiKit.Kicker(new Rect(ix, y, iw, U(14)), "Your card", UiKit.Team, 8.6f);
         UiKit.Text(new Rect(ix, y + U(13), iw, U(30)), "Picture and background", UiKit.HeavyItalic, UiKit.Fit("Picture and background", UiKit.HeavyItalic, 21f, iw, 13f), UiKit.Fg);
-        // pictures: eight made-up portraits and "your photo" (needs the online upload: not yet)
+        // pictures: eight made-up portraits and "your photo" (needs the online upload: not yet). A narrow column (4:3)
+        // wraps them onto two rows rather than shrinking them to specks
         y += U(52);
         UiKit.Kicker(new Rect(ix, y, iw, U(13)), "Picture", 8f);
-        float gap = U(8), ps = Mathf.Min(U(54), (iw - 8f * gap) / 9f);
+        float gap = U(8);
+        int pc = Mathf.Clamp(Mathf.FloorToInt((iw + gap) / (U(44) + gap)), 3, CardPictures + 1);
+        float ps = Mathf.Min(U(54), (iw - (pc - 1) * gap) / pc);
+        int prow = (CardPictures + pc) / pc;
         for (int i = 0; i <= CardPictures; i++)
         {
-            var r = new Rect(ix + i * (ps + gap), y + U(16), ps, ps);
+            var r = new Rect(ix + (i % pc) * (ps + gap), y + U(16) + (i / pc) * (ps + gap), ps, ps);
             if (i == CardPictures)
             {
                 UiKit.Rect(r, UiKit.Chip, 6f);
@@ -202,14 +206,19 @@ public sealed partial class MenuUI
             if (sel) UiKit.Rect(new Rect(r.x - U(3), r.y - U(3), r.width + U(6), r.height + U(6)), UiKit.Fg, 8f);
             CardPicture(new Rect(r.x + pr * U(2), r.y + pr * U(2), r.width - pr * U(4), r.height - pr * U(4)), i);
         }
-        // backgrounds: unlocked by status (a lock and the status that opens it on the rest)
-        y += U(16) + ps + U(22);
+        // backgrounds: unlocked by status (a lock and the status that opens it on the rest). Each sits in a slot wide enough
+        // for its name; a narrow column puts them on two rows
+        y += U(16) + prow * (ps + gap) + U(14);
         UiKit.Kicker(new Rect(ix, y, iw, U(13)), "Background", 8f);
-        float bh = Mathf.Min(f.foot - (y + U(16)) - U(30), U(120)), bw = bh * CardAspect, bgap = Mathf.Max(U(6), (iw - 6f * bw) / 5f);
-        if (6f * bw + 5f * bgap > iw) { bw = (iw - 5f * U(8)) / 6f; bh = bw / CardAspect; bgap = U(8); }
+        int bc = Mathf.Clamp(Mathf.FloorToInt(iw / U(86)), 2, CardBackgrounds);
+        int brow = (CardBackgrounds + bc - 1) / bc;
+        float slotW = iw / bc, rowH = (f.foot - (y + U(16)) - U(6)) / brow;
+        float bh = Mathf.Min(U(120), rowH - U(38)), bw = Mathf.Min(bh * CardAspect, slotW - U(14));
+        bh = bw / CardAspect;
         for (int i = 0; i < CardBackgrounds; i++)
         {
-            var r = new Rect(ix + i * (bw + bgap), y + U(16), bw, bh);
+            float sx0 = ix + (i % bc) * slotW, sy0 = y + U(16) + (i / bc) * (bh + U(38));
+            var r = new Rect(sx0 + (slotW - bw) * 0.5f, sy0, bw, bh);
             bool open = BackgroundStatus[i] <= c.status, sel = c.background == i;
             if (UiKit.Press(r, open, out float pr) && open) SetCardBackground(i);
             int st = BackgroundStatus[i];
@@ -221,11 +230,13 @@ public sealed partial class MenuUI
             CardBackground(ir, i);
             if (!open) UiKit.PopAlpha();
             if (!open) UiKit.Glyph(new Rect(r.center.x - U(9), r.center.y - U(9), U(18), U(18)), lockGlyph, UiKit.Fg);
-            UiKit.Text(new Rect(r.x - bgap * 0.5f, r.yMax + U(4), r.width + bgap, U(14)), BackgroundNames[i], UiKit.HeavyItalic, 8.4f, open ? UiKit.Fg : UiKit.InkSub, TextAnchor.MiddleCenter);
-            float es = U(13), tw = UiKit.Width(st == 0 ? "FREE" : StatusNames[st], UiKit.Heavy, 7f);
+            string bn = BackgroundNames[i];
+            UiKit.Text(new Rect(sx0, r.yMax + U(4), slotW, U(14)), bn, UiKit.HeavyItalic, UiKit.Fit(bn, UiKit.HeavyItalic, 8.4f, slotW - U(4), 6.5f), open ? UiKit.Fg : UiKit.InkSub, TextAnchor.MiddleCenter);
+            string sn = st == 0 ? "FREE" : StatusNames[st];
+            float es = U(13), tw = UiKit.Width(sn, UiKit.Heavy, 7f);
             float sx = r.center.x - (es + U(3) + tw) * 0.5f;
             StatusEmblem(new Rect(sx, r.yMax + U(19), es, es), st);
-            UiKit.Text(new Rect(sx + es + U(3), r.yMax + U(19), tw + U(4), es), st == 0 ? "FREE" : StatusNames[st], UiKit.Heavy, 7f, st == 0 ? UiKit.InkSub : StatusInk(st));
+            UiKit.Text(new Rect(sx + es + U(3), r.yMax + U(19), tw + U(4), es), sn, UiKit.Heavy, 7f, st == 0 ? UiKit.InkSub : StatusInk(st));
         }
         UiKit.PopAlpha();
         if (UiKit.Link(new Rect(x1 - U(110), f.actY - U(22), U(110), U(44)), "Done  ›", "", true, 13f, TextAnchor.MiddleRight)) Back();
