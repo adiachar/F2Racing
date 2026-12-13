@@ -23,10 +23,14 @@ services:
       db:
         condition: service_healthy
     entrypoint: ["/bin/sh", "-ec"]
-    # migrate the database, then start; every secret comes from .env on the command line, none from files in git
+    # migrate the database, then start; every secret comes from .env on the command line, none from files in git.
+    # google_auth.client_ids takes ONE id per flag (a comma list is read as a single id and every Google sign-in gets 401),
+    # so the loop passes the flag once for each id in GOOGLE_CLIENT_IDS (web client + Android client).
     command:
       - >
         /nakama/nakama migrate up --database.address "nakama:${DB_PASSWORD}@db:5432/nakama" &&
+        G="" &&
+        for id in $$(echo "${GOOGLE_CLIENT_IDS}" | tr ',' ' '); do G="$$G --google_auth.client_ids $$id"; done &&
         exec /nakama/nakama --config /nakama/data/nakama.yml
         --database.address "nakama:${DB_PASSWORD}@db:5432/nakama"
         --socket.server_key "${SERVER_KEY}"
@@ -38,7 +42,7 @@ services:
         --console.signing_key "${CONSOLE_KEY}"
         --runtime.env "REGION=${REGION}"
         --runtime.env "GOOGLE_CLIENT_IDS=${GOOGLE_CLIENT_IDS}"
-        --google_auth.client_ids "${GOOGLE_CLIENT_IDS}"
+        $$G
     volumes:
       - ./nakama.yml:/nakama/data/nakama.yml:ro
       - ./modules:/nakama/data/modules:ro
