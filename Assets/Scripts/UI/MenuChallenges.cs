@@ -6,6 +6,17 @@ using UnityEngine;
 public sealed partial class MenuUI
 {
     const string KeyChallenges = "challenges";
+    // the icons (Resources/Ui/UiChallenges.png, 4x4 cells, white; Tools/UiIcons/build_challenge_icons.py): a challenge's kind is its cell
+    const int IcFlame = 8, IcSun = 9, IcCalendar = 10, IcCheck = 11, IcBolt = 12;
+    static Texture2D icTex;
+    static void ChIcon(Rect r, int cell, Color ink)
+    {
+        var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        if (icTex == null) { icTex = Resources.Load<Texture2D>("Ui/UiChallenges"); if (icTex == null) return; }
+        var oc = GUI.color; GUI.color = UiKit.TintOf(ink);
+        GUI.DrawTextureWithTexCoords(r, icTex, new Rect((cell % 4) * 0.25f, 1f - (cell / 4 + 1) * 0.25f, 0.25f, 0.25f));
+        GUI.color = oc;
+    }
     static readonly Color ChGreen = new Color(0.37f, 0.62f, 0.43f), ChGreenDim = new Color(0.24f, 0.36f, 0.28f);
 
     void DrawChallengesPage()
@@ -20,21 +31,25 @@ public sealed partial class MenuUI
         float y = f.top;
         UiKit.Kicker(new Rect(x0, y, U(200), U(14)), "Challenges", UiKit.Team, 8.6f);
         UiKit.Text(new Rect(x0, y + U(13), W * 0.5f, U(30)), "Daily and weekly", UiKit.HeavyItalic, 21f, UiKit.Fg);
-        float cw = Mathf.Min(U(230), W * 0.3f), ch = U(30);
+        float cw = Mathf.Min(U(200), W * 0.28f), ch = U(30);
         var chip = new Rect(x1 - cw, y + U(8), cw, ch);
         UiKit.Slant(chip, UiKit.Chip);
         float sk = UiKit.SlantW(ch), cx = chip.x + sk + U(8);
-        UiKit.Kicker(new Rect(cx, chip.y, U(50), ch), "Streak", 8.2f);
+        ChIcon(new Rect(cx - U(2), chip.center.y - U(11), U(22), U(22)), IcFlame, Challenges.Streak > 0 ? new Color(0.89f, 0.55f, 0.27f) : UiKit.InkMuted);
         string ss = Challenges.StreakStr; float sw = UiKit.Width(ss, UiKit.HeavyItalic, 12.5f);
-        UiKit.Text(new Rect(cx + U(52), chip.y, sw + U(4), ch), ss, UiKit.HeavyItalic, 12.5f, UiKit.Fg);
-        if (Challenges.StreakBonusStr.Length > 0) UiKit.Text(new Rect(chip.xMax - sk - U(8) - U(70), chip.y, U(70), ch), Challenges.StreakBonusStr, UiKit.Heavy, 9f, UiKit.InkSub, TextAnchor.MiddleRight);
+        UiKit.Text(new Rect(cx + U(24), chip.y, sw + U(4), ch), ss, UiKit.HeavyItalic, 12.5f, UiKit.Fg);
+        // five steps to the full bonus: one lit per day (2 % XP each)
+        float px = chip.xMax - sk - U(8) - 5f * U(11) + U(3);
+        for (int i = 0; i < 5; i++) UiKit.Slant(new Rect(px + i * U(11), chip.center.y - U(3), U(8), U(6)), i < Challenges.Streak ? ChGreen : UiKit.PaperTrack);
 
         // ---- the two columns
         float gap = U(24), dw = Mathf.Round(W * 0.40f), ww = W - dw - gap;
         float hy = f.top + U(52), cy = hy + U(18), chH = U(48), cg = U(7);
-        UiKit.Kicker(new Rect(x0, hy, dw * 0.5f, U(14)), "Daily", 8.6f);
+        ChIcon(new Rect(x0, hy - U(1), U(16), U(16)), IcSun, UiKit.InkSub);
+        UiKit.Kicker(new Rect(x0 + U(21), hy, dw * 0.5f, U(14)), "Daily", 8.6f);
         UiKit.Text(new Rect(x0, hy, dw, U(14)), Challenges.DailyLeft, UiKit.Medium, 8.6f, UiKit.InkSub, TextAnchor.MiddleRight);
-        UiKit.Kicker(new Rect(x0 + dw + gap, hy, ww * 0.5f, U(14)), "Weekly", 8.6f);
+        ChIcon(new Rect(x0 + dw + gap, hy - U(1), U(16), U(16)), IcCalendar, UiKit.InkSub);
+        UiKit.Kicker(new Rect(x0 + dw + gap + U(21), hy, ww * 0.5f, U(14)), "Weekly", 8.6f);
         UiKit.Text(new Rect(x0 + dw + gap, hy, ww, U(14)), Challenges.WeeklyLeft, UiKit.Medium, 8.6f, UiKit.InkSub, TextAnchor.MiddleRight);
         for (int i = 0; i < Challenges.Count; i++)
         {
@@ -52,33 +67,50 @@ public sealed partial class MenuUI
     void ChallengeCard(Rect r, Challenges.Item it, bool weekly, int idx)
     {
         bool done = it.Done, claimed = it.claimed;
-        UiKit.Slant(r, claimed ? Color.Lerp(UiKit.Chip, UiKit.Paper, 0.35f) : UiKit.Chip);
-        float sk = UiKit.SlantW(r.height), tx = r.x + sk + U(12), bw = U(78), bh = U(26);
+        // states: waiting for the reward = lifted, with a green edge (the one place green draws the eye); claimed = sunk; else plain
+        UiKit.Slant(r, claimed ? Color.Lerp(UiKit.Chip, UiKit.Paper, 0.35f) : it.Claimable ? Color.Lerp(UiKit.Chip, ChGreen, 0.14f) : UiKit.Chip);
+        if (it.Claimable) UiKit.Rect(new Rect(r.x + UiKit.SlantW(r.height) * 0.5f - U(1), r.y + U(8), Mathf.Max(2f, Mathf.Round(U(2.5f))), r.height - U(16)), ChGreen);
+        float sk = UiKit.SlantW(r.height), bw = U(78), bh = U(26), ts = r.height - U(14);
+        var tile = new Rect(r.x + sk + U(8), r.y + U(7), ts, ts);   // the icon tile: the kind, green and a check once finished
+        UiKit.Rect(tile, claimed ? ChGreenDim : done ? ChGreen : UiKit.Chosen, U(5));
+        ChIcon(new Rect(tile.x + U(6), tile.y + U(6), ts - U(12), ts - U(12)), done ? IcCheck : it.kind, claimed ? UiKit.InkSub : UiKit.Fg);
+        float tx = tile.xMax + U(10);
         float rx = r.xMax - sk - U(10) - bw, tw = rx - tx - U(10);
         Color ink = claimed ? UiKit.InkSub : UiKit.Fg;
         UiKit.Text(new Rect(tx, r.y + U(4), tw, U(18)), it.title, UiKit.HeavyItalic, UiKit.Fit(it.title, UiKit.HeavyItalic, 12f, tw, 9f), ink);
         UiKit.Text(new Rect(tx, r.y + U(21), tw, U(13)), it.sub, UiKit.Body, 8.8f, UiKit.InkSub);
         float mw = tw * 0.62f, frac = it.target > 0 ? (float)it.prog / it.target : 0f;
-        UiKit.Meter(new Rect(tx, r.y + U(39), mw, Mathf.Max(2f, Mathf.Round(U(3f)))), frac, done ? ChGreen : UiKit.Team);
+        UiKit.Meter(new Rect(tx, r.y + U(38.5f), mw, Mathf.Max(2f, Mathf.Round(U(4f)))), frac, done ? ChGreen : UiKit.Team);
         UiKit.Text(new Rect(tx + mw + U(8), r.y + U(33), U(60), U(14)), it.count, UiKit.Heavy, 8.8f, UiKit.InkSub);
         var br = new Rect(rx, r.center.y - bh * 0.5f, bw, bh);
         if (it.Claimable) { if (UiKit.SlantButton(br, "Claim", ChGreen, false, 10f)) Challenges.Claim(weekly, idx); }
         else if (claimed) { UiKit.Slant(br, ChGreenDim); UiKit.Text(br, "CLAIMED", UiKit.Heavy, 8.2f, UiKit.InkSub, TextAnchor.MiddleCenter); }
-        else { UiKit.Slant(br, UiKit.Chosen); UiKit.Text(br, it.reward, UiKit.Heavy, 9f, UiKit.Fg, TextAnchor.MiddleCenter); }
+        else
+        {
+            UiKit.Slant(br, UiKit.Chosen);
+            ChIcon(new Rect(br.x + UiKit.SlantW(bh) + U(2), br.center.y - U(6), U(12), U(12)), IcBolt, new Color(0.95f, 0.80f, 0.35f));
+            UiKit.Text(new Rect(br.x + U(14), br.y, br.width - U(14), br.height), it.reward, UiKit.HeavyItalic, weekly ? 10.5f : 9.5f, UiKit.Fg, TextAnchor.MiddleCenter);
+        }
     }
 
-    // Home: a small chip under the next-race card, "TODAY  Daily challenges  1 / 3" (tap: the Challenges page)
+    // Home: a small chip under the next-race card (tap: the Challenges page). Three steps = the day's three challenges (a lit
+    // step per finished one); a reward waiting turns it green with "Claim" (the only time it shouts); all claimed: quiet
     bool ChallengeChip(Rect r)
     {
         bool hit = UiKit.Press(r, true, out float pd);
         Challenges.Refresh();
-        UiKit.Slant(r, Color.Lerp(UiKit.Chip, UiKit.ChipHi, pd));
+        bool ready = Challenges.HasReward, allDone = Challenges.DoneToday >= Challenges.Count && !ready;
+        Color bg = ready ? Color.Lerp(UiKit.Chip, ChGreen, 0.20f) : UiKit.Chip;
+        UiKit.Slant(r, Color.Lerp(bg, UiKit.ChipHi, pd));
         float sk = UiKit.SlantW(r.height), x = r.x + sk + U(12);
-        UiKit.Rect(new Rect(x - U(2), r.y + U(9), Mathf.Max(2f, Mathf.Round(U(2.5f))), r.height - U(18)), Challenges.HasReward ? UiKit.Team : UiKit.PaperTrack);
-        UiKit.Kicker(new Rect(x + U(8), r.y, U(40), r.height), "Today", 8.2f);
-        UiKit.Text(new Rect(x + U(48), r.y, r.width * 0.5f, r.height), "Daily challenges", UiKit.HeavyItalic, 11f, UiKit.Fg);
-        UiKit.Text(new Rect(r.xMax - sk - U(30) - U(70), r.y, U(70), r.height), Challenges.TodayStr, UiKit.HeavyItalic, 11.5f, UiKit.Fg, TextAnchor.MiddleRight);
-        UiKit.Icon(new Rect(r.xMax - sk - U(22), r.center.y - U(5), U(10), U(10)), UiKit.IconNext, UiKit.InkSub);
+        UiKit.Kicker(new Rect(x, r.y, U(40), r.height), "Today", ready ? UiKit.Fg : UiKit.InkSub, 8.2f);
+        string label = ready ? "Reward ready" : allDone ? "All done today" : "Daily challenges";
+        UiKit.Text(new Rect(x + U(42), r.y, r.width * 0.5f, r.height), label, UiKit.HeavyItalic, 11f, allDone ? UiKit.InkSub : UiKit.Fg);
+        float rx = r.xMax - sk - U(14);
+        if (ready) { UiKit.Text(new Rect(rx - U(60), r.y, U(60), r.height), "CLAIM \u203a", UiKit.HeavyItalic, 10.5f, ChGreen, TextAnchor.MiddleRight); rx -= U(66); }
+        else UiKit.Icon(new Rect(rx - U(10), r.center.y - U(5), U(10), U(10)), UiKit.IconNext, UiKit.InkSub);
+        float stepW = U(13), px = (ready ? rx : rx - U(18)) - 3f * stepW;
+        for (int i = 0; i < Challenges.Count; i++) UiKit.Slant(new Rect(px + i * stepW, r.center.y - U(3.5f), U(10), U(7)), i < Challenges.DoneToday ? ChGreen : UiKit.PaperTrack);
         return hit;
     }
 }
