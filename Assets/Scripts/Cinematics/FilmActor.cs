@@ -106,6 +106,8 @@ public sealed class FilmActor
         }
         return off;
     }
+    // a hand closed on a thing another film holds for him (PostRace: the cup's stem / base): HandOn, after Tick
+    public float Grip(bool left, Vector3 target, Vector3 palmWant, Vector3 fingWant, float w, Vector3 pole) => HandOn(left, target, palmWant, fingWant, w, pole);
     // the palm centre where the hand really is (the wrist plus the fingers' axis)
     Vector3 PalmAt(bool left) { Transform H = rig.b[left ? People.JHandL : People.JHandR]; return H.position + H.rotation * (left ? finL : finR) * (0.075f * rig.scale); }
     static void Turn(Transform b, float deg, Vector3 axis) { b.rotation = Quaternion.AngleAxis(deg, axis) * b.rotation; }

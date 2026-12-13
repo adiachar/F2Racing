@@ -22,6 +22,7 @@ public partial class GameManager
         string ov = DebugShots.Get(q, "overview", "");
         if (ov.Length > 0) shotOverview = DebugShots.GetF(q, "overview", 50f);
         shotYaw = DebugShots.GetF(q, "yaw", 0f);
+        shotStudio = DebugShots.GetInt(q, "treestudio", 0); // treestudio=1..3: the card trees in a plain studio (TreeStudio.cs)
     }
 
     static bool TryVec(string s, ref Vector3 v)
@@ -52,6 +53,7 @@ public partial class GameManager
     void ShotCamera(Transform tr)
     {
         if (FilmKerbCamera()) return; // film=race kcam= (ShotRaceFilm.cs)
+        if (TreeStudioCamera(tr)) return; // treestudio= (TreeStudio.cs)
         if (cam == null || (!shotFly && shotOverview < 0f)) return;
         if (shotOverview >= 0f)
         {

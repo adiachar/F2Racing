@@ -169,6 +169,7 @@ public partial class GameManager
         WorldBuilder.ShotEdgeGrass = DebugShots.GetF(q, "edgeg", 1f); // edgeg=: the grass growing over the run-off strip's edge, brighter / darker (tuning shots)
         WorldBuilder.ShotEdgeOff = (int)DebugShots.GetF(q, "edget", 0f);   // edget= bits: 1 no dry lawn edge, 2 no turf panels, 4 no verge tint on the strip, 8 no tone drift (A/B, far-row counts)
         WorldBuilder.ShotDryPale = DebugShots.GetF(q, "drymode", 1f) < 0.5f; // drymode=0: the lawn's dry edge paler (brightening tint) instead of only yellower
+        EnvTex.LeafSat = DebugShots.GetF(q, "leafsat", EnvTex.LeafSat); EnvTex.LeafVal = DebugShots.GetF(q, "leafval", EnvTex.LeafVal); EnvTex.LeafCon = DebugShots.GetF(q, "leafcon", EnvTex.LeafCon); // the leaf grade (EnvTex.LeafGrade; 1,1,0 = before)
         EnvTex.ShotNat = DebugShots.GetF(q, "gnat", EnvTex.ShotNat); EnvTex.ShotR = DebugShots.GetF(q, "gr", EnvTex.ShotR); EnvTex.ShotB = DebugShots.GetF(q, "gb", EnvTex.ShotB); // the lawn's colour: share of the natural grass ratio, its red and blue per green (tuning shots)
         CarModel.ShotFlap = DebugShots.GetF(q, "flap", -1f); // flap=0..1: every car's rear wing that far open (CarModelFlap.cs; physics frozen in shots)
         if (q.ContainsKey("flapt") || q.ContainsKey("flapm") || q.ContainsKey("flaplift") || q.ContainsKey("flapmlift")) // flapt= / flapm= (deg), flaplift= / flapmlift= (cm): how far the top / middle flap opens (CarModelFlap.cs)
