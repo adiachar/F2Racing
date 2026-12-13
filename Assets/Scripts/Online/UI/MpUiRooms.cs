@@ -478,9 +478,10 @@ static class MpUiRooms
 
     // ---- "+ Invite": the room code, friends (online first) with Invite on each, and a search for any driver
     static string inviteTyped = "", inviteRoom = "";
+    static bool inviteSearch;
     static void OpenInvite()
     {
-        inviteOpen = true; inviteTyped = ""; GUIUtility.keyboardControl = 0;
+        inviteOpen = true; inviteTyped = ""; inviteSearch = false; GUIUtility.keyboardControl = 0;
         var l = Mp.Rooms.Lobby;
         string room = l != null ? l.Room.Id : "";
         if (room != inviteRoom) { inviteRoom = room; Mp.Players.ClearInvited(); }
@@ -496,7 +497,7 @@ static class MpUiRooms
         if (p.Version != inviteVer)
         {
             inviteVer = p.Version;
-            inviteHead = inviteTyped.Trim().Length > 0 ? "RESULTS  ·  " + p.Results.Count : "FRIENDS  ·  " + p.FriendsOnline + " ONLINE";
+            inviteHead = inviteSearch ? "RESULTS  ·  " + p.Results.Count : "FRIENDS  ·  " + p.FriendsOnline + " ONLINE";
         }
         var e = Event.current;
         if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape) { e.Use(); inviteOpen = false; return; }
@@ -515,15 +516,15 @@ static class MpUiRooms
         }
         y += U(30);
         string t = MpUi.Field(new Rect(x, y, iw, U(28)), inviteTyped, 16, "Search any driver", 10.5f);
-        if (t != inviteTyped) { inviteTyped = t; p.Type(t); inviteVer = -1; }
+        if (t != inviteTyped) { inviteTyped = t; inviteSearch = t.Trim().Length > 0; p.Type(t); inviteVer = -1; }
         y += U(36);
         UiKit.Kicker(new Rect(x, y, iw, U(12)), inviteHead, 7.6f);
         y += U(14);
-        var list = inviteTyped.Trim().Length > 0 ? p.Results : p.FriendsList;
+        var list = inviteSearch ? p.Results : p.FriendsList;
         var lr = new Rect(x - U(8), y, iw + U(8), c.yMax - U(40) - y);
-        MpUiPlayers.Rows(lr, list, null, null, 2, inviteTyped.Trim().Length == 0);
-        if (list.Count == 0 || (inviteTyped.Trim().Length == 0 && p.Friends == 0))
-            UiKit.Text(new Rect(x, y + U(4), iw, U(30)), inviteTyped.Trim().Length > 0 ? (p.Problem.Length > 0 ? p.Problem : p.Busy ? "Searching..." : "No driver by that name or ID")
+        MpUiPlayers.Rows(lr, list, null, null, 2, !inviteSearch);
+        if (list.Count == 0 || (!inviteSearch && p.Friends == 0))
+            UiKit.Text(new Rect(x, y + U(4), iw, U(30)), inviteSearch ? (p.Problem.Length > 0 ? p.Problem : p.Busy ? "Searching..." : "No driver by that name or ID")
                 : "No friends yet. Search a driver, or share the room code.", UiKit.Semi, 9f, UiKit.InkMuted, TextAnchor.UpperLeft, true);
         if (UiKit.Link(new Rect(x, c.yMax - U(38), U(90), U(36)), "‹  Close", null, true, 10f)) inviteOpen = false;
     }

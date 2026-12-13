@@ -216,7 +216,14 @@ namespace F2Online
             SetInvited(Results, id); SetInvited(OnlineList, id); SetInvited(FriendsList, id);
             Fire();
         }
-        static void SetInvited(List<MpPlayerRow> l, string id) { for (int i = 0; i < l.Count; i++) if (l[i].Id == id) l[i].Invited = true; }
+        public bool IsInvited(string id) { return invited.Contains(id); }
+        public void UnmarkInvited(string id)
+        {
+            invited.Remove(id);
+            SetInvited(Results, id, false); SetInvited(OnlineList, id, false); SetInvited(FriendsList, id, false);
+            Fire();
+        }
+        static void SetInvited(List<MpPlayerRow> l, string id, bool on = true) { for (int i = 0; i < l.Count; i++) if (l[i].Id == id) l[i].Invited = on; }
         public void ClearInvited() { invited.Clear(); ClearInvited(Results); ClearInvited(OnlineList); ClearInvited(FriendsList); }
         static void ClearInvited(List<MpPlayerRow> l) { for (int i = 0; i < l.Count; i++) l[i].Invited = false; }
 

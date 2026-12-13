@@ -12,6 +12,7 @@ static class MpUiPlayers
     static float U(float v) { return UiKit.U(v); }
 
     static string typed = "";
+    static bool searching;                   // the box has a name or an ID in it (set when it changes, not per frame)
     static int tab;                          // 0 online now, 1 friends
     static float scroll, refreshAt;
     static int ver = -1;
@@ -21,7 +22,7 @@ static class MpUiPlayers
 
     internal static void Open()
     {
-        typed = ""; tab = 0; scroll = 0f; popupId = "";
+        typed = ""; searching = false; tab = 0; scroll = 0f; popupId = "";
         var p = Mp.Players;
         p.Type("");
         if (Mp.TestRooms) { ShotData(); return; }
@@ -87,10 +88,10 @@ static class MpUiPlayers
         float x0 = f.x0 + U(10), lw = f.w * 0.56f, y = f.head + U(2);
         // search
         string t = MpUi.Field(new Rect(x0, y, lw, U(32)), typed, 16, "Name or Player ID", 12f);
-        if (t != typed) { typed = t; scroll = 0f; p.Type(t); }
+        if (t != typed) { typed = t; searching = t.Trim().Length > 0; scroll = 0f; p.Type(t); }
         y += U(44);
         var listR = new Rect(x0 - U(6), y + U(30), lw + U(6), f.foot - y - U(30));
-        if (typed.Trim().Length > 0)
+        if (searching)
         {
             UiKit.Text(new Rect(x0, y, lw, U(22)), resultsHead, UiKit.HeavyItalic, 13f, UiKit.Fg);
             if (p.Problem.Length > 0) UiKit.Text(new Rect(x0, y + U(30), lw, U(16)), p.Problem, UiKit.Semi, 9f, UiKit.InkMuted);
@@ -279,7 +280,13 @@ static class MpUiPlayers
     {
         var rooms = Mp.Rooms;
         if (Mp.TestRooms) { Mp.Players.MarkInvited(id); return; }
-        if (rooms.Lobby != null) { rooms.Invite(id, why => { if (why.Length == 0) { Mp.Players.MarkInvited(id); Note("Invite sent"); } else Note(MpRooms.Say(why)); }); return; }
+        if (rooms.Lobby != null)
+        {
+            if (Mp.Players.IsInvited(id)) return;              // a second tap before the answer sends nothing
+            Mp.Players.MarkInvited(id);
+            rooms.Invite(id, why => { if (why.Length == 0) Note("Invite sent"); else { Mp.Players.UnmarkInvited(id); Note(MpRooms.Say(why)); } });
+            return;
+        }
         if (making) return;
         making = true;
         string nm = Mp.Account.Name.Length > 0 ? Mp.Account.Name : "My";
@@ -403,7 +410,7 @@ static class MpUiPlayers
     internal static void Shot(string screen)
     {
         tab = screen == "friends" ? 1 : 0;
-        if (screen == "card") { typed = "ve"; OpenCard("7310442190"); }
+        if (screen == "card") { typed = "ve"; searching = true; OpenCard("7310442190"); }
     }
 
     static void ShotData()
