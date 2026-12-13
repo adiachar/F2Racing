@@ -52,6 +52,7 @@ public class EngineAudio : MonoBehaviour
     public volatile int surface;               // 0 asphalt, 1 kerb, 2 grass, 3 gravel
     public volatile float wet;                 // 0 dry, 0.5 damp, 1 wet (raining)
     const float Volume = 0.55f;
+    const float EngineLevel = 0.63f;            // engine (with turbo, MGU-K, rivals) against tyres and effects: -4 dB (Adi, Dec 13: too loud by default)
     // volume settings, 0..1 (GameManager, Audio tab): everything, engine (with turbo, MGU-K and the rivals' engines),
     // tyres, and effects (wind, whooshes, kerbs, gravel, grass)
     public volatile float masterVol = 1, engineVol = 1, tyreVol = 1, fxVol = 1;
@@ -353,7 +354,7 @@ public class EngineAudio : MonoBehaviour
         float chunkSec = frames / fs;
         float tRpm = Mathf.Clamp(Fin(rpm, 4000), 1500, 16000), tThr = Mathf.Clamp01(Fin(throttle, 0)), sp = Mathf.Max(0, Fin(speed, 0)), red = Mathf.Max(3000, Fin(redline, 12000));
         bool mute = muted;
-        float vMaster = Mathf.Clamp01(masterVol) * Volume, vEng = Mathf.Clamp01(engineVol) * Mathf.Clamp01(voiceDuck), vTyre = Mathf.Clamp01(tyreVol), vFx = Mathf.Clamp01(fxVol);
+        float vMaster = Mathf.Clamp01(masterVol) * Volume, vEng = Mathf.Clamp01(engineVol) * Mathf.Clamp01(voiceDuck) * EngineLevel, vTyre = Mathf.Clamp01(tyreVol), vFx = Mathf.Clamp01(fxVol);
         // no Feed for a while (replay, a long stall): fade everything out
         int fseq = feedSeq; bool fed = fseq != 0;
         if (fseq != lastFeed) { lastFeed = fseq; staleN = 0; } else staleN += frames;
