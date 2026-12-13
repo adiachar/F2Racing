@@ -6,7 +6,8 @@ Profile: the WebGL build at Low graphics, 1280x576, with the page's CPU slowed x
 the game's own CPU time rises x4.3), so the script and UI times are about what a low-end phone CPU spends. It opens
 the menu pages (DebugShots menu=...) and a race with the HUD (Monza, 21 rivals) with stats=1, and reads the PERF_STATS
 lines (PerfStats.cs): UI time (the game's OnGUI: menus or race HUD), scripts' Update, draw calls, texture / mesh
-memory, the managed heap and the GC count. The GPU frame rate is not measurable here (software GPU); draws and
+memory, the managed heap, the GC count and the managed bytes allocated a frame (statsovl=0: the stats overlay is
+not drawn, because its own long text makes ~30-110 KB of garbage a frame and would hide the game's own). The GPU frame rate is not measurable here (software GPU); draws and
 memory are exact, the times vary by a few tenths of a ms between runs (run twice, or use --runs 2).
 
   python3 Tools/PerfAudit/lowend.py --build /path/web.zip --out /tmp/le                 # table
@@ -34,7 +35,7 @@ def run(args, name, extra, k, build=None, tag=""):
     build = build or args.build
     out = os.path.join(args.out, f"{tag}{re.sub(r'[^a-z0-9]+', '_', name.lower())}_{k}")
     cmd = [sys.executable, "-I", SHOOT, "--out", out, "--quality", "Low", "--w", args.size.split("x")[0], "--h", args.size.split("x")[1], "--settle", "8",
-           "--cpu-throttle", str(args.throttle), "--param", "stats=1"] + extra + (["--build", build] if build else [])
+           "--cpu-throttle", str(args.throttle), "--param", "stats=1", "statsovl=0"] + extra + (["--build", build] if build else [])
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1800)
     rows = []
     try:
