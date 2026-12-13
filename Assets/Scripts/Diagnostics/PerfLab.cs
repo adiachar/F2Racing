@@ -149,14 +149,20 @@ public static class PerfLab
     public static bool HasPhys => exactPhys;
     public static bool HasGmGui => exactGui;
 
-    internal static void UpdateBegin() { updT0 = Stopwatch.GetTimestamp(); updH0 = Heap(); }
-    internal static void UpdateEnd() { updAcc += Stopwatch.GetTimestamp() - updT0; long h = Heap(); if (h > updH0) updB += h - updH0; }
-    internal static void GuiFirst() { guiT0 = Stopwatch.GetTimestamp(); guiH0 = Heap(); }
-    internal static void GuiLast() { guiAcc += Stopwatch.GetTimestamp() - guiT0; long h = Heap(); if (h > guiH0) guiB += h - guiH0; }
-    // managed bytes allocated a frame inside the Update and OnGUI brackets (heap growth; a window with a garbage collection
-    // reads low): with PerfStats' alloc= (the whole frame) this says where per-frame garbage comes from (Performance lane)
-    static long updH0, guiH0, gmH0, updB, guiB, gmB; public static int UpdAllocB = -1, GuiAllocB = -1, GmGuiAllocB = -1;
+    internal static void UpdateBegin() { updT0 = Stopwatch.GetTimestamp(); Phase(4); }
+    internal static void UpdateEnd() { updAcc += Stopwatch.GetTimestamp() - updT0; Phase(0); }
+    internal static void GuiFirst() { guiT0 = Stopwatch.GetTimestamp(); if (Time.frameCount != guiFrame) { guiFrame = Time.frameCount; Phase(3); } }
+    internal static void GuiLast() { guiAcc += Stopwatch.GetTimestamp() - guiT0; }
+    internal static void LateBegin() { Phase(1); }
+    internal static void LateEnd() { Phase(2); }
+    // managed bytes allocated a frame in each phase of the frame (heap growth; a window with a garbage collection reads
+    // low): 0 Update scripts, 1 coroutines after Update, 2 LateUpdate scripts, 3 rendering (cameras, image effects),
+    // 4 OnGUI, end of frame and input; and the GameManager OnGUI alone. With PerfStats' alloc= (the whole frame) this says
+    // where per-frame garbage comes from (Performance lane)
+    static long phH = -1, gmH0, gmB; static int guiFrame = -1; static readonly long[] phB = new long[5];
+    public static readonly int[] PhAllocB = { -1, -1, -1, -1, -1 }; public static int GmGuiAllocB = -1;
     static long Heap() => UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong();
+    static void Phase(int ended) { long h = Heap(); if (phH >= 0 && h > phH) phB[ended] += h - phH; phH = h; }
 
     static ProfilerRecorder rCpu, rMain, rRender, rGpu; static bool recOn;
     internal static void StartRecorders()
@@ -190,7 +196,8 @@ public static class PerfLab
         if (winT < 0.5f) return;
         float k = (float)(TickMs / Mathf.Max(1, frames));
         UpdateMs = updAcc * k; GuiMs = guiAcc * k; PhysMs = physAcc * k; GmGuiMs = gmGuiAcc * k;
-        UpdAllocB = (int)(updB / Mathf.Max(1, frames)); GuiAllocB = (int)(guiB / Mathf.Max(1, frames)); GmGuiAllocB = (int)(gmB / Mathf.Max(1, frames)); updB = guiB = gmB = 0;
+        for (int i = 0; i < 5; i++) { PhAllocB[i] = (int)(phB[i] / Mathf.Max(1, frames)); phB[i] = 0; }
+        GmGuiAllocB = (int)(gmB / Mathf.Max(1, frames)); gmB = 0;
         updAcc = guiAcc = physAcc = gmGuiAcc = 0; frames = 0; winT = 0f;
         CpuMs = Avg(rCpu); MainMs = Avg(rMain); RenderMs = Avg(rRender); GpuMs = Avg(rGpu);
         if (CpuMs <= 0f || GpuMs < 0f)
@@ -213,6 +220,7 @@ public class PerfLabEarly : MonoBehaviour
 {
     void Awake() { useGUILayout = false; } // no Layout pass (it allocates two layout groups per frame)
     void Update() { PerfLab.UpdateBegin(); }
+    void LateUpdate() { PerfLab.LateBegin(); }
     void OnGUI() { PerfLab.GuiFirst(); }
 }
 [DefaultExecutionOrder(32000)]
@@ -220,6 +228,6 @@ public class PerfLabLate : MonoBehaviour
 {
     void Awake() { useGUILayout = false; }
     void Update() { PerfLab.UpdateEnd(); }
-    void LateUpdate() { PerfLab.Frame(); PerfLab.EndFrame(); }
+    void LateUpdate() { PerfLab.LateEnd(); PerfLab.Frame(); PerfLab.EndFrame(); }
     void OnGUI() { PerfLab.GuiLast(); }
 }

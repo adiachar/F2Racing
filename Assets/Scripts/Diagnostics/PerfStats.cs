@@ -273,7 +273,8 @@ public class PerfStats : MonoBehaviour
         sb.Append("  heap=").Append((UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong() / 1048576f).ToString("0.0")).Append('/')
           .Append((UnityEngine.Profiling.Profiler.GetMonoHeapSizeLong() / 1048576f).ToString("0.0")).Append("MB gcs=").Append(System.GC.CollectionCount(0));
         long ab = 0; int af = 0; for (int k = 0; k < 8; k++) { ab += allocB[k]; af += allocF[k]; }
-        sb.Append(" alloc=").Append(af > 0 ? (ab / af).ToString() : "n/a").Append("B/f upd=").Append(PerfLab.UpdAllocB).Append(" gui=").Append(PerfLab.GuiAllocB).Append(" hud=").Append(PerfLab.GmGuiAllocB);
+        sb.Append(" alloc=").Append(af > 0 ? (ab / af).ToString() : "n/a").Append("B/f upd=").Append(PerfLab.PhAllocB[0]).Append(" co=").Append(PerfLab.PhAllocB[1]).Append(" late=").Append(PerfLab.PhAllocB[2])
+          .Append(" rnd=").Append(PerfLab.PhAllocB[3]).Append(" gui=").Append(PerfLab.PhAllocB[4]).Append(" hud=").Append(PerfLab.GmGuiAllocB);
         // frame timing (PerfLab.cs): Unity's CPU / main / render thread / GPU ms, and our own script brackets
         sb.Append("  ms cpu=").Append(Ms(PerfLab.CpuMs)).Append(" main=").Append(Ms(PerfLab.MainMs)).Append(" render=").Append(Ms(PerfLab.RenderMs)).Append(" gpu=").Append(Ms(PerfLab.GpuMs));
         sb.Append("  scripts update=").Append(Ms(PerfLab.UpdateMs)).Append(" ongui=").Append(Ms(PerfLab.GuiMs));
