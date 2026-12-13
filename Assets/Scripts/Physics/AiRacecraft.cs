@@ -177,6 +177,7 @@ namespace FormulaSim
         bool ersDefPl;                    // this think: the player is close behind and closing (he defends with the battery too)
         bool ersVsPlayer;                 // this think: the car he is attacking is the player (Adi: rivals use boost / OT on him)
         public int overtakesMade, defMoves, divesMade, attacksMade;   // completed passes, defensive moves, dives, attacks (diagnostics)
+        const double TowReach = 45, TowOff = 2.5, TowLead = 3.0, TowCurv = 0.0015;   // into the tow: this close behind (m), him this far off the racing line at most (m)
         const double FollowK = 0.8, FollowKPl = 0.6;   // the car ahead is expected to keep at least this share of the coming corner's slowest speed (a rival / the player)
         public readonly int[] attackEnds = new int[6];   // how attacks ended: 0 past him, 1 door closed, 2 not gaining, 3 dive without overlap, 4 gave way, 5 lost sight
         public int CraftMode => mode;
@@ -750,9 +751,22 @@ namespace FormulaSim
             }
             else
             {
-                // free: back to the line as before (the bounds below keep the room for the cars beside)
-                offsetTarget *= Math.Max(0, 1 - dt * 0.8);
-                WindowClamp(v);
+                // into the tow (Adi, Dec 13): on a straight, the nearest car ahead within reach of its slipstream and on or
+                // only slightly off the racing line (up to TowOff m): right behind him, where the tow is strongest, to set
+                // up the pass, rather than beside his wake on my own line. Well off the line he keeps his lane to himself:
+                // my own line (and past him on it)
+                int tw = -1; double tg = TowReach;
+                if (line.phase[idx] > 0 && !inBend && brakeDist > v * TowLead && (lap >= 2 || seen <= 2) && !noPass && !blueFlag)
+                    for (int c = 0; c < seen; c++) if (sGap[c] > CarLen && sGap[c] < tg) { tg = sGap[c]; tw = c; }
+                if (tw >= 0 && !sPl[tw]) tw = -1;   // (the player only: between rivals it changed nothing but cost the faster one his runs, 22 races)
+                if (tw >= 0 && Math.Abs(sDOff[tw]) <= TowOff && Math.Abs(sDOffT[tw] - sDOff[tw]) < 0.5 && Math.Abs(line.curv[sIdx[tw]]) < TowCurv
+                    && Math.Abs(line.curv[(idx + (int)(v * 1.5 / track.ds)) % N]) < TowCurv && Math.Abs(line.curv[(idx + (int)(v * 2.5 / track.ds)) % N]) < TowCurv) { offsetTarget = sDOff[tw]; WindowClamp(v, 1.0, 35, 4.5); }
+                else
+                {
+                    // free: back to the line as before (the bounds below keep the room for the cars beside)
+                    offsetTarget *= Math.Max(0, 1 - dt * 0.8);
+                    WindowClamp(v);
+                }
             }
             {
                 double roomN = Room(idx);

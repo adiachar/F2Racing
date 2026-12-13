@@ -1143,7 +1143,7 @@ public partial class CarModel : MonoBehaviour
         {
             // brake dust builds up slowly with hard (hot) braking; never quite black
             dust[k] = Mathf.Min(0.65f, dust[k] + dt * 0.004f * Mathf.Clamp01((brakeT[k] - 350f) / 650f));
-            var glow = BrakeGlow(brakeT[k]);
+            var glow = Color.black; // no brake glow on the wheel's side (Adi, Dec 13: "Don't make the tire side red when braking"); BrakeGlow kept for a look-back
             // material writes only when the value moved (a cold disc stays black for most of a lap; dust creeps)
             if (glow == glowSet[k] && Mathf.Abs(dust[k] - dustSet[k]) < 0.002f) continue;
             glowSet[k] = glow; dustSet[k] = dust[k];

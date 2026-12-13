@@ -16,7 +16,7 @@
 //  * Results: your position as the giant italic number with the accent bar, points / championship tags, the race data,
 //    the timing table (the fastest lap tagged FL, time penalties "+5s" in a small bad tint) and beside it the driver's
 //    progress (MenuProgress.cs: +XP, the XP line filling, level up, the ratings and why).
-//    "Replay" (last 60 s, TV cameras) / "Menu" (Home) / "Race again".
+//    "Watch race" (the whole race, any camera; its download button saves a video) / "Menu" (Home) / "Race again".
 // A plain C# class: GameManager owns the game settings and hands them in by ref; this class draws, keeps the page
 // that is up and the race-length setting. The game is paused while any page is showing (GameManager checks Showing).
 // Layout units: 390 units = screen height (UiKit.U). Touch targets are 44+ units; layouts keep to Screen.safeArea
@@ -53,7 +53,7 @@ public sealed partial class MenuUI
     public static readonly string[] GridNames = { "Back", "Random", "Pole", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10", "P11", "P12", "P13", "P14", "P15", "P16" };
     public int gridIdx;
     public void SetGrid(int v) { gridIdx = Mathf.Clamp(v, 0, GridNames.Length - 1); PlayerPrefs.SetInt("gridPos", gridIdx); }
-    public bool canReplay;                                 // GameManager: a recording of the race's end is there to play
+    public bool canReplay;                                 // GameManager: the race's recording is there to watch (GameManagerReplay.cs)
 
     // one car in the results; GameManager fills these when the player takes the flag
     // penalty: time penalties (s), already taken off progress (GameManagerProgress.cs); shown as "+5s"
@@ -705,8 +705,8 @@ public sealed partial class MenuUI
         lx += lw + U(16);
         if (canReplay)
         {
-            float rw = UiKit.InkButtonWidth("Replay", "Last 60 s  ·  TV cameras");
-            if (UiKit.InkButton(new Rect(lx, f.actY - U(22), rw, U(44)), "Replay", "Last 60 s  ·  TV cameras")) ch = Choice.Replay;
+            float rw = UiKit.InkButtonWidth("Watch race", "Whole race  ·  any camera");
+            if (UiKit.InkButton(new Rect(lx, f.actY - U(22), rw, U(44)), "Watch race", "Whole race  ·  any camera")) ch = Choice.Replay;
         }
         UiKit.PopAlpha();
         return ch;

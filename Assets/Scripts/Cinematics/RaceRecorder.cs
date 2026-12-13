@@ -1,27 +1,23 @@
-// RaceRecorder.cs — Settings > Camera > Record races (Adi, Dec 10: "a game recorder", for trailer clips of real races
-// driven from the halo cam). Each race goes to a video in the phone's gallery (Movies / REAL GRID GP), from the moment
-// the player has the car to a few seconds after the flag, with the game's own sound. Android 10+ only.
-//  * The picture: Android's screen capture straight into the phone's hardware video encoder (RaceRec.java). The game
-//    renders nothing extra and reads nothing back; Android asks once each time the game is opened.
-//  * The sound: the AudioListener's final mix (RaceRecTap, added only while recording), so no microphone permission.
-//  * "Recorded HUD: Hide": no HUD or touch controls are drawn while recording (GameManager.OnGUI skips the race HUD's
-//    Repaint; its taps still work), a clean picture for trailers.
-// Off, it costs one bool a frame. Recording, the C# side allocates nothing per frame (raw JNI calls with cached ids).
+// RaceRecorder.cs — "Save video" after a race (Adi, Dec 13: the whole race as a video in the phone's gallery, from any
+// camera, as many times as wanted; the old "Record races" setting is gone). The race itself is always recorded as
+// poses (RaceTape.cs, nothing filmed while racing); this films its replay once, at normal speed, from the camera the
+// player picked (GameManagerReplay.cs), into Movies / REAL GRID GP:
+//  * the picture: Android's screen capture straight into the phone's hardware video encoder (RaceRec.java). The game
+//    renders nothing extra and reads nothing back; Android asks once each time the game is opened;
+//  * the sound: the AudioListener's final mix (RaceRecTap, added only while filming), so no microphone permission.
+// Android 10+ only (Supported). Idle it costs one test a frame; filming, nothing allocated per frame (raw JNI, cached ids).
 using System;
 using UnityEngine;
 
 public static class RaceRecorder
 {
     const int JOff = 0, JAsking = 1, JReady = 2, JRecording = 3, JSaving = 4, JDenied = 5;
-    const float Tail = 3f;   // seconds still recorded after the race stops being live (the flag)
 
-    public static int ShotMode;              // DebugShots rec=1: the settings rows and the REC badge without a phone, 2: the
-                                             // rows and the saved note, 3: a recording with the HUD hidden (previews)
+    public static int ShotMode;              // DebugShots rec=1: "Save video" and its camera picker without a phone (previews)
     static bool ShotForce => ShotMode > 0;
-    public static bool ShotClean => ShotMode == 3;
     static bool supportKnown, supported;
-    static bool rec, waitSave, asking, deniedNow, beginFailed;
-    static float poll, offSince = -1f, badgeT0 = -100f, toastT0 = -100f;
+    static bool rec, waitSave, asking, deniedNow;
+    static float poll, toastT0 = -100f;
     static string toast = "";
     static int savedSeen, failedSeen;
 
@@ -37,77 +33,77 @@ public static class RaceRecorder
     public static bool Recording => rec;
 
     // ---------------------------------------------------------------- the game's calls
-    // Settings turned on, or a session starts with it on: ask Android once this run of the game (a "no" is not asked again)
-    public static void Arm(bool fromSettings)
+    // "Save video" picked: Android's OK, asked once a run of the game (asked again after a "no" only when picked again).
+    // Then ArmState until it is 1 (ready) or -1 (refused / not possible).
+    public static void Arm()
     {
         if (ShotForce || !Supported) return;
-        if (fromSettings) deniedNow = false;   // the player turned it on: ask again
-        if (deniedNow) return;
+        deniedNow = false;
         int s = CallInt(mState);
         if (s == JReady || s == JRecording || s == JSaving || s == JAsking) return;
-        beginFailed = false;
         ArmJava();
         asking = true; poll = Time.unscaledTime + 0.5f;
     }
-
-    // Settings turned off: the race so far is saved, the capture ends
-    public static void Stop()
+    public static int ArmState()
     {
-        if (ShotForce || !Supported) return;
-        if (rec) { rec = false; StopTap(); waitSave = true; }
-        CallVoid(mStop);
-        asking = false;
+        if (ShotForce || !Supported) return -1;
+        if (deniedNow) return -1;
+        int s = CallInt(mState);
+        return s == JReady ? 1 : s == JAsking || asking ? 0 : s == JRecording || s == JSaving ? 0 : -1;
     }
 
-    // each frame (GameManager.Update): on = the setting, live = the player is racing (no menu page, intro, formation
-    // lap, post-race film or replay). Off and idle: one test and out.
-    public static void Tick(bool on, bool live)
+    // the replay starts: a new file
+    public static bool Begin()
     {
-        if (!on && !rec && !waitSave && !asking) return;
+        if (ShotForce || !Supported || rec) return false;
+        savedSeen = CallInt(mSaved); failedSeen = CallInt(mFailed);
+        if (!CallBegin(AudioSettings.outputSampleRate, 2)) { Toast("The video could not start on this phone"); return false; }
+        rec = true; poll = Time.unscaledTime + 0.5f;
+        StartTap();
+        return true;
+    }
+
+    // the replay ended or was stopped: the file is finished and goes to the gallery
+    public static void End()
+    {
+        if (!rec) return;
+        CallVoid(mEnd); rec = false; StopTap(); waitSave = true; poll = Time.unscaledTime + 0.5f;
+    }
+
+    // each frame (GameManager.Update): the sound to Java while filming, the "saved" note after. Idle: one test and out.
+    public static void Tick()
+    {
+        if (!rec && !waitSave && !asking) return;
         if (ShotForce) return;
         float now = Time.unscaledTime;
         if (rec)
         {
             Pump();
-            if (on && live) offSince = -1f; else if (offSince < 0f) offSince = now;
-            bool over = !on || (offSince >= 0f && now - offSince > Tail);
             if (now >= poll)
             {
                 poll = now + 0.5f;
-                if (CallInt(mState) != JRecording) { rec = false; StopTap(); waitSave = true; return; } // stopped from the status bar or the lock screen: kept
+                if (CallInt(mState) != JRecording) { rec = false; StopTap(); waitSave = true; } // stopped from the status bar or the lock screen: kept
             }
-            if (over) { CallVoid(mEnd); rec = false; StopTap(); waitSave = true; poll = now + 0.5f; }
             return;
         }
         if (now < poll) return;
         poll = now + 0.5f;
-        if (waitSave)
-        {
-            if (CallInt(mState) == JSaving) return;
-            waitSave = false;
-            int sv = CallInt(mSaved), fl = CallInt(mFailed);
-            if (sv > savedSeen) Toast("Race video saved to Gallery");
-            else if (fl > failedSeen) Toast("The race video could not be saved");
-            savedSeen = sv; failedSeen = fl;
-            return;
-        }
         int s = CallInt(mState);
         if (asking)
         {
             if (s == JAsking) return;
             asking = false;
-            if (s == JDenied) { deniedNow = true; Toast("Not recording: Android's OK was not given"); }
+            if (s == JDenied) { deniedNow = true; Toast("No video: Android's OK was not given"); }
         }
-        if (!on || !live || beginFailed || s != JReady) return;
-        Begin(now);
-    }
-
-    static void Begin(float now)
-    {
-        savedSeen = CallInt(mSaved); failedSeen = CallInt(mFailed);
-        if (!CallBegin(AudioSettings.outputSampleRate, 2)) { beginFailed = true; Toast("Recording could not start on this phone"); return; }
-        rec = true; offSince = -1f; badgeT0 = now; poll = now + 0.5f;
-        StartTap();
+        if (waitSave)
+        {
+            if (s == JSaving) return;
+            waitSave = false;
+            int sv = CallInt(mSaved), fl = CallInt(mFailed);
+            if (sv > savedSeen) Toast("Race video saved to Gallery");
+            else if (fl > failedSeen) Toast("The race video could not be saved");
+            savedSeen = sv; failedSeen = fl;
+        }
     }
 
     // ---------------------------------------------------------------- the sound (audio thread -> ring -> main thread -> Java)
@@ -169,43 +165,27 @@ public static class RaceRecorder
     // ---------------------------------------------------------------- on screen
     static void Toast(string s) { toast = s; toastT0 = Time.unscaledTime; }
 
-    // GameManager.OnGUI, last: the REC badge for 3 s after a recording starts (not with the HUD hidden: the picture stays
-    // clean) and a note when a video is saved. Nothing to draw: one test and out.
-    public static void Gui(bool cleanHud)
+    // GameManager.OnGUI, last: a note when a video is saved (never while filming: the picture stays clean). Nothing to
+    // draw: one test and out.
+    public static void Gui()
     {
-        if (Event.current.type != EventType.Repaint) return;
+        if (Event.current.type != EventType.Repaint || rec) return;
         float now = Time.unscaledTime;
-        bool badge = ShotMode == 1 || (rec && !cleanHud && now - badgeT0 < 3f);
-        bool note = ShotMode == 2 || now - toastT0 < 4f;
-        if (!badge && !note) return;
+        if (now - toastT0 >= 4f) return;
         float u = UiKit.U(1f), sw = Screen.width, sh = Screen.height;
         var safe = Screen.safeArea;
-        if (badge)
-        {
-            float w = UiKit.Width("REC", UiKit.Heavy, 9f) + u * 34f, h = u * 22f;
-            var r = new Rect(sw * 0.5f - w * 0.5f, sh - safe.yMax + u * 8f, w, h);
-            UiKit.Rect(r, new Color(0.05f, 0.06f, 0.08f, 0.72f), 999f);
-            float blink = Mathf.Repeat(now * 1.6f, 1f) < 0.62f ? 1f : 0.35f;
-            float d = u * 8f;
-            UiKit.Rect(new Rect(r.x + u * 11f, r.center.y - d * 0.5f, d, d), new Color(1f, 0.16f, 0.12f, blink), 999f);
-            UiKit.Text(new Rect(r.x + u * 24f, r.y, w - u * 28f, h), "REC", UiKit.Heavy, 9f, Color.white);
-        }
-        if (note)
-        {
-            string s = ShotForce ? "Race video saved to Gallery" : toast;
-            float w = UiKit.Width(s, UiKit.Semi, 10f) + u * 40f, h = u * 30f;
-            var r = new Rect(sw * 0.5f - w * 0.5f, sh - safe.yMax + u * 10f, w, h);   // top middle, between the logo and the nav
-            UiKit.Rect(r, new Color(0.05f, 0.06f, 0.08f, 0.86f), 999f);
-            UiKit.Glyph(new Rect(r.x + u * 13f, r.center.y - u * 7f, u * 14f, u * 14f), glyphFilm, Color.white);
-            UiKit.Text(new Rect(r.x + u * 33f, r.y, w - u * 36f, h), s, UiKit.Semi, 10f, Color.white);
-        }
+        float w = UiKit.Width(toast, UiKit.Semi, 10f) + u * 40f, h = u * 30f;
+        var r = new Rect(sw * 0.5f - w * 0.5f, sh - safe.yMax + u * 10f, w, h);   // top middle, between the logo and the nav
+        UiKit.Rect(r, new Color(0.05f, 0.06f, 0.08f, 0.86f), 999f);
+        UiKit.Glyph(new Rect(r.x + u * 13f, r.center.y - u * 7f, u * 14f, u * 14f), glyphFilm, Color.white);
+        UiKit.Text(new Rect(r.x + u * 33f, r.y, w - u * 36f, h), toast, UiKit.Semi, 10f, Color.white);
     }
     static readonly int glyphFilm = UiKit.GlyphIndex("film");
 
     // ---------------------------------------------------------------- Java (RaceRec.java), raw JNI with cached ids
 #if UNITY_ANDROID && !UNITY_EDITOR
     static readonly jvalue[] args0 = new jvalue[0], args2 = new jvalue[2];
-    static AndroidJavaClass jc; static IntPtr cls, mSupported, mState, mBegin, mAudio, mEnd, mStop, mSaved, mFailed;
+    static AndroidJavaClass jc; static IntPtr cls, mSupported, mState, mBegin, mAudio, mEnd, mSaved, mFailed;
     static bool bound, bindTried;
     static bool Bind()
     {
@@ -220,7 +200,6 @@ public static class RaceRecorder
             mBegin = AndroidJNI.GetStaticMethodID(cls, "begin", "(II)Z");
             mAudio = AndroidJNI.GetStaticMethodID(cls, "audio", "([SI)V");
             mEnd = AndroidJNI.GetStaticMethodID(cls, "end", "()V");
-            mStop = AndroidJNI.GetStaticMethodID(cls, "stop", "()V");
             mSaved = AndroidJNI.GetStaticMethodID(cls, "saved", "()I");
             mFailed = AndroidJNI.GetStaticMethodID(cls, "failed", "()I");
             bound = cls != IntPtr.Zero && mState != IntPtr.Zero && mAudio != IntPtr.Zero;
@@ -257,7 +236,7 @@ public static class RaceRecorder
         catch (Exception e) { Debug.LogWarning("RaceRecorder arm: " + e.Message); }
     }
 #else
-    static readonly IntPtr mSupported = IntPtr.Zero, mState = IntPtr.Zero, mBegin = IntPtr.Zero, mEnd = IntPtr.Zero, mStop = IntPtr.Zero, mSaved = IntPtr.Zero, mFailed = IntPtr.Zero;
+    static readonly IntPtr mSupported = IntPtr.Zero, mState = IntPtr.Zero, mBegin = IntPtr.Zero, mEnd = IntPtr.Zero, mSaved = IntPtr.Zero, mFailed = IntPtr.Zero;
     static bool Bind() => false;
     static int CallInt(IntPtr m) => 0;
     static bool CallBool(IntPtr m) => false;
@@ -268,7 +247,7 @@ public static class RaceRecorder
 #endif
 }
 
-// next to the AudioListener while a race is recorded: hands the final mix to RaceRecorder (audio thread)
+// next to the AudioListener while a replay is filmed: hands the final mix to RaceRecorder (audio thread)
 public sealed class RaceRecTap : MonoBehaviour
 {
     void OnAudioFilterRead(float[] data, int channels) { RaceRecorder.Feed(data, channels); }

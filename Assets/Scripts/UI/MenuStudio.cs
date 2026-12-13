@@ -44,6 +44,7 @@ public sealed class MenuStudio
     Camera.CameraCallback preCb, postCb;
     int savedFps = -1; bool fogWas, fogOff, wasHidden;
     public float HomeFx = 0.462f;   // Home: the driver's screen x (0..1), the middle of the page's empty space (MenuHome)
+    public float DriverFx = 0.44f;  // Driver page: the same, between the driver block and the profile column (MenuDriver)
     public float CustomFx = 0.5f; public int CustomFocus;   // the Your driver page: the driver's screen x (0..1) and the part in view (0 body, 1 head, 2 hands, 3 feet)
     Vector3 camPos, camLook; float camFov; bool camSet; float zoom = 1f, zoomY = 0.8f; bool oldFrame; // (?oldframe=1: the Dec 8 framing, for before/after shots) // (?zoom= ?zoomy=: closer shots for checking)
     float driverYaw, spinVel, dragLastX, dragLastT; bool dragging;
@@ -516,7 +517,9 @@ public sealed class MenuStudio
     void Frame(int shot, float dt)
     {
         Vector3 subject, pos; float fov, fx;
-        if (shot == ShotDriver) { subject = new Vector3(0f, 0.80f, 0f); pos = new Vector3(0.12f, 1.0f, -6.0f); fov = 30f; fx = 0.5f; }
+        // Driver page (Adi, Dec 13: "too small, stands to the right"): head to boots filling the page's height, in the
+        // middle of the open space between the driver block and the profile column (DriverFx)
+        if (shot == ShotDriver) { subject = new Vector3(0f, 0.89f, 0f); pos = new Vector3(0.08f, 0.89f, -6.0f); fov = 19.5f; fx = DriverFx; }
         else if (shot == ShotHelmet) { subject = new Vector3(0f, 1.60f, 0f); pos = new Vector3(0.10f, 1.62f, -6.0f); fov = 6.6f; fx = 0.466f; } // (the Helmet page: his head, the helmet on, filling the middle)
         // first-launch "Your driver" page: head to boots (the boots are dressed there), big, in the space left of the panel
         else if (shot == ShotCustom)

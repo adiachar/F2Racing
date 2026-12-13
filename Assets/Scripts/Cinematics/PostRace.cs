@@ -172,7 +172,7 @@ public partial class GameManager
         readonly int[] order;                     // finishing order: 0 = the player, k + 1 = rival k
         readonly int pos, cars; readonly bool top3;
         // recording (slow motion)
-        readonly int flagHead, flagCount;
+        int flagAt;
         // cool-down
         readonly double[] pace, safeV; readonly double[] vFlagR; double vFlag, simAtFlag;
         double latFlag, latT;                     // the player's offset from the racing line at the flag, eased back to it (and when)
@@ -207,7 +207,7 @@ public partial class GameManager
             podLen = People.Ready && n > 1 ? (top3 ? PodTop : PodOther) : 0f;
             tEnd = tPod + podLen;
             // the recording up to the flag
-            flagHead = g.recHead; flagCount = g.recCount;
+            flagAt = g.tape.Count; // (the recording's pose at the flag)
             simAtFlag = g.simTime;
             // the cool-down pace: a share of the racing line (wet: less), capped, gentle ramps either way
             pace = new double[N];
@@ -431,20 +431,21 @@ public partial class GameManager
         // the recorded poses at rt s from the flag (interpolated), drawn over the live ones
         void ShowRec(float rt)
         {
-            int newer = (g.recHead - flagHead + RecCap) % RecCap;
-            if (g.recCount < 2 || flagCount < 2) return;
-            float lo = -(Mathf.Min(flagCount, RecCap - newer - 1) - 1), hi = newer;
-            float f = Mathf.Clamp(rt * RecHz, lo, Mathf.Max(lo, hi - 0.001f));
-            int i0 = Mathf.FloorToInt(f); float a = f - i0;
-            int k0 = ((flagHead - 1 + i0) % RecCap + RecCap * 2) % RecCap, k1 = (k0 + 1) % RecCap;
-            Show(g.model, g.recMe[k0], g.recMe[k1], a);
-            for (int i = 0; i < g.rivals.Count && i < g.recRiv.Length; i++)
+            var tp = g.tape;
+            if (tp.Count < 2 || flagAt < 2) return;
+            float f = Mathf.Clamp(flagAt - 1 + rt * RecHz, 0f, tp.Count - 1.001f);
+            int i0 = Mathf.FloorToInt(f), i1 = Mathf.Min(i0 + 1, tp.Count - 1); float a = f - i0;
+            tp.Read(0, i0, out var p0); tp.Read(0, i1, out var p1);
+            Show(g.model, p0, p1, a);
+            for (int i = 0; i < g.rivals.Count && i + 1 < tp.Cars; i++)
             {
                 var m = g.rivalNear[i] || g.rivalFar[i] == null ? g.rivalModels[i] : g.rivalFar[i];
-                if (m != null) Show(m, g.recRiv[i][k0], g.recRiv[i][k1], a);
+                if (m == null) continue;
+                tp.Read(i + 1, i0, out var q0); tp.Read(i + 1, i1, out var q1);
+                Show(m, q0, q1, a);
             }
         }
-        static void Show(CarModel m, RecPose p, RecPose q, float a)
+        static void Show(CarModel m, RaceTape.Pose p, RaceTape.Pose q, float a)
         {
             double dh = System.Math.Atan2(System.Math.Sin(q.h - p.h), System.Math.Cos(q.h - p.h));
             m.Apply(p.x + (q.x - p.x) * a, p.y + (q.y - p.y) * a, p.h + dh * a, p.d + (q.d - p.d) * a, p.sf, p.sr, p.lon + (q.lon - p.lon) * a, p.lat + (q.lat - p.lat) * a);

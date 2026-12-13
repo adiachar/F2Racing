@@ -43,8 +43,11 @@ namespace FormulaSim
             // (Premier, Dec 13, with the apex-kerb line: Adi "I am way faster than them at Monza". "traffic solo" with TGRIP /
             // TBRAKE: the fastest pair that still gave no reset and no more offs in 63 solo laps; over 1 = more than the trained share)
             new[] { new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 0.985, 1.05 }, new[] { 1.015, 1.08 }, new[] { 1.0, 1.067 }, new[] { 1.0, 1.0 }, new[] { 0.975, 1.056 }, new[] { 1.015, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.05 }, new[] { 1.0, 1.05 } },
-            new[] { new[] { 0.985, 0.97 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 0.97 }, new[] { 0.985, 0.97 }, new[] { 0.985, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 } },
-            new[] { new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 0.97 }, new[] { 1.0, 1.0 }, new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 0.97 }, new[] { 1.0, 1.0 } },
+            // (Challenger and Rookie, Dec 13, Adi: "the drivers must be as good in every car, only the car differs": the same
+            // search as the Premier row, "traffic solo" with CLASS and TGRIP x TBRAKE, the fastest pair with no more resets
+            // or offs in 63 solo laps, one step back where the next step ran off. Rookie laps 0.7 to 1.2 % quicker on 9 circuits)
+            new[] { new[] { 0.985, 0.97 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.07 }, new[] { 1.02, 1.07 }, new[] { 1.02, 0.97 }, new[] { 1.005, 1.038 }, new[] { 0.985, 1.07 }, new[] { 1.04, 1.0 }, new[] { 1.02, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 } },
+            new[] { new[] { 1.004, 0.96 }, new[] { 1.0, 1.0 }, new[] { 1.02, 1.0 }, new[] { 1.02, 1.07 }, new[] { 1.02, 1.038 }, new[] { 1.03, 1.0 }, new[] { 0.9945, 0.96 }, new[] { 1.03, 1.0 }, new[] { 1.02, 1.07 }, new[] { 1.0, 0.97 }, new[] { 1.03, 1.0 } },
         };
         // the gains for a game session: circuit, car class (CarConfig.ForClass index), downforce in % of the real car's
         public static AiTuning ForGame(int circuit, int carClass, double aeroPct)
@@ -172,6 +175,7 @@ namespace FormulaSim
 
         readonly Track track; readonly RacingLine line; readonly AiTuning tune;
         readonly double[] speed;          // this driver's own target speeds
+        public double PlanSpeed(int i) => speedFull == null ? speed[i] : speed[i] + (speedFull[i] - speed[i]) * (double.IsNaN(car.fuel) ? 1 : Math.Max(0, Math.Min(1, car.fuel / car.cfg.fuelStart)));   // (test tools)
         readonly double[] speedFull;      // the same on a full tank (null when the car starts in qualifying trim)
         readonly double[] deploy;         // this driver's MGU-K deploy map (RacingLine.deploy for his own profile), or null
         readonly Random rng;
@@ -189,11 +193,19 @@ namespace FormulaSim
         double aheadGap, behindGap;
 
         // difficulty scales every rival (1 = real pace)
+        const double ThrBend = 0.3, ThrLat = 14;   // m/s under the profile; m/s^2 sideways (flat out in a bend, Think)
+        public const double RivalTyreLoss = 0.5;
         public AiDriver(Track track, RacingLine line, CarConfig cfg, DriverProfile who, AiTuning tune, double difficulty = 1, int seed = 1)
         {
             this.track = track; this.line = line; this.who = who; this.tune = tune;
             rng = new Random(seed * 7919 + 13); ersRng = new Random(seed * 104729 + 7); craftRng = new Random(seed * 92821 + 101);
             var c = cfg.Clone(); c.tc = TcMode.High; c.abs = true; c.autoShift = true; c.steerSpeed = 14; c.steerReturn = 16;
+            // Adi, Dec 13 (Parco, Rookie car: his best lap 1:47.2, every rival 1:51+): a rival drives without sliding, so with
+            // the game's tyre temperature rules (TyreRules.Strong) his Rookie tyres sit at 66-80 C all race (best 95 C) and lose
+            // up to 12 % grip, 4.8 s a lap at Parco; a player slides them warm. A rival keeps his tyres working: half the loss
+            // (the value without the rules). Tools/PhysicsCheck: GAMETYRES=0,2,6.7 traffic solo. Not the Premier car: its tyres
+            // reach 84-91 C by themselves and with more grip than planned it left the road more (solo resets 1 -> 5).
+            if (TyreRules.Strong && c.ersPower <= 0) c.tyreLoss *= RivalTyreLoss;
             car = new FormulaCar(c); car.SeedDamage(seed);
             double grip = tune.grip * difficulty * (0.86 + 0.14 * who.pace), brake = tune.brakeUse * difficulty * (0.84 + 0.16 * who.pace);
             // SpeedProfile stores its result in the line object; keep a private copy and leave the line as it was
@@ -450,6 +462,12 @@ namespace FormulaSim
                 for (int k = 0; k <= nF && flat; k += 4) { int j = (idx + k) % N; flat = line.phase[j] > 0 && v * v * Math.Abs(line.curv[j]) < 6; }
                 if (flat) thr = 1;
             }
+            // in a bend, clearly under his own profile where it accelerates: flat out as well (Dec 13, Adi "they are too slow":
+            // the speed-error throttle left the best driver 5 to 7 km/h under his plan on 70 % throttle through every fast
+            // bend, 0.5 s a lap at Monza). Not while the car slides, above ThrLat m/s^2 sideways (slow corners: the rear
+            // steps out), held up by a car or in the lap-1 crowd
+            if (!capped && !held && !offLane && !(lap < 2 && seen > 2) && err > ThrBend && brk <= 0.02 && v > 40
+                && line.phase[idx] > 0 && Math.Abs(car.vy) < 0.045 * Math.Max(5, car.vx) && Math.Abs(car.r * v) < ThrLat) thr = 1;
             // superclip zone: stay flat while the MGU-K slows the car (the profile already has the speed it loses)
             if (!capped && !held && !offLane && deploy != null && deploy[idx] < 0 && err > -5 && Math.Abs(car.r * v) < 6) { thr = 1; brk = 0; }
             // trail-braking stability: braking or lifting deep in a long bend shifts load off the rear, and the hot,
@@ -771,15 +789,19 @@ namespace FormulaSim
     public sealed class OvertakeRule
     {
         public const double Window = 1.0, Before = 150;
-        public readonly int[] points;
+        // DRS cars (no battery: Rookie / Challenger): a detection point before every flat-out run of DrsMinRun m or more
+        // (Adi, Dec 13: "DRS gives no advantage even within one second": with two points a lap, Monza's two 900 m
+        // straights were armed 2 km earlier, so a car that closed up after that point had no DRS for half a lap)
+        public const double DrsMinRun = 400; public const int DrsMax = 8;
+        public readonly int[] points, drsPoints;
         public readonly Track track;
-        readonly double[] lastT;
+        readonly double[] lastT, lastTD;
 
         public OvertakeRule(Track t, RacingLine line, int maxPoints = 2)
         {
             track = t;
             int N = t.N; var ph = line != null && line.phase != null && line.phase.Length == N ? line.phase : null;
-            var found = new List<int>();
+            var found = new List<int>(); var foundD = new List<int>();
             if (ph != null)
             {
                 // runs of accelerate phase, short gaps (< 40 m) bridged; start the scan where the line is not accelerating
@@ -808,15 +830,25 @@ namespace FormulaSim
                         foreach (int q in found) { int d = Math.Abs(q - p); if (Math.Min(d, N - d) < N / 4) apart = false; }
                         if (apart) found.Add(p);
                     }
+                    for (int r = 0; r < runs.Count && foundD.Count < DrsMax; r++)
+                    {
+                        if (runs[r].len * t.ds < DrsMinRun) break;
+                        int p = (((s0 + runs[r].start - (int)Math.Round(Before / t.ds)) % N) + N) % N;
+                        bool apart = true;
+                        foreach (int q in foundD) { int d = Math.Abs(q - p); if (Math.Min(d, N - d) * t.ds < 300) apart = false; }
+                        if (apart) foundD.Add(p);
+                    }
                 }
             }
             if (found.Count == 0) found.Add(0);   // the line itself
             found.Sort();
             points = found.ToArray(); lastT = new double[points.Length];
+            if (foundD.Count == 0) foundD.AddRange(found);
+            foundD.Sort(); drsPoints = foundD.ToArray(); lastTD = new double[drsPoints.Length];
             Reset();
         }
 
-        public void Reset() { for (int i = 0; i < lastT.Length; i++) lastT[i] = double.NaN; }
+        public void Reset() { for (int i = 0; i < lastT.Length; i++) lastT[i] = double.NaN; for (int i = 0; i < lastTD.Length; i++) lastTD[i] = double.NaN; }
 
         // DRS for the Rookie / Challenger cars (no battery, so no Overtake Mode; Adi, Dec 5): in a race the rear wing
         // may open on the straights only while the car is armed (Update: within Window s of the car ahead at a detection
@@ -838,13 +870,14 @@ namespace FormulaSim
             if (prev < 0) return;
             int step = ((idx - prev) % N + N) % N;
             if (step == 0 || step > N / 2) return;    // standing still or going backwards
-            for (int k = 0; k < points.Length; k++)
+            bool drs = car.cfg.ersPower <= 0; var pts = drs ? drsPoints : points; var last = drs ? lastTD : lastT;
+            for (int k = 0; k < pts.Length; k++)
             {
-                int d = ((points[k] - prev) % N + N) % N;
+                int d = ((pts[k] - prev) % N + N) % N;
                 if (d == 0 || d > step) continue;
                 // crossed detection point k
-                double gap = t - lastT[k];
-                lastT[k] = t;
+                double gap = t - last[k];
+                last[k] = t;
                 if (car.otRefill || double.IsNaN(car.otEnergy)) car.OtRefill();
                 car.otArmed = allowed && gap <= Window;   // NaN (nobody crossed yet) is not within the window
             }

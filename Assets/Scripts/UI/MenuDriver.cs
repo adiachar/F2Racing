@@ -327,6 +327,9 @@ public sealed partial class MenuUI
         var col = UiKit.Slide(new Rect(x1 - PW, f.top - U(8), PW, f.foot - U(10) - f.top), ep, 16f);
         float ix = col.x, iw = col.width, y = col.y;
         studio.Spin(new Rect(block.xMax + U(8), f.head + U(4), ix - U(16) - block.xMax, f.foot - U(4) - f.head - U(4)));
+        // the driver in the middle of the open space (Adi, Dec 13): between where the block's text ends (as Home) and the
+        // profile column, from the resting rects so the intro slide does not move him
+        studio.DriverFx = 0.5f * (x0 + U(3) + lw * 0.71f + x1 - PW) / Mathf.Max(1f, Screen.width);
 
         // name and number on one row, country under them (every ‹ › is a 44-unit target)
         float numW = Mathf.Min(U(130), iw * 0.42f), nameW = iw - numW - U(14);
@@ -348,10 +351,10 @@ public sealed partial class MenuUI
         UiKit.Meter(new Rect(ix, y + U(24), iw, Mathf.Max(2f, Mathf.Round(U(3f)))), MenuProfile.XpFrac);
         y += U(40);
 
-        // the two ratings, GT-style, worst to best, the current grade a filled chip: DR (points) and SR (score)
-        float half = (iw - U(16)) * 0.5f;
-        Ladder(ix, y, half, "Driver rating", MenuProfile.DrStr, DriverRating.Grades, MenuProfile.DrGrade);
-        Ladder(ix + half + U(16), y, half, "Safety rating", MenuProfile.SrStr, Progression.GradesUp, 5 - MenuProfile.Grade);
+        // the two ratings, worst to best, one under the other: the caption and the value, then the grades as chips, each
+        // grade in its own quiet colour, the current one filled: DR (points) and SR (score)
+        Ladder(ix, y, iw, "Driver rating", MenuProfile.DrStr, DriverRating.Grades, MenuProfile.DrGrade);
+        Ladder(ix, y + U(38), iw, "Safety rating", MenuProfile.SrStr, Progression.GradesUp, 5 - MenuProfile.Grade);
         UiKit.PopAlpha();
 
         // the helmet page (MenuHelmet.cs)
@@ -366,21 +369,37 @@ public sealed partial class MenuUI
         StatLeft(sx, f.actY, "Races", MenuProfile.RacesStr);
     }
 
-    // a rating's grades in a row (worst first) as grey slanted chips, the current one (on) black; the caption and the
-    // value on the line above
+    // a grade's colour, worst to best (red, orange, ochre, green, blue, violet), muted (Adi, Dec 13: "feel the rating,
+    // minimal, not pure hues"): Fill the current grade's chip, Tint the others' (the chip grey with a little of it), Ink their letter
+    static readonly Color[] GradeFill = new Color[6], GradeTint = new Color[6], GradeInk = new Color[6];
+    static bool gradeCols;
+    static void GradeColours()
+    {
+        if (gradeCols) return;
+        gradeCols = true;
+        int[] hex = { 0xB5524E, 0xBF7A45, 0xB89B4A, 0x5E9E6E, 0x4F8FB0, 0x8A78B8 };
+        for (int i = 0; i < 6; i++)
+        {
+            var c = new Color(((hex[i] >> 16) & 255) / 255f, ((hex[i] >> 8) & 255) / 255f, (hex[i] & 255) / 255f, 1f);
+            GradeFill[i] = Color.Lerp(c, UiKit.Paper, 0.30f); GradeTint[i] = Color.Lerp(UiKit.Chip, c, 0.14f); GradeInk[i] = Color.Lerp(UiKit.InkMuted, c, 0.70f);
+        }
+    }
+
+    // a rating on one row: the caption over the value at the left, then its grades (worst first) as slanted chips, the
+    // current one (on) filled with its colour
     static void Ladder(float x, float y, float w, string cap, string val, string[] grades, int on)
     {
-        float vw = UiKit.Width(val, UiKit.HeavyItalic, 12f);
-        UiKit.Kicker(new Rect(x, y, w - vw - U(4), U(14)), cap, UiKit.Fit(UiKit.Caps(cap), UiKit.Heavy, 8.5f, w - vw - U(8), 6.5f));
-        UiKit.Text(new Rect(x, y - U(2), w, U(18)), val, UiKit.HeavyItalic, 12f, UiKit.Fg, TextAnchor.MiddleRight);
-        y += U(18);
-        float gw = w / grades.Length;
+        GradeColours();
+        float cw = Mathf.Min(U(106), w * 0.36f), h = U(30);
+        UiKit.Kicker(new Rect(x, y, cw - U(4), U(13)), cap, UiKit.Fit(UiKit.Caps(cap), UiKit.Heavy, 8.5f, cw - U(6), 6.5f));
+        UiKit.Text(new Rect(x, y + U(12), cw, U(18)), val, UiKit.HeavyItalic, 13f, UiKit.Fg);
+        float gx = x + cw, gw = (w - cw) / grades.Length;
         for (int i = 0; i < grades.Length; i++)
         {
-            var g = new Rect(x + i * gw, y, gw - U(3), U(24));
-            bool cur = i == on;
-            UiKit.Slant(g, cur ? UiKit.Chosen : UiKit.Chip);
-            UiKit.Text(g, grades[i], cur ? UiKit.HeavyItalic : UiKit.Medium, cur ? 13f : 10.5f, cur ? UiKit.Fg : UiKit.InkMuted, TextAnchor.MiddleCenter);
+            var g = new Rect(gx + i * gw, y, gw - U(4), h);
+            bool cur = i == on; int k = i < 6 ? i : 5;
+            UiKit.Slant(g, cur ? GradeFill[k] : GradeTint[k]);
+            UiKit.Text(g, grades[i], cur ? UiKit.HeavyItalic : UiKit.Medium, cur ? 14f : 11f, cur ? UiKit.Fg : GradeInk[k], TextAnchor.MiddleCenter);
         }
     }
 
