@@ -144,8 +144,8 @@ public static class PerfLab
     // the lead's exact brackets (GameManager.Update physics loop, GameManager.OnGUI): see Docs/COORDINATION.md
     public static void PhysBegin() { physT0 = Stopwatch.GetTimestamp(); }
     public static void PhysEnd() { physAcc += Stopwatch.GetTimestamp() - physT0; exactPhys = true; }
-    public static void GuiBegin() { gmGuiT0 = Stopwatch.GetTimestamp(); gmH0 = Heap(); }
-    public static void GuiEnd() { gmGuiAcc += Stopwatch.GetTimestamp() - gmGuiT0; exactGui = true; long h = Heap(); if (h > gmH0) gmB += h - gmH0; }
+    public static void GuiBegin() { gmGuiT0 = Stopwatch.GetTimestamp(); if (recOn) gmH0 = Heap(); }
+    public static void GuiEnd() { gmGuiAcc += Stopwatch.GetTimestamp() - gmGuiT0; exactGui = true; if (recOn) { long h = Heap(); if (h > gmH0) gmB += h - gmH0; } } // heap reads only with PerfStats on (recOn): a normal race does none
     public static bool HasPhys => exactPhys;
     public static bool HasGmGui => exactGui;
 
