@@ -73,6 +73,13 @@ the Multiplayer lane (branch `claude/project-thread-bquosx`).
 `Resources/mpserver.txt` (line 1 the URL, line 2 Nakama's client key, line 3 the Google web client ID), written by the build from its settings; the
 repo holds none. Without it `Mp.Ready` is false and the panel stays "coming soon".
 
+### Delete account (Dec 13, Google Play's rule)
+- "Your account" page (`Online/UI/MpUiAccount.cs`): tap the player chip on the multiplayer page, or `MpMenu.OpenAccount()`
+  from Settings. Add Google (guest), Sign out, Delete account (asks once more). Delete calls Nakama's `DELETE /v2/account`:
+  the account goes, `f2_player` (ID, name, country) goes with it (ON DELETE CASCADE), the name is free again, and the
+  phone's keys are wiped (tests: NetCheck 14, smoke "account delete").
+- Play Console also wants a web link for deletion requests: the Play Store thread owns that page.
+
 ### Google sign-in (Dec 13)
 - Phone: `Plugins/Android/F2Google.androidlib` (Credential Manager 1.3.0 + googleid 1.1.1, Java, no Firebase) gives a
   Google ID token whose audience is the **web** client ID; `Online/MpGoogle.cs` calls it only when the button is
