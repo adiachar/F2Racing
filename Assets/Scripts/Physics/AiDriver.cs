@@ -194,11 +194,18 @@ namespace FormulaSim
 
         // difficulty scales every rival (1 = real pace)
         const double ThrBend = 0.3, ThrLat = 14;   // m/s under the profile; m/s^2 sideways (flat out in a bend, Think)
+        public const double RivalTyreLoss = 0.5;
         public AiDriver(Track track, RacingLine line, CarConfig cfg, DriverProfile who, AiTuning tune, double difficulty = 1, int seed = 1)
         {
             this.track = track; this.line = line; this.who = who; this.tune = tune;
             rng = new Random(seed * 7919 + 13); ersRng = new Random(seed * 104729 + 7); craftRng = new Random(seed * 92821 + 101);
             var c = cfg.Clone(); c.tc = TcMode.High; c.abs = true; c.autoShift = true; c.steerSpeed = 14; c.steerReturn = 16;
+            // Adi, Dec 13 (Parco, Rookie car: his best lap 1:47.2, every rival 1:51+): a rival drives without sliding, so with
+            // the game's tyre temperature rules (TyreRules.Strong) his Rookie tyres sit at 66-80 C all race (best 95 C) and lose
+            // up to 12 % grip, 4.8 s a lap at Parco; a player slides them warm. A rival keeps his tyres working: half the loss
+            // (the value without the rules). Tools/PhysicsCheck: GAMETYRES=0,2,6.7 traffic solo. Not the Premier car: its tyres
+            // reach 84-91 C by themselves and with more grip than planned it left the road more (solo resets 1 -> 5).
+            if (TyreRules.Strong && c.ersPower <= 0) c.tyreLoss *= RivalTyreLoss;
             car = new FormulaCar(c); car.SeedDamage(seed);
             double grip = tune.grip * difficulty * (0.86 + 0.14 * who.pace), brake = tune.brakeUse * difficulty * (0.84 + 0.16 * who.pace);
             // SpeedProfile stores its result in the line object; keep a private copy and leave the line as it was
