@@ -230,7 +230,7 @@ the circuit and its surroundings, built at load: road, trackside, real-world bui
 - `PitGarage.cs` (952) every team's garage along the pit lane, its pit box and its pit-wall stand across the lane, and the idle
 - `ProcNoise.cs` (42) the value-noise helpers that load-time texture and mesh code shared as identical copies
 - `RacingLineView.cs` (278) the racing-line guide on the road (GRID Autosport style): chevrons along the optimal line
-- `RealWorld.cs` (3574) the real surroundings of a circuit, built from Resources/World/<Name>.bytes (WorldData.cs: buildings,
+- `RealWorld.cs` (3653) the real surroundings of a circuit, built from Resources/World/<Name>.bytes (WorldData.cs: buildings,
 - `RibbonLod.cs` (521) a far LOD for the circuit's own ribbons: the road (with its kerbs), the verges, the gravel traps, the
 - `RoadShadow.cs` (570) a sharp sun-shadow mask for the road and kerbs, made once when the track loads (no per-frame cost).
 - `RoadSurface.cs` (63) keeps Road.shader in step with the graphics level, without touching GameManager.
@@ -240,6 +240,6 @@ the circuit and its surroundings, built at load: road, trackside, real-world bui
 - `TracksideArt.cs` (1091) the procedural textures the trackside is drawn with (made once per circuit load, no files):
 - `TracksideLod.cs` (66) hides the optional trackside layers (alpha-tested fences, ground decals) when the game is at the
 - `VectorFont.cs` (140) a smooth stroke font for the trackside lettering (ad boards, banners, signs, braking boards).
-- `Waterfront.cs` (163) harbour water and tunnels, built from the circuit data (CircuitDef.water*, tunnel*).
+- `Waterfront.cs` (185) harbour water and tunnels, built from the circuit data (CircuitDef.water*, tunnel*).
 - `WorldBuilder.cs` (1106) builds the circuit and the playground pad from code (no scene editing needed).
 - `WorldData.cs` (480) the real surroundings of a circuit (buildings, land use, roads, trees and the terrain height grid,
