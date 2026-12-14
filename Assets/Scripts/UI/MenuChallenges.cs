@@ -130,7 +130,7 @@ public sealed partial class MenuUI
             float tx = lx + es + U(6), lvw = UiKit.Width(chRewLv[i], UiKit.HeavyItalic, 10f);
             UiKit.Text(new Rect(tx, y, lvw + U(4), rowH), chRewLv[i], UiKit.HeavyItalic, 10f, CardGold);
             float nx = tx + lvw + U(7), nw = r.xMax - nx - U(14) - UiKit.SlantW(r.height, sk) * 0.5f;
-            UiKit.Text(new Rect(nx, y, nw, rowH), chRewName[i], UiKit.Body, UiKit.Fit(chRewName[i], UiKit.Body, 8.8f, nw, 6.2f), UiKit.InkSoft);
+            UiKit.Text(new Rect(nx, y, nw, rowH), chRewName[i], UiKit.Body, UiKit.Fit(chRewName[i], UiKit.Body, 8.8f, nw, 5.4f), UiKit.InkSoft);
             y += rowH;
         }
     }
@@ -179,9 +179,10 @@ public sealed partial class MenuUI
     {
         const float sk = UiKit.SkewPanel;
         UiKit.Slant(r, UiKit.Chip, sk);
-        UiKit.PhotoRight(r, UiKit.PhotoWeekly, 0.9f);
+        bool pic = r.width >= U(380);   // narrow (4:3): the rows take the whole banner, no picture
+        if (pic) UiKit.PhotoRight(r, UiKit.PhotoWeekly, 0.9f);
         float y = r.y + U(10);
-        float lx = LeanL(r, y + U(7)) + U(14), cw = Mathf.Min(r.width * 0.56f, r.width - U(40));
+        float lx = LeanL(r, y + U(7)) + U(14), cw = pic ? Mathf.Min(r.width * 0.56f, r.width - U(40)) : r.width - UiKit.SlantW(r.height, UiKit.SkewPanel) - U(28);
         ChIcon(new Rect(lx, y - U(1), U(14), U(14)), IcCalendar, UiKit.InkSub);
         UiKit.Kicker(new Rect(lx + U(19), y, cw, U(14)), "Weekly", 8.2f);
         UiKit.Text(new Rect(lx + U(19), y, cw - U(19), U(14)), Challenges.WeeklyLeft, UiKit.Medium, 8.2f, UiKit.InkSub, TextAnchor.MiddleRight);

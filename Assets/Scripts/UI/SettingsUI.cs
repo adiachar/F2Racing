@@ -565,8 +565,8 @@ public sealed class SettingsUI
         {
             float lx = Lean(r, ry + rh * 0.5f) + S(14), w = iw - S(6);
             UiKit.Hair(lx, lx + w, ry, UiKit.PaperTrack);
-            UiKit.Text(new Rect(lx, ry, w * 0.5f, rh), phoneCap[i], UiKit.Heavy, UiKit.Fit(phoneCap[i], UiKit.Heavy, 7.2f, w * 0.5f, 5.5f), UiKit.InkSub);
-            UiKit.Text(new Rect(lx + w * 0.45f, ry, w * 0.55f, rh), phoneVal[i], UiKit.HeavyItalic, UiKit.Fit(phoneVal[i], UiKit.HeavyItalic, 10f, w * 0.55f, 7f), UiKit.Fg, TextAnchor.MiddleRight);
+            UiKit.Text(new Rect(lx, ry, w * 0.44f, rh), phoneCap[i], UiKit.Heavy, UiKit.Fit(phoneCap[i], UiKit.Heavy, 7.2f, w * 0.44f, 5f), UiKit.InkSub);
+            UiKit.Text(new Rect(lx + w * 0.46f, ry, w * 0.54f, rh), phoneVal[i], UiKit.HeavyItalic, UiKit.Fit(phoneVal[i], UiKit.HeavyItalic, 10f, w * 0.54f, 6f), UiKit.Fg, TextAnchor.MiddleRight);
         }
     }
 
@@ -581,7 +581,7 @@ public sealed class SettingsUI
         float p = UiKit.Smooth(id ^ 0x3A000000, held ? 1f : 0f, 26f);
         bool hit = Btn(hr, id, null, LookGhost);
         UiKit.Slant(r, Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), sk);
-        if (photo) UiKit.PhotoRight(r, UiKit.PhotoCamera, 0.9f);
+        if (photo && r.height * 600f / 244f <= r.width * 0.72f) UiKit.PhotoRight(r, UiKit.PhotoCamera, 0.9f);   // narrow: no picture over the name
         float iw = r.width - UiKit.SlantW(r.height, sk) - S(24);
         float gs = Mathf.Min(S(22), r.height * 0.22f), gy = r.y + S(14);
         UiKit.Glyph(new Rect(Lean(r, gy + gs * 0.5f) + S(14), gy, gs, gs), tabGlyph[t], UiKit.Fg);

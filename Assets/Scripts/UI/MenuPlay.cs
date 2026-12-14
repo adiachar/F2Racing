@@ -81,7 +81,7 @@ public sealed partial class MenuUI
             if (step == StepMode)
             {
                 var nr = NextRect(f, nx); float mx = f.x0 + U(122);
-                if (MultiStrip(new Rect(mx, f.actY - U(22), nr.x - U(26) - mx, U(44)))) { if (MpMenu.Ready) MpMenu.OpenHub(); else GoPage(Page.Multi); }
+                if (nr.x - U(26) - mx >= U(64) && MultiStrip(new Rect(mx, f.actY - U(22), nr.x - U(26) - mx, U(44)))) { if (MpMenu.Ready) MpMenu.OpenHub(); else GoPage(Page.Multi); }
             }
         }
         return ch;
@@ -205,10 +205,12 @@ public sealed partial class MenuUI
         float sl = UiKit.SlantW(r.height, sk), x = r.x + sl * 0.5f + U(15);
         UiKit.Glyph(new Rect(x, r.center.y - U(11), U(22), U(22)), stripGlyph, UiKit.Fg);
         x += U(34);
-        float tw = UiKit.Width("MULTIPLAYER", UiKit.HeavyItalic, 16f);
-        UiKit.Text(new Rect(x, r.y, tw + U(6), r.height), "MULTIPLAYER", UiKit.HeavyItalic, 16f, UiKit.Fg);
+        // narrow (4:3): the name shrinks, the line goes when it no longer fits
+        float room = r.xMax - sl * 0.5f - U(40) - x, ms = UiKit.Fit("MULTIPLAYER", UiKit.HeavyItalic, 16f, room, 8f);
+        float tw = UiKit.Width("MULTIPLAYER", UiKit.HeavyItalic, ms);
+        if (UiKit.Width("MULTIPLAYER", UiKit.HeavyItalic, 8f) <= room) UiKit.Text(new Rect(x, r.y, tw + U(6), r.height), "MULTIPLAYER", UiKit.HeavyItalic, ms, UiKit.Fg);
         x += tw + U(16);
-        UiKit.Text(new Rect(x, r.y, r.xMax - x - U(60), r.height), "Race real drivers  \u00b7  rooms and events", UiKit.Body, 9.4f, UiKit.InkSub);
+        if (r.xMax - x - U(60) >= UiKit.Width("Race real drivers  \u00b7  rooms and events", UiKit.Body, 9.4f)) UiKit.Text(new Rect(x, r.y, r.xMax - x - U(60), r.height), "Race real drivers  \u00b7  rooms and events", UiKit.Body, 9.4f, UiKit.InkSub);
         UiKit.Icon(new Rect(r.xMax - sl * 0.5f - U(34), r.center.y - U(9), U(18), U(18)), UiKit.IconChevR, UiKit.Fg);
         UiKit.PopAlpha();
         return hit;
@@ -251,8 +253,10 @@ public sealed partial class MenuUI
             float cs = 7.6f, tot = 0f;
             for (int c = 0; c < 3; c++) tot += UiKit.Width(arr[c], UiKit.Heavy, cs) + U(12) + U(4);
             if (tot > w) cs = Mathf.Max(5.8f, cs * w / tot);
+            float end = cx + w;
             for (int c = 0; c < 3; c++)
             {
+                if (cx + UiKit.Width(arr[c], UiKit.Heavy, cs) + U(12) > end + U(2)) break;   // narrow: the chips that fit
                 float cwid = UiKit.Width(arr[c], UiKit.Heavy, cs) + U(12);
                 var cr = new Rect(cx, fy, cwid, ch);
                 UiKit.Rect(cr, i == ModeWeekend && c == 2 ? UiKit.Chosen : UiKit.ChipHi);
