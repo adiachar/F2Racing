@@ -1258,7 +1258,12 @@ public static class RealWorld
             {
                 int a = tl[k], c = tl[k + 1], e = tl[k + 2];
                 float tx = (x[a] + x[c] + x[e]) / 3f, tz = (z[a] + z[c] + z[e]) / 3f;
-                if (Dist(tx, tz) < c0 - 3f || PadDist(tx, tz) < 5f) continue; // never over the circuit's own ground
+                // never over the circuit's own ground: only a triangle with all three corners on it is left out. (By the
+                // centre, a big triangle of a pond reaching towards the track went, and the ground Water() carved under it
+                // stayed open: a dark, stair-stepped pit, Zandvoort's Hugenholtz pond. The level L is kept 0.45 m under
+                // the circuit's ground where the pond meets it, so the part that reaches over that ground stays below it)
+                float cw = c0 - 3f;
+                if (Dist(x[a], z[a]) < cw && Dist(x[c], z[c]) < cw && Dist(x[e], z[e]) < cw || PadDist(tx, tz) < 5f) continue;
                 b.tri.Add(start + a); b.tri.Add(start + e); b.tri.Add(start + c); // (counter-clockwise from above -> Unity's winding)
             }
         }
