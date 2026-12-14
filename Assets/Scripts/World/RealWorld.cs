@@ -137,7 +137,13 @@ public static class RealWorld
             case "zandvoort":
                 s.walls = new[] { C(0.95f, 0.95f, 0.93f), C(0.90f, 0.88f, 0.84f), C(0.82f, 0.80f, 0.76f), C(0.92f, 0.90f, 0.86f) };
                 s.house = 1; s.brickShare = 0.75f; s.pitched = 0.8f; s.dunes = true;
-                s.tiles = new[] { C(0.30f, 0.20f, 0.17f), C(0.24f, 0.22f, 0.22f), C(0.42f, 0.24f, 0.18f) }; break;
+                // Dutch roofs from above (refs/zandvoort, the town behind the circuit): orange-red and brown clay tiles,
+                // anthracite glazed tiles; the flats and holiday blocks grey gravel, dark bitumen, a few green sedum roofs
+                // (was three dark browns: the town read as one dark brown mass)
+                s.tiles = new[] { C(0.58f, 0.28f, 0.19f), C(0.26f, 0.25f, 0.26f), C(0.44f, 0.25f, 0.19f), C(0.66f, 0.34f, 0.22f), C(0.32f, 0.22f, 0.19f) };
+                s.flat = C(0.58f, 0.57f, 0.55f);
+                s.flats = new[] { C(0.60f, 0.59f, 0.57f), C(0.70f, 0.68f, 0.64f), C(0.36f, 0.37f, 0.39f), C(0.48f, 0.47f, 0.46f),
+                                  C(0.44f, 0.50f, 0.34f), C(0.80f, 0.80f, 0.78f), C(0.52f, 0.49f, 0.45f) }; break;
             case "silverstone":
                 s.walls = new[] { C(0.92f, 0.89f, 0.82f), C(0.85f, 0.82f, 0.76f), C(0.95f, 0.94f, 0.90f) };
                 s.brickShare = 0.65f; s.pitched = 0.85f; s.tiles = new[] { C(0.45f, 0.25f, 0.18f), C(0.30f, 0.28f, 0.28f), C(0.38f, 0.26f, 0.22f) }; break;
@@ -645,13 +651,15 @@ public static class RealWorld
     // from this ground afterwards, so nothing floats. Flatter in water polygons (rivers keep one level).
     static float und;
     // dune ridges (ridged noise, two scales) on grass, sand, scrub and wetland past the circuit's own ground
-    static float Dune(float x, float z)
+    static float Dune(float x, float z, float fine = 1f)
     {
         // (value noise sits near 0.5, so a plain ridged term was a raised plateau: rolling hills of two sizes, plus
         // sharper crests where a third field peaks; about +-10 m, the dunes round Zandvoort reach 20-30 m)
+        // fine < 1 (far from the track): less of the small dunes and sharp crests. The far terrain chunks step 32-64 m,
+        // so a 48 m dune became one big lit / shaded triangle: dark facets all over the aerial view
         float n1 = Noise(x / 140f + 0.37f * z / 140f, z / 140f, 91) - 0.5f, n2 = Noise(x / 48f, z / 48f + 0.4f * x / 48f, 93) - 0.5f;
         float r = 1f - Mathf.Abs(2f * Noise(x / 85f - 0.3f * z / 85f, z / 85f, 95) - 1f);
-        return 26f * n1 + 8f * n2 + 6f * r * r * r - 2.5f;
+        return 26f * n1 + (8f * n2 + 6f * r * r * r) * fine - 2.5f;
     }
     static float Undulation(float x, float z, float d)
     {
@@ -746,7 +754,10 @@ public static class RealWorld
                 float wk = w[k] * Smooth((d - c0 - 2f) / 40f) * gW[k];
                 w[k] = wk; if (wk < 0.01f) continue;
                 float e = Mathf.Min(Mathf.Min(x - rx0, rx1 - x), Mathf.Min(z - rz0, rz1 - z));
-                float h = Dune(x, z), near = 1f - Smooth((d - c0 - 90f) / 220f);
+                // (away from the track the dunes flatten a little, ~0.6 past ~700 m: the real dune field rolls gently from
+                // above, and the 30-40 m crests cast big dark shadow blots over the aerial view)
+                float far = Smooth((d - c0 - 250f) / 450f);
+                float h = Dune(x, z, 1f - 0.65f * far) * (1f - 0.4f * far), near = 1f - Smooth((d - c0 - 90f) / 220f);
                 // (a smooth |h|: the hollows near the track turn into lower banks, with no crease where h crosses 0)
                 if (near > 0f) h = Mathf.Lerp(h, (Mathf.Sqrt(h * h + 9f) - 3f) * 0.85f + 1.2f, near);
                 float off = h * wk * Smooth(e / 250f);
@@ -755,6 +766,41 @@ public static class RealWorld
         gDune = w; DuneStat = cnt + " cells " + lo.ToString("F0") + ".." + hi.ToString("F0") + " m";
     }
     public static string DuneStat = "";
+    // dune lakes (load time, LandTexture): 1 on the water's grid points, blurred ~16 m out over the banks, for the reed and
+    // willow belts round them (refs/zandvoort: every pond in the dunes sits in a ring of dense reed and scrub)
+    static float[] WaterNear()
+    {
+        int n = gnx * gnz; var w = new float[n]; var t = new float[n]; bool any = false;
+        for (int j = 0; j < gnz; j++)
+            for (int i = 0; i < gnx; i++)
+                if (KindAt(rx0 + i * B, rz0 + j * B, out _) == 5) { w[j * gnx + i] = 1f; any = true; }
+        if (!any) return null;
+        int r = Mathf.Max(1, Mathf.RoundToInt(10f / B));
+        for (int pass = 0; pass < 2; pass++)
+        {
+            for (int j = 0; j < gnz; j++) // along x
+            {
+                float acc = 0f; int row = j * gnx;
+                for (int i = -r; i <= r; i++) acc += w[row + Mathf.Clamp(i, 0, gnx - 1)];
+                for (int i = 0; i < gnx; i++)
+                {
+                    t[row + i] = acc / (2 * r + 1);
+                    acc += w[row + Mathf.Min(gnx - 1, i + r + 1)] - w[row + Mathf.Max(0, i - r)];
+                }
+            }
+            for (int i = 0; i < gnx; i++) // along z
+            {
+                float acc = 0f;
+                for (int j = -r; j <= r; j++) acc += t[Mathf.Clamp(j, 0, gnz - 1) * gnx + i];
+                for (int j = 0; j < gnz; j++)
+                {
+                    w[j * gnx + i] = acc / (2 * r + 1);
+                    acc += t[Mathf.Min(gnz - 1, j + r + 1) * gnx + i] - t[Mathf.Max(0, j - r) * gnx + i];
+                }
+            }
+        }
+        return w;
+    }
 
     // lowest of the circuit's ground at the point and four points round it (HeightField.Lowest takes 17 samples)
     static float Lowest(HeightField hf, float x, float z, float r)
@@ -3346,6 +3392,7 @@ public static class RealWorld
         // bare brown leaf litter (Spa's Raidillon hill and Spielberg's slopes read as ploughed fields)
         float canFrom = BandAt + 8f;
         int unx = 0, unz = 0; float[] urb = sty.urban ? UrbanMap(out unx, out unz) : null;
+        float[] wnear = sty.dunes ? WaterNear() : null;
         for (int j = 0; j < lnz; j++)
         {
             float z = rz0 + (j + 0.5f) * lcz; int nz1 = ((int)(z * 0.2f) & 255) << 8, nz2 = ((int)(z * 0.031f + 41f) & 255) << 8;
@@ -3356,6 +3403,8 @@ public static class RealWorld
                 int kind = id == 0 ? 0 : D.aKind[id - 1];
                 Color c = pc[id]; byte a = pa[id];
                 if (kind == 7 && !street && Steep(x, z)) { kind = 0; c = grass; a = 85; }
+                // the dunes' hinterland (Zandvoort): pasture and bulb fields green in December, not ochre stubble
+                if (sty.dunes && kind == 2) c = Color.Lerp(c, grass * (0.86f + 0.2f * Hash(id, 507)), 0.8f);
                 float n1 = noiseTab[nz1 + ((int)(x * 0.2f) & 255)], n2 = noiseTab[nz2 + ((int)(x * 0.031f + 97f) & 255)];
                 if (kind == 0 || kind == 3 || kind == 8 || kind == 10)
                 {
@@ -3387,7 +3436,10 @@ public static class RealWorld
                     if (fm > 0.35f && cw > 0.5f) a = 255;
                 }
                 // under hedges, copses and bushes (Outfield): their shade and rough, uncut grass
-                if ((lflag[k] & 4) != 0 && kind != 1) { c *= 0.74f; if (a < 170) a = 170; }
+                // (the dunes: the shrub's own crown, dark green with the crown detail, so from above each bush reads as a
+                // round shrub and not as a thin dark card over bare grass)
+                if ((lflag[k] & 4) != 0 && kind != 1 && sty.dunes) { c = Color.Lerp(c * 0.74f, Color.Lerp(leafA, leafB, n1) * 1.15f, 0.75f); a = 255; }
+                else if ((lflag[k] & 4) != 0 && kind != 1) { c *= 0.74f; if (a < 170) a = 170; }
                 // large lawns: slow lush / thin drift (~120 m) so a big field is never one flat tone
                 else if (kind == 0 || kind == 8)
                 {
@@ -3402,17 +3454,37 @@ public static class RealWorld
                     float dw = gDune != null ? Mathf.Min(1f, Bilinear(gDune, x, z) * 1.4f) : gW != null ? Bilinear(gW, x, z) : 1f;
                     if (dw > 0.01f)
                     {
-                        float sandy = Smooth((n2 - 0.58f) / 0.18f) * 0.75f + Smooth((n1 - 0.7f) / 0.2f) * 0.25f;
-                        Color dc = Color.Lerp(C(0.42f, 0.48f, 0.34f).linear * (0.86f + 0.28f * n1), C(0.78f, 0.72f, 0.56f).linear, sandy);
-                        // sea buckthorn and creeping willow: dark, dense shrub patches in the hollows between the marram
+                        // (refs/zandvoort, from above: a mosaic of grey-green dune grass, dark green shrub in clumps, mossy
+                        // hollows, and pale sand only in small blowouts and on the mapped sand. It was sand wherever the
+                        // ~1 km noise n2 peaked: half the dune field one khaki-yellow plain)
+                        float nb = noiseTab[(((int)(z * 0.9f - 0.21f * x + 11f) & 255) << 8) + ((int)(x * 0.9f + 0.27f * z + 53f) & 255)]; // (~35 m cells)
+                        float sandy = kind == 6 ? 0.8f + 0.2f * n1 : Smooth((nb - 0.67f) / 0.08f) * 0.8f;
+                        Color dc = Color.Lerp(C(0.37f, 0.46f, 0.28f).linear * (0.86f + 0.28f * n1), C(0.74f, 0.70f, 0.57f).linear, sandy);
+                        // grey moss and low heath in the hollows: a darker, browner green between the grass and the shrub
+                        float moss = Smooth((0.42f - nb) / 0.1f) * (1f - sandy) * 0.55f;
+                        dc = Color.Lerp(dc, C(0.30f, 0.35f, 0.21f).linear * (0.9f + 0.2f * n1), moss);
+                        // sea buckthorn, privet and creeping willow: dark, dense shrub patches between the marram
                         // (the map's crown detail, alpha 255, gives them a bushy texture; no extra triangles). Their own finer
                         // noise (rotated, ~70 m cells with 35 / 18 m octaves) so they read as clumps of 20-60 m, not as whole
-                        // hillsides (n2's cells are ~1 km)
+                        // hillsides (n2's cells are ~1 km); about a third of the dunes, as in the photos
                         float ns = noiseTab[(((int)(z * 0.45f + 0.3f * x + 71f) & 255) << 8) + ((int)(x * 0.45f - 0.25f * z + 29f) & 255)];
-                        float scrub = Smooth((0.43f - ns) / 0.07f) * (1f - sandy);
-                        dc = Color.Lerp(dc, C(0.21f, 0.27f, 0.13f).linear * (0.85f + 0.3f * n1), scrub * 0.9f);
-                        c = Color.Lerp(c, dc, dw * 0.85f); if (a < 170) a = 170;
-                        if (scrub * dw > 0.5f) a = 255;
+                        float scrub = Smooth((0.48f - ns) / 0.07f) * (1f - sandy);
+                        dc = Color.Lerp(dc, C(0.19f, 0.28f, 0.13f).linear * (0.85f + 0.3f * n1), scrub * 0.92f);
+                        c = Color.Lerp(c, dc, dw * 0.9f); if (a < 170) a = 170;
+                        if (scrub * dw > 0.45f) a = 255;
+                    }
+                }
+                // the dune lakes' banks (Zandvoort): reed and willow scrub in a belt ~10 m wide round every pond, olive and
+                // dark green in clumps, with the crown detail (was bare dune grass down to the water's edge)
+                if (wnear != null && kind != 5 && (lflag[k] & 3) == 0)
+                {
+                    float wn = Bilinear(wnear, x, z);
+                    if (wn > 0.03f)
+                    {
+                        float rb = Smooth((wn - 0.04f) / 0.22f) * Bilinear(gW, x, z);
+                        Color reed = Color.Lerp(C(0.40f, 0.39f, 0.23f).linear, C(0.18f, 0.28f, 0.12f).linear, Smooth((n1 - 0.35f) / 0.3f)) * (0.85f + 0.3f * n1);
+                        c = Color.Lerp(c, reed, rb * 0.9f);
+                        if (rb > 0.45f) a = 255; else if (rb > 0.1f && a < 170) a = 170;
                     }
                 }
                 // a dense city (Monaco): the land between its buildings that the map leaves blank (or calls residential) is
