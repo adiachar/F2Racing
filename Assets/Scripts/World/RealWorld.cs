@@ -230,13 +230,13 @@ public static partial class RealWorld
                 // black ring of litter round each wood)
                 s.roofPrints = true; s.gardens = true; s.woods = 0.6f; s.floorCrowns = 1f;
                 // treetops under the planted trees and the copses, the meadows each in their own tone, a few windbreak rows
-                // of locust and poplar between the big fields (sparser than England's hedgerows), tramlines in the crops
+                // of locust and poplar along the lanes between the big fields (sparser than England's hedgerows), tramlines in the crops
                 s.treeDiscs = 0.8f; s.pasture = true; s.hedges = 0.3f; s.tram = 0.1f;
                 // (measured in game from 420 m up: the first set, 0.26-0.33 red, came out lime 77,121,26; these land near the
                 // satellite's crops, 70-115 red / 105-140 green: maize, alfalfa, pasture, sunflower leaves, meadow, two
-                // ploughed strips and one stubble field)
+                // ploughed strips and a pale cut-hay meadow; the stubble tone, 0.56 / 0.51 / 0.38, read khaki from the drone)
                 s.fields = new[] { C(0.25f, 0.37f, 0.17f), C(0.36f, 0.46f, 0.21f), C(0.34f, 0.44f, 0.22f), C(0.37f, 0.45f, 0.21f), C(0.30f, 0.42f, 0.19f),
-                                   C(0.33f, 0.43f, 0.20f), C(0.40f, 0.45f, 0.25f), C(0.44f, 0.35f, 0.26f), C(0.38f, 0.31f, 0.23f), C(0.56f, 0.51f, 0.38f) }; break;
+                                   C(0.33f, 0.43f, 0.20f), C(0.40f, 0.45f, 0.25f), C(0.44f, 0.35f, 0.26f), C(0.38f, 0.31f, 0.23f), C(0.44f, 0.48f, 0.30f) }; break;
             case "catalunya":
                 s.walls = new[] { C(0.95f, 0.92f, 0.85f), C(0.92f, 0.84f, 0.70f), C(0.88f, 0.80f, 0.68f), C(0.96f, 0.95f, 0.92f) };
                 s.house = 0; s.pitched = 0.45f; s.tiles = new[] { C(0.66f, 0.38f, 0.26f), C(0.60f, 0.34f, 0.24f), C(0.70f, 0.45f, 0.32f) }; break;
