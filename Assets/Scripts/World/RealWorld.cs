@@ -109,7 +109,7 @@ public static partial class RealWorld
         public bool urban;             // a dense city (Monaco): the unmapped ground between its buildings is paving, not grass
         public bool paleLots;          // car parks are pale gravel and concrete with grass between the lanes (Texas), not dark asphalt
         public bool paleLanes;         // service and residential roads are pale concrete / caliche (Texas), not dark asphalt
-        public float openTrees = 1f;   // share of the lone trees on open grass (the tree budget goes to the woods instead)
+        public float openTrees = 1f;   // share of the lone trees on open grass past 300 m from the track (the tree budget goes to the woods instead)
         public float bandShare = 1f, farShare = 1f; // share of the forest-edge band / far tree-line caps (many small woods: triangles as before)
         public bool dunes;             // coastal dunes (Zandvoort): the 30 m height data smooths them away; ridges put back, marram grass
         // the look from the air (RealWorldAerial.cs; colour map only, nothing more drawn)
@@ -2205,7 +2205,7 @@ public static partial class RealWorld
                     }
                     case 8: p = 0.45f; break;
                     case 3: p = 0.16f; break;
-                    case 0: p = 0.05f * sty.openTrees; break;
+                    case 0: p = d < 300f ? 0.05f : 0.05f * sty.openTrees; break; // (Style.openTrees: past 300 m; the lap and the drone shots keep theirs)
                     case 10: p = 0.08f; break;
                     case 2: p = 0.012f; break;
                     case 4: p = 0.03f; break;
