@@ -64,14 +64,15 @@ public static class Waterfront
     static Material waterMat;
     public static Material WaterMaterial()
     {
-        if (waterMat != null) return waterMat;
+        var wc = Environment.Cur != null ? Environment.Cur.water : new Color(0.03f, 0.13f, 0.16f);
+        if (waterMat != null) { waterMat.color = wc; return waterMat; }
         var sh = Resources.Load<Shader>("CarPaint");
         if (sh != null && sh.isSupported)
         {
-            waterMat = new Material(sh) { color = new Color(0.03f, 0.13f, 0.16f) };
+            waterMat = new Material(sh) { color = wc };
             waterMat.SetFloat("_Coat", 1f); waterMat.SetFloat("_Gloss", 0.93f); waterMat.SetFloat("_Metal", 0f);
         }
-        else waterMat = WorldBuilder.Mat(new Color(0.08f, 0.25f, 0.32f), null, 0.9f, 0f);
+        else waterMat = WorldBuilder.Mat(new Color(wc.r * 2.6f, wc.g * 1.9f, wc.b * 2f), null, 0.9f, 0f);
         return waterMat;
     }
 
