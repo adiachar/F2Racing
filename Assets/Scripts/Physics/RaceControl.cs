@@ -21,8 +21,8 @@ namespace FormulaSim
         public const int Soft = 0, Medium = 1, Hard = 2, Inter = 3, Wet = 4, Count = 5;
         public static readonly string[] Letter = { "S", "M", "H", "I", "W" };
         public static bool Slick(int s) => s < 3;
-        // the physics compound the set runs on (intermediates and wets use the Soft's temperature and wear model)
-        public static Compound Physics(int s) => s < 3 ? (Compound)s : Compound.Soft;
+        // the physics compound the set runs on (intermediates and wets have their own colder temperature window)
+        public static Compound Physics(int s) => s >= 0 && s < CompoundTable.Defs.Length ? (Compound)s : Compound.Soft;
         public static double Life(int s) => s < 3 ? CompoundTable.Defs[s].life : 1.0;
         public static double Grip(int s) => s < 3 ? CompoundTable.Defs[s].grip : 1.0;
         // weather 0 dry, 1 damp, 2 wet: is the set a sensible one for it?

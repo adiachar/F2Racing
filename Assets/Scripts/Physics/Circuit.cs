@@ -45,7 +45,7 @@ namespace FormulaSim
     }
 
     // ------------------------------------------------------------------ tyre compounds
-    public enum Compound { Soft, Medium, Hard }
+    public enum Compound { Soft, Medium, Hard, Intermediate, Wet }
 
     public struct CompoundDef
     {
@@ -65,6 +65,13 @@ namespace FormulaSim
             new CompoundDef { name = "Soft",   grip = 1.000, opt = 95,  window = 28, life = 1.0 },
             new CompoundDef { name = "Medium", grip = 0.986, opt = 105, window = 30, life = 1.7 },
             new CompoundDef { name = "Hard",   grip = 0.972, opt = 115, window = 32, life = 2.6 },
+            // Wet-weather tyres (Adi, Dec 13: "check that intermediate and wet tyres have good grip in the wet"): softer
+            // rubber that works cold. On the Soft's window (95 C) they ran at 50-70 C in the rain and lost up to a quarter
+            // of their grip to temperature on top of the weather. Their grip against a slick comes from the game's
+            // weather table (Weather.TrackFactor), so grip = 1 here. On a dry track they run far above these windows:
+            // they overheat and blister. (est.: Pirelli heats intermediates less than slicks and wets less again.)
+            new CompoundDef { name = "Intermediate", grip = 1.000, opt = 70, window = 28, life = 1.0 },
+            new CompoundDef { name = "Wet",          grip = 1.000, opt = 60, window = 28, life = 1.0 },
         };
         public static CompoundDef Get(Compound c) => Defs[(int)c];
     }
