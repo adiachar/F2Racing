@@ -3460,7 +3460,7 @@ public static class RealWorld
                                              : st * Smooth((0.35f * n1 + 0.65f * n2 - 0.42f) / 0.3f);
                         Color mq = Color.Lerp(leafA, leafB, n1) * (0.8f + 0.2f * n2);
                         float mg = (mq.r + mq.g + mq.b) * (1f / 3f);
-                        mq = Color.Lerp(mq, new Color(mg, mg, mg), 0.3f);
+                        mq = Color.Lerp(mq, new Color(mg, mg, mg), sty.urban ? 0.1f : 0.3f);
                         c = Color.Lerp(c, mq, sc * 0.8f);
                         if (sc > 0.4f && a < 170) a = 170;
                         if (sty.urban && sc > 0.6f) a = 255; // (crowns seen from above: the map's canopy detail)
