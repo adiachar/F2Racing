@@ -73,7 +73,9 @@ namespace FormulaSim
         public static void Fit(CarConfig c, int set)
         {
             c.compound = TyreSets.Physics(set);
-            if (Strong) c.tyreHeatShare = HeatShare[set < 0 || set >= HeatShare.Length ? 0 : set];
+            // slicks x the car's own factor (CarConfig.tyreHeatK: the lighter cars put less energy into the same tyre);
+            // the wet-weather sets keep their own calibration (Tools/PhysicsCheck wetsets)
+            if (Strong) c.tyreHeatShare = HeatShare[set < 0 || set >= HeatShare.Length ? 0 : set] * (set >= 0 && set < 3 ? c.tyreHeatK : 1);
         }
         // Scrub wear (the game applies it to the PLAYER's car only, with the rules on; the rivals and the physics stay as
         // calibrated): while a tyre slides (a lock-up, wheelspin, or a slip angle past ~8 deg, well past the ~4-5 deg
