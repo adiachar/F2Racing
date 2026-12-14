@@ -761,6 +761,55 @@ if (args.Length > 0 && args[0] == "weave")
     return;
 }
 
+if (args.Length > 0 && args[0] == "wetsets")
+{
+    // Adi, Dec 13: do intermediates and wets grip well in the wet, clearly better than slicks, player and rivals?
+    // 3 laps per tyre set and weather with the game's tyre rules (TyreRules.Strong) and the game's wet grip
+    // (Weather.TrackFactor on the racing line and Weather.Aqua; the same numbers here, WETTAB= to try others):
+    // third lap, the tyres' temperature and what the temperature leaves of the grip, graining.
+    string id = Environment.GetEnvironmentVariable("CIRCUIT") ?? "monza";
+    double[,] tab = { { 1.00, 0.78, 0.86, 0.62 }, { 0.88, 0.84, 0.88, 0.72 }, { 0.78, 0.78, 0.79, 0.77 } };
+    if (Environment.GetEnvironmentVariable("WETTAB") is string wt) { var q = wt.Split(',').Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray(); for (int k = 0; k < 12; k++) tab[k / 4, k % 4] = q[k]; }
+    double[] from = { 130 / 3.6, 200 / 3.6, 290 / 3.6 };
+    double Aq(int kind, double v) { double d = v - from[kind]; return d <= 0 ? 0 : d >= 120 / 3.6 ? 0.35 : 0.35 * d / (120 / 3.6); }
+    var def = FormulaSim.Circuits.All.First(d => d.id == id); int ci = Array.IndexOf(FormulaSim.Circuits.All, def); var t = def.Build(); int N = t.N;
+    bool strong0 = TyreRules.Strong; TyreRules.Strong = Environment.GetEnvironmentVariable("STRONG") != "0";
+    foreach (int cls in (Environment.GetEnvironmentVariable("CLS") ?? "0,1,2").Split(',').Select(int.Parse))
+    {
+        var cc = CarConfig.ForClass(cls); cc.clA *= 0.36; cc.clAX *= 0.36; var line = RacingLine.Compute(t, cc);
+        foreach (int wx in new[] { 0, 1, 2 })
+        {
+            var parts = new List<string>();
+            foreach (int set in new[] { 0, 3, 4 })
+            {
+                int kind = set == 3 ? 1 : set == 4 ? 2 : 0;
+                double f = wx == 0 ? tab[kind, 0] : wx == 1 ? tab[kind, 2] : tab[kind, 3] * 0.94; // on the line (damp: dried; wet: WetLine)
+                var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; TyreRules.Apply(c, 2, TyreRules.Strong); TyreRules.Fit(c, set);
+                if (kind > 0 && wx == 0) { c.tyreLife *= kind == 1 ? 0.5 : 0.35; c.tyreHeatShare = kind == 1 ? 0.55 : 0.65; } // Weather.DryRunning (the player's car)
+                if (kind == 2 && wx == 1) { c.tyreLife *= 0.6; c.tyreHeatShare = 0.5; }
+                var tune = AiTuning.ForGame(ci, cls, 36); tune.grip *= f;
+                var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, tune);
+                d.Place(N - 30, line.off[N - 30]); double tt = 0; int st = 0, resets = 0, lastIdx = d.idx; double gMin = 9, gSum = 0; int gn = 0;
+                while (d.lap < 3 && tt < 900)
+                {
+                    if (st % 4 == 0)
+                    {
+                        d.Think(4 * H, tt, null, null, -1, 0); WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1);
+                        double aq = wx == 2 ? Aq(kind, Math.Abs(d.car.vx)) : 0;
+                        if (wx > 0 || kind > 0) for (int w = 0; w < 4; w++) d.car.wMu[w] *= f * (1 - (w < 2 ? aq : aq * 0.6));
+                    }
+                    d.car.Step(d.LastInput, H); st++; tt += H;
+                    if (d.lap == 2) { double g = Math.Min(d.car.gripF, d.car.gripR); gMin = Math.Min(gMin, g); gSum += g; gn++; }
+                }
+                parts.Add($"{(kind == 0 ? "slick" : kind == 1 ? "inter" : "wet  ")} {(d.lap >= 3 ? d.lastLap.ToString("F1") : "DNF"),6} s ({d.car.tyreTF:F0}/{d.car.tyreTR:F0} C, grip x{gSum / Math.Max(1, gn):F2}, grain {d.car.grainF * 100:F0} %, blisters {Math.Max(d.car.blistF, d.car.blistR) * 100:F0} %, wear {Math.Max(d.car.wearF, d.car.wearR) * 100:F0} %)");
+            }
+            Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {(wx == 0 ? "dry " : wx == 1 ? "damp" : "wet "),-4}: {string.Join(" | ", parts)}");
+        }
+    }
+    TyreRules.Strong = strong0;
+    return;
+}
+
 if (args.Length > 0 && args[0] == "wearsides")
 {
     // left / right tyre wear (FormulaCar.WearOf): 3 AI laps of each circuit; a clockwise circuit (mostly right-handers)
