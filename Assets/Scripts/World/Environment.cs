@@ -188,7 +188,8 @@ public static class Environment
         // fields, green crops; not the dusty yellow bowl it was (Adi: keep it green)
         ["budapest"] = new EnvDef
         {
-            grass = C(0.28f, 0.44f, 0.17f), dry = C(0.34f, 0.46f, 0.20f), soil = C(0.48f, 0.42f, 0.31f), patch = 0.35f, patchScale = 110,
+            // (0.28 / 0.44 / 0.17 came out lime from the air, 86,136,24; this lands on a sunlit lawn's ~104,139,33)
+            grass = C(0.34f, 0.45f, 0.22f), dry = C(0.38f, 0.46f, 0.23f), soil = C(0.48f, 0.42f, 0.31f), patch = 0.35f, patchScale = 110,
             flatTo = 58, ramp = 80, rough = 7, roughScale = 230, rise = 28, riseDist = 240,
             tree = TreeKind.Broadleaf, tree2 = TreeKind.Scrub, tree2Share = 0.18f, treeMul = 1.5f, treeNear = 50, treeFar = 520, clump = 0.42f, poplar = 0.1f,
             leaf = C(0.17f, 0.35f, 0.14f), leaf2 = C(0.25f, 0.40f, 0.16f),

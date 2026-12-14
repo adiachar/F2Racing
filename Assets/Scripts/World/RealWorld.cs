@@ -227,8 +227,11 @@ public static partial class RealWorld
                 // wooded infield and hills a dark canopy, and summer crops mostly green (maize, alfalfa, sunflower leaves,
                 // pasture) with a few ploughed and stubble strips (Adi: green, no yellow or khaki land)
                 s.roofPrints = true; s.gardens = true; s.woods = 0.6f;
-                s.fields = new[] { C(0.26f, 0.41f, 0.15f), C(0.30f, 0.45f, 0.18f), C(0.23f, 0.37f, 0.14f), C(0.33f, 0.45f, 0.20f), C(0.28f, 0.42f, 0.17f),
-                                   C(0.31f, 0.43f, 0.19f), C(0.36f, 0.40f, 0.22f), C(0.40f, 0.32f, 0.23f), C(0.45f, 0.37f, 0.27f), C(0.52f, 0.47f, 0.34f) }; break;
+                // (measured in game from 420 m up: the first set, 0.26-0.33 red, came out lime 77,121,26; these land near the
+                // satellite's crops, 70-115 red / 105-140 green: maize, alfalfa, pasture, sunflower leaves, meadow, two
+                // ploughed strips and one stubble field)
+                s.fields = new[] { C(0.25f, 0.37f, 0.17f), C(0.36f, 0.46f, 0.21f), C(0.34f, 0.44f, 0.22f), C(0.37f, 0.45f, 0.21f), C(0.30f, 0.42f, 0.19f),
+                                   C(0.33f, 0.43f, 0.20f), C(0.40f, 0.45f, 0.25f), C(0.44f, 0.35f, 0.26f), C(0.38f, 0.31f, 0.23f), C(0.56f, 0.51f, 0.38f) }; break;
             case "catalunya":
                 s.walls = new[] { C(0.95f, 0.92f, 0.85f), C(0.92f, 0.84f, 0.70f), C(0.88f, 0.80f, 0.68f), C(0.96f, 0.95f, 0.92f) };
                 s.house = 0; s.pitched = 0.45f; s.tiles = new[] { C(0.66f, 0.38f, 0.26f), C(0.60f, 0.34f, 0.24f), C(0.70f, 0.45f, 0.32f) }; break;
