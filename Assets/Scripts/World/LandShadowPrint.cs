@@ -32,6 +32,7 @@ public static class LandShadowPrint
     static readonly float[] chord = new float[256]; static bool chordReady;
     static int crowns, blocks, strips; static readonly System.Diagnostics.Stopwatch sw = new System.Diagnostics.Stopwatch();
     static double tCards, tStrips, tBlocks; // (ms, for the log)
+    static List<int> boxes; // (the texel box of every shadow drawn: i0, i1, j0, j1; End visits only these)
     // painted things handed in before the print starts (RealWorld paints the map before it prints)
     struct QCrown { public float x, z, h, r, d; }
     static readonly List<QCrown> qCrowns = new List<QCrown>(); static readonly List<float[]> qBlocks = new List<float[]>();
@@ -67,7 +68,7 @@ public static class LandShadowPrint
     // RealWorld.LandTexture: the map's grid (texel (i, j) is at x0 + (i + 0.5) cx, z0 + (j + 0.5) cz) and its ground height
     public static bool Begin(int lnx, int lnz, float rx0, float rz0, float lcx, float lcz, System.Func<float, float, float> groundY)
     {
-        Printed = false; dark = null; top = null;
+        Printed = false; dark = null; top = null; boxes = null;
         if (!On || !WorldBuilder.BakeReady || LightBake.Night || toSun.y < 0.05f) { TopCover = null; qCrowns.Clear(); qBlocks.Clear(); return false; }
         sw.Restart();
         float hl = Mathf.Sqrt(toSun.x * toSun.x + toSun.z * toSun.z);
@@ -75,6 +76,7 @@ public static class LandShadowPrint
         cot = hl / toSun.y; reach = 90f; // (LightBake's sun march looks 90 m towards the sun at most: the same reach)
         nx = lnx; nz = lnz; x0 = rx0; z0 = rz0; cx = lcx; cz = lcz; icx = 1f / lcx; icz = 1f / lcz; texel = Mathf.Max(lcx, lcz); ground = groundY;
         dark = new byte[nx * nz]; // (how much of the sun each texel loses, 0 = all of it lit: a new array is all lit)
+        boxes = new List<int>(1 << 16);
         top = new byte[(nx * nz + 7) >> 3]; // (a bit per texel: a building's own footprint, its roof is in the sun)
         if (!chordReady) { for (int i = 0; i < 256; i++) chord[i] = 1f - Mathf.Exp(-4.8f * Mathf.Sqrt(1f - (i + 0.5f) / 256f)); chordReady = true; }
         crowns = blocks = strips = 0; tCards = tStrips = tBlocks = 0;
@@ -100,9 +102,16 @@ public static class LandShadowPrint
         if (fa == null || fa.Length != K) { fa = new float[K]; ft = new float[K]; }
         double t0 = sw.Elapsed.TotalMilliseconds;
         var v = vl.ToArray(); var uv = uvl.ToArray(); // (load time)
-        float lx = 1e9f, lz = 1e9f;
+        float lx = 1e9f, lz = 1e9f, rx = 1e9f, rz = 1e9f, iK = 1f / K;
         for (int k = 0; k + K <= v.Length; k += K)
         {
+            // one tree's 2-3 crossed cards follow each other round one trunk: the middle of a card's outline within 1.5 m of
+            // the last tree's first card is that tree again, told before the frame is solved (two thirds of the solves)
+            float sx = 0f, sz = 0f, su = 0f, sv = 0f;
+            for (int i = 0; i < K; i++) { sx += v[k + i].x; sz += v[k + i].z; su += uv[k + i].x; sv += uv[k + i].y; }
+            sx *= iK; sz *= iK;
+            int c0 = (int)EnvTex.CardAt(new Vector2(su * iK, sv * iK));
+            if (c0 != 6 && c0 != 7) { if ((sx - rx) * (sx - rx) + (sz - rz) * (sz - rz) < 2.25f) continue; rx = sx; rz = sz; }
             if (!Environment.CardFrame(v, uv, k, fc, fa, ft, out var card)) continue;
             Vector3 b0 = fc[0], b1 = fc[1];
             float foot = Mathf.Min(b0.y, b1.y), H = (fc[2].y + fc[3].y) * 0.5f - foot;
@@ -185,6 +194,7 @@ public static class LandShadowPrint
         int i0 = Mathf.Max(0, (int)((Mathf.Min(ax, bx) - ex - x0) * icx)), i1 = Mathf.Min(nx - 1, (int)((Mathf.Max(ax, bx) + ex - x0) * icx));
         int j0 = Mathf.Max(0, (int)((Mathf.Min(az, bz) - ez - z0) * icz)), j1 = Mathf.Min(nz - 1, (int)((Mathf.Max(az, bz) + ez - z0) * icz));
         if (i0 > i1 || j0 > j1) return;
+        boxes.Add(i0); boxes.Add(i1); boxes.Add(j0); boxes.Add(j1);
         float du = dir.x * iL, dw = -dir.y * iR; // (per metre of x: the change of u / L and w / R)
         float eu = dir.y * iL, ew = dir.x * iR;  // (per metre of z)
         for (int j = j0; j <= j1; j++)
@@ -247,6 +257,7 @@ public static class LandShadowPrint
 
     // ---- the far tree-line strips (RealWorld.TreeLine: upright fans, base on the ground): each strip's triangles cast along
     // the sun onto the ground (a vertex y above its ground lands y cot further) and filled as one shape
+    static readonly float[] fx = new float[49], fz = new float[49];
     public static void Strips(List<Vector3> v, List<int> tri)
     {
         if (dark == null || v == null || tri == null) return;
@@ -257,17 +268,24 @@ public static class LandShadowPrint
             var q = v[k]; float h = Mathf.Max(0f, q.y - ground(q.x, q.z)), d = Mathf.Min(h * cot, reach);
             px[k] = q.x + dir.x * d; pz[k] = q.z + dir.y * d;
         }
-        // (a strip's triangles are a fan round its first index: one shape each, so its triangles leave no seams)
-        ne = 0; int fan = -1;
-        for (int k = 0; k + 2 < tri.Count; k += 3)
+        // a strip's triangles are a fan round its first index, each sharing an edge with the one before: the fan's outline
+        // is one polygon (the centre, then the rim), a third of the edges of its triangles and no seams
+        const int Max = 48; int cnt = 0, fan = -1, first = -1, last = -1;
+        for (int k = 0; k + 2 < tri.Count; k += 3, strips++)
         {
-            if (tri[k] != fan && ne > 0) { ShapeFill(0.9f, false); ne = 0; }
-            fan = tri[k];
-            for (int c = 0; c < 3; c++) { q4x[c] = px[tri[k + c]]; q4z[c] = pz[tri[k + c]]; }
-            ShapePoly(q4x, q4z, 0, 3, 0f, 0f);
-            strips++;
+            int a = tri[k], b = tri[k + 1], c = tri[k + 2];
+            if (a == fan && b == last && cnt < Max) { fx[cnt] = px[c]; fz[cnt] = pz[c]; cnt++; last = c; continue; }
+            if (a == fan && c == first && cnt < Max)
+            {
+                // (listed the other way round: the new rim point goes in front, after the centre)
+                for (int q = cnt; q > 1; q--) { fx[q] = fx[q - 1]; fz[q] = fz[q - 1]; }
+                fx[1] = px[b]; fz[1] = pz[b]; cnt++; first = b; continue;
+            }
+            if (cnt >= 3) { ne = 0; ShapePoly(fx, fz, 0, cnt, 0f, 0f); ShapeFill(0.9f, false); }
+            fx[0] = px[a]; fz[0] = pz[a]; fx[1] = px[b]; fz[1] = pz[b]; fx[2] = px[c]; fz[2] = pz[c];
+            cnt = 3; fan = a; first = b; last = c;
         }
-        if (ne > 0) ShapeFill(0.9f, false);
+        if (cnt >= 3) { ne = 0; ShapePoly(fx, fz, 0, cnt, 0f, 0f); ShapeFill(0.9f, false); }
         ne = 0; tStrips += sw.Elapsed.TotalMilliseconds - t0;
     }
 
@@ -302,6 +320,7 @@ public static class LandShadowPrint
         int i0 = Mathf.Max(0, Mathf.FloorToInt((mnx - x0) * icx)), i1 = Mathf.Min(nx - 1, Mathf.FloorToInt((mxx - x0) * icx));
         int j0 = Mathf.Max(0, Mathf.FloorToInt((mnz - z0) * icz)), j1 = Mathf.Min(nz - 1, Mathf.FloorToInt((mxz - z0) * icz));
         if (i0 > i1 || j0 > j1) return;
+        if (!topMode) { boxes.Add(i0); boxes.Add(i1); boxes.Add(j0); boxes.Add(j1); }
         if (rowCov.Length < i1 - i0 + 2) rowCov = new float[(i1 - i0 + 2) * 2];
         if (cxs.Length < ne) { cxs = new float[ne * 2]; cws = new float[ne * 2]; }
         for (int j = j0; j <= j1; j++)
@@ -382,21 +401,29 @@ public static class LandShadowPrint
             lb[s] = (int)(256f * Mathf.Pow(Mathf.Lerp(sh.b, 1f, t), 1f / 2.2f) + 0.5f);
         }
         int shaded = 0; var cover = TopCover; TopCover = null;
-        for (int k = 0; k < px.Length && k < dark.Length; k++)
-        {
-            int s = dark[k]; if (s == 0) continue;
-            if ((top[k >> 3] & (1 << (k & 7))) != 0) continue;
-            var c = px[k];
-            if (c.a > 170) { s = s * (255 - (c.a - 170) * 3) / 255; if (s <= 0) continue; } // (painted crowns: tops)
-            if (cover != null)
+        // (only the boxes that were drawn into, not the whole map; a texel done is cleared, so boxes may overlap)
+        if (px.Length >= dark.Length)
+            for (int q = 0; q + 3 < boxes.Count; q += 4)
             {
-                int j = k / nx; float tc = cover(x0 + (k - j * nx + 0.5f) * cx, z0 + (j + 0.5f) * cz);
-                if (tc > 0f) { s = (int)(s * (1f - Mathf.Min(tc, 1f))); if (s <= 0) continue; }
+                int i0 = boxes[q], i1 = boxes[q + 1], j1 = boxes[q + 3];
+                for (int j = boxes[q + 2]; j <= j1; j++)
+                    for (int k = j * nx + i0, ke = j * nx + i1; k <= ke; k++)
+                    {
+                        int s = dark[k]; if (s == 0) continue;
+                        dark[k] = 0;
+                        if ((top[k >> 3] & (1 << (k & 7))) != 0) continue;
+                        var c = px[k];
+                        if (c.a > 170) { s = s * (255 - (c.a - 170) * 3) / 255; if (s <= 0) continue; } // (painted crowns: tops)
+                        if (cover != null)
+                        {
+                            float tc = cover(x0 + (k - j * nx + 0.5f) * cx, z0 + (j + 0.5f) * cz);
+                            if (tc > 0f) { s = (int)(s * (1f - Mathf.Min(tc, 1f))); if (s <= 0) continue; }
+                        }
+                        c.r = (byte)((c.r * lr[s]) >> 8); c.g = (byte)((c.g * lg[s]) >> 8); c.b = (byte)((c.b * lb[s]) >> 8);
+                        px[k] = c; shaded++;
+                    }
             }
-            c.r = (byte)((c.r * lr[s]) >> 8); c.g = (byte)((c.g * lg[s]) >> 8); c.b = (byte)((c.b * lb[s]) >> 8);
-            px[k] = c; shaded++;
-        }
-        dark = null; top = null; ground = null; Printed = true;
+        dark = null; top = null; ground = null; boxes = null; Printed = true;
         LastMs = (float)sw.Elapsed.TotalMilliseconds;
         Debug.Log("LandShadowPrint: " + crowns + " crowns, " + blocks + " buildings, " + strips + " strip triangles, " + shaded + " texels in shade (" + nx + "x" + nz + "), sun x " + cot.ToString("F2") + ", " + LastMs.ToString("F1")
                   + " ms (cards " + tCards.ToString("F1") + ", strips " + tStrips.ToString("F1") + ", buildings " + tBlocks.ToString("F1") + ", models " + tm.ToString("F1") + ", into the map " + (sw.Elapsed.TotalMilliseconds - ta).ToString("F1") + ")");
