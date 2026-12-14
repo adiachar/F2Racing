@@ -2932,12 +2932,14 @@ public static partial class RealWorld
         new Vector4(0.07f, 0.13f, 0.34f, 0f), new Vector4(0.55f, 0.05f, 0.04f, 0f), new Vector4(0.10f, 0.20f, 0.14f, 0f), new Vector4(0.58f, 0.50f, 0.38f, 0f),
     };
     static readonly float[] CarPaintW = { 0.13f, 0.12f, 0.11f, 0.09f, 0.09f, 0.09f, 0.08f, 0.07f, 0.09f, 0.07f, 0.03f, 0.03f };
-    static void CarParks()
+    // (paint: RealWorldAerial's Style.paintCars pass over the finished colour map, the same rows painted into it in every
+    // car park to the fog; it keeps no list and leaves the 3D cars' pass exactly as it was)
+    static void CarParks(Color32[] paintPx = null)
     {
-        CarCount = 0; paintCars.Clear(); int budget = CarBudget;
-        bool painted = sty.paintCars; float reachC = painted ? 2600f : 700f; // (painted, RealWorldAerial: every car park to the fog)
+        bool painted = paintPx != null; float reachC = painted ? 2600f : 700f; int budget = CarBudget;
+        if (!painted) CarCount = 0;
         if (budget <= 0 && !painted || D == null) return;
-        var cand = new List<PCar>();
+        var cand = painted ? null : new List<PCar>();
         for (int p = 0; p < D.aN; p++)
         {
             int n = D.aCnt[p], o = D.aOff[p];
@@ -2969,18 +2971,17 @@ public static partial class RealWorld
                         float d = Dist(x, z); if (d < 20f || d > reachC) continue;
                         // empty bays, in stretches (the huge lots fill less: a race-day overflow field is never full)
                         if (Noise(x / 45f, z / 45f, 17) * 0.6f + Hash((int)(x * 3.1f), (int)(z * 2.7f)) * 0.4f < (area > 200000f ? 0.5f : 0.32f)) continue;
+                        if (painted) { PaintCar(paintPx, x, z, vx, vz); continue; } // (all of them: a 3D car stands over its own)
                         cand.Add(new PCar { x = x, z = z, d = d, ax = vx, az = vz, flip = (byte)row });
                     }
                 }
         }
-        if (cand.Count == 0) return;
+        if (painted || cand.Count == 0) return;
         cand.Sort((a, b) => a.d.CompareTo(b.d));
-        if (painted) foreach (var c in cand) paintCars.Add(new Vector4(c.x, c.z, c.ax, c.az)); // (all of them: a 3D car stands over its own)
         var rnd = new System.Random(57);
         for (int q = 0; q < cand.Count && CarCount < budget; q++)
         {
             var c = cand[q];
-            if (c.d > 700f) break; // (the 3D cars as before: within 700 m)
             var A = new Vector3(c.ax, 0f, c.az) * (c.flip == 0 ? 1f : -1f); var Bv = new Vector3(-A.z, 0f, A.x);
             float r = (float)rnd.NextDouble(), acc = 0f; int pi = CarPaints.Length - 1;
             for (int k = 0; k < CarPaintW.Length; k++) { acc += CarPaintW[k]; if (r < acc) { pi = k; break; } }

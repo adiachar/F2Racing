@@ -250,7 +250,6 @@ public static partial class RealWorld
     // (no 4 MB array of its own: on WebGL / IL2CPP a grown heap never shrinks); AerialOverlay clears them
     static int Bnd(int k) => (lflag[k] >> 4) & 7;
     static Vector2 sunXZ = new Vector2(-0.47f, -0.67f); static float shadowLen = 1.28f; static bool aNight; // the scene's sun (AerialSun)
-    static readonly List<Vector4> paintCars = new List<Vector4>();      // x, z, the car's axis x, z (CarParks)
     static bool FieldLike(int kind) => kind == 0 || kind == 2 || kind == 3 || kind == 8 || kind == 10;
     static bool LawnPoly(int id) => cLawn != null && id > 0 && cLawn[id];
     static Color lnGrass, lnDry; // the land's grass and dry as LandTexture draws them (natLand included)
@@ -358,24 +357,24 @@ public static partial class RealWorld
     static void AerialOverlay(Color32[] px)
     {
         if (cOn && sty.hedges > 0f) Hedges(px);
-        for (int q = 0; q < paintCars.Count; q++)
-        {
-            // two texels a car (its nose and its tail), the colour mix of CarParks' 3D cars
-            var pc = paintCars[q];
-            float hsh = Hash((int)(pc.x * 3.1f), (int)(pc.y * 2.3f)), acc = 0f; int ci = CarPaintW.Length - 1;
-            for (int m = 0; m < CarPaintW.Length; m++) { acc += CarPaintW[m]; if (hsh < acc) { ci = m; break; } }
-            var col = PaintCarCols[Mathf.Min(ci, PaintCarCols.Length - 1)];
-            for (int e = -1; e <= 1; e += 2)
-            {
-                int kk = Texel(pc.x + pc.z * 1.2f * e, pc.y + pc.w * 1.2f * e); if (kk < 0 || (lflag[kk] & 3) != 0) continue;
-                var o = px[kk];
-                // (40 %: a 2.8 m texel holds about half a car and the gap beside it; 75 % read as coarse confetti from the air,
-                // and close up from a drone any more is a blur of colour)
-                px[kk] = new Color32((byte)((o.r * 154 + col.r * 102) >> 8), (byte)((o.g * 154 + col.g * 102) >> 8), (byte)((o.b * 154 + col.b * 102) >> 8), o.a);
-            }
-        }
-        paintCars.Clear(); cArea = null; cLawn = null;
+        cArea = null; cLawn = null;
         if (cOn) { for (int k = 0; k < lflag.Length; k++) lflag[k] &= 15; cOn = false; } // (Bnd's bits off: lflag as the rest of the load reads it)
+        if (sty.paintCars && !street) CarParks(px); // (the race-day rows, painted: nothing kept)
+    }
+    // one parked car in the colour map: two texels (its nose and its tail), the colour mix of CarParks' 3D cars
+    static void PaintCar(Color32[] px, float x, float z, float ax, float az)
+    {
+        float hsh = Hash((int)(x * 3.1f), (int)(z * 2.3f)), acc = 0f; int ci = CarPaintW.Length - 1;
+        for (int m = 0; m < CarPaintW.Length; m++) { acc += CarPaintW[m]; if (hsh < acc) { ci = m; break; } }
+        var col = PaintCarCols[Mathf.Min(ci, PaintCarCols.Length - 1)];
+        for (int e = -1; e <= 1; e += 2)
+        {
+            int kk = Texel(x + ax * 1.2f * e, z + az * 1.2f * e); if (kk < 0 || (lflag[kk] & 3) != 0) continue;
+            var o = px[kk];
+            // (40 %: a 2.8 m texel holds about half a car and the gap beside it; 75 % read as coarse confetti from the air,
+            // and close up from a drone any more is a blur of colour)
+            px[kk] = new Color32((byte)((o.r * 154 + col.r * 102) >> 8), (byte)((o.g * 154 + col.g * 102) >> 8), (byte)((o.b * 154 + col.b * 102) >> 8), o.a);
+        }
     }
     static void Hedges(Color32[] px)
     {
