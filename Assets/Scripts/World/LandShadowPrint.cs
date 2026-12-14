@@ -51,15 +51,17 @@ public static class LandShadowPrint
         else if (On) qCrowns.Add(new QCrown { x = x, z = z, h = height, r = radius, d = dens });
     }
     // a painted building, wall or hedge with no mesh (scenery), or a drawn one (RealWorld): its footprint (n points of
-    // xs / zs from o, either winding) and its height above the ground; minH > 0: a raised part (its underside)
-    public static void Block(float[] xs, float[] zs, int o, int n, float height, float minH = 0f)
+    // xs / zs from o, either winding) and its height; minH > 0: a raised part (its underside). baseY given: the height
+    // counts from that level (a drawn building stands on its lowest corner: on a slope its uphill end is lower over the
+    // ground, down to nothing where the land covers it); else from the ground at every corner.
+    public static void Block(float[] xs, float[] zs, int o, int n, float height, float minH = 0f, float baseY = float.NaN)
     {
         if (n < 3 || height < 0.5f || xs == null || zs == null) return;
-        if (dark != null) { double t0 = sw.Elapsed.TotalMilliseconds; Prism(xs, zs, o, n, height, minH); tBlocks += sw.Elapsed.TotalMilliseconds - t0; return; }
+        if (dark != null) { double t0 = sw.Elapsed.TotalMilliseconds; Prism(xs, zs, o, n, height, minH, baseY); tBlocks += sw.Elapsed.TotalMilliseconds - t0; return; }
         if (!On) return;
-        var a = new float[2 * n + 2];
+        var a = new float[2 * n + 3];
         for (int k = 0; k < n; k++) { a[2 * k] = xs[o + k]; a[2 * k + 1] = zs[o + k]; }
-        a[2 * n] = height; a[2 * n + 1] = minH; qBlocks.Add(a);
+        a[2 * n] = height; a[2 * n + 1] = minH; a[2 * n + 2] = baseY; qBlocks.Add(a);
     }
 
     // RealWorld.LandTexture: the map's grid (texel (i, j) is at x0 + (i + 0.5) cx, z0 + (j + 0.5) cz) and its ground height
@@ -77,7 +79,7 @@ public static class LandShadowPrint
         if (!chordReady) { for (int i = 0; i < 256; i++) chord[i] = 1f - Mathf.Exp(-4.8f * Mathf.Sqrt(1f - (i + 0.5f) / 256f)); chordReady = true; }
         crowns = blocks = strips = 0; tCards = tStrips = tBlocks = 0;
         foreach (var q in qCrowns) Crown(q.x, q.z, q.h, q.r, q.d);
-        foreach (var a in qBlocks) { int n = (a.Length - 2) / 2; BlockQ(a, n); }
+        foreach (var a in qBlocks) { int n = (a.Length - 3) / 2; BlockQ(a, n); }
         qCrowns.Clear(); qBlocks.Clear();
         return true;
     }
@@ -86,7 +88,7 @@ public static class LandShadowPrint
     {
         if (qbx.Length < n) { qbx = new float[n * 2]; qbz = new float[n * 2]; }
         for (int k = 0; k < n; k++) { qbx[k] = a[2 * k]; qbz[k] = a[2 * k + 1]; }
-        Prism(qbx, qbz, 0, n, a[2 * n], a[2 * n + 1]);
+        Prism(qbx, qbz, 0, n, a[2 * n], a[2 * n + 1], a[2 * n + 2]);
     }
 
     // ---- card trees (Environment.EmitTree / EmitBand cards: CardVerts outline points each, crossed 2-3 per tree)
@@ -149,7 +151,8 @@ public static class LandShadowPrint
     }
 
     // a crown's shadow: an ellipsoid (radius R across, V up and down, centre at height hc) swept from (ax, az) to (bx, bz)
-    // (one point for a tree), standing on ground at g; drawn where it lands, along the sun, with max() (shade is shade: two crowns' shadows do not add up)
+    // (one point for a tree), standing on ground at g; drawn where it lands, along the sun, with max() (shade is shade:
+    // two crowns' shadows do not add up). A single tree also gets its trunk's thin shadow, from the foot to the crown's.
     static void Stamp(float ax, float az, float bx, float bz, float g, float hc, float R, float V, float dens)
     {
         // where the crown's middle lands (the ground's height there, twice: slopes)
@@ -158,11 +161,21 @@ public static class LandShadowPrint
         float mx = (ax + bx) * 0.5f, mz = (az + bz) * 0.5f;
         float gy = ground(mx + dir.x * d, mz + dir.y * d); d = Mathf.Clamp((hc - gy) * cot, 0f, reach);
         gy = ground(mx + dir.x * d, mz + dir.y * d); d = Mathf.Clamp((hc - gy) * cot, 0f, reach);
-        float ox = dir.x * d, oz = dir.y * d; ax += ox; az += oz; bx += ox; bz += oz;
-        // the rim fades over the penumbra (the sun's disc widens it with the distance, as LightBake.SunSoft) or one texel,
-        // whichever is wider, centred on the crown's own outline: smooth edges, no stair steps
-        float e = Mathf.Max(0.35f + 0.035f * d, 0.5f * texel); // (half a texel: the texture's filtering does the rest)
-        float Rw = R + 0.5f * e, L = Mathf.Sqrt(R * R + V * V * cot * cot) + 0.5f * e;
+        float ox = dir.x * d, oz = dir.y * d;
+        // the rim fades over the penumbra (the sun's disc widens it with the distance, as LightBake.SunSoft) or half a
+        // texel, whichever is wider (the texture's filtering does the rest), centred on the crown's own outline
+        float e = Mathf.Max(0.35f + 0.035f * d, 0.5f * texel);
+        float L = Mathf.Sqrt(R * R + V * V * cot * cot);
+        if (ax == bx && az == bz && h > 2.5f && d > L + 0.5f)
+        {
+            float et = Mathf.Max(0.35f, 0.5f * texel), rt = 0.25f + 0.5f * et, dt = d - 0.6f * L;
+            Capsule(ax, az, ax + dir.x * dt, az + dir.y * dt, rt, rt, et, 0.45f); // (half a metre of trunk over ~2 texels: faint)
+        }
+        Capsule(ax + ox, az + oz, bx + ox, bz + oz, R + 0.5f * e, L + 0.5f * e, e, dens);
+    }
+    // an ellipse (half width Rw across the sun, L along it, its rim fading over e) swept from a to b, into dark[]
+    static void Capsule(float ax, float az, float bx, float bz, float Rw, float L, float e, float dens)
+    {
         float iL = 1f / L, iR = 1f / Rw, rim = Rw / e;
         // the segment in the shadow's own frame (u along the sun, w across), scaled to a unit circle
         float sux = (bx - ax) * dir.x + (bz - az) * dir.y, swx = -(bx - ax) * dir.y + (bz - az) * dir.x;
@@ -193,31 +206,42 @@ public static class LandShadowPrint
         }
     }
 
-    // ---- a building (any footprint): the footprint shifted to where its top's shadow lands, and the sweep of every edge
-    // on the side away from the sun between them; filled as one shape (no seams), with soft, exact edges
+    // ---- a building (any footprint): the footprint with every corner moved to where its top's shadow lands, and the sweep
+    // of every edge on the side away from the sun between them; filled as one shape (no seams), with soft, exact edges
     static readonly float[] q4x = new float[4], q4z = new float[4];
-    static void Prism(float[] xs, float[] zs, int o, int n, float H, float minH)
+    static float[] p0x = new float[16], p0z = new float[16], p1x = new float[16], p1z = new float[16];
+    static void Prism(float[] xs, float[] zs, int o, int n, float H, float minH, float baseY)
     {
         float a2 = 0f;
-        for (int k = 0; k < n; k++) { int l = k + 1 == n ? o : o + k + 1; a2 += xs[o + k] * zs[l] - xs[l] * zs[o + k]; }
+        for (int k = 0; k < n; k++) { int l = k + 1 == n ? o : o + k + 1; a2 += (xs[o + k] - xs[o]) * (zs[l] - zs[o]) - (xs[l] - xs[o]) * (zs[o + k] - zs[o]); }
         if (a2 * a2 < 1e-4f) return;
         float sg = a2 > 0f ? 1f : -1f;
-        float d1 = Mathf.Min(H * cot, reach), d0 = minH > 0.5f && minH < H - 0.5f ? Mathf.Min(minH * cot, reach) : 0f;
-        float s0x = dir.x * d0, s0z = dir.y * d0, s1x = dir.x * d1, s1z = dir.y * d1;
-        ne = 0;
-        ShapePoly(xs, zs, o, n, s1x, s1z);
-        if (d0 > 0f) ShapePoly(xs, zs, o, n, s0x, s0z);
+        if (p0x.Length < n) { p0x = new float[n * 2]; p0z = new float[n * 2]; p1x = new float[n * 2]; p1z = new float[n * 2]; }
+        bool abs = !float.IsNaN(baseY), raised = minH > 0.5f && minH < H - 0.5f; float far = 0f;
         for (int k = 0; k < n; k++)
         {
-            int l = k + 1 == n ? o : o + k + 1;
-            float ex = xs[l] - xs[o + k], ez = zs[l] - zs[o + k];
-            if ((ez * dir.x - ex * dir.y) * sg <= 0f) continue; // (an edge facing the sun: its sweep is under the building)
-            q4x[0] = xs[o + k] + s0x; q4z[0] = zs[o + k] + s0z; q4x[1] = xs[l] + s0x; q4z[1] = zs[l] + s0z;
-            q4x[2] = xs[l] + s1x; q4z[2] = zs[l] + s1z; q4x[3] = xs[o + k] + s1x; q4z[3] = zs[o + k] + s1z;
-            ShapePoly(q4x, q4z, 0, 4, 0f, 0f);
+            float x = xs[o + k], z = zs[o + k], g = abs ? ground(x, z) - baseY : 0f; // (the land over the building's base here)
+            float d1 = Mathf.Clamp((H - g) * cot, 0f, reach), d0 = raised ? Mathf.Clamp((minH - g) * cot, 0f, d1) : 0f;
+            p0x[k] = x + dir.x * d0; p0z[k] = z + dir.y * d0; p1x[k] = x + dir.x * d1; p1z[k] = z + dir.y * d1;
+            if (d1 > far) far = d1;
         }
-        ShapeFill(1f, false);
-        if (d0 <= 0f) { ne = 0; ShapePoly(xs, zs, o, n, 0f, 0f); ShapeFill(0f, true); } // (its own roof stays lit)
+        if (far > 0.2f)
+        {
+            ne = 0;
+            ShapePoly(p1x, p1z, 0, n, 0f, 0f);
+            if (raised) ShapePoly(p0x, p0z, 0, n, 0f, 0f);
+            for (int k = 0; k < n; k++)
+            {
+                int l = k + 1 == n ? 0 : k + 1;
+                float ex = xs[o + l] - xs[o + k], ez = zs[o + l] - zs[o + k];
+                if ((ez * dir.x - ex * dir.y) * sg <= 0f) continue; // (an edge facing the sun: its sweep is under the building)
+                q4x[0] = p0x[k]; q4z[0] = p0z[k]; q4x[1] = p0x[l]; q4z[1] = p0z[l];
+                q4x[2] = p1x[l]; q4z[2] = p1z[l]; q4x[3] = p1x[k]; q4z[3] = p1z[k];
+                ShapePoly(q4x, q4z, 0, 4, 0f, 0f);
+            }
+            ShapeFill(1f, false);
+        }
+        if (!raised) { ne = 0; ShapePoly(xs, zs, o, n, 0f, 0f); ShapeFill(0f, true); } // (its own roof stays lit)
         blocks++;
     }
 
@@ -253,8 +277,8 @@ public static class LandShadowPrint
     static float[] cxs = new float[64], cws = new float[64], rowCov = new float[64];
     static void ShapePoly(float[] xs, float[] zs, int o, int n, float sx, float sz)
     {
-        float a2 = 0f;
-        for (int k = 0; k < n; k++) { int l = k + 1 == n ? o : o + k + 1; a2 += xs[o + k] * zs[l] - xs[l] * zs[o + k]; }
+        float a2 = 0f; // (twice the area, relative to the first point: float precision far from the origin)
+        for (int k = 0; k < n; k++) { int l = k + 1 == n ? o : o + k + 1; a2 += (xs[o + k] - xs[o]) * (zs[l] - zs[o]) - (xs[l] - xs[o]) * (zs[o + k] - zs[o]); }
         if (a2 * a2 < 1e-6f) return;
         float w = a2 > 0f ? 1f : -1f; // (every polygon counted the same way round)
         if (ea.Length < (ne + n) * 5) System.Array.Resize(ref ea, (ne + n) * 10);

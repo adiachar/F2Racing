@@ -3596,7 +3596,9 @@ public static partial class RealWorld
                 int bi = selB[q], bo = D.bOff[bi], bn = D.bCnt[bi];
                 float bh = BuildingHeight(bi, Mathf.Abs(PolyArea(D.bX, D.bZ, bo, bn)));
                 float bm = D.bMinH[bi]; if (bm >= bh - 1f) bm = 0f;
-                LandShadowPrint.Block(D.bX, D.bZ, bo, bn, bh, bm);
+                float bg = float.MaxValue; // (it stands on its lowest corner, as Building draws it)
+                for (int k = 0; k < bn; k++) bg = Mathf.Min(bg, Ground(D.bX[bo + k], D.bZ[bo + k]));
+                LandShadowPrint.Block(D.bX, D.bZ, bo, bn, bh, bm, bg);
             }
             LandShadowPrint.End(px);
         }
