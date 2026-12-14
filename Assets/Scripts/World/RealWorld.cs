@@ -121,6 +121,7 @@ public static partial class RealWorld
         public bool pasture;           // grass fields away from the circuit each in its own tone (lush, grazed, hay)
         public bool paintCars;         // the race-day car parks full to the fog: CarParks' rows painted under and past its 3D cars; huge lots are grass fields
         public bool lawnRes;           // the circuit's own grounds tagged residential (Silverstone, Spa) are mown lawn, not gardens or grey-green
+        public float copses;           // > 0, with lawnRes: the grounds' trees stand in copses with open grass between, none round its buildings (0: garden trees spread evenly)
         public bool paddies;           // rice paddies (Japan): farmland as small plots in Style.fields' greens, grass levees and farm tracks
         public bool scrub;             // the map's bare / rock land (kind 9) is overgrown scrub and young wood (Japan), not grey-beige rock
         public bool printShade;        // with roofPrints: the houses' soft shadows on the ground away from the sun (the town reads 3D from above)
@@ -167,7 +168,7 @@ public static partial class RealWorld
                 // the villages' roofs and gardens past the drawn budget, dark woods
                 s.fields = new[] { C(0.34f, 0.47f, 0.19f), C(0.40f, 0.50f, 0.22f), C(0.25f, 0.38f, 0.15f), C(0.30f, 0.44f, 0.18f), C(0.29f, 0.40f, 0.21f),
                                    C(0.36f, 0.49f, 0.17f), C(0.46f, 0.50f, 0.26f), C(0.27f, 0.42f, 0.16f) };
-                s.tram = 0.14f; s.hedges = 1f; s.mow = 0.06f; s.pasture = true; s.paintCars = true; s.lawnRes = true;
+                s.tram = 0.14f; s.hedges = 1f; s.mow = 0.06f; s.pasture = true; s.paintCars = true; s.lawnRes = true; s.copses = 1f;
                 s.roofPrints = true; s.gardens = true; s.woods = 0.6f; s.natLand = true; s.crownSun = true; break;
             case "spa":
                 s.walls = new[] { C(0.93f, 0.92f, 0.89f), C(0.80f, 0.78f, 0.74f), C(0.88f, 0.85f, 0.78f), C(0.72f, 0.70f, 0.67f) };
@@ -990,6 +991,7 @@ public static partial class RealWorld
         var sw = System.Diagnostics.Stopwatch.StartNew();
         bufs.Clear();
         AerialSun(root); // (RealWorldAerial: the painted hedgerow trees' shadows fall away from the scene's sun)
+        LawnPrep();      // (the circuit's own grounds: Trees, LandTexture)
         // the tree atlas before any card: the cards' trimmed outlines come from it (EnvTex.Outline); tints as reviewed
         // (Environment.FixedTintRef)
         EnvTex.Foliage(); Environment.FixedTintRef = HasVegetation;
@@ -2219,8 +2221,10 @@ public static partial class RealWorld
                     case 6: p = env.tree == TreeKind.Scrub || env.tree2 == TreeKind.Scrub ? 0.12f : 0.02f; break;
                     default: p = 0f; break;
                 }
+                bool copse = sty.copses > 0f && kind == 3 && LawnPoly(id); // (the circuit's grounds: copses, RealWorldAerial.cs)
+                if (copse) p = CopseChance(x, z);
                 // gardens: trees round the buildings near the circuit (a house alone in a bare field looks dropped there)
-                if (p < 0.3f && d < 380f && !Flagged(x, z) && (Built(x + 9f, z) || Built(x - 9f, z) || Built(x, z + 9f) || Built(x, z - 9f))) { p = 0.4f; src = 2; }
+                if (!copse && p < 0.3f && d < 380f && !Flagged(x, z) && (Built(x + 9f, z) || Built(x - 9f, z) || Built(x, z + 9f) || Built(x, z - 9f))) { p = 0.4f; src = 2; }
                 // street circuits: the steep banks next to the track (terraces under the roads above, e.g. Monaco's Tabac) are
                 // planted hillside gardens, not bare earth: dense scrub with pines / palms (same tree budget, nearer first)
                 if (street && p < 0.6f && d < 170f && kind != 1 && !Flagged(x, z))

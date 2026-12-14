@@ -264,19 +264,35 @@ public static partial class RealWorld
         sunXZ = new Vector2(f.x / hl, f.z / hl); shadowLen = Mathf.Clamp(hl / Mathf.Max(f.y, 0.25f), 0.4f, 2.5f);
         aNight = TimeOfDay.Night || f.y < 0.05f; // (at night: the moon, no painted shadows)
     }
+    // RealWorld.Build, first (before Trees): the circuit's own grounds, a residential polygon round any of the track's points
+    static void LawnPrep()
+    {
+        cLawn = null; if (!sty.lawnRes || D == null || trk == null) return;
+        int na = D.aN; cLawn = new bool[na + 1];
+        for (int p = 0; p < na; p++)
+        {
+            int o = D.aOff[p], n = D.aCnt[p]; if (n < 3 || D.aKind[p] != 3) continue;
+            for (int q = 0; q < trk.N && !cLawn[p + 1]; q += 25)
+                if (InPoly(D.aX, D.aZ, o, n, (float)trk.pts[q].x, (float)trk.pts[q].y)) cLawn[p + 1] = true;
+        }
+    }
+    // Trees(): the circuit's grounds are no suburb (Style.copses). Garden trees spread evenly over an old airfield read as
+    // planted dots; real grounds keep their trees in copses and belts with open grass between (Silverstone photos: almost
+    // none inside, woods at the fence). Same budget, a little fewer on the grounds: the chance per cell, from 0.16 flat.
+    static float CopseChance(float x, float z)
+    {
+        float cl = Noise(x / 55f, z / 55f, 913);
+        return (cl > 0.72f ? 0.6f : cl > 0.66f ? 0.2f : 0.006f) * sty.copses;
+    }
 
     static void CountryPrep()
     {
         int na = D.aN;
-        cArea = new float[na + 1]; cLawn = new bool[na + 1];
+        cArea = new float[na + 1];
         for (int p = 0; p < na; p++)
         {
             int o = D.aOff[p], n = D.aCnt[p]; if (n < 3) continue;
             cArea[p + 1] = Mathf.Abs(PolyArea(D.aX, D.aZ, o, n));
-            // the circuit's own grounds: a residential polygon round any of the track's points
-            if (sty.lawnRes && D.aKind[p] == 3)
-                for (int q = 0; q < trk.N && !cLawn[p + 1]; q += 25)
-                    if (InPoly(D.aX, D.aZ, o, n, (float)trk.pts[q].x, (float)trk.pts[q].y)) cLawn[p + 1] = true;
         }
         // texels to the nearest edge of their land-use polygon, a road or a building (0 on a road / building, 1 on the
         // edge, up to 7; two chamfer passes)
