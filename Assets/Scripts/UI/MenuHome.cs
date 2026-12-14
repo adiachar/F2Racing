@@ -117,14 +117,16 @@ public sealed partial class MenuUI
         var block = UiKit.Slide(new Rect(x0 + U(3), y0 + U(62), lw, U(196)), e0, -34f);
         bool hitDriver = DriverBlock(block, y0, true);
         UiKit.PopAlpha();
-        if (hitDriver) GoPage(Page.Driver);
+        if (cardHit) { cardHit = false; cardFromDriver = false; GoPage(Page.Card); }
+        else if (hitDriver) GoPage(Page.Driver);
 
         // ---- right: the next race, a dark grey slanted card with a page-colour gap round it
         float rw = Mathf.Min(U(260), f.w * 0.33f);
         float e1 = Intro(1);
         UiKit.PushAlpha(e1);
         var card = UiKit.Slide(new Rect(x1 - U(6) - rw, y0 + U(72), rw, U(154)), e1, 34f);
-        if (NextCard(card)) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepCircuit, 1); }
+        if (RankedCard(card)) MpMenu.OpenRanked();   // (Dec 13: Ranked takes the next-race card's place; the track is TrackLine above RACE)
+        if (ChallengeChip(UiKit.Slide(new Rect(card.x, card.yMax + U(8), card.width, U(38)), e1, 34f))) GoPage(Page.Challenges);
         UiKit.PopAlpha();
 
         // ---- the driver in the middle of the empty space (Adi, Dec 10: "slightly to the right"): between where the block's
@@ -155,6 +157,7 @@ public sealed partial class MenuUI
         }
         float er = Intro(5);
         UiKit.PushAlpha(er);
+        if (TrackLine(new Rect(race.x, race.y - U(20), race.width, U(15)))) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepCircuit, 1); }
         bool raceHit = UiKit.BlackButton(UiKit.Rise(race, er, 18f), homeRace, 18.8f);
         UiKit.PopAlpha();
         if (raceHit) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepTeam, 1); } // the career: straight to its hub; else the last step (car, team, Start; Back = Setup)

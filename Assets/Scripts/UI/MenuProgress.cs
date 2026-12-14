@@ -69,7 +69,7 @@ public sealed partial class MenuUI
                 UiKit.Text(new Rect(x, y, w, U(14)), better ? "Grade up" : "Grade down", UiKit.Heavy, 9f, UiKit.Fg, TextAnchor.MiddleRight);
             }
             y += U(15);
-            GradeLetter(new Rect(x, y, U(30), U(24)), DriverRating.Grades[o.drGradeAfter], 18f);
+            GradeBadge(new Rect(x, y, U(30), U(24)), UiKit.BadgeDr + o.drGradeAfter);
             float dx = x + U(36), dbw = UiKit.Width(o.drBeforeStr, UiKit.Body, 10.5f);
             UiKit.Text(new Rect(dx, y, dbw + U(2), U(24)), o.drBeforeStr, UiKit.Body, 10.5f, UiKit.InkSub);
             UiKit.Icon(new Rect(dx + dbw + U(4), y + U(8), U(8), U(8)), UiKit.IconNext, UiKit.InkSub);
@@ -89,7 +89,7 @@ public sealed partial class MenuUI
             UiKit.Text(new Rect(x, y, w, U(14)), better ? "Grade up" : "Grade down", UiKit.Heavy, 9f, UiKit.Fg, TextAnchor.MiddleRight);
         }
         y += U(16);
-        GradeLetter(new Rect(x, y, U(32), U(28)), Progression.Grades[o.gradeAfter], 21f);
+        GradeBadge(new Rect(x, y, U(32), U(28)), UiKit.BadgeSr + 5 - o.gradeAfter);
         float nx = x + U(38), bw = UiKit.Width(o.srBeforeStr, UiKit.Body, 12f);
         UiKit.Text(new Rect(nx, y, bw + U(2), U(28)), o.srBeforeStr, UiKit.Body, 12f, UiKit.InkSub);
         UiKit.Icon(new Rect(nx + bw + U(5), y + U(9), U(10), U(10)), UiKit.IconNext, UiKit.InkSub);
@@ -109,9 +109,11 @@ public sealed partial class MenuUI
     }
 
     // a grade letter in heavy italic ink
-    static void GradeLetter(Rect r, string letter, float size)
+    // a grade as its badge (UiKit.Badge), centred on the rect and a little taller than it
+    static void GradeBadge(Rect r, int cell)
     {
-        UiKit.Text(r, letter, UiKit.HeavyItalic, letter.Length > 1 ? size * 0.8f : size, UiKit.Fg, TextAnchor.MiddleCenter);
+        float s = r.height * 1.25f;
+        UiKit.Badge(new Rect(r.center.x - s * 0.5f, r.center.y - s * 0.5f, s, s), cell);
     }
 
     // ================================================================== data for the post-race sequence (PostRace.cs)
@@ -328,7 +330,7 @@ public sealed partial class MenuUI
                 float shake = dCross && !better ? Mathf.Sin(dSince * 55f) * U(4f) * Mathf.Clamp01(1f - dSince / 0.45f) : 0f;
                 var gl = UiKit.Scale(new Rect(colR + shake, ry + U(16), U(54), U(44)), pop);
                 bool hot = dCross && better && dSince < 0.6f;
-                GradeLetter(gl, DriverRating.Grades[g], 40f);
+                GradeBadge(gl, UiKit.BadgeDr + g);
                 if (dCross && better) Burst(gl.center, dSince / 0.7f, UiKit.Fg);
                 float sx = colR + U(64);
                 int di = Mathf.Clamp(Mathf.RoundToInt(dk * 32f), 0, 32);
@@ -376,7 +378,7 @@ public sealed partial class MenuUI
             float pop = flipped && changed ? 1f + 0.45f * (1f - UiKit.EaseOut(sinceFlip / 0.35f)) : 1f;
             float shake = flipped && changed && !better ? Mathf.Sin(sinceFlip * 55f) * U(4f) * Mathf.Clamp01(1f - sinceFlip / 0.45f) : 0f;
             var gl = UiKit.Scale(small ? new Rect(colR + shake, ry + U(16), U(54), U(38)) : new Rect(colR + shake, ry + U(16), U(50), U(52)), pop);
-            GradeLetter(gl, Progression.Grades[gShown], small ? 34f : 46f);
+            GradeBadge(gl, UiKit.BadgeSr + 5 - gShown);
             if (flipped && changed && better) Burst(gl.center, sinceFlip / 0.7f, UiKit.Fg);
             // the score counting
             float sk = UiKit.EaseInOut((rc - 2.5f - so) / 0.9f);

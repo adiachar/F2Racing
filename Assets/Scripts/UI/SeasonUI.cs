@@ -368,9 +368,9 @@ public sealed class SeasonUI
     // ================================================================ the hub
     int cacheKey = int.MinValue;
     int[] st, ts; int rank;
-    string[] drvPts, drvMove, drvTeam, teamPts, teamDrivers, calGp, calCircuit, calRes, calCode, calMine;
+    string[] drvPts, drvMove, drvTeam, teamPts, teamDrivers, calGp, calCircuit, calRes, calCode, calMine, calNum;
     Color[] moveCol;
-    string hubEyebrow, hubTitle, hubSub, statPos, statPts, statTeam, statGap, diffSub;
+    string hubEyebrow, hubTitle, hubSub, nextKick, nextTitle, teamSub, statPos, statPts, statTeam, statGap, diffSub;
     readonly List<int> colDrivers = new List<int>(8), colTeams = new List<int>(6);
     string[] colDrvPos = new string[8], colTeamPos = new string[6];
     readonly string[] sgText = new string[Career.SeasonGoalCount]; readonly int[] sgState = new int[Career.SeasonGoalCount];
@@ -409,10 +409,10 @@ public sealed class SeasonUI
             teamDrivers[i] = sb.ToString();
         }
         int R = Season.Rounds;
-        calGp = new string[R]; calCircuit = new string[R]; calRes = new string[R]; calCode = new string[R]; calMine = new string[R];
+        calGp = new string[R]; calCircuit = new string[R]; calRes = new string[R]; calCode = new string[R]; calMine = new string[R]; calNum = new string[R];
         for (int r = 0; r < R; r++)
         {
-            calGp[r] = Season.GpNames[r]; calCircuit[r] = Circuits.All[Season.CircuitIndex(r)].name; calCode[r] = (r + 1) + "  " + Season.GpCodes[r];
+            calGp[r] = Season.GpNames[r]; calCircuit[r] = Circuits.All[Season.CircuitIndex(r)].name; calCode[r] = (r + 1) + "  " + Season.GpCodes[r]; calNum[r] = (r + 1).ToString();
             if (r < d.results.Count)
             {
                 int me = Season.FinishOf(r); bool dnf = d.results[r].dnf;
@@ -424,6 +424,9 @@ public sealed class SeasonUI
         hubEyebrow = "Career  ·  season " + d.seasonNo + "  ·  " + tier + "  ·  " + Difficulty.Name;
         hubTitle = over ? "SEASON COMPLETE" : "ROUND " + (d.round + 1) + " OF " + R + "  ·  " + Season.GpNames[d.round].ToUpperInvariant();
         string grid = d.stage == Season.StageGrid || d.stage == Season.StageRace ? (d.qualiPos > 0 ? "on the grid P" + d.qualiPos : "starting from the back") : "qualifying " + MenuUI.QualiMinutes[m.qualiIdx] + " min";
+        nextKick = over ? "Season " + d.seasonNo + "  \u00b7  complete" : "Next  \u00b7  round " + (d.round + 1) + " of " + R;
+        nextTitle = over ? "SEASON COMPLETE" : Season.GpNames[d.round].ToUpperInvariant();
+        teamSub = tier + "  \u00b7  " + CarConfig.ClassNames[Season.TierClass];
         hubSub = over ? "Champion: " + Season.Name(st[0]) + "  ·  you P" + rank + (d.tier < Season.TierPremier ? (rank <= Season.PromoteTop ? "  ·  promoted" : "  ·  top " + Season.PromoteTop + " move up") : "")
                       : Circuits.All[Season.CircuitIndex(d.round)].name + "  ·  " + CarConfig.ClassNames[Season.TierClass] + "  ·  " + MenuUI.LapCounts[m.lapsIdx] + " laps  ·  " + grid;
         statPos = d.results.Count > 0 ? "P" + rank : "P—"; statPts = d.points[0] + " pts"; statTeam = Season.Teams[d.team];
@@ -461,53 +464,35 @@ public sealed class SeasonUI
         const string scr = "season";
         var f = Page(true);
 
-        // your standing (top right): a black card, the position in heavy italic, points, team (its colour), the gap to Raske
-        float cw = Mathf.Min(U(250), f.w * 0.36f);
-        float ec = UiKit.Enter(scr, 2, 0.04f, 0.45f);
-        UiKit.PushAlpha(ec);
-        var card = UiKit.Slide(new Rect(f.x1 - cw, f.top - U(10), cw, U(66)), ec, 16f);
-        UiKit.Slant(card, UiKit.Chip, UiKit.SkewPanel, true, false);
-        float csk = UiKit.SlantW(card.height, UiKit.SkewPanel);
-        float pw = UiKit.Width(statPos, UiKit.HeavyItalic, 40f), tw = card.width - csk - pw - U(30), tx = card.xMax - U(12) - tw;
-        UiKit.Text(new Rect(card.x + csk + U(6), card.y, pw + U(6), card.height), statPos, UiKit.HeavyItalic, 40f, UiKit.Fg);
-        UiKit.Text(new Rect(tx, card.y + U(6), tw, U(18)), statPts, UiKit.HeavyItalic, 15f, UiKit.Fg, TextAnchor.MiddleRight);
-        float tms = UiKit.Fit(statTeam, UiKit.Medium, 10.5f, tw - U(16), 7.5f), tmw = UiKit.Width(statTeam, UiKit.Medium, tms);
-        UiKit.Text(new Rect(tx, card.y + U(25), tw, U(16)), statTeam, UiKit.Medium, tms, UiKit.Fg, TextAnchor.MiddleRight);
-        float sq = Mathf.Round(U(8f));
-        UiKit.Slant(new Rect(card.xMax - U(12) - tmw - U(6) - sq - U(2), card.y + U(33) - sq * 0.5f, sq + U(2), sq), Season.TeamColour(d.team));
-        UiKit.Text(new Rect(card.x + csk, card.y + U(44), card.width - csk - U(12), U(14)), statGap, UiKit.Body, UiKit.Fit(statGap, UiKit.Body, 9.5f, card.width - csk - U(16), 7f), UiKit.InkSoft, TextAnchor.MiddleRight);
-        UiKit.PopAlpha();
-
-        Header(scr, f, f.w - cw - U(24), hubEyebrow, hubTitle, hubSub);
-
-        // the calendar strip: ten slanted cells, done ones grey with your result, the next one black, the rest framed
-        float sy = f.top + U(62), sh = U(32), R = Season.Rounds, cg = U(4), cellW = (f.w - (R - 1) * cg) / R;
+        // (Dec 14, Adi: the canvas v2 design) the title; YOUR TEAM and the 10-round CALENDAR on the left; the next round as a big
+        // photo card; STANDINGS (P, points, the top five + you, All = the full tables); THIS ROUND / SEASON goals. A narrow
+        // screen drops the photo card and the header carries the round instead.
+        float bx0 = f.x0, W = f.w, gap = Mathf.Max(3f, U(8f));
+        bool wide = W >= U(620);
+        float by = f.top + U(wide ? 46 : 58), bb = f.foot - U(10), bh = bb - by;
+        if (wide)
+        {
+            float e0 = UiKit.Enter(scr, 0);
+            UiKit.PushAlpha(e0);
+            UiKit.Kicker(new Rect(f.x0 + U(2), f.top - U(6), W * 0.6f, U(14)), hubEyebrow, UiKit.Fit(UiKit.Caps(hubEyebrow), UiKit.Heavy, 8.6f, W * 0.6f, 6.5f));
+            float tw0 = UiKit.Width("CHAMPIONSHIP", UiKit.HeavyItalic, 26f);
+            UiKit.Text(new Rect(f.x0, f.top + U(6), tw0 + U(8), U(34)), "CHAMPIONSHIP", UiKit.HeavyItalic, 26f, UiKit.Fg);
+            UiKit.Slant(new Rect(f.x0 + tw0 + U(6), f.top + U(13), U(7), U(20)), UiKit.Team);
+            UiKit.PopAlpha();
+        }
+        else Header(scr, f, W, hubEyebrow, hubTitle, hubSub);
+        const float sk = UiKit.SkewPanel;
+        float lw = Mathf.Round(W * (wide ? 0.22f : 0.3f)), pw = wide ? Mathf.Round(W * 0.31f) : 0f, sw = Mathf.Round(W * (wide ? 0.25f : 0.36f));
         float es = UiKit.Enter(scr, 3);
         UiKit.PushAlpha(es);
-        for (int r = 0; r < Season.Rounds; r++)
-        {
-            float x = f.x0 + r * (cellW + cg);
-            bool done = r < d.results.Count, next = !over && r == d.round;
-            var cr = new Rect(x, sy, cellW, sh);
-            if (next) UiKit.Slant(cr, UiKit.Chosen);
-            else if (done) UiKit.Slant(cr, UiKit.Chip);
-            else UiKit.SlantFrame(cr, UiKit.PaperTrack, UiKit.Paper, Mathf.Max(1f, Mathf.Round(U(1f))));
-            float csl = UiKit.SlantW(sh), cx0 = x + csl * 0.5f + U(4), cww = cellW - csl - U(6);
-            Color tc = next || done ? UiKit.Fg : UiKit.InkMuted;
-            UiKit.Text(new Rect(cx0 + csl * 0.3f, sy + U(3), cww, U(13)), calCode[r], UiKit.HeavyItalic, UiKit.Fit(calCode[r], UiKit.HeavyItalic, 9f, cww, 6.5f), tc);
-            if (done) UiKit.Text(new Rect(cx0, sy + U(16), cww, U(13)), calMine[r], UiKit.Heavy, 8.5f, UiKit.InkSub);
-            else if (next) UiKit.Text(new Rect(cx0, sy + U(16), cww, U(13)), "NEXT", UiKit.Heavy, 8f, UiKit.RedOnInk);
-        }
-        UiKit.PopAlpha();
-
-        // the three columns
-        float cy = sy + sh + U(12), ch = f.foot - U(8) - cy, gap = U(22);
-        float w1 = f.w * 0.37f, w2 = f.w * 0.33f, w3 = f.w - w1 - w2 - 2 * gap;
-        float ep = UiKit.Enter(scr, 4, 0.04f, 0.45f);
-        UiKit.PushAlpha(ep);
-        GoalsColumn(new Rect(f.x0, cy, w1, ch), over);
-        DriversColumn(new Rect(f.x0 + w1 + gap, cy, w2, ch));
-        TeamsColumn(new Rect(f.x0 + w1 + w2 + 2 * gap, cy, w3, ch));
+        float th = Mathf.Round(Mathf.Min(U(62), bh * 0.34f));
+        TeamTile(UiKit.Rise(new Rect(bx0, by, lw, th), es, 8f));
+        CalendarTile(UiKit.Rise(new Rect(bx0, by + th + gap, lw, bh - th - gap), es, 8f), over);
+        float x = bx0 + lw + U(12);
+        if (wide) { NextTile(UiKit.Rise(new Rect(x, by, pw, bh), es, 10f)); x += pw + U(12); }
+        StandingsTile(UiKit.Rise(new Rect(x, by, sw, bh), es, 10f));
+        x += sw + U(12);
+        GoalsTile(UiKit.Rise(new Rect(x, by, f.x1 - x, bh), es, 10f), over);
         UiKit.PopAlpha();
 
         // the action row
@@ -544,6 +529,134 @@ public sealed class SeasonUI
         return MenuUI.Choice.None;
     }
 
+    static float Lean(Rect r, float y) => r.x + UiKit.SlantW(r.yMax - y, UiKit.SkewPanel);
+    static float Inner(Rect r) => r.width - UiKit.SlantW(r.height, UiKit.SkewPanel) - U(26);
+
+    void TeamTile(Rect r)
+    {
+        var d = Season.Data;
+        UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);
+        float iw = Inner(r), y = r.y + U(10);
+        float mx = Lean(r, r.center.y) + U(12), ms = Mathf.Min(U(26), r.height - U(22));
+        UiKit.Slant(new Rect(mx, r.center.y - ms * 0.5f, ms * 0.5f + UiKit.SlantW(ms), ms), Season.TeamColour(d.team));
+        float tx = mx + ms * 0.5f + UiKit.SlantW(ms) + U(9), tw = r.xMax - UiKit.SlantW(r.height * 0.5f, UiKit.SkewPanel) - U(12) - tx;
+        UiKit.Kicker(new Rect(tx, y, tw, U(12)), "Your team", 7.6f);
+        UiKit.Text(new Rect(tx, y + U(11), tw + U(6), U(22)), UiKit.Upper(statTeam), UiKit.HeavyItalic, UiKit.Fit(UiKit.Upper(statTeam), UiKit.HeavyItalic, 15f, tw, 9f), UiKit.Fg);
+        UiKit.Text(new Rect(tx, y + U(32), tw, U(13)), teamSub, UiKit.Body, UiKit.Fit(teamSub, UiKit.Body, 8.2f, tw, 6f), UiKit.InkSub);
+    }
+
+    // the ten rounds in two rows of five: the number, the code, your result (the next one lit, NEXT in the accent)
+    void CalendarTile(Rect r, bool over)
+    {
+        var d = Season.Data;
+        UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);
+        float iw = Inner(r), y = r.y + U(10);
+        UiKit.Kicker(new Rect(Lean(r, y + U(6)) + U(14), y, iw, U(12)), "Calendar  \u00b7  " + "10 rounds", 7.6f);
+        int R = Season.Rounds, cols = (R + 1) / 2;
+        float top = y + U(18), rowH = (r.yMax - U(8) - top) / 2f, cg = U(3);
+        for (int row = 0; row < 2; row++)
+        {
+            float ry = top + row * rowH, ch = rowH - cg, lx = Lean(r, ry + ch) + U(12);
+            float cw = (iw - (cols - 1) * cg) / cols;
+            for (int c = 0; c < cols; c++)
+            {
+                int k = row * cols + c; if (k >= R) break;
+                bool done = k < d.results.Count, next = !over && k == d.round;
+                var cr = new Rect(lx + c * (cw + cg), ry, cw, ch);
+                UiKit.Slant(cr, next ? UiKit.Chosen : done ? UiKit.ChipHi : Color.Lerp(UiKit.Chip, UiKit.Paper, 0.5f), UiKit.SkewPanel);
+                if (next) UiKit.Slant(new Rect(cr.x + UiKit.SlantW(ch, UiKit.SkewPanel) - UiKit.SlantW(U(2), UiKit.SkewPanel), cr.y, cr.width - UiKit.SlantW(ch, UiKit.SkewPanel) + UiKit.SlantW(U(2), UiKit.SkewPanel), Mathf.Max(2f, Mathf.Round(U(2f)))), UiKit.Fg, UiKit.SkewPanel);
+                float tx = cr.x + UiKit.SlantW(ch * 0.5f, UiKit.SkewPanel) + U(4), tw = cw - UiKit.SlantW(ch, UiKit.SkewPanel) - U(4);
+                float ls = Mathf.Min(ch / 3.2f, U(13));
+                Color tc = next || done ? UiKit.Fg : UiKit.InkMuted;
+                UiKit.Text(new Rect(tx + U(1), cr.y + U(2), tw, ls), calNum[k], UiKit.HeavyItalic, Mathf.Min(9.5f, ls / U(1) * 0.75f), tc);
+                UiKit.Text(new Rect(tx, cr.y + U(2) + ls, tw, ls), Season.GpCodes[k], UiKit.Heavy, UiKit.Fit(Season.GpCodes[k], UiKit.Heavy, Mathf.Min(7f, ls / U(1) * 0.6f), tw, 5f), next || done ? UiKit.InkSoft : UiKit.InkMuted);
+                string res = done ? calMine[k] : next ? "NEXT" : null;
+                if (res != null) UiKit.Text(new Rect(tx - U(1), cr.y + U(2) + 2f * ls, tw, ls), res, UiKit.Heavy, UiKit.Fit(res, UiKit.Heavy, Mathf.Min(7f, ls / U(1) * 0.6f), tw, 5f), next ? UiKit.RedOnInk : UiKit.InkSub);
+            }
+        }
+    }
+
+    // the next round: the start render across the top fading into the card, NEXT · ROUND n OF 10, the name, the line
+    void NextTile(Rect r)
+    {
+        UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);
+        UiKit.PhotoTop(r, UiKit.PhotoNext);
+        float iw = Inner(r), ty = r.yMax - U(58);
+        UiKit.Kicker(new Rect(Lean(r, ty + U(6)) + U(14), ty, iw, U(12)), nextKick, UiKit.Fg, 7.8f);
+        UiKit.Text(new Rect(Lean(r, ty + U(26)) + U(13), ty + U(13), iw + U(8), U(28)), nextTitle, UiKit.HeavyItalic, UiKit.Fit(nextTitle, UiKit.HeavyItalic, 22f, iw, 12f), UiKit.Fg);
+        UiKit.Text(new Rect(Lean(r, ty + U(48)) + U(14), ty + U(41), iw, U(14)), hubSub, UiKit.Body, UiKit.Fit(hubSub, UiKit.Body, 8.8f, iw, 6f), UiKit.InkSub);
+    }
+
+    // STANDINGS: your position big at the right, points and the gap to the rival under it, the top five + you, All
+    void StandingsTile(Rect r)
+    {
+        UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);
+        float iw = Inner(r), y = r.y + U(10), lx = Lean(r, y + U(6)) + U(14);
+        UiKit.Kicker(new Rect(lx, y, iw, U(12)), "Standings", 7.6f);
+        // DRIVERS / TEAMS (the hub's two tables, one at a time) and All (the full tables)
+        float x = lx;
+        for (int i = 0; i < 2; i++)
+        {
+            string nm = i == 0 ? "DRIVERS" : "TEAMS"; float w = UiKit.Width(nm, UiKit.HeavyItalic, 8.6f) + U(10);
+            var tr = new Rect(x, y + U(15), w, U(18));
+            if (UiKit.Press(new Rect(tr.x, tr.y - U(10), tr.width, U(38)), true, out float _)) hubTeams = i == 1;
+            bool on = hubTeams == (i == 1);
+            if (on) UiKit.Slant(tr, UiKit.Chosen);
+            UiKit.Text(tr, nm, UiKit.HeavyItalic, 8.6f, on ? UiKit.Fg : UiKit.InkSub, TextAnchor.MiddleCenter);
+            x += w + U(3);
+        }
+        float aw = UiKit.LinkWidth("All", null, 8.6f) + U(14), kw = UiKit.Width(UiKit.Caps("Standings"), UiKit.Heavy, 7.6f * 0.92f);
+        if (UiKit.Link(new Rect(lx + kw + U(8), y - U(8), aw, U(28)), "All  \u203a", null, true, 8.6f, TextAnchor.MiddleLeft)) { full = true; tab = hubTeams ? 1 : 0; }
+        float rx = r.xMax - UiKit.SlantW(U(30), UiKit.SkewPanel) - U(14);
+        UiKit.Text(new Rect(rx - iw, y - U(2), iw, U(30)), statPos, UiKit.HeavyItalic, 24f, UiKit.Fg, TextAnchor.MiddleRight);
+        UiKit.Text(new Rect(rx - iw, y + U(28), iw, U(12)), statPts, UiKit.Heavy, 8f, UiKit.InkSub, TextAnchor.MiddleRight);
+        float top = y + U(44);
+        UiKit.Text(new Rect(Lean(r, top + U(5)) + U(14), top - U(2), iw, U(12)), statGap, UiKit.Body, UiKit.Fit(statGap, UiKit.Body, 8f, iw, 6f), UiKit.InkSub);
+        top += U(14);
+        if (hubTeams) { TeamsList(r, top, iw); return; }
+        int n = colDrivers.Count;
+        float rh = Mathf.Min(U(19), (r.yMax - U(8) - top) / Mathf.Max(1, n)), fs = Mathf.Clamp(rh / U(1) * 0.55f, 7.5f, 10.5f);
+        for (int k = 0; k < n; k++)
+        {
+            int i = colDrivers[k], id = st[i]; bool me = id == 0;
+            float ry = top + k * rh, x0 = Lean(r, ry + rh * 0.5f) + U(10), w = iw + U(6);
+            if (me) UiKit.Slant(new Rect(x0 - U(4), ry + U(1), w + U(4), rh - U(2)), UiKit.ChosenPanel, UiKit.SkewPanel);
+            UiKit.Text(new Rect(x0 + U(2), ry, U(18), rh), colDrvPos[k], UiKit.HeavyItalic, fs, i < 3 || me ? UiKit.Fg : UiKit.InkSub);
+            TeamMark(x0 + U(18), ry, rh, Season.Colour(id));
+            UiKit.Text(new Rect(x0 + U(30), ry, w - U(60), rh), Season.Name(id), me || id == Season.RivalId ? UiKit.Heavy : UiKit.Medium, fs, UiKit.Fg);
+            UiKit.Text(new Rect(x0, ry, w - U(4), rh), drvPts[i], UiKit.HeavyItalic, fs, UiKit.Fg, TextAnchor.MiddleRight);
+        }
+    }
+
+    bool hubTeams;
+    // the teams' top three + yours + the rival team (tagged RIVAL), in the standings tile
+    void TeamsList(Rect r, float top, float iw)
+    {
+        var d = Season.Data;
+        int n = colTeams.Count;
+        float rh = Mathf.Min(U(19), (r.yMax - U(8) - top) / Mathf.Max(1, n)), fs = Mathf.Clamp(rh / U(1) * 0.55f, 7.5f, 10.5f);
+        for (int k = 0; k < n; k++)
+        {
+            int i = colTeams[k], t = ts[i]; bool me = t == d.team, rv = t == d.rivalTeam;
+            float ry = top + k * rh, x0 = Lean(r, ry + rh * 0.5f) + U(10), w = iw + U(6);
+            if (me) UiKit.Slant(new Rect(x0 - U(4), ry + U(1), w + U(4), rh - U(2)), UiKit.ChosenPanel, UiKit.SkewPanel);
+            UiKit.Text(new Rect(x0 + U(2), ry, U(18), rh), colTeamPos[k], UiKit.HeavyItalic, fs, i < 3 || me ? UiKit.Fg : UiKit.InkSub);
+            TeamMark(x0 + U(18), ry, rh, Season.TeamColour(t));
+            string nm = Season.Teams[t];
+            float nfs = UiKit.Fit(nm, UiKit.Medium, fs, w - U(110), 7f);
+            UiKit.Text(new Rect(x0 + U(30), ry, w - U(60), rh), nm, me ? UiKit.Heavy : UiKit.Medium, nfs, UiKit.Fg);
+            if (rv) { float tw = UiKit.Width(nm, me ? UiKit.Heavy : UiKit.Medium, nfs), rw2 = UiKit.StampWidth("RIVAL", 6.5f); UiKit.Stamp(new Rect(x0 + U(36) + tw, ry + rh * 0.5f - U(6), rw2, U(12)), "RIVAL", UiKit.Chosen, UiKit.Fg, 6.5f); }
+            UiKit.Text(new Rect(x0, ry, w - U(4), rh), teamPts[i], UiKit.HeavyItalic, fs, UiKit.Fg, TextAnchor.MiddleRight);
+        }
+    }
+
+    void GoalsTile(Rect r, bool over)
+    {
+        UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);
+        float sl = UiKit.SlantW(r.height, UiKit.SkewPanel), pad = sl * 0.5f + U(12);
+        GoalsColumn(new Rect(r.x + pad, r.y + U(10), r.width - pad - sl - U(10), r.height - U(14)), over);
+    }
+
     // the hub's action row on this screen: sub-lines on or off and a type scale, so Back, the black blocks and the
     // primary button fit in one row (worked out when the screen, the stage or the difficulty changes, not per frame)
     int hubFitKey = int.MinValue; bool hubSubs = true; float hubK = 1f;
@@ -578,7 +691,7 @@ public sealed class SeasonUI
             {
                 Box(new Rect(a.x, y + rh * 0.5f - bs * 0.5f, bs, bs), i < rgState.Length ? rgState[i] : Career.Open);
                 string t = d.goals[i].text;
-                UiKit.Text(new Rect(a.x + bs + U(8), y, a.width - bs - U(8), rh), t, UiKit.Medium, UiKit.Fit(t, UiKit.Medium, fs, a.width - bs - U(10), 7f), UiKit.Fg);
+                UiKit.Text(new Rect(a.x + bs + U(8), y, a.width - bs - U(8), rh), t, UiKit.Medium, UiKit.Fit(t, UiKit.Medium, fs, a.width - bs - U(10), 5.6f), UiKit.Fg);
             }
             y += U(6);
         }
@@ -587,50 +700,7 @@ public sealed class SeasonUI
         {
             Box(new Rect(a.x, y + rh * 0.5f - bs * 0.5f, bs, bs), sgState[i]);
             string t = sgText[i];
-            UiKit.Text(new Rect(a.x + bs + U(8), y, a.width - bs - U(8), rh), t, UiKit.Medium, UiKit.Fit(t, UiKit.Medium, fs, a.width - bs - U(10), 7f), sgState[i] == Career.Failed ? UiKit.InkMuted : UiKit.Fg);
-        }
-    }
-
-    void DriversColumn(Rect a)
-    {
-        Head(new Rect(a.x, a.y, a.width * 0.6f, U(14)), "Drivers");
-        float aw = UiKit.LinkWidth("All", null, 10f) + U(16);
-        if (UiKit.Link(new Rect(a.xMax - aw, a.y - U(14), aw, U(40)), "All  ›", null, true, 10f, TextAnchor.MiddleRight)) { full = true; tab = 0; }
-        HeadRule(a.x, a.xMax, a.y + U(15));
-        int n = colDrivers.Count;
-        float rh = Mathf.Min(U(20), (a.height - U(36)) / Mathf.Max(1, n)), fs = Mathf.Clamp(rh / U(1) * 0.55f, 8.5f, 11f), y = a.y + U(18);
-        for (int k = 0; k < n; k++)
-        {
-            int i = colDrivers[k], id = st[i]; bool me = id == 0;
-            if (k > 0 && colDrivers[k] != colDrivers[k - 1] + 1) UiKit.Hair(a.x + U(8), a.xMax - U(8), y + U(1), UiKit.PaperTrack);
-            UiKit.PaperRow(new Rect(a.x, y, a.width, rh), me);
-            UiKit.Text(new Rect(a.x + U(9), y, U(22), rh), colDrvPos[k], UiKit.HeavyItalic, fs, i < 3 ? UiKit.Fg : UiKit.InkSub);
-            TeamMark(a.x + U(28), y, rh, Season.Colour(id));
-            string nm = Season.Name(id);
-            UiKit.Text(new Rect(a.x + U(40), y, a.width - U(80), rh), nm, me || id == Season.RivalId ? UiKit.Heavy : UiKit.Medium, fs, UiKit.Fg);
-            UiKit.Text(new Rect(a.x, y, a.width - U(4), rh), drvPts[i], UiKit.HeavyItalic, fs, UiKit.Fg, TextAnchor.MiddleRight);
-            y += rh;
-        }
-    }
-
-    void TeamsColumn(Rect a)
-    {
-        var d = Season.Data;
-        Head(new Rect(a.x, a.y, a.width, U(14)), "Teams"); HeadRule(a.x, a.xMax, a.y + U(15));
-        int n = colTeams.Count;
-        float rh = Mathf.Min(U(20), (a.height - U(36)) / Mathf.Max(1, n)), fs = Mathf.Clamp(rh / U(1) * 0.55f, 8.5f, 11f), y = a.y + U(18);
-        for (int k = 0; k < n; k++)
-        {
-            int i = colTeams[k], t = ts[i]; bool me = t == d.team, rv = t == d.rivalTeam;
-            UiKit.PaperRow(new Rect(a.x, y, a.width, rh), me);
-            UiKit.Text(new Rect(a.x + U(9), y, U(22), rh), colTeamPos[k], UiKit.HeavyItalic, fs, i < 3 ? UiKit.Fg : UiKit.InkSub);
-            TeamMark(a.x + U(28), y, rh, Season.TeamColour(t));
-            string nm = Season.Teams[t];
-            float nfs = UiKit.Fit(nm, UiKit.Medium, fs, a.width - U(110), 7f);
-            UiKit.Text(new Rect(a.x + U(40), y, a.width - U(80), rh), nm, me ? UiKit.Heavy : UiKit.Medium, nfs, UiKit.Fg);
-            if (rv) { float tw = UiKit.Width(nm, me ? UiKit.Heavy : UiKit.Medium, nfs), rw2 = UiKit.StampWidth("RIVAL", 6.5f); UiKit.Stamp(new Rect(a.x + U(46) + tw, y + rh * 0.5f - U(6), rw2, U(12)), "RIVAL", UiKit.Chosen, UiKit.Fg, 6.5f); }
-            UiKit.Text(new Rect(a.x, y, a.width - U(4), rh), teamPts[i], UiKit.HeavyItalic, fs, UiKit.Fg, TextAnchor.MiddleRight);
-            y += rh;
+            UiKit.Text(new Rect(a.x + bs + U(8), y, a.width - bs - U(8), rh), t, UiKit.Medium, UiKit.Fit(t, UiKit.Medium, fs, a.width - bs - U(10), 5.6f), sgState[i] == Career.Failed ? UiKit.InkMuted : UiKit.Fg);
         }
     }
 

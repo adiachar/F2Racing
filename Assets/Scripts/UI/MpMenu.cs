@@ -6,6 +6,7 @@ public static class MpMenu
     public static bool Ready { get { return MpScreens.Ready; } }       // a server is live (Mp.Ready)
     public static bool IsGuest { get { return !MpScreens.SignedIn || MpScreens.IsGuest; } } // not signed in with Google
     public static void OpenHub() { MpScreens.OpenHub(); }              // the Play multiplayer hub
+    public static void OpenRanked() { MpScreens.OpenHub(); }           // Home's Ranked card (the Multiplayer lane points this at the Ranked screen; sign-in first if needed)
     public static void OpenBrowser() { MpScreens.OpenBrowser(); }      // the room browser: every public room, join
     public static void OpenCreateRoom() { MpScreens.OpenCreateRoom(); } // host: create a room
     public static void QuickJoin() { MpScreens.QuickJoin(); }          // the best open room

@@ -14,7 +14,7 @@ Changed what you own, added a system or a folder? Fix your line here in the same
 | Drivers and people | (driver threads) | `People/`, driver models and suits |
 | Camera | `claude/camera-*` | `Cinematics/` (RaceTape, RaceRecorder, replay, films), race cameras |
 | Race HUD | `claude/project-thread-m7vxpn` | `UI/RaceHud.cs`, results tables (`Cinematics/PostRace.cs` layout) |
-| Menus | `claude/ui-b` | `UI/Menu*.cs`, `UI/UiKit.cs`, `UI/SettingsUI.cs`, `Career/` (Progression, Challenges), `Assets/Resources/Ui/*.png`, `Tools/UiIcons` |
+| Menus | `claude/ui-b` | `UI/Menu*.cs`, `UI/UiKit.cs`, `UI/SettingsUI.cs`, `UI/SeasonUI.cs` (look only, Dec 14), `Career/` (Progression, Challenges), `Assets/Resources/Ui/*.png`, `Tools/UiIcons` |
 | Multiplayer | `claude/mp-*` | `Online/` (Net = pure C#, UI = its screens), `UI/MpMenu.cs` (the one seam the menus call), `Server/`, `Tools/NetCheck`, `Docs/MULTIPLAYER.md` |
 | Sound | `claude/project-thread-9u5muw` | `Sound/`, `Tools/SoundLab`, `Docs/SOUND.md` |
 | Tracks and road | `claude/project-thread-hribpa` | the road, kerbs, verges, run-offs and gravel (`WorldBuilder` road/verge/strip parts, `RoadSurface.cs`, `Road*.shader`/`Road.cginc`, `Ground.shader`/`Ground.cginc`, `EnvTex` ground/turf), barriers, catch fences and the pit road's surface and lines (`Trackside.cs` barrier/fence/pit-road parts), barrier collision line (`Traffic.Wall`/`WallOffset`, with the Car physics lane told) |

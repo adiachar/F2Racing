@@ -43,12 +43,13 @@ public static class Progression
     // XP scaled by the difficulty's multiplier (harder = more XP)
     public static int WithDifficulty(int xp, float mult) => Mathf.RoundToInt(xp * Mathf.Clamp(mult, 0.5f, 3f));
 
-    public static readonly string[] Grades = { "S", "A", "B", "C", "D", "E" };
+    // (Dec 13: numbered, S6 the safest down to S1, so they never read like the driver rating's letters; more = safer)
+    public static readonly string[] Grades = { "S6", "S5", "S4", "S3", "S2", "S1" };
     public static int GradeOf(float sr) => sr >= 90f ? 0 : sr >= 75f ? 1 : sr >= 60f ? 2 : sr >= 45f ? 3 : sr >= 30f ? 4 : 5;
-    // S A B green (good), C neutral, D E amber (warning)
+    // S6 S5 S4 green (good), S3 neutral, S2 S1 amber (warning)
     public static Color GradeColor(int g) => g <= 2 ? UiKit.Good : g == 3 ? UiKit.TextCol : UiKit.Warn;
-    // the grades worst -> best, as GT lists them (E D C B A S; index = 5 - grade)
-    public static readonly string[] GradesUp = { "E", "D", "C", "B", "A", "S" };
+    // the grades worst -> best (S1 .. S6; index = 5 - grade)
+    public static readonly string[] GradesUp = { "S1", "S2", "S3", "S4", "S5", "S6" };
     static readonly float[] GradeFloor = { 90f, 75f, 60f, 45f, 30f, 0f };
     // share of the way from the grade's floor to the next grade (1 at S)
     public static float GradeFrac(float sr)

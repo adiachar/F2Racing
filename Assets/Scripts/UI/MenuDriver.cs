@@ -143,6 +143,7 @@ public static class MenuProfile
         o.srDeltaStr = o.srDelta > 0 ? "+" + o.srDelta : o.srDelta < 0 ? "\u2013" + (-o.srDelta) : "\u00b10";
         Reasons(o, rp);
         RateRace(o, rows, raceLaps);
+        Challenges.Record(pos, cars, fastest, dnf, rp, XpMult);   // daily / weekly challenges (Career/Challenges.cs)
         Last = o;
     }
 
@@ -252,15 +253,19 @@ public sealed partial class MenuUI
         if (levelTagFor != lk || levelUp == null) { levelTagFor = lk; levelUp = MenuProfile.LevelStr.ToUpperInvariant(); }
     }
 
-    // a rating as quiet type (GT's DR / SR): a grey tracked caption, the grade in heavy italic ink, the value
-    static float RatingStat(float x, float y, string cap, string letter, string val)
+    // the driver rating's step inside its grade as pips (III = 1 lit, II = 2, I = 3; none at the top grade, Legend)
+    internal static int DrPips() => MenuProfile.DrGrade >= DriverRating.Grades.Length - 1 ? -1 : MenuProfile.DrFrac < 1f / 3f ? 1 : MenuProfile.DrFrac < 2f / 3f ? 2 : 3;
+    internal static int SrCell() => UiKit.BadgeSr + 5 - MenuProfile.Grade;   // (Progression.Grades runs S .. E)
+
+    // a rating as quiet type (GT's DR / SR): a grey tracked caption, its badge (UiKit.Badge) and the value beside it
+    static float RatingStat(float x, float y, string cap, int cell, int pips, string val)
     {
         UiKit.Kicker(new Rect(x, y, U(110), U(12)), cap, 8.6f);
-        float lw = UiKit.Width(letter, UiKit.HeavyItalic, 21.7f);
-        UiKit.Text(new Rect(x - U(1), y + U(12), lw + U(6), U(28)), letter, UiKit.HeavyItalic, 21.7f, UiKit.Fg);
+        float bs = U(34);
+        UiKit.Badge(new Rect(x - U(3), y + U(10), bs, bs), cell, pips);
         float vw = UiKit.Width(val, UiKit.Heavy, 11.6f);
-        UiKit.Text(new Rect(x + lw + U(8), y + U(16), vw + U(4), U(24)), val, UiKit.Heavy, 11.6f, UiKit.Fg);
-        return Mathf.Max(UiKit.Width(UiKit.Caps(cap), UiKit.Heavy, 8.6f * 0.92f), lw + U(8) + vw);
+        UiKit.Text(new Rect(x + bs, y + U(10), vw + U(4), bs), val, UiKit.Heavy, 11.6f, UiKit.Fg);
+        return Mathf.Max(UiKit.Width(UiKit.Caps(cap), UiKit.Heavy, 8.6f * 0.92f), bs + vw + U(2));
     }
 
     // the driver block (Home and Driver): the number with the thin accent bar, the name, LEVEL with its line and the XP,
@@ -279,10 +284,12 @@ public sealed partial class MenuUI
         return rankLabel;
     }
 
+    bool cardHit;   // the card strip was tapped (DriverBlock on Home)
     bool DriverBlock(Rect block, float y0, bool tap)
     {
         float pd = 0f;
-        bool hit = tap && UiKit.Press(block, true, out pd);
+        // Home: the block's tap ends above the card strip (the first Press to see a tap uses it)
+        bool hit = tap && UiKit.Press(new Rect(block.x, block.y, block.width, y0 + U(206) - block.y), true, out pd);
         DriverStrings();
         float lw = block.width, x = block.x;
         Color ink = Color.Lerp(UiKit.Fg, UiKit.InkSub, pd);
@@ -295,11 +302,12 @@ public sealed partial class MenuUI
         float mx = x + U(1) + lvw + U(8), mw = Mathf.Min(U(87), lw * 0.34f);
         UiKit.Meter(new Rect(mx, ly + U(6.5f), mw, Mathf.Max(2f, Mathf.Round(U(3f)))), MenuProfile.XpFrac);
         UiKit.Text(new Rect(mx + mw + U(8), ly, lw - (mx + mw + U(8) - x), U(16)), MenuProfile.XpStr, UiKit.Medium, UiKit.Fit(MenuProfile.XpStr, UiKit.Medium, 9.4f, lw - (mx + mw + U(8) - x), 7f), UiKit.InkSub);
-        // DR and SR, GT-style, side by side, a hairline between them
-        float ry = y0 + U(212), w1 = RatingStat(x + U(1), ry, RankLabel(), DriverRating.Grades[MenuProfile.DrGrade], MenuProfile.DrStr);
+        // Home: your card's strip (status, level, the three badges; tap = the card page). Driver page: DR and SR, GT-style
+        if (tap) { cardHit = CardStrip(new Rect(x, y0 + U(210), Mathf.Min(lw, U(250)), U(52))); return hit; }
+        float ry = y0 + U(212), w1 = RatingStat(x + U(1), ry, RankLabel(), UiKit.BadgeDr + MenuProfile.DrGrade, DrPips(), MenuProfile.DrStr);
         float sx = x + U(1) + w1 + U(20);
         UiKit.VHair(sx - U(10), ry + U(2), ry + U(38), UiKit.PaperTrack);
-        RatingStat(sx, ry, "Safety rating", MenuProfile.Safety, MenuProfile.SrStr);
+        RatingStat(sx, ry, "Safety rating", SrCell(), -1, MenuProfile.SrStr);
         return hit;
     }
 
@@ -351,14 +359,16 @@ public sealed partial class MenuUI
         UiKit.Meter(new Rect(ix, y + U(24), iw, Mathf.Max(2f, Mathf.Round(U(3f)))), MenuProfile.XpFrac);
         y += U(40);
 
-        // the two ratings, worst to best, one under the other: the caption and the value, then the grades as chips, each
-        // grade in its own quiet colour, the current one filled: DR (points) and SR (score)
-        Ladder(ix, y, iw, "Driver rating", MenuProfile.DrStr, DriverRating.Grades, MenuProfile.DrGrade);
-        Ladder(ix, y + U(38), iw, "Safety rating", MenuProfile.SrStr, Progression.GradesUp, 5 - MenuProfile.Grade);
+        // the two ratings side by side: its badge, the caption, the value and how far through the grade (DR in points, SR in score)
+        float half = (iw - U(16)) * 0.5f;
+        RatingRow(ix, y, half, "Driver rating", MenuProfile.DrStr, UiKit.BadgeDr + MenuProfile.DrGrade, DrPips(), MenuProfile.DrFrac);
+        RatingRow(ix + half + U(16), y, half, "Safety rating", MenuProfile.SrStr, SrCell(), -1, MenuProfile.SrFrac);
         UiKit.PopAlpha();
 
         // the helmet page (MenuHelmet.cs)
-        if (UiKit.Link(new Rect(x0, y0 + U(268), lw, U(44)), "Helmet", "Designs and colours \u203a")) GoPage(Page.Helmet);
+        if (UiKit.Link(new Rect(x0, y0 + U(268), lw * 0.5f, U(44)), "Helmet", "Designs and colours \u203a")) GoPage(Page.Helmet);
+        // the driver card's picture and background (MenuCard.cs; Back returns here)
+        if (UiKit.Link(new Rect(x0 + lw * 0.5f + U(8), y0 + U(268), lw * 0.5f, U(44)), "Card", "Picture, background \u203a")) { cardFromDriver = true; GoPage(Page.Card); }
 
         // ---- the action row: Back, and the career stats on the right
         if (UiKit.Link(new Rect(x0, f.actY - U(22), U(96), U(44)), "\u2039  Back", "Home")) Back();
@@ -369,38 +379,14 @@ public sealed partial class MenuUI
         StatLeft(sx, f.actY, "Races", MenuProfile.RacesStr);
     }
 
-    // a grade's colour, worst to best (red, orange, ochre, green, blue, violet), muted (Adi, Dec 13: "feel the rating,
-    // minimal, not pure hues"): Fill the current grade's chip, Tint the others' (the chip grey with a little of it), Ink their letter
-    static readonly Color[] GradeFill = new Color[6], GradeTint = new Color[6], GradeInk = new Color[6];
-    static bool gradeCols;
-    static void GradeColours()
+    // one rating on the Driver page: a big badge, then the caption, the value and the bar to the next grade
+    static void RatingRow(float x, float y, float w, string cap, string val, int cell, int pips, float frac)
     {
-        if (gradeCols) return;
-        gradeCols = true;
-        int[] hex = { 0xB5524E, 0xBF7A45, 0xB89B4A, 0x5E9E6E, 0x4F8FB0, 0x8A78B8 };
-        for (int i = 0; i < 6; i++)
-        {
-            var c = new Color(((hex[i] >> 16) & 255) / 255f, ((hex[i] >> 8) & 255) / 255f, (hex[i] & 255) / 255f, 1f);
-            GradeFill[i] = Color.Lerp(c, UiKit.Paper, 0.30f); GradeTint[i] = Color.Lerp(UiKit.Chip, c, 0.14f); GradeInk[i] = Color.Lerp(UiKit.InkMuted, c, 0.70f);
-        }
-    }
-
-    // a rating on one row: the caption over the value at the left, then its grades (worst first) as slanted chips, the
-    // current one (on) filled with its colour
-    static void Ladder(float x, float y, float w, string cap, string val, string[] grades, int on)
-    {
-        GradeColours();
-        float cw = Mathf.Min(U(106), w * 0.36f), h = U(30);
-        UiKit.Kicker(new Rect(x, y, cw - U(4), U(13)), cap, UiKit.Fit(UiKit.Caps(cap), UiKit.Heavy, 8.5f, cw - U(6), 6.5f));
-        UiKit.Text(new Rect(x, y + U(12), cw, U(18)), val, UiKit.HeavyItalic, 13f, UiKit.Fg);
-        float gx = x + cw, gw = (w - cw) / grades.Length;
-        for (int i = 0; i < grades.Length; i++)
-        {
-            var g = new Rect(gx + i * gw, y, gw - U(4), h);
-            bool cur = i == on; int k = i < 6 ? i : 5;
-            UiKit.Slant(g, cur ? GradeFill[k] : GradeTint[k]);
-            UiKit.Text(g, grades[i], cur ? UiKit.HeavyItalic : UiKit.Medium, cur ? 14f : 11f, cur ? UiKit.Fg : GradeInk[k], TextAnchor.MiddleCenter);
-        }
+        float bs = U(50), tx = x + bs + U(6), tw = w - bs - U(6);
+        UiKit.Badge(new Rect(x - U(3), y - U(2), bs, bs), cell, pips);
+        UiKit.Kicker(new Rect(tx, y + U(2), tw, U(13)), cap, UiKit.Fit(UiKit.Caps(cap), UiKit.Heavy, 8.5f, tw, 6.5f));
+        UiKit.Text(new Rect(tx, y + U(14), tw, U(22)), val, UiKit.HeavyItalic, 15f, UiKit.Fg);
+        UiKit.Meter(new Rect(tx, y + U(40), tw, Mathf.Max(2f, Mathf.Round(U(3f)))), frac);
     }
 
     // shot mode (DebugShots.cs menu=home|driver): open a menu page

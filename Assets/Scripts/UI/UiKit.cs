@@ -441,6 +441,37 @@ public static class UiKit
         if (flagTex == null) { flagTex = Resources.Load<Texture2D>("Ui/UiFlags"); if (flagTex == null) return; }
         GUI.DrawTextureWithTexCoords(r, flagTex, new Rect((idx % 8) * 0.125f, 1f - (idx / 8) * 0.125f - 0.09375f, 0.125f, 0.09375f));
     }
+    // ---------- photos (Adi, Dec 14: the canvas v2 page designs): game renders on the tiles, UiPhotos.png (2048 x 1024,
+    // Tools/UiIcons/build_photos.py). Each cell has the panels' 8 degree lean and its fade baked into the alpha, so a photo is
+    // ONE textured quad drawn at the cell's own aspect (a uniform scale keeps the baked lean equal to the tile's).
+    public const int PhotoQuick = 0, PhotoWeekend = 1, PhotoChamp = 2, PhotoPractice = 3, PhotoNext = 4, PhotoWeekly = 5, PhotoCamera = 6;
+    static readonly int[] PhotoPx = { 0, 0, 493, 380, 494, 0, 493, 380, 988, 0, 493, 380, 1482, 0, 493, 380, 0, 384, 760, 390, 764, 384, 1000, 260, 0, 778, 600, 244 };
+    static Texture2D photoTex;
+    public static void Photo(Rect r, int cell, float alpha = 1f)
+    {
+        if (cell < 0 || alpha <= 0.002f) return;
+        var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        if (photoTex == null) { photoTex = Resources.Load<Texture2D>("Ui/UiPhotos"); if (photoTex == null) return; }
+        int i = cell * 4;
+        var oc = GUI.color; var c = oc; c.a *= alpha; GUI.color = c;
+        GUI.DrawTextureWithTexCoords(r, photoTex, new Rect(PhotoPx[i] / 2048f, 1f - (PhotoPx[i + 1] + PhotoPx[i + 3]) / 1024f, PhotoPx[i + 2] / 2048f, PhotoPx[i + 3] / 1024f));
+        GUI.color = oc;
+    }
+    // a photo that fades out downwards, across the top of a SkewPanel tile r; returns its height (the lean and the width match the tile)
+    public static float PhotoTop(Rect r, int cell, float alpha = 1f)
+    {
+        int i = cell * 4; float k = Mathf.Tan(SkewPanel * Mathf.Deg2Rad), w0 = PhotoPx[i + 2], h0 = PhotoPx[i + 3];
+        float wi = r.width - SlantW(r.height, SkewPanel), ph = wi * h0 / (w0 - h0 * k);
+        Photo(new Rect(r.x + SlantW(r.height, SkewPanel) - ph * k, r.y, wi + ph * k, ph), cell, alpha);
+        return ph;
+    }
+    // a photo that fades out to the left, against the right end of a SkewPanel tile r, as tall as the tile
+    public static void PhotoRight(Rect r, int cell, float alpha = 1f)
+    {
+        int i = cell * 4; float pw = r.height * PhotoPx[i + 2] / PhotoPx[i + 3];
+        pw = Mathf.Min(pw, r.width);
+        Photo(new Rect(r.xMax - pw, r.y, pw, r.height), cell, alpha);
+    }
     public static void Thumb(Rect r, int idx, float alpha = 1f)
     {
         if (idx < 0) return;
@@ -712,8 +743,8 @@ public static class UiKit
     public static void Kicker(Rect r, string s, Color c, float size = 10.5f, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, Caps(s), Heavy, size * 0.92f, c, anchor);
 
     // ---------- the masthead: "REAL/GRID GP" (tap = Home) and the nav as a dark pill, the page's item a raised grey pill
-    public const int NavNone = -1, NavPlay = 0, NavDriver = 1, NavSettings = 2, NavHome = 3;
-    static readonly string[] NavNames = { "PLAY", "DRIVER", "SETTINGS" };
+    public const int NavNone = -1, NavPlay = 0, NavChallenges = 1, NavDriver = 2, NavSettings = 3, NavHome = 4;
+    static readonly string[] NavNames = { "PLAY", "CHALLENGES", "DRIVER", "SETTINGS" };
     const string BrandA = "REAL", BrandSlash = "/", BrandB = "GRID GP";
     const float BrandSize = 13f, NavSize = 9.5f;
     // Set by a page that is not MenuUI's (Settings) when its nav is tapped; MenuUI.Draw takes it (then sets it back to NavNone).
@@ -723,9 +754,33 @@ public static class UiKit
     // Draws the masthead and returns the item tapped (NavPlay / NavDriver / NavSettings / NavHome) or NavNone.
     // active: the nav item of this page (NavNone: none lit). nav = false: the brand only (session screens, a paused
     // race), with an optional caption on the right instead (a grey pill).
+    // BrandLogo: set by a page just before its Masthead call (the Mode step) for the big wordmark in place of the small one;
+    // read and cleared here, so no other page gets it
+    public static bool BrandLogo;
     public static int Masthead(Frame f, int active, bool nav = true, string caption = null)
     {
         int hit = NavNone; float y = f.safe.y, cy = y + U(28);
+        bool big = BrandLogo; BrandLogo = false;
+        if (big)
+        {
+            // (Adi, Dec 14: option C) the wordmark, big: REAL, a slanted accent bar, GRID GP (type only: sharp at any size)
+            const float bs = 21f;
+            float a0 = Width(BrandA, HeavyItalic, bs), b0 = Width(BrandB, HeavyItalic, bs), sh = U(bs * 0.74f), sw = U(bs * 0.17f) + SlantW(sh, 14f);
+            float tot = a0 + U(5) + sw + U(5) + b0, bm = 0f;
+            if (nav && Press(new Rect(f.x0 - U(8), y + U(4), tot + U(16), U(48)), true, out bm)) hit = NavHome;
+            Color bcol = Color.Lerp(Fg, Red, bm);
+            float ty = cy - U(16);
+            Text(new Rect(f.x0, ty, a0 + U(4), U(32)), BrandA, HeavyItalic, bs, bcol);
+            Slant(new Rect(f.x0 + a0 + U(5), cy - sh * 0.5f + U(1), sw, sh), Team, 14f);
+            Text(new Rect(f.x0 + a0 + U(10) + sw, ty, b0 + U(4), U(32)), BrandB, HeavyItalic, bs, bcol);
+            if (nav)
+            {
+                int tb = PillTabsTap(new Rect(f.x1, cy - U(15), 0f, U(30)), NavNames, active, NavSize, true, true, KeyNavPill);
+                if (tb >= 0) hit = tb;
+                if (Challenges.HasReward && active != NavChallenges) Rect(new Rect(pillX[NavChallenges] + pillW[NavChallenges] - U(13), cy - U(10), U(6), U(6)), Red, 999f);
+            }
+            return hit;
+        }
         float wa = Width(BrandA, HeavyItalic, BrandSize), ws = Width(BrandSlash, HeavyItalic, BrandSize), wb = Width(BrandB, HeavyItalic, BrandSize);
         float bw = wa + ws + wb + U(4), pm = 0f;
         if (nav && Press(new Rect(f.x0 - U(8), y + U(4), bw + U(16), U(46)), true, out pm)) hit = NavHome;
@@ -738,6 +793,8 @@ public static class UiKit
         {
             int t = PillTabsTap(new Rect(f.x1, cy - U(15), 0f, U(30)), NavNames, active, NavSize, true, true, KeyNavPill);
             if (t >= 0) hit = t;
+            // a reward waiting in Challenges: a small red dot on its tab (the tab positions were just laid out above)
+            if (Challenges.HasReward && active != NavChallenges) Rect(new Rect(pillX[NavChallenges] + pillW[NavChallenges] - U(13), cy - U(10), U(6), U(6)), Red, 999f);
         }
         else if (caption != null)
         {
@@ -795,6 +852,36 @@ public static class UiKit
         return tap;
     }
 
+    // ---- the rating badges (Resources/Ui/UiBadges.png, 6x3 cells; Tools/UiIcons/build_badges.py): one shield family for the
+    // driver rating (cells 0-5: E D C B A A+), the safety rating (6-11: E D C B A S) and the ranked tiers (12-17). r is the
+    // square the badge is drawn in; pips 1..3 = the step inside a grade (lit pips), -1 none (drawn when the badge is big enough)
+    public const int BadgeDr = 0, BadgeSr = 6, BadgeRank = 12;
+    static Texture2D badgeTex;
+    public static void Badge(Rect r, int cell, int pips = -1)
+    {
+        var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        if (badgeTex == null) { badgeTex = Resources.Load<Texture2D>("Ui/UiBadges"); if (badgeTex == null) return; }
+        GUI.DrawTextureWithTexCoords(r, badgeTex, new Rect((cell % 6) / 6f, 1f - (cell / 6 + 1) / 3f, 1f / 6f, 1f / 3f));
+        if (pips < 1 || r.height < U(26)) return;
+        float pw = r.width * 0.085f, ph = r.height * 0.034f, gap = r.width * 0.035f, tot = 3f * pw + 2f * gap;
+        float x = r.center.x + r.width * 0.02f - tot * 0.5f, y = r.y + r.height * 0.805f;
+        for (int i = 0; i < 3; i++) Slant(new Rect(x + i * (pw + gap), y, pw, ph), i < pips ? Fg : A(Fg, 0.22f));
+    }
+
+    // ---- the "premium" treatment under a hero (Adi, Dec 13: the ranked rank-up picture): 12 degree light rays fading out round
+    // it and a soft glow, both from one texture (Resources/Ui/UiRays.png, Tools/UiIcons/build_rays.py), tinted by the caller
+    static Texture2D raysTex;
+    public static void Rays(Rect r, Color tint, float alpha, bool glowOnly = false)
+    {
+        var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        if (raysTex == null) { raysTex = Resources.Load<Texture2D>("Ui/UiRays"); if (raysTex == null) return; }
+        var oc = GUI.color; tint.a = alpha * oc.a;
+        GUI.color = tint;
+        GUI.DrawTextureWithTexCoords(r, raysTex, new Rect(0.5f, 0f, 0.5f, 1f));                 // the glow
+        if (!glowOnly) GUI.DrawTextureWithTexCoords(r, raysTex, new Rect(0f, 0f, 0.5f, 1f));    // the rays
+        GUI.color = oc;
+    }
+
     // ---- the primary button: a red parallelogram, white ExtraBold Italic capitals and an arrow
     public static float BlackButtonWidth(string label, float size = 16f) => Width(Upper(label), HeavyItalic, size) + U(size * 0.95f) + U(10) + U(60) + SlantW(U(50)) * 2f;
     public static bool BlackButton(Rect r, string label, float size = 16f, bool enabled = true) => SlantButton(r, label, Team, true, size, enabled);
@@ -847,10 +934,11 @@ public static class UiKit
         PushAlpha(enabled ? 1f : 0.35f);
         Slant(r, Color.Lerp(Chip, ChipHi, p));
         float sk = SlantW(r.height), x = r.x + sk + U(10), isz = U(17);
-        Icon(new Rect(x, r.center.y - isz * 0.5f, isz, isz), icon, Fg);
-        x += isz + U(9);
-        float tw = r.xMax - sk - U(8) - x;
         string t = Upper(title);
+        // narrow screens (4:3, 16:10): the icon makes way when the name would not fit even at its smallest size
+        bool icon1 = Width(t, HeavyItalic, 7.5f) <= r.xMax - sk - U(8) - (x + isz + U(9));
+        if (icon1) { Icon(new Rect(x, r.center.y - isz * 0.5f, isz, isz), icon, Fg); x += isz + U(9); }
+        float tw = r.xMax - sk - U(8) - x;
         float th = U(14), sh = sub != null ? U(12) : 0f, y0 = r.center.y - (th + sh) * 0.5f;
         Text(new Rect(x, y0, tw + U(4), th), t, HeavyItalic, Fit(t, HeavyItalic, 10.8f, tw, 7.5f), Fg);
         if (sub != null) Text(new Rect(x - SlantW(sh) * 0.5f, y0 + th, tw + U(4), sh), sub, Body, Fit(sub, Body, 8.7f, tw, 6.5f), InkSub);
