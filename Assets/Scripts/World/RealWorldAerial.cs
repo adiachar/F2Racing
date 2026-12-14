@@ -24,10 +24,13 @@ public static partial class RealWorld
     static byte[] prIdx; static Color[] prPal;    // roof prints: palette index per land texel (0: none), linear colours
     static ushort[] prDen; static int pdx, pdz;   // share of roof prints round a texel (half-resolution grid, 0..196)
     static float[] fdCos, fdSin;                  // per land-use polygon: the field's long side (tramlines)
+    static Color aLeaf, aLeaf2, aPave, aAsph;      // linear colours (AerialBegin)
 
     // before the colour map's texel loop; false when the circuit uses none of it
     static bool AerialBegin()
     {
+        // (linear colours once, not per texel: Color.linear is three pow calls)
+        aLeaf = env.leaf.linear; aLeaf2 = env.leaf2.linear; aPave = Lin(C(0.50f, 0.49f, 0.47f)); aAsph = Lin(C(0.36f, 0.36f, 0.37f));
         if (!sty.roofPrints && !sty.gardens && sty.fields == null) return false; // (woods: in the forest-floor pass)
         if (sty.roofPrints) RoofPrints();
         if (sty.fields != null) FieldDirs();
@@ -130,7 +133,7 @@ public static partial class RealWorld
     {
         float nc = noiseTab[(((int)(z * 0.9f + 7f) & 255) << 8) + ((int)(x * 0.9f + 3f) & 255)];   // crowns, ~9 m
         float nb = noiseTab[(((int)(z * 0.3f + 0.2f * x + 19f) & 255) << 8) + ((int)(x * 0.3f - 0.2f * z + 51f) & 255)];
-        Color l = Color.Lerp(env.leaf.linear, env.leaf2.linear, Smooth((nb - 0.4f) / 0.3f));
+        Color l = Color.Lerp(aLeaf, aLeaf2, Smooth((nb - 0.4f) / 0.3f));
         return l * (0.5f + 0.75f * Smooth((nc - 0.3f) / 0.4f));
     }
 
@@ -159,14 +162,14 @@ public static partial class RealWorld
                 float pave = Smooth((u - 0.04f) / 0.22f) * Smooth((nf - 0.4f) / 0.22f);
                 float tree = Smooth((nt - 0.42f) / 0.1f) * (1f - 0.5f * Smooth((u - 0.25f) / 0.3f));
                 c = lawn; a = 85;
-                if (pave > 0f) { c = Color.Lerp(c, Lin(C(0.50f, 0.49f, 0.47f)) * (0.8f + 0.3f * nf), pave); if (pave > 0.5f) a = 0; }
+                if (pave > 0f) { c = Color.Lerp(c, aPave * (0.8f + 0.3f * nf), pave); if (pave > 0.5f) a = 0; }
                 if (tree > 0f) { c = Color.Lerp(c, Crowns(x, z) * 0.75f, tree); if (tree > 0.5f) a = 255; }
             }
             else if (kind == 4)
             {
                 // commercial / industrial yards: asphalt and concrete, a few grass strips and trees
                 float nf = noiseTab[(((int)(z * 1.1f + 5f) & 255) << 8) + ((int)(x * 1.1f + 91f) & 255)];
-                c = Color.Lerp(Lin(C(0.36f, 0.36f, 0.37f)), Lin(C(0.50f, 0.49f, 0.47f)), Smooth((n2 - 0.4f) / 0.3f)) * (0.88f + 0.2f * nf);
+                c = Color.Lerp(aAsph, aPave, Smooth((n2 - 0.4f) / 0.3f)) * (0.88f + 0.2f * nf);
                 a = 0;
                 float g = Smooth((nf - 0.7f) / 0.08f);
                 if (g > 0f) { c = Color.Lerp(c, aerGrass * 0.85f, g); if (g > 0.5f) a = 85; }
