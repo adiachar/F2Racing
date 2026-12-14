@@ -165,20 +165,25 @@ public static class Environment
             },
             marks = new[] { new EnvMark { kind = MarkKind.Wheel, s = 5560, side = -2, off = 150 } },
         },
-        // Austin: dry central Texas. Straw-coloured grass, bare brown patches, scattered live oaks and scrub, a flat horizon.
+        // Austin: central Texas prairie. Green pasture with olive-tan patches, dark live oak and cedar woods along every creek
+        // and round the stock ponds (traced from the NAIP aerials into the map: Tools/RealWorld/naip_woods.py), mesquite
+        // brush, a flat horizon.
+        // (was straw grass 0.46 / 0.43 / 0.25 with brown patches: from above the whole land read khaki yellow, and Adi wants
+        // the land green; the aerial photos show green-tan pasture between dark green woods, never a yellow plain)
         ["austin"] = new EnvDef
         {
-            grass = C(0.46f, 0.43f, 0.25f), dry = C(0.38f, 0.32f, 0.20f), soil = C(0.47f, 0.38f, 0.26f), patch = 0.38f, patchScale = 120,
+            grass = C(0.27f, 0.42f, 0.16f), dry = C(0.36f, 0.41f, 0.19f), soil = C(0.46f, 0.39f, 0.28f), patch = 0.32f, patchScale = 120,
             rough = 2.5f, roughScale = 300,
-            tree = TreeKind.Broadleaf, tree2 = TreeKind.Scrub, tree2Share = 0.55f, treeMul = 0.9f, treeNear = 45, treeFar = 600, clump = 0.5f, treeSize = 0.85f,
-            leaf = C(0.22f, 0.31f, 0.16f), leaf2 = C(0.34f, 0.36f, 0.20f),
+            tree = TreeKind.Broadleaf, tree2 = TreeKind.Scrub, tree2Share = 0.35f, treeMul = 0.9f, treeNear = 45, treeFar = 600, clump = 0.5f, treeSize = 0.85f,
+            leaf = C(0.19f, 0.29f, 0.13f), leaf2 = C(0.30f, 0.36f, 0.18f), // live oak / cedar elm, mesquite brush
             rings = new[]
             {
                 new EnvRing { dist = 520, depth = 60, hMin = 7, hVar = 8, jag = 0.6f, low = C(0.36f, 0.37f, 0.24f), top = C(0.30f, 0.35f, 0.20f) },
                 new EnvRing { dist = 900, depth = 240, hMin = 16, hVar = 16, jag = 0.2f, low = C(0.42f, 0.40f, 0.29f), top = C(0.45f, 0.44f, 0.35f) },
             },
             marks = new[] { new EnvMark { kind = MarkKind.Tower, s = 4700, side = 2, off = 85 } }, // the observation tower in the arc of T16-T18
-            groundRefl = C(0.17f, 0.16f, 0.12f),
+            groundRefl = C(0.15f, 0.17f, 0.12f),
+            water = C(0.03f, 0.09f, 0.09f), // (stock ponds: dark green-black in the aerials, not sea teal)
         },
         // Hungaroring: a dusty natural bowl. Sun-bleached yellow-green banks the crowd sits on, some trees on the rim.
         ["budapest"] = new EnvDef

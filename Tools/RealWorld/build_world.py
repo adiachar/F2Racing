@@ -544,12 +544,39 @@ def build_areas(c, tlc, tland, tlu, tinf, twat, geo, rbox):
                         r = ring_ccw(shapely.Polygon(p.exterior), 1.0)
                         if r is not None:
                             groups[2].append((p.area, 5, r))
+    add_woods(c, groups, geo, rbox)
     out = []
     for grp in (0, 1, 2):
         out += [(k, r) for a, k, r in sorted(groups[grp], key=lambda e: -e[0])]
     cnt = np.bincount([k for k, _ in out], minlength=12) if out else []
     log("  areas: %d (by kind %s)" % (len(out), [int(x) for x in cnt]))
     return out
+
+def add_woods(c, groups, geo, rbox):
+    """Real woods traced from aerial photos (extra/<Name>_woods.geojson, naip_woods.py: the map has only a few of them)
+    as forest areas (kind 1) in the land use group: only on the map's grass, farmland, wetland or open land (never over
+    homes, commercial land, paving, parks, sand, rock, the raceway or water), and not within 30 m of the track's edge."""
+    p = os.path.join(HERE, "extra", c.name + "_woods.geojson")
+    if not os.path.exists(p):
+        return
+    gj = json.load(open(p))
+    keep_out = [shapely.Polygon(r) for grp in (1, 2) for a, k, r in groups[grp] if k not in (0, 1, 2, 10)]
+    keep_out.append(shapely.buffer(shapely.LinearRing(c.trk[:, :2]), c.hw + 30.0, quad_segs=4))
+    block = shapely.union_all(shapely.buffer(keep_out, 0))
+    shapely.prepare(block)
+    n0, area = len(groups[1]), 0.0
+    for f in gj["features"]:
+        ll = np.asarray(f["geometry"]["coordinates"][0], float)
+        g = shapely.intersection(shapely.Polygon(geo.ll_to_game(ll[:, 0], ll[:, 1])).buffer(0), rbox)
+        g = shapely.difference(g, block)
+        for q in shapely.get_parts(g):
+            if q.geom_type != "Polygon" or q.area < 1500.0:
+                continue
+            r = ring_ccw(shapely.Polygon(q.exterior), 2.0)
+            if r is not None:
+                groups[1].append((q.area, 1, r)); area += q.area
+    log("  woods from %s: %d areas, %.0f ha" % (os.path.relpath(p, REPO), len(groups[1]) - n0, area / 1e4))
+
 
 # ------------------------------------------------------------------ lines
 
