@@ -86,7 +86,7 @@ public static class Environment
         {
             // (was a dry olive-grey 0.35 / 0.37 / 0.30: under the warm afternoon light the whole town read khaki yellow; the
             // aerial photos show dark pine and garden green between grey limestone)
-            grass = C(0.21f, 0.30f, 0.16f), dry = C(0.20f, 0.29f, 0.16f), soil = C(0.44f, 0.41f, 0.36f), patch = 0.2f, patchScale = 70, soilAt = 95, scrub = 0.55f,
+            grass = C(0.23f, 0.37f, 0.15f), dry = C(0.24f, 0.36f, 0.15f), soil = C(0.44f, 0.41f, 0.36f), patch = 0.2f, patchScale = 70, soilAt = 95, scrub = 0.55f,
             flatTo = 46, ramp = 70, rough = 8, roughScale = 180, rise = 120, riseDist = 300,
             tree = TreeKind.Palm, tree2 = TreeKind.Pine, tree2Share = 0.55f, treeMul = 0.9f, treeNear = 16, treeFar = 340,
             leaf = C(0.22f, 0.40f, 0.18f), leaf2 = C(0.17f, 0.30f, 0.15f), trunk = C(0.40f, 0.33f, 0.26f),
