@@ -231,7 +231,7 @@ the circuit and its surroundings, built at load: road, trackside, real-world bui
 - `ProcNoise.cs` (42) the value-noise helpers that load-time texture and mesh code shared as identical copies
 - `RacingLineView.cs` (278) the racing-line guide on the road (GRID Autosport style): chevrons along the optimal line
 - `RealWorld.cs` (3677) the real surroundings of a circuit, built from Resources/World/<Name>.bytes (WorldData.cs: buildings,
-- `RealWorldAerial.cs` (198) the look from the air, part of RealWorld (partial class): the land colour map's per-circuit Style knobs, roof prints, gardens, field colours, canopy crowns in the woods (load time only)
+- `RealWorldAerial.cs` (305) the look from the air, part of RealWorld (partial class): the land colour map's per-circuit Style knobs, roof prints, gardens, field colours, canopy crowns in the woods, Suzuka's rice paddies, scrub, print shadows, lanes and yards, sun-lit crowns (load time only)
 - `RibbonLod.cs` (521) a far LOD for the circuit's own ribbons: the road (with its kerbs), the verges, the gravel traps, the
 - `RoadShadow.cs` (570) a sharp sun-shadow mask for the road and kerbs, made once when the track loads (no per-frame cost).
 - `RoadSurface.cs` (63) keeps Road.shader in step with the graphics level, without touching GameManager.

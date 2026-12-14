@@ -15,6 +15,8 @@
 //  * woods: the deep woods seen from above are a dark, crown-textured canopy, not a bright lawn-green blanket, and
 //    the forest floor between the planted edge trees takes floorCrowns of it (0.5: darker moss, not brown litter;
 //    1: crowns right up to the edge trees).
+//  * crownSun: those painted crowns (woods, garden trees, scrub) lit on the sun's side and dark on the far side, from
+//    the load's sun (RenderSettings.sun), so the woods take the same light as the houses' and the trees' shadows.
 // One home: every per-circuit aerial land-colour knob (fields, crowns, roofs, gardens) goes in this file, called from
 // Aerial() / Crowns() / Palette, so the circuits share one set (Monza, Silverstone, Spielberg threads, Dec 14).
 using UnityEngine;
@@ -35,6 +37,7 @@ public static partial class RealWorld
         aTrack = Lin(C(0.47f, 0.47f, 0.44f)); aYard0 = Lin(C(0.40f, 0.40f, 0.41f)); aYard1 = Lin(C(0.56f, 0.55f, 0.53f));
         aFields = null;
         if (sty.fields != null) { aFields = new Color[sty.fields.Length]; for (int q = 0; q < aFields.Length; q++) aFields[q] = Lin(sty.fields[q]); }
+        CrownSun(); // (the woods' crowns: the forest-floor pass uses them even when nothing below is on)
         if (!sty.roofPrints && !sty.gardens && sty.fields == null && !sty.paddies && !sty.scrub) return false; // (woods: in the forest-floor pass)
         if (sty.roofPrints) RoofPrints();
         if (sty.printShade && prIdx != null) PrintShade(); // (Suzuka: the prints' shadows)
@@ -139,7 +142,27 @@ public static partial class RealWorld
         float nc = noiseTab[(((int)(z * 0.9f + 7f) & 255) << 8) + ((int)(x * 0.9f + 3f) & 255)];   // crowns, ~9 m
         float nb = noiseTab[(((int)(z * 0.3f + 0.2f * x + 19f) & 255) << 8) + ((int)(x * 0.3f - 0.2f * z + 51f) & 255)];
         Color l = Color.Lerp(aLeaf, aLeaf2, Smooth((nb - 0.4f) / 0.3f));
-        return l * (0.5f + 0.75f * Smooth((nc - 0.3f) / 0.4f));
+        l *= 0.5f + 0.75f * Smooth((nc - 0.3f) / 0.4f);
+        if (csOn)
+        {
+            // (Style.crownSun: the canopy as a surface, nc its height: where it is higher than ~4 m towards the sun the
+            // crowns face the sun, where lower they lie in the shade of the next crowns; so every clump of the woods is
+            // lit on one side and dark on the other, the same way as the houses' and the trees' shadows)
+            float ns = noiseTab[(((int)(z * 0.9f + 7f + csZ) & 255) << 8) + ((int)(x * 0.9f + 3f + csX) & 255)];
+            l *= Mathf.Clamp(1f + csK * (nc - ns), 0.55f, 1.35f);
+        }
+        return l;
+    }
+    static bool csOn; static float csX, csZ, csK = 5f;
+    static void CrownSun()
+    {
+        csOn = false;
+        var sun = RenderSettings.sun; if (!sty.crownSun || sun == null || TimeOfDay.Night) return; // (at night: the moon, no shadows)
+        Vector3 to = -sun.transform.forward; float hz = Mathf.Sqrt(to.x * to.x + to.z * to.z);
+        if (to.y < 0.05f || hz < 0.05f) return; // (the sun straight overhead)
+        csX = to.x / hz * 3.6f; csZ = to.z / hz * 3.6f; // (4 m towards the sun, in the noise table's cells: 0.9 a metre)
+        csK = DebugShots.GetF(DebugShots.Query(), "acsun", 5f); // (shot-only tuning: acsun= on the WebGL page, null on the phone)
+        csOn = csK > 0f;
     }
 
     // ---------------------------------------------------------------- per texel, after the circuit's own passes
@@ -252,7 +275,7 @@ public static partial class RealWorld
     static void PrintShade()
     {
         shN = 0;
-        var sun = RenderSettings.sun; if (sun == null) return;
+        var sun = RenderSettings.sun; if (sun == null || TimeOfDay.Night) return; // (at night: the moon, no shadows)
         Vector3 to = -sun.transform.forward; float hz = Mathf.Sqrt(to.x * to.x + to.z * to.z);
         if (to.y < 0.05f || hz < 0.05f) return; // (night, or the sun straight overhead)
         float len = Mathf.Min(7f * hz / to.y, 7f * 1.4f);

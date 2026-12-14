@@ -119,6 +119,7 @@ public static partial class RealWorld
         public bool scrub;             // the map's bare / rock land (kind 9) is overgrown scrub and young wood (Japan), not grey-beige rock
         public bool printShade;        // with roofPrints: the houses' soft shadows on the ground away from the sun (the town reads 3D from above)
         public float yards;            // with roofPrints + gardens: this much of the lawn between close houses is lanes and paved yards (Japan)
+        public bool crownSun;          // the painted crowns (woods, garden trees, scrub) lit on the sun's side and shaded away from it
     }
     static Color C(float r, float g, float b) => new Color(r, g, b);
     static readonly Color[] Greys = { C(0.86f, 0.86f, 0.85f), C(0.78f, 0.80f, 0.82f), C(0.88f, 0.86f, 0.80f), C(0.70f, 0.74f, 0.78f), C(0.82f, 0.78f, 0.72f) };
@@ -186,7 +187,7 @@ public static partial class RealWorld
                 // from the air (RealWorldAerial.cs): the town all round the circuit (19.7 km2 of residential land, 9,700
                 // houses in the map, 4,500 drawn on High) as roof prints and gardens; the farmland rice paddies, green in
                 // summer (Adi: no yellow or khaki land); the map's "bare" scraps scrub and young wood; the woods a canopy
-                s.roofPrints = true; s.printShade = true; s.gardens = true; s.yards = 0.8f; s.paddies = true; s.scrub = true; s.woods = 0.6f;
+                s.roofPrints = true; s.printShade = true; s.gardens = true; s.yards = 0.8f; s.paddies = true; s.scrub = true; s.woods = 0.6f; s.crownSun = true;
                 s.fields = new[] { C(0.33f, 0.49f, 0.17f), C(0.30f, 0.46f, 0.16f), C(0.27f, 0.44f, 0.15f), C(0.25f, 0.42f, 0.15f),
                                    C(0.22f, 0.39f, 0.14f), C(0.29f, 0.45f, 0.17f), C(0.24f, 0.41f, 0.15f), C(0.30f, 0.37f, 0.20f) }; break;
             case "austin":
