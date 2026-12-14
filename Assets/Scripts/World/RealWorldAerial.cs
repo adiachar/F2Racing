@@ -32,7 +32,7 @@ public static partial class RealWorld
         if (!sty.roofPrints && !sty.gardens && sty.fields == null && !CountryOn) return false; // (woods: in the forest-floor pass)
         if (sty.roofPrints) RoofPrints();
         if (sty.fields != null || sty.tram > 0f) FieldDirs();
-        if (CountryOn) CountryPrep();
+        cOn = false; if (CountryOn) CountryPrep();
         return true;
     }
     static void AerialEnd() { prIdx = null; prPal = null; prDen = null; fdCos = fdSin = null; }
@@ -209,7 +209,10 @@ public static partial class RealWorld
     //    track, alone past their 700 m reach and budget); lots over 15 ha are grass overflow fields
     //  * lawnRes: a "residential" polygon that holds the circuit (Silverstone, Spa: the circuit grounds) is mown lawn
     static bool CountryOn => sty.tram > 0f || sty.hedges > 0f || sty.mow > 0f || sty.pasture || sty.paintCars || sty.lawnRes;
-    static byte[] cBnd; static float[] cArea; static bool[] cLawn;      // per texel: to its polygon's edge; per polygon (id)
+    static bool cOn; static float[] cArea; static bool[] cLawn;         // per polygon (id); per texel the edge distance sits in lflag (Bnd)
+    // texels to the nearest edge of the land-use polygon (0..7) in lflag's spare bits 16..64 while the colour map is drawn
+    // (no 4 MB array of its own: on WebGL / IL2CPP a grown heap never shrinks); AerialOverlay clears them
+    static int Bnd(int k) => (lflag[k] >> 4) & 7;
     static Vector2 sunXZ = new Vector2(-0.47f, -0.67f); static float shadowLen = 1.28f; // the scene's sun (AerialSun)
     static readonly List<Vector4> paintCars = new List<Vector4>();      // x, z, the car's axis x, z (CarParks)
     static bool FieldLike(int kind) => kind == 0 || kind == 2 || kind == 3 || kind == 8 || kind == 10;
@@ -217,10 +220,11 @@ public static partial class RealWorld
     static Color lnGrass, lnDry; // the land's grass and dry as LandTexture draws them (natLand included)
     static Color GrassLin => lnGrass;
 
-    // RealWorld.Build, first: the sun (WorldBuilder's "Sun", set per time of day by Sky.Setup)
+    // RealWorld.Build, first: the sun (RenderSettings.sun: WorldBuilder's "Sun", set per time of day by Sky.Setup), so every
+    // shadow painted into the colour map falls the way the scene's real shadows do (Adi Dec 14)
     static void AerialSun(Transform root)
     {
-        var t = root != null ? root.Find("Sun") : null; if (t == null) return;
+        var t = RenderSettings.sun != null ? RenderSettings.sun.transform : root != null ? root.Find("Sun") : null; if (t == null) return;
         var f = -t.forward; float hl = Mathf.Sqrt(f.x * f.x + f.z * f.z); if (hl < 0.01f) return;
         sunXZ = new Vector2(f.x / hl, f.z / hl); shadowLen = Mathf.Clamp(hl / Mathf.Max(f.y, 0.25f), 0.4f, 2.5f);
     }
@@ -240,43 +244,43 @@ public static partial class RealWorld
         }
         // texels to the nearest edge of their land-use polygon, a road or a building (0 on a road / building, 1 on the
         // edge, up to 7; two chamfer passes)
-        int N = lnx * lnz; cBnd = new byte[N];
+        cOn = true;
         for (int j = 0; j < lnz; j++)
             for (int i = 0; i < lnx; i++)
             {
-                int k = j * lnx + i, id = lid[k];
-                if ((lflag[k] & 3) != 0) { cBnd[k] = 0; continue; }
+                int k = j * lnx + i, id = lid[k], f = lflag[k] & 15;
+                if ((f & 3) != 0) { lflag[k] = (byte)f; continue; }
                 bool e = i > 0 && lid[k - 1] != id || i < lnx - 1 && lid[k + 1] != id || j > 0 && lid[k - lnx] != id || j < lnz - 1 && lid[k + lnx] != id;
-                cBnd[k] = (byte)(e ? 1 : 7);
+                lflag[k] = (byte)(f | (e ? 1 : 7) << 4);
             }
         for (int j = 0; j < lnz; j++)
             for (int i = 0; i < lnx; i++)
             {
-                int k = j * lnx + i, v = cBnd[k];
-                if (i > 0 && cBnd[k - 1] + 1 < v) v = cBnd[k - 1] + 1;
-                if (j > 0 && cBnd[k - lnx] + 1 < v) v = cBnd[k - lnx] + 1;
-                cBnd[k] = (byte)v;
+                int k = j * lnx + i, v = Bnd(k);
+                if (i > 0 && Bnd(k - 1) + 1 < v) v = Bnd(k - 1) + 1;
+                if (j > 0 && Bnd(k - lnx) + 1 < v) v = Bnd(k - lnx) + 1;
+                lflag[k] = (byte)(lflag[k] & 15 | v << 4);
             }
         for (int j = lnz - 1; j >= 0; j--)
             for (int i = lnx - 1; i >= 0; i--)
             {
-                int k = j * lnx + i, v = cBnd[k];
-                if (i < lnx - 1 && cBnd[k + 1] + 1 < v) v = cBnd[k + 1] + 1;
-                if (j < lnz - 1 && cBnd[k + lnx] + 1 < v) v = cBnd[k + lnx] + 1;
-                cBnd[k] = (byte)v;
+                int k = j * lnx + i, v = Bnd(k);
+                if (i < lnx - 1 && Bnd(k + 1) + 1 < v) v = Bnd(k + 1) + 1;
+                if (j < lnz - 1 && Bnd(k + lnx) + 1 < v) v = Bnd(k + lnx) + 1;
+                lflag[k] = (byte)(lflag[k] & 15 | v << 4);
             }
     }
 
     // per texel (Aerial, last)
     static void Country(int k, float x, float z, int kind, int id, float n1, float n2, ref Color c, ref byte a)
     {
-        if (cBnd == null || (lflag[k] & 3) != 0) return; // (roads and buildings: their own meshes)
+        if (!cOn || (lflag[k] & 3) != 0) return; // (roads and buildings: their own meshes)
         if (kind == 2)
         {
             if (sty.tram <= 0f || fdCos == null || id <= 0) return;
             float v = (x * fdCos[id - 1] + z * fdSin[id - 1]) * (1f / 24f), f = v - Mathf.Floor(v);
             float line = Smooth(1f - Mathf.Abs(f - 0.5f) * 24f / 1.7f);
-            int b = cBnd[k]; float head = b <= 3 ? 1f : b == 4 ? 0.5f : 0f;
+            int b = Bnd(k); float head = b <= 3 ? 1f : b == 4 ? 0.5f : 0f;
             c *= (1f - sty.tram * line * (1f - head)) * (1f + sty.tram * 0.5f * head) * (b == 3 ? 1f - sty.tram * 0.7f : 1f);
             // the crop's growth drifts across a field (damp hollows, soil): +-6 % over ~150 m
             float g = noiseTab[(((int)(z * 0.11f + 0.21f * x + 57f) & 255) << 8) + ((int)(x * 0.11f - 0.17f * z + 211f) & 255)];
@@ -316,7 +320,7 @@ public static partial class RealWorld
     };
     static void AerialOverlay(Color32[] px)
     {
-        if (cBnd != null && sty.hedges > 0f) Hedges(px);
+        if (cOn && sty.hedges > 0f) Hedges(px);
         for (int q = 0; q < paintCars.Count; q++)
         {
             // two texels a car (its nose and its tail), the colour mix of CarParks' 3D cars
@@ -333,17 +337,21 @@ public static partial class RealWorld
                 px[kk] = new Color32((byte)((o.r * 154 + col.r * 102) >> 8), (byte)((o.g * 154 + col.g * 102) >> 8), (byte)((o.b * 154 + col.b * 102) >> 8), o.a);
             }
         }
-        paintCars.Clear(); cBnd = null; cArea = null; cLawn = null;
+        paintCars.Clear(); cArea = null; cLawn = null;
+        if (cOn) { for (int k = 0; k < lflag.Length; k++) lflag[k] &= 15; cOn = false; } // (Bnd's bits off: lflag as the rest of the load reads it)
     }
     static void Hedges(Color32[] px)
     {
         float tx = Mathf.Min(lcx, lcz);
         Color hl = env.leaf * 0.62f, tl = env.leaf * 0.8f; // (sRGB: the hedge darker than the trees over it)
         var trees = new List<Vector3>();
+        // the hedge's own shadow (~2.5 m tall): the texel beside it away from the sun, darker
+        float sl = 2.5f * shadowLen;
+        int si = Mathf.RoundToInt(-sunXZ.x * Mathf.Max(sl, lcx) / lcx), sj = Mathf.RoundToInt(-sunXZ.y * Mathf.Max(sl, lcz) / lcz), so = sj * lnx + si;
         for (int j = 1; j < lnz - 1; j++)
             for (int i = 1; i < lnx - 1; i++)
             {
-                int k = j * lnx + i; if (cBnd[k] != 1 || (lflag[k] & 7) != 0 || px[k].a == 0) continue;
+                int k = j * lnx + i; if (Bnd(k) != 1 || (lflag[k] & 7) != 0 || px[k].a == 0) continue;
                 int id = lid[k], kind = id == 0 ? 0 : D.aKind[id - 1];
                 if (!FieldLike(kind) || LawnPoly(id) || id > 0 && cArea[id] < 10000f) continue; // (under a hectare: gardens, golf greens)
                 // one hedge per boundary (the side with the higher polygon id), or a lane's verge
@@ -364,6 +372,12 @@ public static partial class RealWorld
                 if (Noise(x / 26f, z / 26f, 71) < 1f - 0.8f * sty.hedges) continue;  // (gaps and gateways)
                 float v = 0.82f + 0.3f * Hash(i, j * 3 + 1);
                 px[k] = new Color32((byte)Mathf.Min(255f, hl.r * v * 255f), (byte)Mathf.Min(255f, hl.g * v * 255f), (byte)Mathf.Min(255f, hl.b * v * 255f), 255);
+                int ks = k + so;
+                if (so != 0 && ks >= 0 && ks < px.Length && (lflag[ks] & 3) == 0)
+                {
+                    var o = px[ks];
+                    if (!(o.a == 255 && o.g < 90)) px[ks] = new Color32((byte)(o.r * 0.7f), (byte)(o.g * 0.7f), (byte)(o.b * 0.7f), o.a); // (not on another hedge, a crown)
+                }
                 if (Hash(i * 7 + 3, j * 13 + 5) < 0.075f * sty.hedges) trees.Add(new Vector3(x, z, 3.2f + 2.8f * Hash(i, j + 17)));
             }
         // the hedgerow trees: the shadow on the ground first (an oval away from the sun), then the crown, lit on its sun side
