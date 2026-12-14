@@ -655,7 +655,10 @@ public sealed partial class MenuUI
         float ks = cols == 2 ? 7.2f : 8.5f, bx0 = cols == 2 ? 0.565f : 0.55f;
         // slim columns (4:3 screens with 9+ cars, Dec 13 check): position, driver and gap only (the DR grade and the
         // best lap need room; the experience panel and FASTEST LAP above still show them), fixed offsets on the left
-        bool slim = cw < U(330);
+        // measured, not a fixed size (the UI scale changed on Dec 14 and a fixed U(330) made 16:9 slim): a full row
+        // needs room for a name, a best lap and a gap side by side
+        float fs = Mathf.Clamp(rh / U(1) * 0.5f, 9.5f, 12f);
+        bool slim = cw < UiKit.Width("N. Lindqvist  1:23.888  +10.8s", UiKit.Body, fs) * 1.5f;
         float nx = slim ? U(34) : cw * 0.15f, nw = slim ? cw * 0.72f - U(34) : cw * 0.40f, gx = slim ? 0.70f : 0.76f, gw = slim ? 0.28f : 0.22f;
         if (slim) ks = 7.2f;
         for (int c = 0; c < cols; c++)
@@ -671,7 +674,6 @@ public sealed partial class MenuUI
             UiKit.Kicker(new Rect(x + cw * gx, headY, cw * gw, U(14)), "Gap", ks, TextAnchor.MiddleRight);
             UiKit.Rect(new Rect(x, tableY - U(2), cw, Mathf.Max(2f, Mathf.Round(U(2f)))), UiKit.RuleStrong);
         }
-        float fs = Mathf.Clamp(rh / U(1) * 0.5f, 9.5f, 12f);
         for (int i = 0; i < n; i++)
         {
             var r = results[i];
