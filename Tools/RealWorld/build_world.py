@@ -43,7 +43,9 @@ CIRCUITS = {
     "Spa": dict(id="spa", f1="be-1925", cell=20),
     "Silverstone": dict(id="silverstone", f1="gb-1948", cell=20),
     "Suzuka": dict(id="suzuka", f1="jp-1962", cell=20),
-    "Austin": dict(id="austin", f1="us-2012", cell=20),
+    # Austin: the land cover's "urban" class covers the circuit's whole estate (lawns, verges, run-off grass between the
+    # roads and car parks, all mapped on top): grass there, not the grey town tone (the aerials: green-tan lawns)
+    "Austin": dict(id="austin", f1="us-2012", cell=20, cover={"urban": 0}),
     "Budapest": dict(id="budapest", f1="hu-1986", cell=20),
     "Catalunya": dict(id="catalunya", f1="es-1991", cell=20),
     "Spielberg": dict(id="spielberg", f1="at-1969", cell=20),
@@ -506,7 +508,8 @@ def build_areas(c, tlc, tland, tlu, tinf, twat, geo, rbox):
         d = tlc.to_pandas()
         mz = np.array([cc["max_zoom"] if cc is not None else 0 for cc in d.cartography])
         d = d[mz == mz.max()]
-        add(d, [COVER_SUB.get(s) for s in d.subtype], 0, 3.0, 400.0)
+        cover = dict(COVER_SUB, **c.cfg.get("cover", {}))
+        add(d, [cover.get(s) for s in d.subtype], 0, 3.0, 400.0)
     if tland is not None:
         d = tland.to_pandas()
         d = d[d.subtype != "tree"]

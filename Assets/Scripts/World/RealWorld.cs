@@ -110,6 +110,7 @@ public static partial class RealWorld
         public bool paleLots;          // car parks are pale gravel and concrete with grass between the lanes (Texas), not dark asphalt
         public bool paleLanes;         // service and residential roads are pale concrete / caliche (Texas), not dark asphalt
         public float openTrees = 1f;   // share of the lone trees on open grass (the tree budget goes to the woods instead)
+        public float bandShare = 1f, farShare = 1f; // share of the forest-edge band / far tree-line caps (many small woods: triangles as before)
         public bool dunes;             // coastal dunes (Zandvoort): the 30 m height data smooths them away; ridges put back, marram grass
         // the look from the air (RealWorldAerial.cs; colour map only, nothing more drawn)
         public bool roofPrints;        // every map building printed into the colour map as its roof (the towns past the drawn budget / LOD)
@@ -196,7 +197,11 @@ public static partial class RealWorld
                 s.modern = true; s.tallShare = 0.05f;
                 // (the NAIP aerials: the event car parks are pale gravel lanes with grass between, the circuit's roads pale
                 // concrete; the pastures open, the trees in the creek woods, not spread evenly like a savanna)
-                s.paleLots = true; s.paleLanes = true; s.openTrees = 0.45f; break;
+                // (traced woods: ~2.7x the wood edges of the map's own; the band / far-line caps scaled so the triangles stay
+                // as before; from the air (RealWorldAerial.cs) the woods' floor a crown canopy, not leaf litter, so they read as
+                // woods without more trees; the land in the verges' natural green, not neon; the suburbs' roofs and gardens)
+                s.paleLots = true; s.paleLanes = true; s.openTrees = 0.3f; s.bandShare = 0.2f; s.farShare = 0.7f;
+                s.woods = 1.0f; s.floorCrowns = 0.85f; s.natLand = true; s.roofPrints = true; s.gardens = true; break;
             case "budapest":
                 s.walls = new[] { C(0.94f, 0.88f, 0.70f), C(0.92f, 0.92f, 0.88f), C(0.88f, 0.80f, 0.70f), C(0.90f, 0.86f, 0.78f) };
                 s.pitched = 0.85f; s.tiles = new[] { C(0.58f, 0.30f, 0.22f), C(0.50f, 0.28f, 0.22f), C(0.36f, 0.34f, 0.33f) }; break;
@@ -2333,7 +2338,7 @@ public static partial class RealWorld
     struct BandC { public float x, z, d, ox, oz; public int row; }
     static void Bands(System.Random rnd)
     {
-        float reach = TreeReach * 1.1f, ch = CanopyHeight(); int count = 0, cap = gfx <= 1 ? 2000 : 4000;
+        float reach = TreeReach * 1.1f, ch = CanopyHeight(); int count = 0, cap = (int)((gfx <= 1 ? 2000 : 4000) * sty.bandShare);
         float[] at = { BandAt, BandAt + 18f };
         bool all = !OldForest;
         var bc = all ? new List<BandC>() : null;
@@ -3152,7 +3157,7 @@ public static partial class RealWorld
         if (street) { if (!NoHillTrees) HillTrees(); return; } // (a street circuit: no wood edges facing it; its hills instead)
         if (gEff == null) return;
         float from = FarFrom, to = Mathf.Min(RenderSettings.fogEndDistance * 1.02f, gfx <= 1 ? 1500f : 2300f);
-        int cap = gfx <= 1 ? 800 : gfx == 2 ? 1400 : gfx == 3 ? 2200 : 3000;
+        int cap = (int)((gfx <= 1 ? 800 : gfx == 2 ? 1400 : gfx == 3 ? 2200 : 3000) * sty.farShare);
         float ch = CanopyHeight(), cx = (bbX0 + bbX1) * 0.5f, cz = (bbZ0 + bbZ1) * 0.5f, keep = Mathf.Min(1f, 1.25f * B / 16f);
         var rnd = new System.Random(41); var cand = new List<FCand>();
         const float L = 8f;
@@ -3581,7 +3586,7 @@ public static partial class RealWorld
             case 4: c = C(0.52f, 0.51f, 0.49f).linear; a = 0; break;
             case 5: c = C(0.12f, 0.17f, 0.18f).linear; a = 0; break;
             case 6: c = Color.Lerp(C(0.72f, 0.65f, 0.50f).linear, soil, 0.4f); a = 170; break;
-            case 7: c = sty.paleLots ? C(0.58f, 0.56f, 0.51f).linear : C(0.36f, 0.36f, 0.37f).linear; a = 0; break;
+            case 7: c = sty.paleLots ? C(0.55f, 0.55f, 0.53f).linear : C(0.36f, 0.36f, 0.37f).linear; a = 0; break;
             case 8: c = grass * 1.02f; a = 85; break; // (was 1.06: a lighter lawn rectangle between run-off and Armco)
             case 9: c = C(0.56f, 0.53f, 0.49f).linear; a = 170; break;
             case 10: c = C(0.30f, 0.36f, 0.22f).linear; a = 85; break;
