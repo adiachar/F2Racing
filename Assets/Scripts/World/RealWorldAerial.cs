@@ -292,11 +292,12 @@ public static partial class RealWorld
         if (!(kind == 0 || kind == 8 || lawn) || (lflag[k] & 4) != 0) return;
         if (lawn) { c = GrassLin * (0.95f + 0.08f * n2); a = 85; }
         float d = Dist(x, z);
-        if (sty.mow > 0f && d < 300f)
+        if (sty.mow > 0f && d < 170f)
         {
-            // mown in stripes along the track (~7 m passes: Dist's contours), from past the verge out to ~250 m
+            // mown in stripes along the track (~7 m passes: Dist's contours), from past the verge out to ~150 m (further out
+            // the contours of two straights meet and the stripes read as dark streaks from the air)
             float st = Mathf.Clamp(Mathf.Sin(d * (Mathf.PI / 7f)) * 2.5f, -1f, 1f);
-            c *= 1f + sty.mow * st * Smooth((d - 22f) / 14f) * (1f - Smooth((d - 210f) / 90f));
+            c *= 1f + sty.mow * st * Smooth((d - 22f) / 14f) * (1f - Smooth((d - 110f) / 60f));
         }
         if (sty.pasture && kind == 0 && id > 0 && d > 250f)
         {
@@ -327,8 +328,9 @@ public static partial class RealWorld
             {
                 int kk = Texel(pc.x + pc.z * 1.2f * e, pc.y + pc.w * 1.2f * e); if (kk < 0 || (lflag[kk] & 3) != 0) continue;
                 var o = px[kk];
-                // (55 %: a 2.8 m texel holds about half a car and the gap beside it; 75 % read as coarse confetti from the air)
-                px[kk] = new Color32((byte)((o.r * 115 + col.r * 141) >> 8), (byte)((o.g * 115 + col.g * 141) >> 8), (byte)((o.b * 115 + col.b * 141) >> 8), o.a);
+                // (40 %: a 2.8 m texel holds about half a car and the gap beside it; 75 % read as coarse confetti from the air,
+                // and close up from a drone any more is a blur of colour)
+                px[kk] = new Color32((byte)((o.r * 154 + col.r * 102) >> 8), (byte)((o.g * 154 + col.g * 102) >> 8), (byte)((o.b * 154 + col.b * 102) >> 8), o.a);
             }
         }
         paintCars.Clear(); cBnd = null; cArea = null; cLawn = null;
