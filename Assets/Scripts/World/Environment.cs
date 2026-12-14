@@ -102,7 +102,7 @@ public static class Environment
                 new EnvMark { kind = MarkKind.Casino, s = 868, side = 2, off = 40 },   // the casino, inside the Casino Square right-hander
             },
             groundRefl = C(0.15f, 0.15f, 0.16f),
-            water = C(0.02f, 0.11f, 0.25f), // (the aerial photos: the Mediterranean is a deep, clear blue, not teal)
+            water = C(0.03f, 0.12f, 0.20f), // (the aerial photos: the Mediterranean is a deep, clear blue, not teal)
         },
         // Spa: the Ardennes. Steep valley sides under dense, dark spruce; damp grass.
         ["spa"] = new EnvDef

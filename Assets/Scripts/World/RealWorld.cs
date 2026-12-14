@@ -3446,7 +3446,7 @@ public static class RealWorld
                 }
                 // street circuits (Monaco): steep unbuilt slopes are maquis (dark green scrub over pale limestone), not bare
                 // beige ground: the banks over the track and the hills behind the town (load time only)
-                if (street && kind == 0 && !paved && (lflag[k] & 2) == 0) // (road margins too: the road meshes cover the road itself)
+                if (street && (kind == 0 || sty.urban && (kind == 2 || kind == 6)) && !paved && (lflag[k] & 2) == 0) // (road margins too: the road meshes cover the road itself)
                 {
                     float sx = Ground(x + 4f, z) - Ground(x - 4f, z), sz2 = Ground(x, z + 4f) - Ground(x, z - 4f);
                     float st = Smooth((Mathf.Sqrt(sx * sx + sz2 * sz2) * 0.125f - 0.28f) / 0.25f);
@@ -3456,7 +3456,8 @@ public static class RealWorld
                     if (st > 0f)
                     {
                         // (patchy: ~40 % pale limestone shows between the scrub, and the scrub a dusty grey-green, not lawn)
-                        float sc = st * Smooth((0.35f * n1 + 0.65f * n2 - 0.42f) / 0.3f);
+                        float sc = sty.urban ? st * Smooth((0.6f * n1 + 0.4f * n2 - 0.3f) / 0.25f) // (clumps ~5-40 m, not km-wide blobs)
+                                             : st * Smooth((0.35f * n1 + 0.65f * n2 - 0.42f) / 0.3f);
                         Color mq = Color.Lerp(leafA, leafB, n1) * (0.8f + 0.2f * n2);
                         float mg = (mq.r + mq.g + mq.b) * (1f / 3f);
                         mq = Color.Lerp(mq, new Color(mg, mg, mg), 0.3f);
