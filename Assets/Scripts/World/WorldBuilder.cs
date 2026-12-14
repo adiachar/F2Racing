@@ -1312,6 +1312,7 @@ public static class WorldBuilder
             float edge = Wd / 2 + 3.3f;
             Strip(t, 0, t.N, Wd / 2, edge, 0.028f, 6, v, uv, tri);
             Strip(t, 0, t.N, -Wd / 2, -edge, 0.028f, 6, v, uv, tri);
+            Waterfront.TunnelRoof(t, v, uv, tri);
             MeshObj("Pavement", v, uv, tri, Mat(Color.white, EnvTex.Paving(), 0.1f)).transform.SetParent(root);
             if (t.h != null)
             {
@@ -1336,7 +1337,7 @@ public static class WorldBuilder
                 MeshObj("RetainingWalls", v, uv, tri, Mat(new Color(0.96f, 0.94f, 0.90f), EnvTex.Stone(), 0.1f)).transform.SetParent(root);
             }
         }
-        Waterfront.BuildTunnel(t, root);
+        Waterfront.BuildTunnel(t, root, Street(t));
         BuildBridges(t, root);
         Trackside.Build(t, root, Street(t));
         BuildTerrain();

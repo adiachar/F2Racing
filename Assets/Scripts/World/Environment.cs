@@ -1506,7 +1506,11 @@ public static class Environment
     static void Yacht(Buf b, Vector3 c, Vector3 F, Vector3 S, float len, float beam, float seed)
     {
         Vector3 up = Vector3.up;
-        Color hull = seed > 0.8f ? C(0.16f, 0.20f, 0.30f) : C(0.94f, 0.94f, 0.93f), white = C(0.95f, 0.95f, 0.94f), glass = C(0.16f, 0.20f, 0.25f);
+        // (from above a marina was rows of identical white blocks: real ones mix navy, charcoal and silver hulls, warm teak
+        // decks and grey sun-deck tops; colours only, the same triangles)
+        Color hull = seed > 0.86f ? C(0.14f, 0.18f, 0.28f) : seed > 0.78f ? C(0.24f, 0.25f, 0.27f) : seed > 0.7f ? C(0.66f, 0.68f, 0.70f) : C(0.94f, 0.94f, 0.93f);
+        Color white = C(0.95f, 0.95f, 0.94f), glass = C(0.13f, 0.17f, 0.22f), teak = C(0.60f, 0.44f, 0.30f);
+        Color lid = (seed * 7.3f) % 1f < 0.5f ? C(0.80f, 0.81f, 0.82f) : white;
         float hh = 0.9f + len * 0.05f;
         // hull with a pointed bow (towards open water)
         Vector3 s0 = c - F * len, bow = c + F * len, m = c + F * (len * 0.45f);
@@ -1514,10 +1518,10 @@ public static class Environment
         Quad(b, s0 - x, m - x, m - x + top, s0 - x + top, -S, hull); Quad(b, s0 + x, m + x, m + x + top, s0 + x + top, S, hull);
         Quad(b, s0 - x, s0 + x, s0 + x + top, s0 - x + top, -F, hull);
         Quad(b, m - x, bow, bow + top * 1.15f, m - x + top, -S + F, hull); Quad(b, m + x, bow, bow + top * 1.15f, m + x + top, S + F, hull);
-        Quad(b, s0 - x + top, s0 + x + top, m + x + top, m - x + top, up, C(0.80f, 0.74f, 0.62f)); // deck
+        Quad(b, s0 - x + top, s0 + x + top, m + x + top, m - x + top, up, teak); // deck
         Tri(b, m - x + top, m + x + top, bow + top * 1.15f, up, white);
         Box(b, c - F * (len * 0.1f) + up * (hh * 2 + 0.8f), F, up, S, len * 0.45f, 0.8f, beam * 0.78f, glass);
-        Box(b, c - F * (len * 0.1f) + up * (hh * 2 + 1.75f), F, up, S, len * 0.5f, 0.15f, beam * 0.85f, white, true);
-        if (len > 13) Box(b, c - F * (len * 0.15f) + up * (hh * 2 + 2.7f), F, up, S, len * 0.25f, 0.8f, beam * 0.6f, white);
+        Box(b, c - F * (len * 0.1f) + up * (hh * 2 + 1.75f), F, up, S, len * 0.5f, 0.15f, beam * 0.85f, lid, true);
+        if (len > 13) Box(b, c - F * (len * 0.15f) + up * (hh * 2 + 2.7f), F, up, S, len * 0.25f, 0.8f, beam * 0.6f, (seed * 13.1f) % 1f < 0.4f ? teak : white);
     }
 }

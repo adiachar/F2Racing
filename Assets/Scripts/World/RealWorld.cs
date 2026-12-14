@@ -3420,7 +3420,19 @@ public static class RealWorld
                 bool paved = false;
                 if (urb != null && (id == 0 || kind == 3 || kind == 6))
                 {
-                    float u = Smooth((UrbanAt(urb, unx, unz, x, z) - 0.1f) / 0.14f);
+                    // (and the first ~60 m off a street circuit: the town's streets and squares, whatever the map leaves out)
+                    float u = Smooth((UrbanAt(urb, unx, unz, x, z) - 0.06f) / 0.1f);
+                    if (street && u < 1f)
+                    {
+                        float nr = Smooth((95f - Dist(x, z)) / 40f);
+                        if (nr > 0f)
+                        {
+                            // (not the steep banks: those stay maquis and garden terraces, below)
+                            float sx = Ground(x + 4f, z) - Ground(x - 4f, z), sz2 = Ground(x, z + 4f) - Ground(x, z - 4f);
+                            nr *= 1f - Smooth((Mathf.Sqrt(sx * sx + sz2 * sz2) * 0.125f - 0.2f) / 0.2f);
+                            u = Mathf.Max(u, nr);
+                        }
+                    }
                     if (u > 0f)
                     {
                         // light limestone paving and pale concrete, asphalt lanes and darker worn patches (n1 ~5 m, n2 slow)

@@ -104,7 +104,28 @@ public static class Waterfront
         go.GetComponent<MeshRenderer>().receiveShadows = false;
     }
 
-    public static void BuildTunnel(Track t, Transform root)
+    // the tunnel's roof top seen from above (the aerial / overview cameras, the hills above it): on a street circuit it is a
+    // pale paved promenade added to WorldBuilder's "Pavement" mesh (no draw call of its own), not the dark asphalt-tinted
+    // slab it was (Monaco from above: a long dark brown strip along the harbour)
+    public static void TunnelRoof(Track t, List<Vector3> v, List<Vector2> uv, List<int> tri)
+    {
+        var d = t.def;
+        if (d == null || d.tunnelTo <= d.tunnelFrom) return;
+        float hw = (float)t.width / 2, rw = hw + (float)d.barrier + 0.6f, y = 6.2f + 1.2f;
+        int prev = -1;
+        for (int i = 0; i < t.N; i++)
+        {
+            var p = t.pts[i];
+            if (p.s < d.tunnelFrom || p.s > d.tunnelTo) { prev = -1; continue; }
+            var n = new Vector3((float)p.nx, 0, (float)p.ny); var c = new Vector3((float)p.x, y, (float)p.y);
+            int k = v.Count;
+            v.Add(c + n * rw); v.Add(c - n * rw);
+            float vv = (float)p.s / 6f; uv.Add(new Vector2(0, vv)); uv.Add(new Vector2(rw * 2f / 6f, vv));
+            if (prev >= 0) { tri.Add(prev); tri.Add(k); tri.Add(prev + 1); tri.Add(k); tri.Add(k + 1); tri.Add(prev + 1); }
+            prev = k;
+        }
+    }
+    public static void BuildTunnel(Track t, Transform root, bool roofPaved = false)
     {
         var d = t.def;
         if (d == null || d.tunnelTo <= d.tunnelFrom) return;
@@ -128,6 +149,7 @@ public static class Waterfront
                 int[,] faces = { { 0, 1 }, { 1, 2 }, { 2, 3 }, { 2, 4 }, { 4, 5 }, { 5, 1 } };
                 for (int f = 0; f < faces.GetLength(0); f++)
                 {
+                    if (roofPaved && f == 4) continue; // (the top: TunnelRoof, in the paving)
                     int a0 = prev + faces[f, 0], a1 = prev + faces[f, 1], b0 = k + faces[f, 0], b1 = k + faces[f, 1];
                     tri.Add(a0); tri.Add(b0); tri.Add(a1); tri.Add(a1); tri.Add(b0); tri.Add(b1);
                     tri.Add(a0); tri.Add(a1); tri.Add(b0); tri.Add(a1); tri.Add(b1); tri.Add(b0);
