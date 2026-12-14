@@ -686,7 +686,9 @@ public sealed partial class MenuUI
             int drg = r.player ? MenuProfile.DrGrade : r.dr > 0 ? DriverRating.GradeOf(r.dr) : -1; // driver rating (DriverRating.cs)
             if (drg >= 0 && !slim)
             {
-                UiKit.Text(new Rect(x + cw * 0.495f, y, cw * 0.055f, rh), DriverRating.Grades[drg], r.player ? UiKit.HeavyItalic : UiKit.Heavy, fs * 0.85f, r.player ? UiKit.Fg : UiKit.InkMuted);
+                // the driver-rating badge (UiKit.Badge, Menus lane's shields; Adi, Dec 14), one quad, centred in the DR column
+                float bs = Mathf.Min(rh * 0.9f, U(22f)), bcx = x + cw * 0.5225f;
+                UiKit.Badge(new Rect(Mathf.Round(bcx - bs * 0.5f), Mathf.Round(y + (rh - bs) * 0.5f), bs, bs), UiKit.BadgeDr + drg);
             }
             bool fl = i == fastestRow && !slim;
             if (!slim) UiKit.Text(new Rect(x + cw * bx0, y, cw * 0.22f, rh), bests[i], fl ? UiKit.Heavy : UiKit.Body, fs, fl ? UiKit.Fg : UiKit.InkSub);
