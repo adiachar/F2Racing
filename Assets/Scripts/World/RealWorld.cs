@@ -114,6 +114,7 @@ public static partial class RealWorld
         public Color[] fields;         // farmland colours (null: the default mix, with ripe wheat and ploughed soil)
         public float woods;            // > 0: the deep woods a dark, crown-textured canopy (this much of the leaf colour)
         public float floorCrowns = 0.5f; // with woods: share of the canopy over the forest floor among the planted edge trees
+        public bool natLand;           // the land's grass and dry patches in the verges' natural lawn colour (EnvTex.GroundMean), not the raw palette green
     }
     static Color C(float r, float g, float b) => new Color(r, g, b);
     static readonly Color[] Greys = { C(0.86f, 0.86f, 0.85f), C(0.78f, 0.80f, 0.82f), C(0.88f, 0.86f, 0.80f), C(0.70f, 0.74f, 0.78f), C(0.82f, 0.78f, 0.72f) };
@@ -3349,6 +3350,7 @@ public static partial class RealWorld
         bool green = EnvTex.IsGreen(env.grass);
         Color grass = (green ? new Color(env.grass.r * 1.12f, env.grass.g * 1.08f, env.grass.b * 0.95f) : env.grass).linear;
         Color dry = env.dry.linear, soil = env.soil.linear;
+        AerialGrass(ref grass, ref dry); // (RealWorldAerial.cs: natLand)
         Color dryK = new Color(dry.r / Mathf.Max(grass.r, 1e-3f), dry.g / Mathf.Max(grass.g, 1e-3f), dry.b / Mathf.Max(grass.b, 1e-3f));
         int na = D.aN; var pc = new Color[na + 1]; var pa = new byte[na + 1];
         pc[0] = grass; pa[0] = 85;
