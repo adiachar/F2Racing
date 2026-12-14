@@ -4,6 +4,23 @@
 
 **19 Nov 2026: `Docs/PERF-ARCHITECTURE.md`** — why the Redmi Note 12 Pro ran at 20-23 fps (GPU-bound: native 2.6 Mpx rendering and car triangles), the base render scale (RenderScale.cs), rival LODs (CarLod.cs), on-device timing and A/B switches (PerfLab.cs).
 
+## Low-end phone check for UI work (Dec 13 2026, Performance lane)
+Standing rule (Adi, Dec 13): new UI and visuals must feel premium, and performance is never compromised. Every UI test
+build is measured on this profile before it merges, and the numbers go with the build.
+- Run: `python3 Tools/PerfAudit/lowend.py --build <web.zip> --out <dir> [--runs 2] [--base <baseline>/lowend.json]`.
+  It opens Home, the Driver page, the Career hub, the Multiplayer hub and a race with the HUD (Monza, 21 rivals) at Low
+  graphics, 1280x576, with the page's CPU slowed x4 (`shoot.py --cpu-throttle`; the game's CPU time rises x4.3).
+- Read: UI ms (the game's OnGUI: menus or race HUD), scripts' Update ms, draw calls, texture / mesh MB, managed heap and
+  GC count (PerfStats.cs). Draws and memory are exact; times vary by about 1 ms between runs. The GPU frame rate can't
+  be measured there (software GPU).
+- Baseline (main 804e29b, two passes): Home UI 5.6 ms / 62 draws, Driver page 8.9 / 119, Career hub 13.1 / 221,
+  Multiplayer hub 99 draws (its screens draw in their own OnGUI: not timed), race + HUD 7.6-8.7 ms / 214-252 draws;
+  textures 80-85 MB, meshes 58 MB. A 30 fps frame is 33 ms: the race HUD is already a quarter of it on a slow CPU, so
+  HUD animations must add close to nothing.
+- Cheap premium UI: nothing allocated per frame (strings built when the value changes), reuse the atlases (UiKit,
+  Ui/*.png), no extra RenderTextures or cameras, animate what is already drawn (alpha, scale, position, colour) and only
+  while it moves (the menus idle at 30 fps), nothing heavy in a race.
+
 ## Photo textures, wave 1 (20 Nov 2026, gfx; Docs/ASSETS.md "Photo textures")
 
 CC0 photo scans replace procedural / low-res surfaces at about the same per-pixel cost. Estimates, untested in a build.
