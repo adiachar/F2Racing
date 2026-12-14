@@ -114,6 +114,7 @@ public static partial class RealWorld
         public Color[] fields;         // farmland colours (null: the default mix, with ripe wheat and ploughed soil)
         public float woods;            // > 0: the deep woods a dark, crown-textured canopy (this much of the leaf colour)
         public float floorCrowns = 0.5f; // with woods: share of the canopy over the forest floor among the planted edge trees
+        public bool natLand;           // the land's grass and dry patches in the verges' natural lawn colour (EnvTex.GroundMean), not the raw palette green
         public float tram;             // > 0: crisp tramlines every 24 m (this much darker) and a headland round each field (0: the soft 16 m lines)
         public float hedges;           // > 0: hedgerows on the field / pasture / lane edges past the circuit, trees on them with their shadows (0..1 density)
         public float mow;              // > 0: the lawns near the track mown in stripes along it (brightness +-)
@@ -178,9 +179,10 @@ public static partial class RealWorld
                                   C(0.74f, 0.42f, 0.28f), C(0.58f, 0.56f, 0.52f) };
                 // from the air (RealWorldAerial.cs): the towns' roofs past the drawn budget, gardens between them, spring
                 // crops in every shade of green (Adi: no yellow or khaki land), the park's woods a dark canopy
-                s.roofPrints = true; s.gardens = true; s.woods = 0.6f;
-                s.fields = new[] { C(0.29f, 0.44f, 0.17f), C(0.23f, 0.39f, 0.14f), C(0.32f, 0.45f, 0.20f), C(0.26f, 0.40f, 0.16f), C(0.34f, 0.46f, 0.21f),
-                                   C(0.28f, 0.41f, 0.19f), C(0.25f, 0.42f, 0.15f), C(0.31f, 0.43f, 0.18f), C(0.22f, 0.36f, 0.15f), C(0.37f, 0.31f, 0.23f) }; break;
+                s.roofPrints = true; s.gardens = true; s.woods = 0.6f; s.natLand = true;
+                // (no bare soil: the one ploughed brown in ten landed on the biggest fields and read as a brown desert)
+                s.fields = new[] { C(0.27f, 0.41f, 0.16f), C(0.21f, 0.35f, 0.13f), C(0.30f, 0.42f, 0.19f), C(0.24f, 0.37f, 0.16f), C(0.32f, 0.43f, 0.20f),
+                                   C(0.25f, 0.38f, 0.19f), C(0.23f, 0.39f, 0.14f), C(0.29f, 0.40f, 0.17f), C(0.20f, 0.33f, 0.15f), C(0.26f, 0.36f, 0.20f) }; break;
             case "suzuka":
                 s.walls = new[] { C(0.92f, 0.92f, 0.90f), C(0.86f, 0.85f, 0.82f), C(0.80f, 0.78f, 0.74f), C(0.88f, 0.84f, 0.76f) };
                 s.pitched = 0.75f; s.tiles = new[] { C(0.28f, 0.30f, 0.34f), C(0.34f, 0.36f, 0.40f), C(0.42f, 0.30f, 0.24f) };
@@ -3369,6 +3371,7 @@ public static partial class RealWorld
         bool green = EnvTex.IsGreen(env.grass);
         Color grass = (green ? new Color(env.grass.r * 1.12f, env.grass.g * 1.08f, env.grass.b * 0.95f) : env.grass).linear;
         Color dry = env.dry.linear, soil = env.soil.linear;
+        AerialGrass(ref grass, ref dry); // (RealWorldAerial.cs: natLand)
         Color dryK = new Color(dry.r / Mathf.Max(grass.r, 1e-3f), dry.g / Mathf.Max(grass.g, 1e-3f), dry.b / Mathf.Max(grass.b, 1e-3f));
         int na = D.aN; var pc = new Color[na + 1]; var pa = new byte[na + 1];
         pc[0] = grass; pa[0] = 85;
@@ -3555,7 +3558,7 @@ public static partial class RealWorld
             case 0: c = grass; a = 85; break;
             case 1: c = Color.Lerp(env.leaf.linear * 0.55f, soil, 0.35f); a = 170; break;
             case 2:
-                if (sty.fields != null) { c = sty.fields[(int)(h * 7919f) % sty.fields.Length].linear; a = 170; break; } // (Style.fields: Monza's green crops)
+                if (sty.fields != null) { c = sty.fields[(int)(h * 7919f) % sty.fields.Length].linear; if (sty.natLand) c = EnvTex.GroundMean(c); a = 170; break; } // (Style.fields, RealWorldAerial.cs)
                 c = h < 0.3f ? dry : h < 0.5f ? C(0.62f, 0.52f, 0.30f).linear : h < 0.7f ? C(0.40f, 0.31f, 0.22f).linear : h < 0.9f ? grass * 1.05f : C(0.55f, 0.55f, 0.36f).linear;
                 a = 170; break;
             case 3: c = Color.Lerp(grass, C(0.46f, 0.45f, 0.43f).linear, 0.45f); a = 85; break;

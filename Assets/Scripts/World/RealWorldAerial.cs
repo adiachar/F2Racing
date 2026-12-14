@@ -46,10 +46,11 @@ public static partial class RealWorld
         for (int s = 0; s < 3; s++)
         {
             float k = 0.86f + 0.1f * s;
-            // (the roof's tint times the atlas cell it is drawn with: coppi 0.62, gravel 0.46, metal sheets 0.66)
-            for (int q = 0; q < nt; q++) prPal[1 + s * per + q] = Lin(tl[q] * (0.62f * k));
-            for (int q = 0; q < nf; q++) prPal[1 + s * per + nt + q] = Lin(fl[q] * (0.5f * k));
-            prPal[1 + s * per + nt + nf] = Lin(C(0.68f, 0.69f, 0.70f) * (0.66f * k));
+            // (the roof's tint times the atlas cell it is drawn with: coppi 0.62, gravel 0.46, metal sheets 0.66; a little
+            // lighter and less saturated, as the drawn roofs come out in game: the print alone read as dark brick red)
+            for (int q = 0; q < nt; q++) prPal[1 + s * per + q] = Lin(Color.Lerp(tl[q], C(0.85f, 0.80f, 0.75f), 0.15f) * (0.78f * k));
+            for (int q = 0; q < nf; q++) prPal[1 + s * per + nt + q] = Lin(fl[q] * (0.62f * k));
+            prPal[1 + s * per + nt + nf] = Lin(C(0.68f, 0.69f, 0.70f) * (0.8f * k));
         }
         prIdx = new byte[lnx * lnz];
         for (int b = 0; b < D.bN; b++)
@@ -154,9 +155,11 @@ public static partial class RealWorld
                 float u = PrintShare(i, j);
                 float nf = noiseTab[(((int)(z * 1.3f + 11f) & 255) << 8) + ((int)(x * 1.3f + 37f) & 255)];          // ~6 m
                 float nt = noiseTab[(((int)(z * 0.55f + 0.3f * x + 3f) & 255) << 8) + ((int)(x * 0.55f - 0.3f * z + 77f) & 255)]; // ~15 m
-                Color lawn = Lin(env.grass) * (0.8f + 0.2f * n2);
-                float pave = Smooth((u - 0.1f) / 0.3f) * Smooth((nf - 0.32f) / 0.3f);
-                float tree = Smooth((nt - 0.5f) / 0.1f) * (1f - 0.55f * Smooth((u - 0.2f) / 0.3f));
+                // (the satellite photo: between the roofs about a third paving, a third garden trees, the rest small lawns,
+                // hedges and vegetable plots; a bright lawn between the houses read as houses dropped in a field)
+                Color lawn = aerGrass * (0.72f + 0.16f * n2);
+                float pave = Smooth((u - 0.04f) / 0.22f) * Smooth((nf - 0.4f) / 0.22f);
+                float tree = Smooth((nt - 0.42f) / 0.1f) * (1f - 0.5f * Smooth((u - 0.25f) / 0.3f));
                 c = lawn; a = 85;
                 if (pave > 0f) { c = Color.Lerp(c, Lin(C(0.50f, 0.49f, 0.47f)) * (0.8f + 0.3f * nf), pave); if (pave > 0.5f) a = 0; }
                 if (tree > 0f) { c = Color.Lerp(c, Crowns(x, z) * 0.75f, tree); if (tree > 0.5f) a = 255; }
@@ -168,7 +171,7 @@ public static partial class RealWorld
                 c = Color.Lerp(Lin(C(0.36f, 0.36f, 0.37f)), Lin(C(0.50f, 0.49f, 0.47f)), Smooth((n2 - 0.4f) / 0.3f)) * (0.88f + 0.2f * nf);
                 a = 0;
                 float g = Smooth((nf - 0.7f) / 0.08f);
-                if (g > 0f) { c = Color.Lerp(c, Lin(env.grass) * 0.85f, g); if (g > 0.5f) a = 85; }
+                if (g > 0f) { c = Color.Lerp(c, aerGrass * 0.85f, g); if (g > 0.5f) a = 85; }
             }
         }
         if (sty.fields != null && kind == 2 && id > 0 && fdCos != null && sty.tram <= 0f)
@@ -179,6 +182,18 @@ public static partial class RealWorld
         }
         if (CountryOn) Country(k, x, z, kind, id, n1, n2, ref c, ref a); // (tram, mow, pasture, lawnRes, grass car parks)
         if (rim) c *= 0.8f;
+    }
+
+    // ---------------------------------------------------------------- natural land green (Style.natLand)
+    // The verges are drawn in the lawn's natural colour (EnvTex.Lawn: red ~0.65 and blue ~0.4 of the green, Adi Dec 10),
+    // but the colour map took the raw palette green, which the grade deepens to neon from the air (Spielberg's meadows
+    // 51, 134, 8 on the screen beside ~100, 120, 50 verges). With natLand the land's grass and dry patches take the
+    // verges' colour, so the land past the verge is the same lawn. aerGrass: the gardens' lawn (the palette green without).
+    static Color aerGrass;
+    static void AerialGrass(ref Color grass, ref Color dry)
+    {
+        if (sty.natLand) { grass = EnvTex.GroundMean(grass); dry = EnvTex.GroundMean(dry); }
+        aerGrass = sty.natLand ? grass : Lin(env.grass);
     }
 
     // ================================================================ the countryside (Silverstone; Spa, Catalunya by knob)
