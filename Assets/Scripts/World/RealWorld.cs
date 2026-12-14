@@ -112,6 +112,7 @@ public static partial class RealWorld
         public float openTrees = 1f;   // share of the lone trees on open grass past 300 m from the track (the tree budget goes to the woods instead)
         public float bandShare = 1f, farShare = 1f; // share of the forest-edge band / far tree-line caps (many small woods: triangles as before)
         public float treeShare = 1f;   // share of the tree budget (many woods near the lap pull the trees in: triangles as before)
+        public float woodsTrees = 1f;  // share of the woods' 3D trees (edge rows, young trees in gaps, trees out in front); the canopy colour stays
         public bool dunes;             // coastal dunes (Zandvoort): the 30 m height data smooths them away; ridges put back, marram grass
         // the look from the air (RealWorldAerial.cs; colour map only, nothing more drawn)
         public bool roofPrints;        // every map building printed into the colour map as its roof (the towns past the drawn budget / LOD)
@@ -222,9 +223,10 @@ public static partial class RealWorld
                 // woods without more trees; the land in the verges' natural green, not neon; the suburbs' roofs and gardens)
                 s.paleLots = true; s.paleLanes = true; s.openTrees = 0.3f; s.bandShare = 0.2f; s.farShare = 0.7f;
                 s.woods = 1.0f; s.floorCrowns = 0.85f; s.natLand = true; s.roofPrints = true; s.gardens = true;
-                // (the circuit's grounds are tagged residential: mown lawn from the air, their trees as before; the woods'
-                // trees fill the budget nearer the lap, so a little less of it: triangles as before)
-                s.lawnRes = true; s.treeShare = 0.85f; break;
+                // (the circuit's grounds are tagged residential: mown lawn from the air, their trees as before; the traced woods
+                // pulled the tree budget in towards the lap (+15 % foliage triangles), so half their 3D trees: the canopy
+                // colour carries them from the air; the painted crowns lit from the load's sun like every shadow)
+                s.lawnRes = true; s.woodsTrees = 0.5f; s.crownSun = true; break;
             case "budapest":
                 s.walls = new[] { C(0.94f, 0.88f, 0.70f), C(0.92f, 0.92f, 0.88f), C(0.88f, 0.80f, 0.70f), C(0.90f, 0.86f, 0.78f) };
                 s.pitched = 0.85f; s.tiles = new[] { C(0.58f, 0.30f, 0.22f), C(0.50f, 0.28f, 0.22f), C(0.36f, 0.34f, 0.33f) }; break;
@@ -2170,15 +2172,16 @@ public static partial class RealWorld
         CardCrowns.Add(new Vector4(x, y + 0.3f * h - halfW, z, halfW / 0.3f));
     }
     // a woods cell (Trees' grid): its clump / gap density, young trees in a gap, now and then a tree out in front of the edge
+    static float woodsK = 1f; // Style.woodsTrees (Trees)
     static void Woods(int i, int j, int k, float x, float z, float d, float ef, ref float p, List<TCand> cand, System.Random rnd)
     {
         float cl = Clump(x, z); p *= cl; if (cl < 0.3f) WoodGaps++;
         if (cl < 0.4f) // a gap: dense young trees (the ground under them stays green: not marked planted)
         {
-            float py = 2.2f * (1f - cl / 0.4f); int n = (int)py + (rnd.NextDouble() < py - (int)py ? 1 : 0);
+            float py = 2.2f * (1f - cl / 0.4f) * woodsK; int n = (int)py + (rnd.NextDouble() < py - (int)py ? 1 : 0);
             for (int q = 0; q < n; q++) cand.Add(new TCand { x = x + ((float)rnd.NextDouble() - 0.5f) * B, z = z + ((float)rnd.NextDouble() - 0.5f) * B, pr = d, e = ef, src = 4 });
         }
-        if (ef < B && i > 0 && j > 0 && rnd.NextDouble() < 0.07)
+        if (ef < B && i > 0 && j > 0 && rnd.NextDouble() < 0.07 * woodsK)
         {
             var o = new Vector2(gEff[k - 1] - gEff[k + 1], gEff[k - gnx] - gEff[k + gnx]); // down the depth: out of the wood
             if (o.sqrMagnitude > 1e-4f)
@@ -2196,7 +2199,9 @@ public static partial class RealWorld
         thr2 = env.tree2 != TreeKind.None && env.tree2Share > 0f ? NoiseQ(env.tree2Share) : -1f;
         gPlant = new float[gnx * gnz];
         if (!HasVegetation) return; // (no vegetation in the data: Environment.Trees planted the usual ones)
-        int budget = (int)(TreeBudget * sty.treeShare); float reach = TreeReach, near = wallLat + (street ? 1.5f : 3f);
+        // (Style.treeShare / woodsTrees; shot-only tuning: atree= / awt= on the WebGL page, no query on the phone)
+        var tq = DebugShots.Query(); woodsK = DebugShots.GetF(tq, "awt", sty.woodsTrees);
+        int budget = (int)(TreeBudget * DebugShots.GetF(tq, "atree", sty.treeShare)); float reach = TreeReach, near = wallLat + (street ? 1.5f : 3f);
         var cand = new List<TCand>();
         for (int i = 0; i < D.tN; i++)
         {
@@ -2222,7 +2227,7 @@ public static partial class RealWorld
                     {
                         // rows of trees from the wood's edge to just past the first band (BandAt), thinning inwards
                         float ef = gEff[k]; src = 1;
-                        p = ef > BandAt + 6f ? 0f : (ef < 12f ? 1.3f : ef < 24f ? 0.8f : 0.45f) * (d < 150f ? Mathf.Max(1f, env.treeMul) : 1f) * (d < 200f ? 1f : 0.7f);
+                        p = ef > BandAt + 6f ? 0f : (ef < 12f ? 1.3f : ef < 24f ? 0.8f : 0.45f) * (d < 150f ? Mathf.Max(1f, env.treeMul) : 1f) * (d < 200f ? 1f : 0.7f) * woodsK;
                         if (!OldForest) { if (d > FarFrom + 40f) p = 0f; else if (p > 0f) Woods(i, j, k, x, z, d, ef, ref p, cand, rnd); } // (past FarFrom: the far tree lines)
                         break;
                     }
