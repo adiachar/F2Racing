@@ -232,6 +232,9 @@ public static partial class RealWorld
                 // treetops under the planted trees and the copses, the meadows each in their own tone, a few windbreak rows
                 // of locust and poplar along the lanes between the big fields (sparser than England's hedgerows), tramlines in the crops
                 s.treeDiscs = 0.8f; s.pasture = true; s.hedges = 0.3f; s.tram = 0.1f;
+                // (Adi: everything lit and shadowed along the sun) the woods, garden trees and treetops lit on the sun's side,
+                // the village houses' shadows on the ground away from it (the 3D trees and buildings: LandShadowPrint)
+                s.crownSun = true; s.printShade = true;
                 // (measured in game from 420 m up: the first set, 0.26-0.33 red, came out lime 77,121,26; these land near the
                 // satellite's crops, 70-115 red / 105-140 green: maize, alfalfa, pasture, sunflower leaves, meadow, two
                 // ploughed strips and a pale cut-hay meadow; the stubble tone, 0.56 / 0.51 / 0.38, read khaki from the drone)
