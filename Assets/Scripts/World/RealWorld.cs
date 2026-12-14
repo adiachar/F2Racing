@@ -230,7 +230,14 @@ public static partial class RealWorld
                 s.house = 0; s.pitched = 0.45f; s.tiles = new[] { C(0.66f, 0.38f, 0.26f), C(0.60f, 0.34f, 0.24f), C(0.70f, 0.45f, 0.32f) }; break;
             case "spielberg":
                 s.walls = new[] { C(0.95f, 0.94f, 0.91f), C(0.92f, 0.88f, 0.80f), C(0.86f, 0.84f, 0.80f) };
-                s.pitched = 0.95f; s.tiles = new[] { C(0.42f, 0.24f, 0.20f), C(0.30f, 0.30f, 0.32f), C(0.50f, 0.32f, 0.24f) }; break;
+                s.pitched = 0.95f; s.tiles = new[] { C(0.42f, 0.24f, 0.20f), C(0.30f, 0.30f, 0.32f), C(0.50f, 0.32f, 0.24f) };
+                // from the air (RealWorldAerial.cs; refs/spielberg satellite): Styrian meadows in a patchwork of greens, not
+                // one neon sheet; dark spruce crowns over the woods and under every tree; the villages' roofs and gardens;
+                // the valley's fields green (maize, ley, young cereal), one in ten ploughed
+                s.natLand = true; s.pasture = true; s.pastureFrom = 40f; s.pastureMix = 2f; s.treeDiscs = 1f; s.woods = 0.8f; s.floorCrowns = 1f;
+                s.gardens = true; s.roofPrints = true; s.printShade = true; s.crownSun = true; // (lit sides and shadows along the load's sun: SHADOWS.md)
+                s.fields = new[] { C(0.31f, 0.39f, 0.24f), C(0.27f, 0.36f, 0.21f), C(0.35f, 0.42f, 0.26f), C(0.25f, 0.33f, 0.19f), C(0.34f, 0.40f, 0.23f),
+                                   C(0.29f, 0.38f, 0.24f), C(0.38f, 0.42f, 0.26f), C(0.30f, 0.37f, 0.22f), C(0.36f, 0.32f, 0.25f) }; break;
         }
         return s;
     }

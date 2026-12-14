@@ -214,11 +214,15 @@ public static class Environment
         // Red Bull Ring: Styria. Bright alpine meadow, dark spruce woods, and big green mountains closing in on every side.
         ["spielberg"] = new EnvDef
         {
-            grass = C(0.20f, 0.40f, 0.14f), dry = C(0.26f, 0.43f, 0.16f), patch = 0.3f,
+            // (lush summer meadows, a touch brighter: with RealWorld Style.natLand the land takes the lawn's natural ratio, so
+            // this sets how bright and green, not how neon; was 0.20 / 0.40 / 0.14 and 0.26 / 0.43 / 0.16)
+            grass = C(0.22f, 0.45f, 0.15f), dry = C(0.28f, 0.47f, 0.17f), patch = 0.3f,
             flatTo = 62, ramp = 110, rough = 10, roughScale = 260, rise = 70, riseDist = 300,
             tree = TreeKind.Spruce, tree2 = TreeKind.Broadleaf, tree2Share = 0.2f, treeMul = 1.1f, treeNear = 40, treeFar = 380, clump = 0.4f, treeSize = 1.1f,
             canopy = 14, canopyAt = 70, cover = 0.42f, slopeTrees = 1100, farms = 10,
-            leaf = C(0.10f, 0.25f, 0.13f), leaf2 = C(0.18f, 0.38f, 0.16f),
+            // (the satellite photo, refs/spielberg: the spruce woods are near-black blue-green, the broad-leaf patches only a
+            // little lighter; was 0.10 / 0.25 / 0.13 and 0.18 / 0.38 / 0.16, a bright camouflage from the air)
+            leaf = C(0.10f, 0.21f, 0.13f), leaf2 = C(0.16f, 0.30f, 0.15f),
             rings = new[]
             {
                 new EnvRing { dist = 470, depth = 300, hMin = 240, hVar = 230, jag = 0.3f, low = C(0.12f, 0.27f, 0.15f), top = C(0.27f, 0.45f, 0.21f), wood = 1f },
