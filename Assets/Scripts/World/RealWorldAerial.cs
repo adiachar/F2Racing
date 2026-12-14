@@ -17,6 +17,7 @@
 //    1: crowns right up to the edge trees).
 // One home: every per-circuit aerial land-colour knob (fields, crowns, roofs, gardens) goes in this file, called from
 // Aerial() / Crowns() / Palette, so the circuits share one set (Monza, Silverstone, Spielberg threads, Dec 14).
+using System.Collections.Generic;
 using UnityEngine;
 
 public static partial class RealWorld
@@ -28,9 +29,10 @@ public static partial class RealWorld
     // before the colour map's texel loop; false when the circuit uses none of it
     static bool AerialBegin()
     {
-        if (!sty.roofPrints && !sty.gardens && sty.fields == null) return false; // (woods: in the forest-floor pass)
+        if (!sty.roofPrints && !sty.gardens && sty.fields == null && !CountryOn) return false; // (woods: in the forest-floor pass)
         if (sty.roofPrints) RoofPrints();
-        if (sty.fields != null) FieldDirs();
+        if (sty.fields != null || sty.tram > 0f) FieldDirs();
+        if (CountryOn) CountryPrep();
         return true;
     }
     static void AerialEnd() { prIdx = null; prPal = null; prDen = null; fdCos = fdSin = null; }
@@ -146,7 +148,7 @@ public static partial class RealWorld
         }
         if (sty.gardens && (lflag[k] & 3) == 0)
         {
-            if (kind == 3)
+            if (kind == 3 && !LawnPoly(id))
             {
                 // gardens: lawn, garden trees and paved yards (u: the roofs' share round here, 0 .. ~0.6 in the old town)
                 float u = PrintShare(i, j);
@@ -169,12 +171,216 @@ public static partial class RealWorld
                 if (g > 0f) { c = Color.Lerp(c, Lin(env.grass) * 0.85f, g); if (g > 0.5f) a = 85; }
             }
         }
-        if (sty.fields != null && kind == 2 && id > 0 && fdCos != null)
+        if (sty.fields != null && kind == 2 && id > 0 && fdCos != null && sty.tram <= 0f)
         {
             // tramlines every ~16 m along the field
             float t = (x * fdCos[id - 1] + z * fdSin[id - 1]) * (1f / 16f);
             c *= 0.95f + 0.05f * Mathf.Cos(t * 6.2832f);
         }
+        if (CountryOn) Country(k, x, z, kind, id, n1, n2, ref c, ref a); // (tram, mow, pasture, lawnRes, grass car parks)
         if (rim) c *= 0.8f;
+    }
+
+    // ================================================================ the countryside (Silverstone; Spa, Catalunya by knob)
+    // What an afternoon aerial of English farmland shows and the flat land-use colours did not (refs/silverstone: the SkySat
+    // top-down, the Grand Prix day aerial). Knobs on Style, each off by default:
+    //  * tram: crisp tramlines every 24 m along the field's long side (the sprayer's wheel marks) and a headland round it
+    //  * hedges: dark hedgerows one texel wide on the field / pasture / lane edges past the circuit (gaps and gateways), a
+    //    tree on them every ~50 m, lit on its sun side, with its shadow on the field (after SoftEdges: crisp)
+    //  * mow: the lawns near the track mown in ~7 m stripes along it
+    //  * pasture: grass fields away from the circuit each in its own tone (lush, grazed, cut for hay)
+    //  * paintCars: CarParks' own rows painted into the colour map, every car park to the fog (under the 3D cars near the
+    //    track, alone past their 700 m reach and budget); lots over 15 ha are grass overflow fields
+    //  * lawnRes: a "residential" polygon that holds the circuit (Silverstone, Spa: the circuit grounds) is mown lawn
+    static bool CountryOn => sty.tram > 0f || sty.hedges > 0f || sty.mow > 0f || sty.pasture || sty.paintCars || sty.lawnRes;
+    static byte[] cBnd; static float[] cArea; static bool[] cLawn;      // per texel: to its polygon's edge; per polygon (id)
+    static Vector2 sunXZ = new Vector2(-0.47f, -0.67f); static float shadowLen = 1.28f; // the scene's sun (AerialSun)
+    static readonly List<Vector4> paintCars = new List<Vector4>();      // x, z, the car's axis x, z (CarParks)
+    static bool FieldLike(int kind) => kind == 0 || kind == 2 || kind == 3 || kind == 8 || kind == 10;
+    static bool LawnPoly(int id) => cLawn != null && id > 0 && cLawn[id];
+    static Color GrassLin => Lin(EnvTex.IsGreen(env.grass) ? new Color(env.grass.r * 1.12f, env.grass.g * 1.08f, env.grass.b * 0.95f) : env.grass);
+
+    // RealWorld.Build, first: the sun (WorldBuilder's "Sun", set per time of day by Sky.Setup)
+    static void AerialSun(Transform root)
+    {
+        var t = root != null ? root.Find("Sun") : null; if (t == null) return;
+        var f = -t.forward; float hl = Mathf.Sqrt(f.x * f.x + f.z * f.z); if (hl < 0.01f) return;
+        sunXZ = new Vector2(f.x / hl, f.z / hl); shadowLen = Mathf.Clamp(hl / Mathf.Max(f.y, 0.25f), 0.4f, 2.5f);
+    }
+
+    static void CountryPrep()
+    {
+        int na = D.aN;
+        cArea = new float[na + 1]; cLawn = new bool[na + 1];
+        for (int p = 0; p < na; p++)
+        {
+            int o = D.aOff[p], n = D.aCnt[p]; if (n < 3) continue;
+            cArea[p + 1] = Mathf.Abs(PolyArea(D.aX, D.aZ, o, n));
+            // the circuit's own grounds: a residential polygon round any of the track's points
+            if (sty.lawnRes && D.aKind[p] == 3)
+                for (int q = 0; q < trk.N && !cLawn[p + 1]; q += 25)
+                    if (InPoly(D.aX, D.aZ, o, n, (float)trk.pts[q].x, (float)trk.pts[q].y)) cLawn[p + 1] = true;
+        }
+        // texels to the nearest edge of their land-use polygon, a road or a building (0 on a road / building, 1 on the
+        // edge, up to 7; two chamfer passes)
+        int N = lnx * lnz; cBnd = new byte[N];
+        for (int j = 0; j < lnz; j++)
+            for (int i = 0; i < lnx; i++)
+            {
+                int k = j * lnx + i, id = lid[k];
+                if ((lflag[k] & 3) != 0) { cBnd[k] = 0; continue; }
+                bool e = i > 0 && lid[k - 1] != id || i < lnx - 1 && lid[k + 1] != id || j > 0 && lid[k - lnx] != id || j < lnz - 1 && lid[k + lnx] != id;
+                cBnd[k] = (byte)(e ? 1 : 7);
+            }
+        for (int j = 0; j < lnz; j++)
+            for (int i = 0; i < lnx; i++)
+            {
+                int k = j * lnx + i, v = cBnd[k];
+                if (i > 0 && cBnd[k - 1] + 1 < v) v = cBnd[k - 1] + 1;
+                if (j > 0 && cBnd[k - lnx] + 1 < v) v = cBnd[k - lnx] + 1;
+                cBnd[k] = (byte)v;
+            }
+        for (int j = lnz - 1; j >= 0; j--)
+            for (int i = lnx - 1; i >= 0; i--)
+            {
+                int k = j * lnx + i, v = cBnd[k];
+                if (i < lnx - 1 && cBnd[k + 1] + 1 < v) v = cBnd[k + 1] + 1;
+                if (j < lnz - 1 && cBnd[k + lnx] + 1 < v) v = cBnd[k + lnx] + 1;
+                cBnd[k] = (byte)v;
+            }
+    }
+
+    // per texel (Aerial, last)
+    static void Country(int k, float x, float z, int kind, int id, float n1, float n2, ref Color c, ref byte a)
+    {
+        if (cBnd == null || (lflag[k] & 3) != 0) return; // (roads and buildings: their own meshes)
+        if (kind == 2)
+        {
+            if (sty.tram <= 0f || fdCos == null || id <= 0) return;
+            float v = (x * fdCos[id - 1] + z * fdSin[id - 1]) * (1f / 24f), f = v - Mathf.Floor(v);
+            float line = Smooth(1f - Mathf.Abs(f - 0.5f) * 24f / 1.7f);
+            int b = cBnd[k]; float head = b <= 3 ? 1f : b == 4 ? 0.5f : 0f;
+            c *= (1f - sty.tram * line * (1f - head)) * (1f + sty.tram * 0.5f * head) * (b == 3 ? 1f - sty.tram * 0.7f : 1f);
+            // the crop's growth drifts across a field (damp hollows, soil): +-6 % over ~150 m
+            float g = noiseTab[(((int)(z * 0.11f + 0.21f * x + 57f) & 255) << 8) + ((int)(x * 0.11f - 0.17f * z + 211f) & 255)];
+            c *= 0.94f + 0.12f * g;
+            return;
+        }
+        if (kind == 7)
+        {
+            if (sty.paintCars && id > 0 && cArea[id] > 150000f) { c = Color.Lerp(GrassLin, Lin(env.dry), 0.35f) * (0.88f + 0.12f * n1); a = 85; }
+            return;
+        }
+        bool lawn = LawnPoly(id);
+        if (!(kind == 0 || kind == 8 || lawn) || (lflag[k] & 4) != 0) return;
+        if (lawn) { c = GrassLin * (0.95f + 0.08f * n2); a = 85; }
+        float d = Dist(x, z);
+        if (sty.mow > 0f && d < 300f)
+        {
+            // mown in stripes along the track (~7 m passes: Dist's contours), from past the verge out to ~250 m
+            float st = Mathf.Clamp(Mathf.Sin(d * (Mathf.PI / 7f)) * 2.5f, -1f, 1f);
+            c *= 1f + sty.mow * st * Smooth((d - 22f) / 14f) * (1f - Smooth((d - 210f) / 90f));
+        }
+        if (sty.pasture && kind == 0 && id > 0 && d > 250f)
+        {
+            float h = Hash(id, 613), w = Smooth((d - 250f) / 200f) * (cArea[id] > 8000f ? 1f : 0.4f);
+            Color tone = h < 0.3f ? new Color(0.9f, 0.97f, 0.92f) : h < 0.55f ? new Color(1.07f, 1.04f, 0.96f) : h < 0.75f ? new Color(1.02f, 0.97f, 0.9f) : new Color(0.96f, 1.02f, 0.94f);
+            c = Color.Lerp(c, new Color(c.r * tone.r, c.g * tone.g, c.b * tone.b), w);
+        }
+    }
+
+    // after SoftEdges (crisp): hedgerows and their trees, the painted parked cars
+    static readonly Color32[] PaintCarCols =
+    {
+        new Color32(236, 236, 232, 255), new Color32(226, 227, 228, 255), new Color32(22, 22, 25, 255), new Color32(34, 35, 38, 255),
+        new Color32(78, 80, 84, 255), new Color32(118, 120, 124, 255), new Color32(176, 179, 183, 255), new Color32(160, 163, 167, 255),
+        new Color32(30, 42, 88, 255), new Color32(150, 26, 22, 255), new Color32(40, 62, 46, 255), new Color32(162, 146, 118, 255),
+    };
+    static void AerialOverlay(Color32[] px)
+    {
+        if (cBnd != null && sty.hedges > 0f) Hedges(px);
+        for (int q = 0; q < paintCars.Count; q++)
+        {
+            // two texels a car (its nose and its tail), the colour mix of CarParks' 3D cars
+            var pc = paintCars[q];
+            float hsh = Hash((int)(pc.x * 3.1f), (int)(pc.y * 2.3f)), acc = 0f; int ci = CarPaintW.Length - 1;
+            for (int m = 0; m < CarPaintW.Length; m++) { acc += CarPaintW[m]; if (hsh < acc) { ci = m; break; } }
+            var col = PaintCarCols[Mathf.Min(ci, PaintCarCols.Length - 1)];
+            for (int e = -1; e <= 1; e += 2)
+            {
+                int kk = Texel(pc.x + pc.z * 1.2f * e, pc.y + pc.w * 1.2f * e); if (kk < 0 || (lflag[kk] & 3) != 0) continue;
+                var o = px[kk];
+                px[kk] = new Color32((byte)((o.r + 3 * col.r) >> 2), (byte)((o.g + 3 * col.g) >> 2), (byte)((o.b + 3 * col.b) >> 2), o.a);
+            }
+        }
+        paintCars.Clear(); cBnd = null; cArea = null; cLawn = null;
+    }
+    static void Hedges(Color32[] px)
+    {
+        float tx = Mathf.Min(lcx, lcz);
+        Color hl = env.leaf * 0.62f, tl = env.leaf * 0.8f; // (sRGB: the hedge darker than the trees over it)
+        var trees = new List<Vector3>();
+        for (int j = 1; j < lnz - 1; j++)
+            for (int i = 1; i < lnx - 1; i++)
+            {
+                int k = j * lnx + i; if (cBnd[k] != 1 || (lflag[k] & 7) != 0 || px[k].a == 0) continue;
+                int id = lid[k], kind = id == 0 ? 0 : D.aKind[id - 1];
+                if (!FieldLike(kind) || LawnPoly(id)) continue;
+                // one hedge per boundary (the side with the higher polygon id), or a lane's verge
+                bool edge = false;
+                for (int q = 0; q < 4 && !edge; q++)
+                {
+                    int kk = q == 0 ? k - 1 : q == 1 ? k + 1 : q == 2 ? k - lnx : k + lnx;
+                    if ((lflag[kk] & 3) != 0) { edge = (lflag[kk] & 2) == 0; continue; }
+                    int id2 = lid[kk]; if (id2 == id) continue;
+                    int k2 = id2 == 0 ? 0 : D.aKind[id2 - 1];
+                    edge = FieldLike(k2) && !LawnPoly(id2) && id > id2;
+                }
+                if (!edge) continue;
+                float x = rx0 + (i + 0.5f) * lcx, z = rz0 + (j + 0.5f) * lcz;
+                if (Dist(x, z) < 140f) continue;                                    // (the circuit's own grounds: open, its own planting)
+                if (Noise(x / 26f, z / 26f, 71) < 1f - 0.8f * sty.hedges) continue;  // (gaps and gateways)
+                float v = 0.82f + 0.3f * Hash(i, j * 3 + 1);
+                px[k] = new Color32((byte)Mathf.Min(255f, hl.r * v * 255f), (byte)Mathf.Min(255f, hl.g * v * 255f), (byte)Mathf.Min(255f, hl.b * v * 255f), 255);
+                if (Hash(i * 7 + 3, j * 13 + 5) < 0.075f * sty.hedges) trees.Add(new Vector3(x, z, 3.2f + 2.8f * Hash(i, j + 17)));
+            }
+        // the hedgerow trees: the shadow on the ground first (an oval away from the sun), then the crown, lit on its sun side
+        var crown = new Color32((byte)(tl.r * 255f), (byte)(tl.g * 255f), (byte)(tl.b * 255f), 255);
+        foreach (var t in trees)
+        {
+            float r = t.z, h = r * 2.2f;
+            Vector2 sc = new Vector2(t.x, t.y) - sunXZ * (h * shadowLen * 0.75f);
+            Disc(px, sc.x, sc.y, r * 1.05f, sunXZ, 1f + 0.5f * Mathf.Min(shadowLen, 2f), new Color32(0, 0, 0, 0), 0.62f, tx);
+            Disc(px, t.x, t.y, r, sunXZ, 1f, crown, 0f, tx);
+        }
+    }
+    // a soft disc in the colour map, stretched along lit: a crown (col; brighter on the lit side) or a shadow (col.a 0: the
+    // ground times dark)
+    static void Disc(Color32[] px, float cx, float cz, float r, Vector2 lit, float stretch, Color32 col, float dark, float tx)
+    {
+        float R = r * stretch + tx;
+        int i0 = Mathf.Max(0, (int)((cx - R - rx0) / lcx)), i1 = Mathf.Min(lnx - 1, (int)((cx + R - rx0) / lcx));
+        int j0 = Mathf.Max(0, (int)((cz - R - rz0) / lcz)), j1 = Mathf.Min(lnz - 1, (int)((cz + R - rz0) / lcz));
+        for (int j = j0; j <= j1; j++)
+            for (int i = i0; i <= i1; i++)
+            {
+                int k = j * lnx + i; if ((lflag[k] & 3) != 0) continue;
+                float qx = rx0 + (i + 0.5f) * lcx - cx, qz = rz0 + (j + 0.5f) * lcz - cz;
+                float al = qx * lit.x + qz * lit.y, ac = qx * lit.y - qz * lit.x;
+                float rr = Mathf.Sqrt(al * al / (stretch * stretch) + ac * ac);
+                float w = Mathf.Clamp01((r - rr) / tx + 0.5f); if (w <= 0f) continue;
+                var o = px[k];
+                if (col.a == 0)
+                {
+                    float m = 1f - (1f - dark) * w;
+                    px[k] = new Color32((byte)(o.r * m), (byte)(o.g * m), (byte)(o.b * m), o.a);
+                }
+                else
+                {
+                    float sh = 0.78f + 0.4f * Mathf.Clamp(al / r, -1f, 1f);
+                    float rC = Mathf.Min(255f, col.r * sh), gC = Mathf.Min(255f, col.g * sh), bC = Mathf.Min(255f, col.b * sh);
+                    px[k] = new Color32((byte)(o.r + (rC - o.r) * w), (byte)(o.g + (gC - o.g) * w), (byte)(o.b + (bC - o.b) * w), w > 0.5f ? (byte)255 : o.a);
+                }
+            }
     }
 }

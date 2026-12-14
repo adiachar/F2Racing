@@ -139,10 +139,12 @@ public static class Environment
         // Silverstone: a wartime airfield plateau. Open, windswept fields, hedgerow lines, hardly a tree; the winged pit building.
         ["silverstone"] = new EnvDef
         {
-            grass = C(0.29f, 0.44f, 0.18f), dry = C(0.47f, 0.48f, 0.25f), patch = 0.42f, patchScale = 230,
+            // (from above, refs/silverstone: deep summer green lawns and pasture, never the khaki the old dry tone (0.47 / 0.48 /
+            // 0.25) gave the circuit grounds under the afternoon light (Adi: keep it green); English oak and ash a darker green)
+            grass = C(0.27f, 0.43f, 0.17f), dry = C(0.35f, 0.44f, 0.20f), soil = C(0.40f, 0.36f, 0.29f), patch = 0.42f, patchScale = 230,
             rough = 1.0f, roughScale = 320,
             tree = TreeKind.Broadleaf, treeMul = 0.45f, treeNear = 60, treeFar = 600, clump = 0.62f, treeSize = 1.1f,
-            leaf = C(0.18f, 0.36f, 0.18f),
+            leaf = C(0.17f, 0.34f, 0.16f), leaf2 = C(0.15f, 0.30f, 0.15f),
             rings = new[]
             {
                 new EnvRing { dist = 520, depth = 40, hMin = 9, hVar = 7, jag = 0.6f, low = C(0.20f, 0.33f, 0.19f), top = C(0.25f, 0.38f, 0.22f) },

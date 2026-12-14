@@ -114,6 +114,12 @@ public static partial class RealWorld
         public Color[] fields;         // farmland colours (null: the default mix, with ripe wheat and ploughed soil)
         public float woods;            // > 0: the deep woods a dark, crown-textured canopy (this much of the leaf colour)
         public float floorCrowns = 0.5f; // with woods: share of the canopy over the forest floor among the planted edge trees
+        public float tram;             // > 0: crisp tramlines every 24 m (this much darker) and a headland round each field (0: the soft 16 m lines)
+        public float hedges;           // > 0: hedgerows on the field / pasture / lane edges past the circuit, trees on them with their shadows (0..1 density)
+        public float mow;              // > 0: the lawns near the track mown in stripes along it (brightness +-)
+        public bool pasture;           // grass fields away from the circuit each in its own tone (lush, grazed, hay)
+        public bool paintCars;         // the race-day car parks full to the fog: CarParks' rows painted under and past its 3D cars; huge lots are grass fields
+        public bool lawnRes;           // the circuit's own grounds tagged residential (Silverstone, Spa) are mown lawn, not gardens or grey-green
     }
     static Color C(float r, float g, float b) => new Color(r, g, b);
     static readonly Color[] Greys = { C(0.86f, 0.86f, 0.85f), C(0.78f, 0.80f, 0.82f), C(0.88f, 0.86f, 0.80f), C(0.70f, 0.74f, 0.78f), C(0.82f, 0.78f, 0.72f) };
@@ -145,8 +151,18 @@ public static partial class RealWorld
                 s.house = 1; s.brickShare = 0.75f; s.pitched = 0.8f; s.dunes = true;
                 s.tiles = new[] { C(0.30f, 0.20f, 0.17f), C(0.24f, 0.22f, 0.22f), C(0.42f, 0.24f, 0.18f) }; break;
             case "silverstone":
-                s.walls = new[] { C(0.92f, 0.89f, 0.82f), C(0.85f, 0.82f, 0.76f), C(0.95f, 0.94f, 0.90f) };
-                s.brickShare = 0.65f; s.pitched = 0.85f; s.tiles = new[] { C(0.45f, 0.25f, 0.18f), C(0.30f, 0.28f, 0.28f), C(0.38f, 0.26f, 0.22f) }; break;
+                s.walls = new[] { C(0.92f, 0.89f, 0.82f), C(0.85f, 0.82f, 0.76f), C(0.95f, 0.94f, 0.90f), C(0.90f, 0.84f, 0.72f) };
+                // Northamptonshire from above (refs/silverstone): red clay and brown tile, dark slate, a few grey concrete tiles;
+                // the sheds and team factories: white, light grey and blue-grey metal and pale membrane roofs, not one grey lid
+                s.brickShare = 0.65f; s.pitched = 0.85f; s.tiles = new[] { C(0.52f, 0.27f, 0.19f), C(0.30f, 0.29f, 0.30f), C(0.44f, 0.29f, 0.23f), C(0.58f, 0.33f, 0.24f), C(0.40f, 0.38f, 0.37f) };
+                s.flats = new[] { C(0.86f, 0.86f, 0.85f), C(0.74f, 0.75f, 0.77f), C(0.56f, 0.60f, 0.66f), C(0.92f, 0.92f, 0.90f), C(0.46f, 0.47f, 0.49f), C(0.66f, 0.64f, 0.60f) };
+                // from the air (RealWorldAerial.cs): July farmland kept green (Adi): young wheat, barley, beans, grazed grass,
+                // oilseed's blue-green, one paler ripening crop; hedgerows with oaks, mown circuit lawns, full car parks,
+                // the villages' roofs and gardens past the drawn budget, dark woods
+                s.fields = new[] { C(0.34f, 0.47f, 0.19f), C(0.40f, 0.50f, 0.22f), C(0.25f, 0.38f, 0.15f), C(0.30f, 0.44f, 0.18f), C(0.29f, 0.40f, 0.21f),
+                                   C(0.36f, 0.49f, 0.17f), C(0.46f, 0.50f, 0.26f), C(0.27f, 0.42f, 0.16f) };
+                s.tram = 0.14f; s.hedges = 1f; s.mow = 0.05f; s.pasture = true; s.paintCars = true; s.lawnRes = true;
+                s.roofPrints = true; s.gardens = true; s.woods = 0.6f; break;
             case "spa":
                 s.walls = new[] { C(0.93f, 0.92f, 0.89f), C(0.80f, 0.78f, 0.74f), C(0.88f, 0.85f, 0.78f), C(0.72f, 0.70f, 0.67f) };
                 s.brickShare = 0.2f; s.pitched = 0.9f; s.tiles = new[] { C(0.25f, 0.26f, 0.29f), C(0.30f, 0.30f, 0.32f), C(0.22f, 0.22f, 0.24f) }; break;
@@ -951,6 +967,7 @@ public static partial class RealWorld
         if (!Active || !Ready) return;
         var sw = System.Diagnostics.Stopwatch.StartNew();
         bufs.Clear();
+        AerialSun(root); // (RealWorldAerial: the painted hedgerow trees' shadows fall away from the scene's sun)
         // the tree atlas before any card: the cards' trimmed outlines come from it (EnvTex.Outline); tints as reviewed
         // (Environment.FixedTintRef)
         EnvTex.Foliage(); Environment.FixedTintRef = HasVegetation;
@@ -2895,7 +2912,9 @@ public static partial class RealWorld
     static readonly float[] CarPaintW = { 0.13f, 0.12f, 0.11f, 0.09f, 0.09f, 0.09f, 0.08f, 0.07f, 0.09f, 0.07f, 0.03f, 0.03f };
     static void CarParks()
     {
-        CarCount = 0; int budget = CarBudget; if (budget <= 0 || D == null) return;
+        CarCount = 0; paintCars.Clear(); int budget = CarBudget;
+        bool painted = sty.paintCars; float reachC = painted ? 2600f : 700f; // (painted, RealWorldAerial: every car park to the fog)
+        if (budget <= 0 && !painted || D == null) return;
         var cand = new List<PCar>();
         for (int p = 0; p < D.aN; p++)
         {
@@ -2912,7 +2931,7 @@ public static partial class RealWorld
             }
             if (mxx < rx0 || mnx > rx1 || mxz < rz0 || mnz > rz1) continue;
             float ccx = (mnx + mxx) * 0.5f, ccz = (mnz + mxz) * 0.5f;
-            if (Dist(ccx, ccz) > 700f + 0.5f * Mathf.Max(mxx - mnx, mxz - mnz)) continue;
+            if (Dist(ccx, ccz) > reachC + 0.5f * Mathf.Max(mxx - mnx, mxz - mnz)) continue;
             // the area's own frame: u along its longest side, v across; rows of cars (length along v) every 2.6 m in u,
             // in pairs (v = 2.6 and 7.6 m) with a 6.4 m aisle: a 16.6 m period
             float vx = -uz, vz = ux, half = 0.5f * Mathf.Sqrt((mxx - mnx) * (mxx - mnx) + (mxz - mnz) * (mxz - mnz));
@@ -2925,7 +2944,7 @@ public static partial class RealWorld
                     {
                         float x = ccx + ux * u + vx * vv, z = ccz + uz * u + vz * vv;
                         if (!CarSpot(x, z, p, ux, uz, vx, vz)) continue;
-                        float d = Dist(x, z); if (d < 20f || d > 700f) continue;
+                        float d = Dist(x, z); if (d < 20f || d > reachC) continue;
                         // empty bays, in stretches (the huge lots fill less: a race-day overflow field is never full)
                         if (Noise(x / 45f, z / 45f, 17) * 0.6f + Hash((int)(x * 3.1f), (int)(z * 2.7f)) * 0.4f < (area > 200000f ? 0.5f : 0.32f)) continue;
                         cand.Add(new PCar { x = x, z = z, d = d, ax = vx, az = vz, flip = (byte)row });
@@ -2934,10 +2953,12 @@ public static partial class RealWorld
         }
         if (cand.Count == 0) return;
         cand.Sort((a, b) => a.d.CompareTo(b.d));
+        if (painted) foreach (var c in cand) paintCars.Add(new Vector4(c.x, c.z, c.ax, c.az)); // (all of them: a 3D car stands over its own)
         var rnd = new System.Random(57);
         for (int q = 0; q < cand.Count && CarCount < budget; q++)
         {
             var c = cand[q];
+            if (c.d > 700f) break; // (the 3D cars as before: within 700 m)
             var A = new Vector3(c.ax, 0f, c.az) * (c.flip == 0 ? 1f : -1f); var Bv = new Vector3(-A.z, 0f, A.x);
             float r = (float)rnd.NextDouble(), acc = 0f; int pi = CarPaints.Length - 1;
             for (int k = 0; k < CarPaintW.Length; k++) { acc += CarPaintW[k]; if (r < acc) { pi = k; break; } }
@@ -3492,6 +3513,7 @@ public static partial class RealWorld
         }
         if (aer) AerialEnd();
         SoftEdges(px, lnx, lnz);
+        if (aer) AerialOverlay(px); // (crisp, after the blur: hedgerows, their trees, painted cars)
         var tex = new Texture2D(lnx, lnz, TextureFormat.RGBA32, true, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, name = "RealLand" };
         tex.SetPixels32(px);
         // Every level: GPU-compressed (ETC2 / DXT5, 8 bits per texel instead of 32: 1280^2 = 2.2 MB instead of 8.7 MB, High's
