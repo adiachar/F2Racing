@@ -810,6 +810,40 @@ if (args.Length > 0 && args[0] == "wetsets")
     return;
 }
 
+if (args.Length > 0 && args[0] == "tyreheat")
+{
+    // Adi, Dec 14: "my tyres stay at 60 to 70 for the whole race". A rival's 4 laps per class, slick and circuit with
+    // the game's tyre rules: the carcass temperature front / rear at the end, its hottest surface, and what the
+    // temperature leaves of the grip on the last lap (1 = in the window). HEATK=<class 0>,<1>,<2> scales the heat.
+    bool strong0 = TyreRules.Strong; TyreRules.Strong = true;
+    double[] hk = (Environment.GetEnvironmentVariable("HEATK") ?? "x").Split(',').Select(x => double.TryParse(x, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : double.NaN).ToArray();
+    string[] ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monza,suzuka,budapest,monaco").Split(',');
+    foreach (int cls in (Environment.GetEnvironmentVariable("CLS") ?? "0,1,2").Split(',').Select(int.Parse))
+    foreach (int set in new[] { 0, 1, 2 })
+    {
+        var parts = new List<string>();
+        foreach (string id in ids)
+        {
+            var def = FormulaSim.Circuits.All.First(d => d.id == id); int ci = Array.IndexOf(FormulaSim.Circuits.All, def); var t = def.Build(); int N = t.N;
+            var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; var line = RacingLine.Compute(t, c);
+            TyreRules.Apply(c, 2, true); TyreRules.Fit(c, set);
+            if (hk.Length == 3 && !double.IsNaN(hk[cls])) c.tyreHeatShare = TyreRules.HeatShare[set] * hk[cls];
+            var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, cls, 36));
+            d.Place(N - 30, line.off[N - 30]); double tt = 0, gSum = 0, sMax = 0; int st = 0, gn = 0;
+            while (d.lap < 4 && tt < 1200)
+            {
+                if (st % 4 == 0) { d.Think(4 * H, tt, null, null, -1, 0); WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); }
+                d.car.Step(d.LastInput, H); st++; tt += H;
+                if (d.lap == 3) { gSum += Math.Min(d.car.gripF, d.car.gripR) / CompoundTable.Get(c.compound).grip; gn++; sMax = Math.Max(sMax, Math.Max(d.car.tyreSF, d.car.tyreSR)); }
+            }
+            parts.Add($"{id} {d.car.tyreTF:F0}/{d.car.tyreTR:F0} C (surface to {sMax:F0}) grip x{gSum / Math.Max(1, gn):F2} lap {d.lastLap:F1}");
+        }
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {CompoundTable.Defs[set].name,-6} (best at {CompoundTable.Defs[set].opt:F0} C): {string.Join(" | ", parts)}");
+    }
+    TyreRules.Strong = strong0;
+    return;
+}
+
 if (args.Length > 0 && args[0] == "wearsides")
 {
     // left / right tyre wear (FormulaCar.WearOf): 3 AI laps of each circuit; a clockwise circuit (mostly right-handers)
