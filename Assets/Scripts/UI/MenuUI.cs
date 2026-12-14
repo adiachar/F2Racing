@@ -604,6 +604,7 @@ public sealed partial class MenuUI
         if (!ReferenceEquals(noteParsed, resultNote)) ParseNote();
         UiKit.PaperPage();
         var f = UiKit.PaperFrame(72f);
+        UiKit.BrandLogo = true;   // (Adi, Dec 14: logo C, the big REAL/GRID GP wordmark, on the results)
         UiKit.Masthead(f, UiKit.NavNone, false, resHead);
         float x0 = f.x0, x1 = f.x1, W = f.w, top = f.top;
         int n = results.Length;
