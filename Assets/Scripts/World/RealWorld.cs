@@ -224,9 +224,9 @@ public static partial class RealWorld
                 s.paleLots = true; s.paleLanes = true; s.openTrees = 0.3f; s.bandShare = 0.2f; s.farShare = 0.7f;
                 s.woods = 1.0f; s.floorCrowns = 0.85f; s.natLand = true; s.roofPrints = true; s.gardens = true;
                 // (the circuit's grounds are tagged residential: mown lawn from the air, their trees as before; the traced woods
-                // pulled the tree budget in towards the lap (+15 % foliage triangles), so 0.3 of their 3D trees: the canopy
+                // pulled the tree budget in towards the lap (+15 % foliage triangles), so 0.15 of their 3D trees: the canopy
                 // colour carries them from the air; the painted crowns lit from the load's sun like every shadow)
-                s.lawnRes = true; s.woodsTrees = 0.3f; s.crownSun = true; break;
+                s.lawnRes = true; s.woodsTrees = 0.15f; s.crownSun = true; break;
             case "budapest":
                 s.walls = new[] { C(0.94f, 0.88f, 0.70f), C(0.92f, 0.92f, 0.88f), C(0.88f, 0.80f, 0.70f), C(0.90f, 0.86f, 0.78f) };
                 s.pitched = 0.85f; s.tiles = new[] { C(0.58f, 0.30f, 0.22f), C(0.50f, 0.28f, 0.22f), C(0.36f, 0.34f, 0.33f) }; break;
