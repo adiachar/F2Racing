@@ -219,14 +219,16 @@ public static partial class RealWorld
                 // gardens full of fruit trees; the industrial halls by the motorway grey and white
                 s.walls = new[] { C(1.00f, 0.98f, 0.94f), C(0.98f, 0.93f, 0.76f), C(1.00f, 0.92f, 0.68f), C(0.94f, 0.84f, 0.66f),
                                   C(0.96f, 0.84f, 0.74f), C(0.88f, 0.88f, 0.86f), C(0.94f, 0.91f, 0.84f) };
-                s.pitched = 0.9f; s.brickShare = 0.06f;
+                s.pitched = 0.85f; s.brickShare = 0.06f; // (pitched as before: more pitched roofs would add triangles)
                 s.tiles = new[] { C(0.72f, 0.34f, 0.21f), C(0.64f, 0.31f, 0.21f), C(0.58f, 0.30f, 0.23f), C(0.70f, 0.40f, 0.27f),
                                   C(0.62f, 0.33f, 0.24f), C(0.46f, 0.30f, 0.25f), C(0.34f, 0.34f, 0.36f) };
                 s.flats = new[] { C(0.66f, 0.65f, 0.62f), C(0.80f, 0.80f, 0.78f), C(0.50f, 0.50f, 0.51f), C(0.42f, 0.42f, 0.44f), C(0.60f, 0.57f, 0.52f) };
                 // from the air (RealWorldAerial.cs): the villages' roofs past the drawn budget, gardens between them, the
                 // wooded infield and hills a dark canopy, and summer crops mostly green (maize, alfalfa, sunflower leaves,
                 // pasture) with a few ploughed and stubble strips (Adi: green, no yellow or khaki land)
-                s.roofPrints = true; s.gardens = true; s.woods = 0.6f;
+                // (floorCrowns 1: the infield and rim woods read as one canopy from the drone right up to the edge trees, not a
+                // black ring of litter round each wood)
+                s.roofPrints = true; s.gardens = true; s.woods = 0.6f; s.floorCrowns = 1f;
                 // (measured in game from 420 m up: the first set, 0.26-0.33 red, came out lime 77,121,26; these land near the
                 // satellite's crops, 70-115 red / 105-140 green: maize, alfalfa, pasture, sunflower leaves, meadow, two
                 // ploughed strips and one stubble field)
