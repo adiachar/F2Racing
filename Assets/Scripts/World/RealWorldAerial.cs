@@ -44,10 +44,11 @@ public static partial class RealWorld
         for (int s = 0; s < 3; s++)
         {
             float k = 0.86f + 0.1f * s;
-            // (the roof's tint times the atlas cell it is drawn with: coppi 0.62, gravel 0.46, metal sheets 0.66)
-            for (int q = 0; q < nt; q++) prPal[1 + s * per + q] = Lin(tl[q] * (0.62f * k));
-            for (int q = 0; q < nf; q++) prPal[1 + s * per + nt + q] = Lin(fl[q] * (0.5f * k));
-            prPal[1 + s * per + nt + nf] = Lin(C(0.68f, 0.69f, 0.70f) * (0.66f * k));
+            // (the roof's tint times the atlas cell it is drawn with: coppi 0.62, gravel 0.46, metal sheets 0.66; a little
+            // lighter and less saturated, as the drawn roofs come out in game: the print alone read as dark brick red)
+            for (int q = 0; q < nt; q++) prPal[1 + s * per + q] = Lin(Color.Lerp(tl[q], C(0.85f, 0.80f, 0.75f), 0.15f) * (0.78f * k));
+            for (int q = 0; q < nf; q++) prPal[1 + s * per + nt + q] = Lin(fl[q] * (0.62f * k));
+            prPal[1 + s * per + nt + nf] = Lin(C(0.68f, 0.69f, 0.70f) * (0.8f * k));
         }
         prIdx = new byte[lnx * lnz];
         for (int b = 0; b < D.bN; b++)
@@ -152,9 +153,11 @@ public static partial class RealWorld
                 float u = PrintShare(i, j);
                 float nf = noiseTab[(((int)(z * 1.3f + 11f) & 255) << 8) + ((int)(x * 1.3f + 37f) & 255)];          // ~6 m
                 float nt = noiseTab[(((int)(z * 0.55f + 0.3f * x + 3f) & 255) << 8) + ((int)(x * 0.55f - 0.3f * z + 77f) & 255)]; // ~15 m
-                Color lawn = Lin(env.grass) * (0.8f + 0.2f * n2);
-                float pave = Smooth((u - 0.1f) / 0.3f) * Smooth((nf - 0.32f) / 0.3f);
-                float tree = Smooth((nt - 0.5f) / 0.1f) * (1f - 0.55f * Smooth((u - 0.2f) / 0.3f));
+                // (the satellite photo: between the roofs about a third paving, a third garden trees, the rest small lawns,
+                // hedges and vegetable plots; a bright lawn between the houses read as houses dropped in a field)
+                Color lawn = Lin(env.grass) * (0.72f + 0.16f * n2);
+                float pave = Smooth((u - 0.04f) / 0.22f) * Smooth((nf - 0.4f) / 0.22f);
+                float tree = Smooth((nt - 0.42f) / 0.1f) * (1f - 0.5f * Smooth((u - 0.25f) / 0.3f));
                 c = lawn; a = 85;
                 if (pave > 0f) { c = Color.Lerp(c, Lin(C(0.50f, 0.49f, 0.47f)) * (0.8f + 0.3f * nf), pave); if (pave > 0.5f) a = 0; }
                 if (tree > 0f) { c = Color.Lerp(c, Crowns(x, z) * 0.75f, tree); if (tree > 0.5f) a = 255; }

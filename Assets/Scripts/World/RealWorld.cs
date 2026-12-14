@@ -163,8 +163,9 @@ public static partial class RealWorld
                 // from the air (RealWorldAerial.cs): the towns' roofs past the drawn budget, gardens between them, spring
                 // crops in every shade of green (Adi: no yellow or khaki land), the park's woods a dark canopy
                 s.roofPrints = true; s.gardens = true; s.woods = 0.6f;
-                s.fields = new[] { C(0.29f, 0.44f, 0.17f), C(0.23f, 0.39f, 0.14f), C(0.32f, 0.45f, 0.20f), C(0.26f, 0.40f, 0.16f), C(0.34f, 0.46f, 0.21f),
-                                   C(0.28f, 0.41f, 0.19f), C(0.25f, 0.42f, 0.15f), C(0.31f, 0.43f, 0.18f), C(0.22f, 0.36f, 0.15f), C(0.37f, 0.31f, 0.23f) }; break;
+                // (no bare soil: the one ploughed brown in ten landed on the biggest fields and read as a brown desert)
+                s.fields = new[] { C(0.27f, 0.41f, 0.16f), C(0.21f, 0.35f, 0.13f), C(0.30f, 0.42f, 0.19f), C(0.24f, 0.37f, 0.16f), C(0.32f, 0.43f, 0.20f),
+                                   C(0.25f, 0.38f, 0.19f), C(0.23f, 0.39f, 0.14f), C(0.29f, 0.40f, 0.17f), C(0.20f, 0.33f, 0.15f), C(0.26f, 0.36f, 0.20f) }; break;
             case "suzuka":
                 s.walls = new[] { C(0.92f, 0.92f, 0.90f), C(0.86f, 0.85f, 0.82f), C(0.80f, 0.78f, 0.74f), C(0.88f, 0.84f, 0.76f) };
                 s.pitched = 0.75f; s.tiles = new[] { C(0.28f, 0.30f, 0.34f), C(0.34f, 0.36f, 0.40f), C(0.42f, 0.30f, 0.24f) };
