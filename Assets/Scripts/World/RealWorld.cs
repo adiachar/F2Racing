@@ -99,12 +99,14 @@ public static class RealWorld
         public Color[] brick = { C(1f, 1f, 1f), C(0.92f, 0.88f, 0.86f), C(1.04f, 0.96f, 0.92f), C(0.84f, 0.8f, 0.78f) };
         public Color[] tiles = { C(0.55f, 0.30f, 0.22f), C(0.48f, 0.27f, 0.20f), C(0.36f, 0.33f, 0.32f) };
         public Color flat = C(0.58f, 0.57f, 0.55f);
+        public Color[] flats;          // several flat-roof finishes instead of one (Monaco from above: one cream lid on every block)
         public int house = 1;          // homes: 0 mostly shutters (persiane), 1 more roller blinds
         public float brickShare;       // share of houses in brick
         public float pitched = 0.55f;  // share of houses without roof data that get a pitched roof
         public bool clean;             // a clean, freshly painted city (Monaco): offices pastel / white too, data colours muted
         public bool modern;            // no Italian shutters, blinds or stone palazzi (Japan, Texas): plain windows, modern civic blocks
         public float tallShare;        // share of mid-size buildings without height data that are 2-4x as tall (mid-rise blocks)
+        public bool urban;             // a dense city (Monaco): the unmapped ground between its buildings is paving, not grass
         public bool dunes;             // coastal dunes (Zandvoort): the 30 m height data smooths them away; ridges put back, marram grass
     }
     static Color C(float r, float g, float b) => new Color(r, g, b);
@@ -124,8 +126,12 @@ public static class RealWorld
                 s.walls = new[] { C(1.08f, 1.07f, 1.05f), C(1.07f, 1.02f, 0.90f), C(1.06f, 0.93f, 0.58f), C(1.06f, 0.82f, 0.62f),
                                   C(1.03f, 0.70f, 0.60f), C(1.02f, 0.78f, 0.78f), C(0.94f, 0.56f, 0.38f), C(1.00f, 0.79f, 0.44f),
                                   C(1.05f, 1.03f, 0.98f), C(0.98f, 0.66f, 0.48f), C(1.06f, 0.97f, 0.80f), C(0.92f, 0.94f, 0.92f) };
-                s.house = 0; s.pitched = 0.25f; s.clean = true;
-                s.tiles = new[] { C(0.70f, 0.38f, 0.26f), C(0.64f, 0.40f, 0.30f), C(0.76f, 0.48f, 0.34f) }; s.flat = C(0.82f, 0.79f, 0.74f); break;
+                s.house = 0; s.pitched = 0.25f; s.clean = true; s.urban = true;
+                s.tiles = new[] { C(0.70f, 0.38f, 0.26f), C(0.64f, 0.40f, 0.30f), C(0.76f, 0.48f, 0.34f) }; s.flat = C(0.82f, 0.79f, 0.74f);
+                // Riviera roofs from above: pale concrete and gravel, terracotta-tiled terraces, grey and charcoal membranes,
+                // a few planted roof terraces
+                s.flats = new[] { C(0.80f, 0.78f, 0.75f), C(0.82f, 0.75f, 0.64f), C(0.72f, 0.46f, 0.34f), C(0.60f, 0.60f, 0.60f),
+                                  C(0.42f, 0.42f, 0.44f), C(0.66f, 0.42f, 0.32f), C(0.50f, 0.55f, 0.42f), C(0.74f, 0.73f, 0.72f) }; break;
             case "zandvoort":
                 s.walls = new[] { C(0.95f, 0.95f, 0.93f), C(0.90f, 0.88f, 0.84f), C(0.82f, 0.80f, 0.76f), C(0.92f, 0.90f, 0.86f) };
                 s.house = 1; s.brickShare = 0.75f; s.pitched = 0.8f; s.dunes = true;
@@ -283,6 +289,42 @@ public static class RealWorld
     // ---------------------------------------------------------------- small helpers
     static long Key(int i, int j) => ((long)i << 32) ^ (uint)j;
     static float Smooth(float t) { t = Mathf.Clamp01(t); return t * t * (3f - 2f * t); }
+    // load time (LandTexture, urban styles): share of the ground under building footprints, every building in the data
+    // (not only the ones the budget draws, so every graphics level paves the same streets), on a 12 m grid, then
+    // averaged over ~60 m (a 5x5 box): ~0.1 at the edge of town, 0.3-0.5 in its blocks
+    const float UC = 12f;
+    static float[] UrbanMap(out int nx, out int nz)
+    {
+        nx = Mathf.Max(1, Mathf.CeilToInt((rx1 - rx0) / UC)); nz = Mathf.Max(1, Mathf.CeilToInt((rz1 - rz0) / UC));
+        var g = new float[nx * nz];
+        for (int b = 0; b < D.bN; b++)
+        {
+            int n = D.bCnt[b], o = D.bOff[b]; if (n < 3) continue;
+            float cx = 0f, cz = 0f;
+            for (int q = 0; q < n; q++) { cx += D.bX[o + q]; cz += D.bZ[o + q]; }
+            cx /= n; cz /= n;
+            int i = (int)((cx - rx0) / UC), j = (int)((cz - rz0) / UC);
+            if (i < 0 || j < 0 || i >= nx || j >= nz) continue;
+            g[j * nx + i] += Mathf.Abs(PolyArea(D.bX, D.bZ, o, n));
+        }
+        var t = new float[g.Length]; int nx1 = nx, nz1 = nz;
+        for (int j = 0; j < nz1; j++) for (int i = 0; i < nx1; i++)
+        {
+            float s = 0f; int c = 0;
+            for (int dj = -2; dj <= 2; dj++) { int jj = j + dj; if (jj < 0 || jj >= nz1) continue;
+                for (int di = -2; di <= 2; di++) { int ii = i + di; if (ii < 0 || ii >= nx1) continue; s += g[jj * nx1 + ii]; c++; } }
+            t[j * nx1 + i] = s / (c * UC * UC);
+        }
+        return t;
+    }
+    static float UrbanAt(float[] u, int nx, int nz, float x, float z)
+    {
+        float fx = (x - rx0) / UC - 0.5f, fz = (z - rz0) / UC - 0.5f;
+        int i = Mathf.Clamp((int)Mathf.Floor(fx), 0, nx - 2), j = Mathf.Clamp((int)Mathf.Floor(fz), 0, nz - 2);
+        float a = Mathf.Clamp01(fx - i), b = Mathf.Clamp01(fz - j);
+        if (nx < 2 || nz < 2) return u[0];
+        return Mathf.Lerp(Mathf.Lerp(u[j * nx + i], u[j * nx + i + 1], a), Mathf.Lerp(u[(j + 1) * nx + i], u[(j + 1) * nx + i + 1], a), b);
+    }
     static float Hash(int x, int y)
     {
         unchecked
@@ -1500,7 +1542,7 @@ public static class RealWorld
         }
         float foot = hasGf ? gmin - 0.7f - (gmax - gmin) : baseY; // walls reach into the slope
         Color wall = WallColour(b, fPal, h1);
-        Color roofC = roof == 0 ? sty.flat * (0.9f + 0.15f * h2) : roof == 3 ? (h2 < 0.5f ? C(0.42f, 0.58f, 0.52f) : C(0.55f, 0.56f, 0.58f))
+        Color roofC = roof == 0 ? (sty.flats != null ? sty.flats[(int)(h2 * 7919f) % sty.flats.Length] : sty.flat) * (0.9f + 0.15f * h3) : roof == 3 ? (h2 < 0.5f ? C(0.42f, 0.58f, 0.52f) : C(0.55f, 0.56f, 0.58f))
                     : metal ? C(0.68f, 0.69f, 0.70f) * (0.88f + 0.16f * h1) : sty.tiles[(int)(h2 * 7919f) % sty.tiles.Length] * (0.92f + 0.12f * h1);
         roofC.a = 1f;
         var mb = dist > BuildingReach ? (skyMB ?? (skyMB = new MB())) : Buf(SBuild, Block(cx, cz), n * 40 + 160);
@@ -3301,6 +3343,7 @@ public static class RealWorld
         // reach) the woods are seen from above, across a valley: treetops (dark crowns, the crown detail of alpha 255), not
         // bare brown leaf litter (Spa's Raidillon hill and Spielberg's slopes read as ploughed fields)
         float canFrom = BandAt + 8f;
+        int unx = 0, unz = 0; float[] urb = sty.urban ? UrbanMap(out unx, out unz) : null;
         for (int j = 0; j < lnz; j++)
         {
             float z = rz0 + (j + 0.5f) * lcz; int nz1 = ((int)(z * 0.2f) & 255) << 8, nz2 = ((int)(z * 0.031f + 41f) & 255) << 8;
@@ -3370,9 +3413,26 @@ public static class RealWorld
                         if (scrub * dw > 0.5f) a = 255;
                     }
                 }
+                // a dense city (Monaco): the land between its buildings that the map leaves blank (or calls residential) is
+                // streets, squares, courtyards and pavements, not dry grass (the aerial view read as an empty khaki plain
+                // round the track). Paved where the blocks stand close (UrbanMap: footprint share round the texel), the
+                // mapped parks and gardens stay green. Colour map only: nothing more is drawn
+                bool paved = false;
+                if (urb != null && (id == 0 || kind == 3 || kind == 6))
+                {
+                    float u = Smooth((UrbanAt(urb, unx, unz, x, z) - 0.1f) / 0.14f);
+                    if (u > 0f)
+                    {
+                        // light limestone paving and pale concrete, asphalt lanes and darker worn patches (n1 ~5 m, n2 slow)
+                        float pv = Smooth((n2 - 0.45f) / 0.2f);
+                        Color pc0 = Color.Lerp(C(0.47f, 0.46f, 0.45f).linear, C(0.70f, 0.66f, 0.60f).linear, pv) * (0.9f + 0.18f * n1);
+                        c = Color.Lerp(c, pc0, u);
+                        if (u > 0.5f) { a = 0; paved = true; }
+                    }
+                }
                 // street circuits (Monaco): steep unbuilt slopes are maquis (dark green scrub over pale limestone), not bare
                 // beige ground: the banks over the track and the hills behind the town (load time only)
-                if (street && kind == 0 && (lflag[k] & 2) == 0) // (road margins too: the road meshes cover the road itself)
+                if (street && kind == 0 && !paved && (lflag[k] & 2) == 0) // (road margins too: the road meshes cover the road itself)
                 {
                     float sx = Ground(x + 4f, z) - Ground(x - 4f, z), sz2 = Ground(x, z + 4f) - Ground(x, z - 4f);
                     float st = Smooth((Mathf.Sqrt(sx * sx + sz2 * sz2) * 0.125f - 0.28f) / 0.25f);
