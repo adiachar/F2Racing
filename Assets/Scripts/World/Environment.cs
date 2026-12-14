@@ -39,6 +39,15 @@ public class EnvMark
     public float size = 1;
 }
 
+// a far city on the horizon, past the real terrain (FarSkyline.cs draws its towers in the horizon band's own mesh: no
+// draw call of its own): the true compass bearing (deg, 0 = north) and distance (km) of its centre from the circuit,
+// its width across the line of sight and depth along it (km), the tallest tower (m), how many towers, its ground (m above sea)
+public class FarCity
+{
+    public float bearing, km, width = 1.5f, depth = 1f, tallest = 200f, ground = 150f;
+    public int towers = 24, seed = 1;
+}
+
 public class EnvDef
 {
     // ground palette (albedo): main cover, second tone in patches, bare soil / rock / sand on high ground
@@ -69,6 +78,7 @@ public class EnvDef
     public Color[] walls;                                         // wall colours of town rows and blocks (null = the default four)
     public bool yachts;
     public EnvMark[] marks;
+    public FarCity[] cities;                                      // far skylines on the horizon (FarSkyline.cs), null = none
     // what the car paint reflects below the horizon, and the ambient light from the ground
     public Color groundRefl = new Color(0.13f, 0.16f, 0.12f);
     public Color water = new Color(0.03f, 0.13f, 0.16f); // harbour / sea / lake base colour (Waterfront.WaterMaterial)
@@ -187,6 +197,9 @@ public static class Environment
             marks = new[] { new EnvMark { kind = MarkKind.Tower, s = 4700, side = 2, off = 85 } }, // the observation tower in the arc of T16-T18
             groundRefl = C(0.15f, 0.17f, 0.12f),
             water = C(0.03f, 0.09f, 0.09f), // (stock ponds: dark green-black in the aerials, not sea teal)
+            // downtown Austin, seen from the circuit: 18 km to the north-west (true bearing 325 deg), ~1.6 km of towers
+            // across, the tallest just over 300 m; its foot hides behind the low ridge 11 km out, like the real view
+            cities = new[] { new FarCity { bearing = 325f, km = 18.1f, width = 1.7f, depth = 1.2f, tallest = 305f, ground = 150f, towers = 30, seed = 7 } },
         },
         // Hungaroring: a dusty natural bowl. Sun-bleached yellow-green banks the crowd sits on, some trees on the rim.
         ["budapest"] = new EnvDef

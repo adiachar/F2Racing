@@ -35,7 +35,8 @@
 // rain hides it), then the colour grade like every world shader.
 // Low relief (a far tree line on the flat) gets less contrast. Without real terrain (procedural land) the band's body
 // goes down to the horizon instead of the grid-edge foot.
-// Cost: one draw call, 7.9k vertices / 6.6-12.3k triangles of a thin band, a pass-through fragment shader on sky pixels.
+// Far cities (EnvDef.cities, Austin's downtown): seeded towers in the same mesh, between the far and the near ridge.
+// Cost: one draw call, 7.9k vertices / 6.6-12.3k triangles of a thin band (+4 a far-city tower), a pass-through fragment shader on sky pixels.
 using System;
 using FormulaSim;
 using UnityEngine;
@@ -186,7 +187,9 @@ public static class FarSkyline
         SmoothLog(haze, ok, 0, n); SmoothLog(haze, ok, n, n);
 
         // ---------------------------------------------------------------- the mesh
-        int nv = n * (Rows + Rows - 1);
+        int nv0 = n * (Rows + Rows - 1);
+        var towers = Towers(d, Environment.Cur != null ? Environment.Cur.cities : null, fog);
+        int nv = nv0 + towers.Count * 8;
         var pos = new Vector3[nv]; var col = new Vector4[nv]; var hz = new Vector3[nv];
         var rowsB = new float[Rows]; var fadeB = new float[] { 0f, 0f, 0f, 0.3f, 1f, 1f };
         var flat = new bool[2 * n];
@@ -240,6 +243,8 @@ public static class FarSkyline
                     tri.Add(a0); tri.Add(b0); tri.Add(a1); tri.Add(a1); tri.Add(b0); tri.Add(b1);
                 }
             }
+            // the far cities between the far ridge (layer b, behind them) and the near one (layer a, in front of their foot)
+            if (l == 1) CityMesh(towers, nv0, pos, col, hz, tri);
         }
         if (mesh != null) UnityEngine.Object.Destroy(mesh);
         mesh = new Mesh { name = "FarSkyline" };
@@ -268,6 +273,75 @@ public static class FarSkyline
         mr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
         mr.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
         return go;
+    }
+
+    // ---------------------------------------------------------------- far cities (EnvDef.cities)
+    // A skyline on the horizon past the real terrain (Austin's downtown, 18 km from the circuit): every tower a flat
+    // upright quad in the band's direction space (bearing span, elevation of its foot and top with the Earth's curvature
+    // and refraction as skyline.py), a narrower setback quad on top of some; seeded, generic boxes (no real building).
+    // Hazed by its distance like the ridges, a little more at the foot (the dust layer over the land); the farthest
+    // towers drawn first. Drawn after the far ridge and before the near one, so a ridge in front hides the city's foot.
+    // Cost: in the band's mesh and draw call, 4 triangles a tower (~120 for a city of 30).
+    struct Tower { public float brg, half, foot, top, cut, cutHalf, km; public Color c, cTop; }
+    static readonly Color[] Facade = { new Color(0.50f, 0.56f, 0.62f), new Color(0.63f, 0.65f, 0.67f), new Color(0.74f, 0.72f, 0.68f),
+                                       new Color(0.40f, 0.45f, 0.52f), new Color(0.82f, 0.81f, 0.78f), new Color(0.56f, 0.58f, 0.60f),
+                                       new Color(0.68f, 0.62f, 0.54f) };
+    static System.Collections.Generic.List<Tower> Towers(Data d, FarCity[] cities, Color fog)
+    {
+        var list = new System.Collections.Generic.List<Tower>();
+        if (cities == null) return list;
+        float eyeAsl = d.eyeY - d.offset;
+        foreach (var city in cities)
+        {
+            if (city == null || city.towers <= 0 || city.km <= 0.5f) continue;
+            var rnd = new System.Random(city.seed);
+            for (int t = 0; t < city.towers; t++)
+            {
+                // across the line of sight (km, the tall ones towards the middle) and along it
+                float u = (float)rnd.NextDouble(), x = (u - 0.5f) * city.width, y = ((float)rnd.NextDouble() - 0.5f) * city.depth;
+                if (t == 0) { x *= 0.25f; y *= 0.25f; }
+                float edge = Mathf.Abs(x) / Mathf.Max(0.01f, city.width * 0.5f);
+                float h = t == 0 ? city.tallest : city.tallest * (0.16f + 0.62f * Mathf.Pow((float)rnd.NextDouble(), 1.6f)) * (1f - 0.5f * edge * edge);
+                float km = city.km + y, D = km * 1000f, w = 22f + 30f * (float)rnd.NextDouble();
+                var tw = new Tower { km = km };
+                tw.brg = d.north + city.bearing + Mathf.Atan2(x, km) * Mathf.Rad2Deg;
+                tw.half = Mathf.Atan2(w * 0.5f, D) * Mathf.Rad2Deg;
+                float drop = D / (2f * 6371000f) * 0.87f * Mathf.Rad2Deg; // (curvature with refraction, as skyline.py)
+                tw.foot = Mathf.Atan2(city.ground - 30f - eyeAsl, D) * Mathf.Rad2Deg - drop; // (30 m under its ground: no gap)
+                tw.top = Mathf.Atan2(city.ground + h - eyeAsl, D) * Mathf.Rad2Deg - drop;
+                // a setback crown on some (the top 10-18 %, 55-75 % as wide)
+                tw.cut = rnd.NextDouble() < 0.4 ? tw.top - (tw.top - tw.foot) * (0.10f + 0.08f * (float)rnd.NextDouble()) : tw.top;
+                tw.cutHalf = tw.half * (0.55f + 0.2f * (float)rnd.NextDouble());
+                Color fc = Facade[rnd.Next(Facade.Length)] * (0.88f + 0.22f * (float)rnd.NextDouble());
+                tw.c = Div(fc.linear, fog); tw.cTop = Div((fc * 1.08f).linear, fog); // (the sky in the glass near the top)
+                list.Add(tw);
+            }
+        }
+        list.Sort((a, b) => b.km.CompareTo(a.km)); // the farthest first
+        return list;
+    }
+    static void CityMesh(System.Collections.Generic.List<Tower> towers, int v0, Vector3[] pos, Vector4[] col, Vector3[] hz, System.Collections.Generic.List<int> tri)
+    {
+        int v = v0;
+        foreach (var tw in towers)
+        {
+            bool step = tw.cut < tw.top;
+            for (int part = 0; part < 2; part++)
+            {
+                float y0 = part == 0 ? tw.foot : tw.cut, y1 = part == 0 ? tw.cut : tw.top, hw = part == 0 ? tw.half : tw.cutHalf;
+                if (part == 1 && !step) { y0 = y1 = tw.top; hw = 0f; } // (no setback: a degenerate quad, left out below)
+                float a0 = (tw.brg - hw) * Mathf.Deg2Rad, a1 = (tw.brg + hw) * Mathf.Deg2Rad;
+                float t0 = Mathf.Tan(y0 * Mathf.Deg2Rad), t1 = Mathf.Tan(y1 * Mathf.Deg2Rad);
+                pos[v] = new Vector3(Mathf.Sin(a0), t0, Mathf.Cos(a0)); pos[v + 1] = new Vector3(Mathf.Sin(a1), t0, Mathf.Cos(a1));
+                pos[v + 2] = new Vector3(Mathf.Sin(a0), t1, Mathf.Cos(a0)); pos[v + 3] = new Vector3(Mathf.Sin(a1), t1, Mathf.Cos(a1));
+                Color lo = part == 0 ? tw.c : tw.cTop, hi = tw.cTop;
+                col[v] = col[v + 1] = new Vector4(lo.r, lo.g, lo.b, 1f); col[v + 2] = col[v + 3] = new Vector4(hi.r, hi.g, hi.b, 1f);
+                // (haze km, fade towards the haze colour: a little at the foot, the dust layer; parallax km)
+                hz[v] = hz[v + 1] = new Vector3(tw.km, part == 0 ? 0.3f : 0f, tw.km); hz[v + 2] = hz[v + 3] = new Vector3(tw.km, 0f, tw.km);
+                if (y1 > y0 && hw > 0f) { tri.Add(v); tri.Add(v + 2); tri.Add(v + 1); tri.Add(v + 1); tri.Add(v + 2); tri.Add(v + 3); }
+                v += 4;
+            }
+        }
     }
 
     static bool SameAsB(Data d, int i)
