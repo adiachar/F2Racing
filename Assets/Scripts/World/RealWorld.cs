@@ -113,6 +113,7 @@ public static partial class RealWorld
         public bool gardens;           // residential land: gardens, garden trees and paved yards; industrial land: asphalt yards
         public Color[] fields;         // farmland colours (null: the default mix, with ripe wheat and ploughed soil)
         public float woods;            // > 0: the deep woods a dark, crown-textured canopy (this much of the leaf colour)
+        public float floorCrowns = 0.5f; // with woods: share of the canopy over the forest floor among the planted edge trees
     }
     static Color C(float r, float g, float b) => new Color(r, g, b);
     static readonly Color[] Greys = { C(0.86f, 0.86f, 0.85f), C(0.78f, 0.80f, 0.82f), C(0.88f, 0.86f, 0.80f), C(0.70f, 0.74f, 0.78f), C(0.82f, 0.78f, 0.72f) };
@@ -3401,7 +3402,7 @@ public static partial class RealWorld
                             cw = Mathf.Max(Smooth((ef - canFrom) / 16f), Smooth(ef / 10f) * (1f - pl));
                         }
                     }
-                    if (sty.woods > 0f) fl = Color.Lerp(fl, Crowns(x, z) * (sty.woods * 0.8f), 0.5f); // (darker moss under the edge trees)
+                    if (sty.woods > 0f) fl = Color.Lerp(fl, Crowns(x, z) * (sty.woods * 0.8f), sty.floorCrowns); // (RealWorldAerial.cs)
                     if (cw > 0f) fl = Color.Lerp(fl, sty.woods > 0f ? Crowns(x, z) * sty.woods : Color.Lerp(leafA, leafB, env.tree2Share * n2) * (1.0f + 0.22f * n1), cw);
                     c = Color.Lerp(c, fl, fm);
                     if (fm > 0.35f && a < 170) a = 170;
