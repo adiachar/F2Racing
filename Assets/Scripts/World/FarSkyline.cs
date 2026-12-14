@@ -26,7 +26,8 @@
 // terrain's edge anywhere on the lap (the angles were measured from the centre, at the mean track height + 5 m).
 // Rows per bearing: a 0.06-degree feather above the crest (soft, anti-aliased ridge line), a faintly lighter crest, the
 // body, then a fade to the fog colour at the foot (the land at the grid edge) and, for layer b, a fog-coloured strip
-// down to 1.5 degrees below the horizon that fills any gap between the drawn land and the band. Layer a is drawn over
+// down to 40 degrees below the horizon that fills any gap between the drawn land and the band (from an aerial camera
+// the terrain's edge drops far under the band's foot; the shader also fades the ridges into the haze from the air). Layer a is drawn over
 // layer b (same mesh, later triangles).
 // Colour (vertex data): the ridge's land colour (forest / farmland / rock / Mediterranean scrub by height and slope,
 // snow on the Alps' high peaks, a slow variation along the ring, darker towards the sun) as a multiplier of a
@@ -45,7 +46,7 @@ public static class FarSkyline
 {
     const int Rows = 6;                      // per bearing and layer (layer a uses the first 5)
     const float Feather = 0.06f;             // degrees: alpha 0 -> 1 above the crest
-    const float BaseBelow = 1.5f;            // degrees below min(foot, horizon): the bottom of layer b's fog strip
+    const float FogStripTo = -40f;           // degrees: the bottom of layer b's fog strip (fills down to the terrain from the air)
     static readonly Color FogRef = new Color(0.62f, 0.76f, 0.90f); // the haze the land colours are measured against (sRGB, as Sky.cs)
 
     sealed class Data
@@ -211,7 +212,9 @@ public static class FarSkyline
                 rowsB[2] = top - Mathf.Min(0.3f, 0.25f * ht);
                 rowsB[3] = Mathf.Min(foot + 0.5f * ht, rowsB[2]);
                 rowsB[4] = foot;
-                rowsB[5] = Mathf.Min(foot, 0f) - BaseBelow;
+                // (the fog strip reaches far down: from an aerial camera the drawn terrain's edge drops ~10-15 degrees under
+                // the band's foot, and the gap between them showed the sky; the terrain covers the strip everywhere else)
+                rowsB[5] = FogStripTo;
                 // low relief (a far tree line on the flat): less contrast, so the horizon is a soft line, not a dark rim
                 // over the fogged land in front
                 float relief = 0.35f + 0.65f * SS(0.1f, 1f, ht);
@@ -337,7 +340,8 @@ public static class FarSkyline
                 Color lo = part == 0 ? tw.c : tw.cTop, hi = tw.cTop;
                 col[v] = col[v + 1] = new Vector4(lo.r, lo.g, lo.b, 1f); col[v + 2] = col[v + 3] = new Vector4(hi.r, hi.g, hi.b, 1f);
                 // (haze km, fade towards the haze colour: a little at the foot, the dust layer; parallax km)
-                hz[v] = hz[v + 1] = new Vector3(tw.km, part == 0 ? 0.3f : 0f, tw.km); hz[v + 2] = hz[v + 3] = new Vector3(tw.km, 0f, tw.km);
+                // (a negative haze distance marks a city tower for the shader: it keeps some contrast from the air)
+                hz[v] = hz[v + 1] = new Vector3(-tw.km, part == 0 ? 0.3f : 0f, tw.km); hz[v + 2] = hz[v + 3] = new Vector3(-tw.km, 0f, tw.km);
                 if (y1 > y0 && hw > 0f) { tri.Add(v); tri.Add(v + 2); tri.Add(v + 1); tri.Add(v + 1); tri.Add(v + 2); tri.Add(v + 3); }
                 v += 4;
             }
