@@ -287,8 +287,11 @@ public static partial class RealWorld
                 // the circuit grounds (the land cover's "urban" background, polygon 0) mown lawn, the towns' roofs past the
                 // drawn budget, industrial yards as asphalt, the pine and holm-oak woods a dark canopy, field-edge tree lines,
                 // race-day car parks
-                s.fields = new[] { C(0.32f, 0.47f, 0.18f), C(0.27f, 0.43f, 0.16f), C(0.36f, 0.49f, 0.20f), C(0.24f, 0.39f, 0.15f), C(0.30f, 0.45f, 0.19f),
-                                   C(0.38f, 0.48f, 0.22f), C(0.28f, 0.41f, 0.18f), C(0.33f, 0.44f, 0.21f), C(0.42f, 0.33f, 0.25f) };
+                // (measured from the air, High, afternoon: a field's blue below ~0.2 comes out at 0-15 on the screen, neon
+                // yellow-green; these land between 58, 98, 48 and 112, 138, 62, the ploughed one 118, 88, 62)
+                s.fields = new[] { C(0.28f, 0.415f, 0.255f), C(0.26f, 0.39f, 0.245f), C(0.33f, 0.45f, 0.27f), C(0.23f, 0.345f, 0.25f), C(0.31f, 0.43f, 0.25f),
+                                   C(0.355f, 0.46f, 0.285f), C(0.27f, 0.395f, 0.275f), C(0.30f, 0.40f, 0.26f), C(0.25f, 0.37f, 0.23f), C(0.32f, 0.44f, 0.26f),
+                                   C(0.37f, 0.315f, 0.285f) };
                 s.tram = 0.1f; s.hedges = 0.5f; s.mow = 0.05f; s.pasture = true; s.paintCars = true; s.lawnRes = true;
                 s.roofPrints = true; s.gardens = true; s.woods = 0.6f; break;
             case "spielberg":

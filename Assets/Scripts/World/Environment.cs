@@ -222,13 +222,16 @@ public static class Environment
         // valley read yellow and empty, Adi Dec 14: "keep it green".)
         ["catalunya"] = new EnvDef
         {
-            grass = C(0.26f, 0.42f, 0.16f), dry = C(0.31f, 0.42f, 0.17f), soil = C(0.48f, 0.42f, 0.33f), patch = 0.3f, patchScale = 110,
+            // (a natural green with blue in it: the land map takes the palette as it is, and the warm light and the grade crush a
+            // low blue, so 0.16 came out neon yellow-green (78, 135, 8) from the air; this lands near 88, 128, 52. The verges
+            // near the track (EnvTex.Lawn) keep their own natural ratio either way)
+            grass = C(0.27f, 0.40f, 0.27f), dry = C(0.30f, 0.40f, 0.25f), soil = C(0.47f, 0.44f, 0.39f), patch = 0.3f, patchScale = 110,
             rough = 9, roughScale = 240, rise = 14, riseDist = 280,
             // (holm oak and plane trees as the second species, not knee-high scrub: from above the scrub's crossed cards read
             // as black X marks on the ground; same tree count and cards)
             tree = TreeKind.Pine, tree2 = TreeKind.Broadleaf, tree2Share = 0.4f, treeMul = 1.8f, treeNear = 36, treeFar = 480, clump = 0.2f,
             canopy = 8, canopyAt = 64, cover = 0.26f, poplar = 0.08f,
-            leaf = C(0.16f, 0.31f, 0.13f), leaf2 = C(0.22f, 0.37f, 0.15f), trunk = C(0.42f, 0.30f, 0.22f),
+            leaf = C(0.15f, 0.30f, 0.16f), leaf2 = C(0.21f, 0.36f, 0.19f), trunk = C(0.42f, 0.30f, 0.22f),
             rings = new[]
             {
                 new EnvRing { dist = 500, depth = 200, hMin = 40, hVar = 55, jag = 0.2f, low = C(0.21f, 0.31f, 0.15f), top = C(0.31f, 0.37f, 0.21f) },
