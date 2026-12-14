@@ -3400,8 +3400,9 @@ public static partial class RealWorld
                             cw = Mathf.Max(Smooth((ef - canFrom) / 16f), Smooth(ef / 10f) * (1f - pl));
                         }
                     }
-                    if (sty.woods > 0f) fl = Color.Lerp(fl, Crowns(x, z) * (sty.woods * 0.8f), sty.floorCrowns); // (RealWorldAerial.cs)
-                    if (cw > 0f) fl = Color.Lerp(fl, sty.woods > 0f ? Crowns(x, z) * sty.woods : Color.Lerp(leafA, leafB, env.tree2Share * n2) * (1.0f + 0.22f * n1), cw);
+                    Color cr = sty.woods > 0f ? Crowns(x, z) * sty.woods : default; // (RealWorldAerial.cs)
+                    if (sty.woods > 0f) fl = Color.Lerp(fl, cr * 0.8f, sty.floorCrowns);
+                    if (cw > 0f) fl = Color.Lerp(fl, sty.woods > 0f ? cr : Color.Lerp(leafA, leafB, env.tree2Share * n2) * (1.0f + 0.22f * n1), cw);
                     c = Color.Lerp(c, fl, fm);
                     if (fm > 0.35f && a < 170) a = 170;
                     if (fm > 0.35f && cw > 0.5f) a = 255;
