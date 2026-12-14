@@ -605,10 +605,10 @@ public sealed class SeasonUI
             UiKit.Text(tr, nm, UiKit.HeavyItalic, 8.6f, on ? UiKit.Fg : UiKit.InkSub, TextAnchor.MiddleCenter);
             x += w + U(3);
         }
-        float aw = UiKit.LinkWidth("All", null, 9.5f) + U(14);
-        if (UiKit.Link(new Rect(x + U(4), y + U(10), aw, U(28)), "All  \u203a", null, true, 9.5f, TextAnchor.MiddleLeft)) { full = true; tab = hubTeams ? 1 : 0; }
+        float aw = UiKit.LinkWidth("All", null, 8.6f) + U(14), kw = UiKit.Width(UiKit.Caps("Standings"), UiKit.Heavy, 7.6f * 0.92f);
+        if (UiKit.Link(new Rect(lx + kw + U(8), y - U(8), aw, U(28)), "All  \u203a", null, true, 8.6f, TextAnchor.MiddleLeft)) { full = true; tab = hubTeams ? 1 : 0; }
         float rx = r.xMax - UiKit.SlantW(U(30), UiKit.SkewPanel) - U(14);
-        UiKit.Text(new Rect(rx - iw, y - U(4), iw, U(34)), statPos, UiKit.HeavyItalic, 28f, UiKit.Fg, TextAnchor.MiddleRight);
+        UiKit.Text(new Rect(rx - iw, y - U(2), iw, U(30)), statPos, UiKit.HeavyItalic, 24f, UiKit.Fg, TextAnchor.MiddleRight);
         UiKit.Text(new Rect(rx - iw, y + U(28), iw, U(12)), statPts, UiKit.Heavy, 8f, UiKit.InkSub, TextAnchor.MiddleRight);
         float top = y + U(44);
         UiKit.Text(new Rect(Lean(r, top + U(5)) + U(14), top - U(2), iw, U(12)), statGap, UiKit.Body, UiKit.Fit(statGap, UiKit.Body, 8f, iw, 6f), UiKit.InkSub);

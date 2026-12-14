@@ -152,10 +152,10 @@ public sealed partial class MenuUI
         float kx = LeanL(r, y + U(7)) + U(13);
         UiKit.Kicker(new Rect(kx, y, iw, U(14)), DailyNum[pos], 7.8f);
         string state = claimed ? "\u2713  CLAIMED" : done ? "\u2713  DONE" : null;
-        if (state != null) UiKit.Text(new Rect(kx, y, iw, U(14)), state, UiKit.Heavy, 7.4f, claimed ? UiKit.InkSub : ChGreen, TextAnchor.MiddleRight);
-        y += U(22);
-        float is0 = Mathf.Clamp(r.height - U(96), U(18), U(30));
-        ChIcon(new Rect(LeanL(r, y + is0 * 0.5f) + U(12), y, is0, is0), done ? IcCheck : it.kind, claimed ? UiKit.InkSub : done ? ChGreen : UiKit.Fg);
+        if (state != null) UiKit.Text(new Rect(LeanL(r, y + U(21)) + U(13), y + U(14), iw, U(12)), state, UiKit.Heavy, 7.4f, claimed ? UiKit.InkSub : ChGreen);
+        // the kind's icon, big, in the top right corner (clear of the title)
+        float is0 = Mathf.Clamp(r.height * 0.3f, U(22), U(34)), ix = r.xMax - UiKit.SlantW(U(12) + is0 * 0.5f, sk) - U(12) - is0;
+        ChIcon(new Rect(ix, r.y + U(10), is0, is0), done ? IcCheck : it.kind, claimed ? UiKit.InkSub : done ? ChGreen : UiKit.Fg);
         // the title (up to two lines) sits above the bar row; the reward row at the bottom
         float ry = r.yMax - U(26), my = ry - U(14), ty = my - U(34);
         Color ink = claimed ? UiKit.InkSub : UiKit.Fg;
@@ -182,7 +182,7 @@ public sealed partial class MenuUI
         bool pic = r.width >= U(380);   // narrow (4:3): the rows take the whole banner, no picture
         if (pic) UiKit.PhotoRight(r, UiKit.PhotoWeekly, 0.9f);
         float y = r.y + U(10);
-        float lx = LeanL(r, y + U(7)) + U(14), cw = pic ? Mathf.Min(r.width * 0.56f, r.width - U(40)) : r.width - UiKit.SlantW(r.height, UiKit.SkewPanel) - U(28);
+        float lx = LeanL(r, y + U(7)) + U(14), cw = pic ? Mathf.Min(r.width * 0.5f, r.width - r.height * 1000f / 260f * 0.72f) : r.width - UiKit.SlantW(r.height, UiKit.SkewPanel) - U(28);
         ChIcon(new Rect(lx, y - U(1), U(14), U(14)), IcCalendar, UiKit.InkSub);
         UiKit.Kicker(new Rect(lx + U(19), y, cw, U(14)), "Weekly", 8.2f);
         UiKit.Text(new Rect(lx + U(19), y, cw - U(19), U(14)), Challenges.WeeklyLeft, UiKit.Medium, 8.2f, UiKit.InkSub, TextAnchor.MiddleRight);

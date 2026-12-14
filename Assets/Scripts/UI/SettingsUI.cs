@@ -581,7 +581,7 @@ public sealed class SettingsUI
         float p = UiKit.Smooth(id ^ 0x3A000000, held ? 1f : 0f, 26f);
         bool hit = Btn(hr, id, null, LookGhost);
         UiKit.Slant(r, Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), sk);
-        if (photo && r.height * 600f / 244f <= r.width * 0.72f) UiKit.PhotoRight(r, UiKit.PhotoCamera, 0.9f);   // narrow: no picture over the name
+        if (photo && r.height * 600f / 244f <= r.width * 0.92f) UiKit.PhotoRight(r, UiKit.PhotoCamera, 0.9f);   // narrow: no picture over the name
         float iw = r.width - UiKit.SlantW(r.height, sk) - S(24);
         float gs = Mathf.Min(S(22), r.height * 0.22f), gy = r.y + S(14);
         UiKit.Glyph(new Rect(Lean(r, gy + gs * 0.5f) + S(14), gy, gs, gs), tabGlyph[t], UiKit.Fg);
