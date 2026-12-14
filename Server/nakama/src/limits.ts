@@ -48,3 +48,22 @@ function limitRoomCode(nk: nkruntime.Nakama, who: string): boolean {
 function limitInvite(nk: nkruntime.Nakama, who: string): boolean {
     return overLimit(nk, who, "inv60", 20, 60) || overLimit(nk, who, "invd", 500, 86400);
 }
+// ranked (ranked.ts): the rank and the boards (the ranked page asks for both when it opens, and after a race)
+function limitRank(nk: nkruntime.Nakama, who: string): boolean {
+    return overLimit(nk, who, "rnk10", 12, 10) || overLimit(nk, who, "rnkh", 900, 3600);
+}
+// driver card (card.ts): reading cards (a grid of players can ask for many), setting your own, photo reports
+function limitCard(nk: nkruntime.Nakama, who: string): boolean {
+    return overLimit(nk, who, "crd10", 30, 10) || overLimit(nk, who, "crdh", 2000, 3600);
+}
+function limitReport(nk: nkruntime.Nakama, who: string): boolean {
+    return overLimit(nk, who, "rpt60", 5, 60) || overLimit(nk, who, "rptd", 30, 86400);
+}
+// player search (search.ts): typing in the search box (the game waits for a pause in typing) and the online list
+function limitSearch(nk: nkruntime.Nakama, who: string): boolean {
+    return overLimit(nk, who, "srch10", 15, 10) || overLimit(nk, who, "srchh", 600, 3600);
+}
+// friends (friends.ts): requests, accepts, declines and removes
+function limitFriend(nk: nkruntime.Nakama, who: string): boolean {
+    return overLimit(nk, who, "frd60", 20, 60) || overLimit(nk, who, "frdd", 200, 86400);
+}

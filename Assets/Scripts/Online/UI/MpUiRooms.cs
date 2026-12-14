@@ -335,6 +335,17 @@ static class MpUiRooms
 
     internal static void DrawLobby(bool results)
     {
+        // the invite sheet takes every touch and key while open: the room under it sees them as used
+        var ev = Event.current; var et = ev.type;
+        bool block = inviteOpen && MpUiPlayers.Blocks(et);
+        if (block) ev.type = EventType.Used;
+        DrawRoom(results);
+        if (block) ev.type = et;
+        if (inviteOpen && Mp.Rooms.Lobby != null && MpScreens.Cur != MpScreens.Page.Rooms) InviteSheet(Mp.Rooms.Lobby);
+    }
+
+    static void DrawRoom(bool results)
+    {
         Hook();
         var rooms = Mp.Rooms;
         var l = rooms.Lobby;
@@ -352,7 +363,7 @@ static class MpUiRooms
         {
             UiKit.Text(new Rect(x0, y, U(220), U(22)), gridHead, UiKit.HeavyItalic, 17f, UiKit.Fg);
             UiKit.Text(new Rect(x0, y + U(21), x1 - x0 - U(96), U(12)), gridInfo, UiKit.Heavy, UiKit.Fit(gridInfo, UiKit.Heavy, 8f, x1 - x0 - U(96), 6.5f), UiKit.InkSub);
-            if (UiKit.SlantButton(new Rect(x1 - U(88), y + U(2), U(84), U(26)), "+ Invite", UiKit.Chosen, false, 9.5f)) inviteOpen = true;
+            if (UiKit.SlantButton(new Rect(x1 - U(88), y + U(2), U(84), U(26)), "+ Invite", UiKit.Chosen, false, 9.5f)) OpenInvite();
             Grid(new Rect(x0, y + U(40), x1 - x0, f.foot - y - U(46)), l);
             // the action row
             float ay = f.actY - U(18);
@@ -390,8 +401,7 @@ static class MpUiRooms
         if (NoteOn) UiKit.Text(new Rect(x0, f.actY - U(44), x1 - x0, U(14)), note, UiKit.Semi, 9f, UiKit.BadInk, TextAnchor.MiddleRight);
         MpUi.Chat(chatR, l, rooms, "Room chat", chatCount);
         var e = Event.current;
-        if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape) { e.Use(); if (inviteOpen) inviteOpen = false; else { rooms.Leave(); MpScreens.Go(MpScreens.Page.Rooms, MpScreens.Page.Rooms); } }
-        if (inviteOpen) InviteCard(l);
+        if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape) { e.Use(); rooms.Leave(); MpScreens.Go(MpScreens.Page.Rooms, MpScreens.Page.Rooms); }
     }
 
     // the grid: two staggered columns like a real grid, pole on the left
@@ -466,16 +476,56 @@ static class MpUiRooms
         }
     }
 
-    static void InviteCard(MpLobby l)
+    // ---- "+ Invite": the room code, friends (online first) with Invite on each, and a search for any driver
+    static string inviteTyped = "", inviteRoom = "";
+    static bool inviteSearch;
+    static void OpenInvite()
     {
-        UiKit.Rect(new Rect(0, 0, Screen.width, Screen.height), UiKit.A(Color.black, 0.55f));
-        var c = new Rect(Screen.width * 0.5f - U(160), Screen.height * 0.5f - U(80), U(320), U(160));
-        UiKit.Slant(c, UiKit.ChipHi, UiKit.SkewPanel);
-        float s = UiKit.SlantW(c.height, UiKit.SkewPanel), x = c.x + s + U(10), w = c.width - 2f * s - U(20);
-        UiKit.Text(new Rect(x, c.y + U(14), w, U(22)), "INVITE FRIENDS", UiKit.HeavyItalic, 15f, UiKit.Fg);
-        UiKit.Text(new Rect(x, c.y + U(36), w, U(14)), "Friends join with this room code:", UiKit.Body, 9f, UiKit.InkSub);
-        UiKit.Text(new Rect(x, c.y + U(54), w, U(40)), l.InviteCode, UiKit.HeavyItalic, 30f, UiKit.Fg);
-        UiKit.Text(new Rect(x, c.y + U(96), w, U(14)), "Invites from your friends list come next.", UiKit.Body, 8.4f, UiKit.InkMuted);
-        if (UiKit.Link(new Rect(x, c.yMax - U(46), U(90), U(44)), "Close", null, true, 10f)) inviteOpen = false;
+        inviteOpen = true; inviteTyped = ""; inviteSearch = false; GUIUtility.keyboardControl = 0;
+        var l = Mp.Rooms.Lobby;
+        string room = l != null ? l.Room.Id : "";
+        if (room != inviteRoom) { inviteRoom = room; Mp.Players.ClearInvited(); }
+        Mp.Players.Type("");
+        if (!Mp.TestRooms) Mp.Players.LoadFriends();
+    }
+    internal static void ShotInvite() { OpenInvite(); }
+
+    static string inviteHead = ""; static int inviteVer = -1;
+    static void InviteSheet(MpLobby l)
+    {
+        var p = Mp.Players;
+        if (p.Version != inviteVer)
+        {
+            inviteVer = p.Version;
+            inviteHead = inviteSearch ? "RESULTS  ·  " + p.Results.Count : "FRIENDS  ·  " + p.FriendsOnline + " ONLINE";
+        }
+        var e = Event.current;
+        if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape) { e.Use(); inviteOpen = false; return; }
+        UiKit.Rect(new Rect(0, 0, Screen.width, Screen.height), UiKit.A(UiKit.Paper, 0.8f));
+        var s = UiKit.Safe;
+        float w = Mathf.Min(U(360), s.width - U(40)), h = s.height - U(56);
+        var c = new Rect(s.center.x - w * 0.5f, s.y + U(28), w, h);
+        UiKit.Rect(c, UiKit.Paper);                       // the page's own colour: the field and the rows stand out on it
+        UiKit.Outline(c, UiKit.Chosen, 0f, Mathf.Max(1f, U(1f)));
+        float x = c.x + U(18), iw = c.width - U(36), y = c.y + U(14);
+        UiKit.Text(new Rect(x, y, iw, U(22)), "INVITE FRIENDS", UiKit.HeavyItalic, 14f, UiKit.Fg);
+        if (l.InviteCode.Length > 0)
+        {
+            UiKit.Kicker(new Rect(x, y - U(2), iw, U(10)), "Room code", 6.8f, TextAnchor.UpperRight);
+            UiKit.Text(new Rect(x, y + U(7), iw, U(18)), l.InviteCode, UiKit.HeavyItalic, 12f, UiKit.Fg, TextAnchor.MiddleRight);
+        }
+        y += U(30);
+        string t = MpUi.Field(new Rect(x, y, iw, U(28)), inviteTyped, 16, "Search any driver", 10.5f);
+        if (t != inviteTyped) { inviteTyped = t; inviteSearch = t.Trim().Length > 0; p.Type(t); inviteVer = -1; }
+        y += U(36);
+        UiKit.Kicker(new Rect(x, y, iw, U(12)), inviteHead, 7.6f);
+        y += U(14);
+        var list = inviteSearch ? p.Results : p.FriendsList;
+        var lr = new Rect(x - U(8), y, iw + U(8), c.yMax - U(40) - y);
+        MpUiPlayers.Rows(lr, list, null, null, 2, !inviteSearch);
+        if (list.Count == 0 || (!inviteSearch && p.Friends == 0))
+            UiKit.Text(new Rect(x, y + U(4), iw, U(30)), inviteSearch ? (p.Problem.Length > 0 ? p.Problem : p.Busy ? "Searching..." : "No driver by that name or ID")
+                : "No friends yet. Search a driver, or share the room code.", UiKit.Semi, 9f, UiKit.InkMuted, TextAnchor.UpperLeft, true);
+        if (UiKit.Link(new Rect(x, c.yMax - U(38), U(90), U(36)), "‹  Close", null, true, 10f)) inviteOpen = false;
     }
 }

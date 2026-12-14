@@ -34,6 +34,8 @@ Ranked, driver card, challenges, badges, Players page and friends are on `claude
 | Driver card | drawn once by `UI/MenuCard.cs` / `MenuUI.DriverCard`; lobby, results and Players page reuse it | `Server/nakama/src/card.ts` (look, career numbers, photo, report and hide) | Menus (drawing), Multiplayer (data) |
 | Player search, online now, online status, appear offline | `Online/Net/MpPlayers.cs` (data), `Online/UI/MpUiPlayers.cs` (Players page) | `Server/nakama/src/search.ts` | Multiplayer |
 | Friends (request, accept, decline, remove) | `Online/Net/MpPlayers.cs`, `Online/UI/MpUiPlayers.cs` | `Server/nakama/src/friends.ts` (Nakama's friend graph) | Multiplayer |
+| Online presence (online, racing, away in background, appear offline) | `Online/MpUnity.cs` (MpPause, Mp.HideOnline), `Net/MpRoomsNet.cs` (Hello) | `Server/nakama/src/search.ts` (playerOnline), `rooms.ts` (mp_hello, racing flag) | Multiplayer |
+| Placeholder drivers (12, temporary; always offline, off ranked, no friends or invites) | none on the phone (they are ordinary rows; `closed` hides the buttons) | `Server/nakama/src/placeholder.ts` (env PLACEHOLDERS=0 removes them all) | Multiplayer |
 | Accounts (guest placeholder account, Google sign-in, delete account) | `Online/Net/MpAccount.cs`, `Online/MpGoogle.cs`, `Online/UI/MpUiSignIn.cs`, `MpUiAccount.cs` | Nakama auth (`Server/deploy`) | Multiplayer |
 | Challenges (daily, weekly, streak) and XP | `Career/Challenges.cs` (logic, save keys), `UI/MenuChallenges.cs` (page), Home chip in `MenuHome.cs` | none (seeded by date) | Menus |
 | Driver rating (DR / SR), levels | `Career/Progression.cs` | none | Menus |
