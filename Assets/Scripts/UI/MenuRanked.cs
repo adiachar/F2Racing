@@ -52,7 +52,11 @@ public sealed partial class MenuUI
         // the medal (dim until there is a rank), the pips of the division under it
         float ms = U(74); var mr = new Rect(px - U(4), card.y + U(26), ms, ms);
         // the rank-up look under the medal: light rays and a glow in the tier's colour (a pre-baked texture: no per-frame cost)
-        float rs = ms * 2.3f; UiKit.Rays(new Rect(mr.center.x - rs * 0.5f, mr.center.y - rs * 0.5f, rs, rs), tc, placed ? 0.55f : 0.18f);
+        // kept inside the card (Adi, Dec 14: the glow spilled past its edge): no bigger than twice the medal's distance to the
+        // nearest edge (the slanted left one measured at the medal's height)
+        float edgeL = card.x + sk * (1f - (mr.center.y - card.y) / card.height);
+        float rs = 2f * Mathf.Min(Mathf.Min(mr.center.x - edgeL, mr.center.y - card.y), card.yMax - mr.center.y) * 0.96f;
+        UiKit.Rays(new Rect(mr.center.x - rs * 0.5f, mr.center.y - rs * 0.5f, rs, rs), tc, placed ? 0.55f : 0.18f);
         if (!placed) UiKit.PushAlpha(0.42f);
         UiKit.Badge(mr, UiKit.BadgeRank + (placed ? Mathf.Clamp(MpRank.Tier, 0, 5) : 0), placed && MpRank.Tier < 5 ? Mathf.Clamp(MpRank.Division, 0, 2) + 1 : -1);
         if (!placed) UiKit.PopAlpha();

@@ -115,18 +115,12 @@ public sealed partial class MenuUI
     static readonly string[] ModeTitle = { "QUICK\nRACE", "RACE\nWEEKEND", "CHAMPION-\nSHIP", "PRACTICE", "MULTI-\nPLAYER" };
     const int ModeOnlineCard = 4; // a panel only: Online is never a game mode (no backend yet; OnlineGate.cs)
     static readonly int[] ModeOrder = { ModeQuick, ModeWeekend, ModeChampionship, ModePractice, ModeOnlineCard }; // the panels, left to right
-    int quickFootKey = -1; string quickFoot = "", quickLaps = "", quickRiv = "";
-    static int glyphLoop = -2, glyphCar, glyphTimer;
-    static readonly string[] WeekendSteps = { "PRACTICE", "QUALI", "RACE" };
+    int quickFootKey = -1; string quickFoot = "";
     string champFoot = ""; float champFrac;
     void DrawModeStep(float x0, float x1, float cTop, float bottom, int map, int riv)
     {
         int qk = lapsIdx * 100 + riv;
-        if (qk != quickFootKey)
-        {
-            quickFootKey = qk; quickFoot = (lapsText[lapsIdx] + "  \u00b7  " + (rivalCounts[riv] == 0 ? "solo" : rivalCounts[riv] + " rivals")).ToUpperInvariant();
-            quickLaps = lapsText[lapsIdx].ToUpperInvariant(); quickRiv = (rivalCounts[riv] == 0 ? "SOLO" : rivalCounts[riv] + " RIVALS");
-        }
+        if (qk != quickFootKey) { quickFootKey = qk; quickFoot = (lapsText[lapsIdx] + "  \u00b7  " + (rivalCounts[riv] == 0 ? "solo" : rivalCounts[riv] + " rivals")).ToUpperInvariant(); }
         PracticeStrings(map, menuCls);
         // the four mode cards (Adi, Dec 9-10: as wide as before, a very narrow gap); Multiplayer is a strip in the action row (DrawPlay)
         // (Adi, Dec 10: "wider, very narrow gap"): the slanted cards overlap their boxes by the slant, so between two cards
@@ -187,52 +181,39 @@ public sealed partial class MenuUI
             UiKit.Slant(new Rect(r.x + sl0 - sb, r.y, r.width - sl0 + sb, bh), UiKit.Team, sk);
             UiKit.PopAlpha();
         }
-        // (Dec 13: pictures, not sentences) a big icon, the name, and icon chips that say what the mode is
-        if (glyphLoop == -2) { glyphLoop = UiKit.GlyphIndex("restart"); glyphCar = UiKit.GlyphIndex("carside"); glyphTimer = UiKit.GlyphIndex("timer"); }
-        float sl = UiKit.SlantW(r.height, sk), px = r.x + sl * 0.5f + U(15), w = r.width - sl - U(28), cx = r.center.x;
-        float isz = U(46), y = r.y + U(26);
-        if (online) UiKit.Glyph(new Rect(cx - isz * 0.5f, y, isz, isz), UiKit.GlyphIndex("headset"), fg);
-        else UiKit.Icon(new Rect(cx - isz * 0.5f, y, isz, isz), ModeIcon(i), fg);
-        y += isz + U(18);
-        string title = ModeTitle[i].Replace("-\n", "").Replace("\n", " ");
-        float ts = UiKit.Fit(title, UiKit.HeavyItalic, 15f, w, 10f);
-        UiKit.Text(new Rect(r.x, y, r.width, U(22)), title, UiKit.HeavyItalic, ts, fg, TextAnchor.MiddleCenter);
-        float chy = r.y + r.height * 0.66f;
-        if (i == ModeQuick)
+        // (Dec 14: Adi liked the earlier cards better: big icon, two-line title, the line that says what it is, the footer)
+        float sl = UiKit.SlantW(r.height, sk), px = r.x + sl * 0.5f + U(15), w = r.width - sl - U(28);
+        float y = r.y + U(17);
+        if (online) UiKit.Glyph(new Rect(px, y, U(25), U(25)), UiKit.GlyphIndex("headset"), fg);
+        else UiKit.Icon(new Rect(px, y, U(25), U(25)), ModeIcon(i), fg);
+        y += U(36);
+        string title = ModeTitle[i];
+        float ts = 18f;
+        if (UiKit.Width("CHAMPION-", UiKit.HeavyItalic, ts) > w) ts = UiKit.Fit("CHAMPION-", UiKit.HeavyItalic, ts, w, 12f);
+        UiKit.Text(new Rect(px, y, w + U(6), U(ts * 2.1f)), title, UiKit.HeavyItalic, ts, fg, TextAnchor.UpperLeft);
+        y += U(ts * (i == ModePractice ? 1.15f : 2.15f)) + U(6);
+        // the description: as big as fits above the footer (sized once per width)
+        float dh = r.yMax - U(36) - y; int dk = Mathf.RoundToInt(w) * 31 + Mathf.RoundToInt(dh);
+        if (descKey[i] != dk)
         {
-            float g = U(14), w1 = UiKit.Width(quickLaps, UiKit.Heavy, 8.7f), w2 = UiKit.Width(quickRiv, UiKit.Heavy, 8.7f), tot = g + U(4) + w1 + U(16) + g + U(4) + w2;
-            float x = cx - tot * 0.5f;
-            UiKit.Glyph(new Rect(x, chy - g * 0.5f, g, g), glyphLoop, fs); x += g + U(4);
-            UiKit.Text(new Rect(x, chy - U(8), w1 + U(4), U(16)), quickLaps, UiKit.Heavy, 8.7f, ff); x += w1 + U(16);
-            UiKit.Glyph(new Rect(x, chy - g * 0.5f, g, g), glyphCar, fs); x += g + U(4);
-            UiKit.Text(new Rect(x, chy - U(8), w2 + U(4), U(16)), quickRiv, UiKit.Heavy, 8.7f, ff);
+            descKey[i] = dk; descSize[i] = 9.4f;
+            while (descSize[i] > 7f && UiKit.Height(ModeDesc[i], UiKit.Body, descSize[i], w) > dh) descSize[i] -= 0.3f;
         }
-        else if (i == ModeWeekend)
+        UiKit.Text(new Rect(px, y, w, dh), ModeDesc[i], UiKit.Body, descSize[i], fs, TextAnchor.UpperLeft, true);
+        // the footer: laps and rivals / the sessions / the career's round with a line / the practice best
+        float fy = r.yMax - U(30);
+        if (i == ModeChampionship)
         {
-            float cw = Mathf.Min(U(52), (w - U(8)) / 3f), chh = U(20), x = cx - (3f * cw + U(8)) * 0.5f;
-            for (int k2 = 0; k2 < 3; k2++)
-            {
-                var c = new Rect(x + k2 * (cw + U(4)), chy - chh * 0.5f, cw, chh);
-                UiKit.Slant(c, Color.Lerp(UiKit.Chosen, UiKit.ChipHi, 0.3f));
-                UiKit.Text(c, WeekendSteps[k2], UiKit.Heavy, UiKit.Fit(WeekendSteps[k2], UiKit.Heavy, 7.4f, cw - U(10), 5.5f), ff, TextAnchor.MiddleCenter);
-            }
-        }
-        else if (i == ModeChampionship)
-        {
-            // the three classes as the first three medals (Rookie, Challenger, Premier) and the season's line under them
-            float ms = U(30), x = cx - (3f * ms + U(12)) * 0.5f;
-            for (int k2 = 0; k2 < 3; k2++) UiKit.Badge(new Rect(x + k2 * (ms + U(6)), chy - ms * 0.6f, ms, ms), UiKit.BadgeRank + k2);
-            float fy = r.yMax - U(30), lw2 = w * 0.42f, lh = Mathf.Max(2f, Mathf.Round(U(3f)));
+            float lw2 = w * 0.42f;
+            float lh = Mathf.Max(2f, Mathf.Round(U(3f)));
             UiKit.Rect(new Rect(px - sl * 0.1f, fy + U(6.5f), lw2, lh), UiKit.PaperTrack);
             if (champFrac > 0.001f) UiKit.Rect(new Rect(px - sl * 0.1f, fy + U(6.5f), lw2 * champFrac, lh), fg);
             UiKit.Text(new Rect(px + lw2 + U(6) - sl * 0.1f, fy, w - lw2 - U(4), U(16)), champFoot, UiKit.Heavy, UiKit.Fit(champFoot, UiKit.Heavy, 8.7f, w - lw2 - U(6), 6.5f), ff);
         }
         else
         {
-            string ft = online ? "RACE REAL DRIVERS" : prBestFoot;
-            float g = U(14), tw = UiKit.Width(ft, UiKit.Heavy, 8.7f), x = cx - (g + U(5) + tw) * 0.5f;
-            UiKit.Glyph(new Rect(x, chy - g * 0.5f, g, g), glyphTimer, fs);
-            UiKit.Text(new Rect(x + g + U(5), chy - U(8), tw + U(4), U(16)), ft, UiKit.Heavy, 8.7f, ff);
+            string ft = online ? "RACE REAL DRIVERS" : i == ModeQuick ? quickFoot : i == ModeWeekend ? "PRACTICE  \u00b7  QUALI  \u00b7  RACE" : prBestFoot;
+            UiKit.Text(new Rect(px - sl * 0.1f, fy, w, U(16)), ft, UiKit.Heavy, UiKit.Fit(ft, UiKit.Heavy, 8.7f, w, 6.5f), ff);
         }
         UiKit.PopAlpha();
         return hit;
