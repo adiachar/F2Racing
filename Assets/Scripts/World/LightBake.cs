@@ -47,6 +47,14 @@ public static class LightBake
     static readonly Color SunWarm = new Color(1.04f, 1f, 0.94f), AmbCool = new Color(0.96f, 0.995f, 1.06f);
     public static Color SunTint => night ? Color.white : SunWarm;
     public static bool Night => night;
+    // the light of open, flat ground in full shade over its light in the sun (per channel, linear): BakeVertex's sky and
+    // sun for an up-facing vertex (TreeShadowPrint: the trees' shadows printed into the land map)
+    public static Color GroundShade(Vector3 towardsSun)
+    {
+        Color amb = Sky * AmbGain, sun = SunCol * Mathf.Max(0f, towardsSun.normalized.y);
+        if (!night) { amb *= AmbCool; sun *= SunWarm; }
+        return new Color(amb.r / Mathf.Max(amb.r + sun.r, 1e-4f), amb.g / Mathf.Max(amb.g + sun.g, 1e-4f), amb.b / Mathf.Max(amb.b + sun.b, 1e-4f), 1f);
+    }
     static Track track;
 
     public static void SetLight(Color sunTimesIntensity, Color sky, bool isNight, float ambGain = 1.32f) { SunCol = sunTimesIntensity; Sky = sky; night = isNight; ambGainDay = ambGain; }
@@ -338,7 +346,8 @@ public static class LightBake
             // load time: the bake of one vertex only reads (the roof map, the height field, the track, the lamps) and
             // writes its own colour, so big meshes are baked in parallel chunks (pure math, no Unity API off the main
             // thread; mesh.colors is set below on the main thread). Each chunk starts its Nearest() search afresh.
-            roofR = mn == "EnvRealLandLod" && roofNT != null ? roofNT : roof; // (the far land twin: no tree shadows)
+            // (the far land twin: no tree shadows; the near land neither once TreeShadowPrint drew them into its colour map)
+            roofR = (mn == "EnvRealLandLod" || (mn == "EnvRealLand" && TreeShadowPrint.Printed)) && roofNT != null ? roofNT : roof;
             if (cards) col = BakeCards(v, n, cuv, foliage, ref hint, ref hint2);
             else if (v.Length >= 2 * BakeChunk)
                 FormulaSim.Par.For(0, (v.Length + BakeChunk - 1) / BakeChunk, ch =>

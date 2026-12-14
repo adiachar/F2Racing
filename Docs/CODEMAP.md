@@ -240,6 +240,7 @@ the circuit and its surroundings, built at load: road, trackside, real-world bui
 - `Trackside.cs` (3208) procedural Grand Prix dressing, built from the circuit data like the rest of the world:
 - `TracksideArt.cs` (1091) the procedural textures the trackside is drawn with (made once per circuit load, no files):
 - `TracksideLod.cs` (66) hides the optional trackside layers (alpha-tested fences, ground decals) when the game is at the
+- `TreeShadowPrint.cs` (222) the trees' sun shadows on the real land, printed into RealWorld's land map at load (along the sun).
 - `VectorFont.cs` (140) a smooth stroke font for the trackside lettering (ad boards, banners, signs, braking boards).
 - `Waterfront.cs` (185) harbour water and tunnels, built from the circuit data (CircuitDef.water*, tunnel*).
 - `WorldBuilder.cs` (1106) builds the circuit and the playground pad from code (no scene editing needed).

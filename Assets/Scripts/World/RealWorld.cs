@@ -3579,6 +3579,13 @@ public static partial class RealWorld
         LandLap("texels");
         SoftEdges(px, lnx, lnz);
         LandLap("soft");
+        // the trees' sun shadows, offset and stretched along the sun, into the map (TreeShadowPrint.cs; load time only)
+        if (TreeShadowPrint.Begin(lnx, lnz, rx0, rz0, lcx, lcz, MeshY))
+        {
+            foreach (var kv in bufs) if (kv.Key % 8 == STree) foreach (var b in kv.Value) TreeShadowPrint.Cards(b.v, b.uv);
+            if (farMB != null) TreeShadowPrint.Strips(farMB.v, farMB.tri);
+            TreeShadowPrint.End(px);
+        }
         if (aer) AerialOverlay(px); // (crisp, after the blur: hedgerows, their trees, painted cars)
         var tex = new Texture2D(lnx, lnz, TextureFormat.RGBA32, true, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, name = "RealLand" };
         tex.SetPixels32(px);
