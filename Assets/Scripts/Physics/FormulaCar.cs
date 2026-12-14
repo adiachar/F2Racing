@@ -191,6 +191,8 @@ namespace FormulaSim
         // Dec 14: "it is being at the range of 60 to 70 for the whole race"). 1.3 / 1.65: a rival's Soft ends a lap near
         // 80-100 C on Monza, Suzuka, Budapest and Monaco (PhysicsCheck tyreheat). The Premier car is at 1.
         public double tyreHeatK = 1;
+        // the game's tyre rules: the wear setting's life (TyreRules.Apply) before the fitted set's own factor (TyreRules.Fit)
+        public double tyreLife0 = 1;
         public double tyreCool0 = 50, tyreCoolV = 1.85;    // W/K at rest, plus per m/s of air and road speed
         public bool frontSlipHeat = true;                 // front braking heat from the slip ratio (see Step)
         public double tyreFrontSize = 0.9;                // front tyres' heat capacity and cooled area against the rears' (280 vs 375 mm wide; with frontSlipHeat)

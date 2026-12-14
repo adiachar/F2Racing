@@ -166,7 +166,7 @@ namespace FormulaSim
             string cid = track.def != null ? track.def.id : "test";
             raceLaps = laps; strat = new TyreStrategy(seed, cid);
             // the game's "Tyre wear" setting scales the wear (CarConfig.tyreLife): the plan starts from that rate
-            double rate = car.cfg.tyreLife != 1 || TyreRules.Strong ? TyreStrategy.BaseSoftRate(cid) / Math.Max(1e-3, car.cfg.tyreLife) * (TyreRules.Strong ? TyreRules.PlanWear : 1) : 0;
+            double rate = car.cfg.tyreLife != 1 || TyreRules.Strong ? TyreStrategy.BaseSoftRate(cid) / Math.Max(1e-3, TyreRules.Strong ? car.cfg.tyreLife0 : car.cfg.tyreLife) * (TyreRules.Strong ? TyreRules.PlanWear * TyreRules.CarWear : 1) : 0;
             tyreSet = strat.Plan(laps, wet, cid, RefLap, rate);
             TyreRules.Fit(car.cfg, tyreSet); setSerial++;
             return tyreSet;
