@@ -111,6 +111,7 @@ public static partial class RealWorld
         public bool paleLanes;         // service and residential roads are pale concrete / caliche (Texas), not dark asphalt
         public float openTrees = 1f;   // share of the lone trees on open grass past 300 m from the track (the tree budget goes to the woods instead)
         public float bandShare = 1f, farShare = 1f; // share of the forest-edge band / far tree-line caps (many small woods: triangles as before)
+        public float treeShare = 1f;   // share of the tree budget (many woods near the lap pull the trees in: triangles as before)
         public bool dunes;             // coastal dunes (Zandvoort): the 30 m height data smooths them away; ridges put back, marram grass
         // the look from the air (RealWorldAerial.cs; colour map only, nothing more drawn)
         public bool roofPrints;        // every map building printed into the colour map as its roof (the towns past the drawn budget / LOD)
@@ -201,7 +202,10 @@ public static partial class RealWorld
                 // as before; from the air (RealWorldAerial.cs) the woods' floor a crown canopy, not leaf litter, so they read as
                 // woods without more trees; the land in the verges' natural green, not neon; the suburbs' roofs and gardens)
                 s.paleLots = true; s.paleLanes = true; s.openTrees = 0.3f; s.bandShare = 0.2f; s.farShare = 0.7f;
-                s.woods = 1.0f; s.floorCrowns = 0.85f; s.natLand = true; s.roofPrints = true; s.gardens = true; break;
+                s.woods = 1.0f; s.floorCrowns = 0.85f; s.natLand = true; s.roofPrints = true; s.gardens = true;
+                // (the circuit's grounds are tagged residential: mown lawn from the air, their trees as before; the woods'
+                // trees fill the budget nearer the lap, so a little less of it: triangles as before)
+                s.lawnRes = true; s.treeShare = 0.85f; break;
             case "budapest":
                 s.walls = new[] { C(0.94f, 0.88f, 0.70f), C(0.92f, 0.92f, 0.88f), C(0.88f, 0.80f, 0.70f), C(0.90f, 0.86f, 0.78f) };
                 s.pitched = 0.85f; s.tiles = new[] { C(0.58f, 0.30f, 0.22f), C(0.50f, 0.28f, 0.22f), C(0.36f, 0.34f, 0.33f) }; break;
@@ -2173,7 +2177,7 @@ public static partial class RealWorld
         thr2 = env.tree2 != TreeKind.None && env.tree2Share > 0f ? NoiseQ(env.tree2Share) : -1f;
         gPlant = new float[gnx * gnz];
         if (!HasVegetation) return; // (no vegetation in the data: Environment.Trees planted the usual ones)
-        int budget = TreeBudget; float reach = TreeReach, near = wallLat + (street ? 1.5f : 3f);
+        int budget = (int)(TreeBudget * sty.treeShare); float reach = TreeReach, near = wallLat + (street ? 1.5f : 3f);
         var cand = new List<TCand>();
         for (int i = 0; i < D.tN; i++)
         {

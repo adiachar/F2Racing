@@ -268,14 +268,14 @@
    "from_levels": 0,
    "estimated": 383
   },
-  "areas": 527,
+  "areas": 526,
   "lines": 890,
   "trees": 0,
-  "bytes": 603398,
+  "bytes": 603275,
   "sections": {
    "TERR": 299900,
    "BLDG": 99724,
-   "AREA": 155265,
+   "AREA": 155142,
    "LINE": 47906,
    "TREE": 4,
    "META": 539

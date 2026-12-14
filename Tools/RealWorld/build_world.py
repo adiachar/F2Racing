@@ -44,8 +44,9 @@ CIRCUITS = {
     "Silverstone": dict(id="silverstone", f1="gb-1948", cell=20),
     "Suzuka": dict(id="suzuka", f1="jp-1962", cell=20),
     # Austin: the land cover's "urban" class covers the circuit's whole estate (lawns, verges, run-off grass between the
-    # roads and car parks, all mapped on top): grass there, not the grey town tone (the aerials: green-tan lawns)
-    "Austin": dict(id="austin", f1="us-2012", cell=20, cover={"urban": 0}),
+    # roads and car parks): kept residential (its trees as before), drawn as lawn by Style.lawnRes; the woods traced from
+    # the aerials stay 80 m off the track's edge (the run-off, roads and stands; the woods' trees nearer the lap cost triangles)
+    "Austin": dict(id="austin", f1="us-2012", cell=20, woods_gap=80.0),
     "Budapest": dict(id="budapest", f1="hu-1986", cell=20),
     "Catalunya": dict(id="catalunya", f1="es-1991", cell=20),
     "Spielberg": dict(id="spielberg", f1="at-1969", cell=20),
@@ -558,13 +559,14 @@ def build_areas(c, tlc, tland, tlu, tinf, twat, geo, rbox):
 def add_woods(c, groups, geo, rbox):
     """Real woods traced from aerial photos (extra/<Name>_woods.geojson, naip_woods.py: the map has only a few of them)
     as forest areas (kind 1) in the land use group: only on the map's grass, farmland, wetland or open land (never over
-    homes, commercial land, paving, parks, sand, rock, the raceway or water), and not within 30 m of the track's edge."""
+    homes, commercial land, paving, parks, sand, rock, the raceway or water), and not within woods_gap (default 30 m) of the
+    track's edge."""
     p = os.path.join(HERE, "extra", c.name + "_woods.geojson")
     if not os.path.exists(p):
         return
     gj = json.load(open(p))
     keep_out = [shapely.Polygon(r) for grp in (1, 2) for a, k, r in groups[grp] if k not in (0, 1, 2, 10)]
-    keep_out.append(shapely.buffer(shapely.LinearRing(c.trk[:, :2]), c.hw + 30.0, quad_segs=4))
+    keep_out.append(shapely.buffer(shapely.LinearRing(c.trk[:, :2]), c.hw + c.cfg.get("woods_gap", 30.0), quad_segs=4))
     block = shapely.union_all(shapely.buffer(keep_out, 0))
     shapely.prepare(block)
     n0, area = len(groups[1]), 0.0
