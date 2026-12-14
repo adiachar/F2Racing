@@ -126,12 +126,14 @@ public static class RealWorld
                 s.walls = new[] { C(1.08f, 1.07f, 1.05f), C(1.07f, 1.02f, 0.90f), C(1.06f, 0.93f, 0.58f), C(1.06f, 0.82f, 0.62f),
                                   C(1.03f, 0.70f, 0.60f), C(1.02f, 0.78f, 0.78f), C(0.94f, 0.56f, 0.38f), C(1.00f, 0.79f, 0.44f),
                                   C(1.05f, 1.03f, 0.98f), C(0.98f, 0.66f, 0.48f), C(1.06f, 0.97f, 0.80f), C(0.92f, 0.94f, 0.92f) };
-                s.house = 0; s.pitched = 0.25f; s.clean = true; s.urban = true;
-                s.tiles = new[] { C(0.70f, 0.38f, 0.26f), C(0.64f, 0.40f, 0.30f), C(0.76f, 0.48f, 0.34f) }; s.flat = C(0.82f, 0.79f, 0.74f);
+                s.house = 0; s.pitched = 0.45f; s.clean = true; s.urban = true;
+                s.tiles = new[] { C(0.78f, 0.40f, 0.26f), C(0.70f, 0.38f, 0.27f), C(0.80f, 0.50f, 0.34f) }; s.flat = C(0.82f, 0.79f, 0.74f);
                 // Riviera roofs from above: pale concrete and gravel, terracotta-tiled terraces, grey and charcoal membranes,
                 // a few planted roof terraces
-                s.flats = new[] { C(0.80f, 0.78f, 0.75f), C(0.82f, 0.75f, 0.64f), C(0.72f, 0.46f, 0.34f), C(0.60f, 0.60f, 0.60f),
-                                  C(0.42f, 0.42f, 0.44f), C(0.66f, 0.42f, 0.32f), C(0.50f, 0.55f, 0.42f), C(0.74f, 0.73f, 0.72f) }; break;
+                // (the aerial photos, refs/monaco: about half the roofs read terracotta / salmon from above)
+                s.flats = new[] { C(0.80f, 0.78f, 0.75f), C(0.82f, 0.75f, 0.64f), C(0.76f, 0.44f, 0.30f), C(0.60f, 0.60f, 0.60f),
+                                  C(0.42f, 0.42f, 0.44f), C(0.70f, 0.40f, 0.28f), C(0.50f, 0.55f, 0.42f), C(0.80f, 0.52f, 0.38f),
+                                  C(0.72f, 0.48f, 0.36f), C(0.74f, 0.73f, 0.72f) }; break;
             case "zandvoort":
                 s.walls = new[] { C(0.95f, 0.95f, 0.93f), C(0.90f, 0.88f, 0.84f), C(0.82f, 0.80f, 0.76f), C(0.92f, 0.90f, 0.86f) };
                 s.house = 1; s.brickShare = 0.75f; s.pitched = 0.8f; s.dunes = true;
@@ -3448,6 +3450,9 @@ public static class RealWorld
                 {
                     float sx = Ground(x + 4f, z) - Ground(x - 4f, z), sz2 = Ground(x, z + 4f) - Ground(x, z - 4f);
                     float st = Smooth((Mathf.Sqrt(sx * sx + sz2 * sz2) * 0.125f - 0.28f) / 0.25f);
+                    // (a dense city: its unbuilt, unpaved lots are gardens under umbrella pines and maquis, flat or not;
+                    // the aerial photos show dark green between the blocks, never bare khaki ground)
+                    if (sty.urban) st = Mathf.Max(st, 0.8f);
                     if (st > 0f)
                     {
                         // (patchy: ~40 % pale limestone shows between the scrub, and the scrub a dusty grey-green, not lawn)
@@ -3457,6 +3462,7 @@ public static class RealWorld
                         mq = Color.Lerp(mq, new Color(mg, mg, mg), 0.3f);
                         c = Color.Lerp(c, mq, sc * 0.8f);
                         if (sc > 0.4f && a < 170) a = 170;
+                        if (sty.urban && sc > 0.6f) a = 255; // (crowns seen from above: the map's canopy detail)
                     }
                 }
                 float bright = 0.9f + 0.2f * n1;

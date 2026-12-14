@@ -71,6 +71,7 @@ public class EnvDef
     public EnvMark[] marks;
     // what the car paint reflects below the horizon, and the ambient light from the ground
     public Color groundRefl = new Color(0.13f, 0.16f, 0.12f);
+    public Color water = new Color(0.03f, 0.13f, 0.16f); // harbour / sea / lake base colour (Waterfront.WaterMaterial)
 }
 
 public static class Environment
@@ -101,6 +102,7 @@ public static class Environment
                 new EnvMark { kind = MarkKind.Casino, s = 868, side = 2, off = 40 },   // the casino, inside the Casino Square right-hander
             },
             groundRefl = C(0.15f, 0.15f, 0.16f),
+            water = C(0.02f, 0.11f, 0.25f), // (the aerial photos: the Mediterranean is a deep, clear blue, not teal)
         },
         // Spa: the Ardennes. Steep valley sides under dense, dark spruce; damp grass.
         ["spa"] = new EnvDef
