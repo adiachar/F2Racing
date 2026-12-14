@@ -194,6 +194,7 @@ public static partial class RealWorld
     {
         if (sty.natLand) { grass = EnvTex.GroundMean(grass); dry = EnvTex.GroundMean(dry); }
         aerGrass = sty.natLand ? grass : Lin(env.grass);
+        lnGrass = grass; lnDry = dry; // (the land's own grass and dry, for the countryside below)
     }
 
     // ================================================================ the countryside (Silverstone; Spa, Catalunya by knob)
@@ -213,7 +214,8 @@ public static partial class RealWorld
     static readonly List<Vector4> paintCars = new List<Vector4>();      // x, z, the car's axis x, z (CarParks)
     static bool FieldLike(int kind) => kind == 0 || kind == 2 || kind == 3 || kind == 8 || kind == 10;
     static bool LawnPoly(int id) => cLawn != null && id > 0 && cLawn[id];
-    static Color GrassLin => Lin(EnvTex.IsGreen(env.grass) ? new Color(env.grass.r * 1.12f, env.grass.g * 1.08f, env.grass.b * 0.95f) : env.grass);
+    static Color lnGrass, lnDry; // the land's grass and dry as LandTexture draws them (natLand included)
+    static Color GrassLin => lnGrass;
 
     // RealWorld.Build, first: the sun (WorldBuilder's "Sun", set per time of day by Sky.Setup)
     static void AerialSun(Transform root)
@@ -283,7 +285,7 @@ public static partial class RealWorld
         }
         if (kind == 7)
         {
-            if (sty.paintCars && id > 0 && cArea[id] > 150000f) { c = Color.Lerp(GrassLin, Lin(env.dry), 0.35f) * (0.88f + 0.12f * n1); a = 85; }
+            if (sty.paintCars && id > 0 && cArea[id] > 150000f) { c = Color.Lerp(GrassLin, lnDry, 0.35f) * (0.88f + 0.12f * n1); a = 85; }
             return;
         }
         bool lawn = LawnPoly(id);
@@ -325,7 +327,8 @@ public static partial class RealWorld
             {
                 int kk = Texel(pc.x + pc.z * 1.2f * e, pc.y + pc.w * 1.2f * e); if (kk < 0 || (lflag[kk] & 3) != 0) continue;
                 var o = px[kk];
-                px[kk] = new Color32((byte)((o.r + 3 * col.r) >> 2), (byte)((o.g + 3 * col.g) >> 2), (byte)((o.b + 3 * col.b) >> 2), o.a);
+                // (55 %: a 2.8 m texel holds about half a car and the gap beside it; 75 % read as coarse confetti from the air)
+                px[kk] = new Color32((byte)((o.r * 115 + col.r * 141) >> 8), (byte)((o.g * 115 + col.g * 141) >> 8), (byte)((o.b * 115 + col.b * 141) >> 8), o.a);
             }
         }
         paintCars.Clear(); cBnd = null; cArea = null; cLawn = null;
@@ -340,7 +343,7 @@ public static partial class RealWorld
             {
                 int k = j * lnx + i; if (cBnd[k] != 1 || (lflag[k] & 7) != 0 || px[k].a == 0) continue;
                 int id = lid[k], kind = id == 0 ? 0 : D.aKind[id - 1];
-                if (!FieldLike(kind) || LawnPoly(id)) continue;
+                if (!FieldLike(kind) || LawnPoly(id) || id > 0 && cArea[id] < 10000f) continue; // (under a hectare: gardens, golf greens)
                 // one hedge per boundary (the side with the higher polygon id), or a lane's verge
                 bool edge = false;
                 for (int q = 0; q < 4 && !edge; q++)
@@ -349,7 +352,9 @@ public static partial class RealWorld
                     if ((lflag[kk] & 3) != 0) { edge = (lflag[kk] & 2) == 0; continue; }
                     int id2 = lid[kk]; if (id2 == id) continue;
                     int k2 = id2 == 0 ? 0 : D.aKind[id2 - 1];
-                    edge = FieldLike(k2) && !LawnPoly(id2) && id > id2;
+                    // (a park's lawns and a golf course's fairways: no hedge between them)
+                    bool park = (kind == 8 || k2 == 8) && (kind == 0 || kind == 8) && (k2 == 0 || k2 == 8);
+                    edge = FieldLike(k2) && !LawnPoly(id2) && id > id2 && !park && (id2 == 0 || cArea[id2] >= 10000f);
                 }
                 if (!edge) continue;
                 float x = rx0 + (i + 0.5f) * lcx, z = rz0 + (j + 0.5f) * lcz;
