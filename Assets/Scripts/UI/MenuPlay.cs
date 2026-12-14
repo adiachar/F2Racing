@@ -34,7 +34,7 @@ public sealed partial class MenuUI
         "Solo laps on any circuit. Your lap records and sector bests are kept, and a ghost car drives your best lap.",
         "Race real drivers. Host a room, join one, or enter events.",
     };
-    string champStatus = "";
+    string champStatus = "", champStatusShort = "";
     int ctaKey = -1; string ctaSub;
     int setupKey = -1; string setupSub;
 
@@ -45,6 +45,7 @@ public sealed partial class MenuUI
         champStatus = !Season.Active ? "New career  ·  contract offers"
                     : Season.Over ? "Season " + Season.Data.seasonNo + " complete  ·  next season"
                     : "Round " + (Season.Data.round + 1) + " of " + Season.Rounds + "  ·  " + Season.GpNames[Season.Data.round] + "  ·  " + Season.TierNames[Season.Tier] + " tier";
+        champStatusShort = !Season.Active ? "Your career starts here" : Season.Over ? "Season " + Season.Data.seasonNo + " complete" : Season.GpNames[Season.Data.round] + "  \u00b7  " + Season.TierNames[Season.Tier] + " tier";
         champFoot = !Season.Active ? "NEW CAREER" : Season.Over ? "SEASON " + Season.Data.seasonNo + " DONE" : "ROUND " + (Season.Data.round + 1) + " / " + Season.Rounds;
         champFrac = !Season.Active ? 0f : Season.Over ? 1f : Season.Data.round / (float)Season.Rounds;
     }
@@ -62,7 +63,7 @@ public sealed partial class MenuUI
         float cTop = f.top + U(30), bottom = f.foot - U(12);
         var ch = Choice.None;
         BeginNav();
-        if (step == StepMode) DrawModeStep(f.x0, f.x1, cTop, bottom, map, riv);
+        if (step == StepMode) DrawModeStep(f.x0, f.x1, cTop, bottom, map, riv, loaded, loadedFor);
         else if (step == StepCircuit) DrawCircuitStep(ref map, loaded, loadedFor, f.x0, f.x1, cTop, bottom);
         else if (step == StepTeam) ch = DrawTeamStep(ref map, ref cls, ref riv, f.x0, f.x1, cTop, bottom);
         else ch = DrawSetupStep(ref map, ref cls, ref riv, ref diff, f.x0, f.x1, cTop, bottom);
@@ -112,26 +113,82 @@ public sealed partial class MenuUI
     }
 
     // ================================================================== 1 mode
-    static readonly string[] ModeTitle = { "QUICK\nRACE", "RACE\nWEEKEND", "CHAMPION-\nSHIP", "PRACTICE", "MULTI-\nPLAYER" };
-    const int ModeOnlineCard = 4; // a panel only: Online is never a game mode (no backend yet; OnlineGate.cs)
-    static readonly int[] ModeOrder = { ModeQuick, ModeWeekend, ModeChampionship, ModePractice, ModeOnlineCard }; // the panels, left to right
-    int quickFootKey = -1; string quickFoot = "";
+    // (Dec 14, Adi: the canvas v2 page design) a circuit tile on the left, then the four modes as tall photo cards: a render of
+    // the game across the top fading into the card, the title, a line, and chips / a footer; the chosen one raised with the
+    // accent bar along its top. Multiplayer stays a strip in the action row (DrawPlay). Narrow screens drop the circuit tile.
+    static readonly string[] ModeTitle = { "QUICK RACE", "RACE WEEKEND", "CHAMPIONSHIP", "PRACTICE" };
+    static readonly int[] ModePhoto = { UiKit.PhotoQuick, UiKit.PhotoWeekend, UiKit.PhotoChamp, UiKit.PhotoPractice };
+    static readonly string[] WeekendChips = { "1  PRACTICE", "2  QUALI", "3  RACE" };
+    static readonly int[] ModeOrder = { ModeQuick, ModeWeekend, ModeChampionship, ModePractice }; // the cards, left to right
+    int quickFootKey = -1; string quickFoot = "", quickSub = "";
+    readonly string[] quickChips = new string[3];
     string champFoot = ""; float champFrac;
-    void DrawModeStep(float x0, float x1, float cTop, float bottom, int map, int riv)
+    void DrawModeStep(float x0, float x1, float cTop, float bottom, int map, int riv, Track loaded, int loadedFor)
     {
-        int qk = lapsIdx * 100 + riv;
-        if (qk != quickFootKey) { quickFootKey = qk; quickFoot = (lapsText[lapsIdx] + "  \u00b7  " + (rivalCounts[riv] == 0 ? "solo" : rivalCounts[riv] + " rivals")).ToUpperInvariant(); }
+        int qk = (lapsIdx * 100 + riv) * 1000 + Weather.Index * 100 + map;
+        if (qk != quickFootKey)
+        {
+            quickFootKey = qk;
+            quickFoot = (lapsText[lapsIdx] + "  \u00b7  " + (rivalCounts[riv] == 0 ? "solo" : rivalCounts[riv] + " rivals")).ToUpperInvariant();
+            quickChips[0] = lapsText[lapsIdx].ToUpperInvariant();
+            quickChips[1] = rivalCounts[riv] == 0 ? "SOLO" : rivalCounts[riv] + " RIVALS";
+            quickChips[2] = Weather.Names[Mathf.Clamp(Weather.Index, 0, Weather.Names.Length - 1)].ToUpperInvariant();
+            quickSub = cards[Mathf.Clamp(map, 0, cards.Length - 1)].name;
+        }
         PracticeStrings(map, menuCls);
-        // the four mode cards (Adi, Dec 9-10: as wide as before, a very narrow gap); Multiplayer is a strip in the action row (DrawPlay)
-        // (Adi, Dec 10: "wider, very narrow gap"): the slanted cards overlap their boxes by the slant, so between two cards
-        // there is only a thin parallel line of `gap`, and the four fill the frame's width
-        float h = bottom - cTop, sl = UiKit.SlantW(h, UiKit.SkewPanel), gap = Mathf.Max(2f, U(3f));
-        float px0 = x0, W = x1 - x0, cw = (W + 3f * (sl - gap)) / 4f;
+        float h = bottom - cTop, sl = UiKit.SlantW(h, UiKit.SkewPanel), gap = Mathf.Max(3f, U(7f));
+        float W = x1 - x0;
+        bool side = W >= U(620);
+        float lw = side ? Mathf.Clamp(W * 0.2f, U(140), U(180)) : 0f;
+        if (side) CircuitTile(new Rect(x0, cTop, lw, h), map, loaded, loadedFor);
+        float px0 = side ? x0 + lw - sl + gap : x0, CW = x1 - px0, cw = (CW + 3f * (sl - gap)) / 4f;
         for (int k = 0; k < 4; k++)
         {
             int i = ModeOrder[k];
             if (ModeCard(new Rect(px0 + k * (cw - sl + gap), cTop, cw, h), i, k) && mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
         }
+    }
+
+    // the circuit the next race uses: kicker, the map, the name, country / length / turns; a tap = the Circuit step
+    // (the career: its calendar decides, so the tile shows the round instead and does nothing)
+    string circTileKick = ""; int circTileKey = -1;
+    void CircuitTile(Rect r, int map, Track loaded, int loadedFor)
+    {
+        float e = UiKit.Enter(KeyMode, 0, 0.05f, 0.4f);
+        r = UiKit.Rise(r, e, 10f);
+        UiKit.PushAlpha(e);
+        bool champ = mode == ModeChampionship;
+        const float sk = UiKit.SkewPanel;
+        float slh = UiKit.SlantW(r.height, sk) * 0.5f;
+        bool hit = UiKit.Press(new Rect(r.x + slh, r.y, r.width - 2f * slh, r.height), !champ, out float p);
+        UiKit.Slant(r, Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), sk);
+        map = Mathf.Clamp(map, 0, cards.Length - 1);
+        var info = cards[map];
+        int ck = map * 4 + (champ ? 1 : 0) + (Season.Active ? 2 : 0);
+        if (ck != circTileKey) { circTileKey = ck; circTileKick = champ ? (Season.Active && !Season.Over ? "CAREER  \u00b7  " + champFoot : "CAREER") : "CIRCUIT  \u00b7  " + info.number + "/" + cards.Length.ToString("00"); }
+        float L(float y) => r.x + UiKit.SlantW(r.yMax - y, sk) + U(14);   // the left edge, following the lean
+        float iw = r.width - UiKit.SlantW(r.height, sk) - U(22);
+        UiKit.Kicker(new Rect(L(r.y + U(14)), r.y + U(8), iw, U(16)), circTileKick, UiKit.Fit(circTileKick, UiKit.Heavy, 8.5f, iw, 6.5f));
+        float ny = r.yMax - U(64);
+        var mr = new Rect(L(r.y + r.height * 0.4f) - U(4), r.y + U(30), iw, ny - r.y - U(36));
+        if (champ)
+        {
+            UiKit.Icon(new Rect(mr.center.x - U(22), mr.center.y - U(22), U(44), U(44)), UiKit.IconTrophy, UiKit.InkMuted);
+            string gp = Season.Active && !Season.Over ? Season.GpNames[Season.Data.round] : "Contract offers";
+            UiKit.Text(new Rect(L(ny), ny, iw, U(34)), UiKit.Upper(gp), UiKit.HeavyItalic, UiKit.Fit(UiKit.Upper(gp), UiKit.HeavyItalic, 13f, iw, 9f), UiKit.Fg, TextAnchor.UpperLeft);
+            UiKit.Text(new Rect(L(ny + U(34)), ny + U(34), iw, U(16)), "The calendar picks it", UiKit.Body, 8.6f, UiKit.InkSub);
+        }
+        else
+        {
+            bool pg = map == playgroundIdx;
+            var pv = pg ? null : Preview(map, loaded, loadedFor);
+            if (pv != null) DrawMap(mr, pv, false);
+            else if (pg) DrawTestArea(mr);
+            UiKit.Text(new Rect(L(ny), ny, iw, U(34)), info.upper, UiKit.HeavyItalic, UiKit.Fit(info.upper, UiKit.HeavyItalic, 13f, iw * 1.6f, 9f), UiKit.Fg, TextAnchor.UpperLeft, true);
+            UiKit.Text(new Rect(L(ny + U(36)), ny + U(36), iw, U(16)), info.country + "  \u00b7  " + info.length, UiKit.Body, UiKit.Fit(info.country + "  \u00b7  " + info.length, UiKit.Body, 8.6f, iw, 6.5f), UiKit.InkSub);
+        }
+        UiKit.PopAlpha();
+        if (hit && !champ) GoPlay(StepCircuit, 1);
     }
 
     // Multiplayer as a wide strip in the action row, between Back and the next step: the headset, the name, a line, an arrow; true when tapped
@@ -157,22 +214,18 @@ public sealed partial class MenuUI
         return hit;
     }
 
-    readonly int[] descKey = { -1, -1, -1, -1, -1 }; readonly float[] descSize = new float[5];
-    // a mode panel: a tall light-grey slanted block, the icon, the title, the description, the footer; the chosen one is
-    // raised grey with a thin accent bar along its top
+    // a mode card: the photo across the top (dimmed a little unless chosen), the title, a line, chips or a footer
     bool ModeCard(Rect r, int i, int k)
     {
         float e = UiKit.Enter(KeyMode, 1 + k, 0.05f, 0.4f);
         r = UiKit.Rise(r, e, 10f);
-        bool online = i == ModeOnlineCard;
         UiKit.PushAlpha(e);
         const float sk = UiKit.SkewPanel;
         float slh = UiKit.SlantW(r.height, sk) * 0.5f;   // the tap area: the card's middle (the boxes of neighbours overlap by the slant)
         bool hit = UiKit.Press(new Rect(r.x + slh, r.y, r.width - 2f * slh, r.height), true, out float p);
-        float s = UiKit.Smooth(0x6D00 + i, mode == i && !online ? 1f : 0f, 12f);
-        Color bg = Color.Lerp(Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), UiKit.ChosenPanel, s);
-        Color fg = UiKit.Fg, fs = UiKit.InkSub, ff = Color.Lerp(UiKit.InkSub, UiKit.Fg, s);
-        UiKit.Slant(r, bg, sk);
+        float s = UiKit.Smooth(0x6D00 + i, mode == i ? 1f : 0f, 12f);
+        UiKit.Slant(r, Color.Lerp(Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), UiKit.ChosenPanel, s), sk);
+        UiKit.PhotoTop(r, ModePhoto[i], 0.62f + 0.38f * s);
         if (s > 0.01f)
         {
             // the accent bar along the top edge (the top slice of the same parallelogram)
@@ -181,39 +234,43 @@ public sealed partial class MenuUI
             UiKit.Slant(new Rect(r.x + sl0 - sb, r.y, r.width - sl0 + sb, bh), UiKit.Team, sk);
             UiKit.PopAlpha();
         }
-        // (Dec 14: Adi liked the earlier cards better: big icon, two-line title, the line that says what it is, the footer)
-        float sl = UiKit.SlantW(r.height, sk), px = r.x + sl * 0.5f + U(15), w = r.width - sl - U(28);
-        float y = r.y + U(17);
-        if (online) UiKit.Glyph(new Rect(px, y, U(25), U(25)), UiKit.GlyphIndex("headset"), fg);
-        else UiKit.Icon(new Rect(px, y, U(25), U(25)), ModeIcon(i), fg);
-        y += U(36);
+        // text from the bottom up: footer / chips, the line, the title (over the photo's faded end)
+        float L(float y) => r.x + UiKit.SlantW(r.yMax - y, sk) + U(13);
+        float w = r.width - UiKit.SlantW(r.height, sk) - U(22);
+        Color ff = Color.Lerp(UiKit.InkSub, UiKit.Fg, s);
+        float fy = r.yMax - U(30), ty = fy - U(50), sy = ty + U(24);
         string title = ModeTitle[i];
-        float ts = 18f;
-        if (UiKit.Width("CHAMPION-", UiKit.HeavyItalic, ts) > w) ts = UiKit.Fit("CHAMPION-", UiKit.HeavyItalic, ts, w, 12f);
-        UiKit.Text(new Rect(px, y, w + U(6), U(ts * 2.1f)), title, UiKit.HeavyItalic, ts, fg, TextAnchor.UpperLeft);
-        y += U(ts * (i == ModePractice ? 1.15f : 2.15f)) + U(6);
-        // the description: as big as fits above the footer (sized once per width)
-        float dh = r.yMax - U(36) - y; int dk = Mathf.RoundToInt(w) * 31 + Mathf.RoundToInt(dh);
-        if (descKey[i] != dk)
+        UiKit.Text(new Rect(L(ty + U(10)), ty, w + U(6), U(22)), title, UiKit.HeavyItalic, UiKit.Fit(title, UiKit.HeavyItalic, 17f, w, 10f), UiKit.Fg);
+        string sub = i == ModeQuick ? quickSub : i == ModeWeekend ? "Practice, qualifying, the race" : i == ModeChampionship ? champStatusShort : "Lap records  \u00b7  ghost car";
+        UiKit.Text(new Rect(L(sy + U(7)), sy, w, U(14)), sub, UiKit.Body, UiKit.Fit(sub, UiKit.Body, 9f, w, 6.5f), UiKit.InkSub);
+        float cx = L(fy + U(9)), ch = U(17);
+        if (i == ModeQuick || i == ModeWeekend)
         {
-            descKey[i] = dk; descSize[i] = 9.4f;
-            while (descSize[i] > 7f && UiKit.Height(ModeDesc[i], UiKit.Body, descSize[i], w) > dh) descSize[i] -= 0.3f;
+            // chips: laps / rivals / weather, or the three sessions (they shrink together to fit)
+            var arr = i == ModeQuick ? quickChips : WeekendChips;
+            float cs = 7.6f, tot = 0f;
+            for (int c = 0; c < 3; c++) tot += UiKit.Width(arr[c], UiKit.Heavy, cs) + U(12) + U(4);
+            if (tot > w) cs = Mathf.Max(5.8f, cs * w / tot);
+            for (int c = 0; c < 3; c++)
+            {
+                float cwid = UiKit.Width(arr[c], UiKit.Heavy, cs) + U(12);
+                var cr = new Rect(cx, fy, cwid, ch);
+                UiKit.Rect(cr, i == ModeWeekend && c == 2 ? UiKit.Chosen : UiKit.ChipHi);
+                UiKit.Text(cr, arr[c], UiKit.Heavy, cs, ff, TextAnchor.MiddleCenter);
+                cx += cwid + U(4);
+            }
         }
-        UiKit.Text(new Rect(px, y, w, dh), ModeDesc[i], UiKit.Body, descSize[i], fs, TextAnchor.UpperLeft, true);
-        // the footer: laps and rivals / the sessions / the career's round with a line / the practice best
-        float fy = r.yMax - U(30);
-        if (i == ModeChampionship)
+        else if (i == ModeChampionship)
         {
-            float lw2 = w * 0.42f;
-            float lh = Mathf.Max(2f, Mathf.Round(U(3f)));
-            UiKit.Rect(new Rect(px - sl * 0.1f, fy + U(6.5f), lw2, lh), UiKit.PaperTrack);
-            if (champFrac > 0.001f) UiKit.Rect(new Rect(px - sl * 0.1f, fy + U(6.5f), lw2 * champFrac, lh), fg);
-            UiKit.Text(new Rect(px + lw2 + U(6) - sl * 0.1f, fy, w - lw2 - U(4), U(16)), champFoot, UiKit.Heavy, UiKit.Fit(champFoot, UiKit.Heavy, 8.7f, w - lw2 - U(6), 6.5f), ff);
+            float lw2 = w * 0.4f, lh = Mathf.Max(2f, Mathf.Round(U(3f)));
+            UiKit.Rect(new Rect(cx, fy + U(7), lw2, lh), UiKit.PaperTrack);
+            if (champFrac > 0.001f) UiKit.Rect(new Rect(cx, fy + U(7), lw2 * champFrac, lh), UiKit.Fg);
+            UiKit.Text(new Rect(cx + lw2 + U(6), fy, w - lw2 - U(6), U(16)), champFoot, UiKit.Heavy, UiKit.Fit(champFoot, UiKit.Heavy, 8.2f, w - lw2 - U(8), 6f), ff);
         }
         else
         {
-            string ft = online ? "RACE REAL DRIVERS" : i == ModeQuick ? quickFoot : i == ModeWeekend ? "PRACTICE  \u00b7  QUALI  \u00b7  RACE" : prBestFoot;
-            UiKit.Text(new Rect(px - sl * 0.1f, fy, w, U(16)), ft, UiKit.Heavy, UiKit.Fit(ft, UiKit.Heavy, 8.7f, w, 6.5f), ff);
+            UiKit.Kicker(new Rect(cx, fy - U(4), w, U(10)), "Your best", 7.6f);
+            UiKit.Text(new Rect(cx, fy + U(5), w, U(18)), prBestStr, UiKit.HeavyItalic, 13f, ff);
         }
         UiKit.PopAlpha();
         return hit;

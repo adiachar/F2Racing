@@ -441,6 +441,37 @@ public static class UiKit
         if (flagTex == null) { flagTex = Resources.Load<Texture2D>("Ui/UiFlags"); if (flagTex == null) return; }
         GUI.DrawTextureWithTexCoords(r, flagTex, new Rect((idx % 8) * 0.125f, 1f - (idx / 8) * 0.125f - 0.09375f, 0.125f, 0.09375f));
     }
+    // ---------- photos (Adi, Dec 14: the canvas v2 page designs): game renders on the tiles, UiPhotos.png (2048 x 1024,
+    // Tools/UiIcons/build_photos.py). Each cell has the panels' 8 degree lean and its fade baked into the alpha, so a photo is
+    // ONE textured quad drawn at the cell's own aspect (a uniform scale keeps the baked lean equal to the tile's).
+    public const int PhotoQuick = 0, PhotoWeekend = 1, PhotoChamp = 2, PhotoPractice = 3, PhotoNext = 4, PhotoWeekly = 5, PhotoCamera = 6;
+    static readonly int[] PhotoPx = { 0, 0, 493, 380, 494, 0, 493, 380, 988, 0, 493, 380, 1482, 0, 493, 380, 0, 384, 760, 390, 764, 384, 1000, 260, 0, 778, 600, 244 };
+    static Texture2D photoTex;
+    public static void Photo(Rect r, int cell, float alpha = 1f)
+    {
+        if (cell < 0 || alpha <= 0.002f) return;
+        var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        if (photoTex == null) { photoTex = Resources.Load<Texture2D>("Ui/UiPhotos"); if (photoTex == null) return; }
+        int i = cell * 4;
+        var oc = GUI.color; var c = oc; c.a *= alpha; GUI.color = c;
+        GUI.DrawTextureWithTexCoords(r, photoTex, new Rect(PhotoPx[i] / 2048f, 1f - (PhotoPx[i + 1] + PhotoPx[i + 3]) / 1024f, PhotoPx[i + 2] / 2048f, PhotoPx[i + 3] / 1024f));
+        GUI.color = oc;
+    }
+    // a photo that fades out downwards, across the top of a SkewPanel tile r; returns its height (the lean and the width match the tile)
+    public static float PhotoTop(Rect r, int cell, float alpha = 1f)
+    {
+        int i = cell * 4; float k = Mathf.Tan(SkewPanel * Mathf.Deg2Rad), w0 = PhotoPx[i + 2], h0 = PhotoPx[i + 3];
+        float wi = r.width - SlantW(r.height, SkewPanel), ph = wi * h0 / (w0 - h0 * k);
+        Photo(new Rect(r.x + SlantW(r.height, SkewPanel) - ph * k, r.y, wi + ph * k, ph), cell, alpha);
+        return ph;
+    }
+    // a photo that fades out to the left, against the right end of a SkewPanel tile r, as tall as the tile
+    public static void PhotoRight(Rect r, int cell, float alpha = 1f)
+    {
+        int i = cell * 4; float pw = r.height * PhotoPx[i + 2] / PhotoPx[i + 3];
+        pw = Mathf.Min(pw, r.width);
+        Photo(new Rect(r.xMax - pw, r.y, pw, r.height), cell, alpha);
+    }
     public static void Thumb(Rect r, int idx, float alpha = 1f)
     {
         if (idx < 0) return;

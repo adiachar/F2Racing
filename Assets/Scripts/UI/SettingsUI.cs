@@ -291,6 +291,12 @@ public sealed class SettingsUI
         // ---- layout: the paper page frame; a row of text tabs under the masthead (two on a narrow screen), the rows
         bool inRace = !string.IsNullOrEmpty(subtitle);
         var f = UiKit.PaperFrame(72f);
+        // (Dec 14, Adi: the canvas v2 design) from the menu, Settings opens on an overview of tiles, one per tab; a tile opens
+        // today's list on that tab, whose Back returns here. In a race the list opens straight away, as before.
+        if (Time.frameCount - lastDrawFrame > 2) { overview = !inRace; if (overview) BuildOverview(); }
+        lastDrawFrame = Time.frameCount;
+        if (inRace) overview = false;
+        if (overview) return DrawOverview(f, e);
         int nt = tabs.Count;
         if (tabNames == null || tabNames.Length != nt) { tabNames = new string[nt]; for (int i = 0; i < nt; i++) tabNames[i] = tabs[i].name; }
         // one row of tabs in the black pill: the type shrinks until it fits the page width
@@ -415,7 +421,13 @@ public sealed class SettingsUI
         // ---- the action row: "Reset tab to defaults" (two taps) and a hint on the left, the red DONE / RESUME right
                 float doneW = Mathf.Max(S(150), UiKit.BlackButtonWidth(inRace ? "Resume" : "Done"));
         if (Btn(new Rect(f.x1 - doneW, f.actY - S(24), doneW, S(48)), IdClose, inRace ? "Resume" : "Done", LookAccent, true, 16f)) close = true;
-        UiKit.Text(new Rect(f.x0, f.actY - S(9), S(420), S(18)), maxScroll <= 0 ? "Changes apply at once" : "Drag the list to scroll  ·  changes apply at once", UiKit.Body, 11f, UiKit.InkSub);
+        float hx = f.x0;
+        if (!inRace)
+        {   // Back: the overview
+            if (UiKit.Link(new Rect(f.x0, f.actY - S(22), S(96), S(44)), "\u2039  Back", "Settings")) { overview = true; BuildOverview(); }
+            hx += S(120);
+        }
+        UiKit.Text(new Rect(hx, f.actY - S(9), S(420), S(18)), maxScroll <= 0 ? "Changes apply at once" : "Drag the list to scroll  ·  changes apply at once", UiKit.Body, 11f, UiKit.InkSub);
         UiKit.PopAlpha();
 
         if (evt == EvUp)
@@ -427,6 +439,154 @@ public sealed class SettingsUI
         else if (evt == EvDown || evt == EvDrag || evt == EvWheel) e.Use();
         if (close && dirty) { dirty = false; commit?.Invoke(); }
         return close;
+    }
+
+    // ------------------------------------------------------------------ the overview (menu only)
+    int lastDrawFrame = -100; bool overview;
+    static readonly string[] TabGlyph = { "steer", "sliders", "carside", "camera", "gfx", "sound", "user" };
+    static readonly int[] TopRow = { 0, 1, 2, 4 }, BottomRow = { 3, 5, 6 };   // CONTROLS ASSISTS CAR SETUP GRAPHICS / CAMERA AUDIO GAME
+    string[] tabSum, tabUpper; int[] tabGlyph;
+    readonly string[] phoneCap = new string[3], phoneVal = new string[3];
+    string phoneName, phoneSub;
+    const int IdTile = 900200;
+
+    static string ValueText(Item it)
+    {
+        if (it.kind == Kind.Choice) return it.options[Mathf.Clamp(Mathf.RoundToInt(it.get()), 0, it.options.Length - 1)];
+        if (it.kind == Kind.Slider) { float v = it.get(); return it.fmt != null ? it.fmt(v) : v.ToString("0.##"); }
+        return it.actText != null ? it.actText() : it.label;
+    }
+    // the tiles' lines: the first two shown choices / sliders of each tab ("Drag  ·  Off"), made when the overview opens
+    void BuildOverview()
+    {
+        int n = tabs.Count;
+        if (tabSum == null || tabSum.Length != n) { tabSum = new string[n]; tabUpper = new string[n]; tabGlyph = new int[n]; }
+        for (int t = 0; t < n; t++)
+        {
+            tabUpper[t] = UiKit.Upper(tabs[t].name);
+            tabGlyph[t] = UiKit.GlyphIndex(t < TabGlyph.Length ? TabGlyph[t] : "sliders");
+            string a = null, b = null;
+            foreach (var it in tabs[t].items)
+            {
+                if (it.kind == Kind.Action || (it.hidden != null && it.hidden())) continue;
+                if (a == null) a = it.label + " " + ValueText(it).ToLowerInvariant(); else { b = ValueText(it); break; }
+            }
+            tabSum[t] = a == null ? "" : b == null ? a : a + "  \u00b7  " + b;
+        }
+        if (phoneName == null)
+        {
+            phoneName = UiKit.Upper(SystemInfo.deviceModel ?? "This device");
+            int hz = Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
+            phoneSub = SystemInfo.graphicsDeviceName + (hz > 0 ? "  \u00b7  " + hz + " Hz screen" : "");
+        }
+        // THIS PHONE: the graphics tab's first three rows (level, frame rate, 3D resolution)
+        int g = 4 < n ? 4 : n - 1, k = 0;
+        foreach (var it in tabs[g].items)
+        {
+            if (k >= 3) break;
+            if (it.kind == Kind.Action || (it.hidden != null && it.hidden())) continue;
+            phoneCap[k] = UiKit.Upper(it.label); phoneVal[k] = ValueText(it); k++;
+        }
+        for (; k < 3; k++) { phoneCap[k] = ""; phoneVal[k] = ""; }
+    }
+
+    bool DrawOverview(UiKit.Frame f, Event e)
+    {
+        bool close = false;
+        clickId = -1; origin = Vector2.zero; clip = new Rect(0, 0, Screen.width, Screen.height);
+        if (evt == EvDown) { mode = Pending; pressId = -1; pressSlider = false; pressPos = mp; pressInList = false; }
+        else if (evt == EvDrag && mode == Pending) { float dx = mp.x - pressPos.x, dy = mp.y - pressPos.y; if (dx * dx + dy * dy > S(14) * S(14)) mode = Scrolling; }
+        else if (evt == EvUp && mode == Pending) clickId = pressId;
+
+        UiKit.PaperPage();
+        float ent = UiKit.Enter("settings", 0, 0.04f, 0.4f);
+        int nav = UiKit.Masthead(f, UiKit.NavSettings);
+        if (nav == UiKit.NavPlay || nav == UiKit.NavChallenges || nav == UiKit.NavDriver || nav == UiKit.NavHome) { UiKit.NavRequest = nav; close = true; }
+        UiKit.PushAlpha(ent);
+        const float sk = UiKit.SkewPanel;
+        float x0 = f.x0, x1 = f.x1, W = f.w;
+        float y = f.top - S(6);
+        // ---- the heading
+        UiKit.Kicker(new Rect(x0 + S(2), y, S(260), S(14)), "Every setting, one place", 8.6f);
+        float tw0 = UiKit.Width("SETTINGS", UiKit.HeavyItalic, 26f);
+        UiKit.Text(new Rect(x0, y + S(12), tw0 + S(8), S(34)), "SETTINGS", UiKit.HeavyItalic, 26f, UiKit.Fg);
+        UiKit.Slant(new Rect(x0 + tw0 + S(6), y + S(19), S(7), S(20)), UiKit.Team);
+        // ---- the body: THIS PHONE on the left (under a line of text), the tab tiles in two rows on the right
+        float by = f.top + S(46), bb = f.foot - S(10), bh = bb - by, gap = Mathf.Max(3f, S(8f));
+        float lw = Mathf.Clamp(W * 0.25f, S(132), S(200));
+        float ph = Mathf.Round(bh * 0.62f);
+        UiKit.Text(new Rect(x0 + S(2), by, lw - S(10), bh - ph - gap), "Changes apply at once. A tile opens its page.", UiKit.Body, 9.4f, UiKit.InkSub, TextAnchor.UpperLeft, true);
+        PhoneTile(new Rect(x0, bb - ph, lw, ph));
+        float rx0 = x0 + lw + S(14), RW = x1 - rx0;
+        float h1 = Mathf.Round((bh - gap) * 0.5f), h2 = bh - gap - h1;
+        float sl1 = UiKit.SlantW(h1, sk), cw1 = (RW + 3f * (sl1 - gap)) / 4f;
+        for (int i = 0; i < TopRow.Length; i++)
+            if (TopRow[i] < tabs.Count && TabTile(new Rect(rx0 + i * (cw1 - sl1 + gap), by, cw1, h1), TopRow[i], false)) { tab = TopRow[i]; overview = false; UiKit.Mark(KeyTabSwitch); }
+        // the bottom row: CAMERA wide with the cockpit render, then AUDIO and GAME as wide as the top tiles; it starts further
+        // left by the lean so the columns of the two rows line up along the slant
+        float bx = rx0 - UiKit.SlantW(h1 + gap, sk), sl2 = UiKit.SlantW(h2, sk);
+        float small = cw1 - sl1 + sl2, wide = (x1 - UiKit.SlantW(h1 + gap, sk) - bx) - 2f * (small - sl2 + gap);
+        float bxs = bx;
+        for (int i = 0; i < BottomRow.Length; i++)
+        {
+            float w = i == 0 ? wide : small;
+            if (BottomRow[i] < tabs.Count && TabTile(new Rect(bxs, by + h1 + gap, w, h2), BottomRow[i], i == 0)) { tab = BottomRow[i]; overview = false; UiKit.Mark(KeyTabSwitch); }
+            bxs += w - sl2 + gap;
+        }
+        UiKit.PopAlpha();
+
+        float doneW = Mathf.Max(S(150), UiKit.BlackButtonWidth("Done"));
+        if (Btn(new Rect(f.x1 - doneW, f.actY - S(24), doneW, S(48)), IdClose, "Done", LookAccent, true, 16f)) close = true;
+        if (UiKit.Link(new Rect(f.x0, f.actY - S(22), S(96), S(44)), "\u2039  Back", "Home")) close = true;
+
+        if (evt == EvUp) { mode = Idle; pressId = -1; pressSlider = false; e.Use(); }
+        else if (evt == EvDown || evt == EvDrag || evt == EvWheel) e.Use();
+        return close;
+    }
+
+    static float Lean(Rect r, float y) => r.x + UiKit.SlantW(r.yMax - y, UiKit.SkewPanel);
+
+    void PhoneTile(Rect r)
+    {
+        const float sk = UiKit.SkewPanel;
+        UiKit.Slant(r, UiKit.Chip, sk);
+        float iw = r.width - UiKit.SlantW(r.height, sk) - S(26);
+        float y = r.y + S(12);
+        UiKit.Kicker(new Rect(Lean(r, y + S(7)) + S(14), y, iw, S(14)), "This phone", 8.2f);
+        y += S(18);
+        UiKit.Text(new Rect(Lean(r, y + S(9)) + S(13), y, iw + S(6), S(18)), phoneName, UiKit.HeavyItalic, UiKit.Fit(phoneName, UiKit.HeavyItalic, 12.5f, iw, 8f), UiKit.Fg);
+        y += S(18);
+        UiKit.Text(new Rect(Lean(r, y + S(7)) + S(14), y, iw, S(14)), phoneSub, UiKit.Body, UiKit.Fit(phoneSub, UiKit.Body, 8.4f, iw, 6f), UiKit.InkSub);
+        float ry = y + S(22), rh = Mathf.Min(S(26), (r.yMax - S(8) - ry) / 3f);
+        for (int i = 0; i < 3; i++, ry += rh)
+        {
+            float lx = Lean(r, ry + rh * 0.5f) + S(14), w = iw - S(6);
+            UiKit.Hair(lx, lx + w, ry, UiKit.PaperTrack);
+            UiKit.Text(new Rect(lx, ry, w * 0.5f, rh), phoneCap[i], UiKit.Heavy, UiKit.Fit(phoneCap[i], UiKit.Heavy, 7.2f, w * 0.5f, 5.5f), UiKit.InkSub);
+            UiKit.Text(new Rect(lx + w * 0.45f, ry, w * 0.55f, rh), phoneVal[i], UiKit.HeavyItalic, UiKit.Fit(phoneVal[i], UiKit.HeavyItalic, 10f, w * 0.55f, 7f), UiKit.Fg, TextAnchor.MiddleRight);
+        }
+    }
+
+    // a tab as a tile: the glyph, the name, the line; the camera tile shows the cockpit render. true when tapped
+    bool TabTile(Rect r, int t, bool photo)
+    {
+        const float sk = UiKit.SkewPanel;
+        int id = IdTile + t;
+        float slh = UiKit.SlantW(r.height, sk) * 0.5f;
+        var hr = new Rect(r.x + slh, r.y, r.width - 2f * slh, r.height);
+        bool held = mode == Pending && pressId == id && Hit(OnScreen(hr));
+        float p = UiKit.Smooth(id ^ 0x3A000000, held ? 1f : 0f, 26f);
+        bool hit = Btn(hr, id, null, LookGhost);
+        UiKit.Slant(r, Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), sk);
+        if (photo) UiKit.PhotoRight(r, UiKit.PhotoCamera, 0.9f);
+        float iw = r.width - UiKit.SlantW(r.height, sk) - S(24);
+        float gs = Mathf.Min(S(22), r.height * 0.22f), gy = r.y + S(14);
+        UiKit.Glyph(new Rect(Lean(r, gy + gs * 0.5f) + S(14), gy, gs, gs), tabGlyph[t], UiKit.Fg);
+        UiKit.Icon(new Rect(r.xMax - UiKit.SlantW(S(20), sk) - S(22), r.y + S(14), S(9), S(9)), UiKit.IconChevR, UiKit.InkSub);
+        float ty = r.yMax - S(42), lw0 = photo ? Mathf.Min(iw, r.width * 0.45f) : iw;
+        UiKit.Text(new Rect(Lean(r, ty + S(9)) + S(13), ty, lw0 + S(6), S(18)), tabUpper[t], UiKit.HeavyItalic, UiKit.Fit(tabUpper[t], UiKit.HeavyItalic, 12.5f, lw0, 8f), UiKit.Fg);
+        UiKit.Text(new Rect(Lean(r, ty + S(25)) + S(14), ty + S(18), lw0, S(14)), tabSum[t], UiKit.Body, UiKit.Fit(tabSum[t], UiKit.Body, 8.2f, lw0, 6f), UiKit.InkSub);
+        return hit;
     }
 
     // a black slanted block with an icon (−, +, ‹, ›)
