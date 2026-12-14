@@ -229,6 +229,9 @@ public static partial class RealWorld
                 // (floorCrowns 1: the infield and rim woods read as one canopy from the drone right up to the edge trees, not a
                 // black ring of litter round each wood)
                 s.roofPrints = true; s.gardens = true; s.woods = 0.6f; s.floorCrowns = 1f;
+                // treetops under the planted trees and the copses, the meadows each in their own tone, a few windbreak rows
+                // of locust and poplar between the big fields (sparser than England's hedgerows), tramlines in the crops
+                s.treeDiscs = 0.8f; s.pasture = true; s.hedges = 0.3f; s.tram = 0.1f;
                 // (measured in game from 420 m up: the first set, 0.26-0.33 red, came out lime 77,121,26; these land near the
                 // satellite's crops, 70-115 red / 105-140 green: maize, alfalfa, pasture, sunflower leaves, meadow, two
                 // ploughed strips and one stubble field)
