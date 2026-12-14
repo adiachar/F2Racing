@@ -126,6 +126,9 @@ public static partial class RealWorld
         public bool printShade;        // with roofPrints: the houses' soft shadows on the ground away from the sun (the town reads 3D from above)
         public float yards;            // with roofPrints + gardens: this much of the lawn between close houses is lanes and paved yards (Japan)
         public bool crownSun;          // the painted crowns (woods, garden trees, scrub) lit on the sun's side and shaded away from it
+        public float pastureFrom = 250f; // with pasture: the tones fade in over 200 m from this far off the track (Spielberg: past the verge)
+        public float pastureMix = 1f;    // with pasture: how strong the tones are (1: Silverstone's; Spielberg's Styrian hay meadows 2)
+        public float treeDiscs;        // 0..1: a dark crown under every tree planted near the track and under the hedges / copses (treetops from above)
     }
     static Color C(float r, float g, float b) => new Color(r, g, b);
     static readonly Color[] Greys = { C(0.86f, 0.86f, 0.85f), C(0.78f, 0.80f, 0.82f), C(0.88f, 0.86f, 0.80f), C(0.70f, 0.74f, 0.78f), C(0.82f, 0.78f, 0.72f) };
@@ -1023,6 +1026,7 @@ public static partial class RealWorld
     {
         Ready = false;
         gGround = gTop = gW = gCan = gEff = gFd = gFloor = gPlant = gDune = null; crowns.Clear(); lid = null; lflag = null; waterL = null; cStep = null; cDist = null; tbk = null;
+        tdHead = tdList = null; // (RealWorldAerial: the treetops' cells)
     }
 
     // ---------------------------------------------------------------- terrain
