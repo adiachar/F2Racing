@@ -32,7 +32,7 @@ using System.Collections.Generic;
 using FormulaSim;
 using UnityEngine;
 
-public static class RealWorld
+public static partial class RealWorld
 {
     public const string Attribution = "Map data © OpenStreetMap contributors, Overture Maps Foundation";
 
@@ -108,6 +108,11 @@ public static class RealWorld
         public float tallShare;        // share of mid-size buildings without height data that are 2-4x as tall (mid-rise blocks)
         public bool urban;             // a dense city (Monaco): the unmapped ground between its buildings is paving, not grass
         public bool dunes;             // coastal dunes (Zandvoort): the 30 m height data smooths them away; ridges put back, marram grass
+        // the look from the air (RealWorldAerial.cs; colour map only, nothing more drawn)
+        public bool roofPrints;        // every map building printed into the colour map as its roof (the towns past the drawn budget / LOD)
+        public bool gardens;           // residential land: gardens, garden trees and paved yards; industrial land: asphalt yards
+        public Color[] fields;         // farmland colours (null: the default mix, with ripe wheat and ploughed soil)
+        public float woods;            // > 0: the deep woods a dark, crown-textured canopy (this much of the leaf colour)
     }
     static Color C(float r, float g, float b) => new Color(r, g, b);
     static readonly Color[] Greys = { C(0.86f, 0.86f, 0.85f), C(0.78f, 0.80f, 0.82f), C(0.88f, 0.86f, 0.80f), C(0.70f, 0.74f, 0.78f), C(0.82f, 0.78f, 0.72f) };
@@ -149,7 +154,16 @@ public static class RealWorld
                 s.walls = new[] { C(0.95f, 0.88f, 0.70f), C(0.93f, 0.74f, 0.44f), C(0.96f, 0.86f, 0.56f), C(0.90f, 0.63f, 0.49f), C(0.80f, 0.50f, 0.36f),
                                   C(0.90f, 0.89f, 0.85f), C(0.88f, 0.80f, 0.66f), C(0.95f, 0.93f, 0.88f), C(0.92f, 0.80f, 0.60f) };
                 s.house = 0; s.brickShare = 0.08f; s.pitched = 0.6f;
-                s.tiles = new[] { C(0.80f, 0.37f, 0.21f), C(0.74f, 0.36f, 0.22f), C(0.68f, 0.40f, 0.28f), C(0.60f, 0.38f, 0.30f) }; break;
+                // (the satellite photo, refs/monza: deep orange-red coppi, not peach; flat roofs grey gravel and membranes, a
+                // few tiled terraces, not one pale lid)
+                s.tiles = new[] { C(0.76f, 0.33f, 0.19f), C(0.70f, 0.33f, 0.20f), C(0.66f, 0.37f, 0.25f), C(0.58f, 0.34f, 0.26f) };
+                s.flats = new[] { C(0.62f, 0.61f, 0.58f), C(0.52f, 0.52f, 0.52f), C(0.70f, 0.69f, 0.66f), C(0.44f, 0.44f, 0.46f),
+                                  C(0.74f, 0.42f, 0.28f), C(0.58f, 0.56f, 0.52f) };
+                // from the air (RealWorldAerial.cs): the towns' roofs past the drawn budget, gardens between them, spring
+                // crops in every shade of green (Adi: no yellow or khaki land), the park's woods a dark canopy
+                s.roofPrints = true; s.gardens = true; s.woods = 0.6f;
+                s.fields = new[] { C(0.29f, 0.44f, 0.17f), C(0.23f, 0.39f, 0.14f), C(0.32f, 0.45f, 0.20f), C(0.26f, 0.40f, 0.16f), C(0.34f, 0.46f, 0.21f),
+                                   C(0.28f, 0.41f, 0.19f), C(0.25f, 0.42f, 0.15f), C(0.31f, 0.43f, 0.18f), C(0.22f, 0.36f, 0.15f), C(0.37f, 0.31f, 0.23f) }; break;
             case "suzuka":
                 s.walls = new[] { C(0.92f, 0.92f, 0.90f), C(0.86f, 0.85f, 0.82f), C(0.80f, 0.78f, 0.74f), C(0.88f, 0.84f, 0.76f) };
                 s.pitched = 0.75f; s.tiles = new[] { C(0.28f, 0.30f, 0.34f), C(0.34f, 0.36f, 0.40f), C(0.42f, 0.30f, 0.24f) };
@@ -3346,6 +3360,7 @@ public static class RealWorld
         // bare brown leaf litter (Spa's Raidillon hill and Spielberg's slopes read as ploughed fields)
         float canFrom = BandAt + 8f;
         int unx = 0, unz = 0; float[] urb = sty.urban ? UrbanMap(out unx, out unz) : null;
+        bool aer = AerialBegin(); // (RealWorldAerial.cs: roof prints, gardens, fields, woods; per circuit Style)
         for (int j = 0; j < lnz; j++)
         {
             float z = rz0 + (j + 0.5f) * lcz; int nz1 = ((int)(z * 0.2f) & 255) << 8, nz2 = ((int)(z * 0.031f + 41f) & 255) << 8;
@@ -3381,7 +3396,8 @@ public static class RealWorld
                             cw = Mathf.Max(Smooth((ef - canFrom) / 16f), Smooth(ef / 10f) * (1f - pl));
                         }
                     }
-                    if (cw > 0f) fl = Color.Lerp(fl, Color.Lerp(leafA, leafB, env.tree2Share * n2) * (1.0f + 0.22f * n1), cw);
+                    if (sty.woods > 0f) fl = Color.Lerp(fl, Crowns(x, z) * (sty.woods * 0.8f), 0.5f); // (darker moss under the edge trees)
+                    if (cw > 0f) fl = Color.Lerp(fl, sty.woods > 0f ? Crowns(x, z) * sty.woods : Color.Lerp(leafA, leafB, env.tree2Share * n2) * (1.0f + 0.22f * n1), cw);
                     c = Color.Lerp(c, fl, fm);
                     if (fm > 0.35f && a < 170) a = 170;
                     if (fm > 0.35f && cw > 0.5f) a = 255;
@@ -3466,12 +3482,14 @@ public static class RealWorld
                         if (sty.urban && sc > 0.6f) a = 255; // (crowns seen from above: the map's canopy detail)
                     }
                 }
+                if (aer) Aerial(k, i, j, x, z, kind, id, n1, n2, ref c, ref a);
                 float bright = 0.9f + 0.2f * n1;
                 float e = Mathf.Min(Mathf.Min(x - rx0, rx1 - x), ez);
                 if (e < 150f) { float u = e / 150f; c = Color.Lerp(grass, c, u); if (u < 0.5f) a = 85; }
                 px[k] = new Color32(S(c.r * bright), S(c.g * bright), S(c.b * bright), a);
             }
         }
+        if (aer) AerialEnd();
         SoftEdges(px, lnx, lnz);
         var tex = new Texture2D(lnx, lnz, TextureFormat.RGBA32, true, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, name = "RealLand" };
         tex.SetPixels32(px);
@@ -3514,6 +3532,7 @@ public static class RealWorld
             case 0: c = grass; a = 85; break;
             case 1: c = Color.Lerp(env.leaf.linear * 0.55f, soil, 0.35f); a = 170; break;
             case 2:
+                if (sty.fields != null) { c = sty.fields[(int)(h * 7919f) % sty.fields.Length].linear; a = 170; break; } // (Style.fields: Monza's green crops)
                 c = h < 0.3f ? dry : h < 0.5f ? C(0.62f, 0.52f, 0.30f).linear : h < 0.7f ? C(0.40f, 0.31f, 0.22f).linear : h < 0.9f ? grass * 1.05f : C(0.55f, 0.55f, 0.36f).linear;
                 a = 170; break;
             case 3: c = Color.Lerp(grass, C(0.46f, 0.45f, 0.43f).linear, 0.45f); a = 85; break;
