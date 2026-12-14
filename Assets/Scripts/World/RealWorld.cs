@@ -3662,7 +3662,7 @@ public static partial class RealWorld
         {
             var m = new Material(sh) { mainTexture = EnvTex.LandDetail(), name = "RealLand" };
             m.EnableKeyword("F2_LAND");
-            m.SetTexture("_LandTex", landTex); m.SetTexture("_LandMacro", EnvTex.LandMacro());
+            m.SetTexture("_LandTex", landTex); m.SetTexture("_LandMacro", EnvTex.LandMacro(RenderSettings.sun != null ? -RenderSettings.sun.transform.forward : Vector3.up)); // (crowns lit from the sun)
             m.SetVector("_LandRect", new Vector4(rx0, rz0, 1f / w, 1f / h));
             m.SetFloat("_DetailScale", 1f / 4.5f);
             return m;
