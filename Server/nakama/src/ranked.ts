@@ -20,6 +20,7 @@ const RANKED_LAPS = 5;
 const RANKED_COUNTDOWN_MS = 15000;      // from the 6th driver to the start (more may join until then)
 const RANKED_BAND = 250;                // RP between a driver and a room's average to join it...
 const RANKED_BAND_GROW = 25;            // ...plus this for every second the driver has been looking
+const RANKED_LEVEL = 7;                 // driver level ranked opens at (MenuUI.RankedLevel, Adi Dec 14); the card's level
 const RANKED_MIN_LAP_MS = 25000;        // no lap of any circuit is quicker: a faster ranked finish is refused
 
 interface RankRow { season: number; rp: number; games: number; best: number; badge: number; shield: number; }
@@ -33,6 +34,12 @@ function rankTableInit(nk: nkruntime.Nakama): void {
 function rankedMinLapMs(ctx: nkruntime.Context): number {
     const v = Number(ctx.env["RANKED_MIN_LAP_MS"] || "");
     return v >= 1 && v <= RANKED_MIN_LAP_MS ? Math.floor(v) : RANKED_MIN_LAP_MS;
+}
+
+// the driver's level as the phone last sent it on the card (mp_card_set; it only goes up): below RANKED_LEVEL, no ranked
+function rankedLocked(nk: nkruntime.Nakama, userId: string): boolean {
+    const rows = nk.sqlQuery("SELECT level FROM f2_card WHERE user_id = $1", [userId]);
+    return !rows.length || Number(rows[0].level) < RANKED_LEVEL;
 }
 
 function rankedMin(ctx: nkruntime.Context): number {
@@ -151,7 +158,8 @@ function rpcRankBoard(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkru
 
 interface RankedLabel { f2: number; rk: number; open: number; rp: number; n: number; max: number; }
 
-// mp_ranked_find: {wait (seconds looking so far)} -> {ok, id} | {ok: false, why: name|rate}. The fullest ranked room
+// mp_ranked_find: {wait (seconds looking so far)} -> {ok, id} | {ok: false, why: name|level|rate}. level: the card's level is under RANKED_LEVEL
+// (the phone sends mp_card_set first). The fullest ranked room
 // still waiting for its start whose drivers are near this driver's RP (the band widens while the driver waits);
 // none: a new ranked room on one of this week's circuits.
 function rpcRankedFind(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
@@ -159,6 +167,7 @@ function rpcRankedFind(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkr
     if (limitRoomCreate(nk, userId)) return JSON.stringify({ ok: false, why: "rate" });
     const me = playerRead(nk, userId);
     if (!me || !me.name) return JSON.stringify({ ok: false, why: "name" });
+    if (rankedLocked(nk, userId)) return JSON.stringify({ ok: false, why: "level", level: RANKED_LEVEL });
     const b = roomBody(payload);
     const skip = typeof b.skip === "string" ? b.skip : "";
     const wait = roomInt(b.wait, 0, 600, 0);

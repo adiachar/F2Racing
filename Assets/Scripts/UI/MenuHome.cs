@@ -117,7 +117,7 @@ public sealed partial class MenuUI
         var block = UiKit.Slide(new Rect(x0 + U(3), y0 + U(62), lw, U(196)), e0, -34f);
         bool hitDriver = DriverBlock(block, y0, true);
         UiKit.PopAlpha();
-        if (cardHit) { cardHit = false; GoPage(Page.Card); }
+        if (cardHit) { cardHit = false; cardFromDriver = false; GoPage(Page.Card); }
         else if (hitDriver) GoPage(Page.Driver);
 
         // ---- right: the next race, a dark grey slanted card with a page-colour gap round it

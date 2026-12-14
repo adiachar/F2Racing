@@ -30,7 +30,7 @@ async function rpc(who, id, payload) {
 }
 
 // a signed-in robot with a racing name
-async function robot(name, country) {
+async function robot(name, country, level = 7) {
     const r = await call("POST", "/v2/account/authenticate/device?create=true", { body: { id: crypto.randomUUID() }, ip: freshIp() });
     if (r.status !== 200) throw new Error("sign-in " + JSON.stringify(r));
     const who = { token: r.json.token, bearer: "Bearer " + r.json.token, name };
@@ -38,6 +38,7 @@ async function robot(name, country) {
     if (!c.ok) throw new Error("name " + name + " " + JSON.stringify(c));
     if (country) await rpc(who, "mp_set_country", { country });
     who.pid = (await rpc(who, "mp_profile", {})).playerId;
+    if (level) { const c2 = await rpc(who, "mp_card_set", { num: 7, helmet: 0, avatar: 0, bg: 0, level, dr: 0, sr: 1, races: 0, wins: 0, podiums: 0 }); if (!c2.ok) throw new Error("card " + JSON.stringify(c2)); }
     return who;
 }
 
@@ -97,6 +98,24 @@ const seat = (st, who) => st.seats.find(s => s.id === who.pid);
 const bots = [];
 for (let i = 0; i < 4; i++) bots.push(await robot(`Rk${i}_${tag}`, i < 2 ? "IN" : "GB"));
 const [A, B, C, D] = bots;
+
+// 0. ranked opens at driver level 7 (the card's level): below it, no find and no join
+{
+    const L = await robot(`Lock6_${tag}`, "IN", 6), N = await robot(`Nocard_${tag}`, "IN", 0);
+    const f6 = await rpc(L, "mp_ranked_find", { wait: 0 });
+    ok("level 6 can't find ranked", f6.ok === false && f6.why === "level" && f6.level === 7, f6);
+    const fn = await rpc(N, "mp_ranked_find", { wait: 0 });
+    ok("no card can't find ranked", fn.ok === false && fn.why === "level", fn);
+    const f7 = await rpc(A, "mp_ranked_find", { wait: 0 });
+    ok("level 7 finds ranked", f7.ok && f7.id, f7);
+    const sl = await new Sock(L).open();
+    const jl = await sl.join(f7.id);
+    ok("level 6 can't join a ranked room", !jl.match && JSON.stringify(jl.error || "").includes("level"), jl);
+    sl.close();
+    const up = await rpc(L, "mp_card_set", { num: 7, helmet: 0, avatar: 0, bg: 0, level: 7, dr: 0, sr: 1, races: 1, wins: 0, podiums: 0 });
+    const f7b = await rpc(L, "mp_ranked_find", { wait: 0 });
+    ok("level 7 after a race opens ranked", up.ok && f7b.ok && f7b.id, { up, f7b });
+}
 
 // 1. a new driver: Silver II, 5 placement races, this week's 3 circuits, nothing on the boards yet
 const r0 = await rpc(A, "mp_rank");

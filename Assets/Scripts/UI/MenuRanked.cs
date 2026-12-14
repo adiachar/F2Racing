@@ -37,22 +37,37 @@ public sealed partial class MenuUI
     }
 
     // the card (the same slanted plate as the old next-race card); true when it, or its button, is tapped
+    // Ranked opens at driver level 7 (Adi, Dec 14): below it the card shows a small lock top right and does not open
+    public const int RankedLevel = 7;
+    static int lockGlyphR = -2;
+    public static bool RankedLocked { get { MenuProfile.Load(); return MenuProfile.Level < RankedLevel; } }
     bool RankedCard(Rect card)
     {
         RankStrings();
+        bool locked = RankedLocked;
         bool placed = MpRank.Available && MpRank.Placed;
         Color tc = placed ? RankCol[Mathf.Clamp(MpRank.Tier, 0, 5)] : UiKit.InkSub;
-        bool hit = UiKit.Press(card, true, out float pn);
+        bool hit = UiKit.Press(card, !locked, out float pn);
         UiKit.Slant(UiKit.SlantGrow(card, U(3.6f)), UiKit.Paper);
         UiKit.Slant(card, Color.Lerp(UiKit.Chip, UiKit.ChipHi, pn));
         float sk = UiKit.SlantW(card.height), px = card.x + sk * 0.5f + U(24), pw = card.xMax - sk * 0.5f - U(22) - px;
         // the kicker and the season's days left
         UiKit.Kicker(new Rect(px, card.y + U(10), pw * 0.7f, U(13)), MpRank.SeasonName.Length > 0 ? "Ranked  ·  " + MpRank.SeasonName : "Ranked", tc, 8.2f);
-        if (MpRank.Available && MpRank.DaysLeftText.Length > 0) UiKit.Text(new Rect(px, card.y + U(10), pw, U(13)), MpRank.DaysLeftText, UiKit.Medium, 8.2f, UiKit.InkSub, TextAnchor.MiddleRight);
+        if (locked)
+        {
+            if (lockGlyphR == -2) lockGlyphR = UiKit.GlyphIndex("lockc");
+            float ls = U(15);
+            UiKit.Glyph(new Rect(card.xMax - UiKit.SlantW(U(18)) - U(14) - ls, card.y + U(9), ls, ls), lockGlyphR, UiKit.InkSoft);
+        }
+        else if (MpRank.Available && MpRank.DaysLeftText.Length > 0) UiKit.Text(new Rect(px, card.y + U(10), pw, U(13)), MpRank.DaysLeftText, UiKit.Medium, 8.2f, UiKit.InkSub, TextAnchor.MiddleRight);
         // the medal (dim until there is a rank), the pips of the division under it
         float ms = U(74); var mr = new Rect(px - U(4), card.y + U(26), ms, ms);
         // the rank-up look under the medal: light rays and a glow in the tier's colour (a pre-baked texture: no per-frame cost)
-        float rs = ms * 2.3f; UiKit.Rays(new Rect(mr.center.x - rs * 0.5f, mr.center.y - rs * 0.5f, rs, rs), tc, placed ? 0.55f : 0.18f);
+        // kept inside the card (Adi, Dec 14: the glow spilled past its edge): no bigger than twice the medal's distance to the
+        // nearest edge (the slanted left one measured at the medal's height)
+        float edgeL = card.x + sk * (1f - (mr.center.y - card.y) / card.height);
+        float rs = 2f * Mathf.Min(Mathf.Min(mr.center.x - edgeL, mr.center.y - card.y), card.yMax - mr.center.y) * 0.96f;
+        UiKit.Rays(new Rect(mr.center.x - rs * 0.5f, mr.center.y - rs * 0.5f, rs, rs), tc, placed ? 0.55f : 0.18f);
         if (!placed) UiKit.PushAlpha(0.42f);
         UiKit.Badge(mr, UiKit.BadgeRank + (placed ? Mathf.Clamp(MpRank.Tier, 0, 5) : 0), placed && MpRank.Tier < 5 ? Mathf.Clamp(MpRank.Division, 0, 2) + 1 : -1);
         if (!placed) UiKit.PopAlpha();
@@ -75,13 +90,15 @@ public sealed partial class MenuUI
         }
         // the button: outlined in the tier's colour, not red
         var br = new Rect(px, card.yMax - U(42), pw, U(30));
-        bool bh = UiKit.Press(br, true, out float bp);
+        bool bh = UiKit.Press(br, !locked, out float bp);
+        if (locked) UiKit.PushAlpha(0.45f);
         UiKit.SlantFrame(br, tc, Color.Lerp(UiKit.Chosen, UiKit.ChipHi, bp), Mathf.Max(2f, Mathf.Round(U(1.6f))));
         string bt = UiKit.Upper(rankButton); float bs = UiKit.Fit(bt, UiKit.HeavyItalic, 12f, br.width - U(60), 8f);
         float bw2 = UiKit.Width(bt, UiKit.HeavyItalic, bs), bx = br.center.x - (bw2 + U(24)) * 0.5f;
         UiKit.Text(new Rect(bx, br.y, bw2 + U(4), br.height), bt, UiKit.HeavyItalic, bs, UiKit.Fg);
         UiKit.Icon(new Rect(bx + bw2 + U(10), br.center.y - U(5), U(10), U(10)), UiKit.IconArrow, UiKit.Fg);
-        return hit || bh;
+        if (locked) UiKit.PopAlpha();
+        return !locked && (hit || bh);
     }
 
     // the old next-race card's job, as one line above RACE: "QUICK RACE · TEST TRACK" (tap: the circuit step, or the career hub)

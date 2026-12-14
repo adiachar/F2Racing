@@ -25,6 +25,7 @@ public sealed partial class MenuUI
     public static readonly string[] StatusNames = { "ROOKIE", "CLUB", "PRO", "ELITE", "MASTER", "LEGEND" };
     public static readonly int[] StatusLevel = { 1, 10, 25, 40, 60, 80 };
     public static readonly string[] BackgroundNames = { "Carbon", "Asphalt", "Slipstream", "Circuit", "Night race", "Podium gold" };
+    static readonly string[] BackgroundCaps = { "Background  \u00b7  Carbon", "Background  \u00b7  Asphalt", "Background  \u00b7  Slipstream", "Background  \u00b7  Circuit", "Background  \u00b7  Night race", "Background  \u00b7  Podium gold" };
     public static readonly int[] BackgroundStatus = { 0, 0, 2, 3, 4, 5 };   // the status that unlocks each background
     static readonly Color[] StatusCol =
     {
@@ -151,7 +152,7 @@ public sealed partial class MenuUI
         c.background = BackgroundStatus[myBackground] <= c.status ? myBackground : 0;
         c.dr = MenuProfile.DrStr; c.drCell = UiKit.BadgeDr + MenuProfile.DrGrade; c.drPips = DrPips();
         c.sr = Progression.GradesUp[Mathf.Clamp(5 - MenuProfile.Grade, 0, 5)]; c.srCell = SrCell();
-        c.races = MenuProfile.RacesStr; c.wins = MenuProfile.WinsStr; c.podiums = MenuProfile.PodiumsStr;
+        c.races = MenuProfile.Races.ToString("N0"); c.wins = MenuProfile.Wins.ToString("N0"); c.podiums = MenuProfile.Podiums.ToString("N0");
         c.ranked = MpRank.Available && MpRank.Placed;
         int tier = Mathf.Clamp(MpRank.Tier, 0, 5);
         c.rankCell = UiKit.BadgeRank + (c.ranked ? tier : 0);
@@ -163,6 +164,7 @@ public sealed partial class MenuUI
 
     // ================================================================== the card page: your card, its picture and background
     const string KeyCard = "card";
+    bool cardFromDriver;   // the card page was opened from the Driver page (Back / Done return there), else from Home
     static readonly int lockGlyph = UiKit.GlyphIndex("lockc");
     void DrawCardPage()
     {
@@ -171,23 +173,31 @@ public sealed partial class MenuUI
         float x0 = f.x0, x1 = f.x1;
         float e0 = UiKit.Enter(KeyCard, 0, 0.05f, 0.45f), e1 = UiKit.Enter(KeyCard, 1, 0.05f, 0.45f);
         // ---- left: the card itself, as others see it
-        float ch = f.foot - f.top + U(36), cw = ch * CardAspect;
+        // the card takes the left column from under the masthead to the bottom (Back is the system back and Done)
+        float ct = f.head + U(4), ch = f.bottom - U(14) - ct, cw = ch * CardAspect;
         UiKit.PushAlpha(e0);
-        DriverCard(UiKit.Slide(new Rect(x0 + U(6), f.top - U(10), cw, ch), e0, -24f), c);
+        DriverCard(UiKit.Slide(new Rect(x0 + U(6), ct, cw, ch), e0, -24f), c);
         UiKit.PopAlpha();
 
         // ---- right: the pickers
         UiKit.PushAlpha(e1);
         float ix = x0 + cw + U(48), iw = x1 - ix, y = f.top - U(6);
         UiKit.Kicker(new Rect(ix, y, iw, U(14)), "Your card", UiKit.Team, 8.6f);
-        UiKit.Text(new Rect(ix, y + U(13), iw, U(30)), "Picture and background", UiKit.HeavyItalic, UiKit.Fit("Picture and background", UiKit.HeavyItalic, 21f, iw, 13f), UiKit.Fg);
-        // pictures: eight made-up portraits and "your photo" (needs the online upload: not yet)
-        y += U(52);
+        // narrow (4:3 tablets): no big title, pictures on two rows of five, backgrounds in one row with only their status
+        // emblem under each (the chosen one's name is in the caption)
+        bool narrow = iw < U(400);
+        if (!narrow) UiKit.Text(new Rect(ix, y + U(13), iw, U(30)), "Picture and background", UiKit.HeavyItalic, UiKit.Fit("Picture and background", UiKit.HeavyItalic, 21f, iw, 13f), UiKit.Fg);
+        // pictures: eight made-up portraits and "your photo" (needs the online upload: not yet). A narrow column (4:3)
+        // wraps them onto two rows rather than shrinking them to specks
+        y += narrow ? U(20) : U(52);
         UiKit.Kicker(new Rect(ix, y, iw, U(13)), "Picture", 8f);
-        float gap = U(8), ps = Mathf.Min(U(54), (iw - 8f * gap) / 9f);
+        float gap = narrow ? U(6) : U(8);
+        int pc = narrow ? 5 : CardPictures + 1;
+        float ps = Mathf.Min(narrow ? U(42) : U(54), (iw - (pc - 1) * gap) / pc);
+        int prow = (CardPictures + pc) / pc;
         for (int i = 0; i <= CardPictures; i++)
         {
-            var r = new Rect(ix + i * (ps + gap), y + U(16), ps, ps);
+            var r = new Rect(ix + (i % pc) * (ps + gap), y + U(16) + (i / pc) * (ps + gap), ps, ps);
             if (i == CardPictures)
             {
                 UiKit.Rect(r, UiKit.Chip, 6f);
@@ -200,37 +210,44 @@ public sealed partial class MenuUI
             if (sel) UiKit.Rect(new Rect(r.x - U(3), r.y - U(3), r.width + U(6), r.height + U(6)), UiKit.Fg, 8f);
             CardPicture(new Rect(r.x + pr * U(2), r.y + pr * U(2), r.width - pr * U(4), r.height - pr * U(4)), i);
         }
-        // backgrounds: unlocked by status (a lock and the status that opens it on the rest)
-        y += U(16) + ps + U(22);
-        UiKit.Kicker(new Rect(ix, y, iw, U(13)), "Background", 8f);
-        float bh = Mathf.Min(f.foot - (y + U(16)) - U(30), U(120)), bw = bh * CardAspect, bgap = Mathf.Max(U(6), (iw - 6f * bw) / 5f);
-        if (6f * bw + 5f * bgap > iw) { bw = (iw - 5f * U(8)) / 6f; bh = bw / CardAspect; bgap = U(8); }
+        // backgrounds: unlocked by status (a lock and the status that opens it on the rest). Each sits in a slot wide enough
+        // for its name; a narrow column puts them on two rows
+        y += U(16) + prow * (ps + gap) + U(14);
+        UiKit.Kicker(new Rect(ix, y, iw, U(13)), narrow ? BackgroundCaps[Mathf.Clamp(c.background, 0, CardBackgrounds - 1)] : "Background", 8f);
+        int bc = CardBackgrounds;
+        float slotW = iw / bc, rowH = f.foot - (y + U(16)) - U(6);
+        float bh = Mathf.Min(U(120), rowH - (narrow ? U(20) : U(38))), bw = Mathf.Min(bh * CardAspect, slotW - (narrow ? U(6) : U(14)));
+        bh = bw / CardAspect;
         for (int i = 0; i < CardBackgrounds; i++)
         {
-            var r = new Rect(ix + i * (bw + bgap), y + U(16), bw, bh);
+            float sx0 = ix + i * slotW, sy0 = y + U(16);
+            var r = new Rect(sx0 + (slotW - bw) * 0.5f, sy0, bw, bh);
             bool open = BackgroundStatus[i] <= c.status, sel = c.background == i;
             if (UiKit.Press(r, open, out float pr) && open) SetCardBackground(i);
             int st = BackgroundStatus[i];
             if (sel) UiKit.Slant(UiKit.SlantGrow(r, U(3)), UiKit.Fg, CardLean);
             UiKit.Slant(r, st == 0 ? new Color(0.31f, 0.32f, 0.36f) : st >= 5 ? CardGold : StatusCol[st], CardLean);
             var ir = UiKit.SlantGrow(r, -Mathf.Max(1f, U(1.5f)), CardLean);
+            UiKit.Slant(ir, UiKit.Chip, CardLean);
             if (!open) UiKit.PushAlpha(0.4f);
             CardBackground(ir, i);
             if (!open) UiKit.PopAlpha();
             if (!open) UiKit.Glyph(new Rect(r.center.x - U(9), r.center.y - U(9), U(18), U(18)), lockGlyph, UiKit.Fg);
-            UiKit.Text(new Rect(r.x - bgap * 0.5f, r.yMax + U(4), r.width + bgap, U(14)), BackgroundNames[i], UiKit.HeavyItalic, 8.4f, open ? UiKit.Fg : UiKit.InkSub, TextAnchor.MiddleCenter);
-            float es = U(13), tw = UiKit.Width(st == 0 ? "FREE" : StatusNames[st], UiKit.Heavy, 7f);
+            if (narrow) { float e2 = U(14); StatusEmblem(new Rect(r.center.x - e2 * 0.5f, r.yMax + U(4), e2, e2), st); continue; }
+            string bn = BackgroundNames[i];
+            UiKit.Text(new Rect(sx0, r.yMax + U(4), slotW, U(14)), bn, UiKit.HeavyItalic, UiKit.Fit(bn, UiKit.HeavyItalic, 8.4f, slotW - U(4), 6.5f), open ? UiKit.Fg : UiKit.InkSub, TextAnchor.MiddleCenter);
+            string sn = st == 0 ? "FREE" : StatusNames[st];
+            float es = U(13), tw = UiKit.Width(sn, UiKit.Heavy, 7f);
             float sx = r.center.x - (es + U(3) + tw) * 0.5f;
             StatusEmblem(new Rect(sx, r.yMax + U(19), es, es), st);
-            UiKit.Text(new Rect(sx + es + U(3), r.yMax + U(19), tw + U(4), es), st == 0 ? "FREE" : StatusNames[st], UiKit.Heavy, 7f, st == 0 ? UiKit.InkSub : StatusInk(st));
+            UiKit.Text(new Rect(sx + es + U(3), r.yMax + U(19), tw + U(4), es), sn, UiKit.Heavy, 7f, st == 0 ? UiKit.InkSub : StatusInk(st));
         }
         UiKit.PopAlpha();
-        if (UiKit.Link(new Rect(x1 - U(110), f.actY - U(22), U(110), U(44)), "Done  ›", "", true, 13f, TextAnchor.MiddleRight)) GoHome();
-        if (UiKit.Link(new Rect(x0, f.actY - U(22), U(110), U(44)), "‹  Back", "Home")) GoHome();
+        if (UiKit.Link(new Rect(x1 - U(110), f.actY - U(22), U(110), U(44)), "Done  ›", "", true, 13f, TextAnchor.MiddleRight)) Back();
     }
 
     // ---- Home's strip of your card (in the driver block, where the ratings were): picture, status emblem, title and level,
-    // the three badges; true when tapped (opens the card page)
+    // the ranked medal; true when tapped (opens the card page)
     static bool CardStrip(Rect r)
     {
         var c = MyCard();
@@ -240,21 +257,21 @@ public sealed partial class MenuUI
         UiKit.Slant(r, fc);
         UiKit.Slant(UiKit.SlantGrow(r, -Mathf.Max(1f, U(1.5f))), Color.Lerp(UiKit.Chip, UiKit.ChipHi, pr));
         float sk = UiKit.SlantW(r.height), h = r.height, ps = h - U(14), x = r.x + sk * 0.5f + U(8), y = r.y + U(7);
+        // narrow screens (4:3, 16:10): the medal goes first, then the emblem, so the title always has room
+        bool medal = r.width >= U(210), emblem = r.width >= U(165);
         CardPicture(new Rect(x, y, ps, ps), c.picture);
         x += ps + U(6);
-        StatusEmblem(new Rect(x - U(2), r.y + U(3), h - U(6), h - U(6)), t);
-        x += h - U(4);
-        float bs = h - U(16), bx = r.xMax - sk * 0.5f - U(10) - 3f * bs - 2f * U(2);
+        if (emblem) { StatusEmblem(new Rect(x - U(2), r.y + U(3), h - U(6), h - U(6)), t); x += h - U(4); }
+        float bs = h - U(10), bx = medal ? r.xMax - sk * 0.5f - U(10) - bs : r.xMax - sk * 0.5f - U(6);
         float tw = bx - x - U(4);
         string title = StatusNames[t];
-        UiKit.Text(new Rect(x, r.y + U(7), tw, U(20)), title, UiKit.HeavyItalic, UiKit.Fit(title, UiKit.HeavyItalic, 14f, tw, 9f), StatusInk(t));
+        UiKit.Text(new Rect(x, r.y + U(7), tw, U(20)), title, UiKit.HeavyItalic, UiKit.Fit(title, UiKit.HeavyItalic, 15f, tw, 8f), StatusInk(t));
         UiKit.Text(new Rect(x, r.y + h * 0.5f + U(2), tw, U(14)), c.lv, UiKit.Heavy, 8.4f, UiKit.InkSub);
-        for (int i = 0; i < 3; i++)
+        if (medal)
         {
-            bool dim = i == 0 && !c.ranked;
-            if (dim) UiKit.PushAlpha(0.45f);
-            UiKit.Badge(new Rect(bx + i * (bs + U(2)), r.center.y - bs * 0.5f, bs, bs), i == 0 ? c.rankCell : i == 1 ? c.drCell : c.srCell);
-            if (dim) UiKit.PopAlpha();
+            if (!c.ranked) UiKit.PushAlpha(0.45f);
+            UiKit.Badge(new Rect(bx, r.center.y - bs * 0.5f, bs, bs), c.rankCell);
+            if (!c.ranked) UiKit.PopAlpha();
         }
         return hit;
     }

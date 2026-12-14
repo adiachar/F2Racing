@@ -253,6 +253,7 @@ function roomJoinAttempt(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: n
         return { state: s, accept: false, rejectMessage: "code" };
     const me = playerRead(nk, uid);
     if (!me || !me.name) return { state: s, accept: false, rejectMessage: "name" };
+    if (s.ranked && rankedLocked(nk, uid)) return { state: s, accept: false, rejectMessage: "level" };
     const rp = s.ranked ? rankRead(nk, uid, rankSeason(Date.now())).rp : 0;
     s.pending[uid] = { pid: me.code, name: me.name, cc: me.country, tick: tick, w: w, rp: rp };
     return { state: s, accept: true };

@@ -441,6 +441,37 @@ public static class UiKit
         if (flagTex == null) { flagTex = Resources.Load<Texture2D>("Ui/UiFlags"); if (flagTex == null) return; }
         GUI.DrawTextureWithTexCoords(r, flagTex, new Rect((idx % 8) * 0.125f, 1f - (idx / 8) * 0.125f - 0.09375f, 0.125f, 0.09375f));
     }
+    // ---------- photos (Adi, Dec 14: the canvas v2 page designs): game renders on the tiles, UiPhotos.png (2048 x 1024,
+    // Tools/UiIcons/build_photos.py). Each cell has the panels' 8 degree lean and its fade baked into the alpha, so a photo is
+    // ONE textured quad drawn at the cell's own aspect (a uniform scale keeps the baked lean equal to the tile's).
+    public const int PhotoQuick = 0, PhotoWeekend = 1, PhotoChamp = 2, PhotoPractice = 3, PhotoNext = 4, PhotoWeekly = 5, PhotoCamera = 6;
+    static readonly int[] PhotoPx = { 0, 0, 493, 380, 494, 0, 493, 380, 988, 0, 493, 380, 1482, 0, 493, 380, 0, 384, 760, 390, 764, 384, 1000, 260, 0, 778, 600, 244 };
+    static Texture2D photoTex;
+    public static void Photo(Rect r, int cell, float alpha = 1f)
+    {
+        if (cell < 0 || alpha <= 0.002f) return;
+        var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        if (photoTex == null) { photoTex = Resources.Load<Texture2D>("Ui/UiPhotos"); if (photoTex == null) return; }
+        int i = cell * 4;
+        var oc = GUI.color; var c = oc; c.a *= alpha; GUI.color = c;
+        GUI.DrawTextureWithTexCoords(r, photoTex, new Rect(PhotoPx[i] / 2048f, 1f - (PhotoPx[i + 1] + PhotoPx[i + 3]) / 1024f, PhotoPx[i + 2] / 2048f, PhotoPx[i + 3] / 1024f));
+        GUI.color = oc;
+    }
+    // a photo that fades out downwards, across the top of a SkewPanel tile r; returns its height (the lean and the width match the tile)
+    public static float PhotoTop(Rect r, int cell, float alpha = 1f)
+    {
+        int i = cell * 4; float k = Mathf.Tan(SkewPanel * Mathf.Deg2Rad), w0 = PhotoPx[i + 2], h0 = PhotoPx[i + 3];
+        float wi = r.width - SlantW(r.height, SkewPanel), ph = wi * h0 / (w0 - h0 * k);
+        Photo(new Rect(r.x + SlantW(r.height, SkewPanel) - ph * k, r.y, wi + ph * k, ph), cell, alpha);
+        return ph;
+    }
+    // a photo that fades out to the left, against the right end of a SkewPanel tile r, as tall as the tile
+    public static void PhotoRight(Rect r, int cell, float alpha = 1f)
+    {
+        int i = cell * 4; float pw = r.height * PhotoPx[i + 2] / PhotoPx[i + 3];
+        pw = Mathf.Min(pw, r.width);
+        Photo(new Rect(r.xMax - pw, r.y, pw, r.height), cell, alpha);
+    }
     public static void Thumb(Rect r, int idx, float alpha = 1f)
     {
         if (idx < 0) return;
@@ -734,8 +765,9 @@ public static class UiKit
         if (big && logoTex == null) logoTex = Resources.Load<Texture2D>("Ui/UiLogo");
         if (big && logoTex != null)
         {
-            float lh = U(52), lw = lh * logoTex.width / logoTex.height;
-            var lr = new Rect(f.x0 - U(2), y + U(3), lw, lh);
+            // centred on the nav pill, clear of the step row under it (Dec 13: the first one touched the screen top and the steps)
+            float lh = U(44), lw = lh * logoTex.width / logoTex.height;
+            var lr = new Rect(f.x0 - U(2), y + U(28) - lh * 0.5f, lw, lh);
             if (nav && Press(lr, true, out float lp)) hit = NavHome;
             if (Event.current.type == EventType.Repaint) GUI.DrawTexture(lr, logoTex, ScaleMode.StretchToFill, true);
             if (nav)
@@ -899,10 +931,11 @@ public static class UiKit
         PushAlpha(enabled ? 1f : 0.35f);
         Slant(r, Color.Lerp(Chip, ChipHi, p));
         float sk = SlantW(r.height), x = r.x + sk + U(10), isz = U(17);
-        Icon(new Rect(x, r.center.y - isz * 0.5f, isz, isz), icon, Fg);
-        x += isz + U(9);
-        float tw = r.xMax - sk - U(8) - x;
         string t = Upper(title);
+        // narrow screens (4:3, 16:10): the icon makes way when the name would not fit even at its smallest size
+        bool icon1 = Width(t, HeavyItalic, 7.5f) <= r.xMax - sk - U(8) - (x + isz + U(9));
+        if (icon1) { Icon(new Rect(x, r.center.y - isz * 0.5f, isz, isz), icon, Fg); x += isz + U(9); }
+        float tw = r.xMax - sk - U(8) - x;
         float th = U(14), sh = sub != null ? U(12) : 0f, y0 = r.center.y - (th + sh) * 0.5f;
         Text(new Rect(x, y0, tw + U(4), th), t, HeavyItalic, Fit(t, HeavyItalic, 10.8f, tw, 7.5f), Fg);
         if (sub != null) Text(new Rect(x - SlantW(sh) * 0.5f, y0 + th, tw + U(4), sh), sub, Body, Fit(sub, Body, 8.7f, tw, 6.5f), InkSub);

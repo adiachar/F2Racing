@@ -157,6 +157,9 @@ fs is the friend state: -1 none, 0 friends, 1 you asked, 2 they asked you.
   checks they are in range and never go down. Ranked rank is always the server's.
 * Tests: `node test/card.mjs`, `node test/search.mjs`, `node test/friends.mjs` (local server).
 
+## Ranked lock (Dec 14)
+Ranked opens at driver level 7 (Adi). The phone shows a small lock on the Ranked card (`MenuUI.RankedLocked`, `MenuUI.RankedLevel`); any Ranked entry in the Multiplayer hub uses the same check. The server checks it too: `mp_ranked_find` answers `{ok:false, why:"level", level:7}` and a ranked room refuses the join ("level") while the card's level (`f2_card.level`, sent by `mp_card_set`, only goes up) is under 7, so the phone sends its card (`MpUiPlayers.PushMyCard`) before it looks for a ranked race.
+
 ## Phase 3: racing in rooms and watching (plan, Dec 10)
 Adi, Dec 10: viewers who watch the race like a real F1 broadcast (pick a car, TV cameras, a view from above, live timing),
 and every car shows its driver's full name above it.
