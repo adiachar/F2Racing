@@ -15,6 +15,8 @@
 //  * woods: the deep woods seen from above are a dark, crown-textured canopy, not a bright lawn-green blanket, and
 //    the forest floor between the planted edge trees takes floorCrowns of it (0.5: darker moss, not brown litter;
 //    1: crowns right up to the edge trees).
+//  * crownSun: those painted crowns (woods, garden trees, scrub) lit on the sun's side and dark on the far side, from
+//    the load's sun (RenderSettings.sun), so the woods take the same light as the houses' and the trees' shadows.
 // One home: every per-circuit aerial land-colour knob (fields, crowns, roofs, gardens) goes in this file, called from
 // Aerial() / Crowns() / Palette, so the circuits share one set (Monza, Silverstone, Spielberg threads, Dec 14).
 using System.Collections.Generic;
@@ -26,19 +28,25 @@ public static partial class RealWorld
     static ushort[] prDen; static int pdx, pdz;   // share of roof prints round a texel (half-resolution grid, 0..196)
     static float[] fdCos, fdSin;                  // per land-use polygon: the field's long side (tramlines)
     static Color aLeaf, aLeaf2, aPave, aAsph;      // linear colours (AerialBegin)
+    static Color aTrack, aYard0, aYard1; static Color[] aFields; // (Suzuka's paddies, yards)
 
     // before the colour map's texel loop; false when the circuit uses none of it
     static bool AerialBegin()
     {
         // (linear colours once, not per texel: Color.linear is three pow calls)
         aLeaf = env.leaf.linear; aLeaf2 = env.leaf2.linear; aPave = Lin(C(0.50f, 0.49f, 0.47f)); aAsph = Lin(C(0.36f, 0.36f, 0.37f));
-        if (!sty.roofPrints && !sty.gardens && sty.fields == null && !CountryOn) return false; // (woods: in the forest-floor pass)
+        aTrack = Lin(C(0.47f, 0.47f, 0.44f)); aYard0 = Lin(C(0.40f, 0.40f, 0.41f)); aYard1 = Lin(C(0.56f, 0.55f, 0.53f));
+        aFields = null;
+        if (sty.fields != null) { aFields = new Color[sty.fields.Length]; for (int q = 0; q < aFields.Length; q++) aFields[q] = Lin(sty.fields[q]); }
+        CrownSun(); // (the woods' crowns: the forest-floor pass uses them even when nothing below is on)
+        if (!sty.roofPrints && !sty.gardens && sty.fields == null && !sty.paddies && !sty.scrub && !CountryOn) return false; // (woods: in the forest-floor pass)
         if (sty.roofPrints) RoofPrints();
-        if (sty.fields != null || sty.tram > 0f) FieldDirs();
+        if (sty.printShade && prIdx != null) PrintShade(); // (Suzuka: the prints' shadows)
+        if (sty.fields != null || sty.paddies || sty.tram > 0f) FieldDirs();
         if (CountryOn) CountryPrep();
         return true;
     }
-    static void AerialEnd() { prIdx = null; prPal = null; prDen = null; fdCos = fdSin = null; }
+    static void AerialEnd() { prIdx = null; prPal = null; prDen = null; fdCos = fdSin = null; shN = 0; aFields = null; }
 
     // ---------------------------------------------------------------- roof prints
     static void RoofPrints()
@@ -136,7 +144,27 @@ public static partial class RealWorld
         float nc = noiseTab[(((int)(z * 0.9f + 7f) & 255) << 8) + ((int)(x * 0.9f + 3f) & 255)];   // crowns, ~9 m
         float nb = noiseTab[(((int)(z * 0.3f + 0.2f * x + 19f) & 255) << 8) + ((int)(x * 0.3f - 0.2f * z + 51f) & 255)];
         Color l = Color.Lerp(aLeaf, aLeaf2, Smooth((nb - 0.4f) / 0.3f));
-        return l * (0.5f + 0.75f * Smooth((nc - 0.3f) / 0.4f));
+        l *= 0.5f + 0.75f * Smooth((nc - 0.3f) / 0.4f);
+        if (csOn)
+        {
+            // (Style.crownSun: the canopy as a surface, nc its height: where it is higher than ~4 m towards the sun the
+            // crowns face the sun, where lower they lie in the shade of the next crowns; so every clump of the woods is
+            // lit on one side and dark on the other, the same way as the houses' and the trees' shadows)
+            float ns = noiseTab[(((int)(z * 0.9f + 7f + csZ) & 255) << 8) + ((int)(x * 0.9f + 3f + csX) & 255)];
+            l *= Mathf.Clamp(1f + csK * (nc - ns), 0.55f, 1.35f);
+        }
+        return l;
+    }
+    static bool csOn; static float csX, csZ, csK = 5f;
+    static void CrownSun()
+    {
+        csOn = false;
+        var sun = RenderSettings.sun; if (!sty.crownSun || sun == null || TimeOfDay.Night) return; // (at night: the moon, no shadows)
+        Vector3 to = -sun.transform.forward; float hz = Mathf.Sqrt(to.x * to.x + to.z * to.z);
+        if (to.y < 0.05f || hz < 0.05f) return; // (the sun straight overhead)
+        csX = to.x / hz * 3.6f; csZ = to.z / hz * 3.6f; // (4 m towards the sun, in the noise table's cells: 0.9 a metre)
+        csK = DebugShots.GetF(DebugShots.Query(), "acsun", 5f); // (shot-only tuning: acsun= on the WebGL page, null on the phone)
+        csOn = csK > 0f;
     }
 
     // ---------------------------------------------------------------- per texel, after the circuit's own passes
@@ -177,6 +205,9 @@ public static partial class RealWorld
                 if (g > 0f) { c = Color.Lerp(c, aerGrass * 0.85f, g); if (g > 0.5f) a = 85; }
             }
         }
+        if (sty.yards > 0f && kind == 3 && (lflag[k] & 3) == 0) Yards(i, j, x, z, n1, ref c, ref a);    // (lanes and yards: Suzuka)
+        if (sty.paddies && kind == 2 && id > 0 && fdCos != null) Paddy(x, z, id, n1, ref c, ref a); // (rice plots: Suzuka)
+        if (sty.scrub && kind == 9) Scrub(x, z, n1, n2, ref c, ref a);                       // (overgrown scraps: Suzuka)
         if (sty.fields != null && kind == 2 && id > 0 && fdCos != null && sty.tram <= 0f)
         {
             // tramlines every ~16 m along the field
@@ -184,6 +215,7 @@ public static partial class RealWorld
             c *= 0.95f + 0.05f * Mathf.Cos(t * 6.2832f);
         }
         if (CountryOn) Country(k, x, z, kind, id, n1, n2, ref c, ref a); // (tram, mow, pasture, lawnRes, grass car parks)
+        if (shN > 0 && PrintShare(i, j) > 0f && Shaded(i, j)) c *= 0.72f; // (Style.printShade; only near prints, on the final ground)
         if (rim) c *= 0.8f;
     }
 
@@ -407,5 +439,80 @@ public static partial class RealWorld
                     px[k] = new Color32((byte)(o.r + (rC - o.r) * w), (byte)(o.g + (gC - o.g) * w), (byte)(o.b + (bC - o.b) * w), w > 0.5f ? (byte)255 : o.a);
                 }
             }
+    }
+
+    // ---------------------------------------------------------------- rice paddies (Style.paddies, Suzuka)
+    // The GSI aerial photos round Suzuka: the farmland is a grid of small plots (~92 x 31 m, the 0.3 ha standard) along
+    // the field's long side (FieldDirs), rows offset against each other, each plot its own green from Style.fields
+    // (young rice light, older deeper: summer, Adi wants the land green), thin grass levees between them and a gravel
+    // farm track on every other short side. Lines thinner than a texel are drawn by their coverage (no stair-steps).
+    static void Paddy(float x, float z, int id, float n1, ref Color c, ref byte a)
+    {
+        float ax = fdCos[id - 1], az = fdSin[id - 1];         // across the long side
+        float v = x * ax + z * az, u = z * ax - x * az;       // across, along
+        float fv = v * (1f / 31f); int iv = Mathf.FloorToInt(fv);
+        float fu = u * (1f / 92f) + Hash(iv, 7); int iu = Mathf.FloorToInt(fu);
+        var f = sty.fields;
+        Color pl = f != null ? aFields[(int)(Hash(iu * 7919 + iv, id + 3) * 7919f) % f.Length] : c;
+        pl *= (0.93f + 0.14f * Hash(iu + 31, iv * 17 + id)) * (0.97f + 0.06f * n1);
+        float du = Mathf.Min(fu - iu, iu + 1 - fu) * 92f, dv = Mathf.Min(fv - iv, iv + 1 - fv) * 31f;
+        float lev = Mathf.Max(Cover(du, 0.7f, lcx), Cover(dv, 0.65f, lcx));
+        float trk = ((iu + (fu - iu < 0.5f ? 0 : 1)) & 1) == 0 ? Cover(du, 1.5f, lcx) : 0f;
+        c = Color.Lerp(Color.Lerp(pl, aerGrass * 1.12f, lev), aTrack, trk);
+        a = 85;
+    }
+    // share of a texel (lc m wide, its centre d m from a line) that a strip of half-width hw along the line covers
+    static float Cover(float d, float hw, float lc)
+    {
+        float lo = Mathf.Max(d - 0.5f * lc, -hw), hi = Mathf.Min(d + 0.5f * lc, hw);
+        return Mathf.Clamp01((hi - lo) / lc);
+    }
+
+    // ---------------------------------------------------------------- overgrown scraps (Style.scrub, Suzuka)
+    // The map's "bare / rock" land round Suzuka's woods (2.3 km2) is scrub, bamboo and young wood in the photos: rough
+    // grass with patchy dark crowns (the canopy detail where they are dense), never grey-beige rock.
+    static void Scrub(float x, float z, float n1, float n2, ref Color c, ref byte a)
+    {
+        float sc = Smooth((0.55f * n1 + 0.45f * n2 - 0.4f) / 0.22f);
+        Color rough = Color.Lerp(aerGrass, aLeaf * 0.8f, 0.45f) * (0.92f + 0.16f * n2);
+        c = Color.Lerp(rough, Crowns(x, z) * 0.85f, sc * 0.8f);
+        a = sc > 0.55f ? (byte)255 : (byte)170;
+    }
+
+    // ---------------------------------------------------------------- the prints' shadows (Style.printShade, Suzuka)
+    // From straight above a town of flat roof prints reads as a pattern on the ground; the houses' shadows on the
+    // ground away from the sun make it read as standing houses. A texel that is not a roof is in shade when the land
+    // ~1 house height (7 m) towards the sun, at a third, two thirds or the whole of the shadow's length, is a roof.
+    // Soft (x 0.72), and the length capped at 1.4 x the height, since the map is made once for the load's sun.
+    static int shN, shDx0, shDz0, shDx1, shDz1, shDx2, shDz2;
+    static void PrintShade()
+    {
+        shN = 0;
+        var sun = RenderSettings.sun; if (sun == null || TimeOfDay.Night) return; // (at night: the moon, no shadows)
+        Vector3 to = -sun.transform.forward; float hz = Mathf.Sqrt(to.x * to.x + to.z * to.z);
+        if (to.y < 0.05f || hz < 0.05f) return; // (night, or the sun straight overhead)
+        float len = Mathf.Min(7f * hz / to.y, 7f * 1.4f);
+        float ux = to.x / hz * len / lcx, uz = to.z / hz * len / lcz;
+        shDx0 = Mathf.RoundToInt(ux / 3f); shDz0 = Mathf.RoundToInt(uz / 3f);
+        shDx1 = Mathf.RoundToInt(ux * 2f / 3f); shDz1 = Mathf.RoundToInt(uz * 2f / 3f);
+        shDx2 = Mathf.RoundToInt(ux); shDz2 = Mathf.RoundToInt(uz);
+        if (shDx2 != 0 || shDz2 != 0) shN = 3;
+    }
+    static bool Shaded(int i, int j) => RoofAt(i + shDx0, j + shDz0) || RoofAt(i + shDx1, j + shDz1) || RoofAt(i + shDx2, j + shDz2);
+    static bool RoofAt(int i, int j) => i >= 0 && j >= 0 && i < lnx && j < lnz && prIdx[j * lnx + i] != 0;
+
+    // ---------------------------------------------------------------- lanes and yards (Style.yards, Suzuka)
+    // A Japanese town from the air is grey: houses packed close, asphalt lanes, concrete drives and parking between
+    // them, only small gardens. Where the roof prints stand close (their share round the texel), this much of the
+    // garden lawn becomes asphalt and concrete (fewer under the garden trees).
+    static void Yards(int i, int j, float x, float z, float n1, ref Color c, ref byte a)
+    {
+        float y = sty.yards * Smooth((PrintShare(i, j) - 0.05f) / 0.2f);
+        if (y <= 0f) return;
+        if (a == 255) y *= 0.55f; // (the garden trees: fewer, not gone)
+        float nf = noiseTab[(((int)(z * 1.7f + 23f) & 255) << 8) + ((int)(x * 1.7f + 61f) & 255)]; // (~4 m)
+        Color pv = Color.Lerp(aYard0, aYard1, Smooth((nf - 0.35f) / 0.3f)) * (0.92f + 0.12f * n1);
+        c = Color.Lerp(c, pv, y);
+        if (y > 0.5f) a = 0;
     }
 }
