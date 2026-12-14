@@ -120,6 +120,8 @@ public static partial class RealWorld
         public bool pasture;           // grass fields away from the circuit each in its own tone (lush, grazed, hay)
         public bool paintCars;         // the race-day car parks full to the fog: CarParks' rows painted under and past its 3D cars; huge lots are grass fields
         public bool lawnRes;           // the circuit's own grounds tagged residential (Silverstone, Spa) are mown lawn, not gardens or grey-green
+        public float stands;           // with woods: the canopy as a patchwork of plantation stands (Spa 1; RealWorldAerial.Crowns)
+        public float bushes = 1f;      // share of Outfield's lone bushes (Spa 0.3: from above each read as a black X in the meadows)
     }
     static Color C(float r, float g, float b) => new Color(r, g, b);
     static readonly Color[] Greys = { C(0.86f, 0.86f, 0.85f), C(0.78f, 0.80f, 0.82f), C(0.88f, 0.86f, 0.80f), C(0.70f, 0.74f, 0.78f), C(0.82f, 0.78f, 0.72f) };
@@ -165,7 +167,16 @@ public static partial class RealWorld
                 s.roofPrints = true; s.gardens = true; s.woods = 0.6f; break;
             case "spa":
                 s.walls = new[] { C(0.93f, 0.92f, 0.89f), C(0.80f, 0.78f, 0.74f), C(0.88f, 0.85f, 0.78f), C(0.72f, 0.70f, 0.67f) };
-                s.brickShare = 0.2f; s.pitched = 0.9f; s.tiles = new[] { C(0.25f, 0.26f, 0.29f), C(0.30f, 0.30f, 0.32f), C(0.22f, 0.22f, 0.24f) }; break;
+                s.brickShare = 0.2f; s.pitched = 0.9f; s.tiles = new[] { C(0.25f, 0.26f, 0.29f), C(0.30f, 0.30f, 0.32f), C(0.22f, 0.22f, 0.24f) };
+                // Ardennes flat roofs: grey gravel and membranes, dark zinc, the odd white hall (the paddock, Francorchamps)
+                s.flats = new[] { C(0.62f, 0.62f, 0.61f), C(0.48f, 0.49f, 0.51f), C(0.36f, 0.37f, 0.39f), C(0.78f, 0.78f, 0.77f), C(0.55f, 0.54f, 0.52f) };
+                // from the air (RealWorldAerial.cs; refs/spa SkySat): spruce plantations in stands right up to the meadows
+                // (no brown rims), meadows each in their own green with hedges, the circuit's grounds mown lawn, the villages'
+                // slate roofs and gardens past the drawn budget, race-day car parks full; few lone bushes (black X from above)
+                s.woods = 1.25f; s.floorCrowns = 1f; s.stands = 1f;
+                s.pasture = true; s.mow = 0.04f; s.hedges = 0.6f; s.lawnRes = true; s.paintCars = true;
+                s.roofPrints = true; s.gardens = true; s.bushes = 0.3f;
+                s.fields = new[] { C(0.30f, 0.43f, 0.20f), C(0.25f, 0.39f, 0.17f), C(0.33f, 0.45f, 0.22f), C(0.27f, 0.41f, 0.19f) }; break;
             case "monza":
                 // Lombardy: cream, ochre, Milan yellow, salmon, faded brick red, white and grey plaster; terracotta coppi
                 s.walls = new[] { C(0.95f, 0.88f, 0.70f), C(0.93f, 0.74f, 0.44f), C(0.96f, 0.86f, 0.56f), C(0.90f, 0.63f, 0.49f), C(0.80f, 0.50f, 0.36f),
@@ -3062,7 +3073,7 @@ public static partial class RealWorld
                 float pt = (cop - 0.63f) * 1.9f * fade, pb = (cop > 0.55f ? 0.18f : 0.025f) * fade;
                 if (kind == 3) { pt *= 0.5f; pb *= 0.6f; }
                 if (pt > 0f && d > near + 25f && rnd.NextDouble() < pt) cand.Add(new OCand { x = x + ((float)rnd.NextDouble() - 0.5f) * B, z = z + ((float)rnd.NextDouble() - 0.5f) * B, d = d, k = 1 });
-                if (rnd.NextDouble() < pb) cand.Add(new OCand { x = x + ((float)rnd.NextDouble() - 0.5f) * B, z = z + ((float)rnd.NextDouble() - 0.5f) * B, d = d, k = 2 });
+                if (rnd.NextDouble() < pb * sty.bushes) cand.Add(new OCand { x = x + ((float)rnd.NextDouble() - 0.5f) * B, z = z + ((float)rnd.NextDouble() - 0.5f) * B, d = d, k = 2 });
             }
         // bushes along the outer side of the service roads, here and there
         foreach (var r in svcRuns)
@@ -3553,7 +3564,9 @@ public static partial class RealWorld
         switch (kind)
         {
             case 0: c = grass; a = 85; break;
-            case 1: c = Color.Lerp(env.leaf.linear * 0.55f, soil, 0.35f); a = 170; break;
+            case 1: // (Style.floorCrowns 1: crowns right up to the edge, so the polygon's own colour, which shows where the
+                    // floor mask feathers out at the wood's edge, is the canopy too, not a brown rim)
+                c = sty.woods > 0f && sty.floorCrowns >= 1f ? env.leaf.linear * (0.8f * sty.woods) : Color.Lerp(env.leaf.linear * 0.55f, soil, 0.35f); a = 170; break;
             case 2:
                 if (sty.fields != null) { c = sty.fields[(int)(h * 7919f) % sty.fields.Length].linear; a = 170; break; } // (Style.fields: Monza's green crops)
                 c = h < 0.3f ? dry : h < 0.5f ? C(0.62f, 0.52f, 0.30f).linear : h < 0.7f ? C(0.40f, 0.31f, 0.22f).linear : h < 0.9f ? grass * 1.05f : C(0.55f, 0.55f, 0.36f).linear;

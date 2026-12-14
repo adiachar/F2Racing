@@ -131,8 +131,25 @@ public static partial class RealWorld
     {
         float nc = noiseTab[(((int)(z * 0.9f + 7f) & 255) << 8) + ((int)(x * 0.9f + 3f) & 255)];   // crowns, ~9 m
         float nb = noiseTab[(((int)(z * 0.3f + 0.2f * x + 19f) & 255) << 8) + ((int)(x * 0.3f - 0.2f * z + 51f) & 255)];
-        Color l = Color.Lerp(env.leaf.linear, env.leaf2.linear, Smooth((nb - 0.4f) / 0.3f));
+        float sp = Smooth((nb - 0.4f) / 0.3f);
+        if (sty.stands > 0f) return Stand(x, z, sp, nb) * (0.5f + 0.75f * Smooth((nc - 0.3f) / 0.4f));
+        Color l = Color.Lerp(env.leaf.linear, env.leaf2.linear, sp);
         return l * (0.5f + 0.75f * Smooth((nc - 0.3f) / 0.4f));
+    }
+    // Style.stands (Spa): the Ardennes woods from above are a patchwork of straight-edged plantation stands (refs/spa SkySat),
+    // not one canopy with round species blobs: a rotated grid of ~260 x 180 m blocks (alternate rows shifted half a block,
+    // the edges wobbled a few metres), each of its own age (darker or lighter) and kind: ~3 in 4 spruce, a cool dark
+    // blue-green; the rest beech / larch, the second leaf colour with the finer species mix (sp) inside
+    static Color Stand(float x, float z, float sp, float nb)
+    {
+        float m = sty.stands, w = (nb - 0.5f) * 0.06f;
+        float u = (x * 0.89f + z * 0.45f) * (1f / 260f) + w, v = (z * 0.89f - x * 0.45f) * (1f / 180f) - w;
+        int bv = Mathf.FloorToInt(v), bu = Mathf.FloorToInt((bv & 1) != 0 ? u + 0.5f : u);
+        float h = Hash(bu + 7001, bv + 9013), h2 = Hash(bu + 7103, bv + 9127);
+        float broad = h > 0.74f ? 0.55f + 0.45f * sp : 0.12f * sp;
+        Color spruce = env.leaf.linear; spruce = new Color(spruce.r * 1.1f, spruce.g, spruce.b * 1.4f);
+        Color l = Color.Lerp(spruce, env.leaf2.linear, Mathf.Lerp(sp, broad, m));
+        return l * (1f + m * 0.34f * (h2 - 0.5f));
     }
 
     // ---------------------------------------------------------------- per texel, after the circuit's own passes

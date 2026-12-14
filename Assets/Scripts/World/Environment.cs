@@ -109,7 +109,9 @@ public static class Environment
         // Spa: the Ardennes. Steep valley sides under dense, dark spruce; damp grass.
         ["spa"] = new EnvDef
         {
-            grass = C(0.16f, 0.31f, 0.13f), dry = C(0.21f, 0.34f, 0.14f), patch = 0.3f,
+            // (was 0.16 / 0.31 / 0.13: from the air the meadows read neon, 45 / 97 / 18 on screen; the SkySat refs show a
+            // fresh but softer pasture green, closer to the verge's own lawn)
+            grass = C(0.21f, 0.32f, 0.19f), dry = C(0.24f, 0.34f, 0.18f), patch = 0.3f,
             flatTo = 62, ramp = 110, rough = 12, roughScale = 260, rise = 60, riseDist = 300,
             tree = TreeKind.Spruce, tree2 = TreeKind.Broadleaf, tree2Share = 0.12f, treeNear = 22, treeFar = 330, treeSize = 1.1f,
             canopy = 15, canopyAt = 38, cover = 0.82f, slopeTrees = 1400, farms = 9,
