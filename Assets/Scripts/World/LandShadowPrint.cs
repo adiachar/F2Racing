@@ -171,9 +171,10 @@ public static class LandShadowPrint
         float gy = ground(mx + dir.x * d, mz + dir.y * d); d = Mathf.Clamp((hc - gy) * cot, 0f, reach);
         gy = ground(mx + dir.x * d, mz + dir.y * d); d = Mathf.Clamp((hc - gy) * cot, 0f, reach);
         float ox = dir.x * d, oz = dir.y * d;
-        // the rim fades over the penumbra (the sun's disc widens it with the distance, as LightBake.SunSoft) or half a
-        // texel, whichever is wider (the texture's filtering does the rest), centred on the crown's own outline
-        float e = Mathf.Max(0.35f + 0.035f * d, 0.5f * texel);
+        // the rim fades over the penumbra (the sun's disc widens it with the distance, as LightBake.SunSoft) or most of a
+        // texel, whichever is wider, centred on the crown's own outline: round, smooth edges (half a texel showed the
+        // texel grid as steps round every crown from above)
+        float e = Mathf.Max(0.35f + 0.035f * d, 0.9f * texel);
         float L = Mathf.Sqrt(R * R + V * V * cot * cot);
         if (ax == bx && az == bz && h > 2.5f && d > L + 0.5f)
         {
