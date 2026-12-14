@@ -779,6 +779,7 @@ public static class UiKit
                 if (tb >= 0) hit = tb;
                 if (Challenges.HasReward && active != NavChallenges) Rect(new Rect(pillX[NavChallenges] + pillW[NavChallenges] - U(13), cy - U(10), U(6), U(6)), Red, 999f);
             }
+            else if (caption != null) MastCaption(f, cy, tot + U(4), caption);
             return hit;
         }
         float wa = Width(BrandA, HeavyItalic, BrandSize), ws = Width(BrandSlash, HeavyItalic, BrandSize), wb = Width(BrandB, HeavyItalic, BrandSize);
@@ -796,15 +797,18 @@ public static class UiKit
             // a reward waiting in Challenges: a small red dot on its tab (the tab positions were just laid out above)
             if (Challenges.HasReward && active != NavChallenges) Rect(new Rect(pillX[NavChallenges] + pillW[NavChallenges] - U(13), cy - U(10), U(6), U(6)), Red, 999f);
         }
-        else if (caption != null)
-        {
-            string cs = Caps(caption); float cw = f.x1 - f.x0 - bw - U(30);
-            float sz = Fit(cs, Heavy, 8.5f, cw - U(24), 6.5f), tw = Width(cs, Heavy, sz) + U(24);
-            var pr = new Rect(f.x1 - tw, cy - U(13), tw, U(26));
-            Rect(pr, Chip, 999f);
-            Text(pr, cs, Heavy, sz, InkSub, TextAnchor.MiddleCenter);
-        }
+        else if (caption != null) MastCaption(f, cy, bw, caption);
         return hit;
+    }
+
+    // the grey caption pill at the right of a nav-less masthead (both wordmark sizes); bw = the wordmark's width
+    static void MastCaption(Frame f, float cy, float bw, string caption)
+    {
+        string cs = Caps(caption); float cw = f.x1 - f.x0 - bw - U(30);
+        float sz = Fit(cs, Heavy, 8.5f, cw - U(24), 6.5f), tw = Width(cs, Heavy, sz) + U(24);
+        var pr = new Rect(f.x1 - tw, cy - U(13), tw, U(26));
+        Rect(pr, Chip, 999f);
+        Text(pr, cs, Heavy, sz, InkSub, TextAnchor.MiddleCenter);
     }
 
     // ---- a row of items in a dark grey pill, the chosen one a raised grey pill (that slides to a new choice); returns the item
