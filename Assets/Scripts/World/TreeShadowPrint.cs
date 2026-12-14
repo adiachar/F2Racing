@@ -16,6 +16,9 @@ public static class TreeShadowPrint
     public static bool On = true;
     public static bool Printed { get; private set; }
     public static float LastMs { get; private set; }
+    // optional: crown cover per land texel (0..255, the treetops painted into the map seen from above, e.g. the Spielberg
+    // thread's Style.treeDiscs): set before End; no shadow is printed over a crown there (its top is in the sun). Cleared by End.
+    public static byte[] CrownCover;
     static Transform root; static Vector3 toSun;
     static byte[] dark; static int nx, nz; static float x0, z0, cx, cz, icx, icz, texel;
     static Vector2 dir; static float cot, reach; // away from the sun (horizontal); shadow length per metre of height
@@ -32,7 +35,7 @@ public static class TreeShadowPrint
     public static bool Begin(int lnx, int lnz, float rx0, float rz0, float lcx, float lcz, System.Func<float, float, float> groundY)
     {
         Printed = false; dark = null;
-        if (!On || !WorldBuilder.BakeReady || LightBake.Night || toSun.y < 0.05f) return false;
+        if (!On || !WorldBuilder.BakeReady || LightBake.Night || toSun.y < 0.05f) { CrownCover = null; return false; }
         sw.Restart();
         float hl = Mathf.Sqrt(toSun.x * toSun.x + toSun.z * toSun.z);
         dir = hl > 1e-4f ? new Vector2(-toSun.x, -toSun.z) / hl : Vector2.right;
@@ -207,10 +210,11 @@ public static class TreeShadowPrint
             lg[s] = (int)(256f * Mathf.Pow(Mathf.Lerp(sh.g, 1f, t), 1f / 2.2f) + 0.5f);
             lb[s] = (int)(256f * Mathf.Pow(Mathf.Lerp(sh.b, 1f, t), 1f / 2.2f) + 0.5f);
         }
-        int shaded = 0;
+        int shaded = 0; var cover = CrownCover != null && CrownCover.Length == dark.Length ? CrownCover : null; CrownCover = null;
         for (int k = 0; k < px.Length && k < dark.Length; k++)
         {
             int s = dark[k]; if (s == 0) continue;
+            if (cover != null) { s = s * (255 - cover[k]) / 255; if (s == 0) continue; }
             var c = px[k];
             c.r = (byte)((c.r * lr[s]) >> 8); c.g = (byte)((c.g * lg[s]) >> 8); c.b = (byte)((c.b * lb[s]) >> 8);
             px[k] = c; shaded++;
