@@ -107,6 +107,9 @@ public static partial class RealWorld
         public bool modern;            // no Italian shutters, blinds or stone palazzi (Japan, Texas): plain windows, modern civic blocks
         public float tallShare;        // share of mid-size buildings without height data that are 2-4x as tall (mid-rise blocks)
         public bool urban;             // a dense city (Monaco): the unmapped ground between its buildings is paving, not grass
+        public bool paleLots;          // car parks are pale gravel and concrete with grass between the lanes (Texas), not dark asphalt
+        public bool paleLanes;         // service and residential roads are pale concrete / caliche (Texas), not dark asphalt
+        public float openTrees = 1f;   // share of the lone trees on open grass (the tree budget goes to the woods instead)
         public bool dunes;             // coastal dunes (Zandvoort): the 30 m height data smooths them away; ridges put back, marram grass
         // the look from the air (RealWorldAerial.cs; colour map only, nothing more drawn)
         public bool roofPrints;        // every map building printed into the colour map as its roof (the towns past the drawn budget / LOD)
@@ -190,7 +193,10 @@ public static partial class RealWorld
             case "austin":
                 s.walls = new[] { C(0.88f, 0.84f, 0.76f), C(0.80f, 0.78f, 0.74f), C(0.92f, 0.90f, 0.86f), C(0.76f, 0.70f, 0.62f) };
                 s.brickShare = 0.15f; s.pitched = 0.8f; s.tiles = new[] { C(0.30f, 0.29f, 0.28f), C(0.40f, 0.36f, 0.32f), C(0.34f, 0.30f, 0.27f) };
-                s.modern = true; s.tallShare = 0.05f; break;
+                s.modern = true; s.tallShare = 0.05f;
+                // (the NAIP aerials: the event car parks are pale gravel lanes with grass between, the circuit's roads pale
+                // concrete; the pastures open, the trees in the creek woods, not spread evenly like a savanna)
+                s.paleLots = true; s.paleLanes = true; s.openTrees = 0.45f; break;
             case "budapest":
                 s.walls = new[] { C(0.94f, 0.88f, 0.70f), C(0.92f, 0.92f, 0.88f), C(0.88f, 0.80f, 0.70f), C(0.90f, 0.86f, 0.78f) };
                 s.pitched = 0.85f; s.tiles = new[] { C(0.58f, 0.30f, 0.22f), C(0.50f, 0.28f, 0.22f), C(0.36f, 0.34f, 0.33f) }; break;
@@ -1265,7 +1271,7 @@ public static partial class RealWorld
             System.Array.Copy(D.lX, o, x, 0, n); System.Array.Copy(D.lZ, o, z, 0, n);
             n = WorldGeo.Simplify(x, z, n, 0.5f, false);
             int kind = D.lKind[l]; float half = Width(l) * 0.5f;
-            int col = kind <= 2 ? (kind == 2 && half < 3f ? 1 : 0) : kind == 3 ? 1 : kind == 4 ? 2 : 3;
+            int col = kind <= 2 ? (kind == 2 && half < 3f ? 1 : 0) : kind == 3 ? (sty.paleLanes ? 2 : 1) : kind == 4 ? 2 : 3;
             float period = col == 0 ? 12f : col == 1 ? 8f : col == 2 ? 6f : 9.6f;
             float lift = kind == 5 ? 0.16f : kind == 0 ? 0.13f : kind == 1 ? 0.12f : kind == 2 ? 0.11f : kind == 3 ? 0.10f : 0.08f;
             float u0 = col * 0.25f + 0.008f, u1 = col * 0.25f + 0.242f;
@@ -2194,7 +2200,7 @@ public static partial class RealWorld
                     }
                     case 8: p = 0.45f; break;
                     case 3: p = 0.16f; break;
-                    case 0: p = 0.05f; break;
+                    case 0: p = 0.05f * sty.openTrees; break;
                     case 10: p = 0.08f; break;
                     case 2: p = 0.012f; break;
                     case 4: p = 0.03f; break;
@@ -3403,6 +3409,8 @@ public static partial class RealWorld
                 Color c = pc[id]; byte a = pa[id];
                 if (kind == 7 && !street && Steep(x, z)) { kind = 0; c = grass; a = 85; }
                 float n1 = noiseTab[nz1 + ((int)(x * 0.2f) & 255)], n2 = noiseTab[nz2 + ((int)(x * 0.031f + 97f) & 255)];
+                // (pale gravel car parks, Texas: worn grass between the lanes in ~5 m patches, more of it on the far lots)
+                if (kind == 7 && sty.paleLots) c = Color.Lerp(c, grass * 0.92f, 0.45f * Smooth((n1 - 0.42f) / 0.22f) * (0.6f + 0.4f * n2));
                 if (kind == 0 || kind == 3 || kind == 8 || kind == 10)
                 {
                     // (mown lawns and verges, kinds 0 / 8: a third of the dry patching; real Monza verges are evenly lush)
@@ -3573,7 +3581,7 @@ public static partial class RealWorld
             case 4: c = C(0.52f, 0.51f, 0.49f).linear; a = 0; break;
             case 5: c = C(0.12f, 0.17f, 0.18f).linear; a = 0; break;
             case 6: c = Color.Lerp(C(0.72f, 0.65f, 0.50f).linear, soil, 0.4f); a = 170; break;
-            case 7: c = C(0.36f, 0.36f, 0.37f).linear; a = 0; break;
+            case 7: c = sty.paleLots ? C(0.58f, 0.56f, 0.51f).linear : C(0.36f, 0.36f, 0.37f).linear; a = 0; break;
             case 8: c = grass * 1.02f; a = 85; break; // (was 1.06: a lighter lawn rectangle between run-off and Armco)
             case 9: c = C(0.56f, 0.53f, 0.49f).linear; a = 170; break;
             case 10: c = C(0.30f, 0.36f, 0.22f).linear; a = 85; break;
