@@ -13,7 +13,10 @@
 //  * fields: the farmland colours (the default mix has ripe wheat and ploughed soil, read as yellow and khaki: Adi
 //    wants the land green), with tramlines along each field's long side.
 //  * woods: the deep woods seen from above are a dark, crown-textured canopy, not a bright lawn-green blanket, and
-//    the forest floor between the planted edge trees is darker moss, not brown litter.
+//    the forest floor between the planted edge trees takes floorCrowns of it (0.5: darker moss, not brown litter;
+//    1: crowns right up to the edge trees).
+// One home: every per-circuit aerial land-colour knob (fields, crowns, roofs, gardens) goes in this file, called from
+// Aerial() / Crowns() / Palette, so the circuits share one set (Monza, Silverstone, Spielberg threads, Dec 14).
 using UnityEngine;
 
 public static partial class RealWorld
@@ -25,7 +28,7 @@ public static partial class RealWorld
     // before the colour map's texel loop; false when the circuit uses none of it
     static bool AerialBegin()
     {
-        if (!sty.roofPrints && !sty.gardens && sty.fields == null && sty.woods <= 0f) return false;
+        if (!sty.roofPrints && !sty.gardens && sty.fields == null) return false; // (woods: in the forest-floor pass)
         if (sty.roofPrints) RoofPrints();
         if (sty.fields != null) FieldDirs();
         return true;
