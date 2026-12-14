@@ -113,9 +113,9 @@ public sealed partial class MenuUI
     }
 
     // ================================================================== 1 mode
-    // (Dec 14, Adi: the canvas v2 page design) a circuit tile on the left, then the four modes as tall photo cards: a render of
+    // (Dec 14, Adi: the canvas v2 page design) the four modes as tall photo cards: a render of
     // the game across the top fading into the card, the title, a line, and chips / a footer; the chosen one raised with the
-    // accent bar along its top. Multiplayer stays a strip in the action row (DrawPlay). Narrow screens drop the circuit tile.
+    // accent bar along its top. Multiplayer stays a strip in the action row (DrawPlay).
     static readonly string[] ModeTitle = { "QUICK RACE", "RACE WEEKEND", "CHAMPIONSHIP", "PRACTICE" };
     static readonly int[] ModePhoto = { UiKit.PhotoQuick, UiKit.PhotoWeekend, UiKit.PhotoChamp, UiKit.PhotoPractice };
     static readonly string[] WeekendChips = { "1  PRACTICE", "2  QUALI", "3  RACE" };
@@ -137,58 +137,12 @@ public sealed partial class MenuUI
         }
         PracticeStrings(map, menuCls);
         float h = bottom - cTop, sl = UiKit.SlantW(h, UiKit.SkewPanel), gap = Mathf.Max(3f, U(7f));
-        float W = x1 - x0;
-        bool side = W >= U(620);
-        float lw = side ? Mathf.Clamp(W * 0.2f, U(140), U(180)) : 0f;
-        if (side) CircuitTile(new Rect(x0, cTop, lw, h), map, loaded, loadedFor);
-        float px0 = side ? x0 + lw - sl + gap : x0, CW = x1 - px0, cw = (CW + 3f * (sl - gap)) / 4f;
+        float px0 = x0, CW = x1 - px0, cw = (CW + 3f * (sl - gap)) / 4f;   // (Adi, Dec 14: no circuit panel, the four cards fill the row)
         for (int k = 0; k < 4; k++)
         {
             int i = ModeOrder[k];
             if (ModeCard(new Rect(px0 + k * (cw - sl + gap), cTop, cw, h), i, k) && mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
         }
-    }
-
-    // the circuit the next race uses: kicker, the map, the name, country / length / turns; a tap = the Circuit step
-    // (the career: its calendar decides, so the tile shows the round instead and does nothing)
-    string circTileKick = ""; int circTileKey = -1;
-    void CircuitTile(Rect r, int map, Track loaded, int loadedFor)
-    {
-        float e = UiKit.Enter(KeyMode, 0, 0.05f, 0.4f);
-        r = UiKit.Rise(r, e, 10f);
-        UiKit.PushAlpha(e);
-        bool champ = mode == ModeChampionship;
-        const float sk = UiKit.SkewPanel;
-        float slh = UiKit.SlantW(r.height, sk) * 0.5f;
-        bool hit = UiKit.Press(new Rect(r.x + slh, r.y, r.width - 2f * slh, r.height), !champ, out float p);
-        UiKit.Slant(r, Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), sk);
-        map = Mathf.Clamp(map, 0, cards.Length - 1);
-        var info = cards[map];
-        int ck = map * 4 + (champ ? 1 : 0) + (Season.Active ? 2 : 0);
-        if (ck != circTileKey) { circTileKey = ck; circTileKick = champ ? (Season.Active && !Season.Over ? "CAREER  \u00b7  " + champFoot : "CAREER") : "CIRCUIT  \u00b7  " + info.number + "/" + cards.Length.ToString("00"); }
-        float L(float y) => r.x + UiKit.SlantW(r.yMax - y, sk) + U(14);   // the left edge, following the lean
-        float iw = r.width - UiKit.SlantW(r.height, sk) - U(22);
-        UiKit.Kicker(new Rect(L(r.y + U(14)), r.y + U(8), iw, U(16)), circTileKick, UiKit.Fit(circTileKick, UiKit.Heavy, 8.5f, iw, 6.5f));
-        float ny = r.yMax - U(64);
-        var mr = new Rect(L(r.y + r.height * 0.4f) - U(4), r.y + U(30), iw, ny - r.y - U(36));
-        if (champ)
-        {
-            UiKit.Icon(new Rect(mr.center.x - U(22), mr.center.y - U(22), U(44), U(44)), UiKit.IconTrophy, UiKit.InkMuted);
-            string gp = Season.Active && !Season.Over ? Season.GpNames[Season.Data.round] : "Contract offers";
-            UiKit.Text(new Rect(L(ny), ny, iw, U(34)), UiKit.Upper(gp), UiKit.HeavyItalic, UiKit.Fit(UiKit.Upper(gp), UiKit.HeavyItalic, 13f, iw, 9f), UiKit.Fg, TextAnchor.UpperLeft);
-            UiKit.Text(new Rect(L(ny + U(34)), ny + U(34), iw, U(16)), "The calendar picks it", UiKit.Body, 8.6f, UiKit.InkSub);
-        }
-        else
-        {
-            bool pg = map == playgroundIdx;
-            var pv = pg ? null : Preview(map, loaded, loadedFor);
-            if (pv != null) DrawMap(mr, pv, false);
-            else if (pg) DrawTestArea(mr);
-            UiKit.Text(new Rect(L(ny), ny, iw, U(34)), info.upper, UiKit.HeavyItalic, UiKit.Fit(info.upper, UiKit.HeavyItalic, 13f, iw * 1.6f, 9f), UiKit.Fg, TextAnchor.UpperLeft, true);
-            UiKit.Text(new Rect(L(ny + U(36)), ny + U(36), iw, U(16)), info.country + "  \u00b7  " + info.length, UiKit.Body, UiKit.Fit(info.country + "  \u00b7  " + info.length, UiKit.Body, 8.6f, iw, 6.5f), UiKit.InkSub);
-        }
-        UiKit.PopAlpha();
-        if (hit && !champ) GoPlay(StepCircuit, 1);
     }
 
     // Multiplayer as a wide strip in the action row, between Back and the next step: the headset, the name, a line, an arrow; true when tapped

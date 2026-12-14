@@ -3,7 +3,7 @@
 # the canvas v2 page designs). Every cell is a parallelogram with the panels' 8 degree lean baked into its alpha (anti-aliased),
 # and the fade into the tile baked in too, so a tile draws its photo with ONE DrawTextureWithTexCoords at a fixed aspect
 # (MenuUI.Photo: cells and aspects must match PhotoCells there). Sources: Tools/UiIcons/photos/*.jpg (renders of the game's
-# own WebGL build: made-up teams and sponsors only).
+# own WebGL build: made-up teams and sponsors only; the mode cards: Ultra, evening, Tools/Shots/shoot.py, Dec 14).
 #   cells 0-3  mode cards (quick, weekend, championship, practice): 493 x 380, the photo fades out at the bottom
 #   cell 4     championship next-round hero: 760 x 390, fades out at the bottom
 #   cell 5     weekly challenge banner: 1000 x 260, right edge leaning, fades out to the left
@@ -17,10 +17,10 @@ K = math.tan(math.radians(8.0))
 SS = 4
 # (x, y, w, h, source, focus x, focus y, crop (l, t, r, b) in source fractions, fade)
 CELLS = [
-    (0,    0,   493, 380, 'x-quick.jpg',   0.50, 0.60, (0, 0, 1, 1), 'down'),
-    (494,  0,   493, 380, 'x-weekend.jpg', 0.42, 0.40, (0, 0, 1, 0.93), 'down'),
-    (988,  0,   493, 380, 'x-start.jpg',   0.56, 0.45, (0, 0, 1, 1), 'down'),
-    (1482, 0,   493, 380, 'x-cockpit.jpg', 0.50, 0.30, (0, 0, 1, 1), 'down'),
+    (0,    0,   493, 380, 'mode-quick.jpg',    0.50, 0.55, (0, 0, 1, 1), 'down'),
+    (494,  0,   493, 380, 'mode-weekend.jpg',  0.30, 0.45, (0, 0, 1, 1), 'down'),
+    (988,  0,   493, 380, 'mode-champ.jpg',    0.45, 0.60, (0, 0, 1, 1), 'down'),
+    (1482, 0,   493, 380, 'mode-practice.jpg', 0.50, 0.35, (0, 0, 1, 1), 'down'),
     (0,    384, 760, 390, 'x-start.jpg',   0.50, 0.45, (0, 0, 1, 1), 'down'),
     (764,  384, 1000, 260, 'x-trophy.jpg', 0.50, 0.30, (0, 0, 0.995, 1), 'left'),
     (0,    778, 600, 244, 'x-cockpit.jpg', 0.50, 0.60, (0, 0, 1, 1), 'left'),
