@@ -249,7 +249,7 @@ public static partial class RealWorld
     // texels to the nearest edge of the land-use polygon (0..7) in lflag's spare bits 16..64 while the colour map is drawn
     // (no 4 MB array of its own: on WebGL / IL2CPP a grown heap never shrinks); AerialOverlay clears them
     static int Bnd(int k) => (lflag[k] >> 4) & 7;
-    static Vector2 sunXZ = new Vector2(-0.47f, -0.67f); static float shadowLen = 1.28f; // the scene's sun (AerialSun)
+    static Vector2 sunXZ = new Vector2(-0.47f, -0.67f); static float shadowLen = 1.28f; static bool aNight; // the scene's sun (AerialSun)
     static readonly List<Vector4> paintCars = new List<Vector4>();      // x, z, the car's axis x, z (CarParks)
     static bool FieldLike(int kind) => kind == 0 || kind == 2 || kind == 3 || kind == 8 || kind == 10;
     static bool LawnPoly(int id) => cLawn != null && id > 0 && cLawn[id];
@@ -263,6 +263,7 @@ public static partial class RealWorld
         var t = RenderSettings.sun != null ? RenderSettings.sun.transform : root != null ? root.Find("Sun") : null; if (t == null) return;
         var f = -t.forward; float hl = Mathf.Sqrt(f.x * f.x + f.z * f.z); if (hl < 0.01f) return;
         sunXZ = new Vector2(f.x / hl, f.z / hl); shadowLen = Mathf.Clamp(hl / Mathf.Max(f.y, 0.25f), 0.4f, 2.5f);
+        aNight = TimeOfDay.Night || f.y < 0.05f; // (at night: the moon, no painted shadows)
     }
 
     static void CountryPrep()
@@ -383,7 +384,7 @@ public static partial class RealWorld
         var trees = new List<Vector3>();
         // the hedge's own shadow (~2.5 m tall): the texel beside it away from the sun, darker
         float sl = 2.5f * shadowLen;
-        int si = Mathf.RoundToInt(-sunXZ.x * Mathf.Max(sl, lcx) / lcx), sj = Mathf.RoundToInt(-sunXZ.y * Mathf.Max(sl, lcz) / lcz), so = sj * lnx + si;
+        int si = Mathf.RoundToInt(-sunXZ.x * Mathf.Max(sl, lcx) / lcx), sj = Mathf.RoundToInt(-sunXZ.y * Mathf.Max(sl, lcz) / lcz), so = aNight ? 0 : sj * lnx + si;
         for (int j = 1; j < lnz - 1; j++)
             for (int i = 1; i < lnx - 1; i++)
             {
@@ -422,7 +423,7 @@ public static partial class RealWorld
         {
             float r = t.z, h = r * 2.2f;
             Vector2 sc = new Vector2(t.x, t.y) - sunXZ * (h * shadowLen * 0.75f);
-            Disc(px, sc.x, sc.y, r * 1.05f, sunXZ, 1f + 0.5f * Mathf.Min(shadowLen, 2f), new Color32(0, 0, 0, 0), 0.62f, tx);
+            if (!aNight) Disc(px, sc.x, sc.y, r * 1.05f, sunXZ, 1f + 0.5f * Mathf.Min(shadowLen, 2f), new Color32(0, 0, 0, 0), 0.62f, tx);
             Disc(px, t.x, t.y, r, sunXZ, 1f, crown, 0f, tx);
         }
     }

@@ -168,7 +168,7 @@ public static partial class RealWorld
                 s.fields = new[] { C(0.34f, 0.47f, 0.19f), C(0.40f, 0.50f, 0.22f), C(0.25f, 0.38f, 0.15f), C(0.30f, 0.44f, 0.18f), C(0.29f, 0.40f, 0.21f),
                                    C(0.36f, 0.49f, 0.17f), C(0.46f, 0.50f, 0.26f), C(0.27f, 0.42f, 0.16f) };
                 s.tram = 0.14f; s.hedges = 1f; s.mow = 0.06f; s.pasture = true; s.paintCars = true; s.lawnRes = true;
-                s.roofPrints = true; s.gardens = true; s.woods = 0.6f; s.natLand = true; break;
+                s.roofPrints = true; s.gardens = true; s.woods = 0.6f; s.natLand = true; s.crownSun = true; break;
             case "spa":
                 s.walls = new[] { C(0.93f, 0.92f, 0.89f), C(0.80f, 0.78f, 0.74f), C(0.88f, 0.85f, 0.78f), C(0.72f, 0.70f, 0.67f) };
                 s.brickShare = 0.2f; s.pitched = 0.9f; s.tiles = new[] { C(0.25f, 0.26f, 0.29f), C(0.30f, 0.30f, 0.32f), C(0.22f, 0.22f, 0.24f) }; break;
