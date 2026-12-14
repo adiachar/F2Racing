@@ -297,7 +297,8 @@ public static partial class RealWorld
                 // treetops from above (every planted pine and oak a dark crown on the ground: the circuit grounds read as wooded,
                 // not bare lawn with X marks), the woods a dark green canopy over a green floor (0.6 / 0.5 read as brown smudges)
                 s.tram = 0.1f; s.hedges = 0.5f; s.mow = 0.05f; s.pasture = true; s.paintCars = true; s.lawnRes = true;
-                s.roofPrints = true; s.gardens = true; s.woods = 0.8f; s.floorCrowns = 1f; s.treeDiscs = 1f; s.resTrees = 0.25f; break;
+                s.roofPrints = true; s.gardens = true; s.woods = 0.8f; s.floorCrowns = 1f; s.treeDiscs = 1f; s.resTrees = 0.25f;
+                s.printShade = true; s.crownSun = true; break; // (the towns' roofs, the woods and the treetops lit / shaded along the load's sun: SHADOWS.md)
             case "spielberg":
                 s.walls = new[] { C(0.95f, 0.94f, 0.91f), C(0.92f, 0.88f, 0.80f), C(0.86f, 0.84f, 0.80f) };
                 s.pitched = 0.95f; s.tiles = new[] { C(0.42f, 0.24f, 0.20f), C(0.30f, 0.30f, 0.32f), C(0.50f, 0.32f, 0.24f) };
