@@ -650,7 +650,8 @@ public static partial class RealWorld
             if (dmin > reach) continue;
             selL.Add(l);
             float r = Width(l) * 0.5f + 2.5f; // the road and a margin: no trees or canopy on it
-            for (int q = 0; q + 1 < n; q++) MarkSegment(D.lX[o + q], D.lZ[o + q], D.lX[o + q + 1], D.lZ[o + q + 1], r, 1);
+            byte bit = (byte)(sty.hedges > 0f && kind <= 3 ? 9 : 1); // (8: a lane, hedged in the country; tracks and paths are not)
+            for (int q = 0; q + 1 < n; q++) MarkSegment(D.lX[o + q], D.lZ[o + q], D.lX[o + q + 1], D.lZ[o + q + 1], r, bit);
         }
     }
     static void MarkSegment(float ax, float az, float bx, float bz, float r, byte bit)

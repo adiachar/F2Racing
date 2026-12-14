@@ -351,7 +351,7 @@ public static partial class RealWorld
                 for (int q = 0; q < 4 && !edge; q++)
                 {
                     int kk = q == 0 ? k - 1 : q == 1 ? k + 1 : q == 2 ? k - lnx : k + lnx;
-                    if ((lflag[kk] & 3) != 0) { edge = (lflag[kk] & 2) == 0; continue; }
+                    if ((lflag[kk] & 3) != 0) { edge = (lflag[kk] & 10) == 8; continue; } // (a lane's verge; not a farm track or path)
                     int id2 = lid[kk]; if (id2 == id) continue;
                     int k2 = id2 == 0 ? 0 : D.aKind[id2 - 1];
                     // (a park's lawns and a golf course's fairways: no hedge between them)
