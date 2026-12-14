@@ -143,6 +143,8 @@ public static partial class RealWorld
         public float treeDiscs;        // 0..1: a dark crown under every tree planted near the track and under the hedges / copses (treetops from above)
         public float stands;           // with woods: the canopy as a patchwork of plantation stands (Spa 1; RealWorldAerial.Crowns)
         public float bushes = 1f;      // share of Outfield's lone bushes (Spa 0.3: from above each read as a black X in the meadows)
+        public float resTrees;         // > 0: card trees per cell on residential-tagged land within 400 m of the track (default 0.16; Catalunya's
+                                       // grounds are the land cover's "urban" polygon: its pines along the inner roads and on the infield hills)
     }
     static Color C(float r, float g, float b) => new Color(r, g, b);
     static readonly Color[] Greys = { C(0.86f, 0.86f, 0.85f), C(0.78f, 0.80f, 0.82f), C(0.88f, 0.86f, 0.80f), C(0.70f, 0.74f, 0.78f), C(0.82f, 0.78f, 0.72f) };
@@ -293,7 +295,7 @@ public static partial class RealWorld
                                    C(0.355f, 0.46f, 0.285f), C(0.27f, 0.395f, 0.275f), C(0.30f, 0.40f, 0.26f), C(0.25f, 0.37f, 0.23f), C(0.32f, 0.44f, 0.26f),
                                    C(0.37f, 0.315f, 0.285f) };
                 s.tram = 0.1f; s.hedges = 0.5f; s.mow = 0.05f; s.pasture = true; s.paintCars = true; s.lawnRes = true;
-                s.roofPrints = true; s.gardens = true; s.woods = 0.6f; break;
+                s.roofPrints = true; s.gardens = true; s.woods = 0.6f; s.resTrees = 0.32f; break;
             case "spielberg":
                 s.walls = new[] { C(0.95f, 0.94f, 0.91f), C(0.92f, 0.88f, 0.80f), C(0.86f, 0.84f, 0.80f) };
                 s.pitched = 0.95f; s.tiles = new[] { C(0.42f, 0.24f, 0.20f), C(0.30f, 0.30f, 0.32f), C(0.50f, 0.32f, 0.24f) };
@@ -2375,7 +2377,7 @@ public static partial class RealWorld
                         break;
                     }
                     case 8: p = 0.45f; break;
-                    case 3: p = 0.16f; break;
+                    case 3: p = sty.resTrees > 0f && d < 400f ? sty.resTrees : 0.16f; break;
                     case 0: p = d < 300f ? 0.05f : 0.05f * sty.openTrees; break; // (Style.openTrees: past 300 m; the lap and the drone shots keep theirs)
                     case 10: p = 0.08f; break;
                     case 2: p = 0.012f; break;
