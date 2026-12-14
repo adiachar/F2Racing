@@ -281,7 +281,16 @@ public static partial class RealWorld
                 // the towns' light terrats; one cream lid on every warehouse read as a sheet of identical white boxes
                 s.flats = new[] { C(0.86f, 0.86f, 0.85f), C(0.74f, 0.75f, 0.76f), C(0.60f, 0.61f, 0.62f), C(0.47f, 0.52f, 0.57f),
                                   C(0.40f, 0.41f, 0.43f), C(0.80f, 0.76f, 0.68f), C(0.60f, 0.65f, 0.62f), C(0.62f, 0.50f, 0.42f),
-                                  C(0.82f, 0.82f, 0.80f), C(0.68f, 0.69f, 0.70f) }; break;
+                                  C(0.82f, 0.82f, 0.80f), C(0.68f, 0.69f, 0.70f) };
+                // from the air (RealWorldAerial.cs): the Vallès in spring, every field a shade of green (young wheat and
+                // barley, alfalfa, fallow grass) and one ploughed red-brown, never ripe straw (Adi: no yellow or khaki land);
+                // the circuit grounds (the land cover's "urban" background, polygon 0) mown lawn, the towns' roofs past the
+                // drawn budget, industrial yards as asphalt, the pine and holm-oak woods a dark canopy, field-edge tree lines,
+                // race-day car parks
+                s.fields = new[] { C(0.32f, 0.47f, 0.18f), C(0.27f, 0.43f, 0.16f), C(0.36f, 0.49f, 0.20f), C(0.24f, 0.39f, 0.15f), C(0.30f, 0.45f, 0.19f),
+                                   C(0.38f, 0.48f, 0.22f), C(0.28f, 0.41f, 0.18f), C(0.33f, 0.44f, 0.21f), C(0.42f, 0.33f, 0.25f) };
+                s.tram = 0.1f; s.hedges = 0.5f; s.mow = 0.05f; s.pasture = true; s.paintCars = true; s.lawnRes = true;
+                s.roofPrints = true; s.gardens = true; s.woods = 0.6f; break;
             case "spielberg":
                 s.walls = new[] { C(0.95f, 0.94f, 0.91f), C(0.92f, 0.88f, 0.80f), C(0.86f, 0.84f, 0.80f) };
                 s.pitched = 0.95f; s.tiles = new[] { C(0.42f, 0.24f, 0.20f), C(0.30f, 0.30f, 0.32f), C(0.50f, 0.32f, 0.24f) };
