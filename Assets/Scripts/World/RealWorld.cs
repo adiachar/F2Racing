@@ -163,7 +163,7 @@ public static partial class RealWorld
                                   C(0.74f, 0.42f, 0.28f), C(0.58f, 0.56f, 0.52f) };
                 // from the air (RealWorldAerial.cs): the towns' roofs past the drawn budget, gardens between them, spring
                 // crops in every shade of green (Adi: no yellow or khaki land), the park's woods a dark canopy
-                s.roofPrints = true; s.gardens = true; s.woods = 0.6f;
+                s.roofPrints = true; s.gardens = true; s.woods = 0.6f; s.natLand = true;
                 // (no bare soil: the one ploughed brown in ten landed on the biggest fields and read as a brown desert)
                 s.fields = new[] { C(0.27f, 0.41f, 0.16f), C(0.21f, 0.35f, 0.13f), C(0.30f, 0.42f, 0.19f), C(0.24f, 0.37f, 0.16f), C(0.32f, 0.43f, 0.20f),
                                    C(0.25f, 0.38f, 0.19f), C(0.23f, 0.39f, 0.14f), C(0.29f, 0.40f, 0.17f), C(0.20f, 0.33f, 0.15f), C(0.26f, 0.36f, 0.20f) }; break;
@@ -3536,7 +3536,7 @@ public static partial class RealWorld
             case 0: c = grass; a = 85; break;
             case 1: c = Color.Lerp(env.leaf.linear * 0.55f, soil, 0.35f); a = 170; break;
             case 2:
-                if (sty.fields != null) { c = sty.fields[(int)(h * 7919f) % sty.fields.Length].linear; a = 170; break; } // (Style.fields: Monza's green crops)
+                if (sty.fields != null) { c = sty.fields[(int)(h * 7919f) % sty.fields.Length].linear; if (sty.natLand) c = EnvTex.GroundMean(c); a = 170; break; } // (Style.fields, RealWorldAerial.cs)
                 c = h < 0.3f ? dry : h < 0.5f ? C(0.62f, 0.52f, 0.30f).linear : h < 0.7f ? C(0.40f, 0.31f, 0.22f).linear : h < 0.9f ? grass * 1.05f : C(0.55f, 0.55f, 0.36f).linear;
                 a = 170; break;
             case 3: c = Color.Lerp(grass, C(0.46f, 0.45f, 0.43f).linear, 0.45f); a = 85; break;
