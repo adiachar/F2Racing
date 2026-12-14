@@ -1385,7 +1385,7 @@ public static class WorldBuilder
         var late = Trackside.Late; // fences and ground decals: lit by the bake, but kept out of its shadow map
         if (late != null) Drape(late);
         // the real surroundings' meshes, at their final heights (after Drape), lit by the bake below like the rest
-        TreeShadowPrint.Prepare(root, -sunGo.transform.forward); // (RealWorld prints the trees' shadows into its land map)
+        LandShadowPrint.Prepare(root, -sunGo.transform.forward); // (RealWorld prints the sun shadows into its land map)
         RealWorld.Build(t, root);
         Landmarks.Build(root, t); // Adi's hand-placed models (MapEdits.models), merged per material, lit by the bake below
         // lighting baked into the vertices (LightBake.cs); if the phone can't run that shader, the sun and

@@ -1,0 +1,372 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// The sun shadows on the real land (RealWorld.cs), printed into its land colour map at load (Lighting lane, Dec 14).
+// Adi: every tree, building and element casts its shadow along the sun. Each shadow is the shape its object throws,
+// offset and stretched away from the sun: a tree's crown (an ellipsoid: dark where the sun crosses the whole crown,
+// lighter where it only grazes the rim), a forest-edge band, a far tree-line strip, a building (its footprint swept up
+// to its height). The land's vertex bake then leaves these out (LightBake: roofNT once Printed), so the coarse 8-32 m
+// land mesh no longer turns shadows into dark triangles and stars seen from above. One sun (WorldBuilder's), one
+// darkness (the bake's own light model: LightBake.GroundShade), and max() where shadows meet (no double darkening).
+// Cost: nothing per frame (the same texture, shader and sizes); a few ms at load (a byte per texel, freed after).
+// Sources: RealWorld's card trees, bands, far strips and drawn buildings; the model trees (ModelLib.TreeFeet);
+// Environment's "Trees" cards when the map has no vegetation of its own; and anything painted into the map with no mesh
+// (scenery threads): Crown() for a painted tree or shrub, Block() for a painted roof, wall or hedge. Tops stay in the
+// sun: a building's own footprint, texels painted as crowns (alpha 255) and TopCover. Off at night and on the plain
+// fallback (no bake). DebugShots landshp=0: off (the old vertex-baked shadows, for A/B).
+public static class LandShadowPrint
+{
+    public static bool On = true;
+    public static bool Printed { get; private set; }
+    public static float LastMs { get; private set; }
+    // optional: how much of the land at world (x, z) is a top seen from above (0..1: crowns or roofs painted into the map
+    // that Block() does not know of, e.g. the Spielberg thread's Style.treeDiscs: RealWorld.CrownCoverAt). Set before
+    // RealWorld's print; a shadow is printed only over the rest (a top is in the sun). Read for shaded texels only; cleared after.
+    public static System.Func<float, float, float> TopCover;
+    static Transform root; static Vector3 toSun;
+    static byte[] dark, top; static int nx, nz; static float x0, z0, cx, cz, icx, icz, texel;
+    static Vector2 dir; static float cot, reach; // away from the sun (horizontal); shadow length per metre of height
+    static System.Func<float, float, float> ground;
+    // the shade through a crown by where the ray crosses it (q = squared distance from the shadow's middle, 0 .. 1 at the
+    // rim): 1 - exp(-k * chord), chord = 2 sqrt(1 - q), the same leaf density as LightBake's crown light (k = 2.4)
+    static readonly float[] chord = new float[256]; static bool chordReady;
+    static int crowns, blocks, strips; static readonly System.Diagnostics.Stopwatch sw = new System.Diagnostics.Stopwatch();
+    // painted things handed in before the print starts (RealWorld paints the map before it prints)
+    struct QCrown { public float x, z, h, r, d; }
+    static readonly List<QCrown> qCrowns = new List<QCrown>(); static readonly List<float[]> qBlocks = new List<float[]>();
+
+    // WorldBuilder, before RealWorld.Build: the sun and the world root (for Environment's own tree cards)
+    public static void Prepare(Transform worldRoot, Vector3 towardsSun)
+    {
+        root = worldRoot; toSun = towardsSun.normalized; Printed = false; dark = null; top = null; TopCover = null;
+        qCrowns.Clear(); qBlocks.Clear();
+    }
+
+    // a painted tree or shrub with no mesh (scenery): its crown radius and its height; shade density 0..1
+    public static void Crown(float x, float z, float height, float radius, float dens = 0.85f)
+    {
+        if (height < 0.5f || radius < 0.2f) return;
+        if (dark != null) { float g = ground(x, z); Stamp(x, z, x, z, g, g + 0.62f * height, radius, 0.36f * height, dens); crowns++; }
+        else if (On) qCrowns.Add(new QCrown { x = x, z = z, h = height, r = radius, d = dens });
+    }
+    // a painted building, wall or hedge with no mesh (scenery), or a drawn one (RealWorld): its footprint (n points of
+    // xs / zs from o, either winding) and its height above the ground; minH > 0: a raised part (its underside)
+    public static void Block(float[] xs, float[] zs, int o, int n, float height, float minH = 0f)
+    {
+        if (n < 3 || height < 0.5f || xs == null || zs == null) return;
+        if (dark != null) { Prism(xs, zs, o, n, height, minH); return; }
+        if (!On) return;
+        var a = new float[2 * n + 2];
+        for (int k = 0; k < n; k++) { a[2 * k] = xs[o + k]; a[2 * k + 1] = zs[o + k]; }
+        a[2 * n] = height; a[2 * n + 1] = minH; qBlocks.Add(a);
+    }
+
+    // RealWorld.LandTexture: the map's grid (texel (i, j) is at x0 + (i + 0.5) cx, z0 + (j + 0.5) cz) and its ground height
+    public static bool Begin(int lnx, int lnz, float rx0, float rz0, float lcx, float lcz, System.Func<float, float, float> groundY)
+    {
+        Printed = false; dark = null; top = null;
+        if (!On || !WorldBuilder.BakeReady || LightBake.Night || toSun.y < 0.05f) { TopCover = null; qCrowns.Clear(); qBlocks.Clear(); return false; }
+        sw.Restart();
+        float hl = Mathf.Sqrt(toSun.x * toSun.x + toSun.z * toSun.z);
+        dir = hl > 1e-4f ? new Vector2(-toSun.x, -toSun.z) / hl : Vector2.right;
+        cot = hl / toSun.y; reach = 90f; // (LightBake's sun march looks 90 m towards the sun at most: the same reach)
+        nx = lnx; nz = lnz; x0 = rx0; z0 = rz0; cx = lcx; cz = lcz; icx = 1f / lcx; icz = 1f / lcz; texel = Mathf.Max(lcx, lcz); ground = groundY;
+        dark = new byte[nx * nz]; // (how much of the sun each texel loses, 0 = all of it lit: a new array is all lit)
+        top = new byte[(nx * nz + 7) >> 3]; // (a bit per texel: a building's own footprint, its roof is in the sun)
+        if (!chordReady) { for (int i = 0; i < 256; i++) chord[i] = 1f - Mathf.Exp(-4.8f * Mathf.Sqrt(1f - (i + 0.5f) / 256f)); chordReady = true; }
+        crowns = blocks = strips = 0;
+        foreach (var q in qCrowns) Crown(q.x, q.z, q.h, q.r, q.d);
+        foreach (var a in qBlocks) { int n = (a.Length - 2) / 2; BlockQ(a, n); }
+        qCrowns.Clear(); qBlocks.Clear();
+        return true;
+    }
+    static float[] qbx = new float[16], qbz = new float[16];
+    static void BlockQ(float[] a, int n)
+    {
+        if (qbx.Length < n) { qbx = new float[n * 2]; qbz = new float[n * 2]; }
+        for (int k = 0; k < n; k++) { qbx[k] = a[2 * k]; qbz[k] = a[2 * k + 1]; }
+        Prism(qbx, qbz, 0, n, a[2 * n], a[2 * n + 1]);
+    }
+
+    // ---- card trees (Environment.EmitTree / EmitBand cards: CardVerts outline points each, crossed 2-3 per tree)
+    static Vector3[] fc = new Vector3[4]; static float[] fa, ft;
+    public static void Cards(List<Vector3> vl, List<Vector2> uvl)
+    {
+        if (dark == null || vl == null || uvl == null || vl.Count != uvl.Count) return;
+        int K = Environment.CardVerts; if (vl.Count < K) return;
+        if (fa == null || fa.Length != K) { fa = new float[K]; ft = new float[K]; }
+        var v = vl.ToArray(); var uv = uvl.ToArray(); // (load time)
+        float lx = 1e9f, lz = 1e9f;
+        for (int k = 0; k + K <= v.Length; k += K)
+        {
+            if (!Environment.CardFrame(v, uv, k, fc, fa, ft, out var card)) continue;
+            Vector3 b0 = fc[0], b1 = fc[1];
+            float foot = Mathf.Min(b0.y, b1.y), H = (fc[2].y + fc[3].y) * 0.5f - foot;
+            float W = Mathf.Sqrt((b1.x - b0.x) * (b1.x - b0.x) + (b1.z - b0.z) * (b1.z - b0.z));
+            if (H < 1.2f || W < 0.3f) continue;
+            float mx = (b0.x + b1.x) * 0.5f, mz = (b0.z + b1.z) * 0.5f;
+            int c = (int)card;
+            if (c == 6 || c == 7)
+            {
+                // a forest-edge band (EmitBand, Grove): a wall of crowns along the card, a sideways ellipsoid swept along it
+                float inset = Mathf.Min(0.15f * W, 3f), il = inset / W;
+                float ax = b0.x + (b1.x - b0.x) * il, az = b0.z + (b1.z - b0.z) * il, bx = b1.x - (b1.x - b0.x) * il, bz = b1.z - (b1.z - b0.z) * il;
+                Stamp(ax, az, bx, bz, foot + 0.35f, foot + 0.58f * H, Mathf.Min(0.22f * H, 4f), 0.38f * H, 0.9f);
+                crowns++; continue;
+            }
+            // one tree's 2-3 crossed cards share their middle: one shadow
+            if ((mx - lx) * (mx - lx) + (mz - lz) * (mz - lz) < 0.09f) continue;
+            lx = mx; lz = mz;
+            // the crown by species (the atlas cell): centre height, radius across, half height, leaf density
+            int s = c >= 8 ? (c == 8 || c == 12 ? 0 : c == 9 || c == 13 ? 1 : c == 10 ? 2 : c == 11 ? 3 : c == 14 ? 4 : 5) : c;
+            float hc, R, V, dens;
+            switch (s)
+            {
+                case 0: hc = 0.48f; R = 0.30f * W; V = 0.44f; dens = 0.92f; break; // spruce: a tall cone from low down
+                case 2: hc = 0.78f; R = 0.42f * W; V = 0.17f; dens = 0.82f; break; // umbrella pine: a flat crown on top
+                case 3: hc = 0.86f; R = 0.40f * W; V = 0.12f; dens = 0.62f; break; // palm: a sparse head of fronds
+                case 5: hc = 0.56f; R = 0.33f * W; V = 0.40f; dens = 0.88f; break; // poplar: narrow and tall
+                default: hc = 0.60f; R = 0.38f * W; V = 0.36f; dens = 0.9f; break; // broadleaf, oak
+            }
+            Stamp(mx, mz, mx, mz, foot + 0.35f, foot + hc * H, R, V * H, dens);
+            crowns++;
+        }
+    }
+
+    // ---- the model trees (ModelLib: foot x, foot y, z, height; crown width): LightBake.CrownLight's ellipsoid
+    static void Models()
+    {
+        var feet = ModelLib.TreeFeet; var wid = ModelLib.TreeWidth;
+        for (int k = 0; k < feet.Count && k < wid.Count; k++)
+        {
+            var f = feet[k];
+            Stamp(f.x, f.z, f.x, f.z, f.y, f.y + f.w * 0.62f, Mathf.Max(wid[k] * 0.45f, 0.3f), Mathf.Max(f.w * 0.36f, 0.3f), 0.9f);
+            crowns++;
+        }
+    }
+
+    // a crown's shadow: an ellipsoid (radius R across, V up and down, centre at height hc) swept from (ax, az) to (bx, bz)
+    // (one point for a tree), standing on ground at g; drawn where it lands, along the sun, with max() (shade is shade: two crowns' shadows do not add up)
+    static void Stamp(float ax, float az, float bx, float bz, float g, float hc, float R, float V, float dens)
+    {
+        // where the crown's middle lands (the ground's height there, twice: slopes)
+        float h = hc - g; if (h <= 0.2f) return;
+        float d = h * cot; if (d > reach) return;
+        float mx = (ax + bx) * 0.5f, mz = (az + bz) * 0.5f;
+        float gy = ground(mx + dir.x * d, mz + dir.y * d); d = Mathf.Clamp((hc - gy) * cot, 0f, reach);
+        gy = ground(mx + dir.x * d, mz + dir.y * d); d = Mathf.Clamp((hc - gy) * cot, 0f, reach);
+        float ox = dir.x * d, oz = dir.y * d; ax += ox; az += oz; bx += ox; bz += oz;
+        // the rim fades over the penumbra (the sun's disc widens it with the distance, as LightBake.SunSoft) or one texel,
+        // whichever is wider, centred on the crown's own outline: smooth edges, no stair steps
+        float e = Mathf.Max(0.35f + 0.035f * d, 0.9f * texel);
+        float Rw = R + 0.5f * e, L = Mathf.Sqrt(R * R + V * V * cot * cot) + 0.5f * e;
+        float iL = 1f / L, iR = 1f / Rw, rim = Rw / e;
+        // the segment in the shadow's own frame (u along the sun, w across), scaled to a unit circle
+        float sux = (bx - ax) * dir.x + (bz - az) * dir.y, swx = -(bx - ax) * dir.y + (bz - az) * dir.x;
+        float qu = sux * iL, qw = swx * iR, qq = qu * qu + qw * qw, iqq = qq > 1e-8f ? 1f / qq : 0f;
+        // bounds: the segment's box grown by the ellipse's reach in x and z
+        float ex = Mathf.Sqrt(L * L * dir.x * dir.x + Rw * Rw * dir.y * dir.y), ez = Mathf.Sqrt(L * L * dir.y * dir.y + Rw * Rw * dir.x * dir.x);
+        int i0 = Mathf.Max(0, (int)((Mathf.Min(ax, bx) - ex - x0) * icx)), i1 = Mathf.Min(nx - 1, (int)((Mathf.Max(ax, bx) + ex - x0) * icx));
+        int j0 = Mathf.Max(0, (int)((Mathf.Min(az, bz) - ez - z0) * icz)), j1 = Mathf.Min(nz - 1, (int)((Mathf.Max(az, bz) + ez - z0) * icz));
+        if (i0 > i1 || j0 > j1) return;
+        float du = dir.x * iL, dw = -dir.y * iR; // (per metre of x: the change of u / L and w / R)
+        float eu = dir.y * iL, ew = dir.x * iR;  // (per metre of z)
+        for (int j = j0; j <= j1; j++)
+        {
+            float pz = z0 + (j + 0.5f) * cz - az, px0 = x0 + (i0 + 0.5f) * cx - ax;
+            float u = px0 * du + pz * eu, w = px0 * dw + pz * ew; // (the texel relative to a, in unit-circle space)
+            float stepU = cx * du, stepW = cx * dw;
+            int row = j * nx;
+            for (int i = i0; i <= i1; i++, u += stepU, w += stepW)
+            {
+                // nearest point of the segment (t in 0..1), then the squared distance from it
+                float t = (u * qu + w * qw) * iqq; t = t < 0f ? 0f : t > 1f ? 1f : t;
+                float ru = u - t * qu, rw = w - t * qw, r2 = ru * ru + rw * rw;
+                if (r2 >= 1f) continue;
+                float f = (1f - Mathf.Sqrt(r2)) * rim; f = f >= 1f ? 1f : f * f * (3f - 2f * f);
+                int sh = (int)(255f * dens * chord[(int)(r2 * 256f)] * f);
+                if (sh > dark[row + i]) dark[row + i] = (byte)sh;
+            }
+        }
+    }
+
+    // ---- a building (any footprint): the footprint shifted to where its top's shadow lands, and the sweep of every edge
+    // on the side away from the sun between them; filled as one shape (no seams), with soft, exact edges
+    static readonly float[] q4x = new float[4], q4z = new float[4];
+    static void Prism(float[] xs, float[] zs, int o, int n, float H, float minH)
+    {
+        float a2 = 0f;
+        for (int k = 0; k < n; k++) { int l = k + 1 == n ? o : o + k + 1; a2 += xs[o + k] * zs[l] - xs[l] * zs[o + k]; }
+        if (a2 * a2 < 1e-4f) return;
+        float sg = a2 > 0f ? 1f : -1f;
+        float d1 = Mathf.Min(H * cot, reach), d0 = minH > 0.5f && minH < H - 0.5f ? Mathf.Min(minH * cot, reach) : 0f;
+        float s0x = dir.x * d0, s0z = dir.y * d0, s1x = dir.x * d1, s1z = dir.y * d1;
+        ne = 0;
+        ShapePoly(xs, zs, o, n, s1x, s1z);
+        if (d0 > 0f) ShapePoly(xs, zs, o, n, s0x, s0z);
+        for (int k = 0; k < n; k++)
+        {
+            int l = k + 1 == n ? o : o + k + 1;
+            float ex = xs[l] - xs[o + k], ez = zs[l] - zs[o + k];
+            if ((ez * dir.x - ex * dir.y) * sg <= 0f) continue; // (an edge facing the sun: its sweep is under the building)
+            q4x[0] = xs[o + k] + s0x; q4z[0] = zs[o + k] + s0z; q4x[1] = xs[l] + s0x; q4z[1] = zs[l] + s0z;
+            q4x[2] = xs[l] + s1x; q4z[2] = zs[l] + s1z; q4x[3] = xs[o + k] + s1x; q4z[3] = zs[o + k] + s1z;
+            ShapePoly(q4x, q4z, 0, 4, 0f, 0f);
+        }
+        ShapeFill(1f, false);
+        if (d0 <= 0f) { ne = 0; ShapePoly(xs, zs, o, n, 0f, 0f); ShapeFill(0f, true); } // (its own roof stays lit)
+        blocks++;
+    }
+
+    // ---- the far tree-line strips (RealWorld.TreeLine: upright fans, base on the ground): each strip's triangles cast along
+    // the sun onto the ground (a vertex y above its ground lands y cot further) and filled as one shape
+    public static void Strips(List<Vector3> v, List<int> tri)
+    {
+        if (dark == null || v == null || tri == null) return;
+        int n = v.Count; var px = new float[n]; var pz = new float[n]; // (load time)
+        for (int k = 0; k < n; k++)
+        {
+            var q = v[k]; float h = Mathf.Max(0f, q.y - ground(q.x, q.z)), d = Mathf.Min(h * cot, reach);
+            px[k] = q.x + dir.x * d; pz[k] = q.z + dir.y * d;
+        }
+        // (a strip's triangles are a fan round its first index: one shape each, so its triangles leave no seams)
+        ne = 0; int fan = -1;
+        for (int k = 0; k + 2 < tri.Count; k += 3)
+        {
+            if (tri[k] != fan && ne > 0) { ShapeFill(0.9f, false); ne = 0; }
+            fan = tri[k];
+            for (int c = 0; c < 3; c++) { q4x[c] = px[tri[k + c]]; q4z[c] = pz[tri[k + c]]; }
+            ShapePoly(q4x, q4z, 0, 3, 0f, 0f);
+            strips++;
+        }
+        if (ne > 0) ShapeFill(0.9f, false);
+        ne = 0;
+    }
+
+    // ---- shapes: polygons filled together by the non-zero rule (their union), coverage from two rows of samples per
+    // texel row, each span's overlap with a texel taken exactly across (smooth edges, no stair steps, no seams)
+    static float[] ea = new float[5 * 64]; static int ne;
+    static float[] cxs = new float[64], cws = new float[64], rowCov = new float[64];
+    static void ShapePoly(float[] xs, float[] zs, int o, int n, float sx, float sz)
+    {
+        float a2 = 0f;
+        for (int k = 0; k < n; k++) { int l = k + 1 == n ? o : o + k + 1; a2 += xs[o + k] * zs[l] - xs[l] * zs[o + k]; }
+        if (a2 * a2 < 1e-6f) return;
+        float w = a2 > 0f ? 1f : -1f; // (every polygon counted the same way round)
+        if (ea.Length < (ne + n) * 5) System.Array.Resize(ref ea, (ne + n) * 10);
+        for (int k = 0; k < n; k++)
+        {
+            int l = k + 1 == n ? o : o + k + 1;
+            float az = zs[o + k] + sz, bz = zs[l] + sz; if (az == bz) continue; // (level: never crossed)
+            int q = ne * 5; ea[q] = xs[o + k] + sx; ea[q + 1] = az; ea[q + 2] = xs[l] + sx; ea[q + 3] = bz; ea[q + 4] = bz > az ? w : -w; ne++;
+        }
+    }
+    static void ShapeFill(float dens, bool topMode)
+    {
+        if (ne == 0) return;
+        float mnx = 1e9f, mxx = -1e9f, mnz = 1e9f, mxz = -1e9f;
+        for (int e = 0; e < ne; e++)
+        {
+            int q = e * 5;
+            mnx = Mathf.Min(mnx, Mathf.Min(ea[q], ea[q + 2])); mxx = Mathf.Max(mxx, Mathf.Max(ea[q], ea[q + 2]));
+            mnz = Mathf.Min(mnz, Mathf.Min(ea[q + 1], ea[q + 3])); mxz = Mathf.Max(mxz, Mathf.Max(ea[q + 1], ea[q + 3]));
+        }
+        int i0 = Mathf.Max(0, Mathf.FloorToInt((mnx - x0) * icx)), i1 = Mathf.Min(nx - 1, Mathf.FloorToInt((mxx - x0) * icx));
+        int j0 = Mathf.Max(0, Mathf.FloorToInt((mnz - z0) * icz)), j1 = Mathf.Min(nz - 1, Mathf.FloorToInt((mxz - z0) * icz));
+        if (i0 > i1 || j0 > j1) return;
+        if (rowCov.Length < i1 - i0 + 2) rowCov = new float[(i1 - i0 + 2) * 2];
+        if (cxs.Length < ne) { cxs = new float[ne * 2]; cws = new float[ne * 2]; }
+        for (int j = j0; j <= j1; j++)
+        {
+            bool any = false;
+            for (int s = 0; s < 2; s++)
+            {
+                float z = z0 + (j + 0.25f + 0.5f * s) * cz;
+                int m = 0;
+                for (int e = 0; e < ne; e++)
+                {
+                    int q = e * 5; float az = ea[q + 1], bz = ea[q + 3];
+                    if ((az <= z) == (bz <= z)) continue;
+                    float x = ea[q] + (z - az) * (ea[q + 2] - ea[q]) / (bz - az), w = ea[q + 4];
+                    int p = m++;
+                    while (p > 0 && cxs[p - 1] > x) { cxs[p] = cxs[p - 1]; cws[p] = cws[p - 1]; p--; }
+                    cxs[p] = x; cws[p] = w;
+                }
+                float wind = 0f, xl = 0f;
+                for (int c = 0; c < m; c++)
+                {
+                    float was = wind; wind += cws[c];
+                    if (was == 0f && wind != 0f) xl = cxs[c];
+                    else if (was != 0f && wind == 0f) { Span(xl, cxs[c], i0, i1); any = true; }
+                }
+            }
+            if (!any) continue;
+            int row = j * nx;
+            for (int i = i0; i <= i1; i++)
+            {
+                float c = rowCov[i - i0]; if (c <= 0f) continue;
+                rowCov[i - i0] = 0f; int k = row + i;
+                if (topMode) { if (c >= 0.5f) top[k >> 3] |= (byte)(1 << (k & 7)); continue; }
+                int sh = (int)(255f * dens * (c > 1f ? 1f : c));
+                if (sh > dark[k]) dark[k] = (byte)sh;
+            }
+        }
+    }
+    // one sample row's span from xl to xr: half a texel's worth of cover per texel it fully crosses, its share at the ends
+    static void Span(float xl, float xr, int i0, int i1)
+    {
+        float ul = Mathf.Max((xl - x0) * icx, i0), ur = Mathf.Min((xr - x0) * icx, i1 + 1f);
+        if (ur <= ul) return;
+        int ia = (int)ul, ib = (int)ur;
+        if (ia == ib) { rowCov[ia - i0] += (ur - ul) * 0.5f; return; }
+        rowCov[ia - i0] += (ia + 1 - ul) * 0.5f;
+        for (int i = ia + 1; i < ib; i++) rowCov[i - i0] += 0.5f;
+        if (ib <= i1) rowCov[ib - i0] += (ur - ib) * 0.5f;
+    }
+
+    // ---- the end: the model trees and Environment's cards, then the shade into the colour map (sRGB bytes). In full
+    // shade a flat open texel keeps only the sky's light: LightBake.GroundShade, the same light model as the bake. Tops
+    // (a building's own footprint, crowns painted into the map: alpha 255, TopCover) stay in the sun.
+    public static void End(Color32[] px)
+    {
+        if (dark == null) return;
+        Models();
+        if (root != null && !RealWorld.HasVegetation)
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.name != "Trees" || mf.sharedMesh == null) continue;
+                var m = mf.sharedMesh; var vl = new List<Vector3>(); var ul = new List<Vector2>();
+                m.GetVertices(vl); m.GetUVs(0, ul);
+                if (!mf.transform.localToWorldMatrix.isIdentity) for (int k = 0; k < vl.Count; k++) vl[k] = mf.transform.TransformPoint(vl[k]);
+                Cards(vl, ul);
+            }
+        // 256 levels per channel, linear light -> sRGB byte factor (8.8 fixed point)
+        Color sh = LightBake.GroundShade(toSun);
+        var lr = new int[256]; var lg = new int[256]; var lb = new int[256];
+        for (int s = 0; s < 256; s++)
+        {
+            float t = 1f - s / 255f;
+            lr[s] = (int)(256f * Mathf.Pow(Mathf.Lerp(sh.r, 1f, t), 1f / 2.2f) + 0.5f);
+            lg[s] = (int)(256f * Mathf.Pow(Mathf.Lerp(sh.g, 1f, t), 1f / 2.2f) + 0.5f);
+            lb[s] = (int)(256f * Mathf.Pow(Mathf.Lerp(sh.b, 1f, t), 1f / 2.2f) + 0.5f);
+        }
+        int shaded = 0; var cover = TopCover; TopCover = null;
+        for (int k = 0; k < px.Length && k < dark.Length; k++)
+        {
+            int s = dark[k]; if (s == 0) continue;
+            if ((top[k >> 3] & (1 << (k & 7))) != 0) continue;
+            var c = px[k];
+            if (c.a > 170) { s = s * (255 - (c.a - 170) * 3) / 255; if (s <= 0) continue; } // (painted crowns: tops)
+            if (cover != null)
+            {
+                int j = k / nx; float tc = cover(x0 + (k - j * nx + 0.5f) * cx, z0 + (j + 0.5f) * cz);
+                if (tc > 0f) { s = (int)(s * (1f - Mathf.Min(tc, 1f))); if (s <= 0) continue; }
+            }
+            c.r = (byte)((c.r * lr[s]) >> 8); c.g = (byte)((c.g * lg[s]) >> 8); c.b = (byte)((c.b * lb[s]) >> 8);
+            px[k] = c; shaded++;
+        }
+        dark = null; top = null; ground = null; Printed = true;
+        LastMs = (float)sw.Elapsed.TotalMilliseconds;
+        Debug.Log("LandShadowPrint: " + crowns + " crowns, " + blocks + " buildings, " + strips + " strip triangles, " + shaded + " texels in shade (" + nx + "x" + nz + "), sun x " + cot.ToString("F2") + ", " + LastMs.ToString("F1") + " ms");
+    }
+}

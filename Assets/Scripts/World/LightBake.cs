@@ -48,7 +48,7 @@ public static class LightBake
     public static Color SunTint => night ? Color.white : SunWarm;
     public static bool Night => night;
     // the light of open, flat ground in full shade over its light in the sun (per channel, linear): BakeVertex's sky and
-    // sun for an up-facing vertex (TreeShadowPrint: the trees' shadows printed into the land map)
+    // sun for an up-facing vertex (LandShadowPrint: the sun shadows printed into the land map)
     public static Color GroundShade(Vector3 towardsSun)
     {
         Color amb = Sky * AmbGain, sun = SunCol * Mathf.Max(0f, towardsSun.normalized.y);
@@ -121,7 +121,8 @@ public static class LightBake
             if (mf.name == "Trees") { treeOcc = true; TreeCards(mesh.vertices, mesh.uv); treeOcc = false; continue; }
             if (mf.name == "EnvRealLandLod") continue; // (RealWorld's far twin of a land tile: the same ground, coarser)
             var v = mesh.vertices; var t = mesh.triangles;
-            treeOcc = mf.name == "EnvFarTrees"; // (the far tree-line strips: foliage too)
+            // (the far tree-line strips: foliage too; RealWorld's buildings once LandShadowPrint drew their shadows on the land)
+            treeOcc = mf.name == "EnvFarTrees" || (mf.name == "EnvRealBuildings" && LandShadowPrint.Printed);
             if (mf.name == "EnvModelTrees")
             {
                 treeOcc = true;
@@ -346,8 +347,8 @@ public static class LightBake
             // load time: the bake of one vertex only reads (the roof map, the height field, the track, the lamps) and
             // writes its own colour, so big meshes are baked in parallel chunks (pure math, no Unity API off the main
             // thread; mesh.colors is set below on the main thread). Each chunk starts its Nearest() search afresh.
-            // (the far land twin: no tree shadows; the near land neither once TreeShadowPrint drew them into its colour map)
-            roofR = (mn == "EnvRealLandLod" || (mn == "EnvRealLand" && TreeShadowPrint.Printed)) && roofNT != null ? roofNT : roof;
+            // (the far land twin: no tree shadows; the near land neither once LandShadowPrint drew them into its colour map)
+            roofR = (mn == "EnvRealLandLod" || (mn == "EnvRealLand" && LandShadowPrint.Printed)) && roofNT != null ? roofNT : roof;
             if (cards) col = BakeCards(v, n, cuv, foliage, ref hint, ref hint2);
             else if (v.Length >= 2 * BakeChunk)
                 FormulaSim.Par.For(0, (v.Length + BakeChunk - 1) / BakeChunk, ch =>
