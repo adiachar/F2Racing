@@ -114,6 +114,9 @@ public static partial class RealWorld
         public Color[] fields;         // farmland colours (null: the default mix, with ripe wheat and ploughed soil)
         public float woods;            // > 0: the deep woods a dark, crown-textured canopy (this much of the leaf colour)
         public float floorCrowns = 0.5f; // with woods: share of the canopy over the forest floor among the planted edge trees
+        public bool natLand;           // the land's grass and dry patches in the verges' natural lawn colour (EnvTex.GroundMean), not the raw palette green
+        public float parcels;          // 0..1: every meadow / pasture polygon (kinds 0, 10) its own green (hay just cut, long grass, pasture)
+        public float treeDiscs;        // 0..1: a dark crown under every tree planted near the track and under the hedges / copses (treetops from above)
     }
     static Color C(float r, float g, float b) => new Color(r, g, b);
     static readonly Color[] Greys = { C(0.86f, 0.86f, 0.85f), C(0.78f, 0.80f, 0.82f), C(0.88f, 0.86f, 0.80f), C(0.70f, 0.74f, 0.78f), C(0.82f, 0.78f, 0.72f) };
@@ -181,7 +184,14 @@ public static partial class RealWorld
                 s.house = 0; s.pitched = 0.45f; s.tiles = new[] { C(0.66f, 0.38f, 0.26f), C(0.60f, 0.34f, 0.24f), C(0.70f, 0.45f, 0.32f) }; break;
             case "spielberg":
                 s.walls = new[] { C(0.95f, 0.94f, 0.91f), C(0.92f, 0.88f, 0.80f), C(0.86f, 0.84f, 0.80f) };
-                s.pitched = 0.95f; s.tiles = new[] { C(0.42f, 0.24f, 0.20f), C(0.30f, 0.30f, 0.32f), C(0.50f, 0.32f, 0.24f) }; break;
+                s.pitched = 0.95f; s.tiles = new[] { C(0.42f, 0.24f, 0.20f), C(0.30f, 0.30f, 0.32f), C(0.50f, 0.32f, 0.24f) };
+                // from the air (RealWorldAerial.cs; refs/spielberg satellite): Styrian meadows in a patchwork of greens, not
+                // one neon sheet; dark spruce crowns over the woods and under every tree; the villages' roofs and gardens;
+                // the valley's fields green (maize, ley, young cereal), one in ten ploughed
+                s.natLand = true; s.parcels = 0.7f; s.treeDiscs = 1f; s.woods = 0.8f; s.floorCrowns = 1f;
+                s.gardens = true; s.roofPrints = true;
+                s.fields = new[] { C(0.31f, 0.39f, 0.24f), C(0.27f, 0.36f, 0.21f), C(0.35f, 0.42f, 0.26f), C(0.25f, 0.33f, 0.19f), C(0.34f, 0.40f, 0.23f),
+                                   C(0.29f, 0.38f, 0.24f), C(0.38f, 0.42f, 0.26f), C(0.30f, 0.37f, 0.22f), C(0.36f, 0.32f, 0.25f) }; break;
         }
         return s;
     }
@@ -3348,10 +3358,12 @@ public static partial class RealWorld
         bool green = EnvTex.IsGreen(env.grass);
         Color grass = (green ? new Color(env.grass.r * 1.12f, env.grass.g * 1.08f, env.grass.b * 0.95f) : env.grass).linear;
         Color dry = env.dry.linear, soil = env.soil.linear;
+        AerialGrass(ref grass, ref dry); // (RealWorldAerial.cs: natLand, shot tuning)
         Color dryK = new Color(dry.r / Mathf.Max(grass.r, 1e-3f), dry.g / Mathf.Max(grass.g, 1e-3f), dry.b / Mathf.Max(grass.b, 1e-3f));
         int na = D.aN; var pc = new Color[na + 1]; var pa = new byte[na + 1];
         pc[0] = grass; pa[0] = 85;
         for (int p = 0; p < na; p++) { Palette(D.aKind[p], p, grass, dry, soil, out pc[p + 1], out pa[p + 1]); }
+        AerialParcels(pc); // (RealWorldAerial.cs: parcels)
         Color leafA = env.leaf.linear * 0.62f, leafB = env.leaf2.linear * 0.62f;
         Color litter = Color.Lerp(soil * 0.6f, C(0.34f, 0.25f, 0.15f).linear, 0.6f); // dead leaves (oak, hornbeam) on the soil
         var px = new Color32[lnx * lnz];

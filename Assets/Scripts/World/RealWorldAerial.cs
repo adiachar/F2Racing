@@ -28,12 +28,13 @@ public static partial class RealWorld
     // before the colour map's texel loop; false when the circuit uses none of it
     static bool AerialBegin()
     {
-        if (!sty.roofPrints && !sty.gardens && sty.fields == null) return false; // (woods: in the forest-floor pass)
+        if (!sty.roofPrints && !sty.gardens && sty.fields == null && sty.treeDiscs <= 0f) return false; // (woods: in the forest-floor pass)
         if (sty.roofPrints) RoofPrints();
+        if (sty.treeDiscs > 0f) TreeDiscs();
         if (sty.fields != null) FieldDirs();
         return true;
     }
-    static void AerialEnd() { prIdx = null; prPal = null; prDen = null; fdCos = fdSin = null; }
+    static void AerialEnd() { prIdx = null; prPal = null; prDen = null; fdCos = fdSin = null; tdMap = null; }
 
     // ---------------------------------------------------------------- roof prints
     static void RoofPrints()
@@ -152,7 +153,7 @@ public static partial class RealWorld
                 float u = PrintShare(i, j);
                 float nf = noiseTab[(((int)(z * 1.3f + 11f) & 255) << 8) + ((int)(x * 1.3f + 37f) & 255)];          // ~6 m
                 float nt = noiseTab[(((int)(z * 0.55f + 0.3f * x + 3f) & 255) << 8) + ((int)(x * 0.55f - 0.3f * z + 77f) & 255)]; // ~15 m
-                Color lawn = Lin(env.grass) * (0.8f + 0.2f * n2);
+                Color lawn = aerGrass * (0.8f + 0.2f * n2);
                 float pave = Smooth((u - 0.1f) / 0.3f) * Smooth((nf - 0.32f) / 0.3f);
                 float tree = Smooth((nt - 0.5f) / 0.1f) * (1f - 0.55f * Smooth((u - 0.2f) / 0.3f));
                 c = lawn; a = 85;
@@ -166,7 +167,7 @@ public static partial class RealWorld
                 c = Color.Lerp(Lin(C(0.36f, 0.36f, 0.37f)), Lin(C(0.50f, 0.49f, 0.47f)), Smooth((n2 - 0.4f) / 0.3f)) * (0.88f + 0.2f * nf);
                 a = 0;
                 float g = Smooth((nf - 0.7f) / 0.08f);
-                if (g > 0f) { c = Color.Lerp(c, Lin(env.grass) * 0.85f, g); if (g > 0.5f) a = 85; }
+                if (g > 0f) { c = Color.Lerp(c, aerGrass * 0.85f, g); if (g > 0.5f) a = 85; }
             }
         }
         if (sty.fields != null && kind == 2 && id > 0 && fdCos != null)
@@ -175,6 +176,93 @@ public static partial class RealWorld
             float t = (x * fdCos[id - 1] + z * fdSin[id - 1]) * (1f / 16f);
             c *= 0.95f + 0.05f * Mathf.Cos(t * 6.2832f);
         }
+        if (tdMap != null) TreeDisc(k, x, z, ref c, ref a);
         if (rim) c *= 0.8f;
+    }
+
+    // ---------------------------------------------------------------- natural land green (Style.natLand)
+    // The verges are drawn in the lawn's natural colour (EnvTex.Lawn: red ~0.65 and blue ~0.4 of the green, Adi Dec 10),
+    // but the colour map took the raw palette green, which the grade deepens to neon from the air (Spielberg's meadows
+    // 51, 134, 8 on the screen beside ~100, 120, 50 verges). With natLand the land's grass and dry patches take the
+    // verges' colour, so the land past the verge is the same lawn. aerGrass: the gardens' lawn (the palette green without).
+    static Color aerGrass;
+    static void AerialGrass(ref Color grass, ref Color dry)
+    {
+        ShotTune();
+        if (sty.natLand) { grass = EnvTex.GroundMean(grass); dry = EnvTex.GroundMean(dry); }
+        aerGrass = sty.natLand ? grass : Lin(env.grass);
+    }
+
+    // ---------------------------------------------------------------- meadow parcels (Style.parcels)
+    // From the air a valley of meadows is a patchwork: every parcel mown on its own day. Each grass / wetland polygon of
+    // the map gets one of four greens: hay just cut (lighter, yellower), long grass (deeper, bluer), grazed pasture
+    // (a little darker), fresh regrowth (brighter green). Per polygon, before the texel loop (pc: Palette's colours).
+    static void AerialParcels(Color[] pc)
+    {
+        if (sty.parcels <= 0f) return;
+        float t = sty.parcels;
+        for (int p = 0; p < D.aN; p++)
+        {
+            int kd = D.aKind[p]; if (kd != 0 && kd != 10) continue;
+            float h = Hash(p, 509);
+            float mr = h < 0.25f ? 1.20f : h < 0.5f ? 0.80f : h < 0.75f ? 0.90f : 0.94f;
+            float mg = h < 0.25f ? 1.12f : h < 0.5f ? 0.86f : h < 0.75f ? 0.93f : 1.06f;
+            float mb = h < 0.25f ? 0.80f : h < 0.5f ? 0.96f : h < 0.75f ? 0.90f : 0.84f;
+            var c = pc[p + 1];
+            pc[p + 1] = new Color(c.r * Mathf.Lerp(1f, mr, t), c.g * Mathf.Lerp(1f, mg, t), c.b * Mathf.Lerp(1f, mb, t), c.a);
+        }
+    }
+
+    // ---------------------------------------------------------------- treetops from above (Style.treeDiscs)
+    // Card trees are upright crossed cards: from the air they are thin X lines over the ground, so the meadows read as
+    // bare and the planted forest edge as a brown strip. Every tree planted near the track (crowns: x, z, crown radius)
+    // gets its crown printed into the colour map (a soft disc, ~0.85 of its card's half width: a spruce is narrower at
+    // the top), and the hedges / copses / bushes of the open land (lflag bit 4) their crowns too, in the woods' crown
+    // colour with the canopy detail (alpha 255). From the car the disc is the shade under the tree.
+    static byte[] tdMap;
+    static void TreeDiscs()
+    {
+        tdMap = new byte[lnx * lnz];
+        float px = Mathf.Max(lcx, lcz);
+        foreach (var t in crowns)
+        {
+            float r = t.z * 0.85f, rr = r + px;
+            int i0 = Mathf.Max(0, (int)((t.x - rr - rx0) / lcx)), i1 = Mathf.Min(lnx - 1, (int)((t.x + rr - rx0) / lcx));
+            int j0 = Mathf.Max(0, (int)((t.y - rr - rz0) / lcz)), j1 = Mathf.Min(lnz - 1, (int)((t.y + rr - rz0) / lcz));
+            for (int j = j0; j <= j1; j++)
+            {
+                float dz = rz0 + (j + 0.5f) * lcz - t.y;
+                for (int i = i0; i <= i1; i++)
+                {
+                    float dx = rx0 + (i + 0.5f) * lcx - t.x, d = Mathf.Sqrt(dx * dx + dz * dz);
+                    float cov = Mathf.Clamp01((r - d) / px + 0.5f); // (one texel of soft edge)
+                    if (cov <= 0f) continue;
+                    int k = j * lnx + i; byte v = (byte)(cov * 255f);
+                    if (v > tdMap[k]) tdMap[k] = v;
+                }
+            }
+        }
+        for (int k = 0; k < tdMap.Length; k++) if ((lflag[k] & 4) != 0 && tdMap[k] < 200) tdMap[k] = 200; // (hedges, copses, bushes: Outfield's stamps)
+    }
+    static void TreeDisc(int k, float x, float z, ref Color c, ref byte a)
+    {
+        int v = tdMap[k]; if (v == 0 || (lflag[k] & 3) != 0) return; // (not on roads or under buildings)
+        float cov = v * (1f / 255f) * sty.treeDiscs;
+        c = Color.Lerp(c, Crowns(x, z) * 0.85f, cov);
+        if (cov > 0.45f) a = 255;
+    }
+
+    // ---------------------------------------------------------------- shot builds: try the aerial knobs without a rebuild
+    // (WebGL page URL only; DebugShots.Query is null everywhere else). anat=0|1, apar=, adisc=, awoods=, afc=,
+    // agard=0|1, aroof=0|1, afields=0 (the default farmland mix). The colours: Environment.ShotTune (eg=, ed=, el= ...).
+    static void ShotTune()
+    {
+        var q = DebugShots.Query(); if (q == null) return;
+        if (q.ContainsKey("anat")) sty.natLand = DebugShots.GetInt(q, "anat", 0) != 0;
+        Environment.TuneF(q, "apar", ref sty.parcels); Environment.TuneF(q, "adisc", ref sty.treeDiscs);
+        Environment.TuneF(q, "awoods", ref sty.woods); Environment.TuneF(q, "afc", ref sty.floorCrowns);
+        if (q.ContainsKey("agard")) sty.gardens = DebugShots.GetInt(q, "agard", 0) != 0;
+        if (q.ContainsKey("aroof")) sty.roofPrints = DebugShots.GetInt(q, "aroof", 0) != 0;
+        if (q.ContainsKey("afields") && DebugShots.GetInt(q, "afields", 1) == 0) sty.fields = null;
     }
 }
