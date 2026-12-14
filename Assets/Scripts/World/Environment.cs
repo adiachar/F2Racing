@@ -185,7 +185,9 @@ public static class Environment
         // the land green; the aerial photos show green-tan pasture between dark green woods, never a yellow plain)
         ["austin"] = new EnvDef
         {
-            grass = C(0.27f, 0.42f, 0.16f), dry = C(0.36f, 0.41f, 0.19f), soil = C(0.46f, 0.39f, 0.28f), patch = 0.32f, patchScale = 120,
+            // (dry: its ratio to the grass within +-0.25 per channel like the old palette, so the verges' patch tint, which is that
+            // ratio, keeps the far road / verge LOD's rows (RibbonLod's colour test: 0.36 red added ~600 kept rows, +3 % triangles))
+            grass = C(0.27f, 0.42f, 0.16f), dry = C(0.33f, 0.41f, 0.18f), soil = C(0.46f, 0.39f, 0.28f), patch = 0.32f, patchScale = 120,
             rough = 2.5f, roughScale = 300,
             tree = TreeKind.Broadleaf, tree2 = TreeKind.Scrub, tree2Share = 0.35f, treeMul = 0.9f, treeNear = 45, treeFar = 600, clump = 0.5f, treeSize = 0.85f,
             leaf = C(0.19f, 0.29f, 0.13f), leaf2 = C(0.30f, 0.36f, 0.18f), // live oak / cedar elm, mesquite brush
