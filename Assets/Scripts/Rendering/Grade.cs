@@ -81,8 +81,9 @@ public static class Grade
                 return G(1.36f, 0.85f, 1.02f, V(0.97f, 1.00f, 1.07f), V(0.004f, 0.004f, 0.004f), V(0.07f, 0.07f, 0.07f), V(1.00f, 1.00f, 1.00f));
             case "suzuka":      // crisp, vivid greens
                 return G(1.00f, 1.06f, 1.05f, V(1.01f, 1.00f, 0.98f), V(0.002f, 0.004f, 0.008f), V(0.00f, 0.03f, 0.00f), V(1.00f, 1.00f, 1.00f));
-            case "budapest":    // summer heat: warm
-                return G(1.02f, 1.02f, 1.04f, V(1.05f, 1.00f, 0.92f), V(0.006f, 0.005f, 0.002f), V(0.02f, 0.01f, -0.02f), V(1.00f, 0.99f, 0.97f));
+            case "budapest":    // summer, lush green (the warm afternoon comes from Sky.SunAt; the old warm tint 1.05 / 1.00 / 0.92 and
+                                // blue-down gamma turned the lawns and woods yellow: Lighting lane's values, Dec 14)
+                return G(1.02f, 1.02f, 1.04f, V(1.02f, 1.00f, 0.98f), V(0.006f, 0.005f, 0.002f), V(0.00f, 0.01f, 0.00f), V(1.00f, 1.00f, 1.00f));
             case "catalunya":   // clear Mediterranean: warm, saturated, punchy
                 return G(1.02f, 1.06f, 1.06f, V(1.04f, 1.00f, 0.94f), V(0.002f, 0.004f, 0.008f), V(0.02f, 0.01f, -0.01f), V(1.01f, 1.00f, 0.98f));
             case "spielberg":   // Alps: clean air, high contrast

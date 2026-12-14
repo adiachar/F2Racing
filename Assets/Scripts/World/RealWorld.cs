@@ -173,8 +173,21 @@ public static partial class RealWorld
                 s.brickShare = 0.15f; s.pitched = 0.8f; s.tiles = new[] { C(0.30f, 0.29f, 0.28f), C(0.40f, 0.36f, 0.32f), C(0.34f, 0.30f, 0.27f) };
                 s.modern = true; s.tallShare = 0.05f; break;
             case "budapest":
-                s.walls = new[] { C(0.94f, 0.88f, 0.70f), C(0.92f, 0.92f, 0.88f), C(0.88f, 0.80f, 0.70f), C(0.90f, 0.86f, 0.78f) };
-                s.pitched = 0.85f; s.tiles = new[] { C(0.58f, 0.30f, 0.22f), C(0.50f, 0.28f, 0.22f), C(0.36f, 0.34f, 0.33f) }; break;
+                // Mogyoród, Kerepes, Fót (satellite and photos, refs/budapest): village houses in white, cream, pale yellow,
+                // light ochre and salmon render under red-orange clay tiles (a few brown and anthracite concrete tiles), in
+                // gardens full of fruit trees; the industrial halls by the motorway grey and white
+                s.walls = new[] { C(1.00f, 0.98f, 0.94f), C(0.98f, 0.93f, 0.76f), C(1.00f, 0.92f, 0.68f), C(0.94f, 0.84f, 0.66f),
+                                  C(0.96f, 0.84f, 0.74f), C(0.88f, 0.88f, 0.86f), C(0.94f, 0.91f, 0.84f) };
+                s.pitched = 0.9f; s.brickShare = 0.06f;
+                s.tiles = new[] { C(0.72f, 0.34f, 0.21f), C(0.64f, 0.31f, 0.21f), C(0.58f, 0.30f, 0.23f), C(0.70f, 0.40f, 0.27f),
+                                  C(0.62f, 0.33f, 0.24f), C(0.46f, 0.30f, 0.25f), C(0.34f, 0.34f, 0.36f) };
+                s.flats = new[] { C(0.66f, 0.65f, 0.62f), C(0.80f, 0.80f, 0.78f), C(0.50f, 0.50f, 0.51f), C(0.42f, 0.42f, 0.44f), C(0.60f, 0.57f, 0.52f) };
+                // from the air (RealWorldAerial.cs): the villages' roofs past the drawn budget, gardens between them, the
+                // wooded infield and hills a dark canopy, and summer crops mostly green (maize, alfalfa, sunflower leaves,
+                // pasture) with a few ploughed and stubble strips (Adi: green, no yellow or khaki land)
+                s.roofPrints = true; s.gardens = true; s.woods = 0.6f;
+                s.fields = new[] { C(0.26f, 0.41f, 0.15f), C(0.30f, 0.45f, 0.18f), C(0.23f, 0.37f, 0.14f), C(0.33f, 0.45f, 0.20f), C(0.28f, 0.42f, 0.17f),
+                                   C(0.31f, 0.43f, 0.19f), C(0.36f, 0.40f, 0.22f), C(0.40f, 0.32f, 0.23f), C(0.45f, 0.37f, 0.27f), C(0.52f, 0.47f, 0.34f) }; break;
             case "catalunya":
                 s.walls = new[] { C(0.95f, 0.92f, 0.85f), C(0.92f, 0.84f, 0.70f), C(0.88f, 0.80f, 0.68f), C(0.96f, 0.95f, 0.92f) };
                 s.house = 0; s.pitched = 0.45f; s.tiles = new[] { C(0.66f, 0.38f, 0.26f), C(0.60f, 0.34f, 0.24f), C(0.70f, 0.45f, 0.32f) }; break;
