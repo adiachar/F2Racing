@@ -28,9 +28,9 @@ public static partial class RealWorld
     // before the colour map's texel loop; false when the circuit uses none of it
     static bool AerialBegin()
     {
-        if (!sty.roofPrints && !sty.gardens && sty.fields == null) return false; // (woods: in the forest-floor pass)
+        if (!sty.roofPrints && !sty.gardens && sty.fields == null && !sty.paddies && !sty.scrub) return false; // (woods: in the forest-floor pass)
         if (sty.roofPrints) RoofPrints();
-        if (sty.fields != null) FieldDirs();
+        if (sty.fields != null || sty.paddies) FieldDirs();
         return true;
     }
     static void AerialEnd() { prIdx = null; prPal = null; prDen = null; fdCos = fdSin = null; }
@@ -169,6 +169,8 @@ public static partial class RealWorld
                 if (g > 0f) { c = Color.Lerp(c, Lin(env.grass) * 0.85f, g); if (g > 0.5f) a = 85; }
             }
         }
+        if (sty.paddies && kind == 2 && id > 0 && fdCos != null) Paddy(x, z, id, n1, ref c, ref a); // (rice plots: Suzuka)
+        if (sty.scrub && kind == 9) Scrub(x, z, n1, n2, ref c, ref a);                       // (overgrown scraps: Suzuka)
         if (sty.fields != null && kind == 2 && id > 0 && fdCos != null)
         {
             // tramlines every ~16 m along the field
@@ -176,5 +178,43 @@ public static partial class RealWorld
             c *= 0.95f + 0.05f * Mathf.Cos(t * 6.2832f);
         }
         if (rim) c *= 0.8f;
+    }
+
+    // ---------------------------------------------------------------- rice paddies (Style.paddies, Suzuka)
+    // The GSI aerial photos round Suzuka: the farmland is a grid of small plots (~92 x 31 m, the 0.3 ha standard) along
+    // the field's long side (FieldDirs), rows offset against each other, each plot its own green from Style.fields
+    // (young rice light, older deeper: summer, Adi wants the land green), thin grass levees between them and a gravel
+    // farm track on every other short side. Lines thinner than a texel are drawn by their coverage (no stair-steps).
+    static void Paddy(float x, float z, int id, float n1, ref Color c, ref byte a)
+    {
+        float ax = fdCos[id - 1], az = fdSin[id - 1];         // across the long side
+        float v = x * ax + z * az, u = z * ax - x * az;       // across, along
+        float fv = v * (1f / 31f); int iv = Mathf.FloorToInt(fv);
+        float fu = u * (1f / 92f) + Hash(iv, 7); int iu = Mathf.FloorToInt(fu);
+        var f = sty.fields;
+        Color pl = f != null ? f[(int)(Hash(iu * 7919 + iv, id + 3) * 7919f) % f.Length].linear : c;
+        pl *= (0.93f + 0.14f * Hash(iu + 31, iv * 17 + id)) * (0.97f + 0.06f * n1);
+        float du = Mathf.Min(fu - iu, iu + 1 - fu) * 92f, dv = Mathf.Min(fv - iv, iv + 1 - fv) * 31f;
+        float lev = Mathf.Max(Cover(du, 0.7f, lcx), Cover(dv, 0.65f, lcx));
+        float trk = ((iu + (fu - iu < 0.5f ? 0 : 1)) & 1) == 0 ? Cover(du, 1.5f, lcx) : 0f;
+        c = Color.Lerp(Color.Lerp(pl, Lin(env.grass) * 1.12f, lev), Lin(C(0.47f, 0.47f, 0.44f)), trk);
+        a = 85;
+    }
+    // share of a texel (lc m wide, its centre d m from a line) that a strip of half-width hw along the line covers
+    static float Cover(float d, float hw, float lc)
+    {
+        float lo = Mathf.Max(d - 0.5f * lc, -hw), hi = Mathf.Min(d + 0.5f * lc, hw);
+        return Mathf.Clamp01((hi - lo) / lc);
+    }
+
+    // ---------------------------------------------------------------- overgrown scraps (Style.scrub, Suzuka)
+    // The map's "bare / rock" land round Suzuka's woods (2.3 km2) is scrub, bamboo and young wood in the photos: rough
+    // grass with patchy dark crowns (the canopy detail where they are dense), never grey-beige rock.
+    static void Scrub(float x, float z, float n1, float n2, ref Color c, ref byte a)
+    {
+        float sc = Smooth((0.55f * n1 + 0.45f * n2 - 0.4f) / 0.22f);
+        Color rough = Color.Lerp(Lin(env.grass), Lin(env.leaf) * 0.8f, 0.45f) * (0.92f + 0.16f * n2);
+        c = Color.Lerp(rough, Crowns(x, z) * 0.85f, sc * 0.8f);
+        a = sc > 0.55f ? (byte)255 : (byte)170;
     }
 }
