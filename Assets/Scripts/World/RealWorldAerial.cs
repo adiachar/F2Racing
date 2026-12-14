@@ -41,17 +41,18 @@ public static partial class RealWorld
         CrownSun(); // (the woods' crowns: the forest-floor pass uses them even when nothing below is on)
         cOn = false;
         if (copseStamps != null) { foreach (var st in copseStamps) Stamp(st.x, st.y, st.z); copseStamps = null; } // (Style.copses: rough grass under the moved trees)
-        if (!sty.roofPrints && !sty.gardens && sty.fields == null && !sty.paddies && !sty.scrub && !CountryOn) return false; // (woods: in the forest-floor pass)
+        if (!sty.roofPrints && !sty.gardens && sty.fields == null && !sty.paddies && !sty.scrub && !CountryOn && sty.treeDiscs <= 0f) return false; // (woods: in the forest-floor pass)
         LandLap("pal");
         if (sty.roofPrints) RoofPrints();
         if (sty.printShade && prIdx != null) PrintShade(); // (Suzuka: the prints' shadows)
+        if (sty.treeDiscs > 0f) TreeDiscs();
         LandLap("prints");
         if (sty.fields != null || sty.paddies || sty.tram > 0f) FieldDirs();
         if (CountryOn) CountryPrep();
         LandLap("country");
         return true;
     }
-    static void AerialEnd() { prIdx = null; prPal = null; prDen = null; fdCos = fdSin = null; shN = 0; aFields = null; }
+    static void AerialEnd() { prIdx = null; prPal = null; prDen = null; fdCos = fdSin = null; shN = 0; aFields = null; } // (treeDiscs' cells: freed in FreeGrids)
 
     // ---------------------------------------------------------------- roof prints
     static void RoofPrints()
@@ -221,6 +222,7 @@ public static partial class RealWorld
         }
         if (CountryOn) Country(k, x, z, kind, id, n1, n2, ref c, ref a); // (tram, mow, pasture, lawnRes, grass car parks)
         if (shN > 0 && PrintShare(i, j) > 0f && Shaded(i, j)) c *= 0.72f; // (Style.printShade; only near prints)
+        if (sty.treeDiscs > 0f) TreeDisc(k, x, z, ref c, ref a);
         if (rim) c *= 0.8f;
     }
 
@@ -235,6 +237,7 @@ public static partial class RealWorld
     // where a new EnvDef grass moved them; natLand's natural lawn read olive from the air on Spa (Adi: green, not yellow).
     static void AerialGrass(ref Color grass, ref Color dry)
     {
+        ShotTune();
         Color raw = env.grass;
         if (sty.meadow.a > 0f)
         {
@@ -254,7 +257,8 @@ public static partial class RealWorld
     //  * hedges: dark hedgerows one texel wide on the field / pasture / lane edges past the circuit (gaps and gateways), a
     //    tree on them every ~50 m, lit on its sun side, with its shadow on the field (after SoftEdges: crisp)
     //  * mow: the lawns near the track mown in ~7 m stripes along it
-    //  * pasture: grass fields away from the circuit each in its own tone (lush, grazed, cut for hay)
+    //  * pasture: grass fields away from the circuit each in its own tone (lush, grazed, cut for hay); pastureFrom, pastureMix:
+    //    where the tones start and how strong (Spielberg: from the verge, twice as strong: the valley's hay meadows)
     //  * paintCars: CarParks' own rows painted into the colour map, every car park to the fog (under the 3D cars near the
     //    track, alone past their 700 m reach and budget); lots over 15 ha are grass overflow fields
     //  * lawnRes: a "residential" polygon that holds the circuit (Silverstone, Spa: the circuit grounds) is mown lawn
@@ -460,11 +464,12 @@ public static partial class RealWorld
             float st = Mathf.Clamp(Mathf.Sin(d * (Mathf.PI / 7f)) * 2.5f, -1f, 1f);
             c *= 1f + sty.mow * st * Smooth((d - 22f) / 14f) * (1f - Smooth((d - 110f) / 60f));
         }
-        if (sty.pasture && kind == 0 && id > 0 && d > 250f)
+        if (sty.pasture && kind == 0 && id > 0 && d > sty.pastureFrom)
         {
-            float h = Hash(id, 613), w = Smooth((d - 250f) / 200f) * (cArea[id] > 8000f ? 1f : 0.4f);
+            // (pastureMix past 1: LerpUnclamped scales the tone's step, Spielberg's meadows each mown on its own day)
+            float h = Hash(id, 613), w = Smooth((d - sty.pastureFrom) / 200f) * (cArea[id] > 8000f ? 1f : 0.4f) * sty.pastureMix;
             Color tone = h < 0.3f ? new Color(0.9f, 0.97f, 0.92f) : h < 0.55f ? new Color(1.07f, 1.04f, 0.96f) : h < 0.75f ? new Color(1.02f, 0.97f, 0.9f) : new Color(0.96f, 1.02f, 0.94f);
-            c = Color.Lerp(c, new Color(c.r * tone.r, c.g * tone.g, c.b * tone.b), w);
+            c = Color.LerpUnclamped(c, new Color(c.r * tone.r, c.g * tone.g, c.b * tone.b), w);
         }
     }
 
@@ -651,5 +656,102 @@ public static partial class RealWorld
         Color pv = Color.Lerp(aYard0, aYard1, Smooth((nf - 0.35f) / 0.3f)) * (0.92f + 0.12f * n1);
         c = Color.Lerp(c, pv, y);
         if (y > 0.5f) a = 0;
+    }
+
+    // ---------------------------------------------------------------- treetops from above (Style.treeDiscs)
+    // Card trees are upright crossed cards: from the air they are thin X lines over the ground, so the meadows read as
+    // bare and the planted forest edge as a brown strip. Every tree planted near the track (crowns: x, z, crown radius)
+    // gets its crown printed into the colour map (a soft disc, ~0.85 of its card's half width: a spruce is narrower at
+    // the top), and the hedges / copses / bushes of the open land (lflag bit 4) their crowns too, in the woods' crown
+    // colour with the canopy detail (alpha 255). From the car the disc is the shade under the tree.
+    // No byte per land texel (4 MB at High, and the WebGL heap never shrinks: Catalunya's find, Dec 15): the crowns are
+    // bucketed in 8 m cells over their own bounding box (a few hundred KB) and each texel tests the crowns of its cell.
+    static int[] tdHead, tdList; static float tdX0, tdZ0, tdPx; static int tdNx, tdNz;
+    const float TdCell = 8f;
+    static void TreeDiscs()
+    {
+        tdHead = tdList = null; tdNx = tdNz = 0; tdPx = Mathf.Max(lcx, lcz);
+        int C = crowns.Count; if (C == 0) return;
+        float x0 = 1e9f, z0 = 1e9f, x1 = -1e9f, z1 = -1e9f, rm = 0f;
+        for (int q = 0; q < C; q++)
+        {
+            var t = crowns[q];
+            x0 = Mathf.Min(x0, t.x); x1 = Mathf.Max(x1, t.x); z0 = Mathf.Min(z0, t.y); z1 = Mathf.Max(z1, t.y); rm = Mathf.Max(rm, t.z);
+        }
+        float pad = rm * 0.85f + tdPx;
+        tdX0 = x0 - pad; tdZ0 = z0 - pad;
+        tdNx = (int)((x1 + pad - tdX0) / TdCell) + 1; tdNz = (int)((z1 + pad - tdZ0) / TdCell) + 1;
+        int n = tdNx * tdNz; var head = new int[n + 1];
+        // a counting sort: each crown into every cell its disc (and soft edge) touches
+        for (int pass = 0; pass < 2; pass++)
+        {
+            for (int q = 0; q < C; q++)
+            {
+                var t = crowns[q]; float rr = t.z * 0.85f + tdPx;
+                int i0 = (int)((t.x - rr - tdX0) / TdCell), i1 = Mathf.Min(tdNx - 1, (int)((t.x + rr - tdX0) / TdCell));
+                int j0 = (int)((t.y - rr - tdZ0) / TdCell), j1 = Mathf.Min(tdNz - 1, (int)((t.y + rr - tdZ0) / TdCell));
+                for (int j = j0; j <= j1; j++)
+                    for (int i = i0; i <= i1; i++)
+                        if (pass == 0) head[j * tdNx + i]++; else tdList[--head[j * tdNx + i]] = q;
+            }
+            if (pass == 0)
+            {
+                for (int c = 1; c < n; c++) head[c] += head[c - 1];
+                head[n] = head[n - 1]; tdList = new int[head[n]];
+            }
+        }
+        tdHead = head; // (head[c] .. head[c + 1]: cell c's crowns)
+    }
+    // the treetop over a point: cover 0..1 and how far it faces the sun (-1 .. 1; 0 at the middle of the crown)
+    static float CrownAt(float x, float z, out float sun)
+    {
+        sun = 0f; if (tdHead == null || x < tdX0 || z < tdZ0) return 0f;
+        int ci = (int)((x - tdX0) / TdCell), cj = (int)((z - tdZ0) / TdCell); if (ci >= tdNx || cj >= tdNz) return 0f;
+        int c = cj * tdNx + ci; float cov = 0f;
+        for (int e = tdHead[c], e1 = tdHead[c + 1]; e < e1; e++)
+        {
+            var t = crowns[tdList[e]]; float dx = x - t.x, dz = z - t.y, d = Mathf.Sqrt(dx * dx + dz * dz), r = t.z * 0.85f;
+            float cv = Mathf.Clamp01((r - d) / tdPx + 0.5f); // (one texel of soft edge)
+            if (cv <= cov) continue;
+            cov = cv; sun = d > 0.01f ? (dx * sunXZ.x + dz * sunXZ.y) / Mathf.Max(d, 1f) * Mathf.Min(d / r, 1f) : 0f;
+        }
+        return cov;
+    }
+    // the Lighting lane's tree shadows keep off the treetops (TreeShadowPrint.CrownCover, when both are merged)
+    internal static float CrownCoverAt(float x, float z) => CrownAt(x, z, out _);
+    static void TreeDisc(int k, float x, float z, ref Color c, ref byte a)
+    {
+        if ((lflag[k] & 3) != 0) return; // (not on roads or under buildings)
+        float cov = CrownAt(x, z, out float lit);
+        if ((lflag[k] & 4) != 0 && cov < 0.78f)
+        {
+            // the hedges, copses and bushes of the open land (Outfield's stamps): their edge faces out of the stamp
+            int N = lflag.Length;
+            int gx = (k + 1 < N ? lflag[k + 1] & 4 : 4) - (k > 0 ? lflag[k - 1] & 4 : 4);
+            int gz = (k + lnx < N ? lflag[k + lnx] & 4 : 4) - (k >= lnx ? lflag[k - lnx] & 4 : 4);
+            cov = 0.78f; lit = gx == 0 && gz == 0 ? 0f : -(gx * sunXZ.x + gz * sunXZ.y) / Mathf.Sqrt(gx * gx + gz * gz) * 0.7f;
+        }
+        if (cov <= 0f) return;
+        cov *= sty.treeDiscs;
+        // lit on the sun's side, shaded on the far side (Adi Dec 15: everything with the sun's direction); sunXZ: AerialSun
+        float sh = !csOn ? 1f : lit > 0f ? 1f + 0.4f * lit : 1f + 0.28f * lit; // (Style.crownSun, Suzuka's: off at night)
+        c = Color.Lerp(c, Crowns(x, z) * (0.85f * sh), cov);
+        if (cov > 0.45f) a = 255;
+    }
+
+    // ---------------------------------------------------------------- shot builds: try the aerial knobs without a rebuild
+    // (WebGL page URL only; DebugShots.Query is null everywhere else). anat=0|1, apas=0|1, apfrom=, apmix=, adisc=, awoods=, afc=,
+    // agard=0|1, aroof=0|1, afields=0 (the default farmland mix). The colours: Environment.ShotTune (eg=, ed=, el= ...).
+    static void ShotTune()
+    {
+        var q = DebugShots.Query(); if (q == null) return;
+        if (q.ContainsKey("anat")) sty.natLand = DebugShots.GetInt(q, "anat", 0) != 0;
+        if (q.ContainsKey("apas")) sty.pasture = DebugShots.GetInt(q, "apas", 0) != 0;
+        Environment.TuneF(q, "apfrom", ref sty.pastureFrom); Environment.TuneF(q, "apmix", ref sty.pastureMix);
+        Environment.TuneF(q, "adisc", ref sty.treeDiscs);
+        Environment.TuneF(q, "awoods", ref sty.woods); Environment.TuneF(q, "afc", ref sty.floorCrowns);
+        if (q.ContainsKey("agard")) sty.gardens = DebugShots.GetInt(q, "agard", 0) != 0;
+        if (q.ContainsKey("aroof")) sty.roofPrints = DebugShots.GetInt(q, "aroof", 0) != 0;
+        if (q.ContainsKey("afields") && DebugShots.GetInt(q, "afields", 1) == 0) sty.fields = null;
     }
 }

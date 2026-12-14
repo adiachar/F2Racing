@@ -72,6 +72,7 @@ public class EnvDef
     // what the car paint reflects below the horizon, and the ambient light from the ground
     public Color groundRefl = new Color(0.13f, 0.16f, 0.12f);
     public Color water = new Color(0.03f, 0.13f, 0.16f); // harbour / sea / lake base colour (Waterfront.WaterMaterial)
+    public EnvDef Copy() => (EnvDef)MemberwiseClone();
 }
 
 public static class Environment
@@ -268,6 +269,33 @@ public static class Environment
     public static void Prepare(Track t)
     {
         trk = t; Cur = For(t); dist = null; spots.Clear(); Landmarks.Clear(); marks.Clear();
+        ShotTune();
+    }
+    // shot builds only (WebGL page URL, DebugShots.Query is null everywhere else): try a circuit's land colours without a
+    // rebuild. eg / ed / es / el / el2 = r,g,b (sRGB 0..1) for grass / dry / soil / leaf / leaf2; epatch=, epscale= for
+    // patch / patchScale (the aerial Style knobs: RealWorldAerial.ShotTune). Load time, once.
+    static void ShotTune()
+    {
+        var q = DebugShots.Query(); if (q == null) return;
+        bool any = false; var e = Cur.Copy();
+        any |= TuneCol(q, "eg", ref e.grass); any |= TuneCol(q, "ed", ref e.dry); any |= TuneCol(q, "es", ref e.soil);
+        any |= TuneCol(q, "el", ref e.leaf); any |= TuneCol(q, "el2", ref e.leaf2);
+        any |= TuneF(q, "epatch", ref e.patch); any |= TuneF(q, "epscale", ref e.patchScale);
+        if (any) { Cur = e; Debug.Log("Environment: shot tuning on"); }
+    }
+    internal static bool TuneF(Dictionary<string, string> q, string k, ref float v)
+    {
+        if (!q.ContainsKey(k)) return false;
+        v = DebugShots.GetF(q, k, v); return true;
+    }
+    internal static bool TuneCol(Dictionary<string, string> q, string k, ref Color c)
+    {
+        string s = DebugShots.Get(q, k, ""); if (s.Length == 0) return false;
+        var p = s.Split(',');
+        if (p.Length != 3) return false;
+        float r, g, b; var ci = System.Globalization.CultureInfo.InvariantCulture; var st = System.Globalization.NumberStyles.Float;
+        if (!float.TryParse(p[0], st, ci, out r) || !float.TryParse(p[1], st, ci, out g) || !float.TryParse(p[2], st, ci, out b)) return false;
+        c = new Color(r, g, b); return true;
     }
 
     // Distance (m) from every 12 m cell of the rectangle to the nearest road, trackside building or the test pad.
