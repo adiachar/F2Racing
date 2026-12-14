@@ -2168,8 +2168,8 @@ public static class RealWorld
                 }
                 // a dense city (Monaco): its unbuilt, unpaved lots are gardens and pine groves (Adi: more trees; the
                 // photos: green between all the blocks), out to 350 m
-                if (urbT != null && p < 0.35f && d < 350f && (kind == 0 || kind == 2 || kind == 6) && !Flagged(x, z)
-                    && UrbanAt(urbT, unxT, unzT, x, z) < 0.12f) { p = d < 150f ? 0.5f : 0.35f; src = 2; }
+                if (urbT != null && p < 0.35f && d < 400f && (kind == 0 || kind == 2 || kind == 3 || kind == 6) && !Flagged(x, z)
+                    && UrbanAt(urbT, unxT, unzT, x, z) < 0.3f) { p = d < 150f ? 0.6f : 0.4f; src = 2; }
                 // gardens: trees round the buildings near the circuit (a house alone in a bare field looks dropped there)
                 if (p < 0.3f && d < 380f && !Flagged(x, z) && (Built(x + 9f, z) || Built(x - 9f, z) || Built(x, z + 9f) || Built(x, z - 9f))) { p = 0.4f; src = 2; }
                 // street circuits: the steep banks next to the track (terraces under the roads above, e.g. Monaco's Tabac) are
