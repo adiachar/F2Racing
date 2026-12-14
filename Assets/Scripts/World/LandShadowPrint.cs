@@ -31,6 +31,7 @@ public static class LandShadowPrint
     // rim): 1 - exp(-k * chord), chord = 2 sqrt(1 - q), the same leaf density as LightBake's crown light (k = 2.4)
     static readonly float[] chord = new float[256]; static bool chordReady;
     static int crowns, blocks, strips; static readonly System.Diagnostics.Stopwatch sw = new System.Diagnostics.Stopwatch();
+    static double tCards, tStrips, tBlocks; // (ms, for the log)
     // painted things handed in before the print starts (RealWorld paints the map before it prints)
     struct QCrown { public float x, z, h, r, d; }
     static readonly List<QCrown> qCrowns = new List<QCrown>(); static readonly List<float[]> qBlocks = new List<float[]>();
@@ -54,7 +55,7 @@ public static class LandShadowPrint
     public static void Block(float[] xs, float[] zs, int o, int n, float height, float minH = 0f)
     {
         if (n < 3 || height < 0.5f || xs == null || zs == null) return;
-        if (dark != null) { Prism(xs, zs, o, n, height, minH); return; }
+        if (dark != null) { double t0 = sw.Elapsed.TotalMilliseconds; Prism(xs, zs, o, n, height, minH); tBlocks += sw.Elapsed.TotalMilliseconds - t0; return; }
         if (!On) return;
         var a = new float[2 * n + 2];
         for (int k = 0; k < n; k++) { a[2 * k] = xs[o + k]; a[2 * k + 1] = zs[o + k]; }
@@ -74,7 +75,7 @@ public static class LandShadowPrint
         dark = new byte[nx * nz]; // (how much of the sun each texel loses, 0 = all of it lit: a new array is all lit)
         top = new byte[(nx * nz + 7) >> 3]; // (a bit per texel: a building's own footprint, its roof is in the sun)
         if (!chordReady) { for (int i = 0; i < 256; i++) chord[i] = 1f - Mathf.Exp(-4.8f * Mathf.Sqrt(1f - (i + 0.5f) / 256f)); chordReady = true; }
-        crowns = blocks = strips = 0;
+        crowns = blocks = strips = 0; tCards = tStrips = tBlocks = 0;
         foreach (var q in qCrowns) Crown(q.x, q.z, q.h, q.r, q.d);
         foreach (var a in qBlocks) { int n = (a.Length - 2) / 2; BlockQ(a, n); }
         qCrowns.Clear(); qBlocks.Clear();
@@ -95,6 +96,7 @@ public static class LandShadowPrint
         if (dark == null || vl == null || uvl == null || vl.Count != uvl.Count) return;
         int K = Environment.CardVerts; if (vl.Count < K) return;
         if (fa == null || fa.Length != K) { fa = new float[K]; ft = new float[K]; }
+        double t0 = sw.Elapsed.TotalMilliseconds;
         var v = vl.ToArray(); var uv = uvl.ToArray(); // (load time)
         float lx = 1e9f, lz = 1e9f;
         for (int k = 0; k + K <= v.Length; k += K)
@@ -131,6 +133,7 @@ public static class LandShadowPrint
             Stamp(mx, mz, mx, mz, foot + 0.35f, foot + hc * H, R, V * H, dens);
             crowns++;
         }
+        tCards += sw.Elapsed.TotalMilliseconds - t0;
     }
 
     // ---- the model trees (ModelLib: foot x, foot y, z, height; crown width): LightBake.CrownLight's ellipsoid
@@ -158,7 +161,7 @@ public static class LandShadowPrint
         float ox = dir.x * d, oz = dir.y * d; ax += ox; az += oz; bx += ox; bz += oz;
         // the rim fades over the penumbra (the sun's disc widens it with the distance, as LightBake.SunSoft) or one texel,
         // whichever is wider, centred on the crown's own outline: smooth edges, no stair steps
-        float e = Mathf.Max(0.35f + 0.035f * d, 0.9f * texel);
+        float e = Mathf.Max(0.35f + 0.035f * d, 0.5f * texel); // (half a texel: the texture's filtering does the rest)
         float Rw = R + 0.5f * e, L = Mathf.Sqrt(R * R + V * V * cot * cot) + 0.5f * e;
         float iL = 1f / L, iR = 1f / Rw, rim = Rw / e;
         // the segment in the shadow's own frame (u along the sun, w across), scaled to a unit circle
@@ -223,6 +226,7 @@ public static class LandShadowPrint
     public static void Strips(List<Vector3> v, List<int> tri)
     {
         if (dark == null || v == null || tri == null) return;
+        double t0 = sw.Elapsed.TotalMilliseconds;
         int n = v.Count; var px = new float[n]; var pz = new float[n]; // (load time)
         for (int k = 0; k < n; k++)
         {
@@ -240,7 +244,7 @@ public static class LandShadowPrint
             strips++;
         }
         if (ne > 0) ShapeFill(0.9f, false);
-        ne = 0;
+        ne = 0; tStrips += sw.Elapsed.TotalMilliseconds - t0;
     }
 
     // ---- shapes: polygons filled together by the non-zero rule (their union), coverage from two rows of samples per
@@ -330,6 +334,7 @@ public static class LandShadowPrint
     public static void End(Color32[] px)
     {
         if (dark == null) return;
+        double tm = sw.Elapsed.TotalMilliseconds;
         Models();
         if (root != null && !RealWorld.HasVegetation)
             foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
@@ -340,6 +345,8 @@ public static class LandShadowPrint
                 if (!mf.transform.localToWorldMatrix.isIdentity) for (int k = 0; k < vl.Count; k++) vl[k] = mf.transform.TransformPoint(vl[k]);
                 Cards(vl, ul);
             }
+        tm = sw.Elapsed.TotalMilliseconds - tm;
+        double ta = sw.Elapsed.TotalMilliseconds;
         // 256 levels per channel, linear light -> sRGB byte factor (8.8 fixed point)
         Color sh = LightBake.GroundShade(toSun);
         var lr = new int[256]; var lg = new int[256]; var lb = new int[256];
@@ -367,6 +374,7 @@ public static class LandShadowPrint
         }
         dark = null; top = null; ground = null; Printed = true;
         LastMs = (float)sw.Elapsed.TotalMilliseconds;
-        Debug.Log("LandShadowPrint: " + crowns + " crowns, " + blocks + " buildings, " + strips + " strip triangles, " + shaded + " texels in shade (" + nx + "x" + nz + "), sun x " + cot.ToString("F2") + ", " + LastMs.ToString("F1") + " ms");
+        Debug.Log("LandShadowPrint: " + crowns + " crowns, " + blocks + " buildings, " + strips + " strip triangles, " + shaded + " texels in shade (" + nx + "x" + nz + "), sun x " + cot.ToString("F2") + ", " + LastMs.ToString("F1")
+                  + " ms (cards " + tCards.ToString("F1") + ", strips " + tStrips.ToString("F1") + ", buildings " + tBlocks.ToString("F1") + ", models " + tm.ToString("F1") + ", into the map " + (sw.Elapsed.TotalMilliseconds - ta).ToString("F1") + ")");
     }
 }
