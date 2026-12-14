@@ -194,20 +194,25 @@ public static class Environment
             },
             groundRefl = C(0.16f, 0.16f, 0.11f),
         },
-        // Barcelona: dry Mediterranean. Ochre earth, umbrella pines and olive-grey scrub, low hills, a jagged pale massif far to the north-west.
+        // Barcelona: the Vallès plain. Green crop fields and lawns in spring (the SkySat top-down, refs/catalunya: green
+        // fields, dark pine and holm-oak woods, plane trees along the roads), low hills, a jagged pale massif far to the
+        // north-west. (Was a dry ochre / khaki palette with bare soil on every rise and olive scrub: from the air the whole
+        // valley read yellow and empty, Adi Dec 14: "keep it green".)
         ["catalunya"] = new EnvDef
         {
-            grass = C(0.39f, 0.41f, 0.23f), dry = C(0.50f, 0.41f, 0.26f), soil = C(0.52f, 0.42f, 0.28f), patch = 0.42f, patchScale = 100, soilAt = 18,
+            grass = C(0.26f, 0.42f, 0.16f), dry = C(0.31f, 0.42f, 0.17f), soil = C(0.48f, 0.42f, 0.33f), patch = 0.3f, patchScale = 110,
             rough = 9, roughScale = 240, rise = 14, riseDist = 280,
-            tree = TreeKind.Pine, tree2 = TreeKind.Scrub, tree2Share = 0.4f, treeMul = 1.8f, treeNear = 36, treeFar = 480, clump = 0.2f,
-            canopy = 8, canopyAt = 64, cover = 0.26f,
-            leaf = C(0.17f, 0.30f, 0.14f), leaf2 = C(0.34f, 0.38f, 0.22f), trunk = C(0.42f, 0.30f, 0.22f),
+            // (holm oak and plane trees as the second species, not knee-high scrub: from above the scrub's crossed cards read
+            // as black X marks on the ground; same tree count and cards)
+            tree = TreeKind.Pine, tree2 = TreeKind.Broadleaf, tree2Share = 0.4f, treeMul = 1.8f, treeNear = 36, treeFar = 480, clump = 0.2f,
+            canopy = 8, canopyAt = 64, cover = 0.26f, poplar = 0.08f,
+            leaf = C(0.16f, 0.31f, 0.13f), leaf2 = C(0.22f, 0.37f, 0.15f), trunk = C(0.42f, 0.30f, 0.22f),
             rings = new[]
             {
-                new EnvRing { dist = 500, depth = 200, hMin = 40, hVar = 55, jag = 0.2f, low = C(0.27f, 0.32f, 0.19f), top = C(0.40f, 0.38f, 0.25f) },
-                new EnvRing { dist = 900, depth = 280, hMin = 60, hVar = 70, jag = 0.9f, low = C(0.38f, 0.39f, 0.33f), top = C(0.52f, 0.50f, 0.47f), peakDir = 300, peakGain = 260, peakWidth = 28 },
+                new EnvRing { dist = 500, depth = 200, hMin = 40, hVar = 55, jag = 0.2f, low = C(0.21f, 0.31f, 0.15f), top = C(0.31f, 0.37f, 0.21f) },
+                new EnvRing { dist = 900, depth = 280, hMin = 60, hVar = 70, jag = 0.9f, low = C(0.30f, 0.36f, 0.27f), top = C(0.52f, 0.50f, 0.47f), peakDir = 300, peakGain = 260, peakWidth = 28 },
             },
-            groundRefl = C(0.17f, 0.15f, 0.11f),
+            groundRefl = C(0.14f, 0.16f, 0.11f),
         },
         // Red Bull Ring: Styria. Bright alpine meadow, dark spruce woods, and big green mountains closing in on every side.
         ["spielberg"] = new EnvDef
