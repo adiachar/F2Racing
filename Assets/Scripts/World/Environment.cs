@@ -183,19 +183,21 @@ public static class Environment
             marks = new[] { new EnvMark { kind = MarkKind.Tower, s = 4700, side = 2, off = 85 } }, // the observation tower in the arc of T16-T18
             groundRefl = C(0.17f, 0.16f, 0.12f),
         },
-        // Hungaroring: a dusty natural bowl. Sun-bleached yellow-green banks the crowd sits on, some trees on the rim.
+        // Hungaroring: a green bowl in the hills north-east of Budapest (photos and satellite, refs/budapest): mown lawns on
+        // the banks the crowd sits on, the infield hill and the rim under oak and black-locust woods, poplars along the
+        // fields, green crops; not the dusty yellow bowl it was (Adi: keep it green)
         ["budapest"] = new EnvDef
         {
-            grass = C(0.45f, 0.48f, 0.23f), dry = C(0.58f, 0.53f, 0.30f), soil = C(0.55f, 0.47f, 0.32f), patch = 0.45f, patchScale = 110,
+            grass = C(0.28f, 0.44f, 0.17f), dry = C(0.34f, 0.46f, 0.20f), soil = C(0.48f, 0.42f, 0.31f), patch = 0.35f, patchScale = 110,
             flatTo = 58, ramp = 80, rough = 7, roughScale = 230, rise = 28, riseDist = 240,
-            tree = TreeKind.Broadleaf, tree2 = TreeKind.Scrub, tree2Share = 0.3f, treeMul = 1.5f, treeNear = 50, treeFar = 520, clump = 0.42f,
-            leaf = C(0.21f, 0.37f, 0.16f), leaf2 = C(0.33f, 0.40f, 0.20f),
+            tree = TreeKind.Broadleaf, tree2 = TreeKind.Scrub, tree2Share = 0.18f, treeMul = 1.5f, treeNear = 50, treeFar = 520, clump = 0.42f, poplar = 0.1f,
+            leaf = C(0.17f, 0.35f, 0.14f), leaf2 = C(0.25f, 0.40f, 0.16f),
             rings = new[]
             {
-                new EnvRing { dist = 500, depth = 200, hMin = 40, hVar = 45, jag = 0.15f, low = C(0.36f, 0.42f, 0.23f), top = C(0.44f, 0.47f, 0.27f), wood = 0.5f },
-                new EnvRing { dist = 900, depth = 260, hMin = 70, hVar = 70, jag = 0.2f, low = C(0.42f, 0.47f, 0.36f), top = C(0.50f, 0.53f, 0.44f) },
+                new EnvRing { dist = 500, depth = 200, hMin = 40, hVar = 45, jag = 0.15f, low = C(0.16f, 0.30f, 0.15f), top = C(0.21f, 0.35f, 0.18f), wood = 0.9f },
+                new EnvRing { dist = 900, depth = 260, hMin = 70, hVar = 70, jag = 0.2f, low = C(0.34f, 0.44f, 0.42f), top = C(0.42f, 0.50f, 0.52f) },
             },
-            groundRefl = C(0.16f, 0.16f, 0.11f),
+            groundRefl = C(0.13f, 0.16f, 0.11f),
         },
         // Barcelona: dry Mediterranean. Ochre earth, umbrella pines and olive-grey scrub, low hills, a jagged pale massif far to the north-west.
         ["catalunya"] = new EnvDef
