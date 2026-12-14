@@ -2187,7 +2187,7 @@ public static partial class RealWorld
         thr2 = env.tree2 != TreeKind.None && env.tree2Share > 0f ? NoiseQ(env.tree2Share) : -1f;
         gPlant = new float[gnx * gnz];
         if (!HasVegetation) return; // (no vegetation in the data: Environment.Trees planted the usual ones)
-        int budget = TreeBudget; float reach = TreeReach, near = wallLat + (street ? 1.5f : 3f);
+        int budget = CopseTrees(TreeBudget); float reach = TreeReach, near = wallLat + (street ? 1.5f : 3f); // (Style.copses: RealWorldAerial.cs)
         var cand = new List<TCand>();
         for (int i = 0; i < D.tN; i++)
         {
@@ -2226,7 +2226,7 @@ public static partial class RealWorld
                     default: p = 0f; break;
                 }
                 bool copse = sty.copses > 0f && kind == 3 && LawnPoly(id); // (the circuit's grounds: copses, RealWorldAerial.cs)
-                if (copse) p = CopseChance(x, z);
+                if (copse) p = CopseChance(x, z, d);
                 // gardens: trees round the buildings near the circuit (a house alone in a bare field looks dropped there)
                 if (!copse && p < 0.3f && d < 380f && !Flagged(x, z) && (Built(x + 9f, z) || Built(x - 9f, z) || Built(x, z + 9f) || Built(x, z - 9f))) { p = 0.4f; src = 2; }
                 // street circuits: the steep banks next to the track (terraces under the roads above, e.g. Monaco's Tabac) are

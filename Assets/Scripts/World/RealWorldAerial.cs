@@ -278,6 +278,8 @@ public static partial class RealWorld
     static void LawnPrep()
     {
         cLawn = null; if (!sty.lawnRes || D == null || trk == null) return;
+        // (shot-only tuning on the WebGL page, null on the phone: acop= the copses' strength, 0 the old garden trees; atb= their tree budget share; acn= the pull to the fence)
+        var dq = DebugShots.Query(); sty.copses = DebugShots.GetF(dq, "acop", sty.copses); copseBudget = DebugShots.GetF(dq, "atb", CopseBudget); copseNear = DebugShots.GetF(dq, "acn", 1f);
         int na = D.aN; cLawn = new bool[na + 1];
         for (int p = 0; p < na; p++)
         {
@@ -289,10 +291,14 @@ public static partial class RealWorld
     // Trees(): the circuit's grounds are no suburb (Style.copses). Garden trees spread evenly over an old airfield read as
     // planted dots; real grounds keep their trees in copses and belts with open grass between (Silverstone photos: almost
     // none inside, woods at the fence). Same budget, a little fewer on the grounds: the chance per cell, from 0.16 flat.
-    static float CopseChance(float x, float z)
+    const float CopseBudget = 1f; static float copseBudget = 1f, copseNear = 1f; // (share of the tree budget planted with copses on; the pull to the fence)
+    static int CopseTrees(int budget) => sty.copses > 0f && cLawn != null ? (int)(budget * copseBudget) : budget;
+    // (towards the fence the copses grow wider and denser, copseNear: the trees stand where the driver sees them and
+    // their shadows reach the verge, not out in the middle of the grounds)
+    static float CopseChance(float x, float z, float d)
     {
-        float cl = Noise(x / 55f, z / 55f, 913);
-        return (cl > 0.72f ? 0.6f : cl > 0.66f ? 0.2f : 0.006f) * sty.copses;
+        float cl = Noise(x / 55f, z / 55f, 913), nr = copseNear * Smooth(1f - (d - 40f) / 160f), core = 0.72f - 0.10f * nr;
+        return (cl > core ? 0.6f + 0.3f * nr : cl > core - 0.06f ? 0.2f : 0.006f) * sty.copses;
     }
 
     static void CountryPrep()
