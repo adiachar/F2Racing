@@ -150,7 +150,7 @@ public static class FarSkyline
 
         // per layer and bearing: crest / body colour multipliers and the effective haze distance
         var crest = new Color[2 * n]; var body = new Color[2 * n]; var haze = new float[2 * n]; var ok = new bool[2 * n];
-        bool dry = id == "monaco" || id == "catalunya" || id == "austin";
+        bool dry = id == "monaco" || id == "austin"; // (Catalunya: the Vallès hills and the Montseny are wooded green, Adi Dec 14)
         Color forest = dry ? L(0.36f, 0.38f, 0.29f) : L(0.20f, 0.27f, 0.19f);
         Color farm = dry ? L(0.50f, 0.46f, 0.36f) : L(0.33f, 0.36f, 0.24f);
         Color rock = dry ? L(0.62f, 0.60f, 0.55f) : L(0.50f, 0.48f, 0.45f);

@@ -275,7 +275,13 @@ public static partial class RealWorld
                 s.pitched = 0.85f; s.tiles = new[] { C(0.58f, 0.30f, 0.22f), C(0.50f, 0.28f, 0.22f), C(0.36f, 0.34f, 0.33f) }; break;
             case "catalunya":
                 s.walls = new[] { C(0.95f, 0.92f, 0.85f), C(0.92f, 0.84f, 0.70f), C(0.88f, 0.80f, 0.68f), C(0.96f, 0.95f, 0.92f) };
-                s.house = 0; s.pitched = 0.45f; s.tiles = new[] { C(0.66f, 0.38f, 0.26f), C(0.60f, 0.34f, 0.24f), C(0.70f, 0.45f, 0.32f) }; break;
+                s.house = 0; s.pitched = 0.45f; s.tiles = new[] { C(0.66f, 0.38f, 0.26f), C(0.60f, 0.34f, 0.24f), C(0.70f, 0.45f, 0.32f) };
+                // the Vallès industrial estates from above (SkySat, refs/catalunya): white and pale grey sandwich panel,
+                // mid and dark grey membrane, blue-grey and green-grey sheet, a few beige and brown fibre-cement roofs, and
+                // the towns' light terrats; one cream lid on every warehouse read as a sheet of identical white boxes
+                s.flats = new[] { C(0.86f, 0.86f, 0.85f), C(0.74f, 0.75f, 0.76f), C(0.60f, 0.61f, 0.62f), C(0.47f, 0.52f, 0.57f),
+                                  C(0.40f, 0.41f, 0.43f), C(0.80f, 0.76f, 0.68f), C(0.60f, 0.65f, 0.62f), C(0.62f, 0.50f, 0.42f),
+                                  C(0.82f, 0.82f, 0.80f), C(0.68f, 0.69f, 0.70f) }; break;
             case "spielberg":
                 s.walls = new[] { C(0.95f, 0.94f, 0.91f), C(0.92f, 0.88f, 0.80f), C(0.86f, 0.84f, 0.80f) };
                 s.pitched = 0.95f; s.tiles = new[] { C(0.42f, 0.24f, 0.20f), C(0.30f, 0.30f, 0.32f), C(0.50f, 0.32f, 0.24f) };
