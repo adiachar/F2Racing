@@ -223,14 +223,15 @@ public static class Environment
         ["catalunya"] = new EnvDef
         {
             // (a natural green with blue in it: the land map takes the palette as it is, and the warm light and the grade crush a
-            // low blue, so 0.16 came out neon yellow-green (78, 135, 8) from the air; this lands near 88, 128, 52. The verges
-            // near the track (EnvTex.Lawn) keep their own natural ratio either way)
-            grass = C(0.27f, 0.40f, 0.27f), dry = C(0.30f, 0.40f, 0.25f), soil = C(0.47f, 0.44f, 0.39f), patch = 0.3f, patchScale = 110,
+            // low blue, so 0.16 came out neon yellow-green (78, 135, 8) from the air. Measured from the air, High, afternoon, mean
+            // of the green land: 0.27 blue 82, 112, 45 (hue 87, still read yellow), this 77, 112, 51 (hue 94: green); 0.34 went
+            // teal. The verges near the track (EnvTex.Lawn) keep their own natural ratio either way)
+            grass = C(0.25f, 0.40f, 0.31f), dry = C(0.28f, 0.41f, 0.29f), soil = C(0.47f, 0.44f, 0.39f), patch = 0.3f, patchScale = 110,
             rough = 9, roughScale = 240, rise = 14, riseDist = 280,
             // (holm oak and plane trees as the second species, not knee-high scrub: from above the scrub's crossed cards read
             // as black X marks on the ground; same tree count and cards)
             tree = TreeKind.Pine, tree2 = TreeKind.Broadleaf, tree2Share = 0.4f, treeMul = 1.8f, treeNear = 36, treeFar = 480, clump = 0.2f,
-            canopy = 8, canopyAt = 64, cover = 0.26f, poplar = 0.08f,
+            canopy = 8, canopyAt = 64, cover = 0.26f,
             leaf = C(0.15f, 0.30f, 0.16f), leaf2 = C(0.21f, 0.36f, 0.19f), trunk = C(0.42f, 0.30f, 0.22f),
             rings = new[]
             {
