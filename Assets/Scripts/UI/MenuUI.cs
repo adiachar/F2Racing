@@ -694,7 +694,7 @@ public sealed partial class MenuUI
                 UiKit.Badge(new Rect(Mathf.Round(bcx - bs * 0.5f), Mathf.Round(y + (rh - bs) * 0.5f), bs, bs), UiKit.BadgeDr + drg);
             }
             bool fl = i == fastestRow && !slim;
-            if (!slim) UiKit.Text(new Rect(x + cw * bx0, y, cw * 0.22f, rh), bests[i], fl ? UiKit.Heavy : UiKit.Body, fs, fl ? UiKit.Fg : UiKit.InkSub);
+            if (!slim) UiKit.Text(new Rect(x + cw * bx0, y, cw * 0.22f, rh), bests[i], fl ? UiKit.Heavy : UiKit.Body, fs, fl ? UiKit.Purple : UiKit.InkSub); // the race's fastest lap in purple (Adi, Dec 14)
             if (fl)
             {
                 float sx = x + cw * bx0 + UiKit.Width(bests[i], UiKit.Heavy, fs) + U(6), sw2 = UiKit.StampWidth("FL", 7.5f);
@@ -702,7 +702,7 @@ public sealed partial class MenuUI
                 float gapL = x + cw * (gx + gw) - UiKit.Width(gaps[i], i == 0 ? UiKit.Heavy : UiKit.Body, fs) - U(6);
                 if (sx + sw2 > gapL) sx = gapL - sw2;
                 if (sx >= x + cw * bx0 + UiKit.Width(bests[i], UiKit.Heavy, fs) + U(2)) // no room at all: the bold time alone marks it
-                    UiKit.Stamp(new Rect(sx, y + rh * 0.5f - U(7f), sw2, U(14)), "FL", UiKit.Chosen, UiKit.Fg, 7.5f); // fastest lap
+                    UiKit.Stamp(new Rect(sx, y + rh * 0.5f - U(7f), sw2, U(14)), "FL", UiKit.Purple, Color.white, 7.5f); // fastest lap
             }
             UiKit.Text(new Rect(x + cw * gx, y, cw * gw, rh), gaps[i], i == 0 ? UiKit.Heavy : UiKit.Body, fs, i == 0 ? UiKit.Fg : UiKit.InkSub, TextAnchor.MiddleRight);
             UiKit.PopAlpha();
