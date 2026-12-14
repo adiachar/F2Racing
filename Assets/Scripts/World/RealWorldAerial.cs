@@ -226,10 +226,20 @@ public static partial class RealWorld
     // 51, 134, 8 on the screen beside ~100, 120, 50 verges). With natLand the land's grass and dry patches take the
     // verges' colour, so the land past the verge is the same lawn. aerGrass: the gardens' lawn (the palette green without).
     static Color aerGrass;
+    // Style.meadow (Spa): the land's own grass and dry, in place of EnvDef's, for the colour map only. The verges keep
+    // EnvDef's (their material, their baked tint and with it RibbonLod's kept rows and the race's draw calls stay exact),
+    // where a new EnvDef grass moved them; natLand's natural lawn read olive from the air on Spa (Adi: green, not yellow).
     static void AerialGrass(ref Color grass, ref Color dry)
     {
+        Color raw = env.grass;
+        if (sty.meadow.a > 0f)
+        {
+            raw = sty.meadow;
+            grass = (EnvTex.IsGreen(raw) ? new Color(raw.r * 1.12f, raw.g * 1.08f, raw.b * 0.95f) : raw).linear;
+            dry = (sty.meadowDry.a > 0f ? sty.meadowDry : raw).linear;
+        }
         if (sty.natLand) { grass = EnvTex.GroundMean(grass); dry = EnvTex.GroundMean(dry); }
-        aerGrass = sty.natLand ? grass : Lin(env.grass);
+        aerGrass = sty.natLand ? grass : Lin(raw);
         lnGrass = grass; lnDry = dry; // (the land's own grass and dry, for the countryside below)
     }
 
