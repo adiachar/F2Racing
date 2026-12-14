@@ -31,7 +31,7 @@ public partial class GameManager
         set { tyreWearIdx = Mathf.Clamp(value, 0, TyreRules.Names.Length - 1); PlayerPrefs.SetInt("tyreWear", tyreWearIdx); }
     }
     int TyreWearNow => InSeasonRound ? TyreRules.Auto : TyreWearPref;   // a career round: Auto
-    const string TyreWearHelp = "How fast the tyres wear. Auto: a Soft lasts about 40% of the race, so every race needs a tyre plan (x2 in sprints, x1 in practice). Real: as a real race (a Soft lasts about 20 laps). Faster wear also makes tyre temperature matter: cold tyres after a stop and tyres overheated by sliding lose grip. Soft: fastest, warms quickest, wears quickest. Hard: slowest, lasts longest, needs a lap or two of heat. From the next race.";
+    const string TyreWearHelp = "How fast the tyres wear. Auto: a Soft lasts about 20% of the race (at least 3 laps), a Hard about half as long again, so a 15 lap race takes three stops (x2 in sprints, x1 in practice). Real: as a real race (a Soft lasts about 20 laps). Faster wear also makes tyre temperature matter: cold tyres after a stop and tyres overheated by sliding lose grip. Soft: fastest, warms quickest, wears quickest. Hard: slowest, lasts longest, needs a lap or two of heat. From the next race.";
 
     double tyreMult = 1;                                   // the wear multiplier of this session
     readonly string[] pitLifeTxt = new string[Weather.Sets], pitFlashTxt = new string[Weather.Sets];
@@ -41,8 +41,9 @@ public partial class GameManager
     {
         int st = TyreWearNow;
         string cid = track != null && track.def != null ? track.def.id : "test";
-        tyreMult = raceLaps > 0 ? TyreRules.Mult(st, raceLaps, cid) : st == TyreRules.Auto ? 1 : TyreRules.Mult(st, 10, cid);
+        tyreMult = raceLaps > 0 ? TyreRules.Mult(st, raceLaps, cid, classIdx) : st == TyreRules.Auto ? 1 : TyreRules.Mult(st, 10, cid, classIdx);
         TyreRules.Strong = st != TyreRules.Real;
+        TyreRules.CarWear = TyreRules.ClassWear[Mathf.Clamp(classIdx, 0, TyreRules.ClassWear.Length - 1)];
         pitChoice = -1;
         for (int s = 0; s < Weather.Sets; s++)
         {
