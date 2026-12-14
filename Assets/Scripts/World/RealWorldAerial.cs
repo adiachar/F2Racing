@@ -155,7 +155,7 @@ public static partial class RealWorld
                 float nt = noiseTab[(((int)(z * 0.55f + 0.3f * x + 3f) & 255) << 8) + ((int)(x * 0.55f - 0.3f * z + 77f) & 255)]; // ~15 m
                 // (the satellite photo: between the roofs about a third paving, a third garden trees, the rest small lawns,
                 // hedges and vegetable plots; a bright lawn between the houses read as houses dropped in a field)
-                Color lawn = Lin(env.grass) * (0.72f + 0.16f * n2);
+                Color lawn = aerGrass * (0.72f + 0.16f * n2);
                 float pave = Smooth((u - 0.04f) / 0.22f) * Smooth((nf - 0.4f) / 0.22f);
                 float tree = Smooth((nt - 0.42f) / 0.1f) * (1f - 0.5f * Smooth((u - 0.25f) / 0.3f));
                 c = lawn; a = 85;
@@ -169,7 +169,7 @@ public static partial class RealWorld
                 c = Color.Lerp(Lin(C(0.36f, 0.36f, 0.37f)), Lin(C(0.50f, 0.49f, 0.47f)), Smooth((n2 - 0.4f) / 0.3f)) * (0.88f + 0.2f * nf);
                 a = 0;
                 float g = Smooth((nf - 0.7f) / 0.08f);
-                if (g > 0f) { c = Color.Lerp(c, Lin(env.grass) * 0.85f, g); if (g > 0.5f) a = 85; }
+                if (g > 0f) { c = Color.Lerp(c, aerGrass * 0.85f, g); if (g > 0.5f) a = 85; }
             }
         }
         if (sty.fields != null && kind == 2 && id > 0 && fdCos != null)
@@ -179,5 +179,17 @@ public static partial class RealWorld
             c *= 0.95f + 0.05f * Mathf.Cos(t * 6.2832f);
         }
         if (rim) c *= 0.8f;
+    }
+
+    // ---------------------------------------------------------------- natural land green (Style.natLand)
+    // The verges are drawn in the lawn's natural colour (EnvTex.Lawn: red ~0.65 and blue ~0.4 of the green, Adi Dec 10),
+    // but the colour map took the raw palette green, which the grade deepens to neon from the air (Spielberg's meadows
+    // 51, 134, 8 on the screen beside ~100, 120, 50 verges). With natLand the land's grass and dry patches take the
+    // verges' colour, so the land past the verge is the same lawn. aerGrass: the gardens' lawn (the palette green without).
+    static Color aerGrass;
+    static void AerialGrass(ref Color grass, ref Color dry)
+    {
+        if (sty.natLand) { grass = EnvTex.GroundMean(grass); dry = EnvTex.GroundMean(dry); }
+        aerGrass = sty.natLand ? grass : Lin(env.grass);
     }
 }
