@@ -781,7 +781,7 @@ public partial class GameManager : MonoBehaviour
         if (tilt) TiltOrientation(); // the screen turned to the other landscape side: pick the tilt axis again
         if (menuOpen && Input.GetKeyDown(KeyCode.Escape)) CloseSettings(); // Android "back"
         float dt = Mathf.Min(Time.deltaTime, 0.1f);
-        RaceRecorder.Tick(recRaces, RecLive); // Record races: a video of the race from the start to the flag (RaceRecorder.cs); off = one test
+        RaceRecorder.Tick(recRaces, RecLive); VideoTick(); TapeKeep(); // race videos: Record races films the race live, Save video its replay (RaceRecorder.cs); the race's recording is deleted when the results are left (GameManagerReplay.cs); idle = a few tests
         if (replaying) { ReplayStep(dt); if (flashT > 0) flashT -= dt; return; } // the race is over: only the recording moves
         if (Paused || PostFreeze) dt = 0; // the settings menu and the front end pause the game; PostFreeze: the post-race film holds the race (PostRace.cs)
         if (hitT > 0) hitT -= dt;
@@ -799,6 +799,7 @@ public partial class GameManager : MonoBehaviour
         double wallDv = 0; // biggest speed change from a barrier hit this frame (m/s), for the haptics
         PerfLab.PhysBegin();
         long physT0 = System.Diagnostics.Stopwatch.GetTimestamp(); int physSteps = 0;
+        bool recOn = !Paused && raceLaps > 0 && !playground && PostRecord; // the race's recording (GameManagerReplay.cs; PostRecord: it ends just past the line)
         while (acc >= H)
         {
             px = car.x; py = car.y; ph = car.heading; pd = car.delta; psi = car.steerIn;
@@ -827,6 +828,7 @@ public partial class GameManager : MonoBehaviour
             if (rivals.Count > 0) StepRivals();
             raceTime += H;
             simTime += H; acc -= H;
+            if (recOn) RecordStep(); // a pose every 1/20 s of race time, at the step itself
             frontSpin += car.vx / car.cfg.wheelRadius * H;
             if (playground) TestBench();
             // spiral guard (Docs/PERF-INVESTIGATION.md): only if the physics of ONE frame has already taken longer than
@@ -869,20 +871,7 @@ public partial class GameManager : MonoBehaviour
         renderDelta = rd; renderSteer = psi + (car.steerIn - psi) * al; // the steering wheel at the same moment as the car
         model.Apply(rx, ry, rh, rd, visF, visR, gLon, gLat);
         if (feel.bodyPitch != 0f || feel.bodyRoll != 0f) model.body.localRotation *= Quaternion.Euler(feel.bodyPitch, 0f, feel.bodyRoll); // the body judders in a slide / spin (DriverFeel.cs)
-        if (LightBake.Active && LightBake.CarSun != null)
-        {
-            // the cars' sun dims when the player's car is in shade: the road's own sharp sun mask where it stands
-            // (RoadShadow.CarSun; the bake alone without one), so the car and its shadow agree with the road under trees
-            float lit = 1;
-            if (!playground)
-            {
-                if (idx < 0) litIdx = track.Nearest(car.x, car.y, litIdx).idx; // (screenshots: no physics step sets idx)
-                lit = RoadShadow.CarSun(idx >= 0 ? idx : litIdx, model.transform.position, model.transform.forward);
-            }
-            carLit += (lit - carLit) * Mathf.Min(1, dt * 8);
-            LightBake.CarSun.intensity = 1.25f * (0.12f + 0.88f * carLit) * Sky.CarSunShare; // (the cars' own sun level: Sky.SunAt carSun)
-            Shader.SetGlobalFloat("_CarLit", carLit);
-        }
+        CarSunFrame(idx, car.x, car.y, dt);
         if (UltraShadow.Enabled) { UltraShadow.MainCam = cam; UltraShadow.Car = model.transform; UltraShadow.Sun = LightBake.Active && LightBake.CarSun != null ? LightBake.CarSun : RenderSettings.sun; UltraShadow.Rivals = rivalModels; } // (Ultra: the shadow box follows the player's car)
         model.SetBrake(car.brake > 0.05); model.SetSteer((float)renderSteer);
         model.Feed(car, dt, surface == 0);
@@ -907,7 +896,6 @@ public partial class GameManager : MonoBehaviour
         RcFrame(dt); // safety car model, flags, penalties, rival tyre changes (GameManagerRaceControl.cs)
         ProgressTick(dt); // safety rating events, clean laps, overtakes, race rules (GameManagerProgress.cs)
         PracticeFrame(); // practice: lap records, the best lap's ghost (GameManagerPractice.cs)
-        if (!Paused && raceLaps > 0 && !playground && PostRecord) Record(dt, rx, ry, rh, rd); // (PostRecord: the replay ends just past the line)
         UpdateSkids();
         LineFrame(); // the racing-line guide (RacingLineView.cs)
         if (weatherFx != null)
@@ -934,6 +922,23 @@ public partial class GameManager : MonoBehaviour
         if (Paused) { audioEngine.throttle = 0; audioEngine.speed = 0; audioEngine.slide = 0; }
         audioEngine.muted = !sound || ui.Showing; // no engine on the menu pages (home, play, loading, results)
         if (flashT > 0) flashT -= dt;
+    }
+
+    // the cars' sun dims when the player's car is in shade: the road's own sharp sun mask where it stands
+    // (RoadShadow.CarSun; the bake alone without one), so the car and its shadow agree with the road under trees.
+    // at: the car's track point, or -1 to look it up from (x, y) (screenshots, the replay: no physics step sets idx)
+    void CarSunFrame(int at, double x, double y, float dt)
+    {
+        if (!LightBake.Active || LightBake.CarSun == null) return;
+        float lit = 1;
+        if (!playground)
+        {
+            if (at < 0) litIdx = track.Nearest(x, y, litIdx).idx;
+            lit = RoadShadow.CarSun(at >= 0 ? at : litIdx, model.transform.position, model.transform.forward);
+        }
+        carLit += (lit - carLit) * Mathf.Min(1, dt * 8);
+        LightBake.CarSun.intensity = 1.25f * (0.12f + 0.88f * carLit) * Sky.CarSunShare; // (the cars' own sun level: Sky.SunAt carSun)
+        Shader.SetGlobalFloat("_CarLit", carLit);
     }
 
     // vibration: a wall hit by how much speed it took, otherwise the kerb / rough-surface shake (car.vib)
@@ -1095,7 +1100,8 @@ public partial class GameManager : MonoBehaviour
         if (PostCamera()) return; // the post-race film: flag, cool-down lap, podium (PostRace.cs)
         var tr = CamTarget(); // the player's car, or the racer a viewer follows (GameManagerOnline.cs)
         if (SpecTopCamera(tr)) return; // a viewer's view from above (GameManagerOnline.cs)
-        if (camMode == TvMode || replaying)
+        if (replaying) { ReplayCamera(tr); return; } // the race's replay: TV, chase, cockpit or halo view (GameManagerReplay.cs)
+        if (camMode == TvMode)
         {
             TvCamera(tr, Time.deltaTime);
             CockpitBits(false); // seen from outside: helmet and halo shown, cockpit floor hidden, as in chase
@@ -1435,90 +1441,14 @@ public partial class GameManager : MonoBehaviour
         camVel = Vector3.zero;
     }
 
-    // ---------------------------------------------------------------- replay: the last 60 s of the race, 30 poses a second
-    // A ring buffer of what CarModel.Apply needs (position, heading, steer, wheel turn, body lean) for the player
-    // and every rival. "Replay" on the results page plays it back through the TV camera.
-    struct RecPose { public float x, y, h, d, sf, sr, lon, lat; public bool brake; }
-    const int RecHz = 30, RecCap = RecHz * 60;
-    readonly RecPose[] recMe = new RecPose[RecCap]; RecPose[][] recRiv = new RecPose[0][];
-    int recHead, recCount; float recAcc, replayT; bool replaying;
-
-    void ClearRecording()
-    {
-        recHead = recCount = 0; recAcc = 0;
-        if (recRiv.Length != rivals.Count) { recRiv = new RecPose[rivals.Count][]; for (int i = 0; i < recRiv.Length; i++) recRiv[i] = new RecPose[RecCap]; }
-    }
-
-    void Record(float dt, double x, double y, double h, double d)
-    {
-        recAcc += dt;
-        if (recAcc < 1f / RecHz) return;
-        recAcc = Mathf.Min(recAcc - 1f / RecHz, 1f / RecHz); // a long frame records one pose, it does not catch up
-        recMe[recHead] = new RecPose { x = (float)x, y = (float)y, h = (float)h, d = (float)d, sf = visF, sr = visR, lon = gLon, lat = gLat, brake = car.brake > 0.05 };
-        for (int i = 0; i < rivals.Count && i < recRiv.Length; i++)
-        {
-            var c = rivals[i].car;
-            recRiv[i][recHead] = new RecPose { x = (float)c.x, y = (float)c.y, h = (float)c.heading, d = (float)c.delta, sf = rivalSpin[i], sr = rivalSpin[i], brake = c.brake > 0.05 };
-        }
-        recHead = (recHead + 1) % RecCap; recCount = Mathf.Min(recCount + 1, RecCap);
-    }
-
-    bool CanReplay => recCount > RecHz && !playground;
-
-    void StartReplay()
-    {
-        if (!CanReplay) return;
-        replaying = true; replayT = 0; tvCarIdx = -1; tvCur = -1;
-        ui.page = MenuUI.Page.None;
-        // the rivals' detailed / light model is chosen by distance in ReplayStep, as in the live race (all 21 detailed was the replay lag)
-        ReplayStep(0);
-    }
-
-    void StopReplay() { replaying = false; ui.page = MenuUI.Page.Results; } // the frozen race is drawn again from the cars' own state
-
-    void ReplayStep(float dt)
-    {
-        replayT += dt;
-        float f = replayT * RecHz; int i0 = (int)f;
-        if (i0 >= recCount - 1) { StopReplay(); return; }
-        float a = f - i0;
-        int k0 = (recHead - recCount + i0 + 2 * RecCap) % RecCap, k1 = (k0 + 1) % RecCap;
-        int km = i0 > 0 ? (k0 + RecCap - 1) % RecCap : k0, k2 = i0 + 2 < recCount ? (k1 + 1) % RecCap : k1; // neighbours for the smooth curve
-        float wr = (float)car.cfg.wheelRadius;
-        // position on a Catmull-Rom curve through the 30 Hz poses (a straight line between them made the car's speed step
-        // 30 times a second: the replay "lag"); the wheel spin follows the distance driven (a wheel turns several
-        // radians per pose at speed, so the recorded angle alone can not be blended)
-        void Show(CarModel m, RecPose o, RecPose p, RecPose q, RecPose n)
-        {
-            double dh = System.Math.Atan2(System.Math.Sin(q.h - p.h), System.Math.Cos(q.h - p.h));
-            float a2 = a * a, a3 = a2 * a;
-            float cx = 0.5f * (2f * p.x + (q.x - o.x) * a + (2f * o.x - 5f * p.x + 4f * q.x - n.x) * a2 + (3f * p.x - o.x - 3f * q.x + n.x) * a3);
-            float cy = 0.5f * (2f * p.y + (q.y - o.y) * a + (2f * o.y - 5f * p.y + 4f * q.y - n.y) * a2 + (3f * p.y - o.y - 3f * q.y + n.y) * a3);
-            float dx = q.x - p.x, dy = q.y - p.y, turn = Mathf.Sqrt(dx * dx + dy * dy) / wr;
-            float sf = p.sf + turn * a + Mathf.DeltaAngle(0, (q.sf - p.sf - turn) * Mathf.Rad2Deg) * Mathf.Deg2Rad * a;
-            float sr = p.sr + turn * a + Mathf.DeltaAngle(0, (q.sr - p.sr - turn) * Mathf.Rad2Deg) * Mathf.Deg2Rad * a;
-            m.Apply(cx, cy, p.h + dh * a, p.d + (q.d - p.d) * a, sf, sr, p.lon + (q.lon - p.lon) * a, p.lat + (q.lat - p.lat) * a);
-            m.SetBrake(p.brake);
-        }
-        Show(model, recMe[km], recMe[k0], recMe[k1], recMe[k2]);
-        // near cars (as the live race: the zoomed TV lens counts distance as shorter by the zoom) use the detailed model,
-        // the others the light one
-        float zoom = Mathf.Clamp(cam.fieldOfView / 62f, 0.05f, 1f); Vector3 cp = cam.transform.position;
-        for (int i = 0; i < rivals.Count && i < recRiv.Length; i++)
-        {
-            var pr = recRiv[i][k0];
-            float ddx = pr.x - cp.x, ddz = pr.y - cp.z;
-            bool near = (ddx * ddx + ddz * ddz) * zoom * zoom < (rivalNear[i] ? 60f * 60f : 52f * 52f) || rivalFar[i] == null;
-            if (near != rivalNear[i]) { rivalNear[i] = near; rivalModels[i].gameObject.SetActive(near); if (rivalFar[i] != null) rivalFar[i].gameObject.SetActive(!near); }
-            Show(near ? rivalModels[i] : rivalFar[i], recRiv[i][km], pr, recRiv[i][k1], recRiv[i][k2]);
-        }
-    }
+    // replay: the whole race (RaceTape.cs, GameManagerReplay.cs)
 
     // ---------------------------------------------------------------- front end (MenuUI.cs): start menu, loading, results
     MenuUI ui; int raceLaps; int lineFor = -1; // raceLaps 0 = free practice (no rivals, no finish)
     bool Paused => (menuOpen && !online) || (ui != null && ui.Showing) || (shotFreeze && !shotRun); // shotFreeze: screenshot mode (DebugShots.cs); shotRun: its film=race runs the race (ShotRaceFilm.cs)
 
     // called once the menu's "Loading…" frame is on screen: build the chosen circuit and start the session
+
     // Record races: the player is racing (no menu page, intro, formation lap, post-race film, story or replay)
     bool RecLive => track != null && !ui.Showing && !replaying && intro == null && form == null && post == null && story == null;
 
@@ -1570,12 +1500,12 @@ public partial class GameManager : MonoBehaviour
     {
         UiKit.Refresh();
         var et = Event.current.type; bool hud = !menuOpen && !ui.Showing;
-        if (hud && et != EventType.Repaint && et != EventType.MouseDown && et != EventType.MouseUp) return; // the race HUD reacts to nothing else: every steering-thumb move was a full HUD pass
+        if (hud && !replaying && et != EventType.Repaint && et != EventType.MouseDown && et != EventType.MouseUp) return; // the race HUD reacts to nothing else: every steering-thumb move was a full HUD pass (the replay's seek bar is dragged)
         if (hud && PerfLab.HudOff) return;
-        bool recClean = (recRaces && this.recClean && RaceRecorder.Recording) || RaceRecorder.ShotClean;
-        if (hud && recClean && et == EventType.Repaint) return; // Record races, Recorded HUD: Hide: nothing drawn; the taps still land (RaceRecorder.cs)
+        bool recClean = (recRaces && this.recClean && RaceRecorder.LiveRecording) || RaceRecorder.ShotClean;
+        if (hud && recClean && !replaying && et == EventType.Repaint) return; // Record races, Recorded HUD: Hide: nothing drawn; the taps still land (RaceRecorder.cs)
         PerfLab.GuiBegin(); OnGuiBody(); PerfLab.GuiEnd();
-        RaceRecorder.Gui(recClean); // the REC badge, the "saved" note
+        RaceRecorder.Gui(recClean); // the REC badge, the "video saved" note
     }
     void OnGuiBody()
     {
@@ -1600,19 +1530,7 @@ public partial class GameManager : MonoBehaviour
         if (ShotsHideHud) return; // screenshot mode: clean frames (DebugShots.cs)
         if (SpecGui()) return; // watching a room's race: the tower and the views instead of the driver's HUD (GameManagerOnline.cs)
         HudInit(); HudLayout();
-        if (replaying)
-        {
-            // replay: a small caption and a way out, nothing else on screen
-            float total = (recCount - 1) / (float)RecHz;
-            var cap = new Rect(hudL, hudT, S(116), S(28));
-            Panel(cap);
-            bool dot = Mathf.Repeat(Time.unscaledTime, 1f) < 0.6f;
-            Disc(new Rect(cap.x + S(11), cap.center.y - S(3), S(6), S(6)), dot ? HudAccent : new Color(0.4f, 0.05f, 0.03f));
-            TF(new Rect(cap.x + S(23), cap.y, S(60), cap.height), "REPLAY", UiKit.Black, 9f, Color.white);
-            TF(new Rect(cap.x, cap.y, cap.width - S(11), cap.height), ReplayCaption(Mathf.Max(0, total - replayT)), UiKit.Semi, 8f, HudGrey, TextAnchor.MiddleRight);
-            if (PillBtn(new Rect(hudR - S(112), hudT, S(112), S(28)), "END REPLAY", null, HudAccent)) StopReplay();
-            return;
-        }
+        if (replaying) { ReplayGui(); return; } // replay: the time, the seek bar and its buttons, nothing else (GameManagerReplay.cs)
         DrawQualiHud(); // qualifying clock and live timing (Qualifying.cs)
         float speed = (float)System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
 
@@ -1662,7 +1580,8 @@ public partial class GameManager : MonoBehaviour
     // drag steering: a slim track bottom left; the dot follows your thumb
     void DrawSteerHint()
     {
-        float w = S(130), x = hudL + S(10), y = hudB - S(8);
+        float x = hudL + S(10), y = hudB - S(8);
+        float w = Mathf.Clamp(Screen.width * 0.5f - S(125) - S(10) - x, S(70), S(130)); // ends before the dash (4:3 screens: they overlapped)
         bool held = steerFinger >= 0;
         float a = held ? 1f : 0.55f;
         var rail = new Rect(x, y, w, S(3));

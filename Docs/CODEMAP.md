@@ -36,13 +36,15 @@ the career: season save, goals, story cards, difficulty, driver progression and 
 - `Season.cs` (423) the career: a saved championship season with a team, tiers, round progress and the story's state.
 - `Story.cs` (214) the career's story: short full-screen cards between rounds (SeasonUI.DrawCard draws them, Paper style).
 
-## Cinematics/ (5 files, 4,430 lines)
+## Cinematics/ (7 files, 6,312 lines)
 pre-race and post-race films, career story films
 
 - `FilmActor.cs` (237) one person in a story film (StoryFilm.cs), acted by code on a People.Rig.
 - `PostRace.cs` (1428) the cinematic after the chequered flag (F1 25 / GT7 style) instead of the hard cut to the results table.
 - `PreRace.cs` (1115) the cinematic before a race start, built around the player's driver (F1 25 / GT7 style), another part
-- `RaceRecorder.cs` (250) Settings > Camera > Record races: each race as a video in the gallery (Android screen capture into the hardware encoder, RaceRec*.java in Plugins/Android), the game's sound from the AudioListener, optional clean picture without the HUD.
+- `GameManagerReplay.cs` (412) every race recorded start to flag (RaceTape) and played back after it: "Watch race" (seek bar, 10 s back / on, pause, 1x / 2x / 4x, TV / chase / cockpit / halo) and its download button, "Save video" (the replay filmed once from the camera picked); the recording is deleted when the results page is left. Another part of GameManager.
+- `RaceTape.cs` (113) the whole race as packed car poses (12 bytes a car 20 times a second, ~6 MB for 10 laps), in preallocated 1024-sample blocks: nothing allocated while racing.
+- `RaceRecorder.cs` (298) race videos in the gallery: Settings > Camera > Record races (each race filmed live, optional clean picture without the HUD) and Watch race's download button (the replay filmed once); Android screen capture into the hardware encoder (RaceRec*.java in Plugins/Android), the game's sound from the AudioListener; Android 10+.
 - `StoryFilm.cs` (1692) the career story told with the game's own 3D instead of text cards (Adi: "show the story through
 
 ## Core/ (20 files, 5,499 lines)
@@ -74,9 +76,12 @@ the game loop: GameManager (a partial class; its other parts live with their fea
 debug-only tools: screenshot mode, performance lab, render stats, frame log
 
 - `DebugShots.cs` (670) automatic in-game screenshots for the WebGL build (Tools/Shots/shoot.py drives it headless).
+- `FilmDriver.cs` (48) the scripted driver of the trailer films (film=race, ShotRaceFilm.cs). Pure C# on the physics types,
 - `FrameLog.cs` (545) on-device frame-time diagnostics (Settings > GRAPHICS > "Performance graph (debug)", off by default;
 - `PerfLab.cs` (221) on-device performance measurement and one-tap A/B switches (debug only; nothing runs unless the
 - `PerfStats.cs` (316) debug-only render statistics overlay (Settings > GRAPHICS > "Render stats (debug)", or the WebGL shot
+- `PoseAudit.cs` (132) shot builds only (DebugShots audit=STEP with story= / post= / intro=): the films are stepped through
+- `ShotRaceFilm.cs` (144) film=race: short race moments filmed frame by frame for the store trailer (WebGL screenshot harness
 - `TreeStudio.cs` (104) screenshot harness only: every card tree in a plain studio (`treestudio=1..3`: conifers, broad-leaf, palms / scrub / forest edges).
 - `ShotCine.cs` (84) cinematic still cameras for the screenshot harness only (DebugShots / Tools/Shots/shoot.py; never in
 
@@ -85,18 +90,21 @@ debug-only tools: screenshot mode, performance lab, render stats, frame log
 
 ## Online/ (15 files, 3,594 lines)
 multiplayer: the online account, rooms and their screens (Docs/MULTIPLAYER.md). `Net/` is pure C# (namespace F2Online, no UnityEngine; Tools/NetCheck runs it against a server)
+- `GameManagerOnline.cs` (278) a race in an online room, another part of GameManager (Docs/MULTIPLAYER.md, "Phase 3").
 - `MpGoogle.cs` (15) Google sign-in on the phone (an ID token for the server); answers with a line to show until the game's Google sign-in IDs are set up.
 - `MpUnity.cs` (151) the Unity side of the online account: HTTPS through UnityWebRequest, the phone keys in PlayerPrefs ("mp.*"), a tick that runs only while something waits or the rooms' link is up; Mp.Account / Mp.Rooms (the server's rooms, none on the web build) made on first use.
 - `Net/MpAccount.cs` (373) the player's online account: guest or Google sign-in, silent sign-in after, the profile, the live name check (MpNameCheck) and name claims, country, sign out and delete.
 - `Net/MpClient.cs` (251) the link to the server (Nakama REST): sessions refreshed before they run out and after a 401, weak-network retries, timers.
 - `Net/MpHttp.cs` (23) what the online code needs from the platform: IMpHttp (one HTTPS request) and IMpStore (strings kept on the phone).
 - `Net/MpJson.cs` (231) a small JSON reader and writer for the online menus' server messages (menu-time only).
+- `Net/MpRace.cs` (248) the race stream of a room (Docs/MULTIPLAYER.md, "Phase 3"): this phone's car out about 10 times a second
 - `Net/MpSocket.cs` (321) the live link for rooms: a WebSocket read on a background task into a queue (MpWebSocket) and Nakama's real-time envelopes (MpRealtime: RPCs, join, leave, room messages, ping, reconnect).
 - `Net/MpNames.cs` (74) the racing-name rules the phone checks itself (mirrored from Server/nakama/src/rules.ts) and the line shown for every answer.
 - `Net/MpRoomsNet.cs` (500) the rooms on the real server (IMpRooms): the list and live counts by RPC, a room as a live match (state, chat, notes, race start, results and XP), reconnect and join again.
 - `Net/MpRooms.cs` (411) the rooms and events contract for the screens (IMpRooms, rooms, lobby seats, chat, results, events); MpRoomsOff (no server: nothing shown) and MpRoomsMock (test rooms for screenshots only).
 - `UI/MpScreens.cs` (168) the multiplayer screens' entry points for the menus (OpenHub, OpenSignIn, LinkGoogle...) and MpUiHost, which draws the open screen over the menus (switched off when none is open).
 - `UI/MpUi.cs` (173) small drawing pieces shared by the multiplayer screens: page, slanted text field, ping meter, country tag, ready dot, avatar, the room chat panel.
+- `UI/MpUiAccount.cs` (97) "Your account" (Google Play's rule for apps with online accounts: a player can delete the account
 - `UI/MpUiHub.cs` (194) the Play multiplayer page: the hero (live count, QUICK MATCH, join / host, friends, join by code) and the locked events.
 - `UI/MpUiRooms.cs` (470) the room list, host a room, the room (grid, ready, ghost, invite code, chat) and the result back in the room.
 - `UI/MpUiSignIn.cs` (239) "Race real drivers" (Google or guest sign-in) and "Pick your racing name" (live check, ideas), with the racer card.
@@ -115,6 +123,7 @@ drivers, pit crews and people in the pits: models, animation, body clearance
 - `PlayerSuit.cs` (45) which team's suit the player wears: one saved current suit (key `suit`) for the home screen, walk-to-car, story film, in-car driver, podium and pit crew.
 - `PeoplePits.cs` (150) the people around the pit boxes that are not the stop crew (PitCrew.cs): engineers on stools at the
 - `PitCrew.cs` (1009) an animated pit stop with a real F1-style pit crew. One crew (18 crew members, two engineers in headsets
+- `SuitName.cs` (200) the player's own name and number on his driver's suit (Adi: "the name should be the name of the
 
 ## Physics/ (13 files, 14,816 lines)
 pure C# simulation (namespace FormulaSim, no UnityEngine): car, tyres, aero, ERS, AI, race control, track. FROZEN
@@ -143,6 +152,7 @@ race rules and sessions: qualifying, tyres and pit stops, penalties, pit lane, s
 - `PitRoad.cs` (177) the player drives the pit entry and exit roads himself (Adi: "let me enter more inside the pit lane
 - `Qualifying.cs` (388) the qualifying session of a race weekend, and the weekend's session flow (part of GameManager).
 - `QualiPace.cs` (pure C#, also in PhysicsCheck) simulated qualifying laps: the AI's speed-profile lap x its real driven ratio, measured per session; CI check `qualipace`.
+- `RaceRetire.cs` (51) "Retire from race" (Adi, Dec 6), another part of GameManager. The button: Settings > Game, shown
 - `RivalField.cs` (71) the rivals of a quick race and its qualifying: whole teams spread from the front to the back of the field,
 - `Sectors.cs` (199) live timing for the HUD (RaceHud.cs): three sectors per circuit, sector times for every car with
 - `StartGrid.cs` (74) the starting grid: where each slot is, and the same numbers for the painted grid boxes.
@@ -173,15 +183,22 @@ engine and rival audio (synthesised), team radio, commentary
 ## UI/ (13 files, 6,205 lines)
 every screen: UiKit, menus, settings, career pages, race HUD and maps
 
+- `MenuCountry.cs` (135) the country picker (Adi, Dec 9): one field showing the flag and the name; a tap opens a full-page search with
+- `MenuCredits.cs` (43) the licence credits as a splash before Home (Adi, Dec 6: "show it like a loading page before moving into
+- `MenuCustomize.cs` (269) first launch, after the driver ID: dress the driver (Adi, Dec 9: "make it better, it looks boring").
 - `MenuDriver.cs` (389) the Driver page of the front end (MenuUI), and the player's profile (MenuProfile).
 - `MenuHelmet.cs` (135) the Helmet page of the Driver section (MenuUI, Page.Helmet): Auto / Classic / Team / Design, swatches for the colours, a Visor stepper (PlayerHelmet.cs).
 - `MenuHome.cs` (128) the Home page of the front end (MenuUI, Page.Start) in the "Paper" look (UiKit.cs), over the 3D studio
+- `MenuMulti.cs` (69) the Multiplayer hub (Adi, Dec 9): left, "Play multiplayer" (host / join / quick match); right, the events,
 - `MenuPlay.cs` (419) the Play flow of the front end (MenuUI, Page.Play) in the "Paper" look (UiKit.cs): one screen per
 - `MenuPractice.cs` (76) the Play flow's Practice mode (MenuPlay.cs): the circuit's lap records for the chosen car
 - `MenuProgress.cs` (436) the driver's progress on the results page (MenuUI.DrawResults, right of the timing table, past a
+- `MenuStripes.cs` (146) Home's backdrop behind the 3D driver (MenuUI.Draw; "F · Soft dark"): two thin livery lines right of
 - `MenuStudio.cs` (518) the 3D behind the front end (MenuUI): the player's driver standing alone on seamless paper, in soft
 - `MenuTeams.cs` (280) the car level and the team as cards (Adi, Dec 12): Play's fourth step "Car & team" (MenuUI.DrawTeamStep: three level cards lowest to highest, a grid of team cards with badges from Resources/Ui/UiTeams.png), `TeamCard` (the card and level drawing, the driver level a team asks for, each team's accent; also used by the career's contract page in SeasonUI.cs) and `QuickTeam` (the team picked outside the career, save key `quickTeam`).
 - `MenuUI.cs` (596) the front end, drawn with IMGUI in the "Paper" look (UiKit.cs) from GameManager.OnGUI. Every menu page
+- `MenuWelcome.cs` (99) the first-launch flow of the menus (Adi, Dec 11: "after pick your racing name, put the country there
+- `MpMenu.cs` (55) the seam between the menus and the Multiplayer lane (Assets/Scripts/Online). The menus call only these; they
 - `RaceHud.cs` (1285) the in-race HUD, in the style of the 2025/26 F1 TV graphics and a modern onboard dash. Another part of
 - `Radar.cs` (390) the HUD maps, top right under the race card (RaceHud.cs: HudLayout's cardRect): the proximity radar (Gran
 - `SeasonUI.cs` (866) the career pages and the qualifying results, drawn with IMGUI through MenuUI in the "Paper" look

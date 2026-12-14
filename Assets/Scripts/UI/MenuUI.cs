@@ -16,7 +16,7 @@
 //  * Results: your position as the giant italic number with the accent bar, points / championship tags, the race data,
 //    the timing table (the fastest lap tagged FL, time penalties "+5s" in a small bad tint) and beside it the driver's
 //    progress (MenuProgress.cs: +XP, the XP line filling, level up, the ratings and why).
-//    "Replay" (last 60 s, TV cameras) / "Menu" (Home) / "Race again".
+//    "Watch race" (the whole race, any camera; its download button saves a video) / "Menu" (Home) / "Race again".
 // A plain C# class: GameManager owns the game settings and hands them in by ref; this class draws, keeps the page
 // that is up and the race-length setting. The game is paused while any page is showing (GameManager checks Showing).
 // Layout units: 390 units = screen height (UiKit.U). Touch targets are 44+ units; layouts keep to Screen.safeArea
@@ -53,7 +53,7 @@ public sealed partial class MenuUI
     public static readonly string[] GridNames = { "Back", "Random", "Pole", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10", "P11", "P12", "P13", "P14", "P15", "P16" };
     public int gridIdx;
     public void SetGrid(int v) { gridIdx = Mathf.Clamp(v, 0, GridNames.Length - 1); PlayerPrefs.SetInt("gridPos", gridIdx); }
-    public bool canReplay;                                 // GameManager: a recording of the race's end is there to play
+    public bool canReplay;                                 // GameManager: the race's recording is there to watch (GameManagerReplay.cs)
 
     // one car in the results; GameManager fills these when the player takes the flag
     // penalty: time penalties (s), already taken off progress (GameManagerProgress.cs); shown as "+5s"
@@ -646,14 +646,25 @@ public sealed partial class MenuUI
         if (cols == 1) tw = Mathf.Min(tw, U(560));
         float cw = (tw - (cols - 1) * colGap) / cols, headY = tp.y;
         float tableY = headY + U(16), rh = Mathf.Min(U(24), (tp.yMax - tableY) / Mathf.Max(1, perCol));
+        // two columns (9+ cars) are narrow: smaller captions and the best-lap column a little right, so "DR" and
+        // "BEST LAP" do not run together (Adi, Dec 13); the FL stamp drops out when it cannot fit (below)
+        float ks = cols == 2 ? 7.2f : 8.5f, bx0 = cols == 2 ? 0.565f : 0.55f;
+        // slim columns (4:3 screens with 9+ cars, Dec 13 check): position, driver and gap only (the DR grade and the
+        // best lap need room; the experience panel and FASTEST LAP above still show them), fixed offsets on the left
+        bool slim = cw < U(330);
+        float nx = slim ? U(34) : cw * 0.15f, nw = slim ? cw * 0.72f - U(34) : cw * 0.40f, gx = slim ? 0.70f : 0.76f, gw = slim ? 0.28f : 0.22f;
+        if (slim) ks = 7.2f;
         for (int c = 0; c < cols; c++)
         {
             float x = tp.x + c * (cw + colGap);
-            UiKit.Kicker(new Rect(x + U(10), headY, cw * 0.1f, U(14)), "Pos", 8.5f);
-            UiKit.Kicker(new Rect(x + cw * 0.15f, headY, cw * 0.4f, U(14)), "Driver", 8.5f);
-            UiKit.Kicker(new Rect(x + cw * 0.495f, headY, cw * 0.055f, U(14)), "DR", 8.5f);
-            UiKit.Kicker(new Rect(x + cw * 0.55f, headY, cw * 0.22f, U(14)), "Best lap", 8.5f);
-            UiKit.Kicker(new Rect(x + cw * 0.76f, headY, cw * 0.22f, U(14)), "Gap", 8.5f, TextAnchor.MiddleRight);
+            UiKit.Kicker(new Rect(x + (slim ? U(4) : U(10)), headY, slim ? U(28) : cw * 0.1f, U(14)), slim ? "#" : "Pos", ks);
+            UiKit.Kicker(new Rect(x + nx, headY, nw, U(14)), "Driver", ks);
+            if (!slim)
+            {
+                UiKit.Kicker(new Rect(x + cw * 0.495f, headY, cw * 0.055f, U(14)), "DR", ks);
+                UiKit.Kicker(new Rect(x + cw * bx0, headY, cw * 0.22f, U(14)), "Best lap", ks);
+            }
+            UiKit.Kicker(new Rect(x + cw * gx, headY, cw * gw, U(14)), "Gap", ks, TextAnchor.MiddleRight);
             UiKit.Rect(new Rect(x, tableY - U(2), cw, Mathf.Max(2f, Mathf.Round(U(2f)))), UiKit.RuleStrong);
         }
         float fs = Mathf.Clamp(rh / U(1) * 0.5f, 9.5f, 12f);
@@ -664,23 +675,27 @@ public sealed partial class MenuUI
             float ei = UiKit.Enter(scr, 7 + i % perCol, 0.025f);
             UiKit.PushAlpha(ei);
             UiKit.PaperRow(new Rect(x, y, cw, rh), r.player);
-            UiKit.Text(new Rect(x + U(10), y, cw * 0.08f, rh), Ord[Mathf.Min(i + 1, Ord.Length - 1)], UiKit.HeavyItalic, fs, i < 3 ? UiKit.Fg : UiKit.InkSub);
-            UiKit.Slant(new Rect(x + cw * 0.112f, y + rh * 0.24f, Mathf.Round(U(4f)) + UiKit.SlantW(rh * 0.52f), rh * 0.52f), r.colour); // team colour
-            UiKit.Text(new Rect(x + cw * 0.15f, y, cw * 0.40f, rh), r.name, r.player ? UiKit.Heavy : UiKit.Medium, fs, UiKit.Fg);
-            if (pens[i] != null) UiKit.Text(new Rect(x + cw * 0.15f, y, cw * 0.345f - U(4), rh), pens[i], UiKit.Heavy, fs * 0.85f, UiKit.BadInk, TextAnchor.MiddleRight); // time penalty
+            UiKit.Text(new Rect(x + (slim ? U(4) : U(10)), y, slim ? U(22) : cw * 0.08f, rh), Ord[Mathf.Min(i + 1, Ord.Length - 1)], UiKit.HeavyItalic, fs, i < 3 ? UiKit.Fg : UiKit.InkSub);
+            UiKit.Slant(new Rect(x + (slim ? U(24) : cw * 0.112f), y + rh * 0.24f, Mathf.Round(U(4f)) + UiKit.SlantW(rh * 0.52f), rh * 0.52f), r.colour); // team colour
+            UiKit.Text(new Rect(x + nx, y, nw, rh), r.name, r.player ? UiKit.Heavy : UiKit.Medium, slim ? UiKit.Fit(r.name, r.player ? UiKit.Heavy : UiKit.Medium, fs, nw - (pens[i] != null ? U(30) : 0f), 7f) : fs, UiKit.Fg);
+            if (pens[i] != null) UiKit.Text(new Rect(x + nx, y, slim ? nw : cw * 0.345f - U(4), rh), pens[i], UiKit.Heavy, fs * 0.85f, UiKit.BadInk, TextAnchor.MiddleRight); // time penalty
             int drg = r.player ? MenuProfile.DrGrade : r.dr > 0 ? DriverRating.GradeOf(r.dr) : -1; // driver rating (DriverRating.cs)
-            if (drg >= 0)
+            if (drg >= 0 && !slim)
             {
                 UiKit.Text(new Rect(x + cw * 0.495f, y, cw * 0.055f, rh), DriverRating.Grades[drg], r.player ? UiKit.HeavyItalic : UiKit.Heavy, fs * 0.85f, r.player ? UiKit.Fg : UiKit.InkMuted);
             }
-            bool fl = i == fastestRow;
-            UiKit.Text(new Rect(x + cw * 0.55f, y, cw * 0.22f, rh), bests[i], fl ? UiKit.Heavy : UiKit.Body, fs, fl ? UiKit.Fg : UiKit.InkSub);
+            bool fl = i == fastestRow && !slim;
+            if (!slim) UiKit.Text(new Rect(x + cw * bx0, y, cw * 0.22f, rh), bests[i], fl ? UiKit.Heavy : UiKit.Body, fs, fl ? UiKit.Fg : UiKit.InkSub);
             if (fl)
             {
-                float sx = x + cw * 0.55f + UiKit.Width(bests[i], UiKit.Heavy, fs) + U(6), sw2 = UiKit.StampWidth("FL", 7.5f);
-                UiKit.Stamp(new Rect(sx, y + rh * 0.5f - U(7f), sw2, U(14)), "FL", UiKit.Chosen, UiKit.Fg, 7.5f); // fastest lap
+                float sx = x + cw * bx0 + UiKit.Width(bests[i], UiKit.Heavy, fs) + U(6), sw2 = UiKit.StampWidth("FL", 7.5f);
+                // never over the gap ("Winner") on a narrow phone table (Dec 13): keep the stamp left of the gap's text
+                float gapL = x + cw * (gx + gw) - UiKit.Width(gaps[i], i == 0 ? UiKit.Heavy : UiKit.Body, fs) - U(6);
+                if (sx + sw2 > gapL) sx = gapL - sw2;
+                if (sx >= x + cw * bx0 + UiKit.Width(bests[i], UiKit.Heavy, fs) + U(2)) // no room at all: the bold time alone marks it
+                    UiKit.Stamp(new Rect(sx, y + rh * 0.5f - U(7f), sw2, U(14)), "FL", UiKit.Chosen, UiKit.Fg, 7.5f); // fastest lap
             }
-            UiKit.Text(new Rect(x + cw * 0.76f, y, cw * 0.22f, rh), gaps[i], i == 0 ? UiKit.Heavy : UiKit.Body, fs, i == 0 ? UiKit.Fg : UiKit.InkSub, TextAnchor.MiddleRight);
+            UiKit.Text(new Rect(x + cw * gx, y, cw * gw, rh), gaps[i], i == 0 ? UiKit.Heavy : UiKit.Body, fs, i == 0 ? UiKit.Fg : UiKit.InkSub, TextAnchor.MiddleRight);
             UiKit.PopAlpha();
         }
         UiKit.PopAlpha();
@@ -698,8 +713,8 @@ public sealed partial class MenuUI
         lx += lw + U(16);
         if (canReplay)
         {
-            float rw = UiKit.InkButtonWidth("Replay", "Last 60 s  ·  TV cameras");
-            if (UiKit.InkButton(new Rect(lx, f.actY - U(22), rw, U(44)), "Replay", "Last 60 s  ·  TV cameras")) ch = Choice.Replay;
+            float rw = UiKit.InkButtonWidth("Watch race", "Whole race  ·  any camera");
+            if (UiKit.InkButton(new Rect(lx, f.actY - U(22), rw, U(44)), "Watch race", "Whole race  ·  any camera")) ch = Choice.Replay;
         }
         UiKit.PopAlpha();
         return ch;

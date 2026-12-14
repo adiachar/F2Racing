@@ -373,7 +373,7 @@ public partial class GameManager
         // ---- CAMERA
         var camTab = new SettingsUI.Tab("CAMERA");
         camTab.Choice("Camera", "Also on the Cam button while driving.", new[] { "Chase", "Far", "Cockpit", "Halo", "TV" }, 0, () => camMode, v => camMode = v).OptionIcons("chase", "far", "cockpit", "halo", "tv");
-        // race videos (RaceRecorder.cs; Android 10+, hidden elsewhere)
+        // race videos (RaceRecorder.cs; Android 10+, hidden elsewhere). Watch race's download button saves a replay any time
         camTab.Toggle("Record races", "Saves each race as a video in your gallery (Movies, REAL GRID GP), from the start to the flag, with the game's sound. Android asks once each time the game opens.", false, () => recRaces, v => { recRaces = v; if (v) RaceRecorder.Arm(true); else RaceRecorder.Stop(); }).HiddenWhen(() => !RaceRecorder.Supported);
         camTab.Choice("Recorded HUD", "Hide: a clean picture for trailers, no HUD or touch controls on screen while it records (they still work where they always are). Show: the video shows what you see.", new[] { "Show", "Hide" }, 0, () => recClean ? 1 : 0, v => recClean = v == 1).HiddenWhen(() => !RaceRecorder.Supported || !recRaces);
         camTab.Slider("Chase field of view", "Wider shows more and feels faster. For both chase cameras.", 50, 80, 1, 62, () => fovChase, v => fovChase = v, v => $"{v:0}°");

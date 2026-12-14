@@ -28,6 +28,7 @@
 //   print    0 = the tyre sidewall print off (the solid compound ring)   default 1
 //   micro    0 = the car close-up detail off (CarMicro.cs: tyre tread grain, paint peel)   default 1
 //   ultralook 1 = the Ultra-only look extras on (UltraLook.cs: bloom, live car reflections)   default 0
+//   tyres    0..4: the player's tyre set (0-2 slicks, 3 intermediate, 4 wet) in any weather   default the weather's best
 //   lockf    1 = the player's front tyres locked: the front wheels stand still at any kmh= (GameManager visF)   default 0
 //   susp     0..1: the player's front suspension bent this much (the bent-wheel look: toe and camber, CarModel.ShowDamage)   default 0
 //   flap     0..1: every car's rear-wing flap this far open (CarModelFlap.cs)   default: from the physics (closed in shots)
@@ -60,6 +61,11 @@
 //            rivalleaves memory debrief celebrate. Prologue (rookie): crash 0-12.5 (slow motion 2.4-6.4, contact 3.7,
 //            wall 6.4-), aftermath 12.5-19, helmet 19-26, rival 26-33, pit lane 33-41. round=N (1-10): the round for pre
 //   t        list of times (s) into the story film (story=)                default 1
+//   replay   list of times (s) into the race replay (GameManagerReplay.cs) of a made-up recording (every car along the
+//            racing line from s), paused, from each cam= (tv | chase | cockpit | halo); hud=1 shows its controls
+//   rec      1: race videos as on a phone: Settings > Camera > Record races, the replay's download (Save video) button;
+//            with post= past the reveal, a recording to watch (Watch race). 2 + the Save video card (replay=) and the
+//            saved note; 3 the race HUD hidden as Record races films it (Recorded HUD: Hide); 4 the REC badge
 //   pos      the player's finishing place for post= (default 1; > 3: a short podium seen from a TV angle)
 //   postmode full | short (default full; short: slow motion 0-3.6, podium 3.6-16.2 / 3.6-10 out of the top 3)
 //   fly / at / fov / three / overview / yaw: cinematic still cameras (ShotCine.cs)
@@ -154,6 +160,7 @@ public partial class GameManager
         string wx = DebugShots.Get(q, "weather", "dry").ToLowerInvariant();
         int w = System.Array.FindIndex(Weather.Names, n => n.ToLowerInvariant() == wx); Weather.Index = w >= 0 ? w : 0; Weather.PushGlobals();
         tyreSet = carSet = Weather.BestSet();
+        int shotSet = DebugShots.GetInt(q, "tyres", -1); if (shotSet >= 0 && shotSet < Weather.Sets) tyreSet = carSet = shotSet; // tyres=0..4: the player's set (3 inter, 4 wet: grooved tread)
         camMode = ShotCam(shots.cams.Count > 0 ? shots.cams[0] : "chase");
         tilt = false; lineMode = Mathf.Clamp(Mathf.RoundToInt(DebugShots.GetF(q, "line", 0f)), 0, 2); // line=1 braking only, 2 full: the racing line in the shots (default off: clean frames)
         ui.mode = MenuUI.ModeQuick; ui.quali = false;
@@ -351,6 +358,7 @@ public class DebugShots : MonoBehaviour
     readonly List<double> spots = new List<double>();
     readonly List<double> introTimes = new List<double>(); // intro=...: pre-race intro frames instead of spots x cams
     readonly List<double> postTimes = new List<double>();  // post=...: post-race film frames (PostRace.cs)
+    readonly List<double> replayTimes = new List<double>(); // replay=...: the race replay's frames (GameManagerReplay.cs)
     readonly List<double> storyTimes = new List<double>(); // t=...: story film frames (story=, StoryFilm.cs)
     string error;
 
@@ -407,6 +415,8 @@ public class DebugShots : MonoBehaviour
             if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v)) introTimes.Add(v);
         foreach (var s in Get(q, "post", "").Split(ListSep, System.StringSplitOptions.RemoveEmptyEntries))
             if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v)) postTimes.Add(v);
+        foreach (var s in Get(q, "replay", "").Split(ListSep, System.StringSplitOptions.RemoveEmptyEntries))
+            if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v)) replayTimes.Add(v);
         foreach (var st in Get(q, "t", "1").Split(ListSep, System.StringSplitOptions.RemoveEmptyEntries))
             if (double.TryParse(st, NumberStyles.Float, CultureInfo.InvariantCulture, out double sv)) storyTimes.Add(sv);
         People.Rig.AuditOn = GetF(q, "audit", 0f) > 0f; // audit=STEP: the pose audit (PoseAudit.cs), every rig registered
@@ -467,7 +477,7 @@ public class DebugShots : MonoBehaviour
         int drSet = GetInt(q, "dr", -1); if (drSet >= 0) MenuProfile.SetDr(drSet); // driver rating before the shots (DriverRating.cs)
         string drvName = Get(q, "drvname", ""); if (drvName.Length > 0) MenuProfile.SetName(drvName); // the profile's name / number (the suit's words: SuitName.cs)
         int drvNum = GetInt(q, "drvnum", 0); if (drvNum > 0) MenuProfile.SetNum(drvNum);
-        RaceRecorder.ShotMode = GetInt(q, "rec", 0); // Record races preview: 1 the settings rows + REC badge, 2 + the saved note, 3 the HUD hidden (RaceRecorder.cs)
+        RaceRecorder.ShotMode = GetInt(q, "rec", 0); // 1: race videos as on a phone (Settings > Camera > Record races, Watch race's download button; with post= past the reveal a recording to watch), 2 + the Save video card (replay=) / the saved note, 3 the HUD hidden as Record races films it, 4 the REC badge (RaceRecorder.cs)
         string menuPage = Get(q, "menu", "").ToLowerInvariant();
         if (menuPage == "helmet") { MenuUI.ShotHelmetFlag = true; menuPage = "driver"; }
         if (menuPage == "welcome" || menuPage == "custom") { MenuUI.ShotFirst = menuPage == "welcome" ? 1 : 2; MenuUI.ShotCustCat = GetInt(q, "custcat", 0); menuPage = "home"; } // first-launch pages (MenuWelcome / MenuCustomize) // (the Helmet page: PlayerHelmet.cs)
@@ -481,6 +491,7 @@ public class DebugShots : MonoBehaviour
             else gm.ShotMenuPage(menuPage, q);
             float ts = Time.realtimeSinceStartup; int f0 = Time.frameCount;
             while (Time.frameCount - f0 < 8 || Time.realtimeSinceStartup - ts < settle + warm) yield return null;
+            PerfStats.ShotLog("s=0 cam=menu-" + menuPage); // stats=1: the menu page's frame time, draws and memory (UI checks on a low-end profile)
             Title("SHOT_READY 0 1 s=0 cam=" + menuPage);
             float tr = Time.realtimeSinceStartup;
             if (ack) { while (ShotsAck() < 0 && Time.realtimeSinceStartup - tr < ackTimeout) yield return null; }
@@ -552,6 +563,7 @@ public class DebugShots : MonoBehaviour
             for (int k = 0; k < postTimes.Count; k++)
             {
                 gm.ShotPost((float)postTimes[k], pos, full);
+                if (RaceRecorder.ShotMode > 0) gm.ShotVideoPrep(); // rec=1: a recording to watch (GameManagerReplay.cs)
                 float wait = settle + (k == 0 ? warm : 0f), ts = Time.realtimeSinceStartup;
                 int f0 = Time.frameCount;
                 while (Time.frameCount - f0 < 8 || Time.realtimeSinceStartup - ts < wait) yield return null;
@@ -563,6 +575,29 @@ public class DebugShots : MonoBehaviour
                 else { while (Time.realtimeSinceStartup - tr < hold) yield return null; }
             }
             Title("SHOT_DONE " + postTimes.Count);
+            yield break;
+        }
+        if (replayTimes.Count > 0)
+        {
+            // the race replay (GameManagerReplay.cs) of a made-up recording, paused at each time, from each cam
+            // (tv | chase | cockpit | halo); hud=1 shows its buttons and seek bar
+            int total = replayTimes.Count * cams.Count, k = 0;
+            for (int ri = 0; ri < replayTimes.Count; ri++)
+                foreach (string cam in cams)
+                {
+                    int rc = cam == "tv" ? 0 : cam == "cockpit" ? 2 : cam == "halo" ? 3 : 1;
+                    gm.ShotReplay((float)replayTimes[ri], rc, spots[0], RaceRecorder.ShotMode >= 2);
+                    float wait = settle + (k == 0 ? warm : 0f), ts = Time.realtimeSinceStartup;
+                    int f0 = Time.frameCount;
+                    while (Time.frameCount - f0 < 8 || Time.realtimeSinceStartup - ts < wait) yield return null;
+                    string sl = replayTimes[ri].ToString("0.0##", CultureInfo.InvariantCulture);
+                    Title($"SHOT_READY {k} {total} s={sl} cam=replay_{cam}");
+                    float tr = Time.realtimeSinceStartup;
+                    if (ack) { while (ShotsAck() < k && Time.realtimeSinceStartup - tr < ackTimeout) yield return null; }
+                    else { while (Time.realtimeSinceStartup - tr < hold) yield return null; }
+                    k++;
+                }
+            Title("SHOT_DONE " + total);
             yield break;
         }
         if (introTimes.Count > 0)

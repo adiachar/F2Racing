@@ -300,10 +300,13 @@ public partial class CarModel : MonoBehaviour
     static readonly int StripeColId = Shader.PropertyToID("_Color2");
     public void SetStripe(Color c)
     {
+        // the tread goes in the alpha (CarPaint TreadGroove): 0 full wet, 0.5 intermediate (grooved), 1 a slick (smooth)
+        c.a = SameRgb(c, Weather.Stripe(Weather.Full)) ? 0f : SameRgb(c, Weather.Stripe(Weather.Inter)) ? 0.5f : 1f;
         stripeCol = c; hasStripe = true;
         for (int k = 0; k < 2; k++) if (tyreMat[k] != null) tyreMat[k].SetColor(StripeColId, c);
         if (merged) { mpb.SetVector(StripeId, LinV(c)); Flush(); }
     }
+    static bool SameRgb(Color a, Color b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 0.01f;
     // performance (GameManagerPerf.cs): which asset this car came from (null = code-built), the last livery and
     // stripe set (so a swapped-in player LOD looks the same), and the Low graphics level (no wheel faces, no sparks/smoke)
     public string Res { get; private set; }
@@ -1143,7 +1146,7 @@ public partial class CarModel : MonoBehaviour
         {
             // brake dust builds up slowly with hard (hot) braking; never quite black
             dust[k] = Mathf.Min(0.65f, dust[k] + dt * 0.004f * Mathf.Clamp01((brakeT[k] - 350f) / 650f));
-            var glow = BrakeGlow(brakeT[k]);
+            var glow = Color.black; // no brake glow on the wheel's side (Adi, Dec 13: "Don't make the tire side red when braking"); BrakeGlow kept for a look-back
             // material writes only when the value moved (a cold disc stays black for most of a lap; dust creeps)
             if (glow == glowSet[k] && Mathf.Abs(dust[k] - dustSet[k]) < 0.002f) continue;
             glowSet[k] = glow; dustSet[k] = dust[k];

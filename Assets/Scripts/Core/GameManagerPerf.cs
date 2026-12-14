@@ -40,7 +40,7 @@ public partial class GameManager
     // and TV cams (and the cinematics, replays) draw car_lod (31k, the same shape within ~4 mm, the same stickers and
     // paint), as Low / Medium do: ~77k fewer triangles a frame on High (Cars lane, Dec 2026; was level >= 3)
     public static bool ShotFullCarHigh; // screenshots only (DebugShots fullcar=1): High draws the full car in every view, as before (A/B)
-    bool WantFullCar(int level) => level >= (ShotFullCarHigh ? 3 : 4) || (camMode == 2 || camMode == 3) || filmFullCar || intro != null || story != null; // (also in a replay: your car keeps the model you drove with, no swap to the lite car when the replay starts)
+    bool WantFullCar(int level) => level >= (ShotFullCarHigh ? 3 : 4) || (camMode == 2 || camMode == 3) || filmFullCar || intro != null || story != null || (replaying && replayCam >= 2); // (a replay keeps the model you drove with; its cockpit / halo camera asks for the full car)
     // the race-start film and the story films show the player's car up close: the full car while they run (Adi, Dec 12:
     // the light car's simplified body showed holes there). FilmCarNow swaps it in before a film is built, so the film
     // never holds the other model; the next frame after the film swaps back by itself (PickPlayerModel)
@@ -67,9 +67,9 @@ public partial class GameManager
     void PickPlayerModel()
     {
         ApplyCarCull();
-        // cockpit view: the part of the full car behind the driver's eyes is not drawn (CarCockpitTrim.cs); LOOK BACK, replays and every other view draw it all
+        // cockpit view: the part of the full car behind the driver's eyes is not drawn (CarCockpitTrim.cs); LOOK BACK and every other view draw it all (the replay's cockpit camera trims too)
         // (judged by where the camera really is, so the post-race / intro / TV cameras, which can leave camMode at 2, see the whole car)
-        if (model != null) model.CockpitTrim(camMode == 2 && !lookBack && cam != null && CarModel.AtCockpitEye(model.transform, cam.transform.position));
+        if (model != null) model.CockpitTrim((replaying ? replayCam == 2 : camMode == 2 && !lookBack) && cam != null && CarModel.AtCockpitEye(model.transform, cam.transform.position));
         if (model == null || lodOff) return;
         if (!lodReady)
         {
@@ -301,8 +301,8 @@ public partial class GameManager
         if (!(main > 0f)) return;
         FrameLog.FtValid = true; FrameLog.FtMain = main; FrameLog.FtRend = rend;
         FrameLog.FtGpu = (float)ftBuf[0].gpuFrameTime; FrameLog.FtWait = (float)ftBuf[0].cpuMainThreadPresentWaitTime;
-        // the CPU governor's hint: this frame's CPU work against the lock's frame time (racing only; menus idle)
-        if (!Paused && !replaying) Thermal.Hint((long)(Mathf.Max(main, rend) * 1e6f), (long)(1e9f / Mathf.Max(1, fpsLock)));
+        // the CPU governor's hint: this frame's CPU work against the lock's frame time (racing and the replay; menus idle)
+        if (!Paused) Thermal.Hint((long)(Mathf.Max(main, rend) * 1e6f), (long)(1e9f / Mathf.Max(1, fpsLock))); // (the replay too: it draws the race as heavily, and its video is filmed at the race's rate)
     }
     void FpsNo120()
     {
@@ -463,16 +463,10 @@ public partial class GameManager
         if (menuOpen != flMenuSeen) { flMenuSeen = menuOpen; if (menuOpen && (ui == null || !ui.Showing)) FrameLog.Mark('S'); }
         if (gfxLevel != flGfxSeen) { if (flGfxSeen >= 0) FrameLog.Mark('G'); flGfxSeen = gfxLevel; }
         // what grows in a race (round 3): replay poses, rivals with a damaged wing (their LODs are off: CarLod.cs)
-        FrameLog.Replay = recCount;
+        FrameLog.Replay = tape.Count;
         int dmg = 0; for (int i = 0; i < rivals.Count; i++) if (rivals[i].car.damage.WingsDamaged) dmg++;
         FrameLog.Damaged = dmg;
     }
 
     // ---------------------------------------------------------------- small no-garbage strings
-    readonly string[] replayCaps = new string[121];
-    string ReplayCaption(float secondsLeft)
-    {
-        int s = Mathf.Clamp(Mathf.RoundToInt(secondsLeft), 0, replayCaps.Length - 1);
-        return replayCaps[s] ??= s + " s"; // the "REPLAY" label is drawn beside it (GameManager.OnGUI)
-    }
 }

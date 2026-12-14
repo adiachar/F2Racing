@@ -137,7 +137,8 @@ namespace F2Online
                 if (!r.Ok)
                 {
                     if (r.NoNet) Set(MpState.NoNet, "No connection");
-                    else Set(MpState.NeedSignIn, r.Status == 429 ? "Too many sign-ins. Try again in a minute" : "Google sign-in failed. Try again");
+                    else Set(MpState.NeedSignIn, r.Status == 429 ? "Too many sign-ins. Try again in a minute"
+                        : r.NoNet ? "No connection. Try again" : "Google sign-in failed (server " + r.Status + "). Try again");
                     return;
                 }
                 // a fresh phone key for this account, so the next sign-ins are silent

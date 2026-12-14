@@ -164,6 +164,7 @@ namespace FormulaSim
         public int cutbacksPlanned, cutbacksMade, cutbackPasses, exitCovers;   // cutbacks planned / tried / passes made, exits covered (diagnostics)
         double pathCap = double.MaxValue, laneRate = 2.2;
         const double LaneLead = 1.2;      // m: the lane he is told to drive comes back towards the line at most this far ahead of the car (Racecraft)
+        const double ChaseLead = 1.5, ChaseGap = 1.5, ChaseK = 0.5;   // behind the player on a straight (s to my next braking zone, m behind his tail, 1/s)
         const double PlTr = 0.5, PlS0 = 0.8;   // behind the player: his reaction margin x this, the standing gap less this (m)
         bool held;                        // this think: held below his own speed by a car in his lane
         bool prepPass;                    // this think: lining up a pass on the straight (closing up in the tow)
@@ -177,6 +178,7 @@ namespace FormulaSim
         bool ersDefPl;                    // this think: the player is close behind and closing (he defends with the battery too)
         bool ersVsPlayer;                 // this think: the car he is attacking is the player (Adi: rivals use boost / OT on him)
         public int overtakesMade, defMoves, divesMade, attacksMade;   // completed passes, defensive moves, dives, attacks (diagnostics)
+        const double TowReach = 45, TowOff = 2.5, TowLead = 3.0, TowCurv = 0.0015;   // into the tow: this close behind (m), him this far off the racing line at most (m)
         const double FollowK = 0.8, FollowKPl = 0.6;   // the car ahead is expected to keep at least this share of the coming corner's slowest speed (a rival / the player)
         public readonly int[] attackEnds = new int[6];   // how attacks ended: 0 past him, 1 door closed, 2 not gaining, 3 dive without overlap, 4 gave way, 5 lost sight
         public int CraftMode => mode;
@@ -194,7 +196,17 @@ namespace FormulaSim
         double ACapMe(double v)
         {
             double q = 0.6125 * v * v; var c = car.cfg;
-            return ACap(v) * (c.mu * (9.81 + q * c.clA / c.mass)) / (RefCar.mu * (9.81 + q * RefCar.clA / RefCar.mass));
+            return ACap(v) * GripNow() * (c.mu * (9.81 + q * c.clA / c.mass)) / (RefCar.mu * (9.81 + q * RefCar.clA / RefCar.mass));
+        }
+        // ... and x the grip his tyres have now (Dec 13, the wet: 3 x the dry's rear-end bumps in a pack): the game's wet
+        // factor of the set fitted (wetGrip; the game's rain is not in cfg.mu) and the tyre temperature's share (colder in
+        // the rain, FormulaCar's own formula on the colder axle)
+        public double wetGrip = 1;
+        double GripNow()
+        {
+            if (double.IsNaN(car.tyreTF)) return wetGrip;
+            var cd = CompoundTable.Get(car.cfg.compound); double e = (Math.Min(car.tyreTF, car.tyreTR) - cd.opt) / cd.window;
+            return wetGrip * (e >= 0 ? 1 : Math.Max(0.75, 1 - car.cfg.tyreLoss * e * e));
         }
 
         // DRS (Rookie / Challenger cars, AiDriver OvertakeRule.Drs): armed, against seen car c whose wing is shut, the extra
@@ -465,8 +477,16 @@ namespace FormulaSim
                     if (vT < v) roomS += vT * vT / (2 * aF) - vT * vT / (2 * aL) + vT * Math.Max(0, trC + (v - vT) / aF - (vo - vT) / aL);
                 }
                 double vs = roomS <= 0 ? 0 : aF * (-trC + Math.Sqrt(trC * trC + 2 * roomS / aF));
+                // Adi, Dec 13 ("I pass a rival and take the line in front of him: he slows down"; PhysicsCheck fightback,
+                // CUTIN=7: in the 2 s after, the rival lifted in 36 % of the accelerating parts, capped at 230 km/h 8 m behind
+                // a player doing 234). The player ahead in my lane on a straight, not braking, no braking zone for me within
+                // ChaseLead s: his speed is safe at ChaseGap behind his gearbox, and a little more while further back, so I
+                // stay flat out in his tow. He brakes, or a braking zone comes: the safe-following speed as before.
+                bool chase = sPl[c] && (lap >= 2 || seen <= 2) && !noPass && !blueFlag && sAx[c] > -2 && gap > CarLen + 1.0 && brakeDist > v * ChaseLead;
+                if (chase) vs = Math.Max(vs, vo + ChaseK * (gap - CarLen - ChaseGap));
                 if (vs < speedCap)
                 {
+                    chaseFlat = chase;
                     // the player just ahead, closer than safe but pulling away and not braking (he has just passed me):
                     // ease back, a lift and a touch of brake (AiDriver: SoftT), not the hard braking for a car I am running
                     // into. Only him and not in the lap-1 crowd (PhysicsCheck Dec 9: for every car, or when closing too,
@@ -750,9 +770,22 @@ namespace FormulaSim
             }
             else
             {
-                // free: back to the line as before (the bounds below keep the room for the cars beside)
-                offsetTarget *= Math.Max(0, 1 - dt * 0.8);
-                WindowClamp(v);
+                // into the tow (Adi, Dec 13): on a straight, the nearest car ahead within reach of its slipstream and on or
+                // only slightly off the racing line (up to TowOff m): right behind him, where the tow is strongest, to set
+                // up the pass, rather than beside his wake on my own line. Well off the line he keeps his lane to himself:
+                // my own line (and past him on it)
+                int tw = -1; double tg = TowReach;
+                if (line.phase[idx] > 0 && !inBend && brakeDist > v * TowLead && (lap >= 2 || seen <= 2) && !noPass && !blueFlag)
+                    for (int c = 0; c < seen; c++) if (sGap[c] > CarLen && sGap[c] < tg) { tg = sGap[c]; tw = c; }
+                if (tw >= 0 && !sPl[tw]) tw = -1;   // (the player only: between rivals it changed nothing but cost the faster one his runs, 22 races)
+                if (tw >= 0 && Math.Abs(sDOff[tw]) <= TowOff && Math.Abs(sDOffT[tw] - sDOff[tw]) < 0.5 && Math.Abs(line.curv[sIdx[tw]]) < TowCurv
+                    && Math.Abs(line.curv[(idx + (int)(v * 1.5 / track.ds)) % N]) < TowCurv && Math.Abs(line.curv[(idx + (int)(v * 2.5 / track.ds)) % N]) < TowCurv) { offsetTarget = sDOff[tw]; WindowClamp(v, 1.0, 35, 4.5); }
+                else
+                {
+                    // free: back to the line as before (the bounds below keep the room for the cars beside)
+                    offsetTarget *= Math.Max(0, 1 - dt * 0.8);
+                    WindowClamp(v);
+                }
             }
             {
                 double roomN = Room(idx);

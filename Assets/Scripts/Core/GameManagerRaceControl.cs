@@ -32,8 +32,12 @@ public partial class GameManager
         if (raceLaps <= 0) return;
         int set = d.PlanRace(raceLaps, Weather.Index, k + 1 + mapIdx * 37);
         // the driver's speed profile was made for the weather's best set (tune.grip); another set grips a little differently
-        d.paceScale = System.Math.Sqrt(Weather.TrackFactor(set, 1) / Weather.TrackFactor(rivalSet, 1));
+        rcBaseGrip = rcPlanGrip = Weather.TrackFactor(rivalSet, 1);
+        d.paceScale = System.Math.Sqrt(Weather.TrackFactor(set, 1) / rcPlanGrip);
+        d.wetGrip = Weather.TrackFactor(set, 1);   // his safe-following distances count on the grip he has (AiRacecraft GripNow)
     }
+    // the grip the rivals were made with (the start's weather and its best set) and the grip their speed plan is for now
+    double rcBaseGrip = 1, rcPlanGrip = 1;
 
     void RcSetup()
     {
@@ -85,13 +89,19 @@ public partial class GameManager
         {
             var d = rivals[i]; if (d.setSerial == rcSetSeen[i]) continue;
             rcSetSeen[i] = d.setSerial;
-            d.paceScale = System.Math.Sqrt(Weather.TrackFactor(d.tyreSet, 1) / Weather.TrackFactor(rivalSet, 1));
+            d.paceScale = System.Math.Sqrt(Weather.TrackFactor(d.tyreSet, 1) / rcPlanGrip); d.wetGrip = Weather.TrackFactor(d.tyreSet, 1);
             var stripe = Weather.Stripe(d.tyreSet);
             if (i < rivalModels.Count && rivalModels[i] != null) rivalModels[i].SetStripe(stripe);
             if (i < rivalFar.Count && rivalFar[i] != null) rivalFar[i].SetStripe(stripe);
         }
         // the weather changed in the settings: the rivals on the wrong tyres box
-        if (Weather.Index != rcWeather) { rcWeather = Weather.Index; foreach (var d in rivals) d.SetWeather(rcWeather); }
+        // (AI lane, Dec 13) and every rival plans his speeds again for the new weather's grip: before, a rival on slicks kept
+        // his dry plan in the rain, and after his stop for wets drove 11 % over it. Only on the change, never per frame.
+        if (Weather.Index != rcWeather)
+        {
+            rcWeather = Weather.Index; rcPlanGrip = Weather.TrackFactor(Weather.BestSet(), 1);
+            foreach (var d in rivals) { d.Regrip(rcPlanGrip / rcBaseGrip); d.paceScale = System.Math.Sqrt(Weather.TrackFactor(d.tyreSet, 1) / rcPlanGrip); d.wetGrip = Weather.TrackFactor(d.tyreSet, 1); d.SetWeather(rcWeather); }
+        }
         if (raceCtl == null) { if (scModel != null) scModel.Show(false); return; }
         // track limits: one strike per lap with all four tyres off (the lap is deleted as before); none when pushed off
         // by another car (GameManagerProgress.cs: hit within 2 s)

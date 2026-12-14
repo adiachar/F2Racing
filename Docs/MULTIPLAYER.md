@@ -85,7 +85,8 @@ repo holds none. Without it `Mp.Ready` is false and the panel stays "coming soon
   Google ID token whose audience is the **web** client ID; `Online/MpGoogle.cs` calls it only when the button is
   tapped (a one-off waiter object hands the answer to the main thread). Web builds keep the guest sign-in.
 - Settings: repo variable `MP_GOOGLE_CLIENT_ID` (the web client ID; the build writes it as line 3); the server's
-  `GOOGLE_CLIENT_IDS` (same ID, `setup.sh`); and an **Android** OAuth client in the same Google Cloud project for
+  `GOOGLE_CLIENT_IDS` (`setup.sh`): the web **and** the Android client ID, comma separated (Nakama checks the token's
+  `azp`, which is the Android client: with only the web ID every sign-in failed, Dec 13); and an **Android** OAuth client in the same Google Cloud project for
   `com.adiachar.realgridgp` with each signing key's SHA-1: the cloud build's fixed key (secrets `F2_KEYSTORE_B64`,
   `F2_KEYSTORE_PASS`, `F2_KEY_ALIAS`, `F2_KEY_PASS`; without them test APKs use a throwaway key and Google says no)
   and Play's app-signing key (Play Console, App integrity).
