@@ -754,22 +754,25 @@ public static class UiKit
     // Draws the masthead and returns the item tapped (NavPlay / NavDriver / NavSettings / NavHome) or NavNone.
     // active: the nav item of this page (NavNone: none lit). nav = false: the brand only (session screens, a paused
     // race), with an optional caption on the right instead (a grey pill).
-    // BrandLogo: set by a page just before its Masthead call (the Mode step) for the big RGG logo (Resources/Ui/UiLogo.png, the
-    // new two-tone logo) in place of the small wordmark; read and cleared here, so no other page gets it
+    // BrandLogo: set by a page just before its Masthead call (the Mode step) for the big wordmark in place of the small one;
+    // read and cleared here, so no other page gets it
     public static bool BrandLogo;
-    static Texture2D logoTex;
     public static int Masthead(Frame f, int active, bool nav = true, string caption = null)
     {
         int hit = NavNone; float y = f.safe.y, cy = y + U(28);
         bool big = BrandLogo; BrandLogo = false;
-        if (big && logoTex == null) logoTex = Resources.Load<Texture2D>("Ui/UiLogo");
-        if (big && logoTex != null)
+        if (big)
         {
-            // centred on the nav pill, clear of the step row under it (Dec 13: the first one touched the screen top and the steps)
-            float lh = U(44), lw = lh * logoTex.width / logoTex.height;
-            var lr = new Rect(f.x0 - U(2), y + U(28) - lh * 0.5f, lw, lh);
-            if (nav && Press(lr, true, out float lp)) hit = NavHome;
-            if (Event.current.type == EventType.Repaint) GUI.DrawTexture(lr, logoTex, ScaleMode.StretchToFill, true);
+            // (Adi, Dec 14: option C) the wordmark, big: REAL, a slanted accent bar, GRID GP (type only: sharp at any size)
+            const float bs = 21f;
+            float a0 = Width(BrandA, HeavyItalic, bs), b0 = Width(BrandB, HeavyItalic, bs), sh = U(bs * 0.74f), sw = U(bs * 0.17f) + SlantW(sh, 14f);
+            float tot = a0 + U(5) + sw + U(5) + b0, bm = 0f;
+            if (nav && Press(new Rect(f.x0 - U(8), y + U(4), tot + U(16), U(48)), true, out bm)) hit = NavHome;
+            Color bcol = Color.Lerp(Fg, Red, bm);
+            float ty = cy - U(16);
+            Text(new Rect(f.x0, ty, a0 + U(4), U(32)), BrandA, HeavyItalic, bs, bcol);
+            Slant(new Rect(f.x0 + a0 + U(5), cy - sh * 0.5f + U(1), sw, sh), Team, 14f);
+            Text(new Rect(f.x0 + a0 + U(10) + sw, ty, b0 + U(4), U(32)), BrandB, HeavyItalic, bs, bcol);
             if (nav)
             {
                 int tb = PillTabsTap(new Rect(f.x1, cy - U(15), 0f, U(30)), NavNames, active, NavSize, true, true, KeyNavPill);
