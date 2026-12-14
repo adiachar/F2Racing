@@ -1049,13 +1049,13 @@ public static class EnvTex
     static Texture2D cLandMacro; static Vector3 cMacroSun;
     public static Texture2D LandMacro(Vector3 towardsSun)
     {
-        // the sun in the tile's frame (Baked.shader F2_LAND: u = 0.8 x - 0.6 z, v = 0.6 x + 0.8 z), its height kept
-        // over 10 degrees (a lower sun would leave only the rims lit); the old fixed light: (0.5, 0.6, 0.62)
-        Vector3 to = towardsSun.sqrMagnitude > 1e-6f ? towardsSun.normalized : new Vector3(0.76f, 0.62f, 0.18f);
-        float hl = Mathf.Sqrt(to.x * to.x + to.z * to.z);
-        float el = Mathf.Max(Mathf.Atan2(to.y, hl), 10f * Mathf.Deg2Rad), ch = Mathf.Cos(el), sh = Mathf.Sin(el);
-        float lu = 0f, lv = 0f;
-        if (hl > 1e-3f) { lu = (0.8f * to.x - 0.6f * to.z) / hl * ch; lv = (0.6f * to.x + 0.8f * to.z) / hl * ch; }
+        // the sun's side in the tile's frame (Baked.shader F2_LAND: u = 0.8 x - 0.6 z, v = 0.6 x + 0.8 z); the light's
+        // height stays the old one (0.62 up, 0.78 across), so the woods keep their brightness: the land's bake already
+        // darkens a low sun, only the lit side turns. The old fixed light: (0.5, 0.6, 0.62)
+        float hl = Mathf.Sqrt(towardsSun.x * towardsSun.x + towardsSun.z * towardsSun.z);
+        float lu = 0f, lv = 0f, sh = 0.62f;
+        if (hl > 1e-3f) { lu = (0.8f * towardsSun.x - 0.6f * towardsSun.z) / hl * 0.78f; lv = (0.6f * towardsSun.x + 0.8f * towardsSun.z) / hl * 0.78f; }
+        else sh = 1f; // (no sun side: lit from straight above)
         var key = new Vector3(lu, lv, sh);
         if (cLandMacro != null && (key - cMacroSun).sqrMagnitude < 4e-4f) return cLandMacro; // (within ~1 degree)
         if (cLandMacro != null) { Bytes -= cLandMacro.width * cLandMacro.height * 4 * 4 / 3; Object.Destroy(cLandMacro); } // (the last circuit's)
