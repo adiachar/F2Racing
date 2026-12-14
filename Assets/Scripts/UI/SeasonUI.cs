@@ -593,14 +593,27 @@ public sealed class SeasonUI
         UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);
         float iw = Inner(r), y = r.y + U(10), lx = Lean(r, y + U(6)) + U(14);
         UiKit.Kicker(new Rect(lx, y, iw, U(12)), "Standings", 7.6f);
+        // DRIVERS / TEAMS (the hub's two tables, one at a time) and All (the full tables)
+        float x = lx;
+        for (int i = 0; i < 2; i++)
+        {
+            string nm = i == 0 ? "DRIVERS" : "TEAMS"; float w = UiKit.Width(nm, UiKit.HeavyItalic, 8.6f) + U(10);
+            var tr = new Rect(x, y + U(15), w, U(18));
+            if (UiKit.Press(new Rect(tr.x, tr.y - U(10), tr.width, U(38)), true, out float _)) hubTeams = i == 1;
+            bool on = hubTeams == (i == 1);
+            if (on) UiKit.Slant(tr, UiKit.Chosen);
+            UiKit.Text(tr, nm, UiKit.HeavyItalic, 8.6f, on ? UiKit.Fg : UiKit.InkSub, TextAnchor.MiddleCenter);
+            x += w + U(3);
+        }
         float aw = UiKit.LinkWidth("All", null, 9.5f) + U(14);
-        if (UiKit.Link(new Rect(lx, y + U(12), aw, U(26)), "All  \u203a", null, true, 9.5f, TextAnchor.MiddleLeft)) { full = true; tab = 0; }
+        if (UiKit.Link(new Rect(x + U(4), y + U(10), aw, U(28)), "All  \u203a", null, true, 9.5f, TextAnchor.MiddleLeft)) { full = true; tab = hubTeams ? 1 : 0; }
         float rx = r.xMax - UiKit.SlantW(U(30), UiKit.SkewPanel) - U(14);
         UiKit.Text(new Rect(rx - iw, y - U(4), iw, U(34)), statPos, UiKit.HeavyItalic, 28f, UiKit.Fg, TextAnchor.MiddleRight);
         UiKit.Text(new Rect(rx - iw, y + U(28), iw, U(12)), statPts, UiKit.Heavy, 8f, UiKit.InkSub, TextAnchor.MiddleRight);
         float top = y + U(44);
         UiKit.Text(new Rect(Lean(r, top + U(5)) + U(14), top - U(2), iw, U(12)), statGap, UiKit.Body, UiKit.Fit(statGap, UiKit.Body, 8f, iw, 6f), UiKit.InkSub);
         top += U(14);
+        if (hubTeams) { TeamsList(r, top, iw); return; }
         int n = colDrivers.Count;
         float rh = Mathf.Min(U(19), (r.yMax - U(8) - top) / Mathf.Max(1, n)), fs = Mathf.Clamp(rh / U(1) * 0.55f, 7.5f, 10.5f);
         for (int k = 0; k < n; k++)
@@ -615,11 +628,33 @@ public sealed class SeasonUI
         }
     }
 
+    bool hubTeams;
+    // the teams' top three + yours + the rival team (tagged RIVAL), in the standings tile
+    void TeamsList(Rect r, float top, float iw)
+    {
+        var d = Season.Data;
+        int n = colTeams.Count;
+        float rh = Mathf.Min(U(19), (r.yMax - U(8) - top) / Mathf.Max(1, n)), fs = Mathf.Clamp(rh / U(1) * 0.55f, 7.5f, 10.5f);
+        for (int k = 0; k < n; k++)
+        {
+            int i = colTeams[k], t = ts[i]; bool me = t == d.team, rv = t == d.rivalTeam;
+            float ry = top + k * rh, x0 = Lean(r, ry + rh * 0.5f) + U(10), w = iw + U(6);
+            if (me) UiKit.Slant(new Rect(x0 - U(4), ry + U(1), w + U(4), rh - U(2)), UiKit.ChosenPanel, UiKit.SkewPanel);
+            UiKit.Text(new Rect(x0 + U(2), ry, U(18), rh), colTeamPos[k], UiKit.HeavyItalic, fs, i < 3 || me ? UiKit.Fg : UiKit.InkSub);
+            TeamMark(x0 + U(18), ry, rh, Season.TeamColour(t));
+            string nm = Season.Teams[t];
+            float nfs = UiKit.Fit(nm, UiKit.Medium, fs, w - U(110), 7f);
+            UiKit.Text(new Rect(x0 + U(30), ry, w - U(60), rh), nm, me ? UiKit.Heavy : UiKit.Medium, nfs, UiKit.Fg);
+            if (rv) { float tw = UiKit.Width(nm, me ? UiKit.Heavy : UiKit.Medium, nfs), rw2 = UiKit.StampWidth("RIVAL", 6.5f); UiKit.Stamp(new Rect(x0 + U(36) + tw, ry + rh * 0.5f - U(6), rw2, U(12)), "RIVAL", UiKit.Chosen, UiKit.Fg, 6.5f); }
+            UiKit.Text(new Rect(x0, ry, w - U(4), rh), teamPts[i], UiKit.HeavyItalic, fs, UiKit.Fg, TextAnchor.MiddleRight);
+        }
+    }
+
     void GoalsTile(Rect r, bool over)
     {
         UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);
-        float pad = UiKit.SlantW(r.height, UiKit.SkewPanel) * 0.5f + U(12);
-        GoalsColumn(new Rect(r.x + pad, r.y + U(10), r.width - 2f * pad, r.height - U(14)), over);
+        float sl = UiKit.SlantW(r.height, UiKit.SkewPanel), pad = sl * 0.5f + U(12);
+        GoalsColumn(new Rect(r.x + pad, r.y + U(10), r.width - pad - sl - U(10), r.height - U(14)), over);
     }
 
     // the hub's action row on this screen: sub-lines on or off and a type scale, so Back, the black blocks and the
@@ -656,7 +691,7 @@ public sealed class SeasonUI
             {
                 Box(new Rect(a.x, y + rh * 0.5f - bs * 0.5f, bs, bs), i < rgState.Length ? rgState[i] : Career.Open);
                 string t = d.goals[i].text;
-                UiKit.Text(new Rect(a.x + bs + U(8), y, a.width - bs - U(8), rh), t, UiKit.Medium, UiKit.Fit(t, UiKit.Medium, fs, a.width - bs - U(10), 7f), UiKit.Fg);
+                UiKit.Text(new Rect(a.x + bs + U(8), y, a.width - bs - U(8), rh), t, UiKit.Medium, UiKit.Fit(t, UiKit.Medium, fs, a.width - bs - U(10), 5.6f), UiKit.Fg);
             }
             y += U(6);
         }
@@ -665,50 +700,7 @@ public sealed class SeasonUI
         {
             Box(new Rect(a.x, y + rh * 0.5f - bs * 0.5f, bs, bs), sgState[i]);
             string t = sgText[i];
-            UiKit.Text(new Rect(a.x + bs + U(8), y, a.width - bs - U(8), rh), t, UiKit.Medium, UiKit.Fit(t, UiKit.Medium, fs, a.width - bs - U(10), 7f), sgState[i] == Career.Failed ? UiKit.InkMuted : UiKit.Fg);
-        }
-    }
-
-    void DriversColumn(Rect a)
-    {
-        Head(new Rect(a.x, a.y, a.width * 0.6f, U(14)), "Drivers");
-        float aw = UiKit.LinkWidth("All", null, 10f) + U(16);
-        if (UiKit.Link(new Rect(a.xMax - aw, a.y - U(14), aw, U(40)), "All  ›", null, true, 10f, TextAnchor.MiddleRight)) { full = true; tab = 0; }
-        HeadRule(a.x, a.xMax, a.y + U(15));
-        int n = colDrivers.Count;
-        float rh = Mathf.Min(U(20), (a.height - U(36)) / Mathf.Max(1, n)), fs = Mathf.Clamp(rh / U(1) * 0.55f, 8.5f, 11f), y = a.y + U(18);
-        for (int k = 0; k < n; k++)
-        {
-            int i = colDrivers[k], id = st[i]; bool me = id == 0;
-            if (k > 0 && colDrivers[k] != colDrivers[k - 1] + 1) UiKit.Hair(a.x + U(8), a.xMax - U(8), y + U(1), UiKit.PaperTrack);
-            UiKit.PaperRow(new Rect(a.x, y, a.width, rh), me);
-            UiKit.Text(new Rect(a.x + U(9), y, U(22), rh), colDrvPos[k], UiKit.HeavyItalic, fs, i < 3 ? UiKit.Fg : UiKit.InkSub);
-            TeamMark(a.x + U(28), y, rh, Season.Colour(id));
-            string nm = Season.Name(id);
-            UiKit.Text(new Rect(a.x + U(40), y, a.width - U(80), rh), nm, me || id == Season.RivalId ? UiKit.Heavy : UiKit.Medium, fs, UiKit.Fg);
-            UiKit.Text(new Rect(a.x, y, a.width - U(4), rh), drvPts[i], UiKit.HeavyItalic, fs, UiKit.Fg, TextAnchor.MiddleRight);
-            y += rh;
-        }
-    }
-
-    void TeamsColumn(Rect a)
-    {
-        var d = Season.Data;
-        Head(new Rect(a.x, a.y, a.width, U(14)), "Teams"); HeadRule(a.x, a.xMax, a.y + U(15));
-        int n = colTeams.Count;
-        float rh = Mathf.Min(U(20), (a.height - U(36)) / Mathf.Max(1, n)), fs = Mathf.Clamp(rh / U(1) * 0.55f, 8.5f, 11f), y = a.y + U(18);
-        for (int k = 0; k < n; k++)
-        {
-            int i = colTeams[k], t = ts[i]; bool me = t == d.team, rv = t == d.rivalTeam;
-            UiKit.PaperRow(new Rect(a.x, y, a.width, rh), me);
-            UiKit.Text(new Rect(a.x + U(9), y, U(22), rh), colTeamPos[k], UiKit.HeavyItalic, fs, i < 3 ? UiKit.Fg : UiKit.InkSub);
-            TeamMark(a.x + U(28), y, rh, Season.TeamColour(t));
-            string nm = Season.Teams[t];
-            float nfs = UiKit.Fit(nm, UiKit.Medium, fs, a.width - U(110), 7f);
-            UiKit.Text(new Rect(a.x + U(40), y, a.width - U(80), rh), nm, me ? UiKit.Heavy : UiKit.Medium, nfs, UiKit.Fg);
-            if (rv) { float tw = UiKit.Width(nm, me ? UiKit.Heavy : UiKit.Medium, nfs), rw2 = UiKit.StampWidth("RIVAL", 6.5f); UiKit.Stamp(new Rect(a.x + U(46) + tw, y + rh * 0.5f - U(6), rw2, U(12)), "RIVAL", UiKit.Chosen, UiKit.Fg, 6.5f); }
-            UiKit.Text(new Rect(a.x, y, a.width - U(4), rh), teamPts[i], UiKit.HeavyItalic, fs, UiKit.Fg, TextAnchor.MiddleRight);
-            y += rh;
+            UiKit.Text(new Rect(a.x + bs + U(8), y, a.width - bs - U(8), rh), t, UiKit.Medium, UiKit.Fit(t, UiKit.Medium, fs, a.width - bs - U(10), 5.6f), sgState[i] == Career.Failed ? UiKit.InkMuted : UiKit.Fg);
         }
     }
 

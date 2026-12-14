@@ -80,7 +80,7 @@ public sealed partial class MenuUI
         LevelTile(new Rect(x0, by, lw, lh1 - gap * 0.5f));
         RewardsTile(new Rect(x0, by + lh1 + gap * 0.5f, lw, bh - lh1 - gap * 0.5f));
         float rx0 = x0 + lw + U(14), RW = x1 - rx0;
-        float dh = Mathf.Round(bh * 0.6f), wy = by + dh + gap;
+        float dh = Mathf.Round(bh * 0.54f), wy = by + dh + gap;
         Order(Challenges.Daily, ordD); Order(Challenges.Weekly, ordW);
         float dsl = UiKit.SlantW(dh, sk8), dcw = (RW + 2f * (dsl - gap)) / 3f;
         for (int i = 0; i < Challenges.Count; i++)
@@ -105,7 +105,7 @@ public sealed partial class MenuUI
         float iw = r.width - UiKit.SlantW(r.height, sk) - U(26);
         float y = r.y + U(12);
         UiKit.Kicker(new Rect(LeanL(r, y + U(7)) + U(14), y, iw, U(14)), "Your level", 8.2f);
-        y += U(18);
+        y += U(14);
         UiKit.Text(new Rect(LeanL(r, y + U(14)) + U(13), y, iw + U(8), U(30)), chLvl, UiKit.HeavyItalic, UiKit.Fit(chLvl, UiKit.HeavyItalic, 22f, iw, 14f), UiKit.Fg);
         y = r.yMax - U(34);
         UiKit.Meter(new Rect(LeanL(r, y) + U(14), y, iw * 0.92f, Mathf.Max(2f, Mathf.Round(U(3.5f)))), MenuProfile.XpFrac, UiKit.Fg);
@@ -154,7 +154,7 @@ public sealed partial class MenuUI
         string state = claimed ? "\u2713  CLAIMED" : done ? "\u2713  DONE" : null;
         if (state != null) UiKit.Text(new Rect(kx, y, iw, U(14)), state, UiKit.Heavy, 7.4f, claimed ? UiKit.InkSub : ChGreen, TextAnchor.MiddleRight);
         y += U(22);
-        float is0 = Mathf.Min(U(30), (r.height - U(120)) * 0.6f + U(14));
+        float is0 = Mathf.Clamp(r.height - U(96), U(18), U(30));
         ChIcon(new Rect(LeanL(r, y + is0 * 0.5f) + U(12), y, is0, is0), done ? IcCheck : it.kind, claimed ? UiKit.InkSub : done ? ChGreen : UiKit.Fg);
         // the title (up to two lines) sits above the bar row; the reward row at the bottom
         float ry = r.yMax - U(26), my = ry - U(14), ty = my - U(34);
@@ -203,7 +203,7 @@ public sealed partial class MenuUI
         ChIcon(new Rect(r.x, r.center.y - is0 * 0.5f, is0, is0), done ? IcCheck : it.kind, claimed ? UiKit.InkSub : done ? ChGreen : UiKit.InkSoft);
         float x = r.x + is0 + U(7), rw = U(70), tw = r.width - (x - r.x) - rw - U(8);
         float tw1 = tw * 0.58f;
-        UiKit.Text(new Rect(x, r.y, tw1, r.height), it.title, UiKit.HeavyItalic, UiKit.Fit(it.title, UiKit.HeavyItalic, 10.5f, tw1, 7f), ink);
+        UiKit.Text(new Rect(x, r.y, tw1, r.height), it.title, UiKit.HeavyItalic, UiKit.Fit(it.title, UiKit.HeavyItalic, Mathf.Min(10f, r.height / U(1) * 0.55f), tw1, 6.5f), ink);
         float mx = x + tw1 + U(8), mw = tw - tw1 - U(8) - U(34), frac = it.target > 0 ? (float)it.prog / it.target : 0f;
         if (mw > U(12)) UiKit.Meter(new Rect(mx, r.center.y - U(1.5f), mw, Mathf.Max(2f, Mathf.Round(U(3f)))), frac, done ? ChGreen : UiKit.Fg);
         UiKit.Text(new Rect(mx + Mathf.Max(0f, mw) + U(5), r.y, U(34), r.height), it.count, UiKit.HeavyItalic, 8.2f, UiKit.InkSoft);

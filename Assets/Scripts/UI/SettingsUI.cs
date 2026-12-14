@@ -477,7 +477,10 @@ public sealed class SettingsUI
         {
             phoneName = UiKit.Upper(SystemInfo.deviceModel ?? "This device");
             int hz = Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
-            phoneSub = SystemInfo.graphicsDeviceName + (hz > 0 ? "  \u00b7  " + hz + " Hz screen" : "");
+            string gpu = SystemInfo.graphicsDeviceName ?? "";
+            int cut = gpu.IndexOf('('); if (cut > 3) gpu = gpu.Substring(0, cut).TrimEnd(' ', ',');
+            if (gpu.Length > 26) gpu = gpu.Substring(0, 26).TrimEnd() + "\u2026";
+            phoneSub = gpu + (hz > 0 ? "  \u00b7  " + hz + " Hz screen" : "");
         }
         // THIS PHONE: the graphics tab's first three rows (level, frame rate, 3D resolution)
         int g = 4 < n ? 4 : n - 1, k = 0;
