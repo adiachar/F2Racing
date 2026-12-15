@@ -2196,6 +2196,7 @@ public static partial class RealWorld
             cand.Add(new TCand { x = x, z = z, h = D.tH[i], pr = d - 150f, src = 0 });
         }
         var rnd = new System.Random(11);
+        int unxT = 0, unzT = 0; float[] urbT = sty.urban ? UrbanMap(out unxT, out unzT) : null;
         for (int j = 0; j < gnz - 1; j++)
             for (int i = 0; i < gnx - 1; i++)
             {
@@ -2227,6 +2228,10 @@ public static partial class RealWorld
                 }
                 bool copse = sty.copses > 0f && kind == 3 && LawnPoly(id); // (the circuit's grounds: copses, RealWorldAerial.cs)
                 if (copse) p = CopseChance(x, z, d);
+                // a dense city (Monaco): its unbuilt, unpaved lots are gardens and pine groves (Adi: more trees; the
+                // photos: green between all the blocks), out to 350 m
+                if (urbT != null && p < 0.35f && d < 400f && (kind == 0 || kind == 2 || kind == 3 || kind == 6) && !Flagged(x, z)
+                    && UrbanAt(urbT, unxT, unzT, x, z) < 0.3f) { p = d < 150f ? 0.6f : 0.4f; src = 2; }
                 // gardens: trees round the buildings near the circuit (a house alone in a bare field looks dropped there)
                 if (!copse && p < 0.3f && d < 380f && !Flagged(x, z) && (Built(x + 9f, z) || Built(x - 9f, z) || Built(x, z + 9f) || Built(x, z - 9f))) { p = 0.4f; src = 2; }
                 // street circuits: the steep banks next to the track (terraces under the roads above, e.g. Monaco's Tabac) are
@@ -3497,7 +3502,7 @@ public static partial class RealWorld
                     float u = Smooth((UrbanAt(urb, unx, unz, x, z) - 0.06f) / 0.1f);
                     if (street && u < 1f)
                     {
-                        float nr = Smooth((95f - Dist(x, z)) / 40f);
+                        float nr = Smooth((60f - Dist(x, z)) / 25f);
                         if (nr > 0f)
                         {
                             // (not the steep banks: those stay maquis and garden terraces, below)
@@ -3510,7 +3515,8 @@ public static partial class RealWorld
                     {
                         // light limestone paving and pale concrete, asphalt lanes and darker worn patches (n1 ~5 m, n2 slow)
                         float pv = Smooth((n2 - 0.45f) / 0.2f);
-                        Color pc0 = Color.Lerp(C(0.47f, 0.46f, 0.45f).linear, C(0.70f, 0.66f, 0.60f).linear, pv) * (0.9f + 0.18f * n1);
+                        // (grey, not beige: Adi, from above the warm stone read as yellow ground)
+                        Color pc0 = Color.Lerp(C(0.42f, 0.42f, 0.43f).linear, C(0.60f, 0.60f, 0.59f).linear, pv) * (0.9f + 0.18f * n1);
                         c = Color.Lerp(c, pc0, u);
                         if (u > 0.5f) { a = 0; paved = true; }
                     }
@@ -3527,7 +3533,7 @@ public static partial class RealWorld
                     if (st > 0f)
                     {
                         // (patchy: ~40 % pale limestone shows between the scrub, and the scrub a dusty grey-green, not lawn)
-                        float sc = sty.urban ? st * Smooth((0.6f * n1 + 0.4f * n2 - 0.3f) / 0.25f) // (clumps ~5-40 m, not km-wide blobs)
+                        float sc = sty.urban ? st * Smooth((0.6f * n1 + 0.4f * n2 - 0.18f) / 0.22f) // (clumps ~5-40 m, not km-wide blobs; mostly covered)
                                              : st * Smooth((0.35f * n1 + 0.65f * n2 - 0.42f) / 0.3f);
                         Color mq = Color.Lerp(leafA, leafB, n1) * (0.8f + 0.2f * n2);
                         float mg = (mq.r + mq.g + mq.b) * (1f / 3f);

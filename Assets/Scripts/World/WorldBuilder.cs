@@ -11,6 +11,9 @@ public static class WorldBuilder
     // playground: 800 x 480 m pad south of the circuit (same place as the web version)
     public static Rect Pad = new Rect(250 - 400, -560 - 240, 800, 480); // placed next to each circuit in Build
     public static Vector2 PadStart => new Vector2(Pad.xMin + 40, Pad.center.y);
+    // the playground's pad and its markings (one object): shown only in the playground (GameManager.LoadMap)
+    static GameObject PadRoot;
+    public static void ShowPad(bool on) { if (PadRoot != null && PadRoot.activeSelf != on) PadRoot.SetActive(on); }
 
     static Material baseMat;
     // true when Road.shader draws the road (asphalt, rubber, lines, kerbs, grid); Scenery.Rubber then adds no overlay
@@ -1347,25 +1350,30 @@ public static class WorldBuilder
         if (Trackside.Late == null) Trackside.Late = new GameObject("TracksideLate");
         Environment.Props(t, root, Trackside.Late.transform);
 
-        // playground pad + skidpad rings + distance boards + slalom cones
+        // playground pad + skidpad rings + distance boards + slalom cones, under one object (PadRoot) that GameManager
+        // shows only in the playground (ShowPad): an 800 x 480 m grey square beside the circuit showed in every aerial
+        // and overview shot (Dec 14). It is still built with every world (the playground reuses the circuit's world, and
+        // the land, trees and scenery keep clear of it as before: nothing else changes), just hidden outside it.
         {
+            var padRoot = new GameObject("PlaygroundPad"); padRoot.transform.SetParent(root, false); PadRoot = padRoot;
+            var proot = padRoot.transform;
             var pad = GameObject.CreatePrimitive(PrimitiveType.Quad); Object.Destroy(pad.GetComponent<Collider>());
-            pad.name = "Playground"; pad.transform.SetParent(root);
+            pad.name = "Playground"; pad.transform.SetParent(proot);
             pad.transform.position = new Vector3(Pad.center.x, 0.03f, Pad.center.y); pad.transform.rotation = Quaternion.Euler(90, 0, 0);
             pad.transform.localScale = new Vector3(Pad.width, Pad.height, 1);
             var pm = Mat(Color.white, AsphaltTex(), 0.15f); pm.mainTextureScale = new Vector2(Pad.width / 8, Pad.height / 8);
             pad.GetComponent<MeshRenderer>().sharedMaterial = pm;
             var paint = Mat(new Color(0.95f, 0.95f, 0.93f));
             var sk = new Vector2(Pad.xMax - 110, Pad.center.y);
-            foreach (float rad in new[] { 30f, 50f }) Ring(root, sk, rad, paint);
-            Box(root, new Vector3(PadStart.x, 0.04f, PadStart.y), new Vector3(0.6f, 0.01f, 20), paint);
+            foreach (float rad in new[] { 30f, 50f }) Ring(proot, sk, rad, paint);
+            Box(proot, new Vector3(PadStart.x, 0.04f, PadStart.y), new Vector3(0.6f, 0.01f, 20), paint);
             for (int d = 100; d <= 560; d += 10)
-                Box(root, new Vector3(PadStart.x + d, 0.04f, Pad.center.y - 14), new Vector3(d % 50 == 0 ? 0.5f : 0.2f, 0.01f, d % 50 == 0 ? 10 : 4), paint);
+                Box(proot, new Vector3(PadStart.x + d, 0.04f, Pad.center.y - 14), new Vector3(d % 50 == 0 ? 0.5f : 0.2f, 0.01f, d % 50 == 0 ? 10 : 4), paint);
             var cone = Mat(new Color(1f, 0.48f, 0.1f));
             for (int i = 0; i < 30; i++)
             {
                 var c = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Object.Destroy(c.GetComponent<Collider>());
-                c.transform.SetParent(root); c.transform.position = new Vector3(Pad.center.x - 300 + i * 15, 0.375f, Pad.center.y + 120);
+                c.transform.SetParent(proot); c.transform.position = new Vector3(Pad.center.x - 300 + i * 15, 0.375f, Pad.center.y + 120);
                 c.transform.localScale = new Vector3(0.45f, 0.375f, 0.45f); c.GetComponent<MeshRenderer>().sharedMaterial = cone;
             }
         }
