@@ -438,6 +438,8 @@ public class DebugShots : MonoBehaviour
         if (rv.Length >= 4) Grade.PaintRoll = new Vector4(rv[0], rv[1], rv[2], rv[3]);
         Grade.FogKeepOn = Get(q, "fogkeep", "1") != "0";
         LightBake.CrownK = GetF(q, "crown", LightBake.CrownK); { float[] cl = Floats(Get(q, "cardl", "")); if (cl.Length >= 3) LightBake.CardLight = new Vector4(cl[0], cl[1], cl[2], cl.Length >= 4 ? cl[3] : 0f); } LightBake.CrownOwn = Get(q, "crownown", "1") != "0"; LightBake.CardEven = GetF(q, "cardeven", LightBake.CardEven);
+        Sky.SoftDay = Get(q, "softday", "1") != "0"; // softday=0: the afternoon's sky, haze and colour as before Dec 15
+        if (Get(q, "look", "1") == "0") { Sky.SoftDay = false; LightBake.CrownOwn = false; LightBake.CardLight = new Vector4(1f, 1f, 0f, 0f); LightBake.CardEven = 0f; } // look=0: all of the Dec 15 look pass off (A/B)
         LandShadowPrint.On = Get(q, "landshp", "1") != "0"; // (0: the land's tree / building shadows from the vertex bake, as before)
         float[] lt = Floats(Get(q, "landtrace", "")); // (x,z: log every printed shadow shape that can reach that world point)
         LandShadowPrint.Trace = lt.Length >= 2; if (lt.Length >= 2) { LandShadowPrint.TraceX = lt[0]; LandShadowPrint.TraceZ = lt[1]; }

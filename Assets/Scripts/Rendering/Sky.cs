@@ -176,6 +176,17 @@ public class Sky : MonoBehaviour
     // share (added), its exposure x, the horizon band's strength x and its height x. LookAir: the aerial haze's strength x
     // and density x, the fog's start x and end x.
     public static Vector4 LookSky = new Vector4(0f, 1f, 1f, 1f), LookAir = Vector4.one;
+    // SoftDay (Adi, Dec 15: the picture reads as a cartoon): the afternoon's sky and air against photos of a sunny day
+    // at a circuit. The photo sky's blue was twice as saturated as a real one (0.53 against 0.29) and its clouds clipped
+    // to white, and woods a kilometre off kept their near colour (real ones are well into the blue of the air). So in
+    // the dry afternoon: the sky a third of the way to grey and 4 % down, the pale band at the horizon half as high
+    // again, twice the aerial haze at 1.5 x its density, the fog from 0.75 x its start, colour x 0.93. All of it is
+    // values pushed at load or when the weather changes, nothing per frame; it fades out as the rain closes in (the wet
+    // look is as it was) and the morning, evening and night keep theirs. DebugShots softday=0: as before.
+    public static bool SoftDay = true;
+    static float Soft(float k) => Soft(k, Weather.Wetness);
+    static float Soft(float k, float w) => SoftDay && tod == TimeOfDay.Kind.Afternoon ? Mathf.Lerp(k, 1f, Mathf.Clamp01(w * 1.5f)) : 1f;
+    static GradeLook GradeFor(float w) { var g = Grade.Wetted(dryGrade, w); g.sat *= Soft(0.93f, w); return g; }
 
     // ---------------------------------------------------------------- the sky light's direction (cars, drivers, people)
     // A clear sky is not the same brightness all round: the half on the sun's side (the glow round the sun, the bright
@@ -307,7 +318,7 @@ public class Sky : MonoBehaviour
     {
         if (!haveLook) return;
         var k = Wetted(dryLook, w);
-        Grade.Push(Grade.Wetted(dryGrade, w));
+        Grade.Push(GradeFor(w));
         SkyAndFog(k);
         if (cloudMat != null) CloudParams(k);
         SunFor(w);
@@ -340,7 +351,7 @@ public class Sky : MonoBehaviour
             default:                     strength = 0.22f; sunW = 0.35f; break; // (was 0.10: far woods kept their near green)
         }
         float w = Weather.Wetness;
-        strength *= (hazeForest ? 1.3f : 1f) * (1f - 0.5f * w) * LookAir.x; sunW *= 1f - w;
+        strength *= (hazeForest ? 1.3f : 1f) * (1f - 0.5f * w) * Soft(2f) * LookAir.x; sunW *= 1f - w;
         var warm = new Color(Mathf.Min(k.fog.r * 1.10f, 1f), Mathf.Min(k.fog.g * 0.92f, 1f), Mathf.Min(k.fog.b * 0.70f, 1f), 1f);
         warm = Color.Lerp(warm, new Color(1f, 0.78f, 0.52f), tod == TimeOfDay.Kind.Evening ? 0.5f : 0.15f);
         var lin = Grade.FogKeep(warm).linear;
@@ -348,7 +359,7 @@ public class Sky : MonoBehaviour
         Shader.SetGlobalVector("_F2HazeCol", new Vector4(lin.r, lin.g, lin.b, 1f));
         // density 1/1100 m: ~5 % at 400 m, ~10 % at 1 km on top of the linear fog (which only starts at ~350 m), so the
         // layers between 200 m and the horizon (stands, tree lines, far woods) separate by their tone
-        Shader.SetGlobalVector("_F2HazeP", new Vector4(LookAir.y / 1100f, height, strength, 0f));
+        Shader.SetGlobalVector("_F2HazeP", new Vector4(Soft(1.5f) * LookAir.y / 1100f, height, strength, 0f));
     }
 
     static void SkyAndFog(Look k)
@@ -361,7 +372,7 @@ public class Sky : MonoBehaviour
         }
         // (the fog and haze colours were tuned under the old tone curve: Grade.FogKeep gives the same colour on screen)
         RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = Grade.FogKeep(k.fog);
-        RenderSettings.fogStartDistance = k.fogStart * LookAir.z; RenderSettings.fogEndDistance = k.fogEnd * LookAir.w;
+        RenderSettings.fogStartDistance = k.fogStart * Soft(0.75f) * LookAir.z; RenderSettings.fogEndDistance = k.fogEnd * Soft(0.9f) * LookAir.w;
         var cam = Camera.main; if (cam != null && cam.clearFlags == CameraClearFlags.SolidColor) cam.backgroundColor = Grade.Apply(RenderSettings.fogColor); // no shader grades it
         PushHaze(k);
     }
@@ -380,7 +391,7 @@ public class Sky : MonoBehaviour
         cloudMat.SetFloat("_Cover", c);
         cloudMat.SetFloat("_Scale", k.deck);
         cloudMat.SetFloat("_Haze", Mathf.Min(k.haze * LookSky.z, 1f));
-        cloudMat.SetFloat("_HazeHeight", (tod == TimeOfDay.Kind.Evening ? 0.3f : 0.2f) * LookSky.w); // covers the procedural sky's over-cyan (evening: yellow) bottom degrees
+        cloudMat.SetFloat("_HazeHeight", (tod == TimeOfDay.Kind.Evening ? 0.3f : 0.2f) * Soft(1.45f) * LookSky.w); // covers the procedural sky's over-cyan (evening: yellow) bottom degrees
         cloudMat.SetColor("_LitCol", Color.Lerp(new Color(1f, 0.99f, 0.96f), new Color(0.90f, 0.91f, 0.92f), c * c) * cloudLit * (1f - 0.3f * Weather.Wetness));
         // fair-weather cumulus have light, sky-lit blue-grey bases; only a closing (rain) deck goes dark grey
         cloudMat.SetColor("_ShadeCol", Color.Lerp(new Color(0.74f, 0.78f, 0.86f), new Color(0.44f, 0.47f, 0.52f), c) * cloudShade * (1f - 0.2f * Weather.Wetness));
@@ -451,11 +462,11 @@ public class Sky : MonoBehaviour
         // the photo's own colour (graded offline): the circuit tint is NOT applied (shots, 20 Nov: Monza's warm tint
         // turned the cyan-white glow round the sun lime green, 226,245,211); the day sky keeps half the circuit's exposure
         Vector4 t = Vector4.one; float ex = 1f;
-        if (day && w < 0.75f) ex = Mathf.Lerp(1f, k.exposure / 2f, 0.5f) * LookSky.y;
+        if (day && w < 0.75f) ex = Mathf.Lerp(1f, k.exposure / 2f, 0.5f) * Soft(0.96f) * LookSky.y;
         if (overcast) ex = tod == TimeOfDay.Kind.Evening ? 0.55f : tod == TimeOfDay.Kind.Morning ? 0.85f : 0.95f;
         skyInst.SetVector("_Tint", t);                  // (a vector: no sRGB conversion of a multiplier)
         skyInst.SetFloat("_Exposure", ex);
-        skyInst.SetFloat("_Grey", overcast ? 0.2f : Mathf.Clamp01(0.8f * w + (day ? LookSky.x : 0f)));
+        skyInst.SetFloat("_Grey", overcast ? 0.2f : Mathf.Clamp01(0.8f * w + (day ? Soft(1.34f) - 1f + LookSky.x : 0f)));
     }
     // the cloud dome's deck over the photo: none in the dry and under the overcast panorama, the broken deck when damp
     static float PhotoCloudOn(float w) => photoName == "sky_overcast" ? 0f : Mathf.Clamp01((w - 0.05f) * 2.5f);
@@ -476,7 +487,7 @@ public class Sky : MonoBehaviour
         dryGrade = Grade.At(Grade.For(t.def != null ? t.def.id : ""), tod);
         if (tod != TimeOfDay.Kind.Night) // (identity unless a shot sets it)
         { dryGrade.tint = Vector3.Scale(dryGrade.tint, new Vector3(TuneGrade.x, TuneGrade.y, TuneGrade.z)); dryGrade.exposure *= TuneGrade.w; }
-        Grade.Push(Grade.Wetted(dryGrade, Weather.Wetness));
+        Grade.Push(GradeFor(Weather.Wetness));
         // fog is authored as the colour it should have ON SCREEN; the grade (exposure x warm tint) would push a pale
         // fog into the tone shoulder and turn the horizon cream, so divide it out for the clear-sky times of day
         if (tod != TimeOfDay.Kind.Night && tod != TimeOfDay.Kind.Evening)
@@ -512,7 +523,7 @@ public class Sky : MonoBehaviour
         // the cloud shader paints the horizon in exactly this colour, so sky and fogged hills always meet
         // (the fog and haze colours were tuned under the old tone curve: Grade.FogKeep gives the same colour on screen)
         RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = Grade.FogKeep(k.fog);
-        RenderSettings.fogStartDistance = k.fogStart * LookAir.z; RenderSettings.fogEndDistance = k.fogEnd * LookAir.w;
+        RenderSettings.fogStartDistance = k.fogStart * Soft(0.75f) * LookAir.z; RenderSettings.fogEndDistance = k.fogEnd * Soft(0.9f) * LookAir.w;
         PushHaze(k);
         if (sun != null) RenderSettings.sun = sun; // the skybox's sun disk follows the world sun, not the cars' one
         return k;
