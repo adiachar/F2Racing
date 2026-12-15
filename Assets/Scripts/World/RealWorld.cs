@@ -2199,7 +2199,7 @@ public static partial class RealWorld
             cand.Add(new TCand { x = x, z = z, h = D.tH[i], pr = d - 150f, src = 0 });
         }
         var rnd = new System.Random(11);
-        copseT = sty.copses > 0f && cLawn != null ? new List<CopseT>() : null;
+        copseT = sty.copses > 0f && cLawn != null ? new List<CopseT>() : null; copseStamps = null;
         int unxT = 0, unzT = 0; float[] urbT = sty.urban ? UrbanMap(out unxT, out unzT) : null;
         for (int j = 0; j < gnz - 1; j++)
             for (int i = 0; i < gnx - 1; i++)
@@ -2328,11 +2328,11 @@ public static partial class RealWorld
             var mb = Buf(STree, Block(x, z), 3 * Environment.CardVerts); int v0 = mb.v.Count;
             Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), tk, sz, lc, rnd, nc);
             if (d < 150f && tk != TreeKind.Scrub) { tvAt = CardCrowns.Count; TvCrown(x, y, z, bh * sz, HalfW(tk, sz)); }
-            // (Style.copses, RealWorldAerial.cs: the circuit grounds' own trees are noted here and gathered into copses below)
+            // (Style.copses, RealWorldAerial.cs: the trees planted on open land are noted here and gathered into copses below)
             if (copseT != null && t.src == 2 && t.h <= 0f) copseT.Add(new CopseT { mb = mb, v0 = v0, v1 = mb.v.Count, x = x, y = y, z = z, d = d, crown = crownAt, tv = tvAt });
             TreeCount++;
         }
-        if (copseT != null) Copses(near);
+        if (copseT != null) Copses(wallLat + 3f);
         if (mdl)
         {
             pend.Sort((ma, mc) => ma.edge.CompareTo(mc.edge));
@@ -3075,6 +3075,7 @@ public static partial class RealWorld
         if (street) return;
         float reach = TreeReach, near = wallLat + 14f;
         var rnd = new System.Random(29); var cand = new List<OCand>();
+        copseT = sty.copses > 0f && cLawn != null ? new List<CopseT>() : null; // (Style.copses: the lone bushes, RealWorldAerial.cs)
         for (int j = 1; j < gnz - 1; j++)
             for (int i = 1; i < gnx - 1; i++)
             {
@@ -3156,12 +3157,16 @@ public static partial class RealWorld
                     // hedges a little denser and darker than the lone bushes
                     sz = c.k == 0 ? 0.95f + 0.4f * (float)rnd.NextDouble() : 0.7f + 0.7f * (float)rnd.NextDouble();
                     lc = Color.Lerp(env.leaf, env.leaf2, (float)rnd.NextDouble()).linear * (c.k == 0 ? 0.85f : 1f);
+                    int v0 = mb.v.Count;
                     Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y + 0.15f, z), TreeKind.Scrub, sz, lc, rnd, 2);
-                    Stamp(x, z, 1.7f * sz);
+                    // (Style.copses, RealWorldAerial.cs: a lone bush is noted, to stand at a copse's rim; its stamp follows it)
+                    if (copseT != null && c.k == 2) copseT.Add(new CopseT { mb = mb, v0 = v0, v1 = mb.v.Count, x = x, y = y, z = z, d = c.d, crown = -1, tv = -1, stamp = 1.7f * sz, bush = true });
+                    else Stamp(x, z, 1.7f * sz);
                 }
                 OutfieldCount++;
             }
         }
+        if (copseT != null) Copses(wallLat + 3f);
     }
 
     // ---------------------------------------------------------------- far tree lines

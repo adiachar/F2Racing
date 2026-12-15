@@ -40,6 +40,7 @@ public static partial class RealWorld
         if (sty.fields != null) { aFields = new Color[sty.fields.Length]; for (int q = 0; q < aFields.Length; q++) aFields[q] = Lin(sty.fields[q]); }
         CrownSun(); // (the woods' crowns: the forest-floor pass uses them even when nothing below is on)
         cOn = false;
+        if (copseStamps != null) { foreach (var st in copseStamps) Stamp(st.x, st.y, st.z); copseStamps = null; } // (Style.copses: rough grass under the moved trees)
         if (!sty.roofPrints && !sty.gardens && sty.fields == null && !sty.paddies && !sty.scrub && !CountryOn) return false; // (woods: in the forest-floor pass)
         LandLap("pal");
         if (sty.roofPrints) RoofPrints();
@@ -281,8 +282,10 @@ public static partial class RealWorld
     static void LawnPrep()
     {
         cLawn = null; if (!sty.lawnRes || D == null || trk == null) return;
-        // (shot-only tuning on the WebGL page, null on the phone: acop= the copses' pull, 0 the trees where they were; ack= metres from the wall the trees stay put, ach= more of them per metre of the tree's height)
-        var dq = DebugShots.Query(); sty.copses = DebugShots.GetF(dq, "acop", sty.copses); copseKeep = DebugShots.GetF(dq, "ack", 36f); copseTall = DebugShots.GetF(dq, "ach", 0f);
+        // (shot-only tuning on the WebGL page, null on the phone: acop= the copses' pull, 0 the trees where they were;
+        // ckeep= metres from the wall the trees stay put, ctall= the same per metre of a low plant's height; cgrid= / cshare= the copses' spacing and how many cells have one)
+        var dq = DebugShots.Query(); sty.copses = DebugShots.GetF(dq, "acop", sty.copses);
+        copseKeep = DebugShots.GetF(dq, "ckeep", 36f); copseTall = DebugShots.GetF(dq, "ctall", 4.5f); copseG = DebugShots.GetF(dq, "cgrid", 72f); copseShare = DebugShots.GetF(dq, "cshare", 0.6f);
         int na = D.aN; cLawn = new bool[na + 1];
         for (int p = 0; p < na; p++)
         {
@@ -291,23 +294,25 @@ public static partial class RealWorld
                 if (InPoly(D.aX, D.aZ, o, n, (float)trk.pts[q].x, (float)trk.pts[q].y)) cLawn[p + 1] = true;
         }
     }
-    // Trees(): the circuit's grounds are no suburb (Style.copses). Garden trees spread evenly over an old airfield read as
-    // planted dots; real grounds keep their trees in copses and belts with open grass between (Silverstone photos: almost
-    // none inside, woods at the fence). Nothing is added and nothing redrawn: Trees() plants exactly as before (the same
-    // candidates, random stream, sizes, cards) and notes the grounds' own trees; Copses() then slides each of them, inside
-    // its own mesh, towards the nearest copse centre (a jittered 72 m grid, six cells in ten taken, each an ellipse of its
-    // own size and heading). The race cannot change by construction:
-    //  * a tree stays in its mesh buffer and inside that buffer's bounds, and the trees that make those bounds stay put:
+    // Trees(), Outfield(): the circuit's grounds are no suburb (Style.copses). Garden trees and lone bushes spread evenly
+    // over an old airfield read as planted dots; real grounds keep their trees in copses and belts with open grass
+    // between (Silverstone photos: almost none inside, woods at the fence). Nothing is added and nothing redrawn: Trees()
+    // and Outfield() plant exactly as before (the same candidates, random stream, sizes, cards) and note the trees and
+    // lone bushes on the open grass (the grounds' lawn, plain grass, wetland; not parks, gardens or fields); Copses() then
+    // slides each of them, inside its own mesh, towards the nearest copse centre (a jittered grid, six cells in ten taken,
+    // each an ellipse of its own size and heading; the bushes its fringe). The race cannot change by construction:
+    //  * a plant stays in its mesh buffer and inside that buffer's bounds, and the plants that make those bounds stay put:
     //    every tree renderer keeps its triangles and its exact bounds, so the culling, the sectors' sets and the draw
     //    calls are the same from everywhere;
-    //  * the trees within copseKeep of the wall stay put and none moves in there, so the shade baked on the verges and
-    //    the road, and with it RibbonLod's kept rows and twins, is the same.
-    struct CopseT { public MB mb; public int v0, v1, crown, tv; public float x, y, z, d; }
-    static List<CopseT> copseT; static float copseKeep = 36f, copseTall;
+    //  * the plants within copseKeep of the wall (a low bush: 6 m + copseTall x its height) stay put and none moves in
+    //    there, so the shade baked on the verges and the road, and with it RibbonLod's kept rows and twins, is the same.
+    struct CopseT { public MB mb; public int v0, v1, crown, tv; public float x, y, z, d, stamp; public bool bush; }
+    static List<CopseT> copseT; static List<Vector3> copseStamps; static float copseKeep = 36f, copseTall = 4.5f, copseG = 72f, copseShare = 0.6f;
+    static bool CopseLand(float x, float z) { int kind = KindAt(x, z, out int id); return kind == 0 || kind == 10 || kind == 3 && LawnPoly(id); }
     static void Copses(float near)
     {
         var list = copseT; copseT = null; if (list.Count == 0) return;
-        float keep = near + copseKeep; int moved = 0, cand = 0;
+        int moved = 0, cand = 0;
         var box = new Dictionary<MB, Bounds>();
         foreach (var t in list)
         {
@@ -316,54 +321,60 @@ public static partial class RealWorld
             for (int q = 1; q < v.Count; q++) { lo = Vector3.Min(lo, v[q]); hi = Vector3.Max(hi, v[q]); }
             var bb = new Bounds(); bb.SetMinMax(lo, hi); box[t.mb] = bb;
         }
-        const float G = 72f, Eps = 0.02f;
-        foreach (var t in list)
+        float G = Mathf.Max(30f, copseG); const float Eps = 0.02f;
+        for (int n = 0; n < list.Count; n++)
         {
-            if (t.d < keep || t.d > 520f) continue;
-            if (KindAt(t.x, t.z, out int id) != 3 || !LawnPoly(id)) continue;
+            var t = list[n];
+            if (t.d > 520f || !CopseLand(t.x, t.z)) continue;
             var v = t.mb.v; Vector3 lo = v[t.v0], hi = v[t.v0];
             for (int q = t.v0 + 1; q < t.v1; q++) { lo = Vector3.Min(lo, v[q]); hi = Vector3.Max(hi, v[q]); }
-            float keepT = keep + copseTall * (hi.y - lo.y); // (a taller tree's shade reaches further)
+            float keepT = near + Mathf.Min(copseKeep, 6f + copseTall * (hi.y - lo.y)); // (a tall tree's shade reaches further than a bush's)
             if (t.d < keepT) continue;
             cand++;
             var bb = box[t.mb]; Vector3 bl = bb.min, bh = bb.max;
-            // (a tree that makes its mesh's bounds stays where it is)
+            // (a plant that makes its mesh's bounds stays where it is)
             if (lo.x - bl.x < Eps || lo.y - bl.y < Eps || lo.z - bl.z < Eps || bh.x - hi.x < Eps || bh.y - hi.y < Eps || bh.z - hi.z < Eps) continue;
-            // the nearest copse centre that can take trees: on the grounds' grass, past the verges' shade, inside this mesh
+            // the nearest copse centre that can take it: on open grass, past the verges' shade, inside this mesh
             int cx = Mathf.FloorToInt(t.x / G), cz = Mathf.FloorToInt(t.z / G); float best = 1e9f, bx = 0f, bz = 0f; int bi = 0, bj = 0;
             for (int j = cz - 2; j <= cz + 2; j++)
                 for (int i = cx - 2; i <= cx + 2; i++)
                 {
-                    if (Hash(i * 7 + 3, j * 13 + 911) > 0.6f) continue; // (no copse here: open grass)
+                    if (Hash(i * 7 + 3, j * 13 + 911) > copseShare) continue; // (no copse here: open grass)
                     float px = (i + 0.2f + 0.6f * Hash(i, j * 3 + 17)) * G, pz = (j + 0.2f + 0.6f * Hash(i * 5 + 29, j)) * G;
                     float q2 = (px - t.x) * (px - t.x) + (pz - t.z) * (pz - t.z); if (q2 >= best) continue;
                     if (px < bl.x + 20f || px > bh.x - 20f || pz < bl.z + 20f || pz > bh.z - 20f) continue;
-                    if (Dist(px, pz) < keepT + 10f || KindAt(px, pz, out int pid) != 3 || !LawnPoly(pid)) continue;
+                    if (Dist(px, pz) < near + copseKeep + 10f || !CopseLand(px, pz)) continue;
                     best = q2; bx = px; bz = pz; bi = i; bj = j;
                 }
             if (best > 1e8f) continue;
-            // the tree's own offset from the centre, scaled into the copse (an ellipse 18-30 m by 11-17 m, its own heading)
+            // its own offset from the centre, scaled into the copse (an ellipse 18-30 m by 11-17 m, its own heading); a bush on the rim
             float r = Mathf.Sqrt(best), ang = Hash(bi * 3 + 1, bj * 11 + 5) * Mathf.PI, ca = Mathf.Cos(ang), sa = Mathf.Sin(ang);
             float len = 18f + 12f * Hash(bi + 41, bj * 7 + 2), wid = 11f + 6f * Hash(bi * 9 + 6, bj + 77);
-            float ux = r > 0.01f ? (t.x - bx) / r : 1f, uz = r > 0.01f ? (t.z - bz) / r : 0f, k = Mathf.Pow(Mathf.Min(1f, r / 85f), 0.8f);
-            float al = (ux * ca + uz * sa) * len * k, ac = (-ux * sa + uz * ca) * wid * k;
+            float ux = r > 0.01f ? (t.x - bx) / r : 1f, uz = r > 0.01f ? (t.z - bz) / r : 0f;
+            float k = t.bush ? 0.92f + 0.3f * Hash(Mathf.FloorToInt(t.x * 3f), Mathf.FloorToInt(t.z * 3f)) : Mathf.Pow(Mathf.Min(1f, r / 85f), 0.8f);
+            float al = (ux * ca + uz * sa) * len * k, ac = (-ux * sa + uz * ca) * wid * k, clr = t.bush ? 1.5f : 2.5f;
             for (int tryN = 0; tryN < 3; tryN++)
             {
-                float sc = tryN == 0 ? 1f : tryN == 1 ? 1.35f : 0.6f;
+                float sc = tryN == 0 ? 1f : tryN == 1 ? 1.3f : 0.65f;
                 float nx = Mathf.Lerp(t.x, bx + (al * ca - ac * sa) * sc, sty.copses), nz = Mathf.Lerp(t.z, bz + (al * sa + ac * ca) * sc, sty.copses);
-                if (Dist(nx, nz) < keepT || KindAt(nx, nz, out int nid) != 3 || !LawnPoly(nid)) continue;
-                if (Trackside.Blocked(nx, nz, 7.5f) || PadDist(nx, nz) < 8f || Waterfront.HasWater && Waterfront.InWater(nx, nz)) continue;
-                if (Flagged(nx, nz) || Flagged(nx + 2.5f, nz) || Flagged(nx - 2.5f, nz) || Flagged(nx, nz + 2.5f) || Flagged(nx, nz - 2.5f) || !Environment.Free(nx, nz, 3f)) continue;
-                var dl = new Vector3(nx - t.x, Mathf.Min(Ground(nx, nz), MeshY(nx, nz)) - 0.35f - t.y, nz - t.z);
+                if (Dist(nx, nz) < keepT || !CopseLand(nx, nz)) continue;
+                if (Trackside.Blocked(nx, nz, t.bush ? 4f : 7.5f) || PadDist(nx, nz) < 8f || Waterfront.HasWater && Waterfront.InWater(nx, nz)) continue;
+                if (RoadOrBuilt(nx, nz) || RoadOrBuilt(nx + clr, nz) || RoadOrBuilt(nx - clr, nz) || RoadOrBuilt(nx, nz + clr) || RoadOrBuilt(nx, nz - clr) || !Environment.Free(nx, nz, t.bush ? 1.5f : 3f)) continue;
+                var dl = new Vector3(nx - t.x, Mathf.Min(Ground(nx, nz), MeshY(nx, nz)) - Mathf.Min(Ground(t.x, t.z), MeshY(t.x, t.z)), nz - t.z);
                 Vector3 nlo = lo + dl, nhi = hi + dl;
                 if (nlo.x - bl.x < Eps || nlo.y - bl.y < Eps || nlo.z - bl.z < Eps || bh.x - nhi.x < Eps || bh.y - nhi.y < Eps || bh.z - nhi.z < Eps) continue;
                 for (int q = t.v0; q < t.v1; q++) v[q] += dl;
                 if (t.crown >= 0) { var c = crowns[t.crown]; crowns[t.crown] = new Vector3(nx, nz, c.z); }
                 if (t.tv >= 0) { var c = CardCrowns[t.tv]; CardCrowns[t.tv] = new Vector4(c.x + dl.x, c.y + dl.y, c.z + dl.z, c.w); }
+                t.x = nx; t.z = nz; if (!t.bush) t.stamp = 4.5f; list[n] = t; // (a copse stands on its own rough grass, like Outfield's)
                 moved++; break;
             }
         }
-        Debug.Log("RealWorld copses: " + moved + " of the grounds' " + cand + " trees past " + keep.ToString("F0") + " m moved into copses (" + list.Count + " noted)");
+        // the land under them: rough, shaded grass where they stand now (Outfield's stamp, kept back for the noted bushes;
+        // the moved trees' own once everything is planted, AerialBegin, so no later planting step reads it)
+        foreach (var t in list)
+            if (t.stamp > 0f) { if (t.bush) Stamp(t.x, t.z, t.stamp); else (copseStamps ?? (copseStamps = new List<Vector3>())).Add(new Vector3(t.x, t.z, t.stamp)); }
+        Debug.Log("RealWorld copses: " + moved + " of " + cand + " free " + (list[0].bush ? "bushes" : "trees") + " moved into copses (" + list.Count + " noted, keep " + copseKeep.ToString("F0") + " m)");
     }
 
     static void CountryPrep()
