@@ -41,10 +41,13 @@ public static partial class RealWorld
         CrownSun(); // (the woods' crowns: the forest-floor pass uses them even when nothing below is on)
         cOn = false;
         if (!sty.roofPrints && !sty.gardens && sty.fields == null && !sty.paddies && !sty.scrub && !CountryOn) return false; // (woods: in the forest-floor pass)
+        LandLap("pal");
         if (sty.roofPrints) RoofPrints();
         if (sty.printShade && prIdx != null) PrintShade(); // (Suzuka: the prints' shadows)
+        LandLap("prints");
         if (sty.fields != null || sty.paddies || sty.tram > 0f) FieldDirs();
         if (CountryOn) CountryPrep();
+        LandLap("country");
         return true;
     }
     static void AerialEnd() { prIdx = null; prPal = null; prDen = null; fdCos = fdSin = null; shN = 0; aFields = null; }
@@ -278,8 +281,8 @@ public static partial class RealWorld
     static void LawnPrep()
     {
         cLawn = null; if (!sty.lawnRes || D == null || trk == null) return;
-        // (shot-only tuning on the WebGL page, null on the phone: acop= the copses' strength, 0 the old garden trees; atb= their tree budget share; acn= the pull to the fence)
-        var dq = DebugShots.Query(); sty.copses = DebugShots.GetF(dq, "acop", sty.copses); copseBudget = DebugShots.GetF(dq, "atb", CopseBudget); copseNear = DebugShots.GetF(dq, "acn", 1f);
+        // (shot-only tuning on the WebGL page, null on the phone: acop= the copses' pull, 0 the trees where they were; ack= metres from the wall the trees stay put)
+        var dq = DebugShots.Query(); sty.copses = DebugShots.GetF(dq, "acop", sty.copses); copseKeep = DebugShots.GetF(dq, "ack", 36f);
         int na = D.aN; cLawn = new bool[na + 1];
         for (int p = 0; p < na; p++)
         {
@@ -290,15 +293,38 @@ public static partial class RealWorld
     }
     // Trees(): the circuit's grounds are no suburb (Style.copses). Garden trees spread evenly over an old airfield read as
     // planted dots; real grounds keep their trees in copses and belts with open grass between (Silverstone photos: almost
-    // none inside, woods at the fence). Same budget, a little fewer on the grounds: the chance per cell, from 0.16 flat.
-    const float CopseBudget = 1f; static float copseBudget = 1f, copseNear = 1f; // (share of the tree budget planted with copses on; the pull to the fence)
-    static int CopseTrees(int budget) => sty.copses > 0f && cLawn != null ? (int)(budget * copseBudget) : budget;
-    // (towards the fence the copses grow wider and denser, copseNear: the trees stand where the driver sees them and
-    // their shadows reach the verge, not out in the middle of the grounds)
-    static float CopseChance(float x, float z, float d)
+    // none inside, woods at the fence). Nothing is added and nothing redrawn: each of the grounds' own trees past
+    // copseKeep moves towards the nearest copse centre (a jittered 72 m grid, six cells in ten taken, each an ellipse of
+    // its own length and heading). The candidates, the random stream, the count, each tree's size, cards and mesh block
+    // stay as they were; the trees whose shade can reach the verges stay put, so the ribbons' bake and RibbonLod's kept
+    // rows are the same as without it.
+    static float copseKeep = 36f;
+    static bool CopseMove(ref float x, ref float z, float d, float near)
     {
-        float cl = Noise(x / 55f, z / 55f, 913), nr = copseNear * Smooth(1f - (d - 40f) / 160f), core = 0.72f - 0.10f * nr;
-        return (cl > core ? 0.6f + 0.3f * nr : cl > core - 0.06f ? 0.2f : 0.006f) * sty.copses;
+        float keep = near + copseKeep; if (cLawn == null || d < keep || d > 520f) return false;
+        int kind = KindAt(x, z, out int id); if (kind != 3 || !LawnPoly(id)) return false;
+        const float G = 72f;
+        int cx = Mathf.FloorToInt(x / G), cz = Mathf.FloorToInt(z / G); float best = 1e9f, bx = 0f, bz = 0f; int bi = 0, bj = 0;
+        for (int j = cz - 2; j <= cz + 2; j++)
+            for (int i = cx - 2; i <= cx + 2; i++)
+            {
+                if (Hash(i * 7 + 3, j * 13 + 911) > 0.6f) continue; // (no copse here: open grass, the trees go to the next one)
+                float px = (i + 0.2f + 0.6f * Hash(i, j * 3 + 17)) * G, pz = (j + 0.2f + 0.6f * Hash(i * 5 + 29, j)) * G;
+                float q = (px - x) * (px - x) + (pz - z) * (pz - z);
+                if (q < best) { best = q; bx = px; bz = pz; bi = i; bj = j; }
+            }
+        if (best > 1e8f) return false;
+        // the tree's own offset from the centre, shrunk into the copse: an ellipse 12-22 m by 7-12 m, the far trees its rim
+        float r = Mathf.Sqrt(best), ang = Hash(bi * 3 + 1, bj * 11 + 5) * Mathf.PI, ca = Mathf.Cos(ang), sa = Mathf.Sin(ang);
+        float len = 12f + 10f * Hash(bi + 41, bj * 7 + 2), wid = 7f + 5f * Hash(bi * 9 + 6, bj + 77);
+        float ux = r > 0.01f ? (x - bx) / r : 1f, uz = r > 0.01f ? (z - bz) / r : 0f, k = 1f - Mathf.Exp(-r / 38f);
+        float al = (ux * ca + uz * sa) * len * k, ac = (-ux * sa + uz * ca) * wid * k;
+        float nx = Mathf.Lerp(x, bx + al * ca - ac * sa, sty.copses), nz = Mathf.Lerp(z, bz + al * sa + ac * ca, sty.copses);
+        // (its new place: still on the grounds' grass, past the verges' shade, clear of the stands, roads, buildings and water)
+        if (Dist(nx, nz) < keep || KindAt(nx, nz, out int nid) != 3 || !LawnPoly(nid)) return false;
+        if (Trackside.Blocked(nx, nz, 7.5f) || PadDist(nx, nz) < 8f || Waterfront.HasWater && Waterfront.InWater(nx, nz)) return false;
+        if (Flagged(nx, nz) || Flagged(nx + 2.5f, nz) || Flagged(nx - 2.5f, nz) || Flagged(nx, nz + 2.5f) || Flagged(nx, nz - 2.5f) || !Environment.Free(nx, nz, 3f)) return false;
+        x = nx; z = nz; return true;
     }
 
     static void CountryPrep()
@@ -391,7 +417,8 @@ public static partial class RealWorld
         if (cOn && sty.hedges > 0f) Hedges(px);
         cArea = null; cLawn = null;
         if (cOn) { for (int k = 0; k < lflag.Length; k++) lflag[k] &= 15; cOn = false; } // (Bnd's bits off: lflag as the rest of the load reads it)
-        if (sty.paintCars && !street) CarParks(px); // (the race-day rows, painted: nothing kept)
+        LandLap("hedges");
+        if (sty.paintCars && !street) { CarParks(px); LandLap("cars"); } // (the race-day rows, painted: nothing kept)
     }
     // one parked car in the colour map: two texels (its nose and its tail), the colour mix of CarParks' 3D cars
     static void PaintCar(Color32[] px, float x, float z, float ax, float az)

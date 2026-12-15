@@ -74,6 +74,9 @@ public static partial class RealWorld
     public static string Timing = "";     // ms per stage of the last load
     static System.Diagnostics.Stopwatch stage = new System.Diagnostics.Stopwatch();
     static void Mark(string what) { Timing += what + " " + stage.Elapsed.TotalMilliseconds.ToString("F0") + "  "; stage.Restart(); }
+    // (the land colour map's own steps, in the load line after "landtex": load time only)
+    static readonly System.Diagnostics.Stopwatch landSw = new System.Diagnostics.Stopwatch(); static string landSplit = "";
+    static void LandLap(string what) { landSplit += what + " " + landSw.ElapsedMilliseconds + " "; landSw.Restart(); }
 
     const float SeaBed = -4f;
     static WorldData D; static Track trk; static EnvDef env; static Style sty; static int gfx;
@@ -121,7 +124,7 @@ public static partial class RealWorld
         public bool pasture;           // grass fields away from the circuit each in its own tone (lush, grazed, hay)
         public bool paintCars;         // the race-day car parks full to the fog: CarParks' rows painted under and past its 3D cars; huge lots are grass fields
         public bool lawnRes;           // the circuit's own grounds tagged residential (Silverstone, Spa) are mown lawn, not gardens or grey-green
-        public float copses;           // > 0, with lawnRes: the grounds' trees stand in copses with open grass between, none round its buildings (0: garden trees spread evenly)
+        public float copses;           // > 0, with lawnRes: the grounds' own trees gather in copses with open grass between (0..1 the pull; 0: where they were planted, spread evenly)
         public bool paddies;           // rice paddies (Japan): farmland as small plots in Style.fields' greens, grass levees and farm tracks
         public bool scrub;             // the map's bare / rock land (kind 9) is overgrown scrub and young wood (Japan), not grey-beige rock
         public bool printShade;        // with roofPrints: the houses' soft shadows on the ground away from the sun (the town reads 3D from above)
@@ -169,7 +172,7 @@ public static partial class RealWorld
                 // the villages' roofs and gardens past the drawn budget, dark woods
                 s.fields = new[] { C(0.34f, 0.47f, 0.19f), C(0.40f, 0.50f, 0.22f), C(0.25f, 0.38f, 0.15f), C(0.30f, 0.44f, 0.18f), C(0.29f, 0.40f, 0.21f),
                                    C(0.36f, 0.49f, 0.17f), C(0.46f, 0.50f, 0.26f), C(0.27f, 0.42f, 0.16f) };
-                s.tram = 0.14f; s.hedges = 1f; s.mow = 0.06f; s.pasture = true; s.paintCars = true; s.lawnRes = true; s.copses = 1f;
+                s.tram = 0.14f; s.hedges = 1f; s.mow = 0.06f; s.pasture = true; s.paintCars = true; s.lawnRes = true;
                 s.roofPrints = true; s.gardens = true; s.woods = 0.6f; s.natLand = true; s.crownSun = true;
                 // (the land's own summer green and a green "dry" tone, colour map only: EnvDef's khaki dry patches (0.47 / 0.48 /
                 // 0.25) stay for the verges, so their baked tint, RibbonLod's kept rows and the race's draw calls are main's)
@@ -1012,7 +1015,7 @@ public static partial class RealWorld
             VergeFloor(root); // (the forest-floor mask onto the verge, Ground.cginc)
             if (HasVegetation) { Outfield(); FarTrees(); Mark("outfield"); }
             ModelLib.Flush(root); Mark("models"); // (final heights, like the rest of RealWorld)
-            var land = LandTexture(); Mark("landtex");
+            var land = LandTexture(); Mark("landtex"); Timing += "[" + landSplit + "]  ";
             Emit(root, land); Mark("emit");
         }
         catch (System.Exception e) { Debug.LogError("RealWorld: " + e); }
@@ -2187,7 +2190,7 @@ public static partial class RealWorld
         thr2 = env.tree2 != TreeKind.None && env.tree2Share > 0f ? NoiseQ(env.tree2Share) : -1f;
         gPlant = new float[gnx * gnz];
         if (!HasVegetation) return; // (no vegetation in the data: Environment.Trees planted the usual ones)
-        int budget = CopseTrees(TreeBudget); float reach = TreeReach, near = wallLat + (street ? 1.5f : 3f); // (Style.copses: RealWorldAerial.cs)
+        int budget = TreeBudget; float reach = TreeReach, near = wallLat + (street ? 1.5f : 3f);
         var cand = new List<TCand>();
         for (int i = 0; i < D.tN; i++)
         {
@@ -2226,14 +2229,12 @@ public static partial class RealWorld
                     case 6: p = env.tree == TreeKind.Scrub || env.tree2 == TreeKind.Scrub ? 0.12f : 0.02f; break;
                     default: p = 0f; break;
                 }
-                bool copse = sty.copses > 0f && kind == 3 && LawnPoly(id); // (the circuit's grounds: copses, RealWorldAerial.cs)
-                if (copse) p = CopseChance(x, z, d);
                 // a dense city (Monaco): its unbuilt, unpaved lots are gardens and pine groves (Adi: more trees; the
                 // photos: green between all the blocks), out to 350 m
                 if (urbT != null && p < 0.35f && d < 400f && (kind == 0 || kind == 2 || kind == 3 || kind == 6) && !Flagged(x, z)
                     && UrbanAt(urbT, unxT, unzT, x, z) < 0.3f) { p = d < 150f ? 0.6f : 0.4f; src = 2; }
                 // gardens: trees round the buildings near the circuit (a house alone in a bare field looks dropped there)
-                if (!copse && p < 0.3f && d < 380f && !Flagged(x, z) && (Built(x + 9f, z) || Built(x - 9f, z) || Built(x, z + 9f) || Built(x, z - 9f))) { p = 0.4f; src = 2; }
+                if (p < 0.3f && d < 380f && !Flagged(x, z) && (Built(x + 9f, z) || Built(x - 9f, z) || Built(x, z + 9f) || Built(x, z - 9f))) { p = 0.4f; src = 2; }
                 // street circuits: the steep banks next to the track (terraces under the roads above, e.g. Monaco's Tabac) are
                 // planted hillside gardens, not bare earth: dense scrub with pines / palms (same tree budget, nearer first)
                 if (street && p < 0.6f && d < 170f && kind != 1 && !Flagged(x, z))
@@ -2268,6 +2269,10 @@ public static partial class RealWorld
             if (Flagged(x, z) || Flagged(x + 2.5f, z) || Flagged(x - 2.5f, z) || Flagged(x, z + 2.5f) || Flagged(x, z - 2.5f)) { if (bk) bankStat[5]++; continue; }
             if (!Environment.Free(x, z, 3f)) { if (bk) bankStat[6]++; continue; }
             if (bk) bankStat[1]++;
+            // (Style.copses, RealWorldAerial.cs: the circuit grounds' own trees gather in copses; its cards and its mesh
+            // block stay those of the place it was planted, so the meshes and their triangles are the same)
+            float d0 = d; int blk = Block(x, z);
+            if (sty.copses > 0f && t.src == 2 && t.h <= 0f && CopseMove(ref x, ref z, d, near)) d = Dist(x, z);
             // (a gap, its young trees and the odd old one: the land keeps its green undergrowth, not leaf litter)
             if (OldForest || !(t.src == 4 || (t.src == 1 && Clump(x, z) < 0.4f))) MarkPlanted(x, z);
             // kind and size
@@ -2315,14 +2320,14 @@ public static partial class RealWorld
                 if (t.src == 4) WoodYoung++; else if (t.src == 5) WoodFront++;
                 woodFarD = Mathf.Max(woodFarD, d);
             }
-            int nc = d > TwoCardsFrom ? 2 : cards; // far trees: two cards (LOD by distance)
+            int nc = d0 > TwoCardsFrom ? 2 : cards; // far trees: two cards (LOD by distance)
             if (d < 260f) crowns.Add(new Vector3(x, z, Mathf.Clamp(3.6f * sz, 2.5f, 7f))); // (the forest floor under it: FloorMask)
             if (mdl && tk == TreeKind.Broadleaf && t.src != 4 && !mantle) // (a model is full grown: young and mantle trees stay cards)
             {
                 float edge = TrackDist(x, z, ModelLib.Reach + wallLat + 1f) - wallLat;
                 if (edge < ModelLib.Reach) { pend.Add(new MPend { x = x, y = y, z = z, edge = edge, sz = sz, lc = lc, nc = nc }); TreeCount++; continue; }
             }
-            var mb = Buf(STree, Block(x, z), 3 * Environment.CardVerts);
+            var mb = Buf(STree, blk, 3 * Environment.CardVerts);
             Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), tk, sz, lc, rnd, nc);
             if (d < 150f && tk != TreeKind.Scrub) TvCrown(x, y, z, bh * sz, HalfW(tk, sz));
             TreeCount++;
@@ -3401,6 +3406,7 @@ public static partial class RealWorld
 
     static Texture2D LandTexture()
     {
+        landSplit = ""; landSw.Restart();
         Tables();
         bool green = EnvTex.IsGreen(env.grass);
         Color grass = (green ? new Color(env.grass.r * 1.12f, env.grass.g * 1.08f, env.grass.b * 0.95f) : env.grass).linear;
@@ -3420,6 +3426,7 @@ public static partial class RealWorld
         float canFrom = BandAt + 8f;
         int unx = 0, unz = 0; float[] urb = sty.urban ? UrbanMap(out unx, out unz) : null;
         bool aer = AerialBegin(); // (RealWorldAerial.cs: roof prints, gardens, fields, woods; per circuit Style)
+        LandLap("prep");
         for (int j = 0; j < lnz; j++)
         {
             float z = rz0 + (j + 0.5f) * lcz; int nz1 = ((int)(z * 0.2f) & 255) << 8, nz2 = ((int)(z * 0.031f + 41f) & 255) << 8;
@@ -3551,7 +3558,9 @@ public static partial class RealWorld
             }
         }
         if (aer) AerialEnd();
+        LandLap("texels");
         SoftEdges(px, lnx, lnz);
+        LandLap("soft");
         if (aer) AerialOverlay(px); // (crisp, after the blur: hedgerows, their trees, painted cars)
         var tex = new Texture2D(lnx, lnz, TextureFormat.RGBA32, true, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, name = "RealLand" };
         tex.SetPixels32(px);
@@ -3561,28 +3570,43 @@ public static partial class RealWorld
         // (High used to keep the exact RGBA32 map: gap list P3. Compress is load-time only, ~100 ms more at 2048^2.)
         if (SystemInfo.SupportsTextureFormat(TextureFormat.ETC2_RGBA8) || SystemInfo.SupportsTextureFormat(TextureFormat.DXT5)) { tex.Apply(true, false); tex.Compress(true); tex.Apply(false, true); }
         else tex.Apply(true, true);
+        LandLap("upload");
         return tex;
     }
     // load time: feather the land-use polygon edges (a [1 2 1] blur across and along, ~3-6 m) so a lawn of another tone
     // never shows as a hard-edged rectangle; colour only, and paved texels (alpha 0: roads, car parks) neither blur nor
     // bleed into the grass. The alpha (detail kind) stays exact.
+    // (in place: across each row with the texel before kept aside, then down the map with two rows kept aside; the same
+    // pixels as the old copy-and-back version without its second full map, 16 MB on High, that a WebGL heap never gives back)
     static void SoftEdges(Color32[] px, int nx, int nz)
     {
-        var tmp = new Color32[px.Length];
-        for (int pass = 0; pass < 2; pass++)
+        for (int j = 0; j < nz; j++)
         {
-            var src = pass == 0 ? px : tmp; var dst = pass == 0 ? tmp : px;
-            int dx = pass == 0 ? 1 : nx, len = pass == 0 ? nx : nz;
-            for (int k = 0; k < px.Length; k++)
+            int w = j * nx; Color32 prev = default(Color32);
+            for (int i = 0; i < nx; i++)
             {
-                var c = src[k]; dst[k] = c;
+                int k = w + i; var c = px[k]; var left = prev; prev = c;
                 if (c.a == 0) continue;
-                int pos = pass == 0 ? k % nx : k / nx;
-                int r = c.r * 2, g = c.g * 2, b = c.b * 2, w = 2;
-                if (pos > 0) { var q = src[k - dx]; if (q.a != 0) { r += q.r; g += q.g; b += q.b; w++; } }
-                if (pos < len - 1) { var q = src[k + dx]; if (q.a != 0) { r += q.r; g += q.g; b += q.b; w++; } }
-                dst[k] = new Color32((byte)((r + w / 2) / w), (byte)((g + w / 2) / w), (byte)((b + w / 2) / w), c.a);
+                int r = c.r * 2, g = c.g * 2, b = c.b * 2, n = 2;
+                if (i > 0 && left.a != 0) { r += left.r; g += left.g; b += left.b; n++; }
+                if (i < nx - 1) { var q = px[k + 1]; if (q.a != 0) { r += q.r; g += q.g; b += q.b; n++; } }
+                px[k] = new Color32((byte)((r + n / 2) / n), (byte)((g + n / 2) / n), (byte)((b + n / 2) / n), c.a);
             }
+        }
+        var up = new Color32[nx]; var cur = new Color32[nx];
+        for (int j = 0; j < nz; j++)
+        {
+            int w = j * nx; System.Array.Copy(px, w, cur, 0, nx);
+            for (int i = 0; i < nx; i++)
+            {
+                var c = cur[i];
+                if (c.a == 0) continue;
+                int k = w + i, r = c.r * 2, g = c.g * 2, b = c.b * 2, n = 2;
+                if (j > 0) { var q = up[i]; if (q.a != 0) { r += q.r; g += q.g; b += q.b; n++; } }
+                if (j < nz - 1) { var q = px[k + nx]; if (q.a != 0) { r += q.r; g += q.g; b += q.b; n++; } }
+                px[k] = new Color32((byte)((r + n / 2) / n), (byte)((g + n / 2) / n), (byte)((b + n / 2) / n), c.a);
+            }
+            var t = up; up = cur; cur = t;
         }
     }
     // colour (linear albedo) and ground detail of a land-use polygon (alpha: 0 paved, 85 grass, 170 rough, 255 canopy)
