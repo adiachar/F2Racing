@@ -437,7 +437,7 @@ public class DebugShots : MonoBehaviour
         float[] rv = Floats(Get(q, "roll", ""));
         if (rv.Length >= 4) Grade.PaintRoll = new Vector4(rv[0], rv[1], rv[2], rv[3]);
         Grade.FogKeepOn = Get(q, "fogkeep", "1") != "0";
-        LightBake.CrownK = GetF(q, "crown", LightBake.CrownK); LightBake.LeafK = GetF(q, "leafk", LightBake.LeafK);
+        LightBake.CrownK = GetF(q, "crown", LightBake.CrownK); LightBake.LeafK = GetF(q, "leafk", LightBake.LeafK); LightBake.CrownOwn = Get(q, "crownown", "1") != "0";
         LandShadowPrint.On = Get(q, "landshp", "1") != "0"; // (0: the land's tree / building shadows from the vertex bake, as before)
         float[] lt = Floats(Get(q, "landtrace", "")); // (x,z: log every printed shadow shape that can reach that world point)
         LandShadowPrint.Trace = lt.Length >= 2; if (lt.Length >= 2) { LandShadowPrint.TraceX = lt[0]; LandShadowPrint.TraceZ = lt[1]; }

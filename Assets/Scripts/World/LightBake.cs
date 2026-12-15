@@ -399,6 +399,12 @@ public static class LightBake
     // its sky light is less deep inside. The sun side of a tree is bright, the far side and the inside are dark, as in
     // a studio render, and it is all worked out at load (no cost per frame). CrownK: 0 = the old leaf-by-leaf light.
     public static float CrownK = 0.8f, LeafK = 1f; // (LeafK: DebugShots leafk=, the sunlit leaves' light x)
+    // CrownOwn: a crown's own leaves shade a leaf only by `through` (below). The roof map holds the tree itself as a solid
+    // roof, so every leaf under the crown's top came out in full shadow with a quarter of the sky: a lit cap on a
+    // near-black ball (real crowns: a bright sun side, a shade side at about half of it). The sun's ray is followed
+    // from where it leaves the tree, the sky is taken from the crown's top: both then see only what else stands round
+    // it (other trees, stands). Load time only; DebugShots crownown=0: as before.
+    public static bool CrownOwn = true;
     static Dictionary<long, List<int>> crowns; static int crownsFor = -1;
     const float CrownCell = 8f;
     static long CellKey(int i, int j) => ((long)i << 32) ^ (uint)j;
@@ -417,9 +423,9 @@ public static class LightBake
         }
     }
     // the crown round p (the nearest tree whose crown it is in): its sun (0..1) and how open to the sky the spot is
-    static bool CrownLight(Vector3 p, out float sunK, out float open)
+    static bool CrownLight(Vector3 p, out float sunK, out float open, out Vector3 leave, out float topY)
     {
-        sunK = 0f; open = 1f;
+        sunK = 0f; open = 1f; leave = p; topY = p.y;
         int ci = Mathf.FloorToInt(p.x / CrownCell), cj = Mathf.FloorToInt(p.z / CrownCell);
         int best = -1; float bd = 1e9f;
         for (int dj = -1; dj <= 1; dj++) for (int di = -1; di <= 1; di++)
@@ -445,6 +451,17 @@ public static class LightBake
         float through = Mathf.Exp(-2.4f * path), facing = Mathf.Clamp01(Vector3.Dot(cn, toSun) * 0.5f + 0.5f);
         sunK = through * (0.3f + 0.7f * facing);
         open = 0.5f + 0.5f * Mathf.Clamp01(qm) * (0.75f + 0.25f * Mathf.Clamp01(cn.y + 0.5f));
+        // where the ray to the sun leaves the tree: over its top, or out of its crown's width and a roof-map cell and a half
+        topY = t.y + t.w * 1.15f + 0.3f;
+        float s = toSun.y > 1e-3f ? (topY - p.y) / toSun.y : 1e9f;
+        float ha = toSun.x * toSun.x + toSun.z * toSun.z;
+        if (ha > 1e-6f)
+        {
+            float R = ModelLib.TreeWidth[best] * 0.6f + cell * 1.5f, dx = p.x - t.x, dz = p.z - t.z;
+            float hb = dx * toSun.x + dz * toSun.z, hc = dx * dx + dz * dz - R * R;
+            s = Mathf.Min(s, (-hb + Mathf.Sqrt(Mathf.Max(hb * hb - ha * hc, 0f))) / ha);
+        }
+        leave = p + toSun * Mathf.Max(s, 0f);
         return true;
     }
 
@@ -457,10 +474,11 @@ public static class LightBake
         if (nn.y < 0.92f && nn.y > -0.5f) { nn.x *= 1.5f; nn.z *= 1.5f; nn.Normalize(); }
         float ndl = Mathf.Max(0, Vector3.Dot(nn, toSun));
         // a model tree's leaves: lit as the crown they make (CrownLight), not leaf by leaf
-        float open = 1f;
-        if (foliage && !cards && CrownK > 0f && crowns != null && CrownLight(p, out float cs, out open)) { ndl = Mathf.Lerp(ndl, cs, CrownK); open = Mathf.Lerp(1f, open, CrownK); }
-        float sun = ndl > 0.01f ? SunSoft(p.x + nn.x * 0.2f, p.z + nn.z * 0.2f, p.y + 0.05f) : 0;
-        float ao = Open(p.x + nn.x * 0.3f, p.z + nn.z * 0.3f, p.y, nn, out float contact) * open;
+        float open = 1f; bool own = false; Vector3 leave = p; float topY = p.y;
+        if (foliage && !cards && CrownK > 0f && crowns != null && CrownLight(p, out float cs, out open, out leave, out topY)) { ndl = Mathf.Lerp(ndl, cs, CrownK); open = Mathf.Lerp(1f, open, CrownK); own = CrownOwn; }
+        float sun = ndl <= 0.01f ? 0f : own ? SunSoft(leave.x, leave.z, leave.y) : SunSoft(p.x + nn.x * 0.2f, p.z + nn.z * 0.2f, p.y + 0.05f);
+        float contact;
+        float ao = (own ? Open(p.x, p.z, topY, Vector3.up, out contact) : Open(p.x + nn.x * 0.3f, p.z + nn.z * 0.3f, p.y, nn, out contact)) * open;
         // hemisphere: sky from above, warm bounce from the ground below, half of each on a wall. The sky is brighter on
         // the sun's side (the glow round the sun, the bright haze under it): a wall turned that way gets more of it, a
         // wall turned away less (Sky.SkyDir, as the cars' ambient), so shade sides are not all one tone
