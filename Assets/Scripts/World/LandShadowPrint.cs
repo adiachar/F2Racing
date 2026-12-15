@@ -251,10 +251,11 @@ public static class LandShadowPrint
         if (a2 * a2 < 1e-4f) return;
         float sg = a2 > 0f ? 1f : -1f;
         if (p0x.Length < n) { p0x = new float[n * 2]; p0z = new float[n * 2]; p1x = new float[n * 2]; p1z = new float[n * 2]; }
-        bool abs = !float.IsNaN(baseY), raised = minH > 0.5f && minH < H - 0.5f; float far = 0f;
+        bool abs = !float.IsNaN(baseY), raised = minH > 0.5f && minH < H - 0.5f, sunk = false; float far = 0f;
         for (int k = 0; k < n; k++)
         {
             float x = xs[o + k], z = zs[o + k], g = abs ? ground(x, z) - baseY : 0f; // (the land over the building's base here)
+            if (g > H - 0.05f) sunk = true;
             float d1 = Mathf.Clamp((H - g) * cot, 0f, reach), d0 = raised ? Mathf.Clamp((minH - g) * cot, 0f, d1) : 0f;
             p0x[k] = x + dir.x * d0; p0z[k] = z + dir.y * d0; p1x[k] = x + dir.x * d1; p1z[k] = z + dir.y * d1;
             if (d1 > far) far = d1;
@@ -283,7 +284,10 @@ public static class LandShadowPrint
         else ne = 0;
         // its own footprint is no shadow (a hole in the shape) and its roof stays lit; a raised part shades the ground under it
         if (!raised) ShapePoly(xs, zs, o, n, 0f, 0f, true);
+        // (a building on a slope can end under the land: where the land is over its top there is no wall and no roof)
+        sunkY = sunk ? baseY + H - 0.05f : float.PositiveInfinity;
         ShapeFill(Full + SkyLv * WallSky);
+        sunkY = float.PositiveInfinity;
         blocks++;
     }
 
@@ -342,6 +346,7 @@ public static class LandShadowPrint
     }
     const float HoleW = 1024f; // (a hole polygon's edges carry this weight: told from the shape's own by size, summed apart)
     static float[] rowHole = new float[64];
+    static float sunkY = float.PositiveInfinity; // (Prism: the top of a building that ends under the land, else none)
     // fills the shape (the union of its polygons, non-zero rule) less its hole polygons. A texel partly in a hole (a
     // building's footprint: the wall runs through it) takes the shade of the part outside the hole, so the ground at a
     // wall's foot is as dark as the shadow there and stays lit on the sun's side; a texel all in the hole is a top (lit)
@@ -397,6 +402,7 @@ public static class LandShadowPrint
                 float c = rowCov[i - i0], h = rowHole[i - i0];
                 if (c <= 0f && h <= 0f) continue;
                 rowCov[i - i0] = 0f; rowHole[i - i0] = 0f; int k = row + i;
+                if (h > 0f && sunkY < 1e9f && ground(x0 + (i + 0.5f) * cx, z0 + (j + 0.5f) * cz) > sunkY) h = 0f; // (land over the building here)
                 if (h >= 0.95f) { top[k >> 3] |= (byte)(1 << (k & 7)); continue; }
                 if (c <= 0f) continue;
                 if (h > 0f) c /= 1f - h; // (the share of the texel's open part that is in the shadow)
