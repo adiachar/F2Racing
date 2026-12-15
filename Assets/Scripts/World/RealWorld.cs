@@ -2199,6 +2199,7 @@ public static partial class RealWorld
             cand.Add(new TCand { x = x, z = z, h = D.tH[i], pr = d - 150f, src = 0 });
         }
         var rnd = new System.Random(11);
+        copseT = sty.copses > 0f && cLawn != null ? new List<CopseT>() : null;
         int unxT = 0, unzT = 0; float[] urbT = sty.urban ? UrbanMap(out unxT, out unzT) : null;
         for (int j = 0; j < gnz - 1; j++)
             for (int i = 0; i < gnx - 1; i++)
@@ -2269,10 +2270,6 @@ public static partial class RealWorld
             if (Flagged(x, z) || Flagged(x + 2.5f, z) || Flagged(x - 2.5f, z) || Flagged(x, z + 2.5f) || Flagged(x, z - 2.5f)) { if (bk) bankStat[5]++; continue; }
             if (!Environment.Free(x, z, 3f)) { if (bk) bankStat[6]++; continue; }
             if (bk) bankStat[1]++;
-            // (Style.copses, RealWorldAerial.cs: the circuit grounds' own trees gather in copses; its cards and its mesh
-            // block stay those of the place it was planted, so the meshes and their triangles are the same)
-            float d0 = d; int blk = Block(x, z);
-            if (sty.copses > 0f && t.src == 2 && t.h <= 0f && CopseMove(ref x, ref z, d, near)) d = Dist(x, z);
             // (a gap, its young trees and the odd old one: the land keeps its green undergrowth, not leaf litter)
             if (OldForest || !(t.src == 4 || (t.src == 1 && Clump(x, z) < 0.4f))) MarkPlanted(x, z);
             // kind and size
@@ -2320,18 +2317,22 @@ public static partial class RealWorld
                 if (t.src == 4) WoodYoung++; else if (t.src == 5) WoodFront++;
                 woodFarD = Mathf.Max(woodFarD, d);
             }
-            int nc = d0 > TwoCardsFrom ? 2 : cards; // far trees: two cards (LOD by distance)
-            if (d < 260f) crowns.Add(new Vector3(x, z, Mathf.Clamp(3.6f * sz, 2.5f, 7f))); // (the forest floor under it: FloorMask)
+            int nc = d > TwoCardsFrom ? 2 : cards; // far trees: two cards (LOD by distance)
+            int crownAt = -1, tvAt = -1;
+            if (d < 260f) { crownAt = crowns.Count; crowns.Add(new Vector3(x, z, Mathf.Clamp(3.6f * sz, 2.5f, 7f))); } // (the forest floor under it: FloorMask)
             if (mdl && tk == TreeKind.Broadleaf && t.src != 4 && !mantle) // (a model is full grown: young and mantle trees stay cards)
             {
                 float edge = TrackDist(x, z, ModelLib.Reach + wallLat + 1f) - wallLat;
                 if (edge < ModelLib.Reach) { pend.Add(new MPend { x = x, y = y, z = z, edge = edge, sz = sz, lc = lc, nc = nc }); TreeCount++; continue; }
             }
-            var mb = Buf(STree, blk, 3 * Environment.CardVerts);
+            var mb = Buf(STree, Block(x, z), 3 * Environment.CardVerts); int v0 = mb.v.Count;
             Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), tk, sz, lc, rnd, nc);
-            if (d < 150f && tk != TreeKind.Scrub) TvCrown(x, y, z, bh * sz, HalfW(tk, sz));
+            if (d < 150f && tk != TreeKind.Scrub) { tvAt = CardCrowns.Count; TvCrown(x, y, z, bh * sz, HalfW(tk, sz)); }
+            // (Style.copses, RealWorldAerial.cs: the circuit grounds' own trees are noted here and gathered into copses below)
+            if (copseT != null && t.src == 2 && t.h <= 0f) copseT.Add(new CopseT { mb = mb, v0 = v0, v1 = mb.v.Count, x = x, y = y, z = z, d = d, crown = crownAt, tv = tvAt });
             TreeCount++;
         }
+        if (copseT != null) Copses(near);
         if (mdl)
         {
             pend.Sort((ma, mc) => ma.edge.CompareTo(mc.edge));
