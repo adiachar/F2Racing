@@ -398,7 +398,7 @@ public static class LightBake
     // front of it towards the sun (exp of the path through the crown) times how its spot on the crown faces the sun, and
     // its sky light is less deep inside. The sun side of a tree is bright, the far side and the inside are dark, as in
     // a studio render, and it is all worked out at load (no cost per frame). CrownK: 0 = the old leaf-by-leaf light.
-    public static float CrownK = 0.8f;
+    public static float CrownK = 0.8f, LeafK = 1f; // (LeafK: DebugShots leafk=, the sunlit leaves' light x)
     static Dictionary<long, List<int>> crowns; static int crownsFor = -1;
     const float CrownCell = 8f;
     static long CellKey(int i, int j) => ((long)i << 32) ^ (uint)j;
@@ -478,6 +478,7 @@ public static class LightBake
             c *= 0.5f + 0.5f * Mathf.SmoothStep(0f, 1f, cards ? hAbove * 0.8f + 0.2f * ao : hAbove);
             // model trees: the trunk's foot darker still over its last ~0.5 m (roots in long grass, no sky light)
             if (!cards) c *= 0.8f + 0.2f * Mathf.SmoothStep(0f, 1f, hAbove * 6f);
+            if (LeafK != 1f) { float lk = Mathf.Lerp(1f, LeafK, Mathf.Clamp01(ndl * sun * 2f)); c.r *= lk; c.g *= lk; c.b *= lk; } // (a shot's trial: sunlit leaves x LeafK)
         }
         else if (obj && nn.y < 0.75f)
         {

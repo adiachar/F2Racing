@@ -432,10 +432,12 @@ public class DebugShots : MonoBehaviour
         float[] tv = Floats(Get(q, "tone", ""));
         if (tv.Length >= 5) { Grade.ToneA = new Vector4(tv[0], tv[1], tv[2], tv[3]); Grade.ToneE = tv[4]; }
         Grade.ToneExposure = GetF(q, "gexp", Grade.ToneExposure); Grade.ContrastK = GetF(q, "gcon", Grade.ContrastK); Grade.GammaAdd = GetF(q, "ggam", Grade.GammaAdd);
+        Grade.SatK = GetF(q, "gsat", Grade.SatK); // the day's look trials: gsat= colour x; lsky=grey,exposure,band,bandheight; lair=haze,density,fogstart,fogend (Sky.LookSky / LookAir)
+        { float[] ls = Floats(Get(q, "lsky", "")); if (ls.Length >= 4) Sky.LookSky = new Vector4(ls[0], ls[1], ls[2], ls[3]); float[] la = Floats(Get(q, "lair", "")); if (la.Length >= 4) Sky.LookAir = new Vector4(la[0], la[1], la[2], la[3]); }
         float[] rv = Floats(Get(q, "roll", ""));
         if (rv.Length >= 4) Grade.PaintRoll = new Vector4(rv[0], rv[1], rv[2], rv[3]);
         Grade.FogKeepOn = Get(q, "fogkeep", "1") != "0";
-        LightBake.CrownK = GetF(q, "crown", LightBake.CrownK);
+        LightBake.CrownK = GetF(q, "crown", LightBake.CrownK); LightBake.LeafK = GetF(q, "leafk", LightBake.LeafK);
         LandShadowPrint.On = Get(q, "landshp", "1") != "0"; // (0: the land's tree / building shadows from the vertex bake, as before)
         float[] lt = Floats(Get(q, "landtrace", "")); // (x,z: log every printed shadow shape that can reach that world point)
         LandShadowPrint.Trace = lt.Length >= 2; if (lt.Length >= 2) { LandShadowPrint.TraceX = lt[0]; LandShadowPrint.TraceZ = lt[1]; }
