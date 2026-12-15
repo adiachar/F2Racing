@@ -180,7 +180,9 @@ public class Sky : MonoBehaviour
     // at a circuit. The photo sky's blue was twice as saturated as a real one (0.53 against 0.29) and its clouds clipped
     // to white, and woods a kilometre off kept their near colour (real ones are well into the blue of the air). So in
     // the dry afternoon: the sky a third of the way to grey and 4 % down, the pale band at the horizon half as high
-    // again, twice the aerial haze at 1.5 x its density, the fog from 0.75 x its start, colour x 0.93. All of it is
+    // again, twice the aerial haze at 1.5 x its density, the fog from 0.75 x its start, colour x 0.93. The fog's end
+    // stays where it was: RealWorld sizes the far tree lines and the tall buildings' reach by it, and a nearer end put
+    // a few more of them in view (+ 0.04 - 0.09 % triangles; with the end kept, draws and triangles are equal). All of it is
     // values pushed at load or when the weather changes, nothing per frame; it fades out as the rain closes in (the wet
     // look is as it was) and the morning, evening and night keep theirs. DebugShots softday=0: as before.
     public static bool SoftDay = true;
@@ -372,7 +374,7 @@ public class Sky : MonoBehaviour
         }
         // (the fog and haze colours were tuned under the old tone curve: Grade.FogKeep gives the same colour on screen)
         RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = Grade.FogKeep(k.fog);
-        RenderSettings.fogStartDistance = k.fogStart * Soft(0.75f) * LookAir.z; RenderSettings.fogEndDistance = k.fogEnd * Soft(0.9f) * LookAir.w;
+        RenderSettings.fogStartDistance = k.fogStart * Soft(0.75f) * LookAir.z; RenderSettings.fogEndDistance = k.fogEnd * LookAir.w;
         var cam = Camera.main; if (cam != null && cam.clearFlags == CameraClearFlags.SolidColor) cam.backgroundColor = Grade.Apply(RenderSettings.fogColor); // no shader grades it
         PushHaze(k);
     }
@@ -523,7 +525,7 @@ public class Sky : MonoBehaviour
         // the cloud shader paints the horizon in exactly this colour, so sky and fogged hills always meet
         // (the fog and haze colours were tuned under the old tone curve: Grade.FogKeep gives the same colour on screen)
         RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = Grade.FogKeep(k.fog);
-        RenderSettings.fogStartDistance = k.fogStart * Soft(0.75f) * LookAir.z; RenderSettings.fogEndDistance = k.fogEnd * Soft(0.9f) * LookAir.w;
+        RenderSettings.fogStartDistance = k.fogStart * Soft(0.75f) * LookAir.z; RenderSettings.fogEndDistance = k.fogEnd * LookAir.w;
         PushHaze(k);
         if (sun != null) RenderSettings.sun = sun; // the skybox's sun disk follows the world sun, not the cars' one
         return k;
