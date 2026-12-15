@@ -399,11 +399,12 @@ public static class LightBake
     // its sky light is less deep inside. The sun side of a tree is bright, the far side and the inside are dark, as in
     // a studio render, and it is all worked out at load (no cost per frame). CrownK: 0 = the old leaf-by-leaf light.
     public static float CrownK = 0.8f;
-    // The light of tree, bush and hedge cards (sun x, sky x, wrap). A card is one flat picture of a whole crown: lit
-    // as a wall it has a hard lit half and a black half, and its leaves (which pass and scatter light) come out much
-    // darker than a real crown. Wrap carries the sun round the crown (a normal square to the sun still gets
-    // wrap / (1 + wrap) of it). DebugShots cardl=sun,sky,wrap (1,1,0: as before).
-    public static Vector3 CardLight = new Vector3(1f, 1f, 0f);
+    // The light of tree, bush and hedge cards (sun x, sky x, wrap, leaf warmth). A card is one flat picture of a whole
+    // crown: lit as a wall it has a hard lit half and a black half, and its leaves (which pass and scatter light) come
+    // out much darker than a real crown. Wrap carries the sun round the crown (a normal square to the sun still gets
+    // wrap / (1 + wrap) of it); warmth is the yellow-green of sunlight that has passed through leaves (blue is taken
+    // out of the cards' sun, 0 = none). DebugShots cardl=sun,sky,wrap,warmth (1,1,0,0: as before).
+    public static Vector4 CardLight = new Vector4(1f, 1f, 0f, 0f);
     // CrownOwn: a crown's own leaves shade a leaf only by `through` (below). The roof map holds the tree itself as a solid
     // roof, so every leaf under the crown's top came out in full shadow with a quarter of the sky: a lit cap on a
     // near-black ball (real crowns: a bright sun side, a shade side at about half of it). The sun's ray is followed
@@ -492,7 +493,11 @@ public static class LightBake
         Color amb = Color.Lerp(Bounce, Sky * sd, 0.5f + 0.5f * nn.y) * AmbGain;
         Color sunPart = SunCol * (ndl * sun);
         if (!night) { amb *= AmbCool; sunPart *= SunWarm; }
-        if (cards && !night) { sunPart *= CardLight.x; amb *= CardLight.y; }
+        if (cards && !night)
+        {
+            sunPart *= CardLight.x; amb *= CardLight.y;
+            sunPart.r *= 1f + 0.06f * CardLight.w; sunPart.b *= 1f - 0.30f * CardLight.w;
+        }
         Color c = sunPart + amb * ao;
         // dark where it meets the ground: contact darkening on the sun side as well (fill from a bright sky never reaches a crease)
         c *= 1f - 0.3f * contact;
