@@ -7,7 +7,8 @@ using UnityEngine;
 // lighter where it only grazes the rim), a forest-edge band, a far tree-line strip, a building (its footprint swept up
 // to its height). The land's vertex bake then leaves these out (LightBake: roofNT once Printed), so the coarse 8-32 m
 // land mesh no longer turns shadows into dark triangles and stars seen from above. One sun (WorldBuilder's), one
-// darkness (the bake's own light model: LightBake.GroundShade), and max() where shadows meet (no double darkening).
+// darkness (the bake's own light model: LightBake.GroundShade, and darker still close under the thing that casts the
+// shadow: it hides part of the sky as well), and max() where shadows meet (no double darkening).
 // Cost: nothing per frame (the same texture, shader and sizes); a few ms at load (a byte per texel, freed after).
 // Sources: RealWorld's card trees, bands, far strips and drawn buildings; the model trees (ModelLib.TreeFeet);
 // Environment's "Trees" cards when the map has no vegetation of its own; and anything painted into the map with no mesh
@@ -24,6 +25,11 @@ public static class LandShadowPrint
     // RealWorld's print; a shadow is printed only over the rest (a top is in the sun). Read for shaded texels only; cleared after.
     public static System.Func<float, float, float> TopCover;
     static Transform root; static Vector3 toSun;
+    // dark[]: 0 = in the sun .. Full = the sun all gone (open shade: the sky's light only); above Full the sky's light
+    // goes too (255 = none left): close under a crown or a wall, which hide part of the sky (the land's bake no longer
+    // sees them: without this the printed shade was lighter than the bake's under every tree, Dec 15)
+    const int Full = 160; const float SkyLv = 255 - Full;
+    const float TreeSky = 0.7f, WallSky = 0.25f; // (how much of the sky goes at a tree's foot; under a wall or tree line, all along)
     static byte[] dark, top; static int nx, nz; static float x0, z0, cx, cz, icx, icz, texel;
     static Vector2 dir; static float cot, reach; // away from the sun (horizontal); shadow length per metre of height
     static System.Func<float, float, float> ground;
@@ -48,6 +54,7 @@ public static class LandShadowPrint
     public static void Crown(float x, float z, float height, float radius, float dens = 0.85f)
     {
         if (height < 0.5f || radius < 0.2f) return;
+        dens = Mathf.Clamp01(dens);
         if (dark != null) { float g = ground(x, z); Stamp(x, z, x, z, g, g + 0.62f * height, radius, 0.36f * height, dens); crowns++; }
         else if (On) qCrowns.Add(new QCrown { x = x, z = z, h = height, r = radius, d = dens });
     }
@@ -176,15 +183,22 @@ public static class LandShadowPrint
         // texel grid as steps round every crown from above)
         float e = Mathf.Max(0.35f + 0.035f * d, 0.9f * texel);
         float L = Mathf.Sqrt(R * R + V * V * cot * cot);
-        if (ax == bx && az == bz && h > 2.5f && d > L + 0.5f)
+        // the sky the tree hides: most at its foot, none a little over a tree's height out
+        float iLen = 1f / Mathf.Max(1.15f * (h + V), 1f), amp = SkyLv * TreeSky * dens;
+        if (ax == bx && az == bz && h > 2.5f)
         {
-            float et = Mathf.Max(0.35f, 0.5f * texel), rt = 0.25f + 0.5f * et, dt = d - 0.6f * L;
-            Capsule(ax, az, ax + dir.x * dt, az + dir.y * dt, rt, rt, et, 0.45f); // (half a metre of trunk over ~2 texels: faint)
+            // the trunk and the low branches: from the foot to the crown's shadow, as narrow as the map can draw without
+            // breaking up (half a texel each side at half strength), so the shadow starts at the tree and not metres away
+            float et = 0.9f * texel, hw = Mathf.Max(0.5f * texel, 0.12f * R), rt = hw + 0.5f * et, dt = d - 0.6f * L;
+            if (dt > hw + 0.5f)
+                Capsule(ax + dir.x * hw, az + dir.y * hw, ax + dir.x * dt, az + dir.y * dt, rt, rt, et, 0.95f, amp, 1f - hw * iLen, rt * iLen, (dt - hw) * iLen);
         }
-        Capsule(ax + ox, az + oz, bx + ox, bz + oz, R + 0.5f * e, L + 0.5f * e, e, dens);
+        Capsule(ax + ox, az + oz, bx + ox, bz + oz, R + 0.5f * e, L + 0.5f * e, e, dens, amp, 1f - d * iLen, (L + 0.5f * e) * iLen, 0f);
     }
-    // an ellipse (half width Rw across the sun, L along it, its rim fading over e) swept from a to b, into dark[]
-    static void Capsule(float ax, float az, float bx, float bz, float Rw, float L, float e, float dens)
+    // an ellipse (half width Rw across the sun, L along it, its rim fading over e) swept from a to b, into dark[].
+    // amp > 0: the sky's light goes as well, by q = q0 - qU * (the way along the sun from the segment, in L)
+    // - qT * (the way along the segment, 0..1): 1 at the caster's foot, 0 where it no longer hides the sky
+    static void Capsule(float ax, float az, float bx, float bz, float Rw, float L, float e, float dens, float amp = 0f, float q0 = 0f, float qU = 0f, float qT = 0f)
     {
         float iL = 1f / L, iR = 1f / Rw, rim = Rw / e;
         // the segment in the shadow's own frame (u along the sun, w across), scaled to a unit circle
@@ -211,7 +225,9 @@ public static class LandShadowPrint
                 float ru = u - t * qu, rw = w - t * qw, r2 = ru * ru + rw * rw;
                 if (r2 >= 1f) continue;
                 float f = (1f - Mathf.Sqrt(r2)) * rim; f = f >= 1f ? 1f : f * f * (3f - 2f * f);
-                int sh = (int)(255f * dens * chord[(int)(r2 * 256f)] * f);
+                float lev = Full;
+                if (amp > 0f) { float q = q0 - qU * ru - qT * t; if (q > 0f) lev += amp * (q > 1f ? 1f : q); }
+                int sh = (int)(lev * dens * chord[(int)(r2 * 256f)] * f);
                 if (sh > dark[row + i]) dark[row + i] = (byte)sh;
             }
         }
@@ -250,7 +266,7 @@ public static class LandShadowPrint
                 q4x[2] = p1x[l]; q4z[2] = p1z[l]; q4x[3] = p1x[k]; q4z[3] = p1z[k];
                 ShapePoly(q4x, q4z, 0, 4, 0f, 0f);
             }
-            ShapeFill(1f, false);
+            ShapeFill(Full + SkyLv * WallSky, false);
         }
         if (!raised) { ne = 0; ShapePoly(xs, zs, o, n, 0f, 0f); ShapeFill(0f, true); } // (its own roof stays lit)
         blocks++;
@@ -282,11 +298,11 @@ public static class LandShadowPrint
                 for (int q = cnt; q > 1; q--) { fx[q] = fx[q - 1]; fz[q] = fz[q - 1]; }
                 fx[1] = px[b]; fz[1] = pz[b]; cnt++; first = b; continue;
             }
-            if (cnt >= 3) { ne = 0; ShapePoly(fx, fz, 0, cnt, 0f, 0f); ShapeFill(0.9f, false); }
+            if (cnt >= 3) { ne = 0; ShapePoly(fx, fz, 0, cnt, 0f, 0f); ShapeFill(0.9f * (Full + SkyLv * WallSky), false); }
             fx[0] = px[a]; fz[0] = pz[a]; fx[1] = px[b]; fz[1] = pz[b]; fx[2] = px[c]; fz[2] = pz[c];
             cnt = 3; fan = a; first = b; last = c;
         }
-        if (cnt >= 3) { ne = 0; ShapePoly(fx, fz, 0, cnt, 0f, 0f); ShapeFill(0.9f, false); }
+        if (cnt >= 3) { ne = 0; ShapePoly(fx, fz, 0, cnt, 0f, 0f); ShapeFill(0.9f * (Full + SkyLv * WallSky), false); }
         ne = 0; tStrips += sw.Elapsed.TotalMilliseconds - t0;
     }
 
@@ -308,7 +324,7 @@ public static class LandShadowPrint
             int q = ne * 5; ea[q] = xs[o + k] + sx; ea[q + 1] = az; ea[q + 2] = xs[l] + sx; ea[q + 3] = bz; ea[q + 4] = bz > az ? w : -w; ne++;
         }
     }
-    static void ShapeFill(float dens, bool topMode)
+    static void ShapeFill(float lev, bool topMode)
     {
         if (ne == 0) return;
         float mnx = 1e9f, mxx = -1e9f, mnz = 1e9f, mxz = -1e9f;
@@ -355,7 +371,7 @@ public static class LandShadowPrint
                 float c = rowCov[i - i0]; if (c <= 0f) continue;
                 rowCov[i - i0] = 0f; int k = row + i;
                 if (topMode) { if (c >= 0.5f) top[k >> 3] |= (byte)(1 << (k & 7)); continue; }
-                int sh = (int)(255f * dens * (c > 1f ? 1f : c));
+                int sh = (int)(lev * (c > 1f ? 1f : c));
                 if (sh > dark[k]) dark[k] = (byte)sh;
             }
         }
@@ -396,10 +412,11 @@ public static class LandShadowPrint
         var lr = new int[256]; var lg = new int[256]; var lb = new int[256];
         for (int s = 0; s < 256; s++)
         {
-            float t = 1f - s / 255f;
-            lr[s] = (int)(256f * Mathf.Pow(Mathf.Lerp(sh.r, 1f, t), 1f / 2.2f) + 0.5f);
-            lg[s] = (int)(256f * Mathf.Pow(Mathf.Lerp(sh.g, 1f, t), 1f / 2.2f) + 0.5f);
-            lb[s] = (int)(256f * Mathf.Pow(Mathf.Lerp(sh.b, 1f, t), 1f / 2.2f) + 0.5f);
+            // up to Full the sun goes (lit -> open shade), past it the sky's light as well
+            float t = s <= Full ? 1f - s / (float)Full : 0f, k = s <= Full ? 1f : 1f - (s - Full) / SkyLv;
+            lr[s] = (int)(256f * Mathf.Pow(Mathf.Lerp(sh.r * k, 1f, t), 1f / 2.2f) + 0.5f);
+            lg[s] = (int)(256f * Mathf.Pow(Mathf.Lerp(sh.g * k, 1f, t), 1f / 2.2f) + 0.5f);
+            lb[s] = (int)(256f * Mathf.Pow(Mathf.Lerp(sh.b * k, 1f, t), 1f / 2.2f) + 0.5f);
         }
         int shaded = 0; var cover = TopCover; TopCover = null;
         // (only the boxes that were drawn into, not the whole map; a texel done is cleared, so boxes may overlap)
