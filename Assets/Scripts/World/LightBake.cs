@@ -194,11 +194,13 @@ public static class LightBake
         int K = Environment.CardVerts, cards = v.Length / K; var col = new Color[v.Length];
         var cv = new Vector3[cards * 4]; var cn = new Vector3[cards * 4]; var w = new Vector2[v.Length]; var ok = new bool[cards];
         var c = new Vector3[4]; var fa = new float[K]; var ft = new float[K];
+        var gain = new float[cards]; bool even = CardEven > 0f && !night && RealWorld.Active && RealWorld.HasVegetation;
         for (int g = 0; g < cards; g++)
         {
-            int k = g * K;
-            if (!Environment.CardFrame(v, uv, k, c, fa, ft, out _)) continue;
+            int k = g * K; gain[g] = 1f;
+            if (!Environment.CardFrame(v, uv, k, c, fa, ft, out var kind)) continue;
             ok[g] = true;
+            if (even) { float lg = EnvTex.CardLeaf[(int)kind].g; if (lg > 0.01f) gain[g] = Mathf.Lerp(1f, Mathf.Clamp(0.2f / lg, 1f, 2.2f), CardEven); }
             for (int q = 0; q < 4; q++) cv[g * 4 + q] = c[q];
             for (int i = 0; i < K; i++) w[k + i] = new Vector2(fa[i], ft[i]);
             // corner normals: n_i = n0 (1-a)(1-t) + n1 a (1-t) + n2 a t + n3 (1-a) t, least squares over the outline
@@ -226,7 +228,9 @@ public static class LightBake
             {
                 if (!ok[g]) { col[i] = BakeVertex(i, v, n, true, false, foliage, false, ref hint, ref hint2); continue; }
                 float a = Mathf.Clamp01(w[i].x), t = Mathf.Clamp01(w[i].y); int b = g * 4;
-                col[i] = (cc[b] * (1f - a) + cc[b + 1] * a) * (1f - t) + (cc[b + 3] * (1f - a) + cc[b + 2] * a) * t;
+                var lc = (cc[b] * (1f - a) + cc[b + 1] * a) * (1f - t) + (cc[b + 3] * (1f - a) + cc[b + 2] * a) * t;
+                float gk = gain[g]; lc.r *= gk; lc.g *= gk; lc.b *= gk; // (not the alpha)
+                col[i] = lc;
             }
         return col;
     }
@@ -405,6 +409,12 @@ public static class LightBake
     // wrap / (1 + wrap) of it); warmth is the yellow-green of sunlight that has passed through leaves (blue is taken
     // out of the cards' sun, 0 = none). DebugShots cardl=sun,sky,wrap,warmth (1,1,0,0: as before).
     public static Vector4 CardLight = new Vector4(1f, 1f, 0f, 0f);
+    // CardEven: every kind of tree picture has its own brightness (mean leaf green, linear: oak, broadleaf, poplar and
+    // spruce 0.11 - 0.13, the forest-edge bands 0.10, pine 0.19, palm 0.26), and on the mapped circuits their tint is
+    // taken against one fixed reference (Environment.FixedTintRef: 0.2), so the dark kinds stay dark: oaks at 0.6 of
+    // the leaf colour the circuit asks for, next to pines at 1. Their light makes up the difference (never below 1,
+    // at most 2.2), so each kind stands in the circuit's leaf colour. 0 = off (DebugShots cardeven=).
+    public static float CardEven = 0f;
     // CrownOwn: a crown's own leaves shade a leaf only by `through` (below). The roof map holds the tree itself as a solid
     // roof, so every leaf under the crown's top came out in full shadow with a quarter of the sky: a lit cap on a
     // near-black ball (real crowns: a bright sun side, a shade side at about half of it). The sun's ray is followed
