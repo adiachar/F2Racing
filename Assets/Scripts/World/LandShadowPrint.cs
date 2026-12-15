@@ -279,9 +279,11 @@ public static class LandShadowPrint
                 q4x[2] = p1x[l]; q4z[2] = p1z[l]; q4x[3] = p1x[k]; q4z[3] = p1z[k];
                 ShapePoly(q4x, q4z, 0, 4, 0f, 0f);
             }
-            ShapeFill(Full + SkyLv * WallSky, false);
         }
-        if (!raised) { ne = 0; ShapePoly(xs, zs, o, n, 0f, 0f); ShapeFill(0f, true); } // (its own roof stays lit)
+        else ne = 0;
+        // its own footprint is no shadow (a hole in the shape) and its roof stays lit; a raised part shades the ground under it
+        if (!raised) ShapePoly(xs, zs, o, n, 0f, 0f, true);
+        ShapeFill(Full + SkyLv * WallSky);
         blocks++;
     }
 
@@ -312,11 +314,11 @@ public static class LandShadowPrint
                 for (int q = cnt; q > 1; q--) { fx[q] = fx[q - 1]; fz[q] = fz[q - 1]; }
                 fx[1] = px[b]; fz[1] = pz[b]; cnt++; first = b; continue;
             }
-            if (cnt >= 3) { ne = 0; ShapePoly(fx, fz, 0, cnt, 0f, 0f); ShapeFill(0.9f * (Full + SkyLv * WallSky), false); }
+            if (cnt >= 3) { ne = 0; ShapePoly(fx, fz, 0, cnt, 0f, 0f); ShapeFill(0.9f * (Full + SkyLv * WallSky)); }
             fx[0] = px[a]; fz[0] = pz[a]; fx[1] = px[b]; fz[1] = pz[b]; fx[2] = px[c]; fz[2] = pz[c];
             cnt = 3; fan = a; first = b; last = c;
         }
-        if (cnt >= 3) { ne = 0; ShapePoly(fx, fz, 0, cnt, 0f, 0f); ShapeFill(0.9f * (Full + SkyLv * WallSky), false); }
+        if (cnt >= 3) { ne = 0; ShapePoly(fx, fz, 0, cnt, 0f, 0f); ShapeFill(0.9f * (Full + SkyLv * WallSky)); }
         ne = 0; tStrips += sw.Elapsed.TotalMilliseconds - t0;
     }
 
@@ -324,7 +326,7 @@ public static class LandShadowPrint
     // texel row, each span's overlap with a texel taken exactly across (smooth edges, no stair steps, no seams)
     static float[] ea = new float[5 * 64]; static int ne;
     static float[] cxs = new float[64], cws = new float[64], rowCov = new float[64];
-    static void ShapePoly(float[] xs, float[] zs, int o, int n, float sx, float sz)
+    static void ShapePoly(float[] xs, float[] zs, int o, int n, float sx, float sz, bool hole = false)
     {
         float a2 = 0f; // (twice the area, relative to the first point: float precision far from the origin)
         for (int k = 0; k < n; k++) { int l = k + 1 == n ? o : o + k + 1; a2 += (xs[o + k] - xs[o]) * (zs[l] - zs[o]) - (xs[l] - xs[o]) * (zs[o + k] - zs[o]); }
@@ -335,10 +337,15 @@ public static class LandShadowPrint
         {
             int l = k + 1 == n ? o : o + k + 1;
             float az = zs[o + k] + sz, bz = zs[l] + sz; if (az == bz) continue; // (level: never crossed)
-            int q = ne * 5; ea[q] = xs[o + k] + sx; ea[q + 1] = az; ea[q + 2] = xs[l] + sx; ea[q + 3] = bz; ea[q + 4] = bz > az ? w : -w; ne++;
+            int q = ne * 5; ea[q] = xs[o + k] + sx; ea[q + 1] = az; ea[q + 2] = xs[l] + sx; ea[q + 3] = bz; ea[q + 4] = (bz > az ? w : -w) * (hole ? HoleW : 1f); ne++;
         }
     }
-    static void ShapeFill(float lev, bool topMode)
+    const float HoleW = 1024f; // (a hole polygon's edges carry this weight: told from the shape's own by size, summed apart)
+    static float[] rowHole = new float[64];
+    // fills the shape (the union of its polygons, non-zero rule) less its hole polygons. A texel partly in a hole (a
+    // building's footprint: the wall runs through it) takes the shade of the part outside the hole, so the ground at a
+    // wall's foot is as dark as the shadow there and stays lit on the sun's side; a texel all in the hole is a top (lit)
+    static void ShapeFill(float lev)
     {
         if (ne == 0) return;
         float mnx = 1e9f, mxx = -1e9f, mnz = 1e9f, mxz = -1e9f;
@@ -351,10 +358,10 @@ public static class LandShadowPrint
         int i0 = Mathf.Max(0, Mathf.FloorToInt((mnx - x0) * icx)), i1 = Mathf.Min(nx - 1, Mathf.FloorToInt((mxx - x0) * icx));
         int j0 = Mathf.Max(0, Mathf.FloorToInt((mnz - z0) * icz)), j1 = Mathf.Min(nz - 1, Mathf.FloorToInt((mxz - z0) * icz));
         if (i0 > i1 || j0 > j1) return;
-        if (!topMode) { boxes.Add(i0); boxes.Add(i1); boxes.Add(j0); boxes.Add(j1); }
-        if (!topMode && ti >= i0 && ti <= i1 && tj >= j0 && tj <= j1)
+        boxes.Add(i0); boxes.Add(i1); boxes.Add(j0); boxes.Add(j1);
+        if (ti >= i0 && ti <= i1 && tj >= j0 && tj <= j1)
             Debug.Log("LandShadowPrint trace: shape " + mnx.ToString("F1") + " .. " + mxx.ToString("F1") + ", " + mnz.ToString("F1") + " .. " + mxz.ToString("F1") + ": " + tag);
-        if (rowCov.Length < i1 - i0 + 2) rowCov = new float[(i1 - i0 + 2) * 2];
+        if (rowCov.Length < i1 - i0 + 2) { rowCov = new float[(i1 - i0 + 2) * 2]; rowHole = new float[(i1 - i0 + 2) * 2]; }
         if (cxs.Length < ne) { cxs = new float[ne * 2]; cws = new float[ne * 2]; }
         for (int j = j0; j <= j1; j++)
         {
@@ -372,36 +379,42 @@ public static class LandShadowPrint
                     while (p > 0 && cxs[p - 1] > x) { cxs[p] = cxs[p - 1]; cws[p] = cws[p - 1]; p--; }
                     cxs[p] = x; cws[p] = w;
                 }
-                float wind = 0f, xl = 0f;
+                float wind = 0f, hol = 0f, xl = 0f, xh = 0f; bool inS = false, inH = false;
                 for (int c = 0; c < m; c++)
                 {
-                    float was = wind; wind += cws[c];
-                    if (was == 0f && wind != 0f) xl = cxs[c];
-                    else if (was != 0f && wind == 0f) { Span(xl, cxs[c], i0, i1); any = true; }
+                    float w = cws[c];
+                    if (w > 512f || w < -512f) hol += w; else wind += w;
+                    bool nowH = hol != 0f, nowS = wind != 0f && !nowH;
+                    if (nowS && !inS) xl = cxs[c]; else if (!nowS && inS) { Span(rowCov, xl, cxs[c], i0, i1); any = true; }
+                    if (nowH && !inH) xh = cxs[c]; else if (!nowH && inH) { Span(rowHole, xh, cxs[c], i0, i1); any = true; }
+                    inS = nowS; inH = nowH;
                 }
             }
             if (!any) continue;
             int row = j * nx;
             for (int i = i0; i <= i1; i++)
             {
-                float c = rowCov[i - i0]; if (c <= 0f) continue;
-                rowCov[i - i0] = 0f; int k = row + i;
-                if (topMode) { if (c >= 0.5f) top[k >> 3] |= (byte)(1 << (k & 7)); continue; }
+                float c = rowCov[i - i0], h = rowHole[i - i0];
+                if (c <= 0f && h <= 0f) continue;
+                rowCov[i - i0] = 0f; rowHole[i - i0] = 0f; int k = row + i;
+                if (h >= 0.95f) { top[k >> 3] |= (byte)(1 << (k & 7)); continue; }
+                if (c <= 0f) continue;
+                if (h > 0f) c /= 1f - h; // (the share of the texel's open part that is in the shadow)
                 int sh = (int)(lev * (c > 1f ? 1f : c));
                 if (sh > dark[k]) dark[k] = (byte)sh;
             }
         }
     }
     // one sample row's span from xl to xr: half a texel's worth of cover per texel it fully crosses, its share at the ends
-    static void Span(float xl, float xr, int i0, int i1)
+    static void Span(float[] cov, float xl, float xr, int i0, int i1)
     {
         float ul = Mathf.Max((xl - x0) * icx, i0), ur = Mathf.Min((xr - x0) * icx, i1 + 1f);
         if (ur <= ul) return;
         int ia = (int)ul, ib = (int)ur;
-        if (ia == ib) { rowCov[ia - i0] += (ur - ul) * 0.5f; return; }
-        rowCov[ia - i0] += (ia + 1 - ul) * 0.5f;
-        for (int i = ia + 1; i < ib; i++) rowCov[i - i0] += 0.5f;
-        if (ib <= i1) rowCov[ib - i0] += (ur - ib) * 0.5f;
+        if (ia == ib) { cov[ia - i0] += (ur - ul) * 0.5f; return; }
+        cov[ia - i0] += (ia + 1 - ul) * 0.5f;
+        for (int i = ia + 1; i < ib; i++) cov[i - i0] += 0.5f;
+        if (ib <= i1) cov[ib - i0] += (ur - ib) * 0.5f;
     }
 
     // ---- the end: the model trees and Environment's cards, then the shade into the colour map (sRGB bytes). In full
