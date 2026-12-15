@@ -398,7 +398,12 @@ public static class LightBake
     // front of it towards the sun (exp of the path through the crown) times how its spot on the crown faces the sun, and
     // its sky light is less deep inside. The sun side of a tree is bright, the far side and the inside are dark, as in
     // a studio render, and it is all worked out at load (no cost per frame). CrownK: 0 = the old leaf-by-leaf light.
-    public static float CrownK = 0.8f, LeafK = 1f; // (LeafK: DebugShots leafk=, the sunlit leaves' light x)
+    public static float CrownK = 0.8f;
+    // The light of tree, bush and hedge cards (sun x, sky x, wrap). A card is one flat picture of a whole crown: lit
+    // as a wall it has a hard lit half and a black half, and its leaves (which pass and scatter light) come out much
+    // darker than a real crown. Wrap carries the sun round the crown (a normal square to the sun still gets
+    // wrap / (1 + wrap) of it). DebugShots cardl=sun,sky,wrap (1,1,0: as before).
+    public static Vector3 CardLight = new Vector3(1f, 1f, 0f);
     // CrownOwn: a crown's own leaves shade a leaf only by `through` (below). The roof map holds the tree itself as a solid
     // roof, so every leaf under the crown's top came out in full shadow with a quarter of the sky: a lit cap on a
     // near-black ball (real crowns: a bright sun side, a shade side at about half of it). The sun's ray is followed
@@ -476,6 +481,7 @@ public static class LightBake
         // a model tree's leaves: lit as the crown they make (CrownLight), not leaf by leaf
         float open = 1f; bool own = false; Vector3 leave = p; float topY = p.y;
         if (foliage && !cards && CrownK > 0f && crowns != null && CrownLight(p, out float cs, out open, out leave, out topY)) { ndl = Mathf.Lerp(ndl, cs, CrownK); open = Mathf.Lerp(1f, open, CrownK); own = CrownOwn; }
+        if (cards && CardLight.z > 0f) ndl = Mathf.Clamp01((Vector3.Dot(nn, toSun) + CardLight.z) / (1f + CardLight.z));
         float sun = ndl <= 0.01f ? 0f : own ? SunSoft(leave.x, leave.z, leave.y) : SunSoft(p.x + nn.x * 0.2f, p.z + nn.z * 0.2f, p.y + 0.05f);
         float contact;
         float ao = (own ? Open(p.x, p.z, topY, Vector3.up, out contact) : Open(p.x + nn.x * 0.3f, p.z + nn.z * 0.3f, p.y, nn, out contact)) * open;
@@ -486,6 +492,7 @@ public static class LightBake
         Color amb = Color.Lerp(Bounce, Sky * sd, 0.5f + 0.5f * nn.y) * AmbGain;
         Color sunPart = SunCol * (ndl * sun);
         if (!night) { amb *= AmbCool; sunPart *= SunWarm; }
+        if (cards && !night) { sunPart *= CardLight.x; amb *= CardLight.y; }
         Color c = sunPart + amb * ao;
         // dark where it meets the ground: contact darkening on the sun side as well (fill from a bright sky never reaches a crease)
         c *= 1f - 0.3f * contact;
@@ -496,7 +503,6 @@ public static class LightBake
             c *= 0.5f + 0.5f * Mathf.SmoothStep(0f, 1f, cards ? hAbove * 0.8f + 0.2f * ao : hAbove);
             // model trees: the trunk's foot darker still over its last ~0.5 m (roots in long grass, no sky light)
             if (!cards) c *= 0.8f + 0.2f * Mathf.SmoothStep(0f, 1f, hAbove * 6f);
-            if (LeafK != 1f) { float lk = Mathf.Lerp(1f, LeafK, Mathf.Clamp01(ndl * sun * 2f)); c.r *= lk; c.g *= lk; c.b *= lk; } // (a shot's trial: sunlit leaves x LeafK)
         }
         else if (obj && nn.y < 0.75f)
         {
