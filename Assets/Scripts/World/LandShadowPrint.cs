@@ -14,7 +14,7 @@ using UnityEngine;
 // Environment's "Trees" cards when the map has no vegetation of its own; and anything painted into the map with no mesh
 // (scenery threads): Crown() for a painted tree or shrub, Block() for a painted roof, wall or hedge. Tops stay in the
 // sun: a building's own footprint, texels painted as crowns (alpha 255) and TopCover. Off at night and on the plain
-// fallback (no bake). DebugShots landshp=0: off (the old vertex-baked shadows, for A/B).
+// fallback (no bake). DebugShots landshp=0: off (the old vertex-baked shadows, for A/B); landtrace=x,z: what shades that point.
 public static class LandShadowPrint
 {
     public static bool On = true;
@@ -24,6 +24,9 @@ public static class LandShadowPrint
     // that Block() does not know of, e.g. the Spielberg thread's Style.treeDiscs: RealWorld.CrownCoverAt). Set before
     // RealWorld's print; a shadow is printed only over the rest (a top is in the sun). Read for shaded texels only; cleared after.
     public static System.Func<float, float, float> TopCover;
+    // DebugShots landtrace=x,z: every shadow shape whose texel box covers that world point is logged at load (what casts
+    // a stray shadow there?). Off: one int compare per shape.
+    public static bool Trace; public static float TraceX, TraceZ; static int ti = -1, tj = -1; static string tag;
     static Transform root; static Vector3 toSun;
     // dark[]: 0 = in the sun .. Full = the sun all gone (open shade: the sky's light only); above Full the sky's light
     // goes too (255 = none left): close under a crown or a wall, which hide part of the sky (the land's bake no longer
@@ -87,6 +90,8 @@ public static class LandShadowPrint
         top = new byte[(nx * nz + 7) >> 3]; // (a bit per texel: a building's own footprint, its roof is in the sun)
         if (!chordReady) { for (int i = 0; i < 256; i++) chord[i] = 1f - Mathf.Exp(-4.8f * Mathf.Sqrt(1f - (i + 0.5f) / 256f)); chordReady = true; }
         crowns = blocks = strips = 0; tCards = tStrips = tBlocks = 0;
+        ti = Trace ? Mathf.FloorToInt((TraceX - x0) * icx) : -1; tj = Trace ? Mathf.FloorToInt((TraceZ - z0) * icz) : -1; tag = null;
+        if (Trace) Debug.Log("LandShadowPrint trace at " + TraceX.ToString("F1") + ", " + TraceZ.ToString("F1") + ": texel " + ti + ", " + tj + ", ground " + groundY(TraceX, TraceZ).ToString("F2") + ", sun dir " + dir.x.ToString("F2") + ", " + dir.y.ToString("F2"));
         foreach (var q in qCrowns) Crown(q.x, q.z, q.h, q.r, q.d);
         foreach (var a in qBlocks) { int n = (a.Length - 3) / 2; BlockQ(a, n); }
         qCrowns.Clear(); qBlocks.Clear();
@@ -210,6 +215,8 @@ public static class LandShadowPrint
         int j0 = Mathf.Max(0, (int)((Mathf.Min(az, bz) - ez - z0) * icz)), j1 = Mathf.Min(nz - 1, (int)((Mathf.Max(az, bz) + ez - z0) * icz));
         if (i0 > i1 || j0 > j1) return;
         boxes.Add(i0); boxes.Add(i1); boxes.Add(j0); boxes.Add(j1);
+        if (ti >= i0 && ti <= i1 && tj >= j0 && tj <= j1)
+            Debug.Log("LandShadowPrint trace: crown / trunk from " + ax.ToString("F1") + ", " + az.ToString("F1") + " to " + bx.ToString("F1") + ", " + bz.ToString("F1") + ", across " + Rw.ToString("F1") + ", along " + L.ToString("F1") + ", dens " + dens.ToString("F2"));
         float du = dir.x * iL, dw = -dir.y * iR; // (per metre of x: the change of u / L and w / R)
         float eu = dir.y * iL, ew = dir.x * iR;  // (per metre of z)
         for (int j = j0; j <= j1; j++)
@@ -252,6 +259,12 @@ public static class LandShadowPrint
             p0x[k] = x + dir.x * d0; p0z[k] = z + dir.y * d0; p1x[k] = x + dir.x * d1; p1z[k] = z + dir.y * d1;
             if (d1 > far) far = d1;
         }
+        if (ti >= 0)
+        {
+            tag = "building, height " + H.ToString("F1") + ", from " + minH.ToString("F1") + ", base " + baseY.ToString("F2") + ", corners (x, z, land, shadow m):";
+            for (int k = 0; k < n; k++)
+                tag += " " + xs[o + k].ToString("F1") + ", " + zs[o + k].ToString("F1") + ", " + ground(xs[o + k], zs[o + k]).ToString("F2") + ", " + Mathf.Sqrt((p1x[k] - xs[o + k]) * (p1x[k] - xs[o + k]) + (p1z[k] - zs[o + k]) * (p1z[k] - zs[o + k])).ToString("F1") + ";";
+        }
         if (far > 0.2f)
         {
             ne = 0;
@@ -288,6 +301,7 @@ public static class LandShadowPrint
         // a strip's triangles are a fan round its first index, each sharing an edge with the one before: the fan's outline
         // is one polygon (the centre, then the rim), a third of the edges of its triangles and no seams
         const int Max = 48; int cnt = 0, fan = -1, first = -1, last = -1;
+        if (ti >= 0) tag = "far tree line";
         for (int k = 0; k + 2 < tri.Count; k += 3, strips++)
         {
             int a = tri[k], b = tri[k + 1], c = tri[k + 2];
@@ -338,6 +352,8 @@ public static class LandShadowPrint
         int j0 = Mathf.Max(0, Mathf.FloorToInt((mnz - z0) * icz)), j1 = Mathf.Min(nz - 1, Mathf.FloorToInt((mxz - z0) * icz));
         if (i0 > i1 || j0 > j1) return;
         if (!topMode) { boxes.Add(i0); boxes.Add(i1); boxes.Add(j0); boxes.Add(j1); }
+        if (!topMode && ti >= i0 && ti <= i1 && tj >= j0 && tj <= j1)
+            Debug.Log("LandShadowPrint trace: shape " + mnx.ToString("F1") + " .. " + mxx.ToString("F1") + ", " + mnz.ToString("F1") + " .. " + mxz.ToString("F1") + ": " + tag);
         if (rowCov.Length < i1 - i0 + 2) rowCov = new float[(i1 - i0 + 2) * 2];
         if (cxs.Length < ne) { cxs = new float[ne * 2]; cws = new float[ne * 2]; }
         for (int j = j0; j <= j1; j++)
