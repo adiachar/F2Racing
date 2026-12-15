@@ -409,17 +409,20 @@ public static class LightBake
     // out much darker than a real crown. Wrap carries the sun round the crown (a normal square to the sun still gets
     // wrap / (1 + wrap) of it); warmth is the yellow-green of sunlight that has passed through leaves (blue is taken
     // out of the cards' sun, 0 = none). DebugShots cardl=sun,sky,wrap,warmth (1,1,0,0: as before).
-    // 1.35 / 1 / 0.5 / 1 with CardEven (Dec 15): a sunlit oak's crown ~x 2.2, near a real one's against the grass beside it.
-    // The extra sun and the warmth are for a white sun: under the orange evening sun they made every tree mustard
+    // 1.1 / 1 / 0.15 / 0.3 with CardEven 0.3 (Adi, Dec 15): the first try (1.35 / 1 / 0.5 / 1, CardEven 1: a sunlit
+    // oak's crown ~x 2.2) made the trees pale olive ("more darker to make it look realistic"); these keep them a deep
+    // green, ~x 1.2 of the old near-black crowns, enough for a crown's sun side and shape to show.
+    // The extra sun and the warmth are for a white sun: under the orange evening sun they turn a tree mustard
     // yellow, so both go by how much blue the sun has left (cardK: afternoon 1, morning 0.9, evening 0.3).
-    public static Vector4 CardLight = new Vector4(1.35f, 1f, 0.5f, 1f);
+    public static Vector4 CardLight = new Vector4(1.1f, 1f, 0.15f, 0.3f);
     static float cardK = 1f;
     // CardEven: every kind of tree picture has its own brightness (mean leaf green, linear: oak, broadleaf, poplar and
     // spruce 0.11 - 0.13, the forest-edge bands 0.10, pine 0.19, palm 0.26), and on the mapped circuits their tint is
     // taken against one fixed reference (Environment.FixedTintRef: 0.2), so the dark kinds stay dark: oaks at 0.6 of
     // the leaf colour the circuit asks for, next to pines at 1. Their light makes up the difference (never below 1,
-    // at most 1.6), so each kind stands in the circuit's leaf colour. 0 = off (DebugShots cardeven=).
-    public static float CardEven = 1f;
+    // at most 1.6 at CardEven 1), so each kind stands nearer the circuit's leaf colour. 0 = off, 0.3 = a third of
+    // the way (oaks x 1.18; with the trees kept dark, Adi Dec 15). DebugShots cardeven=.
+    public static float CardEven = 0.3f;
     // CrownOwn: a crown's own leaves shade a leaf only by `through` (below). The roof map holds the tree itself as a solid
     // roof, so every leaf under the crown's top came out in full shadow with a quarter of the sky: a lit cap on a
     // near-black ball (real crowns: a bright sun side, a shade side at about half of it). The sun's ray is followed
