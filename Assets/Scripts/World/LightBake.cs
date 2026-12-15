@@ -77,6 +77,7 @@ public static class LightBake
         sunDir = new Vector2(toSun.x, toSun.z) / Mathf.Max(hl, 1e-4f); sunSlope = toSun.y / Mathf.Max(hl, 1e-4f);
         // light bounced off the ground: the sun on it (by its height) plus the sky, times a warm ground colour
         Bounce = GroundAlbedo * (SunCol * Mathf.Max(0.1f, toSun.y) + Sky); Bounce.a = 1;
+        cardK = Mathf.Clamp01(SunCol.b / Mathf.Max(0.01f, SunCol.r) / 0.71f); // (CardLight: 1 under the white afternoon sun)
         track = t;
         Active = true;
         return true;
@@ -409,7 +410,10 @@ public static class LightBake
     // wrap / (1 + wrap) of it); warmth is the yellow-green of sunlight that has passed through leaves (blue is taken
     // out of the cards' sun, 0 = none). DebugShots cardl=sun,sky,wrap,warmth (1,1,0,0: as before).
     // 1.35 / 1 / 0.5 / 1 with CardEven (Dec 15): a sunlit oak's crown ~x 2.2, near a real one's against the grass beside it.
+    // The extra sun and the warmth are for a white sun: under the orange evening sun they made every tree mustard
+    // yellow, so both go by how much blue the sun has left (cardK: afternoon 1, morning 0.9, evening 0.3).
     public static Vector4 CardLight = new Vector4(1.35f, 1f, 0.5f, 1f);
+    static float cardK = 1f;
     // CardEven: every kind of tree picture has its own brightness (mean leaf green, linear: oak, broadleaf, poplar and
     // spruce 0.11 - 0.13, the forest-edge bands 0.10, pine 0.19, palm 0.26), and on the mapped circuits their tint is
     // taken against one fixed reference (Environment.FixedTintRef: 0.2), so the dark kinds stay dark: oaks at 0.6 of
@@ -506,8 +510,8 @@ public static class LightBake
         if (!night) { amb *= AmbCool; sunPart *= SunWarm; }
         if (cards && !night)
         {
-            sunPart *= CardLight.x; amb *= CardLight.y;
-            sunPart.r *= 1f + 0.06f * CardLight.w; sunPart.b *= 1f - 0.30f * CardLight.w;
+            sunPart *= 1f + (CardLight.x - 1f) * cardK; amb *= CardLight.y;
+            sunPart.r *= 1f + 0.06f * CardLight.w * cardK; sunPart.b *= 1f - 0.30f * CardLight.w * cardK;
         }
         Color c = sunPart + amb * ao;
         // dark where it meets the ground: contact darkening on the sun side as well (fill from a bright sky never reaches a crease)
