@@ -149,7 +149,8 @@ public static partial class RealWorld
     {
         float nc = noiseTab[(((int)(z * 0.9f + 7f) & 255) << 8) + ((int)(x * 0.9f + 3f) & 255)];   // crowns, ~9 m
         float nb = noiseTab[(((int)(z * 0.3f + 0.2f * x + 19f) & 255) << 8) + ((int)(x * 0.3f - 0.2f * z + 51f) & 255)];
-        Color l = Color.Lerp(aLeaf, aLeaf2, Smooth((nb - 0.4f) / 0.3f));
+        float sp = Smooth((nb - 0.4f) / 0.3f);
+        Color l = sty.stands > 0f ? Stand(x, z, sp, nb) : Color.Lerp(aLeaf, aLeaf2, sp);
         l *= 0.5f + 0.75f * Smooth((nc - 0.3f) / 0.4f);
         if (csOn)
         {
@@ -171,6 +172,24 @@ public static partial class RealWorld
         csX = to.x / hz * 3.6f; csZ = to.z / hz * 3.6f; // (4 m towards the sun, in the noise table's cells: 0.9 a metre)
         csK = DebugShots.GetF(DebugShots.Query(), "acsun", 5f); // (shot-only tuning: acsun= on the WebGL page, null on the phone)
         csOn = csK > 0f;
+    }
+    // Style.stands (Spa): the Ardennes woods from above are a patchwork of straight-edged plantation stands (refs/spa SkySat),
+    // not one canopy with round species blobs: a rotated grid of ~260 x 180 m blocks (alternate rows shifted half a block,
+    // the edges wobbled a few metres), each of its own age (darker or lighter) and kind: ~3 in 4 spruce, a cool dark
+    // blue-green; the rest beech / larch, the second leaf colour with the finer species mix (sp) inside
+    static Color Stand(float x, float z, float sp, float nb)
+    {
+        float m = sty.stands, w = (nb - 0.5f) * 0.06f;
+        float u = (x * 0.89f + z * 0.45f) * (1f / 260f) + w, v = (z * 0.89f - x * 0.45f) * (1f / 180f) - w;
+        int bv = Mathf.FloorToInt(v), bu = Mathf.FloorToInt((bv & 1) != 0 ? u + 0.5f : u);
+        float h = Hash(bu + 7001, bv + 9013), h2 = Hash(bu + 7103, bv + 9127);
+        float broad = h > 0.74f ? 0.55f + 0.45f * sp : 0.12f * sp;
+        // (linear tints: the afternoon light and the grade take about half the blue off the land, so a spruce canopy
+        // needs this much blue to land on the photos' cool dark green, ~30 / 62 / 30 on screen, not lime)
+        Color spruce = aLeaf, beech = aLeaf2;
+        spruce = new Color(spruce.r * 1.3f, spruce.g, spruce.b * 2.2f); beech = new Color(beech.r * 0.85f, beech.g * 0.85f, beech.b * 1.1f);
+        Color l = Color.Lerp(spruce, beech, Mathf.Lerp(sp, broad, m));
+        return l * (1f + m * 0.34f * (h2 - 0.5f));
     }
 
     // ---------------------------------------------------------------- per texel, after the circuit's own passes
@@ -199,6 +218,17 @@ public static partial class RealWorld
                 float tree = Smooth((nt - 0.42f) / 0.1f) * (1f - 0.5f * Smooth((u - 0.25f) / 0.3f));
                 c = lawn; a = 85;
                 if (pave > 0f) { c = Color.Lerp(c, aPave * (0.8f + 0.3f * nf), pave); if (pave > 0.5f) a = 0; }
+                if (csOn && tree < 1f)
+                {
+                    // (Style.crownSun: the painted garden trees, ~8 m, throw their shadows on the lawn and paving away from
+                    // the sun: shade where a crown stands up to one shadow length towards the sun, 0.62 as the hedgerow trees')
+                    float d = 8f * shadowLen, tw = 1f - 0.5f * Smooth((u - 0.25f) / 0.3f);
+                    float xa = x + sunXZ.x * d * 0.5f, za = z + sunXZ.y * d * 0.5f, xb = x + sunXZ.x * d, zb = z + sunXZ.y * d;
+                    float ta = noiseTab[(((int)(za * 0.55f + 0.3f * xa + 3f) & 255) << 8) + ((int)(xa * 0.55f - 0.3f * za + 77f) & 255)];
+                    float tb = noiseTab[(((int)(zb * 0.55f + 0.3f * xb + 3f) & 255) << 8) + ((int)(xb * 0.55f - 0.3f * zb + 77f) & 255)];
+                    float sh = Smooth((Mathf.Max(ta, tb) - 0.42f) / 0.1f) * tw * (1f - tree);
+                    c *= 1f - 0.38f * sh;
+                }
                 if (tree > 0f) { c = Color.Lerp(c, Crowns(x, z) * 0.75f, tree); if (tree > 0.5f) a = 255; }
             }
             else if (kind == 4)
