@@ -283,9 +283,10 @@ public static partial class RealWorld
     {
         cLawn = null; if (!sty.lawnRes || D == null || trk == null) return;
         // (shot-only tuning on the WebGL page, null on the phone: acop= the copses' pull, 0 the trees where they were;
-        // ckeep= metres from the wall the trees stay put, ctall= the same per metre of a low plant's height; cgrid= / cshare= the copses' spacing and how many cells have one)
+        // ckeep= metres from the wall the trees stay put, ctall= the same per metre of a low plant's height; cgrid= / cshare= the copses' spacing and how many cells have one; cfence= Style.copseFence)
         var dq = DebugShots.Query(); sty.copses = DebugShots.GetF(dq, "acop", sty.copses);
-        copseKeep = DebugShots.GetF(dq, "ckeep", 36f); copseTall = DebugShots.GetF(dq, "ctall", 4.5f); copseG = DebugShots.GetF(dq, "cgrid", 72f); copseShare = DebugShots.GetF(dq, "cshare", 0.6f);
+        copseKeep = DebugShots.GetF(dq, "ckeep", 50f); copseTall = DebugShots.GetF(dq, "ctall", 4.5f); copseG = DebugShots.GetF(dq, "cgrid", 72f); copseShare = DebugShots.GetF(dq, "cshare", 0.6f);
+        copseFence = DebugShots.GetF(dq, "cfence", sty.copseFence);
         int na = D.aN; cLawn = new bool[na + 1];
         for (int p = 0; p < na; p++)
         {
@@ -305,9 +306,12 @@ public static partial class RealWorld
     //    every tree renderer keeps its triangles and its exact bounds, so the culling, the sectors' sets and the draw
     //    calls are the same from everywhere;
     //  * the plants within copseKeep of the wall (a low bush: 6 m + copseTall x its height) stay put and none moves in
-    //    there, so the shade baked on the verges and the road, and with it RibbonLod's kept rows and twins, is the same.
+    //    there, so the shade baked on the verges and the road, and with it RibbonLod's kept rows and twins, is the same
+    //    (50 m: measured the same as main in morning, afternoon and evening light; 36 m moved a few rows at 13 degrees).
+    // Style.copseFence (0..1): this share of the copses stands in a band just past copseKeep, as belts along the fence
+    // (longer, along the track), and takes the trees from further out: tree mass where the driver sees it.
     struct CopseT { public MB mb; public int v0, v1, crown, tv; public float x, y, z, d, stamp; public bool bush; }
-    static List<CopseT> copseT; static List<Vector3> copseStamps; static float copseKeep = 36f, copseTall = 4.5f, copseG = 72f, copseShare = 0.6f;
+    static List<CopseT> copseT; static List<Vector3> copseStamps; static float copseKeep = 50f, copseTall = 4.5f, copseG = 72f, copseShare = 0.6f, copseFence;
     static bool CopseLand(float x, float z) { int kind = KindAt(x, z, out int id); return kind == 0 || kind == 10 || kind == 3 && LawnPoly(id); }
     static void Copses(float near)
     {
@@ -335,23 +339,32 @@ public static partial class RealWorld
             // (a plant that makes its mesh's bounds stays where it is)
             if (lo.x - bl.x < Eps || lo.y - bl.y < Eps || lo.z - bl.z < Eps || bh.x - hi.x < Eps || bh.y - hi.y < Eps || bh.z - hi.z < Eps) continue;
             // the nearest copse centre that can take it: on open grass, past the verges' shade, inside this mesh
-            int cx = Mathf.FloorToInt(t.x / G), cz = Mathf.FloorToInt(t.z / G); float best = 1e9f, bx = 0f, bz = 0f; int bi = 0, bj = 0;
+            int cx = Mathf.FloorToInt(t.x / G), cz = Mathf.FloorToInt(t.z / G); float best = 1e9f, bx = 0f, bz = 0f; int bi = 0, bj = 0; bool fence = false;
             for (int j = cz - 2; j <= cz + 2; j++)
                 for (int i = cx - 2; i <= cx + 2; i++)
                 {
-                    if (Hash(i * 7 + 3, j * 13 + 911) > copseShare) continue; // (no copse here: open grass)
                     float px = (i + 0.2f + 0.6f * Hash(i, j * 3 + 17)) * G, pz = (j + 0.2f + 0.6f * Hash(i * 5 + 29, j)) * G;
                     float q2 = (px - t.x) * (px - t.x) + (pz - t.z) * (pz - t.z); if (q2 >= best) continue;
                     if (px < bl.x + 20f || px > bh.x - 20f || pz < bl.z + 20f || pz > bh.z - 20f) continue;
-                    if (Dist(px, pz) < near + copseKeep + 10f || !CopseLand(px, pz)) continue;
-                    best = q2; bx = px; bz = pz; bi = i; bj = j;
+                    float pd = Dist(px, pz) - near - copseKeep; if (pd < 10f) continue;
+                    // (copseFence: the cells in the 75 m past the kept band all have a copse, the ones further out fewer)
+                    float share = pd < 85f ? Mathf.Lerp(copseShare, 1f, copseFence) : copseShare * (1f - copseFence);
+                    if (Hash(i * 7 + 3, j * 13 + 911) > share || !CopseLand(px, pz)) continue;
+                    best = q2; bx = px; bz = pz; bi = i; bj = j; fence = pd < 85f;
                 }
             if (best > 1e8f) continue;
             // its own offset from the centre, scaled into the copse (an ellipse 18-30 m by 11-17 m, its own heading); a bush on the rim
             float r = Mathf.Sqrt(best), ang = Hash(bi * 3 + 1, bj * 11 + 5) * Mathf.PI, ca = Mathf.Cos(ang), sa = Mathf.Sin(ang);
-            float len = 18f + 12f * Hash(bi + 41, bj * 7 + 2), wid = 11f + 6f * Hash(bi * 9 + 6, bj + 77);
+            float len = 18f + 12f * Hash(bi + 41, bj * 7 + 2), wid = 11f + 6f * Hash(bi * 9 + 6, bj + 77), from = 85f;
+            if (fence && copseFence > 0f)
+            {
+                // a belt along the fence: its long side across the way to the track, longer, its trees from further out
+                float gx = Dist(bx + 3f, bz) - Dist(bx - 3f, bz), gz = Dist(bx, bz + 3f) - Dist(bx, bz - 3f), gl = Mathf.Sqrt(gx * gx + gz * gz);
+                if (gl > 0.01f) { ca = -gz / gl; sa = gx / gl; }
+                len = Mathf.Lerp(len, 30f + 14f * Hash(bi + 41, bj * 7 + 2), copseFence); wid = Mathf.Lerp(wid, 12f + 5f * Hash(bi * 9 + 6, bj + 77), copseFence); from = 150f;
+            }
             float ux = r > 0.01f ? (t.x - bx) / r : 1f, uz = r > 0.01f ? (t.z - bz) / r : 0f;
-            float k = t.bush ? 0.92f + 0.3f * Hash(Mathf.FloorToInt(t.x * 3f), Mathf.FloorToInt(t.z * 3f)) : Mathf.Pow(Mathf.Min(1f, r / 85f), 0.8f);
+            float k = t.bush ? 0.92f + 0.3f * Hash(Mathf.FloorToInt(t.x * 3f), Mathf.FloorToInt(t.z * 3f)) : Mathf.Pow(Mathf.Min(1f, r / from), 0.8f);
             float al = (ux * ca + uz * sa) * len * k, ac = (-ux * sa + uz * ca) * wid * k, clr = t.bush ? 1.5f : 2.5f;
             for (int tryN = 0; tryN < 3; tryN++)
             {

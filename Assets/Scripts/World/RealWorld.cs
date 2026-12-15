@@ -125,6 +125,7 @@ public static partial class RealWorld
         public bool paintCars;         // the race-day car parks full to the fog: CarParks' rows painted under and past its 3D cars; huge lots are grass fields
         public bool lawnRes;           // the circuit's own grounds tagged residential (Silverstone, Spa) are mown lawn, not gardens or grey-green
         public float copses;           // > 0, with lawnRes: the grounds' own trees gather in copses with open grass between (0..1 the pull; 0: where they were planted, spread evenly)
+        public float copseFence;       // with copses: 0..1 of the copses stand as belts just behind the trackside band and take the trees from further out
         public bool paddies;           // rice paddies (Japan): farmland as small plots in Style.fields' greens, grass levees and farm tracks
         public bool scrub;             // the map's bare / rock land (kind 9) is overgrown scrub and young wood (Japan), not grey-beige rock
         public bool printShade;        // with roofPrints: the houses' soft shadows on the ground away from the sun (the town reads 3D from above)
