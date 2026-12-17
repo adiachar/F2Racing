@@ -8,7 +8,9 @@
 // against the live linear fog end (unity_FogParams: rain pulls the fog in and the mountains fade into it), then the
 // colour grade (Grade.cginc) like every world shader. Blend: alpha only feathers the ridge line (0.06 degree).
 // Vertex data: TEXCOORD0 = land colour multiplier (rgb, vs the reference haze FarSkyline.FogRef) and alpha;
-// TEXCOORD1 = (effective haze distance km, fade to the haze colour 0..1, distance km for the parallax).
+// TEXCOORD1 = (effective haze distance km (negative: a far city's tower), fade to the haze colour 0..1, distance km for the parallax).
+// From the air (camera 60-200 m over the eye height) the band's land under the camera's horizon fades into the haze colour
+// (a city's towers keep a third); what still rises over the horizon (the Alps from a drone) stays. On the lap: unchanged.
 // Parallax (elevation only, the bearing stays): the angles were measured from _SkyCentre (x, z; y = the eye height);
 // a camera elsewhere sees a ridge d km out along the bearing at (tan * d - (camera y - eye y)) / (d - camera offset
 // along the bearing), so the band's foot keeps meeting the edge of the real terrain anywhere on the lap.
@@ -73,8 +75,18 @@ Shader "F2/Skyline"
                 // linear fog: unity_FogParams.z = -1 / (end - start), .w = end / (end - start)
                 float fogEnd = unity_FogParams.w / max(-unity_FogParams.z, 0.0000001);
                 float len = max(fogEnd, 200.0) * 0.001 * _SkyHaze.x;          // km
-                float q = max(v.info.x, _SkyHaze.z) / len;
+                // (a negative haze distance marks a far city's tower: FarSkyline.CityMesh)
+                float city = saturate(-v.info.x * 1000.0);
+                float q = max(abs(v.info.x), _SkyHaze.z) / len;
                 float vis = _SkyHaze.y / (1.0 + q * q) * saturate(1.0 - v.info.y);
+                // seen from the air (the aerial / overview cameras) the band's low ridges were a stepped grey cardboard wall
+                // floating over the haze: once the camera is above them they are land seen from above through all that haze,
+                // so what the parallax puts under the camera's horizon (dir.y < 0; fully by ~1 degree under) fades to the haze
+                // colour, from 60 m over the eye height (the lap never gets there: unchanged in the race) to 200 m; what still
+                // rises over the horizon stays; a far city's towers keep a third of theirs (skylines show from planes)
+                float air = saturate((_WorldSpaceCameraPos.y - _SkyCentre.y - 60.0) / 140.0);
+                float under = saturate(-dir.y * 60.0);
+                vis *= 1.0 - air * under * (1.0 - 0.35 * city);
                 float3 fogc = unity_FogColor.rgb;
                 float3 c = fogc * lerp(float3(1.0, 1.0, 1.0), v.land.rgb * _Tint.rgb, vis);
                 o.col = half4(F2Grade((half3)c), (half)v.land.a);
