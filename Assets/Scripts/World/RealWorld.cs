@@ -1740,6 +1740,20 @@ public static partial class RealWorld
     }
     static Vector4 Tint(Color c) => new Vector4(c.r, c.g, c.b, 0f);
 
+    // a map building's height over its ground: the data's, or by its kind and size (Building; LandShadowPrint, its shadow)
+    static float BuildingHeight(int b, float area)
+    {
+        int kind = D.bKind[b]; float H = D.bH[b];
+        if (H <= 0.5f)
+        {
+            H = EstimateHeight(kind, area, Hash(b, 1));
+            // mid-rise blocks among the houses (Suzuka: one height everywhere read as a model village)
+            if (sty.tallShare > 0f && kind <= 2 && area > 150f && Hash(b, 5) > 1f - sty.tallShare) H *= 1.8f + 1.6f * Hash(b, 3);
+        }
+        else H = Mathf.Max(H, MinHeight(kind, area)); // (the ML heights run low: a two-storey house reads as a shed)
+        return Mathf.Min(H, 400f);
+    }
+
     static void Building(int b, int lod, float dist)
     {
         int n0 = D.bCnt[b], o = D.bOff[b];
@@ -1762,15 +1776,7 @@ public static partial class RealWorld
         }
         float h0 = Hash(b, 1), h1 = Hash(b, 2), h2 = Hash(b, 3), h3 = Hash(b, 4);
         int kind = D.bKind[b];
-        float H = D.bH[b];
-        if (H <= 0.5f)
-        {
-            H = EstimateHeight(kind, area, h0);
-            // mid-rise blocks among the houses (Suzuka: one height everywhere read as a model village)
-            if (sty.tallShare > 0f && kind <= 2 && area > 150f && Hash(b, 5) > 1f - sty.tallShare) H *= 1.8f + 1.6f * h2;
-        }
-        else H = Mathf.Max(H, MinHeight(kind, area)); // (the ML heights run low: a two-storey house reads as a shed)
-        H = Mathf.Min(H, 400f);
+        float H = BuildingHeight(b, area);
         float minH = D.bMinH[b]; if (minH >= H - 1f) minH = 0f;
         float gmin = float.MaxValue, gmax = float.MinValue, cx = 0, cz = 0;
         for (int k = 0; k < n; k++) { float g = Ground(px[k], pz[k]); gmin = Mathf.Min(gmin, g); gmax = Mathf.Max(gmax, g); cx += px[k]; cz += pz[k]; }
@@ -3846,6 +3852,23 @@ public static partial class RealWorld
         LandLap("texels");
         SoftEdges(px, lnx, lnz);
         LandLap("soft");
+        // the sun shadows of the trees and buildings, offset and stretched along the sun, into the map (LandShadowPrint.cs;
+        // load time only). Things painted into the map with no mesh hand theirs in before (LandShadowPrint.Crown / Block).
+        if (LandShadowPrint.Begin(lnx, lnz, rx0, rz0, lcx, lcz, MeshY))
+        {
+            foreach (var kv in bufs) if (kv.Key % 8 == STree) foreach (var mb in kv.Value) LandShadowPrint.Cards(mb.v, mb.uv);
+            if (farMB != null) LandShadowPrint.Strips(farMB.v, farMB.tri);
+            for (int q = 0; q < selB.Count; q++)
+            {
+                int bi = selB[q], bo = D.bOff[bi], bn = D.bCnt[bi];
+                float bh = BuildingHeight(bi, Mathf.Abs(PolyArea(D.bX, D.bZ, bo, bn)));
+                float bm = D.bMinH[bi]; if (bm >= bh - 1f) bm = 0f;
+                float bg = float.MaxValue; // (it stands on its lowest corner, as Building draws it)
+                for (int k = 0; k < bn; k++) bg = Mathf.Min(bg, Ground(D.bX[bo + k], D.bZ[bo + k]));
+                LandShadowPrint.Block(D.bX, D.bZ, bo, bn, bh, bm, bg);
+            }
+            LandShadowPrint.End(px);
+        }
         if (aer) AerialOverlay(px); // (crisp, after the blur: hedgerows, their trees, painted cars)
         if (bake) BakeShadows(px); // (map mode: the trees' shadows at the map's resolution, RealWorldAerial.cs)
         var tex = new Texture2D(lnx, lnz, TextureFormat.RGBA32, true, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, name = "RealLand" };

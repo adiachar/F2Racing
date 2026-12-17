@@ -47,6 +47,14 @@ public static class LightBake
     static readonly Color SunWarm = new Color(1.04f, 1f, 0.94f), AmbCool = new Color(0.96f, 0.995f, 1.06f);
     public static Color SunTint => night ? Color.white : SunWarm;
     public static bool Night => night;
+    // the light of open, flat ground in full shade over its light in the sun (per channel, linear): BakeVertex's sky and
+    // sun for an up-facing vertex (LandShadowPrint: the sun shadows printed into the land map)
+    public static Color GroundShade(Vector3 towardsSun)
+    {
+        Color amb = Sky * AmbGain, sun = SunCol * Mathf.Max(0f, towardsSun.normalized.y);
+        if (!night) { amb *= AmbCool; sun *= SunWarm; }
+        return new Color(amb.r / Mathf.Max(amb.r + sun.r, 1e-4f), amb.g / Mathf.Max(amb.g + sun.g, 1e-4f), amb.b / Mathf.Max(amb.b + sun.b, 1e-4f), 1f);
+    }
     static Track track;
 
     public static void SetLight(Color sunTimesIntensity, Color sky, bool isNight, float ambGain = 1.32f) { SunCol = sunTimesIntensity; Sky = sky; night = isNight; ambGainDay = ambGain; }
@@ -69,6 +77,7 @@ public static class LightBake
         sunDir = new Vector2(toSun.x, toSun.z) / Mathf.Max(hl, 1e-4f); sunSlope = toSun.y / Mathf.Max(hl, 1e-4f);
         // light bounced off the ground: the sun on it (by its height) plus the sky, times a warm ground colour
         Bounce = GroundAlbedo * (SunCol * Mathf.Max(0.1f, toSun.y) + Sky); Bounce.a = 1;
+        cardK = Mathf.Clamp01(SunCol.b / Mathf.Max(0.01f, SunCol.r) / 0.71f); // (CardLight: 1 under the white afternoon sun)
         track = t;
         Active = true;
         return true;
@@ -113,7 +122,8 @@ public static class LightBake
             if (mf.name == "Trees") { treeOcc = true; TreeCards(mesh.vertices, mesh.uv); treeOcc = false; continue; }
             if (mf.name == "EnvRealLandLod") continue; // (RealWorld's far twin of a land tile: the same ground, coarser)
             var v = mesh.vertices; var t = mesh.triangles;
-            treeOcc = mf.name == "EnvFarTrees"; // (the far tree-line strips: foliage too)
+            // (the far tree-line strips: foliage too; RealWorld's buildings once LandShadowPrint drew their shadows on the land)
+            treeOcc = mf.name == "EnvFarTrees" || (mf.name == "EnvRealBuildings" && LandShadowPrint.Printed);
             if (mf.name == "EnvModelTrees")
             {
                 treeOcc = true;
@@ -186,11 +196,13 @@ public static class LightBake
         int K = Environment.CardVerts, cards = v.Length / K; var col = new Color[v.Length];
         var cv = new Vector3[cards * 4]; var cn = new Vector3[cards * 4]; var w = new Vector2[v.Length]; var ok = new bool[cards];
         var c = new Vector3[4]; var fa = new float[K]; var ft = new float[K];
+        var gain = new float[cards]; bool even = CardEven > 0f && !night && RealWorld.Active && RealWorld.HasVegetation;
         for (int g = 0; g < cards; g++)
         {
-            int k = g * K;
-            if (!Environment.CardFrame(v, uv, k, c, fa, ft, out _)) continue;
+            int k = g * K; gain[g] = 1f;
+            if (!Environment.CardFrame(v, uv, k, c, fa, ft, out var kind)) continue;
             ok[g] = true;
+            if (even) { float lg = EnvTex.CardLeaf[(int)kind].g; if (lg > 0.01f) gain[g] = Mathf.Lerp(1f, Mathf.Clamp(0.2f / lg, 1f, 1.6f), CardEven); }
             for (int q = 0; q < 4; q++) cv[g * 4 + q] = c[q];
             for (int i = 0; i < K; i++) w[k + i] = new Vector2(fa[i], ft[i]);
             // corner normals: n_i = n0 (1-a)(1-t) + n1 a (1-t) + n2 a t + n3 (1-a) t, least squares over the outline
@@ -218,7 +230,9 @@ public static class LightBake
             {
                 if (!ok[g]) { col[i] = BakeVertex(i, v, n, true, false, foliage, false, ref hint, ref hint2); continue; }
                 float a = Mathf.Clamp01(w[i].x), t = Mathf.Clamp01(w[i].y); int b = g * 4;
-                col[i] = (cc[b] * (1f - a) + cc[b + 1] * a) * (1f - t) + (cc[b + 3] * (1f - a) + cc[b + 2] * a) * t;
+                var lc = (cc[b] * (1f - a) + cc[b + 1] * a) * (1f - t) + (cc[b + 3] * (1f - a) + cc[b + 2] * a) * t;
+                float gk = gain[g]; lc.r *= gk; lc.g *= gk; lc.b *= gk; // (not the alpha)
+                col[i] = lc;
             }
         return col;
     }
@@ -340,8 +354,9 @@ public static class LightBake
             // writes its own colour, so big meshes are baked in parallel chunks (pure math, no Unity API off the main
             // thread; mesh.colors is set below on the main thread). Each chunk starts its Nearest() search afresh.
             // (the far land twin: no tree shadows; nor the land tiles in the shot builds' map mode, DebugShots.Bake: there
-            // the trees' shadows are painted into the colour map, RealWorldAerial.BakeShadows)
-            roofR = (mn == "EnvRealLandLod" || DebugShots.Bake && mn == "EnvRealLand") && roofNT != null ? roofNT : roof;
+            // the trees' shadows are painted into the colour map, RealWorldAerial.BakeShadows; nor the near land once
+            // LandShadowPrint drew them into its colour map)
+            roofR = (mn == "EnvRealLandLod" || mn == "EnvRealLand" && (DebugShots.Bake || LandShadowPrint.Printed)) && roofNT != null ? roofNT : roof;
             if (cards) col = BakeCards(v, n, cuv, foliage, ref hint, ref hint2);
             else if (v.Length >= 2 * BakeChunk)
                 FormulaSim.Par.For(0, (v.Length + BakeChunk - 1) / BakeChunk, ch =>
@@ -392,6 +407,32 @@ public static class LightBake
     // its sky light is less deep inside. The sun side of a tree is bright, the far side and the inside are dark, as in
     // a studio render, and it is all worked out at load (no cost per frame). CrownK: 0 = the old leaf-by-leaf light.
     public static float CrownK = 0.8f;
+    // The light of tree, bush and hedge cards (sun x, sky x, wrap, leaf warmth). A card is one flat picture of a whole
+    // crown: lit as a wall it has a hard lit half and a black half, and its leaves (which pass and scatter light) come
+    // out much darker than a real crown. Wrap carries the sun round the crown (a normal square to the sun still gets
+    // wrap / (1 + wrap) of it); warmth is the yellow-green of sunlight that has passed through leaves (blue is taken
+    // out of the cards' sun, 0 = none). DebugShots cardl=sun,sky,wrap,warmth (1,1,0,0: as before).
+    // 1.1 / 1 / 0.15 / 0.3 with CardEven 0.3 (Adi, Dec 15): the first try (1.35 / 1 / 0.5 / 1, CardEven 1: a sunlit
+    // oak's crown ~x 2.2) made the trees pale olive ("more darker to make it look realistic"); these keep them a deep
+    // green, ~x 1.2 of the old near-black crowns, enough for a crown's sun side and shape to show.
+    // The extra sun and the warmth are for a white sun: under the orange evening sun they turn a tree mustard
+    // yellow, so both go by how much blue the sun has left (cardK: afternoon 1, morning 0.9, evening 0.3).
+    // Adi, Dec 15, after both tries: "let it be darker like old": off (1, 1, 0, 0), the cards are lit as before.
+    public static Vector4 CardLight = new Vector4(1f, 1f, 0f, 0f);
+    static float cardK = 1f;
+    // CardEven: every kind of tree picture has its own brightness (mean leaf green, linear: oak, broadleaf, poplar and
+    // spruce 0.11 - 0.13, the forest-edge bands 0.10, pine 0.19, palm 0.26), and on the mapped circuits their tint is
+    // taken against one fixed reference (Environment.FixedTintRef: 0.2), so the dark kinds stay dark: oaks at 0.6 of
+    // the leaf colour the circuit asks for, next to pines at 1. Their light makes up the difference (never below 1,
+    // at most 1.6 at CardEven 1), so each kind stands nearer the circuit's leaf colour. 0 = off, 0.3 = a third of
+    // the way (oaks x 1.18; with the trees kept dark, Adi Dec 15). DebugShots cardeven=.
+    public static float CardEven = 0f; // (off: Adi, Dec 15, "darker like old")
+    // CrownOwn: a crown's own leaves shade a leaf only by `through` (below). The roof map holds the tree itself as a solid
+    // roof, so every leaf under the crown's top came out in full shadow with a quarter of the sky: a lit cap on a
+    // near-black ball (real crowns: a bright sun side, a shade side at about half of it). The sun's ray is followed
+    // from where it leaves the tree, the sky is taken from the crown's top: both then see only what else stands round
+    // it (other trees, stands). Load time only; DebugShots crownown=0: as before.
+    public static bool CrownOwn = true;
     static Dictionary<long, List<int>> crowns; static int crownsFor = -1;
     const float CrownCell = 8f;
     static long CellKey(int i, int j) => ((long)i << 32) ^ (uint)j;
@@ -410,9 +451,9 @@ public static class LightBake
         }
     }
     // the crown round p (the nearest tree whose crown it is in): its sun (0..1) and how open to the sky the spot is
-    static bool CrownLight(Vector3 p, out float sunK, out float open)
+    static bool CrownLight(Vector3 p, out float sunK, out float open, out Vector3 leave, out float topY)
     {
-        sunK = 0f; open = 1f;
+        sunK = 0f; open = 1f; leave = p; topY = p.y;
         int ci = Mathf.FloorToInt(p.x / CrownCell), cj = Mathf.FloorToInt(p.z / CrownCell);
         int best = -1; float bd = 1e9f;
         for (int dj = -1; dj <= 1; dj++) for (int di = -1; di <= 1; di++)
@@ -438,6 +479,17 @@ public static class LightBake
         float through = Mathf.Exp(-2.4f * path), facing = Mathf.Clamp01(Vector3.Dot(cn, toSun) * 0.5f + 0.5f);
         sunK = through * (0.3f + 0.7f * facing);
         open = 0.5f + 0.5f * Mathf.Clamp01(qm) * (0.75f + 0.25f * Mathf.Clamp01(cn.y + 0.5f));
+        // where the ray to the sun leaves the tree: over its top, or out of its crown's width and a roof-map cell and a half
+        topY = t.y + t.w * 1.15f + 0.3f;
+        float s = toSun.y > 1e-3f ? (topY - p.y) / toSun.y : 1e9f;
+        float ha = toSun.x * toSun.x + toSun.z * toSun.z;
+        if (ha > 1e-6f)
+        {
+            float R = ModelLib.TreeWidth[best] * 0.6f + cell * 1.5f, dx = p.x - t.x, dz = p.z - t.z;
+            float hb = dx * toSun.x + dz * toSun.z, hc = dx * dx + dz * dz - R * R;
+            s = Mathf.Min(s, (-hb + Mathf.Sqrt(Mathf.Max(hb * hb - ha * hc, 0f))) / ha);
+        }
+        leave = p + toSun * Mathf.Max(s, 0f);
         return true;
     }
 
@@ -450,10 +502,12 @@ public static class LightBake
         if (nn.y < 0.92f && nn.y > -0.5f) { nn.x *= 1.5f; nn.z *= 1.5f; nn.Normalize(); }
         float ndl = Mathf.Max(0, Vector3.Dot(nn, toSun));
         // a model tree's leaves: lit as the crown they make (CrownLight), not leaf by leaf
-        float open = 1f;
-        if (foliage && !cards && CrownK > 0f && crowns != null && CrownLight(p, out float cs, out open)) { ndl = Mathf.Lerp(ndl, cs, CrownK); open = Mathf.Lerp(1f, open, CrownK); }
-        float sun = ndl > 0.01f ? SunSoft(p.x + nn.x * 0.2f, p.z + nn.z * 0.2f, p.y + 0.05f) : 0;
-        float ao = Open(p.x + nn.x * 0.3f, p.z + nn.z * 0.3f, p.y, nn, out float contact) * open;
+        float open = 1f; bool own = false; Vector3 leave = p; float topY = p.y;
+        if (foliage && !cards && CrownK > 0f && crowns != null && CrownLight(p, out float cs, out open, out leave, out topY)) { ndl = Mathf.Lerp(ndl, cs, CrownK); open = Mathf.Lerp(1f, open, CrownK); own = CrownOwn; }
+        if (cards && !night && CardLight.z > 0f) ndl = Mathf.Clamp01((Vector3.Dot(nn, toSun) + CardLight.z) / (1f + CardLight.z));
+        float sun = ndl <= 0.01f ? 0f : own ? SunSoft(leave.x, leave.z, leave.y) : SunSoft(p.x + nn.x * 0.2f, p.z + nn.z * 0.2f, p.y + 0.05f);
+        float contact;
+        float ao = (own ? Open(p.x, p.z, topY, Vector3.up, out contact) : Open(p.x + nn.x * 0.3f, p.z + nn.z * 0.3f, p.y, nn, out contact)) * open;
         // hemisphere: sky from above, warm bounce from the ground below, half of each on a wall. The sky is brighter on
         // the sun's side (the glow round the sun, the bright haze under it): a wall turned that way gets more of it, a
         // wall turned away less (Sky.SkyDir, as the cars' ambient), so shade sides are not all one tone
@@ -461,6 +515,11 @@ public static class LightBake
         Color amb = Color.Lerp(Bounce, Sky * sd, 0.5f + 0.5f * nn.y) * AmbGain;
         Color sunPart = SunCol * (ndl * sun);
         if (!night) { amb *= AmbCool; sunPart *= SunWarm; }
+        if (cards && !night)
+        {
+            sunPart *= 1f + (CardLight.x - 1f) * cardK; amb *= CardLight.y;
+            sunPart.r *= 1f + 0.06f * CardLight.w * cardK; sunPart.b *= 1f - 0.30f * CardLight.w * cardK;
+        }
         Color c = sunPart + amb * ao;
         // dark where it meets the ground: contact darkening on the sun side as well (fill from a bright sky never reaches a crease)
         c *= 1f - 0.3f * contact;
