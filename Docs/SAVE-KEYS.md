@@ -27,6 +27,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `cam` | Int | GameManager.cs |
 | `camShake` | Float | GameManagerSettings.cs |
 | `careerClass` | Int | CareerSession.cs |
+| `careerClassOpen` | Int | MenuTeams.cs (TeamCard) |
 | `class` | Int | GameManager.cs |
 | `classBeforeCareer` | Int | CareerSession.cs |
 | `coach` | Int | GameManagerCoach.cs |
@@ -88,7 +89,6 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `map` | Int | GameManager.cs |
 | `mpIntro` | Int | MenuWelcome.cs |
 | `mp.hide` | Int | MpUnity.cs |
-| `onlineOpen` | Int | OnlineGate.cs |
 | `perfStats` | Int | PerfStats.cs |
 | `postRace` | Int | PostRace.cs |
 | `preRace` | Int | GameManagerSettings.cs |

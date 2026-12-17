@@ -75,9 +75,10 @@ public partial class GameManager
         pgPen = 0; pgToastT = 0;
         PsReset(); // live penalties (PenaltyServe.cs)
         pgDrScale = DiffScale[Mathf.Clamp(diffIdx, 0, DiffScale.Length - 1)];
+        MenuProfile.RoomRace = online;   // a room race: the server gives the XP, no driver rating (MenuDriver.cs)
         if (raceLaps <= 0 || playground || track == null || shotFreeze) return;
         MenuProfile.Load();
-        pgRace = new RaceProgress(MenuProfile.Sr, Progression.OfflineWeight) { fromPole = playerSlot == 0 };
+        pgRace = new RaceProgress(MenuProfile.Sr, Progression.OfflineWeight) { fromPole = playerSlot == 0, solo = n == 0 };
         SectorMap.Ends(track.def, out pgF1, out pgF2);
     }
 
@@ -175,7 +176,7 @@ public partial class GameManager
         if (t < Countdown) return;
         // once, 1 s after lights out: what a quit would cost (ResetCar has already reset the clock, the grid and the
         // rivals by the time a restart reaches ProgressAbandon)
-        if (!pgDrArmed && t > Countdown + 1.0 && rivals.Count > 0) { pgQuitD = PgQuitDelta(); pgDrArmed = true; }
+        if (!pgDrArmed && !online && t > Countdown + 1.0 && rivals.Count > 0) { pgQuitD = PgQuitDelta(); pgDrArmed = true; }
         PgLaps();
         PgSectors();
         PgExcursion(dt, t);
