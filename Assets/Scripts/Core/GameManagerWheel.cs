@@ -23,9 +23,10 @@ public partial class GameManager
     {
         get
         {
-            float x0 = hudL + S(6), room = Screen.width * 0.5f - S(DashW * 0.5f) - S(12) - x0;
-            float w = Mathf.Clamp(room, S(90), S(150)), h = w * 0.62f;
-            return new Rect(Mathf.Round(x0), Mathf.Round(hudB - S(14) - h), Mathf.Round(w), Mathf.Round(h));
+            float x0 = hudL + S(4), room = Screen.width * 0.5f - S(DashW * 0.5f) - S(12) - x0;
+            float w = Mathf.Clamp(room, S(90), S(128)), h = w * 0.62f;
+            float cx = x0 + w * 0.5f, cy = hudB - S(12) - w * 0.5f;   // half the width below the hub: a quarter turn stays on screen
+            return new Rect(Mathf.Round(cx - w * 0.5f), Mathf.Round(cy - h * 0.5f), Mathf.Round(w), Mathf.Round(h));
         }
     }
 
@@ -58,38 +59,52 @@ public partial class GameManager
         var r = WheelRect;
         var m = GUI.matrix; var oc = GUI.color;
         GUIUtility.RotateAroundPivot(wheelShow, r.center);
-        GUI.color = new Color(1f, 1f, 1f, held ? 0.34f : 0.17f);   // very faint until a thumb is on it (Adi)
+        GUI.color = new Color(1f, 1f, 1f, held ? 0.62f : 0.32f);   // faint until a thumb is on it (Adi: very low opacity)
         GUI.DrawTexture(r, wheelTex);
         GUI.matrix = m; GUI.color = oc;
-        if (!held) TF(new Rect(r.x, r.yMax + S(1), r.width, S(10)), "TURN THE WHEEL", UiKit.Semi, 6.2f, new Color(1f, 1f, 1f, 0.45f), TextAnchor.MiddleCenter);
+        if (!held) TF(new Rect(r.x, r.center.y + r.width * 0.5f - S(2), r.width, S(10)), "TURN THE WHEEL", UiKit.Semi, 6.2f, new Color(1f, 1f, 1f, 0.45f), TextAnchor.MiddleCenter);
     }
 
-    // a top-down F1 wheel as an alpha mask (white): the body, two tall grips, the display and buttons cut part way, a
-    // centre mark on top. Signed distance fields, anti-aliased over 1.5 px. Made once.
+    // a driver's-eye F1 wheel: a dark see-through body and two grips with a white outline (it reads on any background),
+    // the display, a row of shift lights on top and coloured buttons. Signed distance fields, anti-aliased. Made once.
     static Texture2D MakeWheelTex()
     {
         const int W = 256, H = 160;
         var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 2 };
         var px = new Color32[W * H];
-        float s = W * 0.5f, aa = 1.5f / s;
+        float s = W * 0.5f, aa = 1.3f / s, stroke = 2.6f / s;
+        Color fill = new Color(0.05f, 0.06f, 0.08f, 0.62f), grip = new Color(0.10f, 0.11f, 0.13f, 0.72f), line = new Color(1f, 1f, 1f, 0.95f);
+        Color dispC = new Color(0.08f, 0.32f, 0.40f, 0.85f);
+        Color[] rev = { new Color(0.2f, 0.9f, 0.4f), new Color(0.2f, 0.9f, 0.4f), new Color(0.2f, 0.9f, 0.4f), new Color(1f, 0.25f, 0.2f), new Color(1f, 0.25f, 0.2f), new Color(1f, 0.25f, 0.2f), new Color(0.35f, 0.5f, 1f), new Color(0.35f, 0.5f, 1f), new Color(0.35f, 0.5f, 1f) };
+        Color[] btn = { new Color(1f, 0.25f, 0.2f), new Color(0.3f, 0.55f, 1f), new Color(1f, 0.82f, 0.15f), new Color(0.2f, 0.85f, 0.45f) };
+        float[] bx = { -0.40f, 0.40f, -0.22f, 0.22f }, by = { 0.13f, 0.13f, 0.22f, 0.22f };
         for (int j = 0; j < H; j++)
             for (int i = 0; i < W; i++)
             {
-                float u = (i + 0.5f) / s - 1f, v = ((H - 1 - j) + 0.5f - H * 0.5f) / s;   // v: + down (top of the image = - v)
-                float body = RBox(u, v + 0.02f, 0.60f, 0.34f, 0.16f);
-                float gl = RBox(u + 0.76f, v - 0.04f, 0.20f, 0.50f, 0.18f), gr = RBox(u - 0.76f, v - 0.04f, 0.20f, 0.50f, 0.18f);
-                float d = Mathf.Min(body, Mathf.Min(gl, gr));
-                float a = Mathf.Clamp01(0.5f - d / aa);
-                float disp = RBox(u, v + 0.12f, 0.27f, 0.11f, 0.03f);
-                float bl = Circ(u + 0.40f, v - 0.15f, 0.055f), br = Circ(u - 0.40f, v - 0.15f, 0.055f), bm = Circ(u, v - 0.18f, 0.07f);
-                float hole = Mathf.Clamp01(0.5f - Mathf.Min(disp, Mathf.Min(bm, Mathf.Min(bl, br))) / aa);
-                a *= 1f - 0.62f * hole;
-                float mark = Mathf.Clamp01(0.5f - RBox(u, v + 0.40f, 0.03f, 0.045f, 0.01f) / aa);   // the centre mark, just above the body
-                a = Mathf.Max(a, mark);
-                px[j * W + i] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                float u = (i + 0.5f) / s - 1f, v = ((H - 1 - j) + 0.5f - H * 0.5f) / s;   // v: + down (the top of the image = - v)
+                float body = RBox(u, v + 0.02f, 0.58f, 0.33f, 0.15f);
+                float gs = Mathf.Min(RBox(u + 0.75f, v - 0.05f, 0.19f, 0.48f, 0.17f), RBox(u - 0.75f, v - 0.05f, 0.19f, 0.48f, 0.17f));
+                float d = Mathf.Min(body, gs);
+                Color c = new Color(0f, 0f, 0f, 0f);
+                c = Over(c, gs < body ? grip : fill, Cov(d, aa));
+                float disp = RBox(u, v + 0.10f, 0.25f, 0.10f, 0.03f);
+                c = Over(c, dispC, Cov(disp, aa));
+                c = Over(c, line, Cov(Mathf.Abs(disp) - stroke * 0.35f, aa) * 0.6f);
+                for (int k = 0; k < rev.Length; k++) c = Over(c, rev[k], Cov(Circ(u - (-0.28f + 0.07f * k), v + 0.27f, 0.024f), aa));
+                for (int k = 0; k < btn.Length; k++) c = Over(c, btn[k], Cov(Circ(u - bx[k], v - by[k], 0.05f), aa));
+                c = Over(c, line, Cov(Mathf.Abs(Circ(u, v - 0.18f, 0.06f)) - stroke * 0.3f, aa));      // the rotary in the middle
+                c = Over(c, line, Cov(Mathf.Abs(d) - stroke * 0.5f, aa));                               // the outline
+                px[j * W + i] = c;
             }
         tex.SetPixels32(px); tex.Apply(true, true);
         return tex;
+    }
+    static float Cov(float d, float aa) => Mathf.Clamp01(0.5f - d / aa);
+    static Color Over(Color under, Color top, float k)
+    {
+        float a = top.a * k, oa = a + under.a * (1f - a);
+        if (oa <= 0f) return new Color(0f, 0f, 0f, 0f);
+        return new Color((top.r * a + under.r * under.a * (1f - a)) / oa, (top.g * a + under.g * under.a * (1f - a)) / oa, (top.b * a + under.b * under.a * (1f - a)) / oa, oa);
     }
     static float RBox(float x, float y, float hx, float hy, float r)
     {
