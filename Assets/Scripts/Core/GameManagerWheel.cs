@@ -82,6 +82,8 @@ public partial class GameManager
             if (sw == null || sw.SharedMesh == null) return null;
             go.AddComponent<MeshFilter>().sharedMesh = sw.SharedMesh;
             var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = sw.Mat; sw.Bind(mr);
+            // a still picture cannot show the live gear / speed (Adi: "correct, else remove it"): the display and the shift lights dark
+            sw.Mat.SetTexture(Shader.PropertyToID("_Dash"), Texture2D.blackTexture); sw.Mat.SetVector(Shader.PropertyToID("_Led"), new Vector4(0f, 2f, 0f, 0f));
             var b = sw.SharedMesh.bounds; Vector3 ext = b.extents;
             if (ext.x <= 0f || ext.y <= 0f) return null;
             int w = 512, h = Mathf.Clamp(Mathf.RoundToInt(w * ext.y / ext.x), 128, 512);
