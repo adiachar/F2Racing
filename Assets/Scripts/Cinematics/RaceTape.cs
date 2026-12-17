@@ -10,6 +10,8 @@
 //    the tower's order and gaps, the lap): 4 bytes a car, +0.44 KB a second for 22 cars; and the sound the cars made
 //    for the saved video's sound (Dec 17): the player's car as EngineAudio was fed (throttle, tyres, surfaces, shifts:
 //    24 bytes), each rival's revs, gear and throttle (3 bytes): +1.7 KB a second for 22 cars (a 10-lap race ~1 MB);
+//    and the player's tyres for the saved video's HUD (Adi, Dec 17: "show tyre wear and tyre temperature"): each tyre's
+//    wear, the temperature the grip feels front and rear, the set and compound, 5 times a second (8 bytes: 40 B a second);
 //  * frame time: 22 small writes 20 times a second (and the sound's ~90 bytes); nothing allocated while racing: the blocks (1024 poses = 51 s) are
 //    made before the start for the race's expected length, one more only if the race runs past it;
 //  * it is freed as soon as the results page is left (GameManager.TapeKeep), unless a video of it is waiting in
@@ -28,6 +30,9 @@ public sealed class RaceTape
     public struct Pose { public float x, y, h, d, sf, sr, lon, lat; public bool brake; }
     // the player's car's steering-wheel display at that pose
     public struct Dash { public float rpm, soc, kw; public int gear, ers; }
+    // the player's tyres at a moment: wear per tyre (0 new .. 1 gone; FL, FR, RL, RR), the temperature the grip feels per
+    // axle (deg C; temps false: a car without tyre temperatures), the set (Weather tyre set) and the compound fitted
+    public struct Tyres { public float w0, w1, w2, w3, tF, tR; public int set, compound; public bool temps; }
     // the player's car's sound at that pose: EngineAudio's inputs as the game fed them (GameManager's audio block,
     // EngineAudio.Feed / FeedTyres, DriverFeel.FeedAudio); the saved video's sound is made from these
     public struct Sound
@@ -42,7 +47,8 @@ public sealed class RaceTape
     // the player's sound (Sound, packed: shares x250, slips x80, loads x40, spin x4; sh: 4 wheel counts of 3 bits; fl: flags)
     struct Snd { public byte thr, slide, slipF, slipR, gripF, gripR, lockF, spin, lockR, boost, vib, scrape, tow, loadF, loadR, wsp, lku, asph, fl; public sbyte lonR, pan; public ushort sh; }
     struct RSnd { public ushort rpm; public byte gt; }                                       // a rival's revs, gear (4 bits) and throttle (4 bits)
-    sealed class Blk { public Packed[] p; public Extra[] e; public float[] g; public Snd[] s; public RSnd[] r; } // g: race progress, cars x ProgBlock; s / r: sound
+    struct Tyr { public byte w0, w1, w2, w3, tF, tR, set, cmp; }                             // wear x250; temps deg C (255: none); set; compound
+    sealed class Blk { public Packed[] p; public Extra[] e; public float[] g; public Snd[] s; public RSnd[] r; public Tyr[] t; } // g: race progress, cars x ProgBlock; s / r: sound; t: the player's tyres, ProgBlock
 
     readonly List<Blk> blocks = new List<Blk>();
     int cars, count;
@@ -66,7 +72,7 @@ public sealed class RaceTape
     // the recording deleted: its memory goes back (the next race makes its blocks again)
     public void Release() { blocks.Clear(); blocks.TrimExcess(); count = 0; }
 
-    Blk NewBlock() => new Blk { p = new Packed[cars * Block], e = new Extra[Block], g = new float[cars * ProgBlock], s = new Snd[Block], r = new RSnd[cars * Block] };
+    Blk NewBlock() => new Blk { p = new Packed[cars * Block], e = new Extra[Block], g = new float[cars * ProgBlock], s = new Snd[Block], r = new RSnd[cars * Block], t = new Tyr[ProgBlock] };
 
     // ---------------------------------------------------------------- recording: Me (car 0), Car (1..), then Next
     // false: no room (past MaxSeconds); nothing is written then
@@ -132,6 +138,19 @@ public sealed class RaceTape
     {
         if (car < 0 || car >= cars || count % ProgEvery != 0) return;
         blocks[count / Block].g[car * ProgBlock + (count % Block) / ProgEvery] = laps;
+    }
+
+    // the player's tyres, on the same poses as the race progress (ProgDue); tF / tR NaN: no tyre temperatures
+    public void MeTyres(float w0, float w1, float w2, float w3, float tF, float tR, int set, int compound)
+    {
+        if (count % ProgEvery != 0) return;
+        blocks[count / Block].t[(count % Block) / ProgEvery] = new Tyr
+        {
+            w0 = U8(w0 * 250f), w1 = U8(w1 * 250f), w2 = U8(w2 * 250f), w3 = U8(w3 * 250f),
+            tF = float.IsNaN(tF) ? (byte)255 : (byte)Mathf.Clamp(Mathf.RoundToInt(tF), 0, 254),
+            tR = float.IsNaN(tR) ? (byte)255 : (byte)Mathf.Clamp(Mathf.RoundToInt(tR), 0, 254),
+            set = (byte)Mathf.Clamp(set, 0, 255), cmp = (byte)Mathf.Clamp(compound, 0, 255),
+        };
     }
 
     public void Next() => count++;
@@ -213,6 +232,25 @@ public sealed class RaceTape
         var s = blocks[i / Block].r[car * Block + i % Block];
         rpm = s.rpm * 4f; gear = s.gt & 15; throttle = (s.gt >> 4) * (1f / 15f);
     }
+
+    // the player's tyres t seconds in (between the 5 Hz samples: a straight line; the set from the nearer one)
+    public void ReadTyres(float t, out Tyres r)
+    {
+        int n = ProgCount; if (n == 0) { r = new Tyres { set = 0 }; return; }
+        float f = Mathf.Max(0f, t) * Hz / ProgEvery; int j = Mathf.Min((int)f, n - 1), k = Mathf.Min(j + 1, n - 1);
+        float a = k > j ? Mathf.Clamp01(f - j) : 0f;
+        var p = Ty(j); var q = Ty(k); var near = a < 0.5f ? p : q;
+        if (p.set != q.set) { p = near; q = near; a = 0f; } // (a pit stop between them: no blend from the old set to the new)
+        bool temps = p.tF != 255 && q.tF != 255;
+        r = new Tyres
+        {
+            w0 = (p.w0 + (q.w0 - p.w0) * a) * (1f / 250f), w1 = (p.w1 + (q.w1 - p.w1) * a) * (1f / 250f),
+            w2 = (p.w2 + (q.w2 - p.w2) * a) * (1f / 250f), w3 = (p.w3 + (q.w3 - p.w3) * a) * (1f / 250f),
+            tF = temps ? p.tF + (q.tF - p.tF) * a : float.NaN, tR = temps ? p.tR + (q.tR - p.tR) * a : float.NaN,
+            set = near.set, compound = near.cmp, temps = temps,
+        };
+    }
+    Tyr Ty(int j) { int i = j * ProgEvery; return blocks[i / Block].t[(i % Block) / ProgEvery]; }
 
     public void ReadDash(int i, out Dash r)
     {
