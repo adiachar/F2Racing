@@ -584,8 +584,8 @@ Shader "F2/CarPaint"
                         // fresh rubber in the sun: a brighter, tighter sheen on the rounded shoulders (as _TYRE below)
                         half shoulder = (1.0 - band) * (half)saturate(1.0 - abs(abs(on.x) - 0.6) * 3.3); // (peaks where the tread rounds into the sidewall)
                         half fresh = (1.0 - 0.8 * wear) * (1.0 - 0.9 * dirt);
-                        glossAdd += 0.12 * fresh * (tread + shoulder);
-                        specK = 1.0 + 0.7 * fresh * (tread * 0.6 + shoulder);
+                        glossAdd += 0.10 * fresh * (tread + shoulder);
+                        specK = 1.0 + 0.62 * fresh * (tread * 0.38 + shoulder);
                         TyreMicro(i.op, onF, fwm, base, coatK, glossAdd); // tread grain and scuffs (the far car skips the whole tyre block)
                         float kd = MP(_StripeCol).a; // (wet / inter tread: TreadGroove; slicks skip it)
                         if (kd < 0.75)
@@ -672,8 +672,8 @@ Shader "F2/CarPaint"
                     // sun side of a new tyre glows softly); wear and dirt take it away. Kept below the old specK 2.
                     half shoulder = (1.0 - band) * (half)saturate(1.0 - abs(abs(onF.x) - 0.6) * 3.3); // (peaks where the tread rounds into the sidewall)
                     half fresh = (1.0 - 0.8 * _Wear) * (1.0 - 0.9 * _Dirt);
-                    glossAdd += 0.12 * fresh * (tread + shoulder);
-                    specK = 1.0 + 0.7 * fresh * (tread * 0.6 + shoulder);
+                    glossAdd += 0.10 * fresh * (tread + shoulder);
+                    specK = 1.0 + 0.62 * fresh * (tread * 0.38 + shoulder);
                     TyreMicro(i.op, onF, fwm, base, coatK, glossAdd); // tread grain and scuffs
                     float kd = (float)_Color2.a; // wet / inter tread (TreadGroove; the stripe's alpha, CarModel.SetStripe): slicks skip it
                     if (kd < 0.75)
@@ -739,7 +739,7 @@ Shader "F2/CarPaint"
                 // flat: both sides nearly one tone), and the sun itself a touch stronger, so a panel facing the sun is
                 // clearly lit and the far flank clearly in shade (PaintRoll below still keeps the lit side from clipping)
                 half wrapL = saturate((nl + 0.1) * (1.0 / 1.1)) * 1.08;
-                half3 diff = base * (wrapL * (half)ush * _LightColor0.rgb + amb * 0.82) * (1.0 - metal * 0.85) * (1.0 - 0.12 * _Wet) * ao; // metal: mostly mirror
+                half3 diff = base * (wrapL * (half)ush * _LightColor0.rgb + amb * 0.76) * (1.0 - metal * 0.85) * (1.0 - 0.12 * _Wet) * ao; // metal: mostly mirror
                 // keep the light and shade in the sun: a saturated paint's strongest channel (red) and every channel
                 // of white / light grey paint went into the grade's shoulder and clipped, so sunlit and turned-away
                 // panels came out one flat colour. PaintRoll (hue kept) brings the shading back.
@@ -794,7 +794,7 @@ Shader "F2/CarPaint"
                     half3 gr = max(_GroundRefl.rgb, half3(grL, grL, grL));
                     env = lerp(env, gr, 1.0 - smoothstep(lerp(-0.35, -0.05, gloss), 0.015, R.y));
                 }
-                env *= lerp(0.35, 1.0, _CarLit) * (0.3 + 0.7 * ao) * envTint;
+                env *= lerp(0.35, 1.0, _CarLit) * (0.20 + 0.80 * ao) * envTint;
                 env *= inShade;
                 env *= 1.0 - 0.2 * saturate((coatK - 0.9) * 20.0); // paint's mirror coat adds a little less white: deep colours stay deep (no step() on a half: see the top)
                 half x = 1.0 - saturate(dot(N, V)), x2 = x * x;
@@ -957,7 +957,7 @@ Shader "F2/CarPaint"
                 half sp = min(exp2(3.0 + 6.0 * gloss), 128.0); // (per vertex: no tighter than the mesh can show)
                 half spec = (half)exp2((float)sp * 1.442695 * ((float)nh - 1.0)) * ndl * min(sp * 0.02, 3.0); // (= nh^sp, one exp2: see the full pass)
                 half wrapL = saturate((dot(N, L) + 0.1) * (1.0 / 1.1)) * 1.08; // (as the full pass: more sun / shade contrast)
-                o.diff = (wrapL * _LightColor0.rgb + ShadeSH9(half4(N, 1)) * 0.82) * (1.0 - metal0 * 0.85) * (1.0 - 0.12 * _Wet) * (1.0 - coat);
+                o.diff = (wrapL * _LightColor0.rgb + ShadeSH9(half4(N, 1)) * 0.76) * (1.0 - metal0 * 0.85) * (1.0 - 0.12 * _Wet) * (1.0 - coat);
                 o.add = env * coat;
                 o.spec = spec * (coat0 + metal0);
                 o.envM = half4(env * metal0, x2 * x2);
