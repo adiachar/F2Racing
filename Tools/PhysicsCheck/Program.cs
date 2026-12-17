@@ -866,7 +866,7 @@ if (args.Length > 0 && args[0] == "stints")
             foreach (int set in wx == 0 ? new[] { 0, 1, 2 } : new[] { 0, 3, 4 })
             {
                 var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; var line = RacingLine.Compute(t, c);
-                c.fuelFlow = 0; TyreRules.Apply(c, mult, true); TyreRules.Fit(c, set);
+                if (Environment.GetEnvironmentVariable("FUEL") == null) c.fuelFlow = 0; TyreRules.Apply(c, mult, true); TyreRules.Fit(c, set);
                 var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, cls, 36));
                 d.tyreSet = set; d.Place(N - 30, line.off[N - 30], line.speed[N - 30] * 0.7); double tt = 0; int st = 0, seen = d.lap, cliff = 0; var sb = new System.Text.StringBuilder(); double sum = 0; int n = 0;
                 while (tt < 2400)
@@ -877,7 +877,7 @@ if (args.Length > 0 && args[0] == "stints")
                         if (d.lap != seen)
                         {
                             double w = Math.Max(d.car.wearF, d.car.wearR);
-                            if (seen >= 1) { sb.Append($"  {d.lastLap:F1}/{w * 100:F0}/{d.car.tyreTF:F0}-{d.car.tyreTR:F0}"); if (cliff == 0) { if (w >= TyreStrategy.CliffWear) cliff = seen; else { sum += d.lastLap; n++; } } }
+                            if (seen >= 1) { sb.Append($"  {d.lastLap:F1}/{w * 100:F0}/{d.car.tyreTF:F0}-{d.car.tyreTR:F0}/f{d.car.fuelLastLap:F2}kg"); if (cliff == 0) { if (w >= TyreStrategy.CliffWear) cliff = seen; else { sum += d.lastLap; n++; } } }
                             seen = d.lap; if (w > 0.95 || seen > 12) break;
                         }
                     }
