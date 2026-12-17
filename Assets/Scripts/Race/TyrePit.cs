@@ -261,8 +261,8 @@ public partial class GameManager
     static readonly Color TwWorn = new Color(0.93f, 0.16f, 0.14f), TwTread = new Color(0.95f, 0.96f, 0.98f);
     // HUD only (Dec 17, Adi: "show proper tyre temperature"): the left wing's boxes show the temperature the grip feels
     // (carcass + tyreSurfGrip of the surface's excess, exactly as FormulaCar), the same number the COLD / HOT chip judges;
-    // the right wing shows the bare SURFACE temperature (it jumps in a slide) and the worst tyre's wear
-    double twGripTF = double.NaN, twGripTR = double.NaN;    // the surface temperature per axle (the right wing's SURFACE)
+    // (Adi: nothing more in the right wing; the tyre bars show the wear)
+    double twGripTF = double.NaN, twGripTR = double.NaN;    // the surface temperature per axle
     double twFeelF = double.NaN, twFeelR = double.NaN;      // the temperature the grip feels per axle (the left wing's boxes; Dec 17)
     // cueX: centre of the COLD / HOT chip (Adi: over the temperature read-out, i.e. the left wing when it is shown)
     void DrawTyreWidget(Rect r, float chipY, float chipH, float cueX)

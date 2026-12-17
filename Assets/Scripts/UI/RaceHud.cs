@@ -789,7 +789,7 @@ public partial class GameManager
     // ---------------------------------------------------------------- dash (bottom centre)
     readonly HudHold hSpeed = new HudHold(), hDelta = new HudHold(), hErs = new HudHold(), hKw = new HudHold(), hFuel = new HudHold(), hLaps = new HudHold(),
         hBoost = new HudHold(), hOt = new HudHold(), hFps = new HudHold();
-    readonly HudHold[] hTyre = HudHold.Make(4), hBrk = HudHold.Make(2), hSurf = HudHold.Make(2); readonly HudHold hWear = new HudHold();
+    readonly HudHold[] hTyre = HudHold.Make(4), hBrk = HudHold.Make(2);
 
     // the lap clock as "m:ss" + ".t": the tenths ".0"-".9" are drawn every second, so their text stays cached; only
     // "m:ss" is a new text, once a second (left-aligned, the same place as one label)
@@ -953,21 +953,6 @@ public partial class GameManager
                 TF(new Rect(px0, dy + S(25), pw, S(11)), "LAPS", UiKit.Semi, 5.8f, HudFaint);
                 TF(new Rect(px0, dy + S(25), pw, S(12)), hLaps.Get(HudNum.Tenths(laps), 0.5f), UiKit.Bold, 8.5f, raceLaps > 0 && laps < toGo ? HudRed : HudGreen, TextAnchor.MiddleRight);
             }
-        }
-        else if (temps)
-        {
-            // no fuel (Dec 17): the tyres' wear (the worst tyre) and the bare surface temperature per axle
-            double wmax = 0; for (int wh = 0; wh < 4; wh++) wmax = System.Math.Max(wmax, car.WearOf(wh));
-            TF(new Rect(px0, dy + S(5), pw, S(12)), "WEAR", UiKit.Semi, 5.8f, HudFaint);
-            TF(new Rect(px0, dy + S(4), pw, S(14)), hWear.Get(HudNum.Pct(Mathf.RoundToInt((float)wmax * 100f)), 0.5f), UiKit.Bold, 10f, wmax > TyreStrategy.CliffWear ? HudRed : Color.white, TextAnchor.MiddleRight);
-            float wf = Mathf.Clamp01(1f - (float)wmax);
-            UiKit.Rect(new Rect(px0, dy + S(19), pw, S(3)), DimSeg, 1.5f);
-            if (wf > 0.01f) UiKit.Rect(new Rect(px0, dy + S(19), Mathf.Max(S(3), pw * wf), S(3)), wmax > TyreStrategy.CliffWear ? HudRed : new Color(0.85f, 0.88f, 0.92f), 1.5f);
-            TF(new Rect(px0, dy + S(25), pw, S(11)), "SURF", UiKit.Semi, 5.8f, HudFaint);
-            double sF = double.IsNaN(twGripTF) ? car.tyreTF : twGripTF, sR = double.IsNaN(twGripTR) ? car.tyreTR : twGripTR;
-            Color cF = TyreHeatCol((sF - cd.opt) / cd.window), cR = TyreHeatCol((sR - cd.opt) / cd.window);
-            TF(new Rect(px0, dy + S(25), pw - S(17), S(12)), hSurf[0].Get(HudNum.Int(Mathf.RoundToInt((float)sF)), 0.5f), UiKit.Bold, 7.5f, cF, TextAnchor.MiddleRight);
-            TF(new Rect(px0, dy + S(25), pw, S(12)), hSurf[1].Get(HudNum.Int(Mathf.RoundToInt((float)sR)), 0.5f), UiKit.Bold, 7.5f, cR, TextAnchor.MiddleRight);
         }
         TF(new Rect(px0, dy + S(38), pw, S(9)), Weather.TyreName(carSet), UiKit.Semi, 5.8f, SetCol[Mathf.Clamp(carSet, 0, SetCol.Length - 1)]);
     }
