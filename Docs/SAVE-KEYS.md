@@ -9,7 +9,7 @@ Guard: `cd Tools/CompileCheck && dotnet run -c Release -- keys ../../Assets/Scri
 writes (constants folded, helpers followed to their callers) and fails if one is missing from this table or listed here
 but gone from the code. New key: add a row. Removed on purpose: delete the row.
 
-## PlayerPrefs (143 keys)
+## PlayerPrefs (145 keys)
 | key | type | used in |
 |---|---|---|
 | `abs` | Int | GameManager.cs |
@@ -28,6 +28,8 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `camShake` | Float | GameManagerSettings.cs |
 | `careerClass` | Int | CareerSession.cs |
 | `careerClassOpen` | Int | MenuTeams.cs (TeamCard) |
+| `chDpool` | Int | Challenges.cs |
+| `chWpool` | Int | Challenges.cs |
 | `class` | Int | GameManager.cs |
 | `classBeforeCareer` | Int | CareerSession.cs |
 | `coach` | Int | GameManagerCoach.cs |
