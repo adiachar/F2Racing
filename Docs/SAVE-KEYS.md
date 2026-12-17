@@ -71,6 +71,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `gfx` | Int | GameManager.cs, GameManagerSettings.cs, WorldBuilder.cs, DebugShots.cs |
 | `ghost` | Int | PracticeGhost.cs |
 | `gridPos` | Int | MenuUI.cs |
+| `guide_voice_off` | Int | GuideVoice.cs |
 | `haloBack` | Float | GameManagerSettings.cs |
 | `haloCockpit` | Int | GameManagerSettings.cs |
 | `haptics` | Int | GameManager.cs |

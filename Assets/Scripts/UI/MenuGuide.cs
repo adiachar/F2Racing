@@ -31,6 +31,8 @@ public sealed partial class MenuUI
     static readonly string[] GearStr = { "N", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
     static readonly float[] GSpeeds = { 1f, 2f, 4f };
     static readonly string[] GSpeedNames = { "1×", "2×", "4×" };
+    bool gvSaid, gvOpen;   // the narrator: the lap said for this guide; its pack open (closed when the page is left)
+    void GuideVoiceIdle() { if (gvOpen) { gvOpen = false; gvSaid = false; GuideVoice.Close(); } }
     float gLapT; bool gPlaying = true; int gSpeed = 1, gSel = -1; float gStopAt = -1f;   // gStopAt: lap time the turn's run pauses at
     bool gScrub;
 
@@ -130,7 +132,9 @@ public sealed partial class MenuUI
     // ---------------------------------------------------------------- the page
     void DrawGuidePage()
     {
-        if (guideReady != null && guide != guideReady) { guide = guideReady; GuideStrings(guide); gS = -1f; BuildStrip(); }
+        if (guideReady != null && guide != guideReady) { guide = guideReady; GuideStrings(guide); gS = -1f; BuildStrip(); gvSaid = false; }
+        // the narrator (GuideVoice.cs): the lap once the guide is ready, a turn when it is opened
+        if (guide != null && !gvSaid) { gvSaid = true; gvOpen = true; if (GuideVoice.Open(Circuits.All[guideMap].id)) GuideVoice.PlayLap(); }
         var f = Masthead(UiKit.NavPlay, 14f);
         float x0 = f.x0, x1 = f.x1, W = f.w;
         float e0 = UiKit.Enter(KeyGuideS, 0);
@@ -142,6 +146,18 @@ public sealed partial class MenuUI
         float nw = Mathf.Min(UiKit.Width(guideName, UiKit.HeavyItalic, 22f) + U(8), W * 0.6f);
         UiKit.Text(new Rect(x0 + U(108), y + U(12), nw, U(30)), guideName, UiKit.HeavyItalic, UiKit.Fit(guideName, UiKit.HeavyItalic, 22f, nw - U(8), 12f), UiKit.Fg);
         UiKit.Slant(new Rect(x0 + U(108) + nw - U(2), y + U(18), U(6), U(17)), UiKit.Team);
+        // the voice on / off, top right (remembered)
+        {
+            bool off = GuideVoice.Muted; string vt = off ? "VOICE OFF" : "VOICE ON";
+            float vw = UiKit.Width("VOICE OFF", UiKit.HeavyItalic, 9.5f) + U(40), vh = U(26);
+            var vr = new Rect(x1 - vw, y + U(8), vw, vh);
+            bool vtap = UiKit.Press(vr, true, out float vp);
+            UiKit.Slant(vr, Color.Lerp(off ? UiKit.Chip : UiKit.Chosen, UiKit.ChosenHi, vp));
+            float vsk = UiKit.SlantW(vh);
+            UiKit.Rect(new Rect(vr.x + vsk * 0.5f + U(10), vr.center.y - U(3), U(6), U(6)), off ? UiKit.InkMuted : GuideGreen, 999f);
+            UiKit.Text(new Rect(vr.x + vsk * 0.5f + U(22), vr.y, vw, vh), vt, UiKit.HeavyItalic, 9.5f, off ? UiKit.InkSub : UiKit.Fg);
+            if (vtap) { GuideVoice.Muted = !off; if (!off) GuideVoice.Stop(); else if (guide != null) { if (gSel >= 0) GuideVoice.PlayTurn(gSel); else GuideVoice.PlayLap(); } }
+        }
 
         float top = f.top + U(44), bottom = f.foot - U(6);
         float rw = Mathf.Clamp(W * 0.34f, U(200), U(300));
@@ -209,7 +225,8 @@ public sealed partial class MenuUI
     void SelectTurn(TrackGuide g, int k, Rect mapR)
     {
         gSel = k;
-        if (k < 0) { FlyTo(g, -1, mapR); gPlaying = true; gStopAt = -1f; return; }
+        if (k < 0) { GuideVoice.Stop(); FlyTo(g, -1, mapR); gPlaying = true; gStopAt = -1f; return; }
+        GuideVoice.PlayTurn(k);
         var T = g.turns[k];
         int a = T.brakeAt >= 0 ? T.brakeAt : T.entry;
         float ta = g.t[a] - 1.2f, lap = g.t[g.N]; if (ta < 0f) ta += lap;
