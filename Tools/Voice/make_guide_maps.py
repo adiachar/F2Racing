@@ -21,9 +21,10 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 CACHE = os.path.expanduser("~/.cache/f2racing-maps")
 TILE = 1024
 SHOT = 4096          # the largest frame the shot build renders (8192 runs out of memory)
-DENSITY = 2.6        # px per m at the sharpest level (a turn's view is ~140 m across the panel)
+RENDER_DENSITY = 2.6 # px per m rendered (the renders are cached; packs can be made less sharp from them)
+DENSITY = 2.1        # px per m at the sharpest level (app size: each 1 px/m more is ~+60 %; a turn's view is ~140 m tall)
 MARGIN = 500         # m added round the lap's bounding box
-KEEP = 110           # m: a tile is kept when the road passes within this of it (a turn view is ~140 m tall)
+KEEP = 90           # m: a tile is kept when the road passes within this of it (a turn view is ~140 m tall)
 
 
 def lap_data():
@@ -48,7 +49,7 @@ def square(box):
 
 def shots_for(cx, cz, s):
     """(name, x, z, size, px) of the renders for one circuit, and the full image's side in px"""
-    n = max(1, -(-int(s * DENSITY) // TILE))
+    n = max(1, -(-int(s * RENDER_DENSITY) // TILE))
     px = n * TILE
     if px <= SHOT:
         return [("a", cx, cz, s, px)], px
@@ -108,12 +109,16 @@ def sharp_near_road(sharp, soft, cx, cz, s, pts):
 
 def pack(cid, cx, cz, s, im, pts):
     from PIL import Image
+    want = max(2, round(s * DENSITY / TILE)) * TILE   # (renders made at a higher density are scaled down)
+    if im.size[0] > want:
+        im = im.resize((want, want), Image.LANCZOS)
     px = im.size[0]
     top = px // TILE
     ns = []
     n = 1
     while n < top:
-        ns.append(n)
+        if n == 1 or top / n >= 1.7:   # (a level close to the sharpest one is left out: it would cost nearly as much)
+            ns.append(n)
         n *= 2
     ns.append(top)
     levels = len(ns)
@@ -145,7 +150,7 @@ def pack(cid, cx, cz, s, im, pts):
                     continue
                 kept += 1
                 b = io.BytesIO()
-                lv.crop((col * TILE, row * TILE, (col + 1) * TILE, (row + 1) * TILE)).save(b, "JPEG", quality=85 if k == 0 else 72 if n < top else 64, optimize=True)
+                lv.crop((col * TILE, row * TILE, (col + 1) * TILE, (row + 1) * TILE)).save(b, "JPEG", quality=85 if k == 0 else 70 if n < top else 64, optimize=True)
                 lens.append(len(b.getvalue()))
                 data.write(b.getvalue())
     for L in lens:

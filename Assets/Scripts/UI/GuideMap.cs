@@ -3,13 +3,13 @@
 // One pack per circuit, Resources/GuideMap/<circuit id>.bytes (Tools/Voice/make_guide_maps.py: the circuit rendered
 // straight down in the Tracks lane's bake mode, then cut into a pyramid of 1024 px JPEG tiles, only those near the road
 // kept). The whole-lap tile is decoded when the guide opens; sharper tiles are decoded one per frame, only those on
-// screen at the zoom that needs them, at most MaxTiles kept (the least recently drawn one goes first). Everything is let
+// screen at the zoom that needs them, MaxTiles kept (the least recently drawn one goes first). Everything is let
 // go when the page closes. Drawing: a few IMGUI quads, no allocations.
 using UnityEngine;
 
 public static class GuideMap
 {
-    const int MaxTiles = 8;   // (8 x 1024² RGB, ~25-32 MB at worst, only on this page)
+    const int MaxTiles = 12;  // (1024² RGB tiles, 3-4 MB each, only on this page; the tiles on screen are never let go)
     static string mapFor;
     static byte[] pack;
     static float cx, cz, size;
