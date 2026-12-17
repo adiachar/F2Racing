@@ -223,7 +223,7 @@ the circuit and its surroundings, built at load: road, trackside, real-world bui
 - `FarSkyline.cs` (327) the real far horizon round a circuit (Montseny, the Styrian Alps, the Ardennes ridges, the
 - `LandShadowPrint.cs` (484) the sun shadows of trees and buildings on the real land, printed into RealWorld's land map at load.
 - `Landmarks.cs` (132) hand-placed models (Adi's asset pack: buildings, grandstands, pit modules, gantries, kiosks ... 37
-- `LightBake.cs` (689) lighting worked out once, when the track loads, and stored in the vertex colours.
+- `LightBake.cs` (690) lighting worked out once, when the track loads, and stored in the vertex colours.
 - `MapEditMarker.cs` (23) one of Adi's edit markers in the Unity editor (F2Racing > Map Editor, Assets/Editor/F2MapEditor.cs).
 - `MapEdits.cs` (162) Adi's hand edits to a circuit's surroundings, made in the Unity editor with F2Racing > Map Editor
 - `ModelInstancing.cs` (328) GPU instancing for the real model trees and shrubs (ModelLib.cs, Medium / High, circuits with
