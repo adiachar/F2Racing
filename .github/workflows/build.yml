@@ -150,7 +150,12 @@ jobs:
         with:
           name: F2Racing-WebGL
           path: web
-      - run: pip install --quiet playwright pillow
+      # a toolcache Python: its site-packages are seen under python -I too (lowend.py runs shoot.py isolated; a user
+      # install in ~/.local is not)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install --quiet playwright pillow
       # a real race, Back to track pressed; fails on any exception in the game's console (CLAUDE.md smoke test)
       - run: python3 Tools/Shots/shoot.py --build web --out smoke --cam chase --s 300 --quality Low --strict --param film=race --param filmdur=4 --param fps=10 --param flags=${{ matrix.flags }} --param ev=0.5:0.6:r:0
 
@@ -164,7 +169,12 @@ jobs:
         with:
           name: F2Racing-WebGL
           path: web
-      - run: pip install --quiet playwright pillow
+      # a toolcache Python: its site-packages are seen under python -I too (lowend.py runs shoot.py isolated; a user
+      # install in ~/.local is not)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install --quiet playwright pillow
       - name: Baseline (the last main build's numbers)
         env:
           GH_TOKEN: ${{ github.token }}
