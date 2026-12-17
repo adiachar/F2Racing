@@ -61,13 +61,8 @@ public static class Trackside
     // (the sharpest braking corners). MainRows: rows of the main-straight stands where they are much bigger than usual.
     static readonly Dictionary<string, float[][]> StandLayout = new Dictionary<string, float[][]>
     {
-        // La Source (hairpin, outside), the Eau Rouge exit (up the left side of Raidillon, ~1112-1210 m), the Bus Stop
-        // chicane, the Les Combes braking zone, Pouhon
-        ["spa"] = new[] { new[] { 384f, 2f, 15f, 20f }, new[] { 1180f, 1f, 0f, 22f }, new[] { 6733f, 2f, 18f, 20f }, new[] { 2412f, 2f, 30f, 20f }, new[] { 3818f, 2f, 10f, 18f } },
-        // the last chicane, T1 (braking from the main straight), the Esses, the hairpin, Spoon
-        ["suzuka"] = new[] { new[] { 5402f, 2f, 18f, 20f }, new[] { 728f, 2f, 30f, 22f }, new[] { 1198f, 2f, 0f, 18f }, new[] { 2905f, 2f, 15f, 18f }, new[] { 3802f, 2f, 10f, 18f } },
-        // T3 (the big uphill stop), T1, the last corner, T4
-        ["spielberg"] = new[] { new[] { 1402f, 2f, 18f, 20f }, new[] { 463f, 2f, 25f, 20f }, new[] { 3994f, 2f, 15f, 20f }, new[] { 2225f, 2f, 15f, 18f }, new[] { 3790f, 2f, 15f, 18f } },
+        // (Spa, Suzuka and Spielberg listed their real grandstands here; their roads are the game's own since Dec 17, so
+        // every circuit takes the generic layout until stands are placed for the new roads)
     };
     static readonly Dictionary<string, int> MainRows = new Dictionary<string, int> { ["suzuka"] = 17 };
     static bool aoOn = true;
