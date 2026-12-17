@@ -37,15 +37,17 @@ the career: season save, goals, story cards, difficulty, driver progression and 
 - `Season.cs` (423) the career: a saved championship season with a team, tiers, round progress and the story's state.
 - `Story.cs` (214) the career's story: short full-screen cards between rounds (SeasonUI.DrawCard draws them, Paper style).
 
-## Cinematics/ (7 files, 6,312 lines)
+## Cinematics/ (9 files, 7,074 lines)
 pre-race and post-race films, career story films
 
 - `FilmActor.cs` (237) one person in a story film (StoryFilm.cs), acted by code on a People.Rig.
 - `PostRace.cs` (1428) the cinematic after the chequered flag (F1 25 / GT7 style) instead of the hard cut to the results table.
 - `PreRace.cs` (1115) the cinematic before a race start, built around the player's driver (F1 25 / GT7 style), another part
-- `GameManagerReplay.cs` (412) every race recorded start to flag (RaceTape) and played back after it: "Watch race" (seek bar, 10 s back / on, pause, 1x / 2x / 4x, TV / chase / cockpit / halo) and its download button, "Save video" (the replay filmed once from the camera picked); the recording is deleted when the results page is left. Another part of GameManager.
-- `RaceTape.cs` (113) the whole race as packed car poses (12 bytes a car 20 times a second, ~6 MB for 10 laps), in preallocated 1024-sample blocks: nothing allocated while racing.
-- `RaceRecorder.cs` (298) race videos in the gallery: Settings > Camera > Record races (each race filmed live, optional clean picture without the HUD) and Watch race's download button (the replay filmed once); Android screen capture into the hardware encoder (RaceRec*.java in Plugins/Android), the game's sound from the AudioListener; Android 10+.
+- `GameManagerReplay.cs` (527) every race recorded start to flag (RaceTape) and played back after it: "Watch race" (seek bar, 10 s back / on, pause, 1x / 2x / 4x, TV / chase / cockpit / halo) and its download button: the card (HUD on the video: on / off), then the whole race saved as a video frame by frame without filming (VideoExport), a progress card with Cancel; the recording is deleted when the results page is left. Another part of GameManager.
+- `RaceTape.cs` (147) the whole race as packed car poses (12 bytes a car 20 times a second, ~6 MB for 10 laps) and every car's race progress 5 times a second (the saved video's tower), in preallocated 1024-sample blocks: nothing allocated while racing.
+- `RaceRecorder.cs` (271) Settings > Camera > Record races: each race filmed live into the gallery (optional clean picture without the HUD); Android screen capture into the hardware encoder (RaceRec*.java in Plugins/Android), the game's sound from the AudioListener; Android 10+. Also shows the replay download's "saved" notes (Notice).
+- `ReplayHud.cs` (179) the race HUD on the replay's saved video (HUD on): timing tower with order and gaps from the recorded progress, position and lap card, the dash (speed, gear, shift lights, battery); RaceHud's look. Another part of GameManager.
+- `VideoExport.cs` (370) the replay saved as an MP4 without filming the screen: the race camera into an off-screen picture at the game's 3D size, the HUD drawn on it, packed to NV12 on the GPU (Resources/Camera/VideoYuv.shader), read back without stalling, into the hardware H.264 encoder (RaceExport.java in Plugins/Android); a test frame settles which way up rows and the GUI land on each graphics API; nothing of it exists in a race.
 - `StoryFilm.cs` (1692) the career story told with the game's own 3D instead of text cards (Adi: "show the story through
 
 ## Core/ (20 files, 5,499 lines)

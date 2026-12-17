@@ -12,7 +12,7 @@ Changed what you own, added a system or a folder? Fix your line here in the same
 | AI and race flow | `claude/rivals-*` | `Physics/AiDriver.cs`, `Physics/AiRacecraft.cs` (decisions only), `Race/` (race control, penalties, retire) |
 | Cars | `claude/project-thread-cxll40` | `Car/` (except `CarSunShadow.cs`: Lighting), `Assets/Resources/CarPaint.shader`, tyres' look |
 | Drivers and people | (driver threads) | `People/`, driver models and suits |
-| Camera | `claude/camera-*` | `Cinematics/` (RaceTape, RaceRecorder, replay, films), race cameras |
+| Camera | `claude/camera-*` | `Cinematics/` (RaceTape, RaceRecorder, replay and its video export, films), race cameras, `Plugins/Android/RaceRec*.java`, `RaceExport.java`, `Resources/Camera/` |
 | Race HUD | `claude/project-thread-m7vxpn` | `UI/RaceHud.cs`, results tables (`Cinematics/PostRace.cs` layout) |
 | Menus | `claude/ui-b` | `UI/Menu*.cs`, `UI/UiKit.cs`, `UI/SettingsUI.cs`, `UI/SeasonUI.cs` (look only, Dec 14), `Career/` (Progression, Challenges), `Assets/Resources/Ui/*.png`, `Tools/UiIcons` |
 | Multiplayer | `claude/mp-*` | `Online/` (Net = pure C#, UI = its screens), `UI/MpMenu.cs` (the one seam the menus call), `Server/`, `Tools/NetCheck`, `Docs/MULTIPLAYER.md` |
@@ -40,7 +40,7 @@ Ranked, driver card, challenges, badges, Players page and friends are on `claude
 | Challenges (daily, weekly, streak) and XP | `Career/Challenges.cs` (logic, save keys), `UI/MenuChallenges.cs` (page), Home chip in `MenuHome.cs` | none (seeded by date) | Menus |
 | Driver rating (DR / SR), levels | `Career/Progression.cs` | none | Menus |
 | Running order / positions | `GameManager.LiveProg` (`Core/GameManager.cs`): the one measure for the race card, tower, name tags, radar, radio, commentary and the online stream; rival penalties only in results. Guard: `Tools/Guards/one_running_order.sh` (CI) | none | Race HUD |
-| Race recording and replay | `Cinematics/RaceTape.cs`, `RaceRecorder.cs`, `GameManagerReplay.cs` | none | Camera |
+| Race recording and replay | `Cinematics/RaceTape.cs`, `GameManagerReplay.cs`; live Record races `RaceRecorder.cs` (+ `RaceRec*.java`); the replay's video Download `VideoExport.cs`, `ReplayHud.cs`, `Resources/Camera/VideoYuv.shader`, `RaceExport.java` | none | Camera |
 
 ## Rules every lane keeps
 - One system, one home: before adding a class, search CODEMAP and this map. Menus never talk to the server directly: only through `UI/MpMenu.cs` and the `Online/` read-only state (e.g. `MpRank`).
