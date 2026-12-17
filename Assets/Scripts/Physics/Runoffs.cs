@@ -37,42 +37,46 @@ namespace FormulaSim
         const SurfaceType Tar = SurfaceType.RunoffAsphalt;
         const int L = 1, R = -1;
 
-        // Texas (COTA): wide paved run-offs at almost every corner, painted in the flag's colours (blue / white / red
-        // bands, big stars at T3-T4 and T16-T18), dark tarmac at the two hairpins (T1, T11); grass along the straights;
-        // no gravel traps. The red band along both track edges is the 2 m strip's paint (WorldBuilder).
+        // The game's own layouts (Dec 17; Tools/TrackLayouts) keep each site's run-off style on the new road, one zone on
+        // the outside of every corner below 235 km/h on the AI line, from 50 m before its apex to 100 m after it.
+        // Texas hill country (Bluestem Ridge): wide paved run-offs painted in blue / white / red bands and big stars,
+        // dark tarmac at the four hairpins; grass along the straights; no gravel traps.
         static readonly RunoffZone[] Austin =
         {
-            new RunoffZone( 590,  700, R, Tar, RunoffPaint.Dark),    // T1 hairpin, outside
-            new RunoffZone( 814, 1068, L, Tar, RunoffPaint.Stripes), // T2, outside (stripes and a star)
-            new RunoffZone(1154, 1496, R, Tar, RunoffPaint.Stars),   // T3-T4, outside: the big painted panel with stars
-            new RunoffZone(1258, 1638, L, Tar, RunoffPaint.Stripes), // T5-T7, outside
-            new RunoffZone(1684, 1840, R, Tar, RunoffPaint.Plain),   // T8
-            new RunoffZone(1842, 1936, L, Tar, RunoffPaint.Plain),   // T9
-            new RunoffZone(1962, 2402, R, Tar, RunoffPaint.Plain),   // T10 and the run to T11
-            new RunoffZone(2500, 2620, R, Tar, RunoffPaint.Dark),    // T11 hairpin, outside
-            new RunoffZone(3740, 3900, R, Tar, RunoffPaint.Stars),   // T12, straight on at the end of the back straight
-            new RunoffZone(3964, 4140, L, Tar, RunoffPaint.Plain),   // T13-T14
-            new RunoffZone(4460, 5000, L, Tar, RunoffPaint.Stars),   // T16-T18, the long right-hander round the tower
-            new RunoffZone(5015, 5190, R, Tar, RunoffPaint.Stripes), // T19
-            new RunoffZone(5300, 5420, R, Tar, RunoffPaint.Plain),   // T20
+            new RunoffZone(  444,   594, L, Tar, RunoffPaint.Stripes),  // T1 (120 km/h), outside
+            new RunoffZone(  564,   714, R, Tar, RunoffPaint.Stars),    // T2 (120 km/h), outside
+            new RunoffZone(  706,   856, L, Tar, RunoffPaint.Dark),     // T3 (70 km/h), outside
+            new RunoffZone( 1064,  1214, R, Tar, RunoffPaint.Dark),     // T4 (80 km/h), outside
+            new RunoffZone( 1362,  1512, L, Tar, RunoffPaint.Plain),    // T5 (130 km/h), outside
+            new RunoffZone( 1808,  1958, R, Tar, RunoffPaint.Stripes),  // T6 (130 km/h), outside
+            new RunoffZone( 1966,  2178, R, Tar, RunoffPaint.Stars),    // T7-T8 (200-230 km/h), outside
+            new RunoffZone( 2568,  2718, L, Tar, RunoffPaint.Stripes),  // T9 (170 km/h), outside
+            new RunoffZone( 2702,  2852, R, Tar, RunoffPaint.Stars),    // T10 (170 km/h), outside
+            new RunoffZone( 2788,  2938, L, Tar, RunoffPaint.Dark),     // T11 (60 km/h), outside
+            new RunoffZone( 2932,  3082, R, Tar, RunoffPaint.Plain),    // T12 (160 km/h), outside
+            new RunoffZone( 3692,  3842, L, Tar, RunoffPaint.Stripes),  // T13 (140 km/h), outside
+            new RunoffZone( 3934,  4084, L, Tar, RunoffPaint.Stars),    // T14 (220 km/h), outside
+            new RunoffZone( 4112,  4262, R, Tar, RunoffPaint.Plain),    // T15 (130 km/h), outside
+            new RunoffZone( 4280,  4430, L, Tar, RunoffPaint.Stripes),  // T16 (110 km/h), outside
+            new RunoffZone( 4478,  4628, R, Tar, RunoffPaint.Stars),    // T17 (220 km/h), outside
+            new RunoffZone( 4736,  4886, L, Tar, RunoffPaint.Plain),    // T18 (140 km/h), outside
+            new RunoffZone( 4876,  5026, R, Tar, RunoffPaint.Stripes),  // T19 (160 km/h), outside
+            new RunoffZone( 5198,  5348, L, Tar, RunoffPaint.Dark),     // T20 (50 km/h), outside
         };
 
-        // Austria (Red Bull Ring): paved run-offs painted in red and white blocks at T1, T2, T3, T9 and T10; big
-        // gravel traps outside T4, T5-T6, T7 and T8 (a narrow paved strip behind the kerb, then gravel to the wall).
+        // Alpine valley (Edelgrat Ring): paved run-offs painted in red and white blocks at the slow corners, gravel
+        // traps outside the fast ones (a narrow paved strip behind the kerb, then gravel to the wall).
         static readonly RunoffZone[] Spielberg =
         {
-            new RunoffZone( 400,  530, L, Tar, RunoffPaint.RedWhite), // T1, outside
-            new RunoffZone( 836, 1048, L, Tar, RunoffPaint.Plain),    // up the hill to T2, left
-            new RunoffZone( 956, 1114, R, Tar, RunoffPaint.RedWhite), // T2 kink, outside
-            new RunoffZone(1180, 1346, R, Tar, RunoffPaint.Plain),    // the run up to T3, right
-            new RunoffZone(1348, 1450, L, Tar, RunoffPaint.RedWhite), // T3 hairpin, outside
-            new RunoffZone(2190, 2330, L, SurfaceType.Gravel, RunoffPaint.Plain), // T4
-            new RunoffZone(2660, 2920, R, SurfaceType.Gravel, RunoffPaint.Plain), // T5-T6
-            new RunoffZone(3100, 3230, R, SurfaceType.Gravel, RunoffPaint.Plain), // T7
-            new RunoffZone(3180, 3418, L, SurfaceType.Gravel, RunoffPaint.Plain), // T8
-            new RunoffZone(3758, 3908, L, Tar, RunoffPaint.RedWhite), // T9, outside
-            new RunoffZone(3872, 3934, R, Tar, RunoffPaint.Plain),    // T9-T10, inside
-            new RunoffZone(3978, 4086, L, Tar, RunoffPaint.RedWhite), // T10, outside
+            new RunoffZone(  632,   782, R, SurfaceType.Gravel, RunoffPaint.Plain), // T2 (180 km/h), outside
+            new RunoffZone(  720,   870, L, Tar, RunoffPaint.RedWhite), // T3 (110 km/h), outside
+            new RunoffZone( 1330,  1480, L, Tar, RunoffPaint.RedWhite), // T5 (110 km/h), outside
+            new RunoffZone( 1744,  1894, R, SurfaceType.Gravel, RunoffPaint.Plain), // T6 (180 km/h), outside
+            new RunoffZone( 1848,  1998, L, SurfaceType.Gravel, RunoffPaint.Plain), // T7 (210 km/h), outside
+            new RunoffZone( 2348,  2498, R, Tar, RunoffPaint.RedWhite), // T8 (110 km/h), outside
+            new RunoffZone( 2962,  3112, L, Tar, RunoffPaint.RedWhite), // T9 (70 km/h), outside
+            new RunoffZone( 3360,  3510, L, SurfaceType.Gravel, RunoffPaint.Plain), // T10 (210 km/h), outside
+            new RunoffZone( 3904,  4054, L, Tar, RunoffPaint.RedWhite), // T11 (120 km/h), outside
         };
 
         // the table of a circuit (null: the generic layout)

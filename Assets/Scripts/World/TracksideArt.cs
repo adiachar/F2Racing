@@ -365,11 +365,12 @@ public static class TracksideArt
     }
 
     // the circuit's name on the pit building and the bridges, 512 x 64: dark blue capitals on white, tricolour line below
+    // (Verdano's own name since its layout became the game's own, Dec 17)
     static Color32 SignPixel(int lx, int ly)
     {
         var bg = new Color32(240, 240, 236, 255);
         if (ly < 7) bg = lx < 171 ? new Color32(30, 130, 70, 255) : lx < 342 ? new Color32(240, 240, 236, 255) : new Color32(196, 32, 38, 255);
-        float cov = TextCov("AUTODROMO DEL PARCO", lx, ly, 30f, 54f, 4f, 5.6f, 6f, 0f);
+        float cov = TextCov("AUTODROMO VERDANO", lx, ly, 54f, 54f, 4f, 5.6f, 6f, 0f);
         var c = Mix(bg, new Color32(22, 40, 92, 255), cov);
         return ly > 61 || lx < 1 || lx > 510 ? Mul(c, 0.75f) : c;
     }

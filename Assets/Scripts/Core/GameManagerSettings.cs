@@ -121,6 +121,22 @@ public partial class GameManager
         return 3;
     }
 
+    // settings that came from the online account (MpSettingsSync.cs, Multiplayer lane): read again what the account can
+    // change, so a later save does not write the old values back. Only on the menu pages (false: not now, try later).
+    public bool CanReloadAccountSettings => ui != null && ui.Showing && !menuOpen;
+    public bool ReloadAccountSettings()
+    {
+        if (!CanReloadAccountSettings) return false;
+        tc = (TcMode)PlayerPrefs.GetInt("tc", (int)TcMode.High);
+        tilt = PlayerPrefs.GetInt("tilt", 0) == 1; invertTilt = PlayerPrefs.GetInt("tiltInv", 0) == 1;
+        camMode = Mathf.Clamp(PlayerPrefs.GetInt("cam", 0), 0, CamNames.Length - 1); sound = PlayerPrefs.GetInt("snd", 1) == 1;
+        lineMode = Mathf.Clamp(PlayerPrefs.GetInt("lineMode", RacingLineView.Full), 0, 2); absOn = PlayerPrefs.GetInt("abs", 1) == 1;
+        LoadSettings();
+        smoothIdx = Mathf.Clamp(PlayerPrefs.GetInt("tiltSmooth", 1), 0, SmoothCut.Length - 1); speedSteerIdx = Mathf.Clamp(PlayerPrefs.GetInt("speedSteer", QuickSteerIdx), 0, SpeedSteer.Length - 1);
+        Haptics.enabled = PlayerPrefs.GetInt("haptics", 1) == 1;
+        return true;
+    }
+
     void LoadSettings()
     {
         steerGainPct = LoadF("steerGain", 90, 10, 100); steerCurve = LoadF("steerCurve", 1, 1, 2.5f); steerLockPct = LoadF("steerLock", 100, 50, 100);
