@@ -4,7 +4,7 @@
 //    centre: the 3D driver (MenuStudio.cs; drag to turn him); right: the editable profile: name (a text field on a grey
 //    slanted plate; the phone's keyboard opens), number 1-99 and country (‹ value › with black slanted arrow blocks),
 //    level with its black XP line, then GT-style the two ratings side by side, worst to best: driver rating E D C B A A+
-//    with its points, safety rating E D C B A S with its score, the current grade a black slanted chip. At the bottom:
+//    with its points, safety rating S1 .. S6 with its score, the current grade a black slanted chip. At the bottom:
 //    Back (a link) and the career stats.
 //  * the driver block (Home and Driver) ends in the two ratings: a grey caption, the grade in heavy italic and the
 //    value, split by a hairline (RatingStat).
@@ -48,11 +48,13 @@ public static class MenuProfile
     public static int Dr = DriverRating.Start, DrGrade;
     public static float DrFrac;
     public static string DrStr = "1,000";
-    public static string Safety => Progression.Grades[Grade];   // the grade letter
+    public static string Safety => Progression.Grades[Grade];   // the grade name (S6 .. S1)
     public static RaceProgress Pending;  // GameManager (FinishRace): the race just finished, applied by RecordRace
     public static RaceOutcome Last;      // the last race's XP and safety change (results page)
     public static bool PolePending;      // pole in the qualifying just run: its XP comes with the race from pole
     public static float XpMult = 1f;     // the difficulty's XP multiplier (CareerDifficulty.cs; GameManager sets it at session start)
+    public static bool RoomRace;         // the race is a multiplayer room's (GameManager.ProgressBegin): the room's server gives
+                                         // its XP (MpUnity XpEarned), so no race XP and no driver rating here (Dec 17, Adi)
 
     public static void Load()
     {
@@ -115,6 +117,12 @@ public static class MenuProfile
         var names = new[] { "Finish", "Position", "Laps", "Overtakes", "Clean laps", "Pole", "Fastest lap" };
         var vals = new[] { dnf ? 0 : Progression.XpFinish, xPos, laps * Progression.XpPerLap, ot * Progression.XpOvertake, cl * Progression.XpCleanLap,
                            pole ? Progression.XpPole : 0, field && fastest && !dnf ? Progression.XpFastest : 0 };
+        // the race's length scales everything but the per-lap XP (finish, place, win / podium, overtakes, pole, fastest lap), so a sprint pays
+        // about as much a minute as a long race; racing alone pays half (Progression.LengthXp / SoloXp)
+        float lenK = Progression.LengthXp(raceLaps);
+        for (int i = 0; i < vals.Length; i++) if (i != 2 && i != 4) vals[i] = Mathf.RoundToInt(vals[i] * lenK);
+        if (!field) for (int i = 0; i < vals.Length; i++) vals[i] = Mathf.RoundToInt(vals[i] * Progression.SoloXp);
+        if (RoomRace) for (int i = 0; i < vals.Length; i++) vals[i] = 0;   // the room's server gives this race's XP
         int gain = 0; foreach (int v in vals) gain += v;
         int raw = gain; gain = Progression.WithDifficulty(gain, XpMult); // harder difficulty = more XP
         Xp += gain;
@@ -130,6 +138,8 @@ public static class MenuProfile
             sb.Append(names[best]).Append(" +").Append(vals[best]);
         }
         if (gain != raw) { if (sb.Length > 0) sb.Append("  \u00b7  "); sb.Append(Difficulty.XpLabel(XpMult)); }
+        if (RoomRace) sb.Append("XP from the room's results");
+        else if (!field) { if (sb.Length > 0) sb.Append("  \u00b7  "); sb.Append("Alone: half XP"); }
         o.xpDetail = sb.ToString();
 
         // ---- safety rating: the race's own tally (a clean-race pull at the flag is in it already)
@@ -142,7 +152,7 @@ public static class MenuProfile
         o.srDelta = Mathf.RoundToInt(o.srAfter) - Mathf.RoundToInt(o.srBefore);
         o.srDeltaStr = o.srDelta > 0 ? "+" + o.srDelta : o.srDelta < 0 ? "\u2013" + (-o.srDelta) : "\u00b10";
         Reasons(o, rp);
-        RateRace(o, rows, raceLaps);
+        if (!RoomRace) RateRace(o, rows, raceLaps);   // a room's drivers have no driver rating here: not rated
         Challenges.Record(pos, cars, fastest, dnf, rp, XpMult);   // daily / weekly challenges (Career/Challenges.cs)
         Last = o;
     }
@@ -255,7 +265,7 @@ public sealed partial class MenuUI
 
     // the driver rating's step inside its grade as pips (III = 1 lit, II = 2, I = 3; none at the top grade, Legend)
     internal static int DrPips() => MenuProfile.DrGrade >= DriverRating.Grades.Length - 1 ? -1 : MenuProfile.DrFrac < 1f / 3f ? 1 : MenuProfile.DrFrac < 2f / 3f ? 2 : 3;
-    internal static int SrCell() => UiKit.BadgeSr + 5 - MenuProfile.Grade;   // (Progression.Grades runs S .. E)
+    internal static int SrCell() => UiKit.BadgeSr + 5 - MenuProfile.Grade;   // (Progression.Grades runs S6 .. S1)
 
     // a rating as quiet type (GT's DR / SR): a grey tracked caption, its badge (UiKit.Badge) and the value beside it
     static float RatingStat(float x, float y, string cap, int cell, int pips, string val)

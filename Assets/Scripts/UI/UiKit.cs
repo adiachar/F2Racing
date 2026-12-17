@@ -74,7 +74,7 @@ public static class UiKit
     public static readonly Color BadInk = Hex(0xFF7A45);         // tiny indicators only: losses, penalties
     public static readonly Color PaperShadow = Hex(0x000000, 0.18f);
 
-    // safety grade S A B -> good, C -> text, D E -> bad (Progression.Grades order): text colours
+    // safety grade S6 S5 S4 -> good, S3 -> text, S2 S1 -> bad (Progression.Grades order): text colours
     public static Color PaperGrade(int g) => g <= 2 ? GoodInk : g == 3 ? Fg : BadInk;
 
     // ---------- GLASS palette (in-race HUD and captions only; the front end does not use these) ----------
@@ -906,7 +906,7 @@ public static class UiKit
     }
 
     // ---- the rating badges (Resources/Ui/UiBadges.png, 6x3 cells; Tools/UiIcons/build_badges.py): one shield family for the
-    // driver rating (cells 0-5: E D C B A A+), the safety rating (6-11: E D C B A S) and the ranked tiers (12-17). r is the
+    // driver rating (cells 0-5: E D C B A A+), the safety rating (6-11: S1 .. S6) and the ranked tiers (12-17). r is the
     // square the badge is drawn in; pips 1..3 = the step inside a grade (lit pips), -1 none (drawn when the badge is big enough)
     public const int BadgeDr = 0, BadgeSr = 6, BadgeRank = 12;
     static Texture2D badgeTex;
