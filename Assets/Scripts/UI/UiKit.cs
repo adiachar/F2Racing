@@ -766,10 +766,10 @@ public static class UiKit
         int hit = NavNone; float y = f.safe.y, cy = y + U(28);
         BrandLogo = false;   // (kept for its callers: every page now has the same logo)
         // (Adi, Dec 17: "only use the RGG logo in menus with proper size so that it looks premium") RGG and its speed
-        // dashes alone (RggLogo.Symbol), 27 units tall; smaller only if the nav pill (and the Downloads button) leave
+        // dashes alone (RggLogo.Symbol), 21 units tall (27 was too big: Adi); smaller only if the nav pill (and the Downloads button) leave
         // less room (4:3)
         float room = (nav ? f.x1 - PillTabsWidth(NavNames, NavSize) - U(18) - (DownloadsShown(active == NavDownloads) ? U(42) : 0f) : f.x1 - U(140)) - f.x0;
-        float lh = Mathf.Min(U(27f), room / RggLogo.SymbolWidth(1f)), bw = RggLogo.SymbolWidth(lh), pm = 0f;
+        float lh = Mathf.Min(U(21f), room / RggLogo.SymbolWidth(1f)), bw = RggLogo.SymbolWidth(lh), pm = 0f;
         if (nav && Press(new Rect(f.x0 - U(8), y + U(4), bw + U(16), U(46)), true, out pm)) hit = NavHome;
         RggLogo.Symbol(new Rect(f.x0, cy - lh * 0.5f, bw, lh), 1f - 0.35f * pm);
         if (nav)

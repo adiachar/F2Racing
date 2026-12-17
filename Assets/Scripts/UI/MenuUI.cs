@@ -144,7 +144,7 @@ public sealed partial class MenuUI
     };
 
     // true once the "Loading…" frame has been on screen: GameManager.Update then builds the circuit
-    public bool LoadDue => page == Page.Loading && !shotHoldLoad && loadShownFrame >= 0 && Time.frameCount > loadShownFrame + 1 && loadT >= RggLogo.LaunchSecs;   // (the logo's launch has played: the build blocks the frames after it)
+    public bool LoadDue => page == Page.Loading && !shotHoldLoad && loadShownFrame >= 0 && Time.frameCount > loadShownFrame + 1 && loadT >= 2f * RggLogo.LapSecs;   // (Adi, Dec 17: the logo's lap plays twice before the build, which blocks the frames after it)
 
     // a race video's Resume (GameManagerVideo.cs): its circuit loads behind this page; GameManager ends it
     int videoLoad = -1;
@@ -548,7 +548,7 @@ public sealed partial class MenuUI
         RggLogo.Tick(ref loadT, ref loadTickFrame);
         float lt = Mathf.Max(0f, loadT), lh = Mathf.Min(U(92f), sw * 0.42f * 349f / 1024f);
         var lc = new Vector2(sw * 0.5f, f.safe.y + (sh - f.safe.y) * 0.43f);
-        RggLogo.Loading(lc, lh, lt, new Rect(0f, 0f, sw, sh), true);
+        RggLogo.Loading(lc, lh, lt, new Rect(0f, 0f, sw, sh), false);
         UiKit.Busy(0.1f);
         UiKit.Text(new Rect(f.x0, lc.y + lh * 0.5f + U(16), f.w, U(14)), kind, UiKit.Heavy, 8.6f, UiKit.InkMuted, TextAnchor.MiddleCenter);
         // bottom left: the session as a tag, the circuit in heavy italic capitals, the country

@@ -29,7 +29,7 @@ public static class RggLogo
     static readonly float[] WordX = { 0f, 372.76f, 767.41f, 982f };
     static readonly Vector2 CentreStack = new Vector2(488.85f, 283.04f), CentreRgg = new Vector2(512f, 174.15f);
     const float StackW = 1331.62f - NameX, StackH = NameY + NameH;   // the stacked lockup's box (dashes and name included)
-    public static readonly Color Red = new Color32(0xFF, 0x3A, 0x1E, 0xFF), Bg = new Color32(0x16, 0x18, 0x1D, 0xFF);
+    public static readonly Color Red = new Color32(0xFF, 0x3A, 0x1E, 0xFF), Bg = new Color32(0, 0, 0, 0xFF);   // (Adi, Dec 17: "plain pitch black background ... very cinematic"; the kit's charcoal was #16181D)
 
     // ---- timelines (s)
     public const float IntroSecs = 4.2f, IntroFade = 3.9f, IntroSkipFrom = 2.0f, LapSecs = 1.7f, LaunchSecs = 0.6f;
