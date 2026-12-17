@@ -1591,7 +1591,7 @@ public partial class GameManager : MonoBehaviour
     void DrawSteerHint()
     {
         float x = hudL + S(10), y = hudB - S(8);
-        float w = Mathf.Clamp(Screen.width * 0.5f - S(125) - S(10) - x, S(70), S(130)); // ends before the dash (4:3 screens: they overlapped)
+        float w = Mathf.Clamp(Screen.width * 0.5f - S(DashW * 0.5f) - S(10) - x, S(70), S(130)); // ends before the dash (4:3 screens: they overlapped)
         bool held = steerFinger >= 0;
         float a = held ? 1f : 0.55f;
         var rail = new Rect(x, y, w, S(3));
