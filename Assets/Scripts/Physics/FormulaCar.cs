@@ -185,6 +185,14 @@ namespace FormulaSim
         public double trackTemp = 40;                     // deg C
         public double tyreHeatCap = 22e3;                 // J/K per axle (tread and carcass that follow the surface)
         public double tyreHeatShare = 0.45;               // part of the sliding energy that goes into the tyre (rest into the road)
+        // The tyres of each series are made for its car: a lighter, slower car puts less work into them, so with the
+        // game's tyre rules (TyreRules.Fit) its slicks take tyreHeatK x the share of the sliding energy. Without it the
+        // Challenger and Rookie cars' tyres sat 20-25 C under their window for a whole race at 36 % downforce (Adi,
+        // Dec 14: "it is being at the range of 60 to 70 for the whole race"). 1.3 / 1.65: a rival's Soft ends a lap near
+        // 80-100 C on Monza, Suzuka, Budapest and Monaco (PhysicsCheck tyreheat). The Premier car is at 1.
+        public double tyreHeatK = 1;
+        // the game's tyre rules: the wear setting's life (TyreRules.Apply) before the fitted set's own factor (TyreRules.Fit)
+        public double tyreLife0 = 1;
         public double tyreCool0 = 50, tyreCoolV = 1.85;    // W/K at rest, plus per m/s of air and road speed
         public bool frontSlipHeat = true;                 // front braking heat from the slip ratio (see Step)
         public double tyreFrontSize = 0.9;                // front tyres' heat capacity and cooled area against the rears' (280 vs 375 mm wide; with frontSlipHeat)
@@ -331,9 +339,10 @@ namespace FormulaSim
             // top speed: F2 620 hp (Mecachrome 3.4 V6 turbo), F3 380 hp (3.4 V6), both with DRS. FIA Monza 2025 maximum
             // speeds: F2 316 km/h in qualifying, 331 in the feature race (tow + DRS); F3 288 / 306. DRS (activeAero)
             // with these drag areas and a longer top gear gives ~325 / ~295 km/h flat out in still air.
-            if (k == 1) { var c = LegacyF2(); c.activeAero = true; c.cdAX = 0.80; c.gearTopSpeeds = new double[] { 128, 168, 207, 245, 285, 335 }; c.chassis = true; c.brakeTemps = true; c.speedSens = 0.5; c.mu = 1.70; c.clA = 4.0; c.clAX = 3.4; c.fuel = true; c.fuelFlow = 120; c.tyreSurface = true; c.kerbTransfer = true; c.splitGrip = true; c.crestLoad = true; c.sideDragA = 3.0; c.softDragMin = 0.3; c.relaxLen = 0.33; c.downshiftKick = 0.3; return c; }
+            if (k == 1) { var c = LegacyF2(); c.tyreHeatK = 1.3; c.activeAero = true; c.cdAX = 0.80; c.gearTopSpeeds = new double[] { 128, 168, 207, 245, 285, 335 }; c.chassis = true; c.brakeTemps = true; c.speedSens = 0.5; c.mu = 1.70; c.clA = 4.0; c.clAX = 3.4; c.fuel = true; c.fuelFlow = 120; c.tyreSurface = true; c.kerbTransfer = true; c.splitGrip = true; c.crestLoad = true; c.sideDragA = 3.0; c.softDragMin = 0.3; c.relaxLen = 0.33; c.downshiftKick = 0.3; return c; }
             if (k == 2) return new CarConfig
             {
+                tyreHeatK = 1.65,
                 mass = 673, inertiaZ = 720, wheelbase = 2.95, frontWeight = 0.44, cgHeight = 0.29, wheelRadius = 0.30,
                 mu = 1.65, wheelInertia = 1.2, track = 1.45, cdA = 0.90, clA = 2.8, activeAero = true, cdAX = 0.72, clAX = 2.5,
                 rideF0 = 0.035, rideR0 = 0.055, springF = 180e3, springR = 160e3,

@@ -39,6 +39,15 @@ public class EnvMark
     public float size = 1;
 }
 
+// a far city on the horizon, past the real terrain (FarSkyline.cs draws its towers in the horizon band's own mesh: no
+// draw call of its own): the true compass bearing (deg, 0 = north) and distance (km) of its centre from the circuit,
+// its width across the line of sight and depth along it (km), the tallest tower (m), how many towers, its ground (m above sea)
+public class FarCity
+{
+    public float bearing, km, width = 1.5f, depth = 1f, tallest = 200f, ground = 150f;
+    public int towers = 24, seed = 1;
+}
+
 public class EnvDef
 {
     // ground palette (albedo): main cover, second tone in patches, bare soil / rock / sand on high ground
@@ -69,8 +78,11 @@ public class EnvDef
     public Color[] walls;                                         // wall colours of town rows and blocks (null = the default four)
     public bool yachts;
     public EnvMark[] marks;
+    public FarCity[] cities;                                      // far skylines on the horizon (FarSkyline.cs), null = none
     // what the car paint reflects below the horizon, and the ambient light from the ground
     public Color groundRefl = new Color(0.13f, 0.16f, 0.12f);
+    public Color water = new Color(0.03f, 0.13f, 0.16f); // harbour / sea / lake base colour (Waterfront.WaterMaterial)
+    public EnvDef Copy() => (EnvDef)MemberwiseClone();
 }
 
 public static class Environment
@@ -83,7 +95,10 @@ public static class Environment
         // Monaco: a city stacked on a steep slope between the harbour and pale limestone mountains. No countryside.
         ["monaco"] = new EnvDef
         {
-            grass = C(0.35f, 0.37f, 0.30f), dry = C(0.20f, 0.31f, 0.16f), soil = C(0.44f, 0.41f, 0.36f), patch = 0.2f, patchScale = 70, soilAt = 95, scrub = 0.55f,
+            // (was a dry olive-grey 0.35 / 0.37 / 0.30: under the warm afternoon light the whole town read khaki yellow; the
+            // aerial photos show dark pine and garden green between grey limestone; blue ~0.25, as a low blue turns neon
+            // yellow-green under the warm light and the grade: Catalunya thread, Dec 14)
+            grass = C(0.25f, 0.40f, 0.25f), dry = C(0.26f, 0.39f, 0.24f), soil = C(0.44f, 0.41f, 0.36f), patch = 0.2f, patchScale = 70, soilAt = 95, scrub = 0.55f,
             flatTo = 46, ramp = 70, rough = 8, roughScale = 180, rise = 120, riseDist = 300,
             tree = TreeKind.Palm, tree2 = TreeKind.Pine, tree2Share = 0.55f, treeMul = 0.9f, treeNear = 16, treeFar = 340,
             leaf = C(0.22f, 0.40f, 0.18f), leaf2 = C(0.17f, 0.30f, 0.15f), trunk = C(0.40f, 0.33f, 0.26f),
@@ -101,6 +116,7 @@ public static class Environment
                 new EnvMark { kind = MarkKind.Casino, s = 868, side = 2, off = 40 },   // the casino, inside the Casino Square right-hander
             },
             groundRefl = C(0.15f, 0.15f, 0.16f),
+            water = C(0.03f, 0.12f, 0.20f), // (the aerial photos: the Mediterranean is a deep, clear blue, not teal)
         },
         // Spa: the Ardennes. Steep valley sides under dense, dark spruce; damp grass.
         ["spa"] = new EnvDef
@@ -161,20 +177,30 @@ public static class Environment
             },
             marks = new[] { new EnvMark { kind = MarkKind.Wheel, s = 5560, side = -2, off = 150 } },
         },
-        // Austin: dry central Texas. Straw-coloured grass, bare brown patches, scattered live oaks and scrub, a flat horizon.
+        // Austin: central Texas prairie. Green pasture with olive-tan patches, dark live oak and cedar woods along every creek
+        // and round the stock ponds (traced from the NAIP aerials into the map: Tools/RealWorld/naip_woods.py), mesquite
+        // brush, a flat horizon.
+        // (was straw grass 0.46 / 0.43 / 0.25 with brown patches: from above the whole land read khaki yellow, and Adi wants
+        // the land green; the aerial photos show green-tan pasture between dark green woods, never a yellow plain)
         ["austin"] = new EnvDef
         {
-            grass = C(0.46f, 0.43f, 0.25f), dry = C(0.38f, 0.32f, 0.20f), soil = C(0.47f, 0.38f, 0.26f), patch = 0.38f, patchScale = 120,
+            // (dry: its ratio to the grass within +-0.15 per channel, so the verges' patch tint, which is that ratio, keeps the far
+            // road / verge LOD's rows near main's (RibbonLod's colour test: a 0.36 red dry added ~220 kept rows, +3 % triangles))
+            grass = C(0.27f, 0.42f, 0.16f), dry = C(0.31f, 0.41f, 0.17f), soil = C(0.46f, 0.39f, 0.28f), patch = 0.32f, patchScale = 120,
             rough = 2.5f, roughScale = 300,
-            tree = TreeKind.Broadleaf, tree2 = TreeKind.Scrub, tree2Share = 0.55f, treeMul = 0.9f, treeNear = 45, treeFar = 600, clump = 0.5f, treeSize = 0.85f,
-            leaf = C(0.22f, 0.31f, 0.16f), leaf2 = C(0.34f, 0.36f, 0.20f),
+            tree = TreeKind.Broadleaf, tree2 = TreeKind.Scrub, tree2Share = 0.35f, treeMul = 0.9f, treeNear = 45, treeFar = 600, clump = 0.5f, treeSize = 0.85f,
+            leaf = C(0.19f, 0.29f, 0.13f), leaf2 = C(0.30f, 0.36f, 0.18f), // live oak / cedar elm, mesquite brush
             rings = new[]
             {
                 new EnvRing { dist = 520, depth = 60, hMin = 7, hVar = 8, jag = 0.6f, low = C(0.36f, 0.37f, 0.24f), top = C(0.30f, 0.35f, 0.20f) },
                 new EnvRing { dist = 900, depth = 240, hMin = 16, hVar = 16, jag = 0.2f, low = C(0.42f, 0.40f, 0.29f), top = C(0.45f, 0.44f, 0.35f) },
             },
             marks = new[] { new EnvMark { kind = MarkKind.Tower, s = 4700, side = 2, off = 85 } }, // the observation tower in the arc of T16-T18
-            groundRefl = C(0.17f, 0.16f, 0.12f),
+            groundRefl = C(0.15f, 0.17f, 0.12f),
+            water = C(0.03f, 0.09f, 0.09f), // (stock ponds: dark green-black in the aerials, not sea teal)
+            // downtown Austin, seen from the circuit: 18 km to the north-west (true bearing 325 deg), ~1.6 km of towers
+            // across, the tallest just over 300 m; its foot hides behind the low ridge 11 km out, like the real view
+            cities = new[] { new FarCity { bearing = 325f, km = 18.1f, width = 1.7f, depth = 1.2f, tallest = 305f, ground = 150f, towers = 30, seed = 7 } },
         },
         // Hungaroring: a dusty natural bowl. Sun-bleached yellow-green banks the crowd sits on, some trees on the rim.
         ["budapest"] = new EnvDef
@@ -190,29 +216,42 @@ public static class Environment
             },
             groundRefl = C(0.16f, 0.16f, 0.11f),
         },
-        // Barcelona: dry Mediterranean. Ochre earth, umbrella pines and olive-grey scrub, low hills, a jagged pale massif far to the north-west.
+        // Barcelona: the Vallès plain. Green crop fields and lawns in spring (the SkySat top-down, refs/catalunya: green
+        // fields, dark pine and holm-oak woods, plane trees along the roads), low hills, a jagged pale massif far to the
+        // north-west. (Was a dry ochre / khaki palette with bare soil on every rise and olive scrub: from the air the whole
+        // valley read yellow and empty, Adi Dec 14: "keep it green".)
         ["catalunya"] = new EnvDef
         {
-            grass = C(0.39f, 0.41f, 0.23f), dry = C(0.50f, 0.41f, 0.26f), soil = C(0.52f, 0.42f, 0.28f), patch = 0.42f, patchScale = 100, soilAt = 18,
+            // (a natural green with blue in it: the land map takes the palette as it is, and the warm light and the grade crush a
+            // low blue, so 0.16 came out neon yellow-green (78, 135, 8) from the air. Measured from the air, High, afternoon, mean
+            // of the green land: 0.27 blue 82, 112, 45 (hue 87, still read yellow), this 77, 112, 51 (hue 94: green); 0.34 went
+            // teal. The verges near the track (EnvTex.Lawn) keep their own natural ratio either way)
+            grass = C(0.25f, 0.40f, 0.31f), dry = C(0.28f, 0.41f, 0.29f), soil = C(0.47f, 0.44f, 0.39f), patch = 0.3f, patchScale = 110,
             rough = 9, roughScale = 240, rise = 14, riseDist = 280,
-            tree = TreeKind.Pine, tree2 = TreeKind.Scrub, tree2Share = 0.4f, treeMul = 1.8f, treeNear = 36, treeFar = 480, clump = 0.2f,
+            // (holm oak and plane trees as the second species, not knee-high scrub: from above the scrub's crossed cards read
+            // as black X marks on the ground; same tree count and cards)
+            tree = TreeKind.Pine, tree2 = TreeKind.Broadleaf, tree2Share = 0.4f, treeMul = 1.8f, treeNear = 36, treeFar = 480, clump = 0.2f,
             canopy = 8, canopyAt = 64, cover = 0.26f,
-            leaf = C(0.17f, 0.30f, 0.14f), leaf2 = C(0.34f, 0.38f, 0.22f), trunk = C(0.42f, 0.30f, 0.22f),
+            leaf = C(0.15f, 0.30f, 0.16f), leaf2 = C(0.21f, 0.36f, 0.19f), trunk = C(0.42f, 0.30f, 0.22f),
             rings = new[]
             {
-                new EnvRing { dist = 500, depth = 200, hMin = 40, hVar = 55, jag = 0.2f, low = C(0.27f, 0.32f, 0.19f), top = C(0.40f, 0.38f, 0.25f) },
-                new EnvRing { dist = 900, depth = 280, hMin = 60, hVar = 70, jag = 0.9f, low = C(0.38f, 0.39f, 0.33f), top = C(0.52f, 0.50f, 0.47f), peakDir = 300, peakGain = 260, peakWidth = 28 },
+                new EnvRing { dist = 500, depth = 200, hMin = 40, hVar = 55, jag = 0.2f, low = C(0.21f, 0.31f, 0.15f), top = C(0.31f, 0.37f, 0.21f) },
+                new EnvRing { dist = 900, depth = 280, hMin = 60, hVar = 70, jag = 0.9f, low = C(0.30f, 0.36f, 0.27f), top = C(0.52f, 0.50f, 0.47f), peakDir = 300, peakGain = 260, peakWidth = 28 },
             },
-            groundRefl = C(0.17f, 0.15f, 0.11f),
+            groundRefl = C(0.14f, 0.16f, 0.11f),
         },
         // Red Bull Ring: Styria. Bright alpine meadow, dark spruce woods, and big green mountains closing in on every side.
         ["spielberg"] = new EnvDef
         {
-            grass = C(0.20f, 0.40f, 0.14f), dry = C(0.26f, 0.43f, 0.16f), patch = 0.3f,
+            // (lush summer meadows, a touch brighter: with RealWorld Style.natLand the land takes the lawn's natural ratio, so
+            // this sets how bright and green, not how neon; was 0.20 / 0.40 / 0.14 and 0.26 / 0.43 / 0.16)
+            grass = C(0.22f, 0.45f, 0.15f), dry = C(0.28f, 0.47f, 0.17f), patch = 0.3f,
             flatTo = 62, ramp = 110, rough = 10, roughScale = 260, rise = 70, riseDist = 300,
             tree = TreeKind.Spruce, tree2 = TreeKind.Broadleaf, tree2Share = 0.2f, treeMul = 1.1f, treeNear = 40, treeFar = 380, clump = 0.4f, treeSize = 1.1f,
             canopy = 14, canopyAt = 70, cover = 0.42f, slopeTrees = 1100, farms = 10,
-            leaf = C(0.10f, 0.25f, 0.13f), leaf2 = C(0.18f, 0.38f, 0.16f),
+            // (the satellite photo, refs/spielberg: the spruce woods are near-black blue-green, the broad-leaf patches only a
+            // little lighter; was 0.10 / 0.25 / 0.13 and 0.18 / 0.38 / 0.16, a bright camouflage from the air)
+            leaf = C(0.10f, 0.21f, 0.13f), leaf2 = C(0.16f, 0.30f, 0.15f),
             rings = new[]
             {
                 new EnvRing { dist = 470, depth = 300, hMin = 240, hVar = 230, jag = 0.3f, low = C(0.12f, 0.27f, 0.15f), top = C(0.27f, 0.45f, 0.21f), wood = 1f },
@@ -223,14 +262,19 @@ public static class Environment
         // Zandvoort: North Sea dunes. Pale sand, grey-green marram grass, low scrub and wind-bent pines; the sea behind the dunes.
         ["zandvoort"] = new EnvDef
         {
-            grass = C(0.38f, 0.43f, 0.25f), dry = C(0.60f, 0.54f, 0.39f), soil = C(0.64f, 0.58f, 0.43f), patch = 0.5f, patchScale = 60, soilAt = 9,
+            // (was grass 0.38 / 0.43 / 0.25, dry and soil khaki sand 0.60 / 0.54 / 0.39 in half the land: from above the
+            // dunes read as one yellow plain. The aerial photos, refs/zandvoort: fresh green verges, grey-green dune grass,
+            // dark green shrub between, sand only in small blowouts)
+            // (clearly green, as Adi wants; RealWorld's natLand keeps it the verges' natural lawn colour, not neon from the air)
+            grass = C(0.27f, 0.42f, 0.19f), dry = C(0.30f, 0.43f, 0.21f), soil = C(0.62f, 0.59f, 0.48f), patch = 0.35f, patchScale = 60, soilAt = 14,
             flatTo = 38, ramp = 50, rough = 11, roughScale = 120, ridged = true,
             tree = TreeKind.Scrub, tree2 = TreeKind.Pine, tree2Share = 0.18f, treeMul = 1.6f, treeNear = 22, treeFar = 420, treeSize = 0.8f, clump = 0.25f,
-            leaf = C(0.33f, 0.42f, 0.24f), leaf2 = C(0.16f, 0.29f, 0.16f),
-            rings = new[] { new EnvRing { dist = 500, depth = 120, hMin = 12, hVar = 14, jag = 0.7f, low = C(0.38f, 0.42f, 0.26f), top = C(0.60f, 0.55f, 0.40f) } },
+            leaf = C(0.28f, 0.37f, 0.22f), leaf2 = C(0.15f, 0.25f, 0.15f),
+            rings = new[] { new EnvRing { dist = 500, depth = 120, hMin = 12, hVar = 14, jag = 0.7f, low = C(0.26f, 0.36f, 0.20f), top = C(0.40f, 0.46f, 0.31f) } },
             seaDir = 285, seaAt = 560,
             marks = new[] { new EnvMark { kind = MarkKind.Blocks, s = 195, side = 8, off = 250 } }, // the seaside town's blocks, south of the circuit
-            groundRefl = C(0.18f, 0.18f, 0.13f),
+            groundRefl = C(0.16f, 0.19f, 0.13f),
+            water = C(0.03f, 0.14f, 0.16f), // (the dune lakes: dark teal under reed and willow banks)
         },
     };
     // any other circuit (the test track): the old green countryside
@@ -263,6 +307,33 @@ public static class Environment
     public static void Prepare(Track t)
     {
         trk = t; Cur = For(t); dist = null; spots.Clear(); Landmarks.Clear(); marks.Clear();
+        ShotTune();
+    }
+    // shot builds only (WebGL page URL, DebugShots.Query is null everywhere else): try a circuit's land colours without a
+    // rebuild. eg / ed / es / el / el2 = r,g,b (sRGB 0..1) for grass / dry / soil / leaf / leaf2; epatch=, epscale= for
+    // patch / patchScale (the aerial Style knobs: RealWorldAerial.ShotTune). Load time, once.
+    static void ShotTune()
+    {
+        var q = DebugShots.Query(); if (q == null) return;
+        bool any = false; var e = Cur.Copy();
+        any |= TuneCol(q, "eg", ref e.grass); any |= TuneCol(q, "ed", ref e.dry); any |= TuneCol(q, "es", ref e.soil);
+        any |= TuneCol(q, "el", ref e.leaf); any |= TuneCol(q, "el2", ref e.leaf2);
+        any |= TuneF(q, "epatch", ref e.patch); any |= TuneF(q, "epscale", ref e.patchScale);
+        if (any) { Cur = e; Debug.Log("Environment: shot tuning on"); }
+    }
+    internal static bool TuneF(Dictionary<string, string> q, string k, ref float v)
+    {
+        if (!q.ContainsKey(k)) return false;
+        v = DebugShots.GetF(q, k, v); return true;
+    }
+    internal static bool TuneCol(Dictionary<string, string> q, string k, ref Color c)
+    {
+        string s = DebugShots.Get(q, k, ""); if (s.Length == 0) return false;
+        var p = s.Split(',');
+        if (p.Length != 3) return false;
+        float r, g, b; var ci = System.Globalization.CultureInfo.InvariantCulture; var st = System.Globalization.NumberStyles.Float;
+        if (!float.TryParse(p[0], st, ci, out r) || !float.TryParse(p[1], st, ci, out g) || !float.TryParse(p[2], st, ci, out b)) return false;
+        c = new Color(r, g, b); return true;
     }
 
     // Distance (m) from every 12 m cell of the rectangle to the nearest road, trackside building or the test pad.
@@ -1506,7 +1577,11 @@ public static class Environment
     static void Yacht(Buf b, Vector3 c, Vector3 F, Vector3 S, float len, float beam, float seed)
     {
         Vector3 up = Vector3.up;
-        Color hull = seed > 0.8f ? C(0.16f, 0.20f, 0.30f) : C(0.94f, 0.94f, 0.93f), white = C(0.95f, 0.95f, 0.94f), glass = C(0.16f, 0.20f, 0.25f);
+        // (from above a marina was rows of identical white blocks: real ones mix navy, charcoal and silver hulls, warm teak
+        // decks and grey sun-deck tops; colours only, the same triangles)
+        Color hull = seed > 0.86f ? C(0.14f, 0.18f, 0.28f) : seed > 0.78f ? C(0.24f, 0.25f, 0.27f) : seed > 0.7f ? C(0.66f, 0.68f, 0.70f) : C(0.94f, 0.94f, 0.93f);
+        Color white = C(0.95f, 0.95f, 0.94f), glass = C(0.13f, 0.17f, 0.22f), teak = C(0.60f, 0.44f, 0.30f);
+        Color lid = (seed * 7.3f) % 1f < 0.5f ? C(0.80f, 0.81f, 0.82f) : white;
         float hh = 0.9f + len * 0.05f;
         // hull with a pointed bow (towards open water)
         Vector3 s0 = c - F * len, bow = c + F * len, m = c + F * (len * 0.45f);
@@ -1514,10 +1589,10 @@ public static class Environment
         Quad(b, s0 - x, m - x, m - x + top, s0 - x + top, -S, hull); Quad(b, s0 + x, m + x, m + x + top, s0 + x + top, S, hull);
         Quad(b, s0 - x, s0 + x, s0 + x + top, s0 - x + top, -F, hull);
         Quad(b, m - x, bow, bow + top * 1.15f, m - x + top, -S + F, hull); Quad(b, m + x, bow, bow + top * 1.15f, m + x + top, S + F, hull);
-        Quad(b, s0 - x + top, s0 + x + top, m + x + top, m - x + top, up, C(0.80f, 0.74f, 0.62f)); // deck
+        Quad(b, s0 - x + top, s0 + x + top, m + x + top, m - x + top, up, teak); // deck
         Tri(b, m - x + top, m + x + top, bow + top * 1.15f, up, white);
         Box(b, c - F * (len * 0.1f) + up * (hh * 2 + 0.8f), F, up, S, len * 0.45f, 0.8f, beam * 0.78f, glass);
-        Box(b, c - F * (len * 0.1f) + up * (hh * 2 + 1.75f), F, up, S, len * 0.5f, 0.15f, beam * 0.85f, white, true);
-        if (len > 13) Box(b, c - F * (len * 0.15f) + up * (hh * 2 + 2.7f), F, up, S, len * 0.25f, 0.8f, beam * 0.6f, white);
+        Box(b, c - F * (len * 0.1f) + up * (hh * 2 + 1.75f), F, up, S, len * 0.5f, 0.15f, beam * 0.85f, lid, true);
+        if (len > 13) Box(b, c - F * (len * 0.15f) + up * (hh * 2 + 2.7f), F, up, S, len * 0.25f, 0.8f, beam * 0.6f, (seed * 13.1f) % 1f < 0.4f ? teak : white);
     }
 }

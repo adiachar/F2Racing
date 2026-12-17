@@ -166,7 +166,7 @@ namespace FormulaSim
             string cid = track.def != null ? track.def.id : "test";
             raceLaps = laps; strat = new TyreStrategy(seed, cid);
             // the game's "Tyre wear" setting scales the wear (CarConfig.tyreLife): the plan starts from that rate
-            double rate = car.cfg.tyreLife != 1 || TyreRules.Strong ? TyreStrategy.BaseSoftRate(cid) / Math.Max(1e-3, car.cfg.tyreLife) * (TyreRules.Strong ? TyreRules.PlanWear : 1) : 0;
+            double rate = car.cfg.tyreLife != 1 || TyreRules.Strong ? TyreStrategy.BaseSoftRate(cid) / Math.Max(1e-3, TyreRules.Strong ? car.cfg.tyreLife0 : car.cfg.tyreLife) * (TyreRules.Strong ? TyreRules.PlanWear * TyreRules.CarWear : 1) : 0;
             tyreSet = strat.Plan(laps, wet, cid, RefLap, rate);
             TyreRules.Fit(car.cfg, tyreSet); setSerial++;
             return tyreSet;
@@ -582,10 +582,15 @@ namespace FormulaSim
             int nextSet = strat.next + 1 < strat.sets.Count ? strat.sets[strat.next + 1] : strat.current;
             bool lastStop = strat.next + 1 >= strat.stopAfter.Count;
             bool lasts = !lastStop || left * strat.softRate / TyreSets.Life(nextSet) <= TyreStrategy.CliffWear - 0.04;   // the next set, from here to the flag, before its cliff
-            if (due >= 1 && due <= 3 && lasts && heldBy != null && heldS > Math.Max(6, 0.08 * RefLap) && aheadGap < 80
+            // short stints (Dec 14, three stops in 15 laps: stints of 3-5 laps): an early call only once half of this stint is
+            // run, and at most a third of it early (1 lap in a 4-lap stint, 3 in a 10-lap one). Before, an undercut 2 laps
+            // into a 4-lap stint, then another, gave 4-5 stops on sets 14-36 % worn
+            int stLen = Math.Max(1, ns - strat.stintStart), stDone = lap - strat.stintStart;
+            bool halfRun = stDone >= Math.Max(2, stLen / 2); int earlyU = Math.Max(1, Math.Min(3, stLen / 3)), earlyC = Math.Max(1, Math.Min(4, stLen / 3));
+            if (due >= 1 && due <= earlyU && halfRun && lasts && heldBy != null && heldS > Math.Max(6, 0.08 * RefLap) && aheadGap < 80
                 && !(heldBy is AiDriver hb && (hb.boxing || hb.InPit)) && craftRng.NextDouble() < 0.45 + 0.45 * who.aggression)
             { boxing = true; boxReason = 0; pitCall = 1; undercuts++; return; }
-            if (due >= 1 && due <= 4 && lasts && covered != null && covered.pitStops > coveredStops && covered.lastBoxReason == 0
+            if (due >= 1 && due <= earlyC && halfRun && lasts && covered != null && covered.pitStops > coveredStops && covered.lastBoxReason == 0
                 && craftRng.NextDouble() < 0.4 + 0.5 * who.consistency)
             { boxing = true; boxReason = 0; pitCall = 2; covers++; return; }
             int done = lap - strat.stintStart; double wear = Math.Max(car.wearF, car.wearR);

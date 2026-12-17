@@ -604,6 +604,7 @@ public sealed partial class MenuUI
         if (!ReferenceEquals(noteParsed, resultNote)) ParseNote();
         UiKit.PaperPage();
         var f = UiKit.PaperFrame(72f);
+        UiKit.BrandLogo = true;   // (Adi, Dec 14: logo C, the big REAL/GRID GP wordmark, on the results)
         UiKit.Masthead(f, UiKit.NavNone, false, resHead);
         float x0 = f.x0, x1 = f.x1, W = f.w, top = f.top;
         int n = results.Length;
@@ -655,7 +656,10 @@ public sealed partial class MenuUI
         float ks = cols == 2 ? 7.2f : 8.5f, bx0 = cols == 2 ? 0.565f : 0.55f;
         // slim columns (4:3 screens with 9+ cars, Dec 13 check): position, driver and gap only (the DR grade and the
         // best lap need room; the experience panel and FASTEST LAP above still show them), fixed offsets on the left
-        bool slim = cw < U(330);
+        // measured, not a fixed size (the UI scale changed on Dec 14 and a fixed U(330) made 16:9 slim): a full row
+        // needs room for a name, a best lap and a gap side by side
+        float fs = Mathf.Clamp(rh / U(1) * 0.5f, 9.5f, 12f);
+        bool slim = cw < UiKit.Width("N. Lindqvist  1:23.888  +10.8s", UiKit.Body, fs) * 1.5f;
         float nx = slim ? U(34) : cw * 0.15f, nw = slim ? cw * 0.72f - U(34) : cw * 0.40f, gx = slim ? 0.70f : 0.76f, gw = slim ? 0.28f : 0.22f;
         if (slim) ks = 7.2f;
         for (int c = 0; c < cols; c++)
@@ -671,7 +675,6 @@ public sealed partial class MenuUI
             UiKit.Kicker(new Rect(x + cw * gx, headY, cw * gw, U(14)), "Gap", ks, TextAnchor.MiddleRight);
             UiKit.Rect(new Rect(x, tableY - U(2), cw, Mathf.Max(2f, Mathf.Round(U(2f)))), UiKit.RuleStrong);
         }
-        float fs = Mathf.Clamp(rh / U(1) * 0.5f, 9.5f, 12f);
         for (int i = 0; i < n; i++)
         {
             var r = results[i];
@@ -686,10 +689,12 @@ public sealed partial class MenuUI
             int drg = r.player ? MenuProfile.DrGrade : r.dr > 0 ? DriverRating.GradeOf(r.dr) : -1; // driver rating (DriverRating.cs)
             if (drg >= 0 && !slim)
             {
-                UiKit.Text(new Rect(x + cw * 0.495f, y, cw * 0.055f, rh), DriverRating.Grades[drg], r.player ? UiKit.HeavyItalic : UiKit.Heavy, fs * 0.85f, r.player ? UiKit.Fg : UiKit.InkMuted);
+                // the driver-rating badge (UiKit.Badge, Menus lane's shields; Adi, Dec 14), one quad, centred in the DR column
+                float bs = Mathf.Min(rh * 0.9f, U(22f)), bcx = x + cw * 0.5225f;
+                UiKit.Badge(new Rect(Mathf.Round(bcx - bs * 0.5f), Mathf.Round(y + (rh - bs) * 0.5f), bs, bs), UiKit.BadgeDr + drg);
             }
             bool fl = i == fastestRow && !slim;
-            if (!slim) UiKit.Text(new Rect(x + cw * bx0, y, cw * 0.22f, rh), bests[i], fl ? UiKit.Heavy : UiKit.Body, fs, fl ? UiKit.Fg : UiKit.InkSub);
+            if (!slim) UiKit.Text(new Rect(x + cw * bx0, y, cw * 0.22f, rh), bests[i], fl ? UiKit.Heavy : UiKit.Body, fs, fl ? UiKit.Purple : UiKit.InkSub); // the race's fastest lap in purple (Adi, Dec 14)
             if (fl)
             {
                 float sx = x + cw * bx0 + UiKit.Width(bests[i], UiKit.Heavy, fs) + U(6), sw2 = UiKit.StampWidth("FL", 7.5f);
@@ -697,7 +702,7 @@ public sealed partial class MenuUI
                 float gapL = x + cw * (gx + gw) - UiKit.Width(gaps[i], i == 0 ? UiKit.Heavy : UiKit.Body, fs) - U(6);
                 if (sx + sw2 > gapL) sx = gapL - sw2;
                 if (sx >= x + cw * bx0 + UiKit.Width(bests[i], UiKit.Heavy, fs) + U(2)) // no room at all: the bold time alone marks it
-                    UiKit.Stamp(new Rect(sx, y + rh * 0.5f - U(7f), sw2, U(14)), "FL", UiKit.Chosen, UiKit.Fg, 7.5f); // fastest lap
+                    UiKit.Stamp(new Rect(sx, y + rh * 0.5f - U(7f), sw2, U(14)), "FL", UiKit.Purple, Color.white, 7.5f); // fastest lap
             }
             UiKit.Text(new Rect(x + cw * gx, y, cw * gw, rh), gaps[i], i == 0 ? UiKit.Heavy : UiKit.Body, fs, i == 0 ? UiKit.Fg : UiKit.InkSub, TextAnchor.MiddleRight);
             UiKit.PopAlpha();

@@ -263,7 +263,25 @@ public partial class GameManager
         Thermal.WantLock(ui != null && ui.Showing && !replaying ? 0 : fpsLock);
         if (fpsLock == 40 && Thermal.Can120 == Thermal.No) FpsNo120();
         MenuCapTick();
+        ResultsCamera();
         FrameTimesTick();
+    }
+
+    // The results page (and its progress reveal before it) is an opaque page over the whole screen, but the paused race
+    // under it was still drawn every frame: ~330 of the page's 446 draw calls on Low (Dec 17 low-end check). While it is
+    // up the race camera draws no layer at all (it still clears, so nothing changes on screen). The camera stays enabled,
+    // so Camera.main, RenderScale's session and the menu's studio (MenuStudio.cs switches it off itself) see no change;
+    // its layers come back on the first frame anything else is up (Watch race, Settings, a story film, Race again, Home).
+    // Once a frame (DisplayModeTick), a few tests; no allocations.
+    bool resultsHid; int resultsMask;
+    void ResultsCamera()
+    {
+        bool hide = cam != null && ui != null && ui.page == MenuUI.Page.Results && !menuOpen && !replaying && story == null;
+        if (hide == resultsHid) return;
+        resultsHid = hide;
+        if (cam == null) return;
+        if (hide) { resultsMask = cam.cullingMask; cam.cullingMask = 0; }
+        else cam.cullingMask = resultsMask;
     }
 
     // Menus, results and the pause / settings screen run at MenuStudio.MenuFps (30) or lower so the phone stays cool;
