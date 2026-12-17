@@ -10,8 +10,9 @@
 //    drizzle, and dries about 1.4 laps a step once the rain stops. Grip (Weather.TrackFactor / Apply) follows the level
 //    for every car; Weather.Index, the kind of tyre that is best now (slicks, inters, wets), moves only once the other
 //    kind is 1 % faster, and that is what the rivals box for and the radio calls (RcFrame, TeamRadio).
-//  * Cheap: a few float operations a frame. The look (_Wet, the sky, the cars' reflections) and the rivals' speed
-//    plans move in eight steps of the level (a quarter of dry -> damp each), never per frame; the drops follow the rain.
+//  * Cheap: a few float operations a frame. The look (_Wet, the sky) and the rivals' speed plans move in eight steps of
+//    the level (a quarter of dry -> damp each), never per frame; the reflections are baked again only at dry, damp and
+//    wet (Sky.SetWeather(w, reflections): Lighting lane); the drops follow the rain.
 // Nothing here allocates per frame (the plan is fixed arrays, filled at the race's reset).
 using FormulaSim;
 using UnityEngine;
@@ -85,7 +86,7 @@ public partial class GameManager
         if (Weather.Choice != Weather.Random || online) return;
         bool moved = Weather.Level != wxStartLevel || Weather.Index != wxStartIdx;
         Weather.SetLive(wxStartLevel, wxStartIdx, wxStartRain);
-        if (moved) WxLook();
+        if (moved) { wxStep = -1; WxLook(); }
         if (!wxLive || raceLaps <= 3 || line == null) return;
         var rng = new System.Random(wxSeed + 1);
         rng.NextDouble();
@@ -149,7 +150,8 @@ public partial class GameManager
     // the look at the level's step: the road and paint (_Wet), the sky and the cars' reflections, the engine sound
     void WxLook()
     {
-        Weather.PushGlobals(); Sky.SetWeather(Weather.Wetness);
+        // the reflections (probe and the cars' cube maps: the heavy part) only at dry, damp and wet (Lighting lane)
+        Weather.PushGlobals(); Sky.SetWeather(Weather.Wetness, wxStep < 0 || wxStep % 4 == 0);
         if (audioEngine != null) audioEngine.wet = Weather.Wetness;
     }
 }
