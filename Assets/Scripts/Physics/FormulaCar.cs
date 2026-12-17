@@ -52,9 +52,8 @@ namespace FormulaSim
         // sideways, which was too much in a small slide and too little in a big one (with all four locked in a corner
         // the nose swung back against the corner: Adi, Dec 10, "pushed to the opposite side").
         public bool lockDir = true;
-        // ABS off: the wheels lock only with the pedal fully down (Adi, Dec 10: "Only full break should give lockup"). Any
-        // pedal below lockPedal brakes at most to the tyres' limit, as ABS does; the full pedal goes straight to the brakes.
-        public bool lockFullOnly = true; public double lockPedal = 0.98; // Adi OK'd Dec 10
+        // Optional full-pedal assist. Off for manual braking in this trial.
+        public bool lockFullOnly = false; public double lockPedal = 0.98;
         public double flatDist = 150, flatGrip = 0.04;
         // Graining: a tyre whose carcass is still cold (1.25 windows below its best: only the Hard is, a little, off 70 C blankets) tears its surface into little rolls of
         // rubber when it is made to slide sideways; the rolls cost grip until they wear off again with clean running.
@@ -738,6 +737,13 @@ namespace FormulaSim
         public static double Magic(CarConfig c, double alpha, double loadRatio = 1)
         {
             double Ba = c.tireB * Math.Pow(loadRatio, -c.slipGrowth) * alpha;
+            return MagicScaled(c, Ba);
+        }
+
+        static double Fourth(double x) { double square = x * x; return square * square; }
+
+        static double MagicScaled(CarConfig c, double Ba)
+        {
             return Math.Sin(c.tireC * Math.Atan(Ba - c.tireE * (Ba - Math.Atan(Ba))));
         }
 
@@ -914,9 +920,9 @@ namespace FormulaSim
                 tyrePF = (c.tyrePressF + 14.7) * (tyreTF + 273.15) / (c.tyreStart + 273.15) - 14.7;
                 tyrePR = (c.tyrePressR + 14.7) * (tyreTR + 273.15) / (c.tyreStart + 273.15) - 14.7;
                 // compound grip, and worn tyres grip less (slowly at first, then they fall off a cliff)
-                tempKF *= cmp.grip * (1 - 0.05 * wearF - 0.12 * Math.Pow(wearF, 4));
+                tempKF *= cmp.grip * (1 - 0.05 * wearF - 0.12 * Fourth(wearF));
                 if (flatF > 0) tempKF *= 1 - c.flatGrip * flatF; if (flatR > 0) tempKR *= 1 - c.flatGrip * flatR; // CarConfig.flatGrip
-                tempKR *= cmp.grip * (1 - 0.05 * wearR - 0.12 * Math.Pow(wearR, 4));
+                tempKR *= cmp.grip * (1 - 0.05 * wearR - 0.12 * Fourth(wearR));
                 if (grainF + blistF > 0) tempKF *= (1 - c.grainGrip * grainF) * (1 - c.blistGrip * blistF); // CarConfig.grainTime
                 if (grainR + blistR > 0) tempKR *= (1 - c.grainGrip * grainR) * (1 - c.blistGrip * blistR);
                 // toe: the wheels are set a fraction of a degree off straight, which scrubs a little
@@ -1085,6 +1091,7 @@ namespace FormulaSim
             }
             if (kick > 0) { double fk = Math.Min(kick / 0.06, kick / dt); kick -= fk * dt; if (vx > 1) fdrive -= fk; else kick = 0; }
             // ---------- hybrid (MGU-K + battery) ----------
+            bool regenBraking = false;
             double fK = 0, harvestW = 0, otW = 0, pKNow = 0; // otW: part of the MGU-K power pKNow paid from the overtake allowance
             otActive = boostActive = false;
             if (c.ersPower > 0)
@@ -1147,7 +1154,11 @@ namespace FormulaSim
                 {
                     // charging: on the brakes the motor takes over part of the rear braking (no extra force);
                     // when coasting it adds some drag
-                    if (brk > 0) harvestW = Math.Min(c.ersPower, brk * c.brakeForce * (1 - bias) * vx);
+                    if (brk > 0)
+                    {
+                        regenBraking = true;
+                        harvestW = Math.Min(room / dt / c.driveEff, Math.Min(c.ersPower, brk * c.brakeForce * (1 - bias) * vx));
+                    }
                     else if (thr < 0.05) { harvestW = c.ersLiftPower; fdrive -= Math.Min(harvestW / vx, 1500); harvestW = Math.Min(harvestW, 1500 * vx); }
                 }
             }
@@ -1166,7 +1177,10 @@ namespace FormulaSim
             if (c.relaxLen > 0)
             {
                 if (double.IsNaN(relF)) { relF = alphaF; relR = alphaR; if (speed < LowV) relF = relR = 0; } // a car placed at rest starts with straight tyres
-                double kr = Math.Min(1, Math.Max(Math.Abs(vx), 2) * dt / c.relaxLen);
+                // Approximate 1-exp(-distance/relaxLen) without losing tire lag at speed.
+                double distanceRatio = Math.Max(Math.Abs(vx), 2) * dt / c.relaxLen;
+                double response = distanceRatio * (1 + distanceRatio * (0.5 + distanceRatio * (1.0 / 6 + distanceRatio / 24)));
+                double kr = response / (1 + response);
                 double dRF = (alphaF - relF) * kr, dRR = (alphaR - relR) * kr;
                 if (speed < LowV)
                 {
@@ -1226,7 +1240,8 @@ namespace FormulaSim
 
             // ---------- rear axle: wheel speed + combined slip ----------
             double rw = c.wheelRadius, lrR = fzR / nR0;
-            double aPk = PeakBa(c) / (c.tireB * Math.Pow(lrR, -c.slipGrowth));
+            double rearStiffness = c.tireB * Math.Pow(lrR, -c.slipGrowth);
+            double aPk = PeakBa(c) / rearStiffness;
             double kPk = c.peakRatio, vden = Math.Max(Math.Abs(vx), 3);
             double syR = Math.Tan(alphaR) / Math.Tan(aPk);
             double vxNow = vx;
@@ -1234,7 +1249,7 @@ namespace FormulaSim
             {
                 double kap = (w * rw - vxNow) / vden, sx = kap / kPk, sv = Hypot(sx, syR);
                 if (sv < 1e-6) return new RearForce { Fx = 0, Fy = 0, s = 0, kap = kap };
-                double f = Magic(c, sv * aPk, lrR);
+                double f = MagicScaled(c, rearStiffness * (sv * aPk));
                 double F = DRl * (sv > 1 ? Math.Max(f, c.slideFloor) : f); // CarConfig.slideFloor
                 double ssg = sx < 0 ? c.slideSideGrip : c.slideSideGripPower; // braking / rears spun up by the engine
                 if (sv > 1 && ssg > 0)
@@ -1296,7 +1311,14 @@ namespace FormulaSim
             {
                 // the battery only pays for electric drive that reaches the road (traction control cuts the rest)
                 double used = fK > 0 && fdrive > 0 ? Math.Min(fK, Math.Max(FxRl, 0) * fK / fdrive) * Math.Abs(vx) / c.driveEff : 0;
-                double got = Math.Min(harvestW * dt, Math.Max(0, Math.Min(c.ersCapacity - ersEnergy, c.ersHarvestLap - ersHarvested)));
+                // Limit mechanical recovery to transmitted torque at actual wheel speed.
+                // Keep losses out of the disc heat calculation and leave ICE charging alone.
+                if (regenBraking)
+                {
+                    double regenT = Math.Min(brakeT, Math.Min(harvestW * rw / vx, Math.Max(0, -FxRl * rw)));
+                    harvestW = lockR ? 0 : Math.Min(harvestW, regenT * Math.Max(0, wv));
+                }
+                double got = Math.Min(harvestW * (regenBraking ? c.driveEff : 1) * dt, Math.Max(0, Math.Min(c.ersCapacity - ersEnergy, c.ersHarvestLap - ersHarvested)));
                 double fromBatt = used;
                 if (otW > 0 && pKNow > 0)
                 {
@@ -1435,7 +1457,7 @@ namespace FormulaSim
                 // does not turn the rest into heat), less what the engine braking and the MGU-K take
                 if (c.bbw) pRb = Math.Max(0, Math.Min(Math.Abs(brakeT / rw), Math.Max(0, -FxRl * dir)) * Math.Abs(vx) - harvestW);
                 double coolB = c.brakeCool0 + c.brakeCoolV * speed;
-                double Rad(double tc) => c.brakeRadA * 5.67e-8 * (Math.Pow(tc + 273.15, 4) - Math.Pow(c.brakeAmbient + 273.15, 4));
+                double Rad(double tc) => c.brakeRadA * 5.67e-8 * (Fourth(tc + 273.15) - Fourth(c.brakeAmbient + 273.15));
                 brakeTF += dt * (pFb - coolB * (brakeTF - c.brakeAmbient) - Rad(brakeTF)) / c.brakeHeatCap;
                 brakeTR += dt * (pRb - coolB * (brakeTR - c.brakeAmbient) - Rad(brakeTR)) / c.brakeHeatCap;
             }
