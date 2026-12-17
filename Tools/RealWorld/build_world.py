@@ -39,17 +39,17 @@ TRACKS = os.path.join(CACHE, "tracks")
 
 # Name: game circuit id, f1-circuits id, terrain cell (m), extra
 CIRCUITS = {
-    "Monza": dict(id="monza", f1="it-1922", cell=20),
-    "Spa": dict(id="spa", f1="be-1925", cell=20),
-    "Silverstone": dict(id="silverstone", f1="gb-1948", cell=20),
-    "Suzuka": dict(id="suzuka", f1="jp-1962", cell=20),
+    "Monza": dict(id="monza", f1="it-1922", cell=20, own_layout=True),
+    "Spa": dict(id="spa", f1="be-1925", cell=20, own_layout=True),
+    "Silverstone": dict(id="silverstone", f1="gb-1948", cell=20, own_layout=True),
+    "Suzuka": dict(id="suzuka", f1="jp-1962", cell=20, own_layout=True),
     # Austin: the land cover's "urban" class covers the circuit's whole estate (lawns, verges, run-off grass between the
     # roads and car parks): kept residential (its trees as before), drawn as lawn by Style.lawnRes; the woods traced from
     # the aerials stay 80 m off the track's edge (the run-off, roads and stands; the woods' trees nearer the lap cost triangles)
-    "Austin": dict(id="austin", f1="us-2012", cell=20, woods_gap=80.0),
-    "Budapest": dict(id="budapest", f1="hu-1986", cell=20),
-    "Catalunya": dict(id="catalunya", f1="es-1991", cell=20),
-    "Spielberg": dict(id="spielberg", f1="at-1969", cell=20),
+    "Austin": dict(id="austin", f1="us-2012", cell=20, woods_gap=80.0, own_layout=True),
+    "Budapest": dict(id="budapest", f1="hu-1986", cell=20, own_layout=True),
+    "Catalunya": dict(id="catalunya", f1="es-1991", cell=20, own_layout=True),
+    "Spielberg": dict(id="spielberg", f1="at-1969", cell=20, own_layout=True),
     # own_layout: the circuit's road is the game's own design (Tools/TrackLayouts), not the real one. The map is still
     # placed by the real raceway, fitted to the old game centreline kept in georef_ref/<id>.csv (TrackDump of the
     # last real-layout build), so the surroundings stay exactly where they were; the terrain keeps that build's

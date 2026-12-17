@@ -139,8 +139,8 @@ public sealed partial class MenuUI
     };
     static int Turns(string id) => id switch
     {
-        "monaco" => 19, "spa" => 19, "monza" => 11, "silverstone" => 18, "suzuka" => 18, "austin" => 20, "budapest" => 14,
-        "catalunya" => 14, "spielberg" => 10, "zandvoort" => 17, _ => 0,
+        "monaco" => 19, "spa" => 23, "monza" => 12, "silverstone" => 17, "suzuka" => 23, "austin" => 20, "budapest" => 15,
+        "catalunya" => 15, "spielberg" => 11, "zandvoort" => 17, _ => 0,
     };
 
     // true once the "Loading…" frame has been on screen: GameManager.Update then builds the circuit
