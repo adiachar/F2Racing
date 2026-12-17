@@ -272,6 +272,7 @@ public partial class GameManager : MonoBehaviour
         steerReset = true; // a new car starts from the driver's hands, not from the last session's steering
         carSet = tyreSet;
         if (model != null) model.SetStripe(Weather.Stripe(carSet));
+        WxReset(); // Random weather: back to the start, the race's changes planned (WeatherLive.cs)
         SetupRivals();
         if (playground) { car.x = WorldBuilder.PadStart.x - 15; car.y = WorldBuilder.PadStart.y; car.heading = 0; }
         else if (GridStart) PlacePlayerOnGrid(); // a race: the slot chosen on the start menu (GameManagerStart.cs)
@@ -901,6 +902,7 @@ public partial class GameManager : MonoBehaviour
             rm.SetBrake(c.brake > 0.05);
             rm.Feed(c, dt);
         }
+        WxTick(dt); // Random weather: rain coming, the track drying (WeatherLive.cs)
         RcFrame(dt); // safety car model, flags, penalties, rival tyre changes (GameManagerRaceControl.cs)
         ProgressTick(dt); // safety rating events, clean laps, overtakes, race rules (GameManagerProgress.cs)
         PracticeFrame(); // practice: lap records, the best lap's ghost (GameManagerPractice.cs)
@@ -1469,6 +1471,7 @@ public partial class GameManager : MonoBehaviour
         raceLaps = ui.practice ? 0 : MenuUI.LapCounts[ui.lapsIdx];
         if (online) OnlinePrepareSession(); else PrepareSession(); // weekend / championship: qualifying, circuit of the round, grid (Qualifying.cs); a room: its laps (GameManagerOnline.cs)
         if ((lineFor != classIdx || lineAero != AeroPct) && world != null) { Destroy(world); world = null; } // new class: rebuild with its racing line
+        if (!online) WxSession(); // Random weather: this session's start (WeatherLive.cs)
         LoadMap(); ApplyWeather(); // the menu may have changed the weather
         if (raceLaps > 0 && !online) raceLaps = RaceDistanceLaps(raceLaps); // Settings > Race distance (GameManagerRaceControl.cs)
         menuOpen = false; ApplyScreenLock();
@@ -1591,7 +1594,7 @@ public partial class GameManager : MonoBehaviour
     void DrawSteerHint()
     {
         float x = hudL + S(10), y = hudB - S(8);
-        float w = Mathf.Clamp(Screen.width * 0.5f - S(125) - S(10) - x, S(70), S(130)); // ends before the dash (4:3 screens: they overlapped)
+        float w = Mathf.Clamp(Screen.width * 0.5f - S(DashW * 0.5f) - S(10) - x, S(70), S(130)); // ends before the dash (4:3 screens: they overlapped)
         bool held = steerFinger >= 0;
         float a = held ? 1f : 0.55f;
         var rail = new Rect(x, y, w, S(3));

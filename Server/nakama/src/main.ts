@@ -7,6 +7,7 @@ function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunt
     playerTableInit(nk);
     rankTableInit(nk);
     cardTableInit(nk);
+    settingsTableInit(nk);
     searchInit(nk);
     placeholderInit(ctx, logger, nk);
     // hooks.ts (Nakama reads these register calls from InitModule's own body)
@@ -53,6 +54,8 @@ function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunt
     initializer.registerRpc("mp_rank_board", rpcRankBoard);
     initializer.registerRpc("mp_ranked_find", rpcRankedFind);
     initializer.registerRpc("mp_card", rpcCard);
+    initializer.registerRpc("mp_settings", rpcSettings);
+    initializer.registerRpc("mp_settings_set", rpcSettingsSet);
     initializer.registerRpc("mp_card_set", rpcCardSet);
     initializer.registerRpc("mp_card_photo", rpcCardPhoto);
     initializer.registerRpc("mp_card_photo_set", rpcCardPhotoSet);

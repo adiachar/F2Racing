@@ -70,7 +70,8 @@
 //            saved from t (its picture and the progress card); 3 the same, then its last frame decoded back from the
 //            saved bytes (checks the YUV packing, the orientation and the HUD); 4 a video saving in the background, the
 //            Downloads page up; 5 the same on Home (the masthead's Downloads button); 6 the background video's last
-//            frame decoded back; 7 as 5 on the Mode step (GameManagerVideo.cs). vhud=0: the video without its HUD
+//            frame decoded back; 7 as 5 on the Mode step (GameManagerVideo.cs). vhud=0: the video without its HUD;
+//            8 the video's HUD (ReplayHud.cs) drawn straight on the screen over the paused replay (no saving)
 //   pos      the player's finishing place for post= (default 1; > 3: a short podium seen from a TV angle)
 //   postmode full | short (default full; short: slow motion 0-3.6, podium 3.6-16.2 / 3.6-10 out of the top 3)
 //   fly / at / fov / three / overview / yaw: cinematic still cameras (ShotCine.cs)
@@ -163,12 +164,17 @@ public partial class GameManager
         string tod = DebugShots.Get(q, "tod", "afternoon").ToLowerInvariant();
         int t = System.Array.FindIndex(TimeOfDay.Names, n => n.ToLowerInvariant() == tod); TimeOfDay.Index = t >= 0 ? t : TimeOfDay.Default;
         string wx = DebugShots.Get(q, "weather", "dry").ToLowerInvariant();
-        int w = System.Array.FindIndex(Weather.Names, n => n.ToLowerInvariant() == wx); Weather.Index = w >= 0 ? w : 0; Weather.PushGlobals();
+        int w = System.Array.FindIndex(Weather.ChoiceNames, n => n.ToLowerInvariant() == wx); Weather.Choose(w >= 0 ? w : 0);
+        // a changing track's moment (WeatherLive.cs): wl=0..2 the water on the track, rain=0..1 what falls
+        WeatherLive.Fast = Mathf.Max(1f, DebugShots.GetF(q, "wxfast", 1f)); WeatherLive.Force = DebugShots.GetInt(q, "wxforce", 0);
+        float wl = DebugShots.GetF(q, "wl", -1f); if (wl >= 0f) { Weather.Choice = 0; Weather.SetLive(wl, WeatherLive.KindAt(wl, 0), DebugShots.GetF(q, "rain", 0f)); }
+        Weather.PushGlobals();
         tyreSet = carSet = Weather.BestSet();
         int shotSet = DebugShots.GetInt(q, "tyres", -1); if (shotSet >= 0 && shotSet < Weather.Sets) tyreSet = carSet = shotSet; // tyres=0..4: the player's set (3 inter, 4 wet: grooved tread)
         camMode = ShotCam(shots.cams.Count > 0 ? shots.cams[0] : "chase");
         tilt = false; lineMode = Mathf.Clamp(Mathf.RoundToInt(DebugShots.GetF(q, "line", 0f)), 0, 2); // line=1 braking only, 2 full: the racing line in the shots (default off: clean frames)
         ui.mode = MenuUI.ModeQuick; ui.quali = false;
+        int shotLaps = DebugShots.GetInt(q, "laps", -1); if (shotLaps > 0) { int li = System.Array.IndexOf(MenuUI.LapCounts, shotLaps); if (li >= 0) ui.lapsIdx = li; } // laps=1/3/5/10: the race's length (film=race; WeatherLive needs more than 3)
         shotFreeze = true;
         ShotsHudParams(q); // map=, lookback=, tilt=, side= (GameManagerLookBack.cs)
         ShotsCineParams(q); // fly=, at=, fov=, three=, overview=, yaw= (ShotCine.cs)

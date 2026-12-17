@@ -55,8 +55,23 @@ public partial class GameManager
             tape.CarSound(i + 1, (float)c.rpm, c.gear, (float)c.throttle);
         }
         // every car's race progress, 5 times a second: the saved video's tower and lap (ReplayHud.cs)
-        if (tape.ProgDue) for (int e = 0; e < rivals.Count + 1 && e < tape.Cars; e++) tape.Prog(e, (float)LiveProg(e));
+        if (tape.ProgDue)
+        {
+            for (int e = 0; e < rivals.Count + 1 && e < tape.Cars; e++) tape.Prog(e, (float)LiveProg(e));
+            RecordTyres(); // the player's tyres, as the race HUD shows them (ReplayHud.cs)
+        }
         tape.Next();
+    }
+
+    // the player's tyres for the saved video's HUD: each tyre's wear and the temperature the grip feels per axle (carcass +
+    // tyreSurfGrip of the surface's excess: exactly as FormulaCar and the race HUD's tyre boxes), the set and compound
+    void RecordTyres()
+    {
+        var c = car.cfg; bool temps = c.chassis && !double.IsNaN(car.tyreTF);
+        double gF = car.tyreTF, gR = car.tyreTR;
+        if (temps && c.tyreSurface && !double.IsNaN(car.tyreSF)) { gF += c.tyreSurfGrip * (car.tyreSF - car.tyreTF); gR += c.tyreSurfGrip * (car.tyreSR - car.tyreTR); }
+        tape.MeTyres(temps ? (float)car.WearOf(0) : 0f, temps ? (float)car.WearOf(1) : 0f, temps ? (float)car.WearOf(2) : 0f, temps ? (float)car.WearOf(3) : 0f,
+                     temps ? (float)gF : float.NaN, temps ? (float)gR : float.NaN, carSet, (int)c.compound);
     }
 
     bool CanReplay => !tape.Empty && !playground;
@@ -155,11 +170,13 @@ public partial class GameManager
     // ---------------------------------------------------------------- the replay's screen: time, buttons, seek bar
     int replayGuiSec = -1, replayGuiTot = -1; string replayGuiTime = "";
     int seekId; bool seekHeld;
+    bool shotVideoHud; // shots exp=8 (DebugShots): the saved video's HUD drawn on the screen over the paused replay
 
     void ReplayGui()
     {
         if (expScreen) { VideoScreenGui(); return; } // saving a video here: its picture and the progress card, nothing else (GameManagerVideo.cs)
         if (shotExpPic != null) { if (Event.current.type == EventType.Repaint) GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), shotExpPic, ScaleMode.StretchToFill, false); return; } // (shots exp=3)
+        if (shotVideoHud) { if (Event.current.type == EventType.Repaint) { HudInit(); HudLayout(); ReplayHudDraw(); } return; } // (shots exp=8: the video's HUD, on the screen)
         var ev = Event.current;
         if (videoAsk && ev.type != EventType.Repaint && ev.type != EventType.Layout) { VideoAskCard(); if (ev.isMouse || ev.type == EventType.KeyDown) ev.Use(); return; } // the card over the replay takes the taps
         float total = tape.Seconds;
@@ -317,6 +334,11 @@ public partial class GameManager
                     tape.CarSound(c, 7000f + 4500f * Mathf.Repeat((float)(v / 11.0), 1f), g, brake ? 0f : 1f);
                 }
                 tape.Prog(c, 1f + (float)(dist[c] / track.length)); // (race progress in laps: the order and gaps of the shots' train)
+                if (c == 0) // (made-up tyres: worn a little and wearing, the rears warmer, the temperatures moving with the corners)
+                {
+                    float wu = 0.18f + 0.25f * i / Mathf.Max(1f, n), opt = (float)FormulaSim.CompoundTable.Get(car.cfg.compound).opt, wob = 9f * Mathf.Sin(i * 0.07f);
+                    tape.MeTyres(wu, wu + 0.04f, wu + 0.07f, wu + 0.12f, opt - 6f + wob, opt + 4f + wob * 1.4f, carSet, (int)car.cfg.compound);
+                }
                 hPrev[c] = h; vPrev[c] = v; dist[c] += v * dt;
             }
             tape.Next();

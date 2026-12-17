@@ -56,6 +56,10 @@ function limitRank(nk: nkruntime.Nakama, who: string): boolean {
 function limitCard(nk: nkruntime.Nakama, who: string): boolean {
     return overLimit(nk, who, "crd10", 30, 10) || overLimit(nk, who, "crdh", 2000, 3600);
 }
+// settings on the account (settings.ts): a save after a change, a load at sign-in
+function limitSettings(nk: nkruntime.Nakama, who: string): boolean {
+    return overLimit(nk, who, "set60", 12, 60) || overLimit(nk, who, "setd", 400, 86400);
+}
 function limitReport(nk: nkruntime.Nakama, who: string): boolean {
     return overLimit(nk, who, "rpt60", 5, 60) || overLimit(nk, who, "rptd", 30, 86400);
 }
