@@ -56,11 +56,16 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     res = {}
     for name, extra in RUNS:
-        got = [r for k in range(args.runs) for r in run(args, name, extra, k)]
+        runs = [run(args, name, extra, k) for k in range(args.runs)]
+        got = [r for rows in runs for r in rows]
         avg = {}
         for key in NUM:
             v = [r[key] for r in got if r.get(key) is not None]
             avg[key] = sum(v) / len(v) if v else None
+        # collections between the first and the last sample of one run (the race: s=300 to s=1450): garbage made while
+        # driving, apart from the load's (gcs counts from the app's start, so the load's timing moves it by one or two)
+        d = [rows[-1]["gcs"] - rows[0]["gcs"] for rows in runs if len(rows) >= 2 and rows[0].get("gcs") is not None and rows[-1].get("gcs") is not None]
+        avg["gcrun"] = max(d) if d else None
         res[name] = avg
     json.dump(res, open(os.path.join(args.out, "lowend.json"), "w"), indent=1)
     base = json.load(open(args.base)) if args.base else {}
