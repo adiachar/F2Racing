@@ -44,7 +44,8 @@ public static partial class RealWorld
         if (!sty.roofPrints && !sty.gardens && sty.fields == null && !sty.paddies && !sty.scrub && !CountryOn && sty.treeDiscs <= 0f) return false; // (woods: in the forest-floor pass)
         LandLap("pal");
         if (sty.roofPrints) RoofPrints();
-        lspOn = LandShadowPrint.On && WorldBuilder.BakeReady && !LightBake.Night; // (it will print the sun's shadows: same test as its Begin)
+        // (LandShadowPrint will print the far roofs' sun shadows: its Begin's test, on a fine enough map: PrintShadows)
+        lspOn = LandShadowPrint.On && WorldBuilder.BakeReady && !LightBake.Night && Mathf.Max(lcx, lcz) <= 3.5f;
         if (sty.printShade && prIdx != null && !lspOn) PrintShade(); // (Suzuka's prints' shadows: only where LandShadowPrint prints none, one darkness)
         if (sty.treeDiscs > 0f) TreeDiscs();
         LandLap("prints");
@@ -69,12 +70,14 @@ public static partial class RealWorld
     // the printed roofs' sun shadows (Style.roofPrints): every printed building RealWorld does not draw (not in selB: the
     // drawn ones are LandShadowPrint's own loop) hands its footprint and height to LandShadowPrint, which prints it with
     // the drawn trees' and houses' shadows: one sun, one darkness, its roof left in the sun (SHADOWS.md, Dec 17).
-    // Called after LandShadowPrint.Begin (no queue, no load garbage but one bit per building).
+    // Called after LandShadowPrint.Begin (no queue, no load garbage but one bit per building). Only on a map of 3.5 m
+    // texels or finer (High, Ultra; the low-end phone check, Monza Low at 5.4 m: a house's shadow is a texel or two there
+    // and ~6000 more shapes cost ~0.15 s of load on a slow phone): coarser maps keep printShade's cheap shadows (lspOn).
     static bool lspOn;
     static System.Collections.BitArray drawnB;
     static void PrintShadows()
     {
-        if (!sty.roofPrints || D.bN <= 0) return;
+        if (!sty.roofPrints || !lspOn || D.bN <= 0) return;
         if (drawnB == null || drawnB.Length < D.bN) drawnB = new System.Collections.BitArray(D.bN); else drawnB.SetAll(false);
         for (int q = 0; q < selB.Count; q++) drawnB[selB[q]] = true;
         for (int b = 0; b < D.bN; b++)
