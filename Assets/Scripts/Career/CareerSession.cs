@@ -35,6 +35,7 @@ public partial class GameManager
             if (!PlayerPrefs.HasKey("classBeforeCareer")) PlayerPrefs.SetInt("classBeforeCareer", classIdx);
             PlayerPrefs.SetInt("careerClass", tierCls);
             classIdx = tierCls;
+            TeamCard.CareerReached(tierCls);   // a class reached in the career is open in every mode (MenuTeams.cs)
         }
         else if (PlayerPrefs.HasKey("classBeforeCareer"))
         {

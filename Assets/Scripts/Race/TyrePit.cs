@@ -31,18 +31,45 @@ public partial class GameManager
         set { tyreWearIdx = Mathf.Clamp(value, 0, TyreRules.Names.Length - 1); PlayerPrefs.SetInt("tyreWear", tyreWearIdx); }
     }
     int TyreWearNow => InSeasonRound ? TyreRules.Auto : TyreWearPref;   // a career round: Auto
-    const string TyreWearHelp = "How fast the tyres wear. Auto: a Soft lasts about 40% of the race, so every race needs a tyre plan (x2 in sprints, x1 in practice). Real: as a real race (a Soft lasts about 20 laps). Faster wear also makes tyre temperature matter: cold tyres after a stop and tyres overheated by sliding lose grip. Soft: fastest, warms quickest, wears quickest. Hard: slowest, lasts longest, needs a lap or two of heat. From the next race.";
+    const string TyreWearHelp = "How fast the tyres wear. Auto: a Soft lasts about 20% of the race (at least 3 laps), a Medium 1.5 times as long, a Hard over twice as long: in 15 laps about 3, 4-5 and 6-7 laps (x2 in sprints, x1 in practice). Real: as a real race (a Soft lasts about 20 laps). Faster wear also makes tyre temperature matter: cold tyres after a stop and tyres overheated by sliding lose grip. Soft: fastest, warms quickest, wears quickest. Hard: slowest, lasts longest, needs a lap or two of heat. From the next race.";
 
     double tyreMult = 1;                                   // the wear multiplier of this session
     readonly string[] pitLifeTxt = new string[Weather.Sets], pitFlashTxt = new string[Weather.Sets];
 
+    // ---------------------------------------------------------------- the two-compound rule (the player; the rivals plan it,
+    // TyreStrategy): a dry race of 10+ laps must use two different slick compounds (Adi, Dec 17: the rivals had to, the
+    // player did not). Not met at the flag: TwoSetsPen s added (real F1: disqualified). A race with a wet-weather set
+    // fitted, or wet at the flag, is free of it. The pit chips' auto pick offers the other compound while it is not met,
+    // and a banner warns with 3 laps to go.
+    const int TwoSetsPen = 30;
+    readonly bool[] setUsed = new bool[Weather.Sets];
+    bool twoSetsWarned;
+    bool TwoSetsRule => raceLaps >= TyreStrategy.RealStrategy && Weather.Index == 0 && !setUsed[Weather.Inter] && !setUsed[Weather.Full];
+    bool TwoSetsMet => (setUsed[0] ? 1 : 0) + (setUsed[1] ? 1 : 0) + (setUsed[2] ? 1 : 0) >= 2;
+    void SetUsed(int s) { if (s >= 0 && s < setUsed.Length) setUsed[s] = true; }
+    // the player starts a lap (GameManager's line crossing): the warning with 3 laps to go
+    void TwoSetsLap()
+    {
+        if (twoSetsWarned || !TwoSetsRule || TwoSetsMet || pLap != raceLaps - 2) return;
+        twoSetsWarned = true;
+        Banner("TYRE RULE", "Fit a second tyre type before the flag  ·  or +" + TwoSetsPen + " s", HudAccent);
+    }
+    // at the flag (FinishRace, before the order is made)
+    void TwoSetsFinish()
+    {
+        if (!TwoSetsRule || TwoSetsMet) return;
+        pitLoss += TwoSetsPen; pgPen += TwoSetsPen;
+    }
+
     // the session's rules: from PlayerConfig (every new car), before the rivals are made
     void TyreRulesBegin()
     {
+        System.Array.Clear(setUsed, 0, setUsed.Length); SetUsed(tyreSet); twoSetsWarned = false;
         int st = TyreWearNow;
         string cid = track != null && track.def != null ? track.def.id : "test";
-        tyreMult = raceLaps > 0 ? TyreRules.Mult(st, raceLaps, cid) : st == TyreRules.Auto ? 1 : TyreRules.Mult(st, 10, cid);
+        tyreMult = raceLaps > 0 ? TyreRules.Mult(st, raceLaps, cid, classIdx) : st == TyreRules.Auto ? 1 : TyreRules.Mult(st, 10, cid, classIdx);
         TyreRules.Strong = st != TyreRules.Real;
+        TyreRules.CarWear = TyreRules.ClassWear[Mathf.Clamp(classIdx, 0, TyreRules.ClassWear.Length - 1)];
         pitChoice = -1;
         for (int s = 0; s < Weather.Sets; s++)
         {
@@ -65,13 +92,15 @@ public partial class GameManager
     {
         get
         {
-            int best = Weather.BestSet(); if (best != carSet) return best;
+            int best = Weather.BestSet();
+            if (TwoSetsRule && !TwoSetsMet && best == carSet) return carSet == 0 ? 1 : 0; // the two-compound rule
+            if (best != carSet) return best;
             for (int k = 1; k < Weather.Sets; k++) { int s = (carSet + k) % Weather.Sets; if (TyreSets.Suits(s, Weather.Index)) return s; }
             return (carSet + 1) % Weather.Sets;
         }
     }
     // the new wheels are on (GameManager.PitStop): the set's heat (TyreRules), and the next stop starts from the auto pick
-    void PitFit() { FitPlayerSet(car.cfg, carSet); pitChoice = -1; }
+    void PitFit() { FitPlayerSet(car.cfg, carSet); pitChoice = -1; SetUsed(carSet); }
 
     bool PitChipsShown => !menuOpen && !playground && raceLaps > 0 && form == null && !replaying
                           && ((boxArmed && pRun == null && pLap < raceLaps) || (pRun != null && pRun.phase == 0 && pRun.Clock < -1.5));
@@ -121,9 +150,9 @@ public partial class GameManager
         startTyresSub = "Track: " + Weather.Names[Mathf.Clamp(w, 0, Weather.Names.Length - 1)] + (raceLaps > 0 ? "  ·  " + raceLaps + (raceLaps == 1 ? " lap" : " laps") : "") + "  ·  you can change in the pits";
         if (w == 0)
         {
-            startHint[0] = "Fastest. Warms up quickest, wears out first.";
-            startHint[1] = "Balanced: a little slower, lasts much longer.";
-            startHint[2] = "Lasts longest. Slowest, needs a lap to warm up.";
+            startHint[0] = "Fastest, ready at once. Wears out first.";
+            startHint[1] = "A little slower, warm by lap 2. Lasts 1.5x a Soft.";
+            startHint[2] = "Slowest, 2 laps to warm up. Lasts 2x a Soft.";
         }
         else
         {
@@ -140,6 +169,7 @@ public partial class GameManager
     {
         set = Mathf.Clamp(set, 0, Weather.Sets - 1);
         tyreSet = carSet = set; compIdx = (int)Weather.PhysicsCompound(set); PlayerPrefs.SetInt("tyreSet", set);
+        System.Array.Clear(setUsed, 0, setUsed.Length); SetUsed(set); // before the start: only the set the race starts on counts
         FitPlayerSet(car.cfg, set);
         car.wearF = car.wearR = 0; car.tyreTF = car.tyreTR = car.cfg.tyreStart; car.tyreSF = car.tyreSR = double.NaN; // fresh, off the blankets (as PitStop)
         if (model != null) model.SetStripe(Weather.Stripe(set));

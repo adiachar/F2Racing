@@ -65,13 +65,14 @@ public static class Mp
         var net = new MpRoomsNet(acc, rt);
         net.TrackNameOf = i => i >= 0 && i < FormulaSim.Circuits.All.Length ? FormulaSim.Circuits.All[i].name : "";
         net.QuickTrack = QuickTrack;
+        net.HideOnline = () => HideOnline;
         net.XpEarned = xp => MenuProfile.AddXp(xp);         // room races count for the player's level
         return net;
 #endif
     }
 
     // a quick match's circuit when it has to make a room: any real circuit (never the test track)
-    static int QuickTrack()
+    public static int QuickTrack()
     {
         var all = FormulaSim.Circuits.All;
         int n = 0;
@@ -82,6 +83,34 @@ public static class Mp
     }
 
     public static MpEvent[] Events { get { return MpRooms.Events; } }
+
+    // player search, driver cards and friends (made on first use, like the account)
+    static MpPlayers players;
+    public static MpPlayers Players
+    {
+        get
+        {
+            if (players == null)
+            {
+                MpPlayers.StatusTitle = lv => MenuUI.StatusNames[MenuUI.StatusOf(lv)];
+                players = new MpPlayers(Account.Client);
+            }
+            return players;
+        }
+    }
+    // "appear offline" (Players page): kept on the phone, sent with each hello (Docs/SAVE-KEYS.md "mp.hide")
+    // cached: read once, so OnGUI never hits PlayerPrefs (a JNI call on Android)
+    static int hideOnline = -1;
+    public static bool HideOnline
+    {
+        get { if (hideOnline < 0) hideOnline = PlayerPrefs.GetInt("mp.hide", 0) == 1 ? 1 : 0; return hideOnline == 1; }
+        set
+        {
+            hideOnline = value ? 1 : 0;
+            PlayerPrefs.SetInt("mp.hide", hideOnline);
+            if (rooms is MpRoomsNet net) net.Hello();
+        }
+    }
 
     static void ReadServer()
     {
@@ -105,6 +134,7 @@ public static class Mp
         var go = new GameObject("MpTick");
         UnityEngine.Object.DontDestroyOnLoad(go);
         tick = go.AddComponent<MpTick>();
+        go.AddComponent<MpPause>();
         tick.enabled = false;
         var client = new MpClient(new MpUnityHttp(), cfg, () => Time.realtimeSinceStartupAsDouble);
         tick.Client = client;
@@ -125,6 +155,16 @@ public sealed class MpTick : MonoBehaviour
         if (Realtime != null) Realtime.Poll();
         Client.Tick();
         if (!Client.HasTimers && (Realtime == null || !Realtime.Active)) enabled = false;
+    }
+}
+
+// the game going to the background and back: player search shows the driver offline meanwhile (mp_hello {away}).
+// No Update: Unity calls this only when the app pauses or resumes.
+public sealed class MpPause : MonoBehaviour
+{
+    void OnApplicationPause(bool paused)
+    {
+        if (Mp.RoomsIfMade is MpRoomsNet net) net.Hello(paused);
     }
 }
 

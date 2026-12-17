@@ -1,11 +1,31 @@
 {
-  "files": ["./src/rules.ts", "./src/limits.ts", "./src/player.ts", "./src/hooks.ts", "./src/chat.ts", "./src/rooms.ts", "./src/main.ts"],
+  "files": [
+    "./src/rules.ts",
+    "./src/limits.ts",
+    "./src/player.ts",
+    "./src/hooks.ts",
+    "./src/chat.ts",
+    "./src/rankrules.ts",
+    "./src/ranked.ts",
+    "./src/card.ts",
+    "./src/search.ts",
+    "./src/friends.ts",
+    "./src/placeholder.ts",
+    "./src/rooms.ts",
+    "./src/main.ts"
+  ],
   "compilerOptions": {
-    "typeRoots": ["./node_modules"],
-    "types": ["nakama-runtime"],
+    "typeRoots": [
+      "./node_modules"
+    ],
+    "types": [
+      "nakama-runtime"
+    ],
     "outFile": "./build/index.js",
     "target": "es5",
-    "lib": ["es5"],
+    "lib": [
+      "es5"
+    ],
     "strict": true,
     "noUnusedLocals": false,
     "skipLibCheck": true,

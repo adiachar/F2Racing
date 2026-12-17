@@ -36,7 +36,7 @@ public partial class GameManager
     void TrainPick(int c)
     {
         int n = CornerCoach.CornerCount; trainC = ((c % n) + n) % n; trainRuns = 0;
-        trainKey = "ct_" + Circuits.All[builtFor].id + "_" + classIdx + "_" + trainC;
+        trainKey = "ct_" + Circuits.All[builtFor].SaveId + "_" + classIdx + "_" + trainC;
         trainBestT = trainBestBrake = trainBestApex = trainBestExit = float.NaN;
         string s = PlayerPrefs.GetString(trainKey, "");
         if (s.Length > 0)

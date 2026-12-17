@@ -32,7 +32,7 @@ using System.Collections.Generic;
 using FormulaSim;
 using UnityEngine;
 
-public static class RealWorld
+public static partial class RealWorld
 {
     public const string Attribution = "Map data © OpenStreetMap contributors, Overture Maps Foundation";
 
@@ -74,6 +74,9 @@ public static class RealWorld
     public static string Timing = "";     // ms per stage of the last load
     static System.Diagnostics.Stopwatch stage = new System.Diagnostics.Stopwatch();
     static void Mark(string what) { Timing += what + " " + stage.Elapsed.TotalMilliseconds.ToString("F0") + "  "; stage.Restart(); }
+    // (the land colour map's own steps, in the load line after "landtex": load time only)
+    static readonly System.Diagnostics.Stopwatch landSw = new System.Diagnostics.Stopwatch(); static string landSplit = "";
+    static void LandLap(string what) { landSplit += what + " " + landSw.ElapsedMilliseconds + " "; landSw.Restart(); }
 
     const float SeaBed = -4f;
     static WorldData D; static Track trk; static EnvDef env; static Style sty; static int gfx;
@@ -99,13 +102,49 @@ public static class RealWorld
         public Color[] brick = { C(1f, 1f, 1f), C(0.92f, 0.88f, 0.86f), C(1.04f, 0.96f, 0.92f), C(0.84f, 0.8f, 0.78f) };
         public Color[] tiles = { C(0.55f, 0.30f, 0.22f), C(0.48f, 0.27f, 0.20f), C(0.36f, 0.33f, 0.32f) };
         public Color flat = C(0.58f, 0.57f, 0.55f);
+        public Color[] flats;          // several flat-roof finishes instead of one (Monaco from above: one cream lid on every block)
         public int house = 1;          // homes: 0 mostly shutters (persiane), 1 more roller blinds
         public float brickShare;       // share of houses in brick
         public float pitched = 0.55f;  // share of houses without roof data that get a pitched roof
         public bool clean;             // a clean, freshly painted city (Monaco): offices pastel / white too, data colours muted
         public bool modern;            // no Italian shutters, blinds or stone palazzi (Japan, Texas): plain windows, modern civic blocks
         public float tallShare;        // share of mid-size buildings without height data that are 2-4x as tall (mid-rise blocks)
+        public bool urban;             // a dense city (Monaco): the unmapped ground between its buildings is paving, not grass
+        public bool paleLots;          // car parks are pale gravel and concrete with grass between the lanes (Texas), not dark asphalt
+        public bool paleLanes;         // service and residential roads are pale concrete / caliche (Texas), not dark asphalt
+        public float openTrees = 1f;   // share of the lone trees on open grass past 300 m from the track (the tree budget goes to the woods instead)
+        public float bandShare = 1f, farShare = 1f; // share of the forest-edge band / far tree-line caps (many small woods: triangles as before)
+        public float treeShare = 1f;   // share of the tree budget (many woods near the lap pull the trees in: triangles as before)
+        public float woodsTrees = 1f;  // share of the woods' 3D trees (edge rows, young trees in gaps, trees out in front); the canopy colour stays
         public bool dunes;             // coastal dunes (Zandvoort): the 30 m height data smooths them away; ridges put back, marram grass
+        // the look from the air (RealWorldAerial.cs; colour map only, nothing more drawn)
+        public bool roofPrints;        // every map building printed into the colour map as its roof (the towns past the drawn budget / LOD)
+        public bool gardens;           // residential land: gardens, garden trees and paved yards; industrial land: asphalt yards
+        public Color[] fields;         // farmland colours (null: the default mix, with ripe wheat and ploughed soil)
+        public float woods;            // > 0: the deep woods a dark, crown-textured canopy (this much of the leaf colour)
+        public float floorCrowns = 0.5f; // with woods: share of the canopy over the forest floor among the planted edge trees
+        public bool natLand;           // the land's grass and dry patches in the verges' natural lawn colour (EnvTex.GroundMean), not the raw palette green
+        public float tram;             // > 0: crisp tramlines every 24 m (this much darker) and a headland round each field (0: the soft 16 m lines)
+        public float hedges;           // > 0: hedgerows on the field / pasture / lane edges past the circuit, trees on them with their shadows (0..1 density)
+        public float mow;              // > 0: the lawns near the track mown in stripes along it (brightness +-)
+        public bool pasture;           // grass fields away from the circuit each in its own tone (lush, grazed, hay)
+        public bool paintCars;         // the race-day car parks full to the fog: CarParks' rows painted under and past its 3D cars; huge lots are grass fields
+        public bool lawnRes;           // the circuit's own grounds tagged residential (Silverstone, Spa) are mown lawn, not gardens or grey-green
+        public float copses;           // > 0, with lawnRes: the grounds' own trees gather in copses with open grass between (0..1 the pull; 0: where they were planted, spread evenly)
+        public float copseFence;       // with copses: 0..1 of the copses stand as belts just behind the trackside band and take the trees from further out
+        public bool paddies;           // rice paddies (Japan): farmland as small plots in Style.fields' greens, grass levees and farm tracks
+        public bool scrub;             // the map's bare / rock land (kind 9) is overgrown scrub and young wood (Japan), not grey-beige rock
+        public bool printShade;        // with roofPrints: the houses' soft shadows on the ground away from the sun (the town reads 3D from above)
+        public float yards;            // with roofPrints + gardens: this much of the lawn between close houses is lanes and paved yards (Japan)
+        public bool crownSun;          // the painted crowns (woods, garden trees, scrub) lit on the sun's side and shaded away from it
+        public Color meadow, meadowDry; // alpha > 0: the land colour map's grass / dry instead of EnvDef's (Spa; the verges keep EnvDef's)
+        public float pastureFrom = 250f; // with pasture: the tones fade in over 200 m from this far off the track (Spielberg: past the verge)
+        public float pastureMix = 1f;    // with pasture: how strong the tones are (1: Silverstone's; Spielberg's Styrian hay meadows 2)
+        public float treeDiscs;        // 0..1: a dark crown under every tree planted near the track and under the hedges / copses (treetops from above)
+        public float stands;           // with woods: the canopy as a patchwork of plantation stands (Spa 1; RealWorldAerial.Crowns)
+        public float bushes = 1f;      // share of Outfield's lone bushes (Spa 0.3: from above each read as a black X in the meadows)
+        public float resTrees;         // > 0: card trees per cell on residential-tagged land within 400 m of the track (default 0.16; Catalunya's
+                                       // grounds are the land cover's "urban" polygon: its pines along the inner roads and on the infield hills)
     }
     static Color C(float r, float g, float b) => new Color(r, g, b);
     static readonly Color[] Greys = { C(0.86f, 0.86f, 0.85f), C(0.78f, 0.80f, 0.82f), C(0.88f, 0.86f, 0.80f), C(0.70f, 0.74f, 0.78f), C(0.82f, 0.78f, 0.72f) };
@@ -124,41 +163,156 @@ public static class RealWorld
                 s.walls = new[] { C(1.08f, 1.07f, 1.05f), C(1.07f, 1.02f, 0.90f), C(1.06f, 0.93f, 0.58f), C(1.06f, 0.82f, 0.62f),
                                   C(1.03f, 0.70f, 0.60f), C(1.02f, 0.78f, 0.78f), C(0.94f, 0.56f, 0.38f), C(1.00f, 0.79f, 0.44f),
                                   C(1.05f, 1.03f, 0.98f), C(0.98f, 0.66f, 0.48f), C(1.06f, 0.97f, 0.80f), C(0.92f, 0.94f, 0.92f) };
-                s.house = 0; s.pitched = 0.25f; s.clean = true;
-                s.tiles = new[] { C(0.70f, 0.38f, 0.26f), C(0.64f, 0.40f, 0.30f), C(0.76f, 0.48f, 0.34f) }; s.flat = C(0.82f, 0.79f, 0.74f); break;
+                s.house = 0; s.pitched = 0.45f; s.clean = true; s.urban = true;
+                s.tiles = new[] { C(0.78f, 0.40f, 0.26f), C(0.70f, 0.38f, 0.27f), C(0.80f, 0.50f, 0.34f) }; s.flat = C(0.82f, 0.79f, 0.74f);
+                // Riviera roofs from above: pale concrete and gravel, terracotta-tiled terraces, grey and charcoal membranes,
+                // a few planted roof terraces
+                // (the aerial photos, refs/monaco: about half the roofs read terracotta / salmon from above)
+                s.flats = new[] { C(0.80f, 0.78f, 0.75f), C(0.82f, 0.75f, 0.64f), C(0.76f, 0.44f, 0.30f), C(0.60f, 0.60f, 0.60f),
+                                  C(0.42f, 0.42f, 0.44f), C(0.70f, 0.40f, 0.28f), C(0.50f, 0.55f, 0.42f), C(0.80f, 0.52f, 0.38f),
+                                  C(0.72f, 0.48f, 0.36f), C(0.74f, 0.73f, 0.72f) }; break;
             case "zandvoort":
                 s.walls = new[] { C(0.95f, 0.95f, 0.93f), C(0.90f, 0.88f, 0.84f), C(0.82f, 0.80f, 0.76f), C(0.92f, 0.90f, 0.86f) };
                 s.house = 1; s.brickShare = 0.75f; s.pitched = 0.8f; s.dunes = true;
-                s.tiles = new[] { C(0.30f, 0.20f, 0.17f), C(0.24f, 0.22f, 0.22f), C(0.42f, 0.24f, 0.18f) }; break;
+                // Dutch roofs from above (refs/zandvoort, the town behind the circuit): orange-red and brown clay tiles,
+                // anthracite glazed tiles; the flats and holiday blocks grey gravel, dark bitumen, a few green sedum roofs
+                // (was three dark browns: the town read as one dark brown mass)
+                s.tiles = new[] { C(0.58f, 0.28f, 0.19f), C(0.26f, 0.25f, 0.26f), C(0.44f, 0.25f, 0.19f), C(0.66f, 0.34f, 0.22f), C(0.32f, 0.22f, 0.19f) };
+                s.flat = C(0.58f, 0.57f, 0.55f);
+                s.flats = new[] { C(0.60f, 0.59f, 0.57f), C(0.70f, 0.68f, 0.64f), C(0.36f, 0.37f, 0.39f), C(0.48f, 0.47f, 0.46f),
+                                  C(0.44f, 0.50f, 0.34f), C(0.80f, 0.80f, 0.78f), C(0.52f, 0.49f, 0.45f) };
+                // from the air (RealWorldAerial.cs): the town's roofs past the drawn budget and LOD, its gardens, the pine woods
+                // a dark canopy with crowns under the planted trees, the polder and bulb fields green (Adi: no yellow land)
+                s.roofPrints = true; s.gardens = true; s.woods = 0.6f; s.floorCrowns = 0.9f; s.natLand = true;
+                // shadows along the load's sun (trees/aerial/SHADOWS.md): the painted crowns lit / shaded, the roof prints'
+                // shadows instead of a dark ring all round, as Monza and Suzuka (the drawn trees and buildings: LandShadowPrint)
+                s.crownSun = true; s.printShade = true;
+                s.fields = new[] { C(0.27f, 0.41f, 0.17f), C(0.24f, 0.38f, 0.16f), C(0.30f, 0.43f, 0.20f), C(0.26f, 0.39f, 0.19f), C(0.22f, 0.36f, 0.15f) }; break;
             case "silverstone":
-                s.walls = new[] { C(0.92f, 0.89f, 0.82f), C(0.85f, 0.82f, 0.76f), C(0.95f, 0.94f, 0.90f) };
-                s.brickShare = 0.65f; s.pitched = 0.85f; s.tiles = new[] { C(0.45f, 0.25f, 0.18f), C(0.30f, 0.28f, 0.28f), C(0.38f, 0.26f, 0.22f) }; break;
+                s.walls = new[] { C(0.92f, 0.89f, 0.82f), C(0.85f, 0.82f, 0.76f), C(0.95f, 0.94f, 0.90f), C(0.90f, 0.84f, 0.72f) };
+                // Northamptonshire from above (refs/silverstone): red clay and brown tile, dark slate, a few grey concrete tiles;
+                // the sheds and team factories: white, light grey and blue-grey metal and pale membrane roofs, not one grey lid
+                s.brickShare = 0.65f; s.pitched = 0.85f; s.tiles = new[] { C(0.52f, 0.27f, 0.19f), C(0.30f, 0.29f, 0.30f), C(0.44f, 0.29f, 0.23f), C(0.58f, 0.33f, 0.24f), C(0.40f, 0.38f, 0.37f) };
+                s.flats = new[] { C(0.86f, 0.86f, 0.85f), C(0.74f, 0.75f, 0.77f), C(0.56f, 0.60f, 0.66f), C(0.92f, 0.92f, 0.90f), C(0.46f, 0.47f, 0.49f), C(0.66f, 0.64f, 0.60f) };
+                // from the air (RealWorldAerial.cs): July farmland kept green (Adi): young wheat, barley, beans, grazed grass,
+                // oilseed's blue-green, one paler ripening crop; hedgerows with oaks, mown circuit lawns, full car parks,
+                // the villages' roofs and gardens past the drawn budget, dark woods
+                s.fields = new[] { C(0.34f, 0.47f, 0.19f), C(0.40f, 0.50f, 0.22f), C(0.25f, 0.38f, 0.15f), C(0.30f, 0.44f, 0.18f), C(0.29f, 0.40f, 0.21f),
+                                   C(0.36f, 0.49f, 0.17f), C(0.46f, 0.50f, 0.26f), C(0.27f, 0.42f, 0.16f) };
+                s.tram = 0.14f; s.hedges = 1f; s.mow = 0.06f; s.pasture = true; s.paintCars = true; s.lawnRes = true;
+                s.roofPrints = true; s.gardens = true; s.woods = 0.6f; s.natLand = true; s.crownSun = true;
+                // the grounds' trees and lone bushes in copses with open grass between, as on the old airfield (Adi, Dec 15;
+                // the same trees and meshes, 50 m from the wall untouched: the race's draw calls and triangles are main's)
+                s.copses = 1f;
+                // (the land's own summer green and a green "dry" tone, colour map only: EnvDef's khaki dry patches (0.47 / 0.48 /
+                // 0.25) stay for the verges, so their baked tint, RibbonLod's kept rows and the race's draw calls are main's)
+                s.meadow = C(0.27f, 0.43f, 0.17f); s.meadowDry = C(0.35f, 0.44f, 0.20f); break;
             case "spa":
                 s.walls = new[] { C(0.93f, 0.92f, 0.89f), C(0.80f, 0.78f, 0.74f), C(0.88f, 0.85f, 0.78f), C(0.72f, 0.70f, 0.67f) };
-                s.brickShare = 0.2f; s.pitched = 0.9f; s.tiles = new[] { C(0.25f, 0.26f, 0.29f), C(0.30f, 0.30f, 0.32f), C(0.22f, 0.22f, 0.24f) }; break;
+                s.brickShare = 0.2f; s.pitched = 0.9f; s.tiles = new[] { C(0.25f, 0.26f, 0.29f), C(0.30f, 0.30f, 0.32f), C(0.22f, 0.22f, 0.24f) };
+                // Ardennes flat roofs: grey gravel and membranes, dark zinc, the odd white hall (the paddock, Francorchamps)
+                s.flats = new[] { C(0.62f, 0.62f, 0.61f), C(0.48f, 0.49f, 0.51f), C(0.36f, 0.37f, 0.39f), C(0.78f, 0.78f, 0.77f), C(0.55f, 0.54f, 0.52f) };
+                // from the air (RealWorldAerial.cs; refs/spa SkySat): spruce plantations in stands right up to the meadows
+                // (no brown rims), meadows each in their own green with hedges, the circuit's grounds mown lawn, the villages'
+                // slate roofs and gardens past the drawn budget, race-day car parks full; few lone bushes (black X from above).
+                // meadow: a fresh, clearly green pasture in the colour map (it read neon, 45 / 97 / 18, now ~60 / 102 / 47; natLand's
+                // natural lawn read olive, 68 / 89 / 40), EnvDef's grass left as it was, so the verges and the race stay exact
+                s.woods = 0.85f; s.floorCrowns = 1f; s.stands = 1f; s.meadow = C(0.18f, 0.33f, 0.22f); s.meadowDry = C(0.21f, 0.35f, 0.20f);
+                s.crownSun = true; // (Adi: every tree's light and shadow along the sun; the 3D trees' and buildings' shadows: LandShadowPrint)
+                s.pasture = true; s.mow = 0.04f; s.hedges = 1f; s.lawnRes = true; s.paintCars = true;
+                s.roofPrints = true; s.gardens = true; s.bushes = 0.3f;
+                s.fields = new[] { C(0.30f, 0.43f, 0.20f), C(0.25f, 0.39f, 0.17f), C(0.33f, 0.45f, 0.22f), C(0.27f, 0.41f, 0.19f) }; break;
             case "monza":
                 // Lombardy: cream, ochre, Milan yellow, salmon, faded brick red, white and grey plaster; terracotta coppi
                 s.walls = new[] { C(0.95f, 0.88f, 0.70f), C(0.93f, 0.74f, 0.44f), C(0.96f, 0.86f, 0.56f), C(0.90f, 0.63f, 0.49f), C(0.80f, 0.50f, 0.36f),
                                   C(0.90f, 0.89f, 0.85f), C(0.88f, 0.80f, 0.66f), C(0.95f, 0.93f, 0.88f), C(0.92f, 0.80f, 0.60f) };
                 s.house = 0; s.brickShare = 0.08f; s.pitched = 0.6f;
-                s.tiles = new[] { C(0.80f, 0.37f, 0.21f), C(0.74f, 0.36f, 0.22f), C(0.68f, 0.40f, 0.28f), C(0.60f, 0.38f, 0.30f) }; break;
+                // (the satellite photo, refs/monza: deep orange-red coppi, not peach; flat roofs grey gravel and membranes, a
+                // few tiled terraces, not one pale lid)
+                s.tiles = new[] { C(0.76f, 0.33f, 0.19f), C(0.70f, 0.33f, 0.20f), C(0.66f, 0.37f, 0.25f), C(0.58f, 0.34f, 0.26f) };
+                s.flats = new[] { C(0.62f, 0.61f, 0.58f), C(0.52f, 0.52f, 0.52f), C(0.70f, 0.69f, 0.66f), C(0.44f, 0.44f, 0.46f),
+                                  C(0.74f, 0.42f, 0.28f), C(0.58f, 0.56f, 0.52f) };
+                // from the air (RealWorldAerial.cs): the towns' roofs past the drawn budget, gardens between them, spring
+                // crops in every shade of green (Adi: no yellow or khaki land), the park's woods a dark canopy
+                s.roofPrints = true; s.gardens = true; s.woods = 0.6f; s.natLand = true;
+                s.crownSun = true; s.printShade = true; // (Adi Dec 15: every building's and tree's shadow along the sun)
+                // (no bare soil: the one ploughed brown in ten landed on the biggest fields and read as a brown desert)
+                s.fields = new[] { C(0.27f, 0.41f, 0.16f), C(0.21f, 0.35f, 0.13f), C(0.30f, 0.42f, 0.19f), C(0.24f, 0.37f, 0.16f), C(0.32f, 0.43f, 0.20f),
+                                   C(0.25f, 0.38f, 0.19f), C(0.23f, 0.39f, 0.14f), C(0.29f, 0.40f, 0.17f), C(0.20f, 0.33f, 0.15f), C(0.26f, 0.36f, 0.20f) }; break;
             case "suzuka":
-                s.walls = new[] { C(0.92f, 0.92f, 0.90f), C(0.86f, 0.85f, 0.82f), C(0.80f, 0.78f, 0.74f), C(0.88f, 0.84f, 0.76f) };
-                s.pitched = 0.75f; s.tiles = new[] { C(0.28f, 0.30f, 0.34f), C(0.34f, 0.36f, 0.40f), C(0.42f, 0.30f, 0.24f) };
-                s.modern = true; s.tallShare = 0.2f; break;
+                // Suzuka city from the air (GSI aerial photos round the circuit, refs/suzuka): white, pale grey and beige
+                // siding under dark kawara tiles (charcoal, blue-grey, silver), brown and blue metal; factory and shop
+                // lids pale grey, white, light blue-grey and green
+                s.walls = new[] { C(0.95f, 0.95f, 0.93f), C(0.90f, 0.89f, 0.86f), C(0.84f, 0.83f, 0.80f), C(0.91f, 0.86f, 0.77f),
+                                  C(0.80f, 0.75f, 0.67f), C(0.84f, 0.86f, 0.88f) };
+                s.pitched = 0.75f;
+                s.tiles = new[] { C(0.24f, 0.26f, 0.30f), C(0.31f, 0.33f, 0.37f), C(0.44f, 0.45f, 0.48f), C(0.38f, 0.28f, 0.22f),
+                                  C(0.21f, 0.30f, 0.43f), C(0.19f, 0.20f, 0.22f), C(0.29f, 0.36f, 0.33f) };
+                s.flats = new[] { C(0.72f, 0.72f, 0.70f), C(0.62f, 0.63f, 0.62f), C(0.82f, 0.82f, 0.80f), C(0.56f, 0.61f, 0.64f),
+                                  C(0.58f, 0.66f, 0.61f), C(0.67f, 0.65f, 0.61f) };
+                s.modern = true; s.tallShare = 0.2f;
+                // from the air (RealWorldAerial.cs): the town all round the circuit (19.7 km2 of residential land, 9,700
+                // houses in the map, 4,500 drawn on High) as roof prints and gardens; the farmland rice paddies, green in
+                // summer (Adi: no yellow or khaki land); the map's "bare" scraps scrub and young wood; the woods a canopy
+                s.roofPrints = true; s.printShade = true; s.gardens = true; s.yards = 0.8f; s.paddies = true; s.scrub = true; s.woods = 0.6f; s.crownSun = true;
+                s.fields = new[] { C(0.33f, 0.49f, 0.17f), C(0.30f, 0.46f, 0.16f), C(0.27f, 0.44f, 0.15f), C(0.25f, 0.42f, 0.15f),
+                                   C(0.22f, 0.39f, 0.14f), C(0.29f, 0.45f, 0.17f), C(0.24f, 0.41f, 0.15f), C(0.30f, 0.37f, 0.20f) }; break;
             case "austin":
                 s.walls = new[] { C(0.88f, 0.84f, 0.76f), C(0.80f, 0.78f, 0.74f), C(0.92f, 0.90f, 0.86f), C(0.76f, 0.70f, 0.62f) };
                 s.brickShare = 0.15f; s.pitched = 0.8f; s.tiles = new[] { C(0.30f, 0.29f, 0.28f), C(0.40f, 0.36f, 0.32f), C(0.34f, 0.30f, 0.27f) };
-                s.modern = true; s.tallShare = 0.05f; break;
+                s.modern = true; s.tallShare = 0.05f;
+                // (the NAIP aerials: the event car parks are pale gravel lanes with grass between, the circuit's roads pale
+                // concrete; the pastures open, the trees in the creek woods, not spread evenly like a savanna)
+                // (traced woods: ~2.7x the wood edges of the map's own; the band / far-line caps scaled so the triangles stay
+                // as before; from the air (RealWorldAerial.cs) the woods' floor a crown canopy, not leaf litter, so they read as
+                // woods without more trees; the land in the verges' natural green, not neon; the suburbs' roofs and gardens)
+                s.paleLots = true; s.paleLanes = true; s.openTrees = 0.3f; s.bandShare = 0.2f; s.farShare = 0.7f;
+                s.woods = 1.0f; s.floorCrowns = 0.85f; s.natLand = true; s.roofPrints = true; s.gardens = true;
+                // (the circuit's grounds are tagged residential: mown lawn from the air, their trees as before; the traced woods
+                // pulled the tree budget in towards the lap (+15 % foliage triangles), so 0.15 of their 3D trees: the canopy
+                // colour carries them from the air; the painted crowns lit from the load's sun like every shadow)
+                s.lawnRes = true; s.woodsTrees = 0.15f; s.crownSun = true; break;
             case "budapest":
                 s.walls = new[] { C(0.94f, 0.88f, 0.70f), C(0.92f, 0.92f, 0.88f), C(0.88f, 0.80f, 0.70f), C(0.90f, 0.86f, 0.78f) };
                 s.pitched = 0.85f; s.tiles = new[] { C(0.58f, 0.30f, 0.22f), C(0.50f, 0.28f, 0.22f), C(0.36f, 0.34f, 0.33f) }; break;
             case "catalunya":
                 s.walls = new[] { C(0.95f, 0.92f, 0.85f), C(0.92f, 0.84f, 0.70f), C(0.88f, 0.80f, 0.68f), C(0.96f, 0.95f, 0.92f) };
-                s.house = 0; s.pitched = 0.45f; s.tiles = new[] { C(0.66f, 0.38f, 0.26f), C(0.60f, 0.34f, 0.24f), C(0.70f, 0.45f, 0.32f) }; break;
+                s.house = 0; s.pitched = 0.45f; s.tiles = new[] { C(0.66f, 0.38f, 0.26f), C(0.60f, 0.34f, 0.24f), C(0.70f, 0.45f, 0.32f) };
+                // the Vallès industrial estates from above (SkySat, refs/catalunya): white and pale grey sandwich panel,
+                // mid and dark grey membrane, blue-grey and green-grey sheet, a few beige and brown fibre-cement roofs, and
+                // the towns' light terrats; one cream lid on every warehouse read as a sheet of identical white boxes
+                s.flats = new[] { C(0.86f, 0.86f, 0.85f), C(0.74f, 0.75f, 0.76f), C(0.60f, 0.61f, 0.62f), C(0.47f, 0.52f, 0.57f),
+                                  C(0.40f, 0.41f, 0.43f), C(0.80f, 0.76f, 0.68f), C(0.60f, 0.65f, 0.62f), C(0.62f, 0.50f, 0.42f),
+                                  C(0.82f, 0.82f, 0.80f), C(0.68f, 0.69f, 0.70f) };
+                // from the air (RealWorldAerial.cs): the Vallès in spring, every field a shade of green (young wheat and
+                // barley, alfalfa, fallow grass) and one ploughed red-brown, never ripe straw (Adi: no yellow or khaki land);
+                // the circuit grounds (the land cover's "urban" background, polygon 0) mown lawn, industrial yards as asphalt, the
+                // pine and holm-oak woods a dark canopy, field-edge tree lines, race-day car parks
+                // (measured from the air, High, afternoon: a field's blue below ~0.2 comes out at 0-15 on the screen, neon
+                // yellow-green; these land between 58, 98, 48 and 112, 138, 62, the ploughed one 118, 88, 62)
+                s.fields = new[] { C(0.28f, 0.415f, 0.255f), C(0.26f, 0.39f, 0.245f), C(0.33f, 0.45f, 0.27f), C(0.23f, 0.345f, 0.25f), C(0.31f, 0.43f, 0.25f),
+                                   C(0.355f, 0.46f, 0.285f), C(0.27f, 0.395f, 0.275f), C(0.30f, 0.40f, 0.26f), C(0.25f, 0.37f, 0.23f), C(0.32f, 0.44f, 0.26f),
+                                   C(0.37f, 0.315f, 0.285f) };
+                // treetops from above (every planted pine and oak a dark crown on the ground: the circuit grounds read as wooded,
+                // not bare lawn with X marks), the woods a dark green canopy over a green floor (0.6 / 0.5 read as brown smudges);
+                // resTrees 0.22: pines on the grounds, same tree budget (0.20 and 0.25 tipped one more draw call on Medium,
+                // a tree block's bounds; 0.22: main's draw calls or fewer on Low / Medium / High at five spots)
+                s.tram = 0.1f; s.hedges = 0.5f; s.mow = 0.05f; s.pasture = true; s.paintCars = true; s.lawnRes = true;
+                // roof prints only on Low / Medium (the towns past their smaller building budget and reach): on High and Ultra all
+                // 3,110 map buildings are drawn, so the prints changed nothing on the screen and added ~15 MB to the load's peak
+                s.roofPrints = s.printShade = WorldBuilder.Gfx <= 2;
+                s.gardens = true; s.woods = 0.8f; s.floorCrowns = 1f; s.treeDiscs = 1f; s.resTrees = 0.22f;
+                s.crownSun = true; break; // (the woods, the treetops and the prints lit / shaded along the load's sun: SHADOWS.md)
             case "spielberg":
                 s.walls = new[] { C(0.95f, 0.94f, 0.91f), C(0.92f, 0.88f, 0.80f), C(0.86f, 0.84f, 0.80f) };
-                s.pitched = 0.95f; s.tiles = new[] { C(0.42f, 0.24f, 0.20f), C(0.30f, 0.30f, 0.32f), C(0.50f, 0.32f, 0.24f) }; break;
+                s.pitched = 0.95f; s.tiles = new[] { C(0.42f, 0.24f, 0.20f), C(0.30f, 0.30f, 0.32f), C(0.50f, 0.32f, 0.24f) };
+                // from the air (RealWorldAerial.cs; refs/spielberg satellite): Styrian meadows in a patchwork of greens, not
+                // one neon sheet; dark spruce crowns over the woods and under every tree; the villages' roofs and gardens;
+                // the valley's fields green (maize, ley, young cereal), one in ten ploughed
+                s.natLand = true; s.pasture = true; s.pastureFrom = 40f; s.pastureMix = 2f; s.treeDiscs = 1f; s.woods = 0.8f; s.floorCrowns = 1f;
+                s.gardens = true; s.roofPrints = true; s.printShade = true; s.crownSun = true; // (lit sides and shadows along the load's sun: SHADOWS.md)
+                s.fields = new[] { C(0.31f, 0.39f, 0.24f), C(0.27f, 0.36f, 0.21f), C(0.35f, 0.42f, 0.26f), C(0.25f, 0.33f, 0.19f), C(0.34f, 0.40f, 0.23f),
+                                   C(0.29f, 0.38f, 0.24f), C(0.38f, 0.42f, 0.26f), C(0.30f, 0.37f, 0.22f), C(0.36f, 0.32f, 0.25f) }; break;
         }
         return s;
     }
@@ -283,6 +437,42 @@ public static class RealWorld
     // ---------------------------------------------------------------- small helpers
     static long Key(int i, int j) => ((long)i << 32) ^ (uint)j;
     static float Smooth(float t) { t = Mathf.Clamp01(t); return t * t * (3f - 2f * t); }
+    // load time (LandTexture, urban styles): share of the ground under building footprints, every building in the data
+    // (not only the ones the budget draws, so every graphics level paves the same streets), on a 12 m grid, then
+    // averaged over ~60 m (a 5x5 box): ~0.1 at the edge of town, 0.3-0.5 in its blocks
+    const float UC = 12f;
+    static float[] UrbanMap(out int nx, out int nz)
+    {
+        nx = Mathf.Max(1, Mathf.CeilToInt((rx1 - rx0) / UC)); nz = Mathf.Max(1, Mathf.CeilToInt((rz1 - rz0) / UC));
+        var g = new float[nx * nz];
+        for (int b = 0; b < D.bN; b++)
+        {
+            int n = D.bCnt[b], o = D.bOff[b]; if (n < 3) continue;
+            float cx = 0f, cz = 0f;
+            for (int q = 0; q < n; q++) { cx += D.bX[o + q]; cz += D.bZ[o + q]; }
+            cx /= n; cz /= n;
+            int i = (int)((cx - rx0) / UC), j = (int)((cz - rz0) / UC);
+            if (i < 0 || j < 0 || i >= nx || j >= nz) continue;
+            g[j * nx + i] += Mathf.Abs(PolyArea(D.bX, D.bZ, o, n));
+        }
+        var t = new float[g.Length]; int nx1 = nx, nz1 = nz;
+        for (int j = 0; j < nz1; j++) for (int i = 0; i < nx1; i++)
+        {
+            float s = 0f; int c = 0;
+            for (int dj = -2; dj <= 2; dj++) { int jj = j + dj; if (jj < 0 || jj >= nz1) continue;
+                for (int di = -2; di <= 2; di++) { int ii = i + di; if (ii < 0 || ii >= nx1) continue; s += g[jj * nx1 + ii]; c++; } }
+            t[j * nx1 + i] = s / (c * UC * UC);
+        }
+        return t;
+    }
+    static float UrbanAt(float[] u, int nx, int nz, float x, float z)
+    {
+        float fx = (x - rx0) / UC - 0.5f, fz = (z - rz0) / UC - 0.5f;
+        int i = Mathf.Clamp((int)Mathf.Floor(fx), 0, nx - 2), j = Mathf.Clamp((int)Mathf.Floor(fz), 0, nz - 2);
+        float a = Mathf.Clamp01(fx - i), b = Mathf.Clamp01(fz - j);
+        if (nx < 2 || nz < 2) return u[0];
+        return Mathf.Lerp(Mathf.Lerp(u[j * nx + i], u[j * nx + i + 1], a), Mathf.Lerp(u[(j + 1) * nx + i], u[(j + 1) * nx + i + 1], a), b);
+    }
     static float Hash(int x, int y)
     {
         unchecked
@@ -573,7 +763,8 @@ public static class RealWorld
             if (dmin > reach) continue;
             selL.Add(l);
             float r = Width(l) * 0.5f + 2.5f; // the road and a margin: no trees or canopy on it
-            for (int q = 0; q + 1 < n; q++) MarkSegment(D.lX[o + q], D.lZ[o + q], D.lX[o + q + 1], D.lZ[o + q + 1], r, 1);
+            byte bit = (byte)(sty.hedges > 0f && kind <= 3 ? 9 : 1); // (8: a lane, hedged in the country; tracks and paths are not)
+            for (int q = 0; q + 1 < n; q++) MarkSegment(D.lX[o + q], D.lZ[o + q], D.lX[o + q + 1], D.lZ[o + q + 1], r, bit);
         }
     }
     static void MarkSegment(float ax, float az, float bx, float bz, float r, byte bit)
@@ -601,13 +792,15 @@ public static class RealWorld
     // from this ground afterwards, so nothing floats. Flatter in water polygons (rivers keep one level).
     static float und;
     // dune ridges (ridged noise, two scales) on grass, sand, scrub and wetland past the circuit's own ground
-    static float Dune(float x, float z)
+    static float Dune(float x, float z, float fine = 1f)
     {
         // (value noise sits near 0.5, so a plain ridged term was a raised plateau: rolling hills of two sizes, plus
         // sharper crests where a third field peaks; about +-10 m, the dunes round Zandvoort reach 20-30 m)
+        // fine < 1 (far from the track): less of the small dunes and sharp crests. The far terrain chunks step 32-64 m,
+        // so a 48 m dune became one big lit / shaded triangle: dark facets all over the aerial view
         float n1 = Noise(x / 140f + 0.37f * z / 140f, z / 140f, 91) - 0.5f, n2 = Noise(x / 48f, z / 48f + 0.4f * x / 48f, 93) - 0.5f;
         float r = 1f - Mathf.Abs(2f * Noise(x / 85f - 0.3f * z / 85f, z / 85f, 95) - 1f);
-        return 26f * n1 + 8f * n2 + 6f * r * r * r - 2.5f;
+        return 26f * n1 + (8f * n2 + 6f * r * r * r) * fine - 2.5f;
     }
     static float Undulation(float x, float z, float d)
     {
@@ -702,7 +895,10 @@ public static class RealWorld
                 float wk = w[k] * Smooth((d - c0 - 2f) / 40f) * gW[k];
                 w[k] = wk; if (wk < 0.01f) continue;
                 float e = Mathf.Min(Mathf.Min(x - rx0, rx1 - x), Mathf.Min(z - rz0, rz1 - z));
-                float h = Dune(x, z), near = 1f - Smooth((d - c0 - 90f) / 220f);
+                // (away from the track the dunes flatten a little, ~0.5 past ~700 m: the real dune field rolls gently from
+                // above, and the 30-40 m crests cast big dark shadow blots over the aerial view)
+                float far = Smooth((d - c0 - 250f) / 450f);
+                float h = Dune(x, z, 1f - 0.65f * far) * (1f - 0.5f * far), near = 1f - Smooth((d - c0 - 90f) / 220f);
                 // (a smooth |h|: the hollows near the track turn into lower banks, with no crease where h crosses 0)
                 if (near > 0f) h = Mathf.Lerp(h, (Mathf.Sqrt(h * h + 9f) - 3f) * 0.85f + 1.2f, near);
                 float off = h * wk * Smooth(e / 250f);
@@ -711,6 +907,70 @@ public static class RealWorld
         gDune = w; DuneStat = cnt + " cells " + lo.ToString("F0") + ".." + hi.ToString("F0") + " m";
     }
     public static string DuneStat = "";
+    // the dune land's colours from above (LandTexture, sty.dunes; refs/zandvoort, kept clearly green for Adi): dune grass,
+    // mossy hollows, shrub clumps (sea buckthorn, privet, creeping willow), blowout sand, the reed round the ponds; the noise
+    // levels below which there is shrub / above which sand
+    static Color DuneGrass = C(0.30f, 0.45f, 0.21f), DuneMoss = C(0.26f, 0.38f, 0.19f), DuneShrub = C(0.15f, 0.30f, 0.12f),
+                 DuneSand = C(0.74f, 0.70f, 0.58f), DuneReed = C(0.38f, 0.39f, 0.22f);
+    static float DuneShrubAt = 0.5f, DuneSandAt = 0.72f;
+    // the dune shrub clumps' share at a point (the dunes block's own noise: 1 in a clump, 0 on grass or sand)
+    static float DuneScrub(float x, float z)
+    {
+        int tk = Texel(x, z); if (tk < 0 || (lflag[tk] & 7) != 0) return 0f;
+        int kd = lid[tk] == 0 ? 0 : D.aKind[lid[tk] - 1]; if (kd != 0 && kd != 10) return 0f; // (clumps on dune grass only)
+        float nb = noiseTab[(((int)(z * 0.9f - 0.21f * x + 11f) & 255) << 8) + ((int)(x * 0.9f + 0.27f * z + 53f) & 255)];
+        float ns = noiseTab[(((int)(z * 0.45f + 0.3f * x + 71f) & 255) << 8) + ((int)(x * 0.45f - 0.25f * z + 29f) & 255)];
+        return Smooth((DuneShrubAt - ns) / 0.07f) * (1f - Smooth((nb - DuneSandAt) / 0.07f) * 0.8f);
+    }
+    // painted shadows on the dune land (Adi, Dec 14: every element's shadow along the sun): the ground offset towards the
+    // sun per metre of height, from the world sun (Sky.Setup sets RenderSettings.sun, time of day applied, before
+    // RealWorld.Build), and the shadow's strength (none at night or under a sun too high to cast one; capped at 3 x the
+    // height for a low sun). Load time only.
+    static float DuneSun(out Vector2 perM)
+    {
+        perM = Vector2.zero; var s = RenderSettings.sun; if (s == null || TimeOfDay.Night) return 0f; // (at night: the moon, no shadows)
+        Vector3 to = -s.transform.forward; float hor = Mathf.Sqrt(to.x * to.x + to.z * to.z);
+        if (to.y < 0.05f || hor < 0.05f) return 0f;
+        float len = Mathf.Min(hor / to.y, 3f);
+        perM = new Vector2(to.x / hor * len, to.z / hor * len);
+        return Mathf.Clamp01((s.intensity - 0.3f) / 0.8f);
+    }
+    const float DuneShade = 0.42f, DuneLit = 0.22f, ShrubH = 2.5f; // shade depth / lit-side gain in full sun; the shrubs' height (m)
+    // dune lakes (load time, LandTexture): 1 on the water's grid points, blurred ~16 m out over the banks, for the reed and
+    // willow belts round them (refs/zandvoort: every pond in the dunes sits in a ring of dense reed and scrub)
+    static float[] WaterNear()
+    {
+        int n = gnx * gnz; var w = new float[n]; var t = new float[n]; bool any = false;
+        for (int j = 0; j < gnz; j++)
+            for (int i = 0; i < gnx; i++)
+                if (KindAt(rx0 + i * B, rz0 + j * B, out _) == 5) { w[j * gnx + i] = 1f; any = true; }
+        if (!any) return null;
+        int r = Mathf.Max(1, Mathf.RoundToInt(10f / B));
+        for (int pass = 0; pass < 2; pass++)
+        {
+            for (int j = 0; j < gnz; j++) // along x
+            {
+                float acc = 0f; int row = j * gnx;
+                for (int i = -r; i <= r; i++) acc += w[row + Mathf.Clamp(i, 0, gnx - 1)];
+                for (int i = 0; i < gnx; i++)
+                {
+                    t[row + i] = acc / (2 * r + 1);
+                    acc += w[row + Mathf.Min(gnx - 1, i + r + 1)] - w[row + Mathf.Max(0, i - r)];
+                }
+            }
+            for (int i = 0; i < gnx; i++) // along z
+            {
+                float acc = 0f;
+                for (int j = -r; j <= r; j++) acc += t[Mathf.Clamp(j, 0, gnz - 1) * gnx + i];
+                for (int j = 0; j < gnz; j++)
+                {
+                    w[j * gnx + i] = acc / (2 * r + 1);
+                    acc += t[Mathf.Min(gnz - 1, j + r + 1) * gnx + i] - t[Mathf.Max(0, j - r) * gnx + i];
+                }
+            }
+        }
+        return w;
+    }
 
     // lowest of the circuit's ground at the point and four points round it (HeightField.Lowest takes 17 samples)
     static float Lowest(HeightField hf, float x, float z, float r)
@@ -754,7 +1014,10 @@ public static class RealWorld
                 int kind = KindAt(rx0 + i * B, rz0 + j * B, out int id);
                 if (kind != 5 || float.IsNaN(waterL[id - 1])) continue;
                 float target = waterL[id - 1] - 1.8f;
-                if (gGround[k] > target) gGround[k] = Mathf.Lerp(gGround[k], target, gW[k]);
+                // (the dune ponds right by the track, Zandvoort's Hugenholtz infield: the ramp's half weight left the bed
+                // above the water, a dark empty pit; past the circuit's own ground (c0) they are carved in full)
+                float cw = sty.dunes ? Mathf.Max(gW[k], Smooth((Dist(rx0 + i * B, rz0 + j * B) - c0 - 4f) / 10f)) : gW[k];
+                if (gGround[k] > target) gGround[k] = Mathf.Lerp(gGround[k], target, cw);
             }
     }
 
@@ -892,6 +1155,8 @@ public static class RealWorld
         if (!Active || !Ready) return;
         var sw = System.Diagnostics.Stopwatch.StartNew();
         bufs.Clear();
+        AerialSun(root); // (RealWorldAerial: the painted hedgerow trees' shadows fall away from the scene's sun)
+        LawnPrep();      // (the circuit's own grounds: Trees, LandTexture)
         // the tree atlas before any card: the cards' trimmed outlines come from it (EnvTex.Outline); tints as reviewed
         // (Environment.FixedTintRef)
         EnvTex.Foliage(); Environment.FixedTintRef = HasVegetation;
@@ -908,7 +1173,7 @@ public static class RealWorld
             VergeFloor(root); // (the forest-floor mask onto the verge, Ground.cginc)
             if (HasVegetation) { Outfield(); FarTrees(); Mark("outfield"); }
             ModelLib.Flush(root); Mark("models"); // (final heights, like the rest of RealWorld)
-            var land = LandTexture(); Mark("landtex");
+            var land = LandTexture(); Mark("landtex"); Timing += "[" + landSplit + "]  ";
             Emit(root, land); Mark("emit");
         }
         catch (System.Exception e) { Debug.LogError("RealWorld: " + e); }
@@ -925,6 +1190,7 @@ public static class RealWorld
     {
         Ready = false;
         gGround = gTop = gW = gCan = gEff = gFd = gFloor = gPlant = gDune = null; crowns.Clear(); lid = null; lflag = null; waterL = null; cStep = null; cDist = null; tbk = null;
+        tdHead = tdList = null; // (RealWorldAerial: the treetops' cells)
     }
 
     // ---------------------------------------------------------------- terrain
@@ -1186,7 +1452,7 @@ public static class RealWorld
             System.Array.Copy(D.lX, o, x, 0, n); System.Array.Copy(D.lZ, o, z, 0, n);
             n = WorldGeo.Simplify(x, z, n, 0.5f, false);
             int kind = D.lKind[l]; float half = Width(l) * 0.5f;
-            int col = kind <= 2 ? (kind == 2 && half < 3f ? 1 : 0) : kind == 3 ? 1 : kind == 4 ? 2 : 3;
+            int col = kind <= 2 ? (kind == 2 && half < 3f ? 1 : 0) : kind == 3 ? (sty.paleLanes ? 2 : 1) : kind == 4 ? 2 : 3;
             float period = col == 0 ? 12f : col == 1 ? 8f : col == 2 ? 6f : 9.6f;
             float lift = kind == 5 ? 0.16f : kind == 0 ? 0.13f : kind == 1 ? 0.12f : kind == 2 ? 0.11f : kind == 3 ? 0.10f : 0.08f;
             float u0 = col * 0.25f + 0.008f, u1 = col * 0.25f + 0.242f;
@@ -1500,7 +1766,7 @@ public static class RealWorld
         }
         float foot = hasGf ? gmin - 0.7f - (gmax - gmin) : baseY; // walls reach into the slope
         Color wall = WallColour(b, fPal, h1);
-        Color roofC = roof == 0 ? sty.flat * (0.9f + 0.15f * h2) : roof == 3 ? (h2 < 0.5f ? C(0.42f, 0.58f, 0.52f) : C(0.55f, 0.56f, 0.58f))
+        Color roofC = roof == 0 ? (sty.flats != null ? sty.flats[(int)(h2 * 7919f) % sty.flats.Length] : sty.flat) * (0.9f + 0.15f * h3) : roof == 3 ? (h2 < 0.5f ? C(0.42f, 0.58f, 0.52f) : C(0.55f, 0.56f, 0.58f))
                     : metal ? C(0.68f, 0.69f, 0.70f) * (0.88f + 0.16f * h1) : sty.tiles[(int)(h2 * 7919f) % sty.tiles.Length] * (0.92f + 0.12f * h1);
         roofC.a = 1f;
         var mb = dist > BuildingReach ? (skyMB ?? (skyMB = new MB())) : Buf(SBuild, Block(cx, cz), n * 40 + 160);
@@ -2057,15 +2323,16 @@ public static class RealWorld
         CardCrowns.Add(new Vector4(x, y + 0.3f * h - halfW, z, halfW / 0.3f));
     }
     // a woods cell (Trees' grid): its clump / gap density, young trees in a gap, now and then a tree out in front of the edge
+    static float woodsK = 1f; // Style.woodsTrees (Trees)
     static void Woods(int i, int j, int k, float x, float z, float d, float ef, ref float p, List<TCand> cand, System.Random rnd)
     {
         float cl = Clump(x, z); p *= cl; if (cl < 0.3f) WoodGaps++;
         if (cl < 0.4f) // a gap: dense young trees (the ground under them stays green: not marked planted)
         {
-            float py = 2.2f * (1f - cl / 0.4f); int n = (int)py + (rnd.NextDouble() < py - (int)py ? 1 : 0);
+            float py = 2.2f * (1f - cl / 0.4f) * woodsK; int n = (int)py + (rnd.NextDouble() < py - (int)py ? 1 : 0);
             for (int q = 0; q < n; q++) cand.Add(new TCand { x = x + ((float)rnd.NextDouble() - 0.5f) * B, z = z + ((float)rnd.NextDouble() - 0.5f) * B, pr = d, e = ef, src = 4 });
         }
-        if (ef < B && i > 0 && j > 0 && rnd.NextDouble() < 0.07)
+        if (ef < B && i > 0 && j > 0 && rnd.NextDouble() < 0.07 * woodsK)
         {
             var o = new Vector2(gEff[k - 1] - gEff[k + 1], gEff[k - gnx] - gEff[k + gnx]); // down the depth: out of the wood
             if (o.sqrMagnitude > 1e-4f)
@@ -2083,7 +2350,9 @@ public static class RealWorld
         thr2 = env.tree2 != TreeKind.None && env.tree2Share > 0f ? NoiseQ(env.tree2Share) : -1f;
         gPlant = new float[gnx * gnz];
         if (!HasVegetation) return; // (no vegetation in the data: Environment.Trees planted the usual ones)
-        int budget = TreeBudget; float reach = TreeReach, near = wallLat + (street ? 1.5f : 3f);
+        // (Style.treeShare / woodsTrees; shot-only tuning: atree= / awt= on the WebGL page, no query on the phone)
+        var tq = DebugShots.Query(); woodsK = DebugShots.GetF(tq, "awt", sty.woodsTrees);
+        int budget = (int)(TreeBudget * DebugShots.GetF(tq, "atree", sty.treeShare)); float reach = TreeReach, near = wallLat + (street ? 1.5f : 3f);
         var cand = new List<TCand>();
         for (int i = 0; i < D.tN; i++)
         {
@@ -2092,6 +2361,8 @@ public static class RealWorld
             cand.Add(new TCand { x = x, z = z, h = D.tH[i], pr = d - 150f, src = 0 });
         }
         var rnd = new System.Random(11);
+        copseT = sty.copses > 0f && cLawn != null ? new List<CopseT>() : null; copseStamps = null;
+        int unxT = 0, unzT = 0; float[] urbT = sty.urban ? UrbanMap(out unxT, out unzT) : null;
         for (int j = 0; j < gnz - 1; j++)
             for (int i = 0; i < gnx - 1; i++)
             {
@@ -2108,19 +2379,23 @@ public static class RealWorld
                     {
                         // rows of trees from the wood's edge to just past the first band (BandAt), thinning inwards
                         float ef = gEff[k]; src = 1;
-                        p = ef > BandAt + 6f ? 0f : (ef < 12f ? 1.3f : ef < 24f ? 0.8f : 0.45f) * (d < 150f ? Mathf.Max(1f, env.treeMul) : 1f) * (d < 200f ? 1f : 0.7f);
+                        p = ef > BandAt + 6f ? 0f : (ef < 12f ? 1.3f : ef < 24f ? 0.8f : 0.45f) * (d < 150f ? Mathf.Max(1f, env.treeMul) : 1f) * (d < 200f ? 1f : 0.7f) * woodsK;
                         if (!OldForest) { if (d > FarFrom + 40f) p = 0f; else if (p > 0f) Woods(i, j, k, x, z, d, ef, ref p, cand, rnd); } // (past FarFrom: the far tree lines)
                         break;
                     }
                     case 8: p = 0.45f; break;
-                    case 3: p = 0.16f; break;
-                    case 0: p = 0.05f; break;
+                    case 3: p = sty.resTrees > 0f && d < 400f ? sty.resTrees : 0.16f; break;
+                    case 0: p = d < 300f ? 0.05f : 0.05f * sty.openTrees; break; // (Style.openTrees: past 300 m; the lap and the drone shots keep theirs)
                     case 10: p = 0.08f; break;
                     case 2: p = 0.012f; break;
                     case 4: p = 0.03f; break;
                     case 6: p = env.tree == TreeKind.Scrub || env.tree2 == TreeKind.Scrub ? 0.12f : 0.02f; break;
                     default: p = 0f; break;
                 }
+                // a dense city (Monaco): its unbuilt, unpaved lots are gardens and pine groves (Adi: more trees; the
+                // photos: green between all the blocks), out to 350 m
+                if (urbT != null && p < 0.35f && d < 400f && (kind == 0 || kind == 2 || kind == 3 || kind == 6) && !Flagged(x, z)
+                    && UrbanAt(urbT, unxT, unzT, x, z) < 0.3f) { p = d < 150f ? 0.6f : 0.4f; src = 2; }
                 // gardens: trees round the buildings near the circuit (a house alone in a bare field looks dropped there)
                 if (p < 0.3f && d < 380f && !Flagged(x, z) && (Built(x + 9f, z) || Built(x - 9f, z) || Built(x, z + 9f) || Built(x, z - 9f))) { p = 0.4f; src = 2; }
                 // street circuits: the steep banks next to the track (terraces under the roads above, e.g. Monaco's Tabac) are
@@ -2205,17 +2480,21 @@ public static class RealWorld
                 woodFarD = Mathf.Max(woodFarD, d);
             }
             int nc = d > TwoCardsFrom ? 2 : cards; // far trees: two cards (LOD by distance)
-            if (d < 260f) crowns.Add(new Vector3(x, z, Mathf.Clamp(3.6f * sz, 2.5f, 7f))); // (the forest floor under it: FloorMask)
+            int crownAt = -1, tvAt = -1;
+            if (d < 260f) { crownAt = crowns.Count; crowns.Add(new Vector3(x, z, Mathf.Clamp(3.6f * sz, 2.5f, 7f))); } // (the forest floor under it: FloorMask)
             if (mdl && tk == TreeKind.Broadleaf && t.src != 4 && !mantle) // (a model is full grown: young and mantle trees stay cards)
             {
                 float edge = TrackDist(x, z, ModelLib.Reach + wallLat + 1f) - wallLat;
                 if (edge < ModelLib.Reach) { pend.Add(new MPend { x = x, y = y, z = z, edge = edge, sz = sz, lc = lc, nc = nc }); TreeCount++; continue; }
             }
-            var mb = Buf(STree, Block(x, z), 3 * Environment.CardVerts);
+            var mb = Buf(STree, Block(x, z), 3 * Environment.CardVerts); int v0 = mb.v.Count;
             Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), tk, sz, lc, rnd, nc);
-            if (d < 150f && tk != TreeKind.Scrub) TvCrown(x, y, z, bh * sz, HalfW(tk, sz));
+            if (d < 150f && tk != TreeKind.Scrub) { tvAt = CardCrowns.Count; TvCrown(x, y, z, bh * sz, HalfW(tk, sz)); }
+            // (Style.copses, RealWorldAerial.cs: the trees planted on open land are noted here and gathered into copses below)
+            if (copseT != null && t.src == 2 && t.h <= 0f) copseT.Add(new CopseT { mb = mb, v0 = v0, v1 = mb.v.Count, x = x, y = y, z = z, d = d, crown = crownAt, tv = tvAt });
             TreeCount++;
         }
+        if (copseT != null) Copses(wallLat + 3f);
         if (mdl)
         {
             pend.Sort((ma, mc) => ma.edge.CompareTo(mc.edge));
@@ -2243,7 +2522,7 @@ public static class RealWorld
     struct BandC { public float x, z, d, ox, oz; public int row; }
     static void Bands(System.Random rnd)
     {
-        float reach = TreeReach * 1.1f, ch = CanopyHeight(); int count = 0, cap = gfx <= 1 ? 2000 : 4000;
+        float reach = TreeReach * 1.1f, ch = CanopyHeight(); int count = 0, cap = (int)((gfx <= 1 ? 2000 : 4000) * sty.bandShare);
         float[] at = { BandAt, BandAt + 18f };
         bool all = !OldForest;
         var bc = all ? new List<BandC>() : null;
@@ -2834,10 +3113,14 @@ public static class RealWorld
         new Vector4(0.07f, 0.13f, 0.34f, 0f), new Vector4(0.55f, 0.05f, 0.04f, 0f), new Vector4(0.10f, 0.20f, 0.14f, 0f), new Vector4(0.58f, 0.50f, 0.38f, 0f),
     };
     static readonly float[] CarPaintW = { 0.13f, 0.12f, 0.11f, 0.09f, 0.09f, 0.09f, 0.08f, 0.07f, 0.09f, 0.07f, 0.03f, 0.03f };
-    static void CarParks()
+    // (paint: RealWorldAerial's Style.paintCars pass over the finished colour map, the same rows painted into it in every
+    // car park to the fog; it keeps no list and leaves the 3D cars' pass exactly as it was)
+    static void CarParks(Color32[] paintPx = null)
     {
-        CarCount = 0; int budget = CarBudget; if (budget <= 0 || D == null) return;
-        var cand = new List<PCar>();
+        bool painted = paintPx != null; float reachC = painted ? 2600f : 700f; int budget = CarBudget;
+        if (!painted) CarCount = 0;
+        if (budget <= 0 && !painted || D == null) return;
+        var cand = painted ? null : new List<PCar>();
         for (int p = 0; p < D.aN; p++)
         {
             int n = D.aCnt[p], o = D.aOff[p];
@@ -2853,7 +3136,7 @@ public static class RealWorld
             }
             if (mxx < rx0 || mnx > rx1 || mxz < rz0 || mnz > rz1) continue;
             float ccx = (mnx + mxx) * 0.5f, ccz = (mnz + mxz) * 0.5f;
-            if (Dist(ccx, ccz) > 700f + 0.5f * Mathf.Max(mxx - mnx, mxz - mnz)) continue;
+            if (Dist(ccx, ccz) > reachC + 0.5f * Mathf.Max(mxx - mnx, mxz - mnz)) continue;
             // the area's own frame: u along its longest side, v across; rows of cars (length along v) every 2.6 m in u,
             // in pairs (v = 2.6 and 7.6 m) with a 6.4 m aisle: a 16.6 m period
             float vx = -uz, vz = ux, half = 0.5f * Mathf.Sqrt((mxx - mnx) * (mxx - mnx) + (mxz - mnz) * (mxz - mnz));
@@ -2866,14 +3149,15 @@ public static class RealWorld
                     {
                         float x = ccx + ux * u + vx * vv, z = ccz + uz * u + vz * vv;
                         if (!CarSpot(x, z, p, ux, uz, vx, vz)) continue;
-                        float d = Dist(x, z); if (d < 20f || d > 700f) continue;
+                        float d = Dist(x, z); if (d < 20f || d > reachC) continue;
                         // empty bays, in stretches (the huge lots fill less: a race-day overflow field is never full)
                         if (Noise(x / 45f, z / 45f, 17) * 0.6f + Hash((int)(x * 3.1f), (int)(z * 2.7f)) * 0.4f < (area > 200000f ? 0.5f : 0.32f)) continue;
+                        if (painted) { PaintCar(paintPx, x, z, vx, vz); continue; } // (all of them: a 3D car stands over its own)
                         cand.Add(new PCar { x = x, z = z, d = d, ax = vx, az = vz, flip = (byte)row });
                     }
                 }
         }
-        if (cand.Count == 0) return;
+        if (painted || cand.Count == 0) return;
         cand.Sort((a, b) => a.d.CompareTo(b.d));
         var rnd = new System.Random(57);
         for (int q = 0; q < cand.Count && CarCount < budget; q++)
@@ -2953,6 +3237,7 @@ public static class RealWorld
         if (street) return;
         float reach = TreeReach, near = wallLat + 14f;
         var rnd = new System.Random(29); var cand = new List<OCand>();
+        copseT = sty.copses > 0f && cLawn != null ? new List<CopseT>() : null; // (Style.copses: the lone bushes, RealWorldAerial.cs)
         for (int j = 1; j < gnz - 1; j++)
             for (int i = 1; i < gnx - 1; i++)
             {
@@ -3003,6 +3288,10 @@ public static class RealWorld
         foreach (var c in cand)
         {
             if (OutfieldCount >= budget) break;
+            // (Style.bushes < 1: lone bushes past 150 m are left out, but each one still takes its random numbers and its
+            // place in the budget, so every other plant, the verge's baked shade and the meshes' blocks stay exactly as
+            // before: only fewer triangles)
+            bool drop = c.k == 2 && sty.bushes < 1f && c.d > 150f && Hash((int)(c.x * 3.7f), (int)(c.z * 2.9f) + 401) >= sty.bushes;
             int n = c.k == 0 ? 2 : 1;
             for (int q = 0; q < n; q++)
             {
@@ -3014,7 +3303,7 @@ public static class RealWorld
                 if (RoadOrBuilt(x, z) || RoadOrBuilt(x + clr, z) || RoadOrBuilt(x - clr, z) || RoadOrBuilt(x, z + clr) || RoadOrBuilt(x, z - clr)) continue;
                 if (!Environment.Free(x, z, clr)) continue;
                 float y = Mathf.Min(Ground(x, z), MeshY(x, z)) - 0.35f;
-                var mb = Buf(STree, Block(x, z), 3 * Environment.CardVerts);
+                var mb = drop ? (dropMB ?? (dropMB = new MB())) : Buf(STree, Block(x, z), 3 * Environment.CardVerts);
                 bool tree = c.k == 1 || c.k == 3;
                 float sz; Color lc;
                 if (tree)
@@ -3034,13 +3323,20 @@ public static class RealWorld
                     // hedges a little denser and darker than the lone bushes
                     sz = c.k == 0 ? 0.95f + 0.4f * (float)rnd.NextDouble() : 0.7f + 0.7f * (float)rnd.NextDouble();
                     lc = Color.Lerp(env.leaf, env.leaf2, (float)rnd.NextDouble()).linear * (c.k == 0 ? 0.85f : 1f);
+                    int v0 = mb.v.Count;
                     Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y + 0.15f, z), TreeKind.Scrub, sz, lc, rnd, 2);
-                    Stamp(x, z, 1.7f * sz);
+                    if (drop) { mb.v.Clear(); mb.n.Clear(); mb.uv.Clear(); mb.uv2.Clear(); mb.col.Clear(); mb.tri.Clear(); }
+                    // (Style.copses, RealWorldAerial.cs: a lone bush is noted, to stand at a copse's rim; its stamp follows it)
+                    else if (copseT != null && c.k == 2) copseT.Add(new CopseT { mb = mb, v0 = v0, v1 = mb.v.Count, x = x, y = y, z = z, d = c.d, crown = -1, tv = -1, stamp = 1.7f * sz, bush = true });
+                    else Stamp(x, z, 1.7f * sz);
                 }
                 OutfieldCount++;
             }
         }
+        if (copseT != null) Copses(wallLat + 3f);
+        dropMB = null;
     }
+    static MB dropMB; // (Style.bushes: the dropped bushes' cards go here and are thrown away)
 
     // ---------------------------------------------------------------- far tree lines
     // Beyond the card trees' reach the woods were flat dark ground, so the horizon past the open fields was a bare line.
@@ -3058,7 +3354,7 @@ public static class RealWorld
         if (street) { if (!NoHillTrees) HillTrees(); return; } // (a street circuit: no wood edges facing it; its hills instead)
         if (gEff == null) return;
         float from = FarFrom, to = Mathf.Min(RenderSettings.fogEndDistance * 1.02f, gfx <= 1 ? 1500f : 2300f);
-        int cap = gfx <= 1 ? 800 : gfx == 2 ? 1400 : gfx == 3 ? 2200 : 3000;
+        int cap = (int)((gfx <= 1 ? 800 : gfx == 2 ? 1400 : gfx == 3 ? 2200 : 3000) * sty.farShare);
         float ch = CanopyHeight(), cx = (bbX0 + bbX1) * 0.5f, cz = (bbZ0 + bbZ1) * 0.5f, keep = Mathf.Min(1f, 1.25f * B / 16f);
         var rnd = new System.Random(41); var cand = new List<FCand>();
         const float L = 8f;
@@ -3285,10 +3581,12 @@ public static class RealWorld
 
     static Texture2D LandTexture()
     {
+        landSplit = ""; landSw.Restart();
         Tables();
         bool green = EnvTex.IsGreen(env.grass);
         Color grass = (green ? new Color(env.grass.r * 1.12f, env.grass.g * 1.08f, env.grass.b * 0.95f) : env.grass).linear;
         Color dry = env.dry.linear, soil = env.soil.linear;
+        AerialGrass(ref grass, ref dry); // (RealWorldAerial.cs: natLand)
         Color dryK = new Color(dry.r / Mathf.Max(grass.r, 1e-3f), dry.g / Mathf.Max(grass.g, 1e-3f), dry.b / Mathf.Max(grass.b, 1e-3f));
         int na = D.aN; var pc = new Color[na + 1]; var pa = new byte[na + 1];
         pc[0] = grass; pa[0] = 85;
@@ -3301,6 +3599,11 @@ public static class RealWorld
         // reach) the woods are seen from above, across a valley: treetops (dark crowns, the crown detail of alpha 255), not
         // bare brown leaf litter (Spa's Raidillon hill and Spielberg's slopes read as ploughed fields)
         float canFrom = BandAt + 8f;
+        int unx = 0, unz = 0; float[] urb = sty.urban ? UrbanMap(out unx, out unz) : null;
+        bool aer = AerialBegin(); // (RealWorldAerial.cs: roof prints, gardens, fields, woods; per circuit Style)
+        LandLap("prep");
+        float[] wnear = sty.dunes ? WaterNear() : null;
+        Vector2 sunM = Vector2.zero; float sunK = sty.dunes ? DuneSun(out sunM) : 0f; // (dune shrub clumps: lit / shaded along the sun)
         for (int j = 0; j < lnz; j++)
         {
             float z = rz0 + (j + 0.5f) * lcz; int nz1 = ((int)(z * 0.2f) & 255) << 8, nz2 = ((int)(z * 0.031f + 41f) & 255) << 8;
@@ -3312,6 +3615,15 @@ public static class RealWorld
                 Color c = pc[id]; byte a = pa[id];
                 if (kind == 7 && !street && Steep(x, z)) { kind = 0; c = grass; a = 85; }
                 float n1 = noiseTab[nz1 + ((int)(x * 0.2f) & 255)], n2 = noiseTab[nz2 + ((int)(x * 0.031f + 97f) & 255)];
+                // (pale gravel car parks, Texas: worn grass between the lanes in ~5 m patches, more of it on the far lots)
+                if (kind == 7 && sty.paleLots) c = Color.Lerp(c, grass * 0.92f, 0.45f * Smooth((n1 - 0.42f) / 0.22f) * (0.6f + 0.4f * n2));
+                // (and a pond's edge where its bed stays above the water, so no water is drawn there: a reed bed, not the
+                // water's dark colour on dry ground, which read as a dark stair-stepped pit)
+                if (sty.dunes && kind == 5 && !float.IsNaN(waterL[id - 1]) && Ground(x, z) > waterL[id - 1] + 0.05f)
+                {
+                    c = Color.Lerp(DuneReed.linear, DuneShrub.linear, Smooth((n1 - 0.35f) / 0.3f)) * (0.85f + 0.3f * n1);
+                    a = 255; // (kind stays 5: none of the land passes below paints over it)
+                }
                 if (kind == 0 || kind == 3 || kind == 8 || kind == 10)
                 {
                     // (mown lawns and verges, kinds 0 / 8: a third of the dry patching; real Monza verges are evenly lush)
@@ -3336,13 +3648,18 @@ public static class RealWorld
                             cw = Mathf.Max(Smooth((ef - canFrom) / 16f), Smooth(ef / 10f) * (1f - pl));
                         }
                     }
-                    if (cw > 0f) fl = Color.Lerp(fl, Color.Lerp(leafA, leafB, env.tree2Share * n2) * (1.0f + 0.22f * n1), cw);
+                    Color cr = sty.woods > 0f ? Crowns(x, z) * sty.woods : default; // (RealWorldAerial.cs)
+                    if (sty.woods > 0f) fl = Color.Lerp(fl, cr * 0.8f, sty.floorCrowns);
+                    if (cw > 0f) fl = Color.Lerp(fl, sty.woods > 0f ? cr : Color.Lerp(leafA, leafB, env.tree2Share * n2) * (1.0f + 0.22f * n1), cw);
                     c = Color.Lerp(c, fl, fm);
                     if (fm > 0.35f && a < 170) a = 170;
                     if (fm > 0.35f && cw > 0.5f) a = 255;
                 }
                 // under hedges, copses and bushes (Outfield): their shade and rough, uncut grass
-                if ((lflag[k] & 4) != 0 && kind != 1) { c *= 0.74f; if (a < 170) a = 170; }
+                // (the dunes: the shrub's own crown, dark green with the crown detail, so from above each bush reads as a
+                // round shrub and not as a thin dark card over bare grass)
+                if ((lflag[k] & 4) != 0 && kind != 1 && sty.dunes) { c = Color.Lerp(c * 0.74f, Color.Lerp(leafA, leafB, n1) * 1.15f, 0.75f); a = 255; }
+                else if ((lflag[k] & 4) != 0 && kind != 1) { c *= 0.74f; if (a < 170) a = 170; }
                 // large lawns: slow lush / thin drift (~120 m) so a big field is never one flat tone
                 else if (kind == 0 || kind == 8)
                 {
@@ -3357,43 +3674,111 @@ public static class RealWorld
                     float dw = gDune != null ? Mathf.Min(1f, Bilinear(gDune, x, z) * 1.4f) : gW != null ? Bilinear(gW, x, z) : 1f;
                     if (dw > 0.01f)
                     {
-                        float sandy = Smooth((n2 - 0.58f) / 0.18f) * 0.75f + Smooth((n1 - 0.7f) / 0.2f) * 0.25f;
-                        Color dc = Color.Lerp(C(0.42f, 0.48f, 0.34f).linear * (0.86f + 0.28f * n1), C(0.78f, 0.72f, 0.56f).linear, sandy);
-                        // sea buckthorn and creeping willow: dark, dense shrub patches in the hollows between the marram
+                        // (refs/zandvoort, from above: a mosaic of grey-green dune grass, dark green shrub in clumps, mossy
+                        // hollows, and pale sand only in small blowouts and on the mapped sand. It was sand wherever the
+                        // ~1 km noise n2 peaked: half the dune field one khaki-yellow plain)
+                        float nb = noiseTab[(((int)(z * 0.9f - 0.21f * x + 11f) & 255) << 8) + ((int)(x * 0.9f + 0.27f * z + 53f) & 255)]; // (~35 m cells)
+                        float sandy = kind == 6 ? 0.8f + 0.2f * n1 : Smooth((nb - DuneSandAt) / 0.07f) * 0.8f;
+                        Color dc = Color.Lerp(DuneGrass.linear * (0.86f + 0.28f * n1), DuneSand.linear, sandy);
+                        // grey moss and low heath in the hollows: a darker, browner green between the grass and the shrub
+                        float moss = Smooth((0.42f - nb) / 0.1f) * (1f - sandy) * 0.55f;
+                        dc = Color.Lerp(dc, DuneMoss.linear * (0.9f + 0.2f * n1), moss);
+                        // sea buckthorn, privet and creeping willow: dark, dense shrub patches between the marram
                         // (the map's crown detail, alpha 255, gives them a bushy texture; no extra triangles). Their own finer
                         // noise (rotated, ~70 m cells with 35 / 18 m octaves) so they read as clumps of 20-60 m, not as whole
-                        // hillsides (n2's cells are ~1 km)
+                        // hillsides (n2's cells are ~1 km); about a third of the dunes, as in the photos
                         float ns = noiseTab[(((int)(z * 0.45f + 0.3f * x + 71f) & 255) << 8) + ((int)(x * 0.45f - 0.25f * z + 29f) & 255)];
-                        float scrub = Smooth((0.43f - ns) / 0.07f) * (1f - sandy);
-                        dc = Color.Lerp(dc, C(0.21f, 0.27f, 0.13f).linear * (0.85f + 0.3f * n1), scrub * 0.9f);
-                        c = Color.Lerp(c, dc, dw * 0.85f); if (a < 170) a = 170;
-                        if (scrub * dw > 0.5f) a = 255;
+                        float scrub = Smooth((DuneShrubAt - ns) / 0.07f) * (1f - sandy);
+                        dc = Color.Lerp(dc, DuneShrub.linear * (0.85f + 0.3f * n1), scrub * 0.92f);
+                        // along the load's sun (as LandShadowPrint's tree and house shadows and Style.crownSun's crowns): a clump
+                        // towards the sun and not here = its shadow on the grass or sand beside it; here and not towards
+                        // the sun = the clump's sunlit side. One lookup at the shrubs' height, load time only
+                        if (sunK > 0f)
+                        {
+                            float sd = DuneScrub(x + sunM.x * ShrubH, z + sunM.y * ShrubH) - scrub;
+                            dc *= sd > 0f ? 1f - DuneShade * sunK * sd : 1f - DuneLit * sunK * sd;
+                        }
+                        c = Color.Lerp(c, dc, dw * 0.9f); if (a < 170) a = 170;
+                        if (scrub * dw > 0.45f) a = 255;
+                    }
+                }
+                // the dune lakes' banks (Zandvoort): reed and willow scrub in a belt ~10 m wide round every pond, olive and
+                // dark green in clumps, with the crown detail (was bare dune grass down to the water's edge)
+                if (wnear != null && kind != 5 && (lflag[k] & 3) == 0)
+                {
+                    float wn = Bilinear(wnear, x, z);
+                    if (wn > 0.03f)
+                    {
+                        float rb = Smooth((wn - 0.04f) / 0.22f) * Bilinear(gW, x, z);
+                        Color reed = Color.Lerp(DuneReed.linear, DuneShrub.linear, Smooth((n1 - 0.35f) / 0.3f)) * (0.85f + 0.3f * n1);
+                        c = Color.Lerp(c, reed, rb * 0.9f);
+                        if (rb > 0.45f) a = 255; else if (rb > 0.1f && a < 170) a = 170;
+                    }
+                }
+                // a dense city (Monaco): the land between its buildings that the map leaves blank (or calls residential) is
+                // streets, squares, courtyards and pavements, not dry grass (the aerial view read as an empty khaki plain
+                // round the track). Paved where the blocks stand close (UrbanMap: footprint share round the texel), the
+                // mapped parks and gardens stay green. Colour map only: nothing more is drawn
+                bool paved = false;
+                if (urb != null && (id == 0 || kind == 3 || kind == 6))
+                {
+                    // (and the first ~60 m off a street circuit: the town's streets and squares, whatever the map leaves out)
+                    float u = Smooth((UrbanAt(urb, unx, unz, x, z) - 0.06f) / 0.1f);
+                    if (street && u < 1f)
+                    {
+                        float nr = Smooth((60f - Dist(x, z)) / 25f);
+                        if (nr > 0f)
+                        {
+                            // (not the steep banks: those stay maquis and garden terraces, below)
+                            float sx = Ground(x + 4f, z) - Ground(x - 4f, z), sz2 = Ground(x, z + 4f) - Ground(x, z - 4f);
+                            nr *= 1f - Smooth((Mathf.Sqrt(sx * sx + sz2 * sz2) * 0.125f - 0.2f) / 0.2f);
+                            u = Mathf.Max(u, nr);
+                        }
+                    }
+                    if (u > 0f)
+                    {
+                        // light limestone paving and pale concrete, asphalt lanes and darker worn patches (n1 ~5 m, n2 slow)
+                        float pv = Smooth((n2 - 0.45f) / 0.2f);
+                        // (grey, not beige: Adi, from above the warm stone read as yellow ground)
+                        Color pc0 = Color.Lerp(C(0.42f, 0.42f, 0.43f).linear, C(0.60f, 0.60f, 0.59f).linear, pv) * (0.9f + 0.18f * n1);
+                        c = Color.Lerp(c, pc0, u);
+                        if (u > 0.5f) { a = 0; paved = true; }
                     }
                 }
                 // street circuits (Monaco): steep unbuilt slopes are maquis (dark green scrub over pale limestone), not bare
                 // beige ground: the banks over the track and the hills behind the town (load time only)
-                if (street && kind == 0 && (lflag[k] & 2) == 0) // (road margins too: the road meshes cover the road itself)
+                if (street && (kind == 0 || sty.urban && (kind == 2 || kind == 6)) && !paved && (lflag[k] & 2) == 0) // (road margins too: the road meshes cover the road itself)
                 {
                     float sx = Ground(x + 4f, z) - Ground(x - 4f, z), sz2 = Ground(x, z + 4f) - Ground(x, z - 4f);
                     float st = Smooth((Mathf.Sqrt(sx * sx + sz2 * sz2) * 0.125f - 0.28f) / 0.25f);
+                    // (a dense city: its unbuilt, unpaved lots are gardens under umbrella pines and maquis, flat or not;
+                    // the aerial photos show dark green between the blocks, never bare khaki ground)
+                    if (sty.urban) st = Mathf.Max(st, 0.8f);
                     if (st > 0f)
                     {
                         // (patchy: ~40 % pale limestone shows between the scrub, and the scrub a dusty grey-green, not lawn)
-                        float sc = st * Smooth((0.35f * n1 + 0.65f * n2 - 0.42f) / 0.3f);
+                        float sc = sty.urban ? st * Smooth((0.6f * n1 + 0.4f * n2 - 0.18f) / 0.22f) // (clumps ~5-40 m, not km-wide blobs; mostly covered)
+                                             : st * Smooth((0.35f * n1 + 0.65f * n2 - 0.42f) / 0.3f);
                         Color mq = Color.Lerp(leafA, leafB, n1) * (0.8f + 0.2f * n2);
                         float mg = (mq.r + mq.g + mq.b) * (1f / 3f);
-                        mq = Color.Lerp(mq, new Color(mg, mg, mg), 0.3f);
+                        mq = Color.Lerp(mq, new Color(mg, mg, mg), sty.urban ? 0.1f : 0.3f);
                         c = Color.Lerp(c, mq, sc * 0.8f);
                         if (sc > 0.4f && a < 170) a = 170;
+                        if (sty.urban && sc > 0.6f) a = 255; // (crowns seen from above: the map's canopy detail)
                     }
                 }
+                if (aer) Aerial(k, i, j, x, z, kind, id, n1, n2, ref c, ref a);
                 float bright = 0.9f + 0.2f * n1;
                 float e = Mathf.Min(Mathf.Min(x - rx0, rx1 - x), ez);
                 if (e < 150f) { float u = e / 150f; c = Color.Lerp(grass, c, u); if (u < 0.5f) a = 85; }
                 px[k] = new Color32(S(c.r * bright), S(c.g * bright), S(c.b * bright), a);
             }
         }
+        if (aer) AerialEnd();
+        LandLap("texels");
         SoftEdges(px, lnx, lnz);
+        LandLap("soft");
+        if (aer) AerialOverlay(px); // (crisp, after the blur: hedgerows, their trees, painted cars)
         var tex = new Texture2D(lnx, lnz, TextureFormat.RGBA32, true, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, name = "RealLand" };
         tex.SetPixels32(px);
         // Every level: GPU-compressed (ETC2 / DXT5, 8 bits per texel instead of 32: 1280^2 = 2.2 MB instead of 8.7 MB, High's
@@ -3402,28 +3787,43 @@ public static class RealWorld
         // (High used to keep the exact RGBA32 map: gap list P3. Compress is load-time only, ~100 ms more at 2048^2.)
         if (SystemInfo.SupportsTextureFormat(TextureFormat.ETC2_RGBA8) || SystemInfo.SupportsTextureFormat(TextureFormat.DXT5)) { tex.Apply(true, false); tex.Compress(true); tex.Apply(false, true); }
         else tex.Apply(true, true);
+        LandLap("upload");
         return tex;
     }
     // load time: feather the land-use polygon edges (a [1 2 1] blur across and along, ~3-6 m) so a lawn of another tone
     // never shows as a hard-edged rectangle; colour only, and paved texels (alpha 0: roads, car parks) neither blur nor
     // bleed into the grass. The alpha (detail kind) stays exact.
+    // (in place: across each row with the texel before kept aside, then down the map with two rows kept aside; the same
+    // pixels as the old copy-and-back version without its second full map, 16 MB on High, that a WebGL heap never gives back)
     static void SoftEdges(Color32[] px, int nx, int nz)
     {
-        var tmp = new Color32[px.Length];
-        for (int pass = 0; pass < 2; pass++)
+        for (int j = 0; j < nz; j++)
         {
-            var src = pass == 0 ? px : tmp; var dst = pass == 0 ? tmp : px;
-            int dx = pass == 0 ? 1 : nx, len = pass == 0 ? nx : nz;
-            for (int k = 0; k < px.Length; k++)
+            int w = j * nx; Color32 prev = default(Color32);
+            for (int i = 0; i < nx; i++)
             {
-                var c = src[k]; dst[k] = c;
+                int k = w + i; var c = px[k]; var left = prev; prev = c;
                 if (c.a == 0) continue;
-                int pos = pass == 0 ? k % nx : k / nx;
-                int r = c.r * 2, g = c.g * 2, b = c.b * 2, w = 2;
-                if (pos > 0) { var q = src[k - dx]; if (q.a != 0) { r += q.r; g += q.g; b += q.b; w++; } }
-                if (pos < len - 1) { var q = src[k + dx]; if (q.a != 0) { r += q.r; g += q.g; b += q.b; w++; } }
-                dst[k] = new Color32((byte)((r + w / 2) / w), (byte)((g + w / 2) / w), (byte)((b + w / 2) / w), c.a);
+                int r = c.r * 2, g = c.g * 2, b = c.b * 2, n = 2;
+                if (i > 0 && left.a != 0) { r += left.r; g += left.g; b += left.b; n++; }
+                if (i < nx - 1) { var q = px[k + 1]; if (q.a != 0) { r += q.r; g += q.g; b += q.b; n++; } }
+                px[k] = new Color32((byte)((r + n / 2) / n), (byte)((g + n / 2) / n), (byte)((b + n / 2) / n), c.a);
             }
+        }
+        var up = new Color32[nx]; var cur = new Color32[nx];
+        for (int j = 0; j < nz; j++)
+        {
+            int w = j * nx; System.Array.Copy(px, w, cur, 0, nx);
+            for (int i = 0; i < nx; i++)
+            {
+                var c = cur[i];
+                if (c.a == 0) continue;
+                int k = w + i, r = c.r * 2, g = c.g * 2, b = c.b * 2, n = 2;
+                if (j > 0) { var q = up[i]; if (q.a != 0) { r += q.r; g += q.g; b += q.b; n++; } }
+                if (j < nz - 1) { var q = px[k + nx]; if (q.a != 0) { r += q.r; g += q.g; b += q.b; n++; } }
+                px[k] = new Color32((byte)((r + n / 2) / n), (byte)((g + n / 2) / n), (byte)((b + n / 2) / n), c.a);
+            }
+            var t = up; up = cur; cur = t;
         }
     }
     // colour (linear albedo) and ground detail of a land-use polygon (alpha: 0 paved, 85 grass, 170 rough, 255 canopy)
@@ -3433,15 +3833,18 @@ public static class RealWorld
         switch (kind)
         {
             case 0: c = grass; a = 85; break;
-            case 1: c = Color.Lerp(env.leaf.linear * 0.55f, soil, 0.35f); a = 170; break;
+            case 1: // (Style.floorCrowns 1: crowns right up to the edge, so the polygon's own colour, which shows where the
+                    // floor mask feathers out at the wood's edge, is the canopy too, not a brown rim)
+                c = sty.woods > 0f && sty.floorCrowns >= 1f ? env.leaf.linear * (0.8f * sty.woods) : Color.Lerp(env.leaf.linear * 0.55f, soil, 0.35f); a = 170; break;
             case 2:
+                if (sty.fields != null) { c = sty.fields[(int)(h * 7919f) % sty.fields.Length].linear; if (sty.natLand) c = EnvTex.GroundMean(c); a = 170; break; } // (Style.fields, RealWorldAerial.cs)
                 c = h < 0.3f ? dry : h < 0.5f ? C(0.62f, 0.52f, 0.30f).linear : h < 0.7f ? C(0.40f, 0.31f, 0.22f).linear : h < 0.9f ? grass * 1.05f : C(0.55f, 0.55f, 0.36f).linear;
                 a = 170; break;
             case 3: c = Color.Lerp(grass, C(0.46f, 0.45f, 0.43f).linear, 0.45f); a = 85; break;
             case 4: c = C(0.52f, 0.51f, 0.49f).linear; a = 0; break;
             case 5: c = C(0.12f, 0.17f, 0.18f).linear; a = 0; break;
             case 6: c = Color.Lerp(C(0.72f, 0.65f, 0.50f).linear, soil, 0.4f); a = 170; break;
-            case 7: c = C(0.36f, 0.36f, 0.37f).linear; a = 0; break;
+            case 7: c = sty.paleLots ? C(0.55f, 0.55f, 0.53f).linear : C(0.36f, 0.36f, 0.37f).linear; a = 0; break;
             case 8: c = grass * 1.02f; a = 85; break; // (was 1.06: a lighter lawn rectangle between run-off and Armco)
             case 9: c = C(0.56f, 0.53f, 0.49f).linear; a = 170; break;
             case 10: c = C(0.30f, 0.36f, 0.22f).linear; a = 85; break;
@@ -3460,7 +3863,7 @@ public static class RealWorld
         {
             var m = new Material(sh) { mainTexture = EnvTex.LandDetail(), name = "RealLand" };
             m.EnableKeyword("F2_LAND");
-            m.SetTexture("_LandTex", landTex); m.SetTexture("_LandMacro", EnvTex.LandMacro());
+            m.SetTexture("_LandTex", landTex); m.SetTexture("_LandMacro", EnvTex.LandMacro(RenderSettings.sun != null ? -RenderSettings.sun.transform.forward : Vector3.up)); // (crowns lit from the sun)
             m.SetVector("_LandRect", new Vector4(rx0, rz0, 1f / w, 1f / h));
             m.SetFloat("_DetailScale", 1f / 4.5f);
             return m;

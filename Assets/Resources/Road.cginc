@@ -39,7 +39,7 @@
 // Pit road (ROAD_PIT, RoadPit.shader: the pit lane and its entry / exit roads, Trackside.PitSurface): the same asphalt,
 // with uv0 = the track's own coordinates (lateral, metres along the lap: the sharp shadow mask and the bake's split are
 // in track space) and uv4 = the pit road's own (lateral from its centre, metres along it, its half width, line flags);
-// white lines on both edges (the inner one only once the road has left the track), the lane's divider; no kerbs, no
+// white lines on both edges (the inner one the track's edge line while the road lies on the track), the lane's divider; no kerbs, no
 // grid, no start line, no tyre-mark pairs. The Road variants compile exactly as before (HW = _HalfWidth).
 // (float-only rule: no step() or compares on half values; FXC miscompiles them for GLES3 / Vulkan.)
 #ifndef F2_ROAD_INCLUDED
@@ -457,9 +457,10 @@ fixed4 frag (v2f i) : SV_Target
     // ---- painted lines: white edge lines 0.15..0.40 m in from each edge
     half paint = Band(abs(lat), HW - 0.40, HW - 0.15, wl);
 #ifdef ROAD_PIT
-    // pit road: its inner edge's line only once it has left the track; along the lane the divider between the fast
-    // lane and the working lane, 0.10..0.35 m past its centre (where the ramps' outer lines run into it)
-    paint = max(paint * edgeK, Band(lat, 0.10, 0.35, wl) * (half)onLane);
+    // pit road: both edges' lines all along (the inner one is the track's edge line while the road lies on the track,
+    // then the pit entry / exit line: Trackside.RampVis); along the lane the divider between the fast lane and the
+    // working lane, 0.10..0.35 m past its centre (where the ramps' outer lines run into it)
+    paint = max(paint, Band(lat, 0.10, 0.35, wl) * (half)onLane);
     half gridM = 0.0;
 #else
     // start/finish line just past track point 0

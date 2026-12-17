@@ -1,5 +1,5 @@
 // Progression.cs — Phase 2 driver progression (offline, kept in PlayerPrefs by MenuProfile, MenuDriver.cs):
-//  * Safety rating (SR) 0-100, grade S >= 90, A >= 75, B >= 60, C >= 45, D >= 30, else E. A new driver starts at 70.
+//  * Safety rating (SR) 0-100, grade S6 >= 90, S5 >= 75, S4 >= 60, S3 >= 45, S2 >= 30, else S1. A new driver starts at 70 (S4).
 //    It is an exponential moving average over the race distance: every clean sector pulls the rating a small share
 //    of the way to 100 (SectorPull, about 2 % of the gap per clean lap) and a clean race a little more (CleanRacePull);
 //    incidents take fixed points off (Pen*). So recent driving weighs most, a driver earns a bad race back with clean
@@ -11,6 +11,9 @@
 //    level L -> L + 1 needs 250 + 70 (L - 1)^1.15 XP (rounded to 10): 250, 320, 410 ... level 2 after one or two
 //    races (~400 XP each), ~1100 XP per level at 10, ~3000 at 25; capped at level 100 (~650k XP in all).
 //    The race's XP is multiplied by the difficulty (CareerDifficulty.cs: Easy x0.8 ... Master x2; WithDifficulty).
+//    The result's share (finish, place, win / podium, overtakes, pole, fastest lap) goes with the race length (LengthXp: laps / 5),
+//    a race with no rivals pays half (SoloXp) and raises no safety, a multiplayer room race gives no XP here (its
+//    server does) and no driver rating (Dec 17).
 //  * Driver rating (GT-style DR, E D C B A A+ from points, an Elo against the field): DriverRating.cs.
 // RaceProgress: one race's live tally (GameManagerProgress.cs). RaceOutcome: what the results page shows (strings
 // built once). Nothing here allocates per frame.
@@ -40,15 +43,22 @@ public static class Progression
     public const int XpFinish = 100, XpPerLap = 20, XpPerPlace = 15, XpWin = 150, XpPodium = 60;
     public const int XpOvertake = 25, MaxOvertakes = 10, XpCleanLap = 15, XpPole = 80, XpFastest = 50;
 
+    // the race's length: the result's XP (finish, place, win / podium, overtakes, pole, fastest lap) x laps / 5, 0.25 .. 2.5
+    // (Dec 17, Adi: a 1-lap sprint paid ~5x the XP a minute of a 10-lap race; now about the same a minute: P5 of 11,
+    // 3 passes, clean, Medium: 1 lap ~100 XP, 5 laps ~440, 10 laps ~880, ~50 XP a minute). Laps and clean laps count per lap.
+    public const float SoloXp = 0.5f;   // a race with no rivals: half the XP, and the safety rating does not go up
+    public static float LengthXp(int laps) => Mathf.Clamp(laps / 5f, 0.25f, 2.5f);
+
     // XP scaled by the difficulty's multiplier (harder = more XP)
     public static int WithDifficulty(int xp, float mult) => Mathf.RoundToInt(xp * Mathf.Clamp(mult, 0.5f, 3f));
 
-    public static readonly string[] Grades = { "S", "A", "B", "C", "D", "E" };
+    // (Dec 13: numbered, S6 the safest down to S1, so they never read like the driver rating's letters; more = safer)
+    public static readonly string[] Grades = { "S6", "S5", "S4", "S3", "S2", "S1" };
     public static int GradeOf(float sr) => sr >= 90f ? 0 : sr >= 75f ? 1 : sr >= 60f ? 2 : sr >= 45f ? 3 : sr >= 30f ? 4 : 5;
-    // S A B green (good), C neutral, D E amber (warning)
+    // S6 S5 S4 green (good), S3 neutral, S2 S1 amber (warning)
     public static Color GradeColor(int g) => g <= 2 ? UiKit.Good : g == 3 ? UiKit.TextCol : UiKit.Warn;
-    // the grades worst -> best, as GT lists them (E D C B A S; index = 5 - grade)
-    public static readonly string[] GradesUp = { "E", "D", "C", "B", "A", "S" };
+    // the grades worst -> best (S1 .. S6; index = 5 - grade)
+    public static readonly string[] GradesUp = { "S1", "S2", "S3", "S4", "S5", "S6" };
     static readonly float[] GradeFloor = { 90f, 75f, 60f, 45f, 30f, 0f };
     // share of the way from the grade's floor to the next grade (1 at S)
     public static float GradeFrac(float sr)
@@ -102,6 +112,7 @@ public static class Progression
 public sealed class RaceProgress
 {
     public readonly float weight, srStart;
+    public bool solo;   // no rivals: clean driving does not raise the rating (incidents still cost)
     public float sr;
     public int cleanSectors, cleanLaps, laps, overtakes, offTracks, cuts, barriers, contacts, rams, hitsTaken;
     public float gainSectors, gainClean, lossOff, lossCut, lossBarrier, lossContact, lossRam;
@@ -111,7 +122,7 @@ public sealed class RaceProgress
     // an incident: fixed points off; returns the points taken
     public float Penalise(float pts) { float d = Mathf.Min(sr, pts * weight); sr -= d; clean = false; return d; }
     // clean driving: a share of the way to 100
-    public float Pull(float k) { float d = Mathf.Clamp01(k * weight) * (100f - sr); sr += d; return d; }
+    public float Pull(float k) { if (solo) return 0f; float d = Mathf.Clamp01(k * weight) * (100f - sr); sr += d; return d; }
     public float Losses => lossOff + lossCut + lossBarrier + lossContact + lossRam;
 }
 

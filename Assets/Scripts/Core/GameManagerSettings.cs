@@ -33,6 +33,7 @@ public partial class GameManager
     internal bool haloInCockpit = true;                  // cockpit view draws the halo (hoop + pillar); false hides its centre pillar (the hoop stays)
     int horizonMode = 0;                                 // Tilt lock: 0 off, 1 cockpit views, 2 all views
     bool recRaces, recClean;                             // Record races (a video of each race in the gallery) and its HUD hidden (RaceRecorder.cs)
+    bool videoHud = true;                                // the replay's Download: the HUD on the saved video (GameManagerReplay.cs, ReplayHud.cs)
     // graphics
     // frame rate: 0 Auto (60, or a steady 40 / 30 if the phone can't hold it: GameManagerPerf.cs), 1 60, 2 40, 3 30 fps.
     // Saved as "fpsMode"; the old "fps" key (0 = 30, 1 = 60) is still written and read once when "fpsMode" is missing.
@@ -139,7 +140,7 @@ public partial class GameManager
         seatUpCm = LoadF("seatUp", 0, -8, 8); seatFwdCm = LoadF("seatFwd", 0, -10, 10); camShakePct = LoadF("camShake", 100, 0, 200); haloBackPct = LoadF("haloBack", 50, 0, 100);
         horizonMode = LoadI("tiltLock", 0, 2);
         haloInCockpit = PlayerPrefs.GetInt("haloCockpit", 1) == 1; brakeJolt = PlayerPrefs.GetInt("brakeJolt", 1) == 1;
-        recRaces = PlayerPrefs.GetInt("recRaces", 0) == 1; recClean = PlayerPrefs.GetInt("recClean", 0) == 1;
+        recRaces = PlayerPrefs.GetInt("recRaces", 0) == 1; recClean = PlayerPrefs.GetInt("recClean", 0) == 1; videoHud = PlayerPrefs.GetInt("videoHud", 1) == 1;
         damageMode = LoadI("damage", 1, 2);
         flagsMode = LoadI("flags", 1, 1); raceDistIdx = LoadI("raceDist", 0, RaceDistNames.Length - 1);
         fpsIdx = PlayerPrefs.HasKey("fpsMode") ? LoadI("fpsMode", 0, 3) : PlayerPrefs.GetInt("fps", 1) == 0 ? 3 : 0; resPct = LoadF("resScale", 100, 50, 100); shadowsOn = PlayerPrefs.GetInt("shadows", 1) == 1; showFps = PlayerPrefs.GetInt("showFps", 1) == 1;
@@ -170,7 +171,7 @@ public partial class GameManager
         PlayerPrefs.SetFloat("seatUp", seatUpCm); PlayerPrefs.SetFloat("seatFwd", seatFwdCm); PlayerPrefs.SetFloat("camShake", camShakePct); PlayerPrefs.SetFloat("haloBack", haloBackPct);
         PlayerPrefs.SetInt("tiltLock", horizonMode);
         PlayerPrefs.SetInt("haloCockpit", haloInCockpit ? 1 : 0); PlayerPrefs.SetInt("brakeJolt", brakeJolt ? 1 : 0);
-        PlayerPrefs.SetInt("recRaces", recRaces ? 1 : 0); PlayerPrefs.SetInt("recClean", recClean ? 1 : 0);
+        PlayerPrefs.SetInt("recRaces", recRaces ? 1 : 0); PlayerPrefs.SetInt("recClean", recClean ? 1 : 0); PlayerPrefs.SetInt("videoHud", videoHud ? 1 : 0);
         PlayerPrefs.SetInt("damage", damageMode);
         PlayerPrefs.SetInt("flags", flagsMode); PlayerPrefs.SetInt("raceDist", raceDistIdx);
         PlayerPrefs.SetInt("fpsMode", fpsIdx); PlayerPrefs.SetInt("fps", fpsIdx == 3 ? 0 : 1); PlayerPrefs.SetFloat("resScale", resPct); PlayerPrefs.SetInt("shadows", shadowsOn ? 1 : 0); PlayerPrefs.SetInt("showFps", showFps ? 1 : 0);
@@ -420,7 +421,7 @@ public partial class GameManager
         // ---- GAME
         var game = new SettingsUI.Tab("GAME");
         game.Choice("Speed units", "For the speedometer.", new[] { "km/h", "mph" }, 0, () => unitsIdx, v => unitsIdx = v);
-        game.Choice("Driver read-out", "Tyres, brakes and fuel beside the steering-wheel display.", hideShow, 1, () => hudInfo ? 1 : 0, v => hudInfo = v == 1);
+        game.Choice("Driver read-out", "Tyres and brakes beside the steering-wheel display.", hideShow, 1, () => hudInfo ? 1 : 0, v => hudInfo = v == 1);
         game.Choice("Map", "Top right: radar, full map or both.", MapModeNames, MapBoth,
             () => MapMode, v => MapMode = v); // (Radar.cs; PlayerPrefs "hudMapMode2")
         game.Toggle("Timing tower", "Order, gaps and tyres on the left in a race. Tap it for gap / interval, the arrow for all cars.", true, () => hudTower, v => hudTower = v);

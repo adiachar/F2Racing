@@ -13,7 +13,7 @@ using UnityEngine;
 
 public static class MpScreens
 {
-    public enum Page { None, Hub, SignIn, Name, Rooms, Host, Lobby, Results, Account }
+    public enum Page { None, Hub, SignIn, Name, Rooms, Host, Lobby, Results, Account, Players }
 
     internal static Page Cur = Page.None;
     static Page afterSignIn = Page.Hub;
@@ -35,6 +35,13 @@ public static class MpScreens
     // the Play page's Multiplayer tile
     public static void OpenHub() { Go(NeedsSignIn() ? Page.SignIn : Page.Hub, Page.Hub); }
     public static void OpenBrowser() { Go(NeedsSignIn() ? Page.SignIn : Page.Rooms, Page.Rooms); }
+    // find drivers, friends (MpUiPlayers)
+    public static void OpenPlayers()
+    {
+        if (NeedsSignIn()) { Go(Page.SignIn, Page.Hub); return; }
+        Go(Page.Players, Page.Hub);
+        MpUiPlayers.Open();
+    }
     public static void OpenCreateRoom() { Go(NeedsSignIn() ? Page.SignIn : Page.Host, Page.Host); }
     public static void QuickJoin()
     {
@@ -72,7 +79,7 @@ public static class MpScreens
     {
         switch (Cur)
         {
-            case Page.Rooms: case Page.Host: case Page.Account: Go(Page.Hub, afterSignIn); break;
+            case Page.Rooms: case Page.Host: case Page.Account: case Page.Players: Go(Page.Hub, afterSignIn); break;
             case Page.Lobby: case Page.Results: Mp.Rooms.Leave(); Go(Page.Rooms, afterSignIn); break;
             case Page.Name:
                 if (firstLaunchDone != null) SignInDone();          // first launch: back = play offline for now (SignIn would send the guest straight back here)
@@ -119,6 +126,8 @@ public static class MpScreens
             case "host": Go(Page.Host, Page.Host); break;
             case "lobby": Go(Page.Rooms, Page.Rooms); MpUiRooms.ShotLobby(false); break;
             case "results": Go(Page.Rooms, Page.Rooms); MpUiRooms.ShotLobby(true); break;
+            case "players": case "friends": case "card": Go(Page.Players, Page.Hub); MpUiPlayers.Open(); MpUiPlayers.Shot(screen); break;
+            case "invite": Go(Page.Rooms, Page.Rooms); MpUiRooms.ShotLobby(false); MpUiPlayers.Open(); MpUiRooms.ShotInvite(); break;
             default: Go(Page.Hub, Page.Hub); break;
         }
     }
@@ -202,6 +211,7 @@ public sealed class MpUiHost : MonoBehaviour
                 case MpScreens.Page.Lobby: MpUiRooms.DrawLobby(false); break;
                 case MpScreens.Page.Results: MpUiRooms.DrawLobby(true); break;
                 case MpScreens.Page.Account: MpUiAccount.Draw(); break;
+                case MpScreens.Page.Players: MpUiPlayers.Draw(); break;
             }
         }
         finally { UiKit.Exact = false; }

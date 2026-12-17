@@ -121,6 +121,46 @@ public class RivalAudio
         }
     }
 
+    // The same for a saved video's sound (GameManagerReplay.cs): the cars as recorded (stand-in FormulaCars whose position,
+    // heading, velocity, revs, gear and throttle the replay sets), n of them; as Update, without the race's AiDrivers.
+    public void UpdateCars(FormulaCar[] cars, int n, Vector3 cp, Vector3 right, Vector3 fwd, Vector3 camVel)
+    {
+        n = cars == null ? 0 : Mathf.Min(n, cars.Length);
+        int nc = 0;
+        for (int i = 0; i < n; i++)
+        {
+            var c = cars[i]; if (c == null) continue;
+            float dx = (float)c.x - cp.x, dz = (float)c.y - cp.z, d2 = dx * dx + dz * dz;
+            if (!(d2 < MaxDist * MaxDist)) continue;
+            int k;
+            if (nc < MaxVoices) k = nc++;
+            else if (d2 < candD[MaxVoices - 1]) k = MaxVoices - 1;
+            else continue;
+            while (k > 0 && candD[k - 1] > d2) { candD[k] = candD[k - 1]; cand[k] = cand[k - 1]; k--; }
+            candD[k] = d2; cand[k] = i;
+        }
+        for (int v = 0; v < MaxVoices; v++)
+        {
+            var vo = voices[v]; int r = vo.rival; if (r < 0) continue;
+            int found = -1;
+            for (int j = 0; j < nc; j++) if (cand[j] == r) { found = j; break; }
+            if (found < 0 || r >= n) { vo.gain = 0; vo.whoosh = 0; if (vo.level < 0.003f) vo.rival = -1; continue; }
+            cand[found] = -1;
+            Set(vo, cars[r], cp, right, fwd, camVel);
+        }
+        for (int j = 0; j < nc; j++)
+        {
+            if (cand[j] < 0) continue;
+            Voice free = null;
+            for (int v = 0; v < MaxVoices; v++) if (voices[v].rival < 0) { free = voices[v]; break; }
+            if (free == null) break;
+            var c = cars[cand[j]];
+            free.lastGear = c.gear;
+            Set(free, c, cp, right, fwd, camVel);
+            free.rival = cand[j]; free.reset = true;
+        }
+    }
+
     static void Set(Voice vo, FormulaCar c, Vector3 cp, Vector3 right, Vector3 fwd, Vector3 camVel)
     {
         Spatial(c, cp, right, fwd, camVel, NearDist, out var s);

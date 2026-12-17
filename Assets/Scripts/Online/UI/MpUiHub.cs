@@ -55,7 +55,8 @@ static class MpUiHub
         var e = Event.current;
         if (UiKit.Link(new Rect(f.x0 + bw, cy - U(22), U(90), U(44)), "‹  Modes", null, true, 9.5f)
             || (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)) { if (e.type == EventType.KeyDown) e.Use(); MpScreens.Close(); return; }
-        PlayerChip(new Rect(f.x1, cy - U(14), 0f, U(28)));
+        float chipX = PlayerChip(new Rect(f.x1, cy - U(14), 0f, U(28)));
+        PlayersPill(new Rect(chipX - U(8), cy - U(14), 0f, U(28)));
 
         float top = f.head + U(2), bottom = f.bottom - U(14);
         var heroR = new Rect(f.x0 + U(10), top, f.w * 0.565f, bottom - top);
@@ -63,7 +64,38 @@ static class MpUiHub
         Events(new Rect(heroR.xMax + U(16), top, f.x1 - heroR.xMax - U(16), bottom - top));
     }
 
-    static void PlayerChip(Rect r)
+    // "Players": find drivers and friends (MpUiPlayers); a dot with the number of friend requests
+    static readonly int userGlyph = UiKit.GlyphIndex("user");
+    static int asksN = -1; static string asksText = ""; static float friendsAt;
+    static void PlayersPill(Rect r)
+    {
+        if (!Mp.Ready && !Mp.TestRooms) return;
+        if (MpScreens.SignedIn && Event.current.type == EventType.Repaint && Time.unscaledTime > friendsAt)
+        {
+            friendsAt = Time.unscaledTime + 60f;           // friend requests for the dot, once a minute while the hub shows
+            Mp.Players.LoadFriends();
+            MpUiPlayers.PushMyCard();
+        }
+        int asks = Mp.Players.FriendAsks;
+        if (asks != asksN) { asksN = asks; asksText = asks > 0 ? asks.ToString() : ""; }
+        float tw = UiKit.Width("PLAYERS", UiKit.HeavyItalic, 9.5f), w = U(12) + U(14) + U(6) + tw + U(12) + (asksText.Length > 0 ? U(16) : 0f);
+        var pr = new Rect(r.x - w, r.y, w, r.height);
+        bool hit = UiKit.Press(pr, true, out float p);
+        UiKit.Rect(pr, Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), 999f);
+        float x = pr.x + U(12);
+        UiKit.Glyph(new Rect(x, pr.center.y - U(7), U(14), U(14)), userGlyph, UiKit.Fg);
+        x += U(20);
+        UiKit.Text(new Rect(x, pr.y, tw + U(4), pr.height), "PLAYERS", UiKit.HeavyItalic, 9.5f, UiKit.Fg);
+        if (asksText.Length > 0)
+        {
+            var b = new Rect(x + tw + U(4), pr.center.y - U(6.5f), U(13), U(13));
+            UiKit.Rect(b, UiKit.Fg, 999f);
+            UiKit.Text(b, asksText, UiKit.Heavy, 7f, UiKit.Paper, TextAnchor.MiddleCenter);
+        }
+        if (hit) MpScreens.OpenPlayers();
+    }
+
+    static float PlayerChip(Rect r)
     {
         float nw = UiKit.Width(shownName, UiKit.HeavyItalic, 10.5f), iw = idText.Length > 0 ? UiKit.Width(idText, UiKit.Heavy, 7.8f) + U(8) : 0f;
         string cc = Mp.Ready ? Mp.Account.Country : "";
@@ -78,6 +110,7 @@ static class MpUiHub
         UiKit.Text(new Rect(x, pr.y, nw + U(4), pr.height), shownName, UiKit.HeavyItalic, 10.5f, UiKit.Fg);
         x += nw + U(6);
         if (iw > 0f) UiKit.Text(new Rect(x, pr.y, iw, pr.height), idText, UiKit.Heavy, 7.8f, UiKit.InkMuted);
+        return pr.x;
     }
 
     static void Hero(Rect r)

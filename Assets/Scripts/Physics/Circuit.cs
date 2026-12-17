@@ -45,7 +45,7 @@ namespace FormulaSim
     }
 
     // ------------------------------------------------------------------ tyre compounds
-    public enum Compound { Soft, Medium, Hard }
+    public enum Compound { Soft, Medium, Hard, Intermediate, Wet }
 
     public struct CompoundDef
     {
@@ -65,6 +65,13 @@ namespace FormulaSim
             new CompoundDef { name = "Soft",   grip = 1.000, opt = 95,  window = 28, life = 1.0 },
             new CompoundDef { name = "Medium", grip = 0.986, opt = 105, window = 30, life = 1.7 },
             new CompoundDef { name = "Hard",   grip = 0.972, opt = 115, window = 32, life = 2.6 },
+            // Wet-weather tyres (Adi, Dec 13: "check that intermediate and wet tyres have good grip in the wet"): softer
+            // rubber that works cold. On the Soft's window (95 C) they ran at 50-70 C in the rain and lost up to a quarter
+            // of their grip to temperature on top of the weather. Their grip against a slick comes from the game's
+            // weather table (Weather.TrackFactor), so grip = 1 here. On a dry track they run far above these windows:
+            // they overheat and blister. (est.: Pirelli heats intermediates less than slicks and wets less again.)
+            new CompoundDef { name = "Intermediate", grip = 1.000, opt = 70, window = 28, life = 1.0 },
+            new CompoundDef { name = "Wet",          grip = 1.000, opt = 60, window = 28, life = 1.0 },
         };
         public static CompoundDef Get(Compound c) => Defs[(int)c];
     }
@@ -92,6 +99,10 @@ namespace FormulaSim
         public double barrier = 9.3;     // m from the track edge to the barriers
         public double realPole;          // (display names: CircuitDef.name is the player-visible name; ids stay real-world keys)
         // s, real pole lap for comparison (0 = none)
+        // which road this id carries: 0 = the first data, 1+ = the game's own layout that replaced it (Dec 17). Saved lap
+        // records, ghosts and corner-training bests are kept per layout (SaveId), so an old road's times never show on a new one.
+        public int layout;
+        public string SaveId => layout > 0 ? id + "-L" + layout : id;
         // water: the track from waterFrom to waterTo (m from the start line) runs along a quay; the water lies on the
         // side towards (waterX, waterY) (track coordinates) and stretches out to sea
         public double waterFrom, waterTo, waterX, waterY;
@@ -340,8 +351,8 @@ namespace FormulaSim
         // real: realCorners {s, km/h, reach m}; fit: the fitted curveFit {s, window m, reach m} (dotnet run -- fitgeo <id>)
         // pit: the pit lane's side of the start straight (-1 right, +1 left), from where the cars leave the pits in the
         // 2026 qualifying position data: on the right everywhere here except Austin (the only anticlockwise lap).
-        static CircuitDef Tum(string id, string name, double[,] d, double forest, double pole = 0, double[,] elev = null, double[,] real = null, double[,] fit = null, double[,] bank = null, int pit = -1, double width = 0, double grid = 30) =>
-            new CircuitDef { id = id, name = name, metric = d, width = width > 0 ? width : TrackDataTum.MeanWidth(d), gridOffset = grid, style = CircuitStyle.Parkland, forest = forest, realPole = pole, elev = elev, realCorners = real, curveFit = fit, bank = bank, pitSide = pit };
+        static CircuitDef Tum(string id, string name, double[,] d, double forest, double pole = 0, double[,] elev = null, double[,] real = null, double[,] fit = null, double[,] bank = null, int pit = -1, double width = 0, double grid = 30, int layout = 0) =>
+            new CircuitDef { id = id, name = name, metric = d, width = width > 0 ? width : TrackDataTum.MeanWidth(d), gridOffset = grid, style = CircuitStyle.Parkland, forest = forest, realPole = pole, elev = elev, realCorners = real, curveFit = fit, bank = bank, pitSide = pit, layout = layout };
         // Monza (royal park): pole 1:21.786 Gasly 2026. 12.4 m range: a steady gentle climb from Parabolica (the lowest
         // point) up the start straight and through Curva Grande to the highest point before Roggia, down through the
         // Lesmos to the dip at the Serraglio underpass (2.4 % down, 1.6 % up), then gently down from Ascari to Parabolica.
@@ -410,21 +421,11 @@ namespace FormulaSim
             Shift(TrackElev.Spielberg, 15),
             new double[,] { { 433, 133, 60 }, { 1381, 71, 60 }, { 2193, 106, 60 }, { 2723, 183, 80 }, { 3019, 207, 90 }, { 3771, 231, 60 }, { 3971, 185, 80 } },
             new double[,] { { 433, 18.8, 60 }, { 1381, 16.4, 60 }, { 2193, 25.8, 60 }, { 2723, 43.1, 80 }, { 3019, 41.7, 90 }, { 3771, 33.8, 60 }, { 3971, 26.2, 80 } } /*CURVEFIT:spielberg*/, grid: -112);
-        // Zandvoort: pole 1:11.163 Norris 2026. 8.6 m range (measured 9.0 m; published 8.9 m): Tarzan and Hugenholtz
-        // low, a 6 % climb out of Hugenholtz to the Hunserug (T4), a dip at T5, the highest point between T6 and
-        // Scheivlak, low through the back section, and a 6 m hump before the last corner.
-        // Banked: Hugenholtz T3 and Arie Luyendyk T14, up to 19 and 18 deg at the outer edge (progressive): the racing
-        // line runs on the lower part, so about half of that is used here.
-        // Layout: the TUM centre line is the pre-2020 circuit (4307 m; its Hugenholtz hairpin reached 13 m further out
-        // than today's, and the 2026 racing line ran 12 m off it). Rebuilt here: Hugenholtz rerouted through points of
-        // the present OpenStreetMap centre line (the f1-circuits dataset; the 2026 pole laps follow it within 5 m), the
-        // start line moved 40 m on to the real timing line (it sat 57 m early), and the remaining 0.7 % of excess
-        // length scaled out: 4259 m, the official length.
-        static readonly double[,] ZandvoortT3 = { { 33.8, -15.5 }, { 30.6, -30.0 }, { 30.4, -43.0 }, { 36.0, -56.1 }, { 46.0, -65.4 }, { 58.3, -70.1 } };
-        public static readonly CircuitDef Zandvoort = Tum("zandvoort", "North Sea Dunes Circuit", Scaled(StartAtRow(Reroute(TrackDataTum.Zandvoort, 166, 196, ZandvoortT3), 12), 0.9930), 0.2, 71.163, elev: Shift(TrackElev.Zandvoort, 20),
-            real: new double[,] { { 357, 113, 60 }, { 677, 185, 60 }, { 825, 134, 50 }, { 1664, 256, 80 }, { 2002, 219, 60 }, { 2245, 117, 60 }, { 2513, 122, 60 }, { 3071, 117, 30 }, { 3165, 93, 30 }, { 3500, 180, 60 } },
-            fit: new double[,] { { 357, 45.9, 60 }, { 677, 32.8, 60 }, { 825, 40.3, 50 }, { 1664, 46.4, 80 }, { 2002, 30.9, 60 }, { 2245, 28.1, 60 }, { 2513, 29.1, 60 }, { 3071, 21.1, 30 }, { 3165, 0.0, 30 }, { 3500, 34.2, 60 } } /*CURVEFIT:zandvoort*/,
-            bank: new double[,] { { 775, 885, 9.5 }, { 3565, 3885, 9 } }, width: 12, grid: -26);
+        // Duinwind Circuit (Adi, Dec 17: the real layout replaced by the game's own): the North Sea dunes site with a new
+        // road, built from real-style corners of the other circuits in a new order (Tools/TrackLayouts, TrackDataOriginal.cs).
+        // 4260 m, 17 corners, about 8 m of climb; clockwise; the timing line 150 m down the 270 m main straight, pole 20 m
+        // past it so the whole grid (168 m) stands on the straight, clear of the kink before it.
+        public static readonly CircuitDef Zandvoort = Tum("zandvoort", "Duinwind Circuit", TrackDataOriginal.Duinwind, 0.2, elev: TrackDataOriginal.DuinwindElev, width: 12, grid: -20, layout: 1);
         // order matters: the AI tuning table (AiTuning.Trained) uses the same order
         public static readonly CircuitDef[] All = { Test, Monaco, Spa, Monza, Silverstone, Suzuka, Austin, Budapest, Catalunya, Spielberg, Zandvoort };
     }

@@ -185,6 +185,14 @@ namespace FormulaSim
         public double trackTemp = 40;                     // deg C
         public double tyreHeatCap = 22e3;                 // J/K per axle (tread and carcass that follow the surface)
         public double tyreHeatShare = 0.45;               // part of the sliding energy that goes into the tyre (rest into the road)
+        // The tyres of each series are made for its car: a lighter, slower car puts less work into them, so with the
+        // game's tyre rules (TyreRules.Fit) its slicks take tyreHeatK x the share of the sliding energy. Without it the
+        // Challenger and Rookie cars' tyres sat 20-25 C under their window for a whole race at 36 % downforce (Adi,
+        // Dec 14: "it is being at the range of 60 to 70 for the whole race"). 1.3 / 1.65: a rival's Soft ends a lap near
+        // 80-100 C on Monza, Suzuka, Budapest and Monaco (PhysicsCheck tyreheat). The Premier car is at 1.
+        public double tyreHeatK = 1;
+        // the game's tyre rules: the wear setting's life (TyreRules.Apply) before the fitted set's own factor (TyreRules.Fit)
+        public double tyreLife0 = 1;
         public double tyreCool0 = 50, tyreCoolV = 1.85;    // W/K at rest, plus per m/s of air and road speed
         public bool frontSlipHeat = true;                 // front braking heat from the slip ratio (see Step)
         public double tyreFrontSize = 0.9;                // front tyres' heat capacity and cooled area against the rears' (280 vs 375 mm wide; with frontSlipHeat)
@@ -219,9 +227,10 @@ namespace FormulaSim
         public double tyreSurfCap = 1500;    // J/K per axle (est.: ~1 mm of tread on two tyres)
         public double tyreSurfLink = 2000;   // W/K surface-to-carcass conduction per axle (est.: ~0.75 s time constant)
         // off the track (Adi's idea, OK'd Dec 6): grass and gravel are cooler than the asphalt (grassBelow deg C under trackTemp) and
-        // take heat from the tyre surface they roll on: W/K per axle with both tyres on it, from 15 m/s (est.: about the
-        // surface's own link to the carcass). A few seconds on the grass leave the surface ~20-30 C cooler.
-        public double grassCool = 2000, grassBelow = 15;
+        // take heat from the tyres that roll on them: W/K per axle with both tyres on it, from 15 m/s. It cools the
+        // carcass (the surface follows it), so the temperature falls gradually: ~5-7 C a second, ~15-20 C in 3 s. (Adi,
+        // Dec 17: it snapped down at once; it took 2000 W/K from the 1500 J/K surface layer, 90 -> 50 C in about 1 s.)
+        public double grassCool = 1000, grassBelow = 15;
         public double tyreSurfGrip = 0.3;    // share of the surface-carcass difference that the grip feels (0.5 made the trained AI slide off more)
         public double tyrePressF = 25, tyrePressR = 23; // psi set at blanket temperature (typical Pirelli starting pressures, est.)
         // brakes: bias migration moves the balance rearwards as the pedal is eased (front % = brakeBias - migration x
@@ -300,6 +309,12 @@ namespace FormulaSim
         public double punctRoll = 0.08;      // rolling drag of a flat tyre, as a share of a quarter of the weight
         public double punctKerbChance = 0.01; // per hard strike of a sausage kerb at speed
         public double punctHitChance = 0.25; // per heavy wheel hit (wall or car), scaled by the impact
+        // a tyre worn to the cords (axle wear 1) runs on its carcass and fails: one puncture per this many metres on
+        // average (Adi, Dec 17: "a dead tyre never fails"; est.). The more worn side of the axle goes.
+        public double deadPunctDist = 3000;
+        // overheated tyres wear faster from this far above the compound's best temperature (was a fixed 115 C for
+        // every compound: the Soft's 95 + 20, unchanged; the Hard now from 135, a full wet from 80)
+        public double hotWearOver = 20;
 
         public CarConfig Clone()
         {
@@ -331,9 +346,10 @@ namespace FormulaSim
             // top speed: F2 620 hp (Mecachrome 3.4 V6 turbo), F3 380 hp (3.4 V6), both with DRS. FIA Monza 2025 maximum
             // speeds: F2 316 km/h in qualifying, 331 in the feature race (tow + DRS); F3 288 / 306. DRS (activeAero)
             // with these drag areas and a longer top gear gives ~325 / ~295 km/h flat out in still air.
-            if (k == 1) { var c = LegacyF2(); c.activeAero = true; c.cdAX = 0.80; c.gearTopSpeeds = new double[] { 128, 168, 207, 245, 285, 335 }; c.chassis = true; c.brakeTemps = true; c.speedSens = 0.5; c.mu = 1.70; c.clA = 4.0; c.clAX = 3.4; c.fuel = true; c.fuelFlow = 120; c.tyreSurface = true; c.kerbTransfer = true; c.splitGrip = true; c.crestLoad = true; c.sideDragA = 3.0; c.softDragMin = 0.3; c.relaxLen = 0.33; c.downshiftKick = 0.3; return c; }
+            if (k == 1) { var c = LegacyF2(); c.tyreHeatK = 1.3; c.activeAero = true; c.cdAX = 0.80; c.gearTopSpeeds = new double[] { 128, 168, 207, 245, 285, 335 }; c.chassis = true; c.brakeTemps = true; c.speedSens = 0.5; c.mu = 1.70; c.clA = 4.0; c.clAX = 3.4; c.fuel = true; c.fuelFlow = 120; c.tyreSurface = true; c.kerbTransfer = true; c.splitGrip = true; c.crestLoad = true; c.sideDragA = 3.0; c.softDragMin = 0.3; c.relaxLen = 0.33; c.downshiftKick = 0.3; return c; }
             if (k == 2) return new CarConfig
             {
+                tyreHeatK = 1.65,
                 mass = 673, inertiaZ = 720, wheelbase = 2.95, frontWeight = 0.44, cgHeight = 0.29, wheelRadius = 0.30,
                 mu = 1.65, wheelInertia = 1.2, track = 1.45, cdA = 0.90, clA = 2.8, activeAero = true, cdAX = 0.72, clAX = 2.5,
                 rideF0 = 0.035, rideR0 = 0.055, springF = 180e3, springR = 160e3,
@@ -543,6 +559,12 @@ namespace FormulaSim
         // the pit crew fits a new nose / rear wing (suspension and floor damage stay)
         public void RepairWings() { damage.wingFL = damage.wingFR = damage.wingRear = 0; }
         // new tyres: no more punctures
+        // a tyre worn to the cords (CarConfig.deadPunctDist): the more worn side of the axle (w0 = 0 front, 2 rear) may go
+        void DeadTyre(int w0, double ds)
+        {
+            int w = WearOf(w0) >= WearOf(w0 + 1) ? w0 : w0 + 1;
+            if (damage.Punct(w) == 0 && Dice() < ds / cfg.deadPunctDist) { damage.SetPunct(w, 1e-3); damage.punctures++; }
+        }
         public void FixPunctures() { damage.punctFL = damage.punctFR = damage.punctRL = damage.punctRR = 0; }
         public void ClearDamage() { int h = damage.hits; damage = default; damage.hits = h; }   // (hits kept: the model compares it)
 
@@ -1363,10 +1385,10 @@ namespace FormulaSim
                         // two nodes: sliding heats the thin surface layer, which passes the heat to the carcass;
                         // air and road cool the carcass as before
                         double qF = c.tyreSurfLink * fs * (tyreSF - tyreTF), qR = c.tyreSurfLink * (tyreSR - tyreTR);
-                        tyreSF += dt * (c.tyreHeatShare * pF - qF - gcF * (tyreSF - grassT)) / (c.tyreSurfCap * fs);
-                        tyreSR += dt * (c.tyreHeatShare * pR - qR - gcR * (tyreSR - grassT)) / c.tyreSurfCap;
-                        tyreTF += dt * (qF - fs * cool * (tyreTF - c.trackTemp)) / (c.tyreHeatCap * fs);
-                        tyreTR += dt * (qR - cool * (tyreTR - c.trackTemp)) / c.tyreHeatCap;
+                        tyreSF += dt * (c.tyreHeatShare * pF - qF) / (c.tyreSurfCap * fs);
+                        tyreSR += dt * (c.tyreHeatShare * pR - qR) / c.tyreSurfCap;
+                        tyreTF += dt * (qF - fs * cool * (tyreTF - c.trackTemp) - gcF * (tyreTF - grassT)) / (c.tyreHeatCap * fs);
+                        tyreTR += dt * (qR - cool * (tyreTR - c.trackTemp) - gcR * (tyreTR - grassT)) / c.tyreHeatCap;
                         tyreSF = Clamp(tyreSF, 20, 250); tyreSR = Clamp(tyreSR, 20, 250);
                     }
                     else
@@ -1382,7 +1404,7 @@ namespace FormulaSim
                     // wear follows the sliding energy; overheated tyres wear faster
                     var cw = CompoundTable.Get(c.compound);
                     double life = cw.life * c.tyreLife;
-                    double hotF = 1 + Math.Max(0, tyreTF - 115) / 25, hotR = 1 + Math.Max(0, tyreTR - 115) / 25;
+                    double hotW = cw.opt + c.hotWearOver, hotF = 1 + Math.Max(0, tyreTF - hotW) / 25, hotR = 1 + Math.Max(0, tyreTR - hotW) / 25;
                     double wF0 = wearF, wR0 = wearR;
                     wearF = Math.Min(1, wearF + pF * c.wearPerJ * hotF / life * dt);
                     wearR = Math.Min(1, wearR + pR * c.wearPerJ * hotR / life * dt);
@@ -1402,6 +1424,7 @@ namespace FormulaSim
                     double so = rightOuter ? -1 : 1; // + = the left tyre is the outer one
                     wearSideF += so * Math.Min(0.95, 2 * dLat * c.latTransferFront / Math.Max(1, fzF)) * (wearF - wF0);
                     wearSideR += so * Math.Min(0.95, 2 * dLat * (1 - c.latTransferFront) / Math.Max(1, fzR)) * (wearR - wR0);
+                    if (c.damage && c.deadPunctDist > 0) { if (wearF >= 1) DeadTyre(0, speed * dt); if (wearR >= 1) DeadTyre(2, speed * dt); }
                 }
             }
             if (c.brakeTemps && !double.IsNaN(brakeTF))
