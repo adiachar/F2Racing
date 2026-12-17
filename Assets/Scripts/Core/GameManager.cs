@@ -100,6 +100,7 @@ public partial class GameManager : MonoBehaviour
     int builtFor = -1; double wallAt = 1e9; float hitT; bool menuOpen, absOn = true;
     void LoadMap()
     {
+        VideoHoldForRace(); // (a video saving under the menus stops before the world can change: GameManagerVideo.cs)
         playground = mapIdx == PlaygroundIdx;
         int circuit = playground ? (builtFor >= 0 ? builtFor : 0) : mapIdx;
         if (circuit != builtFor || world == null || WorldBuilder.Stale) // Stale: the graphics level changed since the last build
@@ -298,16 +299,18 @@ public partial class GameManager : MonoBehaviour
 
     void SetupRivals()
     {
+        VideoSceneEnds(); // a new race scene: a video of the last race waits for Resume (GameManagerVideo.cs)
         foreach (var m in rivalModels) if (m != null) Destroy(m.gameObject);
         foreach (var m in rivalFar) if (m != null) Destroy(m.gameObject);
         rivals.Clear(); rivalModels.Clear(); rivalSpin.Clear(); rivalFar.Clear(); rivalNear.Clear();
         int count = playground || line == null || raceLaps == 0 ? 0 : RivalCounts[rivalIdx]; // free practice: alone
         if (shotCars >= 0 && !playground && line != null && raceLaps > 0) count = shotCars; // screenshot mode (DebugShots.cs)
         if (online) count = OnlineRivalCount(); // a room: the other racers (GameManagerOnline.cs)
+        if (videoField != null) count = videoField.Length; // a race video's scene loaded again: its field (GameManagerVideo.cs)
         // weekend / championship / qualifying field in grid order (Qualifying.cs); a quick race: whole teams from the front to
         // the back, on a qualifying-like grid (RivalField.cs; the screenshot mode keeps a fixed order), the player's
         // team-mate among them, beside him on the grid (GameManagerMate.cs)
-        var field = online ? OnlineField(count) : SessionField(ref count); bool quick = field == null;
+        var field = videoField != null ? new List<DriverProfile>(videoField) : online ? OnlineField(count) : SessionField(ref count); bool quick = field == null;
         if (quick) field = QuickField(count, shotCars >= 0 ? null : new System.Random());
         rivalSet = Weather.BestSet(); // the rivals start on the right tyres for the weather
         ChooseGridSlot(count + 1);
@@ -774,7 +777,7 @@ public partial class GameManager : MonoBehaviour
     {
         UiKit.Refresh();
         OnlineTick(); // a room's race: load it; after it, the room's page (GameManagerOnline.cs)
-        if (ui.LoadDue) StartSession();
+        if (ui.LoadDue) { if (restoreJob != null) VideoRestore(); else StartSession(); } // (a race video's Resume loads its race's scene instead: GameManagerVideo.cs)
         Thermal.Tick(); // the phone's thermal state, clocks and refresh rate, read every 2 s (Thermal.cs): Auto frame rate, debug overlay
         DisplayModeTick(); // a 40 fps lock asks for the panel's 120 Hz mode, else 60 / 30 only (GameManagerPerf.cs)
         FrameLogFeed(); // the frame-time overlay's per-frame inputs (FrameLog.cs; cheap stores, also when it is off)
@@ -782,8 +785,8 @@ public partial class GameManager : MonoBehaviour
         if (tilt) TiltOrientation(); // the screen turned to the other landscape side: pick the tilt axis again
         if (menuOpen && Input.GetKeyDown(KeyCode.Escape)) CloseSettings(); // Android "back"
         float dt = Mathf.Min(Time.deltaTime, 0.1f);
-        RaceRecorder.Tick(recRaces, RecLive); ExportTick(); TapeKeep(); // race videos: Record races films the race live (RaceRecorder.cs), the replay's Download saves it frame by frame (GameManagerReplay.cs, VideoExport.cs); the race's recording is deleted when the results are left; idle = a few tests
-        if (replaying) { ReplayStep(dt); if (flashT > 0) flashT -= dt; return; } // the race is over: only the recording moves
+        RaceRecorder.Tick(recRaces, RecLive); Downloads.Tick(); TapeKeep(); // race videos: Record races films the race live (RaceRecorder.cs); Downloads: a replay saved as a video, frame by frame (GameManagerVideo.cs, VideoExport.cs), paused in a race; the race's recording is deleted when the results are left; idle = a few tests
+        if (replaying || exporting) { ReplayStep(dt); if (flashT > 0) flashT -= dt; return; } // the race is over: only the recording moves (also under the menus while a video saves there)
         if (Paused || PostFreeze) dt = 0; // the settings menu and the front end pause the game; PostFreeze: the post-race film holds the race (PostRace.cs)
         if (hitT > 0) hitT -= dt;
         LookBackInput(); // the LOOK BACK button / key (GameManagerLookBack.cs), before ReadInput: its finger never steers
@@ -1099,7 +1102,7 @@ public partial class GameManager : MonoBehaviour
         if (PostCamera()) return; // the post-race film: flag, cool-down lap, podium (PostRace.cs)
         var tr = CamTarget(); // the player's car, or the racer a viewer follows (GameManagerOnline.cs)
         if (SpecTopCamera(tr)) return; // a viewer's view from above (GameManagerOnline.cs)
-        if (replaying) { ReplayCamera(tr); return; } // the race's replay: TV, chase, cockpit or halo view (GameManagerReplay.cs)
+        if (replaying || exporting) { ReplayCamera(tr); return; } // the race's replay: TV, chase, cockpit or halo view (GameManagerReplay.cs; a video saving: GameManagerVideo.cs)
         if (camMode == TvMode)
         {
             TvCamera(tr, Time.deltaTime);
@@ -1453,6 +1456,7 @@ public partial class GameManager : MonoBehaviour
 
     void StartSession()
     {
+        VideoHoldForRace(); // a video saving under the menus pauses for the race (GameManagerVideo.cs)
         if (recRaces) RaceRecorder.Arm(false); // Record races: Android's OK, once a run of the game, while the session loads
         AutoGfxAtSessionStart(); // Auto's graphics step held back from the last session (GameManagerPerf.cs), before the world is built
         ui.ReleaseStudio(); ApplyFrameRate(); // the menu's 3D gone, the race frame rate back (MenuStudio.cs caps the menu)
@@ -1504,6 +1508,7 @@ public partial class GameManager : MonoBehaviour
         if (hud && PerfLab.HudOff) return;
         bool recClean = (recRaces && this.recClean && RaceRecorder.LiveRecording) || RaceRecorder.ShotClean;
         if (hud && recClean && !replaying && et == EventType.Repaint) return; // Record races, Recorded HUD: Hide: nothing drawn; the taps still land (RaceRecorder.cs)
+        VideoBgGui(); // a video saving under the menus: its frame's HUD (GameManagerVideo.cs; one test when none)
         PerfLab.GuiBegin(); OnGuiBody(); PerfLab.GuiEnd();
         RaceRecorder.Gui(recClean); // the REC badge, the "video saved" note
     }

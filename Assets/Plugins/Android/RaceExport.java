@@ -1,12 +1,15 @@
 // RaceExport.java — the race's replay saved as a video without filming the screen (Adi, Dec 17: "a Download button
-// that exports that replay as a video straight away, instead of having to play it back and record it again").
+// that exports that replay as a video straight away, instead of having to play it back and record it again", and
+// "I want sound in it").
 // The game draws every frame of the replay off-screen at exact 1/30 s steps of the race, packs it into YUV 4:2:0 on
-// the GPU and hands the bytes here (VideoExport.cs, in its own memory: input()): the phone's hardware H.264
-// encoder, an MP4 in Movies/REAL GRID GP. No screen capture, so no "start recording?" dialog. No sound track (the
-// replay plays none). Android 10+.
-// Flow: begin() -> frame() for every frame, on Unity's main thread (it waits for the encoder when the encoder is
-// behind, so the game never runs ahead of it) -> finish() closes the file on a thread of its own (FINISHING, then
-// DONE or FAILED), or cancel() drops it.
+// the GPU and hands the bytes here (VideoExport.cs, in its own memory: input()): the phone's hardware H.264 encoder.
+// The sound is the game's own engine / tyre / wind mix made again from the race's recording, 1/30 s of it per frame
+// (16-bit PCM in the game's memory: audioInput()), into an AAC encoder. Both go into one MP4 in Movies/REAL GRID GP.
+// No screen capture, so no "start recording?" dialog. Android 10+.
+// Flow: begin() -> frame() + audio() for every frame, on Unity's main thread (they wait for the encoders when they are
+// behind, so the game never runs ahead of them). Between frames the game may stop for as long as it likes (a race:
+// the encoders just wait, nothing runs). finish() closes the file on a thread of its own (FINISHING, then DONE or
+// FAILED), or cancel() drops it.
 package com.f2racing.rec;
 
 import android.annotation.TargetApi;
@@ -27,6 +30,7 @@ import android.util.Log;
 
 import java.nio.ByteBuffer;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.Locale;
 
@@ -37,25 +41,30 @@ public final class RaceExport
     static final String TAG = "RaceExport";
 
     static volatile int state = IDLE;
-    static MediaCodec codec;
+    static MediaCodec codec, acodec;             // video (H.264), sound (AAC; null: a video without sound)
     static MediaMuxer mux;
     static ParcelFileDescriptor pfd;
     static ContentResolver cr;
     static Uri uri;
     static ByteBuffer buf;                       // one frame, NV12: w x h luma, then w x h/2 of U V pairs (the game's memory: input())
-    static int w, h, frameUs, track = -1, chroma = -1;
-    static boolean muxing, wrote;
-    static long lastPts;
-    static final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+    static ByteBuffer abuf;                      // one frame's sound, 16-bit PCM interleaved (the game's memory: audioInput())
+    static int w, h, frameUs, vTrack = -1, aTrack = -1, chroma = -1, arate, ach;
+    static boolean muxing, wrote, vEnded, aEnded;
+    static long lastPts, aNext;
+    static final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo(), ainfo = new MediaCodec.BufferInfo();
+    // what the encoders made before the file could start (it starts once both have said what they make)
+    static final class Early { ByteBuffer data; MediaCodec.BufferInfo bi; boolean audio; }
+    static final ArrayList<Early> early = new ArrayList<>();
 
     public static boolean supported() { return Build.VERSION.SDK_INT >= 29; }
     public static int state() { return state; }
-    // the game's frame bytes (a direct buffer over its memory), set once after begin(); null when the video ends
+    // the game's frame bytes (a direct buffer over its memory), set after begin(); null while the game is away
     public static void input(ByteBuffer b) { buf = b; }
+    public static void audioInput(ByteBuffer b) { abuf = b; }
 
     // ---------------------------------------------------------------- a new file
-    // false when this phone's encoder does not take the size (the game then asks for a smaller one)
-    public static boolean begin(Activity a, int width, int height, int fps, int bps, String camera)
+    // false when this phone's encoder does not take the size (the game then asks for a smaller one). sampleRate 0: no sound.
+    public static boolean begin(Activity a, int width, int height, int fps, int bps, String camera, int sampleRate, int channels, int abps)
     {
         if (!supported() || a == null || state == RUNNING || state == FINISHING) return false;
         cr = a.getApplicationContext().getContentResolver();
@@ -72,6 +81,20 @@ public final class RaceExport
             f.setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO);
             codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
             codec.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+            acodec = null;
+            if (sampleRate > 0 && channels > 0)
+            {
+                try
+                {
+                    MediaFormat af = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, channels);
+                    af.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
+                    af.setInteger(MediaFormat.KEY_BIT_RATE, abps);
+                    af.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384);
+                    acodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
+                    acodec.configure(af, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+                }
+                catch (Exception e) { Log.w(TAG, "no sound: " + e); if (acodec != null) try { acodec.release(); } catch (Exception e2) { } acodec = null; }
+            }
             // the file: Movies/REAL GRID GP/Race 2026-12-17 21.04.33 TV.mp4, hidden from the gallery until it is finished
             String name = "Race " + new SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.US).format(new Date()) + (camera != null && camera.length() > 0 ? " " + camera : "") + ".mp4";
             ContentValues cv = new ContentValues();
@@ -84,8 +107,10 @@ public final class RaceExport
             pfd = cr.openFileDescriptor(uri, "rw");
             mux = new MediaMuxer(pfd.getFileDescriptor(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
             codec.start();
-            w = width; h = height; frameUs = 1000000 / Math.max(1, fps);
-            track = -1; chroma = -1; muxing = false; wrote = false; lastPts = 0;
+            if (acodec != null) acodec.start();
+            w = width; h = height; frameUs = 1000000 / Math.max(1, fps); arate = sampleRate; ach = channels;
+            vTrack = -1; aTrack = -1; chroma = -1; muxing = false; wrote = false; vEnded = false; aEnded = false; lastPts = 0; aNext = 0;
+            early.clear();
             state = RUNNING;
             return true;
         }
@@ -97,15 +122,16 @@ public final class RaceExport
             return false;
         }
     }
+    public static boolean hasSound() { return acodec != null; }
 
-    // ---------------------------------------------------------------- a frame (the bytes are in buffer())
+    // ---------------------------------------------------------------- a frame (the bytes are in input())
     // waits for a free input of the encoder (writing out what it has made meanwhile); false: the video failed
     public static boolean frame(long ptsUs)
     {
         if (state != RUNNING || buf == null || buf.capacity() < w * h * 3 / 2) return false;
         try
         {
-            int i = inputIndex();
+            int i = inputIndex(codec, false);
             int cap = codec.getInputBuffer(i).capacity();
             Image img = codec.getInputImage(i);   // (the buffer above is not used after this)
             if (img != null) fill(img);
@@ -119,24 +145,56 @@ public final class RaceExport
             drain(false);
             return true;
         }
-        catch (Exception e)
-        {
-            Log.w(TAG, "frame: " + e);
-            close(false);
-            state = FAILED;
-            return false;
-        }
+        catch (Exception e) { return fail("frame", e); }
     }
 
-    static int inputIndex() throws Exception
+    // a frame's sound: bytes of 16-bit PCM in audioInput(), starting at ptsUs; false: the video failed
+    public static boolean audio(int bytes, long ptsUs)
+    {
+        if (state != RUNNING) return false;
+        if (acodec == null) return true;
+        if (abuf == null || bytes <= 0 || bytes > abuf.capacity()) return bytes <= 0;
+        try
+        {
+            int frameBytes = 2 * Math.max(1, ach), off = 0;
+            while (off < bytes)
+            {
+                int i = inputIndex(acodec, true);
+                ByteBuffer b = acodec.getInputBuffer(i);
+                b.clear();
+                int n = Math.min(bytes - off, b.remaining()) / frameBytes * frameBytes;
+                if (n <= 0) throw new IllegalStateException("the sound encoder's buffer is too small");
+                abuf.limit(off + n); abuf.position(off);
+                b.put(abuf);
+                long pts = ptsUs + (long) (off / frameBytes) * 1000000L / Math.max(1, arate);
+                acodec.queueInputBuffer(i, 0, n, pts, 0);
+                aNext = ptsUs + (long) ((off + n) / frameBytes) * 1000000L / Math.max(1, arate);
+                off += n;
+            }
+            abuf.clear();
+            drainAudio(false);
+            return true;
+        }
+        catch (Exception e) { return fail("audio", e); }
+    }
+
+    static boolean fail(String where, Exception e)
+    {
+        Log.w(TAG, where + ": " + e);
+        close(false);
+        state = FAILED;
+        return false;
+    }
+
+    static int inputIndex(MediaCodec c, boolean audio) throws Exception
     {
         long until = System.nanoTime() + 4000000000L;
         while (true)
         {
-            int i = codec.dequeueInputBuffer(4000);
+            int i = c.dequeueInputBuffer(4000);
             if (i >= 0) return i;
-            drain(false);
-            if (System.nanoTime() > until) throw new IllegalStateException("the encoder stopped taking frames");
+            drain(false); drainAudio(false);
+            if (System.nanoTime() > until) throw new IllegalStateException("the " + (audio ? "sound" : "video") + " encoder stopped taking frames");
         }
     }
 
@@ -192,38 +250,61 @@ public final class RaceExport
         buf.clear();
     }
 
-    // what the encoder has made, into the file; toEnd: until the end of the stream (at most 5 s)
-    static void drain(boolean toEnd) throws Exception
+    // what the encoders have made, into the file; toEnd: until the end of that stream (at most 5 s)
+    static void drain(boolean toEnd) throws Exception { if (codec != null && !vEnded) vEnded = drainOne(codec, info, false, toEnd); }
+    static void drainAudio(boolean toEnd) throws Exception { if (acodec != null && !aEnded) aEnded = drainOne(acodec, ainfo, true, toEnd); }
+
+    // returns true once the stream's end came out
+    static boolean drainOne(MediaCodec c, MediaCodec.BufferInfo bi, boolean audio, boolean toEnd) throws Exception
     {
         long until = System.nanoTime() + 5000000000L;
         while (true)
         {
-            int o = codec.dequeueOutputBuffer(info, toEnd ? 10000 : 0);
+            int o = c.dequeueOutputBuffer(bi, toEnd ? 10000 : 0);
             if (o == MediaCodec.INFO_TRY_AGAIN_LATER)
             {
-                if (!toEnd || System.nanoTime() > until) return;
+                if (!toEnd || System.nanoTime() > until) return false;
                 continue;
             }
             if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED)
             {
-                if (!muxing) { track = mux.addTrack(codec.getOutputFormat()); mux.start(); muxing = true; }
+                if (!muxing)
+                {
+                    if (audio && aTrack < 0) aTrack = mux.addTrack(c.getOutputFormat());
+                    if (!audio && vTrack < 0) vTrack = mux.addTrack(c.getOutputFormat());
+                    if (vTrack >= 0 && (acodec == null || aTrack >= 0)) startMux();
+                }
                 continue;
             }
             if (o < 0) continue;
-            ByteBuffer b = codec.getOutputBuffer(o);
-            if (b != null && info.size > 0 && (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && muxing)
+            ByteBuffer b = c.getOutputBuffer(o);
+            if (b != null && bi.size > 0 && (bi.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0)
             {
-                b.position(info.offset); b.limit(info.offset + info.size);
-                mux.writeSampleData(track, b, info);
-                wrote = true;
+                b.position(bi.offset); b.limit(bi.offset + bi.size);
+                if (muxing) { mux.writeSampleData(audio ? aTrack : vTrack, b, bi); wrote = true; }
+                else
+                {
+                    // before the file starts: kept until the other encoder has said what it makes
+                    Early e = new Early(); e.audio = audio; e.data = ByteBuffer.allocateDirect(bi.size); e.data.put(b); e.data.flip();
+                    e.bi = new MediaCodec.BufferInfo(); e.bi.set(0, bi.size, bi.presentationTimeUs, bi.flags);
+                    early.add(e);
+                }
             }
-            codec.releaseOutputBuffer(o, false);
-            if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return;
+            boolean end = (bi.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
+            c.releaseOutputBuffer(o, false);
+            if (end) return true;
         }
     }
 
+    static void startMux()
+    {
+        mux.start(); muxing = true;
+        for (Early e : early) { mux.writeSampleData(e.audio ? aTrack : vTrack, e.data, e.bi); wrote = true; }
+        early.clear();
+    }
+
     // ---------------------------------------------------------------- the end
-    // the last frame is in: the stream is closed and the file shown in the gallery, on a thread of its own
+    // the last frame is in: the streams are closed and the file shown in the gallery, on a thread of its own
     public static void finish()
     {
         if (state != RUNNING) return;
@@ -233,9 +314,14 @@ public final class RaceExport
             boolean ok = false;
             try
             {
-                int i = inputIndex();
+                int i = inputIndex(codec, false);
                 codec.queueInputBuffer(i, 0, 0, lastPts + frameUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
-                drain(true);
+                if (acodec != null)
+                {
+                    int j = inputIndex(acodec, true);
+                    acodec.queueInputBuffer(j, 0, 0, aNext, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                }
+                drain(true); drainAudio(true);
                 ok = muxing && wrote;
             }
             catch (Exception e) { Log.w(TAG, "finish: " + e); }
@@ -266,6 +352,11 @@ public final class RaceExport
             try { codec.stop(); } catch (Exception e) { }
             try { codec.release(); } catch (Exception e) { }
         }
+        if (acodec != null)
+        {
+            try { acodec.stop(); } catch (Exception e) { }
+            try { acodec.release(); } catch (Exception e) { }
+        }
         if (pfd != null) try { pfd.close(); } catch (Exception e) { }
         try
         {
@@ -276,7 +367,7 @@ public final class RaceExport
             }
         }
         catch (Exception e) { Log.w(TAG, "gallery: " + e); keep = false; }
-        mux = null; codec = null; pfd = null; uri = null; muxing = false;
+        mux = null; codec = null; acodec = null; pfd = null; uri = null; muxing = false; early.clear();
         return keep;
     }
 }

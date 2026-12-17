@@ -40,7 +40,7 @@ public partial class GameManager
     // and TV cams (and the cinematics, replays) draw car_lod (31k, the same shape within ~4 mm, the same stickers and
     // paint), as Low / Medium do: ~77k fewer triangles a frame on High (Cars lane, Dec 2026; was level >= 3)
     public static bool ShotFullCarHigh; // screenshots only (DebugShots fullcar=1): High draws the full car in every view, as before (A/B)
-    bool WantFullCar(int level) => level >= (ShotFullCarHigh ? 3 : 4) || (camMode == 2 || camMode == 3) || filmFullCar || intro != null || story != null || (replaying && replayCam >= 2); // (a replay keeps the model you drove with; its cockpit / halo camera asks for the full car)
+    bool WantFullCar(int level) => level >= (ShotFullCarHigh ? 3 : 4) || (camMode == 2 || camMode == 3) || filmFullCar || intro != null || story != null || ((replaying || exporting) && replayCam >= 2); // (a replay keeps the model you drove with; its cockpit / halo camera asks for the full car)
     // the race-start film and the story films show the player's car up close: the full car while they run (Adi, Dec 12:
     // the light car's simplified body showed holes there). FilmCarNow swaps it in before a film is built, so the film
     // never holds the other model; the next frame after the film swaps back by itself (PickPlayerModel)
@@ -55,7 +55,7 @@ public partial class GameManager
     float carCullAt; int carCullTv = -1;
     void ApplyCarCull()
     {
-        int tv = camMode == TvMode || replaying ? 1 : 0;
+        int tv = camMode == TvMode || replaying || exporting ? 1 : 0;
         if (cam == null || tv == carCullTv) return;
         carCullTv = tv;
         for (int k = 0; k < carCull.Length; k++) carCull[k] = 0;
@@ -69,7 +69,7 @@ public partial class GameManager
         ApplyCarCull();
         // cockpit view: the part of the full car behind the driver's eyes is not drawn (CarCockpitTrim.cs); LOOK BACK and every other view draw it all (the replay's cockpit camera trims too)
         // (judged by where the camera really is, so the post-race / intro / TV cameras, which can leave camMode at 2, see the whole car)
-        if (model != null) model.CockpitTrim((replaying ? replayCam == 2 : camMode == 2 && !lookBack) && cam != null && CarModel.AtCockpitEye(model.transform, cam.transform.position));
+        if (model != null) model.CockpitTrim((replaying || exporting ? replayCam == 2 : camMode == 2 && !lookBack) && cam != null && CarModel.AtCockpitEye(model.transform, cam.transform.position));
         if (model == null || lodOff) return;
         if (!lodReady)
         {

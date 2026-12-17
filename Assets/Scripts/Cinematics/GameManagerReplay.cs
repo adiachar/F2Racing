@@ -6,15 +6,14 @@
 //    allocated while racing). Always on in a race; the post-race film's slow motion of the flag draws from it too.
 //  * "Watch race" on the results page: the whole race from the TV cameras, behind the car, the cockpit or the halo, with
 //    a seek bar, 10 s back / on, pause and 1x / 2x / 4x.
-//  * Its download button (Android 10+): the whole race from the camera picked saved as a video into the gallery, the
-//    HUD on it or not, drawn off-screen frame by frame as fast as the phone can, nothing filmed or watched (Dec 17;
-//    VideoExport.cs, ReplayHud.cs); then back to the replay, to save it again from another camera.
-//  * Deleted (its memory freed) as soon as the results page is left (TapeKeep).
+//  * Its download button (Android 10+): the whole race from the camera picked saved as a video with its sound into the
+//    gallery, the HUD on it or not, in Downloads (GameManagerVideo.cs, Dec 17).
+//  * Deleted (its memory freed) as soon as the results page is left (TapeKeep), unless a video of it is in Downloads.
 using UnityEngine;
 
 public partial class GameManager
 {
-    readonly RaceTape tape = new RaceTape();
+    RaceTape tape = new RaceTape(); // (a video in Downloads takes the race's tape with it: the next race gets a new one, ClearRecording)
     const int RecHz = RaceTape.Hz;
     float replayT, replaySpeed = 1f; bool replaying, replayPaused;
     const int RecSteps = 12; // 240 Hz physics steps a pose: poses exactly 1/20 s of race time apart
@@ -27,6 +26,8 @@ public partial class GameManager
     void ClearRecording()
     {
         recStep = 0;
+        if (tape.Owners > 0) tape = new RaceTape(); // the last race's recording is a video's in Downloads now: it keeps it
+        if (videoRestoring) { tape.Release(); return; } // (a race's scene loaded again for its video: nothing to record)
         float expect = raceLaps > 0 && track != null ? (float)(raceLaps * track.length / 50.0) * 1.15f + 60f : 600f;
         tape.Begin(rivals.Count + 1, expect);
     }
@@ -45,11 +46,13 @@ public partial class GameManager
         float kw = double.IsNaN(car.ersKw) ? 0f : (float)car.ersKw;
         int ers = kw > 5f ? 1 : kw < -5f ? (car.throttle > 0.5 ? 3 : 2) : 0;
         tape.Me((float)car.x, (float)car.y, (float)car.heading, (float)car.delta, visF, visR, gLon, gLat, car.brake > 0.05, rpm, car.reverse ? -1 : car.gear, soc, kw, ers);
+        tape.MeSound(audioEngine); // the sound as the game fed it last frame (the saved video's sound)
         for (int i = 0; i < rivals.Count && i + 1 < tape.Cars; i++)
         {
             // a rival stepped at 120 Hz far from the player can be a step old: carried forward to the same moment (as drawn)
             var c = rivals[i].car; double b = RivalBehind(i), ch = System.Math.Cos(c.heading), sh = System.Math.Sin(c.heading);
             tape.Car(i + 1, (float)(c.x + (c.vx * ch - c.vy * sh) * b), (float)(c.y + (c.vx * sh + c.vy * ch) * b), (float)(c.heading + c.r * b), (float)c.delta, rivalSpin[i], c.brake > 0.05);
+            tape.CarSound(i + 1, (float)c.rpm, c.gear, (float)c.throttle);
         }
         // every car's race progress, 5 times a second: the saved video's tower and lap (ReplayHud.cs)
         if (tape.ProgDue) for (int e = 0; e < rivals.Count + 1 && e < tape.Cars; e++) tape.Prog(e, (float)LiveProg(e));
@@ -62,7 +65,7 @@ public partial class GameManager
     // new session): it was not watched to keep or saved. One test a frame while there is nothing to delete.
     void TapeKeep()
     {
-        if (tape.Count == 0 || replaying || exporting || ui == null || !ui.Showing || ui.page == MenuUI.Page.Results) return;
+        if (tape.Count == 0 || replaying || exporting || tape.Owners > 0 || ui == null || !ui.Showing || ui.page == MenuUI.Page.Results) return;
         tape.Release();
     }
 
@@ -78,7 +81,7 @@ public partial class GameManager
 
     void StopReplay()
     {
-        if (exporting) ExportStop(false, null); // (a video being saved is dropped)
+        if (expScreen) VideoScreenLeave(); // (a video being saved goes on in the background)
         videoAsk = false;
         replaying = false; ui.page = MenuUI.Page.Results; // the frozen race is drawn again from the cars' own state
     }
@@ -93,7 +96,7 @@ public partial class GameManager
     void ReplayStep(float dt)
     {
         float total = tape.Seconds;
-        if (!replayPaused && !exporting) replayT += dt * replaySpeed; // (a video being saved: ExportTick sets the time, frame by frame)
+        if (!replayPaused && !exporting) replayT += dt * replaySpeed; // (a video being saved: VideoStep sets the time, frame by frame)
         if (replayT >= total && !exporting) { StopReplay(); return; } // the end: back to the results
         float f = Mathf.Max(0f, replayT) * RecHz; int i0 = (int)f;
         float a = f - i0;
@@ -155,7 +158,7 @@ public partial class GameManager
 
     void ReplayGui()
     {
-        if (exporting) { ExportGui(); return; } // saving a video: its picture and the progress card, nothing else
+        if (expScreen) { VideoScreenGui(); return; } // saving a video here: its picture and the progress card, nothing else (GameManagerVideo.cs)
         if (shotExpPic != null) { if (Event.current.type == EventType.Repaint) GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), shotExpPic, ScaleMode.StretchToFill, false); return; } // (shots exp=3)
         var ev = Event.current;
         if (videoAsk && ev.type != EventType.Repaint && ev.type != EventType.Layout) { VideoAskCard(); if (ev.isMouse || ev.type == EventType.KeyDown) ev.Use(); return; } // the card over the replay takes the taps
@@ -170,7 +173,7 @@ public partial class GameManager
         TF(new Rect(cap.x + S(23), cap.y, S(60), cap.height), "REPLAY", UiKit.Black, 9f, Color.white);
         TF(new Rect(cap.x, cap.y, cap.width - S(11), cap.height), replayGuiTime, UiKit.Semi, 8f, HudGrey, TextAnchor.MiddleRight);
         if (PillBtn(new Rect(hudR - S(112), hudT, S(112), S(28)), "END REPLAY", null, HudAccent)) { StopReplay(); return; }
-        if (VideoExport.Supported && DownloadBtn(new Rect(hudR - S(112) - S(10) - S(28), hudT, S(28), S(28)))) { videoAsk = true; replayPaused = true; } // Download (Android 10+)
+        if (VideoExport.Supported && DownloadBtn(new Rect(hudR - S(112) - S(10) - S(28), hudT, S(28), S(28)))) { videoAsk = true; videoAskFor = -1; replayPaused = true; } // Download (Android 10+)
 
         // bottom: -10 s, pause / play, +10 s, speed, then the seek bar across the rest
         float h = S(30), y = hudB - h, x = hudL;
@@ -275,184 +278,6 @@ public partial class GameManager
         model.WheelRig.Feed(dash.rpm, dash.gear, speed, dash.soc, dash.ers, dash.kw, Time.time);
     }
 
-    // ---------------------------------------------------------------- Download: the replay saved as a video (VideoExport.cs)
-    // The download button on the Watch race screen (Adi, Dec 13: "a small download button near the video"; Dec 17: "exports
-    // that replay as a video straight away, instead of having to play it back and record it again", the HUD on or off):
-    // the whole race from the camera picked there, drawn off-screen one exact 1/30 s of the race per frame, as fast as
-    // the phone draws (not in real time, nothing to watch: the screen shows the picture being saved and how far it is),
-    // into the gallery. Then back to the replay where it was, paused: another camera, another download, as often as wanted.
-    bool videoAsk; int videoAskFor = -1; string videoAskSub = "";
-    static readonly string[] VideoCamWords = { "TV cameras", "chase camera", "cockpit camera", "halo camera" };
-    bool exporting, expDrawn; int expPhase, expFrame, expFrame0, expFrames, expBackCam, expFpsWas, expPct = -1, expLeftSec = -2;
-    float expBackT, expRate, expRateT; int expRateN; string expPctText = "", expLeftText = "";
-    const int ExpCalib = 1, ExpRun = 2, ExpFinish = 3;
-    Texture2D shotExpPic; // DebugShots exp=3: the last saved frame decoded back from its bytes
-
-    // SAVE on the card (from: shots only, a start later in the race)
-    void ExportStart(float from = 0f)
-    {
-        videoAsk = false;
-        if (!CanReplay || exporting || !VideoExport.Supported) return;
-        if (!VideoExport.Begin(cam, ReplayCamNames[replayCam]))
-        {
-            RaceRecorder.Notice(VideoExport.Error ?? "The video could not start on this phone");
-            VideoExport.Release();
-            return;
-        }
-        exporting = true; expPhase = ExpCalib; expDrawn = false;
-        expBackT = replayT; expBackCam = replayCam;
-        expFrames = Mathf.FloorToInt(tape.Seconds * VideoExport.Fps) + 1;
-        expFrame0 = Mathf.Clamp(Mathf.RoundToInt(from * VideoExport.Fps), 0, Mathf.Max(0, expFrames - 1)); expFrame = expFrame0;
-        expRate = 0f; expRateN = 0; expRateT = Time.realtimeSinceStartup; expPct = -1; expLeftSec = -2;
-        replayPaused = false; replaySpeedIdx = 0; replaySpeed = 1f; replayCut = true; tvCur = -1; tvCarIdx = -1;
-        replayT = expFrame / (float)VideoExport.Fps;
-        Time.captureDeltaTime = 1f / VideoExport.Fps; // the game's clock moves one video frame a frame, however long it takes to draw
-        expFpsWas = Application.targetFrameRate; Application.targetFrameRate = 120; // as fast as the screen lets it present
-    }
-
-    // each frame (GameManager.Update, before ReplayStep): the test picture is read; then the frame drawn last goes to the
-    // encoder and the replay moves on exactly one video frame; after the last, the file is closed. Idle: one test.
-    void ExportTick()
-    {
-        if (!exporting) return;
-        if (!replaying) { ExportStop(false, null); return; }
-        VideoExport.Pump();
-        if (VideoExport.Failed) { ExportStop(false, VideoExport.Error); return; }
-        if (expPhase == ExpCalib)
-        {
-            if (!expDrawn) return; // (OnGUI draws the test picture's GUI box first)
-            if (!VideoExport.Calibrate()) { ExportStop(false, VideoExport.Error); return; }
-            expPhase = ExpRun; expDrawn = false;
-        }
-        else if (expPhase == ExpRun)
-        {
-            if (!expDrawn) return;
-            VideoExport.Submit(expFrame - expFrame0); // (waits for the GPU when 4 frames are already on their way)
-            expFrame++; expDrawn = false; ExportRate();
-            if (expFrame >= expFrames)
-            {
-                VideoExport.Flush();
-                if (VideoExport.Failed) { ExportStop(false, VideoExport.Error); return; }
-                VideoExport.Finish(); expPhase = ExpFinish;
-                return;
-            }
-        }
-        else if (expPhase == ExpFinish)
-        {
-            int s = VideoExport.State();
-            if (s != 0) ExportStop(s > 0, s > 0 ? "Race video saved to Gallery" : "The video could not be saved");
-            return;
-        }
-        replayT = expFrame / (float)VideoExport.Fps;
-    }
-
-    // frames saved a second (real time), smoothed: the card's "time left"
-    void ExportRate()
-    {
-        expRateN++;
-        float now = Time.realtimeSinceStartup, span = now - expRateT;
-        if (span < 1f) return;
-        float r = expRateN / span;
-        expRate = expRate <= 0f ? r : expRate + (r - expRate) * 0.35f;
-        expRateN = 0; expRateT = now;
-    }
-
-    // the end (saved, failed, or CANCEL): the camera draws to the screen again, the replay is back where it was, paused
-    void ExportStop(bool saved, string note)
-    {
-        if (!exporting) return;
-        exporting = false;
-        if (!saved && expPhase != ExpFinish) VideoExport.Cancel(); // (the half-made file is removed)
-        expPhase = 0;
-        VideoExport.Release();
-        Time.captureDeltaTime = 0f;
-        Application.targetFrameRate = expFpsWas > 0 ? expFpsWas : fpsLock;
-        replayT = Mathf.Clamp(expBackT, 0f, Mathf.Max(0f, tape.Seconds - 0.05f)); replayCam = expBackCam; replayPaused = true;
-        replayCut = true; tvCur = -1; tvCarIdx = -1;
-        if (note != null) RaceRecorder.Notice(note);
-    }
-
-    // while it saves: the picture being saved fills the screen (with its HUD when chosen) and a small card shows how far
-    // it is, with CANCEL. Only Repaint draws into the video's picture: the HUD once a video frame.
-    void ExportGui()
-    {
-        var e = Event.current; bool paint = e.type == EventType.Repaint;
-        float sw = Screen.width, sh = Screen.height;
-        if (paint)
-        {
-            if (expPhase == ExpCalib && !expDrawn) expDrawn = VideoExport.CalibGui();
-            else if (expPhase == ExpRun && !expDrawn)
-            {
-                if (videoHud && VideoExport.HudOk) { VideoExport.HudBegin(); ReplayHudDraw(); VideoExport.HudEnd(); }
-                expDrawn = true;
-            }
-            var pic = VideoExport.Picture;
-            if (pic != null) GUI.DrawTexture(new Rect(0f, 0f, sw, sh), pic, ScaleMode.StretchToFill, false);
-            else UiKit.Rect(new Rect(0f, 0f, sw, sh), Color.black); // (the test picture is not shown)
-        }
-        // the card: bottom middle
-        bool finishing = expPhase == ExpFinish;
-        float w = Mathf.Min(sw - S(40), S(330)), h = S(62);
-        var r = new Rect(Mathf.Round((sw - w) * 0.5f), Mathf.Round(hudB - h), w, h);
-        if (paint) { UiKit.Shadow(r, 12f, 10f, 0.4f); UiKit.Rect(r, new Color(0.075f, 0.08f, 0.095f, 0.94f), 12f); UiKit.Outline(r, new Color(1f, 1f, 1f, 0.1f), 12f, 0.7f); }
-        float bw = S(86), bh = S(30), cx = r.x + S(16), cw = w - S(32) - bw - S(12);
-        int done = Mathf.Max(0, expFrame - expFrame0), all = Mathf.Max(1, expFrames - expFrame0);
-        int pct = finishing ? 100 : Mathf.Clamp(done * 100 / all, 0, 99);
-        if (pct != expPct) { expPct = pct; expPctText = pct + "%"; }
-        int left = finishing || expRate <= 0f ? -1 : Mathf.CeilToInt((all - done) / expRate);
-        if (left != expLeftSec) { expLeftSec = left; expLeftText = finishing ? "Finishing the file" : left < 0 ? "Starting" : "About " + Clock(left) + " left · " + VideoCamWords[replayCam] + (videoHud && VideoExport.HudOk ? ", HUD on" : ""); } // (a new text once a second)
-        TF(new Rect(cx, r.y + S(8), cw, S(18)), "SAVING VIDEO", UiKit.Black, 9.5f, Color.white);
-        TF(new Rect(cx, r.y + S(8), cw, S(18)), expPctText, UiKit.Bold, 9.5f, HudCyan, TextAnchor.MiddleRight);
-        var rail = new Rect(cx, r.y + S(30), cw, S(4));
-        if (paint)
-        {
-            UiKit.Bar(rail, new Color(1f, 1f, 1f, 0.18f));
-            UiKit.Bar(new Rect(rail.x, rail.y, Mathf.Max(rail.height, rail.width * pct * 0.01f), rail.height), HudAccent);
-        }
-        TF(new Rect(cx, r.y + S(38), cw, S(16)), expLeftText, UiKit.Semi, 7f, HudGrey);
-        if (!finishing && PillBtn(new Rect(r.xMax - bw - S(14), r.center.y - bh * 0.5f, bw, bh), "CANCEL", null, HudGrey)) { ExportStop(false, "Video not saved"); return; }
-        if (e.isMouse || e.type == EventType.KeyDown) e.Use(); // (nothing behind takes a tap)
-    }
-
-    // the small download button: a glass disc with an arrow into a tray
-    bool DownloadBtn(Rect r)
-    {
-        bool c = PillBtn(r, null, null, HudCyan);
-        if (Event.current.type == EventType.Repaint)
-        {
-            float s = r.height, cx = r.center.x, t = Mathf.Max(1.5f, s * 0.075f);
-            var col = new Color(1f, 1f, 1f, 0.95f);
-            UiKit.Rect(new Rect(cx - t * 0.5f, r.y + s * 0.24f, t, s * 0.36f), col, 99f);                      // the stem
-            UiKit.Icon(new Rect(cx - s * 0.2f, r.y + s * 0.36f, s * 0.4f, s * 0.36f), UiKit.IconDown, col);  // the head
-            UiKit.Rect(new Rect(cx - s * 0.21f, r.y + s * 0.72f, s * 0.42f, t), col, 99f);                      // the tray
-        }
-        return c;
-    }
-
-    // "save the whole race from this camera?" over the paused replay, with the HUD choice
-    void VideoAskCard()
-    {
-        bool paint = Event.current.type == EventType.Repaint;
-        float sw = Screen.width, sh = Screen.height;
-        if (paint) UiKit.Rect(new Rect(0, 0, sw, sh), new Color(0f, 0f, 0f, 0.45f));
-        float w = Mathf.Min(sw - S(40), S(340)), h = S(166);
-        var r = new Rect(Mathf.Round((sw - w) * 0.5f), Mathf.Round((sh - h) * 0.5f), w, h);
-        if (paint) { UiKit.Shadow(r, 12f, 10f, 0.4f); UiKit.Rect(r, new Color(0.075f, 0.08f, 0.095f, 0.97f), 12f); UiKit.Outline(r, new Color(1f, 1f, 1f, 0.1f), 12f, 0.7f); } // solid: the race behind must not show through
-        if (videoAskFor != replayCam) { videoAskFor = replayCam; videoAskSub = "The whole race (" + Clock((int)tape.Seconds) + ") from the " + VideoCamWords[replayCam] + ", saved to your gallery. It saves by itself: nothing to watch or record."; } // (built when the camera changes)
-        float x = r.x + S(16), iw = w - S(32);
-        TF(new Rect(x, r.y + S(10), iw, S(22)), "DOWNLOAD VIDEO", UiKit.Black, 10f, Color.white);
-        UiKit.Text(new Rect(x, r.y + S(34), iw, S(44)), videoAskSub, UiKit.Semi, 7.5f, HudGrey, TextAnchor.UpperLeft, true);
-        // HUD: On / Off (the tower, lap and position, speed and gear on the video)
-        float ry = r.y + S(84), sh2 = S(28), segW = S(64);
-        TF(new Rect(x, ry, S(120), sh2), "HUD ON THE VIDEO", UiKit.Bold, 7.5f, Color.white);
-        var on = new Rect(r.xMax - S(16) - 2f * segW - S(6), ry, segW, sh2); var off = new Rect(on.xMax + S(6), ry, segW, sh2);
-        if (PillBtn(on, "ON", null, videoHud ? HudAccent : HudGrey, videoHud) && !videoHud) { videoHud = true; SaveSettings(); }
-        if (PillBtn(off, "OFF", null, !videoHud ? HudAccent : HudGrey, !videoHud) && videoHud) { videoHud = false; SaveSettings(); }
-        float bh = S(30), by = r.yMax - bh - S(12), bw = (iw - S(10)) * 0.5f;
-        if (PillBtn(new Rect(x, by, bw, bh), "CANCEL", null, HudGrey)) { videoAsk = false; return; }
-        if (PillBtn(new Rect(x + bw + S(10), by, bw, bh), "SAVE", null, HudAccent, true)) ExportStart();
-    }
-
     // ---------------------------------------------------------------- shot mode (DebugShots.cs: replay=t,..., rec=1|2)
     // a made-up recording for previews: every car along the racing line at 85 % of its speed, the player from lap
     // distance s0, the rivals in the shots' loose train around it; secs long. Shot mode only (it allocates)
@@ -483,39 +308,19 @@ public partial class GameManager
                     int gear = Mathf.Clamp(1 + (int)(v / 11.0), 1, 8);
                     float rpm = 0.55f + 0.4f * Mathf.Repeat((float)(v / 11.0), 1f);
                     tape.Me(x, y, h, d, spin[c], spin[c], brake ? -30f : 3f, Mathf.Clamp(turn * (float)(v * RecHz), -40f, 40f), brake, rpm, gear, 0.7f, brake ? -60f : 80f, brake ? 2 : 1);
+                    if (audioEngine != null) { audioEngine.throttle = brake ? 0f : 0.95f; audioEngine.slide = 0.3f; audioEngine.onAsphalt = true; audioEngine.loadF = audioEngine.loadR = 2f; tape.MeSound(audioEngine); } // (the saved video's sound: shots log its level)
                 }
-                else tape.Car(c, x, y, h, d, spin[c], brake);
+                else
+                {
+                    tape.Car(c, x, y, h, d, spin[c], brake);
+                    int g = Mathf.Clamp(1 + (int)(v / 11.0), 1, 8);
+                    tape.CarSound(c, 7000f + 4500f * Mathf.Repeat((float)(v / 11.0), 1f), g, brake ? 0f : 1f);
+                }
                 tape.Prog(c, 1f + (float)(dist[c] / track.length)); // (race progress in laps: the order and gaps of the shots' train)
                 hPrev[c] = h; vPrev[c] = v; dist[c] += v * dt;
             }
             tape.Next();
         }
-    }
-
-    // replay=t: the replay paused t s into the (made-up) recording, from camera camIdx (0 TV, 1 chase, 2 cockpit, 3 halo).
-    // exp (DebugShots exp=): 1 the Download card up; 2 a video being saved from t (dry: everything but the encoder), the
-    // progress card over its picture; 3 the same, then the last saved frame decoded back from its bytes (checks the
-    // packing, the orientation and the HUD); hud: the HUD on the video (vhud=)
-    internal void ShotReplay(float t, int camIdx, double s0, int exp, bool hud)
-    {
-        if (tape.Count < 2) ShotTape(s0, Mathf.Max(1500f, t + 60f)); // (a 25 min race on the clock)
-        if (!replaying) StartReplay();
-        if (exporting) ExportStop(false, null);
-        replayCam = Mathf.Clamp(camIdx, 0, ReplayCamNames.Length - 1);
-        ReplaySeek(t); replayPaused = true; replayCut = true; tvCur = -1; tvCarIdx = -1;
-        videoAsk = exp == 1; videoHud = hud;
-        if (shotExpPic != null) { Destroy(shotExpPic); shotExpPic = null; }
-        ReplayStep(0);
-        if (exp >= 2) { VideoExport.Dry = true; ExportStart(t); }
-    }
-    // exp=3, just before the screenshot: the frames so far stop, the last one is shown decoded
-    internal void ShotExportDecoded()
-    {
-        if (!exporting) return;
-        VideoExport.Flush();
-        var pic = VideoExport.Decoded();
-        ExportStop(false, null);
-        shotExpPic = pic; // (ReplayGui draws it full screen)
     }
 
     // rec=1 on the results page (post= past the reveal): a recording to watch (the Watch race button)

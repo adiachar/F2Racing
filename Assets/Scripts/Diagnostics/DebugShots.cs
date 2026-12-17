@@ -68,7 +68,9 @@
 //            HUD: Hide); 4 the REC badge
 //   exp      with replay=: the replay's Download (VideoExport.cs), without a phone's encoder: 1 its card; 2 a video being
 //            saved from t (its picture and the progress card); 3 the same, then its last frame decoded back from the
-//            saved bytes (checks the YUV packing, the orientation and the HUD). vhud=0: the video without its HUD
+//            saved bytes (checks the YUV packing, the orientation and the HUD); 4 a video saving in the background, the
+//            Downloads page up; 5 the same on Home (the masthead's Downloads button); 6 the background video's last
+//            frame decoded back (GameManagerVideo.cs). vhud=0: the video without its HUD
 //   pos      the player's finishing place for post= (default 1; > 3: a short podium seen from a TV angle)
 //   postmode full | short (default full; short: slow motion 0-3.6, podium 3.6-16.2 / 3.6-10 out of the top 3)
 //   fly / at / fov / three / overview / yaw: cinematic still cameras (ShotCine.cs)
@@ -483,7 +485,7 @@ public class DebugShots : MonoBehaviour
         string drvName = Get(q, "drvname", ""); if (drvName.Length > 0) MenuProfile.SetName(drvName); // the profile's name / number (the suit's words: SuitName.cs)
         int drvNum = GetInt(q, "drvnum", 0); if (drvNum > 0) MenuProfile.SetNum(drvNum);
         RaceRecorder.ShotMode = GetInt(q, "rec", 0); // 1: race videos as on a phone (Settings > Camera > Record races; with post= past the reveal a recording to watch), 2 + the "video saved" note, 3 the HUD hidden as Record races films it, 4 the REC badge (RaceRecorder.cs)
-        int shotExp = GetInt(q, "exp", 0); bool shotVhud = GetInt(q, "vhud", 1) != 0; // replay=: 1 the Download card, 2 a video being saved (dry), 3 its last frame decoded back; vhud: its HUD (GameManagerReplay.cs)
+        int shotExp = GetInt(q, "exp", 0); bool shotVhud = GetInt(q, "vhud", 1) != 0; // replay=: 1 the Download card, 2 a video being saved (dry), 3 its last frame decoded back, 4 / 5 saving in the background (Downloads page / Home), 6 its last frame decoded back; vhud: its HUD (GameManagerVideo.cs)
         if (shotExp > 0) { VideoExport.Dry = true; VideoExport.ShotW = GetInt(q, "vw", 0); } // (the Download button and saving without a phone's encoder; vw: the video's width)
         string menuPage = Get(q, "menu", "").ToLowerInvariant();
         if (menuPage == "helmet") { MenuUI.ShotHelmetFlag = true; menuPage = "driver"; }
@@ -597,7 +599,7 @@ public class DebugShots : MonoBehaviour
                     float wait = settle + (k == 0 ? warm : 0f), ts = Time.realtimeSinceStartup;
                     int f0 = Time.frameCount;
                     while (Time.frameCount - f0 < 8 || Time.realtimeSinceStartup - ts < wait) yield return null;
-                    if (shotExp == 3) { gm.ShotExportDecoded(); yield return null; yield return null; }
+                    if (shotExp == 3 || shotExp == 6) { gm.ShotExportDecoded(); yield return null; yield return null; }
                     string sl = replayTimes[ri].ToString("0.0##", CultureInfo.InvariantCulture);
                     Title($"SHOT_READY {k} {total} s={sl} cam=replay_{cam}");
                     float tr = Time.realtimeSinceStartup;

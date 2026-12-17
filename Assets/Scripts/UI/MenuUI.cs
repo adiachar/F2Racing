@@ -28,7 +28,7 @@ using UnityEngine;
 public sealed partial class MenuUI
 {
     // Start = the Home page. Play = the Mode / Circuit / Setup flow (step).
-    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet, Challenges, Card }
+    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet, Challenges, Card, Downloads }
     // Livery: Setup changed Livery.PlayerIndex (GameManager puts it on the car)
     public enum Choice { None, RaceAgain, Replay, Settings, StartRace, Livery }
 
@@ -146,8 +146,13 @@ public sealed partial class MenuUI
     // true once the "Loading…" frame has been on screen: GameManager.Update then builds the circuit
     public bool LoadDue => page == Page.Loading && !shotHoldLoad && loadShownFrame >= 0 && Time.frameCount > loadShownFrame + 1;
 
+    // a race video's Resume (GameManagerVideo.cs): its circuit loads behind this page; GameManager ends it
+    int videoLoad = -1;
+    public void BeginVideoLoading(int map) { BeginLoading(false); videoLoad = map; }
+    public void EndVideoLoading() { videoLoad = -1; }
     public void BeginLoading(bool practiceSession, bool qualifying = false)
     {
+        videoLoad = -1;
         practice = practiceSession; quali = qualifying; loadShownFrame = -1; page = Page.Loading;
         tipIdx = (tipIdx + 1 + (int)(Time.realtimeSinceStartup * 7f)) % Tips.Length;
         GUIUtility.keyboardControl = 0;
@@ -211,7 +216,9 @@ public sealed partial class MenuUI
     int releaseFrame = -1, drawFrame = -10; bool purged = true, escDue, restyleDue;
     int navDir = 1; const int KeyNav = 0x5A20;
 
-    static bool StudioPage(Page p) => p == Page.Start || p == Page.Play || p == Page.Multi || p == Page.Customize || p == Page.Driver || p == Page.Helmet || p == Page.Season || p == Page.Challenges || p == Page.Card;
+    static bool StudioPage(Page p) => p == Page.Start || p == Page.Play || p == Page.Multi || p == Page.Customize || p == Page.Driver || p == Page.Helmet || p == Page.Season || p == Page.Challenges || p == Page.Card || p == Page.Downloads;
+    public static bool ShowsStudio(Page p) => StudioPage(p); // (a video saves in the background on these: the race camera is off under them, GameManagerVideo.cs)
+    public bool StudioAlive => studio.Alive;
     // the pages the stage (and with it "no circuit drawn behind the menu") is kept under: those that show it, and the
     // paper pages of the launch (the splash, the no-server name page), so that from the game's first frame to Home no
     // frame draws the circuit and none can show it between two pages
@@ -262,6 +269,7 @@ public sealed partial class MenuUI
             case UiKit.NavChallenges: if (page != Page.Challenges) GoPage(Page.Challenges); break;
             case UiKit.NavDriver: if (page != Page.Driver) GoPage(Page.Driver); break;
             case UiKit.NavSettings: navChoice = Choice.Settings; break;
+            case UiKit.NavDownloads: if (page != Page.Downloads) GoPage(Page.Downloads); break;
         }
     }
     public void GoPlay(int toStep, int dir)
@@ -284,7 +292,7 @@ public sealed partial class MenuUI
                 else GoHome();
                 break;
             case Page.Card: if (cardFromDriver) GoPage(Page.Driver); else GoHome(); break;
-            case Page.Driver: case Page.Results: case Page.Challenges: GoHome(); break;
+            case Page.Driver: case Page.Results: case Page.Challenges: case Page.Downloads: GoHome(); break;
             case Page.Multi: GoPlay(StepMode, -1); break;
             case Page.Helmet: GoPage(Page.Driver); break;
             case Page.Season: season.Back(); break; // story cards, contract, full tables, then Home (SeasonUI.cs)
@@ -357,6 +365,7 @@ public sealed partial class MenuUI
             case Page.Play: ch = DrawPlay(ref map, ref cls, ref riv, ref diff, loaded, loadedFor); break;
             case Page.Driver: DrawDriverPage(); break;
             case Page.Challenges: DrawChallengesPage(); break;
+            case Page.Downloads: DrawDownloadsPage(); break;
             case Page.Card: DrawCardPage(); break;
             case Page.Helmet: DrawHelmetPage(); break;
             case Page.Loading: DrawLoading(map); break;
@@ -528,15 +537,16 @@ public sealed partial class MenuUI
         float sw = Screen.width, sh = Screen.height;
         UiKit.PaperPage();
         var f = UiKit.PaperFrame(72f);
+        if (videoLoad >= 0) map = videoLoad;
         var info = cards[Mathf.Clamp(map, 0, cards.Length - 1)];
-        string kind = quali ? "Loading  ·  qualifying" : practice ? (map == playgroundIdx ? "Loading  ·  test area" : "Loading  ·  practice") : "Loading  ·  race";
+        string kind = videoLoad >= 0 ? "Loading  ·  race video" : quali ? "Loading  ·  qualifying" : practice ? (map == playgroundIdx ? "Loading  ·  test area" : "Loading  ·  practice") : "Loading  ·  race";
         UiKit.Masthead(f, UiKit.NavNone, false, kind);
         float cy = (f.head + f.foot) * 0.5f;
         var pv = map >= 0 && map < previews.Length ? previews[map] : null; // only when already built: no extra build here
         if (pv != null) { UiKit.PushAlpha(0.07f); DrawMap(new Rect(sw * 0.5f - sh * 0.55f, f.head + U(12), sh * 1.1f, f.foot - f.head - U(24)), pv, false); UiKit.PopAlpha(); }
         // the session as a tag in its mode colour, the circuit in heavy italic capitals, the country
         int mi = Mathf.Clamp(mode, 0, LoadTag.Length - 1);
-        string tag = quali ? "QUALIFYING" : practice && mode != ModePractice ? "PRACTICE" : UiKit.Upper(LoadTag[mi]);
+        string tag = videoLoad >= 0 ? "RACE VIDEO" : quali ? "QUALIFYING" : practice && mode != ModePractice ? "PRACTICE" : UiKit.Upper(LoadTag[mi]);
         Color tc = UiKit.Chosen;
         float tgw = UiKit.StampWidth(tag, 10f) + U(10);
         UiKit.Stamp(new Rect(sw * 0.5f - tgw * 0.5f, cy - U(74), tgw, U(22)), tag, tc, UiKit.OnColor(tc), 10f);

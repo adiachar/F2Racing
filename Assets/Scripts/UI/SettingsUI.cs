@@ -339,7 +339,7 @@ public sealed class SettingsUI
         if (!inRace)
         {
             int nav = UiKit.Masthead(f, UiKit.NavSettings);
-            if (nav == UiKit.NavPlay || nav == UiKit.NavChallenges || nav == UiKit.NavDriver || nav == UiKit.NavHome) { UiKit.NavRequest = nav; close = true; }
+            if (nav == UiKit.NavPlay || nav == UiKit.NavChallenges || nav == UiKit.NavDriver || nav == UiKit.NavHome || nav == UiKit.NavDownloads) { UiKit.NavRequest = nav; close = true; }
         }
         else UiKit.Masthead(f, UiKit.NavNone, false, subtitle);
         UiKit.PushAlpha(ent);
@@ -504,7 +504,7 @@ public sealed class SettingsUI
         UiKit.PaperPage();
         float ent = UiKit.Enter("settings", 0, 0.04f, 0.4f);
         int nav = UiKit.Masthead(f, UiKit.NavSettings);
-        if (nav == UiKit.NavPlay || nav == UiKit.NavChallenges || nav == UiKit.NavDriver || nav == UiKit.NavHome) { UiKit.NavRequest = nav; close = true; }
+        if (nav == UiKit.NavPlay || nav == UiKit.NavChallenges || nav == UiKit.NavDriver || nav == UiKit.NavHome || nav == UiKit.NavDownloads) { UiKit.NavRequest = nav; close = true; }
         UiKit.PushAlpha(ent);
         const float sk = UiKit.SkewPanel;
         float x0 = f.x0, x1 = f.x1, W = f.w;
