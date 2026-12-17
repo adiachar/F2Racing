@@ -39,6 +39,7 @@ public sealed partial class MenuUI
     // the card (the same slanted plate as the old next-race card); true when it, or its button, is tapped
     // Ranked opens at driver level 7 (Adi, Dec 14): below it the card shows a small lock top right and does not open
     public const int RankedLevel = 7;
+    const int KeyRankShake = 0x5A7C;
     const string RankedLockedSub = "Unlocks at level 7";
     static int lockGlyphR = -2;
     public static bool RankedLocked { get { MenuProfile.Load(); return MenuProfile.Level < RankedLevel; } }
@@ -48,7 +49,11 @@ public sealed partial class MenuUI
         bool locked = RankedLocked;
         bool placed = MpRank.Available && MpRank.Placed;
         Color tc = placed ? RankCol[Mathf.Clamp(MpRank.Tier, 0, 5)] : UiKit.InkSub;
-        bool hit = UiKit.Press(card, !locked, out float pn);
+        // (Adi, Dec 17) locked: a tap makes the card shake a little, as if it resists (0.35 s, fading; a short buzz)
+        float shakeT = UiKit.Since(KeyRankShake);
+        if (shakeT < 0.35f) { float u = 1f - shakeT / 0.35f; card.x += Mathf.Round(U(4f) * u * u * Mathf.Sin(shakeT * 62f)); UiKit.Busy(0.1f); }
+        bool hit = UiKit.Press(card, true, out float pn);
+        if (locked) { if (hit) { UiKit.Mark(KeyRankShake); Haptics.Pulse(18, 90); } hit = false; pn = 0f; }
         UiKit.Slant(UiKit.SlantGrow(card, U(3.6f)), UiKit.Paper);
         UiKit.Slant(card, Color.Lerp(UiKit.Chip, UiKit.ChipHi, pn));
         float sk = UiKit.SlantW(card.height), px = card.x + sk * 0.5f + U(24), pw = card.xMax - sk * 0.5f - U(22) - px;
