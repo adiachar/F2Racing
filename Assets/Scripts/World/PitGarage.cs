@@ -876,7 +876,7 @@ public class PitGarage : MonoBehaviour
     static void Closed(GB g, float HW, float gd)
     {
         float z = gd + 0.12f, w = HW + 0.1f; Vector3 n = Vector3.back;
-        g.light = 0.92f;
+        g.light = 0.82f;
         g.Quad(new Vector3(-HW, 0, z), new Vector3(HW, 0, z), new Vector3(HW, 3.95f, z), new Vector3(-HW, 3.95f, z), n, C(0.78f, 0.79f, 0.80f), GB.Cell(8));
         g.Quad(new Vector3(-HW, 0.0f, z - 0.01f), new Vector3(HW, 0.0f, z - 0.01f), new Vector3(HW, 0.12f, z - 0.01f), new Vector3(-HW, 0.12f, z - 0.01f), n, Kick, GB.White);
         g.Quad(new Vector3(-w, 3.95f, gd - 0.02f), new Vector3(w, 3.95f, gd - 0.02f), new Vector3(w, 4.52f, gd - 0.02f), new Vector3(-w, 4.52f, gd - 0.02f), n, WallW, GB.White);
@@ -933,8 +933,8 @@ public class PitGarage : MonoBehaviour
         }
         Color32 G(int v) { byte b = (byte)Mathf.Clamp(v, 0, 255); return new Color32(b, b, b, 255); }
         Cell(0, (x, y) => G(255));
-        Cell(1, (x, y) => (x < 5 || x > 58 || y < 5 || y > 58) ? G(178) : (x < 7 || y > 56) ? G(250) : G(234 - y / 16 + (int)(Hash(x, y, 1) * 4)));
-        Cell(2, (x, y) => G(150 + (int)((Hash(x, y, 2) - 0.5f) * 14f) + (int)((Hash(x / 8, y / 8, 3) - 0.5f) * 8f)));
+        Cell(1, (x, y) => (x < 5 || x > 58 || y < 5 || y > 58) ? G(156) : (x < 7 || y > 56) ? G(252) : G(241 - y / 4 + (int)(Hash(x, y, 1) * 4)));
+        Cell(2, (x, y) => G(146 + (int)((Hash(x, y, 2) - 0.5f) * 10f) + (int)((Hash(x / 8, y / 8, 3) - 0.5f) * 14f)));
         Cell(3, (x, y) => (x % 16 == 0 || y % 16 == 0) ? G(222) : G(255));
         Cell(4, (x, y) =>
         {
