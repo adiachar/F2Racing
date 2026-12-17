@@ -233,6 +233,7 @@ public static partial class RealWorld
                 // from the air (RealWorldAerial.cs): the towns' roofs past the drawn budget, gardens between them, spring
                 // crops in every shade of green (Adi: no yellow or khaki land), the park's woods a dark canopy
                 s.roofPrints = true; s.gardens = true; s.woods = 0.6f; s.natLand = true;
+                s.crownSun = true; s.printShade = true; // (Adi Dec 15: every building's and tree's shadow along the sun)
                 // (no bare soil: the one ploughed brown in ten landed on the biggest fields and read as a brown desert)
                 s.fields = new[] { C(0.27f, 0.41f, 0.16f), C(0.21f, 0.35f, 0.13f), C(0.30f, 0.42f, 0.19f), C(0.24f, 0.37f, 0.16f), C(0.32f, 0.43f, 0.20f),
                                    C(0.25f, 0.38f, 0.19f), C(0.23f, 0.39f, 0.14f), C(0.29f, 0.40f, 0.17f), C(0.20f, 0.33f, 0.15f), C(0.26f, 0.36f, 0.20f) }; break;

@@ -25,7 +25,7 @@ using UnityEngine;
 public static partial class RealWorld
 {
     static byte[] prIdx; static Color[] prPal;    // roof prints: palette index per land texel (0: none), linear colours
-    static ushort[] prDen; static int pdx, pdz;   // share of roof prints round a texel (half-resolution grid, 0..196)
+    static byte[] prDen; static int pdx, pdz;     // share of roof prints round a texel (half-resolution grid, 0..196)
     static float[] fdCos, fdSin;                  // per land-use polygon: the field's long side (tramlines)
     static Color aLeaf, aLeaf2, aPave, aAsph;      // linear colours (AerialBegin)
     static Color aTrack, aYard0, aYard1; static Color[] aFields; // (Suzuka's paddies, yards)
@@ -94,7 +94,7 @@ public static partial class RealWorld
         pdx = (lnx + 1) / 2; pdz = (lnz + 1) / 2;
         var cnt = new byte[pdx * pdz];
         for (int j = 0; j < lnz; j++) for (int i = 0; i < lnx; i++) if (prIdx[j * lnx + i] != 0) cnt[(j >> 1) * pdx + (i >> 1)]++;
-        var row = new ushort[pdx * pdz]; prDen = new ushort[pdx * pdz];
+        var row = new byte[pdx * pdz]; // (bytes: a row of 7 cells holds at most 28 prints, the 7 x 7 box 196; a grown WebGL heap never shrinks)
         const int R = 3;
         for (int j = 0; j < pdz; j++)
         {
@@ -104,9 +104,10 @@ public static partial class RealWorld
                 int add = i + R, sub = i - R - 1;
                 if (add < pdx) s += cnt[w + add];
                 if (sub >= 0) s -= cnt[w + sub];
-                if (i >= 0) row[w + i] = (ushort)s;
+                if (i >= 0) row[w + i] = (byte)s;
             }
         }
+        prDen = cnt; // (the counts are all in row now: their array takes the box sums, one map less at load)
         for (int i = 0; i < pdx; i++)
         {
             int s = 0;
@@ -115,7 +116,7 @@ public static partial class RealWorld
                 int add = j + R, sub = j - R - 1;
                 if (add < pdz) s += row[add * pdx + i];
                 if (sub >= 0) s -= row[sub * pdx + i];
-                if (j >= 0) prDen[j * pdx + i] = (ushort)s;
+                if (j >= 0) prDen[j * pdx + i] = (byte)s;
             }
         }
     }
@@ -201,7 +202,7 @@ public static partial class RealWorld
         {
             int r = prIdx[k];
             if (r != 0) { c = prPal[r] * (0.94f + 0.12f * n1); a = 0; return; }
-            rim = i > 0 && prIdx[k - 1] != 0 || i < lnx - 1 && prIdx[k + 1] != 0 || j > 0 && prIdx[k - lnx] != 0 || j < lnz - 1 && prIdx[k + lnx] != 0;
+            rim = shN == 0 && (i > 0 && prIdx[k - 1] != 0 || i < lnx - 1 && prIdx[k + 1] != 0 || j > 0 && prIdx[k - lnx] != 0 || j < lnz - 1 && prIdx[k + lnx] != 0); // (no ring all round when the roofs cast their shadows along the sun: printShade)
         }
         if (sty.gardens && (lflag[k] & 3) == 0)
         {
