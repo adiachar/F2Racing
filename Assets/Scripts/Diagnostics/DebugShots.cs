@@ -135,6 +135,8 @@ public partial class GameManager
         if (map < 0) { shots.Fail("unknown track " + tr); map = System.Array.FindIndex(Circuits.All, c => c.id == "monza"); if (map < 0) map = 0; }
         mapIdx = map; playground = false;
         shotCars = Mathf.Clamp(DebugShots.GetInt(q, "cars", 6), 0, StartGrid.Slots - 1);
+        DebugShots.Bake = DebugShots.Get(q, "bake", "0") == "1";
+        if (DebugShots.Bake) shotCars = 0;
         // carteam=0..N: the player's car in that rival team's livery (Livery.Teams), for livery sheets (shot builds only)
         int carTeam = DebugShots.GetInt(q, "carteam", -1);
         if (carTeam >= 0) { Livery.Player[0] = Livery.Teams[Mathf.Clamp(carTeam, 0, Livery.Teams.Length - 1)]; liveryIdx = 0; }
@@ -365,6 +367,11 @@ public class DebugShots : MonoBehaviour
     static int ShotsAck() => -1;
 #endif
 
+    // bake=1 (shot builds only; the phone never has a page URL): the still is a map picture for the track guide (Menus
+    // lane, Dec 17), not a frame of play. Every LOD at full detail at any distance, the land, its colour map and its baked
+    // light finer, budgets with no distance cut, no cars (ShotsBoot, ShotCine, RealWorld, LightBake). Load time and
+    // memory only, and only in that shot.
+    public static bool Bake;
     GameManager gm;
     Dictionary<string, string> q;
     internal readonly List<string> cams = new List<string>();

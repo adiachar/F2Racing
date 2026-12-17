@@ -318,14 +318,16 @@ public static partial class RealWorld
     }
 
     // per graphics level (1 Low, 2 Medium, 3 High)
-    static int BuildingBudget => gfx <= 1 ? 1000 : gfx == 2 ? 2600 : gfx == 3 ? 4500 : 6500; // (Ultra: gfx 4)
-    static float BuildingReach => gfx <= 1 ? 900f : gfx == 2 ? 1400f : gfx == 3 ? 1800f : 2200f;
+    // (bake: DebugShots.Bake, the track guide's map pictures in a shot build: no distance cut, every tree a full card tree)
+    static bool bake;
+    static int BuildingBudget => bake ? 20000 : gfx <= 1 ? 1000 : gfx == 2 ? 2600 : gfx == 3 ? 4500 : 6500; // (Ultra: gfx 4)
+    static float BuildingReach => bake ? 4000f : gfx <= 1 ? 900f : gfx == 2 ? 1400f : gfx == 3 ? 1800f : 2200f;
     // past this the trees are two crossed cards, not three (Medium: from 180 m, where a tree is ~40 px tall and the third
     // card is not seen; a third fewer triangles in the woods round Spa and Spielberg)
-    static float TwoCardsFrom => gfx <= 2 ? 180f : gfx == 3 ? 320f : 480f;
-    static int TreeBudget => gfx <= 1 ? 1800 : gfx == 2 ? 3600 : gfx == 3 ? 6000 : 8500;
-    static float TreeReach => gfx <= 1 ? 450f : gfx == 2 ? 700f : gfx == 3 ? 900f : 1100f;
-    static int LandCap => gfx <= 1 ? 1024 : gfx == 2 ? 1280 : gfx == 3 ? 2048 : 2560;
+    static float TwoCardsFrom => bake ? 1e6f : gfx <= 2 ? 180f : gfx == 3 ? 320f : 480f;
+    static int TreeBudget => bake ? 40000 : gfx <= 1 ? 1800 : gfx == 2 ? 3600 : gfx == 3 ? 6000 : 8500;
+    static float TreeReach => bake ? 2500f : gfx <= 1 ? 450f : gfx == 2 ? 700f : gfx == 3 ? 900f : 1100f;
+    static int LandCap => bake ? 4096 : gfx <= 1 ? 1024 : gfx == 2 ? 1280 : gfx == 3 ? 2048 : 2560;
 
     // ================================================================ 1. load (right after Waterfront.Prepare)
     public static void Load(Track t)
@@ -340,7 +342,7 @@ public static partial class RealWorld
         try { w = WorldData.Load(t.def.id); } catch (System.Exception e) { Debug.LogWarning("RealWorld: " + e.Message); }
         MapEdits.Apply(w); // Adi's hand edits (Resources/MapEdits/<id>.json): remove areas, extra trees and buildings
         if (w == null || !(w.HasTerrain || w.bN > 0 || w.aN > 0 || w.lN > 0 || w.tN > 0)) return;
-        D = w; env = Environment.Cur; sty = StyleFor(t.def.id, env); gfx = WorldBuilder.Gfx;
+        D = w; env = Environment.Cur; sty = StyleFor(t.def.id, env); gfx = WorldBuilder.Gfx; bake = DebugShots.Bake;
         var bb = t.Bounds(); bbX0 = (float)bb.minX; bbZ0 = (float)bb.minY; bbX1 = (float)bb.maxX; bbZ1 = (float)bb.maxY;
         float reach = gfx <= 1 ? 1600f : 2300f; // beyond that the fog hides everything (far clip 1500 / 2500 m)
         float x0 = bbX0 - reach, z0 = bbZ0 - reach, x1 = bbX1 + reach, z1 = bbZ1 + reach;
@@ -1108,7 +1110,7 @@ public static partial class RealWorld
                 cDist[cj * cnx + ci] = d;
                 // High (k = 1): full 8 m grid to 210 m (was 260), then 16 m to 600 m (was 800), 32 m to 1200 m (was 1600): the Medium rings; the
                 // 100 m round the car is unchanged. Medium / Low as before (k < 1)
-                cStep[cj * cnx + ci] = k >= 1f ? (d < 210f ? 1 : d < 600f ? 2 : d < 1200f ? 4 : 8) : d < 260f * k ? 1 : d < 800f * k ? 2 : d < 1600f * k ? 4 : 8;
+                cStep[cj * cnx + ci] = bake ? (d < 1500f ? 1 : d < 3000f ? 2 : 4) : k >= 1f ? (d < 210f ? 1 : d < 600f ? 2 : d < 1200f ? 4 : 8) : d < 260f * k ? 1 : d < 800f * k ? 2 : d < 1600f * k ? 4 : 8;
             }
     }
     // height of the terrain mesh at (x, z): the same lattice and triangle split as the chunk's mesh
@@ -1213,7 +1215,7 @@ public static partial class RealWorld
     // enough (hills elsewhere keep their crests). The twin is lit by the bake like the rest; it stays out of the bake's
     // roof map (it is the same ground, a little coarser). Low keeps one mesh per chunk as before (its own far steps).
     const int HT = CH / 2, CS = 4;
-    static float LandLodDist => gfx <= 1 ? 500f : gfx == 2 ? 620f : gfx == 3 ? 780f : 1000f; // (was 600 / 750 / 900: the twin keeps every road, verge and water point, so it reads the same at 620 m)
+    static float LandLodDist => bake ? 1e6f : gfx <= 1 ? 500f : gfx == 2 ? 620f : gfx == 3 ? 780f : 1000f; // (was 600 / 750 / 900: the twin keeps every road, verge and water point, so it reads the same at 620 m)
     sealed class LandTile { public MB fine, coarse; }
     static readonly List<LandTile> landTiles = new List<LandTile>();
     public static readonly long[] LandLodTris = new long[2]; // triangles of all fine tiles / of their coarse twins (load log)
@@ -2522,7 +2524,7 @@ public static partial class RealWorld
     struct BandC { public float x, z, d, ox, oz; public int row; }
     static void Bands(System.Random rnd)
     {
-        float reach = TreeReach * 1.1f, ch = CanopyHeight(); int count = 0, cap = (int)((gfx <= 1 ? 2000 : 4000) * sty.bandShare);
+        float reach = TreeReach * 1.1f, ch = CanopyHeight(); int count = 0, cap = (int)((bake ? 12000 : gfx <= 1 ? 2000 : 4000) * sty.bandShare);
         float[] at = { BandAt, BandAt + 18f };
         bool all = !OldForest;
         var bc = all ? new List<BandC>() : null;
@@ -3103,7 +3105,7 @@ public static partial class RealWorld
     // colour mix (white, black, greys, silver, then blue, red, a few others), hatchbacks / saloons / SUVs. Each car is
     // 4 boxes (40 triangles; 2 boxes beyond 150 m) in the buildings' mesh of its block: no draw calls, culled with the
     // block. Never on a road, a building, the pad, water, or next to the circuit's own things (Trackside / Environment).
-    static int CarBudget => gfx <= 1 ? 0 : gfx == 2 ? 350 : gfx == 3 ? 800 : 1100;
+    static int CarBudget => bake ? 5000 : gfx <= 1 ? 0 : gfx == 2 ? 350 : gfx == 3 ? 800 : 1100;
     public static int CarCount;
     struct PCar { public float x, z, d, ax, az; public byte flip; }
     static readonly Vector4[] CarPaints =
@@ -3216,7 +3218,7 @@ public static partial class RealWorld
     // boundaries between land-use polygons (fields have hedges round them only); copses of mixed trees with a fringe of
     // bushes where a slow noise field peaks; a few lone bushes. The ground under them is darker, rough grass in the land
     // colour map (lflag bit 4), so they stand in their own shade instead of on a clean lawn. Same tree meshes: no draw calls.
-    static int OutfieldBudget => gfx <= 1 ? 700 : gfx == 2 ? 1600 : gfx == 3 ? 2800 : 3800;
+    static int OutfieldBudget => bake ? 12000 : gfx <= 1 ? 700 : gfx == 2 ? 1600 : gfx == 3 ? 2800 : 3800;
     public static int OutfieldCount, FarCount;
     struct OCand { public float x, z, d, ax, az; public byte k; } // k: 0 hedge (two bushes along ax, az), 1 copse tree, 2 bush, 3 hedgerow tree
     static bool RoadOrBuilt(float x, float z) { int k = Texel(x, z); return k >= 0 && (lflag[k] & 3) != 0; }

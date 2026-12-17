@@ -5,13 +5,16 @@
 //   three=1        rivals 0 and 1 beside the player, a little behind (three wide), the rest behind them
 //   overview=pitch the whole circuit from the air: camera over the circuit's middle, pitched this many deg down
 //                  (default 50), backed off along yaw= (deg, 0 = from the south) until the lap fits the frame
+//   ortho=1        the overview through an orthographic lens (a map: no perspective)
+//   tile=x,z,size  straight down, orthographic: the square of `size` m centred on world (x, z) fills the frame (a map
+//                  tile; with bake=1, DebugShots.Bake, for the track guide). The player car is hidden in bake shots.
 using System.Collections.Generic;
 using UnityEngine;
 
 public partial class GameManager
 {
-    bool shotFly, shotThree; float shotOverview = -1f, shotYaw, shotFov = 40f;
-    Vector3 shotFlyOff, shotAt = new Vector3(0f, 0.55f, 0f);
+    bool shotFly, shotThree, shotOrtho, shotTileOn; float shotOverview = -1f, shotYaw, shotFov = 40f;
+    Vector3 shotFlyOff, shotAt = new Vector3(0f, 0.55f, 0f), shotTile;
 
     void ShotsCineParams(Dictionary<string, string> q)
     {
@@ -22,6 +25,8 @@ public partial class GameManager
         string ov = DebugShots.Get(q, "overview", "");
         if (ov.Length > 0) shotOverview = DebugShots.GetF(q, "overview", 50f);
         shotYaw = DebugShots.GetF(q, "yaw", 0f);
+        shotOrtho = DebugShots.Get(q, "ortho", "0") == "1";
+        shotTileOn = TryVec(DebugShots.Get(q, "tile", ""), ref shotTile) && shotTile.z > 1f;
         shotStudio = DebugShots.GetInt(q, "treestudio", 0); // treestudio=1..3: the card trees in a plain studio (TreeStudio.cs)
     }
 
@@ -54,7 +59,22 @@ public partial class GameManager
     {
         if (FilmKerbCamera()) return; // film=race kcam= (ShotRaceFilm.cs)
         if (TreeStudioCamera(tr)) return; // treestudio= (TreeStudio.cs)
-        if (cam == null || (!shotFly && shotOverview < 0f)) return;
+        if (cam == null || (!shotFly && shotOverview < 0f && !shotTileOn)) return;
+        if (DebugShots.Bake)
+        {
+            // (every frame: a quality change resets them) full detail at any distance; the cars' layer off
+            QualitySettings.lodBias = 1000f; QualitySettings.maximumLODLevel = 0;
+            cam.cullingMask &= ~(1 << LightBake.CarLayer);
+        }
+        if (shotTileOn)
+        {
+            float tx = shotTile.x, tz = shotTile.y, half = shotTile.z * 0.5f;
+            cam.orthographic = true; cam.orthographicSize = half;
+            cam.transform.position = new Vector3(tx, WorldBuilder.H(tx, tz) + 3000f, tz);
+            cam.transform.rotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
+            cam.nearClipPlane = 1f; cam.farClipPlane = 6000f;
+            return;
+        }
         if (shotOverview >= 0f)
         {
             float x0 = float.MaxValue, x1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue, ySum = 0f;
@@ -72,6 +92,8 @@ public partial class GameManager
             cam.transform.position = mid - dir * dist;
             cam.transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
             cam.farClipPlane = dist * 2.5f + 3000f; cam.nearClipPlane = 1f;
+            cam.orthographic = shotOrtho;
+            if (shotOrtho) { cam.orthographicSize = ext; return; }
         }
         else
         {

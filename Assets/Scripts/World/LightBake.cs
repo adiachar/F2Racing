@@ -58,7 +58,7 @@ public static class LightBake
         if (shader == null || !shader.isSupported) return false;
         var bb = t.Bounds(); const float M = 130;
         float ext = (float)System.Math.Max(bb.maxX - bb.minX, bb.maxY - bb.minY);
-        cell = ext > 1500 ? 2.5f : 1.5f;
+        cell = DebugShots.Bake ? 1f : ext > 1500 ? 2.5f : 1.5f; // (bake: the track guide's map pictures, shot builds only: sharper shadows)
         x0 = (float)bb.minX - M; z0 = (float)bb.minY - M;
         nx = Mathf.CeilToInt(((float)(bb.maxX - bb.minX) + 2 * M) / cell) + 1; nz = Mathf.CeilToInt(((float)(bb.maxY - bb.minY) + 2 * M) / cell) + 1;
         roof = new float[nx * nz]; for (int i = 0; i < roof.Length; i++) roof[i] = -1e6f;
