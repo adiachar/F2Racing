@@ -740,6 +740,8 @@ namespace FormulaSim
             return MagicScaled(c, Ba);
         }
 
+        static double Fourth(double x) { double square = x * x; return square * square; }
+
         static double MagicScaled(CarConfig c, double Ba)
         {
             return Math.Sin(c.tireC * Math.Atan(Ba - c.tireE * (Ba - Math.Atan(Ba))));
@@ -918,9 +920,9 @@ namespace FormulaSim
                 tyrePF = (c.tyrePressF + 14.7) * (tyreTF + 273.15) / (c.tyreStart + 273.15) - 14.7;
                 tyrePR = (c.tyrePressR + 14.7) * (tyreTR + 273.15) / (c.tyreStart + 273.15) - 14.7;
                 // compound grip, and worn tyres grip less (slowly at first, then they fall off a cliff)
-                tempKF *= cmp.grip * (1 - 0.05 * wearF - 0.12 * Math.Pow(wearF, 4));
+                tempKF *= cmp.grip * (1 - 0.05 * wearF - 0.12 * Fourth(wearF));
                 if (flatF > 0) tempKF *= 1 - c.flatGrip * flatF; if (flatR > 0) tempKR *= 1 - c.flatGrip * flatR; // CarConfig.flatGrip
-                tempKR *= cmp.grip * (1 - 0.05 * wearR - 0.12 * Math.Pow(wearR, 4));
+                tempKR *= cmp.grip * (1 - 0.05 * wearR - 0.12 * Fourth(wearR));
                 if (grainF + blistF > 0) tempKF *= (1 - c.grainGrip * grainF) * (1 - c.blistGrip * blistF); // CarConfig.grainTime
                 if (grainR + blistR > 0) tempKR *= (1 - c.grainGrip * grainR) * (1 - c.blistGrip * blistR);
                 // toe: the wheels are set a fraction of a degree off straight, which scrubs a little
@@ -1455,7 +1457,7 @@ namespace FormulaSim
                 // does not turn the rest into heat), less what the engine braking and the MGU-K take
                 if (c.bbw) pRb = Math.Max(0, Math.Min(Math.Abs(brakeT / rw), Math.Max(0, -FxRl * dir)) * Math.Abs(vx) - harvestW);
                 double coolB = c.brakeCool0 + c.brakeCoolV * speed;
-                double Rad(double tc) => c.brakeRadA * 5.67e-8 * (Math.Pow(tc + 273.15, 4) - Math.Pow(c.brakeAmbient + 273.15, 4));
+                double Rad(double tc) => c.brakeRadA * 5.67e-8 * (Fourth(tc + 273.15) - Fourth(c.brakeAmbient + 273.15));
                 brakeTF += dt * (pFb - coolB * (brakeTF - c.brakeAmbient) - Rad(brakeTF)) / c.brakeHeatCap;
                 brakeTR += dt * (pRb - coolB * (brakeTR - c.brakeAmbient) - Rad(brakeTR)) / c.brakeHeatCap;
             }
