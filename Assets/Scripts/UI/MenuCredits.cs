@@ -11,14 +11,21 @@ public sealed partial class MenuUI
     const string CreditsText = People.Credit + "\n\n" + CarModel.CarCredit + "\n\n" + CarModel.WheelCredit + "\n\n" + RealWorld.Attribution
         + "\n\nIcons: Phosphor Icons (MIT licence), Lucide (ISC licence) and Material Symbols (Apache 2.0 licence). Flags: flag-icons by Panayiotis Lipiridis (MIT licence).";
 
-    float introEnd = -1f;   // when the logo intro ended (or was skipped): the credits run from then
+    float introEnd = -1f, introT = -1f; int introClockFrame = -1;   // when the logo intro ended (or was skipped): the credits run from then
     void DrawCredits()
     {
         float sw = Screen.width, sh = Screen.height, now = Time.unscaledTime;
         // (Adi, Dec 17) first the RGG logo intro, slow enough to remember (RggLogo.cs; a tap skips it from 3 s)
         if (introEnd < 0f)
         {
-            float it = now - creditsT0;
+            // the intro's own clock: real time, but no more than 1/20 s a frame, so the launch's slow first frames (the
+            // studio, shaders) slow it down instead of eating it (a 5 s hitch had skipped the whole intro)
+            if (Event.current.type == EventType.Repaint && introClockFrame != Time.frameCount)
+            {
+                introClockFrame = Time.frameCount;
+                if (introT < 0f) introT = 0f; else introT += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            }
+            float it = Mathf.Max(0f, introT);
             var ie = Event.current;
             bool skip = it > RggLogo.IntroSkipFrom && ie != null && (ie.type == EventType.MouseDown || ie.type == EventType.TouchDown);
             if (skip) ie.Use();
