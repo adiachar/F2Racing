@@ -1042,10 +1042,24 @@ public static class EnvTex
 
     // LandMacro 256, linear, ~48 m per tile (turned 37 degrees in the shader): R slow brightness drift, G tree crowns
     // seen from above (round, lit from one side, dark gaps), for the wooded parts of the land.
-    static Texture2D cLandMacro;
-    public static Texture2D LandMacro()
+    // The crowns are lit from the load's sun (towardsSun, world; Adi Dec 15: every tree's light and shadow along the sun).
+    // They were lit from one fixed side, the morning sun's: the afternoon sun came ~70 degrees round from it and the
+    // evening sun from the opposite side, against the trees' and the houses' shadows. Made again only when the sun moves
+    // (a new circuit or time of day; ~10 ms at load), the same size: nothing per frame.
+    static Texture2D cLandMacro; static Vector3 cMacroSun;
+    public static Texture2D LandMacro(Vector3 towardsSun)
     {
-        if (cLandMacro != null) return cLandMacro;
+        // the sun's side in the tile's frame (Baked.shader F2_LAND: u = 0.8 x - 0.6 z, v = 0.6 x + 0.8 z); the light's
+        // height stays the old one (0.62 up, 0.78 across), so the woods keep their brightness: the land's bake already
+        // darkens a low sun, only the lit side turns. The old fixed light: (0.5, 0.6, 0.62)
+        float hl = Mathf.Sqrt(towardsSun.x * towardsSun.x + towardsSun.z * towardsSun.z);
+        float lu = 0f, lv = 0f, sh = 0.62f;
+        if (hl > 1e-3f) { lu = (0.8f * towardsSun.x - 0.6f * towardsSun.z) / hl * 0.78f; lv = (0.6f * towardsSun.x + 0.8f * towardsSun.z) / hl * 0.78f; }
+        else sh = 1f; // (no sun side: lit from straight above)
+        var key = new Vector3(lu, lv, sh);
+        if (cLandMacro != null && (key - cMacroSun).sqrMagnitude < 4e-4f) return cLandMacro; // (within ~1 degree)
+        if (cLandMacro != null) { Bytes -= cLandMacro.width * cLandMacro.height * 4 * 4 / 3; Object.Destroy(cLandMacro); } // (the last circuit's)
+        cMacroSun = key;
         const int N = 256, Cc = 8; var px = new Color32[N * N];
         for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
         {
@@ -1059,7 +1073,7 @@ public static class EnvTex
                 float cx = ci + i + 0.2f + 0.6f * Hash(gi, gj, 55), cy = cj + j + 0.2f + 0.6f * Hash(gi, gj, 57), rad = 0.48f + 0.25f * Hash(gi, gj, 59);
                 float dx = (fx - cx) / rad, dy = (fy - cy) / rad, d2 = dx * dx + dy * dy;
                 if (d2 >= 1f) continue;
-                float nz = Mathf.Sqrt(1f - d2), lit = Mathf.Clamp01(0.55f + 0.45f * (0.5f * dx + 0.6f * dy + 0.62f * nz));
+                float nz = Mathf.Sqrt(1f - d2), lit = Mathf.Clamp01(0.55f + 0.45f * (lu * dx + lv * dy + sh * nz));
                 float leafy = 0.85f + 0.3f * Hash(x >> 1, y >> 1, 61 + gi);
                 crown = Mathf.Max(crown, (0.3f + 0.75f * lit) * leafy * (0.85f + 0.3f * Hash(gi, gj, 63)));
             }
