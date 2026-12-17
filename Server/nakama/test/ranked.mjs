@@ -117,9 +117,9 @@ const [A, B, C, D] = bots;
     ok("level 7 after a race opens ranked", up.ok && f7b.ok && f7b.id, { up, f7b });
 }
 
-// 1. a new driver: Silver II, 5 placement races, this week's 3 circuits, nothing on the boards yet
+// 1. a new driver: Silver I, 5 placement races, this week's 3 circuits, nothing on the boards yet
 const r0 = await rpc(A, "mp_rank");
-ok("new rank", r0.ok && r0.rp === 900 && r0.tier === 1 && r0.div === 1 && r0.place === 5 && r0.tracks.length === 3 && r0.days >= 1 && r0.days <= 28 && r0.season >= 1, r0);
+ok("new rank", r0.ok && r0.rp === 900 && r0.tier === 1 && r0.div === 2 && r0.place === 5 && r0.tracks.length === 3 && r0.days >= 1 && r0.days <= 28 && r0.season >= 1, r0);
 const b0 = await rpc(A, "mp_rank_board", { scope: "near" });
 ok("near board empty before placement", b0.ok && b0.rows.length === 0, b0);
 

@@ -28,7 +28,7 @@ using UnityEngine;
 public sealed partial class MenuUI
 {
     // Start = the Home page. Play = the Mode / Circuit / Setup flow (step).
-    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet, Challenges, Card, Guide }
+    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet, Challenges, Card, Downloads, Guide }
     // Livery: Setup changed Livery.PlayerIndex (GameManager puts it on the car)
     public enum Choice { None, RaceAgain, Replay, Settings, StartRace, Livery }
 
@@ -62,7 +62,7 @@ public sealed partial class MenuUI
 
     readonly string[] mapNames; readonly int playgroundIdx; readonly int[] rivalCounts; readonly string[] diffNames;
     readonly MapPreview[] previews; readonly double[] lengths;   // per circuit, built when first needed
-    int loadShownFrame = -1; float loadT0;
+    int loadShownFrame = -1, loadTickFrame = -1; float loadT = -1f;
 
     // ---- per-circuit text, built once
     sealed class CardInfo { public string upper, name, number, country, eyebrow, corners, pole, length = "—"; }
@@ -140,15 +140,20 @@ public sealed partial class MenuUI
     static int Turns(string id) => id switch
     {
         "monaco" => 19, "spa" => 19, "monza" => 11, "silverstone" => 18, "suzuka" => 18, "austin" => 20, "budapest" => 14,
-        "catalunya" => 14, "spielberg" => 10, "zandvoort" => 14, _ => 0,
+        "catalunya" => 14, "spielberg" => 10, "zandvoort" => 17, _ => 0,
     };
 
     // true once the "Loading…" frame has been on screen: GameManager.Update then builds the circuit
-    public bool LoadDue => page == Page.Loading && !shotHoldLoad && loadShownFrame >= 0 && Time.frameCount > loadShownFrame + 1;
+    public bool LoadDue => page == Page.Loading && !shotHoldLoad && loadShownFrame >= 0 && Time.frameCount > loadShownFrame + 1 && loadT >= RggLogo.LaunchSecs;   // (the logo's launch has played: the build blocks the frames after it)
 
+    // a race video's Resume (GameManagerVideo.cs): its circuit loads behind this page; GameManager ends it
+    int videoLoad = -1;
+    public void BeginVideoLoading(int map) { BeginLoading(false); videoLoad = map; }
+    public void EndVideoLoading() { videoLoad = -1; }
     public void BeginLoading(bool practiceSession, bool qualifying = false)
     {
-        practice = practiceSession; quali = qualifying; loadShownFrame = -1; page = Page.Loading; loadT0 = Time.unscaledTime;
+        videoLoad = -1;
+        practice = practiceSession; quali = qualifying; loadShownFrame = -1; page = Page.Loading; loadT = -1f;
         tipIdx = (tipIdx + 1 + (int)(Time.realtimeSinceStartup * 7f)) % Tips.Length;
         GUIUtility.keyboardControl = 0;
         ReleaseStudio(); purged = false; // the menu's 3D goes before the circuit is built; the loading page purges once
@@ -211,7 +216,9 @@ public sealed partial class MenuUI
     int releaseFrame = -1, drawFrame = -10; bool purged = true, escDue, restyleDue;
     int navDir = 1; const int KeyNav = 0x5A20;
 
-    static bool StudioPage(Page p) => p == Page.Start || p == Page.Play || p == Page.Multi || p == Page.Customize || p == Page.Driver || p == Page.Helmet || p == Page.Season || p == Page.Challenges || p == Page.Card;
+    static bool StudioPage(Page p) => p == Page.Start || p == Page.Play || p == Page.Multi || p == Page.Customize || p == Page.Driver || p == Page.Helmet || p == Page.Season || p == Page.Challenges || p == Page.Card || p == Page.Downloads;
+    public static bool ShowsStudio(Page p) => StudioPage(p); // (a video saves in the background on these: the race camera is off under them, GameManagerVideo.cs)
+    public bool StudioAlive => studio.Alive;
     // the pages the stage (and with it "no circuit drawn behind the menu") is kept under: those that show it, and the
     // paper pages of the launch (the splash, the no-server name page), so that from the game's first frame to Home no
     // frame draws the circuit and none can show it between two pages
@@ -262,6 +269,7 @@ public sealed partial class MenuUI
             case UiKit.NavChallenges: if (page != Page.Challenges) GoPage(Page.Challenges); break;
             case UiKit.NavDriver: if (page != Page.Driver) GoPage(Page.Driver); break;
             case UiKit.NavSettings: navChoice = Choice.Settings; break;
+            case UiKit.NavDownloads: if (page != Page.Downloads) GoPage(Page.Downloads); break;
         }
     }
     public void GoPlay(int toStep, int dir)
@@ -284,7 +292,7 @@ public sealed partial class MenuUI
                 else GoHome();
                 break;
             case Page.Card: if (cardFromDriver) GoPage(Page.Driver); else GoHome(); break;
-            case Page.Driver: case Page.Results: case Page.Challenges: GoHome(); break;
+            case Page.Driver: case Page.Results: case Page.Challenges: case Page.Downloads: GoHome(); break;
             case Page.Multi: GoPlay(StepMode, -1); break;
             case Page.Helmet: GoPage(Page.Driver); break;
             case Page.Guide: GoPlay(StepCircuit, -1); break;
@@ -358,6 +366,7 @@ public sealed partial class MenuUI
             case Page.Play: ch = DrawPlay(ref map, ref cls, ref riv, ref diff, loaded, loadedFor); break;
             case Page.Driver: DrawDriverPage(); break;
             case Page.Challenges: DrawChallengesPage(); break;
+            case Page.Downloads: DrawDownloadsPage(); break;
             case Page.Card: DrawCardPage(); break;
             case Page.Guide: DrawGuidePage(); break;
             case Page.Helmet: DrawHelmetPage(); break;
@@ -530,30 +539,31 @@ public sealed partial class MenuUI
         float sw = Screen.width, sh = Screen.height;
         UiKit.PaperPage();
         var f = UiKit.PaperFrame(72f);
+        if (videoLoad >= 0) map = videoLoad;
         var info = cards[Mathf.Clamp(map, 0, cards.Length - 1)];
-        string kind = quali ? "Loading  ·  qualifying" : practice ? (map == playgroundIdx ? "Loading  ·  test area" : "Loading  ·  practice") : "Loading  ·  race";
-        float cy = (f.head + f.foot) * 0.5f;
-        // (Adi, Dec 17) the RGG logo, the car lapping it (RggLogo.cs), above the circuit; the kind of session as a quiet caption
-        RggLogo.Loading(new Vector2(sw * 0.5f, f.safe.y + U(64)), U(58), Time.unscaledTime - loadT0, new Rect(0f, 0f, sw, sh));
+        string kind = videoLoad >= 0 ? "Loading  ·  race video" : quali ? "Loading  ·  qualifying" : practice ? (map == playgroundIdx ? "Loading  ·  test area" : "Loading  ·  practice") : "Loading  ·  race";
+        // (Adi, Dec 17: "think like a professional UI designer") one hero: RGG in the middle of the screen, its car and
+        // dashes launching away as the session loads (RggLogo.cs: the circuit is built in one blocking step, so the
+        // launch plays first, LoadDue waits for it). The session and circuit sit quietly bottom left, the tip bottom right.
+        RggLogo.Tick(ref loadT, ref loadTickFrame);
+        float lt = Mathf.Max(0f, loadT), lh = Mathf.Min(U(92f), sw * 0.42f * 349f / 1024f);
+        var lc = new Vector2(sw * 0.5f, f.safe.y + (sh - f.safe.y) * 0.43f);
+        RggLogo.Loading(lc, lh, lt, new Rect(0f, 0f, sw, sh), true);
         UiKit.Busy(0.1f);
-        UiKit.Text(new Rect(f.x0, f.safe.y + U(104), f.w, U(14)), kind, UiKit.Heavy, 8.2f, UiKit.InkMuted, TextAnchor.MiddleCenter);
-        cy += U(26);
-        var pv = map >= 0 && map < previews.Length ? previews[map] : null; // only when already built: no extra build here
-        if (pv != null) { UiKit.PushAlpha(0.07f); DrawMap(new Rect(sw * 0.5f - sh * 0.55f, f.head + U(12), sh * 1.1f, f.foot - f.head - U(24)), pv, false); UiKit.PopAlpha(); }
-        // the session as a tag in its mode colour, the circuit in heavy italic capitals, the country
+        UiKit.Text(new Rect(f.x0, lc.y + lh * 0.5f + U(16), f.w, U(14)), kind, UiKit.Heavy, 8.6f, UiKit.InkMuted, TextAnchor.MiddleCenter);
+        // bottom left: the session as a tag, the circuit in heavy italic capitals, the country
         int mi = Mathf.Clamp(mode, 0, LoadTag.Length - 1);
-        string tag = quali ? "QUALIFYING" : practice && mode != ModePractice ? "PRACTICE" : UiKit.Upper(LoadTag[mi]);
-        Color tc = UiKit.Chosen;
-        float tgw = UiKit.StampWidth(tag, 10f) + U(10);
-        UiKit.Stamp(new Rect(sw * 0.5f - tgw * 0.5f, cy - U(74), tgw, U(22)), tag, tc, UiKit.OnColor(tc), 10f);
-        UiKit.Text(new Rect(f.x0, cy - U(46), f.w, U(56)), info.upper, UiKit.HeavyItalic, UiKit.Fit(info.upper, UiKit.HeavyItalic, 46f, f.w * 0.9f, 24f), UiKit.Fg, TextAnchor.MiddleCenter);
-        UiKit.Text(new Rect(f.x0, cy + U(12), f.w, U(20)), info.country, UiKit.Body, 13.5f, UiKit.InkSub, TextAnchor.MiddleCenter);
-        // a tip at the bottom
+        string tag = videoLoad >= 0 ? "RACE VIDEO" : quali ? "QUALIFYING" : practice && mode != ModePractice ? "PRACTICE" : UiKit.Upper(LoadTag[mi]);
+        float by = sh - f.safe.y - U(26), half = f.w * 0.5f - U(16);
+        float tgw = UiKit.StampWidth(tag, 8.6f) + U(8);
+        UiKit.Stamp(new Rect(f.x0, by - U(62), tgw, U(18)), tag, UiKit.Chosen, UiKit.OnColor(UiKit.Chosen), 8.6f);
+        UiKit.Text(new Rect(f.x0, by - U(40), half, U(30)), info.upper, UiKit.HeavyItalic, UiKit.Fit(info.upper, UiKit.HeavyItalic, 22f, half, 13f), UiKit.Fg, TextAnchor.MiddleLeft);
+        UiKit.Text(new Rect(f.x0, by - U(13), half, U(16)), info.country, UiKit.Body, 10.5f, UiKit.InkSub, TextAnchor.MiddleLeft);
+        // bottom right: a tip, in two lines at most
         string tip = Tips[tipIdx];
-        float ts = UiKit.Fit(tip, UiKit.Body, 11.5f, f.w - U(80), 8f);
-        float tw = UiKit.Width(tip, UiKit.Body, ts), tagW = UiKit.StampWidth("TIP", 9f) + U(6), total = tagW + U(12) + tw, tx = sw * 0.5f - total * 0.5f;
-        UiKit.Stamp(new Rect(tx, f.actY - U(10), tagW, U(20)), "TIP", UiKit.Chip, UiKit.Fg, 9f);
-        UiKit.Text(new Rect(tx + tagW + U(12), f.actY - U(11), tw + U(4), U(22)), tip, UiKit.Body, ts, UiKit.InkSub);
+        float tipW = Mathf.Min(half, U(300));
+        UiKit.Text(new Rect(f.x1 - tipW, by - U(62), tipW, U(18)), "TIP", UiKit.Heavy, 8.6f, UiKit.InkMuted, TextAnchor.MiddleRight);
+        UiKit.Text(new Rect(f.x1 - tipW, by - U(42), tipW, U(44)), tip, UiKit.Body, 10.5f, UiKit.InkSub, TextAnchor.UpperRight, true);
         // the frame has really been drawn: from the next-but-one frame on, the heavy build may start
         if (Event.current.type == EventType.Repaint && loadShownFrame < 0) loadShownFrame = Time.frameCount;
         // once per loading page, after the studio's objects are really gone (Destroy runs at the end of a frame):

@@ -13,7 +13,7 @@ static class UnityRefs
         string src = typeof(UnityRefs).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
             .Cast<System.Reflection.AssemblyMetadataAttribute>().First(a => a.Key == "UnityRefs").Value;
         string dst = Path.Combine(AppContext.BaseDirectory, "unityrefs");
-        string stamp = Path.Combine(dst, "patched.v1");
+        string stamp = Path.Combine(dst, "patched.v2");
         if (File.Exists(stamp)) return dst;
         Directory.CreateDirectory(dst);
         foreach (var f in Directory.GetFiles(src, "*.dll")) File.Copy(f, Path.Combine(dst, Path.GetFileName(f)), true);
@@ -56,6 +56,17 @@ static class UnityRefs
         pm.Types.Add(sm);
         pm.GetType("UnityEngine.Physics").Fields.Add(new FieldDefinition("simulationMode", FieldAttributes.Public | FieldAttributes.Static, sm));
         phys.Write(Path.Combine(dst, "UnityEngine.PhysicsModule.dll"));
+
+        // AndroidJNI.NewDirectByteBuffer(NativeArray<byte>) (Unity 2022.2+; the replay's video export, VideoExport.cs)
+        var jni = AssemblyDefinition.ReadAssembly(Path.Combine(src, "UnityEngine.AndroidJNIModule.dll"), rp);
+        var jm = jni.MainModule;
+        var nab = new GenericInstanceType(jm.ImportReference(core.MainModule.GetType("Unity.Collections.NativeArray`1")));
+        nab.GenericArguments.Add(jm.TypeSystem.Byte);
+        var ndb = new MethodDefinition("NewDirectByteBuffer", MethodAttributes.Public | MethodAttributes.Static | MethodAttributes.HideBySig, jm.TypeSystem.IntPtr);
+        ndb.Parameters.Add(new ParameterDefinition("buffer", ParameterAttributes.None, nab));
+        ndb.Body.GetILProcessor().Emit(OpCodes.Ldc_I4_0); ndb.Body.GetILProcessor().Emit(OpCodes.Conv_I); ndb.Body.GetILProcessor().Emit(OpCodes.Ret);
+        jm.GetType("UnityEngine.AndroidJNI").Methods.Add(ndb);
+        jni.Write(Path.Combine(dst, "UnityEngine.AndroidJNIModule.dll"));
 
         File.WriteAllText(stamp, "ok");
         return dst;

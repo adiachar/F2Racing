@@ -51,7 +51,7 @@ static class MpUiHub
         UiKit.PaperPage();
         UiKit.Masthead(f, UiKit.NavNone, false, null);
         float cy = f.safe.y + U(28);
-        float bw = RggLogo.SideWidth(U(22f)) + U(16);   // the masthead logo's width (UiKit.Masthead, no nav)
+        float bw = RggLogo.SymbolWidth(U(27f)) + U(16);   // the masthead logo's width (UiKit.Masthead, no nav)
         var e = Event.current;
         if (UiKit.Link(new Rect(f.x0 + bw, cy - U(22), U(90), U(44)), "‹  Modes", null, true, 9.5f)
             || (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)) { if (e.type == EventType.KeyDown) e.Use(); MpScreens.Close(); return; }

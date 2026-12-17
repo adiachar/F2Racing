@@ -34,6 +34,7 @@ public partial class GameManager
     bool[] pgJudged = new bool[0], pgPairJ = new bool[0], pgOwed = new bool[0], pgAhead0 = new bool[0];
     int[] pgRel = new int[0], pgPass = new int[0], pgAiExcIdx = new int[0];
     double[] pgAiExcT = new double[0], pgAiRevT = new double[0], pgAiRevGain = new double[0];   // the rivals' corner cuts (PgAiLimits)
+    bool[] pgAiCut = new bool[0]; int[] pgAiLap = new int[0]; double[] pgAiBest = new double[0];   // the rivals' lap validity and best valid lap (PgAiLapValid)
     // the player
     double pgCaused1 = -1e9, pgCaused2 = -1e9, pgVictimT = -1e9, pgTeleT = -1e9, pgBarrierT = -1e9, pgCollPenT = -1e9, pgOwedT;
     double pgPrevX = double.NaN, pgPrevY, pgExcT0, pgF1 = 1.0 / 3, pgF2 = 2.0 / 3;
@@ -65,6 +66,8 @@ public partial class GameManager
         pgJudged = new bool[n]; pgOwed = new bool[n]; pgAhead0 = new bool[n];
         pgRel = new int[n]; pgPass = new int[n]; pgAiExcIdx = new int[n]; pgAiExcT = new double[n]; pgAiRevT = new double[n]; pgAiRevGain = new double[n];
         pgPairT = new double[n * n]; pgPairJ = new bool[n * n];
+        pgAiCut = new bool[n]; pgAiLap = new int[n]; pgAiBest = new double[n];
+        for (int i = 0; i < n; i++) { pgAiLap[i] = rivals[i].lap; pgAiBest[i] = double.NaN; }
         for (int i = 0; i < n; i++) { pgTouchT[i] = pgCausedT[i] = pgAiPenT[i] = pgAiTouchT[i] = -1e9; pgAiExcIdx[i] = -1; }
         for (int k = 0; k < pgPairT.Length; k++) pgPairT[k] = -1e9;
         pgCaused1 = pgCaused2 = pgVictimT = pgTeleT = pgBarrierT = pgCollPenT = -1e9; pgOwedT = 0; pgRevT = pgRevGain = 0;
@@ -72,9 +75,10 @@ public partial class GameManager
         pgPen = 0; pgToastT = 0;
         PsReset(); // live penalties (PenaltyServe.cs)
         pgDrScale = DiffScale[Mathf.Clamp(diffIdx, 0, DiffScale.Length - 1)];
+        MenuProfile.RoomRace = online;   // a room race: the server gives the XP, no driver rating (MenuDriver.cs)
         if (raceLaps <= 0 || playground || track == null || shotFreeze) return;
         MenuProfile.Load();
-        pgRace = new RaceProgress(MenuProfile.Sr, Progression.OfflineWeight) { fromPole = playerSlot == 0 };
+        pgRace = new RaceProgress(MenuProfile.Sr, Progression.OfflineWeight) { fromPole = playerSlot == 0, solo = n == 0 };
         SectorMap.Ends(track.def, out pgF1, out pgF2);
     }
 
@@ -172,7 +176,7 @@ public partial class GameManager
         if (t < Countdown) return;
         // once, 1 s after lights out: what a quit would cost (ResetCar has already reset the clock, the grid and the
         // rivals by the time a restart reaches ProgressAbandon)
-        if (!pgDrArmed && t > Countdown + 1.0 && rivals.Count > 0) { pgQuitD = PgQuitDelta(); pgDrArmed = true; }
+        if (!pgDrArmed && !online && t > Countdown + 1.0 && rivals.Count > 0) { pgQuitD = PgQuitDelta(); pgDrArmed = true; }
         PgLaps();
         PgSectors();
         PgExcursion(dt, t);
@@ -181,6 +185,7 @@ public partial class GameManager
         PgOwedPlaces(t);
         PgReview(t);
         if (PgRules) PgAiLimits(t);
+        PgAiLapValid();
     }
 
     void Unclean() { pgSecClean = false; pgLapClean = false; }
@@ -401,6 +406,29 @@ public partial class GameManager
             pgAiRevT[i] = t + PgReviewS;
         }
     }
+
+    // The rivals' laps under the player's track-limits rule (Dec 17, Adi: "fix all 3"): all four tyres off the asphalt
+    // (kerbs count as off) deletes the lap, so a cut lap is never their best lap or the race's fastest lap. Read only.
+    void PgAiLapValid()
+    {
+        for (int i = 0; i < rivals.Count && i < pgAiCut.Length; i++)
+        {
+            var d = rivals[i];
+            if (d.lap != pgAiLap[i])
+            {
+                if (d.lap > pgAiLap[i] && !pgAiCut[i] && d.lastLap > 0 && (double.IsNaN(pgAiBest[i]) || d.lastLap < pgAiBest[i])) pgAiBest[i] = d.lastLap;
+                if (d.lap > pgAiLap[i]) pgAiCut[i] = false;   // a new lap (lap-- is a car rolling back over the line: same lap)
+                pgAiLap[i] = d.lap;
+            }
+            if (d.idx < 0 || d.InPit) continue;
+            var c = d.car; int on = 0;
+            for (int w = 0; w < 4; w++) if (SurfaceTable.OnTrack(c.wType[w])) on++;
+            if (on == 0) pgAiCut[i] = true;
+        }
+    }
+    // a rival's lap so far is deleted (the HUD's timing: RaceHud.cs); its best valid lap (the results)
+    bool RivalLapCut(int i) => i >= 0 && i < pgAiCut.Length && pgAiCut[i];
+    double RivalBest(int i) => i >= 0 && i < pgAiBest.Length ? pgAiBest[i] : rivals[i].bestLap;
 
     // ---------------------------------------------------------------- contacts (StepRivals, 60 Hz)
     static void WorldV(FormulaCar c, out double wx, out double wy)

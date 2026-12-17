@@ -9,7 +9,7 @@ Guard: `cd Tools/CompileCheck && dotnet run -c Release -- keys ../../Assets/Scri
 writes (constants folded, helpers followed to their callers) and fails if one is missing from this table or listed here
 but gone from the code. New key: add a row. Removed on purpose: delete the row.
 
-## PlayerPrefs (142 keys)
+## PlayerPrefs (143 keys)
 | key | type | used in |
 |---|---|---|
 | `abs` | Int | GameManager.cs |
@@ -27,6 +27,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `cam` | Int | GameManager.cs |
 | `camShake` | Float | GameManagerSettings.cs |
 | `careerClass` | Int | CareerSession.cs |
+| `careerClassOpen` | Int | MenuTeams.cs (TeamCard) |
 | `class` | Int | GameManager.cs |
 | `classBeforeCareer` | Int | CareerSession.cs |
 | `coach` | Int | GameManagerCoach.cs |
@@ -88,7 +89,6 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `map` | Int | GameManager.cs |
 | `mpIntro` | Int | MenuWelcome.cs |
 | `mp.hide` | Int | MpUnity.cs |
-| `onlineOpen` | Int | OnlineGate.cs |
 | `perfStats` | Int | PerfStats.cs |
 | `postRace` | Int | PostRace.cs |
 | `preRace` | Int | GameManagerSettings.cs |
@@ -148,6 +148,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `tyreWear` | Int | TyrePit.cs, GameManagerSettings.cs |
 | `tyres` | Int | GameManager.cs |
 | `units` | Int | GameManagerSettings.cs, SteeringWheel.cs |
+| `videoHud` | Int | GameManagerSettings.cs |
 | `volCommentary` | Float | Commentary.cs |
 | `volEngine` | Float | GameManagerSettings.cs |
 | `volFx` | Float | GameManagerSettings.cs |
@@ -169,5 +170,5 @@ The keys reach PlayerPrefs through an interface (IMpStore), so the `keys` guard 
 | path | what | written by |
 |---|---|---|
 | `season.json` | the career season (JsonUtility), mirrored in PlayerPrefs `seasonJson` | Season.cs |
-| `laps/<key>.rec`, `laps/<key>.ghost` | lap records per circuit and car class, and the record lap's ghost | LapRecords.cs |
+| `laps/<key>.rec`, `laps/<key>.ghost` | lap records per circuit and car class, and the record lap's ghost; `<key>` = the circuit's `SaveId` + `_` + class: the id, or `<id>-L<n>` once the game's own layout replaced the road (Dec 17: `zandvoort-L1`), so old times stay on the old road. Corner-training bests (`ct_<SaveId>_<class>_<corner>`, PlayerPrefs) follow the same rule | LapRecords.cs, GameManagerTrain.cs |
 | `gen/<key>.bin` | load-time cache of slow pure-maths generation (safe to delete: rebuilt) | LoadCache.cs |

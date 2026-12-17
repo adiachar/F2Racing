@@ -42,12 +42,14 @@ namespace FormulaSim
         {
             // (Premier, Dec 13, with the apex-kerb line: Adi "I am way faster than them at Monza". "traffic solo" with TGRIP /
             // TBRAKE: the fastest pair that still gave no reset and no more offs in 63 solo laps; over 1 = more than the trained share)
-            new[] { new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 0.985, 1.05 }, new[] { 1.015, 1.08 }, new[] { 1.0, 1.067 }, new[] { 1.0, 1.0 }, new[] { 0.975, 1.056 }, new[] { 1.015, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.05 }, new[] { 1.0, 1.05 } },
+            new[] { new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 0.985, 1.05 }, new[] { 1.015, 1.08 }, new[] { 1.0, 1.067 }, new[] { 1.0, 1.0 }, new[] { 0.975, 1.056 }, new[] { 1.015, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.05 }, new[] { 0.96, 1.008 } },
             // (Challenger and Rookie, Dec 13, Adi: "the drivers must be as good in every car, only the car differs": the same
             // search as the Premier row, "traffic solo" with CLASS and TGRIP x TBRAKE, the fastest pair with no more resets
             // or offs in 63 solo laps, one step back where the next step ran off. Rookie laps 0.7 to 1.2 % quicker on 9 circuits)
-            new[] { new[] { 0.985, 0.97 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.07 }, new[] { 1.02, 1.07 }, new[] { 1.02, 0.97 }, new[] { 1.005, 1.038 }, new[] { 0.985, 1.07 }, new[] { 1.04, 1.0 }, new[] { 1.02, 1.0 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.0 } },
-            new[] { new[] { 1.004, 0.96 }, new[] { 1.0, 1.0 }, new[] { 1.02, 1.0 }, new[] { 1.02, 1.07 }, new[] { 1.02, 1.038 }, new[] { 1.03, 1.0 }, new[] { 0.9945, 0.96 }, new[] { 1.03, 1.0 }, new[] { 1.02, 1.07 }, new[] { 1.0, 0.97 }, new[] { 1.03, 1.0 } },
+            // (Dec 17: the last column is Duinwind, the game's own layout on the North Sea dunes site, searched again the same way:
+            // its fast right into the tightening right at 700-850 m spun the drivers at the old values)
+            new[] { new[] { 0.985, 0.97 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.07 }, new[] { 1.02, 1.07 }, new[] { 1.02, 0.97 }, new[] { 1.005, 1.038 }, new[] { 0.985, 1.07 }, new[] { 1.04, 1.0 }, new[] { 1.02, 1.0 }, new[] { 1.0, 1.0 }, new[] { 0.97, 1.0 } },
+            new[] { new[] { 1.004, 0.96 }, new[] { 1.0, 1.0 }, new[] { 1.02, 1.0 }, new[] { 1.02, 1.07 }, new[] { 1.02, 1.038 }, new[] { 1.03, 1.0 }, new[] { 0.9945, 0.96 }, new[] { 1.03, 1.0 }, new[] { 1.02, 1.07 }, new[] { 1.0, 0.97 }, new[] { 0.9785, 1.0 } },
         };
         // the gains for a game session: circuit, car class (CarConfig.ForClass index), downforce in % of the real car's
         public static AiTuning ForGame(int circuit, int carClass, double aeroPct)

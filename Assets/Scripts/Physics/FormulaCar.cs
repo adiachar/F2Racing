@@ -308,6 +308,12 @@ namespace FormulaSim
         public double punctRoll = 0.08;      // rolling drag of a flat tyre, as a share of a quarter of the weight
         public double punctKerbChance = 0.01; // per hard strike of a sausage kerb at speed
         public double punctHitChance = 0.25; // per heavy wheel hit (wall or car), scaled by the impact
+        // a tyre worn to the cords (axle wear 1) runs on its carcass and fails: one puncture per this many metres on
+        // average (Adi, Dec 17: "a dead tyre never fails"; est.). The more worn side of the axle goes.
+        public double deadPunctDist = 3000;
+        // overheated tyres wear faster from this far above the compound's best temperature (was a fixed 115 C for
+        // every compound: the Soft's 95 + 20, unchanged; the Hard now from 135, a full wet from 80)
+        public double hotWearOver = 20;
 
         public CarConfig Clone()
         {
@@ -552,6 +558,12 @@ namespace FormulaSim
         // the pit crew fits a new nose / rear wing (suspension and floor damage stay)
         public void RepairWings() { damage.wingFL = damage.wingFR = damage.wingRear = 0; }
         // new tyres: no more punctures
+        // a tyre worn to the cords (CarConfig.deadPunctDist): the more worn side of the axle (w0 = 0 front, 2 rear) may go
+        void DeadTyre(int w0, double ds)
+        {
+            int w = WearOf(w0) >= WearOf(w0 + 1) ? w0 : w0 + 1;
+            if (damage.Punct(w) == 0 && Dice() < ds / cfg.deadPunctDist) { damage.SetPunct(w, 1e-3); damage.punctures++; }
+        }
         public void FixPunctures() { damage.punctFL = damage.punctFR = damage.punctRL = damage.punctRR = 0; }
         public void ClearDamage() { int h = damage.hits; damage = default; damage.hits = h; }   // (hits kept: the model compares it)
 
@@ -1391,7 +1403,7 @@ namespace FormulaSim
                     // wear follows the sliding energy; overheated tyres wear faster
                     var cw = CompoundTable.Get(c.compound);
                     double life = cw.life * c.tyreLife;
-                    double hotF = 1 + Math.Max(0, tyreTF - 115) / 25, hotR = 1 + Math.Max(0, tyreTR - 115) / 25;
+                    double hotW = cw.opt + c.hotWearOver, hotF = 1 + Math.Max(0, tyreTF - hotW) / 25, hotR = 1 + Math.Max(0, tyreTR - hotW) / 25;
                     double wF0 = wearF, wR0 = wearR;
                     wearF = Math.Min(1, wearF + pF * c.wearPerJ * hotF / life * dt);
                     wearR = Math.Min(1, wearR + pR * c.wearPerJ * hotR / life * dt);
@@ -1411,6 +1423,7 @@ namespace FormulaSim
                     double so = rightOuter ? -1 : 1; // + = the left tyre is the outer one
                     wearSideF += so * Math.Min(0.95, 2 * dLat * c.latTransferFront / Math.Max(1, fzF)) * (wearF - wF0);
                     wearSideR += so * Math.Min(0.95, 2 * dLat * (1 - c.latTransferFront) / Math.Max(1, fzR)) * (wearR - wR0);
+                    if (c.damage && c.deadPunctDist > 0) { if (wearF >= 1) DeadTyre(0, speed * dt); if (wearR >= 1) DeadTyre(2, speed * dt); }
                 }
             }
             if (c.brakeTemps && !double.IsNaN(brakeTF))

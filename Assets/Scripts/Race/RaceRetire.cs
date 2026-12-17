@@ -35,7 +35,7 @@ public partial class GameManager
         for (int i = 0; i < rivals.Count; i++)
         {
             var w = rivals[i].who;
-            rows[i + 1] = new MenuUI.Row { name = w.name, colour = new Color(w.r, w.g, w.b), progress = started ? rivals[i].progress : -1e-6 * RivalSlot(i), best = rivals[i].bestLap };
+            rows[i + 1] = new MenuUI.Row { name = w.name, colour = new Color(w.r, w.g, w.b), progress = started ? rivals[i].progress : -1e-6 * RivalSlot(i), best = RivalBest(i) };   // valid laps only (Dec 17)
         }
         double refLap = RefLap();
         ProgressFinish(rows, true); // rival time penalties into the order; the race's tally to the profile (GameManagerProgress.cs)

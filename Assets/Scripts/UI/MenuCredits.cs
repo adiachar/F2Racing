@@ -11,20 +11,24 @@ public sealed partial class MenuUI
     const string CreditsText = People.Credit + "\n\n" + CarModel.CarCredit + "\n\n" + CarModel.WheelCredit + "\n\n" + RealWorld.Attribution
         + "\n\nIcons: Phosphor Icons (MIT licence), Lucide (ISC licence) and Material Symbols (Apache 2.0 licence). Flags: flag-icons by Panayiotis Lipiridis (MIT licence).";
 
-    float introEnd = -1f, introT = -1f; int introClockFrame = -1;   // when the logo intro ended (or was skipped): the credits run from then
+    float introEnd = -1f, introT = -1f, introWait0 = -1f; int introClockFrame = -1, introWaitFrame = -1, introCalm; bool introGo;   // when the logo intro ended (or was skipped): the credits run from then
     void DrawCredits()
     {
         float sw = Screen.width, sh = Screen.height, now = Time.unscaledTime;
-        // (Adi, Dec 17) first the RGG logo intro, slow enough to remember (RggLogo.cs; a tap skips it from 3 s)
+        // (Adi, Dec 17) first the RGG logo intro, at the approved cut's speed, held a second longer (RggLogo.cs; a tap skips it from 2 s)
         if (introEnd < 0f)
         {
-            // the intro's own clock: real time, but no more than 1/20 s a frame, so the launch's slow first frames (the
-            // studio, shaders) slow it down instead of eating it (a 5 s hitch had skipped the whole intro)
-            if (Event.current.type == EventType.Repaint && introClockFrame != Time.frameCount)
+            // the intro's own clock (RggLogo.Tick: never more than 1/30 s a frame). It starts only once the launch has
+            // settled (Adi, Dec 17: "too slow and laggy"): the logo's textures are decoded and two frames in a row
+            // came in under 40 ms, or 1.5 s have gone by; until then the plain dark page shows
+            if (!introGo && Event.current.type == EventType.Repaint && introWaitFrame != Time.frameCount)
             {
-                introClockFrame = Time.frameCount;
-                if (introT < 0f) introT = 0f; else introT += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+                introWaitFrame = Time.frameCount;
+                if (introWait0 < 0f) introWait0 = now;
+                introCalm = RggLogo.Ready && Time.unscaledDeltaTime < 0.04f ? introCalm + 1 : 0;
+                if (RggLogo.Ready && (introCalm >= 2 || now - introWait0 > 1.5f)) introGo = true;
             }
+            if (introGo) RggLogo.Tick(ref introT, ref introClockFrame);
             float it = Mathf.Max(0f, introT);
             var ie = Event.current;
             bool skip = it > RggLogo.IntroSkipFrom && ie != null && (ie.type == EventType.MouseDown || ie.type == EventType.TouchDown);
@@ -44,8 +48,8 @@ public sealed partial class MenuUI
         UiKit.Busy(0.1f);
         UiKit.PushAlpha(a);
         // the game's name: the RGG one-line lockup
-        float ty = f.head - U(34) + U(10) * (1f - a), lh = U(30), lw = RggLogo.SideWidth(lh);
-        RggLogo.Side(new Rect(sw * 0.5f - lw * 0.5f, ty + U(12), lw, lh));
+        float ty = f.head - U(34) + U(10) * (1f - a), lh = U(34), lw = RggLogo.SymbolWidth(lh);
+        RggLogo.Symbol(new Rect(sw * 0.5f - lw * 0.5f, ty + U(12), lw, lh));
         float w = Mathf.Min(f.w * 0.78f, U(560)), size = 8.4f, h = UiKit.Height(CreditsText, UiKit.Body, size, w);
         float maxH = f.foot - f.head - U(90);
         while (size > 5f && h > maxH) { size -= 0.2f; h = UiKit.Height(CreditsText, UiKit.Body, size, w); }

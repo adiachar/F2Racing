@@ -376,7 +376,7 @@ public class TeamRadio : MonoBehaviour
         if (a < 0 || a >= riv.Length || rv[a].progress - mine >= 1) return false;
         int key = me.lastKey;
         if (!me.TimeAt(key, out double tMe) || !riv[a].TimeAt(key, out double tA)) return false;
-        g = tMe + view.pitLoss - tA; return g >= 0;
+        g = tMe + view.pitLoss - tA - rv[a].pitLoss; return g >= 0; // each car's time lost off the timing loop (pit stop at the line, penalties)
     }
     bool GapBehind(out double g)
     {
@@ -385,7 +385,7 @@ public class TeamRadio : MonoBehaviour
         if (b < 0 || b >= riv.Length || mine - rv[b].progress >= 1) return false;
         int key = riv[b].lastKey;
         if (!riv[b].TimeAt(key, out double tB) || !me.TimeAt(key, out double tMe)) return false;
-        g = tB - tMe - view.pitLoss; return g >= 0;
+        g = tB + rv[b].pitLoss - tMe - view.pitLoss; return g >= 0;
     }
     // "one point two seconds" as two parts; false above 9.9 s
     static bool Num(Msg m, double s)

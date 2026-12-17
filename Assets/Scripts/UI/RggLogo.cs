@@ -3,16 +3,19 @@
 // game names"). From the logo kit (/mnt/project-files/logo-new/rgg-logo-kit, 5_animation/logo_animation.json); every
 // number below is in rgg_letters.png pixels (1024 wide), as the json gives them.
 //
-//   Intro(...)    the game start: the red car and its two dashes drive in from the left through the racing-line slot,
-//                 drawing RGG as they pass, brake into the spot after the last G; REAL, GRID, GP rise out from under
-//                 their baseline one after another; hold; fade (5.35 s, a tap skips from 3 s).
-//   Loading(...)  RGG only, the car laps: pulls away to the right, comes round from the left, parks (1.7 s).
-//   Side(...)     the one-line lockup (RGG + dashes, REAL GRID GP) for the menus' top left.
+//   Intro(...)    the game start, at the speed of the cut Adi approved ("use the original logo intro speed", Dec 17): the
+//                 red car and its two dashes cross in 0.9 s through the racing-line slot, drawing RGG as they pass, and
+//                 brake into the spot after the last G; REAL, GRID, GP rise out from under their baseline; it holds a
+//                 second longer than that cut; fade (4.2 s, a tap skips from 2 s).
+//   Loading(...)  RGG only. once: the car and dashes launch away to the right (0.6 s; the circuit is built in one
+//                 blocking step right after, so a loop would only freeze). Else the 1.7 s lap, for a screen that waits.
+//   Symbol(...)   RGG + dashes alone, for the menus' top left (Adi, Dec 17: "only the RGG logo in menus").
+//   Tick(...)     the animations' clock: real time, at most 1/30 s a frame, so a slow frame never makes them jump.
 //
 // Quality and cost: the PNGs ship as raw bytes (Resources/Ui/Rgg*.bytes) and are decoded once into RGBA32 with mipmaps,
 // so they are exactly the kit's pixels (no texture compression on the logo's sharp edges) and stay sharp at any size.
-// The letters and the name (~2 MB) live only while the intro or a loading screen is up (Release frees them); the side
-// lockup (0.4 MB) stays. Per frame: 3 textured quads, 3 slanted quads and one cover quad; no allocations.
+// The letters and the name (~2 MB) live only while the intro or a loading screen is up (Release frees them); the
+// symbol (0.4 MB) stays. Per frame: 3 textured quads, 3 slanted quads and one cover quad; no allocations.
 using UnityEngine;
 
 public static class RggLogo
@@ -29,9 +32,21 @@ public static class RggLogo
     public static readonly Color Red = new Color32(0xFF, 0x3A, 0x1E, 0xFF), Bg = new Color32(0x16, 0x18, 0x1D, 0xFF);
 
     // ---- timelines (s)
-    public const float IntroSecs = 5.35f, IntroSkipFrom = 3.0f, LapSecs = 1.7f;
+    public const float IntroSecs = 4.2f, IntroFade = 3.9f, IntroSkipFrom = 2.0f, LapSecs = 1.7f, LaunchSecs = 0.6f;
 
-    static Texture2D letters, name, side;
+    // the animations' clock. t < 0: not started (the first call sets 0, so the frame that decodes the textures costs no
+    // time). A test build's page may ask for a fixed 1/60 s a frame (?logostep=1: a film of it then has its true speed).
+    static int stepAsked = -1;
+    public static void Tick(ref float t, ref int frame)
+    {
+        if (Event.current == null || Event.current.type != EventType.Repaint || frame == Time.frameCount) return;
+        frame = Time.frameCount;
+        if (stepAsked < 0) { string u = Application.absoluteURL; stepAsked = u != null && u.IndexOf("logostep=1", System.StringComparison.Ordinal) >= 0 ? 1 : 0; }
+        if (t < 0f) t = 0f; else t += stepAsked == 1 ? 1f / 60f : Mathf.Min(Time.unscaledDeltaTime, 1f / 30f);
+    }
+    public static bool Ready => Big();
+
+    static Texture2D letters, name, symbol;
     static Texture2D Load(string res)
     {
         var ta = Resources.Load<TextAsset>(res); if (ta == null) return null;
@@ -60,25 +75,27 @@ public static class RggLogo
 
     // the three pieces: f(t) = the front piece's right end (letters px); piece k (0 = front) follows dl s later and stretches
     // back to where it was st s earlier. o, k: letters px -> screen (x = o.x + px * k)
-    static void Pieces(float t, bool intro, Vector2 o, float k, float vl, float vr, float alpha)
+    static void Pieces(float t, int mode, Vector2 o, float k, float vl, float vr, float alpha)
     {
-        float dl = intro ? 0.050f : 0.045f, st = intro ? 0.040f : 0.030f;
+        float dl = mode == 0 ? 0.050f : 0.045f, st = mode == 0 ? 0.040f : 0.030f;
         for (int q = 0; q < 3; q++)
         {
             int i = 2 - q;                                            // q = 0: the front (rightmost) piece
             float back = Park - (PieceX[i] + PieceW[i]);
-            float r = F(t - q * dl, intro, vl, vr) - back, rb = F(t - q * dl - st, intro, vl, vr) - back;
+            float r = F(t - q * dl, mode, vl, vr) - back, rb = F(t - q * dl - st, mode, vl, vr) - back;
             float x1 = r, x0 = Mathf.Min(r, rb) - PieceW[i];
             float a = EdgeAlpha(x0, x1, vl, vr) * alpha;
             if (a < 0.002f) continue;
             UiKit.Slant(new Rect(o.x + x0 * k, o.y + SlotY * k, (x1 - x0) * k, SlotH * k), new Color(Red.r, Red.g, Red.b, a));
         }
     }
-    static float F(float t, bool intro, float vl, float vr)
+    // mode 0: the intro; 1: the loading lap; 2: the loading launch (once)
+    static float F(float t, int mode, float vl, float vr)
     {
         float start = vl - 6f * Unit;
         if (t < 0f) t = 0f;
-        if (intro) return Mathf.Lerp(start, Park, OutQuad(Seg(t, 0.35f, 2.20f)));
+        if (mode == 0) return Mathf.Lerp(start, Park, OutQuad(Seg(t, 0.12f, 1.02f)));
+        if (mode == 2) return Mathf.Lerp(Park, vr + 40f * Unit, InCubic(Seg(t, 0.08f, LaunchSecs)));
         float u = t % LapSecs;
         if (u < 0.85f) return u < 0.25f ? Park : Mathf.Lerp(Park, vr + 40f * Unit, InCubic(Seg(u, 0.25f, 0.85f)));
         return Mathf.Lerp(start, Park, OutCubic(Seg(u, 0.92f, 1.62f)));
@@ -93,10 +110,10 @@ public static class RggLogo
         float k = Mathf.Min(r.width * 0.62f / StackW, r.height * 0.46f / StackH);
         var o = new Vector2(r.center.x - CentreStack.x * k, r.center.y - CentreStack.y * k);
         float vl = (r.x - o.x) / k, vr = (r.xMax - o.x) / k;
-        float alpha = 1f - Seg(t, 5.0f, IntroSecs);
+        float alpha = 1f - Seg(t, IntroFade, IntroSecs);
         var oc = GUI.color; GUI.color = new Color(oc.r, oc.g, oc.b, oc.a * alpha);
         // RGG, drawn by the car: shown left of a 12 degree edge 1.5 units behind its nose, the rest covered by the background
-        float edge = F(t, true, vl, vr) - 1.5f * Unit;
+        float edge = F(t, 0, vl, vr) - 1.5f * Unit;
         if (edge > 0f)
         {
             GUI.DrawTexture(new Rect(o.x, o.y, LW * k, LH * k), letters, ScaleMode.StretchToFill, true);
@@ -106,15 +123,15 @@ public static class RggLogo
                 UiKit.Slant(new Rect(ex, o.y - 2f, o.x + LW * k + 4f - ex + LH * Lean * k, LH * k + 4f), Bg, 12f, true, false);
             }
         }
-        Pieces(t, true, o, k, vl, vr, 1f);
+        Pieces(t, 0, o, k, vl, vr, 1f);
         // REAL, GRID, GP rise from under their baseline, one after another
-        if (name != null && t > 1.6f)
+        if (name != null && t > 0.8f)
         {
             float nx = o.x + NameX * k, ny = o.y + NameY * k, clipY = o.y + (NameY + NameBase) * k + 0.15f * Unit * k;
             GUI.BeginClip(new Rect(0f, 0f, r.xMax + 1f, clipY));
             for (int w = 0; w < 3; w++)
             {
-                float u = OutCubic(Seg(t, 1.60f + 0.22f * w, 2.30f + 0.22f * w)); if (u <= 0f) continue;
+                float u = OutCubic(Seg(t, 0.80f + 0.09f * w, 1.20f + 0.09f * w)); if (u <= 0f) continue;
                 float x0 = WordX[w], x1 = WordX[w + 1], dy = (1f - u) * 1.25f * NameCap * k;
                 GUI.DrawTextureWithTexCoords(new Rect(nx + x0 * k, ny + dy, (x1 - x0) * k, NameH * k), name, new Rect(x0 / NameW, 0f, (x1 - x0) / NameW, 1f), true);
             }
@@ -123,26 +140,26 @@ public static class RggLogo
         GUI.color = oc;
     }
 
-    // ---- loading screens: RGG only (no name), the letters centred at c, h px tall, the car lapping
-    public static void Loading(Vector2 c, float h, float t, Rect screen)
+    // ---- loading screens: RGG only (no name), the letters centred at c, h px tall; the car launches (once) or laps
+    public static void Loading(Vector2 c, float h, float t, Rect screen, bool once)
     {
         var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
         if (!Big()) return;
         float k = h / LH;
         var o = new Vector2(c.x - CentreRgg.x * k, c.y - CentreRgg.y * k);
         GUI.DrawTexture(new Rect(o.x, o.y, LW * k, LH * k), letters, ScaleMode.StretchToFill, true);
-        Pieces(t, false, o, k, (screen.x - o.x) / k, (screen.xMax - o.x) / k, 1f);
+        Pieces(t, once ? 2 : 1, o, k, (screen.x - o.x) / k, (screen.xMax - o.x) / k, 1f);
     }
 
-    // ---- the menus' top left: the one-line lockup, h px tall at (x, y); returns its width
-    const float SideU0 = 2f / 768f, SideU1 = 766f / 768f, SideV0 = 2f / 95f, SideV1 = 93f / 95f, SideAspect = 764f / 91f;
-    public static float SideWidth(float h) => h * SideAspect;
-    public static void Side(Rect r, float alpha = 1f)
+    // ---- the menus' top left: RGG + dashes alone (the kit's 1_symbol, 512 px), h px tall
+    const float SymU0 = 2f / 512f, SymU1 = 510f / 512f, SymV0 = 2f / 136f, SymV1 = 134f / 136f, SymAspect = 508f / 132f;
+    public static float SymbolWidth(float h) => h * SymAspect;
+    public static void Symbol(Rect r, float alpha = 1f)
     {
         var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
-        if (side == null) { side = Load("Ui/RggSide"); if (side == null) return; }
+        if (symbol == null) { symbol = Load("Ui/RggSymbol"); if (symbol == null) return; }
         var oc = GUI.color; GUI.color = new Color(oc.r, oc.g, oc.b, oc.a * alpha);
-        GUI.DrawTextureWithTexCoords(r, side, new Rect(SideU0, 1f - SideV1, SideU1 - SideU0, SideV1 - SideV0), true);
+        GUI.DrawTextureWithTexCoords(r, symbol, new Rect(SymU0, 1f - SymV1, SymU1 - SymU0, SymV1 - SymV0), true);
         GUI.color = oc;
     }
 }

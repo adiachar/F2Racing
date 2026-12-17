@@ -1,12 +1,12 @@
-// RaceRecorder.cs — race videos in the phone's gallery (Movies / REAL GRID GP), two ways, Android 10+ only (Supported):
-//  * Settings > Camera > Record races (Adi, Dec 10: "a game recorder"; back on Dec 13): each race filmed live, from the
-//    moment the player has the car to a few seconds after the flag. "Recorded HUD: Hide": no HUD or touch controls drawn
-//    while it records (GameManager.OnGUI skips the race HUD's Repaint; its taps still work), a clean picture.
-//  * "Save video", the download button on the Watch race screen (Adi, Dec 13): the race's replay (RaceTape.cs, always
-//    recorded as poses, nothing filmed while racing) filmed once from the camera picked (GameManagerReplay.cs).
-// Both: Android's screen capture straight into the phone's hardware video encoder (RaceRec.java; the game renders
-// nothing extra and reads nothing back; Android asks once each time the game is opened) and the AudioListener's final
-// mix as the sound (RaceRecTap, added only while filming; no microphone permission).
+// RaceRecorder.cs — Settings > Camera > Record races (Adi, Dec 10: "a game recorder"; back on Dec 13), Android 10+ only
+// (Supported): each race filmed live into the phone's gallery (Movies / REAL GRID GP), from the moment the player has
+// the car to a few seconds after the flag. "Recorded HUD: Hide": no HUD or touch controls drawn while it records
+// (GameManager.OnGUI skips the race HUD's Repaint; its taps still work), a clean picture.
+// Android's screen capture straight into the phone's hardware video encoder (RaceRec.java; the game renders nothing
+// extra and reads nothing back; Android asks once each time the game is opened) and the AudioListener's final mix as
+// the sound (RaceRecTap, added only while filming; no microphone permission).
+// (The replay's Download saves its video another way, frame by frame without filming: VideoExport.cs. Its notes, "Race
+// video saved to Gallery", show here: Notice.)
 // Off and idle it costs one test a frame; filming, nothing allocated per frame on the C# side (raw JNI, cached ids).
 using System;
 using UnityEngine;
@@ -16,9 +16,8 @@ public static class RaceRecorder
     const int JOff = 0, JAsking = 1, JReady = 2, JRecording = 3, JSaving = 4, JDenied = 5;
     const float Tail = 3f;   // Record races: seconds still filmed after the race stops being live (the flag)
 
-    public static int ShotMode;              // DebugShots rec=: 1 Supported without a phone (the settings rows, Watch race's
-                                             // download button), 2 + the Save video card (replay=) / the saved note,
-                                             // 3 Record races filming with the HUD hidden, 4 the REC badge (previews)
+    public static int ShotMode;              // DebugShots rec=: 1 Supported without a phone (the settings rows), 2 + the
+                                             // saved note, 3 Record races filming with the HUD hidden, 4 the REC badge
     static bool ShotForce => ShotMode > 0;
     public static bool ShotClean => ShotMode == 3;
     static bool supportKnown, supported;
@@ -36,12 +35,11 @@ public static class RaceRecorder
             return supported;
         }
     }
-    public static bool Recording => rec;        // filming, either way
-    public static bool LiveRecording => liveRec; // Record races filming the race itself
+    public static bool LiveRecording => liveRec; // Record races filming the race
 
     // ---------------------------------------------------------------- the game's calls
-    // Android's OK, asked once a run of the game. asked: the player asked now (Record races turned on, Save video
-    // tapped), so a "no" earlier is asked again; a session starting with Record races on does not ask again after a "no".
+    // Android's OK, asked once a run of the game. asked: the player asked now (Record races turned on), so a "no"
+    // earlier is asked again; a session starting with Record races on does not ask again after a "no".
     public static void Arm(bool asked)
     {
         if (ShotForce || !Supported) return;
@@ -53,40 +51,13 @@ public static class RaceRecorder
         ArmJava();
         asking = true; poll = Time.unscaledTime + 0.5f;
     }
-    // Save video: 1 ready, 0 waiting (asking, or a video still being saved), -1 refused / not possible
-    public static int ArmState()
-    {
-        if (ShotForce || !Supported) return -1;
-        if (deniedNow) return -1;
-        int s = CallInt(mState);
-        return s == JReady ? 1 : s == JAsking || asking ? 0 : s == JRecording || s == JSaving || waitSave ? 0 : -1;
-    }
-
     // Record races turned off: the race so far is saved, the capture ends
     public static void Stop()
     {
         if (ShotForce || !Supported) return;
         if (liveRec) { rec = false; liveRec = false; StopTap(); waitSave = true; }
-        if (!rec) CallVoid(mStop); // (a replay being filmed keeps its capture)
+        CallVoid(mStop);
         asking = false;
-    }
-
-    // Save video: the replay starts, a new file
-    public static bool Begin()
-    {
-        if (ShotForce || !Supported || rec) return false;
-        savedSeen = CallInt(mSaved); failedSeen = CallInt(mFailed);
-        if (!CallBegin(AudioSettings.outputSampleRate, 2)) { Toast("The video could not start on this phone"); return false; }
-        rec = true; liveRec = false; poll = Time.unscaledTime + 0.5f;
-        StartTap();
-        return true;
-    }
-
-    // Save video: the replay ended or was stopped, the file is finished and goes to the gallery
-    public static void End()
-    {
-        if (!rec || liveRec) return;
-        CallVoid(mEnd); rec = false; StopTap(); waitSave = true; poll = Time.unscaledTime + 0.5f;
     }
 
     // each frame (GameManager.Update): on = Record races, live = the player is racing (no menu page, intro, formation
@@ -193,15 +164,17 @@ public static class RaceRecorder
 
     // ---------------------------------------------------------------- on screen
     static void Toast(string s) { toast = s; toastT0 = Time.unscaledTime; }
+    // a note at the top for 4 s (the replay's Download: saved, not saved)
+    public static void Notice(string s) => Toast(s);
 
     // GameManager.OnGUI, last: the REC badge for 3 s after Record races starts a race (not with the HUD hidden) and a note
-    // when a video is saved (not while a replay is filmed: its picture stays clean). Nothing to draw: one test and out.
+    // when a video is saved. Nothing to draw: one test and out.
     public static void Gui(bool cleanHud)
     {
         if (Event.current.type != EventType.Repaint) return;
         float now = Time.unscaledTime;
         bool badge = ShotMode == 4 || (liveRec && !cleanHud && now - badgeT0 < 3f);
-        bool note = (ShotMode == 2 || now - toastT0 < 4f) && (!rec || liveRec);
+        bool note = ShotMode == 2 || now - toastT0 < 4f;
         if (!badge && !note) return;
         float u = UiKit.U(1f), sw = Screen.width, sh = Screen.height;
         var safe = Screen.safeArea;
@@ -291,7 +264,7 @@ public static class RaceRecorder
 #endif
 }
 
-// next to the AudioListener while a race or its replay is filmed: hands the final mix to RaceRecorder (audio thread)
+// next to the AudioListener while a race is filmed: hands the final mix to RaceRecorder (audio thread)
 public sealed class RaceRecTap : MonoBehaviour
 {
     void OnAudioFilterRead(float[] data, int channels) { RaceRecorder.Feed(data, channels); }
