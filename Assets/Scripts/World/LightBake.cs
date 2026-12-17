@@ -338,7 +338,9 @@ public static class LightBake
             // load time: the bake of one vertex only reads (the roof map, the height field, the track, the lamps) and
             // writes its own colour, so big meshes are baked in parallel chunks (pure math, no Unity API off the main
             // thread; mesh.colors is set below on the main thread). Each chunk starts its Nearest() search afresh.
-            roofR = mn == "EnvRealLandLod" && roofNT != null ? roofNT : roof; // (the far land twin: no tree shadows)
+            // (the far land twin: no tree shadows; nor the land tiles in the shot builds' map mode, DebugShots.Bake: there
+            // the trees' shadows are painted into the colour map, RealWorldAerial.BakeShadows)
+            roofR = (mn == "EnvRealLandLod" || DebugShots.Bake && mn == "EnvRealLand") && roofNT != null ? roofNT : roof;
             if (cards) col = BakeCards(v, n, cuv, foliage, ref hint, ref hint2);
             else if (v.Length >= 2 * BakeChunk)
                 FormulaSim.Par.For(0, (v.Length + BakeChunk - 1) / BakeChunk, ch =>
