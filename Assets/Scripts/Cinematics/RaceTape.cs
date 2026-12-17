@@ -5,7 +5,9 @@
 // What it costs:
 //  * memory: 12 bytes a car a pose (position as floats, heading in 16 bits, steering, wheel turn + brake in a byte
 //    each), the player's car 8 more (body lean, rear wheel, and for its steering wheel's display: rpm, gear, battery,
-//    ERS): 22 cars = 5.4 KB a second, 19 MB for an hour (a 10-lap race ~6 MB);
+//    ERS): 22 cars = 5.4 KB a second, 19 MB for an hour (a 10-lap race ~6 MB); and every car's race progress (laps,
+//    the running order's one measure, GameManager.LiveProg) 5 times a second for the saved video's HUD (ReplayHud.cs:
+//    the tower's order and gaps, the lap): 4 bytes a car, +0.44 KB a second for 22 cars;
 //  * frame time: 22 small writes 20 times a second; nothing allocated while racing: the blocks (1024 poses = 51 s) are
 //    made before the start for the race's expected length, one more only if the race runs past it;
 //  * it is freed as soon as the results page is left (GameManager.TapeKeep), unless a video of it is being saved.
@@ -15,6 +17,7 @@ using UnityEngine;
 public sealed class RaceTape
 {
     public const int Hz = 20, Block = 1024;
+    public const int ProgEvery = 4, ProgBlock = Block / ProgEvery; // race progress: every 4th pose (5 Hz)
     const float MaxSeconds = 3f * 3600f;        // a longer session stops recording (and keeps what it has)
     const float Tau = Mathf.PI * 2f;
 
@@ -25,7 +28,7 @@ public sealed class RaceTape
 
     struct Packed { public float x, y; public ushort h; public sbyte d; public byte sb; }   // sb: wheel turn (7 bits) + brake (bit 7)
     struct Extra { public sbyte lon, lat, gear, kw; public byte sr, rpm, soc, ers; }       // the player's car only
-    sealed class Blk { public Packed[] p; public Extra[] e; }
+    sealed class Blk { public Packed[] p; public Extra[] e; public float[] g; }                // g: race progress, cars x ProgBlock
 
     readonly List<Blk> blocks = new List<Blk>();
     int cars, count;
@@ -48,7 +51,7 @@ public sealed class RaceTape
     // the recording deleted: its memory goes back (the next race makes its blocks again)
     public void Release() { blocks.Clear(); blocks.TrimExcess(); count = 0; }
 
-    Blk NewBlock() => new Blk { p = new Packed[cars * Block], e = new Extra[Block] };
+    Blk NewBlock() => new Blk { p = new Packed[cars * Block], e = new Extra[Block], g = new float[cars * ProgBlock] };
 
     // ---------------------------------------------------------------- recording: Me (car 0), Car (1..), then Next
     // false: no room (past MaxSeconds); nothing is written then
@@ -79,6 +82,14 @@ public sealed class RaceTape
         blocks[count / Block].p[car * Block + count % Block] = Pack(x, y, h, d, spin, brake);
     }
 
+    // race progress (laps), on the poses ProgDue says (every ProgEvery-th): after Me / Car, before Next
+    public bool ProgDue => count % ProgEvery == 0;
+    public void Prog(int car, float laps)
+    {
+        if (car < 0 || car >= cars || count % ProgEvery != 0) return;
+        blocks[count / Block].g[car * ProgBlock + (count % Block) / ProgEvery] = laps;
+    }
+
     public void Next() => count++;
 
     static Packed Pack(float x, float y, float h, float d, float spin, bool brake)
@@ -104,6 +115,29 @@ public sealed class RaceTape
         r = new Pose { x = p.x, y = p.y, h = p.h * (Tau / 65536f), d = p.d * (1f / 200f), sf = sf, sr = sf, brake = (p.sb & 128) != 0 };
         if (car == 0) { var e = bk.e[k]; r.sr = e.sr * (Tau / 256f); r.lon = e.lon * 0.25f; r.lat = e.lat * 0.25f; }
     }
+    // a car's race progress t seconds into the recording (between the 5 Hz samples: a straight line)
+    public float ReadProg(int car, float t)
+    {
+        int n = ProgCount; if (n == 0 || car < 0 || car >= cars) return 0f;
+        float f = Mathf.Max(0f, t) * Hz / ProgEvery; int j = (int)f;
+        if (j >= n - 1) return G(car, n - 1);
+        return Mathf.LerpUnclamped(G(car, j), G(car, j + 1), f - j);
+    }
+    // when (seconds into the recording, not after tMax) the car first reached this progress: the tower's gap to the leader
+    public float TimeAt(int car, float laps, float tMax)
+    {
+        int n = Mathf.Min(ProgCount, (int)(Mathf.Max(0f, tMax) * Hz / ProgEvery) + 1);
+        if (n < 2 || car < 0 || car >= cars) return 0f;
+        if (G(car, 0) >= laps) return 0f;
+        int lo = 0, hi = n - 1;
+        if (G(car, hi) < laps) return tMax;
+        while (hi - lo > 1) { int m = (lo + hi) >> 1; if (G(car, m) < laps) lo = m; else hi = m; } // (progress only grows: the first sample past it)
+        float a = G(car, lo), b = G(car, hi), k = b > a ? (laps - a) / (b - a) : 0f;
+        return (lo + Mathf.Clamp01(k)) * ProgEvery / (float)Hz;
+    }
+    int ProgCount => (count + ProgEvery - 1) / ProgEvery;
+    float G(int car, int j) { int i = j * ProgEvery; return blocks[i / Block].g[car * ProgBlock + (i % Block) / ProgEvery]; }
+
     public void ReadDash(int i, out Dash r)
     {
         i = Mathf.Clamp(i, 0, Mathf.Max(0, count - 1));

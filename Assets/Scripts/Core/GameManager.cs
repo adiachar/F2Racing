@@ -782,7 +782,7 @@ public partial class GameManager : MonoBehaviour
         if (tilt) TiltOrientation(); // the screen turned to the other landscape side: pick the tilt axis again
         if (menuOpen && Input.GetKeyDown(KeyCode.Escape)) CloseSettings(); // Android "back"
         float dt = Mathf.Min(Time.deltaTime, 0.1f);
-        RaceRecorder.Tick(recRaces, RecLive); VideoTick(); TapeKeep(); // race videos: Record races films the race live, Save video its replay (RaceRecorder.cs); the race's recording is deleted when the results are left (GameManagerReplay.cs); idle = a few tests
+        RaceRecorder.Tick(recRaces, RecLive); ExportTick(); TapeKeep(); // race videos: Record races films the race live (RaceRecorder.cs), the replay's Download saves it frame by frame (GameManagerReplay.cs, VideoExport.cs); the race's recording is deleted when the results are left; idle = a few tests
         if (replaying) { ReplayStep(dt); if (flashT > 0) flashT -= dt; return; } // the race is over: only the recording moves
         if (Paused || PostFreeze) dt = 0; // the settings menu and the front end pause the game; PostFreeze: the post-race film holds the race (PostRace.cs)
         if (hitT > 0) hitT -= dt;
