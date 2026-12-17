@@ -170,11 +170,13 @@ public partial class GameManager
     // ---------------------------------------------------------------- the replay's screen: time, buttons, seek bar
     int replayGuiSec = -1, replayGuiTot = -1; string replayGuiTime = "";
     int seekId; bool seekHeld;
+    bool shotVideoHud; // shots exp=8 (DebugShots): the saved video's HUD drawn on the screen over the paused replay
 
     void ReplayGui()
     {
         if (expScreen) { VideoScreenGui(); return; } // saving a video here: its picture and the progress card, nothing else (GameManagerVideo.cs)
         if (shotExpPic != null) { if (Event.current.type == EventType.Repaint) GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), shotExpPic, ScaleMode.StretchToFill, false); return; } // (shots exp=3)
+        if (shotVideoHud) { if (Event.current.type == EventType.Repaint) { HudInit(); HudLayout(); ReplayHudDraw(); } return; } // (shots exp=8: the video's HUD, on the screen)
         var ev = Event.current;
         if (videoAsk && ev.type != EventType.Repaint && ev.type != EventType.Layout) { VideoAskCard(); if (ev.isMouse || ev.type == EventType.KeyDown) ev.Use(); return; } // the card over the replay takes the taps
         float total = tape.Seconds;
