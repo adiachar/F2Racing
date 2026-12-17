@@ -180,6 +180,12 @@ jobs:
           name: lowend
           path: lowend/lowend.json
           retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: lowend-logs
+          path: lowend/*.log
+          retention-days: 7
 
   # stable download link: once the checks AND both builds pass, the files replace those on the "latest" release
   publish:
