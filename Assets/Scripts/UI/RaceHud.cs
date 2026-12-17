@@ -789,7 +789,7 @@ public partial class GameManager
     // ---------------------------------------------------------------- dash (bottom centre)
     readonly HudHold hSpeed = new HudHold(), hDelta = new HudHold(), hErs = new HudHold(), hKw = new HudHold(), hFuel = new HudHold(), hLaps = new HudHold(),
         hBoost = new HudHold(), hOt = new HudHold(), hFps = new HudHold();
-    readonly HudHold[] hTyre = HudHold.Make(4), hBrk = HudHold.Make(2);
+    readonly HudHold[] hTyre = HudHold.Make(4);
 
     // the lap clock as "m:ss" + ".t": the tenths ".0"-".9" are drawn every second, so their text stays cached; only
     // "m:ss" is a new text, once a second (left-aligned, the same place as one label)
@@ -808,12 +808,10 @@ public partial class GameManager
     internal const float DashW = 284f, DashTempW = 34f;
     void DrawWheel(float speed)
     {
-        float dw = S(DashW), dh = S(52);
+        bool temps = car.cfg.chassis && !double.IsNaN(car.tyreTF);   // no tyre temperatures (a car without them, or before the start): no empty column
+        float dw = S(temps ? DashW : DashW - DashTempW), dh = S(52);
         var dash = new Rect(Mathf.Round(Screen.width * 0.5f - dw * 0.5f), Mathf.Round(hudB - dh), dw, dh);
-        float dx = dash.x + S(DashTempW), dy = dash.y;   // dx: the old dash's left edge (everything right of the temperatures)
-        float wingW = S(70), gap = S(5);
-        float rightLimit = tilt ? GasRect.x : BrakeRect.x, leftLimit = tilt ? (ErsButtonsShown ? BoostRect.xMax : BrakeRect.xMax) : hudL + S(160); // with tilt the BOOST/OVERTAKE buttons sit left of the dash
-        bool wings = hudInfo && dash.xMax + gap + wingW + S(8) < rightLimit && dash.x - gap - wingW - S(8) > leftLimit;
+        float dx = dash.x + (temps ? S(DashTempW) : 0f), dy = dash.y;   // dx: the left edge of speed, gear, battery and tyres
 
         // chips above: X-mode, slipstream, yellow flag, box
         float chipY = dy - S(17), chipH = S(13), cx = dx + S(8); // (the COLD / HOT chip sits over the temperatures, left of these)
@@ -822,7 +820,7 @@ public partial class GameManager
         if (car.tow > 0.3) { Chip(new Rect(cx, chipY, S(30), chipH), "TOW", HudPanel2, HudCyan); cx += S(34); }
         if (hudYellow) { Chip(new Rect(cx, chipY, S(42), chipH), "YELLOW", HudYellow, Color.black); cx += S(46); }
         if (boxArmed) Chip(new Rect(cx, chipY, S(30), chipH), "BOX", HudAccent, Color.white);
-        if (hudInfo && !wings && !double.IsNaN(car.fuel)) // (right-aligned left of the tyre widget's column: its COLD / HOT chip sits above it)
+        if (hudInfo && !double.IsNaN(car.fuel)) // (right-aligned left of the tyre widget's column: its COLD / HOT chip sits above it)
         {
             TF(new Rect(dx, chipY, dw - S(56), chipH), hFuel.Get(HudNum.Tenths(car.fuel), 0.5f), UiKit.Bold, 7.5f, Color.white, TextAnchor.MiddleRight);
             TF(new Rect(dx, chipY, dw - S(78), chipH), "FUEL", UiKit.Semi, 6f, HudFaint, TextAnchor.MiddleRight);
@@ -904,7 +902,6 @@ public partial class GameManager
         // tyres, Gran Turismo style (TyrePit.cs): a top-down car with a bar beside each wheel (height = tread left,
         // colour = temperature against the fitted compound's window) and the compound letter above and below
         var cd = CompoundTable.Get(car.cfg.compound);
-        bool temps = car.cfg.chassis && !double.IsNaN(car.tyreTF);
         DrawTyreWidget(new Rect(dx + S(197), dy + S(3), S(48), dh - S(6)), chipY, chipH, temps ? dash.x + S(6 + DashTempW * 0.5f - 3f) : dx + S(221));
         // the tyre temperatures, in the dash's left end (Adi, Dec 17): the temperature the grip feels per tyre (as FormulaCar
         // and the COLD / HOT chip), blue cold -> white right -> red hot against the compound's window
@@ -920,45 +917,7 @@ public partial class GameManager
                 TF(br, hTyre[wh].Get(HudNum.Int(Mathf.RoundToInt((float)t)), 0.5f), UiKit.Bold, 5.8f, new Color(0.04f, 0.04f, 0.05f), TextAnchor.MiddleCenter);
             }
         }
-        if (!wings) return;
-
-        // left wing: brake temperatures (the tyre temperatures are in the dash now)
-        var lw = new Rect(dash.x - gap - wingW, dy, wingW, dh);
-        Glass(lw, 12f);
-        if (temps)
-        {
-            float mx = lw.center.x;
-            if (!double.IsNaN(car.brakeTF))
-            {
-                Color fc = TempCol(car.brakeTF, 650, 380), rc = TempCol(car.brakeTR, 650, 380);
-                UiKit.Rect(new Rect(mx - S(8), dy + S(9), S(16), S(2)), fc, 1f);
-                TF(new Rect(mx - S(12), dy + S(12), S(24), S(9)), hBrk[0].Get(HudNum.Int(Mathf.RoundToInt((float)car.brakeTF)), 0.25f), UiKit.Semi, 5.6f, fc, TextAnchor.MiddleCenter);
-                UiKit.Rect(new Rect(mx - S(8), dy + S(42), S(16), S(2)), rc, 1f);
-                TF(new Rect(mx - S(12), dy + S(32), S(24), S(9)), hBrk[1].Get(HudNum.Int(Mathf.RoundToInt((float)car.brakeTR)), 0.25f), UiKit.Semi, 5.6f, rc, TextAnchor.MiddleCenter);
-                TF(new Rect(mx - S(12), dy + S(22), S(24), S(8)), "BRK", UiKit.Semi, 4.8f, HudFaint, TextAnchor.MiddleCenter);
-            }
-        }
-        else TF(lw, "BRAKES", UiKit.Semi, 6f, HudFaint, TextAnchor.MiddleCenter);
-
-        // right wing: fuel, laps it lasts, tyre set
-        var rw = new Rect(dash.xMax + gap, dy, wingW, dh);
-        Glass(rw, 12f);
-        float px0 = rw.x + S(8), pw = wingW - S(16);
-        if (!double.IsNaN(car.fuel))
-        {
-            TF(new Rect(px0, dy + S(5), pw, S(12)), "FUEL", UiKit.Semi, 5.8f, HudFaint);
-            TF(new Rect(px0, dy + S(4), pw, S(14)), hFuel.Get(HudNum.Tenths(car.fuel), 0.5f), UiKit.Bold, 10f, Color.white, TextAnchor.MiddleRight);
-            float ff = Mathf.Clamp01((float)(car.fuel / System.Math.Max(1, car.cfg.fuelStart)));
-            UiKit.Rect(new Rect(px0, dy + S(19), pw, S(3)), DimSeg, 1.5f);
-            if (ff > 0.01f) UiKit.Rect(new Rect(px0, dy + S(19), Mathf.Max(S(3), pw * ff), S(3)), ff < 0.1f ? HudRed : new Color(0.85f, 0.88f, 0.92f), 1.5f);
-            if (!double.IsNaN(car.fuelLastLap) && car.fuelLastLap > 0.05)
-            {
-                double laps = car.fuel / car.fuelLastLap; int toGo = raceLaps > 0 ? raceLaps - Mathf.Clamp(pLap, 1, raceLaps) + 1 : 0;
-                TF(new Rect(px0, dy + S(25), pw, S(11)), "LAPS", UiKit.Semi, 5.8f, HudFaint);
-                TF(new Rect(px0, dy + S(25), pw, S(12)), hLaps.Get(HudNum.Tenths(laps), 0.5f), UiKit.Bold, 8.5f, raceLaps > 0 && laps < toGo ? HudRed : HudGreen, TextAnchor.MiddleRight);
-            }
-        }
-        TF(new Rect(px0, dy + S(38), pw, S(9)), Weather.TyreName(carSet), UiKit.Semi, 5.8f, SetCol[Mathf.Clamp(carSet, 0, SetCol.Length - 1)]);
+        // (Adi, Dec 17: no side boxes; the brake temperatures and the tyre name went with them, the tyre widget shows the compound)
     }
 
     // ---------------------------------------------------------------- Overtake Mode and boost (FormulaCar.otOn / boostOn)
