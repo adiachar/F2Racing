@@ -33,14 +33,14 @@
    "from_levels": 689,
    "estimated": 3529
   },
-  "areas": 2711,
+  "areas": 2775,
   "lines": 4668,
   "trees": 7483,
-  "bytes": 1436332,
+  "bytes": 1460844,
   "sections": {
    "TERR": 338772,
    "BLDG": 497444,
-   "AREA": 307145,
+   "AREA": 331657,
    "LINE": 202576,
    "TREE": 89800,
    "META": 535
@@ -127,14 +127,14 @@
    "from_levels": 1,
    "estimated": 563
   },
-  "areas": 1525,
+  "areas": 1610,
   "lines": 1042,
   "trees": 1027,
-  "bytes": 692421,
+  "bytes": 729604,
   "sections": {
    "TERR": 329124,
    "BLDG": 83276,
-   "AREA": 197811,
+   "AREA": 234994,
    "LINE": 69290,
    "TREE": 12328,
    "META": 532
@@ -174,14 +174,14 @@
    "from_levels": 2,
    "estimated": 1093
   },
-  "areas": 1452,
+  "areas": 1540,
   "lines": 1605,
   "trees": 49,
-  "bytes": 672175,
+  "bytes": 710703,
   "sections": {
    "TERR": 291476,
    "BLDG": 124380,
-   "AREA": 172736,
+   "AREA": 211264,
    "LINE": 82383,
    "TREE": 592,
    "META": 548
@@ -221,14 +221,14 @@
    "from_levels": 0,
    "estimated": 9907
   },
-  "areas": 1313,
+  "areas": 1374,
   "lines": 3719,
   "trees": 9,
-  "bytes": 1173034,
+  "bytes": 1196897,
   "sections": {
    "TERR": 315140,
    "BLDG": 527876,
-   "AREA": 170431,
+   "AREA": 194294,
    "LINE": 158877,
    "TREE": 112,
    "META": 538
@@ -268,14 +268,14 @@
    "from_levels": 0,
    "estimated": 368
   },
-  "areas": 525,
+  "areas": 612,
   "lines": 923,
   "trees": 0,
-  "bytes": 612143,
+  "bytes": 652092,
   "sections": {
    "TERR": 306676,
    "BLDG": 98180,
-   "AREA": 158611,
+   "AREA": 198560,
    "LINE": 48073,
    "TREE": 4,
    "META": 539
@@ -315,14 +315,14 @@
    "from_levels": 18,
    "estimated": 5968
   },
-  "areas": 727,
+  "areas": 803,
   "lines": 1422,
   "trees": 1453,
-  "bytes": 817562,
+  "bytes": 860358,
   "sections": {
    "TERR": 271412,
    "BLDG": 326900,
-   "AREA": 124057,
+   "AREA": 166853,
    "LINE": 77150,
    "TREE": 17440,
    "META": 543
@@ -362,14 +362,14 @@
    "from_levels": 1364,
    "estimated": 1087
   },
-  "areas": 1335,
+  "areas": 1381,
   "lines": 3098,
   "trees": 256,
-  "bytes": 877769,
+  "bytes": 898499,
   "sections": {
    "TERR": 266080,
    "BLDG": 254052,
-   "AREA": 207785,
+   "AREA": 228515,
    "LINE": 146170,
    "TREE": 3076,
    "META": 546
@@ -409,14 +409,14 @@
    "from_levels": 1,
    "estimated": 1298
   },
-  "areas": 877,
+  "areas": 941,
   "lines": 787,
   "trees": 308,
-  "bytes": 531802,
+  "bytes": 557570,
   "sections": {
    "TERR": 255480,
    "BLDG": 72396,
-   "AREA": 135027,
+   "AREA": 160795,
    "LINE": 64593,
    "TREE": 3700,
    "META": 546
