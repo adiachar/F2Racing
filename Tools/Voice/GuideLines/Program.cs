@@ -6,6 +6,30 @@ using System.Text.Json;
 static string Side(int s) => s > 0 ? "left" : s < 0 ? "right" : "middle";
 static string Dir(int d) => d > 0 ? "left" : "right";
 var all = new List<object>();
+if (args.Length > 0 && args[0] == "bbox")
+{   // the guide map's top-down tiles (make_guide_maps.py): each lap's bounding box, world x and z (track x, y)
+    foreach (var def in Circuits.All)
+    {
+        var t = def.Build();
+        double x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        for (int i = 0; i < t.N; i++) { var p = t.pts[i]; double hw = t.HalfWidth(i); x0 = Math.Min(x0, p.x - hw); x1 = Math.Max(x1, p.x + hw); y0 = Math.Min(y0, p.y - hw); y1 = Math.Max(y1, p.y + hw); }
+        Console.WriteLine($"{def.id} {(x0 + x1) / 2:0.0} {(y0 + y1) / 2:0.0} {x1 - x0:0.0} {y1 - y0:0.0}");
+    }
+    return;
+}
+if (args.Length > 1 && args[0] == "pts")
+{   // each lap's centre line every ~10 m (x, z, half width), for which map tiles to keep (make_guide_maps.py)
+    var o = new Dictionary<string, List<double[]>>();
+    foreach (var def in Circuits.All)
+    {
+        var t = def.Build(); var l = new List<double[]>();
+        int step = Math.Max(1, (int)(10 / t.ds));
+        for (int i = 0; i < t.N; i += step) l.Add(new[] { Math.Round(t.pts[i].x, 1), Math.Round(t.pts[i].y, 1), Math.Round(t.HalfWidth(i), 1) });
+        o[def.id] = l;
+    }
+    File.WriteAllText(args[1], JsonSerializer.Serialize(o));
+    return;
+}
 foreach (var def in Circuits.All)
 {
     var t = def.Build();

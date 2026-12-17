@@ -1,8 +1,9 @@
 // MenuGuide.cs — the track guide (Adi, Dec 17: "track info animations ... every turn's details ... can be paused but
 // should not feel like a video: a user can click one turn and check how much braking etc."). Opened from the Circuit step.
 //
-//   left:   the circuit, drawn as vector shapes (one mesh, sharp at any zoom): the road, its edges and the racing line in
-//           the colours of the race's line (green full throttle, amber at the limit, red braking). A car runs the ideal
+//   left:   the real circuit from above (GuideMap.cs: rendered from the race's own world, zoomable: pinch, drag, the
+//           wheel, + and -) with the racing line over it in the colours of the race's line (green full throttle, amber
+//           at the limit, red braking); without a map, the road drawn as vector shapes. A car runs the ideal
 //           lap on it. Numbered turn markers: tap one and the map flies in to that turn, the car brakes at the board,
 //           turns in, clips the apex and pauses on the exit; the board, apex and exit are marked on the road.
 //   under:  play / pause, the speed (1x 2x 4x) and the lap strip (the same colours, with the turns' numbers): drag it to
@@ -32,12 +33,15 @@ public sealed partial class MenuUI
     static readonly float[] GSpeeds = { 1f, 2f, 4f };
     static readonly string[] GSpeedNames = { "1×", "2×", "4×" };
     bool gvSaid, gvOpen;   // the narrator: the lap said for this guide; its pack open (closed when the page is left)
-    void GuideVoiceIdle() { if (gvOpen) { gvOpen = false; gvSaid = false; GuideVoice.Close(); } }
+    void GuideVoiceIdle() { if (gvOpen) { gvOpen = false; gvSaid = false; GuideVoice.Close(); GuideMap.Close(); } }
     float gLapT; bool gPlaying = true; int gSpeed = 1, gSel = -1; float gStopAt = -1f;   // gStopAt: lap time the turn's run pauses at
     bool gScrub;
 
     // the view: world (track metres, north up) -> the map panel's pixels
     Vector2 gC, gC0, gC1; float gS = -1f, gS0, gS1; float gPanelW, gPanelH;
+    // zoom and pan (pinch, drag, the wheel, the + and - chips): the whole-lap view is the limit out
+    Vector2 gFitC, gDragFrom, gPinchM; float gFitS = 1f, gPinchD; bool gDragged, gPinch;
+    const int KeyGuideZoomIn = 0x5A9E, KeyGuideZoomOut = 0x5A9F;
     Texture2D gStrip;
     static Material gMat;
 
@@ -134,7 +138,7 @@ public sealed partial class MenuUI
     {
         if (guideReady != null && guide != guideReady) { guide = guideReady; GuideStrings(guide); gS = -1f; BuildStrip(); gvSaid = false; }
         // the narrator (GuideVoice.cs): the lap once the guide is ready, a turn when it is opened
-        if (guide != null && !gvSaid) { gvSaid = true; gvOpen = true; if (GuideVoice.Open(Circuits.All[guideMap].id)) GuideVoice.PlayLap(); }
+        if (guide != null && !gvSaid) { gvSaid = true; gvOpen = true; GuideMap.Open(Circuits.All[guideMap].id); if (GuideVoice.Open(Circuits.All[guideMap].id)) GuideVoice.PlayLap(); }
         var f = Masthead(UiKit.NavPlay, 14f);
         float x0 = f.x0, x1 = f.x1, W = f.w;
         float e0 = UiKit.Enter(KeyGuideS, 0);
@@ -222,6 +226,93 @@ public sealed partial class MenuUI
         ViewFor(g, turn, r, out gC1, out gS1);
         gC0 = gC; gS0 = gS; UiKit.Mark(KeyGuideView);
     }
+    // ---- zoom and pan
+    float GuideMaxS(Rect r) => r.height / 60f;   // (in: ~60 m across the panel)
+    void GuideClampView(Rect r, ref Vector2 c, ref float s)
+    {
+        s = Mathf.Clamp(s, gFitS * 0.85f, Mathf.Max(gFitS, GuideMaxS(r)));
+        float hx = r.width * 0.5f / gFitS, hy = r.height * 0.5f / gFitS;
+        c.x = Mathf.Clamp(c.x, gFitC.x - hx, gFitC.x + hx); c.y = Mathf.Clamp(c.y, gFitC.y - hy, gFitC.y + hy);
+    }
+    // the view now, held (a gesture takes over from any flight)
+    void GuideSetView(Rect r, Vector2 c, float s)
+    {
+        GuideClampView(r, ref c, ref s);
+        gC = gC0 = gC1 = c; gS = gS0 = gS1 = s; UiKit.Busy(0.3f);
+    }
+    // zoom by k keeping the world point under screen point a under screen point b
+    void GuideZoomAt(Rect r, Vector2 a, Vector2 b, float k)
+    {
+        float s1 = gS * k; var c = gC; GuideClampView(r, ref c, ref s1);
+        float wx = gC.x + (a.x - r.center.x) / gS, wy = gC.y - (a.y - r.center.y) / gS;
+        GuideSetView(r, new Vector2(wx - (b.x - r.center.x) / s1, wy + (b.y - r.center.y) / s1), s1);
+    }
+    void GuideZoomChips(TrackGuide g, Rect r)
+    {
+        float z = U(30), sk = UiKit.SlantW(r.height, UiKit.SkewPanel);
+        var plus = new Rect(r.xMax - sk * 0.5f - z - U(10), r.yMax - z - U(10), z, z);
+        var minus = new Rect(plus.x - z - U(6), plus.y, z, z);
+        bool tp = UiKit.Press(plus, gS < GuideMaxS(r) * 0.99f, out float pp), tm = UiKit.Press(minus, gS > gFitS * 1.01f, out float pm);
+        UiKit.Slant(plus, Color.Lerp(UiKit.A(UiKit.Paper, 0.86f), UiKit.ChosenHi, pp));
+        UiKit.Slant(minus, Color.Lerp(UiKit.A(UiKit.Paper, 0.86f), UiKit.ChosenHi, pm));
+        // (the signs as bars: crisp at any size)
+        float bl = U(11), bt = U(2.2f);
+        Color cp = gS < GuideMaxS(r) * 0.99f ? UiKit.Fg : UiKit.InkMuted, cm = gS > gFitS * 1.01f ? UiKit.Fg : UiKit.InkMuted;
+        UiKit.Rect(new Rect(plus.center.x - bl * 0.5f, plus.center.y - bt * 0.5f, bl, bt), cp);
+        UiKit.Rect(new Rect(plus.center.x - bt * 0.5f, plus.center.y - bl * 0.5f, bt, bl), cp);
+        UiKit.Rect(new Rect(minus.center.x - bl * 0.5f, minus.center.y - bt * 0.5f, bl, bt), cm);
+        if (tp || tm)
+        {
+            // a smooth flight to the new zoom, about the panel's centre
+            float s1 = gS * (tp ? 1.8f : 1f / 1.8f); var c1 = gC; GuideClampView(r, ref c1, ref s1);
+            if (tm && s1 <= gFitS * 1.05f) { s1 = gFitS; c1 = gFitC; }
+            gC0 = gC; gS0 = gS; gC1 = c1; gS1 = s1; UiKit.Mark(KeyGuideView);
+        }
+    }
+    void GuideMapInput(TrackGuide g, Rect r)
+    {
+        var e = Event.current;
+        int id = GUIUtility.GetControlID(FocusType.Passive, r);
+        // two fingers: pinch to zoom, about their midpoint, and move with it (read once a frame)
+        if (e.type == EventType.Layout)
+        {
+            if (Input.touchCount >= 2)
+            {
+                Vector2 a = Input.GetTouch(0).position, b = Input.GetTouch(1).position;
+                a.y = Screen.height - a.y; b.y = Screen.height - b.y;
+                float d = Vector2.Distance(a, b); var m = (a + b) * 0.5f;
+                if (!gPinch) { if (r.Contains(m)) { gPinch = true; gDragged = true; gPinchD = d; gPinchM = m; } }
+                else { GuideZoomAt(r, gPinchM, m, d / Mathf.Max(1f, gPinchD)); gPinchD = d; gPinchM = m; }
+            }
+            else gPinch = false;
+        }
+        switch (e.GetTypeForControl(id))
+        {
+            case EventType.MouseDown:
+                if (e.button == 0 && r.Contains(e.mousePosition)) { GUIUtility.hotControl = id; gDragFrom = e.mousePosition; gDragged = false; e.Use(); }
+                break;
+            case EventType.MouseDrag:
+                if (GUIUtility.hotControl == id)
+                {
+                    if (!gDragged && (e.mousePosition - gDragFrom).sqrMagnitude > U(7) * U(7)) gDragged = true;
+                    if (gDragged && !gPinch) GuideSetView(r, new Vector2(gC.x - e.delta.x / gS, gC.y + e.delta.y / gS), gS);
+                    e.Use();
+                }
+                break;
+            case EventType.MouseUp:
+                if (GUIUtility.hotControl == id)
+                {
+                    GUIUtility.hotControl = 0;
+                    if (!gDragged && gSel >= 0 && r.Contains(e.mousePosition)) SelectTurn(g, -1, r);
+                    e.Use();
+                }
+                break;
+            case EventType.ScrollWheel:
+                if (r.Contains(e.mousePosition)) { GuideZoomAt(r, e.mousePosition, e.mousePosition, Mathf.Exp(-e.delta.y * 0.08f)); e.Use(); }
+                break;
+        }
+    }
+
     void SelectTurn(TrackGuide g, int k, Rect mapR)
     {
         gSel = k;
@@ -244,6 +335,7 @@ public sealed partial class MenuUI
         if (gS < 0f || Mathf.Abs(gPanelW - r.width) > 1f || Mathf.Abs(gPanelH - r.height) > 1f)
         {
             ViewFor(g, gSel, r, out gC, out gS); gC1 = gC; gS1 = gS; gC0 = gC; gS0 = gS; gPanelW = r.width; gPanelH = r.height;
+            ViewFor(g, -1, r, out gFitC, out gFitS);
         }
         float vt = UiKit.EaseOut(UiKit.Since(KeyGuideView) / 0.65f);
         if (vt < 1f) { gC = Vector2.Lerp(gC0, gC1, vt); gS = Mathf.Exp(Mathf.Lerp(Mathf.Log(gS0), Mathf.Log(gS1), vt)); UiKit.Busy(0.1f); }
@@ -254,7 +346,17 @@ public sealed partial class MenuUI
         if (Event.current.type == EventType.Repaint)
         {
             float inset = UiKit.SlantW(r.height, UiKit.SkewPanel) * 0.5f;
-            DrawRoads(g, new Rect(r.x + inset, r.y + U(2), r.width - 2f * inset, r.height - U(4)), r);
+            var clip = new Rect(r.x + inset, r.y + U(2), r.width - 2f * inset, r.height - U(4));
+            // the real circuit from above (GuideMap.cs), the line over it; without a map, the drawn roads
+            bool photo = GuideMap.Ready;
+            if (photo)
+            {
+                var oc = GUI.color;
+                if (GuideMap.Draw(clip, r.center.x, r.center.y, gC.x, gC.y, gS)) UiKit.Busy(0.1f);
+                GUI.color = oc;
+                UiKit.Rect(clip, UiKit.A(Color.black, 0.16f));   // (a touch darker, so the line and the numbers read)
+            }
+            DrawRoads(g, clip, r, photo);
         }
         bool In(Vector2 p, float pad) => p.x > r.x + pad && p.x < r.xMax - pad && p.y > r.y + pad && p.y < r.yMax - pad;
 
@@ -313,8 +415,10 @@ public sealed partial class MenuUI
             }
         }
 
-        // a tap on the open map (not on a marker): back to the whole lap
-        if (gSel >= 0 && UiKit.Press(new Rect(r.x, r.y, r.width, r.height), true, out _)) SelectTurn(g, -1, r);
+        // zoom: + and - bottom right; pinch, drag and the wheel anywhere on the map; a tap (no drag) on the open map
+        // (not on a marker): back to the whole lap
+        GuideZoomChips(g, r);
+        GuideMapInput(g, r);
 
         // the live readout, top left: speed, gear, the pedals
         {
@@ -511,19 +615,23 @@ public sealed partial class MenuUI
     // thins to nothing on the whole lap and the line keeps its weight when zoomed in. Nothing allocated.
     static readonly float[] qAx = new float[12], qAy = new float[12], qBx = new float[12], qBy = new float[12];
     float qX0, qY0, qX1, qY1;
-    void DrawRoads(TrackGuide g, Rect clip, Rect r)
+    static readonly int[] StripsDrawn = { 0, 1, 2, 3 }, StripsPhoto = { 4, 3 };
+    void DrawRoads(TrackGuide g, Rect clip, Rect r, bool photo)
     {
         var mat = GuideMat(); if (mat == null) return;
         qX0 = clip.xMin; qY0 = clip.yMin; qX1 = clip.xMax; qY1 = clip.yMax;
         float s = gS, px = 1f / Mathf.Max(1e-4f, s), ox = r.center.x - gC.x * s, oy = r.center.y + gC.y * s;
-        float lineHalf = Mathf.Max(0.9f, 1.5f * px), edgeW = Mathf.Max(0.3f, 1.1f * px), ga = GUI.color.a;
+        float lineHalf = Mathf.Max(0.9f, (photo ? 1.7f : 1.5f) * px), edgeW = Mathf.Max(0.3f, 1.1f * px), ga = GUI.color.a;
         Color road = UiKit.Chosen, edge = new Color(0.40f, 0.41f, 0.45f, 1f);
         mat.SetPass(0);
         GL.PushMatrix(); GL.LoadPixelMatrix(0, Screen.width, Screen.height, 0);
         GL.Begin(GL.TRIANGLES);
         int N = g.N;
-        for (int strip = 0; strip < 4; strip++)
+        var strips = photo ? StripsPhoto : StripsDrawn;
+        for (int si = 0; si < strips.Length; si++)
         {
+            int strip = strips[si];
+            if (strip == 4) GL.Color(new Color(0f, 0f, 0f, 0.5f * ga));   // (the line's dark outline on the photo)
             if (strip == 0) GL.Color(new Color(road.r, road.g, road.b, ga));
             else if (strip == 1) GL.Color(new Color(edge.r, edge.g, edge.b, ga));
             sbyte lastPh = 99;
@@ -531,11 +639,11 @@ public sealed partial class MenuUI
             for (int i = 0; i <= N; i++)
             {
                 int k = i == N ? 0 : i;
-                float bx = strip == 3 ? g.x[k] : g.cx[k], by = strip == 3 ? g.y[k] : g.cy[k];
+                float bx = strip >= 3 ? g.x[k] : g.cx[k], by = strip >= 3 ? g.y[k] : g.cy[k];
                 float sx = ox + bx * s, sy = oy - by * s;
                 if (have && i < N && (sx - lx) * (sx - lx) + (sy - ly) * (sy - ly) < 6.25f) continue;
                 float hw = Mathf.Max(g.halfW[k], 4f * px), a0, a1;
-                if (strip == 0) { a0 = hw; a1 = -hw; } else if (strip == 1) { a0 = hw; a1 = hw - edgeW; } else if (strip == 2) { a0 = -(hw - edgeW); a1 = -hw; } else { a0 = lineHalf; a1 = -lineHalf; }
+                if (strip == 0) { a0 = hw; a1 = -hw; } else if (strip == 1) { a0 = hw; a1 = hw - edgeW; } else if (strip == 2) { a0 = -(hw - edgeW); a1 = -hw; } else if (strip == 3) { a0 = lineHalf; a1 = -lineHalf; } else { a0 = lineHalf + 1.4f * px; a1 = -(lineHalf + 1.4f * px); }
                 float nx = g.nx[k] * s, ny = -g.ny[k] * s;
                 float ax = sx + nx * a0, ay = sy + ny * a0, cx = sx + nx * a1, cy = sy + ny * a1;
                 if (have)
