@@ -464,25 +464,36 @@ public partial class GameManager
 
     // ---------------------------------------------------------------- driver codes from the invented names
     static Dictionary<string, string> codes;
+    static HashSet<string> codesUsed;
     static string Code(DriverProfile who)
     {
         if (codes == null)
         {
             codes = new Dictionary<string, string>();
-            var used = new HashSet<string> { "YOU" };
-            foreach (var g in DriverProfile.Grid)
-            {
-                string sur = g.name; int dot = sur.LastIndexOf(' '); if (dot >= 0) sur = sur.Substring(dot + 1);
-                var letters = new System.Text.StringBuilder();
-                foreach (char ch in sur.ToUpperInvariant()) if (char.IsLetter(ch)) letters.Append(ch);
-                string l = letters.ToString(); while (l.Length < 3) l += "X";
-                string c = l.Substring(0, 3);
-                for (int k = 3; used.Contains(c) && k < l.Length; k++) c = l.Substring(0, 2) + l[k];  // BERgman / BEGstrom
-                if (used.Contains(c) && g.name.Length > 0) c = g.name.Substring(0, 1).ToUpperInvariant() + l.Substring(0, 2);
-                used.Add(c); codes[g.name] = c;
-            }
+            codesUsed = new HashSet<string> { "YOU" };
+            foreach (var g in DriverProfile.Grid) codes[g.name] = MakeCode(g.name);
         }
-        return who != null && codes.TryGetValue(who.name, out var s) ? s : Season.CodeOf(who); // the career's renamed nemesis (Season.cs)
+        if (who == null) return "???";
+        if (codes.TryGetValue(who.name, out var s)) return s;
+        string rc = Season.CodeOf(who);                   // the career's renamed nemesis (Season.cs)
+        if (rc != "???") return rc;
+        // a driver not in the Grid (the quick race's team-mate, GameManagerMate.QuickMateName; Dec 17): built once, then cached
+        s = MakeCode(who.name ?? "");
+        codes[who.name ?? ""] = s;
+        return s;
+    }
+    // three letters from the surname (VARenne), unique among the codes made so far
+    static string MakeCode(string name)
+    {
+        string sur = name; int dot = sur.LastIndexOf(' '); if (dot >= 0) sur = sur.Substring(dot + 1);
+        var letters = new System.Text.StringBuilder();
+        foreach (char ch in sur.ToUpperInvariant()) if (char.IsLetter(ch)) letters.Append(ch);
+        string l = letters.ToString(); while (l.Length < 3) l += "X";
+        string c = l.Substring(0, 3);
+        for (int k = 3; codesUsed.Contains(c) && k < l.Length; k++) c = l.Substring(0, 2) + l[k];  // BERgman / BEGstrom
+        if (codesUsed.Contains(c) && name.Length > 0) c = name.Substring(0, 1).ToUpperInvariant() + l.Substring(0, 2);
+        codesUsed.Add(c);
+        return c;
     }
 
     // ---------------------------------------------------------------- name tags above the rivals' cars
