@@ -3,10 +3,10 @@ permissions:
   contents: read
 on:
   push:
-    branches: [graphics-test-01]
+    branches: [graphics-test-02]
   workflow_dispatch: {}
 concurrency:
-  group: graphics-test-01
+  group: graphics-test-02
   cancel-in-progress: true
 jobs:
   check:
@@ -85,7 +85,7 @@ jobs:
       # a real race, Back to track pressed; fails on any exception in the game's console (CLAUDE.md smoke test)
       - run: python3 Tools/Shots/shoot.py --build web --out smoke --cam chase --s 300 --quality Low --strict --param film=race --param filmdur=4 --param fps=10 --param flags=${{ matrix.flags }} --param ev=0.5:0.6:r:0
 
-      - run: python3 Tools/Shots/shoot.py --build web --out preview --cam chase,cockpit,tv --s 300,1450 --quality ${{ matrix.flags == 0 && 'Low' || 'High' }} --strict
+      - run: python3 Tools/Shots/shoot.py --build web --out preview --cam chase,cockpit,tv --s 300,1450 --quality ${{ matrix.flags == 0 && 'Ultra' || 'High' }} --strict
       - uses: actions/upload-artifact@v4
         with:
           name: race-preview-${{ matrix.flags }}
