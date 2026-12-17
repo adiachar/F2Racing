@@ -247,6 +247,12 @@ public sealed partial class MenuUI
             var T = g.turns[gSel];
             float u = UiKit.EaseOut((UiKit.Since(KeyGuideView) - 0.35f) / 0.4f);
             UiKit.PushAlpha(u);
+            // the open turn's own marker is a no-go area for the tags
+            {
+                int ia = T.apex; float mo = g.halfW[ia] + U(16) / gS, mz = U(19);
+                var mp = P(g.cx[ia] - g.nx[ia] * T.dir * mo, g.cy[ia] - g.ny[ia] * T.dir * mo);
+                tagUsed[0] = new Rect(mp.x - mz * 0.5f, mp.y - mz * 0.5f, mz, mz); tagCount = 1;
+            }
             if (T.brakeAt >= 0) MapTag(P(g.x[T.brakeAt], g.y[T.brakeAt]), T.board > 0 ? numStr[T.board] : "BRAKE", UiKit.Red, -T.dir, g, T.brakeAt, r);
             MapTag(P(g.x[T.apex], g.y[T.apex]), "APEX", UiKit.Fg, T.dir, g, T.apex, r);
             MapTag(P(g.x[T.powerAt], g.y[T.powerAt]), "POWER", GuideGreen, -T.dir, g, T.powerAt, r);
@@ -319,14 +325,24 @@ public sealed partial class MenuUI
         if (h > 0.5f) UiKit.Rect(new Rect(r.x, r.yMax - h, r.width, h), c);
     }
     // a small tag beside the road at a point (side +1: the left of the direction of travel)
+    readonly Rect[] tagUsed = new Rect[4]; int tagCount;
     void MapTag(Vector2 at, string text, Color col, int side, TrackGuide g, int i, Rect r)
     {
-        float off = U(20);
-        // the road's normal on screen (world y up -> screen y down)
-        var p = new Vector2(at.x + g.nx[i] * side * off, at.y - g.ny[i] * side * off);
         float tw = UiKit.Width(text, UiKit.Heavy, 7.6f) + U(10), th = U(15);
-        var tr = new Rect(p.x - tw * 0.5f, p.y - th * 0.5f, tw, th);
-        if (!r.Contains(tr.min) || !r.Contains(tr.max)) return;
+        // try its own side, then the other, then each a step further out: the first spot that
+        // stays in the panel and clear of the marker and the tags already placed
+        Rect tr = default; bool found = false;
+        for (int c = 0; c < 4 && !found; c++)
+        {
+            float off = c < 2 ? U(20) : U(36); int sd = (c & 1) == 0 ? side : -side;
+            var p = new Vector2(at.x + g.nx[i] * sd * off, at.y - g.ny[i] * sd * off);
+            tr = new Rect(p.x - tw * 0.5f, p.y - th * 0.5f, tw, th);
+            if (!r.Contains(tr.min) || !r.Contains(tr.max)) continue;
+            found = true;
+            for (int k = 0; k < tagCount; k++) if (tagUsed[k].Overlaps(tr)) { found = false; break; }
+        }
+        if (!found) return;
+        if (tagCount < tagUsed.Length) tagUsed[tagCount++] = tr;
         UiKit.Rect(new Rect(at.x - U(3), at.y - U(3), U(6), U(6)), col, 999f);
         UiKit.Rect(tr, col, U(2));
         UiKit.Text(tr, text, UiKit.Heavy, 7.6f, UiKit.OnColor(col), TextAnchor.MiddleCenter);
@@ -366,11 +382,12 @@ public sealed partial class MenuUI
         }
         // the turns' numbers above it (a tap opens the turn); every other one when they crowd
         float minGap = U(15), lastX = -999f;
+        float selX = gSel >= 0 ? st.x + st.width * g.turns[gSel].apex / g.N : -999f;
         for (int k = 0; k < g.turns.Length; k++)
         {
             float x = st.x + st.width * g.turns[k].apex / g.N;
             bool on = k == gSel;
-            if (!on && x - lastX < minGap) continue;
+            if (!on && (x - lastX < minGap || Mathf.Abs(x - selX) < minGap)) continue;
             lastX = x;
             var nr = new Rect(x - U(8), r.y - U(2), U(16), U(16));
             bool t = UiKit.Press(new Rect(x - U(11), r.y - U(6), U(22), U(24)), true, out float tp);
