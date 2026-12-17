@@ -42,14 +42,14 @@ public sealed partial class MenuUI
         if (!homeSeasonTried) { homeSeasonTried = true; if (!Season.Active && Season.HasSave) Season.Load(); } // once: not a file check per frame
         var sd = Season.Data;
         int key = mode * 1000 + map + lapsIdx * 100000 + (sd != null ? (sd.round + 1) * 1000000 + sd.results.Count * 37 + sd.seasonNo * 7919 + 13 : 0)
-                + cards[Mathf.Clamp(map, 0, cards.Length - 1)].length.Length * 3 + Weather.Index * 7 + TimeOfDay.Index * 70001;
+                + cards[Mathf.Clamp(map, 0, cards.Length - 1)].length.Length * 3 + Weather.Choice * 7 + TimeOfDay.Index * 70001;
         if (key == homeKey && homeNext != null) return;
         homeKey = key;
         bool running = Season.Active && !Season.Over;
 
         homeNext = "Next  ·  " + (mode == ModeChampionship ? (running ? "Career  ·  round " + (sd.round + 1) : "Career") : ModeNames[mode]);
         homeRace = mode == ModeChampionship ? (Season.Active ? "Continue career" : "Start career") : mode == ModePractice ? "Practice" : "Race";
-        string wx = Weather.Names[Mathf.Clamp(Weather.Index, 0, Weather.Names.Length - 1)] + "  ·  " + TimeOfDay.Names[Mathf.Clamp(TimeOfDay.Index, 0, TimeOfDay.Names.Length - 1)];
+        string wx = Weather.ChoiceName + "  ·  " + TimeOfDay.Names[Mathf.Clamp(TimeOfDay.Index, 0, TimeOfDay.Names.Length - 1)];
         homeMap = -1;
         if (mode == ModeChampionship)
         {

@@ -58,7 +58,7 @@ public static class LightBake
         if (shader == null || !shader.isSupported) return false;
         var bb = t.Bounds(); const float M = 130;
         float ext = (float)System.Math.Max(bb.maxX - bb.minX, bb.maxY - bb.minY);
-        cell = ext > 1500 ? 2.5f : 1.5f;
+        cell = DebugShots.Bake ? 1f : ext > 1500 ? 2.5f : 1.5f; // (bake: the track guide's map pictures, shot builds only: sharper shadows)
         x0 = (float)bb.minX - M; z0 = (float)bb.minY - M;
         nx = Mathf.CeilToInt(((float)(bb.maxX - bb.minX) + 2 * M) / cell) + 1; nz = Mathf.CeilToInt(((float)(bb.maxY - bb.minY) + 2 * M) / cell) + 1;
         roof = new float[nx * nz]; for (int i = 0; i < roof.Length; i++) roof[i] = -1e6f;
@@ -171,6 +171,7 @@ public static class LightBake
         {
             if (!Environment.CardFrame(v, uv, k, c, fa, ft, out _)) continue;
             Vector3 b0 = c[0], b1 = c[1]; float top = c[2].y, foot = Mathf.Min(b0.y, b1.y);
+            if (top - foot < 0.5f) continue; // (a card lying flat: the map mode's crown from above, RealWorld.BakeCrown; no roof, it would shade itself)
             float cx = (b0.x + b1.x) * 0.5f, cz = (b0.z + b1.z) * 0.5f, rad = Vector3.Distance(b0, b1) * 0.33f, h = foot + (top - foot) * 0.8f;
             for (float z = cz - rad; z <= cz + rad; z += cell * 0.5f) for (float x = cx - rad; x <= cx + rad; x += cell * 0.5f)
                 if ((x - cx) * (x - cx) + (z - cz) * (z - cz) <= rad * rad) Put(x, z, h);
@@ -338,7 +339,9 @@ public static class LightBake
             // load time: the bake of one vertex only reads (the roof map, the height field, the track, the lamps) and
             // writes its own colour, so big meshes are baked in parallel chunks (pure math, no Unity API off the main
             // thread; mesh.colors is set below on the main thread). Each chunk starts its Nearest() search afresh.
-            roofR = mn == "EnvRealLandLod" && roofNT != null ? roofNT : roof; // (the far land twin: no tree shadows)
+            // (the far land twin: no tree shadows; nor the land tiles in the shot builds' map mode, DebugShots.Bake: there
+            // the trees' shadows are painted into the colour map, RealWorldAerial.BakeShadows)
+            roofR = (mn == "EnvRealLandLod" || DebugShots.Bake && mn == "EnvRealLand") && roofNT != null ? roofNT : roof;
             if (cards) col = BakeCards(v, n, cuv, foliage, ref hint, ref hint2);
             else if (v.Length >= 2 * BakeChunk)
                 FormulaSim.Par.For(0, (v.Length + BakeChunk - 1) / BakeChunk, ch =>

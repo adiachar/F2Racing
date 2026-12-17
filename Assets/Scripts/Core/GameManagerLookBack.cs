@@ -135,6 +135,7 @@ public partial class GameManager
         string m = DebugShots.Get(q, "map", "").ToLowerInvariant();
         if (m == "both") mapModeCache = MapBoth; else if (m == "radar") mapModeCache = MapRadar; else if (m == "full" || m == "track") mapModeCache = MapFull; else if (m == "off") mapModeCache = MapOff;
         if (DebugShots.Get(q, "tilt", "0") == "1") tilt = true;
+        if (DebugShots.Get(q, "wheel", "0") == "1") { tilt = false; wheelSteer = true; wheelShow = DebugShots.GetF(q, "wheelang", 0f); shotWheelHeld = wheelShow != 0f; } // the wheel steering (GameManagerWheel.cs), drawn at wheelang degrees
         shotSide = DebugShots.GetF(q, "side", 0f);
         shotTWear = DebugShots.GetF(q, "twear", -1f); shotTTemp = DebugShots.GetF(q, "ttemp", -1f);
         shotTSurf = DebugShots.GetF(q, "tsurf", 0f); shotTSide = DebugShots.GetF(q, "tside", 0f);

@@ -30,7 +30,9 @@ def run(args, name, extra, k):
     out = os.path.join(args.out, f"{re.sub(r'[^a-z0-9]+', '_', name.lower())}_{k}")
     cmd = [sys.executable, "-I", SHOOT, "--out", out, "--quality", "Low", "--w", "1280", "--h", "576", "--settle", "8",
            "--cpu-throttle", str(args.throttle), "--param", "stats=1"] + extra + (["--build", args.build] if args.build else [])
-    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1800)
+    os.makedirs(out, exist_ok=True)
+    with open(out + ".log", "w") as lf:  # shoot.py's own output, for when a screen gives no numbers (the cloud build's check)
+        subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT, timeout=1800)
     rows = []
     try:
         for line in open(os.path.join(out, "console.log"), encoding="utf-8", errors="replace"):

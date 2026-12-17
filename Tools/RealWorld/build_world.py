@@ -39,17 +39,18 @@ TRACKS = os.path.join(CACHE, "tracks")
 
 # Name: game circuit id, f1-circuits id, terrain cell (m), extra
 CIRCUITS = {
-    "Monza": dict(id="monza", f1="it-1922", cell=20),
-    "Spa": dict(id="spa", f1="be-1925", cell=20),
-    "Silverstone": dict(id="silverstone", f1="gb-1948", cell=20),
-    "Suzuka": dict(id="suzuka", f1="jp-1962", cell=20),
+    "Monza": dict(id="monza", f1="it-1922", cell=20, own_layout=True, fill=dict(pit=-1)),
+    "Spa": dict(id="spa", f1="be-1925", cell=20, own_layout=True, fill=dict(pit=1)),
+    "Silverstone": dict(id="silverstone", f1="gb-1948", cell=20, own_layout=True, fill=dict(pit=1)),
+    "Suzuka": dict(id="suzuka", f1="jp-1962", cell=20, own_layout=True, fill=dict(pit=-1)),
     # Austin: the land cover's "urban" class covers the circuit's whole estate (lawns, verges, run-off grass between the
     # roads and car parks): kept residential (its trees as before), drawn as lawn by Style.lawnRes; the woods traced from
     # the aerials stay 80 m off the track's edge (the run-off, roads and stands; the woods' trees nearer the lap cost triangles)
-    "Austin": dict(id="austin", f1="us-2012", cell=20, woods_gap=80.0),
-    "Budapest": dict(id="budapest", f1="hu-1986", cell=20),
-    "Catalunya": dict(id="catalunya", f1="es-1991", cell=20),
-    "Spielberg": dict(id="spielberg", f1="at-1969", cell=20),
+    "Austin": dict(id="austin", f1="us-2012", cell=20, woods_gap=80.0, own_layout=True, fill=dict(pit=-1)),
+    "Budapest": dict(id="budapest", f1="hu-1986", cell=20, own_layout=True, fill=dict(pit=1)),
+    "Catalunya": dict(id="catalunya", f1="es-1991", cell=20, own_layout=True, fill=dict(pit=1)),
+    "Spielberg": dict(id="spielberg", f1="at-1969", cell=20, own_layout=True, fill=dict(pit=-1)),
+    # fill: no open fields round the circuit (fill.py; pit: the pit lane's side of the start straight, as in Circuit.cs)
     # own_layout: the circuit's road is the game's own design (Tools/TrackLayouts), not the real one. The map is still
     # placed by the real raceway, fitted to the old game centreline kept in georef_ref/<id>.csv (TrackDump of the
     # last real-layout build), so the surroundings stay exactly where they were; the terrain keeps that build's
@@ -324,6 +325,11 @@ def build(name, cfg, preview=False):
     c.lines = build_lines(c, tseg, geo, line, hw, rbox, tree_trk)
     # 8. trees
     c.trees = build_trees(c, tland, geo, rbox, tree_trk, hw, cfg)
+    # 9. the game's own layouts: woods and car parks on the open land by the track (fill.py)
+    if "fill" in cfg:
+        import fill
+        c.areas, belt = fill.add_fill(c, c.area_groups, rbox, ring_ccw, log)
+        c.trees = c.trees + belt
 
     path = write_file(c)
     c.size = os.path.getsize(path)
@@ -562,6 +568,7 @@ def build_areas(c, tlc, tland, tlu, tinf, twat, geo, rbox):
                         if r is not None:
                             groups[2].append((p.area, 5, r))
     add_woods(c, groups, geo, rbox)
+    c.area_groups = groups
     out = []
     for grp in (0, 1, 2):
         out += [(k, r) for a, k, r in sorted(groups[grp], key=lambda e: -e[0])]

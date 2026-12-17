@@ -29,6 +29,7 @@ the repo. Overture release: `OVERTURE_RELEASE` (default `2026-10-21.0`). A Monza
 | `terrain.py` | Terrarium elevation tiles (download, mosaic, smoothing, bilinear sampling) |
 | `TrackDump/` | small C# tool: compiles `Assets/Scripts/Physics/*.cs` and dumps every circuit's centreline exactly as the game builds it (`CircuitDef.Build`: x, y, height, half-width) |
 | `preview.py`, `preview_<Name>.png` | top-down check image: areas, roads, buildings (colour = height), trees, game centreline (red), real raceway after the fit (blue dashed); right: 700 m close-up at the start line |
+| `fill.py` | the game's own layouts (`fill=dict(pit=..)` in CIRCUITS): woods and car parks on the open land by the track |
 | `check_world.py` | independent reader / validator of the binary format (also a reference reader) |
 | `results.json` | per circuit: fit, transform, terrain check, counts, section sizes |
 
@@ -65,6 +66,14 @@ the repo. Overture release: `OVERTURE_RELEASE` (default `2026-10-21.0`). A Monza
    it never appear). Width: Overture width rule if present, else a class default.
 7. **Trees**: individual OSM trees (`base/land` class `tree`) and tree rows (a tree every 7 m); height from the
    `height` tag, else 10 m (Monaco 8 m). Trees on the track or inside buildings are dropped.
+8. **Fill** (the game's own layouts only, Adi Dec 17: no open fields seen from the track): on the open land (grass,
+   farmland, the estates' lawns and "residential" grounds, wetland, the old circuit's ground, or no area at all) from
+   20 m off the track's edge to 300 m, away from buildings (14 m; 40 m where they stand close together), roads (+4 m),
+   rails (+6 m) and the start straight's pits and paddock: up to 6 car parks by the track (one per ~550 m of lap,
+   parallel to the road), then woods (kind 1) over 92 % of the rest near the track, 80 % at 300 m, shaped by smooth
+   noise (the glades) and cut into hole-free outer rings. They go after all land use and before water, so they only
+   cover land that ends up open. The game draws them with its usual budgets (trees, edge bands, far tree lines,
+   parked cars).
 
 ## Format notes for the game side
 

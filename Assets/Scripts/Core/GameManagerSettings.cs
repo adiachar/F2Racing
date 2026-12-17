@@ -121,6 +121,23 @@ public partial class GameManager
         return 3;
     }
 
+    // settings that came from the online account (MpSettingsSync.cs, Multiplayer lane): read again what the account can
+    // change, so a later save does not write the old values back. Only on the menu pages (false: not now, try later).
+    public bool CanReloadAccountSettings => ui != null && ui.Showing && !menuOpen;
+    public bool ReloadAccountSettings()
+    {
+        if (!CanReloadAccountSettings) return false;
+        tc = (TcMode)PlayerPrefs.GetInt("tc", (int)TcMode.High);
+        tilt = PlayerPrefs.GetInt("tilt", 0) == 1; invertTilt = PlayerPrefs.GetInt("tiltInv", 0) == 1;
+        camMode = Mathf.Clamp(PlayerPrefs.GetInt("cam", 0), 0, CamNames.Length - 1); sound = PlayerPrefs.GetInt("snd", 1) == 1;
+        lineMode = Mathf.Clamp(PlayerPrefs.GetInt("lineMode", RacingLineView.Full), 0, 2); absOn = PlayerPrefs.GetInt("abs", 1) == 1;
+        LoadSettings();
+        smoothIdx = Mathf.Clamp(PlayerPrefs.GetInt("tiltSmooth", 1), 0, SmoothCut.Length - 1); speedSteerIdx = Mathf.Clamp(PlayerPrefs.GetInt("speedSteer", QuickSteerIdx), 0, SpeedSteer.Length - 1);
+        Haptics.enabled = PlayerPrefs.GetInt("haptics", 1) == 1;
+        lookBtnCache = -1; mapModeCache = -1; postRaceIdx = -1; coachOn = -1; Commentary.Reload(); // the settings read once and kept
+        return true;
+    }
+
     void LoadSettings()
     {
         steerGainPct = LoadF("steerGain", 90, 10, 100); steerCurve = LoadF("steerCurve", 1, 1, 2.5f); steerLockPct = LoadF("steerLock", 100, 50, 100);
@@ -313,8 +330,8 @@ public partial class GameManager
 
         // ---- CONTROLS
         var con = new SettingsUI.Tab("CONTROLS");
-        con.Choice("Steering", "Drag a thumb on the left of the screen, or tilt the phone like a wheel.", new[] { "Drag", "Tilt" }, 0,
-            () => tilt ? 1 : 0, v => { tilt = v == 1; tiltCenter = 0; ApplyScreenLock(); }).OptionIcons("drag", "tilt");
+        con.Choice("Steering", "Drag a thumb on the left of the screen, tilt the phone, or turn an F1 wheel with your thumb on its side.", new[] { "Drag", "Tilt", "Wheel" }, 0,
+            () => tilt ? 1 : wheelSteer ? 2 : 0, v => { tilt = v == 1; wheelSteer = v == 2; tiltCenter = 0; ApplyScreenLock(); }).OptionIcons("drag", "tilt", "steer");
         con.Slider("Steering sensitivity", "How far the wheel turns for the same drag or tilt.", 10, 100, 5, 90, () => steerGainPct, v => steerGainPct = v, Pct);
         con.Slider("Steering curve", "1.0 is linear. Higher = finer control near the centre, same full lock.", 1f, 2.5f, 0.05f, 1f, () => steerCurve, v => steerCurve = v, v => v.ToString("0.00"));
         con.Slider("Maximum steering lock", "Limits how far the front wheels can turn.", 50, 100, 1, 100, () => steerLockPct, v => { steerLockPct = v; SetupChanged(); },

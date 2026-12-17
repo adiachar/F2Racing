@@ -128,14 +128,14 @@ public sealed partial class MenuUI
     string champFoot = ""; float champFrac;
     void DrawModeStep(float x0, float x1, float cTop, float bottom, int map, int riv, Track loaded, int loadedFor)
     {
-        int qk = (lapsIdx * 100 + riv) * 1000 + Weather.Index * 100 + map;
+        int qk = (lapsIdx * 100 + riv) * 1000 + Weather.Choice * 100 + map;
         if (qk != quickFootKey)
         {
             quickFootKey = qk;
             quickFoot = (lapsText[lapsIdx] + "  \u00b7  " + (rivalCounts[riv] == 0 ? "solo" : rivalCounts[riv] + " rivals")).ToUpperInvariant();
             quickChips[0] = lapsText[lapsIdx].ToUpperInvariant();
             quickChips[1] = rivalCounts[riv] == 0 ? "SOLO" : rivalCounts[riv] + " RIVALS";
-            quickChips[2] = Weather.Names[Mathf.Clamp(Weather.Index, 0, Weather.Names.Length - 1)].ToUpperInvariant();
+            quickChips[2] = Weather.ChoiceName.ToUpperInvariant();
             quickSub = cards[Mathf.Clamp(map, 0, cards.Length - 1)].name;
         }
         PracticeStrings(map, menuCls);
@@ -516,7 +516,7 @@ public sealed partial class MenuUI
                     break;
                 case 5: { int n = SetupTile(r, "Race length", lapsText[lapsIdx], lapsIdx, LapCounts.Length, !pg, 4, ei); if (n != lapsIdx) { lapsIdx = n; PlayerPrefs.SetInt("laps", lapsIdx); } break; }
                 case 6: { int n = SetupTile(r, "Qualifying", qualiText[qualiIdx], qualiIdx, QualiMinutes.Length, !pg && mode != ModeQuick, 5, ei); if (n != qualiIdx) { qualiIdx = n; PlayerPrefs.SetInt("qualiLen", qualiIdx); } break; }
-                case 7: Weather.Index = SetupTile(r, "Weather", Weather.Names[Weather.Index], Weather.Index, Weather.Names.Length, true, 6, ei); break; // applied and saved at the start of the session
+                case 7: { int w = SetupTile(r, "Weather", Weather.ChoiceName, Weather.Choice, Weather.ChoiceNames.Length, true, 6, ei); if (w != Weather.Choice) Weather.Choose(w); break; } // Random: WeatherLive.cs; // applied and saved at the start of the session
                 case 9: { int g = PracticeGhost.Mode; int n = SetupTile(r, "Ghost car", g == 2 ? "Gold medal" : g == 1 ? "Best lap" : "Off", g, 3, !pg, 9, ei); if (n != g) PracticeGhost.Mode = n; break; }
                 case 8:
                 {

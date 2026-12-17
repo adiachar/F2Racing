@@ -120,6 +120,7 @@ static class Program
         ServerChecks();
         RaceChecks();
         RoomChecks();
+        SettingsChecks();
         Console.WriteLine(fails == 0 ? "netcheck: all " + checks + " passed" : "netcheck: " + fails + " of " + checks + " FAILED");
         return fails == 0 ? 0 : 1;
     }
@@ -184,6 +185,35 @@ static class Program
         var sb = new StringBuilder();
         for (int i = 0; i < 6; i++) sb.Append((char)('a' + rnd.Next(26)));
         return sb.ToString();
+    }
+
+    // settings on the account (MpSettings.cs, settings.ts)
+    static void SettingsChecks()
+    {
+        Ok("settings: none on the account -> send", MpSettings.Decide(0, false, 0, false) == MpSettingsStep.Push);
+        Ok("settings: new phone -> take the account's", MpSettings.Decide(5, false, 0, true) == MpSettingsStep.Apply);
+        Ok("settings: changed elsewhere -> take it", MpSettings.Decide(9, true, 5, false) == MpSettingsStep.Apply);
+        Ok("settings: changed here -> send", MpSettings.Decide(9, true, 5, true) == MpSettingsStep.Push);
+        Ok("settings: in step -> nothing", MpSettings.Decide(5, true, 5, false) == MpSettingsStep.Nothing);
+        Ok("settings: hash stable", MpSettings.Hash("{\"a\":1}") == MpSettings.Hash("{\"a\":1}") && MpSettings.Hash("{\"a\":1}") != MpSettings.Hash("{\"a\":2}"));
+        var probe = new Phone();
+        int probeStatus = -1;
+        probe.Http.Send("GET", url + "/healthcheck", null, null, 3, (st, t) => probeStatus = st);
+        Pump(() => probeStatus >= 0, 5);
+        if (probeStatus != 200) return;
+        var a = new Phone();
+        a.Acc.Start(); a.Acc.PlayAsGuest();
+        if (!a.Online()) { Ok("settings: sign-in", false); return; }
+        var ms = new MpSettings(a.Client);
+        bool done = false, ok = false; long t = -1; Dictionary<string, object> v = null;
+        ms.Load((o, tt, vv) => { ok = o; t = tt; v = vv; done = true; });
+        Ok("settings: empty load", a.Wait(() => done) && ok && t == 0 && v != null && v.Count == 0);
+        done = false;
+        ms.Save("{\"tilt\":1,\"volMaster\":0.75}", (o, tt) => { ok = o; t = tt; done = true; });
+        Ok("settings: save", a.Wait(() => done) && ok && t > 0);
+        long saved = t; done = false;
+        ms.Load((o, tt, vv) => { ok = o; t = tt; v = vv; done = true; });
+        Ok("settings: load back", a.Wait(() => done) && ok && t == saved && MpJson.Int(v, "tilt") == 1 && Math.Abs(MpJson.Num(v, "volMaster") - 0.75) < 1e-9);
     }
 
     static void ServerChecks()

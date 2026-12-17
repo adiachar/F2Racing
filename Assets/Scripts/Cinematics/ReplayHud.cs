@@ -5,9 +5,15 @@
 //    measure the live tower ranks by: GameManager.LiveProg), the gap to the leader (or the interval, as the player set
 //    the tower), laps down; the lap tag; the player's own tower size setting (compact / full / just you);
 //  * the position and lap card, top right;
-//  * the dash, bottom middle: speed, gear, shift lights, and the battery with its mode (the player's recorded dash).
+//  * the dash, bottom middle: speed, gear, shift lights, and the battery with its mode (the player's recorded dash);
+//    the tyres as the race HUD shows them (Adi, Dec 17: "also show tyre wear and tyre temperature"): the temperature
+//    the grip feels per tyre in the dash's left end (blue cold, white right, red hot against the compound's window),
+//    the tyre widget at its right end (a bar per wheel: tread left, red where it's worn; the compound letter; the COLD /
+//    HOT chip above), all from the recording at that moment (RaceTape.ReadTyres, 5 times a second), so they change
+//    in the video as they did in the race.
 // No touch controls, buttons or map: a broadcast picture. Drawn only into the video's frames (VideoExport.HudBegin),
 // never in a race; per frame it allocates nothing (cached texts, arrays made once).
+using FormulaSim;
 using UnityEngine;
 
 public partial class GameManager
@@ -16,6 +22,10 @@ public partial class GameManager
     readonly float[] rhProg = new float[41], rhRowY = new float[41], rhRowFx = new float[41];
     readonly HudHold[] rhGap = HudHold.Make(41);
     readonly HudSlot rhLapTag = new HudSlot(), rhLapFrac = new HudSlot();
+    readonly HudHold[] rhTyre = HudHold.Make(4);
+    int rhCue; // the replay's COLD / HOT chip (0 none, -1 cold, 1 hot; with the race HUD's hysteresis)
+    // the dash's width with the tyre temperature column at its left end (as RaceHud.DrawWheel: Race HUD lane, Dec 17)
+    const float RhDashW = 284f, RhTempW = 34f;
 
     void ReplayHudDraw()
     {
@@ -124,13 +134,17 @@ public partial class GameManager
         TF(new Rect(x, y + S(12), iw, S(18)), rhLapFrac.Frac(lap, raceLaps > 0 ? raceLaps : 0), UiKit.Bold, 12f, Color.white, TextAnchor.MiddleRight);
     }
 
-    // bottom middle: shift lights, speed, gear, battery (as RaceHud.DrawWheel draws them, from the recorded dash)
+    // bottom middle: the tyre temperatures, shift lights, speed, gear, battery, the tyre widget (as RaceHud.DrawWheel draws
+    // them, from the recorded dash and tyres)
     void ReplayDashHud()
     {
         tape.ReadDash(replayI0, out var d);
-        float dw = S(250), dh = S(52);
+        tape.ReadTyres(replayT, out var ty);
+        bool temps = ty.temps;
+        float dw = S(temps ? RhDashW : RhDashW - RhTempW), dh = S(52);
         var dash = new Rect(Mathf.Round(Screen.width * 0.5f - dw * 0.5f), Mathf.Round(hudB - dh), dw, dh);
-        float dx = dash.x, dy = dash.y;
+        float dx = dash.x + (temps ? S(RhTempW) : 0f), dy = dash.y;   // dx: the left edge of speed, gear, battery and tyres
+        float chipY = dy - S(17), chipH = S(13);
         Glass(dash, 12f);
         float frac = (d.rpm - 0.62f) / 0.36f;
         int lit = Mathf.Clamp(Mathf.CeilToInt(frac * 15f), 0, 15);
@@ -157,23 +171,76 @@ public partial class GameManager
         UiKit.Outline(gb, limiter ? new Color(HudBlue.r, HudBlue.g, HudBlue.b, 0.8f) : new Color(1f, 1f, 1f, 0.07f), 8f, 0.7f);
         TF(new Rect(gb.x, gb.y - S(1.5f), gb.width, gb.height), d.gear < 0 ? "R" : d.gear == 0 ? "N" : HudNum.Int(d.gear), UiKit.Black, 29f, limiter ? new Color(0.5f, 0.62f, 1f) : Color.white, TextAnchor.MiddleCenter);
         // battery (right of the gear), in a car that has one
-        if (car.cfg.ersPower <= 0) return;
-        float bx = dx + S(130), bw = S(62);
-        string mode; Color mc;
-        if (d.ers == 1) { mode = "DEPLOY"; mc = HudBlue; }
-        else if (d.ers == 3) { mode = "SUPERCLIP"; mc = HudAmber; }
-        else if (d.ers == 2) { mode = "HARVEST"; mc = HudGreen; }
-        else { mode = ""; mc = HudGrey; }
-        TF(new Rect(bx, dy + S(12), bw, S(9)), "ERS", UiKit.Semi, 5.8f, HudFaint);
-        TF(new Rect(bx, dy + S(12), bw, S(9)), HudNum.Pct(Mathf.RoundToInt(d.soc * 100f)), UiKit.Bold, 7.2f, Color.white, TextAnchor.MiddleRight);
-        var bar = new Rect(bx, dy + S(23), bw, S(5));
-        UiKit.Rect(bar, DimSeg, 2.5f);
-        Color fill = d.soc < 0.15f ? HudRed : mode.Length == 0 ? new Color(0.82f, 0.86f, 0.92f) : mc;
-        if (d.soc > 0.005f) UiKit.Rect(new Rect(bar.x, bar.y, Mathf.Max(bar.height, bw * d.soc), bar.height), fill, 2.5f);
-        if (mode.Length > 0)
+        if (car.cfg.ersPower > 0)
         {
-            TF(new Rect(bx, dy + S(31), bw, S(9)), mode, UiKit.Bold, 6.2f, mc);
-            TF(new Rect(bx, dy + S(31), bw, S(9)), HudNum.Kw(Mathf.RoundToInt(Mathf.Abs(d.kw))), UiKit.Semi, 5.8f, HudGrey, TextAnchor.MiddleRight);
+            float bx = dx + S(130), bw = S(62);
+            string mode; Color mc;
+            if (d.ers == 1) { mode = "DEPLOY"; mc = HudBlue; }
+            else if (d.ers == 3) { mode = "SUPERCLIP"; mc = HudAmber; }
+            else if (d.ers == 2) { mode = "HARVEST"; mc = HudGreen; }
+            else { mode = ""; mc = HudGrey; }
+            TF(new Rect(bx, dy + S(12), bw, S(9)), "ERS", UiKit.Semi, 5.8f, HudFaint);
+            TF(new Rect(bx, dy + S(12), bw, S(9)), HudNum.Pct(Mathf.RoundToInt(d.soc * 100f)), UiKit.Bold, 7.2f, Color.white, TextAnchor.MiddleRight);
+            var bar = new Rect(bx, dy + S(23), bw, S(5));
+            UiKit.Rect(bar, DimSeg, 2.5f);
+            Color fill = d.soc < 0.15f ? HudRed : mode.Length == 0 ? new Color(0.82f, 0.86f, 0.92f) : mc;
+            if (d.soc > 0.005f) UiKit.Rect(new Rect(bar.x, bar.y, Mathf.Max(bar.height, bw * d.soc), bar.height), fill, 2.5f);
+            if (mode.Length > 0)
+            {
+                TF(new Rect(bx, dy + S(31), bw, S(9)), mode, UiKit.Bold, 6.2f, mc);
+                TF(new Rect(bx, dy + S(31), bw, S(9)), HudNum.Kw(Mathf.RoundToInt(Mathf.Abs(d.kw))), UiKit.Semi, 5.8f, HudGrey, TextAnchor.MiddleRight);
+            }
         }
+        // the tyres: the widget at the right end, the temperatures in the left end
+        var cd = CompoundTable.Get((Compound)Mathf.Clamp(ty.compound, 0, CompoundTable.Defs.Length - 1));
+        ReplayTyreWidget(new Rect(dx + S(197), dy + S(3), S(48), dh - S(6)), chipY, chipH, temps ? dash.x + S(6 + RhTempW * 0.5f - 3f) : dx + S(221), ty, cd);
+        if (temps)
+        {
+            float tw = S(13), th = S(18.5f), tx0 = dash.x + S(7), tg = S(2.5f);
+            for (int wh = 0; wh < 4; wh++)
+            {
+                bool front = wh < 2, left = (wh & 1) == 0;
+                float t = front ? ty.tF : ty.tR;
+                var br = new Rect(left ? tx0 : tx0 + tw + tg, front ? dy + S(6) : dy + S(6) + th + tg, tw, th);
+                UiKit.Rect(br, TyreHeatCol((t - cd.opt) / cd.window), 3f);
+                TF(br, rhTyre[wh].Get(HudNum.Int(Mathf.RoundToInt(t)), 0.5f), UiKit.Bold, 5.8f, new Color(0.04f, 0.04f, 0.05f), TextAnchor.MiddleCenter);
+            }
+        }
+    }
+
+    // the tyre widget from the recording (as TyrePit.DrawTyreWidget draws it live): the car top-down, a bar beside each
+    // wheel (white = tread left, red from the top = worn; it blinks past the cliff), the compound letter above and below,
+    // the COLD / HOT chip when the temperature costs grip (as FormulaCar: tyreLoss x e^2 on the worse axle)
+    void ReplayTyreWidget(Rect r, float chipY, float chipH, float cueX, in RaceTape.Tyres ty, CompoundDef cd)
+    {
+        if (tyreCarTex == null) tyreCarTex = MakeTyreCar();
+        int set = Mathf.Clamp(ty.set, 0, SetLetter.Length - 1);
+        Color sc = SetCol[set];
+        float cx = r.center.x;
+        TF(new Rect(cx - S(10), r.y - S(0.5f), S(20), S(8)), SetLetter[set], UiKit.Black, 6.6f, sc, TextAnchor.MiddleCenter);
+        TF(new Rect(cx - S(10), r.yMax - S(7.5f), S(20), S(8)), SetLetter[set], UiKit.Black, 6.6f, sc, TextAnchor.MiddleCenter);
+        float carW = S(15), carH = r.height - S(17), carY = r.y + S(8.5f);
+        Tex(new Rect(cx - carW * 0.5f, carY, carW, carH), tyreCarTex, TwCar);
+        float bw = S(3.4f), bh = carH * 0.42f, gap = S(2.2f);
+        bool blink = Mathf.Repeat(Time.time * 2.5f, 1f) < 0.5f; // (video time)
+        for (int wh = 0; wh < 4; wh++)
+        {
+            bool front = wh < 2, left = (wh & 1) == 0;
+            float wy = carY + carH * (front ? 0.22f : 0.78f);
+            var br = new Rect(left ? cx - carW * 0.5f - gap - bw : cx + carW * 0.5f + gap, wy - bh * 0.5f, bw, bh);
+            UiKit.Rect(new Rect(br.x - S(0.6f), br.y - S(0.6f), br.width + S(1.2f), br.height + S(1.2f)), TwTrack, 1.6f);
+            float wear = wh == 0 ? ty.w0 : wh == 1 ? ty.w1 : wh == 2 ? ty.w2 : ty.w3;
+            float tread = ty.temps ? Mathf.Clamp01(1f - wear) : 1f;
+            Color tc = TwTread;
+            if (tread < 1f - (float)TyreStrategy.CliffWear && blink) tc.a *= 0.35f;
+            if (tread < 0.995f) UiKit.Rect(new Rect(br.x, br.y, bw, Mathf.Max(S(1f), bh * (1f - tread))), TwWorn, 1.2f);
+            if (tread > 0.01f) UiKit.Rect(new Rect(br.x, br.yMax - bh * tread, bw, Mathf.Max(S(1f), bh * tread)), tc, 1.2f);
+            UiKit.Outline(br, TwEdge, 1.2f, 0.5f);
+        }
+        if (!ty.temps) { rhCue = 0; return; }
+        double eF = (ty.tF - cd.opt) / cd.window, eR = (ty.tR - cd.opt) / cd.window, k = car.cfg.tyreLoss;
+        double lossF = k * eF * eF, lossR = k * eR * eR, loss = System.Math.Max(lossF, lossR), e = lossF >= lossR ? eF : eR;
+        if (loss > 0.022) rhCue = e < 0 ? -1 : 1; else if (loss < 0.012) rhCue = 0;
+        if (rhCue != 0) Chip(new Rect(cueX - S(16), chipY, S(32), chipH), rhCue < 0 ? "COLD" : "HOT", rhCue < 0 ? TwCold : TwHot, Color.white);
     }
 }

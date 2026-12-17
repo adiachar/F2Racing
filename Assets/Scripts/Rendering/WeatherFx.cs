@@ -109,15 +109,15 @@ public class WeatherFx : MonoBehaviour
     {
         if (rain == null) return;
         low = gfxLevel <= 1; float range = gfxLevel == 2 ? SprayRangeMid : SprayRange; range2 = range * range;
-        float w = Weather.Wetness;
+        float w = Weather.Wetness, rf = Weather.Rain;   // rf: what falls now (WeatherLive: a drizzle before the track is wet)
         if (w != wet) { wet = w; }
-        bool raining = w > 0.75f;
+        bool raining = rf > 0.05f;
         if (rain.gameObject.activeSelf != raining) { rain.gameObject.SetActive(raining); if (raining) rain.Play(); }
         if (raining)
         {
             var m = rain.main; m.maxParticles = low ? RainMaxLow : RainMax;
             float v = Mathf.Max(0f, camSpeed);
-            var em = rain.emission; em.rateOverTime = (low ? 0.4f : 1f) * (320f + 9f * v); // more drops hit you the faster you go
+            var em = rain.emission; em.rateOverTime = (low ? 0.4f : 1f) * (320f + 9f * v) * rf; // more drops hit you the faster you go
             var vel = rain.velocityOverLifetime; vel.z = new ParticleSystem.MinMaxCurve(-v * 0.95f - 1f, -v * 1.05f - 2f);
         }
         used = 0;
@@ -138,7 +138,7 @@ public class WeatherFx : MonoBehaviour
         var fwd = car.forward;
         t.SetPositionAndRotation(p - fwd * 2.5f + Vector3.up * 0.3f, Quaternion.LookRotation(-fwd + Vector3.up * 0.35f));
         var cd = ps.customData; cd.SetVector(ParticleSystemCustomData.Custom1, 0, p.y);
-        float k = Mathf.Clamp01((speed - 10f) / 50f) * (w > 0.75f ? 1f : 0.35f); // damp: a light mist off the drying track
+        float k = Mathf.Clamp01((speed - 10f) / 50f) * (w >= 1f ? 1f : w <= 0.5f ? 0.7f * w : 0.35f + 1.3f * (w - 0.5f)); // damp: a light mist off the drying track; wet: full
         var em = ps.emission; em.rateOverTime = 28f * k;
     }
 

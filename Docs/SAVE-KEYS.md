@@ -9,7 +9,7 @@ Guard: `cd Tools/CompileCheck && dotnet run -c Release -- keys ../../Assets/Scri
 writes (constants folded, helpers followed to their callers) and fails if one is missing from this table or listed here
 but gone from the code. New key: add a row. Removed on purpose: delete the row.
 
-## PlayerPrefs (143 keys)
+## PlayerPrefs (148 keys)
 | key | type | used in |
 |---|---|---|
 | `abs` | Int | GameManager.cs |
@@ -28,6 +28,8 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `camShake` | Float | GameManagerSettings.cs |
 | `careerClass` | Int | CareerSession.cs |
 | `careerClassOpen` | Int | MenuTeams.cs (TeamCard) |
+| `chDpool` | Int | Challenges.cs |
+| `chWpool` | Int | Challenges.cs |
 | `class` | Int | GameManager.cs |
 | `classBeforeCareer` | Int | CareerSession.cs |
 | `coach` | Int | GameManagerCoach.cs |
@@ -90,6 +92,9 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `map` | Int | GameManager.cs |
 | `mpIntro` | Int | MenuWelcome.cs |
 | `mp.hide` | Int | MpUnity.cs |
+| `mp.setAt` | String | MpSettingsSync.cs |
+| `mp.setFor` | String | MpSettingsSync.cs |
+| `mp.setHash` | String | MpSettingsSync.cs |
 | `perfStats` | Int | PerfStats.cs |
 | `postRace` | Int | PostRace.cs |
 | `preRace` | Int | GameManagerSettings.cs |
@@ -127,6 +132,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `kitGlove` | Int | PlayerKit.cs |
 | `kitBoot` | Int | PlayerKit.cs |
 | `tc` | Int | GameManager.cs, GameManagerSettings.cs |
+| `steerWheel` | Int | GameManager.cs (Steering = Wheel, GameManagerWheel.cs) |
 | `teamRadio` | Int | GameManagerSettings.cs, TeamRadio.cs |
 | `tilt` | Int | GameManager.cs |
 | `tiltDz` | Int | GameManagerSettings.cs |
