@@ -3,6 +3,7 @@
 name: Build game
 permissions:
   contents: write
+  actions: read
 on:
   push:
     branches: [main]
@@ -15,6 +16,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Reuse a tested build (Dec 17, Adi: faster APKs): when this exact commit was already built and passed on a test branch
+  # (the Builds lane builds every change on a branch first, then fast-forwards main to that same commit), its APK and
+  # WebGL files are published again instead of building the same code a second time (~10 min saved per merge).
+  # Same commit = same code; the artifacts are kept 14 days. Otherwise the game is built as before.
+  reuse:
+    name: Find a tested build of this commit
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.find.outputs.run }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh api "repos/${{ github.repository }}/actions/runs?head_sha=${{ github.sha }}&status=success&per_page=30" \
+            --jq '[.workflow_runs[] | select(.path == ".github/workflows/build.yml" and .id != ${{ github.run_id }})][0].id // empty')
+          if [ -n "$run" ]; then
+            n=$(gh api "repos/${{ github.repository }}/actions/runs/$run/artifacts" --jq '[.artifacts[] | select(.expired | not) | .name | select(. == "F2Racing-Android" or . == "F2Racing-WebGL")] | length')
+            [ "$n" = "2" ] || run=""
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          if [ -n "$run" ]; then echo "reusing the tested build of run $run"; else echo "no tested build of this commit: building"; fi
+
   # fast C# syntax check (~1 min): a typo fails here instead of after 15 minutes of Unity build
   check:
     name: C# syntax check
@@ -39,6 +63,8 @@ jobs:
   build:
     name: Build ${{ matrix.targetPlatform }}
     # (runs alongside the checks: a failing check still fails the run, and the build no longer waits ~1 min for them)
+    needs: reuse
+    if: needs.reuse.outputs.run == ''
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -111,12 +137,21 @@ jobs:
   # stable download link: once the checks AND both builds pass, the files replace those on the "latest" release
   publish:
     name: Publish
-    needs: [check, build]
+    needs: [reuse, check, build]
+    # built here, or skipped because a tested build of this same commit is reused (the checks must pass either way)
+    if: always() && needs.check.result == 'success' && (needs.build.result == 'success' || (needs.build.result == 'skipped' && needs.reuse.outputs.run != ''))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
+        if: needs.reuse.outputs.run == ''
         with:
           path: art
+      - uses: actions/download-artifact@v4
+        if: needs.reuse.outputs.run != ''
+        with:
+          path: art
+          run-id: ${{ needs.reuse.outputs.run }}
+          github-token: ${{ github.token }}
       - name: Publish to the "latest" release
         env:
           GH_TOKEN: ${{ github.token }}
