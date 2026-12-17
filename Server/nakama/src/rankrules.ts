@@ -1,6 +1,6 @@
 // rankrules.ts: the ranked rules as pure functions (no Nakama calls), so test/rules.test.mjs can run them directly.
 // Docs/MULTIPLAYER.md "Ranked". Seasons last 4 weeks; ranks Bronze, Silver, Gold, Platinum, Diamond (III, II, I each),
-// then Champion (world top 100 at Diamond or above). Rank points (RP) move like a many-player Elo: beating a driver
+// then Champion (world top 100 at Diamond I). Rank points (RP) move like a many-player Elo: beating a driver
 // with more RP earns more, losing to one with less costs more. Quitting counts as last.
 
 const RANK_SEASON_START_MS = Date.UTC(2026, 11, 14);    // Monday 14 Dec 2026, 00:00 UTC: season 1 starts
@@ -51,10 +51,11 @@ function rankOf(rp: number): { tier: number; div: number } {
     return { tier: tier, div: div };
 }
 
-// the rank a driver shows: Champion when in the world top 100 at Diamond or above
+// the rank a driver shows: Champion only at Diamond I and in the world top 100 (Adi, Dec 17: very hard to reach, even
+// while there are few players)
 function rankShown(rp: number, worldPos: number): { tier: number; div: number } {
     const r = rankOf(rp);
-    if (r.tier === 4 && worldPos > 0 && worldPos <= RANK_CHAMPION_TOP) return { tier: 5, div: 2 };
+    if (r.tier === 4 && r.div === 2 && worldPos > 0 && worldPos <= RANK_CHAMPION_TOP) return { tier: 5, div: 2 };
     return r;
 }
 
