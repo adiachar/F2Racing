@@ -170,6 +170,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release download latest -R ${{ github.repository }} -p lowend.json -D base || echo "no baseline yet"
       - run: python3 Tools/PerfAudit/lowend.py --build web --out lowend --runs 1
+      - name: Measure log (the end of each screen's run)
+        if: always()
+        run: for f in lowend/*.log; do echo "== $f"; tail -n 25 "$f"; done
       - name: Gate
         run: |
           # an intended cost Adi OK'd: "[lowend-ok: reason]" in the head commit's message
