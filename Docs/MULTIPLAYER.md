@@ -157,6 +157,9 @@ fs is the friend state: -1 none, 0 friends, 1 you asked, 2 they asked you.
   checks they are in range and never go down. Ranked rank is always the server's.
 * Tests: `node test/card.mjs`, `node test/search.mjs`, `node test/friends.mjs` (local server).
 
+## Settings on the account (Dec 17)
+A signed-in player's controls, assists, camera, HUD and sound settings are kept on their account (`f2_settings`, `mp_settings` / `mp_settings_set`, Server/nakama/src/settings.ts) and come back on another phone. Graphics, car setup, career and XP stay on each phone. After each sign-in the phone loads the account's copy and `MpSettings.Decide` picks: nothing saved yet → send the phone's; a different account or a new phone → take the account's; changed on another phone and not here → take it; changed here → send it. Changes go up when the game goes to the background. The account's copy is put in only on the menu pages (`GameManager.ReloadAccountSettings`); the list of keys is `MpSettingsSync.Keys`.
+
 ## Ranked lock (Dec 14)
 Ranked opens at driver level 7 (Adi). The phone shows a small lock on the Ranked card (`MenuUI.RankedLocked`, `MenuUI.RankedLevel`); any Ranked entry in the Multiplayer hub uses the same check. The server checks it too: `mp_ranked_find` answers `{ok:false, why:"level", level:7}` and a ranked room refuses the join ("level") while the card's level (`f2_card.level`, sent by `mp_card_set`, only goes up) is under 7, so the phone sends its card (`MpUiPlayers.PushMyCard`) before it looks for a ranked race.
 
