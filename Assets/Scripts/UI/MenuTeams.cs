@@ -83,7 +83,13 @@ public static class TeamCard
     // the driver level a car class asks for (CarConfig.ClassNames: 0 Premier, 1 Challenger, 2 Rookie; Adi, Dec 12:
     // "open challenger after driver level 5 and premier after driver level 7 or 10")
     public static int ClassNeed(int cls) => cls == 0 ? 10 : cls == 1 ? 5 : 1;
-    public static bool ClassLocked(int cls) { MenuProfile.Load(); return MenuProfile.Level < ClassNeed(cls); }
+    // a class the career has reached (promotion) is open everywhere, whatever the level (Dec 17, Adi); saved as the
+    // fastest class raced in a career round, "careerClassOpen" (2 Rookie .. 0 Premier; CareerSession sets it)
+    public const string CareerOpenKey = "careerClassOpen";
+    static int careerOpen = -1;
+    public static void CareerReached(int cls) { int c = CareerOpen(); if (cls < c) { careerOpen = cls; PlayerPrefs.SetInt(CareerOpenKey, cls); } }
+    static int CareerOpen() { if (careerOpen < 0) careerOpen = Mathf.Clamp(PlayerPrefs.GetInt(CareerOpenKey, 2), 0, 2); return careerOpen; }
+    public static bool ClassLocked(int cls) { MenuProfile.Load(); return MenuProfile.Level < ClassNeed(cls) && cls < CareerOpen(); }
     // the fastest class he may drive that is not above cls
     public static int ClassOpen(int cls) { cls = Mathf.Clamp(cls, 0, 2); while (cls < 2 && ClassLocked(cls)) cls++; return cls; }
     public static int Strength(int team) { Build(); return pips[Mathf.Clamp(team, 0, pips.Length - 1)]; }
