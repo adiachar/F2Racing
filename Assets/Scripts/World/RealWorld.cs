@@ -116,6 +116,7 @@ public static partial class RealWorld
         public float bandShare = 1f, farShare = 1f; // share of the forest-edge band / far tree-line caps (many small woods: triangles as before)
         public float treeShare = 1f;   // share of the tree budget (many woods near the lap pull the trees in: triangles as before)
         public float woodsTrees = 1f;  // share of the woods' 3D trees (edge rows, young trees in gaps, trees out in front); the canopy colour stays
+        public int woodsCards;         // > 0: the woods' own trees (edge rows, young trees, trees out in front) drawn with at most this many crossed cards
         public float woodsDeep = 1f;   // share of the woods' trees behind their first 12 m (mostly hidden behind the edge rows and bands from the track)
         public bool dunes;             // coastal dunes (Zandvoort): the 30 m height data smooths them away; ridges put back, marram grass
         // the look from the air (RealWorldAerial.cs; colour map only, nothing more drawn)
@@ -2370,9 +2371,9 @@ public static partial class RealWorld
         Color low = lc * 0.8f; low.a = 1f; Color top = lc; top.a = 1f;
         int k0 = mb.v.Count;
         Environment.Card4(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, Vector3.zero, ax * hw, d, card, EnvTex.CrownFrom, (hv & 2u) != 0u, Vector3.zero, 0f, 0f, low, top);
-        // laid flat: the card's up (0..d) along fw, centred over the trunk, at ~0.7 of the tree's height (a spruce's widest
-        // ring lower down)
-        Vector3 c = foot + Vector3.up * (h * (tk == TreeKind.Spruce ? 0.5f : tk == TreeKind.Scrub ? 0.8f : 0.7f)) - fw * (d * 0.5f);
+        // laid flat: the card's up (0..d) along fw, centred over the trunk, at 0.86 of the tree's height: above the round
+        // crown LightBake's roof map gives every upright card at 0.8 of its height (lower, the crown sat in its own shade)
+        Vector3 c = foot + Vector3.up * (h * 0.86f) - fw * (d * 0.5f);
         for (int i = k0; i < mb.v.Count; i++) { var p = mb.v[i]; mb.v[i] = c + new Vector3(p.x, 0f, p.z) + fw * p.y; mb.n[i] = Vector3.up; }
         bakeTrees.Add(new Vector4(foot.x, foot.z, c.y - foot.y, hw * 0.9f));
     }
@@ -2411,6 +2412,7 @@ public static partial class RealWorld
         if (!HasVegetation) return; // (no vegetation in the data: Environment.Trees planted the usual ones)
         // (Style.treeShare / woodsTrees; shot-only tuning: atree= / awt= on the WebGL page, no query on the phone)
         var tq = DebugShots.Query(); woodsK = DebugShots.GetF(tq, "awt", sty.woodsTrees);
+        int wCards = DebugShots.GetInt(tq, "awc", sty.woodsCards); // (shot-only: awc= cards per woods tree)
         deepK = DebugShots.GetF(tq, "awd", sty.woodsDeep); // (shot-only: awd= the rows behind the first 12 m)
         int budget = (int)(TreeBudget * DebugShots.GetF(tq, "atree", sty.treeShare)); float reach = TreeReach, near = wallLat + (street ? 1.5f : 3f);
         var cand = new List<TCand>();
@@ -2540,6 +2542,7 @@ public static partial class RealWorld
                 woodFarD = Mathf.Max(woodFarD, d);
             }
             int nc = d > TwoCardsFrom ? 2 : cards; // far trees: two cards (LOD by distance)
+            if (woods && wCards > 0 && nc > wCards) nc = wCards; // (Style.woodsCards: rows of crowns overlap, a third card adds overdraw, not looks)
             int crownAt = -1, tvAt = -1;
             if (d < 260f) { crownAt = crowns.Count; crowns.Add(new Vector3(x, z, Mathf.Clamp(3.6f * sz, 2.5f, 7f))); } // (the forest floor under it: FloorMask)
             if (mdl && tk == TreeKind.Broadleaf && t.src != 4 && !mantle) // (a model is full grown: young and mantle trees stay cards)
