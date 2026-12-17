@@ -3,8 +3,8 @@
 // (LandTexture): nothing more is drawn, no draw call, triangle or texture is added, nothing runs per frame.
 // Each part is switched on per circuit by a Style field (RealWorld.StyleFor), so the other circuits stay as they were:
 //  * roofPrints: every building of the map, drawn or not, printed into the colour map as its roof (tiles, flat roofs,
-//    metal sheds; one byte per texel into a small palette), with a darker texel round it (the walls and eaves seen
-//    from above). The building budget and the buildings' LOD distance end long before the towns do, so from the air
+//    metal sheds; one byte per texel into a small palette), with its sun shadow from LandShadowPrint like the drawn
+//    houses' (PrintShadows; without that print, e.g. at night: a darker texel round it, the walls and eaves). The building budget and the buildings' LOD distance end long before the towns do, so from the air
 //    Monza's towns read as pale grey land with a few houses. From the car the prints lie behind the drawn buildings
 //    and the park's trees; within 120 m of the track every building is drawn anyway, so none is printed there.
 //  * gardens: the residential land between the roofs is gardens (lawn), garden trees (dark crowns with the canopy
@@ -44,13 +44,48 @@ public static partial class RealWorld
         if (!sty.roofPrints && !sty.gardens && sty.fields == null && !sty.paddies && !sty.scrub && !CountryOn && sty.treeDiscs <= 0f) return false; // (woods: in the forest-floor pass)
         LandLap("pal");
         if (sty.roofPrints) RoofPrints();
-        if (sty.printShade && prIdx != null) PrintShade(); // (Suzuka: the prints' shadows)
+        lspOn = LandShadowPrint.On && WorldBuilder.BakeReady && !LightBake.Night; // (it will print the sun's shadows: same test as its Begin)
+        if (sty.printShade && prIdx != null && !lspOn) PrintShade(); // (Suzuka's prints' shadows: only where LandShadowPrint prints none, one darkness)
         if (sty.treeDiscs > 0f) TreeDiscs();
         LandLap("prints");
         if (sty.fields != null || sty.paddies || sty.tram > 0f) FieldDirs();
         if (CountryOn) CountryPrep();
         LandLap("country");
         return true;
+    }
+    // a map building printed into the colour map as its roof (RoofPrints, PrintShadows)
+    static bool PrintedRoof(int b, out float area)
+    {
+        area = 0f;
+        int n = D.bCnt[b], o = D.bOff[b]; if (n < 3) return false;
+        if (D.bKind[b] == 4) return false; // (stands and sports halls: drawn as stands near the track, open underneath)
+        float cx = 0f, cz = 0f;
+        for (int q = 0; q < n; q++) { cx += D.bX[o + q]; cz += D.bZ[o + q]; }
+        cx /= n; cz /= n;
+        if (cx < rx0 || cz < rz0 || cx > rx1 || cz > rz1 || Dist(cx, cz) < 120f) return false;
+        area = Mathf.Abs(PolyArea(D.bX, D.bZ, o, n));
+        return area >= 10f;
+    }
+    // the printed roofs' sun shadows (Style.roofPrints): every printed building RealWorld does not draw (not in selB: the
+    // drawn ones are LandShadowPrint's own loop) hands its footprint and height to LandShadowPrint, which prints it with
+    // the drawn trees' and houses' shadows: one sun, one darkness, its roof left in the sun (SHADOWS.md, Dec 17).
+    // Called after LandShadowPrint.Begin (no queue, no load garbage but one bit per building).
+    static bool lspOn;
+    static System.Collections.BitArray drawnB;
+    static void PrintShadows()
+    {
+        if (!sty.roofPrints || D.bN <= 0) return;
+        if (drawnB == null || drawnB.Length < D.bN) drawnB = new System.Collections.BitArray(D.bN); else drawnB.SetAll(false);
+        for (int q = 0; q < selB.Count; q++) drawnB[selB[q]] = true;
+        for (int b = 0; b < D.bN; b++)
+        {
+            if (drawnB[b] || !PrintedRoof(b, out float area)) continue;
+            int o = D.bOff[b], n = D.bCnt[b];
+            float h = BuildingHeight(b, area), m = D.bMinH[b]; if (m >= h - 1f) m = 0f;
+            float g = float.MaxValue; // (it stands on its lowest corner, as Building would draw it)
+            for (int k = 0; k < n; k++) g = Mathf.Min(g, Ground(D.bX[o + k], D.bZ[o + k]));
+            LandShadowPrint.Block(D.bX, D.bZ, o, n, h, m, g);
+        }
     }
     static void AerialEnd() { prIdx = null; prPal = null; prDen = null; fdCos = fdSin = null; shN = 0; aFields = null; } // (treeDiscs' cells: freed in FreeGrids)
 
@@ -72,14 +107,8 @@ public static partial class RealWorld
         prIdx = new byte[lnx * lnz];
         for (int b = 0; b < D.bN; b++)
         {
-            int n = D.bCnt[b], o = D.bOff[b]; if (n < 3) continue;
-            int kind = D.bKind[b];
-            if (kind == 4) continue; // (stands and sports halls: drawn as stands near the track, open underneath)
-            float cx = 0f, cz = 0f;
-            for (int q = 0; q < n; q++) { cx += D.bX[o + q]; cz += D.bZ[o + q]; }
-            cx /= n; cz /= n;
-            if (cx < rx0 || cz < rz0 || cx > rx1 || cz > rz1 || Dist(cx, cz) < 120f) continue;
-            float area = Mathf.Abs(PolyArea(D.bX, D.bZ, o, n)); if (area < 10f) continue;
+            if (!PrintedRoof(b, out float area)) continue;
+            int n = D.bCnt[b], o = D.bOff[b], kind = D.bKind[b];
             float h1 = Hash(b, 2), h2 = Hash(b, 3), h3 = Hash(b, 4);
             // the roof as Building() picks it (near enough from the air): metal on sheds and big low halls, tiles on
             // the pitched houses, else a flat roof from the circuit's palette
@@ -202,7 +231,7 @@ public static partial class RealWorld
         {
             int r = prIdx[k];
             if (r != 0) { c = prPal[r] * (0.94f + 0.12f * n1); a = 0; return; }
-            rim = shN == 0 && (i > 0 && prIdx[k - 1] != 0 || i < lnx - 1 && prIdx[k + 1] != 0 || j > 0 && prIdx[k - lnx] != 0 || j < lnz - 1 && prIdx[k + lnx] != 0); // (no ring all round when the roofs cast their shadows along the sun: printShade)
+            rim = shN == 0 && !lspOn && (i > 0 && prIdx[k - 1] != 0 || i < lnx - 1 && prIdx[k + 1] != 0 || j > 0 && prIdx[k - lnx] != 0 || j < lnz - 1 && prIdx[k + lnx] != 0); // (no ring all round when the roofs cast their shadows along the sun: printShade)
         }
         if (sty.gardens && (lflag[k] & 3) == 0)
         {

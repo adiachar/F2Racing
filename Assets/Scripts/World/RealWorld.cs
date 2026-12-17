@@ -3855,6 +3855,7 @@ public static partial class RealWorld
                 for (int k = 0; k < bn; k++) bg = Mathf.Min(bg, Ground(D.bX[bo + k], D.bZ[bo + k]));
                 LandShadowPrint.Block(D.bX, D.bZ, bo, bn, bh, bm, bg);
             }
+            PrintShadows(); // (RealWorldAerial.cs: the printed roofs of the buildings not drawn)
             LandShadowPrint.End(px);
         }
         if (aer) AerialOverlay(px); // (crisp, after the blur: hedgerows, their trees, painted cars)
