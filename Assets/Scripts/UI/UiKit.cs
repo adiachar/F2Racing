@@ -912,10 +912,10 @@ public static class UiKit
         float t = Time.unscaledTime / period + phase; t -= Mathf.Floor(t);
         const float run = 0.22f;   // the sweep takes this share of the period; the card rests the rest of the time
         if (t >= run) return;
-        float u = t / run, bw = U(34), x = card.x + (card.width - bw) * u;
-        float a = alpha * Mathf.Sin(u * Mathf.PI);
-        Slant(new Rect(x, card.y, bw, card.height), A(Color.white, a * 0.45f));
-        Slant(new Rect(x + bw * 0.3f, card.y, bw * 0.4f, card.height), A(Color.white, a * 0.55f));
+        float u = t / run, bw = U(56), x = card.x + (card.width - bw) * u;
+        float a = alpha * Mathf.Sin(u * Mathf.PI) * (1f / 6f);
+        // six nested bands, narrower towards the middle: stacked they make a soft ramp with no hard edge
+        for (int i = 0; i < 6; i++) { float k = 1f - i / 6f, w = bw * k; Slant(new Rect(x + (bw - w) * 0.5f, card.y, w, card.height), A(Color.white, a)); }
     }
 
     // ---- the "premium" treatment under a hero (Adi, Dec 13: the ranked rank-up picture): 12 degree light rays fading out round
