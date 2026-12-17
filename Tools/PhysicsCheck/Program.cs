@@ -891,6 +891,33 @@ if (args.Length > 0 && args[0] == "stints")
     return;
 }
 
+if (args.Length > 0 && args[0] == "deadtyre")
+{
+    // Adi, Dec 17: a tyre worn to the cords fails (CarConfig.deadPunctDist). Monza, damage on, both axles at wear 1:
+    // metres to the first puncture over 12 seeds, and which tyre went; with wear 0.97 none in 10 km.
+    var def = FormulaSim.Circuits.All.First(d => d.id == "monza"); int ci = Array.IndexOf(FormulaSim.Circuits.All, def); var t = def.Build(); int N = t.N;
+    foreach (double w0 in new[] { 1.0, 0.97 })
+    {
+        var parts = new List<string>();
+        for (int seed = 1; seed <= 12; seed++)
+        {
+            var c = CarConfig.ForClass(0); c.clA *= 0.36; c.clAX *= 0.36; c.damage = true; c.fuel = false; var line = RacingLine.Compute(t, c);
+            var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, 0, 36), 1, seed);
+            d.Place(N - 30, line.off[N - 30], line.speed[N - 30] * 0.7); double tt = 0, dist = 0; int st = 0;
+            while (dist < 10000 && !d.car.damage.Punctured)
+            {
+                d.car.wearF = d.car.wearR = w0;
+                if (st % 4 == 0) { d.Think(4 * H, tt, null, null, -1, 0); WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); }
+                d.car.Step(d.LastInput, H); st++; tt += H; dist += Math.Sqrt(d.car.vx * d.car.vx + d.car.vy * d.car.vy) * H;
+            }
+            int wp = -1; for (int w = 0; w < 4; w++) if (d.car.damage.Punct(w) > 0) wp = w;
+            parts.Add(wp < 0 ? "none" : $"{dist:F0} m {(new[] { "FL", "FR", "RL", "RR" })[wp]}");
+        }
+        Console.WriteLine($"  wear {w0 * 100:F0} %: {string.Join(", ", parts)}");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "wearsides")
 {
     // left / right tyre wear (FormulaCar.WearOf): 3 AI laps of each circuit; a clockwise circuit (mostly right-handers)

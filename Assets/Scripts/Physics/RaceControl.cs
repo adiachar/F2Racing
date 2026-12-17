@@ -46,12 +46,11 @@ namespace FormulaSim
         public static double HeatCapK = 0.5;
         // by tyre set (S, M, H, I, W); the default CarConfig.tyreHeatShare is 0.45
         public static readonly double[] HeatShare = { 0.39, 0.45, 0.52, 0.39, 0.30 };
-        // Tread life by set against the physics table (Soft 1 : Medium 1.7 : Hard 2.6 of a real race distance). In a race
-        // of 3-5 lap stints those would make the Hard the only choice (one stop less), so the game's lives are closer:
-        // Soft 1 : Medium 1.23 : Hard 1.47, intermediate and full wet as the Medium. With Auto wear a Soft reaches the
-        // cliff after 20 % of the race (at least 3 laps), a Medium after 25 %, a Hard after 29 %: three stops in 15 laps
-        // on any mix, four on Softs alone.
-        public static readonly double[] LifeK = { 1, 1.23 / 1.7, 1.47 / 2.6, 1.23, 1.23 };
+        // Tread life by set against the physics table (Soft 1 : Medium 1.7 : Hard 2.6 of a real race distance). Adi,
+        // Dec 17: in a 15 lap race a Soft lasts 3 laps, a Medium 4-5, a Hard 6-7. So the game's lives are Soft 1 :
+        // Medium 1.5 : Hard 2.17, intermediate and full wet as the Medium. With Auto wear a Soft reaches the cliff after
+        // 20 % of the race (at least 3 laps). The Hard pays with 2 slow laps to warm up and less grip (PhysicsCheck stints).
+        public static readonly double[] LifeK = { 1, 1.5 / 1.7, 2.17 / 2.6, 1.5, 1.5 };
         // how fast each car class wears a tyre against the circuit table x PlanWear (measured: PhysicsCheck stints at
         // 36 % downforce; the lighter cars wear less). Auto wear makes up for it, so every class gets the same stints.
         public static readonly double[] ClassWear = { 1.05, 0.93, 0.64 };
