@@ -40,7 +40,7 @@ public partial class GameManager
         public bool opened;              // its file is open (VideoExport: one video's at a time)
         public int scene;                // the race scene it needs (sceneGen); another session replaced it: Resume loads it again
         // its race's scene, to load it again (VideoRestore)
-        public int circuit, tod, weather, laps;
+        public int circuit, tod, weather, laps, cls; public float redline; // (cls, redline: the engine's voice)
         public DriverProfile[] field; public Livery[] livs; public Livery me;
         // the status line: built when the percentage or the time left change, never per frame
         public int pct = -1, left = -2; public float rate, rateT; public int rateN;
@@ -92,7 +92,7 @@ public partial class GameManager
         bool queued = VideoPending() != null;
         var j = new VideoJob { gm = this, tape = tape, cam = Mathf.Clamp(replayCam, 0, VideoCamWords.Length - 1), hud = videoHud, scene = sceneGen, kind = "VIDEO" };
         j.frames = Mathf.FloorToInt(tape.Seconds * VideoExport.Fps) + 1;
-        j.circuit = builtFor; j.tod = (int)TimeOfDay.Current; j.weather = Weather.Index; j.laps = raceLaps;
+        j.circuit = builtFor; j.tod = (int)TimeOfDay.Current; j.weather = Weather.Index; j.laps = raceLaps; j.cls = classIdx; j.redline = car != null ? (float)car.cfg.redline : 12000f;
         int n = Mathf.Min(rivals.Count, Mathf.Max(0, tape.Cars - 1));
         j.field = new DriverProfile[n]; j.livs = new Livery[n];
         for (int i = 0; i < n; i++) { j.field[i] = rivals[i].who; j.livs[i] = RivalLivery(rivals[i].who); }
@@ -297,9 +297,9 @@ public partial class GameManager
         float t = replayT, dtv = 1f / VideoExport.Fps;
         tape.ReadSound(t, out var s);
         tape.ReadDash(replayI0, out var dash);
-        float red = car != null ? (float)car.cfg.redline : 12000f;
+        float red = j.redline;
         ae.redline = red; ae.rpm = Mathf.Clamp(dash.rpm, 0f, 1.2f) * red; ae.throttle = s.thr; ae.speed = replayV0;
-        ae.slide = s.slide; ae.onAsphalt = s.onAsphalt; ae.onKerb = s.onKerb; ae.carClass = classIdx; ae.wet = Weather.Wetness;
+        ae.slide = s.slide; ae.onAsphalt = s.onAsphalt; ae.onKerb = s.onKerb; ae.carClass = j.cls; ae.wet = Weather.Wetness;
         ae.ersKw = dash.kw; ae.surface = s.surface; ae.shifting = s.shifting; ae.wheelspin = s.wheelspin; ae.lockup = s.lockup;
         ae.slipF = s.slipF; ae.slipR = s.slipR; ae.gripF = s.gripF; ae.gripR = s.gripR; ae.lockFront = s.lockFront; ae.lonR = s.lonR;
         ae.spinSpeed = s.spinSpeed; ae.lockRear = s.lockRear; ae.boostIn = s.boost; ae.vib = s.vib; ae.scrape = s.scrape; ae.tow = s.tow;

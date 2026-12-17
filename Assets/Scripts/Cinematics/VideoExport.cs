@@ -54,7 +54,8 @@ public static class VideoExport
     static Matrix4x4 guiWas; static RenderTexture rtWas;
     static readonly int VidId = Shader.PropertyToID("_F2Vid"), FlipId = Shader.PropertyToID("_F2VidFlip");
 
-    public static bool Supported => Dry || JSupported();
+    static int supported = -1; // (asked of the phone once: the replay's screen and Downloads test it every frame; no JNI, no garbage after)
+    public static bool Supported { get { if (Dry) return true; if (supported < 0) supported = JSupported() ? 1 : 0; return supported == 1; } }
     public static bool Ready => qCount < InFlight;   // room for another frame without waiting
     public static bool Calibrating => calibrating;
 
