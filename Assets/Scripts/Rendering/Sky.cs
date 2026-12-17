@@ -316,7 +316,10 @@ public class Sky : MonoBehaviour
     // Re-applies the sky, fog, clouds, sun and glare for a new weather without rebuilding the world, and re-renders
     // the cars' sky reflection once (a one-off, like at the build).
     internal static float lastRebakeWet = 0f; // the wetness the trackside cubes were last baked with (CarEnv sets it at the first bake)
-    public static void SetWeather(float w)
+    // reflections = false: the look only (grade, fog, sky, clouds, sun: uniforms), no probe render and no CarEnv rebake;
+    // for the in-between steps of a weather change during a race (WeatherLive), so low-end phones do not hitch on each step.
+    public static void SetWeather(float w) => SetWeather(w, true);
+    public static void SetWeather(float w, bool reflections)
     {
         if (!haveLook) return;
         var k = Wetted(dryLook, w);
@@ -327,6 +330,7 @@ public class Sky : MonoBehaviour
         var s = Current;
         if (s == null) return;
         s.glareMax = GlareMax(k, w); s.glareLast = -1f;
+        if (!reflections) return;
         if (s.probeRef != null && s.probeRef.isActiveAndEnabled)
         {
             s.probe = s.probeRef; s.probeWait = 0;
