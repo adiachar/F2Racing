@@ -745,7 +745,10 @@ public static class UiKit
 
     // ---------- the masthead: "REAL/GRID GP" (tap = Home) and the nav as a dark pill, the page's item a raised grey pill
     public const int NavNone = -1, NavPlay = 0, NavChallenges = 1, NavDriver = 2, NavSettings = 3, NavHome = 4, NavDownloads = 5;
-    static readonly string[] NavNames = { "PLAY", "CHALLENGES", "DRIVER", "SETTINGS" };
+    // (Adi, Dec 17: "we don't need that play button ... we already have the race button ... instead of that we'll put that
+    // download button") the pill holds Challenges, Driver, Settings; the Downloads button sits left of it, always. A tab's
+    // index in the pill is its Nav number - 1.
+    static readonly string[] NavNames = { "CHALLENGES", "DRIVER", "SETTINGS" };
     const string BrandA = "REAL", BrandSlash = "/", BrandB = "GRID GP";
     const float BrandSize = 13f, NavSize = 9.5f;
     // Set by a page that is not MenuUI's (Settings) when its nav is tapped; MenuUI.Draw takes it (then sets it back to NavNone).
@@ -771,11 +774,11 @@ public static class UiKit
         RggLogo.Symbol(new Rect(f.x0, cy - lh * 0.5f, bw, lh), 1f - 0.35f * pm);
         if (nav)
         {
-            int t = PillTabsTap(new Rect(f.x1, cy - U(15), 0f, U(30)), NavNames, active, NavSize, true, true, KeyNavPill);
-            if (t >= 0) hit = t;
+            int t = PillTabsTap(new Rect(f.x1, cy - U(15), 0f, U(30)), NavNames, active >= NavChallenges && active <= NavSettings ? active - 1 : -1, NavSize, true, true, KeyNavPill);
+            if (t >= 0) hit = t + 1;
             DownloadsNav(f.x1, cy, active == NavDownloads, ref hit);
             // a reward waiting in Challenges: a small red dot on its tab (the tab positions were just laid out above)
-            if (Challenges.HasReward && active != NavChallenges) Rect(new Rect(pillX[NavChallenges] + pillW[NavChallenges] - U(13), cy - U(10), U(6), U(6)), Red, 999f);
+            if (Challenges.HasReward && active != NavChallenges) Rect(new Rect(pillX[NavChallenges - 1] + pillW[NavChallenges - 1] - U(13), cy - U(10), U(6), U(6)), Red, 999f);
         }
         else if (caption != null) MastCaption(f, cy, bw, caption);
         return hit;
@@ -795,7 +798,7 @@ public static class UiKit
     // an arrow into a tray; a bar under it while one saves, a count while some wait, a green dot for one finished that
     // the page has not shown yet. Nothing is drawn (one test) while the list is empty.
     static readonly string[] BadgeNums = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "9+" };
-    static bool DownloadsShown(bool on) => on || Downloads.All.Count > 0;
+    static bool DownloadsShown(bool on) => true;   // (Adi, Dec 17: always there, in the Play tab's place)
     static void DownloadsNav(float x1, float cy, bool on, ref int hit)
     {
         if (!DownloadsShown(on)) return;
