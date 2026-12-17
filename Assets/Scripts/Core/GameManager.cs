@@ -120,6 +120,7 @@ public partial class GameManager : MonoBehaviour
             bestLap = lastLap = null; lapNo = 1;
         }
         if (lineGo != null) lineGo.SetActive(showLine && !playground);
+        WorldBuilder.ShowPad(playground); // the playground's grey pad: only in the playground (not in aerial / overview shots)
     }
 
     // Load time, once per world: the world's meshes are finished (bake, road shadow, sector tiles and static batching

@@ -82,6 +82,7 @@ public class EnvDef
     // what the car paint reflects below the horizon, and the ambient light from the ground
     public Color groundRefl = new Color(0.13f, 0.16f, 0.12f);
     public Color water = new Color(0.03f, 0.13f, 0.16f); // harbour / sea / lake base colour (Waterfront.WaterMaterial)
+    public EnvDef Copy() => (EnvDef)MemberwiseClone();
 }
 
 public static class Environment
@@ -150,12 +151,10 @@ public static class Environment
         // Silverstone: a wartime airfield plateau. Open, windswept fields, hedgerow lines, hardly a tree; the winged pit building.
         ["silverstone"] = new EnvDef
         {
-            // (from above, refs/silverstone: deep summer green lawns and pasture, never the khaki the old dry tone (0.47 / 0.48 /
-            // 0.25) gave the circuit grounds under the afternoon light (Adi: keep it green); English oak and ash a darker green)
-            grass = C(0.27f, 0.43f, 0.17f), dry = C(0.35f, 0.44f, 0.20f), soil = C(0.40f, 0.36f, 0.29f), patch = 0.42f, patchScale = 230,
+            grass = C(0.29f, 0.44f, 0.18f), dry = C(0.47f, 0.48f, 0.25f), patch = 0.42f, patchScale = 230,
             rough = 1.0f, roughScale = 320,
             tree = TreeKind.Broadleaf, treeMul = 0.45f, treeNear = 60, treeFar = 600, clump = 0.62f, treeSize = 1.1f,
-            leaf = C(0.17f, 0.34f, 0.16f), leaf2 = C(0.15f, 0.30f, 0.15f),
+            leaf = C(0.18f, 0.36f, 0.18f),
             rings = new[]
             {
                 new EnvRing { dist = 520, depth = 40, hMin = 9, hVar = 7, jag = 0.6f, low = C(0.20f, 0.33f, 0.19f), top = C(0.25f, 0.38f, 0.22f) },
@@ -235,11 +234,15 @@ public static class Environment
         // Red Bull Ring: Styria. Bright alpine meadow, dark spruce woods, and big green mountains closing in on every side.
         ["spielberg"] = new EnvDef
         {
-            grass = C(0.20f, 0.40f, 0.14f), dry = C(0.26f, 0.43f, 0.16f), patch = 0.3f,
+            // (lush summer meadows, a touch brighter: with RealWorld Style.natLand the land takes the lawn's natural ratio, so
+            // this sets how bright and green, not how neon; was 0.20 / 0.40 / 0.14 and 0.26 / 0.43 / 0.16)
+            grass = C(0.22f, 0.45f, 0.15f), dry = C(0.28f, 0.47f, 0.17f), patch = 0.3f,
             flatTo = 62, ramp = 110, rough = 10, roughScale = 260, rise = 70, riseDist = 300,
             tree = TreeKind.Spruce, tree2 = TreeKind.Broadleaf, tree2Share = 0.2f, treeMul = 1.1f, treeNear = 40, treeFar = 380, clump = 0.4f, treeSize = 1.1f,
             canopy = 14, canopyAt = 70, cover = 0.42f, slopeTrees = 1100, farms = 10,
-            leaf = C(0.10f, 0.25f, 0.13f), leaf2 = C(0.18f, 0.38f, 0.16f),
+            // (the satellite photo, refs/spielberg: the spruce woods are near-black blue-green, the broad-leaf patches only a
+            // little lighter; was 0.10 / 0.25 / 0.13 and 0.18 / 0.38 / 0.16, a bright camouflage from the air)
+            leaf = C(0.10f, 0.21f, 0.13f), leaf2 = C(0.16f, 0.30f, 0.15f),
             rings = new[]
             {
                 new EnvRing { dist = 470, depth = 300, hMin = 240, hVar = 230, jag = 0.3f, low = C(0.12f, 0.27f, 0.15f), top = C(0.27f, 0.45f, 0.21f), wood = 1f },
@@ -290,6 +293,33 @@ public static class Environment
     public static void Prepare(Track t)
     {
         trk = t; Cur = For(t); dist = null; spots.Clear(); Landmarks.Clear(); marks.Clear();
+        ShotTune();
+    }
+    // shot builds only (WebGL page URL, DebugShots.Query is null everywhere else): try a circuit's land colours without a
+    // rebuild. eg / ed / es / el / el2 = r,g,b (sRGB 0..1) for grass / dry / soil / leaf / leaf2; epatch=, epscale= for
+    // patch / patchScale (the aerial Style knobs: RealWorldAerial.ShotTune). Load time, once.
+    static void ShotTune()
+    {
+        var q = DebugShots.Query(); if (q == null) return;
+        bool any = false; var e = Cur.Copy();
+        any |= TuneCol(q, "eg", ref e.grass); any |= TuneCol(q, "ed", ref e.dry); any |= TuneCol(q, "es", ref e.soil);
+        any |= TuneCol(q, "el", ref e.leaf); any |= TuneCol(q, "el2", ref e.leaf2);
+        any |= TuneF(q, "epatch", ref e.patch); any |= TuneF(q, "epscale", ref e.patchScale);
+        if (any) { Cur = e; Debug.Log("Environment: shot tuning on"); }
+    }
+    internal static bool TuneF(Dictionary<string, string> q, string k, ref float v)
+    {
+        if (!q.ContainsKey(k)) return false;
+        v = DebugShots.GetF(q, k, v); return true;
+    }
+    internal static bool TuneCol(Dictionary<string, string> q, string k, ref Color c)
+    {
+        string s = DebugShots.Get(q, k, ""); if (s.Length == 0) return false;
+        var p = s.Split(',');
+        if (p.Length != 3) return false;
+        float r, g, b; var ci = System.Globalization.CultureInfo.InvariantCulture; var st = System.Globalization.NumberStyles.Float;
+        if (!float.TryParse(p[0], st, ci, out r) || !float.TryParse(p[1], st, ci, out g) || !float.TryParse(p[2], st, ci, out b)) return false;
+        c = new Color(r, g, b); return true;
     }
 
     // Distance (m) from every 12 m cell of the rectangle to the nearest road, trackside building or the test pad.
