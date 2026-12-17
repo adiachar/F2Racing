@@ -59,6 +59,7 @@ the game loop: GameManager (a partial class; its other parts live with their fea
 - `GameManagerCoach.cs` (54) the corner coach's glue (CornerCoach.cs holds the maths): in Practice, when a valid lap ends and
 - `GameManagerFormation.cs` (556) the formation lap before a race start (Settings > Race start: Full), another part of
 - `GameManagerLookBack.cs` (153) LOOK BACK (like GT / GRID): hold the button on the left of the screen to see behind, let go
+- `GameManagerWheel.cs` (100) the third steering style (Steering = Wheel): a faint F1 wheel bottom left, turned by a thumb on its side; its touch input and drawing
 - `GameManagerPerf.cs` (469) performance helpers, another part of GameManager (see Docs/PERFORMANCE.md):
 - `GameManagerPractice.cs` (153) Practice (the Play menu's Practice mode, and the free practice of the other modes): solo
 - `GameManagerProgress.cs` (471) driver progression and race rules in a race, another part of GameManager. Rules and
@@ -97,6 +98,7 @@ multiplayer: the online account, rooms and their screens (Docs/MULTIPLAYER.md). 
 - `GameManagerOnline.cs` (278) a race in an online room, another part of GameManager (Docs/MULTIPLAYER.md, "Phase 3").
 - `MpGoogle.cs` (15) Google sign-in on the phone (an ID token for the server); answers with a line to show until the game's Google sign-in IDs are set up.
 - `MpUnity.cs` (175) the Unity side of the online account: HTTPS through UnityWebRequest, the phone keys in PlayerPrefs ("mp.*"), a tick that runs only while something waits or the rooms' link is up; Mp.Account / Mp.Rooms / Mp.Players made on first use; Mp.HideOnline; MpPause (background = shown offline).
+- `MpSettingsSync.cs` (130) the player's controls, assists, camera, HUD and sound settings travel with the online account: loaded after sign-in, sent when the game goes to the background (Net/MpSettings.cs).
 - `MpRank.cs` (17) the ranked season's state the menus read (Home's Ranked card); the Multiplayer lane fills it, Version goes up on each change.
 - `Net/MpAccount.cs` (373) the player's online account: guest or Google sign-in, silent sign-in after, the profile, the live name check (MpNameCheck) and name claims, country, sign out and delete.
 - `Net/MpClient.cs` (251) the link to the server (Nakama REST): sessions refreshed before they run out and after a 401, weak-network retries, timers.
@@ -106,6 +108,7 @@ multiplayer: the online account, rooms and their screens (Docs/MULTIPLAYER.md). 
 - `Net/MpSocket.cs` (321) the live link for rooms: a WebSocket read on a background task into a queue (MpWebSocket) and Nakama's real-time envelopes (MpRealtime: RPCs, join, leave, room messages, ping, reconnect).
 - `Net/MpNames.cs` (74) the racing-name rules the phone checks itself (mirrored from Server/nakama/src/rules.ts) and the line shown for every answer.
 - `Net/MpRoomsNet.cs` (500) the rooms on the real server (IMpRooms): the list and live counts by RPC, a room as a live match (state, chat, notes, race start, results and XP), reconnect and join again.
+- `Net/MpSettings.cs` (60) the account's settings copy (mp_settings, mp_settings_set) and the rule for which copy wins after a sign-in (Server/nakama/src/settings.ts).
 - `Net/MpPlayers.cs` (240) player search, online now, a driver's card, friends (add, accept, decline, remove), invites marked per room, the player's own card sent to the server (Server/nakama/src/search.ts, card.ts, friends.ts).
 - `Net/MpRooms.cs` (411) the rooms and events contract for the screens (IMpRooms, rooms, lobby seats, chat, results, events); MpRoomsOff (no server: nothing shown) and MpRoomsMock (test rooms for screenshots only).
 - `UI/MpScreens.cs` (168) the multiplayer screens' entry points for the menus (OpenHub, OpenSignIn, LinkGoogle...) and MpUiHost, which draws the open screen over the menus (switched off when none is open).
@@ -137,20 +140,20 @@ pure C# simulation (namespace FormulaSim, no UnityEngine): car, tyres, aero, ERS
 
 - `AiDriver.cs` (729) computer-controlled drivers. Pure C# (no UnityEngine), so the same code runs in the game
 - `AiRacecraft.cs` (633) the rivals' race craft: what a driver decides about the cars around him. AiDriver.Think calls
-- `Circuit.cs` (465) the data layer of the game world. Pure C# (no UnityEngine): the game, the AI and the offline
+- `Circuit.cs` (436) the data layer of the game world. Pure C# (no UnityEngine): the game, the AI and the offline
 - `FormulaCar.cs` (1239) formula car vehicle model, a line-by-line port of the web prototype's physics.js.
 - `HeightField.cs` (420) the ground height everywhere around a circuit that has hills, from the heights of the track
 - `Par.cs` (19) parallel loops that fall back to plain loops where threads don't exist (WebGL) or would only add overhead.
 - `PitLane.cs` (255) the pit lane as a path the cars drive (pure C#, no UnityEngine: the headless tools compile it too).
 - `RaceControl.cs` (597) race craft. Pure C# (no UnityEngine) and deterministic for a seed, so the harness
-- `Runoffs.cs` (94) the real run-offs of a circuit where mapped (Texas, Austria): zones of paved / gravel / grass beside the track and their paint; CircuitDef.Layout applies them, Trackside draws them.
+- `Runoffs.cs` (98) the painted run-offs of a circuit where mapped (Bluestem, Edelgrat: the game's own roads on those sites): zones of paved / gravel / grass beside the track and their paint; CircuitDef.Layout applies them, Trackside draws them.
 - `RacingLine.cs` (271) optimal-ish racing line + target speed profile, port of the web racingline.js.
 - `Track.cs` (336) circuit centreline (centripetal Catmull-Rom, resampled every 2 m), port of the web track.js.
-- `TrackData.cs` (115) real circuit centrelines (longitude, latitude), from the open "f1-circuits" dataset
-- `TrackDataOriginal.cs` (257) GENERATED by Tools/TrackLayouts/export_cs.py: the game's own circuit layouts (centreline in metres, widths, heights) that replace real ones (Dec 17: Duinwind on the zandvoort site); do not edit by hand.
-- `TrackDataTum.cs` (8897) circuit centrelines with measured track widths from the TUM racetrack database
+- `TrackData.cs` (72) the one real centreline left (Monaco, longitude / latitude, from the open "f1-circuits" dataset) until the street circuit gets its own layout
+- `TrackDataOriginal.cs` (2757) GENERATED by Tools/TrackLayouts/export_cs.py: the game's own circuit layouts (centreline in metres, widths, heights) that replace real ones (Dec 17: every permanent circuit, Duinwind first); do not edit by hand.
+- `TrackDataTum.cs` (47) helpers for TUM-format centre lines (x, y, right / left width): Centre, HalfWidths, MeanWidth; the TUM circuit arrays went with the real layouts (Dec 17)
 
-## Race/ (11 files, 2,040 lines)
+## Race/ (12 files, 2,205 lines)
 race rules and sessions: qualifying, tyres and pit stops, penalties, pit lane, sectors and timing, start grid, lap records, weather
 
 - `CornerCoach.cs` (207) the corner coach (Practice): after a lap, compares it with a reference lap (the best lap's recording,
@@ -166,6 +169,7 @@ race rules and sessions: qualifying, tyres and pit stops, penalties, pit lane, s
 - `StartGrid.cs` (74) the starting grid: where each slot is, and the same numbers for the painted grid boxes.
 - `TyrePit.cs` (301) tyre wear, temperature and the pit compound choice (part of GameManager):
 - `Weather.cs` (131) Dry / Damp / Wet, all on the game side (the physics in Assets/Scripts/Physics is not touched):
+- `WeatherLive.cs` (155) the Random weather: a realistic start by circuit climate, and in races over 3 laps rain arriving (forecast, drizzle, shower or heavy) or a wet track drying; the track's water level drives grip, the rivals' plans and the look in steps (part of GameManager).
 
 ## Rendering/ (7 files, 1,907 lines)
 the picture as a whole: sky, colour grade, lens flare, render scale, Ultra extras, rain
@@ -173,7 +177,7 @@ the picture as a whole: sky, colour grade, lens flare, render scale, Ultra extra
 - `Grade.cs` (213) the colour grade of the picture (Assets/Resources/Grade.cginc does the work at the end of every world
 - `LensFlare.cs` (137) sun lens flare in ONE draw call: a single mesh of 8 screen-space quads (sun bloom, subtle lens dirt,
 - `RenderScale.cs` (316) the base render resolution on phones (Docs/PERF-ARCHITECTURE.md, "Render resolution").
-- `Sky.cs` (759) the sky on top of Unity's procedural skybox, for almost nothing on a phone:
+- `Sky.cs` (763) the sky on top of Unity's procedural skybox, for almost nothing on a phone:
 - `UltraLook.cs` (22) when the Ultra-only look extras (bloom in RenderScaleRT, live CarEnv reflections) run.
 - `UltraShadow.cs` (292) real sun shadows on the cars and the drivers, at the Ultra and High graphics levels (Adi: "realistic
 - `WeatherFx.cs` (176) rain and tyre spray for Weather.cs, cheap enough for low-end phones.

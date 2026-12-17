@@ -518,19 +518,21 @@ public partial class GameManager
     // 3 the same, then the last saved frame decoded back from its bytes (checks the packing, the orientation and the
     // HUD); 4 a video saving in the background, the Downloads page up; 5 the same on Home (the masthead's Downloads
     // button); 6 the background video's last frame decoded back; 7 as 5 on the Play page's Mode step (the big wordmark).
+    // 8 the video's HUD drawn straight on the screen over the paused replay (headless shots cannot save frames).
     // hud: the HUD on the video (vhud=)
     internal void ShotReplay(float t, int camIdx, double s0, int exp, bool hud)
     {
         if (tape.Count < 2) ShotTape(s0, Mathf.Max(1500f, t + 60f)); // (a 25 min race on the clock)
-        if (exp >= 4) { ShotVideoBg(t, camIdx, exp, hud); return; }
+        if (exp >= 4 && exp != 8) { ShotVideoBg(t, camIdx, exp, hud); return; }
         if (!replaying) StartReplay();
+        shotVideoHud = exp == 8; // exp=8: the video's HUD drawn straight on the screen over the paused replay (ReplayGui)
         ShotVideoClear();
         replayCam = Mathf.Clamp(camIdx, 0, ReplayCamNames.Length - 1);
         ReplaySeek(t); replayPaused = true; replayCut = true; tvCur = -1; tvCarIdx = -1;
         videoAsk = exp == 1; videoAskFor = -1; videoHud = hud;
         if (shotExpPic != null) { Destroy(shotExpPic); shotExpPic = null; }
         ReplayStep(0);
-        if (exp >= 2) { VideoExport.Dry = true; VideoSave(); if (screenJob != null) { screenJob.frame = Mathf.Clamp(Mathf.RoundToInt(t * VideoExport.Fps), 0, screenJob.frames - 1); } }
+        if (exp >= 2 && exp != 8) { VideoExport.Dry = true; VideoSave(); if (screenJob != null) { screenJob.frame = Mathf.Clamp(Mathf.RoundToInt(t * VideoExport.Fps), 0, screenJob.frames - 1); } }
     }
     // exp=4..7: a video from t saving in the background; the Downloads page (4, 6), Home (5) or the Mode step (7) up
     void ShotVideoBg(float t, int camIdx, int exp, bool hud)

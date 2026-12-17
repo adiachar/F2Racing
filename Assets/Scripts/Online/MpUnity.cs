@@ -141,6 +141,7 @@ public static class Mp
         var t = tick;
         client.Wake = () => { if (t != null) t.enabled = true; };
         account = new MpAccount(client, new MpPrefs());
+        MpSettingsSync.Hook(account);               // settings travel with the account (MpSettingsSync.cs)
     }
 }
 
@@ -158,13 +159,15 @@ public sealed class MpTick : MonoBehaviour
     }
 }
 
-// the game going to the background and back: player search shows the driver offline meanwhile (mp_hello {away}).
+// the game going to the background and back: player search shows the driver offline meanwhile (mp_hello {away}), and
+// changed settings go to the account (MpSettingsSync).
 // No Update: Unity calls this only when the app pauses or resumes.
 public sealed class MpPause : MonoBehaviour
 {
     void OnApplicationPause(bool paused)
     {
         if (Mp.RoomsIfMade is MpRoomsNet net) net.Hello(paused);
+        if (paused) MpSettingsSync.Paused();
     }
 }
 

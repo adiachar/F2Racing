@@ -7,8 +7,8 @@
 //  * Reward: XP (MenuProfile.AddXp) when the challenge is claimed, plus a streak bonus of 2 % per day (up to 5 days) on the day's
 //    claim. The streak counts the days on which a daily challenge was finished; one missed day is forgiven (a rest day), two end
 //    it (Yu-kai Chou: design streaks for recovery, cap their pressure).
-//  * Saved (Docs/SAVE-KEYS.md): chDay (= day * 4 + tier), chDp (the three progress counts, 8 bits each), chDm (claimed bits);
-//    chWeek, chWp, chWm (the same for the week); chStreak, chStreakDay.
+//  * Saved (Docs/SAVE-KEYS.md): chDay (= day * 4 + tier), chDpool (the day's pool), chDp (the three progress counts, 8 bits
+//    each), chDm (claimed bits); chWeek, chWpool, chWp, chWm (the same for the week); chStreak, chStreakDay.
 // Nothing here runs per frame except Refresh (a date compare); strings are built when the set or a number changes.
 using System;
 using UnityEngine;
@@ -58,23 +58,33 @@ public static class Challenges
     {
         loaded = true; dayNum = today; weekNum = today / 7;
         // the day
-        int saved = PlayerPrefs.GetInt("chDay", -1), tier;
-        if (saved >= 0 && saved / 4 == today) tier = saved & 3;
-        else { tier = Tier(); PlayerPrefs.SetInt("chDay", today * 4 + tier); PlayerPrefs.SetInt("chDp", 0); PlayerPrefs.SetInt("chDm", 0); PlayerPrefs.Save(); }
-        Build(Daily, false, today, tier, PlayerPrefs.GetInt("chDp", 0), PlayerPrefs.GetInt("chDm", 0));
+        // (Dec 17: the list's pool is saved with the day / week, chDpool / chWpool, so passing level 3 or 5 mid-day no longer
+        //  reshuffles the list under its saved progress and claimed marks; a save from before: the pool as it shows now)
+        int saved = PlayerPrefs.GetInt("chDay", -1), tier, pool;
+        if (saved >= 0 && saved / 4 == today) { tier = saved & 3; pool = PoolOf("chDpool", MenuProfile.Level >= 5); }
+        else { tier = Tier(); pool = MenuProfile.Level >= 5 ? 1 : 0; PlayerPrefs.SetInt("chDay", today * 4 + tier); PlayerPrefs.SetInt("chDpool", pool); PlayerPrefs.SetInt("chDp", 0); PlayerPrefs.SetInt("chDm", 0); PlayerPrefs.Save(); }
+        Build(Daily, false, today, tier, pool == 1, PlayerPrefs.GetInt("chDp", 0), PlayerPrefs.GetInt("chDm", 0));
         // the week
         saved = PlayerPrefs.GetInt("chWeek", -1);
-        if (saved >= 0 && saved / 4 == weekNum) tier = saved & 3;
-        else { tier = Tier(); PlayerPrefs.SetInt("chWeek", weekNum * 4 + tier); PlayerPrefs.SetInt("chWp", 0); PlayerPrefs.SetInt("chWm", 0); PlayerPrefs.Save(); }
-        Build(Weekly, true, weekNum, tier, PlayerPrefs.GetInt("chWp", 0), PlayerPrefs.GetInt("chWm", 0));
+        if (saved >= 0 && saved / 4 == weekNum) { tier = saved & 3; pool = PoolOf("chWpool", MenuProfile.Level >= 3); }
+        else { tier = Tier(); pool = MenuProfile.Level >= 3 ? 1 : 0; PlayerPrefs.SetInt("chWeek", weekNum * 4 + tier); PlayerPrefs.SetInt("chWpool", pool); PlayerPrefs.SetInt("chWp", 0); PlayerPrefs.SetInt("chWm", 0); PlayerPrefs.Save(); }
+        Build(Weekly, true, weekNum, tier, pool == 1, PlayerPrefs.GetInt("chWp", 0), PlayerPrefs.GetInt("chWm", 0));
         Totals();
         minuteKey = -1; // the countdown strings
     }
 
-    // the set for a day or week: three different kinds picked by a seeded shuffle of the pool
-    static void Build(Item[] set, bool weekly, int seedNum, int tier, int packed, int mask)
+    // the saved pool of the running day / week (1 = the bigger pool); none saved yet (an older save): the pool shown now
+    static int PoolOf(string key, bool now)
     {
-        int[] pool = weekly ? (MenuProfile.Level >= 3 ? WeeklyPoolHard : WeeklyPool) : (MenuProfile.Level >= 5 ? DailyPoolWin : DailyPool);
+        int p = PlayerPrefs.GetInt(key, -1);
+        if (p < 0) { p = now ? 1 : 0; PlayerPrefs.SetInt(key, p); PlayerPrefs.Save(); }
+        return p;
+    }
+
+    // the set for a day or week: three different kinds picked by a seeded shuffle of the pool
+    static void Build(Item[] set, bool weekly, int seedNum, int tier, bool big, int packed, int mask)
+    {
+        int[] pool = weekly ? (big ? WeeklyPoolHard : WeeklyPool) : (big ? DailyPoolWin : DailyPool);
         var order = new int[pool.Length]; for (int i = 0; i < order.Length; i++) order[i] = i;
         uint s = (uint)(seedNum * 2654435761u + (weekly ? 7919u : 104729u));
         for (int i = order.Length - 1; i > 0; i--) { s = s * 1664525u + 1013904223u; int j = (int)((s >> 8) % (uint)(i + 1)); int t = order[i]; order[i] = order[j]; order[j] = t; }
