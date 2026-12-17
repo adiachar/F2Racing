@@ -86,9 +86,10 @@ public sealed partial class MenuUI
             GUI.matrix = gm;
         }
         mr.y += U(1.6f) * UiKit.Wave(3.8f, 0.2f);
-        if (!placed) UiKit.PushAlpha(0.42f);
+        // no rank yet: the medal is dimmed but solid (Adi, Dec 17: the rays showed through it and hid it), so it sits in front of the rays
+        var mc = GUI.color; if (!placed) GUI.color = new Color(mc.r * 0.6f, mc.g * 0.6f, mc.b * 0.6f, mc.a);
         UiKit.Badge(UiKit.Pop(mr, 0.15f), UiKit.BadgeRank + (placed ? Mathf.Clamp(MpRank.Tier, 0, 5) : 0), placed && MpRank.Tier < 5 ? Mathf.Clamp(MpRank.Division, 0, 2) + 1 : -1);
-        if (!placed) UiKit.PopAlpha();
+        GUI.color = mc;
         float tx = mr.xMax + U(8), tw = card.xMax - sk * 0.5f - U(22) - tx;
         UiKit.Text(new Rect(tx, card.y + U(26), tw, U(28)), rankTitle, UiKit.HeavyItalic, UiKit.Fit(rankTitle, UiKit.HeavyItalic, 21f, tw, 12f), UiKit.Fg);
         if (placed)
