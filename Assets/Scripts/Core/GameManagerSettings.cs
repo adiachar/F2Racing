@@ -313,8 +313,8 @@ public partial class GameManager
 
         // ---- CONTROLS
         var con = new SettingsUI.Tab("CONTROLS");
-        con.Choice("Steering", "Drag a thumb on the left of the screen, or tilt the phone like a wheel.", new[] { "Drag", "Tilt" }, 0,
-            () => tilt ? 1 : 0, v => { tilt = v == 1; tiltCenter = 0; ApplyScreenLock(); }).OptionIcons("drag", "tilt");
+        con.Choice("Steering", "Drag a thumb on the left of the screen, tilt the phone, or turn an F1 wheel with your thumb on its side.", new[] { "Drag", "Tilt", "Wheel" }, 0,
+            () => tilt ? 1 : wheelSteer ? 2 : 0, v => { tilt = v == 1; wheelSteer = v == 2; tiltCenter = 0; ApplyScreenLock(); }).OptionIcons("drag", "tilt", "steer");
         con.Slider("Steering sensitivity", "How far the wheel turns for the same drag or tilt.", 10, 100, 5, 90, () => steerGainPct, v => steerGainPct = v, Pct);
         con.Slider("Steering curve", "1.0 is linear. Higher = finer control near the centre, same full lock.", 1f, 2.5f, 0.05f, 1f, () => steerCurve, v => steerCurve = v, v => v.ToString("0.00"));
         con.Slider("Maximum steering lock", "Limits how far the front wheels can turn.", 50, 100, 1, 100, () => steerLockPct, v => { steerLockPct = v; SetupChanged(); },

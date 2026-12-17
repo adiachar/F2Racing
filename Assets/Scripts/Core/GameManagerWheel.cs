@@ -1,0 +1,100 @@
+// GameManagerWheel.cs — the third steering style (Adi, Dec 17): a faint F1 steering wheel bottom left, turned by a
+// thumb on its side like a real wheel. Settings > Controls > Steering: Drag / Tilt / Wheel (save key "steerWheel").
+//  * The thumb lands anywhere in the left steering zone (as drag steering) and grabs the wheel where it is; its angle
+//    around the wheel's hub then turns the wheel by the same angle (a thumb on the left grip pushed up = a right turn).
+//    Near the hub (under 14 units) the angle is too jumpy to read, so the wheel holds still there.
+//  * WheelFull degrees of wheel = full steering input at 100 % sensitivity (Steering sensitivity scales it, as for
+//    drag); the wheel stops at the angle that gives full input. Let go and the input goes to 0 at once (as drag: the
+//    car's own steering rack brings the wheels back), and the drawn wheel springs back to centre.
+//  * The input then goes through the same ShapeSteer and AssistSteer as drag steering (ReadInput). Physics unchanged.
+//  * Drawing: one texture made once in code (no asset), one rotated DrawTexture a frame; nothing allocated per frame.
+using UnityEngine;
+
+public partial class GameManager
+{
+    bool wheelSteer;                                // Steering = Wheel (tilt is false then)
+    const float WheelFull = 90f;                    // degrees of wheel for full input at 100 % sensitivity
+    float wheelAng, wheelThumb, wheelShow;          // the wheel's angle (deg, + right), the thumb's angle round the hub, the drawn angle
+    bool wheelGrab, shotWheelHeld; int wheelFinger = -1;   // shotWheelHeld: a screenshot draws the wheel as held (wheelang=)
+    Texture2D wheelTex;
+
+    // the wheel's box: bottom left, clear of the dash (4:3 screens: it shrinks)
+    Rect WheelRect
+    {
+        get
+        {
+            float x0 = hudL + S(6), room = Screen.width * 0.5f - S(DashW * 0.5f) - S(12) - x0;
+            float w = Mathf.Clamp(room, S(90), S(150)), h = w * 0.62f;
+            return new Rect(Mathf.Round(x0), Mathf.Round(hudB - S(14) - h), Mathf.Round(w), Mathf.Round(h));
+        }
+    }
+
+    // ReadInput: a touch in the steering zone while Steering = Wheel; returns true while it steers
+    bool WheelTouch(int finger, Vector2 p, bool began, bool ended)
+    {
+        if (began || wheelFinger < 0) { wheelFinger = finger; wheelGrab = false; }
+        if (finger != wheelFinger || ended) return false;
+        var c = WheelRect.center; float dx = p.x - c.x, dy = c.y - p.y;
+        if (dx * dx + dy * dy > S(14) * S(14))
+        {
+            float th = Mathf.Atan2(dx, dy) * Mathf.Rad2Deg;   // clockwise from straight up (GUI y is down)
+            if (!wheelGrab) { wheelThumb = th; wheelGrab = true; }
+            float lim = WheelFull / Mathf.Max(0.1f, steerGain);
+            wheelAng = Mathf.Clamp(wheelAng + Mathf.DeltaAngle(wheelThumb, th), -lim, lim);
+            wheelThumb = th;
+        }
+        dragSteer = Mathf.Clamp(wheelAng / WheelFull * steerGain, -1f, 1f);
+        return true;
+    }
+    void WheelRelease() { wheelFinger = -1; wheelGrab = false; wheelAng = 0f; }
+
+    void DrawSteerWheel()
+    {
+        if (Event.current.type != EventType.Repaint) return;
+        if (wheelTex == null) wheelTex = MakeWheelTex();
+        bool held = wheelFinger >= 0 || shotWheelHeld;
+        float target = held ? (shotWheelHeld ? wheelShow : wheelAng) : 0f;
+        wheelShow = held ? target : Mathf.Lerp(wheelShow, 0f, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
+        var r = WheelRect;
+        var m = GUI.matrix; var oc = GUI.color;
+        GUIUtility.RotateAroundPivot(wheelShow, r.center);
+        GUI.color = new Color(1f, 1f, 1f, held ? 0.34f : 0.17f);   // very faint until a thumb is on it (Adi)
+        GUI.DrawTexture(r, wheelTex);
+        GUI.matrix = m; GUI.color = oc;
+        if (!held) TF(new Rect(r.x, r.yMax + S(1), r.width, S(10)), "TURN THE WHEEL", UiKit.Semi, 6.2f, new Color(1f, 1f, 1f, 0.45f), TextAnchor.MiddleCenter);
+    }
+
+    // a top-down F1 wheel as an alpha mask (white): the body, two tall grips, the display and buttons cut part way, a
+    // centre mark on top. Signed distance fields, anti-aliased over 1.5 px. Made once.
+    static Texture2D MakeWheelTex()
+    {
+        const int W = 256, H = 160;
+        var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 2 };
+        var px = new Color32[W * H];
+        float s = W * 0.5f, aa = 1.5f / s;
+        for (int j = 0; j < H; j++)
+            for (int i = 0; i < W; i++)
+            {
+                float u = (i + 0.5f) / s - 1f, v = ((H - 1 - j) + 0.5f - H * 0.5f) / s;   // v: + down (top of the image = - v)
+                float body = RBox(u, v + 0.02f, 0.60f, 0.34f, 0.16f);
+                float gl = RBox(u + 0.76f, v - 0.04f, 0.20f, 0.50f, 0.18f), gr = RBox(u - 0.76f, v - 0.04f, 0.20f, 0.50f, 0.18f);
+                float d = Mathf.Min(body, Mathf.Min(gl, gr));
+                float a = Mathf.Clamp01(0.5f - d / aa);
+                float disp = RBox(u, v + 0.12f, 0.27f, 0.11f, 0.03f);
+                float bl = Circ(u + 0.40f, v - 0.15f, 0.055f), br = Circ(u - 0.40f, v - 0.15f, 0.055f), bm = Circ(u, v - 0.18f, 0.07f);
+                float hole = Mathf.Clamp01(0.5f - Mathf.Min(disp, Mathf.Min(bm, Mathf.Min(bl, br))) / aa);
+                a *= 1f - 0.62f * hole;
+                float mark = Mathf.Clamp01(0.5f - RBox(u, v + 0.40f, 0.03f, 0.045f, 0.01f) / aa);   // the centre mark, just above the body
+                a = Mathf.Max(a, mark);
+                px[j * W + i] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+            }
+        tex.SetPixels32(px); tex.Apply(true, true);
+        return tex;
+    }
+    static float RBox(float x, float y, float hx, float hy, float r)
+    {
+        float qx = Mathf.Abs(x) - hx + r, qy = Mathf.Abs(y) - hy + r;
+        return Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) + Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f)) + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+    }
+    static float Circ(float x, float y, float r) => Mathf.Sqrt(x * x + y * y) - r;
+}
