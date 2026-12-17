@@ -186,6 +186,9 @@ public static partial class RealWorld
                                    C(0.36f, 0.49f, 0.17f), C(0.46f, 0.50f, 0.26f), C(0.27f, 0.42f, 0.16f) };
                 s.tram = 0.14f; s.hedges = 1f; s.mow = 0.06f; s.pasture = true; s.paintCars = true; s.lawnRes = true;
                 s.roofPrints = true; s.gardens = true; s.woods = 0.6f; s.natLand = true; s.crownSun = true;
+                // the grounds' trees and lone bushes in copses with open grass between, as on the old airfield (Adi, Dec 15;
+                // the same trees and meshes, 50 m from the wall untouched: the race's draw calls and triangles are main's)
+                s.copses = 1f;
                 // (the land's own summer green and a green "dry" tone, colour map only: EnvDef's khaki dry patches (0.47 / 0.48 /
                 // 0.25) stay for the verges, so their baked tint, RibbonLod's kept rows and the race's draw calls are main's)
                 s.meadow = C(0.27f, 0.43f, 0.17f); s.meadowDry = C(0.35f, 0.44f, 0.20f); break;
