@@ -11,7 +11,7 @@
 //   multiply the SUN terms by sh (diffuse and highlight), never the sky / ambient terms.
 //   (The cars' shadows on the road are CarShadow.shader's projection on every level: no ground receivers here.)
 //
-// Filter: 9 hardware-PCF reads (each a bilinear 2x2 compare) at one-texel steps, weighted 1-2-1: a smooth, stable soft
+// Filter: 9 virtual hardware-PCF taps packed into 4 reads (each a bilinear 2x2 compare) at one-texel steps, weighted 1-2-1: a smooth, stable soft
 // edge about three texels wide (~1.5 cm on the car, ~4 mm on the menu driver), no noise, no shimmer. High
 // (_F2UShadowParams.w = 1, its 1024 map): 4 reads half a texel apart, the same kernel when centred (~1.3 cm edge).
 // Pixels turned from the sun or outside the box read nothing (a branch: whole rival cars and the shade side skip it).
@@ -27,7 +27,7 @@
 #if defined(F2_ULTRA_SHADOWS)
 UNITY_DECLARE_SHADOWMAP(_F2UShadowMap);
 float4x4 _F2UShadowMat;     // world -> shadow map (xy: uv, z: depth in the platform's convention)
-float4 _F2UShadowParams;    // x: 1 / map size, y: one texel in metres, z: strength (0..1), w: 1 = High (4 reads), 0 = Ultra (9)
+float4 _F2UShadowParams;    // x: 1 / map size, y: one texel in metres, z: strength (0..1), w: 1 = High (4 reads), 0 = Ultra (4 paired)
 float4 _F2UShadowDir;       // xyz: towards the light the map was drawn from (world), w: slope bias (texels per unit tan)
 
 // ---- the trees' and stands' shadows on the cars, per pixel (UltraShadow.cs Dapple, RoadShadow.cs Frame / CarSun)
@@ -99,16 +99,18 @@ float F2UltraShadow(float3 wp, float3 wn, float nl)
         }
         else
         {
-            s = 4.0 * UNITY_SAMPLE_SHADOW(_F2UShadowMap, sc);
-            s += 2.0 * UNITY_SAMPLE_SHADOW(_F2UShadowMap, float3(sc.x - t, sc.y, sc.z));
-            s += 2.0 * UNITY_SAMPLE_SHADOW(_F2UShadowMap, float3(sc.x + t, sc.y, sc.z));
-            s += 2.0 * UNITY_SAMPLE_SHADOW(_F2UShadowMap, float3(sc.x, sc.y - t, sc.z));
-            s += 2.0 * UNITY_SAMPLE_SHADOW(_F2UShadowMap, float3(sc.x, sc.y + t, sc.z));
-            s += UNITY_SAMPLE_SHADOW(_F2UShadowMap, float3(sc.x - t, sc.y - t, sc.z));
-            s += UNITY_SAMPLE_SHADOW(_F2UShadowMap, float3(sc.x + t, sc.y - t, sc.z));
-            s += UNITY_SAMPLE_SHADOW(_F2UShadowMap, float3(sc.x - t, sc.y + t, sc.z));
-            s += UNITY_SAMPLE_SHADOW(_F2UShadowMap, float3(sc.x + t, sc.y + t, sc.z));
-            s *= 0.0625;
+            // Per axis the old bilinear 1-2-1 filter covers four texels with weights
+            // [1-f, 2-f, 1+f, f]. Pair adjacent texels using the hardware interpolation.
+            float2 f = frac(sc.xy / t - 0.5);
+            float2 lo = 3.0 - 2.0 * f, hi = 1.0 + 2.0 * f;
+            float2 baseUV = sc.xy - f * t;
+            float2 uv0 = baseUV - t * ((1.0 - f) / lo);
+            float2 uv1 = baseUV + t * (1.0 + f / hi);
+            float row0 = lo.x * UNITY_SAMPLE_SHADOW(_F2UShadowMap, float3(uv0, sc.z))
+                       + hi.x * UNITY_SAMPLE_SHADOW(_F2UShadowMap, float3(uv1.x, uv0.y, sc.z));
+            float row1 = lo.x * UNITY_SAMPLE_SHADOW(_F2UShadowMap, float3(uv0.x, uv1.y, sc.z))
+                       + hi.x * UNITY_SAMPLE_SHADOW(_F2UShadowMap, float3(uv1, sc.z));
+            s = (lo.y * row0 + hi.y * row1) * 0.0625;
         }
     }
     float lit = 1.0 - (1.0 - s) * k;
