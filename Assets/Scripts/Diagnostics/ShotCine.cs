@@ -116,9 +116,13 @@ public partial class GameManager
     static bool BakeHide()
     {
         if (GameObject.Find("World") == null) return false;
+        ModelInstancing.Off = true; // (the GPU-instanced model trees too: painted in the colour map, RealWorld.BakeCrown)
         foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
         {
             var t = r.transform;
+            // (the trees: painted into the land's colour map in this mode, RealWorld.BakeCrown; from straight above the
+            // upright cards and the model trees' leaf clumps read as dark specks)
+            var m = r.sharedMaterial; if (m != null && m.shader != null && m.shader.name.Contains("Foliage")) { r.enabled = false; continue; }
             for (int up = 0; up < 3 && t != null; up++, t = t.parent)
                 if (System.Array.IndexOf(BakeOff, t.name) >= 0) { r.enabled = false; break; }
         }
