@@ -42,7 +42,7 @@ namespace FormulaSim
         {
             // (Premier, Dec 13, with the apex-kerb line: Adi "I am way faster than them at Monza". "traffic solo" with TGRIP /
             // TBRAKE: the fastest pair that still gave no reset and no more offs in 63 solo laps; over 1 = more than the trained share)
-            new[] { new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 0.985, 0.998 }, new[] { 0.954, 1.08 }, new[] { 1.0, 1.067 }, new[] { 0.98, 1.0 }, new[] { 0.975, 1.056 }, new[] { 0.954, 0.95 }, new[] { 1.0, 1.0 }, new[] { 0.94, 0.998 }, new[] { 0.96, 1.008 } },
+            new[] { new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 0.985, 1.050526 }, new[] { 0.973469, 1.08 }, new[] { 1.0, 1.067 }, new[] { 0.98, 1.0 }, new[] { 1.005155, 1.056 }, new[] { 0.954, 1.0 }, new[] { 1.0, 1.0 }, new[] { 0.969072, 0.998 }, new[] { 0.96, 1.008 } },
             // (Challenger and Rookie, Dec 13, Adi: "the drivers must be as good in every car, only the car differs": the same
             // search as the Premier row, "traffic solo" with CLASS and TGRIP x TBRAKE, the fastest pair with no more resets
             // or offs in 63 solo laps, one step back where the next step ran off. Rookie laps 0.7 to 1.2 % quicker on 9 circuits)
@@ -52,8 +52,11 @@ namespace FormulaSim
             // Bluestem, Arany, Sol Roig, Edelgrat): each class x circuit that spun at the old values searched again, the old
             // pair x the fastest TGRIP/TBRAKE with no reset in 63 solo laps (Arany's Rookies: one late-braking mistake at every
             // pair tried); Bluestem and Sol Roig kept theirs)
-            new[] { new[] { 0.985, 0.97 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.07 }, new[] { 0.979, 1.07 }, new[] { 1.0, 0.97 }, new[] { 1.005, 1.038 }, new[] { 0.985, 1.07 }, new[] { 0.978, 1.0 }, new[] { 1.02, 1.0 }, new[] { 0.96, 1.0 }, new[] { 0.97, 1.0 } },
-            new[] { new[] { 1.004, 0.96 }, new[] { 1.0, 1.0 }, new[] { 1.02, 1.0 }, new[] { 1.02, 1.017 }, new[] { 1.0, 1.038 }, new[] { 1.03, 0.95 }, new[] { 0.9945, 0.96 }, new[] { 0.989, 0.92 }, new[] { 1.02, 1.07 }, new[] { 0.94, 0.97 }, new[] { 0.9785, 1.0 } },
+            // (Dec 17, Builds lane's gate "traffic solo" at the real car's downforce: the trained grip of Verdano, Bluestem and
+            // Edelgrat x 0.98 / 0.97 / 0.97 and the trained braking of Sylvane and Arany x 0.95, the fastest with no reset or off
+            // in 21 solo laps there; their columns here divided by the same factors, so the game's 36 % gains are unchanged)
+            new[] { new[] { 0.985, 0.97 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.126316 }, new[] { 0.99898, 1.07 }, new[] { 1.0, 0.97 }, new[] { 1.005, 1.038 }, new[] { 1.015464, 1.07 }, new[] { 0.978, 1.052632 }, new[] { 1.02, 1.0 }, new[] { 0.989691, 1.0 }, new[] { 0.97, 1.0 } },
+            new[] { new[] { 1.004, 0.96 }, new[] { 1.0, 1.0 }, new[] { 1.02, 1.052632 }, new[] { 1.040816, 1.017 }, new[] { 1.0, 1.038 }, new[] { 1.03, 0.95 }, new[] { 1.025258, 0.96 }, new[] { 0.989, 0.968421 }, new[] { 1.02, 1.07 }, new[] { 0.969072, 0.97 }, new[] { 0.9785, 1.0 } },
         };
         // the gains for a game session: circuit, car class (CarConfig.ForClass index), downforce in % of the real car's
         public static AiTuning ForGame(int circuit, int carClass, double aeroPct)
@@ -70,14 +73,14 @@ namespace FormulaSim
             /*TRAINED*/
             new[] { 4.480, 0.135, 0.112, 0.385, 0.144, 0.984, 0.789 },
             new[] { 6.888, 0.166, 0.109, 0.723, 0.485, 0.931, 0.891 },
-            new[] { 4.286, 0.161, 0.082, 0.560, 0.180, 0.923, 0.882 },
-            new[] { 4.882, 0.175, 0.106, 0.601, 0.321, 0.966, 0.838 },
+            new[] { 4.286, 0.161, 0.082, 0.560, 0.180, 0.923, 0.8379 },
+            new[] { 4.882, 0.175, 0.106, 0.601, 0.321, 0.94668, 0.838 },
             new[] { 5.651, 0.193, 0.053, 0.669, 0.160, 0.924, 0.873 },
             new[] { 5.958, 0.165, 0.112, 0.614, 0.242, 0.931, 0.874 },
-            new[] { 5.879, 0.158, 0.103, 0.884, 0.238, 0.948, 0.880 },
-            new[] { 7.495, 0.217, 0.040, 0.695, 0.302, 0.899, 0.931 },
+            new[] { 5.879, 0.158, 0.103, 0.884, 0.238, 0.91956, 0.880 },
+            new[] { 7.495, 0.217, 0.040, 0.695, 0.302, 0.899, 0.88445 },
             new[] { 3.257, 0.195, 0.082, 0.507, 0.321, 0.927, 0.795 },
-            new[] { 6.208, 0.156, 0.130, 0.753, 0.156, 0.951, 0.936 },
+            new[] { 6.208, 0.156, 0.130, 0.753, 0.156, 0.92247, 0.936 },
             new[] { 2.384, 0.128, 0.091, 0.599, 0.146, 0.902, 0.896 },
             /*END*/
         };
