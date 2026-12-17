@@ -227,9 +227,10 @@ namespace FormulaSim
         public double tyreSurfCap = 1500;    // J/K per axle (est.: ~1 mm of tread on two tyres)
         public double tyreSurfLink = 2000;   // W/K surface-to-carcass conduction per axle (est.: ~0.75 s time constant)
         // off the track (Adi's idea, OK'd Dec 6): grass and gravel are cooler than the asphalt (grassBelow deg C under trackTemp) and
-        // take heat from the tyre surface they roll on: W/K per axle with both tyres on it, from 15 m/s (est.: about the
-        // surface's own link to the carcass). A few seconds on the grass leave the surface ~20-30 C cooler.
-        public double grassCool = 2000, grassBelow = 15;
+        // take heat from the tyres that roll on them: W/K per axle with both tyres on it, from 15 m/s. It cools the
+        // carcass (the surface follows it), so the temperature falls gradually: ~5-7 C a second, ~15-20 C in 3 s. (Adi,
+        // Dec 17: it snapped down at once; it took 2000 W/K from the 1500 J/K surface layer, 90 -> 50 C in about 1 s.)
+        public double grassCool = 1000, grassBelow = 15;
         public double tyreSurfGrip = 0.3;    // share of the surface-carcass difference that the grip feels (0.5 made the trained AI slide off more)
         public double tyrePressF = 25, tyrePressR = 23; // psi set at blanket temperature (typical Pirelli starting pressures, est.)
         // brakes: bias migration moves the balance rearwards as the pedal is eased (front % = brakeBias - migration x
@@ -1384,10 +1385,10 @@ namespace FormulaSim
                         // two nodes: sliding heats the thin surface layer, which passes the heat to the carcass;
                         // air and road cool the carcass as before
                         double qF = c.tyreSurfLink * fs * (tyreSF - tyreTF), qR = c.tyreSurfLink * (tyreSR - tyreTR);
-                        tyreSF += dt * (c.tyreHeatShare * pF - qF - gcF * (tyreSF - grassT)) / (c.tyreSurfCap * fs);
-                        tyreSR += dt * (c.tyreHeatShare * pR - qR - gcR * (tyreSR - grassT)) / c.tyreSurfCap;
-                        tyreTF += dt * (qF - fs * cool * (tyreTF - c.trackTemp)) / (c.tyreHeatCap * fs);
-                        tyreTR += dt * (qR - cool * (tyreTR - c.trackTemp)) / c.tyreHeatCap;
+                        tyreSF += dt * (c.tyreHeatShare * pF - qF) / (c.tyreSurfCap * fs);
+                        tyreSR += dt * (c.tyreHeatShare * pR - qR) / c.tyreSurfCap;
+                        tyreTF += dt * (qF - fs * cool * (tyreTF - c.trackTemp) - gcF * (tyreTF - grassT)) / (c.tyreHeatCap * fs);
+                        tyreTR += dt * (qR - cool * (tyreTR - c.trackTemp) - gcR * (tyreTR - grassT)) / c.tyreHeatCap;
                         tyreSF = Clamp(tyreSF, 20, 250); tyreSR = Clamp(tyreSR, 20, 250);
                     }
                     else

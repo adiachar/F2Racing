@@ -378,7 +378,7 @@ if (args.Length > 0 && args[0] == "grasscool")
         var parts = new List<string>();
         foreach (double gc in new[] { 0.0, new CarConfig().grassCool })
         {
-            var cfg = new CarConfig { grassCool = gc }; var car = new FormulaCar(cfg) { vx = 150 / 3.6, gear = 5 };
+            var cfg = new CarConfig { grassCool = gc }; if (Environment.GetEnvironmentVariable("GAME") == "1") cfg.tyreHeatCap *= TyreRules.HeatCapK; var car = new FormulaCar(cfg) { vx = 150 / 3.6, gear = 5 };
             car.tyreTF = car.tyreTR = cmp.opt; car.tyreSF = car.tyreSR = cmp.opt;
             var dg = SurfaceTable.Get(SurfaceType.Grass); var da = SurfaceTable.Get(SurfaceType.Asphalt);
             double K(FormulaCar f) { double g = f.tyreTF + cfg.tyreSurfGrip * (f.tyreSF - f.tyreTF), e = (g - cmp.opt) / cmp.window; return Math.Max(0.75, 1 - cfg.tyreLoss * e * e); }
@@ -388,7 +388,7 @@ if (args.Length > 0 && args[0] == "grasscool")
                 double t = i * H; bool grass = t >= 1 && t < 4;
                 for (int w = 0; w < 4; w++) { bool g = grass && (onGrass == 4 || w % 2 == 0); var d = g ? dg : da; car.SetWheelSurface(w, g ? SurfaceType.Grass : SurfaceType.Asphalt, d.mu, d.roll, d.bump); }
                 car.vx = 150 / 3.6; car.vy = 0; car.r = 0; car.Step(new CarInput(0, 0.5, 0), H);
-                if (i == 240 * 4 - 1 || i == 240 * 6 - 1 || i == 240 * 14 - 1) marks.Add($"{(i + 1) * H - 4:F0}s {car.tyreSF:F0}/{car.tyreTF:F0} C {Math.Round((K(car) - 1) * 100, 1) + 0.0:+0.0;-0.0;0.0}%");
+                if (i == 240 * 2 - 1 || i == 240 * 3 - 1 || i == 240 * 4 - 1 || i == 240 * 6 - 1 || i == 240 * 14 - 1) marks.Add($"{(i + 1) * H - 4:F0}s {car.tyreSF:F0}/{car.tyreTF:F0} C {Math.Round((K(car) - 1) * 100, 1) + 0.0:+0.0;-0.0;0.0}%");
             }
             parts.Add($"{(gc > 0 ? "on" : "off")}: {string.Join(", ", marks)}");
         }
