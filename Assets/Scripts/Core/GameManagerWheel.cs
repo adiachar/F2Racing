@@ -7,16 +7,20 @@
 //    drag); the wheel stops at the angle that gives full input. Let go and the input goes to 0 at once (as drag: the
 //    car's own steering rack brings the wheels back), and the drawn wheel springs back to centre.
 //  * The input then goes through the same ShapeSteer and AssistSteer as drag steering (ReadInput). Physics unchanged.
-//  * Drawing: one texture made once in code (no asset), one rotated DrawTexture a frame; nothing allocated per frame.
+//  * Drawing (Adi: "put our original steering itself with low opacity"): the cockpit's own F1 wheel model
+//    (SteeringWheel.cs, Resources/Wheel) is rendered ONCE into a texture by a throw-away orthographic camera, then
+//    drawn faint and rotated, one DrawTexture a frame; nothing allocated per frame. The shape made in code below only
+//    stands in if the model's shader cannot load.
 using UnityEngine;
 
 public partial class GameManager
 {
     bool wheelSteer;                                // Steering = Wheel (tilt is false then)
+    float wheelAspect = 0.62f;                      // the wheel picture's height / width
     const float WheelFull = 90f;                    // degrees of wheel for full input at 100 % sensitivity
     float wheelAng, wheelThumb, wheelShow;          // the wheel's angle (deg, + right), the thumb's angle round the hub, the drawn angle
     bool wheelGrab, shotWheelHeld; int wheelFinger = -1;   // shotWheelHeld: a screenshot draws the wheel as held (wheelang=)
-    Texture2D wheelTex;
+    Texture wheelTex;
 
     // the wheel's box: bottom left, clear of the dash (4:3 screens: it shrinks)
     Rect WheelRect
@@ -24,7 +28,7 @@ public partial class GameManager
         get
         {
             float x0 = hudL + S(4), room = Screen.width * 0.5f - S(DashW * 0.5f) - S(12) - x0;
-            float w = Mathf.Clamp(room, S(90), S(128)), h = w * 0.62f;
+            float w = Mathf.Clamp(room, S(90), S(128)), h = w * wheelAspect;
             float cx = x0 + w * 0.5f, cy = hudB - S(12) - w * 0.5f;   // half the width below the hub: a quarter turn stays on screen
             return new Rect(Mathf.Round(cx - w * 0.5f), Mathf.Round(cy - h * 0.5f), Mathf.Round(w), Mathf.Round(h));
         }
@@ -52,17 +56,59 @@ public partial class GameManager
     void DrawSteerWheel()
     {
         if (Event.current.type != EventType.Repaint) return;
-        if (wheelTex == null) wheelTex = MakeWheelTex();
+        if (wheelTex == null) { wheelTex = SnapWheelModel(); if (wheelTex == null) wheelTex = MakeWheelTex(); }
         bool held = wheelFinger >= 0 || shotWheelHeld;
         float target = held ? (shotWheelHeld ? wheelShow : wheelAng) : 0f;
         wheelShow = held ? target : Mathf.Lerp(wheelShow, 0f, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
         var r = WheelRect;
         var m = GUI.matrix; var oc = GUI.color;
         GUIUtility.RotateAroundPivot(wheelShow, r.center);
-        GUI.color = new Color(1f, 1f, 1f, held ? 0.62f : 0.32f);   // faint until a thumb is on it (Adi: very low opacity)
+        GUI.color = new Color(1f, 1f, 1f, held ? 0.72f : 0.4f);    // faint until a thumb is on it (Adi: low opacity)
         GUI.DrawTexture(r, wheelTex);
         GUI.matrix = m; GUI.color = oc;
         if (!held) TF(new Rect(r.x, r.center.y + r.width * 0.5f - S(2), r.width, S(10)), "TURN THE WHEEL", UiKit.Semi, 6.2f, new Color(1f, 1f, 1f, 0.45f), TextAnchor.MiddleCenter);
+    }
+
+    // the cockpit wheel, seen from the driver, rendered once (far below the circuit, on the cars' layer so the cars' sun
+    // lights it; only this throw-away camera looks there) into a texture with a clear background; null if it cannot
+    Texture SnapWheelModel()
+    {
+        GameObject go = null, cg = null; RenderTexture rt = null, prev = RenderTexture.active;
+        try
+        {
+            go = new GameObject("HudWheelSnap"); go.layer = LightBake.CarLayer;
+            go.transform.position = new Vector3(0f, -4000f, 0f);
+            var sw = SteeringWheel.Attach(go);
+            if (sw == null || sw.SharedMesh == null) return null;
+            go.AddComponent<MeshFilter>().sharedMesh = sw.SharedMesh;
+            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = sw.Mat; sw.Bind(mr);
+            var b = sw.SharedMesh.bounds; Vector3 ext = b.extents;
+            if (ext.x <= 0f || ext.y <= 0f) return null;
+            int w = 512, h = Mathf.Clamp(Mathf.RoundToInt(w * ext.y / ext.x), 128, 512);
+            wheelAspect = (float)h / w;
+            rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = QualitySettings.antiAliasing > 1 ? 4 : 1 };
+            cg = new GameObject("HudWheelCam"); var cam = cg.AddComponent<Camera>();
+            cam.enabled = false; cam.orthographic = true; cam.orthographicSize = ext.y * 1.04f; cam.aspect = (float)w / h;
+            cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            cam.cullingMask = 1 << LightBake.CarLayer; cam.allowHDR = false; cam.allowMSAA = rt.antiAliasing > 1;
+            Vector3 c = go.transform.TransformPoint(b.center);
+            float back = ext.z + 1f;
+            cg.transform.SetPositionAndRotation(c - go.transform.forward * back, Quaternion.LookRotation(go.transform.forward, go.transform.up)); // the driver looks at its -z face
+            cam.nearClipPlane = 0.01f; cam.farClipPlane = back + ext.z + 1f;
+            cam.targetTexture = rt; cam.Render(); cam.targetTexture = null;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "HudWheel", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 2 };
+            RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0, false); RenderTexture.active = prev;
+            tex.Apply(true, true);
+            return tex;
+        }
+        catch (System.Exception) { return null; }
+        finally
+        {
+            RenderTexture.active = prev;
+            if (rt != null) { rt.Release(); Object.Destroy(rt); }
+            if (cg != null) Object.DestroyImmediate(cg);
+            if (go != null) { var sw = go.GetComponent<SteeringWheel>(); if (sw != null && sw.Mat != null) Object.Destroy(sw.Mat); Object.DestroyImmediate(go); }
+        }
     }
 
     // a driver's-eye F1 wheel: a dark see-through body and two grips with a white outline (it reads on any background),
