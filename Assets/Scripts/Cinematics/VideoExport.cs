@@ -175,14 +175,23 @@ public static class VideoExport
         RenderTexture.active = was;
     }
 
-    // OnGUI (Repaint), around the HUD's drawing: the GUI draws into the video's picture
+    // OnGUI (Repaint), around the HUD's drawing: the GUI draws into the video's picture. The GUI's mapping is kept round it (GL.PushMatrix / PopMatrix): switching the target to the picture and back left
+    // the GUI after it mapped to the picture's size (Dec 17 WebGL shots: the menus and the saving screen at 2/3 size while
+    // a 1920 video saved on a 1280 screen)
     public static void HudBegin()
     {
         rtWas = RenderTexture.active; guiWas = GUI.matrix;
+        GL.PushMatrix();
         RenderTexture.active = frame;
         if (guiFlip) GUI.matrix = Matrix4x4.TRS(new Vector3(0f, Screen.height, 0f), Quaternion.identity, new Vector3(1f, -1f, 1f)) * guiWas;
     }
-    public static void HudEnd() { GUI.matrix = guiWas; RenderTexture.active = rtWas == frame || rtWas == scene ? null : rtWas; } // (the GUI after it goes to the screen)
+    public static void HudEnd()
+    {
+        GUI.matrix = guiWas;
+        RenderTexture.active = rtWas == frame || rtWas == scene ? null : rtWas; // (the GUI after it goes to the screen)
+        GL.PopMatrix();
+        GUI.matrix = guiWas;
+    }
 
     // OnGUI (Repaint) of the test frame, once the camera's pass has put the test picture in: a white box in the top right
     // quarter drawn by the GUI (the picture has the top left). false: not yet (the camera has not drawn since Attach)
