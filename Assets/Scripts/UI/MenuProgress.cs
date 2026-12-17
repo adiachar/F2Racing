@@ -46,9 +46,9 @@ public sealed partial class MenuUI
         UiKit.Text(new Rect(x, y, w, U(26)), o.xpGainStr, UiKit.HeavyItalic, 20f, UiKit.Fg);
         if (up)
         {
-            float p = Mathf.Clamp01((Time.unscaledTime - lvlUpAt) / 0.4f), tw = UiKit.StampWidth("LEVEL UP", 8.5f);
+            float p = Mathf.Clamp01((Time.unscaledTime - lvlUpAt) / 0.4f), tw = UiKit.StampWidth(RewardLabel(o.levelBefore, lvl), 8.5f);
             var tag = UiKit.Scale(new Rect(x + w - tw, y + U(4), tw, U(18)), 1f + 0.3f * (1f - UiKit.EaseOut(p)));
-            UiKit.Stamp(tag, "LEVEL UP", UiKit.Chosen, UiKit.Fg, 8.5f);
+            UiKit.Stamp(tag, RewardLabel(o.levelBefore, lvl), UiKit.Chosen, UiKit.Fg, 8.5f);
         }
         else if (k >= 1f) UiKit.Text(new Rect(x, y, w, U(26)), o.xpAfterStr, UiKit.Body, 9f, UiKit.InkMuted, TextAnchor.MiddleRight);
         y += U(27);
@@ -134,6 +134,13 @@ public sealed partial class MenuUI
     const float RvDrIn = 2.1f, RvDrCount = 2.4f, RvDrDur = 1.0f;
 
     // the results page; with the reveal first when there is a race outcome to show
+    static string RewardLabel(int from, int to)
+    {
+        if (from < RankedLevel && to >= RankedLevel) return "RANKED + KIT";
+        for (int i = PlayerKit.Count - 1; i >= PlayerHelmet.Swatches.Length; --i)
+            if (from < PlayerKit.Required(i) && to >= PlayerKit.Required(i)) return "NEW KIT";
+        return "LEVEL UP";
+    }
     public void OpenResults(bool withReveal)
     {
         page = Page.Results; navDir = 1; GUIUtility.keyboardControl = 0;
@@ -282,11 +289,11 @@ public sealed partial class MenuUI
         if (lvl < Progression.MaxLevel) UiKit.Text(new Rect(colM + wM * 0.5f, by + bh + U(3), wM * 0.5f, U(14)), Progression.LevelNames[lvl + 1], UiKit.Body, 9f, UiKit.InkSub, TextAnchor.MiddleRight);
         if (crossed)
         {
-            float tw = UiKit.StampWidth("LEVEL UP", 10f);
+            float tw = UiKit.StampWidth(RewardLabel(o.levelBefore, lvl), 10f);
             var c = new Vector2(colM + wM - tw * 0.5f, by - U(15));
             Burst(c, sinceCross / 0.8f, UiKit.Fg);
             var tag = UiKit.Scale(new Rect(c.x - tw * 0.5f, c.y - U(10), tw, U(20)), 1f + 0.55f * (1f - UiKit.EaseOut(sinceCross / 0.35f)));
-            UiKit.Stamp(tag, "LEVEL UP", UiKit.Chosen, UiKit.Fg, 10f);
+            UiKit.Stamp(tag, RewardLabel(o.levelBefore, lvl), UiKit.Chosen, UiKit.Fg, 10f);
         }
         UiKit.PopAlpha();
         // where it came from, one line at a time

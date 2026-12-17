@@ -229,9 +229,9 @@ public static class Story
         }
         else
         {
-            l.Add(S(C(kicker, "The road continues.", "Lena: ‘We learned more this year than in the last three. Next year, we use it.’", "P" + rank), StoryCard.SDebrief));
-            l.Add(MateSays("Next year it's us. Both cars, all season."));
-            l.Add(Msg(StoryCard.Mia, "Grandpa lost too, sometimes. He never stopped. Neither will you."));
+            l.Add(S(C(kicker, "The road continues.", "Lena: ‘I’ve put both your fastest laps side by side. Come see where we can gain.’", "P" + rank), StoryCard.SDebrief));
+            l.Add(MateSays("First morning back, follow me. Second run, we swap."));
+            l.Add(Msg(StoryCard.Mia, "Your poster’s still up. I even straightened it. A little."));
         }
         return l;
     }

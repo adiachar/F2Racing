@@ -32,7 +32,7 @@ public sealed partial class MenuUI
     {
         float age = Time.unscaledTime - homeT0;
         if (age > 2f) return UiKit.Enter(KeyHome, n);
-        return UiKit.EaseOut((age - 0.06f * n - 0.05f) / 0.6f);
+        return UiKit.EaseOut((age - 0.032f * n - 0.02f) / 0.38f);
     }
 
     // the home page's strings: rebuilt when the mode, circuit, race length, weather, time, season or profile changes
@@ -48,7 +48,7 @@ public sealed partial class MenuUI
         bool running = Season.Active && !Season.Over;
 
         homeNext = "Next  ·  " + (mode == ModeChampionship ? (running ? "Career  ·  round " + (sd.round + 1) : "Career") : ModeNames[mode]);
-        homeRace = mode == ModeChampionship ? (Season.Active ? "Continue career" : "Start career") : mode == ModePractice ? "Practice" : "Race";
+        homeRace = mode == ModeChampionship ? (Season.Active ? "Continue career" : "Start career") : mode == ModePractice ? "Practice" : mode == ModeWeekend ? "Weekend" : "Quick race";
         string wx = Weather.ChoiceName + "  ·  " + TimeOfDay.Names[Mathf.Clamp(TimeOfDay.Index, 0, TimeOfDay.Names.Length - 1)];
         homeMap = -1;
         if (mode == ModeChampionship)
@@ -62,7 +62,7 @@ public sealed partial class MenuUI
             else
             {
                 homeName = Season.Over ? "SEASON COMPLETE" : "NEW CAREER";
-                homeInfo = Season.Over ? "Season " + sd.seasonNo + "\nNext season" : "A rookie, a promise,\na nemesis";
+                homeInfo = Season.Over ? "Season " + sd.seasonNo + "\nNext season" : "Your rookie season\nstarts here";
             }
         }
         else
@@ -82,7 +82,7 @@ public sealed partial class MenuUI
         {
             int m = homeTiles[i];
             homeTileSub[i] = m == ModeChampionship ? (running ? "Round " + (sd.round + 1) + " of " + Season.Rounds + (sd.results.Count > 0 ? "  ·  P" + Season.Rank(0) : "") : Season.Over ? "Season complete" : "New career")
-                           : m == ModePractice ? "Lap records  ·  ghost" : m == ModeWeekend ? "Quali + race" : "Straight to the grid";
+                           : m == ModePractice ? "Beat your ghost" : m == ModeWeekend ? "Qualify and race" : "Straight to the grid";
         }
     }
 
@@ -92,7 +92,7 @@ public sealed partial class MenuUI
         var f = Masthead(UiKit.NavPlay);
         HomeStrings(map);
         if (homeT0 < 0f) homeT0 = Time.unscaledTime;
-        if (Time.unscaledTime - homeT0 < 2f) UiKit.Busy(0.1f);
+        if (Time.unscaledTime - homeT0 < 0.65f) UiKit.Busy(0.1f);
         UiKit.Opened(KeyHome);
         float y0 = f.safe.y, x0 = f.x0, x1 = f.x1;
         var ch = Choice.None;
@@ -114,7 +114,7 @@ public sealed partial class MenuUI
         float lw = Mathf.Min(U(262), f.w * 0.32f);
         float e0 = Intro(0);
         UiKit.PushAlpha(e0);
-        var block = UiKit.Slide(new Rect(x0 + U(3), y0 + U(62), lw, U(196)), e0, -34f);
+        var block = UiKit.Slide(new Rect(x0 + U(3), y0 + U(62), lw, U(196)), e0, -18f);
         bool hitDriver = DriverBlock(block, y0, true);
         UiKit.PopAlpha();
         if (cardHit) { cardHit = false; cardFromDriver = false; GoPage(Page.Card); }
@@ -124,9 +124,9 @@ public sealed partial class MenuUI
         float rw = Mathf.Min(U(260), f.w * 0.33f);
         float e1 = Intro(1);
         UiKit.PushAlpha(e1);
-        var card = UiKit.Slide(new Rect(x1 - U(6) - rw, y0 + U(72), rw, U(154)), e1, 34f);
+        var card = UiKit.Slide(new Rect(x1 - U(6) - rw, y0 + U(72), rw, U(154)), e1, 18f);
         if (RankedCard(card)) MpMenu.OpenRanked();   // (Dec 13: Ranked takes the next-race card's place; the track is TrackLine above RACE)
-        if (ChallengeChip(UiKit.Slide(new Rect(card.x, card.yMax + U(8), card.width, U(38)), e1, 34f))) GoPage(Page.Challenges);
+        if (ChallengeChip(UiKit.Slide(new Rect(card.x, card.yMax + U(8), card.width, U(38)), e1, 18f))) GoPage(Page.Challenges);
         UiKit.PopAlpha();
 
         // ---- the driver in the middle of the empty space (Adi, Dec 10: "slightly to the right"): between where the block's
@@ -139,14 +139,14 @@ public sealed partial class MenuUI
         studio.Spin(new Rect(block.xMax + U(8), f.head + U(4), card.x - U(8) - block.xMax - U(8), ty - U(8) - f.head - U(4)));
 
         // ---- the tiles (the modes RACE does not start) and RACE, the one coloured block
-                float lx = bx0;
+        float lx = bx0;
         for (int i = 0; i < 3; i++)
         {
             int m = homeTiles[i];
             float w = Mathf.Max(U(141), UiKit.TileWidth(ModeNames[m], homeTileSub[i], th)) * tk;
             float ei = Intro(2 + i);
             UiKit.PushAlpha(ei);
-            bool tHit = UiKit.Tile(UiKit.Rise(new Rect(lx, ty, w, th), ei, 18f), ModeIcon(m), ModeNames[m], homeTileSub[i]);
+            bool tHit = UiKit.Tile(UiKit.Rise(new Rect(lx, ty, w, th), ei, 10f), ModeIcon(m), ModeNames[m], homeTileSub[i]);
             UiKit.PopAlpha();
             if (tHit)
             {
@@ -158,7 +158,7 @@ public sealed partial class MenuUI
         float er = Intro(5);
         UiKit.PushAlpha(er);
         if (TrackLine(new Rect(race.x, race.y - U(20), race.width, U(15)))) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepCircuit, 1); }
-        bool raceHit = UiKit.BlackButton(UiKit.Rise(race, er, 18f), homeRace, 18.8f);
+        bool raceHit = UiKit.BlackButton(UiKit.Rise(race, er, 10f), homeRace, 18.8f);
         UiKit.PopAlpha();
         if (raceHit) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepTeam, 1); } // the career: straight to its hub; else the last step (car, team, Start; Back = Setup)
 

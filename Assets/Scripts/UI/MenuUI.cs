@@ -131,13 +131,13 @@ public sealed partial class MenuUI
     }
 
     // facts the track data does not carry (official figures)
-    static string Country(string id) => id switch
+    internal static string Country(string id) => id switch
     {
         "monaco" => "Riviera", "spa" => "Belgium", "monza" => "Italy", "silverstone" => "Great Britain", "suzuka" => "Japan",
         "austin" => "United States", "budapest" => "Hungary", "catalunya" => "Spain", "spielberg" => "Austria", "zandvoort" => "Netherlands",
         _ => "Test circuit",
     };
-    static int Turns(string id) => id switch
+    internal static int Turns(string id) => id switch
     {
         "monaco" => 19, "spa" => 23, "monza" => 12, "silverstone" => 17, "suzuka" => 23, "austin" => 20, "budapest" => 15,
         "catalunya" => 15, "spielberg" => 11, "zandvoort" => 17, _ => 0,
@@ -294,6 +294,7 @@ public sealed partial class MenuUI
             case Page.Card: if (cardFromDriver) GoPage(Page.Driver); else GoHome(); break;
             case Page.Driver: case Page.Results: case Page.Challenges: case Page.Downloads: GoHome(); break;
             case Page.Multi: GoPlay(StepMode, -1); break;
+            case Page.Customize: if (revisitKit) { PlayerPrefs.Save(); revisitKit = false; GoPage(Page.Driver); } break;
             case Page.Helmet: GoPage(Page.Driver); break;
             case Page.Season: season.Back(); break; // story cards, contract, full tables, then Home (SeasonUI.cs)
         }
@@ -303,7 +304,7 @@ public sealed partial class MenuUI
     Matrix4x4 navMatrix;
     void BeginNav()
     {
-        float t = UiKit.EaseOut(UiKit.Since(KeyNav) / 0.3f);
+        float t = UiKit.EaseOut(UiKit.Since(KeyNav) / 0.22f);
         navMatrix = GUI.matrix;
         GUI.matrix = Matrix4x4.Translate(new Vector3(U(36) * navDir * (1f - t), 0f, 0f)) * navMatrix;
         UiKit.PushAlpha(0.15f + 0.85f * t);

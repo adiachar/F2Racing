@@ -17,10 +17,10 @@ K = math.tan(math.radians(8.0))
 SS = 4
 # (x, y, w, h, source, focus x, focus y, crop (l, t, r, b) in source fractions, fade)
 CELLS = [
-    (0,    0,   493, 380, 'mode-quick.jpg',    0.50, 0.55, (0, 0, 1, 1), 'down'),
-    (494,  0,   493, 380, 'mode-weekend.jpg',  0.30, 0.45, (0, 0, 1, 1), 'down'),
-    (988,  0,   493, 380, 'mode-champ.jpg',    0.45, 0.60, (0, 0, 1, 1), 'down'),
-    (1482, 0,   493, 380, 'mode-practice.jpg', 0.50, 0.35, (0, 0, 1, 1), 'down'),
+    (0,    0,   493, 380, 'mode-weekend.jpg',  0.38, 0.50, (0, 0.11, 0.92, 0.96), 'down'),
+    (494,  0,   493, 380, 'mode-champ.jpg',    0.46, 0.50, (0.1, 0.1, 1, 0.97), 'down'),
+    (988,  0,   493, 380, 'x-trophy.jpg',      0.52, 0.50, (0, 0, 1, 1), 'down'),
+    (1482, 0,   493, 380, 'x-cockpit.jpg',     0.50, 0.40, (0, 0, 1, 0.92), 'down'),
     (0,    384, 760, 390, 'x-start.jpg',   0.50, 0.45, (0, 0, 1, 1), 'down'),
     (764,  384, 1000, 260, 'x-trophy.jpg', 0.50, 0.30, (0, 0, 0.995, 1), 'left'),
     (0,    778, 600, 244, 'x-cockpit.jpg', 0.50, 0.60, (0, 0, 1, 1), 'left'),

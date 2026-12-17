@@ -281,7 +281,7 @@ public final class RaceExport
             if (b != null && bi.size > 0 && (bi.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0)
             {
                 b.position(bi.offset); b.limit(bi.offset + bi.size);
-                if (muxing) { mux.writeSampleData(audio ? aTrack : vTrack, b, bi); wrote = true; }
+                if (muxing) { mux.writeSampleData(audio ? aTrack : vTrack, b, bi); if (!audio) wrote = true; }
                 else
                 {
                     // before the file starts: kept until the other encoder has said what it makes
@@ -299,7 +299,7 @@ public final class RaceExport
     static void startMux()
     {
         mux.start(); muxing = true;
-        for (Early e : early) { mux.writeSampleData(e.audio ? aTrack : vTrack, e.data, e.bi); wrote = true; }
+        for (Early e : early) { mux.writeSampleData(e.audio ? aTrack : vTrack, e.data, e.bi); if (!e.audio) wrote = true; }
         early.clear();
     }
 
@@ -322,7 +322,8 @@ public final class RaceExport
                     acodec.queueInputBuffer(j, 0, 0, aNext, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
                 }
                 drain(true); drainAudio(true);
-                ok = muxing && wrote;
+                // An encoder timeout is not a completed MP4, even when some frames were written.
+                ok = muxing && wrote && vEnded && (acodec == null || aEnded);
             }
             catch (Exception e) { Log.w(TAG, "finish: " + e); }
             ok = close(ok);
@@ -357,16 +358,20 @@ public final class RaceExport
             try { acodec.stop(); } catch (Exception e) { }
             try { acodec.release(); } catch (Exception e) { }
         }
-        if (pfd != null) try { pfd.close(); } catch (Exception e) { }
+        if (pfd != null) try { pfd.close(); } catch (Exception e) { keep = false; }
         try
         {
-            if (uri != null)
+            if (uri == null) keep = false;
+            if (keep)
             {
-                if (keep) { ContentValues cv = new ContentValues(); cv.put(MediaStore.Video.Media.IS_PENDING, 0); cr.update(uri, cv, null, null); }
-                else cr.delete(uri, null, null);
+                ContentValues cv = new ContentValues();
+                cv.put(MediaStore.Video.Media.IS_PENDING, 0);
+                keep = cr.update(uri, cv, null, null) == 1;
             }
         }
         catch (Exception e) { Log.w(TAG, "gallery: " + e); keep = false; }
+        if (!keep && uri != null) try { cr.delete(uri, null, null); }
+        catch (Exception e) { Log.w(TAG, "pending file cleanup: " + e); }
         mux = null; codec = null; acodec = null; pfd = null; uri = null; muxing = false; early.clear();
         return keep;
     }

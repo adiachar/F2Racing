@@ -36,7 +36,7 @@ void FoliageVert(float4 wp, float3 col, float swayW, float phase, float sway, in
     // colour drift inside a crown, in ~2.5 m patches of the (unswayed) position: yellower and bluer clumps, a
     // little lighter and darker, so a crown is not one flat green (per vertex: no cost per pixel)
     float hv = frac(sin(dot(floor(wp.xyz * 0.4), float3(12.9898, 78.233, 37.719))) * 43758.5453);
-    half3 drift = lerp(half3(0.93, 0.99, 1.08), half3(1.09, 1.04, 0.86), (half)hv) * (half)(0.92 + 0.16 * frac(hv * 7.31));
+    half3 drift = lerp(half3(0.92, 0.98, 1.09), half3(1.06, 1.02, 0.90), (half)hv) * (half)(0.95 + 0.10 * frac(hv * 7.31));
     // two sines at unrelated rates per tree (phase), plus a slow gust travelling across the land
     float t = _Time.y * _Wind.w + phase;
     float gust = 0.6 + 0.4 * sin(_Time.y * 0.35 + wp.x * 0.013 + wp.z * 0.009);
@@ -64,8 +64,8 @@ half3 Shade (fixed4 t, half4 col)
     half thin = saturate(dot(t.rgb, half3(0.3, 0.59, 0.11)) * 7.0 - 0.15);
     float rim = saturate((1.0 - (float)t.a) * 2.5);                 // 1 at a clump's outline .. 0 inside it
     float b = (float)col.a;
-    half glow = (half)(b * (0.45 * (float)thin + 1.4 * rim * (0.5 + 0.5 * (float)thin)));
-    half dim = (half)(1.0 - 0.22 * b);
+    half glow = (half)(b * (0.45 * (float)thin + 1.18 * rim * (0.5 + 0.5 * (float)thin)));
+    half dim = (half)(1.0 - 0.26 * b);
     return t.rgb * (col.rgb * dim + _Trans.rgb * glow);
 }
 
@@ -86,7 +86,7 @@ half4 FoliageFragHi(v2f i)
     // crawling), no extra read; the solid interior (alpha near 1) is untouched. Floats: no compares.
     float mid = saturate(tpp - 1.0) * saturate(3.0 - tpp * 0.08); // from ~2 texels per pixel, gone at the far LODs
     float lum = saturate(dot((float3)t.rgb, float3(0.3, 0.59, 0.11)) * 4.0);
-    float cut = _Cutoff + (0.62 - lum) * 0.34 * mid;
+    float cut = _Cutoff + (0.62 - lum) * 0.40 * mid;
     // alpha sharpened to a one-pixel ramp centred on the cut-off: the coverage of each MSAA sample
     float a = (t.a - cut) / max(fwidth((float)t.a), 0.0001) + 0.5; // (float: clip() is a compare)
     clip(a);

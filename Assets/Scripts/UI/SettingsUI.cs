@@ -583,12 +583,12 @@ public sealed class SettingsUI
         UiKit.Slant(r, Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), sk);
         if (photo && r.height * 600f / 244f <= r.width * 0.92f) UiKit.PhotoRight(r, UiKit.PhotoCamera, 0.9f);   // narrow: no picture over the name
         float iw = r.width - UiKit.SlantW(r.height, sk) - S(24);
-        float gs = Mathf.Min(S(22), r.height * 0.22f), gy = r.y + S(14);
-        UiKit.Glyph(new Rect(Lean(r, gy + gs * 0.5f) + S(14), gy, gs, gs), tabGlyph[t], UiKit.Fg);
+        float gs = Mathf.Min(S(27), r.height * 0.25f), gy = r.y + S(14);
+        UiKit.Glyph(new Rect(Lean(r, gy + gs * 0.5f) + S(14), gy, gs, gs), tabGlyph[t], Color.Lerp(UiKit.Fg, UiKit.Team, p));
         UiKit.Icon(new Rect(r.xMax - UiKit.SlantW(S(20), sk) - S(22), r.y + S(14), S(9), S(9)), UiKit.IconChevR, UiKit.InkSub);
         float ty = r.yMax - S(42), lw0 = photo ? Mathf.Min(iw, r.width * 0.45f) : iw;
-        UiKit.Text(new Rect(Lean(r, ty + S(9)) + S(13), ty, lw0 + S(6), S(18)), tabUpper[t], UiKit.HeavyItalic, UiKit.Fit(tabUpper[t], UiKit.HeavyItalic, 12.5f, lw0, 8f), UiKit.Fg);
-        UiKit.Text(new Rect(Lean(r, ty + S(25)) + S(14), ty + S(18), lw0, S(14)), tabSum[t], UiKit.Body, UiKit.Fit(tabSum[t], UiKit.Body, 8.2f, lw0, 6f), UiKit.InkSub);
+        UiKit.Text(new Rect(Lean(r, ty + S(9)) + S(13), ty, lw0 + S(6), S(18)), tabUpper[t], UiKit.HeavyItalic, UiKit.Fit(tabUpper[t], UiKit.HeavyItalic, 13.5f, lw0, 8f), UiKit.Fg);
+        UiKit.Text(new Rect(Lean(r, ty + S(25)) + S(14), ty + S(18), lw0, S(14)), tabSum[t], UiKit.Body, UiKit.Fit(tabSum[t], UiKit.Body, 9.4f, lw0, 6f), UiKit.InkSub);
         return hit;
     }
 
@@ -666,7 +666,7 @@ public sealed class SettingsUI
         {
             // grey slanted chips; the chosen one black (an Off / On toggle's Off dark grey) and sliding
             bool toggle = n == 2 && it.options[0] == OffOnNames[0] && it.options[1] == OffOnNames[1];
-            float pos = UiKit.Smooth(id ^ 0x1C000000, sel, 60f), ch = S(32), cy0 = r.center.y - ch * 0.5f;
+            float pos = UiKit.Smooth(id ^ 0x1C000000, sel, 32f), ch = S(32), cy0 = r.center.y - ch * 0.5f;
             for (int k = 0; k < n; k++) UiKit.Slant(new Rect(r.x + k * (sw + gap), cy0, sw, ch), UiKit.Chip);
             Color selC = UiKit.Chosen; // the chosen chip raised grey
             UiKit.Slant(new Rect(r.x + pos * (sw + gap), cy0, sw, ch), selC);

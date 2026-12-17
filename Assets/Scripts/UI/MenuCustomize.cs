@@ -32,7 +32,7 @@ public sealed partial class MenuUI
     static readonly string[] CatGlyphName = { "suit", "helmet", "visor", "glove", "boot" };
     static readonly int[] CatFocus = { 0, 1, 1, 2, 3 };
     static readonly int[] catGlyph = { -2, -2, -2, -2, -2 };
-    int custCat; float custCatT = -9f;
+    bool revisitKit; int custCat; float custCatT = -9f;
 
     // ---- the current choice of a category, as a name and a colour (for the rail)
     string CatValue(int c)
@@ -54,8 +54,8 @@ public sealed partial class MenuUI
             case CatSuit: return liv.primary;
             case CatHelmet: { int hs = HelmetStyleIndex(PlayerHelmet.Choice); return hs == 0 ? liv.primary : PlayerHelmet.Swatches[PlayerHelmet.Swatch(0)]; }
             case CatVisor: return PlayerHelmet.VisorColor(PlayerHelmet.Visor, true);
-            case CatGloves: return PlayerKit.Gloves < 0 ? liv.primary : PlayerHelmet.Swatches[PlayerKit.Gloves];
-            default: return PlayerKit.Boots < 0 ? liv.primary : PlayerHelmet.Swatches[PlayerKit.Boots];
+            case CatGloves: return PlayerKit.Gloves < 0 ? liv.primary : PlayerKit.Colour(PlayerKit.Gloves);
+            default: return PlayerKit.Boots < 0 ? liv.primary : PlayerKit.Colour(PlayerKit.Boots);
         }
     }
 
@@ -69,7 +69,7 @@ public sealed partial class MenuUI
         if (catGlyph[0] == -2) for (int i = 0; i < CatCount; i++) catGlyph[i] = UiKit.GlyphIndex(CatGlyphName[i]);
         float now = Time.unscaledTime, age = UiKit.Opened("custom");
         var f = UiKit.PaperFrame(72f);
-        UiKit.Masthead(f, UiKit.NavNone, false, "Your driver");
+        UiKit.Masthead(f, UiKit.NavNone, false, revisitKit ? "Wardrobe" : "Your driver");
 
         // ---- layout: the rail (left), the options (right), the driver between them
         float railW = Mathf.Clamp(f.w * 0.21f, U(150), U(186));
@@ -85,7 +85,7 @@ public sealed partial class MenuUI
         float gap = U(7), ih = Mathf.Min(U(50), (rail.height - (CatCount - 1) * gap) / CatCount);
         for (int c = 0; c < CatCount; c++)
         {
-            float e = UiKit.EaseOut((age - 0.05f - 0.05f * c) / 0.45f);
+            float e = UiKit.EaseOut((age - 0.02f - 0.035f * c) / 0.31f);
             var r = UiKit.Slide(new Rect(rail.x, rail.y + c * (ih + gap), rail.width, ih), e, -26f);
             UiKit.PushAlpha(e);
             if (RailItem(r, c, c == custCat) && c != custCat) { custCat = c; custCatT = now; }
@@ -118,12 +118,13 @@ public sealed partial class MenuUI
         UiKit.PopAlpha();
 
         // ---- Next / Done
-        bool last = custCat == CatCount - 1;
+        bool last = revisitKit || custCat == CatCount - 1;
         string label = last ? "Done" : "Next";
         float bw = Mathf.Min(UiKit.BlackButtonWidth(label, 18f) + U(24), pw);
         if (UiKit.BlackButton(new Rect(pr.xMax - bw, f.actY - U(23), bw, U(46)), label, 18f))
         {
             if (!last) { custCat++; custCatT = now; }
+            else if (revisitKit) { PlayerPrefs.Save(); revisitKit = false; GoPage(Page.Driver); }
             else { PlayerPrefs.SetInt("customDone", 1); PlayerPrefs.Save(); GoHome(); }
         }
         if (!last && UiKit.Link(new Rect(pr.xMax - bw - U(96), f.actY - U(23), U(86), U(46)), "Finish", null, true, 11f, TextAnchor.MiddleRight))
@@ -240,6 +241,7 @@ public sealed partial class MenuUI
     }
 
     // gloves or boots: "Match suit" as a wide card, then the twelve colours
+    static readonly string[] KitLock = { "L2", "L4", "L7", "L10", "L25", "L40" };
     void KitSwatches(Rect a, bool gloves)
     {
         int cur = gloves ? PlayerKit.Gloves : PlayerKit.Boots;
@@ -255,14 +257,23 @@ public sealed partial class MenuUI
         if (hitM && !onM) { if (gloves) PlayerKit.SetGloves(-1); else PlayerKit.SetBoots(-1); restyleDue = true; }
 
         int n = PlayerKit.Count, cols = 6;
-        float top = mr.yMax + U(16), cw = a.width / cols, d = Mathf.Min(U(36), cw - U(14)), rh = d + U(14);
+        float top = mr.yMax + U(8), cw = a.width / cols;
+        float rh = Mathf.Min(U(42), (a.yMax - top - U(18)) / 3f), d = Mathf.Min(rh - U(6), cw - U(10));
+        MenuProfile.Load();
         for (int i = 0; i < n; i++)
         {
-            var c = PlayerHelmet.Swatches[i];
+            var c = PlayerKit.Colour(i);
             var r = new Rect(a.x + (i % cols) * cw + (cw - d) * 0.5f, top + (i / cols) * rh, d, d);
             bool on = i == cur;
+            int level = PlayerKit.Required(i);
+            if (MenuProfile.Level < level)
+            {
+                UiKit.Slant(r, Color.Lerp(UiKit.Chip, c, 0.26f));
+                UiKit.Text(r, KitLock[i - PlayerHelmet.Swatches.Length], UiKit.Heavy, 8f, UiKit.Fg, TextAnchor.MiddleCenter);
+                continue;
+            }
             if (Swatch(r, c, Color.Lerp(c, Color.black, 0.25f), on) && !on) { if (gloves) PlayerKit.SetGloves(i); else PlayerKit.SetBoots(i); restyleDue = true; }
         }
-        if (cur >= 0) UiKit.Text(new Rect(a.x, top + 2f * rh + U(2), a.width, U(14)), PlayerKit.Name(cur), UiKit.Heavy, 9f, UiKit.Fg);
+        UiKit.Text(new Rect(a.x, top + 3f * rh, a.width, U(14)), cur < 0 ? (gloves ? "Earn suit trims by levelling up" : "Level up for new colours") : PlayerKit.Name(cur), UiKit.Heavy, 9f, UiKit.Fg);
     }
 }

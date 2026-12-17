@@ -34,6 +34,7 @@ public static class Downloads
         public abstract void Hold();      // stops for now, keeps what is done (the next Begin carries on)
         public abstract void Abort();     // cancelled: what it made is removed, its memory freed
         public virtual bool CanHold => true;
+        public virtual bool CanCancel => true;
         // it waits for the player's tap on Resume (a race's video after another race: Resume loads its circuit again)
         public virtual bool WantsTap => false;
         public virtual void Resumed() { }  // Resume tapped (after held is cleared)
@@ -130,7 +131,7 @@ public static class Downloads
     }
     public static void Cancel(Item it)
     {
-        if (it == null || it.Finished) return;
+        if (it == null || it.Finished || !it.CanCancel) return;
         if (it == working) { it.Hold(); working = null; }
         it.Abort(); it.state = State.Cancelled; it.note = "Cancelled"; it.seen = true;
         Version++;

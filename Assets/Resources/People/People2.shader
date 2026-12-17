@@ -50,7 +50,7 @@ Shader "F2/People2"
                 float rg = v.color.r * 255.0;
                 float isV = (rg > 15.5 && rg < 16.5) ? 1.0 : 0.0;
                 o.acc = _Pal[isV > 0.5 ? 0 : (int)(v.color.g * 255.0 + 0.5)].rgb;
-                float3 n = normalize(UnityObjectToWorldNormal(v.normal));
+                float3 n = UnityObjectToWorldNormal(v.normal);
                 float3 wp = mul(unity_ObjectToWorld, v.vertex).xyz;
                 float3 L = normalize(_WorldSpaceLightPos0.xyz);
                 float3 V = normalize(_WorldSpaceCameraPos.xyz - wp);
@@ -65,8 +65,8 @@ Shader "F2/People2"
                 o.pal = pal.rgb;
                 o.hm = (rg > 13.5 && rg < 15.5) ? 1.0 : 0.0;
                 o.hv = float3(v.color.b, v.color.g, isV);
-                o.lit = diff * _LightColor0.rgb + amb * 1.1;
-                o.add = spec * _LightColor0.rgb + refl + fr * 0.06 * amb; // (+ a faint sheen at grazing angles: cloth, skin)
+                o.lit = diff * _LightColor0.rgb + amb * 0.98;
+                o.add = spec * _LightColor0.rgb + refl + fr * 0.045 * amb; // (+ a faint sheen at grazing angles: cloth, skin)
                 UNITY_TRANSFER_FOG(o, o.pos);
                 return o;
             }

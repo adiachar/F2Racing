@@ -92,7 +92,7 @@ public sealed partial class MenuUI
         {
             bool armed = dlArmed == it.id && Time.unscaledTime - dlArmedT < 3f;
             var cancel = new Rect(xr - bw, by, bw, bh);
-            if (UiKit.InkButton(cancel, armed ? "Sure?" : "Cancel", armed ? "tap again" : null, 10.5f, true, armed))
+            if (it.CanCancel && UiKit.InkButton(cancel, armed ? "Sure?" : "Cancel", armed ? "tap again" : null, 10.5f, true, armed))
             {
                 if (armed) { dlArmed = -1; Downloads.Cancel(it); changed = true; }
                 else { dlArmed = it.id; dlArmedT = Time.unscaledTime; }

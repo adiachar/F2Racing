@@ -124,9 +124,9 @@ public partial class GameManager
         struct Shot { public K k; public float t0, dur; public Cap cap; public int arg; }
 
         // timings (s)
-        const float DFlyCorner = 2.4f, DFlyGrid = 2.6f, DGarage = 2.2f, DGridWalk = 2.8f, DEdge = 4.4f, DCockpit = 3.8f;
-        const float DFlyPits = 3.0f, DVig = 2.6f, DBoxWalk = 3.2f, DWalk2 = 2.0f, DLaneOut = 5.0f, DPlayerOut = 4.6f; // (full, with a pit lane)
-        const float WalkV = 1.55f;          // m/s, the garage walk at most
+        const float DFlyCorner = 3.6f, DFlyGrid = 2.6f, DGarage = 2.2f, DGridWalk = 2.8f, DEdge = 4.4f, DCockpit = 3.8f;
+        const float DFlyPits = 3.6f, DVig = 2.6f, DBoxWalk = 3.2f, DWalk2 = 2.0f, DLaneOut = 5.0f, DPlayerOut = 4.6f; // (full, with a pit lane)
+        const float WalkV = 1.38f;          // m/s, the garage walk at most
         const float TvMain = 2.4f, Handover = 1.6f;
         const float Ign = 1.1f;             // ignition, from the start of the onboard shot
         const float DipHalf = 0.28f;        // the dip to black between the cockpit edge (or the climb in) and the onboard
@@ -203,7 +203,7 @@ public partial class GameManager
         FilmActor vD, vE; People.Blobs vBlob;        // the rival driver (helmet on), his race engineer (headset)
         // his own crew, lined up at the garage front (PitGarage's film spots): they watch him walk out to his car
         FilmActor[] own; People.Blobs ownBlob; Vector3[] ownAt; float[] ownFold; bool ownShown;
-        CarModel vCar; SkinnedMeshRenderer vCarDm;   // the stand-in car (the player's light car, its driver switched off)
+        CarModel vCar;    // the stand-in car (the player's light car, its driver switched off)
         Vector3 vO, vF, vS; float vSide;             // the stand-in car: ground point, forward, the side he stands on (towards the fast lane); +1 = its right
         // the run down the grid (GridRun): the car in each slot (-1 the player), the name tags (built once)
         int[] slotCar; string[] tagName, tagPos; Color[] tagCol; float[] tagW, tagPW; float tagWFor = -1f;
@@ -268,7 +268,15 @@ public partial class GameManager
             string session = season ? "Round " + (round + 1) + "  ·  " + Season.GpNames[round]
                            : g.sessionMode == MenuUI.ModeWeekend ? "Race weekend" : "Quick race";
             string circuit = g.mapIdx >= 0 && g.mapIdx < MapNames.Length ? MapNames[g.mapIdx] : "Circuit";
-            string lenLaps = km.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " km  ·  " + g.raceLaps + " laps";
+            string lenLaps = km.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " km  ·  " + g.raceLaps + (g.raceLaps == 1 ? " lap" : " laps");
+            if (g.mapIdx >= 0 && g.mapIdx < Circuits.All.Length)
+            {
+                string id = Circuits.All[g.mapIdx].id;
+                int turns = MenuUI.Turns(id);
+                string place = MenuUI.Country(id);
+                if (!string.IsNullOrEmpty(place)) session += "  ·  " + place;
+                if (turns > 0) lenLaps += "  ·  " + turns + " turns";
+            }
             string pole = slot == 0 || g.rivals.Count == 0 ? driver : FullName(g.rivals[0].who.name);
             string poleTeam = slot == 0 || g.rivals.Count == 0 ? team : g.rivals[0].who.team;
             string gridP = "P" + (slot + 1);
@@ -637,8 +645,12 @@ public partial class GameManager
             if (vCar == null) return;
             var et = vCar.GetComponent<CarEnvTarget>(); if (et != null) Object.DestroyImmediate(et);
             CarEnv.Target = envT;
-            var dm = vCar.GetComponentInChildren<DriverModel>(true); if (dm != null) vCarDm = dm.GetComponent<SkinnedMeshRenderer>();
-            if (vCarDm != null) vCarDm.enabled = false;
+            var dm = vCar.GetComponentInChildren<DriverModel>(true); if (dm != null)
+            {
+                // All seated arms and helmet LODs belong to this root. Only the actor should be visible.
+                dm.gameObject.SetActive(false);
+            }
+            else if (vCar.helmet != null) vCar.helmet.gameObject.SetActive(false);
             vCar.gameObject.SetActive(false);
             vD = new FilmActor(new People.Rig(root.transform, People.DriverBody, People.GHelmet, "RivalDriver"), true);
             int eb = People.EngineerBodyOf(7, 0f);
@@ -659,7 +671,7 @@ public partial class GameManager
             if (vBlob != null) { vBlob.Destroy(); vBlob = null; }
             if (vD != null) { vD.rig.Destroy(); vD = null; }
             if (vE != null) { vE.rig.Destroy(); vE = null; }
-            if (vCar != null) { Object.Destroy(vCar.gameObject); vCar = null; vCarDm = null; }
+            if (vCar != null) { Object.Destroy(vCar.gameObject); vCar = null; }
         }
         // a rival's own car models hidden while the stand-in shows his (LateUpdate: after GameManager's draw loop, which
         // switches near / far on by itself), or back as that loop left them
@@ -694,7 +706,6 @@ public partial class GameManager
             var liv = g.RivalLivery(who); // (the player's team-mate: the player's livery, GameManagerMate.cs)
             vCar.SetLivery(liv); vCar.SetStripe(Weather.Stripe(g.rivals[i].tyreSet));
             vCar.gameObject.SetActive(true);
-            if (vCarDm != null) vCarDm.enabled = false;
             OutPose(i, -1f, g.rivals[i].car.cfg.wheelbase, out double x, out double y, out double h, out _, out _, out _, out _);
             vCar.Apply(x, y, h, 0, 0, 0, 0, 0);
             var tr = vCar.transform; vO = tr.position; vF = Flat(tr.forward);
@@ -704,8 +715,8 @@ public partial class GameManager
             var bt = vCar.body != null ? vCar.body : tr;
             vSide = Vector3.Dot(vS, bt.right) >= 0f ? 1f : -1f;
             vD.rig.DressDriver(liv, liv.secondary); vD.rig.Show(true); // (the helmet as on his car: shell in the second colour, the crown in the first)
-            bool talk = vigKind[vi] == VTalk;
-            vE.rig.Dress(People.OEngineer, liv, 31 + i); vE.rig.Show(talk);
+            // The same engineer also sees his driver into the car.
+            vE.rig.Dress(People.OEngineer, liv, 31 + i); vE.rig.Show(true);
             vBlob.Show(true);
         }
         void VigFrame(int vi, float lt)
@@ -754,7 +765,14 @@ public partial class GameManager
                 Vector3 gp = rg.Pelvis; float ground = GroundAt(gp, vO.y); gp.y = ground;
                 float blobA = kind == VLean ? 1f : 1f - Smooth((ct - 0.75f) / 0.35f);
                 vBlob.Set(0, gp, Flat(vO - gp), 0.45f, 0.8f, 0.72f * blobA);
-                vBlob.Set(1, gp, Vector3.forward, 0.01f, 0.01f, 0f);
+                // Stay clear of both the driver and front wheel, on the open lane side.
+                Vector3 stand = vO - vF * 1.12f + vS * 1.94f;
+                stand.y = GroundAt(stand, vO.y);
+                vE.pos = stand; vE.yaw = Yaw(Flat(vO - stand));
+                vE.look = rg.b[People.JHead].position; vE.lookW = 0.8f;
+                vE.talk = 0f; vE.nod = Smooth((lt - 0.4f) / 0.32f) * (1f - Smooth((lt - 0.8f) / 0.45f));
+                vE.Tick(lt, camP);
+                vBlob.Set(1, stand, vE.rig.tr.forward, 0.45f, 0.78f, 0.68f);
             }
             vBlob.Flush();
         }
@@ -789,9 +807,9 @@ public partial class GameManager
             }
             else
             {
-                pos = vO + vF * (2.7f - 0.3f * e) + vS * 2.2f; pos.y = GroundAt(pos, vO.y) + 2.1f - 0.15f * e;
-                Vector3 subj = vO + vF * 0.3f + vS * 0.35f + up * 0.95f;
-                fov = Fit(Mathf.Lerp(38f, 35f, e));
+                pos = vO + vF * (2.85f - 0.35f * e) - vS * 1.35f; pos.y = GroundAt(pos, vO.y) + 2.1f - 0.15f * e;
+                Vector3 subj = Vector3.Lerp(vO + up * 1.0f, vD.rig.b[People.JHead].position - up * 0.21f, 0.68f);
+                fov = Fit(Mathf.Lerp(33f, 29f, e));
                 rot = Aim(pos, subj, fov, 0f, 0f) * Shake(0.22f, 0.7f, 47.9f);
             }
         }
@@ -931,18 +949,18 @@ public partial class GameManager
                 CarFrame(out Vector3 c, out Vector3 f, out float along);
                 float wt = walkTime;
                 Vector3 b = c + f * (along + 0.05f) + outer * 1.2f;
-                Vector3 a = pits ? b + outer * Mathf.Min(gd - Vector3.Dot(b - bc, bg) + 5.2f, WalkV * (wt - 0.25f)) : c + f * (along - 4.6f) + outer * 1.95f; // (pits: from 5.2 m inside the garage)
-                float rt = T - walkStart, len = Vector3.Distance(a, b), v0 = len / (wt - 0.25f), d;
-                if (rt < wt - 0.5f) d = v0 * Mathf.Max(0f, rt);
-                else if (rt < wt) { float tau = rt - (wt - 0.5f); d = v0 * (wt - 0.5f) + v0 * (tau - tau * tau); }
+                Vector3 a = pits ? b + outer * Mathf.Min(gd - Vector3.Dot(b - bc, bg) + 5.2f, WalkV * (wt - 0.4f)) : c + f * (along - 4.6f) + outer * 1.95f; // (pits: from 5.2 m inside the garage)
+                float rt = T - walkStart, len = Vector3.Distance(a, b), v0 = len / (wt - 0.4f), d;
+                if (rt < wt - 0.8f) d = v0 * Mathf.Max(0f, rt);
+                else if (rt < wt) { float tau = rt - (wt - 0.8f); d = v0 * (wt - 0.8f) + v0 * (tau - 0.625f * tau * tau); }
                 else d = len;
                 d = Mathf.Min(d, len);
                 Vector3 pos = a + (b - a) * (d / Mathf.Max(len, 0.01f));
                 ground = GroundAt(pos, c.y); pos.y = ground;
                 Vector3 dir = b - a, face = -outer;
                 float walkYaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg, faceYaw = Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg;
-                float stop = Smooth((rt - (wt - 0.35f)) / 0.6f);
-                rig.Place(pos, Mathf.LerpAngle(walkYaw, faceYaw, Smooth((rt - (wt - 0.2f)) / 0.7f)));
+                float stop = Smooth((rt - (wt - 0.54f)) / 0.69f);
+                rig.Place(pos, Mathf.LerpAngle(walkYaw, faceYaw, Smooth((rt - (wt - 0.45f)) / 0.83f)));
                 People.Sample(People.WalkClip, d / Stride(v0) * People.Length(People.WalkClip), pa);
                 // standing at his car: the plain upright idle (the story's people's), not the menu's wide, forward-leaning
                 // stance (Adi, Dec 12: "let him stand straight, not like he is about to hit someone")
@@ -984,11 +1002,11 @@ public partial class GameManager
                         // a deep breath with it: the shoulders rise as he looks up and drop as he lets it go
                         float br = Smooth((T - (edgeEnd - 3.7f)) / 1.1f) * (1f - Smooth((T - (edgeEnd - 2.5f)) / 1.0f));
                         Turn(rig.b[People.JClavL], -3f * br, fwd); Turn(rig.b[People.JClavR], 3f * br, fwd);
-                        Quaternion back = Quaternion.AngleAxis(-5f * sky - 1.5f * br, tr.right);
+                        Quaternion back = Quaternion.AngleAxis(-1.5f * sky - 0.8f * br, tr.right);
                         rig.b[People.JSpine2].rotation = back * rig.b[People.JSpine2].rotation;
                         rig.b[People.JSpine3].rotation = back * rig.b[People.JSpine3].rotation;
                         head = rig.b[People.JHead].position;
-                        rig.LookAt(head + Flat(face) * 1.2f + Vector3.up * 0.5f, sky); // (~23 deg up)
+                        rig.LookAt(head + Flat(face) * 1.8f + Vector3.up * 0.13f, sky); // (~23 deg up)
                     }
                 }
                 // the helmet: carried in the outer hand, then on (lifted out in front, over the head and down)
@@ -1089,17 +1107,17 @@ public partial class GameManager
             float wa = w; if (People.Mocap) w *= 0.3f;
             var tr = rig.tr; Vector3 right = tr.right, fwd = tr.forward, up = tr.up;
             var b = rig.b;
-            Turn(b[People.JSpine3], 2.5f * w, right);
+            Turn(b[People.JSpine3], 1.0f * w, right);
             Turn(b[People.JClavL], 3f * w, fwd); Turn(b[People.JClavR], -3f * w, fwd);
-            Turn(b[People.JThighL], 3.5f * w, fwd); Turn(b[People.JCalfL], -3.5f * w, fwd);
-            Turn(b[People.JThighR], -3.5f * w, fwd); if (calfR >= 0) Turn(b[calfR], 3.5f * w, fwd);
+            Turn(b[People.JThighL], 1.6f * w, fwd); Turn(b[People.JCalfL], -1.6f * w, fwd);
+            Turn(b[People.JThighR], -1.6f * w, fwd); if (calfR >= 0) Turn(b[calfR], 1.6f * w, fwd);
             float br = Mathf.Sin(t * 1.5f) * w;
             Turn(b[People.JSpine3], -0.5f * br, right);
             Turn(b[People.JClavL], -0.5f * br, fwd); Turn(b[People.JClavR], 0.5f * br, fwd);
             float ws = (Mathf.Sin(t * 0.7f) + 0.35f * Mathf.Sin(t * 1.9f + 1.3f)) * 0.75f * w;
             b[People.JPelvis].position += right * (0.010f * ws);
             Turn(b[People.JPelvis], 1.3f * ws, fwd); Turn(b[People.JSpine1], -1.1f * ws, fwd);
-            Hang(true, People.Mocap ? 0.35f * wa : w, t, right, fwd, up); Hang(false, People.Mocap ? 0.35f * wa : w, t, right, fwd, up);
+            Hang(true, People.Mocap ? 0.65f * wa : w, t, right, fwd, up); Hang(false, People.Mocap ? 0.65f * wa : w, t, right, fwd, up);
         }
         static void Turn(Transform b, float deg, Vector3 axis) { b.rotation = Quaternion.AngleAxis(deg, axis) * b.rotation; }
         void Hang(bool left, float w, float t, Vector3 right, Vector3 fwd, Vector3 up)
@@ -1122,9 +1140,9 @@ public partial class GameManager
             float e = Smooth(u);
             Vector3 a = TrackAt(cornerS, out Vector3 tg, out Vector3 n, out _);
             Vector3 o = -n * cornerSign; // the outside of the bend
-            pos = a + o * (135f - 20f * e) + tg * (-75f + 50f * e); pos.y = a.y + 78f - 14f * e;
+            pos = a + o * (112f - 38f * e) + tg * (-78f + 61f * e); pos.y = a.y + 69f - 31f * e;
             pos = Above(pos, 25f);
-            fov = Fit(64f);
+            fov = Fit(Mathf.Lerp(62f, 49f, e));
             rot = Aim(pos, a + tg * 35f, fov, 0f, 0.06f) * Shake(0.22f, 0.3f, 1.7f);
         }
         // 1b. down over the back of the field onto the player's car, the drone easing to a stop behind it
@@ -1158,7 +1176,7 @@ public partial class GameManager
             lane.Pos(um + 1, lane.side * qm, out double fx, out double fy); lane.Pos(um, lane.side * (qm + 1), out double gx, out double gy);
             Vector3 m = new Vector3((float)mx, 0f, (float)my); m.y = GroundAt(m, g.model.transform.position.y);
             Vector3 f = Flat(new Vector3((float)(fx - mx), 0f, (float)(fy - my))), o = Flat(new Vector3((float)(gx - mx), 0f, (float)(gy - my)));
-            Vector3 a = m - o * 64f - f * 85f + up * 42f, b = m - o * 13f - f * 25f + up * 13f;
+            Vector3 a = m - o * 64f - f * 85f + up * 42f, b = m - o * 10f - f * 20f + up * 9f;
             pos = Above(Vector3.Lerp(a, b, e), 3f);
             fov = Fit(Mathf.Lerp(56f, 48f, e));
             rot = Aim(pos, m + o * 0.5f + up * 0.6f, fov, 0f, 0f) * Shake(0.18f, 0.4f, 5.9f);
@@ -1249,7 +1267,7 @@ public partial class GameManager
         }
         // 3a. at the cockpit edge: across the cockpit from the other side (above the halo), long lens, a slow push in
         // his look up at the sky at the cockpit edge (Rig): 0..1
-        float SkyW() => edgeEnd > 0f ? Smooth((T - (edgeEnd - 3.9f)) / 0.8f) * (1f - Smooth((T - (edgeEnd - 1.8f)) / 0.7f)) : 0f;
+        float SkyW() => edgeEnd > 0f ? Smooth((T - (edgeEnd - 3.65f)) / 0.90f) * (1f - Smooth((T - (edgeEnd - 2.58f)) / 0.78f)) : 0f;
         void Edge(float u, out Vector3 pos, out Quaternion rot, out float fov)
         {
             float e = Smooth(u);
@@ -1258,11 +1276,11 @@ public partial class GameManager
             // as he looks up the camera rises over the car and looks down onto his raised face (from eye level the
             // helmet's underside and the collar showed): a slow crane up and back down as he looks into the cockpit
             float k = Smooth(SkyW() * 1.15f);
-            pos += outer * (0.45f * k); pos.y += 1.05f * k;
-            Vector3 subj = rigPos + Vector3.up * 1.55f;
+            pos += outer * (0.30f * k); pos.y += 0.13f * k;
+            Vector3 subj = Vector3.Lerp(rigPos + Vector3.up * 1.5f, rig.b[People.JHead].position - Vector3.up * 0.06f, 0.68f);
             Vector3 right = Vector3.Cross(Vector3.up, outer);
-            fov = Fit(Mathf.Lerp(32f, 28f, e));
-            rot = Aim(pos, subj, fov, -0.2f * Sgn(Vector3.Dot(f, right)), 0.28f) * Shake(0.3f, 0.8f, 17.9f);
+            fov = Fit(Mathf.Lerp(31f, 28f, e) - 7f * k);
+            rot = Aim(pos, subj, fov, -0.2f * Sgn(Vector3.Dot(f, right)), 0.10f) * Shake(0.11f, 0.55f, 17.9f);
         }
         // 3b. climbing in: from the car's other side, ahead of the cockpit and high (the halo, his hands on it and the
         // seat in view; his legs on the far sidepod behind the car's flank), a slow push in

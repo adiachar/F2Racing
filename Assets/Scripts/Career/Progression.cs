@@ -41,11 +41,11 @@ public static class Progression
 
     // ---- XP
     public const int XpFinish = 100, XpPerLap = 20, XpPerPlace = 15, XpWin = 150, XpPodium = 60;
-    public const int XpOvertake = 25, MaxOvertakes = 10, XpCleanLap = 15, XpPole = 80, XpFastest = 50;
+    public const int XpOvertake = 20, MaxOvertakes = 10, XpCleanLap = 22, XpPole = 80, XpFastest = 50;
 
     // the race's length: the result's XP (finish, place, win / podium, overtakes, pole, fastest lap) x laps / 5, 0.25 .. 2.5
     // (Dec 17, Adi: a 1-lap sprint paid ~5x the XP a minute of a 10-lap race; now about the same a minute: P5 of 11,
-    // 3 passes, clean, Medium: 1 lap ~100 XP, 5 laps ~440, 10 laps ~880, ~50 XP a minute). Laps and clean laps count per lap.
+    // clean laps now pay slightly more than passes, without changing the saved level thresholds). Laps and clean laps count per lap.
     public const float SoloXp = 0.5f;   // a race with no rivals: half the XP, and the safety rating does not go up
     public static float LengthXp(int laps) => Mathf.Clamp(laps / 5f, 0.25f, 2.5f);
 

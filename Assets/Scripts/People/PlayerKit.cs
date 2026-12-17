@@ -18,11 +18,20 @@ public static class PlayerKit
     public static int Boots { get { Load(); return boot; } }
     public static void SetGloves(int i) { Load(); i = Clamp(i); if (i == glove) return; glove = i; PlayerPrefs.SetInt(KeyGlove, i); Version++; }
     public static void SetBoots(int i) { Load(); i = Clamp(i); if (i == boot) return; boot = i; PlayerPrefs.SetInt(KeyBoot, i); Version++; }
+    // Existing swatch IDs stay stable. Earned kit also trims the suit when worn on the gloves.
+    static readonly string[] editions = { "Copper", "Glacier", "Jade", "Ember", "Aurora", "Champagne" };
+    static readonly int[] unlock = { 2, 4, 7, 10, 25, 40 };
+    static readonly Color[] trim = {
+        new Color(0.82f,0.45f,0.28f), new Color(0.64f,0.89f,1f), new Color(0.06f,0.68f,0.42f),
+        new Color(1f,0.23f,0.12f), new Color(0.6f,0.48f,0.98f), new Color(0.96f,0.8f,0.48f)
+    };
+    public static int Required(int i) => i < PlayerHelmet.Swatches.Length ? 1 : unlock[Clamp(i) - PlayerHelmet.Swatches.Length];
+    public static Color Colour(int i) => i < PlayerHelmet.Swatches.Length ? PlayerHelmet.Swatches[i] : trim[Clamp(i) - PlayerHelmet.Swatches.Length];
     // a choice in words, for a row: "Match suit" or the swatch's name
-    public static string Name(int i) => i < 0 ? "Match suit" : PlayerHelmet.SwatchNames[Clamp(i)];
-    public static int Count => PlayerHelmet.Swatches.Length;
+    public static string Name(int i) => i < 0 ? "Match suit" : i < PlayerHelmet.Swatches.Length ? PlayerHelmet.SwatchNames[i] : editions[Clamp(i) - PlayerHelmet.Swatches.Length];
+    public static int Count => PlayerHelmet.Swatches.Length + editions.Length;
 
-    static int Clamp(int i) => Mathf.Clamp(i, MatchSuit, PlayerHelmet.Swatches.Length - 1);
+    static int Clamp(int i) => Mathf.Clamp(i, MatchSuit, Count - 1);
     static void Load()
     {
         if (glove != int.MinValue) return;
@@ -35,8 +44,13 @@ public static class PlayerKit
     public static void Apply(Vector4[] pal)
     {
         Load();
-        if (glove >= 0) Put(pal, People.RGlove, PlayerHelmet.Swatches[glove], 0.2f);
-        if (boot >= 0) Put(pal, People.RBoot, PlayerHelmet.Swatches[boot], 0.3f);
+        if (glove >= 0) Put(pal, People.RGlove, Colour(glove), 0.2f);
+        if (glove >= PlayerHelmet.Swatches.Length)
+        {
+            Put(pal, People.RStripe, Colour(glove), 0.16f);
+            Put(pal, People.RYoke, Colour(glove), 0.13f);
+        }
+        if (boot >= 0) Put(pal, People.RBoot, Colour(boot), 0.3f);
     }
     static void Put(Vector4[] pal, int r, Color c, float gloss) { var lc = People.Cloth(c).linear; pal[r] = new Vector4(lc.r, lc.g, lc.b, gloss); }
 }

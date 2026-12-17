@@ -269,9 +269,8 @@ public sealed partial class MenuUI
         UiKit.Text(new Rect(x, r.y + h * 0.5f + U(2), tw, U(14)), c.lv, UiKit.Heavy, 8.4f, UiKit.InkSub);
         if (medal)
         {
-            if (!c.ranked) UiKit.PushAlpha(0.45f);
-            UiKit.Badge(new Rect(bx, r.center.y - bs * 0.5f, bs, bs), c.rankCell);
-            if (!c.ranked) UiKit.PopAlpha();
+            // Ranked has its own Home card. Show the earned safety badge here even offline.
+            UiKit.Badge(new Rect(bx, r.center.y - bs * 0.5f, bs, bs), c.srCell);
         }
         return hit;
     }

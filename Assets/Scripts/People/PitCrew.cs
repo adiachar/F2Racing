@@ -747,7 +747,7 @@ public class PitCrew : MonoBehaviour
             {
                 // both hands on the gun at the nut; withdrawn while the wheels change; buzzing at nut off / on
                 float su = (p.corner & 1) == 0 ? 1f : -1f; Vector3 outv = new Vector3(gs * su, 0, 0), nut = WheelPos(p.corner, lift) + outv * 0.2f;
-                float wd = Smooth((s - (TOff - 0.08f)) / 0.08f) * (1f - Smooth((s - (TOn - 0.12f)) / 0.1f));
+                float wd = Smooth((s - (TOff - 0.15f)) / 0.15f) * (1f - Smooth((s - (TOn - 0.04f)) / 0.11f));
                 float buzz = st == St.Run && ((s > 0.06f && s < 0.32f) || (s > 1.1f && s < 1.42f)) ? 0.007f * Mathf.Sin(rt * 230f) : 0f;
                 Vector3 g0 = nut + outv * (0.3f * wd) + Vector3.up * (0.07f * wd + buzz);
                 tr = g0 + outv * 0.33f - Vector3.up * 0.10f; tl = g0 + outv * 0.17f + Vector3.up * 0.05f; wl = wr = k.w;
@@ -759,7 +759,7 @@ public class PitCrew : MonoBehaviour
                 if (Vector3.Dot(car, fw) < 0f) car = -car;
                 float k1 = Smooth((s - TOff) / 0.25f), kd = Smooth((s - (TDrop - 0.12f)) / 0.12f);
                 p.tyre = s < TOff ? wp : Vector3.Lerp(Vector3.Lerp(wp, carry, k1), p.dropSpot, kd);
-                p.tyreAx = kd > 0f ? Vector3.Slerp(fw, p.dropAx, kd) : Vector3.Slerp(car, fw, k1);
+                p.tyreAx = kd > 0f ? Vector3.Slerp(fw, p.dropAx, kd) : Vector3.Slerp(car, fw, k1 * k1);
                 float w = Smooth((s - 0.42f) / 0.15f) * (1f - Smooth((s - 1.47f) / 0.1f));
                 tl = p.tyre - rx * 0.3f + Vector3.up * 0.05f; tr = p.tyre + rx * 0.3f + Vector3.up * 0.05f; wl = wr = w; break;
             }
@@ -767,8 +767,8 @@ public class PitCrew : MonoBehaviour
             {
                 Vector3 wp = WheelPos(p.corner, lift), car = Vector3.right, carry = g + yq * new Vector3(0, 1.02f, 0.36f) * p.scale;
                 if (Vector3.Dot(car, fw) < 0f) car = -car;
-                float k1 = Smooth((s - 0.62f) / 0.36f);
-                p.tyre = Vector3.Lerp(carry, wp, k1); p.tyreAx = Vector3.Slerp(fw, car, k1);
+                float k1 = Smooth((s - 0.66f) / (TOn - 0.66f));
+                p.tyre = Vector3.Lerp(carry, wp, k1); p.tyreAx = Vector3.Slerp(fw, car, Mathf.Min(1f, k1 * 1.35f));
                 float w = k.w * (1f - Smooth((s - TOn) / 0.1f));
                 tl = p.tyre - rx * 0.3f + Vector3.up * 0.05f; tr = p.tyre + rx * 0.3f + Vector3.up * 0.05f; wl = wr = w; break;
             }

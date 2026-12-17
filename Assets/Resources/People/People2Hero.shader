@@ -177,7 +177,8 @@ Shader "F2/People2Hero"
                 float nv = saturate(dot(n, V));
                 float fr = 1.0 - nv; fr *= fr;
                 float3 R = reflect(-V, n);
-                float3 refl = ShadeSH9(float4(R, 1.0)) * (gloss * gloss) * (0.15 + 0.6 * fr) * ao * (1.0 - 0.88 * hd);
+                float3 envSH = ShadeSH9(float4(R, 1.0));
+                float3 refl = envSH * (gloss * gloss) * (0.15 + 0.6 * fr) * ao * (1.0 - 0.88 * hd);
                 // lacquer (helmet shell, visor): two studio soft boxes in the reflection, an overhead strip and a side panel
                 float lac = saturate((gloss - 0.55) * 3.0);
                 float box = smoothstep(0.78, 0.92, R.y) * (1.0 - smoothstep(0.22, 0.40, abs(R.x)))
@@ -191,7 +192,7 @@ Shader "F2/People2Hero"
                 // point moved 2.5 cm out along its normal so a capsule a little bigger than the cloth does not shade it)
                 float kocc = (1.0 - 0.3 * occ) * F2Capsules(i.wp + N0 * 0.025, L);
             #endif
-                float3 sheen = alb * (fr * fr * 0.5 + fr * 0.12) * (diff * kocc * _LightColor0.rgb * 0.6 + amb * 0.5) * matte;   // (softer: the previews' cloth has no velvet rim)
+                float3 sheen = alb * (fr * fr * 0.43 + fr * 0.10) * (diff * kocc * _LightColor0.rgb * 0.6 + amb * 0.5) * matte;   // (softer: the previews' cloth has no velvet rim)
                 float3 lit = (diff * kocc * _LightColor0.rgb + amb * 0.9) * (0.35 + 0.65 * cav) * (1.0 - 0.25 * hd);   // (ambient 1.1 -> 0.9: more shape from the key light, less flat fill; a design's paint a little less lit: saturated colours stay below the shoulder)
                 // (Adi: "the chest sides look off": the white side panels, side-on to the camera and lit as brightly as
                 // the front by the studio's rims, read as holes cut through to the page) matte cloth turning away from
@@ -202,7 +203,7 @@ Shader "F2/People2Hero"
                 // the helmet design's mirror visor (People2Helm.cginc): a dichroic gradient with a sun strip, not the flat smoked glass
                 UNITY_BRANCH if (i.hv.z > 0.5 && _Pal[23].w > 1.5)
                 {
-                    float3 e = ShadeSH9(float4(R, 1.0)) * 0.9 * ao + box * (0.5 * _LightColor0.rgb + 0.3) * 1.8;
+                    float3 e = envSH * 0.9 * ao + box * (0.5 * _LightColor0.rgb + 0.3) * 1.8;
                     col = F2VisorColour(i.pal.rgb, _Pal[23].rgb, saturate(i.hv.y), R, nv, diff * kocc, e, spec * kocc * _LightColor0.rgb);
                 }
                 // a camera's shoulder (Adi: under the bright menu light the suit looked flat and fake, the red at full

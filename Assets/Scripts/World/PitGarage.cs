@@ -454,6 +454,9 @@ public class PitGarage : MonoBehaviour
         Add(inside, 848, 1.72f, 2.62f, 1f, 0f, People.Interact, false, 0f, 0f, 0f);
         Add(inside, 885, -2.25f, 2.55f, 0.15f, -1f, People.Idle, true, 0f, 0f, 1.2f);
         Add(inside, 922, 1.78f, 5.72f, 1f, -0.2f, People.Talk, false, 0f, 0f, 0f);
+        // Intro only. Two more silhouettes in the back row are merged into the existing film crew mesh.
+        Add(inside, 1041, -1.45f, 5.25f, -1f, 0.25f, People.Talk, false, 0f, 0f, 0f);
+        Add(inside, 1083, -2.47f, 5.52f, 1f, -0.25f, People.Idle, true, 0.45f, 0f, 0f);
         Add(inside, 959, 2.62f, 5.50f, -1f, 0.25f, People.Idle, true, 0f, 0f, 0f);
         for (int i = 0; i < FilmFrontCount; i++) Add(front, 1003 + i * 37, FrontAt[i, 0], FrontAt[i, 1], -0.12f * Mathf.Sign(FrontAt[i, 0]), -1f, People.Idle, true, FrontAt[i, 2], 0f, FrontAt[i, 3]);
         for (int l = 0; l < 2; l++) { filmIn[l] = Bake(inside, crewPack ? l + 1 : l, "PitFilmCrew" + l); filmFront[l] = Bake(front, crewPack ? l + 1 : l, "PitFilmFront" + l); }

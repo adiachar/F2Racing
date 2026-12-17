@@ -41,10 +41,17 @@ public sealed partial class MenuUI
     public const int RankedLevel = 7;
     static int lockGlyphR = -2;
     public static bool RankedLocked { get { MenuProfile.Load(); return MenuProfile.Level < RankedLevel; } }
+    int targetXp = -1;
+    string targetHint;
     bool RankedCard(Rect card)
     {
         RankStrings();
         bool locked = RankedLocked;
+        if (locked && targetXp != MenuProfile.Xp)
+        {
+            targetXp = MenuProfile.Xp;
+            targetHint = (Progression.StartOf(RankedLevel) - targetXp) + " XP to ranked";
+        }
         bool placed = MpRank.Available && MpRank.Placed;
         Color tc = placed ? RankCol[Mathf.Clamp(MpRank.Tier, 0, 5)] : UiKit.InkSub;
         bool hit = UiKit.Press(card, !locked, out float pn);
@@ -73,7 +80,12 @@ public sealed partial class MenuUI
         if (!placed) UiKit.PopAlpha();
         float tx = mr.xMax + U(8), tw = card.xMax - sk * 0.5f - U(22) - tx;
         UiKit.Text(new Rect(tx, card.y + U(26), tw, U(28)), rankTitle, UiKit.HeavyItalic, UiKit.Fit(rankTitle, UiKit.HeavyItalic, 21f, tw, 12f), UiKit.Fg);
-        if (placed)
+        if (locked)
+        {
+            UiKit.Text(new Rect(tx, card.y + U(54), tw, U(16)), targetHint, UiKit.Medium, UiKit.Fit(targetHint, UiKit.Medium, 10f, tw, 7f), UiKit.Fg);
+            UiKit.Meter(new Rect(tx, card.y + U(76), tw, U(4)), (float)MenuProfile.Xp / Progression.StartOf(RankedLevel), UiKit.Team);
+        }
+        else if (placed)
         {
             UiKit.Text(new Rect(tx, card.y + U(52), tw, U(16)), rankPts, UiKit.HeavyItalic, 11f, UiKit.InkSub);
             UiKit.Meter(new Rect(tx, card.y + U(74), tw, Mathf.Max(2f, Mathf.Round(U(4f)))), MpRank.Progress01, tc);
@@ -91,9 +103,9 @@ public sealed partial class MenuUI
         // the button: outlined in the tier's colour, not red
         var br = new Rect(px, card.yMax - U(42), pw, U(30));
         bool bh = UiKit.Press(br, !locked, out float bp);
-        if (locked) UiKit.PushAlpha(0.45f);
+        if (locked) UiKit.PushAlpha(0.78f);
         UiKit.SlantFrame(br, tc, Color.Lerp(UiKit.Chosen, UiKit.ChipHi, bp), Mathf.Max(2f, Mathf.Round(U(1.6f))));
-        string bt = UiKit.Upper(rankButton); float bs = UiKit.Fit(bt, UiKit.HeavyItalic, 12f, br.width - U(60), 8f);
+        string bt = locked ? "LEVEL 7" : UiKit.Upper(rankButton); float bs = UiKit.Fit(bt, UiKit.HeavyItalic, 12f, br.width - U(60), 8f);
         float bw2 = UiKit.Width(bt, UiKit.HeavyItalic, bs), bx = br.center.x - (bw2 + U(24)) * 0.5f;
         UiKit.Text(new Rect(bx, br.y, bw2 + U(4), br.height), bt, UiKit.HeavyItalic, bs, UiKit.Fg);
         UiKit.Icon(new Rect(bx + bw2 + U(10), br.center.y - U(5), U(10), U(10)), UiKit.IconArrow, UiKit.Fg);

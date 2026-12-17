@@ -432,9 +432,9 @@ public static class LightBake
         // the path from p through the leaves out of the crown towards the sun (in crown radii, 0 .. 2)
         float b = Vector3.Dot(q3, ls), cq = Mathf.Min(qm * qm, 1f) - 1f;
         float path = -b + Mathf.Sqrt(Mathf.Max(b * b - cq, 0f));
-        float through = Mathf.Exp(-2.4f * path), facing = Mathf.Clamp01(Vector3.Dot(cn, toSun) * 0.5f + 0.5f);
+        float through = Mathf.Exp(-2.15f * path), facing = Mathf.Clamp01(Vector3.Dot(cn, toSun) * 0.5f + 0.5f);
         sunK = through * (0.3f + 0.7f * facing);
-        open = 0.5f + 0.5f * Mathf.Clamp01(qm) * (0.75f + 0.25f * Mathf.Clamp01(cn.y + 0.5f));
+        open = 0.42f + 0.58f * Mathf.Clamp01(qm) * (0.63f + 0.37f * Mathf.Clamp01(cn.y + 0.5f));
         return true;
     }
 
@@ -467,7 +467,7 @@ public static class LightBake
             float hAbove = cards ? (i & 3) < 2 ? 0f : 1f : Mathf.Clamp01((p.y - WorldBuilder.H(p.x, p.z)) / 3f);
             c *= 0.5f + 0.5f * Mathf.SmoothStep(0f, 1f, cards ? hAbove * 0.8f + 0.2f * ao : hAbove);
             // model trees: the trunk's foot darker still over its last ~0.5 m (roots in long grass, no sky light)
-            if (!cards) c *= 0.8f + 0.2f * Mathf.SmoothStep(0f, 1f, hAbove * 6f);
+            if (!cards) c *= 0.70f + 0.30f * Mathf.SmoothStep(0f, 1f, hAbove * 5f);
         }
         else if (obj && nn.y < 0.75f)
         {

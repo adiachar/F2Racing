@@ -141,7 +141,12 @@ public sealed partial class MenuUI
         for (int k = 0; k < 4; k++)
         {
             int i = ModeOrder[k];
-            if (ModeCard(new Rect(px0 + k * (cw - sl + gap), cTop, cw, h), i, k) && mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
+            if (ModeCard(new Rect(px0 + k * (cw - sl + gap), cTop, cw, h), i, k))
+            {
+                if (mode != i) { mode = i; PlayerPrefs.SetInt("gameMode", mode); }
+                else if (mode == ModeChampionship) season.Open();
+                else GoPlay(StepCircuit, 1);
+            }
         }
     }
 
@@ -173,15 +178,15 @@ public sealed partial class MenuUI
     // a mode card: the photo across the top (dimmed a little unless chosen), the title, a line, chips or a footer
     bool ModeCard(Rect r, int i, int k)
     {
-        float e = UiKit.Enter(KeyMode, 1 + k, 0.05f, 0.4f);
+        float e = UiKit.EaseOut((UiKit.Opened(KeyMode) - k * 0.025f) / 0.22f);
         r = UiKit.Rise(r, e, 10f);
         UiKit.PushAlpha(e);
         const float sk = UiKit.SkewPanel;
         float slh = UiKit.SlantW(r.height, sk) * 0.5f;   // the tap area: the card's middle (the boxes of neighbours overlap by the slant)
         bool hit = UiKit.Press(new Rect(r.x + slh, r.y, r.width - 2f * slh, r.height), true, out float p);
-        float s = UiKit.Smooth(0x6D00 + i, mode == i ? 1f : 0f, 12f);
+        float s = UiKit.Smooth(0x6D00 + i, mode == i ? 1f : 0f, 19f);
         UiKit.Slant(r, Color.Lerp(Color.Lerp(UiKit.Chip, UiKit.ChipHi, p), UiKit.ChosenPanel, s), sk);
-        UiKit.PhotoTop(r, ModePhoto[i], 0.62f + 0.38f * s);
+        UiKit.PhotoTop(r, ModePhoto[i], 0.83f + 0.17f * s);
         if (s > 0.01f)
         {
             // the accent bar along the top edge (the top slice of the same parallelogram)
@@ -197,7 +202,7 @@ public sealed partial class MenuUI
         float fy = r.yMax - U(30), ty = fy - U(50), sy = ty + U(24);
         string title = ModeTitle[i];
         UiKit.Text(new Rect(L(ty + U(10)), ty, w + U(6), U(22)), title, UiKit.HeavyItalic, UiKit.Fit(title, UiKit.HeavyItalic, 17f, w, 10f), UiKit.Fg);
-        string sub = i == ModeQuick ? quickSub : i == ModeWeekend ? "Practice, qualifying, the race" : i == ModeChampionship ? champStatusShort : "Lap records  \u00b7  ghost car";
+        string sub = i == ModeQuick ? quickSub : i == ModeWeekend ? "Earn your grid position" : i == ModeChampionship ? champStatusShort : "Set a personal best";
         UiKit.Text(new Rect(L(sy + U(7)), sy, w, U(14)), sub, UiKit.Body, UiKit.Fit(sub, UiKit.Body, 9f, w, 6.5f), UiKit.InkSub);
         float cx = L(fy + U(9)), ch = U(17);
         if (i == ModeQuick || i == ModeWeekend)

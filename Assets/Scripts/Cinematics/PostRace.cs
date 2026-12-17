@@ -819,7 +819,7 @@ public partial class GameManager
             count = Mathf.Min(3, order.Length);
             // (top 3) hand0: the cut to the two of them; give: the winner turns to the official and reaches; take: the cup is
             // his; heroCut: the cut to him alone, the cup at his waist; lift0..lift1: it goes up; then the others', the wide
-            if (top3) { hand0 = 3.0f; give = 3.5f; take = 4.35f; heroCut = 5.6f; lift0 = 6.0f; lift1 = 6.7f; liftOthers = 7.1f; wide2 = 9.2f; len = PostRace.PodTop; burst = 6.75f; TagsUntil = 2.85f; }
+            if (top3) { hand0 = 3.0f; give = 3.5f; take = 4.35f; heroCut = 5.6f; lift0 = 6.14f; lift1 = 6.74f; liftOthers = 7.32f; wide2 = 8.85f; len = PostRace.PodTop; burst = 6.64f; TagsUntil = 2.85f; }
             else { hand0 = give = take = heroCut = -1f; lift0 = 1.6f; lift1 = 2.2f; liftOthers = 2.6f; wide2 = 99f; len = PostRace.PodOther; burst = 2.25f; TagsUntil = len - 0.4f; }
             root = new GameObject("PostPodium");
             Place();
@@ -1131,9 +1131,12 @@ public partial class GameManager
                 var r = drv[q]; var a = act[q]; if (r == null || a == null) continue;
                 bool win = q == 0 && top3;
                 a.pos = spot[q];
-                a.yaw = win ? Mathf.LerpAngle(drvYaw[q], Yaw(PrFlat(offSpot - spot[q])), 0.8f * toOff) : drvYaw[q];
+                // The winner takes a breath before the lift and turns to share it with the team.
+                float salute = win ? PrSmooth((u - lift1 - 0.18f) / 0.65f) * (1f - PrSmooth((u - wide2) / 0.8f)) : 0f;
+                a.nod = win ? PrSmooth((u - take) / 0.24f) * (1f - PrSmooth((u - take - 0.52f) / 0.35f)) : 0f;
+                a.yaw = win ? Mathf.LerpAngle(drvYaw[q], Yaw(PrFlat(offSpot - spot[q])), 0.8f * toOff) + 16f * salute : drvYaw[q];
                 a.wave = win ? PrSmooth((hand0 - 0.15f - u) / 0.35f) * PrSmooth((u - 0.2f) / 0.4f) : 0f;
-                float lt = q == 0 ? PrSmooth((u - lift0) / (lift1 - lift0)) : PrSmooth((u - liftOthers) / 0.6f);
+                float lt = q == 0 ? PrSmooth((u - lift0) / (lift1 - lift0)) : PrSmooth((u - liftOthers - 0.21f * (q - 1)) / 0.63f);
                 // the head: the crowd (the camera in the close shots); the winner: the official, down to the cup in his
                 // hands, up at it as it goes up, then out to the crowd again; the others watch the handover
                 Vector3 hd0 = spot[q] + up * 1.7f, ahead = Quaternion.Euler(0f, a.yaw, 0f) * Vector3.forward;
@@ -1164,6 +1167,12 @@ public partial class GameManager
                 float rgL = win ? PrSmooth((u - (lift0 - 0.85f)) / 0.4f) : 1f, rgR = win ? PrSmooth((u - (lift0 - 0.45f)) / 0.4f) : 1f;
                 Vector3 atWaist = chest + fwd * 0.30f - up * (0.24f + GripY * s);
                 Vector3 lifted = CupLift(r, q, s, fwd, q == 0 ? 1f : 0.9f, q == 0 ? 8f : 16f) - up * (GripBase * s);
+                if (win)
+                {
+                    // A second, short pump. Both gloves still track the cup through CupClear.
+                    float pump = PrSmooth((u - lift1 - 0.42f) / 0.24f) * (1f - PrSmooth((u - lift1 - 0.73f) / 0.26f));
+                    lt *= 1f - 0.115f * pump;
+                }
                 float sway = 0.012f * lt * Mathf.Sin(u * 1.1f + q * 1.7f); // held steady, a breath of movement
                 // the way up: out in front of his chest first, then up and over (a straight line from the waist went
                 // through his visor: Adi, Dec 12), and never inside the helmet on the way (pushed out forward)
@@ -1234,7 +1243,9 @@ public partial class GameManager
                 float d = (crowdAt[k] - cpos).magnitude;
                 c.SetLodAt(d);
                 if (!People.AnimDue(d, frame, k) && !shot) continue;
-                ca.clap = 1f;
+                float cheer = (k % 3 == 0) ? 0f : PrSmooth((u - lift1 + 0.14f - 0.09f * (k % 5)) / 0.35f) * (1f - PrSmooth((u - wide2 - 0.65f) / 0.65f));
+                ca.cheerSide = (k & 1) == 0 ? 1 : -1;
+                ca.cheer = cheer; ca.clap = 1f - cheer;
                 ca.Tick(u, cpos);
             }
             // confetti when the winner's cup goes up
@@ -1331,11 +1342,11 @@ public partial class GameManager
             {
                 // the winner alone, from the front at chest height, a slow arc: the cup at his waist, then up over his
                 // head (level enough to keep the roof and the guests out of the frame)
-                float k = (u - heroCut) / (wide2 - heroCut), ang = Mathf.Lerp(-14f, 12f, k);
+                float k = (u - heroCut) / (wide2 - heroCut), ang = Mathf.Lerp(-19f, 15f, PrSmooth(k));
                 Vector3 dir = Quaternion.Euler(0f, ang, 0f) * F;
-                pos = O + dir * Mathf.Min(2.9f, camMax) + up * 1.3f;
+                pos = O + dir * Mathf.Min(2.6f + 0.4f * k, camMax) + up * (1.55f - 0.36f * k);
                 Vector3 head = drv[0] != null ? drv[0].b[People.JHead].position : O + up * 1.7f;
-                look = head + up * Mathf.Lerp(-0.12f, 0.3f, PrSmooth((u - lift0 + 0.2f) / 0.9f)); fov = 38f;
+                look = head + up * Mathf.Lerp(-0.12f, 0.3f, PrSmooth((u - lift0 + 0.2f) / 0.9f)); fov = Mathf.Lerp(31f, 39f, PrSmooth((u - lift0 + 0.32f) / 0.72f));
             }
             else
             {

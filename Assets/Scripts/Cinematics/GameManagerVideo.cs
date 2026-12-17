@@ -49,6 +49,8 @@ public partial class GameManager
         public override void Step() => gm.VideoStep(this);
         public override void Hold() => gm.VideoHold(this);
         public override void Abort() => gm.VideoAbort(this);
+        public override bool CanHold => phase != ExpFinish;
+        public override bool CanCancel => phase != ExpFinish;
         public override bool WantsTap => !Finished && phase != ExpFinish && gm.restoreJob != this && gm.VideoNeedsLoad(this);
         public override void Resumed() => gm.VideoResumed(this);
     }
@@ -189,7 +191,7 @@ public partial class GameManager
             VideoExport.Submit(j.frame); // (waits for the GPU when 4 frames are already on their way)
             VideoSound(j);
             j.frame++; expDrawn = false; VideoRate(j);
-            j.progress = Mathf.Clamp01(j.frame / (float)Mathf.Max(1, j.frames));
+            j.progress = Mathf.Min(0.99f, j.frame / (float)Mathf.Max(1, j.frames));
             VideoStatus(j);
             if (j.frame >= j.frames)
             {
@@ -291,7 +293,7 @@ public partial class GameManager
     static void VideoStatus(VideoJob j)
     {
         bool fin = j.phase == ExpFinish;
-        int pct = fin ? 100 : Mathf.Clamp(j.frame * 100 / Mathf.Max(1, j.frames), 0, 99);
+        int pct = fin ? 99 : Mathf.Clamp(j.frame * 100 / Mathf.Max(1, j.frames), 0, 99);
         int left = fin ? -3 : j.rate <= 0f ? -1 : Mathf.CeilToInt((j.frames - j.frame) / j.rate);
         if (pct == j.pct && left == j.left) return;
         j.pct = pct; j.left = left;

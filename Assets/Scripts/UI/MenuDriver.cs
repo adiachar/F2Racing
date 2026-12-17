@@ -112,15 +112,18 @@ public static class MenuProfile
 
         // ---- XP: (label, value) sources, the biggest three are listed
         int laps = rp != null ? rp.laps : 0, ot = rp != null ? Mathf.Min(rp.overtakes, Progression.MaxOvertakes) : 0, cl = rp != null ? rp.cleanLaps : 0;
+        cl = Mathf.Clamp(cl, 0, laps);
+        // Reward sustained clean racing rather than trading the same position repeatedly.
+        int cleanRun = field && !dnf && laps >= 3 && cl == laps && laps >= raceLaps ? Mathf.Min(100, 8 * cl) : 0;
         int xPos = field && !dnf ? Mathf.Max(0, cars - pos) * Progression.XpPerPlace + (pos == 1 ? Progression.XpWin : pos <= 3 ? Progression.XpPodium : 0) : 0;
         bool pole = PolePending && field && rp != null && rp.fromPole; PolePending = false;
-        var names = new[] { "Finish", "Position", "Laps", "Overtakes", "Clean laps", "Pole", "Fastest lap" };
+        var names = new[] { "Finish", "Position", "Laps", "Overtakes", "Clean laps", "Pole", "Fastest lap", "Clean finish" };
         var vals = new[] { dnf ? 0 : Progression.XpFinish, xPos, laps * Progression.XpPerLap, ot * Progression.XpOvertake, cl * Progression.XpCleanLap,
-                           pole ? Progression.XpPole : 0, field && fastest && !dnf ? Progression.XpFastest : 0 };
+                           pole ? Progression.XpPole : 0, field && fastest && !dnf ? Progression.XpFastest : 0, cleanRun };
         // the race's length scales everything but the per-lap XP (finish, place, win / podium, overtakes, pole, fastest lap), so a sprint pays
         // about as much a minute as a long race; racing alone pays half (Progression.LengthXp / SoloXp)
         float lenK = Progression.LengthXp(raceLaps);
-        for (int i = 0; i < vals.Length; i++) if (i != 2 && i != 4) vals[i] = Mathf.RoundToInt(vals[i] * lenK);
+        for (int i = 0; i < vals.Length; i++) if (i != 2 && i != 4 && i != 7) vals[i] = Mathf.RoundToInt(vals[i] * lenK);
         if (!field) for (int i = 0; i < vals.Length; i++) vals[i] = Mathf.RoundToInt(vals[i] * Progression.SoloXp);
         if (RoomRace) for (int i = 0; i < vals.Length; i++) vals[i] = 0;   // the room's server gives this race's XP
         int gain = 0; foreach (int v in vals) gain += v;
@@ -265,6 +268,7 @@ public sealed partial class MenuUI
 
     // the driver rating's step inside its grade as pips (III = 1 lit, II = 2, I = 3; none at the top grade, Legend)
     internal static int DrPips() => MenuProfile.DrGrade >= DriverRating.Grades.Length - 1 ? -1 : MenuProfile.DrFrac < 1f / 3f ? 1 : MenuProfile.DrFrac < 2f / 3f ? 2 : 3;
+    internal static int SafetyPips() => MenuProfile.Grade == 0 ? 3 : MenuProfile.SrFrac < 1f / 3f ? 1 : MenuProfile.SrFrac < 2f / 3f ? 2 : 3;
     internal static int SrCell() => UiKit.BadgeSr + 5 - MenuProfile.Grade;   // (Progression.Grades runs S6 .. S1)
 
     // a rating as quiet type (GT's DR / SR): a grey tracked caption, its badge (UiKit.Badge) and the value beside it
@@ -317,7 +321,7 @@ public sealed partial class MenuUI
         float ry = y0 + U(212), w1 = RatingStat(x + U(1), ry, RankLabel(), UiKit.BadgeDr + MenuProfile.DrGrade, DrPips(), MenuProfile.DrStr);
         float sx = x + U(1) + w1 + U(20);
         UiKit.VHair(sx - U(10), ry + U(2), ry + U(38), UiKit.PaperTrack);
-        RatingStat(sx, ry, "Safety rating", SrCell(), -1, MenuProfile.SrStr);
+        RatingStat(sx, ry, "Safety rating", SrCell(), SafetyPips(), MenuProfile.SrStr);
         return hit;
     }
 
@@ -372,7 +376,7 @@ public sealed partial class MenuUI
         // the two ratings side by side: its badge, the caption, the value and how far through the grade (DR in points, SR in score)
         float half = (iw - U(16)) * 0.5f;
         RatingRow(ix, y, half, "Driver rating", MenuProfile.DrStr, UiKit.BadgeDr + MenuProfile.DrGrade, DrPips(), MenuProfile.DrFrac);
-        RatingRow(ix + half + U(16), y, half, "Safety rating", MenuProfile.SrStr, SrCell(), -1, MenuProfile.SrFrac);
+        RatingRow(ix + half + U(16), y, half, "Safety rating", MenuProfile.SrStr, SrCell(), SafetyPips(), MenuProfile.SrFrac);
         UiKit.PopAlpha();
 
         // the helmet page (MenuHelmet.cs)
@@ -380,6 +384,10 @@ public sealed partial class MenuUI
         // the driver card's picture and background (MenuCard.cs; Back returns here)
         if (UiKit.Link(new Rect(x0 + lw * 0.5f + U(8), y0 + U(268), lw * 0.5f, U(44)), "Card", "Picture, background \u203a")) { cardFromDriver = true; GoPage(Page.Card); }
 
+        if (UiKit.Link(new Rect(x0 + U(100), f.actY - U(22), U(118), U(44)), "Wardrobe", "Suit and kit ›"))
+        {
+            revisitKit = true; custCat = CatGloves; custCatT = Time.unscaledTime; GoPage(Page.Customize);
+        }
         // ---- the action row: Back, and the career stats on the right
         if (UiKit.Link(new Rect(x0, f.actY - U(22), U(96), U(44)), "\u2039  Back", "Home")) Back();
         float sx = x1;
