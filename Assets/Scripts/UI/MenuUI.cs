@@ -62,7 +62,7 @@ public sealed partial class MenuUI
 
     readonly string[] mapNames; readonly int playgroundIdx; readonly int[] rivalCounts; readonly string[] diffNames;
     readonly MapPreview[] previews; readonly double[] lengths;   // per circuit, built when first needed
-    int loadShownFrame = -1;
+    int loadShownFrame = -1; float loadT0;
 
     // ---- per-circuit text, built once
     sealed class CardInfo { public string upper, name, number, country, eyebrow, corners, pole, length = "—"; }
@@ -148,14 +148,14 @@ public sealed partial class MenuUI
 
     public void BeginLoading(bool practiceSession, bool qualifying = false)
     {
-        practice = practiceSession; quali = qualifying; loadShownFrame = -1; page = Page.Loading;
+        practice = practiceSession; quali = qualifying; loadShownFrame = -1; page = Page.Loading; loadT0 = Time.unscaledTime;
         tipIdx = (tipIdx + 1 + (int)(Time.realtimeSinceStartup * 7f)) % Tips.Length;
         GUIUtility.keyboardControl = 0;
         ReleaseStudio(); purged = false; // the menu's 3D goes before the circuit is built; the loading page purges once
     }
 
     // the menu's 3D (MenuStudio.cs) destroyed now; also called by GameManager.StartSession
-    public void ReleaseStudio() { if (studio.Alive) { studio.Release(); releaseFrame = Time.frameCount; } }
+    public void ReleaseStudio() { if (studio.Alive) { studio.Release(); releaseFrame = Time.frameCount; } RggLogo.Release(); }   // (and the logo's big textures: the loading page loads them again)
 
     public void ShowResults(Row[] rows, string circuit, int laps, double raceTime, double refLap, int pitStops = 0, double penalty = 0)
     {
@@ -532,8 +532,12 @@ public sealed partial class MenuUI
         var f = UiKit.PaperFrame(72f);
         var info = cards[Mathf.Clamp(map, 0, cards.Length - 1)];
         string kind = quali ? "Loading  ·  qualifying" : practice ? (map == playgroundIdx ? "Loading  ·  test area" : "Loading  ·  practice") : "Loading  ·  race";
-        UiKit.Masthead(f, UiKit.NavNone, false, kind);
         float cy = (f.head + f.foot) * 0.5f;
+        // (Adi, Dec 17) the RGG logo, the car lapping it (RggLogo.cs), above the circuit; the kind of session as a quiet caption
+        RggLogo.Loading(new Vector2(sw * 0.5f, f.safe.y + U(64)), U(58), Time.unscaledTime - loadT0, new Rect(0f, 0f, sw, sh));
+        UiKit.Busy(0.1f);
+        UiKit.Text(new Rect(f.x0, f.safe.y + U(104), f.w, U(14)), kind, UiKit.Heavy, 8.2f, UiKit.InkMuted, TextAnchor.MiddleCenter);
+        cy += U(26);
         var pv = map >= 0 && map < previews.Length ? previews[map] : null; // only when already built: no extra build here
         if (pv != null) { UiKit.PushAlpha(0.07f); DrawMap(new Rect(sw * 0.5f - sh * 0.55f, f.head + U(12), sh * 1.1f, f.foot - f.head - U(24)), pv, false); UiKit.PopAlpha(); }
         // the session as a tag in its mode colour, the circuit in heavy italic capitals, the country
@@ -544,12 +548,6 @@ public sealed partial class MenuUI
         UiKit.Stamp(new Rect(sw * 0.5f - tgw * 0.5f, cy - U(74), tgw, U(22)), tag, tc, UiKit.OnColor(tc), 10f);
         UiKit.Text(new Rect(f.x0, cy - U(46), f.w, U(56)), info.upper, UiKit.HeavyItalic, UiKit.Fit(info.upper, UiKit.HeavyItalic, 46f, f.w * 0.9f, 24f), UiKit.Fg, TextAnchor.MiddleCenter);
         UiKit.Text(new Rect(f.x0, cy + U(12), f.w, U(20)), info.country, UiKit.Body, 13.5f, UiKit.InkSub, TextAnchor.MiddleCenter);
-        // a red slanted segment running along a grey track
-        float bw = U(240), bx = sw * 0.5f - bw * 0.5f, byy = cy + U(44), bh = Mathf.Round(U(7f));
-        UiKit.Slant(new Rect(bx, byy, bw, bh), UiKit.Chip);
-        float ph = Mathf.Repeat(Time.unscaledTime * 0.9f, 1f), seg = 0.32f;
-        float a0 = Mathf.Clamp01(ph * (1f + seg) - seg), a1 = Mathf.Clamp01(ph * (1f + seg));
-        if (a1 > a0) UiKit.Slant(new Rect(bx + bw * a0, byy, bw * (a1 - a0), bh), UiKit.Fg);
         // a tip at the bottom
         string tip = Tips[tipIdx];
         float ts = UiKit.Fit(tip, UiKit.Body, 11.5f, f.w - U(80), 8f);

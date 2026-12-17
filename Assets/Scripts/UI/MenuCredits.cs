@@ -11,18 +11,34 @@ public sealed partial class MenuUI
     const string CreditsText = People.Credit + "\n\n" + CarModel.CarCredit + "\n\n" + CarModel.WheelCredit + "\n\n" + RealWorld.Attribution
         + "\n\nIcons: Phosphor Icons (MIT licence), Lucide (ISC licence) and Material Symbols (Apache 2.0 licence). Flags: flag-icons by Panayiotis Lipiridis (MIT licence).";
 
+    float introEnd = -1f;   // when the logo intro ended (or was skipped): the credits run from then
     void DrawCredits()
     {
         float sw = Screen.width, sh = Screen.height, now = Time.unscaledTime;
+        // (Adi, Dec 17) first the RGG logo intro, slow enough to remember (RggLogo.cs; a tap skips it from 3 s)
+        if (introEnd < 0f)
+        {
+            float it = now - creditsT0;
+            var ie = Event.current;
+            bool skip = it > RggLogo.IntroSkipFrom && ie != null && (ie.type == EventType.MouseDown || ie.type == EventType.TouchDown);
+            if (skip) ie.Use();
+            if (it < RggLogo.IntroSecs && !skip)
+            {
+                RggLogo.Intro(new Rect(0f, 0f, sw, sh), it);
+                UiKit.Busy(0.1f);   // (60 Hz: the car and the words move)
+                return;
+            }
+            introEnd = now; RggLogo.Release();
+        }
+        float c0 = introEnd;   // (the credits' own timing, from the end of the intro)
         UiKit.PaperPage();
         var f = UiKit.PaperFrame(72f);
-        float a = UiKit.EaseOut((now - creditsT0) / 0.4f);
+        float a = UiKit.EaseOut((now - c0) / 0.4f);
         UiKit.Busy(0.1f);
         UiKit.PushAlpha(a);
-        // the game's name, big, with a short brand-red rule
-        float ty = f.head - U(34) + U(10) * (1f - a);
-        UiKit.Text(new Rect(f.x0, ty, f.w, U(50)), "REAL GRID GP", UiKit.HeavyItalic, 40f, UiKit.Fg, TextAnchor.MiddleCenter);
-        UiKit.Slant(new Rect(sw * 0.5f - U(36), ty + U(54), U(72), Mathf.Round(U(3f))), UiKit.Red);
+        // the game's name: the RGG one-line lockup
+        float ty = f.head - U(34) + U(10) * (1f - a), lh = U(30), lw = RggLogo.SideWidth(lh);
+        RggLogo.Side(new Rect(sw * 0.5f - lw * 0.5f, ty + U(12), lw, lh));
         float w = Mathf.Min(f.w * 0.78f, U(560)), size = 8.4f, h = UiKit.Height(CreditsText, UiKit.Body, size, w);
         float maxH = f.foot - f.head - U(90);
         while (size > 5f && h > maxH) { size -= 0.2f; h = UiKit.Height(CreditsText, UiKit.Body, size, w); }
@@ -31,12 +47,12 @@ public sealed partial class MenuUI
         // a thin bar filling over the splash, and the way out
         float bw = U(200), bx = sw * 0.5f - bw * 0.5f, by = f.actY - U(4), bh = Mathf.Round(U(4f));
         UiKit.Slant(new Rect(bx, by, bw, bh), UiKit.Chip);
-        UiKit.Slant(new Rect(bx, by, Mathf.Max(bh, bw * Mathf.Clamp01((now - creditsT0) / CreditsSecs)), bh), UiKit.Fg);
-        UiKit.Text(new Rect(f.x0, by + U(10), f.w, U(16)), "Tap to continue", UiKit.Body, 9f, UiKit.A(UiKit.InkMuted, Mathf.Clamp01((now - creditsT0 - CreditsMinSecs) * 4f)), TextAnchor.MiddleCenter);
+        UiKit.Slant(new Rect(bx, by, Mathf.Max(bh, bw * Mathf.Clamp01((now - c0) / CreditsSecs)), bh), UiKit.Fg);
+        UiKit.Text(new Rect(f.x0, by + U(10), f.w, U(16)), "Tap to continue", UiKit.Body, 9f, UiKit.A(UiKit.InkMuted, Mathf.Clamp01((now - c0 - CreditsMinSecs) * 4f)), TextAnchor.MiddleCenter);
         UiKit.PopAlpha();
         var e = Event.current;
-        bool tap = now - creditsT0 > CreditsMinSecs && e != null && (e.type == EventType.MouseDown || e.type == EventType.TouchDown);
+        bool tap = now - c0 > CreditsMinSecs && e != null && (e.type == EventType.MouseDown || e.type == EventType.TouchDown);
         if (tap) e.Use();
-        if (tap || now - creditsT0 > CreditsSecs) AfterSplash();
+        if (tap || now - c0 > CreditsSecs) AfterSplash();
     }
 }

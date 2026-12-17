@@ -760,36 +760,13 @@ public static class UiKit
     public static int Masthead(Frame f, int active, bool nav = true, string caption = null)
     {
         int hit = NavNone; float y = f.safe.y, cy = y + U(28);
-        bool big = BrandLogo; BrandLogo = false;
-        if (big)
-        {
-            // (Adi, Dec 14: option C) the wordmark, big: REAL, a slanted accent bar, GRID GP (type only: sharp at any size)
-            const float bs = 21f;
-            float a0 = Width(BrandA, HeavyItalic, bs), b0 = Width(BrandB, HeavyItalic, bs), sh = U(bs * 0.74f), sw = U(bs * 0.17f) + SlantW(sh, 14f);
-            float tot = a0 + U(5) + sw + U(5) + b0, bm = 0f;
-            if (nav && Press(new Rect(f.x0 - U(8), y + U(4), tot + U(16), U(48)), true, out bm)) hit = NavHome;
-            Color bcol = Color.Lerp(Fg, Red, bm);
-            float ty = cy - U(16);
-            Text(new Rect(f.x0, ty, a0 + U(4), U(32)), BrandA, HeavyItalic, bs, bcol);
-            Slant(new Rect(f.x0 + a0 + U(5), cy - sh * 0.5f + U(1), sw, sh), Team, 14f);
-            Text(new Rect(f.x0 + a0 + U(10) + sw, ty, b0 + U(4), U(32)), BrandB, HeavyItalic, bs, bcol);
-            if (nav)
-            {
-                int tb = PillTabsTap(new Rect(f.x1, cy - U(15), 0f, U(30)), NavNames, active, NavSize, true, true, KeyNavPill);
-                if (tb >= 0) hit = tb;
-                if (Challenges.HasReward && active != NavChallenges) Rect(new Rect(pillX[NavChallenges] + pillW[NavChallenges] - U(13), cy - U(10), U(6), U(6)), Red, 999f);
-            }
-            else if (caption != null) MastCaption(f, cy, tot + U(4), caption);
-            return hit;
-        }
-        float wa = Width(BrandA, HeavyItalic, BrandSize), ws = Width(BrandSlash, HeavyItalic, BrandSize), wb = Width(BrandB, HeavyItalic, BrandSize);
-        float bw = wa + ws + wb + U(4), pm = 0f;
+        BrandLogo = false;   // (kept for its callers: every page now has the same logo)
+        // (Adi, Dec 17: "all menus should use this design for the top left game names") the RGG one-line lockup
+        // (RggLogo.cs), as tall as the room left of the nav pill allows (4:3), at most 22 units
+        float room = (nav ? f.x1 - PillTabsWidth(NavNames, NavSize) - U(18) : f.x1 - U(140)) - f.x0;
+        float lh = Mathf.Min(U(22f), room / RggLogo.SideWidth(1f)), bw = RggLogo.SideWidth(lh), pm = 0f;
         if (nav && Press(new Rect(f.x0 - U(8), y + U(4), bw + U(16), U(46)), true, out pm)) hit = NavHome;
-        Color bc = Color.Lerp(Fg, Red, pm);
-        var br = new Rect(f.x0, cy - U(11), wa + U(2), U(22));
-        Text(br, BrandA, HeavyItalic, BrandSize, bc);
-        br.x += wa + U(1); br.width = ws + U(2); Text(br, BrandSlash, HeavyItalic, BrandSize, Team);
-        br.x += ws + U(1); br.width = wb + U(2); Text(br, BrandB, HeavyItalic, BrandSize, bc);
+        RggLogo.Side(new Rect(f.x0, cy - lh * 0.5f, bw, lh), 1f - 0.35f * pm);
         if (nav)
         {
             int t = PillTabsTap(new Rect(f.x1, cy - U(15), 0f, U(30)), NavNames, active, NavSize, true, true, KeyNavPill);
