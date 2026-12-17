@@ -1617,9 +1617,9 @@ public partial class GameManager
             }
             if (drv != null) drv.radius = 0.25f;
             if (lena != null) lena.clap = Ramp(lt, 0.3f, 0.4f);
-            if (m1 != null) m1.cheer = Ramp(lt, 0.2f, 0.4f);
+            if (m1 != null) m1.cheer = Ramp(lt, 0.14f, 0.32f);
             if (m2 != null) m2.clap = Ramp(lt, 0.5f, 0.4f);
-            if (m3 != null) m3.clap = Ramp(lt, 0.7f, 0.4f);   // (two cheer, three clap: a group, not a chorus line)
+            if (m3 != null) m3.clap = Ramp(lt, 0.78f, 0.54f);   // (two cheer, three clap: a group, not a chorus line)
         }
 
         // a chapter: the team's box from a descending crane, then low on the car's nose
@@ -1634,10 +1634,10 @@ public partial class GameManager
             Vector3 dp = P(PX(-0.85f), PZ(2.05f)), mp = P(PX(0.2f), PZ(2.45f));
             Put(drv, dp, Yaw(PrFlat(mp - dp) - pG * 0.55f)); Put(mate, mp, Yaw(PrFlat(dp - mp) - pG * 0.55f)); // (each half turned to the other, open to the lane)
             Vector3 dh = Head(drv, dp + Vector3.up * 1.66f), mh = Head(mate, mp + Vector3.up * 1.66f), cockpit = car + Vector3.up * 0.7f;
-            float atCar = Ramp(lt, 2.6f, 0.5f) * (1f - Ramp(lt, 4.6f, 0.5f));
-            Look(drv, Vector3.Lerp(mh, cockpit, atCar), 0.8f); Look(mate, Vector3.Lerp(dh, cockpit, atCar * 0.7f), 0.8f);
+            float atCar = Ramp(lt, 2.45f, 0.68f) * (1f - Ramp(lt, 4.37f, 0.58f));
+            Look(drv, Vector3.Lerp(mh, cockpit, atCar), 0.8f); Look(mate, Vector3.Lerp(dh, cockpit, atCar * atCar), 0.8f);
             if (mate != null) mate.talk = 0.7f * (1f - 0.6f * atCar);
-            if (drv != null) drv.nod = Ramp(lt, 5.2f, 0.3f) * (1f - Ramp(lt, 6.1f, 0.3f));
+            if (drv != null) drv.nod = Ramp(lt, 5.14f, 0.22f) * (1f - Ramp(lt, 5.74f, 0.32f));
             if (u < 0.56f)
             {
                 float e = PrSmooth(u / 0.56f);
