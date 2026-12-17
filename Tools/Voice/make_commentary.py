@@ -6,6 +6,8 @@
 #   python3 make_commentary.py --models ... --preview /tmp/comm         (also a WAV per line and a sample race start)
 #   python3 make_commentary.py --models ... --tour [--preview /tmp/t]   only the circuit tour's packs, track_<id>.bytes
 #                                                                       (comm.bytes and race.bytes untouched)
+#   python3 make_commentary.py --models ... --only 'open_q_.*|circ_.*'   only the lines whose names match are voiced again
+#                                                                       (a changed line; every other clip kept byte for byte)
 #
 # Two men (Adi, Dec 6): the lead, am_michael (US), and the expert, bm_lewis (British). The lines: commentary_lines.py.
 # 1. Speech: Kokoro-82M (Apache-2.0) through kokoro-onnx, a little fast. Raw takes are cached (--cache).
@@ -87,25 +89,39 @@ def process(raw, spk, e, rise):
     return booth(excite(raw, shift, rng, rise, 0.95 if lead else 1.0), e)
 
 
-def build(todo, takes, out, marks=()):
+def build(todo, takes, out, marks=(), keep=None):
+    """the pack: every clip of todo voiced from its take, or, when it has no take (--only), kept as it is in keep"""
     names = [t[0] for t in todo]
-    clips, blobs = {}, {}
+    lens, blobs = {}, {}
     for name, spk, text, speed, e, rise in todo:
-        y = process(takes[name], spk, e, rise)
-        clips[name] = y; blobs[name] = mr.adpcm_encode(y)
+        if name in takes:
+            y = process(takes[name], spk, e, rise)
+            lens[name] = len(y); blobs[name] = mr.adpcm_encode(y)
+        else:
+            assert keep is not None and name in keep, f"{name}: a new line, voice it (--only)"
+            lens[name], blobs[name] = keep[name]
     head = bytearray(b"CMT1") + struct.pack("<ii", OUT_SR, len(names)); data = bytearray()
     for nm in names:
-        b = blobs[nm]; n = len(clips[nm]); off = len(data); data += b
+        b = blobs[nm]; n = lens[nm]; off = len(data); data += b
         nb = nm.encode("ascii"); head += struct.pack("<B", len(nb)) + nb + struct.pack("<ii", n, off)
     for nm, n in marks:  # markers: a number in the sample count, no audio (never played)
         nb = nm.encode("ascii"); head += struct.pack("<B", len(nb)) + nb + struct.pack("<ii", n, 0)
     head[8:12] = struct.pack("<i", len(names) + len(marks))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "wb") as f: f.write(head + data)
-    secs = sum(len(c) for c in clips.values()) / OUT_SR
-    longest = max(names, key=lambda k: len(clips[k]))
-    print(f"{out}: {len(names)} clips, {secs:.0f} s, {(len(head) + len(data)) / 1024:.0f} kB; longest {longest} {len(clips[longest]) / OUT_SR:.2f} s")
-    return {nm: mr.adpcm_decode(blobs[nm], len(clips[nm])) for nm in names}
+    secs = sum(lens.values()) / OUT_SR
+    longest = max(names, key=lambda k: lens[k])
+    print(f"{out}: {len(names)} clips, {secs:.0f} s, {(len(head) + len(data)) / 1024:.0f} kB; longest {longest} {lens[longest] / OUT_SR:.2f} s")
+    return {nm: mr.adpcm_decode(blobs[nm], lens[nm]) for nm in names}
+
+
+def read_pack(path):
+    """a pack's clips as they are: name -> (samples, ADPCM bytes); markers left out"""
+    b = open(path, "rb").read(); count = struct.unpack_from("<i", b, 8)[0]; p = 12; ents = []
+    for _ in range(count):
+        nl = b[p]; p += 1; nm = b[p:p + nl].decode("ascii"); p += nl; n, off = struct.unpack_from("<ii", b, p); p += 8
+        ents.append((nm, n, off))
+    return {nm: (n, bytes(b[p + off:p + off + (n + 1) // 2])) for nm, n, off in ents if n > 16}
 
 
 def circuit_layout(src, cid):
@@ -131,6 +147,7 @@ def main():
     ap.add_argument("--out", default=OUT_DIR)
     ap.add_argument("--preview", default=None)
     ap.add_argument("--tour", action="store_true", help="only the circuit tour's packs (track_<id>.bytes)")
+    ap.add_argument("--only", default=None, help="a regex of clip names: only those lines are voiced again, the packs' other clips are kept as they are")
     a = ap.parse_args()
 
     if a.tour:
@@ -154,9 +171,18 @@ def main():
     start, race = lines(), race_lines()
     names = [t[0] for t in start + race]
     assert len(set(names)) == len(names), "duplicate clip names"
-    takes = synth_all(a.models, a.cache, start + race)
-    dec = build(start, takes, os.path.join(a.out, "comm.bytes"))
-    dec.update(build(race, takes, os.path.join(a.out, "race.bytes")))
+    if a.only:  # only the lines that changed are voiced again; every other clip stays byte for byte as it is
+        import re
+        todo = [t for t in start + race if re.fullmatch(a.only, t[0])]
+        assert todo, f"no line matches {a.only}"
+        print(f"--only: {len(todo)} lines: " + " ".join(t[0] for t in todo))
+        takes = synth_all(a.models, a.cache, todo)
+        dec = build(start, takes, os.path.join(a.out, "comm.bytes"), keep=read_pack(os.path.join(a.out, "comm.bytes")))
+        dec.update(build(race, takes, os.path.join(a.out, "race.bytes"), keep=read_pack(os.path.join(a.out, "race.bytes"))))
+    else:
+        takes = synth_all(a.models, a.cache, start + race)
+        dec = build(start, takes, os.path.join(a.out, "comm.bytes"))
+        dec.update(build(race, takes, os.path.join(a.out, "race.bytes")))
 
     if a.preview:
         os.makedirs(a.preview, exist_ok=True)
