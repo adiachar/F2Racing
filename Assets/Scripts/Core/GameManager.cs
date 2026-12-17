@@ -282,6 +282,7 @@ public partial class GameManager : MonoBehaviour
         raceTime = 0; pLap = 0; aiTick = 0; boxArmed = false; pitRoad = pitRoadAuto = false; pitLoss = 0; pitStops = 0;
         if (raceLaps > 0) { bestLap = lastLap = null; lapNo = 1; } // a race keeps its own lap records
         idx = prevIdx = -1; lineIdx = -1; lineT = double.NaN; lastValid = true; lapStart = null; cut = false; offTime = wrongTime = 0; t100 = null; launchT = -1; topSpeed = 0;
+        RwReset(); // REWIND's snapshots (Rewind.cs)
         Flash(MapNames[mapIdx]);
         StartReset(); // lights, launch, jump-start check (GameManagerStart.cs)
         ProgressBegin(); // safety rating, XP and race-rule tally of a race (GameManagerProgress.cs)
@@ -443,8 +444,15 @@ public partial class GameManager : MonoBehaviour
         while (gear < cfg.gearTopSpeeds.Length && keep * 3.6 > cfg.gearTopSpeeds[gear - 1] * 0.8) gear++;
         var o = car;
         car = new FormulaCar(cfg) { x = p.x, y = p.y, heading = System.Math.Atan2(p.ty, p.tx), vx = keep, gear = gear };
-        // a recovery moves the car, nothing else (Adi): damage, tyre wear / temperatures / dirt, brakes, fuel, battery
-        // and Overtake Mode carry over
+        CarryOver(o);
+        offTime = wrongTime = 0; cut = true; Flash("Back on track");
+        psRejoin = RejoinGhostS; // a ghost for a few seconds: cars behind pass through, not into him (PenaltyServe.cs)
+    }
+
+    // a recovery (or REWIND, Rewind.cs) moves the car, nothing else (Adi): damage, tyre wear / temperatures / dirt,
+    // brakes, fuel, battery and Overtake Mode carry over from the old car o to the new one
+    void CarryOver(FormulaCar o)
+    {
         car.damage = o.damage;
         car.wearF = o.wearF; car.wearR = o.wearR; car.tyreTF = o.tyreTF; car.tyreTR = o.tyreTR;
         car.tyreSF = o.tyreSF; car.tyreSR = o.tyreSR; car.tyrePF = o.tyrePF; car.tyrePR = o.tyrePR; car.dirtF = o.dirtF; car.dirtR = o.dirtR;
@@ -453,8 +461,6 @@ public partial class GameManager : MonoBehaviour
         car.ersEnergy = o.ersEnergy; car.ersHarvested = o.ersHarvested;
         car.otArmed = o.otArmed; car.otEnergy = o.otEnergy; car.otIdx = o.otIdx; car.otRefill = o.otRefill;
         car.deployMap = o.deployMap; car.windX = o.windX; car.windY = o.windY;
-        offTime = wrongTime = 0; cut = true; Flash("Back on track");
-        psRejoin = RejoinGhostS; // a ghost for a few seconds: cars behind pass through, not into him (PenaltyServe.cs)
     }
 
     void Flash(string s) { flash = s; flashT = 1.4f; }
@@ -846,6 +852,7 @@ public partial class GameManager : MonoBehaviour
         FrameLog.Physics(physSteps, System.Diagnostics.Stopwatch.GetTimestamp() - physT0);
         if (!Paused) Rumble(wallDv);
         if (!playground) LapsAndRecover(dt);
+        RwRecord(); // REWIND: a snapshot of every car 4 times a second (Rewind.cs; nothing allocated)
         QualiUpdate(); // qualifying clock and flag (Qualifying.cs)
         OnlineFrame(); // a room's race: the lights on the room's clock, the other racers' cars, this car out (GameManagerOnline.cs)
         if (raceLaps > 0 && !playground && pLap > raceLaps && !ui.Showing && post == null) FinishRace(); // pLap 1 = crossing the line from the grid (post: the post-race film is on, PostRace.cs)
@@ -1539,7 +1546,9 @@ public partial class GameManager : MonoBehaviour
         if (!menuOpen && !playground && (surface == 2 || hitT > 0))
         {
             var bt = new Rect(Mathf.Round(Screen.width * 0.5f - S(72)), Screen.height * 0.5f, S(144), S(32));
+            if (RwReady) bt.x -= S(78); // REWIND beside it (Rewind.cs; test, Adi Dec 17)
             if (PillBtn(bt, "BACK ON TRACK", icoBack, HudCyan, false, 8.5f)) Recover();
+            if (RwReady && PillBtn(new Rect(bt.x + S(156), bt.y, S(144), S(32)), "REWIND", icoBack, HudCyan, false, 8.5f)) RwRewind();
         }
         // timing tower, race card and sectors, dash, banners (RaceHud.cs)
         DrawRaceHud(speed);

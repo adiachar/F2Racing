@@ -46,7 +46,7 @@ public partial class GameManager
         foreach (var e in DebugShots.Get(q, "ev", "").Split(','))
         {
             var p = e.Split(':'); if (p.Length != 4) continue;
-            int kind = p[2] == "p" ? 0 : p[2] == "g" ? 1 : p[2] == "l" ? 2 : p[2] == "b" ? 3 : p[2] == "r" ? 4 : p[2] == "v" ? 6 : -1;
+            int kind = p[2] == "p" ? 0 : p[2] == "g" ? 1 : p[2] == "l" ? 2 : p[2] == "b" ? 3 : p[2] == "r" ? 4 : p[2] == "v" ? 6 : p[2] == "w" ? 7 : -1;
             if (kind < 0) continue;
             filmEv.Add(new[] { Num(p[0]), Num(p[1]), kind, Num(p[3]) });
         }
@@ -106,6 +106,7 @@ public partial class GameManager
             var e = filmEv[k];
             if ((int)e[2] == 4) { if (t >= e[0]) { e[2] = 5; Recover(); } continue; }   // r: Back to track, once
             if ((int)e[2] == 6) { if (t >= e[0]) { e[2] = 5; RvRejoin((int)e[3]); } continue; }   // v: a rival's rejoin ghost
+            if ((int)e[2] == 7) { if (t >= e[0]) { e[2] = 5; RwRewind(); } continue; }   // w: REWIND, once (Rewind.cs)
             if ((int)e[2] == 5 || t < e[0] || t >= e[1]) continue;
             switch ((int)e[2]) { case 0: pace *= e[3]; break; case 1: gas = e[3]; break; case 2: lat += e[3]; break; default: brake = e[3]; break; }
         }

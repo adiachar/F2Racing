@@ -659,7 +659,7 @@ namespace FormulaSim
         }
 
         public CarInput LastInput => input;
-        double RefLap => line.lapTime > 0 ? line.lapTime : 90;
+        public double RefLap => line.lapTime > 0 ? line.lapTime : 90;
         static double Clamp(double v, double a, double b) => v < a ? a : v > b ? b : v;
         // how far from the centre line the car's centre may be aimed: 1 m inside the edge, or the racing line itself
         // where it runs over a kerb (RacingLine.KerbIn / KerbOut)

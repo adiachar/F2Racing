@@ -146,7 +146,7 @@ pure C# simulation (namespace FormulaSim, no UnityEngine): car, tyres, aero, ERS
 - `TrackData.cs` (115) real circuit centrelines (longitude, latitude), from the open "f1-circuits" dataset
 - `TrackDataTum.cs` (9780) circuit centrelines with measured track widths from the TUM racetrack database
 
-## Race/ (11 files, 2,040 lines)
+## Race/ (12 files, 2,040 lines)
 race rules and sessions: qualifying, tyres and pit stops, penalties, pit lane, sectors and timing, start grid, lap records, weather
 
 - `CornerCoach.cs` (207) the corner coach (Practice): after a lap, compares it with a reference lap (the best lap's recording,
@@ -157,6 +157,7 @@ race rules and sessions: qualifying, tyres and pit stops, penalties, pit lane, s
 - `Qualifying.cs` (388) the qualifying session of a race weekend, and the weekend's session flow (part of GameManager).
 - `QualiPace.cs` (pure C#, also in PhysicsCheck) simulated qualifying laps: the AI's speed-profile lap x its real driven ratio, measured per session; CI check `qualipace`.
 - `RaceRetire.cs` (51) "Retire from race" (Adi, Dec 6), another part of GameManager. The button: Settings > Game, shown
+- `Rewind.cs` (112) REWIND (part of GameManager): every car's place 4 times a second in a 5 s ring (nothing allocated); one tap off the track puts the race back ~3 s (test, Dec 17)
 - `RivalField.cs` (71) the rivals of a quick race and its qualifying: whole teams spread from the front to the back of the field,
 - `Sectors.cs` (199) live timing for the HUD (RaceHud.cs): three sectors per circuit, sector times for every car with
 - `StartGrid.cs` (74) the starting grid: where each slot is, and the same numbers for the painted grid boxes.
