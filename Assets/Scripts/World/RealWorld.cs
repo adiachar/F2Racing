@@ -286,9 +286,8 @@ public static partial class RealWorld
                                   C(0.82f, 0.82f, 0.80f), C(0.68f, 0.69f, 0.70f) };
                 // from the air (RealWorldAerial.cs): the Vallès in spring, every field a shade of green (young wheat and
                 // barley, alfalfa, fallow grass) and one ploughed red-brown, never ripe straw (Adi: no yellow or khaki land);
-                // the circuit grounds (the land cover's "urban" background, polygon 0) mown lawn, the towns' roofs past the
-                // drawn budget, industrial yards as asphalt, the pine and holm-oak woods a dark canopy, field-edge tree lines,
-                // race-day car parks
+                // the circuit grounds (the land cover's "urban" background, polygon 0) mown lawn, industrial yards as asphalt, the
+                // pine and holm-oak woods a dark canopy, field-edge tree lines, race-day car parks
                 // (measured from the air, High, afternoon: a field's blue below ~0.2 comes out at 0-15 on the screen, neon
                 // yellow-green; these land between 58, 98, 48 and 112, 138, 62, the ploughed one 118, 88, 62)
                 s.fields = new[] { C(0.28f, 0.415f, 0.255f), C(0.26f, 0.39f, 0.245f), C(0.33f, 0.45f, 0.27f), C(0.23f, 0.345f, 0.25f), C(0.31f, 0.43f, 0.25f),
@@ -297,8 +296,11 @@ public static partial class RealWorld
                 // treetops from above (every planted pine and oak a dark crown on the ground: the circuit grounds read as wooded,
                 // not bare lawn with X marks), the woods a dark green canopy over a green floor (0.6 / 0.5 read as brown smudges)
                 s.tram = 0.1f; s.hedges = 0.5f; s.mow = 0.05f; s.pasture = true; s.paintCars = true; s.lawnRes = true;
-                s.roofPrints = true; s.gardens = true; s.woods = 0.8f; s.floorCrowns = 1f; s.treeDiscs = 1f; s.resTrees = 0.25f;
-                s.printShade = true; s.crownSun = true; break; // (the towns' roofs, the woods and the treetops lit / shaded along the load's sun: SHADOWS.md)
+                // roof prints only on Low / Medium (the towns past their smaller building budget and reach): on High and Ultra all
+                // 3,110 map buildings are drawn, so the prints changed nothing on the screen and added ~15 MB to the load's peak
+                s.roofPrints = s.printShade = WorldBuilder.Gfx <= 2;
+                s.gardens = true; s.woods = 0.8f; s.floorCrowns = 1f; s.treeDiscs = 1f; s.resTrees = 0.25f;
+                s.crownSun = true; break; // (the woods, the treetops and the prints lit / shaded along the load's sun: SHADOWS.md)
             case "spielberg":
                 s.walls = new[] { C(0.95f, 0.94f, 0.91f), C(0.92f, 0.88f, 0.80f), C(0.86f, 0.84f, 0.80f) };
                 s.pitched = 0.95f; s.tiles = new[] { C(0.42f, 0.24f, 0.20f), C(0.30f, 0.30f, 0.32f), C(0.50f, 0.32f, 0.24f) };
