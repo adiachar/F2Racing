@@ -561,7 +561,7 @@ public sealed partial class MenuUI
         UiKit.Text(new Rect(f.x0, by - U(13), half, U(16)), info.country, UiKit.Body, 10.5f, UiKit.InkSub, TextAnchor.MiddleLeft);
         // bottom right: a tip, in two lines at most
         string tip = Tips[tipIdx];
-        float tipW = Mathf.Min(half, U(300));
+        float tipW = Mathf.Min(half, U(360));
         UiKit.Text(new Rect(f.x1 - tipW, by - U(62), tipW, U(18)), "TIP", UiKit.Heavy, 8.6f, UiKit.InkMuted, TextAnchor.MiddleRight);
         UiKit.Text(new Rect(f.x1 - tipW, by - U(42), tipW, U(44)), tip, UiKit.Body, 10.5f, UiKit.InkSub, TextAnchor.UpperRight, true);
         // the frame has really been drawn: from the next-but-one frame on, the heavy build may start
