@@ -6,13 +6,13 @@
 const RANK_SEASON_START_MS = Date.UTC(2026, 11, 14);    // Monday 14 Dec 2026, 00:00 UTC: season 1 starts
 const RANK_SEASON_DAYS = 28;
 const RANK_WEEK_MS = 7 * 86400000;
-const RANK_START_RP = 900;                              // a new driver starts in Silver II
+const RANK_START_RP = 900;                              // a new driver starts in Silver I
 const RANK_PLACEMENT = 5;                               // races before the first rank shows
 const RANK_K = 56;                                      // RP at stake in one race (all opponents together)
 const RANK_K_PLACEMENT = 120;                           // placement races move faster
 const RANK_TIERS = 6;                                   // 0 Bronze .. 4 Diamond, 5 Champion
-const RANK_FLOOR = [0, 600, 1100, 1700, 2400];          // the first RP of each tier (Bronze .. Diamond)
-const RANK_DIAMOND_STEP = 250;                          // Diamond III 2400, II 2650, I 2900 and up
+const RANK_FLOOR = [0, 700, 1000, 1300, 1600];          // the first RP of each tier (Bronze .. Diamond); closer tiers (Dec 17)
+const RANK_DIAMOND_STEP = 150;                          // Diamond III 1600, II 1750, I 1900 and up
 const RANK_CHAMPION_TOP = 100;
 const RANK_TRACKS = 10;                                 // circuits 1..10 of the game's list (0 is the test track)
 

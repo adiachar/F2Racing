@@ -94,16 +94,16 @@ eq("week tracks 3 distinct real circuits", [wk.length, new Set(wk).size, wk.ever
 eq("week tracks change weekly", JSON.stringify(rankWeekTracks(D(2026, 12, 21))) !== JSON.stringify(wk), true);
 eq("same week same tracks", rankWeekTracks(D(2026, 12, 20)), wk);
 eq("bronze III", rankOf(0), { tier: 0, div: 0 });
-eq("bronze I", rankOf(599), { tier: 0, div: 2 });
-eq("silver III", rankOf(600), { tier: 1, div: 0 });
-eq("start silver II", rankOf(900), { tier: 1, div: 1 });
-eq("gold III", rankOf(1100), { tier: 2, div: 0 });
+eq("bronze I", rankOf(699), { tier: 0, div: 2 });
+eq("silver III", rankOf(700), { tier: 1, div: 0 });
+eq("start silver I", rankOf(900), { tier: 1, div: 2 });
+eq("gold III", rankOf(1000), { tier: 2, div: 0 });
 eq("diamond I", rankOf(5000), { tier: 4, div: 2 });
-eq("champion top 100", rankShown(2500, 100), { tier: 5, div: 2 });
-eq("diamond 101st", rankShown(2500, 101), { tier: 4, div: 0 });
-eq("not champion below diamond", rankShown(2300, 1), { tier: 3, div: 2 });
+eq("champion top 100", rankShown(1700, 100), { tier: 5, div: 2 });
+eq("diamond 101st", rankShown(1700, 101), { tier: 4, div: 0 });
+eq("not champion below diamond", rankShown(1599, 1), { tier: 3, div: 2 });
 eq("next from gold II", rankNext(rankDivFloor(2, 1)), rankDivFloor(2, 2));
-eq("next from silver I", rankNext(1050), 1100);
+eq("next from silver I", rankNext(950), 1000);
 eq("next at diamond I", rankNext(3000), 0);
 eq("soft reset", [rankSoftReset(1900), rankSoftReset(900), rankSoftReset(500)], [1400, 900, 700]);
 // a race of equals: the winner gains, the last loses, the sum is about zero, a quitter is last
