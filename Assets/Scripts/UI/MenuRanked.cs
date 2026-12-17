@@ -67,9 +67,21 @@ public sealed partial class MenuUI
         // nearest edge (the slanted left one measured at the medal's height)
         float edgeL = card.x + sk * (1f - (mr.center.y - card.y) / card.height);
         float rs = 2f * Mathf.Min(Mathf.Min(mr.center.x - edgeL, mr.center.y - card.y), card.yMax - mr.center.y) * 0.96f;
-        UiKit.Rays(new Rect(mr.center.x - rs * 0.5f, mr.center.y - rs * 0.5f, rs, rs), tc, placed ? 0.55f : 0.18f);
+        // idle motion (Adi, Dec 17): the rays turn slowly (a turn a minute), the glow breathes, the medal floats a little and
+        // pops now and then, and a faint light crosses the card every 9 s
+        UiKit.Sheen(card, 9f, 0.35f, 0.07f);
+        var rr = new Rect(mr.center.x - rs * 0.5f, mr.center.y - rs * 0.5f, rs, rs);
+        float ra = (placed ? 0.55f : 0.18f) * (0.85f + 0.15f * UiKit.Wave(4.6f, 0.1f) + 0.35f * UiKit.PopAmount(0.15f));
+        if (Event.current == null || Event.current.type == EventType.Repaint)
+        {
+            var gm = GUI.matrix;
+            GUIUtility.RotateAroundPivot((Time.unscaledTime * 6f) % 360f, rr.center);
+            UiKit.Rays(rr, tc, ra);
+            GUI.matrix = gm;
+        }
+        mr.y += U(1.6f) * UiKit.Wave(3.8f, 0.2f);
         if (!placed) UiKit.PushAlpha(0.42f);
-        UiKit.Badge(mr, UiKit.BadgeRank + (placed ? Mathf.Clamp(MpRank.Tier, 0, 5) : 0), placed && MpRank.Tier < 5 ? Mathf.Clamp(MpRank.Division, 0, 2) + 1 : -1);
+        UiKit.Badge(UiKit.Pop(mr, 0.15f), UiKit.BadgeRank + (placed ? Mathf.Clamp(MpRank.Tier, 0, 5) : 0), placed && MpRank.Tier < 5 ? Mathf.Clamp(MpRank.Division, 0, 2) + 1 : -1);
         if (!placed) UiKit.PopAlpha();
         float tx = mr.xMax + U(8), tw = card.xMax - sk * 0.5f - U(22) - tx;
         UiKit.Text(new Rect(tx, card.y + U(26), tw, U(28)), rankTitle, UiKit.HeavyItalic, UiKit.Fit(rankTitle, UiKit.HeavyItalic, 21f, tw, 12f), UiKit.Fg);

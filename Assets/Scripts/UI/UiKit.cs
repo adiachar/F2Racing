@@ -872,6 +872,52 @@ public static class UiKit
         for (int i = 0; i < 3; i++) Slant(new Rect(x + i * (pw + gap), y, pw, ph), i < pips ? Fg : A(Fg, 0.22f));
     }
 
+    // ---- idle motion (Adi, Dec 17: the Home should not feel static; the driver already moves): slow, small and staggered by a
+    // phase so neighbours never move together. A sin per call, no allocations, no textures of its own.
+    public const float PopPeriod = 7f;
+    // -1..1, one cycle per period seconds
+    public static float Wave(float period, float phase) => Mathf.Sin((Time.unscaledTime / period + phase) * 6.2831853f);
+    // 0 most of the time; once per PopPeriod a quick 0 -> 1 -> 0 bump (0.55 s)
+    public static float PopAmount(float phase)
+    {
+        float t = Time.unscaledTime / PopPeriod + phase; t -= Mathf.Floor(t);
+        const float len = 0.55f / PopPeriod;
+        return t < len ? Mathf.Sin(t / len * Mathf.PI) : 0f;
+    }
+    // r grown about its centre by the pop (up to +6%)
+    public static Rect Pop(Rect r, float phase)
+    {
+        float k = 0.06f * PopAmount(phase); if (k <= 0f) return r;
+        float dx = r.width * k * 0.5f, dy = r.height * k * 0.5f;
+        return new Rect(r.x - dx, r.y - dy, r.width + 2f * dx, r.height + 2f * dy);
+    }
+    // a soft glow behind an emblem that breathes (period ~4.6 s) and brightens a little with the pop
+    public static void IdleGlow(Rect r, float phase, Color tint, float alpha)
+    {
+        float a = alpha * (0.75f + 0.25f * Wave(4.6f, phase) + 0.6f * PopAmount(phase));
+        float g = Mathf.Max(r.width, r.height) * 1.7f;
+        Rays(new Rect(r.center.x - g * 0.5f, r.center.y - g * 0.5f, g, g), tint, a, true);
+    }
+    // a rating badge with the idle look: the glow behind it and the pop
+    public static void BadgeIdle(Rect r, int cell, int pips, float phase)
+    {
+        IdleGlow(r, phase, Fg, 0.10f);
+        Badge(Pop(r, phase), cell, pips);
+    }
+    // a faint light that sweeps across a slanted card every period seconds (three soft bands, the card's own lean, so it never
+    // leaves the card); x0..x1: the card's left and right edges at the top
+    public static void Sheen(Rect card, float period, float phase, float alpha)
+    {
+        var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        float t = Time.unscaledTime / period + phase; t -= Mathf.Floor(t);
+        const float run = 0.22f;   // the sweep takes this share of the period; the card rests the rest of the time
+        if (t >= run) return;
+        float u = t / run, bw = U(34), x = card.x + (card.width - bw) * u;
+        float a = alpha * Mathf.Sin(u * Mathf.PI);
+        Slant(new Rect(x, card.y, bw, card.height), A(Color.white, a * 0.45f));
+        Slant(new Rect(x + bw * 0.3f, card.y, bw * 0.4f, card.height), A(Color.white, a * 0.55f));
+    }
+
     // ---- the "premium" treatment under a hero (Adi, Dec 13: the ranked rank-up picture): 12 degree light rays fading out round
     // it and a soft glow, both from one texture (Resources/Ui/UiRays.png, Tools/UiIcons/build_rays.py), tinted by the caller
     static Texture2D raysTex;

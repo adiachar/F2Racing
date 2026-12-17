@@ -258,11 +258,11 @@ public sealed partial class MenuUI
     internal static int SrCell() => UiKit.BadgeSr + 5 - MenuProfile.Grade;   // (Progression.Grades runs S .. E)
 
     // a rating as quiet type (GT's DR / SR): a grey tracked caption, its badge (UiKit.Badge) and the value beside it
-    static float RatingStat(float x, float y, string cap, int cell, int pips, string val)
+    static float RatingStat(float x, float y, string cap, int cell, int pips, string val, float phase)
     {
         UiKit.Kicker(new Rect(x, y, U(110), U(12)), cap, 8.6f);
         float bs = U(34);
-        UiKit.Badge(new Rect(x - U(3), y + U(10), bs, bs), cell, pips);
+        UiKit.BadgeIdle(new Rect(x - U(3), y + U(10), bs, bs), cell, pips, phase);   // (Adi, Dec 17: subtle idle motion)
         float vw = UiKit.Width(val, UiKit.Heavy, 11.6f);
         UiKit.Text(new Rect(x + bs, y + U(10), vw + U(4), bs), val, UiKit.Heavy, 11.6f, UiKit.Fg);
         return Mathf.Max(UiKit.Width(UiKit.Caps(cap), UiKit.Heavy, 8.6f * 0.92f), bs + vw + U(2));
@@ -304,10 +304,10 @@ public sealed partial class MenuUI
         UiKit.Text(new Rect(mx + mw + U(8), ly, lw - (mx + mw + U(8) - x), U(16)), MenuProfile.XpStr, UiKit.Medium, UiKit.Fit(MenuProfile.XpStr, UiKit.Medium, 9.4f, lw - (mx + mw + U(8) - x), 7f), UiKit.InkSub);
         // Home: your card's strip (status, level, the three badges; tap = the card page). Driver page: DR and SR, GT-style
         if (tap) { cardHit = CardStrip(new Rect(x, y0 + U(210), Mathf.Min(lw, U(250)), U(52))); return hit; }
-        float ry = y0 + U(212), w1 = RatingStat(x + U(1), ry, RankLabel(), UiKit.BadgeDr + MenuProfile.DrGrade, DrPips(), MenuProfile.DrStr);
+        float ry = y0 + U(212), w1 = RatingStat(x + U(1), ry, RankLabel(), UiKit.BadgeDr + MenuProfile.DrGrade, DrPips(), MenuProfile.DrStr, 0.25f);
         float sx = x + U(1) + w1 + U(20);
         UiKit.VHair(sx - U(10), ry + U(2), ry + U(38), UiKit.PaperTrack);
-        RatingStat(sx, ry, "Safety rating", SrCell(), -1, MenuProfile.SrStr);
+        RatingStat(sx, ry, "Safety rating", SrCell(), -1, MenuProfile.SrStr, 0.6f);
         return hit;
     }
 
@@ -383,7 +383,7 @@ public sealed partial class MenuUI
     static void RatingRow(float x, float y, float w, string cap, string val, int cell, int pips, float frac)
     {
         float bs = U(50), tx = x + bs + U(6), tw = w - bs - U(6);
-        UiKit.Badge(new Rect(x - U(3), y - U(2), bs, bs), cell, pips);
+        UiKit.BadgeIdle(new Rect(x - U(3), y - U(2), bs, bs), cell, pips, cell >= UiKit.BadgeSr ? 0.6f : 0.25f);
         UiKit.Kicker(new Rect(tx, y + U(2), tw, U(13)), cap, UiKit.Fit(UiKit.Caps(cap), UiKit.Heavy, 8.5f, tw, 6.5f));
         UiKit.Text(new Rect(tx, y + U(14), tw, U(22)), val, UiKit.HeavyItalic, 15f, UiKit.Fg);
         UiKit.Meter(new Rect(tx, y + U(40), tw, Mathf.Max(2f, Mathf.Round(U(3f)))), frac);

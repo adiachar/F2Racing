@@ -261,7 +261,8 @@ public sealed partial class MenuUI
         bool medal = r.width >= U(210), emblem = r.width >= U(165);
         CardPicture(new Rect(x, y, ps, ps), c.picture);
         x += ps + U(6);
-        if (emblem) { StatusEmblem(new Rect(x - U(2), r.y + U(3), h - U(6), h - U(6)), t); x += h - U(4); }
+        // idle motion (Adi, Dec 17): the emblem and the medal glow softly and pop in turn (UiKit.BadgeIdle)
+        if (emblem) { var er = new Rect(x - U(2), r.y + U(3), h - U(6), h - U(6)); UiKit.IdleGlow(er, 0.5f, UiKit.Fg, 0.08f); StatusEmblem(UiKit.Pop(er, 0.5f), t); x += h - U(4); }
         float bs = h - U(10), bx = medal ? r.xMax - sk * 0.5f - U(10) - bs : r.xMax - sk * 0.5f - U(6);
         float tw = bx - x - U(4);
         string title = StatusNames[t];
@@ -270,7 +271,7 @@ public sealed partial class MenuUI
         if (medal)
         {
             if (!c.ranked) UiKit.PushAlpha(0.45f);
-            UiKit.Badge(new Rect(bx, r.center.y - bs * 0.5f, bs, bs), c.rankCell);
+            UiKit.BadgeIdle(new Rect(bx, r.center.y - bs * 0.5f, bs, bs), c.rankCell, -1, 0.75f);
             if (!c.ranked) UiKit.PopAlpha();
         }
         return hit;
