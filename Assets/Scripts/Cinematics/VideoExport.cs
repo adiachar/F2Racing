@@ -169,8 +169,10 @@ public static class VideoExport
     {
         if (c != cam || frame == null) return;
         drawnFrame = Time.frameCount;
+        var was = RenderTexture.active; // (Blit leaves its target active: the GUI after it would draw into the picture)
         if (calibrating) { Graphics.Blit(pattern, frame); calibShown = true; }
         else Graphics.Blit(scene, frame);
+        RenderTexture.active = was;
     }
 
     // OnGUI (Repaint), around the HUD's drawing: the GUI draws into the video's picture
@@ -180,7 +182,7 @@ public static class VideoExport
         RenderTexture.active = frame;
         if (guiFlip) GUI.matrix = Matrix4x4.TRS(new Vector3(0f, Screen.height, 0f), Quaternion.identity, new Vector3(1f, -1f, 1f)) * guiWas;
     }
-    public static void HudEnd() { GUI.matrix = guiWas; RenderTexture.active = rtWas; }
+    public static void HudEnd() { GUI.matrix = guiWas; RenderTexture.active = rtWas == frame || rtWas == scene ? null : rtWas; } // (the GUI after it goes to the screen)
 
     // OnGUI (Repaint) of the test frame, once the camera's pass has put the test picture in: a white box in the top right
     // quarter drawn by the GUI (the picture has the top left). false: not yet (the camera has not drawn since Attach)

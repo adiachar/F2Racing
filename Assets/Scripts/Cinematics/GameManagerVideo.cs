@@ -370,6 +370,7 @@ public partial class GameManager
                 if (j.phase == ExpCalib) expDrawn = VideoExport.CalibGui();
                 else if (j.phase == ExpRun) { if (j.hud && VideoExport.HudOk) { VideoExport.HudBegin(); ReplayHudDraw(); VideoExport.HudEnd(); } expDrawn = true; }
             }
+            RenderTexture.active = null; // the screen (not the picture being saved)
             var pic = drawing ? VideoExport.Picture : null;
             if (pic != null) GUI.DrawTexture(new Rect(0f, 0f, sw, sh), pic, ScaleMode.StretchToFill, false);
             else UiKit.Rect(new Rect(0f, 0f, sw, sh), Color.black); // (the test picture is not shown)
@@ -497,7 +498,8 @@ public partial class GameManager
     // exp: 1 the Download card up; 2 a video being saved from t (dry: everything but the encoder) on its saving screen;
     // 3 the same, then the last saved frame decoded back from its bytes (checks the packing, the orientation and the
     // HUD); 4 a video saving in the background, the Downloads page up; 5 the same on Home (the masthead's Downloads
-    // button); 6 the background video's last frame decoded back. hud: the HUD on the video (vhud=)
+    // button); 6 the background video's last frame decoded back; 7 as 5 on the Play page's Mode step (the big wordmark).
+    // hud: the HUD on the video (vhud=)
     internal void ShotReplay(float t, int camIdx, double s0, int exp, bool hud)
     {
         if (tape.Count < 2) ShotTape(s0, Mathf.Max(1500f, t + 60f)); // (a 25 min race on the clock)
@@ -511,7 +513,7 @@ public partial class GameManager
         ReplayStep(0);
         if (exp >= 2) { VideoExport.Dry = true; VideoSave(); if (screenJob != null) { screenJob.frame = Mathf.Clamp(Mathf.RoundToInt(t * VideoExport.Fps), 0, screenJob.frames - 1); } }
     }
-    // exp=4..6: a video from t saving in the background; the Downloads page (4, 6) or Home (5) up
+    // exp=4..7: a video from t saving in the background; the Downloads page (4, 6), Home (5) or the Mode step (7) up
     void ShotVideoBg(float t, int camIdx, int exp, bool hud)
     {
         if (replaying) { replaying = false; }
@@ -521,7 +523,8 @@ public partial class GameManager
         VideoSave(false);
         var j = VideoPending();
         if (j != null) j.frame = Mathf.Clamp(Mathf.RoundToInt(t * VideoExport.Fps), 0, j.frames - 1);
-        ui.page = exp == 5 ? MenuUI.Page.Start : MenuUI.Page.Downloads;
+        if (exp == 7) ui.GoPlay(MenuUI.StepMode, 1); // (the Mode step: the big wordmark's masthead)
+        else ui.page = exp == 5 ? MenuUI.Page.Start : MenuUI.Page.Downloads;
     }
     void ShotVideoClear()
     {
