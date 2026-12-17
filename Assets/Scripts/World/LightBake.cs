@@ -171,6 +171,7 @@ public static class LightBake
         {
             if (!Environment.CardFrame(v, uv, k, c, fa, ft, out _)) continue;
             Vector3 b0 = c[0], b1 = c[1]; float top = c[2].y, foot = Mathf.Min(b0.y, b1.y);
+            if (top - foot < 0.5f) continue; // (a card lying flat: the map mode's crown from above, RealWorld.BakeCrown; no roof, it would shade itself)
             float cx = (b0.x + b1.x) * 0.5f, cz = (b0.z + b1.z) * 0.5f, rad = Vector3.Distance(b0, b1) * 0.33f, h = foot + (top - foot) * 0.8f;
             for (float z = cz - rad; z <= cz + rad; z += cell * 0.5f) for (float x = cx - rad; x <= cx + rad; x += cell * 0.5f)
                 if ((x - cx) * (x - cx) + (z - cz) * (z - cz) <= rad * rad) Put(x, z, h);
