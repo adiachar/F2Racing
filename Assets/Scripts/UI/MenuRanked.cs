@@ -75,7 +75,7 @@ public sealed partial class MenuUI
         float rs = 2f * Mathf.Min(Mathf.Min(mr.center.x - edgeL, mr.center.y - card.y), card.yMax - mr.center.y) * 0.96f;
         // idle motion (Adi, Dec 17): the rays turn slowly (a turn a minute), the glow breathes, the medal floats a little and
         // pops now and then, and a faint light crosses the card every 9 s
-        UiKit.Sheen(card, 9f, 0.35f, 0.09f);
+        // (the light band that crossed the card is gone: Adi, Dec 17, "what is this thing?": it read as a fault)
         var rr = new Rect(mr.center.x - rs * 0.5f, mr.center.y - rs * 0.5f, rs, rs);
         float ra = (placed ? 0.55f : 0.32f) * (0.85f + 0.15f * UiKit.Wave(4.6f, 0.1f) + 0.35f * UiKit.PopAmount(0.15f));
         if (Event.current == null || Event.current.type == EventType.Repaint)

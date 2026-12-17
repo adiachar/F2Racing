@@ -110,9 +110,9 @@ public sealed partial class MenuUI
         {
             float cx = L(ry) + cw * (i + 0.5f);
             bool dim = i == 0 && !c.ranked;
-            if (dim) UiKit.PushAlpha(0.45f);
+            var bc0 = GUI.color; if (dim) GUI.color = new Color(bc0.r * 0.6f, bc0.g * 0.6f, bc0.b * 0.6f, bc0.a);   // (Adi, Dec 17: no rank yet = darker, but solid, not see-through)
             UiKit.Badge(new Rect(cx - bs * 0.5f, ry, bs, bs), i == 0 ? c.rankCell : i == 1 ? c.drCell : c.srCell, i == 0 ? c.rankPips : i == 1 ? c.drPips : -1);
-            if (dim) UiKit.PopAlpha();
+            GUI.color = bc0;
             UiKit.Text(new Rect(cx - cw * 0.5f, ry + K(50), cw, K(14)), i == 0 ? c.rankCap : i == 1 ? "DRIVER" : "SAFETY", UiKit.Heavy, 7.6f * k, UiKit.InkSub, TextAnchor.MiddleCenter);
             UiKit.Text(new Rect(cx - cw * 0.5f, ry + K(63), cw, K(18)), i == 0 ? c.rankVal : i == 1 ? c.dr : c.sr, UiKit.HeavyItalic, 12f * k, UiKit.Fg, TextAnchor.MiddleCenter);
         }
@@ -270,9 +270,9 @@ public sealed partial class MenuUI
         UiKit.Text(new Rect(x, r.y + h * 0.5f + U(2), tw, U(14)), c.lv, UiKit.Heavy, 8.4f, UiKit.InkSub);
         if (medal)
         {
-            if (!c.ranked) UiKit.PushAlpha(0.45f);
+            var mc0 = GUI.color; if (!c.ranked) GUI.color = new Color(mc0.r * 0.6f, mc0.g * 0.6f, mc0.b * 0.6f, mc0.a);   // (solid, darker: as above)
             UiKit.BadgeIdle(new Rect(bx, r.center.y - bs * 0.5f, bs, bs), c.rankCell, -1, 0.75f);
-            if (!c.ranked) UiKit.PopAlpha();
+            GUI.color = mc0;
         }
         return hit;
     }
