@@ -36,7 +36,6 @@ public sealed partial class MenuUI
 
     // the view: world (track metres, north up) -> the map panel's pixels
     Vector2 gC, gC0, gC1; float gS = -1f, gS0, gS1; float gPanelW, gPanelH;
-    Mesh gMesh; float gMeshS = -1f; Vector3[] gV; Color32[] gCol; int[] gIdx;
     Texture2D gStrip;
     static Material gMat;
 
@@ -131,8 +130,8 @@ public sealed partial class MenuUI
     // ---------------------------------------------------------------- the page
     void DrawGuidePage()
     {
-        if (guideReady != null && guide != guideReady) { guide = guideReady; GuideStrings(guide); gMeshS = -1f; gS = -1f; BuildStrip(); }
-        var f = Masthead(UiKit.NavPlay);
+        if (guideReady != null && guide != guideReady) { guide = guideReady; GuideStrings(guide); gS = -1f; BuildStrip(); }
+        var f = Masthead(UiKit.NavPlay, 14f);
         float x0 = f.x0, x1 = f.x1, W = f.w;
         float e0 = UiKit.Enter(KeyGuideS, 0);
         UiKit.PushAlpha(e0);
@@ -234,25 +233,11 @@ public sealed partial class MenuUI
         else { gC = gC1; gS = gS1; }
         Vector2 P(float wx, float wy) => new Vector2(r.center.x + (wx - gC.x) * gS, r.center.y - (wy - gC.y) * gS);
 
-        // the roads, as one mesh, clipped to the panel
+        // the roads, clipped to the panel (GL triangles, a point every few pixels)
         if (Event.current.type == EventType.Repaint)
         {
-            if (Mathf.Abs(gMeshS - gS) > gS * 0.015f) BuildGuideMesh(g, gS);
-            var mat = GuideMat();
-            if (mat != null)
-            {
-                float inset = UiKit.SlantW(r.height, UiKit.SkewPanel) * 0.5f;
-                var clip = new Rect(r.x + inset, r.y + U(2), r.width - 2f * inset, r.height - U(4));
-                float sh = Screen.height;
-                GL.PushMatrix();
-                GL.Viewport(new Rect(clip.x, sh - clip.yMax, clip.width, clip.height));
-                GL.LoadPixelMatrix(clip.x, clip.xMax, clip.yMax, clip.y);
-                mat.SetPass(0);
-                var m = Matrix4x4.TRS(new Vector3(r.center.x - gC.x * gS, r.center.y + gC.y * gS, 0f), Quaternion.identity, new Vector3(gS, -gS, 1f));
-                Graphics.DrawMeshNow(gMesh, m);
-                GL.PopMatrix();
-                GL.Viewport(new Rect(0f, 0f, Screen.width, sh));
-            }
+            float inset = UiKit.SlantW(r.height, UiKit.SkewPanel) * 0.5f;
+            DrawRoads(g, new Rect(r.x + inset, r.y + U(2), r.width - 2f * inset, r.height - U(4)), r);
         }
         bool In(Vector2 p, float pad) => p.x > r.x + pad && p.x < r.xMax - pad && p.y > r.y + pad && p.y < r.yMax - pad;
 
@@ -338,7 +323,7 @@ public sealed partial class MenuUI
     {
         float off = U(20);
         // the road's normal on screen (world y up -> screen y down)
-        var p = new Vector2(at.x - g.nx[i] * side * off, at.y + g.ny[i] * side * off);
+        var p = new Vector2(at.x + g.nx[i] * side * off, at.y - g.ny[i] * side * off);
         float tw = UiKit.Width(text, UiKit.Heavy, 7.6f) + U(10), th = U(15);
         var tr = new Rect(p.x - tw * 0.5f, p.y - th * 0.5f, tw, th);
         if (!r.Contains(tr.min) || !r.Contains(tr.max)) return;
@@ -485,55 +470,83 @@ public sealed partial class MenuUI
         return x + U(18) + tw + U(14);
     }
 
-    // ---------------------------------------------------------------- the road mesh
-    // four strips along the lap (the road, its two edges, the racing line), widths in screen pixels at this scale so the
-    // road never thins to nothing on the whole-lap view and the line keeps its weight when zoomed in. Indices once;
-    // the vertices again only when the scale changes (the zoom), so a still or panning view costs one draw.
-    void BuildGuideMesh(TrackGuide g, float s)
+    // ---------------------------------------------------------------- the roads
+    // four strips along the lap (the road, its two edges, the racing line in the line's colours), as GL triangles in GUI
+    // pixels like the race HUD's map: a point only every 2.5 px on screen (the whole lap is a few hundred quads, a turn
+    // close up the same), each quad clipped to the panel on the CPU. Widths in pixels at this scale, so the road never
+    // thins to nothing on the whole lap and the line keeps its weight when zoomed in. Nothing allocated.
+    static readonly float[] qAx = new float[12], qAy = new float[12], qBx = new float[12], qBy = new float[12];
+    float qX0, qY0, qX1, qY1;
+    void DrawRoads(TrackGuide g, Rect clip, Rect r)
     {
-        int N = g.N, P = N + 1, nv = 8 * P;
-        if (gMesh == null) { gMesh = new Mesh { hideFlags = HideFlags.HideAndDontSave }; gMesh.MarkDynamic(); }
-        if (gV == null || gV.Length != nv)
+        var mat = GuideMat(); if (mat == null) return;
+        qX0 = clip.xMin; qY0 = clip.yMin; qX1 = clip.xMax; qY1 = clip.yMax;
+        float s = gS, px = 1f / Mathf.Max(1e-4f, s), ox = r.center.x - gC.x * s, oy = r.center.y + gC.y * s;
+        float lineHalf = Mathf.Max(0.9f, 1.5f * px), edgeW = Mathf.Max(0.3f, 1.1f * px), ga = GUI.color.a;
+        Color road = UiKit.Chosen, edge = new Color(0.40f, 0.41f, 0.45f, 1f);
+        mat.SetPass(0);
+        GL.PushMatrix(); GL.LoadPixelMatrix(0, Screen.width, Screen.height, 0);
+        GL.Begin(GL.TRIANGLES);
+        int N = g.N;
+        for (int strip = 0; strip < 4; strip++)
         {
-            gV = new Vector3[nv]; gCol = new Color32[nv]; gIdx = new int[4 * 6 * N];
-            int q = 0;
-            for (int strip = 0; strip < 4; strip++)
+            if (strip == 0) GL.Color(new Color(road.r, road.g, road.b, ga));
+            else if (strip == 1) GL.Color(new Color(edge.r, edge.g, edge.b, ga));
+            sbyte lastPh = 99;
+            float lx = -1e9f, ly = -1e9f, pax = 0f, pay = 0f, pbx = 0f, pby = 0f; bool have = false;
+            for (int i = 0; i <= N; i++)
             {
-                int b = strip * 2 * P;
-                for (int i = 0; i < N; i++)
+                int k = i == N ? 0 : i;
+                float bx = strip == 3 ? g.x[k] : g.cx[k], by = strip == 3 ? g.y[k] : g.cy[k];
+                float sx = ox + bx * s, sy = oy - by * s;
+                if (have && i < N && (sx - lx) * (sx - lx) + (sy - ly) * (sy - ly) < 6.25f) continue;
+                float hw = Mathf.Max(g.halfW[k], 4f * px), a0, a1;
+                if (strip == 0) { a0 = hw; a1 = -hw; } else if (strip == 1) { a0 = hw; a1 = hw - edgeW; } else if (strip == 2) { a0 = -(hw - edgeW); a1 = -hw; } else { a0 = lineHalf; a1 = -lineHalf; }
+                float nx = g.nx[k] * s, ny = -g.ny[k] * s;
+                float ax = sx + nx * a0, ay = sy + ny * a0, cx = sx + nx * a1, cy = sy + ny * a1;
+                if (have)
                 {
-                    int a0 = b + 2 * i, a1 = a0 + 1, b0 = a0 + 2, b1 = a0 + 3;
-                    gIdx[q++] = a0; gIdx[q++] = b0; gIdx[q++] = a1; gIdx[q++] = a1; gIdx[q++] = b0; gIdx[q++] = b1;
+                    if (strip == 3) { sbyte ph = g.phase[k]; if (ph != lastPh) { lastPh = ph; var c = PhaseCol(ph); c.a = ga; GL.Color(c); } }
+                    RoadQuad(pax, pay, pbx, pby, cx, cy, ax, ay);
                 }
+                pax = ax; pay = ay; pbx = cx; pby = cy; lx = sx; ly = sy; have = true;
             }
-            Color32 road = UiKit.Chosen.linear, edge = new Color(0.42f, 0.43f, 0.47f, 1f).linear;
-            for (int i = 0; i < P; i++)
-            {
-                int k = i % N;
-                gCol[2 * i] = gCol[2 * i + 1] = road;
-                gCol[2 * P + 2 * i] = gCol[2 * P + 2 * i + 1] = edge;
-                gCol[4 * P + 2 * i] = gCol[4 * P + 2 * i + 1] = edge;
-                Color32 lc = PhaseCol(g.phase[k]).linear;
-                gCol[6 * P + 2 * i] = gCol[6 * P + 2 * i + 1] = lc;
-            }
-            gMesh.Clear(); gMesh.vertices = gV; gMesh.colors32 = gCol; gMesh.triangles = gIdx;
         }
-        float px = 1f / Mathf.Max(1e-4f, s);                 // a pixel, in metres
-        float lineHalf = Mathf.Max(0.9f, 1.4f * px), edgeW = Mathf.Max(0.25f, 1f * px);
-        for (int i = 0; i < P; i++)
+        GL.End(); GL.PopMatrix();
+    }
+    void RoadQuad(float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy)
+    {
+        // all four on the outer side of one edge: nothing to draw
+        if ((ax < qX0 && bx < qX0 && cx < qX0 && dx < qX0) || (ax > qX1 && bx > qX1 && cx > qX1 && dx > qX1) ||
+            (ay < qY0 && by < qY0 && cy < qY0 && dy < qY0) || (ay > qY1 && by > qY1 && cy > qY1 && dy > qY1)) return;
+        qAx[0] = ax; qAy[0] = ay; qAx[1] = bx; qAy[1] = by; qAx[2] = cx; qAy[2] = cy; qAx[3] = dx; qAy[3] = dy;
+        int n = 4;
+        bool inside = ax >= qX0 && bx >= qX0 && cx >= qX0 && dx >= qX0 && ax <= qX1 && bx <= qX1 && cx <= qX1 && dx <= qX1 &&
+                      ay >= qY0 && by >= qY0 && cy >= qY0 && dy >= qY0 && ay <= qY1 && by <= qY1 && cy <= qY1 && dy <= qY1;
+        float[] X = qAx, Y = qAy;
+        if (!inside)
         {
-            int k = i % N;
-            float cx = g.cx[k], cy = g.cy[k], nx = g.nx[k], ny = g.ny[k];
-            float hw = Mathf.Max(g.halfW[k], 4f * px);
-            gV[2 * i] = new Vector3(cx + nx * hw, cy + ny * hw, 0f); gV[2 * i + 1] = new Vector3(cx - nx * hw, cy - ny * hw, 0f);
-            gV[2 * P + 2 * i] = new Vector3(cx + nx * hw, cy + ny * hw, 0f); gV[2 * P + 2 * i + 1] = new Vector3(cx + nx * (hw - edgeW), cy + ny * (hw - edgeW), 0f);
-            gV[4 * P + 2 * i] = new Vector3(cx - nx * (hw - edgeW), cy - ny * (hw - edgeW), 0f); gV[4 * P + 2 * i + 1] = new Vector3(cx - nx * hw, cy - ny * hw, 0f);
-            float lx = g.x[k], ly = g.y[k];
-            gV[6 * P + 2 * i] = new Vector3(lx + nx * lineHalf, ly + ny * lineHalf, 0f); gV[6 * P + 2 * i + 1] = new Vector3(lx - nx * lineHalf, ly - ny * lineHalf, 0f);
+            n = Clip(qAx, qAy, n, qBx, qBy, 0, qX0); if (n < 3) return;
+            n = Clip(qBx, qBy, n, qAx, qAy, 1, qX1); if (n < 3) return;
+            n = Clip(qAx, qAy, n, qBx, qBy, 2, qY0); if (n < 3) return;
+            n = Clip(qBx, qBy, n, qAx, qAy, 3, qY1); if (n < 3) return;
         }
-        gMesh.vertices = gV;
-        gMesh.RecalculateBounds();
-        gMeshS = s;
+        for (int i = 1; i + 1 < n; i++) { GL.Vertex3(X[0], Y[0], 0f); GL.Vertex3(X[i], Y[i], 0f); GL.Vertex3(X[i + 1], Y[i + 1], 0f); }
+    }
+    // one clip edge (Sutherland-Hodgman): side 0 x >= v, 1 x <= v, 2 y >= v, 3 y <= v
+    static int Clip(float[] ix, float[] iy, int n, float[] ox, float[] oy, int side, float v)
+    {
+        int m = 0;
+        for (int i = 0; i < n; i++)
+        {
+            int j = i + 1 == n ? 0 : i + 1;
+            float ax = ix[i], ay = iy[i], bx = ix[j], by = iy[j];
+            float da = side == 0 ? ax - v : side == 1 ? v - ax : side == 2 ? ay - v : v - ay;
+            float db = side == 0 ? bx - v : side == 1 ? v - bx : side == 2 ? by - v : v - by;
+            if (da >= 0f && m < ox.Length) { ox[m] = ax; oy[m] = ay; m++; }
+            if ((da >= 0f) != (db >= 0f) && m < ox.Length) { float k = da / (da - db); ox[m] = ax + (bx - ax) * k; oy[m] = ay + (by - ay) * k; m++; }
+        }
+        return m;
     }
     static Material GuideMat()
     {

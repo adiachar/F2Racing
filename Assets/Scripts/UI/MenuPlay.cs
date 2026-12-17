@@ -347,7 +347,15 @@ public sealed partial class MenuUI
         {
             float ec = UiKit.Enter(KeyCircuit, 7);
             UiKit.PushAlpha(ec);
-            if (UiKit.Link(new Rect(x0, ry + 3 * rh + U(6), rw, U(44)), "Track guide  ›", "Every turn: braking, gears, the line", true, 12f)) OpenGuide(map, loaded, loadedFor);
+            // a slanted chip at the top right of the map: "TRACK GUIDE ›"
+            float gw = UiKit.Width("TRACK GUIDE", UiKit.HeavyItalic, 10.5f) + U(52), gh = U(30);
+            var gr = new Rect(nextB.xMax - gw, mapTop, gw, gh);
+            bool gt = UiKit.Press(gr, true, out float gp);
+            UiKit.Slant(gr, Color.Lerp(UiKit.Chosen, UiKit.ChosenHi, gp));
+            float gsk = UiKit.SlantW(gh);
+            UiKit.Text(new Rect(gr.x + gsk * 0.5f + U(12), gr.y, gw, gh), "TRACK GUIDE", UiKit.HeavyItalic, 10.5f, UiKit.Fg);
+            UiKit.Icon(new Rect(gr.xMax - gsk * 0.5f - U(22), gr.center.y - U(5), U(10), U(10)), UiKit.IconArrow, UiKit.Fg);
+            if (gt) OpenGuide(map, loaded, loadedFor);
             UiKit.PopAlpha();
         }
         PrefetchNeighbours(map, loaded, loadedFor);
