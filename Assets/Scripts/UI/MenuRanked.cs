@@ -39,6 +39,7 @@ public sealed partial class MenuUI
     // the card (the same slanted plate as the old next-race card); true when it, or its button, is tapped
     // Ranked opens at driver level 7 (Adi, Dec 14): below it the card shows a small lock top right and does not open
     public const int RankedLevel = 7;
+    const string RankedLockedSub = "Unlocks at level 7";
     static int lockGlyphR = -2;
     public static bool RankedLocked { get { MenuProfile.Load(); return MenuProfile.Level < RankedLevel; } }
     bool RankedCard(Rect card)
@@ -93,8 +94,10 @@ public sealed partial class MenuUI
         }
         else
         {
-            UiKit.Text(new Rect(tx, card.y + U(54), tw, U(15)), rankSub, UiKit.Medium, UiKit.Fit(rankSub, UiKit.Medium, 9.2f, tw, 7f), UiKit.InkSub);
-            if (MpRank.Available)   // five steps, one lit per placement race done
+            // (Adi, Dec 17) locked: the one line says when it opens
+            string sub = locked ? RankedLockedSub : rankSub;
+            UiKit.Text(new Rect(tx, card.y + U(54), tw, U(15)), sub, UiKit.Medium, UiKit.Fit(sub, UiKit.Medium, 9.2f, tw, 7f), locked ? UiKit.Fg : UiKit.InkSub);
+            if (MpRank.Available && !locked)   // five steps, one lit per placement race done
             {
                 float sw = Mathf.Min(U(22), (tw - 4f * U(3)) / 5f);
                 for (int i = 0; i < 5; i++) UiKit.Slant(new Rect(tx + i * (sw + U(3)), card.y + U(76), sw, U(5)), i < 5 - MpRank.PlacementLeft ? UiKit.Fg : UiKit.PaperTrack);
