@@ -170,8 +170,9 @@ public sealed partial class MenuUI
             UiKit.PopAlpha();
         }
         float x = r.x + sl * 0.5f + U(15);
-        UiKit.Icon(new Rect(x, r.center.y - U(10), U(20), U(20)), UiKit.IconStopwatch, UiKit.Fg);
-        x += U(32);
+        bool icon = r.xMax - sl * 0.5f - U(16) - (x + U(32)) >= UiKit.Width("PRACTICE", UiKit.HeavyItalic, 11f);   // narrow (4:3): the name before the icon
+        if (icon) { UiKit.Icon(new Rect(x, r.center.y - U(10), U(20), U(20)), UiKit.IconStopwatch, UiKit.Fg); x += U(32); }
+        else x = r.x + sl * 0.5f + U(8);
         // narrow (4:3): the name shrinks, the line and the best lap go when they no longer fit
         float room = r.xMax - sl * 0.5f - U(16) - x, ms = UiKit.Fit("PRACTICE", UiKit.HeavyItalic, 15f, room, 8f);
         float tw = UiKit.Width("PRACTICE", UiKit.HeavyItalic, ms);
@@ -303,6 +304,22 @@ public sealed partial class MenuUI
         if (UiKit.BlockButton(prevB, UiKit.IconChevL, UiKit.Chosen, true, 0.55f)) { map = MapStep(map, -1); mapStepDir = -1; }
         if (UiKit.BlockButton(nextB, UiKit.IconChevR, UiKit.Chosen, true, 0.55f)) { map = MapStep(map, 1); mapStepDir = 1; }
         UiKit.PopAlpha();
+        // (before the map's swipe, which would take its tap) the track guide (Adi, Dec 17): every turn, how to brake and drive it (MenuGuide.cs)
+        if (map != playgroundIdx)
+        {
+            float ec = UiKit.Enter(KeyCircuit, 7);
+            UiKit.PushAlpha(ec);
+            // a slanted chip at the top right of the map: "TRACK GUIDE ›"
+            float gw = UiKit.Width("TRACK GUIDE", UiKit.HeavyItalic, 10.5f) + U(52), gh = U(30);
+            var gr = new Rect(nextB.xMax - gw, mapTop, gw, gh);
+            bool gt = UiKit.Press(gr, true, out float gp);
+            UiKit.Slant(gr, Color.Lerp(UiKit.Chosen, UiKit.ChosenHi, gp));
+            float gsk = UiKit.SlantW(gh);
+            UiKit.Text(new Rect(gr.x + gsk * 0.5f + U(12), gr.y, gw, gh), "TRACK GUIDE", UiKit.HeavyItalic, 10.5f, UiKit.Fg);
+            UiKit.Icon(new Rect(gr.xMax - gsk * 0.5f - U(22), gr.center.y - U(5), U(10), U(10)), UiKit.IconArrow, UiKit.Fg);
+            if (gt) OpenGuide(map, loaded, loadedFor);
+            UiKit.PopAlpha();
+        }
         int sw = MapSwipe(mapR);
         if (sw != 0) { map = MapStep(map, sw); mapStepDir = sw; }
 
@@ -370,22 +387,6 @@ public sealed partial class MenuUI
             UiKit.Kicker(new Rect(r.x, r.y, r.width * 0.5f, r.height), cap, 9.5f);
             UiKit.Text(new Rect(r.x, r.y, r.width, r.height), val, UiKit.HeavyItalic, 15f, vc, TextAnchor.MiddleRight);
             UiKit.Hair(r.x, r.xMax, r.yMax - UiKit.HairPx, UiKit.PaperTrack);
-            UiKit.PopAlpha();
-        }
-        // the track guide (Adi, Dec 17): every turn, how to brake and drive it (MenuGuide.cs)
-        if (!pg)
-        {
-            float ec = UiKit.Enter(KeyCircuit, 7);
-            UiKit.PushAlpha(ec);
-            // a slanted chip at the top right of the map: "TRACK GUIDE ›"
-            float gw = UiKit.Width("TRACK GUIDE", UiKit.HeavyItalic, 10.5f) + U(52), gh = U(30);
-            var gr = new Rect(nextB.xMax - gw, mapTop, gw, gh);
-            bool gt = UiKit.Press(gr, true, out float gp);
-            UiKit.Slant(gr, Color.Lerp(UiKit.Chosen, UiKit.ChosenHi, gp));
-            float gsk = UiKit.SlantW(gh);
-            UiKit.Text(new Rect(gr.x + gsk * 0.5f + U(12), gr.y, gw, gh), "TRACK GUIDE", UiKit.HeavyItalic, 10.5f, UiKit.Fg);
-            UiKit.Icon(new Rect(gr.xMax - gsk * 0.5f - U(22), gr.center.y - U(5), U(10), U(10)), UiKit.IconArrow, UiKit.Fg);
-            if (gt) OpenGuide(map, loaded, loadedFor);
             UiKit.PopAlpha();
         }
         PrefetchNeighbours(map, loaded, loadedFor);
