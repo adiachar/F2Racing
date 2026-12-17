@@ -385,8 +385,9 @@ public partial class GameManager
         for (int i = 0; i < rivals.Count; i++)
         {
             var d = rivals[i]; var rt = rivTime[i];
+            rt.invalid |= RivalLapCut(i);   // a cut lap is deleted for the rivals too (GameManagerProgress.cs)
             secTimer.Update(rt, d.idx, simTime, d.lapStart, d.lastLap, null);
-            if (!double.IsNaN(rt.evLap))
+            if (!double.IsNaN(rt.evLap) && rt.evLapValid)
             {
                 if (double.IsNaN(fastest) || rt.evLap < fastest)
                 {
@@ -409,6 +410,9 @@ public partial class GameManager
         hudPitSeen = pitStops;
         if (jumped && !hudJumpSeen) Banner("JUMP START", "+" + JumpPenalty.ToString("0") + " s TIME PENALTY", HudAccent);
         hudJumpSeen = jumped;
+        // the leader has finished and you are a lap down: this lap is your last (GameManager.cs, flagLap)
+        if (flagLap >= 0 && pLap <= raceLaps && !hudFlagSeen) Banner("CHEQUERED FLAG", "THE LEADER HAS FINISHED  ·  THIS IS YOUR LAST LAP", Color.white);
+        hudFlagSeen = flagLap >= 0;
         // Overtake Mode armed at a detection point (not in a car without a battery: no OVERTAKE button there)
         if (car.otArmed && !otBannerSeen && car.cfg.ersPower > 0) Banner("OVERTAKE AVAILABLE", "TAP OVERTAKE  ·  +0.5 MJ", HudPurple);
         else if (car.otArmed && !otBannerSeen && classIdx > 0) Banner("DRS AVAILABLE", "THE WING OPENS FLAT OUT ON THE STRAIGHT", HudCyan); // DrsTick
@@ -433,18 +437,19 @@ public partial class GameManager
         RcHudTick(); // safety car, VSC, green flag, track-limits strikes, penalties (GameManagerRaceControl.cs)
     }
 
+    bool hudFlagSeen;
     void HudReset(bool keepBest)
     {
         if (keepBest) { myTime.AbortLap(); if (deltaTr != null) deltaTr.Abort(); }
         else { myTime.Clear(); if (deltaTr != null) deltaTr.Clear(); if (secTimer != null) secTimer.ResetBests(); fastest = double.NaN; fastestBy = -1; lapsTimed = 0; }
         if (keepBest && fastestBy > 0) { fastest = myTime.bestLap; fastestBy = double.IsNaN(fastest) ? -1 : 0; }
         foreach (var r in rivTime) r.Clear();
-        hudPitSeen = pitStops; hudJumpSeen = jumped; hudCutSeen = cut; hudYellow = false; bCount = 0; lapFlashT = sectorHoldT = 0;
+        hudPitSeen = pitStops; hudJumpSeen = jumped; hudFlagSeen = false; hudCutSeen = cut; hudYellow = false; bCount = 0; lapFlashT = sectorHoldT = 0;
         for (int i = 0; i < rowSeen.Length; i++) { rowSeen[i] = -100; rowFx[i] = 0; }
     }
 
     CarTiming TimingOf(int e) => e == 0 ? myTime : rivTime[e - 1];
-    double Penalty(int e) => e == 0 ? pitLoss : 0; // gaps on the track, as the order (a rival's time penalty: its "+5s" chip)
+    double Penalty(int e) => e == 0 ? pitLoss : rivals[e - 1].pitLoss; // time lost off the timing loop (a stop at the line), as the order counts it; a rival's time penalty: its "+5s" chip (Dec 17: a rival's stop was missing)
     int SetOf(int e) => e == 0 ? carSet : rivals[e - 1].tyreSet;
     int StopsOf(int e) => e == 0 ? pitStops : rivals[e - 1].pitStops;
 
