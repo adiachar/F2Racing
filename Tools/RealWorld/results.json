@@ -444,27 +444,27 @@
    "mirror": false
   },
   "terrain": {
-   "rms": 0.1865669197414431,
-   "max": 0.692960001922744,
+   "rms": 0.1609123355789777,
+   "max": 0.545666573293369,
    "offset": -2.906692671070113,
-   "dem_vs_game_rms": 1.6842187906331307,
+   "dem_vs_game_rms": 1.7031699105514566,
    "sea": -2.906692671070113
   },
   "buildings": {
-   "total": 7711,
+   "total": 7668,
    "measured": 1199,
-   "from_levels": 218,
-   "estimated": 6294
+   "from_levels": 215,
+   "estimated": 6254
   },
   "areas": 1593,
-  "lines": 2751,
+  "lines": 2786,
   "trees": 120,
-  "bytes": 1118248,
+  "bytes": 1114805,
   "sections": {
    "TERR": 244996,
-   "BLDG": 486508,
+   "BLDG": 482540,
    "AREA": 241903,
-   "LINE": 142797,
+   "LINE": 143322,
    "TREE": 1444,
    "META": 540
   }

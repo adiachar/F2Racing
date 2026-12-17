@@ -32,7 +32,7 @@ public partial class GameManager
         prOn = PracticeSession; trainOn = false; trainState = 0;
         if (prView != null) prView.Hide();
         if (!prOn) return;
-        prKey = LapRecords.Key(Circuits.All[builtFor].id, classIdx);
+        prKey = LapRecords.Key(Circuits.All[builtFor].SaveId, classIdx);
         prRec = LapRecords.Get(prKey);
         if (prBest == null) { prBest = new GhostLap(); prCur = new GhostLap(); }
         LapRecords.LoadGhost(prKey, prBest);

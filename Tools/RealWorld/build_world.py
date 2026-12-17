@@ -50,7 +50,12 @@ CIRCUITS = {
     "Budapest": dict(id="budapest", f1="hu-1986", cell=20),
     "Catalunya": dict(id="catalunya", f1="es-1991", cell=20),
     "Spielberg": dict(id="spielberg", f1="at-1969", cell=20),
-    "Zandvoort": dict(id="zandvoort", f1="nl-1948", cell=20),
+    # own_layout: the circuit's road is the game's own design (Tools/TrackLayouts), not the real one. The map is still
+    # placed by the real raceway, fitted to the old game centreline kept in georef_ref/<id>.csv (TrackDump of the
+    # last real-layout build), so the surroundings stay exactly where they were; the terrain keeps that build's
+    # vertical frame; everything else (track corridor, heights near the road, buildings / trees / roads cut away)
+    # follows the new road.
+    "Zandvoort": dict(id="zandvoort", f1="nl-1948", cell=20, own_layout=True),
     "Monaco": dict(id="monaco", f1="mc-1929", cell=10, tunnel=(1560, 1880), tree_h=8.0, max_mb=5.0, slope_cap=0.3),
 }
 
@@ -254,16 +259,22 @@ def build(name, cfg, preview=False):
     c.hw = hw
     ds = meta["ds"]
 
-    # 1. georeference
+    # 1. georeference (own_layout: fitted to the old centreline, see CIRCUITS)
     outline = georef.load_outline(cfg["f1"])
-    geo, st, outline_game = georef.fit(P, outline)
+    Pref, Href = P, H
+    if cfg.get("own_layout"):
+        ref = np.loadtxt(os.path.join(HERE, "georef_ref", cfg["id"] + ".csv"), delimiter=",", skiprows=2)
+        Pref, Href = ref[:, :2], ref[:, 2]
+        log("  own layout: georeference and height frame from georef_ref/%s.csv (%d points)" % (cfg["id"], len(ref)))
+    c.Pref, c.Href = Pref, Href
+    geo, st, outline_game = georef.fit(Pref, outline)
     c.geo, c.fit, c.outline = geo, st, outline_game
     log("  fit: RMS %.2f m, median %.2f, p95 %.2f, max %.2f, scale %.4f, rot %.2f deg, mirror %s; after local warp RMS %.2f (max shift %.1f m)" % (
         st["rms"], st["median"], st["p95"], st["max"], st["scale"], st["rot_deg"], st["mirror"], st.get("warp_rms", -1), st.get("warp_max_shift", 0)))
 
     # 2. region
-    x0, z0 = P.min(0) - MARGIN
-    x1, z1 = P.max(0) + MARGIN
+    x0, z0 = np.minimum(P.min(0), Pref.min(0)) - MARGIN
+    x1, z1 = np.maximum(P.max(0), Pref.max(0)) + MARGIN
     c.region = (x0, z0, x1, z1)
     corners = np.array([[x0, z0], [x1, z0], [x1, z1], [x0, z1]])
     ll = geo.game_to_ll(corners)
@@ -341,7 +352,9 @@ def build_terrain(c, P, H, hw, tree_trk, cfg, twat, geo):
     raw = dem.sample(llg[:, 0], llg[:, 1])
     llt = geo.game_to_ll(P)
     dt = dem.sample(llt[:, 0], llt[:, 1])
-    offset = float(np.median(H - dt))           # game height = DEM + offset (on average along the lap)
+    llr = geo.game_to_ll(c.Pref)
+    # game height = DEM + offset (on average along the lap; own_layout: along the old lap, so the frame stays)
+    offset = float(np.median(c.Href - dem.sample(llr[:, 0], llr[:, 1])))
     sea = offset + 0.0                           # sea level in the game frame
     base = np.maximum(raw, -8.0) + offset        # sea bed at most 8 m below sea level
     resid = H - (dt + offset)

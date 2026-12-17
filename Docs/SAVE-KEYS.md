@@ -170,5 +170,5 @@ The keys reach PlayerPrefs through an interface (IMpStore), so the `keys` guard 
 | path | what | written by |
 |---|---|---|
 | `season.json` | the career season (JsonUtility), mirrored in PlayerPrefs `seasonJson` | Season.cs |
-| `laps/<key>.rec`, `laps/<key>.ghost` | lap records per circuit and car class, and the record lap's ghost | LapRecords.cs |
+| `laps/<key>.rec`, `laps/<key>.ghost` | lap records per circuit and car class, and the record lap's ghost; `<key>` = the circuit's `SaveId` + `_` + class: the id, or `<id>-L<n>` once the game's own layout replaced the road (Dec 17: `zandvoort-L1`), so old times stay on the old road. Corner-training bests (`ct_<SaveId>_<class>_<corner>`, PlayerPrefs) follow the same rule | LapRecords.cs, GameManagerTrain.cs |
 | `gen/<key>.bin` | load-time cache of slow pure-maths generation (safe to delete: rebuilt) | LoadCache.cs |

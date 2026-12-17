@@ -3353,7 +3353,7 @@ if (args.Length > 0 && args[0] == "traffic")
                 for (int k = 0; k < m; k++)
                 {
                     var d = C(k);
-                    if (d.recovered) { tl.resets++; lastReset[k] = time; if (k == n) tl.plResets++; }
+                    if (d.recovered) { tl.resets++; lastReset[k] = time; if (k == n) tl.plResets++; if (Environment.GetEnvironmentVariable("RESETLOG") == "1") Console.WriteLine($"      RESET {d.who.name} at {(d.idx >= 0 ? t.pts[d.idx].s : -1):F0} m, t {time:F1} s"); }
                     if (d.idx >= 0) Traffic.Wall(d.car, t.pts[d.idx], d.lateral, wall);
                     if (offHist != null && k < n && d.idx >= 0 && (steps / 4) % 15 == 0) { var hq = offHist[k]; hq.Enqueue($"t{time:F1} v{Math.Sqrt(d.car.vx * d.car.vx + d.car.vy * d.car.vy) * 3.6:F0} tg{d.target * 3.6:F0} ln{line.speed[d.idx] * 3.6:F0} dev{d.lateral - line.off[d.idx]:F1} b{Math.Atan2(d.car.vy, Math.Max(5, d.car.vx)) * 57.3:F0} br{d.LastInput.brake:F1} th{d.LastInput.throttle:F1} {(d.car.boostActive ? "B" : "")}{(d.car.otActive ? "O" : "")} m{d.CraftMode} L{d.offLaneS:F1} {System.Text.RegularExpressions.Regex.Match(Dbg(d), "path.*?/[-0-9.]+").Value} k{line.curv[d.idx] * 1000:F0} lo{line.off[d.idx]:F1}"); if (hq.Count > 36) hq.Dequeue(); }
                     if (offHist != null && Environment.GetEnvironmentVariable("OFFLOG") == "3" && k < n && d.offLaneS - offLprev[k] > 0.5) { offLprev[k] = d.offLaneS + 5; Console.WriteLine($"      ARC {d.who.name}\n        " + string.Join(" | ", offHist[k])); }
