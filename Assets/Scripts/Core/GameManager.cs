@@ -52,7 +52,7 @@ public partial class GameManager : MonoBehaviour
 
         MigrateSettings(); // new defaults, once (GameManagerSettings.cs)
         tc = (TcMode)PlayerPrefs.GetInt("tc", (int)TcMode.High);
-        tilt = PlayerPrefs.GetInt("tilt", 0) == 1; invertTilt = PlayerPrefs.GetInt("tiltInv", 0) == 1;
+        tilt = PlayerPrefs.GetInt("tilt", 0) == 1; wheelSteer = !tilt && PlayerPrefs.GetInt("steerWheel", 0) == 1; invertTilt = PlayerPrefs.GetInt("tiltInv", 0) == 1;
         mapIdx = Mathf.Clamp(PlayerPrefs.GetInt("map", 0), 0, MapNames.Length - 1); playground = mapIdx == PlaygroundIdx; camMode = Mathf.Clamp(PlayerPrefs.GetInt("cam", 0), 0, CamNames.Length - 1); sound = PlayerPrefs.GetInt("snd", 1) == 1; lineMode = Mathf.Clamp(PlayerPrefs.GetInt("lineMode", RacingLineView.Full), 0, 2); absOn = PlayerPrefs.GetInt("abs", 1) == 1; classIdx = Mathf.Clamp(PlayerPrefs.GetInt("class", 0), 0, CarConfig.ClassNames.Length - 1); compIdx = Mathf.Clamp(PlayerPrefs.GetInt("tyres", 0), 0, CompoundTable.Defs.Length - 1); gfxIdx = Mathf.Clamp(PlayerPrefs.GetInt("gfx", 0), 0, GfxNames.Length - 1);
         LoadSettings(); // everything the settings screen added (GameManagerSettings.cs)
         Weather.Load(); // before the world is built: the sky and fog are made for it
@@ -258,7 +258,7 @@ public partial class GameManager : MonoBehaviour
 
     void Save()
     {
-        PlayerPrefs.SetInt("tc", (int)tc); PlayerPrefs.SetInt("tilt", tilt ? 1 : 0); PlayerPrefs.SetInt("tiltInv", invertTilt ? 1 : 0);
+        PlayerPrefs.SetInt("tc", (int)tc); PlayerPrefs.SetInt("tilt", tilt ? 1 : 0); PlayerPrefs.SetInt("steerWheel", wheelSteer ? 1 : 0); PlayerPrefs.SetInt("tiltInv", invertTilt ? 1 : 0);
         PlayerPrefs.SetInt("map", mapIdx); PlayerPrefs.SetInt("cam", camMode); PlayerPrefs.SetInt("snd", sound ? 1 : 0); PlayerPrefs.SetInt("lineMode", lineMode); PlayerPrefs.SetInt("abs", absOn ? 1 : 0); PlayerPrefs.SetInt("class", classIdx); PlayerPrefs.SetInt("tyres", compIdx); PlayerPrefs.SetInt("gfx", gfxIdx); PlayerPrefs.SetInt("tiltSmooth", smoothIdx); PlayerPrefs.SetInt("speedSteer", speedSteerIdx); PlayerPrefs.SetInt("rivals", rivalIdx); PlayerPrefs.SetInt("diff", diffIdx); PlayerPrefs.SetInt("haptics", Haptics.enabled ? 1 : 0); PlayerPrefs.SetInt("livery", liveryIdx);
         PlayerPrefs.SetInt("tyreSet", tyreSet); Weather.Save();
         SaveSettings(); // also writes the old "bal", "tiltDz", "tiltRange" and "brakeBias" keys
@@ -497,13 +497,14 @@ public partial class GameManager : MonoBehaviour
             if (t.fingerId == brakeFinger) { if (!ended) { brkT = brakeMode == 1 ? 1f : PedalAmount(BrakeDraw, p, 1.5f); brakeSeen = true; } continue; }
             if (!tilt && p.x < Screen.width * 0.42f && p.y > S(60))
             {
+                if (wheelSteer) { if (WheelTouch(t.fingerId, p, t.phase == TouchPhase.Began, ended)) { steerFinger = t.fingerId; steerHeld = true; } continue; } // GameManagerWheel.cs
                 if (t.phase == TouchPhase.Began || steerFinger < 0) { steerFinger = t.fingerId; steerAnchorX = p.x; }
                 if (t.fingerId == steerFinger && !ended) { dragSteer = Mathf.Clamp((p.x - steerAnchorX) / (Screen.width * 0.11f) * steerGain, -1, 1); steerHeld = true; }
             }
         }
         if (!gasSeen) gasFinger = -1;
         if (!brakeSeen) brakeFinger = -1;
-        if (!steerHeld) { steerFinger = -1; dragSteer = 0; }
+        if (!steerHeld) { steerFinger = -1; dragSteer = 0; if (wheelFinger >= 0) WheelRelease(); }
         // keyboard / editor
         float kSteer = (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A) ? 1 : 0);
         if (Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.W)) gasT = 1;
@@ -1563,7 +1564,8 @@ public partial class GameManager : MonoBehaviour
         // pedals (drawn smaller than their touch zones: GasDraw / BrakeDraw inside GasRect / BrakeRect)
         Pedal(GasDraw, pedalGas, new Color(0.13f, 0.86f, 0.45f), "GAS");
         Pedal(BrakeDraw, pedalBrake, new Color(1f, 0.24f, 0.2f), "BRAKE");
-        if (!tilt) DrawSteerHint();
+        if (wheelSteer) DrawSteerWheel(); // GameManagerWheel.cs
+        else if (!tilt) DrawSteerHint();
 
         if (Time.realtimeSinceStartup < 8f)
             UiKit.Text(new Rect(hudL, hudB - S(86), Mathf.Max(S(120), Screen.width * 0.5f - S(140) - hudL), S(30)), CarModel.Credit, UiKit.Regular, 5.8f, new Color(1f, 1f, 1f, 0.55f), TextAnchor.LowerLeft, true);
