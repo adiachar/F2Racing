@@ -99,7 +99,7 @@ public class EngineAudio : MonoBehaviour
     float rushG, boomG, thumpG, gust, gustT, gustTimer, turb, turbT, turbTimer;
     float limOff, ign = 1, bark, bovG, hissT, prevThrIn;
     int cutN, popsLeft, popWait, seenUp, seenDown, lastFeed = -1, staleN;
-    float live = 1, vView = 0, cpL = 1, cpR = 1, cpG = 1, cpD = 1, cpWh, dcX, dcY, sausEnv; double sausPh, thumpPh;
+    float live = 0, vView = 0, cpL = 1, cpR = 1, cpG = 1, cpD = 1, cpWh, dcX, dcY, sausEnv; double sausPh, thumpPh;
     readonly Biquad rainF = new Biquad(), sprayF = new Biquad();
     readonly Biquad lockFrF = new Biquad(), scrapeF = new Biquad(), scrapeLoF = new Biquad(), hissF = new Biquad();
     readonly Biquad body1 = new Biquad(), body2 = new Biquad(), tone = new Biquad(), scrubF = new Biquad(), squealF = new Biquad(), lockF = new Biquad(), spinF = new Biquad(), windF = new Biquad(), popF = new Biquad();
@@ -376,7 +376,7 @@ public class EngineAudio : MonoBehaviour
         // no Feed for a while (replay, a long stall): fade everything out
         int fseq = feedSeq; bool fed = fseq != 0;
         if (fseq != lastFeed) { lastFeed = fseq; staleN = 0; } else staleN += frames;
-        float tLive = !fed || staleN < (int)(0.35f * fs) ? 1f : 0f;
+        float tLive = fed && staleN < (int)(0.35f * fs) ? 1f : 0f;   // silent until the first Feed (Adi, Dec 17: a blip of engine at startup, before the first frame)
         // per-class parameters, read once per buffer
         int cc = carClass; if (cc < 0 || cc > 2) cc = 0;
         float uneven = UnevenC[cc], timeJit = TimeJitC[cc], raspC = RaspC[cc];
