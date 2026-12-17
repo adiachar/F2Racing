@@ -5,7 +5,7 @@ permissions:
   contents: write
 on:
   push:
-    branches: [main]
+    branches: [physics-test-01]
     paths: ['Assets/**', 'Packages/**', 'ProjectSettings/**', '.github/workflows/**']
   workflow_dispatch: {}
 
@@ -43,46 +43,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        targetPlatform: [Android, WebGL]
+        targetPlatform: [Android]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: Library
-          # a fresh Library is saved after every build (a key that never changed kept restoring a weeks-old Library, so
-          # every build imported the same textures again); the newest one is restored
-          key: Library-${{ matrix.targetPlatform }}-${{ hashFiles('Packages/**', 'ProjectSettings/ProjectVersion.txt') }}-${{ github.sha }}
-          restore-keys: |
-            Library-${{ matrix.targetPlatform }}-${{ hashFiles('Packages/**', 'ProjectSettings/ProjectVersion.txt') }}-
-            Library-${{ matrix.targetPlatform }}-
-      - name: Private assets (licensed files that may not be public; skipped when the secret is not set)
-        env:
-          ASSETS_TOKEN: ${{ secrets.ASSETS_TOKEN }}
-        run: |
-          if [ -n "$ASSETS_TOKEN" ]; then
-            git clone --depth 1 "https://x-access-token:${ASSETS_TOKEN}@github.com/adiachar/F2Racing-assets.git" /tmp/private-assets
-            if [ -d /tmp/private-assets/People2/mixamo ]; then mkdir -p Assets/Resources/People2 && cp -r /tmp/private-assets/People2/mixamo Assets/Resources/People2/; fi
-            rm -rf /tmp/private-assets
-            echo "private assets: $(ls Assets/Resources/People2/mixamo 2>/dev/null | tr '\n' ' ')"
-          else
-            echo "no ASSETS_TOKEN secret: building without private assets"
-          fi
       - name: Free disk space (the Unity build image is large)
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
           tool-cache: false
           large-packages: false   # the apt removal took ~2.5 min; the folders it also removes free enough space
-      - name: Online server address (repo variables MP_SERVER_URL / MP_SERVER_KEY; unset = online stays off)
-        env:
-          MP_SERVER_URL: ${{ vars.MP_SERVER_URL }}
-          MP_SERVER_KEY: ${{ vars.MP_SERVER_KEY }}
-        run: |
-          if [ -n "$MP_SERVER_URL" ]; then
-            printf '%s\n%s\n' "$MP_SERVER_URL" "$MP_SERVER_KEY" > Assets/Resources/mpserver.txt
-            echo "online server: $MP_SERVER_URL"
-          else
-            echo "no MP_SERVER_URL: online stays off"
-          fi
+      - run: test ! -e Assets/Resources/mpserver.txt
       - uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -92,16 +61,6 @@ jobs:
           targetPlatform: ${{ matrix.targetPlatform }}
           buildName: F2Racing
           buildMethod: BuildScript.Build
-          # one fixed signing key for test APKs too (secrets F2_KEYSTORE_B64 / _PASS, F2_KEY_ALIAS / _PASS), so a new APK
-          # installs over the last one (a throwaway debug key per build made the phone refuse every update). WebGL ignores it.
-          androidKeystoreName: f2upload.keystore
-          androidKeystoreBase64: ${{ secrets.F2_KEYSTORE_B64 }}
-          androidKeystorePass: ${{ secrets.F2_KEYSTORE_PASS }}
-          androidKeyaliasName: ${{ secrets.F2_KEY_ALIAS }}
-          androidKeyaliasPass: ${{ secrets.F2_KEY_PASS }}
-      - name: Remove the decoded keystore from the workspace
-        if: always()
-        run: sudo rm -f f2upload.keystore
       - uses: actions/upload-artifact@v4
         with:
           name: F2Racing-${{ matrix.targetPlatform }}
@@ -110,6 +69,7 @@ jobs:
 
   # stable download link: once the checks AND both builds pass, the files replace those on the "latest" release
   publish:
+    if: github.ref == 'refs/heads/physics-test-01'
     name: Publish
     needs: [check, build]
     runs-on: ubuntu-latest
@@ -121,8 +81,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          (cd art/F2Racing-WebGL && zip -qr "$RUNNER_TEMP/F2Racing-WebGL.zip" .)
-          # main -> "latest"; any other branch (manual run) -> a release named after the branch, so tests never replace "latest"
-          tag=latest; [ "${{ github.ref_name }}" != "main" ] && tag="${{ github.ref_name }}"
-          gh release view "$tag" -R ${{ github.repository }} >/dev/null 2>&1 || gh release create "$tag" -R ${{ github.repository }} --target "${{ github.sha }}" --title "Build: $tag" --notes "Newest successful build of $tag (updated automatically)." --prerelease
-          gh release upload "$tag" art/F2Racing-Android/F2Racing.apk "$RUNNER_TEMP/F2Racing-WebGL.zip" -R ${{ github.repository }} --clobber
+          gh release create physics-test-01 art/F2Racing-Android/F2Racing.apk --target "${{ github.sha }}" --title "Offline physics test 01" --notes "Android driving trial only" --prerelease
