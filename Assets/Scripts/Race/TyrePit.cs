@@ -259,9 +259,11 @@ public partial class GameManager
     }
 
     static readonly Color TwWorn = new Color(0.93f, 0.16f, 0.14f), TwTread = new Color(0.95f, 0.96f, 0.98f);
-    // HUD only: the tyre colours and the left wing's numbers show the SURFACE temperature (tyreSF / tyreSR), so a slide
-    // shows as heat at once (Adi); the COLD / HOT chip still follows the temperature the grip feels (CarConfig.tyreSurfGrip)
-    double twGripTF = double.NaN, twGripTR = double.NaN;    // the surface temperature per axle, for the left wing too
+    // HUD only (Dec 17, Adi: "show proper tyre temperature"): the left wing's boxes show the temperature the grip feels
+    // (carcass + tyreSurfGrip of the surface's excess, exactly as FormulaCar), the same number the COLD / HOT chip judges;
+    // the right wing shows the bare SURFACE temperature (it jumps in a slide) and the worst tyre's wear
+    double twGripTF = double.NaN, twGripTR = double.NaN;    // the surface temperature per axle (the right wing's SURFACE)
+    double twFeelF = double.NaN, twFeelR = double.NaN;      // the temperature the grip feels per axle (the left wing's boxes; Dec 17)
     // cueX: centre of the COLD / HOT chip (Adi: over the temperature read-out, i.e. the left wing when it is shown)
     void DrawTyreWidget(Rect r, float chipY, float chipH, float cueX)
     {
@@ -283,6 +285,7 @@ public partial class GameManager
         if (surf) { gF += c.tyreSurfGrip * (car.tyreSF - car.tyreTF); gR += c.tyreSurfGrip * (car.tyreSR - car.tyreTR); }
         double eF = temps ? (gF - cd.opt) / cd.window : double.NaN, eR = temps ? (gR - cd.opt) / cd.window : double.NaN;
         twGripTF = !temps ? double.NaN : surf ? car.tyreSF : car.tyreTF; twGripTR = !temps ? double.NaN : surf ? car.tyreSR : car.tyreTR;
+        twFeelF = temps ? gF : double.NaN; twFeelR = temps ? gR : double.NaN;
         float bw = S(3.4f), bh = carH * 0.42f, gap = S(2.2f);
         bool blink = Mathf.Repeat(Time.unscaledTime * 2.5f, 1f) < 0.5f;
         for (int wh = 0; wh < 4; wh++)
