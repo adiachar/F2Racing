@@ -765,9 +765,20 @@ public static class UiKit
         if (big)
         {
             // (Adi, Dec 14: option C) the wordmark, big: REAL, a slanted accent bar, GRID GP (type only: sharp at any size)
-            const float bs = 21f;
+            float bs = 21f;
             float a0 = Width(BrandA, HeavyItalic, bs), b0 = Width(BrandB, HeavyItalic, bs), sh = U(bs * 0.74f), sw = U(bs * 0.17f) + SlantW(sh, 14f);
             float tot = a0 + U(5) + sw + U(5) + b0, bm = 0f;
+            // the Downloads button between it and the nav: on a narrow (4:3) screen the wordmark gets a little smaller
+            if (nav && DownloadsShown(active == NavDownloads))
+            {
+                float room = f.x1 - PillTabsWidth(NavNames, NavSize) - U(8) - U(30) - U(12) - f.x0;
+                if (tot > room)
+                {
+                    bs = Mathf.Max(15f, bs * room / tot);
+                    a0 = Width(BrandA, HeavyItalic, bs); b0 = Width(BrandB, HeavyItalic, bs); sh = U(bs * 0.74f); sw = U(bs * 0.17f) + SlantW(sh, 14f);
+                    tot = a0 + U(5) + sw + U(5) + b0;
+                }
+            }
             if (nav && Press(new Rect(f.x0 - U(8), y + U(4), tot + U(16), U(48)), true, out bm)) hit = NavHome;
             Color bcol = Color.Lerp(Fg, Red, bm);
             float ty = cy - U(16);
@@ -818,9 +829,10 @@ public static class UiKit
     // an arrow into a tray; a bar under it while one saves, a count while some wait, a green dot for one finished that
     // the page has not shown yet. Nothing is drawn (one test) while the list is empty.
     static readonly string[] BadgeNums = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "9+" };
+    static bool DownloadsShown(bool on) => on || Downloads.All.Count > 0;
     static void DownloadsNav(float x1, float cy, bool on, ref int hit)
     {
-        if (Downloads.All.Count == 0 && !on) return;
+        if (!DownloadsShown(on)) return;
         float s = U(30), x = x1 - PillTabsWidth(NavNames, NavSize) - U(8) - s;
         var r = new Rect(Mathf.Round(x), Mathf.Round(cy - s * 0.5f), s, s);
         if (Press(new Rect(r.x - U(6), r.y - U(7), r.width + U(12), r.height + U(14)), true, out float p)) hit = NavDownloads;

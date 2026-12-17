@@ -144,7 +144,7 @@ public partial class GameManager
         replayCam = j.cam; replayPaused = false; replaySpeedIdx = 0; replaySpeed = 1f; replayCut = true; tvCur = -1; tvCarIdx = -1;
         replayT = j.frame / (float)VideoExport.Fps;
         if (expBg) { cam.enabled = true; UiKit.MenuRateLock = true; } // (the race camera is off under the menu's studio: on, into the video's pictures only; the menu at its 30 fps cap)
-        else { expFpsWas = Application.targetFrameRate; Application.targetFrameRate = 120; } // the saving screen: as fast as the screen lets it present
+        else { expFpsWas = Application.targetFrameRate; Application.targetFrameRate = 120; VideoScreenCam(true); } // the saving screen: as fast as the screen lets it present
         Time.captureDeltaTime = 1f / VideoExport.Fps; // the game's clock moves one video frame a frame
         if (!VideoExport.Attach(cam)) { VideoEnd(j, false, "The video could not start on this phone"); return; }
         j.phase = VideoExport.Calibrating ? ExpCalib : ExpRun;
@@ -218,13 +218,32 @@ public partial class GameManager
         exporting = false; expBg = false; expJob = null; expDrawn = false;
         Time.captureDeltaTime = 0f;
         if (bg) { cam.enabled = ui == null || !ui.StudioAlive; UiKit.MenuRateLock = false; }
-        else Application.targetFrameRate = expFpsWas > 0 ? expFpsWas : fpsLock;
+        else { Application.targetFrameRate = expFpsWas > 0 ? expFpsWas : fpsLock; VideoScreenCam(false); }
         if (audioEngine != null) audioEngine.offline = false;
         if (tapeLive != null) { tape = tapeLive; tapeLive = null; }
         raceLaps = expLapsWas;
         if (expWeatherWas >= 0 && Weather.Index != expWeatherWas) { Weather.Index = expWeatherWas; Weather.PushGlobals(); Sky.SetWeather(Weather.Wetness); }
         expWeatherWas = -1;
         if (!bg && replaying) { replayT = Mathf.Clamp(expBackT, 0f, Mathf.Max(0f, tape.Seconds - 0.05f)); replayCam = expBackCam; replayPaused = true; replayCut = true; tvCur = -1; tvCarIdx = -1; }
+    }
+
+    // The saving screen: the race camera draws into the video only, so no camera would draw the screen and the GUI over
+    // it lands at the picture's size, not the screen's (Dec 17 shots: the picture at 2/3 in a corner). This camera only
+    // clears the screen (black, nothing drawn: RenderScale's upscale camera does the same), made once, on while it shows.
+    Camera expClear;
+    void VideoScreenCam(bool on)
+    {
+        if (on && expClear == null)
+        {
+            var go = new GameObject("F2VideoScreen"); go.hideFlags = HideFlags.HideInHierarchy;
+            var c = go.AddComponent<Camera>();
+            c.cullingMask = 0; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = Color.black;
+            c.depth = 95f; c.orthographic = true; c.nearClipPlane = 0.01f; c.farClipPlane = 1f;
+            c.allowMSAA = false; c.allowHDR = false; c.useOcclusionCulling = false; c.allowDynamicResolution = false;
+            c.renderingPath = RenderingPath.Forward; c.depthTextureMode = DepthTextureMode.None;
+            c.enabled = false; expClear = c;
+        }
+        if (expClear != null && expClear.enabled != on) expClear.enabled = on;
     }
 
     // Cancel (Downloads or the saving screen): the half-made file removed, the recording freed (Hold ran first if it drew)
