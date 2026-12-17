@@ -294,12 +294,14 @@ public static partial class RealWorld
                                    C(0.355f, 0.46f, 0.285f), C(0.27f, 0.395f, 0.275f), C(0.30f, 0.40f, 0.26f), C(0.25f, 0.37f, 0.23f), C(0.32f, 0.44f, 0.26f),
                                    C(0.37f, 0.315f, 0.285f) };
                 // treetops from above (every planted pine and oak a dark crown on the ground: the circuit grounds read as wooded,
-                // not bare lawn with X marks), the woods a dark green canopy over a green floor (0.6 / 0.5 read as brown smudges)
+                // not bare lawn with X marks), the woods a dark green canopy over a green floor (0.6 / 0.5 read as brown smudges);
+                // resTrees 0.22: pines on the grounds, same tree budget (0.20 and 0.25 tipped one more draw call on Medium,
+                // a tree block's bounds; 0.22: main's draw calls or fewer on Low / Medium / High at five spots)
                 s.tram = 0.1f; s.hedges = 0.5f; s.mow = 0.05f; s.pasture = true; s.paintCars = true; s.lawnRes = true;
                 // roof prints only on Low / Medium (the towns past their smaller building budget and reach): on High and Ultra all
                 // 3,110 map buildings are drawn, so the prints changed nothing on the screen and added ~15 MB to the load's peak
                 s.roofPrints = s.printShade = WorldBuilder.Gfx <= 2;
-                s.gardens = true; s.woods = 0.8f; s.floorCrowns = 1f; s.treeDiscs = 1f; s.resTrees = 0.25f;
+                s.gardens = true; s.woods = 0.8f; s.floorCrowns = 1f; s.treeDiscs = 1f; s.resTrees = 0.22f;
                 s.crownSun = true; break; // (the woods, the treetops and the prints lit / shaded along the load's sun: SHADOWS.md)
             case "spielberg":
                 s.walls = new[] { C(0.95f, 0.94f, 0.91f), C(0.92f, 0.88f, 0.80f), C(0.86f, 0.84f, 0.80f) };
