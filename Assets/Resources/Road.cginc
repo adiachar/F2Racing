@@ -340,7 +340,7 @@ fixed4 frag (v2f i) : SV_Target
 
     // ---- asphalt tone: long drifts (macro R), slow mottle (G), darker resurfaced areas (B and the section patches),
     // section shades, and the fine grain near the car
-    half tone = (0.93 + 0.14 * drift) * (0.97 + 0.06 * blotch) * (1.0 - 0.08 * patch);
+    half tone = (0.89 + 0.22 * drift) * (0.95 + 0.10 * blotch) * (1.0 - 0.11 * patch);
     tone *= 1.0 + 0.08 * (half)(secShade - 0.5);
     tone *= 1.0 + patchK * inPatch;
 #ifdef ROAD_HQ
@@ -392,8 +392,8 @@ fixed4 frag (v2f i) : SV_Target
     half nearF = (half)saturate(i.misc.z * 5.0);
     tone *= 1.0 - (0.13 * inSq * (1.0 - inPatch) + 0.42 * saturate(seal)) * nearF;
 #endif
-    tone *= 1.0 + 0.6 * grain;                                   // stones and binder, +-9 % close up, fading by 70 m
-    tone *= 1.0 + 0.45 * clus;                                   // metre-scale clusters, +-6 %, to ~150 m
+    tone *= 1.0 + 0.52 * grain;                                  // stones and binder, +-8 % close up, fading by 70 m
+    tone *= 1.0 + 0.58 * clus;                                   // metre-scale clusters, +-8 %, to ~150 m
     half3 col = _Asphalt.rgb * tone;
 
     // ---- rubber laid along the racing line: a broad soft band plus the two tyre tracks; darker the more rubber the
@@ -705,7 +705,7 @@ fixed4 frag (v2f i) : SV_Target
     half s = saturate(dot((half3)V, R));
     half lobe = saturate(s * 1.6 - 0.6); lobe *= lobe;
     half s2 = s * s, s4 = s2 * s2, s8 = s4 * s4, s16 = s8 * s8;
-    half gloss = 0.35 + 0.2 * rub + 0.4 * paint + 0.35 * tar; // (kerbs: no extra gloss; their sheen is held down in kv below)
+    half gloss = 0.30 + 0.30 * rub + 0.4 * paint + 0.35 * tar; // (kerbs: no extra gloss; their sheen is held down in kv below)
     // (dry sheen held down: RR3's sunlit asphalt is a neutral mid grey, about 150-160 sRGB)
     half f = 1.0 - saturate(dot((half3)V, N)); half f2 = f * f; half fres = f2 * f2 * f;
     // the dry sheen fades at steep views (TV cameras, high replays): it made the road pale and pinkish from above;
