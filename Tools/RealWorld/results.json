@@ -33,16 +33,16 @@
    "from_levels": 689,
    "estimated": 3529
   },
-  "areas": 2775,
+  "areas": 2774,
   "lines": 4668,
-  "trees": 7483,
-  "bytes": 1460844,
+  "trees": 7887,
+  "bytes": 1465913,
   "sections": {
    "TERR": 338772,
    "BLDG": 497444,
-   "AREA": 331657,
+   "AREA": 331878,
    "LINE": 202576,
-   "TREE": 89800,
+   "TREE": 94648,
    "META": 535
   }
  },
@@ -127,16 +127,16 @@
    "from_levels": 1,
    "estimated": 563
   },
-  "areas": 1610,
+  "areas": 1612,
   "lines": 1042,
-  "trees": 1027,
-  "bytes": 729604,
+  "trees": 1276,
+  "bytes": 733438,
   "sections": {
    "TERR": 329124,
    "BLDG": 83276,
-   "AREA": 234994,
+   "AREA": 235840,
    "LINE": 69290,
-   "TREE": 12328,
+   "TREE": 15316,
    "META": 532
   }
  },
@@ -174,16 +174,16 @@
    "from_levels": 2,
    "estimated": 1093
   },
-  "areas": 1540,
+  "areas": 1541,
   "lines": 1605,
-  "trees": 49,
-  "bytes": 710703,
+  "trees": 1083,
+  "bytes": 724698,
   "sections": {
    "TERR": 291476,
    "BLDG": 124380,
-   "AREA": 211264,
+   "AREA": 212851,
    "LINE": 82383,
-   "TREE": 592,
+   "TREE": 13000,
    "META": 548
   }
  },
@@ -221,16 +221,16 @@
    "from_levels": 0,
    "estimated": 9907
   },
-  "areas": 1374,
+  "areas": 1373,
   "lines": 3719,
-  "trees": 9,
-  "bytes": 1196897,
+  "trees": 401,
+  "bytes": 1201710,
   "sections": {
    "TERR": 315140,
    "BLDG": 527876,
-   "AREA": 194294,
+   "AREA": 194403,
    "LINE": 158877,
-   "TREE": 112,
+   "TREE": 4816,
    "META": 538
   }
  },
@@ -268,16 +268,16 @@
    "from_levels": 0,
    "estimated": 368
   },
-  "areas": 612,
+  "areas": 620,
   "lines": 923,
-  "trees": 0,
-  "bytes": 652092,
+  "trees": 900,
+  "bytes": 665268,
   "sections": {
    "TERR": 306676,
    "BLDG": 98180,
-   "AREA": 198560,
+   "AREA": 200936,
    "LINE": 48073,
-   "TREE": 4,
+   "TREE": 10804,
    "META": 539
   }
  },
@@ -315,16 +315,16 @@
    "from_levels": 18,
    "estimated": 5968
   },
-  "areas": 803,
+  "areas": 802,
   "lines": 1422,
-  "trees": 1453,
-  "bytes": 860358,
+  "trees": 2104,
+  "bytes": 868567,
   "sections": {
    "TERR": 271412,
    "BLDG": 326900,
-   "AREA": 166853,
+   "AREA": 167250,
    "LINE": 77150,
-   "TREE": 17440,
+   "TREE": 25252,
    "META": 543
   }
  },
@@ -362,16 +362,16 @@
    "from_levels": 1364,
    "estimated": 1087
   },
-  "areas": 1381,
+  "areas": 1384,
   "lines": 3098,
-  "trees": 256,
-  "bytes": 898499,
+  "trees": 530,
+  "bytes": 902484,
   "sections": {
    "TERR": 266080,
    "BLDG": 254052,
-   "AREA": 228515,
+   "AREA": 229212,
    "LINE": 146170,
-   "TREE": 3076,
+   "TREE": 6364,
    "META": 546
   }
  },
@@ -409,16 +409,16 @@
    "from_levels": 1,
    "estimated": 1298
   },
-  "areas": 941,
+  "areas": 943,
   "lines": 787,
-  "trees": 308,
-  "bytes": 557570,
+  "trees": 993,
+  "bytes": 566572,
   "sections": {
    "TERR": 255480,
    "BLDG": 72396,
-   "AREA": 160795,
+   "AREA": 161577,
    "LINE": 64593,
-   "TREE": 3700,
+   "TREE": 11920,
    "META": 546
   }
  },

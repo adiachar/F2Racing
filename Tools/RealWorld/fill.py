@@ -53,7 +53,8 @@ def _noise(shape, sigma, rng):
 
 
 def add_fill(c, groups, rbox, ring_ccw, log):
-    cfg = dict(near=20.0, far=300.0, cover_near=0.92, cover_far=0.8, parks=6, seed=7)
+    """-> (the areas in the game's drawing order, the woods' front-row trees (x, z, height))."""
+    cfg = dict(near=16.0, far=300.0, cover_near=0.92, cover_far=0.8, parks=6, seed=7, belt=16.0, belt_step=6.5, tree_h=(13.0, 21.0))
     cfg.update(c.cfg.get("fill", {}))
     P = c.trk[:, :2]
     hw = c.hw
@@ -190,6 +191,24 @@ def add_fill(c, groups, rbox, ring_ccw, log):
             for r in _no_holes(q):
                 if r.area >= 400.0:
                     woods.append(r)
+    # ---- the woods' front: rows of grown trees (TREE points) along the woods next to the track, from 1 m inside their
+    # edge to `belt` deeper, on a jittered grid. The game takes mapped trees first (nearest the track first) within the
+    # same tree budget, so the woods the driver sees are a full wall of trees, not the natural woods' clumps and gaps
+    # (young trees there hide behind the fence); the woods behind are the edge bands and the ground's canopy colour.
+    inner = ndimage.binary_erosion(w, iterations=1)
+    belt = inner & (edge >= near + 1.0) & (edge <= near + 1.0 + cfg["belt"])
+    st = cfg["belt_step"]
+    bx = np.arange(x0 + st / 2, x1, st)
+    bz = np.arange(z0 + st / 2, z1, st)
+    BX, BZ = np.meshgrid(bx, bz)
+    q = np.c_[BX.ravel(), BZ.ravel()] + rng.uniform(-0.35, 0.35, (BX.size, 2)) * st
+    ii = np.clip(((q[:, 0] - x0) / G).astype(int), 0, nx - 1)
+    jj = np.clip(((q[:, 1] - z0) / G).astype(int), 0, nz - 1)
+    q = q[belt[jj, ii]]
+    h0, h1 = cfg["tree_h"]
+    hq = rng.uniform(h0, h1, len(q))
+    hq[np.abs(hq - 10.0) < 0.1] += 0.3   # (10 m and 8 m are the map's "no height" defaults: the game resizes those)
+    belt_trees = [(float(x), float(z), float(h)) for (x, z), h in zip(q, hq)]
     out_w, out_p, aw, ap = [], [], 0.0, 0.0
     for q in woods:
         r = ring_ccw(shapely.Polygon(q.exterior), 1.0)
@@ -203,8 +222,8 @@ def add_fill(c, groups, rbox, ring_ccw, log):
     if os.environ.get("FILL_DEBUG"):
         np.savez_compressed(os.path.join(os.environ["FILL_DEBUG"], c.cfg["id"] + ".npz"), kind=kind, bdist=bdist, road=road, edge=edge,
                             paddock=paddock, ok=ok, w=w, pmask=pmask, x0=x0, z0=z0, P=P)
-    log("  fill (own layout): open land %.0f ha within %.0f-%.0f m of the edge -> woods %d areas %.0f ha, car parks %d (%.1f ha)" % (
-        n_open * G * G / 1e4, near, far, len(out_w), aw / 1e4, len(out_p), ap / 1e4))
+    log("  fill (own layout): open land %.0f ha within %.0f-%.0f m of the edge -> woods %d areas %.0f ha (front rows %d trees), car parks %d (%.1f ha)" % (
+        n_open * G * G / 1e4, near, far, len(out_w), aw / 1e4, len(belt_trees), len(out_p), ap / 1e4))
     # the game draws areas in order, later over earlier: the fill after all land use (it only covers land that ends up
     # open), water last
     res = []
@@ -212,4 +231,4 @@ def add_fill(c, groups, rbox, ring_ccw, log):
         res += [(k, r) for a, k, r in sorted(groups[grp], key=lambda e: -e[0])]
     res += out_w + out_p
     res += [(k, r) for a, k, r in sorted(groups[2], key=lambda e: -e[0])]
-    return res
+    return res, belt_trees

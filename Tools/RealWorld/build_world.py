@@ -328,7 +328,8 @@ def build(name, cfg, preview=False):
     # 9. the game's own layouts: woods and car parks on the open land by the track (fill.py)
     if "fill" in cfg:
         import fill
-        c.areas = fill.add_fill(c, c.area_groups, rbox, ring_ccw, log)
+        c.areas, belt = fill.add_fill(c, c.area_groups, rbox, ring_ccw, log)
+        c.trees = c.trees + belt
 
     path = write_file(c)
     c.size = os.path.getsize(path)
