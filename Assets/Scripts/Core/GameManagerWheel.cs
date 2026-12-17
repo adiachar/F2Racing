@@ -17,7 +17,7 @@ public partial class GameManager
 {
     bool wheelSteer;                                // Steering = Wheel (tilt is false then)
     float wheelAspect = 0.62f;                      // the wheel picture's height / width
-    const float WheelFull = 90f;                    // degrees of wheel for full input at 100 % sensitivity
+    const float WheelFull = 90f, WheelDead = 1.5f;  // degrees of wheel for full input at 100 % sensitivity (a real F1 wheel: ~90-100), centre dead zone
     float wheelAng, wheelThumb, wheelShow;          // the wheel's angle (deg, + right), the thumb's angle round the hub, the drawn angle
     bool wheelGrab, shotWheelHeld; int wheelFinger = -1;   // shotWheelHeld: a screenshot draws the wheel as held (wheelang=)
     Texture wheelTex;
@@ -44,11 +44,13 @@ public partial class GameManager
         {
             float th = Mathf.Atan2(dx, dy) * Mathf.Rad2Deg;   // clockwise from straight up (GUI y is down)
             if (!wheelGrab) { wheelThumb = th; wheelGrab = true; }
-            float lim = WheelFull / Mathf.Max(0.1f, steerGain);
+            float lim = WheelDead + (WheelFull - WheelDead) / Mathf.Max(0.1f, steerGain);   // full input is always reachable
             wheelAng = Mathf.Clamp(wheelAng + Mathf.DeltaAngle(wheelThumb, th), -lim, lim);
             wheelThumb = th;
         }
-        dragSteer = Mathf.Clamp(wheelAng / WheelFull * steerGain, -1f, 1f);
+        // a 1.5 degree dead zone at the centre: thumb shake must not weave the car at 300 km/h (Car physics lane, Dec 17)
+        float eff = Mathf.Abs(wheelAng) <= WheelDead ? 0f : wheelAng - Mathf.Sign(wheelAng) * WheelDead;
+        dragSteer = Mathf.Clamp(eff / (WheelFull - WheelDead) * steerGain, -1f, 1f);
         return true;
     }
     void WheelRelease() { wheelFinger = -1; wheelGrab = false; wheelAng = 0f; }
