@@ -184,14 +184,18 @@ public static class LightBake
     static Color[] BakeCards(Vector3[] v, Vector3[] n, Vector2[] uv, bool foliage, ref int hint, ref int hint2)
     {
         int K = Environment.CardVerts, cards = v.Length / K; var col = new Color[v.Length];
-        var cv = new Vector3[cards * 4]; var cn = new Vector3[cards * 4]; var w = new Vector2[v.Length]; var ok = new bool[cards];
+        var cv = new Vector3[cards * 4]; var cn = new Vector3[cards * 4]; var w = new Vector2[v.Length]; var ok = new bool[cards]; var fl = new bool[cards];
         var c = new Vector3[4]; var fa = new float[K]; var ft = new float[K];
         for (int g = 0; g < cards; g++)
         {
             int k = g * K;
             if (!Environment.CardFrame(v, uv, k, c, fa, ft, out _)) continue;
             ok[g] = true;
-            for (int q = 0; q < 4; q++) cv[g * 4 + q] = c[q];
+            // a card lying flat (the shot builds' map mode, RealWorld.BakeCrown): a treetop in the open sun, baked 40 m up
+            // (out of every roof and crown in the map, which shaded it near black) and as the card's top (BakeVertex)
+            bool flat = c[2].y - Mathf.Min(c[0].y, c[1].y) < 0.5f;
+            for (int q = 0; q < 4; q++) cv[g * 4 + q] = flat ? c[q] + Vector3.up * 40f : c[q];
+            fl[g] = flat;
             for (int i = 0; i < K; i++) w[k + i] = new Vector2(fa[i], ft[i]);
             // corner normals: n_i = n0 (1-a)(1-t) + n1 a (1-t) + n2 a t + n3 (1-a) t, least squares over the outline
             var m = new double[4, 5]; var rhs = new Vector3[4];
@@ -218,6 +222,7 @@ public static class LightBake
             {
                 if (!ok[g]) { col[i] = BakeVertex(i, v, n, true, false, foliage, false, ref hint, ref hint2); continue; }
                 float a = Mathf.Clamp01(w[i].x), t = Mathf.Clamp01(w[i].y); int b = g * 4;
+                if (fl[g]) { col[i] = (cc[b + 2] + cc[b + 3]) * 0.5f; continue; } // (a flat crown: its top's light all over)
                 col[i] = (cc[b] * (1f - a) + cc[b + 1] * a) * (1f - t) + (cc[b + 3] * (1f - a) + cc[b + 2] * a) * t;
             }
         return col;
