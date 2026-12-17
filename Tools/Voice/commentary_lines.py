@@ -31,6 +31,33 @@ CIRCUIT_FLAVOUR = {
     "zandvoort": "The North Sea Dunes. Banked corners, and a real roller coaster of a lap.",
 }
 
+# the circuit tour before the start (PreRace.cs T1-T4; Adi, Dec 17: "the commentator talks about the track's history and
+# other facts"): per circuit, the lead on its history (tour_hist), then the expert on what makes it hard (tour_fact).
+# One small pack per circuit (Resources/Commentary/track_<id>.bytes, loaded only for that circuit's start). Real places
+# and years, fact-checked Dec 17 (no circuit's real name: the game's own names are spoken elsewhere).
+TRACK_TOUR = {
+    "monaco": ("Grand Prix cars first raced through these harbour streets in nineteen twenty-nine, and it's still the jewel of the season.",
+               "The slowest lap of the year, and the hardest. Touch a barrier here and your race is over, and overtaking is almost impossible."),
+    "spa": ("The original circuit here was fifteen kilometres of public roads through the Ardennes. The first car race was in nineteen twenty-two.",
+            "The climb out of the valley, flat out and blind over the top, takes real courage. And it can rain on one part of the lap but not another."),
+    "monza": ("Built in a royal park in nineteen twenty-two, it's one of the oldest circuits in the world. The old banking still stands in the trees.",
+              "Around eighty percent of the lap is flat out. The fastest circuit of the year: low wings, slipstreams, and huge braking into the first chicane."),
+    "silverstone": ("A wartime airfield. Racing began here in nineteen forty-eight, and two years later, it hosted the first ever world championship Grand Prix.",
+                    "The high-speed sweeps through the middle of the lap are where the best cars, and the bravest drivers, make the difference."),
+    "suzuka": ("Built as a test track in nineteen sixty-two. It's the only figure of eight on the calendar: the lap crosses over itself on a bridge.",
+               "The esses in the first sector need a perfect rhythm. Miss one apex, and you lose the whole sequence."),
+    "austin": ("One of the newest circuits on the calendar, opened in twenty twelve. Some of its corners were inspired by the great tracks of the world.",
+               "That climb to turn one is so steep the drivers brake for an apex they can't see. Expect drama on the opening lap."),
+    "budapest": ("Built in just eight months, it opened in nineteen eighty-six, and that summer it held the first Grand Prix ever run behind the Iron Curtain.",
+                 "Twisty, bumpy and often dusty. They call it Monaco without the barriers, and overtaking is so hard."),
+    "catalunya": ("Opened in nineteen ninety-one, north of Barcelona. Every team knows this place inside out from testing.",
+                  "A long main straight, then a mix of fast and slow corners. If a car works here, it works everywhere."),
+    "spielberg": ("High in the Styrian mountains. It first opened in nineteen sixty-nine, as one of the fastest circuits in the world.",
+                  "Only ten corners, and one of the shortest laps of the year, with big climbs, and three heavy stops made for overtaking."),
+    "zandvoort": ("Carved through the sand dunes on the North Sea coast, it opened in nineteen forty-eight. A true classic.",
+                  "Two steeply banked corners, a roller coaster through the dunes, and the sea wind can blow sand across the track."),
+}
+
 # the career calendar (Season.CalendarIds), round by round
 ROUNDS = [
     "Welcome to the opening round of the season, the Japanese Grand Prix, here at Eesay Bay!",
@@ -227,3 +254,10 @@ def race_lines():
     add("fin_out", "L", "Our driver crosses the line. Not the result they wanted today.", 1.17, 0.45)
     add("fin_champ", "L", "And that makes our driver the champion! What a season!", 1.2, 1.0)
     return L
+
+
+# ------------------------------------------------------------------ the circuit tour (one pack per circuit: track_<id>.bytes)
+def tour_lines(cid):
+    """The two lines for a circuit, named as the game looks them up (tour_hist, tour_fact)."""
+    hist, fact = TRACK_TOUR[cid]
+    return [("tour_hist", "L", hist, 1.15, 0.5, 0.0), ("tour_fact", "X", fact, 1.12, 0.42, 0.0)]

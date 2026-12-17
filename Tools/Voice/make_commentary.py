@@ -4,6 +4,8 @@
 #
 #   python3 make_commentary.py --models /path/to/kokoro                 (kokoro-v1.0.onnx + voices-v1.0.bin, README.md)
 #   python3 make_commentary.py --models ... --preview /tmp/comm         (also a WAV per line and a sample race start)
+#   python3 make_commentary.py --models ... --tour [--preview /tmp/t]   only the circuit tour's packs, track_<id>.bytes
+#                                                                       (comm.bytes and race.bytes untouched)
 #
 # Two men (Adi, Dec 6): the lead, am_michael (US), and the expert, bm_lewis (British). The lines: commentary_lines.py.
 # 1. Speech: Kokoro-82M (Apache-2.0) through kokoro-onnx, a little fast. Raw takes are cached (--cache).
@@ -24,7 +26,7 @@ from scipy import signal
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import make_radio as mr
-from commentary_lines import lines, race_lines
+from commentary_lines import lines, race_lines, tour_lines, TRACK_TOUR
 
 SR_TTS, OUT_SR = 24000, 16000
 VOICE = {"L": ("am_michael", "en-us"), "X": ("bm_lewis", "en-gb")}
@@ -115,7 +117,23 @@ def main():
     ap.add_argument("--cache", default=os.path.expanduser("~/.cache/f2racing-comm"))
     ap.add_argument("--out", default=OUT_DIR)
     ap.add_argument("--preview", default=None)
+    ap.add_argument("--tour", action="store_true", help="only the circuit tour's packs (track_<id>.bytes)")
     a = ap.parse_args()
+
+    if a.tour:
+        for cid in TRACK_TOUR:
+            todo = tour_lines(cid)
+            # synthesised under names of their own (the cache and the takes are shared), packed under the game's names
+            uniq = [(t[0] + "_" + cid,) + t[1:] for t in todo]
+            takes = synth_all(a.models, a.cache, uniq)
+            takes = {t[0]: takes[t[0] + "_" + cid] for t in todo}
+            dec = build(todo, takes, os.path.join(a.out, f"track_{cid}.bytes"))
+            for nm, y in dec.items():  # Commentary.cs plays at most 8.8 s of a clip (MaxLen)
+                assert len(y) <= 8.6 * OUT_SR, f"{cid} {nm}: {len(y) / OUT_SR:.2f} s, too long (8.6 s at most)"
+            if a.preview:
+                os.makedirs(a.preview, exist_ok=True)
+                for nm, y in dec.items(): mr.write_wav(os.path.join(a.preview, f"{cid}_{nm}.wav"), y, OUT_SR)
+        return
 
     start, race = lines(), race_lines()
     names = [t[0] for t in start + race]
