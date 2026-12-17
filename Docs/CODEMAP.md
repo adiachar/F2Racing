@@ -37,20 +37,24 @@ the career: season save, goals, story cards, difficulty, driver progression and 
 - `Season.cs` (423) the career: a saved championship season with a team, tiers, round progress and the story's state.
 - `Story.cs` (214) the career's story: short full-screen cards between rounds (SeasonUI.DrawCard draws them, Paper style).
 
-## Cinematics/ (7 files, 6,312 lines)
+## Cinematics/ (9 files, 7,074 lines)
 pre-race and post-race films, career story films
 
 - `FilmActor.cs` (237) one person in a story film (StoryFilm.cs), acted by code on a People.Rig.
 - `PostRace.cs` (1428) the cinematic after the chequered flag (F1 25 / GT7 style) instead of the hard cut to the results table.
 - `PreRace.cs` (1115) the cinematic before a race start, built around the player's driver (F1 25 / GT7 style), another part
-- `GameManagerReplay.cs` (412) every race recorded start to flag (RaceTape) and played back after it: "Watch race" (seek bar, 10 s back / on, pause, 1x / 2x / 4x, TV / chase / cockpit / halo) and its download button, "Save video" (the replay filmed once from the camera picked); the recording is deleted when the results page is left. Another part of GameManager.
-- `RaceTape.cs` (113) the whole race as packed car poses (12 bytes a car 20 times a second, ~6 MB for 10 laps), in preallocated 1024-sample blocks: nothing allocated while racing.
-- `RaceRecorder.cs` (298) race videos in the gallery: Settings > Camera > Record races (each race filmed live, optional clean picture without the HUD) and Watch race's download button (the replay filmed once); Android screen capture into the hardware encoder (RaceRec*.java in Plugins/Android), the game's sound from the AudioListener; Android 10+.
+- `GameManagerReplay.cs` (332) every race recorded start to flag (RaceTape) and played back after it: "Watch race" (seek bar, 10 s back / on, pause, 1x / 2x / 4x, TV / chase / cockpit / halo) and its download button (GameManagerVideo); the recording is deleted when the results page is left unless a video of it is in Downloads. Another part of GameManager.
+- `GameManagerVideo.cs` (546) the replay saved as a video with its sound, as a Downloads item (VideoJob): the Download card (HUD on / off), the saving screen (fast; SAVE IN BACKGROUND / CANCEL), or in the background under the menu pages (30 fps); paused in a race and carried on after; a race replaced by a later session loads again behind the loading page on Resume; the sound is EngineAudio's mix made again from the recording. Another part of GameManager.
+- `RaceTape.cs` (223) the whole race as packed car poses (12 bytes a car 20 times a second, ~6 MB for 10 laps), every car's race progress 5 times a second (the saved video's tower) and the sound's inputs (the player's car as EngineAudio was fed, each rival's revs / gear / throttle: +1.7 KB/s), in preallocated 1024-sample blocks: nothing allocated while racing. Owners: videos in Downloads that keep it.
+- `RaceRecorder.cs` (271) Settings > Camera > Record races: each race filmed live into the gallery (optional clean picture without the HUD); Android screen capture into the hardware encoder (RaceRec*.java in Plugins/Android), the game's sound from the AudioListener; Android 10+. Also shows the replay download's "saved" notes (Notice).
+- `ReplayHud.cs` (179) the race HUD on the replay's saved video (HUD on): timing tower with order and gaps from the recorded progress, position and lap card, the dash (speed, gear, shift lights, battery); RaceHud's look. Another part of GameManager.
+- `VideoExport.cs` (480) the replay saved as an MP4 without filming the screen: the race camera into an off-screen picture at the game's 3D size, the HUD drawn on it, packed to NV12 on the GPU (Resources/Camera/VideoYuv.shader), read back without stalling, into the hardware H.264 encoder, its sound as 16-bit PCM into AAC (RaceExport.java in Plugins/Android); a video can stop between frames and carry on (Detach / Attach, the encoders wait); a test frame settles which way up rows and the GUI land on each graphics API; nothing of it exists in a race.
 - `StoryFilm.cs` (1692) the career story told with the game's own 3D instead of text cards (Adi: "show the story through
 
 ## Core/ (20 files, 5,499 lines)
 the game loop: GameManager (a partial class; its other parts live with their feature), input, settings, frame pacing, phone heat, start-up hooks
 
+- `Downloads.cs` (145) everything saved or fetched in the background, one list (Adi, Dec 17): items (a race video today; server bundles and outfits later) with queued / running / paused / done / failed, one working at a time, held while it can not run (a race), Pause / Resume / Cancel; the Downloads page (UI/MenuDownloads.cs) shows it.
 - `DriverFeel.cs` (279) the cues a driver gets from the car, taken from the physics state and nothing else:
 - `GameManager.cs` (1644) runs the game: 240 Hz physics, touch/tilt/keyboard input, cameras, HUD (IMGUI, no packages),
 - `GameManagerCoach.cs` (54) the corner coach's glue (CornerCoach.cs holds the maths): in Practice, when a valid lap ends and
@@ -144,7 +148,8 @@ pure C# simulation (namespace FormulaSim, no UnityEngine): car, tyres, aero, ERS
 - `RacingLine.cs` (271) optimal-ish racing line + target speed profile, port of the web racingline.js.
 - `Track.cs` (336) circuit centreline (centripetal Catmull-Rom, resampled every 2 m), port of the web track.js.
 - `TrackData.cs` (115) real circuit centrelines (longitude, latitude), from the open "f1-circuits" dataset
-- `TrackDataTum.cs` (9780) circuit centrelines with measured track widths from the TUM racetrack database
+- `TrackDataOriginal.cs` (257) GENERATED by Tools/TrackLayouts/export_cs.py: the game's own circuit layouts (centreline in metres, widths, heights) that replace real ones (Dec 17: Duinwind on the zandvoort site); do not edit by hand.
+- `TrackDataTum.cs` (8897) circuit centrelines with measured track widths from the TUM racetrack database
 
 ## Race/ (11 files, 2,040 lines)
 race rules and sessions: qualifying, tyres and pit stops, penalties, pit lane, sectors and timing, start grid, lap records, weather
@@ -188,6 +193,7 @@ engine and rival audio (synthesised), team radio, commentary
 every screen: UiKit, menus, settings, career pages, race HUD and maps
 
 - `MenuCard.cs` the driver card (Menus lane): MenuUI.DriverCard(rect, DriverCardInfo) for every player (lobby / results fill it from the server card), the player's own MyCard(), the card page (Page.Card: picture and background pickers) and Home's card strip; art Resources/Ui/UiCard.png (Tools/UiIcons/build_card.py).
+- `MenuDownloads.cs` (117) the Downloads page (Page.Downloads; the round button left of the masthead's nav, UiKit.DownloadsNav: a bar while one saves, a count, a green dot when done): each download's status, bar, Pause / Resume / Cancel, Clear finished.
 - `MenuChallenges.cs` the Challenges page (Page.Challenges, its own nav tab) and Home's Today chip (Challenges.cs).
 - `MenuCountry.cs` (135) the country picker (Adi, Dec 9): one field showing the flag and the name; a tap opens a full-page search with
 - `MenuCredits.cs` (43) the licence credits as a splash before Home (Adi, Dec 6: "show it like a loading page before moving into

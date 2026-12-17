@@ -19,7 +19,7 @@ public sealed partial class MenuUI
         bool real = map >= 0 && map < Circuits.All.Length && map != playgroundIdx;
         if (map == prsMap && cls == prsCls && (prsRec == null || (prsRec.laps == prsLaps && prsRec.best.Equals(prsBest)))) return;
         prsMap = map; prsCls = cls;
-        prsRec = real ? LapRecords.Get(LapRecords.Key(Circuits.All[map].id, cls)) : null;
+        prsRec = real ? LapRecords.Get(LapRecords.Key(Circuits.All[map].SaveId, cls)) : null;
         var r = prsRec;
         prsLaps = r != null ? r.laps : -1; prsBest = r != null ? r.best : double.NaN;
         prBestStr = r != null ? LapRecords.Fmt(r.best) : "—";

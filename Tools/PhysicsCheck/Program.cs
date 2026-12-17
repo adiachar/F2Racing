@@ -866,7 +866,7 @@ if (args.Length > 0 && args[0] == "stints")
             foreach (int set in wx == 0 ? new[] { 0, 1, 2 } : new[] { 0, 3, 4 })
             {
                 var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; var line = RacingLine.Compute(t, c);
-                c.fuelFlow = 0; TyreRules.Apply(c, mult, true); TyreRules.Fit(c, set);
+                if (Environment.GetEnvironmentVariable("FUEL") == null) c.fuelFlow = 0; TyreRules.Apply(c, mult, true); TyreRules.Fit(c, set);
                 var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, cls, 36));
                 d.tyreSet = set; d.Place(N - 30, line.off[N - 30], line.speed[N - 30] * 0.7); double tt = 0; int st = 0, seen = d.lap, cliff = 0; var sb = new System.Text.StringBuilder(); double sum = 0; int n = 0;
                 while (tt < 2400)
@@ -877,7 +877,7 @@ if (args.Length > 0 && args[0] == "stints")
                         if (d.lap != seen)
                         {
                             double w = Math.Max(d.car.wearF, d.car.wearR);
-                            if (seen >= 1) { sb.Append($"  {d.lastLap:F1}/{w * 100:F0}/{d.car.tyreTF:F0}-{d.car.tyreTR:F0}"); if (cliff == 0) { if (w >= TyreStrategy.CliffWear) cliff = seen; else { sum += d.lastLap; n++; } } }
+                            if (seen >= 1) { sb.Append($"  {d.lastLap:F1}/{w * 100:F0}/{d.car.tyreTF:F0}-{d.car.tyreTR:F0}/f{d.car.fuelLastLap:F2}kg"); if (cliff == 0) { if (w >= TyreStrategy.CliffWear) cliff = seen; else { sum += d.lastLap; n++; } } }
                             seen = d.lap; if (w > 0.95 || seen > 12) break;
                         }
                     }
@@ -888,6 +888,33 @@ if (args.Length > 0 && args[0] == "stints")
         }
     }
     TyreRules.Strong = strong0;
+    return;
+}
+
+if (args.Length > 0 && args[0] == "deadtyre")
+{
+    // Adi, Dec 17: a tyre worn to the cords fails (CarConfig.deadPunctDist). Monza, damage on, both axles at wear 1:
+    // metres to the first puncture over 12 seeds, and which tyre went; with wear 0.97 none in 10 km.
+    var def = FormulaSim.Circuits.All.First(d => d.id == "monza"); int ci = Array.IndexOf(FormulaSim.Circuits.All, def); var t = def.Build(); int N = t.N;
+    foreach (double w0 in new[] { 1.0, 0.97 })
+    {
+        var parts = new List<string>();
+        for (int seed = 1; seed <= 12; seed++)
+        {
+            var c = CarConfig.ForClass(0); c.clA *= 0.36; c.clAX *= 0.36; c.damage = true; c.fuel = false; var line = RacingLine.Compute(t, c);
+            var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, 0, 36), 1, seed);
+            d.Place(N - 30, line.off[N - 30], line.speed[N - 30] * 0.7); double tt = 0, dist = 0; int st = 0;
+            while (dist < 10000 && !d.car.damage.Punctured)
+            {
+                d.car.wearF = d.car.wearR = w0;
+                if (st % 4 == 0) { d.Think(4 * H, tt, null, null, -1, 0); WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); }
+                d.car.Step(d.LastInput, H); st++; tt += H; dist += Math.Sqrt(d.car.vx * d.car.vx + d.car.vy * d.car.vy) * H;
+            }
+            int wp = -1; for (int w = 0; w < 4; w++) if (d.car.damage.Punct(w) > 0) wp = w;
+            parts.Add(wp < 0 ? "none" : $"{dist:F0} m {(new[] { "FL", "FR", "RL", "RR" })[wp]}");
+        }
+        Console.WriteLine($"  wear {w0 * 100:F0} %: {string.Join(", ", parts)}");
+    }
     return;
 }
 
@@ -3326,7 +3353,7 @@ if (args.Length > 0 && args[0] == "traffic")
                 for (int k = 0; k < m; k++)
                 {
                     var d = C(k);
-                    if (d.recovered) { tl.resets++; lastReset[k] = time; if (k == n) tl.plResets++; }
+                    if (d.recovered) { tl.resets++; lastReset[k] = time; if (k == n) tl.plResets++; if (Environment.GetEnvironmentVariable("RESETLOG") == "1") Console.WriteLine($"      RESET {d.who.name} at {(d.idx >= 0 ? t.pts[d.idx].s : -1):F0} m, t {time:F1} s"); }
                     if (d.idx >= 0) Traffic.Wall(d.car, t.pts[d.idx], d.lateral, wall);
                     if (offHist != null && k < n && d.idx >= 0 && (steps / 4) % 15 == 0) { var hq = offHist[k]; hq.Enqueue($"t{time:F1} v{Math.Sqrt(d.car.vx * d.car.vx + d.car.vy * d.car.vy) * 3.6:F0} tg{d.target * 3.6:F0} ln{line.speed[d.idx] * 3.6:F0} dev{d.lateral - line.off[d.idx]:F1} b{Math.Atan2(d.car.vy, Math.Max(5, d.car.vx)) * 57.3:F0} br{d.LastInput.brake:F1} th{d.LastInput.throttle:F1} {(d.car.boostActive ? "B" : "")}{(d.car.otActive ? "O" : "")} m{d.CraftMode} L{d.offLaneS:F1} {System.Text.RegularExpressions.Regex.Match(Dbg(d), "path.*?/[-0-9.]+").Value} k{line.curv[d.idx] * 1000:F0} lo{line.off[d.idx]:F1}"); if (hq.Count > 36) hq.Dequeue(); }
                     if (offHist != null && Environment.GetEnvironmentVariable("OFFLOG") == "3" && k < n && d.offLaneS - offLprev[k] > 0.5) { offLprev[k] = d.offLaneS + 5; Console.WriteLine($"      ARC {d.who.name}\n        " + string.Join(" | ", offHist[k])); }

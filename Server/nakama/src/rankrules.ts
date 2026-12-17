@@ -1,18 +1,18 @@
 // rankrules.ts: the ranked rules as pure functions (no Nakama calls), so test/rules.test.mjs can run them directly.
 // Docs/MULTIPLAYER.md "Ranked". Seasons last 4 weeks; ranks Bronze, Silver, Gold, Platinum, Diamond (III, II, I each),
-// then Champion (world top 100 at Diamond or above). Rank points (RP) move like a many-player Elo: beating a driver
+// then Champion (world top 100 at Diamond I). Rank points (RP) move like a many-player Elo: beating a driver
 // with more RP earns more, losing to one with less costs more. Quitting counts as last.
 
 const RANK_SEASON_START_MS = Date.UTC(2026, 11, 14);    // Monday 14 Dec 2026, 00:00 UTC: season 1 starts
 const RANK_SEASON_DAYS = 28;
 const RANK_WEEK_MS = 7 * 86400000;
-const RANK_START_RP = 900;                              // a new driver starts in Silver II
+const RANK_START_RP = 900;                              // a new driver starts in Silver I
 const RANK_PLACEMENT = 5;                               // races before the first rank shows
 const RANK_K = 56;                                      // RP at stake in one race (all opponents together)
 const RANK_K_PLACEMENT = 120;                           // placement races move faster
 const RANK_TIERS = 6;                                   // 0 Bronze .. 4 Diamond, 5 Champion
-const RANK_FLOOR = [0, 600, 1100, 1700, 2400];          // the first RP of each tier (Bronze .. Diamond)
-const RANK_DIAMOND_STEP = 250;                          // Diamond III 2400, II 2650, I 2900 and up
+const RANK_FLOOR = [0, 700, 1000, 1300, 1600];          // the first RP of each tier (Bronze .. Diamond); closer tiers (Dec 17)
+const RANK_DIAMOND_STEP = 150;                          // Diamond III 1600, II 1750, I 1900 and up
 const RANK_CHAMPION_TOP = 100;
 const RANK_TRACKS = 10;                                 // circuits 1..10 of the game's list (0 is the test track)
 
@@ -51,10 +51,11 @@ function rankOf(rp: number): { tier: number; div: number } {
     return { tier: tier, div: div };
 }
 
-// the rank a driver shows: Champion when in the world top 100 at Diamond or above
+// the rank a driver shows: Champion only at Diamond I and in the world top 100 (Adi, Dec 17: very hard to reach, even
+// while there are few players)
 function rankShown(rp: number, worldPos: number): { tier: number; div: number } {
     const r = rankOf(rp);
-    if (r.tier === 4 && worldPos > 0 && worldPos <= RANK_CHAMPION_TOP) return { tier: 5, div: 2 };
+    if (r.tier === 4 && r.div === 2 && worldPos > 0 && worldPos <= RANK_CHAMPION_TOP) return { tier: 5, div: 2 };
     return r;
 }
 
