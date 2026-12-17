@@ -27,7 +27,7 @@ public static class P
         var render = t.GetMethod("Render", BF);
         var cfg = CarConfig.ForClass(cc);
         double red = cfg.redline, idle = cfg.idleRpm;
-        ea.carClass = cc; ea.view = view; ea.redline = (float)red; ea.feedSeq = 0;
+        ea.carClass = cc; ea.view = view; ea.redline = (float)red;
         var outL = new List<float>();
         float rpm = (float)idle, thr = 0, speed = 0; int gear = 1;
         const int Blk = 480; var buf = new float[Blk * 2];
@@ -52,7 +52,7 @@ public static class P
             else { thr = T > 16 ? 0.6f : 0; rpm += ((float)idle + (thr > 0 ? 3000 : 0) - rpm) * 0.05f; speed *= 0.995f; }
             ea.rpm = rpm; ea.throttle = thr; ea.speed = speed;
             ea.boostIn = (float)Math.Clamp(thr * rpm / (red * 0.8), 0, 1);
-            ea.feedSeq = 0; ea.shifting = false;
+            ea.feedSeq++; ea.shifting = false;
             Array.Clear(buf);
             render.Invoke(ea, new object[] { buf, 2, false });
             for (int i = 0; i < Blk; i++) outL.Add(buf[i * 2]);

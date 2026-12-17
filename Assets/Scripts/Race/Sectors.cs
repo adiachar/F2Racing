@@ -8,15 +8,12 @@ public static class SectorMap
 {
     // Where sectors 1 and 2 end, as a share of the lap distance from the timing line. The circuits listed use the
     // official timing splits, placed by eye from the circuit maps (approximate: within about 2 % of the lap);
-    // every other circuit is cut into thirds.
+    // every other circuit (the game's own layouts, Dec 17) is cut into thirds.
     public static void Ends(CircuitDef def, out double f1, out double f2)
     {
         switch (def != null ? def.id : null)
         {
             case "monaco": f1 = 0.31; f2 = 0.66; break; // S1 to the top of Beau Rivage hill, S2 to the exit of the tunnel chicane
-            case "spa":    f1 = 0.29; f2 = 0.75; break; // S1 to the end of the Kemmel straight, S2 to before Blanchimont
-            case "monza":  f1 = 0.34; f2 = 0.72; break; // S1 to after the Roggia chicane, S2 to after Ascari
-            case "suzuka": f1 = 0.35; f2 = 0.74; break; // S1 to after the Dunlop curve, S2 to after Spoon
             default:       f1 = 1.0 / 3; f2 = 2.0 / 3; break;
         }
     }

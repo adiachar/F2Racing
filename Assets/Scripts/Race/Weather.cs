@@ -6,9 +6,10 @@
 //    rubber laid on the racing line turns slick, so wheels on it grip WetLine (6 %) less than a car width off it
 //    (Adi, Dec 7, from a sim racer's video: the rough track off the line bites better in the rain);
 //  * aquaplaning in the wet (Aqua): above a speed that depends on the tread, the tyres ride on the water;
-//  * the tyre sets: the three slick compounds of CompoundTable plus Intermediate and Wet. While CompoundTable has
-//    only the slicks, an Intermediate or Wet runs on the Soft compound's temperature and wear model, and its
-//    grip comes from the table below (the tyre's weather factor relative to a dry slick).
+//  * the tyre sets: the three slick compounds of CompoundTable plus Intermediate and Wet. Since Dec 14 CompoundTable
+//    has both (their own colder temperature window: 70 and 60 C against the Soft's 95; before, they ran on the Soft's
+//    and lost up to a quarter of their grip to cold in the rain). Their grip against a slick comes from the table
+//    below (the tyre's weather factor relative to a dry slick).
 //
 // Grip factors (share of a dry slick's grip on dry asphalt):
 //   tyre          Dry    Damp (off line / dry line)   Wet
@@ -34,8 +35,23 @@ using UnityEngine;
 public static class Weather
 {
     public static readonly string[] Names = { "Dry", "Damp", "Wet" };
-    public static int Index;                               // 0 dry, 1 damp, 2 wet
-    public static float Wetness => Index == 0 ? 0f : Index == 1 ? 0.5f : 1f;
+    // the setting (saved as "weather"): one of the three, or Random (WeatherLive.cs: a realistic start, and in a race of
+    // more than 3 laps sometimes rain arriving or a wet track drying during the race)
+    public const int Random = 3;
+    public static readonly string[] ChoiceNames = { "Dry", "Damp", "Wet", "Random" };
+    public static int Choice;
+    public static string ChoiceName => ChoiceNames[Mathf.Clamp(Choice, 0, ChoiceNames.Length - 1)];
+    // the weather now. Index: 0 dry, 1 damp, 2 wet (the tyres' and the AI's view: the kind of tyre that is best now).
+    // Level: the water on the track, 0 dry .. 1 damp .. 2 wet, in between while it changes (grip and the look follow it).
+    // Rain: what is falling, 0..1 (the drops; it leads the track's water when rain comes and stops before it dries).
+    // Setting Index (menus, films, shots) sets a steady weather: Level = Index, rain only in the wet.
+    static int index; static float level;
+    public static int Index { get => index; set { index = Mathf.Clamp(value, 0, 2); level = index; Rain = index == 2 ? 1f : 0f; } }
+    public static float Level => level;
+    public static float Rain;
+    public static float Wetness => level * 0.5f;
+    // WeatherLive: the changing weather (the index only moves once the other kind of tyre is clearly faster)
+    public static void SetLive(float lvl, int idx, float rain) { level = Mathf.Clamp(lvl, 0f, 2f); index = Mathf.Clamp(idx, 0, 2); Rain = Mathf.Clamp01(rain); }
 
     // ---- tyre sets: 0..2 = CompoundTable's slicks, 3 = Intermediate, 4 = Wet
     public const int Inter = 3, Full = 4, Sets = 5;
@@ -67,19 +83,26 @@ public static class Weather
     public const double AquaSpan = 120 / 3.6, AquaMax = 0.35, AquaRear = 0.6;
     public static double Aqua(int set, double speed)
     {
-        if (Index != 2) return 0;
+        if (level <= 1f) return 0;
         double d = speed - AquaFrom[Kind(set)];
-        return d <= 0 ? 0 : d >= AquaSpan ? AquaMax : AquaMax * d / AquaSpan;
+        double a = d <= 0 ? 0 : d >= AquaSpan ? AquaMax : AquaMax * d / AquaSpan;
+        return level >= 2f ? a : a * (level - 1f);   // standing water only as the track gets wet
     }
 
     // grip factor of a set on track asphalt, onLine 0..1: how much of the tyre is on the racing line (the damp: the
     // dried line grips more; the wet: the rubbered line grips less; dry: no effect). The AI drives the line: 1.
-    public static double TrackFactor(int set, double onLine = 0)
+    public static double TrackFactor(int set, double onLine = 0) => FactorAt(set, onLine, level);
+    // the same at another water level (WeatherLive: which kind of tyre is best at a level)
+    public static double FactorAt(int set, double onLine, float level)
     {
         int k = Kind(set);
-        if (Index == 0) return Asphalt[k, 0];
-        if (Index == 2) return Asphalt[k, 3] * (1 - WetLine * onLine);
-        return Asphalt[k, 1] + (Asphalt[k, 2] - Asphalt[k, 1]) * onLine;
+        if (level <= 0f) return Asphalt[k, 0];
+        double damp = Asphalt[k, 1] + (Asphalt[k, 2] - Asphalt[k, 1]) * onLine;
+        if (level >= 2f) return Asphalt[k, 3] * (1 - WetLine * onLine);
+        if (level == 1f) return damp;
+        // a changing track (WeatherLive): between the columns by the water on it
+        if (level < 1f) return Asphalt[k, 0] + (damp - Asphalt[k, 0]) * level;
+        return damp + (Asphalt[k, 3] * (1 - WetLine * onLine) - damp) * (level - 1f);
     }
 
     // A wet-weather tyre on a track without the water to cool it (game side: the player's car, after TyreRules.Apply and
@@ -96,15 +119,16 @@ public static class Weather
     // extra loss on other surfaces when wet (multiplies TrackFactor)
     static double SurfaceExtra(SurfaceType t)
     {
-        if (Index == 0) return 1;
-        bool damp = Index == 1;
+        if (level <= 0f) return 1;
+        double d, w;
         switch (t)
         {
-            case SurfaceType.Paint: case SurfaceType.Kerb: case SurfaceType.SausageKerb: return damp ? 0.82 : 0.80;
-            case SurfaceType.Grass: case SurfaceType.Astroturf: return damp ? 0.80 : 0.70;
-            case SurfaceType.Gravel: return 0.95;
+            case SurfaceType.Paint: case SurfaceType.Kerb: case SurfaceType.SausageKerb: d = 0.82; w = 0.80; break;
+            case SurfaceType.Grass: case SurfaceType.Astroturf: d = 0.80; w = 0.70; break;
+            case SurfaceType.Gravel: d = w = 0.95; break;
             default: return 1; // asphalt, concrete, run-off asphalt
         }
+        return level < 1f ? 1 + (d - 1) * level : d + (w - d) * System.Math.Min(1f, level - 1f);
     }
 
     // the best set for the weather on the racing line (the rivals' choice)
@@ -118,7 +142,7 @@ public static class Weather
     // Call right after WheelContact.Update(track, line, car, idx, lat, ...) with the same arguments.
     public static void Apply(Track t, RacingLine line, FormulaCar car, int idx, double lat, int set)
     {
-        if (Index == 0 && Kind(set) == 0) return;               // dry slicks: exactly as before
+        if (level <= 0f && Kind(set) == 0) return;              // dry slicks: exactly as before
         if (idx < 0 || t.kerbL == null) return;                 // WheelContact did nothing: do not scale twice
         var c = car.cfg; var p = t.pts[idx];
         double bw = c.wheelbase * c.frontWeight, aw = c.wheelbase - bw;
@@ -127,7 +151,7 @@ public static class Weather
         for (int w = 0; w < 4; w++)
         {
             double dry = 0; // how much of the tyre is on the racing line (TrackFactor)
-            if (Index != 0 && line != null)
+            if (level > 0f && line != null)
             {
                 // the same wheel position as WheelContact: lateral offset and track point under the tyre
                 double along = w < 2 ? aw : -bw, side = (w % 2 == 0 ? 1 : -1) * c.track / 2;
@@ -149,6 +173,9 @@ public static class Weather
     static readonly int WetId = Shader.PropertyToID("_Wet");
     public static void PushGlobals() { Shader.SetGlobalFloat(WetId, Wetness); }
 
-    public static void Load() { Index = Mathf.Clamp(PlayerPrefs.GetInt("weather", 0), 0, Names.Length - 1); PushGlobals(); }
-    public static void Save() { PlayerPrefs.SetInt("weather", Index); }
+    // the setting: Random starts dry here; WeatherLive picks the session's start before the world is built
+    public static void Load() { Choice = Mathf.Clamp(PlayerPrefs.GetInt("weather", 0), 0, Random); Index = Choice < Random ? Choice : 0; PushGlobals(); }
+    public static void Save() { PlayerPrefs.SetInt("weather", Choice); }
+    // the menus' Weather tile: the setting, and the steady weather it shows (Random: dry until the session picks)
+    public static void Choose(int c) { Choice = Mathf.Clamp(c, 0, Random); Index = Choice < Random ? Choice : 0; }
 }

@@ -21,9 +21,10 @@ namespace FormulaSim
         public const int Soft = 0, Medium = 1, Hard = 2, Inter = 3, Wet = 4, Count = 5;
         public static readonly string[] Letter = { "S", "M", "H", "I", "W" };
         public static bool Slick(int s) => s < 3;
-        // the physics compound the set runs on (intermediates and wets use the Soft's temperature and wear model)
-        public static Compound Physics(int s) => s < 3 ? (Compound)s : Compound.Soft;
-        public static double Life(int s) => s < 3 ? CompoundTable.Defs[s].life : 1.0;
+        // the physics compound the set runs on (intermediates and wets have their own colder temperature window)
+        public static Compound Physics(int s) => s >= 0 && s < CompoundTable.Defs.Length ? (Compound)s : Compound.Soft;
+        // tread life against the Soft; with the game's tyre rules on, the short-race lives (TyreRules.LifeK)
+        public static double Life(int s) => (s < 3 ? CompoundTable.Defs[s].life : 1.0) * (TyreRules.Strong && s >= 0 && s < TyreRules.LifeK.Length ? TyreRules.LifeK[s] : 1);
         public static double Grip(int s) => s < 3 ? CompoundTable.Defs[s].grip : 1.0;
         // weather 0 dry, 1 damp, 2 wet: is the set a sensible one for it?
         public static bool Suits(int s, int wet) => wet == 0 ? s < 3 : wet == 2 ? s >= 3 : s <= 1 || s == Inter;
@@ -38,9 +39,24 @@ namespace FormulaSim
     public static class TyreRules
     {
         public const int Auto = 0, Real = 1;
-        public static double TempLossK = 2.0, HeatCapK = 1.0; // 2.0 (was 1.5): Adi wants grip to clearly rise as the tyres warm
+        public static double TempLossK = 2.0; // 2.0 (was 1.5): Adi wants grip to clearly rise as the tyres warm
+        // Short stints (Adi, Dec 14: "in a 15 lap race we should be doing 3 pit stops"): the carcass follows its heat twice
+        // as fast, so a set comes in within its 3-5 laps (same temperatures once warm): a Soft is there on its out-lap,
+        // a Medium on lap 2, a Hard on lap 3 (PhysicsCheck stints).
+        public static double HeatCapK = 0.5;
         // by tyre set (S, M, H, I, W); the default CarConfig.tyreHeatShare is 0.45
-        public static readonly double[] HeatShare = { 0.39, 0.45, 0.52, 0.39, 0.39 };
+        public static readonly double[] HeatShare = { 0.39, 0.45, 0.52, 0.39, 0.30 };
+        // Tread life by set against the physics table (Soft 1 : Medium 1.7 : Hard 2.6 of a real race distance). Adi,
+        // Dec 17: in a 15 lap race a Soft lasts 3 laps, a Medium 4-5, a Hard 6-7. So the game's lives are Soft 1 :
+        // Medium 1.5 : Hard 2.17, intermediate and full wet as the Medium. With Auto wear a Soft reaches the cliff after
+        // 20 % of the race (at least 3 laps). The Hard pays with 2 slow laps to warm up and less grip (PhysicsCheck stints).
+        public static readonly double[] LifeK = { 1, 1.5 / 1.7, 2.17 / 2.6, 1.5, 1.5 };
+        // how fast each car class wears a tyre against the circuit table x PlanWear (measured: PhysicsCheck stints at
+        // 36 % downforce; the lighter cars wear less). Auto wear makes up for it, so every class gets the same stints.
+        public static readonly double[] ClassWear = { 1.05, 0.93, 0.64 };
+        // the class factor of the cars of this race (set by the game with Strong; 1 = the table)
+        public static double CarWear = 1;
+        public const double SoftShare = 0.2, SoftLapsMin = 3, MultMax = 16;
         public static readonly double[] Fixed = { 0, 1, 3, 6, 10 };
         public static readonly string[] Names = { "Auto", "Real (x1)", "x3", "x6", "x10" };
         // the race's rules are on (set by the game for the race; off = every car exactly as calibrated)
@@ -52,19 +68,21 @@ namespace FormulaSim
         public const double PlanWear = 1.2, StratSpread = 30;
         public static readonly double[] WarmCost = { 1.5, 3.5, 6.5, 1.5, 1.5 };
 
-        // wear multiplier for a race: Auto makes a Soft last about 40 % of a race of 5+ laps (x2 in shorter ones)
-        public static double Mult(int setting, int laps, string circuit)
+        // wear multiplier for a race: Auto makes a Soft last 20 % of a race of 5+ laps, at least 3 laps (x2 in shorter
+        // ones). cls: the car class (ClassWear).
+        public static double Mult(int setting, int laps, string circuit, int cls = 0)
         {
             if (setting > 0 && setting < Fixed.Length) return Fixed[setting];
             if (laps < TyreStrategy.ShortRace) return 2;
-            double m = TyreStrategy.CliffWear / (0.4 * laps * TyreStrategy.BaseSoftRate(circuit));
-            return m < 1 ? 1 : m > 12 ? 12 : m;
+            double softLaps = Math.Max(SoftLapsMin, SoftShare * laps);
+            double m = TyreStrategy.CliffWear / (softLaps * TyreStrategy.BaseSoftRate(circuit) * PlanWear * ClassWear[cls < 0 || cls >= ClassWear.Length ? 0 : cls]);
+            return m < 1 ? 1 : m > MultMax ? MultMax : m;
         }
         // apply to a car's config (the player's and every rival's); then Fit on every change of set
         public static void Apply(CarConfig c, double mult, bool strong)
         {
             var d = new CarConfig();
-            c.tyreLife = 1.0 / Math.Max(1e-3, mult);
+            c.tyreLife0 = c.tyreLife = 1.0 / Math.Max(1e-3, mult);
             c.tyreLoss = strong ? d.tyreLoss * TempLossK : d.tyreLoss;
             c.tyreHeatShare = d.tyreHeatShare;
             c.tyreHeatCap = strong ? d.tyreHeatCap * HeatCapK : d.tyreHeatCap;
@@ -73,7 +91,10 @@ namespace FormulaSim
         public static void Fit(CarConfig c, int set)
         {
             c.compound = TyreSets.Physics(set);
-            if (Strong) c.tyreHeatShare = HeatShare[set < 0 || set >= HeatShare.Length ? 0 : set];
+            // slicks x the car's own factor (CarConfig.tyreHeatK: the lighter cars put less energy into the same tyre);
+            // the wet-weather sets keep their own calibration (Tools/PhysicsCheck wetsets)
+            if (Strong) c.tyreLife = c.tyreLife0 * LifeK[set < 0 || set >= LifeK.Length ? 0 : set];
+            if (Strong) c.tyreHeatShare = HeatShare[set < 0 || set >= HeatShare.Length ? 0 : set] * (set >= 0 && set < 3 ? c.tyreHeatK : 1);
         }
         // Scrub wear (the game applies it to the PLAYER's car only, with the rules on; the rivals and the physics stay as
         // calibrated): while a tyre slides (a lock-up, wheelspin, or a slip angle past ~8 deg, well past the ~4-5 deg
@@ -100,7 +121,7 @@ namespace FormulaSim
             return k;
         }
         // laps a new set lasts before the cliff (wear 0.78) at this multiplier
-        public static double LifeLaps(int set, double mult, string circuit) => TyreStrategy.CliffWear * TyreSets.Life(set) / Math.Max(1e-6, TyreStrategy.BaseSoftRate(circuit) * mult * (Strong ? PlanWear : 1));
+        public static double LifeLaps(int set, double mult, string circuit) => TyreStrategy.CliffWear * TyreSets.Life(set) / Math.Max(1e-6, TyreStrategy.BaseSoftRate(circuit) * mult * (Strong ? PlanWear * CarWear : 1));
     }
 
     public class TyreStrategy
@@ -193,10 +214,10 @@ namespace FormulaSim
                 int s0 = allow[0];
                 sets[baseIdx] = s0; return;
             }
-            bool Ok(int a, int b = -1, int c = -1)
+            bool Ok(int a, int b = -1, int c = -1, int e = -1)
             {
                 if (!needSecond) return true;
-                var m = (bool[])used.Clone(); m[a] = true; if (b >= 0) m[b] = true; if (c >= 0) m[c] = true;
+                var m = (bool[])used.Clone(); m[a] = true; if (b >= 0) m[b] = true; if (c >= 0) m[c] = true; if (e >= 0) m[e] = true;
                 return (m[0] ? 1 : 0) + (m[1] ? 1 : 0) + (m[2] ? 1 : 0) >= 2;
             }
             var cost = new double[TyreSets.Count][];
@@ -236,9 +257,30 @@ namespace FormulaSim
                                 }
                             if (ba > 0) Try(bc + 2 * pitLoss + Warm(s2) + Warm(s3), new[] { s1, s2, s3 }, new[] { ba, bb, L - ba - bb });
                         }
+            // three stops (fast wear: a 15-lap race on 3-5 lap tyres)
+            if (L >= 4 * minStint)
+                foreach (int s1 in allow) foreach (int s2 in allow) foreach (int s3 in allow) foreach (int s4 in allow)
+                            {
+                                if (!Ok(s1, s2, s3, s4)) continue;
+                                double bc = double.NaN; int ba = -1, bb = -1, bd = -1;
+                                for (int a = minStint; a <= L - 3 * minStint; a++)
+                                {
+                                    if (double.IsNaN(cost[s1][a])) break;
+                                    for (int b = minStint; a + b <= L - 2 * minStint; b++)
+                                    {
+                                        if (double.IsNaN(cost[s2][b])) break;
+                                        for (int d = minStint; a + b + d <= L - minStint; d++)
+                                        {
+                                            double c = cost[s1][a] + cost[s2][b] + cost[s3][d] + cost[s4][L - a - b - d];
+                                            if (!double.IsNaN(c) && (double.IsNaN(bc) || c < bc)) { bc = c; ba = a; bb = b; bd = d; }
+                                        }
+                                    }
+                                }
+                                if (ba > 0) Try(bc + 3 * pitLoss + Warm(s2) + Warm(s3) + Warm(s4), new[] { s1, s2, s3, s4 }, new[] { ba, bb, bd, L - ba - bb - bd });
+                            }
             if (bestSets == null)
             {
-                // nothing fits in two stops (very long race or a very hard-wearing circuit): equal stints on the longest-lasting set
+                // nothing fits in three stops (very long race or a very hard-wearing circuit): equal stints on the longest-lasting set
                 int s = allow[allow.Length - 1]; foreach (int x in allow) if (TyreSets.Life(x) > TyreSets.Life(s)) s = x;
                 int n = Math.Max(1, (int)Math.Floor(MaxWear / Rate(s))), k = (L + n - 1) / n;
                 bestSets = new int[k]; bestLen = new int[k];

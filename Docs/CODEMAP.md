@@ -24,7 +24,7 @@ the cars' look: model, LODs, decals and liveries, reflections, mirrors, steering
 - `SkidMarks.cs` (122) dark rubber streaks left on the asphalt when a tyre slides, spins or locks.
 - `SteeringWheel.cs` (773) the player's steering wheel in the cockpit. The wheel is a real F1 wheel model (Resources/Wheel:
 
-## Career/ (8 files, 1,333 lines)
+## Career/ (8 files, 1,507 lines)
 the career: season save, goals, story cards, difficulty, driver progression and rating
 
 - `Career.cs` (166) the career's goals (Season.cs keeps the save; Story.cs tells the story; SeasonUI.cs shows both).
@@ -32,30 +32,34 @@ the career: season save, goals, story cards, difficulty, driver progression and 
 - `CareerDifficulty.cs` (97) GRID Autosport-style difficulty presets (Settings > ASSISTS "Difficulty", the career hub and the
 - `CareerSession.cs` (104) the career's hooks in the game loop (part of GameManager; the career itself: Season.cs, Career.cs,
 - `DriverRating.cs` (121) GT Sport / GT7-style Driver Rating (DR): grades E, D, C, B, A, A+ from DR points.
-- `OnlineGate.cs` (83) the Online mode's unlock rules (level 10, safety A, driver rating D; locks again below safety B); no backend yet.
 - `Progression.cs` (132) Phase 2 driver progression (offline, kept in PlayerPrefs by MenuProfile, MenuDriver.cs):
 - `Season.cs` (423) the career: a saved championship season with a team, tiers, round progress and the story's state.
 - `Story.cs` (214) the career's story: short full-screen cards between rounds (SeasonUI.DrawCard draws them, Paper style).
 
-## Cinematics/ (7 files, 6,312 lines)
+## Cinematics/ (9 files, 7,074 lines)
 pre-race and post-race films, career story films
 
 - `FilmActor.cs` (237) one person in a story film (StoryFilm.cs), acted by code on a People.Rig.
 - `PostRace.cs` (1428) the cinematic after the chequered flag (F1 25 / GT7 style) instead of the hard cut to the results table.
 - `PreRace.cs` (1115) the cinematic before a race start, built around the player's driver (F1 25 / GT7 style), another part
-- `GameManagerReplay.cs` (412) every race recorded start to flag (RaceTape) and played back after it: "Watch race" (seek bar, 10 s back / on, pause, 1x / 2x / 4x, TV / chase / cockpit / halo) and its download button, "Save video" (the replay filmed once from the camera picked); the recording is deleted when the results page is left. Another part of GameManager.
-- `RaceTape.cs` (113) the whole race as packed car poses (12 bytes a car 20 times a second, ~6 MB for 10 laps), in preallocated 1024-sample blocks: nothing allocated while racing.
-- `RaceRecorder.cs` (298) race videos in the gallery: Settings > Camera > Record races (each race filmed live, optional clean picture without the HUD) and Watch race's download button (the replay filmed once); Android screen capture into the hardware encoder (RaceRec*.java in Plugins/Android), the game's sound from the AudioListener; Android 10+.
+- `GameManagerReplay.cs` (332) every race recorded start to flag (RaceTape) and played back after it: "Watch race" (seek bar, 10 s back / on, pause, 1x / 2x / 4x, TV / chase / cockpit / halo) and its download button (GameManagerVideo); the recording is deleted when the results page is left unless a video of it is in Downloads. Another part of GameManager.
+- `GameManagerVideo.cs` (546) the replay saved as a video with its sound, as a Downloads item (VideoJob): the Download card (HUD on / off), the saving screen (fast; SAVE IN BACKGROUND / CANCEL), or in the background under the menu pages (30 fps); paused in a race and carried on after; a race replaced by a later session loads again behind the loading page on Resume; the sound is EngineAudio's mix made again from the recording. Another part of GameManager.
+- `RaceTape.cs` (223) the whole race as packed car poses (12 bytes a car 20 times a second, ~6 MB for 10 laps), every car's race progress 5 times a second (the saved video's tower) and the sound's inputs (the player's car as EngineAudio was fed, each rival's revs / gear / throttle: +1.7 KB/s), in preallocated 1024-sample blocks: nothing allocated while racing. Owners: videos in Downloads that keep it.
+- `RaceRecorder.cs` (271) Settings > Camera > Record races: each race filmed live into the gallery (optional clean picture without the HUD); Android screen capture into the hardware encoder (RaceRec*.java in Plugins/Android), the game's sound from the AudioListener; Android 10+. Also shows the replay download's "saved" notes (Notice).
+- `ReplayHud.cs` (179) the race HUD on the replay's saved video (HUD on): timing tower with order and gaps from the recorded progress, position and lap card, the dash (speed, gear, shift lights, battery); RaceHud's look. Another part of GameManager.
+- `VideoExport.cs` (480) the replay saved as an MP4 without filming the screen: the race camera into an off-screen picture at the game's 3D size, the HUD drawn on it, packed to NV12 on the GPU (Resources/Camera/VideoYuv.shader), read back without stalling, into the hardware H.264 encoder, its sound as 16-bit PCM into AAC (RaceExport.java in Plugins/Android); a video can stop between frames and carry on (Detach / Attach, the encoders wait); a test frame settles which way up rows and the GUI land on each graphics API; nothing of it exists in a race.
 - `StoryFilm.cs` (1692) the career story told with the game's own 3D instead of text cards (Adi: "show the story through
 
 ## Core/ (20 files, 5,499 lines)
 the game loop: GameManager (a partial class; its other parts live with their feature), input, settings, frame pacing, phone heat, start-up hooks
 
+- `Downloads.cs` (145) everything saved or fetched in the background, one list (Adi, Dec 17): items (a race video today; server bundles and outfits later) with queued / running / paused / done / failed, one working at a time, held while it can not run (a race), Pause / Resume / Cancel; the Downloads page (UI/MenuDownloads.cs) shows it.
 - `DriverFeel.cs` (279) the cues a driver gets from the car, taken from the physics state and nothing else:
 - `GameManager.cs` (1644) runs the game: 240 Hz physics, touch/tilt/keyboard input, cameras, HUD (IMGUI, no packages),
 - `GameManagerCoach.cs` (54) the corner coach's glue (CornerCoach.cs holds the maths): in Practice, when a valid lap ends and
 - `GameManagerFormation.cs` (556) the formation lap before a race start (Settings > Race start: Full), another part of
 - `GameManagerLookBack.cs` (153) LOOK BACK (like GT / GRID): hold the button on the left of the screen to see behind, let go
+- `GameManagerWheel.cs` (100) the third steering style (Steering = Wheel): a faint F1 wheel bottom left, turned by a thumb on its side; its touch input and drawing
 - `GameManagerPerf.cs` (469) performance helpers, another part of GameManager (see Docs/PERFORMANCE.md):
 - `GameManagerPractice.cs` (153) Practice (the Play menu's Practice mode, and the free practice of the other modes): solo
 - `GameManagerProgress.cs` (471) driver progression and race rules in a race, another part of GameManager. Rules and
@@ -76,7 +80,7 @@ the game loop: GameManager (a partial class; its other parts live with their fea
 ## Diagnostics/ (5 files, 1,636 lines)
 debug-only tools: screenshot mode, performance lab, render stats, frame log
 
-- `DebugShots.cs` (718) automatic in-game screenshots for the WebGL build (Tools/Shots/shoot.py drives it headless).
+- `DebugShots.cs` (732) automatic in-game screenshots for the WebGL build (Tools/Shots/shoot.py drives it headless).
 - `FilmDriver.cs` (48) the scripted driver of the trailer films (film=race, ShotRaceFilm.cs). Pure C# on the physics types,
 - `FrameLog.cs` (545) on-device frame-time diagnostics (Settings > GRAPHICS > "Performance graph (debug)", off by default;
 - `PerfLab.cs` (221) on-device performance measurement and one-tap A/B switches (debug only; nothing runs unless the
@@ -94,6 +98,7 @@ multiplayer: the online account, rooms and their screens (Docs/MULTIPLAYER.md). 
 - `GameManagerOnline.cs` (278) a race in an online room, another part of GameManager (Docs/MULTIPLAYER.md, "Phase 3").
 - `MpGoogle.cs` (15) Google sign-in on the phone (an ID token for the server); answers with a line to show until the game's Google sign-in IDs are set up.
 - `MpUnity.cs` (175) the Unity side of the online account: HTTPS through UnityWebRequest, the phone keys in PlayerPrefs ("mp.*"), a tick that runs only while something waits or the rooms' link is up; Mp.Account / Mp.Rooms / Mp.Players made on first use; Mp.HideOnline; MpPause (background = shown offline).
+- `MpSettingsSync.cs` (130) the player's controls, assists, camera, HUD and sound settings travel with the online account: loaded after sign-in, sent when the game goes to the background (Net/MpSettings.cs).
 - `MpRank.cs` (17) the ranked season's state the menus read (Home's Ranked card); the Multiplayer lane fills it, Version goes up on each change.
 - `Net/MpAccount.cs` (373) the player's online account: guest or Google sign-in, silent sign-in after, the profile, the live name check (MpNameCheck) and name claims, country, sign out and delete.
 - `Net/MpClient.cs` (251) the link to the server (Nakama REST): sessions refreshed before they run out and after a 401, weak-network retries, timers.
@@ -103,6 +108,7 @@ multiplayer: the online account, rooms and their screens (Docs/MULTIPLAYER.md). 
 - `Net/MpSocket.cs` (321) the live link for rooms: a WebSocket read on a background task into a queue (MpWebSocket) and Nakama's real-time envelopes (MpRealtime: RPCs, join, leave, room messages, ping, reconnect).
 - `Net/MpNames.cs` (74) the racing-name rules the phone checks itself (mirrored from Server/nakama/src/rules.ts) and the line shown for every answer.
 - `Net/MpRoomsNet.cs` (500) the rooms on the real server (IMpRooms): the list and live counts by RPC, a room as a live match (state, chat, notes, race start, results and XP), reconnect and join again.
+- `Net/MpSettings.cs` (60) the account's settings copy (mp_settings, mp_settings_set) and the rule for which copy wins after a sign-in (Server/nakama/src/settings.ts).
 - `Net/MpPlayers.cs` (240) player search, online now, a driver's card, friends (add, accept, decline, remove), invites marked per room, the player's own card sent to the server (Server/nakama/src/search.ts, card.ts, friends.ts).
 - `Net/MpRooms.cs` (411) the rooms and events contract for the screens (IMpRooms, rooms, lobby seats, chat, results, events); MpRoomsOff (no server: nothing shown) and MpRoomsMock (test rooms for screenshots only).
 - `UI/MpScreens.cs` (168) the multiplayer screens' entry points for the menus (OpenHub, OpenSignIn, LinkGoogle...) and MpUiHost, which draws the open screen over the menus (switched off when none is open).
@@ -134,19 +140,20 @@ pure C# simulation (namespace FormulaSim, no UnityEngine): car, tyres, aero, ERS
 
 - `AiDriver.cs` (729) computer-controlled drivers. Pure C# (no UnityEngine), so the same code runs in the game
 - `AiRacecraft.cs` (633) the rivals' race craft: what a driver decides about the cars around him. AiDriver.Think calls
-- `Circuit.cs` (465) the data layer of the game world. Pure C# (no UnityEngine): the game, the AI and the offline
+- `Circuit.cs` (436) the data layer of the game world. Pure C# (no UnityEngine): the game, the AI and the offline
 - `FormulaCar.cs` (1239) formula car vehicle model, a line-by-line port of the web prototype's physics.js.
 - `HeightField.cs` (420) the ground height everywhere around a circuit that has hills, from the heights of the track
 - `Par.cs` (19) parallel loops that fall back to plain loops where threads don't exist (WebGL) or would only add overhead.
 - `PitLane.cs` (255) the pit lane as a path the cars drive (pure C#, no UnityEngine: the headless tools compile it too).
 - `RaceControl.cs` (597) race craft. Pure C# (no UnityEngine) and deterministic for a seed, so the harness
-- `Runoffs.cs` (94) the real run-offs of a circuit where mapped (Texas, Austria): zones of paved / gravel / grass beside the track and their paint; CircuitDef.Layout applies them, Trackside draws them.
+- `Runoffs.cs` (98) the painted run-offs of a circuit where mapped (Bluestem, Edelgrat: the game's own roads on those sites): zones of paved / gravel / grass beside the track and their paint; CircuitDef.Layout applies them, Trackside draws them.
 - `RacingLine.cs` (271) optimal-ish racing line + target speed profile, port of the web racingline.js.
 - `Track.cs` (336) circuit centreline (centripetal Catmull-Rom, resampled every 2 m), port of the web track.js.
-- `TrackData.cs` (115) real circuit centrelines (longitude, latitude), from the open "f1-circuits" dataset
-- `TrackDataTum.cs` (9780) circuit centrelines with measured track widths from the TUM racetrack database
+- `TrackData.cs` (72) the one real centreline left (Monaco, longitude / latitude, from the open "f1-circuits" dataset) until the street circuit gets its own layout
+- `TrackDataOriginal.cs` (2757) GENERATED by Tools/TrackLayouts/export_cs.py: the game's own circuit layouts (centreline in metres, widths, heights) that replace real ones (Dec 17: every permanent circuit, Duinwind first); do not edit by hand.
+- `TrackDataTum.cs` (47) helpers for TUM-format centre lines (x, y, right / left width): Centre, HalfWidths, MeanWidth; the TUM circuit arrays went with the real layouts (Dec 17)
 
-## Race/ (11 files, 2,040 lines)
+## Race/ (12 files, 2,205 lines)
 race rules and sessions: qualifying, tyres and pit stops, penalties, pit lane, sectors and timing, start grid, lap records, weather
 
 - `CornerCoach.cs` (207) the corner coach (Practice): after a lap, compares it with a reference lap (the best lap's recording,
@@ -162,6 +169,7 @@ race rules and sessions: qualifying, tyres and pit stops, penalties, pit lane, s
 - `StartGrid.cs` (74) the starting grid: where each slot is, and the same numbers for the painted grid boxes.
 - `TyrePit.cs` (301) tyre wear, temperature and the pit compound choice (part of GameManager):
 - `Weather.cs` (131) Dry / Damp / Wet, all on the game side (the physics in Assets/Scripts/Physics is not touched):
+- `WeatherLive.cs` (155) the Random weather: a realistic start by circuit climate, and in races over 3 laps rain arriving (forecast, drizzle, shower or heavy) or a wet track drying; the track's water level drives grip, the rivals' plans and the look in steps (part of GameManager).
 
 ## Rendering/ (7 files, 1,907 lines)
 the picture as a whole: sky, colour grade, lens flare, render scale, Ultra extras, rain
@@ -188,6 +196,7 @@ engine and rival audio (synthesised), team radio, commentary
 every screen: UiKit, menus, settings, career pages, race HUD and maps
 
 - `MenuCard.cs` the driver card (Menus lane): MenuUI.DriverCard(rect, DriverCardInfo) for every player (lobby / results fill it from the server card), the player's own MyCard(), the card page (Page.Card: picture and background pickers) and Home's card strip; art Resources/Ui/UiCard.png (Tools/UiIcons/build_card.py).
+- `MenuDownloads.cs` (117) the Downloads page (Page.Downloads; the round button left of the masthead's nav, UiKit.DownloadsNav: a bar while one saves, a count, a green dot when done): each download's status, bar, Pause / Resume / Cancel, Clear finished.
 - `MenuChallenges.cs` the Challenges page (Page.Challenges, its own nav tab) and Home's Today chip (Challenges.cs).
 - `MenuCountry.cs` (135) the country picker (Adi, Dec 9): one field showing the flag and the name; a tap opens a full-page search with
 - `MenuCredits.cs` (43) the licence credits as a splash before Home (Adi, Dec 6: "show it like a loading page before moving into
@@ -220,7 +229,7 @@ the circuit and its surroundings, built at load: road, trackside, real-world bui
 - `EnvSurface.cs` (28) keeps the scenery shaders (Ground.shader, Foliage.shader) in step with the graphics level, like
 - `EnvTex.cs` (1933) the scenery's surface textures, painted procedurally at load; where a CC0 photo is present in
 - `Environment.cs` (1523) what the land around each real circuit looks like, as DATA (one EnvDef per circuit id), and the
-- `FarSkyline.cs` (327) the real far horizon round a circuit (Montseny, the Styrian Alps, the Ardennes ridges, the
+- `FarSkyline.cs` (404) the real far horizon round a circuit, with far city skylines from EnvDef.cities (Montseny, the Styrian Alps, the Ardennes ridges, the
 - `LandShadowPrint.cs` (484) the sun shadows of trees and buildings on the real land, printed into RealWorld's land map at load.
 - `Landmarks.cs` (132) hand-placed models (Adi's asset pack: buildings, grandstands, pit modules, gantries, kiosks ... 37
 - `LightBake.cs` (690) lighting worked out once, when the track loads, and stored in the vertex colours.
@@ -231,8 +240,8 @@ the circuit and its surroundings, built at load: road, trackside, real-world bui
 - `PitGarage.cs` (952) every team's garage along the pit lane, its pit box and its pit-wall stand across the lane, and the idle
 - `ProcNoise.cs` (42) the value-noise helpers that load-time texture and mesh code shared as identical copies
 - `RacingLineView.cs` (278) the racing-line guide on the road (GRID Autosport style): chevrons along the optimal line
-- `RealWorld.cs` (3765) the real surroundings of a circuit, built from Resources/World/<Name>.bytes (WorldData.cs: buildings,
-- `RealWorldAerial.cs` (757) the look from the air, part of RealWorld (partial class): the land colour map's per-circuit Style knobs, roof prints, gardens, field colours, canopy crowns in the woods, Suzuka's rice paddies, scrub, print shadows, lanes and yards, sun-lit crowns, the countryside knobs (tramlines, hedgerows, mow stripes, pasture tones, painted car parks, circuit lawns), Copses (the open-land trees and lone bushes slid into copses inside their own meshes), treetops under the planted trees (treeDiscs), shot-only tuning knobs (load time only)
+- `RealWorld.cs` (4000) the real surroundings of a circuit, built from Resources/World/<Name>.bytes (WorldData.cs: buildings,
+- `RealWorldAerial.cs` (788) the look from the air, part of RealWorld (partial class): the land colour map's per-circuit Style knobs, roof prints, gardens, field colours, canopy crowns in the woods, Suzuka's rice paddies, scrub, print shadows, lanes and yards, sun-lit crowns, the countryside knobs (tramlines, hedgerows, mow stripes, pasture tones, painted car parks, circuit lawns), Copses (the open-land trees and lone bushes slid into copses inside their own meshes), treetops under the planted trees (treeDiscs), shot-only tuning knobs (load time only)
 - `RibbonLod.cs` (521) a far LOD for the circuit's own ribbons: the road (with its kerbs), the verges, the gravel traps, the
 - `RoadShadow.cs` (570) a sharp sun-shadow mask for the road and kerbs, made once when the track loads (no per-frame cost).
 - `RoadSurface.cs` (63) keeps Road.shader in step with the graphics level, without touching GameManager.

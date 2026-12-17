@@ -42,6 +42,8 @@ public partial class Commentary : MonoBehaviour
         get { if (mode < 0) mode = Mathf.Clamp(PlayerPrefs.GetInt(PrefKey, ModeStart), 0, ModeNames.Length - 1); return mode; }
         set { mode = Mathf.Clamp(value, 0, ModeNames.Length - 1); PlayerPrefs.SetInt(PrefKey, mode); }
     }
+    // read the mode and volume again (settings from the online account: GameManager.ReloadAccountSettings)
+    public static void Reload() { mode = -1; vol = -1f; }
     // the commentators' volume, 0-100 (0 = off; Adi, Dec 6): PlayerPrefs float "volCommentary"
     public const string VolKey = "volCommentary";
     static float vol = -1f;

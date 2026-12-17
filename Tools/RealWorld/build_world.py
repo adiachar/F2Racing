@@ -39,15 +39,23 @@ TRACKS = os.path.join(CACHE, "tracks")
 
 # Name: game circuit id, f1-circuits id, terrain cell (m), extra
 CIRCUITS = {
-    "Monza": dict(id="monza", f1="it-1922", cell=20),
-    "Spa": dict(id="spa", f1="be-1925", cell=20),
-    "Silverstone": dict(id="silverstone", f1="gb-1948", cell=20),
-    "Suzuka": dict(id="suzuka", f1="jp-1962", cell=20),
-    "Austin": dict(id="austin", f1="us-2012", cell=20),
-    "Budapest": dict(id="budapest", f1="hu-1986", cell=20),
-    "Catalunya": dict(id="catalunya", f1="es-1991", cell=20),
-    "Spielberg": dict(id="spielberg", f1="at-1969", cell=20),
-    "Zandvoort": dict(id="zandvoort", f1="nl-1948", cell=20),
+    "Monza": dict(id="monza", f1="it-1922", cell=20, own_layout=True),
+    "Spa": dict(id="spa", f1="be-1925", cell=20, own_layout=True),
+    "Silverstone": dict(id="silverstone", f1="gb-1948", cell=20, own_layout=True),
+    "Suzuka": dict(id="suzuka", f1="jp-1962", cell=20, own_layout=True),
+    # Austin: the land cover's "urban" class covers the circuit's whole estate (lawns, verges, run-off grass between the
+    # roads and car parks): kept residential (its trees as before), drawn as lawn by Style.lawnRes; the woods traced from
+    # the aerials stay 80 m off the track's edge (the run-off, roads and stands; the woods' trees nearer the lap cost triangles)
+    "Austin": dict(id="austin", f1="us-2012", cell=20, woods_gap=80.0, own_layout=True),
+    "Budapest": dict(id="budapest", f1="hu-1986", cell=20, own_layout=True),
+    "Catalunya": dict(id="catalunya", f1="es-1991", cell=20, own_layout=True),
+    "Spielberg": dict(id="spielberg", f1="at-1969", cell=20, own_layout=True),
+    # own_layout: the circuit's road is the game's own design (Tools/TrackLayouts), not the real one. The map is still
+    # placed by the real raceway, fitted to the old game centreline kept in georef_ref/<id>.csv (TrackDump of the
+    # last real-layout build), so the surroundings stay exactly where they were; the terrain keeps that build's
+    # vertical frame; everything else (track corridor, heights near the road, buildings / trees / roads cut away)
+    # follows the new road.
+    "Zandvoort": dict(id="zandvoort", f1="nl-1948", cell=20, own_layout=True),
     "Monaco": dict(id="monaco", f1="mc-1929", cell=10, tunnel=(1560, 1880), tree_h=8.0, max_mb=5.0, slope_cap=0.3),
 }
 
@@ -251,16 +259,22 @@ def build(name, cfg, preview=False):
     c.hw = hw
     ds = meta["ds"]
 
-    # 1. georeference
+    # 1. georeference (own_layout: fitted to the old centreline, see CIRCUITS)
     outline = georef.load_outline(cfg["f1"])
-    geo, st, outline_game = georef.fit(P, outline)
+    Pref, Href = P, H
+    if cfg.get("own_layout"):
+        ref = np.loadtxt(os.path.join(HERE, "georef_ref", cfg["id"] + ".csv"), delimiter=",", skiprows=2)
+        Pref, Href = ref[:, :2], ref[:, 2]
+        log("  own layout: georeference and height frame from georef_ref/%s.csv (%d points)" % (cfg["id"], len(ref)))
+    c.Pref, c.Href = Pref, Href
+    geo, st, outline_game = georef.fit(Pref, outline)
     c.geo, c.fit, c.outline = geo, st, outline_game
     log("  fit: RMS %.2f m, median %.2f, p95 %.2f, max %.2f, scale %.4f, rot %.2f deg, mirror %s; after local warp RMS %.2f (max shift %.1f m)" % (
         st["rms"], st["median"], st["p95"], st["max"], st["scale"], st["rot_deg"], st["mirror"], st.get("warp_rms", -1), st.get("warp_max_shift", 0)))
 
     # 2. region
-    x0, z0 = P.min(0) - MARGIN
-    x1, z1 = P.max(0) + MARGIN
+    x0, z0 = np.minimum(P.min(0), Pref.min(0)) - MARGIN
+    x1, z1 = np.maximum(P.max(0), Pref.max(0)) + MARGIN
     c.region = (x0, z0, x1, z1)
     corners = np.array([[x0, z0], [x1, z0], [x1, z1], [x0, z1]])
     ll = geo.game_to_ll(corners)
@@ -338,7 +352,9 @@ def build_terrain(c, P, H, hw, tree_trk, cfg, twat, geo):
     raw = dem.sample(llg[:, 0], llg[:, 1])
     llt = geo.game_to_ll(P)
     dt = dem.sample(llt[:, 0], llt[:, 1])
-    offset = float(np.median(H - dt))           # game height = DEM + offset (on average along the lap)
+    llr = geo.game_to_ll(c.Pref)
+    # game height = DEM + offset (on average along the lap; own_layout: along the old lap, so the frame stays)
+    offset = float(np.median(c.Href - dem.sample(llr[:, 0], llr[:, 1])))
     sea = offset + 0.0                           # sea level in the game frame
     base = np.maximum(raw, -8.0) + offset        # sea bed at most 8 m below sea level
     resid = H - (dt + offset)
@@ -506,7 +522,8 @@ def build_areas(c, tlc, tland, tlu, tinf, twat, geo, rbox):
         d = tlc.to_pandas()
         mz = np.array([cc["max_zoom"] if cc is not None else 0 for cc in d.cartography])
         d = d[mz == mz.max()]
-        add(d, [COVER_SUB.get(s) for s in d.subtype], 0, 3.0, 400.0)
+        cover = dict(COVER_SUB, **c.cfg.get("cover", {}))
+        add(d, [cover.get(s) for s in d.subtype], 0, 3.0, 400.0)
     if tland is not None:
         d = tland.to_pandas()
         d = d[d.subtype != "tree"]
@@ -544,12 +561,40 @@ def build_areas(c, tlc, tland, tlu, tinf, twat, geo, rbox):
                         r = ring_ccw(shapely.Polygon(p.exterior), 1.0)
                         if r is not None:
                             groups[2].append((p.area, 5, r))
+    add_woods(c, groups, geo, rbox)
     out = []
     for grp in (0, 1, 2):
         out += [(k, r) for a, k, r in sorted(groups[grp], key=lambda e: -e[0])]
     cnt = np.bincount([k for k, _ in out], minlength=12) if out else []
     log("  areas: %d (by kind %s)" % (len(out), [int(x) for x in cnt]))
     return out
+
+def add_woods(c, groups, geo, rbox):
+    """Real woods traced from aerial photos (extra/<Name>_woods.geojson, naip_woods.py: the map has only a few of them)
+    as forest areas (kind 1) in the land use group: only on the map's grass, farmland, wetland or open land (never over
+    homes, commercial land, paving, parks, sand, rock, the raceway or water), and not within woods_gap (default 30 m) of the
+    track's edge."""
+    p = os.path.join(HERE, "extra", c.name + "_woods.geojson")
+    if not os.path.exists(p):
+        return
+    gj = json.load(open(p))
+    keep_out = [shapely.Polygon(r) for grp in (1, 2) for a, k, r in groups[grp] if k not in (0, 1, 2, 10)]
+    keep_out.append(shapely.buffer(shapely.LinearRing(c.trk[:, :2]), c.hw + c.cfg.get("woods_gap", 30.0), quad_segs=4))
+    block = shapely.union_all(shapely.buffer(keep_out, 0))
+    shapely.prepare(block)
+    n0, area = len(groups[1]), 0.0
+    for f in gj["features"]:
+        ll = np.asarray(f["geometry"]["coordinates"][0], float)
+        g = shapely.intersection(shapely.Polygon(geo.ll_to_game(ll[:, 0], ll[:, 1])).buffer(0), rbox)
+        g = shapely.difference(g, block)
+        for q in shapely.get_parts(g):
+            if q.geom_type != "Polygon" or q.area < 1500.0:
+                continue
+            r = ring_ccw(shapely.Polygon(q.exterior), 2.0)
+            if r is not None:
+                groups[1].append((q.area, 1, r)); area += q.area
+    log("  woods from %s: %d areas, %.0f ha" % (os.path.relpath(p, REPO), len(groups[1]) - n0, area / 1e4))
+
 
 # ------------------------------------------------------------------ lines
 

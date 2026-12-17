@@ -39,6 +39,15 @@ public partial class GameManager
     // the grip the rivals were made with (the start's weather and its best set) and the grip their speed plan is for now
     double rcBaseGrip = 1, rcPlanGrip = 1;
 
+    // the weather's grip moved (a change of setting, or a step of WeatherLive's changing track): every rival plans his
+    // speeds again for the best set's grip now (AiDriver.Regrip: nothing when unchanged), his pace and safe following
+    // for his own set. Only on a change, never per frame.
+    void RcWeatherGrip()
+    {
+        rcPlanGrip = Weather.TrackFactor(Weather.BestSet(), 1);
+        foreach (var d in rivals) { d.Regrip(rcPlanGrip / rcBaseGrip); d.paceScale = System.Math.Sqrt(Weather.TrackFactor(d.tyreSet, 1) / rcPlanGrip); d.wetGrip = Weather.TrackFactor(d.tyreSet, 1); }
+    }
+
     void RcSetup()
     {
         raceCtl = null; rcPlayerSlot = -1; rcCutSeen = false; rcWeather = Weather.Index; rcWasNeutral = false;
@@ -99,8 +108,8 @@ public partial class GameManager
         // his dry plan in the rain, and after his stop for wets drove 11 % over it. Only on the change, never per frame.
         if (Weather.Index != rcWeather)
         {
-            rcWeather = Weather.Index; rcPlanGrip = Weather.TrackFactor(Weather.BestSet(), 1);
-            foreach (var d in rivals) { d.Regrip(rcPlanGrip / rcBaseGrip); d.paceScale = System.Math.Sqrt(Weather.TrackFactor(d.tyreSet, 1) / rcPlanGrip); d.wetGrip = Weather.TrackFactor(d.tyreSet, 1); d.SetWeather(rcWeather); }
+            rcWeather = Weather.Index; RcWeatherGrip();
+            foreach (var d in rivals) d.SetWeather(rcWeather);
         }
         if (raceCtl == null) { if (scModel != null) scModel.Show(false); return; }
         // track limits: one strike per lap with all four tyres off (the lap is deleted as before); none when pushed off

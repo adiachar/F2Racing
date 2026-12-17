@@ -29,6 +29,8 @@
 //    Doppler-shifted, with a whoosh as they go past
 //  * TV camera: the player's car is heard from where the camera stands (distance, pan, Doppler, whoosh)
 // It runs in the audio mixer callback (OnAudioFilterRead), so the delay is one small audio buffer.
+// A replay saved as a video (Camera lane, Dec 17) mixes its sound on the game's thread instead (RenderOffline), from
+// the inputs the race recorded (RaceTape.Sound); the callback is silent meanwhile (offline).
 // WebGL has no such callback; there it falls back to a streamed clip (slower to react, mono).
 // The audio thread never allocates: all state is fields, all tables are static readonly.
 using System.Collections.Generic;
@@ -75,6 +77,8 @@ public class EngineAudio : MonoBehaviour
     public volatile int view;                        // 0 chase / far, 1 cockpit / halo, 2 TV camera
     public volatile float pL = 1, pR = 1, pGain = 1, pDopp = 1, pTone = 20000, pWhoosh, pWhooshF = 800; // TV: player's car heard from outside
     public volatile int feedSeq;                     // counts Feed calls: no calls for a while (replay) = fade out
+    public volatile bool offline;                    // a saved video's sound is being mixed (RenderOffline): the live callback stays out
+    readonly object mixLock = new object();          // (never contended in a race: only RenderOffline takes it besides the callback)
     public readonly RivalAudio rivalsAudio = new RivalAudio();
 
     // per-class engine voices (F1, F2, F3): the numbers live in EngineVoices.cs
@@ -95,7 +99,7 @@ public class EngineAudio : MonoBehaviour
     float rushG, boomG, thumpG, gust, gustT, gustTimer, turb, turbT, turbTimer;
     float limOff, ign = 1, bark, bovG, hissT, prevThrIn;
     int cutN, popsLeft, popWait, seenUp, seenDown, lastFeed = -1, staleN;
-    float live = 1, vView = 0, cpL = 1, cpR = 1, cpG = 1, cpD = 1, cpWh, dcX, dcY, sausEnv; double sausPh, thumpPh;
+    float live = 0, vView = 0, cpL = 1, cpR = 1, cpG = 1, cpD = 1, cpWh, dcX, dcY, sausEnv; double sausPh, thumpPh;
     readonly Biquad rainF = new Biquad(), sprayF = new Biquad();
     readonly Biquad lockFrF = new Biquad(), scrapeF = new Biquad(), scrapeLoF = new Biquad(), hissF = new Biquad();
     readonly Biquad body1 = new Biquad(), body2 = new Biquad(), tone = new Biquad(), scrubF = new Biquad(), squealF = new Biquad(), lockF = new Biquad(), spinF = new Biquad(), windF = new Biquad(), popF = new Biquad();
@@ -172,7 +176,7 @@ public class EngineAudio : MonoBehaviour
     void Start()
     {
         rate = AudioSettings.outputSampleRate; Setup();
-        var clip = AudioClip.Create("engine", rate, 1, rate, true, d => Render(d, 1, false));
+        var clip = AudioClip.Create("engine", rate, 1, rate, true, d => { if (offline) System.Array.Clear(d, 0, d.Length); else Render(d, 1, false); });
         src = gameObject.AddComponent<AudioSource>();
         src.clip = clip; src.loop = true; src.spatialBlend = 0; src.volume = 1f; src.playOnAwake = false;
         src.Play();
@@ -187,8 +191,22 @@ public class EngineAudio : MonoBehaviour
         rate = AudioSettings.outputSampleRate; Setup(); ready = true;
     }
     // this component sits next to the AudioListener, so Unity hands it the final mix to add to
-    void OnAudioFilterRead(float[] data, int channels) { if (ready) Render(data, channels, true); }
+    void OnAudioFilterRead(float[] data, int channels) { if (ready && !offline) lock (mixLock) Render(data, channels, true); }
 #endif
+
+    // A saved video's sound (GameManagerReplay.cs): frames of the mix written into data (channels interleaved), on the
+    // game's thread, from the fields as the caller set them (as Feed would). Not muted, at full master volume (the
+    // engine / tyres / effects balance is the player's). Set offline first, so the live callback does not mix too.
+    public int Rate => rate > 0 ? rate : AudioSettings.outputSampleRate;
+    public void RenderOffline(float[] data, int channels, int frames)
+    {
+        if (data == null || channels <= 0) return;
+        frames = Mathf.Min(frames, data.Length / channels);
+        bool m = muted; float mv = masterVol, vd = voiceDuck;
+        muted = false; masterVol = 1f; voiceDuck = 1f;
+        lock (mixLock) for (int s = 0; s < frames; s += Chunk) RenderChunk(data, channels, false, s, Mathf.Min(Chunk, frames - s));
+        muted = m; masterVol = mv; voiceDuck = vd;
+    }
 
     void Setup()
     {
@@ -358,7 +376,7 @@ public class EngineAudio : MonoBehaviour
         // no Feed for a while (replay, a long stall): fade everything out
         int fseq = feedSeq; bool fed = fseq != 0;
         if (fseq != lastFeed) { lastFeed = fseq; staleN = 0; } else staleN += frames;
-        float tLive = !fed || staleN < (int)(0.35f * fs) ? 1f : 0f;
+        float tLive = fed && staleN < (int)(0.35f * fs) ? 1f : 0f;   // silent until the first Feed (Adi, Dec 17: a blip of engine at startup, before the first frame)
         // per-class parameters, read once per buffer
         int cc = carClass; if (cc < 0 || cc > 2) cc = 0;
         float uneven = UnevenC[cc], timeJit = TimeJitC[cc], raspC = RaspC[cc];

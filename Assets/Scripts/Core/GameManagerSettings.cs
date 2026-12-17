@@ -33,6 +33,7 @@ public partial class GameManager
     internal bool haloInCockpit = true;                  // cockpit view draws the halo (hoop + pillar); false hides its centre pillar (the hoop stays)
     int horizonMode = 0;                                 // Tilt lock: 0 off, 1 cockpit views, 2 all views
     bool recRaces, recClean;                             // Record races (a video of each race in the gallery) and its HUD hidden (RaceRecorder.cs)
+    bool videoHud = true;                                // the replay's Download: the HUD on the saved video (GameManagerReplay.cs, ReplayHud.cs)
     // graphics
     // frame rate: 0 Auto (60, or a steady 40 / 30 if the phone can't hold it: GameManagerPerf.cs), 1 60, 2 40, 3 30 fps.
     // Saved as "fpsMode"; the old "fps" key (0 = 30, 1 = 60) is still written and read once when "fpsMode" is missing.
@@ -120,6 +121,23 @@ public partial class GameManager
         return 3;
     }
 
+    // settings that came from the online account (MpSettingsSync.cs, Multiplayer lane): read again what the account can
+    // change, so a later save does not write the old values back. Only on the menu pages (false: not now, try later).
+    public bool CanReloadAccountSettings => ui != null && ui.Showing && !menuOpen;
+    public bool ReloadAccountSettings()
+    {
+        if (!CanReloadAccountSettings) return false;
+        tc = (TcMode)PlayerPrefs.GetInt("tc", (int)TcMode.High);
+        tilt = PlayerPrefs.GetInt("tilt", 0) == 1; invertTilt = PlayerPrefs.GetInt("tiltInv", 0) == 1;
+        camMode = Mathf.Clamp(PlayerPrefs.GetInt("cam", 0), 0, CamNames.Length - 1); sound = PlayerPrefs.GetInt("snd", 1) == 1;
+        lineMode = Mathf.Clamp(PlayerPrefs.GetInt("lineMode", RacingLineView.Full), 0, 2); absOn = PlayerPrefs.GetInt("abs", 1) == 1;
+        LoadSettings();
+        smoothIdx = Mathf.Clamp(PlayerPrefs.GetInt("tiltSmooth", 1), 0, SmoothCut.Length - 1); speedSteerIdx = Mathf.Clamp(PlayerPrefs.GetInt("speedSteer", QuickSteerIdx), 0, SpeedSteer.Length - 1);
+        Haptics.enabled = PlayerPrefs.GetInt("haptics", 1) == 1;
+        lookBtnCache = -1; mapModeCache = -1; postRaceIdx = -1; coachOn = -1; Commentary.Reload(); // the settings read once and kept
+        return true;
+    }
+
     void LoadSettings()
     {
         steerGainPct = LoadF("steerGain", 90, 10, 100); steerCurve = LoadF("steerCurve", 1, 1, 2.5f); steerLockPct = LoadF("steerLock", 100, 50, 100);
@@ -139,7 +157,7 @@ public partial class GameManager
         seatUpCm = LoadF("seatUp", 0, -8, 8); seatFwdCm = LoadF("seatFwd", 0, -10, 10); camShakePct = LoadF("camShake", 100, 0, 200); haloBackPct = LoadF("haloBack", 50, 0, 100);
         horizonMode = LoadI("tiltLock", 0, 2);
         haloInCockpit = PlayerPrefs.GetInt("haloCockpit", 1) == 1; brakeJolt = PlayerPrefs.GetInt("brakeJolt", 1) == 1;
-        recRaces = PlayerPrefs.GetInt("recRaces", 0) == 1; recClean = PlayerPrefs.GetInt("recClean", 0) == 1;
+        recRaces = PlayerPrefs.GetInt("recRaces", 0) == 1; recClean = PlayerPrefs.GetInt("recClean", 0) == 1; videoHud = PlayerPrefs.GetInt("videoHud", 1) == 1;
         damageMode = LoadI("damage", 1, 2);
         flagsMode = LoadI("flags", 1, 1); raceDistIdx = LoadI("raceDist", 0, RaceDistNames.Length - 1);
         fpsIdx = PlayerPrefs.HasKey("fpsMode") ? LoadI("fpsMode", 0, 3) : PlayerPrefs.GetInt("fps", 1) == 0 ? 3 : 0; resPct = LoadF("resScale", 100, 50, 100); shadowsOn = PlayerPrefs.GetInt("shadows", 1) == 1; showFps = PlayerPrefs.GetInt("showFps", 1) == 1;
@@ -170,7 +188,7 @@ public partial class GameManager
         PlayerPrefs.SetFloat("seatUp", seatUpCm); PlayerPrefs.SetFloat("seatFwd", seatFwdCm); PlayerPrefs.SetFloat("camShake", camShakePct); PlayerPrefs.SetFloat("haloBack", haloBackPct);
         PlayerPrefs.SetInt("tiltLock", horizonMode);
         PlayerPrefs.SetInt("haloCockpit", haloInCockpit ? 1 : 0); PlayerPrefs.SetInt("brakeJolt", brakeJolt ? 1 : 0);
-        PlayerPrefs.SetInt("recRaces", recRaces ? 1 : 0); PlayerPrefs.SetInt("recClean", recClean ? 1 : 0);
+        PlayerPrefs.SetInt("recRaces", recRaces ? 1 : 0); PlayerPrefs.SetInt("recClean", recClean ? 1 : 0); PlayerPrefs.SetInt("videoHud", videoHud ? 1 : 0);
         PlayerPrefs.SetInt("damage", damageMode);
         PlayerPrefs.SetInt("flags", flagsMode); PlayerPrefs.SetInt("raceDist", raceDistIdx);
         PlayerPrefs.SetInt("fpsMode", fpsIdx); PlayerPrefs.SetInt("fps", fpsIdx == 3 ? 0 : 1); PlayerPrefs.SetFloat("resScale", resPct); PlayerPrefs.SetInt("shadows", shadowsOn ? 1 : 0); PlayerPrefs.SetInt("showFps", showFps ? 1 : 0);
@@ -312,8 +330,8 @@ public partial class GameManager
 
         // ---- CONTROLS
         var con = new SettingsUI.Tab("CONTROLS");
-        con.Choice("Steering", "Drag a thumb on the left of the screen, or tilt the phone like a wheel.", new[] { "Drag", "Tilt" }, 0,
-            () => tilt ? 1 : 0, v => { tilt = v == 1; tiltCenter = 0; ApplyScreenLock(); }).OptionIcons("drag", "tilt");
+        con.Choice("Steering", "Drag a thumb on the left of the screen, tilt the phone, or turn an F1 wheel with your thumb on its side.", new[] { "Drag", "Tilt", "Wheel" }, 0,
+            () => tilt ? 1 : wheelSteer ? 2 : 0, v => { tilt = v == 1; wheelSteer = v == 2; tiltCenter = 0; ApplyScreenLock(); }).OptionIcons("drag", "tilt", "steer");
         con.Slider("Steering sensitivity", "How far the wheel turns for the same drag or tilt.", 10, 100, 5, 90, () => steerGainPct, v => steerGainPct = v, Pct);
         con.Slider("Steering curve", "1.0 is linear. Higher = finer control near the centre, same full lock.", 1f, 2.5f, 0.05f, 1f, () => steerCurve, v => steerCurve = v, v => v.ToString("0.00"));
         con.Slider("Maximum steering lock", "Limits how far the front wheels can turn.", 50, 100, 1, 100, () => steerLockPct, v => { steerLockPct = v; SetupChanged(); },
@@ -420,7 +438,7 @@ public partial class GameManager
         // ---- GAME
         var game = new SettingsUI.Tab("GAME");
         game.Choice("Speed units", "For the speedometer.", new[] { "km/h", "mph" }, 0, () => unitsIdx, v => unitsIdx = v);
-        game.Choice("Driver read-out", "Tyres, brakes and fuel beside the steering-wheel display.", hideShow, 1, () => hudInfo ? 1 : 0, v => hudInfo = v == 1);
+        game.Choice("Driver read-out", "Tyres and brakes beside the steering-wheel display.", hideShow, 1, () => hudInfo ? 1 : 0, v => hudInfo = v == 1);
         game.Choice("Map", "Top right: radar, full map or both.", MapModeNames, MapBoth,
             () => MapMode, v => MapMode = v); // (Radar.cs; PlayerPrefs "hudMapMode2")
         game.Toggle("Timing tower", "Order, gaps and tyres on the left in a race. Tap it for gap / interval, the arrow for all cars.", true, () => hudTower, v => hudTower = v);

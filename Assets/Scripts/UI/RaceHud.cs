@@ -385,8 +385,9 @@ public partial class GameManager
         for (int i = 0; i < rivals.Count; i++)
         {
             var d = rivals[i]; var rt = rivTime[i];
+            rt.invalid |= RivalLapCut(i);   // a cut lap is deleted for the rivals too (GameManagerProgress.cs)
             secTimer.Update(rt, d.idx, simTime, d.lapStart, d.lastLap, null);
-            if (!double.IsNaN(rt.evLap))
+            if (!double.IsNaN(rt.evLap) && rt.evLapValid)
             {
                 if (double.IsNaN(fastest) || rt.evLap < fastest)
                 {
@@ -409,6 +410,9 @@ public partial class GameManager
         hudPitSeen = pitStops;
         if (jumped && !hudJumpSeen) Banner("JUMP START", "+" + JumpPenalty.ToString("0") + " s TIME PENALTY", HudAccent);
         hudJumpSeen = jumped;
+        // the leader has finished and you are a lap down: this lap is your last (GameManager.cs, flagLap)
+        if (flagLap >= 0 && pLap <= raceLaps && !hudFlagSeen) Banner("CHEQUERED FLAG", "THE LEADER HAS FINISHED  ·  THIS IS YOUR LAST LAP", Color.white);
+        hudFlagSeen = flagLap >= 0;
         // Overtake Mode armed at a detection point (not in a car without a battery: no OVERTAKE button there)
         if (car.otArmed && !otBannerSeen && car.cfg.ersPower > 0) Banner("OVERTAKE AVAILABLE", "TAP OVERTAKE  ·  +0.5 MJ", HudPurple);
         else if (car.otArmed && !otBannerSeen && classIdx > 0) Banner("DRS AVAILABLE", "THE WING OPENS FLAT OUT ON THE STRAIGHT", HudCyan); // DrsTick
@@ -433,18 +437,19 @@ public partial class GameManager
         RcHudTick(); // safety car, VSC, green flag, track-limits strikes, penalties (GameManagerRaceControl.cs)
     }
 
+    bool hudFlagSeen;
     void HudReset(bool keepBest)
     {
         if (keepBest) { myTime.AbortLap(); if (deltaTr != null) deltaTr.Abort(); }
         else { myTime.Clear(); if (deltaTr != null) deltaTr.Clear(); if (secTimer != null) secTimer.ResetBests(); fastest = double.NaN; fastestBy = -1; lapsTimed = 0; }
         if (keepBest && fastestBy > 0) { fastest = myTime.bestLap; fastestBy = double.IsNaN(fastest) ? -1 : 0; }
         foreach (var r in rivTime) r.Clear();
-        hudPitSeen = pitStops; hudJumpSeen = jumped; hudCutSeen = cut; hudYellow = false; bCount = 0; lapFlashT = sectorHoldT = 0;
+        hudPitSeen = pitStops; hudJumpSeen = jumped; hudFlagSeen = false; hudCutSeen = cut; hudYellow = false; bCount = 0; lapFlashT = sectorHoldT = 0;
         for (int i = 0; i < rowSeen.Length; i++) { rowSeen[i] = -100; rowFx[i] = 0; }
     }
 
     CarTiming TimingOf(int e) => e == 0 ? myTime : rivTime[e - 1];
-    double Penalty(int e) => e == 0 ? pitLoss : 0; // gaps on the track, as the order (a rival's time penalty: its "+5s" chip)
+    double Penalty(int e) => e == 0 ? pitLoss : rivals[e - 1].pitLoss; // time lost off the timing loop (a stop at the line), as the order counts it; a rival's time penalty: its "+5s" chip (Dec 17: a rival's stop was missing)
     int SetOf(int e) => e == 0 ? carSet : rivals[e - 1].tyreSet;
     int StopsOf(int e) => e == 0 ? pitStops : rivals[e - 1].pitStops;
 
@@ -464,25 +469,36 @@ public partial class GameManager
 
     // ---------------------------------------------------------------- driver codes from the invented names
     static Dictionary<string, string> codes;
+    static HashSet<string> codesUsed;
     static string Code(DriverProfile who)
     {
         if (codes == null)
         {
             codes = new Dictionary<string, string>();
-            var used = new HashSet<string> { "YOU" };
-            foreach (var g in DriverProfile.Grid)
-            {
-                string sur = g.name; int dot = sur.LastIndexOf(' '); if (dot >= 0) sur = sur.Substring(dot + 1);
-                var letters = new System.Text.StringBuilder();
-                foreach (char ch in sur.ToUpperInvariant()) if (char.IsLetter(ch)) letters.Append(ch);
-                string l = letters.ToString(); while (l.Length < 3) l += "X";
-                string c = l.Substring(0, 3);
-                for (int k = 3; used.Contains(c) && k < l.Length; k++) c = l.Substring(0, 2) + l[k];  // BERgman / BEGstrom
-                if (used.Contains(c) && g.name.Length > 0) c = g.name.Substring(0, 1).ToUpperInvariant() + l.Substring(0, 2);
-                used.Add(c); codes[g.name] = c;
-            }
+            codesUsed = new HashSet<string> { "YOU" };
+            foreach (var g in DriverProfile.Grid) codes[g.name] = MakeCode(g.name);
         }
-        return who != null && codes.TryGetValue(who.name, out var s) ? s : Season.CodeOf(who); // the career's renamed nemesis (Season.cs)
+        if (who == null) return "???";
+        if (codes.TryGetValue(who.name, out var s)) return s;
+        string rc = Season.CodeOf(who);                   // the career's renamed nemesis (Season.cs)
+        if (rc != "???") return rc;
+        // a driver not in the Grid (the quick race's team-mate, GameManagerMate.QuickMateName; Dec 17): built once, then cached
+        s = MakeCode(who.name ?? "");
+        codes[who.name ?? ""] = s;
+        return s;
+    }
+    // three letters from the surname (VARenne), unique among the codes made so far
+    static string MakeCode(string name)
+    {
+        string sur = name; int dot = sur.LastIndexOf(' '); if (dot >= 0) sur = sur.Substring(dot + 1);
+        var letters = new System.Text.StringBuilder();
+        foreach (char ch in sur.ToUpperInvariant()) if (char.IsLetter(ch)) letters.Append(ch);
+        string l = letters.ToString(); while (l.Length < 3) l += "X";
+        string c = l.Substring(0, 3);
+        for (int k = 3; codesUsed.Contains(c) && k < l.Length; k++) c = l.Substring(0, 2) + l[k];  // BERgman / BEGstrom
+        if (codesUsed.Contains(c) && name.Length > 0) c = name.Substring(0, 1).ToUpperInvariant() + l.Substring(0, 2);
+        codesUsed.Add(c);
+        return c;
     }
 
     // ---------------------------------------------------------------- name tags above the rivals' cars
@@ -773,7 +789,7 @@ public partial class GameManager
     // ---------------------------------------------------------------- dash (bottom centre)
     readonly HudHold hSpeed = new HudHold(), hDelta = new HudHold(), hErs = new HudHold(), hKw = new HudHold(), hFuel = new HudHold(), hLaps = new HudHold(),
         hBoost = new HudHold(), hOt = new HudHold(), hFps = new HudHold();
-    readonly HudHold[] hTyre = HudHold.Make(4), hBrk = HudHold.Make(2);
+    readonly HudHold[] hTyre = HudHold.Make(4);
 
     // the lap clock as "m:ss" + ".t": the tenths ".0"-".9" are drawn every second, so their text stays cached; only
     // "m:ss" is a new text, once a second (left-aligned, the same place as one label)
@@ -788,23 +804,23 @@ public partial class GameManager
         TF(new Rect(r.x + clockW, r.y, Mathf.Max(0f, r.width - clockW), r.height), HudNum.Tenth(k % 10), UiKit.Bold, 12.5f, c);
     }
 
+    // the dash's width in UI units: the tyre temperatures (DashTempW) at its left end, then speed, gear, battery, tyres
+    internal const float DashW = 284f, DashTempW = 34f;
     void DrawWheel(float speed)
     {
-        float dw = S(250), dh = S(52);
+        bool temps = car.cfg.chassis && !double.IsNaN(car.tyreTF);   // no tyre temperatures (a car without them, or before the start): no empty column
+        float dw = S(temps ? DashW : DashW - DashTempW), dh = S(52);
         var dash = new Rect(Mathf.Round(Screen.width * 0.5f - dw * 0.5f), Mathf.Round(hudB - dh), dw, dh);
-        float dx = dash.x, dy = dash.y;
-        float wingW = S(70), gap = S(5);
-        float rightLimit = tilt ? GasRect.x : BrakeRect.x, leftLimit = tilt ? (ErsButtonsShown ? BoostRect.xMax : BrakeRect.xMax) : hudL + S(160); // with tilt the BOOST/OVERTAKE buttons sit left of the dash
-        bool wings = hudInfo && dash.xMax + gap + wingW + S(8) < rightLimit && dash.x - gap - wingW - S(8) > leftLimit;
+        float dx = dash.x + (temps ? S(DashTempW) : 0f), dy = dash.y;   // dx: the left edge of speed, gear, battery and tyres
 
         // chips above: X-mode, slipstream, yellow flag, box
-        float chipY = dy - S(17), chipH = S(13), cx = dx + S(4);
+        float chipY = dy - S(17), chipH = S(13), cx = dx + S(8); // (the COLD / HOT chip sits over the temperatures, left of these)
         bool hasErs = car.cfg.ersPower > 0; // Rookie / Challenger: no battery (like real F2 / F3): the battery slot shows the DRS wing instead
         if (hasErs && car.aeroX > 0.5) { Chip(new Rect(cx, chipY, S(40), chipH), "X-MODE", HudCyan, Color.black); cx += S(44); }
         if (car.tow > 0.3) { Chip(new Rect(cx, chipY, S(30), chipH), "TOW", HudPanel2, HudCyan); cx += S(34); }
         if (hudYellow) { Chip(new Rect(cx, chipY, S(42), chipH), "YELLOW", HudYellow, Color.black); cx += S(46); }
         if (boxArmed) Chip(new Rect(cx, chipY, S(30), chipH), "BOX", HudAccent, Color.white);
-        if (hudInfo && !wings && !double.IsNaN(car.fuel)) // (right-aligned left of the tyre widget's column: its COLD / HOT chip sits above it)
+        if (hudInfo && !double.IsNaN(car.fuel)) // (right-aligned left of the tyre widget's column: its COLD / HOT chip sits above it)
         {
             TF(new Rect(dx, chipY, dw - S(56), chipH), hFuel.Get(HudNum.Tenths(car.fuel), 0.5f), UiKit.Bold, 7.5f, Color.white, TextAnchor.MiddleRight);
             TF(new Rect(dx, chipY, dw - S(78), chipH), "FUEL", UiKit.Semi, 6f, HudFaint, TextAnchor.MiddleRight);
@@ -833,11 +849,9 @@ public partial class GameManager
         // speed (left)
         TF(new Rect(dx + S(8), dy + S(11), S(66), S(27)), hSpeed.Get(HudNum.Int(Mathf.RoundToInt(speed * (unitsIdx == 1 ? 2.23694f : 3.6f))), 0.1f), UiKit.Black, 23f, Color.white, TextAnchor.MiddleRight);
         TF(new Rect(dx + S(8), dy + S(37), S(66), S(9)), unitsIdx == 1 ? "MPH" : "KM/H", UiKit.Semi, 5.8f, HudFaint, TextAnchor.MiddleRight);
-        Color off = new Color(1f, 1f, 1f, 0.16f);
-        TF(new Rect(dx + S(11), dy + S(37), S(14), S(9)), "TC", UiKit.Bold, 5.8f, car.tcActive ? HudAmber : off);
-        TF(new Rect(dx + S(22), dy + S(37), S(16), S(9)), "ABS", UiKit.Bold, 5.8f, car.absActive ? HudAmber : off);
-        if (car.spinR) TF(new Rect(dx + S(37), dy + S(37), S(18), S(9)), "SPIN", UiKit.Bold, 5.8f, HudRed);
-        else if (car.lockF || car.lockR) TF(new Rect(dx + S(37), dy + S(37), S(18), S(9)), "LOCK", UiKit.Bold, 5.8f, HudRed);
+        // (Adi, Dec 17: no TC / ABS labels; the tyre temperatures took the space)
+        if (car.spinR) TF(new Rect(dx + S(11), dy + S(37), S(18), S(9)), "SPIN", UiKit.Bold, 5.8f, HudRed);
+        else if (car.lockF || car.lockR) TF(new Rect(dx + S(11), dy + S(37), S(18), S(9)), "LOCK", UiKit.Bold, 5.8f, HudRed);
 
         // gear (middle)
         var gb = new Rect(dx + S(80), dy + S(12), S(42), S(36));
@@ -888,57 +902,22 @@ public partial class GameManager
         // tyres, Gran Turismo style (TyrePit.cs): a top-down car with a bar beside each wheel (height = tread left,
         // colour = temperature against the fitted compound's window) and the compound letter above and below
         var cd = CompoundTable.Get(car.cfg.compound);
-        bool temps = car.cfg.chassis && !double.IsNaN(car.tyreTF);
-        DrawTyreWidget(new Rect(dx + S(197), dy + S(3), S(48), dh - S(6)), chipY, chipH, wings && temps ? dx - gap - wingW * 0.5f : dx + S(221));
-        if (!wings) return;
-
-        // left wing: tyre temperatures and tread, brake temperatures
-        var lw = new Rect(dx - gap - wingW, dy, wingW, dh);
-        Glass(lw, 12f);
+        DrawTyreWidget(new Rect(dx + S(197), dy + S(3), S(48), dh - S(6)), chipY, chipH, temps ? dash.x + S(6 + DashTempW * 0.5f - 3f) : dx + S(221));
+        // the tyre temperatures, in the dash's left end (Adi, Dec 17): the temperature the grip feels per tyre (as FormulaCar
+        // and the COLD / HOT chip), blue cold -> white right -> red hot against the compound's window
         if (temps)
         {
-            float bw2 = S(15), bh2 = S(18), mx = lw.center.x;
+            float tw = S(13), th = S(18.5f), tx0 = dash.x + S(7), tg = S(2.5f);
             for (int wh = 0; wh < 4; wh++)
             {
                 bool front = wh < 2, left = (wh & 1) == 0;
-                // the temperature grip feels (as the tyre widget and the COLD / HOT chip), not the bare carcass
-                double t = front ? (double.IsNaN(twGripTF) ? car.tyreTF : twGripTF) : (double.IsNaN(twGripTR) ? car.tyreTR : twGripTR);
-                var br = new Rect(left ? lw.x + S(8) : lw.xMax - S(8) - bw2, front ? dy + S(6) : dy + S(28), bw2, bh2);
-                UiKit.Rect(br, TyreHeatCol((t - cd.opt) / cd.window), 3.5f); // blue cold -> white right -> red hot (Adi)
-                TF(br, hTyre[wh].Get(HudNum.Int(Mathf.RoundToInt((float)t)), 0.5f), UiKit.Bold, 6.2f, new Color(0.04f, 0.04f, 0.05f), TextAnchor.MiddleCenter);
-                // (no tread bar here: the tyre widget on the dash shows wear; Adi: keep this box simple)
-            }
-            if (!double.IsNaN(car.brakeTF))
-            {
-                Color fc = TempCol(car.brakeTF, 650, 380), rc = TempCol(car.brakeTR, 650, 380);
-                UiKit.Rect(new Rect(mx - S(8), dy + S(9), S(16), S(2)), fc, 1f);
-                TF(new Rect(mx - S(12), dy + S(12), S(24), S(9)), hBrk[0].Get(HudNum.Int(Mathf.RoundToInt((float)car.brakeTF)), 0.25f), UiKit.Semi, 5.6f, fc, TextAnchor.MiddleCenter);
-                UiKit.Rect(new Rect(mx - S(8), dy + S(42), S(16), S(2)), rc, 1f);
-                TF(new Rect(mx - S(12), dy + S(32), S(24), S(9)), hBrk[1].Get(HudNum.Int(Mathf.RoundToInt((float)car.brakeTR)), 0.25f), UiKit.Semi, 5.6f, rc, TextAnchor.MiddleCenter);
-                TF(new Rect(mx - S(12), dy + S(22), S(24), S(8)), "BRK", UiKit.Semi, 4.8f, HudFaint, TextAnchor.MiddleCenter);
+                double t = front ? (double.IsNaN(twFeelF) ? car.tyreTF : twFeelF) : (double.IsNaN(twFeelR) ? car.tyreTR : twFeelR);
+                var br = new Rect(left ? tx0 : tx0 + tw + tg, front ? dy + S(6) : dy + S(6) + th + tg, tw, th);
+                UiKit.Rect(br, TyreHeatCol((t - cd.opt) / cd.window), 3f);
+                TF(br, hTyre[wh].Get(HudNum.Int(Mathf.RoundToInt((float)t)), 0.5f), UiKit.Bold, 5.8f, new Color(0.04f, 0.04f, 0.05f), TextAnchor.MiddleCenter);
             }
         }
-        else TF(lw, "TYRES", UiKit.Semi, 6f, HudFaint, TextAnchor.MiddleCenter);
-
-        // right wing: fuel, laps it lasts, tyre set
-        var rw = new Rect(dash.xMax + gap, dy, wingW, dh);
-        Glass(rw, 12f);
-        float px0 = rw.x + S(8), pw = wingW - S(16);
-        if (!double.IsNaN(car.fuel))
-        {
-            TF(new Rect(px0, dy + S(5), pw, S(12)), "FUEL", UiKit.Semi, 5.8f, HudFaint);
-            TF(new Rect(px0, dy + S(4), pw, S(14)), hFuel.Get(HudNum.Tenths(car.fuel), 0.5f), UiKit.Bold, 10f, Color.white, TextAnchor.MiddleRight);
-            float ff = Mathf.Clamp01((float)(car.fuel / System.Math.Max(1, car.cfg.fuelStart)));
-            UiKit.Rect(new Rect(px0, dy + S(19), pw, S(3)), DimSeg, 1.5f);
-            if (ff > 0.01f) UiKit.Rect(new Rect(px0, dy + S(19), Mathf.Max(S(3), pw * ff), S(3)), ff < 0.1f ? HudRed : new Color(0.85f, 0.88f, 0.92f), 1.5f);
-            if (!double.IsNaN(car.fuelLastLap) && car.fuelLastLap > 0.05)
-            {
-                double laps = car.fuel / car.fuelLastLap; int toGo = raceLaps > 0 ? raceLaps - Mathf.Clamp(pLap, 1, raceLaps) + 1 : 0;
-                TF(new Rect(px0, dy + S(25), pw, S(11)), "LAPS", UiKit.Semi, 5.8f, HudFaint);
-                TF(new Rect(px0, dy + S(25), pw, S(12)), hLaps.Get(HudNum.Tenths(laps), 0.5f), UiKit.Bold, 8.5f, raceLaps > 0 && laps < toGo ? HudRed : HudGreen, TextAnchor.MiddleRight);
-            }
-        }
-        TF(new Rect(px0, dy + S(38), pw, S(9)), Weather.TyreName(carSet), UiKit.Semi, 5.8f, SetCol[Mathf.Clamp(carSet, 0, SetCol.Length - 1)]);
+        // (Adi, Dec 17: no side boxes; the brake temperatures and the tyre name went with them, the tyre widget shows the compound)
     }
 
     // ---------------------------------------------------------------- Overtake Mode and boost (FormulaCar.otOn / boostOn)

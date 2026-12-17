@@ -74,7 +74,7 @@ public static class UiKit
     public static readonly Color BadInk = Hex(0xFF7A45);         // tiny indicators only: losses, penalties
     public static readonly Color PaperShadow = Hex(0x000000, 0.18f);
 
-    // safety grade S A B -> good, C -> text, D E -> bad (Progression.Grades order): text colours
+    // safety grade S6 S5 S4 -> good, S3 -> text, S2 S1 -> bad (Progression.Grades order): text colours
     public static Color PaperGrade(int g) => g <= 2 ? GoodInk : g == 3 ? Fg : BadInk;
 
     // ---------- GLASS palette (in-race HUD and captions only; the front end does not use these) ----------
@@ -345,7 +345,8 @@ public static class UiKit
     // animation, a smoothed value on its way) or a finger is on a control, so every motion is smooth and idle is cheap.
     static float busyUntil;
     public static void Busy(float seconds) { float t = Time.unscaledTime + seconds; if (t > busyUntil) busyUntil = t; }
-    public static int MenuRate() => (Time.unscaledTime < busyUntil || GUIUtility.hotControl != 0) ? MenuStudio.MenuFpsBusy : MenuStudio.MenuFps;
+    public static int MenuRate() => MenuRateLock ? MenuStudio.MenuFps : (Time.unscaledTime < busyUntil || GUIUtility.hotControl != 0) ? MenuStudio.MenuFpsBusy : MenuStudio.MenuFps;
+    public static bool MenuRateLock; // a race video saving under the menus (GameManagerVideo.cs): 30 fps, one video frame each
     public static float Since(int key) => marks.TryGetValue(key, out float t) ? Time.unscaledTime - t : 999f;
 
     // time since a screen was opened, for entry animations: call Opened(key) every frame the screen shows
@@ -743,7 +744,7 @@ public static class UiKit
     public static void Kicker(Rect r, string s, Color c, float size = 10.5f, TextAnchor anchor = TextAnchor.MiddleLeft) => Text(r, Caps(s), Heavy, size * 0.92f, c, anchor);
 
     // ---------- the masthead: "REAL/GRID GP" (tap = Home) and the nav as a dark pill, the page's item a raised grey pill
-    public const int NavNone = -1, NavPlay = 0, NavChallenges = 1, NavDriver = 2, NavSettings = 3, NavHome = 4;
+    public const int NavNone = -1, NavPlay = 0, NavChallenges = 1, NavDriver = 2, NavSettings = 3, NavHome = 4, NavDownloads = 5;
     static readonly string[] NavNames = { "PLAY", "CHALLENGES", "DRIVER", "SETTINGS" };
     const string BrandA = "REAL", BrandSlash = "/", BrandB = "GRID GP";
     const float BrandSize = 13f, NavSize = 9.5f;
@@ -764,9 +765,20 @@ public static class UiKit
         if (big)
         {
             // (Adi, Dec 14: option C) the wordmark, big: REAL, a slanted accent bar, GRID GP (type only: sharp at any size)
-            const float bs = 21f;
+            float bs = 21f;
             float a0 = Width(BrandA, HeavyItalic, bs), b0 = Width(BrandB, HeavyItalic, bs), sh = U(bs * 0.74f), sw = U(bs * 0.17f) + SlantW(sh, 14f);
             float tot = a0 + U(5) + sw + U(5) + b0, bm = 0f;
+            // the Downloads button between it and the nav: on a narrow (4:3) screen the wordmark gets a little smaller
+            if (nav && DownloadsShown(active == NavDownloads))
+            {
+                float room = f.x1 - PillTabsWidth(NavNames, NavSize) - U(8) - U(30) - U(12) - f.x0;
+                if (tot > room)
+                {
+                    bs = Mathf.Max(15f, bs * room / tot);
+                    a0 = Width(BrandA, HeavyItalic, bs); b0 = Width(BrandB, HeavyItalic, bs); sh = U(bs * 0.74f); sw = U(bs * 0.17f) + SlantW(sh, 14f);
+                    tot = a0 + U(5) + sw + U(5) + b0;
+                }
+            }
             if (nav && Press(new Rect(f.x0 - U(8), y + U(4), tot + U(16), U(48)), true, out bm)) hit = NavHome;
             Color bcol = Color.Lerp(Fg, Red, bm);
             float ty = cy - U(16);
@@ -777,8 +789,10 @@ public static class UiKit
             {
                 int tb = PillTabsTap(new Rect(f.x1, cy - U(15), 0f, U(30)), NavNames, active, NavSize, true, true, KeyNavPill);
                 if (tb >= 0) hit = tb;
+                DownloadsNav(f.x1, cy, active == NavDownloads, ref hit);
                 if (Challenges.HasReward && active != NavChallenges) Rect(new Rect(pillX[NavChallenges] + pillW[NavChallenges] - U(13), cy - U(10), U(6), U(6)), Red, 999f);
             }
+            else if (caption != null) MastCaption(f, cy, tot + U(4), caption);
             return hit;
         }
         float wa = Width(BrandA, HeavyItalic, BrandSize), ws = Width(BrandSlash, HeavyItalic, BrandSize), wb = Width(BrandB, HeavyItalic, BrandSize);
@@ -793,18 +807,57 @@ public static class UiKit
         {
             int t = PillTabsTap(new Rect(f.x1, cy - U(15), 0f, U(30)), NavNames, active, NavSize, true, true, KeyNavPill);
             if (t >= 0) hit = t;
+            DownloadsNav(f.x1, cy, active == NavDownloads, ref hit);
             // a reward waiting in Challenges: a small red dot on its tab (the tab positions were just laid out above)
             if (Challenges.HasReward && active != NavChallenges) Rect(new Rect(pillX[NavChallenges] + pillW[NavChallenges] - U(13), cy - U(10), U(6), U(6)), Red, 999f);
         }
-        else if (caption != null)
-        {
-            string cs = Caps(caption); float cw = f.x1 - f.x0 - bw - U(30);
-            float sz = Fit(cs, Heavy, 8.5f, cw - U(24), 6.5f), tw = Width(cs, Heavy, sz) + U(24);
-            var pr = new Rect(f.x1 - tw, cy - U(13), tw, U(26));
-            Rect(pr, Chip, 999f);
-            Text(pr, cs, Heavy, sz, InkSub, TextAnchor.MiddleCenter);
-        }
+        else if (caption != null) MastCaption(f, cy, bw, caption);
         return hit;
+    }
+
+    // the grey caption pill at the right of a nav-less masthead (both wordmark sizes); bw = the wordmark's width
+    static void MastCaption(Frame f, float cy, float bw, string caption)
+    {
+        string cs = Caps(caption); float cw = f.x1 - f.x0 - bw - U(30);
+        float sz = Fit(cs, Heavy, 8.5f, cw - U(24), 6.5f), tw = Width(cs, Heavy, sz) + U(24);
+        var pr = new Rect(f.x1 - tw, cy - U(13), tw, U(26));
+        Rect(pr, Chip, 999f);
+        Text(pr, cs, Heavy, sz, InkSub, TextAnchor.MiddleCenter);
+    }
+
+    // ---- the Downloads button, left of the nav, while the Downloads list has anything (Core/Downloads.cs, MenuDownloads.cs):
+    // an arrow into a tray; a bar under it while one saves, a count while some wait, a green dot for one finished that
+    // the page has not shown yet. Nothing is drawn (one test) while the list is empty.
+    static readonly string[] BadgeNums = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "9+" };
+    static bool DownloadsShown(bool on) => on || Downloads.All.Count > 0;
+    static void DownloadsNav(float x1, float cy, bool on, ref int hit)
+    {
+        if (!DownloadsShown(on)) return;
+        float s = U(30), x = x1 - PillTabsWidth(NavNames, NavSize) - U(8) - s;
+        var r = new Rect(Mathf.Round(x), Mathf.Round(cy - s * 0.5f), s, s);
+        if (Press(new Rect(r.x - U(6), r.y - U(7), r.width + U(12), r.height + U(14)), true, out float p)) hit = NavDownloads;
+        if (Event.current.type != EventType.Repaint) return;
+        Rect(r, on ? Chosen : p > 0.01f ? ChipHi : Chip, 999f);
+        float t = Mathf.Max(1.5f, Mathf.Round(s * 0.07f)), cx = r.center.x;
+        Rect(new Rect(cx - t * 0.5f, r.y + s * 0.25f, t, s * 0.32f), Fg, 99f);                  // the stem
+        Icon(new Rect(cx - s * 0.18f, r.y + s * 0.37f, s * 0.36f, s * 0.32f), IconDown, Fg);   // the head
+        Rect(new Rect(cx - s * 0.19f, r.y + s * 0.70f, s * 0.38f, t), Fg, 99f);                  // the tray
+        var w = Downloads.Working;
+        if (w != null && w.state == Downloads.State.Running)
+        {
+            var bar = new Rect(r.x + U(4), r.yMax + U(3), r.width - U(8), Mathf.Max(2f, Mathf.Round(U(2.5f))));
+            Rect(bar, PaperTrack, 99f);
+            Rect(new Rect(bar.x, bar.y, Mathf.Max(bar.height, bar.width * Mathf.Clamp01(w.progress)), bar.height), Team, 99f);
+        }
+        int pend = Downloads.Pending;
+        if (pend > 0)
+        {
+            string n = BadgeNums[Mathf.Min(pend, 10)]; float bw = Mathf.Max(U(15), Width(n, Heavy, 7.5f) + U(8)), bh = U(15);
+            var b = new Rect(r.xMax - bw * 0.6f, r.y - U(4), bw, bh);
+            Rect(b, Team, 999f);
+            Text(b, n, Heavy, 7.5f, OnColor(Team), TextAnchor.MiddleCenter);
+        }
+        else if (Downloads.Unseen > 0) Rect(new Rect(r.xMax - U(9), r.y + U(1), U(8), U(8)), GoodInk, 999f);
     }
 
     // ---- a row of items in a dark grey pill, the chosen one a raised grey pill (that slides to a new choice); returns the item
@@ -853,7 +906,7 @@ public static class UiKit
     }
 
     // ---- the rating badges (Resources/Ui/UiBadges.png, 6x3 cells; Tools/UiIcons/build_badges.py): one shield family for the
-    // driver rating (cells 0-5: E D C B A A+), the safety rating (6-11: E D C B A S) and the ranked tiers (12-17). r is the
+    // driver rating (cells 0-5: E D C B A A+), the safety rating (6-11: S1 .. S6) and the ranked tiers (12-17). r is the
     // square the badge is drawn in; pips 1..3 = the step inside a grade (lit pips), -1 none (drawn when the badge is big enough)
     public const int BadgeDr = 0, BadgeSr = 6, BadgeRank = 12;
     static Texture2D badgeTex;

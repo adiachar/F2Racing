@@ -378,7 +378,7 @@ if (args.Length > 0 && args[0] == "grasscool")
         var parts = new List<string>();
         foreach (double gc in new[] { 0.0, new CarConfig().grassCool })
         {
-            var cfg = new CarConfig { grassCool = gc }; var car = new FormulaCar(cfg) { vx = 150 / 3.6, gear = 5 };
+            var cfg = new CarConfig { grassCool = gc }; if (Environment.GetEnvironmentVariable("GAME") == "1") cfg.tyreHeatCap *= TyreRules.HeatCapK; var car = new FormulaCar(cfg) { vx = 150 / 3.6, gear = 5 };
             car.tyreTF = car.tyreTR = cmp.opt; car.tyreSF = car.tyreSR = cmp.opt;
             var dg = SurfaceTable.Get(SurfaceType.Grass); var da = SurfaceTable.Get(SurfaceType.Asphalt);
             double K(FormulaCar f) { double g = f.tyreTF + cfg.tyreSurfGrip * (f.tyreSF - f.tyreTF), e = (g - cmp.opt) / cmp.window; return Math.Max(0.75, 1 - cfg.tyreLoss * e * e); }
@@ -388,7 +388,7 @@ if (args.Length > 0 && args[0] == "grasscool")
                 double t = i * H; bool grass = t >= 1 && t < 4;
                 for (int w = 0; w < 4; w++) { bool g = grass && (onGrass == 4 || w % 2 == 0); var d = g ? dg : da; car.SetWheelSurface(w, g ? SurfaceType.Grass : SurfaceType.Asphalt, d.mu, d.roll, d.bump); }
                 car.vx = 150 / 3.6; car.vy = 0; car.r = 0; car.Step(new CarInput(0, 0.5, 0), H);
-                if (i == 240 * 4 - 1 || i == 240 * 6 - 1 || i == 240 * 14 - 1) marks.Add($"{(i + 1) * H - 4:F0}s {car.tyreSF:F0}/{car.tyreTF:F0} C {Math.Round((K(car) - 1) * 100, 1) + 0.0:+0.0;-0.0;0.0}%");
+                if (i == 240 * 2 - 1 || i == 240 * 3 - 1 || i == 240 * 4 - 1 || i == 240 * 6 - 1 || i == 240 * 14 - 1) marks.Add($"{(i + 1) * H - 4:F0}s {car.tyreSF:F0}/{car.tyreTF:F0} C {Math.Round((K(car) - 1) * 100, 1) + 0.0:+0.0;-0.0;0.0}%");
             }
             parts.Add($"{(gc > 0 ? "on" : "off")}: {string.Join(", ", marks)}");
         }
@@ -734,6 +734,186 @@ if (args.Length > 0 && args[0] == "levels")
             if (deckDiff && dd * t.ds > 60 && !other) wrong++; // a bridge pair not split
         }
         Console.WriteLine($"  {def.id,-12} bridge {(hf.HasBridges ? "yes" : "no "),-3} pairs within 7 m on different levels: {cross,5}, wrong: {wrong}, two different parts of the lap come within {Math.Sqrt(minFar):F1} m");
+    }
+    return;
+}
+
+if (args.Length > 0 && args[0] == "weave")
+{
+    // Adi, Dec 12: does weaving (zig-zag) on the formation lap heat the front tyres? 20 s at 100 km/h from 60 C tyres:
+    // straight, a gentle weave, and a hard weave (full understeer), all classes.
+    foreach (int cls in new[] { 0, 1, 2 })
+    {
+        var parts = new List<string>();
+        foreach (var (lab, amp) in new[] { ("straight", 0.0), ("gentle weave", 0.25), ("hard weave", 1.0) })
+        {
+            var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.tyreStart = 60;
+            var car = new FormulaCar(c) { vx = 100 / 3.6 }; double sMax = 0;
+            for (int i = 0; i < 240 * 20; i++)
+            {
+                double st = amp * Math.Sin(2 * Math.PI * i * H / 2.0);
+                car.Step(new CarInput(st, car.vx < 100 / 3.6 ? 0.6 : 0.1, 0), H); sMax = Math.Max(sMax, car.tyreSF);
+            }
+            parts.Add($"{lab}: front surface up to {sMax:F0} C, inside {car.tyreTF:F0} C, rear inside {car.tyreTR:F0} C");
+        }
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {string.Join(" | ", parts)}");
+    }
+    return;
+}
+
+if (args.Length > 0 && args[0] == "wetsets")
+{
+    // Adi, Dec 13: do intermediates and wets grip well in the wet, clearly better than slicks, player and rivals?
+    // 3 laps per tyre set and weather with the game's tyre rules (TyreRules.Strong) and the game's wet grip
+    // (Weather.TrackFactor on the racing line and Weather.Aqua; the same numbers here, WETTAB= to try others):
+    // third lap, the tyres' temperature and what the temperature leaves of the grip, graining.
+    string id = Environment.GetEnvironmentVariable("CIRCUIT") ?? "monza";
+    double[,] tab = { { 1.00, 0.78, 0.86, 0.62 }, { 0.88, 0.84, 0.88, 0.72 }, { 0.78, 0.78, 0.79, 0.77 } };
+    if (Environment.GetEnvironmentVariable("WETTAB") is string wt) { var q = wt.Split(',').Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray(); for (int k = 0; k < 12; k++) tab[k / 4, k % 4] = q[k]; }
+    double[] from = { 130 / 3.6, 200 / 3.6, 290 / 3.6 };
+    double Aq(int kind, double v) { double d = v - from[kind]; return d <= 0 ? 0 : d >= 120 / 3.6 ? 0.35 : 0.35 * d / (120 / 3.6); }
+    var def = FormulaSim.Circuits.All.First(d => d.id == id); int ci = Array.IndexOf(FormulaSim.Circuits.All, def); var t = def.Build(); int N = t.N;
+    bool strong0 = TyreRules.Strong; TyreRules.Strong = Environment.GetEnvironmentVariable("STRONG") != "0";
+    foreach (int cls in (Environment.GetEnvironmentVariable("CLS") ?? "0,1,2").Split(',').Select(int.Parse))
+    {
+        var cc = CarConfig.ForClass(cls); cc.clA *= 0.36; cc.clAX *= 0.36; var line = RacingLine.Compute(t, cc);
+        foreach (int wx in new[] { 0, 1, 2 })
+        {
+            var parts = new List<string>();
+            foreach (int set in new[] { 0, 3, 4 })
+            {
+                int kind = set == 3 ? 1 : set == 4 ? 2 : 0;
+                double f = wx == 0 ? tab[kind, 0] : wx == 1 ? tab[kind, 2] : tab[kind, 3] * 0.94; // on the line (damp: dried; wet: WetLine)
+                var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; TyreRules.Apply(c, 2, TyreRules.Strong); TyreRules.Fit(c, set);
+                if (kind > 0 && wx == 0) { c.tyreLife *= kind == 1 ? 0.5 : 0.35; c.tyreHeatShare = kind == 1 ? 0.55 : 0.65; } // Weather.DryRunning (the player's car)
+                if (kind == 2 && wx == 1) { c.tyreLife *= 0.6; c.tyreHeatShare = 0.5; }
+                var tune = AiTuning.ForGame(ci, cls, 36); tune.grip *= f;
+                var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, tune);
+                d.Place(N - 30, line.off[N - 30]); double tt = 0; int st = 0, resets = 0, lastIdx = d.idx; double gMin = 9, gSum = 0; int gn = 0;
+                while (d.lap < 3 && tt < 900)
+                {
+                    if (st % 4 == 0)
+                    {
+                        d.Think(4 * H, tt, null, null, -1, 0); WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1);
+                        double aq = wx == 2 ? Aq(kind, Math.Abs(d.car.vx)) : 0;
+                        if (wx > 0 || kind > 0) for (int w = 0; w < 4; w++) d.car.wMu[w] *= f * (1 - (w < 2 ? aq : aq * 0.6));
+                    }
+                    d.car.Step(d.LastInput, H); st++; tt += H;
+                    if (d.lap == 2) { double g = Math.Min(d.car.gripF, d.car.gripR); gMin = Math.Min(gMin, g); gSum += g; gn++; }
+                }
+                parts.Add($"{(kind == 0 ? "slick" : kind == 1 ? "inter" : "wet  ")} {(d.lap >= 3 ? d.lastLap.ToString("F1") : "DNF"),6} s ({d.car.tyreTF:F0}/{d.car.tyreTR:F0} C, grip x{gSum / Math.Max(1, gn):F2}, grain {d.car.grainF * 100:F0} %, blisters {Math.Max(d.car.blistF, d.car.blistR) * 100:F0} %, wear {Math.Max(d.car.wearF, d.car.wearR) * 100:F0} %)");
+            }
+            Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {(wx == 0 ? "dry " : wx == 1 ? "damp" : "wet "),-4}: {string.Join(" | ", parts)}");
+        }
+    }
+    TyreRules.Strong = strong0;
+    return;
+}
+
+if (args.Length > 0 && args[0] == "tyreheat")
+{
+    // Adi, Dec 14: "my tyres stay at 60 to 70 for the whole race". A rival's 4 laps per class, slick and circuit with
+    // the game's tyre rules: the carcass temperature front / rear at the end, its hottest surface, and what the
+    // temperature leaves of the grip on the last lap (1 = in the window). HEATK=<class 0>,<1>,<2> scales the heat.
+    bool strong0 = TyreRules.Strong; TyreRules.Strong = true;
+    double[] hk = (Environment.GetEnvironmentVariable("HEATK") ?? "x").Split(',').Select(x => double.TryParse(x, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : double.NaN).ToArray();
+    string[] ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monza,suzuka,budapest,monaco").Split(',');
+    foreach (int cls in (Environment.GetEnvironmentVariable("CLS") ?? "0,1,2").Split(',').Select(int.Parse))
+    foreach (int set in new[] { 0, 1, 2 })
+    {
+        var parts = new List<string>();
+        foreach (string id in ids)
+        {
+            var def = FormulaSim.Circuits.All.First(d => d.id == id); int ci = Array.IndexOf(FormulaSim.Circuits.All, def); var t = def.Build(); int N = t.N;
+            var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; var line = RacingLine.Compute(t, c);
+            TyreRules.Apply(c, 2, true); TyreRules.Fit(c, set);
+            if (hk.Length == 3 && !double.IsNaN(hk[cls])) c.tyreHeatShare = TyreRules.HeatShare[set] * hk[cls];
+            var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, cls, 36));
+            d.Place(N - 30, line.off[N - 30]); double tt = 0, gSum = 0, sMax = 0; int st = 0, gn = 0;
+            while (d.lap < 4 && tt < 1200)
+            {
+                if (st % 4 == 0) { d.Think(4 * H, tt, null, null, -1, 0); WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); }
+                d.car.Step(d.LastInput, H); st++; tt += H;
+                if (d.lap == 3) { gSum += Math.Min(d.car.gripF, d.car.gripR) / CompoundTable.Get(c.compound).grip; gn++; sMax = Math.Max(sMax, Math.Max(d.car.tyreSF, d.car.tyreSR)); }
+            }
+            parts.Add($"{id} {d.car.tyreTF:F0}/{d.car.tyreTR:F0} C (surface to {sMax:F0}) grip x{gSum / Math.Max(1, gn):F2} lap {d.lastLap:F1}");
+        }
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {CompoundTable.Defs[set].name,-6} (best at {CompoundTable.Defs[set].opt:F0} C): {string.Join(" | ", parts)}");
+    }
+    TyreRules.Strong = strong0;
+    return;
+}
+
+if (args.Length > 0 && args[0] == "stints")
+{
+    // Adi, Dec 14: "in a 15 lap race we should be doing 3 pit stops ... each tyre its own advantages". A rival's stint
+    // per class and set from the blankets with the game's tyre rules at 36 % downforce: lap time / worse-axle wear % /
+    // carcass C front-rear per lap, until the tyre is gone. LAPS=15, CIRCUITS, CLS, WET=0|1|2 (sets I and W too),
+    // MULT=<x> (else Auto), LIFEK=a,b,c,d,e and HS=a,b,c,d,e override TyreRules.LifeK / HeatShare.
+    var inv = CultureInfo.InvariantCulture; bool strong0 = TyreRules.Strong; TyreRules.Strong = true;
+    if (Environment.GetEnvironmentVariable("LIFEK") is string lk) { var v = lk.Split(','); for (int k = 0; k < v.Length; k++) TyreRules.LifeK[k] = double.Parse(v[k], inv); }
+    if (Environment.GetEnvironmentVariable("HS") is string hs) { var v = hs.Split(','); for (int k = 0; k < v.Length; k++) TyreRules.HeatShare[k] = double.Parse(v[k], inv); }
+    if (Environment.GetEnvironmentVariable("HC") is string hcs) TyreRules.HeatCapK = double.Parse(hcs, inv);
+    int laps = int.Parse(Environment.GetEnvironmentVariable("LAPS") ?? "15"); int wx = int.Parse(Environment.GetEnvironmentVariable("WET") ?? "0");
+    string[] ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monza,suzuka").Split(',');
+    foreach (string id in ids)
+    {
+        var def = FormulaSim.Circuits.All.First(d => d.id == id); int ci = Array.IndexOf(FormulaSim.Circuits.All, def); var t = def.Build(); int N = t.N;
+        foreach (int cls in (Environment.GetEnvironmentVariable("CLS") ?? "0,1,2").Split(',').Select(int.Parse))
+        {
+            double mult = Environment.GetEnvironmentVariable("MULT") is string ms ? double.Parse(ms, inv) : TyreRules.Mult(TyreRules.Auto, laps, id, cls);
+            Console.WriteLine($"{id} {CarConfig.ClassNames[cls]} {laps} laps, wear x{mult:F1}{(wx == 0 ? "" : wx == 1 ? ", damp" : ", wet")}: lap s / wear % / front-rear C");
+            foreach (int set in wx == 0 ? new[] { 0, 1, 2 } : new[] { 0, 3, 4 })
+            {
+                var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; var line = RacingLine.Compute(t, c);
+                if (Environment.GetEnvironmentVariable("FUEL") == null) c.fuelFlow = 0; TyreRules.Apply(c, mult, true); TyreRules.Fit(c, set);
+                var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, cls, 36));
+                d.tyreSet = set; d.Place(N - 30, line.off[N - 30], line.speed[N - 30] * 0.7); double tt = 0; int st = 0, seen = d.lap, cliff = 0; var sb = new System.Text.StringBuilder(); double sum = 0; int n = 0;
+                while (tt < 2400)
+                {
+                    if (st % 4 == 0)
+                    {
+                        d.Think(4 * H, tt, null, null, -1, 0); WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1);
+                        if (d.lap != seen)
+                        {
+                            double w = Math.Max(d.car.wearF, d.car.wearR);
+                            if (seen >= 1) { sb.Append($"  {d.lastLap:F1}/{w * 100:F0}/{d.car.tyreTF:F0}-{d.car.tyreTR:F0}/f{d.car.fuelLastLap:F2}kg"); if (cliff == 0) { if (w >= TyreStrategy.CliffWear) cliff = seen; else { sum += d.lastLap; n++; } } }
+                            seen = d.lap; if (w > 0.95 || seen > 12) break;
+                        }
+                    }
+                    d.car.Step(d.LastInput, H); st++; tt += H;
+                }
+                Console.WriteLine($"  {TyreSets.Letter[set]} cliff on lap {cliff}, mean before it {sum / Math.Max(1, n):F2} s:{sb}");
+            }
+        }
+    }
+    TyreRules.Strong = strong0;
+    return;
+}
+
+if (args.Length > 0 && args[0] == "deadtyre")
+{
+    // Adi, Dec 17: a tyre worn to the cords fails (CarConfig.deadPunctDist). Monza, damage on, both axles at wear 1:
+    // metres to the first puncture over 12 seeds, and which tyre went; with wear 0.97 none in 10 km.
+    var def = FormulaSim.Circuits.All.First(d => d.id == "monza"); int ci = Array.IndexOf(FormulaSim.Circuits.All, def); var t = def.Build(); int N = t.N;
+    foreach (double w0 in new[] { 1.0, 0.97 })
+    {
+        var parts = new List<string>();
+        for (int seed = 1; seed <= 12; seed++)
+        {
+            var c = CarConfig.ForClass(0); c.clA *= 0.36; c.clAX *= 0.36; c.damage = true; c.fuel = false; var line = RacingLine.Compute(t, c);
+            var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, 0, 36), 1, seed);
+            d.Place(N - 30, line.off[N - 30], line.speed[N - 30] * 0.7); double tt = 0, dist = 0; int st = 0;
+            while (dist < 10000 && !d.car.damage.Punctured)
+            {
+                d.car.wearF = d.car.wearR = w0;
+                if (st % 4 == 0) { d.Think(4 * H, tt, null, null, -1, 0); WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); }
+                d.car.Step(d.LastInput, H); st++; tt += H; dist += Math.Sqrt(d.car.vx * d.car.vx + d.car.vy * d.car.vy) * H;
+            }
+            int wp = -1; for (int w = 0; w < 4; w++) if (d.car.damage.Punct(w) > 0) wp = w;
+            parts.Add(wp < 0 ? "none" : $"{dist:F0} m {(new[] { "FL", "FR", "RL", "RR" })[wp]}");
+        }
+        Console.WriteLine($"  wear {w0 * 100:F0} %: {string.Join(", ", parts)}");
     }
     return;
 }
@@ -2970,14 +3150,14 @@ if (args.Length > 1 && args[0] == "race" && args[1] == "strat")
             {
                 double m = auto ? TyreRules.Mult(TyreRules.Auto, laps, id) : mx;
                 var plans = new List<string>(); var stops = new int[4];
-                for (int k = 0; k < 10; k++) { var st = new TyreStrategy(k + 1, id); st.Plan(laps, 0, id, line.lapTime, TyreStrategy.BaseSoftRate(id) * m); plans.Add(st.Describe()); stops[Math.Min(3, st.StopsPlanned)]++; }
+                for (int k = 0; k < 10; k++) { var st = new TyreStrategy(k + 1, id); st.Plan(laps, 0, id, line.lapTime, TyreStrategy.BaseSoftRate(id) * m * TyreRules.PlanWear * TyreRules.ClassWear[0]); plans.Add(st.Describe()); stops[Math.Min(3, st.StopsPlanned)]++; }
                 Console.WriteLine($"{id,-7} {laps,2} laps x{m,4:F1} (S/M/H ~{TyreRules.LifeLaps(0, m, id):F0}/{TyreRules.LifeLaps(1, m, id):F0}/{TyreRules.LifeLaps(2, m, id):F0} laps): stops 0/1/2/3+ = {stops[0]}/{stops[1]}/{stops[2]}/{stops[3]}  e.g. {string.Join(" | ", plans.Take(5))}");
             }
         }
         foreach (var id in new[] { "monza", "suzuka" })
         {
             int ti = Array.FindIndex(FormulaSim.Circuits.All, d => d.id == id); var t = tracks[ti]; var line = RacingLine.Compute(t, new CarConfig());
-            int n = 10, laps = 10; double m = auto ? TyreRules.Mult(TyreRules.Auto, laps, id) : mx;
+            int n = 10, laps = int.Parse(Environment.GetEnvironmentVariable("LAPS") ?? "10"); TyreRules.CarWear = TyreRules.ClassWear[0]; double m = auto ? TyreRules.Mult(TyreRules.Auto, laps, id) : mx;
             var ds = new List<AiDriver>(); var rcs = new RaceControl(t, line, 5) { totalLaps = laps }; rcs.Init(n);
             for (int k = 0; k < n; k++)
             {
@@ -3173,7 +3353,7 @@ if (args.Length > 0 && args[0] == "traffic")
                 for (int k = 0; k < m; k++)
                 {
                     var d = C(k);
-                    if (d.recovered) { tl.resets++; lastReset[k] = time; if (k == n) tl.plResets++; }
+                    if (d.recovered) { tl.resets++; lastReset[k] = time; if (k == n) tl.plResets++; if (Environment.GetEnvironmentVariable("RESETLOG") == "1") Console.WriteLine($"      RESET {d.who.name} at {(d.idx >= 0 ? t.pts[d.idx].s : -1):F0} m, t {time:F1} s"); }
                     if (d.idx >= 0) Traffic.Wall(d.car, t.pts[d.idx], d.lateral, wall);
                     if (offHist != null && k < n && d.idx >= 0 && (steps / 4) % 15 == 0) { var hq = offHist[k]; hq.Enqueue($"t{time:F1} v{Math.Sqrt(d.car.vx * d.car.vx + d.car.vy * d.car.vy) * 3.6:F0} tg{d.target * 3.6:F0} ln{line.speed[d.idx] * 3.6:F0} dev{d.lateral - line.off[d.idx]:F1} b{Math.Atan2(d.car.vy, Math.Max(5, d.car.vx)) * 57.3:F0} br{d.LastInput.brake:F1} th{d.LastInput.throttle:F1} {(d.car.boostActive ? "B" : "")}{(d.car.otActive ? "O" : "")} m{d.CraftMode} L{d.offLaneS:F1} {System.Text.RegularExpressions.Regex.Match(Dbg(d), "path.*?/[-0-9.]+").Value} k{line.curv[d.idx] * 1000:F0} lo{line.off[d.idx]:F1}"); if (hq.Count > 36) hq.Dequeue(); }
                     if (offHist != null && Environment.GetEnvironmentVariable("OFFLOG") == "3" && k < n && d.offLaneS - offLprev[k] > 0.5) { offLprev[k] = d.offLaneS + 5; Console.WriteLine($"      ARC {d.who.name}\n        " + string.Join(" | ", offHist[k])); }
@@ -4348,7 +4528,7 @@ Console.WriteLine($"  worst {worstPos:E2} m at {worstAt}; {(worstPos < 1e-3 ? "M
 }
 
 // real circuits
-foreach (var (nm, data, w) in new[] { ("Monaco", TrackData.Monaco, TrackData.MonacoWidth), ("Spa", TrackData.Spa, TrackData.SpaWidth) })
+foreach (var (nm, data, w) in new[] { ("Monaco", TrackData.Monaco, TrackData.MonacoWidth) }) // (the real Spa outline went with its layout, Dec 17)
 {
     var t = Track.FromLonLat(data, w); double minR = double.MaxValue; var bb = t.Bounds();
     foreach (var p in t.pts) if (Math.Abs(p.curv) > 1e-6) minR = Math.Min(minR, 1 / Math.Abs(p.curv));
