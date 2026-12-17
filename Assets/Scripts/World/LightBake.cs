@@ -24,6 +24,10 @@ public static class LightBake
     public static Light CarSun;
     public const int CarLayer = 4;
     static float[] roof; static int nx, nz; static float x0, z0, cell, maxH;
+    // the roof map without the foliage (card, model and far tree-line trees), for RealWorld's far land twin only
+    // (EnvRealLandLod, past LandLodDist): its 16-32 m triangles turned each tree shadow into a big dark star, and from
+    // the air (drone shots, overview) the trees are culled out there while those blobs stayed. Load time only (Apply).
+    static float[] roofNT, roofR; static bool treeOcc;
     static Vector3 toSun; static Vector2 sunDir; static float sunSlope;
     static Shader shader;
     static readonly Color LampCol = new Color(0.55f, 0.45f, 0.3f);
@@ -58,6 +62,7 @@ public static class LightBake
         x0 = (float)bb.minX - M; z0 = (float)bb.minY - M;
         nx = Mathf.CeilToInt(((float)(bb.maxX - bb.minX) + 2 * M) / cell) + 1; nz = Mathf.CeilToInt(((float)(bb.maxY - bb.minY) + 2 * M) / cell) + 1;
         roof = new float[nx * nz]; for (int i = 0; i < roof.Length; i++) roof[i] = -1e6f;
+        roofNT = (float[])roof.Clone(); roofR = roof; treeOcc = false;
         maxH = -1e6f;
         toSun = towardsSun.normalized;
         float hl = Mathf.Sqrt(toSun.x * toSun.x + toSun.z * toSun.z);
@@ -74,12 +79,13 @@ public static class LightBake
         int i = (int)((x - x0) / cell), j = (int)((z - z0) / cell);
         if (i < 0 || j < 0 || i >= nx || j >= nz) return;
         int k = j * nx + i; if (y > roof[k]) { roof[k] = y; if (y > maxH) maxH = y; }
+        if (!treeOcc && roofNT != null && y > roofNT[k]) roofNT[k] = y;
     }
     static float Roof(float x, float z)
     {
         int i = (int)((x - x0) / cell), j = (int)((z - z0) / cell);
         if (i < 0 || j < 0 || i >= nx || j >= nz) return -1e6f;
-        return roof[j * nx + i];
+        return roofR[j * nx + i];
     }
 
     // draw everything under root into the roof map
@@ -94,19 +100,23 @@ public static class LightBake
                 // placed objects (trees, cones): a round footprint at most of their height
                 var r = mf.GetComponent<Renderer>(); if (r == null) continue;
                 var b = r.bounds; if (b.size.y < 1.5f || b.size.x > 30f) continue;
+                treeOcc = true; // (placed objects: trees mostly)
                 float rx = b.extents.x, rz = b.extents.z;
                 for (float z = b.min.z; z <= b.max.z; z += cell * 0.5f) for (float x = b.min.x; x <= b.max.x; x += cell * 0.5f)
                 {
                     float ux = (x - b.center.x) / Mathf.Max(rx, 0.01f), uz = (z - b.center.z) / Mathf.Max(rz, 0.01f);
                     if (ux * ux + uz * uz <= 1) Put(x, z, b.min.y + b.size.y * 0.85f);
                 }
+                treeOcc = false;
                 continue;
             }
-            if (mf.name == "Trees") { TreeCards(mesh.vertices, mesh.uv); continue; }
+            if (mf.name == "Trees") { treeOcc = true; TreeCards(mesh.vertices, mesh.uv); treeOcc = false; continue; }
             if (mf.name == "EnvRealLandLod") continue; // (RealWorld's far twin of a land tile: the same ground, coarser)
             var v = mesh.vertices; var t = mesh.triangles;
+            treeOcc = mf.name == "EnvFarTrees"; // (the far tree-line strips: foliage too)
             if (mf.name == "EnvModelTrees")
             {
+                treeOcc = true;
                 // (the knee-high undergrowth cards in the model trees' chunks are no roofs: left out of the map)
                 var uv = mesh.uv;
                 for (int k = 0; k + 2 < t.Length; k += 3)
@@ -114,7 +124,9 @@ public static class LightBake
                 continue;
             }
             for (int k = 0; k + 2 < t.Length; k += 3) Occluder(v[t[k]], v[t[k + 1]], v[t[k + 2]]);
+            treeOcc = false;
         }
+        treeOcc = true; // (the model trees below)
         // GPU-instanced model trees and shrubs (ModelInstancing.cs): the same triangles the merged meshes had, world space
         var mi = ModelInstancing.ForRoot(root); if (mi != null) mi.AddOccluders();
         // model trees (ModelLib.cs): the far ones are two upright impostor cards, thin lines in this map; give every one
@@ -125,6 +137,7 @@ public static class LightBake
             for (float z = f.z - rad; z <= f.z + rad; z += cell * 0.5f) for (float x = f.x - rad; x <= f.x + rad; x += cell * 0.5f)
                 if ((x - f.x) * (x - f.x) + (z - f.z) * (z - f.z) <= rad * rad) Put(x, z, h);
         }
+        treeOcc = false;
     }
     // one world triangle into the roof map: its edges, and its inside (roofs, ground)
     public static void Occluder(Vector3 a, Vector3 b, Vector3 c)
@@ -143,6 +156,7 @@ public static class LightBake
             if (wa < 0 || wb < 0 || wc < 0) continue;
             float y = wa * a.y + wb * b.y + wc * c.y; int q = j * nx + i;
             if (y > roof[q]) { roof[q] = y; if (y > maxH) maxH = y; }
+            if (!treeOcc && roofNT != null && y > roofNT[q]) roofNT[q] = y;
         }
     }
 
@@ -324,6 +338,7 @@ public static class LightBake
             // load time: the bake of one vertex only reads (the roof map, the height field, the track, the lamps) and
             // writes its own colour, so big meshes are baked in parallel chunks (pure math, no Unity API off the main
             // thread; mesh.colors is set below on the main thread). Each chunk starts its Nearest() search afresh.
+            roofR = mn == "EnvRealLandLod" && roofNT != null ? roofNT : roof; // (the far land twin: no tree shadows)
             if (cards) col = BakeCards(v, n, cuv, foliage, ref hint, ref hint2);
             else if (v.Length >= 2 * BakeChunk)
                 FormulaSim.Par.For(0, (v.Length + BakeChunk - 1) / BakeChunk, ch =>
@@ -333,7 +348,7 @@ public static class LightBake
                 });
             else
                 for (int i = 0; i < v.Length; i++) col[i] = BakeVertex(i, v, n, hasN, groundShade, foliage, cards, ref hint, ref hint2, obj, land);
-            mesh.colors = col; verts += v.Length;
+            mesh.colors = col; verts += v.Length; roofR = roof;
             // explicit (0, 0) track coordinates on the land, so Ground.cginc's woods test (lat < 0.5) never reads an
             // unbound attribute (an unbound TEXCOORD3 read back as garbage on the verges, gap list item 2)
             if (land && mesh.uv3.Length == 0) mesh.SetUVs(2, new Vector2[v.Length]);
@@ -341,6 +356,7 @@ public static class LightBake
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
         }
         // GPU-instanced model trees and shrubs (ModelInstancing.cs): every instance vertex lit exactly like the merged meshes
+        roofNT = null; roofR = roof; // (the cars' light at run time reads the full map)
         var mi = ModelInstancing.ForRoot(root); if (mi != null) verts += mi.Bake();
         if (night && lamps != null) BuildPosts(root.transform);
         Debug.Log("LightBake: " + verts + " vertices in " + sw.ElapsedMilliseconds + " ms (" + System.Environment.ProcessorCount + " cores)");

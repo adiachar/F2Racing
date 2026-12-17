@@ -6,9 +6,10 @@
 //    rubber laid on the racing line turns slick, so wheels on it grip WetLine (6 %) less than a car width off it
 //    (Adi, Dec 7, from a sim racer's video: the rough track off the line bites better in the rain);
 //  * aquaplaning in the wet (Aqua): above a speed that depends on the tread, the tyres ride on the water;
-//  * the tyre sets: the three slick compounds of CompoundTable plus Intermediate and Wet. While CompoundTable has
-//    only the slicks, an Intermediate or Wet runs on the Soft compound's temperature and wear model, and its
-//    grip comes from the table below (the tyre's weather factor relative to a dry slick).
+//  * the tyre sets: the three slick compounds of CompoundTable plus Intermediate and Wet. Since Dec 14 CompoundTable
+//    has both (their own colder temperature window: 70 and 60 C against the Soft's 95; before, they ran on the Soft's
+//    and lost up to a quarter of their grip to cold in the rain). Their grip against a slick comes from the table
+//    below (the tyre's weather factor relative to a dry slick).
 //
 // Grip factors (share of a dry slick's grip on dry asphalt):
 //   tyre          Dry    Damp (off line / dry line)   Wet
