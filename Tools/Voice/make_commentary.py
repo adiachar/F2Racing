@@ -87,7 +87,7 @@ def process(raw, spk, e, rise):
     return booth(excite(raw, shift, rng, rise, 0.95 if lead else 1.0), e)
 
 
-def build(todo, takes, out):
+def build(todo, takes, out, marks=()):
     names = [t[0] for t in todo]
     clips, blobs = {}, {}
     for name, spk, text, speed, e, rise in todo:
@@ -97,12 +97,25 @@ def build(todo, takes, out):
     for nm in names:
         b = blobs[nm]; n = len(clips[nm]); off = len(data); data += b
         nb = nm.encode("ascii"); head += struct.pack("<B", len(nb)) + nb + struct.pack("<ii", n, off)
+    for nm, n in marks:  # markers: a number in the sample count, no audio (never played)
+        nb = nm.encode("ascii"); head += struct.pack("<B", len(nb)) + nb + struct.pack("<ii", n, 0)
+    head[8:12] = struct.pack("<i", len(names) + len(marks))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "wb") as f: f.write(head + data)
     secs = sum(len(c) for c in clips.values()) / OUT_SR
     longest = max(names, key=lambda k: len(clips[k]))
     print(f"{out}: {len(names)} clips, {secs:.0f} s, {(len(head) + len(data)) / 1024:.0f} kB; longest {longest} {len(clips[longest]) / OUT_SR:.2f} s")
     return {nm: mr.adpcm_decode(blobs[nm], len(clips[nm])) for nm in names}
+
+
+def circuit_layout(src, cid):
+    """CircuitDef.layout of circuit cid, read from Circuit.cs (its definition: `id = "cid"` or `Tum("cid"`, up to the ';')."""
+    import re
+    m = re.search(r'(id = "%s"|Tum\("%s")' % (cid, cid), src)
+    assert m, f"circuit {cid} not found in Circuit.cs"
+    stmt = src[m.start():src.index(";", m.start())]
+    l = re.search(r"layout\s*[:=]\s*(\d+)", stmt)
+    return int(l.group(1)) if l else 0
 
 
 def sequence(dec, seq, path):
@@ -121,13 +134,16 @@ def main():
     a = ap.parse_args()
 
     if a.tour:
+        src = open(os.path.join(HERE, "..", "..", "Assets", "Scripts", "Physics", "Circuit.cs"), encoding="utf-8").read()
         for cid in TRACK_TOUR:
-            todo = tour_lines(cid)
+            layout = circuit_layout(src, cid)
+            todo = tour_lines(cid, layout)
+            print(f"{cid}: layout {layout}" + ("" if len(todo) > 1 else "  (no facts for this layout: history only)"))
             # synthesised under names of their own (the cache and the takes are shared), packed under the game's names
             uniq = [(t[0] + "_" + cid,) + t[1:] for t in todo]
             takes = synth_all(a.models, a.cache, uniq)
             takes = {t[0]: takes[t[0] + "_" + cid] for t in todo}
-            dec = build(todo, takes, os.path.join(a.out, f"track_{cid}.bytes"))
+            dec = build(todo, takes, os.path.join(a.out, f"track_{cid}.bytes"), marks=[("tour_layout", layout)])
             for nm, y in dec.items():  # Commentary.cs plays at most 8.8 s of a clip (MaxLen)
                 assert len(y) <= 8.6 * OUT_SR, f"{cid} {nm}: {len(y) / OUT_SR:.2f} s, too long (8.6 s at most)"
             if a.preview:

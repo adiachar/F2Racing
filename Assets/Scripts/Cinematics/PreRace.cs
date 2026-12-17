@@ -1386,25 +1386,24 @@ public partial class GameManager
             if (farWas > 0f && g.cam != null && g.cam.farClipPlane != farWas) g.cam.farClipPlane = farWas;
         }
 
-        // the circuit's year (what happened then: opened, its first race) and its nickname (the caption over T3; the
-        // commentators tell the rest). Checked: Monaco's first Grand Prix 1929; Spa's first motorcycle race 1921, first car
-        // race 1922; Monza 1922; Silverstone's first race (on the runways) 1948; Suzuka 1962; Austin 2012; the Hungaroring
-        // March 1986; Catalunya 1991; the Osterreichring 1969; Zandvoort 1948.
+        // the circuit's year (its first race / its opening) and its nickname: the caption over T3, in the game's own history
+        // (Adi, Dec 17: "game's own history + true facts"; about the place, so it holds for any layout there). The
+        // commentators tell the rest: keep in step with Tools/Voice/commentary_lines.py TRACK_TOUR.
         static void CircuitLore(string id, out string label, out string year, out string nick)
         {
             label = "Opened"; year = null; nick = null;
             switch (id)
             {
-                case "monaco": label = "First Grand Prix"; year = "1929"; nick = "The jewel of the season"; break;
-                case "spa": label = "First car race"; year = "1922"; nick = "Through the Ardennes forest"; break;
+                case "monaco": label = "First race"; year = "1929"; nick = "The jewel of the season"; break;
+                case "spa": label = "First race"; year = "1922"; nick = "Born on the forest roads"; break;
                 case "monza": year = "1922"; nick = "The temple of speed"; break;
                 case "silverstone": label = "First race"; year = "1948"; nick = "Where the championship began"; break;
-                case "suzuka": year = "1962"; nick = "The figure of eight"; break;
-                case "austin": year = "2012"; nick = "Up the hill to turn one"; break;
+                case "suzuka": year = "1962"; nick = "Born as a test track"; break;
+                case "austin": year = "2012"; nick = "Racing under the Texas sun"; break;
                 case "budapest": year = "1986"; nick = "Built in eight months"; break;
                 case "catalunya": year = "1991"; nick = "Every team's testing ground"; break;
-                case "spielberg": year = "1969"; nick = "High in the Styrian mountains"; break;
-                case "zandvoort": year = "1948"; nick = "The roller coaster in the dunes"; break;
+                case "spielberg": label = "First race"; year = "1969"; nick = "High in the Styrian mountains"; break;
+                case "zandvoort": label = "First race"; year = "1948"; nick = "Racing by the North Sea"; break;
             }
         }
 

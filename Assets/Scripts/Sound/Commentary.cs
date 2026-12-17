@@ -80,6 +80,7 @@ public partial class Commentary : MonoBehaviour
         public string circuit, pole, second;                 // circuit id (Circuits.All), pole sitter's name (null = the player), P2's (null = the player / none)
         public bool rival, viktor, full, tour;               // career nemesis in the field / Viktor (Premier) / Race start Full / the circuit tour plays
         public int tod, mode, cls, champ;                    // TimeOfDay.Kind built / 0 quick 1 weekend 2 career / car class / career standing (0 = say nothing)
+        public int layout;                                   // the circuit's road (CircuitDef.layout): the tour's fact is said only for the road it was written for
     }
 
     // ---------------------------------------------------------------- the pack (IMA ADPCM, see make_commentary.py)
@@ -175,8 +176,14 @@ public partial class Commentary : MonoBehaviour
         if (Mode == ModeFull && !racePack) racePack = LoadPack("Commentary/race", 1); // (once, the first race with "Full race")
         string cid = s.circuit;
         // the circuit tour's pack: this circuit's, loaded once for it (a missing one: no tour lines, the old ones never play)
-        if (s.tour && cid != null && cid != tourCid) { tourCid = cid; tourPack = LoadPack("Commentary/track_" + cid, 2); if (!tourPack) pack[2] = null; }
+        if (s.tour && cid != null && cid != tourCid)
+        {
+            int mk = Clip("tour_layout"); if (mk >= 0) clipLen[mk] = -1; // (the last pack's marker never vouches for this one)
+            tourCid = cid; tourPack = LoadPack("Commentary/track_" + cid, 2); if (!tourPack) pack[2] = null;
+        }
         bool tour = s.tour && cid != null && cid == tourCid && tourPack;
+        // the fact is about the road: said only if the pack was made for this layout (a new road: the history alone)
+        int lay = Clip("tour_layout"); bool tourFact = tour && lay >= 0 && clipLen[lay] == s.layout;
         bool front = s.slot <= 2, mid = s.slot <= 9, wet = s.weather > 0;
         // phase moments first (they cut ahead of the introduction as their phase begins)
         var lights = Add(Pick("lights_a", "lights_b", "lights_a"), PGrid, PGrid, false, 0.25f); if (lights != null) lights.until = 1.3f;
@@ -198,11 +205,11 @@ public partial class Commentary : MonoBehaviour
         if (tour)
         {
             var th = AddTour("tour_hist", false, oi);
-            AddTour("tour_fact", true, th != null ? script.Count - 1 : oi);
+            if (tourFact) AddTour("tour_fact", true, th != null ? script.Count - 1 : oi);
         }
         Add((s.mode == 2 ? "mode_career_" : s.mode == 1 ? "mode_weekend_" : "mode_quick_") + s.cls, PIntro, PForm, false, 0f, oi);
         if (s.champ >= 1 && s.champ <= 3) Add("champ_p" + s.champ, PIntro, PForm, false, 0f, oi);
-        if (s.full && cid != null && !tour) Add("circ_" + cid, PIntro, PForm, true, 0f, oi); // (the tour's fact says it)
+        if (s.full && cid != null && !tourFact) Add("circ_" + cid, PIntro, PForm, true, 0f, oi); // (the tour's fact says it)
         // the front row, then the player
         if (s.pole == null) Add("pole_you", PIntro, PForm, false, 0f, oi);
         else Add("pole_" + Key(s.pole), PIntro, PForm, false, 0f, oi);
@@ -456,6 +463,7 @@ public partial class GameManager
     {
         s.laps = raceLaps; s.slot = playerSlot; s.cars = rivals.Count + 1; s.weather = Weather.Index;
         s.circuit = mapIdx >= 0 && mapIdx < Circuits.All.Length && Circuits.All[mapIdx].id != "test" ? Circuits.All[mapIdx].id : null;
+        s.layout = s.circuit != null ? Circuits.All[mapIdx].layout : 0;
         s.pole = playerSlot == 0 || rivals.Count == 0 ? null : rivals[0].who.name;
         s.second = playerSlot == 1 ? null : rivals.Count > (playerSlot == 0 ? 0 : 1) ? rivals[playerSlot == 0 ? 0 : 1].who.name : null; // (rival k is in the k-th free slot)
         s.full = intro != null ? intro.Full : preRaceIdx == 0;

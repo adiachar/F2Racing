@@ -32,30 +32,43 @@ CIRCUIT_FLAVOUR = {
 }
 
 # the circuit tour before the start (PreRace.cs T1-T4; Adi, Dec 17: "the commentator talks about the track's history and
-# other facts"): per circuit, the lead on its history (tour_hist), then the expert on what makes it hard (tour_fact).
-# One small pack per circuit (Resources/Commentary/track_<id>.bytes, loaded only for that circuit's start). Real places
-# and years, fact-checked Dec 17 (no circuit's real name: the game's own names are spoken elsewhere).
+# other facts"; Adi chose "the game's own history + true facts"): per circuit the lead on its history in the game's world
+# (tour_hist: about the place, never the road, so it holds for any layout there; the year and nickname match
+# PreRace.CircuitLore's caption), then the expert on the road itself (tour_fact), true for the layout the game has:
+# "facts" by CircuitDef.layout (0 the first road, 1 the game's own that replaced it, Tools/TrackLayouts). Numbers are the
+# game's: the lap length (Track.length), the turns (MenuUI.Turns, as the menu shows them), longest straight (radius over
+# 600 m) and height from the track data (checked Dec 17). The pack records the layout it was made for ("tour_layout"):
+# a road changed without new lines here keeps its history but drops the fact (Commentary.cs). A new layout on main: add
+# its facts here and run  python3 make_commentary.py --tour  (it reads each circuit's layout from Circuit.cs).
 TRACK_TOUR = {
-    "monaco": ("Grand Prix cars first raced through these harbour streets in nineteen twenty-nine, and it's still the jewel of the season.",
-               "The slowest lap of the year, and the hardest. Touch a barrier here and your race is over, and overtaking is almost impossible."),
-    "spa": ("The original circuit here was fifteen kilometres of public roads through the Ardennes. The first car race was in nineteen twenty-two.",
-            "The climb out of the valley, flat out and blind over the top, takes real courage. And it can rain on one part of the lap but not another."),
-    "monza": ("Built in a royal park in nineteen twenty-two, it's one of the oldest circuits in the world. The old banking still stands in the trees.",
-              "Around eighty percent of the lap is flat out. The fastest circuit of the year: low wings, slipstreams, and huge braking into the first chicane."),
-    "silverstone": ("A wartime airfield. Racing began here in nineteen forty-eight, and two years later, it hosted the first ever world championship Grand Prix.",
-                    "The high-speed sweeps through the middle of the lap are where the best cars, and the bravest drivers, make the difference."),
-    "suzuka": ("Built as a test track in nineteen sixty-two. It's the only figure of eight on the calendar: the lap crosses over itself on a bridge.",
-               "The esses in the first sector need a perfect rhythm. Miss one apex, and you lose the whole sequence."),
-    "austin": ("One of the newest circuits on the calendar, opened in twenty twelve. Some of its corners were inspired by the great tracks of the world.",
-               "That climb to turn one is so steep the drivers brake for an apex they can't see. Expect drama on the opening lap."),
-    "budapest": ("Built in just eight months, it opened in nineteen eighty-six, and that summer it held the first Grand Prix ever run behind the Iron Curtain.",
-                 "Twisty, bumpy and often dusty. They call it Monaco without the barriers, and overtaking is so hard."),
-    "catalunya": ("Opened in nineteen ninety-one, north of Barcelona. Every team knows this place inside out from testing.",
-                  "A long main straight, then a mix of fast and slow corners. If a car works here, it works everywhere."),
-    "spielberg": ("High in the Styrian mountains. It first opened in nineteen sixty-nine, as one of the fastest circuits in the world.",
-                  "Only ten corners, and one of the shortest laps of the year, with big climbs, and three heavy stops made for overtaking."),
-    "zandvoort": ("Carved through the sand dunes on the North Sea coast, it opened in nineteen forty-eight. A true classic.",
-                  "Two steeply banked corners, a roller coaster through the dunes, and the sea wind can blow sand across the track."),
+    "monaco": {"hist": "Racing cars first ran through these harbour streets in nineteen twenty-nine, and it's still the jewel of the season.",
+               "facts": {0: "Three point three kilometres, nineteen turns, and barriers everywhere. The slowest lap of the year, and the hardest place to pass."}},
+    "spa": {"hist": "Racing in this forest began in nineteen twenty-two, on closed public roads through the trees.",
+            "facts": {0: "Seven kilometres, the longest lap of the year, and a hundred metres of climb from the bottom of the valley to the top.",
+                      1: "Seven kilometres, the longest lap of the year. Fast sweepers through the forest, two hairpins on the hilltops, and a long run back down."}},
+    "monza": {"hist": "Built in a royal park in nineteen twenty-two. The old banked oval from those days still stands in the trees.",
+              "facts": {0: "The fastest lap of the year. Only eleven turns, and a straight of almost one point two kilometres. It's all about the slipstream.",
+                        1: "The fastest lap of the year. Long flat-out straights, chicanes to brake for, and fast sweeping corners. It's all about the slipstream."}},
+    "silverstone": {"hist": "A wartime airfield, first raced on in nineteen forty-eight. The championship's very first Grand Prix was held right here.",
+                    "facts": {0: "Five point nine kilometres and eighteen turns, nearly flat, with fast, open corners where a great car really shines.",
+                              1: "Five point nine kilometres, nearly flat. Snaking esses, a tight hairpin, and a long, fast loop at the far end."}},
+    "suzuka": {"hist": "Built as a car maker's test track in nineteen sixty-two. The fans here are some of the most loyal in the world.",
+               "facts": {0: "The only figure of eight of the year: the lap crosses over itself on a bridge. Five point eight kilometres, and eighteen turns.",
+                         1: "Five point eight kilometres. A long straight, a twisty loop on one side of the hill, then fast esses and a hairpin on the other."}},
+    "austin": {"hist": "The newest circuit on the calendar, opened in twenty twelve, bringing Grand Prix racing back to Texas.",
+               "facts": {0: "Five and a half kilometres and twenty turns, with a steep climb to the first corner, and a back straight over a kilometre long.",
+                         1: "Five and a half kilometres. A hairpin right after the start, long fast straights, and a tight, twisty section in the middle."}},
+    "budapest": {"hist": "Built in eight months in nineteen eighty-six, for the first Grand Prix ever run behind the Iron Curtain.",
+                 "facts": {0: "Four point four kilometres and fourteen turns, one after the other. Hot, dusty and twisty, with almost nowhere to rest.",
+                           1: "Four point four kilometres, twisty and technical. Hairpins at both ends, and only one long straight to pass on."}},
+    "catalunya": {"hist": "Opened in nineteen ninety-one, north of Barcelona. Every team knows this place inside out from winter testing.",
+                  "facts": {0: "Four point seven kilometres, fourteen turns, and a main straight of almost a kilometre. If a car works here, it works everywhere.",
+                            1: "Four point seven kilometres. A long main straight, a snaking middle sector, and a tight hairpin at the far end."}},
+    "spielberg": {"hist": "High in the Styrian mountains, racing here began in nineteen sixty-nine, on one of the fastest circuits ever built.",
+                  "facts": {0: "Only ten turns, and one of the shortest laps of the year, with sixty metres of climb, and heavy braking made for overtaking.",
+                            1: "One of the shortest laps of the year. Long uphill straights, two hairpins, and a quick chicane in the middle."}},
+    "zandvoort": {"hist": "Racing in these dunes by the North Sea goes back to nineteen forty-eight. The circuit is new, but the sea wind hasn't changed.",
+                  "facts": {1: "Four point three kilometres and seventeen turns, quick left-right changes through the dunes, and no straight longer than five hundred metres."}},
 }
 
 # the career calendar (Season.CalendarIds), round by round
@@ -257,7 +270,9 @@ def race_lines():
 
 
 # ------------------------------------------------------------------ the circuit tour (one pack per circuit: track_<id>.bytes)
-def tour_lines(cid):
-    """The two lines for a circuit, named as the game looks them up (tour_hist, tour_fact)."""
-    hist, fact = TRACK_TOUR[cid]
-    return [("tour_hist", "L", hist, 1.15, 0.5, 0.0), ("tour_fact", "X", fact, 1.12, 0.42, 0.0)]
+def tour_lines(cid, layout):
+    """The lines for a circuit, named as the game looks them up: tour_hist, and tour_fact if there are facts for this layout."""
+    t = TRACK_TOUR[cid]
+    L = [("tour_hist", "L", t["hist"], 1.15, 0.5, 0.0)]
+    if layout in t["facts"]: L.append(("tour_fact", "X", t["facts"][layout], 1.12, 0.42, 0.0))
+    return L
