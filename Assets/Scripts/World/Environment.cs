@@ -253,14 +253,19 @@ public static class Environment
         // Zandvoort: North Sea dunes. Pale sand, grey-green marram grass, low scrub and wind-bent pines; the sea behind the dunes.
         ["zandvoort"] = new EnvDef
         {
-            grass = C(0.38f, 0.43f, 0.25f), dry = C(0.60f, 0.54f, 0.39f), soil = C(0.64f, 0.58f, 0.43f), patch = 0.5f, patchScale = 60, soilAt = 9,
+            // (was grass 0.38 / 0.43 / 0.25, dry and soil khaki sand 0.60 / 0.54 / 0.39 in half the land: from above the
+            // dunes read as one yellow plain. The aerial photos, refs/zandvoort: fresh green verges, grey-green dune grass,
+            // dark green shrub between, sand only in small blowouts)
+            // (clearly green, as Adi wants; RealWorld's natLand keeps it the verges' natural lawn colour, not neon from the air)
+            grass = C(0.27f, 0.42f, 0.19f), dry = C(0.30f, 0.43f, 0.21f), soil = C(0.62f, 0.59f, 0.48f), patch = 0.35f, patchScale = 60, soilAt = 14,
             flatTo = 38, ramp = 50, rough = 11, roughScale = 120, ridged = true,
             tree = TreeKind.Scrub, tree2 = TreeKind.Pine, tree2Share = 0.18f, treeMul = 1.6f, treeNear = 22, treeFar = 420, treeSize = 0.8f, clump = 0.25f,
-            leaf = C(0.33f, 0.42f, 0.24f), leaf2 = C(0.16f, 0.29f, 0.16f),
-            rings = new[] { new EnvRing { dist = 500, depth = 120, hMin = 12, hVar = 14, jag = 0.7f, low = C(0.38f, 0.42f, 0.26f), top = C(0.60f, 0.55f, 0.40f) } },
+            leaf = C(0.28f, 0.37f, 0.22f), leaf2 = C(0.15f, 0.25f, 0.15f),
+            rings = new[] { new EnvRing { dist = 500, depth = 120, hMin = 12, hVar = 14, jag = 0.7f, low = C(0.26f, 0.36f, 0.20f), top = C(0.40f, 0.46f, 0.31f) } },
             seaDir = 285, seaAt = 560,
             marks = new[] { new EnvMark { kind = MarkKind.Blocks, s = 195, side = 8, off = 250 } }, // the seaside town's blocks, south of the circuit
-            groundRefl = C(0.18f, 0.18f, 0.13f),
+            groundRefl = C(0.16f, 0.19f, 0.13f),
+            water = C(0.03f, 0.14f, 0.16f), // (the dune lakes: dark teal under reed and willow banks)
         },
     };
     // any other circuit (the test track): the old green countryside
