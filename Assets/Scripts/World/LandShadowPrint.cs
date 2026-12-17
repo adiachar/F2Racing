@@ -33,7 +33,7 @@ public static class LandShadowPrint
     // sees them: without this the printed shade was lighter than the bake's under every tree, Dec 15)
     const int Full = 160; const float SkyLv = 255 - Full;
     const float TreeSky = 0.7f, WallSky = 0.25f; // (how much of the sky goes at a tree's foot; under a wall or tree line, all along)
-    static byte[] dark, top; static int nx, nz; static float x0, z0, cx, cz, icx, icz, texel;
+    static byte[] dark, top, darkPool, topPool; static List<int> boxPool; static bool poolClean; static int nx, nz; static float x0, z0, cx, cz, icx, icz, texel;
     static Vector2 dir; static float cot, reach; // away from the sun (horizontal); shadow length per metre of height
     static System.Func<float, float, float> ground;
     // the shade through a crown by where the ray crosses it (q = squared distance from the shadow's middle, 0 .. 1 at the
@@ -85,9 +85,14 @@ public static class LandShadowPrint
         dir = hl > 1e-4f ? new Vector2(-toSun.x, -toSun.z) / hl : Vector2.right;
         cot = hl / toSun.y; reach = 90f; // (LightBake's sun march looks 90 m towards the sun at most: the same reach)
         nx = lnx; nz = lnz; x0 = rx0; z0 = rz0; cx = lcx; cz = lcz; icx = 1f / lcx; icz = 1f / lcz; texel = Mathf.Max(lcx, lcz); ground = groundY;
-        dark = new byte[nx * nz]; // (how much of the sun each texel loses, 0 = all of it lit: a new array is all lit)
-        boxes = new List<int>(1 << 16);
-        top = new byte[(nx * nz + 7) >> 3]; // (a bit per texel: a building's own footprint, its roof is in the sun)
+        // (how much of the sun each texel loses, 0 = all lit; a bit per texel for a building's own footprint, its roof in the
+        // sun). Kept between loads and reused: End leaves every texel it drew cleared, so the shade map is all lit again
+        // (no 3-4 MB of garbage per track load; a new size or a cut-short print starts fresh)
+        int nt = nx * nz, nb = (nt + 7) >> 3;
+        if (darkPool == null || darkPool.Length < nt || !poolClean) darkPool = new byte[nt];
+        if (topPool == null || topPool.Length < nb) topPool = new byte[nb]; else System.Array.Clear(topPool, 0, nb);
+        dark = darkPool; top = topPool; poolClean = false;
+        if (boxPool == null) boxPool = new List<int>(1 << 16); else boxPool.Clear(); boxes = boxPool;
         if (!chordReady) { for (int i = 0; i < 256; i++) chord[i] = 1f - Mathf.Exp(-4.8f * Mathf.Sqrt(1f - (i + 0.5f) / 256f)); chordReady = true; }
         crowns = blocks = strips = 0; tCards = tStrips = tBlocks = 0;
         ti = Trace ? Mathf.FloorToInt((TraceX - x0) * icx) : -1; tj = Trace ? Mathf.FloorToInt((TraceZ - z0) * icz) : -1; tag = null;
@@ -107,15 +112,18 @@ public static class LandShadowPrint
 
     // ---- card trees (Environment.EmitTree / EmitBand cards: CardVerts outline points each, crossed 2-3 per tree)
     static Vector3[] fc = new Vector3[4]; static float[] fa, ft;
+    static Vector3[] cv = new Vector3[0]; static Vector2[] cuv = new Vector2[0];
     public static void Cards(List<Vector3> vl, List<Vector2> uvl)
     {
         if (dark == null || vl == null || uvl == null || vl.Count != uvl.Count) return;
         int K = Environment.CardVerts; if (vl.Count < K) return;
         if (fa == null || fa.Length != K) { fa = new float[K]; ft = new float[K]; }
         double t0 = sw.Elapsed.TotalMilliseconds;
-        var v = vl.ToArray(); var uv = uvl.ToArray(); // (load time)
+        int vn = vl.Count; // (pooled copies: no garbage per buffer at load; the low-end gate counts the load's collections)
+        if (cv.Length < vn) { cv = new Vector3[vn + (vn >> 1)]; cuv = new Vector2[vn + (vn >> 1)]; }
+        vl.CopyTo(cv); uvl.CopyTo(cuv); var v = cv; var uv = cuv;
         float lx = 1e9f, lz = 1e9f, rx = 1e9f, rz = 1e9f, iK = 1f / K;
-        for (int k = 0; k + K <= v.Length; k += K)
+        for (int k = 0; k + K <= vn; k += K)
         {
             // one tree's 2-3 crossed cards follow each other round one trunk: the middle of a card's outline within 1.5 m of
             // the last tree's first card is that tree again, told before the frame is solved (two thirds of the solves)
@@ -294,11 +302,12 @@ public static class LandShadowPrint
     // ---- the far tree-line strips (RealWorld.TreeLine: upright fans, base on the ground): each strip's triangles cast along
     // the sun onto the ground (a vertex y above its ground lands y cot further) and filled as one shape
     static readonly float[] fx = new float[49], fz = new float[49];
+    static float[] spx = new float[0], spz = new float[0];
     public static void Strips(List<Vector3> v, List<int> tri)
     {
         if (dark == null || v == null || tri == null) return;
         double t0 = sw.Elapsed.TotalMilliseconds;
-        int n = v.Count; var px = new float[n]; var pz = new float[n]; // (load time)
+        int n = v.Count; if (spx.Length < n) { spx = new float[n]; spz = new float[n]; } var px = spx; var pz = spz; // (pooled)
         for (int k = 0; k < n; k++)
         {
             var q = v[k]; float h = Mathf.Max(0f, q.y - ground(q.x, q.z)), d = Mathf.Min(h * cot, reach);
@@ -476,6 +485,7 @@ public static class LandShadowPrint
                         px[k] = c; shaded++;
                     }
             }
+        poolClean = px.Length >= dark.Length; // (every drawn texel was cleared above)
         dark = null; top = null; ground = null; boxes = null; Printed = true;
         LastMs = (float)sw.Elapsed.TotalMilliseconds;
         Debug.Log("LandShadowPrint: " + crowns + " crowns, " + blocks + " buildings, " + strips + " strip triangles, " + shaded + " texels in shade (" + nx + "x" + nz + "), sun x " + cot.ToString("F2") + ", " + LastMs.ToString("F1")
