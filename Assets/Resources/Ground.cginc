@@ -110,14 +110,14 @@ fixed4 frag (v2f i) : SV_Target
     d.rgb *= (half3)_Gain.rgb; // photo albedo -> the circuit's palette (as HQ)
 #endif
     half4 mac = tex2D(_MacroTex, i.uv.zw);
-    half3 col = d.rgb * (0.80 + 0.40 * mac.r);
+    half3 col = d.rgb * (0.85 + 0.30 * mac.r);
     // dry patches: on mown grass (_Clumps 1) only a third of them (real Monza verges are evenly lush, no brown mange)
     col = lerp(col, col * _DryTint.rgb, mac.g * _DryTint.a * (1.0 - 0.67 * _Clumps));
 #ifdef GROUND_HQ
     // clumps: the turf is lumpy (darker hollows between tufts), lush darker blue-green patches and thin, paler ones
-    col *= 0.9 + 0.2 * tuft;
-    col *= lerp(half3(1.0, 1.0, 1.0), half3(0.80, 0.87, 0.84), saturate((lush - 0.56) * 3.5));
-    col *= lerp(half3(1.0, 1.0, 1.0), half3(1.10, 1.06, 0.88), saturate((0.40 - lush) * 3.5));
+    col *= 0.87 + 0.26 * tuft;
+    col *= lerp(half3(1.0, 1.0, 1.0), half3(0.83, 0.88, 0.91), saturate((lush - 0.56) * 3.5));
+    col *= lerp(half3(1.0, 1.0, 1.0), half3(1.09, 1.04, 0.96), saturate((0.40 - lush) * 3.5));
 #endif
 
     // ---- the woods on the open land, seen from the track (gap list item 18): tree crowns on the procedural terrain.
@@ -224,7 +224,7 @@ fixed4 frag (v2f i) : SV_Target
     half wpatch = (half)saturate(0.55 + 0.6 * sin(along * 0.043 + mac.b * 6.0) + 0.3 * sin(along * 0.17));
     half worn = (half)saturate(1.0 - abs(lat - _Stripe.x - 0.2) * (1.6 - 0.7 * wpatch)) * saturate((0.66 - tuft) * 3.0) * (half)saturate(_Stripe.w * 20.0) * (half)_Clumps;
     // (only where wpatch peaks, and lighter: it put brown soil patches all along the verges)
-    col = lerp(col, half3(0.20, 0.17, 0.12) * (0.8 + 0.4 * mac.r), worn * 0.45 * wpatch * wpatch);
+    col = lerp(col, half3(0.20, 0.17, 0.12) * (0.8 + 0.4 * mac.r), worn * 0.32 * wpatch * wpatch);
 #else
     // Low: the worn edge as a mean darkening only
     col *= 1.0 - 0.12 * (half)saturate(1.0 - abs(lat - _Stripe.x - 0.2) * 1.3) * (half)saturate(_Stripe.w * 20.0) * (half)_Clumps;
