@@ -196,6 +196,9 @@ every screen: UiKit, menus, settings, career pages, race HUD and maps
 - `MenuChallenges.cs` the Challenges page (Page.Challenges, its own nav tab) and Home's Today chip (Challenges.cs).
 - `MenuCountry.cs` (135) the country picker (Adi, Dec 9): one field showing the flag and the name; a tap opens a full-page search with
 - `MenuCredits.cs` (43) the licence credits as a splash before Home (Adi, Dec 6: "show it like a loading page before moving into
+- `RggLogo.cs` the approved RGG logo: the game-start intro, the loading laps, the menus' top-left symbol (Adi, Dec 17)
+- `SessionFade.cs` the race fades in from black after the loading page (Adi, Dec 17); switches itself off
+- `MenuGuide.cs` the interactive track guide page (tap a turn: braking, gear, line); `Race/TrackGuide.cs` builds its data
 - `MenuCustomize.cs` (269) first launch, after the driver ID: dress the driver (Adi, Dec 9: "make it better, it looks boring").
 - `MenuDriver.cs` (389) the Driver page of the front end (MenuUI), and the player's profile (MenuProfile).
 - `MenuHelmet.cs` (135) the Helmet page of the Driver section (MenuUI, Page.Helmet): Auto / Classic / Team / Design, swatches for the colours, a Visor stepper (PlayerHelmet.cs).
