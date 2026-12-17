@@ -163,7 +163,11 @@ public partial class GameManager
         string tod = DebugShots.Get(q, "tod", "afternoon").ToLowerInvariant();
         int t = System.Array.FindIndex(TimeOfDay.Names, n => n.ToLowerInvariant() == tod); TimeOfDay.Index = t >= 0 ? t : TimeOfDay.Default;
         string wx = DebugShots.Get(q, "weather", "dry").ToLowerInvariant();
-        int w = System.Array.FindIndex(Weather.Names, n => n.ToLowerInvariant() == wx); Weather.Index = w >= 0 ? w : 0; Weather.PushGlobals();
+        int w = System.Array.FindIndex(Weather.ChoiceNames, n => n.ToLowerInvariant() == wx); Weather.Choose(w >= 0 ? w : 0);
+        // a changing track's moment (WeatherLive.cs): wl=0..2 the water on the track, rain=0..1 what falls
+        WeatherLive.Fast = Mathf.Max(1f, DebugShots.GetF(q, "wxfast", 1f)); WeatherLive.Force = DebugShots.GetInt(q, "wxforce", 0);
+        float wl = DebugShots.GetF(q, "wl", -1f); if (wl >= 0f) { Weather.Choice = 0; Weather.SetLive(wl, WeatherLive.KindAt(wl, 0), DebugShots.GetF(q, "rain", 0f)); }
+        Weather.PushGlobals();
         tyreSet = carSet = Weather.BestSet();
         int shotSet = DebugShots.GetInt(q, "tyres", -1); if (shotSet >= 0 && shotSet < Weather.Sets) tyreSet = carSet = shotSet; // tyres=0..4: the player's set (3 inter, 4 wet: grooved tread)
         camMode = ShotCam(shots.cams.Count > 0 ? shots.cams[0] : "chase");
