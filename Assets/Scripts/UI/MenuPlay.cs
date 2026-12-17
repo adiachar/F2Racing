@@ -342,6 +342,14 @@ public sealed partial class MenuUI
             UiKit.Hair(r.x, r.xMax, r.yMax - UiKit.HairPx, UiKit.PaperTrack);
             UiKit.PopAlpha();
         }
+        // the track guide (Adi, Dec 17): every turn, how to brake and drive it (MenuGuide.cs)
+        if (!pg)
+        {
+            float ec = UiKit.Enter(KeyCircuit, 7);
+            UiKit.PushAlpha(ec);
+            if (UiKit.Link(new Rect(x0, ry + 3 * rh + U(6), rw, U(44)), "Track guide  ›", "Every turn: braking, gears, the line", true, 12f)) OpenGuide(map, loaded, loadedFor);
+            UiKit.PopAlpha();
+        }
         PrefetchNeighbours(map, loaded, loadedFor);
     }
 
