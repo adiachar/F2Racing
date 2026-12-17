@@ -77,11 +77,11 @@ public sealed partial class MenuUI
         // pops now and then, and a faint light crosses the card every 9 s
         UiKit.Sheen(card, 9f, 0.35f, 0.09f);
         var rr = new Rect(mr.center.x - rs * 0.5f, mr.center.y - rs * 0.5f, rs, rs);
-        float ra = (placed ? 0.55f : 0.18f) * (0.85f + 0.15f * UiKit.Wave(4.6f, 0.1f) + 0.35f * UiKit.PopAmount(0.15f));
+        float ra = (placed ? 0.55f : 0.32f) * (0.85f + 0.15f * UiKit.Wave(4.6f, 0.1f) + 0.35f * UiKit.PopAmount(0.15f));
         if (Event.current == null || Event.current.type == EventType.Repaint)
         {
             var gm = GUI.matrix;
-            GUIUtility.RotateAroundPivot((Time.unscaledTime * 6f) % 360f, rr.center);
+            GUIUtility.RotateAroundPivot((Time.unscaledTime * 14f) % 360f, rr.center);   // (Adi, Dec 17: "it should always animate": faster and brighter, so the turning is seen at once)
             UiKit.Rays(rr, tc, ra);
             GUI.matrix = gm;
         }
