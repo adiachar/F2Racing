@@ -222,7 +222,7 @@ public partial class GameManager
         float runTravel; double runS0, runS1;
         // the circuit tour (TourBuild): the lap from above (look point at the start / end, distance, yaw, pitch), the far
         // plane it needs, the lap's line; the straight run; the low run's distance along the lap per time step
-        float tourEnd = -1f, farWas = -1f;
+        float tourEnd = -1f, farWas = -1f; bool farSet;
         Vector3 mapMidA, mapMidB; float mapDA, mapDB, mapYaw, mapFarA, mapFarB, mapNearA, mapNearB;
         GameObject mapGo; Mesh mapMesh; Material mapMat; MeshRenderer mapMr; Color32[] mapCol; int mapM; float mapShown = -1f;
         double strA, strB, strLook; float strSide;
@@ -575,11 +575,10 @@ public partial class GameManager
             g.cam.transform.SetPositionAndRotation(pos, rot);
             g.cam.fieldOfView = fov;
             g.cam.nearClipPlane = s.k == K.Cockpit ? g.CockpitNear() : near;
-            if (farWas > 0f)
-            {
-                float far = s.k == K.TourMap ? Mathf.Lerp(mapFarA, mapFarB, u) : farWas; // (the lap from above: the far plane past the whole view)
-                if (g.cam.farClipPlane != far) g.cam.farClipPlane = far;
-            }
+            // the lap from above: the far plane past the whole view, put back the moment the shot ends (only this shot
+            // touches it: a graphics step meanwhile keeps its own)
+            if (s.k == K.TourMap && farWas > 0f) { if (!farSet) { farWas = g.cam.farClipPlane; farSet = true; } g.cam.farClipPlane = Mathf.Lerp(mapFarA, mapFarB, u); }
+            else if (farSet) { g.cam.farClipPlane = farWas; farSet = false; }
             TourLine(s.k == K.TourMap ? lt : -1f, s.dur);
             g.camVel = Vector3.zero;
             g.FpsWindowReset(2f); // the flyover draws the whole circuit: Auto never steps the frame rate or graphics down for it
@@ -1383,7 +1382,8 @@ public partial class GameManager
             if (mapMesh != null) Object.Destroy(mapMesh);
             if (mapMat != null) Object.Destroy(mapMat);
             mapGo = null; mapMesh = null; mapMat = null; mapMr = null;
-            if (farWas > 0f && g.cam != null && g.cam.farClipPlane != farWas) g.cam.farClipPlane = farWas;
+            if (farSet && g.cam != null) g.cam.farClipPlane = farWas;
+            farSet = false;
         }
 
         // the circuit's year (its first race / its opening) and its nickname: the caption over T3, in the game's own history

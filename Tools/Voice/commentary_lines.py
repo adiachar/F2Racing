@@ -37,36 +37,28 @@ CIRCUIT_FLAVOUR = {
 # PreRace.CircuitLore's caption), then the expert on the road itself (tour_fact), true for the layout the game has:
 # "facts" by CircuitDef.layout (0 the first road, 1 the game's own that replaced it, Tools/TrackLayouts). Numbers are the
 # game's: the lap length (Track.length), the turns (MenuUI.Turns, as the menu shows them), longest straight (radius over
-# 600 m) and height from the track data (checked Dec 17). The pack records the layout it was made for ("tour_layout"):
+# 600 m), height and the slow corners from the track data (checked Dec 17 against the game's own layouts on main). The pack records the layout it was made for ("tour_layout"):
 # a road changed without new lines here keeps its history but drops the fact (Commentary.cs). A new layout on main: add
 # its facts here and run  python3 make_commentary.py --tour  (it reads each circuit's layout from Circuit.cs).
 TRACK_TOUR = {
     "monaco": {"hist": "Racing cars first ran through these harbour streets in nineteen twenty-nine, and it's still the jewel of the season.",
                "facts": {0: "Three point three kilometres, nineteen turns, and barriers everywhere. The slowest lap of the year, and the hardest place to pass."}},
     "spa": {"hist": "Racing in this forest began in nineteen twenty-two, on closed public roads through the trees.",
-            "facts": {0: "Seven kilometres, the longest lap of the year, and a hundred metres of climb from the bottom of the valley to the top.",
-                      1: "Seven kilometres, the longest lap of the year. Fast sweepers through the forest, two hairpins on the hilltops, and a long run back down."}},
+            "facts": {1: "Seven kilometres, the longest lap of the year. Fast sweepers through the forest, nearly ninety metres of climb, and a long run back down."}},
     "monza": {"hist": "Built in a royal park in nineteen twenty-two. The old banked oval from those days still stands in the trees.",
-              "facts": {0: "The fastest lap of the year. Only eleven turns, and a straight of almost one point two kilometres. It's all about the slipstream.",
-                        1: "The fastest lap of the year. Long flat-out straights, chicanes to brake for, and fast sweeping corners. It's all about the slipstream."}},
+              "facts": {1: "The fastest lap of the year. Long flat-out straights, chicanes to brake for, and fast sweeping corners. It's all about the slipstream."}},
     "silverstone": {"hist": "A wartime airfield, first raced on in nineteen forty-eight. The championship's very first Grand Prix was held right here.",
-                    "facts": {0: "Five point nine kilometres and eighteen turns, nearly flat, with fast, open corners where a great car really shines.",
-                              1: "Five point nine kilometres, nearly flat. Snaking esses, a tight hairpin, and a long, fast loop at the far end."}},
+                    "facts": {1: "Five point nine kilometres, nearly flat. Snaking esses, a tight hairpin, and a long, fast loop at the far end."}},
     "suzuka": {"hist": "Built as a car maker's test track in nineteen sixty-two. The fans here are some of the most loyal in the world.",
-               "facts": {0: "The only figure of eight of the year: the lap crosses over itself on a bridge. Five point eight kilometres, and eighteen turns.",
-                         1: "Five point eight kilometres. A long straight, a twisty loop on one side of the hill, then fast esses and a hairpin on the other."}},
+               "facts": {1: "Five point eight kilometres. A long straight, a twisty loop at one end, then fast esses and a hairpin at the other."}},
     "austin": {"hist": "The newest circuit on the calendar, opened in twenty twelve, bringing Grand Prix racing back to Texas.",
-               "facts": {0: "Five and a half kilometres and twenty turns, with a steep climb to the first corner, and a back straight over a kilometre long.",
-                         1: "Five and a half kilometres. A hairpin right after the start, long fast straights, and a tight, twisty section in the middle."}},
+               "facts": {1: "Five and a half kilometres. Long, fast straights, slow hairpins, and a tight, twisty section in the middle."}},
     "budapest": {"hist": "Built in eight months in nineteen eighty-six, for the first Grand Prix ever run behind the Iron Curtain.",
-                 "facts": {0: "Four point four kilometres and fourteen turns, one after the other. Hot, dusty and twisty, with almost nowhere to rest.",
-                           1: "Four point four kilometres, twisty and technical. Hairpins at both ends, and only one long straight to pass on."}},
+                 "facts": {1: "Four point four kilometres, twisty and technical, with one long, sweeping straight to pass on."}},
     "catalunya": {"hist": "Opened in nineteen ninety-one, north of Barcelona. Every team knows this place inside out from winter testing.",
-                  "facts": {0: "Four point seven kilometres, fourteen turns, and a main straight of almost a kilometre. If a car works here, it works everywhere.",
-                            1: "Four point seven kilometres. A long main straight, a snaking middle sector, and a tight hairpin at the far end."}},
+                  "facts": {1: "Four point seven kilometres. A long main straight, then a snaking middle sector. If a car works here, it works everywhere."}},
     "spielberg": {"hist": "High in the Styrian mountains, racing here began in nineteen sixty-nine, on one of the fastest circuits ever built.",
-                  "facts": {0: "Only ten turns, and one of the shortest laps of the year, with sixty metres of climb, and heavy braking made for overtaking.",
-                            1: "One of the shortest laps of the year. Long uphill straights, two hairpins, and a quick chicane in the middle."}},
+                  "facts": {1: "One of the shortest laps of the year, with almost fifty metres of climb, long uphill straights, and a hairpin."}},
     "zandvoort": {"hist": "Racing in these dunes by the North Sea goes back to nineteen forty-eight. The circuit is new, but the sea wind hasn't changed.",
                   "facts": {1: "Four point three kilometres and seventeen turns, quick left-right changes through the dunes, and no straight longer than five hundred metres."}},
 }
