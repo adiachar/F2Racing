@@ -154,12 +154,15 @@ public static class VideoExport
         outFlip = false; inFlip = false;
         Convert();
         if (!ReadNow()) return Fail("The video could not read the picture back");
-        // the luma rows hold only 16 (black) or 235 (white), the chroma rows ~128: chroma first = the rows come back reversed
-        float m0 = RowMean(0);
-        outFlip = m0 > 80f && m0 < 176f;
+        // the luma rows hold only 16 (black) or 235 (white), every chroma byte is 128 (the test picture has no colour):
+        // a chroma row first = the rows come back reversed. (Not a row's mean: the top luma row is half white, half black.)
+        float c0 = ChromaLike(0), cl = ChromaLike(H * 3 / 2 - 1);
+        if (c0 > 0.9f && cl < 0.5f) outFlip = true;
+        else if (cl > 0.9f && c0 < 0.5f) outFlip = false;
+        else return Fail("The video's test picture did not come out (this phone's graphics)");
         // where the test picture's white quarter (top left) and the GUI's box (top right) landed
         float tl = LumaAt(0.25f, 0.25f), bl = LumaAt(0.25f, 0.75f), tr = LumaAt(0.75f, 0.25f), br = LumaAt(0.75f, 0.75f);
-        Debug.Log($"VideoExport: test frame row0 {m0:0} -> rows {(outFlip ? "reversed" : "in order")}; luma TL {tl:0} BL {bl:0} TR {tr:0} BR {br:0}");
+        Debug.Log($"VideoExport: test frame first row {c0:0.00} / last {cl:0.00} chroma -> rows {(outFlip ? "reversed" : "in order")}; luma TL {tl:0} BL {bl:0} TR {tr:0} BR {br:0}");
         if (White(tl) && Black(bl)) inFlip = false;
         else if (White(bl) && Black(tl)) inFlip = true;
         else return Fail("The video's test picture did not come out (this phone's graphics)");
@@ -182,7 +185,7 @@ public static class VideoExport
         for (int k = 0; k < n; k++) s += px[row * W + Mathf.Clamp(c0 + k, 0, W - 1)];
         return s / n;
     }
-    static float RowMean(int row) { float s = 0; for (int k = 0; k < W; k++) s += px[row * W + k]; return s / W; }
+    static float ChromaLike(int row) { int n = 0; for (int k = 0; k < W; k++) { int b = px[row * W + k]; if (b >= 96 && b <= 160) n++; } return n / (float)W; } // share of a row's bytes near 128
 
     // the frame drawn last (its HUD on it) -> YUV -> the encoder; frameIdx counts from 0 (its time in the video)
     public static void Submit(int frameIdx)
