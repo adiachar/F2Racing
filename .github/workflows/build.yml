@@ -134,12 +134,60 @@ jobs:
           path: build/${{ matrix.targetPlatform }}
           retention-days: 14
 
+  # Smoke race and low-end phone check inside the build (Dec 17, Adi: nothing may break; a failing check blocks the
+  # publish). Both run on the WebGL build of this run, side by side, while nothing else waits for a person.
+  smoke:
+    name: Smoke race (flags ${{ matrix.flags }})
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flags: [0, 1]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: F2Racing-WebGL
+          path: web
+      - run: pip install --quiet playwright pillow
+      # a real race, Back to track pressed; fails on any exception in the game's console (CLAUDE.md smoke test)
+      - run: python3 Tools/Shots/shoot.py --build web --out smoke --cam chase --s 300 --quality Low --strict --param film=race --param filmdur=4 --param fps=10 --param flags=${{ matrix.flags }} --param ev=0.5:0.6:r:0
+
+  lowend:
+    name: Low-end phone check
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: F2Racing-WebGL
+          path: web
+      - run: pip install --quiet playwright pillow
+      - name: Baseline (the last main build's numbers)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download latest -R ${{ github.repository }} -p lowend.json -D base || echo "no baseline yet"
+      - run: python3 Tools/PerfAudit/lowend.py --build web --out lowend --runs 1
+      - name: Gate
+        run: |
+          # an intended cost Adi OK'd: "[lowend-ok: reason]" in the head commit's message
+          if git log -1 --format=%B | grep -q '\[lowend-ok'; then export LOWEND_OK=1; fi
+          python3 Tools/PerfAudit/lowend_gate.py lowend/lowend.json base/lowend.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lowend
+          path: lowend/lowend.json
+          retention-days: 14
+
   # stable download link: once the checks AND both builds pass, the files replace those on the "latest" release
   publish:
     name: Publish
-    needs: [reuse, check, build]
-    # built here, or skipped because a tested build of this same commit is reused (the checks must pass either way)
-    if: always() && needs.check.result == 'success' && (needs.build.result == 'success' || (needs.build.result == 'skipped' && needs.reuse.outputs.run != ''))
+    needs: [reuse, check, build, smoke, lowend]
+    # built and verified here (smoke race + low-end check), or skipped because a tested build of this same commit, which
+    # passed the same checks, is reused (the code checks run either way)
+    if: always() && needs.check.result == 'success' && ((needs.build.result == 'success' && needs.smoke.result == 'success' && needs.lowend.result == 'success') || (needs.build.result == 'skipped' && needs.reuse.outputs.run != ''))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -161,3 +209,5 @@ jobs:
           tag=latest; [ "${{ github.ref_name }}" != "main" ] && tag="${{ github.ref_name }}"
           gh release view "$tag" -R ${{ github.repository }} >/dev/null 2>&1 || gh release create "$tag" -R ${{ github.repository }} --target "${{ github.sha }}" --title "Build: $tag" --notes "Newest successful build of $tag (updated automatically)." --prerelease
           gh release upload "$tag" art/F2Racing-Android/F2Racing.apk "$RUNNER_TEMP/F2Racing-WebGL.zip" -R ${{ github.repository }} --clobber
+          # the low-end numbers go with the build: the next build's gate compares with main's (Tools/PerfAudit/lowend_gate.py)
+          if [ -f art/lowend/lowend.json ]; then gh release upload "$tag" art/lowend/lowend.json -R ${{ github.repository }} --clobber; fi
