@@ -280,7 +280,7 @@ public partial class GameManager : MonoBehaviour
             var p = track.pts[track.N - 30]; // practice: alone, on the centre of the straight
             car.x = p.x; car.y = p.y; car.heading = System.Math.Atan2(p.ty, p.tx);
         }
-        raceTime = 0; pLap = 0; aiTick = 0; boxArmed = false; pitRoad = pitRoadAuto = false; pitLoss = 0; pitStops = 0;
+        raceTime = 0; pLap = 0; flagLap = -1; aiTick = 0; boxArmed = false; pitRoad = pitRoadAuto = false; pitLoss = 0; pitStops = 0;
         if (raceLaps > 0) { bestLap = lastLap = null; lapNo = 1; } // a race keeps its own lap records
         idx = prevIdx = -1; lineIdx = -1; lineT = double.NaN; lastValid = true; lapStart = null; cut = false; offTime = wrongTime = 0; t100 = null; launchT = -1; topSpeed = 0;
         Flash(MapNames[mapIdx]);
@@ -851,7 +851,11 @@ public partial class GameManager : MonoBehaviour
         if (!playground) LapsAndRecover(dt);
         QualiUpdate(); // qualifying clock and flag (Qualifying.cs)
         OnlineFrame(); // a room's race: the lights on the room's clock, the other racers' cars, this car out (GameManagerOnline.cs)
-        if (raceLaps > 0 && !playground && pLap > raceLaps && !ui.Showing && post == null) FinishRace(); // pLap 1 = crossing the line from the grid (post: the post-race film is on, PostRace.cs)
+        // the chequered flag (Dec 17, Adi: "fix all 3"): once the leader has finished, a lapped player finishes the next
+        // time he crosses the line, as in F1, instead of driving every lap the leader drove
+        if (raceLaps > 0 && !playground && !online && flagLap < 0 && raceTime > Countdown)   // (a room: the room decides the finish)
+            for (int i = 0; i < rivals.Count; i++) if (rivals[i].lap > raceLaps) { flagLap = pLap; break; }
+        if (raceLaps > 0 && !playground && (pLap > raceLaps || (flagLap >= 0 && pLap > flagLap)) && !ui.Showing && post == null) FinishRace(); // pLap 1 = crossing the line from the grid (post: the post-race film is on, PostRace.cs)
         // g-forces for body pitch/roll and camera are low-passed, so tiny physics wobble never shakes the picture
         float kg = Mathf.Min(1, dt * 6);
         gLon += ((float)car.axLong - gLon) * kg; gLat += ((float)car.ay - gLat) * kg;
@@ -1057,6 +1061,7 @@ public partial class GameManager : MonoBehaviour
     // stop happens at the line and its time loss is added as before.
     const double PitLoss = 22;
     bool boxArmed; double pitLoss; int pitStops;
+    int flagLap = -1;   // pLap when the leader took the chequered flag (-1: not yet)
     void PitStop(bool instant)
     {
         carSet = NextSet; var next = Weather.PhysicsCompound(carSet);
@@ -1486,7 +1491,7 @@ public partial class GameManager : MonoBehaviour
         for (int i = 0; i < rivals.Count; i++)
         {
             var w = rivals[i].who;
-            rows[i + 1] = new MenuUI.Row { name = w.name, colour = new Color(w.r, w.g, w.b), progress = rivals[i].progress, best = rivals[i].bestLap };
+            rows[i + 1] = new MenuUI.Row { name = w.name, colour = new Color(w.r, w.g, w.b), progress = rivals[i].progress, best = RivalBest(i) };   // valid laps only (Dec 17)
         }
         double refLap = RefLap(); // turns lap fractions into seconds
         ProgressFinish(rows); // rival time penalties into the order; the race's XP and safety tally (GameManagerProgress.cs)
