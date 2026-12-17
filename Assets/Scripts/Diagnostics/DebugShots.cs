@@ -173,6 +173,7 @@ public partial class GameManager
         camMode = ShotCam(shots.cams.Count > 0 ? shots.cams[0] : "chase");
         tilt = false; lineMode = Mathf.Clamp(Mathf.RoundToInt(DebugShots.GetF(q, "line", 0f)), 0, 2); // line=1 braking only, 2 full: the racing line in the shots (default off: clean frames)
         ui.mode = MenuUI.ModeQuick; ui.quali = false;
+        int shotLaps = DebugShots.GetInt(q, "laps", -1); if (shotLaps > 0) { int li = System.Array.IndexOf(MenuUI.LapCounts, shotLaps); if (li >= 0) ui.lapsIdx = li; } // laps=1/3/5/10: the race's length (film=race; WeatherLive needs more than 3)
         shotFreeze = true;
         ShotsHudParams(q); // map=, lookback=, tilt=, side= (GameManagerLookBack.cs)
         ShotsCineParams(q); // fly=, at=, fov=, three=, overview=, yaw= (ShotCine.cs)
