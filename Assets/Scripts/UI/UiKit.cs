@@ -882,6 +882,8 @@ public static class UiKit
     {
         float t = Time.unscaledTime / PopPeriod + phase; t -= Mathf.Floor(t);
         const float len = 0.55f / PopPeriod;
+        if (t >= len + 0.1f / PopPeriod) return 0f;
+        Busy(0.15f);   // (the menu's 60 Hz for the pop: smooth, and only for that half second)
         return t < len ? Mathf.Sin(t / len * Mathf.PI) : 0f;
     }
     // r grown about its centre by the pop (up to +6%)
@@ -912,6 +914,7 @@ public static class UiKit
         float t = Time.unscaledTime / period + phase; t -= Mathf.Floor(t);
         const float run = 0.22f;   // the sweep takes this share of the period; the card rests the rest of the time
         if (t >= run) return;
+        Busy(0.15f);   // (60 Hz while the light crosses: a smooth sweep)
         float u = t / run, bw = U(56), x = card.x + (card.width - bw) * u;
         float a = alpha * Mathf.Sin(u * Mathf.PI) * (1f / 6f);
         // six nested bands, narrower towards the middle: stacked they make a soft ramp with no hard edge
