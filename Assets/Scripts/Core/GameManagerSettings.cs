@@ -19,7 +19,7 @@ public partial class GameManager
     const float SteerRate = 30; // steering speed is always the fastest (33 ms); no setting
     float steerGainPct = 90, steerCurve = 1, steerLockPct = 100, steerRate = SteerRate, steerRet = 18;
     float tiltDz = 0.2f, tiltRange = 35;                 // degrees
-    int gasMode, brakeMode;                              // 0 analog (height on the pedal), 1 on/off
+    int gasMode = 1, brakeMode = 1;                      // 0 analog slider (height on the pedal), 1 simple on/off: the default for beginners (Adi, Dec 18)
     float brakeGainPct = 100, brakeCurve = 1;
     // assists
     int steerAssist = 1, brakeAssist = 1;                // 0 off, 1 low, 2 high
@@ -144,7 +144,7 @@ public partial class GameManager
         steerRate = SteerRate; steerRet = LoadF("steerRet", 18, 4, 30);
         tiltDz = LoadOld("tiltDzF", "tiltDz", OldDeadZones, 1, 0, 3); tiltRange = LoadOld("tiltRangeF", "tiltRange", OldTiltRanges, 2, 10, 45);
         tiltRealtime = PlayerPrefs.GetInt("tiltRT", 1) == 1; // Real-time tilt response by default
-        gasMode = LoadI("gasMode", 0, 1); brakeMode = LoadI("brakeMode", 0, 1);
+        gasMode = LoadI("gasMode", 1, 1); brakeMode = LoadI("brakeMode", 1, 1); // saved choices stay
         brakeGainPct = LoadF("brakeGain", 100, 50, 150); brakeCurve = LoadF("brakeCurve", 1, 0.5f, 2.5f);
         steerAssist = LoadI("steerAssist", 1, 2); brakeAssist = LoadI("brakeAssist", 1, 2);
         aeroBal = LoadOld("balF", "bal", OldBalances, 0, 44, 54); brakeBiasPct = LoadOld("brakeBiasF", "brakeBias", OldBiases, 2, 50, 65);
@@ -325,7 +325,7 @@ public partial class GameManager
 
     List<SettingsUI.Tab> BuildSettings()
     {
-        string[] offLowHigh = { "Off", "Low", "High" }, hideShow = { "Hide", "Show" }, pedal = { "Analog", "On / Off" };
+        string[] offLowHigh = { "Off", "Low", "High" }, hideShow = { "Hide", "Show" }, pedal = { "Analog", "Simple" };
         System.Func<string> tiltOnly = () => tilt ? null : "Used with tilt steering only.";
 
         // ---- CONTROLS
@@ -350,8 +350,8 @@ public partial class GameManager
             new[] { "Real-time", "Smooth" }, 0, () => tiltRealtime ? 0 : 1, v => tiltRealtime = v == 0).LockedWhen(tiltOnly);
         con.Choice("Tilt smoothing", "Steadies a shaky hand. More smoothing = a little more delay.", SmoothNames, 1, () => smoothIdx, v => smoothIdx = v)
             .LockedWhen(() => !tilt ? "Used with tilt steering only." : tiltRealtime ? "Used with the Smooth tilt response only." : null);
-        con.Choice("Throttle pedal", "Analog: higher on the pedal = more throttle. On / Off: any touch = full.", pedal, 0, () => gasMode, v => gasMode = v);
-        con.Choice("Brake pedal", "Analog: higher on the pedal = harder braking. On / Off: any touch = full.", pedal, 0, () => brakeMode, v => brakeMode = v);
+        con.Choice("Throttle pedal", "Simple: press for full throttle, let go for none. Analog (advanced): slide up the pedal for more throttle.", pedal, 1, () => gasMode, v => gasMode = v);
+        con.Choice("Brake pedal", "Simple: press for full braking, let go for none. Analog (advanced): slide up the pedal to brake harder.", pedal, 1, () => brakeMode, v => brakeMode = v);
         con.Slider("Brake sensitivity", "Braking for the same press. Below 100% a full press brakes less.", 50, 150, 5, 100, () => brakeGainPct, v => brakeGainPct = v, Pct);
         con.Slider("Brake curve", "1.0 is linear. Higher = gentler at the start of the pedal.", 0.5f, 2.5f, 0.05f, 1f, () => brakeCurve, v => brakeCurve = v, v => v.ToString("0.00"));
 
