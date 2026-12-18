@@ -57,7 +57,7 @@ public partial class GameManager : MonoBehaviour
         LoadSettings(); // everything the settings screen added (GameManagerSettings.cs)
         Weather.Load(); // before the world is built: the sky and fog are made for it
         tyreSet = Mathf.Clamp(PlayerPrefs.GetInt("tyreSet", compIdx), 0, Weather.Sets - 1); carSet = tyreSet;
-        smoothIdx = Mathf.Clamp(PlayerPrefs.GetInt("tiltSmooth", 1), 0, SmoothCut.Length - 1); speedSteerIdx = Mathf.Clamp(PlayerPrefs.GetInt("speedSteer", QuickSteerIdx), 0, SpeedSteer.Length - 1);
+        smoothIdx = Mathf.Clamp(PlayerPrefs.GetInt("tiltSmooth", 1), 0, SmoothCut.Length - 1); speedSteerIdx = Mathf.Clamp(PlayerPrefs.GetInt("speedSteer", DefaultSteerIdx), 0, SpeedSteer.Length - 1);
         ApplyScreenLock();
         Haptics.enabled = PlayerPrefs.GetInt("haptics", 1) == 1;
         liveryIdx = Livery.PlayerIndex;
@@ -577,10 +577,10 @@ public partial class GameManager : MonoBehaviour
     const float SensorLead = 0.0025f;    // s: average age of the newest gyro sample (half of the 5 ms interval)
     const double TiltOmega = 400;        // SteerFilter spring for Smooth tilt (rad/s; touch keeps SteerFilter.Omega)
     static readonly string[] SpeedSteerNames = { "Full lock always", "Quick", "Normal" };
-    // Steering at speed: the physics' lock-by-speed curve (speedSens). Quick is the default (Dec 10, SettingsVer 7); Match grip
-    // (PlayerSteer.cs) and Calm were removed at Adi's ask
-    static readonly double[] SpeedSteer = { 0.0, 0.25, 0.5 }; int speedSteerIdx = QuickSteerIdx;
-    const int QuickSteerIdx = 1, GripSteerIdx = 4; // (Dec 10, Adi: Calm 1.25 and Match grip removed; GripSteerIdx only reads old saves)
+    // Steering at speed: the physics' lock-by-speed curve (speedSens). Off (full lock always) is the default (Adi, Dec 18,
+    // SettingsVer 8; Quick was the default from Dec 10); Match grip (PlayerSteer.cs) and Calm were removed at Adi's ask
+    static readonly double[] SpeedSteer = { 0.0, 0.25, 0.5 }; int speedSteerIdx = DefaultSteerIdx;
+    const int DefaultSteerIdx = 0, GripSteerIdx = 4; // (Dec 10, Adi: Calm 1.25 and Match grip removed; GripSteerIdx only reads old saves)
 
     static float Lp(float hz, float dt) => 1f - Mathf.Exp(-2f * Mathf.PI * hz * dt); // exact one-pole step: frame-rate independent
 

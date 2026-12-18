@@ -18,7 +18,7 @@ public partial class GameManager
     // controls
     const float SteerRate = 30; // steering speed is always the fastest (33 ms); no setting
     float steerGainPct = 90, steerCurve = 1, steerLockPct = 100, steerRate = SteerRate, steerRet = 18;
-    float tiltDz = 0.2f, tiltRange = 35;                 // degrees
+    float tiltDz = 0, tiltRange = 35;                    // degrees (dead zone 0 by default: Adi, Dec 18)
     int gasMode, brakeMode;                              // 0 analog (height on the pedal), 1 on/off
     float brakeGainPct = 100, brakeCurve = 1;
     // assists
@@ -81,18 +81,21 @@ public partial class GameManager
     }
 
     // ---- new defaults, applied ONCE to existing players (Nov 28): everything else they set is kept
-    const int SettingsVer = 7;
+    const int SettingsVer = 8;
     void MigrateSettings()
     {
         int ver = PlayerPrefs.GetInt("setVer", 0);
         if (ver >= SettingsVer) return;
         PlayerPrefs.SetInt("setVer", SettingsVer);
-        // v7 (Dec 10, Adi): Steering at speed is Quick by default and Calm / Match grip are gone: everyone moves to Quick
-        PlayerPrefs.SetInt("speedSteer", QuickSteerIdx);
+        // v8 (Dec 18, Adi: "I want the steering at speed to be off by default", "the tilt dead zone to be 0 by default"):
+        // everyone moves to Off (full lock always) and a tilt dead zone of 0; Quick / Normal and the slider stay in Settings. (v7, Dec 10: everyone to Quick, Calm / Match grip gone.) Every older step below
+        // that wrote the steering default writes the new one, so an old save ends on Off too.
+        PlayerPrefs.SetInt("speedSteer", DefaultSteerIdx);
+        PlayerPrefs.SetFloat("tiltDzF", 0); PlayerPrefs.SetInt("tiltDz", 0);
         if (ver >= 6) return;
         // v6 (Dec 5): Steering at speed "Match grip" is the new default (PlayerSteer.cs); a player on the old default (Off,
         // full lock always) moves to it, a chosen Quick / Normal / Calm is kept
-        if (PlayerPrefs.GetInt("speedSteer", 0) == 0) PlayerPrefs.SetInt("speedSteer", QuickSteerIdx);
+        if (PlayerPrefs.GetInt("speedSteer", 0) == 0) PlayerPrefs.SetInt("speedSteer", DefaultSteerIdx);
         if (ver >= 5) return;
         // v5 (Dec 5): the downforce stays 36 % for every car (Adi tried 60 % in a test build and went back): a test build that wrote the
         // Test: downforce slider as 60 gets it back to 36 (the line below, which also covers v3: the share of the real car's downforce, it was a % of the fixed 36 %)
@@ -102,8 +105,8 @@ public partial class GameManager
         // handling test goes off and its sliders back to 100 (else the player's car would get 60% of 36%)
         PlayerPrefs.SetInt("tstOn", 0); PlayerPrefs.SetFloat("tstGrip", 100); PlayerPrefs.SetFloat("tstRear", 100); // tstDown: v3 above
         if (ver >= 1) return; // v1 below already applied
-        PlayerPrefs.SetFloat("steerLock", 100); PlayerPrefs.SetInt("speedSteer", QuickSteerIdx); // (was 0 = Off, the default before v6)
-        PlayerPrefs.SetFloat("tiltDzF", 0.2f); PlayerPrefs.SetInt("tiltDz", Nearest(OldDeadZones, 0.2f));
+        PlayerPrefs.SetFloat("steerLock", 100); PlayerPrefs.SetInt("speedSteer", DefaultSteerIdx); // (was 0 = Off, the default before v6)
+        PlayerPrefs.SetFloat("tiltDzF", 0); PlayerPrefs.SetInt("tiltDz", 0); // (0.2 until v8)
         PlayerPrefs.SetFloat("tiltRangeF", 35); PlayerPrefs.SetInt("tiltRange", Nearest(OldTiltRanges, 35));
         PlayerPrefs.SetFloat("steerGain", 90); PlayerPrefs.SetInt("tiltRT", 1);
         PlayerPrefs.SetFloat("haloBack", 50);
@@ -132,7 +135,7 @@ public partial class GameManager
         camMode = Mathf.Clamp(PlayerPrefs.GetInt("cam", 0), 0, CamNames.Length - 1); sound = PlayerPrefs.GetInt("snd", 1) == 1;
         lineMode = Mathf.Clamp(PlayerPrefs.GetInt("lineMode", RacingLineView.Full), 0, 2); absOn = PlayerPrefs.GetInt("abs", 1) == 1;
         LoadSettings();
-        smoothIdx = Mathf.Clamp(PlayerPrefs.GetInt("tiltSmooth", 1), 0, SmoothCut.Length - 1); speedSteerIdx = Mathf.Clamp(PlayerPrefs.GetInt("speedSteer", QuickSteerIdx), 0, SpeedSteer.Length - 1);
+        smoothIdx = Mathf.Clamp(PlayerPrefs.GetInt("tiltSmooth", 1), 0, SmoothCut.Length - 1); speedSteerIdx = Mathf.Clamp(PlayerPrefs.GetInt("speedSteer", DefaultSteerIdx), 0, SpeedSteer.Length - 1);
         Haptics.enabled = PlayerPrefs.GetInt("haptics", 1) == 1;
         lookBtnCache = -1; mapModeCache = -1; postRaceIdx = -1; coachOn = -1; Commentary.Reload(); // the settings read once and kept
         return true;
@@ -142,7 +145,7 @@ public partial class GameManager
     {
         steerGainPct = LoadF("steerGain", 90, 10, 100); steerCurve = LoadF("steerCurve", 1, 1, 2.5f); steerLockPct = LoadF("steerLock", 100, 50, 100);
         steerRate = SteerRate; steerRet = LoadF("steerRet", 18, 4, 30);
-        tiltDz = LoadOld("tiltDzF", "tiltDz", OldDeadZones, 1, 0, 3); tiltRange = LoadOld("tiltRangeF", "tiltRange", OldTiltRanges, 2, 10, 45);
+        tiltDz = LoadOld("tiltDzF", "tiltDz", OldDeadZones, 0, 0, 3); tiltRange = LoadOld("tiltRangeF", "tiltRange", OldTiltRanges, 2, 10, 45);
         tiltRealtime = PlayerPrefs.GetInt("tiltRT", 1) == 1; // Real-time tilt response by default
         gasMode = LoadI("gasMode", 0, 1); brakeMode = LoadI("brakeMode", 0, 1);
         brakeGainPct = LoadF("brakeGain", 100, 50, 150); brakeCurve = LoadF("brakeCurve", 1, 0.5f, 2.5f);
@@ -339,12 +342,12 @@ public partial class GameManager
         con.Slider("Maximum steering lock", "Limits how far the front wheels can turn.", 50, 100, 1, 100, () => steerLockPct, v => { steerLockPct = v; SetupChanged(); },
             v => $"{v:0}% · {BaseCfg(classIdx).maxLockDeg * v * 0.01:0}°");
         con.Slider("Return to centre", "How fast the wheel comes back when you let go: time from full lock.", 4, 30, 1, 18, () => steerRet, v => { steerRet = v; SetupChanged(); }, v => $"{1000f / v:0} ms");
-        con.Choice("Steering at speed", "Off: full lock always. Quick / Normal: less lock as the speed rises.", new[] { "Off", "Quick", "Normal" }, QuickSteerIdx,
+        con.Choice("Steering at speed", "Off: full lock always. Quick / Normal: less lock as the speed rises.", new[] { "Off", "Quick", "Normal" }, DefaultSteerIdx,
             () => speedSteerIdx, v => { speedSteerIdx = v; if (car != null) car.cfg.speedSens = SpeedSteer[speedSteerIdx]; });
         con.Choice("Tilt direction", "Swap left and right if the car steers the wrong way.", new[] { "Normal", "Inverted" }, 0, () => invertTilt ? 1 : 0, v => invertTilt = v == 1).LockedWhen(tiltOnly);
         con.Button("Tilt centre", "Hold the phone how you like, then tap.",
             () => Time.realtimeSinceStartup - centreSetT < 1.5f ? "Centre set" : "Set straight now", () => { tiltCenter = TiltRaw(); centreSetT = Time.realtimeSinceStartup; }).LockedWhen(tiltOnly);
-        con.Slider("Tilt dead zone", "Small tilt that is ignored.", 0, 3, 0.1f, 0.2f, () => tiltDz, v => tiltDz = v, v => $"{v:0.0}°").LockedWhen(tiltOnly);
+        con.Slider("Tilt dead zone", "Small tilt that is ignored.", 0, 3, 0.1f, 0f, () => tiltDz, v => tiltDz = v, v => $"{v:0.0}°").LockedWhen(tiltOnly);
         con.Slider("Tilt for full lock", "How far to tilt for full steering. Smaller = more sensitive.", 10, 45, 1, 35, () => tiltRange, v => tiltRange = v, v => $"{v:0}°").LockedWhen(tiltOnly);
         con.Choice("Tilt response", "Real-time steers the instant the phone turns. Smooth filters a shaky hand.",
             new[] { "Real-time", "Smooth" }, 0, () => tiltRealtime ? 0 : 1, v => tiltRealtime = v == 0).LockedWhen(tiltOnly);
