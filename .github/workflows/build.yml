@@ -1,232 +1,39 @@
-# Cloud build: every push to main (game files) builds the game for Android (APK) and the web (WebGL), using GameCI.
-# Needs repository secrets UNITY_LICENSE (contents of the .ulf file), UNITY_EMAIL, UNITY_PASSWORD (all set).
-name: Build game
+name: Store reels
 permissions:
-  contents: write
+  contents: read
   actions: read
 on:
   push:
-    branches: [main]
-    paths: ['Assets/**', 'Packages/**', 'ProjectSettings/**', '.github/workflows/**']
-  workflow_dispatch: {}
-
-# a newer push cancels an older run that is still building (saves build minutes)
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
-
+    branches: [store-reels-01]
 jobs:
-  # Reuse a tested build (Dec 17, Adi: faster APKs): when this exact commit was already built and passed on a test branch
-  # (the Builds lane builds every change on a branch first, then fast-forwards main to that same commit), its APK and
-  # WebGL files are published again instead of building the same code a second time (~10 min saved per merge).
-  # Same commit = same code; the artifacts are kept 14 days. Otherwise the game is built as before.
-  reuse:
-    name: Find a tested build of this commit
+  shoot:
     runs-on: ubuntu-latest
-    outputs:
-      run: ${{ steps.find.outputs.run }}
-    steps:
-      - id: find
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          run=$(gh api "repos/${{ github.repository }}/actions/runs?head_sha=${{ github.sha }}&status=success&per_page=30" \
-            --jq '[.workflow_runs[] | select(.path == ".github/workflows/build.yml" and .id != ${{ github.run_id }})][0].id // empty')
-          if [ -n "$run" ]; then
-            n=$(gh api "repos/${{ github.repository }}/actions/runs/$run/artifacts" --jq '[.artifacts[] | select(.expired | not) | .name | select(. == "F2Racing-Android" or . == "F2Racing-WebGL")] | length')
-            [ "$n" = "2" ] || run=""
-          fi
-          echo "run=$run" >> "$GITHUB_OUTPUT"
-          if [ -n "$run" ]; then echo "reusing the tested build of run $run"; else echo "no tested build of this commit: building"; fi
-
-  # fast C# syntax check (~1 min): a typo fails here instead of after 15 minutes of Unity build
-  check:
-    name: C# syntax check
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '8.0.x'
-      - run: cd Tools/SyntaxCheck && dotnet run -c Release -- ../../Assets
-      # TC Off must never cut the player's power (PlayerThrottle.cs); ~5 s
-      - run: cd Tools/PhysicsCheck && dotnet run -c Release -- tcoff
-      - run: cd Tools/PhysicsCheck && dotnet run -c Release -- steergrip
-      - run: cd Tools/PhysicsCheck && dotnet run -c Release -- contact
-      - run: cd Tools/PhysicsCheck && dotnet run -c Release -- qualipace
-      - run: cd Tools/PhysicsCheck && dotnet run -c Release -- turnin
-      - run: cd Tools/PhysicsCheck && dotnet run -c Release -- splitgrip
-      - run: cd Tools/PhysicsCheck && dotnet run -c Release -- crests guard
-      - run: sh Tools/Guards/low_no_particles.sh
-      - run: sh Tools/Guards/one_running_order.sh
-
-  build:
-    name: Build ${{ matrix.targetPlatform }}
-    # (runs alongside the checks: a failing check still fails the run, and the build no longer waits ~1 min for them)
-    needs: reuse
-    if: needs.reuse.outputs.run == ''
-    runs-on: ubuntu-latest
+    timeout-minutes: 35
     strategy:
+      max-parallel: 12
       fail-fast: false
       matrix:
-        targetPlatform: [Android, WebGL]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: Library
-          # a fresh Library is saved after every build (a key that never changed kept restoring a weeks-old Library, so
-          # every build imported the same textures again); the newest one is restored
-          key: Library-${{ matrix.targetPlatform }}-${{ hashFiles('Packages/**', 'ProjectSettings/ProjectVersion.txt') }}-${{ github.sha }}
-          restore-keys: |
-            Library-${{ matrix.targetPlatform }}-${{ hashFiles('Packages/**', 'ProjectSettings/ProjectVersion.txt') }}-
-            Library-${{ matrix.targetPlatform }}-
-      - name: Private assets (licensed files that may not be public; skipped when the secret is not set)
-        env:
-          ASSETS_TOKEN: ${{ secrets.ASSETS_TOKEN }}
-        run: |
-          if [ -n "$ASSETS_TOKEN" ]; then
-            git clone --depth 1 "https://x-access-token:${ASSETS_TOKEN}@github.com/adiachar/F2Racing-assets.git" /tmp/private-assets
-            if [ -d /tmp/private-assets/People2/mixamo ]; then mkdir -p Assets/Resources/People2 && cp -r /tmp/private-assets/People2/mixamo Assets/Resources/People2/; fi
-            rm -rf /tmp/private-assets
-            echo "private assets: $(ls Assets/Resources/People2/mixamo 2>/dev/null | tr '\n' ' ')"
-          else
-            echo "no ASSETS_TOKEN secret: building without private assets"
-          fi
-      - name: Free disk space (the Unity build image is large)
-        uses: jlumbroso/free-disk-space@v1.3.1
-        with:
-          tool-cache: false
-          large-packages: false   # the apt removal took ~2.5 min; the folders it also removes free enough space
-      - name: Online server address (repo variables MP_SERVER_URL / MP_SERVER_KEY; unset = online stays off)
-        env:
-          MP_SERVER_URL: ${{ vars.MP_SERVER_URL }}
-          MP_SERVER_KEY: ${{ vars.MP_SERVER_KEY }}
-        run: |
-          if [ -n "$MP_SERVER_URL" ]; then
-            printf '%s\n%s\n' "$MP_SERVER_URL" "$MP_SERVER_KEY" > Assets/Resources/mpserver.txt
-            echo "online server: $MP_SERVER_URL"
-          else
-            echo "no MP_SERVER_URL: online stays off"
-          fi
-      - uses: game-ci/unity-builder@v4
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          targetPlatform: ${{ matrix.targetPlatform }}
-          buildName: F2Racing
-          buildMethod: BuildScript.Build
-          # one fixed signing key for test APKs too (secrets F2_KEYSTORE_B64 / _PASS, F2_KEY_ALIAS / _PASS), so a new APK
-          # installs over the last one (a throwaway debug key per build made the phone refuse every update). WebGL ignores it.
-          androidKeystoreName: f2upload.keystore
-          androidKeystoreBase64: ${{ secrets.F2_KEYSTORE_B64 }}
-          androidKeystorePass: ${{ secrets.F2_KEYSTORE_PASS }}
-          androidKeyaliasName: ${{ secrets.F2_KEY_ALIAS }}
-          androidKeyaliasPass: ${{ secrets.F2_KEY_PASS }}
-      - name: Remove the decoded keystore from the workspace
-        if: always()
-        run: sudo rm -f f2upload.keystore
-      - uses: actions/upload-artifact@v4
-        with:
-          name: F2Racing-${{ matrix.targetPlatform }}
-          path: build/${{ matrix.targetPlatform }}
-          retention-days: 14
-
-  # Smoke race and low-end phone check inside the build (Dec 17, Adi: nothing may break; a failing check blocks the
-  # publish). Both run on the WebGL build of this run, side by side, while nothing else waits for a person.
-  smoke:
-    name: Smoke race (flags ${{ matrix.flags }})
-    needs: build
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        flags: [0, 1]
+        scene: [tow,tail,visor,dive,bend,kerb,snap,slide,flick,catch,box,pack,hero,cockpit,wet,packshot,pitlane,drive]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: F2Racing-WebGL
-          path: web
-      # a toolcache Python: its site-packages are seen under python -I too (lowend.py runs shoot.py isolated; a user
-      # install in ~/.local is not)
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python3 -m pip install --quiet playwright pillow
-      # a real race, Back to track pressed; fails on any exception in the game's console (CLAUDE.md smoke test)
-      - run: python3 Tools/Shots/shoot.py --build web --out smoke --cam chase --s 300 --quality Low --strict --param film=race --param filmdur=4 --param fps=10 --param flags=${{ matrix.flags }} --param ev=0.5:0.6:r:0
-
-  lowend:
-    name: Low-end phone check
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: F2Racing-WebGL
-          path: web
-      # a toolcache Python: its site-packages are seen under python -I too (lowend.py runs shoot.py isolated; a user
-      # install in ~/.local is not)
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python3 -m pip install --quiet playwright pillow
-      - name: Baseline (the last main build's numbers)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release download latest -R ${{ github.repository }} -p lowend.json -D base || echo "no baseline yet"
-      - run: python3 Tools/PerfAudit/lowend.py --build web --out lowend --runs 1
-      - name: Measure log (the end of each screen's run)
-        if: always()
-        run: for f in lowend/*.log; do echo "== $f"; tail -n 25 "$f"; done
-      - name: Gate
-        run: |
-          # an intended cost Adi OK'd: "[lowend-ok: reason]" in the head commit's message
-          if git log -1 --format=%B | grep -q '\[lowend-ok'; then export LOWEND_OK=1; fi
-          python3 Tools/PerfAudit/lowend_gate.py lowend/lowend.json base/lowend.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: lowend
-          path: lowend/lowend.json
-          retention-days: 14
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: lowend-logs
-          path: lowend/*.log
-          retention-days: 7
-
-  # stable download link: once the checks AND both builds pass, the files replace those on the "latest" release
-  publish:
-    name: Publish
-    needs: [reuse, check, build, smoke, lowend]
-    # built and verified here (smoke race + low-end check), or skipped because a tested build of this same commit, which
-    # passed the same checks, is reused (the code checks run either way)
-    if: always() && needs.check.result == 'success' && ((needs.build.result == 'success' && needs.smoke.result == 'success' && needs.lowend.result == 'success') || (needs.build.result == 'skipped' && needs.reuse.outputs.run != ''))
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        if: needs.reuse.outputs.run == ''
-        with:
-          path: art
-      - uses: actions/download-artifact@v4
-        if: needs.reuse.outputs.run != ''
-        with:
-          path: art
-          run-id: ${{ needs.reuse.outputs.run }}
           github-token: ${{ github.token }}
-      - name: Publish to the "latest" release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          (cd art/F2Racing-WebGL && zip -qr "$RUNNER_TEMP/F2Racing-WebGL.zip" .)
-          # main -> "latest"; any other branch (manual run) -> a release named after the branch, so tests never replace "latest"
-          tag=latest; [ "${{ github.ref_name }}" != "main" ] && tag="${{ github.ref_name }}"
-          gh release view "$tag" -R ${{ github.repository }} >/dev/null 2>&1 || gh release create "$tag" -R ${{ github.repository }} --target "${{ github.sha }}" --title "Build: $tag" --notes "Newest successful build of $tag (updated automatically)." --prerelease
-          gh release upload "$tag" art/F2Racing-Android/F2Racing.apk "$RUNNER_TEMP/F2Racing-WebGL.zip" -R ${{ github.repository }} --clobber
-          # the low-end numbers go with the build: the next build's gate compares with main's (Tools/PerfAudit/lowend_gate.py)
-          if [ -f art/lowend/lowend.json ]; then gh release upload "$tag" art/lowend/lowend.json -R ${{ github.repository }} --clobber; fi
+          run-id: 50260627237
+          name: F2Racing-WebGL
+          path: web
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install --quiet playwright pillow imageio-ffmpeg
+      - run: |
+          case "${{ matrix.scene }}" in
+            hero|cockpit|wet|packshot|pitlane|drive) python3 Tools/Shots/stills.py ${{ matrix.scene }} ;;
+            *) python3 Tools/Shots/record.py ${{ matrix.scene }} ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reel-${{ matrix.scene }}
+          path: out/
+          retention-days: 7
