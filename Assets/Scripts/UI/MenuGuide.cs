@@ -27,12 +27,19 @@ public sealed partial class MenuUI
     string guideName = "";
     // per turn (built once)
     string[] gTitle, gKind, gIn, gApex, gOut, gBrake, gBrakeSub, gGear, gLat, gLine, gTip, gNum;
-    string gLapStr, gLenStr, gTopStr, gFullStr, gTurnsStr, gHeavyStr, gHeavySub;
+    string gLapSub, gLapStr, gLenStr, gTopStr, gFullStr, gTurnsStr, gHeavyStr, gHeavySub;
     static string[] numStr;      // "0".."420" (the live speed without allocating)
     static readonly string[] GearStr = { "N", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
     static readonly float[] GSpeeds = { 1f, 2f, 4f };
     static readonly string[] GSpeedNames = { "1×", "2×", "4×" };
-    bool gvSaid, gvOpen;   // the narrator: the lap said for this guide; its pack open (closed when the page is left)
+    bool gvSaid, gvOpen;
+    TrackGuide gTurned;   // the guide whose points are in the map's turned view (GuideMap.Rot), once
+    // a tall lap laid on its side to fill the panel, like its map: (x, y) -> (y, -x) for every point and normal
+    static void TurnGuide(TrackGuide g)
+    {
+        void T(float[] a, float[] b) { if (a == null || b == null) return; for (int i = 0; i < a.Length; i++) { float u = b[i], v = -a[i]; a[i] = u; b[i] = v; } }
+        T(g.x, g.y); T(g.cx, g.cy); T(g.nx, g.ny);
+    }   // the narrator: the lap said for this guide; its pack open (closed when the page is left)
     void GuideVoiceIdle() { if (gvOpen) { gvOpen = false; gvSaid = false; GuideVoice.Close(); GuideMap.Close(); } }
     float gLapT; bool gPlaying = true; int gSpeed = 1, gSel = -1; float gStopAt = -1f;   // gStopAt: lap time the turn's run pauses at
     bool gScrub;
@@ -113,6 +120,7 @@ public sealed partial class MenuUI
         gTopStr = Mathf.RoundToInt((float)g.topSpeed) + " km/h";
         gFullStr = Mathf.RoundToInt((float)g.fullPct) + " %";
         gTurnsStr = n.ToString();
+        gLapSub = "Ideal lap  ·  " + gTurnsStr + " turns";
         gHeavyStr = heavy >= 0 ? "Turn " + (heavy + 1) : "—";
         gHeavySub = heavy >= 0 ? gIn[heavy] + " → " + gApex[heavy] + " km/h" : "";
     }
@@ -138,7 +146,12 @@ public sealed partial class MenuUI
     {
         if (guideReady != null && guide != guideReady) { guide = guideReady; GuideStrings(guide); gS = -1f; BuildStrip(); gvSaid = false; }
         // the narrator (GuideVoice.cs): the lap once the guide is ready, a turn when it is opened
-        if (guide != null && !gvSaid) { gvSaid = true; gvOpen = true; GuideMap.Open(Circuits.All[guideMap].id); if (GuideVoice.Open(Circuits.All[guideMap].id)) GuideVoice.PlayLap(); }
+        if (guide != null && !gvSaid)
+        {
+            gvSaid = true; gvOpen = true;
+            if (GuideMap.Open(Circuits.All[guideMap].id) && GuideMap.Rot != 0 && gTurned != guide) { TurnGuide(guide); gTurned = guide; gS = -1f; }
+            if (GuideVoice.Open(Circuits.All[guideMap].id)) GuideVoice.PlayLap();
+        }
         var f = Masthead(UiKit.NavPlay, 14f);
         float x0 = f.x0, x1 = f.x1, W = f.w;
         float e0 = UiKit.Enter(KeyGuideS, 0);
@@ -218,7 +231,7 @@ public sealed partial class MenuUI
         float m = turn >= 0 ? 0.22f : 0.09f;
         float w = Mathf.Max(1f, maxX - minX), h = Mathf.Max(1f, maxY - minY);
         s = Mathf.Min(r.width * (1f - 2f * m) / w, r.height * (1f - 2f * m) / h);
-        if (turn >= 0) s = Mathf.Min(s, r.height / 140f);   // (never closer than 140 m across the panel)
+        if (turn >= 0) s = Mathf.Min(s, Mathf.Min(r.height / 140f, PhotoMaxS()));   // (never closer than 140 m across the panel, nor than the picture is sharp)
         c = new Vector2((minX + maxX) * 0.5f, (minY + maxY) * 0.5f);
     }
     void FlyTo(TrackGuide g, int turn, Rect r)
@@ -227,10 +240,20 @@ public sealed partial class MenuUI
         gC0 = gC; gS0 = gS; UiKit.Mark(KeyGuideView);
     }
     // ---- zoom and pan
-    float GuideMaxS(Rect r) => r.height / 60f;   // (in: ~60 m across the panel)
+    // in: ~60 m across the panel; over the picture, no closer than ~2.5 screen px per texel (Dec 18: one 2048 px picture)
+    float GuideMaxS(Rect r) => Mathf.Min(r.height / 60f, PhotoMaxS());
+    static float PhotoMaxS() => GuideMap.Ready ? 2048f * 2.5f / GuideMap.Side : float.MaxValue;
     void GuideClampView(Rect r, ref Vector2 c, ref float s)
     {
-        s = Mathf.Clamp(s, gFitS * 0.85f, Mathf.Max(gFitS, GuideMaxS(r)));
+        s = Mathf.Clamp(s, gFitS, Mathf.Max(gFitS, GuideMaxS(r)));
+        if (GuideMap.Ready)
+        {
+            // the panel never shows past the map: its square covers the whole-lap view, the view stays inside it
+            float hs = GuideMap.Side * 0.5f, vx = r.width * 0.5f / s, vy = r.height * 0.5f / s;
+            c.x = vx >= hs ? GuideMap.CentreU : Mathf.Clamp(c.x, GuideMap.CentreU - hs + vx, GuideMap.CentreU + hs - vx);
+            c.y = vy >= hs ? GuideMap.CentreV : Mathf.Clamp(c.y, GuideMap.CentreV - hs + vy, GuideMap.CentreV + hs - vy);
+            return;
+        }
         float hx = r.width * 0.5f / gFitS, hy = r.height * 0.5f / gFitS;
         c.x = Mathf.Clamp(c.x, gFitC.x - hx, gFitC.x + hx); c.y = Mathf.Clamp(c.y, gFitC.y - hy, gFitC.y + hy);
     }
@@ -352,11 +375,12 @@ public sealed partial class MenuUI
             if (photo)
             {
                 var oc = GUI.color;
-                if (GuideMap.Draw(clip, r.center.x, r.center.y, gC.x, gC.y, gS)) UiKit.Busy(0.1f);
+                GuideMap.Draw(clip, r.center.x, r.center.y, gC.x, gC.y, gS);
                 GUI.color = oc;
                 UiKit.Rect(clip, UiKit.A(Color.black, 0.16f));   // (a touch darker, so the line and the numbers read)
             }
             DrawRoads(g, clip, r, photo);
+            if (photo) SlantMask(r);
         }
         bool In(Vector2 p, float pad) => p.x > r.x + pad && p.x < r.xMax - pad && p.y > r.y + pad && p.y < r.yMax - pad;
 
@@ -426,13 +450,14 @@ public sealed partial class MenuUI
             float sk = UiKit.SlantW(r.height, UiKit.SkewPanel);
             var lr = new Rect(r.x + sk + U(6), r.y + U(10), U(124), U(46));
             UiKit.Slant(lr, UiKit.A(UiKit.Paper, 0.82f));
-            float lsk = UiKit.SlantW(lr.height);
+            float lsk = UiKit.SlantW(lr.height), ll = lsk / lr.height, mid = lr.y + lr.height * 0.5f;
+            float up = (mid - (lr.y + U(17))) * ll, dn = (mid - (lr.y + U(34))) * ll;   // (the rows lean with the plate)
             int v = Mathf.Clamp(Mathf.RoundToInt(g.v[i]), 0, numStr.Length - 1);
-            UiKit.Text(new Rect(lr.x + lsk * 0.5f + U(8), lr.y + U(3), U(56), U(28)), numStr[v], UiKit.HeavyItalic, 19f, UiKit.Fg);
-            UiKit.Text(new Rect(lr.x + lsk * 0.5f + U(8), lr.y + U(27), U(56), U(14)), "KM/H", UiKit.Heavy, 7.4f, UiKit.InkSub);
+            UiKit.Text(new Rect(lr.x + lsk * 0.5f + U(8) + up, lr.y + U(3), U(56), U(28)), numStr[v], UiKit.HeavyItalic, 19f, UiKit.Fg);
+            UiKit.Text(new Rect(lr.x + lsk * 0.5f + U(8) + dn, lr.y + U(27), U(56), U(14)), "KM/H", UiKit.Heavy, 7.4f, UiKit.InkSub);
             float gx = lr.x + lsk * 0.5f + U(60);
-            UiKit.Text(new Rect(gx, lr.y + U(3), U(24), U(28)), GearStr[Mathf.Clamp(g.gearAt[i], 0, 9)], UiKit.HeavyItalic, 19f, UiKit.Fg, TextAnchor.MiddleCenter);
-            UiKit.Text(new Rect(gx, lr.y + U(27), U(24), U(14)), "GEAR", UiKit.Heavy, 7.4f, UiKit.InkSub, TextAnchor.MiddleCenter);
+            UiKit.Text(new Rect(gx + up, lr.y + U(3), U(24), U(28)), GearStr[Mathf.Clamp(g.gearAt[i], 0, 9)], UiKit.HeavyItalic, 19f, UiKit.Fg, TextAnchor.MiddleCenter);
+            UiKit.Text(new Rect(gx + dn, lr.y + U(27), U(24), U(14)), "GEAR", UiKit.Heavy, 7.4f, UiKit.InkSub, TextAnchor.MiddleCenter);
             // the pedals: two upright bars, throttle green, brake red
             float bx = gx + U(28), bh = U(30), by = lr.y + U(8);
             Pedal(new Rect(bx, by, U(5), bh), g.thr[i], GuideGreen);
@@ -548,51 +573,58 @@ public sealed partial class MenuUI
     void DrawGuideInfo(Rect r, TrackGuide g)
     {
         UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);
-        float sk = UiKit.SlantW(r.height, UiKit.SkewPanel), x = r.x + sk + U(4), w = r.xMax - sk * 0.4f - U(14) - x, y = r.y + U(12);
+        // (Adi, Dec 18) the text leans with the panel: every line starts the same distance in from the slanted edge, so
+        // a line further down sits further left, like the box
+        float sk = UiKit.SlantW(r.height, UiKit.SkewPanel), lean = sk / r.height, pad = U(14);
+        float x = r.x + sk + pad, w = r.xMax - pad - x, y = r.y + U(12), top = r.y;
+        float X(float yy) => x - (yy - top) * lean;
         if (gSel < 0)
         {
-            UiKit.Kicker(new Rect(x, y, w, U(13)), "The lap", 8.4f);
-            UiKit.Text(new Rect(x - U(1), y + U(12), w, U(32)), gLapStr, UiKit.HeavyItalic, 24f, UiKit.Fg);
-            UiKit.Text(new Rect(x, y + U(42), w, U(14)), "Ideal lap  ·  " + gTurnsStr + " turns", UiKit.Medium, 9f, UiKit.InkSub);
+            UiKit.Kicker(new Rect(X(y + U(6)), y, w, U(13)), "The lap", 8.4f);
+            UiKit.Text(new Rect(X(y + U(28)) - U(1), y + U(12), w, U(32)), gLapStr, UiKit.HeavyItalic, 24f, UiKit.Fg);
+            UiKit.Text(new Rect(X(y + U(49)), y + U(42), w, U(14)), gLapSub, UiKit.Medium, 9f, UiKit.InkSub);
             float oy = y + U(64), oh = U(27);
-            InfoRow(x, oy, w, oh, "Length", gLenStr, null); oy += oh;
-            InfoRow(x, oy, w, oh, "Top speed", gTopStr, null); oy += oh;
-            InfoRow(x, oy, w, oh, "Full throttle", gFullStr, null); oy += oh;
-            InfoRow(x, oy, w, oh + U(8), "Biggest stop", gHeavyStr, gHeavySub); oy += oh + U(14);
+            InfoRow(X(oy + oh * 0.4f), oy, w, oh, "Length", gLenStr, null, lean); oy += oh;
+            InfoRow(X(oy + oh * 0.4f), oy, w, oh, "Top speed", gTopStr, null, lean); oy += oh;
+            InfoRow(X(oy + oh * 0.4f), oy, w, oh, "Full throttle", gFullStr, null, lean); oy += oh;
+            InfoRow(X(oy + oh * 0.4f), oy, w, oh + U(8), "Biggest stop", gHeavyStr, gHeavySub, lean); oy += oh + U(14);
             // the legend
-            float lx = x;
+            float lx = X(oy + U(7));
             lx = Legend(lx, oy, "Power", GuideGreen); lx = Legend(lx, oy, "Limit", GuideAmber); Legend(lx, oy, "Brake", UiKit.Red);
-            UiKit.Text(new Rect(x, oy + U(18), w, U(28)), "Tap a turn number to see how to drive it.", UiKit.Medium, 9f, UiKit.InkSub, TextAnchor.UpperLeft, true);
+            UiKit.Text(new Rect(X(oy + U(30)), oy + U(18), w, U(28)), "Tap a turn number to see how to drive it.", UiKit.Medium, 9f, UiKit.InkSub, TextAnchor.UpperLeft, true);
             return;
         }
         int k = gSel; var T = g.turns[k];
         // the title and the prev / next turn
-        UiKit.Kicker(new Rect(x, y, w, U(13)), gKind[k], 8.0f);
-        UiKit.Text(new Rect(x - U(1), y + U(11), w, U(30)), gTitle[k], UiKit.HeavyItalic, 22f, UiKit.Fg);
-        float bs = U(28);
-        if (UiKit.BlockButton(new Rect(r.xMax - sk * 0.4f - U(10) - 2f * bs - U(4), y + U(12), bs, bs), UiKit.IconChevL, UiKit.Chosen, true, 0.5f)) SelectTurn(g, (k - 1 + g.turns.Length) % g.turns.Length, MapRectCache);
-        if (UiKit.BlockButton(new Rect(r.xMax - sk * 0.4f - U(10) - bs, y + U(12), bs, bs), UiKit.IconChevR, UiKit.Chosen, true, 0.5f)) SelectTurn(g, (k + 1) % g.turns.Length, MapRectCache);
+        UiKit.Kicker(new Rect(X(y + U(6)), y, w, U(13)), gKind[k], 8.0f);
+        UiKit.Text(new Rect(X(y + U(26)) - U(1), y + U(11), w, U(30)), gTitle[k], UiKit.HeavyItalic, 22f, UiKit.Fg);
+        float bs = U(28), bx = X(y + U(26)) + w;
+        if (UiKit.BlockButton(new Rect(bx - 2f * bs - U(4), y + U(12), bs, bs), UiKit.IconChevL, UiKit.Chosen, true, 0.5f)) SelectTurn(g, (k - 1 + g.turns.Length) % g.turns.Length, MapRectCache);
+        if (UiKit.BlockButton(new Rect(bx - bs, y + U(12), bs, bs), UiKit.IconChevR, UiKit.Chosen, true, 0.5f)) SelectTurn(g, (k + 1) % g.turns.Length, MapRectCache);
         // in / apex / out
-        float sy = y + U(48), cw = w / 3f;
-        Speed(new Rect(x, sy, cw, U(40)), "In", gIn[k], UiKit.Fg);
-        Speed(new Rect(x + cw, sy, cw, U(40)), "Apex", gApex[k], GuideAmber);
-        Speed(new Rect(x + 2f * cw, sy, cw, U(40)), "Out", gOut[k], GuideGreen);
+        float sy = y + U(48), cw = w / 3f, sx = X(sy + U(20));
+        Speed(new Rect(sx, sy, cw, U(40)), "In", gIn[k], UiKit.Fg);
+        Speed(new Rect(sx + cw, sy, cw, U(40)), "Apex", gApex[k], GuideAmber);
+        Speed(new Rect(sx + 2f * cw, sy, cw, U(40)), "Out", gOut[k], GuideGreen);
         float ry = sy + U(46), rh = U(27);
-        UiKit.Hair(x, x + w, ry - U(3), UiKit.PaperTrack);
-        InfoRow(x, ry, w, rh + U(8), "Brake", gBrake[k], gBrakeSub[k]); ry += rh + U(10);
-        InfoRow(x, ry, w, rh, "Gear at apex", gGear[k], null); ry += rh;
-        InfoRow(x, ry, w, rh, "Cornering", gLat[k], null); ry += rh;
-        UiKit.Text(new Rect(x, ry + U(2), w, U(14)), gLine[k], UiKit.Heavy, UiKit.Fit(gLine[k], UiKit.Heavy, 8.6f, w, 6.5f), UiKit.Fg);
+        { float hx = X(ry - U(3)); UiKit.Hair(hx, hx + w, ry - U(3), UiKit.PaperTrack); }
+        InfoRow(X(ry + rh * 0.4f), ry, w, rh + U(8), "Brake", gBrake[k], gBrakeSub[k], lean); ry += rh + U(10);
+        InfoRow(X(ry + rh * 0.4f), ry, w, rh, "Gear at apex", gGear[k], null, lean); ry += rh;
+        InfoRow(X(ry + rh * 0.4f), ry, w, rh, "Cornering", gLat[k], null, lean); ry += rh;
+        UiKit.Text(new Rect(X(ry + U(9)), ry + U(2), w, U(14)), gLine[k], UiKit.Heavy, UiKit.Fit(gLine[k], UiKit.Heavy, 8.6f, w, 6.5f), UiKit.Fg);
         float ty = ry + U(20);
-        UiKit.Text(new Rect(x, ty, w, r.yMax - ty - U(8)), gTip[k], UiKit.Medium, 9f, UiKit.InkSoft, TextAnchor.UpperLeft, true);
+        UiKit.Text(new Rect(X(ty + U(14)), ty, w, r.yMax - ty - U(8)), gTip[k], UiKit.Medium, 9f, UiKit.InkSoft, TextAnchor.UpperLeft, true);
     }
-    void InfoRow(float x, float y, float w, float h, string cap, string val, string sub)
+    // a caption and its value on one row; x is the row's left at its text line (lean: the panel's slant, x per y px),
+    // the second line and the rule under it follow the slant
+    void InfoRow(float x, float y, float w, float h, string cap, string val, string sub, float lean)
     {
         UiKit.Kicker(new Rect(x, y, w * 0.45f, U(20)), cap, 8.2f);
         float vs = UiKit.Fit(val, UiKit.HeavyItalic, 12.5f, w * 0.6f, 8f);
         UiKit.Text(new Rect(x, y, w, U(20)), val, UiKit.HeavyItalic, vs, UiKit.Fg, TextAnchor.MiddleRight);
-        if (sub != null) UiKit.Text(new Rect(x, y + U(16), w, U(13)), sub, UiKit.Medium, UiKit.Fit(sub, UiKit.Medium, 8.4f, w * 0.7f, 6.5f), UiKit.InkSub, TextAnchor.MiddleRight);
-        UiKit.Hair(x, x + w, y + h - U(4), UiKit.PaperTrack);
+        if (sub != null) UiKit.Text(new Rect(x - U(13) * lean, y + U(16), w, U(13)), sub, UiKit.Medium, UiKit.Fit(sub, UiKit.Medium, 8.4f, w * 0.7f, 6.5f), UiKit.InkSub, TextAnchor.MiddleRight);
+        float hx = x - (h - U(4) - U(10)) * lean;
+        UiKit.Hair(hx, hx + w, y + h - U(4), UiKit.PaperTrack);
     }
     static void Speed(Rect r, string cap, string val, Color col)
     {
@@ -615,6 +647,25 @@ public sealed partial class MenuUI
     // thins to nothing on the whole lap and the line keeps its weight when zoomed in. Nothing allocated.
     static readonly float[] qAx = new float[12], qAy = new float[12], qBx = new float[12], qBy = new float[12];
     float qX0, qY0, qX1, qY1;
+    // the map is drawn in a rectangle; the panel is a parallelogram: the two corners outside it painted back as the
+    // page, with the panel's edge line along the slant
+    void SlantMask(Rect r)
+    {
+        var mat = GuideMat(); if (mat == null) return;
+        float sk = UiKit.SlantW(r.height, UiKit.SkewPanel), d = U(2), ga = GUI.color.a;
+        mat.SetPass(0);
+        GL.PushMatrix(); GL.LoadPixelMatrix(0, Screen.width, Screen.height, 0);
+        GL.Begin(GL.TRIANGLES);
+        var pg = UiKit.Paper; GL.Color(new Color(pg.r, pg.g, pg.b, ga));
+        Tri(r.x - d, r.y, r.x + sk - d, r.y, r.x - d, r.yMax);
+        Tri(r.xMax + d, r.y, r.xMax + d, r.yMax, r.xMax - sk + d, r.yMax);
+        var ln = UiKit.PaperTrack; GL.Color(new Color(ln.r, ln.g, ln.b, ga));
+        Tri(r.x + sk - d, r.y, r.x + sk, r.y, r.x, r.yMax); Tri(r.x + sk - d, r.y, r.x, r.yMax, r.x - d, r.yMax);
+        Tri(r.xMax, r.y, r.xMax + d, r.y, r.xMax - sk + d, r.yMax); Tri(r.xMax, r.y, r.xMax - sk + d, r.yMax, r.xMax - sk, r.yMax);
+        GL.End(); GL.PopMatrix();
+    }
+    static void Tri(float ax, float ay, float bx, float by, float cx, float cy) { GL.Vertex3(ax, ay, 0f); GL.Vertex3(bx, by, 0f); GL.Vertex3(cx, cy, 0f); }
+
     static readonly int[] StripsDrawn = { 0, 1, 2, 3 }, StripsPhoto = { 4, 3 };
     void DrawRoads(TrackGuide g, Rect clip, Rect r, bool photo)
     {

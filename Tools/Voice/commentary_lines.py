@@ -1,34 +1,34 @@
 # commentary_lines.py — the race commentary's lines (Commentary.cs plays them; make_commentary.py voices them).
 # Two commentators (Adi, Dec 6: two men): L = the lead (play-by-play), X = the expert (colour).
 # Each line: (clip name, speaker, text, speed, energy 0..1, rise at the end 0..0.3).
-# Names are spelled the way the TTS should say them (Kokoro / espeak): "Rasska" for Raske, "Sol Rotch" for Sol Roig.
+# Names are spelled the way the TTS should say them (Kokoro / espeak): "Rasska" for Raske.
 # The player is "our driver" (a typed name can't be voiced; no pronouns, so it fits anyone).
 # Clip names are looked up by Commentary.cs: keep them in step.
 
 CIRCUITS = {  # circuit id (Circuits.All) -> (spoken name with "the", short spoken name)
-    "monaco": ("the Porto Rayahlay Street Circuit", "Porto Rayahlay"),
-    "spa": ("the Silvane Forest Circuit", "the Silvane Forest"),
-    "monza": ("the Autodromo Verdano", "Verdano"),
-    "silverstone": ("the Wexmoor Airfield Circuit", "Wexmoor"),
-    "suzuka": ("the Kaminari Hills Circuit", "Kaminari Hills"),
-    "austin": ("the Bluestem Ridge Circuit", "Bluestem Ridge"),
-    "budapest": ("the Arany Valley Ring", "the Arany Valley Ring"),
-    "catalunya": ("the Sol Rotch Circuit", "Sol Rotch"),
-    "spielberg": ("the Edelgrat Ring", "the Edelgrat Ring"),
-    "zandvoort": ("the Doon-wind Circuit", "Doon-wind"),
+    "monaco": ("Marina", "Marina"),
+    "spa": ("Greenwood", "Greenwood"),
+    "monza": ("Parkside", "Parkside"),
+    "silverstone": ("Airfield", "Airfield"),
+    "suzuka": ("Thunder Hills", "Thunder Hills"),
+    "austin": ("Red Hill", "Red Hill"),
+    "budapest": ("Gold Valley", "Gold Valley"),
+    "catalunya": ("Red Sun", "Red Sun"),
+    "spielberg": ("the Alpine Ring", "the Alpine Ring"),
+    "zandvoort": ("Sand Dunes", "Sand Dunes"),
 }
 
 CIRCUIT_FLAVOUR = {
-    "monaco": "Porto Rayahlay. Tight streets, barriers everywhere, and almost nowhere to pass. Grid position is everything here.",
-    "spa": "The Silvane Forest. Long, fast and flowing, right through the trees.",
-    "monza": "Verdano is the temple of speed. Low wings, long straights, and huge braking into the chicanes.",
-    "silverstone": "Wexmoor. Fast, sweeping corners. This is where a great car really shines.",
-    "suzuka": "Kaminari Hills. Fast esses, a tight hairpin, and a long straight. A proper driver's circuit.",
-    "austin": "Bluestem Ridge. Long, fast straights into slow hairpins. Braking zones made for overtaking.",
-    "budapest": "The Arany Valley Ring. Twisty, tight, and so hard to overtake.",
-    "catalunya": "Every team knows Sol Rotch inside out, so the margins today will be tiny.",
-    "spielberg": "The Edelgrat Ring. A short lap, big climbs, and heavy braking zones made for overtaking.",
-    "zandvoort": "Doon-wind. Quick changes of direction through the dunes, and hardly a straight to rest on.",
+    "monaco": "Marina. Tight streets, barriers everywhere, and almost nowhere to pass. Grid position is everything here.",
+    "spa": "Greenwood. Long, fast and flowing, right through the trees.",
+    "monza": "Parkside is the temple of speed. Low wings, long straights, and huge braking into the chicanes.",
+    "silverstone": "Airfield. Fast, sweeping corners. This is where a great car really shines.",
+    "suzuka": "Thunder Hills. Fast esses, a tight hairpin, and a long straight. A proper driver's circuit.",
+    "austin": "Red Hill. Long, fast straights into slow hairpins. Braking zones made for overtaking.",
+    "budapest": "Gold Valley. Twisty, tight, and so hard to overtake.",
+    "catalunya": "Every team knows Red Sun inside out, so the margins today will be tiny.",
+    "spielberg": "The Alpine Ring. A short lap, big climbs, and heavy braking zones made for overtaking.",
+    "zandvoort": "Sand Dunes. Quick changes of direction through the dunes, and hardly a straight to rest on.",
 }
 
 # the circuit tour before the start (PreRace.cs T1-T4; Adi, Dec 17: "the commentator talks about the track's history and
@@ -65,16 +65,16 @@ TRACK_TOUR = {
 
 # the career calendar (Season.CalendarIds), round by round
 ROUNDS = [
-    "Welcome to the opening round of the season, the Japanese Grand Prix, here at Kaminari Hills!",
-    "Welcome to round two, the Monaco Grand Prix, on the streets of Porto Rayahlay!",
-    "Welcome to round three, the Spanish Grand Prix, at the Sol Rotch Circuit!",
-    "Welcome to round four, the Austrian Grand Prix, at the Edelgrat Ring!",
-    "Welcome to round five, the British Grand Prix, at the Wexmoor Airfield Circuit!",
-    "Welcome to round six, the Belgian Grand Prix, at the Silvane Forest Circuit!",
-    "Welcome to round seven, the Hungarian Grand Prix, at the Arany Valley Ring!",
-    "Welcome to round eight, the Dutch Grand Prix, at the Doon-wind Circuit!",
-    "Welcome to round nine, the Italian Grand Prix, at the Autodromo Verdano!",
-    "Welcome to the season finale, the United States Grand Prix, at Bluestem Ridge!",
+    "Welcome to the opening round of the season, the Japanese Grand Prix, here at Thunder Hills!",
+    "Welcome to round two, the Monaco Grand Prix, on the streets of Marina!",
+    "Welcome to round three, the Spanish Grand Prix, at Red Sun!",
+    "Welcome to round four, the Austrian Grand Prix, at the Alpine Ring!",
+    "Welcome to round five, the British Grand Prix, at Airfield!",
+    "Welcome to round six, the Belgian Grand Prix, at Greenwood!",
+    "Welcome to round seven, the Hungarian Grand Prix, at Gold Valley!",
+    "Welcome to round eight, the Dutch Grand Prix, at Sand Dunes!",
+    "Welcome to round nine, the Italian Grand Prix, at Parkside!",
+    "Welcome to the season finale, the United States Grand Prix, at Red Hill!",
 ]
 
 # the grid's surnames (AiDriver.DriverProfile.Grid, Season: Raske) -> spoken

@@ -82,8 +82,8 @@ public static class Season
 {
     public const string Year = "2026";
     public static readonly string[] CalendarIds = { "suzuka", "monaco", "catalunya", "spielberg", "silverstone", "spa", "budapest", "zandvoort", "monza", "austin" };
-    public static readonly string[] GpNames = { "Ise Bay", "Porto Reale", "Vallès", "Murtal", "Old Airfield", "Ardennes", "Danube Valley", "North Sea", "Parco", "Hill Country" };
-    public static readonly string[] GpCodes = { "ISE", "POR", "VAL", "MUR", "AIR", "ARD", "DAN", "NSE", "PAR", "HIL" };
+    public static readonly string[] GpNames = { "Thunder Hills", "Marina", "Red Sun", "Alpine Ring", "Airfield", "Greenwood", "Gold Valley", "Sand Dunes", "Parkside", "Red Hill" };
+    public static readonly string[] GpCodes = { "THU", "MAR", "RSU", "ALP", "AIR", "GRE", "GOL", "SAN", "PAR", "RHI" };
     public static readonly int[] Points = { 25, 18, 15, 12, 10, 8, 6, 4, 2, 1 };
     public static int Rounds => CalendarIds.Length;
     public const string PlayerName = "You";
