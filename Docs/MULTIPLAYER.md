@@ -158,6 +158,11 @@ fs is the friend state: -1 none, 0 friends, 1 you asked, 2 they asked you.
 * Tests: `node test/card.mjs`, `node test/search.mjs`, `node test/friends.mjs` (local server).
 
 ## Room start and versions (Dec 18)
+- **Frozen car (fixed).** The room drops a car packet that jumps more than 30 m (cheat check). Before Dec 18 it kept the
+  old position after a drop, so every later packet counted as a jump too: after one Back to track or one slow frame
+  that car stayed frozen on every other phone for the whole race (Adi could not see his friend; the friend saw him).
+  Now the limit grows with the time since the last packet (120 m/s), the room takes the car where it is after 10
+  dropped jumps in a row, and the phone sends a jump of more than 25 m with flag 8 (MpRace.Encode).
 The lights wait for every racer: each phone sends op 10 when its track is loaded and its car is on the grid; when every racer still in the room has (or after 30 s, so one stuck phone can't hold the rest) the room sends op 109 `{at}` with the lights 10 s later. Ranked rooms and rooms of builds with `MpRoomsNet.Proto` >= 1 wait; older rooms keep the fixed 12 s. A room keeps the version of the phone that made it and refuses another (`version`); the room list and quick join show only rooms of the caller's version. The version a phone sends is `MpRoomsNet.Version` = Proto x 1,000,000 + a fingerprint of every circuit's outline, heights and grid (`Mp.CircuitsPrint`), so builds with different tracks never share a room even if Proto was not raised (Dec 18: a friend on an older build started away from the grid). Ranked matchmaking keeps to the same version too. Raise `Proto` whenever the car stream, room messages or race rules change in a way an older build can't follow. Ghost racers are drawn see-through.
 
 ## Settings on the account (Dec 17)

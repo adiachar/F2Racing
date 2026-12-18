@@ -219,7 +219,7 @@ cm = await sb.next(m => m.op === 105, 3000, mB);
 ok("racer gets the car", cm && cars(cm)[0].slot === 0, cm && cars(cm));
 mV = sv.mark();
 sb.sendRaw(9, car(10, 10, 130));               // too fast
-sa.sendRaw(9, car(200, -40, 61));              // a 100 m jump
+sa.sendRaw(9, car(1100, -40, 61));             // a 1000 m jump
 sv.sendRaw(9, car(0, 0, 10));                  // a viewer can't drive
 await sleep(500);
 ok("bad cars dropped", sv.got.slice(mV).filter(m => m.op === 105).length === 0, sv.got.slice(mV).map(m => m.op === 105 ? cars(m) : m.op));
@@ -228,6 +228,13 @@ sb.sendRaw(9, car(12, 10, 50));
 await sleep(400);
 const seen = []; for (const m of sv.got.slice(mV)) if (m.op === 105) seen.push(...cars(m));
 ok("reset and second car", seen.some(c => c.slot === 0 && Math.abs(c.x - 200) < 0.01) && seen.some(c => c.slot === 1), seen);
+// a car that keeps jumping (a stalled phone, Back to track on an old build) is taken where it is after 10 packets,
+// never dropped for good (Dec 18: the friend's car stayed frozen on the other phone)
+mV = sv.mark();
+for (let i = 0; i < 10; i++) { sa.sendRaw(9, car(4000, -40, 61)); await sleep(30); }
+await sleep(300);
+const re = []; for (const m of sv.got.slice(mV)) if (m.op === 105) re.push(...cars(m));
+ok("a jumping car comes back", re.some(c => c.slot === 0 && Math.abs(c.x - 4000) < 0.01), re);
 mA = sa.mark();
 sv.send(OP.CHAT, { t: "go go go" });
 const vline = await sa.next(m => m.op === OP.LINE && m.body.t === "go go go", 3000, mA);

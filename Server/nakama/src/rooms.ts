@@ -27,7 +27,8 @@ const ROOM_MSG_MAX = 512;             // bytes in one message from a phone
 const ROOM_WATCH_MAX = 30;            // viewers in one room (they have no seat)
 const CAR_BYTES = 20;                 // one car in the race stream (MpRace.cs mirrors the layout)
 const CAR_MAX_SPEED = 120;            // m/s: a faster car in the stream is dropped (and counted)
-const CAR_MAX_JUMP = 30;              // m between two packets of one car (pits and resets send flag 8 first)
+const CAR_MAX_JUMP = 30;              // m between two packets of one car, plus CAR_MAX_SPEED for every second since the last (resets send flag 8)
+const CAR_REANCHOR = 10;              // jumps dropped in a row before the room takes the car where it is (Dec 18: one dropped jump froze the car for good)
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";   // no I or O (they look like 1 and 0)
 const ONLINE_STREAM: nkruntime.Stream = { mode: 120, label: "f2_online" };
 
@@ -50,6 +51,7 @@ interface RoomSeat {
     finishMs: number;               // race time the phone reported, 0 = none yet, -1 = did not finish
     car: Uint8Array | null;         // the newest car packet of this race (CAR_BYTES), fresh: not sent on yet
     carFresh: boolean; carX: number; carY: number; carBad: number;
+    carMs: number; carMiss: number; // when the last car packet was taken; jumps dropped since
     carProg: number;                // laps done (+ fraction) in this car's newest packet: a ranked finish needs the full distance
     watch: boolean;                 // a viewer: no seat on the grid (in RoomState.watch, never in seats)
     rp: number;                     // ranked rooms: the driver's RP when joining (matchmaking's room average)
@@ -286,7 +288,7 @@ function roomJoin(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
             const seat: RoomSeat = {
                 p: p, pid: who.pid, name: who.name, cc: who.cc, ready: false, ghost: false, grid: who.w ? -1 : roomFreeGrid(s),
                 ping: -1, away: 0, chatMs: 0, chatN: 0, chatT: 0, pingMs: 0, racing: false, loaded: false, finishMs: 0,
-                car: null, carFresh: false, carX: 0, carY: 0, carBad: 0, carProg: 0, watch: who.w, rp: who.rp
+                car: null, carFresh: false, carX: 0, carY: 0, carBad: 0, carMs: 0, carMiss: 0, carProg: 0, watch: who.w, rp: who.rp
             };
             if (who.w) s.watch[p.userId] = seat; else s.seats[p.userId] = seat;
             roomLine(s, d, "", "", who.name + (who.w ? " is watching" : " joined"), true);
@@ -502,7 +504,7 @@ function roomStartRace(nk: nkruntime.Nakama, s: RoomState, d: nkruntime.MatchDis
     else { s.loadBy = 0; s.goAt = now + ROOM_GO_DELAY_MS; }
     // the longest a race may take: 3 minutes a lap, plus 2 (phase 3's race server will judge this itself)
     s.raceEnd = tick + (s.laps * 180 + 120) * ROOM_TICK;
-    for (const k in s.seats) { const r = s.seats[k]; r.car = null; r.carFresh = false; r.carBad = 0; r.carProg = 0; }
+    for (const k in s.seats) { const r = s.seats[k]; r.car = null; r.carFresh = false; r.carBad = 0; r.carMiss = 0; r.carProg = 0; }
     s.grid = grid; s.ghosts = ghosts;
     s.uidOf = {};
     for (const k in s.seats) if (s.seats[k].racing) s.uidOf[s.seats[k].pid] = k;
@@ -532,10 +534,15 @@ function roomCar(s: RoomState, t: RoomSeat, data: ArrayBuffer): void {
     const x = dv.getFloat32(4, true), y = dv.getFloat32(8, true), pr = dv.getFloat32(12, true);
     const v = dv.getUint16(18, true) / 100;
     if (!isFinite(x) || !isFinite(y) || !isFinite(pr) || Math.abs(x) > 1e5 || Math.abs(y) > 1e5 || v > CAR_MAX_SPEED) { t.carBad++; return; }
+    const now = Date.now();
     if (t.car && (b[2] & 8) === 0) {
-        const dx = x - t.carX, dy = y - t.carY;
-        if (dx * dx + dy * dy > CAR_MAX_JUMP * CAR_MAX_JUMP) { t.carBad++; return; }
+        // a phone that stalls (loading, a slow frame) or puts its car back on the track moves further than 30 m between
+        // two packets: allow the distance a car can drive in the time since, and never drop a car for good (before
+        // Dec 18 the first dropped jump kept every later packet of that car away: the other phones saw it frozen)
+        const dx = x - t.carX, dy = y - t.carY, lim = CAR_MAX_JUMP + CAR_MAX_SPEED * Math.min(Math.max(now - t.carMs, 0), 5000) / 1000;
+        if (dx * dx + dy * dy > lim * lim) { t.carBad++; if (++t.carMiss < CAR_REANCHOR) return; }
     }
+    t.carMiss = 0; t.carMs = now;
     if (!t.car) t.car = new Uint8Array(CAR_BYTES);
     for (let i = 0; i < CAR_BYTES; i++) t.car[i] = b[i];     // (no TypedArray.set in Nakama's JavaScript)
     t.car[0] = slot;

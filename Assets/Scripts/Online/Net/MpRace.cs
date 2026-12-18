@@ -56,7 +56,7 @@ namespace F2Online
             Slots = Math.Min(slots, MaxCars); MySlot = mySlot;
             for (int i = 0; i < MaxCars; i++) { var t = tracks[i]; t.Head = 0; t.Count = 0; t.LastRecv = -1e9; }
             offset = double.NaN; lastTick = -1; tickBase = 0; Packets = 0; BadPackets = 0;
-            sendAt = -1;
+            sendAt = -1; sentAny = false;
         }
 
         // ---- in ----
@@ -155,6 +155,8 @@ namespace F2Online
 
         double sendAt;
         readonly byte[] one = new byte[CarBytes];
+        public const float JumpFlag = 25;           // m from the last car sent: sent with flag Reset (Back to track, a stalled phone)
+        float sentX, sentY; bool sentAny;
 
         // true when this phone's car is due to go out now (about 10 a second)
         public bool SendDue(double now)
@@ -168,7 +170,11 @@ namespace F2Online
         public byte[] Encode(ref MpCar c)
         {
             var b = one;
-            b[0] = (byte)Math.Max(MySlot, 0); b[1] = (byte)Math.Min(Math.Max(c.Lap, 0), 255); b[2] = (byte)c.Flags;
+            // a car put back on the track (or a phone that stalled) jumps: the room takes a jump only with flag Reset
+            float jx = c.X - sentX, jy = c.Y - sentY;
+            int flags = c.Flags | (sentAny && jx * jx + jy * jy > JumpFlag * JumpFlag ? MpCar.Reset : 0);
+            sentX = c.X; sentY = c.Y; sentAny = true;
+            b[0] = (byte)Math.Max(MySlot, 0); b[1] = (byte)Math.Min(Math.Max(c.Lap, 0), 255); b[2] = (byte)flags;
             b[3] = (byte)(sbyte)Math.Round(Clamp(c.Steer, -1, 1) * 127);
             PutF(b, 4, c.X); PutF(b, 8, c.Y); PutF(b, 12, c.Progress);
             double h = c.Heading % (2 * Math.PI); if (h < 0) h += 2 * Math.PI;

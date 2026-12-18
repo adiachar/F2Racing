@@ -485,6 +485,11 @@ static class Program
         MpRace.Decode(bytes, 0, ref back);
         Ok("car bytes round trip", back.Lap == 3 && back.Flags == MpCar.Ghost && Math.Abs(back.Steer + 0.5f) < 0.01f && back.X == 1234.5f && back.Y == -77.25f
             && back.Progress == 2.75f && Math.Abs(back.Heading - 4.0f) < 0.001f && Math.Abs(back.Speed - 81.37f) < 0.006f, back.X + " " + back.Heading + " " + back.Speed);
+        var near = new MpCar { X = 1244.5f, Y = -77.25f }; MpRace.Decode(r.Encode(ref near), 0, ref back);
+        bool noFlag = (back.Flags & MpCar.Reset) == 0;
+        var far = new MpCar { X = 1300f, Y = -77.25f }; MpRace.Decode(r.Encode(ref far), 0, ref back);
+        Ok("a jump goes out as a reset", noFlag && (back.Flags & MpCar.Reset) != 0, back.Flags.ToString());
+        r.Begin(3, 0); bytes = r.Encode(ref car);
         var sb = new System.Text.StringBuilder();
         MpRace.ToBase64(bytes, MpRace.CarBytes, sb);
         Ok("base64 like .NET", sb.ToString() == Convert.ToBase64String(bytes, 0, MpRace.CarBytes));
