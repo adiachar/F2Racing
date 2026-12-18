@@ -28,7 +28,7 @@ using UnityEngine;
 public sealed partial class MenuUI
 {
     // Start = the Home page. Play = the Mode / Circuit / Setup flow (step).
-    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet, Challenges, Card, Downloads }
+    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet, Challenges, Card, Downloads, Guide }
     // Livery: Setup changed Livery.PlayerIndex (GameManager puts it on the car)
     public enum Choice { None, RaceAgain, Replay, Settings, StartRace, Livery }
 
@@ -62,7 +62,8 @@ public sealed partial class MenuUI
 
     readonly string[] mapNames; readonly int playgroundIdx; readonly int[] rivalCounts; readonly string[] diffNames;
     readonly MapPreview[] previews; readonly double[] lengths;   // per circuit, built when first needed
-    int loadShownFrame = -1;
+    int loadShownFrame = -1, loadTickFrame = -1; float loadT = -1f; bool loadFadeArmed;
+    const float LoadOutAt = 2f * RggLogo.LapSecs, LoadOutSecs = 0.3f;   // the logo's two laps, then the page fades to black (SessionFade lifts it in the race)
 
     // ---- per-circuit text, built once
     sealed class CardInfo { public string upper, name, number, country, eyebrow, corners, pole, length = "—"; }
@@ -144,7 +145,7 @@ public sealed partial class MenuUI
     };
 
     // true once the "Loading…" frame has been on screen: GameManager.Update then builds the circuit
-    public bool LoadDue => page == Page.Loading && !shotHoldLoad && loadShownFrame >= 0 && Time.frameCount > loadShownFrame + 1;
+    public bool LoadDue => page == Page.Loading && !shotHoldLoad && loadShownFrame >= 0 && Time.frameCount > loadShownFrame + 1 && loadT >= LoadOutAt + LoadOutSecs;   // (Adi, Dec 17: the logo's lap plays twice before the build, which blocks the frames after it)
 
     // a race video's Resume (GameManagerVideo.cs): its circuit loads behind this page; GameManager ends it
     int videoLoad = -1;
@@ -153,14 +154,14 @@ public sealed partial class MenuUI
     public void BeginLoading(bool practiceSession, bool qualifying = false)
     {
         videoLoad = -1;
-        practice = practiceSession; quali = qualifying; loadShownFrame = -1; page = Page.Loading;
+        practice = practiceSession; quali = qualifying; loadShownFrame = -1; page = Page.Loading; loadT = -1f; loadFadeArmed = false;
         tipIdx = (tipIdx + 1 + (int)(Time.realtimeSinceStartup * 7f)) % Tips.Length;
         GUIUtility.keyboardControl = 0;
         ReleaseStudio(); purged = false; // the menu's 3D goes before the circuit is built; the loading page purges once
     }
 
     // the menu's 3D (MenuStudio.cs) destroyed now; also called by GameManager.StartSession
-    public void ReleaseStudio() { if (studio.Alive) { studio.Release(); releaseFrame = Time.frameCount; } }
+    public void ReleaseStudio() { if (studio.Alive) { studio.Release(); releaseFrame = Time.frameCount; } RggLogo.Release(); }   // (and the logo's big textures: the loading page loads them again)
 
     public void ShowResults(Row[] rows, string circuit, int laps, double raceTime, double refLap, int pitStops = 0, double penalty = 0)
     {
@@ -222,7 +223,7 @@ public sealed partial class MenuUI
     // the pages the stage (and with it "no circuit drawn behind the menu") is kept under: those that show it, and the
     // paper pages of the launch (the splash, the no-server name page), so that from the game's first frame to Home no
     // frame draws the circuit and none can show it between two pages
-    static bool StageKept(Page p) => StudioPage(p) || p == Page.Credits || p == Page.Welcome;
+    static bool StageKept(Page p) => StudioPage(p) || p == Page.Credits || p == Page.Welcome || p == Page.Guide;   // (the guide: the stage hidden, no circuit drawn under it)
     int stageBorn = -1;
 
     // A multiplayer screen (sign in, racing name, rooms) covers the menus, and on a frame where it changes its page it
@@ -296,6 +297,7 @@ public sealed partial class MenuUI
             case Page.Multi: GoPlay(StepMode, -1); break;
             case Page.Customize: if (revisitKit) { PlayerPrefs.Save(); revisitKit = false; GoPage(Page.Driver); } break;
             case Page.Helmet: GoPage(Page.Driver); break;
+            case Page.Guide: GoPlay(StepCircuit, -1); break;
             case Page.Season: season.Back(); break; // story cards, contract, full tables, then Home (SeasonUI.cs)
         }
     }
@@ -368,6 +370,7 @@ public sealed partial class MenuUI
             case Page.Challenges: DrawChallengesPage(); break;
             case Page.Downloads: DrawDownloadsPage(); break;
             case Page.Card: DrawCardPage(); break;
+            case Page.Guide: DrawGuidePage(); break;
             case Page.Helmet: DrawHelmetPage(); break;
             case Page.Loading: DrawLoading(map); break;
             case Page.Results: ch = DrawResults(); break;
@@ -541,30 +544,35 @@ public sealed partial class MenuUI
         if (videoLoad >= 0) map = videoLoad;
         var info = cards[Mathf.Clamp(map, 0, cards.Length - 1)];
         string kind = videoLoad >= 0 ? "Loading  ·  race video" : quali ? "Loading  ·  qualifying" : practice ? (map == playgroundIdx ? "Loading  ·  test area" : "Loading  ·  practice") : "Loading  ·  race";
-        UiKit.Masthead(f, UiKit.NavNone, false, kind);
-        float cy = (f.head + f.foot) * 0.5f;
-        var pv = map >= 0 && map < previews.Length ? previews[map] : null; // only when already built: no extra build here
-        if (pv != null) { UiKit.PushAlpha(0.07f); DrawMap(new Rect(sw * 0.5f - sh * 0.55f, f.head + U(12), sh * 1.1f, f.foot - f.head - U(24)), pv, false); UiKit.PopAlpha(); }
-        // the session as a tag in its mode colour, the circuit in heavy italic capitals, the country
+        // (Adi, Dec 17: "think like a professional UI designer") one hero: RGG in the middle of the screen, its car and
+        // dashes launching away as the session loads (RggLogo.cs: the circuit is built in one blocking step, so the
+        // launch plays first, LoadDue waits for it). The session and circuit sit quietly bottom left, the tip bottom right.
+        RggLogo.Tick(ref loadT, ref loadTickFrame);
+        float lt = Mathf.Max(0f, loadT), lh = Mathf.Min(U(92f), sw * 0.42f * 349f / 1024f);
+        var lc = new Vector2(sw * 0.5f, f.safe.y + (sh - f.safe.y) * 0.43f);
+        RggLogo.Loading(lc, lh, lt, new Rect(0f, 0f, sw, sh), false);
+        UiKit.Busy(0.1f);
+        UiKit.Text(new Rect(f.x0, lc.y + lh * 0.5f + U(16), f.w, U(14)), kind, UiKit.Heavy, 8.6f, UiKit.InkMuted, TextAnchor.MiddleCenter);
+        // bottom left: the session as a tag, the circuit in heavy italic capitals, the country
         int mi = Mathf.Clamp(mode, 0, LoadTag.Length - 1);
         string tag = videoLoad >= 0 ? "RACE VIDEO" : quali ? "QUALIFYING" : practice && mode != ModePractice ? "PRACTICE" : UiKit.Upper(LoadTag[mi]);
-        Color tc = UiKit.Chosen;
-        float tgw = UiKit.StampWidth(tag, 10f) + U(10);
-        UiKit.Stamp(new Rect(sw * 0.5f - tgw * 0.5f, cy - U(74), tgw, U(22)), tag, tc, UiKit.OnColor(tc), 10f);
-        UiKit.Text(new Rect(f.x0, cy - U(46), f.w, U(56)), info.upper, UiKit.HeavyItalic, UiKit.Fit(info.upper, UiKit.HeavyItalic, 46f, f.w * 0.9f, 24f), UiKit.Fg, TextAnchor.MiddleCenter);
-        UiKit.Text(new Rect(f.x0, cy + U(12), f.w, U(20)), info.country, UiKit.Body, 13.5f, UiKit.InkSub, TextAnchor.MiddleCenter);
-        // a red slanted segment running along a grey track
-        float bw = U(240), bx = sw * 0.5f - bw * 0.5f, byy = cy + U(44), bh = Mathf.Round(U(7f));
-        UiKit.Slant(new Rect(bx, byy, bw, bh), UiKit.Chip);
-        float ph = Mathf.Repeat(Time.unscaledTime * 0.9f, 1f), seg = 0.32f;
-        float a0 = Mathf.Clamp01(ph * (1f + seg) - seg), a1 = Mathf.Clamp01(ph * (1f + seg));
-        if (a1 > a0) UiKit.Slant(new Rect(bx + bw * a0, byy, bw * (a1 - a0), bh), UiKit.Fg);
-        // a tip at the bottom
+        float by = sh - f.safe.y - U(26), half = f.w * 0.5f - U(16);
+        float tgw = UiKit.StampWidth(tag, 8.6f) + U(8);
+        UiKit.Stamp(new Rect(f.x0, by - U(62), tgw, U(18)), tag, UiKit.Chosen, UiKit.OnColor(UiKit.Chosen), 8.6f);
+        UiKit.Text(new Rect(f.x0, by - U(40), half, U(30)), info.upper, UiKit.HeavyItalic, UiKit.Fit(info.upper, UiKit.HeavyItalic, 22f, half, 13f), UiKit.Fg, TextAnchor.MiddleLeft);
+        UiKit.Text(new Rect(f.x0, by - U(13), half, U(16)), info.country, UiKit.Body, 10.5f, UiKit.InkSub, TextAnchor.MiddleLeft);
+        // bottom right: a tip, in two lines at most
         string tip = Tips[tipIdx];
-        float ts = UiKit.Fit(tip, UiKit.Body, 11.5f, f.w - U(80), 8f);
-        float tw = UiKit.Width(tip, UiKit.Body, ts), tagW = UiKit.StampWidth("TIP", 9f) + U(6), total = tagW + U(12) + tw, tx = sw * 0.5f - total * 0.5f;
-        UiKit.Stamp(new Rect(tx, f.actY - U(10), tagW, U(20)), "TIP", UiKit.Chip, UiKit.Fg, 9f);
-        UiKit.Text(new Rect(tx + tagW + U(12), f.actY - U(11), tw + U(4), U(22)), tip, UiKit.Body, ts, UiKit.InkSub);
+        float tipW = Mathf.Min(half, U(360));
+        UiKit.Text(new Rect(f.x1 - tipW, by - U(62), tipW, U(18)), "TIP", UiKit.Heavy, 8.6f, UiKit.InkMuted, TextAnchor.MiddleRight);
+        UiKit.Text(new Rect(f.x1 - tipW, by - U(42), tipW, U(44)), tip, UiKit.Body, 10.5f, UiKit.InkSub, TextAnchor.UpperRight, true);
+        // after the two laps the page goes to black (0.3 s); the race then fades in from black (SessionFade.cs)
+        if (lt > LoadOutAt)
+        {
+            float bo = Mathf.Clamp01((lt - LoadOutAt) / LoadOutSecs); bo = bo * bo * (3f - 2f * bo);
+            UiKit.Rect(new Rect(0f, 0f, sw, sh), new Color(0f, 0f, 0f, bo));
+            if (lt >= LoadOutAt + LoadOutSecs && !loadFadeArmed) { loadFadeArmed = true; SessionFade.Arm(); }
+        }
         // the frame has really been drawn: from the next-but-one frame on, the heavy build may start
         if (Event.current.type == EventType.Repaint && loadShownFrame < 0) loadShownFrame = Time.frameCount;
         // once per loading page, after the studio's objects are really gone (Destroy runs at the end of a frame):

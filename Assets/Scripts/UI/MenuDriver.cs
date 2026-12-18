@@ -382,7 +382,7 @@ public sealed partial class MenuUI
     static void RatingRow(float x, float y, float w, string cap, string val, int cell, int pips, float frac)
     {
         float bs = U(50), tx = x + bs + U(6), tw = w - bs - U(6);
-        UiKit.Badge(new Rect(x - U(3), y - U(2), bs, bs), cell, pips);
+        UiKit.BadgeIdle(new Rect(x - U(3), y - U(2), bs, bs), cell, pips, cell >= UiKit.BadgeSr ? 0.6f : 0.25f);
         UiKit.Kicker(new Rect(tx, y + U(2), tw, U(13)), cap, UiKit.Fit(UiKit.Caps(cap), UiKit.Heavy, 8.5f, tw, 6.5f));
         UiKit.Text(new Rect(tx, y + U(14), tw, U(22)), val, UiKit.HeavyItalic, 15f, UiKit.Fg);
         UiKit.Meter(new Rect(tx, y + U(40), tw, Mathf.Max(2f, Mathf.Round(U(3f)))), frac);
