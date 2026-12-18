@@ -3,6 +3,16 @@
 // Setting "Race start" (Settings > GAME, saved as "preRace", same values as the old "Race intro" On / Short / Off):
 //   Full (default): the pit lane, the run down the grid and the formation lap (GameManagerFormation.cs), then the lights
 //   Short: engine start in the cockpit and the grid, then the lights          Off: straight to the lights
+// The circuit tour first (Adi, Dec 17: "aerial and cinematic shots of the whole racetrack" in every mode, the
+// commentators telling the circuit's story over them, skippable), Full and Short (Off: none):
+//  T1. the whole lap from high above, looking down steeply (64 -> 58 degrees: no horizon, so never the world's edge),
+//      turning slowly and pushing in; the lap draws itself on in the brand red (one mesh, one draw call: TourLine),
+//      then fades. The circuit's name. (Short: this shot only.)
+//  T2. a helicopter run along the start straight towards turn one, from its outside
+//  T3. the showcase corner from the air (FlyCorner, below), with the circuit's year (opened / first race) and nickname
+//  T4. a fast low drone run through the last few hundred metres of the lap (quicker on the straights, slower in the
+//      bends, banking into them), ending behind the grid, where the next shot picks up.
+//  The commentators' history and fact lines for the circuit play over it (Commentary.cs: TourEnd; Tools/Voice).
 // Full, on a circuit with a pit lane (Adi's shot list, Dec 8):
 //  1. two drone shots (wide, eased drift): high over the showcase corner (the longest sustained bend in the second half
 //     of the lap), then down over the start straight onto the pit lane: every car stands in its team's pit box on the
@@ -119,13 +129,14 @@ public partial class GameManager
     sealed class PreRace
     {
         public const float SkipFade = 0.3f;
-        enum K { FlyCorner, FlyGrid, FlyPits, Garage, GridWalk, Edge, Cockpit, GridTv, Climb, Vig, Walk2, LaneOut, PlayerOut, GridRun }
+        enum K { FlyCorner, FlyGrid, FlyPits, Garage, GridWalk, Edge, Cockpit, GridTv, Climb, Vig, Walk2, LaneOut, PlayerOut, GridRun, TourMap, TourStraight, TourLow }
         sealed class Cap { public string eyebrow, title, sub, block; public float from; public Color edge; } // edge: the title bar's colour edge (alpha 0: the accent)
         struct Shot { public K k; public float t0, dur; public Cap cap; public int arg; }
 
         // timings (s)
         const float DFlyCorner = 2.4f, DFlyGrid = 2.6f, DGarage = 2.2f, DGridWalk = 2.8f, DEdge = 4.4f, DCockpit = 3.8f;
         const float DFlyPits = 3.0f, DVig = 2.6f, DBoxWalk = 3.2f, DWalk2 = 2.0f, DLaneOut = 5.0f, DPlayerOut = 4.6f; // (full, with a pit lane)
+        const float DTourMap = 6.2f, DTourStraight = 4.4f, DTourCorner = 4.2f, DTourLow = 4.8f; // the circuit tour
         const float WalkV = 1.38f;          // m/s, the garage walk at most
         const float TvMain = 2.4f, Handover = 1.6f;
         const float Ign = 1.1f;             // ignition, from the start of the onboard shot
@@ -162,6 +173,7 @@ public partial class GameManager
         public bool Posed => posed;
         public bool BackToBox(float t) => pits && !posed && cutAt > 0f && t < cutAt; // shot mode: the car has left its box already
         public float Total => total;
+        public float TourEnd => tourEnd;    // the circuit tour's end on the cinematic's clock (-1: no tour); Commentary.cs
         // the commentary (Commentary.cs): the cinematic's clock, the moment the pit lane opens (-1: none), its kind
         public float Now => T;
         public float ReleaseAt => moveAt;
@@ -208,6 +220,14 @@ public partial class GameManager
         // the run down the grid (GridRun): the car in each slot (-1 the player), the name tags (built once)
         int[] slotCar; string[] tagName, tagPos; Color[] tagCol; float[] tagW, tagPW; float tagWFor = -1f;
         float runTravel; double runS0, runS1;
+        // the circuit tour (TourBuild): the lap from above (look point at the start / end, distance, yaw, pitch), the far
+        // plane it needs, the lap's line; the straight run; the low run's distance along the lap per time step
+        float tourEnd = -1f, farWas = -1f; int maskWas; bool farSet;
+        Vector3 mapMidA, mapMidB; float mapDA, mapDB, mapYaw, mapFarA, mapFarB, mapNearA, mapNearB;
+        GameObject mapGo; Mesh mapMesh; Material mapMat; MeshRenderer mapMr; Color32[] mapCol; int mapM; float mapShown = -1f;
+        double strA, strB, strLook; float strSide;
+        float[] lowS; double lowBase;
+        string tourLabel, tourYear, tourNick;
 
         public PreRace(GameManager owner, bool fullMode)
         {
@@ -276,7 +296,11 @@ public partial class GameManager
             var capPole = new Cap { eyebrow = "Starting grid", title = "Pole  ·  " + pole, sub = poleTeam };
             var capDriver = new Cap { eyebrow = "Driver", title = driver, sub = team + "  ·  Grid " + gridP, block = "#" + num };
             var capGrid = new Cap { eyebrow = "On the grid", title = "Starts " + gridP + " of " + cars, sub = Weather.TyreName(g.carSet) + " tyres  ·  " + Weather.Names[Mathf.Clamp(Weather.Index, 0, Weather.Names.Length - 1)] };
-            var capStart = new Cap { eyebrow = session, title = shortMode ? circuit : "Race start", sub = shortMode ? lenLaps : g.raceLaps + " laps  ·  " + (km * g.raceLaps).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " km" };
+            bool tour = false;
+            try { tour = TourBuild(); } catch (System.Exception e) { Debug.LogWarning("PreRace: no circuit tour (" + e.Message + ")"); TourDestroy(); tour = false; }
+            if (tour) capCircuit.from = 1.1f; // (as the lap starts to draw)
+            var capHist = tour && tourYear != null ? new Cap { eyebrow = "History", title = tourLabel + "  ·  " + tourYear, sub = tourNick, from = 0.5f } : null;
+            var capStart = new Cap { eyebrow = session, title = shortMode && !tour ? circuit : "Race start", sub = shortMode ? lenLaps : g.raceLaps + " laps  ·  " + (km * g.raceLaps).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " km" };
             var capPit = new Cap { eyebrow = "Pit lane open", title = "Reconnaissance lap", sub = "Pit limiter  ·  80 km/h" };
 
             // the driver himself (the People models; none = no shots on foot)
@@ -329,10 +353,17 @@ public partial class GameManager
             }
             if (full) BuildTags(slot, driver);
 
-            // the running order
+            // the running order: the circuit tour (Full: four shots, Short: the lap from above), then the start itself
+            if (tour)
+            {
+                Add(K.TourMap, DTourMap, capCircuit);
+                if (full) { Add(K.TourStraight, DTourStraight, null); Add(K.FlyCorner, DTourCorner, capHist); Add(K.TourLow, DTourLow, null); }
+                tourEnd = total;
+            }
             if (pits)
             {
-                Add(K.FlyCorner, DFlyCorner, capCircuit); Add(K.FlyPits, DFlyPits, capPole);
+                if (!tour) Add(K.FlyCorner, DFlyCorner, capCircuit);
+                Add(K.FlyPits, DFlyPits, capPole);
                 for (int v = 0; v < nVig; v++) Add(K.Vig, DVig, vigCap[v], v);
                 if (rigOk) { Add(K.Garage, DBoxWalk, capDriver); Add(K.Walk2, DWalk2, null); Add(K.Edge, DEdge, null); AddClimb(); }
                 else capDriver.from = 0.9f;
@@ -344,7 +375,8 @@ public partial class GameManager
             {
                 if (!shortMode)
                 {
-                    Add(K.FlyCorner, DFlyCorner, capCircuit); Add(K.FlyGrid, DFlyGrid, capPole);
+                    if (!tour) Add(K.FlyCorner, DFlyCorner, capCircuit);
+                    Add(K.FlyGrid, DFlyGrid, capPole);
                     if (rigOk && bayOk) Add(K.Garage, DGarage, capDriver);
                     if (rigOk) { Add(K.GridWalk, DGridWalk, bayOk ? null : capDriver); Add(K.Edge, DEdge, null); AddClimb(); }
                 }
@@ -521,6 +553,9 @@ public partial class GameManager
             switch (s.k)
             {
                 case K.FlyCorner: FlyCorner(u, out pos, out rot, out fov); near = 1f; break;
+                case K.TourMap: TourMap(u, out pos, out rot, out fov, out near); break;
+                case K.TourStraight: TourStraight(u, out pos, out rot, out fov); near = 1f; break;
+                case K.TourLow: TourLow(u, out pos, out rot, out fov); near = 0.5f; break;
                 case K.FlyGrid: FlyGrid(u, out pos, out rot, out fov); near = 0.7f; break;
                 case K.FlyPits: FlyPits(u, out pos, out rot, out fov); near = 0.7f; break;
                 case K.Vig: VigCam(u, out pos, out rot, out fov); near = 0.3f; break;
@@ -541,6 +576,16 @@ public partial class GameManager
             g.cam.transform.SetPositionAndRotation(pos, rot);
             g.cam.fieldOfView = fov;
             g.cam.nearClipPlane = s.k == K.Cockpit ? g.CockpitNear() : near;
+            // the lap from above: the far plane past the whole view, put back the moment the shot ends (only this shot
+            // touches it: a graphics step meanwhile keeps its own). The cars and people are a few pixels from up there:
+            // their layer is left out of this shot (on a low-end phone ~100 draw calls and ~190k triangles, 21 cars)
+            if (s.k == K.TourMap && farWas > 0f)
+            {
+                if (!farSet) { farWas = g.cam.farClipPlane; maskWas = g.cam.cullingMask; g.cam.cullingMask = maskWas & ~(1 << LightBake.CarLayer); farSet = true; }
+                g.cam.farClipPlane = Mathf.Lerp(mapFarA, mapFarB, u);
+            }
+            else if (farSet) { g.cam.farClipPlane = farWas; g.cam.cullingMask = maskWas; farSet = false; }
+            TourLine(s.k == K.TourMap ? lt : -1f, s.dur);
             g.camVel = Vector3.zero;
             g.FpsWindowReset(2f); // the flyover draws the whole circuit: Auto never steps the frame rate or graphics down for it
             return true;
@@ -1146,6 +1191,258 @@ public partial class GameManager
         static float GroundAt(Vector3 p, float fallback) => WorldBuilder.Height != null ? WorldBuilder.H(p.x, p.z) : fallback;
         float StartOf(K k) { for (int i = 0; i < shots.Count; i++) if (shots[i].k == k) return shots[i].t0; return 0f; }
 
+        // ---------------------------------------------------------------- the circuit tour (Adi, Dec 17)
+        // Worked out once, when the cinematic is made: where the camera stands over the lap, the lap's line, the straight
+        // and the low run. Nothing here allocates per frame (the line's colours are rewritten into one array).
+        const float MapPitchA = 64f, MapPitchB = 58f, MapYawSwing = 12f, MapFov = 40f;
+        bool TourBuild()
+        {
+            var tk = g.track; int n = tk.N;
+            if (n < 64 || g.cam == null) return false;
+            farWas = g.cam.farClipPlane;
+            CircuitLore(g.mapIdx >= 0 && g.mapIdx < Circuits.All.Length ? Circuits.All[g.mapIdx].id : null, out tourLabel, out tourYear, out tourNick);
+
+            // the lap every ~10 m, on the ground: its box, its long axis
+            int step = Mathf.Max(1, (int)(10.0 / tk.ds)), m = Mathf.Max(8, n / step);
+            var pts = new Vector3[m];
+            float x0 = float.MaxValue, x1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue, ySum = 0f, cx = 0f, cz = 0f;
+            for (int k = 0; k < m; k++)
+            {
+                var p = tk.pts[k * step]; float x = (float)p.x, z = (float)p.y;
+                var w = new Vector3(x, 0f, z); w.y = GroundAt(w, 0f); pts[k] = w;
+                x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); z0 = Mathf.Min(z0, z); z1 = Mathf.Max(z1, z); ySum += w.y; cx += x; cz += z;
+            }
+            cx /= m; cz /= m;
+            float sxx = 0f, szz = 0f, sxz = 0f;
+            for (int k = 0; k < m; k++) { float dx = pts[k].x - cx, dz = pts[k].z - cz; sxx += dx * dx; szz += dz * dz; sxz += dx * dz; }
+            float axis = 0.5f * Mathf.Atan2(2f * sxz, sxx - szz); // the long axis (radians from +x)
+            // the camera looks across the long axis (the lap fills the wide frame), from the side with the sun at its back
+            float yawA = Mathf.Atan2(-Mathf.Sin(axis), Mathf.Cos(axis)) * Mathf.Rad2Deg; // forward (sin yaw, cos yaw) _|_ the axis
+            var sun = RenderSettings.sun;
+            if (sun != null)
+            {
+                Vector3 sf = Flat(sun.transform.forward), fa = Quaternion.Euler(0f, yawA, 0f) * Vector3.forward;
+                if (Vector3.Dot(fa, sf) < 0f) yawA += 180f;
+            }
+            mapYaw = yawA;
+            var mid = new Vector3((x0 + x1) * 0.5f, ySum / m, (z0 + z1) * 0.5f);
+            float aspect = Mathf.Max(0.5f, g.cam.aspect), tanV = Mathf.Tan(Fit(MapFov) * 0.5f * Mathf.Deg2Rad), tanH = tanV * aspect;
+            mapMidA = mid; mapDA = MapFit(pts, Quaternion.Euler(MapPitchA, mapYaw - MapYawSwing * 0.5f, 0f), tanV, tanH, ref mapMidA) * 1.03f;
+            mapMidB = mid; mapDB = MapFit(pts, Quaternion.Euler(MapPitchB, mapYaw + MapYawSwing * 0.5f, 0f), tanV, tanH, ref mapMidB) * 0.95f;
+            if (!(mapDA > 50f) || !(mapDB > 50f) || mapDA > 40000f) return false;
+            // near and far: the ground is all well below the camera; the far plane past the furthest corner of the view
+            // (the sky's cloud sphere sits at 0.9 of it and must stay behind the land: Sky.cs)
+            MapPlanes(mapDA, MapPitchA, tanV, out mapNearA, out mapFarA);
+            MapPlanes(mapDB, MapPitchB, tanV, out mapNearB, out mapFarB);
+            BuildLine(pts, 0.5f * (mapDA + mapDB) * tanV);
+
+            // the straight: towards turn one (the first bend past the line), from its outside
+            double L = tk.length, t1 = 600.0;
+            for (double sd = 40.0; sd < System.Math.Min(1500.0, L * 0.4); sd += 5.0) if (System.Math.Abs(CurvAt(sd)) > 1.0 / 320.0) { t1 = sd; break; }
+            strLook = t1 + 35.0; strB = t1 - 300.0; strA = t1 - 520.0;
+            strSide = CurvAt(t1 + 30.0) >= 0.0 ? -1f : 1f; // (+ = a left bend: the camera to its right)
+
+            // the low run: back from just behind the grid, a racing drone's pace (fast on the straights, slower in bends)
+            double sEnd = StartGrid.SlotS(tk, nr) - 45.0, sd2 = sEnd; float tt = 0f;
+            const int LowN = 48; lowS = new float[LowN + 1]; var acc = new List<Vector2>(256) { new Vector2(0f, 0f) };
+            while (tt < DTourLow && acc.Count < 4000) { double v = DroneV(sd2); sd2 -= 2.0; tt += (float)(2.0 / v); acc.Add(new Vector2(tt, (float)(sEnd - sd2))); }
+            // (time from the end backwards -> distance before the end) as an even table over the shot
+            lowBase = sEnd; float total0 = tt;
+            for (int k = 0; k <= LowN; k++)
+            {
+                float back = (1f - k / (float)LowN) * total0; // time still to fly at step k
+                int j = 1; while (j < acc.Count - 1 && acc[j].x < back) j++;
+                var a = acc[j - 1]; var b = acc[j]; float f = b.x > a.x ? Mathf.Clamp01((back - a.x) / (b.x - a.x)) : 0f;
+                lowS[k] = -Mathf.Lerp(a.y, b.y, f); // metres relative to the end (<= 0)
+            }
+            return true;
+        }
+
+        // how far back the camera stands at this orientation for every point of the lap to be in frame, and the look point
+        // moved so the lap sits a little above the middle (the caption is in the lower third); a few passes
+        static float MapFit(Vector3[] pts, Quaternion rot, float tanV, float tanH, ref Vector3 mid)
+        {
+            Vector3 r = rot * Vector3.right, u = rot * Vector3.up, f = rot * Vector3.forward;
+            const float MX = 0.84f, MY = 0.70f, Lift = 0.06f;
+            float D = 0f;
+            for (int it = 0; it < 4; it++)
+            {
+                D = 0f;
+                for (int k = 0; k < pts.Length; k++)
+                {
+                    Vector3 q = pts[k] - mid; float x = Vector3.Dot(q, r), y = Vector3.Dot(q, u), z = Vector3.Dot(q, f);
+                    D = Mathf.Max(D, Mathf.Max(Mathf.Abs(x) / (tanH * MX) - z, Mathf.Abs(y) / (tanV * MY) - z));
+                }
+                float sx0 = float.MaxValue, sx1 = float.MinValue, sy0 = float.MaxValue, sy1 = float.MinValue;
+                for (int k = 0; k < pts.Length; k++)
+                {
+                    Vector3 q = pts[k] - mid; float w = Mathf.Max(1f, D + Vector3.Dot(q, f));
+                    float sx = Vector3.Dot(q, r) / w, sy = Vector3.Dot(q, u) / w;
+                    sx0 = Mathf.Min(sx0, sx); sx1 = Mathf.Max(sx1, sx); sy0 = Mathf.Min(sy0, sy); sy1 = Mathf.Max(sy1, sy);
+                }
+                mid += r * ((sx0 + sx1) * 0.5f * D) + u * (((sy0 + sy1) * 0.5f - Lift * tanV) * D);
+            }
+            return D;
+        }
+        static void MapPlanes(float D, float pitch, float tanV, out float near, out float far)
+        {
+            float alt = D * Mathf.Sin(pitch * Mathf.Deg2Rad), top = Mathf.Max(12f, pitch - Mathf.Atan(tanV) * Mathf.Rad2Deg);
+            near = Mathf.Max(1f, alt * 0.45f);
+            far = alt / Mathf.Sin(top * Mathf.Deg2Rad) * 1.5f / 0.9f + 400f;
+        }
+        // the track's curvature (1/m, + = left) averaged over 50 m round s
+        double CurvAt(double s)
+        {
+            var t = g.track; int w = Mathf.Max(1, (int)(25.0 / t.ds)), i0 = (int)System.Math.Floor(s / t.ds); double c = 0;
+            for (int k = -w; k <= w; k++) c += t.pts[(((i0 + k) % t.N) + t.N) % t.N].curv;
+            return c / (2 * w + 1);
+        }
+        // the low drone's speed (m/s) at s: by the bend's radius (from the curvature ahead and behind), 34 to 82
+        double DroneV(double s)
+        {
+            double c = System.Math.Max(System.Math.Abs(CurvAt(s)), System.Math.Max(System.Math.Abs(CurvAt(s + 40)), System.Math.Abs(CurvAt(s - 25))));
+            double v = 5.2 * System.Math.Sqrt(1.0 / System.Math.Max(c, 1e-5));
+            return System.Math.Max(34.0, System.Math.Min(82.0, v));
+        }
+
+        // T1. the lap from above, turning slowly (yaw), tilting up a little and pushing in
+        void TourMap(float u, out Vector3 pos, out Quaternion rot, out float fov, out float near)
+        {
+            float e = u * (2f - u) * 0.35f + u * 0.65f; // (a slow drift that settles a little, no start from rest: it opens moving)
+            var q = Quaternion.Euler(Mathf.Lerp(MapPitchA, MapPitchB, e), mapYaw - MapYawSwing * 0.5f + MapYawSwing * e, 0f);
+            Vector3 mid = Vector3.Lerp(mapMidA, mapMidB, e);
+            float D = Mathf.Lerp(mapDA, mapDB, e);
+            pos = mid - (q * Vector3.forward) * D;
+            rot = q * Shake(0.06f, 0.12f, 3.7f);
+            fov = Fit(MapFov); near = Mathf.Lerp(mapNearA, mapNearB, e);
+        }
+        // T2. a helicopter run along the start straight towards turn one, from its outside, lower as it goes
+        void TourStraight(float u, out Vector3 pos, out Quaternion rot, out float fov)
+        {
+            float e = u * 0.82f + Smooth(u) * 0.18f; // (moving from the first frame; a touch of ease at the end)
+            Vector3 a = TrackAt(strA + (strB - strA) * e, out _, out Vector3 n, out _);
+            pos = a + n * (strSide * 32f) + Vector3.up * (40f - 10f * e);
+            pos = Above(pos, 18f);
+            Vector3 look = TrackAt(strLook, out _, out _, out _) + Vector3.up * 2f;
+            fov = Fit(Mathf.Lerp(50f, 42f, e));
+            rot = Aim(pos, look, fov, 0f, 0.1f) * Shake(0.14f, 0.35f, 11.3f);
+        }
+        // T4. the low drone run onto the grid straight: 12 m over the road, looking 55 m ahead, banking into bends
+        void TourLow(float u, out Vector3 pos, out Quaternion rot, out float fov)
+        {
+            float f = Mathf.Clamp01(u) * (lowS.Length - 1); int k = Mathf.Min(lowS.Length - 2, (int)f);
+            double s = lowBase + Mathf.Lerp(lowS[k], lowS[k + 1], f - k);
+            Vector3 a = TrackAt(s, out _, out _, out _), ahead = TrackAt(s + 55.0, out _, out _, out _);
+            pos = Above(a + Vector3.up * 12f, 9f);
+            float bank = Mathf.Clamp((float)(CurvAt(s + 20.0) * 1100.0), -14f, 14f); // (+ = a left bend: lean left)
+            fov = Fit(60f);
+            rot = Aim(pos, ahead + Vector3.up * 2.5f, fov, 0f, 0.05f) * Quaternion.AngleAxis(bank, Vector3.forward) * Shake(0.2f, 1.1f, 17.9f);
+        }
+
+        // ---- the lap's line over the circuit from above (T1): a soft red ribbon (a halo, then a white-hot core over it, in one
+        // mesh: one draw call, drawn over everything), 6 vertices per point, ~3-4 px wide. It draws itself on from the start
+        // line round the lap (a bright head), then fades before the cut. Built once; only its colours change while it shows.
+        const float LineOn = 0.5f, LineDraw = 3.0f, LineFade = 0.7f;
+        void BuildLine(Vector3[] pts, float halfH)
+        {
+            int m = pts.Length; mapM = m;
+            float pxPerM = Screen.height / (2f * halfH); // (halfH: the half height of the view at the lap's distance, m)
+            float core = Mathf.Max(2f, 1.7f / pxPerM * Mathf.Max(1f, Screen.height / 720f)), halo = core * 3.6f;
+            var v = new Vector3[(m + 1) * 6]; var tri = new int[m * 24];
+            for (int k = 0; k <= m; k++)
+            {
+                Vector3 p = pts[k % m], prev = pts[(k - 1 + m) % m], next = pts[(k + 1) % m];
+                Vector3 side = Vector3.Cross(Vector3.up, Flat(next - prev)); p.y += 2f;
+                int b = k * 6;
+                v[b] = p - side * halo; v[b + 1] = p; v[b + 2] = p + side * halo;
+                v[b + 3] = p - side * core; v[b + 4] = p; v[b + 5] = p + side * core;
+            }
+            int t = 0;
+            for (int pass = 0; pass < 2; pass++) // the halo strip first, the core over it
+                for (int k = 0; k < m; k++)
+                    for (int h = 0; h < 2; h++)
+                    {
+                        int a0 = k * 6 + pass * 3 + h, a1 = a0 + 1, b0 = a0 + 6, b1 = a1 + 6;
+                        tri[t++] = a0; tri[t++] = b0; tri[t++] = a1; tri[t++] = a1; tri[t++] = b0; tri[t++] = b1;
+                    }
+            mapCol = new Color32[v.Length];
+            mapMesh = new Mesh { name = "TourLine" };
+            if (v.Length > 65000) mapMesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mapMesh.vertices = v; mapMesh.colors32 = mapCol; mapMesh.triangles = tri;
+            mapMesh.bounds = new Bounds(mapMidA, new Vector3(1e5f, 1e4f, 1e5f));
+            var sh = Shader.Find("Hidden/Internal-Colored");
+            if (sh == null || !sh.isSupported) sh = Shader.Find("Sprites/Default");
+            mapMat = new Material(sh) { name = "TourLine", renderQueue = 3500 };
+            if (mapMat.HasProperty("_SrcBlend")) mapMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (mapMat.HasProperty("_DstBlend")) mapMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (mapMat.HasProperty("_Cull")) mapMat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
+            if (mapMat.HasProperty("_ZWrite")) mapMat.SetInt("_ZWrite", 0);
+            if (mapMat.HasProperty("_ZTest")) mapMat.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.Always);
+            mapGo = new GameObject("TourLine"); mapGo.AddComponent<LiveMesh>(); // (its colours change: kept readable)
+            mapGo.AddComponent<MeshFilter>().sharedMesh = mapMesh;
+            mapMr = mapGo.AddComponent<MeshRenderer>(); mapMr.sharedMaterial = mapMat;
+            mapMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mapMr.receiveShadows = false;
+            mapMr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; mapMr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            mapMr.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion; mapMr.allowOcclusionWhenDynamic = false;
+            mapMr.enabled = false;
+        }
+        // per frame: lt = time into the lap-from-above shot (-1: another shot, the line hidden); dur = that shot's length
+        void TourLine(float lt, float dur)
+        {
+            if (mapMr == null) return;
+            bool on = lt >= 0f;
+            if (mapMr.enabled != on) mapMr.enabled = on;
+            if (!on) { mapShown = -1f; return; }
+            float drawn = Smooth((lt - LineOn) / LineDraw), fade = 1f - Smooth((lt - (dur - LineFade - 0.15f)) / LineFade);
+            float key = drawn * 3f + fade; // (unchanged: nothing to rewrite)
+            if (Mathf.Abs(key - mapShown) < 1e-4f) return;
+            mapShown = key;
+            Color red = UiKit.Red; int m = mapM; float head = drawn * m;
+            byte rr = (byte)(red.r * 255f), rg = (byte)(red.g * 255f), rb = (byte)(red.b * 255f);
+            for (int k = 0; k <= m; k++)
+            {
+                float a = Mathf.Clamp01(head - k + 1f) * fade;                               // (the soft front edge)
+                float glow = drawn < 1f ? Mathf.Exp(-Mathf.Max(0f, head - k) * 0.08f) : 0f;  // the bright head while it draws
+                byte ah = (byte)(255f * a * Mathf.Min(1f, 0.38f + 0.5f * glow)), ac = (byte)(255f * a);
+                float wc = 0.45f + 0.5f * glow; // the core's centre: from red towards white
+                byte cr = (byte)Mathf.Lerp(rr, 255f, wc), cg = (byte)Mathf.Lerp(rg, 245f, wc), cb = (byte)Mathf.Lerp(rb, 235f, wc);
+                int b = k * 6;
+                mapCol[b] = new Color32(rr, rg, rb, 0); mapCol[b + 1] = new Color32(rr, rg, rb, ah); mapCol[b + 2] = new Color32(rr, rg, rb, 0);
+                mapCol[b + 3] = new Color32(rr, rg, rb, 0); mapCol[b + 4] = new Color32(cr, cg, cb, ac); mapCol[b + 5] = new Color32(rr, rg, rb, 0);
+            }
+            mapMesh.colors32 = mapCol;
+        }
+        void TourDestroy()
+        {
+            if (mapGo != null) Object.Destroy(mapGo);
+            if (mapMesh != null) Object.Destroy(mapMesh);
+            if (mapMat != null) Object.Destroy(mapMat);
+            mapGo = null; mapMesh = null; mapMat = null; mapMr = null;
+            if (farSet && g.cam != null) { g.cam.farClipPlane = farWas; g.cam.cullingMask = maskWas; }
+            farSet = false;
+        }
+
+        // the circuit's year (its first race / its opening) and its nickname: the caption over T3, in the game's own history
+        // (Adi, Dec 17: "game's own history + true facts"; about the place, so it holds for any layout there). The
+        // commentators tell the rest: keep in step with Tools/Voice/commentary_lines.py TRACK_TOUR.
+        static void CircuitLore(string id, out string label, out string year, out string nick)
+        {
+            label = "Opened"; year = null; nick = null;
+            switch (id)
+            {
+                case "monaco": label = "First race"; year = "1929"; nick = "The jewel of the season"; break;
+                case "spa": label = "First race"; year = "1922"; nick = "Born on the forest roads"; break;
+                case "monza": year = "1922"; nick = "The temple of speed"; break;
+                case "silverstone": label = "First race"; year = "1948"; nick = "Where the championship began"; break;
+                case "suzuka": year = "1962"; nick = "Born as a test track"; break;
+                case "austin": year = "2012"; nick = "Racing under the Texas sun"; break;
+                case "budapest": year = "1986"; nick = "Built in eight months"; break;
+                case "catalunya": year = "1991"; nick = "Every team's testing ground"; break;
+                case "spielberg": label = "First race"; year = "1969"; nick = "High in the Styrian mountains"; break;
+                case "zandvoort": label = "First race"; year = "1948"; nick = "Racing by the North Sea"; break;
+            }
+        }
+
         // ---------------------------------------------------------------- the shots
         // 1a. high over the showcase corner, drifting along it and down (the circuit, its run-off, the straight after it)
         void FlyCorner(float u, out Vector3 pos, out Quaternion rot, out float fov)
@@ -1632,6 +1929,7 @@ public partial class GameManager
                 if (posed) { posed = false; g.ParkOnGrid(); }
                 PitGarage.PitOutClear = false; PitGarage.Film = false; PitGarage.FilmOwnBay = -1;
                 VigDestroy();
+                TourDestroy();
                 for (int i = 0; i < hiddenDrivers.Count; i++) if (hiddenDrivers[i] != null) hiddenDrivers[i].enabled = true;
                 hiddenDrivers.Clear();
                 for (int i = 0; i < darkWheels.Count; i++) if (darkWheels[i] != null && darkWheels[i].Mat != null) darkWheels[i].Mat.SetTexture(DashId, darkTex[i]);
