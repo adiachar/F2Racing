@@ -6,7 +6,6 @@
 # Clip names are looked up by Commentary.cs: keep them in step.
 
 CIRCUITS = {  # circuit id (Circuits.All) -> (spoken name with "the", short spoken name)
-    "monaco": ("Marina", "Marina"),
     "spa": ("Greenwood", "Greenwood"),
     "monza": ("Parkside", "Parkside"),
     "silverstone": ("Airfield", "Airfield"),
@@ -19,7 +18,6 @@ CIRCUITS = {  # circuit id (Circuits.All) -> (spoken name with "the", short spok
 }
 
 CIRCUIT_FLAVOUR = {
-    "monaco": "Marina. Tight streets, barriers everywhere, and almost nowhere to pass. Grid position is everything here.",
     "spa": "Greenwood. Long, fast and flowing, right through the trees.",
     "monza": "Parkside is the temple of speed. Low wings, long straights, and huge braking into the chicanes.",
     "silverstone": "Airfield. Fast, sweeping corners. This is where a great car really shines.",
@@ -86,7 +84,7 @@ DRIVERS = {
 }
 
 # race lengths the game can give (PhysicsCheck "lengths": every circuit x race distance, and the menu's laps)
-LAPS = [1, 3, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 22, 23, 26, 27, 28, 29, 31, 33, 35, 36, 37, 44, 46, 52, 53, 56, 58, 62, 65, 66, 70, 71, 72, 74, 92]  # (Dec 18: + the shorter laps' counts, PhysicsCheck lengths)
+LAPS = [1, 3, 5, 6, 7, 8, 10, 12, 15, 16, 17, 18, 19, 23, 29, 31, 33, 35, 36, 37, 46, 58, 62, 65, 70, 71, 72, 74]  # (Dec 18: exactly the counts the circuits can have now, PhysicsCheck lengths without Marina: the start pack stays as small as before)
 
 ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
         "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
