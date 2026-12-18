@@ -66,7 +66,7 @@ def main():
         # driving, apart from the load's (gcs counts from the app's start; the load's last collection can still land
         # after s=300, so the first sample is left out of it: Monza lane, Dec 18, main measured 0, 1, 1 from s=300)
         d = [rows[-1]["gcs"] - rows[1]["gcs"] for rows in runs if len(rows) >= 3 and rows[1].get("gcs") is not None and rows[-1].get("gcs") is not None]
-        avg["gcrun"] = max(d) if d else None
+        avg["gcdrive"] = max(d) if d else None
         res[name] = avg
     json.dump(res, open(os.path.join(args.out, "lowend.json"), "w"), indent=1)
     base = json.load(open(args.base)) if args.base else {}
