@@ -305,8 +305,8 @@ public partial class GameManager
     // Update, every frame: the qualifying clock (game time) and the flag
     void QualiUpdate()
     {
+        QualiCountdown(); // the flying start's 3, 2, 1, GO (nothing unless it runs)
         if (quali == null) return;
-        QualiCountdown(); // the flying start's 3, 2, 1, GO
         double d = raceTime - qPrevTime; qPrevTime = raceTime;
         if (Paused || d <= 0) return;
         quali.SetPlayerBest(bestLap);
