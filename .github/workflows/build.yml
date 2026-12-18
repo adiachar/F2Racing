@@ -13,7 +13,7 @@ jobs:
       max-parallel: 12
       fail-fast: false
       matrix:
-        scene: [pitentry,pitexit,pitdash,pitstop,apex,exitcam,hands,front,mirror]
+        scene: [crew,service,boxcall,pitpass]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
