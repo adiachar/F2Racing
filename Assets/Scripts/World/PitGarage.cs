@@ -45,7 +45,7 @@ public class PitGarage : MonoBehaviour
     // garage front, and the idle crews stay in. Built at the film's start (FilmPrepare), switched off outside it: a race
     // draws none of it. FilmOwnBay: the bay whose front crew the film plays itself (animated; -1 none).
     public static bool Film; public static int FilmOwnBay = -1;
-    public const float FilmFar = 420f; // m: the people drawn this far while Film (the whole pit lane from the drone shots; LOD 1 past 28 m)
+    public const float FilmFar = 420f, FilmHigh = 18f; // m: the people drawn this far while Film, seen from above (the whole pit lane from the drone shots; LOD 1 past 28 m)
     // the garages' inner half width (the detailed bay's walls at +-this, its trolleys and stacks against them): PitCrew puts
     // its garage mechanics at the trolleys by it
     internal static float BayHalfWidth = 3.92f;
@@ -232,12 +232,16 @@ public class PitGarage : MonoBehaviour
         var cam = Camera.main; if (cam == null) return;
         Vector3 cp = cam.transform.position; int ab = PitCrew.ActiveBay;
         float f2 = fineDist * fineDist;
-        // how far the people are drawn: the race-start film's drone and aerial shots see the whole pit lane, so there
-        // every team's crew is drawn out to FilmFar (Adi, Dec 18: "it feels like there is no people"); in a race as before
-        float crewR2 = Film ? FilmFar * FilmFar : 160f * 160f, staffR2 = Film ? FilmFar * FilmFar : 120f * 120f, filmR2 = Film ? FilmFar * FilmFar : 140f * 140f;
+        // how far the people are drawn: the race-start film's drone and aerial shots see the whole pit lane over the roofs,
+        // so there every team's crew is drawn out to FilmFar (Adi, Dec 18: "it feels like there is no people"); a camera
+        // lower than FilmHigh over the bay (the low drone run, on foot) and a race: as before (from low down the far
+        // garages are behind the grandstands and trees: drawn for nothing, ~40 draws and ~80k triangles at Monza)
+        const float FarR2 = FilmFar * FilmFar;
         for (int b = 0; b < gMf.Length; b++)
         {
             float d2 = (bayPos[b] - cp).sqrMagnitude;
+            bool far = Film && cp.y - bayPos[b].y > FilmHigh;
+            float crewR2 = far ? FarR2 : 160f * 160f, staffR2 = far ? FarR2 : 120f * 120f, filmR2 = far ? FarR2 : 140f * 140f;
             int want = !team[b] ? 2 : tplFine != null && d2 < f2 ? 0 : 1;
             if (want != gLod[b]) { gLod[b] = want; gMf[b].sharedMesh = want == 0 ? tplFine : want == 1 ? tplSimple : tplClosed; }
             if (cMf == null) continue;

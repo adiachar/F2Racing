@@ -177,7 +177,7 @@ public partial class GameManager
         camMode = ShotCam(shots.cams.Count > 0 ? shots.cams[0] : "chase");
         tilt = false; lineMode = Mathf.Clamp(Mathf.RoundToInt(DebugShots.GetF(q, "line", 0f)), 0, 2); // line=1 braking only, 2 full: the racing line in the shots (default off: clean frames)
         ui.mode = MenuUI.ModeQuick; ui.quali = false;
-        string ses = DebugShots.Get(q, "session", "race").ToLowerInvariant(); ui.practice = ses == "practice"; ui.quali = ses == "quali"; // session=practice | quali: that session (with intro=: its circuit tour, PreRace.cs)
+        string ses = DebugShots.Get(q, "session", "race").ToLowerInvariant(); shotSession = ses == "practice" ? 1 : ses == "quali" ? 2 : 0; // session=practice | quali: that session (with intro=: its circuit tour, PreRace.cs)
         int shotLaps = DebugShots.GetInt(q, "laps", -1); if (shotLaps > 0) { int li = System.Array.IndexOf(MenuUI.LapCounts, shotLaps); if (li >= 0) ui.lapsIdx = li; } // laps=1/3/5/10: the race's length (film=race; WeatherLive needs more than 3)
         shotFreeze = true;
         ShotsHudParams(q); // map=, lookback=, tilt=, side= (GameManagerLookBack.cs)
@@ -236,7 +236,8 @@ public partial class GameManager
 
     internal static int ShotCam(string name) { int i = System.Array.IndexOf(ShotCamNames, name); return i >= 0 ? i : 0; }
 
-    internal void ShotsStartSession() { ui.BeginLoading(false); }                      // a quick race: grid, rivals
+    int shotSession;                                                                    // session=: 0 a race, 1 practice, 2 qualifying
+    internal void ShotsStartSession() { ui.BeginLoading(shotSession == 1, shotSession == 2); } // a quick race: grid, rivals (session=: practice / qualifying)
     internal bool ShotsSessionReady => ui != null && !ui.Showing && world != null && track != null && line != null && car != null;
     internal string ShotsTrackInfo => track == null ? "" : $"{MapNames[mapIdx]} length {track.length:0} m, {rivals.Count} rivals";
 
