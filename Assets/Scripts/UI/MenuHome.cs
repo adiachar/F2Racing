@@ -67,6 +67,9 @@ public sealed partial class MenuUI
         }
         else
         {
+            // (Dec 18) the Test track is out of the pickers but stays the light world the menus boot on: Home shows the
+            // first open circuit instead, which the Play page also switches to
+            if (Retired(map)) { if (mapOrder == null) BuildOrder(); map = mapOrder[0]; }
             var c = cards[Mathf.Clamp(map, 0, cards.Length - 1)];
             homeMap = map != playgroundIdx ? map : -1;
             homeName = c.upper;
