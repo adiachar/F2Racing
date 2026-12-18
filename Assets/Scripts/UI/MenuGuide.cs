@@ -357,6 +357,7 @@ public sealed partial class MenuUI
                 UiKit.Rect(clip, UiKit.A(Color.black, 0.16f));   // (a touch darker, so the line and the numbers read)
             }
             DrawRoads(g, clip, r, photo);
+            if (photo) SlantMask(r);
         }
         bool In(Vector2 p, float pad) => p.x > r.x + pad && p.x < r.xMax - pad && p.y > r.y + pad && p.y < r.yMax - pad;
 
@@ -615,6 +616,25 @@ public sealed partial class MenuUI
     // thins to nothing on the whole lap and the line keeps its weight when zoomed in. Nothing allocated.
     static readonly float[] qAx = new float[12], qAy = new float[12], qBx = new float[12], qBy = new float[12];
     float qX0, qY0, qX1, qY1;
+    // the map is drawn in a rectangle; the panel is a parallelogram: the two corners outside it painted back as the
+    // page, with the panel's edge line along the slant
+    void SlantMask(Rect r)
+    {
+        var mat = GuideMat(); if (mat == null) return;
+        float sk = UiKit.SlantW(r.height, UiKit.SkewPanel), d = U(2), ga = GUI.color.a;
+        mat.SetPass(0);
+        GL.PushMatrix(); GL.LoadPixelMatrix(0, Screen.width, Screen.height, 0);
+        GL.Begin(GL.TRIANGLES);
+        var pg = UiKit.Paper; GL.Color(new Color(pg.r, pg.g, pg.b, ga));
+        Tri(r.x - d, r.y, r.x + sk - d, r.y, r.x - d, r.yMax);
+        Tri(r.xMax + d, r.y, r.xMax + d, r.yMax, r.xMax - sk + d, r.yMax);
+        var ln = UiKit.PaperTrack; GL.Color(new Color(ln.r, ln.g, ln.b, ga));
+        Tri(r.x + sk - d, r.y, r.x + sk, r.y, r.x, r.yMax); Tri(r.x + sk - d, r.y, r.x, r.yMax, r.x - d, r.yMax);
+        Tri(r.xMax, r.y, r.xMax + d, r.y, r.xMax - sk + d, r.yMax); Tri(r.xMax, r.y, r.xMax - sk + d, r.yMax, r.xMax - sk, r.yMax);
+        GL.End(); GL.PopMatrix();
+    }
+    static void Tri(float ax, float ay, float bx, float by, float cx, float cy) { GL.Vertex3(ax, ay, 0f); GL.Vertex3(bx, by, 0f); GL.Vertex3(cx, cy, 0f); }
+
     static readonly int[] StripsDrawn = { 0, 1, 2, 3 }, StripsPhoto = { 4, 3 };
     void DrawRoads(TrackGuide g, Rect clip, Rect r, bool photo)
     {
