@@ -36,7 +36,7 @@ public partial class GameManager
     {
         int N = track.N, i = ((int)System.Math.Round(s0 / track.ds) % N + N) % N;
         if (kmh <= 0) kmh = line.speed[i] * 3.6;
-        ShotPlace(s0, camIdx, kmh);
+        if (!qHandOn) ShotPlace(s0, camIdx, kmh); // qsess=1: qualifying's own flying start places the car (Qualifying.cs)
         filmPace = DebugShots.GetF(q, "pace", 0.97f);
         filmLat = DebugShots.GetF(q, "plat", 0f);
         if (DebugShots.Get(q, "tcoff", "0") == "1") car.cfg.tc = TcMode.Off;
