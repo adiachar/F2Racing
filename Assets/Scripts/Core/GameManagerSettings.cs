@@ -278,7 +278,7 @@ public partial class GameManager
     // Never with TC Off (Adi, Dec 6: "I want the full control if the traction control is off"): it countersteered by
     // itself (Low 35 %, High 70 % of full input), the default Low and the Easy / Medium presets kept it on.
     // Adi, Dec 18 (a new player's first races): "the steering is turning abruptly", "the car should be fully under control,
-    // should not go or spin in the default mode". The correction now eases in and out over ~0.15 s (it jumped with the
+    // should not go or spin in the default mode". With easy driving (EasyDrive) the correction eases in and out over ~0.15 s (it jumped with the
     // slide angle, up to 35 % / 70 % of the input in one frame) and, with Steering at speed Off, the input runs through
     // the grip mapping below (AssistGrip), so the correction is a share of the grip's range, not of the full lock.
     float assistCs;                                         // the correction now (eased)
@@ -294,6 +294,7 @@ public partial class GameManager
             float k = (steerAssist == 1 ? 0.35f : 0.7f) * Mathf.Clamp01((v - 8f) / 10f);
             target = Mathf.Clamp(over / 0.10f, -1f, 1f) * k; // countersteer = the sign opposite to the slide
         }
+        if (!EasyDrive) { assistCs = target; return Mathf.Clamp(steer - target, -1f, 1f); } // as before (Adi: only easy driving changes)
         assistCs += (target - assistCs) * Mathf.Min(1f, dt * 7f);
         return Mathf.Clamp(steer - assistCs, -1f, 1f);
     }
