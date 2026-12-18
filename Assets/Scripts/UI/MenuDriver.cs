@@ -265,21 +265,9 @@ public sealed partial class MenuUI
 
     // the driver rating's step inside its grade as pips (III = 1 lit, II = 2, I = 3; none at the top grade, Legend)
     internal static int DrPips() => MenuProfile.DrGrade >= DriverRating.Grades.Length - 1 ? -1 : MenuProfile.DrFrac < 1f / 3f ? 1 : MenuProfile.DrFrac < 2f / 3f ? 2 : 3;
+    internal static int SafetyPips() => MenuProfile.Grade == 0 ? 3 : MenuProfile.SrFrac < 1f / 3f ? 1 : MenuProfile.SrFrac < 2f / 3f ? 2 : 3;
     internal static int SrCell() => UiKit.BadgeSr + 5 - MenuProfile.Grade;   // (Progression.Grades runs S6 .. S1)
 
-    // a rating as quiet type (GT's DR / SR): a grey tracked caption, its badge (UiKit.Badge) and the value beside it
-    static float RatingStat(float x, float y, string cap, int cell, int pips, string val)
-    {
-        UiKit.Kicker(new Rect(x, y, U(110), U(12)), cap, 8.6f);
-        float bs = U(34);
-        UiKit.Badge(new Rect(x - U(3), y + U(10), bs, bs), cell, pips);
-        float vw = UiKit.Width(val, UiKit.Heavy, 11.6f);
-        UiKit.Text(new Rect(x + bs, y + U(10), vw + U(4), bs), val, UiKit.Heavy, 11.6f, UiKit.Fg);
-        return Mathf.Max(UiKit.Width(UiKit.Caps(cap), UiKit.Heavy, 8.6f * 0.92f), bs + vw + U(2));
-    }
-
-    // the driver block (Home and Driver): the number with the thin accent bar, the name, LEVEL with its line and the XP,
-    // the driver rating and the safety rating. tap: the block is a button (Home -> Driver page). Returns true when tapped.
     // the driver's rank name (Rookie, Club, Contender, Pro, Elite, Legend; III / II / I inside a grade) in place of
     // "Driver rating" above the grade and DR: rebuilt only when the rating changes
     static readonly string[] RankBase = { "Rookie", "Club", "Contender", "Pro", "Elite", "Legend" }, RankDivs = { " III", " II", " I" };
@@ -306,18 +294,15 @@ public sealed partial class MenuUI
         UiKit.BigNumberBar(new Rect(x - U(3), y0 + U(58), lw, U(96)), num2, 84f, ink, UiKit.Team, 0.62f);
         string nm = UiKit.Upper(MenuProfile.Name);
         UiKit.Text(new Rect(x, y0 + U(150), lw, U(30)), nm, UiKit.HeavyItalic, UiKit.Fit(nm, UiKit.HeavyItalic, 23f, lw - U(6), 13f), ink);
+        // Driver already shows XP and both ratings in the profile column.
+        if (!tap) return false;
         // the level: LEVEL n, a thin line, the XP
         float ly = y0 + U(186), lvw = UiKit.Width(levelUp, UiKit.Heavy, 9.4f);
         UiKit.Text(new Rect(x + U(1), ly, lvw + U(4), U(16)), levelUp, UiKit.Heavy, 9.4f, UiKit.Fg);
         float mx = x + U(1) + lvw + U(8), mw = Mathf.Min(U(87), lw * 0.34f);
         UiKit.Meter(new Rect(mx, ly + U(6.5f), mw, Mathf.Max(2f, Mathf.Round(U(3f)))), MenuProfile.XpFrac);
         UiKit.Text(new Rect(mx + mw + U(8), ly, lw - (mx + mw + U(8) - x), U(16)), MenuProfile.XpStr, UiKit.Medium, UiKit.Fit(MenuProfile.XpStr, UiKit.Medium, 9.4f, lw - (mx + mw + U(8) - x), 7f), UiKit.InkSub);
-        // Home: your card's strip (status, level, the three badges; tap = the card page). Driver page: DR and SR, GT-style
-        if (tap) { cardHit = CardStrip(new Rect(x, y0 + U(210), Mathf.Min(lw, U(250)), U(52))); return hit; }
-        float ry = y0 + U(212), w1 = RatingStat(x + U(1), ry, RankLabel(), UiKit.BadgeDr + MenuProfile.DrGrade, DrPips(), MenuProfile.DrStr);
-        float sx = x + U(1) + w1 + U(20);
-        UiKit.VHair(sx - U(10), ry + U(2), ry + U(38), UiKit.PaperTrack);
-        RatingStat(sx, ry, "Safety rating", SrCell(), -1, MenuProfile.SrStr);
+        cardHit = CardStrip(new Rect(x, y0 + U(210), Mathf.Min(lw, U(250)), U(52)));
         return hit;
     }
 
@@ -371,15 +356,19 @@ public sealed partial class MenuUI
 
         // the two ratings side by side: its badge, the caption, the value and how far through the grade (DR in points, SR in score)
         float half = (iw - U(16)) * 0.5f;
-        RatingRow(ix, y, half, "Driver rating", MenuProfile.DrStr, UiKit.BadgeDr + MenuProfile.DrGrade, DrPips(), MenuProfile.DrFrac);
-        RatingRow(ix + half + U(16), y, half, "Safety rating", MenuProfile.SrStr, SrCell(), -1, MenuProfile.SrFrac);
+        RatingRow(ix, y, half, RankLabel(), MenuProfile.DrStr, UiKit.BadgeDr + MenuProfile.DrGrade, DrPips(), MenuProfile.DrFrac);
+        RatingRow(ix + half + U(16), y, half, "Safety rating", MenuProfile.SrStr, SrCell(), SafetyPips(), MenuProfile.SrFrac);
         UiKit.PopAlpha();
 
         // the helmet page (MenuHelmet.cs)
-        if (UiKit.Link(new Rect(x0, y0 + U(268), lw * 0.5f, U(44)), "Helmet", "Designs and colours \u203a")) GoPage(Page.Helmet);
+        if (UiKit.Link(new Rect(x0, y0 + U(250), lw * 0.5f, U(44)), "Helmet", "Designs and colours \u203a")) GoPage(Page.Helmet);
         // the driver card's picture and background (MenuCard.cs; Back returns here)
-        if (UiKit.Link(new Rect(x0 + lw * 0.5f + U(8), y0 + U(268), lw * 0.5f, U(44)), "Card", "Picture, background \u203a")) { cardFromDriver = true; GoPage(Page.Card); }
+        if (UiKit.Link(new Rect(x0 + lw * 0.5f + U(8), y0 + U(250), lw * 0.5f, U(44)), "Card", "Picture, background \u203a")) { cardFromDriver = true; GoPage(Page.Card); }
 
+        if (UiKit.Link(new Rect(x0, y0 + U(197), lw, U(44)), "Wardrobe", "Suit, gloves and boots ›"))
+        {
+            revisitKit = true; custCat = CatGloves; custCatT = Time.unscaledTime; GoPage(Page.Customize);
+        }
         // ---- the action row: Back, and the career stats on the right
         if (UiKit.Link(new Rect(x0, f.actY - U(22), U(96), U(44)), "\u2039  Back", "Home")) Back();
         float sx = x1;

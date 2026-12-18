@@ -294,6 +294,7 @@ public sealed partial class MenuUI
             case Page.Card: if (cardFromDriver) GoPage(Page.Driver); else GoHome(); break;
             case Page.Driver: case Page.Results: case Page.Challenges: case Page.Downloads: GoHome(); break;
             case Page.Multi: GoPlay(StepMode, -1); break;
+            case Page.Customize: if (revisitKit) { PlayerPrefs.Save(); revisitKit = false; GoPage(Page.Driver); } break;
             case Page.Helmet: GoPage(Page.Driver); break;
             case Page.Season: season.Back(); break; // story cards, contract, full tables, then Home (SeasonUI.cs)
         }
