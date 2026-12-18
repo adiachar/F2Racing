@@ -11,8 +11,8 @@
 //    the physics is not touched). Round 3 (Adi: realistic people and camera work, no "weird dancing", nobody passing
 //    through anybody): each beat cuts between 2-3 shots (a wide, then over-the-shoulder / close coverage), the people are
 //    acted by FilmActor.cs (a natural stand, calm IK gestures; never the Celebrate clip, which danced), the game's own
-//    pit people are switched off in the cast's two garages (every other team's crew stays at work in its own: Adi, Dec
-//    18), the walkers along the garage fronts too, everyone is kept a body apart and
+//    pit people are switched off in the cast's two garages (every other team's crew stays at work in its own, with the
+//    race-start film's dressing: Adi, Dec 18), the walkers along the garage fronts too, everyone is kept a body apart and
 //    out of the cars, and the camera is kept out of people.
 //      SCrash       PROLOGUE, twenty years ago: rain and a cold dusk grade. Teo Varga's car in the player's team colours (Adi, Dec 12) and
 //                   the violet-and-gold Tavrin car side by side into the circuit's showcase corner (the longest bend in the
@@ -346,16 +346,20 @@ public partial class GameManager
         // The game's own pit people while the film runs: the animated ones of PeoplePits (desk engineers, walkers along the
         // garage fronts) and the baked idle crew and staff of the two boxes the cast plays in (the player's, Tavrin's) are
         // switched off and back on at the end, so nobody walks through anybody (Adi). Every other team's crew stays at work
-        // in its garage (Adi, Dec 18: "other teams' pit people also visible ... it feels like there is no people and it
-        // feels boring"). Found once by name.
+        // in its garage, with the race-start film's dressing (Adi, Dec 18: "other teams' pit people also visible ... it
+        // feels like there is no people and it feels boring"). Found once by name.
         void QuietPits(bool quiet)
         {
             if (!quiet)
             {
                 for (int i = 0; i < quieted.Count; i++) if (quieted[i] != null) quieted[i].SetActive(true);
                 quieted.Clear();
+                PitGarage.Film = false; PitGarage.FilmQuietA = PitGarage.FilmQuietB = -1;
                 return;
             }
+            // the other garages as busy as in the race-start film: their film dressing (more equipment, five at work inside,
+            // six at the garage front), none in the cast's two boxes (PitGarage.FilmQuietA / B)
+            if (pBay >= 0) { PitGarage.FilmPrepare(); PitGarage.FilmQuietA = pBay; PitGarage.FilmQuietB = rBay; PitGarage.Film = true; }
             var pg = GameObject.Find("PitGarages"); if (pg == null) return;
             var t = pg.transform;
             string pc = "PitIdleCrew_" + pBay, ps = "PitIdleStaff_" + pBay, rc = "PitIdleCrew_" + rBay, rs = "PitIdleStaff_" + rBay;

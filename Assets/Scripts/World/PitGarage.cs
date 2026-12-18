@@ -45,6 +45,9 @@ public class PitGarage : MonoBehaviour
     // garage front, and the idle crews stay in. Built at the film's start (FilmPrepare), switched off outside it: a race
     // draws none of it. FilmOwnBay: the bay whose front crew the film plays itself (animated; -1 none).
     public static bool Film; public static int FilmOwnBay = -1;
+    // the story films (StoryFilm.cs) use the film dressing too, every team's garage busy (Adi, Dec 18), but none in the
+    // two boxes their cast plays in (-1 none)
+    public static int FilmQuietA = -1, FilmQuietB = -1;
     public const float FilmFar = 420f, FilmHigh = 18f; // m: the people drawn this far while Film, seen from above (the whole pit lane from the drone shots; LOD 1 past 28 m)
     // the garages' inner half width (the detailed bay's walls at +-this, its trolleys and stacks against them): PitCrew puts
     // its garage mechanics at the trolleys by it
@@ -254,10 +257,10 @@ public class PitGarage : MonoBehaviour
                 int ws = team[b] && !anim[b] && d2 < staffR2 ? (d2 < 28f * 28f ? 0 : 1) : -1;
                 if (ws != sLod[b]) { sLod[b] = ws; if (ws >= 0) sMf[b].sharedMesh = staffMesh[ws]; sMr[b].enabled = ws >= 0; }
             }
-            // the film dressing: on in the race-start film only
+            // the film dressing: on in the race-start film and the story films only (not in a story's cast boxes)
             if (filmBuilt && eMr[b] != null)
             {
-                int wf = Film && team[b] && d2 < filmR2 ? (d2 < 28f * 28f ? 0 : 1) : -1;
+                int wf = Film && team[b] && b != FilmQuietA && b != FilmQuietB && d2 < filmR2 ? (d2 < 28f * 28f ? 0 : 1) : -1;
                 if (wf != fLod[b])
                 {
                     fLod[b] = wf; eMr[b].enabled = wf >= 0; iMr[b].enabled = wf >= 0;
