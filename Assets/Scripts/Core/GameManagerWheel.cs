@@ -27,10 +27,9 @@ public partial class GameManager
     {
         get
         {
-            // (Adi, Dec 18: a little larger, and in from the corner, right and up, where the thumb rests)
-            float x0 = hudL + S(24), room = Screen.width * 0.5f - S(DashW * 0.5f) - S(12) - x0;
-            float w = Mathf.Clamp(room, S(90), S(142)), h = w * wheelAspect;
-            float cx = x0 + w * 0.5f, cy = hudB - S(26) - w * 0.5f;   // half the width below the hub: a quarter turn stays on screen
+            float x0 = hudL + S(4), room = Screen.width * 0.5f - S(DashW * 0.5f) - S(12) - x0;
+            float w = Mathf.Clamp(room, S(90), S(128)), h = w * wheelAspect;
+            float cx = x0 + w * 0.5f, cy = hudB - S(12) - w * 0.5f;   // half the width below the hub: a quarter turn stays on screen
             return new Rect(Mathf.Round(cx - w * 0.5f), Mathf.Round(cy - h * 0.5f), Mathf.Round(w), Mathf.Round(h));
         }
     }
