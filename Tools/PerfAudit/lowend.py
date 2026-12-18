@@ -21,7 +21,7 @@ RUNS = [  # name, extra shoot.py arguments
     ("Driver page", ["--param", "menu=driver"]),
     ("Career hub", ["--param", "menu=season", "sub=hub"]),
     ("Multiplayer hub", ["--param", "menu=mp", "mpscreen=hub"]),
-    ("Race + HUD", ["--track", "Monza", "--cars", "21", "--s", "300,1450", "--cam", "chase", "--param", "hud=1"]),
+    ("Race + HUD", ["--track", "Monza", "--cars", "21", "--s", "300,1450,3000", "--cam", "chase", "--param", "hud=1"]),
 ]
 NUM = {"ui": r" hud=([\d.]+)", "scripts": r"update=([\d.]+)", "draws": r"gpu draws=(\d+)", "setpass": r"setpass=(\d+)",
        "tex": r"tex=([\d.]+)MB", "mesh": r"mesh=([\d.]+)MB", "heap": r"heap=([\d.]+)", "gcs": r"gcs=(\d+)"}
@@ -62,9 +62,10 @@ def main():
         for key in NUM:
             v = [r[key] for r in got if r.get(key) is not None]
             avg[key] = sum(v) / len(v) if v else None
-        # collections between the first and the last sample of one run (the race: s=300 to s=1450): garbage made while
-        # driving, apart from the load's (gcs counts from the app's start, so the load's timing moves it by one or two)
-        d = [rows[-1]["gcs"] - rows[0]["gcs"] for rows in runs if len(rows) >= 2 and rows[0].get("gcs") is not None and rows[-1].get("gcs") is not None]
+        # collections between the second and the last sample of one run (the race: s=1450 to s=3000): garbage made while
+        # driving, apart from the load's (gcs counts from the app's start; the load's last collection can still land
+        # after s=300, so the first sample is left out of it: Monza lane, Dec 18, main measured 0, 1, 1 from s=300)
+        d = [rows[-1]["gcs"] - rows[1]["gcs"] for rows in runs if len(rows) >= 3 and rows[1].get("gcs") is not None and rows[-1].get("gcs") is not None]
         avg["gcrun"] = max(d) if d else None
         res[name] = avg
     json.dump(res, open(os.path.join(args.out, "lowend.json"), "w"), indent=1)

@@ -40,9 +40,9 @@ def main():
         for k, label in (("tex", "textures"), ("mesh", "meshes")):
             if b.get(k) is not None and n.get(k) is not None and n[k] > b[k] + MB:
                 fails.append(f"{name}: {label} {b[k]:.1f} -> {n[k]:.1f} MB")
-        # while driving (between the race's two samples): none more than the baseline, ever (no per-frame garbage)
-        if name.startswith("Race") and n.get("gcrun") is not None and n["gcrun"] > (b.get("gcrun") or 0):
-            fails.append(f"{name}: {n['gcrun']:.0f} garbage collections while driving (baseline {b.get('gcrun') or 0:.0f}): something allocates every frame")
+        # while driving (between the race's samples at s=1450 and s=3000): none more than the baseline, ever (no per-frame garbage)
+        if name.startswith("Race") and n.get("gcrun") is not None and b.get("gcrun") is not None and n["gcrun"] > b["gcrun"]:
+            fails.append(f"{name}: {n['gcrun']:.0f} garbage collections while driving (baseline {b['gcrun']:.0f}): something allocates every frame")
         # since the app's start (start-up + load): the load's timing moves it by one or two, so GC_LOAD more is noise
         if b.get("gcs") is not None and n.get("gcs") is not None and n["gcs"] > b["gcs"] + GC_LOAD:
             fails.append(f"{name}: garbage collections {b['gcs']:.0f} -> {n['gcs']:.0f} (more garbage at start-up or load)")
