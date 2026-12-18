@@ -276,6 +276,7 @@ public sealed partial class MenuUI
     public void GoPlay(int toStep, int dir)
     {
         if (toStep == StepMode && (page != Page.Play || step != StepMode)) ModeStatus();
+        if (page != Page.Play) ReadMapLocks(); // (Dec 18) the map locks for this visit
         page = Page.Play; step = toStep; navDir = dir; UiKit.Mark(KeyNav);
     }
     void GoPage(Page p) { page = p; navDir = 1; GUIUtility.keyboardControl = 0; UiKit.Mark(KeyNav); }
