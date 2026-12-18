@@ -526,7 +526,7 @@ public partial class GameManager : MonoBehaviour
         steerFromTilt = tilt && !steerHeld && kSteer == 0;
         if (steerFromTilt) steer = TiltSteer();            // its own smooth curve and soft full lock (TiltToSteer)
         else if (steerHeld) steer = ShapeSteer(steer);       // the keyboard is on/off: no curve
-        steer = AssistSteer(steer);
+        steer = AssistSteer(steer, dt);
         return new CarInput(steer, PlayerGas(pedalGas), LockGuard(dt)); // throttle aids: PlayerThrottle.cs (TC Off = none)
     }
     // ABS off = the pedal goes straight to the brakes (Adi, Dec 4: "even with ABS off the wheels are not locking up"; his
@@ -816,7 +816,7 @@ public partial class GameManager : MonoBehaviour
         {
             px = car.x; py = car.y; ph = car.heading; pd = car.delta; psi = car.steerIn;
             input.steer = steerF.Step(H);
-            if (speedSteerIdx == GripSteerIdx) input.steer = PlayerSteer.Grip(car, input.steer, steerHands, H); // Match grip: full input = the fronts' peak grip, yaw damped on turn-in (PlayerSteer.cs)
+            if (speedSteerIdx == GripSteerIdx || AssistGrip) input.steer = PlayerSteer.Grip(car, input.steer, steerHands, H); // Match grip: full input = the fronts' peak grip, yaw damped on turn-in (PlayerSteer.cs)
             if (PreRaceCarPosed) PreRaceRevs(); // the pre-race cinematic poses the car in its pit box / the pit lane: no physics step (PreRace.cs)
             else if (pRun != null) { PlayerPitStep(); LineCheck(simTime + H); } // in the pit lane: driven along the lane at the limiter (PitCrew.cs); idx is after the step
             else

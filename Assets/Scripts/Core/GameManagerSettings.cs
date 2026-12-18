@@ -22,7 +22,7 @@ public partial class GameManager
     int gasMode, brakeMode;                              // 0 analog (height on the pedal), 1 on/off
     float brakeGainPct = 100, brakeCurve = 1;
     // assists
-    int steerAssist = 1, brakeAssist = 1;                // 0 off, 1 low, 2 high
+    int steerAssist = 1, brakeAssist = 2;                // 0 off, 1 low, 2 high (braking High for a new player: Adi, Dec 18)
     // car set-up
     float aeroBal = 45, brakeBiasPct = 57, brakeMigPct, engBrakePct = 100, diffPowerPct = 15, diffCoastPct = 25, rideFmm, rideRmm;
     float gripPct = 100, rearGripPct = 100, downPct = 36, yawPct = 100, thrCurvePct = 0, slideDeg = 0; bool handTest; // handling test (Adi, Nov 24): player's car only; 100 = the real car
@@ -149,7 +149,7 @@ public partial class GameManager
         tiltRealtime = PlayerPrefs.GetInt("tiltRT", 1) == 1; // Real-time tilt response by default
         gasMode = LoadI("gasMode", 0, 1); brakeMode = LoadI("brakeMode", 0, 1);
         brakeGainPct = LoadF("brakeGain", 100, 50, 150); brakeCurve = LoadF("brakeCurve", 1, 0.5f, 2.5f);
-        steerAssist = LoadI("steerAssist", 1, 2); brakeAssist = LoadI("brakeAssist", 1, 2);
+        steerAssist = LoadI("steerAssist", 1, 2); brakeAssist = LoadI("brakeAssist", 2, 2);
         aeroBal = LoadOld("balF", "bal", OldBalances, 0, 44, 54); brakeBiasPct = LoadOld("brakeBiasF", "brakeBias", OldBiases, 2, 50, 65);
         brakeMigPct = LoadF("brakeMig", 0, 0, 6); engBrakePct = LoadF("engBrake", 100, 50, 150);
         diffPowerPct = LoadF("diffPower", 15, 5, 40); diffCoastPct = LoadF("diffCoast", 25, 5, 50);
@@ -277,16 +277,32 @@ public partial class GameManager
     // for the driver. Normal cornering has a few degrees of slide angle, so the first 2.3 degrees are left alone.
     // Never with TC Off (Adi, Dec 6: "I want the full control if the traction control is off"): it countersteered by
     // itself (Low 35 %, High 70 % of full input), the default Low and the Easy / Medium presets kept it on.
-    float AssistSteer(float steer)
+    // Adi, Dec 18 (a new player's first races): "the steering is turning abruptly", "the car should be fully under control,
+    // should not go or spin in the default mode". The correction now eases in and out over ~0.15 s (it jumped with the
+    // slide angle, up to 35 % / 70 % of the input in one frame) and, with Steering at speed Off, the input runs through
+    // the grip mapping below (AssistGrip), so the correction is a share of the grip's range, not of the full lock.
+    float assistCs;                                         // the correction now (eased)
+    float AssistSteer(float steer, float dt)
     {
-        if (steerAssist == 0 || car == null || car.reverse || car.cfg.tc == TcMode.Off) return steer;
+        if (steerAssist == 0 || car == null || car.reverse || car.cfg.tc == TcMode.Off) { assistCs = 0; return steer; }
         float v = (float)System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
-        if (v < 8f) return steer;
-        float beta = (float)System.Math.Atan2(car.vy, System.Math.Max(System.Math.Abs(car.vx), 1));
-        float over = Mathf.Sign(beta) * Mathf.Max(0, Mathf.Abs(beta) - 0.04f);
-        float k = (steerAssist == 1 ? 0.35f : 0.7f) * Mathf.Clamp01((v - 8f) / 10f);
-        return Mathf.Clamp(steer - Mathf.Clamp(over / 0.10f, -1f, 1f) * k, -1f, 1f); // countersteer = the sign opposite to the slide
+        float target = 0;
+        if (v >= 8f)
+        {
+            float beta = (float)System.Math.Atan2(car.vy, System.Math.Max(System.Math.Abs(car.vx), 1));
+            float over = Mathf.Sign(beta) * Mathf.Max(0, Mathf.Abs(beta) - 0.04f);
+            float k = (steerAssist == 1 ? 0.35f : 0.7f) * Mathf.Clamp01((v - 8f) / 10f);
+            target = Mathf.Clamp(over / 0.10f, -1f, 1f) * k; // countersteer = the sign opposite to the slide
+        }
+        assistCs += (target - assistCs) * Mathf.Min(1f, dt * 7f);
+        return Mathf.Clamp(steer - assistCs, -1f, 1f);
     }
+    // Steering assist on (Low / High, TC not Off) with Steering at speed Off: the thumb is mapped to the front tyres' grip
+    // (PlayerSteer.Grip, the old "Match grip": full input = the fronts at their peak slip angle at any speed, yaw damped on
+    // turn-in). Without it full lock at 200 km/h put the fronts at 3.25x their peak slip, a 15 % thumb was already the
+    // car's grip, the yaw overshot 126 % on a quick turn-in and full thumb spun the car at 250-300 km/h; with it full thumb
+    // is the peak grip, 25 % overshoot, no spin (Tools/PhysicsCheck steergrip / turnin). Steering assist Off = the raw lock.
+    bool AssistGrip => steerAssist > 0 && car != null && car.cfg.tc != TcMode.Off && car.cfg.speedSens <= 0;
 
     // braking assist: the racing line knows how fast the car can be at every point of the lap (braking zones
     // included). If the car is faster than that just ahead, brake. Low lets the car run 10% over and brakes at
@@ -369,8 +385,8 @@ public partial class GameManager
             .LockedWhen(() => InRace && InSeasonRound ? "Change it between sessions." : null);
         asst.Choice("Traction control", "Cuts power when the rear wheels spin.", offLowHigh, (int)TcMode.High, () => (int)tc, v => { tc = (TcMode)v; if (car != null) car.cfg.tc = tc; Tweaked(); });
         asst.Toggle("ABS brakes", "Stops the wheels locking under braking.", true, () => absOn, v => { absOn = v; if (car != null) car.cfg.abs = absOn; Tweaked(); });
-        asst.Choice("Steering assist", "Helps catch a slide. Never with TC Off.", offLowHigh, 1, () => steerAssist, v => { steerAssist = v; Tweaked(); });
-        asst.Choice("Braking assist", "Brakes for corners for you.", offLowHigh, 1, () => brakeAssist, v => { brakeAssist = v; Tweaked(); })
+        asst.Choice("Steering assist", "Keeps the front tyres at their grip at any speed and helps catch a slide. Never with TC Off.", offLowHigh, 1, () => steerAssist, v => { steerAssist = v; Tweaked(); });
+        asst.Choice("Braking assist", "Brakes for corners for you.", offLowHigh, 2, () => brakeAssist, v => { brakeAssist = v; Tweaked(); })
             .LockedWhen(() => mapIdx == PlaygroundIdx ? "Circuits only: the playground has no racing line." : null);
         asst.Choice("Racing line", "The ideal line: green go, yellow brake soon, red brake.", new[] { "Off", "Braking only", "Full" }, RacingLineView.Full, () => lineMode,
             v => { lineMode = Mathf.Clamp(v, 0, 2); if (lineGo != null) lineGo.SetActive(showLine && !playground); Tweaked(); });
