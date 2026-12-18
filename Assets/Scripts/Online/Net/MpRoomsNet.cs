@@ -215,11 +215,15 @@ namespace F2Online
         // game builds don't race with mismatched tracks or car streams. Raise it when the stream, the room messages,
         // the tracks or the race rules change in a way an older build can't follow.
         public const int Proto = 1;
-        const string ProtoBody = "{\"proto\":1}";
+        // what the room compares: Proto and a fingerprint of the game's circuits (MpUnity sets it from their outlines),
+        // so two builds whose tracks differ never share a room even if nobody raised Proto (Dec 18: a friend on an
+        // older build started away from the grid, his car placed on his build's version of the circuit)
+        public static int Version = Proto;
+        static string ProtoBody { get { return "{\"proto\":" + Version.ToString(CultureInfo.InvariantCulture) + "}"; } }
 
         static string JoinMeta(string code, bool watch)
         {
-            var mw = new MpJson.W().Add("proto", Proto.ToString());   // metadata values are strings
+            var mw = new MpJson.W().Add("proto", Version.ToString(CultureInfo.InvariantCulture));   // metadata values are strings
             if (code.Length > 0) mw.Add("code", code);
             if (watch) mw.Add("watch", "1");                // metadata values are strings
             return mw.Done();
@@ -245,7 +249,7 @@ namespace F2Online
         void Quick(string skip, Action<string> done)
         {
             int t = QuickTrack();
-            var w = new MpJson.W().Add("track", t).Add("tn", TrackNameOf(t)).Add("car", 0).Add("proto", Proto);
+            var w = new MpJson.W().Add("track", t).Add("tn", TrackNameOf(t)).Add("car", 0).Add("proto", Version);
             if (skip.Length > 0) w.Add("skip", skip);
             client.Rpc("mp_quick", w.Done(), r =>
             {
@@ -266,7 +270,7 @@ namespace F2Online
         public void Create(MpRoomSettings s, Action<string> done)
         {
             var w = new MpJson.W().Add("name", s.Name ?? "").Add("track", s.Track).Add("tn", TrackNameOf(s.Track)).Add("laps", s.Laps)
-                .Add("car", s.CarClass).Add("max", s.Max).Add("priv", s.Private).Add("ghost", s.AllowGhost).Add("proto", Proto);
+                .Add("car", s.CarClass).Add("max", s.Max).Add("priv", s.Private).Add("ghost", s.AllowGhost).Add("proto", Version);
             client.Rpc("mp_room_create", w.Done(), r =>
             {
                 if (!r.Ok) { done(r.NoNet ? "net" : "x"); return; }

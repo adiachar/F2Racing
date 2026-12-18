@@ -17,6 +17,8 @@ const ROOM_CHAT_KEEP = 30;            // lines a newcomer gets
 // rooms of builds from Dec 18 on (proto >= 1) and ranked: the lights wait until every racer's phone has the track
 // loaded (op 10), at most ROOM_LOAD_WAIT_MS (a stuck phone can't hold the others), then come ROOM_LIGHTS_LEAD_MS
 // later (op 109 {at}: the new lights time). Adi, Dec 18: "the race should not start until every driver comes to the track"
+// the game version a phone sends (MpRoomsNet.Version: its racing code version and a fingerprint of its circuits)
+const ROOM_PROTO_MAX = 2000000000;
 const ROOM_LOAD_WAIT_MS = 30000, ROOM_LIGHTS_LEAD_MS = 10000;
 const ROOM_GO_DELAY_MS = 12000;       // from "start" to the lights: every phone loads the track and sees the five lights
 const ROOM_LAPS = [3, 5, 10, 15];
@@ -57,7 +59,7 @@ interface RoomResult { id: string; n: string; cc: string; pos: number; ms: numbe
 interface RoomState {
     name: string; track: number; tn: string; laps: number; car: number; max: number;
     priv: boolean; ghost: boolean; code: string; region: string;
-    proto: number;                  // the racing code version of the phone that made it (0: a build from before Dec 18)
+    proto: number;                  // the game version of the phone that made it (MpRoomsNet.Version; 0: a build from before Dec 18)
     host: string;                   // the host's user ID
     seats: { [userId: string]: RoomSeat };
     watch: { [userId: string]: RoomSeat };    // viewers
@@ -87,7 +89,7 @@ function roomLabel(s: RoomState): string {
     if (s.ranked) {
         let n = 0, sum = 0;
         for (const k in s.seats) { n++; sum += s.seats[k].rp; }
-        return JSON.stringify({ f2: 1, rk: 1, priv: 1, open: s.phase === PHASE_LOBBY && n < s.max ? 1 : 0, rp: n ? Math.round(sum / n) : 0, n: n, max: s.max, racing: s.phase === PHASE_RACING ? 1 : 0 });
+        return JSON.stringify({ f2: 1, rk: 1, priv: 1, open: s.phase === PHASE_LOBBY && n < s.max ? 1 : 0, rp: n ? Math.round(sum / n) : 0, n: n, max: s.max, racing: s.phase === PHASE_RACING ? 1 : 0, pv: s.proto });
     }
     let hostName = "", hostCc = "";
     const h = s.seats[s.host];
@@ -237,7 +239,7 @@ function roomInit(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
         name: String(params.name || "Room"), track: roomInt(params.track, 0, 99, 0), tn: String(params.tn || "").substring(0, 32),
         laps: roomInt(params.laps, 1, 50, 5), car: roomInt(params.car, 0, 9, 0), max: roomInt(params.max, ROOM_MIN, ROOM_MAX, 12),
         priv: roomBool(params.priv), ghost: roomBool(params.ghost), code: String(params.code || ""), region: String(params.region || ""),
-        proto: roomInt(params.proto, 0, 1000, 0),
+        proto: roomInt(params.proto, 0, ROOM_PROTO_MAX, 0),
         host: String(params.host || ""),
         seats: {}, watch: {}, pending: {}, kicked: {}, invited: {},
         phase: PHASE_LOBBY, phaseTick: 0, chat: [], seed: 0, goAt: 0, loadBy: 0, raceEnd: 0, gone: [], results: [], grid: [], ghosts: [],
@@ -252,7 +254,7 @@ function roomJoinAttempt(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: n
     const uid = p.userId;
     if (s.kicked[uid] && s.kicked[uid] > tick) return { state: s, accept: false, rejectMessage: "kicked" };
     // another build of the game (MpRoomsNet.Proto; a build without it is 0): refused, so cars and tracks match
-    if (roomInt(meta && meta.proto, 0, 1000, 0) !== s.proto && !s.ranked) return { state: s, accept: false, rejectMessage: "version" };
+    if (roomInt(meta && meta.proto, 0, ROOM_PROTO_MAX, 0) !== s.proto) return { state: s, accept: false, rejectMessage: "version" };
     if (s.seats[uid] || s.watch[uid]) return { state: s, accept: true };   // back after a dropped connection, or a second phone
     const w = !!(meta && roomBool(meta.watch));
     let taken = w ? roomWatchCount(s) : roomCount(s);
@@ -650,7 +652,7 @@ function rpcStats(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
 function rpcRooms(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
     const userId = needUser(ctx);
     if (limitRooms(nk, userId)) return JSON.stringify({ ok: false, why: "rate" });
-    const pv = roomInt(roomBody(payload).proto, 0, 1000, 0);    // only rooms of this game version (MpRoomsNet.Proto)
+    const pv = roomInt(roomBody(payload).proto, 0, ROOM_PROTO_MAX, 0);    // only rooms of this game version (MpRoomsNet.Proto)
     const cached = nk.localcacheGet("rs:list:" + pv);
     if (typeof cached === "string") return cached;
     const rooms = roomsPublic(nk).filter(function (r) { return (r.l.pv || 0) === pv; });
@@ -687,10 +689,10 @@ function roomMake(ctx: nkruntime.Context, nk: nkruntime.Nakama, userId: string, 
         name: name, track: roomInt(b.track, 0, 99, 0), tn: textTidy(typeof b.tn === "string" ? b.tn : "", 32),
         laps: ROOM_LAPS.indexOf(laps) >= 0 ? laps : 5, car: roomInt(b.car, 0, 9, 0),
         max: ROOM_SIZES.indexOf(max) >= 0 ? max : 12, priv: roomBool(b.priv), ghost: b.ghost === undefined ? true : roomBool(b.ghost),
-        code: code, region: roomRegion(ctx), host: userId, proto: roomInt(b.proto, 0, 1000, 0)
+        code: code, region: roomRegion(ctx), host: userId, proto: roomInt(b.proto, 0, ROOM_PROTO_MAX, 0)
     });
     nk.localcachePut("rc:" + code, id, ROOM_LIFE_S + 60);
-    nk.localcacheDelete("rs:list:" + roomInt(b.proto, 0, 1000, 0)); nk.localcacheDelete("rs:stats");
+    nk.localcacheDelete("rs:list:" + roomInt(b.proto, 0, ROOM_PROTO_MAX, 0)); nk.localcacheDelete("rs:stats");
     return { id: id, code: code };
 }
 
@@ -722,7 +724,7 @@ function rpcQuick(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
     if (limitRoomCreate(nk, userId)) return JSON.stringify({ ok: false, why: "rate" });
     const b = roomBody(payload);
     const skip = typeof b.skip === "string" ? b.skip : "";       // a room that was just full: try another
-    const pv = roomInt(b.proto, 0, 1000, 0);
+    const pv = roomInt(b.proto, 0, ROOM_PROTO_MAX, 0);
     const rooms = roomsPublic(nk);
     let best: { id: string; l: RoomLabel } | null = null;
     for (let i = 0; i < rooms.length; i++) {
