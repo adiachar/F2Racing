@@ -3,28 +3,25 @@
 quality, zoom in and out, realistic lighting").
 
 Renders each circuit straight down from a WebGL shot build in the Tracks lane's bake mode (tile=x,z,size bake=1: full
-detail, the cars, sky and skyline hidden, the land's edge faded to black), then packs it as a small image pyramid of
-1024 px JPEG tiles, keeping only tiles near the road, into Assets/Resources/GuideMap/<id>.bytes (MenuGuideMap.cs reads
-it, loading only the tiles on screen).
+detail, the cars, sky and skyline hidden, the land's edge faded to black) over a square that covers the whole-lap view
+on every panel shape (a tall lap turned on its side), and packs it as one 2048 px JPEG into
+Assets/Resources/GuideMap/<id>.bytes (GuideMap.cs). Adi, Dec 18: lighter, one picture per circuit (was a tile pyramid).
 
   python3 Tools/Voice/make_guide_maps.py --build <F2Racing-WebGL.zip> [--tracks monaco,spa] [--workers 2]
   python3 Tools/Voice/make_guide_maps.py --pack-only            # re-pack from the cached renders
 
-File: "GMP2", cx, cz, size (float32: the square's centre and side, world m, +x right +z up), levels (int32), each
-level's n (int32: n x n tiles of 1024 px; 1, 2, 4 ... and the sharpest), then per level n*n int32 tile lengths (0 = not
-kept, row 0 the top), then all the JPEG bytes in that order.
+File: "GMP4", cx, cz, size (float32: the square's centre and side in view coordinates, m), rot (int32: 1 = turned a
+quarter clockwise, view (u, v) = (z, -x)), then the JPEG.
 """
 import argparse, io, json, os, struct, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 CACHE = os.path.expanduser("~/.cache/f2racing-maps")
-TILE = 1024
-SHOT = 4096          # the largest frame the shot build renders (8192 runs out of memory)
-RENDER_DENSITY = 2.6 # px per m rendered (the renders are cached; packs can be made less sharp from them)
-DENSITY = 2.1        # px per m at the sharpest level (app size: each 1 px/m more is ~+60 %; a turn's view is ~140 m tall)
-MARGIN = 500         # m added round the lap's bounding box
-KEEP = 90           # m: a tile is kept when the road passes within this of it (a turn view is ~140 m tall)
+SHOT = 2048          # the render (px square)
+PX = 2048            # the packed picture (px square): one texture while the guide is open, ~16 MB with its mips
+QUALITY = 82         # JPEG
+EDGE = 300           # m beyond the whole-lap view on its widest panel
 
 
 def lap_data():
@@ -40,26 +37,44 @@ def lap_data():
     return boxes, json.load(open(pj))
 
 
-def square(box):
-    cx, cz, w, h = box
-    s = max(w, h) + MARGIN
-    s = float(int((s + 9) // 10) * 10)
-    return cx, cz, s
+ASPECTS = (1.6, 2.0, 2.3, 2.6)   # the guide's map panel, width / height, from 4:3 tablets to 20:9 phones
+FIT = 0.82                       # MenuGuide.ViewFor: the whole lap fills 82 % of the panel
 
 
-def shots_for(cx, cz, s):
-    """(name, x, z, size, px) of the renders for one circuit, and the full image's side in px"""
-    n = max(1, -(-int(s * RENDER_DENSITY) // TILE))
-    px = n * TILE
-    if px <= SHOT:
-        return [("a", cx, cz, s, px)], px
-    q = s / 4
-    h = px // 2
-    return [("tl", cx - q, cz + q, s / 2, h), ("tr", cx + q, cz + q, s / 2, h),
-            ("bl", cx - q, cz - q, s / 2, h), ("br", cx + q, cz - q, s / 2, h)], px
+def to_view(x, z, rot):
+    # rot 1: the map turned a quarter clockwise (a tall lap laid on its side, to fill the wide panel)
+    return (z, -x) if rot else (x, z)
 
 
-def render(build, cid, name, x, z, size, px):
+def to_world(u, v, rot):
+    return (-v, u) if rot else (u, v)
+
+
+def plan_track(pts):
+    """(rot, u, v, side, view pts): the square in view coordinates that covers the whole-lap view on every panel shape"""
+    xs = [p[0] for p in pts]; zs = [p[1] for p in pts]; hw = max(p[2] for p in pts)
+    w = max(xs) - min(xs) + 2 * hw; h = max(zs) - min(zs) + 2 * hw
+    rot = 1 if h > w * 1.05 else 0
+    vp = [to_view(p[0], p[1], rot) + (p[2],) for p in pts]
+    us = [p[0] for p in vp]; vs = [p[1] for p in vp]
+    u0, u1, v0, v1 = min(us) - hw, max(us) + hw, min(vs) - hw, max(vs) + hw
+    bw, bh = u1 - u0, v1 - v0
+    W = H = 0.0
+    for a in ASPECTS:
+        if bw / bh > a: vw = bw / FIT; vh = vw / a
+        else: vh = bh / FIT; vw = vh * a
+        W = max(W, vw); H = max(H, vh)
+    side = float(int((max(W, H) + 2 * EDGE + 9) // 10) * 10)
+    return rot, (u0 + u1) / 2, (v0 + v1) / 2, side, vp
+
+
+def shots_for(cid, rot, uc, vc, side, vp):
+    """the one render: the whole square straight down (Adi, Dec 18: the guide lighter, one picture per circuit)"""
+    cx, cz = to_world(uc, vc, rot)
+    return [("one", cx, cz, side, SHOT, uc, vc)]
+
+
+def render(build, cid, name, x, z, size, px, *_):
     d = os.path.join(CACHE, cid)
     os.makedirs(d, exist_ok=True)
     png = os.path.join(d, f"{name}_{x:.1f}_{z:.1f}_{size:.0f}_{px}.png")
@@ -80,87 +95,22 @@ def render(build, cid, name, x, z, size, px):
     raise SystemExit(f"render failed: {cid} {name}")
 
 
-def full_image(cid, parts, px):
+def full_image(cid, rot, uc, vc, side, jobs, pngs):
     from PIL import Image
-    if len(parts) == 1:
-        return Image.open(parts[0]).convert("RGB")
-    im = Image.new("RGB", (px, px))
-    for (i, p) in enumerate(parts):
-        t = Image.open(p).convert("RGB")
-        im.paste(t, ((i % 2) * (px // 2), (i // 2) * (px // 2)))
-    return im
+    im = Image.open(pngs[0]).convert("RGB")
+    im = im.rotate(-90, expand=True) if rot else im   # (a quarter clockwise: north to the right)
+    return im.resize((PX, PX), Image.LANCZOS) if im.size[0] != PX else im
 
 
-def sharp_near_road(sharp, soft, cx, cz, s, pts):
-    from PIL import Image, ImageDraw, ImageFilter
-    res = sharp.size[0]
-    k = res / s
-    mask = Image.new("L", (res, res), 0)
-    d = ImageDraw.Draw(mask)
-    xy = [((p[0] - (cx - s / 2)) * k, ((cz + s / 2) - p[1]) * k) for p in pts]
-    w = int(2 * (max(p[2] for p in pts) + KEEP) * k)
-    d.line(xy + xy[:1], fill=255, width=w, joint="curve")
-    for x, y in xy:
-        r = w / 2
-        d.ellipse((x - r, y - r, x + r, y + r), fill=255)
-    mask = mask.filter(ImageFilter.GaussianBlur(40 * k))
-    return Image.composite(sharp, soft, mask)
-
-
-def pack(cid, cx, cz, s, im, pts):
-    from PIL import Image
-    want = max(2, round(s * DENSITY / TILE)) * TILE   # (renders made at a higher density are scaled down)
-    if im.size[0] > want:
-        im = im.resize((want, want), Image.LANCZOS)
-    px = im.size[0]
-    top = px // TILE
-    ns = []
-    n = 1
-    while n < top:
-        if n == 1 or top / n >= 1.7:   # (a level close to the sharpest one is left out: it would cost nearly as much)
-            ns.append(n)
-        n *= 2
-    ns.append(top)
-    levels = len(ns)
-    head = io.BytesIO()
-    head.write(b"GMP2")
-    head.write(struct.pack("<fffi", cx, cz, s, levels))
-    for n in ns:
-        head.write(struct.pack("<i", n))
-    data = io.BytesIO()
-    lens = []
-    kept = total = 0
-    for k, n in enumerate(ns):
-        res = TILE * n
-        lv = im if res == px else im.resize((res, res), Image.LANCZOS)
-        if k >= 2:
-            # far from the road the sharpest level is only the one below it, enlarged: those parts are seen only when
-            # panning off the lap, and the plain blur costs a few bytes instead of a forest's worth of JPEG
-            lv = sharp_near_road(lv, im.resize((TILE * ns[k - 1],) * 2, Image.LANCZOS).resize((res, res), Image.BILINEAR), cx, cz, s, pts)
-        m = s / n  # m per tile
-        for row in range(n):
-            for col in range(n):
-                x0 = cx - s / 2 + col * m
-                z1 = cz + s / 2 - row * m
-                keep = k == 0 or any(x0 - KEEP - hw <= p[0] <= x0 + m + KEEP + hw and z1 - m - KEEP - hw <= p[1] <= z1 + KEEP + hw
-                                     for p in pts for hw in (p[2],))
-                total += 1
-                if not keep:
-                    lens.append(0)
-                    continue
-                kept += 1
-                b = io.BytesIO()
-                lv.crop((col * TILE, row * TILE, (col + 1) * TILE, (row + 1) * TILE)).save(b, "JPEG", quality=85 if k == 0 else 70 if n < top else 64, optimize=True)
-                lens.append(len(b.getvalue()))
-                data.write(b.getvalue())
-    for L in lens:
-        head.write(struct.pack("<i", L))
+def pack(cid, cx, cz, s, im, pts, rot):
+    b = io.BytesIO()
+    im.save(b, "JPEG", quality=QUALITY, optimize=True, progressive=False)
+    blob = b"GMP4" + struct.pack("<fffi", cx, cz, s, rot) + b.getvalue()
     out_dir = os.path.join(ROOT, "Assets", "Resources", "GuideMap")
     os.makedirs(out_dir, exist_ok=True)
-    blob = head.getvalue() + data.getvalue()
     with open(os.path.join(out_dir, cid + ".bytes"), "wb") as f:
         f.write(blob)
-    print(f"{cid}: {s:.0f} m, {px} px ({px / s:.1f} px/m), {levels} levels, {kept}/{total} tiles, {len(blob) / 1e6:.2f} MB", flush=True)
+    print(f"{cid}: {s:.0f} m{' turned' if rot else ''}, {PX} px ({PX / s:.2f} px/m), {len(blob) / 1e6:.2f} MB", flush=True)
     return len(blob)
 
 
@@ -173,14 +123,15 @@ def main():
     ap.add_argument("--preview", default="", help="also write each full map as a 2048 px JPEG to this folder")
     a = ap.parse_args()
     boxes, pts = lap_data()
-    ids = [t for t in (a.tracks.split(",") if a.tracks else boxes.keys()) if t]
-    jobs = []
+    ids = [t for t in (a.tracks.split(",") if a.tracks else boxes.keys()) if t and t != "test"]   # (Dec 18: the Test track is out of the pickers)
     plan = {}
+    jobs = []
     for cid in ids:
-        cx, cz, s = square(boxes[cid])
-        parts, px = shots_for(cx, cz, s)
-        plan[cid] = (cx, cz, s, parts, px)
-        jobs += [(cid,) + p for p in parts]
+        rot, uc, vc, side, vp = plan_track(pts[cid])
+        js = shots_for(cid, rot, uc, vc, side, vp)
+        plan[cid] = (rot, uc, vc, side, vp, js)
+        jobs += [(cid,) + j for j in js]
+    print(f"{len(jobs)} renders", flush=True)
     if not a.pack_only:
         if not a.build:
             raise SystemExit("--build needed")
@@ -188,13 +139,13 @@ def main():
             list(ex.map(lambda j: render(a.build, *j), jobs))
     total = 0
     for cid in ids:
-        cx, cz, s, parts, px = plan[cid]
-        pngs = [render(a.build, cid, *p) for p in parts]
-        im = full_image(cid, pngs, px)
+        rot, uc, vc, side, vp, js = plan[cid]
+        pngs = [render(a.build, cid, *j) for j in js]
+        im = full_image(cid, rot, uc, vc, side, js, pngs)
         if a.preview:
             os.makedirs(a.preview, exist_ok=True)
             im.resize((2048, 2048)).save(os.path.join(a.preview, cid + ".jpg"), quality=85)
-        total += pack(cid, cx, cz, s, im, pts[cid])
+        total += pack(cid, uc, vc, side, im, vp, rot)
     print(f"all: {total / 1e6:.2f} MB")
 
 
