@@ -100,6 +100,7 @@ public partial class GameManager
     CarInput FilmInput(CarInput input)
     {
         if (!shotRun || track == null || line == null) return input;
+        StoreGap();
         double t = simTime - filmClock0, pace = filmPace, lat = filmLat, gas = -1, brake = -1;
         for (int k = 0; k < filmEv.Count; k++)
         {

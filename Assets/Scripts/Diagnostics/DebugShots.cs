@@ -126,6 +126,7 @@ public partial class GameManager
     {
         var q = DebugShots.Query();
         if (q == null || DebugShots.Get(q, "shot", "0") != "1") return;
+        Difficulty.Set(Difficulty.Master); SyncDifficulty(); ApplyPreset(Difficulty.Master);
         var shots = gameObject.AddComponent<DebugShots>();
         shots.Init(this, q);
         string tr = DebugShots.Get(q, "track", "Monza").ToLowerInvariant();
@@ -229,6 +230,35 @@ public partial class GameManager
                 ui.mode = MenuUI.ModeWeekend; ui.season.ShowQuali(qs); ui.page = MenuUI.Page.QualiResult;
                 break;
             }
+        }
+    }
+
+    internal void StoreFrame(int f, int fps)
+    {
+        int n = audioEngine.Rate / fps;
+        var wave = new float[n*2];
+        audioEngine.offline = true;
+        audioEngine.RenderOffline(wave, 2, n);
+        var bytes = new byte[n*8];
+        System.Buffer.BlockCopy(wave,0,bytes,0,bytes.Length);
+        var data = $"DATA {f} {DiffNames[diffIdx]} {audioEngine.Rate} {simTime-filmClock0:F4} {idx} {playerLat:F2} {car.vx:F2} {car.vy:F2} {car.delta:F4} {car.throttle:F2} {car.brake:F2} {car.rpm:F0} {car.gear} {car.r:F3} {car.vib:F2} {minFilmGap:F3} {hitT:F2} {line.curv[System.Math.Max(0,idx)]:F5}";
+        foreach (var d in rivals) {
+            double dx=d.car.x-car.x, dy=d.car.y-car.y;
+            double ca=System.Math.Cos(car.heading), sa=System.Math.Sin(car.heading);
+            data += $" / {dx*ca+dy*sa:F2} {dy*ca-dx*sa:F2} {d.car.vx:F2} {d.car.tow:F3} {d.lateral:F2} {d.car.rpm:F0}";
+        }
+        Debug.Log(data);
+        Debug.Log("WAVE "+f+" "+System.Convert.ToBase64String(bytes));
+        minFilmGap = 100;
+    }
+    internal double minFilmGap = 100;
+    internal void StoreGap()
+    {
+        for(int i=-1;i<rivals.Count;i++) for(int j=i+1;j<rivals.Count;j++)
+        {
+            var a=i<0?car:rivals[i].car;var b=rivals[j].car;
+            var gap=Traffic.Gap(a,b,System.Math.Cos(a.heading),System.Math.Sin(a.heading),System.Math.Cos(b.heading),System.Math.Sin(b.heading),out _,out _,out _,out _)-1.90;
+            minFilmGap=System.Math.Min(minFilmGap,gap);
         }
     }
 
@@ -648,6 +678,27 @@ public class DebugShots : MonoBehaviour
             }
             Title("SHOT_DONE " + introTimes.Count);
             yield break;
+        }
+        if (Get(q,"store","")=="yes")
+        {
+            int rate = GetInt(q,"fps",24), takeCount=GetInt(q,"count",96), pre=GetInt(q,"pre",12);
+            bool pit=GetInt(q,"service",0)==1;
+            string view=cams[0];
+            if (!pit) gm.RaceFilmBegin(q,spots[0],GameManager.ShotCam(view),kmh);
+            else { gm.ShotPlace(spots[0],GameManager.ShotCam(view),kmh); gm.ShotPit(0); }
+            for(int ii=0;ii<5;ii++) yield return null;
+            Time.captureFramerate=rate;
+            gm.shotRun=!pit;
+            for(int i=-pre;i<takeCount;i++)
+            {
+                if(pit)gm.ShotPit(Mathf.Max(0,i)/(float)rate);
+                yield return new WaitForEndOfFrame();
+                if(i<0)continue;
+                if(!pit)gm.StoreFrame(i,rate);
+                Title($"STORE_FRAME {i} {takeCount}");
+            }
+            gm.shotRun=false;Time.captureFramerate=0;
+            Title("SHOT_DONE "+takeCount);yield break;
         }
         if (Get(q, "film", "") == "race")
         {
