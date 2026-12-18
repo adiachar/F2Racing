@@ -42,9 +42,18 @@ public class PerfStats : MonoBehaviour
     internal static void ShotLog(string label)
     {
         if (!log || inst == null) return;
+        // (shot mode only: the memory scan and this line are a few MB of the tool's own garbage. Log the game's GC count as
+        // it stood before them, then collect that garbage and leave every collection from here to the end out of later
+        // counts, so the GCs between two shots are the game's alone: lowend_gate.py's "GCs while driving", Dec 18)
+        int g0 = System.GC.CollectionCount(0);
+        shotGcs = g0 - toolGcs;
         inst.Refresh(true);
         Debug.Log("PERF_STATS " + label + " " + inst.Line());
+        shotGcs = -1;
+        System.GC.Collect();
+        toolGcs += System.GC.CollectionCount(0) - g0;
     }
+    static int toolGcs, shotGcs = -1;
 
     public static void Ensure()
     {
@@ -263,7 +272,7 @@ public class PerfStats : MonoBehaviour
         // managed heap in use / reserved (MB) and garbage collections so far: a UI that allocates per frame shows as a
         // climbing gcs count between shots (Performance lane, UI checks)
         sb.Append("  heap=").Append((UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong() / 1048576f).ToString("0.0")).Append('/')
-          .Append((UnityEngine.Profiling.Profiler.GetMonoHeapSizeLong() / 1048576f).ToString("0.0")).Append("MB gcs=").Append(System.GC.CollectionCount(0));
+          .Append((UnityEngine.Profiling.Profiler.GetMonoHeapSizeLong() / 1048576f).ToString("0.0")).Append("MB gcs=").Append(shotGcs >= 0 ? shotGcs : System.GC.CollectionCount(0) - toolGcs);
         // frame timing (PerfLab.cs): Unity's CPU / main / render thread / GPU ms, and our own script brackets
         sb.Append("  ms cpu=").Append(Ms(PerfLab.CpuMs)).Append(" main=").Append(Ms(PerfLab.MainMs)).Append(" render=").Append(Ms(PerfLab.RenderMs)).Append(" gpu=").Append(Ms(PerfLab.GpuMs));
         sb.Append("  scripts update=").Append(Ms(PerfLab.UpdateMs)).Append(" ongui=").Append(Ms(PerfLab.GuiMs));
