@@ -38,7 +38,7 @@ public sealed class SessionFade : MonoBehaviour
         }
         float a = t < 0f ? 1f : 1f - Mathf.Clamp01(t / Secs);
         a = a * a * (3f - 2f * a);
-        if (a <= 0.001f) { enabled = false; page = null; return; }
+        if (a <= 0.001f) { enabled = false; if (page != null) RggLogo.Release(); page = null; return; } // the logo's big textures (~2.5 MB) go with the page
         if (page != null) { page.DrawLoadingCover(a); return; }
         if (black == null) { black = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave }; black.SetPixel(0, 0, Color.black); black.Apply(); }
         var c = GUI.color; GUI.color = new Color(1f, 1f, 1f, a);
