@@ -267,7 +267,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python3 -m pip install --quiet playwright pillow
-      - run: python3 Tools/Shots/compare_driver.py render ${{ matrix.scene }}
+      - run: python3 Tools/Shots/compare_driver.py render ${{ matrix.scene }} ${{ matrix.side }}
       - uses: actions/upload-artifact@v4
         with:
           name: frames-${{ matrix.side }}-${{ matrix.scene }}

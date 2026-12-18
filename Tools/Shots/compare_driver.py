@@ -18,13 +18,18 @@ STILLS = {
     "mode": "menu=mode",
 }
 
-def render(scene):
+def render(scene, side):
+    # Main tours the circuit for 2.4+3 s, the trial for 3.6+3.6 s.
+    # Align the first garage cut, leaving the actual pace of each animation intact.
+    offset = 1.8 if side == "reference" else 0.
     if scene in PARTS:
         start = PARTS.index(scene)*18
-        params = "intro=" + ",".join(f"{18.5+i/FPS:.3f}" for i in range(start,start+18))
+        params = "intro=" + ",".join(f"{18.5-offset+i/FPS:.3f}" for i in range(start,start+18))
         w,h = 896,504
     else:
         params = STILLS[scene]
+        if scene == "garage":
+            params = "intro="+",".join(f"{float(t)-offset:.3f}" for t in params[6:].split(","))
         w,h = 1600,900
     subprocess.run([sys.executable, str(Path(__file__).with_name("shoot.py")), "--build","web",
         "--out","frames","--track","Monza","--cam","chase","--s","300","--cars","12",
@@ -33,7 +38,7 @@ def render(scene):
 
 def pairs(scene):
     def files(side):
-        return {p.name:p for p in Path(f"pairs/frames-{side}-{scene}").glob("shot_*.png")}
+        return {p.name.split("_")[1]:p for p in Path(f"pairs/frames-{side}-{scene}").glob("shot_*.png")}
     a,b = files("reference"),files("WebGL")
     if not a or a.keys()!=b.keys() or (scene in PARTS and len(a)!=18):
         raise ValueError(f"Missing or unmatched frames in {scene}: {len(a)}, {len(b)}")
@@ -41,7 +46,7 @@ def pairs(scene):
         left,right = Image.open(a[name]).convert("RGB"),Image.open(b[name]).convert("RGB")
         if left.size!=right.size:
             raise ValueError(name)
-        yield name,left,right
+        yield b[name].name,left,right
 
 def board(left,right,label):
     w,h=left.size
@@ -65,13 +70,15 @@ def compare():
             label=scene.upper()
             if scene in ("garage","story","podium"):
                 label+="   /   "+name.split("_")[2][1:]+" s"
+                if scene=="garage":
+                    label="GARAGE   /   "+str(round(float(name.split("_")[2][1:])-7.2,2))+" s after tour"
             board(a,b,label).save(out/(scene+"-"+name[5:-4]+".jpg"),quality=95,subsampling=0)
     temp=Path("movie")
     temp.mkdir(exist_ok=True)
     for i,scene in enumerate(PARTS):
         for k,(name,a,b) in enumerate(pairs(scene)):
             frame=18*i+k
-            board(a,b,f"PRE-RACE   /   {18.5+frame/FPS:.2f} s").save(temp/f"{frame:03}.png")
+            board(a,b,f"GARAGE   /   +{3.5+frame/FPS:.2f} s").save(temp/f"{frame:03}.png")
     ffmpeg=shutil.which("ffmpeg")
     if not ffmpeg:
         import imageio_ffmpeg
@@ -82,6 +89,6 @@ def compare():
 
 if __name__=="__main__":
     if sys.argv[1]=="render":
-        render(sys.argv[2])
+        render(sys.argv[2],sys.argv[3])
     else:
         compare()
