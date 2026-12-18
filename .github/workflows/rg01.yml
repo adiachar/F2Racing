@@ -25,6 +25,7 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           targetPlatform: WebGL
+          versioning: None
           allowDirtyBuild: true
           buildName: F2Racing
           buildMethod: BuildScript.Build
