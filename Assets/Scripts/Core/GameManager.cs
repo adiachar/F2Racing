@@ -276,7 +276,7 @@ public partial class GameManager : MonoBehaviour
         SetupRivals();
         if (playground) { car.x = WorldBuilder.PadStart.x - 15; car.y = WorldBuilder.PadStart.y; car.heading = 0; }
         else if (GridStart) PlacePlayerOnGrid(); // a race: the slot chosen on the start menu (GameManagerStart.cs)
-        else
+        else if (!QualiFlyingStart()) // qualifying: already at speed, well before the line (Qualifying.cs)
         {
             var p = track.pts[track.N - 30]; // practice: alone, on the centre of the straight
             car.x = p.x; car.y = p.y; car.heading = System.Math.Atan2(p.ty, p.tx);
