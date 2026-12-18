@@ -126,6 +126,7 @@ public partial class GameManager
     {
         var q = DebugShots.Query();
         if (q == null || DebugShots.Get(q, "shot", "0") != "1") return;
+        Difficulty.Set(Difficulty.Master); SyncDifficulty(); ApplyPreset(Difficulty.Master);
         var shots = gameObject.AddComponent<DebugShots>();
         shots.Init(this, q);
         string tr = DebugShots.Get(q, "track", "Monza").ToLowerInvariant();
@@ -229,6 +230,111 @@ public partial class GameManager
                 ui.mode = MenuUI.ModeWeekend; ui.season.ShowQuali(qs); ui.page = MenuUI.Page.QualiResult;
                 break;
             }
+        }
+    }
+
+    // Two-car strategy demonstration. Run the game's drivers on staggered stops,
+    // then play back selected sections of the same run with the film camera.
+    List<AiDriver> pair;
+    int tick;
+    double clearMin, worstWide;
+    void CycleStart(int run)
+    {
+        Lane.Reset(); tick=0; clearMin=100; worstWide=0;
+        TyreRules.Strong=true; TyreRules.CarWear=1.05;
+        pair = new List<AiDriver>();
+        for(int id=0;id<2;id++){
+            var c=CarConfig.ForClass(0); c.clA*=.36;c.clAX*=.36;c.fuel=false;
+            TyreRules.Apply(c,TyreRules.Mult(0,15,"monza"),true);
+            var d=new AiDriver(track,line,c,DriverProfile.Grid[id==0?4:0],AiTuning.ForGame(builtFor,0,36),1,id+run*2+1);
+            d.PlanRace(15,0,run*2+id+100);d.pitLane=Lane;d.pitBay=id==0?pitCrew.PlayerBay:rivals[0].pitBay;
+            int j=track.N-310-id*(7+run%9);
+            d.Place(j,line.off[j],line.speed[j]);d.lap=3;d.progress=d.lap+(double)j/track.N;
+            d.boxing=id==1; d.strat.stopAfter[0]=id==0?4:3;
+            d.strat.current=d.strat.sets[0]=d.strat.sets[1]=d.tyreSet=0;
+            TyreRules.Fit(c,0);d.car.wearF=d.car.wearR=.58+run%8*.02;
+            FilmGear(d.car); pair.Add(d);
+        }
+    }
+    void CycleStep()
+    {
+        const double h=1.0/240;double tm=tick*h;
+        var a=pair[0];var b=pair[1];
+        if(tick%4==0)foreach(var d in pair){
+            var other=a==d?b:a;double e=(other.idx-d.idx+track.N)%track.N*track.ds;
+            d.car.tow=e>2&&e<60?(1-e/60)*System.Math.Max(0,1-System.Math.Abs(other.lateral-d.lateral)/2.5):0;
+            WheelContact.Update(track,line,d.car,d.idx,d.lateral,1);
+            d.Think(h*4,tm,pair,null,-1,0);
+            if(!d.InPit&&!Lane.OnRamp(PitLane.RelS(track,d.idx))) worstWide=System.Math.Max(worstWide,System.Math.Abs(d.lateral)-track.HalfWidth(d.idx));
+        }
+        foreach(var d in pair)if(d.InPit)d.PitStep(h,tm);else d.car.Step(d.LastInput,h);
+        var x=a.car;var y=b.car;
+        if(System.Math.Abs(x.x-y.x)<12&&System.Math.Abs(x.y-y.y)<12)
+            clearMin=System.Math.Min(clearMin,Traffic.Gap(x,y,System.Math.Cos(x.heading),System.Math.Sin(x.heading),System.Math.Cos(y.heading),System.Math.Sin(y.heading),out _,out _,out _,out _)-1.9);
+        tick++;
+    }
+    internal void CycleFind(int section,int seed)
+    {
+        int choice=24, first=0, last=0, box=0;
+        double bestScore=1000000;
+        foreach(int run in new int[]{24,18,69,16,9,6,5,12,15,20,47,67,64,94,28,32,34,42,50,56,60,68,72,80,88,96}){
+            if(seed>=0&&seed!=run)continue;
+            CycleStart(run);
+            int enter=0,exit=0,stop=0;double startGap=0;
+            var a=pair[0];var b=pair[1];
+            while(tick<240*170&&clearMin>.15){
+                CycleStep();
+                if(enter==0&&b.InPit){enter=tick;startGap=(a.progress-b.progress)*track.length;}
+                if(stop==0&&a.InPit&&a.pit.phase==1)stop=tick;
+                if(!a.InPit&&a.pitStops>0){exit=tick;break;}
+            }
+            double gap=(b.progress-a.progress)*track.length;
+            for(int j=0;j<720;j++)CycleStep();
+            Debug.Log($"CYCLE {run} {enter} {stop} {exit} {startGap:F2} {gap:F2} {clearMin:F3} {worstWide:F2} {a.pitStops} {b.pitStops}");
+            if(startGap>0&&gap>3&&exit>0&&clearMin>.15&&a.pitStops==1&&b.pitStops==1&&gap+50*worstWide<bestScore){
+                bestScore=gap+50*worstWide;choice=run;first=enter;last=exit;box=stop;
+                if(bestScore<35)break;
+            }
+        }
+        Debug.Log($"CHOSEN {choice} {first} {box} {last} {bestScore}");
+        CycleStart(choice);
+        int target=section==1?first-480:section==2?box-192:last-840;
+        while(tick<target)CycleStep();
+        car=pair[0].car;rivals[0]=pair[1];raceTime=Countdown+30;
+    }
+    internal void CyclePose()
+    {
+        for(int j=0;j<10;j++)CycleStep();
+        var d=pair[0]; idx=prevIdx=d.idx;playerLat=d.lateral;pRun=d.pit;
+        px=car.x;py=car.y;ph=car.heading;pd=car.delta;psi=car.steerIn;acc=0;
+        minFilmGap=clearMin;filmClock0=simTime-tick/240.0;shotFeelDt=1f/24;
+    }
+    internal void StoreFrame(int f, int fps)
+    {
+        int n = audioEngine.Rate / fps;
+        var wave = new float[n*2];
+        audioEngine.offline = true;
+        audioEngine.RenderOffline(wave, 2, n);
+        var bytes = new byte[n*8];
+        System.Buffer.BlockCopy(wave,0,bytes,0,bytes.Length);
+        var data = $"DATA {f} {DiffNames[diffIdx]} {audioEngine.Rate} {simTime-filmClock0:F4} {idx} {playerLat:F2} {car.vx:F2} {car.vy:F2} {car.delta:F4} {car.throttle:F2} {car.brake:F2} {car.rpm:F0} {car.gear} {car.r:F3} {car.vib:F2} {minFilmGap:F3} {hitT:F2} {line.curv[System.Math.Max(0,idx)]:F5}";
+        foreach (var d in rivals) {
+            double dx=d.car.x-car.x, dy=d.car.y-car.y;
+            double ca=System.Math.Cos(car.heading), sa=System.Math.Sin(car.heading);
+            data += $" / {dx*ca+dy*sa:F2} {dy*ca-dx*sa:F2} {d.car.vx:F2} {d.car.tow:F3} {d.lateral:F2} {d.car.rpm:F0}";
+        }
+        Debug.Log(data);
+        Debug.Log("WAVE "+f+" "+System.Convert.ToBase64String(bytes));
+        minFilmGap = 100;
+    }
+    internal double minFilmGap = 100;
+    internal void StoreGap()
+    {
+        for(int i=-1;i<rivals.Count;i++) for(int j=i+1;j<rivals.Count;j++)
+        {
+            var a=i<0?car:rivals[i].car;var b=rivals[j].car;
+            var gap=Traffic.Gap(a,b,System.Math.Cos(a.heading),System.Math.Sin(a.heading),System.Math.Cos(b.heading),System.Math.Sin(b.heading),out _,out _,out _,out _)-1.90;
+            minFilmGap=System.Math.Min(minFilmGap,gap);
         }
     }
 
@@ -648,6 +754,30 @@ public class DebugShots : MonoBehaviour
             }
             Title("SHOT_DONE " + introTimes.Count);
             yield break;
+        }
+        if (Get(q,"store","")=="yes")
+        {
+            int rate = GetInt(q,"fps",24), takeCount=GetInt(q,"count",96), pre=GetInt(q,"pre",12);
+            bool pit=GetInt(q,"service",0)==1;
+            string view=cams[0];
+            if (!pit) gm.RaceFilmBegin(q,spots[0],GameManager.ShotCam(view),kmh);
+            else { gm.ShotPlace(spots[0],GameManager.ShotCam(view),kmh); gm.ShotPit(0); }
+            for(int ii=0;ii<5;ii++) yield return null;
+            Time.captureFramerate=rate;
+            int cycle=GetInt(q,"cycle",0);
+            if(cycle>0)gm.CycleFind(cycle,GetInt(q,"seed",-1));
+            gm.shotRun=!pit&&cycle==0;
+            for(int i=-pre;i<takeCount;i++)
+            {
+                if(cycle>0)gm.CyclePose();
+                if(pit)gm.ShotPit(Mathf.Max(0,i)/(float)rate);
+                yield return new WaitForEndOfFrame();
+                if(i<0)continue;
+                if(!pit)gm.StoreFrame(i,rate);
+                Title($"STORE_FRAME {i} {takeCount}");
+            }
+            gm.shotRun=false;Time.captureFramerate=0;
+            Title("SHOT_DONE "+takeCount);yield break;
         }
         if (Get(q, "film", "") == "race")
         {

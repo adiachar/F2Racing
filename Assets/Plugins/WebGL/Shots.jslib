@@ -4,7 +4,12 @@
 // ShotsAck: the last shot index the harness has saved (it sets window.__shotAck), -1 = none yet.
 mergeInto(LibraryManager.library, {
   ShotsTitle: function (ptr) {
-    try { document.title = UTF8ToString(ptr); } catch (e) {}
+    try { document.title = UTF8ToString(ptr);
+      if(document.title.indexOf('STORE_FRAME ')===0 && window.recordFrame){
+        var id=Number(document.title.split(' ')[1]);
+        var canvas=Module.canvas;
+        setTimeout(function(){window.recordFrame(id,canvas.toDataURL('image/jpeg',0.974));},0);
+      } } catch (e) {}
   },
   ShotsCanvas: function (w, h) {
     try {
