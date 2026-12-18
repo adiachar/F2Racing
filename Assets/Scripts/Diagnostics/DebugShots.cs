@@ -37,6 +37,7 @@
 //   mode     practice: with menu=setup, the Practice mode's setup (lap records band)
 //   pen      s: the player serving a live penalty of this many seconds in every shot (ghost look; banner needs hud=1;
 //            PenaltyServe.cs). peng = 0.55..1 pins the ghost's blink value (default: the live blink)
+//   session  race | practice | quali (default race); with intro=: practice and qualifying play the circuit tour alone
 //   intro    list of times (s) into the race start (Race start: Full): the cinematic (PreRace.cs), frozen at each
 //            time for one frame (replaces s; cam = the view it hands over to). With a pit lane and the driver model
 //            (Monza): flyover 0-5.0, garage walk 5.0-10.6, cockpit edge 10.6-12.5, onboard / ignition 12.5-16.3, release
@@ -176,6 +177,7 @@ public partial class GameManager
         camMode = ShotCam(shots.cams.Count > 0 ? shots.cams[0] : "chase");
         tilt = false; lineMode = Mathf.Clamp(Mathf.RoundToInt(DebugShots.GetF(q, "line", 0f)), 0, 2); // line=1 braking only, 2 full: the racing line in the shots (default off: clean frames)
         ui.mode = MenuUI.ModeQuick; ui.quali = false;
+        string ses = DebugShots.Get(q, "session", "race").ToLowerInvariant(); shotSession = ses == "practice" ? 1 : ses == "quali" ? 2 : 0; // session=practice | quali: that session (with intro=: its circuit tour, PreRace.cs)
         int shotLaps = DebugShots.GetInt(q, "laps", -1); if (shotLaps > 0) { int li = System.Array.IndexOf(MenuUI.LapCounts, shotLaps); if (li >= 0) ui.lapsIdx = li; } // laps=1/3/5/10: the race's length (film=race; WeatherLive needs more than 3)
         shotFreeze = true;
         ShotsHudParams(q); // map=, lookback=, tilt=, side= (GameManagerLookBack.cs)
@@ -234,7 +236,8 @@ public partial class GameManager
 
     internal static int ShotCam(string name) { int i = System.Array.IndexOf(ShotCamNames, name); return i >= 0 ? i : 0; }
 
-    internal void ShotsStartSession() { ui.BeginLoading(false); }                      // a quick race: grid, rivals
+    int shotSession;                                                                    // session=: 0 a race, 1 practice, 2 qualifying
+    internal void ShotsStartSession() { ui.BeginLoading(shotSession == 1, shotSession == 2); } // a quick race: grid, rivals (session=: practice / qualifying)
     internal bool ShotsSessionReady => ui != null && !ui.Showing && world != null && track != null && line != null && car != null;
     internal string ShotsTrackInfo => track == null ? "" : $"{MapNames[mapIdx]} length {track.length:0} m, {rivals.Count} rivals";
 

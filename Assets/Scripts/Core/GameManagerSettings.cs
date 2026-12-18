@@ -18,11 +18,11 @@ public partial class GameManager
     // controls
     const float SteerRate = 30; // steering speed is always the fastest (33 ms); no setting
     float steerGainPct = 90, steerCurve = 1, steerLockPct = 100, steerRate = SteerRate, steerRet = 18;
-    float tiltDz = 0.2f, tiltRange = 35;                 // degrees
+    float tiltDz = 0, tiltRange = 35;                    // degrees (dead zone 0 by default: Adi, Dec 18)
     int gasMode = 1, brakeMode = 1;                      // 0 analog slider (height on the pedal), 1 simple on/off: the default for beginners (Adi, Dec 18)
     float brakeGainPct = 100, brakeCurve = 1;
     // assists
-    int steerAssist = 1, brakeAssist = 1;                // 0 off, 1 low, 2 high
+    int steerAssist = 2, brakeAssist = 2;                // 0 off, 1 low, 2 high (both High for a new player, with TC High: easy driving, Adi Dec 18)
     // car set-up
     float aeroBal = 45, brakeBiasPct = 57, brakeMigPct, engBrakePct = 100, diffPowerPct = 15, diffCoastPct = 25, rideFmm, rideRmm;
     float gripPct = 100, rearGripPct = 100, downPct = 36, yawPct = 100, thrCurvePct = 0, slideDeg = 0; bool handTest; // handling test (Adi, Nov 24): player's car only; 100 = the real car
@@ -81,18 +81,21 @@ public partial class GameManager
     }
 
     // ---- new defaults, applied ONCE to existing players (Nov 28): everything else they set is kept
-    const int SettingsVer = 7;
+    const int SettingsVer = 8;
     void MigrateSettings()
     {
         int ver = PlayerPrefs.GetInt("setVer", 0);
         if (ver >= SettingsVer) return;
         PlayerPrefs.SetInt("setVer", SettingsVer);
-        // v7 (Dec 10, Adi): Steering at speed is Quick by default and Calm / Match grip are gone: everyone moves to Quick
-        PlayerPrefs.SetInt("speedSteer", QuickSteerIdx);
+        // v8 (Dec 18, Adi: "I want the steering at speed to be off by default", "the tilt dead zone to be 0 by default"):
+        // everyone moves to Off (full lock always) and a tilt dead zone of 0; Quick / Normal and the slider stay in Settings. (v7, Dec 10: everyone to Quick, Calm / Match grip gone.) Every older step below
+        // that wrote the steering default writes the new one, so an old save ends on Off too.
+        PlayerPrefs.SetInt("speedSteer", DefaultSteerIdx);
+        PlayerPrefs.SetFloat("tiltDzF", 0); PlayerPrefs.SetInt("tiltDz", 0);
         if (ver >= 6) return;
         // v6 (Dec 5): Steering at speed "Match grip" is the new default (PlayerSteer.cs); a player on the old default (Off,
         // full lock always) moves to it, a chosen Quick / Normal / Calm is kept
-        if (PlayerPrefs.GetInt("speedSteer", 0) == 0) PlayerPrefs.SetInt("speedSteer", QuickSteerIdx);
+        if (PlayerPrefs.GetInt("speedSteer", 0) == 0) PlayerPrefs.SetInt("speedSteer", DefaultSteerIdx);
         if (ver >= 5) return;
         // v5 (Dec 5): the downforce stays 36 % for every car (Adi tried 60 % in a test build and went back): a test build that wrote the
         // Test: downforce slider as 60 gets it back to 36 (the line below, which also covers v3: the share of the real car's downforce, it was a % of the fixed 36 %)
@@ -102,14 +105,14 @@ public partial class GameManager
         // handling test goes off and its sliders back to 100 (else the player's car would get 60% of 36%)
         PlayerPrefs.SetInt("tstOn", 0); PlayerPrefs.SetFloat("tstGrip", 100); PlayerPrefs.SetFloat("tstRear", 100); // tstDown: v3 above
         if (ver >= 1) return; // v1 below already applied
-        PlayerPrefs.SetFloat("steerLock", 100); PlayerPrefs.SetInt("speedSteer", QuickSteerIdx); // (was 0 = Off, the default before v6)
-        PlayerPrefs.SetFloat("tiltDzF", 0.2f); PlayerPrefs.SetInt("tiltDz", Nearest(OldDeadZones, 0.2f));
+        PlayerPrefs.SetFloat("steerLock", 100); PlayerPrefs.SetInt("speedSteer", DefaultSteerIdx); // (was 0 = Off, the default before v6)
+        PlayerPrefs.SetFloat("tiltDzF", 0); PlayerPrefs.SetInt("tiltDz", 0); // (0.2 until v8)
         PlayerPrefs.SetFloat("tiltRangeF", 35); PlayerPrefs.SetInt("tiltRange", Nearest(OldTiltRanges, 35));
         PlayerPrefs.SetFloat("steerGain", 90); PlayerPrefs.SetInt("tiltRT", 1);
         PlayerPrefs.SetFloat("haloBack", 50);
         PlayerPrefs.SetInt("aeroPct", 60); PlayerPrefs.SetInt("tyreWear", TyreRules.Auto);
         if (PlayerPrefs.GetInt("difficulty", Difficulty.Custom) == Difficulty.Custom) // a preset keeps its own assists
-        { PlayerPrefs.SetInt("tc", (int)TcMode.High); PlayerPrefs.SetInt("steerAssist", 1); PlayerPrefs.SetInt("brakeAssist", 1); }
+        { PlayerPrefs.SetInt("tc", (int)TcMode.High); PlayerPrefs.SetInt("steerAssist", 2); PlayerPrefs.SetInt("brakeAssist", 2); } // (a fresh install runs this too: easy driving, Adi Dec 18; was Low / Low)
         if (PlayerPrefs.GetInt("gfx", 0) == 0) PlayerPrefs.SetInt("gfx", DefaultGfx());
     }
     // the graphics level picked once from the GPU (no "Auto" any more): Mali-G5x / G6x and Adreno 6xx class = Medium
@@ -132,7 +135,7 @@ public partial class GameManager
         camMode = Mathf.Clamp(PlayerPrefs.GetInt("cam", 0), 0, CamNames.Length - 1); sound = PlayerPrefs.GetInt("snd", 1) == 1;
         lineMode = Mathf.Clamp(PlayerPrefs.GetInt("lineMode", RacingLineView.Full), 0, 2); absOn = PlayerPrefs.GetInt("abs", 1) == 1;
         LoadSettings();
-        smoothIdx = Mathf.Clamp(PlayerPrefs.GetInt("tiltSmooth", 1), 0, SmoothCut.Length - 1); speedSteerIdx = Mathf.Clamp(PlayerPrefs.GetInt("speedSteer", QuickSteerIdx), 0, SpeedSteer.Length - 1);
+        smoothIdx = Mathf.Clamp(PlayerPrefs.GetInt("tiltSmooth", 1), 0, SmoothCut.Length - 1); speedSteerIdx = Mathf.Clamp(PlayerPrefs.GetInt("speedSteer", DefaultSteerIdx), 0, SpeedSteer.Length - 1);
         Haptics.enabled = PlayerPrefs.GetInt("haptics", 1) == 1;
         lookBtnCache = -1; mapModeCache = -1; postRaceIdx = -1; coachOn = -1; Commentary.Reload(); // the settings read once and kept
         return true;
@@ -142,11 +145,11 @@ public partial class GameManager
     {
         steerGainPct = LoadF("steerGain", 90, 10, 100); steerCurve = LoadF("steerCurve", 1, 1, 2.5f); steerLockPct = LoadF("steerLock", 100, 50, 100);
         steerRate = SteerRate; steerRet = LoadF("steerRet", 18, 4, 30);
-        tiltDz = LoadOld("tiltDzF", "tiltDz", OldDeadZones, 1, 0, 3); tiltRange = LoadOld("tiltRangeF", "tiltRange", OldTiltRanges, 2, 10, 45);
+        tiltDz = LoadOld("tiltDzF", "tiltDz", OldDeadZones, 0, 0, 3); tiltRange = LoadOld("tiltRangeF", "tiltRange", OldTiltRanges, 2, 10, 45);
         tiltRealtime = PlayerPrefs.GetInt("tiltRT", 1) == 1; // Real-time tilt response by default
         gasMode = LoadI("gasMode", 1, 1); brakeMode = LoadI("brakeMode", 1, 1); // saved choices stay
         brakeGainPct = LoadF("brakeGain", 100, 50, 150); brakeCurve = LoadF("brakeCurve", 1, 0.5f, 2.5f);
-        steerAssist = LoadI("steerAssist", 1, 2); brakeAssist = LoadI("brakeAssist", 1, 2);
+        steerAssist = LoadI("steerAssist", 2, 2); brakeAssist = LoadI("brakeAssist", 2, 2);
         aeroBal = LoadOld("balF", "bal", OldBalances, 0, 44, 54); brakeBiasPct = LoadOld("brakeBiasF", "brakeBias", OldBiases, 2, 50, 65);
         brakeMigPct = LoadF("brakeMig", 0, 0, 6); engBrakePct = LoadF("engBrake", 100, 50, 150);
         diffPowerPct = LoadF("diffPower", 15, 5, 40); diffCoastPct = LoadF("diffCoast", 25, 5, 50);
@@ -274,16 +277,35 @@ public partial class GameManager
     // for the driver. Normal cornering has a few degrees of slide angle, so the first 2.3 degrees are left alone.
     // Never with TC Off (Adi, Dec 6: "I want the full control if the traction control is off"): it countersteered by
     // itself (Low 35 %, High 70 % of full input), the default Low and the Easy / Medium presets kept it on.
-    float AssistSteer(float steer)
+    // Adi, Dec 18 (a new player's first races): "the steering is turning abruptly", "the car should be fully under control,
+    // should not go or spin in the default mode". With easy driving (EasyDrive) the correction eases in and out over ~0.15 s (it jumped with the
+    // slide angle, up to 35 % / 70 % of the input in one frame) and, with Steering at speed Off, the input runs through
+    // the grip mapping below (AssistGrip), so the correction is a share of the grip's range, not of the full lock.
+    float assistCs;                                         // the correction now (eased)
+    float AssistSteer(float steer, float dt)
     {
-        if (steerAssist == 0 || car == null || car.reverse || car.cfg.tc == TcMode.Off) return steer;
+        if (steerAssist == 0 || car == null || car.reverse || car.cfg.tc == TcMode.Off) { assistCs = 0; return steer; }
         float v = (float)System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
-        if (v < 8f) return steer;
-        float beta = (float)System.Math.Atan2(car.vy, System.Math.Max(System.Math.Abs(car.vx), 1));
-        float over = Mathf.Sign(beta) * Mathf.Max(0, Mathf.Abs(beta) - 0.04f);
-        float k = (steerAssist == 1 ? 0.35f : 0.7f) * Mathf.Clamp01((v - 8f) / 10f);
-        return Mathf.Clamp(steer - Mathf.Clamp(over / 0.10f, -1f, 1f) * k, -1f, 1f); // countersteer = the sign opposite to the slide
+        float target = 0;
+        if (v >= 8f)
+        {
+            float beta = (float)System.Math.Atan2(car.vy, System.Math.Max(System.Math.Abs(car.vx), 1));
+            float over = Mathf.Sign(beta) * Mathf.Max(0, Mathf.Abs(beta) - 0.04f);
+            float k = (steerAssist == 1 ? 0.35f : 0.7f) * Mathf.Clamp01((v - 8f) / 10f);
+            target = Mathf.Clamp(over / 0.10f, -1f, 1f) * k; // countersteer = the sign opposite to the slide
+        }
+        if (!EasyDrive) { assistCs = target; return Mathf.Clamp(steer - target, -1f, 1f); } // as before (Adi: only easy driving changes)
+        assistCs += (target - assistCs) * Mathf.Min(1f, dt * 7f);
+        return Mathf.Clamp(steer - assistCs, -1f, 1f);
     }
+    // Easy driving (Adi, Dec 18: "when the traction control is high, the steering assist is high and the brake assist is
+    // also high"; the new player's defaults) with Steering at speed Off: the thumb is mapped to the front tyres' grip
+    // (PlayerSteer.Grip, the old "Match grip": full input = the fronts at their peak slip angle at any speed, yaw damped on
+    // turn-in). Without it full lock at 200 km/h put the fronts at 3.25x their peak slip, a 15 % thumb was already the
+    // car's grip, the yaw overshot 126 % on a quick turn-in and full thumb spun the car at 250-300 km/h; with it full thumb
+    // is the peak grip, 25 % overshoot, no spin (Tools/PhysicsCheck steergrip / turnin). Any of the three lower = the raw lock.
+    bool EasyDrive => steerAssist == 2 && brakeAssist == 2 && car != null && car.cfg.tc == TcMode.High;
+    bool AssistGrip => EasyDrive && car.cfg.speedSens <= 0;
 
     // braking assist: the racing line knows how fast the car can be at every point of the lap (braking zones
     // included). If the car is faster than that just ahead, brake. Low lets the car run 10% over and brakes at
@@ -298,9 +320,32 @@ public partial class GameManager
         for (int k = 0; k <= ahead; k++) vt = System.Math.Min(vt, line.speed[(idx + k) % track.N]);
         vt *= brakeAssist == 1 ? 1.10 : 1.02;
         float b = Mathf.Clamp01((float)((v - vt) / 4.0)) * (brakeAssist == 1 ? 0.7f : 1f);
+        if (EasyDrive) b = Mathf.Max(b, AssistTraffic(v));
         // ABS off: the fronts lock from about 40-50% pedal at 36% downforce (PhysicsCheck), and locked fronts cannot steer,
         // so the assist never brakes harder than 35% (Adi, Nov 29: with ABS off the car skidded straight on)
         return car.cfg.abs ? b : Mathf.Min(b, 0.35f);
+    }
+
+    // easy driving (EasyDrive: TC, Steering and Braking assist all High, the Easy preset and the new player's default; Adi,
+    // Dec 18: "the car should brake automatically when another car is in front of it when racing"): the nearest rival ahead in the player's lane (within 1.6 m sideways, 60 m along the
+    // track), closing: brake for the deceleration that stops the closing 8 m behind it (5 m below 50 km/h), full brakes at
+    // 2.5 g. A rival ghost (put back on the track, no contact) and a car pulling away do nothing. The steering stays the
+    // player's: pulling out of its lane ends it. No allocation (the rival list is walked once per frame).
+    float AssistTraffic(double v)
+    {
+        if (rivals == null || raceLaps <= 0 || track == null || idx < 0) return 0;
+        int N = track.N; double ds = track.ds, best = 1e9, vRel = 0;
+        for (int i = 0; i < rivals.Count; i++)
+        {
+            var r = rivals[i]; if (r == null || r.idx < 0 || (i < rvOn.Length && rvOn[i])) continue;
+            double gap = (((r.idx - idx) % N + N) % N) * ds;
+            if (gap <= 0 || gap > 60 || System.Math.Abs(r.lateral - playerLat) > 1.6) continue;
+            if (gap < best) { best = gap; vRel = v - r.car.vx; }
+        }
+        if (best > 60 || vRel <= 0.5) return 0;
+        double room = best - 5 - (v > 14 ? 8 : 5); // nose to tail (~5 m car length), then the margin
+        double need = room > 0.5 ? vRel * vRel / (2 * room) : 30;
+        return Mathf.Clamp01((float)(need / 25.0));
     }
 
     // ---------------------------------------------------------------- the settings screen
@@ -339,12 +384,12 @@ public partial class GameManager
         con.Slider("Maximum steering lock", "Limits how far the front wheels can turn.", 50, 100, 1, 100, () => steerLockPct, v => { steerLockPct = v; SetupChanged(); },
             v => $"{v:0}% · {BaseCfg(classIdx).maxLockDeg * v * 0.01:0}°");
         con.Slider("Return to centre", "How fast the wheel comes back when you let go: time from full lock.", 4, 30, 1, 18, () => steerRet, v => { steerRet = v; SetupChanged(); }, v => $"{1000f / v:0} ms");
-        con.Choice("Steering at speed", "Off: full lock always. Quick / Normal: less lock as the speed rises.", new[] { "Off", "Quick", "Normal" }, QuickSteerIdx,
+        con.Choice("Steering at speed", "Off: full lock always. Quick / Normal: less lock as the speed rises.", new[] { "Off", "Quick", "Normal" }, DefaultSteerIdx,
             () => speedSteerIdx, v => { speedSteerIdx = v; if (car != null) car.cfg.speedSens = SpeedSteer[speedSteerIdx]; });
         con.Choice("Tilt direction", "Swap left and right if the car steers the wrong way.", new[] { "Normal", "Inverted" }, 0, () => invertTilt ? 1 : 0, v => invertTilt = v == 1).LockedWhen(tiltOnly);
         con.Button("Tilt centre", "Hold the phone how you like, then tap.",
             () => Time.realtimeSinceStartup - centreSetT < 1.5f ? "Centre set" : "Set straight now", () => { tiltCenter = TiltRaw(); centreSetT = Time.realtimeSinceStartup; }).LockedWhen(tiltOnly);
-        con.Slider("Tilt dead zone", "Small tilt that is ignored.", 0, 3, 0.1f, 0.2f, () => tiltDz, v => tiltDz = v, v => $"{v:0.0}°").LockedWhen(tiltOnly);
+        con.Slider("Tilt dead zone", "Small tilt that is ignored.", 0, 3, 0.1f, 0f, () => tiltDz, v => tiltDz = v, v => $"{v:0.0}°").LockedWhen(tiltOnly);
         con.Slider("Tilt for full lock", "How far to tilt for full steering. Smaller = more sensitive.", 10, 45, 1, 35, () => tiltRange, v => tiltRange = v, v => $"{v:0}°").LockedWhen(tiltOnly);
         con.Choice("Tilt response", "Real-time steers the instant the phone turns. Smooth filters a shaky hand.",
             new[] { "Real-time", "Smooth" }, 0, () => tiltRealtime ? 0 : 1, v => tiltRealtime = v == 0).LockedWhen(tiltOnly);
@@ -366,8 +411,8 @@ public partial class GameManager
             .LockedWhen(() => InRace && InSeasonRound ? "Change it between sessions." : null);
         asst.Choice("Traction control", "Cuts power when the rear wheels spin.", offLowHigh, (int)TcMode.High, () => (int)tc, v => { tc = (TcMode)v; if (car != null) car.cfg.tc = tc; Tweaked(); });
         asst.Toggle("ABS brakes", "Stops the wheels locking under braking.", true, () => absOn, v => { absOn = v; if (car != null) car.cfg.abs = absOn; Tweaked(); });
-        asst.Choice("Steering assist", "Helps catch a slide. Never with TC Off.", offLowHigh, 1, () => steerAssist, v => { steerAssist = v; Tweaked(); });
-        asst.Choice("Braking assist", "Brakes for corners for you.", offLowHigh, 1, () => brakeAssist, v => { brakeAssist = v; Tweaked(); })
+        asst.Choice("Steering assist", "Helps catch a slide. High, with TC and Braking assist High: easy driving (no spins, brakes for cars ahead). Never with TC Off.", offLowHigh, 2, () => steerAssist, v => { steerAssist = v; Tweaked(); });
+        asst.Choice("Braking assist", "Brakes for corners for you.", offLowHigh, 2, () => brakeAssist, v => { brakeAssist = v; Tweaked(); })
             .LockedWhen(() => mapIdx == PlaygroundIdx ? "Circuits only: the playground has no racing line." : null);
         asst.Choice("Racing line", "The ideal line: green go, yellow brake soon, red brake.", new[] { "Off", "Braking only", "Full" }, RacingLineView.Full, () => lineMode,
             v => { lineMode = Mathf.Clamp(v, 0, 2); if (lineGo != null) lineGo.SetActive(showLine && !playground); Tweaked(); });
@@ -460,6 +505,11 @@ public partial class GameManager
         game.Toggle("Vibration", "Kerbs, rough ground and wall hits shake the phone.", true, () => Haptics.enabled, v => { Haptics.enabled = v; if (v) Haptics.Pulse(40, 160); });
         var liveryNames = new string[Livery.Player.Length]; for (int i = 0; i < liveryNames.Length; i++) liveryNames[i] = Livery.Player[i].name;
         game.Choice("Livery", "Your car's colours.", liveryNames, 0, () => liveryIdx, v => { liveryIdx = v; QuickTeam.Index = -1; PlayerSuit.SetOwn(v); if (model != null) model.SetLivery(Livery.Player[liveryIdx]); }).NoReset();
+        // the online account (Multiplayer lane; Adi, Dec 18: a player who skipped sign-in or plays as a guest can sign up
+        // from Settings): opens sign-in (Google or guest) when there is no racer, else Your account (add Google, sign out,
+        // delete). Menu only.
+        game.Button("Online account", "Sign in with Google to keep your racer and settings on every phone. A guest can add Google here too.",
+            () => "Sign in / account", () => { CloseSettings(); MpMenu.OpenAccount(); }).HiddenWhen(() => InRace || !MpMenu.Ready);
         game.Button("Restart", "Start this session again from the grid.", () => "Restart session", () => { ResetCar(); CloseSettings(); }).HiddenWhen(() => !InRace || !RestartOk);
         game.Button("Retire from race", "Give up this championship race: you finish DNF with no points and go to the results. Tap twice.", RetireLabel, RetireTap).HiddenWhen(() => !CanRetire);
         game.Button("Leave", "End this session and go to the start menu. Career: leaving qualifying = no time (back of the grid); leaving a race on Hard or above = retired.", () => "Back to menu", () => { CloseSettings(); ui.page = MenuUI.Page.Start; }).HiddenWhen(() => !InRace);

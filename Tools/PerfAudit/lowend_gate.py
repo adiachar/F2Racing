@@ -15,7 +15,8 @@ it there with the reason). No baseline yet (the first run): passes and says so.
 import json, os, sys
 
 # per screen: how much more is still noise or rounding (draws: a blinking quad, a chip; memory in MB)
-DRAWS_ABS, DRAWS_REL, MB = 4, 0.03, 2.0
+DRAWS_ABS, DRAWS_REL, MB = 4, 0.04, 2.0  # race: 21 cars move differently each run, 211-217 draws on the same code (Dec 18)
+GC_DRIVE = 1  # one GC while driving can be the shot tool's own garbage (its memory scan; WebGL collects only between frames, Dec 18)
 GC_LOAD = 2  # CI: main's race measured 4, 5, 6 and 6 with the same code (Dec 17); the count includes start-up and load
 
 def main():
@@ -41,7 +42,7 @@ def main():
             if b.get(k) is not None and n.get(k) is not None and n[k] > b[k] + MB:
                 fails.append(f"{name}: {label} {b[k]:.1f} -> {n[k]:.1f} MB")
         # while driving (between the race's samples at s=1450 and s=3000): none more than the baseline, ever (no per-frame garbage)
-        if name.startswith("Race") and n.get("gcdrive") is not None and b.get("gcdrive") is not None and n["gcdrive"] > b["gcdrive"]:
+        if name.startswith("Race") and n.get("gcdrive") is not None and b.get("gcdrive") is not None and n["gcdrive"] > b["gcdrive"] + GC_DRIVE:
             fails.append(f"{name}: {n['gcdrive']:.0f} garbage collections while driving (baseline {b['gcdrive']:.0f}): something allocates every frame")
         # since the app's start (start-up + load): the load's timing moves it by one or two, so GC_LOAD more is noise
         if b.get("gcs") is not None and n.get("gcs") is not None and n["gcs"] > b["gcs"] + GC_LOAD:

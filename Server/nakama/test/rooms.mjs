@@ -92,7 +92,7 @@ class Sock {
     state(test, ms, from) { return this.next(m => m.op === 100 && (!test || test(m.body)), ms, from); }
     close() { this.ws.close(); }
 }
-const OP = { READY: 1, GHOST: 2, CHAT: 3, KICK: 4, START: 5, FINISH: 6, AGAIN: 7, PING: 8, CAR: 9, STATE: 100, LINE: 101, HISTORY: 102, NOTE: 103, GO: 104, PONG: 108 };
+const OP = { LOADED: 10, RETIME: 109, READY: 1, GHOST: 2, CHAT: 3, KICK: 4, START: 5, FINISH: 6, AGAIN: 7, PING: 8, CAR: 9, STATE: 100, LINE: 101, HISTORY: 102, NOTE: 103, GO: 104, PONG: 108 };
 const seat = (st, who) => st.seats.find(s => s.id === who.pid);
 
 // ---- the robots ----
@@ -219,7 +219,7 @@ cm = await sb.next(m => m.op === 105, 3000, mB);
 ok("racer gets the car", cm && cars(cm)[0].slot === 0, cm && cars(cm));
 mV = sv.mark();
 sb.sendRaw(9, car(10, 10, 130));               // too fast
-sa.sendRaw(9, car(200, -40, 61));              // a 100 m jump
+sa.sendRaw(9, car(1100, -40, 61));             // a 1000 m jump
 sv.sendRaw(9, car(0, 0, 10));                  // a viewer can't drive
 await sleep(500);
 ok("bad cars dropped", sv.got.slice(mV).filter(m => m.op === 105).length === 0, sv.got.slice(mV).map(m => m.op === 105 ? cars(m) : m.op));
@@ -228,6 +228,13 @@ sb.sendRaw(9, car(12, 10, 50));
 await sleep(400);
 const seen = []; for (const m of sv.got.slice(mV)) if (m.op === 105) seen.push(...cars(m));
 ok("reset and second car", seen.some(c => c.slot === 0 && Math.abs(c.x - 200) < 0.01) && seen.some(c => c.slot === 1), seen);
+// a car that keeps jumping (a stalled phone, Back to track on an old build) is taken where it is after 10 packets,
+// never dropped for good (Dec 18: the friend's car stayed frozen on the other phone)
+mV = sv.mark();
+for (let i = 0; i < 10; i++) { sa.sendRaw(9, car(4000, -40, 61)); await sleep(30); }
+await sleep(300);
+const re = []; for (const m of sv.got.slice(mV)) if (m.op === 105) re.push(...cars(m));
+ok("a jumping car comes back", re.some(c => c.slot === 0 && Math.abs(c.x - 4000) < 0.01), re);
 mA = sa.mark();
 sv.send(OP.CHAT, { t: "go go go" });
 const vline = await sa.next(m => m.op === OP.LINE && m.body.t === "go go go", 3000, mA);
@@ -391,6 +398,35 @@ if (LONG) {
     ok("crowd chat arrives", lat.length === 200, lat.length);
     console.log(`busy: 200 joins in ${joinMs} ms; first chat line p50 ${lat[100]} ms, p95 ${lat[190]} ms`);
     ks.forEach(k => k.close());
+}
+
+// 12. game versions (MpRoomsNet.Proto): a room made by one build refuses a phone with another, and lets the same in
+{
+    const pv = await rpc(E, "mp_room_create", { name: "Version 1", track: 1, laps: 3, max: 4, priv: true, ghost: true, proto: 1 });
+    ok("versioned create", pv.ok, pv);
+    const se = await sock(E);
+    ok("maker joins with its version", !!(await se.join(pv.id, { proto: "1" })).match);
+    const sOld = await sock(A);
+    const jo = await sOld.join(pv.id, { code: pv.code });
+    ok("older build refused (version)", !jo.match && jo.error && /version/.test(jo.error.message), jo);
+    const jn = await sOld.join(pv.id, { code: pv.code, proto: "2" });
+    ok("newer build refused (version)", !jn.match && jn.error && /version/.test(jn.error.message), jn);
+    const js = await sOld.join(pv.id, { code: pv.code, proto: "1" });
+    ok("same version joins", !!js.match, js);
+    // the lights wait for every racer's track (op 10); one still loading holds them, the last one in brings them to 10 s
+    sOld.send(OP.READY, { r: 1 });
+    await sleep(300);
+    let mE = se.mark();
+    se.send(OP.START, {});
+    const g = await se.next(m => m.op === OP.GO, 3000, mE);
+    ok("versioned room waits for loading", g && g.body.at - Date.now() > 30000, g && g.body);
+    mE = se.mark();
+    se.send(OP.LOADED, {});
+    ok("one loaded: still waiting", !(await se.next(m => m.op === OP.RETIME, 1500, mE)));
+    sOld.send(OP.LOADED, {});
+    const rt = await se.next(m => m.op === OP.RETIME, 3000, mE);
+    ok("all loaded: lights in 10 s", rt && rt.body.at - Date.now() > 8000 && rt.body.at - Date.now() <= 10500, rt && rt.body);
+    sOld.close(); se.close();
 }
 
 console.log(fails ? `rooms: ${fails} of ${checks} FAILED` : `rooms: all ${checks} passed`);

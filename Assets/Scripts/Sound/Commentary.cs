@@ -69,6 +69,7 @@ public partial class Commentary : MonoBehaviour
         public float introT, introRelease = -1f;      // the cinematic's clock / the moment the car leaves its pit box (-1 none)
         public bool introPits;                        // the cinematic starts in the pit box (Full, with a pit lane)
         public float tourEnd = -1f;                   // the circuit tour's end on the cinematic's clock (-1: none; PreRace.TourEnd)
+        public bool tourOnly;                         // practice / qualifying: the circuit tour alone (PreRace.TourOnly), no start after it
         public double raceTime, countdown;
         public bool jumped;
         // the race (CommentaryRace.cs)
@@ -81,6 +82,7 @@ public partial class Commentary : MonoBehaviour
         public int laps, slot, cars, weather, round = -1;    // round: a career round on its own circuit (-1 otherwise)
         public string circuit, pole, second;                 // circuit id (Circuits.All), pole sitter's name (null = the player), P2's (null = the player / none)
         public bool rival, viktor, full, tour;               // career nemesis in the field / Viktor (Premier) / Race start Full / the circuit tour plays
+        public bool tourOnly;                                // practice / qualifying: the tour's lines alone (the greeting, where, the history)
         public int tod, mode, cls, champ;                    // TimeOfDay.Kind built / 0 quick 1 weekend 2 career / car class / career standing (0 = say nothing)
         public int layout;                                   // the circuit's road (CircuitDef.layout): the tour's fact is said only for the road it was written for
     }
@@ -175,7 +177,7 @@ public partial class Commentary : MonoBehaviour
     void Build(Brief s)
     {
         script.Clear(); finished = false; saidGo = false; reacted = false; raceOn = false;
-        if (Mode == ModeFull && !racePack) racePack = LoadPack("Commentary/race", 1); // (once, the first race with "Full race")
+        if (Mode == ModeFull && !racePack && !s.tourOnly) racePack = LoadPack("Commentary/race", 1); // (once, the first race with "Full race")
         string cid = s.circuit;
         // the circuit tour's pack: this circuit's, loaded once for it (a missing one: no tour lines, the old ones never play)
         if (s.tour && cid != null && cid != tourCid)
@@ -186,6 +188,7 @@ public partial class Commentary : MonoBehaviour
         bool tour = s.tour && cid != null && cid == tourCid && tourPack;
         // the fact is about the road: said only if the pack was made for this layout (a new road: the history alone)
         int lay = Clip("tour_layout"); bool tourFact = tour && lay >= 0 && clipLen[lay] == s.layout;
+        if (s.tourOnly) { BuildTourOnly(s, cid, tour, tourFact); return; }
         bool front = s.slot <= 2, mid = s.slot <= 9, wet = s.weather > 0;
         // phase moments first (they cut ahead of the introduction as their phase begins)
         var lights = Add(Pick("lights_a", "lights_b", "lights_a"), PGrid, PGrid, false, 0.25f); if (lights != null) lights.until = 1.3f;
@@ -228,6 +231,23 @@ public partial class Commentary : MonoBehaviour
         reactUp2 = Clip("st_up2"); reactUp1 = Clip("st_up1"); reactSame = Clip("st_same"); reactDown = Clip("st_down");
         reactLead = Clip("st_lead"); reactJump = Clip("st_jump");
         gridPos = s.slot + 1;
+    }
+
+    // practice / qualifying (Adi, Dec 18): over the circuit tour alone, the greeting (no "night race" line: there is no
+    // race), where we are (no "race day" line), then the history and the expert on the road; nothing after the tour
+    void BuildTourOnly(Brief s, string cid, bool tour, bool tourFact)
+    {
+        var gr = Add("greet_" + (s.tod == 3 ? 2 : s.tod), PIntro, PIntro, false, 0.4f);
+        int gi = gr != null ? script.Count - 1 : -1;
+        string open = s.round >= 0 ? "open_r" + s.round : cid != null && Clip("open_q_" + cid + "_a") >= 0 ? (rng.Next(2) == 0 ? "open_q_" + cid + "_a" : "open_q_" + cid + "_b") : null;
+        var op = open != null ? Add(open, PIntro, PIntro, false, 0.5f, gi) : null;
+        int oi = op != null ? script.Count - 1 : gi;
+        if (tour)
+        {
+            var th = AddTour("tour_hist", false, oi);
+            if (tourFact) AddTour("tour_fact", true, th != null ? script.Count - 1 : oi);
+        }
+        if (!tourFact && cid != null) Add("circ_" + cid, PIntro, PIntro, true, 0f, oi);
     }
 
     // "K. Arden" -> "arden", "C. Salazar-Rey" -> "salazarrey" (the pack's names; once per start)
@@ -286,6 +306,7 @@ public partial class Commentary : MonoBehaviour
     GameManager gm; readonly View view = new View(); readonly Brief brief = new Brief(); float findT;
     System.Random rng = new System.Random(7);
     int builtSerial = -1, phaseNow = PNone; float phaseT; bool srcPaused, active;
+    float introLastT, tourEndLast = -1f; // the cinematic's clock and the tour's end, last seen in it (OnPhase: played out or skipped)
 
     void Awake()
     {
@@ -342,6 +363,7 @@ public partial class Commentary : MonoBehaviour
             Duck(false, dt); return;
         }
         owns = active && !finished;
+        if (view.phase == PIntro) { introLastT = view.introT; tourEndLast = view.tourEnd; }
         if (view.phase != phaseNow) { phaseNow = view.phase; phaseT = 0f; OnPhase(); } else phaseT += dt;
         if (active && !finished) Direct();
         else if (raceOn) Race(dt);
@@ -358,12 +380,15 @@ public partial class Commentary : MonoBehaviour
         // the grid (the clock running before the lights): a line still talking fades unless it is nearly done
         if (phaseNow == PGrid && playing && !fading && playEnd - clock > 0.8f) Cut(-1, false);
         // the cinematic skipped during the circuit tour: its story stops with the pictures (other lines finish, as before)
-        if (phaseNow > PIntro && playing && !fading && playEnd - clock > 0.8f && IsTourLine(playingClip)) Cut(-1, false);
+        // (the tour alone played to its end: its last line finishes over his car)
+        bool tourDone = brief.tourOnly && introLastT >= tourEndLast - 0.5f;
+        if (phaseNow > PIntro && playing && !fading && playEnd - clock > 0.8f && IsTourLine(playingClip) && !tourDone) Cut(-1, false);
     }
 
     // the next line, if one may play now
     void Direct()
     {
+        if (brief.tourOnly && phaseNow > PIntro) { script.Clear(); finished = true; owns = false; return; } // the tour alone: over with its pictures
         if (phaseNow == PRace)
         {
             double since = view.raceTime - view.countdown;
@@ -399,7 +424,7 @@ public partial class Commentary : MonoBehaviour
             if (l.done) continue;
             if (phaseNow > l.max || (phaseNow >= l.min && t > l.until && phaseNow == l.max)) { l.done = true; continue; } // its moment has passed
             // a tour line: most of it must land on the aerial shots (the tour, and the drone shot after it): too late, dropped
-            if (l.tourLen > 0f && phaseNow == PIntro && t > view.tourEnd + (brief.full ? TourSpill : 0f) - 0.6f * l.tourLen) { l.done = true; continue; }
+            if (l.tourLen > 0f && phaseNow == PIntro && t > view.tourEnd + (brief.full && !brief.tourOnly ? TourSpill : 0f) - 0.6f * l.tourLen) { l.done = true; continue; }
             if (phaseNow < l.min || t < l.at) continue;
             if (l.after >= 0 && !script[l.after].done) continue;
             float gap = l.expert == lastExpert ? GapSame : GapSwap;
@@ -445,14 +470,17 @@ public partial class GameManager
         v.audio = audioEngine; v.sound = sound;
         v.paused = Paused || replaying;
         v.results = ui != null && ui.page == MenuUI.Page.Results;
-        v.race = GridStart && !qualiSession && car != null && rivals != null;
+        // a race start; practice / qualifying: the circuit tour alone of this start (PreRace.cs), its lines only
+        bool raceStart = GridStart && !qualiSession, tourTalk = !raceStart && tourTalkSerial == startSerial;
+        v.race = (raceStart || tourTalk) && car != null && rivals != null;
+        v.tourOnly = tourTalk;
         if (!v.race) return;
         v.lap = pLap; v.laps = raceLaps; v.inPit = pRun != null; v.seasonRound = InSeasonRound; v.pitLane = PitLaneOn;
         v.lastLap = lastLap ?? double.NaN;
         v.car = car; v.rivals = rivals; v.rc = raceCtl;
         v.serial = startSerial;
         v.raceTime = raceTime; v.countdown = Countdown; v.jumped = jumped;
-        v.phase = intro != null ? Commentary.PIntro : StartTyresHold ? Commentary.PCard : form != null ? Commentary.PForm
+        v.phase = intro != null ? Commentary.PIntro : tourTalk ? Commentary.PForm : StartTyresHold ? Commentary.PCard : form != null ? Commentary.PForm
                 : raceTime < Countdown ? Commentary.PGrid : Commentary.PRace;
         v.introT = intro != null ? intro.Now : 0f;
         v.introRelease = intro != null ? intro.ReleaseAt : -1f;
@@ -469,6 +497,7 @@ public partial class GameManager
         s.pole = playerSlot == 0 || rivals.Count == 0 ? null : rivals[0].who.name;
         s.second = playerSlot == 1 ? null : rivals.Count > (playerSlot == 0 ? 0 : 1) ? rivals[playerSlot == 0 ? 0 : 1].who.name : null; // (rival k is in the k-th free slot)
         s.full = intro != null ? intro.Full : preRaceIdx == 0;
+        s.tourOnly = !(GridStart && !qualiSession);
         s.tour = intro != null ? intro.TourEnd > 0f : preRaceIdx <= 1;
         s.tod = (int)TimeOfDay.Current; s.cls = Mathf.Clamp(classIdx, 0, 2);
         s.mode = InSeasonRound ? 2 : sessionMode == MenuUI.ModeWeekend ? 1 : 0;

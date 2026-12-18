@@ -156,7 +156,7 @@ function rpcRankBoard(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkru
 
 // ---- matchmaking ----
 
-interface RankedLabel { f2: number; rk: number; open: number; rp: number; n: number; max: number; }
+interface RankedLabel { f2: number; rk: number; open: number; rp: number; n: number; max: number; pv?: number; }
 
 // mp_ranked_find: {wait (seconds looking so far)} -> {ok, id} | {ok: false, why: name|level|rate}. level: the card's level is under RANKED_LEVEL
 // (the phone sends mp_card_set first). The fullest ranked room
@@ -170,6 +170,7 @@ function rpcRankedFind(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkr
     if (rankedLocked(nk, userId)) return JSON.stringify({ ok: false, why: "level", level: RANKED_LEVEL });
     const b = roomBody(payload);
     const skip = typeof b.skip === "string" ? b.skip : "";
+    const pv = roomInt(b.proto, 0, ROOM_PROTO_MAX, 0);     // only drivers on the same game version race together
     const wait = roomInt(b.wait, 0, 600, 0);
     const now = Date.now(), season = rankSeason(now);
     const row = rankRead(nk, userId, season);
@@ -190,7 +191,7 @@ function rpcRankedFind(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkr
         seen[ms[i].matchId] = true;
         let l: RankedLabel | null = null;
         try { l = JSON.parse(ms[i].label); } catch (e) { l = null; }
-        if (!l || l.rk !== 1 || l.open !== 1 || ms[i].matchId === skip || l.n >= l.max) continue;
+        if (!l || l.rk !== 1 || l.open !== 1 || ms[i].matchId === skip || l.n >= l.max || (l.pv || 0) !== pv) continue;
         if (l.n > 0 && Math.abs(l.rp - row.rp) > band) continue;
         if (!best || l.n > best.l.n) best = { id: ms[i].matchId, l: l };
     }
@@ -198,7 +199,7 @@ function rpcRankedFind(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkr
     const tracks = rankWeekTracks(now);
     const id = nk.matchCreate(ROOM_MODULE, {
         name: "Ranked", track: tracks[Math.floor(Math.random() * tracks.length)], tn: "", laps: RANKED_LAPS, car: 0,
-        max: RANKED_MAX, priv: true, ghost: false, code: "", region: roomRegion(ctx), host: "", ranked: true, min: rankedMin(ctx), minLap: rankedMinLapMs(ctx)
+        max: RANKED_MAX, priv: true, ghost: false, code: "", region: roomRegion(ctx), host: "", ranked: true, min: rankedMin(ctx), minLap: rankedMinLapMs(ctx), proto: pv
     });
     freshIds.push(id);
     nk.localcachePut("rk:new", freshIds.slice(-8).join(","), 5);
