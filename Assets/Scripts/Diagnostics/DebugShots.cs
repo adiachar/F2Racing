@@ -135,6 +135,8 @@ public partial class GameManager
         if (map < 0) { shots.Fail("unknown track " + tr); map = System.Array.FindIndex(Circuits.All, c => c.id == "monza"); if (map < 0) map = 0; }
         mapIdx = map; playground = false;
         shotCars = Mathf.Clamp(DebugShots.GetInt(q, "cars", 6), 0, StartGrid.Slots - 1);
+        DebugShots.Bake = DebugShots.Get(q, "bake", "0") == "1";
+        if (DebugShots.Bake) shotCars = 0;
         // carteam=0..N: the player's car in that rival team's livery (Livery.Teams), for livery sheets (shot builds only)
         int carTeam = DebugShots.GetInt(q, "carteam", -1);
         if (carTeam >= 0) { Livery.Player[0] = Livery.Teams[Mathf.Clamp(carTeam, 0, Livery.Teams.Length - 1)]; liveryIdx = 0; }
@@ -365,6 +367,11 @@ public class DebugShots : MonoBehaviour
     static int ShotsAck() => -1;
 #endif
 
+    // bake=1 (shot builds only; the phone never has a page URL): the still is a map picture for the track guide (Menus
+    // lane, Dec 17), not a frame of play. Every LOD at full detail at any distance, the land, its colour map and its baked
+    // light finer, budgets with no distance cut, no cars (ShotsBoot, ShotCine, RealWorld, LightBake). Load time and
+    // memory only, and only in that shot.
+    public static bool Bake;
     GameManager gm;
     Dictionary<string, string> q;
     internal readonly List<string> cams = new List<string>();
@@ -443,10 +450,17 @@ public class DebugShots : MonoBehaviour
         float[] tv = Floats(Get(q, "tone", ""));
         if (tv.Length >= 5) { Grade.ToneA = new Vector4(tv[0], tv[1], tv[2], tv[3]); Grade.ToneE = tv[4]; }
         Grade.ToneExposure = GetF(q, "gexp", Grade.ToneExposure); Grade.ContrastK = GetF(q, "gcon", Grade.ContrastK); Grade.GammaAdd = GetF(q, "ggam", Grade.GammaAdd);
+        Grade.SatK = GetF(q, "gsat", Grade.SatK); // the day's look trials: gsat= colour x; lsky=grey,exposure,band,bandheight; lair=haze,density,fogstart,fogend (Sky.LookSky / LookAir); cardl=sun,sky,wrap,warmth (LightBake.CardLight)
+        { float[] ls = Floats(Get(q, "lsky", "")); if (ls.Length >= 4) Sky.LookSky = new Vector4(ls[0], ls[1], ls[2], ls[3]); float[] la = Floats(Get(q, "lair", "")); if (la.Length >= 4) Sky.LookAir = new Vector4(la[0], la[1], la[2], la[3]); }
         float[] rv = Floats(Get(q, "roll", ""));
         if (rv.Length >= 4) Grade.PaintRoll = new Vector4(rv[0], rv[1], rv[2], rv[3]);
         Grade.FogKeepOn = Get(q, "fogkeep", "1") != "0";
-        LightBake.CrownK = GetF(q, "crown", LightBake.CrownK);
+        LightBake.CrownK = GetF(q, "crown", LightBake.CrownK); { float[] cl = Floats(Get(q, "cardl", "")); if (cl.Length >= 3) LightBake.CardLight = new Vector4(cl[0], cl[1], cl[2], cl.Length >= 4 ? cl[3] : 0f); } LightBake.CrownOwn = Get(q, "crownown", "1") != "0"; LightBake.CardEven = GetF(q, "cardeven", LightBake.CardEven);
+        Sky.SoftDay = Get(q, "softday", "1") != "0"; // softday=0: the afternoon's sky, haze and colour as before Dec 15
+        if (Get(q, "look", "1") == "0") { Sky.SoftDay = false; LightBake.CrownOwn = false; LightBake.CardLight = new Vector4(1f, 1f, 0f, 0f); LightBake.CardEven = 0f; } // look=0: all of the Dec 15 look pass off (A/B)
+        LandShadowPrint.On = Get(q, "landshp", "1") != "0"; // (0: the land's tree / building shadows from the vertex bake, as before)
+        float[] lt = Floats(Get(q, "landtrace", "")); // (x,z: log every printed shadow shape that can reach that world point)
+        LandShadowPrint.Trace = lt.Length >= 2; if (lt.Length >= 2) { LandShadowPrint.TraceX = lt[0]; LandShadowPrint.TraceZ = lt[1]; }
         Sky.AmbK = GetF(q, "amb", 1f); Sky.SkyDir = GetF(q, "skydir", Sky.SkyDir); CarSunShadow.SoftK = GetF(q, "soft", CarSunShadow.SoftK);
         Sky.CarFill = GetF(q, "carfill", Sky.CarFill); Grade.ShoulderFit = Get(q, "shoulder", "1") != "0"; // car-only sky fill; the curve's top fitted to the contrast (A/B)
         Sky.TuneSun = Vec4(q, "tsun"); Sky.TuneSky = Vec4(q, "tsky"); Sky.TuneAmb = Vec4(q, "tamb"); Sky.TuneGrade = Vec4(q, "tgrade"); Sky.TuneFog = GetF(q, "tfog", -1f); // morning / evening light trials (Sky.Tune*)

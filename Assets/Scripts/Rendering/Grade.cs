@@ -28,7 +28,7 @@ public static class Grade
     // old curve's (ToneExposure). Shots can try others (DebugShots tone=a,b,c,d,e gexp= gcon= ggam=; ACES' fit is
     // 2.51,0.03,2.43,0.59,0.14).
     public static Vector4 ToneA = new Vector4(1.1027f, 0.2110f, 1.1069f, 0.2041f); public static float ToneE = 0.1987f;
-    public static float ToneExposure = 0.69f, ContrastK = 1f, GammaAdd = 0f;
+    public static float ToneExposure = 0.69f, ContrastK = 1f, GammaAdd = 0f, SatK = 1f; // (SatK: DebugShots gsat=)
     // the car paint's own highlight roll-off (CarPaint.shader PaintRoll), now that the curve has a shoulder: knee and
     // 1 / (ceiling - knee) for white / grey paint, knee and slope for saturated paint (DebugShots roll=)
     // (0.9 / 1.3 for white: with 1.2 / 1.8, 81 % of a side-lit white flank came out pure white)
@@ -136,7 +136,7 @@ public static class Grade
         float e = g.exposure * BaseExposure * ToneExposure;
         Fit(g, e);
         Shader.SetGlobalFloat(idExp, e * toneEK);
-        Shader.SetGlobalFloat(idSat, g.sat * PunchSat);
+        Shader.SetGlobalFloat(idSat, g.sat * PunchSat * SatK);
         Shader.SetGlobalFloat(idCon, g.contrast * PunchCon * ContrastK);
         Shader.SetGlobalVector(idTint, new Vector4(g.tint.x, g.tint.y, g.tint.z, 1));
         Shader.SetGlobalVector(idLift, new Vector4(g.lift.x * LiftKeep, g.lift.y * LiftKeep, g.lift.z * LiftKeep, 0));
@@ -184,7 +184,7 @@ public static class Grade
         float T(float x) => oldCurve ? ToneOld(x) : Tone(x);
         float r = Mathf.Sqrt(T(c.r * g.tint.x * e)), gg = Mathf.Sqrt(T(c.g * g.tint.y * e)), b = Mathf.Sqrt(T(c.b * g.tint.z * e));
         float l = 0.2126f * r + 0.7152f * gg + 0.0722f * b;
-        float sa = g.sat * PunchSat; r = l + (r - l) * sa; gg = l + (gg - l) * sa; b = l + (b - l) * sa;
+        float sa = g.sat * PunchSat * (oldCurve ? 1f : SatK); r = l + (r - l) * sa; gg = l + (gg - l) * sa; b = l + (b - l) * sa;
         float P(float v, float lift, float gam, float gain)
         {
             float p = Mathf.Clamp01((v - 0.45f) * g.contrast * PunchCon * cK + 0.45f);

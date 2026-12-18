@@ -519,6 +519,54 @@ public static partial class RealWorld
         LandLap("hedges");
         if (sty.paintCars && !street) { CarParks(px); LandLap("cars"); } // (the race-day rows, painted: nothing kept)
     }
+    // Shot builds' map mode (bake=1, the track guide; never in the game): every tree painted into the colour map at its
+    // own resolution, the 3D foliage hidden (RealWorld.BakeCrown): first all shadows (an oval away from the sun under the
+    // crown's height; overlapping ones do not stack), then the crowns (a soft disc in the leaf colour, lit on the sun's
+    // side, alpha 255: the canopy detail). Card trees from BakeCrown (x, z, crown height over the foot, radius), the
+    // model trees from ModelLib. LightBake leaves the trees out of the land tiles' light in this mode.
+    static readonly List<Vector4> bakeTrees = new List<Vector4>(); static readonly List<Color> bakeCols = new List<Color>();
+    static void BakeShadows(Color32[] px)
+    {
+        for (int k = 0; k < ModelLib.TreeFeet.Count; k++)
+        {
+            var f = ModelLib.TreeFeet[k];
+            bakeTrees.Add(new Vector4(f.x, f.z, f.w * 0.75f, ModelLib.TreeWidth[k] * 0.42f)); bakeCols.Add(env.leaf.linear);
+        }
+        if (bakeTrees.Count == 0) return;
+        float tx = Mathf.Min(lcx, lcz), st = Mathf.Sqrt(1f + shadowLen * shadowLen);
+        if (!aNight)
+        {
+            var cov = new byte[px.Length];
+            foreach (var t in bakeTrees)
+            {
+                float r = t.w, cx = t.x - sunXZ.x * t.z * shadowLen, cz = t.y - sunXZ.y * t.z * shadowLen, R = r * st + tx;
+                int i0 = Mathf.Max(0, (int)((cx - R - rx0) / lcx)), i1 = Mathf.Min(lnx - 1, (int)((cx + R - rx0) / lcx));
+                int j0 = Mathf.Max(0, (int)((cz - R - rz0) / lcz)), j1 = Mathf.Min(lnz - 1, (int)((cz + R - rz0) / lcz));
+                for (int j = j0; j <= j1; j++)
+                    for (int i = i0; i <= i1; i++)
+                    {
+                        float qx = rx0 + (i + 0.5f) * lcx - cx, qz = rz0 + (j + 0.5f) * lcz - cz;
+                        float al = qx * sunXZ.x + qz * sunXZ.y, ac = qx * sunXZ.y - qz * sunXZ.x;
+                        float w = Mathf.Clamp01((r - Mathf.Sqrt(al * al / (st * st) + ac * ac)) / tx + 0.5f);
+                        int k = j * lnx + i; byte b = (byte)(w * 255f); if (b > cov[k]) cov[k] = b;
+                    }
+            }
+            for (int k = 0; k < px.Length; k++)
+            {
+                if (cov[k] == 0 || (lflag[k] & 3) != 0) continue; // (not on roads or under buildings: their own light)
+                float m = 1f - 0.42f * cov[k] * (1f / 255f); var o = px[k];
+                px[k] = new Color32((byte)(o.r * m), (byte)(o.g * m), (byte)(o.b * m), o.a);
+            }
+        }
+        // the crowns (sRGB leaf colour a little darker, as the lit 3D crowns come out; each crown its own shade)
+        for (int q = 0; q < bakeTrees.Count; q++)
+        {
+            var t = bakeTrees[q]; Color l = bakeCols[q].gamma * (0.62f + 0.16f * Hash((int)(t.x * 3f), (int)(t.y * 3f)));
+            var col = new Color32((byte)Mathf.Min(255f, l.r * 255f), (byte)Mathf.Min(255f, l.g * 255f), (byte)Mathf.Min(255f, l.b * 255f), 255);
+            Disc(px, t.x, t.y, t.w, sunXZ, 1f, col, 0f, tx);
+        }
+        bakeTrees.Clear(); bakeCols.Clear();
+    }
     // one parked car in the colour map: two texels (its nose and its tail), the colour mix of CarParks' 3D cars
     static void PaintCar(Color32[] px, float x, float z, float ax, float az)
     {

@@ -4,7 +4,12 @@ permissions:
 on:
   push:
     branches: [driver-test-01]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      visuals_only:
+        description: Compare scenes without waiting for an Android package
+        type: boolean
+        default: true
 concurrency:
   group: driver-test-01
   cancel-in-progress: true
@@ -29,14 +34,11 @@ jobs:
       - run: sh Tools/Guards/low_no_particles.sh
       - run: sh Tools/Guards/one_running_order.sh
 
-  build:
-    name: Build ${{ matrix.targetPlatform }}
+  android:
+    if: ${{ !inputs.visuals_only }}
+    name: Build Android
     # (runs alongside the checks: a failing check still fails the run, and the build no longer waits ~1 min for them)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        targetPlatform: [Android, WebGL]
     steps:
       - uses: actions/checkout@v4
       - name: Free disk space (the Unity build image is large)
@@ -56,21 +58,101 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
-          targetPlatform: ${{ matrix.targetPlatform }}
+          targetPlatform: Android
           allowDirtyBuild: true
           buildName: F2Racing
           buildMethod: BuildScript.Build
       - uses: actions/upload-artifact@v4
         with:
-          name: F2Racing-${{ matrix.targetPlatform }}
-          path: build/${{ matrix.targetPlatform }}
+          name: F2Racing-Android
+          path: build/Android
+          retention-days: 14
+
+  web:
+    name: Build WebGL
+    # (runs alongside the checks: a failing check still fails the run, and the build no longer waits ~1 min for them)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space (the Unity build image is large)
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          large-packages: false   # the apt removal took ~2.5 min; the folders it also removes free enough space
+      - run: test ! -e Assets/Resources/mpserver.txt
+      - name: Pack mode artwork into the existing texture budget
+        run: |
+          python3 -m venv "$RUNNER_TEMP/art"
+          "$RUNNER_TEMP/art/bin/pip" install --quiet pillow
+          "$RUNNER_TEMP/art/bin/python" Tools/UiIcons/build_photos.py
+      - uses: actions/cache@v4
+        with:
+          path: |
+            Library/Artifacts
+            Library/ArtifactDB
+            Library/SourceAssetDB
+            Library/ShaderCache
+          key: driver-web-v1-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/**') }}-${{ hashFiles('Assets/Resources/**') }}
+          restore-keys: |
+            driver-web-v1-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/**') }}-
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: WebGL
+          allowDirtyBuild: true
+          buildName: F2Racing
+          buildMethod: BuildScript.Build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: F2Racing-WebGL
+          path: build/WebGL
+          retention-days: 14
+
+  baseline:
+    name: Build main reference
+    # (runs alongside the checks: a failing check still fails the run, and the build no longer waits ~1 min for them)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 29623a633ddcb6f2f8e12c490cc72eba3542acd2
+      - uses: actions/cache@v4
+        id: reference
+        with:
+          path: build/WebGL
+          key: offline-reference-v1-29623a633ddcb6f2f8e12c490cc72eba3542acd2
+      - name: Free disk space (the Unity build image is large)
+        if: steps.reference.outputs.cache-hit != 'true'
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          large-packages: false   # the apt removal took ~2.5 min; the folders it also removes free enough space
+      - run: test ! -e Assets/Resources/mpserver.txt
+      - uses: game-ci/unity-builder@v4
+        if: steps.reference.outputs.cache-hit != 'true'
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: WebGL
+          allowDirtyBuild: true
+          buildName: F2Racing
+          buildMethod: BuildScript.Build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: F2Racing-reference
+          path: build/WebGL
           retention-days: 14
 
   # Smoke race and low-end phone check inside the build (Dec 17, Adi: nothing may break; a failing check blocks the
   # publish). Both run on the WebGL build of this run, side by side, while nothing else waits for a person.
   smoke:
     name: Smoke race (flags ${{ matrix.flags }})
-    needs: build
+    needs: web
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -93,22 +175,16 @@ jobs:
 
   preview:
     name: Driver checks
-    needs: build
+    needs: web
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       max-parallel: 3
       matrix:
         include:
-          - { view: grid, args: 'intro=1,5,8.6,11,14,18,20.5,22.1,23.6,25,27,29' }
-          - { view: victory, args: 'post=5,7,9.6,10.3,11.3,13.5,15 pos=1 postmode=short' }
-          - { view: replay, args: 'replay=0,5,15 exp=1' }
-          - { view: export, args: 'replay=2 exp=3' }
-          - { view: pit, args: 'pit=1' }
-          - { view: home, args: 'menu=home' }
-          - { view: mode, args: 'menu=mode' }
+          - { view: replay, args: 'replay=0,5,15 exp=1 hud=1' }
+          - { view: export, args: 'replay=2 exp=3 hud=1' }
           - { view: settings, args: 'menu=settings' }
-          - { view: driver, args: 'menu=driver' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -131,7 +207,7 @@ jobs:
 
   lowend:
     name: Low-end phone check
-    needs: build
+    needs: web
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -170,4 +246,47 @@ jobs:
           path: lowend/*.log
           retention-days: 7
 
-  # stable download link: once the checks AND both builds pass, the files replace those on the "latest" release
+
+  matched:
+    needs: [web, baseline]
+    name: Matched renders
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        side: [reference, WebGL]
+        scene: [walk, breath, gesture, focus, portrait, crew, podium, garage, story, home, mode]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: F2Racing-${{ matrix.side }}
+          path: web
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install --quiet playwright pillow
+      - run: python3 Tools/Shots/compare_driver.py render ${{ matrix.scene }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.side }}-${{ matrix.scene }}
+          path: frames/*.png
+          retention-days: 3
+  review:
+    needs: matched
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          path: pairs
+      - run: |
+          python3 -m pip install --quiet pillow imageio-ffmpeg
+          python3 Tools/Shots/compare_driver.py compare
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Main-vs-Driver
+          path: review/
+          retention-days: 14

@@ -148,7 +148,11 @@ public sealed class FilmActor
             // a relaxed stance over it (as MenuStudio): shoulders dropped, feet a little closer, breathing, weight shift
             Turn(b[People.JClavL], 3f * stand, fwd); Turn(b[People.JClavR], -3f * stand, fwd);
             Turn(b[People.JThighL], 3.5f * stand, fwd); Turn(b[People.JCalfL], -3.5f * stand, fwd);
-            float br = Mathf.Sin(tt * 1.5f) * stand;
+            // The old pose narrowed only the left leg.
+            Turn(b[People.JThighR], -3.5f * stand, fwd); Turn(b[People.JThighR + 1], 3.5f * stand, fwd);
+            float br = Mathf.Sin(tt * 1.5f + 0.25f * Mathf.Sin(tt * 0.8f)) * stand;
+            float listen = Mathf.Clamp01(lookW) * (1f - Mathf.Clamp01(talk + cheer + clap + wave + phone + helmet)) * stand;
+            Turn(b[People.JSpine2], 2.4f * listen * Mathf.Sin(tt * 0.85f), up);
             Turn(b[People.JSpine3], -0.6f * br, right);
             Turn(b[People.JClavL], -0.5f * br, fwd); Turn(b[People.JClavR], 0.5f * br, fwd);
             float ws = (Mathf.Sin(tt * 0.7f) + 0.35f * Mathf.Sin(tt * 1.9f + 1.3f)) * 0.75f * stand;
@@ -272,7 +276,7 @@ public sealed class FilmActor
         if (holdW > 0.001f) r.LookAt(Vector3.Lerp(phone >= helmet ? phonePalm : helmetC, lk, lookW), Mathf.Max(0.9f * holdW, lookW));
         else if (lookW > 0.001f) r.LookAt(lk, lookW);
         if (lookUp > 0.001f) Turn(b[People.JHead], -22f * lookUp, right); // the head back, eyes to the sky
-        if (nod > 0.001f) Turn(b[People.JHead], 6f * nod * Mathf.Max(0f, Mathf.Sin(tt * 1.4f * TwoPi)), right);
+        if (nod > 0.001f) Turn(b[People.JHead], 5f * nod * Mathf.Pow(Wave01(tt, 0.68f), 2f), right);
 
         // ---------------------------------------------------------------- the prop
         if (prop != null)

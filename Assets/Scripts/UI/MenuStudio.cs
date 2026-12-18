@@ -307,7 +307,8 @@ public sealed class MenuStudio
         {
             int n = People.Mocap ? GCountMocap : GCount;
             int k = Random.Range(0, n); if (k == gLast) k = (k + 1) % n;
-            if (pose != 0) k = gLast == GGlance ? GNod : GGlance; // (hands are posed: only the head moves)
+            if (pose == 4) k = gLast == GGlance ? GGloves : gLast == GGloves ? GNod : GGlance;
+            else if (pose != 0) k = gLast == GGlance ? GNod : GGlance;
             gKind = gLast = k; gT = 0f; gLen = k == GGlance ? 2.6f : k == GFold ? 4f : k == GWave ? Mathf.Min(3.2f, People.Length(People.MWave)) : k == GTalk ? 3.8f : 3.2f;
         }
         float gw = 0f;
@@ -385,10 +386,11 @@ public sealed class MenuStudio
         Vector3 sS = -sL;
         // (Adi: a square, planted stance: no hip tilt or weight on one leg) hips level and centred, only a tiny sway
         float ws = 0.006f * Mathf.Sin(t * 0.55f);
-        float br = Mathf.Sin(t * 1.5f);
+        float br = Mathf.Sin(t * 1.5f + 0.22f * Mathf.Sin(t * 0.6f));
+        float check = pose == 4 && gKind == GGloves ? Env(gT, gLen) : 0f;
         var pel = b[People.JPelvis];
         pel.position += sS * ws;
-        Turn(b[People.JSpine2], -2f, up); Turn(b[People.JSpine3], -2f, up);              // chest a touch towards the camera
+        Turn(b[People.JSpine2], -2f - 4f * check, up); Turn(b[People.JSpine3], -2f - 2f * check, up);              // chest a touch towards the camera
         // (Adi: the chest was pushed out and the arms trailed behind) a neutral chest, a touch forward, breathing only
         Turn(b[People.JSpine2], chestLean * 0.5f, right); Turn(b[People.JSpine3], chestLean * 0.5f - 0.5f * br, right);
         Turn(b[People.JClavL], -0.5f * br, fwd); Turn(b[People.JClavR], 0.5f * br, fwd);
@@ -413,6 +415,13 @@ public sealed class MenuStudio
                 hd.rotation = Quaternion.FromToRotation(rig.ForearmDir(left), (fwd * 0.55f - up * 0.6f + side * 0.1f).normalized) * hd.rotation; // fingers forward and down over the hip
             }
         }
+        // Raise the left glove to inspect it. Keep the wrist ahead of the chest during the lift.
+        if (check > 0.001f)
+        {
+            Vector3 target = b[People.JSpine3].position + sL * 0.13f + fwd * 0.37f - up * 0.075f;
+            rig.Arm(true, target, check, sL - up);
+            Turn(b[People.JHandL], check * (12f + 10f * Mathf.Sin(gT * 4f)), rig.ForearmDir(true));
+        }
         // nothing may pass into anything else: the arms are pushed out of the torso, the thighs and the calves
         if (clear != null && pose != 1 && useClear) clear.Solve(-fwd + sL * 0.6f, -fwd + sS * 0.6f);
         if (pose == 5) PlaceHelmet(false, sS, fwd, up);
@@ -431,7 +440,8 @@ public sealed class MenuStudio
         rig.LookAt(look, 0.8f);
         float gw = gKind >= 0 ? Env(gT, gLen) : 0f;
         if (gKind == GGlance) rig.LookAt(head + sL * 3f + fwd * 1.5f - up * 0.1f, gw);
-        else if (gKind == GNod) Turn(b[People.JHead], 6f * gw * Mathf.Sin(gT * 5f), right);
+        else if (gKind == GNod) Turn(b[People.JHead], 7f * gw * Mathf.Exp(-5f * (gT - 1.25f) * (gT - 1.25f)), right);
+        else if (check > 0.001f) rig.LookAt(rig.Palm(true), check * 0.78f);
         if (blob != null)
         {
             var bp = rig.Pelvis - Origin; bp.y = 0f;

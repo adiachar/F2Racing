@@ -802,8 +802,17 @@ public class PitCrew : MonoBehaviour
         if (folded || changing) FilmActor.SeparateForearms(r, r.tr.forward, r.tr.right, 1f, changing ? 0.16f : 0f);
         // head: look at what matters now, wandering a little
         {
+            // The wheel crew pick up the hub before contact and stay focused through tightening.
+            bool wheel = p.role == Gun || p.role == Off || p.role == On;
+            float focus = wheel && st == St.Run ? Smooth((s + 0.48f) / 0.33f) * (1f - Smooth((s - 1.58f) / 0.4f)) : 0f;
             Vector3 lt = LookAt(p, s, lift) + rx * ((p.role == Watch ? 0.3f : 1.2f) * (Mathf.PerlinNoise(rt * 0.27f, p.seed * 0.71f) - 0.5f));
-            r.LookAt(F.MultiplyPoint3x4(lt), 0.85f);
+            if (focus > 0f)
+            {
+                Vector3 hub = WheelPos(p.corner, lift);
+                if (p.role == Off || p.role == On) hub = Vector3.Lerp(hub, (tl + tr) * 0.5f, Mathf.Min(wl, wr) * 0.55f);
+                lt = Vector3.Lerp(lt, hub, focus);
+            }
+            r.LookAt(F.MultiplyPoint3x4(lt), 0.85f + 0.13f * focus);
         }
         p.handL = Fi.MultiplyPoint3x4(r.Palm(true)); p.handR = Fi.MultiplyPoint3x4(r.Palm(false)); p.foreDir = Fi.MultiplyVector(r.ForearmDir(false));
         if (People.Rig.AuditOn) r.AuditNote = "role" + p.role + " st=" + st + " se=" + se.ToString("0.00") + " clip" + k.p.c + ">" + k.q2.c + " x=" + x.ToString("0.00") + " w=" + wl.ToString("0.0") + "/" + wr.ToString("0.0") + " rl=" + rl.ToString("0.0") + "/" + rr.ToString("0.0") + " loco=" + loco.ToString("0.0"); // (shot builds only)
