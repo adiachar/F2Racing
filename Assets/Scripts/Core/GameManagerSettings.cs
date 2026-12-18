@@ -22,7 +22,7 @@ public partial class GameManager
     int gasMode, brakeMode;                              // 0 analog (height on the pedal), 1 on/off
     float brakeGainPct = 100, brakeCurve = 1;
     // assists
-    int steerAssist = 1, brakeAssist = 2;                // 0 off, 1 low, 2 high (braking High for a new player: Adi, Dec 18)
+    int steerAssist = 2, brakeAssist = 2;                // 0 off, 1 low, 2 high (both High for a new player, with TC High: easy driving, Adi Dec 18)
     // car set-up
     float aeroBal = 45, brakeBiasPct = 57, brakeMigPct, engBrakePct = 100, diffPowerPct = 15, diffCoastPct = 25, rideFmm, rideRmm;
     float gripPct = 100, rearGripPct = 100, downPct = 36, yawPct = 100, thrCurvePct = 0, slideDeg = 0; bool handTest; // handling test (Adi, Nov 24): player's car only; 100 = the real car
@@ -112,7 +112,7 @@ public partial class GameManager
         PlayerPrefs.SetFloat("haloBack", 50);
         PlayerPrefs.SetInt("aeroPct", 60); PlayerPrefs.SetInt("tyreWear", TyreRules.Auto);
         if (PlayerPrefs.GetInt("difficulty", Difficulty.Custom) == Difficulty.Custom) // a preset keeps its own assists
-        { PlayerPrefs.SetInt("tc", (int)TcMode.High); PlayerPrefs.SetInt("steerAssist", 1); PlayerPrefs.SetInt("brakeAssist", 1); }
+        { PlayerPrefs.SetInt("tc", (int)TcMode.High); PlayerPrefs.SetInt("steerAssist", 2); PlayerPrefs.SetInt("brakeAssist", 2); } // (a fresh install runs this too: easy driving, Adi Dec 18; was Low / Low)
         if (PlayerPrefs.GetInt("gfx", 0) == 0) PlayerPrefs.SetInt("gfx", DefaultGfx());
     }
     // the graphics level picked once from the GPU (no "Auto" any more): Mali-G5x / G6x and Adreno 6xx class = Medium
@@ -149,7 +149,7 @@ public partial class GameManager
         tiltRealtime = PlayerPrefs.GetInt("tiltRT", 1) == 1; // Real-time tilt response by default
         gasMode = LoadI("gasMode", 0, 1); brakeMode = LoadI("brakeMode", 0, 1);
         brakeGainPct = LoadF("brakeGain", 100, 50, 150); brakeCurve = LoadF("brakeCurve", 1, 0.5f, 2.5f);
-        steerAssist = LoadI("steerAssist", 1, 2); brakeAssist = LoadI("brakeAssist", 2, 2);
+        steerAssist = LoadI("steerAssist", 2, 2); brakeAssist = LoadI("brakeAssist", 2, 2);
         aeroBal = LoadOld("balF", "bal", OldBalances, 0, 44, 54); brakeBiasPct = LoadOld("brakeBiasF", "brakeBias", OldBiases, 2, 50, 65);
         brakeMigPct = LoadF("brakeMig", 0, 0, 6); engBrakePct = LoadF("engBrake", 100, 50, 150);
         diffPowerPct = LoadF("diffPower", 15, 5, 40); diffCoastPct = LoadF("diffCoast", 25, 5, 50);
@@ -297,12 +297,14 @@ public partial class GameManager
         assistCs += (target - assistCs) * Mathf.Min(1f, dt * 7f);
         return Mathf.Clamp(steer - assistCs, -1f, 1f);
     }
-    // Steering assist on (Low / High, TC not Off) with Steering at speed Off: the thumb is mapped to the front tyres' grip
+    // Easy driving (Adi, Dec 18: "when the traction control is high, the steering assist is high and the brake assist is
+    // also high"; the new player's defaults) with Steering at speed Off: the thumb is mapped to the front tyres' grip
     // (PlayerSteer.Grip, the old "Match grip": full input = the fronts at their peak slip angle at any speed, yaw damped on
     // turn-in). Without it full lock at 200 km/h put the fronts at 3.25x their peak slip, a 15 % thumb was already the
     // car's grip, the yaw overshot 126 % on a quick turn-in and full thumb spun the car at 250-300 km/h; with it full thumb
-    // is the peak grip, 25 % overshoot, no spin (Tools/PhysicsCheck steergrip / turnin). Steering assist Off = the raw lock.
-    bool AssistGrip => steerAssist > 0 && car != null && car.cfg.tc != TcMode.Off && car.cfg.speedSens <= 0;
+    // is the peak grip, 25 % overshoot, no spin (Tools/PhysicsCheck steergrip / turnin). Any of the three lower = the raw lock.
+    bool EasyDrive => steerAssist == 2 && brakeAssist == 2 && car != null && car.cfg.tc == TcMode.High;
+    bool AssistGrip => EasyDrive && car.cfg.speedSens <= 0;
 
     // braking assist: the racing line knows how fast the car can be at every point of the lap (braking zones
     // included). If the car is faster than that just ahead, brake. Low lets the car run 10% over and brakes at
@@ -317,14 +319,14 @@ public partial class GameManager
         for (int k = 0; k <= ahead; k++) vt = System.Math.Min(vt, line.speed[(idx + k) % track.N]);
         vt *= brakeAssist == 1 ? 1.10 : 1.02;
         float b = Mathf.Clamp01((float)((v - vt) / 4.0)) * (brakeAssist == 1 ? 0.7f : 1f);
-        if (brakeAssist == 2) b = Mathf.Max(b, AssistTraffic(v));
+        if (EasyDrive) b = Mathf.Max(b, AssistTraffic(v));
         // ABS off: the fronts lock from about 40-50% pedal at 36% downforce (PhysicsCheck), and locked fronts cannot steer,
         // so the assist never brakes harder than 35% (Adi, Nov 29: with ABS off the car skidded straight on)
         return car.cfg.abs ? b : Mathf.Min(b, 0.35f);
     }
 
-    // braking assist High (the Easy preset and the new player's default; Adi, Dec 18: "the car should brake automatically
-    // when another car is in front of it when racing", "like when the controls set to easy"): the nearest rival ahead in the player's lane (within 1.6 m sideways, 60 m along the
+    // easy driving (EasyDrive: TC, Steering and Braking assist all High, the Easy preset and the new player's default; Adi,
+    // Dec 18: "the car should brake automatically when another car is in front of it when racing"): the nearest rival ahead in the player's lane (within 1.6 m sideways, 60 m along the
     // track), closing: brake for the deceleration that stops the closing 8 m behind it (5 m below 50 km/h), full brakes at
     // 2.5 g. A rival ghost (put back on the track, no contact) and a car pulling away do nothing. The steering stays the
     // player's: pulling out of its lane ends it. No allocation (the rival list is walked once per frame).
@@ -408,7 +410,7 @@ public partial class GameManager
             .LockedWhen(() => InRace && InSeasonRound ? "Change it between sessions." : null);
         asst.Choice("Traction control", "Cuts power when the rear wheels spin.", offLowHigh, (int)TcMode.High, () => (int)tc, v => { tc = (TcMode)v; if (car != null) car.cfg.tc = tc; Tweaked(); });
         asst.Toggle("ABS brakes", "Stops the wheels locking under braking.", true, () => absOn, v => { absOn = v; if (car != null) car.cfg.abs = absOn; Tweaked(); });
-        asst.Choice("Steering assist", "Keeps the front tyres at their grip at any speed and helps catch a slide. Never with TC Off.", offLowHigh, 1, () => steerAssist, v => { steerAssist = v; Tweaked(); });
+        asst.Choice("Steering assist", "Helps catch a slide. High, with TC and Braking assist High: easy driving (no spins, brakes for cars ahead). Never with TC Off.", offLowHigh, 2, () => steerAssist, v => { steerAssist = v; Tweaked(); });
         asst.Choice("Braking assist", "Brakes for corners for you.", offLowHigh, 2, () => brakeAssist, v => { brakeAssist = v; Tweaked(); })
             .LockedWhen(() => mapIdx == PlaygroundIdx ? "Circuits only: the playground has no racing line." : null);
         asst.Choice("Racing line", "The ideal line: green go, yellow brake soon, red brake.", new[] { "Off", "Braking only", "Full" }, RacingLineView.Full, () => lineMode,
