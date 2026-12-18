@@ -14,7 +14,7 @@ Mobile formula-car racing game in Unity, with physics calibrated to the FIA Form
 - RG-01 bodywork adapted from "2026 Ferrari SF-26" by Tyler_Dave (https://sketchfab.com/3d-models/2026-ferrari-sf-26-e5ca6cecdc42449283f4bed27360f2a7),
   licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   The source model was simplified and repainted, with the original logos, markings and cockpit interior removed.
-  The RG-01 has a reshaped nose, swept sidepod inlets and a tapered engine cover.
+  The RG-01 retains the original nose and has swept sidepod inlets and a tapered engine cover.
   [The offline shaping tool](Tools/CarMesh/rg01.py) applies the same profiles to all three mesh levels.
 
 - Circuit data: [f1-circuits](https://github.com/bacinger/f1-circuits) by Tomislav Bacinger, MIT licence.

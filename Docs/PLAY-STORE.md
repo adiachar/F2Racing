@@ -35,7 +35,7 @@ Full: Race single-seater cars on detailed circuits. Realistic grip, tyre wear an
 ## IP safety audit (2026-12-08, code read only, nothing changed)
 Not legal advice. Goal: nothing in the game, listing, icon, screenshots or video may use real marks.
 Risks found (player-visible), in order:
-1. **Car model**. The RG-01 nose, sidepods and engine cover were reshaped from Tyler_Dave’s "2026 Ferrari SF-26" (Sketchfab, CC BY 4.0). The underlying mesh remains an adaptation. Keep the attribution in CarModel.CarCredit and the README. Review remaining likeness and branding before publication. Recapture store media that shows the previous body.
+1. **Car model**. The RG-01 sidepods and engine cover were reshaped from Tyler_Dave’s "2026 Ferrari SF-26" (Sketchfab, CC BY 4.0). The underlying mesh remains an adaptation. Keep the attribution in CarModel.CarCredit and the README. Review remaining likeness and branding before publication. Recapture store media that shows the previous body.
 2. **Real place names in text**: `Story.cs` (Suzuka, Monaco, Spa, Monza, Eau Rouge, Zandvoort, Austin), `Season.GpNames`, `MenuUI` country names. Names of places are mostly OK, but "Monaco Grand Prix"-style strings are not: `PreRace.cs` builds "<name> Grand Prix". Use made-up circuit names in the UI and store text.
 3. **Track layouts** are real circuits (TUM racetrack data). Layouts are not copyright, but real circuit names and logos are marks. Keep the layouts, rename them.
 4. **"F1" / "F2" / "F3" classes** (`DebugShots`, class picker) and the old name "F2 Racing": Formula 1/2/3 are FIA/FOM marks. Rename classes (e.g. Class A/B/C or Junior/Pro/Elite) and never write F1/Formula in the listing, tags or screenshots.

@@ -28,13 +28,7 @@ def ramp(x, a, b):
 def body(p):
     x, y, z = p.T
     r = abs(x)
-    # Nose: lower the bridge, pinch the middle, then broaden the upper
-    # shoulders towards the tip. Blend out above the wing mounting surface.
-    nose = (ramp(z, 1.88, 2.15) * ramp(z, 2.81, 2.58) *
-            ramp(r, .195, .131) * ramp(y, .301, .411))
-    tip = ramp(z, 2.12, 2.58)
-    dx = x * nose * (.22*tip - .085)
-    dy = nose * (-.024 + .036*tip - .010*ramp(r, .035, .13))
+    # Leave the original nose untouched at every level of detail.
 
     # Sidepods: sweep the mouth back at the outer corner, bring the
     # upper lip forward and cut a deeper waist below the shoulder.
@@ -42,8 +36,8 @@ def body(p):
            ramp(z, -1.14, -.56) * ramp(z, .74, .58))
     lip = ramp(z, .05, .60)
     upper = ramp(y, .35, .58)
-    dx += np.sign(x)*pod*(.015*upper*lip - .029*(1-upper) - .024*(1-lip))
-    dy += pod*(.022*lip - .027*(1-lip))*upper
+    dx = np.sign(x)*pod*(.015*upper*lip - .029*(1-upper) - .024*(1-lip))
+    dy = pod*(.022*lip - .027*(1-lip))*upper
     dz = pod*lip*(.032*upper - .053*ramp(r, .42, .69))
 
     # Engine cover: tighter shoulders around a narrow spine. Drop the
