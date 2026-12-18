@@ -13,13 +13,13 @@ jobs:
       max-parallel: 12
       fail-fast: false
       matrix:
-        scene: [tow,tail,visor,dive,bend,kerb,snap,slide,flick,catch,box,pack]
+        scene: [pitentry,pitexit,pitdash,pitstop,apex,exitcam,hands,front,mirror]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 50260627237
+          run-id: 50261920169
           name: F2Racing-WebGL
           path: web
       - uses: actions/setup-python@v5

@@ -26,6 +26,7 @@ options={
  'pitdash':dict(cycle=3,cam='halo',count=144,pre=0),
  'pitstop':dict(cycle=2,fly='3.9,2.5,5.6',at='0,.55,0',fov=46,count=94,pre=0),
  'test':dict(tow,count=8,pre=2,w=640,h=360)}
+options.update(apex=dict(snap,ck=.85,ev="1.4:1.60:g:1",count=114,cam="cockpit"),exitcam=dict(snap,ck=.85,ev="1.4:1.60:g:1",count=114,cam="chase"),hands=dict(snap,s=3890,ck=.55,ev="2.2:2.45:g:1",count=108,cam="cockpit"),front=dict(options["pack"],fly="2.3,1.1,6.35",at="0,.5,0",fov=41,count=88),mirror=dict(options["pack"],fly="0.65,1.26,-1.8",at="0,.63,-9",fov=39,count=118))
 opts=options[name]
 q=dict(shot=1,store='yes',cam='chase',s=100,w=1280,h=720,track='Monza',quality='High',cars=1,pace=.93,plat=0,rv='-16:0:0',count=160,pre=12,fps=24,settle=0,warm=1,tod='afternoon',weather='dry',tcoff=1)
 q.update(opts)
