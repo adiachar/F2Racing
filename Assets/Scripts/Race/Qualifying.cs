@@ -4,7 +4,8 @@
 //    garage, out again; the last run times its flying lap to start just before the flag. A lap's time is the
 //    driver's own AI speed profile at this circuit (RacingLine.SpeedProfile with his pace, as AiDriver builds it)
 //    with a spread from his consistency, a rare mistake (slow or deleted lap) and track evolution through the session.
-//  * The player starts on a flying lap (QualiFlyingStart): at speed 700-1500 m before the line, timed from the line.
+//  * The player starts on a flying lap (QualiFlyingStart): at speed 700-1500 m before the line; a 3, 2, 1, GO countdown
+//    while an autopilot holds the line (QualiInput), the player drives from GO; timed from the line.
 //  * Chequered flag: a lap started before it still counts (the player's too). "END" fast-forwards the session.
 //  * Weekend flow: Qualifying -> results -> race from that grid; or skip qualifying and start from the menu's grid
 //    position (rivals ordered by pace). Championship rounds use the whole season field (Season.cs); a career race
@@ -259,8 +260,43 @@ public partial class GameManager
         car.x = p.x + p.nx * off; car.y = p.y + p.ny * off; car.heading = System.Math.Atan2(p.ty, p.tx);
         float v = (float)(line.speed[at] * 0.95);
         car.vx = v; car.vy = 0; car.r = 0; car.gear = NetGear(car, v); car.wR = double.NaN;
-        Flash("Flying lap  ·  the timing starts at the line");
+        qHandOn = true; qCount = -1; // the countdown: the car drives itself until GO (QualiInput)
         return true;
+    }
+
+    // The hand-over (Adi, Dec 18: "add the timer before handing over the control"): for QualiHand seconds a countdown
+    // (3, 2, 1, GO) shows while an autopilot holds the car on the racing line at 95 % of its speed; at GO the player
+    // drives. Only the car's input is set (pure pursuit, as the formation lap's autopilot); nothing allocates.
+    const double QualiHand = 3.0;
+    bool qHandOn; int qCount = -1;
+    static readonly string[] QCountText = { "GO", "1", "2", "3" };
+    CarInput QualiInput(CarInput input)
+    {
+        if (!qHandOn) return input;
+        if (!qualiSession || track == null || line == null || raceTime >= QualiHand) { qHandOn = false; steerReset = true; return input; }
+        int N = track.N, i = idx >= 0 ? idx : track.Nearest(car.x, car.y).idx;
+        double v = System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+        double Ld = 5 + 0.22 * v; int ia = (i + System.Math.Max(1, (int)System.Math.Round(Ld / track.ds))) % N;
+        var pa = track.pts[ia]; double off = line.off[ia];
+        double tx = pa.x + pa.nx * off - car.x, ty = pa.y + pa.ny * off - car.y;
+        double ch = System.Math.Cos(car.heading), sh = System.Math.Sin(car.heading);
+        double fx = ch * tx + sh * ty, fy = -sh * tx + ch * ty;
+        double delta = System.Math.Atan(car.cfg.wheelbase * 2 * fy / System.Math.Max(1.0, fx * fx + fy * fy));
+        double lockNow = car.lockAngle > 1e-4 ? car.lockAngle : car.cfg.maxLockDeg * System.Math.PI / 180;
+        double steer = System.Math.Max(-1, System.Math.Min(1, -delta / lockNow));
+        double err = line.speed[i] * 0.95 - v;
+        double thr = System.Math.Max(0, System.Math.Min(1, err * 0.5 + 0.6)), brk = System.Math.Max(0, System.Math.Min(1, -err * 0.3));
+        if (brk > 0.02) thr = 0;
+        return new CarInput(steer, thr, brk);
+    }
+    // every frame (QualiUpdate): the countdown's banner, once a second
+    void QualiCountdown()
+    {
+        if (!qHandOn && qCount != 0) return;
+        int n = qHandOn ? Mathf.Clamp(Mathf.CeilToInt((float)(QualiHand - raceTime)), 1, 3) : 0;
+        if (n == qCount) return;
+        qCount = n;
+        Banner(QCountText[n], n > 0 ? "FLYING LAP  ·  YOU TAKE OVER AT GO" : "THE TIMING STARTS AT THE LINE", n > 0 ? HudYellow : HudGreen);
     }
 
     // ChooseGridSlot: the slot qualifying gave the player (-1 = the menu's choice)
@@ -270,6 +306,7 @@ public partial class GameManager
     void QualiUpdate()
     {
         if (quali == null) return;
+        QualiCountdown(); // the flying start's 3, 2, 1, GO
         double d = raceTime - qPrevTime; qPrevTime = raceTime;
         if (Paused || d <= 0) return;
         quali.SetPlayerBest(bestLap);
