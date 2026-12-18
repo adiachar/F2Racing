@@ -54,7 +54,7 @@ public class EngineAudio : MonoBehaviour
     public volatile int surface;               // 0 asphalt, 1 kerb, 2 grass, 3 gravel
     public volatile float wet;                 // 0 dry, 0.5 damp, 1 wet (raining)
     const float Volume = 0.55f;
-    const float EngineLevel = 0.63f;            // engine (with turbo, MGU-K, rivals) against tyres and effects: -4 dB (Adi, Dec 13: too loud by default)
+    const float EngineLevel = 0.44f;            // engine (with turbo, MGU-K, rivals) against tyres and effects: -7 dB (Adi: Dec 13 -4 dB, Dec 18 another 30 % down)
     // volume settings, 0..1 (GameManager, Audio tab): everything, engine (with turbo, MGU-K and the rivals' engines),
     // tyres, and effects (wind, whooshes, kerbs, gravel, grass)
     public volatile float masterVol = 1, engineVol = 1, tyreVol = 1, fxVol = 1;
