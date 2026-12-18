@@ -285,7 +285,7 @@ public sealed partial class MenuUI
     }
     // (Adi, Dec 18) map locks: below level 5 only the first 3 circuits of the cycle can be raced (the playground stays open);
     // the others show, dimmed, with a padlock. Read when the Play page opens (GoPlay), not per frame.
-    public const int OpenMaps = 2, MapUnlockLevel = 5;   // (Dec 18: 2 while Adi decides what opens in Marina's place)
+    public const int OpenMaps = 3, MapUnlockLevel = 5;   // (Dec 18: Greenwood, Parkside and Airfield, next in line and light on low-end phones, in Marina's place; Adi OK'd)
     bool mapsLocked;
     static readonly string MapLockText = "UNLOCKS AT LEVEL " + MapUnlockLevel;
     void ReadMapLocks() { MenuProfile.Load(); mapsLocked = Progression.LevelOf(MenuProfile.Xp) < MapUnlockLevel; }
