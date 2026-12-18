@@ -348,7 +348,7 @@ public static partial class RealWorld
         MapEdits.Apply(w); // Adi's hand edits (Resources/MapEdits/<id>.json): remove areas, extra trees and buildings
         if (w == null || !(w.HasTerrain || w.bN > 0 || w.aN > 0 || w.lN > 0 || w.tN > 0)) return;
         D = w; env = Environment.Cur; sty = StyleFor(t.def.id, env); gfx = WorldBuilder.Gfx; bake = DebugShots.Bake;
-        bakeTrees.Clear(); if (bake) sty.floorCrowns = 1f; // (map mode: the woods' floor between the trees a canopy from above)
+        bakeTrees.Clear(); bakeCols.Clear(); if (bake) sty.floorCrowns = 1f; // (map mode: the woods' floor between the trees a canopy from above)
         var bb = t.Bounds(); bbX0 = (float)bb.minX; bbZ0 = (float)bb.minY; bbX1 = (float)bb.maxX; bbZ1 = (float)bb.maxY;
         float reach = gfx <= 1 ? 1600f : 2300f; // beyond that the fog hides everything (far clip 1500 / 2500 m)
         float x0 = bbX0 - reach, z0 = bbZ0 - reach, x1 = bbX1 + reach, z1 = bbZ1 + reach;
@@ -1288,7 +1288,7 @@ public static partial class RealWorld
     // finest chunks is cut into BakeSub x BakeSub, on the very same two triangles (each point at the height MeshY gives:
     // nothing placed on the ground floats or sinks). The lattice's own vertices stay first (the coarse twin and the
     // skirts read them), the new ones after them.
-    const int BakeSub = 3; // (2.7 m: ~0.8 M vertices round a 1.5 km lap)
+    static int BakeSub => bbX1 - bbX0 + bbZ1 - bbZ0 > 2600f ? 2 : 3; // (2.7 m round a small lap, 4 m round a big one: Verdano's 1.8 M land triangles ran the WebGL heap out)
     static void BakeFine(MB b, int start, int w, int h)
     {
         int W = (w - 1) * BakeSub + 1, H = (h - 1) * BakeSub + 1; var idx = new int[W * H];
@@ -1740,6 +1740,20 @@ public static partial class RealWorld
     }
     static Vector4 Tint(Color c) => new Vector4(c.r, c.g, c.b, 0f);
 
+    // a map building's height over its ground: the data's, or by its kind and size (Building; LandShadowPrint, its shadow)
+    static float BuildingHeight(int b, float area)
+    {
+        int kind = D.bKind[b]; float H = D.bH[b];
+        if (H <= 0.5f)
+        {
+            H = EstimateHeight(kind, area, Hash(b, 1));
+            // mid-rise blocks among the houses (Suzuka: one height everywhere read as a model village)
+            if (sty.tallShare > 0f && kind <= 2 && area > 150f && Hash(b, 5) > 1f - sty.tallShare) H *= 1.8f + 1.6f * Hash(b, 3);
+        }
+        else H = Mathf.Max(H, MinHeight(kind, area)); // (the ML heights run low: a two-storey house reads as a shed)
+        return Mathf.Min(H, 400f);
+    }
+
     static void Building(int b, int lod, float dist)
     {
         int n0 = D.bCnt[b], o = D.bOff[b];
@@ -1762,15 +1776,7 @@ public static partial class RealWorld
         }
         float h0 = Hash(b, 1), h1 = Hash(b, 2), h2 = Hash(b, 3), h3 = Hash(b, 4);
         int kind = D.bKind[b];
-        float H = D.bH[b];
-        if (H <= 0.5f)
-        {
-            H = EstimateHeight(kind, area, h0);
-            // mid-rise blocks among the houses (Suzuka: one height everywhere read as a model village)
-            if (sty.tallShare > 0f && kind <= 2 && area > 150f && Hash(b, 5) > 1f - sty.tallShare) H *= 1.8f + 1.6f * h2;
-        }
-        else H = Mathf.Max(H, MinHeight(kind, area)); // (the ML heights run low: a two-storey house reads as a shed)
-        H = Mathf.Min(H, 400f);
+        float H = BuildingHeight(b, area);
         float minH = D.bMinH[b]; if (minH >= H - 1f) minH = 0f;
         float gmin = float.MaxValue, gmax = float.MinValue, cx = 0, cz = 0;
         for (int k = 0; k < n; k++) { float g = Ground(px[k], pz[k]); gmin = Mathf.Min(gmin, g); gmax = Mathf.Max(gmax, g); cx += px[k]; cz += pz[k]; }
@@ -2358,27 +2364,14 @@ public static partial class RealWorld
     // height up; forest=0 keeps the old boxes. Half-widths as Environment.EmitTree draws them.
     static float HalfW(TreeKind k, float sz) => k == TreeKind.Spruce ? 3.6f * sz : k == TreeKind.Pine ? 4.75f * sz : k == TreeKind.Palm ? 4.2f * sz
         : k == TreeKind.Scrub ? 1.9f * sz : 4.4f * (sz > 1.2f ? 1.2f + (sz - 1.2f) * 0.6f : sz);
-    // Shot builds' map mode (bake=1, the track guide): straight down a card tree is a thin X over its painted shadow, so
-    // each one gets one more card lying flat at its crown: the atlas cell's crown (a palm its fronds, every other tree
-    // the round broad-leaf crown: a spruce's cone is a triangle from above), as wide as the tree, turned by its position
-    // (the random stream untouched: the same trees stand where the game has them), lit from above. Its shadow is
-    // painted into the colour map (RealWorldAerial.BakeShadows). Never in the game.
+    // Shot builds' map mode (bake=1, the track guide; never in the game): straight down a card tree is a thin X and a
+    // model tree's leaf clumps turn edge-on (both read as dark specks), so in that mode the 3D foliage is hidden
+    // (ShotCine.BakeHide) and every tree is painted into the colour map instead: its shadow, then its crown, lit on the
+    // sun's side (RealWorldAerial.BakeShadows). Here each card tree is noted: foot, crown height, radius, leaf colour.
     static void BakeCrown(MB mb, Vector3 foot, TreeKind tk, float sz, Color lc)
     {
-        float hw = HalfW(tk, sz), h = BaseH(tk) * sz, d = hw * 2f;
-        uint hv = (uint)Mathf.FloorToInt(foot.x * 2f) * 73856093u ^ (uint)Mathf.FloorToInt(foot.z * 2f) * 19349663u;
-        hv ^= hv >> 13; hv *= 0x5bd1e995u; hv ^= hv >> 15;
-        float ang = (hv % 6283u) * 0.001f;
-        Vector3 ax = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)), fw = new Vector3(-ax.z, 0f, ax.x);
-        var card = EnvTex.Variant(tk == TreeKind.Palm ? EnvTex.Card.Palm : (hv & 1u) == 0u ? EnvTex.Card.Broadleaf : EnvTex.Card.Oak, hv >> 1);
-        Color low = lc * 0.8f; low.a = 1f; Color top = lc; top.a = 1f;
-        int k0 = mb.v.Count;
-        Environment.Card4(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, Vector3.zero, ax * hw, d, card, EnvTex.CrownFrom, (hv & 2u) != 0u, Vector3.zero, 0f, 0f, low, top);
-        // laid flat: the card's up (0..d) along fw, centred over the trunk, at 0.86 of the tree's height: above the round
-        // crown LightBake's roof map gives every upright card at 0.8 of its height (lower, the crown sat in its own shade)
-        Vector3 c = foot + Vector3.up * (h * 0.86f) - fw * (d * 0.5f);
-        for (int i = k0; i < mb.v.Count; i++) { var p = mb.v[i]; mb.v[i] = c + new Vector3(p.x, 0f, p.z) + fw * p.y; mb.n[i] = Vector3.up; }
-        bakeTrees.Add(new Vector4(foot.x, foot.z, c.y - foot.y, hw * 0.9f));
+        float hw = HalfW(tk, sz), h = BaseH(tk) * sz;
+        bakeTrees.Add(new Vector4(foot.x, foot.z, h * 0.8f, hw * (tk == TreeKind.Spruce ? 0.75f : 0.9f))); bakeCols.Add(lc);
     }
     static void TvCrown(float x, float y, float z, float h, float halfW)
     {
@@ -2553,9 +2546,11 @@ public static partial class RealWorld
                 float edge = TrackDist(x, z, ModelLib.Reach + wallLat + 1f) - wallLat;
                 if (edge < ModelLib.Reach) { pend.Add(new MPend { x = x, y = y, z = z, edge = edge, sz = sz, lc = lc, nc = nc }); TreeCount++; continue; }
             }
+            // (map mode: the tree is painted, not built: its 3D cards are hidden there anyway, and Verdano's 40,000 ran
+            // the WebGL heap out)
+            if (bake) { BakeCrown(null, new Vector3(x, y, z), tk, sz, lc); TreeCount++; continue; }
             var mb = Buf(STree, Block(x, z), 3 * Environment.CardVerts); int v0 = mb.v.Count;
             Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), tk, sz, lc, rnd, nc);
-            if (bake) BakeCrown(mb, new Vector3(x, y, z), tk, sz, lc);
             if (d < 150f && tk != TreeKind.Scrub) { tvAt = CardCrowns.Count; TvCrown(x, y, z, bh * sz, HalfW(tk, sz)); }
             // (Style.copses, RealWorldAerial.cs: the trees planted on open land are noted here and gathered into copses below)
             if (copseT != null && t.src == 2 && t.h <= 0f) copseT.Add(new CopseT { mb = mb, v0 = v0, v1 = mb.v.Count, x = x, y = y, z = z, d = d, crown = crownAt, tv = tvAt });
@@ -2576,9 +2571,9 @@ public static partial class RealWorld
             ModelLib.PlaceProps(trk);
             ParkFurniture();
         }
-        Bands(rnd);
+        if (!bake) Bands(rnd); // (map mode: the woods' edge bands are hidden from above)
         FloorMask();
-        if (mdl) Undergrowth();
+        if (mdl && !bake) Undergrowth();
     }
     // Forest-edge bands: where the depth into the woods crosses BandAt (and, near the track, BandAt + 18 m) a band card
     // (Environment.EmitBand) stands along the edge facing out, as tall as the canopy; they overlap about twice, so the
@@ -3382,7 +3377,8 @@ public static partial class RealWorld
                     // the circuit's own trees (Zandvoort's dune pines, Catalunya's umbrella pines), not always a park broadleaf
                     TreeKind otk = second && env.tree2 != TreeKind.None ? env.tree2 : env.tree;
                     if (otk == TreeKind.None || otk == TreeKind.Palm) otk = TreeKind.Broadleaf;
-                    Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), otk, sz, lc, rnd, c.d > TwoCardsFrom ? 2 : cards);
+                    if (bake) BakeCrown(mb, new Vector3(x, y, z), otk, sz, lc); // (map mode: painted, no cards)
+                    else Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), otk, sz, lc, rnd, c.d > TwoCardsFrom ? 2 : cards);
                     Stamp(x, z, Mathf.Min(6f, 2.2f * sz));
                     if (!OldForest && c.d < 150f) TvCrown(x, y, z, BaseH(otk) * sz, HalfW(otk, sz)); // (copse trees: TV camera walls too)
                 }
@@ -3846,6 +3842,23 @@ public static partial class RealWorld
         LandLap("texels");
         SoftEdges(px, lnx, lnz);
         LandLap("soft");
+        // the sun shadows of the trees and buildings, offset and stretched along the sun, into the map (LandShadowPrint.cs;
+        // load time only). Things painted into the map with no mesh hand theirs in before (LandShadowPrint.Crown / Block).
+        if (LandShadowPrint.Begin(lnx, lnz, rx0, rz0, lcx, lcz, MeshY))
+        {
+            foreach (var kv in bufs) if (kv.Key % 8 == STree) foreach (var mb in kv.Value) LandShadowPrint.Cards(mb.v, mb.uv);
+            if (farMB != null) LandShadowPrint.Strips(farMB.v, farMB.tri);
+            for (int q = 0; q < selB.Count; q++)
+            {
+                int bi = selB[q], bo = D.bOff[bi], bn = D.bCnt[bi];
+                float bh = BuildingHeight(bi, Mathf.Abs(PolyArea(D.bX, D.bZ, bo, bn)));
+                float bm = D.bMinH[bi]; if (bm >= bh - 1f) bm = 0f;
+                float bg = float.MaxValue; // (it stands on its lowest corner, as Building draws it)
+                for (int k = 0; k < bn; k++) bg = Mathf.Min(bg, Ground(D.bX[bo + k], D.bZ[bo + k]));
+                LandShadowPrint.Block(D.bX, D.bZ, bo, bn, bh, bm, bg);
+            }
+            LandShadowPrint.End(px);
+        }
         if (aer) AerialOverlay(px); // (crisp, after the blur: hedgerows, their trees, painted cars)
         if (bake) BakeShadows(px); // (map mode: the trees' shadows at the map's resolution, RealWorldAerial.cs)
         var tex = new Texture2D(lnx, lnz, TextureFormat.RGBA32, true, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, name = "RealLand" };
