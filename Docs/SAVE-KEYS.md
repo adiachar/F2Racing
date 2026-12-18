@@ -155,7 +155,6 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `tyreSet` | Int | GameManager.cs, TyrePit.cs |
 | `tyreWear` | Int | TyrePit.cs, GameManagerSettings.cs |
 | `tyres` | Int | GameManager.cs |
-| `uiLight` | Int | UiKit.cs (1: the light menu palette, a preview) |
 | `units` | Int | GameManagerSettings.cs, SteeringWheel.cs |
 | `videoHud` | Int | GameManagerSettings.cs |
 | `volCommentary` | Float | Commentary.cs |

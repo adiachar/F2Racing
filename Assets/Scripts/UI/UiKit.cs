@@ -48,34 +48,31 @@ public static class UiKit
     static Color Hex(int rgb, float a = 1f) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
     public static Color A(Color c, float a) { c.a *= a; return c; }
 
-    // (Dec 18, Adi: "I want the menus to be light", a preview) Settings save key uiLight = 1: the light palette, read once
-    // at start-up (the colours stay readonly fields: no cost per frame)
-    public static readonly bool Light = PlayerPrefs.GetInt("uiLight", 0) == 1;
     // ---------- SOFT DARK palette (front end) ----------
     // No big pure-white areas (Adi: white on black hurts the eyes): a lifted black page, dark grey surfaces, off-white
     // text. Contrast on the page: Fg 14:1, InkSub 6.6:1, InkMuted 5.6:1 (captions only), GoodInk 8.6:1, BadInk 6.9:1;
     // Fg on a Chosen block 9.8:1; white on Red 4.6:1 (the accent is only used for bold capitals and marks).
-    public static readonly Color Paper = Light ? Hex(0xF1F1F3) : Hex(0x16171B);          // the page (also the 3D studio's clear colour)
-    public static readonly Color Fg = Light ? Hex(0x18191D) : Hex(0xE4E4E7);             // text and icons (never pure white for body text)
+    public static readonly Color Paper = Hex(0x16171B);          // the page (also the 3D studio's clear colour)
+    public static readonly Color Fg = Hex(0xE4E4E7);             // text and icons (never pure white for body text)
     public static readonly Color Ink = Hex(0x111111);            // dark ink: kept for race-side captions (PreRace); the menus use Fg
-    public static readonly Color InkSub = Light ? Hex(0x54565D) : Hex(0x9D9DA4);         // secondary text
-    public static readonly Color InkMuted = Light ? Hex(0x66686F) : Hex(0x8C8C93);       // captions, hints, credits
-    public static readonly Color InkSoft = Light ? Hex(0x3A3C42) : Hex(0xBDBDC4);        // secondary text on a card or a chosen block
-    public static readonly Color PaperTrack = Light ? Hex(0xD5D6DA) : Hex(0x34363C);     // rules, meter tracks, quiet row dividers
-    public static readonly Color RuleStrong = Light ? Hex(0xA9ABB1) : Hex(0x5A5C63);     // the rule under a table's heads; Home's grey livery line
-    public static readonly Color Chip = Light ? Hex(0xFFFFFF) : Hex(0x212328);           // surfaces: tiles, the nav pill, step tabs, plates, cards
-    public static readonly Color ChipHi = Light ? Hex(0xF4F4F6) : Hex(0x2A2C32);         // a surface while pressed
-    public static readonly Color Chosen = Light ? Hex(0xE2E3E7) : Hex(0x3A3C43);         // the chosen item: nav / tab pills, step tab, chips, black blocks
-    public static readonly Color ChosenHi = Light ? Hex(0xD6D7DC) : Hex(0x44464D);       // a chosen block while pressed
-    public static readonly Color ChosenPanel = Light ? Hex(0xE9EAED) : Hex(0x2E3036);    // a big chosen panel (mode, team cell)
-    public static readonly Color PaperTint = Light ? Hex(0x000000, 0.05f) : Hex(0xFFFFFF, 0.06f); // pressed
-    public static readonly Color PlayerTint = Light ? Hex(0xECECEF) : Hex(0x2A2C32);     // the player's row in a table (with a small accent mark)
+    public static readonly Color InkSub = Hex(0x9D9DA4);         // secondary text
+    public static readonly Color InkMuted = Hex(0x8C8C93);       // captions, hints, credits
+    public static readonly Color InkSoft = Hex(0xBDBDC4);        // secondary text on a card or a chosen block
+    public static readonly Color PaperTrack = Hex(0x34363C);     // rules, meter tracks, quiet row dividers
+    public static readonly Color RuleStrong = Hex(0x5A5C63);     // the rule under a table's heads; Home's grey livery line
+    public static readonly Color Chip = Hex(0x212328);           // surfaces: tiles, the nav pill, step tabs, plates, cards
+    public static readonly Color ChipHi = Hex(0x2A2C32);         // a surface while pressed
+    public static readonly Color Chosen = Hex(0x3A3C43);         // the chosen item: nav / tab pills, step tab, chips, black blocks
+    public static readonly Color ChosenHi = Hex(0x44464D);       // a chosen block while pressed
+    public static readonly Color ChosenPanel = Hex(0x2E3036);    // a big chosen panel (mode, team cell)
+    public static readonly Color PaperTint = Hex(0xFFFFFF, 0.06f); // pressed
+    public static readonly Color PlayerTint = Hex(0x2A2C32);     // the player's row in a table (with a small accent mark)
     public static readonly Color Red = Hex(0xE10600);            // the brand red
     public static Color RedOnInk => Color.Lerp(Team, Color.white, 0.24f); // the accent, a touch lighter: kickers on a dark card
     public static Color Team = Red;                              // THE accent (MenuUI sets it: the player's team colour or red)
-    public static readonly Color GoodInk = Light ? Hex(0x128A5A) : Hex(0x3CCB8A);        // tiny indicators only: gains (an up arrow, +n)
-    public static readonly Color BadInk = Light ? Hex(0xD2501C) : Hex(0xFF7A45);         // tiny indicators only: losses, penalties
-    public static readonly Color PaperShadow = Hex(0x000000, Light ? 0.08f : 0.18f);
+    public static readonly Color GoodInk = Hex(0x3CCB8A);        // tiny indicators only: gains (an up arrow, +n)
+    public static readonly Color BadInk = Hex(0xFF7A45);         // tiny indicators only: losses, penalties
+    public static readonly Color PaperShadow = Hex(0x000000, 0.18f);
 
     // safety grade S6 S5 S4 -> good, S3 -> text, S2 S1 -> bad (Progression.Grades order): text colours
     public static Color PaperGrade(int g) => g <= 2 ? GoodInk : g == 3 ? Fg : BadInk;
