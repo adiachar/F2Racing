@@ -104,6 +104,31 @@ if __name__ == '__main__':
             first = np.r_[True, r_m[1:] != r_m[:-1]]; new = np.unique(t_m[first]); new = new[~keep[new]]
             keep[new] = True; added += len(new)
     print('fill-in: +%d -> %d of %d triangles (%.0f s)' % (added, keep.sum(), nt, time.time() - t0), flush=True)
+    # The greedy pass can leave redundant faces. For rays where the nearest
+    # face belongs to a small candidate set, check for a second blocker from
+    # outside that set. Removing all redundant candidates together is safe.
+    # Check a quarter at a time. The other faces always remain
+    # fixed during a pass, so independent removals cannot open a hole.
+    for group in (None, 1, 2, 3):
+        km = trimesh.Trimesh(V, T[keep], process=False)
+        krm = RayMeshIntersector(km, scale_to_box=False)
+        # First sample evenly across kept faces, then vary the sample
+        # using the original indices to find additional redundant faces.
+        candidates = (np.arange(keep.sum()) % 4 == 0 if group is None
+                      else np.flatnonzero(keep) % 4 == group)
+        other = trimesh.Trimesh(V, T[keep][~candidates], process=False)
+        blockers = RayMeshIntersector(other, scale_to_box=False)
+        for spacing, angles in [(0.02, views((8, 13, 24, 29, 38, 42), 10.0)),
+                                (0.015, views((6, 8, 10, 13, 16, 20, 24, 27, 29, 33, 38, 42, 47, 55, 65, 80), 5.0))]:
+            for az, el in angles:
+                o, dd = rays_for(V, sun(az, el), spacing)
+                first = krm.intersects_first(o, dd)
+                test = np.flatnonzero((first >= 0) & candidates[first])
+                if len(test):
+                    covered = blockers.intersects_any(o[test], dd[test])
+                    candidates[first[test[~covered]]] = False
+        keep[keep] = ~candidates
+        print('shadow faces after group', group, keep.sum(), flush=True)
     # 3) check on headings / heights never used above: kept triangles vs all, on a 1.5 cm grid
     km = trimesh.Trimesh(V, T[keep], process=False); krm = RayMeshIntersector(km, scale_to_box=False); worst = 0.0
     for az, el in ((17.0, 9.0), (133.0, 18.0), (251.0, 31.0), (322.0, 44.0), (77.0, 60.0)):
