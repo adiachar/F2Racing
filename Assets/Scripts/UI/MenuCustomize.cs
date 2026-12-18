@@ -32,7 +32,7 @@ public sealed partial class MenuUI
     static readonly string[] CatGlyphName = { "suit", "helmet", "visor", "glove", "boot" };
     static readonly int[] CatFocus = { 0, 1, 1, 2, 3 };
     static readonly int[] catGlyph = { -2, -2, -2, -2, -2 };
-    int custCat; float custCatT = -9f;
+    bool revisitKit; int custCat; float custCatT = -9f;
 
     // ---- the current choice of a category, as a name and a colour (for the rail)
     string CatValue(int c)
@@ -69,7 +69,7 @@ public sealed partial class MenuUI
         if (catGlyph[0] == -2) for (int i = 0; i < CatCount; i++) catGlyph[i] = UiKit.GlyphIndex(CatGlyphName[i]);
         float now = Time.unscaledTime, age = UiKit.Opened("custom");
         var f = UiKit.PaperFrame(72f);
-        UiKit.Masthead(f, UiKit.NavNone, false, "Your driver");
+        UiKit.Masthead(f, UiKit.NavNone, false, revisitKit ? "Wardrobe" : "Your driver");
 
         // ---- layout: the rail (left), the options (right), the driver between them
         float railW = Mathf.Clamp(f.w * 0.21f, U(150), U(186));
@@ -118,12 +118,13 @@ public sealed partial class MenuUI
         UiKit.PopAlpha();
 
         // ---- Next / Done
-        bool last = custCat == CatCount - 1;
+        bool last = revisitKit || custCat == CatCount - 1;
         string label = last ? "Done" : "Next";
         float bw = Mathf.Min(UiKit.BlackButtonWidth(label, 18f) + U(24), pw);
         if (UiKit.BlackButton(new Rect(pr.xMax - bw, f.actY - U(23), bw, U(46)), label, 18f))
         {
             if (!last) { custCat++; custCatT = now; }
+            else if (revisitKit) { PlayerPrefs.Save(); revisitKit = false; GoPage(Page.Driver); }
             else { PlayerPrefs.SetInt("customDone", 1); PlayerPrefs.Save(); GoHome(); }
         }
         if (!last && UiKit.Link(new Rect(pr.xMax - bw - U(96), f.actY - U(23), U(86), U(46)), "Finish", null, true, 11f, TextAnchor.MiddleRight))

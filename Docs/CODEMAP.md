@@ -59,6 +59,7 @@ the game loop: GameManager (a partial class; its other parts live with their fea
 - `GameManagerCoach.cs` (54) the corner coach's glue (CornerCoach.cs holds the maths): in Practice, when a valid lap ends and
 - `GameManagerFormation.cs` (556) the formation lap before a race start (Settings > Race start: Full), another part of
 - `GameManagerLookBack.cs` (153) LOOK BACK (like GT / GRID): hold the button on the left of the screen to see behind, let go
+- `GameManagerWheel.cs` (100) the third steering style (Steering = Wheel): a faint F1 wheel bottom left, turned by a thumb on its side; its touch input and drawing
 - `GameManagerPerf.cs` (469) performance helpers, another part of GameManager (see Docs/PERFORMANCE.md):
 - `GameManagerPractice.cs` (153) Practice (the Play menu's Practice mode, and the free practice of the other modes): solo
 - `GameManagerProgress.cs` (471) driver progression and race rules in a race, another part of GameManager. Rules and
@@ -79,7 +80,7 @@ the game loop: GameManager (a partial class; its other parts live with their fea
 ## Diagnostics/ (5 files, 1,636 lines)
 debug-only tools: screenshot mode, performance lab, render stats, frame log
 
-- `DebugShots.cs` (670) automatic in-game screenshots for the WebGL build (Tools/Shots/shoot.py drives it headless).
+- `DebugShots.cs` (732) automatic in-game screenshots for the WebGL build (Tools/Shots/shoot.py drives it headless).
 - `FilmDriver.cs` (48) the scripted driver of the trailer films (film=race, ShotRaceFilm.cs). Pure C# on the physics types,
 - `FrameLog.cs` (545) on-device frame-time diagnostics (Settings > GRAPHICS > "Performance graph (debug)", off by default;
 - `PerfLab.cs` (221) on-device performance measurement and one-tap A/B switches (debug only; nothing runs unless the
@@ -173,10 +174,10 @@ race rules and sessions: qualifying, tyres and pit stops, penalties, pit lane, s
 ## Rendering/ (7 files, 1,907 lines)
 the picture as a whole: sky, colour grade, lens flare, render scale, Ultra extras, rain
 
-- `Grade.cs` (213) the colour grade of the picture (Assets/Resources/Grade.cginc does the work at the end of every world
+- `Grade.cs` (212) the colour grade of the picture (Assets/Resources/Grade.cginc does the work at the end of every world
 - `LensFlare.cs` (137) sun lens flare in ONE draw call: a single mesh of 8 screen-space quads (sun bloom, subtle lens dirt,
 - `RenderScale.cs` (316) the base render resolution on phones (Docs/PERF-ARCHITECTURE.md, "Render resolution").
-- `Sky.cs` (763) the sky on top of Unity's procedural skybox, for almost nothing on a phone:
+- `Sky.cs` (797) the sky on top of Unity's procedural skybox, for almost nothing on a phone:
 - `UltraLook.cs` (22) when the Ultra-only look extras (bloom in RenderScaleRT, live CarEnv reflections) run.
 - `UltraShadow.cs` (292) real sun shadows on the cars and the drivers, at the Ultra and High graphics levels (Adi: "realistic
 - `WeatherFx.cs` (176) rain and tyre spray for Weather.cs, cheap enough for low-end phones.
@@ -199,6 +200,9 @@ every screen: UiKit, menus, settings, career pages, race HUD and maps
 - `MenuChallenges.cs` the Challenges page (Page.Challenges, its own nav tab) and Home's Today chip (Challenges.cs).
 - `MenuCountry.cs` (135) the country picker (Adi, Dec 9): one field showing the flag and the name; a tap opens a full-page search with
 - `MenuCredits.cs` (43) the licence credits as a splash before Home (Adi, Dec 6: "show it like a loading page before moving into
+- `RggLogo.cs` the approved RGG logo: the game-start intro, the loading laps, the menus' top-left symbol (Adi, Dec 17)
+- `SessionFade.cs` the race fades in from black after the loading page (Adi, Dec 17); switches itself off
+- `MenuGuide.cs` the interactive track guide page (tap a turn: braking, gear, line); `Race/TrackGuide.cs` builds its data
 - `MenuCustomize.cs` (269) first launch, after the driver ID: dress the driver (Adi, Dec 9: "make it better, it looks boring").
 - `MenuDriver.cs` (389) the Driver page of the front end (MenuUI), and the player's profile (MenuProfile).
 - `MenuHelmet.cs` (135) the Helmet page of the Driver section (MenuUI, Page.Helmet): Auto / Classic / Team / Design, swatches for the colours, a Visor stepper (PlayerHelmet.cs).
@@ -229,8 +233,9 @@ the circuit and its surroundings, built at load: road, trackside, real-world bui
 - `EnvTex.cs` (1933) the scenery's surface textures, painted procedurally at load; where a CC0 photo is present in
 - `Environment.cs` (1523) what the land around each real circuit looks like, as DATA (one EnvDef per circuit id), and the
 - `FarSkyline.cs` (404) the real far horizon round a circuit, with far city skylines from EnvDef.cities (Montseny, the Styrian Alps, the Ardennes ridges, the
+- `LandShadowPrint.cs` (494) the sun shadows of trees and buildings on the real land, printed into RealWorld's land map at load.
 - `Landmarks.cs` (132) hand-placed models (Adi's asset pack: buildings, grandstands, pit modules, gantries, kiosks ... 37
-- `LightBake.cs` (616) lighting worked out once, when the track loads, and stored in the vertex colours.
+- `LightBake.cs` (698) lighting worked out once, when the track loads, and stored in the vertex colours.
 - `MapEditMarker.cs` (23) one of Adi's edit markers in the Unity editor (F2Racing > Map Editor, Assets/Editor/F2MapEditor.cs).
 - `MapEdits.cs` (162) Adi's hand edits to a circuit's surroundings, made in the Unity editor with F2Racing > Map Editor
 - `ModelInstancing.cs` (328) GPU instancing for the real model trees and shrubs (ModelLib.cs, Medium / High, circuits with
@@ -238,7 +243,7 @@ the circuit and its surroundings, built at load: road, trackside, real-world bui
 - `PitGarage.cs` (952) every team's garage along the pit lane, its pit box and its pit-wall stand across the lane, and the idle
 - `ProcNoise.cs` (42) the value-noise helpers that load-time texture and mesh code shared as identical copies
 - `RacingLineView.cs` (278) the racing-line guide on the road (GRID Autosport style): chevrons along the optimal line
-- `RealWorld.cs` (3800) the real surroundings of a circuit, built from Resources/World/<Name>.bytes (WorldData.cs: buildings,
+- `RealWorld.cs` (4000) the real surroundings of a circuit, built from Resources/World/<Name>.bytes (WorldData.cs: buildings,
 - `RealWorldAerial.cs` (788) the look from the air, part of RealWorld (partial class): the land colour map's per-circuit Style knobs, roof prints, gardens, field colours, canopy crowns in the woods, Suzuka's rice paddies, scrub, print shadows, lanes and yards, sun-lit crowns, the countryside knobs (tramlines, hedgerows, mow stripes, pasture tones, painted car parks, circuit lawns), Copses (the open-land trees and lone bushes slid into copses inside their own meshes), treetops under the planted trees (treeDiscs), shot-only tuning knobs (load time only)
 - `RibbonLod.cs` (521) a far LOD for the circuit's own ribbons: the road (with its kerbs), the verges, the gravel traps, the
 - `RoadShadow.cs` (570) a sharp sun-shadow mask for the road and kerbs, made once when the track loads (no per-frame cost).

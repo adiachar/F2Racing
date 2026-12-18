@@ -160,7 +160,7 @@ public sealed partial class MenuUI
         if (TrackLine(new Rect(race.x, race.y - U(20), race.width, U(15)))) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepCircuit, 1); }
         bool raceHit = UiKit.BlackButton(UiKit.Rise(race, er, 18f), homeRace, 18.8f);
         UiKit.PopAlpha();
-        if (raceHit) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepTeam, 1); } // the career: straight to its hub; else the last step (car, team, Start; Back = Setup)
+        if (raceHit) GoPlay(StepMode, 1);   // (Adi, Dec 17: "when I click on race, it should take me to the first mode page"; was: straight to the last step, the car and team)
 
         return ch;
     }

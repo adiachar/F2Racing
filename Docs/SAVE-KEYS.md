@@ -131,6 +131,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `kitGlove` | Int | PlayerKit.cs |
 | `kitBoot` | Int | PlayerKit.cs |
 | `tc` | Int | GameManager.cs, GameManagerSettings.cs |
+| `steerWheel` | Int | GameManager.cs (Steering = Wheel, GameManagerWheel.cs) |
 | `teamRadio` | Int | GameManagerSettings.cs, TeamRadio.cs |
 | `tilt` | Int | GameManager.cs |
 | `tiltDz` | Int | GameManagerSettings.cs |
