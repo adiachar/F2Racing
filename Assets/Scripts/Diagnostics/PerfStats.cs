@@ -221,6 +221,15 @@ public class PerfStats : MonoBehaviour
             mesh += b; meshCount++;
             for (int q = 0; q < 4; q++) if (b > meshTopB[q]) { for (int r = 3; r > q; r--) { meshTopB[r] = meshTopB[r - 1]; meshTopN[r] = meshTopN[r - 1]; } meshTopB[q] = b; meshTopN[q] = m.name + (m.isReadable ? "*" : ""); break; }
         }
+        // DEBUG (experiment branch only): the biggest meshes and their state, once per measure, as an error so CI logs show it
+        {
+            var all = Resources.FindObjectsOfTypeAll<Mesh>(); System.Array.Sort(all, (x, y) => (y.vertexCount).CompareTo(x.vertexCount));
+            var sbd = new System.Text.StringBuilder("MEMDBG mesh=" + (mesh / 1048576f).ToString("0.0") + " n=" + all.Length + " :");
+            for (int i = 0; i < Mathf.Min(14, all.Length); i++) sbd.Append(' ').Append(all[i].name.Replace(' ', '_')).Append(all[i].isReadable ? "*" : "").Append('=').Append(all[i].vertexCount).Append("v,id").Append(all[i].GetInstanceID() > 0 ? "+" : "-");
+            int rd = 0; long rdv = 0; foreach (var m in all) if (m.isReadable) { rd++; rdv += m.vertexCount; }
+            sbd.Append(" readable=").Append(rd).Append('/').Append(rdv).Append('v');
+            Debug.LogError(sbd.ToString());
+        }
         texMB = tex / 1048576f; texGenMB = gen / 1048576f; meshMB = mesh / 1048576f; meshRdMB = meshRd / 1048576f;
     }
     // textures made at run time have no asset behind them (loaded assets have positive instance ids, run-time objects negative)
