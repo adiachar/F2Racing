@@ -1,0 +1,131 @@
+name: RG-01 original nose and low-end checks
+permissions:
+  contents: read
+  actions: read
+on:
+  push:
+    branches: [design/original-body-rg01]
+jobs:
+  web:
+    name: Build WebGL
+    # (runs alongside the checks: a failing check still fails the run, and the build no longer waits ~1 min for them)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space (the Unity build image is large)
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          large-packages: false   # the apt removal took ~2.5 min; the folders it also removes free enough space
+      - run: test ! -e Assets/Resources/mpserver.txt
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: WebGL
+          versioning: None
+          allowDirtyBuild: true
+          buildName: F2Racing
+          buildMethod: BuildScript.Build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: F2Racing-WebGL
+          path: build/WebGL
+          retention-days: 14
+
+  measure:
+    needs: web
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        screen: [0,1,2,3,4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: F2Racing-WebGL
+          path: web
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install --quiet playwright pillow
+      - name: Low-end profile (one screen per runner)
+        run: |
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0,"Tools/PerfAudit")
+          import lowend
+          lowend.RUNS=[lowend.RUNS[${{ matrix.screen }}]]
+          sys.argv=["lowend.py","--build","web","--out","result","--runs","1"]
+          lowend.main()
+          PY
+          cp result/lowend.json screen-${{ matrix.screen }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sample-${{ matrix.screen }}
+          path: screen-*.json
+          retention-days: 7
+  gate:
+    needs: measure
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sample-*
+          merge-multiple: true
+      - name: Compare all five screens with the pinned main build
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50366714964
+          name: lowend
+          path: base
+      - run: |
+          python3 - <<'PY'
+          import json
+          result={}
+          for i in range(5):
+              result.update(json.load(open(f"screen-{i}.json")))
+          assert len(result)==5 and all(row["draws"] for row in result.values())
+          print(result)
+          json.dump(result,open("lowend.json","w"))
+          PY
+          python3 Tools/PerfAudit/lowend_gate.py lowend.json base/lowend.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rg01-numbers
+          path: lowend.json
+          retention-days: 7
+  compare:
+    runs-on: ubuntu-latest
+    needs: web
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [rg01]
+        camera: [nose,side,rear]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: F2Racing-WebGL
+          path: web
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install --quiet playwright pillow
+      - run: |
+          camera='fly=3.35,1.8,5.85 at=0,.43,.73 fov=31'
+          if [ "${{ matrix.camera }}" = side ]; then camera='fly=6.45,1.45,1.05 at=0,.50,.14 fov=31'; fi
+          if [ "${{ matrix.camera }}" = rear ]; then camera='fly=-3.4,2.85,-5.6 at=0,.47,-.34 fov=32'; fi
+          python3 Tools/Shots/shoot.py --build web --out out --cam chase --s 300,302 --quality High --w 1440 --h 810 --cars 0 --param $camera fullcar=1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.revision }}-${{ matrix.camera }}
+          path: out/shot_01*.png
+          retention-days: 7
