@@ -1016,7 +1016,7 @@ public partial class GameManager
                         rig.b[People.JSpine2].rotation = back * rig.b[People.JSpine2].rotation;
                         rig.b[People.JSpine3].rotation = back * rig.b[People.JSpine3].rotation;
                         head = rig.b[People.JHead].position;
-                        rig.LookAt(head + Flat(face).normalized * 1.8f + Vector3.up * 0.52f, sky);
+                        rig.LookAt(head + Flat(face).normalized * 1.8f + Vector3.up * 0.34f, sky);
                     }
                 }
                 // the helmet: carried in the outer hand, then on (lifted out in front, over the head and down)
@@ -1032,14 +1032,31 @@ public partial class GameManager
                     // Breathe, touch the suit patch and lower the hand before reaching for the car.
                     float beat = T - (edgeEnd - DEdge);
                     float hand = Smooth((beat - 0.24f) / 0.82f) * (1f - Smooth((beat - 2.12f) / 0.86f));
+                    // Clear the resting pose first. The general solver pushes a glove sideways
+                    // through the ribs when asked to solve a deliberate cross-body reach.
+                    if (clear != null) clear.Solve(-fwd - right * 0.6f, -fwd + right * 0.6f);
                     if (hand > 0.001f)
                     {
-                        Vector3 target = rig.b[People.JSpine3].position + fwd * (0.19f + 0.11f * (1f - hand)) - right * 0.035f - up * 0.08f;
-                        rig.Arm(false, target, hand, right - up * 1.3f);
+                        var shoulder = rig.b[People.JUpR];
+                        var elbow = rig.b[People.JLoR];
+                        var wrist = rig.b[People.JHandR];
+                        Vector3 start = shoulder.position, e0 = elbow.position, w0 = wrist.position;
+                        Vector3 side = Vector3.Dot(start - rig.Pelvis, right) > 0f ? right : -right;
+                        // Keep the elbow on the shoulder side and approach the chest from the front.
+                        Vector3 chest = rig.b[People.JSpine3].position;
+                        Vector3 goal = chest + (fwd * 0.208f + side * 0.135f - up * 0.104f) * rig.scale;
+                        Vector3 path = Vector3.Lerp(w0, goal, hand) + fwd * (0.46f * hand * (1f - hand) * rig.scale);
+                        Vector3 pole = side * 0.75f - up - fwd * (1f - hand);
+                        People.TwoBone(start, path, (e0 - start).magnitude, (w0 - e0).magnitude,
+                            pole, out Vector3 mid, out Vector3 end);
+                        float blend = Smooth(hand / 0.36f);
+                        Quaternion lift = Quaternion.FromToRotation(e0 - start, mid - start);
+                        shoulder.rotation = Quaternion.Slerp(Quaternion.identity, lift, blend) * shoulder.rotation;
+                        Quaternion curl = Quaternion.FromToRotation(wrist.position - elbow.position, end - mid);
+                        elbow.rotation = Quaternion.Slerp(Quaternion.identity, curl, blend) * elbow.rotation;
                     }
                     float nod = Smooth((beat - 2.8f) / 0.4f) * (1f - Smooth((beat - 3.2f) / 0.66f));
                     Turn(rig.b[People.JHead], 5f * nod, right);
-                    if (clear != null) clear.Solve(-fwd - right * 0.6f, -fwd + right * 0.6f);
                 }
                 rigPos = pos;
             }

@@ -249,25 +249,48 @@ jobs:
 
   matched:
     needs: [web, baseline]
+    permissions:
+      contents: read
+      actions: read
     name: Matched renders
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 12
       matrix:
-        side: [reference, WebGL]
+        side: [WebGL, reference]
         scene: [walk, breath, gesture, focus, portrait, crew, podium, garage, story, home, mode]
     steps:
       - uses: actions/checkout@v4
+      # Reuse identical reference frames while they are retained. Fall back to a fresh
+      # render if the capture script changes or the reference artifact has expired.
+      - id: source
+        run: |
+          if grep -q "^          ref: 29623a633ddcb6f2f8e12c490cc72eba3542acd2$" .github/workflows/build.yml; then
+            echo "recipe=$(git hash-object Tools/Shots/compare_driver.py)" >> "$GITHUB_OUTPUT"
+          fi
+      - id: reuse
+        if: matrix.side == 'reference' && steps.source.outputs.recipe == '1929072c95ab297941aa0fb8307bd889cb1a6221'
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50222062221
+          name: frames-reference-${{ matrix.scene }}
+          path: frames
       - uses: actions/download-artifact@v4
+        if: steps.reuse.outcome != 'success'
         with:
           name: F2Racing-${{ matrix.side }}
           path: web
       - uses: actions/setup-python@v5
+        if: steps.reuse.outcome != 'success'
         with:
           python-version: '3.12'
-      - run: python3 -m pip install --quiet playwright pillow
-      - run: python3 Tools/Shots/compare_driver.py render ${{ matrix.scene }} ${{ matrix.side }}
+      - if: steps.reuse.outcome != 'success'
+        run: python3 -m pip install --quiet playwright pillow
+      - if: steps.reuse.outcome != 'success'
+        run: python3 Tools/Shots/compare_driver.py render ${{ matrix.scene }} ${{ matrix.side }}
       - uses: actions/upload-artifact@v4
         with:
           name: frames-${{ matrix.side }}-${{ matrix.scene }}
