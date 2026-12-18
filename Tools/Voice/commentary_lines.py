@@ -64,16 +64,15 @@ TRACK_TOUR = {
 }
 
 # the career calendar (Season.CalendarIds), round by round
-ROUNDS = [
+ROUNDS = [  # (Dec 18: Marina removed from the calendar)
     "Welcome to the opening round of the season, the Japanese Grand Prix, here at Thunder Hills!",
-    "Welcome to round two, the Monaco Grand Prix, on the streets of Marina!",
-    "Welcome to round three, the Spanish Grand Prix, at Red Sun!",
-    "Welcome to round four, the Austrian Grand Prix, at the Alpine Ring!",
-    "Welcome to round five, the British Grand Prix, at Airfield!",
-    "Welcome to round six, the Belgian Grand Prix, at Greenwood!",
-    "Welcome to round seven, the Hungarian Grand Prix, at Gold Valley!",
-    "Welcome to round eight, the Dutch Grand Prix, at Sand Dunes!",
-    "Welcome to round nine, the Italian Grand Prix, at Parkside!",
+    "Welcome to round two, the Spanish Grand Prix, at Red Sun!",
+    "Welcome to round three, the Austrian Grand Prix, at the Alpine Ring!",
+    "Welcome to round four, the British Grand Prix, at Airfield!",
+    "Welcome to round five, the Belgian Grand Prix, at Greenwood!",
+    "Welcome to round six, the Hungarian Grand Prix, at Gold Valley!",
+    "Welcome to round seven, the Dutch Grand Prix, at Sand Dunes!",
+    "Welcome to round eight, the Italian Grand Prix, at Parkside!",
     "Welcome to the season finale, the United States Grand Prix, at Red Hill!",
 ]
 

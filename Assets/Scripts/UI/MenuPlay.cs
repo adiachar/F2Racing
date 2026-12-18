@@ -285,7 +285,7 @@ public sealed partial class MenuUI
     }
     // (Adi, Dec 18) map locks: below level 5 only the first 3 circuits of the cycle can be raced (the playground stays open);
     // the others show, dimmed, with a padlock. Read when the Play page opens (GoPlay), not per frame.
-    public const int OpenMaps = 3, MapUnlockLevel = 5;
+    public const int OpenMaps = 2, MapUnlockLevel = 5;   // (Dec 18: 2 while Adi decides what opens in Marina's place)
     bool mapsLocked;
     static readonly string MapLockText = "UNLOCKS AT LEVEL " + MapUnlockLevel;
     void ReadMapLocks() { MenuProfile.Load(); mapsLocked = Progression.LevelOf(MenuProfile.Xp) < MapUnlockLevel; }
@@ -297,7 +297,8 @@ public sealed partial class MenuUI
     }
     // (Adi, Dec 18: "remove the test track, we don't need that") circuits no player sees: the old Test track and any
     // test-style circuit. They stay in Circuits.All (its order is the AI tuning table's and the saves'), only unlisted.
-    public static bool Retired(int i) => i >= 0 && i < Circuits.All.Length && (Circuits.All[i].id == "test" || Circuits.All[i].style == CircuitStyle.Test);
+    // (Adi, Dec 18: "I want that marina track to be deleted - it is not good") Marina (id monaco) is retired the same way.
+    public static bool Retired(int i) => i >= 0 && i < Circuits.All.Length && (Circuits.All[i].id == "test" || Circuits.All[i].id == "monaco" || Circuits.All[i].style == CircuitStyle.Test);
     int MapStep(int map, int d)
     {
         int n = mapOrder.Length, pos = System.Array.IndexOf(mapOrder, map);
