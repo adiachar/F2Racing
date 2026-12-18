@@ -460,6 +460,11 @@ public partial class GameManager
         game.Toggle("Vibration", "Kerbs, rough ground and wall hits shake the phone.", true, () => Haptics.enabled, v => { Haptics.enabled = v; if (v) Haptics.Pulse(40, 160); });
         var liveryNames = new string[Livery.Player.Length]; for (int i = 0; i < liveryNames.Length; i++) liveryNames[i] = Livery.Player[i].name;
         game.Choice("Livery", "Your car's colours.", liveryNames, 0, () => liveryIdx, v => { liveryIdx = v; QuickTeam.Index = -1; PlayerSuit.SetOwn(v); if (model != null) model.SetLivery(Livery.Player[liveryIdx]); }).NoReset();
+        // the online account (Multiplayer lane; Adi, Dec 18: a player who skipped sign-in or plays as a guest can sign up
+        // from Settings): opens sign-in (Google or guest) when there is no racer, else Your account (add Google, sign out,
+        // delete). Menu only.
+        game.Button("Online account", "Sign in with Google to keep your racer and settings on every phone. A guest can add Google here too.",
+            () => "Sign in / account", () => { CloseSettings(); MpMenu.OpenAccount(); }).HiddenWhen(() => InRace || !MpMenu.Ready);
         game.Button("Restart", "Start this session again from the grid.", () => "Restart session", () => { ResetCar(); CloseSettings(); }).HiddenWhen(() => !InRace || !RestartOk);
         game.Button("Retire from race", "Give up this championship race: you finish DNF with no points and go to the results. Tap twice.", RetireLabel, RetireTap).HiddenWhen(() => !CanRetire);
         game.Button("Leave", "End this session and go to the start menu. Career: leaving qualifying = no time (back of the grid); leaving a race on Hard or above = retired.", () => "Back to menu", () => { CloseSettings(); ui.page = MenuUI.Page.Start; }).HiddenWhen(() => !InRace);

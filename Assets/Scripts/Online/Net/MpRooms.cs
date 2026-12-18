@@ -132,6 +132,7 @@ namespace F2Online
             {
                 case "": return "";
                 case "full": return "That room just filled up";
+                case "version": return "That room is on another version of the game. Both install the latest";
                 case "gone": return "That room has closed";
                 case "code": return "No room with that code";
                 case "kicked": return "The host removed you from the room";
