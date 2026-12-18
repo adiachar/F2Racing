@@ -32,7 +32,7 @@ public sealed class StoryCard
 public static class Story
 {
     public const string BossName = "Lena Brandt", MiaName = "Mia Varga", TeoName = "Teo Varga";
-    static readonly string[] Figures = { "01", "02", "03", "04", "05", "06", "07", "08", "09", "10" };
+    static readonly string[] Figures = { "01", "02", "03", "04", "05", "06", "07", "08", "09" };
 
     static StoryCard C(string kicker, string title, string body, string figure = null) => new StoryCard { kind = StoryCard.Chapter, kicker = kicker, title = title, body = body, figure = figure, scene = StoryCard.SEstablish };
     static StoryCard Msg(int who, string title, string body = null)
@@ -107,14 +107,13 @@ public static class Story
     // ------------------------------------------------------------ before a round
     static readonly string[] RoundTitle =
     {
-        "Thunder Hills. Your first race.", "Marina. No room for mistakes.", "Red Sun. Nowhere to hide.", "Alpine Ring. A short lap, long straights.",
+        "Thunder Hills. Your first race.", "Red Sun. Nowhere to hide.", "Alpine Ring. A short lap, long straights.",
         "Airfield. Fast, cold, flat out.", "Greenwood. Teo's favourite.", "Gold Valley. Tight, hot, relentless.", "Sand Dunes. Banked corners, orange smoke.",
         "Parkside. Nothing but speed.", "Red Hill. The last round.",
     };
     static readonly string[] RoundBody =
     {
         "Lena's orders: bring the car home. Mia has set three alarms for the start.",
-        "Qualifying is the race here. Teo won in these streets once, in the rain.",
         "Every team knows this lap by heart. {M} shares his notes: ‘Turn three is where you win it.’",
         "The factory brought a new floor. Lena: ‘Show them what it can do.’",
         "Halfway. The paddock has started to say your name the right way.",
@@ -143,14 +142,13 @@ public static class Story
         switch (r)
         {
             case 0: l.Add(Msg(StoryCard.Boss, "Clean race, clean car. The rest will come.")); break;
-            case 1: l.Add(Rival(v ? "Marina forgives nobody. Teo knew that. Be patient, and the walls stay away." : "Nice helmet. My dad has a photo of the man who wore it.")); break;
-            case 2: l.Add(Msg(StoryCard.Mia, "Grandpa's café has your poster up now. The baker says it's crooked. It's not.")); break;
-            case 3: l.Add(Msg(StoryCard.Boss, "New parts, same plan: learn, improve, bring both cars home.")); break;
-            case 4: l.Add(Rival(v ? "Fast is a start. Fast every lap, that is a champion." : "Dad says rookies learn the hard way. We're both rookies. Race you clean on Sunday?")); break;
-            case 5: l.Add(Memory("A memory", Q("Flat through the dip and up the hill, kid. Your heart lifts before the car does."), "Teo, the first time he showed you an onboard lap of the Ardennes.")); break;
-            case 6: l.Add(MateSays("Saturday decides it here. I'll give you my tow in qualifying. Then we bring both cars home.")); break;
-            case 7: l.Add(Msg(StoryCard.Mia, "My teacher said I can do my project on you. I'm calling it ‘The Promise’.")); break;
-            case 8: l.Add(Rival(v ? "Teo was fearless here. I hope he taught you that too." : "Parkside is all slipstream. Want to trade tows in qualifying?")); break;
+            case 1: l.Add(Msg(StoryCard.Mia, "Grandpa's café has your poster up now. The baker says it's crooked. It's not.")); break;
+            case 2: l.Add(Msg(StoryCard.Boss, "New parts, same plan: learn, improve, bring both cars home.")); break;
+            case 3: l.Add(Rival(v ? "Fast is a start. Fast every lap, that is a champion." : "Dad says rookies learn the hard way. We're both rookies. Race you clean on Sunday?")); break;
+            case 4: l.Add(Memory("A memory", Q("Flat through the dip and up the hill, kid. Your heart lifts before the car does."), "Teo, the first time he showed you an onboard lap of the Ardennes.")); break;
+            case 5: l.Add(MateSays("Saturday decides it here. I'll give you my tow in qualifying. Then we bring both cars home.")); break;
+            case 6: l.Add(Msg(StoryCard.Mia, "My teacher said I can do my project on you. I'm calling it ‘The Promise’.")); break;
+            case 7: l.Add(Rival(v ? "Teo was fearless here. I hope he taught you that too." : "Parkside is all slipstream. Want to trade tows in qualifying?")); break;
             default: l.Add(Msg(StoryCard.Mia, "Whatever happens, Grandpa would be proud. (But WIN.)")); break;
         }
         if (d.goalsFor != r) Career.FreezeGoals();
