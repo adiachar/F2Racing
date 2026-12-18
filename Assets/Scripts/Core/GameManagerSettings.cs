@@ -317,9 +317,32 @@ public partial class GameManager
         for (int k = 0; k <= ahead; k++) vt = System.Math.Min(vt, line.speed[(idx + k) % track.N]);
         vt *= brakeAssist == 1 ? 1.10 : 1.02;
         float b = Mathf.Clamp01((float)((v - vt) / 4.0)) * (brakeAssist == 1 ? 0.7f : 1f);
+        if (brakeAssist == 2) b = Mathf.Max(b, AssistTraffic(v));
         // ABS off: the fronts lock from about 40-50% pedal at 36% downforce (PhysicsCheck), and locked fronts cannot steer,
         // so the assist never brakes harder than 35% (Adi, Nov 29: with ABS off the car skidded straight on)
         return car.cfg.abs ? b : Mathf.Min(b, 0.35f);
+    }
+
+    // braking assist High (the Easy preset and the new player's default; Adi, Dec 18: "the car should brake automatically
+    // when another car is in front of it when racing", "like when the controls set to easy"): the nearest rival ahead in the player's lane (within 1.6 m sideways, 60 m along the
+    // track), closing: brake for the deceleration that stops the closing 8 m behind it (5 m below 50 km/h), full brakes at
+    // 2.5 g. A rival ghost (put back on the track, no contact) and a car pulling away do nothing. The steering stays the
+    // player's: pulling out of its lane ends it. No allocation (the rival list is walked once per frame).
+    float AssistTraffic(double v)
+    {
+        if (rivals == null || raceLaps <= 0 || track == null || idx < 0) return 0;
+        int N = track.N; double ds = track.ds, best = 1e9, vRel = 0;
+        for (int i = 0; i < rivals.Count; i++)
+        {
+            var r = rivals[i]; if (r == null || r.idx < 0 || (i < rvOn.Length && rvOn[i])) continue;
+            double gap = (((r.idx - idx) % N + N) % N) * ds;
+            if (gap <= 0 || gap > 60 || System.Math.Abs(r.lateral - playerLat) > 1.6) continue;
+            if (gap < best) { best = gap; vRel = v - r.car.vx; }
+        }
+        if (best > 60 || vRel <= 0.5) return 0;
+        double room = best - 5 - (v > 14 ? 8 : 5); // nose to tail (~5 m car length), then the margin
+        double need = room > 0.5 ? vRel * vRel / (2 * room) : 30;
+        return Mathf.Clamp01((float)(need / 25.0));
     }
 
     // ---------------------------------------------------------------- the settings screen
