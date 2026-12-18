@@ -1,0 +1,44 @@
+// SessionFade.cs — the loading page into the race without a hard cut (Adi, Dec 17: "keep it smooth like a fade in out").
+// The loading page fades to black itself (MenuUI.DrawLoading); then the circuit is built in one blocking frame; then this
+// draws black over everything and lifts it over 0.7 s, so the race (its pre-race intro) fades in from black.
+// It lives on its own small object, drawn above every other OnGUI (GUI.depth), and switches itself off when done, so a
+// race pays nothing for it. Its clock skips the frames right after the build (their long delta would end it unseen).
+using UnityEngine;
+
+public sealed class SessionFade : MonoBehaviour
+{
+    const float Secs = 0.7f;
+    static SessionFade inst;
+    int armedFrame; float t = -1f; int tickFrame = -1;
+    static Texture2D black;
+
+    // black now, fading out from the third drawn frame on
+    public static void Arm()
+    {
+        if (inst == null)
+        {
+            var go = new GameObject("SessionFade") { hideFlags = HideFlags.HideAndDontSave };
+            DontDestroyOnLoad(go);
+            inst = go.AddComponent<SessionFade>(); inst.useGUILayout = false;
+        }
+        inst.armedFrame = Time.frameCount; inst.t = -1f; inst.tickFrame = -1; inst.enabled = true;
+    }
+
+    void OnGUI()
+    {
+        GUI.depth = -1000;
+        var e = Event.current; if (e.type != EventType.Repaint) return;
+        if (Time.frameCount > armedFrame + 2 && tickFrame != Time.frameCount)
+        {
+            tickFrame = Time.frameCount;
+            t = t < 0f ? 0f : t + Mathf.Min(Time.unscaledDeltaTime, 1f / 30f);
+        }
+        float a = t < 0f ? 1f : 1f - Mathf.Clamp01(t / Secs);
+        a = a * a * (3f - 2f * a);
+        if (a <= 0.001f) { enabled = false; return; }
+        if (black == null) { black = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave }; black.SetPixel(0, 0, Color.black); black.Apply(); }
+        var c = GUI.color; GUI.color = new Color(1f, 1f, 1f, a);
+        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), black);
+        GUI.color = c;
+    }
+}

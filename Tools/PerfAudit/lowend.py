@@ -21,7 +21,7 @@ RUNS = [  # name, extra shoot.py arguments
     ("Driver page", ["--param", "menu=driver"]),
     ("Career hub", ["--param", "menu=season", "sub=hub"]),
     ("Multiplayer hub", ["--param", "menu=mp", "mpscreen=hub"]),
-    ("Race + HUD", ["--track", "Monza", "--cars", "21", "--s", "300,1450", "--cam", "chase", "--param", "hud=1"]),
+    ("Race + HUD", ["--track", "Monza", "--cars", "21", "--s", "300,1450,3000", "--cam", "chase", "--param", "hud=1"]),
 ]
 NUM = {"ui": r" hud=([\d.]+)", "scripts": r"update=([\d.]+)", "draws": r"gpu draws=(\d+)", "setpass": r"setpass=(\d+)",
        "tex": r"tex=([\d.]+)MB", "mesh": r"mesh=([\d.]+)MB", "heap": r"heap=([\d.]+)", "gcs": r"gcs=(\d+)"}
@@ -56,11 +56,17 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     res = {}
     for name, extra in RUNS:
-        got = [r for k in range(args.runs) for r in run(args, name, extra, k)]
+        runs = [run(args, name, extra, k) for k in range(args.runs)]
+        got = [r for rows in runs for r in rows]
         avg = {}
         for key in NUM:
             v = [r[key] for r in got if r.get(key) is not None]
             avg[key] = sum(v) / len(v) if v else None
+        # collections between the second and the last sample of one run (the race: s=1450 to s=3000): garbage made while
+        # driving, apart from the load's (gcs counts from the app's start; the load's last collection can still land
+        # after s=300, so the first sample is left out of it: Monza lane, Dec 18, main measured 0, 1, 1 from s=300)
+        d = [rows[-1]["gcs"] - rows[1]["gcs"] for rows in runs if len(rows) >= 3 and rows[1].get("gcs") is not None and rows[-1].get("gcs") is not None]
+        avg["gcdrive"] = max(d) if d else None
         res[name] = avg
     json.dump(res, open(os.path.join(args.out, "lowend.json"), "w"), indent=1)
     base = json.load(open(args.base)) if args.base else {}
