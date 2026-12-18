@@ -62,8 +62,8 @@ public sealed partial class MenuUI
 
     readonly string[] mapNames; readonly int playgroundIdx; readonly int[] rivalCounts; readonly string[] diffNames;
     readonly MapPreview[] previews; readonly double[] lengths;   // per circuit, built when first needed
-    int loadShownFrame = -1, loadTickFrame = -1; float loadT = -1f; bool loadFadeArmed;
-    const float LoadOutAt = 2f * RggLogo.LapSecs, LoadOutSecs = 0.3f;   // the logo's two laps, then the page fades to black (SessionFade lifts it in the race)
+    int loadShownFrame = -1, loadTickFrame = -1; float loadT = -1f;
+    const float LoadOutAt = 2f * RggLogo.LapSecs;   // the logo's two laps, then the circuit is built under the page (SessionFade lifts it in the race)
 
     // ---- per-circuit text, built once
     sealed class CardInfo { public string upper, name, number, country, eyebrow, corners, pole, length = "—"; }
@@ -145,7 +145,7 @@ public sealed partial class MenuUI
     };
 
     // true once the "Loading…" frame has been on screen: GameManager.Update then builds the circuit
-    public bool LoadDue => page == Page.Loading && !shotHoldLoad && loadShownFrame >= 0 && Time.frameCount > loadShownFrame + 1 && loadT >= LoadOutAt + LoadOutSecs;   // (Adi, Dec 17: the logo's lap plays twice before the build, which blocks the frames after it)
+    public bool LoadDue => page == Page.Loading && !shotHoldLoad && loadShownFrame >= 0 && Time.frameCount > loadShownFrame + 1 && loadT >= LoadOutAt;   // (Adi, Dec 17: the logo's lap plays twice before the build, which blocks the frames after it)
 
     // a race video's Resume (GameManagerVideo.cs): its circuit loads behind this page; GameManager ends it
     int videoLoad = -1;
@@ -154,7 +154,7 @@ public sealed partial class MenuUI
     public void BeginLoading(bool practiceSession, bool qualifying = false)
     {
         videoLoad = -1;
-        practice = practiceSession; quali = qualifying; loadShownFrame = -1; page = Page.Loading; loadT = -1f; loadFadeArmed = false;
+        practice = practiceSession; quali = qualifying; loadShownFrame = -1; page = Page.Loading; loadT = -1f;
         tipIdx = (tipIdx + 1 + (int)(Time.realtimeSinceStartup * 7f)) % Tips.Length;
         GUIUtility.keyboardControl = 0;
         ReleaseStudio(); purged = false; // the menu's 3D goes before the circuit is built; the loading page purges once
@@ -537,12 +537,21 @@ public sealed partial class MenuUI
 
     // ================================================================== loading
     static readonly string[] LoadTag = { "Quick race", "Race weekend", "Championship", "Practice" };
+    int loadMap; bool loadCover;
+    // the loading page over the race's first frames, at alpha a (SessionFade.cs); draws only, changes no loading state
+    public void DrawLoadingCover(float a)
+    {
+        loadCover = true; UiKit.PushAlpha(a);
+        try { DrawLoading(loadMap); }
+        finally { UiKit.PopAlpha(); loadCover = false; }
+    }
     void DrawLoading(int map)
     {
         float sw = Screen.width, sh = Screen.height;
         UiKit.PaperPage();
         var f = UiKit.PaperFrame(72f);
         if (videoLoad >= 0) map = videoLoad;
+        if (!loadCover) loadMap = map;
         var info = cards[Mathf.Clamp(map, 0, cards.Length - 1)];
         string kind = videoLoad >= 0 ? "Loading  ·  race video" : quali ? "Loading  ·  qualifying" : practice ? (map == playgroundIdx ? "Loading  ·  test area" : "Loading  ·  practice") : "Loading  ·  race";
         // (Adi, Dec 17: "think like a professional UI designer") one hero: RGG in the middle of the screen, its car and
@@ -567,13 +576,9 @@ public sealed partial class MenuUI
         float tipW = Mathf.Min(half, U(360));
         UiKit.Text(new Rect(f.x1 - tipW, by - U(62), tipW, U(18)), "TIP", UiKit.Heavy, 8.6f, UiKit.InkMuted, TextAnchor.MiddleRight);
         UiKit.Text(new Rect(f.x1 - tipW, by - U(42), tipW, U(44)), tip, UiKit.Body, 10.5f, UiKit.InkSub, TextAnchor.UpperRight, true);
-        // after the two laps the page goes to black (0.3 s); the race then fades in from black (SessionFade.cs)
-        if (lt > LoadOutAt)
-        {
-            float bo = Mathf.Clamp01((lt - LoadOutAt) / LoadOutSecs); bo = bo * bo * (3f - 2f * bo);
-            UiKit.Rect(new Rect(0f, 0f, sw, sh), new Color(0f, 0f, 0f, bo));
-            if (lt >= LoadOutAt + LoadOutSecs && !loadFadeArmed) { loadFadeArmed = true; SessionFade.Arm(); }
-        }
+        // (Adi, Dec 18: no dark gap before the race) the page stays up while the circuit is built and is drawn on top of the
+        // race's first frames by SessionFade, which dissolves it once the circuit is in memory and drawing
+        if (loadCover) return;
         // the frame has really been drawn: from the next-but-one frame on, the heavy build may start
         if (Event.current.type == EventType.Repaint && loadShownFrame < 0) loadShownFrame = Time.frameCount;
         // once per loading page, after the studio's objects are really gone (Destroy runs at the end of a frame):
