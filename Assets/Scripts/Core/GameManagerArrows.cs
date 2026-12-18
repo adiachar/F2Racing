@@ -6,7 +6,7 @@
 //    to centre in ~0.12 s, and through centre first when the arrow changes. A tap gives a small correction. Then
 //    the same AssistSteer as every style; the car's own steering rack (rate, return, speed lock) is unchanged.
 //  * Customize HUD moves and resizes each arrow on its own (LayLeft, LayRight; HudEditor.cs).
-//  * Drawing: two glass rounded squares with a chevron, faint until pressed; no textures made, nothing allocated.
+//  * Drawing: two faint glass rounded squares with a chevron (see-through: Adi, Dec 18), cyan while pressed; no textures made, nothing allocated.
 using UnityEngine;
 
 public partial class GameManager
@@ -73,10 +73,10 @@ public partial class GameManager
     void DrawArrowBtn(Rect r, int icon, bool on)
     {
         float rad = Mathf.Min(r.width, r.height) * 0.22f / UiKit.K;
-        if (on) UiKit.Rect(r, new Color(HudCyan.r, HudCyan.g, HudCyan.b, 0.32f), rad);
-        else { var o = Fade(0.75f); Glass(r, rad); GUI.color = o; }
-        UiKit.Outline(r, on ? new Color(HudCyan.r, HudCyan.g, HudCyan.b, 0.9f) : new Color(1f, 1f, 1f, 0.28f), rad, on ? 1.2f : 0.8f);
+        if (on) UiKit.Rect(r, new Color(HudCyan.r, HudCyan.g, HudCyan.b, 0.18f), rad);   // more see-through (Adi, Dec 18)
+        else { var o = Fade(0.4f); Glass(r, rad); GUI.color = o; }
+        UiKit.Outline(r, on ? new Color(HudCyan.r, HudCyan.g, HudCyan.b, 0.6f) : new Color(1f, 1f, 1f, 0.16f), rad, on ? 1.2f : 0.8f);
         float s = Mathf.Min(r.width, r.height) * 0.46f;
-        UiKit.Icon(new Rect(r.center.x - s * 0.5f, r.center.y - s * 0.5f, s, s), icon, on ? Color.white : new Color(1f, 1f, 1f, 0.7f));
+        UiKit.Icon(new Rect(r.center.x - s * 0.5f, r.center.y - s * 0.5f, s, s), icon, on ? new Color(1f, 1f, 1f, 0.85f) : new Color(1f, 1f, 1f, 0.45f));
     }
 }
