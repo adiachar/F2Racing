@@ -287,9 +287,8 @@ public partial class CarModel : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ imported car (Resources/Car/car.bytes)
-    // Made by Tools/convert_car_model.py from "2026 Ferrari SF-26" by Tyler_Dave (Sketchfab, CC BY 4.0):
-    // logos, decals, numbers and cockpit interior removed, reduced to ~53k triangles, own red/white paint.
-    public const string CarCredit = "Car model based on \"2026 Ferrari SF-26\" by Tyler_Dave (Sketchfab), CC BY 4.0. Modified: logos removed, simplified, repainted.";
+    // RG-01 body profiles are baked offline by Tools/CarMesh/rg01.py in all three levels of detail.
+    public const string CarCredit = "RG-01 body based on \"2026 Ferrari SF-26\" by Tyler_Dave (Sketchfab), CC BY 4.0. Reshaped sidepods and engine cover. Simplified, debadged and repainted.";
     // the player's steering-wheel model (Resources/Wheel, Tools/Wheel/convert.py; full credit in Resources/Wheel/CREDITS.txt)
     public const string WheelCredit = "Steering wheel model by dhimasdc9 (CC BY 4.0)";
     // the credits line the menu and the race start show: the car and wheel models' licences and the map data's (ODbL / CDLA)
