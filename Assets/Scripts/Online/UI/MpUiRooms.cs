@@ -248,14 +248,14 @@ static class MpUiRooms
     static int TrackStep(int i, int d)
     {
         int n = Circuits.All.Length;
-        for (int k = 0; k < n; k++) { i = (i + d + n) % n; if (Circuits.All[i].style != CircuitStyle.Test) return i; }
+        for (int k = 0; k < n; k++) { i = (i + d + n) % n; if (!MenuUI.Retired(i)) return i; }
         return i;
     }
 
     internal static void DrawHost()
     {
         Hook();
-        if (Circuits.All[trackIdx].style == CircuitStyle.Test) trackIdx = TrackStep(trackIdx, 1);
+        if (MenuUI.Retired(trackIdx)) trackIdx = TrackStep(trackIdx, 1);
         int key = trackIdx * 10000 + lapsSel * 1000 + maxSel * 100 + whoSel * 10 + ghostSel;
         if (key != sumKey)
         {
