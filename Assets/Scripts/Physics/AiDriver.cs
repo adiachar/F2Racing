@@ -40,9 +40,13 @@ namespace FormulaSim
         // calibration and the trainer) it changes nothing. Solo spins over the 3 classes: 166 -> 36 (Dec 5 2026).
         static readonly double[][][] LowAero36 =
         {
+            // (Dec 18, the shorter laps: "traffic solo" CLASS 0-2 at DF 0.36 on the six trimmed circuits, the grip of each
+            // class x circuit that reset on the new road x the fastest TGRIP with no reset in 63 solo laps: Parkside x 0.92 /
+            // 0.90 / 0.90 (its new fast sweep off the start), Greenwood x 1 / 0.97 / 0.95, Airfield and Thunder Hills
+            // Challenger x 0.97, Thunder Hills Premier x 0.97)
             // (Premier, Dec 13, with the apex-kerb line: Adi "I am way faster than them at Monza". "traffic solo" with TGRIP /
             // TBRAKE: the fastest pair that still gave no reset and no more offs in 63 solo laps; over 1 = more than the trained share)
-            new[] { new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 0.985, 1.050526 }, new[] { 0.973469, 1.08 }, new[] { 1.0, 1.067 }, new[] { 0.98, 1.0 }, new[] { 1.005155, 1.056 }, new[] { 0.954, 1.0 }, new[] { 1.0, 1.0 }, new[] { 0.969072, 0.998 }, new[] { 0.96, 1.008 } },
+            new[] { new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 0.985, 1.050526 }, new[] { 0.895591, 1.08 }, new[] { 1.0, 1.067 }, new[] { 0.9506, 1.0 }, new[] { 1.005155, 1.056 }, new[] { 0.954, 1.0 }, new[] { 1.0, 1.0 }, new[] { 0.969072, 0.998 }, new[] { 0.96, 1.008 } },
             // (Challenger and Rookie, Dec 13, Adi: "the drivers must be as good in every car, only the car differs": the same
             // search as the Premier row, "traffic solo" with CLASS and TGRIP x TBRAKE, the fastest pair with no more resets
             // or offs in 63 solo laps, one step back where the next step ran off. Rookie laps 0.7 to 1.2 % quicker on 9 circuits)
@@ -55,8 +59,8 @@ namespace FormulaSim
             // (Dec 17, Builds lane's gate "traffic solo" at the real car's downforce: the trained grip of Verdano, Bluestem and
             // Edelgrat x 0.98 / 0.97 / 0.97 and the trained braking of Sylvane and Arany x 0.95, the fastest with no reset or off
             // in 21 solo laps there; their columns here divided by the same factors, so the game's 36 % gains are unchanged)
-            new[] { new[] { 0.985, 0.97 }, new[] { 1.0, 1.0 }, new[] { 1.0, 1.126316 }, new[] { 0.99898, 1.07 }, new[] { 1.0, 0.97 }, new[] { 1.005, 1.038 }, new[] { 1.015464, 1.07 }, new[] { 0.978, 1.052632 }, new[] { 1.02, 1.0 }, new[] { 0.989691, 1.0 }, new[] { 0.97, 1.0 } },
-            new[] { new[] { 1.004, 0.96 }, new[] { 1.0, 1.0 }, new[] { 1.02, 1.052632 }, new[] { 1.040816, 1.017 }, new[] { 1.0, 1.038 }, new[] { 1.03, 0.95 }, new[] { 1.025258, 0.96 }, new[] { 0.989, 0.968421 }, new[] { 1.02, 1.07 }, new[] { 0.969072, 0.97 }, new[] { 0.9785, 1.0 } },
+            new[] { new[] { 0.985, 0.97 }, new[] { 1.0, 1.0 }, new[] { 0.97, 1.126316 }, new[] { 0.899082, 1.07 }, new[] { 0.97, 0.97 }, new[] { 0.97485, 1.038 }, new[] { 1.015464, 1.07 }, new[] { 0.978, 1.052632 }, new[] { 1.02, 1.0 }, new[] { 0.989691, 1.0 }, new[] { 0.97, 1.0 } },
+            new[] { new[] { 1.004, 0.96 }, new[] { 1.0, 1.0 }, new[] { 0.969, 1.052632 }, new[] { 0.936734, 1.017 }, new[] { 1.0, 1.038 }, new[] { 1.03, 0.95 }, new[] { 1.025258, 0.96 }, new[] { 0.989, 0.968421 }, new[] { 1.02, 1.07 }, new[] { 0.969072, 0.97 }, new[] { 0.9785, 1.0 } },
         };
         // the gains for a game session: circuit, car class (CarConfig.ForClass index), downforce in % of the real car's
         public static AiTuning ForGame(int circuit, int carClass, double aeroPct)
@@ -873,9 +877,43 @@ namespace FormulaSim
             if (found.Count == 0) found.Add(0);   // the line itself
             found.Sort();
             points = found.ToArray(); lastT = new double[points.Length];
+            // the circuit's fixed DRS zones (DrsZones.cs, Dec 18): their detection points, and where the wing may open
+            var z = t.def != null ? DrsZones.Of(t.def.id) : null;
+            if (z != null && N > 0 && t.length > 0)
+            {
+                foundD.Clear(); drsZone = new bool[N];
+                for (int k = 0; k < z.GetLength(0); k++)
+                {
+                    foundD.Add(At(t, z[k, 0]));
+                    int a = At(t, z[k, 1]), n = (int)Math.Round((z[k, 2] - z[k, 1]) / t.length * N);
+                    for (int i = 0; i <= n && i < N; i++) drsZone[(a + i) % N] = true;
+                }
+            }
             if (foundD.Count == 0) foundD.AddRange(found);
             foundD.Sort(); drsPoints = foundD.ToArray(); lastTD = new double[drsPoints.Length];
             Reset();
+        }
+
+        // the track point nearest s m from the timing line
+        static int At(Track t, double s)
+        {
+            s %= t.length; if (s < 0) s += t.length;
+            int i = (int)Math.Round(s / t.length * t.N) % t.N, best = i; double bd = double.MaxValue;
+            for (int k = -4; k <= 4; k++) { int j = ((i + k) % t.N + t.N) % t.N; double d = Math.Abs(t.pts[j].s - s); if (d < bd) { bd = d; best = j; } }
+            return best;
+        }
+        // per track point: inside a fixed DRS zone (null: the circuit has none, the wing may open on any straight)
+        public readonly bool[] drsZone;
+
+        // DRS in a race on a circuit with fixed zones: as Drs, and the wing opens only inside a zone (car.otIdx: the
+        // track point Update saw last). Practice and qualifying: free, as before.
+        public void DrsIn(FormulaCar car, bool race, double dt)
+        {
+            if (!race || drsZone == null) { Drs(car, race, dt); return; }
+            int i = car.otIdx;
+            bool free = car.otArmed && i >= 0 && i < drsZone.Length && drsZone[i];
+            car.cfg.activeAero = free;
+            if (!free && car.aeroX > 0) car.aeroX = Math.Max(0, car.aeroX - 8 * dt);
         }
 
         public void Reset() { for (int i = 0; i < lastT.Length; i++) lastT[i] = double.NaN; for (int i = 0; i < lastTD.Length; i++) lastTD[i] = double.NaN; }
