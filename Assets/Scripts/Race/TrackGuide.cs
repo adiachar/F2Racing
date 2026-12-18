@@ -122,15 +122,17 @@ namespace FormulaSim
             {
                 ref var T = ref turns[k];
                 int ap = T.apex;
-                // the braking zone: back from the apex over the points at the limit, then over the braking points
+                // the braking zone: back from the apex while the speed keeps rising (the run-up to the turn, its top speed
+                // at the start), then the braking points inside that stretch, first to last. (Walking back over the
+                // braking points alone missed zones with a short throttle blip in them: Porto Reale's chicane after the
+                // tunnel read as "a lift" from 141 km/h.)
                 int j = ap, steps = 0, maxBack = (int)(450 / ds);
-                while (steps < maxBack && line.phase[W(j - 1, N)] == 0) { j = W(j - 1, N); steps++; }
+                while (steps < maxBack && line.speed[W(j - 1, N)] >= line.speed[j] - 0.02) { j = W(j - 1, N); steps++; }
                 int bEnd = -1, bAt = -1;
-                if (line.phase[W(j - 1, N)] < 0)
+                for (int q = 0, m = Dist(j, ap, N); q <= m; q++)
                 {
-                    bEnd = W(j - 1, N); int b = bEnd; steps = 0;
-                    while (steps < maxBack && line.phase[W(b - 1, N)] < 0) { b = W(b - 1, N); steps++; }
-                    bAt = b;
+                    int i2 = W(j + q, N);
+                    if (line.phase[i2] < 0) { if (bAt < 0) bAt = i2; bEnd = i2; }
                 }
                 // a braking zone belongs to the previous turn if it starts before that turn's exit (a chicane's second part)
                 int prevExit = k > 0 ? turns[k - 1].exit : -1;
@@ -146,6 +148,7 @@ namespace FormulaSim
                     T.decelG = (v0 * v0 - v1 * v1) / (2 * Math.Max(1, T.brakeLen)) / 9.81;
                     double drop = (v0 - v1) * 3.6;
                     T.brake = drop >= 110 ? BrakeHeavy : drop >= 50 ? BrakeMedium : drop >= 14 ? BrakeLight : BrakeLift;
+                    if (T.brake == BrakeLift && T.vIn - T.vApex > 25) T.brake = BrakeLight;   // a short press, but a big slow-down into the bend: say brake, not lift
                     // the board (Scenery.Boards: only for zones that drop 14 km/h or more over 35 m or more; a board stands
                     // at its distance before the end of braking): the nearest one at or after the braking point
                     if (drop >= 14 && T.brakeLen >= 35)

@@ -359,6 +359,7 @@ public sealed partial class MenuUI
 
         if (page == Page.Start && !creditsDone) { creditsDone = true; page = Page.Credits; creditsT0 = Time.unscaledTime; } // once per launch: the credits splash before Home
         var ch = Choice.None;
+        if (page != Page.Guide) GuideVoiceIdle();   // (the guide's narrator stops and lets its pack go)
         switch (page)
         {
             case Page.Credits: DrawCredits(); break;

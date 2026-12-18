@@ -21,24 +21,27 @@ public sealed partial class MenuUI
         // ---- left: play multiplayer
         var lr = new Rect(x0, top, lw, bottom - top);
         UiKit.Slant(lr, UiKit.ChosenPanel, UiKit.SkewPanel);
-        float sl = UiKit.SlantW(lr.height, UiKit.SkewPanel), px = lr.x + sl * 0.5f + U(18), pw = lr.width - sl - U(36);
+        float sl = UiKit.SlantW(lr.height, UiKit.SkewPanel), pw = lr.width - sl - U(36), lean = sl / lr.height;
+        // (Adi, Dec 18) each line starts the same distance in from the slanted edge: lower lines sit further left
+        float L(float yy) => lr.x + (lr.yMax - yy) * lean + U(18);
+        float px = L(lr.y + U(23));
         float y = lr.y + U(16);
-        UiKit.Text(new Rect(px, y, pw, U(14)), "REAL DRIVERS  ·  REAL RACES", UiKit.Heavy, 8.7f, UiKit.RedOnInk);
+        UiKit.Text(new Rect(L(y + U(7)), y, pw, U(14)), "REAL DRIVERS  ·  REAL RACES", UiKit.Heavy, 8.7f, UiKit.RedOnInk);
         y += U(20);
-        UiKit.Text(new Rect(px, y, pw, U(30)), "PLAY MULTIPLAYER", UiKit.HeavyItalic, 21f, UiKit.Fg);
+        UiKit.Text(new Rect(L(y + U(15)), y, pw, U(30)), "PLAY MULTIPLAYER", UiKit.HeavyItalic, 21f, UiKit.Fg);
         y += U(34);
-        UiKit.Text(new Rect(px, y, pw, U(34)), "Host your own room or jump into one that is open right now.", UiKit.Body, 9.2f, UiKit.InkSub, TextAnchor.UpperLeft, true);
+        UiKit.Text(new Rect(L(y + U(12)), y, pw, U(34)), "Host your own room or jump into one that is open right now.", UiKit.Body, 9.2f, UiKit.InkSub, TextAnchor.UpperLeft, true);
         y += U(44);
         float bh = U(40), bg = U(10);
-        if (UiKit.SlantButton(new Rect(px, y, pw, bh), "Quick match", UiKit.Team, true, 14f)) MultiTap(0);
+        if (UiKit.SlantButton(new Rect(L(y + bh * 0.5f), y, pw, bh), "Quick match", UiKit.Team, true, 14f)) MultiTap(0);
         y += bh + bg;
-        if (UiKit.SlantButton(new Rect(px, y, pw, bh), "Join a room", UiKit.Chosen, true, 14f)) MultiTap(1);
+        if (UiKit.SlantButton(new Rect(L(y + bh * 0.5f), y, pw, bh), "Join a room", UiKit.Chosen, true, 14f)) MultiTap(1);
         y += bh + bg;
-        if (UiKit.SlantButton(new Rect(px, y, pw, bh), "Host a room", UiKit.Chosen, true, 14f)) MultiTap(2);
+        if (UiKit.SlantButton(new Rect(L(y + bh * 0.5f), y, pw, bh), "Host a room", UiKit.Chosen, true, 14f)) MultiTap(2);
         if (now - multiToastT < 2.2f)
         {
             UiKit.Busy(0.1f);
-            UiKit.Text(new Rect(px, lr.yMax - U(30), pw, U(16)), "Servers open soon. Your driver is ready.", UiKit.Heavy, 8.7f, UiKit.InkSoft);
+            UiKit.Text(new Rect(L(lr.yMax - U(22)), lr.yMax - U(30), pw, U(16)), "Servers open soon. Your driver is ready.", UiKit.Heavy, 8.7f, UiKit.InkSoft);
         }
 
         // ---- right: events (locked for now)
