@@ -16,6 +16,7 @@ import json, os, sys
 
 # per screen: how much more is still noise or rounding (draws: a blinking quad, a chip; memory in MB)
 DRAWS_ABS, DRAWS_REL, MB = 4, 0.03, 2.0
+GC_LOAD = 2  # CI: main's race measured 4, 5, 6 and 6 with the same code (Dec 17); the count includes start-up and load
 
 def main():
     if len(sys.argv) < 2:
@@ -39,8 +40,12 @@ def main():
         for k, label in (("tex", "textures"), ("mesh", "meshes")):
             if b.get(k) is not None and n.get(k) is not None and n[k] > b[k] + MB:
                 fails.append(f"{name}: {label} {b[k]:.1f} -> {n[k]:.1f} MB")
-        if name.startswith("Race") and b.get("gcs") is not None and n.get("gcs") is not None and n["gcs"] > b["gcs"]:
-            fails.append(f"{name}: garbage collections {b['gcs']:.0f} -> {n['gcs']:.0f} (something allocates in the race)")
+        # while driving (between the race's two samples): none more than the baseline, ever (no per-frame garbage)
+        if name.startswith("Race") and n.get("gcrun") is not None and n["gcrun"] > (b.get("gcrun") or 0):
+            fails.append(f"{name}: {n['gcrun']:.0f} garbage collections while driving (baseline {b.get('gcrun') or 0:.0f}): something allocates every frame")
+        # since the app's start (start-up + load): the load's timing moves it by one or two, so GC_LOAD more is noise
+        if b.get("gcs") is not None and n.get("gcs") is not None and n["gcs"] > b["gcs"] + GC_LOAD:
+            fails.append(f"{name}: garbage collections {b['gcs']:.0f} -> {n['gcs']:.0f} (more garbage at start-up or load)")
     for name, n in new.items():
         b = base.get(name, {})
         for k in ("ui", "scripts"):

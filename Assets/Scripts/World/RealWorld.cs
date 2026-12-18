@@ -1288,7 +1288,7 @@ public static partial class RealWorld
     // finest chunks is cut into BakeSub x BakeSub, on the very same two triangles (each point at the height MeshY gives:
     // nothing placed on the ground floats or sinks). The lattice's own vertices stay first (the coarse twin and the
     // skirts read them), the new ones after them.
-    const int BakeSub = 3; // (2.7 m: ~0.8 M vertices round a 1.5 km lap)
+    static int BakeSub => bbX1 - bbX0 + bbZ1 - bbZ0 > 2600f ? 2 : 3; // (2.7 m round a small lap, 4 m round a big one: Verdano's 1.8 M land triangles ran the WebGL heap out)
     static void BakeFine(MB b, int start, int w, int h)
     {
         int W = (w - 1) * BakeSub + 1, H = (h - 1) * BakeSub + 1; var idx = new int[W * H];
@@ -2546,9 +2546,11 @@ public static partial class RealWorld
                 float edge = TrackDist(x, z, ModelLib.Reach + wallLat + 1f) - wallLat;
                 if (edge < ModelLib.Reach) { pend.Add(new MPend { x = x, y = y, z = z, edge = edge, sz = sz, lc = lc, nc = nc }); TreeCount++; continue; }
             }
+            // (map mode: the tree is painted, not built: its 3D cards are hidden there anyway, and Verdano's 40,000 ran
+            // the WebGL heap out)
+            if (bake) { BakeCrown(null, new Vector3(x, y, z), tk, sz, lc); TreeCount++; continue; }
             var mb = Buf(STree, Block(x, z), 3 * Environment.CardVerts); int v0 = mb.v.Count;
             Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), tk, sz, lc, rnd, nc);
-            if (bake) BakeCrown(mb, new Vector3(x, y, z), tk, sz, lc);
             if (d < 150f && tk != TreeKind.Scrub) { tvAt = CardCrowns.Count; TvCrown(x, y, z, bh * sz, HalfW(tk, sz)); }
             // (Style.copses, RealWorldAerial.cs: the trees planted on open land are noted here and gathered into copses below)
             if (copseT != null && t.src == 2 && t.h <= 0f) copseT.Add(new CopseT { mb = mb, v0 = v0, v1 = mb.v.Count, x = x, y = y, z = z, d = d, crown = crownAt, tv = tvAt });
@@ -2569,9 +2571,9 @@ public static partial class RealWorld
             ModelLib.PlaceProps(trk);
             ParkFurniture();
         }
-        Bands(rnd);
+        if (!bake) Bands(rnd); // (map mode: the woods' edge bands are hidden from above)
         FloorMask();
-        if (mdl) Undergrowth();
+        if (mdl && !bake) Undergrowth();
     }
     // Forest-edge bands: where the depth into the woods crosses BandAt (and, near the track, BandAt + 18 m) a band card
     // (Environment.EmitBand) stands along the edge facing out, as tall as the canopy; they overlap about twice, so the
@@ -3375,8 +3377,8 @@ public static partial class RealWorld
                     // the circuit's own trees (Zandvoort's dune pines, Catalunya's umbrella pines), not always a park broadleaf
                     TreeKind otk = second && env.tree2 != TreeKind.None ? env.tree2 : env.tree;
                     if (otk == TreeKind.None || otk == TreeKind.Palm) otk = TreeKind.Broadleaf;
-                    Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), otk, sz, lc, rnd, c.d > TwoCardsFrom ? 2 : cards);
-                    if (bake) BakeCrown(mb, new Vector3(x, y, z), otk, sz, lc);
+                    if (bake) BakeCrown(mb, new Vector3(x, y, z), otk, sz, lc); // (map mode: painted, no cards)
+                    else Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), otk, sz, lc, rnd, c.d > TwoCardsFrom ? 2 : cards);
                     Stamp(x, z, Mathf.Min(6f, 2.2f * sz));
                     if (!OldForest && c.d < 150f) TvCrown(x, y, z, BaseH(otk) * sz, HalfW(otk, sz)); // (copse trees: TV camera walls too)
                 }

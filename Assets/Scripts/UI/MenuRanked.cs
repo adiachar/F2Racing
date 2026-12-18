@@ -39,6 +39,8 @@ public sealed partial class MenuUI
     // the card (the same slanted plate as the old next-race card); true when it, or its button, is tapped
     // Ranked opens at driver level 7 (Adi, Dec 14): below it the card shows a small lock top right and does not open
     public const int RankedLevel = 7;
+    const int KeyRankShake = 0x5A7C;
+    const string RankedLockedSub = "Unlocks at level 7";
     static int lockGlyphR = -2;
     public static bool RankedLocked { get { MenuProfile.Load(); return MenuProfile.Level < RankedLevel; } }
     bool RankedCard(Rect card)
@@ -47,7 +49,11 @@ public sealed partial class MenuUI
         bool locked = RankedLocked;
         bool placed = MpRank.Available && MpRank.Placed;
         Color tc = placed ? RankCol[Mathf.Clamp(MpRank.Tier, 0, 5)] : UiKit.InkSub;
-        bool hit = UiKit.Press(card, !locked, out float pn);
+        // (Adi, Dec 17) locked: a tap makes the card shake a little, as if it resists (0.35 s, fading; a short buzz)
+        float shakeT = UiKit.Since(KeyRankShake);
+        if (shakeT < 0.35f) { float u = 1f - shakeT / 0.35f; card.x += Mathf.Round(U(4f) * u * u * Mathf.Sin(shakeT * 62f)); UiKit.Busy(0.1f); }
+        bool hit = UiKit.Press(card, true, out float pn);
+        if (locked) { if (hit) { UiKit.Mark(KeyRankShake); Haptics.Pulse(18, 90); } hit = false; pn = 0f; }
         UiKit.Slant(UiKit.SlantGrow(card, U(3.6f)), UiKit.Paper);
         UiKit.Slant(card, Color.Lerp(UiKit.Chip, UiKit.ChipHi, pn));
         float sk = UiKit.SlantW(card.height), px = card.x + sk * 0.5f + U(24), pw = card.xMax - sk * 0.5f - U(22) - px;
@@ -67,10 +73,23 @@ public sealed partial class MenuUI
         // nearest edge (the slanted left one measured at the medal's height)
         float edgeL = card.x + sk * (1f - (mr.center.y - card.y) / card.height);
         float rs = 2f * Mathf.Min(Mathf.Min(mr.center.x - edgeL, mr.center.y - card.y), card.yMax - mr.center.y) * 0.96f;
-        UiKit.Rays(new Rect(mr.center.x - rs * 0.5f, mr.center.y - rs * 0.5f, rs, rs), tc, placed ? 0.55f : 0.18f);
-        if (!placed) UiKit.PushAlpha(0.42f);
-        UiKit.Badge(mr, UiKit.BadgeRank + (placed ? Mathf.Clamp(MpRank.Tier, 0, 5) : 0), placed && MpRank.Tier < 5 ? Mathf.Clamp(MpRank.Division, 0, 2) + 1 : -1);
-        if (!placed) UiKit.PopAlpha();
+        // idle motion (Adi, Dec 17): the rays turn slowly (a turn a minute), the glow breathes, the medal floats a little and
+        // pops now and then, and a faint light crosses the card every 9 s
+        // (the light band that crossed the card is gone: Adi, Dec 17, "what is this thing?": it read as a fault)
+        var rr = new Rect(mr.center.x - rs * 0.5f, mr.center.y - rs * 0.5f, rs, rs);
+        float ra = (placed ? 0.55f : 0.32f) * (0.85f + 0.15f * UiKit.Wave(4.6f, 0.1f) + 0.35f * UiKit.PopAmount(0.15f));
+        if (Event.current == null || Event.current.type == EventType.Repaint)
+        {
+            var gm = GUI.matrix;
+            GUIUtility.RotateAroundPivot((Time.unscaledTime * 14f) % 360f, rr.center);   // (Adi, Dec 17: "it should always animate": faster and brighter, so the turning is seen at once)
+            UiKit.Rays(rr, tc, ra);
+            GUI.matrix = gm;
+        }
+        mr.y += U(1.6f) * UiKit.Wave(3.8f, 0.2f);
+        // no rank yet: the medal is dimmed but solid (Adi, Dec 17: the rays showed through it and hid it), so it sits in front of the rays
+        var mc = GUI.color; if (!placed) GUI.color = new Color(mc.r * 0.6f, mc.g * 0.6f, mc.b * 0.6f, mc.a);
+        UiKit.Badge(UiKit.Pop(mr, 0.15f), UiKit.BadgeRank + (placed ? Mathf.Clamp(MpRank.Tier, 0, 5) : 0), placed && MpRank.Tier < 5 ? Mathf.Clamp(MpRank.Division, 0, 2) + 1 : -1);
+        GUI.color = mc;
         float tx = mr.xMax + U(8), tw = card.xMax - sk * 0.5f - U(22) - tx;
         UiKit.Text(new Rect(tx, card.y + U(26), tw, U(28)), rankTitle, UiKit.HeavyItalic, UiKit.Fit(rankTitle, UiKit.HeavyItalic, 21f, tw, 12f), UiKit.Fg);
         if (placed)
@@ -81,8 +100,10 @@ public sealed partial class MenuUI
         }
         else
         {
-            UiKit.Text(new Rect(tx, card.y + U(54), tw, U(15)), rankSub, UiKit.Medium, UiKit.Fit(rankSub, UiKit.Medium, 9.2f, tw, 7f), UiKit.InkSub);
-            if (MpRank.Available)   // five steps, one lit per placement race done
+            // (Adi, Dec 17) locked: the one line says when it opens
+            string sub = locked ? RankedLockedSub : rankSub;
+            UiKit.Text(new Rect(tx, card.y + U(54), tw, U(15)), sub, UiKit.Medium, UiKit.Fit(sub, UiKit.Medium, 9.2f, tw, 7f), locked ? UiKit.Fg : UiKit.InkSub);
+            if (MpRank.Available && !locked)   // five steps, one lit per placement race done
             {
                 float sw = Mathf.Min(U(22), (tw - 4f * U(3)) / 5f);
                 for (int i = 0; i < 5; i++) UiKit.Slant(new Rect(tx + i * (sw + U(3)), card.y + U(76), sw, U(5)), i < 5 - MpRank.PlacementLeft ? UiKit.Fg : UiKit.PaperTrack);

@@ -745,7 +745,10 @@ public static class UiKit
 
     // ---------- the masthead: "REAL/GRID GP" (tap = Home) and the nav as a dark pill, the page's item a raised grey pill
     public const int NavNone = -1, NavPlay = 0, NavChallenges = 1, NavDriver = 2, NavSettings = 3, NavHome = 4, NavDownloads = 5;
-    static readonly string[] NavNames = { "PLAY", "CHALLENGES", "DRIVER", "SETTINGS" };
+    // (Adi, Dec 17: "we don't need that play button ... we already have the race button ... instead of that we'll put that
+    // download button") the pill holds Challenges, Driver, Settings; the Downloads button sits left of it, always. A tab's
+    // index in the pill is its Nav number - 1.
+    static readonly string[] NavNames = { "CHALLENGES", "DRIVER", "SETTINGS" };
     const string BrandA = "REAL", BrandSlash = "/", BrandB = "GRID GP";
     const float BrandSize = 13f, NavSize = 9.5f;
     // Set by a page that is not MenuUI's (Settings) when its nav is tapped; MenuUI.Draw takes it (then sets it back to NavNone).
@@ -761,55 +764,21 @@ public static class UiKit
     public static int Masthead(Frame f, int active, bool nav = true, string caption = null)
     {
         int hit = NavNone; float y = f.safe.y, cy = y + U(28);
-        bool big = BrandLogo; BrandLogo = false;
-        if (big)
-        {
-            // (Adi, Dec 14: option C) the wordmark, big: REAL, a slanted accent bar, GRID GP (type only: sharp at any size)
-            float bs = 21f;
-            float a0 = Width(BrandA, HeavyItalic, bs), b0 = Width(BrandB, HeavyItalic, bs), sh = U(bs * 0.74f), sw = U(bs * 0.17f) + SlantW(sh, 14f);
-            float tot = a0 + U(5) + sw + U(5) + b0, bm = 0f;
-            // the Downloads button between it and the nav: on a narrow (4:3) screen the wordmark gets a little smaller
-            if (nav && DownloadsShown(active == NavDownloads))
-            {
-                float room = f.x1 - PillTabsWidth(NavNames, NavSize) - U(8) - U(30) - U(12) - f.x0;
-                if (tot > room)
-                {
-                    bs = Mathf.Max(15f, bs * room / tot);
-                    a0 = Width(BrandA, HeavyItalic, bs); b0 = Width(BrandB, HeavyItalic, bs); sh = U(bs * 0.74f); sw = U(bs * 0.17f) + SlantW(sh, 14f);
-                    tot = a0 + U(5) + sw + U(5) + b0;
-                }
-            }
-            if (nav && Press(new Rect(f.x0 - U(8), y + U(4), tot + U(16), U(48)), true, out bm)) hit = NavHome;
-            Color bcol = Color.Lerp(Fg, Red, bm);
-            float ty = cy - U(16);
-            Text(new Rect(f.x0, ty, a0 + U(4), U(32)), BrandA, HeavyItalic, bs, bcol);
-            Slant(new Rect(f.x0 + a0 + U(5), cy - sh * 0.5f + U(1), sw, sh), Team, 14f);
-            Text(new Rect(f.x0 + a0 + U(10) + sw, ty, b0 + U(4), U(32)), BrandB, HeavyItalic, bs, bcol);
-            if (nav)
-            {
-                int tb = PillTabsTap(new Rect(f.x1, cy - U(15), 0f, U(30)), NavNames, active, NavSize, true, true, KeyNavPill);
-                if (tb >= 0) hit = tb;
-                DownloadsNav(f.x1, cy, active == NavDownloads, ref hit);
-                if (Challenges.HasReward && active != NavChallenges) Rect(new Rect(pillX[NavChallenges] + pillW[NavChallenges] - U(13), cy - U(10), U(6), U(6)), Red, 999f);
-            }
-            else if (caption != null) MastCaption(f, cy, tot + U(4), caption);
-            return hit;
-        }
-        float wa = Width(BrandA, HeavyItalic, BrandSize), ws = Width(BrandSlash, HeavyItalic, BrandSize), wb = Width(BrandB, HeavyItalic, BrandSize);
-        float bw = wa + ws + wb + U(4), pm = 0f;
+        BrandLogo = false;   // (kept for its callers: every page now has the same logo)
+        // (Adi, Dec 17: "only use the RGG logo in menus with proper size so that it looks premium") RGG and its speed
+        // dashes alone (RggLogo.Symbol), 21 units tall (27 was too big: Adi); smaller only if the nav pill (and the Downloads button) leave
+        // less room (4:3)
+        float room = (nav ? f.x1 - PillTabsWidth(NavNames, NavSize) - U(18) - (DownloadsShown(active == NavDownloads) ? U(42) : 0f) : f.x1 - U(140)) - f.x0;
+        float lh = Mathf.Min(U(21f), room / RggLogo.SymbolWidth(1f)), bw = RggLogo.SymbolWidth(lh), pm = 0f;
         if (nav && Press(new Rect(f.x0 - U(8), y + U(4), bw + U(16), U(46)), true, out pm)) hit = NavHome;
-        Color bc = Color.Lerp(Fg, Red, pm);
-        var br = new Rect(f.x0, cy - U(11), wa + U(2), U(22));
-        Text(br, BrandA, HeavyItalic, BrandSize, bc);
-        br.x += wa + U(1); br.width = ws + U(2); Text(br, BrandSlash, HeavyItalic, BrandSize, Team);
-        br.x += ws + U(1); br.width = wb + U(2); Text(br, BrandB, HeavyItalic, BrandSize, bc);
+        RggLogo.Symbol(new Rect(f.x0, cy - lh * 0.5f, bw, lh), 1f - 0.35f * pm);
         if (nav)
         {
-            int t = PillTabsTap(new Rect(f.x1, cy - U(15), 0f, U(30)), NavNames, active, NavSize, true, true, KeyNavPill);
-            if (t >= 0) hit = t;
+            int t = PillTabsTap(new Rect(f.x1, cy - U(15), 0f, U(30)), NavNames, active >= NavChallenges && active <= NavSettings ? active - 1 : -1, NavSize, true, true, KeyNavPill);
+            if (t >= 0) hit = t + 1;
             DownloadsNav(f.x1, cy, active == NavDownloads, ref hit);
             // a reward waiting in Challenges: a small red dot on its tab (the tab positions were just laid out above)
-            if (Challenges.HasReward && active != NavChallenges) Rect(new Rect(pillX[NavChallenges] + pillW[NavChallenges] - U(13), cy - U(10), U(6), U(6)), Red, 999f);
+            if (Challenges.HasReward && active != NavChallenges) Rect(new Rect(pillX[NavChallenges - 1] + pillW[NavChallenges - 1] - U(13), cy - U(10), U(6), U(6)), Red, 999f);
         }
         else if (caption != null) MastCaption(f, cy, bw, caption);
         return hit;
@@ -829,7 +798,7 @@ public static class UiKit
     // an arrow into a tray; a bar under it while one saves, a count while some wait, a green dot for one finished that
     // the page has not shown yet. Nothing is drawn (one test) while the list is empty.
     static readonly string[] BadgeNums = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "9+" };
-    static bool DownloadsShown(bool on) => on || Downloads.All.Count > 0;
+    static bool DownloadsShown(bool on) => true;   // (Adi, Dec 17: always there, in the Play tab's place)
     static void DownloadsNav(float x1, float cy, bool on, ref int hit)
     {
         if (!DownloadsShown(on)) return;
@@ -919,6 +888,55 @@ public static class UiKit
         float pw = r.width * 0.085f, ph = r.height * 0.034f, gap = r.width * 0.035f, tot = 3f * pw + 2f * gap;
         float x = r.center.x + r.width * 0.02f - tot * 0.5f, y = r.y + r.height * 0.805f;
         for (int i = 0; i < 3; i++) Slant(new Rect(x + i * (pw + gap), y, pw, ph), i < pips ? Fg : A(Fg, 0.22f));
+    }
+
+    // ---- idle motion (Adi, Dec 17: the Home should not feel static; the driver already moves): slow, small and staggered by a
+    // phase so neighbours never move together. A sin per call, no allocations, no textures of its own.
+    public const float PopPeriod = 7f;
+    // -1..1, one cycle per period seconds
+    public static float Wave(float period, float phase) => Mathf.Sin((Time.unscaledTime / period + phase) * 6.2831853f);
+    // 0 most of the time; once per PopPeriod a quick 0 -> 1 -> 0 bump (0.55 s)
+    public static float PopAmount(float phase)
+    {
+        float t = Time.unscaledTime / PopPeriod + phase; t -= Mathf.Floor(t);
+        const float len = 0.55f / PopPeriod;
+        if (t >= len + 0.1f / PopPeriod) return 0f;
+        Busy(0.15f);   // (the menu's 60 Hz for the pop: smooth, and only for that half second)
+        return t < len ? Mathf.Sin(t / len * Mathf.PI) : 0f;
+    }
+    // r grown about its centre by the pop (up to +6%)
+    public static Rect Pop(Rect r, float phase)
+    {
+        float k = 0.06f * PopAmount(phase); if (k <= 0f) return r;
+        float dx = r.width * k * 0.5f, dy = r.height * k * 0.5f;
+        return new Rect(r.x - dx, r.y - dy, r.width + 2f * dx, r.height + 2f * dy);
+    }
+    // a soft glow behind an emblem that breathes (period ~4.6 s) and brightens a little with the pop
+    public static void IdleGlow(Rect r, float phase, Color tint, float alpha)
+    {
+        float a = alpha * (0.75f + 0.25f * Wave(4.6f, phase) + 0.6f * PopAmount(phase));
+        float g = Mathf.Max(r.width, r.height) * 1.7f;
+        Rays(new Rect(r.center.x - g * 0.5f, r.center.y - g * 0.5f, g, g), tint, a, true);
+    }
+    // a rating badge with the idle look: the glow behind it and the pop
+    public static void BadgeIdle(Rect r, int cell, int pips, float phase)
+    {
+        IdleGlow(r, phase, Fg, 0.10f);
+        Badge(Pop(r, phase), cell, pips);
+    }
+    // a faint light that sweeps across a slanted card every period seconds (three soft bands, the card's own lean, so it never
+    // leaves the card); x0..x1: the card's left and right edges at the top
+    public static void Sheen(Rect card, float period, float phase, float alpha)
+    {
+        var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        float t = Time.unscaledTime / period + phase; t -= Mathf.Floor(t);
+        const float run = 0.22f;   // the sweep takes this share of the period; the card rests the rest of the time
+        if (t >= run) return;
+        Busy(0.15f);   // (60 Hz while the light crosses: a smooth sweep)
+        float u = t / run, bw = U(56), x = card.x + (card.width - bw) * u;
+        float a = alpha * Mathf.Sin(u * Mathf.PI) * (1f / 6f);
+        // six nested bands, narrower towards the middle: stacked they make a soft ramp with no hard edge
+        for (int i = 0; i < 6; i++) { float k = 1f - i / 6f, w = bw * k; Slant(new Rect(x + (bw - w) * 0.5f, card.y, w, card.height), A(Color.white, a)); }
     }
 
     // ---- the "premium" treatment under a hero (Adi, Dec 13: the ranked rank-up picture): 12 degree light rays fading out round

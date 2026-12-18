@@ -1,48 +1,80 @@
 # commentary_lines.py — the race commentary's lines (Commentary.cs plays them; make_commentary.py voices them).
 # Two commentators (Adi, Dec 6: two men): L = the lead (play-by-play), X = the expert (colour).
 # Each line: (clip name, speaker, text, speed, energy 0..1, rise at the end 0..0.3).
-# Names are spelled the way the TTS should say them (Kokoro / espeak): "Rasska" for Raske, "Eesay Bay" for Ise Bay.
+# Names are spelled the way the TTS should say them (Kokoro / espeak): "Rasska" for Raske, "Sol Rotch" for Sol Roig.
 # The player is "our driver" (a typed name can't be voiced; no pronouns, so it fits anyone).
 # Clip names are looked up by Commentary.cs: keep them in step.
 
 CIRCUITS = {  # circuit id (Circuits.All) -> (spoken name with "the", short spoken name)
     "monaco": ("the Porto Rayahlay Street Circuit", "Porto Rayahlay"),
-    "spa": ("the Ardennes Forest Circuit", "the Ardennes Forest"),
-    "monza": ("the Autodromo del Parco", "Parco"),
-    "silverstone": ("the Old Airfield Circuit", "the Old Airfield"),
-    "suzuka": ("the Eesay Bay Circuit", "Eesay Bay"),
-    "austin": ("the Texas Hill Country Circuit", "Texas Hill Country"),
-    "budapest": ("the Danube Valley Ring", "the Danube Valley Ring"),
-    "catalunya": ("the Circuit del Vayyess", "the Vayyess"),
-    "spielberg": ("the Styrian Alpine Ring", "the Styrian Alpine Ring"),
-    "zandvoort": ("the North Sea Dunes Circuit", "the North Sea Dunes"),
+    "spa": ("the Silvane Forest Circuit", "the Silvane Forest"),
+    "monza": ("the Autodromo Verdano", "Verdano"),
+    "silverstone": ("the Wexmoor Airfield Circuit", "Wexmoor"),
+    "suzuka": ("the Kaminari Hills Circuit", "Kaminari Hills"),
+    "austin": ("the Bluestem Ridge Circuit", "Bluestem Ridge"),
+    "budapest": ("the Arany Valley Ring", "the Arany Valley Ring"),
+    "catalunya": ("the Sol Rotch Circuit", "Sol Rotch"),
+    "spielberg": ("the Edelgrat Ring", "the Edelgrat Ring"),
+    "zandvoort": ("the Doon-wind Circuit", "Doon-wind"),
 }
 
 CIRCUIT_FLAVOUR = {
     "monaco": "Porto Rayahlay. Tight streets, barriers everywhere, and almost nowhere to pass. Grid position is everything here.",
-    "spa": "The Ardennes Forest. Long, fast and flowing, right through the trees.",
-    "monza": "Parco is the temple of speed. Low wings, long straights, and huge braking into the chicanes.",
-    "silverstone": "The Old Airfield. Fast, sweeping corners. This is where a great car really shines.",
-    "suzuka": "Eesay Bay. That figure of eight, the snaking esses. A proper driver's circuit.",
-    "austin": "Texas Hill Country. That steep climb up to turn one always makes for a wild start.",
-    "budapest": "The Danube Valley Ring. Twisty, tight, and so hard to overtake.",
-    "catalunya": "Every team knows the Vayyess inside out, so the margins today will be tiny.",
-    "spielberg": "The Styrian Alpine Ring. A short lap, big climbs, and heavy braking zones made for overtaking.",
-    "zandvoort": "The North Sea Dunes. Banked corners, and a real roller coaster of a lap.",
+    "spa": "The Silvane Forest. Long, fast and flowing, right through the trees.",
+    "monza": "Verdano is the temple of speed. Low wings, long straights, and huge braking into the chicanes.",
+    "silverstone": "Wexmoor. Fast, sweeping corners. This is where a great car really shines.",
+    "suzuka": "Kaminari Hills. Fast esses, a tight hairpin, and a long straight. A proper driver's circuit.",
+    "austin": "Bluestem Ridge. Long, fast straights into slow hairpins. Braking zones made for overtaking.",
+    "budapest": "The Arany Valley Ring. Twisty, tight, and so hard to overtake.",
+    "catalunya": "Every team knows Sol Rotch inside out, so the margins today will be tiny.",
+    "spielberg": "The Edelgrat Ring. A short lap, big climbs, and heavy braking zones made for overtaking.",
+    "zandvoort": "Doon-wind. Quick changes of direction through the dunes, and hardly a straight to rest on.",
+}
+
+# the circuit tour before the start (PreRace.cs T1-T4; Adi, Dec 17: "the commentator talks about the track's history and
+# other facts"; Adi chose "the game's own history + true facts"): per circuit the lead on its history in the game's world
+# (tour_hist: about the place, never the road, so it holds for any layout there; the year and nickname match
+# PreRace.CircuitLore's caption), then the expert on the road itself (tour_fact), true for the layout the game has:
+# "facts" by CircuitDef.layout (0 the first road, 1 the game's own that replaced it, Tools/TrackLayouts). Numbers are the
+# game's: the lap length (Track.length), the turns (MenuUI.Turns, as the menu shows them), longest straight (radius over
+# 600 m), height and the slow corners from the track data (checked Dec 17 against the game's own layouts on main). The pack records the layout it was made for ("tour_layout"):
+# a road changed without new lines here keeps its history but drops the fact (Commentary.cs). A new layout on main: add
+# its facts here and run  python3 make_commentary.py --tour  (it reads each circuit's layout from Circuit.cs).
+TRACK_TOUR = {
+    "monaco": {"hist": "Racing cars first ran through these harbour streets in nineteen twenty-nine, and it's still the jewel of the season.",
+               "facts": {0: "Three point three kilometres, nineteen turns, and barriers everywhere. The slowest lap of the year, and the hardest place to pass."}},
+    "spa": {"hist": "Racing in this forest began in nineteen twenty-two, on closed public roads through the trees.",
+            "facts": {1: "Seven kilometres, the longest lap of the year. Fast sweepers through the forest, nearly ninety metres of climb, and a long run back down."}},
+    "monza": {"hist": "Built in a royal park in nineteen twenty-two. The old banked oval from those days still stands in the trees.",
+              "facts": {1: "The fastest lap of the year. Long flat-out straights, chicanes to brake for, and fast sweeping corners. It's all about the slipstream."}},
+    "silverstone": {"hist": "A wartime airfield, first raced on in nineteen forty-eight. The championship's very first Grand Prix was held right here.",
+                    "facts": {1: "Five point nine kilometres, nearly flat. Snaking esses, a tight hairpin, and a long, fast loop at the far end."}},
+    "suzuka": {"hist": "Built as a car maker's test track in nineteen sixty-two. The fans here are some of the most loyal in the world.",
+               "facts": {1: "Five point eight kilometres. A long straight, a twisty loop at one end, then fast esses and a hairpin at the other."}},
+    "austin": {"hist": "The newest circuit on the calendar, opened in twenty twelve, bringing Grand Prix racing back to Texas.",
+               "facts": {1: "Five and a half kilometres. Long, fast straights, slow hairpins, and a tight, twisty section in the middle."}},
+    "budapest": {"hist": "Built in eight months in nineteen eighty-six, for the first Grand Prix ever run behind the Iron Curtain.",
+                 "facts": {1: "Four point four kilometres, twisty and technical, with one long, sweeping straight to pass on."}},
+    "catalunya": {"hist": "Opened in nineteen ninety-one, north of Barcelona. Every team knows this place inside out from winter testing.",
+                  "facts": {1: "Four point seven kilometres. A long main straight, then a snaking middle sector. If a car works here, it works everywhere."}},
+    "spielberg": {"hist": "High in the Styrian mountains, racing here began in nineteen sixty-nine, on one of the fastest circuits ever built.",
+                  "facts": {1: "One of the shortest laps of the year, with almost fifty metres of climb, long uphill straights, and a hairpin."}},
+    "zandvoort": {"hist": "Racing in these dunes by the North Sea goes back to nineteen forty-eight. The circuit is new, but the sea wind hasn't changed.",
+                  "facts": {1: "Four point three kilometres and seventeen turns, quick left-right changes through the dunes, and no straight longer than five hundred metres."}},
 }
 
 # the career calendar (Season.CalendarIds), round by round
 ROUNDS = [
-    "Welcome to the opening round of the season, the Japanese Grand Prix, here at Eesay Bay!",
+    "Welcome to the opening round of the season, the Japanese Grand Prix, here at Kaminari Hills!",
     "Welcome to round two, the Monaco Grand Prix, on the streets of Porto Rayahlay!",
-    "Welcome to round three, the Spanish Grand Prix, at the Circuit del Vayyess!",
-    "Welcome to round four, the Austrian Grand Prix, at the Styrian Alpine Ring!",
-    "Welcome to round five, the British Grand Prix, at the Old Airfield Circuit!",
-    "Welcome to round six, the Belgian Grand Prix, at the Ardennes Forest Circuit!",
-    "Welcome to round seven, the Hungarian Grand Prix, at the Danube Valley Ring!",
-    "Welcome to round eight, the Dutch Grand Prix, at the North Sea Dunes Circuit!",
-    "Welcome to round nine, the Italian Grand Prix, at the Autodromo del Parco!",
-    "Welcome to the season finale, the United States Grand Prix, in Texas Hill Country!",
+    "Welcome to round three, the Spanish Grand Prix, at the Sol Rotch Circuit!",
+    "Welcome to round four, the Austrian Grand Prix, at the Edelgrat Ring!",
+    "Welcome to round five, the British Grand Prix, at the Wexmoor Airfield Circuit!",
+    "Welcome to round six, the Belgian Grand Prix, at the Silvane Forest Circuit!",
+    "Welcome to round seven, the Hungarian Grand Prix, at the Arany Valley Ring!",
+    "Welcome to round eight, the Dutch Grand Prix, at the Doon-wind Circuit!",
+    "Welcome to round nine, the Italian Grand Prix, at the Autodromo Verdano!",
+    "Welcome to the season finale, the United States Grand Prix, at Bluestem Ridge!",
 ]
 
 # the grid's surnames (AiDriver.DriverProfile.Grid, Season: Raske) -> spoken
@@ -226,4 +258,13 @@ def race_lines():
     add("fin_pts", "L", "Our driver crosses the line, and it's points today.", 1.18, 0.6)
     add("fin_out", "L", "Our driver crosses the line. Not the result they wanted today.", 1.17, 0.45)
     add("fin_champ", "L", "And that makes our driver the champion! What a season!", 1.2, 1.0)
+    return L
+
+
+# ------------------------------------------------------------------ the circuit tour (one pack per circuit: track_<id>.bytes)
+def tour_lines(cid, layout):
+    """The lines for a circuit, named as the game looks them up: tour_hist, and tour_fact if there are facts for this layout."""
+    t = TRACK_TOUR[cid]
+    L = [("tour_hist", "L", t["hist"], 1.15, 0.5, 0.0)]
+    if layout in t["facts"]: L.append(("tour_fact", "X", t["facts"][layout], 1.12, 0.42, 0.0))
     return L

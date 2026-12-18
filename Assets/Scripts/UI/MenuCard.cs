@@ -110,9 +110,9 @@ public sealed partial class MenuUI
         {
             float cx = L(ry) + cw * (i + 0.5f);
             bool dim = i == 0 && !c.ranked;
-            if (dim) UiKit.PushAlpha(0.45f);
+            var bc0 = GUI.color; if (dim) GUI.color = new Color(bc0.r * 0.6f, bc0.g * 0.6f, bc0.b * 0.6f, bc0.a);   // (Adi, Dec 17: no rank yet = darker, but solid, not see-through)
             UiKit.Badge(new Rect(cx - bs * 0.5f, ry, bs, bs), i == 0 ? c.rankCell : i == 1 ? c.drCell : c.srCell, i == 0 ? c.rankPips : i == 1 ? c.drPips : -1);
-            if (dim) UiKit.PopAlpha();
+            GUI.color = bc0;
             UiKit.Text(new Rect(cx - cw * 0.5f, ry + K(50), cw, K(14)), i == 0 ? c.rankCap : i == 1 ? "DRIVER" : "SAFETY", UiKit.Heavy, 7.6f * k, UiKit.InkSub, TextAnchor.MiddleCenter);
             UiKit.Text(new Rect(cx - cw * 0.5f, ry + K(63), cw, K(18)), i == 0 ? c.rankVal : i == 1 ? c.dr : c.sr, UiKit.HeavyItalic, 12f * k, UiKit.Fg, TextAnchor.MiddleCenter);
         }
@@ -261,7 +261,8 @@ public sealed partial class MenuUI
         bool medal = r.width >= U(210), emblem = r.width >= U(165);
         CardPicture(new Rect(x, y, ps, ps), c.picture);
         x += ps + U(6);
-        if (emblem) { StatusEmblem(new Rect(x - U(2), r.y + U(3), h - U(6), h - U(6)), t); x += h - U(4); }
+        // idle motion (Adi, Dec 17): the emblem and the medal glow softly and pop in turn (UiKit.BadgeIdle)
+        if (emblem) { var er = new Rect(x - U(2), r.y + U(3), h - U(6), h - U(6)); UiKit.IdleGlow(er, 0.5f, UiKit.Fg, 0.08f); StatusEmblem(UiKit.Pop(er, 0.5f), t); x += h - U(4); }
         float bs = h - U(10), bx = medal ? r.xMax - sk * 0.5f - U(10) - bs : r.xMax - sk * 0.5f - U(6);
         float tw = bx - x - U(4);
         string title = StatusNames[t];
@@ -269,9 +270,9 @@ public sealed partial class MenuUI
         UiKit.Text(new Rect(x, r.y + h * 0.5f + U(2), tw, U(14)), c.lv, UiKit.Heavy, 8.4f, UiKit.InkSub);
         if (medal)
         {
-            if (!c.ranked) UiKit.PushAlpha(0.45f);
-            UiKit.Badge(new Rect(bx, r.center.y - bs * 0.5f, bs, bs), c.rankCell);
-            if (!c.ranked) UiKit.PopAlpha();
+            var mc0 = GUI.color; if (!c.ranked) GUI.color = new Color(mc0.r * 0.6f, mc0.g * 0.6f, mc0.b * 0.6f, mc0.a);   // (solid, darker: as above)
+            UiKit.BadgeIdle(new Rect(bx, r.center.y - bs * 0.5f, bs, bs), c.rankCell, -1, 0.75f);
+            GUI.color = mc0;
         }
         return hit;
     }
