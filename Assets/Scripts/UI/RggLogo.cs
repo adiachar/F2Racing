@@ -107,7 +107,7 @@ public static class RggLogo
         var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
         UiKit.Rect(r, Bg);
         if (!Big()) return;
-        float k = Mathf.Min(r.width * 0.62f / StackW, r.height * 0.46f / StackH);
+        float k = Mathf.Min(r.width * 0.5f / StackW, r.height * 0.37f / StackH);   // (Adi, Dec 18: slightly smaller, ~80 %)
         var o = new Vector2(r.center.x - CentreStack.x * k, r.center.y - CentreStack.y * k);
         float vl = (r.x - o.x) / k, vr = (r.xMax - o.x) / k;
         float alpha = 1f - Seg(t, IntroFade, IntroSecs);

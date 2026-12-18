@@ -654,7 +654,7 @@ public sealed class SeasonUI
     {
         UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);
         float sl = UiKit.SlantW(r.height, UiKit.SkewPanel), pad = sl * 0.5f + U(12);
-        GoalsColumn(new Rect(r.x + pad, r.y + U(10), r.width - pad - sl - U(10), r.height - U(14)), over);
+        GoalsColumn(new Rect(r.x + pad, r.y + U(10), Inner(r), r.height - U(14)), over, r);
     }
 
     // the hub's action row on this screen: sub-lines on or off and a type scale, so Back, the black blocks and the
@@ -678,29 +678,35 @@ public sealed class SeasonUI
     }
 
     // this round's goals, then the season's
-    void GoalsColumn(Rect a, bool over)
+    // the goals in the tile; each line starts the same distance in from the tile's slanted edge (Adi, Dec 18: the text
+    // leans with the box)
+    void GoalsColumn(Rect a, bool over, Rect tile)
     {
         var d = Season.Data;
         int rows = (over ? 0 : d.goals.Count) + Career.SeasonGoalCount;
         float rh = Mathf.Min(U(22), (a.height - U(44)) / Mathf.Max(1, rows)), bs = Mathf.Round(U(10)), fs = Mathf.Clamp(rh / U(1) * 0.5f, 8.5f, 11f);
-        float y = a.y;
+        float y = a.y, w = a.width;
+        float X(float yy) => Lean(tile, yy) + U(14);
         if (!over)
         {
-            Head(new Rect(a.x, y, a.width, U(14)), "This round"); HeadRule(a.x, a.xMax, y + U(15)); y += U(18);
+            float hx = X(y + U(7));
+            Head(new Rect(hx, y, w, U(14)), "This round"); HeadRule(X(y + U(15)), X(y + U(15)) + w, y + U(15)); y += U(18);
             for (int i = 0; i < d.goals.Count; i++, y += rh)
             {
-                Box(new Rect(a.x, y + rh * 0.5f - bs * 0.5f, bs, bs), i < rgState.Length ? rgState[i] : Career.Open);
+                float x = X(y + rh * 0.5f);
+                Box(new Rect(x, y + rh * 0.5f - bs * 0.5f, bs, bs), i < rgState.Length ? rgState[i] : Career.Open);
                 string t = d.goals[i].text;
-                UiKit.Text(new Rect(a.x + bs + U(8), y, a.width - bs - U(8), rh), t, UiKit.Medium, UiKit.Fit(t, UiKit.Medium, fs, a.width - bs - U(10), 5.6f), UiKit.Fg);
+                UiKit.Text(new Rect(x + bs + U(8), y, w - bs - U(8), rh), t, UiKit.Medium, UiKit.Fit(t, UiKit.Medium, fs, w - bs - U(10), 5.6f), UiKit.Fg);
             }
             y += U(6);
         }
-        Head(new Rect(a.x, y, a.width, U(14)), "Season goals"); HeadRule(a.x, a.xMax, y + U(15)); y += U(18);
+        Head(new Rect(X(y + U(7)), y, w, U(14)), "Season goals"); HeadRule(X(y + U(15)), X(y + U(15)) + w, y + U(15)); y += U(18);
         for (int i = 0; i < Career.SeasonGoalCount; i++, y += rh)
         {
-            Box(new Rect(a.x, y + rh * 0.5f - bs * 0.5f, bs, bs), sgState[i]);
+            float x = X(y + rh * 0.5f);
+            Box(new Rect(x, y + rh * 0.5f - bs * 0.5f, bs, bs), sgState[i]);
             string t = sgText[i];
-            UiKit.Text(new Rect(a.x + bs + U(8), y, a.width - bs - U(8), rh), t, UiKit.Medium, UiKit.Fit(t, UiKit.Medium, fs, a.width - bs - U(10), 5.6f), sgState[i] == Career.Failed ? UiKit.InkMuted : UiKit.Fg);
+            UiKit.Text(new Rect(x + bs + U(8), y, w - bs - U(8), rh), t, UiKit.Medium, UiKit.Fit(t, UiKit.Medium, fs, w - bs - U(10), 5.6f), sgState[i] == Career.Failed ? UiKit.InkMuted : UiKit.Fg);
         }
     }
 
