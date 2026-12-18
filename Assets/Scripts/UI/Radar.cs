@@ -1,7 +1,7 @@
-// Radar.cs — the HUD maps, top right under the race card (RaceHud.cs: HudLayout's cardRect): the proximity radar (Gran
-// Turismo style) and the full-circuit map (no backdrop: the whole track as a light line with a thin dark outline, the
+// Radar.cs — the HUD maps: the proximity radar (Gran Turismo style; on the left above the steering controls, its glass
+// see-through: Adi, Dec 18) and the full-circuit map (no backdrop: the whole track as a light line with a thin dark outline, the
 // pit lane faint, the start line red, the cars as dots: you red, the rivals blue, the leader ringed white). Setting
-// "Map": Radar + full map (default: the map left of the radar) / Radar / Full map (in the radar's place) / Off.
+// "Map": Radar + full map (default; the full map top right under the race card) / Radar / Full map / Off.
 // The radar:
 //  * a round, translucent panel (one cached texture: dark glass, a hairline rim, faint centre lines); the player's car
 //    in the middle (a little below the centre: ~22 m ahead and ~14 m behind are in view), nose up, turned with the car
@@ -58,16 +58,26 @@ public partial class GameManager
     float rdCx, rdCy, rdRim, rdFade, rdGuiA;
     static readonly float[] rdX = new float[8], rdY = new float[8];
     static readonly Color RdBlue = new Color(0.16f, 0.52f, 1f, 1f), RdBlueHot = new Color(0.45f, 0.78f, 1f, 1f);
-    static readonly Color RdWhite = new Color(0.94f, 0.95f, 0.97f, 0.95f), RdEdge = new Color(0.86f, 0.89f, 0.94f, 0.55f), RdPit = new Color(0.86f, 0.89f, 0.94f, 0.22f);
+    static readonly Color RdWhite = new Color(0.94f, 0.95f, 0.97f, 0.95f), RdEdge = new Color(0.9f, 0.92f, 0.96f, 0.8f), RdPit = new Color(0.86f, 0.89f, 0.94f, 0.22f);
     static readonly Color RdOutline = new Color(0.02f, 0.025f, 0.035f, 0.8f), RdMe = new Color(0.93f, 0.12f, 0.14f, 1f), RdMeEdge = new Color(1f, 1f, 1f, 0.95f);
 
-    // the panel: square, right-aligned under the race card, ends above the gas pedal (the old map's place)
-    Rect RadarRect()
+    // the right-hand slot: square, right-aligned under the race card, ends above the gas pedal (the full map's place)
+    Rect RightSlotRect()
     {
         float top = cardRect.yMax + S(6);
         float d = Mathf.Min(S(92), GasRect.y - S(6) - top);
         return new Rect(Mathf.Round(hudR - d), Mathf.Round(top), Mathf.Round(d), Mathf.Round(d));
     }
+    // the radar (Adi, Dec 18: "on the left side, but slightly above"): left edge, its bottom above the steering
+    // controls (arrows / wheel; tilt: the brake), under the race tower (an expanded tower pushes it down, smaller)
+    Rect RadarRect()
+    {
+        float bottom = tilt ? BrakeRect.y - S(10) : Screen.height - S(16 + PedalLift + 78 + 12);
+        float top = Mathf.Max(hudT + S(118), towerBottom + S(8));
+        float d = Mathf.Min(S(92), bottom - top);
+        return new Rect(Mathf.Round(hudL + S(4)), Mathf.Round(bottom - d), Mathf.Round(d), Mathf.Round(d));
+    }
+    float towerBottom; // RaceHud.cs DrawTower: where the tower ended last frame (0: none)
 
     void DrawRadar()
     {
@@ -78,7 +88,9 @@ public partial class GameManager
         var r = RadarRect();
         if (r.width < S(40)) return;
         RadarInit();
+        var oc = GUI.color; GUI.color = new Color(oc.r, oc.g, oc.b, oc.a * 0.22f); // see-through (Adi, Dec 18): the road lines and the cars stand out
         GUI.DrawTexture(r, radarBg);
+        GUI.color = oc;
 
         float R = r.width * 0.5f;
         rdCx = r.center.x; rdCy = r.center.y; rdRim = R - S(1.5f); rdFade = rdRim * 0.24f; rdGuiA = GUI.color.a;
@@ -273,14 +285,12 @@ public partial class GameManager
     float fmK, fmCx, fmCy;                 // px per metre at the built size, the world centre of the map
     float[] fmD;                           // scratch: distance per pixel (build only)
 
-    // beside the radar (Radar + full map) or in its place (Full map); the same height as the radar, below the pit chips
+    // top right under the race card in both modes (the radar is on the left)
     Rect FullMapRect(bool beside)
     {
-        var rr = RadarRect();
+        var rr = RightSlotRect(); // the radar moved left (Dec 18): the full map keeps the right-hand slot in every mode
         float w = S(96), h = Mathf.Max(S(60), rr.height);
-        if (!beside) return new Rect(Mathf.Round(hudR - w), rr.y, Mathf.Round(w), Mathf.Round(h));
-        float y = Mathf.Max(rr.y, hudT + S(87)); // the S / M / H chips while boxing end at hudT + 83 (TyrePit.cs DrawPitChips)
-        return new Rect(Mathf.Round(rr.x - S(8) - w), Mathf.Round(y), Mathf.Round(w), Mathf.Round(h));
+        return new Rect(Mathf.Round(hudR - w), rr.y, Mathf.Round(w), Mathf.Round(h));
     }
 
     void DrawFullMap(bool beside)

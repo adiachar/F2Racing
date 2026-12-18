@@ -12,13 +12,13 @@ using UnityEngine;
 
 public partial class GameManager
 {
-    const int LayWheel = 0, LayGas = 1, LayBrake = 2, LayBoost = 3, LayOvertake = 4, LayLook = 5, LayDash = 6, LayN = 7;
-    static readonly string[] LayName = { "STEERING WHEEL", "GAS", "BRAKE", "BOOST", "OVERTAKE", "LOOK BACK", "DASH" };
-    static readonly string[] LaySizeName = { "SIZE · STEERING WHEEL", "SIZE · GAS", "SIZE · BRAKE", "SIZE · BOOST", "SIZE · OVERTAKE", "SIZE · LOOK BACK", "SIZE · DASH" };
+    const int LayWheel = 0, LayGas = 1, LayBrake = 2, LayBoost = 3, LayOvertake = 4, LayLook = 5, LayDash = 6, LayLeft = 7, LayRight = 8, LayN = 9;
+    static readonly string[] LayName = { "STEERING WHEEL", "GAS", "BRAKE", "BOOST", "OVERTAKE", "LOOK BACK", "DASH", "LEFT", "RIGHT" };
+    static readonly string[] LaySizeName = { "SIZE · STEERING WHEEL", "SIZE · GAS", "SIZE · BRAKE", "SIZE · BOOST", "SIZE · OVERTAKE", "SIZE · LOOK BACK", "SIZE · DASH", "SIZE · LEFT ARROW", "SIZE · RIGHT ARROW" };
     static readonly string[] LayPct = new string[161];
     static string LayPctS(float s) { int v = Mathf.Clamp(Mathf.RoundToInt(s * 100f), 0, 160); return LayPct[v] ??= v + "%"; }
     const float LayMin = 0.6f, LayMax = 1.6f;
-    readonly float[] layX = new float[LayN], layY = new float[LayN], layS = { 1, 1, 1, 1, 1, 1, 1 };
+    readonly float[] layX = new float[LayN], layY = new float[LayN], layS = { 1, 1, 1, 1, 1, 1, 1, 1, 1 };
     bool layLoaded, layDefault = true;
 
     void LayLoad()
@@ -85,10 +85,10 @@ public partial class GameManager
     Vector2 heStart, heC0; float heX0, heY0, heS0, heD0;
 
     // Settings > Customize HUD
-    void HudEditOpen() { if (!layLoaded) LayLoad(); hudEdit = true; menuOpen = false; heMode = 0; heSel = wheelSteer ? LayWheel : LayGas; }
+    void HudEditOpen() { if (!layLoaded) LayLoad(); hudEdit = true; menuOpen = false; heMode = 0; heSel = wheelSteer ? LayWheel : arrowSteer ? LayLeft : LayGas; }
     void HudEditDone() { LaySave(); hudEdit = false; heMode = 0; menuOpen = true; }
 
-    bool LayShown(int c) => c == LayWheel ? wheelSteer && !tilt : c == LayBoost || c == LayOvertake ? ErsButtonsShownEdit : c == LayLook ? LookBackShown : true;
+    bool LayShown(int c) => c == LayWheel ? wheelSteer && !tilt : c == LayLeft || c == LayRight ? arrowSteer && !tilt : c == LayBoost || c == LayOvertake ? ErsButtonsShownEdit : c == LayLook ? LookBackShown : true;
     bool ErsButtonsShownEdit => car != null && car.cfg.ersPower > 0 && form == null;
     Rect LayRect(int c)
     {
@@ -100,10 +100,12 @@ public partial class GameManager
             case LayBoost: return BoostRect;
             case LayOvertake: return OvertakeRect;
             case LayLook: return LookBackRect;
+            case LayLeft: return ArrowLeft;
+            case LayRight: return ArrowRight;
             default: return Lay(LayDash, DashRect0);
         }
     }
-    static readonly int[] LayPick = { LayLook, LayBoost, LayOvertake, LayBrake, LayGas, LayWheel, LayDash }; // small ones first
+    static readonly int[] LayPick = { LayLook, LayBoost, LayOvertake, LayLeft, LayRight, LayBrake, LayGas, LayWheel, LayDash }; // small ones first
 
     Rect HeBar { get { var sa = UiKit.Safe; float w = Mathf.Min(S(560), sa.width - S(16)); return new Rect(Mathf.Round(sa.center.x - w * 0.5f), Mathf.Round(sa.y + S(6)), Mathf.Round(w), S(46)); } }
     Rect HeDone { get { var b = HeBar; return new Rect(b.xMax - S(8) - S(62), b.y + S(9), S(62), S(28)); } }

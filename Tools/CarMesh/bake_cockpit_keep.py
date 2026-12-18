@@ -10,6 +10,7 @@ Two sets per triangle:
   * CAST: it is the first thing between a seen point and the sun, for any sun direction (the High / Ultra self-shadow map draws
     the cockpit's renderers as casters: a shadow on something you can see must keep its caster); seen points are the
     kept body, the front tyres and rims, the halo, the steering wheel and a box where the driver sits.
+    Skip a fixed caster if visible fixed bodywork blocks every sampled ray it would shadow.
 Occluders are the body parts only: the wheels (they steer), the steering wheel (it turns), the halo (Settings can hide
 it in the cockpit) and the driver never hide anything here, so the set is on the safe side.
 
@@ -174,6 +175,15 @@ def main():
         hit[ir] = np.linalg.norm(loc - e, axis=1) < dist[ir] - 3e-3
         vis[np.flatnonzero(q)[~hit]] = True
     R, RNo = R[vis], RNo[vis]
+    # Keep a caster-only triangle unless every one of its sampled shadow
+    # rays is also blocked by visible, non-detachable bodywork.
+    fixed = ~behind
+    for i, (name, _, _) in enumerate(occ):
+        if name in SPLIT:
+            sl = slice(off[i], off[i + 1])
+            fixed[sl] &= wing_region(V[T[sl]].astype(np.float32))[0] == 0
+    solid = trimesh.Trimesh(V, T[seen & fixed], process=False)
+    blockers = RayMeshIntersector(solid, scale_to_box=False)
     cast = np.zeros(nt, bool); ndir = 0
     for el in (5, 10, 16, 24, 33, 44, 57, 72, 87):
         for az in np.arange(0, 360, 12 if el < 60 else 30):
@@ -181,7 +191,16 @@ def main():
             L = np.array([np.sin(a) * np.cos(e), np.sin(e), np.cos(a) * np.cos(e)])
             lit = ~(((RNo * L).sum(1)) <= 0.02)  # (nan normals, the driver box: always)
             Q = R[lit]
-            h = rm.intersects_first(Q + L * 2e-3, np.broadcast_to(L, Q.shape).copy()); cast[h[h >= 0]] = True; ndir += 1
+            origins = Q + L * 2e-3
+            directions = np.broadcast_to(L, Q.shape).copy()
+            h = rm.intersects_first(origins, directions)
+            hits = np.flatnonzero(h >= 0)
+            candidates = hits[fixed[h[hits]] & ~seen[h[hits]]]
+            if len(candidates):
+                redundant = blockers.intersects_any(origins[candidates], directions[candidates])
+                h[candidates[redundant]] = -1
+            cast[h[h >= 0]] = True
+            ndir += 1
     print('self-shadow casters (%d sun directions, %d receiver points the eye sees): %d, of them not seen: %d (%.0f s)'
           % (ndir, len(R), cast.sum(), (cast & ~seen).sum(), time.time() - t0), flush=True)
 
@@ -196,6 +215,7 @@ def main():
         d = picture(e, np.radians(rng.uniform(-12, 12)), np.radians(rng.uniform(-8, 4)))
         h = rm.intersects_first(np.broadcast_to(e, d.shape).copy(), d); h = h[h >= 0]
         tot += len(h); bad += (~seen[h]).sum()
+        seen[h] = True  # include extra slivers found by these views
     print('check, 96 new eyes x 302k pixels: %d of %d car pixels land on a triangle not kept (%.4f%%)' % (bad, tot, 100.0 * bad / max(tot, 1)), flush=True)
     # 4) the file's parts as the game draws them: CarModel.SplitWings cuts paint / carbon / white into the rest of the car
     # ("carbon") and up to five wing pieces ("carbon_dmg1" ..), each keeping the file's triangle order, by the centre of

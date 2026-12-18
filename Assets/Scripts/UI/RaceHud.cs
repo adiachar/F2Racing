@@ -565,6 +565,7 @@ public partial class GameManager
     readonly HudHold[] gapHold = HudHold.Make(40);
     void DrawTower()
     {
+        towerBottom = 0f;
         if (!hudTower || playground || rivals.Count == 0 || ordN == 0 || quali != null) return; // qualifying draws its own list (Qualifying.cs)
         float x = hudL, y = hudT, w = S(136), rh = S(15), hh = S(19);
         float bottom = tilt ? BrakeRect.y - S(8) : Screen.height - S(48);
@@ -587,6 +588,7 @@ public partial class GameManager
         }
         int breaks = 0; for (int k = 1; k < n; k++) if (showRanks[k - 1] != showRanks[k] - 1) breaks++;
         float rowsTop = y + hh + S(2), total = hh + S(4) + n * rh + breaks * S(5);
+        towerBottom = y + total; // the radar sits below it (Radar.cs)
 
         // panel and header: red lap tag, GAP / INT, chevron
         Glass(new Rect(x, y, w, total), 8f);
