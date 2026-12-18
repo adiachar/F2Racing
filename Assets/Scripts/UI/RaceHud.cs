@@ -415,7 +415,7 @@ public partial class GameManager
         hudFlagSeen = flagLap >= 0;
         // Overtake Mode armed at a detection point (not in a car without a battery: no OVERTAKE button there)
         if (car.otArmed && !otBannerSeen && car.cfg.ersPower > 0) Banner("OVERTAKE AVAILABLE", "TAP OVERTAKE  ·  +0.5 MJ", HudPurple);
-        else if (car.otArmed && !otBannerSeen && classIdx > 0) Banner("DRS AVAILABLE", "THE WING OPENS FLAT OUT ON THE STRAIGHT", HudCyan); // DrsTick
+        else if (car.otArmed && !otBannerSeen && classIdx > 0) Banner("DRS AVAILABLE", "THE WING OPENS IN THE DRS ZONE", HudCyan); // DrsTick
         otBannerSeen = car.otArmed;
 
         // yellow flag: a stopped car up to 400 m ahead of you
@@ -985,8 +985,9 @@ public partial class GameManager
     {
         if (classIdx <= 0 || car == null) return;
         bool drsRace = raceLaps > 0 && quali == null;
-        OvertakeRule.Drs(car, drsRace, dt);
-        for (int i = 0; i < rivals.Count; i++) OvertakeRule.Drs(rivals[i].car, drsRace, dt);
+        if (otRule == null) { OvertakeRule.Drs(car, drsRace, dt); for (int i = 0; i < rivals.Count; i++) OvertakeRule.Drs(rivals[i].car, drsRace, dt); return; }
+        otRule.DrsIn(car, drsRace, dt);   // (Dec 18: only inside the circuit's DRS zones in a race)
+        for (int i = 0; i < rivals.Count; i++) otRule.DrsIn(rivals[i].car, drsRace, dt);
     }
 
     // once a frame, before the physics steps (Update): the two buttons into the player's car
