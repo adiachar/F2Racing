@@ -35,8 +35,19 @@ public partial class GameManager
     // inside the physics loop, after every 240 Hz step (GameManager.Update): a pose every RecSteps steps, the cars' state
     // at that exact moment of the race. (Poses taken once a frame landed 33-67 ms apart as the frame times wobbled
     // while the replay plays them 50 ms apart: the cars sped up and slowed down, the "lag" in the replay video, Adi Dec 13.)
+    // A room's race (GameManagerOnline.cs, Dec 18): its grid waits for every racer's phone (up to 30 s) with the race
+    // clock held at 0, so the recording starts once the room's start sequence runs (the replay and its video began with
+    // the cars standing still that long); the other phones' cars are placed once a frame after the physics, so each pose
+    // is carried forward to the step's own moment, as the AI rivals' are (they were up to a frame old: a shaky friend).
+    const double RoomRecFrom = 0.25; // s of race clock: past what one frame's steps add while the clock is held
+    int recFrame = -1; double recT0;  // the frame of the last step, and the race time the other phones' cars were placed at
     void RecordStep()
     {
+        if (online)
+        {
+            if (raceTime < RoomRecFrom) { recStep = 0; return; }
+            if (Time.frameCount != recFrame) { recFrame = Time.frameCount; recT0 = simTime - H; }
+        }
         if (++recStep < RecSteps) return;
         recStep = 0;
         if (!tape.Room()) return;
@@ -50,7 +61,7 @@ public partial class GameManager
         for (int i = 0; i < rivals.Count && i + 1 < tape.Cars; i++)
         {
             // a rival stepped at 120 Hz far from the player can be a step old: carried forward to the same moment (as drawn)
-            var c = rivals[i].car; double b = RivalBehind(i), ch = System.Math.Cos(c.heading), sh = System.Math.Sin(c.heading);
+            var c = rivals[i].car; double b = RivalIsNet(i) ? simTime - recT0 : RivalBehind(i), ch = System.Math.Cos(c.heading), sh = System.Math.Sin(c.heading);
             tape.Car(i + 1, (float)(c.x + (c.vx * ch - c.vy * sh) * b), (float)(c.y + (c.vx * sh + c.vy * ch) * b), (float)(c.heading + c.r * b), (float)c.delta, rivalSpin[i], c.brake > 0.05);
             tape.CarSound(i + 1, (float)c.rpm, c.gear, (float)c.throttle);
         }
