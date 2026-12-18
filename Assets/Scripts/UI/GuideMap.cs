@@ -64,6 +64,39 @@ public static class GuideMap
         if (!Ready) return false;
         float ix = sx + (cx - size * 0.5f - vx) * s, iy = sy - (cz + size * 0.5f - vz) * s, iw = size * s;
         Quad(tileTex[0], new Rect(ix, iy, iw, iw), clip);
+        bool pending = DrawSharp(clip, ix, iy, iw, s);
+        // the square's edges fade into the panel (no hard border where the land ends)
+        if (fadeL == null) MakeFades();
+        float fw = iw * 0.09f;
+        Quad(fadeL, new Rect(ix, iy, fw, iw), clip, true); Quad(fadeR, new Rect(ix + iw - fw, iy, fw, iw), clip, true);
+        Quad(fadeT, new Rect(ix, iy, iw, fw), clip, true); Quad(fadeB, new Rect(ix, iy + iw - fw, iw, fw), clip, true);
+        return pending;
+    }
+
+    static Texture2D fadeL, fadeR, fadeT, fadeB;
+    static void MakeFades()
+    {
+        Color c = UiKit.Chip;
+        Texture2D F(int w, int h, bool alongX, bool flip)
+        {
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
+            int n = alongX ? w : h;
+            for (int i = 0; i < n; i++)
+            {
+                float u = i / (n - 1f); if (flip) u = 1f - u;
+                float a = 1f - u * u * (3f - 2f * u);   // (opaque at the edge, smooth to clear)
+                var px = new Color(c.r, c.g, c.b, a);
+                if (alongX) t.SetPixel(i, 0, px); else t.SetPixel(0, i, px);
+            }
+            t.Apply(false, true);
+            return t;
+        }
+        fadeL = F(64, 1, true, false); fadeR = F(64, 1, true, true);
+        fadeT = F(1, 64, false, true); fadeB = F(1, 64, false, false);   // (texture rows go up: the top strip is opaque at its top row)
+    }
+
+    static bool DrawSharp(Rect clip, float ix, float iy, float iw, float s)
+    {
         // the sharpest level this zoom needs (its texels no bigger than ~1.2 screen px)
         int k = 0;
         while (k < levelN.Length - 1 && levelN[k] * 1024f / size < s * 0.85f) k++;
@@ -100,13 +133,13 @@ public static class GuideMap
     }
 
     // the part of a tile inside the clip, with its texture coordinates (v up)
-    static void Quad(Texture2D t, Rect tr, Rect clip)
+    static void Quad(Texture2D t, Rect tr, Rect clip, bool blend = false)
     {
         float x0 = Mathf.Max(tr.xMin, clip.xMin), x1 = Mathf.Min(tr.xMax, clip.xMax);
         float y0 = Mathf.Max(tr.yMin, clip.yMin), y1 = Mathf.Min(tr.yMax, clip.yMax);
         if (x1 <= x0 || y1 <= y0) return;
         float u0 = (x0 - tr.xMin) / tr.width, u1 = (x1 - tr.xMin) / tr.width;
         float v0 = (tr.yMax - y1) / tr.height, v1 = (tr.yMax - y0) / tr.height;
-        GUI.DrawTextureWithTexCoords(new Rect(x0, y0, x1 - x0, y1 - y0), t, new Rect(u0, v0, u1 - u0, v1 - v0), false);
+        GUI.DrawTextureWithTexCoords(new Rect(x0, y0, x1 - x0, y1 - y0), t, new Rect(u0, v0, u1 - u0, v1 - v0), blend);
     }
 }
