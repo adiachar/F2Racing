@@ -470,10 +470,15 @@ public partial class GameManager : MonoBehaviour
     // their touch zones (GasRect / BrakeRect: the drawn pedal plus a margin, so a thumb that lands a little off still
     // presses it; the two zones never overlap). The pedal travel is measured on the drawn pedal (PedalAmount).
     const float PedalLift = 35; // layout units (~9% of the screen height): the pedals sit above the bottom edge so thumbs reach them (Adi, Nov 28)
-    Rect GasDraw => new Rect(Screen.width - S(74), Screen.height - S(146 + PedalLift), S(60), S(130));
-    Rect BrakeDraw => tilt ? new Rect(S(14), Screen.height - S(146 + PedalLift), S(72), S(130)) : new Rect(Screen.width - S(148), Screen.height - S(96 + PedalLift), S(66), S(80));
+    // ...0: the default places; GasDraw / BrakeDraw: moved and sized by the player's layout (Settings > Customize HUD, HudEditor.cs)
+    Rect GasDraw0 => new Rect(Screen.width - S(74), Screen.height - S(146 + PedalLift), S(60), S(130));
+    Rect BrakeDraw0 => tilt ? new Rect(S(14), Screen.height - S(146 + PedalLift), S(72), S(130)) : new Rect(Screen.width - S(148), Screen.height - S(96 + PedalLift), S(66), S(80));
+    Rect GasDraw => Lay(LayGas, GasDraw0);
+    Rect BrakeDraw => Lay(LayBrake, BrakeDraw0);
     Rect GasRect => PedalZone(GasDraw, tilt ? 16 : 4, 14);
     Rect BrakeRect => tilt ? PedalZone(BrakeDraw, 14, 16) : PedalZone(BrakeDraw, 16, 4);
+    Rect GasRect0 => PedalZone(GasDraw0, tilt ? 16 : 4, 14);
+    Rect BrakeRect0 => tilt ? PedalZone(BrakeDraw0, 14, 16) : PedalZone(BrakeDraw0, 16, 4);
     Rect PedalZone(Rect d, float left, float right) => new Rect(d.x - S(left), d.y - S(16), d.width + S(left + right), d.height + S(32));
     float S(float v) => v * UiKit.K; // layout units match the web version (390 px tall landscape phone)
 
@@ -495,7 +500,7 @@ public partial class GameManager : MonoBehaviour
             }
             if (t.fingerId == gasFinger) { if (!ended) { gasT = gasMode == 1 ? 1f : PedalAmount(GasDraw, p); gasSeen = true; } continue; }
             if (t.fingerId == brakeFinger) { if (!ended) { brkT = brakeMode == 1 ? 1f : PedalAmount(BrakeDraw, p, 1.5f); brakeSeen = true; } continue; }
-            if (!tilt && p.x < Screen.width * 0.42f && p.y > S(60))
+            if (!tilt && (wheelSteer ? WheelZone(t.fingerId, p) : p.x < Screen.width * 0.42f && p.y > S(60)))
             {
                 if (wheelSteer) { if (WheelTouch(t.fingerId, p, t.phase == TouchPhase.Began, ended)) { steerFinger = t.fingerId; steerHeld = true; } continue; } // GameManagerWheel.cs
                 if (t.phase == TouchPhase.Began || steerFinger < 0) { steerFinger = t.fingerId; steerAnchorX = p.x; }
@@ -789,6 +794,7 @@ public partial class GameManager : MonoBehaviour
         float dt = Mathf.Min(Time.deltaTime, 0.1f);
         RaceRecorder.Tick(recRaces, RecLive); Downloads.Tick(); TapeKeep(); // race videos: Record races films the race live (RaceRecorder.cs); Downloads: a replay saved as a video, frame by frame (GameManagerVideo.cs, VideoExport.cs), paused in a race; the race's recording is deleted when the results are left; idle = a few tests
         if (replaying || exporting) { ReplayStep(dt); if (flashT > 0) flashT -= dt; return; } // the race is over: only the recording moves (also under the menus while a video saves there)
+        if (hudEdit) { if (Input.GetKeyDown(KeyCode.Escape)) HudEditDone(); return; } // Customize HUD: nothing reads the touches but the editor (HudEditor.cs)
         if (Paused || PostFreeze) dt = 0; // the settings menu and the front end pause the game; PostFreeze: the post-race film holds the race (PostRace.cs)
         if (hitT > 0) hitT -= dt;
         LookBackInput(); // the LOOK BACK button / key (GameManagerLookBack.cs), before ReadInput: its finger never steers
@@ -1455,7 +1461,7 @@ public partial class GameManager : MonoBehaviour
 
     // ---------------------------------------------------------------- front end (MenuUI.cs): start menu, loading, results
     MenuUI ui; int raceLaps; int lineFor = -1; // raceLaps 0 = free practice (no rivals, no finish)
-    bool Paused => (menuOpen && !online) || (ui != null && ui.Showing) || (shotFreeze && !shotRun); // shotFreeze: screenshot mode (DebugShots.cs); shotRun: its film=race runs the race (ShotRaceFilm.cs)
+    bool Paused => hudEdit || (menuOpen && !online) || (ui != null && ui.Showing) || (shotFreeze && !shotRun); // shotFreeze: screenshot mode (DebugShots.cs); shotRun: its film=race runs the race (ShotRaceFilm.cs)
 
     // called once the menu's "Loading…" frame is on screen: build the chosen circuit and start the session
 
@@ -1514,7 +1520,7 @@ public partial class GameManager : MonoBehaviour
     {
         UiKit.Refresh();
         var et = Event.current.type; bool hud = !menuOpen && !ui.Showing;
-        if (hud && !replaying && et != EventType.Repaint && et != EventType.MouseDown && et != EventType.MouseUp) return; // the race HUD reacts to nothing else: every steering-thumb move was a full HUD pass (the replay's seek bar is dragged)
+        if (hud && !replaying && !hudEdit && et != EventType.Repaint && et != EventType.MouseDown && et != EventType.MouseUp) return; // the race HUD reacts to nothing else: every steering-thumb move was a full HUD pass (the replay's seek bar is dragged)
         if (hud && PerfLab.HudOff) return;
         bool recClean = (recRaces && this.recClean && RaceRecorder.LiveRecording) || RaceRecorder.ShotClean;
         if (hud && recClean && !replaying && et == EventType.Repaint) return; // Record races, Recorded HUD: Hide: nothing drawn; the taps still land (RaceRecorder.cs)
@@ -1545,6 +1551,7 @@ public partial class GameManager : MonoBehaviour
         if (ShotsHideHud) return; // screenshot mode: clean frames (DebugShots.cs)
         if (SpecGui()) return; // watching a room's race: the tower and the views instead of the driver's HUD (GameManagerOnline.cs)
         HudInit(); HudLayout();
+        if (hudEdit && !replaying) HudEditBegin(); // Customize HUD: its touches first, the race dimmed (HudEditor.cs)
         if (replaying) { ReplayGui(); return; } // replay: the time, the seek bar and its buttons, nothing else (GameManagerReplay.cs)
         DrawQualiHud(); // qualifying clock and live timing (Qualifying.cs)
         float speed = (float)System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
@@ -1571,6 +1578,7 @@ public partial class GameManager : MonoBehaviour
         if (Time.realtimeSinceStartup < 8f)
             UiKit.Text(new Rect(hudL, hudB - S(86), Mathf.Max(S(120), Screen.width * 0.5f - S(140) - hudL), S(30)), CarModel.Credit, UiKit.Regular, 5.8f, new Color(1f, 1f, 1f, 0.55f), TextAnchor.LowerLeft, true);
         FormHud(); // the formation lap: banner, hint, skip, the dip at its end (GameManagerFormation.cs)
+        if (hudEdit) HudEditDraw(); // Customize HUD: the frames, handles and the bar (HudEditor.cs)
     }
 
     // top right, left of the race card: settings, camera, restart (round glass icons) and the BOX pill in a race
