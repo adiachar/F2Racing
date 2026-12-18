@@ -191,7 +191,7 @@ The car physics took weeks to calibrate against real 2026 F1 data, and the owner
    - TV cams behind fences.
    - Resolution-setting cleanup.
 5. Trackside fill: maybe add more detail closer to the track. Monza and Monaco were skipped because they are already full.
-6. Later: the code restructure (`ARCHITECTURE-PLAN.md`), URP (paused on branch `urp`), real engine sounds, multiplayer (later; Photon free tier), replacing the SF-26-replica car model before release (its CC-BY credit names a real brand), renaming the app and repo.
+6. Later: the code restructure (`ARCHITECTURE-PLAN.md`), URP (paused on branch `urp`), real engine sounds, multiplayer (later; Photon free tier), reviewing the RG-01 adaptation before release (retain Tyler_Dave’s CC BY 4.0 credit for the SF-26 source), renaming the app and repo.
 
 ## 6. Working rhythm that worked
 

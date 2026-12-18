@@ -918,6 +918,107 @@ if (args.Length > 0 && args[0] == "deadtyre")
     return;
 }
 
+if (args.Length > 0 && args[0] == "easydrive")
+{
+    // Adi, Dec 18: a new player (all assists High: TC, Steering assist, Braking assist; Steering at speed Off) who holds
+    // the throttle all the time and never brakes. The game's input path, copied: braking assist High (GameManagerSettings
+    // .AssistBrake: the line's speed 0.3 s ahead x 1.02, full at 4 m/s over; gas 0 while it brakes), the pedal ramps,
+    // TC High, the thumb through PlayerSteer.Grip (AssistGrip). The "player" steers by eye at the racing line (pure
+    // pursuit 5 m + 0.3 s ahead, 0.1 s hands; LOOKV, HANDS) and never brakes; the steering assist's eased countersteer and
+    // easy driving's gas (PlayerThrottle.Easy) and 10 % braking margin (BK) as in the game. 3 laps: wheels off the road (s),
+    // spins, lap times. OLD=1: as before Dec 18 (margin 1.02, no easy gas: 19 of 27 races spun); GRIP=0: the raw lock,
+    // BRAKE=0: no braking assist, AST=0: no steering assist; EDSPIN=1 / EDDBG=1 EDT0=t: where it goes off / a trace.
+    double LOOKV = double.Parse(Environment.GetEnvironmentVariable("LOOKV") ?? "0.3", CultureInfo.InvariantCulture), HANDS = double.Parse(Environment.GetEnvironmentVariable("HANDS") ?? "0.1", CultureInfo.InvariantCulture);
+    double SLIDE = double.Parse(Environment.GetEnvironmentVariable("SLIDE") ?? "0", CultureInfo.InvariantCulture), CAP = double.Parse(Environment.GetEnvironmentVariable("CAP") ?? "0", CultureInfo.InvariantCulture);
+    double EDT0 = double.Parse(Environment.GetEnvironmentVariable("EDT0") ?? "0", CultureInfo.InvariantCulture);
+    double BK = double.Parse(Environment.GetEnvironmentVariable("BK") ?? (Environment.GetEnvironmentVariable("OLD") == "1" ? "1.02" : "0.90"), CultureInfo.InvariantCulture);
+    double BREL = double.Parse(Environment.GetEnvironmentVariable("BREL") ?? "0", CultureInfo.InvariantCulture); bool AST = Environment.GetEnvironmentVariable("AST") != "0"; bool EASYGAS = Environment.GetEnvironmentVariable("OLD") != "1";
+    bool useGrip = Environment.GetEnvironmentVariable("GRIP") != "0", useBrake = Environment.GetEnvironmentVariable("BRAKE") != "0";
+    string[] ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monza,suzuka,monaco,hungaroring,spa").Split(',');
+    foreach (int cls in (Environment.GetEnvironmentVariable("CLS") ?? "0,1,2").Split(',').Select(int.Parse))
+    foreach (string id in ids)
+    {
+        var def = FormulaSim.Circuits.All.FirstOrDefault(d => d.id == id); if (def == null) continue;
+        var t = def.Build(); int N = t.N;
+        var lc = CarConfig.ForClass(cls); lc.clA *= 0.36; lc.clAX *= 0.36; var line = RacingLine.Compute(t, lc);
+        var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.tc = TcMode.High; c.abs = true; c.fuel = false;
+        c.steerSpeed = 30; c.steerReturn = 18; c.speedSens = 0;
+        var car = new FormulaCar(c); var hands = new PlayerSteer.Hands();
+        int i0 = N - 30; var p0 = t.pts[i0]; car.x = p0.x; car.y = p0.y; car.heading = Math.Atan2(p0.ty, p0.tx); car.vx = 20; car.gear = 2;
+        double tt = 0, offT = 0, steerIn = 0, pedalB = 0, pedalG = 0, lapStart = double.NaN, maxBeta = 0; int idx = i0, laps = 0, spins = 0; bool spun = false, wasOff = false;
+        var lapT = new List<double>(); double frame = 0, aCs = 0;
+        CarInput inp = new CarInput(0, 0, 0);
+        while (laps < 3 && tt < 900)
+        {
+            var nr = t.Nearest(car.x, car.y, idx); int prev = idx; idx = nr.idx;
+            if (prev > N * 0.8 && idx < N * 0.2) { if (!double.IsNaN(lapStart)) { lapT.Add(tt - lapStart); laps++; } lapStart = tt; }
+            double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+            bool offNow = Math.Abs(nr.lateral) > t.HalfWidth(idx) + 0.9;
+            if (offNow) { if (!wasOff && Environment.GetEnvironmentVariable("EDSPIN") == "1") Console.WriteLine($"    off t {tt:F1} idx {idx} v {v * 3.6:F0} line {line.speed[idx] * 3.6:F0} lat {nr.lateral:F1} line {line.off[idx]:F1} beta {Math.Atan2(car.vy, Math.Max(Math.Abs(car.vx), 1)) * 57.3:F0} thr {inp.throttle:F2} brk {inp.brake:F2} in {inp.steer:F2}"); offT += H; }
+            wasOff = offNow;
+            double beta0 = Math.Abs(Math.Atan2(car.vy, Math.Max(Math.Abs(car.vx), 1))); double beta = beta0; maxBeta = Math.Max(maxBeta, beta);
+            if (beta > 0.35 && v > 5) { if (!spun) { spins++; if (Environment.GetEnvironmentVariable("EDSPIN") == "1") Console.WriteLine($"    spin t {tt:F1} idx {idx} v {v * 3.6:F0} line {line.speed[idx] * 3.6:F0} lat {nr.lateral:F1}/{t.HalfWidth(idx):F1} thr {inp.throttle:F2} brk {inp.brake:F2} in {inp.steer:F2} surf {car.wType[2]}"); } spun = true; } else if (beta < 0.1) spun = false;
+            frame += H;
+            if (frame >= 1.0 / 60) // the game's input, once a frame
+            {
+                double dt = frame; frame = 0;
+                // the player's eye: the racing line 0.6 s ahead
+                int ahead = (idx + Math.Max(1, (int)((5 + LOOKV * v) / t.ds))) % N; var pa = t.pts[ahead];
+                double tx = pa.x + pa.nx * line.off[ahead], ty = pa.y + pa.ny * line.off[ahead];
+                double dx = tx - car.x, dy = ty - car.y, ch = Math.Cos(car.heading), sh = Math.Sin(car.heading);
+                double lx = dx * ch + dy * sh, ly = -dx * sh + dy * ch, ld2 = lx * lx + ly * ly;
+                double want = Math.Atan(c.wheelbase * 2 * ly / Math.Max(1, ld2)); // + = left
+                // the thumb that puts the wheels at that angle (a player learns his car's steering): raw = a share of the
+                // full lock; with the grip mapping, the input whose mapped angle it is (bisection, a full thumb at most)
+                double full = c.maxLockDeg * Math.PI / 180, thumb;
+                if (!useGrip) thumb = Math.Clamp(-want / full, -1, 1);
+                else
+                {
+                    double lo = -1, hi = 1; // input + = right = wheel angle -: decreasing in s
+                    var tmp = new PlayerSteer.Hands();
+                    for (int it = 0; it < 14; it++)
+                    {
+                        double mid = 0.5 * (lo + hi);
+                        tmp.slow = hands.slow; tmp.heldL = hands.heldL; tmp.heldR = hands.heldR; tmp.heldA = hands.heldA; tmp.hold = hands.hold; tmp.cs = hands.cs; tmp.sPrev = hands.sPrev; tmp.side = hands.side;
+                        if (-PlayerSteer.Grip(car, mid, tmp, H) * full > want) lo = mid; else hi = mid;
+                    }
+                    thumb = 0.5 * (lo + hi);
+                }
+                steerIn += (thumb - steerIn) * Math.Min(1, dt / HANDS);
+                // steering assist High with easy driving (GameManagerSettings.AssistSteer): countersteer, eased
+                double stIn = steerIn;
+                if (AST && v >= 8)
+                {
+                    double bb = Math.Atan2(car.vy, Math.Max(Math.Abs(car.vx), 1)), over = Math.Sign(bb) * Math.Max(0, Math.Abs(bb) - 0.04);
+                    double tgt = Math.Clamp(over / 0.10, -1, 1) * 0.7 * Math.Clamp((v - 8) / 10, 0, 1);
+                    aCs += (tgt - aCs) * Math.Min(1, dt * 7); stIn = Math.Clamp(steerIn - aCs, -1, 1);
+                }
+                // braking assist High (AssistBrake)
+                float auto = 0;
+                if (useBrake && car.vx >= 8)
+                {
+                    int ah = (int)(car.vx * 0.3 / t.ds); double vt = double.MaxValue;
+                    for (int k = 0; k <= ah; k++) vt = Math.Min(vt, line.speed[(idx + k) % N]);
+                    vt *= BK; auto = (float)Math.Clamp((car.vx - vt) / 4.0, 0, 1);
+                    if (BREL > 0) { double bb = Math.Abs(Math.Atan2(car.vy, Math.Max(Math.Abs(car.vx), 1))); auto *= (float)Math.Clamp(1 - (bb - 0.04) / BREL, 0, 1); }
+                }
+                double gasT = auto > 0.05f ? 0 : 1, brkT = auto;
+                if (SLIDE > 0) gasT = PlayerThrottle.Apply((float)gasT, TcMode.High, true, (float)SLIDE, 0, car.alphaR);
+                if (CAP > 0 && car.vx > 8) { double vc = line.speed[idx] * CAP; if (car.vx > vc) gasT = Math.Min(gasT, Math.Max(0, 1 - (car.vx - vc) / 2)); }
+                pedalG = gasT > pedalG ? Math.Min(gasT, pedalG + 12 * dt) : Math.Max(gasT, pedalG - 10 * dt);
+                pedalB = brkT > pedalB ? Math.Min(brkT, pedalB + 8 * dt) : Math.Max(brkT, pedalB - 12 * dt);
+                inp = new CarInput(stIn, EASYGAS ? PlayerThrottle.Easy((float)pedalG, car.alphaR) : pedalG, pedalB);
+            }
+            double s = useGrip ? PlayerSteer.Grip(car, inp.steer, hands, H) : inp.steer;
+            WheelContact.Update(t, line, car, idx, nr.lateral, 1);
+            if (Environment.GetEnvironmentVariable("EDDBG") == "1" && ((int)(tt / H)) % 24 == 0 && tt > EDT0 && tt < EDT0 + 3) Console.WriteLine($"    t {tt:F1} v {v * 3.6:F0} lat {nr.lateral:F1} line {line.off[idx]:F1} beta {beta0 * 57.3:F0} in {inp.steer:F2} s {s:F2} thr {inp.throttle:F2} brk {inp.brake:F2} line v {line.speed[idx] * 3.6:F0} gL {-PlayerSteer.Grip(car, -1) * c.maxLockDeg:F1} gR {-PlayerSteer.Grip(car, 1) * c.maxLockDeg:F1} delta {car.delta * 57.3:F1} r {car.r * 57.3:F1}");
+            car.Step(new CarInput(s, inp.throttle, inp.brake), H); tt += H;
+        }
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {id,-12} laps {string.Join(" / ", lapT.Select(x => x.ToString("F1")))} (ideal {line.lapTime:F1}), wheels off {offT:F1} s, spins {spins}, max slide {maxBeta * 180 / Math.PI:F0} deg");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "wearsides")
 {
     // left / right tyre wear (FormulaCar.WearOf): 3 AI laps of each circuit; a clockwise circuit (mostly right-handers)

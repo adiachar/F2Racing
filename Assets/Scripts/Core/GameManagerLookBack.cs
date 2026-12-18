@@ -138,6 +138,7 @@ public partial class GameManager
         if (DebugShots.Get(q, "tilt", "0") == "1") tilt = true;
         if (DebugShots.Get(q, "hudedit", "0") == "1") { hudEdit = true; heSel = LayWheel; if (!layLoaded) LayLoad(); layX[LayWheel] = DebugShots.GetF(q, "laywx", 0f); layY[LayWheel] = DebugShots.GetF(q, "laywy", 0f); layS[LayWheel] = DebugShots.GetF(q, "layws", 1f); LayCheck(); } // Customize HUD (HudEditor.cs)
         if (DebugShots.Get(q, "wheel", "0") == "1") { tilt = false; wheelSteer = true; wheelShow = DebugShots.GetF(q, "wheelang", 0f); shotWheelHeld = wheelShow != 0f; } // the wheel steering (GameManagerWheel.cs), drawn at wheelang degrees
+        if (DebugShots.Get(q, "arrows", "0") == "1") { tilt = false; wheelSteer = false; arrowSteer = true; shotArrow = (int)DebugShots.GetF(q, "arrowside", 0f); } // arrow steering (GameManagerArrows.cs), arrowside=-1|1 drawn pressed
         shotSide = DebugShots.GetF(q, "side", 0f);
         shotTWear = DebugShots.GetF(q, "twear", -1f); shotTTemp = DebugShots.GetF(q, "ttemp", -1f);
         shotTSurf = DebugShots.GetF(q, "tsurf", 0f); shotTSide = DebugShots.GetF(q, "tside", 0f);

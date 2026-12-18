@@ -26,8 +26,8 @@ namespace F2Online
     public sealed class MpRoomsNet : IMpRooms
     {
         // phone -> room, room -> phone (rooms.ts)
-        public const int OpReady = 1, OpGhost = 2, OpChat = 3, OpKick = 4, OpStart = 5, OpFinish = 6, OpAgain = 7, OpPing = 8;
-        public const int OpState = 100, OpLine = 101, OpHistory = 102, OpNote = 103, OpGo = 104, OpPong = 108;
+        public const int OpReady = 1, OpGhost = 2, OpChat = 3, OpKick = 4, OpStart = 5, OpFinish = 6, OpAgain = 7, OpPing = 8, OpLoaded = 10;
+        public const int OpState = 100, OpLine = 101, OpHistory = 102, OpNote = 103, OpGo = 104, OpPong = 108, OpRetime = 109;
 
         readonly MpAccount account;
         readonly MpClient client;
@@ -131,7 +131,7 @@ namespace F2Online
         {
             Loading = true; Fire();
             if (watching) rt.Connect();
-            client.Rpc("mp_rooms", "{}", r =>
+            client.Rpc("mp_rooms", ProtoBody, r =>
             {
                 Loading = false;
                 if (!r.Ok || !MpJson.Bool(r.Json, "ok"))
@@ -211,10 +211,19 @@ namespace F2Online
             });
         }
 
+        // the room's racing code version: a room refuses a phone with another one ("version"), so drivers on different
+        // game builds don't race with mismatched tracks or car streams. Raise it when the stream, the room messages,
+        // the tracks or the race rules change in a way an older build can't follow.
+        public const int Proto = 1;
+        // what the room compares: Proto and a fingerprint of the game's circuits (MpUnity sets it from their outlines),
+        // so two builds whose tracks differ never share a room even if nobody raised Proto (Dec 18: a friend on an
+        // older build started away from the grid, his car placed on his build's version of the circuit)
+        public static int Version = Proto;
+        static string ProtoBody { get { return "{\"proto\":" + Version.ToString(CultureInfo.InvariantCulture) + "}"; } }
+
         static string JoinMeta(string code, bool watch)
         {
-            if (code.Length == 0 && !watch) return null;
-            var mw = new MpJson.W();
+            var mw = new MpJson.W().Add("proto", Version.ToString(CultureInfo.InvariantCulture));   // metadata values are strings
             if (code.Length > 0) mw.Add("code", code);
             if (watch) mw.Add("watch", "1");                // metadata values are strings
             return mw.Done();
@@ -240,7 +249,7 @@ namespace F2Online
         void Quick(string skip, Action<string> done)
         {
             int t = QuickTrack();
-            var w = new MpJson.W().Add("track", t).Add("tn", TrackNameOf(t)).Add("car", 0);
+            var w = new MpJson.W().Add("track", t).Add("tn", TrackNameOf(t)).Add("car", 0).Add("proto", Version);
             if (skip.Length > 0) w.Add("skip", skip);
             client.Rpc("mp_quick", w.Done(), r =>
             {
@@ -250,7 +259,7 @@ namespace F2Online
                 Enter(id, "", why =>
                 {
                     // filled just now, or a room this driver was removed from: once more, without it
-                    if ((why == "full" || why == "kicked") && skip.Length == 0) { Quick(id, done); return; }
+                    if ((why == "full" || why == "kicked" || why == "version") && skip.Length == 0) { Quick(id, done); return; }
                     done(why);
                 });
             });
@@ -261,7 +270,7 @@ namespace F2Online
         public void Create(MpRoomSettings s, Action<string> done)
         {
             var w = new MpJson.W().Add("name", s.Name ?? "").Add("track", s.Track).Add("tn", TrackNameOf(s.Track)).Add("laps", s.Laps)
-                .Add("car", s.CarClass).Add("max", s.Max).Add("priv", s.Private).Add("ghost", s.AllowGhost);
+                .Add("car", s.CarClass).Add("max", s.Max).Add("priv", s.Private).Add("ghost", s.AllowGhost).Add("proto", Version);
             client.Rpc("mp_room_create", w.Done(), r =>
             {
                 if (!r.Ok) { done(r.NoNet ? "net" : "x"); return; }
@@ -370,6 +379,10 @@ namespace F2Online
         }
 
         // phase 3's race reports the finish through this until the race server times races itself
+        // this phone has the race's track loaded and its car on the grid: the room starts the lights when every racer
+        // has said so (or after its wait, Server/nakama/src/rooms.ts ROOM_LOAD_WAIT_MS), and sends the new time (op 109)
+        public void Loaded() { Send(OpLoaded, "{}"); }
+
         public void Finish(double raceSeconds, bool dnf)
         {
             Send(OpFinish, dnf ? "{\"dnf\":1}" : "{\"ms\":" + ((long)Math.Round(raceSeconds * 1000)).ToString(CultureInfo.InvariantCulture) + "}");
@@ -437,6 +450,10 @@ namespace F2Online
                     Lobby.Phase = MpPhase.Racing;
                     Race.Begin(Go.Grid.Length, watchJoin ? -1 : Array.IndexOf(Go.Grid, account.PlayerId));
                     if (RaceGo != null) RaceGo();
+                    break;
+                case OpRetime:
+                    // the lights' new time (every racer is on the track): the same race, so Go stays the same object
+                    if (Go != null) { double at = MpJson.Num(j, "at", 0); if (at > 0) Go.AtUnixMs = at; }
                     break;
                 case OpPong:
                     double c = MpJson.Num(j, "c", -1);

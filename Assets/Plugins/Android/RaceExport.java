@@ -132,7 +132,8 @@ public final class RaceExport
         try
         {
             int i = inputIndex(codec, false);
-            int cap = codec.getInputBuffer(i).capacity();
+            ByteBuffer ib = codec.getInputBuffer(i);
+            int cap = ib != null ? ib.capacity() : w * h * 3 / 2;
             Image img = codec.getInputImage(i);   // (the buffer above is not used after this)
             if (img != null) fill(img);
             else
@@ -198,29 +199,37 @@ public final class RaceExport
         }
     }
 
-    // NV12 in buf -> the encoder's picture, whatever its strides (planar or semi-planar)
+    // NV12 in buf -> the encoder's picture, whatever its strides (planar or semi-planar). Each plane's buffer is a view
+    // that ends at that plane's own last pixel (an NV12 U plane stops one byte before the last V: MediaCodec's Image),
+    // and buf's limit is opened to the whole frame again before every read that is not inside a row's own limit.
+    // (Dec 18, Adi: "video not saved" on every save: the luma rows left buf's limit at the end of the luma, and the last
+    // V byte and the planar copy read past it: IndexOutOfBounds on the first frame on every phone. Tools/VideoFill tests
+    // this method on NV12, NV21 and I420 layouts with and without row padding.)
     static void fill(Image img)
     {
         Image.Plane[] p = img.getPlanes();
         ByteBuffer yb = p[0].getBuffer();
         int yr = p[0].getRowStride(), yp = p[0].getPixelStride();
+        buf.clear();
         if (yp == 1)
             for (int r = 0; r < h; r++) { buf.limit(r * w + w); buf.position(r * w); yb.position(r * yr); yb.put(buf); }
         else
             for (int r = 0; r < h; r++) for (int c = 0; c < w; c++) yb.put(r * yr + c * yp, buf.get(r * w + c));
+        buf.clear(); // (the whole frame readable again)
         ByteBuffer ub = p[1].getBuffer(), vb = p[2].getBuffer();
         int ur = p[1].getRowStride(), up = p[1].getPixelStride(), vr = p[2].getRowStride(), vp = p[2].getPixelStride();
         int cw = w / 2, ch = h / 2, base = w * h;
         if (chroma < 0)
         {
-            // NV12 in the encoder's memory (V one byte after U on every row): whole rows copy at once
+            // NV12 in the encoder's memory (V one byte after U on every row): whole rows copy at once. Two different
+            // probes, so a byte that happens to hold the first one can not pass for V sitting after U (NV21: U after V).
             chroma = 0;
             if (up == 2 && vp == 2 && ur == vr && ub.capacity() > 1 && vb.capacity() > 0)
             {
-                byte old = vb.get(0), probe = (byte) (old ^ 0x5A);
-                vb.put(0, probe);
-                if (ub.get(1) == probe) chroma = 1;
+                byte old = vb.get(0); boolean same = true;
+                for (int k = 0; k < 2 && same; k++) { byte probe = (byte) (old ^ (k == 0 ? 0x5A : 0xA5)); vb.put(0, probe); same = ub.get(1) == probe; }
                 vb.put(0, old);
+                if (same) chroma = 1;
             }
         }
         if (chroma == 1)
@@ -233,7 +242,8 @@ public final class RaceExport
                 buf.limit(base + r * w + n); buf.position(base + r * w);
                 ub.position(r * ur); ub.put(buf);
             }
-            vb.put((ch - 1) * vr + (cw - 1) * vp, buf.get(base + (ch - 1) * w + w - 1));
+            buf.clear();
+            vb.put((ch - 1) * vr + (cw - 1) * vp, buf.get(base + (ch - 1) * w + w - 1)); // the last V, outside the U plane's view
         }
         else
         {
