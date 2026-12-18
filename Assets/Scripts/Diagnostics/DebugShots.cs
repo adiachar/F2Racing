@@ -234,7 +234,9 @@ public partial class GameManager
 
     internal static int ShotCam(string name) { int i = System.Array.IndexOf(ShotCamNames, name); return i >= 0 ? i : 0; }
 
-    internal void ShotsStartSession() { ui.BeginLoading(false); }                      // a quick race: grid, rivals
+    internal void ShotsStartSession() { ui.BeginLoading(false); }
+    // a screenshot run of a race builds its world in Start, as before; a menu screenshot (menu=...) starts like the game
+    bool ShotsWorldAtBoot { get { var q = DebugShots.Query(); return q != null && DebugShots.Get(q, "shot", "0") == "1" && DebugShots.Get(q, "menu", "") == ""; } }                      // a quick race: grid, rivals
     internal bool ShotsSessionReady => ui != null && !ui.Showing && world != null && track != null && line != null && car != null;
     internal string ShotsTrackInfo => track == null ? "" : $"{MapNames[mapIdx]} length {track.length:0} m, {rivals.Count} rivals";
 

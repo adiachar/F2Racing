@@ -68,7 +68,10 @@ public partial class GameManager : MonoBehaviour
         FrameLog.Ensure(); // Settings > GRAPHICS > Performance graph (debug): only made when that is on
 
         CarModel.LowDetail = (gfxIdx == 0 ? 2 : gfxIdx) <= 1; // (already right while the cars are built; ApplyGraphics sets it again below)
-        LoadMap();
+        // (Adi, Dec 18: "the menus light") the menus never show the circuit: only its track data is made now, the world
+        // (meshes, textures, racing line, mini map) is built by StartSession's LoadMap when a session starts. Screenshot
+        // runs of a race (shot=1 without menu=) still build it here, as before.
+        if (ShotsWorldAtBoot) LoadMap(); else LoadTrackOnly();
         car = new FormulaCar(PlayerConfig());
         model = MakePlayerCar(WantFullCar(gfxIdx == 0 ? 2 : gfxIdx)) ?? CarModel.CreateFromAsset() ?? CarModel.Create(car.cfg.wheelbase, car.cfg.frontWeight, car.cfg.wheelRadius);
         model.SetLivery(Livery.Player[liveryIdx]);
@@ -98,6 +101,13 @@ public partial class GameManager : MonoBehaviour
     // weather changed (start menu or settings): sky, fog, sun, glare and the road / paint globals at once
     void ApplyWeather() { Weather.PushGlobals(); Sky.SetWeather(Weather.Wetness); if (car != null) FitPlayerSet(car.cfg, carSet); } // (a wet tyre's dry-track heat and wear: TyrePit.cs)
     int builtFor = -1; double wallAt = 1e9; float hitT; bool menuOpen, absOn = true;
+    // the start menu's circuit without its world: the track data only (ResetCar and the menu's map previews read it)
+    void LoadTrackOnly()
+    {
+        playground = mapIdx == PlaygroundIdx;
+        track = Circuits.All[playground ? 0 : mapIdx].Build();
+        builtFor = -1; // (StartSession's LoadMap builds the world)
+    }
     void LoadMap()
     {
         VideoHoldForRace(); // (a video saving under the menus stops before the world can change: GameManagerVideo.cs)
