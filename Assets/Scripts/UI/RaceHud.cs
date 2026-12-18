@@ -76,7 +76,7 @@ public partial class GameManager
         DrawRaceCard();
         if (form == null) DrawTower(); // (the formation lap keeps the grid order: no tower)
         DrawNameTags(); // driver names floating above the rivals' cars
-        DrawWheel(speed);
+        LayPush(LayDash, DashRect0); DrawWheel(speed); LayPop(); // the dash, moved / sized by the player's layout as a whole (HudEditor.cs)
         DrawErsButtons();
         DrawBanners();
         DrawTrainHud(); // practice: corner training pills and result (GameManagerTrain.cs)
@@ -806,11 +806,20 @@ public partial class GameManager
 
     // the dash's width in UI units: the tyre temperatures (DashTempW) at its left end, then speed, gear, battery, tyres
     internal const float DashW = 284f, DashTempW = 34f;
+    // the dash's default box
+    Rect DashRect0
+    {
+        get
+        {
+            bool temps = car != null && car.cfg.chassis && !double.IsNaN(car.tyreTF);
+            float dw = S(temps ? DashW : DashW - DashTempW), dh = S(52);
+            return new Rect(Mathf.Round(Screen.width * 0.5f - dw * 0.5f), Mathf.Round(hudB - dh), dw, dh);
+        }
+    }
     void DrawWheel(float speed)
     {
         bool temps = car.cfg.chassis && !double.IsNaN(car.tyreTF);   // no tyre temperatures (a car without them, or before the start): no empty column
-        float dw = S(temps ? DashW : DashW - DashTempW), dh = S(52);
-        var dash = new Rect(Mathf.Round(Screen.width * 0.5f - dw * 0.5f), Mathf.Round(hudB - dh), dw, dh);
+        var dash = DashRect0; float dw = dash.width, dh = dash.height;
         float dx = dash.x + (temps ? S(DashTempW) : 0f), dy = dash.y;   // dx: the left edge of speed, gear, battery and tyres
 
         // chips above: X-mode, slipstream, yellow flag, box
@@ -932,25 +941,28 @@ public partial class GameManager
     bool ErsButtonsShown => car != null && car.cfg.ersPower > 0 && !replaying && !menuOpen && (ui == null || !ui.Showing) && form == null; // (none on the formation lap)
     // Tilt steering: OVERTAKE and BOOST on the LEFT, just right of the brake pedal, so the right thumb never leaves the
     // gas (Adi). Touch steering (brake beside the gas on the right): OVERTAKE right of BOOST above the brake pedal.
-    Rect OvertakeRect
+    Rect OvertakeRect => Lay(LayOvertake, OvertakeRaw);
+    Rect BoostRect => Lay(LayBoost, BoostRaw);
+    // the default places (before the player's layout, HudEditor.cs)
+    Rect OvertakeRaw
     {
         get
         {
             float d = S(44);
             if (tilt)
             {
-                var b = BrakeRect;
+                var b = BrakeRect0;
                 return new Rect(Mathf.Round(b.xMax + S(10)), Mathf.Round(Screen.height - S(64) - d), d, d);
             }
-            float x = Mathf.Min(GasRect.x - S(10) - d, UiKit.Safe.xMax - S(8) - d);
-            return new Rect(Mathf.Round(x), Mathf.Round(Mathf.Max(UiKit.Safe.y + S(4), BrakeRect.y - S(6) - d)), d, d); // just above the brake's touch zone
+            float x = Mathf.Min(GasRect0.x - S(10) - d, UiKit.Safe.xMax - S(8) - d);
+            return new Rect(Mathf.Round(x), Mathf.Round(Mathf.Max(UiKit.Safe.y + S(4), BrakeRect0.y - S(6) - d)), d, d); // just above the brake's touch zone
         }
     }
-    Rect BoostRect
+    Rect BoostRaw
     {
         get
         {
-            var o = OvertakeRect;
+            var o = OvertakeRaw;
             return tilt ? new Rect(o.xMax + S(8), o.y, o.width, o.height) : new Rect(o.x - o.width - S(8), o.y, o.width, o.height);
         }
     }
