@@ -1487,6 +1487,7 @@ public partial class GameManager : MonoBehaviour
         SessionStarted(); // qualifying timing, team livery (Qualifying.cs)
         PracticeBegin(); // practice: lap records and the best lap's ghost (GameManagerPractice.cs)
         acc = 0; ui.page = MenuUI.Page.None;
+        SessionFade.Arm(ui); // the loading page stays over the first frames, then dissolves into the race (Adi, Dec 18)
         if (!online) PreRaceBegin(); // the pre-race intro (PreRace.cs), then the starting-tyres card (TyrePit.cs), then the formation lap, then the lights
     }
 
