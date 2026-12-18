@@ -795,7 +795,7 @@ public partial class GameManager : MonoBehaviour
         RaceRecorder.Tick(recRaces, RecLive); Downloads.Tick(); TapeKeep(); // race videos: Record races films the race live (RaceRecorder.cs); Downloads: a replay saved as a video, frame by frame (GameManagerVideo.cs, VideoExport.cs), paused in a race; the race's recording is deleted when the results are left; idle = a few tests
         if (replaying || exporting) { ReplayStep(dt); if (flashT > 0) flashT -= dt; return; } // the race is over: only the recording moves (also under the menus while a video saves there)
         if (hudEdit) { if (Input.GetKeyDown(KeyCode.Escape)) HudEditDone(); return; } // Customize HUD: nothing reads the touches but the editor (HudEditor.cs)
-        if (Paused || PostFreeze) dt = 0; // the settings menu and the front end pause the game; PostFreeze: the post-race film holds the race (PostRace.cs)
+        if (Paused || PostFreeze || PreTourFreeze) dt = 0; // the settings menu and the front end pause the game; PostFreeze: the post-race film holds the race (PostRace.cs); PreTourFreeze: the circuit tour before practice / qualifying (PreRace.cs)
         if (hitT > 0) hitT -= dt;
         LookBackInput(); // the LOOK BACK button / key (GameManagerLookBack.cs), before ReadInput: its finger never steers
         var input = ReadInput(dt);

@@ -45,6 +45,7 @@ public class PitGarage : MonoBehaviour
     // garage front, and the idle crews stay in. Built at the film's start (FilmPrepare), switched off outside it: a race
     // draws none of it. FilmOwnBay: the bay whose front crew the film plays itself (animated; -1 none).
     public static bool Film; public static int FilmOwnBay = -1;
+    public const float FilmFar = 420f; // m: the people drawn this far while Film (the whole pit lane from the drone shots; LOD 1 past 28 m)
     // the garages' inner half width (the detailed bay's walls at +-this, its trolleys and stacks against them): PitCrew puts
     // its garage mechanics at the trolleys by it
     internal static float BayHalfWidth = 3.92f;
@@ -231,6 +232,9 @@ public class PitGarage : MonoBehaviour
         var cam = Camera.main; if (cam == null) return;
         Vector3 cp = cam.transform.position; int ab = PitCrew.ActiveBay;
         float f2 = fineDist * fineDist;
+        // how far the people are drawn: the race-start film's drone and aerial shots see the whole pit lane, so there
+        // every team's crew is drawn out to FilmFar (Adi, Dec 18: "it feels like there is no people"); in a race as before
+        float crewR2 = Film ? FilmFar * FilmFar : 160f * 160f, staffR2 = Film ? FilmFar * FilmFar : 120f * 120f, filmR2 = Film ? FilmFar * FilmFar : 140f * 140f;
         for (int b = 0; b < gMf.Length; b++)
         {
             float d2 = (bayPos[b] - cp).sqrMagnitude;
@@ -239,17 +243,17 @@ public class PitGarage : MonoBehaviour
             if (cMf == null) continue;
             // the idle crew: hidden where the animated crew stands (a stop on, or waiting for a car), far away, or no team
             // (the race-start film, Film: every crew stays in its garage, at work)
-            int wc = team[b] && (Film || (b != ab && !PitOutClear)) && d2 < 160f * 160f ? (d2 < 28f * 28f ? 0 : 1) : -1;
+            int wc = team[b] && (Film || (b != ab && !PitOutClear)) && d2 < crewR2 ? (d2 < 28f * 28f ? 0 : 1) : -1;
             if (wc != cLod[b] && cMf[b] != null) { cLod[b] = wc; if (wc >= 0) cMf[b].sharedMesh = crewMesh[wc]; cMr[b].enabled = wc >= 0; }
             if (sMf[b] != null)
             {
-                int ws = team[b] && !anim[b] && d2 < 120f * 120f ? (d2 < 28f * 28f ? 0 : 1) : -1;
+                int ws = team[b] && !anim[b] && d2 < staffR2 ? (d2 < 28f * 28f ? 0 : 1) : -1;
                 if (ws != sLod[b]) { sLod[b] = ws; if (ws >= 0) sMf[b].sharedMesh = staffMesh[ws]; sMr[b].enabled = ws >= 0; }
             }
             // the film dressing: on in the race-start film only
             if (filmBuilt && eMr[b] != null)
             {
-                int wf = Film && team[b] && d2 < 140f * 140f ? (d2 < 28f * 28f ? 0 : 1) : -1;
+                int wf = Film && team[b] && d2 < filmR2 ? (d2 < 28f * 28f ? 0 : 1) : -1;
                 if (wf != fLod[b])
                 {
                     fLod[b] = wf; eMr[b].enabled = wf >= 0; iMr[b].enabled = wf >= 0;
