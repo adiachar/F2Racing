@@ -133,6 +133,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `kitBoot` | Int | PlayerKit.cs |
 | `tc` | Int | GameManager.cs, GameManagerSettings.cs |
 | `steerWheel` | Int | GameManager.cs (Steering = Wheel, GameManagerWheel.cs) |
+| `steerArrows` | Int | GameManager.cs (Steering = Arrows, GameManagerArrows.cs) |
 | `teamRadio` | Int | GameManagerSettings.cs, TeamRadio.cs |
 | `tilt` | Int | GameManager.cs |
 | `tiltDz` | Int | GameManagerSettings.cs |

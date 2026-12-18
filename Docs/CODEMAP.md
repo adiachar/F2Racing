@@ -60,6 +60,7 @@ the game loop: GameManager (a partial class; its other parts live with their fea
 - `GameManagerFormation.cs` (556) the formation lap before a race start (Settings > Race start: Full), another part of
 - `GameManagerLookBack.cs` (153) LOOK BACK (like GT / GRID): hold the button on the left of the screen to see behind, let go
 - `GameManagerWheel.cs` (100) the third steering style (Steering = Wheel): a faint F1 wheel bottom left, turned by a thumb on its side; its touch input and drawing
+- `GameManagerArrows.cs` (79) the fourth steering style (Steering = Arrows): hold LEFT / RIGHT arrow buttons bottom left; touch input, ramp and drawing
 - `GameManagerPerf.cs` (469) performance helpers, another part of GameManager (see Docs/PERFORMANCE.md):
 - `GameManagerPractice.cs` (153) Practice (the Play menu's Practice mode, and the free practice of the other modes): solo
 - `GameManagerProgress.cs` (471) driver progression and race rules in a race, another part of GameManager. Rules and

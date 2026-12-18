@@ -52,7 +52,7 @@ public partial class GameManager : MonoBehaviour
 
         MigrateSettings(); // new defaults, once (GameManagerSettings.cs)
         tc = (TcMode)PlayerPrefs.GetInt("tc", (int)TcMode.High);
-        tilt = PlayerPrefs.GetInt("tilt", 0) == 1; wheelSteer = !tilt && PlayerPrefs.GetInt("steerWheel", 0) == 1; invertTilt = PlayerPrefs.GetInt("tiltInv", 0) == 1;
+        tilt = PlayerPrefs.GetInt("tilt", 0) == 1; wheelSteer = !tilt && PlayerPrefs.GetInt("steerWheel", 0) == 1; arrowSteer = !tilt && !wheelSteer && PlayerPrefs.GetInt("steerArrows", 0) == 1; invertTilt = PlayerPrefs.GetInt("tiltInv", 0) == 1;
         mapIdx = Mathf.Clamp(PlayerPrefs.GetInt("map", 0), 0, MapNames.Length - 1); playground = mapIdx == PlaygroundIdx; camMode = Mathf.Clamp(PlayerPrefs.GetInt("cam", 0), 0, CamNames.Length - 1); sound = PlayerPrefs.GetInt("snd", 1) == 1; lineMode = Mathf.Clamp(PlayerPrefs.GetInt("lineMode", RacingLineView.Full), 0, 2); absOn = PlayerPrefs.GetInt("abs", 1) == 1; classIdx = Mathf.Clamp(PlayerPrefs.GetInt("class", 0), 0, CarConfig.ClassNames.Length - 1); compIdx = Mathf.Clamp(PlayerPrefs.GetInt("tyres", 0), 0, CompoundTable.Defs.Length - 1); gfxIdx = Mathf.Clamp(PlayerPrefs.GetInt("gfx", 0), 0, GfxNames.Length - 1);
         LoadSettings(); // everything the settings screen added (GameManagerSettings.cs)
         Weather.Load(); // before the world is built: the sky and fog are made for it
@@ -258,7 +258,7 @@ public partial class GameManager : MonoBehaviour
 
     void Save()
     {
-        PlayerPrefs.SetInt("tc", (int)tc); PlayerPrefs.SetInt("tilt", tilt ? 1 : 0); PlayerPrefs.SetInt("steerWheel", wheelSteer ? 1 : 0); PlayerPrefs.SetInt("tiltInv", invertTilt ? 1 : 0);
+        PlayerPrefs.SetInt("tc", (int)tc); PlayerPrefs.SetInt("tilt", tilt ? 1 : 0); PlayerPrefs.SetInt("steerWheel", wheelSteer ? 1 : 0); PlayerPrefs.SetInt("steerArrows", arrowSteer ? 1 : 0); PlayerPrefs.SetInt("tiltInv", invertTilt ? 1 : 0);
         PlayerPrefs.SetInt("map", mapIdx); PlayerPrefs.SetInt("cam", camMode); PlayerPrefs.SetInt("snd", sound ? 1 : 0); PlayerPrefs.SetInt("lineMode", lineMode); PlayerPrefs.SetInt("abs", absOn ? 1 : 0); PlayerPrefs.SetInt("class", classIdx); PlayerPrefs.SetInt("tyres", compIdx); PlayerPrefs.SetInt("gfx", gfxIdx); PlayerPrefs.SetInt("tiltSmooth", smoothIdx); PlayerPrefs.SetInt("speedSteer", speedSteerIdx); PlayerPrefs.SetInt("rivals", rivalIdx); PlayerPrefs.SetInt("diff", diffIdx); PlayerPrefs.SetInt("haptics", Haptics.enabled ? 1 : 0); PlayerPrefs.SetInt("livery", liveryIdx);
         PlayerPrefs.SetInt("tyreSet", tyreSet); Weather.Save();
         SaveSettings(); // also writes the old "bal", "tiltDz", "tiltRange" and "brakeBias" keys
@@ -485,7 +485,7 @@ public partial class GameManager : MonoBehaviour
     int gasFinger = -1, brakeFinger = -1;
     CarInput ReadInput(float dt)
     {
-        float gasT = 0, brkT = 0; bool steerHeld = false; bool gasSeen = false, brakeSeen = false;
+        float gasT = 0, brkT = 0; bool steerHeld = false; bool gasSeen = false, brakeSeen = false; int arrowSeen = 0; arrowTarget = 0f;
         for (int ti = 0, tn = Input.touchCount; ti < tn; ti++) // GetTouch: Input.touches allocates an array every frame
         {
             var t = Input.GetTouch(ti);
@@ -500,7 +500,8 @@ public partial class GameManager : MonoBehaviour
             }
             if (t.fingerId == gasFinger) { if (!ended) { gasT = gasMode == 1 ? 1f : PedalAmount(GasDraw, p); gasSeen = true; } continue; }
             if (t.fingerId == brakeFinger) { if (!ended) { brkT = brakeMode == 1 ? 1f : PedalAmount(BrakeDraw, p, 1.5f); brakeSeen = true; } continue; }
-            if (!tilt && (wheelSteer ? WheelZone(t.fingerId, p) : p.x < Screen.width * 0.42f && p.y > S(60)))
+            if (arrowSteer && ArrowTouch(t.fingerId, p, t.phase == TouchPhase.Began, ended)) { arrowSeen |= ArrowSlot(t.fingerId); continue; } // GameManagerArrows.cs
+            if (!tilt && !arrowSteer && (wheelSteer ? WheelZone(t.fingerId, p) : p.x < Screen.width * 0.42f && p.y > S(60)))
             {
                 if (wheelSteer) { if (WheelTouch(t.fingerId, p, t.phase == TouchPhase.Began, ended)) { steerFinger = t.fingerId; steerHeld = true; } continue; } // GameManagerWheel.cs
                 if (t.phase == TouchPhase.Began || steerFinger < 0) { steerFinger = t.fingerId; steerAnchorX = p.x; }
@@ -509,6 +510,7 @@ public partial class GameManager : MonoBehaviour
         }
         if (!gasSeen) gasFinger = -1;
         if (!brakeSeen) brakeFinger = -1;
+        if (arrowSteer) ArrowSeen(arrowSeen);
         if (!steerHeld) { steerFinger = -1; dragSteer = 0; if (wheelFinger >= 0) WheelRelease(); }
         // keyboard / editor
         float kSteer = (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A) ? 1 : 0);
@@ -523,6 +525,7 @@ public partial class GameManager : MonoBehaviour
         pedalGas = gasT > pedalGas ? Mathf.Min(gasT, pedalGas + 12 * dt) : Mathf.Max(gasT, pedalGas - 10 * dt);
         pedalBrake = brkT > pedalBrake ? Mathf.Min(brkT, pedalBrake + 8 * dt) : Mathf.Max(brkT, pedalBrake - 12 * dt);
         float steer = steerHeld ? dragSteer : kSteer;
+        if (arrowSteer) { float a = ArrowSteer(dt); if (kSteer == 0f) steer = a; } // the arrows ramp by themselves: no curve
         steerFromTilt = tilt && !steerHeld && kSteer == 0;
         if (steerFromTilt) steer = TiltSteer();            // its own smooth curve and soft full lock (TiltToSteer)
         else if (steerHeld) steer = ShapeSteer(steer);       // the keyboard is on/off: no curve
@@ -1573,6 +1576,7 @@ public partial class GameManager : MonoBehaviour
         Pedal(GasDraw, pedalGas, new Color(0.13f, 0.86f, 0.45f), "GAS");
         Pedal(BrakeDraw, pedalBrake, new Color(1f, 0.24f, 0.2f), "BRAKE");
         if (wheelSteer) DrawSteerWheel(); // GameManagerWheel.cs
+        else if (arrowSteer) DrawSteerArrows(); // GameManagerArrows.cs
         else if (!tilt) DrawSteerHint();
 
         if (Time.realtimeSinceStartup < 8f)
