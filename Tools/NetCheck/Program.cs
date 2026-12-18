@@ -631,6 +631,12 @@ static class Program
         Ok("moves on smoothly", q2.X > q1.X + 15 && q2.X < q1.X + 35 && Math.Abs(q2.Y - 5) < 0.01 && q2.Lap == 1, q1.X.ToString("0.0") + " -> " + q2.X.ToString("0.0"));
         MpCar none;
         Ok("own car not drawn", !a.Rooms.Race.Pose(0, a.Rooms.Now, out none));
+        // the lights wait for both phones' tracks (up to 30 s), then come 10 s after the last one is in
+        double waitA = a.Rooms.LocalTime(a.Rooms.Go.AtUnixMs) - a.Rooms.Now;
+        Ok("lights wait for loading", waitA > 25 && waitA < 41, waitA.ToString("0.0"));
+        double atBefore = a.Rooms.Go.AtUnixMs;
+        a.Rooms.Loaded(); b.Rooms.Loaded();
+        Ok("lights moved up once both loaded", RoomPump(() => a.Rooms.Go.AtUnixMs < atBefore && b.Rooms.Go.AtUnixMs == a.Rooms.Go.AtUnixMs, 5, all));
         double lightsA = a.Rooms.LocalTime(a.Rooms.Go.AtUnixMs), lightsB = b.Rooms.LocalTime(b.Rooms.Go.AtUnixMs);
         Ok("room clock known, lights in the future", !double.IsNaN(lightsA) && !double.IsNaN(lightsB) && lightsA - a.Rooms.Now > -10 && lightsA - a.Rooms.Now < 14,
             (lightsA - a.Rooms.Now).ToString("0.000") + " " + (lightsB - b.Rooms.Now).ToString("0.000"));

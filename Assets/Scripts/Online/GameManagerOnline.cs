@@ -19,7 +19,9 @@ public partial class GameManager
     bool mpGoPending;                    // GO came: start the session at the next frame
     int[] rivalNet = new int[0];         // rival k -> slot in the race stream (-1: an AI car)
     bool[] rivalGhost = new bool[0];     // rival k races as a ghost (no contact)
-    bool mpGhostMe, mpFinishSent, mpBackToRoom;
+    bool mpGhostMe, mpAnyGhost, mpFinishSent, mpBackToRoom, mpLoadedSent;
+    double mpAtSeen;                     // the lights time mpLightsLocal was worked out from (the room may move it: op 109)
+    const float NetGhostLook = 0.6f;     // how see-through a ghost racer is (0 solid .. 1)
     double mpLightsLocal = double.NaN;   // lights out on MpRoomsNet.Now's clock
     MpCar mpOut;
 
@@ -55,7 +57,7 @@ public partial class GameManager
     {
         raceLaps = Mathf.Max(1, mpGo.Laps);
         sessionMode = MenuUI.ModeQuick; qualiSession = false; quali = null; raceField = null; gridSlotOverride = -1; pendingGrid = false;
-        mpFinishSent = false; mpBackToRoom = false;
+        mpFinishSent = false; mpBackToRoom = false; mpLoadedSent = false;
         mpGhostMe = System.Array.IndexOf(mpGo.Ghosts, Mp.Account.PlayerId) >= 0;
     }
 
@@ -65,7 +67,7 @@ public partial class GameManager
     System.Collections.Generic.List<DriverProfile> OnlineField(int count)
     {
         var field = new System.Collections.Generic.List<DriverProfile>(count);
-        rivalNet = new int[count]; rivalGhost = new bool[count];
+        rivalNet = new int[count]; rivalGhost = new bool[count]; mpAnyGhost = false;
         int me = mpSpec ? count : mpNet.Race.MySlot;   // a viewer: every racer is a rival
         for (int k = 0; k < count; k++)
         {
@@ -75,6 +77,7 @@ public partial class GameManager
             field.Add(new DriverProfile { name = RacerName(pid), team = look.team, pace = 0.9, consistency = 0.9, aggression = 0.5, r = look.r, g = look.g, b = look.b });
             rivalNet[k] = slot;
             rivalGhost[k] = System.Array.IndexOf(mpGo.Ghosts, pid) >= 0;
+            if (rivalGhost[k]) mpAnyGhost = true;
         }
         return field;
     }
@@ -106,7 +109,9 @@ public partial class GameManager
         if (mpNet.Go != mpGo) { OnlineEnd(); return; }       // the room left the race (closed, or this player removed)
         double now = mpNet.Now;
         // before lights out the race clock follows the room's: raceTime 0 is Countdown before the lights
-        if (double.IsNaN(mpLightsLocal)) mpLightsLocal = mpNet.LocalTime(mpGo.AtUnixMs);
+        if (double.IsNaN(mpLightsLocal) || mpGo.AtUnixMs != mpAtSeen) { mpAtSeen = mpGo.AtUnixMs; mpLightsLocal = mpNet.LocalTime(mpGo.AtUnixMs); }
+        // the track is loaded and the car on the grid: tell the room once (the lights wait for every racer)
+        if (!mpLoadedSent && !mpSpec && track != null) { mpLoadedSent = true; mpNet.Loaded(); }
         if (!double.IsNaN(mpLightsLocal) && raceTime < Countdown)
             raceTime = System.Math.Min(Countdown, System.Math.Max(0, now - (mpLightsLocal - Countdown)));
         var race = mpNet.Race;
@@ -121,6 +126,11 @@ public partial class GameManager
             d.idx = near.idx; d.lateral = near.lateral;
             d.lap = c.Lap; d.progress = c.Progress;
         }
+        // a ghost (the room's ghost option): drawn see-through, as it touches nobody (the same look as a penalty
+        // rejoin, CarGhost.cs), from the grid on so the look's shaders are ready before the lights
+        if (mpGhostMe || mpAnyGhost)
+            for (int i = 0; i < rivals.Count && i < rivalNet.Length; i++)
+                if (rivalNet[i] >= 0 && (mpGhostMe || rivalGhost[i]) && !(i < rvOn.Length && rvOn[i])) RvLook(i, NetGhostLook);
         if (mpSpec) { SpecFrame(); return; }
         // this phone's car
         if (raceTime < 0.5) return;
@@ -153,7 +163,8 @@ public partial class GameManager
         if (!online) return;
         if (mpSpec && model != null) model.gameObject.SetActive(true);
         if (mpSpec && mpCamSave >= 0) camMode = mpCamSave;
-        online = false; mpSpec = false; mpTagFocus = -1; mpCamSave = -1; mpGo = null; rivalNet = new int[0]; rivalGhost = new bool[0]; mpLightsLocal = double.NaN;
+        if (mpGhostMe || mpAnyGhost) for (int i = 0; i < rivalNet.Length; i++) if (rivalNet[i] >= 0) RvLook(i, 0f);   // solid again
+        online = false; mpSpec = false; mpTagFocus = -1; mpCamSave = -1; mpGo = null; rivalNet = new int[0]; rivalGhost = new bool[0]; mpAnyGhost = false; mpLightsLocal = double.NaN;
         if (mpNet != null && mpNet.Lobby != null) MpScreens.ShowRoom();
         mpNet = null;
     }
