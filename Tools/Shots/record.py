@@ -45,7 +45,7 @@ def frame(i,src):
 def log(msg):
  s=msg.text.strip()
  if s.startswith('DATA '): data[int(s.split()[1])]=s.splitlines()[0]
- elif s.startswith('WAVE '): waves[int(s.split()[1])]=base64.b64decode(s.split()[2])
+ elif s.startswith('WAVE '): return
  elif s.startswith(('CYCLE ','CHOSEN ')):
   with (out/(name+'.log')).open('a') as file: print(s.splitlines()[0],file=file)
   print(s.splitlines()[0],flush=True)
@@ -63,9 +63,9 @@ with sync_playwright() as p:
  page.on('pageerror',lambda e:print(str(e)[:300],flush=True))
  page.expose_function('recordFrame',frame)
  page.goto(url,wait_until='domcontentloaded')
- while len(shots)<n and time.monotonic()-start<(1800 if shots else 240):
+ while len(shots)<n and time.monotonic()-start<(1800 if shots else 540):
   page.wait_for_timeout(500)
-  if page.title().startswith(('SHOT_ERROR','SHOT_DONE')):break
+  if page.title().startswith("SHOT_ERROR"):break
  page.wait_for_timeout(400)
  print(page.title(),len(shots),len(data),len(waves),flush=True)
  b.close()

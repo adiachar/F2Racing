@@ -13,7 +13,7 @@ jobs:
       max-parallel: 12
       fail-fast: false
       matrix:
-        scene: [tow,tail,visor,dive,bend,kerb,snap,slide,flick,catch,box,pack,hero,cockpit,wet,packshot,pitlane,drive]
+        scene: [tow,tail,visor,dive,bend,kerb,snap,slide,flick,catch,box,pack]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
