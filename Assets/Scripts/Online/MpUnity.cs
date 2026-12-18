@@ -76,9 +76,9 @@ public static class Mp
     {
         var all = FormulaSim.Circuits.All;
         int n = 0;
-        for (int i = 0; i < all.Length; i++) if (all[i].style != FormulaSim.CircuitStyle.Test) n++;
+        for (int i = 0; i < all.Length; i++) if (!MenuUI.Retired(i)) n++;
         int k = UnityEngine.Random.Range(0, Mathf.Max(1, n));
-        for (int i = 0; i < all.Length; i++) if (all[i].style != FormulaSim.CircuitStyle.Test && k-- == 0) return i;
+        for (int i = 0; i < all.Length; i++) if (!MenuUI.Retired(i) && k-- == 0) return i;
         return 0;
     }
 

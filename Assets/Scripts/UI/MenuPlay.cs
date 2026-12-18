@@ -57,7 +57,7 @@ public sealed partial class MenuUI
         var f = Masthead(UiKit.NavPlay);
         bool champ = mode == ModeChampionship;
         if (champ && step > StepSetup) step = StepSetup;   // (the career has no Car & team step: its contract page)
-        if (!champ && step > StepCircuit && MapLocked(map)) { if (mapOrder == null) BuildOrder(); map = mapOrder[0]; } // a locked circuit never starts
+        if (!champ && (Retired(map) || (step > StepCircuit && MapLocked(map)))) { if (mapOrder == null) BuildOrder(); map = mapOrder[0]; } // a removed or locked circuit never starts
         menuCls = cls;
         StepIndicator(f.x0, f.top - U(10), champ);
 
@@ -275,11 +275,12 @@ public sealed partial class MenuUI
 
     void BuildOrder()
     {
-        int n = mapNames.Length;
-        mapOrder = new int[n]; int k = 0;
-        for (int i = 0; i < n; i++) if (i != playgroundIdx && i < Circuits.All.Length && Circuits.All[i].style != CircuitStyle.Test) mapOrder[k++] = i;
+        int n = mapNames.Length, m = 0;
+        for (int i = 0; i < n; i++) if (!Retired(i)) m++;
+        mapOrder = new int[m]; int k = 0;
+        for (int i = 0; i < n; i++) if (i != playgroundIdx && i < Circuits.All.Length && !Retired(i) && Circuits.All[i].style != CircuitStyle.Test) mapOrder[k++] = i;
         realCount = k;
-        for (int i = 0; i < n; i++) if (i != playgroundIdx && (i >= Circuits.All.Length || Circuits.All[i].style == CircuitStyle.Test)) mapOrder[k++] = i;
+        for (int i = 0; i < n; i++) if (i != playgroundIdx && !Retired(i) && (i >= Circuits.All.Length || Circuits.All[i].style == CircuitStyle.Test)) mapOrder[k++] = i;
         if (playgroundIdx >= 0 && playgroundIdx < n) mapOrder[k++] = playgroundIdx;
     }
     // (Adi, Dec 18) map locks: below level 5 only the first 3 circuits of the cycle can be raced (the playground stays open);
@@ -294,6 +295,9 @@ public sealed partial class MenuUI
         if (mapOrder == null) BuildOrder();
         return System.Array.IndexOf(mapOrder, m) >= OpenMaps;
     }
+    // (Adi, Dec 18: "remove the test track, we don't need that") circuits no player sees: the old Test track and any
+    // test-style circuit. They stay in Circuits.All (its order is the AI tuning table's and the saves'), only unlisted.
+    public static bool Retired(int i) => i >= 0 && i < Circuits.All.Length && (Circuits.All[i].id == "test" || Circuits.All[i].style == CircuitStyle.Test);
     int MapStep(int map, int d)
     {
         int n = mapOrder.Length, pos = System.Array.IndexOf(mapOrder, map);
