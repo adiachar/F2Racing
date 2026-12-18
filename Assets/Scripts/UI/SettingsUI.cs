@@ -345,8 +345,13 @@ public sealed class SettingsUI
         UiKit.PushAlpha(ent);
 
         // ---- tabs: the black pill, the chosen one a red pill that slides
-        int nTab = UiKit.PillTabs(new Rect(f.x0, tabsTop, 0f, tabH), tabNames, tab, tabSize, true, false, KeyTabHl);
-        if (nTab != tab) { tab = nTab; resetArmedTab = -1; UiKit.Mark(KeyTabSwitch); }
+        // (Dec 18, Adi) from the menu a section page shows only its own name: the overview's tiles switch sections
+        if (inRace)
+        {
+            int nTab = UiKit.PillTabs(new Rect(f.x0, tabsTop, 0f, tabH), tabNames, tab, tabSize, true, false, KeyTabHl);
+            if (nTab != tab) { tab = nTab; resetArmedTab = -1; UiKit.Mark(KeyTabSwitch); }
+        }
+        else UiKit.Text(new Rect(f.x0, tabsTop, f.w, tabH), tabNames[tab], UiKit.Heavy, 17f, UiKit.Fg, TextAnchor.MiddleLeft);
 
         // ---- rows (a scrolling list); they slide in after a tab switch
         if (tab != tabAtStart) { cur = tabs[tab]; shown = 0; foreach (var it in cur.items) if (it.hidden == null || !it.hidden()) shown++; maxScroll = Mathf.Max(0, TotalH(cur) - listH); scroll[tab] = Mathf.Clamp(scroll[tab], 0, maxScroll); }
