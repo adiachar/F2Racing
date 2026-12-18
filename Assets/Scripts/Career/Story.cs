@@ -107,9 +107,9 @@ public static class Story
     // ------------------------------------------------------------ before a round
     static readonly string[] RoundTitle =
     {
-        "Ise Bay. Your first race.", "Porto Reale. No room for mistakes.", "Vallès. Nowhere to hide.", "Murtal. A short lap, long straights.",
-        "Old Airfield. Fast, cold, flat out.", "Ardennes. Teo's favourite.", "Danube Valley. Tight, hot, relentless.", "North Sea. Banked corners, orange smoke.",
-        "Parco. Nothing but speed.", "Hill Country. The last round.",
+        "Thunder Hills. Your first race.", "Marina. No room for mistakes.", "Red Sun. Nowhere to hide.", "Alpine Ring. A short lap, long straights.",
+        "Airfield. Fast, cold, flat out.", "Greenwood. Teo's favourite.", "Gold Valley. Tight, hot, relentless.", "Sand Dunes. Banked corners, orange smoke.",
+        "Parkside. Nothing but speed.", "Red Hill. The last round.",
     };
     static readonly string[] RoundBody =
     {
@@ -131,11 +131,11 @@ public static class Story
         if (r == 0 && d.seasonNo > 1) l.Add(SeasonStart());
         string kicker = "Round " + (r + 1) + " of " + Season.Rounds + "  ·  " + Season.GpNames[r] + "  ·  " + Season.TierNames[Season.Tier] + " tier";
         string title = RoundTitle[r], body = Fill(RoundBody[r]);
-        if (r == 0 && d.seasonNo > 1) { title = "Ise Bay. A new season starts here."; body = "Lena's orders: start the way you mean to finish."; }
+        if (r == 0 && d.seasonNo > 1) { title = "Thunder Hills. A new season starts here."; body = "Lena's orders: start the way you mean to finish."; }
         if (r == Season.Rounds - 1 && Career.TitleFight())
         {
             var st = Season.Standings(); int gap = d.points[st[0]] - d.points[0];
-            title = "Hill Country. Everything comes down to this.";
+            title = "Red Hill. Everything comes down to this.";
             body = gap <= 0 ? "You lead the championship. One race. Teo's helmet is in the garage." : gap + " points behind. One race. Teo's helmet is in the garage.";
         }
         l.Add(C(kicker, title, body, Figures[r]));
@@ -143,14 +143,14 @@ public static class Story
         switch (r)
         {
             case 0: l.Add(Msg(StoryCard.Boss, "Clean race, clean car. The rest will come.")); break;
-            case 1: l.Add(Rival(v ? "Porto Reale forgives nobody. Teo knew that. Be patient, and the walls stay away." : "Nice helmet. My dad has a photo of the man who wore it.")); break;
+            case 1: l.Add(Rival(v ? "Marina forgives nobody. Teo knew that. Be patient, and the walls stay away." : "Nice helmet. My dad has a photo of the man who wore it.")); break;
             case 2: l.Add(Msg(StoryCard.Mia, "Grandpa's café has your poster up now. The baker says it's crooked. It's not.")); break;
             case 3: l.Add(Msg(StoryCard.Boss, "New parts, same plan: learn, improve, bring both cars home.")); break;
             case 4: l.Add(Rival(v ? "Fast is a start. Fast every lap, that is a champion." : "Dad says rookies learn the hard way. We're both rookies. Race you clean on Sunday?")); break;
             case 5: l.Add(Memory("A memory", Q("Flat through the dip and up the hill, kid. Your heart lifts before the car does."), "Teo, the first time he showed you an onboard lap of the Ardennes.")); break;
             case 6: l.Add(MateSays("Saturday decides it here. I'll give you my tow in qualifying. Then we bring both cars home.")); break;
             case 7: l.Add(Msg(StoryCard.Mia, "My teacher said I can do my project on you. I'm calling it ‘The Promise’.")); break;
-            case 8: l.Add(Rival(v ? "Teo was fearless here. I hope he taught you that too." : "Parco is all slipstream. Want to trade tows in qualifying?")); break;
+            case 8: l.Add(Rival(v ? "Teo was fearless here. I hope he taught you that too." : "Parkside is all slipstream. Want to trade tows in qualifying?")); break;
             default: l.Add(Msg(StoryCard.Mia, "Whatever happens, Grandpa would be proud. (But WIN.)")); break;
         }
         if (d.goalsFor != r) Career.FreezeGoals();
