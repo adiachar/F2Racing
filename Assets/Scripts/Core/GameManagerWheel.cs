@@ -23,7 +23,8 @@ public partial class GameManager
     Texture wheelTex;
 
     // the wheel's box: bottom left, clear of the dash (4:3 screens: it shrinks)
-    Rect WheelRect
+    Rect WheelRect => Lay(LayWheel, WheelRect0);
+    Rect WheelRect0
     {
         get
         {
@@ -37,7 +38,7 @@ public partial class GameManager
     // ReadInput: a touch in the steering zone while Steering = Wheel; returns true while it steers
     bool WheelTouch(int finger, Vector2 p, bool began, bool ended)
     {
-        if (began || wheelFinger < 0) { wheelFinger = finger; wheelGrab = false; }
+        if (finger != wheelFinger && (began || wheelFinger < 0)) { wheelFinger = finger; wheelGrab = false; }
         if (finger != wheelFinger || ended) return false;
         var c = WheelRect.center; float dx = p.x - c.x, dy = c.y - p.y;
         if (dx * dx + dy * dy > S(14) * S(14))
@@ -52,6 +53,14 @@ public partial class GameManager
         float eff = Mathf.Abs(wheelAng) <= WheelDead ? 0f : wheelAng - Mathf.Sign(wheelAng) * WheelDead;
         dragSteer = Mathf.Clamp(eff / (WheelFull - WheelDead) * steerGain, -1f, 1f);
         return true;
+    }
+    // a touch for the wheel: one that starts within its full-turn circle (a little larger), wherever the player put it;
+    // a finger already on it keeps steering wherever it slides
+    bool WheelZone(int finger, Vector2 p)
+    {
+        if (finger == wheelFinger) return true;
+        var r = WheelRect; float rad = r.width * 0.62f;
+        return (p - r.center).sqrMagnitude < rad * rad;
     }
     void WheelRelease() { wheelFinger = -1; wheelGrab = false; wheelAng = 0f; }
 

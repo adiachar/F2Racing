@@ -36,14 +36,15 @@ public partial class GameManager
     bool LookBackAllowed => car != null && model != null && !replaying && !menuOpen && (ui == null || !ui.Showing) && camMode != TvMode && post == null;
     bool LookBackShown => LookBackAllowed && LookBackBtn && form == null && !ShotsHideHud;
 
-    Rect LookBackRect
+    Rect LookBackRect => Lay(LayLook, LookBackRaw);
+    Rect LookBackRaw
     {
         get
         {
             float d = S(40);
             if (tilt)
             {
-                var o = OvertakeRect; // tilt: OVERTAKE right of the brake, BOOST S(8) right of it
+                var o = OvertakeRaw; // tilt: OVERTAKE right of the brake, BOOST S(8) right of it
                 float cx = o.xMax + S(4);
                 return new Rect(Mathf.Round(cx - d * 0.5f), Mathf.Round(o.y - S(14) - d), d, d);
             }
@@ -135,6 +136,7 @@ public partial class GameManager
         string m = DebugShots.Get(q, "map", "").ToLowerInvariant();
         if (m == "both") mapModeCache = MapBoth; else if (m == "radar") mapModeCache = MapRadar; else if (m == "full" || m == "track") mapModeCache = MapFull; else if (m == "off") mapModeCache = MapOff;
         if (DebugShots.Get(q, "tilt", "0") == "1") tilt = true;
+        if (DebugShots.Get(q, "hudedit", "0") == "1") { hudEdit = true; heSel = LayWheel; if (!layLoaded) LayLoad(); layX[LayWheel] = DebugShots.GetF(q, "laywx", 0f); layY[LayWheel] = DebugShots.GetF(q, "laywy", 0f); layS[LayWheel] = DebugShots.GetF(q, "layws", 1f); LayCheck(); } // Customize HUD (HudEditor.cs)
         if (DebugShots.Get(q, "wheel", "0") == "1") { tilt = false; wheelSteer = true; wheelShow = DebugShots.GetF(q, "wheelang", 0f); shotWheelHeld = wheelShow != 0f; } // the wheel steering (GameManagerWheel.cs), drawn at wheelang degrees
         shotSide = DebugShots.GetF(q, "side", 0f);
         shotTWear = DebugShots.GetF(q, "twear", -1f); shotTTemp = DebugShots.GetF(q, "ttemp", -1f);
