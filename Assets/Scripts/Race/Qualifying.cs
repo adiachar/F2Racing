@@ -4,6 +4,7 @@
 //    garage, out again; the last run times its flying lap to start just before the flag. A lap's time is the
 //    driver's own AI speed profile at this circuit (RacingLine.SpeedProfile with his pace, as AiDriver builds it)
 //    with a spread from his consistency, a rare mistake (slow or deleted lap) and track evolution through the session.
+//  * The player starts on a flying lap (QualiFlyingStart): at speed 700-1500 m before the line, timed from the line.
 //  * Chequered flag: a lap started before it still counts (the player's too). "END" fast-forwards the session.
 //  * Weekend flow: Qualifying -> results -> race from that grid; or skip qualifying and start from the menu's grid
 //    position (rivals ordered by pace). Championship rounds use the whole season field (Season.cs); a career race
@@ -234,6 +235,32 @@ public partial class GameManager
             rivals[k].Place(i, line.off[i], System.Math.Min(line.speed[i], 22));
         }
         rivalReact.Clear(); for (int k = 0; k < n; k++) rivalReact.Add(0); // rolling already: no start reaction
+    }
+
+    // ResetCar: qualifying starts with a flying lap (Adi, Dec 18: "the car should feel like it had already done one lap
+    // and is giving me control, far behind the line; starting from zero near the line wastes the first lap"). The car
+    // is put on the racing line 700-1500 m before the timing line, on a straight where the line accelerates, already
+    // at the line's speed there (x0.95) in the matching gear. Only the car's starting state is set: its physics and the
+    // rules are unchanged, and the lap is timed from the first crossing of the line as before. false: not qualifying.
+    const double QualiRunIn = 700, QualiRunInMax = 1500;
+    bool QualiFlyingStart()
+    {
+        if (!qualiSession || track == null || line == null || line.N != track.N) return false;
+        int N = track.N, back = Mathf.Max(1, (int)(QualiRunIn / track.ds)), max = Mathf.Min(N / 2, (int)(QualiRunInMax / track.ds));
+        int at = (N - back) % N;
+        for (int k = back; k <= max; k++)
+        {
+            int i = (N - k) % N; bool ok = true;
+            // a straight: the line accelerates here and for the next ~120 m, with little curvature
+            for (int j = 0; j * track.ds < 120 && ok; j++) { int q = (i + j) % N; ok = line.phase[q] > 0 && System.Math.Abs(line.curv[q]) < 0.004; }
+            if (ok) { at = i; break; }
+        }
+        var p = track.pts[at]; double off = line.off[at];
+        car.x = p.x + p.nx * off; car.y = p.y + p.ny * off; car.heading = System.Math.Atan2(p.ty, p.tx);
+        float v = (float)(line.speed[at] * 0.95);
+        car.vx = v; car.vy = 0; car.r = 0; car.gear = NetGear(car, v); car.wR = double.NaN;
+        Flash("Flying lap  ·  the timing starts at the line");
+        return true;
     }
 
     // ChooseGridSlot: the slot qualifying gave the player (-1 = the menu's choice)
