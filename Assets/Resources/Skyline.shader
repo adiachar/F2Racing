@@ -48,12 +48,13 @@ Shader "F2/Skyline"
             {
                 float4 vertex : POSITION;
                 float4 land : TEXCOORD0;
-                float3 info : TEXCOORD1;
+                float4 info : TEXCOORD1; // w = the share under forest (the canopy below)
             };
             struct v2f
             {
                 float4 pos : SV_POSITION;
                 half4 col : COLOR0;
+                float4 can : TEXCOORD0; // the canopy: xyz = direction scaled to ~0.12 degree crowns, w = its strength (forest x clear air)
             };
 
             v2f vert (appdata v)
@@ -90,12 +91,25 @@ Shader "F2/Skyline"
                 float3 fogc = unity_FogColor.rgb;
                 float3 c = fogc * lerp(float3(1.0, 1.0, 1.0), v.land.rgb * _Tint.rgb, vis);
                 o.col = half4(F2Grade((half3)c), (half)v.land.a);
+                // the canopy (Adi, Dec 19: the far mountains dense with trees): only where the land is forest, fading with
+                // the haze (vis) and from the air
+                o.can = float4(v.vertex.xyz * float3(2900.0, 2600.0, 2900.0), v.info.w * vis * (1.0 - air));
                 return o;
             }
 
             half4 frag (v2f i) : SV_Target
             {
-                return i.col;
+                // crowns: light tops and dark gaps from a few crossed sines of the view direction (no texture, no compare);
+                // the bearing runs along x and z, so one of the two terms always varies round the ring
+                float3 p = i.can.xyz;
+                float crown = sin(p.x + p.z * 0.37) * sin(p.y + 0.6 * sin(p.z * 0.61 - p.x * 0.29)) + 0.55 * sin((p.z - p.x) * 1.73 + p.y * 1.31);
+                // (fades out where a crown would be under ~4 pixels: a small screen or a wide view would only shimmer)
+                float k = i.can.w * saturate(2.2 - 1.2 * fwidth(p.x + p.y + p.z));
+                half4 c = i.col;
+                c.rgb *= (half)(1.0 + k * 0.16 * crown);
+                // a ragged treetop crest: the feather (alpha 0 above the crest .. 1 at it) cut by the crowns
+                c.a = (half)saturate((float)c.a + k * (0.45 * crown - 0.1) * (1.0 - (float)c.a) * 2.0 * saturate((float)c.a * 4.0));
+                return c;
             }
             ENDCG
         }

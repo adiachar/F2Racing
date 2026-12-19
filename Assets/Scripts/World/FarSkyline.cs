@@ -57,6 +57,10 @@ public static class FarSkyline
     static Data cache; static string cacheId; static bool cacheSet;
     static Mesh mesh; static Material mat;
     public static int Triangles;             // of the last build (performance notes)
+    // Adi, Dec 19 ("are our far mountains dense with trees?"): the far woods a little darker and, in Skyline.shader, a
+    // canopy of crowns over them (light and shade at ~0.12 degree, fading into the haze) and a ragged treetop crest
+    // instead of a smooth ridge line. Same mesh and draw call; a few ALU on the band's sky pixels. Shots: farwood= canopy=
+    public static float FarWood = 0.82f, Canopy = 1f;
 
     // true when this circuit has skyline data (Environment.Backdrop then leaves its hill rings out on real terrain)
     public static bool Has(Track t) => Get(t) != null;
@@ -149,9 +153,9 @@ public static class FarSkyline
         int n = d.n;
 
         // per layer and bearing: crest / body colour multipliers and the effective haze distance
-        var crest = new Color[2 * n]; var body = new Color[2 * n]; var haze = new float[2 * n]; var ok = new bool[2 * n];
+        var crest = new Color[2 * n]; var body = new Color[2 * n]; var haze = new float[2 * n]; var ok = new bool[2 * n]; var wood = new float[2 * n];
         bool dry = id == "monaco" || id == "austin"; // (Catalunya: the Vallès hills and the Montseny are wooded green, Adi Dec 14)
-        Color forest = (dry ? L(0.36f, 0.38f, 0.29f) : L(0.20f, 0.27f, 0.19f)) * EnvTex.ForestDark; // (Adi, Dec 19: dense dark woods on the far mountains, as Real Racing 3)
+        Color forest = (dry ? L(0.36f, 0.38f, 0.29f) : L(0.20f, 0.27f, 0.19f)) * (EnvTex.ForestDark * FarWood); // (Adi, Dec 19: dense dark woods on the far mountains, as Real Racing 3)
         Color farm = dry ? L(0.50f, 0.46f, 0.36f) : L(0.33f, 0.36f, 0.24f);
         Color rock = dry ? L(0.62f, 0.60f, 0.55f) : L(0.50f, 0.48f, 0.45f);
         Color fog = FogRef.linear, snowV = Div(L(0.92f, 0.94f, 0.97f), fog);
@@ -170,6 +174,7 @@ public static class FarSkyline
                 rk = Mathf.Clamp01(rk + 0.15f * n2);
                 float low = (1f - SS(250f, 600f, h)) * (0.5f + 0.3f * n3); // low hills: farmland and woods
                 Color s = Color.Lerp(Color.Lerp(forest, farm, low), rock, rk) * (1f + 0.12f * n1);
+                wood[k] = (1f - low) * (1f - rk) * (1f - SS(2300f, 3000f, h)); // the share under forest: Skyline.shader's canopy
                 float a = brg * Mathf.Deg2Rad;
                 s *= 1f - sunK * (Mathf.Sin(a) * sunH.x + Mathf.Cos(a) * sunH.y);
                 float sn = SS(2300f, 3000f, h) * Mathf.Clamp01(0.6f + 0.4f * n3); // summer snow: the Alps' high peaks only
@@ -191,7 +196,7 @@ public static class FarSkyline
         int nv0 = n * (Rows + Rows - 1);
         var towers = Towers(d, Environment.Cur != null ? Environment.Cur.cities : null, fog);
         int nv = nv0 + towers.Count * 8;
-        var pos = new Vector3[nv]; var col = new Vector4[nv]; var hz = new Vector3[nv];
+        var pos = new Vector3[nv]; var col = new Vector4[nv]; var hz = new Vector4[nv];
         var rowsB = new float[Rows]; var fadeB = new float[] { 0f, 0f, 0f, 0.3f, 1f, 1f };
         var flat = new bool[2 * n];
         // no real terrain here (procedural land and hill rings): the land at the grid edge is not drawn, so the band's
@@ -226,7 +231,7 @@ public static class FarSkyline
                     Color c = r <= 1 ? crest[k] : body[k];
                     col[v] = new Vector4(c.r, c.g, c.b, r == 0 ? 0f : 1f);
                     // (the parallax distance: the ridge's for its rows, the grid edge's for the foot and the strip below)
-                    hz[v] = new Vector3(haze[k], 1f - (1f - fadeB[r]) * relief, coll || r > 3 ? d.d0[i] : Mathf.Max(d.dist[k], d.d0[i]));
+                    hz[v] = new Vector4(haze[k], 1f - (1f - fadeB[r]) * relief, coll || r > 3 ? d.d0[i] : Mathf.Max(d.dist[k], d.d0[i]), coll || r > 3 ? 0f : wood[k] * Canopy);
                 }
             }
         }
@@ -323,7 +328,7 @@ public static class FarSkyline
         list.Sort((a, b) => b.km.CompareTo(a.km)); // the farthest first
         return list;
     }
-    static void CityMesh(System.Collections.Generic.List<Tower> towers, int v0, Vector3[] pos, Vector4[] col, Vector3[] hz, System.Collections.Generic.List<int> tri)
+    static void CityMesh(System.Collections.Generic.List<Tower> towers, int v0, Vector3[] pos, Vector4[] col, Vector4[] hz, System.Collections.Generic.List<int> tri)
     {
         int v = v0;
         foreach (var tw in towers)
@@ -341,7 +346,7 @@ public static class FarSkyline
                 col[v] = col[v + 1] = new Vector4(lo.r, lo.g, lo.b, 1f); col[v + 2] = col[v + 3] = new Vector4(hi.r, hi.g, hi.b, 1f);
                 // (haze km, fade towards the haze colour: a little at the foot, the dust layer; parallax km)
                 // (a negative haze distance marks a city tower for the shader: it keeps some contrast from the air)
-                hz[v] = hz[v + 1] = new Vector3(-tw.km, part == 0 ? 0.3f : 0f, tw.km); hz[v + 2] = hz[v + 3] = new Vector3(-tw.km, 0f, tw.km);
+                hz[v] = hz[v + 1] = new Vector4(-tw.km, part == 0 ? 0.3f : 0f, tw.km, 0f); hz[v + 2] = hz[v + 3] = new Vector4(-tw.km, 0f, tw.km, 0f);
                 if (y1 > y0 && hw > 0f) { tri.Add(v); tri.Add(v + 2); tri.Add(v + 1); tri.Add(v + 1); tri.Add(v + 2); tri.Add(v + 3); }
                 v += 4;
             }
