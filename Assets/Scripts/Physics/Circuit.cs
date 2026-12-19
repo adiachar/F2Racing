@@ -145,6 +145,7 @@ namespace FormulaSim
             }
             RaisedKerbs(t);
             if (style != CircuitStyle.Parkland) return;
+            Sausages(t);
             // gravel traps on the outside of slower corners, from a little before the apex to well after it
             int before = (int)Math.Round(20 / t.ds), after = (int)Math.Round(90 / t.ds);
             for (int i = 0; i < N; i++)
@@ -201,6 +202,29 @@ namespace FormulaSim
             }
             for (int i = 0; i < N; i++) { if (t.kerbL[i] <= 0) rl[i] = 0; if (t.kerbR[i] <= 0) rr[i] = 0; }
             t.raiseL = rl; t.raiseR = rr;
+        }
+        // Sausage kerbs (Track.SausageLift): on the inside of every kerbed corner tighter than 45 m, from 20 m before
+        // its apex to 20 m after it (the apex: the tightest point within 40 m, the nearest of equals, as WorldBuilder
+        // has always placed the yellow humps; it now draws them from these arrays). Parkland circuits only.
+        void Sausages(Track t)
+        {
+            int N = t.N; double ds = t.ds; int W = Math.Max(1, (int)Math.Round(40 / ds));
+            byte[] sl = null, sr = null;
+            for (int i = 0; i < N; i++)
+            {
+                int best = 0; double bc = 0;
+                for (int k = -W; k <= W; k++)
+                {
+                    double c = Math.Abs(t.pts[((i + k) % N + N) % N].curv);
+                    if (c > bc + 1e-9 || (c > bc - 1e-9 && Math.Abs(k) < Math.Abs(best))) { bc = c; best = k; }
+                }
+                if (bc <= 1e-6 || 1 / bc >= 45 || Math.Abs(best * ds) >= 20) continue;
+                bool left = t.pts[((i + best) % N + N) % N].curv > 0; // left-hand bend: the inside is on the left
+                if ((left ? t.kerbL[i] : t.kerbR[i]) <= 0) continue;
+                if (sl == null) { sl = new byte[N]; sr = new byte[N]; }
+                (left ? sl : sr)[i] = 1;
+            }
+            t.sausL = sl; t.sausR = sr;
         }
         static void Raise(Track t, float[] a, int apex, double from, double to)
         {
@@ -429,7 +453,7 @@ namespace FormulaSim
                     if (line != null) { double off = Math.Abs(wl - line.off[wi]), u = Math.Min(1, Math.Max(0, (off - 1.5) / 2.5)); mu *= 1 - (0.04 + 0.10 * marbles) * u * u * (3 - 2 * u); }
                 }
                 car.SetWheelSurface(w, type, mu, def.roll, def.bump);
-                car.wLift[w] = type == SurfaceType.Kerb ? t.KerbLift(wi, wl) : 0; // a raised kerb lifts the tyre (Track.KerbLift)
+                car.wLift[w] = type == SurfaceType.Kerb ? t.KerbLift(wi, wl) : type == SurfaceType.SausageKerb ? t.SausageLift(wi, wl) : 0; // a raised kerb or a sausage lifts the tyre (Track.KerbLift / SausageLift)
             }
         }
     }
