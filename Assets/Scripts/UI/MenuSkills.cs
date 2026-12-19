@@ -20,14 +20,14 @@ public sealed partial class MenuUI
     static readonly string[] SkillNames = { "THE START", "OVERSTEER", "UNDERSTEER", "SLIPSTREAM", "BRAKING", "RACING LINE", "KERBS", "OVERTAKING" };
     static readonly string[] SkillTips =
     {
-        "Hold the brake and rev while the lights come on. Go the moment they go out. Too much gas spins the rears.",
-        "The rear slides: steer the other way and ease off the gas.",
-        "The front slides wide: less steering, lift off. Next lap brake a bit earlier.",
-        "Sit right behind a car, under 60 m: less drag, more speed. Pull out late and pass.",
-        "Brake hard in a straight line. Ease off the brake as you turn in. Gas on the exit.",
-        "Wide on the way in, clip the apex, wide on the way out.",
-        "Use the kerbs. Grass and gravel have no grip and leave your tyres dirty.",
-        "Under 1 s behind at the purple line: tap OVERTAKE. Take the inside and brake a bit later.",
+        "Full gas at lights out spins the rears. Go with about 70% gas, then squeeze to full.",
+        "Stab the gas and it spins. Squeeze it on; if the rear steps out, countersteer and lift.",
+        "Too fast with the gas on runs wide. Brake earlier; if it pushes, ease off the gas.",
+        "Pull out too early and the tow is gone. Stay behind, close in, pull out late.",
+        "Brake at 50 and you go straight on. Brake at the 100 board, in a straight line.",
+        "The middle of the road is slow. Wide, apex, wide.",
+        "Grass has no grip and dirties the tyres. Use the kerb, not the grass.",
+        "Over 1 s at the purple line: no OVERTAKE. Get under 1 s, tap it, take the inside.",
     };
     int skillSel = 0; float skillT0; SkillFilm skillFilm; int skillFilmFor = -1;
     static float skillRate = -1f; static int skillShot = -1;
@@ -142,7 +142,7 @@ public sealed partial class MenuUI
         public const int Hz = 30;
         public float T; int n;
         public SkillPath road;
-        public float[] ax, ay, ah, steer, gas, brake, glowF, glowR, aux, kmh, latA;   // the player
+        public float[] ax, ay, ah, steer, gas, brake, glowF, glowR, aux, kmh, latA, camH;   // the player (camH: where the camera looks, NaN = the car's heading)
         public float[] bx, by, bh, bBrake; public int rivals;                         // the other car (rivals > 0)
         public float[] gx, gy, gh;                                                     // a ghost (the racing line's middle-line car)
         public float[] rx, ry; public float rDelay;                                    // START: the other grid cars (x, y fixed) launch rDelay late
@@ -152,7 +152,8 @@ public sealed partial class MenuUI
         public int kind;
         // the road's extras
         public float kerbIn0 = -1f, kerbIn1 = -1f, kerbOut0 = -1f, kerbOut1 = -1f, grass0 = -1f, grass1 = -1f, brakeZone0 = -1f, brakeZone1 = -1f, detect = -1f, gridAt = -1f;
-        public bool inLeft = true;   // the inside of the turn is on the left (kerbs, grass)
+        public bool inLeft = true, grassBoth;   // the inside of the turn is on the left (kerbs, grass); grass on both sides
+        public float half;   // the MISTAKE before, the FIX after
         public float[] lineS; public float[] lineLat; public Color[] lineCol;   // RACING LINE: the line in its colours
         public float[] pinS; public float[] pinLat; public string[] pinText;    // pins on the road ("APEX")
         public float[] boardS; public string[] boardText;                       // braking boards
@@ -164,7 +165,8 @@ public sealed partial class MenuUI
         {
             T = secs; n = Mathf.CeilToInt(secs * Hz) + 2;
             ax = new float[n]; ay = new float[n]; ah = new float[n]; steer = new float[n]; gas = new float[n]; brake = new float[n];
-            glowF = new float[n]; glowR = new float[n]; aux = new float[n]; kmh = new float[n]; latA = new float[n];
+            glowF = new float[n]; glowR = new float[n]; aux = new float[n]; kmh = new float[n]; latA = new float[n]; camH = new float[n];
+            for (int i = 0; i < n; i++) camH[i] = float.NaN;
             if (two) { bx = new float[n]; by = new float[n]; bh = new float[n]; bBrake = new float[n]; rivals = 1; }
         }
         // the player's place from s and lat per frame (heading along the road, plus the lateral move and a yaw)
@@ -186,7 +188,6 @@ public sealed partial class MenuUI
             viewCx = (mnx + mxx) * 0.5f; viewCy = (mny + mxy) * 0.5f; viewW = Mathf.Max(mxx - mnx + pad, (mxy - mny + pad) / 0.40f);
         }
         SkillCall C(float t0, float t1, string s, Color c, int at, float dy = 0f) => new SkillCall { t0 = t0, t1 = t1, text = s, col = c, at = at, dy = dy };
-        float TimeAtS(float s) { for (int i = 1; i < n; i++) if (sA[i] >= s) return i / (float)Hz; return T; }
         float[] sA;
 
         static readonly Color CGood = new Color(0.24f, 0.80f, 0.54f), CBad = new Color(1f, 0.33f, 0.25f), CAmber = new Color(1f, 0.66f, 0.12f), CCyan = new Color(0f, 0.82f, 1f), CPurple = new Color(0.66f, 0.33f, 0.97f), CWhite = Color.white;
@@ -205,143 +206,222 @@ public sealed partial class MenuUI
                 case 6: f.MakeKerbs(); break;
                 default: f.MakeOvertake(); break;
             }
-            for (int i = 0; i < f.n; i++) f.kmh[i] = Mathf.Max(0f, f.kmh[i]);
+            for (int i = 0; i < f.n; i++) { f.kmh[i] = Mathf.Max(0f, f.kmh[i]); if (float.IsNaN(f.camH[i])) f.camH[i] = f.ah[i]; }
             return f;
         }
 
         static readonly float[] GridS = { 40f, 36f, 32f, 28f, 24f }, GridL = { 3f, -3f, 3f, -3f, 3f };
-        // ---- THE START: lights one a second (shown a little quicker), a hold, lights out; the player goes at once and smooth
+        // Every film is two halves (Adi, Dec 19: "it should show the mistake and how to avoid it"): 0 .. half the
+        // MISTAKE, half .. T the FIX; each half starts the car again (a short dip to dark hides the cut).
+        int iH;
+        void Halves(float h1, float h2, bool two) { half = h1; Alloc(h1 + h2, two); iH = Mathf.RoundToInt(h1 * Hz); sA = new float[n]; }
+        float TimeAtS(float s, bool fix) { int a = fix ? iH : 1, b = fix ? n : iH; for (int i = a; i < b; i++) if (sA[i] >= s) return i / (float)Hz; return b / (float)Hz; }
+
+        // ---- THE START (Real difficulty: no traction control; Car physics lane, Dec 19: full gas at lights out spins the
+        //      rears, the car stays straight but crawls away, ~27 m against ~33 m after 3 s; best: ~70-80 % gas, squeezed to
+        //      full over about a second). Lights one a second (shown a little quicker), a hold, lights out.
         public float lightsOut, lightStep = 0.55f, lightFirst = 0.5f;
         void MakeStart()
         {
-            road = new SkillPath(14f, 180f, 0f);
-            Alloc(7.2f, false);
-            sA = new float[n];
-            gridAt = 40f; lightsOut = lightFirst + 4f * lightStep + 0.9f;
+            road = new SkillPath(14f, 220f, 0f);
+            const float H = 7.0f;
+            Halves(H, 6.6f, false);
+            gridAt = 40f; lightsOut = lightFirst + 4f * lightStep + 0.9f;   // (in each half's own time)
             // the grid: two staggered columns, 8 m apart; the player third (left column, second row)
             rx = new float[4]; ry = new float[4]; rDelay = 0.28f;
             var slotS = GridS; var slotL = GridL;
             int ri = 0;
             for (int s = 0; s < 5; s++) { if (s == 2) continue; road.At(slotS[s], slotL[s], out rx[ri], out ry[ri], out _); ri++; }
-            float v = 0f, sp = slotS[2], prevS = sp - 0.01f, lat = slotL[2];
-            for (int i = 0; i < n; i++)
+            for (int ph = 0; ph < 2; ph++)
             {
-                float t = i / (float)Hz; float dt = 1f / Hz;
-                bool go = t >= lightsOut + 0.05f;
-                if (go) { float a = 11f * Sm(lightsOut + 0.05f, lightsOut + 0.4f, t); v += a * dt; sp += v * dt; }
-                sA[i] = sp;
-                PlaceA(i, sp, lat, 0f, prevS, lat); prevS = sp - 0.01f;
-                gas[i] = go ? Mathf.Lerp(0.75f, 1f, Sm(lightsOut, lightsOut + 0.5f, t)) : (t > lightFirst ? 0.7f : 0f);
-                brake[i] = go ? 0f : 1f;
-                glowR[i] = 0.35f * Bump(t, lightsOut + 0.05f, lightsOut + 0.2f, lightsOut + 0.4f, lightsOut + 0.8f);   // a touch of wheelspin, gathered
-                kmh[i] = v * 3.6f;
+                bool fix = ph == 1; float off = fix ? H : 0f;
+                float v = 0f, sp = slotS[2], prevS = sp - 0.01f, lat = slotL[2], lo = lightsOut + 0.05f;
+                for (int i = fix ? iH : 0; i < (fix ? n : iH); i++)
+                {
+                    float t = i / (float)Hz - off, dt = 1f / Hz;
+                    bool go = t >= lo;
+                    // the mistake: the rears spin up and the car crawls until they hook up; the fix: it pulls cleanly
+                    float a = fix ? 11f * Sm(lo, lo + 0.4f, t) : 4.4f * Sm(lo, lo + 0.6f, t) + 3.6f * Sm(lo + 1.6f, lo + 2.6f, t);
+                    if (go) { v += a * dt; sp += v * dt; }
+                    sA[i] = sp;
+                    float shimmy = fix ? 0f : 0.022f * Mathf.Sin(t * 31f) * Bump(t, lo, lo + 0.25f, lo + 1.5f, lo + 2.3f);   // (it stays straight: a shiver)
+                    PlaceA(i, sp, lat, shimmy, prevS, lat); prevS = sp - 0.01f;
+                    gas[i] = !go ? (t > lightFirst ? 0.7f : 0f) : fix ? Mathf.Lerp(0.72f, 1f, Sm(lo, lo + 1.0f, t)) : 1f;
+                    brake[i] = go ? 0f : 1f;
+                    glowR[i] = fix ? 0.3f * Bump(t, lo, lo + 0.15f, lo + 0.35f, lo + 0.7f) : Bump(t, lo, lo + 0.12f, lo + 1.6f, lo + 2.5f);
+                    kmh[i] = v * 3.6f;
+                }
             }
             Follow(95f, 0.18f);
             calls = new[]
             {
                 C(lightFirst, lightsOut, "HOLD BRAKE  \u00b7  REV UP", CWhite, 0, -1f),
-                C(lightsOut, lightsOut + 1.2f, "LIGHTS OUT: GO!", CGood, 6),
-                C(lightsOut + 0.2f, lightsOut + 1.4f, "SMOOTH ON THE GAS", CWhite, 3),
-                C(lightsOut + 1.6f, 7.2f, "GOOD START", CGood, 0, -1f),
+                C(lightsOut, lightsOut + 1.4f, "FULL GAS AT ONCE", CAmber, 3),
+                C(lightsOut + 0.3f, lightsOut + 2.0f, "WHEELSPIN", CBad, 0, -1f),
+                C(lightsOut + 2.1f, H, "SLOW START: PASSED", CBad, 0, -1f),
+                C(H + lightFirst, H + lightsOut, "HOLD BRAKE  \u00b7  REV UP", CWhite, 0, -1f),
+                C(H + lightsOut, H + lightsOut + 1.6f, "70% GAS, SQUEEZE TO FULL", CWhite, 3),
+                C(H + lightsOut + 1.7f, T, "GOOD START", CGood, 0, -1f),
             };
         }
 
-        // ---- OVERSTEER: a right-hander; too much gas, the rear steps out; steer left, ease off, caught
+        // ---- OVERSTEER: a right-hander. Mistake: a stab of full gas on the way out, the rear steps out, it spins
+        //      (Car physics lane: under 0.5 s). Fix: squeeze the gas; if it steps out, countersteer and lift at once.
         void MakeOversteer()
         {
             road = new SkillPath(12f, 28f, 0f, 47f, -90f, 40f, 0f); inLeft = false;
-            Alloc(6.2f, false); sA = new float[n];
-            float v = 19f, s = 0f, prevS = -0.01f, prevLat = 0f;
-            for (int i = 0; i < n; i++)
+            grass0 = 18f; grass1 = 112f; grassBoth = true;
+            const float H = 5.6f;
+            Halves(H, 6.2f, false);
             {
-                float t = i / (float)Hz; s += v / Hz;
-                float slide = Bump(t, 1.75f, 2.2f, 2.55f, 3.4f);
-                float lat = 1.3f * Bump(t, 1.9f, 2.5f, 2.8f, 3.8f);
-                PlaceA(i, s, lat, -0.50f * slide, prevS, prevLat); prevS = s; prevLat = lat; sA[i] = s;
-                float arc = Sm(26f, 30f, s) * (1f - Sm(72f, 78f, s));
-                float cs = Bump(t, 1.95f, 2.15f, 2.75f, 3.3f);
-                steer[i] = Mathf.Lerp(0.38f * arc, -0.6f, cs);
-                gas[i] = 1f - 0.7f * Bump(t, 1.95f, 2.1f, 2.9f, 3.4f);
-                glowR[i] = slide;
-                kmh[i] = v * 3.6f * 1.8f;
+                float v = 19f, s = 0f, prevS = -0.01f, px = 0f, py = 0f, dir = 0f; const float ts = 3.1f;
+                for (int i = 0; i < iH; i++)
+                {
+                    float t = i / (float)Hz, u = t - ts;
+                    if (t < ts) { s += v / Hz; PlaceA(i, s, 0f, 0f, prevS, 0f); prevS = s; px = ax[i]; py = ay[i]; dir = ah[i]; }
+                    else
+                    {
+                        v = Mathf.Max(0f, v - (u < 0.9f ? 4f : 13f) / Hz);
+                        dir -= 0.25f / Hz * Mathf.Clamp01(v / 19f);   // (the slide carries it on, wide of the corner)
+                        px += Mathf.Cos(dir) * v / Hz; py += Mathf.Sin(dir) * v / Hz;
+                        ax[i] = px; ay[i] = py; ah[i] = dir - 3.5f * Sm(0.05f, 1.25f, u); camH[i] = dir;   // (~200 degrees round)
+                    }
+                    sA[i] = s;
+                    float arc = Sm(26f, 30f, s) * (1f - Sm(72f, 78f, s));
+                    steer[i] = t < ts ? 0.38f * arc : Mathf.Lerp(0.38f, -0.9f, Sm(0.35f, 0.6f, u)) * (1f - Sm(1.6f, 2.2f, u));
+                    gas[i] = t < ts - 0.25f ? 0.55f : u < 0.8f ? 1f : 0f;
+                    glowR[i] = t < ts ? 0f : 1f - Sm(1.2f, 1.9f, u);
+                    kmh[i] = v * 3.6f * 1.8f;
+                }
+            }
+            {
+                float v = 19f, s = 0f, prevS = -0.01f, prevLat = 0f;
+                for (int i = iH; i < n; i++)
+                {
+                    float t = i / (float)Hz - H; s += v / Hz;
+                    float slide = 0.7f * Bump(t, 1.95f, 2.3f, 2.55f, 3.2f);
+                    float lat = 0.8f * Bump(t, 2.0f, 2.5f, 2.8f, 3.6f);
+                    PlaceA(i, s, lat, -0.45f * slide, prevS, prevLat); prevS = s; prevLat = lat; sA[i] = s;
+                    float arc = Sm(26f, 30f, s) * (1f - Sm(72f, 78f, s));
+                    steer[i] = Mathf.Lerp(0.38f * arc, -0.5f, Bump(t, 2.05f, 2.2f, 2.6f, 3.1f));
+                    gas[i] = (0.35f + 0.65f * Sm(1.3f, 2.8f, t)) * (1f - 0.5f * Bump(t, 2.05f, 2.15f, 2.6f, 3.0f));
+                    glowR[i] = slide;
+                    kmh[i] = v * 3.6f * 1.8f;
+                }
             }
             Follow(62f, 0.14f);
             calls = new[]
             {
-                C(1.25f, 2.05f, "TOO MUCH GAS", CAmber, 3),
-                C(1.9f, 3.0f, "REAR SLIDES", CBad, 0, -1f),
-                C(2.1f, 3.3f, "STEER THE OTHER WAY", CWhite, 2),
-                C(2.15f, 3.4f, "EASE OFF THE GAS", CWhite, 3),
-                C(3.5f, 6.2f, "CAUGHT IT", CGood, 0, -1f),
+                C(2.75f, 3.6f, "STAB OF GAS", CAmber, 3),
+                C(3.2f, 4.3f, "REAR STEPS OUT", CBad, 0, -1f),
+                C(4.3f, H, "SPUN", CBad, 0, -1f),
+                C(H + 1.0f, H + 2.0f, "SQUEEZE THE GAS", CWhite, 3),
+                C(H + 2.0f, H + 3.1f, "STEPS OUT: COUNTERSTEER", CWhite, 2),
+                C(H + 2.05f, H + 3.2f, "LIFT A LITTLE", CWhite, 3),
+                C(H + 3.4f, T, "CAUGHT IT", CGood, 0, -1f),
             };
         }
 
-        // ---- UNDERSTEER: a left-hander taken too fast; the front pushes wide; less steering, lift; grip back
+        // ---- UNDERSTEER: a left-hander. Mistake: too fast, the gas held, the front pushes wide, off the track.
+        //      Fix (Car physics lane: lifting tightens the line, light braking more, holding the gas makes it worse):
+        //      brake earlier; if it pushes, ease off the gas.
         void MakeUndersteer()
         {
             road = new SkillPath(12f, 28f, 0f, 47f, 90f, 40f, 0f); inLeft = true;
-            Alloc(6.4f, false); sA = new float[n];
-            float s = 0f, prevS = -0.01f, prevLat = 0f;
-            for (int i = 0; i < n; i++)
+            grass0 = 18f; grass1 = 112f; grassBoth = true;
+            const float H = 5.4f;
+            Halves(H, 6.2f, false);
             {
-                float t = i / (float)Hz;
-                float v = 24f - 8f * Sm(2.0f, 2.6f, t) + 6f * Sm(3.6f, 4.6f, t);
-                s += v / Hz;
-                float lat = -4.3f * Bump(t, 1.25f, 2.2f, 2.35f, 3.5f);
-                PlaceA(i, s, lat, 0.05f * Bump(t, 1.25f, 1.8f, 2.2f, 2.8f), prevS, prevLat); prevS = s; prevLat = lat; sA[i] = s;
-                float arc = Sm(26f, 30f, s) * (1f - Sm(72f, 78f, s));
-                steer[i] = -Mathf.Lerp(0.38f * arc, 0.9f, Bump(t, 1.2f, 1.6f, 2.05f, 2.4f)) + 0.1f * Bump(t, 2.2f, 2.4f, 2.9f, 3.3f);
-                gas[i] = 1f - Bump(t, 2.0f, 2.15f, 2.8f, 3.4f);
-                brake[i] = 0.3f * Bump(t, 2.05f, 2.2f, 2.45f, 2.75f);
-                glowF[i] = Bump(t, 1.2f, 1.6f, 2.2f, 2.9f);
-                kmh[i] = v * 3.6f * 1.8f;
+                float s = 0f, prevS = -0.01f, prevLat = 0f, v = 24f;
+                for (int i = 0; i < iH; i++)
+                {
+                    float t = i / (float)Hz;
+                    float lat = -11.5f * Sm(1.3f, 3.4f, t);
+                    bool grass = lat < -6.8f;
+                    if (grass) v = Mathf.Max(6f, v - 9f / Hz);
+                    s += v / Hz;
+                    PlaceA(i, s, lat, 0.05f * Sm(1.3f, 1.8f, t), prevS, prevLat); prevS = s; prevLat = lat; sA[i] = s;
+                    steer[i] = -Mathf.Lerp(0.38f * Sm(26f, 30f, s), 0.95f, Sm(1.2f, 1.6f, t));
+                    gas[i] = grass ? 0.3f : 1f;
+                    glowF[i] = Sm(1.2f, 1.6f, t);
+                    aux[i] = grass ? 1f : 0f;   // (dust)
+                    kmh[i] = v * 3.6f * 1.8f;
+                }
+            }
+            {
+                float s = 0f, prevS = -0.01f, prevLat = 0f;
+                for (int i = iH; i < n; i++)
+                {
+                    float t = i / (float)Hz - H;
+                    float v = 24f - 7f * Sm(0.5f, 1.1f, t) + 7f * Sm(3.4f, 4.4f, t);
+                    s += v / Hz;
+                    float lat = -1.5f * Bump(t, 1.6f, 2.1f, 2.3f, 2.9f);
+                    PlaceA(i, s, lat, 0f, prevS, prevLat); prevS = s; prevLat = lat; sA[i] = s;
+                    float arc = Sm(26f, 30f, s) * (1f - Sm(72f, 78f, s));
+                    steer[i] = -0.42f * arc;
+                    brake[i] = 0.7f * Bump(t, 0.45f, 0.6f, 1.0f, 1.25f);
+                    gas[i] = Sm(1.2f, 1.5f, t) * (1f - 0.8f * Bump(t, 1.75f, 1.9f, 2.4f, 2.8f));
+                    glowF[i] = 0.6f * Bump(t, 1.6f, 1.9f, 2.2f, 2.6f);
+                    kmh[i] = v * 3.6f * 1.8f;
+                }
             }
             Follow(62f, 0.14f);
             calls = new[]
             {
-                C(1.3f, 2.3f, "FRONT SLIDES WIDE", CBad, 0, -1f),
-                C(2.1f, 3.2f, "LESS STEERING", CWhite, 2),
-                C(2.1f, 3.2f, "LIFT OFF", CWhite, 3),
-                C(3.4f, 6.4f, "GRIP BACK", CGood, 0, -1f),
+                C(0.4f, 1.4f, "TOO FAST, GAS ON", CAmber, 3),
+                C(1.5f, 3.2f, "FRONT SLIDES WIDE", CBad, 0, -1f),
+                C(3.2f, H, "OFF THE TRACK", CBad, 0, -1f),
+                C(H + 0.3f, H + 1.4f, "BRAKE EARLIER", CWhite, 4),
+                C(H + 1.6f, H + 2.9f, "PUSHES? EASE OFF THE GAS", CWhite, 3),
+                C(H + 3.1f, T, "ON THE LINE", CGood, 0, -1f),
             };
         }
 
-        // ---- SLIPSTREAM: a long straight, the camera with the player; into the tow, closer, pull out late, past
+        // ---- SLIPSTREAM: a long straight, the camera with the player. Mistake: pulls out too early, the tow is gone,
+        //      stuck behind. Fix: into the tow, closer, pull out late, past.
         void MakeSlipstream()
         {
             road = new SkillPath(12f, 520f, 0f);
-            Alloc(7.0f, true); sA = new float[n];
-            float sB = 46f, sP = 10f, prevA = 9.99f, prevB = 45.99f, prevLatA = -3.4f;
-            for (int i = 0; i < n; i++)
+            const float H = 6.0f;
+            Halves(H, 7.0f, true);
+            for (int ph = 0; ph < 2; ph++)
             {
-                float t = i / (float)Hz;
-                float rel = 11f * Sm(0.8f, 2.0f, t) * (1f - 0.35f * Sm(4.4f, 6.5f, t));
-                sB += 22f / Hz; sP += (22f + rel) / Hz;
-                float lat = -3.4f * (1f - Sm(0.3f, 1.0f, t)) + 3.4f * Sm(3.6f, 4.3f, t);
-                PlaceA(i, sP, lat, 0f, prevA, prevLatA); prevA = sP; prevLatA = lat; sA[i] = sP;
-                PlaceB(i, sB, 0f, prevB, 0f); prevB = sB;
-                float gapM = sB - sP - 5.6f;
-                float tow = gapM < 2f || gapM > 60f ? 0f : (1f - gapM / 60f) * Mathf.Max(0f, 1f - Mathf.Abs(lat) / 2.5f);
-                aux[i] = tow;
-                gas[i] = 1f;
-                kmh[i] = 288f + rel * 1.4f;
+                bool fix = ph == 1; float off = fix ? H : 0f;
+                float sB = 46f, sP = 10f, prevA = 9.99f, prevB = 45.99f, prevLatA = -3.4f;
+                for (int i = fix ? iH : 0; i < (fix ? n : iH); i++)
+                {
+                    float t = i / (float)Hz - off;
+                    float rel = fix ? 11f * Sm(0.8f, 2.0f, t) * (1f - 0.35f * Sm(4.4f, 6.5f, t)) : 9f * Sm(0.8f, 1.6f, t) * (1f - Sm(1.9f, 3.0f, t));
+                    sB += 22f / Hz; sP += (22f + rel) / Hz;
+                    float lat = -3.4f * (1f - Sm(0.3f, 1.0f, t)) + 3.4f * (fix ? Sm(3.6f, 4.3f, t) : Sm(1.6f, 2.2f, t));
+                    PlaceA(i, sP, lat, 0f, prevA, prevLatA); prevA = sP; prevLatA = lat; sA[i] = sP;
+                    PlaceB(i, sB, 0f, prevB, 0f); prevB = sB;
+                    float gapM = sB - sP - 5.6f;
+                    aux[i] = gapM < 2f || gapM > 60f ? 0f : (1f - gapM / 60f) * Mathf.Max(0f, 1f - Mathf.Abs(lat) / 2.5f);
+                    gas[i] = 1f;
+                    kmh[i] = 288f + rel * 1.4f;
+                }
             }
             Follow(92f, 0.16f);
             calls = new[]
             {
-                C(0.0f, 0.9f, "NO TOW OUT HERE", new Color(0.62f, 0.66f, 0.72f), 0, -1f),
-                C(1.1f, 3.5f, "IN THE TOW: LESS DRAG", CCyan, 0, -1f),
-                C(3.6f, 4.6f, "PULL OUT LATE", CWhite, 0, -1f),
-                C(5.2f, 7.0f, "PASSED", CGood, 0, -1f),
+                C(0.9f, 1.7f, "IN THE TOW", CCyan, 0, -1f),
+                C(1.75f, 3.2f, "PULLED OUT TOO EARLY", CBad, 0, -1f),
+                C(3.4f, H, "NO TOW: STUCK BEHIND", CBad, 0, -1f),
+                C(H + 1.1f, H + 3.5f, "IN THE TOW: LESS DRAG", CCyan, 0, -1f),
+                C(H + 3.6f, H + 4.6f, "CLOSE IN, PULL OUT LATE", CWhite, 0, -1f),
+                C(H + 5.2f, T, "PASSED", CGood, 0, -1f),
             };
         }
 
-        // ---- BRAKING: a straight into a hairpin; boards 3-2-1; hard and straight, ease off turning in, gas on the exit
+        // ---- BRAKING: a straight into a hairpin, boards 150 / 100 / 50. Mistake: brakes at the 50 board, too fast,
+        //      straight on off the track. Fix: brakes at 100, hard and straight, eases off turning in, gas on the exit.
         void MakeBraking()
         {
             road = new SkillPath(13f, 70f, 0f, 38f, -180f, 50f, 0f); inLeft = false;
-            // speed along the lap, then time it
-            const float BrakeAt = 36f, TurnIn = 70f, Apex = 89f;
+            grass0 = 40f; grass1 = 130f; grassBoth = true;
+            const float BrakeAt = 36f, BrakeLate = 53f, TurnIn = 70f, Apex = 89f;
+            // the fix: speed along the lap, then time it
             var vs = new float[400]; float ds = 0.5f;
             for (int j = 0; j < vs.Length; j++)
             {
@@ -355,34 +435,72 @@ public sealed partial class MenuUI
             float tt = 0f; float sEnd = 150f; int cnt = 0; float[] tAt = new float[vs.Length];
             for (int j = 1; j < vs.Length; j++) { tt += ds / Mathf.Max(1f, 0.5f * (vs[j] + vs[j - 1])); tAt[j] = tt; if (j * ds <= sEnd) cnt = j; }
             float runT = tAt[cnt];
-            Alloc(runT + 1.0f, false); sA = new float[n];
-            float prevS = -0.01f; int jj = 0;
-            for (int i = 0; i < n; i++)
+            const float H = 4.8f;
+            Halves(H, runT + 1.0f, false);
+            // the mistake: flat out to the 50 board, brakes locked, still ~120 km/h at the turn: straight on
             {
-                float t = i / (float)Hz;
-                while (jj < cnt && tAt[jj + 1] < t) jj++;
-                float s = jj >= cnt ? sEnd : Mathf.Lerp(jj * ds, (jj + 1) * ds, (t - tAt[jj]) / Mathf.Max(1e-4f, tAt[jj + 1] - tAt[jj]));
-                PlaceA(i, s, 0f, 0f, prevS, 0f); prevS = s; sA[i] = s;
-                brake[i] = s < BrakeAt ? 0f : s < TurnIn ? 1f : 1f - Sm(TurnIn, 84f, s);
-                gas[i] = s < BrakeAt ? 1f : Sm(85f, 100f, s);
-                float arc = Sm(TurnIn - 2f, TurnIn + 2f, s) * (1f - Sm(106f, 110f, s));
-                steer[i] = 0.75f * arc;
-                kmh[i] = vs[Mathf.Clamp((int)(s / ds), 0, vs.Length - 1)] * 3.6f * 1.55f;   // (shown as a race car's: 255 -> 70 km/h)
+                float v = 46f, s = 0f, prevS = -0.01f, px = 0f, py = 0f, dir = 0f; bool past = false;
+                for (int i = 0; i < iH; i++)
+                {
+                    float t = i / (float)Hz;
+                    if (!past)
+                    {
+                        if (s >= BrakeLate) v -= 28.6f / Hz;
+                        s += v / Hz;
+                        if (s >= TurnIn) { past = true; road.At(TurnIn, 0f, out px, out py, out dir); }
+                        PlaceA(i, Mathf.Min(s, TurnIn), 0f, 0f, prevS, 0f); prevS = s;
+                    }
+                    if (past)
+                    {
+                        v = Mathf.Max(0f, v - 15f / Hz);
+                        dir -= 0.35f / Hz * Mathf.Clamp01(v / 30f);   // (steering, but the fronts are locked: it barely turns)
+                        px += Mathf.Cos(dir) * v / Hz; py += Mathf.Sin(dir) * v / Hz;
+                        ax[i] = px; ay[i] = py; ah[i] = dir; camH[i] = dir;
+                    }
+                    sA[i] = s;
+                    brake[i] = s < BrakeLate ? 0f : past && v < 1f ? 0f : 1f;
+                    gas[i] = s < BrakeLate ? 1f : 0f;
+                    steer[i] = past ? 0.75f : 0f;
+                    glowF[i] = s >= BrakeLate && v > 1f ? 1f : 0f;   // (locked fronts)
+                    road.At(TurnIn, 0f, out float tx, out float ty, out _);
+                    aux[i] = past && (ax[i] - tx) > 8f && v > 0.5f ? 1f : 0f;   // (dust once it is off the road)
+                    kmh[i] = v * 3.6f * 1.55f;
+                }
+            }
+            {
+                float prevS = -0.01f; int jj = 0;
+                for (int i = iH; i < n; i++)
+                {
+                    float t = i / (float)Hz - H;
+                    while (jj < cnt && tAt[jj + 1] < t) jj++;
+                    float s = jj >= cnt ? sEnd : Mathf.Lerp(jj * ds, (jj + 1) * ds, (t - tAt[jj]) / Mathf.Max(1e-4f, tAt[jj + 1] - tAt[jj]));
+                    PlaceA(i, s, 0f, 0f, prevS, 0f); prevS = s; sA[i] = s;
+                    brake[i] = s < BrakeAt ? 0f : s < TurnIn ? 1f : 1f - Sm(TurnIn, 84f, s);
+                    gas[i] = s < BrakeAt ? 1f : Sm(85f, 100f, s);
+                    float arc = Sm(TurnIn - 2f, TurnIn + 2f, s) * (1f - Sm(106f, 110f, s));
+                    steer[i] = 0.75f * arc;
+                    kmh[i] = vs[Mathf.Clamp((int)(s / ds), 0, vs.Length - 1)] * 3.6f * 1.55f;   // (shown as a race car's: 255 -> 70 km/h)
+                }
             }
             Follow(95f, 0.2f);
             brakeZone0 = BrakeAt; brakeZone1 = TurnIn;
-            boardS = new[] { TurnIn - 51f, TurnIn - 34f, TurnIn - 17f }; boardText = new[] { "3", "2", "1" };
-            float tb = TimeAtS(BrakeAt), ti = TimeAtS(TurnIn), te = TimeAtS(92f);
+            boardS = new[] { TurnIn - 51f, TurnIn - 34f, TurnIn - 17f }; boardText = new[] { "150", "100", "50" };
+            float mb = TimeAtS(BrakeLate, false), mt = TimeAtS(TurnIn, false);
+            float tb = TimeAtS(BrakeAt, true), ti = TimeAtS(TurnIn, true), te = TimeAtS(92f, true);
             calls = new[]
             {
-                C(0.0f, tb, "FLAT OUT", CWhite, 0, -1f),
-                C(tb, ti, "BRAKE HARD  \u00b7  STRAIGHT", CBad, 4),
+                C(0.0f, mb, "FLAT OUT", CWhite, 0, -1f),
+                C(mb, mt + 0.2f, "BRAKED AT 50: TOO LATE", CBad, 4),
+                C(mt + 0.2f, H, "OFF THE TRACK", CBad, 0, -1f),
+                C(H, tb, "FLAT OUT", CWhite, 0, -1f),
+                C(tb, ti, "BRAKE AT 100  \u00b7  STRAIGHT", CGood, 4),
                 C(ti, te, "EASE OFF AS YOU TURN", CWhite, 4),
                 C(te, T, "GAS ON", CGood, 3),
             };
         }
 
-        // ---- RACING LINE: out, in, out against a car on the middle of the road; the line coloured brake / turn / gas
+        // ---- RACING LINE: Mistake: the middle of the road, a tight turn, slow. Fix: out, in, out, the line coloured
+        //      brake / turn / gas; the middle-of-the-road car beside it as a ghost.
         void MakeLine()
         {
             road = new SkillPath(14f, 40f, 0f, 30f, -90f, 45f, 0f); inLeft = false;
@@ -390,20 +508,34 @@ public sealed partial class MenuUI
             float LineLat(float s) => 5f - 10.4f * Sm(22f, 55f, s) + 10.4f * Sm(55f, 92f, s);
             float VLine(float s) => s < Brake0 ? 40f : s < Arc0 ? Mathf.Lerp(40f, 21f, (s - Brake0) / (Arc0 - Brake0)) : s < Arc1 ? 21f : Mathf.Min(40f, 21f + (s - Arc1) * 0.6f);
             float VMid(float s) => s < Brake0 - 4f ? 40f : s < Arc0 ? Mathf.Lerp(40f, 16.5f, (s - Brake0 + 4f) / (Arc0 - Brake0 + 4f)) : s < Arc1 ? 16.5f : Mathf.Min(40f, 16.5f + (s - Arc1) * 0.6f);
-            Alloc(5.6f, false); sA = new float[n];
+            const float H = 5.6f;
+            Halves(H, 5.6f, false);
             gx = new float[n]; gy = new float[n]; gh = new float[n];
-            float s1 = 0f, s2 = 0f, p1 = -0.01f, pl = LineLat(0f);
-            for (int i = 0; i < n; i++)
             {
-                float t = i / (float)Hz;
-                s1 += VLine(s1) / Hz; s2 += VMid(s2) / Hz;
-                float lat = LineLat(s1);
-                PlaceA(i, s1, lat, 0f, p1, pl); p1 = s1; pl = lat; sA[i] = s1;
-                road.At(s2, 0f, out gx[i], out gy[i], out gh[i]);
-                brake[i] = s1 >= Brake0 && s1 < Arc0 ? 1f - Sm(Arc0 - 6f, Arc0 + 4f, s1) : 0f;
-                gas[i] = s1 < Brake0 ? 1f : Sm(58f, 66f, s1);
-                steer[i] = 0.5f * Sm(Arc0 - 4f, Arc0 + 2f, s1) * (1f - Sm(Arc1, Arc1 + 14f, s1));
-                kmh[i] = VLine(s1) * 3.6f * 1.6f;
+                float s = 0f, p = -0.01f;
+                for (int i = 0; i < iH; i++)
+                {
+                    s += VMid(s) / Hz;
+                    PlaceA(i, s, 0f, 0f, p, 0f); p = s; sA[i] = s;
+                    brake[i] = s >= Brake0 - 4f && s < Arc0 ? 1f - Sm(Arc0 - 4f, Arc0 + 2f, s) : 0f;
+                    gas[i] = s < Brake0 - 4f ? 1f : Sm(64f, 72f, s);
+                    steer[i] = 0.8f * Sm(Arc0 - 3f, Arc0 + 1f, s) * (1f - Sm(Arc1, Arc1 + 8f, s));
+                    kmh[i] = VMid(s) * 3.6f * 1.6f;
+                }
+            }
+            {
+                float s1 = 0f, s2 = 0f, p1 = -0.01f, pl = LineLat(0f);
+                for (int i = iH; i < n; i++)
+                {
+                    s1 += VLine(s1) / Hz; s2 += VMid(s2) / Hz;
+                    float lat = LineLat(s1);
+                    PlaceA(i, s1, lat, 0f, p1, pl); p1 = s1; pl = lat; sA[i] = s1;
+                    road.At(s2, 0f, out gx[i], out gy[i], out gh[i]);
+                    brake[i] = s1 >= Brake0 && s1 < Arc0 ? 1f - Sm(Arc0 - 6f, Arc0 + 4f, s1) : 0f;
+                    gas[i] = s1 < Brake0 ? 1f : Sm(58f, 66f, s1);
+                    steer[i] = 0.5f * Sm(Arc0 - 4f, Arc0 + 2f, s1) * (1f - Sm(Arc1, Arc1 + 14f, s1));
+                    kmh[i] = VLine(s1) * 3.6f * 1.6f;
+                }
             }
             Fit(10f);
             int m = 120; lineS = new float[m]; lineLat = new float[m]; lineCol = new Color[m];
@@ -413,70 +545,87 @@ public sealed partial class MenuUI
                 lineCol[j] = s >= Brake0 && s < Arc0 ? CBad : s >= Arc0 && s < 58f ? CWhite : CGood;
             }
             pinS = new[] { 16f, 55f, 98f }; pinLat = new[] { LineLat(16f), LineLat(55f), LineLat(98f) }; pinText = new[] { "WIDE", "APEX", "WIDE" };
-            calls = new[] { C(3.3f, 5.6f, "FASTER", CGood, 0, -1f), C(3.3f, 5.6f, "MIDDLE OF THE ROAD: SLOWER", new Color(0.62f, 0.66f, 0.72f), 1, 1f) };
+            calls = new[]
+            {
+                C(0.5f, 2.6f, "MIDDLE OF THE ROAD", CBad, 0, -1f),
+                C(2.7f, H, "TIGHT TURN: SLOW", CBad, 0, -1f),
+                C(H + 3.3f, T, "FASTER", CGood, 0, -1f),
+                C(H + 3.3f, T, "MIDDLE OF THE ROAD: SLOWER", new Color(0.62f, 0.66f, 0.72f), 1, 1f),
+            };
             rivals = 0;
         }
 
-        // ---- KERBS: a left-hander with a kerb on the inside and grass past it; once on the kerb, once on the grass
+        // ---- KERBS: a left-hander with a kerb on the inside and grass past it. Mistake: over the kerb onto the grass
+        //      (no grip, dirty tyres). Fix: on the kerb, not past it.
         void MakeKerbs()
         {
             road = new SkillPath(12f, 30f, 0f, 35f, 80f, 40f, 0f); inLeft = true;
             kerbIn0 = 26f; kerbIn1 = 70f; kerbOut0 = 62f; kerbOut1 = 86f; grass0 = 16f; grass1 = 84f;
-            Alloc(7.0f, false); sA = new float[n];
-            float half = 3.5f, s = 0f, prevS = -0.01f, prevLat = -4f;
+            const float H = 3.5f;
+            Halves(H, 3.5f, false);
+            float s = 0f, prevS = -0.01f, prevLat = -4f;
             for (int i = 0; i < n; i++)
             {
                 float t = i / (float)Hz;
-                bool second = t >= half; float tl = second ? t - half : t;
-                if (i > 0 && second && (i - 1) / (float)Hz < half) { s = 0f; prevS = -0.01f; }
-                float apex = second ? 9.6f : 5.4f;
-                float v = 22f - (second ? 7f * Bump(tl, 1.3f, 1.6f, 2.4f, 3.0f) : 0f);
+                bool fix = t >= H; float tl = fix ? t - H : t;
+                if (i == iH) { s = 0f; prevS = -0.01f; prevLat = -4f; }
+                float apex = fix ? 5.4f : 9.6f;
+                float v = 22f - (fix ? 0f : 7f * Bump(tl, 1.3f, 1.6f, 2.4f, 3.0f));
                 s += v / Hz;
                 float lat = -4f + (apex + 4f) * Sm(18f, 47f, s) - (apex + 4.6f) * Sm(47f, 80f, s);
-                float wob = second ? 0.10f * Mathf.Sin(tl * 22f) * Bump(tl, 1.3f, 1.5f, 2.2f, 2.7f) : 0f;
+                float wob = fix ? 0f : 0.10f * Mathf.Sin(tl * 22f) * Bump(tl, 1.3f, 1.5f, 2.2f, 2.7f);
                 PlaceA(i, s, lat, wob, prevS, prevLat); prevS = s; prevLat = lat; sA[i] = s;
                 steer[i] = -0.45f * Sm(28f, 33f, s) * (1f - Sm(62f, 70f, s));
-                gas[i] = 1f - (second ? 0.8f * Bump(tl, 1.3f, 1.45f, 2.2f, 2.6f) : 0f);
-                aux[i] = second ? Bump(tl, 1.25f, 1.4f, 2.0f, 2.5f) : 0f;   // on the grass: dust
+                gas[i] = 1f - (fix ? 0f : 0.8f * Bump(tl, 1.3f, 1.45f, 2.2f, 2.6f));
+                aux[i] = fix ? 0f : Bump(tl, 1.25f, 1.4f, 2.0f, 2.5f);   // on the grass: dust
                 glowF[i] = aux[i]; glowR[i] = aux[i];
                 kmh[i] = v * 3.6f * 1.6f;
             }
             Follow(66f, 0.14f);
-            calls = new[] { C(1.3f, 3.3f, "KERB: OK", CGood, 0, -1f), C(half + 1.3f, 7.0f, "GRASS: NO GRIP", CBad, 0, -1f) };
+            calls = new[] { C(1.3f, 2.4f, "GRASS: NO GRIP", CBad, 0, -1f), C(2.4f, H, "DIRTY TYRES", CBad, 0, -1f), C(H + 1.3f, T, "ON THE KERB: OK", CGood, 0, -1f) };
         }
 
-        // ---- OVERTAKING: under 1 s at the purple line, OVERTAKE, the inside, brake a little later, through
+        // ---- OVERTAKING: Mistake: over 1 s behind at the purple line, no OVERTAKE, stuck behind. Fix: under 1 s at
+        //      the purple line, OVERTAKE, the inside, brake a little later, through.
         void MakeOvertake()
         {
             road = new SkillPath(12f, 125f, 0f, 30f, -90f, 30f, 0f); inLeft = false;
             detect = 30f;
-            Alloc(6.2f, true); sA = new float[n];
-            float sP = 12f, sB = 32f, vP = 30f, vB = 30f, pA = 11.99f, pB = 31.99f, plA = 0f, plB = 0f;
-            for (int i = 0; i < n; i++)
+            const float H = 6.0f;
+            Halves(H, 6.2f, true);
+            for (int ph = 0; ph < 2; ph++)
             {
-                float t = i / (float)Hz; float dt = 1f / Hz;
-                bool armed = sP >= detect; bool used = t >= 1.0f;
-                float targP = sP < 108f ? (used ? 37f : 30f) : sP < 125f ? 15f : Mathf.Min(34f, 15f + (sP - 125f) * 0.5f);
-                float targB = sB < 98f ? 30f : sB < 125f ? 15f : Mathf.Min(34f, 15f + (sB - 125f) * 0.5f);
-                vP = Mathf.MoveTowards(vP, targP, (targP < vP ? 32f : 7f) * dt); vB = Mathf.MoveTowards(vB, targB, (targB < vB ? 26f : 7f) * dt);
-                sP += vP * dt; sB += vB * dt;
-                float la = -3.0f * Sm(1.3f, 2.3f, t) * (1f - Sm(4.8f, 5.8f, t));
-                float lb = 1.2f * Sm(1.8f, 2.6f, t);
-                PlaceA(i, sP, la, 0f, pA, plA); pA = sP; plA = la; sA[i] = sP;
-                PlaceB(i, sB, lb, pB, plB); pB = sB; plB = lb;
-                aux[i] = !armed ? 0f : used ? 2f : 1f;
-                brake[i] = targP < vP - 0.5f ? 1f : 0f; bBrake[i] = targB < vB - 0.5f ? 1f : 0f;
-                gas[i] = brake[i] > 0f ? 0f : 1f;
-                steer[i] = 0.45f * Sm(123f, 127f, sP) * (1f - Sm(150f, 156f, sP));
-                kmh[i] = vP * 3.6f * 2.0f;
+                bool fix = ph == 1; float off = fix ? H : 0f;
+                float sP = 12f, sB = fix ? 32f : 52f, vP = 30f, vB = 30f, pA = sP - 0.01f, pB = sB - 0.01f, plA = 0f, plB = 0f;
+                for (int i = fix ? iH : 0; i < (fix ? n : iH); i++)
+                {
+                    float t = i / (float)Hz - off, dt = 1f / Hz;
+                    bool armed = fix && sP >= detect; bool used = fix && t >= 1.0f;
+                    float targP = sP < 108f ? (used ? 37f : 30f) : sP < 125f ? 15f : Mathf.Min(34f, 15f + (sP - 125f) * 0.5f);
+                    float targB = sB < 98f ? 30f : sB < 125f ? 15f : Mathf.Min(34f, 15f + (sB - 125f) * 0.5f);
+                    vP = Mathf.MoveTowards(vP, targP, (targP < vP ? 32f : 7f) * dt); vB = Mathf.MoveTowards(vB, targB, (targB < vB ? 26f : 7f) * dt);
+                    sP += vP * dt; sB += vB * dt;
+                    float la = fix ? -3.0f * Sm(1.3f, 2.3f, t) * (1f - Sm(4.8f, 5.8f, t)) : -1.6f * Bump(t, 1.4f, 2.0f, 2.6f, 3.2f);
+                    float lb = fix ? 1.2f * Sm(1.8f, 2.6f, t) : 0f;
+                    PlaceA(i, sP, la, 0f, pA, plA); pA = sP; plA = la; sA[i] = sP;
+                    PlaceB(i, sB, lb, pB, plB); pB = sB; plB = lb;
+                    aux[i] = !armed ? 0f : used ? 2f : 1f;
+                    brake[i] = targP < vP - 0.5f ? 1f : 0f; bBrake[i] = targB < vB - 0.5f ? 1f : 0f;
+                    gas[i] = brake[i] > 0f ? 0f : 1f;
+                    steer[i] = 0.45f * Sm(123f, 127f, sP) * (1f - Sm(150f, 156f, sP));
+                    kmh[i] = vP * 3.6f * 2.0f;
+                }
             }
             Follow(90f, 0.12f, true);
-            float tBrake = 0f; for (int i = 0; i < n; i++) if (brake[i] > 0f) { tBrake = i / (float)Hz; break; }
+            float tBrake = H; for (int i = iH; i < n; i++) if (brake[i] > 0f) { tBrake = i / (float)Hz; break; }
             calls = new[]
             {
-                C(0.2f, 1.0f, "UNDER 1 s AT THE PURPLE LINE", CPurple, 0, -1f),
-                C(0.6f, 2.0f, "TAP OVERTAKE", CPurple, 5),
-                C(2.0f, tBrake, "TAKE THE INSIDE", CWhite, 0, 1f),
+                C(0.2f, 1.4f, "OVER 1 s AT THE PURPLE LINE", CBad, 0, -1f),
+                C(1.0f, 2.8f, "NO OVERTAKE", CBad, 5),
+                C(3.0f, H, "STUCK BEHIND", CBad, 0, -1f),
+                C(H + 0.2f, H + 1.0f, "UNDER 1 s AT THE PURPLE LINE", CPurple, 0, -1f),
+                C(H + 0.6f, H + 2.0f, "TAP OVERTAKE", CPurple, 5),
+                C(H + 2.0f, tBrake, "TAKE THE INSIDE", CWhite, 0, 1f),
                 C(tBrake, tBrake + 1.1f, "BRAKE A BIT LATER", CWhite, 4),
                 C(tBrake + 1.2f, T, "PASSED", CGood, 0, -1f),
             };
@@ -571,9 +720,10 @@ public sealed partial class MenuUI
             if (grass0 >= 0f)
             {
                 Col(GrassC);
+                for (int gsd = 0; gsd < (grassBoth ? 2 : 1); gsd++)
                 for (float s = grass0; s < grass1; s += 1f)
                 {
-                    float sgn = inLeft ? 1f : -1f;
+                    float sgn = (inLeft ? 1f : -1f) * (gsd == 0 ? 1f : -1f);
                     road.At(s, sgn * (hw + 1.2f), out float a0x, out float a0y, out _); road.At(s, sgn * (hw + 16f), out float a1x, out float a1y, out _);
                     road.At(s + 1.05f, sgn * (hw + 16f), out float b1x, out float b1y, out _); road.At(s + 1.05f, sgn * (hw + 1.2f), out float b0x, out float b0y, out _);
                     W2S(a0x, a0y, out a0x, out a0y); W2S(a1x, a1y, out a1x, out a1y); W2S(b1x, b1y, out b1x, out b1y); W2S(b0x, b0y, out b0x, out b0y);
@@ -665,7 +815,7 @@ public sealed partial class MenuUI
             var clip = new Rect(stage.x + sk, stage.y + 2f, stage.width - 2f * sk, stage.height - 4f);
             if (follow)
             {
-                Sample(ax, t, out float fx); Sample(ay, t, out float fy); float fh = SampleAngle(ah, t);
+                Sample(ax, t, out float fx); Sample(ay, t, out float fy); float fh = SampleAngle(camH, t);
                 if (followBoth && rivals > 0) { Sample(bx, t, out float qx); Sample(by, t, out float qy); fx = (fx + qx) * 0.5f; fy = (fy + qy) * 0.5f; }
                 viewCx = fx + Mathf.Cos(fh) * viewW * lookAhead; viewCy = fy + Mathf.Sin(fh) * viewW * lookAhead * 0.4f;   // (the stage is wide: less look-ahead up and down)
             }
@@ -673,6 +823,8 @@ public sealed partial class MenuUI
             ox = clip.center.x; oy = clip.center.y;
             // a short fade at the loop's ends
             float fade = Mathf.Clamp01(t / 0.25f) * Mathf.Clamp01((T - t) / 0.3f);
+            if (half > 0f) fade *= Mathf.Clamp01(Mathf.Abs(t - half) / 0.22f);   // (a dip to dark between the MISTAKE and the FIX)
+            bool fixNow = t >= half; float tl = fixNow ? t - half : t;           // (each half's own time: the lights, the grid)
             m.SetPass(0);
             GL.PushMatrix();
             GL.Viewport(new Rect(clip.x, Screen.height - clip.yMax, clip.width, clip.height));
@@ -682,7 +834,7 @@ public sealed partial class MenuUI
             Road();
             float A = fade;
             // the racing line in its colours, the ghost's dotted middle line
-            if (lineS != null)
+            if (lineS != null && fixNow)
             {
                 for (int j = 0; j + 1 < lineS.Length; j++)
                 {
@@ -706,7 +858,7 @@ public sealed partial class MenuUI
                 for (int j = 0; j < boardS.Length; j++)
                 {
                     road.At(boardS[j], -(road.width * 0.5f + 3.5f), out float a, out float b, out _); W2S(a, b, out a, out b);
-                    float bs = Mathf.Max(8f, 2.4f * sc); Col(EdgeW); Box(a - bs, b - bs, a + bs, b + bs);
+                    float bs = Mathf.Max(8f, 2.4f * sc); Col(EdgeW); Box(a - bs * 1.45f, b - bs, a + bs * 1.45f, b + bs);
                 }
             }
             // the slipstream's wake behind the other car: 60 m, 2.5 m either side, fading back; air lines flowing past
@@ -728,19 +880,21 @@ public sealed partial class MenuUI
                 }
             }
             // dust on the grass (KERBS), skid marks (OVERSTEER)
-            if (kind == 6 || kind == 1)
+            if (kind == 6 || kind == 1 || kind == 0 || kind == 2 || kind == 4)
             {
+                bool dust = kind == 6 || kind == 2 || kind == 4;
                 int now = Mathf.Clamp((int)(t * Hz), 0, n - 1);
                 for (int i = Mathf.Max(0, now - 24); i <= now; i++)
                 {
-                    float g = kind == 6 ? aux[i] : glowR[i]; if (g < 0.2f) continue;
+                    float g = dust ? aux[i] : glowR[i]; if (g < 0.2f) continue;
+                    if ((i >= iH) != fixNow) continue;   // (none carried over the cut)
                     float age = (now - i) / 24f;
                     float c = Mathf.Cos(ah[i]), s = Mathf.Sin(ah[i]);
                     for (int w = -1; w <= 1; w += 2)
                     {
                         float px = ax[i] - c * 1.45f * CarK - s * 0.8f * CarK * w, py = ay[i] - s * 1.45f * CarK + c * 0.8f * CarK * w;
                         W2S(px, py, out float sx, out float sy);
-                        if (kind == 6) { Col(new Color(0.55f, 0.45f, 0.30f), 0.45f * (1f - age) * g * A); Disc(sx, sy, (0.8f + 2.2f * age) * sc, 10); }
+                        if (dust) { Col(new Color(0.55f, 0.45f, 0.30f), 0.45f * (1f - age) * g * A); Disc(sx, sy, (0.8f + 2.2f * age) * sc, 10); }
                         else { Col(Color.black, 0.55f * g * A); Disc(sx, sy, 0.35f * CarK * sc, 6); }
                     }
                 }
@@ -750,11 +904,11 @@ public sealed partial class MenuUI
             {
                 for (int j = 0; j < rx.Length; j++)
                 {
-                    float tt = Mathf.Max(0f, t - lightsOut - rDelay - j * 0.04f), dd = tt > 0f ? 0.5f * 9.5f * tt * tt : 0f;
-                    Car(rx[j] + dd, ry[j], 0f, 0f, new Color(0.45f, 0.52f, 0.62f), 0f, 0f, t < lightsOut ? 0.7f : 0f, A, false);
+                    float tt = Mathf.Max(0f, tl - lightsOut - rDelay - j * 0.04f), dd = tt > 0f ? 0.5f * 9.5f * tt * tt : 0f;
+                    Car(rx[j] + dd, ry[j], 0f, 0f, new Color(0.45f, 0.52f, 0.62f), 0f, 0f, tl < lightsOut ? 0.7f : 0f, A, false);
                 }
             }
-            if (gx != null) { Sample(gx, t, out float px); Sample(gy, t, out float py); Car(px, py, SampleAngle(gh, t), 0f, new Color(0.55f, 0.58f, 0.64f), 0f, 0f, 0f, 0.55f * A, false); }
+            if (gx != null && fixNow) { Sample(gx, t, out float px); Sample(gy, t, out float py); Car(px, py, SampleAngle(gh, t), 0f, new Color(0.55f, 0.58f, 0.64f), 0f, 0f, 0f, 0.55f * A, false); }
             if (rivals > 0)
             {
                 Sample(bx, t, out float px); Sample(by, t, out float py); Sample(bBrake, t, out float bb);
@@ -764,15 +918,28 @@ public sealed partial class MenuUI
                 Sample(ax, t, out float px); Sample(ay, t, out float py); Sample(steer, t, out float sv); Sample(glowF, t, out float gf); Sample(glowR, t, out float gr); Sample(brake, t, out float br); Sample(aux, t, out float au);
                 Car(px, py, SampleAngle(ah, t), sv, UiKit.Team, gf, gr, br, A, kind == 7 && au > 1.5f);
             }
+            if (fade < 0.999f) { Col(Ground, 1f - fade); Box(clip.x, clip.y, clip.xMax, clip.yMax); }
             GL.End();
             GL.Viewport(new Rect(0f, 0f, Screen.width, Screen.height));
             GL.PopMatrix();
 
             // ---- the words: the start lights, the inputs, the callouts, the pins
             float U1 = UiKit.U(1f);
-            if (kind == 0) StartLights(clip, t);
+            if (kind == 0) StartLights(clip, tl);
+            // the half's tag, top left: MISTAKE (red) / FIX (green); THE START is the Real difficulty's (no traction control)
+            {
+                float pa = Mathf.Clamp01(Mathf.Abs(t - half) / 0.22f) * ga;
+                string ptx = fixNow ? PhaseFix : PhaseMistake; float pw = UiKit.Width(ptx, UiKit.HeavyItalic, 10f) + 22f * U1;
+                float sk0 = UiKit.SlantW(stage.height, UiKit.SkewPanel);
+                var pr = new Rect(clip.x + sk0 * 0.4f + 6f * U1, clip.y + 8f * U1, pw, 22f * U1);
+                UiKit.Slant(pr, fixNow ? new Color(0.13f, 0.55f, 0.34f, pa) : new Color(0.80f, 0.20f, 0.15f, pa));
+                UiKit.Text(pr, ptx, UiKit.HeavyItalic, 10f, new Color(1f, 1f, 1f, pa), TextAnchor.MiddleCenter);
+                if (kind == 0)
+                    UiKit.Text(new Rect(clip.center.x + 70f * U1, clip.y + 8f * U1, clip.xMax - clip.center.x - 80f * U1, 22f * U1), RealOnly, UiKit.Heavy,
+                        UiKit.Fit(RealOnly, UiKit.Heavy, 7.4f, clip.xMax - clip.center.x - 80f * U1, 5.5f), new Color(1f, 0.66f, 0.12f, 0.95f * ga), TextAnchor.MiddleRight);
+            }
             Hud(clip, t, A);
-            if (pinS != null)
+            if (pinS != null && fixNow)
                 for (int j = 0; j < pinS.Length; j++)
                 {
                     road.At(pinS[j], pinLat[j], out float a, out float b, out _); W2S(a, b, out a, out b);
@@ -782,7 +949,7 @@ public sealed partial class MenuUI
                 for (int j = 0; j < boardS.Length; j++)
                 {
                     road.At(boardS[j], -(road.width * 0.5f + 3.5f), out float a, out float b, out _); W2S(a, b, out a, out b);
-                    UiKit.Text(new Rect(a - 12f * U1, b - 10f * U1, 24f * U1, 20f * U1), boardText[j], UiKit.Heavy, 10f, Color.black, TextAnchor.MiddleCenter);
+                    UiKit.Text(new Rect(a - 20f * U1, b - 10f * U1, 40f * U1, 20f * U1), boardText[j], UiKit.Heavy, 9f, new Color(0f, 0f, 0f, A), TextAnchor.MiddleCenter);
                 }
             if (kind == 3) { Sample(bx, t, out float wx); Sample(by, t, out float wy); W2S(wx - 40f, wy - 4.2f, out float a, out float b); UiKit.Text(new Rect(a - 60f * U1, b - 8f * U1, 120f * U1, 16f * U1), "TOW ZONE  \u00b7  60 m", UiKit.Heavy, 7.6f, new Color(0.55f, 0.9f, 1f, 0.9f * A), TextAnchor.MiddleCenter); }
             for (int j = 0; j < calls.Length; j++)
@@ -803,6 +970,7 @@ public sealed partial class MenuUI
             }
         }
 
+        const string PhaseMistake = "MISTAKE", PhaseFix = "FIX", RealOnly = "REAL DIFFICULTY ONLY  \u00b7  EASY TO PRO HAVE TRACTION CONTROL";
         // a callout: the words in a dark pill, centred at (x, y), kept inside the stage
         void Pill(float x, float y, string s, Color c, float a, float size)
         {
