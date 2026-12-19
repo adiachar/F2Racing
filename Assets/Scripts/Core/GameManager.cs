@@ -534,7 +534,8 @@ public partial class GameManager : MonoBehaviour
         brkT = ShapeBrake(brkT);
         float autoBrake = AssistBrake();
         if (autoBrake > brkT) brkT = autoBrake;
-        if (autoBrake > 0.05f) gasT = 0;
+        if (!EasyDrive) { if (autoBrake > 0.05f) gasT = 0; }
+        else { gasT = autoBrake > 0.25f || assistTr > 0.05f ? 0 : Mathf.Min(gasT, PlayerThrottle.EasyLimit(car.vx, assistVt)); } // easy: the gas eases off near the target speed, no on-off snapping
         // pedals ramp like a real foot
         pedalGas = gasT > pedalGas ? Mathf.Min(gasT, pedalGas + 12 * dt) : Mathf.Max(gasT, pedalGas - 10 * dt);
         pedalBrake = brkT > pedalBrake ? Mathf.Min(brkT, pedalBrake + 8 * dt) : Mathf.Max(brkT, pedalBrake - 12 * dt);
@@ -544,7 +545,7 @@ public partial class GameManager : MonoBehaviour
         if (steerFromTilt) steer = TiltSteer();            // its own smooth curve and soft full lock (TiltToSteer)
         else if (steerHeld) steer = ShapeSteer(steer);       // the keyboard is on/off: no curve
         steer = AssistSteer(steer, dt);
-        return new CarInput(steer, PlayerGas(pedalGas), LockGuard(dt)); // throttle aids: PlayerThrottle.cs (TC Off = none)
+        return new CarInput(steer, PlayerGas(pedalGas, dt), LockGuard(dt)); // throttle aids: PlayerThrottle.cs (TC Off = none)
     }
     // ABS off = the pedal goes straight to the brakes (Adi, Dec 4: "even with ABS off the wheels are not locking up"; his
     // yes on Dec 5 once lock-ups stopped spinning the car, CarConfig.slideSideGrip). The old guard (Nov 29) held the pedal

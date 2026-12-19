@@ -37,6 +37,20 @@ public static class PlayerThrottle
         return u * (k < 0.15f ? 0.15f : k > 1f ? 1f : k);
     }
 
+    // Easy driving: the gas the car gets, eased (Adi, Dec 19: "the gas thing is like laggy gas ... I want it to be smooth
+    // gas"). The braking assist's lift and the slide easing above flicked the throttle up and down several times a second;
+    // now it rises at most 2 per second (0 to full in 0.5 s) and falls at most 6 per second, so a slide is still caught.
+    public static float EaseGas(float cur, float target, float dt) =>
+        target > cur ? Math.Min(target, cur + 2f * dt) : Math.Max(target, cur - 6f * dt);
+
+    // Easy driving: the gas eases off over the last 2 m/s before the braking assist's target speed (full 1 m/s under it,
+    // none 1 m/s over), so the car settles at it instead of the gas snapping on and off as the assist lifts and lets go.
+    public static float EasyLimit(double v, double vt)
+    {
+        double k = (vt - v) * 0.5 + 0.5;
+        return k <= 0 ? 0f : k >= 1 ? 1f : (float)k;
+    }
+
     // Test: slide control (Handling test, input level): past (target - 3 deg) of rear slip angle the throttle is eased
     // back, down to 15 % at target + 4 deg, so a throttle slide holds at an angle set by the pedal (PhysicsCheck
     // 'drift'). It cuts power when the rear slides, so it is a traction aid: TC Off never gets here (Adi, Dec 4:

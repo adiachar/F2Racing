@@ -244,10 +244,14 @@ public partial class GameManager
     }
     // Test: throttle curve and Test: slide control (Handling test, input level, the physics is untouched): PlayerThrottle.cs,
     // with every other game-side change to the player's throttle. Slide control is a traction aid: TC Off skips it.
-    float PlayerGas(float pedal)
+    float easyGas;                                          // easy driving: the gas the car gets now (eased)
+    float PlayerGas(float pedal, float dt)
     {
         float u = PlayerThrottle.Apply(pedal, tc, handTest, slideDeg, thrCurvePct, car != null ? car.alphaR : double.NaN);
-        return EasyDrive ? PlayerThrottle.Easy(u, car.alphaR) : u; // easy driving: the gas eases when the rear slides
+        if (!EasyDrive) { easyGas = u; return u; }
+        // easy driving: the gas eases when the rear slides, and rises and falls smoothly (Adi, Dec 19: "smooth gas")
+        easyGas = PlayerThrottle.EaseGas(easyGas, PlayerThrottle.Easy(u, car.alphaR), dt);
+        return easyGas;
     }
     void SetupChanged() { if (car != null) ApplySetup(car.cfg); } // takes effect at once, also in a race
 
@@ -315,8 +319,11 @@ public partial class GameManager
     // included). If the car is faster than that just ahead, brake. Low lets the car run 10% over and brakes at
     // 70% at most; High keeps to the line's speed with full brakes;
     // easy driving (all three High) keeps 10 % under it.
+    double assistVt = double.MaxValue;                      // the braking assist's target speed now (m/s; MaxValue = none)
+    float assistTr;                                         // easy driving: the braking for a rival ahead now
     float AssistBrake()
     {
+        assistVt = double.MaxValue; assistTr = 0;
         if (brakeAssist == 0 || playground || car == null || car.reverse || line == null || line.speed == null || track == null || idx < 0 || line.N != track.N) return 0;
         if (GridStart && raceTime < Countdown) return 0;
         double v = car.vx; if (v < 8) return 0;
@@ -326,8 +333,9 @@ public partial class GameManager
         // easy driving keeps 10 % under the line's speed (a new player's line is not the racing line: at 1.02 a player who
         // only held the gas spun 19 times in 27 three-lap races, PhysicsCheck 'easydrive'; at 0.90, with PlayerThrottle.Easy, none)
         vt *= brakeAssist == 1 ? 1.10 : EasyDrive ? 0.90 : 1.02;
+        assistVt = vt;
         float b = Mathf.Clamp01((float)((v - vt) / 4.0)) * (brakeAssist == 1 ? 0.7f : 1f);
-        if (EasyDrive) b = Mathf.Max(b, AssistTraffic(v));
+        if (EasyDrive) { assistTr = AssistTraffic(v); b = Mathf.Max(b, assistTr); }
         // ABS off: the fronts lock from about 40-50% pedal at 36% downforce (PhysicsCheck), and locked fronts cannot steer,
         // so the assist never brakes harder than 35% (Adi, Nov 29: with ABS off the car skidded straight on)
         return car.cfg.abs ? b : Mathf.Min(b, 0.35f);
