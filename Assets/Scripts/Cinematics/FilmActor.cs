@@ -119,7 +119,9 @@ public sealed class FilmActor
     {
         var r = rig; var b = r.b; float s = r.scale;
         float tt = t * speed + phase;
-        People.Sample(People.Idle, Mathf.Repeat(tt, Mathf.Max(0.2f, People.Length(People.Idle))), pa);
+        // the idle clip held on its mean pose (frame 54): played, it rocks the shoulders and arms ~3 degrees about every
+        // 1.3 s, which read as breathing with the shoulders (Adi, Dec 19); the stance below breathes with the chest
+        People.Sample(People.Idle, Mathf.Repeat(IdleHold, Mathf.Max(0.2f, People.Length(People.Idle))), pa);
         if (walk > 0.001f)
         {
             int wc = People.WalkClip;
@@ -399,6 +401,7 @@ public sealed class FilmActor
             cl.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(v, v + fwd * (0.06f * rig.scale) - up * (0.006f * rig.scale)), w) * cl.rotation;
         }
     }
+    const float IdleHold = 2.25f; // s into People.Idle: its frame nearest the clip's mean pose
     static float Smooth01(float x) { x = Mathf.Clamp01(x); return x * x * (3f - 2f * x); }
 
     // the head's height for camera framing (m above the ground, his scale)

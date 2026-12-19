@@ -1025,7 +1025,9 @@ public partial class GameManager
                 People.Sample(People.WalkClip, d / Stride(v0) * People.Length(People.WalkClip), pa);
                 // standing at his car: the plain upright idle (the story's people's), not the menu's wide, forward-leaning
                 // stance (Adi, Dec 12: "let him stand straight, not like he is about to hit someone")
-                People.Sample(People.Idle, Mathf.Repeat(T, Mathf.Max(0.2f, People.Length(People.Idle))), pb);
+                // (held on its mean pose, 2.25 s: played, the clip rocks the shoulders about every 1.3 s, which read as
+                // breathing with the shoulders, Adi Dec 19; Stance breathes with the chest)
+                People.Sample(People.Idle, Mathf.Repeat(2.25f, Mathf.Max(0.2f, People.Length(People.Idle))), pb);
                 People.Blend(pa, pb, stop, pa);
                 rig.Apply(pa);
                 Stance(T, stop);
