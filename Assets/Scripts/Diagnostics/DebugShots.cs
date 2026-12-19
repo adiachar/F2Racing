@@ -184,7 +184,6 @@ public partial class GameManager
         ShotsCineParams(q); // fly=, at=, fov=, three=, overview=, yaw= (ShotCine.cs)
         shotLat = DebugShots.GetF(q, "lat", float.NaN); // lat=<m>: the player's car off the racing line (kerb / road close-ups)
         shotDmg = Mathf.Clamp01(DebugShots.GetF(q, "dmg", 0f)); // dmg=: every rival's front-left wing damaged this much (CarLod: split pieces cull with LOD0)
-        CarModel.AirVeil = DebugShots.GetF(q, "carair", CarModel.AirVeil); Shader.SetGlobalFloat("_F2CarAir", CarModel.AirVeil); // carair=0: no haze veil on the cars (before/after)
         shotLockF = DebugShots.GetF(q, "lockf", 0f) > 0.5f; // lockf=1: the player's front tyres locked (the front wheels stand still; with kmh=)
         shotSusp = Mathf.Clamp01(DebugShots.GetF(q, "susp", 0f)); // susp=: the player's front suspension bent this much (bent-wheel look: CarModel.ShowDamage)
         shotGhost = Mathf.Max(0f, DebugShots.GetF(q, "ghost", 0f)); // ghost=: the practice ghost this many m ahead (GameManagerPractice.cs)

@@ -154,19 +154,6 @@ Shader "F2/CarPaint"
         float t = tyLow * tyLow * (3.0 - 2.0 * tyLow);
         return (half)((1.0 - 0.8 * t) * (1.0 - 0.45 * saturate(-ny)));
     }
-    // how much of the haze veil (CAR_AIR) a vertex takes: none on the tyres (Adi, Dec 19: it greyed their black, most
-    // at the bottom) and less on surfaces facing the road (in the car's own shade)
-    float CarAirW(float ny, float colA)
-    {
-        float w = saturate(ny * 0.7 + 0.3);
-        #if defined(_TYRE)
-        w = 0.0;
-        #elif defined(_MERGED)
-        float vid = floor(colA * 255.0 + 0.5);
-        w *= 1.0 - saturate(step(3.5, vid) * step(vid, 5.5) + step(abs(vid - 9.0), 0.5));
-        #endif
-        return w;
-    }
     // the compound print on rubber (Adi, Dec 19: the red "looks lit", "like it has thickness"): ink soaked into black
     // rubber is darker and a touch duller than the paint colour, and matte
     #define PRINT_COL(c) ((lerp((c), dot((c), half3(0.333, 0.333, 0.333)).xxx, 0.12)) * 0.5)
@@ -502,14 +489,6 @@ Shader "F2/CarPaint"
             #pragma multi_compile __ F2_ULTRA_SHADOWS // Ultra level only: the cars' real sun shadow (UltraShadow.cs)
             #include "UnityCG.cginc"
             #include "Grade.cginc"
-            // the air between the camera and the car: a thin veil of the scene's haze colour (vertex only, one min), so the
-            // car sits in the same air as the track instead of looking cut out (Adi, Dec 19). Scales with the haze, 0 at night.
-            float _F2CarAir;
-            #if defined(FOG_LINEAR) || defined(FOG_EXP) || defined(FOG_EXP2)
-            #define CAR_AIR(o, w) o.fogCoord.a = min(o.fogCoord.a, 1.0 - _F2HazeP.z * _F2CarAir * (w))
-            #else
-            #define CAR_AIR(o, w)
-            #endif
             #include "Lighting.cginc"
             #include "UltraShadow.cginc"
 
@@ -558,7 +537,6 @@ Shader "F2/CarPaint"
                 o.col = v.color;
                 o.envSH = ShadeSH9(half4(reflect(-normalize(_WorldSpaceCameraPos.xyz - o.wp), o.n), 1));
                 UNITY_TRANSFER_FOG(o, o.pos);
-                CAR_AIR(o, CarAirW(o.n.y, v.color.a));
                 return o;
             }
 
@@ -947,14 +925,6 @@ Shader "F2/CarPaint"
             #pragma multi_compile_instancing
             #include "UnityCG.cginc"
             #include "Grade.cginc"
-            // the air between the camera and the car: a thin veil of the scene's haze colour (vertex only, one min), so the
-            // car sits in the same air as the track instead of looking cut out (Adi, Dec 19). Scales with the haze, 0 at night.
-            float _F2CarAir;
-            #if defined(FOG_LINEAR) || defined(FOG_EXP) || defined(FOG_EXP2)
-            #define CAR_AIR(o, w) o.fogCoord.a = min(o.fogCoord.a, 1.0 - _F2HazeP.z * _F2CarAir * (w))
-            #else
-            #define CAR_AIR(o, w)
-            #endif
             #include "Lighting.cginc"
 
             #if !defined(_MERGED)
@@ -1039,7 +1009,6 @@ Shader "F2/CarPaint"
                 o.envM = half4(env * metal0, x2 * x2);
                 o.col = v.color;
                 UNITY_TRANSFER_FOG(o, o.pos);
-                CAR_AIR(o, CarAirW(N.y, v.color.a));
                 return o;
             }
 
