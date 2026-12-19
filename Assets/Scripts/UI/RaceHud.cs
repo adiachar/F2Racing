@@ -849,7 +849,18 @@ public partial class GameManager
         BakeShiftStrip();
         {
             float total = S(180), stride = segW + sg, sy = dy + S(5);
-            if (limiter) StripDraw(new Rect(sx0, sy, total, segH), stripWhite, 0f, 1f, blinkOn ? HudBlue : DimSeg);
+            if (LaunchShow || shotLaunch >= 0f) // on the grid (launch control, GameManagerStart.cs): the target band in green, the held revs as a fill
+            {
+                LaunchBand(out float lo, out float hi);
+                float rv = Mathf.Clamp01(shotLaunch >= 0f ? shotLaunch : LaunchRevs);
+                int b0 = Mathf.Clamp(Mathf.FloorToInt(lo * 15f), 0, 14), b1 = Mathf.Clamp(Mathf.CeilToInt(hi * 15f), b0 + 1, 15), n = Mathf.Clamp(Mathf.CeilToInt(rv * 15f), 0, 15);
+                float c0 = b0 * stride, c1 = b1 >= 15 ? total : b1 * stride - sg * 0.5f, cn = n >= 15 ? total : n <= 0 ? 0f : n * stride - sg * 0.5f;
+                StripDraw(new Rect(sx0, sy, total, segH), stripWhite, 0f, 1f, DimSeg);
+                StripDraw(new Rect(sx0 + c0, sy, c1 - c0, segH), stripWhite, c0 / total, c1 / total, new Color(0.13f, 0.86f, 0.45f, 0.4f)); // the band, waiting
+                bool inBand = rv >= lo && rv <= hi;
+                if (n > 0) StripDraw(new Rect(sx0, sy, cn, segH), stripWhite, 0f, cn / total, inBand ? new Color(0.13f, 0.95f, 0.45f, 1f) : rv > hi ? HudRed : Color.white);
+            }
+            else if (limiter) StripDraw(new Rect(sx0, sy, total, segH), stripWhite, 0f, 1f, blinkOn ? HudBlue : DimSeg);
             else
             {
                 float cut = lit >= 15 ? total : lit <= 0 ? 0f : lit * stride - sg * 0.5f, f = cut / total;
