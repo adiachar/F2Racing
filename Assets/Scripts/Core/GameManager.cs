@@ -866,7 +866,7 @@ public partial class GameManager : MonoBehaviour
         {
             px = car.x; py = car.y; ph = car.heading; pd = car.delta; psi = car.steerIn;
             input.steer = steerF.Step(H);
-            if (speedSteerIdx == GripSteerIdx || AssistGrip) input.steer = PlayerSteer.Grip(car, input.steer, steerHands, H); // Match grip: full input = the fronts' peak grip, yaw damped on turn-in (PlayerSteer.cs)
+            if (speedSteerIdx == GripSteerIdx || AssistGrip) input.steer = PlayerSteer.Grip(car, AssistGrip && speedSteerIdx != GripSteerIdx ? PlayerSteer.EasyCurve(input.steer) : input.steer, steerHands, H); // Match grip: full input = the fronts' peak grip, yaw damped on turn-in (PlayerSteer.cs)
             if (PreRaceCarPosed) PreRaceRevs(); // the pre-race cinematic poses the car in its pit box / the pit lane: no physics step (PreRace.cs)
             else if (pRun != null) { PlayerPitStep(); LineCheck(simTime + H); } // in the pit lane: driven along the lane at the limiter (PitCrew.cs); idx is after the step
             else
