@@ -401,6 +401,7 @@ public partial class GameManager
         }
         hudCutSeen = cut;
         myTime.invalid |= cut;
+        if (quali != null) quali.ShareSectors(secTimer.overall); // purple = the fastest of the whole field, rivals' live laps too
         secTimer.Update(myTime, idx, simTime, lapStart ?? double.NaN, lastLap ?? double.NaN, deltaTr);
         if (myTime.evSector == 2 || !double.IsNaN(myTime.evLap)) sectorHoldT = 4f;
         if (!double.IsNaN(myTime.evLap))
