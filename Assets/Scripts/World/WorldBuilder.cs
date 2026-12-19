@@ -1376,6 +1376,7 @@ public static class WorldBuilder
         yield return null;
         Waterfront.BuildTunnel(t, root, Street(t));
         BuildBridges(t, root);
+        yield return null;   // (Dec 19: more, shorter pieces, so the loading page's animation keeps moving: the same calls in the same order)
         Trackside.Build(t, root, Street(t));
         yield return null;
         BuildTerrain();
@@ -1425,7 +1426,9 @@ public static class WorldBuilder
         if (late != null) Drape(late);
         // the real surroundings' meshes, at their final heights (after Drape), lit by the bake below like the rest
         LandShadowPrint.Prepare(root, -sunGo.transform.forward); // (RealWorld prints the sun shadows into its land map)
-        RealWorld.Build(t, root);
+        yield return null;
+        var rwb = RealWorld.BuildSteps(t, root);
+        while (rwb.MoveNext()) yield return null;
         yield return null;
         Landmarks.Build(root, t); // Adi's hand-placed models (MapEdits.models), merged per material, lit by the bake below
         yield return null;
@@ -1435,6 +1438,7 @@ public static class WorldBuilder
         {
             LightBake.AddOccluders(root.gameObject);
             if (late != null) late.transform.SetParent(root, false);
+            yield return null;
             LightBake.Apply(root.gameObject);
             sun.shadows = LightShadows.None; sun.cullingMask = ~(1 << LightBake.CarLayer);
             var carSunGo = new GameObject("CarSun"); carSunGo.transform.SetParent(root); carSunGo.transform.rotation = sunGo.transform.rotation;
@@ -1448,6 +1452,7 @@ public static class WorldBuilder
         // ambient occlusion, dirt and variety tints on top of the baked light, then the fence shader (before batching)
         BakeTint.Apply(LightBake.Active);
         Trackside.AfterBake(root.gameObject);
+        yield return null;
         // the road is lit now (vertex colours): hand it to Road.shader
         if (roadR != null) { if (LightBake.Active) roadR.sharedMaterial = roadMat; else RoadShaded = false; }
         // the pit road (Trackside.PitSurface): the track's material on the pit variant of its shader (same asphalt, dust,
@@ -1466,8 +1471,10 @@ public static class WorldBuilder
         }
         else pitR = null;
         if (roadR != null && LightBake.Active) RoadShadow.Build(t, root.gameObject, roadR, sun, pitR); // sharp sun shadows on the road (before batching)
+        yield return null;
         BakeTint.ApplyLate(LightBake.Active); // the ribbons' own tints, on top of the shadow split (BakeTint.cs), before their far LOD
         EnvSurface.Attach(root.gameObject, GroundShaded ? groundSh : null, FoliageShader, ModelInstancing.ShaderFor(root.gameObject)); // Low: LOD 150 (mip bias, no sway)
+        yield return null;
         RibbonLod.Build(t, root.gameObject); // the road, kerbs, verges, gravel, run-off strips, pavements: 256 m tiles with a far twin (RibbonLod.cs)
         yield return null;
         SectorVisibility.Prepare(t, root.gameObject); // cut circuit-wide meshes into tiles, per-sector view sets (SectorVisibility.cs)
