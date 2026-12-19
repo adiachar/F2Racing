@@ -328,7 +328,8 @@ public static class WorldBuilder
                 else if (s == insideS)
                 {
                     ki.style = 1; ki.wear = Mathf.Lerp(0.95f, 0.45f, Mathf.Clamp01(Mathf.Abs(after) / 40f));
-                    ki.sausage = park && R < 45f && Mathf.Abs(after) < 20f;
+                    // (Track.sausL / sausR, set by CircuitDef.Layout with this same rule: the humps the tyres ride)
+                    ki.sausage = t.sausL != null && (s == 0 ? t.sausL[i] : t.sausR[i]) != 0;
                 }
                 else
                 {

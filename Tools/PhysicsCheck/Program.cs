@@ -2342,6 +2342,76 @@ if (args.Length > 0 && args[0] == "kerbs")
     return;
 }
 
+// ---- sausage kerbs: dotnet run -- sausages ----
+// Per circuit: the sausage stretches (Track.sausL / sausR, set in CircuitDef.Layout, drawn by WorldBuilder) and an
+// AI lap with and without them (solo pace must not change: the AI keeps off them). Then the car with its inside
+// tyres riding a sausage vs the astroturf behind the kerb: steadiest g at 100 km/h and the shake.
+if (args.Length > 0 && args[0] == "sausages")
+{
+    { var t0 = FormulaSim.Circuits.All.Select(c => c.Build()).First(x => x.sausL != null); int si = Array.FindIndex(t0.sausL ?? new byte[0], b => b != 0); if (si < 0) si = Array.FindIndex(t0.sausR, b => b != 0);
+      double e = t0.HalfWidth(si) + (t0.sausL[si] != 0 ? t0.kerbL[si] : t0.kerbR[si]); double sg = t0.sausL[si] != 0 ? 1 : -1;
+      Console.WriteLine("across a sausage, m behind the kerb: " + string.Join(" ", new[] { 0.05, 0.12, 0.2, 0.37, 0.55, 0.62, 0.7 }.Select(u => $"{u:F2}:{t0.SurfaceAt(si, sg * (e + u))}/{(t0.SurfaceAt(si, sg * (e + u)) == SurfaceType.SausageKerb ? t0.SausageLift(si, sg * (e + u)) * 100 : 0):F1}cm"))); }
+    var parts = new List<string>();
+    foreach (var (nm, ty, lift) in new[] { ("astroturf", SurfaceType.Astroturf, 0.0), ("sausage", SurfaceType.SausageKerb, 0.107) })
+    {
+        double best = 0, shake = 0; var sd = SurfaceTable.Get(ty); var ad = SurfaceTable.Get(SurfaceType.Asphalt);
+        for (double stv = 0.05; stv <= 1.0; stv += 0.05)
+        {
+            var car = new FormulaCar(new CarConfig { tc = TcMode.High }) { vx = 100 / 3.6, gear = 3 }; double gs = 0, vb = 0; int n = 0; bool ok = true;
+            for (int i = 0; i < 240 * 3; i++)
+            {
+                for (int w = 0; w < 4; w++) { var d = w % 2 == 0 ? sd : ad; car.SetWheelSurface(w, w % 2 == 0 ? ty : SurfaceType.Asphalt, d.mu, d.roll, d.bump); }
+                car.wLift[0] = car.wLift[2] = lift;
+                double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+                car.Step(new CarInput(stv, v < 100 / 3.6 ? 1.0 : 0.2, 0), H); // a left-hander: the left (inside) tyres on it
+                if (Math.Abs(Math.Atan2(car.vy, car.vx)) > 0.3) { ok = false; break; }
+                if (i > 240 * 2) { gs += Math.Abs(car.ay) / 9.81; vb += car.vib; n++; }
+            }
+            if (ok && n > 0 && gs / n > best) { best = gs / n; shake = vb / n; }
+        }
+        parts.Add($"{nm}: {best:F2} g, shake {shake:F2}");
+    }
+    Console.WriteLine($"most steady g at 100 km/h, the inside tyres on: {string.Join(" | ", parts)}");
+    double sumDiff = 0;
+    for (int ci = 0; ci < FormulaSim.Circuits.All.Length; ci++)
+    {
+        var def = FormulaSim.Circuits.All[ci]; var t = def.Build(); int N = t.N;
+        var runs = new List<string>();
+        if (t.sausL != null)
+            foreach (var (nm, a) in new[] { ("L", t.sausL), ("R", t.sausR) })
+            {
+                int start = Array.FindIndex(a, r => r == 0); if (start < 0) start = 0;
+                for (int q = 0; q < N; q++)
+                {
+                    int i = (start + q) % N; if (a[i] == 0 || a[(i - 1 + N) % N] != 0) continue;
+                    int j = i; while (a[(j + 1) % N] != 0) j = (j + 1) % N;
+                    runs.Add($"{nm} {t.pts[i].s:F0}-{t.pts[j].s:F0}");
+                }
+            }
+        var line = RacingLine.Compute(t, new CarConfig());
+        (double lap, double share) Lap(bool on)
+        {
+            var sl = t.sausL; var sr = t.sausR; if (!on) { t.sausL = null; t.sausR = null; }
+            var hf = t.h != null ? new HeightField(t) : null;
+            var d = new AiDriver(t, line, new CarConfig(), new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.For(ci));
+            d.Place(N - 30, line.off[N - 30]); double tt = 0; int st = 0, hit = 0, all = 0;
+            while (d.lap < 3 && tt < 600)
+            {
+                if (st++ % 4 == 0) { d.Think(4 * H, tt, null, null, -1, 0); WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); if (hf != null) d.car.grade = hf.GradeAlong(d.car.x, d.car.y, d.car.heading, d.idx); }
+                d.car.Step(d.LastInput, H); tt += H;
+                if (d.lap >= 1) { all++; for (int w = 0; w < 4; w++) if (d.car.wType[w] == SurfaceType.SausageKerb) { hit++; break; } }
+            }
+            t.sausL = sl; t.sausR = sr;
+            return (d.lastLap, (double)hit / Math.Max(1, all));
+        }
+        var a1 = Lap(false); var a2 = Lap(true); sumDiff += Math.Abs(a2.lap - a1.lap);
+        Console.WriteLine($"{def.name}: {runs.Count} sausages: {string.Join(", ", runs)}");
+        Console.WriteLine($"    AI lap without {a1.lap:F3} s, with {a2.lap:F3} s ({a2.lap - a1.lap:+0.000;-0.000}); a tyre on a sausage {a2.share * 100:F2}% of the time");
+    }
+    Console.WriteLine($"sum of |lap change| {sumDiff:F3} s");
+    return;
+}
+
 // ---- damage check: dotnet run -- damage ----
 // Steady corner at fixed steer and speed with and without damage: lateral g, yaw rate, aero balance (front wing
 // damage must understeer = less yaw for the same steer); then a straight line with hands off to show the pull.

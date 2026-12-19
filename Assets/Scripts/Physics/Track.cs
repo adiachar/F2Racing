@@ -47,6 +47,7 @@ namespace FormulaSim
             bool left = lat > 0;
             double kw = left ? kerbL[i] : kerbR[i];
             if (a <= hw + kw) return SurfaceType.Kerb;
+            if (sausL != null && (left ? sausL[i] : sausR[i]) != 0 && a >= hw + kw + SausIn && a <= hw + kw + SausOut) return SurfaceType.SausageKerb;
             var run = left ? runL[i] : runR[i];
             if (def != null && def.style == CircuitStyle.Parkland && a <= hw + kw + 2.0) return SurfaceType.Astroturf; // strip behind the kerb
             if (run == SurfaceType.Gravel && a < hw + KerbWidth + 2.0) return SurfaceType.Grass; // gravel traps start behind the kerb line
@@ -68,6 +69,24 @@ namespace FormulaSim
             double kw = left ? kerbL[i] : kerbR[i], u = (Math.Abs(lat) - HalfWidth(i)) / kw;
             if (u <= 0 || u > 1.002) return 0; // (on the road, or behind the kerb; the mesh's outer lip may round to just past 1)
             return r * KerbRise * Math.Min(1, u);
+        }
+
+        // Sausage kerbs (Adi, Dec 19: the yellow humps should have a height the car rides over and slips on): at the
+        // inside of the tight corners (apex radius under 45 m, within 20 m of the apex, Parkland circuits; chosen in
+        // CircuitDef.Layout, drawn by WorldBuilder from the same arrays) a hump SausIn..SausOut m behind the kerb's
+        // outer lip. SurfaceAt gives SausageKerb there (its grip, bump and puncture chance: SurfaceTable / FormulaCar)
+        // and SausageLift the hump's height above the turf under the tyre (the drawn profile less the turf, ~0.1 m at
+        // its crown), which WheelContact feeds the car as a kerb's lift. sausL / sausR: 1 = a sausage there (null = none).
+        public const double SausIn = 0.12, SausOut = 0.62;
+        public byte[] sausL, sausR;
+        static readonly double[] SausU = { 0, 0.15, 0.5, 0.85, 1 }, SausH = { 0.012, 0.077, 0.107, 0.077, 0.012 }; // (WorldBuilder's khSaus less 0.033)
+        public double SausageLift(int i, double lat)
+        {
+            bool left = lat > 0; double kw = left ? kerbL[i] : kerbR[i];
+            double u = (Math.Abs(lat) - HalfWidth(i) - kw - SausIn) / (SausOut - SausIn);
+            if (u <= 0 || u >= 1) return SausH[0];
+            int k = 1; while (u > SausU[k]) k++;
+            return SausH[k - 1] + (SausH[k] - SausH[k - 1]) * (u - SausU[k - 1]) / (SausU[k] - SausU[k - 1]);
         }
 
         static (double, double) Catmull((double x, double y) p0, (double x, double y) p1, (double x, double y) p2, (double x, double y) p3, double t)
