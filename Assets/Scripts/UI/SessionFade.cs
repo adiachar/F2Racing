@@ -28,6 +28,9 @@ public sealed class SessionFade : MonoBehaviour
         inst.armedFrame = Time.frameCount; inst.t = -1f; inst.tickFrame = -1; inst.enabled = true;
     }
 
+    // shot mode: drop the cover at once (a page screenshot taken right after the shot's own load)
+    public static void Cancel() { if (inst != null && inst.enabled) { inst.enabled = false; if (page != null) RggLogo.Release(); page = null; } }
+
     void OnGUI()
     {
         GUI.depth = -1000;
