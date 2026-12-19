@@ -546,12 +546,13 @@ public sealed class SeasonUI
     }
 
     // the ten rounds in two rows of five: the number, the code, your result (the next one lit, NEXT in the accent)
+    static readonly string CalKicker = "Calendar  \u00b7  " + Season.Rounds + " rounds";   // (Dec 18: 9 without Marina)
     void CalendarTile(Rect r, bool over)
     {
         var d = Season.Data;
         UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);
         float iw = Inner(r), y = r.y + U(10);
-        UiKit.Kicker(new Rect(Lean(r, y + U(6)) + U(14), y, iw, U(12)), "Calendar  \u00b7  " + "10 rounds", 7.6f);
+        UiKit.Kicker(new Rect(Lean(r, y + U(6)) + U(14), y, iw, U(12)), CalKicker, 7.6f);
         int R = Season.Rounds, cols = (R + 1) / 2;
         float top = y + U(18), rowH = (r.yMax - U(8) - top) / 2f, cg = U(3);
         for (int row = 0; row < 2; row++)

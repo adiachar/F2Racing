@@ -6,7 +6,6 @@
 # Clip names are looked up by Commentary.cs: keep them in step.
 
 CIRCUITS = {  # circuit id (Circuits.All) -> (spoken name with "the", short spoken name)
-    "monaco": ("Marina", "Marina"),
     "spa": ("Greenwood", "Greenwood"),
     "monza": ("Parkside", "Parkside"),
     "silverstone": ("Airfield", "Airfield"),
@@ -19,7 +18,6 @@ CIRCUITS = {  # circuit id (Circuits.All) -> (spoken name with "the", short spok
 }
 
 CIRCUIT_FLAVOUR = {
-    "monaco": "Marina. Tight streets, barriers everywhere, and almost nowhere to pass. Grid position is everything here.",
     "spa": "Greenwood. Long, fast and flowing, right through the trees.",
     "monza": "Parkside is the temple of speed. Low wings, long straights, and huge braking into the chicanes.",
     "silverstone": "Airfield. Fast, sweeping corners. This is where a great car really shines.",
@@ -44,19 +42,19 @@ TRACK_TOUR = {
     "monaco": {"hist": "Racing cars first ran through these harbour streets in nineteen twenty-nine, and it's still the jewel of the season.",
                "facts": {0: "Three point three kilometres, nineteen turns, and barriers everywhere. The slowest lap of the year, and the hardest place to pass."}},
     "spa": {"hist": "Racing in this forest began in nineteen twenty-two, on closed public roads through the trees.",
-            "facts": {1: "Seven kilometres, the longest lap of the year. Fast sweepers through the forest, nearly ninety metres of climb, and a long run back down."}},
+            "facts": {1: "Seven kilometres, the longest lap of the year. Fast sweepers through the forest, nearly ninety metres of climb, and a long run back down.", 2: "Six point six kilometres, still the longest lap of the year. Fast sweepers through the forest, and a long, flowing run back."}},
     "monza": {"hist": "Built in a royal park in nineteen twenty-two. The old banked oval from those days still stands in the trees.",
-              "facts": {1: "The fastest lap of the year. Long flat-out straights, chicanes to brake for, and fast sweeping corners. It's all about the slipstream."}},
+              "facts": {1: "The fastest lap of the year. Long flat-out straights, chicanes to brake for, and fast sweeping corners. It's all about the slipstream.", 2: "Four point seven kilometres. A fast sweep off the start, long flat-out straights, and chicanes to brake for."}},
     "silverstone": {"hist": "A wartime airfield, first raced on in nineteen forty-eight. The championship's very first Grand Prix was held right here.",
-                    "facts": {1: "Five point nine kilometres, nearly flat. Snaking esses, a tight hairpin, and a long, fast loop at the far end."}},
+                    "facts": {1: "Five point nine kilometres, nearly flat. Snaking esses, a tight hairpin, and a long, fast loop at the far end.", 2: "Five point three kilometres, nearly flat. Snaking esses, a tight hairpin, and a fast loop at the far end."}},
     "suzuka": {"hist": "Built as a car maker's test track in nineteen sixty-two. The fans here are some of the most loyal in the world.",
-               "facts": {1: "Five point eight kilometres. A long straight, a twisty loop at one end, then fast esses and a hairpin at the other."}},
+               "facts": {1: "Five point eight kilometres. A long straight, a twisty loop at one end, then fast esses and a hairpin at the other.", 2: "Just under five kilometres. Two long straights, a twisty loop at one end, then fast esses and a hairpin."}},
     "austin": {"hist": "The newest circuit on the calendar, opened in twenty twelve, bringing Grand Prix racing back to Texas.",
-               "facts": {1: "Five and a half kilometres. Long, fast straights, slow hairpins, and a tight, twisty section in the middle."}},
+               "facts": {1: "Five and a half kilometres. Long, fast straights, slow hairpins, and a tight, twisty section in the middle.", 2: "Five kilometres. Long, fast straights, slow hairpins, and a tight, twisty section in the middle."}},
     "budapest": {"hist": "Built in eight months in nineteen eighty-six, for the first Grand Prix ever run behind the Iron Curtain.",
                  "facts": {1: "Four point four kilometres, twisty and technical, with one long, sweeping straight to pass on."}},
     "catalunya": {"hist": "Opened in nineteen ninety-one, north of Barcelona. Every team knows this place inside out from winter testing.",
-                  "facts": {1: "Four point seven kilometres. A long main straight, then a snaking middle sector. If a car works here, it works everywhere."}},
+                  "facts": {1: "Four point seven kilometres. A long main straight, then a snaking middle sector. If a car works here, it works everywhere.", 2: "Four point two kilometres. A long main straight, then a snaking middle sector. If a car works here, it works everywhere."}},
     "spielberg": {"hist": "High in the Styrian mountains, racing here began in nineteen sixty-nine, on one of the fastest circuits ever built.",
                   "facts": {1: "One of the shortest laps of the year, with almost fifty metres of climb, long uphill straights, and a hairpin."}},
     "zandvoort": {"hist": "Racing in these dunes by the North Sea goes back to nineteen forty-eight. The circuit is new, but the sea wind hasn't changed.",
@@ -64,16 +62,15 @@ TRACK_TOUR = {
 }
 
 # the career calendar (Season.CalendarIds), round by round
-ROUNDS = [
+ROUNDS = [  # (Dec 18: Marina removed from the calendar)
     "Welcome to the opening round of the season, the Japanese Grand Prix, here at Thunder Hills!",
-    "Welcome to round two, the Monaco Grand Prix, on the streets of Marina!",
-    "Welcome to round three, the Spanish Grand Prix, at Red Sun!",
-    "Welcome to round four, the Austrian Grand Prix, at the Alpine Ring!",
-    "Welcome to round five, the British Grand Prix, at Airfield!",
-    "Welcome to round six, the Belgian Grand Prix, at Greenwood!",
-    "Welcome to round seven, the Hungarian Grand Prix, at Gold Valley!",
-    "Welcome to round eight, the Dutch Grand Prix, at Sand Dunes!",
-    "Welcome to round nine, the Italian Grand Prix, at Parkside!",
+    "Welcome to round two, the Spanish Grand Prix, at Red Sun!",
+    "Welcome to round three, the Austrian Grand Prix, at the Alpine Ring!",
+    "Welcome to round four, the British Grand Prix, at Airfield!",
+    "Welcome to round five, the Belgian Grand Prix, at Greenwood!",
+    "Welcome to round six, the Hungarian Grand Prix, at Gold Valley!",
+    "Welcome to round seven, the Dutch Grand Prix, at Sand Dunes!",
+    "Welcome to round eight, the Italian Grand Prix, at Parkside!",
     "Welcome to the season finale, the United States Grand Prix, at Red Hill!",
 ]
 
@@ -87,7 +84,7 @@ DRIVERS = {
 }
 
 # race lengths the game can give (PhysicsCheck "lengths": every circuit x race distance, and the menu's laps)
-LAPS = [1, 3, 5, 6, 7, 8, 10, 11, 13, 14, 17, 18, 22, 23, 26, 27, 28, 33, 35, 36, 44, 46, 52, 53, 56, 66, 70, 71, 72, 92]
+LAPS = [1, 3, 5, 6, 7, 8, 10, 12, 15, 16, 17, 18, 19, 23, 29, 31, 33, 35, 36, 37, 46, 58, 62, 65, 70, 71, 72, 74]  # (Dec 18: exactly the counts the circuits can have now, PhysicsCheck lengths without Marina: the start pack stays as small as before)
 
 ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
         "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]

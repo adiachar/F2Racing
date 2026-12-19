@@ -4,6 +4,8 @@
 //    garage, out again; the last run times its flying lap to start just before the flag. A lap's time is the
 //    driver's own AI speed profile at this circuit (RacingLine.SpeedProfile with his pace, as AiDriver builds it)
 //    with a spread from his consistency, a rare mistake (slow or deleted lap) and track evolution through the session.
+//  * The player starts on a flying lap (QualiFlyingStart): at speed 700-1500 m before the line; a 3, 2, 1, GO countdown
+//    while an autopilot holds the line (QualiInput), the player drives from GO; timed from the line.
 //  * Chequered flag: a lap started before it still counts (the player's too). "END" fast-forwards the session.
 //  * Weekend flow: Qualifying -> results -> race from that grid; or skip qualifying and start from the menu's grid
 //    position (rivals ordered by pace). Championship rounds use the whole season field (Season.cs); a career race
@@ -236,12 +238,86 @@ public partial class GameManager
         rivalReact.Clear(); for (int k = 0; k < n; k++) rivalReact.Add(0); // rolling already: no start reaction
     }
 
+    // ResetCar: qualifying starts with a flying lap (Adi, Dec 18: "the car should feel like it had already done one lap
+    // and is giving me control, far behind the line; starting from zero near the line wastes the first lap"). The car
+    // is put on the racing line 700-1500 m before the timing line, on a straight where the line accelerates, already
+    // at the line's speed there (x0.95) in the matching gear. Only the car's starting state is set: its physics and the
+    // rules are unchanged, and the lap is timed from the first crossing of the line as before. false: not qualifying.
+    const double QualiRunIn = 700, QualiRunInMax = 1500;
+    bool QualiFlyingStart()
+    {
+        if (!qualiSession || track == null || line == null || line.N != track.N) return false;
+        int N = track.N, back = Mathf.Max(1, (int)(QualiRunIn / track.ds)), max = Mathf.Min(N / 2, (int)(QualiRunInMax / track.ds));
+        int at = (N - back) % N;
+        for (int k = back; k <= max; k++)
+        {
+            int i = (N - k) % N; bool ok = true;
+            // a straight: the line accelerates here and for the next ~120 m, with little curvature
+            for (int j = 0; j * track.ds < 120 && ok; j++) { int q = (i + j) % N; ok = line.phase[q] > 0 && System.Math.Abs(line.curv[q]) < 0.004; }
+            if (ok) { at = i; break; }
+        }
+        var p = track.pts[at]; double off = line.off[at];
+        car.x = p.x + p.nx * off; car.y = p.y + p.ny * off; car.heading = System.Math.Atan2(p.ty, p.tx);
+        float v = (float)(line.speed[at] * 0.95);
+        car.vx = v; car.vy = 0; car.r = 0; car.gear = NetGear(car, v); car.wR = double.NaN;
+        qHandOn = true; qCount = -1; // the countdown: the car drives itself until GO (QualiInput)
+        return true;
+    }
+
+    // The hand-over (Adi, Dec 18: "add the timer before handing over the control"): for QualiHand seconds a countdown
+    // (3, 2, 1, GO) shows while an autopilot holds the car on the racing line at 95 % of its speed; at GO the player
+    // drives. Only the car's input is set (pure pursuit, as the formation lap's autopilot); nothing allocates.
+    const double QualiHand = 3.6; // (the "3" pops in at 0.6 s, as the loading page's 0.7 s dissolve ends: SessionFade.cs)
+    bool qHandOn; int qCount = -1;
+    static readonly string[] QCountText = { "GO", "1", "2", "3" };
+    CarInput QualiInput(CarInput input)
+    {
+        if (!qHandOn) return input;
+        if (!qualiSession || track == null || line == null || raceTime >= QualiHand) { qHandOn = false; qCount = 0; steerReset = true; return input; }
+        int N = track.N, i = idx >= 0 ? idx : track.Nearest(car.x, car.y).idx;
+        double v = System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+        double Ld = 5 + 0.22 * v; int ia = (i + System.Math.Max(1, (int)System.Math.Round(Ld / track.ds))) % N;
+        var pa = track.pts[ia]; double off = line.off[ia];
+        double tx = pa.x + pa.nx * off - car.x, ty = pa.y + pa.ny * off - car.y;
+        double ch = System.Math.Cos(car.heading), sh = System.Math.Sin(car.heading);
+        double fx = ch * tx + sh * ty, fy = -sh * tx + ch * ty;
+        double delta = System.Math.Atan(car.cfg.wheelbase * 2 * fy / System.Math.Max(1.0, fx * fx + fy * fy));
+        double lockNow = car.lockAngle > 1e-4 ? car.lockAngle : car.cfg.maxLockDeg * System.Math.PI / 180;
+        double steer = System.Math.Max(-1, System.Math.Min(1, -delta / lockNow));
+        double err = line.speed[i] * 0.95 - v;
+        double thr = System.Math.Max(0, System.Math.Min(1, err * 0.5 + 0.6)), brk = System.Math.Max(0, System.Math.Min(1, -err * 0.3));
+        if (brk > 0.02) thr = 0;
+        return new CarInput(steer, thr, brk);
+    }
+    // every frame (QualiUpdate): which number shows (3, 2, 1, then GO for GoShow seconds; -1 none)
+    const double GoShow = 0.9;
+    void QualiCountdown()
+    {
+        if (qHandOn) qCount = Mathf.Clamp(Mathf.CeilToInt((float)(QualiHand - raceTime)), 1, 3);
+        else if (qCount >= 0) qCount = raceTime < QualiHand + GoShow ? 0 : -1;
+    }
+    // RaceHud (OnGUI): the number, big in the middle of the screen, popping in each second; the line under it
+    void DrawQualiCountdown()
+    {
+        if (qCount < 0 || Event.current.type != EventType.Repaint) return;
+        float f = (float)(qCount > 0 ? 1.0 - (QualiHand - raceTime - (qCount - 1)) : (raceTime - QualiHand) / GoShow); // 0..1 within its second
+        f = Mathf.Clamp01(f);
+        float a = qCount > 0 ? Mathf.Clamp01(f * 6f) * Mathf.Clamp01((1f - f) * 5f + 0.3f) : 1f - f;
+        float size = (qCount > 0 ? 56f : 46f) * (1.25f - 0.25f * Mathf.Clamp01(f * 4f));
+        var old = Fade(a);
+        float cy = Screen.height * 0.27f; // above the banners and flashes (Flash: 0.43 of the height), so they never overlap
+        TF(new Rect(0, cy - S(40), Screen.width, S(60)), QCountText[qCount], UiKit.Black, size, qCount > 0 ? HudYellow : HudGreen, TextAnchor.MiddleCenter);
+        TF(new Rect(0, cy + S(18), Screen.width, S(18)), qCount > 0 ? "FLYING LAP  ·  YOU TAKE OVER AT GO" : "YOUR CAR  ·  TIMING STARTS AT THE LINE", UiKit.Semi, 9f, Color.white, TextAnchor.MiddleCenter);
+        GUI.color = old;
+    }
+
     // ChooseGridSlot: the slot qualifying gave the player (-1 = the menu's choice)
     int GridSlotOverride(int cars) => raceLaps > 0 && raceField != null && gridSlotOverride >= 0 ? Mathf.Min(gridSlotOverride, cars - 1) : -1;
 
     // Update, every frame: the qualifying clock (game time) and the flag
     void QualiUpdate()
     {
+        QualiCountdown(); // the flying start's 3, 2, 1, GO (nothing unless it runs)
         if (quali == null) return;
         double d = raceTime - qPrevTime; qPrevTime = raceTime;
         if (Paused || d <= 0) return;

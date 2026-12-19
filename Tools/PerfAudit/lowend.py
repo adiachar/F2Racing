@@ -40,6 +40,8 @@ def run(args, name, extra, k):
             r = {}
             for key, pat in NUM.items():
                 m = re.search(pat, line); r[key] = float(m.group(1)) if m else None
+            m = re.search(r"PERF_STATS s=(\d+).*?world drawn=(\d+)", line)
+            if m: r["_spot"] = f"s={m.group(1)} draws={r['draws']:.0f} world={m.group(2)} gcs={r['gcs']:.0f}" if r.get("draws") is not None and r.get("gcs") is not None else None
             rows.append(r)
     except FileNotFoundError:
         pass
@@ -68,6 +70,8 @@ def main():
         d = [rows[-1]["gcs"] - rows[1]["gcs"] for rows in runs if len(rows) >= 3 and rows[1].get("gcs") is not None and rows[-1].get("gcs") is not None]
         avg["gcdrive"] = max(d) if d else None
         res[name] = avg
+        spots = [r["_spot"] for rows in runs for r in rows if r.get("_spot")]
+        if len(spots) > 1: print(f"{name} per spot: " + " | ".join(spots))   # (Dec 18: which view costs what)
     json.dump(res, open(os.path.join(args.out, "lowend.json"), "w"), indent=1)
     base = json.load(open(args.base)) if args.base else {}
     f = lambda v, d=1: "n/a" if v is None else f"{v:.{d}f}"

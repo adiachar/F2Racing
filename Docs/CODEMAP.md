@@ -148,6 +148,7 @@ pure C# simulation (namespace FormulaSim, no UnityEngine): car, tyres, aero, ERS
 - `PitLane.cs` (255) the pit lane as a path the cars drive (pure C#, no UnityEngine: the headless tools compile it too).
 - `RaceControl.cs` (597) race craft. Pure C# (no UnityEngine) and deterministic for a seed, so the harness
 - `Runoffs.cs` (98) the painted run-offs of a circuit where mapped (Bluestem, Edelgrat: the game's own roads on those sites): zones of paved / gravel / grass beside the track and their paint; CircuitDef.Layout applies them, Trackside draws them.
+- `DrsZones.cs` (40) each circuit's fixed DRS zones (detection point, zone start, end in m from the timing line); OvertakeRule takes its DRS detection points from here and, in a race, opens the wing only inside a zone.
 - `RacingLine.cs` (271) optimal-ish racing line + target speed profile, port of the web racingline.js.
 - `Track.cs` (336) circuit centreline (centripetal Catmull-Rom, resampled every 2 m), port of the web track.js.
 - `TrackData.cs` (72) the one real centreline left (Monaco, longitude / latitude, from the open "f1-circuits" dataset) until the street circuit gets its own layout
