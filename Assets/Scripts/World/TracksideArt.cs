@@ -689,7 +689,7 @@ public static class TracksideArt
                 int ily = (int)ly;
                 // the empty seat, neutral light grey (Baked F2_CROWD colours it per seat block where alpha is 1): a moulded
                 // shell, its back rounded (lit at the rim, shaded towards the sides), the dark gap under the back
-                Color32 seatCol = new Color32(206, 206, 210, 255);
+                Color32 seatCol = ppl != null && fill[band] > 0.9f ? new Color32(150, 150, 154, 255) : new Color32(206, 206, 210, 255); // (Dec 19, Adi: full stands) the seat backs between people in shade, so the people read first
                 float sideD = Mathf.Abs(lx - 8f) / 6.5f;                                   // 0 centre .. 1 shell edge
                 float shell = 0.86f + 0.14f * (1f - sideD * sideD) + 0.08f * Cov(Mathf.Abs(ly - 12.5f) - 0.6f, px1); // lit rim
                 if (ly < 9f) shell *= 0.82f + 0.03f * ly;                                 // the pan, under the back's shade
@@ -718,7 +718,7 @@ public static class TracksideArt
                                 int k2 = (int)(Hash(seat2, band, 31) * nDown) % nDown;
                                 var s2 = ppl[(PCH + sy2) * PPW + k2 * PCW + xs2 % CW];
                                 float a2 = s2.a / 255f;
-                                if (a2 > 0f) { c = Over(c, Mul(new Color32(s2.r, s2.g, s2.b, 255), 0.78f), a2); person |= a2 > 0.5f; }
+                                if (a2 > 0f) { c = Over(c, Mul(new Color32(s2.r, s2.g, s2.b, 255), 0.9f), a2); person |= a2 > 0.5f; }
                             }
                         }
                         if (al > 0f) { c = Over(c, new Color32(sp.r, sp.g, sp.b, 255), al); person |= al > 0.5f; }
