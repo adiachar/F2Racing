@@ -4529,7 +4529,7 @@ if (args.Length > 0 && args[0] == "duo")
             using (var tw = new StreamWriter(Path.Combine(dumpDir, id + "_track.csv")))
             { tw.WriteLine("s,x,y,nx,ny,half,lineoff,linev"); for (int k = 0; k < t.N; k++) { var pp = t.pts[k]; tw.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{pp.s:F1},{pp.x:F2},{pp.y:F2},{pp.nx:F4},{pp.ny:F4},{t.HalfWidth(k):F2},{line.off[k]:F2},{line.speed[k] * 3.6:F1}")); } }
             dw = new StreamWriter(Path.Combine(dumpDir, id + "_cars.csv"));
-            dw.WriteLine("t,car,x,y,hd,kmh,thr,brk,steer,lap,s,lat,lineoff,plan,drs,tow,mode,cap,path");
+            dw.WriteLine("t,car,x,y,hd,kmh,thr,brk,steer,lap,s,lat,lineoff,plan,drs,tow,mode,cap,path,rv,vy");
         }
         while (time < 200 * (laps + 2) && Math.Max(L.lap, C.lap) <= laps)
         {
@@ -4549,7 +4549,7 @@ if (args.Length > 0 && args[0] == "duo")
                     for (int q2 = 0; q2 < 2; q2++)
                     {
                         var d = q2 == 0 ? C : L; if (d.idx < 0) continue; var cd = d.CraftDebug; int mi = cd.IndexOf("mode "); string md = mi >= 0 ? cd.Substring(mi + 5, 1) : "?"; string Tok(string k) { int a2 = cd.IndexOf(" " + k + " "); if (a2 < 0) return "-1"; a2 += k.Length + 2; int b2 = cd.IndexOf(' ', a2); return b2 < 0 ? cd.Substring(a2) : cd.Substring(a2, b2 - a2); }
-                        dw.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{time:F3},{q2},{d.car.x:F2},{d.car.y:F2},{d.car.heading:F4},{Math.Sqrt(d.car.vx * d.car.vx + d.car.vy * d.car.vy) * 3.6:F1},{d.LastInput.throttle:F2},{d.LastInput.brake:F2},{d.LastInput.steer:F2},{d.lap},{t.pts[d.idx].s:F1},{d.lateral:F2},{line.off[d.idx]:F2},{d.PlanSpeed(d.idx) * 3.6:F1},{(d.car.aeroX > 0.5 ? 1 : 0)},{d.car.tow:F2},{md},{Tok("cap")},{Tok("path")}"));
+                        dw.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{time:F3},{q2},{d.car.x:F2},{d.car.y:F2},{d.car.heading:F4},{Math.Sqrt(d.car.vx * d.car.vx + d.car.vy * d.car.vy) * 3.6:F1},{d.LastInput.throttle:F2},{d.LastInput.brake:F2},{d.LastInput.steer:F2},{d.lap},{t.pts[d.idx].s:F1},{d.lateral:F2},{line.off[d.idx]:F2},{d.PlanSpeed(d.idx) * 3.6:F1},{(d.car.aeroX > 0.5 ? 1 : 0)},{d.car.tow:F2},{md},{Tok("cap")},{Tok("path")},{d.car.r * Math.Sqrt(d.car.vx * d.car.vx + d.car.vy * d.car.vy):F2},{d.car.vy:F2}"));
                     }
             }
             foreach (var d in list)

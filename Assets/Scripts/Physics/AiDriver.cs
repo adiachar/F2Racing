@@ -207,6 +207,7 @@ namespace FormulaSim
         double aheadGap, behindGap;
 
         // difficulty scales every rival (1 = real pace)
+        const double LatFlatOn = 6, LatFlatOff = 7.5; bool latFlat = true;   // m/s^2: the flat-out rules' sideways limit (Think)
         const double ThrBend = 0.3, ThrLat = 14;   // m/s under the profile; m/s^2 sideways (flat out in a bend, Think)
         public const double RivalTyreLoss = 0.5;
         public AiDriver(Track track, RacingLine line, CarConfig cfg, DriverProfile who, AiTuning tune, double difficulty = 1, int seed = 1)
@@ -466,11 +467,16 @@ namespace FormulaSim
             if (brk > 0.02) thr = 0;
             // held back by a car in the lane (or a tight off-line lane): brake for it, not only on the profile's error
             if (!soft && held && v > vt + 0.3) { brk = Math.Max(brk, Clamp((v - vt) * 0.3, 0, 1)); thr = 0; }
+            // flat-out rules' sideways limit with a margin (Adi Dec 19, the Catalunya duel: on the gently curving main straight
+            // the car sat at 6.0-6.3 m/s^2 and the rules flipped on and off, 15 % throttle for one think every 0.3 s): on
+            // below LatFlatOn, off only above LatFlatOff
+            double latNow = Math.Abs(car.r * v);
+            if (latNow < LatFlatOn) latFlat = true; else if (latNow > LatFlatOff) latFlat = false;
             ErsButtons(v, (straight || (ersAttack && line.phase[idx] > 0)) && !noPass && !blueFlag && !capped, brakingZone);   // attacking: from the exit
             // (pulling out to pass on a straight swings the car across at up to 1.5 g: still flat there. A lift shut the
             // junior wings, the brakes shed the tow's speed and the run was gone: PhysicsCheck Dec 5, duel passes 5 -> 24)
             bool pullOut = seen > 0 && mode == 1 && !noPass && !blueFlag && line.phase[idx] > 0;
-            if (!formation && !capped && (car.otOn || car.boostOn || car.tow > 0.15 || (seen > 0 && (mode == 1 || prepPass) && !noPass && !blueFlag)) && !held && !offLane && !shed && !brakingZone && v > 40 && Math.Abs(car.r * v) < (pullOut ? 16 : 6))
+            if (!formation && !capped && (car.otOn || car.boostOn || car.tow > 0.15 || (seen > 0 && (mode == 1 || prepPass) && !noPass && !blueFlag)) && !held && !offLane && !shed && !brakingZone && v > 40 && (pullOut ? latNow < 16 : latFlat))
             {
                 // the extra power (or the slipstream's lower drag) takes the car over its own speed profile: stay flat
                 // while the profile does not fall within the next 0.6 s (then the normal control sheds the extra speed
@@ -482,7 +488,7 @@ namespace FormulaSim
             }
             // on a straight, below target, with the line accelerating here and ahead: flat out (a feathered 90-97 %
             // throttle keeps the 2026 wings half shut and spends the battery at part throttle)
-            if (!capped && !held && !offLane && err > -1.5 && brk <= 0.02 && v > 40 && Math.Abs(car.r * v) < 6 && line.phase[idx] > 0)
+            if (!capped && !held && !offLane && err > -1.5 && brk <= 0.02 && v > 40 && latFlat && line.phase[idx] > 0)
             {
                 bool flat = true; int nF = (int)Math.Round(v / track.ds);   // the next second: a straight being accelerated on
                 for (int k = 0; k <= nF && flat; k += 4) { int j = (idx + k) % N; flat = line.phase[j] > 0 && v * v * Math.Abs(line.curv[j]) < 6; }
@@ -498,7 +504,7 @@ namespace FormulaSim
             // in the player's tow on a straight: flat out up to the cap, not the speed-error throttle (it left him 9 km/h
             // under a cap he needs full power to reach, so the player who had just passed him pulled away; Adi, Dec 13)
             if (chaseFlat && held && !capped && !offLane && err > 0.3 && brk <= 0.02 && line.phase[idx] > 0 && Math.Abs(car.r * v) < ThrLat) thr = 1;
-            if (!capped && !held && !offLane && deploy != null && deploy[idx] < 0 && err > -5 && Math.Abs(car.r * v) < 6) { thr = 1; brk = 0; }
+            if (!capped && !held && !offLane && deploy != null && deploy[idx] < 0 && err > -5 && latFlat) { thr = 1; brk = 0; }
             // trail-braking stability: braking or lifting deep in a long bend shifts load off the rear, and the hot,
             // fully loaded rear tyres step out (the car yaws faster than the line turns). Ease off the brake and hold
             // a whiff of throttle (cancels engine braking and the MGU-K's lift drag) until the rear grips again.
