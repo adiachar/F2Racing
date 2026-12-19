@@ -56,7 +56,7 @@ def main():
     out = os.path.join(REPO, "Assets", "Resources", "Guide"); os.makedirs(out, exist_ok=True)
     total_b = total_s = 0
     for c in data:
-        if c["id"] == "test": continue   # (Dec 18: the Test track is out of the game's pickers)
+        if c["id"] in ("test", "monaco"): continue   # (Dec 18: the Test track and Marina are out of the pickers)
         head = bytearray(b"CMT1") + struct.pack("<ii", OUT_SR, len(c["lines"])); body = bytearray()
         for name, text in c["lines"]:
             y = tidy(speak(k, cache, text)); blob = mr.adpcm_encode(y)
