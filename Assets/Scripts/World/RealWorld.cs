@@ -3496,8 +3496,8 @@ public static partial class RealWorld
             var leaf = Color.Lerp(env.leaf, env.leaf2, share + 0.25f * (float)rnd.NextDouble()).linear * (0.72f + 0.2f * (float)rnd.NextDouble());
             if (hue < 0.2f) { leaf.r *= 1.12f; leaf.b *= 0.8f; } else if (hue < 0.4f) { leaf.r *= 0.85f; leaf.b *= 1.1f; } // olive / blue-green stands
             if (!OldForest && c.wood) leaf *= StandShade(c.x, c.z);
-            // (Dec 19: fewer crown points with distance; past ~1 km a crown is a few pixels wide: 10 -> 8 -> 6 triangles)
-            int P = c.d > 1300f ? 5 : c.d > 900f ? 7 : 9;
+            // (Dec 19: fewer crown points with distance; past ~1 km a crown is a few pixels wide: 10 -> 8 -> 6 -> 4 triangles past 500 / 650 / 1100 m)
+            int P = c.d > 1100f ? 3 : c.d > 650f ? 5 : c.d > 500f ? 7 : 9;
             TreeLine(mb, new Vector3(c.x, y, c.z), along, outward, w * (0.85f + 0.3f * (float)rnd.NextDouble()), h, leaf, rnd, spiky, P);
             FarCount++;
         }
