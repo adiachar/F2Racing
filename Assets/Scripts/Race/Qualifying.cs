@@ -303,9 +303,9 @@ public partial class GameManager
         float f = (float)(qCount > 0 ? 1.0 - (QualiHand - raceTime - (qCount - 1)) : (raceTime - QualiHand) / GoShow); // 0..1 within its second
         f = Mathf.Clamp01(f);
         float a = qCount > 0 ? Mathf.Clamp01(f * 6f) * Mathf.Clamp01((1f - f) * 5f + 0.3f) : 1f - f;
-        float size = (qCount > 0 ? 46f : 40f) * (1.25f - 0.25f * Mathf.Clamp01(f * 4f));
+        float size = (qCount > 0 ? 56f : 46f) * (1.25f - 0.25f * Mathf.Clamp01(f * 4f));
         var old = Fade(a);
-        float cy = Screen.height * 0.36f;
+        float cy = Screen.height * 0.27f; // above the banners and flashes (Flash: 0.43 of the height), so they never overlap
         TF(new Rect(0, cy - S(40), Screen.width, S(60)), QCountText[qCount], UiKit.Black, size, qCount > 0 ? HudYellow : HudGreen, TextAnchor.MiddleCenter);
         TF(new Rect(0, cy + S(18), Screen.width, S(18)), qCount > 0 ? "FLYING LAP  ·  YOU TAKE OVER AT GO" : "YOUR CAR  ·  TIMING STARTS AT THE LINE", UiKit.Semi, 9f, Color.white, TextAnchor.MiddleCenter);
         GUI.color = old;
