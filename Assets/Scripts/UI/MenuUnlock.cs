@@ -53,12 +53,18 @@ public sealed partial class MenuUI
         var c = new Vector2(cx, by + bs * 0.5f);
 
         // the rays behind the new badge (UiKit.Rays: the game's own texture), turning slowly
+        // (8 soft beams through the centre, the glow texture stretched thin, so 16 rays; a soft glow under them)
         if (t >= 1f)
         {
-            float ra = Mathf.Min(0.55f, (t - 1f) / 0.5f * 0.55f), g = bs * 2.9f;
+            float ra = Mathf.Min(1f, (t - 1f) / 0.5f), len = bs * 3.4f, th = bs * 0.22f;
+            UiKit.Rays(Sq(c, bs * 2.4f), UiKit.Fg, 0.35f * ra, true);
             var m = GUI.matrix;
             GUIUtility.RotateAroundPivot(t * 8f, c);
-            UiKit.Rays(new Rect(c.x - g * 0.5f, c.y - g * 0.5f, g, g), UiKit.Fg, ra);
+            for (int k = 0; k < 8; k++)
+            {
+                UiKit.Rays(new Rect(c.x - len * 0.5f, c.y - th * 0.5f, len, th), UiKit.Fg, 0.5f * ra, true);
+                GUIUtility.RotateAroundPivot(22.5f, c);
+            }
             GUI.matrix = m;
         }
         // the old badge: in, charging up (glow, shake), then breaking away bigger and fading
@@ -121,7 +127,7 @@ public sealed partial class MenuUI
     // shot mode (DebugShots menu=unlock ut=seconds urow=0|1): the unlock frozen ut seconds in, on a made-up grade up
     internal void ShotUnlock(float t, int row)
     {
-        page = Page.Results; reveal = false;
+        page = Page.Results; reveal = false; SessionFade.Cancel();
         unlockN = 0; unlockI = 0;
         if (row == 1) AddUnlock(1, 3, 4); else AddUnlock(0, 0, 1);
         unlockAt = Time.unscaledTime; unlockFixed = t;
