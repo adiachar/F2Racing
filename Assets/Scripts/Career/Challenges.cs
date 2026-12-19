@@ -109,7 +109,7 @@ public static class Challenges
             case KWin: it.title = n == 1 ? "Win a race" : "Win " + n + " races"; it.sub = "Against rivals"; break;
             case KFastest: it.title = n == 1 ? "Set the fastest lap of a race" : "Set the fastest lap in " + n + " races"; it.sub = "Against rivals"; break;
             case KCleanLaps: it.title = "Drive " + n + " clean laps"; it.sub = "Laps without contact or cutting"; break;
-            default: it.title = n == 1 ? "Win a race on Hard or above" : "Win " + n + " races on Hard or above"; it.sub = "Hard, Pro or Master"; break;
+            default: it.title = n == 1 ? "Win a race on Hard or above" : "Win " + n + " races on Hard or above"; it.sub = "Hard, Pro or Real"; break;
         }
         it.count = it.prog + " / " + n;
         it.reward = "+" + it.xp + " XP";

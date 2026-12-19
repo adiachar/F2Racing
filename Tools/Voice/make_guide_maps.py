@@ -123,7 +123,7 @@ def main():
     ap.add_argument("--preview", default="", help="also write each full map as a 2048 px JPEG to this folder")
     a = ap.parse_args()
     boxes, pts = lap_data()
-    ids = [t for t in (a.tracks.split(",") if a.tracks else boxes.keys()) if t and t != "test"]   # (Dec 18: the Test track is out of the pickers)
+    ids = [t for t in (a.tracks.split(",") if a.tracks else boxes.keys()) if t and t not in ("test", "monaco")]   # (Dec 18: the Test track and Marina are out of the pickers)
     plan = {}
     jobs = []
     for cid in ids:
