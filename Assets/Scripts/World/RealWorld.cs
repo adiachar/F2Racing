@@ -1173,7 +1173,7 @@ public static partial class RealWorld
         sw.Stop(); { WorldBuilder.LoadMark("RW"); yield return null; } sw.Start();
         // the tree atlas before any card: the cards' trimmed outlines come from it (EnvTex.Outline); tints as reviewed
         // (Environment.FixedTintRef)
-        EnvTex.Foliage(); Environment.FixedTintRef = HasVegetation;
+        { var fs = EnvTex.FoliageSteps(); while (fs.MoveNext()) { sw.Stop(); yield return null; sw.Start(); } } Environment.FixedTintRef = HasVegetation;
         stage.Restart();
         bool failed = false;
         // one stage a frame (Dec 19: each stage its own piece; the land map and the meshes in ~30 ms slices)
