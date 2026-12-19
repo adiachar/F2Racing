@@ -354,7 +354,7 @@ public class Sky : MonoBehaviour
             case TimeOfDay.Kind.Morning: strength = 0.28f; sunW = 0.6f; height = 0.0028f; break; // low mist, cool gold
             case TimeOfDay.Kind.Evening: strength = 0.30f; sunW = 0.85f; height = 0.0030f; break;
             case TimeOfDay.Kind.Night:   strength = 0f;    sunW = 0f; break;
-            default:                     strength = 0.48f; sunW = 0.35f; break; // Adi Dec 19 picked the "strong" haze (shot lair=1.6,1.5: 0.30 -> 0.48, 1/850 -> 1/567) // (was 0.10: far woods kept their near green; 0.22 until Adi, Dec 19: "no haze in the background". Note: until Dec 19 every build stripped the fog variants (BuildScript), so these were never seen on screen)
+            default:                     strength = 0.30f; sunW = 0.35f; break; // (Dec 19: the "strong" 0.48 / 1/567 for a few hours, Adi: "too much", back to the light one) // (was 0.10: far woods kept their near green; 0.22 until Adi, Dec 19: "no haze in the background". Note: until Dec 19 every build stripped the fog variants (BuildScript), so these were never seen on screen)
         }
         float w = Weather.Wetness;
         strength *= (hazeForest ? 1.3f : 1f) * (1f - 0.5f * w) * Soft(2f) * LookAir.x; sunW *= 1f - w;
@@ -365,7 +365,7 @@ public class Sky : MonoBehaviour
         Shader.SetGlobalVector("_F2HazeCol", new Vector4(lin.r, lin.g, lin.b, 1f));
         // density 1/1100 m: ~5 % at 400 m, ~10 % at 1 km on top of the linear fog (which only starts at ~350 m), so the
         // layers between 200 m and the horizon (stands, tree lines, far woods) separate by their tone
-        Shader.SetGlobalVector("_F2HazeP", new Vector4(Soft(1.5f) * LookAir.y / 567f, height, strength, 0f)); // (1/1100 until Dec 19)
+        Shader.SetGlobalVector("_F2HazeP", new Vector4(Soft(1.5f) * LookAir.y / 850f, height, strength, 0f)); // (1/1100 until Dec 19)
     }
 
     static void SkyAndFog(Look k)
@@ -628,6 +628,7 @@ public class Sky : MonoBehaviour
     // driving, so mostly the halo's lower part shows, hanging into the top of the screen
     const float GlareHalfAngle = 0.45f;
 
+    static readonly int HazeAltId = Shader.PropertyToID("_F2HazeAlt"); float hazeAlt = -999f;
     void LateUpdate()
     {
         // until the probe has captured the sky, the cloud sphere stays round the probe
@@ -638,6 +639,9 @@ public class Sky : MonoBehaviour
         }
         if (cam == null || !cam.isActiveAndEnabled) { cam = Camera.main; if (cam == null) return; }
         var ct = cam.transform; var pos = ct.position; float far = cam.farClipPlane; // far changes with the graphics level
+        // camera height over its ground for the haze (Grade.cginc F2Haze: thinner from the air); set only when it moves
+        float alt = pos.y - Mathf.Max(WorldBuilder.H(pos.x, pos.z), RealWorld.FinalGround(pos.x, pos.z));
+        if (Mathf.Abs(alt - hazeAlt) > 0.5f) { hazeAlt = alt; Shader.SetGlobalFloat(HazeAltId, alt); }
         if (dome != null)
         {
             dome.position = pos;
