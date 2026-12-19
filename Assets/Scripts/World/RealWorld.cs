@@ -1179,7 +1179,7 @@ public static partial class RealWorld
             if (!street) { CarParks(); Mark("carparks"); }
             FindHillSpots(); // (RealWorldHills: the banks' crowd, mast and trees)
             Trees(); Mark("trees");
-            HillDress(); Mark("hills"); if (BankCand > 0) Debug.Log("RealWorldHills: " + BankCand + " bank candidates, " + hillSpots.Count + " dressed (" + HillCrowds + " crowd columns, " + HillMasts + " masts; not open grass " + HillNoGround + ", no building mesh " + HillNoBlock + ";" + HillAt + ")");
+            HillDress(); Mark("hills"); if (BankCand > 0) Debug.Log("RealWorldHills: " + BankCand + " bank candidates, " + hillSpots.Count + " dressed (" + HillMasts + " masts; not open grass " + HillNoGround + ", no building mesh " + HillNoBlock + ";" + HillAt + ")");
             VergeFloor(root); // (the forest-floor mask onto the verge, Ground.cginc)
             if (HasVegetation) { Outfield(); FarTrees(); Mark("outfield"); }
             ModelLib.Flush(root); Mark("models"); // (final heights, like the rest of RealWorld)
@@ -2488,7 +2488,6 @@ public static partial class RealWorld
             // (a crown reaches ~7 m: 3 m kept trees through the stands' seats; street circuits keep 3 m, their gaps are narrow)
             if (Trackside.Blocked(x, z, street ? 3f : 7.5f) || PadDist(x, z) < 8f) { if (bk) bankStat[3]++; continue; }
             if (Waterfront.HasWater && Waterfront.InWater(x, z)) continue;
-            if (hillSpots.Count > 0 && t.pr > -49f && OnHillCrowd(x, z)) continue; // (the banks' crowd: RealWorldHills)
             int kind = KindAt(x, z, out int id); if (kind == 5) { if (bk) bankStat[4]++; continue; }
             if (t.src == 5 && kind != 0 && kind != 1 && kind != 2 && kind != 8) continue; // (out in front: only on open land)
             if (Flagged(x, z) || Flagged(x + 2.5f, z) || Flagged(x - 2.5f, z) || Flagged(x, z + 2.5f) || Flagged(x, z - 2.5f)) { if (bk) bankStat[5]++; continue; }

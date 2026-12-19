@@ -1,7 +1,7 @@
 // RealWorldHills.cs — dressing on the empty banks beside the track (Adi, Dec 19, after Real Racing 3): where the real
 // ground rises in a grass bank or hillside just past the circuit's flat ground (the outside of a big curve first), a
-// crowd standing up the slope (flat pictures: rows of the fan zones' cut-out cards, appended to their mesh), a floodlight
-// mast on the crest and a clump of trees on the top. Zero cost by design: no new mesh, material, texture or draw call
+// floodlight mast on the crest and a clump of trees on the top (the crowd on the slope was tried: Adi, Dec 19, "not
+// looking good", poles only). Zero cost by design: no new mesh, material, texture or draw call
 // (the mast is faces in the map's building mesh of that block, only blocks that already have one), and the trees come
 // out of the same tree budget (nearer than the rest, so they take the place of far ones). Low builds none of it.
 using System.Collections.Generic;
@@ -11,8 +11,7 @@ public static partial class RealWorld
 {
     struct HillSpot { public int i, sg; public float foot, top, half; }
     static readonly List<HillSpot> hillSpots = new List<HillSpot>();
-    static readonly List<Vector3> fanA = new List<Vector3>(), fanB = new List<Vector3>(), fanD = new List<Vector3>(); static readonly List<int> fanBand = new List<int>(); static Vector3 fanNear;
-    public static int HillCrowds, HillMasts, BankCand, HillNoGround, HillNoBlock; public static string HillAt = "";
+    public static int HillMasts, BankCand, HillNoGround, HillNoBlock; public static string HillAt = "";
     // shots: hills=0 builds none (before / after)
     static bool HillsOn => DebugShots.Get(DebugShots.Query(), "hills", "1") != "0";
 
@@ -26,7 +25,7 @@ public static partial class RealWorld
     // after Buildings and CarParks (the blocks with a building mesh are known), before Trees
     static void FindHillSpots()
     {
-        hillSpots.Clear(); HillCrowds = HillMasts = BankCand = HillNoGround = HillNoBlock = 0; HillAt = "";
+        hillSpots.Clear(); HillMasts = BankCand = HillNoGround = HillNoBlock = 0; HillAt = "";
         if (street || gfx <= 1 || trk == null || !HillsOn) return;
         int N = trk.pts.Length, maxSpots = gfx >= 3 ? 7 : 4;
         float ds = (float)trk.ds;
@@ -90,18 +89,6 @@ public static partial class RealWorld
         }
     }
 
-    // a point inside a spot's crowd (Trees keeps its other trees off it)
-    static bool OnHillCrowd(float x, float z)
-    {
-        foreach (var h in hillSpots)
-        {
-            var p = trk.pts[h.i]; float dx = x - (float)p.x, dz = z - (float)p.y;
-            float lat = (dx * (float)p.nx + dz * (float)p.ny) * h.sg, al = dx * (float)p.tx + dz * (float)p.ty;
-            if (lat > h.foot - 3f && lat < h.top + 3f && Mathf.Abs(al) < h.half + 6f) return true;
-        }
-        return false;
-    }
-
     // Trees: a clump on each spot's top, behind the mast (src 2, ahead of the rest in the budget)
     static void HillTreeCands(List<TCand> cand)
     {
@@ -117,38 +104,17 @@ public static partial class RealWorld
             }
     }
 
-    // after Trees: the crowd on the slope and the mast on the crest, faces in the block's building mesh
+    // after Trees: the mast on the crest, faces in the block's building mesh
     static void HillDress()
     {
         if (hillSpots.Count == 0) return;
         int N = trk.pts.Length; float ds = (float)trk.ds;
-        var lampUv = new Vector2(0.08f, 0.08f); fanNear = Vector3.zero;
+        var lampUv = new Vector2(0.08f, 0.08f);
         var white = new Vector4(1f, 1f, 1f, 0f); var keep = curTint; curTint = white;
         foreach (var h in hillSpots)
         {
-            // the crowd: rows of standing fans up the slope every 2 m (cut-out cards, the fan zones' texture and mesh),
-            // each row's feet on the ground, so every row shows over the heads in front; gaps here and there, ragged ends
             SideGround(h.i, h.sg, (h.foot + h.top) * 0.5f, out float mx, out float mz);
-            var mb = Buf(SBuild, Block(mx, mz), 160);
-            if (fanNear == Vector3.zero) fanNear = new Vector3(mx, Ground(mx, mz), mz);
-            int n = Mathf.Max(2, Mathf.RoundToInt(2f * h.half / 4f)), rows = Mathf.Clamp(Mathf.RoundToInt((h.top - h.foot) / 2f), 2, 12);
-            for (int c = 0; c < n; c++)
-            {
-                int i0 = ((h.i + Mathf.RoundToInt((-h.half + c * 4f) / ds)) % N + N) % N, i1 = ((h.i + Mathf.RoundToInt((-h.half + (c + 1) * 4f) / ds)) % N + N) % N;
-                int r0 = 0, r1 = rows;
-                if (c == 0 || c == n - 1) { r0 = Hash(h.i + c, 41) < 0.5f ? 1 : 0; r1 = rows - (Hash(h.i + c, 43) < 0.5f ? 2 : 0); }
-                for (int r = r0; r < r1; r++)
-                {
-                    if (Hash(i0 * 3 + r, 45) < 0.15f) continue;
-                    float la = Mathf.Lerp(h.foot, h.top, (r + 0.5f) / rows);
-                    Vector3 a = HillPt(i0, h.sg, la), b = HillPt(i1, h.sg, la);
-                    // the viewer is on the track: a at the viewer's left
-                    var p0 = trk.pts[i0]; Vector3 D = new Vector3((float)p0.nx, 0f, (float)p0.ny) * h.sg;
-                    if (Vector3.Dot(Vector3.Cross(Vector3.up, D), b - a) < 0f) { var tmp = a; a = b; b = tmp; }
-                    fanA.Add(a); fanB.Add(b); fanD.Add(D); fanBand.Add((int)(Hash(i0 + r * 5, 47) * 2.999f));
-                }
-                HillCrowds++;
-            }
+            var mb = Buf(SBuild, Block(mx, mz), 64);
             // the floodlight mast on the crest, behind the crowd: a 22 m pole, a dark head, the lamps facing the track
             {
                 var p = trk.pts[h.i];
@@ -172,15 +138,6 @@ public static partial class RealWorld
             }
         }
         curTint = keep;
-        if (fanA.Count > 0 && !Trackside.AppendFans(fanNear, fanA, fanB, fanD, fanBand)) HillCrowds = -HillCrowds; // (negative: no fan mesh here)
-        fanA.Clear(); fanB.Clear(); fanD.Clear(); fanBand.Clear();
     }
 
-    // a point on the slope: the ground under it, a few cm up (the coarser of the land mesh and the ground, so it never
-    // sinks under the drawn terrain)
-    static Vector3 HillPt(int i, int sg, float lat)
-    {
-        float g = SideGround(i, sg, lat, out float x, out float z);
-        return new Vector3(x, Mathf.Max(g, MeshY(x, z)) + 0.08f, z);
-    }
 }
