@@ -319,6 +319,30 @@ public partial class GameManager
     // included). If the car is faster than that just ahead, brake. Low lets the car run 10% over and brakes at
     // 70% at most; High keeps to the line's speed with full brakes;
     // easy driving (all three High) keeps 10 % under it.
+    // Easy driving's speed cap per track point (Adi, Dec 19: "the DRS is not turning on. Sometimes."): the 10 % margin held the
+    // car under 90 % of the line's speed on the straights too, so the gas eased below the 0.9 the wing needs and the DRS flap
+    // was open ~8 % of the zones' time (PhysicsCheck easydrive EDDRS=1). Now flat-out straights (the line accelerating,
+    // curvature under 0.004) have no cap; every corner and its braking keep 0.90, joined by the line's own braking (v^2 falls
+    // as the line's does), so the car still brakes in time. Flap open ~59 %, 0 spins / 0 off in 30 three-lap races (ECAP=1).
+    // Built once per racing line (one array), read in AssistBrake.
+    double[] easyCap, easyCapFor; // (easyCapFor: the line's speed array it was built from)
+    double[] EasyCap()
+    {
+        int N = track.N;
+        if (easyCap != null && easyCapFor == line.speed && easyCap.Length == N) return easyCap;
+        if (easyCap == null || easyCap.Length != N) easyCap = new double[N];
+        easyCapFor = line.speed; bool flat = line.phase != null && line.curv != null && line.phase.Length == N && line.curv.Length == N;
+        for (int i = 0; i < N; i++) easyCap[i] = flat && line.phase[i] > 0 && System.Math.Abs(line.curv[i]) < 0.004 ? 1e6 : line.speed[i] * 0.90;
+        for (int pass = 0; pass < 2; pass++)
+            for (int k = 2 * N - 1; k >= 0; k--)
+            {
+                int i = k % N, j = (i + 1) % N;
+                double dv2 = line.speed[i] * line.speed[i] - line.speed[j] * line.speed[j]; // the line's own braking here (> 0)
+                double lim = System.Math.Sqrt(easyCap[j] * easyCap[j] + System.Math.Max(dv2, 0));
+                if (lim < easyCap[i]) easyCap[i] = lim;
+            }
+        return easyCap;
+    }
     double assistVt = double.MaxValue;                      // the braking assist's target speed now (m/s; MaxValue = none)
     float assistTr;                                         // easy driving: the braking for a rival ahead now
     float AssistBrake()
@@ -329,10 +353,15 @@ public partial class GameManager
         double v = car.vx; if (v < 8) return 0;
         int ahead = (int)(v * 0.3 / track.ds);
         double vt = double.MaxValue;
-        for (int k = 0; k <= ahead; k++) vt = System.Math.Min(vt, line.speed[(idx + k) % track.N]);
         // easy driving keeps 10 % under the line's speed (a new player's line is not the racing line: at 1.02 a player who
-        // only held the gas spun 19 times in 27 three-lap races, PhysicsCheck 'easydrive'; at 0.90, with PlayerThrottle.Easy, none)
-        vt *= brakeAssist == 1 ? 1.10 : EasyDrive ? 0.90 : 1.02;
+        // only held the gas spun 19 times in 27 three-lap races, PhysicsCheck 'easydrive'; at 0.90, with PlayerThrottle.Easy, none),
+        // but not on the straights (EasyCap)
+        if (EasyDrive) { var cap = EasyCap(); for (int k = 0; k <= ahead; k++) vt = System.Math.Min(vt, cap[(idx + k) % track.N]); }
+        else
+        {
+            for (int k = 0; k <= ahead; k++) vt = System.Math.Min(vt, line.speed[(idx + k) % track.N]);
+            vt *= brakeAssist == 1 ? 1.10 : 1.02;
+        }
         assistVt = vt;
         float b = Mathf.Clamp01((float)((v - vt) / 4.0)) * (brakeAssist == 1 ? 0.7f : 1f);
         if (EasyDrive) { assistTr = AssistTraffic(v); b = Mathf.Max(b, assistTr); }

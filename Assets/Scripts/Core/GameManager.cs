@@ -323,7 +323,7 @@ public partial class GameManager : MonoBehaviour
     // ---------------------------------------------------------------- rivals
     static readonly int[] RivalCounts = { 0, 5, 10, 15 }; int rivalIdx;
     static readonly string[] DiffNames = { "Easy", "Medium", "Hard", "Real" };
-    static readonly double[] DiffScale = { 0.79, 0.89, 0.95, 1.0 }; // Easy 0.82 -> 0.79 (Adi, Dec 19: easy driving's assists cost ~12 % a lap, Easy rivals passed him; PhysicsCheck easyrivals)
+    static readonly double[] DiffScale = { 0.81, 0.89, 0.95, 1.0 }; // Easy 0.82 -> 0.81 (Adi, Dec 19: "reduce the level for the easy drivers ... not too much"; PhysicsCheck easyrivals)
     int diffIdx;
     readonly List<AiDriver> rivals = new List<AiDriver>(); readonly List<CarModel> rivalModels = new List<CarModel>(); readonly List<float> rivalSpin = new List<float>();
     readonly List<CarModel> rivalFar = new List<CarModel>(); readonly List<bool> rivalNear = new List<bool>();

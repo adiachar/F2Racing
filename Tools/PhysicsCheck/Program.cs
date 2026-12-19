@@ -933,7 +933,7 @@ if (args.Length > 0 && args[0] == "easydrive")
     // (PlayerThrottle.EaseBrake): brake swings 28-88/min -> 19-48/min; BUP / BDN: other rates.
     double LOOKV = double.Parse(Environment.GetEnvironmentVariable("LOOKV") ?? "0.3", CultureInfo.InvariantCulture), HANDS = double.Parse(Environment.GetEnvironmentVariable("HANDS") ?? "0.1", CultureInfo.InvariantCulture);
     double SLIDE = double.Parse(Environment.GetEnvironmentVariable("SLIDE") ?? "0", CultureInfo.InvariantCulture), CAP = double.Parse(Environment.GetEnvironmentVariable("CAP") ?? "0", CultureInfo.InvariantCulture);
-    double EDT0 = double.Parse(Environment.GetEnvironmentVariable("EDT0") ?? "0", CultureInfo.InvariantCulture);
+    double EDT0 = double.Parse(Environment.GetEnvironmentVariable("EDT0") ?? "0", CultureInfo.InvariantCulture), SCURV = double.Parse(Environment.GetEnvironmentVariable("SCURV") ?? "0.004", CultureInfo.InvariantCulture), SBK = double.Parse(Environment.GetEnvironmentVariable("SBK") ?? "9", CultureInfo.InvariantCulture);
     double BK = double.Parse(Environment.GetEnvironmentVariable("BK") ?? (Environment.GetEnvironmentVariable("OLD") == "1" ? "1.02" : "0.90"), CultureInfo.InvariantCulture);
     double BREL = double.Parse(Environment.GetEnvironmentVariable("BREL") ?? "0", CultureInfo.InvariantCulture); bool AST = Environment.GetEnvironmentVariable("AST") != "0"; bool EASYGAS = Environment.GetEnvironmentVariable("OLD") != "1"; double BUP = double.Parse(Environment.GetEnvironmentVariable("BUP") ?? "0", CultureInfo.InvariantCulture), BDN = double.Parse(Environment.GetEnvironmentVariable("BDN") ?? "4", CultureInfo.InvariantCulture); bool LIM = Environment.GetEnvironmentVariable("LIM") != "0"; bool SMOOTH = Environment.GetEnvironmentVariable("OLD") != "1" && Environment.GetEnvironmentVariable("SMOOTH") != "0";
     bool useGrip = Environment.GetEnvironmentVariable("GRIP") != "0", useBrake = Environment.GetEnvironmentVariable("BRAKE") != "0";
@@ -950,6 +950,23 @@ if (args.Length > 0 && args[0] == "easydrive")
         int i0 = N - 30; var p0 = t.pts[i0]; car.x = p0.x; car.y = p0.y; car.heading = Math.Atan2(p0.ty, p0.tx); car.vx = 20; car.gear = 2;
         double tt = 0, offT = 0, steerIn = 0, pedalB = 0, pedalG = 0, lapStart = double.NaN, maxBeta = 0; int idx = i0, laps = 0, spins = 0; bool spun = false, wasOff = false;
         var lapT = new List<double>(); double frame = 0, aCs = 0, easyG = 0, gasTV = 0; int gasRev = 0, gasDir = 0, brRev = 0, brDir = 0; double gasExt = 0, brExt = 0, brTV = 0, brPrev = 0;
+        // the game's EasyCap (GameManagerSettings; ECAP=0: before Dec 19, 0.90 everywhere) (Dec 19): the margin only where the line is not flat out on a straight, joined by the line's own braking
+        // (v^2 falls as the line's does), so the straights are free and the braking into each corner aims at its 0.90 speed
+        double[] ecap = null;
+        if (Environment.GetEnvironmentVariable("ECAP") != "0" && Environment.GetEnvironmentVariable("OLD") != "1")
+        {
+            ecap = new double[N];
+            for (int i = 0; i < N; i++) ecap[i] = line.speed[i] * (line.phase[i] > 0 && Math.Abs(line.curv[i]) < SCURV ? SBK : BK);
+            for (int pass = 0; pass < 2; pass++)
+                for (int k = 2 * N - 1; k >= 0; k--)
+                {
+                    int i = k % N, j = (i + 1) % N;
+                    double dv2 = line.speed[i] * line.speed[i] - line.speed[j] * line.speed[j]; // the line's own braking here (> 0)
+                    double lim = Math.Sqrt(ecap[j] * ecap[j] + Math.Max(dv2, 0));
+                    if (lim < ecap[i]) ecap[i] = lim;
+                }
+        }
+        bool[] drsZ = Environment.GetEnvironmentVariable("EDDRS") == "1" ? new OvertakeRule(t, line).drsZone : null; double zT = 0, zLow = 0, zOpen = 0, zCap = 0; // EDDRS=1: inside the DRS zones, the flap held open (Dec 19)
         CarInput inp = new CarInput(0, 0, 0);
         while (laps < 3 && tt < 900)
         {
@@ -1001,8 +1018,9 @@ if (args.Length > 0 && args[0] == "easydrive")
                 if (useBrake && car.vx >= 8)
                 {
                     int ah = (int)(car.vx * 0.3 / t.ds);
-                    for (int k = 0; k <= ah; k++) vt = Math.Min(vt, line.speed[(idx + k) % N]);
-                    vt *= BK; auto = (float)Math.Clamp((car.vx - vt) / 4.0, 0, 1);
+                    bool sfree = Environment.GetEnvironmentVariable("STRFREE") == "1"; // Dec 19 test: no margin on the straights (DRS)
+                    for (int k = 0; k <= ah; k++) { int q = (idx + k) % N; vt = Math.Min(vt, ecap != null ? ecap[q] : line.speed[q] * (sfree && line.phase[q] > 0 && Math.Abs(line.curv[q]) < SCURV ? SBK : BK)); }
+                    auto = (float)Math.Clamp((car.vx - vt) / 4.0, 0, 1);
                     if (BREL > 0) { double bb = Math.Abs(Math.Atan2(car.vy, Math.Max(Math.Abs(car.vx), 1))); auto *= (float)Math.Clamp(1 - (bb - 0.04) / BREL, 0, 1); }
                 }
                 double gasT = auto > (SMOOTH && LIM ? 0.25f : 0.05f) ? 0 : 1, brkT = auto;
@@ -1026,8 +1044,10 @@ if (args.Length > 0 && args[0] == "easydrive")
             double s = useGrip ? PlayerSteer.Grip(car, inp.steer, hands, H) : inp.steer;
             WheelContact.Update(t, line, car, idx, nr.lateral, 1);
             if (Environment.GetEnvironmentVariable("EDDBG") == "1" && ((int)(tt / H)) % 24 == 0 && tt > EDT0 && tt < EDT0 + 3) Console.WriteLine($"    t {tt:F1} v {v * 3.6:F0} lat {nr.lateral:F1} line {line.off[idx]:F1} beta {beta0 * 57.3:F0} in {inp.steer:F2} s {s:F2} thr {inp.throttle:F2} brk {inp.brake:F2} line v {line.speed[idx] * 3.6:F0} gL {-PlayerSteer.Grip(car, -1) * c.maxLockDeg:F1} gR {-PlayerSteer.Grip(car, 1) * c.maxLockDeg:F1} delta {car.delta * 57.3:F1} r {car.r * 57.3:F1}");
+            if (drsZ != null && drsZ[idx] && laps >= 1) { zT += H; if (inp.throttle <= 0.9) zLow += H; if (car.aeroX > 0.5) zOpen += H; if (v > line.speed[idx] * BK - 1) zCap += H; }
             car.Step(new CarInput(s, inp.throttle, inp.brake), H); tt += H;
         }
+        if (drsZ != null) Console.WriteLine($"    DRS zones (laps 2-3): {zT:F1} s, gas at 0.9 or under {zLow / Math.Max(zT, 1e-9) * 100:F0} %, flap open {zOpen / Math.Max(zT, 1e-9) * 100:F0} %, near the braking assist's cap {zCap / Math.Max(zT, 1e-9) * 100:F0} %");
         Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {id,-12} laps {string.Join(" / ", lapT.Select(x => x.ToString("F1")))} (ideal {line.lapTime:F1}), wheels off {offT:F1} s, spins {spins}, max slide {maxBeta * 180 / Math.PI:F0} deg, gas moved {gasTV / tt:F2}/s, gas swings {gasRev * 60 / tt:F0}/min, brake moved {brTV / tt:F2}/s, brake swings {brRev * 60 / tt:F0}/min");
     }
     return;
