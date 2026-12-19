@@ -468,12 +468,15 @@ public partial class GameManager : MonoBehaviour
         return pos;
     }
 
+    const double RecoverMin = 14, RecoverMax = 25; // m/s (50 / 90 km/h)
     void Recover()
     {
         if (pRun != null) return; // in the pit lane
         pitRoad = false; pitRoadAuto = false;
         var p = track.pts[(idx + 4) % track.N];
-        double keep = System.Math.Max(System.Math.Min(System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy), 40), 22);
+        // the speed it rejoins at: its own speed, held between RecoverMin and RecoverMax (Adi, Dec 19: "I want that momentum to be
+        // slower": was 22-40 m/s, 79-144 km/h; now 14-25 m/s, 50-90 km/h; the rejoin ghost lasts a second longer for it)
+        double keep = System.Math.Max(System.Math.Min(System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy), RecoverMax), RecoverMin);
         var cfg = car.cfg; int gear = 1;
         while (gear < cfg.gearTopSpeeds.Length && keep * 3.6 > cfg.gearTopSpeeds[gear - 1] * 0.8) gear++;
         var o = car;
