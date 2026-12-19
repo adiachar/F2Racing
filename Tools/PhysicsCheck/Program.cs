@@ -4561,6 +4561,7 @@ if (args.Length > 0 && args[0] == "season")
     int[] pts = { 25, 18, 15, 12, 10, 8, 6, 4, 2, 1 };
     var drvPts = new int[n]; var wins = new int[n]; var pods = new int[n]; var poles = new int[n]; var dnfs = new int[n]; var resetsAll = new int[n];
     var rng = new Random(int.Parse(Environment.GetEnvironmentVariable("SEED") ?? "2026"));
+    int gfN = 0, gfSame = 0, gfNear = 0, poleWins = 0, top3Same = 0; double gfMove = 0;
     CarConfig Car() { var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.fuel = false; c.damage = true; return c; }
     for (int r = 0; r < races; r++)
     {
@@ -4605,6 +4606,10 @@ if (args.Length > 0 && args[0] == "season")
         // the flag falls when the leader completes the distance: the order on track then
         var fin = Enumerable.Range(0, n).OrderByDescending(k => ds[k].progress).ToArray();
         var lead = ds[fin[0]].progress;
+        // grid vs finish (Adi, Dec 19: "the rate of ending the race with the position same as the qualifying")
+        for (int p = 0; p < n; p++) { int k = fin[p], g = Array.IndexOf(order, k); gfN++; if (g == p) gfSame++; if (Math.Abs(g - p) <= 1) gfNear++; gfMove += Math.Abs(g - p); }
+        if (fin[0] == order[0]) poleWins++;
+        { var top3g = order.Take(3).OrderBy(x => x).ToArray(); var top3f = fin.Take(3).OrderBy(x => x).ToArray(); if (top3g.SequenceEqual(top3f)) top3Same++; }
         var res = new List<string>();
         for (int p = 0; p < n; p++)
         {
@@ -4620,6 +4625,7 @@ if (args.Length > 0 && args[0] == "season")
     Console.WriteLine("\nDRIVERS");
     foreach (var (k, i) in Enumerable.Range(0, n).OrderByDescending(k => drvPts[k]).ThenByDescending(k => wins[k]).Select((k, i) => (k, i)))
         Console.WriteLine($"  {i + 1,2}. {grid[k].name,-15} {grid[k].team,-9} {drvPts[k],4} pts  wins {wins[k],2}  podiums {pods[k],2}  poles {poles[k],2}  offs {resetsAll[k],2}  out {dnfs[k]}");
+    Console.WriteLine($"\nGRID vs FINISH: same place {100.0 * gfSame / gfN:F0} % of finishes, within one place {100.0 * gfNear / gfN:F0} %, places moved on average {gfMove / gfN:F1}; pole won {poleWins} of {races}; the same three on the podium as the front row three {top3Same} of {races}");
     Console.WriteLine("\nTEAMS");
     foreach (var (tm, i) in grid.Select((g, k) => (g.team, k)).GroupBy(x => x.team).Select(gp => (gp.Key, gp.Sum(x => drvPts[x.k]), gp.Sum(x => wins[x.k]))).OrderByDescending(x => x.Item2).Select((x, i) => (x, i)))
         Console.WriteLine($"  {i + 1,2}. {tm.Key,-9} {tm.Item2,4} pts  wins {tm.Item3}");
