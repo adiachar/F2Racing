@@ -1033,6 +1033,31 @@ if (args.Length > 0 && args[0] == "easydrive")
     return;
 }
 
+if (args.Length > 0 && args[0] == "easyrivals")
+{
+    // Adi, Dec 19 ("in the easy mode, other race cars are overtaking me easily"): every grid driver's driven lap at the
+    // rival levels in DIFFS (GameManager.DiffScale; Easy was 0.82), as a share of the ideal lap, against easydrive's
+    // gas-only easy player (about 1.12-1.13 x ideal). Driven lap = QualiPace.ProfileLap x Ratio (one AI car alone).
+    double[] diffs = (Environment.GetEnvironmentVariable("DIFFS") ?? "0.82,0.80,0.78").Split(',').Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+    string[] ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monza,suzuka,spa").Split(',');
+    foreach (int cls in (Environment.GetEnvironmentVariable("CLS") ?? "0,2").Split(',').Select(int.Parse))
+    foreach (string id in ids)
+    {
+        var def = FormulaSim.Circuits.All.FirstOrDefault(d => d.id == id); if (def == null) continue;
+        var t = def.Build(); int ci = Array.IndexOf(FormulaSim.Circuits.All, def);
+        CarConfig Car() { var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; return c; }
+        var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(ci, cls, 36);
+        foreach (double df in diffs)
+        {
+            var laps = DriverProfile.Grid.Select(w => QualiPace.ProfileLap(line, Car(), tune, df, w.pace) * QualiPace.Ratio(t, line, Car, tune, df, w.pace) / line.lapTime).OrderBy(x => x).ToArray();
+            int under112 = laps.Count(x => x < 1.12), under113 = laps.Count(x => x < 1.13);
+            Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {id,-10} level {df:F2}: ideal {line.lapTime:F1} s, fastest {laps[0]:F3}, median {laps[laps.Length / 2]:F3}, slowest {laps[^1]:F3} x ideal; faster than 1.12x: {under112}/21, than 1.13x: {under113}/21");
+            if (Environment.GetEnvironmentVariable("FULL") == "1") Console.WriteLine("    all " + string.Join(" ", laps.Select(x => x.ToString("F4", CultureInfo.InvariantCulture))));
+        }
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "wearsides")
 {
     // left / right tyre wear (FormulaCar.WearOf): 3 AI laps of each circuit; a clockwise circuit (mostly right-handers)

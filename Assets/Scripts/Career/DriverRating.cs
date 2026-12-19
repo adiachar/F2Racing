@@ -58,11 +58,11 @@ public static class DriverRating
         return Floor[g] + (Floor[g + 1] - Floor[g]) * (lv - g);
     }
 
-    // a rival's DR: the rival level (GameManager.DiffScale 0.82 Easy .. 1.0 Real) and his own skill
+    // a rival's DR: the rival level (GameManager.DiffScale 0.80 Easy .. 1.0 Real; Easy rated as at 0.82, as before Dec 19) and his own skill
     public static int RivalPoints(double diffScale, double pace, double consistency)
     {
         float skill = 0.7f * (float)pace + 0.3f * (float)consistency;
-        float lv = 0.8f + ((float)diffScale - 0.82f) / 0.18f * 3.2f + (skill - 0.7f) * 2f;
+        float lv = 0.8f + Mathf.Max(0f, (float)diffScale - 0.82f) / 0.18f * 3.2f + (skill - 0.7f) * 2f;
         return Mathf.RoundToInt(PointsOf(Mathf.Clamp(lv, 0.05f, 6f)));
     }
 
