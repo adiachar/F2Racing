@@ -4548,6 +4548,84 @@ if (args.Length > 0 && args[0] == "vsc")
     return;
 }
 
+if (args.Length > 0 && args[0] == "season")
+{
+    // Adi, Dec 19 ("do the simulation for 20 races; which driver wins the championship, which team"): a season of the
+    // game's rivals as they are (Real level, the game's car at 36 % downforce, damage and race control on): every circuit
+    // twice (RACES, default 20), LAPS laps (default 10). Grid from a qualifying lap (QualiPace: the driver's own solo lap)
+    // with a small per-weekend spread (less for a consistent driver); each race its own random seeds. F1 points 25-18-...-1.
+    int races = int.Parse(Environment.GetEnvironmentVariable("RACES") ?? "20"), laps = int.Parse(Environment.GetEnvironmentVariable("LAPS") ?? "10");
+    int cls = int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0"); double lvl = double.Parse(Environment.GetEnvironmentVariable("LEVEL") ?? "1", CultureInfo.InvariantCulture);
+    var ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monaco,spa,monza,silverstone,suzuka,austin,catalunya,budapest,spielberg,zandvoort").Split(',');
+    var grid = DriverProfile.Grid; int n = grid.Length;
+    int[] pts = { 25, 18, 15, 12, 10, 8, 6, 4, 2, 1 };
+    var drvPts = new int[n]; var wins = new int[n]; var pods = new int[n]; var poles = new int[n]; var dnfs = new int[n]; var resetsAll = new int[n];
+    var rng = new Random(int.Parse(Environment.GetEnvironmentVariable("SEED") ?? "2026"));
+    CarConfig Car() { var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.fuel = false; c.damage = true; return c; }
+    for (int r = 0; r < races; r++)
+    {
+        var def = FormulaSim.Circuits.All.First(d => d.id == ids[r % ids.Length]); int ci = Array.IndexOf(FormulaSim.Circuits.All, def);
+        var t = def.Build(); var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(ci, cls, 36); var hf = t.h != null ? new HeightField(t) : null;
+        // qualifying
+        var q = new double[n];
+        for (int k = 0; k < n; k++)
+        {
+            double lap = QualiPace.ProfileLap(line, Car(), tune, lvl, grid[k].pace) * QualiPace.Ratio(t, line, Car, tune, lvl, grid[k].pace, hf);
+            q[k] = lap * (1 + (rng.NextDouble() * 2 - 1) * 0.004 * (1.3 - grid[k].consistency));
+        }
+        var order = Enumerable.Range(0, n).OrderBy(k => q[k]).ToArray(); poles[order[0]]++;
+        if (Environment.GetEnvironmentVariable("QDBG") == "1") foreach (int k in order) Console.WriteLine($"    Q {grid[k].name,-15} pace {grid[k].pace:F2} {q[k]:F3}  profile {QualiPace.ProfileLap(line, Car(), tune, lvl, grid[k].pace):F3}");
+        var rcx = new RaceControl(t, line, r + 1) { totalLaps = laps }; rcx.Init(n);
+        var ds = new AiDriver[n];
+        for (int slot = 0; slot < n; slot++)
+        {
+            int k = order[slot];
+            var d = new AiDriver(t, line, Car(), grid[k], tune, lvl, k + 1 + r * 97); d.Place(t.GridIndex(slot), (slot % 2 == 0 ? 1 : -1) * 1.8);
+            d.rc = rcx; d.slot = k; d.PlanRace(laps, 0, k + 1 + r * 97); ds[k] = d;
+        }
+        var list = ds.ToList(); double time = 0; int steps = 0; var rec = new int[n];
+        double limit = q.Min() * (laps + 3) + 120;
+        while (time < limit && list.Max(d => d.lap) <= laps)
+        {
+            if (steps++ % 4 == 0)
+            {
+                for (int k = 0; k < n; k++) { ds[k].Think(4 * H, time, list, null, -1, 0); if (ds[k].recovered) rec[k]++; }
+                for (int k = 0; k < n; k++) rcx.Feed(k, ds[k]);
+                rcx.Update(4 * H, time, time > 2);
+                for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) Traffic.Collide(ds[i].car, ds[j].car);
+            }
+            for (int k = 0; k < n; k++)
+            {
+                var d = ds[k];
+                if (steps % 4 == 1) { WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); if (hf != null) d.car.grade = hf.GradeAlong(d.car.x, d.car.y, d.car.heading, d.idx); }
+                d.car.Step(d.LastInput, H);
+            }
+            time += H;
+        }
+        // the flag falls when the leader completes the distance: the order on track then
+        var fin = Enumerable.Range(0, n).OrderByDescending(k => ds[k].progress).ToArray();
+        var lead = ds[fin[0]].progress;
+        var res = new List<string>();
+        for (int p = 0; p < n; p++)
+        {
+            int k = fin[p]; bool dnf = ds[k].progress < lead - 1.5; // more than a lap and a half down: counted as out
+            if (dnf) dnfs[k]++;
+            else if (p < pts.Length) drvPts[k] += pts[p];
+            if (p == 0) wins[k]++; if (p < 3) pods[k]++;
+            resetsAll[k] += rec[k];
+            if (p < 5) res.Add($"{p + 1}. {grid[k].name}");
+        }
+        Console.WriteLine($"R{r + 1,2} {def.name,-14} pole {grid[order[0]].name,-15} | {string.Join("  ", res)}   ({rcx.scCount} SC, {rcx.vscCount} VSC, {rec.Sum()} spins/offs)");
+    }
+    Console.WriteLine("\nDRIVERS");
+    foreach (var (k, i) in Enumerable.Range(0, n).OrderByDescending(k => drvPts[k]).ThenByDescending(k => wins[k]).Select((k, i) => (k, i)))
+        Console.WriteLine($"  {i + 1,2}. {grid[k].name,-15} {grid[k].team,-9} {drvPts[k],4} pts  wins {wins[k],2}  podiums {pods[k],2}  poles {poles[k],2}  offs {resetsAll[k],2}  out {dnfs[k]}");
+    Console.WriteLine("\nTEAMS");
+    foreach (var (tm, i) in grid.Select((g, k) => (g.team, k)).GroupBy(x => x.team).Select(gp => (gp.Key, gp.Sum(x => drvPts[x.k]), gp.Sum(x => wins[x.k]))).OrderByDescending(x => x.Item2).Select((x, i) => (x, i)))
+        Console.WriteLine($"  {i + 1,2}. {tm.Key,-9} {tm.Item2,4} pts  wins {tm.Item3}");
+    return;
+}
+
 if (args.Length > 0 && args[0] == "race")
 {
     bool scTest = args.Length > 1 && args[1] == "sc";
