@@ -64,6 +64,7 @@
 //   t        list of times (s) into the story film (story=)                default 1
 //   pq       0: the pit garages' crews in the shared opaque queue (PitGarage.GroupDraws), to measure what their own saves
 //   occl     0: the people behind the pit garages' walls drawn anyway (PitGarage.Occluded), to measure what it saves
+//   shero    story= only: 1 = the team-mate and the rival on the driver's hero mesh too (StoryFilms.CastHero), to compare
 //   orbit    story= only: who:deg[:m], the camera round one of the cast (drv | mate | riv | teo), deg from his front
 //            (90 = his left side), m away (3), at chest height: front / side pictures of the people
 //   replay   list of times (s) into the race replay (GameManagerReplay.cs) of a made-up recording (every car along the
@@ -586,6 +587,7 @@ public class DebugShots : MonoBehaviour
         {
             // the career story film (StoryFilm.cs), frozen at each time
             int storyRound = GetInt(q, "round", 0); StoryFilms.ShotTeam = GetInt(q, "team", -1);
+            StoryFilms.CastHero = Get(q, "shero", "0") == "1"; // (the team-mate and the rival on the hero mesh: to compare)
             // orbit=who:deg[:m] (who = drv | mate | riv | teo): the camera round one of the cast (front / side pictures)
             var orb = Get(q, "orbit", "").Split(':');
             if (orb.Length >= 2)

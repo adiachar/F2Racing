@@ -78,7 +78,7 @@ public class PitGarage : MonoBehaviour
     // none) and how far, the camera in every bay's frame this frame, the open garage it stands in (-1 none), the people's
     // boxes in the bay frame (x0, z0, x1, z1: their feet plus a person's reach)
     Matrix4x4[] w2l, l2w; int[] nbP, nbN; float[] spP, spN; Vector3[] camL; int camIn = -1, camFrame = -1; bool camOk; float occGd, occHW;
-    Vector4 crewBox, staffBox, frontBox;
+    Vector4 crewBox, staffBox, frontBox, filmInBox, filmFrontBox;
     int[] gLod, cLod, sLod; MaterialPropertyBlock mpb; readonly Vector4[] pal = new Vector4[People.NReg];
     PeoplePits people; float fineDist = 40f;
     bool filmBuilt; Mesh filmSet; readonly Mesh[] filmIn = new Mesh[2], filmFront = new Mesh[2], pitFront = new Mesh[2]; Material crewMatF;
@@ -318,12 +318,15 @@ public class PitGarage : MonoBehaviour
                 int wf = Film && team[b] && b != FilmQuietA && b != FilmQuietB && d2 < filmR2 ? (d2 < 28f * 28f ? 0 : 1) : -1;
                 if (wf != fLod[b])
                 {
-                    fLod[b] = wf; eMr[b].enabled = wf >= 0; iMr[b].enabled = wf >= 0;
+                    fLod[b] = wf; eMr[b].enabled = wf >= 0;
                     if (wf >= 0) { iMf[b].sharedMesh = filmIn[wf]; fMf[b].sharedMesh = filmFront[wf]; }
                 }
+                // (the five at work inside and the six at the front: not where the garage walls hide them)
+                bool fi = wf >= 0 && !Hidden(b, filmInBox);
+                if (iMr[b].enabled != fi) iMr[b].enabled = fi;
                 if (wf >= 0) wp = -1;
                 if (wp != pLod[b]) { pLod[b] = wp; if (wp >= 0) fMf[b].sharedMesh = pitFront[wp]; else if (wf >= 0) fMf[b].sharedMesh = filmFront[wf]; }
-                bool ff = (wf >= 0 && b != FilmOwnBay) || wp >= 0;
+                bool ff = (wf >= 0 && b != FilmOwnBay && !Hidden(b, filmFrontBox)) || wp >= 0;
                 if (fMr[b].enabled != ff) fMr[b].enabled = ff;
             }
         }
@@ -644,7 +647,7 @@ public class PitGarage : MonoBehaviour
         for (int i = 0; i < FilmFrontCount; i++) Add(front, 1003 + i * 37, FrontAt[i, 0], FrontAt[i, 1], -0.12f * Mathf.Sign(FrontAt[i, 0]), -1f, People.Idle, true, FrontAt[i, 2], 0f, FrontAt[i, 3]);
         // the race's front crew (PitView): four of them, the two nearest the way out on each side. Out at the front they are
         // in view more often than the six inside they stand in for, so fewer of them keeps it at no frame cost (Adi, Dec 19)
-        var race = new List<Who> { front[0], front[1], front[3], front[4] }; frontBox = BoxOf(race);
+        var race = new List<Who> { front[0], front[1], front[3], front[4] }; frontBox = BoxOf(race); filmInBox = BoxOf(inside); filmFrontBox = BoxOf(front);
         for (int l = 0; l < 2; l++)
         {
             filmIn[l] = Bake(inside, crewPack ? l + 1 : l, "PitFilmCrew" + l); filmFront[l] = Bake(front, crewPack ? l + 1 : l, "PitFilmFront" + l);

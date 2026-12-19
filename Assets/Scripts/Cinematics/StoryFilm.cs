@@ -72,6 +72,9 @@ public static class StoryFilms
     // shot builds (DebugShots orbit=who:deg[:m]): the camera on one of the cast instead (0 the player, 1 the team-mate,
     // 2 the rival, 3 Teo), deg round him from his front (90 = his left side), m away, at chest height; -1 = the film's own
     public static int ShotOrbitWho = -1; public static float ShotOrbitYaw, ShotOrbitDist = 3f;
+    // the team-mate and the rival on the driver model's hero mesh too (shot builds, DebugShots shero=1, to compare); off:
+    // its next level of detail (13k tris, the Home page's model all the same), no more triangles than their old bodies
+    public static bool CastHero;
     public const int ModeFilm = 0, ModeCards = 1, ModeOff = 2;
     public static readonly string[] ModeNames = { "Film", "Cards", "Off" };
     static int mode = -1;
@@ -727,7 +730,7 @@ public partial class GameManager
         {
             int body = People.DriverBody >= 0 ? People.DriverBody : People.CrewBodyOf(2, 0f, true);
             var a = Person(body, People.GBare, "StoryMate", 1f, true);
-            if (a != null) { a.rig.DressDriver(team, MateHelmet(team)); a.lodK = 0.5f; a.radius = 0.32f; a.phase = 1.9f; a.speed = 0.92f; }
+            if (a != null) { a.rig.DressDriver(team, MateHelmet(team)); a.lodK = 0.5f; a.radius = 0.32f; a.phase = 1.9f; a.speed = 0.92f; a.noHero = !StoryFilms.CastHero; }
             return a;
         }
         static float Lum(Color c) => 0.3f * c.r + 0.59f * c.g + 0.11f * c.b;
@@ -753,7 +756,7 @@ public partial class GameManager
             if (People.DriverBody >= 0)
             {
                 var d = Person(People.DriverBody, People.GBare, "StoryRival", 1f, true);
-                if (d != null) { d.rig.DressDriver(raskeTeam, RivalHelmet); d.fold = 1f; d.lodK = 0.5f; d.radius = 0.32f; }
+                if (d != null) { d.rig.DressDriver(raskeTeam, RivalHelmet); d.fold = 1f; d.lodK = 0.5f; d.radius = 0.32f; d.noHero = !StoryFilms.CastHero; }
                 return d;
             }
             int seed = nico ? 9113 : 9001;

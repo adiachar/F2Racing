@@ -33,6 +33,7 @@ public sealed class FilmActor
     public float upright = 0.85f;                         // how much of the idle clip's crouch is taken out
     public float radius = 0.3f;                           // personal space for StoryFilm's spacing (m, at scale 1)
     public float lodK = 0.75f, shadow = 0.65f;
+    public bool noHero;   // a pack driver never on its hero mesh (People.LodHero): the second driver of a story scene, its next level of detail
     public bool fixedPos;                                 // StoryFilm's spacing never moves him (kneeling at a wheel)
     public Transform prop; public int propKind;           // PropPhone / PropFlag / PropHelmet, placed every Tick
     public const int PropNone = 0, PropPhone = 1, PropFlag = 2, PropHelmet = 3;
@@ -318,7 +319,8 @@ public sealed class FilmActor
             }
         }
         if (People.Rig.AuditOn && prop != null && propKind == PropHelmet && prop.gameObject.activeSelf) PoseAudit.Held(r, helmetAt, HelmR * s); // (shot builds only)
-        r.SetLodAt(Vector3.Distance(cam, pos) * lodK);
+        float ld = Vector3.Distance(cam, pos) * lodK;
+        if (noHero && r.LodCount >= 4) r.SetLod(ld < People.LodNear ? 1 : ld < People.LodMid ? 2 : 3); else r.SetLodAt(ld);
     }
 
     // folded arms: on some bodies the fold clip's forearms pass through each other (the pose audit, PoseAudit.cs); the
