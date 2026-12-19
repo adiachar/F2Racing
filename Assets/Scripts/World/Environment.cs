@@ -722,9 +722,9 @@ public static class Environment
     // the tree material: Foliage.shader on the atlas, with the sun's direction for the back-light (off at night)
     // the light through the leaves looking into the sun (Foliage.cginc Shade): colour x rgb, strength w, and the share of it
     // on the clumps' outlines. Adi, Dec 19: the crowns' edges lit up pale yellow-green against the sun, "not realistic"
-    // (was (1.2, 1.4, 0.5, 0.9) and 1.4). Shots: trans=r,g,b,w transrim=
-    public static Vector4 TransCol = new Vector4(1.2f, 1.4f, 0.5f, 0.9f);
-    public static float TransRim = 1.4f;
+    // (was (1.2, 1.4, 0.5, 0.9) and 1.4: now a third of the rim glow, a little less yellow). Shots: trans=r,g,b,w transrim=
+    public static Vector4 TransCol = new Vector4(1.0f, 1.15f, 0.45f, 0.9f);
+    public static float TransRim = 0.45f;
     public static Material FoliageMaterial()
     {
         var atlas = EnvTex.Foliage();
