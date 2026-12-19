@@ -51,6 +51,12 @@ public static class PlayerThrottle
         return k <= 0 ? 0f : k >= 1 ? 1f : (float)k;
     }
 
+    // Easy driving: the brake pedal, eased (Adi, Dec 19: the brakes smooth too, like the gas): it rises and falls at most
+    // 3 per second (0 to full in 0.33 s; the normal pedal: up 8/s, down 12/s). Braking for a rival ahead keeps the quick
+    // rise (GameManager.ReadInput). PhysicsCheck easydrive: brake swings -45 %, same lap times, no spin.
+    public static float EaseBrake(float cur, float target, float dt) =>
+        target > cur ? Math.Min(target, cur + 3f * dt) : Math.Max(target, cur - 3f * dt);
+
     // Test: slide control (Handling test, input level): past (target - 3 deg) of rear slip angle the throttle is eased
     // back, down to 15 % at target + 4 deg, so a throttle slide holds at an angle set by the pedal (PhysicsCheck
     // 'drift'). It cuts power when the rear slides, so it is a traction aid: TC Off never gets here (Adi, Dec 4:
