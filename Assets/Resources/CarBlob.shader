@@ -37,12 +37,13 @@ Shader "F2/CarBlob"
         _SoftK ("Edge width per unit of distance, min width", Vector) = (0.05, 0.01, 0, 0)
         _SoftTrk ("Track point x z, its distance along, w 1 = road mask on", Vector) = (0, 0, 0, 0)
         _SoftTrkB ("Track tangent xz, left normal xz", Vector) = (1, 0, 0, 1)
+        _SoftKerb ("Kerb top under the quad, m (CarSunShadow.KerbTop)", Float) = 0
     }
     CGINCLUDE
     #include "UnityCG.cginc"
     #include "Grade.cginc"
     sampler2D _MainTex, _SoftTex; float4 _SoftTex_TexelSize; float _Ghost;
-    float4 _BlobSun, _ShadowCol, _SoftRect, _SoftP, _SkyArea, _SoftK, _SoftTrk, _SoftTrkB;
+    float4 _BlobSun, _ShadowCol, _SoftRect, _SoftP, _SkyArea, _SoftK, _SoftTrk, _SoftTrkB; float _SoftKerb;
     float4 _F2RoadAmb, _F2SunLin;
     sampler2D _F2RoadShadow; float4 _F2RoadShadowP, _F2RoadShadowQ; // (RoadShadow.cs globals)
     struct appdata { float4 vertex : POSITION; };
@@ -79,7 +80,12 @@ Shader "F2/CarBlob"
         float lift = 0.012 + 0.003 * max(length(xz) - 3.0, 0.0);
         float3 wp = mul(unity_ObjectToWorld, float4(xz.x, xz.y, -(_SoftP.x + lift), 1.0)).xyz; // (the quad lies flat: object y -> car z, -z -> up)
         float3 tc = _WorldSpaceCameraPos - wp;
-        o.pos = UnityWorldToClipPos(wp + tc * (0.025 / max(length(tc), 0.1)));
+        // On a kerb (_SoftKerb = its top over the road, CarSunShadow.KerbTop; 0 elsewhere) the kerb stands up to 14 cm
+        // over the quad and hid the shade (Adi, Dec 19): drawn nearer still, as far along the ray as it takes to rise
+        // over the kerb (h / sin of the view's slope, kept short of the camera). Same pixels, only the depth moves.
+        float tl = max(length(tc), 0.1);
+        float pull = 0.025 + _SoftKerb * tl / max(tc.y, 0.06 * tl);
+        o.pos = UnityWorldToClipPos(wp + tc * (min(pull, 0.8 * tl) / tl));
         o.uv = float4((xz - _SkyArea.xy) * _SkyArea.zw, q);
         UNITY_TRANSFER_FOG(o, o.pos);
         o.r = SkyShare();

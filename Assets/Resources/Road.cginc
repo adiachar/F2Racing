@@ -102,6 +102,7 @@ float _F2RoadNear;       // global (RoadSurface.cs): extra metres of close-up de
 float _HalfWidth;
 float4 _Grid, _SunDir;
 float4 _Loops;           // x: timing-loop pitch (m), y / z: the sector ends (m along), w: 1 on a street circuit (grates, covers)
+float4 _Look;            // per circuit (WorldBuilder.RoadLook): x fine-grain gain, y metre-cluster gain (0.6 / 0.45 = the standard road)
 float4 _Wear;            // per circuit (WorldBuilder): x repair patches, y rubber, z sealed cracks, w off-line dust (0..1)
 float _Wet; // global (Weather.cs: 0, 0.5 or 1; float: it is compared, below)
 float _F2EnvOn; UNITY_DECLARE_TEXCUBE(_F2EnvCube); // global (CarEnv.cs): the wet mirror's one read (HQ, wet only)
@@ -392,8 +393,8 @@ fixed4 frag (v2f i) : SV_Target
     half nearF = (half)saturate(i.misc.z * 5.0);
     tone *= 1.0 - (0.13 * inSq * (1.0 - inPatch) + 0.42 * saturate(seal)) * nearF;
 #endif
-    tone *= 1.0 + 0.6 * grain;                                   // stones and binder, +-9 % close up, fading by 70 m
-    tone *= 1.0 + 0.45 * clus;                                   // metre-scale clusters, +-6 %, to ~150 m
+    tone *= 1.0 + (half)_Look.x * grain;                         // stones and binder, +-9 % close up (rough road +-14 %), fading by 70 m
+    tone *= 1.0 + (half)_Look.y * clus;                          // metre-scale clusters, +-6 % (rough road +-10 %), to ~150 m
     half3 col = _Asphalt.rgb * tone;
 
     // ---- rubber laid along the racing line: a broad soft band plus the two tyre tracks; darker the more rubber the

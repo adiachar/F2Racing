@@ -143,6 +143,9 @@ public static class BuildScript
         {
             EditorUserBuildSettings.buildAppBundle = true;
             if (Arg("-customBuildPath") == null) path = "build/Android/F2Racing.aab";
+            // the in-game updater (UI/MenuUpdate.cs) installs APKs: Play does not allow that, so its library stays out of a bundle
+            if (AssetImporter.GetAtPath(UpdateLib) is PluginImporter upd) { upd.SetCompatibleWithAnyPlatform(false); upd.SetCompatibleWithPlatform(BuildTarget.Android, false); upd.SaveAndReimport(); Debug.Log("[F2] Play bundle: updater library left out"); }
+            else Debug.LogWarning("[F2] Play bundle: " + UpdateLib + " has no plugin importer: check that the bundle has no REQUEST_INSTALL_PACKAGES");
             string ks = Env("F2_KEYSTORE_PATH", "ANDROID_KEYSTORE_NAME");
             if (string.IsNullOrEmpty(ks)) { Debug.LogError("[F2] F2_AAB=1 needs F2_KEYSTORE_PATH (upload keystore)"); EditorApplication.Exit(1); return; }
             PlayerSettings.Android.useCustomKeystore = true;
@@ -162,6 +165,9 @@ public static class BuildScript
         else
         {
             EditorUserBuildSettings.buildAppBundle = false;
+            // the cloud build's run number (build.yml writes f2build.txt) is the version: the in-game updater compares it
+            // with build.txt on the "latest" release (UI/MenuUpdate.cs). It only goes up, so each APK installs over the last.
+            if (target == BuildTarget.Android) { buildRun = RunNumber(); if (buildRun > 0) { PlayerSettings.Android.bundleVersionCode = buildRun; PlayerSettings.bundleVersion = "0.1." + buildRun; Debug.Log("[F2] APK build " + buildRun); } }
             // test APKs: the same upload key when the workflow gives it (build.yml), so each new APK installs over the last
             // one; without it Unity makes a new throwaway debug key every cloud build and the phone refuses the update
             string ks = target == BuildTarget.Android ? Env("F2_KEYSTORE_PATH", "ANDROID_KEYSTORE_NAME") : null;
@@ -185,6 +191,16 @@ public static class BuildScript
             options = BuildOptions.None,
         });
         Debug.Log($"[F2] Build result: {report.summary.result}, size {report.summary.totalSize / 1048576f:0.0} MB, errors {report.summary.totalErrors}");
-        if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+        if (report.summary.result != BuildResult.Succeeded) { EditorApplication.Exit(1); return; }
+        // the number beside the APK: the publish step puts it on the release with it
+        if (buildRun > 0) System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path)), "build.txt"), buildRun.ToString());
+    }
+
+    const string UpdateLib = "Assets/Plugins/Android/F2Update.androidlib";
+    static int buildRun;
+    static int RunNumber()
+    {
+        try { return System.IO.File.Exists("f2build.txt") && int.TryParse(System.IO.File.ReadAllText("f2build.txt").Trim(), out int n) && n > 0 ? n : 0; }
+        catch (System.Exception) { return 0; }
     }
 }
