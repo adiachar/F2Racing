@@ -246,7 +246,7 @@ public sealed partial class MenuUI
                     sA[i] = sp;
                     float shimmy = fix ? 0f : 0.022f * Mathf.Sin(t * 31f) * Bump(t, lo, lo + 0.25f, lo + 1.5f, lo + 2.3f);   // (it stays straight: a shiver)
                     PlaceA(i, sp, lat, shimmy, prevS, lat); prevS = sp - 0.01f;
-                    gas[i] = !go ? (t > lightFirst ? 0.7f : 0f) : fix ? Mathf.Lerp(0.72f, 1f, Sm(lo, lo + 1.0f, t)) : 1f;
+                    gas[i] = !go ? (t <= lightFirst ? 0f : fix ? 0.72f : t > lightsOut - 1.3f ? 0.97f : 0.7f) : fix ? Mathf.Lerp(0.72f, 1f, Sm(lo, lo + 1.0f, t)) : 1f;   // (the held revs: the launch dots)
                     brake[i] = go ? 0f : 1f;
                     glowR[i] = fix ? 0.3f * Bump(t, lo, lo + 0.15f, lo + 0.35f, lo + 0.7f) : Bump(t, lo, lo + 0.12f, lo + 1.6f, lo + 2.5f);
                     kmh[i] = v * 3.6f;
@@ -255,11 +255,13 @@ public sealed partial class MenuUI
             Follow(95f, 0.18f);
             calls = new[]
             {
-                C(lightFirst, lightsOut, "HOLD BRAKE  \u00b7  REV UP", CWhite, 0, -1f),
+                C(lightFirst, lightsOut - 1.3f, "HOLD BRAKE  \u00b7  REV UP", CWhite, 0, -1f),
+                C(lightsOut - 1.2f, lightsOut, "REVS PAST THE GREEN DOTS", CBad, 7),
                 C(lightsOut, lightsOut + 1.4f, "FULL GAS AT ONCE", CAmber, 3),
                 C(lightsOut + 0.3f, lightsOut + 2.0f, "WHEELSPIN", CBad, 0, -1f),
                 C(lightsOut + 2.1f, H, "SLOW START: PASSED", CBad, 0, -1f),
-                C(H + lightFirst, H + lightsOut, "HOLD BRAKE  \u00b7  REV UP", CWhite, 0, -1f),
+                C(H + lightFirst, H + lightsOut - 1.3f, "HOLD BRAKE  \u00b7  REV UP", CWhite, 0, -1f),
+                C(H + lightsOut - 1.2f, H + lightsOut + 0.3f, "REVS IN THE GREEN DOTS", CGood, 7),
                 C(H + lightsOut, H + lightsOut + 1.6f, "70% GAS, SQUEEZE TO FULL", CWhite, 3),
                 C(H + lightsOut + 1.7f, T, "GOOD START", CGood, 0, -1f),
             };
@@ -925,7 +927,7 @@ public sealed partial class MenuUI
 
             // ---- the words: the start lights, the inputs, the callouts, the pins
             float U1 = UiKit.U(1f);
-            if (kind == 0) StartLights(clip, tl);
+            if (kind == 0) { StartLights(clip, tl); LaunchDots(clip, t, tl); }
             // the half's tag, top left: MISTAKE (red) / FIX (green); THE START is the Real difficulty's (no traction control)
             {
                 float pa = Mathf.Clamp01(Mathf.Abs(t - half) / 0.22f) * ga;
@@ -965,6 +967,7 @@ public sealed partial class MenuUI
                     W2S(wx, wy, out px, out py); py += c.dy * 30f * U1;
                 }
                 else if (c.at == 6) { px = clip.center.x; py = clip.y + 44f * U1; }
+                else if (c.at == 7) { px = clip.center.x; py = clip.y + 66f * U1; }   // (under the launch dots)
                 else { HudAnchor(clip, c.at, out px, out py); if (c.at >= 2 && c.at <= 4) px += (UiKit.Width(c.text, UiKit.HeavyItalic, 9.5f) + 18f * U1) * 0.5f; }
                 Pill(px, py, c.text, c.col, a, 9.5f);
             }
@@ -1048,6 +1051,23 @@ public sealed partial class MenuUI
             int lit = t >= lightsOut ? 0 : Mathf.Clamp(Mathf.FloorToInt((t - lightFirst) / lightStep) + 1, 0, 5);
             for (int i = 0; i < 5; i++)
                 UiKit.Rect(new Rect(x + i * (d + gap), y, d, d), i < lit ? new Color(1f, 0.12f, 0.08f) : new Color(0.22f, 0.22f, 0.25f), 999f);
+        }
+
+        // the launch dots (RaceHud, Dec 19: from ~1 s before lights out the dash's 15 shift dots show the launch: the dim
+        // green dots the best revs, ~72 % of the grid's top revs; the fill the held revs, green in the band, red over, white under)
+        void LaunchDots(Rect clip, float t, float tl)
+        {
+            float a = Sm(lightsOut - 1.35f, lightsOut - 1.15f, tl) * (1f - Sm(lightsOut + 0.2f, lightsOut + 0.45f, tl)) * ga;
+            if (a <= 0.01f) return;
+            Sample(gas, t, out float revs);
+            float U1 = UiKit.U(1f), d = 9f * U1, gap = 3.5f * U1, w = 15f * d + 14f * gap, x = clip.center.x - w * 0.5f, y = clip.y + 38f * U1;
+            UiKit.Rect(new Rect(x - 6f * U1, y - 4f * U1, w + 12f * U1, d + 8f * U1), new Color(0f, 0f, 0f, 0.7f * a), 6f);
+            for (int i = 0; i < 15; i++)
+            {
+                float u = (i + 0.5f) / 15f; bool band = u > 0.62f && u < 0.82f, lit = u <= revs;
+                Color c = lit ? (band ? new Color(0.24f, 0.9f, 0.5f) : u >= 0.82f ? new Color(1f, 0.22f, 0.16f) : Color.white) : band ? new Color(0.12f, 0.36f, 0.22f) : new Color(0.22f, 0.22f, 0.25f);
+                UiKit.Rect(new Rect(x + i * (d + gap), y, d, d), new Color(c.r, c.g, c.b, a), 999f);
+            }
         }
 
         static string[] kmhTexts;
