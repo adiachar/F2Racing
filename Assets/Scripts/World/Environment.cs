@@ -458,7 +458,7 @@ public static class Environment
             // little less blue than the leaf colour (with the haze on top the old tint read as a grey-green slope).
             // Ground.cginc draws the crowns themselves on it (the terrain's vertex alpha, LightBake)
             float sp = Mathf.SmoothStep(0f, 1f, (Noise(x / 70f, z / 70f, 95) - (1f - Mathf.Min(0.9f, e.tree2Share * 2f))) / 0.15f);
-            var lf = Color.Lerp(e.leaf, e.leaf2, sp) * (0.40f + 0.2f * Noise(x / 15f, z / 15f, 97) + 0.12f * Hash(Mathf.RoundToInt(x), Mathf.RoundToInt(z), 98));
+            var lf = Color.Lerp(e.leaf, e.leaf2, sp) * ((0.40f + 0.2f * Noise(x / 15f, z / 15f, 97) + 0.12f * Hash(Mathf.RoundToInt(x), Mathf.RoundToInt(z), 98)) * EnvTex.ForestDark);
             lf.b *= 0.85f;
             c = Color.Lerp(c, lf, Mathf.Clamp01(cn * 5f));
         }
@@ -581,7 +581,7 @@ public static class Environment
                 Color hazeL = haze.linear / 1.6f;
                 Color gLow = Color.Lerp(g.low, ForestLow, fw), gTop = Color.Lerp(g.top, ForestTop, fw);
                 Color low = Color.Lerp(gLow, hazeL, hz), top = Color.Lerp(gTop, hazeL, Mathf.Min(1f, hz + Mathf.Lerp(0.2f, 0.06f, fw)));
-                if (wood) { float k = (1f - 0.3f * g.wood * (1f - fw)) / Mathf.Max(0.05f, EnvTex.FarWoodMean); low *= k; top *= k; low.a = top.a = 1f; }
+                if (wood) { float k = (1f - 0.3f * g.wood * (1f - fw)) / Mathf.Max(0.05f, EnvTex.FarWoodMean) * Mathf.Lerp(1f, EnvTex.ForestDark, g.wood); low *= k; top *= k; low.a = top.a = 1f; }
                 // ~96 m per tile along the ring (a whole number of tiles round it: no seam) and up the slope
                 float uScale = Mathf.Max(1f, Mathf.Round(radius * 2f * Mathf.PI / FarWoodTile)) / (2f * Mathf.PI), vScale = 1f / FarWoodTile;
                 float Crest(int i)

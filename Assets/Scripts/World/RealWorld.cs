@@ -3655,7 +3655,7 @@ public static partial class RealWorld
         int na = D.aN; var pc = new Color[na + 1]; var pa = new byte[na + 1];
         pc[0] = grass; pa[0] = 85;
         for (int p = 0; p < na; p++) { Palette(D.aKind[p], p, grass, dry, soil, out pc[p + 1], out pa[p + 1]); }
-        Color leafA = env.leaf.linear * 0.62f, leafB = env.leaf2.linear * 0.62f;
+        Color leafA = env.leaf.linear * (0.62f * EnvTex.ForestDark), leafB = env.leaf2.linear * (0.62f * EnvTex.ForestDark);
         Color litter = Color.Lerp(soil * 0.6f, C(0.34f, 0.25f, 0.15f).linear, 0.6f); // dead leaves (oak, hornbeam) on the soil
         var px = new Color32[lnx * lnz];
         float patch = Mathf.Clamp01(env.patch * 1.4f);
@@ -3917,7 +3917,7 @@ public static partial class RealWorld
             case 0: c = grass; a = 85; break;
             case 1: // (Style.floorCrowns 1: crowns right up to the edge, so the polygon's own colour, which shows where the
                     // floor mask feathers out at the wood's edge, is the canopy too, not a brown rim)
-                c = sty.woods > 0f && sty.floorCrowns >= 1f ? env.leaf.linear * (0.8f * sty.woods) : Color.Lerp(env.leaf.linear * 0.55f, soil, 0.35f); a = 170; break;
+                c = sty.woods > 0f && sty.floorCrowns >= 1f ? env.leaf.linear * (0.8f * sty.woods * EnvTex.ForestDark) : Color.Lerp(env.leaf.linear * (0.55f * EnvTex.ForestDark), soil, 0.35f); a = 170; break;
             case 2:
                 if (sty.fields != null) { c = sty.fields[(int)(h * 7919f) % sty.fields.Length].linear; if (sty.natLand) c = EnvTex.GroundMean(c); a = 170; break; } // (Style.fields, RealWorldAerial.cs)
                 c = h < 0.3f ? dry : h < 0.5f ? C(0.62f, 0.52f, 0.30f).linear : h < 0.7f ? C(0.40f, 0.31f, 0.22f).linear : h < 0.9f ? grass * 1.05f : C(0.55f, 0.55f, 0.36f).linear;
