@@ -2588,6 +2588,72 @@ if (args.Length > 0 && args[0] == "launchctl")
     return;
 }
 
+if (args.Length > 0 && args[0] == "schoolq")
+{
+    // Driving School facts (Menus lane, Dec 19): TC Off launches with throttle ramps; power oversteer on exit; lift-off on understeer
+    double LR = 0.35;
+    foreach (int cls in new[] { 0, 1, 2 })
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var (u0, rt) in new[] { (1.0, 0.0), (0.6, 0.5), (0.6, 1.0), (0.7, 1.0), (0.8, 1.0), (0.5, 1.5), (0.7, 1.5) })
+        {
+            var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.tc = TcMode.Off; c.fuel = false;
+            var car = new FormulaCar(c); double t = 0, t100 = double.NaN, d3 = 0, maxB = 0;
+            while (t < 6) { double u = rt <= 0 ? u0 : Math.Min(1, u0 + (1 - u0) * t / rt); double cl = t >= LR ? 1 : t / LR;
+                car.Step(new CarInput(0, u * cl, 0), H); t += H; if (t <= 3) d3 = car.x; if (double.IsNaN(t100) && car.vx >= 100 / 3.6) t100 = t;
+                maxB = Math.Max(maxB, Math.Abs(car.heading)); }
+            sb.Append($" {u0:F1}->1 in {rt:F1}s: {d3:F1}m {t100:F2}s yaw{maxB * 57.3:F0}|");
+        }
+        Console.WriteLine($"  launch TC Off {CarConfig.ClassNames[cls],-15}{sb}");
+    }
+    // power oversteer: steady corner at 70 % of the grip, then full throttle; spin = slide > 20 deg; catch = countersteer + lift after 0.25 s
+    foreach (int cls in new[] { 0, 1, 2 })
+    foreach (double kmh in new[] { 60.0, 90.0, 120.0, 160.0, 200.0 })
+    {
+        string res = "";
+        foreach (bool caught in new[] { false, true })
+        {
+            var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.tc = TcMode.Off; c.fuel = false; c.speedSens = 0;
+            var car = new FormulaCar(c) { vx = kmh / 3.6 }; car.standingStart = false;
+            // pick the gear for this speed
+            car.gear = 1; while (car.gear < c.gearTopSpeeds.Length && kmh > c.gearTopSpeeds[car.gear - 1] * 0.92) car.gear++;
+            double steer = -0.25, t = 0, maxB = 0, tSpin = double.NaN; bool spun = false;
+            // settle on a constant steer with part throttle
+            for (; t < 3; t += H) car.Step(new CarInput(steer, 0.25, 0), H);
+            double t0 = t;
+            for (; t < t0 + 3; t += H)
+            {
+                double b = Math.Atan2(car.vy, Math.Max(Math.Abs(car.vx), 1));
+                double thr = 1, st = steer;
+                if (caught && t - t0 > 0.25 && Math.Abs(b) > 0.06) { thr = 0.2; st = Math.Clamp(-Math.Sign(b) * 0.6 * Math.Min(1, Math.Abs(b) / 0.15) * -1, -1, 1); st = Math.Sign(b) * Math.Min(1, Math.Abs(b) / 0.15) * 0.6; }
+                car.Step(new CarInput(st, thr, 0), H);
+                maxB = Math.Max(maxB, Math.Abs(b)); if (!spun && Math.Abs(b) > 0.35) { spun = true; tSpin = t - t0; }
+            }
+            res += $" {(caught ? "catch" : "hold ")}: max slide {maxB * 57.3:F0} deg{(spun ? $" SPIN at {tSpin:F2}s" : "")} |";
+        }
+        Console.WriteLine($"  exit {CarConfig.ClassNames[cls],-15} {kmh,3:F0} km/h:{res}");
+    }
+    // understeer: steady corner at too much steer (fronts past peak), then hold / lift / brake 0.3
+    foreach (int cls in new[] { 0, 1, 2 })
+    {
+        string res = "";
+        foreach (var (name, thr, brk) in new[] { ("hold gas 0.3", 0.3, 0.0), ("lift", 0.0, 0.0), ("brake 0.3", 0.0, 0.3) })
+        {
+            var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.tc = TcMode.High; c.fuel = false; c.speedSens = 0;
+            var car = new FormulaCar(c) { vx = 120 / 3.6 }; car.standingStart = false; car.gear = 3;
+            double t = 0; for (; t < 2; t += H) car.Step(new CarInput(-0.12, 0.3, 0), H);
+            double r0 = car.r / Math.Max(car.vx, 1); // path curvature
+            for (; t < 2.3; t += H) car.Step(new CarInput(-0.6, 0.3, 0), H); // too much steer
+            double r1 = car.r / Math.Max(car.vx, 1);
+            for (; t < 3.3; t += H) car.Step(new CarInput(-0.6, thr, brk), H);
+            double r2 = car.r / Math.Max(car.vx, 1);
+            res += $" {name}: radius {1 / Math.Abs(r1):F0} m -> {1 / Math.Abs(r2):F0} m at {car.vx * 3.6:F0} km/h, slide {Math.Atan2(car.vy, car.vx) * 57.3:F0} deg |";
+        }
+        Console.WriteLine($"  understeer {CarConfig.ClassNames[cls],-15}{res}");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "launchband")
 {
     // Adi, Dec 19 (launch control): a standing start, the throttle held at u from lights out (the game's launch clutch
