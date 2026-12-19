@@ -6,7 +6,7 @@
 //    to centre in ~0.12 s, and through centre first when the arrow changes. A tap gives a small correction. Then
 //    the same AssistSteer as every style; the car's own steering rack (rate, return, speed lock) is unchanged.
 //  * Customize HUD moves and resizes each arrow on its own (LayLeft, LayRight; HudEditor.cs).
-//  * Drawing: two faint glass rounded squares with a chevron (see-through: Adi, Dec 18), cyan while pressed; no textures made, nothing allocated.
+//  * Drawing: only two white chevrons, no background (Adi, Dec 19), brighter while pressed; no textures made, nothing allocated.
 using UnityEngine;
 
 public partial class GameManager
@@ -21,9 +21,10 @@ public partial class GameManager
     Rect ArrowRight => Lay(LayRight, ArrowRect0(1));
     Rect ArrowRect0(int i)
     {
-        float x0 = hudL + S(10), room = Screen.width * 0.5f - S(DashW * 0.5f) - S(14) - x0, gap = S(14);
-        float w = Mathf.Round(Mathf.Clamp((room - gap) * 0.5f, S(50), S(78)));
-        float y = Screen.height - S(16 + PedalLift) - w;
+        // in from the corner where a thumb rests, a little up, larger (Adi, Dec 19); 4:3 screens: smaller, still clear of the dash
+        float x0 = hudL + S(34), room = Screen.width * 0.5f - S(DashW * 0.5f) - S(14) - x0, gap = S(16);
+        float w = Mathf.Round(Mathf.Clamp((room - gap) * 0.5f, S(52), S(92)));
+        float y = Screen.height - S(22 + PedalLift) - w;
         return new Rect(Mathf.Round(x0 + i * (w + gap)), Mathf.Round(y), w, w);
     }
 
@@ -72,11 +73,11 @@ public partial class GameManager
     }
     void DrawArrowBtn(Rect r, int icon, bool on)
     {
-        float rad = Mathf.Min(r.width, r.height) * 0.22f / UiKit.K;
-        if (on) UiKit.Rect(r, new Color(HudCyan.r, HudCyan.g, HudCyan.b, 0.18f), rad);   // more see-through (Adi, Dec 18)
-        else { var o = Fade(0.4f); Glass(r, rad); GUI.color = o; }
-        UiKit.Outline(r, on ? new Color(HudCyan.r, HudCyan.g, HudCyan.b, 0.6f) : new Color(1f, 1f, 1f, 0.16f), rad, on ? 1.2f : 0.8f);
-        float s = Mathf.Min(r.width, r.height) * 0.46f;
-        UiKit.Icon(new Rect(r.center.x - s * 0.5f, r.center.y - s * 0.5f, s, s), icon, on ? new Color(1f, 1f, 1f, 0.85f) : new Color(1f, 1f, 1f, 0.45f));
+        // only the white arrow, no background (Adi, Dec 19); a faint dark copy under it keeps it readable on a bright sky
+        // or a white kerb; pressed: brighter and a touch larger. The whole box stays the touch area.
+        float s = Mathf.Min(r.width, r.height) * (on ? 0.66f : 0.6f), o = Mathf.Max(1f, S(1f));
+        var ir = new Rect(r.center.x - s * 0.5f, r.center.y - s * 0.5f, s, s);
+        UiKit.Icon(new Rect(ir.x + o, ir.y + o, s, s), icon, new Color(0f, 0f, 0f, on ? 0.35f : 0.22f));
+        UiKit.Icon(ir, icon, on ? new Color(1f, 1f, 1f, 0.95f) : new Color(1f, 1f, 1f, 0.55f));
     }
 }
