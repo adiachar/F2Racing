@@ -1220,7 +1220,7 @@ public static partial class RealWorld
         FreeGrids(); D = null; // (the flags HasBuildings ... stay for the rest of this load)
         LoadMs += (float)sw.Elapsed.TotalMilliseconds;
         Debug.Log("RealWorld " + t.def.id + ": " + BuildingCount + " buildings, " + TreeCount + " trees (bank cells " + bankStat[0] + ", planted " + bankStat[1] + ", cut near/blocked/kind/flag/free " + bankStat[2] + "/" + bankStat[3] + "/" + bankStat[4] + "/" + bankStat[5] + "/" + bankStat[6] + "), " + BandCount + " forest-edge cards, " + (OldForest ? "old woods, " : "woods: " + WoodGaps + " gap cells, " + WoodYoung + " young, " + WoodFront + " out in front, cards to " + woodFarD.ToString("F0") + " m, bands to " + BandFarD.ToString("F0") + " m, ") + OutfieldCount + " hedge/copse plants, "
-                  + FarCount + " far tree-line strips" + (HillCount > 0 ? " (" + HillCount + " of " + HillCand + " on the hills)" : "") + ", " + (DuneStat.Length > 0 ? "dunes " + DuneStat + ", " : "") + "land tiles " + LandLodTris[0] + " -> far twins " + LandLodTris[1] + " tris, " + CarCount + " parked cars, " + svcRuns.Count + " service roads, " + svcProps.Count + " huts/vehicle groups, " + LampCount + " park lamps, " + BenchCount + " benches, undergrowth " + UBush + " bushes / " + UBramble + " brambles / " + UYoung + " young trees / " + UFern + " ferns / " + UClump + " clumps / " + UBand + " fence-band cards, " + Vertices + " vertices, " + LoadMs.ToString("F0") + " ms (" + Timing + ")");
+                  + FarCount + " far tree-line strips (" + FarHidden + " hidden skipped)" + (HillCount > 0 ? " (" + HillCount + " of " + HillCand + " on the hills)" : "") + ", " + (DuneStat.Length > 0 ? "dunes " + DuneStat + ", " : "") + "land tiles " + LandLodTris[0] + " -> far twins " + LandLodTris[1] + " tris, " + CarCount + " parked cars, " + svcRuns.Count + " service roads, " + svcProps.Count + " huts/vehicle groups, " + LampCount + " park lamps, " + BenchCount + " benches, undergrowth " + UBush + " bushes / " + UBramble + " brambles / " + UYoung + " young trees / " + UFern + " ferns / " + UClump + " clumps / " + UBand + " fence-band cards, " + Vertices + " vertices, " + LoadMs.ToString("F0") + " ms (" + Timing + ")");
     }
 
     static void FreeGrids()
@@ -3470,15 +3470,26 @@ public static partial class RealWorld
                 {
                     // a field boundary: a row of trees between two fields (only some of them)
                     int t0 = Texel(x, z), t1 = Texel(x + B, z), t2 = Texel(x, z + B);
-                    if (t0 < 0 || t1 < 0 || t2 < 0 || lid[t0] == 0) continue;
-                    int k0 = D.aKind[lid[t0] - 1]; if (k0 != 2 && k0 != 0 && k0 != 8) continue;
-                    bool bx = lid[t1] != lid[t0], bz = lid[t2] != lid[t0]; if (!bx && !bz) continue;
+                    if (t0 < 0 || t1 < 0 || t2 < 0) continue;
+                    int k0 = lid[t0] == 0 ? 0 : D.aKind[lid[t0] - 1]; if (k0 != 2 && k0 != 0 && k0 != 8) continue;
+                    bool bx = lid[t1] != lid[t0], bz = lid[t2] != lid[t0];
                     int other = lid[bx ? t1 : t2]; int ko = other == 0 ? 0 : D.aKind[other - 1];
-                    if (ko != 2 && ko != 0 && ko != 8) continue;
-                    if (Hash(lid[t0] * 7 + other, 211) > 0.4f) continue; // the whole boundary has a row or not
-                    o = bx ? new Vector2(1f, 0f) : new Vector2(0f, 1f);
-                    if (o.x * (cx - x) + o.y * (cz - z) < 0f) o = -o;
-                    h = ch * (0.5f + 0.25f * (float)rnd.NextDouble());
+                    bool row = lid[t0] != 0 && (bx || bz) && (ko == 2 || ko == 0 || ko == 8) && Hash(lid[t0] * 7 + other, 211) <= 0.4f; // the whole boundary has a row or not
+                    if (row)
+                    {
+                        o = bx ? new Vector2(1f, 0f) : new Vector2(0f, 1f);
+                        if (o.x * (cx - x) + o.y * (cz - z) < 0f) o = -o;
+                        h = ch * (0.5f + 0.25f * (float)rnd.NextDouble());
+                    }
+                    else if (FarCopses && k0 != 8)
+                    {
+                        // (Dec 19, Adi: "the far landscapes should have trees and not flat") copses out in the open fields:
+                        // clumps where a slow noise is high, a strip facing the circuit per kept cell
+                        if (Noise(x / 120f, z / 120f, 433) < 0.62f || Hash(i * 3 + 1, j * 5 + 2) > 0.6f) continue;
+                        o = new Vector2(cx - x, cz - z);
+                        h = ch * (0.6f + 0.35f * (float)rnd.NextDouble());
+                    }
+                    else continue;
                 }
                 else continue;
                 if (rnd.NextDouble() > keep) continue;
@@ -3493,11 +3504,13 @@ public static partial class RealWorld
         cand.Sort((a, b) => a.d.CompareTo(b.d));
         var mb = new MB();
         float w = Mathf.Max(16f, 1.25f * B / keep) * 1.45f;
+        FarEyes(to); FarHidden = 0;
         foreach (var c in cand)
         {
             if (FarCount >= cap || mb.v.Count > 250000) break;
             var outward = new Vector3(c.ox, 0f, c.oz); var along = new Vector3(-c.oz, 0f, c.ox);
             float y = Mathf.Min(Ground(c.x, c.z), MeshY(c.x, c.z)) - 0.4f;
+            if (FarSeenOnly && !FarSeen(c.x, c.z, y + c.h * 0.85f, ch)) { FarHidden++; continue; } // (the cap goes to strips the lap can see)
             float r = (float)rnd.NextDouble(), hue = (float)rnd.NextDouble();
             float share = env.tree2Share * r, h = c.h; bool spiky = false;
             if (!OldForest && c.wood)
@@ -3513,6 +3526,41 @@ public static partial class RealWorld
             FarCount++;
         }
         if (mb.tri.Count > 0) farMB = mb;
+    }
+    // Which far strips the lap can see (Dec 19): a strip behind a crest or behind the woods (their canopy stands ch over the
+    // ground) took a share of the cap and showed nothing, while the open far land stayed bare. 24 eyes round the lap, a
+    // car's height up; a ray is blocked where the ground, or a wood's canopy, rises over it (samples every ~50 m, the
+    // last 30 m before the strip left out: its own edge). Load time only.
+    public static bool FarCopses = true, FarSeenOnly = true; public static int FarHidden;
+    const int FarNE = 24; static readonly float[] fex = new float[FarNE], fey = new float[FarNE], fez = new float[FarNE];
+    static float farTo;
+    static void FarEyes(float to)
+    {
+        farTo = to;
+        for (int e = 0; e < FarNE; e++) { var p = trk.pts[e * trk.N / FarNE]; fex[e] = (float)p.x; fez[e] = (float)p.y; fey[e] = Ground(fex[e], fez[e]) + 1.5f; }
+    }
+    static float EffAt(float x, float z)
+    {
+        int i = Mathf.Clamp(Mathf.RoundToInt((x - rx0) / B), 0, gnx - 1), j = Mathf.Clamp(Mathf.RoundToInt((z - rz0) / B), 0, gnz - 1);
+        return gEff[j * gnx + i];
+    }
+    static bool FarSeen(float px, float pz, float ty, float ch)
+    {
+        for (int e = 0; e < FarNE; e++)
+        {
+            float dx = px - fex[e], dz = pz - fez[e], len = Mathf.Sqrt(dx * dx + dz * dz);
+            if (len > farTo + 400f) continue; // (that part of the lap is past the fog from here)
+            int n = Mathf.Max(2, (int)(len / 50f)); float stop = Mathf.Max(0f, 1f - 30f / Mathf.Max(len, 1f));
+            bool clear = true;
+            for (int u = 1; u < n && clear; u++)
+            {
+                float f = u / (float)n; if (f > stop) break;
+                float mx = fex[e] + dx * f, mz = fez[e] + dz * f, top = Ground(mx, mz) + (EffAt(mx, mz) >= 8f ? ch : 0f);
+                if (top > fey[e] + (ty - fey[e]) * f) clear = false;
+            }
+            if (clear) return true;
+        }
+        return false;
     }
     // ---------------------------------------------------------------- the trees on the far hills (street circuits)
     // Monaco: the hills above the town (scrub, pine woods, villa gardens) were bare green slopes past the card trees,
