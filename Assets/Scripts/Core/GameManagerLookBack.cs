@@ -48,8 +48,8 @@ public partial class GameManager
                 float cx = o.xMax + S(4);
                 return new Rect(Mathf.Round(cx - d * 0.5f), Mathf.Round(o.y - S(14) - d), d, d);
             }
-            // touch steering: the race tower ends at hudL + S(136), the qualifying list at hudL + S(150)
-            return new Rect(Mathf.Round(UiKit.Safe.x + S(166)), Mathf.Round(Screen.height * 0.5f - d * 0.5f), d, d);
+            // touch steering: right of the race tower (hudL + S(TowerW)) and the qualifying list (hudL + S(150))
+            return new Rect(Mathf.Round(Mathf.Min(UiKit.Safe.x + S(TowerW + 30), Screen.width * 0.36f)), Mathf.Round(Screen.height * 0.5f - d * 0.5f), d, d);
         }
     }
 
