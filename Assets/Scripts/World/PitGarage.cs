@@ -969,7 +969,17 @@ public class PitGarage : MonoBehaviour
         });
         Cell(6, (x, y) => ((x + y) % 12 == 0 || (x - y + 64) % 12 == 0) ? G(52) : G(22 + (int)(Hash(x, y, 7) * 6)));
         Cell(7, (x, y) => (y % 6 < 2) ? G(30) : G(70));
-        Cell(8, (x, y) => (y % 8 == 0) ? G(150) : (y % 8 == 1) ? G(238) : G(212 + (int)(Hash(x, y, 9) * 6) - (y % 8) * 2)); // roller shutter slats
+        // roller shutter slats (Dec 19, Adi: the garages "look very sharp": softer ribs, 150 / 238 -> 178 / 222, and baked
+        // corner shade: darker under the header and at the sides, road grime at the foot; texture only, no cost)
+        Cell(8, (x, y) =>
+        {
+            int v = (y % 8 == 0) ? 178 : (y % 8 == 1) ? 222 : 206 + (int)(Hash(x, y, 9) * 6) - (y % 8) * 2;
+            float k = 1f;
+            if (y > 50) k *= 1f - 0.26f * (y - 50) / 13f;        // under the header
+            if (y < 12) k *= 0.8f + 0.2f * y / 12f;               // grime at the foot
+            int ex = Mathf.Min(x, 63 - x); if (ex < 5) k *= 0.84f + 0.16f * ex / 5f; // the side guides' shade
+            return G((int)(v * k));
+        });
         // name rows: white letters on near-black, 5 x 7 font doubled (10 x 14), centred
         for (int i = 0; i < NameRows * 16 * 256; i++) px[i] = new Color32(20, 20, 23, 255);
         for (int b = 0; b < row.Length; b++)
