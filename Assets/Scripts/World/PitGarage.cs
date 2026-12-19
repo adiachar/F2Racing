@@ -42,12 +42,17 @@ public class PitGarage : MonoBehaviour
     // the race-start film in the pit lane (PreRace.cs; Adi, Dec 12: "the pit lane looks very empty ... the pit crews in
     // front of the garage, more people working, more equipment"): while it is set every team's garage gets its film
     // dressing (FilmSet: more equipment on the floor), five more people at work inside and a crew of six lined up at the
-    // garage front, and the idle crews stay in. Built at the film's start (FilmPrepare), switched off outside it: a race
-    // draws none of it. FilmOwnBay: the bay whose front crew the film plays itself (animated; -1 none).
+    // garage front, and the idle crews stay in. Built before the race (FilmPrepare), switched off outside it: a race
+    // draws none of it but the front crews while the player is in the pit lane (PitView). FilmOwnBay: the bay whose front crew the film plays itself (animated; -1 none).
     public static bool Film; public static int FilmOwnBay = -1;
     // the story films (StoryFilm.cs) use the film dressing too, every team's garage busy (Adi, Dec 18), but none in the
     // two boxes their cast plays in (-1 none)
     public static int FilmQuietA = -1, FilmQuietB = -1;
+    // a race: while the player drives the pit lane (GameManager sets it, PitCrewTick), the other teams' film front crews
+    // stand at their garage fronts, waiting for their cars (Adi, Dec 19: "waiting outside for other teams like my pit
+    // crews ... removed while I am racing"): only the front crew (one draw per garage near the camera, none of the film's
+    // inside dressing), not at the player's own box nor where the animated crew works; none at all on the track
+    public static bool PitView;
     public const float FilmFar = 420f, FilmHigh = 18f; // m: the people drawn this far while Film, seen from above (the whole pit lane from the drone shots; LOD 1 past 28 m)
     // the garages' inner half width (the detailed bay's walls at +-this, its trolleys and stacks against them): PitCrew puts
     // its garage mechanics at the trolleys by it
@@ -65,7 +70,7 @@ public class PitGarage : MonoBehaviour
     int[] gLod, cLod, sLod; MaterialPropertyBlock mpb; readonly Vector4[] pal = new Vector4[People.NReg];
     PeoplePits people; float fineDist = 40f;
     bool filmBuilt; Mesh filmSet; readonly Mesh[] filmIn = new Mesh[2], filmFront = new Mesh[2]; Material crewMatF;
-    MeshRenderer[] eMr, iMr, fMr; MeshFilter[] iMf, fMf; int[] fLod;
+    MeshRenderer[] eMr, iMr, fMr; MeshFilter[] iMf, fMf; int[] fLod, pLod;
     readonly List<TSpot> spotsL = new List<TSpot>();
 
     struct TSpot { public int kind, seed, pose; public Vector3 pos, fwd; } // bay frame (before the handedness flip)
@@ -266,7 +271,10 @@ public class PitGarage : MonoBehaviour
                     fLod[b] = wf; eMr[b].enabled = wf >= 0; iMr[b].enabled = wf >= 0;
                     if (wf >= 0) { iMf[b].sharedMesh = filmIn[wf]; fMf[b].sharedMesh = filmFront[wf]; }
                 }
-                bool ff = wf >= 0 && b != FilmOwnBay;
+                // a race in the pit lane (PitView): the front crew alone, the player's box and the animated crew's left out
+                int wp = wf < 0 && PitView && team[b] && b != order[0] && b != ab && d2 < crewR2 ? (d2 < 28f * 28f ? 0 : 1) : -1;
+                if (wp != pLod[b]) { pLod[b] = wp; if (wp >= 0) fMf[b].sharedMesh = filmFront[wp]; else if (wf >= 0) fMf[b].sharedMesh = filmFront[wf]; }
+                bool ff = (wf >= 0 && b != FilmOwnBay) || wp >= 0;
                 if (fMr[b].enabled != ff) fMr[b].enabled = ff;
             }
         }
@@ -468,10 +476,10 @@ public class PitGarage : MonoBehaviour
         Add(inside, 959, 2.62f, 5.50f, -1f, 0.25f, People.Idle, true, 0f, 0f, 0f);
         for (int i = 0; i < FilmFrontCount; i++) Add(front, 1003 + i * 37, FrontAt[i, 0], FrontAt[i, 1], -0.12f * Mathf.Sign(FrontAt[i, 0]), -1f, People.Idle, true, FrontAt[i, 2], 0f, FrontAt[i, 3]);
         for (int l = 0; l < 2; l++) { filmIn[l] = Bake(inside, crewPack ? l + 1 : l, "PitFilmCrew" + l); filmFront[l] = Bake(front, crewPack ? l + 1 : l, "PitFilmFront" + l); }
-        eMr = new MeshRenderer[n]; iMr = new MeshRenderer[n]; fMr = new MeshRenderer[n]; iMf = new MeshFilter[n]; fMf = new MeshFilter[n]; fLod = new int[n];
+        eMr = new MeshRenderer[n]; iMr = new MeshRenderer[n]; fMr = new MeshRenderer[n]; iMf = new MeshFilter[n]; fMf = new MeshFilter[n]; fLod = new int[n]; pLod = new int[n];
         for (int b = 0; b < n; b++)
         {
-            fLod[b] = -1;
+            fLod[b] = -1; pLod[b] = -1;
             if (cMf[b] == null) continue;
             Make(b, "PitFilmSet_", filmSet, Mat(), out _, out eMr[b]); eMr[b].gameObject.layer = gMr[b].gameObject.layer;
             Make(b, "PitFilmCrew_", filmIn[0], crewMatF, out iMf[b], out iMr[b]);

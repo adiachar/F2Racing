@@ -82,6 +82,9 @@ public partial class GameManager
         bool race = GridStart && !qualiSession;
         if ((!race && playground) || car == null || model == null || cam == null || track == null || track.N < 8) return;
         if (shotFreeze && !shotIntro) return; // screenshot mode: only when asked for (intro=...)
+        // the garages' film crews, built here before the race (no race frame bakes them): the film uses them, and in the race the
+        // other teams' front crews stand out while he drives the pit lane (PitGarage.PitView), the intro on or off
+        if (race && PitLaneOn) PitGarage.FilmPrepare();
         int mode = shotIntro ? 0 : preRaceIdx;
         if (mode >= 2) return;
         bool fullAfter = race && mode == 0; // (a race in Full: the starting tyres, then the formation lap)

@@ -890,7 +890,7 @@ public partial class GameManager
     void PitCrewSetup()
     {
         if (pitCrew != null) { Destroy(pitCrew.gameObject); pitCrew = null; }
-        pRun = null; pCrewRun = null; pitWaitRival = -1;
+        pRun = null; pCrewRun = null; pitWaitRival = -1; PitGarage.PitView = false;
         pitTeam = new int[rivals.Count]; pitLiv = new Livery[rivals.Count]; rivalCrewRun = new PitRun[rivals.Count];
         if (Lane != null) Lane.Reset();
         foreach (var d in rivals) { d.pitLane = null; d.pitBay = -1; d.pit = null; }
@@ -912,6 +912,7 @@ public partial class GameManager
     // player's car, or on a rival's within ~150 m of the camera (the player's stop has priority)
     void PitCrewTick()
     {
+        PitGarage.PitView = pRun != null; // (the other teams' crews out at their garages while he drives the pit lane)
         if (pitCrew == null || cam == null || rivalCrewRun == null || rivals.Count != rivalCrewRun.Length) return;
         Vector3 cp = cam.transform.position;
         var pliv = PlayerSuit.Current; // (the team's in a career round; a cached struct, no pref read per frame)
@@ -1023,7 +1024,7 @@ public partial class GameManager
     internal bool ShotPit(float s)
     {
         if (pitCrew == null || track == null || !PitLaneOn) return false;
-        PitShotClear();
+        PitShotClear(); PitGarage.FilmPrepare(); // (the other teams' front crews, PitGarage.PitView: PreRaceBegin builds them in a race)
         var r = PitRun.InBox(Lane, pitCrew.PlayerBay, playerPitKey, s);
         pRun = r; pCrewRun = r;
         r.ApplyTo(car); car.vx = car.vy = 0; car.r = 0; car.delta = 0;
