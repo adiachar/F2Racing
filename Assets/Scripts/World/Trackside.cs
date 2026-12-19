@@ -1745,6 +1745,7 @@ public static class Trackside
                     Panel(A, c + D * 0.47f, D, 0.85f, 14.6f, mh + 0.3f, TracksideArt.Ad(BoldAds[3]));
                     aoOn = true;
                     AddFoot(c, T, 1.4f, 1.0f, mh + 0.5f); Tall.Add(c);
+                    Debug.Log("[Trackside] lap tower at " + Mathf.RoundToInt((i > N / 2 ? i - N : i) * ds) + (sg > 0 ? "+" : "-"));
                     break;
                 }
             }
@@ -1786,6 +1787,7 @@ public static class Trackside
                     Post(A, sx - D * 1.8f, T, D, 0.08f, skirt, sh, TracksideArt.Steel);
                     Post(A, sx + D * 1.8f, T, D, 0.08f, skirt, sh, TracksideArt.Steel);
                     AddFoot(c + T * 0.6f, T, ctw + 1.6f, ctw + 1.1f, sh + 4f); Tall.Add(c);
+                    Debug.Log("[Trackside] control tower at " + Mathf.RoundToInt((i > N / 2 ? i - N : i) * ds) + (sg > 0 ? "+" : "-"));
                     break;
                 }
             }
@@ -1824,6 +1826,7 @@ public static class Trackside
                         Box(A, top - up * 0.35f, T, up, D, 1.9f, 0.18f, 0.95f, TracksideArt.TyreBlack, true);
                     }
                     AddFoot(c, T, 9f, 3f, 23f); Tall.Add(c);
+                    Debug.Log("[Trackside] sculpture at " + Mathf.RoundToInt(apex * ds) + (sg > 0 ? "+" : "-")); // (load time; screenshot spots)
                     break;
                 }
             }
