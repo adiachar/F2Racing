@@ -667,15 +667,14 @@ public static class WorldBuilder
     // Rough road (Adi, Dec 19: "slightly lighter, slightly more texture, slightly rougher", as on mobile racing games'
     // older resurfaced tracks): a lighter, drier grey (+11 %), the stones and binder ~1.6x as strong close up and the
     // metre-wide aggregate clusters ~1.5x, a few more repair patches. Same textures, same reads, same draws: only the
-    // colour and two gains change. Circuits listed in RoughRoad get it; DebugShots road=0/1 forces it off / on.
+    // colour and two gains change. Every circuit has it (Adi picked "All tracks", Dec 19); DebugShots road=0/1 forces
+    // it off / on (pictures of the old road).
     public static int ShotRoad = -1;
-    static readonly string[] RoughRoad = { };
     static void RoadLook(Track t, out Color asphalt, out Color dust, out Vector4 wear, out Vector4 look)
     {
         RoadLook(t, out asphalt, out dust, out wear);
         look = new Vector4(0.6f, 0.45f, 0f, 0f);
-        string id = t.def != null ? t.def.id : "";
-        if (ShotRoad == 1 || (ShotRoad < 0 && System.Array.IndexOf(RoughRoad, id) >= 0))
+        if (ShotRoad != 0)
         {
             asphalt = new Color(asphalt.r * 1.11f, asphalt.g * 1.11f, asphalt.b * 1.10f);
             look = new Vector4(0.95f, 0.68f, 0f, 0f);
