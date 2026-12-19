@@ -206,7 +206,7 @@ public partial class GameManager
     }
     double BaseLap(DriverProfile who)
     {
-        double t = QualiPace.ProfileLap(line, QualiCar(), QualiTune(), DiffScale[diffIdx], who.pace);
+        double t = QualiPace.ProfileLap(line, QualiCar(), QualiTune(), RivalLevel(who), who.pace); // (Easy: the top two at EasyTopPace's level, GameManager.RivalLevel)
         return t > 0 ? QualiPace.Lap(t, who.pace, qRatios) : RefLap() * 1.03;
     }
 
