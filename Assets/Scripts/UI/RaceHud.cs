@@ -562,7 +562,20 @@ public partial class GameManager
         if (mateWho[i] != who) { mateWho[i] = who; mateIs[i] = IsMate(who); }
         return mateIs[i];
     }
-    // a rival's team (its badge on the name tag), worked out once per driver
+    // the player's team (a quick race's picked team or the career's), -1 in his own colours; looked up when the session kind changes
+    int myTeamKey = int.MinValue, myTeamIx = -1;
+    int MyTeam()
+    {
+        int key = (InSeasonRound ? 1000 + (Season.Data != null ? Season.Data.team : -1) : 0) * 100 + QuickTeamNow;
+        if (key == myTeamKey) return myTeamIx;
+        myTeamKey = key; myTeamIx = -1;
+        string name = InSeasonRound ? (Season.Data != null && Season.Data.team >= 0 && Season.Data.team < Season.Teams.Count ? Season.Teams[Season.Data.team] : null)
+                                    : QuickTeamNow >= 0 && QuickTeamNow < Livery.Teams.Length ? Livery.Teams[QuickTeamNow].name : null;
+        if (name != null) for (int c = 0; c < Livery.Teams.Length && c < 16; c++) if (Livery.Teams[c].name == name) { myTeamIx = c; break; }
+        if (myTeamIx >= 0 && tagInk == null) { tagInk = new Color[Livery.Teams.Length]; for (int c = 0; c < tagInk.Length; c++) tagInk[c] = TeamCard.Accent(c); }
+        return myTeamIx;
+    }
+    // a rival's team (its badge on the name tag and in the tower), worked out once per driver
     readonly DriverProfile[] tagWho = new DriverProfile[40]; readonly int[] tagTeamIx = new int[40];
     static Color[] tagInk;
     int TagTeam(int i, DriverProfile who)
@@ -714,9 +727,13 @@ public partial class GameManager
         TF(new Rect(x, y, S(18), rh), HudNum.Int(r + 1), UiKit.Bold, 8.5f, Color.white, TextAnchor.MiddleCenter);
         Color team = me ? new Color(1f, 0.25f, 0.2f) : new Color(rivals[e - 1].who.r, rivals[e - 1].who.g, rivals[e - 1].who.b);
         UiKit.Rect(new Rect(x + S(19), y + S(3.5f), S(2.2f), rh - S(7)), team); // (a 2 px bar: square = the plain draw path)
-        TF(new Rect(x + S(25), y, S(34), rh), me ? "YOU" : Code(rivals[e - 1].who), UiKit.Bold, 8.5f, Color.white);
+        // the team's badge after the colour bar (Adi, Dec 19: "team logo with the driver's name"); none in your own colours
+        int tm = me ? MyTeam() : TagTeam(e - 1, rivals[e - 1].who);
+        if (tm >= 0) { float bs = rh - S(4); TeamCard.Badge(new Rect(x + S(23.5f), y + (rh - bs) * 0.5f, bs, bs), tm, me ? Color.white : tagInk[tm]); }
+        float cx = tm >= 0 ? x + S(36) : x + S(25);
+        TF(new Rect(cx, y, S(34), rh), me ? "YOU" : Code(rivals[e - 1].who), UiKit.Bold, 8.5f, Color.white);
         int pen = me ? 0 : Mathf.RoundToInt((float)RivalPen(e - 1)); // a time penalty still to be added at the flag
-        if (pen > 0) TF(new Rect(x + S(45), y + S(0.5f), S(14), rh), HudNum.PenS(pen), UiKit.Bold, 5.6f, HudAmber);
+        if (pen > 0) TF(new Rect(cx + S(21), y + S(0.5f), S(14), rh), HudNum.PenS(pen), UiKit.Bold, 5.6f, HudAmber);
         string gap = gapHold[e].Get(GapText(r), 0.25f);
         if (r == 0) TF(new Rect(x + S(56), y, S(48), rh), gap, UiKit.Semi, 6.2f, me ? Color.white : HudGrey, TextAnchor.MiddleRight);
         else TF(new Rect(x + S(56), y, S(48), rh), gap, UiKit.Semi, 7.8f, Color.white, TextAnchor.MiddleRight);
