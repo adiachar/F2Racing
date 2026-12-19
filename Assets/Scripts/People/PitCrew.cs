@@ -251,11 +251,16 @@ public class PitCrew : MonoBehaviour
         var gl = new Livery[n]; var gn = new string[n];
         gl[PlayerBay] = player; gn[PlayerBay] = PitGarage.PlayerBrand(player);
         if (teams != null) foreach (var kv in teams) { int b = TeamBay(kv.Key); if (gn[b] == null) { gl[b] = kv.Value; gn[b] = PitGarage.TeamName(kv.Value); } }
+        // the boxes with a car in this race: only those get animated people at work (PitGarage)
+        var racing = new bool[n]; racing[PlayerBay] = true;
+        if (teams != null) foreach (var kv in teams) racing[TeamBay(kv.Key)] = true;
         if (playerTeam >= 0) { int b = TeamBay(playerTeam); if (gn[b] == null) gn[b] = ""; } // ("": shut; the team's two cars share the player's garage)
-        // a grid team with no car in this race (a quick race with 5 / 10 / 15 rivals brings only some teams): its garage shut
-        // too, no open box with nobody in it (Adi, Dec 10); the shutter bay is the one PitGarage already draws, no cost
-        for (int t = 0; t < Livery.Teams.Length; t++) { int b = TeamBay(t); if (gn[b] == null) gn[b] = ""; }
-        PitGarage.SetTeams(gl, gn);
+        // every grid team's garage open with its crew, also a team with no car in this race (a quick race with 5 / 10 / 15
+        // rivals brings only some teams; Adi, Dec 19: "every other garage is closed and no people are being visible other
+        // then my team"): its own colours and crew, waiting. (Dec 10 shut those boxes so none stood open with nobody in it.)
+        // No cost: the crews of all the garages are drawn GPU-instanced (PitGarage.InstMats), no animated rigs added there
+        for (int t = 0; t < Livery.Teams.Length; t++) { int b = TeamBay(t); if (gn[b] == null) { gl[b] = Livery.Teams[t]; gn[b] = PitGarage.TeamName(Livery.Teams[t]); } }
+        PitGarage.SetTeams(gl, gn, racing);
         rigged = People.Ready;
         pplRoot = new GameObject("PitPeople"); pplRoot.transform.SetParent(transform, false);
         for (int i = 0; i < NPeople; i++)

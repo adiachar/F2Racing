@@ -69,6 +69,9 @@ using UnityEngine;
 public static class StoryFilms
 {
     public static int ShotTeam = -1; // shot builds: the career team for story shots (DebugShots team=N); -1 = the first midfield team
+    // shot builds (DebugShots orbit=who:deg[:m]): the camera on one of the cast instead (0 the player, 1 the team-mate,
+    // 2 the rival, 3 Teo), deg round him from his front (90 = his left side), m away, at chest height; -1 = the film's own
+    public static int ShotOrbitWho = -1; public static float ShotOrbitYaw, ShotOrbitDist = 3f;
     public const int ModeFilm = 0, ModeCards = 1, ModeOff = 2;
     public static readonly string[] ModeNames = { "Film", "Cards", "Off" };
     static int mode = -1;
@@ -717,11 +720,12 @@ public partial class GameManager
             if (a != null) { a.rig.DressHero(team); a.lodK = 0.5f; a.radius = 0.32f; } // (the helmet he picked: PlayerHelmet.cs)
             return a;
         }
-        // the team-mate (Adi: "show my team driver in the story"): the second pack driver (driver_02; else the first) in the
+        // the team-mate (Adi: "show my team driver in the story"): the Home page's driver model (Adi, Dec 19: every story
+        // driver the proper model from the home page, not another one; it was the second pack driver, driver_02) in the
         // same team suit, his own plain helmet (a light shell, the team colour on top) so he never reads as the player
         FilmActor Mate()
         {
-            int body = People.Driver2Body >= 0 ? People.Driver2Body : People.DriverBody >= 0 ? People.DriverBody : People.CrewBodyOf(2, 0f, true);
+            int body = People.DriverBody >= 0 ? People.DriverBody : People.CrewBodyOf(2, 0f, true);
             var a = Person(body, People.GBare, "StoryMate", 1f, true);
             if (a != null) { a.rig.DressDriver(team, MateHelmet(team)); a.lodK = 0.5f; a.radius = 0.32f; a.phase = 1.9f; a.speed = 0.92f; }
             return a;
@@ -742,9 +746,16 @@ public partial class GameManager
             if (a != null) { a.rig.Dress(People.OCrew, teo, 4207); a.lodK = 0.6f; }
             return a;
         }
-        // Raske (Nico in the junior tiers): Tavrin colours, his own face, arms folded
+        // Raske (Nico in the junior tiers): a driver, the Home page's driver model (Adi, Dec 19: not another model; he was
+        // an engineer body with a headset) in Tavrin's suit and his helmet, arms folded; the old body only without the pack
         FilmActor Rival(bool nico)
         {
+            if (People.DriverBody >= 0)
+            {
+                var d = Person(People.DriverBody, People.GBare, "StoryRival", 1f, true);
+                if (d != null) { d.rig.DressDriver(raskeTeam, RivalHelmet); d.fold = 1f; d.lodK = 0.5f; d.radius = 0.32f; }
+                return d;
+            }
             int seed = nico ? 9113 : 9001;
             int body = People.EngineerBodyOf(seed, 0f);
             var a = Person(body, People.GBare, "StoryRival", nico ? 1.0f : People.HeightOf(seed, body), true);
@@ -1051,6 +1062,18 @@ public partial class GameManager
         void Cam(Vector3 pos, Vector3 subject, float fov, float nx, float ny, Quaternion shake, float near = 0.25f)
         {
             var c = g.cam;
+            if (StoryFilms.ShotOrbitWho >= 0)
+            {
+                var oa = StoryFilms.ShotOrbitWho == 0 ? drv : StoryFilms.ShotOrbitWho == 1 ? mate : StoryFilms.ShotOrbitWho == 2 ? riv : teoA;
+                if (oa != null)
+                {
+                    Vector3 o = oa.pos + Vector3.up * (1.0f * oa.rig.scale);
+                    pos = o + Quaternion.Euler(0f, StoryFilms.ShotOrbitYaw, 0f) * Fwd(oa) * StoryFilms.ShotOrbitDist;
+                    subject = o; fov = 34f; nx = ny = 0f; shake = Quaternion.identity; near = 0.1f;
+                    camPos = pos; c.transform.SetPositionAndRotation(pos, Aim(pos, subject, fov, nx, ny)); c.fieldOfView = fov; c.nearClipPlane = near;
+                    return;
+                }
+            }
             fov = Fit(fov);
             // never inside a person: out of each one's body (a 0.42 m column) along the ground
             for (int i = 0; i < actors.Count; i++)

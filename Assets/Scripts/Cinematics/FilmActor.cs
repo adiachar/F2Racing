@@ -153,10 +153,16 @@ public sealed class FilmActor
             // the shoulders brought forward over the chest (the skeleton's shoulder joints sit behind the spine line, so
             // the arms hung from the back of the chest: Adi, Dec 19, "his hands feel like they are behind his shoulders")
             Shoulders(fwd, up, stand);
+            // the chest a touch forward over the hips, as the Home page driver (MenuStudio: chest 2 degrees forward; Adi,
+            // Dec 19, again: "the hand of the driver ... feels like it is back of the shoulders", "use the proper model
+            // that is in the home page"): a chest held out leaves the arms trailing behind it. The neck keeps the head level
+            Turn(b[People.JSpine2], ChestLean * 0.5f * stand, right); Turn(b[People.JSpine3], ChestLean * 0.5f * stand, right);
+            Turn(b[People.JNeck], -ChestLean * stand, right);
             // breathing (Adi, Dec 19: "only his shoulder is making that move instead of chest or the body"): the chest
             // rises and opens (the upper back extends at spine 2 and 3), the belly and the pelvis follow a little, the neck
-            // takes the head back level; the shoulders only ride on the chest. In slowly (~1.7 s), out longer (~2.5 s)
-            float ph = Mathf.Repeat(tt / 4.2f, 1f), br = (ph < 0.4f ? Smooth01(ph / 0.4f) : 1f - Smooth01((ph - 0.4f) / 0.6f)) * stand;
+            // takes the head back level; the shoulders only ride on the chest. In slowly (~1.7 s), out longer (~2.5 s).
+            // About that stance, not behind it (half in front, half behind), so the chest is never held out
+            float ph = Mathf.Repeat(tt / 4.2f, 1f), br = ((ph < 0.4f ? Smooth01(ph / 0.4f) : 1f - Smooth01((ph - 0.4f) / 0.6f)) - 0.5f) * stand;
             Turn(b[People.JSpine1], -0.5f * br, right); Turn(b[People.JSpine2], -1.1f * br, right); Turn(b[People.JSpine3], -1.3f * br, right);
             Turn(b[People.JNeck], 2.4f * br, right);
             float ws = (Mathf.Sin(tt * 0.7f) + 0.35f * Mathf.Sin(tt * 1.9f + 1.3f)) * 0.75f * stand;
@@ -376,9 +382,9 @@ public sealed class FilmActor
         return (a + ab * u - p).magnitude;
     }
 
-    // one arm hanging relaxed at his side (as the menu driver, MenuStudio.Side), elbow slightly bent and back: the hand
-    // forward of his hips, not of the shoulder joint (that sits behind the spine line: hung from it the hands were behind
-    // the body), a little out from the thigh
+    // one arm hanging relaxed at his side as the Home page driver's (MenuStudio.Side: the same drop, the same distance out
+    // from the thigh and forward of the hips), elbow slightly bent and back: the hand forward of his hips, not of the
+    // shoulder joint (that sits behind the spine line: hung from it the hands were behind the body)
     void Hang(bool left, float w, float t, Vector3 right, Vector3 fwd, Vector3 up, float s)
     {
         if (w <= 0.001f) return;
@@ -387,10 +393,12 @@ public sealed class FilmActor
         float l1 = (la.position - ua.position).magnitude, l2 = (hd.position - la.position).magnitude;
         float side = left ? -1f : 1f, sway = Mathf.Sin(t * 0.9f + (left ? 0f : 1.7f)) * 0.007f;
         Vector3 pel = rig.Pelvis;
-        var palm = ua.position - up * ((l1 + l2 + 0.075f * s) * 0.96f) + right * (side * 0.08f * s)
-                 + fwd * (Vector3.Dot(pel - ua.position, fwd) + 0.12f * s + sway);
+        var palm = ua.position - up * ((l1 + l2 + 0.075f * s) * HangDrop) + right * (side * HangOut * s)
+                 + fwd * (Vector3.Dot(pel - ua.position, fwd) + HangFwd * s + sway);
         rig.Arm(left, palm, w, -fwd + right * (side * 0.3f));
     }
+    // the Home page driver's stance (MenuStudio: chest, hdrop, hout, hfwd), shared with PreRace.Stance
+    public const float ChestLean = 2f, HangDrop = 0.97f, HangOut = 0.09f, HangFwd = 0.15f;
     // each clavicle turned so the shoulder joint comes 6 cm forward and a little down (MenuStudio.Shoulders), by w
     void Shoulders(Vector3 fwd, Vector3 up, float w)
     {

@@ -55,7 +55,7 @@
 //                   P3 -1.7/0.5). teamOfTop3[i] = Livery.Teams index of the driver in P(i+1) (the player's own entry is
 //                   ignored: he gets playerLivery, default PlayerSuit.Current (the team's livery in a
 //                   season, his own pick otherwise), and the yellow PlayerHelmet); playerPos 1..3.
-//   cast.drivers[0..2] (P1..P3; drivers are the pack drivers in team suits; the player = driver_01, rivals driver_02 / _01),
+//   cast.drivers[0..2] (P1..P3; drivers are the pack drivers in team suits; every one driver_01, the Home page model),
 //   cast.player (or null), cast.official1 / official2 / photographer / presenter, cast.fans (list), cast.all.
 //   Each is a CastMember: .rig (People.Rig: Place / LookAt / Show / SetLodAt...), .Place(worldPos, yaw), and
 //     cast.Play(member, People.ActIdle | ActClap | ActCheer | ActWave | ActTalk | ActFist [, fade s]) or cast.PlayAll(list, act);
@@ -910,12 +910,12 @@ public static class People
             root.transform.SetPositionAndRotation(podiumPos, facing);
             float fy = facing.eulerAngles.y; Vector3 fwd = facing * Vector3.forward;
             if (spots == null || spots.Length < 3) spots = PodiumSpots;
-            int pp = playerOn ? Mathf.Clamp(playerPos, 1, 3) - 1 : -1, rival = 0;
+            int pp = playerOn ? Mathf.Clamp(playerPos, 1, 3) - 1 : -1;
             Livery pl = playerLiv ?? PlayerSuit.Current;
             for (int i = 0; i < 3; i++)
             {
                 bool me = i == pp;
-                int body = me || Driver2Body < 0 ? DriverBody : (rival++ & 1) == 0 ? Driver2Body : DriverBody;
+                int body = DriverBody; // (every driver the Home page's model: Adi, Dec 19)
                 if (body < 0) body = 0;
                 var r = new Rig(root.transform, body, GHelmet, me ? "PodiumPlayer" : "PodiumDriver" + (i + 1));
                 Livery l = me ? pl : Livery.ForTeam(teams != null && i < teams.Length ? teams[i] : i, C(0.5f, 0.5f, 0.5f));

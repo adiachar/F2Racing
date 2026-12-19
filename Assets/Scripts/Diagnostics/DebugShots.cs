@@ -62,6 +62,8 @@
 //            rivalleaves memory debrief celebrate. Prologue (rookie): crash 0-12.5 (slow motion 2.4-6.4, contact 3.7,
 //            wall 6.4-), aftermath 12.5-19, helmet 19-26, rival 26-33, pit lane 33-41. round=N (1-10): the round for pre
 //   t        list of times (s) into the story film (story=)                default 1
+//   orbit    story= only: who:deg[:m], the camera round one of the cast (drv | mate | riv | teo), deg from his front
+//            (90 = his left side), m away (3), at chest height: front / side pictures of the people
 //   replay   list of times (s) into the race replay (GameManagerReplay.cs) of a made-up recording (every car along the
 //            racing line from s), paused, from each cam= (tv | chase | cockpit | halo); hud=1 shows its controls
 //   rec      1: race videos as on a phone: Settings > Camera > Record races; with post= past the reveal, a recording to
@@ -580,6 +582,14 @@ public class DebugShots : MonoBehaviour
         {
             // the career story film (StoryFilm.cs), frozen at each time
             int storyRound = GetInt(q, "round", 0); StoryFilms.ShotTeam = GetInt(q, "team", -1);
+            // orbit=who:deg[:m] (who = drv | mate | riv | teo): the camera round one of the cast (front / side pictures)
+            var orb = Get(q, "orbit", "").Split(':');
+            if (orb.Length >= 2)
+            {
+                StoryFilms.ShotOrbitWho = orb[0] == "drv" ? 0 : orb[0] == "mate" ? 1 : orb[0] == "riv" ? 2 : orb[0] == "teo" ? 3 : -1;
+                float.TryParse(orb[1], NumberStyles.Float, CultureInfo.InvariantCulture, out StoryFilms.ShotOrbitYaw);
+                if (orb.Length >= 3 && float.TryParse(orb[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float od)) StoryFilms.ShotOrbitDist = od;
+            }
             for (int k = 0; k < storyTimes.Count; k++)
             {
                 gm.ShotStory(storyName, (float)storyTimes[k], storyRound);

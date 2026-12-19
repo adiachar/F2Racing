@@ -71,6 +71,8 @@ public class PitGarage : MonoBehaviour
     PeoplePits people; float fineDist = 40f;
     bool filmBuilt; Mesh filmSet; readonly Mesh[] filmIn = new Mesh[2], filmFront = new Mesh[2]; Material crewMatF;
     MeshRenderer[] eMr, iMr, fMr; MeshFilter[] iMf, fMf; int[] fLod, pLod;
+    // the crews drawn GPU-instanced (InstMats): the bays' palettes as rows of palTex (crews 0..n-1, engineers n..2n-1)
+    Texture2D palTex; Material crewInst, staffInst; readonly Color[] palRow = new Color[32]; bool[] racing;
     readonly List<TSpot> spotsL = new List<TSpot>();
 
     struct TSpot { public int kind, seed, pose; public Vector3 pos, fwd; } // bay frame (before the handedness flip)
@@ -118,11 +120,20 @@ public class PitGarage : MonoBehaviour
 
     // the session's teams (PitCrew.Init): l[b] and nm[b] per bay, nm[b] == null = keep what the bay has, "" = no team (shut:
     // a career team's own box, its two cars share the player's garage)
-    public static void SetTeams(Livery[] l, string[] nm)
+    // racing (optional): the boxes with a car in this race (the player's and the rivals' teams); only those have animated
+    // people at work, the other open garages their baked crew (no animated rigs added: Adi, Dec 19, no frame cost)
+    public static void SetTeams(Livery[] l, string[] nm, bool[] racing = null)
     {
         var pg = live;
         if (pg == null || pg.liv == null || l == null || nm == null || l.Length != pg.liv.Length || nm.Length != pg.liv.Length) return;
         bool changed = false;
+        if (racing != null && racing.Length != pg.liv.Length) racing = null;
+        if (racing != null || pg.racing != null)
+        {
+            if (racing == null || pg.racing == null) changed = true;
+            else for (int b = 0; b < racing.Length; b++) if (racing[b] != pg.racing[b]) { changed = true; break; }
+            pg.racing = racing == null ? null : (bool[])racing.Clone();
+        }
         for (int b = 0; b < pg.liv.Length; b++)
         {
             if (nm[b] == null) continue;
@@ -192,7 +203,7 @@ public class PitGarage : MonoBehaviour
         }
         // the animated engineers and mechanic at the player's box and two either side (Medium and up), people walking
         int pb = order[0];
-        for (int b = 0; b < n; b++) anim[b] = gfx >= 2 && team[b] && Mathf.Abs(b - pb) <= 2;
+        for (int b = 0; b < n; b++) anim[b] = gfx >= 2 && team[b] && (racing == null || racing[b]) && Mathf.Abs(b - pb) <= 2;
         if (people != null) { Destroy(people.gameObject); people = null; }
         var spots = new List<PeoplePits.Spot>();
         for (int b = 0; b < n; b++)
@@ -202,18 +213,31 @@ public class PitGarage : MonoBehaviour
                 spots.Add(new PeoplePits.Spot { kind = s.kind, seed = b * 7 + 3 + s.seed, pose = s.pose, liv = liv[b], pos = bayM[b].MultiplyPoint3x4(GB.Flip(s.pos, hsI)), fwd = bayM[b].MultiplyVector(GB.Flip(s.fwd, hsI)) });
         }
         if (gfx >= 2) people = PeoplePits.Create(owned.transform, spots, 4, order, liv);
-        // the idle crews' colours
+        // the idle crews' colours (instanced: the bay's palette row, its renderers' only property, so all the bays batch)
         if (cMr != null)
+        {
             for (int b = 0; b < n; b++)
             {
                 if (cMr[b] != null)
                 {
                     if (crewPack) People.CrewPalette(pal, liv[b], b * 17 + 5); else People.Palette(pal, People.OCrew, liv[b], b * 17 + 5);
-                    mpb.Clear(); mpb.SetVectorArray("_Pal", pal); cMr[b].SetPropertyBlock(mpb); cLod[b] = -2;
+                    PalBlock(b);
+                    cMr[b].SetPropertyBlock(mpb); cLod[b] = -2;
                     if (filmBuilt && iMr[b] != null) { iMr[b].SetPropertyBlock(mpb); fMr[b].SetPropertyBlock(mpb); }
                 }
-                if (sMr[b] != null) { People.Palette(pal, People.OEngineer, liv[b], b * 17 + 11); mpb.Clear(); mpb.SetVectorArray("_Pal", pal); sMr[b].SetPropertyBlock(mpb); sLod[b] = -2; }
+                if (sMr[b] != null) { People.Palette(pal, People.OEngineer, liv[b], b * 17 + 11); PalBlock(n + b); sMr[b].SetPropertyBlock(mpb); sLod[b] = -2; }
             }
+            if (palTex != null) palTex.Apply(false, false);
+        }
+    }
+    // pal into mpb: as _Pal, or (instanced) into palTex's row and the row as _PalRow (PeopleCrew.cginc)
+    void PalBlock(int row)
+    {
+        mpb.Clear();
+        if (palTex == null) { mpb.SetVectorArray("_Pal", pal); return; }
+        for (int i = 0; i < palRow.Length; i++) { var v = i < pal.Length ? pal[i] : Vector4.zero; palRow[i] = new Color(v.x, v.y, v.z, v.w); }
+        palTex.SetPixels(0, row, palRow.Length, 1, palRow);
+        mpb.SetVector("_PalRow", new Vector4((row + 0.5f) / palTex.height, 0f, 0f, 0f));
     }
 
     // the bay's frame on the ground: origin = the box centre on the ground plane fitted under the bay, x along the lane
@@ -362,15 +386,37 @@ public class PitGarage : MonoBehaviour
         }
         // (the pack crew: its LOD 1 near, ~1.7k tris a person, LOD 2 far, ~0.6k; the old bodies LOD 0 / 1)
         for (int l = 0; l < 2; l++) { crewMesh[l] = Bake(crew, crewPack ? l + 1 : l, "PitIdleCrew" + l); staffMesh[l] = staff.Count > 0 ? Bake(staff, l, "PitIdleStaff" + l) : null; }
-        var crewMat = crewPack ? People.MatOf(crew[0].body) : People.Mat(); crewMatF = crewMat;
+        var crewMat = crewPack ? People.MatOf(crew[0].body) : People.Mat();
+        InstMats(crewMat);
+        if (crewInst != null) crewMat = crewInst;
+        crewMatF = crewMat; var staffMat = staffInst != null ? staffInst : People.Mat();
         cMf = new MeshFilter[n]; cMr = new MeshRenderer[n]; sMf = new MeshFilter[n]; sMr = new MeshRenderer[n]; cLod = new int[n]; sLod = new int[n];
         for (int b = 0; b < n; b++)
         {
             cLod[b] = sLod[b] = -2;
             if (!team[b] && !CanBeTeam(b)) continue;
             Make(b, "PitIdleCrew_", crewMesh[0], crewMat, out cMf[b], out cMr[b]);
-            if (staffMesh[0] != null) Make(b, "PitIdleStaff_", staffMesh[0], People.Mat(), out sMf[b], out sMr[b]);
+            if (staffMesh[0] != null) Make(b, "PitIdleStaff_", staffMesh[0], staffMat, out sMf[b], out sMr[b]);
         }
+    }
+    // the crews' instanced materials (Adi, Dec 19: every team's garage open with its crew at no frame cost): every bay's
+    // crew of one level of detail in one draw, and its engineers in another, instead of a draw per bay; their palettes
+    // are rows of a small linear texture (PeopleCrew.cginc). Where instancing, the shaders or a float texture are missing:
+    // nothing made, the per-bay materials as before
+    void InstMats(Material crewMat)
+    {
+        if (!SystemInfo.supportsInstancing || crewMat == null) return;
+        var sc = Resources.Load<Shader>(crewPack ? "People/People2Crew" : "People/PeopleCrew"); var ss = Resources.Load<Shader>("People/PeopleCrew");
+        if (sc == null || !sc.isSupported || ss == null || !ss.isSupported) return;
+        bool half = SystemInfo.SupportsTextureFormat(TextureFormat.RGBAHalf);
+        if (!half && !SystemInfo.SupportsTextureFormat(TextureFormat.RGBAFloat)) return;
+        palTex = new Texture2D(palRow.Length, 2 * liv.Length, half ? TextureFormat.RGBAHalf : TextureFormat.RGBAFloat, false, true)
+                 { name = "PitCrewPalettes", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        crewInst = new Material(sc) { name = "PitCrewInst", enableInstancing = true };
+        if (crewPack) crewInst.mainTexture = crewMat.mainTexture;
+        staffInst = new Material(ss) { name = "PitStaffInst", enableInstancing = true };
+        crewInst.SetTexture("_PalTex", palTex); staffInst.SetTexture("_PalTex", palTex);
+        ownedAssets.Add(palTex); ownedAssets.Add(crewInst); ownedAssets.Add(staffInst);
     }
     // a bay that may get a team later (SetTeams): the bays the team mapping can reach
     bool CanBeTeam(int b) { for (int k = 0; k < order.Length && k <= 24; k++) if (order[k] == b) return true; return false; }

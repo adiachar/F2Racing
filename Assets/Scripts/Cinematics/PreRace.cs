@@ -1211,7 +1211,11 @@ public partial class GameManager
                 Vector3 v = ua.position - cl.position;
                 cl.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(v, v + fwd * (0.06f * rig.scale) - up * (0.006f * rig.scale)), wa) * cl.rotation;
             }
-            float ph = Mathf.Repeat(t / 4.2f, 1f), br = (ph < 0.4f ? Smooth(ph / 0.4f) : 1f - Smooth((ph - 0.4f) / 0.6f)) * wa;
+            // the chest a touch forward, as the Home page driver (FilmActor.ChestLean; Adi, Dec 19: the hands looked behind the
+            // shoulders), and the breathing about that stance, never holding the chest out
+            Turn(b[People.JSpine2], FilmActor.ChestLean * 0.5f * wa, right); Turn(b[People.JSpine3], FilmActor.ChestLean * 0.5f * wa, right);
+            Turn(b[People.JNeck], -FilmActor.ChestLean * wa, right);
+            float ph = Mathf.Repeat(t / 4.2f, 1f), br = ((ph < 0.4f ? Smooth(ph / 0.4f) : 1f - Smooth((ph - 0.4f) / 0.6f)) - 0.5f) * wa;
             Turn(b[People.JSpine1], -0.5f * br, right); Turn(b[People.JSpine2], -1.1f * br, right); Turn(b[People.JSpine3], -1.3f * br, right);
             Turn(b[People.JNeck], 2.4f * br, right);
             Hang(true, People.Mocap ? 0.65f * wa : w, t, right, fwd, up); Hang(false, People.Mocap ? 0.65f * wa : w, t, right, fwd, up);
@@ -1223,9 +1227,10 @@ public partial class GameManager
             Transform ua = b[left ? People.JUpL : People.JUpR], la = b[left ? People.JLoL : People.JLoR], hd = b[left ? People.JHandL : People.JHandR];
             float l1 = (la.position - ua.position).magnitude, l2 = (hd.position - la.position).magnitude;
             float side = left ? -1f : 1f, sway = Mathf.Sin(t * 0.9f + (left ? 0f : 1.7f)) * 0.01f;
-            // (the hand forward of his hips, not of the shoulder joint, which sits behind the spine line: MenuStudio.Side)
-            var palm = ua.position - up * ((l1 + l2 + 0.075f * rig.scale) * 0.96f) + right * (side * 0.08f * rig.scale)
-                     + fwd * (Vector3.Dot(rig.Pelvis - ua.position, fwd) + 0.12f * rig.scale + sway);
+            // (the hand forward of his hips, not of the shoulder joint, which sits behind the spine line: the Home page
+            // driver's numbers, MenuStudio.Side / FilmActor.Hang)
+            var palm = ua.position - up * ((l1 + l2 + 0.075f * rig.scale) * FilmActor.HangDrop) + right * (side * FilmActor.HangOut * rig.scale)
+                     + fwd * (Vector3.Dot(rig.Pelvis - ua.position, fwd) + FilmActor.HangFwd * rig.scale + sway);
             rig.Arm(left, palm, w, -fwd + right * (side * 0.3f));
         }
         static float Stride(float v) => People.WalkPlanted ? People.WalkStride : 1.66f * Mathf.Max(0.3f, v) / 1.25f; // m per walk cycle at speed v (as PeoplePits; mocap: its own stride, feet planted)
