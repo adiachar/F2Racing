@@ -131,7 +131,7 @@ public partial class GameManager : MonoBehaviour
             // (Dec 18) the build's left-overs go now, at load time: static batching's source meshes (~46 MB on Monza Low),
             // the last world's meshes and textures, the build's garbage. Before, only a world built behind the start menu
             // had this (the loading page's purge); a session's own build kept them for the whole race.
-            if (unloadAfter) Resources.UnloadUnusedAssets(); // (it collects garbage itself; not at start-up: the loading page purges then)
+            if (unloadAfter && !ShotsNoUnload) Resources.UnloadUnusedAssets(); // (it collects garbage itself; not at start-up: the loading page purges then)
             bestLap = lastLap = null; lapNo = 1;
         }
         if (lineGo != null) lineGo.SetActive(showLine && !playground);
