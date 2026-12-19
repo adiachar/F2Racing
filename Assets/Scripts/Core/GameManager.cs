@@ -538,7 +538,8 @@ public partial class GameManager : MonoBehaviour
         else { gasT = autoBrake > 0.25f || assistTr > 0.05f ? 0 : Mathf.Min(gasT, PlayerThrottle.EasyLimit(car.vx, assistVt)); } // easy: the gas eases off near the target speed, no on-off snapping
         // pedals ramp like a real foot
         pedalGas = gasT > pedalGas ? Mathf.Min(gasT, pedalGas + 12 * dt) : Mathf.Max(gasT, pedalGas - 10 * dt);
-        pedalBrake = brkT > pedalBrake ? Mathf.Min(brkT, pedalBrake + 8 * dt) : Mathf.Max(brkT, pedalBrake - 12 * dt);
+        if (EasyDrive && assistTr < 0.3f) pedalBrake = PlayerThrottle.EaseBrake(pedalBrake, brkT, dt); // easy: smooth brakes
+        else pedalBrake = brkT > pedalBrake ? Mathf.Min(brkT, pedalBrake + 8 * dt) : Mathf.Max(brkT, pedalBrake - 12 * dt);
         float steer = steerHeld ? dragSteer : kSteer;
         if (arrowSteer) { float a = ArrowSteer(dt); if (kSteer == 0f) steer = a; } // the arrows ramp by themselves: no curve
         steerFromTilt = tilt && !steerHeld && kSteer == 0;
