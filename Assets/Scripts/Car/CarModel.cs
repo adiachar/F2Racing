@@ -418,8 +418,10 @@ public partial class CarModel : MonoBehaviour
     // stripe: the tyres' compound stripe colour.
     // twinPaint: the body paint gets back faces too (the player's LOD: its simplified body has a few inward-facing
     // triangles that would show as holes up close; costs ~9k triangles, still a third of the full car)
+    public static float AirVeil = 0.15f; // share of the haze strength laid over the car (0.48 afternoon haze -> 7 %)
     public static CarModel CreateFromAsset(string res = "Car/car", Color? paint = null, bool rival = false, Color? stripe = null, bool twinPaint = false)
     {
+        Shader.SetGlobalFloat("_F2CarAir", AirVeil); // haze veil on every car (CarPaint CAR_AIR); shots: carair=
         if (rival && !twinPaint) { var mr = CreateMergedRival(res, paint, stripe); if (mr != null) return mr; } // few draw calls, shared material (below)
         var ta = Resources.Load<TextAsset>(res);
         if (ta == null) return null;

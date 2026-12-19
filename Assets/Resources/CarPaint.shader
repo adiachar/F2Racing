@@ -455,6 +455,14 @@ Shader "F2/CarPaint"
             #pragma multi_compile __ F2_ULTRA_SHADOWS // Ultra level only: the cars' real sun shadow (UltraShadow.cs)
             #include "UnityCG.cginc"
             #include "Grade.cginc"
+            // the air between the camera and the car: a thin veil of the scene's haze colour (vertex only, one min), so the
+            // car sits in the same air as the track instead of looking cut out (Adi, Dec 19). Scales with the haze, 0 at night.
+            float _F2CarAir;
+            #if defined(FOG_LINEAR) || defined(FOG_EXP) || defined(FOG_EXP2)
+            #define CAR_AIR(o) o.fogCoord.a = min(o.fogCoord.a, 1.0 - _F2HazeP.z * _F2CarAir)
+            #else
+            #define CAR_AIR(o)
+            #endif
             #include "Lighting.cginc"
             #include "UltraShadow.cginc"
 
@@ -503,6 +511,7 @@ Shader "F2/CarPaint"
                 o.col = v.color;
                 o.envSH = ShadeSH9(half4(reflect(-normalize(_WorldSpaceCameraPos.xyz - o.wp), o.n), 1));
                 UNITY_TRANSFER_FOG(o, o.pos);
+                CAR_AIR(o);
                 return o;
             }
 
@@ -887,6 +896,14 @@ Shader "F2/CarPaint"
             #pragma multi_compile_instancing
             #include "UnityCG.cginc"
             #include "Grade.cginc"
+            // the air between the camera and the car: a thin veil of the scene's haze colour (vertex only, one min), so the
+            // car sits in the same air as the track instead of looking cut out (Adi, Dec 19). Scales with the haze, 0 at night.
+            float _F2CarAir;
+            #if defined(FOG_LINEAR) || defined(FOG_EXP) || defined(FOG_EXP2)
+            #define CAR_AIR(o) o.fogCoord.a = min(o.fogCoord.a, 1.0 - _F2HazeP.z * _F2CarAir)
+            #else
+            #define CAR_AIR(o)
+            #endif
             #include "Lighting.cginc"
 
             #if !defined(_MERGED)
@@ -963,6 +980,7 @@ Shader "F2/CarPaint"
                 o.envM = half4(env * metal0, x2 * x2);
                 o.col = v.color;
                 UNITY_TRANSFER_FOG(o, o.pos);
+                CAR_AIR(o);
                 return o;
             }
 
