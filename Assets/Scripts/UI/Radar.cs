@@ -72,7 +72,7 @@ public partial class GameManager
     // controls (arrows / wheel; tilt: the brake), under the race tower (an expanded tower pushes it down, smaller)
     Rect RadarRect()
     {
-        float bottom = tilt ? BrakeRect.y - S(10) : Screen.height - S(16 + PedalLift + 78 + 12);
+        float bottom = tilt ? BrakeRect.y - S(10) : arrowSteer ? Mathf.Min(ArrowLeft.y, ArrowRight.y) - S(10) : Screen.height - S(16 + PedalLift + 78 + 12);
         float top = Mathf.Max(hudT + S(118), towerBottom + S(8));
         float d = Mathf.Min(S(92), bottom - top);
         return new Rect(Mathf.Round(hudL + S(4)), Mathf.Round(bottom - d), Mathf.Round(d), Mathf.Round(d));
