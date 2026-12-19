@@ -18,7 +18,6 @@ public sealed partial class MenuUI
 {
     const string KeySkills = "skills";
     static readonly string[] SkillNames = { "THE START", "OVERSTEER", "UNDERSTEER", "SLIPSTREAM", "BRAKING", "RACING LINE", "KERBS", "OVERTAKING" };
-    static readonly string[] SkillSubs = { "Go on lights out", "The rear slides", "The front slides wide", "Free speed behind a car", "Hard, straight, then ease off", "Out, in, out", "Kerbs yes, grass no", "Purple line, inside line" };
     static readonly string[] SkillTips =
     {
         "Hold the brake and rev while the lights come on. Go the moment they go out. Too much gas spins the rears.",
@@ -36,7 +35,7 @@ public sealed partial class MenuUI
     // ---- the page
     void DrawSkillsPage()
     {
-        var f = Masthead(UiKit.NavNone);
+        var f = Masthead(UiKit.NavNone, 58f);
         float x0 = f.x0, x1 = f.x1, W = f.w;
         if (skillRate < 0f)
         {
@@ -50,16 +49,15 @@ public sealed partial class MenuUI
         UiKit.PushAlpha(e0);
 
         // heading
-        float y = f.top - U(6);
-        UiKit.Kicker(new Rect(x0 + U(2), y, U(260), U(14)), "Learn to race", 8.6f);
-        float tw0 = UiKit.Width("DRIVING SCHOOL", UiKit.HeavyItalic, 26f);
-        UiKit.Text(new Rect(x0, y + U(12), tw0 + U(8), U(34)), "DRIVING SCHOOL", UiKit.HeavyItalic, 26f, UiKit.Fg);
-        UiKit.Slant(new Rect(x0 + tw0 + U(6), y + U(19), U(7), U(20)), UiKit.Team);
+        float y = f.head - U(4);
+        float tw0 = UiKit.Width("DRIVING SCHOOL", UiKit.HeavyItalic, 20f);
+        UiKit.Text(new Rect(x0, y, tw0 + U(8), U(28)), "DRIVING SCHOOL", UiKit.HeavyItalic, 20f, UiKit.Fg);
+        UiKit.Slant(new Rect(x0 + tw0 + U(6), y + U(5), U(6), U(17)), UiKit.Team);
 
-        // the lessons on the left
-        float top = f.top + U(50), bot = f.foot - U(10);
-        float lw = Mathf.Min(U(178), W * 0.27f), gap = Mathf.Max(2f, U(5));
-        float rh = Mathf.Min(U(38), (bot - top - gap * (SkillNames.Length - 1)) / SkillNames.Length);
+        // the lessons on the left: names only
+        float top = y + U(34), bot = f.foot - U(4);
+        float lw = Mathf.Min(U(150), W * 0.22f), gap = Mathf.Max(2f, U(4));
+        float rh = Mathf.Min(U(32), (bot - top - gap * (SkillNames.Length - 1)) / SkillNames.Length);
         for (int i = 0; i < SkillNames.Length; i++)
         {
             var r = new Rect(x0 + U(2) - i * U(1.2f), top + i * (rh + gap), lw, rh);
@@ -69,22 +67,21 @@ public sealed partial class MenuUI
             float sk = UiKit.SlantW(rh, UiKit.SkewPanel);
             if (on) UiKit.Slant(new Rect(r.x + sk * 0.35f, r.y + U(5), U(4), rh - U(10)), UiKit.Team);
             float tx = r.x + sk + U(10), tw = r.width - sk * 2f - U(14);
-            UiKit.Text(new Rect(tx, r.y + rh * 0.12f, tw, rh * 0.48f), SkillNames[i], UiKit.HeavyItalic, UiKit.Fit(SkillNames[i], UiKit.HeavyItalic, 10.5f, tw, 7f), on ? UiKit.Fg : UiKit.InkSoft);
-            UiKit.Text(new Rect(tx, r.y + rh * 0.52f, tw, rh * 0.38f), SkillSubs[i], UiKit.Body, UiKit.Fit(SkillSubs[i], UiKit.Body, 7.8f, tw, 6f), UiKit.InkMuted);
+            UiKit.Text(new Rect(tx, r.y, tw, rh), SkillNames[i], UiKit.HeavyItalic, UiKit.Fit(SkillNames[i], UiKit.HeavyItalic, 10.5f, tw, 7f), on ? UiKit.Fg : UiKit.InkSoft);
             if (hit && !on) skillSel = i;
         }
 
         // the stage on the right, the tip under it
-        float sx = x0 + lw + U(16), sw = x1 - sx, tipH = U(30);
-        var stage = new Rect(sx, top, sw, bot - top - tipH - U(6));
+        float sx = x0 + lw + U(12), sw = x1 - sx, tipH = U(24);
+        var stage = new Rect(sx, top, sw, bot - top - tipH - U(4));
         if (UiKit.Press(stage, true, out _)) skillT0 = Time.unscaledTime;   // tap: from the start
         float t = (Time.unscaledTime - skillT0) * skillRate;
         if (skillFilm != null) skillFilm.Draw(stage, t % skillFilm.T, GUI.color.a);
-        var tip = new Rect(sx + U(4), stage.yMax + U(6), sw - U(8), tipH);
-        UiKit.Text(tip, SkillTips[skillSel], UiKit.Heavy, UiKit.Fit(SkillTips[skillSel], UiKit.Heavy, 10.5f, tip.width * 1.9f, 7.5f), UiKit.Fg, TextAnchor.UpperLeft, true);
+        var tip = new Rect(sx + U(10), stage.yMax + U(4), sw - U(20), tipH);
+        UiKit.Text(tip, SkillTips[skillSel], UiKit.Heavy, UiKit.Fit(SkillTips[skillSel], UiKit.Heavy, 10f, tip.width, 7f), UiKit.Fg, TextAnchor.MiddleLeft);
         UiKit.PopAlpha();
 
-        if (UiKit.Link(new Rect(x0, f.actY - U(22), U(96), U(44)), "\u2039  Back", "Home")) Back();
+        if (UiKit.Link(new Rect(x0, f.actY - U(20), U(96), U(40)), "\u2039  Back", "Home")) Back();
     }
 
     internal void ShotSkills() { page = Page.Skills; }
@@ -149,7 +146,8 @@ public sealed partial class MenuUI
         public float[] bx, by, bh, bBrake; public int rivals;                         // the other car (rivals > 0)
         public float[] gx, gy, gh;                                                     // a ghost (the racing line's middle-line car)
         public float[] rx, ry; public float rDelay;                                    // START: the other grid cars (x, y fixed) launch rDelay late
-        public float viewCx, viewCy, viewW; public bool follow;
+        public float viewCx, viewCy, viewW; public bool follow, followBoth; public float lookAhead = 0.12f;
+        void Follow(float w, float ahead = 0.12f, bool both = false) { follow = true; viewW = w; lookAhead = ahead; followBoth = both; }
         public SkillCall[] calls = new SkillCall[0];
         public int kind;
         // the road's extras
@@ -238,7 +236,7 @@ public sealed partial class MenuUI
                 glowR[i] = 0.35f * Bump(t, lightsOut + 0.05f, lightsOut + 0.2f, lightsOut + 0.4f, lightsOut + 0.8f);   // a touch of wheelspin, gathered
                 kmh[i] = v * 3.6f;
             }
-            viewCx = 70f; viewCy = 0f; viewW = 130f;
+            Follow(95f, 0.18f);
             calls = new[]
             {
                 C(lightFirst, lightsOut, "HOLD BRAKE  \u00b7  REV UP", CWhite, 0, -1f),
@@ -267,7 +265,7 @@ public sealed partial class MenuUI
                 glowR[i] = slide;
                 kmh[i] = v * 3.6f;
             }
-            Fit(16f);
+            Follow(62f, 0.14f);
             calls = new[]
             {
                 C(1.25f, 2.05f, "TOO MUCH GAS", CAmber, 3),
@@ -298,7 +296,7 @@ public sealed partial class MenuUI
                 glowF[i] = Bump(t, 1.2f, 1.6f, 2.2f, 2.9f);
                 kmh[i] = v * 3.6f;
             }
-            Fit(16f);
+            Follow(62f, 0.14f);
             calls = new[]
             {
                 C(1.3f, 2.3f, "FRONT SLIDES WIDE", CBad, 0, -1f),
@@ -328,7 +326,7 @@ public sealed partial class MenuUI
                 gas[i] = 1f;
                 kmh[i] = 288f + rel * 1.4f;
             }
-            follow = true; viewW = 120f;
+            Follow(120f, 0.16f);
             calls = new[]
             {
                 C(0.0f, 0.9f, "NO TOW OUT HERE", new Color(0.62f, 0.66f, 0.72f), 0, -1f),
@@ -371,7 +369,7 @@ public sealed partial class MenuUI
                 steer[i] = 0.75f * arc;
                 kmh[i] = vs[Mathf.Clamp((int)(s / ds), 0, vs.Length - 1)] * 3.6f * 1.55f;   // (shown as a race car's: 255 -> 70 km/h)
             }
-            Fit(18f);
+            Follow(95f, 0.2f);
             brakeZone0 = BrakeAt; brakeZone1 = TurnIn;
             boardS = new[] { TurnIn - 51f, TurnIn - 34f, TurnIn - 17f }; boardText = new[] { "3", "2", "1" };
             float tb = TimeAtS(BrakeAt), ti = TimeAtS(TurnIn), te = TimeAtS(92f);
@@ -407,7 +405,7 @@ public sealed partial class MenuUI
                 steer[i] = 0.5f * Sm(Arc0 - 4f, Arc0 + 2f, s1) * (1f - Sm(Arc1, Arc1 + 14f, s1));
                 kmh[i] = VLine(s1) * 3.6f * 1.6f;
             }
-            Fit(14f);
+            Fit(10f);
             int m = 120; lineS = new float[m]; lineLat = new float[m]; lineCol = new Color[m];
             for (int j = 0; j < m; j++)
             {
@@ -443,7 +441,7 @@ public sealed partial class MenuUI
                 glowF[i] = aux[i]; glowR[i] = aux[i];
                 kmh[i] = v * 3.6f * 1.6f;
             }
-            Fit(22f);
+            Follow(66f, 0.14f);
             calls = new[] { C(1.3f, 3.3f, "KERB: OK \u2713", CGood, 0, -1f), C(half + 1.3f, 7.0f, "GRASS: NO GRIP \u2717", CBad, 0, -1f) };
         }
 
@@ -472,7 +470,7 @@ public sealed partial class MenuUI
                 steer[i] = 0.45f * Sm(123f, 127f, sP) * (1f - Sm(150f, 156f, sP));
                 kmh[i] = vP * 3.6f * 2.0f;
             }
-            Fit(16f);
+            Follow(90f, 0.12f, true);
             float tBrake = 0f; for (int i = 0; i < n; i++) if (brake[i] > 0f) { tBrake = i / (float)Hz; break; }
             calls = new[]
             {
@@ -503,8 +501,13 @@ public sealed partial class MenuUI
             }
             return mat;
         }
-        static float ga = 1f;
-        static void Col(Color c, float a = 1f) => GL.Color(new Color(c.r, c.g, c.b, c.a * a * ga));
+        static float ga = 1f; static int lin = -1;
+        static void Col(Color c, float a = 1f)
+        {
+            if (lin < 0) lin = QualitySettings.activeColorSpace == ColorSpace.Linear ? 1 : 0;
+            var k = lin == 1 ? new Color(c.r, c.g, c.b).linear : c;   // (GL takes linear colours there: the page's hex values as drawn)
+            GL.Color(new Color(k.r, k.g, k.b, c.a * a * ga));
+        }
         static void Tri(float ax, float ay, float bx, float by, float cx, float cy) { GL.Vertex3(ax, ay, 0f); GL.Vertex3(bx, by, 0f); GL.Vertex3(cx, cy, 0f); }
         static void Quad(float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy) { Tri(ax, ay, bx, by, cx, cy); Tri(ax, ay, cx, cy, dx, dy); }
         static void Box(float x0, float y0, float x1, float y1) => Quad(x0, y0, x1, y0, x1, y1, x0, y1);
@@ -577,9 +580,8 @@ public sealed partial class MenuUI
                     Quad(a0x, a0y, a1x, a1y, b1x, b1y, b0x, b0y);
                 }
             }
-            float sFrom = 0f, sTo = road.Len;
-            if (follow) { sFrom = viewCx - viewW; sTo = viewCx + viewW; }
-            float stepS = follow ? 4f : 1f;
+            float sFrom = -20f, sTo = road.Len + 60f;
+            float stepS = road.Len > 300f ? 4f : 1f;
             for (int pass = 0; pass < 2; pass++)
             {
                 float w0 = pass == 0 ? hw + 0.35f : hw, w1 = pass == 0 ? -hw - 0.35f : -hw;
@@ -593,7 +595,7 @@ public sealed partial class MenuUI
                 }
             }
             // lane dashes on the straights of the slipstream / start films (they show the speed)
-            if (follow || kind == 0)
+            if (kind == 3 || kind == 0)
             {
                 Col(EdgeW, 0.35f);
                 float d0 = Mathf.Floor(sFrom / 10f) * 10f;
@@ -661,8 +663,13 @@ public sealed partial class MenuUI
             UiKit.Slant(stage, UiKit.Chip, UiKit.SkewPanel);
             float sk = UiKit.SlantW(stage.height, UiKit.SkewPanel);
             var clip = new Rect(stage.x + sk, stage.y + 2f, stage.width - 2f * sk, stage.height - 4f);
-            if (follow) { Sample(ax, t, out float fx); viewCx = fx + 22f; Sample(ay, t, out viewCy); }
-            sc = clip.width / viewW; if (!follow) sc = Mathf.Min(sc, clip.height / Mathf.Max(1f, viewW * 0.52f));
+            if (follow)
+            {
+                Sample(ax, t, out float fx); Sample(ay, t, out float fy); float fh = SampleAngle(ah, t);
+                if (followBoth && rivals > 0) { Sample(bx, t, out float qx); Sample(by, t, out float qy); fx = (fx + qx) * 0.5f; fy = (fy + qy) * 0.5f; }
+                viewCx = fx + Mathf.Cos(fh) * viewW * lookAhead; viewCy = fy + Mathf.Sin(fh) * viewW * lookAhead;
+            }
+            sc = Mathf.Min(clip.width / viewW, clip.height / Mathf.Max(1f, viewW * 0.40f));
             ox = clip.center.x; oy = clip.center.y;
             // a short fade at the loop's ends
             float fade = Mathf.Clamp01(t / 0.25f) * Mathf.Clamp01((T - t) / 0.3f);
@@ -791,7 +798,7 @@ public sealed partial class MenuUI
                     W2S(wx, wy, out px, out py); py += c.dy * 30f * U1;
                 }
                 else if (c.at == 6) { px = clip.center.x; py = clip.y + 44f * U1; }
-                else { HudAnchor(clip, c.at, out px, out py); py -= 22f * U1; }
+                else { HudAnchor(clip, c.at, out px, out py); if (c.at >= 2 && c.at <= 4) px += (UiKit.Width(c.text, UiKit.HeavyItalic, 9.5f) + 18f * U1) * 0.5f; }
                 Pill(px, py, c.text, c.col, a, 9.5f);
             }
         }
@@ -811,24 +818,25 @@ public sealed partial class MenuUI
         void HudAnchor(Rect clip, int at, out float x, out float y)
         {
             float U1 = UiKit.U(1f), bx0 = clip.x + 14f * U1, by1 = clip.yMax - 12f * U1;
-            if (at == 2) { x = bx0 + 46f * U1; y = by1 - 10f * U1; }
-            else if (at == 3) { x = bx0 + 110f * U1; y = by1 - 40f * U1; }
-            else if (at == 4) { x = bx0 + 132f * U1; y = by1 - 40f * U1; }
-            else { x = clip.xMax - 46f * U1; y = by1 - 30f * U1; }
+            // (the words go right of the inputs panel, at the read-out's height; Pill keeps them left-aligned there)
+            if (at == 2) { x = bx0 + 160f * U1; y = by1 - 12f * U1; }
+            else if (at == 3) { x = bx0 + 160f * U1; y = by1 - 52f * U1; }
+            else if (at == 4) { x = bx0 + 160f * U1; y = by1 - 32f * U1; }
+            else { x = clip.xMax - 46f * U1; y = by1 - 30f * U1 - 26f * U1; }
         }
         void Hud(Rect clip, float t, float A)
         {
             float U1 = UiKit.U(1f), bx0 = clip.x + 14f * U1, by1 = clip.yMax - 12f * U1;
             Sample(steer, t, out float sv); Sample(gas, t, out float gv); Sample(brake, t, out float bv);
             var bg = new Color(0f, 0f, 0f, 0.55f * A);
-            UiKit.Rect(new Rect(bx0 - 6f * U1, by1 - 70f * U1, 160f * U1, 76f * U1), bg, 8f * U1);
+            UiKit.Rect(new Rect(bx0 - 6f * U1, by1 - 70f * U1, 160f * U1, 76f * U1), bg, 8f);
             // steering
             var sr = new Rect(bx0, by1 - 16f * U1, 92f * U1, 8f * U1);
-            UiKit.Rect(sr, new Color(1f, 1f, 1f, 0.15f * A), 4f * U1);
+            UiKit.Rect(sr, new Color(1f, 1f, 1f, 0.15f * A), 4f);
             UiKit.Rect(new Rect(sr.center.x - 1f, sr.y - 2f * U1, 2f, sr.height + 4f * U1), new Color(1f, 1f, 1f, 0.4f * A));
             float mx = sr.center.x + Mathf.Clamp(sv, -1f, 1f) * sr.width * 0.5f;
-            UiKit.Rect(new Rect(Mathf.Min(mx, sr.center.x), sr.y, Mathf.Abs(mx - sr.center.x), sr.height), new Color(1f, 1f, 1f, 0.85f * A), 4f * U1);
-            UiKit.Rect(new Rect(mx - 4f * U1, sr.y - 3f * U1, 8f * U1, sr.height + 6f * U1), new Color(1f, 1f, 1f, A), 3f * U1);
+            UiKit.Rect(new Rect(Mathf.Min(mx, sr.center.x), sr.y, Mathf.Abs(mx - sr.center.x), sr.height), new Color(1f, 1f, 1f, 0.85f * A), 4f);
+            UiKit.Rect(new Rect(mx - 4f * U1, sr.y - 3f * U1, 8f * U1, sr.height + 6f * U1), new Color(1f, 1f, 1f, A), 3f);
             UiKit.Text(new Rect(bx0, by1 - 34f * U1, 92f * U1, 14f * U1), "STEER", UiKit.Heavy, 7f, new Color(1f, 1f, 1f, 0.6f * A), TextAnchor.MiddleCenter);
             // gas and brake
             Bar(new Rect(bx0 + 104f * U1, by1 - 58f * U1, 12f * U1, 48f * U1), gv, new Color(0.24f, 0.80f, 0.54f, A), "GAS", A);
@@ -840,11 +848,11 @@ public sealed partial class MenuUI
             {
                 Sample(aux, t, out float tw);
                 var r = new Rect(clip.xMax - 112f * U1, by1 - 30f * U1, 98f * U1, 26f * U1);
-                UiKit.Rect(r, bg, 6f * U1);
+                UiKit.Rect(r, bg, 6f);
                 UiKit.Text(new Rect(r.x + 8f * U1, r.y, 30f * U1, r.height), "TOW", UiKit.Heavy, 7.5f, new Color(0f, 0.82f, 1f, A));
                 var m = new Rect(r.x + 38f * U1, r.center.y - 4f * U1, r.width - 46f * U1, 8f * U1);
-                UiKit.Rect(m, new Color(1f, 1f, 1f, 0.15f * A), 4f * U1);
-                UiKit.Rect(new Rect(m.x, m.y, Mathf.Max(m.height, m.width * tw), m.height), new Color(0f, 0.82f, 1f, A), 4f * U1);
+                UiKit.Rect(m, new Color(1f, 1f, 1f, 0.15f * A), 4f);
+                UiKit.Rect(new Rect(m.x, m.y, Mathf.Max(m.height, m.width * tw), m.height), new Color(0f, 0.82f, 1f, A), 4f);
             }
             if (kind == 7)
             {
@@ -859,16 +867,16 @@ public sealed partial class MenuUI
         void Bar(Rect r, float v, Color c, string label, float A)
         {
             float U1 = UiKit.U(1f);
-            UiKit.Rect(r, new Color(1f, 1f, 1f, 0.15f * A), 3f * U1);
+            UiKit.Rect(r, new Color(1f, 1f, 1f, 0.15f * A), 3f);
             float h = r.height * Mathf.Clamp01(v);
-            if (h > 1f) UiKit.Rect(new Rect(r.x, r.yMax - h, r.width, h), c, 3f * U1);
+            if (h > 1f) UiKit.Rect(new Rect(r.x, r.yMax - h, r.width, h), c, 3f);
             UiKit.Text(new Rect(r.x - 8f * U1, r.yMax + 1f * U1, r.width + 16f * U1, 10f * U1), label, UiKit.Heavy, 6f, new Color(1f, 1f, 1f, 0.6f * A), TextAnchor.MiddleCenter);
         }
         // the five red lights, top middle
         void StartLights(Rect clip, float t)
         {
             float U1 = UiKit.U(1f), d = 16f * U1, gap = 6f * U1, w = 5f * d + 4f * gap, x = clip.center.x - w * 0.5f, y = clip.y + 10f * U1;
-            UiKit.Rect(new Rect(x - 8f * U1, y - 5f * U1, w + 16f * U1, d + 10f * U1), new Color(0f, 0f, 0f, 0.7f), 6f * U1);
+            UiKit.Rect(new Rect(x - 8f * U1, y - 5f * U1, w + 16f * U1, d + 10f * U1), new Color(0f, 0f, 0f, 0.7f), 6f);
             int lit = t >= lightsOut ? 0 : Mathf.Clamp(Mathf.FloorToInt((t - lightFirst) / lightStep) + 1, 0, 5);
             for (int i = 0; i < 5; i++)
                 UiKit.Rect(new Rect(x + i * (d + gap), y, d, d), i < lit ? new Color(1f, 0.12f, 0.08f) : new Color(0.22f, 0.22f, 0.25f), 999f);
