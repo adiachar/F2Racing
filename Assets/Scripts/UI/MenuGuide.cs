@@ -364,14 +364,8 @@ public sealed partial class MenuUI
 
     void DrawGuideMap(Rect r, TrackGuide g, float fi)
     {
-        // with the picture: a straight frame the picture fills edge to edge (Adi, Dec 19: no grey corners at the sides)
-        bool square = GuideMap.Ready && !guideShotInset;
-        if (square) { UiKit.Rect(new Rect(r.x - U(2), r.y - U(2), r.width + U(4), r.height + U(4)), UiKit.PaperTrack); UiKit.Rect(r, UiKit.Chip); }
-        else
-        {
-            UiKit.Slant(UiKit.SlantGrow(r, U(2f), UiKit.SkewPanel), UiKit.PaperTrack, UiKit.SkewPanel);
-            UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);
-        }
+        UiKit.Slant(UiKit.SlantGrow(r, U(2f), UiKit.SkewPanel), UiKit.PaperTrack, UiKit.SkewPanel);
+        UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);
         // the view (animated between the lap and a turn: position eased, scale eased in log space)
         if (gS < 0f || Mathf.Abs(gPanelW - r.width) > 1f || Mathf.Abs(gPanelH - r.height) > 1f)
         {
@@ -400,7 +394,7 @@ public sealed partial class MenuUI
                 UiKit.Rect(clip, UiKit.A(Color.black, 0.16f));   // (a touch darker, so the line and the numbers read)
             }
             DrawRoads(g, clip, r, photo);
-            if (photo && !square) SlantMask(r);
+            if (photo) SlantMask(r);
         }
         bool In(Vector2 p, float pad) => p.x > r.x + pad && p.x < r.xMax - pad && p.y > r.y + pad && p.y < r.yMax - pad;
 
@@ -676,10 +670,12 @@ public sealed partial class MenuUI
         mat.SetPass(0);
         GL.PushMatrix(); GL.LoadPixelMatrix(0, Screen.width, Screen.height, 0);
         GL.Begin(GL.TRIANGLES);
-        var pg = UiKit.Paper; GL.Color(new Color(pg.r, pg.g, pg.b, ga));
+        // (GL takes linear colours in a linear project: the page's colours as drawn, or the corners show as grey: Dec 19)
+        bool lin = QualitySettings.activeColorSpace == ColorSpace.Linear;
+        var pg = lin ? UiKit.Paper.linear : UiKit.Paper; GL.Color(new Color(pg.r, pg.g, pg.b, ga));
         Tri(r.x - d, r.y, r.x + sk - d, r.y, r.x - d, r.yMax);
         Tri(r.xMax + d, r.y, r.xMax + d, r.yMax, r.xMax - sk + d, r.yMax);
-        var ln = UiKit.PaperTrack; GL.Color(new Color(ln.r, ln.g, ln.b, ga));
+        var ln = lin ? UiKit.PaperTrack.linear : UiKit.PaperTrack; GL.Color(new Color(ln.r, ln.g, ln.b, ga));
         Tri(r.x + sk - d, r.y, r.x + sk, r.y, r.x, r.yMax); Tri(r.x + sk - d, r.y, r.x, r.yMax, r.x - d, r.yMax);
         Tri(r.xMax, r.y, r.xMax + d, r.y, r.xMax - sk + d, r.yMax); Tri(r.xMax, r.y, r.xMax - sk + d, r.yMax, r.xMax - sk, r.yMax);
         GL.End(); GL.PopMatrix();
