@@ -4,6 +4,8 @@
 //    one second apart (gantry lamps via TracksideArt.SetStartLights and a HUD row), a random 0.2-3.0 s hold, lights out
 //  * launch: at lights out launch control lets the clutch in over LaunchRamp s (drive = throttle x clutch); wheelspin
 //    is the physics' own, so too much throttle with TC off spins the rears
+//  * the player's launch (LaunchControl.cs, Adi Dec 19): the revs held at lights out set the clutch drop: in the band
+//    (LaunchBand, the HUD's shift dots) the clean launch, over it wheelspin (TC lets go for a moment), under it a bog
 //  * rivals react 0.18-0.35 s after lights out (better drivers quicker), then let their clutch in the same way
 //  * every car held on the grid has FormulaCar.gridHold set: the brakes hold it (static friction) and holding the
 //    brake at rest does not select reverse (it did after 0.6 s: all cars reversed off the grid before lights out)
@@ -23,6 +25,17 @@ public partial class GameManager
     double Countdown = 3;          // race time of lights out (set per start in StartReset)
     int playerSlot;                // 0 = pole
     double gridX, gridY, gridThr, gridRpm; bool jumped;
+    LaunchControl.State launchSt; bool launchOn, launchBegun; TcMode launchTc; // the player's launch (LaunchControl.cs)
+    // the car's traction control as set (the launch lets it go for a moment: wheelspin): what the assists go by
+    TcMode CarTc => launchOn ? launchTc : car.cfg.tc;
+    // the launch band in grid revs share (0 = idle, 1 = 90 % of the redline) and rpm, for the HUD's dots on the grid
+    public float LaunchRevs => car == null ? 0f : (float)((gridRpm - car.cfg.idleRpm) / (car.cfg.redline * 0.9 - car.cfg.idleRpm));
+    public void LaunchBand(out float lo, out float hi)
+    {
+        float h = LaunchControl.Half(car != null ? car.cfg.tc : TcMode.High, EasyDrive);
+        lo = LaunchControl.Mid - h; hi = LaunchControl.Mid + h;
+    }
+    public bool LaunchShow => GridStart && form == null && !PreRaceHold && !StartTyresHold && raceTime < Countdown && raceTime > GridWait - 1;
     readonly System.Collections.Generic.List<double> rivalReact = new System.Collections.Generic.List<double>();
     // a race (rivals or not) starts from the grid with the lights; practice and the playground do not
     bool GridStart => raceLaps > 0 && !playground && track != null;
@@ -60,6 +73,7 @@ public partial class GameManager
     void StartReset()
     {
         PreRaceAbort(); FormAbort(); // a new start drops a running pre-race intro (PreRace.cs) or formation lap (GameManagerFormation.cs)
+        LaunchEnd(); launchBegun = false;
         jumped = false; gridThr = 0; startSerial++; // (Commentary.cs: a new start)
         gridX = car.x; gridY = car.y; gridRpm = car.cfg.idleRpm;
         Countdown = GridStart ? (online ? OnlineCountdown() : GridWait + 4 + UnityEngine.Random.Range(0.2f, 3.0f)) : 0; // a room: the same lights on every phone (GameManagerOnline.cs)
@@ -84,9 +98,27 @@ public partial class GameManager
         if (form != null) return FormInput(input); // the formation lap: the player drives (GameManagerFormation.cs)
         if (PreRaceHold || StartTyresHold) { gridThr = PreRaceThrottle; return new CarInput(0, 0, 1); } // pre-race intro: held, its engine start revs (PreRace.cs); the starting-tyres card (TyrePit.cs)
         if (raceTime < Countdown) { gridThr = input.throttle; return new CarInput(input.steer, 0, 1); }
-        double c = Clutch(raceTime - Countdown);
-        return c >= 1 ? input : new CarInput(input.steer, input.throttle * c, input.brake);
+        float t = (float)(raceTime - Countdown), thr = (float)input.throttle;
+        if (!launchBegun) LaunchBegin();
+        if (launchOn)
+        {
+            if (t >= LaunchControl.Length(launchSt)) LaunchEnd();
+            else { thr = LaunchControl.Throttle(launchSt, t, thr, out bool spin); car.cfg.tc = spin ? TcMode.Off : launchTc; }
+        }
+        double c = Clutch(t);
+        return c >= 1 && !launchOn ? input : new CarInput(input.steer, thr * (float)c, input.brake);
     }
+
+    // lights out: the revs held now set the launch (LaunchControl.cs)
+    void LaunchBegin()
+    {
+        launchBegun = true; launchTc = car.cfg.tc;
+        launchSt = LaunchControl.Begin(Mathf.Clamp01(LaunchRevs), launchTc, EasyDrive);
+        launchOn = LaunchControl.Length(launchSt) > 0f;
+        Flash(launchSt.verdict > 0 ? "WHEELSPIN: too many revs" : launchSt.verdict < 0 ? "BOGGED DOWN: too few revs" : "GREAT LAUNCH");
+    }
+    // the launch is over (or a new start): traction control as it was set
+    void LaunchEnd() { if (launchOn && car != null) car.cfg.tc = launchTc; launchOn = false; }
 
     // after the player's physics step: revs on the grid, the jump-start check, revs blending into the launch
     void StartAfterStep()

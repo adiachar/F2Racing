@@ -928,11 +928,14 @@ if (args.Length > 0 && args[0] == "easydrive")
     // easy driving's gas (PlayerThrottle.Easy) and 10 % braking margin (BK) as in the game. 3 laps: wheels off the road (s),
     // spins, lap times. OLD=1: as before Dec 18 (margin 1.02, no easy gas: 19 of 27 races spun); GRIP=0: the raw lock,
     // BRAKE=0: no braking assist, AST=0: no steering assist; EDSPIN=1 / EDDBG=1 EDT0=t: where it goes off / a trace.
+    // Dec 19 (Adi: "smooth gas"): the gas eased (PlayerThrottle.EaseGas, EasyLimit); "gas swings" = turns of 0.15 or more
+    // per minute (before 413-767/min, after 21-46/min); SMOOTH=0 / LIM=0: without them. The brake eased too
+    // (PlayerThrottle.EaseBrake): brake swings 28-88/min -> 19-48/min; BUP / BDN: other rates.
     double LOOKV = double.Parse(Environment.GetEnvironmentVariable("LOOKV") ?? "0.3", CultureInfo.InvariantCulture), HANDS = double.Parse(Environment.GetEnvironmentVariable("HANDS") ?? "0.1", CultureInfo.InvariantCulture);
     double SLIDE = double.Parse(Environment.GetEnvironmentVariable("SLIDE") ?? "0", CultureInfo.InvariantCulture), CAP = double.Parse(Environment.GetEnvironmentVariable("CAP") ?? "0", CultureInfo.InvariantCulture);
     double EDT0 = double.Parse(Environment.GetEnvironmentVariable("EDT0") ?? "0", CultureInfo.InvariantCulture);
     double BK = double.Parse(Environment.GetEnvironmentVariable("BK") ?? (Environment.GetEnvironmentVariable("OLD") == "1" ? "1.02" : "0.90"), CultureInfo.InvariantCulture);
-    double BREL = double.Parse(Environment.GetEnvironmentVariable("BREL") ?? "0", CultureInfo.InvariantCulture); bool AST = Environment.GetEnvironmentVariable("AST") != "0"; bool EASYGAS = Environment.GetEnvironmentVariable("OLD") != "1";
+    double BREL = double.Parse(Environment.GetEnvironmentVariable("BREL") ?? "0", CultureInfo.InvariantCulture); bool AST = Environment.GetEnvironmentVariable("AST") != "0"; bool EASYGAS = Environment.GetEnvironmentVariable("OLD") != "1"; double BUP = double.Parse(Environment.GetEnvironmentVariable("BUP") ?? "0", CultureInfo.InvariantCulture), BDN = double.Parse(Environment.GetEnvironmentVariable("BDN") ?? "4", CultureInfo.InvariantCulture); bool LIM = Environment.GetEnvironmentVariable("LIM") != "0"; bool SMOOTH = Environment.GetEnvironmentVariable("OLD") != "1" && Environment.GetEnvironmentVariable("SMOOTH") != "0";
     bool useGrip = Environment.GetEnvironmentVariable("GRIP") != "0", useBrake = Environment.GetEnvironmentVariable("BRAKE") != "0";
     string[] ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monza,suzuka,monaco,hungaroring,spa").Split(',');
     foreach (int cls in (Environment.GetEnvironmentVariable("CLS") ?? "0,1,2").Split(',').Select(int.Parse))
@@ -946,7 +949,7 @@ if (args.Length > 0 && args[0] == "easydrive")
         var car = new FormulaCar(c); var hands = new PlayerSteer.Hands();
         int i0 = N - 30; var p0 = t.pts[i0]; car.x = p0.x; car.y = p0.y; car.heading = Math.Atan2(p0.ty, p0.tx); car.vx = 20; car.gear = 2;
         double tt = 0, offT = 0, steerIn = 0, pedalB = 0, pedalG = 0, lapStart = double.NaN, maxBeta = 0; int idx = i0, laps = 0, spins = 0; bool spun = false, wasOff = false;
-        var lapT = new List<double>(); double frame = 0, aCs = 0;
+        var lapT = new List<double>(); double frame = 0, aCs = 0, easyG = 0, gasTV = 0; int gasRev = 0, gasDir = 0, brRev = 0, brDir = 0; double gasExt = 0, brExt = 0, brTV = 0, brPrev = 0;
         CarInput inp = new CarInput(0, 0, 0);
         while (laps < 3 && tt < 900)
         {
@@ -994,27 +997,38 @@ if (args.Length > 0 && args[0] == "easydrive")
                     aCs += (tgt - aCs) * Math.Min(1, dt * 7); stIn = Math.Clamp(steerIn - aCs, -1, 1);
                 }
                 // braking assist High (AssistBrake)
-                float auto = 0;
+                float auto = 0; double vt = double.MaxValue;
                 if (useBrake && car.vx >= 8)
                 {
-                    int ah = (int)(car.vx * 0.3 / t.ds); double vt = double.MaxValue;
+                    int ah = (int)(car.vx * 0.3 / t.ds);
                     for (int k = 0; k <= ah; k++) vt = Math.Min(vt, line.speed[(idx + k) % N]);
                     vt *= BK; auto = (float)Math.Clamp((car.vx - vt) / 4.0, 0, 1);
                     if (BREL > 0) { double bb = Math.Abs(Math.Atan2(car.vy, Math.Max(Math.Abs(car.vx), 1))); auto *= (float)Math.Clamp(1 - (bb - 0.04) / BREL, 0, 1); }
                 }
-                double gasT = auto > 0.05f ? 0 : 1, brkT = auto;
+                double gasT = auto > (SMOOTH && LIM ? 0.25f : 0.05f) ? 0 : 1, brkT = auto;
+                if (SMOOTH && LIM) gasT = Math.Min(gasT, PlayerThrottle.EasyLimit(car.vx, vt));
                 if (SLIDE > 0) gasT = PlayerThrottle.Apply((float)gasT, TcMode.High, true, (float)SLIDE, 0, car.alphaR);
                 if (CAP > 0 && car.vx > 8) { double vc = line.speed[idx] * CAP; if (car.vx > vc) gasT = Math.Min(gasT, Math.Max(0, 1 - (car.vx - vc) / 2)); }
                 pedalG = gasT > pedalG ? Math.Min(gasT, pedalG + 12 * dt) : Math.Max(gasT, pedalG - 10 * dt);
-                pedalB = brkT > pedalB ? Math.Min(brkT, pedalB + 8 * dt) : Math.Max(brkT, pedalB - 12 * dt);
-                inp = new CarInput(stIn, EASYGAS ? PlayerThrottle.Easy((float)pedalG, car.alphaR) : pedalG, pedalB);
+                if (SMOOTH && BUP <= 0) pedalB = PlayerThrottle.EaseBrake((float)pedalB, (float)brkT, (float)dt);
+                else if (BUP > 0) pedalB = brkT > pedalB ? Math.Min(brkT, pedalB + BUP * dt) : Math.Max(brkT, pedalB - BDN * dt);
+                else pedalB = brkT > pedalB ? Math.Min(brkT, pedalB + 8 * dt) : Math.Max(brkT, pedalB - 12 * dt);
+                if (brDir >= 0) { if (pedalB > brExt) brExt = pedalB; else if (pedalB < brExt - 0.15) { brRev++; brDir = -1; brExt = pedalB; } }
+                else { if (pedalB < brExt) brExt = pedalB; else if (pedalB > brExt + 0.15) { brRev++; brDir = 1; brExt = pedalB; } }
+                brTV += Math.Abs(pedalB - brPrev); brPrev = pedalB;
+                double gOut = EASYGAS ? PlayerThrottle.Easy((float)pedalG, car.alphaR) : pedalG;
+                if (SMOOTH) { easyG = PlayerThrottle.EaseGas((float)easyG, (float)gOut, (float)dt); gOut = easyG; }
+                double dG = gOut - inp.throttle; gasTV += Math.Abs(dG);
+                if (gasDir >= 0) { if (gOut > gasExt) gasExt = gOut; else if (gOut < gasExt - 0.15) { gasRev++; gasDir = -1; gasExt = gOut; } }
+                else { if (gOut < gasExt) gasExt = gOut; else if (gOut > gasExt + 0.15) { gasRev++; gasDir = 1; gasExt = gOut; } }
+                inp = new CarInput(stIn, gOut, pedalB);
             }
             double s = useGrip ? PlayerSteer.Grip(car, inp.steer, hands, H) : inp.steer;
             WheelContact.Update(t, line, car, idx, nr.lateral, 1);
             if (Environment.GetEnvironmentVariable("EDDBG") == "1" && ((int)(tt / H)) % 24 == 0 && tt > EDT0 && tt < EDT0 + 3) Console.WriteLine($"    t {tt:F1} v {v * 3.6:F0} lat {nr.lateral:F1} line {line.off[idx]:F1} beta {beta0 * 57.3:F0} in {inp.steer:F2} s {s:F2} thr {inp.throttle:F2} brk {inp.brake:F2} line v {line.speed[idx] * 3.6:F0} gL {-PlayerSteer.Grip(car, -1) * c.maxLockDeg:F1} gR {-PlayerSteer.Grip(car, 1) * c.maxLockDeg:F1} delta {car.delta * 57.3:F1} r {car.r * 57.3:F1}");
             car.Step(new CarInput(s, inp.throttle, inp.brake), H); tt += H;
         }
-        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {id,-12} laps {string.Join(" / ", lapT.Select(x => x.ToString("F1")))} (ideal {line.lapTime:F1}), wheels off {offT:F1} s, spins {spins}, max slide {maxBeta * 180 / Math.PI:F0} deg");
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {id,-12} laps {string.Join(" / ", lapT.Select(x => x.ToString("F1")))} (ideal {line.lapTime:F1}), wheels off {offT:F1} s, spins {spins}, max slide {maxBeta * 180 / Math.PI:F0} deg, gas moved {gasTV / tt:F2}/s, gas swings {gasRev * 60 / tt:F0}/min, brake moved {brTV / tt:F2}/s, brake swings {brRev * 60 / tt:F0}/min");
     }
     return;
 }
@@ -2536,6 +2550,72 @@ if (args.Length > 0 && args[0] == "standstill")
 // input at all. A car must not move: prints the worst roll (cm), whether reverse got selected, the slope.
 // (2) Launch: from rest (grid clutch ramp and a plain stop) and from a rolling stop, full and part throttle: speed
 // and the drive force over time, so a dead gap ("power drops, then kicks in") shows as a dip in the acceleration.
+if (args.Length > 0 && args[0] == "launchctl")
+{
+    // Adi, Dec 19: the revs held on the grid set the launch (LaunchControl.cs). Each car, TC level and easy driving: the
+    // revs held at lights out, then the pedal floored (PEDAL=x: held at x). Distance after 3 s (m) and time to 100 km/h;
+    // the band's launch must be the best, over it wheelspin, under it a bog, gentler with TC and easy.
+    double LR = 0.35; float PED = float.Parse(Environment.GetEnvironmentVariable("PEDAL") ?? "1", CultureInfo.InvariantCulture);
+    bool ok = true;
+    foreach (int cls in new[] { 0, 1, 2 })
+    foreach (int mode in new[] { 0, 1, 2, 3 })
+    {
+        var tc = mode == 0 ? TcMode.Off : mode == 1 ? TcMode.Low : TcMode.High; bool easy = mode == 3;
+        var sb = new System.Text.StringBuilder(); double best = 0, bestIn = 0, worstOut = 99;
+        float h = LaunchControl.Half(tc, easy);
+        foreach (float r in new[] { 0.2f, 0.4f, 0.55f, LaunchControl.Mid - h * 0.5f, LaunchControl.Mid, LaunchControl.Mid + h * 0.5f, 0.9f, 1.0f })
+        {
+            var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.tc = tc; c.fuel = false;
+            var car = new FormulaCar(c); double t = 0, t100 = double.NaN, d3 = 0;
+            var st = LaunchControl.Begin(r, tc, easy);
+            while (t < 6)
+            {
+                float thr = LaunchControl.Throttle(st, (float)t, PED, out bool off);
+                car.cfg.tc = off ? TcMode.Off : tc;
+                double cl = t >= LR ? 1 : t / LR;
+                car.Step(new CarInput(0, thr * cl, 0), H); t += H;
+                if (t <= 3) d3 = car.x;
+                if (double.IsNaN(t100) && car.vx >= 100 / 3.6) t100 = t;
+            }
+            bool inBand = Math.Abs(r - LaunchControl.Mid) <= h;
+            if (inBand) bestIn = Math.Max(bestIn, d3); else worstOut = Math.Min(worstOut, 0); best = Math.Max(best, d3);
+            sb.Append($" {r:F2}{(inBand ? "*" : " ")}{d3,5:F1}m {t100:F2}s |");
+        }
+        if (tc != TcMode.Off && bestIn < best - 0.05) ok = false; // TC Off: the pedal after lights out is the player's (the physics' own wheelspin decides)
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {(easy ? "Easy   " : "TC " + tc),-7}{sb}");
+    }
+    Console.WriteLine(ok ? "launchctl: PASS (with TC Low / High and easy driving the band's launch is the best)" : "launchctl: FAIL (a launch outside the band beat the band)");
+    return;
+}
+
+if (args.Length > 0 && args[0] == "launchband")
+{
+    // Adi, Dec 19 (launch control): a standing start, the throttle held at u from lights out (the game's launch clutch
+    // ramp, 0.35 s). Time to 100 km/h and distance after 3 s for each car and TC level: where is the best launch?
+    double LR = 0.35;
+    foreach (int cls in new[] { 0, 1, 2 })
+    foreach (var tc in new[] { TcMode.Off, TcMode.Low, TcMode.High })
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (double u in new[] { 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0 })
+        {
+            var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.tc = tc; c.fuel = false;
+            var car = new FormulaCar(c); double t = 0, t100 = double.NaN, d3 = 0, maxK = 0;
+            while (t < 6)
+            {
+                double cl = t >= LR ? 1 : t / LR;
+                car.Step(new CarInput(0, u * cl, 0), H); t += H;
+                if (t <= 3) d3 = car.x;
+                if (double.IsNaN(t100) && car.vx >= 100 / 3.6) t100 = t;
+                if (t < 2 && car.vx > 1) maxK = Math.Max(maxK, (car.wR * c.wheelRadius - car.vx) / Math.Max(car.vx, 1));
+            }
+            sb.Append($" {u:F1}: {t100:F2}s {d3:F1}m k{maxK:F2} |");
+        }
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} TC {tc,-4}{sb}");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "start")
 {
     var inv = CultureInfo.InvariantCulture;
