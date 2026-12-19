@@ -11,14 +11,16 @@ public sealed partial class MenuUI
     float creditsT = -1f; int creditsTickFrame = -1;
     // // the logo stays at least ~1 s, a tap skips after that
     // the credits as rows: who made what, a short label and its licence line (the wording the licences ask for, unchanged)
-    static readonly string[] CreditLabel = { "PEOPLE", "CAR", "WHEEL", "MAP", "ICONS" };
     static readonly string[] CreditLine =
     {
         People.Credit.StartsWith("People: ") ? People.Credit.Substring(8) : People.Credit,
         CarModel.CarCredit, CarModel.WheelCredit, RealWorld.Attribution,
         "Phosphor Icons (MIT licence), Lucide (ISC licence) and Material Symbols (Apache 2.0 licence). Flags: flag-icons by Panayiotis Lipiridis (MIT licence).",
     };
-    readonly float[] creditH = new float[5]; float creditHW = -1f, creditHSize, creditHSum;
+    // (Adi, Dec 19: "one paragraph with center align") the rows as one paragraph: "People: ...  ·  Car: ..."
+    static readonly string CreditPara = "People: " + CreditLine[0] + "  \u00b7  Car: " + CreditLine[1] + "  \u00b7  Wheel: " + CreditLine[2] + "  \u00b7  Map: " + CreditLine[3] + "  \u00b7  Icons: " + CreditLine[4];
+    const string CreditsKicker = "C R E D I T S";
+    float creditHW = -1f, creditHSize, creditHSum;
 
     float introEnd = -1f, introT = -1f, introWait0 = -1f; int introClockFrame = -1, introWaitFrame = -1, introCalm; bool introGo;   // when the logo intro ended (or was skipped): the credits run from then
     void DrawCredits()
@@ -48,56 +50,52 @@ public sealed partial class MenuUI
                 UiKit.Busy(0.1f);   // (60 Hz: the car and the words move)
                 return;
             }
-            introEnd = now; RggLogo.Release();
+            introEnd = now;   // (the logo's textures stay for the credits' top: released when they close)
         }
         // the credits' own clock (RggLogo.Tick: at most 1/30 s a frame, so the Home studio loading behind cannot skip them)
         RggLogo.Tick(ref creditsT, ref creditsTickFrame);
         float ct = Mathf.Max(0f, creditsT);
-        // (Adi, Dec 17: "not formatted properly ... not professional") black like the intro before it; one block in the
-        // middle of the screen: the logo and a CREDITS kicker, a hairline, then a row per credit (label left, line right),
-        // all on one left edge
+        // (Adi, Dec 19) black like the intro before it: the logo and the game's name at the top centre, then the credits as
+        // one centred paragraph, the bar and the way out under it; the whole block centred on the screen
         UiKit.PaperPage();
         UiKit.Rect(new Rect(0f, 0f, sw, sh), Color.black);
         var f = UiKit.PaperFrame(72f);
         float a = UiKit.EaseOut(ct / 0.4f);
         UiKit.Busy(0.1f);
         UiKit.PushAlpha(a);
-        float w = Mathf.Min(f.w * 0.86f, U(520)), labW = U(64), gap = U(11), headH = U(44);
-        float availH = sh - f.safe.y * 2f - U(70) - headH;
+        float w = Mathf.Min(f.w * 0.78f, U(560)), lh0 = U(52), gapK = U(12), gapP = U(22), barGap = U(26);
         if (creditHW != w)
         {
-            // the rows' heights for this width (once; smaller type only if the block would not fit)
-            creditHW = w; creditHSize = 9.6f;
+            // the paragraph's height for this width (once; smaller type only if the block would not fit)
+            creditHW = w; creditHSize = 9.2f;
+            float availH = sh - f.safe.y * 2f - lh0 - gapK - gapP - barGap - U(40);
             while (true)
             {
-                creditHSum = 0f;
-                for (int i = 0; i < CreditLine.Length; i++) { creditH[i] = UiKit.Height(CreditLine[i], UiKit.Body, creditHSize, w - labW); creditHSum += creditH[i] + gap * 2f; }
+                creditHSum = UiKit.Height(CreditPara, UiKit.Body, creditHSize, w);
                 if (creditHSum <= availH || creditHSize <= 6f) break;
                 creditHSize -= 0.3f;
             }
         }
-        float x = Mathf.Round(sw * 0.5f - w * 0.5f), top = Mathf.Round((sh - U(40)) * 0.5f - (headH + creditHSum) * 0.5f) + U(8) * (1f - a);
-        float lh = U(22), lw = RggLogo.SymbolWidth(lh);
-        RggLogo.Symbol(new Rect(x, top, lw, lh));
-        UiKit.Text(new Rect(x, top, w, lh), "CREDITS", UiKit.Heavy, 8.6f, UiKit.InkMuted, TextAnchor.MiddleRight);
-        float y = top + headH - gap;
-        for (int i = 0; i < CreditLine.Length; i++)
-        {
-            UiKit.Rect(new Rect(x, Mathf.Round(y), w, 1f), UiKit.PaperTrack);
-            y += gap;
-            UiKit.Text(new Rect(x, y, labW, U(14)), CreditLabel[i], UiKit.Heavy, 7.8f, UiKit.InkMuted, TextAnchor.UpperLeft);
-            UiKit.Text(new Rect(x + labW, y - U(1), w - labW, creditH[i] + U(2)), CreditLine[i], UiKit.Body, creditHSize, UiKit.InkSub, TextAnchor.UpperLeft, true);
-            y += creditH[i] + gap;
-        }
+        float blockH = lh0 + gapK + U(12) + gapP + creditHSum + barGap + U(26);
+        float top = Mathf.Round((sh - blockH) * 0.5f) + U(6) * (1f - a), cx = sw * 0.5f;
+        RggLogo.Stacked(cx, top, lh0, 1f);
+        float y = top + lh0 + gapK;
+        UiKit.Text(new Rect(cx - w * 0.5f, y, w, U(12)), CreditsKicker, UiKit.Heavy, 7.6f, UiKit.InkMuted, TextAnchor.MiddleCenter);
+        y += U(12) + gapP;
+        float pa = UiKit.EaseOut((ct - 0.2f) / 0.5f);
+        UiKit.PushAlpha(pa);
+        UiKit.Text(new Rect(cx - w * 0.5f, y, w, creditHSum + U(2)), CreditPara, UiKit.Body, creditHSize, UiKit.InkSub, TextAnchor.UpperCenter, true);
+        UiKit.PopAlpha();
+        y += creditHSum + barGap;
         // a thin bar filling over the splash, and the way out
-        float bw = w, bx = x, by = sh - f.safe.y - U(34), bh = Mathf.Max(2f, Mathf.Round(U(2f)));
-        UiKit.Slant(new Rect(bx, by, bw, bh), UiKit.Chip);
-        UiKit.Slant(new Rect(bx, by, Mathf.Max(bh, bw * Mathf.Clamp01(ct / CreditsSecs)), bh), UiKit.Fg);
-        UiKit.Text(new Rect(x, by + U(8), w, U(16)), "Tap to continue", UiKit.Body, 8.6f, UiKit.A(UiKit.InkMuted, Mathf.Clamp01((ct - CreditsMinSecs) * 4f)), TextAnchor.MiddleCenter);
+        float bw = U(220), bx = cx - bw * 0.5f, bh = Mathf.Max(2f, Mathf.Round(U(2f)));
+        UiKit.Slant(new Rect(bx, y, bw, bh), UiKit.Chip);
+        UiKit.Slant(new Rect(bx, y, Mathf.Max(bh, bw * Mathf.Clamp01(ct / CreditsSecs)), bh), RggLogo.Red);
+        UiKit.Text(new Rect(cx - w * 0.5f, y + U(6), w, U(16)), "Tap to continue", UiKit.Body, 8.4f, UiKit.A(UiKit.InkMuted, Mathf.Clamp01((ct - CreditsMinSecs) * 4f)), TextAnchor.MiddleCenter);
         UiKit.PopAlpha();
         var e = Event.current;
         bool tap = ct > CreditsMinSecs && e != null && (e.type == EventType.MouseDown || e.type == EventType.TouchDown);
         if (tap) e.Use();
-        if (tap || ct > CreditsSecs) AfterSplash();
+        if (tap || ct > CreditsSecs) { RggLogo.Release(); AfterSplash(); }
     }
 }
