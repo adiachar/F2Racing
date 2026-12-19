@@ -164,6 +164,7 @@ namespace FormulaSim
         public int cutbacksPlanned, cutbacksMade, cutbackPasses, exitCovers;   // cutbacks planned / tried / passes made, exits covered (diagnostics)
         double pathCap = double.MaxValue, laneRate = 2.2;
         const double LaneLead = 1.2;      // m: the lane he is told to drive comes back towards the line at most this far ahead of the car (Racecraft)
+        public static bool RivalChase = true; public static double RivalChaseGap = 1.5; public static bool RivalPress = false;   // TEST
         const double ChaseLead = 1.5, ChaseGap = 1.5, ChaseK = 0.5;   // behind the player on a straight (s to my next braking zone, m behind his tail, 1/s)
         const double PlTr = 0.5, PlS0 = 0.8;   // behind the player: his reaction margin x this, the standing gap less this (m)
         bool held;                        // this think: held below his own speed by a car in his lane
@@ -460,7 +461,7 @@ namespace FormulaSim
                 // hairpin concertinas), and still a safe following speed. Not round the corner before the straight to
                 // pass on: there his everyday margin, his own line and exit (the exit set-up: a run out of it into the
                 // tow, rather than stuck behind him through it)
-                else if (!noPass && !blueFlag && heldT > 0.5 + 1.0 * (1 - who.aggression) && line.phase[idx] == 0 && v < 50 && sAx[c] > -4 && !setupCorner)
+                else if (!noPass && !blueFlag && line.phase[idx] == 0 && sAx[c] > -4 && !setupCorner && ((heldT > 0.5 + 1.0 * (1 - who.aggression) && v < 50) || (RivalPress && !sPl[c] && sRef[c] is AiDriver pd && who.pace > pd.who.pace + 0.02 && (lap >= 2 || seen <= 2))))
                 { trC = Math.Min(trC, 0.05 + 0.05 * (1 - who.aggression)); s0 = Math.Min(s0, CarLen + 1.5 + 0.01 * v); }
                 // the car I mean to cut back on, beside my lane now (he took the inside) and only meeting my line at the apex:
                 // braking on my own line beside him, close enough for the run on the exit (still a safe stop behind him)
@@ -482,8 +483,8 @@ namespace FormulaSim
                 // a player doing 234). The player ahead in my lane on a straight, not braking, no braking zone for me within
                 // ChaseLead s: his speed is safe at ChaseGap behind his gearbox, and a little more while further back, so I
                 // stay flat out in his tow. He brakes, or a braking zone comes: the safe-following speed as before.
-                bool chase = sPl[c] && (lap >= 2 || seen <= 2) && !noPass && !blueFlag && sAx[c] > -2 && gap > CarLen + 1.0 && brakeDist > v * ChaseLead;
-                if (chase) vs = Math.Max(vs, vo + ChaseK * (gap - CarLen - ChaseGap));
+                bool chase = (sPl[c] || RivalChase) && (lap >= 2 || seen <= 2) && !noPass && !blueFlag && sAx[c] > -2 && gap > CarLen + 1.0 && brakeDist > v * ChaseLead;
+                if (chase) vs = Math.Max(vs, vo + ChaseK * (gap - CarLen - (sPl[c] ? ChaseGap : RivalChaseGap)));
                 if (vs < speedCap)
                 {
                     chaseFlat = chase;
