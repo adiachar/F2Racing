@@ -1177,7 +1177,9 @@ public static partial class RealWorld
             ServiceMeshes(); Mark("service");
             Buildings(); Mark("buildings");
             if (!street) { CarParks(); Mark("carparks"); }
+            FindHillSpots(); // (RealWorldHills: the banks' crowd, mast and trees)
             Trees(); Mark("trees");
+            HillDress(); Mark("hills"); if (BankCand > 0) Debug.Log("RealWorldHills: " + BankCand + " bank candidates, " + hillSpots.Count + " dressed (" + HillCrowds + " crowd columns, " + HillMasts + " masts)");
             VergeFloor(root); // (the forest-floor mask onto the verge, Ground.cginc)
             if (HasVegetation) { Outfield(); FarTrees(); Mark("outfield"); }
             ModelLib.Flush(root); Mark("models"); // (final heights, like the rest of RealWorld)
@@ -1603,10 +1605,10 @@ public static partial class RealWorld
     const int CShutG = 0, CShutB = 1, CBlind = 2, CBrickWin = 3, CFlats = 4, COffice = 5, CTower = 6, CStone = 7,
               GBarred = 8, GDoor = 9, GShop = 10, GGarage = 11, GLobby = 12, GLoading = 13, CIndustry = 14, CShed = 15,
               CTiles = 16, CFlatRoof = 17, CMetal = 18, CSkylight = 19, CConcrete = 20, CPlaster = 21, CCrowd = 22, CUnit = 23,
-              CBrick = 24, CSoffit = 25, CTrim = 26, CPanelWin = 27, CShutGx = 29, CShutBx = 30, CBlindx = 31;
+              CBrick = 24, CSoffit = 25, CTrim = 26, CPanelWin = 27, CHill = 28, CShutGx = 29, CShutBx = 30, CBlindx = 31;
     // size of one tile of the material cells (m): across, up
-    static float TileW(int c) => c == CTiles ? 2.5f : c == CFlatRoof ? 4f : c == CMetal ? 2.7f : c == CConcrete ? 4.6f : c == CCrowd ? 4f : c == CSoffit ? 2.4f : c == CBrick ? 2.8f : 3f;
-    static float TileH(int c) => c == CCrowd ? 3.6f : c == CBrick ? 3.2f : TileW(c);
+    static float TileW(int c) => c == CTiles ? 2.5f : c == CFlatRoof ? 4f : c == CMetal ? 2.7f : c == CConcrete ? 4.6f : c == CCrowd || c == CHill ? 4f : c == CSoffit ? 2.4f : c == CBrick ? 2.8f : 3f;
+    static float TileH(int c) => c == CCrowd || c == CHill ? 3.6f : c == CBrick ? 3.2f : TileW(c);
     // uv2: the cell, and an alternative cell for "share" of the bays (Baked.shader F2_ATLAS)
     static Vector2 CellUv(int c) => new Vector2(c, c + 0.05f);
     static Vector2 CellUv(int c, int alt, float share) => new Vector2(c, alt + 0.05f + 0.9f * share);
@@ -2469,6 +2471,7 @@ public static partial class RealWorld
                 for (int q = 0; q < cnt; q++)
                     cand.Add(new TCand { x = x + ((float)rnd.NextDouble() - 0.5f) * B, z = z + ((float)rnd.NextDouble() - 0.5f) * B, h = 0f, pr = d + (src == 1 ? 0f : 60f), e = kind == 1 ? gEff[k] : -1f, src = src });
             }
+        HillTreeCands(cand); // (RealWorldHills: a clump on each dressed bank's top)
         cand.Sort((a, c) => a.pr.CompareTo(c.pr));
         bool low = gfx <= 1; int cards = low ? 2 : 3; float ch = CanopyHeight();
         // real tree models near the track (ModelLib.cs, Medium and High): queued, nearest first; whatever is out of budget stays a card
@@ -2485,6 +2488,7 @@ public static partial class RealWorld
             // (a crown reaches ~7 m: 3 m kept trees through the stands' seats; street circuits keep 3 m, their gaps are narrow)
             if (Trackside.Blocked(x, z, street ? 3f : 7.5f) || PadDist(x, z) < 8f) { if (bk) bankStat[3]++; continue; }
             if (Waterfront.HasWater && Waterfront.InWater(x, z)) continue;
+            if (hillSpots.Count > 0 && t.pr > -49f && OnHillCrowd(x, z)) continue; // (the banks' crowd: RealWorldHills)
             int kind = KindAt(x, z, out int id); if (kind == 5) { if (bk) bankStat[4]++; continue; }
             if (t.src == 5 && kind != 0 && kind != 1 && kind != 2 && kind != 8) continue; // (out in front: only on open land)
             if (Flagged(x, z) || Flagged(x + 2.5f, z) || Flagged(x - 2.5f, z) || Flagged(x, z + 2.5f) || Flagged(x, z - 2.5f)) { if (bk) bankStat[5]++; continue; }
