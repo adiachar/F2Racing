@@ -2384,6 +2384,28 @@ public static class Trackside
                 float po = Mathf.Min(Off(found, 1), Off(found, -1)) + 0.9f;
                 Vector3 cL = c + Nn * po, cR = c - Nn * po;
                 if (!Free(cL, 0f) || !Free(cR, 0f)) continue;
+                if (monza && bn == 1)
+                {
+                    // (Adi, Dec 19: one tunnel, one circuit) the second bridge is a road over the track instead: a 14 m
+                    // concrete deck on solid abutments, so the cars run through a short underpass; a parapet along the
+                    // road on top, the circuit's welcome fascia on both faces. Fewer triangles than the banner bridge
+                    const float ty = 5.4f, tl = 7f;
+                    for (int sg = -1; sg <= 1; sg += 2)
+                        Box(A, c + Nn * ((po + 0.5f) * sg) + up * (ty * 0.5f + skirt * 0.5f), Nn, up, T, 0.5f, ty * 0.5f - skirt * 0.5f, tl, TracksideArt.Concrete);
+                    Box(A, c + up * (ty + 0.55f), Nn, up, T, po + 3f, 0.55f, tl, TracksideArt.ConcreteDark, true);
+                    for (int sd = -1; sd <= 1; sd += 2)
+                        Box(A, c + T * (sd * (tl - 0.15f)) + up * (ty + 1.6f), Nn, up, T, po + 3f, 0.5f, 0.15f, TracksideArt.Concrete);
+                    aoOn = false;
+                    for (int fc = -1; fc <= 1; fc += 2)
+                        for (int h2 = 0; h2 < 2; h2++)
+                            Panel(A, c + T * (fc * (tl + 0.02f)) + Nn * ((h2 - 0.5f) * (po + 2f)), T * fc, (po + 2f) * 0.5f, ty + 0.1f, ty + 1.0f, TracksideArt.Ad(BoldAds[(h2 + (fc > 0 ? 7 : 2)) % BoldAds.Length]));
+                    aoOn = true;
+                    bn++; overAt.Add(found);
+                    AddFoot(cL, T, tl, 1f, ty + 2.1f); AddFoot(cR, T, tl, 1f, ty + 2.1f); Tall.Add(cL); Tall.Add(cR);
+                    AddSolid(c, Nn, po + 3f, tl, ty, ty + 2.1f, true);
+                    Debug.Log("[Trackside] underpass at " + Mathf.RoundToInt(found * ds));
+                    continue;
+                }
                 const float deckY = 6.0f;
                 for (int sg = -1; sg <= 1; sg += 2)
                 {
