@@ -40,6 +40,7 @@ public partial class GameManager
     // glass: a vertical gradient (cached texture: colours never change) and a hairline
     static readonly Color GlassTop = new Color(0.085f, 0.095f, 0.122f, 0.80f), GlassBot = new Color(0.03f, 0.035f, 0.05f, 0.86f), GlassLine = new Color(1f, 1f, 1f, 0.09f);
     static readonly Color MeLeft = new Color(0.882f, 0.024f, 0f, 0.85f), MeRight = new Color(0.882f, 0.024f, 0f, 0.18f);
+    static readonly Color MateLeft = new Color(0.882f, 0.024f, 0f, 0.38f), MateRight = new Color(0.882f, 0.024f, 0f, 0.06f);
     static readonly Color DimSeg = new Color(1f, 1f, 1f, 0.09f), Hair = new Color(1f, 1f, 1f, 0.07f);
 
     static Texture2D hudTri, icoGear, icoCam, icoBack;
@@ -516,6 +517,32 @@ public partial class GameManager
     static readonly Dictionary<string, float> tagWidths = new Dictionary<string, float>();
     static int tagWidthH;
     // the capped name and its width at size 6.8, made once per name (widths again only when the screen height changes)
+    // the team-mate's row in the tower, worked out once per driver and session kind (IsMate may build a list)
+    readonly DriverProfile[] mateWho = new DriverProfile[40]; readonly bool[] mateIs = new bool[40]; int mateKey = int.MinValue;
+    bool RowMate(int i)
+    {
+        if (i < 0 || i >= mateWho.Length || i >= rivals.Count) return false;
+        int key = (InSeasonRound ? 1000 + (Season.Data != null ? Season.Data.team : -1) : 0) * 100 + QuickTeamNow;
+        if (key != mateKey) { mateKey = key; System.Array.Clear(mateWho, 0, mateWho.Length); }
+        var who = rivals[i].who;
+        if (mateWho[i] != who) { mateWho[i] = who; mateIs[i] = IsMate(who); }
+        return mateIs[i];
+    }
+    // a rival's team (its badge on the name tag), worked out once per driver: TeamIndex builds a list
+    readonly DriverProfile[] tagWho = new DriverProfile[40]; readonly int[] tagTeamIx = new int[40];
+    static Color[] tagInk;
+    int TagTeam(int i, DriverProfile who)
+    {
+        if (i >= tagWho.Length) return -1;
+        if (tagWho[i] != who)
+        {
+            tagWho[i] = who;
+            int t = string.IsNullOrEmpty(who.team) ? -1 : TeamIndex(who);
+            tagTeamIx[i] = t >= 0 && t < Livery.Teams.Length && t < 16 ? t : -1;
+            if (tagInk == null) { tagInk = new Color[Livery.Teams.Length]; for (int c = 0; c < tagInk.Length; c++) tagInk[c] = TeamCard.Accent(c); }
+        }
+        return tagTeamIx[i];
+    }
     string TagName(DriverProfile who, out float width)
     {
         if (tagWidthH != Screen.height) { tagWidths.Clear(); tagWidthH = Screen.height; }
@@ -551,12 +578,15 @@ public partial class GameManager
             if (vp.x < 0.02f || vp.x > 0.98f || vp.y < 0.05f || vp.y > 0.95f) continue;
             var who = rivals[i].who;
             string nm = TagName(who, out float nw);
-            float sc = 0.7f + 0.5f * k, a = Mathf.Clamp01(k * 3f), w = (nw + S(12)) * sc, h = S(13) * sc;
+            int team = TagTeam(i, who);
+            float sc = 0.7f + 0.5f * k, a = Mathf.Clamp01(k * 3f), bw = team >= 0 ? S(12) * sc : 0f, w = (nw + S(12)) * sc + bw, h = S(13) * sc;
             var r = new Rect(Mathf.Round(vp.x * Screen.width - w * 0.5f), Mathf.Round((1f - vp.y) * Screen.height - h), w, h);
             var o = GUI.color; GUI.color = new Color(1f, 1f, 1f, a);
             UiKit.Rect(r, new Color(0.03f, 0.035f, 0.05f, 0.72f), 3f);
             UiKit.Rect(new Rect(r.x, r.y, Mathf.Max(2f, S(2.2f) * sc), h), new Color(who.r, who.g, who.b));
-            TF(new Rect(r.x + S(2.2f) * sc, r.y, r.width - S(2.2f) * sc, r.height), nm, UiKit.Bold, 6.8f * sc, Color.white, TextAnchor.MiddleCenter);
+            // the team's badge before the name (Adi, Dec 19; our own invented badges, Resources/Ui/UiTeams.png: one draw)
+            if (team >= 0) { float bs = h * 0.78f; TeamCard.Badge(new Rect(r.x + S(4.5f) * sc, r.y + (h - bs) * 0.5f, bs, bs), team, tagInk[team]); }
+            TF(new Rect(r.x + S(2.2f) * sc + bw, r.y, r.width - S(2.2f) * sc - bw, r.height), nm, UiKit.Bold, 6.8f * sc, Color.white, TextAnchor.MiddleCenter);
             GUI.color = o;
         }
     }
@@ -642,6 +672,7 @@ public partial class GameManager
         bool me = e == 0;
         var row = new Rect(x + S(1), y, w - S(2), rh);
         if (me) UiKit.Gradient(row, MeLeft, MeRight, 0f, true);
+        else if (RowMate(e - 1)) UiKit.Gradient(row, MateLeft, MateRight, 0f, true); // the team-mate: the same glow, softer (Adi, Dec 19)
         float fx = rowFx[e];
         if (fx > 0.01f) UiKit.Rect(row, new Color(HudGreen.r, HudGreen.g, HudGreen.b, 0.38f * fx));
         else if (fx < -0.01f) UiKit.Rect(row, new Color(HudRed.r, HudRed.g, HudRed.b, -0.38f * fx));
