@@ -63,7 +63,7 @@ public sealed partial class MenuUI
     readonly string[] mapNames; readonly int playgroundIdx; readonly int[] rivalCounts; readonly string[] diffNames;
     readonly MapPreview[] previews; readonly double[] lengths;   // per circuit, built when first needed
     int loadShownFrame = -1, loadTickFrame = -1; float loadT = -1f;
-    const float LoadOutAt = 2f * RggLogo.LapSecs;   // the logo's two laps, then the circuit is built under the page (SessionFade lifts it in the race)
+    const float LoadOutAt = 0.3f;   // the page settles, then the circuit is built under it a piece a frame while the logo laps on (Adi, Dec 19: "the animation should continue till the race is ready"; it played two laps first while the build froze it). SessionFade lifts it in the race
 
     // ---- per-circuit text, built once
     sealed class CardInfo { public string upper, name, number, country, eyebrow, corners, pole, length = "—"; }
