@@ -79,6 +79,7 @@ inline half3 F2GradeAdd(half3 c) { return c * _GradeTint.rgb * min(_GradeExposur
 float4 _F2HazeSun;
 half4  _F2HazeCol;
 float4 _F2HazeP;
+float  _F2HazeAlt; // camera height over the ground under it (Sky.LateUpdate; 0 = not set)
 
 #if defined(FOG_LINEAR) || defined(FOG_EXP) || defined(FOG_EXP2)
 float4 F2Haze(float4 clip)
@@ -90,8 +91,14 @@ float4 F2Haze(float4 clip)
     float d = length(pv);
     float3 wd = mul(pv, (float3x3)UNITY_MATRIX_V) / max(d, 1e-3);
     float s = saturate(dot(wd, _F2HazeSun.xyz)); s *= s; s *= s; s *= s; s *= _F2HazeSun.w;
-    float rel = max(wd.y * d * 0.5 + 3.0, 0.0);            // mid-ray height above the track (camera is ~3 m up)
+    float alt = max(_F2HazeAlt, 3.0);                       // camera height over its ground (~3 m when driving)
+    float rel = max(wd.y * d * 0.5 + alt, 0.0);            // mid-ray height above the ground
     float amt = (1.0 - exp2(-d * _F2HazeP.x)) * exp2(-rel * _F2HazeP.y) * _F2HazeP.z * (1.0 + s);
+    // from the air (TV / aerial cameras 20-200 m up) the view looks down through the thin top of the haze layer: haze
+    // and fog thin out with the camera's height, so the map below stays visible (Adi, Dec 19: "the whole map was white")
+    float thin = exp2(-max(alt - 6.0, 0.0) / 30.0);
+    amt *= 0.35 + 0.65 * thin;
+    keep = 1.0 - (1.0 - keep) * (0.4 + 0.6 * thin);
     return float4(lerp(unity_FogColor.rgb, _F2HazeCol.rgb, s), keep * (1.0 - saturate(amt)));
 }
 #undef UNITY_FOG_COORDS

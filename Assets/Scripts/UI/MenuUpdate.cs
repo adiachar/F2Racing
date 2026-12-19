@@ -70,7 +70,7 @@ public sealed partial class MenuUI
         float h = U(30), cy = f.safe.y + U(28), size = 9.5f;
         float w = UiKit.Width(updLabel, UiKit.HeavyItalic, size) + U(40) + UiKit.SlantW(h);
         float xr = UiKit.DownloadsLeft(f) - U(10);
-        if (xr - w < f.x0 + RggLogo.SymbolWidth(U(21f)) + U(12)) return;   // no room (a narrow screen): the Downloads page still has it
+        if (xr - w < f.x0 + UiKit.BrandWidth() + U(12)) return;   // no room (a narrow screen): the Downloads page still has it
         var r = new Rect(xr - w, cy - h * 0.5f, w, h);
         bool hit = UiKit.Press(r, true, out float pd);
         if (Event.current.type == EventType.Repaint)
