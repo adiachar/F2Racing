@@ -919,6 +919,33 @@ if (args.Length > 0 && args[0] == "deadtyre")
     return;
 }
 
+if (args.Length > 0 && args[0] == "inputcost")
+{
+    // Adi, Dec 19 (zero cost or lower): time per call of the easy-driving and launch input helpers the game runs once a
+    // frame (PlayerThrottle.EaseGas / EasyLimit / Easy / EaseBrake, PlayerSteer.EasyCurve, LaunchControl.Throttle) and,
+    // for scale, PlayerSteer.Grip (once a physics step) and one FormulaCar.Step. GC bytes over the loop must be 0.
+    var c = CarConfig.ForClass(0); c.clA *= 0.36; c.clAX *= 0.36; var car = new FormulaCar(c) { vx = 40 }; car.standingStart = false; car.gear = 3;
+    for (int i = 0; i < 480; i++) car.Step(new CarInput(0.2, 0.5, 0), H);
+    var hands = new PlayerSteer.Hands(); var st = LaunchControl.Begin(0.9f, TcMode.High, true);
+    const int N = 2000000; double sink = 0; float g = 0, b = 0;
+    var sw = System.Diagnostics.Stopwatch.StartNew(); long gc0 = GC.GetAllocatedBytesForCurrentThread();
+    for (int i = 0; i < N; i++)
+    {
+        float x = (i & 1023) * (1f / 1024);
+        g = PlayerThrottle.EaseGas(g, PlayerThrottle.Easy(Math.Min(x, PlayerThrottle.EasyLimit(40 + x, 41)), car.alphaR), 1f / 120);
+        b = PlayerThrottle.EaseBrake(b, 1 - x, 1f / 120);
+        sink += PlayerSteer.EasyCurve(x - 0.5) + LaunchControl.Throttle(st, x, x, out bool off) + (off ? 1 : 0);
+    }
+    double helpers = sw.Elapsed.TotalMilliseconds * 1e6 / N; long gc1 = GC.GetAllocatedBytesForCurrentThread();
+    sw.Restart(); for (int i = 0; i < N / 10; i++) sink += PlayerSteer.Grip(car, (i & 1023) * (1.0 / 1024) - 0.5, hands, H);
+    double grip = sw.Elapsed.TotalMilliseconds * 1e6 / (N / 10);
+    sw.Restart(); for (int i = 0; i < 20000; i++) car.Step(new CarInput(0.1, 0.5, 0), H);
+    double step = sw.Elapsed.TotalMilliseconds * 1e6 / 20000;
+    Console.WriteLine($"  easy + launch helpers, all of them once: {helpers:F1} ns per frame ({helpers / 8.33e6 * 100:F5} % of an 8.33 ms frame), {gc1 - gc0} bytes allocated");
+    Console.WriteLine($"  for scale: PlayerSteer.Grip {grip:F1} ns per physics step, FormulaCar.Step {step:F0} ns (sink {sink % 1:F3}, {g + b:F2})");
+    return;
+}
+
 if (args.Length > 0 && args[0] == "thumbg")
 {
     // Adi, Dec 19 ("in the easy mode the car is not turning"): lateral g and time to 90 % for a part thumb held at a steady
