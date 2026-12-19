@@ -520,6 +520,7 @@ public class DebugShots : MonoBehaviour
         if (shotExp > 0) { VideoExport.Dry = true; VideoExport.ShotW = GetInt(q, "vw", 0); } // (the Download button and saving without a phone's encoder; vw: the video's width)
         string menuPage = Get(q, "menu", "").ToLowerInvariant();
         if (menuPage == "helmet") { MenuUI.ShotHelmetFlag = true; menuPage = "driver"; }
+        if (menuPage == "badges") { MenuUI.ShotBadgesFlag = true; menuPage = "driver"; } // (the Badges page, MenuBadges.cs)
         if (menuPage == "welcome" || menuPage == "custom") { MenuUI.ShotFirst = menuPage == "welcome" ? 1 : 2; MenuUI.ShotCustCat = GetInt(q, "custcat", 0); menuPage = "home"; } // first-launch pages (MenuWelcome / MenuCustomize) // (the Helmet page: PlayerHelmet.cs)
         if (menuPage == "home" || menuPage == "driver" || menuPage == "setup" || menuPage == "settings" || menuPage == "mode" || menuPage == "circuit"
             || menuPage == "loading" || menuPage == "season" || menuPage == "quali" || menuPage == "mp" || menuPage == "skills" || menuPage == "guide")
