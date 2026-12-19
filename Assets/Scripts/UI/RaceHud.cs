@@ -562,7 +562,7 @@ public partial class GameManager
         if (mateWho[i] != who) { mateWho[i] = who; mateIs[i] = IsMate(who); }
         return mateIs[i];
     }
-    // a rival's team (its badge on the name tag), worked out once per driver: TeamIndex builds a list
+    // a rival's team (its badge on the name tag), worked out once per driver
     readonly DriverProfile[] tagWho = new DriverProfile[40]; readonly int[] tagTeamIx = new int[40];
     static Color[] tagInk;
     int TagTeam(int i, DriverProfile who)
@@ -571,8 +571,9 @@ public partial class GameManager
         if (tagWho[i] != who)
         {
             tagWho[i] = who;
-            int t = string.IsNullOrEmpty(who.team) ? -1 : TeamIndex(who);
-            tagTeamIx[i] = t >= 0 && t < Livery.Teams.Length && t < 16 ? t : -1;
+            int t = -1; // the team by name: a driver of no rival team (the quick race's own colours) gets no badge
+            if (!string.IsNullOrEmpty(who.team)) for (int c = 0; c < Livery.Teams.Length && c < 16; c++) if (Livery.Teams[c].name == who.team) { t = c; break; }
+            tagTeamIx[i] = t;
             if (tagInk == null) { tagInk = new Color[Livery.Teams.Length]; for (int c = 0; c < tagInk.Length; c++) tagInk[c] = TeamCard.Accent(c); }
         }
         return tagTeamIx[i];
