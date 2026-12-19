@@ -597,9 +597,10 @@ public partial class GameManager
         string raw = string.IsNullOrEmpty(who.name) ? Code(who) : who.name;
         if (!tagNames.TryGetValue(raw, out var s))
         {
-            s = raw.Trim();
-            if (s.Length > TagMax) s = s.Substring(0, TagMax - 1).TrimEnd() + "\u2026"; // past the cap: cut with "…" (the multiplayer name cap is 16 too)
-            s = s.ToUpperInvariant();
+            // the first name too (Adi, Dec 19: "why does every name have some letter . before it"): "Santiago Paredes"; simple
+            // first and last names only (Adi: "not complicated with second or third names");
+            // past 16 letters "F. Last", still longer cut (the grid run's names, PreRace.cs)
+            s = PreRace.TagName(PreRace.FullName(raw)).ToUpperInvariant();
             tagNames[raw] = s;
         }
         if (!tagWidths.TryGetValue(raw, out width)) { width = UiKit.Width(s, UiKit.Bold, 6.8f); tagWidths[raw] = width; }
@@ -729,7 +730,8 @@ public partial class GameManager
         UiKit.Rect(new Rect(x + S(19), y + S(3.5f), S(2.2f), rh - S(7)), team); // (a 2 px bar: square = the plain draw path)
         // the team's badge after the colour bar (Adi, Dec 19: "team logo with the driver's name")
         int tm = me ? MyTeam() : TagTeam(e - 1, rivals[e - 1].who);
-        if (me && tm < 0) tm = TeamCard.Own; // your own colours: the MY TEAM badge (Adi, Dec 19: "my team logo also")
+        if (!me && RowMate(e - 1)) tm = MyTeam(); // your team-mate wears your badge (Adi, Dec 19)
+        if ((me || RowMate(e - 1)) && tm < 0) tm = TeamCard.Own; // your own colours: the MY TEAM badge (Adi, Dec 19: "my team logo also")
         if (tm >= 0) { float bs = rh - S(4); TeamCard.Badge(new Rect(x + S(23.5f), y + (rh - bs) * 0.5f, bs, bs), tm, me ? Color.white : tagInk[tm]); }
         float cx = tm >= 0 ? x + S(36) : x + S(25);
         // the full name, up to 16 letters (Adi, Dec 19; the name tags' cached upper-case names, "…" past the cap)
