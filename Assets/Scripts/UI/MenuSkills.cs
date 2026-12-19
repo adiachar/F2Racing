@@ -88,17 +88,14 @@ public sealed partial class MenuUI
     }
 
     internal void ShotSkills() { page = Page.Skills; }
-    // Home's way in: a chip under Daily challenges
+    // Home's way in: a slim chip under Daily challenges (two draws: the low-end gate counts Home's draw calls)
+    const string SkillsChipText = "DRIVING SCHOOL  \u203a";
     bool SkillsChip(Rect r)
     {
         bool hit = UiKit.Press(r, true, out float pd);
         UiKit.Slant(r, Color.Lerp(UiKit.Chip, UiKit.ChipHi, pd));
-        float sk = UiKit.SlantW(r.height), x = r.x + sk + U(12);
-        UiKit.Kicker(new Rect(x, r.y, U(44), r.height), "Learn", UiKit.InkSub, 8.2f);
-        float rx = r.xMax - sk - U(14);
-        UiKit.Icon(new Rect(rx - U(10), r.center.y - U(5), U(10), U(10)), UiKit.IconNext, UiKit.InkSub);
-        float lx = x + U(46), lw = rx - U(16) - lx;
-        if (lw > U(20)) UiKit.Text(new Rect(lx, r.y, lw, r.height), "Driving school", UiKit.HeavyItalic, UiKit.Fit("Driving school", UiKit.HeavyItalic, 11f, lw, 7.5f), UiKit.Fg);
+        float sk = UiKit.SlantW(r.height), lx = r.x + sk + U(12), lw = r.width - 2f * sk - U(24);
+        UiKit.Text(new Rect(lx, r.y, lw, r.height), SkillsChipText, UiKit.HeavyItalic, UiKit.Fit(SkillsChipText, UiKit.HeavyItalic, 10f, lw, 7f), UiKit.InkSoft);
         return hit;
     }
 
