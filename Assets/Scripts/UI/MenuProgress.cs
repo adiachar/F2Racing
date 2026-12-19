@@ -138,6 +138,7 @@ public sealed partial class MenuUI
     {
         page = Page.Results; navDir = 1; GUIUtility.keyboardControl = 0;
         reveal = withReveal && MenuProfile.Last != null && results != null && results.Length > 0;
+        unlockN = 0; unlockI = 0;
         revealAt = Time.unscaledTime; revealFixed = -1f;
         if (reveal) PrepareReveal();
     }
@@ -423,7 +424,7 @@ public sealed partial class MenuUI
             if (rc < rvDone) { if (revealFixed >= 0f) revealFixed = rvDone; else revealAt = Time.unscaledTime - rvDone; }
             else go = true;
         }
-        if (go) { reveal = false; GUIUtility.hotControl = 0; }
+        if (go) { reveal = false; GUIUtility.hotControl = 0; StartUnlocks(); }
         return ch;
     }
 
