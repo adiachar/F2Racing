@@ -677,7 +677,7 @@ public static class TracksideArt
         Color32[] reds = { new Color32(225, 30, 35, 255), new Color32(190, 20, 30, 255), new Color32(240, 70, 60, 255) };
         Color32[] skin = { new Color32(236, 196, 160, 255), new Color32(214, 164, 124, 255), new Color32(168, 116, 80, 255), new Color32(110, 74, 50, 255), new Color32(80, 54, 40, 255) };
         Color32[] hair = { new Color32(30, 24, 20, 255), new Color32(70, 46, 28, 255), new Color32(150, 110, 60, 255), new Color32(210, 190, 140, 255), new Color32(120, 120, 120, 255) };
-        float[] fill = { 0.9f, 0.9f, 0.82f, 0.55f };
+        float[] fill = { 0.97f, 0.97f, 0.94f, 0.72f }; // Adi (Dec 19, RR3): full stands (was 0.9, 0.9, 0.82, 0.55)
         var px = new Color32[W * H];
         int nDown, nUp; var ppl = CrowdPeople(out nDown, out nUp);
         FormulaSim.Par.For(0, H, y =>
