@@ -130,6 +130,7 @@ public sealed partial class MenuUI
         var card = UiKit.Slide(new Rect(x1 - U(6) - rw, y0 + U(72), rw, U(154)), e1, 34f);
         if (RankedCard(card)) MpMenu.OpenRanked();   // (Dec 13: Ranked takes the next-race card's place; the track is TrackLine above RACE)
         if (ChallengeChip(UiKit.Slide(new Rect(card.x, card.yMax + U(8), card.width, U(38)), e1, 34f))) GoPage(Page.Challenges);
+        if (SkillsChip(UiKit.Slide(new Rect(card.x - U(3), card.yMax + U(51), card.width, U(26)), e1, 34f))) GoPage(Page.Skills);   // (Adi, Dec 19: the driving school, MenuSkills.cs)
         UiKit.PopAlpha();
 
         // ---- the driver in the middle of the empty space (Adi, Dec 10: "slightly to the right"): between where the block's
