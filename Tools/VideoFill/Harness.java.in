@@ -1,0 +1,80 @@
+import java.nio.ByteBuffer;
+import java.util.Random;
+
+// Tests RaceExport's frame copy (fill) against the plane layouts Android's MediaCodec gives an encoder's input Image:
+// each plane is a slice of the codec's buffer that ends at the plane's last pixel (MediaCodec.MediaImage), so an NV12
+// U plane's view stops one byte before the last V.
+public class Harness
+{
+    static class Image
+    {
+        Plane[] planes;
+        Plane[] getPlanes() { return planes; }
+        static class Plane { ByteBuffer b; int rs, ps; ByteBuffer getBuffer() { return b; } int getRowStride() { return rs; } int getPixelStride() { return ps; } }
+    }
+    static ByteBuffer buf; static int w, h, chroma = -1;
+
+//FILL
+
+    static ByteBuffer slice(ByteBuffer all, int off, int rows, int rs, int cols, int ps)
+    {
+        ByteBuffer d = all.duplicate(); d.position(off); d.limit(off + 1 + (rows - 1) * rs + (cols - 1) * ps); return d.slice();
+    }
+    static Image.Plane plane(ByteBuffer b, int rs, int ps) { Image.Plane p = new Image.Plane(); p.b = b; p.rs = rs; p.ps = ps; return p; }
+
+    // kind: nv12 | nv21 | i420; yr / cr: row strides (>= w, >= the chroma row's bytes); slice: rows reserved for luma
+    static String run(String kind, int W, int H, int yr, int cr, int slice, boolean direct)
+    {
+        w = W; h = H; chroma = -1;
+        int cw = w / 2, ch = h / 2;
+        Random rnd = new Random(W * 31 + H);
+        buf = direct ? ByteBuffer.allocateDirect(w * h * 3 / 2) : ByteBuffer.allocate(w * h * 3 / 2);
+        byte[] src = new byte[w * h * 3 / 2]; rnd.nextBytes(src); buf.put(src); buf.clear();
+        int total = yr * slice + cr * ch * (kind.equals("i420") ? 2 : 1) + 64;
+        ByteBuffer all = ByteBuffer.allocateDirect(total);
+        Image img = new Image();
+        Image.Plane yp = plane(slice(all, 0, h, yr, w, 1), yr, 1);
+        int c0 = yr * slice;
+        if (kind.equals("i420"))
+            img.planes = new Image.Plane[] { yp, plane(slice(all, c0, ch, cr, cw, 1), cr, 1), plane(slice(all, c0 + cr * ch, ch, cr, cw, 1), cr, 1) };
+        else if (kind.equals("nv12"))
+            img.planes = new Image.Plane[] { yp, plane(slice(all, c0, ch, cr, cw, 2), cr, 2), plane(slice(all, c0 + 1, ch, cr, cw, 2), cr, 2) };
+        else
+            img.planes = new Image.Plane[] { yp, plane(slice(all, c0 + 1, ch, cr, cw, 2), cr, 2), plane(slice(all, c0, ch, cr, cw, 2), cr, 2) };
+        try { for (int f = 0; f < 3; f++) fill(img); } // (three frames: the buffer's position and limit carried between them)
+        catch (Exception e) { return "EXCEPTION " + e; }
+        // check every byte where the encoder reads it
+        int bad = 0; int base = w * h;
+        for (int r = 0; r < h; r++) for (int c = 0; c < w; c++) if (all.get(r * yr + c) != src[r * w + c]) bad++;
+        for (int r = 0; r < ch; r++) for (int c = 0; c < cw; c++)
+        {
+            byte u = src[base + r * w + 2 * c], v = src[base + r * w + 2 * c + 1];
+            int ui, vi;
+            if (kind.equals("i420")) { ui = c0 + r * cr + c; vi = c0 + cr * ch + r * cr + c; }
+            else if (kind.equals("nv12")) { ui = c0 + r * cr + 2 * c; vi = ui + 1; }
+            else { vi = c0 + r * cr + 2 * c; ui = vi + 1; }
+            if (all.get(ui) != u) bad++;
+            if (all.get(vi) != v) bad++;
+        }
+        return bad == 0 ? "OK" : "WRONG " + bad + " bytes";
+    }
+
+    public static void main(String[] a)
+    {
+        int fails = 0;
+        int[][] sizes = { { 1920, 864 }, { 1280, 576 }, { 1920, 1080 } };
+        for (int[] s : sizes)
+            for (String k : new String[] { "nv12", "nv21", "i420" })
+                for (int pad = 0; pad < 2; pad++)
+                {
+                    int W = s[0], H = s[1];
+                    int yr = pad == 0 ? W : W + 128, cr = k.equals("i420") ? (pad == 0 ? W / 2 : W / 2 + 64) : yr;
+                    int slice = pad == 0 ? H : (H + 31) / 32 * 32 + 16;
+                    String r = run(k, W, H, yr, cr, slice, pad == 1);
+                    System.out.println(String.format("%-5s %4dx%-4d stride %4d  %s", k, W, H, yr, r));
+                    if (!r.equals("OK")) fails++;
+                }
+        System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
+        System.exit(fails == 0 ? 0 : 1);
+    }
+}

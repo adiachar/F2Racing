@@ -41,6 +41,7 @@ Shader "F2/Road"
         _Loops ("Timing loops: pitch (m), sector 1 end (m), sector 2 end (m), street circuit (1/0)", Vector) = (100000, -1000, -1000, 0)
         _SunDir ("Towards the sun", Vector) = (0, 1, 0, 0)
         _SunCol ("Sun sheen colour", Color) = (1, 0.95, 0.86, 1)
+        _Look ("Grain gain, cluster gain (RoadLook)", Vector) = (0.6, 0.45, 0, 0)
         _Wear ("Wear per circuit: repair patches, rubber, sealed cracks, off-line dust (0..1)", Vector) = (0.5, 1, 0.5, 0.5)
     }
 

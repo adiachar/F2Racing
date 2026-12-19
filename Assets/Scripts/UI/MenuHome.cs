@@ -67,6 +67,9 @@ public sealed partial class MenuUI
         }
         else
         {
+            // (Dec 18) the Test track is out of the pickers but stays the light world the menus boot on: Home shows the
+            // first open circuit instead, which the Play page also switches to
+            if (Retired(map)) { if (mapOrder == null) BuildOrder(); map = mapOrder[0]; }
             var c = cards[Mathf.Clamp(map, 0, cards.Length - 1)];
             homeMap = map != playgroundIdx ? map : -1;
             homeName = c.upper;
@@ -90,6 +93,7 @@ public sealed partial class MenuUI
     {
         // no page fill: the studio camera clears to the page colour, the backdrop and the driver stand in the middle
         var f = Masthead(UiKit.NavPlay);
+        UpdateButton(f);   // (only when a newer build is out: MenuUpdate.cs)
         HomeStrings(map);
         if (homeT0 < 0f) homeT0 = Time.unscaledTime;
         if (Time.unscaledTime - homeT0 < 2f) UiKit.Busy(0.1f);
@@ -127,6 +131,7 @@ public sealed partial class MenuUI
         var card = UiKit.Slide(new Rect(x1 - U(6) - rw, y0 + U(72), rw, U(154)), e1, 34f);
         if (RankedCard(card)) MpMenu.OpenRanked();   // (Dec 13: Ranked takes the next-race card's place; the track is TrackLine above RACE)
         if (ChallengeChip(UiKit.Slide(new Rect(card.x, card.yMax + U(8), card.width, U(38)), e1, 34f))) GoPage(Page.Challenges);
+        if (SkillsChip(UiKit.Slide(new Rect(card.x - U(3), card.yMax + U(51), card.width, U(26)), e1, 34f))) GoPage(Page.Skills);   // (Adi, Dec 19: the driving school, MenuSkills.cs)
         UiKit.PopAlpha();
 
         // ---- the driver in the middle of the empty space (Adi, Dec 10: "slightly to the right"): between where the block's

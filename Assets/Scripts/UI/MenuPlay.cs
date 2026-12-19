@@ -57,6 +57,7 @@ public sealed partial class MenuUI
         var f = Masthead(UiKit.NavPlay);
         bool champ = mode == ModeChampionship;
         if (champ && step > StepSetup) step = StepSetup;   // (the career has no Car & team step: its contract page)
+        if (!champ && (Retired(map) || (step > StepCircuit && MapLocked(map)))) { if (mapOrder == null) BuildOrder(); map = mapOrder[0]; } // a removed or locked circuit never starts
         menuCls = cls;
         StepIndicator(f.x0, f.top - U(10), champ);
 
@@ -76,7 +77,7 @@ public sealed partial class MenuUI
         else
         {
             string nx = step == StepMode ? (champ ? "Setup" : "Choose circuit") : step == StepCircuit ? "Setup" : "Car & team";
-            if (UiKit.BlackButton(NextRect(f, nx), nx)) GoPlay(step == StepMode && champ ? StepSetup : step + 1, 1);
+            if (UiKit.BlackButton(NextRect(f, nx), nx, 16f, !(step == StepCircuit && MapLocked(map)))) GoPlay(step == StepMode && champ ? StepSetup : step + 1, 1);
             // Practice: a wide strip between Back and the next step (the four cards keep their width)
             if (step == StepMode)
             {
@@ -269,17 +270,35 @@ public sealed partial class MenuUI
     // Left: the circuit (type, the name once as the title, country) and its data chips. Right: the big track map with
     // < and > beside it, a tap on the map = the next circuit, a swipe = next / previous; page dots under it.
     float mapPressX;
-    int[] mapOrder; int realCount;   // the cycle: the real circuits first (one dot each), then test track(s) and playground
+    int[] mapOrder; int realCount;
+    static readonly int LockGlyph = UiKit.GlyphIndex("lockc");   // the cycle: the real circuits first (one dot each), then test track(s) and playground
 
     void BuildOrder()
     {
-        int n = mapNames.Length;
-        mapOrder = new int[n]; int k = 0;
-        for (int i = 0; i < n; i++) if (i != playgroundIdx && i < Circuits.All.Length && Circuits.All[i].style != CircuitStyle.Test) mapOrder[k++] = i;
+        int n = mapNames.Length, m = 0;
+        for (int i = 0; i < n; i++) if (!Retired(i)) m++;
+        mapOrder = new int[m]; int k = 0;
+        for (int i = 0; i < n; i++) if (i != playgroundIdx && i < Circuits.All.Length && !Retired(i) && Circuits.All[i].style != CircuitStyle.Test) mapOrder[k++] = i;
         realCount = k;
-        for (int i = 0; i < n; i++) if (i != playgroundIdx && (i >= Circuits.All.Length || Circuits.All[i].style == CircuitStyle.Test)) mapOrder[k++] = i;
+        for (int i = 0; i < n; i++) if (i != playgroundIdx && !Retired(i) && (i >= Circuits.All.Length || Circuits.All[i].style == CircuitStyle.Test)) mapOrder[k++] = i;
         if (playgroundIdx >= 0 && playgroundIdx < n) mapOrder[k++] = playgroundIdx;
     }
+    // (Adi, Dec 18) map locks: below level 5 only the first 3 circuits of the cycle can be raced (the playground stays open);
+    // the others show, dimmed, with a padlock. Read when the Play page opens (GoPlay), not per frame.
+    public const int OpenMaps = 3, MapUnlockLevel = 5;   // (Dec 18: Greenwood, Parkside and Airfield, next in line and light on low-end phones, in Marina's place; Adi OK'd)
+    bool mapsLocked;
+    static readonly string MapLockText = "UNLOCKS AT LEVEL " + MapUnlockLevel;
+    void ReadMapLocks() { MenuProfile.Load(); mapsLocked = Progression.LevelOf(MenuProfile.Xp) < MapUnlockLevel; }
+    bool MapLocked(int m)
+    {
+        if (!mapsLocked || m == playgroundIdx) return false;
+        if (mapOrder == null) BuildOrder();
+        return System.Array.IndexOf(mapOrder, m) >= OpenMaps;
+    }
+    // (Adi, Dec 18: "remove the test track, we don't need that") circuits no player sees: the old Test track and any
+    // test-style circuit. They stay in Circuits.All (its order is the AI tuning table's and the saves'), only unlisted.
+    // (Adi, Dec 18: "I want that marina track to be deleted - it is not good") Marina (id monaco) is retired the same way.
+    public static bool Retired(int i) => i >= 0 && i < Circuits.All.Length && (Circuits.All[i].id == "test" || Circuits.All[i].id == "monaco" || Circuits.All[i].style == CircuitStyle.Test);
     int MapStep(int map, int d)
     {
         int n = mapOrder.Length, pos = System.Array.IndexOf(mapOrder, map);
@@ -355,8 +374,20 @@ public sealed partial class MenuUI
         float e5 = UiKit.Enter(KeyCircuit, 4, 0.04f, 0.6f);
         UiKit.PushAlpha(e5 * (0.35f + 0.65f * mt));
         var mr = UiKit.Slide(UiKit.Scale(mapR, 0.96f + 0.04f * mt), mt, 16f * mapDir);
+        bool locked = MapLocked(map);
+        if (locked) UiKit.PushAlpha(0.3f);
         if (pv != null) DrawMap(mr, pv, true);
         else if (pg) DrawTestArea(mr);
+        if (locked)
+        {
+            UiKit.PopAlpha();
+            // the padlock in a dark round plate, the level under it
+            float ps = U(54), lcx = mr.center.x, lcy = mr.center.y - U(12);
+            UiKit.Rect(new Rect(lcx - ps * 0.5f, lcy - ps * 0.5f, ps, ps), UiKit.Chip, 999f);
+            UiKit.Glyph(new Rect(lcx - ps * 0.3f, lcy - ps * 0.3f, ps * 0.6f, ps * 0.6f), LockGlyph, UiKit.Fg);
+            float lw = UiKit.StampWidth(MapLockText, 9.5f) + U(10);
+            UiKit.Stamp(new Rect(lcx - lw * 0.5f, lcy + ps * 0.5f + U(10), lw, U(20)), MapLockText, UiKit.Chip, UiKit.Fg, 9.5f);
+        }
         UiKit.PopAlpha();
 
         // ---- page ticks: a slanted tick per real circuit, then a small square for the test track / playground
@@ -366,6 +397,7 @@ public sealed partial class MenuUI
         {
             bool on = mapOrder[k] == map;
             var col = on ? UiKit.Team : UiKit.PaperTrack;
+            if (!on && mapsLocked && k >= OpenMaps && mapOrder[k] != playgroundIdx) col.a *= 0.45f;
             float x = dx + k * dg + (k >= realCount ? U(8) : 0f);
             if (k < realCount) UiKit.Slant(new Rect(x - U(5), dy - U(3), U(10), U(6)), col);
             else { float h = on ? U(3f) : U(2.5f); UiKit.Rect(new Rect(x - h, dy - h, 2f * h, 2f * h), on ? UiKit.Fg : UiKit.PaperTrack); }

@@ -92,7 +92,7 @@ class Sock {
     state(test, ms, from) { return this.next(m => m.op === 100 && (!test || test(m.body)), ms, from); }
     close() { this.ws.close(); }
 }
-const OP = { READY: 1, GHOST: 2, CHAT: 3, KICK: 4, START: 5, FINISH: 6, AGAIN: 7, PING: 8, CAR: 9, STATE: 100, LINE: 101, HISTORY: 102, NOTE: 103, GO: 104, PONG: 108 };
+const OP = { LOADED: 10, RETIME: 109, READY: 1, GHOST: 2, CHAT: 3, KICK: 4, START: 5, FINISH: 6, AGAIN: 7, PING: 8, CAR: 9, STATE: 100, LINE: 101, HISTORY: 102, NOTE: 103, GO: 104, PONG: 108 };
 const seat = (st, who) => st.seats.find(s => s.id === who.pid);
 
 const bots = [];
@@ -150,6 +150,13 @@ async function race(who, fin, label) {
     socks[0].send(OP.START, {});
     const go = await socks[0].next(m => m.op === OP.GO, 20000);
     ok(label + " goes by itself", !!go, null);
+    // every phone loads the track (op 10): the room brings the lights forward to 10 s from then (op 109)
+    ok(label + " lights wait for loading", go && go.body.at - Date.now() > 30000, go && go.body.at - Date.now());
+    const mk = socks[0].mark();
+    for (const s of socks) s.send(OP.LOADED, {});
+    const rt = await socks[0].next(m => m.op === OP.RETIME, 3000, mk);
+    ok(label + " lights 10 s after all loaded", rt && rt.body.at - Date.now() > 8000 && rt.body.at - Date.now() <= 10500, rt && rt.body.at - Date.now());
+    if (rt) go.body.at = rt.body.at;
     // the lights go out at go.body.at; then each car streams the whole distance (5 laps) and reports its finish in
     // the order asked (the room times it by its own clock; "cheat": a finish with no laps streamed)
     await sleep(Math.max(0, go.body.at - Date.now()) + 300);

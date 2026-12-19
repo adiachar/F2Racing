@@ -53,6 +53,22 @@ public static class Mp
         }
     }
 
+    // a fingerprint of every circuit's outline, heights and grid (FNV-1a over their numbers): two builds whose tracks
+    // differ get different room versions (MpRoomsNet.Version). Worked out once, when the rooms are first made.
+    internal static int CircuitsPrint()
+    {
+        uint h = 2166136261;
+        void Num(double v) { long b = BitConverter.DoubleToInt64Bits(v); for (int k = 0; k < 8; k++) { h ^= (uint)(b & 0xff); h *= 16777619; b >>= 8; } }
+        void Arr(double[,] a) { if (a == null) { Num(-1); return; } Num(a.GetLength(0)); Num(a.GetLength(1)); foreach (double v in a) Num(v); }
+        foreach (var c in FormulaSim.Circuits.All)
+        {
+            foreach (char ch in c.id + "|" + c.name) { h ^= ch; h *= 16777619; }
+            Num(c.width); Num(c.gridOffset); Num(c.startAt); Num(c.layout); Num(c.pitSide);
+            Num(c.curveSigma); Arr(c.lonlat); Arr(c.metric); Arr(c.elev); Arr(c.bank); Arr(c.curveFit);
+        }
+        return (int)(h & 0x7fffffff);
+    }
+
     static IMpRooms MakeRooms()
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -63,6 +79,7 @@ public static class Mp
         var rt = new MpRealtime(acc.Client, () => new MpWebSocket());
         tick.Realtime = rt;
         var net = new MpRoomsNet(acc, rt);
+        MpRoomsNet.Version = MpRoomsNet.Proto * 1000000 + CircuitsPrint() % 1000000;   // same tracks, same rooms
         net.TrackNameOf = i => i >= 0 && i < FormulaSim.Circuits.All.Length ? FormulaSim.Circuits.All[i].name : "";
         net.QuickTrack = QuickTrack;
         net.HideOnline = () => HideOnline;
@@ -76,9 +93,9 @@ public static class Mp
     {
         var all = FormulaSim.Circuits.All;
         int n = 0;
-        for (int i = 0; i < all.Length; i++) if (all[i].style != FormulaSim.CircuitStyle.Test) n++;
+        for (int i = 0; i < all.Length; i++) if (!MenuUI.Retired(i)) n++;
         int k = UnityEngine.Random.Range(0, Mathf.Max(1, n));
-        for (int i = 0; i < all.Length; i++) if (all[i].style != FormulaSim.CircuitStyle.Test && k-- == 0) return i;
+        for (int i = 0; i < all.Length; i++) if (!MenuUI.Retired(i) && k-- == 0) return i;
         return 0;
     }
 

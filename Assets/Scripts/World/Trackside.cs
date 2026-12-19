@@ -2246,7 +2246,8 @@ public static class Trackside
         var overAt = new List<int> { 0 }; // what already spans the track: the start gantry, then the bridges (the ad gantries keep their distance)
         if (!low)
         {
-            float[] want2 = monza ? new[] { 520f, 2650f, 4650f } : new[] { (float)t.length * 0.3f, (float)t.length * 0.65f };
+            float[] want2 = monza ? new[] { 1567f, 3567f } :   // (Parkside, Dec 18: the shorter lap)
+            new[] { (float)t.length * 0.3f, (float)t.length * 0.65f };
             int bn = 0;
             foreach (float sw2 in want2)
             {
@@ -2911,7 +2912,7 @@ public static class Trackside
         //    ends in a ruler-straight line against the grass.
         if (monza && t.runL != null)
         {
-            float[,] zones = { { 790, 1070, 0 }, { 2030, 2270, 0 }, { 3850, 4200, 0 }, { 5050, 5430, 1 } }; // m along the lap, side (0 both, 1 left)
+            float[,] zones = { { 947, 1187, 0 }, { 2767, 3117, 0 }, { 3967, 4347, 1 } }; // m along the lap, side (0 both, 1 left) (Parkside, Dec 18: the shorter lap)
             int st = Mathf.Max(1, Mathf.RoundToInt(4f / ds));
             float Tone(Vector3 q) => 0.93f + 0.1f * Mathf.PerlinNoise(q.x * 0.055f + 31.7f, q.z * 0.055f + 7.9f);
             for (int zn = 0; zn < zones.GetLength(0); zn++)

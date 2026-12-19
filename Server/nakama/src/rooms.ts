@@ -14,6 +14,12 @@ const ROOM_KICK_BAN_S = 600;          // a removed player can't come back for 10
 const ROOM_RESULTS_S = 90;            // results stay up this long, then the room goes back to the lobby
 const ROOM_LIFE_S = 6 * 3600;         // a room ends after 6 hours however busy (a new one is one tap away)
 const ROOM_CHAT_KEEP = 30;            // lines a newcomer gets
+// rooms of builds from Dec 18 on (proto >= 1) and ranked: the lights wait until every racer's phone has the track
+// loaded (op 10), at most ROOM_LOAD_WAIT_MS (a stuck phone can't hold the others), then come ROOM_LIGHTS_LEAD_MS
+// later (op 109 {at}: the new lights time). Adi, Dec 18: "the race should not start until every driver comes to the track"
+// the game version a phone sends (MpRoomsNet.Version: its racing code version and a fingerprint of its circuits)
+const ROOM_PROTO_MAX = 2000000000;
+const ROOM_LOAD_WAIT_MS = 30000, ROOM_LIGHTS_LEAD_MS = 10000;
 const ROOM_GO_DELAY_MS = 12000;       // from "start" to the lights: every phone loads the track and sees the five lights
 const ROOM_LAPS = [3, 5, 10, 15];
 const ROOM_SIZES = [8, 12, 16, 20];
@@ -21,14 +27,15 @@ const ROOM_MSG_MAX = 512;             // bytes in one message from a phone
 const ROOM_WATCH_MAX = 30;            // viewers in one room (they have no seat)
 const CAR_BYTES = 20;                 // one car in the race stream (MpRace.cs mirrors the layout)
 const CAR_MAX_SPEED = 120;            // m/s: a faster car in the stream is dropped (and counted)
-const CAR_MAX_JUMP = 30;              // m between two packets of one car (pits and resets send flag 8 first)
+const CAR_MAX_JUMP = 30;              // m between two packets of one car, plus CAR_MAX_SPEED for every second since the last (resets send flag 8)
+const CAR_REANCHOR = 10;              // jumps dropped in a row before the room takes the car where it is (Dec 18: one dropped jump froze the car for good)
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";   // no I or O (they look like 1 and 0)
 const ONLINE_STREAM: nkruntime.Stream = { mode: 120, label: "f2_online" };
 
 // phone -> room
-const OP_READY = 1, OP_GHOST = 2, OP_CHAT = 3, OP_KICK = 4, OP_START = 5, OP_FINISH = 6, OP_AGAIN = 7, OP_PING = 8, OP_CAR = 9;
+const OP_READY = 1, OP_GHOST = 2, OP_CHAT = 3, OP_KICK = 4, OP_START = 5, OP_FINISH = 6, OP_AGAIN = 7, OP_PING = 8, OP_CAR = 9, OP_LOADED = 10;
 // room -> phone
-const OP_STATE = 100, OP_LINE = 101, OP_HISTORY = 102, OP_NOTE = 103, OP_GO = 104, OP_CARS = 105, OP_PONG = 108;
+const OP_STATE = 100, OP_LINE = 101, OP_HISTORY = 102, OP_NOTE = 103, OP_GO = 104, OP_CARS = 105, OP_PONG = 108, OP_RETIME = 109;
 
 const PHASE_LOBBY = 0, PHASE_RACING = 1, PHASE_RESULTS = 2;
 
@@ -40,9 +47,11 @@ interface RoomSeat {
     chatMs: number; chatN: number; chatT: number;   // chat limit: last line, lines in this 10 s window, its start
     pingMs: number;                 // last ping message (2 a second at most)
     racing: boolean;                // on the grid of the race now running
+    loaded: boolean;                // racing: this phone has the track loaded (op 10)
     finishMs: number;               // race time the phone reported, 0 = none yet, -1 = did not finish
     car: Uint8Array | null;         // the newest car packet of this race (CAR_BYTES), fresh: not sent on yet
     carFresh: boolean; carX: number; carY: number; carBad: number;
+    carMs: number; carMiss: number; // when the last car packet was taken; jumps dropped since
     carProg: number;                // laps done (+ fraction) in this car's newest packet: a ranked finish needs the full distance
     watch: boolean;                 // a viewer: no seat on the grid (in RoomState.watch, never in seats)
     rp: number;                     // ranked rooms: the driver's RP when joining (matchmaking's room average)
@@ -52,6 +61,7 @@ interface RoomResult { id: string; n: string; cc: string; pos: number; ms: numbe
 interface RoomState {
     name: string; track: number; tn: string; laps: number; car: number; max: number;
     priv: boolean; ghost: boolean; code: string; region: string;
+    proto: number;                  // the game version of the phone that made it (MpRoomsNet.Version; 0: a build from before Dec 18)
     host: string;                   // the host's user ID
     seats: { [userId: string]: RoomSeat };
     watch: { [userId: string]: RoomSeat };    // viewers
@@ -60,6 +70,7 @@ interface RoomState {
     invited: { [userId: string]: number };    // until this tick
     phase: number; phaseTick: number;
     chat: RoomLine[];
+    loadBy: number;                 // racing: wait for loaded phones until this time (0 = not waiting)
     seed: number; goAt: number; raceEnd: number; gone: RoomResult[];   // racers who left during the race
     grid: string[]; ghosts: string[];         // the race now running: racer IDs in grid order, the ghosts among them
     results: RoomResult[];
@@ -80,7 +91,7 @@ function roomLabel(s: RoomState): string {
     if (s.ranked) {
         let n = 0, sum = 0;
         for (const k in s.seats) { n++; sum += s.seats[k].rp; }
-        return JSON.stringify({ f2: 1, rk: 1, priv: 1, open: s.phase === PHASE_LOBBY && n < s.max ? 1 : 0, rp: n ? Math.round(sum / n) : 0, n: n, max: s.max, racing: s.phase === PHASE_RACING ? 1 : 0 });
+        return JSON.stringify({ f2: 1, rk: 1, priv: 1, open: s.phase === PHASE_LOBBY && n < s.max ? 1 : 0, rp: n ? Math.round(sum / n) : 0, n: n, max: s.max, racing: s.phase === PHASE_RACING ? 1 : 0, pv: s.proto });
     }
     let hostName = "", hostCc = "";
     const h = s.seats[s.host];
@@ -89,7 +100,7 @@ function roomLabel(s: RoomState): string {
     for (const k in s.seats) n++;
     return JSON.stringify({
         f2: 1, name: s.name, host: hostName, hcc: hostCc, track: s.track, tn: s.tn, laps: s.laps, car: s.car,
-        n: n, w: roomWatchCount(s), max: s.max, ghost: s.ghost ? 1 : 0, racing: s.phase === PHASE_RACING ? 1 : 0, priv: s.priv ? 1 : 0
+        n: n, w: roomWatchCount(s), max: s.max, ghost: s.ghost ? 1 : 0, racing: s.phase === PHASE_RACING ? 1 : 0, priv: s.priv ? 1 : 0, pv: s.proto
     });
 }
 
@@ -230,9 +241,10 @@ function roomInit(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
         name: String(params.name || "Room"), track: roomInt(params.track, 0, 99, 0), tn: String(params.tn || "").substring(0, 32),
         laps: roomInt(params.laps, 1, 50, 5), car: roomInt(params.car, 0, 9, 0), max: roomInt(params.max, ROOM_MIN, ROOM_MAX, 12),
         priv: roomBool(params.priv), ghost: roomBool(params.ghost), code: String(params.code || ""), region: String(params.region || ""),
+        proto: roomInt(params.proto, 0, ROOM_PROTO_MAX, 0),
         host: String(params.host || ""),
         seats: {}, watch: {}, pending: {}, kicked: {}, invited: {},
-        phase: PHASE_LOBBY, phaseTick: 0, chat: [], seed: 0, goAt: 0, raceEnd: 0, gone: [], results: [], grid: [], ghosts: [],
+        phase: PHASE_LOBBY, phaseTick: 0, chat: [], seed: 0, goAt: 0, loadBy: 0, raceEnd: 0, gone: [], results: [], grid: [], ghosts: [],
         emptyTick: 0, born: 0, dirty: false, labelDirty: false,
         ranked: roomBool(params.ranked), min: roomInt(params.min, 2, ROOM_MAX, 6), minLap: roomInt(params.minLap, 1, 600000, 25000), startAt: 0, uidOf: {}
     };
@@ -243,6 +255,8 @@ function roomJoinAttempt(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: n
     s: RoomState, p: nkruntime.Presence, meta: { [key: string]: any }): { state: RoomState; accept: boolean; rejectMessage?: string } | null {
     const uid = p.userId;
     if (s.kicked[uid] && s.kicked[uid] > tick) return { state: s, accept: false, rejectMessage: "kicked" };
+    // another build of the game (MpRoomsNet.Proto; a build without it is 0): refused, so cars and tracks match
+    if (roomInt(meta && meta.proto, 0, ROOM_PROTO_MAX, 0) !== s.proto) return { state: s, accept: false, rejectMessage: "version" };
     if (s.seats[uid] || s.watch[uid]) return { state: s, accept: true };   // back after a dropped connection, or a second phone
     const w = !!(meta && roomBool(meta.watch));
     let taken = w ? roomWatchCount(s) : roomCount(s);
@@ -273,8 +287,8 @@ function roomJoin(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
             if (!who) { d.matchKick([p]); continue; }       // never happens: every join passed roomJoinAttempt
             const seat: RoomSeat = {
                 p: p, pid: who.pid, name: who.name, cc: who.cc, ready: false, ghost: false, grid: who.w ? -1 : roomFreeGrid(s),
-                ping: -1, away: 0, chatMs: 0, chatN: 0, chatT: 0, pingMs: 0, racing: false, finishMs: 0,
-                car: null, carFresh: false, carX: 0, carY: 0, carBad: 0, carProg: 0, watch: who.w, rp: who.rp
+                ping: -1, away: 0, chatMs: 0, chatN: 0, chatT: 0, pingMs: 0, racing: false, loaded: false, finishMs: 0,
+                car: null, carFresh: false, carX: 0, carY: 0, carBad: 0, carMs: 0, carMiss: 0, carProg: 0, watch: who.w, rp: who.rp
             };
             if (who.w) s.watch[p.userId] = seat; else s.seats[p.userId] = seat;
             roomLine(s, d, "", "", who.name + (who.w ? " is watching" : " joined"), true);
@@ -322,7 +336,7 @@ function roomLoop(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
         const v = roomMsg(m, nk);
         if (!v) continue;
         const isHost = m.sender.userId === s.host;
-        if (s.ranked && m.opCode !== OP_CHAT && m.opCode !== OP_PING && m.opCode !== OP_FINISH) continue;   // no host, no ready
+        if (s.ranked && m.opCode !== OP_CHAT && m.opCode !== OP_PING && m.opCode !== OP_FINISH && m.opCode !== OP_LOADED) continue;   // no host, no ready
         switch (m.opCode) {
             case OP_READY:
                 if (s.phase === PHASE_LOBBY && t.ready !== !!v.r) { t.ready = !!v.r; s.dirty = true; }
@@ -374,6 +388,9 @@ function roomLoop(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
                 s.dirty = true;
                 break;
             }
+            case OP_LOADED:
+                if (s.phase === PHASE_RACING && t.racing && !t.loaded) t.loaded = true;
+                break;
             case OP_AGAIN:
                 if (isHost && s.phase === PHASE_RESULTS) roomToLobby(s, tick);
                 break;
@@ -389,6 +406,20 @@ function roomLoop(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
     }
 
     // the race ends when every racer has finished (or left), or at the time limit
+    if (s.phase === PHASE_RACING && s.loadBy > 0) {
+        // every racer still here has the track (one who dropped doesn't hold the others), or the wait is over
+        let all = true;
+        for (const k in s.seats) { const r = s.seats[k]; if (r.racing && !r.away && !r.loaded) all = false; }
+        if (all || now >= s.loadBy) {
+            s.loadBy = 0;
+            const at = Math.min(s.goAt, now + ROOM_LIGHTS_LEAD_MS);
+            if (at < s.goAt) {
+                s.goAt = at;
+                const to = roomPresences(s);
+                if (to.length) roomSend(d, OP_RETIME, { at: at }, to);
+            }
+        }
+    }
     if (s.phase === PHASE_RACING) {
         let open = 0;
         for (const k in s.seats) if (s.seats[k].racing && s.seats[k].finishMs === 0) open++;
@@ -461,7 +492,7 @@ function roomStartRace(nk: nkruntime.Nakama, s: RoomState, d: nkruntime.MatchDis
     const order = roomOrder(s);
     for (let j = 0; j < order.length; j++) {
         const r = order[j];
-        r.racing = !r.away; r.finishMs = 0;
+        r.racing = !r.away; r.finishMs = 0; r.loaded = false;
         if (!r.racing) continue;
         grid.push(r.pid);
         nk.localcachePut("race:" + r.p.userId, 1, s.laps * 180 + 120);   // player search shows "racing" (search.ts)
@@ -469,10 +500,11 @@ function roomStartRace(nk: nkruntime.Nakama, s: RoomState, d: nkruntime.MatchDis
     }
     s.phase = PHASE_RACING; s.phaseTick = tick; s.gone = [];
     s.seed = Math.floor(Math.random() * 2147483647);
-    s.goAt = now + ROOM_GO_DELAY_MS;
+    if (s.proto >= 1 || s.ranked) { s.loadBy = now + ROOM_LOAD_WAIT_MS; s.goAt = s.loadBy + ROOM_LIGHTS_LEAD_MS; }
+    else { s.loadBy = 0; s.goAt = now + ROOM_GO_DELAY_MS; }
     // the longest a race may take: 3 minutes a lap, plus 2 (phase 3's race server will judge this itself)
     s.raceEnd = tick + (s.laps * 180 + 120) * ROOM_TICK;
-    for (const k in s.seats) { const r = s.seats[k]; r.car = null; r.carFresh = false; r.carBad = 0; r.carProg = 0; }
+    for (const k in s.seats) { const r = s.seats[k]; r.car = null; r.carFresh = false; r.carBad = 0; r.carMiss = 0; r.carProg = 0; }
     s.grid = grid; s.ghosts = ghosts;
     s.uidOf = {};
     for (const k in s.seats) if (s.seats[k].racing) s.uidOf[s.seats[k].pid] = k;
@@ -502,10 +534,15 @@ function roomCar(s: RoomState, t: RoomSeat, data: ArrayBuffer): void {
     const x = dv.getFloat32(4, true), y = dv.getFloat32(8, true), pr = dv.getFloat32(12, true);
     const v = dv.getUint16(18, true) / 100;
     if (!isFinite(x) || !isFinite(y) || !isFinite(pr) || Math.abs(x) > 1e5 || Math.abs(y) > 1e5 || v > CAR_MAX_SPEED) { t.carBad++; return; }
+    const now = Date.now();
     if (t.car && (b[2] & 8) === 0) {
-        const dx = x - t.carX, dy = y - t.carY;
-        if (dx * dx + dy * dy > CAR_MAX_JUMP * CAR_MAX_JUMP) { t.carBad++; return; }
+        // a phone that stalls (loading, a slow frame) or puts its car back on the track moves further than 30 m between
+        // two packets: allow the distance a car can drive in the time since, and never drop a car for good (before
+        // Dec 18 the first dropped jump kept every later packet of that car away: the other phones saw it frozen)
+        const dx = x - t.carX, dy = y - t.carY, lim = CAR_MAX_JUMP + CAR_MAX_SPEED * Math.min(Math.max(now - t.carMs, 0), 5000) / 1000;
+        if (dx * dx + dy * dy > lim * lim) { t.carBad++; if (++t.carMiss < CAR_REANCHOR) return; }
     }
+    t.carMiss = 0; t.carMs = now;
     if (!t.car) t.car = new Uint8Array(CAR_BYTES);
     for (let i = 0; i < CAR_BYTES; i++) t.car[i] = b[i];     // (no TypedArray.set in Nakama's JavaScript)
     t.car[0] = slot;
@@ -556,7 +593,7 @@ function roomSignal(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunt
 
 // ---- RPCs ----
 
-interface RoomLabel { f2: number; name: string; host: string; hcc: string; track: number; tn: string; laps: number; car: number; n: number; max: number; ghost: number; racing: number; priv: number; w?: number; }
+interface RoomLabel { f2: number; name: string; host: string; hcc: string; track: number; tn: string; laps: number; car: number; n: number; max: number; ghost: number; racing: number; priv: number; w?: number; pv?: number; }
 
 // every public room (at most 100 are read: plenty for one server; the list shows the best ones)
 function roomsPublic(nk: nkruntime.Nakama): { id: string; l: RoomLabel }[] {
@@ -622,9 +659,10 @@ function rpcStats(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
 function rpcRooms(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
     const userId = needUser(ctx);
     if (limitRooms(nk, userId)) return JSON.stringify({ ok: false, why: "rate" });
-    const cached = nk.localcacheGet("rs:list");
+    const pv = roomInt(roomBody(payload).proto, 0, ROOM_PROTO_MAX, 0);    // only rooms of this game version (MpRoomsNet.Proto)
+    const cached = nk.localcacheGet("rs:list:" + pv);
     if (typeof cached === "string") return cached;
-    const rooms = roomsPublic(nk);
+    const rooms = roomsPublic(nk).filter(function (r) { return (r.l.pv || 0) === pv; });
     function rank(l: RoomLabel): number { return l.n >= l.max ? 2 : l.racing ? 1 : 0; }
     rooms.sort(function (a, b) { return rank(a.l) - rank(b.l) || b.l.n - a.l.n; });
     const list: any[] = [];
@@ -635,7 +673,7 @@ function rpcRooms(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
     }
     const st = roomStats(nk);
     const out = JSON.stringify({ ok: true, rooms: list, online: st.online, open: st.open, region: roomRegion(ctx) });
-    nk.localcachePut("rs:list", out, 2);
+    nk.localcachePut("rs:list:" + pv, out, 2);
     return out;
 }
 
@@ -658,10 +696,10 @@ function roomMake(ctx: nkruntime.Context, nk: nkruntime.Nakama, userId: string, 
         name: name, track: roomInt(b.track, 0, 99, 0), tn: textTidy(typeof b.tn === "string" ? b.tn : "", 32),
         laps: ROOM_LAPS.indexOf(laps) >= 0 ? laps : 5, car: roomInt(b.car, 0, 9, 0),
         max: ROOM_SIZES.indexOf(max) >= 0 ? max : 12, priv: roomBool(b.priv), ghost: b.ghost === undefined ? true : roomBool(b.ghost),
-        code: code, region: roomRegion(ctx), host: userId
+        code: code, region: roomRegion(ctx), host: userId, proto: roomInt(b.proto, 0, ROOM_PROTO_MAX, 0)
     });
     nk.localcachePut("rc:" + code, id, ROOM_LIFE_S + 60);
-    nk.localcacheDelete("rs:list"); nk.localcacheDelete("rs:stats");
+    nk.localcacheDelete("rs:list:" + roomInt(b.proto, 0, ROOM_PROTO_MAX, 0)); nk.localcacheDelete("rs:stats");
     return { id: id, code: code };
 }
 
@@ -693,17 +731,18 @@ function rpcQuick(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
     if (limitRoomCreate(nk, userId)) return JSON.stringify({ ok: false, why: "rate" });
     const b = roomBody(payload);
     const skip = typeof b.skip === "string" ? b.skip : "";       // a room that was just full: try another
+    const pv = roomInt(b.proto, 0, ROOM_PROTO_MAX, 0);
     const rooms = roomsPublic(nk);
     let best: { id: string; l: RoomLabel } | null = null;
     for (let i = 0; i < rooms.length; i++) {
         const r = rooms[i];
-        if (r.id === skip || r.l.racing || r.l.n === 0 || r.l.n >= r.l.max) continue;
+        if (r.id === skip || r.l.racing || r.l.n === 0 || r.l.n >= r.l.max || (r.l.pv || 0) !== pv) continue;
         if (!best || r.l.n > best.l.n) best = r;
     }
     if (best) return JSON.stringify({ ok: true, id: best.id, made: false });
     const me = playerRead(nk, userId);
     if (!me || !me.name) return JSON.stringify({ ok: false, why: "name" });
-    const r = roomMake(ctx, nk, userId, me, { track: b.track, tn: b.tn, car: b.car, laps: 5, max: 12, ghost: true });
+    const r = roomMake(ctx, nk, userId, me, { track: b.track, tn: b.tn, car: b.car, laps: 5, max: 12, ghost: true, proto: pv });
     if (typeof r === "string") return JSON.stringify({ ok: false, why: r });
     return JSON.stringify({ ok: true, id: r.id, made: true, code: r.code });
 }

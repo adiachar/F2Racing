@@ -53,7 +53,7 @@ public class CareerSeason
 [Serializable]
 public class SeasonData
 {
-    public int version = 2;
+    public int version = 3;      // 3: the calendar without Marina (Dec 18)
     public int team;              // the player's team (index in Season.Teams)
     public int displaced = -1;    // roster id of the driver who moved to the free seat (-1 = none)
     public int round;             // next round, 0-based; Season.Rounds = season over
@@ -81,9 +81,10 @@ public class SeasonData
 public static class Season
 {
     public const string Year = "2026";
-    public static readonly string[] CalendarIds = { "suzuka", "monaco", "catalunya", "spielberg", "silverstone", "spa", "budapest", "zandvoort", "monza", "austin" };
-    public static readonly string[] GpNames = { "Thunder Hills", "Marina", "Red Sun", "Alpine Ring", "Airfield", "Greenwood", "Gold Valley", "Sand Dunes", "Parkside", "Red Hill" };
-    public static readonly string[] GpCodes = { "THU", "MAR", "RSU", "ALP", "AIR", "GRE", "GOL", "SAN", "PAR", "RHI" };
+    // (Adi, Dec 18: Marina removed from the game; it was round 2. Saves from before: SeasonData version 3 in Load)
+    public static readonly string[] CalendarIds = { "suzuka", "catalunya", "spielberg", "silverstone", "spa", "budapest", "zandvoort", "monza", "austin" };
+    public static readonly string[] GpNames = { "Thunder Hills", "Red Sun", "Alpine Ring", "Airfield", "Greenwood", "Gold Valley", "Sand Dunes", "Parkside", "Red Hill" };
+    public static readonly string[] GpCodes = { "THU", "RSU", "ALP", "AIR", "GRE", "GOL", "SAN", "PAR", "RHI" };
     public static readonly int[] Points = { 25, 18, 15, 12, 10, 8, 6, 4, 2, 1 };
     public static int Rounds => CalendarIds.Length;
     public const string PlayerName = "You";
@@ -413,6 +414,20 @@ public static class Season
                 d.version = 2; d.tier = TierPremier; d.seasonNo = 1; d.stage = StageNone; d.prologue = false;
                 d.storyPre = d.round - 1; d.storyPost = d.results.Count; d.goalsFor = -1;
             }
+            if (d.version < 3)
+            {
+                // (Dec 18) Marina, round 2 of the old calendar, is gone: a season past it moves back one round (its result
+                // leaves the list, the points stay); a weekend at Marina itself starts again at the next round
+                if (d.round >= 1)
+                {
+                    if (d.results.Count > 1) d.results.RemoveAt(1);
+                    if (d.round >= 2) { d.round--; if (d.storyPre >= 1) d.storyPre--; }
+                    else { d.stage = StageNone; d.qualiGrid = null; d.qualiPos = 0; d.storyPre = Mathf.Min(d.storyPre, 0); }
+                    d.storyPost = Mathf.Min(d.storyPost, d.results.Count); d.goalsFor = -1;
+                }
+                d.version = 3;
+            }
+            d.round = Mathf.Clamp(d.round, 0, Rounds);
             d.tier = Mathf.Clamp(d.tier, 0, TierPremier);
             Data = d;
             Data.rivalTeam = -1; // no rival team any more (an old save's frozen goals keep their own team)

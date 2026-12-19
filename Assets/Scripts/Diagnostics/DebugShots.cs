@@ -37,6 +37,7 @@
 //   mode     practice: with menu=setup, the Practice mode's setup (lap records band)
 //   pen      s: the player serving a live penalty of this many seconds in every shot (ghost look; banner needs hud=1;
 //            PenaltyServe.cs). peng = 0.55..1 pins the ghost's blink value (default: the live blink)
+//   session  race | practice | quali (default race); with intro=: practice and qualifying play the circuit tour alone
 //   intro    list of times (s) into the race start (Race start: Full): the cinematic (PreRace.cs), frozen at each
 //            time for one frame (replaces s; cam = the view it hands over to). With a pit lane and the driver model
 //            (Monza): flyover 0-5.0, garage walk 5.0-10.6, cockpit edge 10.6-12.5, onboard / ignition 12.5-16.3, release
@@ -176,6 +177,7 @@ public partial class GameManager
         camMode = ShotCam(shots.cams.Count > 0 ? shots.cams[0] : "chase");
         tilt = false; lineMode = Mathf.Clamp(Mathf.RoundToInt(DebugShots.GetF(q, "line", 0f)), 0, 2); // line=1 braking only, 2 full: the racing line in the shots (default off: clean frames)
         ui.mode = MenuUI.ModeQuick; ui.quali = false;
+        string ses = DebugShots.Get(q, "session", "race").ToLowerInvariant(); shotSession = ses == "practice" ? 1 : ses == "quali" ? 2 : 0; // session=practice | quali: that session (with intro=: its circuit tour, PreRace.cs)
         int shotLaps = DebugShots.GetInt(q, "laps", -1); if (shotLaps > 0) { int li = System.Array.IndexOf(MenuUI.LapCounts, shotLaps); if (li >= 0) ui.lapsIdx = li; } // laps=1/3/5/10: the race's length (film=race; WeatherLive needs more than 3)
         shotFreeze = true;
         ShotsHudParams(q); // map=, lookback=, tilt=, side= (GameManagerLookBack.cs)
@@ -191,10 +193,11 @@ public partial class GameManager
         WorldBuilder.ShotTrapEnd = DebugShots.GetF(q, "trapend", WorldBuilder.TrapEndK); // trapend=0..1: how far the gravel traps' end rows take the lawn's colour (0: cut straight across, as before; A/B shots)
         WorldBuilder.ShotEdgeGrass = DebugShots.GetF(q, "edgeg", 1f); // edgeg=: the grass growing over the run-off strip's edge, brighter / darker (tuning shots)
         WorldBuilder.ShotStripGrass = DebugShots.GetF(q, "stripg", WorldBuilder.ShotStripGrass); WorldBuilder.ShotStripGrassKerb = DebugShots.GetF(q, "stripgk", WorldBuilder.ShotStripGrassKerb); // stripg= m: grass drawn in over the turf strip along the straights (0: turf all round; A/B shots)
+        WorldBuilder.ShotRoad = (int)DebugShots.GetF(q, "road", -1f); // road=0/1: the rough, lighter road off / on (WorldBuilder.RoadLook)
         WorldBuilder.ShotApron = (int)DebugShots.GetF(q, "apron", -1f); // apron=0..3: the painted aprons' scheme on any circuit (0 green / blue paint, 1 red / yellow, 2 blue / yellow, 3 red / white)
         WorldBuilder.ShotEdgeOff = (int)DebugShots.GetF(q, "edget", 0f);   // edget= bits: 1 no dry lawn edge, 2 no turf panels, 4 no verge tint on the strip, 8 no tone drift (A/B, far-row counts)
         WorldBuilder.ShotDryPale = DebugShots.GetF(q, "drymode", 1f) < 0.5f; // drymode=0: the lawn's dry edge paler (brightening tint) instead of only yellower
-        EnvTex.LeafSat = DebugShots.GetF(q, "leafsat", EnvTex.LeafSat); EnvTex.LeafVal = DebugShots.GetF(q, "leafval", EnvTex.LeafVal); EnvTex.LeafCon = DebugShots.GetF(q, "leafcon", EnvTex.LeafCon); // the leaf grade (EnvTex.LeafGrade; 1,1,0 = before)
+        EnvTex.LeafSat = DebugShots.GetF(q, "leafsat", EnvTex.LeafSat); EnvTex.LeafVal = DebugShots.GetF(q, "leafval", EnvTex.LeafVal); EnvTex.LeafCon = DebugShots.GetF(q, "leafcon", EnvTex.LeafCon); EnvTex.ForestDark = DebugShots.GetF(q, "forestdark", EnvTex.ForestDark); { float[] trc = DebugShots.Floats(DebugShots.Get(q, "trans", "")); if (trc.Length >= 4) Environment.TransCol = new Vector4(trc[0], trc[1], trc[2], trc[3]); } Environment.TransRim = DebugShots.GetF(q, "transrim", Environment.TransRim); FarSkyline.FarWood = DebugShots.GetF(q, "farwood", FarSkyline.FarWood); FarSkyline.Canopy = DebugShots.GetF(q, "canopy", FarSkyline.Canopy); // the leaf grade (EnvTex.LeafGrade; 1,1,0 = before)
         EnvTex.ShotNat = DebugShots.GetF(q, "gnat", EnvTex.ShotNat); EnvTex.ShotR = DebugShots.GetF(q, "gr", EnvTex.ShotR); EnvTex.ShotB = DebugShots.GetF(q, "gb", EnvTex.ShotB); // the lawn's colour: share of the natural grass ratio, its red and blue per green (tuning shots)
         CarModel.ShotFlap = DebugShots.GetF(q, "flap", -1f); // flap=0..1: every car's rear wing that far open (CarModelFlap.cs; physics frozen in shots)
         if (q.ContainsKey("flapt") || q.ContainsKey("flapm") || q.ContainsKey("flaplift") || q.ContainsKey("flapmlift")) // flapt= / flapm= (deg), flaplift= / flapmlift= (cm): how far the top / middle flap opens (CarModelFlap.cs)
@@ -218,6 +221,8 @@ public partial class GameManager
         {
             case "mode": ui.ShotPlay(MenuUI.StepMode, m); break;
             case "circuit": ui.ShotPlay(MenuUI.StepCircuit, m); break;
+            case "skills": ui.ShotSkills(); break;
+            case "guide": ui.ShotGuide(DebugShots.GetInt(q, "map", 0), DebugShots.Get(q, "ginset", "0") == "1"); break;   // the track guide (MenuGuide.cs)   // the driving school (skill=0..7, skillrate=: MenuSkills.cs)
             case "loading": ui.ShotLoading(m, DebugShots.Get(q, "quali", "0") == "1"); break;
             case "season": ui.season.Shot(DebugShots.Get(q, "sub", "hub").ToLowerInvariant(), DebugShots.GetInt(q, "card", 0), DebugShots.GetInt(q, "tab", 0)); break;
             case "quali":
@@ -234,7 +239,13 @@ public partial class GameManager
 
     internal static int ShotCam(string name) { int i = System.Array.IndexOf(ShotCamNames, name); return i >= 0 ? i : 0; }
 
-    internal void ShotsStartSession() { ui.BeginLoading(false); }                      // a quick race: grid, rivals
+    int shotSession;                                                                    // session=: 0 a race, 1 practice, 2 qualifying
+    internal void ShotsStartSession() { ui.BeginLoading(shotSession == 1, shotSession == 2); } // a quick race: grid, rivals (session=: practice / qualifying)
+    // every screenshot run builds its world in Start, as before (its session then needs no build; menu shots are taken
+    // after that session starts, so they never showed the start menu's own state); normal play builds it at session start
+    // (bootworld=0: the world built at session start, as in play, for measuring that load; unload=0: no unload after it)
+    bool ShotsWorldAtBoot { get { var q = DebugShots.Query(); return q != null && DebugShots.Get(q, "shot", "0") == "1" && DebugShots.Get(q, "bootworld", "1") == "1"; } }
+    bool ShotsNoUnload { get { var q = DebugShots.Query(); return q != null && DebugShots.Get(q, "shot", "0") == "1" && DebugShots.Get(q, "unload", "1") == "0"; } }
     internal bool ShotsSessionReady => ui != null && !ui.Showing && world != null && track != null && line != null && car != null;
     internal string ShotsTrackInfo => track == null ? "" : $"{MapNames[mapIdx]} length {track.length:0} m, {rivals.Count} rivals";
 
@@ -414,7 +425,7 @@ public class DebugShots : MonoBehaviour
         float[] f = Floats(Get(q, k, ""));
         return f.Length >= 3 ? new Vector4(f[0], f[1], f[2], f.Length >= 4 ? f[3] : 1f) : Vector4.one;
     }
-    static float[] Floats(string s)
+    public static float[] Floats(string s)
     {
         var parts = s.Split(ListSep, System.StringSplitOptions.RemoveEmptyEntries); var r = new List<float>(parts.Length);
         foreach (var p in parts) if (float.TryParse(p, NumberStyles.Float, CultureInfo.InvariantCulture, out float v)) r.Add(v);
@@ -511,7 +522,7 @@ public class DebugShots : MonoBehaviour
         if (menuPage == "helmet") { MenuUI.ShotHelmetFlag = true; menuPage = "driver"; }
         if (menuPage == "welcome" || menuPage == "custom") { MenuUI.ShotFirst = menuPage == "welcome" ? 1 : 2; MenuUI.ShotCustCat = GetInt(q, "custcat", 0); menuPage = "home"; } // first-launch pages (MenuWelcome / MenuCustomize) // (the Helmet page: PlayerHelmet.cs)
         if (menuPage == "home" || menuPage == "driver" || menuPage == "setup" || menuPage == "settings" || menuPage == "mode" || menuPage == "circuit"
-            || menuPage == "loading" || menuPage == "season" || menuPage == "quali" || menuPage == "mp")
+            || menuPage == "loading" || menuPage == "season" || menuPage == "quali" || menuPage == "mp" || menuPage == "skills" || menuPage == "guide")
         {
             if (menuPage == "mp") { gm.ShotMenu(false); MpScreens.Shot(Get(q, "mpscreen", "hub")); } // multiplayer screens on test rooms (Online/UI)
             else if (menuPage == "setup") { gm.ShotSetup(GetInt(q, "more", 0) == 1); if (Get(q, "mode", "") == "practice") gm.ShotPracticeSetup(); }

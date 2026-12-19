@@ -164,6 +164,9 @@ namespace FormulaSim
         public int cutbacksPlanned, cutbacksMade, cutbackPasses, exitCovers;   // cutbacks planned / tried / passes made, exits covered (diagnostics)
         double pathCap = double.MaxValue, laneRate = 2.2;
         const double LaneLead = 1.2;      // m: the lane he is told to drive comes back towards the line at most this far ahead of the car (Racecraft)
+        // behind a rival too, not only the player (Adi Dec 19, the Catalunya duel: 235 km/h in his tow against a plan of 242):
+        // flat out in the tow, at least RivalChaseGap m off his gearbox (1.5 m as for the player: 34 % more contacts in the races)
+        public static bool RivalChase = true; const double RivalChaseGap = 3.0;
         const double ChaseLead = 1.5, ChaseGap = 1.5, ChaseK = 0.5;   // behind the player on a straight (s to my next braking zone, m behind his tail, 1/s)
         const double PlTr = 0.5, PlS0 = 0.8;   // behind the player: his reaction margin x this, the standing gap less this (m)
         bool held;                        // this think: held below his own speed by a car in his lane
@@ -482,8 +485,8 @@ namespace FormulaSim
                 // a player doing 234). The player ahead in my lane on a straight, not braking, no braking zone for me within
                 // ChaseLead s: his speed is safe at ChaseGap behind his gearbox, and a little more while further back, so I
                 // stay flat out in his tow. He brakes, or a braking zone comes: the safe-following speed as before.
-                bool chase = sPl[c] && (lap >= 2 || seen <= 2) && !noPass && !blueFlag && sAx[c] > -2 && gap > CarLen + 1.0 && brakeDist > v * ChaseLead;
-                if (chase) vs = Math.Max(vs, vo + ChaseK * (gap - CarLen - ChaseGap));
+                bool chase = (sPl[c] || RivalChase) && (lap >= 2 || seen <= 2) && !noPass && !blueFlag && sAx[c] > -2 && gap > CarLen + 1.0 && brakeDist > v * ChaseLead;
+                if (chase) vs = Math.Max(vs, vo + ChaseK * (gap - CarLen - (sPl[c] ? ChaseGap : RivalChaseGap)));
                 if (vs < speedCap)
                 {
                     chaseFlat = chase;

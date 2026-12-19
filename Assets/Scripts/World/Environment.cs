@@ -458,7 +458,7 @@ public static class Environment
             // little less blue than the leaf colour (with the haze on top the old tint read as a grey-green slope).
             // Ground.cginc draws the crowns themselves on it (the terrain's vertex alpha, LightBake)
             float sp = Mathf.SmoothStep(0f, 1f, (Noise(x / 70f, z / 70f, 95) - (1f - Mathf.Min(0.9f, e.tree2Share * 2f))) / 0.15f);
-            var lf = Color.Lerp(e.leaf, e.leaf2, sp) * (0.40f + 0.2f * Noise(x / 15f, z / 15f, 97) + 0.12f * Hash(Mathf.RoundToInt(x), Mathf.RoundToInt(z), 98));
+            var lf = Color.Lerp(e.leaf, e.leaf2, sp) * ((0.40f + 0.2f * Noise(x / 15f, z / 15f, 97) + 0.12f * Hash(Mathf.RoundToInt(x), Mathf.RoundToInt(z), 98)) * EnvTex.ForestDark);
             lf.b *= 0.85f;
             c = Color.Lerp(c, lf, Mathf.Clamp01(cn * 5f));
         }
@@ -581,7 +581,7 @@ public static class Environment
                 Color hazeL = haze.linear / 1.6f;
                 Color gLow = Color.Lerp(g.low, ForestLow, fw), gTop = Color.Lerp(g.top, ForestTop, fw);
                 Color low = Color.Lerp(gLow, hazeL, hz), top = Color.Lerp(gTop, hazeL, Mathf.Min(1f, hz + Mathf.Lerp(0.2f, 0.06f, fw)));
-                if (wood) { float k = (1f - 0.3f * g.wood * (1f - fw)) / Mathf.Max(0.05f, EnvTex.FarWoodMean); low *= k; top *= k; low.a = top.a = 1f; }
+                if (wood) { float k = (1f - 0.3f * g.wood * (1f - fw)) / Mathf.Max(0.05f, EnvTex.FarWoodMean) * Mathf.Lerp(1f, EnvTex.ForestDark, g.wood); low *= k; top *= k; low.a = top.a = 1f; }
                 // ~96 m per tile along the ring (a whole number of tiles round it: no seam) and up the slope
                 float uScale = Mathf.Max(1f, Mathf.Round(radius * 2f * Mathf.PI / FarWoodTile)) / (2f * Mathf.PI), vScale = 1f / FarWoodTile;
                 float Crest(int i)
@@ -720,6 +720,11 @@ public static class Environment
 
     // ================================================================ tree cards, shared with RealWorld.cs
     // the tree material: Foliage.shader on the atlas, with the sun's direction for the back-light (off at night)
+    // the light through the leaves looking into the sun (Foliage.cginc Shade): colour x rgb, strength w, and the share of it
+    // on the clumps' outlines. Adi, Dec 19: the crowns' edges lit up pale yellow-green against the sun, "not realistic"
+    // (was (1.2, 1.4, 0.5, 0.9) and 1.4: now a third of the rim glow, a little less yellow). Shots: trans=r,g,b,w transrim=
+    public static Vector4 TransCol = new Vector4(1.0f, 1.15f, 0.45f, 0.9f);
+    public static float TransRim = 0.45f;
     public static Material FoliageMaterial()
     {
         var atlas = EnvTex.Foliage();
@@ -732,7 +737,7 @@ public static class Environment
             Vector3 to = -sun.transform.forward;
             m.SetVector("_SunDir", new Vector4(to.x, to.y, to.z, 0));
             float k = Mathf.Clamp01((sun.intensity - 0.3f) / 0.8f) * Mathf.Clamp01(to.y * 4f + 0.2f);
-            m.SetVector("_Trans", new Vector4(1.2f, 1.4f, 0.5f, 0.9f * k));
+            m.SetVector("_Trans", new Vector4(TransCol.x, TransCol.y, TransCol.z, TransCol.w * k)); m.SetFloat("_TransRim", TransRim);
         }
         return m;
     }

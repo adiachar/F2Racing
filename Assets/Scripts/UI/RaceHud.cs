@@ -40,6 +40,7 @@ public partial class GameManager
     // glass: a vertical gradient (cached texture: colours never change) and a hairline
     static readonly Color GlassTop = new Color(0.085f, 0.095f, 0.122f, 0.80f), GlassBot = new Color(0.03f, 0.035f, 0.05f, 0.86f), GlassLine = new Color(1f, 1f, 1f, 0.09f);
     static readonly Color MeLeft = new Color(0.882f, 0.024f, 0f, 0.85f), MeRight = new Color(0.882f, 0.024f, 0f, 0.18f);
+    static readonly Color MateLeft = new Color(0.882f, 0.024f, 0f, 0.38f), MateRight = new Color(0.882f, 0.024f, 0f, 0.06f);
     static readonly Color DimSeg = new Color(1f, 1f, 1f, 0.09f), Hair = new Color(1f, 1f, 1f, 0.07f);
 
     static Texture2D hudTri, icoGear, icoCam, icoBack;
@@ -73,12 +74,14 @@ public partial class GameManager
     {
         HudInit();
         HudTick();
-        DrawRaceCard();
-        if (form == null) DrawTower(); // (the formation lap keeps the grid order: no tower)
+        LayPush(LayCard, cardRect); DrawRaceCard(); LayPop(); // moved / sized by the player's layout (HudEditor.cs)
+        if (form == null) { LayPush(LayTower, TowerBox0); DrawTower(); LayPop(); } // (the formation lap keeps the grid order: no tower)
         DrawNameTags(); // driver names floating above the rivals' cars
         LayPush(LayDash, DashRect0); DrawWheel(speed); LayPop(); // the dash, moved / sized by the player's layout as a whole (HudEditor.cs)
         DrawErsButtons();
         DrawBanners();
+        DrawTyreWarn(); // worn / overheating tyres: a small warning at the top (Adi, Dec 19)
+        DrawQualiCountdown(); // qualifying's flying start: 3, 2, 1, GO (Qualifying.cs)
         DrawTrainHud(); // practice: corner training pills and result (GameManagerTrain.cs)
         DrawCoachCard(); // practice: where the last lap lost time (GameManagerCoach.cs)
         DrawProgressToast(); // "Contact  ·  Safety –4", rival penalties (GameManagerProgress.cs)
@@ -258,6 +261,39 @@ public partial class GameManager
         UiKit.Outline(r, SetCol[set], 999f, 1.1f);
         TF(r, SetLetter[set], UiKit.Bold, r.height / S(1) * 0.56f, SetCol[set], TextAnchor.MiddleCenter);
     }
+    // ---------------------------------------------------------------- tyre warning (Adi, Dec 19: new drivers may not read
+    // the dash's tyre boxes): a small pill at the top, between the running order and the buttons (never mid-screen).
+    // FINISHED (wear 90 %+, red) > OVERHEATING (the hotter axle 60 % of the window over its best, red) > WORN (wear 70 %+,
+    // amber). A state holds 2 s at least, so it never flickers; nothing is built per frame (constant strings).
+    int twState; float twSince = -9f;
+    static readonly string[] TwText = { "", "TYRES WORN  ·  BOX SOON", "TYRES TOO HOT  ·  SLOW DOWN", "TYRES GONE  ·  BOX NOW" }; // short, and what to do (Adi)
+    void DrawTyreWarn()
+    {
+        if (car == null || playground || form != null || replaying || menuOpen || hudEdit) return;
+        var cd = CompoundTable.Get(car.cfg.compound);
+        double tF = double.IsNaN(twFeelF) ? car.tyreTF : twFeelF, tR = double.IsNaN(twFeelR) ? car.tyreTR : twFeelR;
+        double hot = System.Math.Max((tF - cd.opt) / cd.window, (tR - cd.opt) / cd.window);
+        double wear = System.Math.Max(car.wearF, car.wearR);
+        if (shotTWarn >= 0) { wear = shotTWarn == 3 ? 0.95 : shotTWarn == 1 ? 0.75 : 0; hot = shotTWarn == 2 ? 1 : 0; }
+        int st = wear >= 0.9 ? 3 : hot >= 0.6 ? 2 : wear >= 0.7 ? 1 : 0;
+        float now = Time.unscaledTime;
+        if (st != twState && (now - twSince > 2f || st > twState)) { twState = st; twSince = now; }
+        if (twState == 0) return;
+        if (Event.current.type != EventType.Repaint) return;
+        string txt = TwText[twState]; bool red = twState >= 2;
+        float w = UiKit.Width(txt, UiKit.Bold, 7.4f) + S(34), h = S(20);
+        float gx0 = hudL + S(144), gx1 = ButtonsBox0.x - S(8);           // the gap between the running order and the buttons
+        float cx = gx1 - gx0 >= w ? (gx0 + gx1) * 0.5f : Screen.width * 0.5f, y = gx1 - gx0 >= w ? hudT + S(6) : hudT + S(40);
+        var r = new Rect(Mathf.Round(cx - w * 0.5f), Mathf.Round(y), Mathf.Round(w), h);
+        Color c = red ? HudRed : HudAmber;
+        float pulse = red ? 0.75f + 0.25f * Mathf.Sin(now * 6f) : 1f;
+        UiKit.Rect(r, new Color(0.03f, 0.035f, 0.05f, 0.82f), 999f);
+        UiKit.Outline(r, new Color(c.r, c.g, c.b, 0.9f * pulse), 999f, 1.1f);
+        UiKit.Glyph(new Rect(r.x + S(8), r.y + S(4), S(12), S(12)), warnGlyph < 0 ? (warnGlyph = UiKit.GlyphIndex("warn")) : warnGlyph, c);
+        TF(new Rect(r.x + S(24), r.y, r.width - S(30), h), txt, UiKit.Bold, 7.4f, Color.white, TextAnchor.MiddleLeft);
+    }
+    int warnGlyph = -1;
+
     // tyre temperature box: blue when cold, white in the window, red when hot (k = (T - opt) / window)
     static readonly Color HeatCold = new Color(0.25f, 0.55f, 1f), HeatOk = new Color(0.93f, 0.95f, 0.98f), HeatHot = new Color(1f, 0.2f, 0.16f);
     static Color TyreHeatCol(double k)
@@ -415,7 +451,7 @@ public partial class GameManager
         hudFlagSeen = flagLap >= 0;
         // Overtake Mode armed at a detection point (not in a car without a battery: no OVERTAKE button there)
         if (car.otArmed && !otBannerSeen && car.cfg.ersPower > 0) Banner("OVERTAKE AVAILABLE", "TAP OVERTAKE  ·  +0.5 MJ", HudPurple);
-        else if (car.otArmed && !otBannerSeen && classIdx > 0) Banner("DRS AVAILABLE", "THE WING OPENS FLAT OUT ON THE STRAIGHT", HudCyan); // DrsTick
+        else if (car.otArmed && !otBannerSeen && classIdx > 0) Banner("DRS AVAILABLE", "THE WING OPENS IN THE DRS ZONE", HudCyan); // DrsTick
         otBannerSeen = car.otArmed;
 
         // yellow flag: a stopped car up to 400 m ahead of you
@@ -515,6 +551,33 @@ public partial class GameManager
     static readonly Dictionary<string, float> tagWidths = new Dictionary<string, float>();
     static int tagWidthH;
     // the capped name and its width at size 6.8, made once per name (widths again only when the screen height changes)
+    // the team-mate's row in the tower, worked out once per driver and session kind (IsMate may build a list)
+    readonly DriverProfile[] mateWho = new DriverProfile[40]; readonly bool[] mateIs = new bool[40]; int mateKey = int.MinValue;
+    bool RowMate(int i)
+    {
+        if (i < 0 || i >= mateWho.Length || i >= rivals.Count) return false;
+        int key = (InSeasonRound ? 1000 + (Season.Data != null ? Season.Data.team : -1) : 0) * 100 + QuickTeamNow;
+        if (key != mateKey) { mateKey = key; System.Array.Clear(mateWho, 0, mateWho.Length); }
+        var who = rivals[i].who;
+        if (mateWho[i] != who) { mateWho[i] = who; mateIs[i] = IsMate(who); }
+        return mateIs[i];
+    }
+    // a rival's team (its badge on the name tag), worked out once per driver
+    readonly DriverProfile[] tagWho = new DriverProfile[40]; readonly int[] tagTeamIx = new int[40];
+    static Color[] tagInk;
+    int TagTeam(int i, DriverProfile who)
+    {
+        if (i >= tagWho.Length) return -1;
+        if (tagWho[i] != who)
+        {
+            tagWho[i] = who;
+            int t = -1; // the team by name: a driver of no rival team (the quick race's own colours) gets no badge
+            if (!string.IsNullOrEmpty(who.team)) for (int c = 0; c < Livery.Teams.Length && c < 16; c++) if (Livery.Teams[c].name == who.team) { t = c; break; }
+            tagTeamIx[i] = t;
+            if (tagInk == null) { tagInk = new Color[Livery.Teams.Length]; for (int c = 0; c < tagInk.Length; c++) tagInk[c] = TeamCard.Accent(c); }
+        }
+        return tagTeamIx[i];
+    }
     string TagName(DriverProfile who, out float width)
     {
         if (tagWidthH != Screen.height) { tagWidths.Clear(); tagWidthH = Screen.height; }
@@ -550,12 +613,15 @@ public partial class GameManager
             if (vp.x < 0.02f || vp.x > 0.98f || vp.y < 0.05f || vp.y > 0.95f) continue;
             var who = rivals[i].who;
             string nm = TagName(who, out float nw);
-            float sc = 0.7f + 0.5f * k, a = Mathf.Clamp01(k * 3f), w = (nw + S(12)) * sc, h = S(13) * sc;
+            int team = TagTeam(i, who);
+            float sc = 0.7f + 0.5f * k, a = Mathf.Clamp01(k * 3f), bw = team >= 0 ? S(12) * sc : 0f, w = (nw + S(12)) * sc + bw, h = S(13) * sc;
             var r = new Rect(Mathf.Round(vp.x * Screen.width - w * 0.5f), Mathf.Round((1f - vp.y) * Screen.height - h), w, h);
             var o = GUI.color; GUI.color = new Color(1f, 1f, 1f, a);
             UiKit.Rect(r, new Color(0.03f, 0.035f, 0.05f, 0.72f), 3f);
             UiKit.Rect(new Rect(r.x, r.y, Mathf.Max(2f, S(2.2f) * sc), h), new Color(who.r, who.g, who.b));
-            TF(new Rect(r.x + S(2.2f) * sc, r.y, r.width - S(2.2f) * sc, r.height), nm, UiKit.Bold, 6.8f * sc, Color.white, TextAnchor.MiddleCenter);
+            // the team's badge before the name (Adi, Dec 19; our own invented badges, Resources/Ui/UiTeams.png: one draw)
+            if (team >= 0) { float bs = h * 0.78f; TeamCard.Badge(new Rect(r.x + S(4.5f) * sc, r.y + (h - bs) * 0.5f, bs, bs), team, tagInk[team]); }
+            TF(new Rect(r.x + S(2.2f) * sc + bw, r.y, r.width - S(2.2f) * sc - bw, r.height), nm, UiKit.Bold, 6.8f * sc, Color.white, TextAnchor.MiddleCenter);
             GUI.color = o;
         }
     }
@@ -565,6 +631,7 @@ public partial class GameManager
     readonly HudHold[] gapHold = HudHold.Make(40);
     void DrawTower()
     {
+        towerBottom = 0f;
         if (!hudTower || playground || rivals.Count == 0 || ordN == 0 || quali != null) return; // qualifying draws its own list (Qualifying.cs)
         float x = hudL, y = hudT, w = S(136), rh = S(15), hh = S(19);
         float bottom = tilt ? BrakeRect.y - S(8) : Screen.height - S(48);
@@ -587,6 +654,7 @@ public partial class GameManager
         }
         int breaks = 0; for (int k = 1; k < n; k++) if (showRanks[k - 1] != showRanks[k] - 1) breaks++;
         float rowsTop = y + hh + S(2), total = hh + S(4) + n * rh + breaks * S(5);
+        towerBottom = y + total; // the radar sits below it (Radar.cs)
 
         // panel and header: red lap tag, GAP / INT, chevron
         Glass(new Rect(x, y, w, total), 8f);
@@ -639,6 +707,7 @@ public partial class GameManager
         bool me = e == 0;
         var row = new Rect(x + S(1), y, w - S(2), rh);
         if (me) UiKit.Gradient(row, MeLeft, MeRight, 0f, true);
+        else if (RowMate(e - 1)) UiKit.Gradient(row, MateLeft, MateRight, 0f, true); // the team-mate: the same glow, softer (Adi, Dec 19)
         float fx = rowFx[e];
         if (fx > 0.01f) UiKit.Rect(row, new Color(HudGreen.r, HudGreen.g, HudGreen.b, 0.38f * fx));
         else if (fx < -0.01f) UiKit.Rect(row, new Color(HudRed.r, HudRed.g, HudRed.b, -0.38f * fx));
@@ -846,7 +915,18 @@ public partial class GameManager
         BakeShiftStrip();
         {
             float total = S(180), stride = segW + sg, sy = dy + S(5);
-            if (limiter) StripDraw(new Rect(sx0, sy, total, segH), stripWhite, 0f, 1f, blinkOn ? HudBlue : DimSeg);
+            if (LaunchShow || shotLaunch >= 0f) // on the grid (launch control, GameManagerStart.cs): the target band in green, the held revs as a fill
+            {
+                LaunchBand(out float lo, out float hi);
+                float rv = Mathf.Clamp01(shotLaunch >= 0f ? shotLaunch : LaunchRevs);
+                int b0 = Mathf.Clamp(Mathf.FloorToInt(lo * 15f), 0, 14), b1 = Mathf.Clamp(Mathf.CeilToInt(hi * 15f), b0 + 1, 15), n = Mathf.Clamp(Mathf.CeilToInt(rv * 15f), 0, 15);
+                float c0 = b0 * stride, c1 = b1 >= 15 ? total : b1 * stride - sg * 0.5f, cn = n >= 15 ? total : n <= 0 ? 0f : n * stride - sg * 0.5f;
+                StripDraw(new Rect(sx0, sy, total, segH), stripWhite, 0f, 1f, DimSeg);
+                StripDraw(new Rect(sx0 + c0, sy, c1 - c0, segH), stripWhite, c0 / total, c1 / total, new Color(0.13f, 0.86f, 0.45f, 0.4f)); // the band, waiting
+                bool inBand = rv >= lo && rv <= hi;
+                if (n > 0) StripDraw(new Rect(sx0, sy, cn, segH), stripWhite, 0f, cn / total, inBand ? new Color(0.13f, 0.95f, 0.45f, 1f) : rv > hi ? HudRed : Color.white);
+            }
+            else if (limiter) StripDraw(new Rect(sx0, sy, total, segH), stripWhite, 0f, 1f, blinkOn ? HudBlue : DimSeg);
             else
             {
                 float cut = lit >= 15 ? total : lit <= 0 ? 0f : lit * stride - sg * 0.5f, f = cut / total;
@@ -985,8 +1065,9 @@ public partial class GameManager
     {
         if (classIdx <= 0 || car == null) return;
         bool drsRace = raceLaps > 0 && quali == null;
-        OvertakeRule.Drs(car, drsRace, dt);
-        for (int i = 0; i < rivals.Count; i++) OvertakeRule.Drs(rivals[i].car, drsRace, dt);
+        if (otRule == null) { OvertakeRule.Drs(car, drsRace, dt); for (int i = 0; i < rivals.Count; i++) OvertakeRule.Drs(rivals[i].car, drsRace, dt); return; }
+        otRule.DrsIn(car, drsRace, dt);   // (Dec 18: only inside the circuit's DRS zones in a race)
+        for (int i = 0; i < rivals.Count; i++) otRule.DrsIn(rivals[i].car, drsRace, dt);
     }
 
     // once a frame, before the physics steps (Update): the two buttons into the player's car

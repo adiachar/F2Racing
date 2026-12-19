@@ -21,28 +21,28 @@
    "mirror": false
   },
   "terrain": {
-   "rms": 0.22320076829342136,
-   "max": 1.046972261183289,
-   "offset": -182.0360044065415,
-   "dem_vs_game_rms": 2.622285244715643,
-   "sea": -182.0360044065415
+   "rms": 0.14650986551429906,
+   "max": 0.4982924617434712,
+   "offset": -182.03600456736075,
+   "dem_vs_game_rms": 3.4153223963550596,
+   "sea": -182.03600456736075
   },
   "buildings": {
-   "total": 8143,
-   "measured": 3889,
-   "from_levels": 689,
-   "estimated": 3529
+   "total": 7541,
+   "measured": 3493,
+   "from_levels": 644,
+   "estimated": 3370
   },
-  "areas": 2774,
-  "lines": 4668,
-  "trees": 7887,
-  "bytes": 1465913,
+  "areas": 2707,
+  "lines": 4378,
+  "trees": 7662,
+  "bytes": 1397610,
   "sections": {
-   "TERR": 338772,
-   "BLDG": 497444,
-   "AREA": 331878,
-   "LINE": 202576,
-   "TREE": 94648,
+   "TERR": 333920,
+   "BLDG": 462276,
+   "AREA": 318933,
+   "LINE": 189938,
+   "TREE": 91948,
    "META": 535
   }
  },
@@ -115,28 +115,28 @@
    "mirror": false
   },
   "terrain": {
-   "rms": 0.7164450769245126,
-   "max": 1.648462342646397,
-   "offset": -369.06200812427073,
-   "dem_vs_game_rms": 4.470460313112392,
-   "sea": -369.06200812427073
+   "rms": 0.6649322053047438,
+   "max": 1.5919754881833157,
+   "offset": -369.0620082352059,
+   "dem_vs_game_rms": 9.787806584741437,
+   "sea": -369.0620082352059
   },
   "buildings": {
-   "total": 1411,
-   "measured": 840,
+   "total": 1315,
+   "measured": 787,
    "from_levels": 1,
-   "estimated": 563
+   "estimated": 521
   },
-  "areas": 1612,
-  "lines": 1042,
-  "trees": 1276,
-  "bytes": 733438,
+  "areas": 1590,
+  "lines": 1000,
+  "trees": 1165,
+  "bytes": 715994,
   "sections": {
-   "TERR": 329124,
-   "BLDG": 83276,
-   "AREA": 235840,
-   "LINE": 69290,
-   "TREE": 15316,
+   "TERR": 325908,
+   "BLDG": 78476,
+   "AREA": 230150,
+   "LINE": 66884,
+   "TREE": 13984,
    "META": 532
   }
  },
@@ -162,28 +162,28 @@
    "mirror": false
   },
   "terrain": {
-   "rms": 0.08328919668218455,
-   "max": 0.28009162798052234,
+   "rms": 0.08441940289941884,
+   "max": 0.27870449946349574,
    "offset": -146.30240946724103,
-   "dem_vs_game_rms": 0.6896719246241944,
+   "dem_vs_game_rms": 0.7164717488181024,
    "sea": -146.30240946724103
   },
   "buildings": {
-   "total": 2103,
-   "measured": 1000,
+   "total": 2037,
+   "measured": 957,
    "from_levels": 2,
-   "estimated": 1093
+   "estimated": 1070
   },
-  "areas": 1541,
-  "lines": 1605,
-  "trees": 1083,
-  "bytes": 724698,
+  "areas": 1539,
+  "lines": 1591,
+  "trees": 904,
+  "bytes": 716926,
   "sections": {
    "TERR": 291476,
-   "BLDG": 124380,
-   "AREA": 212851,
-   "LINE": 82383,
-   "TREE": 13000,
+   "BLDG": 120252,
+   "AREA": 212221,
+   "LINE": 81517,
+   "TREE": 10852,
    "META": 548
   }
  },
@@ -209,28 +209,28 @@
    "mirror": false
   },
   "terrain": {
-   "rms": 0.36181163272502814,
-   "max": 1.0035651999579045,
-   "offset": -16.641018631470054,
-   "dem_vs_game_rms": 2.583574440448305,
-   "sea": -16.641018631470054
+   "rms": 0.35242767255677715,
+   "max": 1.0176561250481555,
+   "offset": -16.641022747414972,
+   "dem_vs_game_rms": 3.2264891566135683,
+   "sea": -16.641022747414972
   },
   "buildings": {
-   "total": 9907,
+   "total": 8852,
    "measured": 0,
    "from_levels": 0,
-   "estimated": 9907
+   "estimated": 8852
   },
-  "areas": 1373,
-  "lines": 3719,
-  "trees": 401,
-  "bytes": 1201710,
+  "areas": 1334,
+  "lines": 3545,
+  "trees": 289,
+  "bytes": 1130859,
   "sections": {
-   "TERR": 315140,
-   "BLDG": 527876,
-   "AREA": 194403,
-   "LINE": 158877,
-   "TREE": 4816,
+   "TERR": 311504,
+   "BLDG": 474108,
+   "AREA": 187990,
+   "LINE": 153187,
+   "TREE": 3472,
    "META": 538
   }
  },
@@ -256,28 +256,28 @@
    "mirror": false
   },
   "terrain": {
-   "rms": 0.2895175605712446,
-   "max": 0.8334305814964864,
-   "offset": -150.5725523261852,
-   "dem_vs_game_rms": 2.4819789312815805,
-   "sea": -150.5725523261852
+   "rms": 0.30446068150191324,
+   "max": 0.8366064990056579,
+   "offset": -150.57255232739342,
+   "dem_vs_game_rms": 2.561178182781081,
+   "sea": -150.57255232739342
   },
   "buildings": {
-   "total": 1572,
+   "total": 1573,
    "measured": 1201,
    "from_levels": 0,
-   "estimated": 368
+   "estimated": 369
   },
-  "areas": 620,
-  "lines": 923,
-  "trees": 900,
-  "bytes": 665268,
+  "areas": 613,
+  "lines": 917,
+  "trees": 750,
+  "bytes": 662813,
   "sections": {
    "TERR": 306676,
-   "BLDG": 98180,
-   "AREA": 200936,
-   "LINE": 48073,
-   "TREE": 10804,
+   "BLDG": 98228,
+   "AREA": 200315,
+   "LINE": 47991,
+   "TREE": 9004,
    "META": 539
   }
  },
@@ -350,28 +350,28 @@
    "mirror": false
   },
   "terrain": {
-   "rms": 0.34780830907044613,
-   "max": 0.9477775985279688,
-   "offset": -112.68189668927496,
-   "dem_vs_game_rms": 2.0694910648032887,
-   "sea": -112.68189668927496
+   "rms": 0.30811914875800755,
+   "max": 0.9556754043347961,
+   "offset": -112.68189668890984,
+   "dem_vs_game_rms": 2.1377508696864767,
+   "sea": -112.68189668890984
   },
   "buildings": {
-   "total": 3883,
-   "measured": 1423,
-   "from_levels": 1364,
-   "estimated": 1087
+   "total": 3881,
+   "measured": 1424,
+   "from_levels": 1365,
+   "estimated": 1085
   },
-  "areas": 1384,
-  "lines": 3098,
-  "trees": 530,
-  "bytes": 902484,
+  "areas": 1386,
+  "lines": 3088,
+  "trees": 539,
+  "bytes": 902968,
   "sections": {
    "TERR": 266080,
-   "BLDG": 254052,
-   "AREA": 229212,
-   "LINE": 146170,
-   "TREE": 6364,
+   "BLDG": 253972,
+   "AREA": 229882,
+   "LINE": 145956,
+   "TREE": 6472,
    "META": 546
   }
  },

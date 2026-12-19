@@ -1,0 +1,1 @@
+-keep class com.adiachar.f2update.** { *; }

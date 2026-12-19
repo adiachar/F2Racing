@@ -1,5 +1,6 @@
 // HudEditor.cs — Settings > Controls > Customize HUD (Adi, Dec 18): the player moves and resizes the race's touch
-// controls (steering wheel, gas, brake, BOOST, OVERTAKE, LOOK BACK, the dash) on the paused race itself.
+// controls (steering wheel or arrows, gas, brake, BOOST, OVERTAKE, LOOK BACK, the dash) on the paused race itself, and
+// (Adi, Dec 19: "everything") the race card, the running order, the top buttons, the radar and the track map.
 //  * The layout: per control an offset (UI units, so it fits any screen) and a size (60-160 %), saved in one string
 //    (save key "hudLayout"), read once. Lay(c, r) moves / sizes a control's default box; the touch zones follow the
 //    drawn boxes, so a moved pedal is pressed where it is drawn. The dash is moved and sized as a whole with GUI.matrix
@@ -12,13 +13,15 @@ using UnityEngine;
 
 public partial class GameManager
 {
-    const int LayWheel = 0, LayGas = 1, LayBrake = 2, LayBoost = 3, LayOvertake = 4, LayLook = 5, LayDash = 6, LayN = 7;
-    static readonly string[] LayName = { "STEERING WHEEL", "GAS", "BRAKE", "BOOST", "OVERTAKE", "LOOK BACK", "DASH" };
-    static readonly string[] LaySizeName = { "SIZE · STEERING WHEEL", "SIZE · GAS", "SIZE · BRAKE", "SIZE · BOOST", "SIZE · OVERTAKE", "SIZE · LOOK BACK", "SIZE · DASH" };
+    const int LayWheel = 0, LayGas = 1, LayBrake = 2, LayBoost = 3, LayOvertake = 4, LayLook = 5, LayDash = 6, LayLeft = 7, LayRight = 8,
+              LayCard = 9, LayTower = 10, LayButtons = 11, LayRadar = 12, LayMap = 13, LayN = 14;
+    static readonly string[] LayName = { "STEERING WHEEL", "GAS", "BRAKE", "BOOST", "OVERTAKE", "LOOK BACK", "DASH", "LEFT", "RIGHT", "RACE CARD", "RUNNING ORDER", "BUTTONS", "RADAR", "TRACK MAP" };
+    static readonly string[] LaySizeName = { "SIZE · STEERING WHEEL", "SIZE · GAS", "SIZE · BRAKE", "SIZE · BOOST", "SIZE · OVERTAKE", "SIZE · LOOK BACK", "SIZE · DASH", "SIZE · LEFT ARROW", "SIZE · RIGHT ARROW",
+        "SIZE · RACE CARD", "SIZE · RUNNING ORDER", "SIZE · BUTTONS", "SIZE · RADAR", "SIZE · TRACK MAP" };
     static readonly string[] LayPct = new string[161];
     static string LayPctS(float s) { int v = Mathf.Clamp(Mathf.RoundToInt(s * 100f), 0, 160); return LayPct[v] ??= v + "%"; }
     const float LayMin = 0.6f, LayMax = 1.6f;
-    readonly float[] layX = new float[LayN], layY = new float[LayN], layS = { 1, 1, 1, 1, 1, 1, 1 };
+    readonly float[] layX = new float[LayN], layY = new float[LayN], layS = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
     bool layLoaded, layDefault = true;
 
     void LayLoad()
@@ -78,6 +81,15 @@ public partial class GameManager
         GUI.matrix = Matrix4x4.TRS(new Vector3(d.x + r0.center.x * (1f - s), d.y + r0.center.y * (1f - s), 0f), Quaternion.identity, new Vector3(s, s, 1f)) * layMatrix;
     }
     void LayPop() { if (layPushed) { GUI.matrix = layMatrix; layPushed = false; } }
+    // a group's real box (a) moved / sized as its anchor box (r0) is by LayPush: the editor's frame round it
+    Rect LayBox(int c, Rect r0, Rect a)
+    {
+        var r = Lay(c, r0); float s = r.width / Mathf.Max(1f, r0.width);
+        return new Rect(r.center.x + (a.x - r0.center.x) * s, r.center.y + (a.y - r0.center.y) * s, a.width * s, a.height * s);
+    }
+    // the groups' anchor boxes (their default places; LayPush scales round their centres)
+    Rect TowerBox0 => new Rect(hudL, hudT, S(136), S(103));
+    Rect ButtonsBox0 { get { float w = S(3 * 30 + 2 * 7 + 58 + 7); return new Rect(btnRight - w, hudT + S(1), w, S(30)); } }
 
     // ---------------------------------------------------------------- the editor
     bool hudEdit;
@@ -85,10 +97,11 @@ public partial class GameManager
     Vector2 heStart, heC0; float heX0, heY0, heS0, heD0;
 
     // Settings > Customize HUD
-    void HudEditOpen() { if (!layLoaded) LayLoad(); hudEdit = true; menuOpen = false; heMode = 0; heSel = wheelSteer ? LayWheel : LayGas; }
+    void HudEditOpen() { if (!layLoaded) LayLoad(); hudEdit = true; menuOpen = false; heMode = 0; heSel = wheelSteer ? LayWheel : arrowSteer ? LayLeft : LayGas; heBarY = -1f; }
     void HudEditDone() { LaySave(); hudEdit = false; heMode = 0; menuOpen = true; }
 
-    bool LayShown(int c) => c == LayWheel ? wheelSteer && !tilt : c == LayBoost || c == LayOvertake ? ErsButtonsShownEdit : c == LayLook ? LookBackShown : true;
+    bool LayShown(int c) => c == LayWheel ? wheelSteer && !tilt : c == LayLeft || c == LayRight ? arrowSteer && !tilt :
+        c == LayTower ? towerBottom > 0f : c == LayRadar ? MapMode == MapBoth || MapMode == MapRadar : c == LayMap ? MapMode == MapBoth || MapMode == MapFull : c == LayBoost || c == LayOvertake ? ErsButtonsShownEdit : c == LayLook ? LookBackShown : true;
     bool ErsButtonsShownEdit => car != null && car.cfg.ersPower > 0 && form == null;
     Rect LayRect(int c)
     {
@@ -100,12 +113,40 @@ public partial class GameManager
             case LayBoost: return BoostRect;
             case LayOvertake: return OvertakeRect;
             case LayLook: return LookBackRect;
+            case LayLeft: return ArrowLeft;
+            case LayRight: return ArrowRight;
+            case LayCard: return Lay(LayCard, cardRect);
+            case LayTower: return LayBox(LayTower, TowerBox0, new Rect(hudL, hudT, S(136), Mathf.Max(S(20), towerBottom - hudT)));
+            case LayButtons: return Lay(LayButtons, ButtonsBox0);
+            case LayRadar: return RadarRect();
+            case LayMap: return FullMapRect(MapMode == MapBoth);
             default: return Lay(LayDash, DashRect0);
         }
     }
-    static readonly int[] LayPick = { LayLook, LayBoost, LayOvertake, LayBrake, LayGas, LayWheel, LayDash }; // small ones first
+    static readonly int[] LayPick = { LayLook, LayBoost, LayOvertake, LayLeft, LayRight, LayBrake, LayGas, LayWheel, LayRadar, LayMap, LayButtons, LayCard, LayDash, LayTower }; // small ones first
 
-    Rect HeBar { get { var sa = UiKit.Safe; float w = Mathf.Min(S(560), sa.width - S(16)); return new Rect(Mathf.Round(sa.center.x - w * 0.5f), Mathf.Round(sa.y + S(6)), Mathf.Round(w), S(46)); } }
+    // the bar: top centre, or lower down where it covers no part of the HUD (the top buttons and the race card sit
+    // under the top centre on most phones); placed when the editor opens and on RESET, then it stays put
+    float heBarY = -1f;
+    Rect HeBarAt(float y) { var sa = UiKit.Safe; float w = Mathf.Min(S(560), sa.width - S(16)); return new Rect(Mathf.Round(sa.center.x - w * 0.5f), Mathf.Round(y), Mathf.Round(w), S(46)); }
+    Rect HeBar { get { if (heBarY < 0f) HeBarPlace(); return HeBarAt(heBarY); } }
+    void HeBarPlace()
+    {
+        var sa = UiKit.Safe; float best = float.MaxValue;
+        for (int i = 0; i < 6; i++)
+        {
+            float y = i == 0 ? sa.y + S(6) : sa.y + sa.height * (0.18f + 0.08f * i);
+            var b = HeBarAt(y); float over = 0f;
+            for (int c = 0; c < LayN; c++)
+            {
+                if (!LayShown(c)) continue;
+                var r = LayRect(c); float ox = Mathf.Min(b.xMax, r.xMax) - Mathf.Max(b.x, r.x), oy = Mathf.Min(b.yMax, r.yMax) - Mathf.Max(b.y, r.y);
+                if (ox > 0f && oy > 0f) over += ox * oy;
+            }
+            if (over < best - 1f) { best = over; heBarY = y; }
+            if (over <= 0f) break;
+        }
+    }
     Rect HeDone { get { var b = HeBar; return new Rect(b.xMax - S(8) - S(62), b.y + S(9), S(62), S(28)); } }
     Rect HeReset { get { var d = HeDone; return new Rect(d.x - S(6) - S(62), d.y, S(62), d.height); } }
     Rect HeSlider { get { var b = HeBar; float x0 = b.x + S(196), x1 = HeReset.x - S(14); return new Rect(x0, b.y + S(25), Mathf.Max(S(40), x1 - x0), S(10)); } }
@@ -122,7 +163,7 @@ public partial class GameManager
         {
             heMode = 0;
             if (HeDone.Contains(p)) { HudEditDone(); e.Use(); return; }
-            if (HeReset.Contains(p)) { for (int c = 0; c < LayN; c++) { layX[c] = layY[c] = 0f; layS[c] = 1f; } LaySave(); e.Use(); return; }
+            if (HeReset.Contains(p)) { for (int c = 0; c < LayN; c++) { layX[c] = layY[c] = 0f; layS[c] = 1f; } LaySave(); heBarY = -1f; e.Use(); return; }
             var sl = HeSlider; sl.yMin -= S(10); sl.yMax += S(10);
             if (sl.Contains(p)) { heMode = 3; HeSlide(p); e.Use(); return; }
             if (HeBar.Contains(p)) { e.Use(); return; }

@@ -60,6 +60,7 @@ the game loop: GameManager (a partial class; its other parts live with their fea
 - `GameManagerFormation.cs` (556) the formation lap before a race start (Settings > Race start: Full), another part of
 - `GameManagerLookBack.cs` (153) LOOK BACK (like GT / GRID): hold the button on the left of the screen to see behind, let go
 - `GameManagerWheel.cs` (100) the third steering style (Steering = Wheel): a faint F1 wheel bottom left, turned by a thumb on its side; its touch input and drawing
+- `GameManagerArrows.cs` (82) the fourth steering style (Steering = Arrows): hold LEFT / RIGHT arrow buttons bottom left; touch input, ramp and drawing
 - `GameManagerPerf.cs` (469) performance helpers, another part of GameManager (see Docs/PERFORMANCE.md):
 - `GameManagerPractice.cs` (153) Practice (the Play menu's Practice mode, and the free practice of the other modes): solo
 - `GameManagerProgress.cs` (471) driver progression and race rules in a race, another part of GameManager. Rules and
@@ -72,6 +73,7 @@ the game loop: GameManager (a partial class; its other parts live with their fea
 - `LoadCache.cs` (62) load time: results of slow, pure-math generation steps kept on disk between runs
 - `ParInit.cs` (16) turn off parallel loops on WebGL (no worker threads; Parallel.For can hang the page) before anything loads.
 - `PlayerThrottle.cs` (41) the player's throttle from the pedal to the physics: every game-side change to it in one place.
+- `LaunchControl.cs` (60) the player's race start: the revs held at lights out set the launch (in the band clean, over it wheelspin, under it a bog); pure C#, PhysicsCheck launchctl.
 - `PlayerSteer.cs` (71) Steering at speed "Match grip": the player's steering scaled so a full input puts the front tyres at their peak grip (pure C#, PhysicsCheck steergrip).
 - `SteerFilter.cs` (64) turns the steering input, read once per rendered frame, into a smooth signal for the 240 Hz physics.
 - `Thermal.cs` (440) what the phone itself says about heat and clocks, read every 2 s (never per frame). Used by the Auto
@@ -147,6 +149,7 @@ pure C# simulation (namespace FormulaSim, no UnityEngine): car, tyres, aero, ERS
 - `PitLane.cs` (255) the pit lane as a path the cars drive (pure C#, no UnityEngine: the headless tools compile it too).
 - `RaceControl.cs` (597) race craft. Pure C# (no UnityEngine) and deterministic for a seed, so the harness
 - `Runoffs.cs` (98) the painted run-offs of a circuit where mapped (Bluestem, Edelgrat: the game's own roads on those sites): zones of paved / gravel / grass beside the track and their paint; CircuitDef.Layout applies them, Trackside draws them.
+- `DrsZones.cs` (40) each circuit's fixed DRS zones (detection point, zone start, end in m from the timing line); OvertakeRule takes its DRS detection points from here and, in a race, opens the wing only inside a zone.
 - `RacingLine.cs` (271) optimal-ish racing line + target speed profile, port of the web racingline.js.
 - `Track.cs` (336) circuit centreline (centripetal Catmull-Rom, resampled every 2 m), port of the web track.js.
 - `TrackData.cs` (72) the one real centreline left (Monaco, longitude / latitude, from the open "f1-circuits" dataset) until the street circuit gets its own layout
@@ -203,6 +206,8 @@ every screen: UiKit, menus, settings, career pages, race HUD and maps
 - `RggLogo.cs` the approved RGG logo: the game-start intro, the loading laps, the menus' top-left symbol (Adi, Dec 17)
 - `SessionFade.cs` the race fades in from black after the loading page (Adi, Dec 17); switches itself off
 - `MenuGuide.cs` the interactive track guide page (tap a turn: braking, gear, line); `Race/TrackGuide.cs` builds its data
+- `GuideMap.cs` the track guide's real top-down map: a tile pyramid per circuit (Resources/GuideMap, Tools/Voice/make_guide_maps.py), only the tiles on screen loaded
+- `GuideVoice.cs` the track guide's narrator, voice A (Resources/Guide, Tools/Voice/make_guide.py)
 - `MenuCustomize.cs` (269) first launch, after the driver ID: dress the driver (Adi, Dec 9: "make it better, it looks boring").
 - `MenuDriver.cs` (389) the Driver page of the front end (MenuUI), and the player's profile (MenuProfile).
 - `MenuHelmet.cs` (135) the Helmet page of the Driver section (MenuUI, Page.Helmet): Auto / Classic / Team / Design, swatches for the colours, a Visor stepper (PlayerHelmet.cs).
@@ -225,7 +230,7 @@ every screen: UiKit, menus, settings, career pages, race HUD and maps
 - `SettingsUI.cs` (391) the tabbed settings screen, drawn with IMGUI from GameManager.OnGUI (in a race = paused, and
 - `UiKit.cs` (593) the shared drawing kit of every screen, drawn with IMGUI. Two looks, one kit:
 
-## World/ (28 files, 17,646 lines)
+## World/ (31 files, 21,959 lines)
 the circuit and its surroundings, built at load: road, trackside, real-world buildings and land, textures, light bake, LOD and visibility
 
 - `BakeTint.cs` (36) per-vertex colour detail (ambient occlusion at wall bases, dirt near impacts, crowd and tree variety)
@@ -246,6 +251,7 @@ the circuit and its surroundings, built at load: road, trackside, real-world bui
 - `RacingLineView.cs` (278) the racing-line guide on the road (GRID Autosport style): chevrons along the optimal line
 - `RealWorld.cs` (4000) the real surroundings of a circuit, built from Resources/World/<Name>.bytes (WorldData.cs: buildings,
 - `RealWorldAerial.cs` (788) the look from the air, part of RealWorld (partial class): the land colour map's per-circuit Style knobs, roof prints, gardens, field colours, canopy crowns in the woods, Suzuka's rice paddies, scrub, print shadows, lanes and yards, sun-lit crowns, the countryside knobs (tramlines, hedgerows, mow stripes, pasture tones, painted car parks, circuit lawns), Copses (the open-land trees and lone bushes slid into copses inside their own meshes), treetops under the planted trees (treeDiscs), shot-only tuning knobs (load time only)
+- `RealWorldHills.cs` (140) the empty grass banks beside the track (part of RealWorld): a floodlight mast on the crest and a clump of trees on the top; masts only in blocks that already have a building mesh (no draw call), none on Low; shots hills=0
 - `RibbonLod.cs` (521) a far LOD for the circuit's own ribbons: the road (with its kerbs), the verges, the gravel traps, the
 - `RoadShadow.cs` (570) a sharp sun-shadow mask for the road and kerbs, made once when the track loads (no per-frame cost).
 - `RoadSurface.cs` (63) keeps Road.shader in step with the graphics level, without touching GameManager.

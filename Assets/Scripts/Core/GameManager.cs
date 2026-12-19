@@ -52,12 +52,12 @@ public partial class GameManager : MonoBehaviour
 
         MigrateSettings(); // new defaults, once (GameManagerSettings.cs)
         tc = (TcMode)PlayerPrefs.GetInt("tc", (int)TcMode.High);
-        tilt = PlayerPrefs.GetInt("tilt", 0) == 1; wheelSteer = !tilt && PlayerPrefs.GetInt("steerWheel", 0) == 1; invertTilt = PlayerPrefs.GetInt("tiltInv", 0) == 1;
+        tilt = PlayerPrefs.GetInt("tilt", 0) == 1; wheelSteer = !tilt && PlayerPrefs.GetInt("steerWheel", 0) == 1; arrowSteer = !tilt && !wheelSteer && PlayerPrefs.GetInt("steerArrows", 0) == 1; invertTilt = PlayerPrefs.GetInt("tiltInv", 0) == 1;
         mapIdx = Mathf.Clamp(PlayerPrefs.GetInt("map", 0), 0, MapNames.Length - 1); playground = mapIdx == PlaygroundIdx; camMode = Mathf.Clamp(PlayerPrefs.GetInt("cam", 0), 0, CamNames.Length - 1); sound = PlayerPrefs.GetInt("snd", 1) == 1; lineMode = Mathf.Clamp(PlayerPrefs.GetInt("lineMode", RacingLineView.Full), 0, 2); absOn = PlayerPrefs.GetInt("abs", 1) == 1; classIdx = Mathf.Clamp(PlayerPrefs.GetInt("class", 0), 0, CarConfig.ClassNames.Length - 1); compIdx = Mathf.Clamp(PlayerPrefs.GetInt("tyres", 0), 0, CompoundTable.Defs.Length - 1); gfxIdx = Mathf.Clamp(PlayerPrefs.GetInt("gfx", 0), 0, GfxNames.Length - 1);
         LoadSettings(); // everything the settings screen added (GameManagerSettings.cs)
         Weather.Load(); // before the world is built: the sky and fog are made for it
         tyreSet = Mathf.Clamp(PlayerPrefs.GetInt("tyreSet", compIdx), 0, Weather.Sets - 1); carSet = tyreSet;
-        smoothIdx = Mathf.Clamp(PlayerPrefs.GetInt("tiltSmooth", 1), 0, SmoothCut.Length - 1); speedSteerIdx = Mathf.Clamp(PlayerPrefs.GetInt("speedSteer", QuickSteerIdx), 0, SpeedSteer.Length - 1);
+        smoothIdx = Mathf.Clamp(PlayerPrefs.GetInt("tiltSmooth", 1), 0, SmoothCut.Length - 1); speedSteerIdx = Mathf.Clamp(PlayerPrefs.GetInt("speedSteer", DefaultSteerIdx), 0, SpeedSteer.Length - 1);
         ApplyScreenLock();
         Haptics.enabled = PlayerPrefs.GetInt("haptics", 1) == 1;
         liveryIdx = Livery.PlayerIndex;
@@ -68,7 +68,10 @@ public partial class GameManager : MonoBehaviour
         FrameLog.Ensure(); // Settings > GRAPHICS > Performance graph (debug): only made when that is on
 
         CarModel.LowDetail = (gfxIdx == 0 ? 2 : gfxIdx) <= 1; // (already right while the cars are built; ApplyGraphics sets it again below)
-        LoadMap();
+        // (Adi, Dec 18: "the menus light") the menus never show the circuit: only its track data is made now, the world
+        // (meshes, textures, racing line, mini map) is built by StartSession's LoadMap when a session starts. Screenshot
+        // runs of a race (shot=1 without menu=) still build it here, as before.
+        if (ShotsWorldAtBoot) LoadMap(false); else LoadTrackOnly();
         car = new FormulaCar(PlayerConfig());
         model = MakePlayerCar(WantFullCar(gfxIdx == 0 ? 2 : gfxIdx)) ?? CarModel.CreateFromAsset() ?? CarModel.Create(car.cfg.wheelbase, car.cfg.frontWeight, car.cfg.wheelRadius);
         model.SetLivery(Livery.Player[liveryIdx]);
@@ -98,7 +101,22 @@ public partial class GameManager : MonoBehaviour
     // weather changed (start menu or settings): sky, fog, sun, glare and the road / paint globals at once
     void ApplyWeather() { Weather.PushGlobals(); Sky.SetWeather(Weather.Wetness); if (car != null) FitPlayerSet(car.cfg, carSet); } // (a wet tyre's dry-track heat and wear: TyrePit.cs)
     int builtFor = -1; double wallAt = 1e9; float hitT; bool menuOpen, absOn = true;
-    void LoadMap()
+    // the start menu's circuit without its world: the track data only (ResetCar and the menu's map previews read it)
+    void LoadTrackOnly()
+    {
+        playground = mapIdx == PlaygroundIdx;
+        track = Circuits.All[playground ? 0 : mapIdx].Build();
+        builtFor = -1; // (StartSession's LoadMap builds the world)
+    }
+    void LoadMap(bool unloadAfter = true)
+    {
+        var e = LoadMapSteps(unloadAfter, false);
+        while (e.MoveNext()) { }
+    }
+    // LoadMap a piece at a time (paced: a session's load, one piece a frame under the loading page, so its animation
+    // keeps moving till the race is ready: Adi, Dec 19). The same calls in the same order; paced, the unload's own
+    // frames pass under the page too instead of the race's first frames.
+    System.Collections.IEnumerator LoadMapSteps(bool unloadAfter, bool paced)
     {
         VideoHoldForRace(); // (a video saving under the menus stops before the world can change: GameManagerVideo.cs)
         playground = mapIdx == PlaygroundIdx;
@@ -107,17 +125,29 @@ public partial class GameManager : MonoBehaviour
         {
             if (world != null) Destroy(world);
             track = Circuits.All[circuit].Build();
+            if (paced) yield return null;
             rubber = 0; marbles = 0; // a fresh, "green" track
             var wr = new System.Random(circuit * 7919 + System.DateTime.Now.DayOfYear);
             double ws = wr.NextDouble() * 6, wd = wr.NextDouble() * 2 * System.Math.PI; // steady breeze 0-6 m/s for this session
             windX = ws * System.Math.Cos(wd); windY = ws * System.Math.Sin(wd);
-            world = WorldBuilder.Build(track);
+            var wb = WorldBuilder.BuildSteps(track);
+            while (wb.MoveNext()) if (paced) yield return null;
+            world = WorldBuilder.Built;
             wallAt = Traffic.WallOffset(track);
             BuildLine();
+            if (paced) yield return null;
             BuildMiniMap();
             FreeWorldMeshCopies(world);
             if (skids != null) skids.Clear();
             builtFor = circuit;
+            // (Dec 18) the build's left-overs go now, at load time: static batching's source meshes (~46 MB on Monza Low),
+            // the last world's meshes and textures, the build's garbage. Before, only a world built behind the start menu
+            // had this (the loading page's purge); a session's own build kept them for the whole race.
+            if (unloadAfter && !ShotsNoUnload) // (it collects garbage itself; not at start-up: the loading page purges then)
+            {
+                var op = Resources.UnloadUnusedAssets();
+                if (paced) while (!op.isDone) yield return null;
+            }
             bestLap = lastLap = null; lapNo = 1;
         }
         if (lineGo != null) lineGo.SetActive(showLine && !playground);
@@ -258,7 +288,7 @@ public partial class GameManager : MonoBehaviour
 
     void Save()
     {
-        PlayerPrefs.SetInt("tc", (int)tc); PlayerPrefs.SetInt("tilt", tilt ? 1 : 0); PlayerPrefs.SetInt("steerWheel", wheelSteer ? 1 : 0); PlayerPrefs.SetInt("tiltInv", invertTilt ? 1 : 0);
+        PlayerPrefs.SetInt("tc", (int)tc); PlayerPrefs.SetInt("tilt", tilt ? 1 : 0); PlayerPrefs.SetInt("steerWheel", wheelSteer ? 1 : 0); PlayerPrefs.SetInt("steerArrows", arrowSteer ? 1 : 0); PlayerPrefs.SetInt("tiltInv", invertTilt ? 1 : 0);
         PlayerPrefs.SetInt("map", mapIdx); PlayerPrefs.SetInt("cam", camMode); PlayerPrefs.SetInt("snd", sound ? 1 : 0); PlayerPrefs.SetInt("lineMode", lineMode); PlayerPrefs.SetInt("abs", absOn ? 1 : 0); PlayerPrefs.SetInt("class", classIdx); PlayerPrefs.SetInt("tyres", compIdx); PlayerPrefs.SetInt("gfx", gfxIdx); PlayerPrefs.SetInt("tiltSmooth", smoothIdx); PlayerPrefs.SetInt("speedSteer", speedSteerIdx); PlayerPrefs.SetInt("rivals", rivalIdx); PlayerPrefs.SetInt("diff", diffIdx); PlayerPrefs.SetInt("haptics", Haptics.enabled ? 1 : 0); PlayerPrefs.SetInt("livery", liveryIdx);
         PlayerPrefs.SetInt("tyreSet", tyreSet); Weather.Save();
         SaveSettings(); // also writes the old "bal", "tiltDz", "tiltRange" and "brakeBias" keys
@@ -276,7 +306,7 @@ public partial class GameManager : MonoBehaviour
         SetupRivals();
         if (playground) { car.x = WorldBuilder.PadStart.x - 15; car.y = WorldBuilder.PadStart.y; car.heading = 0; }
         else if (GridStart) PlacePlayerOnGrid(); // a race: the slot chosen on the start menu (GameManagerStart.cs)
-        else
+        else if (!QualiFlyingStart()) // qualifying: already at speed, well before the line (Qualifying.cs)
         {
             var p = track.pts[track.N - 30]; // practice: alone, on the centre of the straight
             car.x = p.x; car.y = p.y; car.heading = System.Math.Atan2(p.ty, p.tx);
@@ -293,7 +323,18 @@ public partial class GameManager : MonoBehaviour
     // ---------------------------------------------------------------- rivals
     static readonly int[] RivalCounts = { 0, 5, 10, 15 }; int rivalIdx;
     static readonly string[] DiffNames = { "Easy", "Medium", "Hard", "Real" };
-    static readonly double[] DiffScale = { 0.82, 0.89, 0.95, 1.0 }; int diffIdx;
+    static readonly double[] DiffScale = { 0.81, 0.89, 0.95, 1.0 }; // Easy 0.82 -> 0.81 (Adi, Dec 19: "reduce the level for the easy drivers ... not too much"; PhysicsCheck easyrivals)
+    int diffIdx;
+    // a rival's level (AiDriver difficulty): DiffScale, except on Easy the grid's two fastest (pace over EasyTopOver: Tavrin's
+    // K. Arden 1.00 and G. Rowe 0.98) drive at a driver of EasyTopPace's grip (Adi, Dec 19: "the easy mode was correct ... but
+    // only the first two drivers are having the real level driving skill"). Every other driver and every other level as before.
+    const double EasyTopOver = 0.96, EasyTopPace = 0.88;
+    double RivalLevel(DriverProfile who)
+    {
+        double d = DiffScale[diffIdx];
+        if (diffIdx != 0 || who == null || who.pace <= EasyTopOver) return d;
+        return d * (0.86 + 0.14 * EasyTopPace) / (0.86 + 0.14 * who.pace); // (AiDriver: grip x difficulty x (0.86 + 0.14 pace))
+    }
     readonly List<AiDriver> rivals = new List<AiDriver>(); readonly List<CarModel> rivalModels = new List<CarModel>(); readonly List<float> rivalSpin = new List<float>();
     readonly List<CarModel> rivalFar = new List<CarModel>(); readonly List<bool> rivalNear = new List<bool>();
     double raceTime; int pLap, aiTick; double playerLat;
@@ -325,7 +366,7 @@ public partial class GameManager : MonoBehaviour
             // the speed profile's grip share multiplies the tyre mu directly (RacingLine.SpeedProfile), so the wet
             // factor of their tyres on the racing line slows corners and braking just as the grip loss does
             var tune = AiTuning.ForGame(builtFor, classIdx, AeroPct); tune.grip *= Weather.TrackFactor(rivalSet, 1); // the gains at the game's downforce (AiDriver.cs)
-            var d = new AiDriver(track, line, rc, who, tune, DiffScale[diffIdx], k + 1);
+            var d = new AiDriver(track, line, rc, who, tune, RivalLevel(who), k + 1);
             RcPlan(d, k); // the rival's tyre strategy and start set (GameManagerRaceControl.cs)
             PlaceRival(d, k); // the k-th grid slot the player does not take (GameManagerStart.cs)
             d.car.windX = windX; d.car.windY = windY;
@@ -437,12 +478,15 @@ public partial class GameManager : MonoBehaviour
         return pos;
     }
 
+    const double RecoverMin = 14, RecoverMax = 25; // m/s (50 / 90 km/h)
     void Recover()
     {
         if (pRun != null) return; // in the pit lane
         pitRoad = false; pitRoadAuto = false;
         var p = track.pts[(idx + 4) % track.N];
-        double keep = System.Math.Max(System.Math.Min(System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy), 40), 22);
+        // the speed it rejoins at: its own speed, held between RecoverMin and RecoverMax (Adi, Dec 19: "I want that momentum to be
+        // slower": was 22-40 m/s, 79-144 km/h; now 14-25 m/s, 50-90 km/h; the rejoin ghost lasts a second longer for it)
+        double keep = System.Math.Max(System.Math.Min(System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy), RecoverMax), RecoverMin);
         var cfg = car.cfg; int gear = 1;
         while (gear < cfg.gearTopSpeeds.Length && keep * 3.6 > cfg.gearTopSpeeds[gear - 1] * 0.8) gear++;
         var o = car;
@@ -485,7 +529,7 @@ public partial class GameManager : MonoBehaviour
     int gasFinger = -1, brakeFinger = -1;
     CarInput ReadInput(float dt)
     {
-        float gasT = 0, brkT = 0; bool steerHeld = false; bool gasSeen = false, brakeSeen = false;
+        float gasT = 0, brkT = 0; bool steerHeld = false; bool gasSeen = false, brakeSeen = false; int arrowSeen = 0; arrowTarget = 0f;
         for (int ti = 0, tn = Input.touchCount; ti < tn; ti++) // GetTouch: Input.touches allocates an array every frame
         {
             var t = Input.GetTouch(ti);
@@ -500,7 +544,8 @@ public partial class GameManager : MonoBehaviour
             }
             if (t.fingerId == gasFinger) { if (!ended) { gasT = gasMode == 1 ? 1f : PedalAmount(GasDraw, p); gasSeen = true; } continue; }
             if (t.fingerId == brakeFinger) { if (!ended) { brkT = brakeMode == 1 ? 1f : PedalAmount(BrakeDraw, p, 1.5f); brakeSeen = true; } continue; }
-            if (!tilt && (wheelSteer ? WheelZone(t.fingerId, p) : p.x < Screen.width * 0.42f && p.y > S(60)))
+            if (arrowSteer && ArrowTouch(t.fingerId, p, t.phase == TouchPhase.Began, ended)) { arrowSeen |= ArrowSlot(t.fingerId); continue; } // GameManagerArrows.cs
+            if (!tilt && !arrowSteer && (wheelSteer ? WheelZone(t.fingerId, p) : p.x < Screen.width * 0.42f && p.y > S(60)))
             {
                 if (wheelSteer) { if (WheelTouch(t.fingerId, p, t.phase == TouchPhase.Began, ended)) { steerFinger = t.fingerId; steerHeld = true; } continue; } // GameManagerWheel.cs
                 if (t.phase == TouchPhase.Began || steerFinger < 0) { steerFinger = t.fingerId; steerAnchorX = p.x; }
@@ -509,6 +554,7 @@ public partial class GameManager : MonoBehaviour
         }
         if (!gasSeen) gasFinger = -1;
         if (!brakeSeen) brakeFinger = -1;
+        if (arrowSteer) ArrowSeen(arrowSeen);
         if (!steerHeld) { steerFinger = -1; dragSteer = 0; if (wheelFinger >= 0) WheelRelease(); }
         // keyboard / editor
         float kSteer = (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A) ? 1 : 0);
@@ -518,16 +564,19 @@ public partial class GameManager : MonoBehaviour
         brkT = ShapeBrake(brkT);
         float autoBrake = AssistBrake();
         if (autoBrake > brkT) brkT = autoBrake;
-        if (autoBrake > 0.05f) gasT = 0;
+        if (!EasyDrive) { if (autoBrake > 0.05f) gasT = 0; }
+        else { gasT = autoBrake > 0.25f || assistTr > 0.05f ? 0 : Mathf.Min(gasT, PlayerThrottle.EasyLimit(car.vx, assistVt)); } // easy: the gas eases off near the target speed, no on-off snapping
         // pedals ramp like a real foot
         pedalGas = gasT > pedalGas ? Mathf.Min(gasT, pedalGas + 12 * dt) : Mathf.Max(gasT, pedalGas - 10 * dt);
-        pedalBrake = brkT > pedalBrake ? Mathf.Min(brkT, pedalBrake + 8 * dt) : Mathf.Max(brkT, pedalBrake - 12 * dt);
+        if (EasyDrive && assistTr < 0.3f) pedalBrake = PlayerThrottle.EaseBrake(pedalBrake, brkT, dt); // easy: smooth brakes
+        else pedalBrake = brkT > pedalBrake ? Mathf.Min(brkT, pedalBrake + 8 * dt) : Mathf.Max(brkT, pedalBrake - 12 * dt);
         float steer = steerHeld ? dragSteer : kSteer;
+        if (arrowSteer) { float a = ArrowSteer(dt); if (kSteer == 0f) steer = a; } // the arrows ramp by themselves: no curve
         steerFromTilt = tilt && !steerHeld && kSteer == 0;
         if (steerFromTilt) steer = TiltSteer();            // its own smooth curve and soft full lock (TiltToSteer)
         else if (steerHeld) steer = ShapeSteer(steer);       // the keyboard is on/off: no curve
-        steer = AssistSteer(steer);
-        return new CarInput(steer, PlayerGas(pedalGas), LockGuard(dt)); // throttle aids: PlayerThrottle.cs (TC Off = none)
+        steer = AssistSteer(steer, dt);
+        return new CarInput(steer, PlayerGas(pedalGas, dt), LockGuard(dt)); // throttle aids: PlayerThrottle.cs (TC Off = none)
     }
     // ABS off = the pedal goes straight to the brakes (Adi, Dec 4: "even with ABS off the wheels are not locking up"; his
     // yes on Dec 5 once lock-ups stopped spinning the car, CarConfig.slideSideGrip). The old guard (Nov 29) held the pedal
@@ -577,10 +626,10 @@ public partial class GameManager : MonoBehaviour
     const float SensorLead = 0.0025f;    // s: average age of the newest gyro sample (half of the 5 ms interval)
     const double TiltOmega = 400;        // SteerFilter spring for Smooth tilt (rad/s; touch keeps SteerFilter.Omega)
     static readonly string[] SpeedSteerNames = { "Full lock always", "Quick", "Normal" };
-    // Steering at speed: the physics' lock-by-speed curve (speedSens). Quick is the default (Dec 10, SettingsVer 7); Match grip
-    // (PlayerSteer.cs) and Calm were removed at Adi's ask
-    static readonly double[] SpeedSteer = { 0.0, 0.25, 0.5 }; int speedSteerIdx = QuickSteerIdx;
-    const int QuickSteerIdx = 1, GripSteerIdx = 4; // (Dec 10, Adi: Calm 1.25 and Match grip removed; GripSteerIdx only reads old saves)
+    // Steering at speed: the physics' lock-by-speed curve (speedSens). Off (full lock always) is the default (Adi, Dec 18,
+    // SettingsVer 8; Quick was the default from Dec 10); Match grip (PlayerSteer.cs) and Calm were removed at Adi's ask
+    static readonly double[] SpeedSteer = { 0.0, 0.25, 0.5 }; int speedSteerIdx = DefaultSteerIdx;
+    const int DefaultSteerIdx = 0, GripSteerIdx = 4; // (Dec 10, Adi: Calm 1.25 and Match grip removed; GripSteerIdx only reads old saves)
 
     static float Lp(float hz, float dt) => 1f - Mathf.Exp(-2f * Mathf.PI * hz * dt); // exact one-pole step: frame-rate independent
 
@@ -784,6 +833,7 @@ public partial class GameManager : MonoBehaviour
     {
         UiKit.Refresh();
         OnlineTick(); // a room's race: load it; after it, the room's page (GameManagerOnline.cs)
+        if (sessionLoad != null) { SessionLoadStep(); return; } // a session loading: its next piece, nothing else (StartSession)
         if (ui.LoadDue) { if (restoreJob != null) VideoRestore(); else StartSession(); } // (a race video's Resume loads its race's scene instead: GameManagerVideo.cs)
         Thermal.Tick(); // the phone's thermal state, clocks and refresh rate, read every 2 s (Thermal.cs): Auto frame rate, debug overlay
         DisplayModeTick(); // a 40 fps lock asks for the panel's 120 Hz mode, else 60 / 30 only (GameManagerPerf.cs)
@@ -795,7 +845,7 @@ public partial class GameManager : MonoBehaviour
         RaceRecorder.Tick(recRaces, RecLive); Downloads.Tick(); TapeKeep(); // race videos: Record races films the race live (RaceRecorder.cs); Downloads: a replay saved as a video, frame by frame (GameManagerVideo.cs, VideoExport.cs), paused in a race; the race's recording is deleted when the results are left; idle = a few tests
         if (replaying || exporting) { ReplayStep(dt); if (flashT > 0) flashT -= dt; return; } // the race is over: only the recording moves (also under the menus while a video saves there)
         if (hudEdit) { if (Input.GetKeyDown(KeyCode.Escape)) HudEditDone(); return; } // Customize HUD: nothing reads the touches but the editor (HudEditor.cs)
-        if (Paused || PostFreeze) dt = 0; // the settings menu and the front end pause the game; PostFreeze: the post-race film holds the race (PostRace.cs)
+        if (Paused || PostFreeze || PreTourFreeze) dt = 0; // the settings menu and the front end pause the game; PostFreeze: the post-race film holds the race (PostRace.cs); PreTourFreeze: the circuit tour before practice / qualifying (PreRace.cs)
         if (hitT > 0) hitT -= dt;
         LookBackInput(); // the LOOK BACK button / key (GameManagerLookBack.cs), before ReadInput: its finger never steers
         var input = ReadInput(dt);
@@ -816,7 +866,7 @@ public partial class GameManager : MonoBehaviour
         {
             px = car.x; py = car.y; ph = car.heading; pd = car.delta; psi = car.steerIn;
             input.steer = steerF.Step(H);
-            if (speedSteerIdx == GripSteerIdx) input.steer = PlayerSteer.Grip(car, input.steer, steerHands, H); // Match grip: full input = the fronts' peak grip, yaw damped on turn-in (PlayerSteer.cs)
+            if (speedSteerIdx == GripSteerIdx || AssistGrip) input.steer = PlayerSteer.Grip(car, input.steer, steerHands, H); // Match grip: full input = the fronts' peak grip, yaw damped on turn-in (PlayerSteer.cs)
             if (PreRaceCarPosed) PreRaceRevs(); // the pre-race cinematic poses the car in its pit box / the pit lane: no physics step (PreRace.cs)
             else if (pRun != null) { PlayerPitStep(); LineCheck(simTime + H); } // in the pit lane: driven along the lane at the limiter (PitCrew.cs); idx is after the step
             else
@@ -826,7 +876,7 @@ public partial class GameManager : MonoBehaviour
                 if (WorldBuilder.Height != null) car.grade = playground ? 0 : WorldBuilder.Height.GradeAlong(car.x, car.y, car.heading, idx);
                 car.deployMap = !playground && line != null && line.deploy != null && idx >= 0 && idx < line.deploy.Length ? line.deploy[idx] : 1; // same energy strategy as the AI
                 TyreScrub(); // sliding wears the tread x3 (player only, TyrePit.cs)
-                car.Step(PostInput(PsInput(StartInput(FilmInput(input)))), H); // the start: revs only on the grid, launch clutch after lights out; PsInput: serving a live penalty (PenaltyServe.cs); PostInput: the cool-down lap's autopilot (PostRace.cs)
+                car.Step(PostInput(PsInput(QualiInput(StartInput(FilmInput(input))))), H); // the start: revs only on the grid, launch clutch after lights out; PsInput: serving a live penalty (PenaltyServe.cs); PostInput: the cool-down lap's autopilot (PostRace.cs)
                 StartAfterStep();
                 double preVx = car.vx, preVy = car.vy; // Wall does not turn the car, so the body-frame change is the real one
                 if (!playground && idx >= 0 && PitRoadWall()) // the track's barriers, or the pit road's own on it (PitRoad.cs)
@@ -1110,6 +1160,7 @@ public partial class GameManager : MonoBehaviour
     readonly DriverFeel feel = new DriverFeel(); // head / camera motion from the car's forces, steering wheel, shift lights (DriverFeel.cs)
     void LateUpdate()
     {
+        if (sessionLoad != null) return; // a session loading: the old car and the half-built circuit stay as they are
         if (StoryCamera()) return; // the career story film has the camera (StoryFilm.cs; menu / shot mode only)
         if (PreRaceCamera()) return; // the pre-race intro has the camera (PreRace.cs)
         if (FormCamera()) return; // a TV shot of the formation lap (GameManagerFormation.cs)
@@ -1479,7 +1530,16 @@ public partial class GameManager : MonoBehaviour
         if (online) OnlinePrepareSession(); else PrepareSession(); // weekend / championship: qualifying, circuit of the round, grid (Qualifying.cs); a room: its laps (GameManagerOnline.cs)
         if ((lineFor != classIdx || lineAero != AeroPct) && world != null) { Destroy(world); world = null; } // new class: rebuild with its racing line
         if (!online) WxSession(); // Random weather: this session's start (WeatherLive.cs)
-        LoadMap(); ApplyWeather(); // the menu may have changed the weather
+        sessionLoad = LoadMapSteps(true, true); // the circuit, a piece a frame under the loading page (SessionLoadStep)
+        SessionLoadStep();
+    }
+    System.Collections.IEnumerator sessionLoad;
+    // once a frame while a session loads (Update; nothing else of the game runs meanwhile)
+    void SessionLoadStep()
+    {
+        if (sessionLoad.MoveNext()) return;
+        sessionLoad = null;
+        ApplyWeather(); // the menu may have changed the weather
         if (raceLaps > 0 && !online) raceLaps = RaceDistanceLaps(raceLaps); // Settings > Race distance (GameManagerRaceControl.cs)
         menuOpen = false; ApplyScreenLock();
         trainOn = false; trainState = 0;
@@ -1487,6 +1547,7 @@ public partial class GameManager : MonoBehaviour
         SessionStarted(); // qualifying timing, team livery (Qualifying.cs)
         PracticeBegin(); // practice: lap records and the best lap's ghost (GameManagerPractice.cs)
         acc = 0; ui.page = MenuUI.Page.None;
+        SessionFade.Arm(ui); // the loading page stays over the first frames, then dissolves into the race (Adi, Dec 18)
         if (!online) PreRaceBegin(); // the pre-race intro (PreRace.cs), then the starting-tyres card (TyrePit.cs), then the formation lap, then the lights
     }
 
@@ -1555,7 +1616,7 @@ public partial class GameManager : MonoBehaviour
         DrawQualiHud(); // qualifying clock and live timing (Qualifying.cs)
         float speed = (float)System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
 
-        DrawTopButtons();
+        LayPush(LayButtons, ButtonsBox0); DrawTopButtons(); LayPop(); // moved / sized by the player's layout (HudEditor.cs)
         if (!menuOpen && !playground && (surface == 2 || hitT > 0))
         {
             var bt = new Rect(Mathf.Round(Screen.width * 0.5f - S(72)), Screen.height * 0.5f, S(144), S(32));
@@ -1572,6 +1633,7 @@ public partial class GameManager : MonoBehaviour
         Pedal(GasDraw, pedalGas, new Color(0.13f, 0.86f, 0.45f), "GAS");
         Pedal(BrakeDraw, pedalBrake, new Color(1f, 0.24f, 0.2f), "BRAKE");
         if (wheelSteer) DrawSteerWheel(); // GameManagerWheel.cs
+        else if (arrowSteer) DrawSteerArrows(); // GameManagerArrows.cs
         else if (!tilt) DrawSteerHint();
 
         if (Time.realtimeSinceStartup < 8f)

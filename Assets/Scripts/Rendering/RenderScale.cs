@@ -35,8 +35,11 @@ public static class RenderScale
     public static int NativeW, NativeH;     // the panel's own size, read once before anything changed it
     public static float Scale = 1f;         // the base scale in use
     public static float Extra = 1f;         // a further factor for the 3D only (HUD native; GLES resolution setting)
-    public static float Sharp = 0.5f;       // Upscale.shader's sharp-bilinear amount
-    public static float Cas = 0.6f;         // Upscale.shader's contrast-adaptive sharpen (0 = off: the one-read pass; Low: off)
+    // Adi, Dec 19: the near scenery read too sharp, "not realistic" (crunchy leaves, bright crown edges, hard fences):
+    // the phone's upscale (3D at ~71 % of 2400 x 1080) was sharpened at 0.5 / 0.6. Now 0.25 / 0.2: a softer, filmic
+    // picture, same reads. Shots: rs=0.71 rsharp= rcas=
+    public static float Sharp = 0.25f;      // Upscale.shader's sharp-bilinear amount (was 0.5)
+    public static float Cas = 0.2f;         // Upscale.shader's contrast-adaptive sharpen (0 = off: the one-read pass; Low: off) (was 0.6)
     public static int Pct                   // the setting: 0 = Auto, else percent of native
     {
         get => PlayerPrefs.GetInt("renderBase", 0);

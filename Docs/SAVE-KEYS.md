@@ -73,6 +73,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `gfx` | Int | GameManager.cs, GameManagerSettings.cs, WorldBuilder.cs, DebugShots.cs |
 | `ghost` | Int | PracticeGhost.cs |
 | `gridPos` | Int | MenuUI.cs |
+| `guide_voice_off` | Int | GuideVoice.cs |
 | `haloBack` | Float | GameManagerSettings.cs |
 | `haloCockpit` | Int | GameManagerSettings.cs |
 | `haptics` | Int | GameManager.cs |
@@ -133,6 +134,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `kitBoot` | Int | PlayerKit.cs |
 | `tc` | Int | GameManager.cs, GameManagerSettings.cs |
 | `steerWheel` | Int | GameManager.cs (Steering = Wheel, GameManagerWheel.cs) |
+| `steerArrows` | Int | GameManager.cs (Steering = Arrows, GameManagerArrows.cs) |
 | `teamRadio` | Int | GameManagerSettings.cs, TeamRadio.cs |
 | `tilt` | Int | GameManager.cs |
 | `tiltDz` | Int | GameManagerSettings.cs |

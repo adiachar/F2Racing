@@ -145,6 +145,7 @@ namespace FormulaSim
             }
             RaisedKerbs(t);
             if (style != CircuitStyle.Parkland) return;
+            Sausages(t);
             // gravel traps on the outside of slower corners, from a little before the apex to well after it
             int before = (int)Math.Round(20 / t.ds), after = (int)Math.Round(90 / t.ds);
             for (int i = 0; i < N; i++)
@@ -202,6 +203,29 @@ namespace FormulaSim
             for (int i = 0; i < N; i++) { if (t.kerbL[i] <= 0) rl[i] = 0; if (t.kerbR[i] <= 0) rr[i] = 0; }
             t.raiseL = rl; t.raiseR = rr;
         }
+        // Sausage kerbs (Track.SausageLift): on the inside of every kerbed corner tighter than 45 m, from 20 m before
+        // its apex to 20 m after it (the apex: the tightest point within 40 m, the nearest of equals, as WorldBuilder
+        // has always placed the yellow humps; it now draws them from these arrays). Parkland circuits only.
+        void Sausages(Track t)
+        {
+            int N = t.N; double ds = t.ds; int W = Math.Max(1, (int)Math.Round(40 / ds));
+            byte[] sl = null, sr = null;
+            for (int i = 0; i < N; i++)
+            {
+                int best = 0; double bc = 0;
+                for (int k = -W; k <= W; k++)
+                {
+                    double c = Math.Abs(t.pts[((i + k) % N + N) % N].curv);
+                    if (c > bc + 1e-9 || (c > bc - 1e-9 && Math.Abs(k) < Math.Abs(best))) { bc = c; best = k; }
+                }
+                if (bc <= 1e-6 || 1 / bc >= 45 || Math.Abs(best * ds) >= 20) continue;
+                bool left = t.pts[((i + best) % N + N) % N].curv > 0; // left-hand bend: the inside is on the left
+                if ((left ? t.kerbL[i] : t.kerbR[i]) <= 0) continue;
+                if (sl == null) { sl = new byte[N]; sr = new byte[N]; }
+                (left ? sl : sr)[i] = 1;
+            }
+            t.sausL = sl; t.sausR = sr;
+        }
         static void Raise(Track t, float[] a, int apex, double from, double to)
         {
             const double Ease = 6;
@@ -238,7 +262,7 @@ namespace FormulaSim
         // about 86 m of climb: fast forest sweepers, two hilltop hairpins, a long downhill run back to the start; anticlockwise.
         // The timing line 200 m down the main straight, pole 20 m past it
         // so the whole grid (168 m) stands on the straight.
-        public static readonly CircuitDef Spa = Tum("spa", "Greenwood", TrackDataOriginal.Sylvane, 1, elev: TrackDataOriginal.SylvaneElev, pit: 1, width: 12, grid: -20, layout: 1);
+        public static readonly CircuitDef Spa = Tum("spa", "Greenwood", TrackDataOriginal.Sylvane, 1, elev: TrackDataOriginal.SylvaneElev, pit: 1, width: 12, grid: -20, layout: 2);
         // Helpers for TUM-format centre lines ({x, y, w_right, w_left} rows; the real-world TUM layouts and their measured
         // height profiles were removed Dec 17, the circuits below use the game's own layouts in TrackDataOriginal.cs).
         // A new piece of track: rows from+1 .. to-1 of a TUM centre line are replaced by a smooth cubic (Hermite) curve
@@ -352,25 +376,25 @@ namespace FormulaSim
         // about 20 m of climb: long flat-out straights, chicanes, fast sweeping corners; clockwise.
         // The timing line 200 m down the main straight, pole 20 m past it
         // so the whole grid (168 m) stands on the straight.
-        public static readonly CircuitDef Monza = Tum("monza", "Parkside", TrackDataOriginal.Verdano, 0.8, elev: TrackDataOriginal.VerdanoElev, pit: -1, width: 12, grid: -20, layout: 1);
+        public static readonly CircuitDef Monza = Tum("monza", "Parkside", TrackDataOriginal.Verdano, 0.8, elev: TrackDataOriginal.VerdanoElev, pit: -1, width: 12, grid: -20, layout: 2);
         // Wexmoor Airfield Circuit (Adi, Dec 17: the real layout replaced by the game's own): the old airfield site with a new road built from
         // real-style corners of the circuits in a new order (Tools/TrackLayouts, TrackDataOriginal.cs). 5886 m, 17 corners,
         // about 10 m of climb: snaking esses, a tight hairpin, a long fast loop in the south; anticlockwise.
         // The timing line 200 m down the main straight, pole 20 m past it
         // so the whole grid (168 m) stands on the straight.
-        public static readonly CircuitDef Silverstone = Tum("silverstone", "Airfield", TrackDataOriginal.Wexmoor, 0.15, elev: TrackDataOriginal.WexmoorElev, pit: 1, width: 13, grid: -20, layout: 1);
+        public static readonly CircuitDef Silverstone = Tum("silverstone", "Airfield", TrackDataOriginal.Wexmoor, 0.15, elev: TrackDataOriginal.WexmoorElev, pit: 1, width: 13, grid: -20, layout: 2);
         // Kaminari Hills Circuit (Adi, Dec 17: the real layout replaced by the game's own): the bay hills site with a new road built from
         // real-style corners of the circuits in a new order (Tools/TrackLayouts, TrackDataOriginal.cs). 5804 m, 23 corners,
         // about 43 m of climb: a long straight, a twisty west loop, fast esses and a hairpin in the east; clockwise.
         // The timing line 200 m down the main straight, pole 20 m past it
         // so the whole grid (168 m) stands on the straight.
-        public static readonly CircuitDef Suzuka = Tum("suzuka", "Thunder Hills", TrackDataOriginal.Kaminari, 0.5, elev: TrackDataOriginal.KaminariElev, pit: -1, width: 12, grid: -20, layout: 1);
+        public static readonly CircuitDef Suzuka = Tum("suzuka", "Thunder Hills", TrackDataOriginal.Kaminari, 0.5, elev: TrackDataOriginal.KaminariElev, pit: -1, width: 12, grid: -20, layout: 2);
         // Bluestem Ridge Circuit (Adi, Dec 17: the real layout replaced by the game's own): the hill country site with a new road built from
         // real-style corners of the circuits in a new order (Tools/TrackLayouts, TrackDataOriginal.cs). 5512 m, 20 corners,
         // about 30 m of climb: a hairpin start, long fast straights, a tight twisty middle section; clockwise.
         // The timing line 200 m down the main straight, pole 20 m past it
         // so the whole grid (168 m) stands on the straight.
-        public static readonly CircuitDef Austin = Tum("austin", "Red Hill", TrackDataOriginal.Bluestem, 0.1, elev: TrackDataOriginal.BluestemElev, pit: -1, width: 13, grid: -20, layout: 1);
+        public static readonly CircuitDef Austin = Tum("austin", "Red Hill", TrackDataOriginal.Bluestem, 0.1, elev: TrackDataOriginal.BluestemElev, pit: -1, width: 13, grid: -20, layout: 2);
         // Arany Valley Ring (Adi, Dec 17: the real layout replaced by the game's own): the valley site with a new road built from
         // real-style corners of the circuits in a new order (Tools/TrackLayouts, TrackDataOriginal.cs). 4372 m, 15 corners,
         // about 38 m of climb: twisty and technical, hairpins at both ends, one long sweeping straight; anticlockwise.
@@ -382,7 +406,7 @@ namespace FormulaSim
         // about 30 m of climb: a long main straight, a snaking middle sector, a tight hairpin at the far end; anticlockwise.
         // The timing line 200 m down the main straight, pole 20 m past it
         // so the whole grid (168 m) stands on the straight.
-        public static readonly CircuitDef Catalunya = Tum("catalunya", "Red Sun", TrackDataOriginal.SolRoig, 0.2, elev: TrackDataOriginal.SolRoigElev, pit: 1, width: 12, grid: -20, layout: 1);
+        public static readonly CircuitDef Catalunya = Tum("catalunya", "Red Sun", TrackDataOriginal.SolRoig, 0.2, elev: TrackDataOriginal.SolRoigElev, pit: 1, width: 12, grid: -20, layout: 2);
         // Edelgrat Ring (Adi, Dec 17: the real layout replaced by the game's own): the alpine valley site with a new road built from
         // real-style corners of the circuits in a new order (Tools/TrackLayouts, TrackDataOriginal.cs). 4318 m, 11 corners,
         // about 50 m of climb: long uphill straights, two hairpins, a quick chicane in the middle; clockwise.
@@ -429,7 +453,7 @@ namespace FormulaSim
                     if (line != null) { double off = Math.Abs(wl - line.off[wi]), u = Math.Min(1, Math.Max(0, (off - 1.5) / 2.5)); mu *= 1 - (0.04 + 0.10 * marbles) * u * u * (3 - 2 * u); }
                 }
                 car.SetWheelSurface(w, type, mu, def.roll, def.bump);
-                car.wLift[w] = type == SurfaceType.Kerb ? t.KerbLift(wi, wl) : 0; // a raised kerb lifts the tyre (Track.KerbLift)
+                car.wLift[w] = type == SurfaceType.Kerb ? t.KerbLift(wi, wl) : type == SurfaceType.SausageKerb ? t.SausageLift(wi, wl) : 0; // a raised kerb or a sausage lifts the tyre (Track.KerbLift / SausageLift)
             }
         }
     }

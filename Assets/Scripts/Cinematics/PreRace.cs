@@ -73,22 +73,29 @@ public partial class GameManager
         x = y = h = 0; roll = steer = 0f; return false;
     }
 
-    // StartSession, after the car is reset: the intro, if this is a race start and the setting wants it
+    // StartSession, after the car is reset: the intro, if this is a race start and the setting wants it; practice and
+    // qualifying (no grid start, not the playground): the circuit tour alone, the game held under it (Adi, Dec 18: "aerial
+    // cinematic shots should be there for all type of races")
     void PreRaceBegin()
     {
         PreRaceAbort();
-        if (!GridStart || qualiSession || model == null || cam == null || track == null || track.N < 8) return;
+        bool race = GridStart && !qualiSession;
+        if ((!race && playground) || car == null || model == null || cam == null || track == null || track.N < 8) return;
         if (shotFreeze && !shotIntro) return; // screenshot mode: only when asked for (intro=...)
         int mode = shotIntro ? 0 : preRaceIdx;
         if (mode >= 2) return;
+        bool fullAfter = race && mode == 0; // (a race in Full: the starting tyres, then the formation lap)
         try
         {
-            FilmCarNow(); // the full car for the film (on Low / Medium the light car's holes showed up close: Adi, Dec 12)
-            var p = new PreRace(this, mode == 0);
-            if (p.Valid) intro = p; else { p.Finish(); if (mode == 0) FormAfterTyres(); }
+            if (race) FilmCarNow(); // the full car for the film (on Low / Medium the light car's holes showed up close: Adi, Dec 12)
+            var p = new PreRace(this, mode == 0, !race);
+            if (p.Valid) { intro = p; if (!race) tourTalkSerial = startSerial; }
+            else { p.Finish(); if (fullAfter) FormAfterTyres(); }
         }
-        catch (System.Exception e) { Debug.LogWarning("PreRace: " + e.Message); PreRaceAbort(); if (mode == 0) FormAfterTyres(); }
+        catch (System.Exception e) { Debug.LogWarning("PreRace: " + e.Message); PreRaceAbort(); if (fullAfter) FormAfterTyres(); }
     }
+    int tourTalkSerial = -1;                                         // the start whose tour alone the commentators talk over (Commentary.cs)
+    bool PreTourFreeze => intro != null && intro.TourOnly;          // the tour alone: the game held (GameManager.Update: no time passes)
 
     // StartReset (any new start): a running intro is dropped at once
     void PreRaceAbort() { var p = intro; intro = null; if (p != null) p.Finish(); }
@@ -160,6 +167,7 @@ public partial class GameManager
         readonly GameManager g;
         readonly List<Shot> shots = new List<Shot>();
         readonly int userCam; readonly bool crane, full;
+        readonly bool tourOnly;             // practice / qualifying (no grid start): the circuit tour alone, the game held under it (Adi, Dec 18)
         float T, total, skipT; bool skipping, finished, cranked, buzzed, ledsCleared;
         float ignAt = -1f, walkStart, walkTime, edgeEnd = -1f, dipAt = -1f; // dipAt: the cut into the onboard (a dip to black)
         public bool Valid => shots.Count > 0;
@@ -179,6 +187,7 @@ public partial class GameManager
         public float ReleaseAt => moveAt;
         public bool Pits => pits;
         public bool Full => full;
+        public bool TourOnly => tourOnly;
         // rival i in its box or on its way out (GameManager.Update, before this frame's Frame: at the time it will show)
         public bool RivalBox(int i, out double x, out double y, out double h, out float roll, out float steer)
         {
@@ -229,9 +238,9 @@ public partial class GameManager
         float[] lowS; double lowBase;
         string tourLabel, tourYear, tourNick;
 
-        public PreRace(GameManager owner, bool fullMode)
+        public PreRace(GameManager owner, bool fullMode, bool tourOnlyMode = false)
         {
-            bool shortMode = !fullMode; full = fullMode;
+            bool shortMode = !fullMode; full = fullMode; tourOnly = tourOnlyMode;
             g = owner; userCam = g.camMode == TvMode ? TvMode : Mathf.Clamp(g.camMode, 0, 3); crane = !full && (userCam == 0 || userCam == 1); // (full: the formation lap's own shots follow)
             var tk = g.track;
             int slot = g.playerSlot, cars = g.rivals.Count + 1;
@@ -269,7 +278,7 @@ public partial class GameManager
             // full: every car starts in its team's pit box when the circuit has a pit lane and the boxes take the field
             // (else on the grid, as before)
             lane = Lane;
-            pits = full && bayOk && g.PitLaneOn && g.pitCrew != null && lane != null && bay >= 0 && bay < lane.bayU.Length;
+            pits = !tourOnly && full && bayOk && g.PitLaneOn && g.pitCrew != null && lane != null && bay >= 0 && bay < lane.bayU.Length;
             int[] bayOf = null; bool[] laneCar = null;
             if (pits)
             {
@@ -289,6 +298,12 @@ public partial class GameManager
                            : g.sessionMode == MenuUI.ModeWeekend ? "Race weekend" : "Quick race";
             string circuit = g.mapIdx >= 0 && g.mapIdx < MapNames.Length ? MapNames[g.mapIdx] : "Circuit";
             string lenLaps = km.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " km  ·  " + g.raceLaps + " laps";
+            if (tourOnly)
+            {
+                session = (g.qualiSession ? "Qualifying" : "Practice") + (season ? "  ·  Round " + (round + 1) : "");
+                lenLaps = km.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " km"
+                        + (g.quali != null ? "  ·  " + Mathf.RoundToInt((float)(g.quali.length / 60.0)) + " min" : "");
+            }
             string pole = slot == 0 || g.rivals.Count == 0 ? driver : FullName(g.rivals[0].who.name);
             string poleTeam = slot == 0 || g.rivals.Count == 0 ? team : g.rivals[0].who.team;
             string gridP = "P" + (slot + 1);
@@ -305,7 +320,7 @@ public partial class GameManager
 
             // the driver himself (the People models; none = no shots on foot)
             bool rigOk = false;
-            if (!shortMode)
+            if (!shortMode && !tourOnly)
             {
                 try
                 {
@@ -340,9 +355,10 @@ public partial class GameManager
                 catch (System.Exception e) { Debug.LogWarning("PreRace: no driver rig (" + e.Message + ")"); DestroyRig(); rigOk = false; }
             }
             // the pit lane full (Adi, Dec 12): every garage's film dressing and crews (PitGarage.Film), his own crew
+            // the tour alone: every garage's crews at work too, seen from the air (Adi, Dec 18: "it feels like there is no people")
+            if (pits || (tourOnly && tour)) { PitGarage.FilmPrepare(); PitGarage.Film = true; PitGarage.FilmOwnBay = -1; }
             if (pits)
             {
-                PitGarage.FilmPrepare(); PitGarage.Film = true; PitGarage.FilmOwnBay = -1;
                 if (rigOk) { try { CrewBuild(liv); } catch (System.Exception e) { Debug.LogWarning("PreRace: no crew (" + e.Message + ")"); CrewDestroy(); } }
             }
             // three rivals getting ready (pits): their stand-in car and two rigs
@@ -351,7 +367,7 @@ public partial class GameManager
                 try { VigBuild(bayOf, laneCar, slot); }
                 catch (System.Exception e) { Debug.LogWarning("PreRace: no rival moments (" + e.Message + ")"); VigDestroy(); nVig = 0; }
             }
-            if (full) BuildTags(slot, driver);
+            if (full && !tourOnly) BuildTags(slot, driver);
 
             // the running order: the circuit tour (Full: four shots, Short: the lap from above), then the start itself
             if (tour)
@@ -360,7 +376,8 @@ public partial class GameManager
                 if (full) { Add(K.TourStraight, DTourStraight, null); Add(K.FlyCorner, DTourCorner, capHist); Add(K.TourLow, DTourLow, null); }
                 tourEnd = total;
             }
-            if (pits)
+            if (tourOnly) { } // (no start: the tour fades into his car where it stands)
+            else if (pits)
             {
                 if (!tour) Add(K.FlyCorner, DFlyCorner, capCircuit);
                 Add(K.FlyPits, DFlyPits, capPole);
@@ -514,13 +531,14 @@ public partial class GameManager
             if (g.shotIntro)
             {
                 float st = g.shotIntroT < 0f ? 0f : g.shotIntroT;
-                if (full && st >= total) { g.formShotBase = total; End(); return false; } // shot mode: past the cinematic = the formation lap
+                if (full && !tourOnly && st >= total) { g.formShotBase = total; End(); return false; } // shot mode: past the cinematic = the formation lap
                 T = Mathf.Clamp(st, 0f, total - 0.02f); // shot mode: frozen
             }
             else
             {
                 T += dt;
                 if (!skipping && T > 0.35f && SkipPressed()) { skipping = true; skipT = 0f; }
+                if (tourOnly && !skipping && T >= total - SkipFade) { skipping = true; skipT = 0f; } // the tour alone: it dips into his car as a skip does
                 if (skipping) { skipT += dt; if (skipT >= SkipFade) { g.introPostFade = SkipFade; End(); return false; } }
                 if (T >= total) { End(); return false; }
             }
@@ -543,7 +561,7 @@ public partial class GameManager
             VigFrame(s.k == K.Vig ? s.arg : -1, lt);
 
             // the driver is in his car from the onboard shot on; before that he is on foot
-            bool inCar = s.k == K.Cockpit || s.k == K.GridTv || s.k == K.LaneOut || s.k == K.PlayerOut || s.k == K.GridRun;
+            bool inCar = tourOnly || s.k == K.Cockpit || s.k == K.GridTv || s.k == K.LaneOut || s.k == K.PlayerOut || s.k == K.GridRun;
             CarBits(s.k == K.Cockpit, inCar);
             Engine();
             Rig(s.k);
@@ -906,7 +924,8 @@ public partial class GameManager
         void Engine()
         {
             var ae = g.audioEngine;
-            float k = ignAt < 0f ? 1f : Mathf.Clamp01((T - ignAt - 0.12f) / 0.25f);
+            float k = tourOnly ? (skipping ? Mathf.Clamp01(skipT / SkipFade) : 0f) // the tour alone: his engine (idling) comes in with his car
+                    : ignAt < 0f ? 1f : Mathf.Clamp01((T - ignAt - 0.12f) / 0.25f);
             if (ae != null) ae.engineVol = g.volEngine * 0.01f * k;
             if (g.shotIntro || ignAt < 0f) return;
             if (!cranked && T >= ignAt + 0.12f) { cranked = true; g.gridRpm = g.car.cfg.idleRpm * 0.45; } // turning over on the starter
@@ -1242,8 +1261,9 @@ public partial class GameManager
             strLook = t1 + 35.0; strB = t1 - 300.0; strA = t1 - 520.0;
             strSide = CurvAt(t1 + 30.0) >= 0.0 ? -1f : 1f; // (+ = a left bend: the camera to its right)
 
-            // the low run: back from just behind the grid, a racing drone's pace (fast on the straights, slower in bends)
-            double sEnd = StartGrid.SlotS(tk, nr) - 45.0, sd2 = sEnd; float tt = 0f;
+            // the low run: back from just behind the grid, a racing drone's pace (fast on the straights, slower in bends);
+            // the tour alone: up to 30 m behind his car where it stands (practice, qualifying)
+            double sEnd = tourOnly ? CarS(tk) - 30.0 : StartGrid.SlotS(tk, nr) - 45.0, sd2 = sEnd; float tt = 0f;
             const int LowN = 48; lowS = new float[LowN + 1]; var acc = new List<Vector2>(256) { new Vector2(0f, 0f) };
             while (tt < DTourLow && acc.Count < 4000) { double v = DroneV(sd2); sd2 -= 2.0; tt += (float)(2.0 / v); acc.Add(new Vector2(tt, (float)(sEnd - sd2))); }
             // (time from the end backwards -> distance before the end) as an even table over the shot
@@ -1256,6 +1276,14 @@ public partial class GameManager
                 lowS[k] = -Mathf.Lerp(a.y, b.y, f); // metres relative to the end (<= 0)
             }
             return true;
+        }
+
+        // the player's car: its distance along the lap (the nearest centre-line point; once, when the tour is built)
+        double CarS(Track tk)
+        {
+            double cx = g.car.x, cy = g.car.y, best = double.MaxValue; int bi = 0;
+            for (int i = 0; i < tk.N; i++) { double dx = tk.pts[i].x - cx, dy = tk.pts[i].y - cy, d = dx * dx + dy * dy; if (d < best) { best = d; bi = i; } }
+            return bi * tk.ds;
         }
 
         // how far back the camera stands at this orientation for every point of the lap to be in frame, and the look point
@@ -1916,7 +1944,7 @@ public partial class GameManager
 
         // ---------------------------------------------------------------- the end: everything back as it was
         // (full: the formation lap follows, GameManagerFormation.cs)
-        void End() { bool f = full; var gm = g; gm.PreRaceAbort(); if (f) gm.FormAfterTyres(); } // the starting tyres, then the formation lap
+        void End() { bool f = full && !tourOnly; var gm = g; gm.PreRaceAbort(); if (f) gm.FormAfterTyres(); } // the starting tyres, then the formation lap
 
         // played out, skipped, dropped by a new start or an error: all restore the same things (GameManager.PreRaceAbort)
         public void Finish()

@@ -34,7 +34,7 @@ public static partial class RealWorld
     static bool AerialBegin()
     {
         // (linear colours once, not per texel: Color.linear is three pow calls)
-        aLeaf = env.leaf.linear; aLeaf2 = env.leaf2.linear; aPave = Lin(C(0.50f, 0.49f, 0.47f)); aAsph = Lin(C(0.36f, 0.36f, 0.37f));
+        aLeaf = env.leaf.linear * EnvTex.ForestDark; aLeaf2 = env.leaf2.linear * EnvTex.ForestDark; aPave = Lin(C(0.50f, 0.49f, 0.47f)); aAsph = Lin(C(0.36f, 0.36f, 0.37f));
         aTrack = Lin(C(0.47f, 0.47f, 0.44f)); aYard0 = Lin(C(0.40f, 0.40f, 0.41f)); aYard1 = Lin(C(0.56f, 0.55f, 0.53f));
         aFields = null;
         if (sty.fields != null) { aFields = new Color[sty.fields.Length]; for (int q = 0; q < aFields.Length; q++) aFields[q] = Lin(sty.fields[q]); }
