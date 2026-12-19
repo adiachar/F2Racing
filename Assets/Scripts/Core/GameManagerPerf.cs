@@ -52,13 +52,28 @@ public partial class GameManager
     CarModel MakePlayerCar(bool full) => full ? CarModel.CreateFromAsset(FullCarRes) : CarModel.CreateFromAsset(LiteCarRes, null, false, null, true);
 
     // the zoomed TV camera (and replays) can show a car far away big: no distance cull there
-    float carCullAt; int carCullTv = -1;
+    // The world past the fog's end: from a low, driving camera it is drawn as pure fog colour (Grade.cginc F2Haze: below
+    // ~6 m camera height the light haze keeps nothing past the linear fog's end), so whole objects lying beyond it are
+    // left out. Default layer only (sky dome, far skyline and cars have their own layers); an object reaching back inside
+    // the fog stays whole, and the far plane is unchanged. Not for the TV cameras, replays, films and menus: higher
+    // cameras see through the thin top of the haze. Wet weather pulls the fog in to ~40 %: most of the gain is there.
+    // Per frame: a few compares; the cull array is set only when a value changes. (Performance lane, Dec 19)
+    public static bool ShotNoFogCull; // screenshots only (DebugShots fogcull=0): draw the world past the fog's end, as before (A/B)
+    float carCullAt, worldCullNow = -1f; int carCullTv = -1;
     void ApplyCarCull()
     {
+        if (cam == null) return;
         int tv = camMode == TvMode || replaying || exporting ? 1 : 0;
-        if (cam == null || tv == carCullTv) return;
-        carCullTv = tv;
+        float wc = 0f;
+        if (tv == 0 && !ShotNoFogCull && !ui.Showing && intro == null && post == null && story == null && RenderSettings.fog)
+        {
+            float fe = RenderSettings.fogEndDistance * 1.05f;
+            if (fe > 100f && fe < cam.farClipPlane) wc = Mathf.Ceil(fe / 25f) * 25f;
+        }
+        if (tv == carCullTv && wc == worldCullNow) return;
+        carCullTv = tv; worldCullNow = wc;
         for (int k = 0; k < carCull.Length; k++) carCull[k] = 0;
+        carCull[0] = wc;
         carCull[LightBake.CarLayer] = tv == 1 ? 0f : carCullAt;
         cam.layerCullDistances = carCull;
     }
