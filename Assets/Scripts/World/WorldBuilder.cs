@@ -664,6 +664,24 @@ public static class WorldBuilder
     // Each circuit's road: asphalt tone, dust colour and how worn it is (Road.shader _Wear: x repair patches, y rubber,
     // z sealed cracks, w off-line dust). Old, patched public roads and sun-bleached southern circuits are lighter
     // and more patched; recently relaid ones darker and cleaner; sandy / dusty surroundings tint the dust.
+    // Rough road (Adi, Dec 19: "slightly lighter, slightly more texture, slightly rougher", as on mobile racing games'
+    // older resurfaced tracks): a lighter, drier grey (+11 %), the stones and binder ~1.6x as strong close up and the
+    // metre-wide aggregate clusters ~1.5x, a few more repair patches. Same textures, same reads, same draws: only the
+    // colour and two gains change. Circuits listed in RoughRoad get it; DebugShots road=0/1 forces it off / on.
+    public static int ShotRoad = -1;
+    static readonly string[] RoughRoad = { };
+    static void RoadLook(Track t, out Color asphalt, out Color dust, out Vector4 wear, out Vector4 look)
+    {
+        RoadLook(t, out asphalt, out dust, out wear);
+        look = new Vector4(0.6f, 0.45f, 0f, 0f);
+        string id = t.def != null ? t.def.id : "";
+        if (ShotRoad == 1 || (ShotRoad < 0 && System.Array.IndexOf(RoughRoad, id) >= 0))
+        {
+            asphalt = new Color(asphalt.r * 1.11f, asphalt.g * 1.11f, asphalt.b * 1.10f);
+            look = new Vector4(0.95f, 0.68f, 0f, 0f);
+            wear.x = Mathf.Min(1f, wear.x + 0.15f); wear.z = Mathf.Min(1f, wear.z + 0.1f);
+        }
+    }
     static void RoadLook(Track t, out Color asphalt, out Color dust, out Vector4 wear)
     {
         string id = t.def != null ? t.def.id : "";
@@ -1062,10 +1080,11 @@ public static class WorldBuilder
             roadMat.SetColor("_SunCol", sun.color * sun.intensity);
             // sunlit asphalt is a mid grey, not black (sRGB 0.38 -> about 0.5 on screen in the sun after the bake). Each
             // circuit its own: tone, dust and how worn it is (RoadLook)
-            RoadLook(t, out Color asph, out Color dust, out Vector4 wear);
+            RoadLook(t, out Color asph, out Color dust, out Vector4 wear, out Vector4 look);
             roadMat.SetColor("_Asphalt", asph);
             roadMat.SetColor("_Dust", dust);
             roadMat.SetVector("_Wear", wear);
+            roadMat.SetVector("_Look", look);
             RoadSurface.Attach(root.gameObject, roadSh, Resources.Load<Shader>("RoadPit"));
         }
         else
