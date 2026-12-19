@@ -71,7 +71,7 @@ public partial class GameManager : MonoBehaviour
         // (Adi, Dec 18: "the menus light") the menus never show the circuit: only its track data is made now, the world
         // (meshes, textures, racing line, mini map) is built by StartSession's LoadMap when a session starts. Screenshot
         // runs of a race (shot=1 without menu=) still build it here, as before.
-        if (ShotsWorldAtBoot) LoadMap(); else LoadTrackOnly();
+        if (ShotsWorldAtBoot) LoadMap(false); else LoadTrackOnly();
         car = new FormulaCar(PlayerConfig());
         model = MakePlayerCar(WantFullCar(gfxIdx == 0 ? 2 : gfxIdx)) ?? CarModel.CreateFromAsset() ?? CarModel.Create(car.cfg.wheelbase, car.cfg.frontWeight, car.cfg.wheelRadius);
         model.SetLivery(Livery.Player[liveryIdx]);
@@ -108,7 +108,7 @@ public partial class GameManager : MonoBehaviour
         track = Circuits.All[playground ? 0 : mapIdx].Build();
         builtFor = -1; // (StartSession's LoadMap builds the world)
     }
-    void LoadMap()
+    void LoadMap(bool unloadAfter = true)
     {
         VideoHoldForRace(); // (a video saving under the menus stops before the world can change: GameManagerVideo.cs)
         playground = mapIdx == PlaygroundIdx;
@@ -131,7 +131,7 @@ public partial class GameManager : MonoBehaviour
             // (Dec 18) the build's left-overs go now, at load time: static batching's source meshes (~46 MB on Monza Low),
             // the last world's meshes and textures, the build's garbage. Before, only a world built behind the start menu
             // had this (the loading page's purge); a session's own build kept them for the whole race.
-            Resources.UnloadUnusedAssets(); // (it collects garbage itself)
+            if (unloadAfter) Resources.UnloadUnusedAssets(); // (it collects garbage itself; not at start-up: the loading page purges then)
             bestLap = lastLap = null; lapNo = 1;
         }
         if (lineGo != null) lineGo.SetActive(showLine && !playground);
