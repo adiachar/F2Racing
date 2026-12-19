@@ -62,6 +62,8 @@
 //            rivalleaves memory debrief celebrate. Prologue (rookie): crash 0-12.5 (slow motion 2.4-6.4, contact 3.7,
 //            wall 6.4-), aftermath 12.5-19, helmet 19-26, rival 26-33, pit lane 33-41. round=N (1-10): the round for pre
 //   t        list of times (s) into the story film (story=)                default 1
+//   pq       0: the pit garages' crews in the shared opaque queue (PitGarage.GroupDraws), to measure what their own saves
+//   occl     0: the people behind the pit garages' walls drawn anyway (PitGarage.Occluded), to measure what it saves
 //   orbit    story= only: who:deg[:m], the camera round one of the cast (drv | mate | riv | teo), deg from his front
 //            (90 = his left side), m away (3), at chest height: front / side pictures of the people
 //   replay   list of times (s) into the race replay (GameManagerReplay.cs) of a made-up recording (every car along the
@@ -439,6 +441,8 @@ public class DebugShots : MonoBehaviour
         gm = owner; q = query;
         foreach (var c in Get(q, "cam", "chase").ToLowerInvariant().Split(ListSep, System.StringSplitOptions.RemoveEmptyEntries)) cams.Add(c == "tv" || c == "far" || c == "cockpit" || c == "halo" ? c : "chase");
         if (cams.Count == 0) cams.Add("chase");
+        PitGarage.Occlusion = Get(q, "occl", "1") != "0"; // (what the garage walls hide not drawn; 0: drawn, to measure it)
+        PitGarage.GroupDraws = Get(q, "pq", "1") != "0";  // (the pit crews' instanced draws in queues of their own; 0: not)
         string spec = Get(q, "spec", "").ToLowerInvariant();   // the multiplayer viewer's screen (GameManagerOnline.cs)
         if (spec.Length > 0) gm.ShotSpec(spec == "far" ? 1 : spec == "tv" ? 2 : spec == "above" ? 3 : 0, int.TryParse(Get(q, "speccar", "0"), out int sc) ? sc : 0);
         foreach (var s in Get(q, "s", "300,850,1450,2500,3920,5150").Split(ListSep, System.StringSplitOptions.RemoveEmptyEntries))

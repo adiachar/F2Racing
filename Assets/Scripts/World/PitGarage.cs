@@ -34,6 +34,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+[DefaultExecutionOrder(150)] // (after GameManager.LateUpdate has placed this frame's camera: what the garage walls hide, Occluded)
 public class PitGarage : MonoBehaviour
 {
     // the race start's pull-out from the garages (PreRace.cs): every team's idle crew off its garage front (the cars
@@ -57,6 +58,12 @@ public class PitGarage : MonoBehaviour
     // the garages' inner half width (the detailed bay's walls at +-this, its trolleys and stacks against them): PitCrew puts
     // its garage mechanics at the trolleys by it
     internal static float BayHalfWidth = 3.92f;
+    // what the garage walls hide is not drawn (Occluded; DebugShots occl=0 turns it off, to measure it)
+    public static bool Occlusion = true;
+    // the instanced crews and engineers drawn in a queue of their own each, just after the other opaque things: every bay's
+    // of one mesh in a row, so in one instanced draw (in the shared queue the front-to-back order splits them up). Small,
+    // so drawing them last overdraws nothing to speak of (DebugShots pq=0: off, to measure it)
+    public static bool GroupDraws = true; int groupQ = -2;
 
     // ---------------------------------------------------------------- state (of the live link; an older world's link only cleans up)
     GameObject owned; readonly List<Object> ownedAssets = new List<Object>();
@@ -67,6 +74,11 @@ public class PitGarage : MonoBehaviour
     int gfx, hsI = 1; int[] order; Livery[] liv; string[] names; bool[] team, anim;
     Mesh tplFine, tplSimple, tplClosed; Mesh[] crewMesh = new Mesh[2], staffMesh = new Mesh[2]; bool crewPack;
     MeshFilter[] gMf; MeshRenderer[] gMr; MeshFilter[] cMf, sMf; MeshRenderer[] cMr, sMr; Vector3[] bayPos; Matrix4x4[] bayM;
+    // what the garage walls hide (Occluded): each bay's frame both ways, the garage wall to wall beside it on +x / -x (-1
+    // none) and how far, the camera in every bay's frame this frame, the open garage it stands in (-1 none), the people's
+    // boxes in the bay frame (x0, z0, x1, z1: their feet plus a person's reach)
+    Matrix4x4[] w2l, l2w; int[] nbP, nbN; float[] spP, spN; Vector3[] camL; int camIn = -1, camFrame = -1; bool camOk; float occGd, occHW;
+    Vector4 crewBox, staffBox, frontBox;
     int[] gLod, cLod, sLod; MaterialPropertyBlock mpb; readonly Vector4[] pal = new Vector4[People.NReg];
     PeoplePits people; float fineDist = 40f;
     bool filmBuilt; Mesh filmSet; readonly Mesh[] filmIn = new Mesh[2], filmFront = new Mesh[2], pitFront = new Mesh[2]; Material crewMatF;
@@ -175,6 +187,7 @@ public class PitGarage : MonoBehaviour
             gMr[b].lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; gMr[b].reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
             gLod[b] = -1;
         }
+        OccPrepare(HW, gd);
         // the idle crews (baked people), Medium and up
         if (gfx >= 2 && People.Ready) BakeCrews();
         ApplyTeams();
@@ -210,7 +223,8 @@ public class PitGarage : MonoBehaviour
         {
             if (!anim[b]) continue;
             foreach (var s in spotsL)
-                spots.Add(new PeoplePits.Spot { kind = s.kind, seed = b * 7 + 3 + s.seed, pose = s.pose, liv = liv[b], pos = bayM[b].MultiplyPoint3x4(GB.Flip(s.pos, hsI)), fwd = bayM[b].MultiplyVector(GB.Flip(s.fwd, hsI)) });
+                spots.Add(new PeoplePits.Spot { kind = s.kind, seed = b * 7 + 3 + s.seed, pose = s.pose, liv = liv[b], pos = bayM[b].MultiplyPoint3x4(GB.Flip(s.pos, hsI)), fwd = bayM[b].MultiplyVector(GB.Flip(s.fwd, hsI)),
+                                                bay1 = b + 1, at = GB.Flip(s.pos, hsI) });
         }
         if (gfx >= 2) people = PeoplePits.Create(owned.transform, spots, 4, order, liv);
         // the idle crews' colours (instanced: the bay's palette row, its renderers' only property, so all the bays batch)
@@ -264,6 +278,9 @@ public class PitGarage : MonoBehaviour
         var cam = Camera.main; if (cam == null) return;
         Vector3 cp = cam.transform.position; int ab = PitCrew.ActiveBay;
         float f2 = fineDist * fineDist;
+        Prep();
+        int gq = GroupDraws ? 2001 : -1;
+        if (gq != groupQ && crewInst != null && staffInst != null) { groupQ = gq; crewInst.renderQueue = gq; staffInst.renderQueue = GroupDraws ? 2002 : -1; }
         // how far the people are drawn: the race-start film's drone and aerial shots see the whole pit lane over the roofs,
         // so there every team's crew is drawn out to FilmFar (Adi, Dec 18: "it feels like there is no people"); a camera
         // lower than FilmHigh over the bay (the low drone run, on foot) and a race: as before (from low down the far
@@ -285,10 +302,14 @@ public class PitGarage : MonoBehaviour
             // draws or triangles: Adi, Dec 19, no frame cost at all), not at his box nor where the animated crew works
             int wp = -1;
             if (PitView && !Film && filmBuilt && fMr[b] != null && team[b] && b != order[0]) { wp = wc; wc = -1; }
+            // behind the garage walls from this camera (Occluded): not drawn, the same picture
+            if (wc >= 0 && Hidden(b, crewBox)) wc = -1;
+            if (wp >= 0 && Hidden(b, frontBox)) wp = -1;
             if (wc != cLod[b] && cMf[b] != null) { cLod[b] = wc; if (wc >= 0) cMf[b].sharedMesh = crewMesh[wc]; cMr[b].enabled = wc >= 0; }
             if (sMf[b] != null)
             {
                 int ws = team[b] && !anim[b] && d2 < staffR2 ? (d2 < 28f * 28f ? 0 : 1) : -1;
+                if (ws >= 0 && Hidden(b, staffBox)) ws = -1;
                 if (ws != sLod[b]) { sLod[b] = ws; if (ws >= 0) sMf[b].sharedMesh = staffMesh[ws]; sMr[b].enabled = ws >= 0; }
             }
             // the film dressing: on in the race-start film and the story films only (not in a story's cast boxes)
@@ -306,6 +327,101 @@ public class PitGarage : MonoBehaviour
                 if (fMr[b].enabled != ff) fMr[b].enabled = ff;
             }
         }
+    }
+
+    // ---------------------------------------------------------------- what the garage walls hide (Adi, Dec 19: no frame cost)
+    // A garage is seen into only through its opening: its side walls, back wall and ceiling face in and its shut
+    // neighbours' shutters face the lane, all solid. So from the lane, the people at the back of a garage the camera looks
+    // into at a slant are behind a side wall (the next garage's, or its shutter), and from inside a garage (the Far camera
+    // at the box) everything whose line leaves through that garage's walls is. Those are not drawn, nor animated
+    // (PeoplePits): the same picture with fewer triangles and draws. Only where it is certain: a person's reach round
+    // their feet, a margin at the opening's edges, the camera below the walls' top, and a side only where the next garage
+    // stands wall to wall (the pillars close the 16 cm between them; not at the row's ends or at a gap)
+    const float Reach = 0.5f, OccEdge = 0.25f, WallTop = 3.7f;
+    void OccPrepare(float HW, float gd)
+    {
+        int n = bayM.Length; occHW = HW; occGd = gd;
+        w2l = new Matrix4x4[n]; l2w = new Matrix4x4[n]; camL = new Vector3[n]; nbP = new int[n]; nbN = new int[n]; spP = new float[n]; spN = new float[n];
+        for (int b = 0; b < n; b++) { l2w[b] = Matrix4x4.TRS(bayM[b].GetColumn(3), bayM[b].rotation, Vector3.one); w2l[b] = l2w[b].inverse; }
+        for (int b = 0; b < n; b++)
+        {
+            nbP[b] = nbN[b] = -1;
+            for (int c = 0; c < n; c++)
+            {
+                if (c == b) continue;
+                Vector3 q = w2l[b].MultiplyPoint3x4(l2w[c].GetColumn(3));
+                float sp = Mathf.Abs(q.x);
+                if (Mathf.Abs(q.z) > 0.3f || Mathf.Abs(q.y) > 0.6f || Mathf.Abs(sp - 2f * (HW + 0.08f)) > 0.12f) continue; // (not wall to wall)
+                if (q.x > 0f) { nbP[b] = c; spP[b] = sp; } else { nbN[b] = c; spN[b] = sp; }
+            }
+        }
+        camFrame = -1;
+    }
+    static Vector4 BoxOf(List<Who> w)
+    {
+        if (w == null || w.Count == 0) return new Vector4(0f, 0f, -1f, -1f);
+        float x0 = float.MaxValue, z0 = float.MaxValue, x1 = float.MinValue, z1 = float.MinValue;
+        foreach (var p in w) { x0 = Mathf.Min(x0, p.pos.x); x1 = Mathf.Max(x1, p.pos.x); z0 = Mathf.Min(z0, p.pos.z); z1 = Mathf.Max(z1, p.pos.z); }
+        return new Vector4(x0 - Reach, z0 - Reach, x1 + Reach, z1 + Reach);
+    }
+    // the camera in every bay's frame and the open garage it is in (-1 none), once a frame (after the camera moved)
+    void Prep()
+    {
+        if (camFrame == Time.frameCount || w2l == null) return;
+        camFrame = Time.frameCount; camIn = -1;
+        var cam = Camera.main; camOk = cam != null; if (!camOk) return;
+        Vector3 cp = cam.transform.position;
+        for (int b = 0; b < camL.Length; b++)
+        {
+            Vector3 q = camL[b] = w2l[b].MultiplyPoint3x4(cp);
+            if (team[b] && q.z > occGd + 0.3f && q.z < occGd + DZ - 0.1f && Mathf.Abs(q.x) < occHW - 0.1f && q.y > 0.1f && q.y < CH - 0.3f) camIn = b;
+        }
+    }
+    // a person (feet at `at` in bay b's frame, PeoplePits) behind the garage walls from this frame's camera
+    public static bool Occluded(int b, Vector3 at)
+    {
+        var pg = live; if (pg == null || pg.w2l == null || b < 0 || b >= pg.w2l.Length) return false;
+        pg.Prep();
+        return pg.Hidden(b, new Vector4(at.x - Reach, at.z - Reach, at.x + Reach, at.z + Reach));
+    }
+    // true only when all of the box (bay b's frame) is certainly behind garage walls
+    bool Hidden(int b, Vector4 box)
+    {
+        if (!Occlusion || !camOk || box.z < box.x) return false;
+        if (camIn >= 0) return camIn != b && LeavesGarage(b, box);
+        Vector3 c = camL[b];
+        // from the lane (in front of the opening, below the walls' top), a box inside the garage: where each corner's line
+        // crosses the garage front (z = gd); all of them past the same edge, that side's neighbour closes it
+        if (c.y > WallTop || c.z > occGd - 0.3f || box.y < occGd + 0.3f) return false;
+        float lo = float.MaxValue, hi = float.MinValue;
+        for (int k = 0; k < 4; k++)
+        {
+            float px = (k & 1) == 0 ? box.x : box.z, pz = (k & 2) == 0 ? box.y : box.w;
+            float xc = c.x + (px - c.x) * (occGd - c.z) / (pz - c.z);
+            if (xc < lo) lo = xc; if (xc > hi) hi = xc;
+        }
+        float e = occHW + OccEdge;
+        // the next garage open: its own wall (facing into it) stops the line; shut: its shutter does, where the line
+        // crosses its front
+        if (lo > e) { int nb = nbP[b]; return nb >= 0 && (team[nb] || hi < spP[b] + occHW - OccEdge); }
+        if (hi < -e) { int nb = nbN[b]; return nb >= 0 && (team[nb] || lo > -(spN[b] + occHW - OccEdge)); }
+        return false;
+    }
+    // the camera inside open garage camIn (below its ceiling): every corner's line leaves through the same side wall,
+    // i.e. lies beyond the line from the camera through that side's edge of the opening
+    bool LeavesGarage(int b, Vector4 box)
+    {
+        int k = camIn; Vector3 c = camL[k]; float e = occHW + OccEdge, az = occGd - c.z; int side = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            Vector3 p = new Vector3((i & 1) == 0 ? box.x : box.z, 1f, (i & 2) == 0 ? box.y : box.w);
+            p = w2l[k].MultiplyPoint3x4(l2w[b].MultiplyPoint3x4(p));
+            float bx = p.x - c.x, bz = p.z - c.z;
+            int s = (e - c.x) * bz - az * bx > 0f ? 1 : (-e - c.x) * bz - az * bx < 0f ? -1 : 0;
+            if (s == 0 || (side != 0 && s != side)) return false;
+            side = s;
+        }
+        return true;
     }
 
     static Material Mat()
@@ -386,6 +502,7 @@ public class PitGarage : MonoBehaviour
         }
         // (the pack crew: its LOD 1 near, ~1.7k tris a person, LOD 2 far, ~0.6k; the old bodies LOD 0 / 1)
         for (int l = 0; l < 2; l++) { crewMesh[l] = Bake(crew, crewPack ? l + 1 : l, "PitIdleCrew" + l); staffMesh[l] = staff.Count > 0 ? Bake(staff, l, "PitIdleStaff" + l) : null; }
+        crewBox = BoxOf(crew); staffBox = BoxOf(staff);
         var crewMat = crewPack ? People.MatOf(crew[0].body) : People.Mat();
         InstMats(crewMat);
         if (crewInst != null) crewMat = crewInst;
@@ -527,7 +644,7 @@ public class PitGarage : MonoBehaviour
         for (int i = 0; i < FilmFrontCount; i++) Add(front, 1003 + i * 37, FrontAt[i, 0], FrontAt[i, 1], -0.12f * Mathf.Sign(FrontAt[i, 0]), -1f, People.Idle, true, FrontAt[i, 2], 0f, FrontAt[i, 3]);
         // the race's front crew (PitView): four of them, the two nearest the way out on each side. Out at the front they are
         // in view more often than the six inside they stand in for, so fewer of them keeps it at no frame cost (Adi, Dec 19)
-        var race = new List<Who> { front[0], front[1], front[3], front[4] };
+        var race = new List<Who> { front[0], front[1], front[3], front[4] }; frontBox = BoxOf(race);
         for (int l = 0; l < 2; l++)
         {
             filmIn[l] = Bake(inside, crewPack ? l + 1 : l, "PitFilmCrew" + l); filmFront[l] = Bake(front, crewPack ? l + 1 : l, "PitFilmFront" + l);

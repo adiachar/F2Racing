@@ -10,12 +10,15 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+[DefaultExecutionOrder(150)] // (LateUpdate after GameManager's: this frame's camera, for what the garage walls hide)
 public sealed class PeoplePits : MonoBehaviour
 {
-    public struct Spot { public int kind, seed, pose; public Livery liv; public Vector3 pos, fwd; } // kind 1 engineer, 2 mechanic; pose 0 seated, 1 arms folded, 2 talking, 3 working
+    // kind 1 engineer, 2 mechanic; pose 0 seated, 1 arms folded, 2 talking, 3 working; bay1 = its bay + 1 (0: none) and at =
+    // its feet in that bay's frame, for what the garage walls hide (PitGarage.Occluded)
+    public struct Spot { public int kind, seed, pose, bay1; public Livery liv; public Vector3 pos, fwd, at; }
     sealed class Agent
     {
-        public People.Rig rig; public Spot s; public bool walker, posed;
+        public People.Rig rig; public Spot s; public bool walker, posed, hid;
         public Vector3 a, b; public float len, x, dir = 1f, pause, dist, sp;
     }
     readonly List<Agent> agents = new List<Agent>();
@@ -66,7 +69,7 @@ public sealed class PeoplePits : MonoBehaviour
 
     void OnDestroy() { blobs?.Destroy(); }
 
-    void Update()
+    void LateUpdate()
     {
         var cam = Camera.main; if (cam == null || agents.Count == 0) return;
         Vector3 cp = cam.transform.position; frame++;
@@ -78,10 +81,12 @@ public sealed class PeoplePits : MonoBehaviour
             if (ag.walker) Walk(ag, dt);
             Vector3 at = ag.walker ? Vector3.Lerp(ag.a, ag.b, ag.x / Mathf.Max(ag.len, 0.01f)) : ag.s.pos;
             float d = (at - cp).magnitude;
-            if (d > 230f || (ag.walker && PitGarage.PitOutClear)) { r.Show(false); continue; } // (the cars drive out of the garages: PitGarage.PitOutClear)
+            // (the cars drive out of the garages: PitGarage.PitOutClear; behind the garage walls from this camera: Occluded)
+            if (d > 230f || (ag.walker && PitGarage.PitOutClear) || (ag.s.bay1 > 0 && PitGarage.Occluded(ag.s.bay1 - 1, ag.s.at))) { r.Show(false); ag.hid = true; continue; }
             r.Show(true);
             r.SetLodAt(d);
-            bool animate = !ag.posed || People.AnimDue(d, frame, i); // rate by distance (People.AnimDue)
+            bool animate = !ag.posed || ag.hid || People.AnimDue(d, frame, i); // rate by distance (People.AnimDue); posed afresh when back in view
+            ag.hid = false;
             if (animate) { Pose(ag, now, d); ag.posed = true; }
             if (d < 120f)
             {
