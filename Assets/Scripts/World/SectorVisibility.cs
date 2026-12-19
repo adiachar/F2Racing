@@ -74,18 +74,33 @@ public class SectorVisibility : MonoBehaviour
     // ================================================================ build
     public static void Prepare(Track track, GameObject root)
     {
-        if (track == null || root == null || track.N < 8) return;
+        var e = PrepareSteps(track, root);
+        while (e.MoveNext()) { }
+    }
+    // the same in three pieces (Dec 19, loading lag): split, collect, sets; the component waits switched off until done
+    public static System.Collections.IEnumerator PrepareSteps(Track track, GameObject root)
+    {
+        if (track == null || root == null || track.N < 8) yield break;
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var sv = root.AddComponent<SectorVisibility>();
+        var sv = root.AddComponent<SectorVisibility>(); sv.enabled = false;
         sv.t = track; sv.Gfx = WorldBuilder.Gfx;
         var mi = ModelInstancing.ForRoot(root); sv.xBox = mi != null ? mi.Boxes : null;
-        try
+        bool ok = true;
+        try { sv.SplitAll(root); }
+        catch (System.Exception ex) { Debug.LogError("SectorVisibility: " + ex); sv.sets = null; ok = false; }
+        if (ok)
         {
-            sv.SplitAll(root);
-            sv.Collect(root);
-            sv.BuildSets();
+            sw.Stop(); yield return null; sw.Start();
+            try { sv.Collect(root); }
+            catch (System.Exception ex) { Debug.LogError("SectorVisibility: " + ex); sv.sets = null; ok = false; }
         }
-        catch (System.Exception e) { Debug.LogError("SectorVisibility: " + e); sv.sets = null; }
+        if (ok)
+        {
+            sw.Stop(); yield return null; sw.Start();
+            try { sv.BuildSets(); }
+            catch (System.Exception ex) { Debug.LogError("SectorVisibility: " + ex); sv.sets = null; }
+        }
+        sv.enabled = true;
         sv.BuildMs = (float)sw.Elapsed.TotalMilliseconds;
         Cur = sv;
         PerfStats.Ensure();

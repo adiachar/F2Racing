@@ -118,11 +118,20 @@ public static class RoadShadow
     // pit: the pit road (Trackside.PitSurface, on RoadPit.shader), split like the road (its uv0 holds track coordinates too)
     public static void Build(Track t, GameObject root, MeshRenderer road, Light sun, MeshRenderer pit = null)
     {
+        var e = BuildSteps(t, root, road, sun, pit);
+        while (e.MoveNext()) { }
+    }
+
+    // the same build in pieces (Dec 19, loading lag: the loading page's animation keeps moving): the same work in the same
+    // order, paused between stages and every ~30 ms of occluder meshes; Build runs it to the end in one go
+    const double SliceMs = 30.0;
+    public static System.Collections.IEnumerator BuildSteps(Track t, GameObject root, MeshRenderer road, Light sun, MeshRenderer pit = null)
+    {
         Reset();
-        if (t == null || road == null || sun == null) return;
+        if (t == null || road == null || sun == null) yield break;
         s = (-sun.transform.forward).normalized; sy = s.y;
-        if (sy < 0.06f || sun.intensity < 0.4f) return; // night (moon) or the sun on the horizon: keep the plain bake
-        var sw = System.Diagnostics.Stopwatch.StartNew();
+        if (sy < 0.06f || sun.intensity < 0.4f) yield break; // night (moon) or the sun on the horizon: keep the plain bake
+        var sw = System.Diagnostics.Stopwatch.StartNew(); var slice = System.Diagnostics.Stopwatch.StartNew();
         sH = new Vector2(s.x, s.z);
 
         // layout: C texels across, strips of Hs rows along, S strips side by side
@@ -167,6 +176,7 @@ public static class RoadShadow
         Noise();
         U = Vector3.Cross(s, Vector3.up).normalized; V = Vector3.Cross(U, s);
 
+        sw.Stop(); yield return null; sw.Start(); slice.Restart();
         // occluders
         int tris = 0, trees = 0;
         var lodSkip = new HashSet<Renderer>();
@@ -189,7 +199,7 @@ public static class RoadShadow
                          Mathf.Max(b.max.x, b.max.x - sH.x * reach), Mathf.Max(b.max.z, b.max.z - sH.y * reach))) continue;
             var v = mesh.vertices; var m = mf.transform.localToWorldMatrix;
             if (!m.isIdentity) for (int k = 0; k < v.Length; k++) v[k] = m.MultiplyPoint3x4(v[k]);
-            if (mf.name == "Trees") { trees += TreeCards(v, mesh.uv); continue; }
+            if (mf.name == "Trees") { trees += TreeCards(v, mesh.uv); if (slice.Elapsed.TotalMilliseconds > SliceMs) { sw.Stop(); yield return null; sw.Start(); slice.Restart(); } continue; }
             // model trees: NOT their triangles. A tree that fell back to its impostor (two crossed 20 m cards) threw the
             // cards' whole rectangles on the road: a big dark box with nothing box-shaped beside the track; and 850 leaf
             // quads per tree at 70 % made a heavy grey slab. They get the same dappled crowns as the card trees (below).
@@ -201,6 +211,7 @@ public static class RoadShadow
             else if (sn == "F2/Foliage") T = 0.3f;                      // hedges, bushes
             else if (sn == "F2/Ground" || mf.name == "Terrain" || mf.name.StartsWith("EnvRealLand")) minH = 3f; // only where it rises
             tris += Solid(v, mesh.triangles, T, minH);
+            if (slice.Elapsed.TotalMilliseconds > SliceMs) { sw.Stop(); yield return null; sw.Start(); slice.Restart(); }
         }
 
         for (int k = 0; k < ModelLib.TreeFeet.Count; k++)
@@ -209,6 +220,7 @@ public static class RoadShadow
             if (Tree(new Vector3(f.x, f.y, f.z), ModelLib.TreeWidth[k], f.w, 1)) trees++;
         }
 
+        sw.Stop(); yield return null; sw.Start(); slice.Restart();
         // read the world grid into the track-space texture
         // (load time: rows in parallel; LightAt only reads the finished grid, no Unity API)
         var px = new byte[W * Hs];
@@ -223,6 +235,7 @@ public static class RoadShadow
             }
         });
 
+        sw.Stop(); yield return null; sw.Start(); slice.Restart();
         // split the road's baked light into ambient (rgb) and sun visibility (a); the sun as the bake has it (warm tint)
         Color sunLin = sun.color.linear * sun.intensity * LightBake.SunTint;
         var rmf = road.GetComponent<MeshFilter>();
@@ -237,11 +250,13 @@ public static class RoadShadow
             gv += SplitGround(gmf.sharedMesh, sunLin, px, W, Hs, dA, half);
         }
 
+        sw.Stop(); yield return null; sw.Start(); slice.Restart();
         if (Mask != null) Object.Destroy(Mask);
         Mask = new Texture2D(W, Hs, TextureFormat.R8, true, true) { name = "RoadShadow", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 2 };
         Mask.SetPixelData(px, 0);
         Mask.Apply(true, true);
         Shader.SetGlobalTexture(TexId, Mask); MaskTrack = t;
+        sw.Stop(); yield return null; sw.Start(); slice.Restart();
         // the CPU copy for the cars' own sun: each cell the mean of 4 texels (load time, rows in parallel)
         int cc = 2 * Mathf.CeilToInt(CarHalf / CarStep) + 1, cr = Mathf.Max(1, rows / 2); float cs = L / cr;
         var cm = new byte[cc * cr];

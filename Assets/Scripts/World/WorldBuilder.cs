@@ -1439,7 +1439,7 @@ public static class WorldBuilder
             LightBake.AddOccluders(root.gameObject);
             if (late != null) late.transform.SetParent(root, false);
             yield return null;
-            LightBake.Apply(root.gameObject);
+            var lba = LightBake.ApplySteps(root.gameObject); while (lba.MoveNext()) yield return null;
             sun.shadows = LightShadows.None; sun.cullingMask = ~(1 << LightBake.CarLayer);
             var carSunGo = new GameObject("CarSun"); carSunGo.transform.SetParent(root); carSunGo.transform.rotation = sunGo.transform.rotation;
             var cs2 = carSunGo.AddComponent<Light>(); cs2.type = LightType.Directional; cs2.color = sun.color; cs2.intensity = sun.intensity * Sky.CarSunK; // (GameManager drives it from Sky.CarSunShare)
@@ -1470,14 +1470,14 @@ public static class WorldBuilder
             else pitR = null;
         }
         else pitR = null;
-        if (roadR != null && LightBake.Active) RoadShadow.Build(t, root.gameObject, roadR, sun, pitR); // sharp sun shadows on the road (before batching)
+        if (roadR != null && LightBake.Active) { var rsb = RoadShadow.BuildSteps(t, root.gameObject, roadR, sun, pitR); while (rsb.MoveNext()) yield return null; } // sharp sun shadows on the road (before batching)
         yield return null;
         BakeTint.ApplyLate(LightBake.Active); // the ribbons' own tints, on top of the shadow split (BakeTint.cs), before their far LOD
         EnvSurface.Attach(root.gameObject, GroundShaded ? groundSh : null, FoliageShader, ModelInstancing.ShaderFor(root.gameObject)); // Low: LOD 150 (mip bias, no sway)
         yield return null;
         RibbonLod.Build(t, root.gameObject); // the road, kerbs, verges, gravel, run-off strips, pavements: 256 m tiles with a far twin (RibbonLod.cs)
         yield return null;
-        SectorVisibility.Prepare(t, root.gameObject); // cut circuit-wide meshes into tiles, per-sector view sets (SectorVisibility.cs)
+        { var svp = SectorVisibility.PrepareSteps(t, root.gameObject); while (svp.MoveNext()) yield return null; } // cut circuit-wide meshes into tiles, per-sector view sets (SectorVisibility.cs)
         yield return null;
         StaticBatchingUtility.Combine(root.gameObject);
         yield return null;
