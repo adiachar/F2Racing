@@ -4530,7 +4530,7 @@ if (args.Length > 0 && args[0] == "climb")
         var list = ds.ToList(); double time = 0; int steps = 0;
         var ahead = new bool[n]; for (int k = 0; k < n; k++) ahead[k] = Array.IndexOf(order, k) < slotS; // car k is ahead of the star
         var flipT = new double[n]; var lastDrs = -99.0; var lastTow = -99.0; var attT = new double[n]; var attOn = new bool[n];
-        int drs = 0, tow = 0, brk = 0, lost = 0, att = 0, held = 0; var pitT = new double[n]; var lastEv = new double[n]; var stops0 = new int[n];
+        int drs = 0, tow = 0, brk = 0, lost = 0, att = 0, held = 0; double trT = 0, trFol = 0, trStrF = 0, trStrFLift = 0, trStrFBrk = 0, trStrFBrkAheadNot = 0, trStrFAheadFaster = 0, trStrA = 0, trStrALift = 0, trStrABrk = 0; var gapAs = new List<double>(); var gapBs = new List<double>(); var pitT = new double[n]; var lastEv = new double[n]; var stops0 = new int[n];
         for (int k = 0; k < n; k++) { pitT[k] = -99; lastEv[k] = -99; }
         double limit = q.Min() * (laps + 3) + 120;
         while (time < limit && list.Max(d => d.lap) <= laps)
@@ -4545,6 +4545,34 @@ if (args.Length > 0 && args[0] == "climb")
                 for (int k = 0; k < n; k++) { ot.Update(ds[k].car, ds[k].idx, time, race && ds[k].lap >= 2); ot.DrsIn(ds[k].car, true, 4 * H); }
                 for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) Traffic.Collide(ds[i].car, ds[j].car);
                 var me = ds[star];
+                // TRACE: the car ahead of him in his lane (within 2.1 m sideways, 150 m), the car behind; his inputs on the straights
+                if (me.idx >= 0 && me.lap >= 2 && !me.InPit && !rcx.NoOvertaking)
+                {
+                    int N = t.N; double bestA = 1e9, bestB = 1e9; int ka = -1;
+                    for (int k = 0; k < n; k++)
+                    {
+                        if (k == star || ds[k].idx < 0 || ds[k].InPit) continue;
+                        int dd = ds[k].idx - me.idx; if (dd > N / 2) dd -= N; else if (dd < -N / 2) dd += N; double gm = dd * t.ds;
+                        if (gm > 0 && gm < bestA && Math.Abs(ds[k].lateral - me.lateral) < 2.1) { bestA = gm; ka = k; }
+                        if (gm < 0 && -gm < bestB) bestB = -gm;
+                    }
+                    double vme = Math.Sqrt(me.car.vx * me.car.vx + me.car.vy * me.car.vy);
+                    bool str = line.phase[me.idx] > 0 && Math.Abs(line.curv[me.idx]) < 0.004;
+                    var inp = me.LastInput;
+                    trT += 4 * H;
+                    if (bestA < 150) { trFol += 4 * H; double gs = bestA / Math.Max(10, vme); gapAs.Add(gs); }
+                    if (bestB < 150) gapBs.Add(bestB / Math.Max(10, vme));
+                    if (str)
+                    {
+                        if (bestA < 80 && ka >= 0)
+                        {
+                            trStrF += 4 * H; if (inp.throttle < 0.9) trStrFLift += 4 * H; if (inp.brake > 0.05) trStrFBrk += 4 * H;
+                            if (inp.brake > 0.05 && ds[ka].LastInput.brake < 0.05) trStrFBrkAheadNot += 4 * H;
+                            if (ds[ka].car.vx > me.car.vx) trStrFAheadFaster += 4 * H;
+                        }
+                        else if (bestA > 200 || ka < 0) { trStrA += 4 * H; if (inp.throttle < 0.9) trStrALift += 4 * H; if (inp.brake > 0.05) trStrABrk += 4 * H; }
+                    }
+                }
                 for (int k = 0; k < n; k++) if (ds[k].pitStops != stops0[k]) { stops0[k] = ds[k].pitStops; pitT[k] = time; }
                 if (me.car.aeroX > 0.5 && cls != 0 || me.car.otOn) lastDrs = time;
                 if (me.car.tow > 0.15) lastTow = time;
@@ -4581,6 +4609,13 @@ if (args.Length > 0 && args[0] == "climb")
         }
         int fpos = 1 + Enumerable.Range(0, n).Count(k => k != star && ds[k].progress > ds[star].progress);
         finishes.Add(fpos);
+        if (Environment.GetEnvironmentVariable("TRACE") == "1")
+        {
+            gapAs.Sort(); gapBs.Sort(); double P(List<double> l, double f) => l.Count == 0 ? double.NaN : l[(int)(f * (l.Count - 1))];
+            Console.WriteLine($"    behind a car (in his lane, within 150 m) {100 * trFol / Math.Max(trT, 1e-9):F0} % of the race; gap to it: median {P(gapAs, 0.5):F2} s, 10 % {P(gapAs, 0.1):F2} s, 90 % {P(gapAs, 0.9):F2} s; car behind him median {P(gapBs, 0.5):F2} s");
+            Console.WriteLine($"    on the straights within 80 m behind a car ({trStrF:F0} s): lifting {100 * trStrFLift / Math.Max(trStrF, 1e-9):F0} %, braking {100 * trStrFBrk / Math.Max(trStrF, 1e-9):F0} % (while the car ahead is not braking {100 * trStrFBrkAheadNot / Math.Max(trStrF, 1e-9):F0} %), the car ahead faster than him {100 * trStrFAheadFaster / Math.Max(trStrF, 1e-9):F0} %");
+            Console.WriteLine($"    on the straights alone ({trStrA:F0} s): lifting {100 * trStrALift / Math.Max(trStrA, 1e-9):F0} %, braking {100 * trStrABrk / Math.Max(trStrA, 1e-9):F0} %");
+        }
         Console.WriteLine($"  {def.name,-14} P{slotS + 1} -> P{fpos,-2}  passes {drs + tow + brk,2} (DRS/OT {drs}, slipstream {tow}, braking/corner {brk}), passed by {lost}, attacks on him {att} (held {held})");
         tDrs += drs; tTow += tow; tBrake += brk; tLost += lost; tAtt += att; tHeld += held; tSum += drs + tow + brk;
     }
