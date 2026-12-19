@@ -323,7 +323,7 @@ public partial class GameManager : MonoBehaviour
     // ---------------------------------------------------------------- rivals
     static readonly int[] RivalCounts = { 0, 5, 10, 15 }; int rivalIdx;
     static readonly string[] DiffNames = { "Easy", "Medium", "Hard", "Real" };
-    static readonly double[] DiffScale = { 0.81, 0.89, 0.95, 1.0 }; // Easy 0.82 -> 0.81 (Adi, Dec 19: "reduce the level for the easy drivers ... not too much"; PhysicsCheck easyrivals)
+    static readonly double[] DiffScale = { 0.78, 0.89, 0.95, 1.0 }; // Easy 0.81 -> 0.78 (Adi, Dec 19, qualifying sims: on Silverstone / Spa / Catalunya 17-19 of 21 Easy rivals beat a clean Easy lap, ~1.11 x ideal; at 0.78 the fastest is 1.11-1.13 x ideal, the median 1.12-1.15: PhysicsCheck easyrivals). Before: Easy 0.82 -> 0.81 (Adi, Dec 19: "reduce the level for the easy drivers ... not too much"; PhysicsCheck easyrivals)
     int diffIdx;
     // a rival's level (AiDriver difficulty): DiffScale, except on Easy the grid's two fastest (pace over EasyTopOver: Tavrin's
     // K. Arden 1.00 and G. Rowe 0.98) drive at a driver of EasyTopPace's grip (Adi, Dec 19: "the easy mode was correct ... but
