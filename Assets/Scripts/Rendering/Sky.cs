@@ -632,7 +632,7 @@ public class Sky : MonoBehaviour
     // Story films (Adi, Dec 19: the people in the pit "feel very sharp"): a light, near air while a film plays, so the
     // characters at 3-6 m take ~4-6 % of the haze colour and the garage behind them 20-30 %, which softens them and
     // separates the depth. Grade.cginc F2Haze; one global, set at the film's start and end.
-    public static float FilmAirK = 0.8f; // (0.35 read as no change in the shots)
+    public static float FilmAirK = 0.45f; // (0.8 for an hour, Adi: "too hazy")
     public static void FilmAir(bool on) => Shader.SetGlobalFloat("_F2FilmAir", on ? FilmAirK : 0f);
     void LateUpdate()
     {
