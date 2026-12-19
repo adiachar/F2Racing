@@ -302,8 +302,17 @@ public partial class CarModel : MonoBehaviour
         // the tread goes in the alpha (CarPaint TreadGroove): 0 full wet, 0.5 intermediate (grooved), 1 a slick (smooth)
         c.a = SameRgb(c, Weather.Stripe(Weather.Full)) ? 0f : SameRgb(c, Weather.Stripe(Weather.Inter)) ? 0.5f : 1f;
         stripeCol = c; hasStripe = true;
-        for (int k = 0; k < 2; k++) if (tyreMat[k] != null) tyreMat[k].SetColor(StripeColId, c);
-        if (merged) { mpb.SetVector(StripeId, LinV(c)); Flush(); }
+        var pc = PrintCol(c);
+        for (int k = 0; k < 2; k++) if (tyreMat[k] != null) tyreMat[k].SetColor(StripeColId, pc);
+        if (merged) { mpb.SetVector(StripeId, LinV(pc)); Flush(); }
+    }
+    // the compound print's colour on rubber (Adi, Dec 19: the red "looks lit"): ink in black rubber is darker and a touch
+    // duller than the paint colour. Worked out here once, so the shader does nothing extra (alpha: the tread kind, kept)
+    static Color PrintCol(Color c)
+    {
+        var l = c.linear; float m = (l.r + l.g + l.b) * 0.333f;
+        var d = new Color(Mathf.Lerp(l.r, m, 0.12f) * 0.5f, Mathf.Lerp(l.g, m, 0.12f) * 0.5f, Mathf.Lerp(l.b, m, 0.12f) * 0.5f).gamma;
+        d.a = c.a; return d;
     }
     static bool SameRgb(Color a, Color b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 0.01f;
     // performance (GameManagerPerf.cs): which asset this car came from (null = code-built), the last livery and
@@ -449,7 +458,7 @@ public partial class CarModel : MonoBehaviour
         // so this adds no draw calls.
         Kind(mats[2], "_CARBON"); Kind(mats[1], "_CARBON"); mats[1].SetFloat("_Under", 1); // wing undersides: bare carbon
         if (mats[3].HasProperty("_Mirror")) mats[3].SetFloat("_Mirror", 1); // the metal part's faces at the mirrors: plain dark glass (no chrome, no render texture)
-        var tyreF = Kind(mats[4], "_TYRE"); tyreF.SetColor(StripeColId, stripe ?? StripeFor(FormulaSim.Compound.Soft)); // the compound stripe (LatheTyre's G ring)
+        var tyreF = Kind(mats[4], "_TYRE"); tyreF.SetColor(StripeColId, PrintCol(stripe ?? StripeFor(FormulaSim.Compound.Soft))); // the compound stripe (LatheTyre's G ring)
         var tyreR = Kind(new Material(tyreF), "_TYRE");
         var hubF = Kind(mats[5], "_WHEEL"); var hubR = Kind(new Material(hubF), "_WHEEL");
         var steerMat = Paint(Lin(0.03f, 0.03f, 0.033f), 0.5f, 0.7f, 0.1f, 0.6f, 0.2f); // dark carbon rim (CarPaint MMat id 11)
@@ -808,7 +817,7 @@ public partial class CarModel : MonoBehaviour
         cm.mpb.SetVector(LivAId, LinV(paint ?? new Color(0.78f, 0.05f, 0.07f))); cm.mpb.SetVector(LivBId, LinV(new Color(0.93f, 0.93f, 0.94f)));
         cm.mpb.SetVector(LivCId, LinV(new Color(0.1f, 0.1f, 0.11f, 0f))); // a = 0: no livery split until SetLivery
         cm.mpb.SetVector(CarDecals.DecoAId, CarDecals.NoneA); cm.mpb.SetVector(CarDecals.DecoBId, CarDecals.NoneB); // no stickers until SetLivery
-        cm.mpb.SetVector(StripeId, LinV(stripe ?? StripeFor(FormulaSim.Compound.Soft))); cm.mpb.SetVector(LightColId, LinV(new Color(0.25f, 0.02f, 0.02f)));
+        cm.mpb.SetVector(StripeId, LinV(PrintCol(stripe ?? StripeFor(FormulaSim.Compound.Soft)))); cm.mpb.SetVector(LightColId, LinV(new Color(0.25f, 0.02f, 0.02f)));
         cm.mpb.SetVector(GlowFId, LinV(Color.black)); cm.mpb.SetVector(GlowRId, LinV(Color.black));
         cm.mpb.SetVector(AxleId, Vector4.zero); cm.mpb.SetVector(TyreWDId, Vector4.zero);
         cm.mpb.SetVector(HelmAId, LinV(new Color(0.93f, 0.93f, 0.94f))); cm.mpb.SetVector(HelmBId, LinV(paint ?? new Color(0.78f, 0.05f, 0.07f)));
