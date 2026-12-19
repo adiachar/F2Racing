@@ -141,6 +141,7 @@ namespace FormulaSim
         public double progress;           // laps + fraction, for race positions
         public double offset;             // current sideways offset from the racing line (traffic)
         public bool recovered;
+        public static bool UnderLift = true;   // TEST
         public double target;             // the speed target of the last Think (m/s), for diagnostics
         // pit stops for damage: a heavily damaged car boxes at the next crossing of the line for a new wing (and
         // tyres). The time lost is taken off its race distance in progress, as for the player's stops.
@@ -499,6 +500,15 @@ namespace FormulaSim
             // under a cap he needs full power to reach, so the player who had just passed him pulled away; Adi, Dec 13)
             if (chaseFlat && held && !capped && !offLane && err > 0.3 && brk <= 0.02 && line.phase[idx] > 0 && Math.Abs(car.r * v) < ThrLat) thr = 1;
             if (!capped && !held && !offLane && deploy != null && deploy[idx] < 0 && err > -5 && Math.Abs(car.r * v) < 6) { thr = 1; brk = 0; }
+            // running wide at full lock (Adi Dec 19, PhysicsCheck climb: into a bend off the line in traffic, the car at full
+            // lock and still on 30-70 % throttle drifted across the whole track and off, about once in 3 races for every
+            // driver): off the throttle, a touch of brake, until the front bites again
+            if (UnderLift && seen > 0 && v > 15 && Math.Abs(steer) > 0.95)
+            {
+                double kU = line.curv[idx];
+                if (Math.Abs(kU) > 0.004 && Math.Abs(car.r) < 0.85 * v * Math.Abs(kU) && car.r * kU >= 0 && (lateral - line.off[idx]) * -Math.Sign(kU) > 1.5)
+                { thr = 0; brk = Math.Max(brk, 0.15); }
+            }
             // trail-braking stability: braking or lifting deep in a long bend shifts load off the rear, and the hot,
             // fully loaded rear tyres step out (the car yaws faster than the line turns). Ease off the brake and hold
             // a whiff of throttle (cancels engine braking and the MGU-K's lift drag) until the rear grips again.
