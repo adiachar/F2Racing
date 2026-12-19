@@ -1538,6 +1538,8 @@ public partial class GameManager : MonoBehaviour
         SessionLoadStep();
     }
     System.Collections.IEnumerator sessionLoad; int sessionLoadPiece, loadMask; bool loadMaskHeld;
+    // the loading page's bar (MenuUI.DrawLoading): pieces done over the last load's count (a guess on the first load)
+    public static float LoadFrac; static int loadPiecesLast = 110;
     static int loadCamKept = -1;   // a test build's page may keep the old way (?loadcam=1: the camera draws while loading) for a before / after
     static bool LoadCamKept()
     {
@@ -1550,9 +1552,11 @@ public partial class GameManager : MonoBehaviour
         // the load log: each piece's time (a piece over ~50 ms is a visible stall of the loading page's animation)
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         bool more = sessionLoad.MoveNext();
+        LoadFrac = Mathf.Min(0.97f, (sessionLoadPiece + 1f) / Mathf.Max(8, loadPiecesLast));
         double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         Debug.Log("[load] piece " + sessionLoadPiece++ + ": " + ms.ToString("F0") + " ms at " + WorldBuilder.LoadFile + WorldBuilder.LoadLine + ", frame " + (Time.unscaledDeltaTime * 1000f).ToString("F0") + " ms");
         if (more) return;
+        loadPiecesLast = sessionLoadPiece; LoadFrac = 1f;
         sessionLoadPiece = 0;
         sessionLoad = null;
         if (loadMaskHeld && cam != null) cam.cullingMask = loadMask;
