@@ -3448,7 +3448,11 @@ public static partial class RealWorld
         if (street) { if (!NoHillTrees) HillTrees(); return; } // (a street circuit: no wood edges facing it; its hills instead)
         if (gEff == null) return;
         float from = FarFrom, to = Mathf.Min(RenderSettings.fogEndDistance * 1.02f, gfx <= 1 ? 1500f : 2300f);
-        int cap = (int)((gfx <= 1 ? 800 : gfx == 2 ? 1400 : gfx == 3 ? 2200 : 3000) * sty.farShare * FarCapK * (gfx >= 3 ? 3f : 1f)); // (Dec 19: x3 on High / Ultra, Adi: far land with trees, kept cheap by the crown points by distance; Low / Medium as before)
+        int cap0 = (int)((gfx <= 1 ? 800 : gfx == 2 ? 1400 : gfx == 3 ? 2200 : 3000) * sty.farShare * FarCapK);
+        // (Dec 19, Adi: more far trees, but at zero cost: the budget is in TRIANGLES, the old strips' count x 10 (9 crown
+        // points), and the far strips are cheaper (fewer crown points with distance), so ~2-3x the strips for the same
+        // triangles in the same draw call, on every graphics level)
+        int cap = cap0 * 4, triCap = cap0 * 10;
         float ch = CanopyHeight(), cx = (bbX0 + bbX1) * 0.5f, cz = (bbZ0 + bbZ1) * 0.5f, keep = Mathf.Min(1f, 1.25f * B / 16f);
         var rnd = new System.Random(41); var cand = new List<FCand>();
         const float L = 8f;
@@ -3508,7 +3512,7 @@ public static partial class RealWorld
         FarEyes(to); FarHidden = 0;
         foreach (var c in cand)
         {
-            if (FarCount >= cap || mb.v.Count > 250000) break;
+            if (FarCount >= cap || mb.v.Count > 250000 || mb.tri.Count / 3 >= triCap) break;
             var outward = new Vector3(c.ox, 0f, c.oz); var along = new Vector3(-c.oz, 0f, c.ox);
             float y = Mathf.Min(Ground(c.x, c.z), MeshY(c.x, c.z)) - 0.4f;
             if (FarSeenOnly && !FarSeen(c.x, c.z, y + c.h * 0.85f, ch)) { FarHidden++; continue; } // (the cap goes to strips the lap can see)
