@@ -41,10 +41,19 @@ public sealed class Qualifying
     readonly double[] secShare = { 1.0 / 3, 1.0 / 3, 1.0 / 3 };
     public readonly double[] sessionS = { double.NaN, double.NaN, double.NaN };
     // what changed, for the HUD: version (any time or sector shown), poleChanges / poleBy (a new provisional pole)
-    public int version, poleChanges; public Entry poleBy; double fastest = double.NaN;
+    public int version, poleChanges; public Entry poleBy, lastBy; double fastest = double.NaN;
     const double OutLap = 1.30, InLap = 1.25; // out / in lap in clean laps (2.55 together, as before)
 
     public Qualifying(double length, string circuit, int seed) { this.length = length; this.circuit = circuit; rng = new System.Random(seed); }
+
+    // the player's place now (0 = no time yet): O(cars), only when a time changed (GameManager.QualiUpdate)
+    public int PlayerPos()
+    {
+        Entry me = null; foreach (var e in entries) if (e.Player) { me = e; break; }
+        if (me == null || double.IsNaN(me.best)) return 0;
+        int p = 1; foreach (var e in entries) if (!e.Player && !double.IsNaN(e.best) && e.best < me.best) p++;
+        return p;
+    }
 
     public double Left => System.Math.Max(0, length - clock);
 
@@ -127,6 +136,7 @@ public sealed class Qualifying
         e.lastPb = !e.curDeleted && (double.IsNaN(e.best) || e.curLap < e.best);
         if (e.lastPb) e.best = e.curLap;
         for (int k = 0; k < 3; k++) e.lastCol[k] = e.curCol[k];
+        if (e.lastPb) lastBy = e;
         Pole(e);
         version++;
     }
@@ -265,7 +275,7 @@ public partial class GameManager
         CalibrateQualiPace(); // the AI's real lap vs its profile, once per session (QualiPace.cs)
         foreach (var who in WeekendField()) quali.AddRival(who, BaseLap(who));
         quali.SetSectors(SectorShare(0), SectorShare(1), SectorShare(2)); // the rivals' sector splits (once per session)
-        qFlagLap = -1; qPrevTime = raceTime; qPoleSeen = 0;
+        qFlagLap = -1; qPrevTime = raceTime; qPoleSeen = 0; qMyPos = 0; qPosVer = -1;
         Flash($"Qualifying  ·  {MenuUI.QualiMinutes[ui.qualiIdx]} min");
     }
 
@@ -425,7 +435,17 @@ public partial class GameManager
         {
             qPoleSeen = quali.poleChanges; var p = quali.poleBy;
             Banner("PROVISIONAL POLE", (p.Player ? "YOU" : Code(p.who)) + "  " + Qualifying.Fmt(p.best), HudPurple);
+            qPoleBanner = true;
         }
+        // a rival beat your time (Adi, Dec 19: "to check if anyone is out-qualifying me"): your new place, once per change
+        if (quali.version != qPosVer)
+        {
+            qPosVer = quali.version; int pos = quali.PlayerPos(); var by = quali.lastBy;
+            if (qMyPos > 0 && pos > qMyPos && by != null && !by.Player && !qPoleBanner)
+                Banner("YOU DROP TO P" + pos, Code(by.who) + " BEATS YOU  ·  " + Qualifying.Fmt(by.best), HudYellow);
+            qMyPos = pos;
+        }
+        qPoleBanner = false;
         if (!quali.flag && quali.clock >= quali.length)
         {
             quali.flag = true; qFlagLap = lapStart.HasValue ? lapNo : -1;
@@ -552,7 +572,7 @@ public partial class GameManager
         if (GUI.Button(new Rect(x, rowsTop, w, height - hh), GUIContent.none, GUIStyle.none)) towerFull = !towerFull;
     }
     // live timing strings, rebuilt only when what they show changes (they were made 2+ times a frame per row)
-    readonly List<Qualifying.Entry> qList = new List<Qualifying.Entry>(); Qualifying qFor; int qVer = -1; double qBest = double.NaN; int qPoleSeen;
+    readonly List<Qualifying.Entry> qList = new List<Qualifying.Entry>(); Qualifying qFor; int qVer = -1; double qBest = double.NaN; int qPoleSeen, qMyPos, qPosVer = -1; bool qPoleBanner;
     // a rival's state on his row, left of the time: three sector bars on a flying lap (held while his lap time shows),
     // else OUT / IN / PIT. Constant strings, no allocation.
     static readonly int[] SecToCol = { 0, 4, 3, 2 }; // Entry colours (1 yellow, 2 green, 3 purple) -> QualiCols
