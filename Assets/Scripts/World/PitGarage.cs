@@ -48,10 +48,10 @@ public class PitGarage : MonoBehaviour
     // the story films (StoryFilm.cs) use the film dressing too, every team's garage busy (Adi, Dec 18), but none in the
     // two boxes their cast plays in (-1 none)
     public static int FilmQuietA = -1, FilmQuietB = -1;
-    // a race: while the player drives the pit lane (GameManager sets it, PitCrewTick), the other teams' film front crews
-    // stand at their garage fronts, waiting for their cars (Adi, Dec 19: "waiting outside for other teams like my pit
-    // crews ... removed while I am racing"): only the front crew (one draw per garage near the camera, none of the film's
-    // inside dressing), not at the player's own box nor where the animated crew works; none at all on the track
+    // a race: while the player drives the pit lane (GameManager sets it, PitCrewTick), the other teams' crews come out to
+    // their garage fronts, waiting for their cars (Adi, Dec 19: "waiting outside for other teams like my pit crews ...
+    // removed while I am racing"): the film's front crew drawn in place of the idle crew inside (the same draws), not at
+    // the player's own box nor where the animated crew works; on the track nothing changes
     public static bool PitView;
     public const float FilmFar = 420f, FilmHigh = 18f; // m: the people drawn this far while Film, seen from above (the whole pit lane from the drone shots; LOD 1 past 28 m)
     // the garages' inner half width (the detailed bay's walls at +-this, its trolleys and stacks against them): PitCrew puts
@@ -256,6 +256,11 @@ public class PitGarage : MonoBehaviour
             // the idle crew: hidden where the animated crew stands (a stop on, or waiting for a car), far away, or no team
             // (the race-start film, Film: every crew stays in its garage, at work)
             int wc = team[b] && (Film || (b != ab && !PitOutClear)) && d2 < crewR2 ? (d2 < 28f * 28f ? 0 : 1) : -1;
+            // a race with the player in the pit lane (PitView): the crew comes out of the garage and waits at its front (the
+            // film's front crew in place of the idle crew inside: six people each, the same bodies' LODs, material and range,
+            // so the same draws: Adi, Dec 19, no frame cost at all), not at his box nor where the animated crew works
+            int wp = -1;
+            if (PitView && !Film && filmBuilt && fMr[b] != null && team[b] && b != order[0]) { wp = wc; wc = -1; }
             if (wc != cLod[b] && cMf[b] != null) { cLod[b] = wc; if (wc >= 0) cMf[b].sharedMesh = crewMesh[wc]; cMr[b].enabled = wc >= 0; }
             if (sMf[b] != null)
             {
@@ -271,8 +276,7 @@ public class PitGarage : MonoBehaviour
                     fLod[b] = wf; eMr[b].enabled = wf >= 0; iMr[b].enabled = wf >= 0;
                     if (wf >= 0) { iMf[b].sharedMesh = filmIn[wf]; fMf[b].sharedMesh = filmFront[wf]; }
                 }
-                // a race in the pit lane (PitView): the front crew alone, the player's box and the animated crew's left out
-                int wp = wf < 0 && PitView && team[b] && b != order[0] && b != ab && d2 < crewR2 ? (d2 < 28f * 28f ? 0 : 1) : -1;
+                if (wf >= 0) wp = -1;
                 if (wp != pLod[b]) { pLod[b] = wp; if (wp >= 0) fMf[b].sharedMesh = filmFront[wp]; else if (wf >= 0) fMf[b].sharedMesh = filmFront[wf]; }
                 bool ff = (wf >= 0 && b != FilmOwnBay) || wp >= 0;
                 if (fMr[b].enabled != ff) fMr[b].enabled = ff;
