@@ -109,6 +109,8 @@ jobs:
           else
             echo "no MP_SERVER_URL: online stays off"
           fi
+      - name: Build number (the in-game updater compares it with the release's build.txt; BuildScript reads it)
+        run: echo "${{ github.run_number }}" > f2build.txt
       - uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -228,5 +230,7 @@ jobs:
           tag=latest; [ "${{ github.ref_name }}" != "main" ] && tag="${{ github.ref_name }}"
           gh release view "$tag" -R ${{ github.repository }} >/dev/null 2>&1 || gh release create "$tag" -R ${{ github.repository }} --target "${{ github.sha }}" --title "Build: $tag" --notes "Newest successful build of $tag (updated automatically)." --prerelease
           gh release upload "$tag" art/F2Racing-Android/F2Racing.apk "$RUNNER_TEMP/F2Racing-WebGL.zip" -R ${{ github.repository }} --clobber
+          # after the APK: the in-game updater (UI/MenuUpdate.cs) offers the APK once this number is newer than its own
+          if [ -f art/F2Racing-Android/build.txt ]; then gh release upload "$tag" art/F2Racing-Android/build.txt -R ${{ github.repository }} --clobber; fi
           # the low-end numbers go with the build: the next build's gate compares with main's (Tools/PerfAudit/lowend_gate.py)
           if [ -f art/lowend/lowend.json ]; then gh release upload "$tag" art/lowend/lowend.json -R ${{ github.repository }} --clobber; fi

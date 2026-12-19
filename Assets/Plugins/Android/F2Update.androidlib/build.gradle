@@ -1,0 +1,22 @@
+// The game's own update (UI/MenuUpdate.cs): opens Android's installer for the APK the game downloaded, through a
+// FileProvider. Test APKs only: BuildScript leaves this library out of a Play bundle (Play does not allow installing apps).
+apply plugin: 'com.android.library'
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+}
+
+android {
+    namespace "com.adiachar.f2update"
+    compileSdk getProperty("unity.compileSdkVersion") as int
+    buildToolsVersion getProperty("unity.buildToolsVersion")
+    compileOptions {
+        sourceCompatibility JavaVersion.valueOf(getProperty("unity.javaCompatabilityVersion"))
+        targetCompatibility JavaVersion.valueOf(getProperty("unity.javaCompatabilityVersion"))
+    }
+    defaultConfig {
+        minSdk getProperty("unity.minSdkVersion") as int
+        targetSdk getProperty("unity.targetSdkVersion") as int
+        consumerProguardFiles 'proguard-rules.pro'
+    }
+}

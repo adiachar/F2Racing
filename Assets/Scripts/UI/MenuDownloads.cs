@@ -13,7 +13,7 @@ public sealed partial class MenuUI
     const string KeyDownloads = "downloads";
     int dlArmed = -1; float dlArmedT;           // CANCEL tapped once on this item: tap again within 3 s
     int dlKickN = -1; string dlKick = "";
-    static int glyphFilmDl = -2;
+    static int glyphFilmDl = -2, glyphDownDl = -1;
 
     void DrawDownloadsPage()
     {
@@ -72,9 +72,11 @@ public sealed partial class MenuUI
         float ts = r.height - U(20), tx = r.x + slw + U(6);
         var tile = new Rect(tx, r.y + U(10), ts, ts);
         UiKit.Slant(tile, it.state == Downloads.State.Done ? UiKit.A(UiKit.GoodInk, 0.25f) : UiKit.Chosen);
-        if (glyphFilmDl == -2) glyphFilmDl = UiKit.GlyphIndex("film");
+        if (glyphFilmDl == -2) { glyphFilmDl = UiKit.GlyphIndex("film"); glyphDownDl = UiKit.GlyphIndex("down"); }
         float gs = ts * 0.5f;
-        if (glyphFilmDl >= 0) UiKit.Glyph(new Rect(tile.center.x - gs * 0.5f, tile.center.y - gs * 0.5f, gs, gs), glyphFilmDl, it.state == Downloads.State.Done ? UiKit.GoodInk : UiKit.Fg);
+        bool upd = it is UpdateItem;   // the game's own update (MenuUpdate.cs): an arrow, and INSTALL once it is done
+        int gl = upd ? glyphDownDl : glyphFilmDl;
+        if (gl >= 0) UiKit.Glyph(new Rect(tile.center.x - gs * 0.5f, tile.center.y - gs * 0.5f, gs, gs), gl, it.state == Downloads.State.Done ? UiKit.GoodInk : UiKit.Fg);
         // the buttons on the right
         float bh = U(34), bw = U(104), by = r.center.y - bh * 0.5f, xr = r.xMax - slw - U(8);
         bool changed = false;
@@ -82,11 +84,20 @@ public sealed partial class MenuUI
         {
             var x = new Rect(xr - U(40), by, U(40), bh);
             if (UiKit.BlockButton(x, UiKit.IconClose, UiKit.Chosen, true, 0.42f)) { Downloads.Remove(it); return true; }
-            string st = it.state == Downloads.State.Done ? "SAVED" : it.state == Downloads.State.Failed ? "FAILED" : "CANCELLED";
-            Color sc = it.state == Downloads.State.Done ? UiKit.GoodInk : it.state == Downloads.State.Failed ? UiKit.BadInk : UiKit.PaperTrack;
-            float sw = UiKit.StampWidth(st, 9f) + U(12);
-            UiKit.Stamp(new Rect(x.x - U(10) - sw, r.center.y - U(11), sw, U(22)), st, sc, UiKit.OnColor(sc), 9f);
-            xr = x.x - U(10) - sw;
+            if (upd && it.state == Downloads.State.Done)
+            {
+                var ib = new Rect(x.x - U(10) - bw, by, bw, bh);
+                if (UiKit.InkButton(ib, "Install", null, 10.5f)) UpdateInstall();
+                xr = ib.x;
+            }
+            else
+            {
+                string st = it.state == Downloads.State.Done ? "SAVED" : it.state == Downloads.State.Failed ? "FAILED" : "CANCELLED";
+                Color sc = it.state == Downloads.State.Done ? UiKit.GoodInk : it.state == Downloads.State.Failed ? UiKit.BadInk : UiKit.PaperTrack;
+                float sw = UiKit.StampWidth(st, 9f) + U(12);
+                UiKit.Stamp(new Rect(x.x - U(10) - sw, r.center.y - U(11), sw, U(22)), st, sc, UiKit.OnColor(sc), 9f);
+                xr = x.x - U(10) - sw;
+            }
         }
         else
         {

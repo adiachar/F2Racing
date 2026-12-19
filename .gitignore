@@ -127,3 +127,4 @@ Assets/Resources/mpserver.txt.meta
 # signing keys are never committed (CI writes them from secrets)
 *.keystore
 *.jks
+f2build.txt
