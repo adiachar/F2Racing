@@ -22,6 +22,7 @@ sampler2D _MainTex;
 float4 _MainTex_TexelSize;
 fixed _Cutoff;
 float4 _Wind, _SunDir, _Trans;
+float _TransRim; // the outline's share of the glow (Environment.TransRim; Adi Dec 19: 1.4 lit the crowns' edges up)
 
 // how much the view looks into the sun (0 .. strength): a narrow lobe round the sun's direction
 half BackLight(float3 wp)
@@ -64,7 +65,7 @@ half3 Shade (fixed4 t, half4 col)
     half thin = saturate(dot(t.rgb, half3(0.3, 0.59, 0.11)) * 7.0 - 0.15);
     float rim = saturate((1.0 - (float)t.a) * 2.5);                 // 1 at a clump's outline .. 0 inside it
     float b = (float)col.a;
-    half glow = (half)(b * (0.45 * (float)thin + 1.4 * rim * (0.5 + 0.5 * (float)thin)));
+    half glow = (half)(b * (0.45 * (float)thin + _TransRim * rim * (0.5 + 0.5 * (float)thin)));
     half dim = (half)(1.0 - 0.22 * b);
     return t.rgb * (col.rgb * dim + _Trans.rgb * glow);
 }

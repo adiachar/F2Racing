@@ -720,6 +720,11 @@ public static class Environment
 
     // ================================================================ tree cards, shared with RealWorld.cs
     // the tree material: Foliage.shader on the atlas, with the sun's direction for the back-light (off at night)
+    // the light through the leaves looking into the sun (Foliage.cginc Shade): colour x rgb, strength w, and the share of it
+    // on the clumps' outlines. Adi, Dec 19: the crowns' edges lit up pale yellow-green against the sun, "not realistic"
+    // (was (1.2, 1.4, 0.5, 0.9) and 1.4). Shots: trans=r,g,b,w transrim=
+    public static Vector4 TransCol = new Vector4(1.2f, 1.4f, 0.5f, 0.9f);
+    public static float TransRim = 1.4f;
     public static Material FoliageMaterial()
     {
         var atlas = EnvTex.Foliage();
@@ -732,7 +737,7 @@ public static class Environment
             Vector3 to = -sun.transform.forward;
             m.SetVector("_SunDir", new Vector4(to.x, to.y, to.z, 0));
             float k = Mathf.Clamp01((sun.intensity - 0.3f) / 0.8f) * Mathf.Clamp01(to.y * 4f + 0.2f);
-            m.SetVector("_Trans", new Vector4(1.2f, 1.4f, 0.5f, 0.9f * k));
+            m.SetVector("_Trans", new Vector4(TransCol.x, TransCol.y, TransCol.z, TransCol.w * k)); m.SetFloat("_TransRim", TransRim);
         }
         return m;
     }
