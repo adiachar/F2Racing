@@ -3421,7 +3421,7 @@ public static partial class RealWorld
         if (street) { if (!NoHillTrees) HillTrees(); return; } // (a street circuit: no wood edges facing it; its hills instead)
         if (gEff == null) return;
         float from = FarFrom, to = Mathf.Min(RenderSettings.fogEndDistance * 1.02f, gfx <= 1 ? 1500f : 2300f);
-        int cap = (int)((gfx <= 1 ? 800 : gfx == 2 ? 1400 : gfx == 3 ? 2200 : 3000) * sty.farShare * FarCapK * (gfx >= 3 ? 2f : 1f)); // (Dec 19: x2 on High / Ultra, Adi: far land with trees; Low / Medium as before)
+        int cap = (int)((gfx <= 1 ? 800 : gfx == 2 ? 1400 : gfx == 3 ? 2200 : 3000) * sty.farShare * FarCapK * (gfx >= 3 ? 3f : 1f)); // (Dec 19: x3 on High / Ultra, Adi: far land with trees, kept cheap by the crown points by distance; Low / Medium as before)
         float ch = CanopyHeight(), cx = (bbX0 + bbX1) * 0.5f, cz = (bbZ0 + bbZ1) * 0.5f, keep = Mathf.Min(1f, 1.25f * B / 16f);
         var rnd = new System.Random(41); var cand = new List<FCand>();
         const float L = 8f;
@@ -3496,7 +3496,9 @@ public static partial class RealWorld
             var leaf = Color.Lerp(env.leaf, env.leaf2, share + 0.25f * (float)rnd.NextDouble()).linear * (0.72f + 0.2f * (float)rnd.NextDouble());
             if (hue < 0.2f) { leaf.r *= 1.12f; leaf.b *= 0.8f; } else if (hue < 0.4f) { leaf.r *= 0.85f; leaf.b *= 1.1f; } // olive / blue-green stands
             if (!OldForest && c.wood) leaf *= StandShade(c.x, c.z);
-            TreeLine(mb, new Vector3(c.x, y, c.z), along, outward, w * (0.85f + 0.3f * (float)rnd.NextDouble()), h, leaf, rnd, spiky);
+            // (Dec 19: fewer crown points with distance; past ~1 km a crown is a few pixels wide: 10 -> 8 -> 6 triangles)
+            int P = c.d > 1300f ? 5 : c.d > 900f ? 7 : 9;
+            TreeLine(mb, new Vector3(c.x, y, c.z), along, outward, w * (0.85f + 0.3f * (float)rnd.NextDouble()), h, leaf, rnd, spiky, P);
             FarCount++;
         }
         if (mb.tri.Count > 0) farMB = mb;
