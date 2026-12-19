@@ -88,7 +88,7 @@ public partial class GameManager
         return new Rect(r.center.x + (a.x - r0.center.x) * s, r.center.y + (a.y - r0.center.y) * s, a.width * s, a.height * s);
     }
     // the groups' anchor boxes (their default places; LayPush scales round their centres)
-    Rect TowerBox0 => new Rect(hudL, hudT, S(136), S(103));
+    Rect TowerBox0 => new Rect(hudL, hudT, S(TowerW), S(103));
     Rect ButtonsBox0 { get { float w = S(3 * 30 + 2 * 7 + 58 + 7); return new Rect(btnRight - w, hudT + S(1), w, S(30)); } }
 
     // ---------------------------------------------------------------- the editor
@@ -116,7 +116,7 @@ public partial class GameManager
             case LayLeft: return ArrowLeft;
             case LayRight: return ArrowRight;
             case LayCard: return Lay(LayCard, cardRect);
-            case LayTower: return LayBox(LayTower, TowerBox0, new Rect(hudL, hudT, S(136), Mathf.Max(S(20), towerBottom - hudT)));
+            case LayTower: return LayBox(LayTower, TowerBox0, new Rect(hudL, hudT, S(TowerW), Mathf.Max(S(20), towerBottom - hudT)));
             case LayButtons: return Lay(LayButtons, ButtonsBox0);
             case LayRadar: return RadarRect();
             case LayMap: return FullMapRect(MapMode == MapBoth);

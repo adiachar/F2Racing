@@ -282,7 +282,7 @@ public partial class GameManager
         if (Event.current.type != EventType.Repaint) return;
         string txt = TwText[twState]; bool red = twState >= 2;
         float w = UiKit.Width(txt, UiKit.Bold, 7.4f) + S(34), h = S(20);
-        float gx0 = hudL + S(144), gx1 = ButtonsBox0.x - S(8);           // the gap between the running order and the buttons
+        float gx0 = hudL + S(TowerW + 8), gx1 = ButtonsBox0.x - S(8);           // the gap between the running order and the buttons
         float cx = gx1 - gx0 >= w ? (gx0 + gx1) * 0.5f : Screen.width * 0.5f, y = gx1 - gx0 >= w ? hudT + S(6) : hudT + S(40);
         var r = new Rect(Mathf.Round(cx - w * 0.5f), Mathf.Round(y), Mathf.Round(w), h);
         Color c = red ? HudRed : HudAmber;
@@ -626,15 +626,13 @@ public partial class GameManager
             if (vp.x < 0.02f || vp.x > 0.98f || vp.y < 0.05f || vp.y > 0.95f) continue;
             var who = rivals[i].who;
             string nm = TagName(who, out float nw);
-            int team = TagTeam(i, who);
-            float sc = 0.7f + 0.5f * k, a = Mathf.Clamp01(k * 3f), bw = team >= 0 ? S(12) * sc : 0f, w = (nw + S(12)) * sc + bw, h = S(13) * sc;
+            float sc = 0.7f + 0.5f * k, a = Mathf.Clamp01(k * 3f), w = (nw + S(12)) * sc, h = S(13) * sc;
             var r = new Rect(Mathf.Round(vp.x * Screen.width - w * 0.5f), Mathf.Round((1f - vp.y) * Screen.height - h), w, h);
             var o = GUI.color; GUI.color = new Color(1f, 1f, 1f, a);
             UiKit.Rect(r, new Color(0.03f, 0.035f, 0.05f, 0.72f), 3f);
             UiKit.Rect(new Rect(r.x, r.y, Mathf.Max(2f, S(2.2f) * sc), h), new Color(who.r, who.g, who.b));
-            // the team's badge before the name (Adi, Dec 19; our own invented badges, Resources/Ui/UiTeams.png: one draw)
-            if (team >= 0) { float bs = h * 0.78f; TeamCard.Badge(new Rect(r.x + S(4.5f) * sc, r.y + (h - bs) * 0.5f, bs, bs), team, tagInk[team]); }
-            TF(new Rect(r.x + S(2.2f) * sc + bw, r.y, r.width - S(2.2f) * sc - bw, r.height), nm, UiKit.Bold, 6.8f * sc, Color.white, TextAnchor.MiddleCenter);
+            // (Adi, Dec 19: no badge on the floating tags; the team colour bar and the name are enough)
+            TF(new Rect(r.x + S(2.2f) * sc, r.y, r.width - S(2.2f) * sc, r.height), nm, UiKit.Bold, 6.8f * sc, Color.white, TextAnchor.MiddleCenter);
             GUI.color = o;
         }
     }
@@ -646,7 +644,7 @@ public partial class GameManager
     {
         towerBottom = 0f;
         if (!hudTower || playground || rivals.Count == 0 || ordN == 0 || quali != null) return; // qualifying draws its own list (Qualifying.cs)
-        float x = hudL, y = hudT, w = S(136), rh = S(15), hh = S(19);
+        float x = hudL, y = hudT, w = S(TowerW), rh = S(15), hh = S(19);
         float bottom = tilt ? BrakeRect.y - S(8) : Screen.height - S(48);
 
         // which ranks: all that fit, else the top of the field and the cars round you; collapsed: just you
@@ -715,6 +713,8 @@ public partial class GameManager
         if (GUI.Button(new Rect(x, rowsTop, w, total - hh), GUIContent.none, GUIStyle.none)) towerInterval = !towerInterval; // tap the rows: gap / interval
     }
 
+    // the running order's width: full names (Adi, Dec 19) widened it by TowerX; the name column runs to the gaps
+    const float TowerX = 64f, TowerW = 136f + TowerX, TowerNameW = 34f + TowerX - 13f;
     void DrawTowerRow(float x, float y, float w, float rh, int r, int e)
     {
         bool me = e == 0;
@@ -731,23 +731,25 @@ public partial class GameManager
         int tm = me ? MyTeam() : TagTeam(e - 1, rivals[e - 1].who);
         if (tm >= 0) { float bs = rh - S(4); TeamCard.Badge(new Rect(x + S(23.5f), y + (rh - bs) * 0.5f, bs, bs), tm, me ? Color.white : tagInk[tm]); }
         float cx = tm >= 0 ? x + S(36) : x + S(25);
-        TF(new Rect(cx, y, S(34), rh), me ? "YOU" : Code(rivals[e - 1].who), UiKit.Bold, 8.5f, Color.white);
+        // the full name, up to 16 letters (Adi, Dec 19; the name tags' cached upper-case names, "…" past the cap)
+        float nwd = 0f; string nm = me ? "YOU" : TagName(rivals[e - 1].who, out nwd);
+        TF(new Rect(cx, y, S(TowerNameW), rh), nm, UiKit.Bold, 7.4f, Color.white);
         int pen = me ? 0 : Mathf.RoundToInt((float)RivalPen(e - 1)); // a time penalty still to be added at the flag
-        if (pen > 0) TF(new Rect(cx + S(21), y + S(0.5f), S(14), rh), HudNum.PenS(pen), UiKit.Bold, 5.6f, HudAmber);
+        if (pen > 0) TF(new Rect(x + S(TowerX + 46), y + S(0.5f), S(14), rh), HudNum.PenS(pen), UiKit.Bold, 5.6f, HudAmber);
         string gap = gapHold[e].Get(GapText(r), 0.25f);
-        if (r == 0) TF(new Rect(x + S(56), y, S(48), rh), gap, UiKit.Semi, 6.2f, me ? Color.white : HudGrey, TextAnchor.MiddleRight);
-        else TF(new Rect(x + S(56), y, S(48), rh), gap, UiKit.Semi, 7.8f, Color.white, TextAnchor.MiddleRight);
-        TyreIcon(new Rect(x + S(108), y + S(2.5f), rh - S(5), rh - S(5)), SetOf(e));
+        if (r == 0) TF(new Rect(x + S(TowerX + 56), y, S(48), rh), gap, UiKit.Semi, 6.2f, me ? Color.white : HudGrey, TextAnchor.MiddleRight);
+        else TF(new Rect(x + S(TowerX + 56), y, S(48), rh), gap, UiKit.Semi, 7.8f, Color.white, TextAnchor.MiddleRight);
+        TyreIcon(new Rect(x + S(TowerX + 108), y + S(2.5f), rh - S(5), rh - S(5)), SetOf(e));
         if (fastestBy == e)
         {
-            var fl = new Rect(x + S(120), y + S(3), S(13), rh - S(6));
+            var fl = new Rect(x + S(TowerX + 120), y + S(3), S(13), rh - S(6));
             UiKit.Rect(fl, HudPurple, 2f);
             TF(fl, "FL", UiKit.Bold, 5.2f, Color.white, TextAnchor.MiddleCenter);
         }
         else
         {
             int stops = StopsOf(e);
-            if (stops > 0) TF(new Rect(x + S(120), y, S(12), rh), HudNum.Int(stops), UiKit.Semi, 6.5f, HudGrey, TextAnchor.MiddleCenter);
+            if (stops > 0) TF(new Rect(x + S(TowerX + 120), y, S(12), rh), HudNum.Int(stops), UiKit.Semi, 6.5f, HudGrey, TextAnchor.MiddleCenter);
         }
     }
 
