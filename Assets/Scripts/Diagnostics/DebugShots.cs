@@ -222,6 +222,7 @@ public partial class GameManager
             case "mode": ui.ShotPlay(MenuUI.StepMode, m); break;
             case "circuit": ui.ShotPlay(MenuUI.StepCircuit, m); break;
             case "skills": ui.ShotSkills(); break;
+            case "unlock": ui.ShotUnlock(DebugShots.GetInt(q, "ut", 2600) / 1000f, DebugShots.GetInt(q, "urow", 0)); break;   // the badge unlock (MenuUnlock.cs; ut in ms)
             case "guide": ui.ShotGuide(DebugShots.GetInt(q, "map", 0), DebugShots.Get(q, "ginset", "0") == "1"); break;   // the track guide (MenuGuide.cs)   // the driving school (skill=0..7, skillrate=: MenuSkills.cs)
             case "loading": ui.ShotLoading(m, DebugShots.Get(q, "quali", "0") == "1"); break;
             case "season": ui.season.Shot(DebugShots.Get(q, "sub", "hub").ToLowerInvariant(), DebugShots.GetInt(q, "card", 0), DebugShots.GetInt(q, "tab", 0)); break;
@@ -524,7 +525,7 @@ public class DebugShots : MonoBehaviour
         if (menuPage == "badges") { MenuUI.ShotBadgesFlag = true; menuPage = "driver"; } // (the Badges page, MenuBadges.cs)
         if (menuPage == "welcome" || menuPage == "custom") { MenuUI.ShotFirst = menuPage == "welcome" ? 1 : 2; MenuUI.ShotCustCat = GetInt(q, "custcat", 0); menuPage = "home"; } // first-launch pages (MenuWelcome / MenuCustomize) // (the Helmet page: PlayerHelmet.cs)
         if (menuPage == "home" || menuPage == "driver" || menuPage == "setup" || menuPage == "settings" || menuPage == "mode" || menuPage == "circuit"
-            || menuPage == "loading" || menuPage == "season" || menuPage == "quali" || menuPage == "mp" || menuPage == "skills" || menuPage == "guide")
+            || menuPage == "loading" || menuPage == "season" || menuPage == "quali" || menuPage == "mp" || menuPage == "skills" || menuPage == "guide" || menuPage == "unlock")
         {
             if (menuPage == "mp") { gm.ShotMenu(false); MpScreens.Shot(Get(q, "mpscreen", "hub")); } // multiplayer screens on test rooms (Online/UI)
             else if (menuPage == "setup") { gm.ShotSetup(GetInt(q, "more", 0) == 1); if (Get(q, "mode", "") == "practice") gm.ShotPracticeSetup(); }

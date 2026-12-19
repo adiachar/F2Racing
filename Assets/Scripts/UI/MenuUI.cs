@@ -641,6 +641,7 @@ public sealed partial class MenuUI
 
     Choice DrawResults()
     {
+        if (!reveal && unlockI < unlockN) { DrawUnlock(); return Choice.None; } // a badge won: its unlock first (MenuUnlock.cs)
         if (reveal) return DrawReveal(); // the progress reveal first (MenuProgress.cs)
         if (!ReferenceEquals(noteParsed, resultNote)) ParseNote();
         UiKit.PaperPage();
