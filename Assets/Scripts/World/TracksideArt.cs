@@ -812,14 +812,20 @@ public static class TracksideArt
         for (int band = 0; band < 3; band++)
         {
             int y0 = band * FanBand + 2; // feet
-            // a person every 18-22 texels; drawn in a shuffled order so the overlaps go both ways
-            var xs = new List<int>(); for (float x = Hash(band, 0, 140) * 8f; x < W; x += 18f + 4f * Hash((int)x, band, 141)) xs.Add((int)x);
+          // Adi (Dec 19, RR3): a crowd, not a flat row of cut-outs. Two rows: the back row first (a step behind, so its
+          // heads stand a little higher, shaded darker), its people in the front row's gaps, so the band below the heads
+          // is one solid mass and only the bumpy line of heads is cut out. Same card, same texture size: zero cost.
+          for (int row = 0; row < 2; row++)
+          {
+            bool back = row == 0; float shade = back ? 0.66f : 1f;
+            // a person every 18-22 texels (back row: every 15-19); drawn in a shuffled order so the overlaps go both ways
+            var xs = new List<int>(); for (float x = Hash(band, row, 140) * 8f + (back ? 9f : 0f); x < W; x += (back ? 15f : 18f) + 4f * Hash((int)x, band + 7 * row, 141)) xs.Add((int)x);
             int n = xs.Count; var order = new int[n]; for (int k = 0; k < n; k++) order[k] = k;
-            for (int k = n - 1; k > 0; k--) { int j = (int)(Hash(k, band, 142) * (k + 1)) % (k + 1); int tmp = order[k]; order[k] = order[j]; order[j] = tmp; }
+            for (int k = n - 1; k > 0; k--) { int j = (int)(Hash(k, band + 7 * row, 142) * (k + 1)) % (k + 1); int tmp = order[k]; order[k] = order[j]; order[j] = tmp; }
             foreach (int oi in order)
             {
-                int cx = xs[oi], id = oi * 7 + band * 1009;
-                float hgt = 1.6f + 0.3f * Hash(id, 1, 143);                   // height (m)
+                int cx = xs[oi], id = oi * 7 + band * 1009 + row * 50021;
+                float hgt = back ? 1.74f + 0.22f * Hash(id, 1, 143) : 1.6f + 0.3f * Hash(id, 1, 143); // height (m) of the head's top
                 int top = y0 + Mathf.RoundToInt(hgt * FanPxM);                // head's top row
                 bool up = ppl != null && nUp > 0 && Hash(id, 2, 144) < 0.16f;
                 // the sprite's head and torso (its rows 29..63; PNG rows bottom-up, arms-down cells in y 64..127)
@@ -837,7 +843,7 @@ public static class TracksideArt
                             float cov = Cov(Mathf.Abs(x + 0.5f - lx) - 2.6f, 1f); if (cov <= 0f) continue;
                             float f = (y - y0) / (float)Mathf.Max(1, hip - y0);
                             Color32 c = y < y0 + 3 ? new Color32(28, 26, 26, 255) : shorts && f < 0.55f ? sk : lc;
-                            c = Mul(c, 0.85f + 0.2f * (1f - Mathf.Abs(x + 0.5f - lx) / 3f));
+                            c = Mul(c, (0.85f + 0.2f * (1f - Mathf.Abs(x + 0.5f - lx) / 3f)) * shade);
                             int xx = ((x % W) + W) % W;
                             px[y * W + xx] = Paint(px[y * W + xx], c, cov);
                         }
@@ -854,7 +860,7 @@ public static class TracksideArt
                             var sp = ppl[((up ? 0 : PCH) + sy) * PPW + cell * PCW + sx];
                             if (sp.a < 8) continue;
                             int xx = ((cx + sx) % W + W) % W;
-                            px[y * W + xx] = Paint(px[y * W + xx], new Color32(sp.r, sp.g, sp.b, 255), sp.a / 255f);
+                            px[y * W + xx] = Paint(px[y * W + xx], Mul(new Color32(sp.r, sp.g, sp.b, 255), shade), sp.a / 255f);
                         }
                     }
                 }
@@ -871,10 +877,11 @@ public static class TracksideArt
                             float torso = Cov(Mathf.Abs(lx) - (ly < hy - headR - 2f ? 7f : 3f), 1f) * Cov(ly - (hy - headR + 0.5f), 1f);
                             float cov = Mathf.Max(head, torso); if (cov <= 0f) continue;
                             int xx = ((x % W) + W) % W;
-                            px[y * W + xx] = Paint(px[y * W + xx], head > torso ? sk : sh, cov);
+                            px[y * W + xx] = Paint(px[y * W + xx], Mul(head > torso ? sk : sh, shade), cov);
                         }
                 }
             }
+          }
         }
         // mips by hand: colour averaged over the opaque texels only (no dark fringe), alpha scaled per level so the
         // share of texels at or above the cut-off (0.5) stays the full size's
