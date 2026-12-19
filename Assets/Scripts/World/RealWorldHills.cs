@@ -12,7 +12,7 @@ public static partial class RealWorld
 {
     struct HillSpot { public int i, sg; public float foot, top, half; }
     static readonly List<HillSpot> hillSpots = new List<HillSpot>();
-    public static int HillCrowds, HillMasts, BankCand;
+    public static int HillCrowds, HillMasts, BankCand, HillNoGround, HillNoBlock; public static string HillAt = "";
     // shots: hills=0 builds none (before / after)
     static bool HillsOn => DebugShots.Get(DebugShots.Query(), "hills", "1") != "0";
 
@@ -26,7 +26,7 @@ public static partial class RealWorld
     // after Buildings and CarParks (the blocks with a building mesh are known), before Trees
     static void FindHillSpots()
     {
-        hillSpots.Clear(); HillCrowds = HillMasts = BankCand = 0;
+        hillSpots.Clear(); HillCrowds = HillMasts = BankCand = HillNoGround = HillNoBlock = 0; HillAt = "";
         if (street || gfx <= 1 || trk == null || !HillsOn) return;
         int N = trk.pts.Length, maxSpots = gfx >= 3 ? 7 : 4;
         float ds = (float)trk.ds;
@@ -79,9 +79,10 @@ public static partial class RealWorld
                     ok = kind != 1 && PlantSpot(x, z, 3f) && !MapClash(x, z, 3f);
                 }
             }
-            if (!ok) continue;
+            if (!ok) { HillNoGround++; continue; }
             SideGround(i, sg, (foot + top) * 0.5f, out float mx, out float mz);
-            if (!bufs.ContainsKey(Block(mx, mz) * 8 + SBuild)) continue;
+            if (!bufs.ContainsKey(Block(mx, mz) * 8 + SBuild)) { HillNoBlock++; continue; }
+            HillAt += " s=" + trk.pts[i].s.ToString("F0") + (sg < 0 ? "R" : "L");
             hillSpots.Add(new HillSpot { i = i, sg = sg, foot = foot + 2f, top = top, half = half });
         }
     }

@@ -1179,7 +1179,7 @@ public static partial class RealWorld
             if (!street) { CarParks(); Mark("carparks"); }
             FindHillSpots(); // (RealWorldHills: the banks' crowd, mast and trees)
             Trees(); Mark("trees");
-            HillDress(); Mark("hills"); if (BankCand > 0) Debug.Log("RealWorldHills: " + BankCand + " bank candidates, " + hillSpots.Count + " dressed (" + HillCrowds + " crowd columns, " + HillMasts + " masts)");
+            HillDress(); Mark("hills"); if (BankCand > 0) Debug.Log("RealWorldHills: " + BankCand + " bank candidates, " + hillSpots.Count + " dressed (" + HillCrowds + " crowd columns, " + HillMasts + " masts; not open grass " + HillNoGround + ", no building mesh " + HillNoBlock + ";" + HillAt + ")");
             VergeFloor(root); // (the forest-floor mask onto the verge, Ground.cginc)
             if (HasVegetation) { Outfield(); FarTrees(); Mark("outfield"); }
             ModelLib.Flush(root); Mark("models"); // (final heights, like the rest of RealWorld)
