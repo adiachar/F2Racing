@@ -50,8 +50,8 @@ public class PitGarage : MonoBehaviour
     public static int FilmQuietA = -1, FilmQuietB = -1;
     // a race: while the player drives the pit lane (GameManager sets it, PitCrewTick), the other teams' crews come out to
     // their garage fronts, waiting for their cars (Adi, Dec 19: "waiting outside for other teams like my pit crews ...
-    // removed while I am racing"): the film's front crew drawn in place of the idle crew inside (the same draws), not at
-    // the player's own box nor where the animated crew works; on the track nothing changes
+    // removed while I am racing"): four of the film's front crew drawn in place of the six of the idle crew inside (no
+    // more draws or triangles), not at the player's own box nor where the animated crew works; on the track nothing changes
     public static bool PitView;
     public const float FilmFar = 420f, FilmHigh = 18f; // m: the people drawn this far while Film, seen from above (the whole pit lane from the drone shots; LOD 1 past 28 m)
     // the garages' inner half width (the detailed bay's walls at +-this, its trolleys and stacks against them): PitCrew puts
@@ -69,7 +69,7 @@ public class PitGarage : MonoBehaviour
     MeshFilter[] gMf; MeshRenderer[] gMr; MeshFilter[] cMf, sMf; MeshRenderer[] cMr, sMr; Vector3[] bayPos; Matrix4x4[] bayM;
     int[] gLod, cLod, sLod; MaterialPropertyBlock mpb; readonly Vector4[] pal = new Vector4[People.NReg];
     PeoplePits people; float fineDist = 40f;
-    bool filmBuilt; Mesh filmSet; readonly Mesh[] filmIn = new Mesh[2], filmFront = new Mesh[2]; Material crewMatF;
+    bool filmBuilt; Mesh filmSet; readonly Mesh[] filmIn = new Mesh[2], filmFront = new Mesh[2], pitFront = new Mesh[2]; Material crewMatF;
     MeshRenderer[] eMr, iMr, fMr; MeshFilter[] iMf, fMf; int[] fLod, pLod;
     // the crews drawn GPU-instanced (InstMats): the bays' palettes as rows of palTex (crews 0..n-1, engineers n..2n-1)
     Texture2D palTex; Material crewInst, staffInst; readonly Color[] palRow = new Color[32]; bool[] racing;
@@ -280,9 +280,9 @@ public class PitGarage : MonoBehaviour
             // the idle crew: hidden where the animated crew stands (a stop on, or waiting for a car), far away, or no team
             // (the race-start film, Film: every crew stays in its garage, at work)
             int wc = team[b] && (Film || (b != ab && !PitOutClear)) && d2 < crewR2 ? (d2 < 28f * 28f ? 0 : 1) : -1;
-            // a race with the player in the pit lane (PitView): the crew comes out of the garage and waits at its front (the
-            // film's front crew in place of the idle crew inside: six people each, the same bodies' LODs, material and range,
-            // so the same draws: Adi, Dec 19, no frame cost at all), not at his box nor where the animated crew works
+            // a race with the player in the pit lane (PitView): the crew comes out of the garage and waits at its front (four
+            // of the film's front crew in place of the six inside: the same bodies' LODs, material and range, so no more
+            // draws or triangles: Adi, Dec 19, no frame cost at all), not at his box nor where the animated crew works
             int wp = -1;
             if (PitView && !Film && filmBuilt && fMr[b] != null && team[b] && b != order[0]) { wp = wc; wc = -1; }
             if (wc != cLod[b] && cMf[b] != null) { cLod[b] = wc; if (wc >= 0) cMf[b].sharedMesh = crewMesh[wc]; cMr[b].enabled = wc >= 0; }
@@ -301,7 +301,7 @@ public class PitGarage : MonoBehaviour
                     if (wf >= 0) { iMf[b].sharedMesh = filmIn[wf]; fMf[b].sharedMesh = filmFront[wf]; }
                 }
                 if (wf >= 0) wp = -1;
-                if (wp != pLod[b]) { pLod[b] = wp; if (wp >= 0) fMf[b].sharedMesh = filmFront[wp]; else if (wf >= 0) fMf[b].sharedMesh = filmFront[wf]; }
+                if (wp != pLod[b]) { pLod[b] = wp; if (wp >= 0) fMf[b].sharedMesh = pitFront[wp]; else if (wf >= 0) fMf[b].sharedMesh = filmFront[wf]; }
                 bool ff = (wf >= 0 && b != FilmOwnBay) || wp >= 0;
                 if (fMr[b].enabled != ff) fMr[b].enabled = ff;
             }
@@ -525,7 +525,14 @@ public class PitGarage : MonoBehaviour
         Add(inside, 922, 1.78f, 5.72f, 1f, -0.2f, People.Talk, false, 0f, 0f, 0f);
         Add(inside, 959, 2.62f, 5.50f, -1f, 0.25f, People.Idle, true, 0f, 0f, 0f);
         for (int i = 0; i < FilmFrontCount; i++) Add(front, 1003 + i * 37, FrontAt[i, 0], FrontAt[i, 1], -0.12f * Mathf.Sign(FrontAt[i, 0]), -1f, People.Idle, true, FrontAt[i, 2], 0f, FrontAt[i, 3]);
-        for (int l = 0; l < 2; l++) { filmIn[l] = Bake(inside, crewPack ? l + 1 : l, "PitFilmCrew" + l); filmFront[l] = Bake(front, crewPack ? l + 1 : l, "PitFilmFront" + l); }
+        // the race's front crew (PitView): four of them, the two nearest the way out on each side. Out at the front they are
+        // in view more often than the six inside they stand in for, so fewer of them keeps it at no frame cost (Adi, Dec 19)
+        var race = new List<Who> { front[0], front[1], front[3], front[4] };
+        for (int l = 0; l < 2; l++)
+        {
+            filmIn[l] = Bake(inside, crewPack ? l + 1 : l, "PitFilmCrew" + l); filmFront[l] = Bake(front, crewPack ? l + 1 : l, "PitFilmFront" + l);
+            pitFront[l] = Bake(race, crewPack ? l + 1 : l, "PitRaceFront" + l);
+        }
         eMr = new MeshRenderer[n]; iMr = new MeshRenderer[n]; fMr = new MeshRenderer[n]; iMf = new MeshFilter[n]; fMf = new MeshFilter[n]; fLod = new int[n]; pLod = new int[n];
         for (int b = 0; b < n; b++)
         {

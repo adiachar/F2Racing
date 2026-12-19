@@ -206,7 +206,13 @@ public class PitCrew : MonoBehaviour
     public bool Waiting(int who) => st == St.Wait && owner == who;
     public bool Owns(int who) => st != St.Off && owner == who;
     public int PlayerBay => order[0];
-    public int TeamBay(int team) => PitGarage.TeamBay(order, team);
+    // this race's garage of each grid team (Init); a team out of range: the grid order (PitGarage.TeamBay)
+    public int TeamBay(int team) => teamBay != null && team >= 0 && team < teamBay.Length ? teamBay[team] : PitGarage.TeamBay(order, team);
+    int[] teamBay;
+    // Adi, Dec 19 (a choice card): true = every grid team's garage open with its crew in every race, also a team with no car
+    // in it (about +20 % triangles and +7 draws in the pit lane at Monza, +2 % triangles on the pit straight); false = those
+    // garages shut as Dec 10 (zero cost), the teams in the race in the boxes next to the player's
+    static readonly bool OpenAll = false;
     public Vector3 BayPos(int b) => Trackside.Bays[b].centre;
     // the bay where a crew stands or works now (-1: none); PeoplePits' walkers keep clear of it
     public static int ActiveBay => live != null && live.st != St.Off ? live.bay : -1;
@@ -247,6 +253,16 @@ public class PitCrew : MonoBehaviour
     {
         var bays = Trackside.Bays; int n = bays.Count;
         order = PitGarage.BayOrder(N);
+        // which team in which box (Adi, Dec 19: "every other garage is closed and no people are being visible other then
+        // my team"): the teams with a car in this race in the boxes next to the player's (order: nearest the line first,
+        // his the nearest, so a block round his), the others after them, towards the pit lane's ends. A full field keeps
+        // the grid order (team t in order[t + 1])
+        {
+            int nt = Livery.Teams.Length, slot = 1; teamBay = new int[nt];
+            int Slot(int k) => n > 1 ? order[1 + ((k - 1) % (n - 1))] : order[0];
+            for (int t = 0; t < nt; t++) if (teams != null && teams.ContainsKey(t) && t != playerTeam) teamBay[t] = Slot(slot++);
+            for (int t = 0; t < nt; t++) if (!(teams != null && teams.ContainsKey(t) && t != playerTeam)) teamBay[t] = Slot(slot++);
+        }
         // the garages: the player's box and the rival teams' boxes in their colours and (invented) names
         var gl = new Livery[n]; var gn = new string[n];
         gl[PlayerBay] = player; gn[PlayerBay] = PitGarage.PlayerBrand(player);
@@ -255,11 +271,14 @@ public class PitCrew : MonoBehaviour
         var racing = new bool[n]; racing[PlayerBay] = true;
         if (teams != null) foreach (var kv in teams) racing[TeamBay(kv.Key)] = true;
         if (playerTeam >= 0) { int b = TeamBay(playerTeam); if (gn[b] == null) gn[b] = ""; } // ("": shut; the team's two cars share the player's garage)
-        // every grid team's garage open with its crew, also a team with no car in this race (a quick race with 5 / 10 / 15
-        // rivals brings only some teams; Adi, Dec 19: "every other garage is closed and no people are being visible other
-        // then my team"): its own colours and crew, waiting. (Dec 10 shut those boxes so none stood open with nobody in it.)
-        // No cost: the crews of all the garages are drawn GPU-instanced (PitGarage.InstMats), no animated rigs added there
-        for (int t = 0; t < Livery.Teams.Length; t++) { int b = TeamBay(t); if (gn[b] == null) { gl[b] = Livery.Teams[t]; gn[b] = PitGarage.TeamName(Livery.Teams[t]); } }
+        // a grid team with no car in this race (a quick race with 5 / 10 / 15 rivals brings only some teams): its garage
+        // shut, no open box with nobody in it (Adi, Dec 10), now at the pit lane's ends (above); the shutter bay is the one
+        // PitGarage already draws, no cost. OpenAll: open in its colours with its crew instead (no animated rigs there)
+        for (int t = 0; t < Livery.Teams.Length; t++)
+        {
+            int b = TeamBay(t); if (gn[b] != null) continue;
+            if (OpenAll) { gl[b] = Livery.Teams[t]; gn[b] = PitGarage.TeamName(Livery.Teams[t]); } else gn[b] = "";
+        }
         PitGarage.SetTeams(gl, gn, racing);
         rigged = People.Ready;
         pplRoot = new GameObject("PitPeople"); pplRoot.transform.SetParent(transform, false);
