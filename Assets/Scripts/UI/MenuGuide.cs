@@ -364,8 +364,14 @@ public sealed partial class MenuUI
 
     void DrawGuideMap(Rect r, TrackGuide g, float fi)
     {
-        UiKit.Slant(UiKit.SlantGrow(r, U(2f), UiKit.SkewPanel), UiKit.PaperTrack, UiKit.SkewPanel);
-        UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);
+        // with the picture: a straight frame the picture fills edge to edge (Adi, Dec 19: no grey corners at the sides)
+        bool square = GuideMap.Ready && !guideShotInset;
+        if (square) { UiKit.Rect(new Rect(r.x - U(2), r.y - U(2), r.width + U(4), r.height + U(4)), UiKit.PaperTrack); UiKit.Rect(r, UiKit.Chip); }
+        else
+        {
+            UiKit.Slant(UiKit.SlantGrow(r, U(2f), UiKit.SkewPanel), UiKit.PaperTrack, UiKit.SkewPanel);
+            UiKit.Slant(r, UiKit.Chip, UiKit.SkewPanel);
+        }
         // the view (animated between the lap and a turn: position eased, scale eased in log space)
         if (gS < 0f || Mathf.Abs(gPanelW - r.width) > 1f || Mathf.Abs(gPanelH - r.height) > 1f)
         {
@@ -394,7 +400,7 @@ public sealed partial class MenuUI
                 UiKit.Rect(clip, UiKit.A(Color.black, 0.16f));   // (a touch darker, so the line and the numbers read)
             }
             DrawRoads(g, clip, r, photo);
-            if (photo) SlantMask(r);
+            if (photo && !square) SlantMask(r);
         }
         bool In(Vector2 p, float pad) => p.x > r.x + pad && p.x < r.xMax - pad && p.y > r.y + pad && p.y < r.yMax - pad;
 

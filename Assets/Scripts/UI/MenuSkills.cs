@@ -282,7 +282,7 @@ public sealed partial class MenuUI
                     else
                     {
                         v = Mathf.Max(0f, v - (u < 0.9f ? 4f : 13f) / Hz);
-                        dir -= 0.25f / Hz * Mathf.Clamp01(v / 19f);   // (the slide carries it on, wide of the corner)
+                        dir += 0.12f / Hz * Mathf.Clamp01(v / 19f);   // (the slide carries it on, wide of the corner)
                         px += Mathf.Cos(dir) * v / Hz; py += Mathf.Sin(dir) * v / Hz;
                         ax[i] = px; ay[i] = py; ah[i] = dir - 3.5f * Sm(0.05f, 1.25f, u); camH[i] = dir;   // (~200 degrees round)
                     }
