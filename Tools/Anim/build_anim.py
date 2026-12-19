@@ -2,7 +2,7 @@
 # no bodies (People.cs LoadPack format, v2): per clip name, fps, frames, loop, stride (m per cycle, 0 = none), the 22
 # joints' local rotations as int16 x 4 per frame and the pelvis position (clip units) per frame. People.cs appends them
 # after its own clip ids and finds them by name (People.Clip("DWalk")).
-#   python3 Tools/Anim/build_anim.py            (the walk: designed, walk_proc.py; the climb into the car: climb.py)
+#   python3 Tools/Anim/build_anim.py            (the walk: designed, walk_proc.py; the climb into the car and the halo lean: climb.py)
 #   WALK=82_12 python3 Tools/Anim/build_anim.py  (a CMU take from $MOCAP instead, default /tmp/mocap/bvh)
 import glob, os, struct, sys
 import numpy as np
@@ -44,6 +44,10 @@ def main():
     for side in 'RL':
         c = C.clip(K.Poser(G), side=side)
         clips.append(dict(name='DClimb' + side, fps=c['fps'], loop=False, q=c['q'], p=c['p']))
+    # the halo lean (PreRace's rival moment): hands resting on the halo's near tube, bowed over the cockpit
+    for side in 'RL':
+        c = C.lean(K.Poser(G), side=side)
+        clips.append(dict(name='DLean' + side, fps=c['fps'], loop=False, q=c['q'], p=c['p']))
     data = pack(clips)
     open(OUT, 'wb').write(data)
     print('wrote', os.path.normpath(OUT), len(data), 'bytes:', ', '.join('%s %d frames @%g' % (c['name'], len(c['q']), c['fps']) for c in clips))

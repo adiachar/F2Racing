@@ -210,6 +210,7 @@ public partial class GameManager
         readonly People.PoseBuf pa = new People.PoseBuf(), pb = new People.PoseBuf();
         Vector3 rigPos; bool rigShown; int calfR = -1;
         int climbR = -1, climbL = -1; float climbT0 = -1f; // his climb into the car (People "DClimbR" / "DClimbL"; -1: none)
+        int leanR = -1, leanL = -1; // a rival's lean on his halo (People "DLeanR" / "DLeanL"; -1: the climb's first grip)
         // the helmet he carries and puts on (null: the helmet is part of the rig from the start)
         Transform helm; MeshRenderer helmMr; Quaternion helmFrameInv; Vector3 helmCentre; bool helmWorn, carried; Vector3 lastCarryC; BodyClear clear;
         const float HelmR = 0.145f, GripUp = 0.10f, GripFwd = 0.06f, PutOnLen = 1.35f;
@@ -350,6 +351,7 @@ public partial class GameManager
                         rig.Show(false); blob.Show(false); rigShown = false;
                         rigOk = true;
                         climbR = People.Clip("DClimbR"); climbL = People.Clip("DClimbL");
+                        leanR = People.Clip("DLeanR"); leanL = People.Clip("DLeanL");
                     }
                 }
                 catch (System.Exception e) { Debug.LogWarning("PreRace: no driver rig (" + e.Message + ")"); DestroyRig(); rigOk = false; }
@@ -801,12 +803,15 @@ public partial class GameManager
             }
             else
             {
-                // the climb clip in his car's frame (Tools/Anim/climb.py): leaning, it stops where both hands are on the halo
-                // and both feet down, the head bowed over the seat (eyes closed, a quiet moment), lifted a little at the end;
-                // climbing, from the leg over the halo to sliding into the seat
+                // in his car's frame (Tools/Anim/climb.py): leaning, the lean clip (his hands come to rest on top of the halo,
+                // palms on it, fingers over it, elbows bent: Adi, Dec 19, the climb's first grip hung his hands straight down
+                // over the tube "like he has some problem with his hand"), the head bowed over the seat (eyes closed, a quiet
+                // moment), lifted a little at the end; climbing, the climb clip from the leg over the halo to sliding in
                 var rg = vD.rig; var bt = vCar.body != null ? vCar.body : vCar.transform;
-                int clip = vSide > 0f ? climbR : climbL;
-                float ct = kind == VLean ? Mathf.Min(0.3f + lt * 0.7f, 0.65f) : Mathf.Min(1.0f + lt, People.Length(clip));
+                bool leanClip = kind == VLean && leanR >= 0 && leanL >= 0;
+                int clip = leanClip ? (vSide > 0f ? leanR : leanL) : vSide > 0f ? climbR : climbL;
+                float ct = kind != VLean ? Mathf.Min(1.0f + lt, People.Length(clip))
+                         : leanClip ? Mathf.Min(0.3f + lt * 0.8f, People.Length(clip)) : Mathf.Min(0.3f + lt * 0.7f, 0.65f);
                 People.Sample(clip, ct, pa);
                 rg.tr.SetPositionAndRotation(bt.position, bt.rotation); rg.tr.localScale = Vector3.one * rg.scale;
                 rg.Apply(pa);
