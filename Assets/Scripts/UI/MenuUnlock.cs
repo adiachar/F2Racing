@@ -57,12 +57,12 @@ public sealed partial class MenuUI
         if (t >= 1f)
         {
             float ra = Mathf.Min(1f, (t - 1f) / 0.5f), len = bs * 3.4f, th = bs * 0.22f;
-            UiKit.Rays(Sq(c, bs * 2.4f), UiKit.Fg, 0.35f * ra, true);
+            UiKit.Rays(Sq(c, bs * 2.4f), UiKit.Fg, 0.22f * ra, true);
             var m = GUI.matrix;
             GUIUtility.RotateAroundPivot(t * 8f, c);
             for (int k = 0; k < 8; k++)
             {
-                UiKit.Rays(new Rect(c.x - len * 0.5f, c.y - th * 0.5f, len, th), UiKit.Fg, 0.5f * ra, true);
+                UiKit.Rays(new Rect(c.x - len * 0.5f, c.y - th * 0.5f, len, th), UiKit.Fg, 0.2f * ra, true);
                 GUIUtility.RotateAroundPivot(22.5f, c);
             }
             GUI.matrix = m;
