@@ -1715,6 +1715,118 @@ public static class Trackside
                 aoOn = true;
                 AddFoot(c, T, 0.8f, 0.8f, mh + 1.6f); Tall.Add(c);
             }
+            // (Adi, Dec 19, his picks from the trackside ideas board) a lap position tower: a tall dark mast past the end of
+            // the pits on the far side of the straight, the running order as a column of lit rows, a clock and an advertiser
+            // on top; ~80 triangles in the atlas mesh (no draw call)
+            if (pitB >= pitA)
+            {
+                int sg = -pitSide;
+                for (int tryK = 0; tryK < 8; tryK++)
+                {
+                    int i = W(pitB + Mathf.RoundToInt((20f - tryK * 18f) / ds));
+                    if (curvAbs[i] > 1f / 400f || InPit(i, sg)) continue;
+                    var p = t.pts[i]; Vector3 T = Tan(p), D = Nrm(p) * sg, up = Vector3.up;
+                    float lat = Off(i, sg) + 4.5f; Vector3 c = P(p) + D * lat;
+                    if (!Free(c, lat - 1.5f) || !Free(c + T * 1.5f, lat - 1.5f) || !Free(c - T * 1.5f, lat - 1.5f)) continue;
+                    SetChunk(i);
+                    const float mh = 17f;
+                    Box(A, c + up * 0.4f, T, up, D, 1.3f, 0.4f - skirt * 0.5f, 0.9f, TracksideArt.Concrete);
+                    Box(A, c + up * (mh * 0.5f + 0.4f), T, up, D, 0.85f, mh * 0.5f, 0.45f, TracksideArt.GantryDark);
+                    aoOn = false;
+                    Vector3 f = c - D * 0.47f;
+                    for (int r = 0; r < 10; r++)
+                    {
+                        float y0 = 2.6f + r * 1.0f, y1 = y0 + 0.62f;
+                        Panel(A, f - T * 0.48f, -D, 0.18f, y0, y1, TracksideArt.Sw(TracksideArt.PaintWhite));
+                        Panel(A, f + T * 0.22f, -D, 0.38f, y0, y1, TracksideArt.Sw(r == 0 ? TracksideArt.LampYellow : TracksideArt.PaintWhite));
+                    }
+                    Panel(A, f, -D, 0.7f, 13.2f, 14.1f, TracksideArt.Sw(TracksideArt.LampRed)); // the clock
+                    Panel(A, f, -D, 0.85f, 14.6f, mh + 0.3f, TracksideArt.Ad(BoldAds[3]));
+                    Panel(A, c + D * 0.47f, D, 0.85f, 14.6f, mh + 0.3f, TracksideArt.Ad(BoldAds[3]));
+                    aoOn = true;
+                    AddFoot(c, T, 1.4f, 1.0f, mh + 0.5f); Tall.Add(c);
+                    break;
+                }
+            }
+            // (Adi, Dec 19) a race control tower at the start of the pits, behind the pit lane: a white shaft with three
+            // window bands, the glass control room on top under a flat roof, a steel stair up one side; ~110 triangles
+            if (pitB >= pitA)
+            {
+                int sg = pitSide;
+                for (int tryK = 0; tryK < 8; tryK++)
+                {
+                    int i = W(pitA - Mathf.RoundToInt((14f + tryK * 12f) / ds));
+                    var p = t.pts[i]; Vector3 T = Tan(p), D = Nrm(p) * sg, up = Vector3.up;
+                    float lat = wallLat + 0.5f + laneW + 6f; Vector3 c = P(p) + D * lat;
+                    bool ok = true;
+                    for (int q = -1; q <= 1 && ok; q++) ok = Free(c + T * (q * 3f), lat - 4f) && Free(c + T * (q * 3f) + D * 3f, lat - 1f);
+                    if (!ok) continue;
+                    SetChunk(i);
+                    const float sh = 16f, ctw = 2.4f;
+                    Box(A, c + up * (sh * 0.5f + skirt * 0.5f), T, up, D, ctw, sh * 0.5f - skirt * 0.5f, ctw, TracksideArt.BuildWhite);
+                    aoOn = false;
+                    Vector3[] nn = { -D, D, T, -T };
+                    for (int fq = 0; fq < 4; fq++)
+                        for (int fl = 0; fl < 3; fl++)
+                            Panel(A, c + nn[fq] * (ctw + 0.02f), nn[fq], ctw - 0.5f, 4.2f + fl * 4f, 5.9f + fl * 4f, TracksideArt.Sw(TracksideArt.GlassDark));
+                    aoOn = true;
+                    Box(A, c + up * (sh + 0.15f), T, up, D, ctw + 0.9f, 0.15f, ctw + 0.9f, TracksideArt.Concrete, true);
+                    Box(A, c + up * (sh + 1.9f), T, up, D, ctw + 0.7f, 1.6f, ctw + 0.7f, TracksideArt.GlassDark);
+                    Box(A, c + up * (sh + 3.75f), T, up, D, ctw + 1.1f, 0.25f, ctw + 1.1f, TracksideArt.RoofWhite, true);
+                    aoOn = false;
+                    Panel(A, c - D * (ctw + 1.12f), -D, ctw + 1.0f, sh + 3.5f, sh + 4.0f, TracksideArt.Ad(BoldAds[5]));
+                    aoOn = true;
+                    // the stair: three flights up the +T side, landings at 5.3 / 10.6 m
+                    Vector3 sx = c + T * (ctw + 0.7f);
+                    for (int fl = 0; fl < 3; fl++)
+                    {
+                        float ya = fl * 5.33f, yb = ya + 5.33f, da = (fl & 1) == 0 ? -1.8f : 1.8f;
+                        Strut(A, sx + D * da + up * ya, sx - D * da + up * yb, 0.35f, TracksideArt.Steel);
+                    }
+                    Post(A, sx - D * 1.8f, T, D, 0.08f, skirt, sh, TracksideArt.Steel);
+                    Post(A, sx + D * 1.8f, T, D, 0.08f, skirt, sh, TracksideArt.Steel);
+                    AddFoot(c + T * 0.6f, T, ctw + 1.6f, ctw + 1.1f, sh + 4f); Tall.Add(c);
+                    break;
+                }
+            }
+            // (Adi, Dec 19) one landmark sculpture per circuit: two white ribbons looping up from the grass outside the first
+            // slow corner after the start, a car shape at the top of each loop (in the spirit of the festival sculptures,
+            // our own design); ~150 triangles
+            if (corners.Count > 0)
+            {
+                foreach (int apex in corners)
+                {
+                    if (curvAbs[apex] < 1f / 200f) continue;
+                    int sg = Outside(apex);
+                    if (InPit(apex, sg)) continue;
+                    var p = t.pts[apex]; Vector3 T = Tan(p), D = Nrm(p) * sg, up = Vector3.up;
+                    float lat = Off(apex, sg) + 32f; Vector3 c = P(p) + D * lat;
+                    bool ok = true;
+                    for (int q = -2; q <= 2 && ok; q++) ok = Free(c + T * (q * 6f), lat - 8f);
+                    if (!ok) continue;
+                    SetChunk(apex);
+                    Box(A, c + up * 0.3f, T, up, D, 9f, 0.3f - skirt * 0.5f, 3f, TracksideArt.Concrete);
+                    for (int lp = 0; lp < 2; lp++)
+                    {
+                        float H = lp == 0 ? 22f : 16f, R = lp == 0 ? 7f : 5f, off = lp == 0 ? -2.5f : 3.5f;
+                        Vector3 prev = c + T * (off - R) + up * 0.6f;
+                        const int nseg = 12;
+                        for (int k = 1; k <= nseg; k++)
+                        {
+                            float a = Mathf.PI * k / nseg, x = -Mathf.Cos(a) * R, y = Mathf.Sin(a) * H * (k <= nseg / 2 ? 1f : 0.55f + 0.45f * Mathf.Sin(a)); // the far leg comes down short: the ribbon flicks up
+                            Vector3 cur = c + T * (off + x) + D * (lp * 1.2f - 0.6f) + up * (0.6f + y);
+                            Strut(A, prev, cur, 0.32f, TracksideArt.GantryWhite);
+                            prev = cur;
+                        }
+                        // the car at the top: a low wedge and four wheels as one dark block
+                        Vector3 top = prev + up * 0.5f;
+                        Box(A, top, T, up, D, 2.3f, 0.32f, 0.8f, lp == 0 ? TracksideArt.PaintRed : TracksideArt.PaintBlue, true);
+                        Box(A, top - up * 0.35f, T, up, D, 1.9f, 0.18f, 0.95f, TracksideArt.TyreBlack, true);
+                    }
+                    AddFoot(c, T, 9f, 3f, 23f); Tall.Add(c);
+                    break;
+                }
+            }
             // feather banners along the start straight where there is neither a stand nor the pits: a 6.5 m pole with a
             // tall narrow flag in the advertisers' colours every 22 m, behind the fence (the straight looked bare there)
             int[] feather = { TracksideArt.StripeRed, TracksideArt.PaintYellow, TracksideArt.PaintWhite, TracksideArt.StripeBlue, TracksideArt.SeatGreen, TracksideArt.MarshalOrange };
@@ -2704,12 +2816,12 @@ public static class Trackside
                 int units = 0, zn = zoneNo++;
                 for (int u = 0; u < 6 && units < (high ? 3 : 2); u++)
                 {
-                    int kind = (zn + u) % 3; // 0 toilets, 1 food truck, 2 gazebos (High)
+                    int kind = (zn + u) % 4; // 0 toilets, 1 food truck, 2 gazebos (High), 3 campers' pitch (Adi, Dec 19)
                     if (kind == 2 && !high) continue;
                     int span = lastJ - firstJ; if (span < 4) break;
                     int i = W(apex + firstJ + Mathf.RoundToInt(span * (0.15f + 0.7f * Rand(zn * 7 + u, 130))));
                     var p = t.pts[i]; Vector3 T = Tan(p), D = Nrm(p) * sg, up = Vector3.up;
-                    float hl = kind == 0 ? 3.4f : kind == 1 ? 3.2f : 4.0f, hd = kind == 0 ? 0.8f : kind == 1 ? 1.4f : 1.8f;
+                    float hl = kind == 0 ? 3.4f : kind == 1 ? 3.2f : kind == 2 ? 4.0f : 5.2f, hd = kind == 0 ? 0.8f : kind == 1 ? 1.4f : kind == 2 ? 1.8f : 2.4f;
                     float lat = Off(i, sg) + rowsBack + 1.5f + hd + 1.5f * Rand(zn * 7 + u, 131);
                     Vector3 c = P(p) + D * lat;
                     if (!Spot(c, T, lat, hl + 0.6f, hd + 0.6f)) continue;
@@ -2749,6 +2861,32 @@ public static class Trackside
                         Panel(A, c - D * 0.28f + up * 2.7f, D, 1.5f, 0f, 0.55f, TracksideArt.Sw(TracksideArt.ConcreteDark));
                         aoOn = true;
                         AddFoot(c, T, hl, hd, 3.3f); AoPad(c, T, D, 2.6f, 1.12f, 1f);
+                    }
+                    else if (kind == 3)
+                    {
+                        // (Adi, Dec 19: campers and tents on the banks) a caravan side-on to the track, a window band and a
+                        // door, and three dome tents beside it in camping colours; ~40 triangles, fewer than the toilets
+                        Vector3 cv = c - T * 2.0f;
+                        Box(A, cv + up * 1.35f, T, up, D, 2.3f, 0.95f, 1.05f, TracksideArt.BuildWhite);
+                        Box(A, cv + up * 0.3f, T, up, D, 0.25f, 0.3f, 1.1f, TracksideArt.TyreBlack);
+                        aoOn = false;
+                        Panel(A, cv - D * 1.07f, -D, 1.8f, 1.55f, 1.95f, TracksideArt.Sw(TracksideArt.GlassDark));
+                        Panel(A, cv - D * 1.07f + T * 1.5f, -D, 0.35f, 0.5f, 1.45f, TracksideArt.Sw(TracksideArt.ConcreteDark));
+                        aoOn = true;
+                        for (int g = 0; g < 3; g++)
+                        {
+                            Vector3 tc = c + T * (1.4f + g * 1.7f) + D * (Rand(zn * 3 + g, 134) - 0.5f) * 1.6f;
+                            float e = 0.8f + 0.3f * Rand(zn * 3 + g, 135), th = 1.0f + 0.25f * Rand(zn * 3 + g, 136);
+                            var keepT = tint; tint = tentCols[(int)(Rand(zn * 3 + g, 137) * tentCols.Length) % tentCols.Length];
+                            Vector3 top = tc + up * th;
+                            for (int q = 0; q < 4; q++)
+                            {
+                                Vector3 n4 = q == 0 ? -D : q == 1 ? T : q == 2 ? D : -T, r4 = Vector3.Cross(up, n4).normalized;
+                                Tri(A, tc + n4 * e - r4 * e - up * 0.1f, tc + n4 * e + r4 * e - up * 0.1f, top, (n4 + up).normalized, TracksideArt.Sw(TracksideArt.RoofWhite));
+                            }
+                            tint = keepT;
+                        }
+                        AddFoot(c, T, hl, hd, 2.4f); AoPad(c - T * 2f, T, D, 2.3f, 1.05f, 0.8f);
                     }
                     else
                     {
