@@ -292,7 +292,7 @@ public partial class GameManager
     float assistCs;                                         // the correction now (eased)
     float AssistSteer(float steer, float dt)
     {
-        if (steerAssist == 0 || car == null || car.reverse || car.cfg.tc == TcMode.Off) { assistCs = 0; return steer; }
+        if (steerAssist == 0 || car == null || car.reverse || CarTc == TcMode.Off) { assistCs = 0; return steer; }
         float v = (float)System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
         float target = 0;
         if (v >= 8f)
@@ -312,7 +312,7 @@ public partial class GameManager
     // turn-in). Without it full lock at 200 km/h put the fronts at 3.25x their peak slip, a 15 % thumb was already the
     // car's grip, the yaw overshot 126 % on a quick turn-in and full thumb spun the car at 250-300 km/h; with it full thumb
     // is the peak grip, 25 % overshoot, no spin (Tools/PhysicsCheck steergrip / turnin). Any of the three lower = the raw lock.
-    bool EasyDrive => steerAssist == 2 && brakeAssist == 2 && car != null && car.cfg.tc == TcMode.High;
+    bool EasyDrive => steerAssist == 2 && brakeAssist == 2 && car != null && CarTc == TcMode.High;
     bool AssistGrip => EasyDrive && car.cfg.speedSens <= 0;
 
     // braking assist: the racing line knows how fast the car can be at every point of the lap (braking zones
