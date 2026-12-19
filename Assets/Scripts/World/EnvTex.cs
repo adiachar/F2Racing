@@ -1538,12 +1538,12 @@ public static class EnvTex
     // LeafSat: share of the colour kept round the texel's luma; LeafVal: overall level; LeafCon: luma contrast
     // (lit clumps stay, the shade between them goes darker). Shots: leafsat= leafval= leafcon= (1, 1, 0 = as before).
     // (was 0.5 / 0.62, tuned on Spa / Monza against the GT shots; Adi, Dec 19, after Real Racing 3: the trees much darker,
-    // a deep green, near black in the shade: 0.72 / 0.28, then "a touch lighter": 0.72 / 0.34, the texture only, no cost)
-    public static float LeafSat = 0.72f, LeafVal = 0.34f, LeafCon = 0f;
+    // tried a deep green, near black (0.72 / 0.28, then 0.72 / 0.34); Adi kept the old colours: 0.5 / 0.62)
+    public static float LeafSat = 0.5f, LeafVal = 0.62f, LeafCon = 0f;
     // ForestDark: the same for the woods painted into the land (the canopy from above, the forest floor's crowns, the far
     // hills' woods: RealWorld, RealWorldAerial, Environment's backdrop, FarSkyline's forested ridges). Load time only.
     // DebugShots forestdark= (1 = before)
-    public static float ForestDark = 0.6f;
+    public static float ForestDark = 1f;
     public static void LeafGrade(float[] r, float[] g, float[] b, int from, int to)
     {
         if (LeafSat == 1f && LeafVal == 1f && LeafCon == 0f) return;
