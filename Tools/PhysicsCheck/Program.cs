@@ -21,9 +21,6 @@ PlayerSteer.Hands HandsOf(FormulaCar c) => handsTable.GetValue(c, _ => new Playe
 // the speed), then FULL throttle with the steering frozen for 2.5 s: does the rear step out (body slip angle grows),
 // and how fast. Per class, TC Off / Low, rear grip 100 / 94 / 88 %. Pure check, changes nothing.
 AiDriver.RivalChase = Environment.GetEnvironmentVariable("RCHASE") != "0";
-AiDriver.RivalChaseGap = double.Parse(Environment.GetEnvironmentVariable("RCGAP") ?? "1.5");
-AiDriver.RivalPress = Environment.GetEnvironmentVariable("RPRESS") == "1";
-AiDriver.UnderLift = Environment.GetEnvironmentVariable("ULIFT") != "0";
 if (args.Length > 0 && args[0] == "coolpilot") // the after-race autopilot (PostRace.PlayerStep, copied): old and new, from the flag at racing speed, off the line
 {
     double SafeK = double.Parse(Environment.GetEnvironmentVariable("SAFEK") ?? "0.7", CultureInfo.InvariantCulture), A0 = double.Parse(Environment.GetEnvironmentVariable("A0") ?? "10", CultureInfo.InvariantCulture), AV = double.Parse(Environment.GetEnvironmentVariable("AV") ?? "0.002", CultureInfo.InvariantCulture);
@@ -4571,6 +4568,71 @@ void GameTow(Track t, IList<AiDriver> cs)
     }
 }
 
+if (args.Length > 0 && args[0] == "duo")
+{
+    // Adi, Dec 19: two cars only. The P11 driver (LEAD, default L. Strand) starts just ahead, Arden (CHASER) right behind
+    // him; LAPS laps (DRS / OT, tow, contact, no damage). Does the faster car pass, how soon, and how did his attacks end?
+    int laps = int.Parse(Environment.GetEnvironmentVariable("LAPS") ?? "10"), cls = int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "2");
+    double lvl = double.Parse(Environment.GetEnvironmentVariable("LEVEL") ?? "1", CultureInfo.InvariantCulture);
+    var grid = DriverProfile.Grid;
+    int iL = Array.FindIndex(grid, g => g.name == (Environment.GetEnvironmentVariable("LEAD") ?? "L. Strand")), iC = Array.FindIndex(grid, g => g.name == (Environment.GetEnvironmentVariable("CHASER") ?? "K. Arden"));
+    CarConfig Car() { var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.fuel = false; return c; }
+    string[] endNames = { "past", "door closed", "not gaining", "dive no overlap", "gave way", "lost sight" };
+    Console.WriteLine($"duo: {grid[iC].name} (pace {grid[iC].pace:F2}) behind {grid[iL].name} (pace {grid[iL].pace:F2}), {laps} laps, level {lvl:F2}");
+    foreach (var id in (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monza,spa,silverstone,catalunya,austin").Split(','))
+    {
+        var def = FormulaSim.Circuits.All.First(d => d.id == id); int ci = Array.IndexOf(FormulaSim.Circuits.All, def);
+        var t = def.Build(); var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(ci, cls, 36); var hf = t.h != null ? new HeightField(t) : null;
+        var ot = new OvertakeRule(t, line);
+        var L = new AiDriver(t, line, Car(), grid[iL], tune, lvl, 11); L.Place(t.GridIndex(0), 1.8); L.PlanRace(laps, 0, 11);
+        var C = new AiDriver(t, line, Car(), grid[iC], tune, lvl, 12); C.Place(t.GridIndex(1), -1.8); C.PlanRace(laps, 0, 11);   // (the same tyre plan as the leader)
+        var list = new List<AiDriver> { L, C }; double time = 0, firstPass = -1, flip = 0, close = 0, raceT = 0; int steps = 0, changes = 0, recC = 0, recL = 0, hits = 0; bool cAhead = false;
+        var gapLap = new List<string>(); int lastLap = C.lap;
+        string dumpDir = Environment.GetEnvironmentVariable("DUMP"); StreamWriter dw = null;
+        if (dumpDir != null)
+        {
+            Directory.CreateDirectory(dumpDir);
+            using (var tw = new StreamWriter(Path.Combine(dumpDir, id + "_track.csv")))
+            { tw.WriteLine("s,x,y,nx,ny,half,lineoff,linev"); for (int k = 0; k < t.N; k++) { var pp = t.pts[k]; tw.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{pp.s:F1},{pp.x:F2},{pp.y:F2},{pp.nx:F4},{pp.ny:F4},{t.HalfWidth(k):F2},{line.off[k]:F2},{line.speed[k] * 3.6:F1}")); } }
+            dw = new StreamWriter(Path.Combine(dumpDir, id + "_cars.csv"));
+            dw.WriteLine("t,car,x,y,hd,kmh,thr,brk,steer,lap,s,lat,lineoff,plan,drs,tow,mode,cap,path");
+        }
+        while (time < 200 * (laps + 2) && Math.Max(L.lap, C.lap) <= laps)
+        {
+            if (steps++ % 4 == 0)
+            {
+                L.Think(4 * H, time, list, null, -1, 0); C.Think(4 * H, time, list, null, -1, 0);
+                if (L.recovered) recL++; if (C.recovered) recC++;
+                GameTow(t, list);
+                foreach (var d in list) { ot.Update(d.car, d.idx, time, d.lap >= 2); ot.DrsIn(d.car, true, 4 * H); }
+                if (Traffic.Collide(L.car, C.car)) hits++;
+                bool now = C.progress > L.progress;
+                if (now != cAhead) { if (flip == 0) flip = time; if (time - flip > 3) { cAhead = now; changes++; if (now && firstPass < 0) firstPass = time; flip = 0; } } else flip = 0;
+                double v = Math.Max(10, Math.Sqrt(C.car.vx * C.car.vx + C.car.vy * C.car.vy)), g = (L.progress - C.progress) * t.length / v;
+                if (C.lap >= 2) { raceT += 4 * H; if (g > 0 && g < 1.0) close += 4 * H; }
+                if (C.lap != lastLap) { lastLap = C.lap; gapLap.Add($"{g:+0.0;-0.0}"); }
+                if (dw != null && (steps / 4) % 2 == 0)
+                    for (int q2 = 0; q2 < 2; q2++)
+                    {
+                        var d = q2 == 0 ? C : L; if (d.idx < 0) continue; var cd = d.CraftDebug; int mi = cd.IndexOf("mode "); string md = mi >= 0 ? cd.Substring(mi + 5, 1) : "?"; string Tok(string k) { int a2 = cd.IndexOf(" " + k + " "); if (a2 < 0) return "-1"; a2 += k.Length + 2; int b2 = cd.IndexOf(' ', a2); return b2 < 0 ? cd.Substring(a2) : cd.Substring(a2, b2 - a2); }
+                        dw.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{time:F3},{q2},{d.car.x:F2},{d.car.y:F2},{d.car.heading:F4},{Math.Sqrt(d.car.vx * d.car.vx + d.car.vy * d.car.vy) * 3.6:F1},{d.LastInput.throttle:F2},{d.LastInput.brake:F2},{d.LastInput.steer:F2},{d.lap},{t.pts[d.idx].s:F1},{d.lateral:F2},{line.off[d.idx]:F2},{d.PlanSpeed(d.idx) * 3.6:F1},{(d.car.aeroX > 0.5 ? 1 : 0)},{d.car.tow:F2},{md},{Tok("cap")},{Tok("path")}"));
+                    }
+            }
+            foreach (var d in list)
+            {
+                if (steps % 4 == 1) { WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); if (hf != null) d.car.grade = hf.GradeAlong(d.car.x, d.car.y, d.car.heading, d.idx); }
+                d.car.Step(d.LastInput, H);
+            }
+            time += H;
+        }
+        dw?.Dispose();
+        var ends = string.Join(", ", Enumerable.Range(0, 6).Where(e => C.attackEnds[e] > 0).Select(e => $"{endNames[e]} {C.attackEnds[e]}"));
+        Console.WriteLine($"  {def.name,-14} {(cAhead ? "PASSED" : "stuck ")} first pass {(firstPass < 0 ? "never" : $"{firstPass:F0} s (lap {1 + firstPass / (line.lapTime * 1.12):F0})")}, lead changes {changes}, within 1 s for {100 * close / Math.Max(1e-9, raceT):F0} % of laps 2+, his attacks {C.attackEnds.Sum()} ({ends}), dives {C.divesMade}, contacts {hits}, resets {recC}/{recL}");
+        Console.WriteLine($"     gap to the leader each lap (s, + = behind): {string.Join(" ", gapLap)}");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "solopace")
 {
     // Adi, Dec 19 ("the lap time of the drivers at 11th place compared to Arden, how much speed he can get without any
@@ -4619,7 +4681,7 @@ if (args.Length > 0 && args[0] == "climb")
     // slipstream (tow over 0.15 in the last 2 s), else on the brakes / in a corner. Attacks on him: a car within 0.6 s
     // behind for 2 s or more; held = the attack ended without the pass.
     int laps = int.Parse(Environment.GetEnvironmentVariable("LAPS") ?? "10"), star = int.Parse(Environment.GetEnvironmentVariable("STAR") ?? "0"), slotS = int.Parse(Environment.GetEnvironmentVariable("SLOT") ?? "10");
-    int cls = int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "2"), seedX = int.Parse(Environment.GetEnvironmentVariable("SEED") ?? "0"); int meRec = 0; var allRec = new int[DriverProfile.Grid.Length]; var slotRec = new int[DriverProfile.Grid.Length]; var snaps = new Queue<string>(); double lvl = double.Parse(Environment.GetEnvironmentVariable("LEVEL") ?? "1", CultureInfo.InvariantCulture);
+    int cls = int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "2"), seedX = int.Parse(Environment.GetEnvironmentVariable("SEED") ?? "0"); int meRec = 0; var lastHit = Enumerable.Repeat(-99.0, 30).ToArray(); var maxSlip = new double[30]; var maxSlipT = new double[30]; var relLat = new double[30]; var offLineT = new double[30]; var resWhy = new Dictionary<string, int>(); var allSnaps = Enumerable.Range(0, 30).Select(_ => new Queue<string>()).ToArray(); var allRec = new int[DriverProfile.Grid.Length]; var slotRec = new int[DriverProfile.Grid.Length]; var snaps = new Queue<string>(); double lvl = double.Parse(Environment.GetEnvironmentVariable("LEVEL") ?? "1", CultureInfo.InvariantCulture);
     var ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monaco,spa,monza,silverstone,suzuka,austin,catalunya,budapest,spielberg,zandvoort").Split(',');
     var grid = DriverProfile.Grid; int n = grid.Length;
     CarConfig Car() { var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.fuel = false; c.damage = true; return c; }
@@ -4645,7 +4707,9 @@ if (args.Length > 0 && args[0] == "climb")
         {
             if (steps++ % 4 == 0)
             {
-                for (int k = 0; k < n; k++) { ds[k].Think(4 * H, time, list, null, -1, 0); if (ds[k].recovered) { allRec[k]++; slotRec[Array.IndexOf(order, k)]++; } if (k == star && ds[k].recovered) { meRec++; if (Environment.GetEnvironmentVariable("RESDBG") == "1") { Console.WriteLine($"    RESET t {time:F0} lap {ds[k].lap} at {t.pts[ds[k].idx].s:F0} m | {string.Join(" || ", snaps)}"); } } }
+                for (int k = 0; k < n; k++) { ds[k].Think(4 * H, time, list, null, -1, 0); if (ds[k].recovered) { string why = time - lastHit[k] < 4 ? "contact" : maxSlip[k] > 25 && time - maxSlipT[k] < 4 ? "spin" : "wide"; resWhy[why] = resWhy.GetValueOrDefault(why) + 1; if (Environment.GetEnvironmentVariable("RESALL") == "2") Console.WriteLine("      " + string.Join("\n      ", allSnaps[k])); if (Environment.GetEnvironmentVariable("RESALL") != null) Console.WriteLine($"    reset {grid[k].name} {why} at {t.pts[Math.Max(0, ds[k].idx)].s:F0} m lap {ds[k].lap} t {time:F0} (off the line since {time - offLineT[k]:F1} s, phase {line.phase[Math.Max(0, ds[k].idx)]})"); allRec[k]++; slotRec[Array.IndexOf(order, k)]++; } if (k == star && ds[k].recovered) { meRec++; if (Environment.GetEnvironmentVariable("RESDBG") == "1") { Console.WriteLine($"    RESET t {time:F0} lap {ds[k].lap} at {t.pts[ds[k].idx].s:F0} m | {string.Join(" || ", snaps)}"); } } }
+                if (Environment.GetEnvironmentVariable("RESALL") == "2" && steps % 60 == 1) for (int k = 0; k < n; k++) { var dk = ds[k]; if (dk.idx < 0) continue; double nb = 1e9, nl = 0; for (int kk = 0; kk < n; kk++) if (kk != k && ds[kk].idx >= 0) { int dd = ds[kk].idx - dk.idx; if (dd > t.N / 2) dd -= t.N; else if (dd < -t.N / 2) dd += t.N; if (Math.Abs(dd * t.ds) < Math.Abs(nb)) { nb = dd * t.ds; nl = ds[kk].lateral - dk.lateral; } }
+                    allSnaps[k].Enqueue($"{time:F1}s {t.pts[dk.idx].s:F0}m v {Math.Sqrt(dk.car.vx * dk.car.vx + dk.car.vy * dk.car.vy) * 3.6:F0} plan {dk.PlanSpeed(dk.idx) * 3.6:F0} lat {dk.lateral:F1} line {line.off[dk.idx]:F1} slip {Math.Atan2(dk.car.vy, Math.Max(5, dk.car.vx)) * 57.3:F0} steer {dk.LastInput.steer:F2} thr {dk.LastInput.throttle:F1} brk {dk.LastInput.brake:F1} near {nb:F0}m/{nl:F1} | {dk.CraftDebug}"); if (allSnaps[k].Count > 14) allSnaps[k].Dequeue(); }
                 if (steps % 60 == 1) { var me0 = ds[star]; double nb = 1e9; for (int kk = 0; kk < n; kk++) if (kk != star && ds[kk].idx >= 0 && me0.idx >= 0) { int dd = ds[kk].idx - me0.idx; if (dd > t.N / 2) dd -= t.N; else if (dd < -t.N / 2) dd += t.N; if (Math.Abs(dd * t.ds) < Math.Abs(nb)) nb = dd * t.ds; }
                     snaps.Enqueue($"{time:F1}s {(me0.idx >= 0 ? t.pts[me0.idx].s : -1):F0}m v {Math.Sqrt(me0.car.vx * me0.car.vx + me0.car.vy * me0.car.vy) * 3.6:F0} lat {me0.lateral:F1} slip {Math.Atan2(me0.car.vy, Math.Max(5, me0.car.vx)) * 57.3:F0}deg steer {me0.LastInput.steer:F2} curv {line.curv[Math.Max(0, me0.idx)] * 1000:F1} r {me0.car.r:F2} thr {me0.LastInput.throttle:F1} brk {me0.LastInput.brake:F1} near {nb:F0}m dmg {(me0.car.damage.Any ? "Y" : "n")} {me0.CraftDebug}"); if (snaps.Count > 16) snaps.Dequeue(); }
                 for (int k = 0; k < n; k++) rcx.Feed(k, ds[k]);
@@ -4653,7 +4717,8 @@ if (args.Length > 0 && args[0] == "climb")
                 GameTow(t, list);
                 bool race = !rcx.NoOvertaking;
                 for (int k = 0; k < n; k++) { ot.Update(ds[k].car, ds[k].idx, time, race && ds[k].lap >= 2); ot.DrsIn(ds[k].car, true, 4 * H); }
-                for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) Traffic.Collide(ds[i].car, ds[j].car);
+                for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) if (Traffic.Collide(ds[i].car, ds[j].car)) { lastHit[i] = time; lastHit[j] = time; }
+                for (int k = 0; k < n; k++) { var dk = ds[k]; if (dk.idx < 0) continue; double sl = Math.Abs(Math.Atan2(dk.car.vy, Math.Max(5, dk.car.vx))) * 57.3; if (sl > maxSlip[k] || time - maxSlipT[k] > 3) { maxSlip[k] = sl; maxSlipT[k] = time; } double rl = dk.lateral - line.off[dk.idx]; if (Math.Abs(rl) > 2.5 && Math.Abs(relLat[k]) <= 2.5) offLineT[k] = time; relLat[k] = rl; }
                 var me = ds[star];
                 // TRACE: the car ahead of him in his lane (within 2.1 m sideways, 150 m), the car behind; his inputs on the straights
                 if (me.idx >= 0 && me.lap >= 2 && !me.InPit && !rcx.NoOvertaking)
@@ -4762,6 +4827,7 @@ if (args.Length > 0 && args[0] == "climb")
         Console.WriteLine($"  {def.name,-14} P{slotS + 1} -> P{fpos,-2}  passes {drs + tow + brk,2} (DRS/OT {drs}, slipstream {tow}, braking/corner {brk}), passed by {lost}, attacks on him {att} (held {held}), his resets {meRec}, stops {ds[star].pitStops}"); meRec = 0;
         tDrs += drs; tTow += tow; tBrake += brk; tLost += lost; tAtt += att; tHeld += held; tSum += drs + tow + brk;
     }
+    Console.WriteLine("resets by cause: " + string.Join(", ", resWhy.Select(kv => $"{kv.Key} {kv.Value}")));
     Console.WriteLine("resets by driver: " + string.Join(", ", Enumerable.Range(0, n).Where(k => allRec[k] > 0).OrderByDescending(k => allRec[k]).Select(k => $"{grid[k].name} {allRec[k]}")) + " | by grid slot: " + string.Join(" ", slotRec.Select((x, i2) => $"P{i2 + 1}:{x}")));
     Console.WriteLine($"TOTAL {ids.Length} races: average finish P{finishes.Average():F1} (best P{finishes.Min()}, worst P{finishes.Max()}); passes {tSum} ({tSum / (double)ids.Length:F1} a race): DRS/OT {tDrs}, slipstream {tTow}, braking/corner {tBrake}; passed by {tLost}; attacks on him {tAtt}, held {tHeld}");
     return;
