@@ -76,7 +76,7 @@ public partial class GameManager
 
     void ApplyPreset(int d)
     {
-        diffIdx = Mathf.Clamp(Difficulty.Ai[d], 0, DiffNames.Length - 1);
+        if (!Difficulty.RivalOwn) diffIdx = Mathf.Clamp(Difficulty.Ai[d], 0, DiffNames.Length - 1); // (the player's own rival level stays)
         damageMode = Difficulty.Damage[d];
         lineMode = Difficulty.Line[d];
         brakeAssist = Difficulty.BrakeAssist[d]; steerAssist = Difficulty.SteerAssist[d];

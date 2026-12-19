@@ -112,6 +112,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `rideF` | Float | GameManagerSettings.cs |
 | `rideR` | Float | GameManagerSettings.cs |
 | `rivals` | Int | GameManager.cs |
+| `rivalOwn` | Int | CareerDifficulty.cs |
 | `seasonJson` | String | Season.cs |
 | `seatFwd` | Float | GameManagerSettings.cs |
 | `seatUp` | Float | GameManagerSettings.cs |
