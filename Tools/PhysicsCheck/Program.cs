@@ -1095,8 +1095,8 @@ if (args.Length > 0 && args[0] == "easydrive")
 
 if (args.Length > 0 && args[0] == "gridlaps")
 {
-    // every grid driver's driven lap at one rival level (LEVEL, default Easy 0.81), slowest last (Adi, Dec 19: Easy's top two)
-    double df = double.Parse(Environment.GetEnvironmentVariable("LEVEL") ?? "0.81", CultureInfo.InvariantCulture);
+    // every grid driver's driven lap at one rival level (LEVEL, default Easy 0.78), slowest last (Adi, Dec 19: Easy's top two)
+    double df = double.Parse(Environment.GetEnvironmentVariable("LEVEL") ?? "0.78", CultureInfo.InvariantCulture);
     foreach (int cls in (Environment.GetEnvironmentVariable("CLS") ?? "2").Split(',').Select(int.Parse))
     foreach (string id in (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monza,suzuka,spa").Split(','))
     {
@@ -4703,7 +4703,7 @@ if (args.Length > 0 && args[0] == "solopace")
             var fl = lt.Skip(1).ToList(); avg[k] = fl.Count > 0 ? fl.Average() : double.NaN; best[k] = fl.Count > 0 ? fl.Min() : double.NaN;
         });
         int star = 0; Console.WriteLine($"  {def.name} ({id}): alone, laps 2-{laps} average, gap to {grid[star].name}");
-        for (int pos = 0; pos < n; pos++) { int k = order[pos]; Console.WriteLine($"    Q{pos + 1,-2} {grid[k].name,-15} {grid[k].team,-9} pace {grid[k].pace:F2}  avg {avg[k]:F2}  best {best[k]:F2}  {(k == star ? "" : $"+{avg[k] - avg[star]:F2} s/lap")}"); sumGap[k] += avg[k] - avg[star]; }
+        for (int pos = 0; pos < n; pos++) { int k = order[pos]; Console.WriteLine($"    Q{pos + 1,-2} {grid[k].name,-15} {grid[k].team,-9} pace {grid[k].pace:F2}  quali-sim {q[k]:F2}  avg {avg[k]:F2}  best {best[k]:F2}  {(k == star ? "" : $"+{avg[k] - avg[star]:F2} s/lap")}"); sumGap[k] += avg[k] - avg[star]; }
         nc++;
     }
     Console.WriteLine("AVERAGE gap to Arden per lap: " + string.Join(", ", Enumerable.Range(0, n).OrderBy(k => sumGap[k]).Select(k => $"{grid[k].name} {(sumGap[k] / nc):+0.00;-0.00}")));
