@@ -4571,6 +4571,44 @@ void GameTow(Track t, IList<AiDriver> cs)
     }
 }
 
+if (args.Length > 0 && args[0] == "solopace")
+{
+    // Adi, Dec 19 ("the lap time of the drivers at 11th place compared to Arden, how much speed he can get without any
+    // traffic"): every grid driver alone on the track in the race car (36 % downforce, Real level), LAPS laps from a
+    // rolling start; laps 2.. averaged. The grid order is the climb's qualifying (ProfileLap x Ratio).
+    int laps = int.Parse(Environment.GetEnvironmentVariable("LAPS") ?? "4"), cls = int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "2");
+    double lvl = double.Parse(Environment.GetEnvironmentVariable("LEVEL") ?? "1", CultureInfo.InvariantCulture);
+    var grid = DriverProfile.Grid; int n = grid.Length;
+    CarConfig Car() { var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.fuel = false; return c; }
+    var sumGap = new double[n]; int nc = 0;
+    foreach (var id in (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monza,spa,suzuka,silverstone,catalunya").Split(','))
+    {
+        var def = FormulaSim.Circuits.All.First(d => d.id == id); int ci = Array.IndexOf(FormulaSim.Circuits.All, def);
+        var t = def.Build(); var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(ci, cls, 36); var hf = t.h != null ? new HeightField(t) : null;
+        var q = new double[n]; for (int k = 0; k < n; k++) q[k] = QualiPace.ProfileLap(line, Car(), tune, lvl, grid[k].pace) * QualiPace.Ratio(t, line, Car, tune, lvl, grid[k].pace, hf);
+        var order = Enumerable.Range(0, n).OrderBy(k => q[k]).ToArray();
+        var avg = new double[n]; var best = new double[n];
+        Par.For(0, n, k =>
+        {
+            var d = new AiDriver(t, line, Car(), grid[k], tune, lvl, k + 1); d.Place(t.GridIndex(0), 0); d.PlanRace(laps, 0, k + 1);
+            var list = new List<AiDriver> { d }; double time = 0, lapStart = -1; int steps = 0, lastLap = d.lap; var lt = new List<double>();
+            while (time < 200 * (laps + 1) && lt.Count < laps)
+            {
+                if (steps++ % 4 == 0) d.Think(4 * H, time, list, null, -1, 0);
+                if (steps % 4 == 1) { WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); if (hf != null) d.car.grade = hf.GradeAlong(d.car.x, d.car.y, d.car.heading, d.idx); }
+                d.car.Step(d.LastInput, H); time += H;
+                if (d.lap != lastLap) { if (lapStart >= 0) lt.Add(time - lapStart); lapStart = time; lastLap = d.lap; }
+            }
+            var fl = lt.Skip(1).ToList(); avg[k] = fl.Count > 0 ? fl.Average() : double.NaN; best[k] = fl.Count > 0 ? fl.Min() : double.NaN;
+        });
+        int star = 0; Console.WriteLine($"  {def.name} ({id}): alone, laps 2-{laps} average, gap to {grid[star].name}");
+        for (int pos = 0; pos < n; pos++) { int k = order[pos]; Console.WriteLine($"    Q{pos + 1,-2} {grid[k].name,-15} {grid[k].team,-9} pace {grid[k].pace:F2}  avg {avg[k]:F2}  best {best[k]:F2}  {(k == star ? "" : $"+{avg[k] - avg[star]:F2} s/lap")}"); sumGap[k] += avg[k] - avg[star]; }
+        nc++;
+    }
+    Console.WriteLine("AVERAGE gap to Arden per lap: " + string.Join(", ", Enumerable.Range(0, n).OrderBy(k => sumGap[k]).Select(k => $"{grid[k].name} {(sumGap[k] / nc):+0.00;-0.00}")));
+    return;
+}
+
 if (args.Length > 0 && args[0] == "climb")
 {
     // Adi, Dec 19: "what happens when we put our top driver at the 11th place and race? how much overtakes can he do, how
