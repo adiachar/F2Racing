@@ -1533,11 +1533,17 @@ public partial class GameManager : MonoBehaviour
         sessionLoad = LoadMapSteps(true, true); // the circuit, a piece a frame under the loading page (SessionLoadStep)
         SessionLoadStep();
     }
-    System.Collections.IEnumerator sessionLoad;
+    System.Collections.IEnumerator sessionLoad; int sessionLoadPiece;
     // once a frame while a session loads (Update; nothing else of the game runs meanwhile)
     void SessionLoadStep()
     {
-        if (sessionLoad.MoveNext()) return;
+        // the load log: each piece's time (a piece over ~50 ms is a visible stall of the loading page's animation)
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        bool more = sessionLoad.MoveNext();
+        double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        Debug.Log("[load] piece " + sessionLoadPiece++ + ": " + ms.ToString("F0") + " ms");
+        if (more) return;
+        sessionLoadPiece = 0;
         sessionLoad = null;
         ApplyWeather(); // the menu may have changed the weather
         if (raceLaps > 0 && !online) raceLaps = RaceDistanceLaps(raceLaps); // Settings > Race distance (GameManagerRaceControl.cs)
