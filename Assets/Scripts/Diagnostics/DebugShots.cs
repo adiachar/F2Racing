@@ -238,8 +238,9 @@ public partial class GameManager
 
     int shotSession;                                                                    // session=: 0 a race, 1 practice, 2 qualifying
     internal void ShotsStartSession() { ui.BeginLoading(shotSession == 1, shotSession == 2); } // a quick race: grid, rivals (session=: practice / qualifying)
-    // a screenshot run of a race builds its world in Start, as before; a menu screenshot (menu=...) starts like the game
-    bool ShotsWorldAtBoot { get { var q = DebugShots.Query(); return q != null && DebugShots.Get(q, "shot", "0") == "1" && DebugShots.Get(q, "menu", "") == ""; } }
+    // every screenshot run builds its world in Start, as before (its session then needs no build; menu shots are taken
+    // after that session starts, so they never showed the start menu's own state); normal play builds it at session start
+    bool ShotsWorldAtBoot { get { var q = DebugShots.Query(); return q != null && DebugShots.Get(q, "shot", "0") == "1"; } }
     internal bool ShotsSessionReady => ui != null && !ui.Showing && world != null && track != null && line != null && car != null;
     internal string ShotsTrackInfo => track == null ? "" : $"{MapNames[mapIdx]} length {track.length:0} m, {rivals.Count} rivals";
 
