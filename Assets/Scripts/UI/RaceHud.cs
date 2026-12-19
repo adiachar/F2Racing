@@ -73,8 +73,8 @@ public partial class GameManager
     {
         HudInit();
         HudTick();
-        DrawRaceCard();
-        if (form == null) DrawTower(); // (the formation lap keeps the grid order: no tower)
+        LayPush(LayCard, cardRect); DrawRaceCard(); LayPop(); // moved / sized by the player's layout (HudEditor.cs)
+        if (form == null) { LayPush(LayTower, TowerBox0); DrawTower(); LayPop(); } // (the formation lap keeps the grid order: no tower)
         DrawNameTags(); // driver names floating above the rivals' cars
         LayPush(LayDash, DashRect0); DrawWheel(speed); LayPop(); // the dash, moved / sized by the player's layout as a whole (HudEditor.cs)
         DrawErsButtons();

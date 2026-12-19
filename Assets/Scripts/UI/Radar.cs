@@ -70,7 +70,8 @@ public partial class GameManager
     }
     // the radar (Adi, Dec 18: "on the left side, but slightly above"): left edge, its bottom above the steering
     // controls (arrows / wheel; tilt: the brake), under the race tower (an expanded tower pushes it down, smaller)
-    Rect RadarRect()
+    Rect RadarRect() => Lay(LayRadar, RadarRect0()); // moved / sized by the player's layout (HudEditor.cs)
+    Rect RadarRect0()
     {
         float bottom = tilt ? BrakeRect.y - S(10) : arrowSteer ? Mathf.Min(ArrowLeft.y, ArrowRight.y) - S(10) : Screen.height - S(16 + PedalLift + 78 + 12);
         float top = Mathf.Max(hudT + S(118), towerBottom + S(8));
@@ -290,7 +291,7 @@ public partial class GameManager
     {
         var rr = RightSlotRect(); // the radar moved left (Dec 18): the full map keeps the right-hand slot in every mode
         float w = S(96), h = Mathf.Max(S(60), rr.height);
-        return new Rect(Mathf.Round(hudR - w), rr.y, Mathf.Round(w), Mathf.Round(h));
+        return Lay(LayMap, new Rect(Mathf.Round(hudR - w), rr.y, Mathf.Round(w), Mathf.Round(h))); // moved / sized by the player's layout (HudEditor.cs)
     }
 
     void DrawFullMap(bool beside)
@@ -302,6 +303,8 @@ public partial class GameManager
         var r = FullMapRect(beside);
         if (r.width < S(30)) return;
         int w = Mathf.RoundToInt(r.width), h = Mathf.RoundToInt(r.height);
+        // Customize HUD, while the map is being resized: the old picture stretched (no rebuild per drag step)
+        if (hudEdit && heMode >= 2 && heSel == LayMap && fmTex != null && fmFor == track && (fmW != w || fmH != h)) { GUI.DrawTexture(r, fmTex); return; }
         if (fmTex == null || fmFor != track || fmLane != mmLane || fmW != w || fmH != h) BuildFullMap(w, h);
         if (fmTex == null) return;
         GUI.DrawTexture(new Rect(r.x, r.y, w, h), fmTex);

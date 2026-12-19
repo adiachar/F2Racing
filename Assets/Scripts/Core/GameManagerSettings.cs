@@ -384,7 +384,7 @@ public partial class GameManager
         var con = new SettingsUI.Tab("CONTROLS");
         con.Choice("Steering", "Drag a thumb on the left of the screen, tilt the phone, turn an F1 wheel with your thumb on its side, or hold the left and right arrows.", new[] { "Drag", "Tilt", "Wheel", "Arrows" }, 0,
             () => tilt ? 1 : wheelSteer ? 2 : arrowSteer ? 3 : 0, v => { tilt = v == 1; wheelSteer = v == 2; arrowSteer = v == 3; ArrowRelease(); tiltCenter = 0; ApplyScreenLock(); }).OptionIcons("drag", "tilt", "steer", "swap");
-        con.Button("Customize HUD", "Move and resize the touch controls: steering wheel or arrows, pedals, BOOST, OVERTAKE, LOOK BACK and the dash.", () => "OPEN", HudEditOpen)
+        con.Button("Customize HUD", "Move and resize everything on the race screen: steering, pedals, BOOST, OVERTAKE, LOOK BACK, the dash, the race card, the running order, the buttons, the radar and the map.", () => "OPEN", HudEditOpen)
             .LockedWhen(() => online ? "Not in an online race." : !InRace || car == null || track == null ? "Open it in a race: pause, then Settings." : null).Icon("sliders");
         con.Slider("Steering sensitivity", "How far the wheel turns for the same drag or tilt.", 10, 100, 5, 90, () => steerGainPct, v => steerGainPct = v, Pct);
         con.Slider("Steering curve", "1.0 is linear. Higher = finer control near the centre, same full lock.", 1f, 2.5f, 0.05f, 1f, () => steerCurve, v => steerCurve = v, v => v.ToString("0.00"));
