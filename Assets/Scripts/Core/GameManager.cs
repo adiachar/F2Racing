@@ -1531,9 +1531,19 @@ public partial class GameManager : MonoBehaviour
         if ((lineFor != classIdx || lineAero != AeroPct) && world != null) { Destroy(world); world = null; } // new class: rebuild with its racing line
         if (!online) WxSession(); // Random weather: this session's start (WeatherLive.cs)
         sessionLoad = LoadMapSteps(true, true); // the circuit, a piece a frame under the loading page (SessionLoadStep)
+        // (Adi, Dec 19: "the loading screen is lagging") the race camera draws nothing while the circuit is built under the
+        // opaque loading page: it was drawing the half-built, not yet batched world every frame behind it. It still clears.
+        loadMaskHeld = false;
+        if (cam != null && !LoadCamKept()) { loadMask = cam.cullingMask; cam.cullingMask = 0; loadMaskHeld = true; }
         SessionLoadStep();
     }
-    System.Collections.IEnumerator sessionLoad; int sessionLoadPiece;
+    System.Collections.IEnumerator sessionLoad; int sessionLoadPiece, loadMask; bool loadMaskHeld;
+    static int loadCamKept = -1;   // a test build's page may keep the old way (?loadcam=1: the camera draws while loading) for a before / after
+    static bool LoadCamKept()
+    {
+        if (loadCamKept < 0) { var q = DebugShots.Query(); loadCamKept = q != null && DebugShots.Get(q, "loadcam", "0") == "1" ? 1 : 0; }
+        return loadCamKept == 1;
+    }
     // once a frame while a session loads (Update; nothing else of the game runs meanwhile)
     void SessionLoadStep()
     {
@@ -1541,10 +1551,12 @@ public partial class GameManager : MonoBehaviour
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         bool more = sessionLoad.MoveNext();
         double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-        Debug.Log("[load] piece " + sessionLoadPiece++ + ": " + ms.ToString("F0") + " ms");
+        Debug.Log("[load] piece " + sessionLoadPiece++ + ": " + ms.ToString("F0") + " ms, frame " + (Time.unscaledDeltaTime * 1000f).ToString("F0") + " ms");
         if (more) return;
         sessionLoadPiece = 0;
         sessionLoad = null;
+        if (loadMaskHeld && cam != null) cam.cullingMask = loadMask;
+        loadMaskHeld = false;
         ApplyWeather(); // the menu may have changed the weather
         if (raceLaps > 0 && !online) raceLaps = RaceDistanceLaps(raceLaps); // Settings > Race distance (GameManagerRaceControl.cs)
         menuOpen = false; ApplyScreenLock();
