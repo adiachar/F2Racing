@@ -1728,7 +1728,7 @@ public static class Trackside
                     var p = t.pts[i]; Vector3 T = Tan(p), D = Nrm(p) * sg, up = Vector3.up;
                     float lat = Off(i, sg) + 4.5f; Vector3 c = P(p) + D * lat;
                     if (!Free(c, lat - 1.5f) || !Free(c + T * 1.5f, lat - 1.5f) || !Free(c - T * 1.5f, lat - 1.5f)) continue;
-                    SetChunk(i);
+                    SetChunk(W(pitB)); // (in the last pit chunk, drawn from the whole straight anyway: no extra draw call)
                     const float mh = 17f;
                     Box(A, c + up * 0.4f, T, up, D, 1.3f, 0.4f - skirt * 0.5f, 0.9f, TracksideArt.Concrete);
                     Box(A, c + up * (mh * 0.5f + 0.4f), T, up, D, 0.85f, mh * 0.5f, 0.45f, TracksideArt.GantryDark);
@@ -1761,7 +1761,7 @@ public static class Trackside
                     bool ok = true;
                     for (int q = -1; q <= 1 && ok; q++) ok = Free(c + T * (q * 3f), lat - 4f) && Free(c + T * (q * 3f) + D * 3f, lat - 1f);
                     if (!ok) continue;
-                    SetChunk(i);
+                    SetChunk(W(pitA)); // (in the first pit chunk: no extra draw call)
                     const float sh = 16f, ctw = 2.4f;
                     Box(A, c + up * (sh * 0.5f + skirt * 0.5f), T, up, D, ctw, sh * 0.5f - skirt * 0.5f, ctw, TracksideArt.BuildWhite);
                     aoOn = false;
