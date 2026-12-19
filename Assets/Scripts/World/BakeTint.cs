@@ -41,6 +41,9 @@ public static class BakeTint
         }
     }
 
+    // the tint registered for a mesh (null if none); SetTint replaces it, or adds it (Trackside.AppendFans grows a mesh)
+    public static Color[] TintOf(Mesh m) { int i = meshes.IndexOf(m); return i >= 0 ? tints[i] : null; }
+    public static void SetTint(Mesh m, Color[] tint) { int i = meshes.IndexOf(m); if (i >= 0) tints[i] = tint; else Add(m, tint); }
     public static void Add(Mesh m, Color[] tint)
     {
         if (m == null || tint == null || tint.Length == 0) return;

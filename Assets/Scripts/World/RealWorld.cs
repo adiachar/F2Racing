@@ -1605,10 +1605,10 @@ public static partial class RealWorld
     const int CShutG = 0, CShutB = 1, CBlind = 2, CBrickWin = 3, CFlats = 4, COffice = 5, CTower = 6, CStone = 7,
               GBarred = 8, GDoor = 9, GShop = 10, GGarage = 11, GLobby = 12, GLoading = 13, CIndustry = 14, CShed = 15,
               CTiles = 16, CFlatRoof = 17, CMetal = 18, CSkylight = 19, CConcrete = 20, CPlaster = 21, CCrowd = 22, CUnit = 23,
-              CBrick = 24, CSoffit = 25, CTrim = 26, CPanelWin = 27, CHill = 28, CShutGx = 29, CShutBx = 30, CBlindx = 31;
+              CBrick = 24, CSoffit = 25, CTrim = 26, CPanelWin = 27, CShutGx = 29, CShutBx = 30, CBlindx = 31;
     // size of one tile of the material cells (m): across, up
-    static float TileW(int c) => c == CTiles ? 2.5f : c == CFlatRoof ? 4f : c == CMetal ? 2.7f : c == CConcrete ? 4.6f : c == CCrowd || c == CHill ? 4f : c == CSoffit ? 2.4f : c == CBrick ? 2.8f : 3f;
-    static float TileH(int c) => c == CCrowd || c == CHill ? 3.6f : c == CBrick ? 3.2f : TileW(c);
+    static float TileW(int c) => c == CTiles ? 2.5f : c == CFlatRoof ? 4f : c == CMetal ? 2.7f : c == CConcrete ? 4.6f : c == CCrowd ? 4f : c == CSoffit ? 2.4f : c == CBrick ? 2.8f : 3f;
+    static float TileH(int c) => c == CCrowd ? 3.6f : c == CBrick ? 3.2f : TileW(c);
     // uv2: the cell, and an alternative cell for "share" of the bays (Baked.shader F2_ATLAS)
     static Vector2 CellUv(int c) => new Vector2(c, c + 0.05f);
     static Vector2 CellUv(int c, int alt, float share) => new Vector2(c, alt + 0.05f + 0.9f * share);

@@ -1,10 +1,9 @@
 // RealWorldHills.cs — dressing on the empty banks beside the track (Adi, Dec 19, after Real Racing 3): where the real
 // ground rises in a grass bank or hillside just past the circuit's flat ground (the outside of a big curve first), a
-// crowd sitting on the slope (a flat picture laid on the ground: atlas cell 28, EnvTex.BuildingAtlas), a floodlight mast
-// on the crest and a clump of trees on the top. Zero cost by design: the crowd and the mast are faces in the map's
-// building mesh of that block (only blocks that already have one: no new mesh, no draw call, no material), the cell
-// was a spare copy of plaster in the same atlas (no texture memory), and the trees come out of the same tree budget
-// (nearer than the rest, so they take the place of far ones). Low builds none of it. Load time only.
+// crowd standing up the slope (flat pictures: rows of the fan zones' cut-out cards, appended to their mesh), a floodlight
+// mast on the crest and a clump of trees on the top. Zero cost by design: no new mesh, material, texture or draw call
+// (the mast is faces in the map's building mesh of that block, only blocks that already have one), and the trees come
+// out of the same tree budget (nearer than the rest, so they take the place of far ones). Low builds none of it.
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -12,6 +11,7 @@ public static partial class RealWorld
 {
     struct HillSpot { public int i, sg; public float foot, top, half; }
     static readonly List<HillSpot> hillSpots = new List<HillSpot>();
+    static readonly List<Vector3> fanA = new List<Vector3>(), fanB = new List<Vector3>(), fanD = new List<Vector3>(); static readonly List<int> fanBand = new List<int>(); static Vector3 fanNear;
     public static int HillCrowds, HillMasts, BankCand, HillNoGround, HillNoBlock; public static string HillAt = "";
     // shots: hills=0 builds none (before / after)
     static bool HillsOn => DebugShots.Get(DebugShots.Query(), "hills", "1") != "0";
@@ -68,17 +68,20 @@ public static partial class RealWorld
             foreach (var h in hillSpots) { int d = Mathf.Abs(h.i - i); d = Mathf.Min(d, N - d); if (d < gapN) near = true; }
             if (near) continue;
             float foot = c.w, top = Mathf.Min(tops[q], foot + 26f), half = 16f;
-            bool ok = true;
-            for (int a = -1; a <= 1 && ok; a++)
+            // open grass under the crowd: at most a fifth of the samples may fall on woods, paving, the circuit's own
+            // furniture or the map's buildings (a bush, a path: the crowd just stands round it)
+            int bad = 0, all = 0;
+            for (int a = -1; a <= 1; a++)
             {
                 int ii = ((i + Mathf.RoundToInt(a * half / ds)) % N + N) % N;
-                for (float l = foot; l <= top + 6f && ok; l += 6f)
+                for (float l = foot; l <= top; l += 5f)
                 {
                     SideGround(ii, sg, l, out float x, out float z);
-                    int kind = KindAt(x, z, out _);
-                    ok = kind != 1 && PlantSpot(x, z, 3f) && !MapClash(x, z, 3f);
+                    int kind = KindAt(x, z, out _); all++;
+                    if (kind == 1 || !PlantSpot(x, z, 2f) || MapClash(x, z, 2f)) bad++;
                 }
             }
+            bool ok = bad * 5 <= all;
             if (!ok) { HillNoGround++; continue; }
             SideGround(i, sg, (foot + top) * 0.5f, out float mx, out float mz);
             if (!bufs.ContainsKey(Block(mx, mz) * 8 + SBuild)) { HillNoBlock++; continue; }
@@ -119,35 +122,31 @@ public static partial class RealWorld
     {
         if (hillSpots.Count == 0) return;
         int N = trk.pts.Length; float ds = (float)trk.ds;
-        var cell = CellUv(CHill); var lampUv = new Vector2(0.08f, 0.08f);
+        var lampUv = new Vector2(0.08f, 0.08f); fanNear = Vector3.zero;
         var white = new Vector4(1f, 1f, 1f, 0f); var keep = curTint; curTint = white;
         foreach (var h in hillSpots)
         {
-            int n = Mathf.Max(2, Mathf.RoundToInt(2f * h.half / 4f)); // 4 m columns along the track
-            int strips = Mathf.Max(2, Mathf.RoundToInt((h.top - h.foot) / 4.5f));
+            // the crowd: rows of standing fans up the slope every 2 m (cut-out cards, the fan zones' texture and mesh),
+            // each row's feet on the ground, so every row shows over the heads in front; gaps here and there, ragged ends
             SideGround(h.i, h.sg, (h.foot + h.top) * 0.5f, out float mx, out float mz);
-            var mb = Buf(SBuild, Block(mx, mz), (n + 1) * (strips + 1) * 4 + 64);
-            float u = 0f;
-            // v: metres up the slope (its mean gradient) in tiles, the same for every strip (no seams between them)
-            float gr = (SideGround(h.i, h.sg, h.top, out _, out _) - SideGround(h.i, h.sg, h.foot, out _, out _)) / Mathf.Max(1f, h.top - h.foot);
-            float vk = Mathf.Sqrt(1f + gr * gr) / TileH(CHill);
+            var mb = Buf(SBuild, Block(mx, mz), 160);
+            if (fanNear == Vector3.zero) fanNear = new Vector3(mx, Ground(mx, mz), mz);
+            int n = Mathf.Max(2, Mathf.RoundToInt(2f * h.half / 4f)), rows = Mathf.Clamp(Mathf.RoundToInt((h.top - h.foot) / 2f), 2, 12);
             for (int c = 0; c < n; c++)
             {
                 int i0 = ((h.i + Mathf.RoundToInt((-h.half + c * 4f) / ds)) % N + N) % N, i1 = ((h.i + Mathf.RoundToInt((-h.half + (c + 1) * 4f) / ds)) % N + N) % N;
-                // ragged ends: the end columns stop lower or start higher on the slope (a crowd, not a carpet)
-                float s0 = 0f, s1 = strips;
-                if (c == 0 || c == n - 1) { s0 = Hash(h.i + c, 41) < 0.5f ? 1f : 0f; s1 = strips - (Hash(h.i + c, 43) < 0.5f ? 1f : 0f); }
-                float tu = (float)(trk.pts[i1].s - trk.pts[i0].s); if (tu < 0f) tu += (float)trk.length; tu /= TileW(CHill);
-                for (int r = (int)s0; r < (int)s1; r++)
+                int r0 = 0, r1 = rows;
+                if (c == 0 || c == n - 1) { r0 = Hash(h.i + c, 41) < 0.5f ? 1 : 0; r1 = rows - (Hash(h.i + c, 43) < 0.5f ? 2 : 0); }
+                for (int r = r0; r < r1; r++)
                 {
-                    float la = Mathf.Lerp(h.foot, h.top, r / (float)strips), lb = Mathf.Lerp(h.foot, h.top, (r + 1) / (float)strips);
-                    Vector3 a0 = HillPt(i0, h.sg, la), b0 = HillPt(i1, h.sg, la), a1 = HillPt(i0, h.sg, lb), b1 = HillPt(i1, h.sg, lb);
-                    float va = (la - h.foot) * vk, vb = (lb - h.foot) * vk;
-                    Vector3 outw = Vector3.Cross(b0 - a0, a1 - a0); if (outw.y < 0f) outw = -outw;
-                    Color k = Color.white * (0.92f + 0.08f * Hash(i0, r)); k.a = 1f;
-                    Quad(mb, a0, b0, b1, a1, outw, new Vector2(u, va), new Vector2(u + tu, va), new Vector2(u + tu, vb), new Vector2(u, vb), cell, k, k, k, k);
+                    if (Hash(i0 * 3 + r, 45) < 0.15f) continue;
+                    float la = Mathf.Lerp(h.foot, h.top, (r + 0.5f) / rows);
+                    Vector3 a = HillPt(i0, h.sg, la), b = HillPt(i1, h.sg, la);
+                    // the viewer is on the track: a at the viewer's left
+                    var p0 = trk.pts[i0]; Vector3 D = new Vector3((float)p0.nx, 0f, (float)p0.ny) * h.sg;
+                    if (Vector3.Dot(Vector3.Cross(Vector3.up, D), b - a) < 0f) { var tmp = a; a = b; b = tmp; }
+                    fanA.Add(a); fanB.Add(b); fanD.Add(D); fanBand.Add((int)(Hash(i0 + r * 5, 47) * 2.999f));
                 }
-                u += tu;
                 HillCrowds++;
             }
             // the floodlight mast on the crest, behind the crowd: a 22 m pole, a dark head, the lamps facing the track
@@ -173,6 +172,8 @@ public static partial class RealWorld
             }
         }
         curTint = keep;
+        if (fanA.Count > 0 && !Trackside.AppendFans(fanNear, fanA, fanB, fanD, fanBand)) HillCrowds = -HillCrowds; // (negative: no fan mesh here)
+        fanA.Clear(); fanB.Clear(); fanD.Clear(); fanBand.Clear();
     }
 
     // a point on the slope: the ground under it, a few cm up (the coarser of the land mesh and the ground, so it never
