@@ -267,7 +267,7 @@ public partial class GameManager
     // The hand-over (Adi, Dec 18: "add the timer before handing over the control"): for QualiHand seconds a countdown
     // (3, 2, 1, GO) shows while an autopilot holds the car on the racing line at 95 % of its speed; at GO the player
     // drives. Only the car's input is set (pure pursuit, as the formation lap's autopilot); nothing allocates.
-    const double QualiHand = 3.0;
+    const double QualiHand = 3.6; // (the "3" pops in at 0.6 s, as the loading page's 0.7 s dissolve ends: SessionFade.cs)
     bool qHandOn; int qCount = -1;
     static readonly string[] QCountText = { "GO", "1", "2", "3" };
     CarInput QualiInput(CarInput input)
