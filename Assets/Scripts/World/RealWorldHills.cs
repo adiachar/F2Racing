@@ -101,6 +101,7 @@ public static partial class RealWorld
     // Trees: a clump on each spot's top, behind the mast (src 2, ahead of the rest in the budget)
     static void HillTreeCands(List<TCand> cand)
     {
+        if (hillSpots.Count == 0) return;
         var rnd = new System.Random(23);
         foreach (var h in hillSpots)
             for (int q = 0; q < 6; q++)
