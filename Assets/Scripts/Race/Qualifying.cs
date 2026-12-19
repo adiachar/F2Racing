@@ -276,6 +276,7 @@ public partial class GameManager
         foreach (var who in WeekendField()) quali.AddRival(who, BaseLap(who));
         quali.SetSectors(SectorShare(0), SectorShare(1), SectorShare(2)); // the rivals' sector splits (once per session)
         qFlagLap = -1; qPrevTime = raceTime; qPoleSeen = 0; qMyPos = 0; qPosVer = -1;
+        float qShot = DebugShots.GetF(DebugShots.Query(), "qtime", 0f); if (qShot > 0) quali.Tick(qShot); // screenshots: the session qtime= s on (WebGL shot mode only)
         Flash($"Qualifying  ·  {MenuUI.QualiMinutes[ui.qualiIdx]} min");
     }
 
