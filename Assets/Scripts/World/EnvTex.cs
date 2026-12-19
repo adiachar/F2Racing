@@ -618,7 +618,7 @@ public static class EnvTex
     //   row 2 materials:    16 clay barrel tiles (coppi)  17 gravel roof  18 corrugated metal roof  19 skylight
     //                       20 precast concrete panels  21 plaster  22 grandstand crowd  23 rooftop unit (louvres, fan)
     //   row 3:              24 brick  25 eave soffit (rafters, terracotta tavelle)  26 light stone trim
-    //                       27 concrete panel with a window  28 hillside crowd  29, 30 shutters closed  31 blind down
+    //                       27 concrete panel with a window  28 plaster  29, 30 shutters closed  31 blind down
     public const int AtlasCols = 8, AtlasRows = 4;
     static Texture2D bAtlas;
     static Color[] dPl, dBr, dTi, dPa, dCl, dCo, dSh, dGr; // photo detail per tile (DN x DN, linear, relative to the photo's mean)
@@ -978,30 +978,6 @@ public static class EnvTex
                     return Hash(man, row, s + 15) < 0.8f ? new Color(0.86f, 0.67f, 0.54f) : new Color(0.55f, 0.38f, 0.27f);
                 }
                 return c * 0.7f;
-            }
-            case 28:
-            {
-                // hillside crowd (RealWorld.HillDress, Adi Dec 19 after Real Racing 3): people sitting close together on a
-                // grass bank, 4 rows x 16 a tile, every other row shifted half a person, no seats; the grass shows only in
-                // the gaps and in the shade at their feet, so the patch's edge reads as the end of the crowd
-                mk = 0f;
-                int row = y / 32, ry = y % 32, xx = (x + (row & 1) * 4) & 127, man = xx / 8, mx = xx % 8 - ((int)(Hash(xx / 8, row, s + 17) * 2.99f) - 1);
-                var g = new Color(0.20f, 0.26f, 0.11f) * (0.85f + 0.15f * Hash(x, y, s));
-                if (ry < 4) return g * 0.5f;
-                if (Hash(man, row, s + 5) < 0.12f) return ry < 8 ? g * 0.7f : g;
-                float hc = Hash(man, row, s + 7);
-                Color shirt = hc < 0.22f ? new Color(0.78f, 0.10f, 0.08f) : hc < 0.44f ? new Color(0.92f, 0.92f, 0.90f) : hc < 0.54f ? new Color(0.95f, 0.80f, 0.15f)
-                            : hc < 0.7f ? new Color(0.16f, 0.24f, 0.46f) : hc < 0.82f ? new Color(0.13f, 0.13f, 0.14f) : hc < 0.9f ? new Color(0.20f, 0.50f, 0.30f) : new Color(0.95f, 0.45f, 0.10f);
-                int top = 18 + (int)(Hash(man, row, s + 9) * 6f);
-                bool body = mx >= 1 && mx <= 6;
-                if (ry < 9) return body ? (Hash(man, row, s + 19) < 0.6f ? new Color(0.16f, 0.18f, 0.24f) : new Color(0.60f, 0.52f, 0.38f)) : g * 0.6f;
-                if (ry < top) return body ? shirt * (mx == 1 || mx == 6 ? 0.8f : 1f) : g * 0.65f;
-                if (ry < top + 6 && mx >= 2 && mx <= 5)
-                {
-                    if (ry >= top + 4 && Hash(man, row, s + 11) < 0.5f) return Hash(man, row, s + 13) < 0.4f ? new Color(0.75f, 0.1f, 0.08f) : new Color(0.2f, 0.16f, 0.12f); // cap / hair
-                    return Hash(man, row, s + 15) < 0.8f ? new Color(0.86f, 0.67f, 0.54f) : new Color(0.55f, 0.38f, 0.27f);
-                }
-                return g;
             }
             case 23: // rooftop unit: louvred casing, a fan grille
             {

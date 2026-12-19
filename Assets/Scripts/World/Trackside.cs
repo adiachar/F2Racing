@@ -3186,6 +3186,44 @@ public static class Trackside
         }
     }
 
+    // RealWorldHills (after Drape, before LightBake): standing fans on a grass bank, appended to the fan zones' cut-out
+    // mesh nearest them (no new mesh, material or draw call). Each card: a, b = its feet (world, a at the viewer's left),
+    // D = from the viewer into the crowd, band 0..2 = a row of people in the texture. False: no fan mesh on this circuit.
+    public static bool AppendFans(Vector3 near, List<Vector3> a, List<Vector3> b, List<Vector3> D, List<int> band)
+    {
+        Renderer best = null; float bd = float.MaxValue;
+        foreach (var r in fansRs)
+        {
+            if (r == null) continue;
+            float d = (r.bounds.center - near).sqrMagnitude; if (d < bd) { bd = d; best = r; }
+        }
+        if (best == null || a.Count == 0) return false;
+        var mesh = best.GetComponent<MeshFilter>().sharedMesh;
+        if (mesh == null || mesh.vertexCount + a.Count * 4 > 65000) return false;
+        var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
+        mesh.GetVertices(v); mesh.GetUVs(0, uv); mesh.GetTriangles(tri, 0);
+        var col = new List<Color>(BakeTint.TintOf(mesh) ?? new Color[0]);
+        while (col.Count < v.Count) col.Add(Color.white);
+        const float H = TracksideArt.FanRows / TracksideArt.FanPxM;
+        for (int k = 0; k < a.Count; k++)
+        {
+            Vector3 up = Vector3.up, back = D[k] * 0.1f, p0 = a[k], p1 = b[k];
+            float len = (p1 - p0).magnitude * TracksideArt.FanPxM / TracksideArt.FanW, u0 = Rand(k * 7 + 3, 61);
+            float v0 = band[k] * TracksideArt.FanBand / (float)TracksideArt.FanH, v1 = v0 + TracksideArt.FanRows / (float)TracksideArt.FanH;
+            int i = v.Count; float t = 0.92f + 0.14f * Rand(k * 7 + 3, 62);
+            v.Add(p0); v.Add(p1); v.Add(p1 + back + up * H); v.Add(p0 + back + up * H);
+            uv.Add(new Vector2(u0, v0)); uv.Add(new Vector2(u0 + len, v0)); uv.Add(new Vector2(u0 + len, v1)); uv.Add(new Vector2(u0, v1));
+            for (int q = 0; q < 4; q++) col.Add(new Color(t, t, t));
+            // facing the viewer (-D): wind so the front is towards the track
+            if (Vector3.Dot(Vector3.Cross(p1 - p0, up), -D[k]) >= 0f) { tri.Add(i); tri.Add(i + 2); tri.Add(i + 1); tri.Add(i); tri.Add(i + 3); tri.Add(i + 2); }
+            else { tri.Add(i); tri.Add(i + 1); tri.Add(i + 2); tri.Add(i); tri.Add(i + 2); tri.Add(i + 3); }
+        }
+        mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetTriangles(tri, 0);
+        mesh.RecalculateNormals(); mesh.RecalculateBounds();
+        BakeTint.SetTint(mesh, col.ToArray());
+        return true;
+    }
+
     // after LightBake.Apply: fences get the alpha-tested baked shader; the optional layers follow the graphics level
     public static void AfterBake(GameObject root)
     {
