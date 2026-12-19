@@ -1053,6 +1053,25 @@ if (args.Length > 0 && args[0] == "easydrive")
     return;
 }
 
+if (args.Length > 0 && args[0] == "gridlaps")
+{
+    // every grid driver's driven lap at one rival level (LEVEL, default Easy 0.81), slowest last (Adi, Dec 19: Easy's top two)
+    double df = double.Parse(Environment.GetEnvironmentVariable("LEVEL") ?? "0.81", CultureInfo.InvariantCulture);
+    foreach (int cls in (Environment.GetEnvironmentVariable("CLS") ?? "2").Split(',').Select(int.Parse))
+    foreach (string id in (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monza,suzuka,spa").Split(','))
+    {
+        var def = FormulaSim.Circuits.All.FirstOrDefault(d => d.id == id); if (def == null) continue;
+        var t = def.Build(); int ci = Array.IndexOf(FormulaSim.Circuits.All, def);
+        CarConfig Car() { var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; return c; }
+        var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(ci, cls, 36);
+        var paces = (Environment.GetEnvironmentVariable("PACES") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+        var rows = paces.Length > 0 ? paces.Select(p => ($"pace {p:F2}", p)).ToArray() : DriverProfile.Grid.Select(w => ($"{w.name} ({w.team})", w.pace)).ToArray();
+        Console.WriteLine($"  {CarConfig.ClassNames[cls]} {id} level {df:F2}");
+        foreach (var (n, p) in rows) Console.WriteLine($"    {n,-28} pace {p:F2}  lap {QualiPace.ProfileLap(line, Car(), tune, df, p) * QualiPace.Ratio(t, line, Car, tune, df, p):F2}");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "easyrivals")
 {
     // Adi, Dec 19 ("in the easy mode, other race cars are overtaking me easily"): every grid driver's driven lap at the

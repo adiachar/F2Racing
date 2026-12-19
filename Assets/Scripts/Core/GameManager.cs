@@ -325,6 +325,16 @@ public partial class GameManager : MonoBehaviour
     static readonly string[] DiffNames = { "Easy", "Medium", "Hard", "Real" };
     static readonly double[] DiffScale = { 0.81, 0.89, 0.95, 1.0 }; // Easy 0.82 -> 0.81 (Adi, Dec 19: "reduce the level for the easy drivers ... not too much"; PhysicsCheck easyrivals)
     int diffIdx;
+    // a rival's level (AiDriver difficulty): DiffScale, except on Easy the grid's two fastest (pace over EasyTopOver: Tavrin's
+    // K. Arden 1.00 and G. Rowe 0.98) drive at a driver of EasyTopPace's grip (Adi, Dec 19: "the easy mode was correct ... but
+    // only the first two drivers are having the real level driving skill"). Every other driver and every other level as before.
+    const double EasyTopOver = 0.96, EasyTopPace = 0.88;
+    double RivalLevel(DriverProfile who)
+    {
+        double d = DiffScale[diffIdx];
+        if (diffIdx != 0 || who == null || who.pace <= EasyTopOver) return d;
+        return d * (0.86 + 0.14 * EasyTopPace) / (0.86 + 0.14 * who.pace); // (AiDriver: grip x difficulty x (0.86 + 0.14 pace))
+    }
     readonly List<AiDriver> rivals = new List<AiDriver>(); readonly List<CarModel> rivalModels = new List<CarModel>(); readonly List<float> rivalSpin = new List<float>();
     readonly List<CarModel> rivalFar = new List<CarModel>(); readonly List<bool> rivalNear = new List<bool>();
     double raceTime; int pLap, aiTick; double playerLat;
@@ -356,7 +366,7 @@ public partial class GameManager : MonoBehaviour
             // the speed profile's grip share multiplies the tyre mu directly (RacingLine.SpeedProfile), so the wet
             // factor of their tyres on the racing line slows corners and braking just as the grip loss does
             var tune = AiTuning.ForGame(builtFor, classIdx, AeroPct); tune.grip *= Weather.TrackFactor(rivalSet, 1); // the gains at the game's downforce (AiDriver.cs)
-            var d = new AiDriver(track, line, rc, who, tune, DiffScale[diffIdx], k + 1);
+            var d = new AiDriver(track, line, rc, who, tune, RivalLevel(who), k + 1);
             RcPlan(d, k); // the rival's tyre strategy and start set (GameManagerRaceControl.cs)
             PlaceRival(d, k); // the k-th grid slot the player does not take (GameManagerStart.cs)
             d.car.windX = windX; d.car.windY = windY;
