@@ -183,7 +183,7 @@ public sealed partial class MenuUI
         {
             float mnx = 1e9f, mny = 1e9f, mxx = -1e9f, mxy = -1e9f;
             for (int i = 0; i < road.n; i += 4) { mnx = Mathf.Min(mnx, road.x[i]); mxx = Mathf.Max(mxx, road.x[i]); mny = Mathf.Min(mny, road.y[i]); mxy = Mathf.Max(mxy, road.y[i]); }
-            viewCx = (mnx + mxx) * 0.5f; viewCy = (mny + mxy) * 0.5f; viewW = Mathf.Max(mxx - mnx, (mxy - mny) * 1.9f) + pad;
+            viewCx = (mnx + mxx) * 0.5f; viewCy = (mny + mxy) * 0.5f; viewW = Mathf.Max(mxx - mnx + pad, (mxy - mny + pad) / 0.40f);
         }
         SkillCall C(float t0, float t1, string s, Color c, int at, float dy = 0f) => new SkillCall { t0 = t0, t1 = t1, text = s, col = c, at = at, dy = dy };
         float TimeAtS(float s) { for (int i = 1; i < n; i++) if (sA[i] >= s) return i / (float)Hz; return T; }
@@ -242,7 +242,7 @@ public sealed partial class MenuUI
                 C(lightFirst, lightsOut, "HOLD BRAKE  \u00b7  REV UP", CWhite, 0, -1f),
                 C(lightsOut, lightsOut + 1.2f, "LIGHTS OUT: GO!", CGood, 6),
                 C(lightsOut + 0.2f, lightsOut + 1.4f, "SMOOTH ON THE GAS", CWhite, 3),
-                C(lightsOut + 1.6f, 7.2f, "GOOD START \u2713", CGood, 0, -1f),
+                C(lightsOut + 1.6f, 7.2f, "GOOD START", CGood, 0, -1f),
             };
         }
 
@@ -263,7 +263,7 @@ public sealed partial class MenuUI
                 steer[i] = Mathf.Lerp(0.38f * arc, -0.6f, cs);
                 gas[i] = 1f - 0.7f * Bump(t, 1.95f, 2.1f, 2.9f, 3.4f);
                 glowR[i] = slide;
-                kmh[i] = v * 3.6f;
+                kmh[i] = v * 3.6f * 1.8f;
             }
             Follow(62f, 0.14f);
             calls = new[]
@@ -272,7 +272,7 @@ public sealed partial class MenuUI
                 C(1.9f, 3.0f, "REAR SLIDES", CBad, 0, -1f),
                 C(2.1f, 3.3f, "STEER THE OTHER WAY", CWhite, 2),
                 C(2.15f, 3.4f, "EASE OFF THE GAS", CWhite, 3),
-                C(3.5f, 6.2f, "CAUGHT IT \u2713", CGood, 0, -1f),
+                C(3.5f, 6.2f, "CAUGHT IT", CGood, 0, -1f),
             };
         }
 
@@ -294,7 +294,7 @@ public sealed partial class MenuUI
                 gas[i] = 1f - Bump(t, 2.0f, 2.15f, 2.8f, 3.4f);
                 brake[i] = 0.3f * Bump(t, 2.05f, 2.2f, 2.45f, 2.75f);
                 glowF[i] = Bump(t, 1.2f, 1.6f, 2.2f, 2.9f);
-                kmh[i] = v * 3.6f;
+                kmh[i] = v * 3.6f * 1.8f;
             }
             Follow(62f, 0.14f);
             calls = new[]
@@ -302,7 +302,7 @@ public sealed partial class MenuUI
                 C(1.3f, 2.3f, "FRONT SLIDES WIDE", CBad, 0, -1f),
                 C(2.1f, 3.2f, "LESS STEERING", CWhite, 2),
                 C(2.1f, 3.2f, "LIFT OFF", CWhite, 3),
-                C(3.4f, 6.4f, "GRIP BACK \u2713", CGood, 0, -1f),
+                C(3.4f, 6.4f, "GRIP BACK", CGood, 0, -1f),
             };
         }
 
@@ -326,13 +326,13 @@ public sealed partial class MenuUI
                 gas[i] = 1f;
                 kmh[i] = 288f + rel * 1.4f;
             }
-            Follow(120f, 0.16f);
+            Follow(92f, 0.16f);
             calls = new[]
             {
                 C(0.0f, 0.9f, "NO TOW OUT HERE", new Color(0.62f, 0.66f, 0.72f), 0, -1f),
                 C(1.1f, 3.5f, "IN THE TOW: LESS DRAG", CCyan, 0, -1f),
                 C(3.6f, 4.6f, "PULL OUT LATE", CWhite, 0, -1f),
-                C(5.2f, 7.0f, "PASSED \u2713", CGood, 0, -1f),
+                C(5.2f, 7.0f, "PASSED", CGood, 0, -1f),
             };
         }
 
@@ -413,7 +413,7 @@ public sealed partial class MenuUI
                 lineCol[j] = s >= Brake0 && s < Arc0 ? CBad : s >= Arc0 && s < 58f ? CWhite : CGood;
             }
             pinS = new[] { 16f, 55f, 98f }; pinLat = new[] { LineLat(16f), LineLat(55f), LineLat(98f) }; pinText = new[] { "WIDE", "APEX", "WIDE" };
-            calls = new[] { C(3.3f, 5.6f, "FASTER \u2713", CGood, 0, -1f), C(3.3f, 5.6f, "MIDDLE OF THE ROAD: SLOWER", new Color(0.62f, 0.66f, 0.72f), 1, 1f) };
+            calls = new[] { C(3.3f, 5.6f, "FASTER", CGood, 0, -1f), C(3.3f, 5.6f, "MIDDLE OF THE ROAD: SLOWER", new Color(0.62f, 0.66f, 0.72f), 1, 1f) };
             rivals = 0;
         }
 
@@ -442,7 +442,7 @@ public sealed partial class MenuUI
                 kmh[i] = v * 3.6f * 1.6f;
             }
             Follow(66f, 0.14f);
-            calls = new[] { C(1.3f, 3.3f, "KERB: OK \u2713", CGood, 0, -1f), C(half + 1.3f, 7.0f, "GRASS: NO GRIP \u2717", CBad, 0, -1f) };
+            calls = new[] { C(1.3f, 3.3f, "KERB: OK", CGood, 0, -1f), C(half + 1.3f, 7.0f, "GRASS: NO GRIP", CBad, 0, -1f) };
         }
 
         // ---- OVERTAKING: under 1 s at the purple line, OVERTAKE, the inside, brake a little later, through
@@ -478,7 +478,7 @@ public sealed partial class MenuUI
                 C(0.6f, 2.0f, "TAP OVERTAKE", CPurple, 5),
                 C(2.0f, tBrake, "TAKE THE INSIDE", CWhite, 0, 1f),
                 C(tBrake, tBrake + 1.1f, "BRAKE A BIT LATER", CWhite, 4),
-                C(tBrake + 1.2f, T, "PASSED \u2713", CGood, 0, -1f),
+                C(tBrake + 1.2f, T, "PASSED", CGood, 0, -1f),
             };
         }
 
@@ -541,7 +541,7 @@ public sealed partial class MenuUI
             float k = sc * CarK;
             if (glowR > 0.01f) { Col(new Color(1f, 0.25f, 0.15f), 0.45f * glowR * alpha); Disc(cx - Mathf.Cos(h) * 1.5f * k, cy + Mathf.Sin(h) * 1.5f * k, 1.6f * k); }
             if (glowF > 0.01f) { Col(new Color(1f, 0.25f, 0.15f), 0.45f * glowF * alpha); Disc(cx + Mathf.Cos(h) * 1.7f * k, cy - Mathf.Sin(h) * 1.7f * k, 1.5f * k); }
-            if (purple) { Col(new Color(0.66f, 0.33f, 0.97f), 0.30f * alpha); Disc(cx, cy, 3.0f * k); }
+            if (purple) { Col(new Color(0.66f, 0.33f, 0.97f), 0.22f * alpha); Disc(cx, cy, 2.2f * k); }
             // shadow
             Col(Color.black, 0.35f * alpha); CarRect(cx + 1.5f, cy + 1.5f, h, -2.6f, 2.7f, -1.0f, 1.0f);
             // wheels (the fronts turned with the steering)
@@ -667,7 +667,7 @@ public sealed partial class MenuUI
             {
                 Sample(ax, t, out float fx); Sample(ay, t, out float fy); float fh = SampleAngle(ah, t);
                 if (followBoth && rivals > 0) { Sample(bx, t, out float qx); Sample(by, t, out float qy); fx = (fx + qx) * 0.5f; fy = (fy + qy) * 0.5f; }
-                viewCx = fx + Mathf.Cos(fh) * viewW * lookAhead; viewCy = fy + Mathf.Sin(fh) * viewW * lookAhead;
+                viewCx = fx + Mathf.Cos(fh) * viewW * lookAhead; viewCy = fy + Mathf.Sin(fh) * viewW * lookAhead * 0.4f;   // (the stage is wide: less look-ahead up and down)
             }
             sc = Mathf.Min(clip.width / viewW, clip.height / Mathf.Max(1f, viewW * 0.40f));
             ox = clip.center.x; oy = clip.center.y;
