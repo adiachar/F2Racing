@@ -17,7 +17,7 @@
 //    hit each other) and the rivals' race craft does not see him (PsAiSees: AiDriver.Think gets no player car). After
 //    the penalty he stays a ghost until no car overlaps him, then fades back in over 1 s (the rivals see him again
 //    during that second; contact returns at its end).
-//  * Rejoin (Adi, Dec 10): "Back on track" (Recover) makes him the same ghost for RejoinGhostS (3 s), any session with
+//  * Rejoin (Adi, Dec 10): "Back on track" (Recover) makes him the same ghost for RejoinGhostS (4 s), any session with
 //    rivals on track; then held while a car overlaps him and the 1 s fade-in, as after a penalty. No penalty, no
 //    autopilot: he drives.
 //  * Look: CarGhost.Set (F2_GHOST twin materials, a dithered screen-door fade, CarGhost.cginc drops 0.65 g of the
@@ -43,7 +43,8 @@ public partial class GameManager
     double psAuto, psCapNow;                                // autopilot weight on the inputs 0..1; its rate-limited speed target
     bool psServing, psLive, psGhost, psFading;              // serving now; serving is possible; ghost (no contact); fading in
     float psRejoin;                                         // s left of the ghost after "Back on track" (Recover, GameManager.cs)
-    const float RejoinGhostS = 3f;
+    const float RivalGhostS = 3f; // a rival's own rejoin (as before)
+    const float RejoinGhostS = 4f; // (3 s before Dec 19: the rejoin is slower now, 50-90 km/h, so traffic takes longer to pass)
     float psVis;                                            // ghost look 0..1 (before the blink)
     float shotPen = 0f, shotPenG = -1f;                     // screenshots: pen= seconds being served, peng= pinned blink value
     // the look (psSecs: "3.2 s" per tenth, made once per value)
@@ -54,7 +55,7 @@ public partial class GameManager
 
     // ---------------------------------------------------------------- the rivals' rejoin ghost (Adi, Dec 10: "for all
     // the rivals also, not only for me"). A rival put back on the track by its own recovery (AiDriver: recovered) is a
-    // ghost like the player after "Back on track": the same look, no contact with any car for RejoinGhostS seconds, then
+    // ghost like the player after "Back on track": the same look, no contact with any car for RivalGhostS seconds, then
     // held until no car overlaps it and faded in. Nothing runs while no rival is a ghost (rvGhosts == 0).
     bool[] rvOn = new bool[0]; float[] rvGhostT = new float[0], rvVis = new float[0]; int rvGhosts;
 
@@ -83,7 +84,7 @@ public partial class GameManager
     {
         if (i < 0 || i >= rvOn.Length || i >= rivals.Count || playground) return;
         if (!rvOn[i]) { rvOn[i] = true; rvGhosts++; }
-        rvGhostT[i] = RejoinGhostS;
+        rvGhostT[i] = RivalGhostS;
     }
 
     void RvLook(int i, float g)
