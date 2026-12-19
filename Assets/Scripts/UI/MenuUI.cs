@@ -28,7 +28,7 @@ using UnityEngine;
 public sealed partial class MenuUI
 {
     // Start = the Home page. Play = the Mode / Circuit / Setup flow (step).
-    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet, Challenges, Card, Downloads, Guide, Skills }
+    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet, Challenges, Card, Downloads, Guide, Skills, Badges }
     // Livery: Setup changed Livery.PlayerIndex (GameManager puts it on the car)
     public enum Choice { None, RaceAgain, Replay, Settings, StartRace, Livery }
 
@@ -223,7 +223,7 @@ public sealed partial class MenuUI
     // the pages the stage (and with it "no circuit drawn behind the menu") is kept under: those that show it, and the
     // paper pages of the launch (the splash, the no-server name page), so that from the game's first frame to Home no
     // frame draws the circuit and none can show it between two pages
-    static bool StageKept(Page p) => StudioPage(p) || p == Page.Credits || p == Page.Welcome || p == Page.Guide || p == Page.Skills;   // (the guide: the stage hidden, no circuit drawn under it)
+    static bool StageKept(Page p) => StudioPage(p) || p == Page.Credits || p == Page.Welcome || p == Page.Guide || p == Page.Skills || p == Page.Badges;   // (the guide: the stage hidden, no circuit drawn under it)
     int stageBorn = -1;
 
     // A multiplayer screen (sign in, racing name, rooms) covers the menus, and on a frame where it changes its page it
@@ -297,7 +297,7 @@ public sealed partial class MenuUI
             case Page.Driver: case Page.Results: case Page.Challenges: case Page.Downloads: case Page.Skills: GoHome(); break;
             case Page.Multi: GoPlay(StepMode, -1); break;
             case Page.Customize: if (revisitKit) { PlayerPrefs.Save(); revisitKit = false; GoPage(Page.Driver); } break;
-            case Page.Helmet: GoPage(Page.Driver); break;
+            case Page.Helmet: case Page.Badges: GoPage(Page.Driver); break;
             case Page.Guide: GoPlay(StepCircuit, -1); break;
             case Page.Season: season.Back(); break; // story cards, contract, full tables, then Home (SeasonUI.cs)
         }
@@ -375,6 +375,7 @@ public sealed partial class MenuUI
             case Page.Guide: DrawGuidePage(); break;
             case Page.Skills: DrawSkillsPage(); break;
             case Page.Helmet: DrawHelmetPage(); break;
+            case Page.Badges: DrawBadgesPage(); break;
             case Page.Loading: DrawLoading(map); break;
             case Page.Results: ch = DrawResults(); break;
             case Page.Season: ch = season.DrawHub(ref map); break;
