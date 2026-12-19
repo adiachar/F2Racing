@@ -1508,6 +1508,17 @@ public static class EnvTex
     }
 
     static Texture2D foliage;
+    static bool spaTrees;
+    // One live atlas. Rebuild its outlines and colour references on a change of circuit family.
+    internal static void SelectForest(bool spa)
+    {
+        if (spaTrees == spa) return;
+        spaTrees = spa;
+        if (foliage == null) return;
+        Object.Destroy(foliage);
+        foliage = null;
+        Bytes -= AW * AH * 4 / 3;
+    }
     // Leaf grade (Dec 12, from Gran Turismo references): real crowns read as a deep, muted olive-green with dark gaps
     // between lit clumps; ours were ~3x as saturated and bright in the gaps. Applied once to the atlas texels at load
     // (card atlas here, the model trees' leaf half in ModelLib.DecodeAtlas): no cost while racing. Linear colour.
@@ -1815,7 +1826,7 @@ public static class EnvTex
         if (NoTreeCards) return false;
         try
         {
-            var ta = Resources.Load<TextAsset>("Textures/treecards");
+            var ta = Resources.Load<TextAsset>(spaTrees ? "Textures/spaTrees" : "Textures/treecards");
             if (ta == null) return false;
             var r = new System.IO.BinaryReader(new System.IO.MemoryStream(ta.bytes));
             if (r.ReadByte() != 'F' || r.ReadByte() != '2' || r.ReadByte() != 'T' || r.ReadByte() != 'C') return false;

@@ -49,3 +49,14 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+spaTrees.bytes • Spa test atlas based on treecards.bytes
+Five CC0 photos from Wikimedia Commons, mapped to cards with foliage masking, colour grading and reconstructed lower trunk details. These depict the species, with no claim about where the photographs were taken relative to the circuit. https://creativecommons.org/publicdomain/zero/1.0/
+
+- European silver fir • Konrad Lackerbeck  https://commons.wikimedia.org/wiki/File:Weiss-Tanne_Passau.JPG
+- European larch • Francisco Welter-Schultes  https://commons.wikimedia.org/wiki/File:Larix-decidua-04-fws.jpg
+- Silver birch • AnRo0002  https://commons.wikimedia.org/wiki/File:20160816Betula_pendula1.jpg
+- Black alder • W.carter  https://commons.wikimedia.org/wiki/File:Common_alder_in_Holma.jpg
+- Wild cherry • Rigel7  https://commons.wikimedia.org/wiki/File:PP_Na_Popovickem_kopci_059_Prunus_avium.jpg
+
+Other cells come from the existing game. Retain project credits including EZ-Tree by Daniel Greenheck (MIT, licence included), Poly Haven bark_brown_02 and TextureCan pine.

@@ -1177,7 +1177,9 @@ public static partial class RealWorld
             ServiceMeshes(); Mark("service");
             Buildings(); Mark("buildings");
             if (!street) { CarParks(); Mark("carparks"); }
+            nearWood.Clear();
             Trees(); Mark("trees");
+            EmitNearWood(root);
             VergeFloor(root); // (the forest-floor mask onto the verge, Ground.cginc)
             if (HasVegetation) { Outfield(); FarTrees(); Mark("outfield"); }
             ModelLib.Flush(root); Mark("models"); // (final heights, like the rest of RealWorld)
@@ -2475,6 +2477,8 @@ public static partial class RealWorld
         // (only the park circuits, Ultra included: elsewhere the park's species read as streaky, wrong trees beside the rendered cards)
         bool mdl = env.realModels && ModelLib.Begin(gfx); var pend = mdl ? new List<MPend>() : null;
         bool med = env.tree == TreeKind.Palm || env.tree == TreeKind.Pine; // Mediterranean towns: palms and pines in the streets too
+        bool spa = trk.def.id == "spa" && !EnvTex.NoTreeCards;
+        int woodLeft = gfx >= 4 ? 320 : gfx == 3 ? 180 : 0;
         foreach (var t in cand)
         {
             if (TreeCount >= budget) break;
@@ -2550,7 +2554,20 @@ public static partial class RealWorld
             // the WebGL heap out)
             if (bake) { BakeCrown(null, new Vector3(x, y, z), tk, sz, lc); TreeCount++; continue; }
             var mb = Buf(STree, Block(x, z), 3 * Environment.CardVerts); int v0 = mb.v.Count;
-            Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), tk, sz, lc, rnd, nc);
+            var foot = new Vector3(x, y, z);
+            EnvTex.Card? photo = null;
+            if (spa && d < wallLat + 45f && (tk == TreeKind.Spruce || tk == TreeKind.Broadleaf)
+                && !(copseT != null && t.src == 2 && t.h <= 0f))
+            {
+                uint seed = unchecked((uint)Mathf.RoundToInt(x * 10f) * 73856093u ^ (uint)Mathf.RoundToInt(z * 10f) * 19349663u);
+                photo = EdgeSpecies(tk, seed);
+                if (woodLeft > 0 && sz >= 0.6f && TrackDist(x, z, wallLat + 31f) < wallLat + 30f)
+                {
+                    NearWood(foot, photo.Value, bh * sz, seed);
+                    woodLeft--;
+                }
+            }
+            Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, foot, tk, sz, lc, rnd, nc, photo);
             if (d < 150f && tk != TreeKind.Scrub) { tvAt = CardCrowns.Count; TvCrown(x, y, z, bh * sz, HalfW(tk, sz)); }
             // (Style.copses, RealWorldAerial.cs: the trees planted on open land are noted here and gathered into copses below)
             if (copseT != null && t.src == 2 && t.h <= 0f) copseT.Add(new CopseT { mb = mb, v0 = v0, v1 = mb.v.Count, x = x, y = y, z = z, d = d, crown = crownAt, tv = tvAt });

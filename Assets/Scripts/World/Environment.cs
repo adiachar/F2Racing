@@ -306,6 +306,7 @@ public static class Environment
 
     public static void Prepare(Track t)
     {
+        EnvTex.SelectForest(t.def != null && t.def.id == "spa");
         trk = t; Cur = For(t); dist = null; spots.Clear(); Landmarks.Clear(); marks.Clear();
         ShotTune();
     }
@@ -823,7 +824,7 @@ public static class Environment
     // are mirrored at random, so the crown's outline changes as the view goes round it. The first card is always the
     // tree's own, unmirrored (RoadShadow reads the tree's kind from it).
     public static void EmitTree(List<Vector3> v, List<Vector3> n, List<Vector2> uv, List<Vector2> uv2, List<Color> col, List<int> tri,
-                                Vector3 foot, TreeKind kind, float sz, Color leafLin, System.Random rnd, int cards)
+                                Vector3 foot, TreeKind kind, float sz, Color leafLin, System.Random rnd, int cards, EnvTex.Card? photo = null)
     {
         float rot = (float)rnd.NextDouble() * 6.28f, phase = (float)rnd.NextDouble() * 6.28f, wsz = sz > 1.2f ? 1.2f + (sz - 1.2f) * 0.6f : sz;
         float w, h, vFrom = 0f, sway; EnvTex.Card a, b;
@@ -852,8 +853,15 @@ public static class Environment
             float ang = rot + c * Mathf.PI / cards + (c == 0 ? 0f : ((float)rnd.NextDouble() - 0.5f) * 0.35f);
             var card = (c & 1) == 1 ? b : a;
             float ww = w * (c == 0 ? 1f : 0.88f + 0.24f * (float)rnd.NextDouble()) * (card == a ? 1f : 0.95f), hh = h * (c == 0 ? 1f : 0.94f + 0.1f * (float)rnd.NextDouble());
+            // A single species on every plane around a near trunk. Keep the placement RNG unchanged.
+            if (photo.HasValue)
+            {
+                card = photo.Value;
+                ww = RealWorld.PhotoWidth(card) * sz;
+                hh = (kind == TreeKind.Spruce ? 15f : 10f) * sz;
+            }
             var half = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang)) * (ww * 0.5f);
-            Card4(v, n, uv, uv2, col, tri, foot, half, hh, EnvTex.Variant(card, hv + (uint)c), vFrom, c > 0 && rnd.NextDouble() < 0.5, Vector3.zero, sway, phase, low, top);
+            Card4(v, n, uv, uv2, col, tri, foot, half, hh, photo ?? EnvTex.Variant(card, hv + (uint)c), vFrom, c > 0 && rnd.NextDouble() < 0.5, Vector3.zero, sway, phase, low, top);
         }
     }
     // One card of a forest edge band (EnvTex.Card.Grove / Grove2): a strip of mixed crowns over a dense understorey,
