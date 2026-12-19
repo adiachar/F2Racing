@@ -708,6 +708,19 @@ public static class TracksideArt
                     {
                         var sp = ppl[sy * PPW + sx];
                         float al = sp.a / 255f;
+                        // Adi (Dec 19, RR3: full stands, not empty seats): a second person between each two seats, a
+                        // little lower and in the shade (the row behind), drawn first, so the seat backs between people
+                        // are covered too
+                        {
+                            int xs2 = x + CW / 2, seat2 = xs2 / CW, sy2 = y % CH + 6;
+                            if (sy2 < CH && Hash(seat2, band, 32) < fill[band])
+                            {
+                                int k2 = (int)(Hash(seat2, band, 31) * nDown) % nDown;
+                                var s2 = ppl[(PCH + sy2) * PPW + k2 * PCW + xs2 % CW];
+                                float a2 = s2.a / 255f;
+                                if (a2 > 0f) { c = Over(c, Mul(new Color32(s2.r, s2.g, s2.b, 255), 0.78f), a2); person |= a2 > 0.5f; }
+                            }
+                        }
                         if (al > 0f) { c = Over(c, new Color32(sp.r, sp.g, sp.b, 255), al); person |= al > 0.5f; }
                     }
                 }
