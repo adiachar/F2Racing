@@ -110,6 +110,14 @@ public partial class GameManager : MonoBehaviour
     }
     void LoadMap(bool unloadAfter = true)
     {
+        var e = LoadMapSteps(unloadAfter, false);
+        while (e.MoveNext()) { }
+    }
+    // LoadMap a piece at a time (paced: a session's load, one piece a frame under the loading page, so its animation
+    // keeps moving till the race is ready: Adi, Dec 19). The same calls in the same order; paced, the unload's own
+    // frames pass under the page too instead of the race's first frames.
+    System.Collections.IEnumerator LoadMapSteps(bool unloadAfter, bool paced)
+    {
         VideoHoldForRace(); // (a video saving under the menus stops before the world can change: GameManagerVideo.cs)
         playground = mapIdx == PlaygroundIdx;
         int circuit = playground ? (builtFor >= 0 ? builtFor : 0) : mapIdx;
@@ -117,13 +125,17 @@ public partial class GameManager : MonoBehaviour
         {
             if (world != null) Destroy(world);
             track = Circuits.All[circuit].Build();
+            if (paced) yield return null;
             rubber = 0; marbles = 0; // a fresh, "green" track
             var wr = new System.Random(circuit * 7919 + System.DateTime.Now.DayOfYear);
             double ws = wr.NextDouble() * 6, wd = wr.NextDouble() * 2 * System.Math.PI; // steady breeze 0-6 m/s for this session
             windX = ws * System.Math.Cos(wd); windY = ws * System.Math.Sin(wd);
-            world = WorldBuilder.Build(track);
+            var wb = WorldBuilder.BuildSteps(track);
+            while (wb.MoveNext()) if (paced) yield return null;
+            world = WorldBuilder.Built;
             wallAt = Traffic.WallOffset(track);
             BuildLine();
+            if (paced) yield return null;
             BuildMiniMap();
             FreeWorldMeshCopies(world);
             if (skids != null) skids.Clear();
@@ -131,7 +143,11 @@ public partial class GameManager : MonoBehaviour
             // (Dec 18) the build's left-overs go now, at load time: static batching's source meshes (~46 MB on Monza Low),
             // the last world's meshes and textures, the build's garbage. Before, only a world built behind the start menu
             // had this (the loading page's purge); a session's own build kept them for the whole race.
-            if (unloadAfter && !ShotsNoUnload) Resources.UnloadUnusedAssets(); // (it collects garbage itself; not at start-up: the loading page purges then)
+            if (unloadAfter && !ShotsNoUnload) // (it collects garbage itself; not at start-up: the loading page purges then)
+            {
+                var op = Resources.UnloadUnusedAssets();
+                if (paced) while (!op.isDone) yield return null;
+            }
             bestLap = lastLap = null; lapNo = 1;
         }
         if (lineGo != null) lineGo.SetActive(showLine && !playground);
@@ -803,6 +819,7 @@ public partial class GameManager : MonoBehaviour
     {
         UiKit.Refresh();
         OnlineTick(); // a room's race: load it; after it, the room's page (GameManagerOnline.cs)
+        if (sessionLoad != null) { SessionLoadStep(); return; } // a session loading: its next piece, nothing else (StartSession)
         if (ui.LoadDue) { if (restoreJob != null) VideoRestore(); else StartSession(); } // (a race video's Resume loads its race's scene instead: GameManagerVideo.cs)
         Thermal.Tick(); // the phone's thermal state, clocks and refresh rate, read every 2 s (Thermal.cs): Auto frame rate, debug overlay
         DisplayModeTick(); // a 40 fps lock asks for the panel's 120 Hz mode, else 60 / 30 only (GameManagerPerf.cs)
@@ -1129,6 +1146,7 @@ public partial class GameManager : MonoBehaviour
     readonly DriverFeel feel = new DriverFeel(); // head / camera motion from the car's forces, steering wheel, shift lights (DriverFeel.cs)
     void LateUpdate()
     {
+        if (sessionLoad != null) return; // a session loading: the old car and the half-built circuit stay as they are
         if (StoryCamera()) return; // the career story film has the camera (StoryFilm.cs; menu / shot mode only)
         if (PreRaceCamera()) return; // the pre-race intro has the camera (PreRace.cs)
         if (FormCamera()) return; // a TV shot of the formation lap (GameManagerFormation.cs)
@@ -1498,7 +1516,16 @@ public partial class GameManager : MonoBehaviour
         if (online) OnlinePrepareSession(); else PrepareSession(); // weekend / championship: qualifying, circuit of the round, grid (Qualifying.cs); a room: its laps (GameManagerOnline.cs)
         if ((lineFor != classIdx || lineAero != AeroPct) && world != null) { Destroy(world); world = null; } // new class: rebuild with its racing line
         if (!online) WxSession(); // Random weather: this session's start (WeatherLive.cs)
-        LoadMap(); ApplyWeather(); // the menu may have changed the weather
+        sessionLoad = LoadMapSteps(true, true); // the circuit, a piece a frame under the loading page (SessionLoadStep)
+        SessionLoadStep();
+    }
+    System.Collections.IEnumerator sessionLoad;
+    // once a frame while a session loads (Update; nothing else of the game runs meanwhile)
+    void SessionLoadStep()
+    {
+        if (sessionLoad.MoveNext()) return;
+        sessionLoad = null;
+        ApplyWeather(); // the menu may have changed the weather
         if (raceLaps > 0 && !online) raceLaps = RaceDistanceLaps(raceLaps); // Settings > Race distance (GameManagerRaceControl.cs)
         menuOpen = false; ApplyScreenLock();
         trainOn = false; trainState = 0;

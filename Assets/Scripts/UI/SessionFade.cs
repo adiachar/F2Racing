@@ -17,6 +17,7 @@ public sealed class SessionFade : MonoBehaviour
     // the loading page (or black) now, dissolving from the third drawn frame on
     public static void Arm(MenuUI loading = null)
     {
+        if (DebugShots.Bake) { if (loading != null) RggLogo.Release(); return; } // bake shots (the guide's top-down maps) capture the first frames: no cover
         page = loading;
         if (inst == null)
         {
