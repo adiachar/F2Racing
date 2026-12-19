@@ -90,15 +90,22 @@ public class SectorVisibility : MonoBehaviour
         catch (System.Exception ex) { Debug.LogError("SectorVisibility: " + ex); sv.sets = null; ok = false; }
         if (ok)
         {
-            sw.Stop(); yield return null; sw.Start();
+            sw.Stop(); { WorldBuilder.LoadMark("SV"); yield return null; } sw.Start();
             try { sv.Collect(root); }
             catch (System.Exception ex) { Debug.LogError("SectorVisibility: " + ex); sv.sets = null; ok = false; }
         }
         if (ok)
         {
-            sw.Stop(); yield return null; sw.Start();
-            try { sv.BuildSets(); }
-            catch (System.Exception ex) { Debug.LogError("SectorVisibility: " + ex); sv.sets = null; }
+            sw.Stop(); { WorldBuilder.LoadMark("SV"); yield return null; } sw.Start();
+            var bs = sv.BuildSetsSteps();
+            while (true)
+            {
+                bool more;
+                try { more = bs.MoveNext(); }
+                catch (System.Exception ex) { Debug.LogError("SectorVisibility: " + ex); sv.sets = null; more = false; }
+                if (!more) break;
+                sw.Stop(); yield return null; sw.Start();
+            }
         }
         sv.enabled = true;
         sv.BuildMs = (float)sw.Elapsed.TotalMilliseconds;
@@ -335,8 +342,10 @@ public class SectorVisibility : MonoBehaviour
     // ---------------------------------------------------------------- 2. the view set of every sector
     float[] occ; int onx, onz; float ox0, oz0;
 
-    void BuildSets()
+    // (Dec 19, loading lag) in pieces: a pause every ~30 ms between sectors (the same sets in the same order)
+    System.Collections.IEnumerator BuildSetsSteps()
     {
+        var slice = System.Diagnostics.Stopwatch.StartNew();
         int N = t.N, n = Rs.Length;
         var isRoad = new bool[n]; for (int i = 0; i < n; i++) isRoad[i] = Rs[i].name == "Road";
         trackY = new float[N];
@@ -346,7 +355,7 @@ public class SectorVisibility : MonoBehaviour
         words = (n + 63) >> 6;
         sets = new ulong[Sectors * words];
         int xn = ExtraCount; xWords = (xn + 63) >> 6; xSets = xn > 0 ? new ulong[Sectors * xWords] : null;
-        BuildOccluder();
+        BuildOccluder(); WorldBuilder.LoadMark("SV"); yield return null; slice.Restart();
         int margin = Mathf.RoundToInt(AlongMargin / (float)t.ds);
         var prof = Occlusion ? new float[9 * Az * Steps] : null; var eyes = new Vector3[9];
         // the top face of every renderer's bounds, as points for the horizon test
@@ -420,6 +429,7 @@ public class SectorVisibility : MonoBehaviour
                 if (Occlusion && d > OccNear && !SeenFromAny(eyes, prof, tops, xStart[i], xStart[i + 1])) continue;
                 xSets[xw + (i >> 6)] |= 1UL << (i & 63);
             }
+            if (slice.Elapsed.TotalMilliseconds > 30.0) { WorldBuilder.LoadMark("SV"); yield return null; slice.Restart(); }
         }
         AvgSet = Sectors > 0 ? (int)(total / Sectors) : 0;
         occ = null;

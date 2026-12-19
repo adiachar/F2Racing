@@ -125,7 +125,7 @@ public partial class GameManager : MonoBehaviour
         {
             if (world != null) Destroy(world);
             track = Circuits.All[circuit].Build();
-            if (paced) yield return null;
+            if (paced) { WorldBuilder.LoadMark("GM"); yield return null; }
             rubber = 0; marbles = 0; // a fresh, "green" track
             var wr = new System.Random(circuit * 7919 + System.DateTime.Now.DayOfYear);
             double ws = wr.NextDouble() * 6, wd = wr.NextDouble() * 2 * System.Math.PI; // steady breeze 0-6 m/s for this session
@@ -135,7 +135,7 @@ public partial class GameManager : MonoBehaviour
             world = WorldBuilder.Built;
             wallAt = Traffic.WallOffset(track);
             BuildLine();
-            if (paced) yield return null;
+            if (paced) { WorldBuilder.LoadMark("GM"); yield return null; }
             BuildMiniMap();
             FreeWorldMeshCopies(world);
             if (skids != null) skids.Clear();
@@ -146,7 +146,7 @@ public partial class GameManager : MonoBehaviour
             if (unloadAfter && !ShotsNoUnload) // (it collects garbage itself; not at start-up: the loading page purges then)
             {
                 var op = Resources.UnloadUnusedAssets();
-                if (paced) while (!op.isDone) yield return null;
+                if (paced) while (!op.isDone) { WorldBuilder.LoadMark("GM"); yield return null; }
             }
             bestLap = lastLap = null; lapNo = 1;
         }
@@ -1551,7 +1551,7 @@ public partial class GameManager : MonoBehaviour
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         bool more = sessionLoad.MoveNext();
         double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-        Debug.Log("[load] piece " + sessionLoadPiece++ + ": " + ms.ToString("F0") + " ms, frame " + (Time.unscaledDeltaTime * 1000f).ToString("F0") + " ms");
+        Debug.Log("[load] piece " + sessionLoadPiece++ + ": " + ms.ToString("F0") + " ms at " + WorldBuilder.LoadFile + WorldBuilder.LoadLine + ", frame " + (Time.unscaledDeltaTime * 1000f).ToString("F0") + " ms");
         if (more) return;
         sessionLoadPiece = 0;
         sessionLoad = null;
