@@ -80,6 +80,7 @@ public partial class GameManager
         LayPush(LayDash, DashRect0); DrawWheel(speed); LayPop(); // the dash, moved / sized by the player's layout as a whole (HudEditor.cs)
         DrawErsButtons();
         DrawBanners();
+        DrawTyreWarn(); // worn / overheating tyres: a small warning at the top (Adi, Dec 19)
         DrawQualiCountdown(); // qualifying's flying start: 3, 2, 1, GO (Qualifying.cs)
         DrawTrainHud(); // practice: corner training pills and result (GameManagerTrain.cs)
         DrawCoachCard(); // practice: where the last lap lost time (GameManagerCoach.cs)
@@ -260,6 +261,39 @@ public partial class GameManager
         UiKit.Outline(r, SetCol[set], 999f, 1.1f);
         TF(r, SetLetter[set], UiKit.Bold, r.height / S(1) * 0.56f, SetCol[set], TextAnchor.MiddleCenter);
     }
+    // ---------------------------------------------------------------- tyre warning (Adi, Dec 19: new drivers may not read
+    // the dash's tyre boxes): a small pill at the top, between the running order and the buttons (never mid-screen).
+    // FINISHED (wear 90 %+, red) > OVERHEATING (the hotter axle 60 % of the window over its best, red) > WORN (wear 70 %+,
+    // amber). A state holds 2 s at least, so it never flickers; nothing is built per frame (constant strings).
+    int twState; float twSince = -9f;
+    static readonly string[] TwText = { "", "TYRES WORN  ·  BOX SOON", "TYRES TOO HOT  ·  SLOW DOWN", "TYRES GONE  ·  BOX NOW" }; // short, and what to do (Adi)
+    void DrawTyreWarn()
+    {
+        if (car == null || playground || form != null || replaying || menuOpen || hudEdit) return;
+        var cd = CompoundTable.Get(car.cfg.compound);
+        double tF = double.IsNaN(twFeelF) ? car.tyreTF : twFeelF, tR = double.IsNaN(twFeelR) ? car.tyreTR : twFeelR;
+        double hot = System.Math.Max((tF - cd.opt) / cd.window, (tR - cd.opt) / cd.window);
+        double wear = System.Math.Max(car.wearF, car.wearR);
+        if (shotTWarn >= 0) { wear = shotTWarn == 3 ? 0.95 : shotTWarn == 1 ? 0.75 : 0; hot = shotTWarn == 2 ? 1 : 0; }
+        int st = wear >= 0.9 ? 3 : hot >= 0.6 ? 2 : wear >= 0.7 ? 1 : 0;
+        float now = Time.unscaledTime;
+        if (st != twState && (now - twSince > 2f || st > twState)) { twState = st; twSince = now; }
+        if (twState == 0) return;
+        if (Event.current.type != EventType.Repaint) return;
+        string txt = TwText[twState]; bool red = twState >= 2;
+        float w = UiKit.Width(txt, UiKit.Bold, 7.4f) + S(34), h = S(20);
+        float gx0 = hudL + S(144), gx1 = ButtonsBox0.x - S(8);           // the gap between the running order and the buttons
+        float cx = gx1 - gx0 >= w ? (gx0 + gx1) * 0.5f : Screen.width * 0.5f, y = gx1 - gx0 >= w ? hudT + S(6) : hudT + S(40);
+        var r = new Rect(Mathf.Round(cx - w * 0.5f), Mathf.Round(y), Mathf.Round(w), h);
+        Color c = red ? HudRed : HudAmber;
+        float pulse = red ? 0.75f + 0.25f * Mathf.Sin(now * 6f) : 1f;
+        UiKit.Rect(r, new Color(0.03f, 0.035f, 0.05f, 0.82f), 999f);
+        UiKit.Outline(r, new Color(c.r, c.g, c.b, 0.9f * pulse), 999f, 1.1f);
+        UiKit.Glyph(new Rect(r.x + S(8), r.y + S(4), S(12), S(12)), warnGlyph < 0 ? (warnGlyph = UiKit.GlyphIndex("warn")) : warnGlyph, c);
+        TF(new Rect(r.x + S(24), r.y, r.width - S(30), h), txt, UiKit.Bold, 7.4f, Color.white, TextAnchor.MiddleLeft);
+    }
+    int warnGlyph = -1;
+
     // tyre temperature box: blue when cold, white in the window, red when hot (k = (T - opt) / window)
     static readonly Color HeatCold = new Color(0.25f, 0.55f, 1f), HeatOk = new Color(0.93f, 0.95f, 0.98f), HeatHot = new Color(1f, 0.2f, 0.16f);
     static Color TyreHeatCol(double k)
