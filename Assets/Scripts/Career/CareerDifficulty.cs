@@ -5,7 +5,7 @@
 //  * Quick race / weekend: the preset's damage. Career rounds: damage is always on (Visual on Easy / Medium, Full from
 //    Hard; Custom: the player's setting, at least Visual) — GameManager.DamageNow.
 //  * Career restarts: never in qualifying; in a race on Easy / Medium (Custom: "Career restarts"), not from Hard.
-//  * XP: Easy x0.8, Medium x1, Hard x1.25, Pro x1.5, Master x2; Custom from the rival level and the aids (0.6-2).
+//  * XP: Easy x0.8, Medium x1, Hard x1.25, Pro x1.5, Real x2; Custom from the rival level and the aids (0.6-2).
 // Saved in PlayerPrefs "difficulty" (default Custom: an existing player's settings are left as they are) and
 // "diffRestarts". GameManager applies a preset when Version changes (GameManagerSettings.SyncDifficulty).
 using UnityEngine;
@@ -13,9 +13,9 @@ using UnityEngine;
 public static class Difficulty
 {
     public const int Easy = 0, Medium = 1, Hard = 2, Pro = 3, Master = 4, Custom = 5;
-    public static readonly string[] Names = { "Easy", "Medium", "Hard", "Pro", "Master", "Custom" };
+    public static readonly string[] Names = { "Easy", "Medium", "Hard", "Pro", "Real", "Custom" };
 
-    // per preset, Easy..Master
+    // per preset, Easy..Real
     public static readonly int[] Ai = { 0, 1, 2, 3, 3 };              // GameManager.DiffNames: Easy, Medium, Hard, Real
     public static readonly int[] Damage = { 0, 1, 2, 2, 2 };          // quick race / weekend: 0 off, 1 visual only, 2 full
     public static readonly int[] Line = { 2, 2, 1, 0, 0 };            // RacingLineView: 0 off, 1 braking only, 2 full
