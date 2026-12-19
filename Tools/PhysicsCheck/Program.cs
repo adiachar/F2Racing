@@ -919,6 +919,45 @@ if (args.Length > 0 && args[0] == "deadtyre")
     return;
 }
 
+if (args.Length > 0 && args[0] == "thumbg")
+{
+    // Adi, Dec 19 ("in the easy mode the car is not turning"): lateral g and time to 90 % for a part thumb held at a steady
+    // speed: easy driving (grip mapping; EXP=2: PlayerSteer.EasyCurve, the game's) vs the raw lock (speedSens 0 / 0.25).
+    // Grip alone: a quarter thumb 0.32 g at 60 km/h against 0.83 g raw; with EasyCurve 0.69 g.
+    double EXP = double.Parse(Environment.GetEnvironmentVariable("EXP") ?? "2", CultureInfo.InvariantCulture);
+    foreach (int cls in new[] { 0, 2 })
+    foreach (double kmh in new[] { 60.0, 120.0, 200.0 })
+    {
+        string row = "";
+        foreach (int mode in new[] { 0, 1, 2 }) // 0 grip, 1 raw speedSens 0, 2 raw speedSens 0.25
+        {
+            row += mode == 0 ? " grip" : mode == 1 ? " | raw" : " | raw .25";
+            foreach (double th in new[] { 0.25, 0.5, 0.75, 1.0 })
+            {
+                var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.tc = TcMode.High; c.fuel = false;
+                c.steerSpeed = 30; c.steerReturn = 18; c.speedSens = mode == 2 ? 0.25 : 0;
+                var car = new FormulaCar(c) { vx = kmh / 3.6 }; car.standingStart = false;
+                car.gear = 1; while (car.gear < c.gearTopSpeeds.Length && kmh > c.gearTopSpeeds[car.gear - 1] * 0.85) car.gear++;
+                var hands = new PlayerSteer.Hands(); double t = 0, gSum = 0, n = 0, t90 = double.NaN; var gs = new List<double>();
+                for (; t < 3.0; t += H)
+                {
+                    double v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
+                    double thumb = Math.Min(1, t / 0.2) * th; double tm = EXP == 1 ? thumb : EXP == 2 ? PlayerSteer.EasyCurve(thumb) : Math.Sign(thumb) * (1 - Math.Pow(1 - Math.Abs(thumb), EXP));
+                    double s = mode == 0 ? PlayerSteer.Grip(car, tm, hands, H) : thumb;
+                    double thr = Math.Clamp(0.3 + (kmh / 3.6 - car.vx) * 0.5, 0, 1), brk = car.vx > kmh / 3.6 + 1 ? 0.3 : 0;
+                    car.Step(new CarInput(s, thr, brk), H);
+                    double g = Math.Abs(car.r * v) / 9.81; gs.Add(g);
+                    if (t > 2) { gSum += g; n++; }
+                }
+                double gss = gSum / n; for (int k = 0; k < gs.Count; k++) if (gs[k] >= 0.9 * gss) { t90 = k * H; break; }
+                row += $" {th:F2}:{gss:F2}g/{t90:F2}s";
+            }
+        }
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {kmh,3:F0}:{row}");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "easydrive")
 {
     // Adi, Dec 18: a new player (all assists High: TC, Steering assist, Braking assist; Steering at speed Off) who holds
@@ -936,7 +975,7 @@ if (args.Length > 0 && args[0] == "easydrive")
     double SLIDE = double.Parse(Environment.GetEnvironmentVariable("SLIDE") ?? "0", CultureInfo.InvariantCulture), CAP = double.Parse(Environment.GetEnvironmentVariable("CAP") ?? "0", CultureInfo.InvariantCulture);
     double EDT0 = double.Parse(Environment.GetEnvironmentVariable("EDT0") ?? "0", CultureInfo.InvariantCulture), SCURV = double.Parse(Environment.GetEnvironmentVariable("SCURV") ?? "0.004", CultureInfo.InvariantCulture), SBK = double.Parse(Environment.GetEnvironmentVariable("SBK") ?? "9", CultureInfo.InvariantCulture);
     double BK = double.Parse(Environment.GetEnvironmentVariable("BK") ?? (Environment.GetEnvironmentVariable("OLD") == "1" ? "1.02" : "0.90"), CultureInfo.InvariantCulture);
-    double BREL = double.Parse(Environment.GetEnvironmentVariable("BREL") ?? "0", CultureInfo.InvariantCulture); bool AST = Environment.GetEnvironmentVariable("AST") != "0"; bool EASYGAS = Environment.GetEnvironmentVariable("OLD") != "1"; double BUP = double.Parse(Environment.GetEnvironmentVariable("BUP") ?? "0", CultureInfo.InvariantCulture), BDN = double.Parse(Environment.GetEnvironmentVariable("BDN") ?? "4", CultureInfo.InvariantCulture); bool LIM = Environment.GetEnvironmentVariable("LIM") != "0"; bool SMOOTH = Environment.GetEnvironmentVariable("OLD") != "1" && Environment.GetEnvironmentVariable("SMOOTH") != "0";
+    double BREL = double.Parse(Environment.GetEnvironmentVariable("BREL") ?? "0", CultureInfo.InvariantCulture); bool AST = Environment.GetEnvironmentVariable("AST") != "0"; bool EASYGAS = Environment.GetEnvironmentVariable("OLD") != "1"; double BUP = double.Parse(Environment.GetEnvironmentVariable("BUP") ?? "0", CultureInfo.InvariantCulture), BDN = double.Parse(Environment.GetEnvironmentVariable("BDN") ?? "4", CultureInfo.InvariantCulture); bool ECURVE = Environment.GetEnvironmentVariable("ECURVE") != "0"; bool LIM = Environment.GetEnvironmentVariable("LIM") != "0"; bool SMOOTH = Environment.GetEnvironmentVariable("OLD") != "1" && Environment.GetEnvironmentVariable("SMOOTH") != "0";
     bool useGrip = Environment.GetEnvironmentVariable("GRIP") != "0", useBrake = Environment.GetEnvironmentVariable("BRAKE") != "0";
     string[] ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monza,suzuka,monaco,hungaroring,spa").Split(',');
     foreach (int cls in (Environment.GetEnvironmentVariable("CLS") ?? "0,1,2").Split(',').Select(int.Parse))
@@ -1001,7 +1040,7 @@ if (args.Length > 0 && args[0] == "easydrive")
                     {
                         double mid = 0.5 * (lo + hi);
                         tmp.slow = hands.slow; tmp.heldL = hands.heldL; tmp.heldR = hands.heldR; tmp.heldA = hands.heldA; tmp.hold = hands.hold; tmp.cs = hands.cs; tmp.sPrev = hands.sPrev; tmp.side = hands.side;
-                        if (-PlayerSteer.Grip(car, mid, tmp, H) * full > want) lo = mid; else hi = mid;
+                        if (-PlayerSteer.Grip(car, ECURVE ? PlayerSteer.EasyCurve(mid) : mid, tmp, H) * full > want) lo = mid; else hi = mid;
                     }
                     thumb = 0.5 * (lo + hi);
                 }
@@ -1042,7 +1081,7 @@ if (args.Length > 0 && args[0] == "easydrive")
                 else { if (gOut < gasExt) gasExt = gOut; else if (gOut > gasExt + 0.15) { gasRev++; gasDir = 1; gasExt = gOut; } }
                 inp = new CarInput(stIn, gOut, pedalB);
             }
-            double s = useGrip ? PlayerSteer.Grip(car, inp.steer, hands, H) : inp.steer;
+            double s = useGrip ? PlayerSteer.Grip(car, ECURVE ? PlayerSteer.EasyCurve(inp.steer) : inp.steer, hands, H) : inp.steer;
             WheelContact.Update(t, line, car, idx, nr.lateral, 1);
             if (Environment.GetEnvironmentVariable("EDDBG") == "1" && ((int)(tt / H)) % 24 == 0 && tt > EDT0 && tt < EDT0 + 3) Console.WriteLine($"    t {tt:F1} v {v * 3.6:F0} lat {nr.lateral:F1} line {line.off[idx]:F1} beta {beta0 * 57.3:F0} in {inp.steer:F2} s {s:F2} thr {inp.throttle:F2} brk {inp.brake:F2} line v {line.speed[idx] * 3.6:F0} gL {-PlayerSteer.Grip(car, -1) * c.maxLockDeg:F1} gR {-PlayerSteer.Grip(car, 1) * c.maxLockDeg:F1} delta {car.delta * 57.3:F1} r {car.r * 57.3:F1}");
             if (drsZ != null && drsZ[idx] && laps >= 1) { zT += H; if (inp.throttle <= 0.9) zLow += H; if (car.aeroX > 0.5) zOpen += H; if (v > line.speed[idx] * BK - 1) zCap += H; }

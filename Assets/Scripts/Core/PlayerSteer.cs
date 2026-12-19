@@ -122,6 +122,16 @@ public static class PlayerSteer
         return outS;
     }
 
+    // Easy driving's thumb curve, before Grip (Adi, Dec 19: "in the easy mode the car is not turning, like the sensitivity
+    // is very low"): the grip mapping spreads the whole thumb over the fronts' slip range, so a quarter thumb at 60 km/h
+    // turned the car at 0.32 g against 0.83 g with the raw lock (half thumb 0.85 against 1.62 g). 1 - (1 - |s|)^2: a
+    // quarter thumb is 44 %, half 75 %; full is still the fronts' peak grip, so no more overdriving (PhysicsCheck thumbg).
+    public static double EasyCurve(double s)
+    {
+        double m = Math.Abs(s); if (m > 1) m = 1;
+        double k = 1 - m; return Math.Sign(s) * (1 - k * k);
+    }
+
     // where the magic formula peaks (B x alpha), for this tyre shape; the same search as FormulaCar.PeakBa, cached
     static double keyC = double.NaN, keyE = double.NaN, peak = 1;
     public static double PeakBa(CarConfig c)
