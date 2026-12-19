@@ -3452,7 +3452,7 @@ public static partial class RealWorld
         // (Dec 19, Adi: more far trees, but at zero cost: the budget is in TRIANGLES, the old strips' count x 10 (9 crown
         // points), and the far strips are cheaper (fewer crown points with distance), so ~2-3x the strips for the same
         // triangles in the same draw call, on every graphics level)
-        int cap = cap0 * 4, triCap = cap0 * 5; // (Dec 19 measured: x10 drew ~1.5x and x6.5 up to 1.38x the old far-tree triangles per view, as every strip kept is one the lap sees)
+        int cap = cap0 * 4, triCap = cap0 * 9 / 2; // (Dec 19 measured: x10 drew ~1.5x and x6.5 up to 1.38x the old far-tree triangles per view (x4.5: room for the Dec 19 trackside pieces), as every strip kept is one the lap sees)
         float ch = CanopyHeight(), cx = (bbX0 + bbX1) * 0.5f, cz = (bbZ0 + bbZ1) * 0.5f, keep = Mathf.Min(1f, 1.25f * B / 16f);
         var rnd = new System.Random(41); var cand = new List<FCand>();
         const float L = 8f;

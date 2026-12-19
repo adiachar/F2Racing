@@ -2841,8 +2841,9 @@ public static class Trackside
                 int units = 0, zn = zoneNo++;
                 for (int u = 0; u < 6 && units < (high ? 3 : 2); u++)
                 {
-                    int kind = (zn + u) % 4; // 0 toilets, 1 food truck, 2 gazebos (High), 3 campers' pitch (Adi, Dec 19)
+                    int kind = (zn + u) % 3; // 0 toilets, 1 food truck, 2 gazebos (High) or, every other zone, a campers' pitch
                     if (kind == 2 && !high) continue;
+                    if (kind == 2 && (zn & 1) == 1) kind = 3; // (Adi, Dec 19: campers and tents; fewer triangles than the gazebos)
                     int span = lastJ - firstJ; if (span < 4) break;
                     int i = W(apex + firstJ + Mathf.RoundToInt(span * (0.15f + 0.7f * Rand(zn * 7 + u, 130))));
                     var p = t.pts[i]; Vector3 T = Tan(p), D = Nrm(p) * sg, up = Vector3.up;
