@@ -1762,19 +1762,19 @@ public partial class GameManager
         // The grid's drivers are listed by initial (AiDriver.DriverProfile.Grid, Season); their first names, made up here
         static readonly string[] FullNames = {
             "K. Arden", "Kai Arden", "M. Voss", "Marcel Voss", "L. Hartwell", "Liam Hartwell", "N. Lindqvist", "Nils Lindqvist",
-            "G. Rowe", "Gideon Rowe", "O. Pascoe", "Owen Pascoe", "I. Haddad", "Idris Haddad", "C. Salazar-Rey", "Cristian Salazar-Rey",
+            "G. Rowe", "Gideon Rowe", "O. Pascoe", "Owen Pascoe", "I. Haddad", "Idris Haddad", "C. Salazar-Rey", "Cristian Salazar",
             "A. Albrecht", "Anton Albrecht", "F. Alvaro", "Facundo Alvaro", "P. Garnier", "Paul Garnier", "N. Holz", "Niklas Holz",
             "E. Okafor", "Emeka Okafor", "Y. Tanaka", "Yuto Tanaka", "O. Bergman", "Oskar Bergman", "G. Bastos", "Gabriel Bastos",
             "F. Colombo", "Fabio Colombo", "A. Lindahl", "Axel Lindahl", "S. Paredes", "Santiago Paredes", "V. Bergstrom", "Viggo Bergstrom",
             "L. Strand", "Lukas Strand", "N. Raske", "Nico Raske", "V. Raske", "Viktor Raske", "J. Varenne", "Julien Varenne" }; // (Varenne: the quick race's team-mate, GameManagerMate.cs)
-        static string FullName(string n)
+        internal static string FullName(string n)
         {
             for (int i = 0; i + 1 < FullNames.Length; i += 2) if (FullNames[i] == n) return FullNames[i + 1];
             return n ?? "";
         }
         const float TagSz = 9.5f;
         // a tag shows the driver's name only, 16 characters at most: "First Last"; longer: "F. Last"; still longer: cut
-        static string TagName(string n)
+        internal static string TagName(string n)
         {
             n = (n ?? "").Trim();
             if (n.Length <= 16) return n;
