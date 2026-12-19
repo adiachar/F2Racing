@@ -102,7 +102,7 @@ float _F2RoadNear;       // global (RoadSurface.cs): extra metres of close-up de
 float _HalfWidth;
 float4 _Grid, _SunDir;
 float4 _Loops;           // x: timing-loop pitch (m), y / z: the sector ends (m along), w: 1 on a street circuit (grates, covers)
-float4 _Look;            // per circuit (WorldBuilder.RoadLook): gains of x fine grain, y metre clusters, z long drifts, w mottle (0.6, 0.45, 0.14, 0.06 = the standard road)
+float4 _Look;            // per circuit (WorldBuilder.RoadLook): x fine-grain gain, y metre-cluster gain (0.6 / 0.45 = the standard road)
 float4 _Wear;            // per circuit (WorldBuilder): x repair patches, y rubber, z sealed cracks, w off-line dust (0..1)
 float _Wet; // global (Weather.cs: 0, 0.5 or 1; float: it is compared, below)
 float _F2EnvOn; UNITY_DECLARE_TEXCUBE(_F2EnvCube); // global (CarEnv.cs): the wet mirror's one read (HQ, wet only)
@@ -341,7 +341,7 @@ fixed4 frag (v2f i) : SV_Target
 
     // ---- asphalt tone: long drifts (macro R), slow mottle (G), darker resurfaced areas (B and the section patches),
     // section shades, and the fine grain near the car
-    half tone = (1.0 + (half)_Look.z * (drift - 0.5)) * (1.0 + (half)_Look.w * (blotch - 0.5)) * (1.0 - 0.08 * patch); // (standard road: 0.14, 0.06)
+    half tone = (0.93 + 0.14 * drift) * (0.97 + 0.06 * blotch) * (1.0 - 0.08 * patch);
     tone *= 1.0 + 0.08 * (half)(secShade - 0.5);
     tone *= 1.0 + patchK * inPatch;
 #ifdef ROAD_HQ
