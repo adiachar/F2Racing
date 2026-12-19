@@ -15,6 +15,8 @@
 //   class    F1 | F2 | F3                                                 default F1
 //   kmh      player speed shown (wheels / spray only: physics is frozen)  default 0
 //   haloback halo cam "helmet in view" setting, 0-100                        default the saved setting
+//   lunge    cs:cn:cd:hs:hn:hd the brake lunge at full braking (DriverFeel): cockpit forward m, nod deg, drop m, then
+//            the halo cam's (film=brake previews; e.g. the old tuning 0.03:1.3:0:0.012:0.8:0)  default the game's
 //   halocockpit  "Halo in cockpit": 0 = Hide (the centre post), 1 = Show (not saved)  default the saved setting
 //   hud      1 = draw the race HUD                                        default 0 (clean frames)
 //   map      both | radar | full | off: the Map setting for this run (radar + full map, ...; not saved; needs hud=1)  default the saved setting
@@ -502,6 +504,13 @@ public class DebugShots : MonoBehaviour
         float settle = Mathf.Max(0f, GetF(q, "settle", 1f)), warm = Mathf.Max(0f, GetF(q, "warm", 3f)), hold = Mathf.Max(0f, GetF(q, "hold", 1.5f));
         float ackTimeout = Mathf.Max(1f, GetF(q, "acktimeout", 300f)), kmh = Mathf.Max(0f, GetF(q, "kmh", 0f));
         gm.haloBackPct = Mathf.Clamp(GetF(q, "haloback", gm.haloBackPct), 0f, 100f); // halo cam "helmet in view" (0-100)
+        var lg = Get(q, "lunge", "").Split(':'); // lunge=cs:cn:cd:hs:hn:hd: the brake lunge's cockpit / halo forward (m), nod (deg), drop (m) (DriverFeel)
+        if (lg.Length == 6)
+        {
+            float[] lv = new float[6]; bool lok = true;
+            for (int li = 0; li < 6; li++) lok &= float.TryParse(lg[li], NumberStyles.Float, CultureInfo.InvariantCulture, out lv[li]);
+            if (lok) { DriverFeel.LungeSurge = lv[0]; DriverFeel.LungeNod = lv[1]; DriverFeel.LungeDrop = lv[2]; DriverFeel.LungeHaloSurge = lv[3]; DriverFeel.LungeHaloNod = lv[4]; DriverFeel.LungeHaloDrop = lv[5]; }
+        }
         gm.haloInCockpit = GetInt(q, "halocockpit", gm.haloInCockpit ? 1 : 0) != 0; // "Halo in cockpit" (not saved)
         bool ack = Get(q, "ack", "0") == "1";
         int drSet = GetInt(q, "dr", -1); if (drSet >= 0) MenuProfile.SetDr(drSet); // driver rating before the shots (DriverRating.cs)
