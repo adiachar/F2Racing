@@ -292,7 +292,7 @@ public partial class GameManager
     float assistCs;                                         // the correction now (eased)
     float AssistSteer(float steer, float dt)
     {
-        if (steerAssist == 0 || car == null || car.reverse || car.cfg.tc == TcMode.Off) { assistCs = 0; return steer; }
+        if (steerAssist == 0 || car == null || car.reverse || CarTc == TcMode.Off) { assistCs = 0; return steer; }
         float v = (float)System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
         float target = 0;
         if (v >= 8f)
@@ -312,7 +312,7 @@ public partial class GameManager
     // turn-in). Without it full lock at 200 km/h put the fronts at 3.25x their peak slip, a 15 % thumb was already the
     // car's grip, the yaw overshot 126 % on a quick turn-in and full thumb spun the car at 250-300 km/h; with it full thumb
     // is the peak grip, 25 % overshoot, no spin (Tools/PhysicsCheck steergrip / turnin). Any of the three lower = the raw lock.
-    bool EasyDrive => steerAssist == 2 && brakeAssist == 2 && car != null && car.cfg.tc == TcMode.High;
+    bool EasyDrive => steerAssist == 2 && brakeAssist == 2 && car != null && CarTc == TcMode.High;
     bool AssistGrip => EasyDrive && car.cfg.speedSens <= 0;
 
     // braking assist: the racing line knows how fast the car can be at every point of the lap (braking zones
@@ -392,7 +392,7 @@ public partial class GameManager
         var con = new SettingsUI.Tab("CONTROLS");
         con.Choice("Steering", "Drag a thumb on the left of the screen, tilt the phone, turn an F1 wheel with your thumb on its side, or hold the left and right arrows.", new[] { "Drag", "Tilt", "Wheel", "Arrows" }, 0,
             () => tilt ? 1 : wheelSteer ? 2 : arrowSteer ? 3 : 0, v => { tilt = v == 1; wheelSteer = v == 2; arrowSteer = v == 3; ArrowRelease(); tiltCenter = 0; ApplyScreenLock(); }).OptionIcons("drag", "tilt", "steer", "swap");
-        con.Button("Customize HUD", "Move and resize the touch controls: steering wheel or arrows, pedals, BOOST, OVERTAKE, LOOK BACK and the dash.", () => "OPEN", HudEditOpen)
+        con.Button("Customize HUD", "Move and resize everything on the race screen: steering, pedals, BOOST, OVERTAKE, LOOK BACK, the dash, the race card, the running order, the buttons, the radar and the map.", () => "OPEN", HudEditOpen)
             .LockedWhen(() => online ? "Not in an online race." : !InRace || car == null || track == null ? "Open it in a race: pause, then Settings." : null).Icon("sliders");
         con.Slider("Steering sensitivity", "How far the wheel turns for the same drag or tilt.", 10, 100, 5, 90, () => steerGainPct, v => steerGainPct = v, Pct);
         con.Slider("Steering curve", "1.0 is linear. Higher = finer control near the centre, same full lock.", 1f, 2.5f, 0.05f, 1f, () => steerCurve, v => steerCurve = v, v => v.ToString("0.00"));

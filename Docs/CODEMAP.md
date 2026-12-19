@@ -73,6 +73,7 @@ the game loop: GameManager (a partial class; its other parts live with their fea
 - `LoadCache.cs` (62) load time: results of slow, pure-math generation steps kept on disk between runs
 - `ParInit.cs` (16) turn off parallel loops on WebGL (no worker threads; Parallel.For can hang the page) before anything loads.
 - `PlayerThrottle.cs` (41) the player's throttle from the pedal to the physics: every game-side change to it in one place.
+- `LaunchControl.cs` (60) the player's race start: the revs held at lights out set the launch (in the band clean, over it wheelspin, under it a bog); pure C#, PhysicsCheck launchctl.
 - `PlayerSteer.cs` (71) Steering at speed "Match grip": the player's steering scaled so a full input puts the front tyres at their peak grip (pure C#, PhysicsCheck steergrip).
 - `SteerFilter.cs` (64) turns the steering input, read once per rendered frame, into a smooth signal for the 240 Hz physics.
 - `Thermal.cs` (440) what the phone itself says about heat and clocks, read every 2 s (never per frame). Used by the Auto
@@ -229,7 +230,7 @@ every screen: UiKit, menus, settings, career pages, race HUD and maps
 - `SettingsUI.cs` (391) the tabbed settings screen, drawn with IMGUI from GameManager.OnGUI (in a race = paused, and
 - `UiKit.cs` (593) the shared drawing kit of every screen, drawn with IMGUI. Two looks, one kit:
 
-## World/ (28 files, 17,646 lines)
+## World/ (31 files, 21,959 lines)
 the circuit and its surroundings, built at load: road, trackside, real-world buildings and land, textures, light bake, LOD and visibility
 
 - `BakeTint.cs` (36) per-vertex colour detail (ambient occlusion at wall bases, dirt near impacts, crowd and tree variety)
@@ -250,6 +251,7 @@ the circuit and its surroundings, built at load: road, trackside, real-world bui
 - `RacingLineView.cs` (278) the racing-line guide on the road (GRID Autosport style): chevrons along the optimal line
 - `RealWorld.cs` (4000) the real surroundings of a circuit, built from Resources/World/<Name>.bytes (WorldData.cs: buildings,
 - `RealWorldAerial.cs` (788) the look from the air, part of RealWorld (partial class): the land colour map's per-circuit Style knobs, roof prints, gardens, field colours, canopy crowns in the woods, Suzuka's rice paddies, scrub, print shadows, lanes and yards, sun-lit crowns, the countryside knobs (tramlines, hedgerows, mow stripes, pasture tones, painted car parks, circuit lawns), Copses (the open-land trees and lone bushes slid into copses inside their own meshes), treetops under the planted trees (treeDiscs), shot-only tuning knobs (load time only)
+- `RealWorldHills.cs` (140) the empty grass banks beside the track (part of RealWorld): a floodlight mast on the crest and a clump of trees on the top; masts only in blocks that already have a building mesh (no draw call), none on Low; shots hills=0
 - `RibbonLod.cs` (521) a far LOD for the circuit's own ribbons: the road (with its kerbs), the verges, the gravel traps, the
 - `RoadShadow.cs` (570) a sharp sun-shadow mask for the road and kerbs, made once when the track loads (no per-frame cost).
 - `RoadSurface.cs` (63) keeps Road.shader in step with the graphics level, without touching GameManager.

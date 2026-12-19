@@ -2550,6 +2550,72 @@ if (args.Length > 0 && args[0] == "standstill")
 // input at all. A car must not move: prints the worst roll (cm), whether reverse got selected, the slope.
 // (2) Launch: from rest (grid clutch ramp and a plain stop) and from a rolling stop, full and part throttle: speed
 // and the drive force over time, so a dead gap ("power drops, then kicks in") shows as a dip in the acceleration.
+if (args.Length > 0 && args[0] == "launchctl")
+{
+    // Adi, Dec 19: the revs held on the grid set the launch (LaunchControl.cs). Each car, TC level and easy driving: the
+    // revs held at lights out, then the pedal floored (PEDAL=x: held at x). Distance after 3 s (m) and time to 100 km/h;
+    // the band's launch must be the best, over it wheelspin, under it a bog, gentler with TC and easy.
+    double LR = 0.35; float PED = float.Parse(Environment.GetEnvironmentVariable("PEDAL") ?? "1", CultureInfo.InvariantCulture);
+    bool ok = true;
+    foreach (int cls in new[] { 0, 1, 2 })
+    foreach (int mode in new[] { 0, 1, 2, 3 })
+    {
+        var tc = mode == 0 ? TcMode.Off : mode == 1 ? TcMode.Low : TcMode.High; bool easy = mode == 3;
+        var sb = new System.Text.StringBuilder(); double best = 0, bestIn = 0, worstOut = 99;
+        float h = LaunchControl.Half(tc, easy);
+        foreach (float r in new[] { 0.2f, 0.4f, 0.55f, LaunchControl.Mid - h * 0.5f, LaunchControl.Mid, LaunchControl.Mid + h * 0.5f, 0.9f, 1.0f })
+        {
+            var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.tc = tc; c.fuel = false;
+            var car = new FormulaCar(c); double t = 0, t100 = double.NaN, d3 = 0;
+            var st = LaunchControl.Begin(r, tc, easy);
+            while (t < 6)
+            {
+                float thr = LaunchControl.Throttle(st, (float)t, PED, out bool off);
+                car.cfg.tc = off ? TcMode.Off : tc;
+                double cl = t >= LR ? 1 : t / LR;
+                car.Step(new CarInput(0, thr * cl, 0), H); t += H;
+                if (t <= 3) d3 = car.x;
+                if (double.IsNaN(t100) && car.vx >= 100 / 3.6) t100 = t;
+            }
+            bool inBand = Math.Abs(r - LaunchControl.Mid) <= h;
+            if (inBand) bestIn = Math.Max(bestIn, d3); else worstOut = Math.Min(worstOut, 0); best = Math.Max(best, d3);
+            sb.Append($" {r:F2}{(inBand ? "*" : " ")}{d3,5:F1}m {t100:F2}s |");
+        }
+        if (tc != TcMode.Off && bestIn < best - 0.05) ok = false; // TC Off: the pedal after lights out is the player's (the physics' own wheelspin decides)
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {(easy ? "Easy   " : "TC " + tc),-7}{sb}");
+    }
+    Console.WriteLine(ok ? "launchctl: PASS (with TC Low / High and easy driving the band's launch is the best)" : "launchctl: FAIL (a launch outside the band beat the band)");
+    return;
+}
+
+if (args.Length > 0 && args[0] == "launchband")
+{
+    // Adi, Dec 19 (launch control): a standing start, the throttle held at u from lights out (the game's launch clutch
+    // ramp, 0.35 s). Time to 100 km/h and distance after 3 s for each car and TC level: where is the best launch?
+    double LR = 0.35;
+    foreach (int cls in new[] { 0, 1, 2 })
+    foreach (var tc in new[] { TcMode.Off, TcMode.Low, TcMode.High })
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (double u in new[] { 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0 })
+        {
+            var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.tc = tc; c.fuel = false;
+            var car = new FormulaCar(c); double t = 0, t100 = double.NaN, d3 = 0, maxK = 0;
+            while (t < 6)
+            {
+                double cl = t >= LR ? 1 : t / LR;
+                car.Step(new CarInput(0, u * cl, 0), H); t += H;
+                if (t <= 3) d3 = car.x;
+                if (double.IsNaN(t100) && car.vx >= 100 / 3.6) t100 = t;
+                if (t < 2 && car.vx > 1) maxK = Math.Max(maxK, (car.wR * c.wheelRadius - car.vx) / Math.Max(car.vx, 1));
+            }
+            sb.Append($" {u:F1}: {t100:F2}s {d3:F1}m k{maxK:F2} |");
+        }
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} TC {tc,-4}{sb}");
+    }
+    return;
+}
+
 if (args.Length > 0 && args[0] == "start")
 {
     var inv = CultureInfo.InvariantCulture;

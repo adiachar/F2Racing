@@ -1602,7 +1602,7 @@ public partial class GameManager : MonoBehaviour
         DrawQualiHud(); // qualifying clock and live timing (Qualifying.cs)
         float speed = (float)System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
 
-        DrawTopButtons();
+        LayPush(LayButtons, ButtonsBox0); DrawTopButtons(); LayPop(); // moved / sized by the player's layout (HudEditor.cs)
         if (!menuOpen && !playground && (surface == 2 || hitT > 0))
         {
             var bt = new Rect(Mathf.Round(Screen.width * 0.5f - S(72)), Screen.height * 0.5f, S(144), S(32));
