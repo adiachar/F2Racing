@@ -79,6 +79,7 @@ inline half3 F2GradeAdd(half3 c) { return c * _GradeTint.rgb * min(_GradeExposur
 float4 _F2HazeSun;
 half4  _F2HazeCol;
 float4 _F2HazeP;
+float  _F2FilmAir; // story films: a near air (Sky.FilmAir; 0 = off)
 float  _F2HazeAlt; // camera height over the ground under it (Sky.LateUpdate; 0 = not set)
 
 #if defined(FOG_LINEAR) || defined(FOG_EXP) || defined(FOG_EXP2)
@@ -98,6 +99,7 @@ float4 F2Haze(float4 clip)
     // and fog thin out with the camera's height, so the map below stays visible (Adi, Dec 19: "the whole map was white")
     float thin = exp2(-max(alt - 6.0, 0.0) / 30.0);
     amt *= 0.35 + 0.65 * thin;
+    amt += _F2FilmAir * (1.0 - exp2(-d / 60.0));          // (0 outside the story films)
     keep = 1.0 - (1.0 - keep) * (0.4 + 0.6 * thin);
     return float4(lerp(unity_FogColor.rgb, _F2HazeCol.rgb, s), keep * (1.0 - saturate(amt)));
 }
