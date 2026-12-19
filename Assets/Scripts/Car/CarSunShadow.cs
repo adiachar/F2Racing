@@ -44,7 +44,7 @@ public sealed class CarSunShadow : MonoBehaviour
         BlobSunId = Shader.PropertyToID("_BlobSun"), SoftTexId = Shader.PropertyToID("_SoftTex"),
         SoftRectId = Shader.PropertyToID("_SoftRect"), SoftPId = Shader.PropertyToID("_SoftP"), SoftKId = Shader.PropertyToID("_SoftK"),
         WSunId = Shader.PropertyToID("_SoftWSun"), WMapId = Shader.PropertyToID("_SoftWMap"), WPId = Shader.PropertyToID("_SoftWP"),
-        TrkId = Shader.PropertyToID("_SoftTrk"), TrkBId = Shader.PropertyToID("_SoftTrkB");
+        TrkId = Shader.PropertyToID("_SoftTrk"), TrkBId = Shader.PropertyToID("_SoftTrkB"), KerbId = Shader.PropertyToID("_SoftKerb");
 
     // ---- shared
     static Material writer; static bool writerTried; static Mesh mesh; static Bounds meshB;
@@ -159,7 +159,7 @@ public sealed class CarSunShadow : MonoBehaviour
         var t = RoadShadow.MaskTrack;
         if (t == null || RoadShadow.Mask == null)
         {
-            if (trkSet != -1 && blob != null) { blob.GetPropertyBlock(bpb); bpb.SetVector(TrkId, Vector4.zero); blob.SetPropertyBlock(bpb); trkSet = -1; }
+            if (trkSet != -1 && blob != null) { blob.GetPropertyBlock(bpb); bpb.SetVector(TrkId, Vector4.zero); bpb.SetFloat(KerbId, 0f); blob.SetPropertyBlock(bpb); trkSet = -1; }
             return false;
         }
         int N = t.N;
@@ -183,10 +183,34 @@ public sealed class CarSunShadow : MonoBehaviour
             blob.GetPropertyBlock(bpb);
             bpb.SetVector(TrkId, new Vector4((float)p.x, (float)p.y, (float)(trkI * t.ds), 1f));
             bpb.SetVector(TrkBId, new Vector4((float)p.tx, (float)p.ty, (float)p.nx, (float)p.ny));
+            bpb.SetFloat(KerbId, KerbTop(t, trkI, (cp.x - (float)p.x) * (float)p.nx + (cp.z - (float)p.y) * (float)p.ny));
             blob.SetPropertyBlock(bpb);
             trkSet = trkI;
         }
         return true;
+    }
+
+    // Kerbs under the quad (Adi, Dec 19: "no shadow of the car on the kerb"): the quad lies on the road plane and the
+    // kerbs stand 4-14 cm above it, so the kerb hid the shade. CarBlob.shader draws the quad as if raised this high
+    // (depth only: the same pixels). 0 where no kerb is within the quad's reach (the road and the run-off: as before).
+    // The highest top of a kerb within ~6 m along and 2.6 m across of the car: flat / rounded kerb ~10 cm, + a raised
+    // kerb's lift (Track.KerbLift), a sausage behind it 14 cm. Set only when the car passes a track point.
+    static float KerbTop(Track t, int i, float lat)
+    {
+        if (t.kerbL == null) return 0f;
+        double hw = t.HalfWidth(i), reach = System.Math.Abs(lat) + 2.6;
+        if (reach <= hw) return 0f;
+        bool left = lat > 0f; float top = 0f; int N = t.N;
+        for (int k = -3; k <= 3; k++)
+        {
+            int j = ((i + k) % N + N) % N;
+            float kw = left ? t.kerbL[j] : t.kerbR[j];
+            if (kw <= 0f) continue;
+            float h = 0.10f + (t.raiseL != null ? (float)Track.KerbRise * (left ? t.raiseL[j] : t.raiseR[j]) : 0f);
+            if (t.sausL != null && (left ? t.sausL[j] : t.sausR[j]) != 0 && reach > hw + kw + Track.SausIn) h = 0.15f;
+            if (h > top) top = h;
+        }
+        return top;
     }
 
     static float D2(Track t, int k, Vector3 cp) { var p = t.pts[(k % t.N + t.N) % t.N]; float dx = (float)p.x - cp.x, dz = (float)p.y - cp.z; return dx * dx + dz * dz; }
