@@ -3448,7 +3448,7 @@ public static partial class RealWorld
         if (street) { if (!NoHillTrees) HillTrees(); return; } // (a street circuit: no wood edges facing it; its hills instead)
         if (gEff == null) return;
         float from = FarFrom, to = Mathf.Min(RenderSettings.fogEndDistance * 1.02f, gfx <= 1 ? 1500f : 2300f);
-        int cap = (int)((gfx <= 1 ? 800 : gfx == 2 ? 1400 : gfx == 3 ? 2200 : 3000) * sty.farShare);
+        int cap = (int)((gfx <= 1 ? 800 : gfx == 2 ? 1400 : gfx == 3 ? 2200 : 3000) * sty.farShare * FarCapK);
         float ch = CanopyHeight(), cx = (bbX0 + bbX1) * 0.5f, cz = (bbZ0 + bbZ1) * 0.5f, keep = Mathf.Min(1f, 1.25f * B / 16f);
         var rnd = new System.Random(41); var cand = new List<FCand>();
         const float L = 8f;
@@ -3532,6 +3532,7 @@ public static partial class RealWorld
     // ground) took a share of the cap and showed nothing, while the open far land stayed bare. 24 eyes round the lap, a
     // car's height up; a ray is blocked where the ground rises over it (samples every ~50 m, the
     // last 30 m before the strip left out: its own edge). Load time only.
+    public static float FarCapK = 1f; // (shot param farcap=: the far strips' budget x, A/B)
     public static bool FarCopses = true, FarSeenOnly = true; public static int FarHidden, FarCopseN;
     const int FarNE = 24; static readonly float[] fex = new float[FarNE], fey = new float[FarNE], fez = new float[FarNE];
     static float farTo;
