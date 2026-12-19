@@ -1170,7 +1170,7 @@ public static partial class RealWorld
         bufs.Clear();
         AerialSun(root); // (RealWorldAerial: the painted hedgerow trees' shadows fall away from the scene's sun)
         LawnPrep();      // (the circuit's own grounds: Trees, LandTexture)
-        sw.Stop(); yield return null; sw.Start();
+        sw.Stop(); { WorldBuilder.LoadMark("RW"); yield return null; } sw.Start();
         // the tree atlas before any card: the cards' trimmed outlines come from it (EnvTex.Outline); tints as reviewed
         // (Environment.FixedTintRef)
         EnvTex.Foliage(); Environment.FixedTintRef = HasVegetation;
@@ -1179,7 +1179,7 @@ public static partial class RealWorld
         // one stage a frame (Dec 19: each stage its own piece; the land map and the meshes in ~30 ms slices)
         for (int k = 0; k < 14 && !failed; k++)
         {
-            sw.Stop(); stage.Stop(); yield return null; sw.Start(); stage.Start();
+            sw.Stop(); stage.Stop(); { WorldBuilder.LoadMark("RW"); yield return null; } sw.Start(); stage.Start();
             System.Collections.IEnumerator sub = null;
             try
             {
@@ -3698,7 +3698,7 @@ public static partial class RealWorld
         int unx = 0, unz = 0; float[] urb = sty.urban ? UrbanMap(out unx, out unz) : null;
         bool aer = AerialBegin(); // (RealWorldAerial.cs: roof prints, gardens, fields, woods; per circuit Style)
         LandLap("prep");
-        landSw.Stop(); yield return null; landSw.Start(); slice.Restart();
+        landSw.Stop(); { WorldBuilder.LoadMark("RW"); yield return null; } landSw.Start(); slice.Restart();
         float[] wnear = sty.dunes ? WaterNear() : null;
         Vector2 sunM = Vector2.zero; float sunK = sty.dunes ? DuneSun(out sunM) : 0f; // (dune shrub clumps: lit / shaded along the sun)
         for (int j = 0; j < lnz; j++)
@@ -3870,14 +3870,14 @@ public static partial class RealWorld
                 if (e < 150f) { float u = e / 150f; c = Color.Lerp(grass, c, u); if (u < 0.5f) a = 85; }
                 px[k] = new Color32(S(c.r * bright), S(c.g * bright), S(c.b * bright), a);
             }
-            if (slice.Elapsed.TotalMilliseconds > 30.0) { landSw.Stop(); yield return null; landSw.Start(); slice.Restart(); }
+            if (slice.Elapsed.TotalMilliseconds > 30.0) { landSw.Stop(); { WorldBuilder.LoadMark("RW"); yield return null; } landSw.Start(); slice.Restart(); }
         }
         if (aer) AerialEnd();
         LandLap("texels");
-        landSw.Stop(); yield return null; landSw.Start(); slice.Restart();
+        landSw.Stop(); { WorldBuilder.LoadMark("RW"); yield return null; } landSw.Start(); slice.Restart();
         SoftEdges(px, lnx, lnz);
         LandLap("soft");
-        landSw.Stop(); yield return null; landSw.Start(); slice.Restart();
+        landSw.Stop(); { WorldBuilder.LoadMark("RW"); yield return null; } landSw.Start(); slice.Restart();
         // the sun shadows of the trees and buildings, offset and stretched along the sun, into the map (LandShadowPrint.cs;
         // load time only). Things painted into the map with no mesh hand theirs in before (LandShadowPrint.Crown / Block).
         if (LandShadowPrint.Begin(lnx, lnz, rx0, rz0, lcx, lcz, MeshY))
@@ -3895,10 +3895,10 @@ public static partial class RealWorld
             }
             LandShadowPrint.End(px);
         }
-        landSw.Stop(); yield return null; landSw.Start(); slice.Restart();
+        landSw.Stop(); { WorldBuilder.LoadMark("RW"); yield return null; } landSw.Start(); slice.Restart();
         if (aer) AerialOverlay(px); // (crisp, after the blur: hedgerows, their trees, painted cars)
         if (bake) BakeShadows(px); // (map mode: the trees' shadows at the map's resolution, RealWorldAerial.cs)
-        landSw.Stop(); yield return null; landSw.Start(); slice.Restart();
+        landSw.Stop(); { WorldBuilder.LoadMark("RW"); yield return null; } landSw.Start(); slice.Restart();
         var tex = new Texture2D(lnx, lnz, TextureFormat.RGBA32, true, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, name = "RealLand" };
         tex.SetPixels32(px);
         // Every level: GPU-compressed (ETC2 / DXT5, 8 bits per texel instead of 32: 1280^2 = 2.2 MB instead of 8.7 MB, High's
@@ -4012,9 +4012,11 @@ public static partial class RealWorld
         var slice = System.Diagnostics.Stopwatch.StartNew();
         var holder = new GameObject("RealWorld").transform; holder.SetParent(root, false);
         var mats = new Material[5];
-        mats[SLand] = LandMaterial(landTex); mats[SWater] = Waterfront.WaterMaterial();
-        mats[SRoad] = WorldBuilder.Mat(Color.white, EnvTex.RoadAtlas(), 0.1f);
-        mats[SBuild] = BuildingMaterial(); mats[STree] = TreeMaterial();
+        mats[SLand] = LandMaterial(landTex); stage.Stop(); WorldBuilder.LoadMark("RW"); yield return null; stage.Start(); slice.Restart();
+        mats[SWater] = Waterfront.WaterMaterial(); stage.Stop(); WorldBuilder.LoadMark("RW"); yield return null; stage.Start(); slice.Restart();
+        mats[SRoad] = WorldBuilder.Mat(Color.white, EnvTex.RoadAtlas(), 0.1f); stage.Stop(); WorldBuilder.LoadMark("RW"); yield return null; stage.Start(); slice.Restart();
+        mats[SBuild] = BuildingMaterial(); stage.Stop(); WorldBuilder.LoadMark("RW"); yield return null; stage.Start(); slice.Restart();
+        mats[STree] = TreeMaterial(); stage.Stop(); WorldBuilder.LoadMark("RW"); yield return null; stage.Start(); slice.Restart();
         string[] names = { "EnvRealLand", "EnvRealWater", "EnvRealRoads", "EnvRealBuildings", "Trees" }; // ("Trees": LightBake reads the cards as crowns)
         float bCull = gfx <= 1 ? 900f : gfx == 2 ? 1400f : gfx == 3 ? 1900f : 2300f, tCull = gfx <= 1 ? 500f : gfx == 2 ? 750f : gfx == 3 ? 950f : 1150f;
         int blocks = ((cnx + EB - 1) / EB) * ((cnz + EB - 1) / EB);
@@ -4037,7 +4039,7 @@ public static partial class RealWorld
             }
             if (farT != null) Cull(farT.gameObject, far, bCull);
             if (treeT != null) Cull(treeT.gameObject, trees, tCull);
-            if (slice.Elapsed.TotalMilliseconds > 30.0) { stage.Stop(); yield return null; stage.Start(); slice.Restart(); }
+            if (slice.Elapsed.TotalMilliseconds > 30.0) { stage.Stop(); { WorldBuilder.LoadMark("RW"); yield return null; } stage.Start(); slice.Restart(); }
         }
         // the land tiles and their coarse twins (TerrainMeshes): a LODGroup each, the twin beyond LandLodDist (at the
         // chase camera's lens; the zoomed TV cameras keep the fine tile further, by screen size), never culled
@@ -4054,7 +4056,7 @@ public static partial class RealWorld
             float thr = Mathf.Clamp(lg.size / (2f * lodD * 0.6f), 0.002f, 0.9f);
             lg.SetLODs(new[] { new LOD(thr, new Renderer[] { rf }), new LOD(0.0001f, new Renderer[] { rc }) });
             LandLodTris[0] += lt.fine.tri.Count / 3; LandLodTris[1] += lt.coarse.tri.Count / 3;
-            if (slice.Elapsed.TotalMilliseconds > 30.0) { stage.Stop(); yield return null; stage.Start(); slice.Restart(); }
+            if (slice.Elapsed.TotalMilliseconds > 30.0) { stage.Stop(); { WorldBuilder.LoadMark("RW"); yield return null; } stage.Start(); slice.Restart(); }
         }
         landTiles.Clear();
         // the far skyline's tall buildings: one mesh, never culled (the fog takes them)

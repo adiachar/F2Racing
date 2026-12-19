@@ -383,7 +383,7 @@ public static class LightBake
             if (land && mesh.uv3.Length == 0) mesh.SetUVs(2, new Vector2[v.Length]);
             if (!own) r.sharedMaterial.shader = shader;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
-            if (slice.Elapsed.TotalMilliseconds > 30.0) { sw.Stop(); yield return null; sw.Start(); slice.Restart(); }
+            if (slice.Elapsed.TotalMilliseconds > 30.0) { sw.Stop(); { WorldBuilder.LoadMark("LB"); yield return null; } sw.Start(); slice.Restart(); }
         }
         // GPU-instanced model trees and shrubs (ModelInstancing.cs): every instance vertex lit exactly like the merged meshes
         roofNT = null; roofR = roof; // (the cars' light at run time reads the full map)

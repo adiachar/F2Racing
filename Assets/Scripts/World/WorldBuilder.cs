@@ -8,6 +8,10 @@ using static ProcNoise;
 
 public static class WorldBuilder
 {
+    // the load log (GameManager.SessionLoadStep): where the last piece of a paced load stopped (file tag, line); no allocation
+    public static string LoadFile = ""; public static int LoadLine;
+    public static void LoadMark(string file, [System.Runtime.CompilerServices.CallerLineNumber] int line = 0) { LoadFile = file; LoadLine = line; }
+
     public const float Kerb = 1.4f;
     // playground: 800 x 480 m pad south of the circuit (same place as the web version)
     public static Rect Pad = new Rect(250 - 400, -560 - 240, 800, 480); // placed next to each circuit in Build
@@ -901,7 +905,7 @@ public static class WorldBuilder
         // the real surroundings (Resources/World/<Name>.bytes: terrain, land use, buildings, roads, trees), if this
         // circuit has them; they then replace the fake hills, town rows and generic trees (RealWorld.cs)
         RealWorld.Load(t);
-        yield return null;
+        { WorldBuilder.LoadMark("WB"); yield return null; }
         if (RealWorld.Active)
         {
             // the flat sheet only round the real terrain (a frame), just below the level of its edge
@@ -1373,17 +1377,17 @@ public static class WorldBuilder
                 MeshObj("RetainingWalls", v, uv, tri, Mat(new Color(0.96f, 0.94f, 0.90f), EnvTex.Stone(), 0.1f)).transform.SetParent(root);
             }
         }
-        yield return null;
+        { WorldBuilder.LoadMark("WB"); yield return null; }
         Waterfront.BuildTunnel(t, root, Street(t));
         BuildBridges(t, root);
-        yield return null;   // (Dec 19: more, shorter pieces, so the loading page's animation keeps moving: the same calls in the same order)
+        { WorldBuilder.LoadMark("WB"); yield return null; }   // (Dec 19: more, shorter pieces, so the loading page's animation keeps moving: the same calls in the same order)
         Trackside.Build(t, root, Street(t));
-        yield return null;
+        { WorldBuilder.LoadMark("WB"); yield return null; }
         BuildTerrain();
-        yield return null;
+        { WorldBuilder.LoadMark("WB"); yield return null; }
         if (GroundShaded && !Street(t)) BuildVerge(t, grass, wallLat, root);
         Scenery.Build(t, root, Street(t)); // street circuit (Monaco, 9 m wide) -> walls; others -> guardrails
-        yield return null;
+        { WorldBuilder.LoadMark("WB"); yield return null; }
         // landmarks, hillside blocks, yachts (Environment.cs); the blocks go with the fences, out of the baked shadow map
         if (Trackside.Late == null) Trackside.Late = new GameObject("TracksideLate");
         Environment.Props(t, root, Trackside.Late.transform);
@@ -1419,26 +1423,26 @@ public static class WorldBuilder
         // trees: one mesh of crossed, alpha-tested cards (Foliage.shader), so thousands cost one draw call. Kind, mix and density come
         // from the circuit's environment: spruce belts at Spa, tall park trees at Monza, palms and pines at Monaco...
         Environment.Trees(t, root, ext);
-        yield return null;
+        { WorldBuilder.LoadMark("WB"); yield return null; }
         Drape(root.gameObject);
-        yield return null;
+        { WorldBuilder.LoadMark("WB"); yield return null; }
         var late = Trackside.Late; // fences and ground decals: lit by the bake, but kept out of its shadow map
         if (late != null) Drape(late);
         // the real surroundings' meshes, at their final heights (after Drape), lit by the bake below like the rest
         LandShadowPrint.Prepare(root, -sunGo.transform.forward); // (RealWorld prints the sun shadows into its land map)
-        yield return null;
+        { WorldBuilder.LoadMark("WB"); yield return null; }
         var rwb = RealWorld.BuildSteps(t, root);
         while (rwb.MoveNext()) yield return null;
-        yield return null;
+        { WorldBuilder.LoadMark("WB"); yield return null; }
         Landmarks.Build(root, t); // Adi's hand-placed models (MapEdits.models), merged per material, lit by the bake below
-        yield return null;
+        { WorldBuilder.LoadMark("WB"); yield return null; }
         // lighting baked into the vertices (LightBake.cs); if the phone can't run that shader, the sun and
         // real-time shadows are used as before
         if (LightBake.Begin(t, -sunGo.transform.forward))
         {
             LightBake.AddOccluders(root.gameObject);
             if (late != null) late.transform.SetParent(root, false);
-            yield return null;
+            { WorldBuilder.LoadMark("WB"); yield return null; }
             var lba = LightBake.ApplySteps(root.gameObject); while (lba.MoveNext()) yield return null;
             sun.shadows = LightShadows.None; sun.cullingMask = ~(1 << LightBake.CarLayer);
             var carSunGo = new GameObject("CarSun"); carSunGo.transform.SetParent(root); carSunGo.transform.rotation = sunGo.transform.rotation;
@@ -1448,11 +1452,11 @@ public static class WorldBuilder
         }
         if (late != null && late.transform.parent != root) late.transform.SetParent(root, false);
         Trackside.Late = null;
-        yield return null;
+        { WorldBuilder.LoadMark("WB"); yield return null; }
         // ambient occlusion, dirt and variety tints on top of the baked light, then the fence shader (before batching)
         BakeTint.Apply(LightBake.Active);
         Trackside.AfterBake(root.gameObject);
-        yield return null;
+        { WorldBuilder.LoadMark("WB"); yield return null; }
         // the road is lit now (vertex colours): hand it to Road.shader
         if (roadR != null) { if (LightBake.Active) roadR.sharedMaterial = roadMat; else RoadShaded = false; }
         // the pit road (Trackside.PitSurface): the track's material on the pit variant of its shader (same asphalt, dust,
@@ -1471,16 +1475,16 @@ public static class WorldBuilder
         }
         else pitR = null;
         if (roadR != null && LightBake.Active) { var rsb = RoadShadow.BuildSteps(t, root.gameObject, roadR, sun, pitR); while (rsb.MoveNext()) yield return null; } // sharp sun shadows on the road (before batching)
-        yield return null;
+        { WorldBuilder.LoadMark("WB"); yield return null; }
         BakeTint.ApplyLate(LightBake.Active); // the ribbons' own tints, on top of the shadow split (BakeTint.cs), before their far LOD
         EnvSurface.Attach(root.gameObject, GroundShaded ? groundSh : null, FoliageShader, ModelInstancing.ShaderFor(root.gameObject)); // Low: LOD 150 (mip bias, no sway)
-        yield return null;
+        { WorldBuilder.LoadMark("WB"); yield return null; }
         RibbonLod.Build(t, root.gameObject); // the road, kerbs, verges, gravel, run-off strips, pavements: 256 m tiles with a far twin (RibbonLod.cs)
-        yield return null;
+        { WorldBuilder.LoadMark("WB"); yield return null; }
         { var svp = SectorVisibility.PrepareSteps(t, root.gameObject); while (svp.MoveNext()) yield return null; } // cut circuit-wide meshes into tiles, per-sector view sets (SectorVisibility.cs)
-        yield return null;
+        { WorldBuilder.LoadMark("WB"); yield return null; }
         StaticBatchingUtility.Combine(root.gameObject);
-        yield return null;
+        { WorldBuilder.LoadMark("WB"); yield return null; }
 
         // one reflection capture of sky + ground, rendered once: cheap, and makes the paint look real
         QualitySettings.realtimeReflectionProbes = true;

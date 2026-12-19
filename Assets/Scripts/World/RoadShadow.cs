@@ -176,7 +176,7 @@ public static class RoadShadow
         Noise();
         U = Vector3.Cross(s, Vector3.up).normalized; V = Vector3.Cross(U, s);
 
-        sw.Stop(); yield return null; sw.Start(); slice.Restart();
+        sw.Stop(); { WorldBuilder.LoadMark("RS"); yield return null; } sw.Start(); slice.Restart();
         // occluders
         int tris = 0, trees = 0;
         var lodSkip = new HashSet<Renderer>();
@@ -199,7 +199,7 @@ public static class RoadShadow
                          Mathf.Max(b.max.x, b.max.x - sH.x * reach), Mathf.Max(b.max.z, b.max.z - sH.y * reach))) continue;
             var v = mesh.vertices; var m = mf.transform.localToWorldMatrix;
             if (!m.isIdentity) for (int k = 0; k < v.Length; k++) v[k] = m.MultiplyPoint3x4(v[k]);
-            if (mf.name == "Trees") { trees += TreeCards(v, mesh.uv); if (slice.Elapsed.TotalMilliseconds > SliceMs) { sw.Stop(); yield return null; sw.Start(); slice.Restart(); } continue; }
+            if (mf.name == "Trees") { trees += TreeCards(v, mesh.uv); if (slice.Elapsed.TotalMilliseconds > SliceMs) { sw.Stop(); { WorldBuilder.LoadMark("RS"); yield return null; } sw.Start(); slice.Restart(); } continue; }
             // model trees: NOT their triangles. A tree that fell back to its impostor (two crossed 20 m cards) threw the
             // cards' whole rectangles on the road: a big dark box with nothing box-shaped beside the track; and 850 leaf
             // quads per tree at 70 % made a heavy grey slab. They get the same dappled crowns as the card trees (below).
@@ -211,7 +211,7 @@ public static class RoadShadow
             else if (sn == "F2/Foliage") T = 0.3f;                      // hedges, bushes
             else if (sn == "F2/Ground" || mf.name == "Terrain" || mf.name.StartsWith("EnvRealLand")) minH = 3f; // only where it rises
             tris += Solid(v, mesh.triangles, T, minH);
-            if (slice.Elapsed.TotalMilliseconds > SliceMs) { sw.Stop(); yield return null; sw.Start(); slice.Restart(); }
+            if (slice.Elapsed.TotalMilliseconds > SliceMs) { sw.Stop(); { WorldBuilder.LoadMark("RS"); yield return null; } sw.Start(); slice.Restart(); }
         }
 
         for (int k = 0; k < ModelLib.TreeFeet.Count; k++)
@@ -220,7 +220,7 @@ public static class RoadShadow
             if (Tree(new Vector3(f.x, f.y, f.z), ModelLib.TreeWidth[k], f.w, 1)) trees++;
         }
 
-        sw.Stop(); yield return null; sw.Start(); slice.Restart();
+        sw.Stop(); { WorldBuilder.LoadMark("RS"); yield return null; } sw.Start(); slice.Restart();
         // read the world grid into the track-space texture
         // (load time: rows in parallel; LightAt only reads the finished grid, no Unity API)
         var px = new byte[W * Hs];
@@ -235,7 +235,7 @@ public static class RoadShadow
             }
         });
 
-        sw.Stop(); yield return null; sw.Start(); slice.Restart();
+        sw.Stop(); { WorldBuilder.LoadMark("RS"); yield return null; } sw.Start(); slice.Restart();
         // split the road's baked light into ambient (rgb) and sun visibility (a); the sun as the bake has it (warm tint)
         Color sunLin = sun.color.linear * sun.intensity * LightBake.SunTint;
         var rmf = road.GetComponent<MeshFilter>();
@@ -250,13 +250,13 @@ public static class RoadShadow
             gv += SplitGround(gmf.sharedMesh, sunLin, px, W, Hs, dA, half);
         }
 
-        sw.Stop(); yield return null; sw.Start(); slice.Restart();
+        sw.Stop(); { WorldBuilder.LoadMark("RS"); yield return null; } sw.Start(); slice.Restart();
         if (Mask != null) Object.Destroy(Mask);
         Mask = new Texture2D(W, Hs, TextureFormat.R8, true, true) { name = "RoadShadow", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 2 };
         Mask.SetPixelData(px, 0);
         Mask.Apply(true, true);
         Shader.SetGlobalTexture(TexId, Mask); MaskTrack = t;
-        sw.Stop(); yield return null; sw.Start(); slice.Restart();
+        sw.Stop(); { WorldBuilder.LoadMark("RS"); yield return null; } sw.Start(); slice.Restart();
         // the CPU copy for the cars' own sun: each cell the mean of 4 texels (load time, rows in parallel)
         int cc = 2 * Mathf.CeilToInt(CarHalf / CarStep) + 1, cr = Mathf.Max(1, rows / 2); float cs = L / cr;
         var cm = new byte[cc * cr];
