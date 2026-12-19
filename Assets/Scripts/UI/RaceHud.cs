@@ -79,6 +79,7 @@ public partial class GameManager
         LayPush(LayDash, DashRect0); DrawWheel(speed); LayPop(); // the dash, moved / sized by the player's layout as a whole (HudEditor.cs)
         DrawErsButtons();
         DrawBanners();
+        DrawQualiCountdown(); // qualifying's flying start: 3, 2, 1, GO (Qualifying.cs)
         DrawTrainHud(); // practice: corner training pills and result (GameManagerTrain.cs)
         DrawCoachCard(); // practice: where the last lap lost time (GameManagerCoach.cs)
         DrawProgressToast(); // "Contact  ·  Safety –4", rival penalties (GameManagerProgress.cs)

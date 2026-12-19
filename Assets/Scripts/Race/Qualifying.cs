@@ -273,7 +273,7 @@ public partial class GameManager
     CarInput QualiInput(CarInput input)
     {
         if (!qHandOn) return input;
-        if (!qualiSession || track == null || line == null || raceTime >= QualiHand) { qHandOn = false; steerReset = true; return input; }
+        if (!qualiSession || track == null || line == null || raceTime >= QualiHand) { qHandOn = false; qCount = 0; steerReset = true; return input; }
         int N = track.N, i = idx >= 0 ? idx : track.Nearest(car.x, car.y).idx;
         double v = System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
         double Ld = 5 + 0.22 * v; int ia = (i + System.Math.Max(1, (int)System.Math.Round(Ld / track.ds))) % N;
@@ -289,14 +289,26 @@ public partial class GameManager
         if (brk > 0.02) thr = 0;
         return new CarInput(steer, thr, brk);
     }
-    // every frame (QualiUpdate): the countdown's banner, once a second
+    // every frame (QualiUpdate): which number shows (3, 2, 1, then GO for GoShow seconds; -1 none)
+    const double GoShow = 0.9;
     void QualiCountdown()
     {
-        if (!qHandOn && qCount != 0) return;
-        int n = qHandOn ? Mathf.Clamp(Mathf.CeilToInt((float)(QualiHand - raceTime)), 1, 3) : 0;
-        if (n == qCount) return;
-        qCount = n;
-        Banner(QCountText[n], n > 0 ? "FLYING LAP  ·  YOU TAKE OVER AT GO" : "THE TIMING STARTS AT THE LINE", n > 0 ? HudYellow : HudGreen);
+        if (qHandOn) qCount = Mathf.Clamp(Mathf.CeilToInt((float)(QualiHand - raceTime)), 1, 3);
+        else if (qCount >= 0) qCount = raceTime < QualiHand + GoShow ? 0 : -1;
+    }
+    // RaceHud (OnGUI): the number, big in the middle of the screen, popping in each second; the line under it
+    void DrawQualiCountdown()
+    {
+        if (qCount < 0 || Event.current.type != EventType.Repaint) return;
+        float f = (float)(qCount > 0 ? 1.0 - (QualiHand - raceTime - (qCount - 1)) : (raceTime - QualiHand) / GoShow); // 0..1 within its second
+        f = Mathf.Clamp01(f);
+        float a = qCount > 0 ? Mathf.Clamp01(f * 6f) * Mathf.Clamp01((1f - f) * 5f + 0.3f) : 1f - f;
+        float size = (qCount > 0 ? 46f : 40f) * (1.25f - 0.25f * Mathf.Clamp01(f * 4f));
+        var old = Fade(a);
+        float cy = Screen.height * 0.36f;
+        TF(new Rect(0, cy - S(40), Screen.width, S(60)), QCountText[qCount], UiKit.Black, size, qCount > 0 ? HudYellow : HudGreen, TextAnchor.MiddleCenter);
+        TF(new Rect(0, cy + S(18), Screen.width, S(18)), qCount > 0 ? "FLYING LAP  ·  YOU TAKE OVER AT GO" : "YOUR CAR  ·  TIMING STARTS AT THE LINE", UiKit.Semi, 9f, Color.white, TextAnchor.MiddleCenter);
+        GUI.color = old;
     }
 
     // ChooseGridSlot: the slot qualifying gave the player (-1 = the menu's choice)
