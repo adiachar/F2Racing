@@ -727,8 +727,9 @@ public partial class GameManager
         TF(new Rect(x, y, S(18), rh), HudNum.Int(r + 1), UiKit.Bold, 8.5f, Color.white, TextAnchor.MiddleCenter);
         Color team = me ? new Color(1f, 0.25f, 0.2f) : new Color(rivals[e - 1].who.r, rivals[e - 1].who.g, rivals[e - 1].who.b);
         UiKit.Rect(new Rect(x + S(19), y + S(3.5f), S(2.2f), rh - S(7)), team); // (a 2 px bar: square = the plain draw path)
-        // the team's badge after the colour bar (Adi, Dec 19: "team logo with the driver's name"); none in your own colours
+        // the team's badge after the colour bar (Adi, Dec 19: "team logo with the driver's name")
         int tm = me ? MyTeam() : TagTeam(e - 1, rivals[e - 1].who);
+        if (me && tm < 0) tm = TeamCard.Own; // your own colours: the MY TEAM badge (Adi, Dec 19: "my team logo also")
         if (tm >= 0) { float bs = rh - S(4); TeamCard.Badge(new Rect(x + S(23.5f), y + (rh - bs) * 0.5f, bs, bs), tm, me ? Color.white : tagInk[tm]); }
         float cx = tm >= 0 ? x + S(36) : x + S(25);
         // the full name, up to 16 letters (Adi, Dec 19; the name tags' cached upper-case names, "…" past the cap)
