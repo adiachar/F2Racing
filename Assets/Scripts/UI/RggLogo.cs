@@ -107,7 +107,8 @@ public static class RggLogo
         var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
         UiKit.Rect(r, Bg);
         if (!Big()) return;
-        float k = Mathf.Min(r.width * 0.5f / StackW, r.height * 0.37f / StackH);   // (Adi, Dec 18: slightly smaller, ~80 %)
+        // (Adi, Dec 18: slightly smaller, ~80 %; Dec 19: ~30 % smaller again) and, while it holds, a slow push-in
+        float k = Mathf.Min(r.width * 0.36f / StackW, r.height * 0.27f / StackH) * (1f + 0.035f * OutQuad(Seg(t, 1.0f, IntroSecs)));
         var o = new Vector2(r.center.x - CentreStack.x * k, r.center.y - CentreStack.y * k);
         float vl = (r.x - o.x) / k, vr = (r.xMax - o.x) / k;
         float alpha = 1f - Seg(t, IntroFade, IntroSecs);
@@ -123,6 +124,7 @@ public static class RggLogo
                 UiKit.Slant(new Rect(ex, o.y - 2f, o.x + LW * k + 4f - ex + LH * Lean * k, LH * k + 4f), Bg, 12f, true, false);
             }
         }
+        Trail(t, o, k, vl, vr);
         Pieces(t, 0, o, k, vl, vr, 1f);
         // REAL, GRID, GP rise from under their baseline, one after another
         if (name != null && t > 0.8f)
@@ -136,8 +138,70 @@ public static class RggLogo
                 GUI.DrawTextureWithTexCoords(new Rect(nx + x0 * k, ny + dy, (x1 - x0) * k, NameH * k), name, new Rect(x0 / NameW, 0f, (x1 - x0) / NameW, 1f), true);
             }
             GUI.EndClip();
+            // (Dec 19) a thin red line under the name, growing from the middle out
+            float lu = OutCubic(Seg(t, 1.35f, 1.85f));
+            if (lu > 0f)
+            {
+                float cx = nx + NameW * k * 0.5f, half = NameW * k * 0.5f * lu;
+                UiKit.Rect(new Rect(cx - half, clipY + 0.55f * Unit * k, half * 2f, Mathf.Max(1.5f, 0.12f * Unit * k)), new Color(Red.r, Red.g, Red.b, alpha));
+            }
         }
         GUI.color = oc;
+        // (Dec 19) one shine across the whole logo, RGG and then the name, once everything has landed
+        if (t > ShineFrom && t < ShineTo && name != null && ShineMat() != null)
+        {
+            float u = Seg(t, ShineFrom, ShineTo - 0.05f);
+            float x0 = o.x + NameX * k, x1 = o.x + (Park + 2f * Unit) * k, hgt = StackH * k, slant = 0.35f, wid = x1 - x0;
+            // the band's centre along x - y * slant (GUI px), from left of the logo to past its right
+            float c0 = x0 - (o.y + hgt) * slant - 0.25f * wid, c1 = x1 - o.y * slant + 0.25f * wid;
+            shineMat.SetVector(BandId, new Vector4(Mathf.Lerp(c0, c1, u), 0.12f * wid, slant, 0.75f * alpha));
+            var lr = new Rect(o.x, o.y, LW * k, LH * k); shineMat.SetVector(RectId, new Vector4(lr.x, lr.y, lr.width, lr.height));
+            Graphics.DrawTexture(lr, letters, shineMat);
+            var nr = new Rect(o.x + NameX * k, o.y + NameY * k, NameW * k, NameH * k); shineMat.SetVector(RectId, new Vector4(nr.x, nr.y, nr.width, nr.height));
+            Graphics.DrawTexture(nr, name, shineMat);
+        }
+    }
+    const float ShineFrom = 1.5f, ShineTo = 2.6f;
+    static Material shineMat; static int shineTried; static readonly int BandId = Shader.PropertyToID("_Band"), RectId = Shader.PropertyToID("_Rect");
+    static Material ShineMat()
+    {
+        if (shineMat == null && shineTried == 0)
+        {
+            shineTried = 1;
+            var sh = Resources.Load<Shader>("Ui/RggShine");
+            if (sh != null && sh.isSupported) shineMat = new Material(sh) { hideFlags = HideFlags.HideAndDontSave };
+        }
+        return shineMat;
+    }
+    // (Dec 19) a red light trail behind the car while it draws RGG: a few slanted strips, fading back
+    static void Trail(float t, Vector2 o, float k, float vl, float vr)
+    {
+        int i = 2; float back = Park - (PieceX[i] + PieceW[i]);
+        float r = F(t, 0, vl, vr) - back - PieceW[i] * 0.4f, tail = F(t - 0.22f, 0, vl, vr) - back - PieceW[i];
+        float sp = Clamp01((r - tail) / (8f * Unit));
+        if (sp < 0.02f) return;
+        const int N = 6; float w = (r - tail) / N;
+        for (int q = 0; q < N; q++)
+        {
+            float a = 0.45f * sp * (q + 1f) / N * EdgeAlpha(tail + q * w, tail + (q + 1) * w, vl, vr);
+            if (a < 0.003f) continue;
+            UiKit.Slant(new Rect(o.x + (tail + q * w) * k, o.y + (SlotY + SlotH * 0.2f) * k, w * k + 1f, SlotH * 0.6f * k), new Color(Red.r, Red.g, Red.b, a));
+        }
+    }
+
+    // ---- the credits' top: the stacked lockup (RGG, the dashes parked, REAL GRID GP), its text centred on cx, h px tall
+    public static float StackedWidth(float h) => StackW * h / StackH;
+    public static void Stacked(float cx, float top, float h, float alpha)
+    {
+        var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return;
+        if (!Big() || name == null) return;
+        float k = h / StackH;
+        var o = new Vector2(cx - CentreStack.x * k, top - 0f);
+        var oc = GUI.color; GUI.color = new Color(oc.r, oc.g, oc.b, oc.a * alpha);
+        GUI.DrawTexture(new Rect(o.x, o.y, LW * k, LH * k), letters, ScaleMode.StretchToFill, true);
+        GUI.DrawTexture(new Rect(o.x + NameX * k, o.y + NameY * k, NameW * k, NameH * k), name, ScaleMode.StretchToFill, true);
+        GUI.color = oc;
+        for (int i = 0; i < 3; i++) UiKit.Slant(new Rect(o.x + PieceX[i] * k, o.y + SlotY * k, PieceW[i] * k, SlotH * k), new Color(Red.r, Red.g, Red.b, oc.a * alpha));
     }
 
     // ---- loading screens: RGG only (no name), the letters centred at c, h px tall; the car launches (once) or laps
