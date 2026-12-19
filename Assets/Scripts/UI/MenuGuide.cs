@@ -233,6 +233,15 @@ public sealed partial class MenuUI
         s = Mathf.Min(r.width * (1f - 2f * m) / w, r.height * (1f - 2f * m) / h);
         if (turn >= 0) s = Mathf.Min(s, Mathf.Min(r.height / 140f, PhotoMaxS()));   // (never closer than 140 m across the panel, nor than the picture is sharp)
         c = new Vector2((minX + maxX) * 0.5f, (minY + maxY) * 0.5f);
+        if (GuideMap.Ready && !guideShotInset)
+        {
+            // the picture always covers the panel, edge to edge: never so far out that its faded rim shows, the view inside it
+            float clear = GuideMap.Side * 0.46f;   // (half the square, less the 4 % fade at each edge: GuideMap.Draw)
+            s = Mathf.Max(s, Mathf.Max(r.width, r.height) * 0.5f / clear);
+            float vx = r.width * 0.5f / s, vy = r.height * 0.5f / s;
+            c.x = Mathf.Clamp(c.x, GuideMap.CentreU - clear + vx, GuideMap.CentreU + clear - vx);
+            c.y = Mathf.Clamp(c.y, GuideMap.CentreV - clear + vy, GuideMap.CentreV + clear - vy);
+        }
     }
     void FlyTo(TrackGuide g, int turn, Rect r)
     {
@@ -243,13 +252,16 @@ public sealed partial class MenuUI
     // in: ~60 m across the panel; over the picture, no closer than ~2.5 screen px per texel (Dec 18: one 2048 px picture)
     float GuideMaxS(Rect r) => Mathf.Min(r.height / 60f, PhotoMaxS());
     static float PhotoMaxS() => GuideMap.Ready ? 2048f * 2.5f / GuideMap.Side : float.MaxValue;
+    static bool guideShotInset;
+    // DebugShots menu=guide map=N [ginset=1: the old inset picture, the "before"]
+    internal void ShotGuide(int map, bool inset) { guideShotInset = inset; OpenGuide(Mathf.Clamp(map, 0, Circuits.All.Length - 1), null, -1); }
     void GuideClampView(Rect r, ref Vector2 c, ref float s)
     {
         s = Mathf.Clamp(s, gFitS, Mathf.Max(gFitS, GuideMaxS(r)));
         if (GuideMap.Ready)
         {
             // the panel never shows past the map: its square covers the whole-lap view, the view stays inside it
-            float hs = GuideMap.Side * 0.5f, vx = r.width * 0.5f / s, vy = r.height * 0.5f / s;
+            float hs = GuideMap.Side * (guideShotInset ? 0.5f : 0.46f), vx = r.width * 0.5f / s, vy = r.height * 0.5f / s;
             c.x = vx >= hs ? GuideMap.CentreU : Mathf.Clamp(c.x, GuideMap.CentreU - hs + vx, GuideMap.CentreU + hs - vx);
             c.y = vy >= hs ? GuideMap.CentreV : Mathf.Clamp(c.y, GuideMap.CentreV - hs + vy, GuideMap.CentreV + hs - vy);
             return;
@@ -368,8 +380,10 @@ public sealed partial class MenuUI
         // the roads, clipped to the panel (GL triangles, a point every few pixels)
         if (Event.current.type == EventType.Repaint)
         {
-            float inset = UiKit.SlantW(r.height, UiKit.SkewPanel) * 0.5f;
-            var clip = new Rect(r.x + inset, r.y + U(2), r.width - 2f * inset, r.height - U(4));
+            // the picture fills the whole panel (Adi, Dec 19: "fit it within the frame without ... that gap"); the slant's
+            // corners are painted over after (SlantMask). guideShotInset: the old inset clip, for a before / after shot
+            float inset = guideShotInset ? UiKit.SlantW(r.height, UiKit.SkewPanel) * 0.5f : 0f, iy = guideShotInset ? U(2) : 0f;
+            var clip = new Rect(r.x + inset, r.y + iy, r.width - 2f * inset, r.height - 2f * iy);
             // the real circuit from above (GuideMap.cs), the line over it; without a map, the drawn roads
             bool photo = GuideMap.Ready;
             if (photo)
@@ -656,10 +670,12 @@ public sealed partial class MenuUI
         mat.SetPass(0);
         GL.PushMatrix(); GL.LoadPixelMatrix(0, Screen.width, Screen.height, 0);
         GL.Begin(GL.TRIANGLES);
-        var pg = UiKit.Paper; GL.Color(new Color(pg.r, pg.g, pg.b, ga));
+        // (GL takes linear colours in a linear project: the page's colours as drawn, or the corners show as grey: Dec 19)
+        bool lin = QualitySettings.activeColorSpace == ColorSpace.Linear;
+        var pg = lin ? UiKit.Paper.linear : UiKit.Paper; GL.Color(new Color(pg.r, pg.g, pg.b, ga));
         Tri(r.x - d, r.y, r.x + sk - d, r.y, r.x - d, r.yMax);
         Tri(r.xMax + d, r.y, r.xMax + d, r.yMax, r.xMax - sk + d, r.yMax);
-        var ln = UiKit.PaperTrack; GL.Color(new Color(ln.r, ln.g, ln.b, ga));
+        var ln = lin ? UiKit.PaperTrack.linear : UiKit.PaperTrack; GL.Color(new Color(ln.r, ln.g, ln.b, ga));
         Tri(r.x + sk - d, r.y, r.x + sk, r.y, r.x, r.yMax); Tri(r.x + sk - d, r.y, r.x, r.yMax, r.x - d, r.yMax);
         Tri(r.xMax, r.y, r.xMax + d, r.y, r.xMax - sk + d, r.yMax); Tri(r.xMax, r.y, r.xMax - sk + d, r.yMax, r.xMax - sk, r.yMax);
         GL.End(); GL.PopMatrix();
