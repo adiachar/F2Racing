@@ -240,7 +240,7 @@ public static class TracksideArt
                     {
                         // roller shutter: horizontal ribs, darker frame
                         bool frame = lx < 3 || lx > 60 || ly > 60;
-                        float k = frame ? 0.45f : (ly % 4 == 0 ? 0.62f : 0.82f + 0.06f * n);
+                        float k = frame ? 0.5f : (ly % 4 == 0 ? 0.7f : 0.82f + 0.06f * n) * (ly > 50 ? 1f - 0.2f * (ly - 50) / 10f : 1f) * (ly < 8 ? 0.85f + 0.15f * ly / 8f : 1f); // (Dec 19: softer ribs, shade under the lintel, grime at the foot)
                         c = Mul(new Color32(196, 199, 204, 255), k);
                     }
                     else if (reg == 1)
