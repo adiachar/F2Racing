@@ -4482,6 +4482,112 @@ if (args.Length > 0 && args[0] == "vsc")
     return;
 }
 
+// the game's slipstream (GameManager.UpdateTow): each car's tow from the nearest car 2-60 m ahead within 2.5 m sideways
+void GameTow(Track t, IList<AiDriver> cs)
+{
+    int N = t.N, m = cs.Count;
+    for (int k = 0; k < m; k++)
+    {
+        var me = cs[k]; double best = 0; if (me.idx < 0) { me.car.tow = 0; continue; }
+        for (int j = 0; j < m; j++)
+        {
+            if (j == k || cs[j].idx < 0) continue;
+            int d = cs[j].idx - me.idx; if (d > N / 2) d -= N; else if (d < -N / 2) d += N;
+            double gap = d * t.ds; if (gap < 2 || gap > 60) continue;
+            double side = Math.Abs(cs[j].lateral - me.lateral); if (side > 2.5) continue;
+            best = Math.Max(best, (1 - gap / 60) * (1 - side / 2.5));
+        }
+        me.car.tow = best;
+    }
+}
+
+if (args.Length > 0 && args[0] == "climb")
+{
+    // Adi, Dec 19: "what happens when we put our top driver at the 11th place and race? how much overtakes can he do, how
+    // much can he defend? how much through DRS or slipstream?" The game's rivals at Real level (36 % downforce, damage,
+    // race control, the game's detection points: DRS for Rookie / Challenger, Overtake Mode for Premier), grid by
+    // qualifying except driver STAR (default 0, K. Arden) on slot SLOT (default 10 = 11th). Each pass by him (he moves
+    // ahead of a car and stays ahead 5 s; not within 40 s of either car's pit stop, a re-pass of the same car within 20 s once) is counted as: DRS / Overtake Mode (wing open or OT on in the last 2 s),
+    // slipstream (tow over 0.15 in the last 2 s), else on the brakes / in a corner. Attacks on him: a car within 0.6 s
+    // behind for 2 s or more; held = the attack ended without the pass.
+    int laps = int.Parse(Environment.GetEnvironmentVariable("LAPS") ?? "10"), star = int.Parse(Environment.GetEnvironmentVariable("STAR") ?? "0"), slotS = int.Parse(Environment.GetEnvironmentVariable("SLOT") ?? "10");
+    int cls = int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "2"); double lvl = double.Parse(Environment.GetEnvironmentVariable("LEVEL") ?? "1", CultureInfo.InvariantCulture);
+    var ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monaco,spa,monza,silverstone,suzuka,austin,catalunya,budapest,spielberg,zandvoort").Split(',');
+    var grid = DriverProfile.Grid; int n = grid.Length;
+    CarConfig Car() { var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.fuel = false; c.damage = true; return c; }
+    int tDrs = 0, tTow = 0, tBrake = 0, tLost = 0, tAtt = 0, tHeld = 0, tSum = 0; var finishes = new List<int>();
+    Console.WriteLine($"climb: {grid[star].name} from P{slotS + 1}, {CarConfig.ClassNames[cls]}, level {lvl:F2}, {laps} laps");
+    for (int r = 0; r < ids.Length; r++)
+    {
+        var def = FormulaSim.Circuits.All.First(d => d.id == ids[r]); int ci = Array.IndexOf(FormulaSim.Circuits.All, def);
+        var t = def.Build(); var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(ci, cls, 36); var hf = t.h != null ? new HeightField(t) : null;
+        var q = new double[n];
+        for (int k = 0; k < n; k++) q[k] = QualiPace.ProfileLap(line, Car(), tune, lvl, grid[k].pace) * QualiPace.Ratio(t, line, Car, tune, lvl, grid[k].pace, hf);
+        var rest = Enumerable.Range(0, n).Where(k => k != star).OrderBy(k => q[k]).ToList(); rest.Insert(Math.Min(slotS, rest.Count), star); var order = rest.ToArray();
+        var rcx = new RaceControl(t, line, r + 1) { totalLaps = laps }; rcx.Init(n); var ot = new OvertakeRule(t, line);
+        var ds = new AiDriver[n];
+        for (int slot = 0; slot < n; slot++) { int k = order[slot]; var d = new AiDriver(t, line, Car(), grid[k], tune, lvl, k + 1 + r * 97); d.Place(t.GridIndex(slot), (slot % 2 == 0 ? 1 : -1) * 1.8); d.rc = rcx; d.slot = k; d.PlanRace(laps, 0, k + 1 + r * 97); ds[k] = d; }
+        var list = ds.ToList(); double time = 0; int steps = 0;
+        var ahead = new bool[n]; for (int k = 0; k < n; k++) ahead[k] = Array.IndexOf(order, k) < slotS; // car k is ahead of the star
+        var flipT = new double[n]; var lastDrs = -99.0; var lastTow = -99.0; var attT = new double[n]; var attOn = new bool[n];
+        int drs = 0, tow = 0, brk = 0, lost = 0, att = 0, held = 0; var pitT = new double[n]; var lastEv = new double[n]; var stops0 = new int[n];
+        for (int k = 0; k < n; k++) { pitT[k] = -99; lastEv[k] = -99; }
+        double limit = q.Min() * (laps + 3) + 120;
+        while (time < limit && list.Max(d => d.lap) <= laps)
+        {
+            if (steps++ % 4 == 0)
+            {
+                for (int k = 0; k < n; k++) ds[k].Think(4 * H, time, list, null, -1, 0);
+                for (int k = 0; k < n; k++) rcx.Feed(k, ds[k]);
+                rcx.Update(4 * H, time, time > 2);
+                GameTow(t, list);
+                bool race = !rcx.NoOvertaking;
+                for (int k = 0; k < n; k++) { ot.Update(ds[k].car, ds[k].idx, time, race && ds[k].lap >= 2); ot.DrsIn(ds[k].car, true, 4 * H); }
+                for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) Traffic.Collide(ds[i].car, ds[j].car);
+                var me = ds[star];
+                for (int k = 0; k < n; k++) if (ds[k].pitStops != stops0[k]) { stops0[k] = ds[k].pitStops; pitT[k] = time; }
+                if (me.car.aeroX > 0.5 && cls != 0 || me.car.otOn) lastDrs = time;
+                if (me.car.tow > 0.15) lastTow = time;
+                double v = Math.Max(10, Math.Sqrt(me.car.vx * me.car.vx + me.car.vy * me.car.vy));
+                for (int k = 0; k < n; k++)
+                {
+                    if (k == star) continue;
+                    bool nowAhead = ds[k].progress > me.progress;
+                    if (nowAhead != ahead[k]) { if (double.IsNaN(flipT[k]) || flipT[k] == 0) flipT[k] = time; if (time - flipT[k] >= 5)
+                    {
+                        bool real = !ds[k].InPit && !me.InPit && Math.Abs(ds[k].progress - me.progress) < 0.5 // not a pit stop, not lapping
+                            && time - pitT[k] > 40 && time - pitT[star] > 40 && time - lastEv[k] > 20; // a stop's places, a back-and-forth battle: once
+                        lastEv[k] = time;
+                        if (Environment.GetEnvironmentVariable("CLDBG") == "1") Console.WriteLine($"    t {time:F0} lap {me.lap} {(nowAhead ? "LOST to" : "passed")} {grid[k].name} {(real ? "" : "(pit / lap)")} drs {time - lastDrs:F1} tow {time - lastTow:F1} pit {ds[k].InPit}/{me.InPit} pitStops {ds[k].pitStops}/{me.pitStops}");
+                        if (real) { if (!nowAhead) { if (time - lastDrs < 5) drs++; else if (time - lastTow < 5) tow++; else brk++; }
+                        else lost++; }
+                        ahead[k] = nowAhead; flipT[k] = 0;
+                        if (attOn[k] && nowAhead) { attOn[k] = false; } // the attack ended with the pass
+                    } }
+                    else flipT[k] = 0;
+                    // attacks on the star: k behind him, within 0.6 s
+                    double gapS = (me.progress - ds[k].progress) * t.length / v;
+                    if (!ahead[k] && gapS > 0 && gapS < 0.6) { attT[k] += 4 * H; if (attT[k] >= 2 && !attOn[k]) { attOn[k] = true; att++; } }
+                    else if (!ahead[k]) { if (attOn[k] && gapS > 1.0) { held++; attOn[k] = false; } if (gapS > 0.6) attT[k] = 0; }
+                }
+            }
+            for (int k = 0; k < n; k++)
+            {
+                var d = ds[k];
+                if (steps % 4 == 1) { WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); if (hf != null) d.car.grade = hf.GradeAlong(d.car.x, d.car.y, d.car.heading, d.idx); }
+                d.car.Step(d.LastInput, H);
+            }
+            time += H;
+        }
+        int fpos = 1 + Enumerable.Range(0, n).Count(k => k != star && ds[k].progress > ds[star].progress);
+        finishes.Add(fpos);
+        Console.WriteLine($"  {def.name,-14} P{slotS + 1} -> P{fpos,-2}  passes {drs + tow + brk,2} (DRS/OT {drs}, slipstream {tow}, braking/corner {brk}), passed by {lost}, attacks on him {att} (held {held})");
+        tDrs += drs; tTow += tow; tBrake += brk; tLost += lost; tAtt += att; tHeld += held; tSum += drs + tow + brk;
+    }
+    Console.WriteLine($"TOTAL {ids.Length} races: average finish P{finishes.Average():F1} (best P{finishes.Min()}, worst P{finishes.Max()}); passes {tSum} ({tSum / (double)ids.Length:F1} a race): DRS/OT {tDrs}, slipstream {tTow}, braking/corner {tBrake}; passed by {tLost}; attacks on him {tAtt}, held {tHeld}");
+    return;
+}
+
 if (args.Length > 0 && args[0] == "season")
 {
     // Adi, Dec 19 ("do the simulation for 20 races; which driver wins the championship, which team"): a season of the
@@ -4510,7 +4616,7 @@ if (args.Length > 0 && args[0] == "season")
         }
         var order = Enumerable.Range(0, n).OrderBy(k => q[k]).ToArray(); poles[order[0]]++;
         if (Environment.GetEnvironmentVariable("QDBG") == "1") foreach (int k in order) Console.WriteLine($"    Q {grid[k].name,-15} pace {grid[k].pace:F2} {q[k]:F3}  profile {QualiPace.ProfileLap(line, Car(), tune, lvl, grid[k].pace):F3}");
-        var rcx = new RaceControl(t, line, r + 1) { totalLaps = laps }; rcx.Init(n);
+        var rcx = new RaceControl(t, line, r + 1) { totalLaps = laps }; rcx.Init(n); var sot = new OvertakeRule(t, line);
         var ds = new AiDriver[n];
         for (int slot = 0; slot < n; slot++)
         {
@@ -4527,6 +4633,8 @@ if (args.Length > 0 && args[0] == "season")
                 for (int k = 0; k < n; k++) { ds[k].Think(4 * H, time, list, null, -1, 0); if (ds[k].recovered) rec[k]++; }
                 for (int k = 0; k < n; k++) rcx.Feed(k, ds[k]);
                 rcx.Update(4 * H, time, time > 2);
+                GameTow(t, list); // slipstream, DRS / Overtake Mode as the game (from Dec 19)
+                for (int k = 0; k < n; k++) { sot.Update(ds[k].car, ds[k].idx, time, !rcx.NoOvertaking && ds[k].lap >= 2); sot.DrsIn(ds[k].car, true, 4 * H); }
                 for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) Traffic.Collide(ds[i].car, ds[j].car);
             }
             for (int k = 0; k < n; k++)
