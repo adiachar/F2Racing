@@ -60,9 +60,29 @@ public static class BuildScript
         }
         if (!File.Exists("Assets/Resources/Shadow.mat"))
             AssetDatabase.CreateAsset(new Material(Shader.Find("Unlit/Transparent")), "Assets/Resources/Shadow.mat");
+        // Fog variants (Dec 19): with the default "Automatic" fog stripping Unity keeps a shader's FOG_LINEAR variants
+        // only if a scene in the build has fog on. The startup scene was empty with fog off, so every FOG_LINEAR variant
+        // was stripped: no linear fog and no aerial haze (Grade.cginc F2Haze) in any build, though Sky.cs turns fog on.
+        // Keep linear fog (the only mode the game uses), strip exp / exp2.
+        var gs = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+        if (gs != null && gs.Length > 0 && gs[0] != null)
+        {
+            var so = new SerializedObject(gs[0]);
+            var strip = so.FindProperty("m_FogStripping");
+            if (strip != null)
+            {
+                strip.intValue = 1; // custom
+                var p = so.FindProperty("m_FogKeepLinear"); if (p != null) p.boolValue = true;
+                p = so.FindProperty("m_FogKeepExp"); if (p != null) p.boolValue = false;
+                p = so.FindProperty("m_FogKeepExp2"); if (p != null) p.boolValue = false;
+                so.ApplyModifiedProperties();
+            }
+            else Debug.LogWarning("BuildScript: GraphicsSettings m_FogStripping not found, fog variants may be stripped");
+        }
         if (!File.Exists(ScenePath))
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; // (also keeps the variants under "Automatic")
             EditorSceneManager.SaveScene(scene, ScenePath);
         }
         AssetDatabase.SaveAssets();
