@@ -1158,9 +1158,14 @@ public static partial class RealWorld
         return l[l.Count - 1];
     }
 
-    public static void Build(Track t, Transform root)
+    static Texture2D landNow;   // (BuildSteps: the land map between its two stages)
+    public static void Build(Track t, Transform root) { var e = BuildSteps(t, root); while (e.MoveNext()) { } }
+    // Build a few stages at a time (Adi, Dec 19: "the loading screen is lagging"): a session's paced load (WorldBuilder.
+    // BuildSteps) gives the loading page a frame between them. The same calls in the same order; an exception stops the
+    // stages as before. The load-time stopwatches pause over the yields.
+    public static System.Collections.IEnumerator BuildSteps(Track t, Transform root)
     {
-        if (!Active || !Ready) return;
+        if (!Active || !Ready) yield break;
         var sw = System.Diagnostics.Stopwatch.StartNew();
         bufs.Clear();
         AerialSun(root); // (RealWorldAerial: the painted hedgerow trees' shadows fall away from the scene's sun)
@@ -1168,25 +1173,43 @@ public static partial class RealWorld
         // the tree atlas before any card: the cards' trimmed outlines come from it (EnvTex.Outline); tints as reviewed
         // (Environment.FixedTintRef)
         EnvTex.Foliage(); Environment.FixedTintRef = HasVegetation;
-        try
+        stage.Restart();
+        bool failed = false;
+        for (int k = 0; k < 5 && !failed; k++)
         {
-            stage.Restart();
-            TerrainMeshes(); Mark("terrain");
-            WaterMeshes(); Mark("waterM");
-            Roads(); Mark("roads");
-            ServiceMeshes(); Mark("service");
-            Buildings(); Mark("buildings");
-            if (!street) { CarParks(); Mark("carparks"); }
-            FindHillSpots(); // (RealWorldHills: the banks' crowd, mast and trees)
-            Trees(); Mark("trees");
-            HillDress(); Mark("hills"); if (BankCand > 0) Debug.Log("RealWorldHills: " + BankCand + " bank candidates, " + hillSpots.Count + " dressed (" + HillMasts + " masts; not open grass " + HillNoGround + ", no building mesh " + HillNoBlock + ";" + HillAt + ")");
-            VergeFloor(root); // (the forest-floor mask onto the verge, Ground.cginc)
-            if (HasVegetation) { Outfield(); FarTrees(); Mark("outfield"); }
-            ModelLib.Flush(root); Mark("models"); // (final heights, like the rest of RealWorld)
-            var land = LandTexture(); Mark("landtex"); Timing += "[" + landSplit + "]  ";
-            Emit(root, land); Mark("emit");
+            if (k > 0) { sw.Stop(); stage.Stop(); yield return null; sw.Start(); stage.Start(); }
+            try
+            {
+                switch (k)
+                {
+                    case 0:
+                        TerrainMeshes(); Mark("terrain");
+                        WaterMeshes(); Mark("waterM");
+                        Roads(); Mark("roads");
+                        ServiceMeshes(); Mark("service");
+                        Buildings(); Mark("buildings");
+                        if (!street) { CarParks(); Mark("carparks"); }
+                        break;
+                    case 1:
+                        FindHillSpots(); // (RealWorldHills: the banks' crowd, mast and trees)
+                        Trees(); Mark("trees");
+                        HillDress(); Mark("hills"); if (BankCand > 0) Debug.Log("RealWorldHills: " + BankCand + " bank candidates, " + hillSpots.Count + " dressed (" + HillMasts + " masts; not open grass " + HillNoGround + ", no building mesh " + HillNoBlock + ";" + HillAt + ")");
+                        VergeFloor(root); // (the forest-floor mask onto the verge, Ground.cginc)
+                        if (HasVegetation) { Outfield(); FarTrees(); Mark("outfield"); }
+                        break;
+                    case 2:
+                        ModelLib.Flush(root); Mark("models"); // (final heights, like the rest of RealWorld)
+                        break;
+                    case 3:
+                        landNow = LandTexture(); Mark("landtex"); Timing += "[" + landSplit + "]  ";
+                        break;
+                    default:
+                        Emit(root, landNow); Mark("emit"); landNow = null;
+                        break;
+                }
+            }
+            catch (System.Exception e) { Debug.LogError("RealWorld: " + e); failed = true; landNow = null; }
         }
-        catch (System.Exception e) { Debug.LogError("RealWorld: " + e); }
         Environment.FixedTintRef = false;
         bufs.Clear();
         KeepGround();
