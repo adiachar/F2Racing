@@ -19,7 +19,7 @@ CIRCUITS = {  # circuit id (Circuits.All) -> (spoken name with "the", short spok
 
 CIRCUIT_FLAVOUR = {
     "spa": "Greenwood. Long, fast and flowing, right through the trees.",
-    "monza": "Parkside is the temple of speed. Low wings, long straights, and huge braking into the chicanes.",
+    "monza": "Parkside is all about speed. Low wings, long straights, and huge braking into the chicanes.",
     "silverstone": "Airfield. Fast, sweeping corners. This is where a great car really shines.",
     "suzuka": "Thunder Hills. Fast esses, a tight hairpin, and a long straight. A proper driver's circuit.",
     "austin": "Red Hill. Long, fast straights into slow hairpins. Braking zones made for overtaking.",
@@ -39,39 +39,39 @@ CIRCUIT_FLAVOUR = {
 # a road changed without new lines here keeps its history but drops the fact (Commentary.cs). A new layout on main: add
 # its facts here and run  python3 make_commentary.py --tour  (it reads each circuit's layout from Circuit.cs).
 TRACK_TOUR = {
-    "monaco": {"hist": "Racing cars first ran through these harbour streets in nineteen twenty-nine, and it's still the jewel of the season.",
+    "monaco": {"hist": "Racing cars first ran along this harbour front in nineteen thirty-one. Marina is still the jewel of the season.",
                "facts": {0: "Three point three kilometres, nineteen turns, and barriers everywhere. The slowest lap of the year, and the hardest place to pass."}},
-    "spa": {"hist": "Racing in this forest began in nineteen twenty-two, on closed public roads through the trees.",
+    "spa": {"hist": "Greenwood began as a forest rally stage in nineteen twenty-six, on closed roads through the pines.",
             "facts": {1: "Seven kilometres, the longest lap of the year. Fast sweepers through the forest, nearly ninety metres of climb, and a long run back down.", 2: "Six point six kilometres, still the longest lap of the year. Fast sweepers through the forest, and a long, flowing run back."}},
-    "monza": {"hist": "Built in a royal park in nineteen twenty-two. The old banked oval from those days still stands in the trees.",
+    "monza": {"hist": "Parkside was laid out in an old city park in nineteen twenty-four. Fans still picnic under the trees.",
               "facts": {1: "The fastest lap of the year. Long flat-out straights, chicanes to brake for, and fast sweeping corners. It's all about the slipstream.", 2: "Four point seven kilometres. A fast sweep off the start, long flat-out straights, and chicanes to brake for."}},
-    "silverstone": {"hist": "A wartime airfield, first raced on in nineteen forty-eight. The championship's very first Grand Prix was held right here.",
+    "silverstone": {"hist": "Airfield was built on the runways of an old flying school in nineteen fifty-one.",
                     "facts": {1: "Five point nine kilometres, nearly flat. Snaking esses, a tight hairpin, and a long, fast loop at the far end.", 2: "Five point three kilometres, nearly flat. Snaking esses, a tight hairpin, and a fast loop at the far end."}},
-    "suzuka": {"hist": "Built as a car maker's test track in nineteen sixty-two. The fans here are some of the most loyal in the world.",
+    "suzuka": {"hist": "Thunder Hills opened in nineteen sixty-six, named for the summer storms that roll over the hills.",
                "facts": {1: "Five point eight kilometres. A long straight, a twisty loop at one end, then fast esses and a hairpin at the other.", 2: "Just under five kilometres. Two long straights, a twisty loop at one end, then fast esses and a hairpin."}},
-    "austin": {"hist": "The newest circuit on the calendar, opened in twenty twelve, bringing Grand Prix racing back to Texas.",
+    "austin": {"hist": "The newest circuit on the calendar, Red Hill opened in twenty fourteen, carved into a hill of red clay.",
                "facts": {1: "Five and a half kilometres. Long, fast straights, slow hairpins, and a tight, twisty section in the middle.", 2: "Five kilometres. Long, fast straights, slow hairpins, and a tight, twisty section in the middle."}},
-    "budapest": {"hist": "Built in eight months in nineteen eighty-six, for the first Grand Prix ever run behind the Iron Curtain.",
+    "budapest": {"hist": "Gold Valley was built in nineteen eighty-eight, in a valley of golden wheat fields.",
                  "facts": {1: "Four point four kilometres, twisty and technical, with one long, sweeping straight to pass on."}},
-    "catalunya": {"hist": "Opened in nineteen ninety-one, north of Barcelona. Every team knows this place inside out from winter testing.",
+    "catalunya": {"hist": "Red Sun opened in nineteen ninety-three. Every team knows this place inside out from winter testing.",
                   "facts": {1: "Four point seven kilometres. A long main straight, then a snaking middle sector. If a car works here, it works everywhere.", 2: "Four point two kilometres. A long main straight, then a snaking middle sector. If a car works here, it works everywhere."}},
-    "spielberg": {"hist": "High in the Styrian mountains, racing here began in nineteen sixty-nine, on one of the fastest circuits ever built.",
+    "spielberg": {"hist": "The Alpine Ring has climbed these mountain slopes since nineteen seventy-one.",
                   "facts": {1: "One of the shortest laps of the year, with almost fifty metres of climb, long uphill straights, and a hairpin."}},
-    "zandvoort": {"hist": "Racing in these dunes by the North Sea goes back to nineteen forty-eight. The circuit is new, but the sea wind hasn't changed.",
+    "zandvoort": {"hist": "Racing in these dunes by the sea goes back to nineteen fifty. The circuit is new, but the sea wind hasn't changed.",
                   "facts": {1: "Four point three kilometres and seventeen turns, quick left-right changes through the dunes, and no straight longer than five hundred metres."}},
 }
 
 # the career calendar (Season.CalendarIds), round by round
 ROUNDS = [  # (Dec 18: Marina removed from the calendar)
-    "Welcome to the opening round of the season, the Japanese Grand Prix, here at Thunder Hills!",
-    "Welcome to round two, the Spanish Grand Prix, at Red Sun!",
-    "Welcome to round three, the Austrian Grand Prix, at the Alpine Ring!",
-    "Welcome to round four, the British Grand Prix, at Airfield!",
-    "Welcome to round five, the Belgian Grand Prix, at Greenwood!",
-    "Welcome to round six, the Hungarian Grand Prix, at Gold Valley!",
-    "Welcome to round seven, the Dutch Grand Prix, at Sand Dunes!",
-    "Welcome to round eight, the Italian Grand Prix, at Parkside!",
-    "Welcome to the season finale, the United States Grand Prix, at Red Hill!",
+    "Welcome to the opening round of the season, the Thunder Hills Grand Prix!",
+    "Welcome to round two, the Red Sun Grand Prix!",
+    "Welcome to round three, the Alpine Ring Grand Prix!",
+    "Welcome to round four, the Airfield Grand Prix!",
+    "Welcome to round five, the Greenwood Grand Prix!",
+    "Welcome to round six, the Gold Valley Grand Prix!",
+    "Welcome to round seven, the Sand Dunes Grand Prix!",
+    "Welcome to round eight, the Parkside Grand Prix!",
+    "Welcome to the season finale, the Red Hill Grand Prix!",
 ]
 
 # the grid's surnames (AiDriver.DriverProfile.Grid, Season: Raske) -> spoken
