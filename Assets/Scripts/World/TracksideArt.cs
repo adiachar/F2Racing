@@ -98,7 +98,7 @@ public static class TracksideArt
     // grandstand name banners (k 0..3), race control, pit-lane floor lettering
     public static Vector4 StandBanner(int k) { k = ((k % 4) + 4) % 4; return Reg(512, 320 + k * 32, 512, 32); }
     public static readonly Vector4 RaceControl = Reg(512, 448, 512, 32), PitText = Reg(512, 480, 512, 32);
-    // run-off asphalt (Monza's asphalt run-offs, Trackside): one 32 x 16 tile of aggregate (4 m along x 2 m across, 8 px
+    // run-off asphalt (Parkside's asphalt run-offs, Trackside): one 32 x 16 tile of aggregate (4 m along x 2 m across, 8 px
     // per metre) that repeats seamlessly. The whole free swatch block (x 64..255, y 32..63) is filled with the same
     // periodic pattern, so the tile's edges and its mip levels only ever blend into more of itself: the UVs are exact
     // (no inset) and the quads join without a seam. Tone: a neutral mid grey like the road's (not the dark, blue-grey
@@ -120,7 +120,7 @@ public static class TracksideArt
         return Mul(new Color32(124, 123, 120, 255), k);
     }
     static readonly string[] StandNamesIt = { "TRIBUNA AURORA", "TRIBUNA DEL PARCO", "TRIBUNA VELOCE", "TRIBUNA SOLE" };
-    // (Italian names at Monza only: elsewhere a "TRIBUNA" sign read as the wrong country)
+    // (Italian names at Parkside only: elsewhere a "TRIBUNA" sign read as the wrong country)
     static readonly string[] StandNamesEn = { "AURORA STAND", "PARK STAND", "VELOCITY STAND", "SUNSET STAND" };
     static string[] StandNames = StandNamesIt;
     static readonly Color32[] StandBack = { new Color32(150, 22, 30, 255), new Color32(22, 40, 92, 255), new Color32(18, 92, 52, 255), new Color32(26, 26, 30, 255) };
@@ -634,7 +634,7 @@ public static class TracksideArt
 
     // ---------------------------------------------------------------- crowd: 32 seats x 4 bands, 1024 x 256 (wave 2: twice the
     // texels of the old 512 x 128; the same layout, so Baked F2_CROWD and the stand UVs are unchanged)
-    // band 0 mixed fans, band 1 mostly red (Ferrari), band 2 mixed and thinner, band 3 sparse. Seated people: shoulders,
+    // band 0 mixed fans, band 1 mostly red (a red team), band 2 mixed and thinner, band 3 sparse. Seated people: shoulders,
     // head, hair or cap, sometimes both arms up, a flag pole, and now and then a banner across four seats. Shapes are
     // drawn in the old 16 x 32 seat units as floats, so edges are twice as fine; an empty seat is a moulded plastic shell
     // (a lit rounded back rim, the shaded seat pan, a dark gap under the back). Only mid-sized contrasts.
@@ -920,7 +920,7 @@ public static class TracksideArt
     public static Texture2D Fence()
     {
         // 128 texels a metre (was 64): real chain-link, 6 cm diamonds of ~1 cm wire (BarrierArt.FenceAlpha), instead of 12.5 cm
-        // diamonds of 3 cm bars that read as a cartoon grid next to the car (Monaco). Further out BakedCutout's veil takes
+        // diamonds of 3 cm bars that read as a cartoon grid next to the car (Marina). Further out BakedCutout's veil takes
         // over a little sooner (the texel reaches the pixel size at ~7 m instead of ~14 m), which is how fine mesh looks.
         // Same draw, same sampling; 85 KB of texture instead of 21.
         const int S = 128;

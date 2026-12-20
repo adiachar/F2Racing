@@ -49,7 +49,7 @@ public class DriverFeel
     // the view lurches forward within ~0.15 s and eases back to the steady braking position by ~0.5 s, never swinging
     // past it. Only rises above the recent peak (an envelope that fades over ~0.5 s) kick, so the ABS / no-ABS lock
     // guard's pedal ripple, kerbs mid-braking and a second press while still slowing give nothing (PhysicsCheck lap
-    // data, Monza: one clean lunge per braking zone). Size follows how hard the car stops: 1 = a full press at top speed
+    // data, Parkside: one clean lunge per braking zone). Size follows how hard the car stops: 1 = a full press at top speed
     // with the game's downforce (~3.6 g), about 0.5 into a slow corner, nothing for a lift or a gear change.
     public static bool SlideShakeOn = true;                                     // the shake while sliding / spinning (shot previews switch it for before / after)
     public static bool LungeOn = true;                                          // Settings > Camera > Braking jolt

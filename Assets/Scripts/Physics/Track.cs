@@ -21,7 +21,7 @@ namespace FormulaSim
         public double length, ds, width;
         // Variable width (measured TUM circuits only): half-width of every point (m), smoothed; null = width / 2
         // everywhere. OFF by default: with it on, the race test had more AI resets (14 -> 18 on the TUM circuits,
-        // Zandvoort 0 -> 4), and the game's wall line, off-track timer and road mesh still use the single width.
+        // Sand Dunes 0 -> 4), and the game's wall line, off-track timer and road mesh still use the single width.
         // Used by SurfaceAt, the racing-line margin and the AI's room only. PhysicsCheck: VARWIDTH=1 turns it on.
         public static bool VariableWidth = false;
         public double[] halfW;

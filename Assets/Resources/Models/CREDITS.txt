@@ -5,7 +5,7 @@ Trees:  tree_small_02, jacaranda_tree, island_tree_01, island_tree_02, island_tr
 Shrubs: shrub_02, shrub_03
 Props:  street_lamp_01, street_lamp_02 (street_lamp_01 is used)
 
-Monza park additions (Tools/Models/build_park.py):
+Parkside park additions (Tools/Models/build_park.py):
 Trees:  park_oak, park_plane, park_robinia, park_pine - skeletons grown by our own generator.
         Leaf cut-outs (oak, ash, pine) from EZ-Tree, https://github.com/dgreenheck/ez-tree
           MIT License, Copyright (c) 2024 Daniel Greenheck. Permission is hereby granted, free of charge, to any person

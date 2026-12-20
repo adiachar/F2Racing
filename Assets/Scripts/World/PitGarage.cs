@@ -238,7 +238,7 @@ public class PitGarage : MonoBehaviour
         // how far the people are drawn: the race-start film's drone and aerial shots see the whole pit lane over the roofs,
         // so there every team's crew is drawn out to FilmFar (Adi, Dec 18: "it feels like there is no people"); a camera
         // lower than FilmHigh over the bay (the low drone run, on foot) and a race: as before (from low down the far
-        // garages are behind the grandstands and trees: drawn for nothing, ~40 draws and ~80k triangles at Monza)
+        // garages are behind the grandstands and trees: drawn for nothing, ~40 draws and ~80k triangles at Parkside)
         const float FarR2 = FilmFar * FilmFar;
         for (int b = 0; b < gMf.Length; b++)
         {

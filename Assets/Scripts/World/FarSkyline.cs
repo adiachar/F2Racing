@@ -36,7 +36,7 @@
 // rain hides it), then the colour grade like every world shader.
 // Low relief (a far tree line on the flat) gets less contrast. Without real terrain (procedural land) the band's body
 // goes down to the horizon instead of the grid-edge foot.
-// Far cities (EnvDef.cities, Austin's downtown): seeded towers in the same mesh, between the far and the near ridge.
+// Far cities (EnvDef.cities, Red Hill's downtown): seeded towers in the same mesh, between the far and the near ridge.
 // Cost: one draw call, 7.9k vertices / 6.6-12.3k triangles of a thin band (+4 a far-city tower), a pass-through fragment shader on sky pixels.
 using System;
 using FormulaSim;
@@ -154,7 +154,7 @@ public static class FarSkyline
 
         // per layer and bearing: crest / body colour multipliers and the effective haze distance
         var crest = new Color[2 * n]; var body = new Color[2 * n]; var haze = new float[2 * n]; var ok = new bool[2 * n]; var wood = new float[2 * n];
-        bool dry = id == "monaco" || id == "austin"; // (Catalunya: the Vallès hills and the Montseny are wooded green, Adi Dec 14)
+        bool dry = id == "monaco" || id == "austin"; // (Red Sun: the Vallès hills and the Montseny are wooded green, Adi Dec 14)
         Color forest = (dry ? L(0.36f, 0.38f, 0.29f) : L(0.20f, 0.27f, 0.19f)) * (EnvTex.ForestDark * FarWood); // (Adi, Dec 19: dense dark woods on the far mountains, as Real Racing 3)
         Color farm = dry ? L(0.50f, 0.46f, 0.36f) : L(0.33f, 0.36f, 0.24f);
         Color rock = dry ? L(0.62f, 0.60f, 0.55f) : L(0.50f, 0.48f, 0.45f);
@@ -268,7 +268,7 @@ public static class FarSkyline
         Vector4 tint = tod == TimeOfDay.Kind.Evening ? new Vector4(0.85f, 0.85f, 1.0f, 1f) : tod == TimeOfDay.Kind.Morning ? new Vector4(0.95f, 0.97f, 1f, 1f) : Vector4.one;
         mat.SetVector("_Tint", tint); // (a vector: no sRGB conversion of a multiplier)
         mat.SetVector("_SkyCentre", new Vector4(d.cx, d.eyeY, d.cz, 0f)); // where the angles were measured from
-        // haze: first shots (Monaco's ridge at 3.7 km, Spielberg's at 16-23 km) were pale ghosts over the solid green of the
+        // haze: first shots (Marina's ridge at 3.7 km, Alpine Ring's at 16-23 km) were pale ghosts over the solid green of the
         // real terrain in front; longer haze (12 x the fog end), clearer near ridges (0.88) and less floor (2 km)
         mat.SetVector("_SkyHaze", new Vector4(12f, 0.88f, 2f, 0f));
 
@@ -284,7 +284,7 @@ public static class FarSkyline
     }
 
     // ---------------------------------------------------------------- far cities (EnvDef.cities)
-    // A skyline on the horizon past the real terrain (Austin's downtown, 18 km from the circuit): every tower a flat
+    // A skyline on the horizon past the real terrain (Red Hill's downtown, 18 km from the circuit): every tower a flat
     // upright quad in the band's direction space (bearing span, elevation of its foot and top with the Earth's curvature
     // and refraction as skyline.py), a narrower setback quad on top of some; seeded, generic boxes (no real building).
     // Hazed by its distance like the ridges, a little more at the foot (the dust layer over the land); the farthest

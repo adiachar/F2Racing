@@ -30,7 +30,7 @@ or 500 new handles). Released build, shot mode, frozen race, 15 rivals, HUD on, 
 other renderers 80, textures 71 / 66.9 MB, meshes 168 / 96.6 MB, flat. One real step: **rivals with a damaged wing draw
 their full meshes at every distance** (CarLod `RivalLodsFull`, ForceLOD(0), +5 split-piece draws each). Damage is always
 recorded ("Visual only" is the default) and the AI only pits for it with Full damage, so it stays all race:
-Tools/PhysicsCheck `traffic race` (Monza, 21 rivals): 6/21 rivals with a damaged wing at the flag after 5 and after 10
+Tools/PhysicsCheck `traffic race` (Parkside, 21 rivals): 6/21 rivals with a damaged wing at the flag after 5 and after 10
 laps (mostly lap-1 contacts). A far rival is ~25k triangles full vs ~4-8k at its LODs: ~+100k triangles for 6 cars
 (Adi's frames: ~354k). A step after lap 1, not a slow climb, and not reset by a pause: request to gfx (COORDINATION).
 
@@ -301,7 +301,7 @@ GetRawClass`.
 ## What Adi should do (and screenshot)
 
 1. Settings > GRAPHICS: **Performance graph (debug) = On**, **Render stats (debug) = Off**, Frame rate = Auto.
-2. A race at Monza, 5+ laps, rivals on. At the spot where it used to drop, screenshot the top-left graph on lap 1
+2. A race at Parkside, 5+ laps, rivals on. At the spot where it used to drop, screenshot the top-left graph on lap 1
    and again on the lap where it is slow.
 3. Once, stop driving and do not touch the screen for 20 s: screenshot (the Hz and cpu numbers).
 4. Screenshot the **Results** screen (the 2-minute table appears over it).

@@ -25,7 +25,7 @@
 //         (256 directions x 64 steps of 36 m over a lower bound of the terrain on a 24 m grid, 2 m margin) is built,
 //         and the top face of the renderer's bounds (up to 6 x 6 points) is tested against it, the two neighbouring
 //         directions included. Pieces nearer than 200 m are never occlusion-culled.
-//     Sets are bitsets (renderers / 8 bytes per sector: ~30 KB at Monza).
+//     Sets are bitsets (renderers / 8 bytes per sector: ~30 KB at Parkside).
 //  3. Run time (LateUpdate): the camera's nearest centreline point (Track.Nearest with a hint: ~120 points) picks
 //     the sector; on a change only the renderers whose state changes are touched (Renderer.forceRenderingOff, so the
 //     enabled flags TracksideLod and the LODGroups own are left alone). Outside every region (the test pad, TV and

@@ -211,11 +211,11 @@ public static class EnvTex
     static readonly Vector3 GrassTint = new Vector3(1.09f, 0.80f, 1.25f);
     // The lawn's colour as it is drawn, for a circuit's palette green (linear). Real grass reflects far more red and
     // blue than a "green" palette colour holds (measured foliage: R ~0.65 G, B ~0.4 G), and the colour grade deepens
-    // the saturation again, so a pure palette green came out neon on the screen (Suzuka: 52, 117, 11). The palette
+    // the saturation again, so a pure palette green came out neon on the screen (Thunder Hills: 52, 117, 11). The palette
     // keeps its brightness (its green) and part of its hue; the rest is that natural ratio (Adi Dec 10: "realistic
     // grass colour like in Gran Turismo"). Constants only. DebugShots gnat= / gr= / gb= (tuning shots).
-    // Suzuka's sunlit lawn on the screen: 52, 117, 11 before, 83, 114, 39 now (High; Low 89, 115, 48).
-    public static float ShotNat = 0.85f, ShotR = 0.66f, ShotB = 0.40f; // (pictures of Suzuka, Spa, Silverstone: 1 and more red / blue read as dry khaki)
+    // Thunder Hills' sunlit lawn on the screen: 52, 117, 11 before, 83, 114, 39 now (High; Low 89, 115, 48).
+    public static float ShotNat = 0.85f, ShotR = 0.66f, ShotB = 0.40f; // (pictures of Thunder Hills, Greenwood, Airfield: 1 and more red / blue read as dry khaki)
     static Color Lawn(Color a)
     {
         var c = new Color(a.r * GrassTint.x, a.g * GrassTint.y, a.b * GrassTint.z, a.a);
@@ -579,7 +579,7 @@ public static class EnvTex
                 c = new Color(0.5f, 0.5f, 0.48f) * ((y / 3) % 2 == 0 ? 0.85f : 1f);
             px[y * N + x] = new Color32(B(c.r), B(c.g), B(c.b), ga);
         }
-        // sharpened mips (gap list item 18, Monaco's blank far blocks): a box-filtered bay melts into one pale tone by
+        // sharpened mips (gap list item 18, Marina's blank far blocks): a box-filtered bay melts into one pale tone by
         // mip 4-5 (a block 300 m away), so the far towers read as white boxes. From mip 2 on, each level's contrast
         // around its mean is raised (x1.25 per level, at most x2.2): the window grid stays a darker stipple at a distance.
         // Same size and format, load time only.
@@ -1513,7 +1513,7 @@ public static class EnvTex
     // (card atlas here, the model trees' leaf half in ModelLib.DecodeAtlas): no cost while racing. Linear colour.
     // LeafSat: share of the colour kept round the texel's luma; LeafVal: overall level; LeafCon: luma contrast
     // (lit clumps stay, the shade between them goes darker). Shots: leafsat= leafval= leafcon= (1, 1, 0 = as before).
-    // (was 0.5 / 0.62, tuned on Spa / Monza against the GT shots; Adi, Dec 19, after Real Racing 3: the trees much darker,
+    // (was 0.5 / 0.62, tuned on Greenwood / Parkside against the GT shots; Adi, Dec 19, after Real Racing 3: the trees much darker,
     // tried a deep green, near black (0.72 / 0.28, then 0.72 / 0.34); Adi kept the old colours: 0.5 / 0.62)
     public static float LeafSat = 0.5f, LeafVal = 0.62f, LeafCon = 0f;
     // ForestDark: the same for the woods painted into the land (the canopy from above, the forest floor's crowns, the far

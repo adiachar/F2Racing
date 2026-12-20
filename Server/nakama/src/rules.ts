@@ -39,7 +39,7 @@ function nameWords(name: string): string[] {
 }
 
 // rude anywhere in the name (English and Hindi / Hinglish); none of them sits inside a common innocent word or name
-// ("shit" is in Shital, "rapist" in therapist, "niga" in Nigam, "lauda" in Niki Lauda: those are whole-name only)
+// ("shit" is in Shital, "rapist" in therapist, "niga" in Nigam, "lauda" in a famous name: those are whole-name only)
 const BAD_PARTS = [
     "fuck", "fuk", "fck", "bullshit", "shithead", "bitch", "biatch", "cunt", "nigger", "nigga", "faggot", "fagot",
     "whore", "slut", "porn", "pussy", "dildo", "penis", "vagina", "boob", "asshole", "bastard", "retard", "hitler",

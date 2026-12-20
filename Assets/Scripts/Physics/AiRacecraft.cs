@@ -164,7 +164,7 @@ namespace FormulaSim
         public int cutbacksPlanned, cutbacksMade, cutbackPasses, exitCovers;   // cutbacks planned / tried / passes made, exits covered (diagnostics)
         double pathCap = double.MaxValue, laneRate = 2.2;
         const double LaneLead = 1.2;      // m: the lane he is told to drive comes back towards the line at most this far ahead of the car (Racecraft)
-        // behind a rival too, not only the player (Adi Dec 19, the Catalunya duel: 235 km/h in his tow against a plan of 242):
+        // behind a rival too, not only the player (Adi Dec 19, the Red Sun duel: 235 km/h in his tow against a plan of 242):
         // flat out in the tow, at least RivalChaseGap m off his gearbox (1.5 m as for the player: 34 % more contacts in the races)
         public static bool RivalChase = true; const double RivalChaseGap = 3.0;
         const double ChaseLead = 1.5, ChaseGap = 1.5, ChaseK = 0.5;   // behind the player on a straight (s to my next braking zone, m behind his tail, 1/s)

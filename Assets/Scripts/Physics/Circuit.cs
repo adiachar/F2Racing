@@ -59,7 +59,7 @@ namespace FormulaSim
     public static class CompoundTable
     {
         // Softer compounds grip more and warm up sooner but wear faster; harder ones need more heat.
-        // (Pirelli quotes softer compounds at roughly 0.5-1 s a lap quicker per step.)
+        // (the tyre maker quotes softer compounds at roughly 0.5-1 s a lap quicker per step.)
         public static readonly CompoundDef[] Defs =
         {
             new CompoundDef { name = "Soft",   grip = 1.000, opt = 95,  window = 28, life = 1.0 },
@@ -69,7 +69,7 @@ namespace FormulaSim
             // rubber that works cold. On the Soft's window (95 C) they ran at 50-70 C in the rain and lost up to a quarter
             // of their grip to temperature on top of the weather. Their grip against a slick comes from the game's
             // weather table (Weather.TrackFactor), so grip = 1 here. On a dry track they run far above these windows:
-            // they overheat and blister. (est.: Pirelli heats intermediates less than slicks and wets less again.)
+            // they overheat and blister. (est.: the tyre maker heats intermediates less than slicks and wets less again.)
             new CompoundDef { name = "Intermediate", grip = 1.000, opt = 70, window = 28, life = 1.0 },
             new CompoundDef { name = "Wet",          grip = 1.000, opt = 60, window = 28, life = 1.0 },
         };
@@ -108,7 +108,7 @@ namespace FormulaSim
         public double waterFrom, waterTo, waterX, waterY;
         // tunnel: covered from tunnelFrom to tunnelTo (m from the start line)
         public double tunnelFrom, tunnelTo;
-        public double forest = 0.3;      // 0 = open land, 1 = dense forest round the circuit (Spa)
+        public double forest = 0.3;      // 0 = open land, 1 = dense forest round the circuit (Greenwood)
         public int pitSide;              // side of the start straight the real pit lane is on: +1 left, -1 right of the direction of travel; 0 = let the world builder choose
 
         public Track Build()
@@ -248,7 +248,7 @@ namespace FormulaSim
         {
             id = "monaco", name = "Marina", lonlat = TrackData.Monaco, width = TrackData.MonacoWidth, startAt = TrackData.MonacoStart,
             elev = TrackData.MonacoElev, style = CircuitStyle.Street, barrier = 2.65, realPole = 72.051, forest = 0.1, pitSide = -1,
-            waterFrom = 1540, waterTo = 2890, waterX = 400, waterY = -100,   // Port Hercule and the sea
+            waterFrom = 1540, waterTo = 2890, waterX = 400, waterY = -100,   // the harbour and the sea
             tunnelFrom = 1560, tunnelTo = 1880,                               // the tunnel under the hotel
             // real minimum corner speeds (km/h) from published corner guides (F1 Chronicle, Honda, circuit guides);
             // the outline is too coarse (a point every 20 m) to give the true bend shapes, so each bend's curvature

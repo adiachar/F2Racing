@@ -4,7 +4,7 @@
 //
 // On and beside the road (within "Shoulder" of the centreline) the height is exactly the track's own height at
 // that point along the lap, so the road is level across its width even where another part of the circuit runs
-// close by at a different level (Monaco's hairpin). Further out it blends into a smooth interpolated terrain.
+// close by at a different level (Marina's hairpin). Further out it blends into a smooth interpolated terrain.
 // On a banked corner (Track.bank) the cross-section is tilted about the centreline: the height at lateral offset
 // lat (+ = left) is h - lat * tan(bank), the same angle the physics uses, so the wheels sit on the visible road.
 //
@@ -14,7 +14,7 @@
 // ground climbs from one to the other between their shoulders. The plain interpolation alone let other legs of the
 // lap (100-300 m away, tens of metres higher or lower) pull the ground beside the road up or down by metres.
 //
-// Bridges: where one leg crosses over another (Suzuka) the upper leg's points over the lower road are a deck. The
+// Bridges: where one leg crosses over another (Thunder Hills) the upper leg's points over the lower road are a deck. The
 // ground (terrain, Ground) ignores the deck, so the lower road runs through at its own level and the land climbs
 // to the upper leg's embankments beyond the deck's ends. Sample (what the cars, the physics and the dressing
 // read) is the top surface: the deck where the upper road is, the ground elsewhere. A thing that knows which track
@@ -268,7 +268,7 @@ namespace FormulaSim
         // the surface under a car heading along (dx, dy): inside a crossing the leg it drives along. Without bridges
         // the same as Sample.
         // Which leg: the track points within 60 deg of the heading, the nearest one, with a penalty for the angle
-        // (AlignPenalty m^2 x (1 - |cos|)). Nearest alone failed at Suzuka (legs cross at 61 deg): a car a few degrees
+        // (AlignPenalty m^2 x (1 - |cos|)). Nearest alone failed at Thunder Hills (legs cross at 61 deg): a car a few degrees
         // off the lower leg's direction, 4-5 m left of its centreline under the deck, got the upper leg's deck point
         // (nearer) for ~0.1 s: the model jumped 6.3 m up and back, and the physics grade spiked to 185 %.
         const double AlignPenalty = 600;
