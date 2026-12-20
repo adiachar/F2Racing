@@ -927,13 +927,15 @@ if (args.Length > 0 && args[0] == "tow")
     // hard: no contact allowed (gap under 5.5 m, nose to gearbox).
     bool okAll = true;
     PlayerThrottle.TG = double.Parse(Environment.GetEnvironmentVariable("TG") ?? "10", CultureInfo.InvariantCulture);
-    PlayerThrottle.TR = double.Parse(Environment.GetEnvironmentVariable("TR") ?? "0.3", CultureInfo.InvariantCulture);
+    PlayerThrottle.TR = double.Parse(Environment.GetEnvironmentVariable("TR") ?? "0.4", CultureInfo.InvariantCulture);
     PlayerThrottle.T0 = double.Parse(Environment.GetEnvironmentVariable("T0") ?? "2", CultureInfo.InvariantCulture);
     PlayerThrottle.T1 = double.Parse(Environment.GetEnvironmentVariable("T1") ?? "12", CultureInfo.InvariantCulture);
-    PlayerThrottle.TK = double.Parse(Environment.GetEnvironmentVariable("TK") ?? "12", CultureInfo.InvariantCulture);
+    PlayerThrottle.TK = double.Parse(Environment.GetEnvironmentVariable("TK") ?? "9", CultureInfo.InvariantCulture);
     PlayerThrottle.TD = double.Parse(Environment.GetEnvironmentVariable("TD") ?? "0.0015", CultureInfo.InvariantCulture);
     PlayerThrottle.TB = double.Parse(Environment.GetEnvironmentVariable("TB") ?? "14", CultureInfo.InvariantCulture);
     PlayerThrottle.TL = double.Parse(Environment.GetEnvironmentVariable("TL") ?? "4", CultureInfo.InvariantCulture);
+    double minNew = 99;
+    foreach (double fps in new[] { 30.0, 60.0, 120.0 })
     foreach (int cls in new[] { 0, 1, 2 })
     foreach (bool old in new[] { true, false })
     foreach (var (vL, brakeAt, lb) in new[] { (230.0, 99.0, 0.0), (150.0, 99.0, 0.0), (230.0, 8.0, 1.0), (230.0, 8.0, 0.5), (150.0, 8.0, 1.0) })
@@ -950,7 +952,7 @@ if (args.Length > 0 && args[0] == "tow")
             if (double.IsNaN(at12) && gap <= 12.5) at12 = (me.vx - lead.vx) * 3.6;
             me.tow = gap >= 2 && gap <= 60 ? 1 - gap / 60 : 0;
             frame += H;
-            if (frame >= 1.0 / 60)
+            if (frame >= 1.0 / fps - 1e-9)
             {
                 double dt = frame; frame = 0;
                 tb = PlayerThrottle.TrafficBrake(gap, me.vx - lead.vx, me.vx, old, -lead.axLong);
@@ -969,10 +971,10 @@ if (args.Length > 0 && args[0] == "tow")
             me.Step(new CarInput(0, PlayerThrottle.Easy((float)pg, me.alphaR), pb), H);
             t += H;
         }
-        bool crash = minGap < 5.5; if (crash && !old) okAll = false;
-        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {(old ? "old" : "new")} rival {vL:F0} km/h{(brakeAt < 50 ? $", brakes {lb:F1} at {brakeAt:F0} s" : "            ")}: closest before {closest:F1} m, closing at 12.5 m {at12:F1} km/h, gas at 15-60 m {(nFar > 0 ? gFar / nFar * 100 : double.NaN):F0} %, at 11-15 m {(nMid > 0 ? gMid / nMid * 100 : double.NaN):F0} %, in the tow (<20 m) {inTow:F1} s, min gap {minGap:F1} m{(crash ? " CONTACT" : "")}");
+        bool crash = minGap < 6.0; if (crash && !old) okAll = false; if (!old) minNew = Math.Min(minNew, minGap);
+        if (fps == 60 || crash) Console.WriteLine($"  {fps:F0} fps {CarConfig.ClassNames[cls],-15} {(old ? "old" : "new")} rival {vL:F0} km/h{(brakeAt < 50 ? $", brakes {lb:F1} at {brakeAt:F0} s" : "            ")}: closest before {closest:F1} m, closing at 12.5 m {at12:F1} km/h, gas at 15-60 m {(nFar > 0 ? gFar / nFar * 100 : double.NaN):F0} %, at 11-15 m {(nMid > 0 ? gMid / nMid * 100 : double.NaN):F0} %, in the tow (<20 m) {inTow:F1} s, min gap {minGap:F1} m{(crash ? " CONTACT" : "")}");
     }
-    Console.WriteLine(okAll ? "tow: PASS (new: no contact)" : "tow: FAIL (new: contact)");
+    Console.WriteLine((okAll ? "tow: PASS" : "tow: FAIL") + $" (new, 30 / 60 / 120 fps: closest {minNew:F1} m centre to centre; contact under 5.5 m, the test asks for 6.0)");
     return;
 }
 
