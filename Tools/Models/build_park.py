@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Monza park species and park furniture, ADDED to the existing model library (models.bytes + atlas.bytes) without the
+Parkside park species and park furniture, ADDED to the existing model library (models.bytes + atlas.bytes) without the
 Poly Haven sources (build_models.py needs them; this script only appends, so it can run where Poly Haven is not
 reachable). Same formats, same clump / LOD / impostor treatment as build_models.py (its functions are reused).
 
@@ -9,7 +9,7 @@ reachable). Same formats, same clump / LOD / impostor treatment as build_models.
 <textures dir>: leaf cut-outs oak.png, pine.png, ash.png (EZ-Tree demo textures, MIT, github.com/dgreenheck/ez-tree)
                 and ambientCG bark colour maps Bark001/004/006/014_1K-JPG_Color.jpg (CC0).
 <kit dir>:      kit-cidade-lowpoly (CC0, github.com/kayquer/kit-cidade-lowpoly) models/ folder: banco_praca.glb,
-                lixeira.glb (flat-colour materials; recoloured to Monza's park furniture).
+                lixeira.glb (flat-colour materials; recoloured to Parkside park furniture).
 
 Tree skeletons are grown here (our own recursive generator, numpy): no third-party code runs.
   park_oak     Quercus robur (farnia): short trunk, a few heavy crooked limbs, wide irregular crown, ~19 m

@@ -23,6 +23,6 @@ Rules for every change: run `Tools/SyntaxCheck` (`dotnet run -- ../../Assets`) a
 - Done: cockpit eye under the halo with the centre pillar hidden; engine sound per class; start menu and results; sky, clouds and sun glare; road shader (asphalt, rubbered line, kerbs, paint, grid); fuel, tyre surface heat and pressures, brake migration, marbles, wind, kerb load transfer; 2026 poles and elevation for 8 circuits; AI retrained.
 - Done (03:00–04:30): brake bias, haptics, pit stop; trackside (barriers, fences, stands, pits, gantry) + SetTriangles fix; TUM corner fit (mean +2.2% vs pole), Red Sun 2023 layout, Sand Dunes banking (physics only).
 - Done (04:30–06:00): AI resets 122 -> 35 (overtake offset kept inside the line's room, downforce-aware cold-tyre speed); liveries, TV camera, 60 s replay; invented team names; Sand Dunes banking in the road mesh; per-point track width (flag, off).
-- Next: the fast esses/Massenet/test-track spins; per-point width in road mesh + GameManager walls; weather; CI compile job.
+- Next: the fast esses/the long left/test-track spins; per-point width in road mesh + GameManager walls; weather; CI compile job.
 - Open: corner-speed targets are estimates; Sand Dunes banking not shown in the road mesh; Gold Valley/Sand Dunes/RBR still 3.5–4.8% slow.
 - Next: variable track width, Sand Dunes banking, liveries, replay/TV cameras, weather, CI compile check.

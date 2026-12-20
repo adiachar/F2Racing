@@ -129,7 +129,7 @@ public partial class GameManager
         if (q == null || DebugShots.Get(q, "shot", "0") != "1") return;
         var shots = gameObject.AddComponent<DebugShots>();
         shots.Init(this, q);
-        string tr = DebugShots.Get(q, "track", "Monza").ToLowerInvariant();
+        string tr = DebugShots.Get(q, "track", "Parkside").ToLowerInvariant();
         int map = -1;
         for (int i = 0; i < Circuits.All.Length; i++)
             if (Circuits.All[i].name.ToLowerInvariant() == tr || (Circuits.All[i].id ?? "").ToLowerInvariant() == tr) map = i;
