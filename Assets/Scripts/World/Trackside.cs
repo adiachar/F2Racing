@@ -263,6 +263,20 @@ public static class Trackside
         Face(m, c + u * r, u, w, v, L * 0.5f, r, rr); Face(m, c - u * r, -u, w, v, L * 0.5f, r, rr);
         Face(m, c + v * r, v, w, u, L * 0.5f, r, rr); Face(m, c - v * r, -v, w, u, L * 0.5f, r, rr);
     }
+    // a three-sided strut (6 triangles, Strut has 8): for curved ribbons seen from all sides, where the facets don't read
+    static void Strut3(MB m, Vector3 a, Vector3 b, float r, int sw)
+    {
+        Vector3 w = b - a; if (w.sqrMagnitude < 1e-8f) return; w.Normalize();
+        Vector3 u = Vector3.Cross(w, Vector3.up); if (u.sqrMagnitude < 1e-4f) u = Vector3.Cross(w, Vector3.right);
+        u.Normalize(); Vector3 v = Vector3.Cross(u, w).normalized;
+        var rr = TracksideArt.Sw(sw);
+        for (int k = 0; k < 3; k++)
+        {
+            float a0 = k * 2.0944f, a1 = a0 + 2.0944f, am = a0 + 1.0472f;
+            Vector3 o0 = (u * Mathf.Cos(a0) + v * Mathf.Sin(a0)) * r, o1 = (u * Mathf.Cos(a1) + v * Mathf.Sin(a1)) * r;
+            Quad(m, a + o0, a + o1, b + o1, b + o0, u * Mathf.Cos(am) + v * Mathf.Sin(am), rr);
+        }
+    }
     // a slim upright post: front and two sides only (the back faces the scenery), base at b
     static void Post(MB m, Vector3 b, Vector3 front, Vector3 along, float half, float y0, float y1, int sw)
     {
@@ -1815,12 +1829,12 @@ public static class Trackside
                     {
                         float H = lp == 0 ? 22f : 16f, R = lp == 0 ? 7f : 5f, off = lp == 0 ? -2.5f : 3.5f;
                         Vector3 prev = c + T * (off - R) + up * 0.6f;
-                        const int nseg = 12;
+                        const int nseg = 9; // (Dec 20) 9 three-sided segments: about half the triangles, the same loop from the track
                         for (int k = 1; k <= nseg; k++)
                         {
                             float a = Mathf.PI * k / nseg, x = -Mathf.Cos(a) * R, y = Mathf.Sin(a) * H * (k <= nseg / 2 ? 1f : 0.55f + 0.45f * Mathf.Sin(a)); // the far leg comes down short: the ribbon flicks up
                             Vector3 cur = c + T * (off + x) + D * (lp * 1.2f - 0.6f) + up * (0.6f + y);
-                            Strut(A, prev, cur, 0.32f, TracksideArt.GantryWhite);
+                            Strut3(A, prev, cur, 0.36f, TracksideArt.GantryWhite);
                             prev = cur;
                         }
                         // the car at the top: a low wedge and four wheels as one dark block
