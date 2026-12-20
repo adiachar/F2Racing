@@ -238,7 +238,7 @@ public partial class GameManager
     int gridSlotOverride = -1;           // the player's slot from qualifying (-1 = the start menu's "Grid position")
     bool pendingGrid;                    // the next race start uses raceField / gridSlotOverride from qualifying
     int qFlagLap = -1; double qPrevTime;
-    const int QualiOnTrack = 5;          // rivals driven on track during qualifying (for show)
+    const int QualiOnTrack = 0;          // rivals driven on track during qualifying (for show). 0 since Dec 20 (Adi: "it's better if you don't have any other rivals on the lap while I am qualifying ... traffic"): a clear track for his laps, as practice; the field still runs live in the timing (5 before)
 
     bool InSeasonRound => sessionMode == MenuUI.ModeChampionship && Season.Active && !Season.Over;
 
