@@ -222,6 +222,7 @@ public partial class GameManager
             case "mode": ui.ShotPlay(MenuUI.StepMode, m); break;
             case "circuit": ui.ShotPlay(MenuUI.StepCircuit, m); break;
             case "skills": ui.ShotSkills(); break;
+            case "unlock": ui.ShotUnlock(DebugShots.GetInt(q, "ut", 2600) / 1000f, DebugShots.GetInt(q, "urow", 0)); break;   // the badge unlock (MenuUnlock.cs; ut in ms)
             case "guide": ui.ShotGuide(DebugShots.GetInt(q, "map", 0), DebugShots.Get(q, "ginset", "0") == "1"); break;   // the track guide (MenuGuide.cs)   // the driving school (skill=0..7, skillrate=: MenuSkills.cs)
             case "loading": ui.ShotLoading(m, DebugShots.Get(q, "quali", "0") == "1"); break;
             case "season": ui.season.Shot(DebugShots.Get(q, "sub", "hub").ToLowerInvariant(), DebugShots.GetInt(q, "card", 0), DebugShots.GetInt(q, "tab", 0)); break;
@@ -483,6 +484,7 @@ public class DebugShots : MonoBehaviour
         if (Get(q, "trim", "1") == "0") EnvTex.NoTrim = true; // trim=0: tree cards as full rectangles, not their trimmed outlines (A/B)
         { int sl; if (int.TryParse(Get(q, "lights", "-1"), out sl)) TracksideArt.ShotLights = sl; } // lights=N: N start light columns lit in the shot
         if (Get(q, "forest", "1") == "0") RealWorld.OldForest = true; if (Get(q, "hills", "1") == "0") RealWorld.NoHillTrees = true; // forest=0: the real-map woods as before the natural stands; hills=0: no trees on a street circuit's far hills (A/B)
+        if (Get(q, "fogcull", "1") == "0") GameManager.ShotNoFogCull = true; // fogcull=0: the world past the fog's end is drawn, as before (A/B, GameManagerPerf.ApplyCarCull)
         if (Get(q, "fullcar", "0") == "1") GameManager.ShotFullCarHigh = true; // fullcar=1: High draws the full player car in the chase / far / TV views too, as before (A/B)
         if (Get(q, "ckeep", "1") == "0") CarModel.CockpitKeepOff = true; // ckeep=0: the cockpit view draws the whole plane-trimmed body, as before car_cockpit_keep (A/B)
         ShotsCanvas(Mathf.Clamp(GetInt(q, "w", 1280), 64, 8192), Mathf.Clamp(GetInt(q, "h", 720), 64, 8192));
@@ -523,7 +525,7 @@ public class DebugShots : MonoBehaviour
         if (menuPage == "badges") { MenuUI.ShotBadgesFlag = true; menuPage = "driver"; } // (the Badges page, MenuBadges.cs)
         if (menuPage == "welcome" || menuPage == "custom") { MenuUI.ShotFirst = menuPage == "welcome" ? 1 : 2; MenuUI.ShotCustCat = GetInt(q, "custcat", 0); menuPage = "home"; } // first-launch pages (MenuWelcome / MenuCustomize) // (the Helmet page: PlayerHelmet.cs)
         if (menuPage == "home" || menuPage == "driver" || menuPage == "setup" || menuPage == "settings" || menuPage == "mode" || menuPage == "circuit"
-            || menuPage == "loading" || menuPage == "season" || menuPage == "quali" || menuPage == "mp" || menuPage == "skills" || menuPage == "guide")
+            || menuPage == "loading" || menuPage == "season" || menuPage == "quali" || menuPage == "mp" || menuPage == "skills" || menuPage == "guide" || menuPage == "unlock")
         {
             if (menuPage == "mp") { gm.ShotMenu(false); MpScreens.Shot(Get(q, "mpscreen", "hub")); } // multiplayer screens on test rooms (Online/UI)
             else if (menuPage == "setup") { gm.ShotSetup(GetInt(q, "more", 0) == 1); if (Get(q, "mode", "") == "practice") gm.ShotPracticeSetup(); }
