@@ -356,8 +356,11 @@ public sealed partial class MenuUI
 
         // the two ratings side by side: its badge, the caption, the value and how far through the grade (DR in points, SR in score)
         float half = (iw - U(16)) * 0.5f;
-        RatingRow(ix, y, half, RankLabel(), MenuProfile.DrStr, UiKit.BadgeDr + MenuProfile.DrGrade, DrPips(), MenuProfile.DrFrac);
-        RatingRow(ix + half + U(16), y, half, "Safety rating", MenuProfile.SrStr, SrCell(), SafetyPips(), MenuProfile.SrFrac);
+        // (Adi, Dec 19) a tap on either rating, or on "All badges" under them, opens the Badges page (MenuBadges.cs)
+        bool badges = RatingRow(ix, y, half, RankLabel(), MenuProfile.DrStr, UiKit.BadgeDr + MenuProfile.DrGrade, DrPips(), MenuProfile.DrFrac);
+        badges |= RatingRow(ix + half + U(16), y, half, "Safety rating", MenuProfile.SrStr, SrCell(), SafetyPips(), MenuProfile.SrFrac);
+        badges |= UiKit.Link(new Rect(ix, y + U(50), U(110), U(26)), "All badges  \u203a", null, true, 9.5f);
+        if (badges) GoPage(Page.Badges);
         UiKit.PopAlpha();
 
         // the helmet page (MenuHelmet.cs)
@@ -379,13 +382,16 @@ public sealed partial class MenuUI
     }
 
     // one rating on the Driver page: a big badge, then the caption, the value and the bar to the next grade
-    static void RatingRow(float x, float y, float w, string cap, string val, int cell, int pips, float frac)
+    static bool RatingRow(float x, float y, float w, string cap, string val, int cell, int pips, float frac)
     {
+        bool tap = UiKit.Press(new Rect(x - U(4), y - U(4), w + U(8), U(52)), true, out float pr);
         float bs = U(50), tx = x + bs + U(6), tw = w - bs - U(6);
         UiKit.BadgeIdle(new Rect(x - U(3), y - U(2), bs, bs), cell, pips, cell >= UiKit.BadgeSr ? 0.6f : 0.25f);
         UiKit.Kicker(new Rect(tx, y + U(2), tw, U(13)), cap, UiKit.Fit(UiKit.Caps(cap), UiKit.Heavy, 8.5f, tw, 6.5f));
         UiKit.Text(new Rect(tx, y + U(14), tw, U(22)), val, UiKit.HeavyItalic, 15f, UiKit.Fg);
         UiKit.Meter(new Rect(tx, y + U(40), tw, Mathf.Max(2f, Mathf.Round(U(3f)))), frac);
+        if (pr > 0f) UiKit.Slant(new Rect(x - U(4), y - U(4), w + U(8), U(52)), UiKit.PaperTint);
+        return tap;
     }
 
     // shot mode (DebugShots.cs menu=home|driver): open a menu page
@@ -402,7 +408,7 @@ public sealed partial class MenuUI
             return;
         }
         if (ShotFirst > 0) { creditsDone = true; GoPage(Page.Customize); custCat = Mathf.Clamp(ShotCustCat, 0, CatCount - 1); return; }
-        if (driver) GoPage(ShotHelmetFlag ? Page.Helmet : Page.Driver); else GoHome();
+        if (driver) GoPage(ShotBadgesFlag ? Page.Badges : ShotHelmetFlag ? Page.Helmet : Page.Driver); else GoHome();
     }
     internal void ShotSetup(bool more) { mode = ModeQuick; GoPlay(StepSetup, 1); setupMore = more; } // DebugShots menu=setup more=0|1
     internal void ShotPlay(int toStep, int m) { mode = Mathf.Clamp(m, 0, ModeNames.Length - 1); GoPlay(toStep, 1); } // DebugShots menu=mode|circuit

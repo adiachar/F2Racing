@@ -7,7 +7,7 @@ Mobile F1-style racing game (Android + WebGL), owner **Adi**. Unity 6000.0.85f2,
 
 ## Hard rules
 1. **Physics is frozen.** Never change `Assets/Scripts/Physics/*` behaviour for the car (FormulaCar, tyres, aero, ERS, collisions, HeightField, Track). AI *decision* code (`AiDriver.cs`, `AiRacecraft.cs`) may change, but solo AI pace must stay identical. Run `cd Tools/PhysicsCheck && dotnet run -c Release` before and after any change near the game loop; the calibration output must be identical.
-2. **Performance first.** Nothing may make a race heavier. No per-frame allocations (no string building, LINQ, closures, `new` arrays, `GetComponent`, `renderer.material` in per-frame code).
+2. **Performance first: zero cost or lower.** Every change must cost zero frame time or less (Adi, Dec 19: even ~1% is not approved). Measure it before it merges; a look change that costs anything is made cheaper or sent back. Nothing may make a race heavier. No per-frame allocations (no string building, LINQ, closures, `new` arrays, `GetComponent`, `renderer.material` in per-frame code).
 3. **Shaders:** never use `step()` or comparisons on `half` values (they break silently on GLES3/Vulkan). Use `float`.
 4. **WebGL has no threads:** use `FormulaSim.Par.For`, never `Parallel.For`. The game has its own `Environment` class, so write `System.Environment`. `var a = 1, b = 2;` is a compile error (CS0819). Check every Unity API exists in Unity 6000.0.
 5. **Never write secrets** (Unity password, keys) anywhere.

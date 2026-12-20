@@ -1536,8 +1536,18 @@ public static class EnvTex
     public static Texture2D Foliage()
     {
         if (foliage != null) return foliage;
+        var e = FoliageSteps();
+        while (e.MoveNext()) { }
+        return foliage;
+    }
+    // the same atlas in pieces (Dec 19, loading lag: RealWorld's paced load), the same work in the same order
+    public static System.Collections.IEnumerator FoliageSteps()
+    {
+        if (foliage != null) yield break;
+        var slice = System.Diagnostics.Stopwatch.StartNew();
         cr = new float[AW * AH]; cg = new float[AW * AH]; cb = new float[AW * AH]; ca = new float[AW * AH];
         if (!LoadCards()) PaintCards(); // rendered 3D trees (Resources/Textures/treecards.bytes, Tools/Trees); painted without the file
+        { WorldBuilder.LoadMark("ET"); yield return null; slice.Restart(); }
 
         // mean leaf colour per card (for tinting)
         var done = new bool[AW * AH];
@@ -1555,6 +1565,7 @@ public static class EnvTex
         // colour, so filtering across the silhouette never blends in a foreign colour
         // (a frontier: each pass looks only at the texels next to the last pass's, not the whole 4 M texel atlas again;
         // the same result as a full scan per pass)
+        { WorldBuilder.LoadMark("ET"); yield return null; slice.Restart(); }
         for (int i = 0; i < done.Length; i++) done[i] = ca[i] > 0.004f;
         var grow = new System.Collections.Generic.List<int>(); var cand = new System.Collections.Generic.List<int>();
         var queued = new bool[AW * AH];
@@ -1564,8 +1575,10 @@ public static class EnvTex
             if ((x > 0 && done[i - 1] && (x - 1) / CN == x / CN) || (x < AW - 1 && done[i + 1] && (x + 1) / CN == x / CN)
                 || (y > 0 && done[i - AW] && (y - 1) / CN == y / CN) || (y < AH - 1 && done[i + AW] && (y + 1) / CN == y / CN)) { cand.Add(i); queued[i] = true; }
         }
+        { WorldBuilder.LoadMark("ET"); yield return null; slice.Restart(); }
         for (int pass = 0; pass < 6 * (int)SC && cand.Count > 0; pass++)
         {
+            if (slice.Elapsed.TotalMilliseconds > 30.0) { WorldBuilder.LoadMark("ET"); yield return null; slice.Restart(); }
             grow.Clear();
             for (int q = 0; q < cand.Count; q++)
             {
@@ -1599,7 +1612,9 @@ public static class EnvTex
             }
         }
 
+        { WorldBuilder.LoadMark("ET"); yield return null; slice.Restart(); }
         LeafGrade(cr, cg, cb, 0, AW * AH);
+        { WorldBuilder.LoadMark("ET"); yield return null; slice.Restart(); }
 
         // mip chain by hand: colour averaged by coverage (the cut-out fill never darkens the leaves), alpha remapped per
         // cell so each level keeps the full level's coverage at the cut-off (Castano): distant trees neither thin out
@@ -1642,6 +1657,7 @@ public static class EnvTex
                     }
                 }
             tex.SetPixels32(px, mip);
+            if (slice.Elapsed.TotalMilliseconds > 30.0) { WorldBuilder.LoadMark("ET"); yield return null; slice.Restart(); }
             if (w == 1 && h == 1) break;
             int nw = Mathf.Max(1, w / 2), nh = Mathf.Max(1, h / 2);
             var nR = new float[nw * nh]; var nG = new float[nw * nh]; var nB = new float[nw * nh]; var nA = new float[nw * nh];
@@ -1661,14 +1677,16 @@ public static class EnvTex
             }
             R = nR; G = nG; Bb = nB; A = nA; w = nw; h = nh; cs /= 2; mip++;
         }
+        { WorldBuilder.LoadMark("ET"); yield return null; slice.Restart(); }
         if (trace) { for (int k = 0; k < CardCount * 2; k++) MakeOutline(k); olPts = null; olN = null; }
+        { WorldBuilder.LoadMark("ET"); yield return null; slice.Restart(); }
         // GPU-compressed (ETC2 on phones, DXT5 on desktop / WebGL; the hand-made mips are kept): 2.8 MB instead of 11 MB
         if (SystemInfo.SupportsTextureFormat(TextureFormat.ETC2_RGBA8) || SystemInfo.SupportsTextureFormat(TextureFormat.DXT5))
         { tex.Apply(false, false); tex.Compress(true); }
         tex.Apply(false, true);
         cr = cg = cb = ca = null; spA = spL = null; spN = 0;
         Bytes += AW * AH * 4 / 3; // (compressed: 1 byte per texel)
-        return foliage = tex;
+        foliage = tex;
     }
 
     // The procedural cards (before the rendered ones; still the fallback): spruce, park tree, oak, poplar, umbrella pine,

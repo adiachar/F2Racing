@@ -119,7 +119,9 @@ public sealed class FilmActor
     {
         var r = rig; var b = r.b; float s = r.scale;
         float tt = t * speed + phase;
-        People.Sample(People.Idle, Mathf.Repeat(tt, Mathf.Max(0.2f, People.Length(People.Idle))), pa);
+        // the idle clip held on its mean pose (frame 54): played, it rocks the shoulders and arms ~3 degrees about every
+        // 1.3 s, which read as breathing with the shoulders (Adi, Dec 19); the stance below breathes with the chest
+        People.Sample(People.Idle, Mathf.Repeat(IdleHold, Mathf.Max(0.2f, People.Length(People.Idle))), pa);
         if (walk > 0.001f)
         {
             int wc = People.WalkClip;
@@ -148,9 +150,15 @@ public sealed class FilmActor
             // a relaxed stance over it (as MenuStudio): shoulders dropped, feet a little closer, breathing, weight shift
             Turn(b[People.JClavL], 3f * stand, fwd); Turn(b[People.JClavR], -3f * stand, fwd);
             Turn(b[People.JThighL], 3.5f * stand, fwd); Turn(b[People.JCalfL], -3.5f * stand, fwd);
-            float br = Mathf.Sin(tt * 1.5f) * stand;
-            Turn(b[People.JSpine3], -0.6f * br, right);
-            Turn(b[People.JClavL], -0.5f * br, fwd); Turn(b[People.JClavR], 0.5f * br, fwd);
+            // the shoulders brought forward over the chest (the skeleton's shoulder joints sit behind the spine line, so
+            // the arms hung from the back of the chest: Adi, Dec 19, "his hands feel like they are behind his shoulders")
+            Shoulders(fwd, up, stand);
+            // breathing (Adi, Dec 19: "only his shoulder is making that move instead of chest or the body"): the chest
+            // rises and opens (the upper back extends at spine 2 and 3), the belly and the pelvis follow a little, the neck
+            // takes the head back level; the shoulders only ride on the chest. In slowly (~1.7 s), out longer (~2.5 s)
+            float ph = Mathf.Repeat(tt / 4.2f, 1f), br = (ph < 0.4f ? Smooth01(ph / 0.4f) : 1f - Smooth01((ph - 0.4f) / 0.6f)) * stand;
+            Turn(b[People.JSpine1], -0.5f * br, right); Turn(b[People.JSpine2], -1.1f * br, right); Turn(b[People.JSpine3], -1.3f * br, right);
+            Turn(b[People.JNeck], 2.4f * br, right);
             float ws = (Mathf.Sin(tt * 0.7f) + 0.35f * Mathf.Sin(tt * 1.9f + 1.3f)) * 0.75f * stand;
             b[People.JPelvis].position += right * (0.010f * ws * s);
             Turn(b[People.JPelvis], 1.3f * ws, fwd); Turn(b[People.JSpine1], -1.1f * ws, fwd);
@@ -368,17 +376,33 @@ public sealed class FilmActor
         return (a + ab * u - p).magnitude;
     }
 
-    // one arm hanging relaxed: the palm a little below the hip, just outside the thigh, elbow slightly bent and back
+    // one arm hanging relaxed at his side (as the menu driver, MenuStudio.Side), elbow slightly bent and back: the hand
+    // forward of his hips, not of the shoulder joint (that sits behind the spine line: hung from it the hands were behind
+    // the body), a little out from the thigh
     void Hang(bool left, float w, float t, Vector3 right, Vector3 fwd, Vector3 up, float s)
     {
         if (w <= 0.001f) return;
         var b = rig.b;
         Transform ua = b[left ? People.JUpL : People.JUpR], la = b[left ? People.JLoL : People.JLoR], hd = b[left ? People.JHandL : People.JHandR];
         float l1 = (la.position - ua.position).magnitude, l2 = (hd.position - la.position).magnitude;
-        float side = left ? -1f : 1f, sway = Mathf.Sin(t * 0.9f + (left ? 0f : 1.7f)) * 0.008f;
-        var palm = ua.position - up * ((l1 + l2) * 0.92f + 0.06f * s) + right * (side * 0.06f * s) + fwd * (0.05f * s + sway);
-        rig.Arm(left, palm, w, -fwd + right * (side * 0.35f));
+        float side = left ? -1f : 1f, sway = Mathf.Sin(t * 0.9f + (left ? 0f : 1.7f)) * 0.007f;
+        Vector3 pel = rig.Pelvis;
+        var palm = ua.position - up * ((l1 + l2 + 0.075f * s) * 0.96f) + right * (side * 0.08f * s)
+                 + fwd * (Vector3.Dot(pel - ua.position, fwd) + 0.12f * s + sway);
+        rig.Arm(left, palm, w, -fwd + right * (side * 0.3f));
     }
+    // each clavicle turned so the shoulder joint comes 6 cm forward and a little down (MenuStudio.Shoulders), by w
+    void Shoulders(Vector3 fwd, Vector3 up, float w)
+    {
+        for (int k = 0; k < 2; k++)
+        {
+            Transform cl = rig.b[k == 0 ? People.JClavL : People.JClavR], ua = rig.b[k == 0 ? People.JUpL : People.JUpR];
+            Vector3 v = ua.position - cl.position;
+            cl.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(v, v + fwd * (0.06f * rig.scale) - up * (0.006f * rig.scale)), w) * cl.rotation;
+        }
+    }
+    const float IdleHold = 2.25f; // s into People.Idle: its frame nearest the clip's mean pose
+    static float Smooth01(float x) { x = Mathf.Clamp01(x); return x * x * (3f - 2f * x); }
 
     // the head's height for camera framing (m above the ground, his scale)
     public Vector3 HeadPos => rig.b[People.JHead].position + Vector3.up * (0.08f * rig.scale);

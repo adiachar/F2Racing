@@ -115,14 +115,48 @@ Shader "F2/CarPaint"
     void TyreMicro(float3 op, float3 on, float fwm, inout half3 base, inout half coatK, inout half glossAdd)
     {
         float tw = 1.0 - smoothstep(0.55, 0.85, abs(on.x)); // 1 on the tread, 0 on the flat sidewall
-        float lg = MicroLod(fwm, 14.0);
-        float mk = _F2MicroK * tw * saturate(2.5 - lg);
-        if (mk < 0.002) return;
         float th = atan2(op.z, op.y);
-        float4 g = tex2Dlod(_F2Micro, float4(th * 4.6208, op.x * 14.0, 0.0, lg));                      // 29 tiles round
-        glossAdd += (half)((g.r - 0.5) * 0.16 * mk);
-        coatK *= 1.0 + (half)((g.g - 0.5) * 0.5 * mk);
+        if (tw > 0.5)
+        {
+            float lg = MicroLod(fwm, 14.0);
+            float mk = _F2MicroK * tw * saturate(2.5 - lg);
+            if (mk < 0.002) return;
+            float4 g = tex2Dlod(_F2Micro, float4(th * 4.6208, op.x * 14.0, 0.0, lg));                  // 29 tiles round
+            glossAdd += (half)((g.r - 0.5) * 0.16 * mk);
+            coatK *= 1.0 + (half)((g.g - 0.5) * 0.5 * mk);
+        }
+        else
+        {
+            // the sidewall (Adi, Dec 19: "looks so clean and plain"): moulded rubber grain, a soft mottle in the tone and the
+            // sheen (no light flakes: near-black rubber stays near-black). Polar: 24 tiles round (no seam), ~1.4 mm grain.
+            // ONE read, only within ~3 m (the mips fade it to plain rubber; farther pixels leave before the read)
+            float lg = MicroLod(fwm, 11.0);
+            float mk = _F2MicroK * saturate(2.5 - lg);
+            if (mk < 0.002) return;
+            float4 g = tex2Dlod(_F2Micro, float4(th * 3.8197, length(op.yz) * 11.0, 0.0, lg));           // (24 / 2 pi)
+            base *= 1.0 + (half)((g.b - 0.5) * 0.6 * mk);
+            glossAdd += (half)((g.r - 0.5) * 0.22 * mk);
+            coatK *= 1.0 + (half)((g.g - 0.5) * 0.7 * mk);
+        }
     }
+    // tyres near the road (Adi, Dec 19: "the bottom of the tire looks bright, not natural"): the road under the car
+    // hides the sky there and sends back little light. 0 at the axle and above, 1 at the contact patch. Wheel objects:
+    // object space is the wheel frame (x = axle), rObj = the tyre radius in object units.
+    float TyreLow(float3 wp, float rObj)
+    {
+        float sc = length(float3(unity_ObjectToWorld._m01, unity_ObjectToWorld._m11, unity_ObjectToWorld._m21));
+        return saturate((unity_ObjectToWorld._m13 - wp.y) / max(rObj * sc, 1e-3));
+    }
+    // ground shade: the tyre's lower half (smooth, ~0.2 of the light left at the patch) and every surface facing the road
+    // (floor, diffuser, wing undersides: they see the shaded asphalt under the car, not the sky)
+    half GroundOcc(float tyLow, float ny)
+    {
+        float t = tyLow * tyLow * (3.0 - 2.0 * tyLow);
+        return (half)((1.0 - 0.8 * t) * (1.0 - 0.45 * saturate(-ny)));
+    }
+    // the compound print on rubber (Adi, Dec 19: the red "looks lit", "like it has thickness"): ink soaked into black
+    // rubber is darker and a touch duller than the paint colour, and matte
+    #define PRINT_COL(c) ((lerp((c), dot((c), half3(0.333, 0.333, 0.333)).xxx, 0.12)) * 0.5)
     // The compound print on the sidewall ring, minimal like the real tyre (CarMicro.cs bakes it into a 1024 x 48 R8 strip: the angle round
     // the wheel across, the print area's radius up: two solid arcs down the sides, the wordmark on top, a short text at the
     // bottom (upright); coverage 1 = the compound colour, 0 = black rubber). op: the wheel frame (x = axle); v: 0 at the inner edge of
@@ -389,7 +423,7 @@ Shader "F2/CarPaint"
             k = step(5.5, id) * step(id, 7.5); base = lerp(base, half3(0.02, 0.02, 0.023), k); cgm = lerp(cgm, half3(0.3, 0.55, 0.6), k); // rims and discs: satin black (CarModel mats[5])
             k = MIs(id, 11); base = lerp(base, half3(0.03, 0.03, 0.033), k); cgm = lerp(cgm, half3(0.5, 0.7, 0.1), k);
             k = MIs(id, 8); base = lerp(base, half3(1.0, 0.15, 0.12), k); cgm = lerp(cgm, half3(0.5, 0.8, 0.0), k);
-            k = MIs(id, 9); base = lerp(base, MP(_StripeCol).rgb, k); cgm = lerp(cgm, half3(0.25, 0.5, 0.0), k);
+            k = MIs(id, 9); base = lerp(base, PRINT_COL((half3)MP(_StripeCol).rgb), k); cgm = lerp(cgm, half3(0.12, 0.38, 0.0), k);
             // the driver: fabric is matte (a faint broad sheen), the helmet a glossy clear coat, the visor dark smoked glass
             k = step(11.5, id) * step(id, 13.5); base = lerp(base, lerp(MP(_Color).rgb, MP(_LivB).rgb, MIs(id, 13)) * 0.8, k); cgm = lerp(cgm, half3(0.06, 0.3, 0.0), k);
             k = step(13.5, id) * step(id, 15.5); base = lerp(base, lerp(MP(_HelmA).rgb, MP(_HelmB).rgb, MIs(id, 15)), k); cgm = lerp(cgm, half3(1.0, 0.95, 0.08), k);
@@ -543,7 +577,7 @@ Shader "F2/CarPaint"
                 half coatK = _Coat, metal = _Metal, specK = 1.0, glossAdd = 0.0, gloss0 = _Gloss;
                 float3 emis = 0; half3 envTint = 1; // (emis: built from part masks, float)
                 float visorK = 0.0; // (a part mask: float)
-                float fabric = 0.0, rimK = 0.0, inShade = 1.0; // fabric sheen (driver), halo edge sheen, cockpit-tub shade (float masks)
+                float fabric = 0.0, rimK = 0.0, inShade = 1.0, tyLow = 0.0; // fabric sheen (driver), halo edge sheen, cockpit-tub shade (float masks)
                 #if defined(_MERGED)
                 {
                     // one mesh, many parts: the part ID picks the material (see MMat)
@@ -570,6 +604,7 @@ Shader "F2/CarPaint"
                     // tyres (LOD wheels are their own objects, so object space is the wheel frame; the far car skips it)
                     float front = step(id, 4.5) + MIs(id, 6);
                     float ty = step(3.5, id) * step(id, 5.5) * (1.0 - _Far);
+                    tyLow = (step(3.5, id) * step(id, 5.5) + MIs(id, 9)) * TyreLow(i.wp, lerp(_TyreRad.y, _TyreRad.x, front));
                     if (ty > 0.0)
                     {
                         half4 wd = MP(_TyreWD); half wear = lerp(wd.z, wd.x, front), dirt = lerp(wd.w, wd.y, front);
@@ -657,6 +692,7 @@ Shader "F2/CarPaint"
                 #elif defined(_TYRE)
                 {
                     float r = length(i.op.yz) / _TyreR;
+                    tyLow = TyreLow(i.wp, _TyreR);
                     half tread = 1.0 - smoothstep(0.35, 0.8, abs(onF.x));
                     // moulded bands on the sidewall (no lettering): two thin rings, a touch lighter and satin
                     half band = (smoothstep(0.655, 0.665, r) - smoothstep(0.69, 0.70, r)) + (smoothstep(0.925, 0.935, r) - smoothstep(0.95, 0.96, r));
@@ -686,8 +722,8 @@ Shader "F2/CarPaint"
                     // (as the old separate stripe's material); rivals get the same through part ID 9 (MMat)
                     float sb = i.col.g;
                     if (sb > 0.5 && _F2PrintK > 0.5) sb = TyrePrintB(i.op, saturate((r - 0.765) / 0.135), fwm, _PrintBlur); // the print inside the ring (CarModel.PrintR0 / PrintR1)
-                    base = lerp(base, _Color2.rgb, sb);
-                    coatK = lerp(coatK, 0.25, sb); gloss0 = lerp(gloss0, 0.5, sb); glossAdd = lerp(glossAdd, 0.0, sb); specK = lerp(specK, 1.0, sb);
+                    base = lerp(base, PRINT_COL(_Color2.rgb), sb);
+                    coatK = lerp(coatK, 0.12, sb); gloss0 = lerp(gloss0, 0.38, sb); glossAdd = lerp(glossAdd, 0.0, sb); specK = lerp(specK, 1.0, sb);
                 }
                 #elif defined(_WHEEL)
                 {
@@ -739,6 +775,8 @@ Shader "F2/CarPaint"
                 // flat: both sides nearly one tone), and the sun itself a touch stronger, so a panel facing the sun is
                 // clearly lit and the far flank clearly in shade (PaintRoll below still keeps the lit side from clipping)
                 half wrapL = saturate((nl + 0.1) * (1.0 / 1.1)) * 1.08;
+                half gOcc = GroundOcc(tyLow, (float)N.y);
+                amb *= gOcc;
                 half3 diff = base * (wrapL * (half)ush * _LightColor0.rgb + amb * 0.82) * (1.0 - metal * 0.85) * (1.0 - 0.12 * _Wet) * ao; // metal: mostly mirror
                 // keep the light and shade in the sun: a saturated paint's strongest channel (red) and every channel
                 // of white / light grey paint went into the grade's shoulder and clipped, so sunlit and turned-away
@@ -795,7 +833,7 @@ Shader "F2/CarPaint"
                     env = lerp(env, gr, 1.0 - smoothstep(lerp(-0.35, -0.05, gloss), 0.015, R.y));
                 }
                 env *= lerp(0.35, 1.0, _CarLit) * (0.3 + 0.7 * ao) * envTint;
-                env *= inShade;
+                env *= inShade * gOcc;
                 env *= 1.0 - 0.2 * saturate((coatK - 0.9) * 20.0); // paint's mirror coat adds a little less white: deep colours stay deep (no step() on a half: see the top)
                 half x = 1.0 - saturate(dot(N, V)), x2 = x * x;
                 // Fresnel by viewing angle: F0 0.04 (lacquer), the x^4 rise (sky on the flanks), a touch steeper at grazing
@@ -957,7 +995,15 @@ Shader "F2/CarPaint"
                 half sp = min(exp2(3.0 + 6.0 * gloss), 128.0); // (per vertex: no tighter than the mesh can show)
                 half spec = (half)exp2((float)sp * 1.442695 * ((float)nh - 1.0)) * ndl * min(sp * 0.02, 3.0); // (= nh^sp, one exp2: see the full pass)
                 half wrapL = saturate((dot(N, L) + 0.1) * (1.0 / 1.1)) * 1.08; // (as the full pass: more sun / shade contrast)
-                o.diff = (wrapL * _LightColor0.rgb + ShadeSH9(half4(N, 1)) * 0.82) * (1.0 - metal0 * 0.85) * (1.0 - 0.12 * _Wet) * (1.0 - coat);
+                float tl = 0.0;
+                #if defined(_TYRE)
+                tl = TyreLow(wp, _TyreR);
+                #elif defined(_MERGED)
+                { float vid = MId(v.color.a); float fr = step(vid, 4.5); tl = (step(3.5, vid) * step(vid, 5.5) + MIs(vid, 9)) * TyreLow(wp, lerp(_TyreRad.y, _TyreRad.x, fr)); }
+                #endif
+                half gOcc = GroundOcc(tl, (float)N.y);
+                env *= gOcc;
+                o.diff = (wrapL * _LightColor0.rgb + ShadeSH9(half4(N, 1)) * 0.82 * gOcc) * (1.0 - metal0 * 0.85) * (1.0 - 0.12 * _Wet) * (1.0 - coat);
                 o.add = env * coat;
                 o.spec = spec * (coat0 + metal0);
                 o.envM = half4(env * metal0, x2 * x2);
@@ -1005,7 +1051,7 @@ Shader "F2/CarPaint"
                     Sticker(i.on.w, i.op, onF, dpx, dpy, _LivP.rgb, _Color2.rgb, _Color3.rgb, _DecoA, _DecoB, base, cDummy, gDummy);
                 #elif defined(_TYRE)
                     float rr = length(i.op.yz) / _TyreR; // Low keeps the old thin solid ring (79-86 % of the radius) inside the print area
-                    base = lerp(base, _Color2.rgb, i.col.g * (step(0.79, rr) * step(rr, 0.86)));
+                    base = lerp(base, PRINT_COL(_Color2.rgb), i.col.g * (step(0.79, rr) * step(rr, 0.86)));
                 #elif defined(_WHEEL)
                     half disc = i.col.g;
                     base = lerp(base * (1.0 - 0.55 * _Dust), half3(0.06, 0.06, 0.065), disc);

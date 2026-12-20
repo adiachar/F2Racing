@@ -3,6 +3,7 @@
 // an empty startup scene (the game builds itself at runtime), a base material that keeps the Standard
 // shader in the build, the player settings for Android / WebGL, and MSAA in the quality levels.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
@@ -60,9 +61,29 @@ public static class BuildScript
         }
         if (!File.Exists("Assets/Resources/Shadow.mat"))
             AssetDatabase.CreateAsset(new Material(Shader.Find("Unlit/Transparent")), "Assets/Resources/Shadow.mat");
+        // Fog variants (Dec 19): with the default "Automatic" fog stripping Unity keeps a shader's FOG_LINEAR variants
+        // only if a scene in the build has fog on. The startup scene was empty with fog off, so every FOG_LINEAR variant
+        // was stripped: no linear fog and no aerial haze (Grade.cginc F2Haze) in any build, though Sky.cs turns fog on.
+        // Keep linear fog (the only mode the game uses), strip exp / exp2.
+        var gs = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+        if (gs != null && gs.Length > 0 && gs[0] != null)
+        {
+            var so = new SerializedObject(gs[0]);
+            var strip = so.FindProperty("m_FogStripping");
+            if (strip != null)
+            {
+                strip.intValue = 1; // custom
+                var p = so.FindProperty("m_FogKeepLinear"); if (p != null) p.boolValue = true;
+                p = so.FindProperty("m_FogKeepExp"); if (p != null) p.boolValue = false;
+                p = so.FindProperty("m_FogKeepExp2"); if (p != null) p.boolValue = false;
+                so.ApplyModifiedProperties();
+            }
+            else Debug.LogWarning("BuildScript: GraphicsSettings m_FogStripping not found, fog variants may be stripped");
+        }
         if (!File.Exists(ScenePath))
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; // (also keeps the variants under "Automatic")
             EditorSceneManager.SaveScene(scene, ScenePath);
         }
         AssetDatabase.SaveAssets();
@@ -183,17 +204,84 @@ public static class BuildScript
             else if (target == BuildTarget.Android) Debug.Log("[F2] APK signed with a throwaway debug key (no upload key given)");
         }
         Debug.Log($"[F2] Building {target} -> {path}");
-        var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        LeaveOutUnusedLandmarks();
+        BuildReport report;
+        try
         {
-            scenes = new[] { ScenePath },
-            locationPathName = path,
-            target = target,
-            options = BuildOptions.None,
-        });
+            report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = path,
+                target = target,
+                options = BuildOptions.None,
+            });
+        }
+        finally { PutLandmarksBack(); }
         Debug.Log($"[F2] Build result: {report.summary.result}, size {report.summary.totalSize / 1048576f:0.0} MB, errors {report.summary.totalErrors}");
         if (report.summary.result != BuildResult.Succeeded) { EditorApplication.Exit(1); return; }
         // the number beside the APK: the publish step puts it on the release with it
         if (buildRun > 0) System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path)), "build.txt"), buildRun.ToString());
+    }
+
+    // Adi's landmark asset pack (World/Landmarks.cs: Resources/Landmarks/landmarks.bytes and the 22 Photo/lm_*.png textures,
+    // 11.9 MB in the Android build report) is only drawn where a map-edit file (Resources/MapEdits/<circuit>.json, or
+    // MapEdits/Auto/) places a model. While none does, the build leaves the pack out: it is moved out of Resources just for
+    // the build and put back afterwards, so the repo and the map editor keep it. The first file that places a model brings
+    // it back into every build by itself. F2_KEEP_LANDMARKS=1 keeps it regardless. The game already copes with a missing
+    // pack (Landmarks.Load returns false, nothing is placed). Performance lane, Dec 19 (APK size).
+    const string PackOut = "Assets/LandmarkPackOut";
+    static readonly List<string[]> packMoves = new List<string[]>();   // { moved from, moved to }
+
+    static bool LandmarksPlaced()
+    {
+        const string dir = "Assets/Resources/MapEdits";
+        if (!Directory.Exists(dir)) return false;
+        foreach (var f in Directory.GetFiles(dir, "*.json", SearchOption.AllDirectories))
+        {
+            try
+            {
+                var e = JsonUtility.FromJson<MapEdits.File>(File.ReadAllText(f));
+                if (e != null && e.models != null && e.models.Count > 0) { Debug.Log($"[F2] Landmark pack: {f} places {e.models.Count} model(s)"); return true; }
+            }
+            catch (Exception x) { Debug.LogWarning($"[F2] Landmark pack: {f} unreadable ({x.Message}), pack kept"); return true; }
+        }
+        return false;
+    }
+
+    static void LeaveOutUnusedLandmarks()
+    {
+        packMoves.Clear();
+        if (System.Environment.GetEnvironmentVariable("F2_KEEP_LANDMARKS") == "1") { Debug.Log("[F2] Landmark pack: kept (F2_KEEP_LANDMARKS=1)"); return; }
+        if (LandmarksPlaced()) { Debug.Log("[F2] Landmark pack: a circuit places landmark models, kept in the build"); return; }
+        var from = new List<string>();
+        if (AssetDatabase.IsValidFolder("Assets/Resources/Landmarks")) from.Add("Assets/Resources/Landmarks");
+        if (Directory.Exists("Assets/Resources/Photo"))
+            foreach (var f in Directory.GetFiles("Assets/Resources/Photo", "lm_*.png")) from.Add(f.Replace('\\', '/'));
+        if (from.Count == 0) return;
+        if (!AssetDatabase.IsValidFolder(PackOut)) AssetDatabase.CreateFolder("Assets", "LandmarkPackOut");
+        foreach (var a in from)
+        {
+            string to = PackOut + "/" + Path.GetFileName(a);
+            string err = AssetDatabase.MoveAsset(a, to);
+            if (string.IsNullOrEmpty(err)) packMoves.Add(new[] { a, to });
+            else Debug.LogWarning($"[F2] Landmark pack: could not move {a} ({err}), it stays in the build");
+        }
+        Debug.Log($"[F2] Landmark pack: no circuit places a landmark model, {packMoves.Count} file(s) left out of this build");
+    }
+
+    static void PutLandmarksBack()
+    {
+        if (packMoves.Count == 0) return;
+        int back = 0;
+        foreach (var m in packMoves)
+        {
+            string err = AssetDatabase.MoveAsset(m[1], m[0]);
+            if (string.IsNullOrEmpty(err)) back++;
+            else Debug.LogError($"[F2] Landmark pack: could not put {m[1]} back to {m[0]} ({err}): move it back by hand");
+        }
+        if (back == packMoves.Count && AssetDatabase.IsValidFolder(PackOut) && AssetDatabase.FindAssets("", new[] { PackOut }).Length == 0) AssetDatabase.DeleteAsset(PackOut);
+        Debug.Log($"[F2] Landmark pack: {back} of {packMoves.Count} file(s) put back");
+        packMoves.Clear();
     }
 
     const string UpdateLib = "Assets/Plugins/Android/F2Update.androidlib";

@@ -317,8 +317,14 @@ public static class LightBake
     // light every mesh under root and hand it to the baked shader
     public static void Apply(GameObject root)
     {
-        if (!Active) return;
-        var sw = System.Diagnostics.Stopwatch.StartNew(); int verts = 0;
+        var e = ApplySteps(root);
+        while (e.MoveNext()) { }
+    }
+    // the same bake in pieces (Dec 19, loading lag): a pause every ~30 ms between meshes, the same meshes in the same order
+    public static System.Collections.IEnumerator ApplySteps(GameObject root)
+    {
+        if (!Active) yield break;
+        var sw = System.Diagnostics.Stopwatch.StartNew(); var slice = System.Diagnostics.Stopwatch.StartNew(); int verts = 0;
         if (night) PlaceLamps(); else lamps = null;
         Crowns();
         foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
@@ -377,6 +383,7 @@ public static class LightBake
             if (land && mesh.uv3.Length == 0) mesh.SetUVs(2, new Vector2[v.Length]);
             if (!own) r.sharedMaterial.shader = shader;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
+            if (slice.Elapsed.TotalMilliseconds > 30.0) { sw.Stop(); { WorldBuilder.LoadMark("LB"); yield return null; } sw.Start(); slice.Restart(); }
         }
         // GPU-instanced model trees and shrubs (ModelInstancing.cs): every instance vertex lit exactly like the merged meshes
         roofNT = null; roofR = roof; // (the cars' light at run time reads the full map)

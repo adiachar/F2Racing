@@ -761,17 +761,24 @@ public static class UiKit
     // BrandLogo: set by a page just before its Masthead call (the Mode step) for the big wordmark in place of the small one;
     // read and cleared here, so no other page gets it
     public static bool BrandLogo;
+    // the masthead's REAL / GRID GP width at size sz (MenuUpdate and the multiplayer hub keep clear of it)
+    public static float BrandWidth(float sz = BrandSize) => Width(BrandA, HeavyItalic, sz) + Width(BrandSlash, HeavyItalic, sz) + Width(BrandB, HeavyItalic, sz) + U(4);
     public static int Masthead(Frame f, int active, bool nav = true, string caption = null)
     {
         int hit = NavNone; float y = f.safe.y, cy = y + U(28);
         BrandLogo = false;   // (kept for its callers: every page now has the same logo)
-        // (Adi, Dec 17: "only use the RGG logo in menus with proper size so that it looks premium") RGG and its speed
-        // dashes alone (RggLogo.Symbol), 21 units tall (27 was too big: Adi); smaller only if the nav pill (and the Downloads button) leave
-        // less room (4:3)
+        // (Adi, Dec 19: "we'll have it like option B for menu top left") the old text brand again: REAL / GRID GP in
+        // HeavyItalic, the slash in the team colour; smaller only if the nav pill (and the Downloads button) leave less room
         float room = (nav ? f.x1 - PillTabsWidth(NavNames, NavSize) - U(18) - (DownloadsShown(active == NavDownloads) ? U(42) : 0f) : f.x1 - U(140)) - f.x0;
-        float lh = Mathf.Min(U(21f), room / RggLogo.SymbolWidth(1f)), bw = RggLogo.SymbolWidth(lh), pm = 0f;
+        float bs = BrandSize, bw = BrandWidth(bs), pm = 0f;
+        if (bw > room && room > U(20)) { bs = BrandSize * room / bw; bw = BrandWidth(bs); }
         if (nav && Press(new Rect(f.x0 - U(8), y + U(4), bw + U(16), U(46)), true, out pm)) hit = NavHome;
-        RggLogo.Symbol(new Rect(f.x0, cy - lh * 0.5f, bw, lh), 1f - 0.35f * pm);
+        Color bc = Color.Lerp(Fg, Red, pm);
+        float wa = Width(BrandA, HeavyItalic, bs), ws = Width(BrandSlash, HeavyItalic, bs), wb = Width(BrandB, HeavyItalic, bs);
+        var br = new Rect(f.x0, cy - U(11), wa + U(2), U(22));
+        Text(br, BrandA, HeavyItalic, bs, bc);
+        br.x += wa + U(1); br.width = ws + U(2); Text(br, BrandSlash, HeavyItalic, bs, Team);
+        br.x += ws + U(1); br.width = wb + U(2); Text(br, BrandB, HeavyItalic, bs, bc);
         if (nav)
         {
             int t = PillTabsTap(new Rect(f.x1, cy - U(15), 0f, U(30)), NavNames, active >= NavChallenges && active <= NavSettings ? active - 1 : -1, NavSize, true, true, KeyNavPill);

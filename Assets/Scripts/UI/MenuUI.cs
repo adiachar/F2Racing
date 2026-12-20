@@ -28,7 +28,7 @@ using UnityEngine;
 public sealed partial class MenuUI
 {
     // Start = the Home page. Play = the Mode / Circuit / Setup flow (step).
-    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet, Challenges, Card, Downloads, Guide, Skills }
+    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet, Challenges, Card, Downloads, Guide, Skills, Badges }
     // Livery: Setup changed Livery.PlayerIndex (GameManager puts it on the car)
     public enum Choice { None, RaceAgain, Replay, Settings, StartRace, Livery }
 
@@ -62,7 +62,7 @@ public sealed partial class MenuUI
 
     readonly string[] mapNames; readonly int playgroundIdx; readonly int[] rivalCounts; readonly string[] diffNames;
     readonly MapPreview[] previews; readonly double[] lengths;   // per circuit, built when first needed
-    int loadShownFrame = -1, loadTickFrame = -1; float loadT = -1f;
+    int loadShownFrame = -1, loadTickFrame = -1, loadBarFrame = -1; float loadT = -1f, loadBar;
     const float LoadOutAt = 0.3f;   // the page settles, then the circuit is built under it a piece a frame while the logo laps on (Adi, Dec 19: "the animation should continue till the race is ready"; it played two laps first while the build froze it). SessionFade lifts it in the race
 
     // ---- per-circuit text, built once
@@ -154,7 +154,7 @@ public sealed partial class MenuUI
     public void BeginLoading(bool practiceSession, bool qualifying = false)
     {
         videoLoad = -1;
-        practice = practiceSession; quali = qualifying; loadShownFrame = -1; page = Page.Loading; loadT = -1f;
+        practice = practiceSession; quali = qualifying; loadShownFrame = -1; page = Page.Loading; loadT = -1f; GameManager.LoadFrac = 0f; loadBar = 0f;
         tipIdx = (tipIdx + 1 + (int)(Time.realtimeSinceStartup * 7f)) % Tips.Length;
         GUIUtility.keyboardControl = 0;
         ReleaseStudio(); purged = false; // the menu's 3D goes before the circuit is built; the loading page purges once
@@ -223,7 +223,7 @@ public sealed partial class MenuUI
     // the pages the stage (and with it "no circuit drawn behind the menu") is kept under: those that show it, and the
     // paper pages of the launch (the splash, the no-server name page), so that from the game's first frame to Home no
     // frame draws the circuit and none can show it between two pages
-    static bool StageKept(Page p) => StudioPage(p) || p == Page.Credits || p == Page.Welcome || p == Page.Guide || p == Page.Skills;   // (the guide: the stage hidden, no circuit drawn under it)
+    static bool StageKept(Page p) => StudioPage(p) || p == Page.Credits || p == Page.Welcome || p == Page.Guide || p == Page.Skills || p == Page.Badges;   // (the guide: the stage hidden, no circuit drawn under it)
     int stageBorn = -1;
 
     // A multiplayer screen (sign in, racing name, rooms) covers the menus, and on a frame where it changes its page it
@@ -297,7 +297,7 @@ public sealed partial class MenuUI
             case Page.Driver: case Page.Results: case Page.Challenges: case Page.Downloads: case Page.Skills: GoHome(); break;
             case Page.Multi: GoPlay(StepMode, -1); break;
             case Page.Customize: if (revisitKit) { PlayerPrefs.Save(); revisitKit = false; GoPage(Page.Driver); } break;
-            case Page.Helmet: GoPage(Page.Driver); break;
+            case Page.Helmet: case Page.Badges: GoPage(Page.Driver); break;
             case Page.Guide: GoPlay(StepCircuit, -1); break;
             case Page.Season: season.Back(); break; // story cards, contract, full tables, then Home (SeasonUI.cs)
         }
@@ -375,6 +375,7 @@ public sealed partial class MenuUI
             case Page.Guide: DrawGuidePage(); break;
             case Page.Skills: DrawSkillsPage(); break;
             case Page.Helmet: DrawHelmetPage(); break;
+            case Page.Badges: DrawBadgesPage(); break;
             case Page.Loading: DrawLoading(map); break;
             case Page.Results: ch = DrawResults(); break;
             case Page.Season: ch = season.DrawHub(ref map); break;
@@ -559,12 +560,25 @@ public sealed partial class MenuUI
         // (Adi, Dec 17: "think like a professional UI designer") one hero: RGG in the middle of the screen, its car and
         // dashes launching away as the session loads (RggLogo.cs: the circuit is built in one blocking step, so the
         // launch plays first, LoadDue waits for it). The session and circuit sit quietly bottom left, the tip bottom right.
-        RggLogo.Tick(ref loadT, ref loadTickFrame);
-        float lt = Mathf.Max(0f, loadT), lh = Mathf.Min(U(92f), sw * 0.42f * 349f / 1024f);
-        var lc = new Vector2(sw * 0.5f, f.safe.y + (sh - f.safe.y) * 0.43f);
-        RggLogo.Loading(lc, lh, lt, new Rect(0f, 0f, sw, sh), false);
-        UiKit.Busy(0.1f);
-        UiKit.Text(new Rect(f.x0, lc.y + lh * 0.5f + U(16), f.w, U(14)), kind, UiKit.Heavy, 8.6f, UiKit.InkMuted, TextAnchor.MiddleCenter);
+        // (Adi, Dec 19: the launching logo looked frozen whenever a load piece held a frame; "very minimal" is fine) the
+        // logo stands still, and a thin bar under it fills as the circuit's pieces are built (GameManager.LoadFrac): a pause
+        // reads as work, not a stuck animation. Its fill eases towards the real progress and never goes back.
+        RggLogo.Tick(ref loadT, ref loadTickFrame);   // (the page's clock: LoadDue waits a moment for the page to settle)
+        float lh = Mathf.Min(U(84f), sw * 0.30f * 0.62f);
+        var lc = new Vector2(sw * 0.5f, f.safe.y + (sh - f.safe.y) * 0.40f);
+        RggLogo.Stacked(lc.x, lc.y - lh * 0.5f, lh, 1f);
+        float target = loadCover ? 1f : GameManager.LoadFrac;
+        if (Event.current.type == EventType.Repaint && loadBarFrame != Time.frameCount)
+        {
+            loadBarFrame = Time.frameCount;
+            loadBar = Mathf.Max(loadBar, Mathf.MoveTowards(loadBar, target, Mathf.Max(0.004f, (target - loadBar) * 0.18f)));
+        }
+        if (loadCover) loadBar = 1f;
+        float bw = Mathf.Min(U(180f), sw * 0.3f), bh = Mathf.Max(2f, Mathf.Round(U(2.5f))), bby = Mathf.Round(lc.y + lh * 0.5f + U(18));
+        UiKit.Rect(new Rect(Mathf.Round(sw * 0.5f - bw * 0.5f), bby, bw, bh), UiKit.PaperTrack);
+        UiKit.Rect(new Rect(Mathf.Round(sw * 0.5f - bw * 0.5f), bby, Mathf.Round(bw * loadBar), bh), UiKit.Red);
+        UiKit.Busy(0.1f);   // (the menu frame rate stays high: one load piece a frame)
+        UiKit.Text(new Rect(f.x0, bby + U(8), f.w, U(14)), kind, UiKit.Heavy, 8.6f, UiKit.InkMuted, TextAnchor.MiddleCenter);
         // bottom left: the session as a tag, the circuit in heavy italic capitals, the country
         int mi = Mathf.Clamp(mode, 0, LoadTag.Length - 1);
         string tag = videoLoad >= 0 ? "RACE VIDEO" : quali ? "QUALIFYING" : practice && mode != ModePractice ? "PRACTICE" : UiKit.Upper(LoadTag[mi]);

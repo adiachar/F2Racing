@@ -210,6 +210,7 @@ public partial class GameManager
         readonly People.PoseBuf pa = new People.PoseBuf(), pb = new People.PoseBuf();
         Vector3 rigPos; bool rigShown; int calfR = -1;
         int climbR = -1, climbL = -1; float climbT0 = -1f; // his climb into the car (People "DClimbR" / "DClimbL"; -1: none)
+        int leanR = -1, leanL = -1; // a rival's lean on his halo (People "DLeanR" / "DLeanL"; -1: the climb's first grip)
         // the helmet he carries and puts on (null: the helmet is part of the rig from the start)
         Transform helm; MeshRenderer helmMr; Quaternion helmFrameInv; Vector3 helmCentre; bool helmWorn, carried; Vector3 lastCarryC; BodyClear clear;
         const float HelmR = 0.145f, GripUp = 0.10f, GripFwd = 0.06f, PutOnLen = 1.35f;
@@ -350,6 +351,7 @@ public partial class GameManager
                         rig.Show(false); blob.Show(false); rigShown = false;
                         rigOk = true;
                         climbR = People.Clip("DClimbR"); climbL = People.Clip("DClimbL");
+                        leanR = People.Clip("DLeanR"); leanL = People.Clip("DLeanL");
                     }
                 }
                 catch (System.Exception e) { Debug.LogWarning("PreRace: no driver rig (" + e.Message + ")"); DestroyRig(); rigOk = false; }
@@ -801,12 +803,15 @@ public partial class GameManager
             }
             else
             {
-                // the climb clip in his car's frame (Tools/Anim/climb.py): leaning, it stops where both hands are on the halo
-                // and both feet down, the head bowed over the seat (eyes closed, a quiet moment), lifted a little at the end;
-                // climbing, from the leg over the halo to sliding into the seat
+                // in his car's frame (Tools/Anim/climb.py): leaning, the lean clip (his hands come to rest on top of the halo,
+                // palms on it, fingers over it, elbows bent: Adi, Dec 19, the climb's first grip hung his hands straight down
+                // over the tube "like he has some problem with his hand"), the head bowed over the seat (eyes closed, a quiet
+                // moment), lifted a little at the end; climbing, the climb clip from the leg over the halo to sliding in
                 var rg = vD.rig; var bt = vCar.body != null ? vCar.body : vCar.transform;
-                int clip = vSide > 0f ? climbR : climbL;
-                float ct = kind == VLean ? Mathf.Min(0.3f + lt * 0.7f, 0.65f) : Mathf.Min(1.0f + lt, People.Length(clip));
+                bool leanClip = kind == VLean && leanR >= 0 && leanL >= 0;
+                int clip = leanClip ? (vSide > 0f ? leanR : leanL) : vSide > 0f ? climbR : climbL;
+                float ct = kind != VLean ? Mathf.Min(1.0f + lt, People.Length(clip))
+                         : leanClip ? Mathf.Min(0.3f + lt * 0.8f, People.Length(clip)) : Mathf.Min(0.3f + lt * 0.7f, 0.65f);
                 People.Sample(clip, ct, pa);
                 rg.tr.SetPositionAndRotation(bt.position, bt.rotation); rg.tr.localScale = Vector3.one * rg.scale;
                 rg.Apply(pa);
@@ -1025,7 +1030,9 @@ public partial class GameManager
                 People.Sample(People.WalkClip, d / Stride(v0) * People.Length(People.WalkClip), pa);
                 // standing at his car: the plain upright idle (the story's people's), not the menu's wide, forward-leaning
                 // stance (Adi, Dec 12: "let him stand straight, not like he is about to hit someone")
-                People.Sample(People.Idle, Mathf.Repeat(T, Mathf.Max(0.2f, People.Length(People.Idle))), pb);
+                // (held on its mean pose, 2.25 s: played, the clip rocks the shoulders about every 1.3 s, which read as
+                // breathing with the shoulders, Adi Dec 19; Stance breathes with the chest)
+                People.Sample(People.Idle, Mathf.Repeat(2.25f, Mathf.Max(0.2f, People.Length(People.Idle))), pb);
                 People.Blend(pa, pb, stop, pa);
                 rig.Apply(pa);
                 Stance(T, stop);
@@ -1192,8 +1199,18 @@ public partial class GameManager
             Turn(b[People.JClavL], 3f * w, fwd); Turn(b[People.JClavR], -3f * w, fwd);
             Turn(b[People.JThighL], 1.6f * w, fwd); Turn(b[People.JCalfL], -1.6f * w, fwd);
             Turn(b[People.JThighR], -1.6f * w, fwd); if (calfR >= 0) Turn(b[calfR], 1.6f * w, fwd);
-            float br = Mathf.Sin(t * 1.5f) * w;
-            Turn(b[People.JClavL], -0.5f * br, fwd); Turn(b[People.JClavR], 0.5f * br, fwd);
+            // the shoulders brought forward over the chest (their joints sit behind the spine line: the hands hung behind
+            // the body, Adi Dec 19), then breathing with the chest, not the shoulders (Adi, Dec 19): the upper back
+            // extends as he breathes in (~1.7 s in, ~2.5 s out), the neck keeps the head level
+            for (int k = 0; k < 2; k++)
+            {
+                Transform cl = b[k == 0 ? People.JClavL : People.JClavR], ua = b[k == 0 ? People.JUpL : People.JUpR];
+                Vector3 v = ua.position - cl.position;
+                cl.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(v, v + fwd * (0.06f * rig.scale) - up * (0.006f * rig.scale)), wa) * cl.rotation;
+            }
+            float ph = Mathf.Repeat(t / 4.2f, 1f), br = (ph < 0.4f ? Smooth(ph / 0.4f) : 1f - Smooth((ph - 0.4f) / 0.6f)) * wa;
+            Turn(b[People.JSpine1], -0.5f * br, right); Turn(b[People.JSpine2], -1.1f * br, right); Turn(b[People.JSpine3], -1.3f * br, right);
+            Turn(b[People.JNeck], 2.4f * br, right);
             Hang(true, People.Mocap ? 0.65f * wa : w, t, right, fwd, up); Hang(false, People.Mocap ? 0.65f * wa : w, t, right, fwd, up);
         }
         static void Turn(Transform b, float deg, Vector3 axis) { b.rotation = Quaternion.AngleAxis(deg, axis) * b.rotation; }
@@ -1203,8 +1220,10 @@ public partial class GameManager
             Transform ua = b[left ? People.JUpL : People.JUpR], la = b[left ? People.JLoL : People.JLoR], hd = b[left ? People.JHandL : People.JHandR];
             float l1 = (la.position - ua.position).magnitude, l2 = (hd.position - la.position).magnitude;
             float side = left ? -1f : 1f, sway = Mathf.Sin(t * 0.9f + (left ? 0f : 1.7f)) * 0.01f;
-            var palm = ua.position - up * ((l1 + l2) * 0.92f + 0.06f) + right * (side * 0.05f) + fwd * (0.04f + sway);
-            rig.Arm(left, palm, w, -fwd + right * (side * 0.35f));
+            // (the hand forward of his hips, not of the shoulder joint, which sits behind the spine line: MenuStudio.Side)
+            var palm = ua.position - up * ((l1 + l2 + 0.075f * rig.scale) * 0.96f) + right * (side * 0.08f * rig.scale)
+                     + fwd * (Vector3.Dot(rig.Pelvis - ua.position, fwd) + 0.12f * rig.scale + sway);
+            rig.Arm(left, palm, w, -fwd + right * (side * 0.3f));
         }
         static float Stride(float v) => People.WalkPlanted ? People.WalkStride : 1.66f * Mathf.Max(0.3f, v) / 1.25f; // m per walk cycle at speed v (as PeoplePits; mocap: its own stride, feet planted)
         static float GroundAt(Vector3 p, float fallback) => WorldBuilder.Height != null ? WorldBuilder.H(p.x, p.z) : fallback;

@@ -186,6 +186,19 @@ KEYS = [
 ]
 
 
+# the halo lean (PreRace's rival moment: Adi, Dec 19, "the hand feels not realistic ... he makes the hand too straight"):
+# he steps up as the climb does, then rests both hands on top of the halo's near tube, a little closer to the car than the
+# climb's first grip (that one hangs at full stretch, the hands turned in over the tube, fingers down), the palms on the
+# tube's top (turned 13 / 20 deg to his side of it: the wrists bent back under 70 deg), the fingers curled over it, the
+# elbows bent and a little out; he bows over the cockpit and settles
+def _lean(t, py, pitch, cp, x=0.92, degL=-13, degR=-20):
+    return dict(t=t, pelvis=(x, py, 0.42), body=(-82, pitch, 0), chest=(cp, 0),
+                hL=('h', 1, 0.35, degL, 'in'), hR=('h', 1, 0.52, degR, 'in'),
+                fL=((1.03, 0.095, 0.29), -92, 0, 0), fR=((0.99, 0.095, 0.54), -80, 0, 0), look=(0.05, 0.45, 0.45),
+                eL=(-0.9, -0.3, -0.5), eR=(0.9, -0.3, -0.5))
+LEAN_KEYS = [KEYS[0], KEYS[1], _lean(0.75, 0.89, 34, 10), _lean(1.7, 0.885, 36, 12), _lean(2.8, 0.885, 35, 11)]
+
+
 def mirror_keys(keys):
     """the same climb from the car's left side"""
     out = []
@@ -273,8 +286,9 @@ def slerp(Ra, Rb, u):
 
 
 class Climb:
-    def __init__(self, side='R'):
-        self.keys = [dict(k) for k in (KEYS if side == 'R' else mirror_keys(KEYS))]
+    def __init__(self, side='R', keys=None):
+        keys = keys or KEYS
+        self.keys = [dict(k) for k in (keys if side == 'R' else mirror_keys(keys))]
         self.side = side
 
     def hands(self):
@@ -404,6 +418,10 @@ class Climb:
 
 def clip(Pz=None, side='R', verbose=False):
     return Climb(side).build(Pz, verbose)
+
+
+def lean(Pz=None, side='R', verbose=False, keys=None):
+    return Climb(side, keys or LEAN_KEYS).build(Pz, verbose)
 
 
 def report(side='R'):

@@ -7,7 +7,7 @@
 // no more per pixel than before. High cross-fades to the second-nearest cube over the middle of the gap between two
 // bake points (_F2EnvCube2, _F2EnvMix > 0: one extra read, only while fading). Low never reads a cube (CarPaint's
 // per-vertex SubShader) and nothing is baked there. Every car (rivals too) uses the player's cube: no per-car work.
-// The bake: all cubes in the first LateUpdate after the build (a one-off load hitch, timed into BakeMs and logged), at
+// The bake: two cubes a frame after the build, nearest first (Dec 19: all in one frame stalled the loading page; timed into BakeMs and logged), at
 // a reduced LOD bias, without shadows and with a neutral colour grade (CarPaint grades the reflection itself: the world
 // shaders' own grade would otherwise be applied twice). SectorVisibility's per-sector culling is lifted for the bake
 // and put back. GPU-instanced model trees (ModelInstancing) are culled against the main camera and are not in the
@@ -36,7 +36,7 @@ public class CarEnv : MonoBehaviour
 
     Vector3[] pos; RenderTexture[] cubes; bool[] ready; int[] order;
     int pending;                            // cubes in 'order' still to bake (from the end)
-    bool first = true;
+    bool first = true, firstPass;
     RenderTexture tmp; Camera cam; bool copy;
     bool[] svOff; Renderer[] skyR; bool[] skyOff;
     int curA = -2, curB = -2; float curMix = -1f; bool high; int gfxAt = -1000;
@@ -92,8 +92,11 @@ public class CarEnv : MonoBehaviour
     void LateUpdate()
     {
         if (pos == null) return;
-        if (first) { first = false; Sky.lastRebakeWet = Shader.GetGlobalFloat("_Wet"); Queue(); Bake(pos.Length); Debug.Log("CarEnv: " + pos.Length + " reflection cubes " + Size + " px, " + (Bytes / 1024) + " KB, bake " + BakeMs.ToString("0") + " ms" + (copy ? "" : " (no CopyTexture: direct)")); }
-        else if (pending > 0) Bake(1);
+        // (Dec 19, loading lag) the first bake two cubes a frame, nearest first, not all in one frame: the loading page
+        // kept still for a moment; Pick uses only the cubes that are ready
+        if (first) { first = false; firstPass = true; Sky.lastRebakeWet = Shader.GetGlobalFloat("_Wet"); Queue(); }
+        if (pending > 0) Bake(firstPass ? 2 : 1);
+        if (firstPass && pending == 0) { firstPass = false; Debug.Log("CarEnv: " + pos.Length + " reflection cubes " + Size + " px, " + (Bytes / 1024) + " KB, bake " + BakeMs.ToString("0") + " ms" + (copy ? "" : " (no CopyTexture: direct)")); }
         if (UltraLook.Live && pending == 0) { LiveStep(); if (liveDone >= 6) { PickLive(); return; } }
         else if (liveOn || live != null) LiveOff();
         Pick();

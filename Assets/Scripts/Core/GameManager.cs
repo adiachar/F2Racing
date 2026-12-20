@@ -125,7 +125,7 @@ public partial class GameManager : MonoBehaviour
         {
             if (world != null) Destroy(world);
             track = Circuits.All[circuit].Build();
-            if (paced) yield return null;
+            if (paced) { WorldBuilder.LoadMark("GM"); yield return null; }
             rubber = 0; marbles = 0; // a fresh, "green" track
             var wr = new System.Random(circuit * 7919 + System.DateTime.Now.DayOfYear);
             double ws = wr.NextDouble() * 6, wd = wr.NextDouble() * 2 * System.Math.PI; // steady breeze 0-6 m/s for this session
@@ -135,7 +135,7 @@ public partial class GameManager : MonoBehaviour
             world = WorldBuilder.Built;
             wallAt = Traffic.WallOffset(track);
             BuildLine();
-            if (paced) yield return null;
+            if (paced) { WorldBuilder.LoadMark("GM"); yield return null; }
             BuildMiniMap();
             FreeWorldMeshCopies(world);
             if (skids != null) skids.Clear();
@@ -146,7 +146,7 @@ public partial class GameManager : MonoBehaviour
             if (unloadAfter && !ShotsNoUnload) // (it collects garbage itself; not at start-up: the loading page purges then)
             {
                 var op = Resources.UnloadUnusedAssets();
-                if (paced) while (!op.isDone) yield return null;
+                if (paced) while (!op.isDone) { WorldBuilder.LoadMark("GM"); yield return null; }
             }
             bestLap = lastLap = null; lapNo = 1;
         }
@@ -866,7 +866,7 @@ public partial class GameManager : MonoBehaviour
         {
             px = car.x; py = car.y; ph = car.heading; pd = car.delta; psi = car.steerIn;
             input.steer = steerF.Step(H);
-            if (speedSteerIdx == GripSteerIdx || AssistGrip) input.steer = PlayerSteer.Grip(car, input.steer, steerHands, H); // Match grip: full input = the fronts' peak grip, yaw damped on turn-in (PlayerSteer.cs)
+            if (speedSteerIdx == GripSteerIdx || AssistGrip) input.steer = PlayerSteer.Grip(car, AssistGrip && speedSteerIdx != GripSteerIdx ? PlayerSteer.EasyCurve(input.steer) : input.steer, steerHands, H); // Match grip: full input = the fronts' peak grip, yaw damped on turn-in (PlayerSteer.cs)
             if (PreRaceCarPosed) PreRaceRevs(); // the pre-race cinematic poses the car in its pit box / the pit lane: no physics step (PreRace.cs)
             else if (pRun != null) { PlayerPitStep(); LineCheck(simTime + H); } // in the pit lane: driven along the lane at the limiter (PitCrew.cs); idx is after the step
             else
@@ -1531,14 +1531,36 @@ public partial class GameManager : MonoBehaviour
         if ((lineFor != classIdx || lineAero != AeroPct) && world != null) { Destroy(world); world = null; } // new class: rebuild with its racing line
         if (!online) WxSession(); // Random weather: this session's start (WeatherLive.cs)
         sessionLoad = LoadMapSteps(true, true); // the circuit, a piece a frame under the loading page (SessionLoadStep)
+        // (Adi, Dec 19: "the loading screen is lagging") the race camera draws nothing while the circuit is built under the
+        // opaque loading page: it was drawing the half-built, not yet batched world every frame behind it. It still clears.
+        loadMaskHeld = false;
+        if (cam != null && !LoadCamKept()) { loadMask = cam.cullingMask; cam.cullingMask = 0; loadMaskHeld = true; }
         SessionLoadStep();
     }
-    System.Collections.IEnumerator sessionLoad;
+    System.Collections.IEnumerator sessionLoad; int sessionLoadPiece, loadMask; bool loadMaskHeld;
+    // the loading page's bar (MenuUI.DrawLoading): pieces done over the last load's count (a guess on the first load)
+    public static float LoadFrac; static int loadPiecesLast = 110;
+    static int loadCamKept = -1;   // a test build's page may keep the old way (?loadcam=1: the camera draws while loading) for a before / after
+    static bool LoadCamKept()
+    {
+        if (loadCamKept < 0) { var q = DebugShots.Query(); loadCamKept = q != null && DebugShots.Get(q, "loadcam", "0") == "1" ? 1 : 0; }
+        return loadCamKept == 1;
+    }
     // once a frame while a session loads (Update; nothing else of the game runs meanwhile)
     void SessionLoadStep()
     {
-        if (sessionLoad.MoveNext()) return;
+        // the load log: each piece's time (a piece over ~50 ms is a visible stall of the loading page's animation)
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        bool more = sessionLoad.MoveNext();
+        LoadFrac = Mathf.Min(0.97f, (sessionLoadPiece + 1f) / Mathf.Max(8, loadPiecesLast));
+        double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        Debug.Log("[load] piece " + sessionLoadPiece++ + ": " + ms.ToString("F0") + " ms at " + WorldBuilder.LoadFile + WorldBuilder.LoadLine + ", frame " + (Time.unscaledDeltaTime * 1000f).ToString("F0") + " ms");
+        if (more) return;
+        loadPiecesLast = sessionLoadPiece; LoadFrac = 1f;
+        sessionLoadPiece = 0;
         sessionLoad = null;
+        if (loadMaskHeld && cam != null) cam.cullingMask = loadMask;
+        loadMaskHeld = false;
         ApplyWeather(); // the menu may have changed the weather
         if (raceLaps > 0 && !online) raceLaps = RaceDistanceLaps(raceLaps); // Settings > Race distance (GameManagerRaceControl.cs)
         menuOpen = false; ApplyScreenLock();
