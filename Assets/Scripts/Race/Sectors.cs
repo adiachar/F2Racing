@@ -13,7 +13,7 @@ public static class SectorMap
     {
         switch (def != null ? def.id : null)
         {
-            case "monaco": f1 = 0.31; f2 = 0.66; break; // S1 to the top of Beau Rivage hill, S2 to the exit of the tunnel chicane
+            case "monaco": f1 = 0.31; f2 = 0.66; break; // S1 to the top of the hill, S2 to the exit of the tunnel chicane
             default:       f1 = 1.0 / 3; f2 = 2.0 / 3; break;
         }
     }

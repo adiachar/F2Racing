@@ -112,7 +112,7 @@ public static class Environment
             yachts = true,
             marks = new[]
             {
-                new EnvMark { kind = MarkKind.Hotel, s = 775, side = 2, off = 34 },    // the grand hotel inside Massenet
+                new EnvMark { kind = MarkKind.Hotel, s = 775, side = 2, off = 34 },    // the grand hotel inside the long left
                 new EnvMark { kind = MarkKind.Casino, s = 868, side = 2, off = 40 },   // the casino, inside the Casino Square right-hander
             },
             groundRefl = C(0.15f, 0.15f, 0.16f),
