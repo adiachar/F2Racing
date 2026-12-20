@@ -4614,7 +4614,7 @@ if (args.Length > 0 && args[0] == "duo")
     int laps = int.Parse(Environment.GetEnvironmentVariable("LAPS") ?? "10"), cls = int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "2");
     double lvl = double.Parse(Environment.GetEnvironmentVariable("LEVEL") ?? "1", CultureInfo.InvariantCulture);
     var grid = DriverProfile.Grid;
-    int iL = Array.FindIndex(grid, g => g.name == (Environment.GetEnvironmentVariable("LEAD") ?? "L. Strand")), iC = Array.FindIndex(grid, g => g.name == (Environment.GetEnvironmentVariable("CHASER") ?? "K. Arden"));
+    int iL = Array.FindIndex(grid, g => g.name == (Environment.GetEnvironmentVariable("LEAD") ?? "Strand")), iC = Array.FindIndex(grid, g => g.name == (Environment.GetEnvironmentVariable("CHASER") ?? "Arden"));
     CarConfig Car() { var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.fuel = false; return c; }
     string[] endNames = { "past", "door closed", "not gaining", "dive no overlap", "gave way", "lost sight" };
     Console.WriteLine($"duo: {grid[iC].name} (pace {grid[iC].pace:F2}) behind {grid[iL].name} (pace {grid[iL].pace:F2}), {laps} laps, level {lvl:F2}");

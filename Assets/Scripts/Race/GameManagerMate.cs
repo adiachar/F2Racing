@@ -18,7 +18,7 @@ using UnityEngine;
 
 public partial class GameManager
 {
-    internal const string QuickMateName = "J. Varenne"; // (invented)
+    internal const string QuickMateName = "Varenne"; // (invented)
 
     // the player's livery this session, as SessionStarted sets it (PlayerSuit.ForSession): the team's in a career round,
     // else the one he picked. (SetupRivals and PitCrewSetup run before SessionStarted.)

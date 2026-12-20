@@ -1778,16 +1778,17 @@ public partial class GameManager
 
         // ---------------------------------------------------------------- the run down the grid: every driver's full name
         // (Adi, Dec 8: "the full name tag of the car on the right side and the car on the left side ... till our car").
-        // The grid's drivers are listed by initial (AiDriver.DriverProfile.Grid, Season); their first names, made up here
+        // The grid's drivers are listed by surname (AiDriver.DriverProfile.Grid, Season; the initials went on Dec 20); their first names, made up here
         static readonly string[] FullNames = {
-            "K. Arden", "Kai Arden", "M. Voss", "Marcel Voss", "L. Hartwell", "Liam Hartwell", "N. Lindqvist", "Nils Lindqvist",
-            "G. Rowe", "Gideon Rowe", "O. Pascoe", "Owen Pascoe", "I. Haddad", "Idris Haddad", "C. Salazar-Rey", "Cristian Salazar",
-            "A. Albrecht", "Anton Albrecht", "F. Alvaro", "Facundo Alvaro", "P. Garnier", "Paul Garnier", "N. Holz", "Niklas Holz",
-            "E. Okafor", "Emeka Okafor", "Y. Tanaka", "Yuto Tanaka", "O. Bergman", "Oskar Bergman", "G. Bastos", "Gabriel Bastos",
-            "F. Colombo", "Fabio Colombo", "A. Lindahl", "Axel Lindahl", "S. Paredes", "Santiago Paredes", "V. Bergstrom", "Viggo Bergstrom",
-            "L. Strand", "Lukas Strand", "N. Raske", "Nico Raske", "V. Raske", "Viktor Raske", "J. Varenne", "Julien Varenne" }; // (Varenne: the quick race's team-mate, GameManagerMate.cs)
+            "Arden", "Kai Arden", "Voss", "Marcel Voss", "Hartwell", "Liam Hartwell", "Lindqvist", "Nils Lindqvist",
+            "Rowe", "Gideon Rowe", "Pascoe", "Owen Pascoe", "Haddad", "Idris Haddad", "Salazar-Rey", "Cristian Salazar",
+            "Albrecht", "Anton Albrecht", "Alvaro", "Facundo Alvaro", "Garnier", "Paul Garnier", "Holz", "Niklas Holz",
+            "Okafor", "Emeka Okafor", "Tanaka", "Yuto Tanaka", "Bergman", "Oskar Bergman", "Bastos", "Gabriel Bastos",
+            "Colombo", "Fabio Colombo", "Lindahl", "Axel Lindahl", "Paredes", "Santiago Paredes", "Bergstrom", "Viggo Bergstrom",
+            "Strand", "Lukas Strand", "Varenne", "Julien Varenne" }; // (Varenne: the quick race's team-mate, GameManagerMate.cs)
         internal static string FullName(string n)
         {
+            if (n == Season.NicoName) return Season.RivalFull; // Nico or Viktor Raske (both race as "Raske")
             for (int i = 0; i + 1 < FullNames.Length; i += 2) if (FullNames[i] == n) return FullNames[i + 1];
             return n ?? "";
         }
