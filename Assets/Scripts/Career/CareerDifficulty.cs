@@ -46,8 +46,18 @@ public static class Difficulty
     public static void Set(int d)
     {
         d = Mathf.Clamp(d, 0, Custom);
-        if (d == Current) return;
-        cur = d; PlayerPrefs.SetInt("difficulty", d); Version++;
+        if (d == Current && !RivalOwn) return;
+        cur = d; PlayerPrefs.SetInt("difficulty", d); RivalOwn = false; Version++; // a preset picked: its rival level too
+    }
+
+    // The rival level is its own choice (Adi, Dec 19: "I sometimes need the easy level for controlling, but the higher
+    // level for the rivals"): picking a preset sets it as before; changing it afterwards (MenuPlay's "Rival level")
+    // keeps the preset and its aids. Saved in "rivalOwn" (1 = the player's own rival level, not the preset's).
+    static int rivalOwn = -1;
+    public static bool RivalOwn
+    {
+        get { if (rivalOwn < 0) rivalOwn = PlayerPrefs.GetInt("rivalOwn", 0) == 1 ? 1 : 0; return rivalOwn == 1; }
+        set { int v = value ? 1 : 0; if (v == rivalOwn) return; rivalOwn = v; PlayerPrefs.SetInt("rivalOwn", v); }
     }
     public static string Name => Names[Current];
 
@@ -66,17 +76,18 @@ public static class Difficulty
     public static bool Matches(int d, int ai, int damage, int line, int brake, int steer, bool abs, int tc)
     {
         if (d < 0 || d >= Custom) return true;
-        return ai == Ai[d] && damage == Damage[d] && line == Line[d] && brake == BrakeAssist[d] && steer == SteerAssist[d] && abs == Abs[d] && tc == Tc[d];
+        return (RivalOwn || ai == Ai[d]) && damage == Damage[d] && line == Line[d] && brake == BrakeAssist[d] && steer == SteerAssist[d] && abs == Abs[d] && tc == Tc[d];
     }
 
     // the menu's rival level changed (MenuPlay): a preset with another level becomes Custom
-    public static void RivalLevelChanged(int ai) { int d = Current; if (d < Custom && Ai[d] != ai) Set(Custom); }
+    // (before Dec 19 it turned the preset into Custom; now the preset stays, with the player's own rival level)
+    public static void RivalLevelChanged(int ai) { int d = Current; if (d < Custom) RivalOwn = Ai[d] != ai; }
 
     // XP multiplier: the preset's, or for Custom from the rival level and the aids (rounded to 0.05, 0.6-2)
     public static float XpMult(int ai, int line, int brake, int steer, bool abs, int tc)
     {
         int d = Current;
-        if (d < Custom) return Xp[d];
+        if (d < Custom && !(RivalOwn && ai != Ai[d])) return Xp[d]; // own rival level: XP as Custom (rivals + aids)
         float m = Xp[Mathf.Clamp(ai, 0, 3)];
         m += line == 0 ? 0.15f : line == 1 ? 0.05f : 0f;
         m += abs ? 0f : 0.1f;

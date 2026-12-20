@@ -23,16 +23,37 @@ public sealed class Qualifying
         public string name, team; public Color colour;
         public double best = double.NaN, last = double.NaN, shownAt = -100;
         public bool lastPb, lastDeleted; public int laps;
-        // simulated running (rivals)
+        // simulated running (rivals), live through the session (Adi, Dec 19: "I want it to happen while I do my
+        // qualifying lap"): garage -> out lap -> two flying laps -> in lap -> garage; each sector and lap shows when it
+        // would really end. phase: 0 garage, 1 out lap, 2 flying, 3 in lap
         public double baseLap, lapEndAt = double.PositiveInfinity, curLap; public bool curDeleted; public int runLaps;
+        public int phase, run, secDone; public double nextAt = double.PositiveInfinity, lapAt, garageUntil = double.PositiveInfinity;
+        public readonly double[] curS = new double[3], bestS = { double.NaN, double.NaN, double.NaN };
+        public readonly int[] curCol = new int[3], lastCol = new int[3]; // 0 none, 1 yellow, 2 green, 3 purple
     }
 
     public readonly List<Entry> entries = new List<Entry>();
     public readonly double length; public double clock; public bool flag;
     public readonly string circuit;
     readonly System.Random rng;
+    // the share of a clean lap in each sector (from the line's speed profile: SetSectors); the session's best sectors
+    // (rivals and the player: ShareSectors)
+    readonly double[] secShare = { 1.0 / 3, 1.0 / 3, 1.0 / 3 };
+    public readonly double[] sessionS = { double.NaN, double.NaN, double.NaN };
+    // what changed, for the HUD: version (any time or sector shown), poleChanges / poleBy (a new provisional pole)
+    public int version, poleChanges; public Entry poleBy, lastBy; double fastest = double.NaN;
+    const double OutLap = 1.30, InLap = 1.25; // out / in lap in clean laps (2.55 together, as before)
 
     public Qualifying(double length, string circuit, int seed) { this.length = length; this.circuit = circuit; rng = new System.Random(seed); }
+
+    // the player's place now (0 = no time yet): O(cars), only when a time changed (GameManager.QualiUpdate)
+    public int PlayerPos()
+    {
+        Entry me = null; foreach (var e in entries) if (e.Player) { me = e; break; }
+        if (me == null || double.IsNaN(me.best)) return 0;
+        int p = 1; foreach (var e in entries) if (!e.Player && !double.IsNaN(e.best) && e.best < me.best) p++;
+        return p;
+    }
 
     public double Left => System.Math.Max(0, length - clock);
 
@@ -43,26 +64,70 @@ public sealed class Qualifying
         var e = new Entry { who = who, name = who.name, team = who.team, colour = new Color(who.r, who.g, who.b), baseLap = baseLap };
         entries.Add(e);
         double leave = length * (0.03 + 0.4 * rng.NextDouble()); // out of the garage some time in the first part
-        StartLap(e, leave + baseLap * 1.25);
+        e.phase = 0; e.lapAt = leave + baseLap * InLap;           // his first flying lap starts after the out lap
+        e.nextAt = leave;
+    }
+
+    // the time share of each sector on a clean lap (s0 + s1 + s2 = 1)
+    public void SetSectors(double s0, double s1, double s2)
+    {
+        double t = s0 + s1 + s2; if (!(t > 0)) return;
+        secShare[0] = s0 / t; secShare[1] = s1 / t; secShare[2] = s2 / t;
+    }
+
+    // the player's best sectors (the HUD's SectorTimer.overall) and the rivals' share one session best both ways, so
+    // purple means the fastest of the whole field. No allocation.
+    public void ShareSectors(double[] overall)
+    {
+        for (int k = 0; k < 3; k++)
+        {
+            double a = overall[k], b = sessionS[k];
+            if (double.IsNaN(a)) { if (!double.IsNaN(b)) overall[k] = b; }
+            else if (double.IsNaN(b) || a < b) sessionS[k] = a;
+            else overall[k] = b;
+        }
     }
 
     double Gauss() { double u = 1 - rng.NextDouble(), v = rng.NextDouble(); return System.Math.Sqrt(-2 * System.Math.Log(u)) * System.Math.Cos(2 * System.Math.PI * v); }
 
-    // a flying lap starting at "at" (no lap starts after the flag)
+    // a flying lap starting at "at" (no lap starts after the flag). Push model: the first run is a banker lap (a
+    // little slower, fewer mistakes), the second lap of a run is on used tyres, the last chance before the flag is the
+    // hardest push (quicker, more mistakes); track evolution through the session; a spread from his consistency.
     void StartLap(Entry e, double at)
     {
-        if (at >= length) { e.lapEndAt = double.PositiveInfinity; return; }
+        if (at >= length) { e.phase = 0; e.lapEndAt = e.nextAt = double.PositiveInfinity; return; }
         double cons = Mathf.Clamp01((float)e.who.consistency);
         double spread = 0.0015 + 0.009 * (1 - cons);
         double evo = 1 - 0.006 * System.Math.Min(1, at / length); // more rubber, faster track
-        double t = e.baseLap * evo * (1 + spread * Gauss());
+        bool second = e.runLaps % 2 == 1, banker = e.run == 0 && !second, last = at > length - e.baseLap * 1.5;
+        double push = (banker ? 1.002 : 1) * (second ? 1.0025 : 1) * (last ? 0.9985 : 1);
+        double risk = (banker ? 0.6 : 1) * (last ? 1.3 : 1);
+        double clean = e.baseLap * evo * push * (1 + spread * Gauss());
+        // sectors: the clean lap split by the circuit's shares with a little noise of their own
+        double sum = 0;
+        for (int k = 0; k < 3; k++) { e.curS[k] = secShare[k] * (1 + 0.004 * Gauss()); sum += e.curS[k]; }
+        for (int k = 0; k < 3; k++) e.curS[k] *= clean / sum;
+        double t = clean;
         e.curDeleted = false;
-        if (rng.NextDouble() < 0.03 + 0.22 * (1 - cons))
+        if (rng.NextDouble() < (0.03 + 0.22 * (1 - cons)) * risk)
         {
             if (rng.NextDouble() < 0.4) e.curDeleted = true;              // track limits
-            else t += e.baseLap * (0.01 + 0.04 * rng.NextDouble());       // a mistake
+            else { double m = e.baseLap * (0.01 + 0.04 * rng.NextDouble()); t += m; e.curS[rng.Next(3)] += m; } // a mistake in one sector
         }
-        e.curLap = t; e.lapEndAt = at + t;
+        e.curLap = t; e.lapAt = at; e.lapEndAt = at + t; e.phase = 2; e.secDone = 0;
+        for (int k = 0; k < 3; k++) e.curCol[k] = 0;
+        e.nextAt = at + e.curS[0];
+    }
+
+    void Sector(Entry e, int k)
+    {
+        double s = e.curS[k]; e.secDone = k + 1;
+        bool pb = double.IsNaN(e.bestS[k]) || s < e.bestS[k];
+        if (e.curDeleted && k == 2) { e.curCol[k] = 1; version++; return; }
+        if (pb) e.bestS[k] = s;
+        if (double.IsNaN(sessionS[k]) || s <= sessionS[k]) { sessionS[k] = s; e.curCol[k] = 3; }
+        else e.curCol[k] = pb ? 2 : 1;
+        version++;
     }
 
     void Complete(Entry e)
@@ -70,25 +135,56 @@ public sealed class Qualifying
         e.laps++; e.last = e.curLap; e.lastDeleted = e.curDeleted; e.shownAt = e.lapEndAt;
         e.lastPb = !e.curDeleted && (double.IsNaN(e.best) || e.curLap < e.best);
         if (e.lastPb) e.best = e.curLap;
+        for (int k = 0; k < 3; k++) e.lastCol[k] = e.curCol[k];
+        if (e.lastPb) lastBy = e;
+        Pole(e);
+        version++;
     }
 
+    void Pole(Entry e)
+    {
+        if (!e.lastPb || !(double.IsNaN(fastest) || e.best < fastest - 1e-9)) return;
+        fastest = e.best; poleBy = e; poleChanges++;
+    }
+
+    // every rival's events up to "until", in order: each is one comparison a frame until it is due (no allocation)
     void Advance(double until)
     {
         foreach (var e in entries)
         {
             if (e.Player) continue;
             int guard = 0;
-            while (e.lapEndAt <= until && guard++ < 50)
+            while (e.nextAt <= until && guard++ < 500) // (500: END fast-forwards a whole session at once)
             {
-                Complete(e); e.runLaps++;
-                double end = e.lapEndAt;
-                if (e.runLaps % 2 == 1) StartLap(e, end); // second flying lap straight on
-                else
+                double now = e.nextAt;
+                switch (e.phase)
                 {
-                    // in lap, time in the garage, out lap; the last run is timed to start its lap just before the flag
-                    double inOut = e.baseLap * 2.55, next = end + inOut + 60 + 90 * rng.NextDouble(), earliest = end + inOut + 30;
-                    if (next >= length && earliest < length) next = System.Math.Max(earliest, length - 2 - 15 * rng.NextDouble());
-                    StartLap(e, next);
+                    case 0: // leaves the garage: the out lap
+                        e.phase = 1; e.nextAt = e.lapAt; version++;
+                        break;
+                    case 1: // the out lap ends at the line: a flying lap
+                        StartLap(e, now); version++;
+                        break;
+                    case 2:
+                        if (e.secDone < 2)
+                        {
+                            Sector(e, e.secDone); // sector 1 or 2 done: the next split, or the line
+                            e.nextAt = e.secDone == 1 ? e.lapAt + e.curS[0] + e.curS[1] : e.lapEndAt;
+                            break;
+                        }
+                        Sector(e, 2); Complete(e); e.runLaps++;
+                        if (e.runLaps % 2 == 1) { StartLap(e, now); break; } // second flying lap straight on
+                        // in lap, time in the garage, out lap; the last run is timed to start its lap just before the flag
+                        e.run++;
+                        double inOut = e.baseLap * (InLap + OutLap), next = now + inOut + 60 + 90 * rng.NextDouble(), earliest = now + inOut + 30;
+                        if (next >= length && earliest < length) next = System.Math.Max(earliest, length - 2 - 15 * rng.NextDouble());
+                        e.phase = 3; e.lapAt = next; e.nextAt = now + e.baseLap * InLap; e.lapEndAt = double.PositiveInfinity;
+                        e.garageUntil = next < length ? next - e.baseLap * OutLap : double.PositiveInfinity;
+                        break;
+                    case 3: // back in the garage
+                        e.phase = 0; e.nextAt = e.garageUntil; version++;
+                        break;
+                    default: e.nextAt = double.PositiveInfinity; break;
                 }
             }
         }
@@ -101,7 +197,7 @@ public sealed class Qualifying
         foreach (var e in entries)
         {
             if (!e.Player || !best.HasValue) continue;
-            if (double.IsNaN(e.best) || best.Value < e.best - 1e-9) { e.best = best.Value; e.last = best.Value; e.lastPb = true; e.shownAt = clock; e.laps++; }
+            if (double.IsNaN(e.best) || best.Value < e.best - 1e-9) { e.best = best.Value; e.last = best.Value; e.lastPb = true; e.shownAt = clock; e.laps++; Pole(e); version++; }
         }
     }
 
@@ -142,7 +238,7 @@ public partial class GameManager
     int gridSlotOverride = -1;           // the player's slot from qualifying (-1 = the start menu's "Grid position")
     bool pendingGrid;                    // the next race start uses raceField / gridSlotOverride from qualifying
     int qFlagLap = -1; double qPrevTime;
-    const int QualiOnTrack = 5;          // rivals driven on track during qualifying (for show)
+    const int QualiOnTrack = 0;          // rivals driven on track during qualifying (for show). 0 since Dec 20 (Adi: "it's better if you don't have any other rivals on the lap while I am qualifying ... traffic"): a clear track for his laps, as practice; the field still runs live in the timing (5 before)
 
     bool InSeasonRound => sessionMode == MenuUI.ModeChampionship && Season.Active && !Season.Over;
 
@@ -178,8 +274,21 @@ public partial class GameManager
         quali.AddPlayer(Season.PlayerName, InSeasonRound ? Season.Teams[Season.Data.team] : "", InSeasonRound ? Season.TeamColour(Season.Data.team) : new Color(1f, 0.25f, 0.2f));
         CalibrateQualiPace(); // the AI's real lap vs its profile, once per session (QualiPace.cs)
         foreach (var who in WeekendField()) quali.AddRival(who, BaseLap(who));
-        qFlagLap = -1; qPrevTime = raceTime;
+        quali.SetSectors(SectorShare(0), SectorShare(1), SectorShare(2)); // the rivals' sector splits (once per session)
+        qFlagLap = -1; qPrevTime = raceTime; qPoleSeen = 0; qMyPos = 0; qPosVer = -1;
+        float qShot = DebugShots.GetF(DebugShots.Query(), "qtime", 0f); if (qShot > 0) quali.Tick(qShot); // screenshots: the session qtime= s on (WebGL shot mode only)
         Flash($"Qualifying  ·  {MenuUI.QualiMinutes[ui.qualiIdx]} min");
+    }
+
+    // the share of a clean lap's time in sector k here: the racing line's speed profile over the sector's points
+    // (SectorMap's splits, as the HUD's timing). Once per session.
+    double SectorShare(int k)
+    {
+        SectorMap.Ends(track.def, out double f1, out double f2);
+        int N = track.N, a = k == 0 ? 0 : (int)System.Math.Round((k == 1 ? f1 : f2) * N), b = k == 2 ? N : (int)System.Math.Round((k == 0 ? f1 : f2) * N);
+        double t = 0;
+        for (int i = a; i < b && i < line.speed.Length; i++) t += track.ds / System.Math.Max(5.0, line.speed[i]);
+        return t;
     }
 
     // the rivals of this weekend
@@ -323,6 +432,21 @@ public partial class GameManager
         if (Paused || d <= 0) return;
         quali.SetPlayerBest(bestLap);
         quali.Tick(d);
+        if (quali.poleChanges != qPoleSeen && quali.poleBy != null) // a new provisional pole (once per pole, not per frame)
+        {
+            qPoleSeen = quali.poleChanges; var p = quali.poleBy;
+            Banner("PROVISIONAL POLE", (p.Player ? "YOU" : Code(p.who)) + "  " + Qualifying.Fmt(p.best), HudPurple);
+            qPoleBanner = true;
+        }
+        // a rival beat your time (Adi, Dec 19: "to check if anyone is out-qualifying me"): your new place, once per change
+        if (quali.version != qPosVer)
+        {
+            qPosVer = quali.version; int pos = quali.PlayerPos(); var by = quali.lastBy;
+            if (qMyPos > 0 && pos > qMyPos && by != null && !by.Player && !qPoleBanner)
+                Banner("YOU DROP TO P" + pos, Code(by.who) + " BEATS YOU  ·  " + Qualifying.Fmt(by.best), HudYellow);
+            qMyPos = pos;
+        }
+        qPoleBanner = false;
         if (!quali.flag && quali.clock >= quali.length)
         {
             quali.flag = true; qFlagLap = lapStart.HasValue ? lapNo : -1;
@@ -397,8 +521,9 @@ public partial class GameManager
     void DrawQualiHud()
     {
         if (quali == null) return;
-        if (qFrame != Time.frameCount) { qFrame = Time.frameCount; quali.ClassifiedInto(qList); } // once a frame (OnGUI runs 2+ times)
-        var list = qList; double best = quali.Fastest;
+        // re-sorted only when a time changed (was every frame): the live rivals' events bump quali.version
+        if (qFor != quali || qVer != quali.version || qList.Count != quali.entries.Count) { qFor = quali; qVer = quali.version; quali.ClassifiedInto(qList); qBest = quali.Fastest; }
+        var list = qList; double best = qBest;
         float x = hudL, y = hudT, w = S(150), rh = S(15), hh = S(24);
         float bottom = tilt ? BrakeRect.y - S(8) : Screen.height - S(48);
         int me = 0; for (int i = 0; i < list.Count; i++) if (list[i].Player) { me = i; break; }
@@ -441,13 +566,31 @@ public partial class GameManager
             TF(new Rect(x, ry, S(18), rh), HudNum.Int(i + 1), UiKit.Bold, 8.5f, Color.white, TextAnchor.MiddleCenter);
             UiKit.Rect(new Rect(x + S(19), ry + S(3.5f), S(2.2f), rh - S(7)), e.colour, 1f);
             TF(new Rect(x + S(25), ry, S(34), rh), e.Player ? "YOU" : Code(e.who), UiKit.Bold, 8.5f, Color.white);
+            if (!e.Player) QualiStatus(x + S(60), ry, rh, e);
             TF(new Rect(x + S(60), ry, w - S(68), rh), QualiRowText(r, i, e.best, best, colK), UiKit.Semi, 7.8f, colK == 0 && double.IsNaN(e.best) ? HudFaint : QualiCols[colK], TextAnchor.MiddleRight);
             ry += rh;
         }
         if (GUI.Button(new Rect(x, rowsTop, w, height - hh), GUIContent.none, GUIStyle.none)) towerFull = !towerFull;
     }
     // live timing strings, rebuilt only when what they show changes (they were made 2+ times a frame per row)
-    readonly List<Qualifying.Entry> qList = new List<Qualifying.Entry>(); int qFrame = -1;
+    readonly List<Qualifying.Entry> qList = new List<Qualifying.Entry>(); Qualifying qFor; int qVer = -1; double qBest = double.NaN; int qPoleSeen, qMyPos, qPosVer = -1; bool qPoleBanner;
+    // a rival's state on his row, left of the time: three sector bars on a flying lap (held while his lap time shows),
+    // else OUT / IN / PIT. Constant strings, no allocation.
+    static readonly int[] SecToCol = { 0, 4, 3, 2 }; // Entry colours (1 yellow, 2 green, 3 purple) -> QualiCols
+    static readonly Color SecIdle = new Color(1f, 1f, 1f, 0.16f);
+    void QualiStatus(float x, float y, float h, Qualifying.Entry e)
+    {
+        int[] col = null; int n = 0;
+        if (e.phase == 2) { col = e.curCol; n = e.secDone; }
+        else if (e.laps > 0 && quali.clock - e.shownAt < 4) { col = e.lastCol; n = 3; }
+        if (col != null)
+        {
+            float bw = S(4.5f), gap = S(1.2f), bh = S(2.4f), by = y + (h - bh) * 0.5f;
+            for (int k = 0; k < 3; k++) UiKit.Rect(new Rect(x + k * (bw + gap), by, bw, bh), k < n ? QualiCols[SecToCol[col[k]]] : SecIdle, 1f);
+            return;
+        }
+        TF(new Rect(x, y, S(20), h), e.phase == 1 ? "OUT" : e.phase == 3 ? "IN" : "PIT", UiKit.Semi, 5.6f, HudFaint);
+    }
     // 0 white, 1 deleted (red), 2 session best (purple), 3 personal best (green), 4 slower (yellow)
     static readonly Color[] QualiCols = { Color.white, new Color(1f, 0.26f, 0.22f), new Color(0.66f, 0.33f, 0.97f), new Color(0.13f, 0.77f, 0.37f), new Color(0.98f, 0.80f, 0.08f) };
     readonly long[] qRowKey = new long[64]; readonly string[] qRowText = new string[64];

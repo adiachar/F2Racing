@@ -368,6 +368,29 @@ public class Sky : MonoBehaviour
         Shader.SetGlobalVector("_F2HazeP", new Vector4(Soft(1.5f) * LookAir.y / 850f, height, strength, 0f)); // (1/1100 until Dec 19)
     }
 
+    // ---------------------------------------------------------------- the intro's map shot (PreRace.cs TourMap)
+    // Adi, Dec 20: "slightly less haze" on the top-down shot of the whole lap, so more of the map shows; every other shot
+    // as it was. From 1-3 km up the veil over the map is the linear fog (Grade.cginc F2Haze keeps 40 % of it from the
+    // air); the haze layer is already gone there (its height falloff: density x0.5 or no haze at all changed nothing
+    // measurable, Monza). So the fog is pushed out x MapAirFog while that shot is on screen and put back exactly the frame
+    // it ends (the unscaled values are kept, so a weather step in between keeps both right). Two calls a race, nothing per
+    // frame, no shader change; at 1 it is today's fog to the bit. The reaches RealWorld reads from fogEndDistance once at
+    // load are not touched, and the shot has no horizon (pitch 58-64 deg): nothing new comes into view, it is only clearer.
+    const float MapAirFog = 1.7f;
+    static float airFog = 1f, fogStart0, fogEnd0; static bool fogSet;
+    static void SetFog(float start, float end)
+    {
+        fogStart0 = start; fogEnd0 = end; fogSet = true;
+        RenderSettings.fogStartDistance = start * airFog; RenderSettings.fogEndDistance = end * airFog;
+    }
+    public static void MapAir(bool on)
+    {
+        float f = on ? MapAirFog : 1f;
+        if (f == airFog) return;
+        airFog = f;
+        if (fogSet) { RenderSettings.fogStartDistance = fogStart0 * f; RenderSettings.fogEndDistance = fogEnd0 * f; }
+    }
+
     static void SkyAndFog(Look k)
     {
         if (photoSky) PhotoParams(k, Weather.Wetness);
@@ -378,7 +401,7 @@ public class Sky : MonoBehaviour
         }
         // (the fog and haze colours were tuned under the old tone curve: Grade.FogKeep gives the same colour on screen)
         RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = Grade.FogKeep(k.fog);
-        RenderSettings.fogStartDistance = k.fogStart * Soft(0.75f) * LookAir.z; RenderSettings.fogEndDistance = k.fogEnd * LookAir.w;
+        SetFog(k.fogStart * Soft(0.75f) * LookAir.z, k.fogEnd * LookAir.w);
         var cam = Camera.main; if (cam != null && cam.clearFlags == CameraClearFlags.SolidColor) cam.backgroundColor = Grade.Apply(RenderSettings.fogColor); // no shader grades it
         PushHaze(k);
     }
@@ -529,7 +552,7 @@ public class Sky : MonoBehaviour
         // the cloud shader paints the horizon in exactly this colour, so sky and fogged hills always meet
         // (the fog and haze colours were tuned under the old tone curve: Grade.FogKeep gives the same colour on screen)
         RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = Grade.FogKeep(k.fog);
-        RenderSettings.fogStartDistance = k.fogStart * Soft(0.75f) * LookAir.z; RenderSettings.fogEndDistance = k.fogEnd * LookAir.w;
+        SetFog(k.fogStart * Soft(0.75f) * LookAir.z, k.fogEnd * LookAir.w);
         PushHaze(k);
         if (sun != null) RenderSettings.sun = sun; // the skybox's sun disk follows the world sun, not the cars' one
         return k;
