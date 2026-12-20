@@ -601,10 +601,10 @@ public partial class GameManager
             // their layer is left out of this shot (on a low-end phone ~100 draw calls and ~190k triangles, 21 cars)
             if (s.k == K.TourMap && farWas > 0f)
             {
-                if (!farSet) { farWas = g.cam.farClipPlane; maskWas = g.cam.cullingMask; g.cam.cullingMask = maskWas & ~(1 << LightBake.CarLayer); farSet = true; }
+                if (!farSet) { farWas = g.cam.farClipPlane; maskWas = g.cam.cullingMask; g.cam.cullingMask = maskWas & ~(1 << LightBake.CarLayer); farSet = true; Sky.MapAir(true); } // (and a thinner fog veil over the map: Sky.MapAir)
                 g.cam.farClipPlane = Mathf.Lerp(mapFarA, mapFarB, u);
             }
-            else if (farSet) { g.cam.farClipPlane = farWas; g.cam.cullingMask = maskWas; farSet = false; }
+            else if (farSet) { g.cam.farClipPlane = farWas; g.cam.cullingMask = maskWas; farSet = false; Sky.MapAir(false); }
             TourLine(s.k == K.TourMap ? lt : -1f, s.dur);
             g.camVel = Vector3.zero;
             g.FpsWindowReset(2f); // the flyover draws the whole circuit: Auto never steps the frame rate or graphics down for it
@@ -1466,7 +1466,7 @@ public partial class GameManager
             if (mapMat != null) Object.Destroy(mapMat);
             mapGo = null; mapMesh = null; mapMat = null; mapMr = null;
             if (farSet && g.cam != null) { g.cam.farClipPlane = farWas; g.cam.cullingMask = maskWas; }
-            farSet = false;
+            farSet = false; Sky.MapAir(false);
         }
 
         // the circuit's year (its first race / its opening) and its nickname: the caption over T3, in the game's own history
