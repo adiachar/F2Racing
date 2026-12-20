@@ -64,6 +64,16 @@ public class PitGarage : MonoBehaviour
     // of one mesh in a row, so in one instanced draw (in the shared queue the front-to-back order splits them up). Small,
     // so drawing them last overdraws nothing to speak of (DebugShots pq=0: off, to measure it)
     public static bool GroupDraws = true; int groupQ = -2;
+    // the crews move (Adi, Dec 20: "all the pit lanes, crews ... moving around ... with zero or low cost"): every baked
+    // person's bones posed over a loop (AnimT s, AnimF frames) into animTex, a 3x4 matrix a bone (three texels), a frame a
+    // row; the baked meshes keep the people unposed with their two strongest bones (as the CPU skins these levels of
+    // detail, SkinQuality.Bone2), and the crews' vertex shader (PeopleCrew.cginc) poses them at the bay's clock, the
+    // texture's filtering mixing the two frames around it. No draw, triangle or CPU work in a frame: six texture reads a
+    // vertex on the graphics chip. Slot 0 of animTex holds still bones (a person baked posed: no slot left). DebugShots
+    // canim=0: the still crews as before, to measure it
+    public static bool CrewAnim = true;
+    const int AnimF = 80, AnimTx = People.NJ * 3, FilmPeople = 11; const float AnimT = 10f, ActorSpeed = 0.84f; // (a film person breathes twice a loop: FilmActor's 4.2 s breath)
+    Texture2D animTex; int animSlots, animUsed; Color[] animBlk; readonly Quaternion[] animQa = new Quaternion[People.NJ];
 
     // ---------------------------------------------------------------- state (of the live link; an older world's link only cleans up)
     GameObject owned; readonly List<Object> ownedAssets = new List<Object>();
@@ -252,7 +262,7 @@ public class PitGarage : MonoBehaviour
         if (palTex == null) { mpb.SetVectorArray("_Pal", pal); return; }
         for (int i = 0; i < palRow.Length; i++) { var v = i < pal.Length ? pal[i] : Vector4.zero; palRow[i] = new Color(v.x, v.y, v.z, v.w); }
         palTex.SetPixels(0, row, palRow.Length, 1, palRow);
-        mpb.SetVector("_PalRow", new Vector4((row + 0.5f) / palTex.height, 0f, 0f, 0f));
+        mpb.SetVector("_PalRow", new Vector4((row + 0.5f) / palTex.height, Mathf.Repeat(row * 0.618034f, 1f), 0f, 0f)); // (y: the bay's place in the crews' loop, CrewAnim)
     }
 
     // the bay's frame on the ground: origin = the box centre on the ground plane fitted under the bay, x along the lane
@@ -518,7 +528,7 @@ public class PitGarage : MonoBehaviour
     // rack, the timing screens): in team fire suits and helmets, along the side walls and at the back, never on the front
     // metre of the floor nor where the two cars stand in the garage before a start (1.8 m either side of the middle,
     // 3.4 m in: |x| 0.85-2.75, 0.65-6.15 m in) or in front of it (the working lane)
-    struct Who { public int body, gear, clip, clip2; public float mix, t, scale; public Vector3 pos; public float yaw; public bool actor; public float fold, kneel, lookX; }
+    struct Who { public int body, gear, clip, clip2, slot; public float mix, t, scale; public Vector3 pos; public float yaw; public bool actor; public float fold, kneel, lookX; } // (slot: its bones in animTex, 0 = none yet)
     static readonly float[,] CrewAt = { // x (wall: from the side wall, on x's side), z in from the garage front, facing x, z, clip, clip2, mix, wall
         { -0.55f, 2.42f, 0f, -1f, People.Kneel, -1, 0f, 1f },      // on a knee at the left trolley's end, on its lower tyre
         { 0.55f, 2.50f, 0f, -1f, People.Interact, -1, 0f, 1f },    // at the right trolley's end, on its upper tyre
@@ -554,11 +564,12 @@ public class PitGarage : MonoBehaviour
             Vector3 p = GB.Flip(s.pos, hsI) + f * (0.3f * sc) + Vector3.up * 0.17f; // (seated: the pelvis over the stool, as PeoplePits)
             staff.Add(new Who { body = body, gear = People.GHeadset, clip = People.Sit, clip2 = -1, t = seed * 0.731f, scale = sc, pos = p, yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg });
         }
+        var crewMat = crewPack ? People.MatOf(crew[0].body) : People.Mat();
+        InstMats(crewMat, crew.Count + staff.Count + FilmPeople); // (before the bakes: moving crews bake for animTex)
         // (the pack crew: its LOD 1 near, ~1.7k tris a person, LOD 2 far, ~0.6k; the old bodies LOD 0 / 1)
         for (int l = 0; l < 2; l++) { crewMesh[l] = Bake(crew, crewPack ? l + 1 : l, "PitIdleCrew" + l); staffMesh[l] = staff.Count > 0 ? Bake(staff, l, "PitIdleStaff" + l) : null; }
+        if (animTex != null) animTex.Apply(false, false); // (kept readable for the film's people, BuildFilm)
         crewBox = BoxOf(crew); staffBox = BoxOf(staff); crewPts = PtsOf(crew); staffPts = PtsOf(staff);
-        var crewMat = crewPack ? People.MatOf(crew[0].body) : People.Mat();
-        InstMats(crewMat);
         if (crewInst != null) crewMat = crewInst;
         crewMatF = crewMat; var staffMat = staffInst != null ? staffInst : People.Mat();
         cMf = new MeshFilter[n]; cMr = new MeshRenderer[n]; sMf = new MeshFilter[n]; sMr = new MeshRenderer[n]; cLod = new int[n]; sLod = new int[n];
@@ -574,7 +585,7 @@ public class PitGarage : MonoBehaviour
     // crew of one level of detail in one draw, and its engineers in another, instead of a draw per bay; their palettes
     // are rows of a small linear texture (PeopleCrew.cginc). Where instancing, the shaders or a float texture are missing:
     // nothing made, the per-bay materials as before
-    void InstMats(Material crewMat)
+    void InstMats(Material crewMat, int people)
     {
         if (!SystemInfo.supportsInstancing || crewMat == null) return;
         var sc = Resources.Load<Shader>(crewPack ? "People/People2Crew" : "People/PeopleCrew"); var ss = Resources.Load<Shader>("People/PeopleCrew");
@@ -588,7 +599,75 @@ public class PitGarage : MonoBehaviour
         staffInst = new Material(ss) { name = "PitStaffInst", enableInstancing = true };
         crewInst.SetTexture("_PalTex", palTex); staffInst.SetTexture("_PalTex", palTex);
         ownedAssets.Add(palTex); ownedAssets.Add(crewInst); ownedAssets.Add(staffInst);
+        if (CrewAnim && half) AnimMats(people);
     }
+    // the moving crews' bones (CrewAnim): a half-float texture (filtered: the frames mix in the texture unit), a slot of
+    // AnimTx texels a person, slot 0 still (identity matrices); its loop, frames and texel size into both materials
+    void AnimMats(int people)
+    {
+        animSlots = people + 1; int w = animSlots * AnimTx;
+        if (w > SystemInfo.maxTextureSize) { animSlots = 0; return; }
+        animTex = new Texture2D(w, AnimF + 1, TextureFormat.RGBAHalf, false, true) { name = "PitCrewBones", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+        animBlk = new Color[AnimTx * (AnimF + 1)];
+        for (int k = 0; k <= AnimF; k++)
+            for (int j = 0; j < People.NJ; j++)
+            {
+                int i = k * AnimTx + j * 3;
+                animBlk[i] = new Color(1f, 0f, 0f, 0f); animBlk[i + 1] = new Color(0f, 1f, 0f, 0f); animBlk[i + 2] = new Color(0f, 0f, 1f, 0f);
+            }
+        animTex.SetPixels(0, 0, AnimTx, AnimF + 1, animBlk); animUsed = 1;
+        var info = new Vector4(1f / AnimT, AnimF, 1f / (AnimF + 1), 1f / w);
+        foreach (var m in new[] { crewInst, staffInst }) { m.SetTexture("_CrewAnimTex", animTex); m.SetVector("_CrewAnim", info); m.EnableKeyword("F2_CREW_ANIM"); }
+        ownedAssets.Add(animTex);
+    }
+    // person w's bones over the loop into his slot of animTex. A clip person plays a whole number of his clip's cycles in
+    // it (a little faster or slower: the kneel 1.17x, the talk 0.88x; the idle, the work at a trolley and the seated
+    // engineers exactly), a film person FilmActor's acting at ActorSpeed (its breathing loops); whatever does not repeat
+    // by the loop's end (the weight shift) crossfades over its last quarter into the loop's start. Frame 0 is the pose
+    // the still crews had. Bake time only (the world's build, the race's film): no allocation per frame
+    void AnimTrack(Who w, People.Rig rig, SkinnedMeshRenderer smr)
+    {
+        var bind = smr.sharedMesh.bindposes;
+        FilmActor fa = null; float span = AnimT;
+        if (w.actor) fa = Actor(w, rig, ActorSpeed);
+        else { float L = Mathf.Max(0.2f, People.Length(w.clip)); span = Mathf.Max(1f, Mathf.Round(AnimT / L)) * L; }
+        var top = Matrix4x4.TRS(new Vector3(0f, w.pos.y, 0f), Quaternion.Euler(0f, w.yaw, 0f), Vector3.one); // (x, z: the vertex's own, a.zw)
+        var b = rig.b;
+        for (int k = 0; k < AnimF; k++)
+        {
+            float u = (float)k / AnimF, x = (u - 0.75f) * 4f;
+            AnimPose(w, rig, fa, u * span);
+            if (x > 0f)
+            {
+                for (int j = 0; j < People.NJ; j++) animQa[j] = b[j].localRotation;
+                Vector3 pa = b[People.JPelvis].localPosition;
+                AnimPose(w, rig, fa, u * span - span);
+                float s = x * x * (3f - 2f * x);
+                for (int j = 0; j < People.NJ; j++) b[j].localRotation = Quaternion.Slerp(animQa[j], b[j].localRotation, s);
+                b[People.JPelvis].localPosition = Vector3.Lerp(pa, b[People.JPelvis].localPosition, s);
+            }
+            for (int j = 0; j < People.NJ; j++)
+            {
+                var M = top * b[j].localToWorldMatrix * bind[j]; int i = k * AnimTx + j * 3;
+                for (int r = 0; r < 3; r++) animBlk[i + r] = new Color(M[r, 0], M[r, 1], M[r, 2], M[r, 3]);
+            }
+        }
+        System.Array.Copy(animBlk, 0, animBlk, AnimF * AnimTx, AnimTx); // (the last row = the first: the loop wraps in the filtering)
+        animTex.SetPixels(w.slot * AnimTx, 0, AnimTx, AnimF + 1, animBlk);
+    }
+    void AnimPose(Who w, People.Rig rig, FilmActor fa, float t)
+    {
+        if (fa != null) { fa.Tick(t, Vector3.zero); return; }
+        People.Sample(w.clip, w.t + t, bpa);
+        if (w.clip2 >= 0 && w.mix > 0.001f) { People.Sample(w.clip2, w.t + t, bpb); People.Blend(bpa, bpb, w.mix, bpa); }
+        rig.Apply(bpa);
+    }
+    readonly People.PoseBuf bpa = new People.PoseBuf(), bpb = new People.PoseBuf();
+    // a film person: stood upright and posed by the films' own acting (FilmActor: arms folded, a knee down, the head
+    // turned a little)
+    static FilmActor Actor(Who w, People.Rig rig, float speed) =>
+        new FilmActor(rig, false) { pos = Vector3.zero, yaw = 0f, phase = w.t, speed = speed, fold = w.fold, kneel = w.kneel,
+                                    look = new Vector3(w.lookX, 1.55f * w.scale, 3f), lookW = Mathf.Abs(w.lookX) > 0.01f ? 0.8f : 0f };
     // a bay that may get a team later (SetTeams): the bays the team mapping can reach
     bool CanBeTeam(int b) { for (int k = 0; k < order.Length && k <= 24; k++) if (order[k] == b) return true; return false; }
 
@@ -605,49 +684,83 @@ public class PitGarage : MonoBehaviour
 
     // people posed (a clip, or two mixed) on a temporary rig, skinned once on the CPU (SkinnedMeshRenderer.BakeMesh) and
     // merged into one static mesh in the bay frame; vertex colour R = the region (People.shader's palette index); the
-    // textured pack bodies (People2.shader) keep their atlas uv
+    // textured pack bodies (People2.shader) keep their atlas uv. Moving crews (animTex): each person unposed instead (his
+    // bones' first texels' u in uv1.xy, his place in the bay in uv1.zw, the first bone's weight in colour A), his bones
+    // baked into his slot the first time his list is baked (the next level of detail reuses them); the mesh's bounds
+    // where the people stand (the vertices alone sit at the bay's origin)
     Mesh Bake(List<Who> who, int lod, string name)
     {
         var V = new List<Vector3>(); var Nn = new List<Vector3>(); var Cc = new List<Color32>(); var T = new List<int>(); var U = new List<Vector2>(); bool anyUv = false;
+        bool moving = animTex != null; var U1 = moving ? new List<Vector4>() : null;
+        float uStill = 0.5f / Mathf.Max(1, animSlots * AnimTx), du = 3f / Mathf.Max(1, animSlots * AnimTx);
         var tmp = new Mesh(); var pa = new People.PoseBuf(); var pb = new People.PoseBuf();
-        foreach (var w in who)
+        var box = new Bounds(); bool boxSet = false;
+        for (int wi = 0; wi < who.Count; wi++)
         {
+            var w = who[wi];
             var rig = new People.Rig(null, w.body, w.gear, "PitBake") { scale = w.scale };
             rig.SetLod(lod); rig.Place(Vector3.zero, 0f);
-            if (w.actor)
-            {
-                // a film person: stood upright and posed by the films' own acting (FilmActor: arms folded, a knee down,
-                // the head turned a little), then the level of detail asked for
-                var fa = new FilmActor(rig, false) { pos = Vector3.zero, yaw = 0f, phase = w.t, fold = w.fold, kneel = w.kneel,
-                                                     look = new Vector3(w.lookX, 1.55f * w.scale, 3f), lookW = Mathf.Abs(w.lookX) > 0.01f ? 0.8f : 0f };
-                fa.Tick(0f, Vector3.zero);
-                rig.SetLod(lod);
-            }
-            else
-            {
-                People.Sample(w.clip, w.t, pa);
-                if (w.clip2 >= 0 && w.mix > 0.001f) { People.Sample(w.clip2, w.t, pb); People.Blend(pa, pb, w.mix, pa); }
-                rig.Apply(pa);
-            }
             var smr = rig.go.GetComponent<SkinnedMeshRenderer>();
-            if (smr != null && smr.sharedMesh != null)
+            bool ok = smr != null && smr.sharedMesh != null, rigged = ok && smr.sharedMesh.bindposes.Length >= People.NJ;
+            if (moving && rigged && w.slot == 0 && animUsed < animSlots) { w.slot = animUsed++; who[wi] = w; AnimTrack(w, rig, smr); rig.SetLod(lod); }
+            if (moving && rigged && w.slot > 0)
             {
+                var sm = smr.sharedMesh; var vs = sm.vertices; var ns = sm.normals; var cols = sm.colors32; var uvs = sm.uv; var bw = sm.boneWeights; var ts = sm.triangles;
+                if (cols.Length == vs.Length && ns.Length == vs.Length && bw.Length == vs.Length)
+                {
+                    int b0 = V.Count; bool hasUv = uvs.Length == vs.Length; anyUv |= hasUv;
+                    float u0 = (w.slot * AnimTx + 0.5f) * du / 3f;
+                    for (int i = 0; i < vs.Length; i++)
+                    {
+                        // (the two strongest bones, their weights to one: as SkinQuality.Bone2)
+                        var q = bw[i]; int ia = q.boneIndex0, ib = q.boneIndex1; float wa = q.weight0, wb = q.weight1;
+                        if (wb > wa) { int ti = ia; ia = ib; ib = ti; float tw = wa; wa = wb; wb = tw; }
+                        if (q.weight2 > wb) { ib = q.boneIndex2; wb = q.weight2; if (wb > wa) { int ti = ia; ia = ib; ib = ti; float tw = wa; wa = wb; wb = tw; } }
+                        if (q.weight3 > wb) { ib = q.boneIndex3; wb = q.weight3; if (wb > wa) { int ti = ia; ia = ib; ib = ti; float tw = wa; wa = wb; wb = tw; } }
+                        float wn = wa + wb > 1e-5f ? wa / (wa + wb) : 1f; if (wb <= 0f) ib = ia;
+                        var c = cols[i]; c.a = (byte)Mathf.RoundToInt(wn * 255f);
+                        V.Add(vs[i]); Nn.Add(ns[i]); Cc.Add(c); U.Add(hasUv ? uvs[i] : Vector2.zero);
+                        U1.Add(new Vector4(u0 + ia * du, u0 + ib * du, w.pos.x, w.pos.z));
+                    }
+                    for (int i = 0; i < ts.Length; i++) T.Add(b0 + ts[i]);
+                }
+            }
+            else if (ok)
+            {
+                if (w.actor)
+                {
+                    Actor(w, rig, 1f).Tick(0f, Vector3.zero);
+                    rig.SetLod(lod);
+                }
+                else
+                {
+                    People.Sample(w.clip, w.t, pa);
+                    if (w.clip2 >= 0 && w.mix > 0.001f) { People.Sample(w.clip2, w.t, pb); People.Blend(pa, pb, w.mix, pa); }
+                    rig.Apply(pa);
+                }
                 smr.BakeMesh(tmp, true);
                 var cols = smr.sharedMesh.colors32; var uvs = smr.sharedMesh.uv; var vs = tmp.vertices; var ns = tmp.normals; var ts = tmp.triangles;
                 if (cols.Length == vs.Length && ns.Length == vs.Length)
                 {
                     var q = Quaternion.Euler(0f, w.yaw, 0f); int b0 = V.Count; bool hasUv = uvs.Length == vs.Length; anyUv |= hasUv;
-                    for (int i = 0; i < vs.Length; i++) { V.Add(w.pos + q * vs[i]); Nn.Add(q * ns[i]); Cc.Add(cols[i]); U.Add(hasUv ? uvs[i] : Vector2.zero); }
+                    for (int i = 0; i < vs.Length; i++)
+                    {
+                        V.Add(w.pos + q * vs[i]); Nn.Add(q * ns[i]); Cc.Add(cols[i]); U.Add(hasUv ? uvs[i] : Vector2.zero);
+                        if (moving) U1.Add(new Vector4(uStill, uStill, 0f, 0f)); // (slot 0: still bones, the vertex as baked)
+                    }
                     for (int i = 0; i < ts.Length; i++) T.Add(b0 + ts[i]);
                 }
             }
+            var pb2 = new Bounds(w.pos + Vector3.up * (1.05f * w.scale), new Vector3(2.6f, 2.5f, 2.6f) * w.scale); // (any posture, the arms out)
+            if (boxSet) box.Encapsulate(pb2); else { box = pb2; boxSet = true; }
             rig.go.SetActive(false); rig.Destroy();
         }
         Destroy(tmp);
         var m = new Mesh { name = name };
         if (V.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-        m.SetVertices(V); m.SetNormals(Nn); m.SetColors(Cc); if (anyUv) m.SetUVs(0, U); m.SetTriangles(T, 0);
-        m.RecalculateBounds(); m.UploadMeshData(true);
+        m.SetVertices(V); m.SetNormals(Nn); m.SetColors(Cc); if (anyUv) m.SetUVs(0, U); if (moving) m.SetUVs(1, U1); m.SetTriangles(T, 0);
+        m.RecalculateBounds(); if (moving && boxSet) m.bounds = box;
+        m.UploadMeshData(true);
         ownedAssets.Add(m);
         return m;
     }
@@ -698,13 +811,12 @@ public class PitGarage : MonoBehaviour
         for (int i = 0; i < FilmFrontCount; i++) Add(front, 1003 + i * 37, FrontAt[i, 0], FrontAt[i, 1], -0.12f * Mathf.Sign(FrontAt[i, 0]), -1f, People.Idle, true, FrontAt[i, 2], 0f, FrontAt[i, 3]);
         // the race's front crew (PitView): four of them, the two nearest the way out on each side. Out at the front they are
         // in view more often than the six inside they stand in for, so fewer of them keeps it at no frame cost (Adi, Dec 19)
+        // (the front six baked first: the race's four are four of them, their bones' slots with them, so the same moves)
+        for (int l = 0; l < 2; l++) { filmIn[l] = Bake(inside, crewPack ? l + 1 : l, "PitFilmCrew" + l); filmFront[l] = Bake(front, crewPack ? l + 1 : l, "PitFilmFront" + l); }
         var race = new List<Who> { front[0], front[1], front[3], front[4] }; frontBox = BoxOf(race); filmInBox = BoxOf(inside); filmFrontBox = BoxOf(front);
         frontPts = PtsOf(race); filmInPts = PtsOf(inside); filmFrontPts = PtsOf(front);
-        for (int l = 0; l < 2; l++)
-        {
-            filmIn[l] = Bake(inside, crewPack ? l + 1 : l, "PitFilmCrew" + l); filmFront[l] = Bake(front, crewPack ? l + 1 : l, "PitFilmFront" + l);
-            pitFront[l] = Bake(race, crewPack ? l + 1 : l, "PitRaceFront" + l);
-        }
+        for (int l = 0; l < 2; l++) pitFront[l] = Bake(race, crewPack ? l + 1 : l, "PitRaceFront" + l);
+        if (animTex != null) animTex.Apply(false, true); // (every person baked: its copy in memory freed)
         eMr = new MeshRenderer[n]; iMr = new MeshRenderer[n]; fMr = new MeshRenderer[n]; iMf = new MeshFilter[n]; fMf = new MeshFilter[n]; fLod = new int[n]; pLod = new int[n];
         for (int b = 0; b < n; b++)
         {

@@ -18,6 +18,7 @@ Shader "F2/People2Crew"
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
             #pragma multi_compile __ F2_GRADE_LOW
+            #pragma multi_compile_local __ F2_CREW_ANIM
             #include "UnityCG.cginc"
             #include "../Grade.cginc"
             #include "Lighting.cginc"
@@ -25,7 +26,11 @@ Shader "F2/People2Crew"
 
             sampler2D _MainTex;
 
-            struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; float4 color : COLOR; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; float4 color : COLOR; float2 uv : TEXCOORD0;
+            #if defined(F2_CREW_ANIM)
+                float4 anim : TEXCOORD1;
+            #endif
+                UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct v2f
             {
                 float4 pos : SV_POSITION; float2 uv : TEXCOORD0;
@@ -37,6 +42,9 @@ Shader "F2/People2Crew"
             {
                 v2f o;
                 UNITY_SETUP_INSTANCE_ID(v);
+            #if defined(F2_CREW_ANIM)
+                CrewSkin(v.vertex, v.normal, v.anim, v.color.a); // (the person posed at the bay's clock: PeopleCrew.cginc)
+            #endif
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = v.uv;
                 float4 pal = CrewPal(v.color.r);
