@@ -704,7 +704,7 @@ public static class TracksideArt
                     // rounded corners, below the shoulders, so each fan sits in a seat; above it the dark space towards
                     // the row behind (untinted, alpha 0), so the edge of the row in front blends into shadow, not a shelf
                     float ex = Mathf.Max(0f, Mathf.Abs(lx - 8f) - 4.5f), gap = Cov(21f - ex * ex * 0.35f - ly, px1);
-                    if (gap > 0f) { c = Over(c, Mul(new Color32(46, 45, 50, 255), 0.85f + 0.15f * Smooth(21f, 32f, ly)), gap); person = gap > 0.5f; }
+                    if (gap > 0f) { c = Over(c, Mul(new Color32(98, 96, 102, 255), 0.8f + 0.2f * Smooth(21f, 32f, ly)), gap); person = gap > 0.5f; }
                 }
                 if (ppl != null && Hash(seat, band, 21) < fill[band])
                 {
@@ -713,9 +713,9 @@ public static class TracksideArt
                     bool up = nUp > 0 && Hash(seat, band, 30) < (band == 1 ? 0.22f : 0.12f);
                     int n = up ? nUp : nDown, k = (int)(Hash(seat, band, 22) * n) % n;
                     // (Dec 20) each fan a little off the seat's centre and slouched by up to 3 texels, so the rows are
-                    // no grid; lit from above: the lower body in the shade of the row in front (x0.6 at the lap)
+                    // no grid; lit from above: the lower body in the shade of the row in front (x0.74 at the lap)
                     int jx = (int)(Hash(seat, band, 33) * 5f) - 2, jy = (int)(Hash(seat, band, 34) * 4f);
-                    float shadeP = 0.6f + 0.4f * Smooth(13f, 23f, ly);
+                    float shadeP = 0.74f + 0.26f * Smooth(13f, 23f, ly);
                     int sxl = x % CW - jx, syl = y % CH + jy;
                     bool inCell = sxl >= 0 && sxl < CW && syl < CH;
                     int sx = k * PCW + (inCell ? sxl : 0), sy = (up ? 0 : PCH) + (inCell ? syl : 0); // PNG rows bottom-up: the top row (arms down) is y 64..127
@@ -733,7 +733,7 @@ public static class TracksideArt
                                 int k2 = (int)(Hash(seat2, band, 31) * nDown) % nDown;
                                 var s2 = ppl[(PCH + sy2) * PPW + k2 * PCW + xs2 % CW];
                                 float a2 = s2.a / 255f;
-                                if (a2 > 0f) { c = Over(c, Mul(new Color32(s2.r, s2.g, s2.b, 255), 0.8f * shadeP), a2); person |= a2 > 0.5f; }
+                                if (a2 > 0f) { c = Over(c, Mul(new Color32(s2.r, s2.g, s2.b, 255), 0.85f * shadeP), a2); person |= a2 > 0.5f; }
                             }
                         }
                         if (al > 0f) { c = Over(c, Mul(new Color32(sp.r, sp.g, sp.b, 255), shadeP), al); person |= al > 0.5f; }
