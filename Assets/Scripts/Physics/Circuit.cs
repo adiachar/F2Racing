@@ -244,10 +244,10 @@ namespace FormulaSim
     public static class Circuits
     {
         public static readonly CircuitDef Test = new CircuitDef { id = "test", name = "Test track", width = 14, style = CircuitStyle.Parkland };
-        public static readonly CircuitDef Monaco = new CircuitDef
+        public static readonly CircuitDef Marina = new CircuitDef
         {
-            id = "monaco", name = "Marina", lonlat = TrackData.Monaco, width = TrackData.MonacoWidth, startAt = TrackData.MonacoStart,
-            elev = TrackData.MonacoElev, style = CircuitStyle.Street, barrier = 2.65, realPole = 72.051, forest = 0.1, pitSide = -1,
+            id = "monaco", name = "Marina", lonlat = TrackData.Marina, width = TrackData.MarinaWidth, startAt = TrackData.MarinaStart,
+            elev = TrackData.MarinaElev, style = CircuitStyle.Street, barrier = 2.65, realPole = 72.051, forest = 0.1, pitSide = -1,
             waterFrom = 1540, waterTo = 2890, waterX = 400, waterY = -100,   // the harbour and the sea
             tunnelFrom = 1560, tunnelTo = 1880,                               // the tunnel under the hotel
             // real minimum corner speeds (km/h) from published corner guides (F1 Chronicle, Honda, circuit guides);
@@ -262,7 +262,7 @@ namespace FormulaSim
         // about 86 m of climb: fast forest sweepers, two hilltop hairpins, a long downhill run back to the start; anticlockwise.
         // The timing line 200 m down the main straight, pole 20 m past it
         // so the whole grid (168 m) stands on the straight.
-        public static readonly CircuitDef Spa = Tum("spa", "Greenwood", TrackDataOriginal.Sylvane, 1, elev: TrackDataOriginal.SylvaneElev, pit: 1, width: 12, grid: -20, layout: 2);
+        public static readonly CircuitDef Greenwood = Tum("spa", "Greenwood", TrackDataOriginal.Sylvane, 1, elev: TrackDataOriginal.SylvaneElev, pit: 1, width: 12, grid: -20, layout: 2);
         // Helpers for TUM-format centre lines ({x, y, w_right, w_left} rows; the real-world TUM layouts and their measured
         // height profiles were removed Dec 17, the circuits below use the game's own layouts in TrackDataOriginal.cs).
         // A new piece of track: rows from+1 .. to-1 of a TUM centre line are replaced by a smooth cubic (Hermite) curve
@@ -361,7 +361,7 @@ namespace FormulaSim
             for (int i = 0; i < n; i++) { r[i, 0] = d[i, 0] * f; r[i, 1] = d[i, 1] * f; r[i, 2] = d[i, 2]; r[i, 3] = d[i, 3]; }
             return r;
         }
-        // Corner shapes: the TUM centre lines make many bends far tighter than the real road (Copse 193 km/h on the
+        // Corner shapes: the TUM centre lines make many bends far tighter than the real road (the fast right 193 km/h on the
         // ideal lap, Loop 47). Each circuit lists real minimum speeds for its main corners (realCorners: ESTIMATES
         // for a 2026 car from 2024-25 pole-lap speed traces and corner guides, rounded to 5 km/h, not measured), and
         // dotnet run -- fitgeo <id> [max move m] fits each bend's curvature window (Track.LocalFit) to them, with no
@@ -376,50 +376,50 @@ namespace FormulaSim
         // about 20 m of climb: long flat-out straights, chicanes, fast sweeping corners; clockwise.
         // The timing line 200 m down the main straight, pole 20 m past it
         // so the whole grid (168 m) stands on the straight.
-        public static readonly CircuitDef Monza = Tum("monza", "Parkside", TrackDataOriginal.Verdano, 0.8, elev: TrackDataOriginal.VerdanoElev, pit: -1, width: 12, grid: -20, layout: 2);
+        public static readonly CircuitDef Parkside = Tum("monza", "Parkside", TrackDataOriginal.Verdano, 0.8, elev: TrackDataOriginal.VerdanoElev, pit: -1, width: 12, grid: -20, layout: 2);
         // Wexmoor Airfield Circuit (Adi, Dec 17: the real layout replaced by the game's own): the old airfield site with a new road built from
         // real-style corners of the circuits in a new order (Tools/TrackLayouts, TrackDataOriginal.cs). 5886 m, 17 corners,
         // about 10 m of climb: snaking esses, a tight hairpin, a long fast loop in the south; anticlockwise.
         // The timing line 200 m down the main straight, pole 20 m past it
         // so the whole grid (168 m) stands on the straight.
-        public static readonly CircuitDef Silverstone = Tum("silverstone", "Airfield", TrackDataOriginal.Wexmoor, 0.15, elev: TrackDataOriginal.WexmoorElev, pit: 1, width: 13, grid: -20, layout: 2);
+        public static readonly CircuitDef Airfield = Tum("silverstone", "Airfield", TrackDataOriginal.Wexmoor, 0.15, elev: TrackDataOriginal.WexmoorElev, pit: 1, width: 13, grid: -20, layout: 2);
         // Kaminari Hills Circuit (Adi, Dec 17: the real layout replaced by the game's own): the bay hills site with a new road built from
         // real-style corners of the circuits in a new order (Tools/TrackLayouts, TrackDataOriginal.cs). 5804 m, 23 corners,
         // about 43 m of climb: a long straight, a twisty west loop, fast esses and a hairpin in the east; clockwise.
         // The timing line 200 m down the main straight, pole 20 m past it
         // so the whole grid (168 m) stands on the straight.
-        public static readonly CircuitDef Suzuka = Tum("suzuka", "Thunder Hills", TrackDataOriginal.Kaminari, 0.5, elev: TrackDataOriginal.KaminariElev, pit: -1, width: 12, grid: -20, layout: 2);
+        public static readonly CircuitDef ThunderHills = Tum("suzuka", "Thunder Hills", TrackDataOriginal.Kaminari, 0.5, elev: TrackDataOriginal.KaminariElev, pit: -1, width: 12, grid: -20, layout: 2);
         // Bluestem Ridge Circuit (Adi, Dec 17: the real layout replaced by the game's own): the hill country site with a new road built from
         // real-style corners of the circuits in a new order (Tools/TrackLayouts, TrackDataOriginal.cs). 5512 m, 20 corners,
         // about 30 m of climb: a hairpin start, long fast straights, a tight twisty middle section; clockwise.
         // The timing line 200 m down the main straight, pole 20 m past it
         // so the whole grid (168 m) stands on the straight.
-        public static readonly CircuitDef Austin = Tum("austin", "Red Hill", TrackDataOriginal.Bluestem, 0.1, elev: TrackDataOriginal.BluestemElev, pit: -1, width: 13, grid: -20, layout: 2);
+        public static readonly CircuitDef RedHill = Tum("austin", "Red Hill", TrackDataOriginal.Bluestem, 0.1, elev: TrackDataOriginal.BluestemElev, pit: -1, width: 13, grid: -20, layout: 2);
         // Arany Valley Ring (Adi, Dec 17: the real layout replaced by the game's own): the valley site with a new road built from
         // real-style corners of the circuits in a new order (Tools/TrackLayouts, TrackDataOriginal.cs). 4372 m, 15 corners,
         // about 38 m of climb: twisty and technical, hairpins at both ends, one long sweeping straight; anticlockwise.
         // The timing line 200 m down the main straight, pole 20 m past it
         // so the whole grid (168 m) stands on the straight.
-        public static readonly CircuitDef Budapest = Tum("budapest", "Gold Valley", TrackDataOriginal.Arany, 0.3, elev: TrackDataOriginal.AranyElev, pit: 1, width: 12, grid: -20, layout: 1);
+        public static readonly CircuitDef GoldValley = Tum("budapest", "Gold Valley", TrackDataOriginal.Arany, 0.3, elev: TrackDataOriginal.AranyElev, pit: 1, width: 12, grid: -20, layout: 1);
         // Sol Roig Circuit (Adi, Dec 17: the real layout replaced by the game's own): the Valles site with a new road built from
         // real-style corners of the circuits in a new order (Tools/TrackLayouts, TrackDataOriginal.cs). 4654 m, 15 corners,
         // about 30 m of climb: a long main straight, a snaking middle sector, a tight hairpin at the far end; anticlockwise.
         // The timing line 200 m down the main straight, pole 20 m past it
         // so the whole grid (168 m) stands on the straight.
-        public static readonly CircuitDef Catalunya = Tum("catalunya", "Red Sun", TrackDataOriginal.SolRoig, 0.2, elev: TrackDataOriginal.SolRoigElev, pit: 1, width: 12, grid: -20, layout: 2);
+        public static readonly CircuitDef RedSun = Tum("catalunya", "Red Sun", TrackDataOriginal.SolRoig, 0.2, elev: TrackDataOriginal.SolRoigElev, pit: 1, width: 12, grid: -20, layout: 2);
         // Edelgrat Ring (Adi, Dec 17: the real layout replaced by the game's own): the alpine valley site with a new road built from
         // real-style corners of the circuits in a new order (Tools/TrackLayouts, TrackDataOriginal.cs). 4318 m, 11 corners,
         // about 50 m of climb: long uphill straights, two hairpins, a quick chicane in the middle; clockwise.
         // The timing line 200 m down the main straight, pole 20 m past it
         // so the whole grid (168 m) stands on the straight.
-        public static readonly CircuitDef Spielberg = Tum("spielberg", "Alpine Ring", TrackDataOriginal.Edelgrat, 0.5, elev: TrackDataOriginal.EdelgratElev, pit: -1, width: 11, grid: -20, layout: 1);
+        public static readonly CircuitDef AlpineRing = Tum("spielberg", "Alpine Ring", TrackDataOriginal.Edelgrat, 0.5, elev: TrackDataOriginal.EdelgratElev, pit: -1, width: 11, grid: -20, layout: 1);
         // Duinwind Circuit (Adi, Dec 17: the real layout replaced by the game's own): the North Sea dunes site with a new
         // road, built from real-style corners of the other circuits in a new order (Tools/TrackLayouts, TrackDataOriginal.cs).
         // 4260 m, 17 corners, about 8 m of climb; clockwise; the timing line 150 m down the 270 m main straight, pole 20 m
         // past it so the whole grid (168 m) stands on the straight, clear of the kink before it.
-        public static readonly CircuitDef Zandvoort = Tum("zandvoort", "Sand Dunes", TrackDataOriginal.Duinwind, 0.2, elev: TrackDataOriginal.DuinwindElev, width: 12, grid: -20, layout: 1);
+        public static readonly CircuitDef SandDunes = Tum("zandvoort", "Sand Dunes", TrackDataOriginal.Duinwind, 0.2, elev: TrackDataOriginal.DuinwindElev, width: 12, grid: -20, layout: 1);
         // order matters: the AI tuning table (AiTuning.Trained) uses the same order
-        public static readonly CircuitDef[] All = { Test, Monaco, Spa, Monza, Silverstone, Suzuka, Austin, Budapest, Catalunya, Spielberg, Zandvoort };
+        public static readonly CircuitDef[] All = { Test, Marina, Greenwood, Parkside, Airfield, ThunderHills, RedHill, GoldValley, RedSun, AlpineRing, SandDunes };
     }
 
     // ------------------------------------------------------------------ tyre contact

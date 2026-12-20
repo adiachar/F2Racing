@@ -41,7 +41,7 @@ namespace FormulaSim
         // the outside of every corner below 235 km/h on the AI line, from 50 m before its apex to 100 m after it.
         // Texas hill country (Bluestem Ridge): wide paved run-offs painted in blue / white / red bands and big stars,
         // dark tarmac at the four hairpins; grass along the straights; no gravel traps.
-        static readonly RunoffZone[] Austin =   // (Dec 18: the shorter lap, T4-T5 cut away; the zones after it moved with their corners)
+        static readonly RunoffZone[] RedHill =   // (Dec 18: the shorter lap, T4-T5 cut away; the zones after it moved with their corners)
         {
             new RunoffZone(    444,   594, L, Tar, RunoffPaint.Stripes),  // T1 (120 km/h), outside
             new RunoffZone(    564,   714, R, Tar, RunoffPaint.Stars),    // T2 (120 km/h), outside
@@ -64,7 +64,7 @@ namespace FormulaSim
 
         // Alpine valley (Edelgrat Ring): paved run-offs painted in red and white blocks at the slow corners, gravel
         // traps outside the fast ones (a narrow paved strip behind the kerb, then gravel to the wall).
-        static readonly RunoffZone[] Spielberg =
+        static readonly RunoffZone[] AlpineRing =
         {
             new RunoffZone(  632,   782, R, SurfaceType.Gravel, RunoffPaint.Plain), // T2 (180 km/h), outside
             new RunoffZone(  720,   870, L, Tar, RunoffPaint.RedWhite), // T3 (110 km/h), outside
@@ -78,7 +78,7 @@ namespace FormulaSim
         };
 
         // the table of a circuit (null: the generic layout)
-        public static RunoffZone[] Of(string id) => id == "austin" ? Austin : id == "spielberg" ? Spielberg : null;
+        public static RunoffZone[] Of(string id) => id == "austin" ? RedHill : id == "spielberg" ? AlpineRing : null;
 
         // CircuitDef.Layout, at its end (Parkland circuits with a table only): grass, then the zones
         internal static void Apply(Track t, RunoffZone[] z)

@@ -219,7 +219,7 @@ namespace F2Online
         void Fire() { if (Changed != null) Changed(); }
         void Later(Action a) { clock.After(0.4 + rnd.NextDouble() * 0.3, () => { a(); Fire(); }); }
 
-        static readonly string[] RoomNames = { "Sunday sprint", "No ghosts, real racing", "Clean racers only", "Monza flat out",
+        static readonly string[] RoomNames = { "Sunday sprint", "No ghosts, real racing", "Clean racers only", "Parkside flat out",
             "Rookies welcome", "Late braking club", "India GP night", "Quick 3 laps", "Pro lobby", "Friends of Adi?" };
         static readonly string[] Hosts = { "Speedy_Adi", "Kiran.R", "apex_hunter", "Meera_07", "LateBraker", "turbo.tanvi",
             "Rohit_GP", "Nina.F2", "slipstream_sam", "Arjun99" };
