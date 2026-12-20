@@ -919,6 +919,61 @@ if (args.Length > 0 && args[0] == "deadtyre")
     return;
 }
 
+if (args.Length > 0 && args[0] == "tow")
+{
+    // Adi, Dec 20 (easy mode: "it is maintaining a fixed pace behind the rival car", no slipstream): a straight, a rival
+    // ahead at a steady speed, the player behind holding full gas, easy driving's traffic braking (PlayerThrottle.TrafficBrake,
+    // old and new) with the game's brake pedal ramp and gas lift, the game's slipstream (UpdateTow). Then the rival brakes
+    // hard: no contact allowed (gap under 5.5 m, nose to gearbox).
+    bool okAll = true;
+    PlayerThrottle.TG = double.Parse(Environment.GetEnvironmentVariable("TG") ?? "9", CultureInfo.InvariantCulture);
+    PlayerThrottle.TR = double.Parse(Environment.GetEnvironmentVariable("TR") ?? "0.3", CultureInfo.InvariantCulture);
+    PlayerThrottle.T0 = double.Parse(Environment.GetEnvironmentVariable("T0") ?? "2", CultureInfo.InvariantCulture);
+    PlayerThrottle.T1 = double.Parse(Environment.GetEnvironmentVariable("T1") ?? "12", CultureInfo.InvariantCulture);
+    PlayerThrottle.TK = double.Parse(Environment.GetEnvironmentVariable("TK") ?? "15", CultureInfo.InvariantCulture);
+    PlayerThrottle.TB = double.Parse(Environment.GetEnvironmentVariable("TB") ?? "10", CultureInfo.InvariantCulture);
+    PlayerThrottle.TL = double.Parse(Environment.GetEnvironmentVariable("TL") ?? "4", CultureInfo.InvariantCulture);
+    foreach (int cls in new[] { 0, 1, 2 })
+    foreach (bool old in new[] { true, false })
+    foreach (var (vL, brakeAt, lb) in new[] { (230.0, 99.0, 0.0), (150.0, 99.0, 0.0), (230.0, 8.0, 1.0), (230.0, 8.0, 0.5), (150.0, 8.0, 1.0) })
+    {
+        CarConfig Cfg() { var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.tc = TcMode.High; c.abs = true; c.fuel = false; return c; }
+        var lead = new FormulaCar(Cfg()) { vx = vL / 3.6, x = 40 }; lead.standingStart = false;
+        var me = new FormulaCar(Cfg()) { vx = vL / 3.6 }; me.standingStart = false;
+        foreach (var car in new[] { lead, me }) { car.gear = 1; while (car.gear < car.cfg.gearTopSpeeds.Length && car.vx * 3.6 > car.cfg.gearTopSpeeds[car.gear - 1] * 0.92) car.gear++; }
+        double t = 0, minGap = 99, inTow = 0, pb = 0, pg = 1, frame = 0, lbk = 0, closest = 99, at12 = double.NaN; float tb = 0;
+        while (t < 14)
+        {
+            double gap = lead.x - me.x; minGap = Math.Min(minGap, gap);
+            if (t > 3 && t < brakeAt) closest = Math.Min(closest, gap);
+            if (double.IsNaN(at12) && gap <= 12.5) at12 = (me.vx - lead.vx) * 3.6;
+            me.tow = gap >= 2 && gap <= 60 ? 1 - gap / 60 : 0;
+            frame += H;
+            if (frame >= 1.0 / 60)
+            {
+                double dt = frame; frame = 0;
+                tb = PlayerThrottle.TrafficBrake(gap, me.vx - lead.vx, me.vx, old, -lead.axLong);
+                double gasT = tb > 0.05f ? 0 : 1;
+                pg = gasT > pg ? Math.Min(gasT, pg + 12 * dt) : Math.Max(gasT, pg - 10 * dt);
+                // the game's pedal (GameManager.ReadInput, easy driving): eased under 0.3 of braking for a rival, the quick ramp above
+                if (!old && tb < 0.3f) pb = PlayerThrottle.EaseBrake((float)pb, tb, (float)dt);
+                else pb = tb > pb ? Math.Min(tb, pb + 8 * dt) : Math.Max(tb, pb - 12 * dt);
+            }
+            if (gap < 20 && gap > 5.5) inTow += H;
+            bool lbrk = t >= brakeAt && lead.vx > 100 / 3.6;
+            lbk = lbrk ? Math.Min(lb, lbk + 8 * H) : 0;
+            double lthr = lbrk ? 0 : Math.Clamp((vL / 3.6 - lead.vx) * 0.5 + 0.6, 0, 1);
+            lead.Step(new CarInput(0, lthr, lbk), H);
+            me.Step(new CarInput(0, PlayerThrottle.Easy((float)pg, me.alphaR), pb), H);
+            t += H;
+        }
+        bool crash = minGap < 5.5; if (crash && !old) okAll = false;
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {(old ? "old" : "new")} rival {vL:F0} km/h{(brakeAt < 50 ? $", brakes {lb:F1} at {brakeAt:F0} s" : "            ")}: closest before {closest:F1} m, closing at 12.5 m {at12:F1} km/h, in the tow (<20 m) {inTow:F1} s, min gap {minGap:F1} m{(crash ? " CONTACT" : "")}");
+    }
+    Console.WriteLine(okAll ? "tow: PASS (new: no contact)" : "tow: FAIL (new: contact)");
+    return;
+}
+
 if (args.Length > 0 && args[0] == "inputcost")
 {
     // Adi, Dec 19 (zero cost or lower): time per call of the easy-driving and launch input helpers the game runs once a
@@ -937,6 +992,31 @@ if (args.Length > 0 && args[0] == "inputcost")
         sink += PlayerSteer.EasyCurve(x - 0.5) + LaunchControl.Throttle(st, x, x, out bool off) + (off ? 1 : 0);
     }
     double helpers = sw.Elapsed.TotalMilliseconds * 1e6 / N; long gc1 = GC.GetAllocatedBytesForCurrentThread();
+    sw.Restart(); for (int i = 0; i < N; i++) sink += PlayerThrottle.TrafficBrake(8 + (i & 63) * 0.5, (i & 7) - 2, 60, true);
+    double trOld = sw.Elapsed.TotalMilliseconds * 1e6 / N;
+    sw.Restart(); for (int i = 0; i < N; i++) sink += PlayerThrottle.TrafficBrake(8 + (i & 63) * 0.5, (i & 7) - 2, 60, false, (i & 15) - 4);
+    double trNew = sw.Elapsed.TotalMilliseconds * 1e6 / N;
+    // the game's whole AssistTraffic per frame: the walk over 19 rivals (old: two modulos each; new: one compare) + the rule
+    int RN = 19, TN = 1600; var rIdx = new int[RN]; var rLat = new double[RN]; for (int k = 0; k < RN; k++) { rIdx[k] = (k * 397) % TN; rLat[k] = (k % 5) - 2; }
+    double Walk(bool old, int me)
+    {
+        double best = 1e9, vR = 0;
+        for (int k = 0; k < RN; k++)
+        {
+            double gap;
+            if (old) gap = (((rIdx[k] - me) % TN + TN) % TN) * 2.0; else { int d = rIdx[k] - me; if (d < 0) d += TN; gap = d * 2.0; }
+            if (gap <= 0 || gap > 60 || Math.Abs(rLat[k] - 0.5) > 1.6) continue;
+            if (gap < best) { best = gap; vR = 3; }
+        }
+        return best > 60 ? 0 : PlayerThrottle.TrafficBrake(best, vR, 60, old, old ? 0 : 2);
+    }
+    double wOld = 1e9, wNew = 1e9; // best of 7 alternating runs (the cloud CPU is noisy)
+    for (int rep = 0; rep < 7; rep++)
+    {
+        sw.Restart(); for (int i = 0; i < N / 4; i++) sink += Walk(true, i % TN); wOld = Math.Min(wOld, sw.Elapsed.TotalMilliseconds * 1e6 / (N / 4));
+        sw.Restart(); for (int i = 0; i < N / 4; i++) sink += Walk(false, i % TN); wNew = Math.Min(wNew, sw.Elapsed.TotalMilliseconds * 1e6 / (N / 4));
+    }
+    Console.WriteLine($"  traffic braking rule alone: old {trOld:F1} ns, new {trNew:F1} ns | whole AssistTraffic (19 rivals): old {wOld:F1} ns, new {wNew:F1} ns ({(wNew / wOld - 1) * 100:+0;-0} %)");
     sw.Restart(); for (int i = 0; i < N / 10; i++) sink += PlayerSteer.Grip(car, (i & 1023) * (1.0 / 1024) - 0.5, hands, H);
     double grip = sw.Elapsed.TotalMilliseconds * 1e6 / (N / 10);
     sw.Restart(); for (int i = 0; i < 20000; i++) car.Step(new CarInput(0.1, 0.5, 0), H);

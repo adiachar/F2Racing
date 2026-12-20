@@ -57,6 +57,35 @@ public static class PlayerThrottle
     public static float EaseBrake(float cur, float target, float dt) =>
         target > cur ? Math.Min(target, cur + 3f * dt) : Math.Max(target, cur - 3f * dt);
 
+    // Easy driving's braking for a rival ahead in the player's lane (GameManagerSettings.AssistTraffic): gap = track
+    // distance to him (m, centre to centre), vRel = how fast the player closes (m/s). Old = before Dec 20: it stopped the
+    // closing 13 m behind and lifted from ~20 m, so the car held a fixed gap and never got into the slipstream (Adi, Dec
+    // 20: "it is maintaining a fixed pace behind the rival car"). New: only a real crash coming counts: the deceleration
+    // needed to stop closing 1.5 m behind his gearbox (5.5 m car), braking only past 6 m/s^2 (a lift or light brake
+    // would not do), full at 25 m/s^2. PhysicsCheck 'tow': close following, the tow, his sudden stop, no contact.
+    public static double TG = 9, TR = 0.3, T0 = 2, T1 = 12, TL = 4, TB = 10, TK = 15;
+    // decel: how hard he is braking now (m/s^2, + = slowing): close behind, his brake lights are the cue (a driver brakes
+    // as the car ahead does, before the gap closes), so a sudden stop from 230 km/h is matched at once.
+    public static float TrafficBrake(double gap, double vRel, double v, bool old, double decel = 0)
+    {
+        if (old)
+        {
+            if (vRel <= 0.5) return 0f;
+            double room0 = gap - 5 - (v > 14 ? 8 : 5);
+            double need0 = room0 > 0.5 ? vRel * vRel / (2 * room0) : 30;
+            return (float)Math.Min(1, need0 / 25.0);
+        }
+        double b = 0;
+        if (vRel > 0.5)
+        {
+            double room = gap - TG - vRel * TR;
+            b = room > 0.3 ? (vRel * vRel / (2 * room) - T0) * (1 / (T1 - T0)) : 1;
+            if (room < TL && b < 0.06) b = 0.06;   // close behind and still closing: lift (no more gas), the tow carries the car
+        }
+        if (decel > 3 && gap < TG + TB) { double m = decel * (1 / TK); if (m > b) b = m; }
+        return b <= 0 ? 0f : b >= 1 ? 1f : (float)b;
+    }
+
     // Test: slide control (Handling test, input level): past (target - 3 deg) of rear slip angle the throttle is eased
     // back, down to 15 % at target + 4 deg, so a throttle slide holds at an angle set by the pedal (PhysicsCheck
     // 'drift'). It cuts power when the rear slides, so it is a traction aid: TC Off never gets here (Adi, Dec 4:
