@@ -701,7 +701,7 @@ public sealed partial class MenuUI
         // measured, not a fixed size (the UI scale changed on Dec 14 and a fixed U(330) made 16:9 slim): a full row
         // needs room for a name, a best lap and a gap side by side
         float fs = Mathf.Clamp(rh / U(1) * 0.5f, 9.5f, 12f);
-        bool slim = cw < UiKit.Width("N. Lindqvist  1:23.888  +10.8s", UiKit.Body, fs) * 1.5f;
+        bool slim = cw < UiKit.Width("Salazar-Rey  1:23.888  +10.8s", UiKit.Body, fs) * 1.5f;
         float nx = slim ? U(34) : cw * 0.15f, nw = slim ? cw * 0.72f - U(34) : cw * 0.40f, gx = slim ? 0.70f : 0.76f, gw = slim ? 0.28f : 0.22f;
         if (slim) ks = 7.2f;
         for (int c = 0; c < cols; c++)
