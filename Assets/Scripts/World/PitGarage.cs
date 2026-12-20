@@ -528,7 +528,7 @@ public class PitGarage : MonoBehaviour
     // rack, the timing screens): in team fire suits and helmets, along the side walls and at the back, never on the front
     // metre of the floor nor where the two cars stand in the garage before a start (1.8 m either side of the middle,
     // 3.4 m in: |x| 0.85-2.75, 0.65-6.15 m in) or in front of it (the working lane)
-    struct Who { public int body, gear, clip, clip2, slot; public float mix, t, scale; public Vector3 pos; public float yaw; public bool actor; public float fold, kneel, lookX; } // (slot: its bones in animTex, 0 = none yet)
+    struct Who { public int body, gear, clip, clip2, slot; public float mix, t, scale; public Vector3 pos; public float yaw; public bool actor; public float fold, kneel, lookX; public Bounds ab; } // (slot: its bones in animTex, 0 = none yet; ab: where its moves take it)
     static readonly float[,] CrewAt = { // x (wall: from the side wall, on x's side), z in from the garage front, facing x, z, clip, clip2, mix, wall
         { -0.55f, 2.42f, 0f, -1f, People.Kneel, -1, 0f, 1f },      // on a knee at the left trolley's end, on its lower tyre
         { 0.55f, 2.50f, 0f, -1f, People.Interact, -1, 0f, 1f },    // at the right trolley's end, on its upper tyre
@@ -625,9 +625,20 @@ public class PitGarage : MonoBehaviour
     // engineers exactly), a film person FilmActor's acting at ActorSpeed (its breathing loops); whatever does not repeat
     // by the loop's end (the weight shift) crossfades over its last quarter into the loop's start. Frame 0 is the pose
     // the still crews had. Bake time only (the world's build, the race's film): no allocation per frame
-    void AnimTrack(Who w, People.Rig rig, SkinnedMeshRenderer smr)
+    // (returns where the moves take him in the bake's space: each bone's own vertices' box through every frame's pose, so
+    // the crews' meshes keep bounds as tight as still ones, never drawn more often than before)
+    Bounds AnimTrack(Who w, People.Rig rig, SkinnedMeshRenderer smr)
     {
         var bind = smr.sharedMesh.bindposes;
+        var vs = smr.sharedMesh.vertices; var bw = smr.sharedMesh.boneWeights;
+        for (int j = 0; j < People.NJ; j++) { animLo[j] = new Vector3(1e9f, 1e9f, 1e9f); animHi[j] = -animLo[j]; }
+        if (bw.Length == vs.Length)
+            for (int i = 0; i < vs.Length; i++)
+            {
+                var q = bw[i];
+                AnimBox(q.boneIndex0, q.weight0, vs[i]); AnimBox(q.boneIndex1, q.weight1, vs[i]); AnimBox(q.boneIndex2, q.weight2, vs[i]); AnimBox(q.boneIndex3, q.weight3, vs[i]);
+            }
+        Vector3 lo = new Vector3(1e9f, 1e9f, 1e9f), hi = -lo;
         FilmActor fa = null; float span = AnimT;
         if (w.actor) fa = Actor(w, rig, ActorSpeed);
         else { float L = Mathf.Max(0.2f, People.Length(w.clip)); span = Mathf.Max(1f, Mathf.Round(AnimT / L)) * L; }
@@ -650,10 +661,26 @@ public class PitGarage : MonoBehaviour
             {
                 var M = top * b[j].localToWorldMatrix * bind[j]; int i = k * AnimTx + j * 3;
                 for (int r = 0; r < 3; r++) animBlk[i + r] = new Color(M[r, 0], M[r, 1], M[r, 2], M[r, 3]);
+                if (animHi[j].x < animLo[j].x) continue;
+                Vector3 c = (animLo[j] + animHi[j]) * 0.5f, e = (animHi[j] - animLo[j]) * 0.5f, mc = M.MultiplyPoint3x4(c);
+                var me = new Vector3(Mathf.Abs(M.m00) * e.x + Mathf.Abs(M.m01) * e.y + Mathf.Abs(M.m02) * e.z,
+                                     Mathf.Abs(M.m10) * e.x + Mathf.Abs(M.m11) * e.y + Mathf.Abs(M.m12) * e.z,
+                                     Mathf.Abs(M.m20) * e.x + Mathf.Abs(M.m21) * e.y + Mathf.Abs(M.m22) * e.z);
+                lo = Vector3.Min(lo, mc - me); hi = Vector3.Max(hi, mc + me);
             }
         }
         System.Array.Copy(animBlk, 0, animBlk, AnimF * AnimTx, AnimTx); // (the last row = the first: the loop wraps in the filtering)
         animTex.SetPixels(w.slot * AnimTx, 0, AnimTx, AnimF + 1, animBlk);
+        if (hi.x < lo.x) return new Bounds(w.pos + Vector3.up * (1.05f * w.scale), new Vector3(2.6f, 2.5f, 2.6f) * w.scale);
+        var bb = new Bounds(); bb.SetMinMax(lo + new Vector3(w.pos.x, 0f, w.pos.z), hi + new Vector3(w.pos.x, 0f, w.pos.z));
+        bb.Expand(0.04f); // (the other LODs' vertices, a little off this one's)
+        return bb;
+    }
+    readonly Vector3[] animLo = new Vector3[People.NJ], animHi = new Vector3[People.NJ];
+    void AnimBox(int j, float wt, Vector3 v)
+    {
+        if (wt <= 0f || j < 0 || j >= People.NJ) return;
+        animLo[j] = Vector3.Min(animLo[j], v); animHi[j] = Vector3.Max(animHi[j], v);
     }
     void AnimPose(Who w, People.Rig rig, FilmActor fa, float t)
     {
@@ -702,7 +729,7 @@ public class PitGarage : MonoBehaviour
             rig.SetLod(lod); rig.Place(Vector3.zero, 0f);
             var smr = rig.go.GetComponent<SkinnedMeshRenderer>();
             bool ok = smr != null && smr.sharedMesh != null, rigged = ok && smr.sharedMesh.bindposes.Length >= People.NJ;
-            if (moving && rigged && w.slot == 0 && animUsed < animSlots) { w.slot = animUsed++; who[wi] = w; AnimTrack(w, rig, smr); rig.SetLod(lod); }
+            if (moving && rigged && w.slot == 0 && animUsed < animSlots) { w.slot = animUsed++; w.ab = AnimTrack(w, rig, smr); who[wi] = w; rig.SetLod(lod); }
             if (moving && rigged && w.slot > 0)
             {
                 var sm = smr.sharedMesh; var vs = sm.vertices; var ns = sm.normals; var cols = sm.colors32; var uvs = sm.uv; var bw = sm.boneWeights; var ts = sm.triangles;
@@ -743,6 +770,7 @@ public class PitGarage : MonoBehaviour
                 if (cols.Length == vs.Length && ns.Length == vs.Length)
                 {
                     var q = Quaternion.Euler(0f, w.yaw, 0f); int b0 = V.Count; bool hasUv = uvs.Length == vs.Length; anyUv |= hasUv;
+                    if (moving && vs.Length > 0) { w.ab = new Bounds(w.pos + q * vs[0], Vector3.zero); for (int i = 1; i < vs.Length; i++) w.ab.Encapsulate(w.pos + q * vs[i]); }
                     for (int i = 0; i < vs.Length; i++)
                     {
                         V.Add(w.pos + q * vs[i]); Nn.Add(q * ns[i]); Cc.Add(cols[i]); U.Add(hasUv ? uvs[i] : Vector2.zero);
@@ -751,7 +779,8 @@ public class PitGarage : MonoBehaviour
                     for (int i = 0; i < ts.Length; i++) T.Add(b0 + ts[i]);
                 }
             }
-            var pb2 = new Bounds(w.pos + Vector3.up * (1.05f * w.scale), new Vector3(2.6f, 2.5f, 2.6f) * w.scale); // (any posture, the arms out)
+            // (moving: every pose of his loop, AnimTrack; still: as baked)
+            var pb2 = w.ab.size.sqrMagnitude > 0f ? w.ab : new Bounds(w.pos + Vector3.up * (1.05f * w.scale), new Vector3(2.6f, 2.5f, 2.6f) * w.scale);
             if (boxSet) box.Encapsulate(pb2); else { box = pb2; boxSet = true; }
             rig.go.SetActive(false); rig.Destroy();
         }
