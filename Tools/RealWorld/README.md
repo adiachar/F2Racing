@@ -4,20 +4,20 @@ Offline pipeline that turns free open data into `Assets/Resources/World/<Name>.b
 F2W1 v1): terrain, buildings with heights, land use / land cover / water areas, roads and railways, and trees, all
 in final Unity world coordinates (X = track x, Z = track y, Y = the game's track height frame).
 
-Status: only **Monza** is built and checked for now (owner's request). The pipeline is generic: every circuit is
+Status: only **Parkside** is built and checked for now (owner's request). The pipeline is generic: every circuit is
 configured in `CIRCUITS` in `build_world.py` and builds with the same command.
 
 ## Re-run
 
 ```
 pip install --break-system-packages pyarrow requests numpy shapely pyproj pillow scipy matplotlib pandas
-python3 -I Tools/RealWorld/build_world.py Monza --preview   # one circuit (no name = all circuits)
+python3 -I Tools/RealWorld/build_world.py Parkside --preview   # one circuit (no name = all circuits)
 python3 -I Tools/RealWorld/check_world.py                     # validate every .bytes file
 ```
 
 Needs `dotnet` (8.0) for `TrackDump/` and network access to the Overture S3 bucket, the AWS terrain tiles and
 raw.githubusercontent.com. Raw downloads are cached in `/home/claude/rw-cache` (`RW_CACHE` to change it), never in
-the repo. Overture release: `OVERTURE_RELEASE` (default `2026-10-21.0`). A Monza build takes ~30 s once cached.
+the repo. Overture release: `OVERTURE_RELEASE` (default `2026-10-21.0`). A Parkside build takes ~30 s once cached.
 
 ## Files
 
@@ -65,7 +65,7 @@ the repo. Overture release: `OVERTURE_RELEASE` (default `2026-10-21.0`). A Monza
    within half-width + 3 m of the game centreline cut away (so the race track itself and street-circuit roads under
    it never appear). Width: Overture width rule if present, else a class default.
 7. **Trees**: individual OSM trees (`base/land` class `tree`) and tree rows (a tree every 7 m); height from the
-   `height` tag, else 10 m (Monaco 8 m). Trees on the track or inside buildings are dropped.
+   `height` tag, else 10 m (Marina 8 m). Trees on the track or inside buildings are dropped.
 8. **Fill** (the game's own layouts only, Adi Dec 17: no open fields seen from the track): on the open land (grass,
    farmland, the estates' lawns and "residential" grounds, wetland, the old circuit's ground, or no area at all) from
    20 m off the track's edge to 300 m, away from buildings (14 m; 40 m where they stand close together), roads (+4 m),
@@ -83,7 +83,7 @@ mirror` (game = scale * R(rot) * tmerc(lon, lat) + (tx, ty), plus the local warp
 `warp_rms_m`, `height_offset_m` (game Y = DEM metres above sea + offset), `sea_level_y` (sea level in game Y),
 `overture_release`, `attribution`.
 
-## Monza result
+## Parkside result
 
 Fit RMS 1.69 m (median 0.79 m, scale 1.0055, rotation 0.12 deg, no mirror); after the local warp 0.61 m. Terrain
 under the centreline matches the game height within 0.07 m RMS (max 0.26 m). 8204 buildings, 2614 areas, 4543

@@ -18,7 +18,7 @@
 //    class: homes with shutters or roller blinds over a ground floor of barred windows, doors, shops or garages; flats,
 //    offices, metal-clad industrial sheds with skylights, garages. Storeys snap to whole floors (homes 3.2 m) so the
 //    window grid is regular; single bays vary (closed shutters, doors) in the shader. Colour per building from the
-//    circuit's palette (Monza: Lombardy plaster colours) in uv3, so glass, frames and shutters keep their own. Within
+//    circuit's palette (Parkside: Lombardy plaster colours) in uv3, so glass, frames and shutters keep their own. Within
 //    NearTier of the track (400 m on High): split ground floor, projecting cornice, eave soffits with rafters,
 //    rooftop units; light corner trims everywhere (shader). Farther: one quad per wall, footprint rectangles.
 //  * the open land (round 5): gentle swells away from the track (Undulation), service roads with marshal huts and
@@ -102,14 +102,14 @@ public static partial class RealWorld
         public Color[] brick = { C(1f, 1f, 1f), C(0.92f, 0.88f, 0.86f), C(1.04f, 0.96f, 0.92f), C(0.84f, 0.8f, 0.78f) };
         public Color[] tiles = { C(0.55f, 0.30f, 0.22f), C(0.48f, 0.27f, 0.20f), C(0.36f, 0.33f, 0.32f) };
         public Color flat = C(0.58f, 0.57f, 0.55f);
-        public Color[] flats;          // several flat-roof finishes instead of one (Monaco from above: one cream lid on every block)
+        public Color[] flats;          // several flat-roof finishes instead of one (Marina from above: one cream lid on every block)
         public int house = 1;          // homes: 0 mostly shutters (persiane), 1 more roller blinds
         public float brickShare;       // share of houses in brick
         public float pitched = 0.55f;  // share of houses without roof data that get a pitched roof
-        public bool clean;             // a clean, freshly painted city (Monaco): offices pastel / white too, data colours muted
+        public bool clean;             // a clean, freshly painted city (Marina): offices pastel / white too, data colours muted
         public bool modern;            // no Italian shutters, blinds or stone palazzi (Japan, Texas): plain windows, modern civic blocks
         public float tallShare;        // share of mid-size buildings without height data that are 2-4x as tall (mid-rise blocks)
-        public bool urban;             // a dense city (Monaco): the unmapped ground between its buildings is paving, not grass
+        public bool urban;             // a dense city (Marina): the unmapped ground between its buildings is paving, not grass
         public bool paleLots;          // car parks are pale gravel and concrete with grass between the lanes (Texas), not dark asphalt
         public bool paleLanes;         // service and residential roads are pale concrete / caliche (Texas), not dark asphalt
         public float openTrees = 1f;   // share of the lone trees on open grass past 300 m from the track (the tree budget goes to the woods instead)
@@ -118,7 +118,7 @@ public static partial class RealWorld
         public float woodsTrees = 1f;  // share of the woods' 3D trees (edge rows, young trees in gaps, trees out in front); the canopy colour stays
         public int woodsCards;         // > 0: the woods' own trees (edge rows, young trees, trees out in front) drawn with at most this many crossed cards
         public float woodsDeep = 1f;   // share of the woods' trees behind their first 12 m (mostly hidden behind the edge rows and bands from the track)
-        public bool dunes;             // coastal dunes (Zandvoort): the 30 m height data smooths them away; ridges put back, marram grass
+        public bool dunes;             // coastal dunes (Sand Dunes): the 30 m height data smooths them away; ridges put back, marram grass
         // the look from the air (RealWorldAerial.cs; colour map only, nothing more drawn)
         public bool roofPrints;        // every map building printed into the colour map as its roof (the towns past the drawn budget / LOD)
         public bool gardens;           // residential land: gardens, garden trees and paved yards; industrial land: asphalt yards
@@ -131,7 +131,7 @@ public static partial class RealWorld
         public float mow;              // > 0: the lawns near the track mown in stripes along it (brightness +-)
         public bool pasture;           // grass fields away from the circuit each in its own tone (lush, grazed, hay)
         public bool paintCars;         // the race-day car parks full to the fog: CarParks' rows painted under and past its 3D cars; huge lots are grass fields
-        public bool lawnRes;           // the circuit's own grounds tagged residential (Silverstone, Spa) are mown lawn, not gardens or grey-green
+        public bool lawnRes;           // the circuit's own grounds tagged residential (Airfield, Greenwood) are mown lawn, not gardens or grey-green
         public float copses;           // > 0, with lawnRes: the grounds' own trees gather in copses with open grass between (0..1 the pull; 0: where they were planted, spread evenly)
         public float copseFence;       // with copses: 0..1 of the copses stand as belts just behind the trackside band and take the trees from further out
         public bool paddies;           // rice paddies (Japan): farmland as small plots in Style.fields' greens, grass levees and farm tracks
@@ -139,13 +139,13 @@ public static partial class RealWorld
         public bool printShade;        // with roofPrints: the houses' soft shadows on the ground away from the sun (the town reads 3D from above)
         public float yards;            // with roofPrints + gardens: this much of the lawn between close houses is lanes and paved yards (Japan)
         public bool crownSun;          // the painted crowns (woods, garden trees, scrub) lit on the sun's side and shaded away from it
-        public Color meadow, meadowDry; // alpha > 0: the land colour map's grass / dry instead of EnvDef's (Spa; the verges keep EnvDef's)
-        public float pastureFrom = 250f; // with pasture: the tones fade in over 200 m from this far off the track (Spielberg: past the verge)
-        public float pastureMix = 1f;    // with pasture: how strong the tones are (1: Silverstone's; Spielberg's Styrian hay meadows 2)
+        public Color meadow, meadowDry; // alpha > 0: the land colour map's grass / dry instead of EnvDef's (Greenwood; the verges keep EnvDef's)
+        public float pastureFrom = 250f; // with pasture: the tones fade in over 200 m from this far off the track (Alpine Ring: past the verge)
+        public float pastureMix = 1f;    // with pasture: how strong the tones are (1: Airfield's; Alpine Ring's Styrian hay meadows 2)
         public float treeDiscs;        // 0..1: a dark crown under every tree planted near the track and under the hedges / copses (treetops from above)
-        public float stands;           // with woods: the canopy as a patchwork of plantation stands (Spa 1; RealWorldAerial.Crowns)
-        public float bushes = 1f;      // share of Outfield's lone bushes (Spa 0.3: from above each read as a black X in the meadows)
-        public float resTrees;         // > 0: card trees per cell on residential-tagged land within 400 m of the track (default 0.16; Catalunya's
+        public float stands;           // with woods: the canopy as a patchwork of plantation stands (Greenwood 1; RealWorldAerial.Crowns)
+        public float bushes = 1f;      // share of Outfield's lone bushes (Greenwood 0.3: from above each read as a black X in the meadows)
+        public float resTrees;         // > 0: card trees per cell on residential-tagged land within 400 m of the track (default 0.16; Red Sun's
                                        // grounds are the land cover's "urban" polygon: its pines along the inner roads and on the infield hills)
     }
     static Color C(float r, float g, float b) => new Color(r, g, b);
@@ -157,7 +157,7 @@ public static partial class RealWorld
         switch (id)
         {
             case "monaco":
-                // the Riviera's clean pastel stucco (reference photos of Monte Carlo / La Condamine): white, cream, butter
+                // the Riviera's clean pastel stucco (reference photos of Marina / the harbour town): white, cream, butter
                 // yellow, apricot, salmon, rose, terracotta, ochre. Measured in game (s=900 chase): the afternoon light takes
                 // ~18 % off the blue, so the first pastels (0.82-0.93 blue) all landed on the same khaki (188,170,130). Now
                 // brighter (the tint may pass 1: the plaster texel is ~0.89, so 1.08 makes it a clean white) and with the
@@ -187,7 +187,7 @@ public static partial class RealWorld
                 // a dark canopy with crowns under the planted trees, the polder and bulb fields green (Adi: no yellow land)
                 s.roofPrints = true; s.gardens = true; s.woods = 0.6f; s.floorCrowns = 0.9f; s.natLand = true;
                 // shadows along the load's sun (trees/aerial/SHADOWS.md): the painted crowns lit / shaded, the roof prints'
-                // shadows instead of a dark ring all round, as Monza and Suzuka (the drawn trees and buildings: LandShadowPrint)
+                // shadows instead of a dark ring all round, as Parkside and Thunder Hills (the drawn trees and buildings: LandShadowPrint)
                 s.crownSun = true; s.printShade = true;
                 s.fields = new[] { C(0.27f, 0.41f, 0.17f), C(0.24f, 0.38f, 0.16f), C(0.30f, 0.43f, 0.20f), C(0.26f, 0.39f, 0.19f), C(0.22f, 0.36f, 0.15f) }; break;
             case "silverstone":
@@ -212,7 +212,7 @@ public static partial class RealWorld
             case "spa":
                 s.walls = new[] { C(0.93f, 0.92f, 0.89f), C(0.80f, 0.78f, 0.74f), C(0.88f, 0.85f, 0.78f), C(0.72f, 0.70f, 0.67f) };
                 s.brickShare = 0.2f; s.pitched = 0.9f; s.tiles = new[] { C(0.25f, 0.26f, 0.29f), C(0.30f, 0.30f, 0.32f), C(0.22f, 0.22f, 0.24f) };
-                // Ardennes flat roofs: grey gravel and membranes, dark zinc, the odd white hall (the paddock, Francorchamps)
+                // Ardennes flat roofs: grey gravel and membranes, dark zinc, the odd white hall (the paddock, Greenwood)
                 s.flats = new[] { C(0.62f, 0.62f, 0.61f), C(0.48f, 0.49f, 0.51f), C(0.36f, 0.37f, 0.39f), C(0.78f, 0.78f, 0.77f), C(0.55f, 0.54f, 0.52f) };
                 // from the air (RealWorldAerial.cs; refs/spa SkySat): spruce plantations in stands right up to the meadows
                 // (no brown rims), meadows each in their own green with hedges, the circuit's grounds mown lawn, the villages'
@@ -242,7 +242,7 @@ public static partial class RealWorld
                 s.fields = new[] { C(0.27f, 0.41f, 0.16f), C(0.21f, 0.35f, 0.13f), C(0.30f, 0.42f, 0.19f), C(0.24f, 0.37f, 0.16f), C(0.32f, 0.43f, 0.20f),
                                    C(0.25f, 0.38f, 0.19f), C(0.23f, 0.39f, 0.14f), C(0.29f, 0.40f, 0.17f), C(0.20f, 0.33f, 0.15f), C(0.26f, 0.36f, 0.20f) }; break;
             case "suzuka":
-                // Suzuka city from the air (GSI aerial photos round the circuit, refs/suzuka): white, pale grey and beige
+                // Thunder Hills city from the air (GSI aerial photos round the circuit, refs/suzuka): white, pale grey and beige
                 // siding under dark kawara tiles (charcoal, blue-grey, silver), brown and blue metal; factory and shop
                 // lids pale grey, white, light blue-grey and green
                 s.walls = new[] { C(0.95f, 0.95f, 0.93f), C(0.90f, 0.89f, 0.86f), C(0.84f, 0.83f, 0.80f), C(0.91f, 0.86f, 0.77f),
@@ -328,7 +328,7 @@ public static partial class RealWorld
     static int BuildingBudget => bake ? 20000 : gfx <= 1 ? 1000 : gfx == 2 ? 2600 : gfx == 3 ? 4500 : 6500; // (Ultra: gfx 4)
     static float BuildingReach => bake ? 4000f : gfx <= 1 ? 900f : gfx == 2 ? 1400f : gfx == 3 ? 1800f : 2200f;
     // past this the trees are two crossed cards, not three (Medium: from 180 m, where a tree is ~40 px tall and the third
-    // card is not seen; a third fewer triangles in the woods round Spa and Spielberg)
+    // card is not seen; a third fewer triangles in the woods round Greenwood and Alpine Ring)
     static float TwoCardsFrom => bake ? 1e6f : gfx <= 2 ? 180f : gfx == 3 ? 320f : 480f;
     static int TreeBudget => bake ? 40000 : gfx <= 1 ? 1800 : gfx == 2 ? 3600 : gfx == 3 ? 6000 : 8500;
     static float TreeReach => bake ? 2500f : gfx <= 1 ? 450f : gfx == 2 ? 700f : gfx == 3 ? 900f : 1100f;
@@ -635,7 +635,7 @@ public static partial class RealWorld
     // ---------------------------------------------------------------- which buildings: nearest first, within budget
     struct BCand { public float d, cx, cz, rad, key; public int b; }
     // tall buildings (20 m and up in the data) past the buildings' reach, out to the fog: the far skyline of a town
-    // (Austin's downtown, the blocks round Suzuka), simple boxes in one never-culled mesh
+    // (Red Hill's downtown, the blocks round Thunder Hills), simple boxes in one never-culled mesh
     static int SkyBudget => gfx <= 1 ? 60 : gfx == 2 ? 160 : gfx == 3 ? 260 : 360;
     static MB skyMB; public static int SkyCount;
     static void SelectBuildings()
@@ -682,13 +682,13 @@ public static partial class RealWorld
             if (c.d <= reach && near >= BuildingBudget) continue;
             if (PadDist(c.cx, c.cz) < c.rad + 15f) continue;
             if (Environment.Reserved(c.cx, c.cz, c.rad * 0.7f)) continue;
-            // (a tall map building next to a landmark is that landmark: Austin's tower stood twice)
+            // (a tall map building next to a landmark is that landmark: Red Hill's tower stood twice)
             if (D.bH[b] > 40f && Environment.Reserved(c.cx, c.cz, c.rad + 60f)) continue;
             if (Waterfront.HasWater && Waterfront.InWater(c.cx, c.cz)) continue;
             if (c.d < 90f && Conflicts(o, n, lim, c.cx, c.cz, c.d))
             {
                 // a big stand / hall from the map that reaches the barrier strip (the map is a few metres off the game's
-                // track): moved back behind it, not dropped (Budapest's and Catalunya's main grandstands went missing)
+                // track): moved back behind it, not dropped (Gold Valley's and Red Sun's main grandstands went missing)
                 if (D.bKind[b] != 4 || c.rad < 15f || !ShiftBack(b, o, n, lim, ref c)) continue;
             }
             selB.Add(b); selBd.Add(Mathf.Max(0f, c.d));
@@ -803,7 +803,7 @@ public static partial class RealWorld
     static float Dune(float x, float z, float fine = 1f)
     {
         // (value noise sits near 0.5, so a plain ridged term was a raised plateau: rolling hills of two sizes, plus
-        // sharper crests where a third field peaks; about +-10 m, the dunes round Zandvoort reach 20-30 m)
+        // sharper crests where a third field peaks; about +-10 m, the dunes round Sand Dunes reach 20-30 m)
         // fine < 1 (far from the track): less of the small dunes and sharp crests. The far terrain chunks step 32-64 m,
         // so a 48 m dune became one big lit / shaded triangle: dark facets all over the aerial view
         float n1 = Noise(x / 140f + 0.37f * z / 140f, z / 140f, 91) - 0.5f, n2 = Noise(x / 48f, z / 48f + 0.4f * x / 48f, 93) - 0.5f;
@@ -1022,7 +1022,7 @@ public static partial class RealWorld
                 int kind = KindAt(rx0 + i * B, rz0 + j * B, out int id);
                 if (kind != 5 || float.IsNaN(waterL[id - 1])) continue;
                 float target = waterL[id - 1] - 1.8f;
-                // (the dune ponds right by the track, Zandvoort's Hugenholtz infield: the ramp's half weight left the bed
+                // (the dune ponds right by the track, Sand Dunes's the banked hairpin infield: the ramp's half weight left the bed
                 // above the water, a dark empty pit; past the circuit's own ground (c0) they are carved in full)
                 float cw = sty.dunes ? Mathf.Max(gW[k], Smooth((Dist(rx0 + i * B, rz0 + j * B) - c0 - 4f) / 10f)) : gW[k];
                 if (gGround[k] > target) gGround[k] = Mathf.Lerp(gGround[k], target, cw);
@@ -1239,7 +1239,7 @@ public static partial class RealWorld
     }
     // Terrain by camera distance (Adi: more detail everywhere, never slower). The chunk steps above follow the distance
     // to the TRACK, so from any corner the fine ground round the far side of the lap (1-3 km away, in the haze) was drawn
-    // at its full 8-12 m grid: measured at Monza (Medium, s=3000) the land was 100k of the frame's 485k triangles and
+    // at its full 8-12 m grid: measured at Parkside (Medium, s=3000) the land was 100k of the frame's 485k triangles and
     // 173k of the world's were over 1 km from the camera. Now every fine chunk (step 1 or 2) is cut into 2 x 2 tiles of
     // HT cells (~320 m: the frustum drops the ones behind, as SectorVisibility's split did) and each tile gets a coarse
     // twin on a 4-cell grid (32-48 m), swapped in by a LODGroup when the tile is beyond LandLodDist (its near edge
@@ -1776,7 +1776,7 @@ public static partial class RealWorld
         if (H <= 0.5f)
         {
             H = EstimateHeight(kind, area, Hash(b, 1));
-            // mid-rise blocks among the houses (Suzuka: one height everywhere read as a model village)
+            // mid-rise blocks among the houses (Thunder Hills: one height everywhere read as a model village)
             if (sty.tallShare > 0f && kind <= 2 && area > 150f && Hash(b, 5) > 1f - sty.tallShare) H *= 1.8f + 1.6f * Hash(b, 3);
         }
         else H = Mathf.Max(H, MinHeight(kind, area)); // (the ML heights run low: a two-storey house reads as a shed)
@@ -2479,13 +2479,13 @@ public static partial class RealWorld
                     case 6: p = env.tree == TreeKind.Scrub || env.tree2 == TreeKind.Scrub ? 0.12f : 0.02f; break;
                     default: p = 0f; break;
                 }
-                // a dense city (Monaco): its unbuilt, unpaved lots are gardens and pine groves (Adi: more trees; the
+                // a dense city (Marina): its unbuilt, unpaved lots are gardens and pine groves (Adi: more trees; the
                 // photos: green between all the blocks), out to 350 m
                 if (urbT != null && p < 0.35f && d < 400f && (kind == 0 || kind == 2 || kind == 3 || kind == 6) && !Flagged(x, z)
                     && UrbanAt(urbT, unxT, unzT, x, z) < 0.3f) { p = d < 150f ? 0.6f : 0.4f; src = 2; }
                 // gardens: trees round the buildings near the circuit (a house alone in a bare field looks dropped there)
                 if (p < 0.3f && d < 380f && !Flagged(x, z) && (Built(x + 9f, z) || Built(x - 9f, z) || Built(x, z + 9f) || Built(x, z - 9f))) { p = 0.4f; src = 2; }
-                // street circuits: the steep banks next to the track (terraces under the roads above, e.g. Monaco's Tabac) are
+                // street circuits: the steep banks next to the track (terraces under the roads above, e.g. Marina's the harbour left) are
                 // planted hillside gardens, not bare earth: dense scrub with pines / palms (same tree budget, nearer first)
                 if (street && p < 0.6f && d < 170f && kind != 1 && !Flagged(x, z))
                 {
@@ -2543,7 +2543,7 @@ public static partial class RealWorld
             if (t.h > 0f)
             {
                 sz = t.h / bh;
-                // the data's default height (no tag: 10 m, Monaco 8 m): as big as the circuit's trees are (Monza: 20-30 m park trees)
+                // the data's default height (no tag: 10 m, Marina 8 m): as big as the circuit's trees are (Parkside: 20-30 m park trees)
                 if (Mathf.Abs(t.h - 10f) < 0.05f || Mathf.Abs(t.h - 8f) < 0.05f) sz = Mathf.Max(sz, (0.75f + 0.5f * (float)rnd.NextDouble()) * env.treeSize);
             }
             else if (t.src == 1 && OldForest && tk != TreeKind.Scrub) sz = ch / bh * (0.9f + 0.35f * (float)rnd.NextDouble());
@@ -2561,7 +2561,7 @@ public static partial class RealWorld
             if (!woods || OldForest) lc = (t.src == 1 && rnd.NextDouble() < env.tree2Share ? env.leaf2 : env.leaf).linear;
             else
             {
-                // each species its own leaf colour (one species twice, Monza: the patches), every stand a little lighter or darker
+                // each species its own leaf colour (one species twice, Parkside: the patches), every stand a little lighter or darker
                 bool two = env.tree2 == env.tree ? rnd.NextDouble() < Second(x, z) : tk == env.tree2 && env.tree2 != TreeKind.None;
                 lc = (two ? env.leaf2 : env.leaf).linear * StandShade(x, z); lc.a = 1f;
                 if (t.src == 4) WoodYoung++; else if (t.src == 5) WoodFront++;
@@ -2610,7 +2610,7 @@ public static partial class RealWorld
     // woods behind the first rows of trees read as a deep layered forest with ragged tops, never as a raised green mass.
     // Natural woods: every band within reach is found first, then the cap is spread over them (all within 250 m, the farther
     // ones thinned evenly); the scan used to stop at the cap, so the end of the map in scan order had no bands at all
-    // (Spa's). Each band is as tall as its stand.
+    // (Greenwood's). Each band is as tall as its stand.
     const float BandAt = 26f;
     struct BandC { public float x, z, d, ox, oz; public int row; }
     static void Bands(System.Random rnd)
@@ -2689,7 +2689,7 @@ public static partial class RealWorld
     //    Ground.cginc does the same on the verge's grass between the fence and the land (no extra texture read).
     //  * Undergrowth (Medium / High, with the real models): within 150 m of the track, at the wood edges and under the
     //    trees, hazel / elder bushes 1.5-4 m and bramble patches 0.5-1 m (the two shrub models, instanced), young
-    //    replanted trees 3-6 m in ~55 m patches (Monza replanted ~8,000 after the 2023 storms; slender, LOD 1 at most),
+    //    replanted trees 3-6 m in ~55 m patches (Parkside replanted ~8,000 after the 2023 storms; slender, LOD 1 at most),
     //    ferns deeper in the shade and grass clumps at the tree feet (low cards in the model trees' merged chunks),
     //    bushes along the service roads, and a narrow, uneven band of tall pale grass cards at the barrier / fence feet
     //    (the park side, and the track side where the verge is grass). Low: nothing (ModelLib is off).
@@ -3296,7 +3296,7 @@ public static partial class RealWorld
         if (Waterfront.HasWater && Waterfront.InWater(x, z)) return false;
         return !Steep(x, z);
     }
-    // steeper than ~7 deg (1 in 8): a "car park" on a hillside is an overflow field (grass), not tarmac (Spa's slopes)
+    // steeper than ~7 deg (1 in 8): a "car park" on a hillside is an overflow field (grass), not tarmac (Greenwood's slopes)
     static bool Steep(float x, float z)
     {
         float sx = Ground(x + 4f, z) - Ground(x - 4f, z), sz = Ground(x, z + 4f) - Ground(x, z - 4f);
@@ -3404,7 +3404,7 @@ public static partial class RealWorld
                     sz = (0.5f + 0.5f * (float)rnd.NextDouble()) * ts * (c.k == 3 ? 0.9f : 1f);
                     bool second = rnd.NextDouble() < env.tree2Share;
                     lc = (second ? env.leaf2 : env.leaf).linear;
-                    // the circuit's own trees (Zandvoort's dune pines, Catalunya's umbrella pines), not always a park broadleaf
+                    // the circuit's own trees (Sand Dunes's dune pines, Red Sun's umbrella pines), not always a park broadleaf
                     TreeKind otk = second && env.tree2 != TreeKind.None ? env.tree2 : env.tree;
                     if (otk == TreeKind.None || otk == TreeKind.Palm) otk = TreeKind.Broadleaf;
                     if (bake) BakeCrown(mb, new Vector3(x, y, z), otk, sz, lc); // (map mode: painted, no cards)
@@ -3515,7 +3515,7 @@ public static partial class RealWorld
         if (mb.tri.Count > 0) farMB = mb;
     }
     // ---------------------------------------------------------------- the trees on the far hills (street circuits)
-    // Monaco: the hills above the town (scrub, pine woods, villa gardens) were bare green slopes past the card trees,
+    // Marina: the hills above the town (scrub, pine woods, villa gardens) were bare green slopes past the card trees,
     // and a street circuit gets no far tree lines (FarTrees: no wood edges facing it). Now the land the lap can see, from
     // 500 m out to the fog, carries far tree-line strips (TreeLine: opaque, one face towards the circuit, in the far tree
     // lines' mesh and draw call): the woods dense, the scrub in clumps with open ground between, the parks and the villa
@@ -3693,7 +3693,7 @@ public static partial class RealWorld
         float patch = Mathf.Clamp01(env.patch * 1.4f);
         // where no tree stands on the forest floor (deeper than the planted edge rows and the band cards, or past the trees'
         // reach) the woods are seen from above, across a valley: treetops (dark crowns, the crown detail of alpha 255), not
-        // bare brown leaf litter (Spa's Raidillon hill and Spielberg's slopes read as ploughed fields)
+        // bare brown leaf litter (Greenwood's the uphill esses hill and Alpine Ring's slopes read as ploughed fields)
         float canFrom = BandAt + 8f;
         int unx = 0, unz = 0; float[] urb = sty.urban ? UrbanMap(out unx, out unz) : null;
         bool aer = AerialBegin(); // (RealWorldAerial.cs: roof prints, gardens, fields, woods; per circuit Style)
@@ -3723,7 +3723,7 @@ public static partial class RealWorld
                 }
                 if (kind == 0 || kind == 3 || kind == 8 || kind == 10)
                 {
-                    // (mown lawns and verges, kinds 0 / 8: a third of the dry patching; real Monza verges are evenly lush)
+                    // (mown lawns and verges, kinds 0 / 8: a third of the dry patching; real Parkside verges are evenly lush)
                     float t = Smooth((n2 - 0.55f) / 0.15f) * patch * (kind == 0 || kind == 8 ? 0.35f : 1f);
                     c = new Color(c.r * (1f + (dryK.r - 1f) * t), c.g * (1f + (dryK.g - 1f) * t), c.b * (1f + (dryK.b - 1f) * t));
                 }
@@ -3799,7 +3799,7 @@ public static partial class RealWorld
                         if (scrub * dw > 0.45f) a = 255;
                     }
                 }
-                // the dune lakes' banks (Zandvoort): reed and willow scrub in a belt ~10 m wide round every pond, olive and
+                // the dune lakes' banks (Sand Dunes): reed and willow scrub in a belt ~10 m wide round every pond, olive and
                 // dark green in clumps, with the crown detail (was bare dune grass down to the water's edge)
                 if (wnear != null && kind != 5 && (lflag[k] & 3) == 0)
                 {
@@ -3812,7 +3812,7 @@ public static partial class RealWorld
                         if (rb > 0.45f) a = 255; else if (rb > 0.1f && a < 170) a = 170;
                     }
                 }
-                // a dense city (Monaco): the land between its buildings that the map leaves blank (or calls residential) is
+                // a dense city (Marina): the land between its buildings that the map leaves blank (or calls residential) is
                 // streets, squares, courtyards and pavements, not dry grass (the aerial view read as an empty khaki plain
                 // round the track). Paved where the blocks stand close (UrbanMap: footprint share round the texel), the
                 // mapped parks and gardens stay green. Colour map only: nothing more is drawn
@@ -3842,7 +3842,7 @@ public static partial class RealWorld
                         if (u > 0.5f) { a = 0; paved = true; }
                     }
                 }
-                // street circuits (Monaco): steep unbuilt slopes are maquis (dark green scrub over pale limestone), not bare
+                // street circuits (Marina): steep unbuilt slopes are maquis (dark green scrub over pale limestone), not bare
                 // beige ground: the banks over the track and the hills behind the town (load time only)
                 if (street && (kind == 0 || sty.urban && (kind == 2 || kind == 6)) && !paved && (lflag[k] & 2) == 0) // (road margins too: the road meshes cover the road itself)
                 {

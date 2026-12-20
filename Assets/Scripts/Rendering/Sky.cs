@@ -1,5 +1,5 @@
 // Sky.cs — the sky on top of Unity's procedural skybox, for almost nothing on a phone:
-//  * per-circuit look (cloud cover, skybox tint / exposure, fog), chosen from the circuit id (Spa grey, Monaco sunny),
+//  * per-circuit look (cloud cover, skybox tint / exposure, fog), chosen from the circuit id (Greenwood grey, Marina sunny),
 //  * a cloud layer + horizon haze (Clouds.shader) on a sphere round the camera just inside the far plane, drawn
 //    after the opaque world so the depth test leaves it only the sky pixels; one tiling noise texture made at load, 2 reads per pixel, scrolling with the wind,
 //  * a soft sun glare (SunGlare.shader): a camera-facing additive quad that fades as the sun leaves the screen.
@@ -200,7 +200,7 @@ public class Sky : MonoBehaviour
     // side is than the horizon mean (0 = the old trilight; DebugShots skydir=).
     // 0.2 (was 0.35): the ground's bounce lights both flanks alike, so the whole fill splits less than the sky alone.
     // CarFill: the cars' and drivers' sky fill against their sun (1 = the trilight as tuned). Measured on a side-lit car
-    // (Monza 3240 m, sun square to the car): sunlit flank vs shade flank of the same paint was 3.7 stops with 0.35 / 1.0,
+    // (Parkside 3240 m, sun square to the car): sunlit flank vs shade flank of the same paint was 3.7 stops with 0.35 / 1.0,
     // a real 4 pm sun at this height gives ~3 (vertical faces: ~85 vs ~12 klux); 0.2 / 1.2 gives 2.9. Cars only: the
     // world's sun / shade balance is the bake's (ambGain). DebugShots skydir= carfill=.
     public static float SkyDir = 0.2f, CarFill = 1.2f;
@@ -488,7 +488,7 @@ public class Sky : MonoBehaviour
             skyInst.SetFloat("_SunAz", Mathf.Atan2(photoSun.z, photoSun.x));
         }
         bool overcast = photoName == "sky_overcast", day = photoName == "sky_day";
-        // the photo's own colour (graded offline): the circuit tint is NOT applied (shots, 20 Nov: Monza's warm tint
+        // the photo's own colour (graded offline): the circuit tint is NOT applied (shots, 20 Nov: Parkside's warm tint
         // turned the cyan-white glow round the sun lime green, 226,245,211); the day sky keeps half the circuit's exposure
         Vector4 t = Vector4.one; float ex = 1f;
         if (day && w < 0.75f) ex = Mathf.Lerp(1f, k.exposure / 2f, 0.5f) * Soft(0.96f) * LookSky.y;

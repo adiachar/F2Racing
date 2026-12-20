@@ -1,6 +1,6 @@
 // Season.cs — the career: a saved championship season with a team, tiers, round progress and the story's state.
-//  * Calendar: the game's 10 real circuits in the real 2026 calendar order (Suzuka, Monaco, Barcelona, Red Bull Ring,
-//    Silverstone, Spa, Hungaroring, Zandvoort, Monza, Austin). Looked up by circuit id in Circuits.All. No other circuit
+//  * Calendar: the game's 10 real circuits in the real 2026 calendar order (Thunder Hills, Marina, Red Sun, Alpine Ring,
+//    Airfield, Greenwood, Gold Valley, Sand Dunes, Parkside, Red Hill). Looked up by circuit id in Circuits.All. No other circuit
 //    is raced in a career.
 //  * Tiers: Rookie -> Challenger -> Premier (the Apex World Series car classes, CarConfig.ClassNames). A career starts
 //    in the Rookie tier; the top three of a junior tier's championship move up at the season's end. Premier is the

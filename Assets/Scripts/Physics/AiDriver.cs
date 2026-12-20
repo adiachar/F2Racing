@@ -28,12 +28,12 @@ namespace FormulaSim
         public double[] ToArray() => new[] { look0, lookV, preview, kThr, kBrk, grip, brakeUse };
         public static AiTuning From(double[] a) => new AiTuning { look0 = a[0], lookV = a[1], preview = a[2], kThr = a[3], kBrk = a[4], grip = a[5], brakeUse = a[6] };
 
-        // trained values per circuit (index: 0 test track, 1 Monaco, 2 Spa)
+        // trained values per circuit (index: 0 test track, 1 Marina, 2 Greenwood)
         public static AiTuning For(int circuit) => circuit >= 0 && circuit < Trained.Length ? From(Trained[circuit]) : new AiTuning();
 
         // The game's cars run at a share of the real car's downforce (Settings > Downforce: 36 % for every car). The gains
         // above were trained on the real car; at 36 % the drivers brake about 3 % later and corner about 1.5 % faster than
-        // the car holds on some circuits (Austin's esses: 30 spins in 126 solo laps). LowAero36: the grip and braking shares
+        // the car holds on some circuits (Red Hill's esses: 30 spins in 126 solo laps). LowAero36: the grip and braking shares
         // (x grip, x brakeUse) that keep them on the road there, per car class (0 Premier, 1 Challenger, 2 Rookie) and
         // circuit, from Tools/PhysicsCheck "traffic lowaero2" (the fastest pair with at most 2 resets in 126 solo laps;
         // 1 = unchanged, so most circuits keep their exact pace). Between 36 % and 100 % it blends to 1; at 100 % (the
@@ -44,7 +44,7 @@ namespace FormulaSim
             // class x circuit that reset on the new road x the fastest TGRIP with no reset in 63 solo laps: Parkside x 0.92 /
             // 0.90 / 0.90 (its new fast sweep off the start), Greenwood x 1 / 0.97 / 0.95, Airfield and Thunder Hills
             // Challenger x 0.97, Thunder Hills Premier x 0.97)
-            // (Premier, Dec 13, with the apex-kerb line: Adi "I am way faster than them at Monza". "traffic solo" with TGRIP /
+            // (Premier, Dec 13, with the apex-kerb line: Adi "I am way faster than them at Parkside". "traffic solo" with TGRIP /
             // TBRAKE: the fastest pair that still gave no reset and no more offs in 63 solo laps; over 1 = more than the trained share)
             new[] { new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 0.985, 1.050526 }, new[] { 0.895591, 1.08 }, new[] { 1.0, 1.067 }, new[] { 0.9506, 1.0 }, new[] { 1.005155, 1.056 }, new[] { 0.954, 1.0 }, new[] { 1.0, 1.0 }, new[] { 0.969072, 0.998 }, new[] { 0.96, 1.008 } },
             // (Challenger and Rookie, Dec 13, Adi: "the drivers must be as good in every car, only the car differs": the same
@@ -467,7 +467,7 @@ namespace FormulaSim
             if (brk > 0.02) thr = 0;
             // held back by a car in the lane (or a tight off-line lane): brake for it, not only on the profile's error
             if (!soft && held && v > vt + 0.3) { brk = Math.Max(brk, Clamp((v - vt) * 0.3, 0, 1)); thr = 0; }
-            // flat-out rules' sideways limit with a margin (Adi Dec 19, the Catalunya duel: on the gently curving main straight
+            // flat-out rules' sideways limit with a margin (Adi Dec 19, the Red Sun duel: on the gently curving main straight
             // the car sat at 6.0-6.3 m/s^2 and the rules flipped on and off, 15 % throttle for one think every 0.3 s): on
             // below LatFlatOn, off only above LatFlatOff
             double latNow = Math.Abs(car.r * v);
@@ -496,7 +496,7 @@ namespace FormulaSim
             }
             // in a bend, clearly under his own profile where it accelerates: flat out as well (Dec 13, Adi "they are too slow":
             // the speed-error throttle left the best driver 5 to 7 km/h under his plan on 70 % throttle through every fast
-            // bend, 0.5 s a lap at Monza). Not while the car slides, above ThrLat m/s^2 sideways (slow corners: the rear
+            // bend, 0.5 s a lap at Parkside). Not while the car slides, above ThrLat m/s^2 sideways (slow corners: the rear
             // steps out), held up by a car or in the lap-1 crowd
             if (!capped && !held && !offLane && !(lap < 2 && seen > 2) && err > ThrBend && brk <= 0.02 && v > 40
                 && line.phase[idx] > 0 && Math.Abs(car.vy) < 0.045 * Math.Max(5, car.vx) && Math.Abs(car.r * v) < ThrLat) thr = 1;
@@ -777,7 +777,7 @@ namespace FormulaSim
         // Touching cars are pushed apart and get one impulse at the contact point: along the normal (a firm, slightly
         // bouncy nudge) and along the surface (rubbing friction, at most Rub x the push). The impulse acts on each car's
         // mass and yaw inertia, so a hit near a car's nose or tail swings it round and a hit at its middle shoves it.
-        // A circuit that crosses itself on a bridge (Suzuka): two cars close on the map but far apart along the lap are on
+        // A circuit that crosses itself on a bridge (Thunder Hills): two cars close on the map but far apart along the lap are on
         // different levels, one on the bridge and one under it, and must not touch (Adi, Dec 12). ia, ib = the cars'
         // track points. Call it only for a track with a bridge, and only for cars already close on the map.
         public const double LevelGap = 40; // m along the lap: cars that really touch are within a few metres of lap distance
@@ -830,7 +830,7 @@ namespace FormulaSim
     {
         public const double Window = 1.0, Before = 150;
         // DRS cars (no battery: Rookie / Challenger): a detection point before every flat-out run of DrsMinRun m or more
-        // (Adi, Dec 13: "DRS gives no advantage even within one second": with two points a lap, Monza's two 900 m
+        // (Adi, Dec 13: "DRS gives no advantage even within one second": with two points a lap, Parkside's two 900 m
         // straights were armed 2 km earlier, so a car that closed up after that point had no DRS for half a lap)
         public const double DrsMinRun = 400; public const int DrsMax = 8;
         public readonly int[] points, drsPoints;

@@ -92,12 +92,12 @@ public static class Environment
     // ================================================================ the table
     static readonly Dictionary<string, EnvDef> Table = new Dictionary<string, EnvDef>
     {
-        // Monaco: a city stacked on a steep slope between the harbour and pale limestone mountains. No countryside.
+        // Marina: a city stacked on a steep slope between the harbour and pale limestone mountains. No countryside.
         ["monaco"] = new EnvDef
         {
             // (was a dry olive-grey 0.35 / 0.37 / 0.30: under the warm afternoon light the whole town read khaki yellow; the
             // aerial photos show dark pine and garden green between grey limestone; blue ~0.25, as a low blue turns neon
-            // yellow-green under the warm light and the grade: Catalunya thread, Dec 14)
+            // yellow-green under the warm light and the grade: Red Sun thread, Dec 14)
             grass = C(0.25f, 0.40f, 0.25f), dry = C(0.26f, 0.39f, 0.24f), soil = C(0.44f, 0.41f, 0.36f), patch = 0.2f, patchScale = 70, soilAt = 95, scrub = 0.55f,
             flatTo = 46, ramp = 70, rough = 8, roughScale = 180, rise = 120, riseDist = 300,
             tree = TreeKind.Palm, tree2 = TreeKind.Pine, tree2Share = 0.55f, treeMul = 0.9f, treeNear = 16, treeFar = 340,
@@ -118,7 +118,7 @@ public static class Environment
             groundRefl = C(0.15f, 0.15f, 0.16f),
             water = C(0.03f, 0.12f, 0.20f), // (the aerial photos: the Mediterranean is a deep, clear blue, not teal)
         },
-        // Spa: the Ardennes. Steep valley sides under dense, dark spruce; damp grass.
+        // Greenwood: the Ardennes. Steep valley sides under dense, dark spruce; damp grass.
         ["spa"] = new EnvDef
         {
             grass = C(0.16f, 0.31f, 0.13f), dry = C(0.21f, 0.34f, 0.14f), patch = 0.3f,
@@ -133,7 +133,7 @@ public static class Environment
             },
             groundRefl = C(0.10f, 0.14f, 0.10f),
         },
-        // Monza: the royal park. Dead flat, tall old trees right behind the barriers, warm haze, far Alps to the north.
+        // Parkside: the royal park. Dead flat, tall old trees right behind the barriers, warm haze, far Alps to the north.
         ["monza"] = new EnvDef
         {
             grass = C(0.27f, 0.42f, 0.17f), dry = C(0.37f, 0.44f, 0.20f), patch = 0.35f,
@@ -148,7 +148,7 @@ public static class Environment
             },
             marks = new[] { new EnvMark { kind = MarkKind.Bridge, s = 3580, side = 1, off = 0 } }, // the old banked oval crosses over the Serraglio (where the map data has the bridge)
         },
-        // Silverstone: a wartime airfield plateau. Open, windswept fields, hedgerow lines, hardly a tree; the winged pit building.
+        // Airfield: a wartime airfield plateau. Open, windswept fields, hedgerow lines, hardly a tree; the winged pit building.
         ["silverstone"] = new EnvDef
         {
             grass = C(0.29f, 0.44f, 0.18f), dry = C(0.47f, 0.48f, 0.25f), patch = 0.42f, patchScale = 230,
@@ -162,7 +162,7 @@ public static class Environment
             },
             marks = new[] { new EnvMark { kind = MarkKind.Wing, s = 20, side = 0, off = 84 } },
         },
-        // Suzuka: gentle wooded hills, vivid green, the amusement park's big wheel beside the last corner.
+        // Thunder Hills: gentle wooded hills, vivid green, the amusement park's big wheel beside the last corner.
         ["suzuka"] = new EnvDef
         {
             grass = C(0.19f, 0.39f, 0.14f), dry = C(0.24f, 0.41f, 0.16f), patch = 0.3f,
@@ -177,7 +177,7 @@ public static class Environment
             },
             marks = new[] { new EnvMark { kind = MarkKind.Wheel, s = 5560, side = -2, off = 150 } },
         },
-        // Austin: central Texas prairie. Green pasture with olive-tan patches, dark live oak and cedar woods along every creek
+        // Red Hill: central Texas prairie. Green pasture with olive-tan patches, dark live oak and cedar woods along every creek
         // and round the stock ponds (traced from the NAIP aerials into the map: Tools/RealWorld/naip_woods.py), mesquite
         // brush, a flat horizon.
         // (was straw grass 0.46 / 0.43 / 0.25 with brown patches: from above the whole land read khaki yellow, and Adi wants
@@ -198,11 +198,11 @@ public static class Environment
             marks = new[] { new EnvMark { kind = MarkKind.Tower, s = 4700, side = 2, off = 85 } }, // the observation tower in the arc of T16-T18
             groundRefl = C(0.15f, 0.17f, 0.12f),
             water = C(0.03f, 0.09f, 0.09f), // (stock ponds: dark green-black in the aerials, not sea teal)
-            // downtown Austin, seen from the circuit: 18 km to the north-west (true bearing 325 deg), ~1.6 km of towers
+            // downtown Red Hill, seen from the circuit: 18 km to the north-west (true bearing 325 deg), ~1.6 km of towers
             // across, the tallest just over 300 m; its foot hides behind the low ridge 11 km out, like the real view
             cities = new[] { new FarCity { bearing = 325f, km = 18.1f, width = 1.7f, depth = 1.2f, tallest = 305f, ground = 150f, towers = 30, seed = 7 } },
         },
-        // Hungaroring: a dusty natural bowl. Sun-bleached yellow-green banks the crowd sits on, some trees on the rim.
+        // Gold Valley: a dusty natural bowl. Sun-bleached yellow-green banks the crowd sits on, some trees on the rim.
         ["budapest"] = new EnvDef
         {
             grass = C(0.45f, 0.48f, 0.23f), dry = C(0.58f, 0.53f, 0.30f), soil = C(0.55f, 0.47f, 0.32f), patch = 0.45f, patchScale = 110,
@@ -216,7 +216,7 @@ public static class Environment
             },
             groundRefl = C(0.16f, 0.16f, 0.11f),
         },
-        // Barcelona: the Vallès plain. Green crop fields and lawns in spring (the SkySat top-down, refs/catalunya: green
+        // Red Sun: the Vallès plain. Green crop fields and lawns in spring (the SkySat top-down, refs/catalunya: green
         // fields, dark pine and holm-oak woods, plane trees along the roads), low hills, a jagged pale massif far to the
         // north-west. (Was a dry ochre / khaki palette with bare soil on every rise and olive scrub: from the air the whole
         // valley read yellow and empty, Adi Dec 14: "keep it green".)
@@ -240,7 +240,7 @@ public static class Environment
             },
             groundRefl = C(0.14f, 0.16f, 0.11f),
         },
-        // Red Bull Ring: Styria. Bright alpine meadow, dark spruce woods, and big green mountains closing in on every side.
+        // Alpine Ring: Styria. Bright alpine meadow, dark spruce woods, and big green mountains closing in on every side.
         ["spielberg"] = new EnvDef
         {
             // (lush summer meadows, a touch brighter: with RealWorld Style.natLand the land takes the lawn's natural ratio, so
@@ -259,7 +259,7 @@ public static class Environment
             },
             marks = new[] { new EnvMark { kind = MarkKind.Sculpture, side = 9 } }, // the big steel sculpture in the infield (generic shape)
         },
-        // Zandvoort: North Sea dunes. Pale sand, grey-green marram grass, low scrub and wind-bent pines; the sea behind the dunes.
+        // Sand Dunes: North Sea dunes. Pale sand, grey-green marram grass, low scrub and wind-bent pines; the sea behind the dunes.
         ["zandvoort"] = new EnvDef
         {
             // (was grass 0.38 / 0.43 / 0.25, dry and soil khaki sand 0.60 / 0.54 / 0.39 in half the land: from above the
@@ -563,13 +563,13 @@ public static class Environment
                 // dark wall. The tint is a linear multiplier of the baked light, which is about 1.6 on these up-turned faces,
                 // so the haze target is the fog colour in linear space over 1.6: far crests end up at the fog colour on screen)
                 float hz = Mathf.Lerp(0.30f, 0.56f, Mathf.Clamp01((g.dist - 450f) / 500f));
-                // wooded hills (gap list item 18: the Ardennes, Suzuka's hills read as bare pale shapes): the canopy
+                // wooded hills (gap list item 18: the Ardennes, Thunder Hills' hills read as bare pale shapes): the canopy
                 // texture (EnvTex.FarWood, one read like the white texture before), the tint divided by its mean so the
                 // average is kept. The ring's colour goes (by its wood share) to a dark forest canopy albedo, and nearly
                 // all of the tint's own haze goes: the linear fog (~15-20 % at the first ring) already lays the haze on top,
-                // and the two together left Spa's hills a pale blue-grey. Result: dark green woods, bluer towards the crest
+                // and the two together left Greenwood's hills a pale blue-grey. Result: dark green woods, bluer towards the crest
                 // and on the far ring, melting into the fog
-                // (fw: how much of that applies; partly wooded rings, wood <= 0.4 such as Monaco's rock with scrub, keep
+                // (fw: how much of that applies; partly wooded rings, wood <= 0.4 such as Marina's rock with scrub, keep
                 // their own colour, a little darker, as before)
                 bool wood = g.wood > 0.01f && WorldBuilder.BakeReady;
                 var rb = wood ? bWood : bPlain;
@@ -599,7 +599,7 @@ public static class Environment
                     return h;
                 }
                 float hTop = g.hMin + g.hVar + (float.IsNaN(g.peakDir) ? 0 : g.peakGain);
-                // crest trees: spruce tall and narrow, broad-leaf woods (Suzuka) lower and rounder
+                // crest trees: spruce tall and narrow, broad-leaf woods (Thunder Hills) lower and rounder
                 bool crSpruce = e.tree == TreeKind.Spruce;
                 float crestTree = (crSpruce ? 26f : 20f) * Mathf.Clamp(e.treeSize, 0.8f, 1.2f), crestW = crSpruce ? 0.32f : 0.55f;
                 for (int i = 0; i < Seg; i++)
@@ -681,10 +681,10 @@ public static class Environment
         var bgo = Emit("EnvBackdrop", b, WorldBuilder.Mat(WorldBuilder.BakeReady ? Color.white : avg, null, 0f), parent);
         SkyNormals(bgo);
         // the wooded rings: one more draw call (only on circuits that have them), same shader, the crowns texture
-        // its fog is thinner (Baked.shader _FogKeep: keep -> sqrt(keep), vertex only): at 1-2 km the full fog left Spa's
+        // its fog is thinner (Baked.shader _FogKeep: keep -> sqrt(keep), vertex only): at 1-2 km the full fog left Greenwood's
         // spruce hills a bare grey-green; the tint above already carries the aerial perspective by ring distance
         var woodMat = WorldBuilder.Mat(Color.white, EnvTex.FarWood(), 0f);
-        // (only where the hills are real forest, wood >= 0.7: Monaco's scrubby rock and Budapest's rim keep the full fog;
+        // (only where the hills are real forest, wood >= 0.7: Marina's scrubby rock and Gold Valley's rim keep the full fog;
         // the value is kept when LightBake hands the material to F2/Baked, like _WinGlow)
         float fogKeep = 0f;
         if (e.rings != null) for (int r = 0; r < e.rings.Length; r++) if (e.rings[r].wood >= 0.7f) fogKeep = 1f;
@@ -1013,7 +1013,7 @@ public static class Environment
         }
     }
 
-    // The hillsides inside the woods (gap list item 18: Spa's near hills read as smooth bare slopes behind the barrier):
+    // The hillsides inside the woods (gap list item 18: Greenwood's near hills read as smooth bare slopes behind the barrier):
     // crowns standing out of the canopy where the land rises, so the slope has a broken, treed outline and texture
     // instead of a painted one. Two cards each (no sway), sunk by a third of their height into the ground (only the upper
     // crown shows above the canopy-textured terrain: fewer pixels than a whole tree), denser low on the slope near the
@@ -1031,7 +1031,7 @@ public static class Environment
             float d = Clear(x, z);
             if (d < e.canopyAt + 14f || d > reach) continue;
             if (Canopy(x, z) < 0.6f) continue;
-            // on rising land: the environment's own relief, or the circuit's hillside (Eau Rouge: the height field)
+            // on rising land: the environment's own relief, or the circuit's hillside (the uphill esses: the height field)
             float lift = Lift(x, z);
             if (lift < 4f)
             {
@@ -1051,7 +1051,7 @@ public static class Environment
         }
     }
 
-    // Farmhouses and barns in the clearings of the wooded hills (Spa, Spielberg, Suzuka): white or stone walls under a
+    // Farmhouses and barns in the clearings of the wooded hills (Greenwood, Alpine Ring, Thunder Hills): white or stone walls under a
     // dark slate or red tile roof, on open land just outside the woods. Into the props mesh (no new draw call); they
     // claim their ground, so the trees keep off.
     static void Farms(Buf props, System.Random rnd)
@@ -1218,7 +1218,7 @@ public static class Environment
                 Landmarks.Add(new Vector4(c.x, gy, c.z, tall));
             }
 
-        // apartment blocks climbing the slope behind the town rows (Monaco)
+        // apartment blocks climbing the slope behind the town rows (Marina)
         if (e.blocks > 0 && dist != null && !RealWorld.HasBuildings)
         {
             int want = low ? e.blocks * 3 / 5 : e.blocks, placed = 0, tries = 0;

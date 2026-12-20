@@ -7,8 +7,8 @@ You edit a circuit while the game is running inside Unity. The game still builds
 2. On GitHub, open adiachar/F2Racing, switch to branch **gfx**, then Code → **Download ZIP**, and unzip it.
 3. In Unity Hub: Add → Add project from disk → pick the unzipped folder. The first import takes 10-30 minutes.
 
-## Each editing session (example: Monza)
-1. Press **Play** ▶. In the game, pick **Monza** and start a race (any mode).
+## Each editing session (example: Parkside)
+1. Press **Play** ▶. In the game, pick **Parkside** and start a race (any mode).
 2. Press **Pause** ⏸.
 3. Menu **F2Racing → Map Editor**. Dock the window next to the Inspector.
 4. Click the **Scene** tab. Fly around: hold the right mouse button + W A S D (Q / E down / up, Shift = faster). Click an object, then press F to jump to it.

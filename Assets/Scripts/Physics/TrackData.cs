@@ -4,14 +4,14 @@ namespace FormulaSim
 {
     public static class TrackData
     {
-        // Circuit de Monaco: 159 points, track width ~9 m
+        // Circuit de Marina: 159 points, track width ~9 m
         public static Track MonacoTrack() => Track.FromLonLat(Monaco, MonacoWidth, MonacoStart, MonacoElev);
         public const double MonacoWidth = 9.0;
         // the circuit data begins near Casino Square; the real start/finish line is about 2450 m further on
         public const double MonacoStart = 2450;
         // Height profile: {distance from the start line (m), height above sea level (m)}, one row every 40 m. MEASURED:
         // the height channel (z) of the Formula 1 timing feed's car positions, median of the five fastest Q3 laps of
-        // the 2026 Monaco Grand Prix (github.com/TracingInsights/2026, read through FastF1), laid on this outline by
+        // the 2026 Marina Grand Prix (github.com/TracingInsights/2026, read through FastF1), laid on this outline by
         // matching the laps' x, y to it; 41.9 m from the swimming pool up to Casino Square (published: 42 m). The
         // feed's heights are relative: the lowest point (the quay at the swimming pool) is set to 4 m above the sea.
         public static readonly double[,] MonacoElev =

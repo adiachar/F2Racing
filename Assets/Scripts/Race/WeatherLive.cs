@@ -1,7 +1,7 @@
 // WeatherLive.cs — the Random weather (Adi, Dec 17: "in a race of more than 3 laps I need random weather, not too
 // random, slightly realistic: the weather changing to damp or wet, rain coming"). Another part of GameManager.
-//  * The setting Random (Weather.Choice) picks the session's weather from the circuit's climate (Spa and Silverstone
-//    see rain most, Barcelona and Austin least). Practice, qualifying and races of up to 3 laps keep it steady.
+//  * The setting Random (Weather.Choice) picks the session's weather from the circuit's climate (Greenwood and Airfield
+//    see rain most, Red Sun and Red Hill least). Practice, qualifying and races of up to 3 laps keep it steady.
 //  * A race of more than 3 laps (not online) may change: rain arriving (a forecast from the pit wall a lap or two
 //    before, a drizzle first, then a light shower that stops or heavy rain that may stop later), or a wet or damp start
 //    that dries. Most races stay as they started. The same weather again on a restart (the session's seed).
@@ -39,7 +39,7 @@ public static class WeatherLive
         if (id.Contains("zandvoort") || id.Contains("suzuka")) return 0.45f;
         if (id.Contains("spielberg") || id.Contains("redbull") || id.Contains("ring")) return 0.4f;
         if (id.Contains("hungar") || id.Contains("monaco") || id.Contains("monza")) return 0.3f;
-        return 0.25f; // Barcelona, Austin and the rest
+        return 0.25f; // Red Sun, Red Hill and the rest
     }
 
     // shots only (DebugShots wxfast= / wxforce=): the weather's clock x Fast; Force 1 = rain arrives and turns heavy at

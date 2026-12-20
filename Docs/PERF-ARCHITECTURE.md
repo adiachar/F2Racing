@@ -9,10 +9,10 @@ is not the main problem: it is already built as a corridor with a backdrop and c
 
 ## 1. What the measurements say
 
-WebGL shooter (`Tools/Shots/shoot.py --param stats=1`, the `gfx` build of 19 Nov 10:45, Monza, 12 rivals, chase and
+WebGL shooter (`Tools/Shots/shoot.py --param stats=1`, the `gfx` build of 19 Nov 10:45, Parkside, 12 rivals, chase and
 cockpit cameras, 6 lap positions). Triangle and draw counts do not depend on the browser, so they hold on the phone.
 
-| Monza | draw calls | SetPass | triangles / frame | cars + people ("other") | static world | world, frustum only (no sector sets) |
+| Parkside | draw calls | SetPass | triangles / frame | cars + people ("other") | static world | world, frustum only (no sector sets) |
 |---|---|---|---|---|---|---|
 | High, s=300 chase | 129 | 57 | 873k | **580k (66%)** | 280k | 290k |
 | High, s=850 chase | 116 | 55 | 793k | **580k (73%)** | 205k | 212k |
@@ -48,7 +48,7 @@ and Auto drops the lock 60 -> 40 -> 30 (GameManagerPerf.FramePacing). A frame th
 |---|---|---|---|---|
 | 1 | **Native 2400 x 1080 rendering** (2.6 Mpx; 25% more than a 1080p TV). Every pixel pays the road / ground / grade shader, MSAA, aniso, alpha-tested foliage and fences. | Unity default on Android (no render scale); the "Resolution scale" setting is 100% by default; Auto's one resolution step only exists on Vulkan and only after everything else failed | **12-20 ms GPU** (about half the fragment work at 0.71 scale) | yes |
 | 2 | **Car triangles**: ~0.45-0.8 M per frame. Mali bins every triangle and writes its varyings to memory (IDVS), and micro-triangles shade 2x2 quads that are mostly empty | `CarModel` merged rivals, one mesh at every distance | **5-9 ms GPU** | yes |
-| 3 | **Alpha-tested foliage and fences** (discard / alpha-to-coverage). On Mali these force late Z: no early-Z kill, no Forward Pixel Kill, so every stacked card layer is shaded ([Arm: hidden surface removal in Mali GPUs](https://developer.arm.com/community/arm-community-blogs/b/mobile-graphics-and-gaming-blog/posts/hidden-surface-graphics-removal-methods-in-mali-gpus)). Monza's park canopy and the catch fences cover 30-50% of the screen | Foliage.cginc, BakedCutout | 4-8 ms GPU at native (half at 0.71) | trees yes; fences are off on Low |
+| 3 | **Alpha-tested foliage and fences** (discard / alpha-to-coverage). On Mali these force late Z: no early-Z kill, no Forward Pixel Kill, so every stacked card layer is shaded ([Arm: hidden surface removal in Mali GPUs](https://developer.arm.com/community/arm-community-blogs/b/mobile-graphics-and-gaming-blog/posts/hidden-surface-graphics-removal-methods-in-mali-gpus)). Parkside's park canopy and the catch fences cover 30-50% of the screen | Foliage.cginc, BakedCutout | 4-8 ms GPU at native (half at 0.71) | trees yes; fences are off on Low |
 | 4 | **IMGUI HUD** (~150 controls: rounded rects, text). Every OnGUI event re-runs the whole HUD; touch moves (the steering thumb) add events every frame. Each control is a draw call on the render thread | GameManager.OnGUI, RaceHud, UiKit | **2-5 ms main thread + 1-2 ms render thread** | yes |
 | 5 | **Anisotropic filtering forced on every texture** on Medium/High (`ForceEnable`, minimum 4x), including the tree atlas, buildings and people, at 2.6 Mpx | GameManager.SetGraphics | 1-3 ms GPU | no (Low: off) |
 | 6 | **Uncompressed RGBA32 textures** (41 MB, all runtime-generated). 4x the texture bandwidth / cache footprint of ETC2/ASTC | EnvTex, TracksideArt, WorldBuilder | 1-3 ms GPU (bandwidth) | yes |
@@ -78,7 +78,7 @@ Not changed (no way to check the look here, or owned by the lead): far foliage a
 
 What the code already does (read from RealWorld.cs, Environment.cs, SectorVisibility.cs):
 
-- **Real-world circuits (Monza)** are already a corridor + backdrop: trees only within `TreeReach` of the track (450 m
+- **Real-world circuits (Parkside)** are already a corridor + backdrop: trees only within `TreeReach` of the track (450 m
   Low, 700 Medium, 900 High), woods only to 32 m deep from their edge (`BandAt + 6`) with two layers of wood-band cards
   standing in for the depth, buildings within 900 / 1400 / 1800 m, and beyond 0.78 x TreeReach to the fog's end one
   opaque far tree-line silhouette mesh (`FarTrees`). Blocks of one terrain chunk (512-768 m) with LODGroup distance
@@ -90,7 +90,7 @@ What the code already does (read from RealWorld.cs, Environment.cs, SectorVisibi
   left is mostly near.
 
 What is not done: occlusion by the **tree line or the stands** (only terrain occludes). That is where the remaining
-invisible geometry is: buildings and park furniture behind the Monza woods, the rear sides of stands. The new overlay
+invisible geometry is: buildings and park furniture behind the Parkside woods, the rear sides of stands. The new overlay
 counters (`wdist` and `offcorridor`, plus `top`) measure it per position on the phone or in the next CI WebGL build.
 
 **Estimate today**: world triangles are 15-35% of the frame; of those, perhaps a third is behind the tree line or
@@ -101,7 +101,7 @@ part is ~1-7k triangles) and are not on Low, where the owner measured 20-23 fps;
 costing something.
 
 **Plan (next round, measured first):**
-1. Read `offcorridor` / `top` / `wdist` at 6 Monza spots and 2 procedural circuits (next WebGL build + the phone).
+1. Read `offcorridor` / `top` / `wdist` at 6 Parkside spots and 2 procedural circuits (next WebGL build + the phone).
 2. *Tree-line occlusion in the sector sets*: add the woods (RealWorld `gEff` depth > 30 m, canopy height) and the
    stands' back walls as occluders in `SectorVisibility`'s horizon profiles (they are height fields seen from the
    track, like the terrain). Buildings and props behind a wood or a stand then drop out of the sector's set.

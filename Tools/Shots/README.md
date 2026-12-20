@@ -19,7 +19,7 @@ How it works:
 ## Use
 
 ```bash
-# defaults: Monza, 6 rivals, High, chase cam, the 6 Monza spots below, 1280x720, afternoon, dry
+# defaults: Parkside, 6 rivals, High, chase cam, the 6 Parkside spots below, 1280x720, afternoon, dry
 python3 Tools/Shots/shoot.py --out /tmp/shots
 
 # several cameras (one shot per spot per camera), other spots / quality / light
@@ -37,14 +37,14 @@ in whichever of `--track/--tod/--cam/--s` are not on the command line and adds i
 
 | preset | what | spots |
 |---|---|---|
-| `sun` | Monza afternoon, facing the sun (glare, flare, haze); the sun is 48 deg up, so the disc is above the chase frame | chase+cockpit, s 2620, 4411, 4881 |
-| `sun-evening` | Monza evening, straight into the low sun (13 deg): disc, lens flare and glare in frame | chase+cockpit, s 2910, 3210 |
+| `sun` | Parkside afternoon, facing the sun (glare, flare, haze); the sun is 48 deg up, so the disc is above the chase frame | chase+cockpit, s 2620, 4411, 4881 |
+| `sun-evening` | Parkside evening, straight into the low sun (13 deg): disc, lens flare and glare in frame | chase+cockpit, s 2910, 3210 |
 | `sparks` | plank sparks at 320 km/h on the main straight | chase+far, s 300, 320, 340, `kmh=320` |
 | `lod` | LOD sweep: chase every 15 m from 150 to 465 m; flip through the frames for popping trees / stands / boards | chase |
 
 The sun spots come from the Physics track tangents (150 m ahead, nearly straight runs) against the sun directions
 in `Sky.cs` (`SunAt`) and `WorldBuilder.cs` (afternoon `Euler(48, -35)`). Other circuits (Track tangent . sun):
-Spa afternoon s 1310 / 830, evening 2730; Suzuka afternoon 410 / 20, evening 3200 / 2080. Note: the sparks come
+Greenwood afternoon s 1310 / 830, evening 2730; Thunder Hills afternoon 410 / 20, evening 3200 / 2080. Note: the sparks come
 from `car.bottoming` (physics), which stays false while physics is frozen, so `sparks` shows them only once shot
 mode can force the plank down (a `DebugShots.cs` / `CarModel.cs` change, not in this tool).
 
@@ -56,7 +56,7 @@ Exit codes: 0 ok · 1 the game reported `SHOT_ERROR` or a shot timed out · 2 th
 exit code 2 the build predates `DebugShots.cs`; whatever is on screen is saved as `menu.png`.
 
 By hand in a desktop browser (no harness):
-`index.html?shot=1&track=Monza&cars=6&quality=High&cam=chase,tv&s=300,850&w=1280&h=720&tod=afternoon`.
+`index.html?shot=1&track=Parkside&cars=6&quality=High&cam=chase,tv&s=300,850&w=1280&h=720&tod=afternoon`.
 Without `ack=1` each frame holds for `hold` seconds (default 1.5). Watch the tab title.
 
 ## URL parameters (DebugShots.cs)
@@ -64,7 +64,7 @@ Without `ack=1` each frame holds for `hold` seconds (default 1.5). Watch the tab
 | param | values | default |
 |---|---|---|
 | `shot` | `1` turns shot mode on | off |
-| `track` | circuit name or id (`Monza`, `Spa`, `Monaco`, …) | Monza |
+| `track` | circuit name or id (`Parkside`, `Greenwood`, `Marina`, …) | Parkside |
 | `cars` | rivals placed around the player, 0-21 | 6 |
 | `quality` | `Low`, `Medium`, `High`, `Auto` | High |
 | `cam` | list of `chase`, `far`, `cockpit`, `halo`, `tv` | chase |
@@ -86,24 +86,24 @@ Lists accept `,` `|` or `;`. Rival slots (m ahead, m sideways from the racing li
 −32, +105, +135, +170, −55, then every 40 m further ahead. The chase and cockpit cameras see the cars ahead,
 and the TV cameras also catch the ones behind.
 
-## Monza spots (checked against the game's track: length 5791 m)
+## Parkside spots (checked against the game's track: length 5791 m)
 
 These come from `Circuit.cs` (corner notes, `realCorners`) and from the curvature and racing-line speed of
-`Circuits.Monza.Build()` (F1 class), dumped with the Physics sources. The spots are corner entries, so that the
+`Circuits.Parkside.Build()` (F1 class), dumped with the Physics sources. The spots are corner entries, so that the
 chase camera looks into the bend.
 
 | s (m) | spot | what the track data says |
 |---|---|---|
 | 300 | main straight | straight, ~316 km/h |
-| 850 | Rettifilo entry | braking from 325 km/h at ~800 m; chicane apexes 912 / 960 m (R 40 m) |
-| 1450 | Curva Grande | long right-hander from 1250 to 1780 m (R 200-370 m), ~278 km/h |
-| 2500 | Lesmo 1 | turn-in at ~2450 m, apex ~2540 m (R 78 m), ~156 km/h |
-| 3920 | Ascari | braking from ~3840 m; left kink at 3936 m, then 3984-4130 m |
-| 5150 | Parabolica | turn-in at ~5040 m, tightest at 5137-5233 m (R 84 m), exits by ~5450 m |
+| 850 | the first chicane entry | braking from 325 km/h at ~800 m; chicane apexes 912 / 960 m (R 40 m) |
+| 1450 | the long first right | long right-hander from 1250 to 1780 m (R 200-370 m), ~278 km/h |
+| 2500 | the first park right | turn-in at ~2450 m, apex ~2540 m (R 78 m), ~156 km/h |
+| 3920 | the fast chicane | braking from ~3840 m; left kink at 3936 m, then 3984-4130 m |
+| 5150 | the long last right | turn-in at ~5040 m, tightest at 5137-5233 m (R 84 m), exits by ~5450 m |
 
-The first suggestions (Rettifilo ~900, Curva Grande ~1700, Lesmo 1 ~2600, Ascari ~4300, Parabolica ~5300) fall
-at or past the apex in this track model, and 4300 m is already on the straight after Ascari. Use them through
-`--s` if you want exit views. Roggia (2112-2160 m) and Lesmo 2 (2832-2880 m) are also good spots.
+The first suggestions (the first chicane ~900, the long first right ~1700, the first park right ~2600, the fast chicane ~4300, the long last right ~5300) fall
+at or past the apex in this track model, and 4300 m is already on the straight after the fast chicane. Use them through
+`--s` if you want exit views. the second chicane (2112-2160 m) and the second park right (2832-2880 m) are also good spots.
 
 ## Scenery fill spots (Tools/Scenery, Resources/MapEdits/Auto)
 
@@ -128,7 +128,7 @@ python3 Tools/Shots/shoot.py --out /tmp/fill0 --track silverstone --cam chase,tv
 | spielberg | 770,850,1490,1890 | right (all) |
 | spa | 210 (farms and woods further out: `--cam tv`) | right |
 
-Monza (real map data) and Monaco (street circuit) get no fill.
+Parkside (real map data) and Marina (street circuit) get no fill.
 
 ## Server notes
 
