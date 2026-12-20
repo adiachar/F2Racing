@@ -68,7 +68,7 @@ eq("chat hindi", cc("abe chutiya"), ["abe *******", true]);
 eq("chat spelled", cc("f u c k you"), ["* * * * you", true]);
 eq("chat dotted", cc("f.u.c.k"), ["*.*.*.*", true]);
 eq("chat initials ok", cc("G G W P"), ["G G W P", false]);
-eq("chat lauda masked (a Hindi swear word too)", cc("Niki Lauda style"), ["Niki ***** style", true]);
+eq("chat lauda masked (a Hindi swear word too)", cc("Rahul Lauda style"), ["Rahul ***** style", true]);
 eq("chat therapist ok", cc("my therapist"), ["my therapist", false]);
 eq("chat tidy", cc("  hi \n\t there  "), ["hi there", false]);
 eq("chat rtl", cc("ab" + String.fromCharCode(0x202e) + "cd"), ["ab cd", false]);

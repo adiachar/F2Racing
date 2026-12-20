@@ -39,6 +39,24 @@ Both accounts read this file before starting work and add a short dated line whe
 
 - 2026-11-21 gfx -> lead, PRIORITY from Adi ("no, I want this driver"): replace the People2 "Driver" body with the pack driver `Art/People3/driver_01` (driver_02 = a second build, optional). It is already rigged with Mixamo bone names (A-pose), so it can go through build_rigged / scaled_src like the Mixamo crew instead of the rigid-part tomkart path; tint mask in `driver_01_tint.png` (white = team colour, 128 = accent); keep the 3 LODs (~4k / 1.5k / 0.5k) and the cockpit / walk-to-car uses. I can't rebuild people2.bytes here (the Sketchfab gear sources aren't in the repo).
 
+## NAMES RULE (Adi, Dec 20): use only the names players see
+Never write a real track, corner, driver, team or car name anywhere: code, comments, docs, tools, commit messages, assets. Use the game's names below. Real names are being cleared lane by lane (Play Store lane, branch claude/project-thread-dpnula, steps 1-4).
+
+| hidden id today (step 4 will rename it) | code name (Circuits.X) | name players see | real place (do not write it) |
+|---|---|---|---|
+| `monaco` | `Marina` | Marina | |
+| `spa` | `Greenwood` | Greenwood | |
+| `monza` | `Parkside` | Parkside | |
+| `silverstone` | `Airfield` | Airfield | |
+| `suzuka` | `ThunderHills` | Thunder Hills | |
+| `austin` | `RedHill` | Red Hill | |
+| `budapest` | `GoldValley` | Gold Valley | |
+| `catalunya` | `RedSun` | Red Sun | |
+| `spielberg` | `AlpineRing` | Alpine Ring | |
+| `zandvoort` | `SandDunes` | Sand Dunes | |
+
+Until step 4 lands, the lowercase ids (and the files named after them: `World/<Id>.bytes`, `Guide/<id>.bytes`, `Commentary/track_<id>.bytes`) stay as they are; step 4 moves them to the new names with a save migration, and this table then says so.
+
 ## Done log
 - 2026-12-22 Tracks and road lane (`claude/redhill-tower`, waiting for Adi's OK): **Red Hill observation tower stood on the main straight** (Adi's screenshot). After the Dec 18 lap trim its spot (EnvMark.s) fell on another leg and the step-out guard gave up after 64 m: Environment now moves a landmark still on the track to the nearest free ground round its spot (Adi: just slightly off the track). Built once at load, zero frame cost.
 - Dec 20 (Race HUD lane): running order and floating name tags show surnames only ("PAREDES"), per Adi; cached per driver, zero per-frame cost.

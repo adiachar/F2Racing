@@ -4,7 +4,7 @@ performance is never compromised; every UI test build is measured here before it
 
 Profile: the WebGL build at Low graphics, 1280x576, with the page's CPU slowed x4 (Chrome's CPU throttling; checked:
 the game's own CPU time rises x4.3), so the script and UI times are about what a low-end phone CPU spends. It opens
-the menu pages (DebugShots menu=...) and a race with the HUD (Monza, 21 rivals) with stats=1, and reads the PERF_STATS
+the menu pages (DebugShots menu=...) and a race with the HUD (Parkside, 21 rivals) with stats=1, and reads the PERF_STATS
 lines (PerfStats.cs): UI time (the game's OnGUI: menus or race HUD), scripts' Update, draw calls, texture / mesh
 memory, the managed heap and the GC count. The GPU frame rate is not measurable here (software GPU); draws and
 memory are exact, the times vary by a few tenths of a ms between runs (run twice, or use --runs 2).
@@ -21,7 +21,7 @@ RUNS = [  # name, extra shoot.py arguments
     ("Driver page", ["--param", "menu=driver"]),
     ("Career hub", ["--param", "menu=season", "sub=hub"]),
     ("Multiplayer hub", ["--param", "menu=mp", "mpscreen=hub"]),
-    ("Race + HUD", ["--track", "Monza", "--cars", "21", "--s", "300,1450,3000", "--cam", "chase", "--param", "hud=1"]),
+    ("Race + HUD", ["--track", "Parkside", "--cars", "21", "--s", "300,1450,3000", "--cam", "chase", "--param", "hud=1"]),
 ]
 NUM = {"ui": r" hud=([\d.]+)", "scripts": r"update=([\d.]+)", "draws": r"gpu draws=(\d+)", "setpass": r"setpass=(\d+)",
        "tex": r"tex=([\d.]+)MB", "mesh": r"mesh=([\d.]+)MB", "heap": r"heap=([\d.]+)", "gcs": r"gcs=(\d+)"}

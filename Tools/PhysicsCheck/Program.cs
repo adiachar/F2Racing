@@ -1430,7 +1430,7 @@ if (args.Length > 0 && args[0] == "liftslide")
     // grip, as the game) or the wheel itself held (WH=1). Prints a trace (TR=1) or a summary per corner and class.
     // Variants: DIFF=0 no differential yaw moment, SSG slideSideGrip, HEAT=0 no tyre temperature grip change,
     // RELAX=0 no tyre relaxation.
-    var corners = new (string name, double R, double kmh)[] { ("Spa Blanchimont", 183, 240), ("Spa Pouhon", 111, 177), ("Suzuka Dunlop", 91, 155), ("Suzuka Spoon", 64, 123), ("Suzuka 130R", 153, 216) };
+    var corners = new (string name, double R, double kmh)[] { ("fast left kink", 183, 240), ("fast double left", 111, 177), ("climbing left", 91, 155), ("double-apex left", 64, 123), ("flat-out left", 153, 216) };
     if (Environment.GetEnvironmentVariable("CORNER") is string cn) { var q = cn.Split(','); corners = new[] { ("Custom", double.Parse(q[0], CultureInfo.InvariantCulture), double.Parse(q[1], CultureInfo.InvariantCulture)) }; }
     double gasT = double.Parse(Environment.GetEnvironmentVariable("GAS") ?? "0.6", CultureInfo.InvariantCulture);
     string liftTo = Environment.GetEnvironmentVariable("LIFT") ?? "steady";
@@ -2387,7 +2387,7 @@ if (args.Length > 0 && args[0] == "crests")
 
 if (args.Length > 0 && args[0] == "kerbs")
 {
-    var prof = FormulaSim.Circuits.Suzuka.Build(); int pi = Array.FindIndex(prof.raiseL, r => r >= 1);
+    var prof = FormulaSim.Circuits.ThunderHills.Build(); int pi = Array.FindIndex(prof.raiseL, r => r >= 1);
     Console.WriteLine($"lift across a raised kerb (left, full height), m from the road edge: " + string.Join(" ", new[] { -0.2, 0, 0.35, 0.7, 1.05, 1.4, 1.5 }.Select(u => $"{u:F2}:{prof.KerbLift(pi, prof.HalfWidth(pi) + u) * 100:F1}cm")));
     { // the car on it: the most steady cornering g at 150 km/h in a right-hander, the left (outside) tyres on a kerb lifted 0 / 2.5 / 5 cm
         var parts = new List<string>();
@@ -2944,7 +2944,7 @@ if (args.Length > 0 && args[0] == "lab")
     }
     // 4) a flying lap and a 25-lap stint at Greenwood by the trained AI, against the ideal speed profile
     {
-        var t = FormulaSim.Circuits.Spa.Build(); var line = RacingLine.Compute(t, new CarConfig());
+        var t = FormulaSim.Circuits.Greenwood.Build(); var line = RacingLine.Compute(t, new CarConfig());
         var ace = new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 };
         var d = new AiDriver(t, line, new CarConfig(), ace, AiTuning.For(2));
         d.Place(t.N - 30, line.off[t.N - 30]);
@@ -2970,8 +2970,8 @@ if (args.Length > 0 && args[0] == "lab")
     // 5) Marina corner speeds: real, coarse outline as published, outline with fitted corner shapes
     using (var w = new StreamWriter(Path.Combine(labDir, "corners.csv")))
     {
-        var def = FormulaSim.Circuits.Monaco; var real = def.realCorners;
-        string[] names = { "Ste Devote", "Massenet", "Casino", "Mirabeau", "Hairpin", "L. Mirabeau", "Portier", "Chicane", "Tabac", "Pool 1", "Pool 2", "Rascasse", "Noghes" };
+        var def = FormulaSim.Circuits.Marina; var real = def.realCorners;
+        string[] names = { "T1", "T3", "T4", "T5", "T6", "T7", "T8", "T10", "T12", "T13", "T14", "T15", "T18" };
         var raw = Track.FromLonLat(def.lonlat, def.width, def.startAt, def.elev); var fit = def.Build();
         var lr = RacingLine.Compute(raw, new CarConfig(), 1.3, 0.97, 0.95); var lf = RacingLine.Compute(fit, new CarConfig(), 1.3, 0.97, 0.95);
         double Min(Track t, RacingLine l, double s0) { double mn = 1e9; for (int i = 0; i < t.N; i++) if (Math.Abs(t.pts[i].s - s0) < 45) mn = Math.Min(mn, l.speed[i]); return mn * 3.6; }
@@ -3580,7 +3580,7 @@ if (args.Length > 1 && args[0] == "race" && args[1] == "strat")
             foreach (var d in ds) { if (steps % 4 == 1) WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); d.car.Step(d.LastInput, H); }
             time += H;
         }
-        Console.WriteLine($"Spa {laps} laps driven ({time:F0} s in {sw.Elapsed.TotalSeconds:F0} s):");
+        Console.WriteLine($"Greenwood {laps} laps driven ({time:F0} s in {sw.Elapsed.TotalSeconds:F0} s):");
         for (int k = 0; k < n; k++) Console.WriteLine($"  {ds[k].who.name,-13} plan {plan0[k],-22} stops: {string.Join(" ", log[k])}  wear at the flag {Math.Max(ds[k].car.wearF, ds[k].car.wearR) * 100:F0}%");
     }
     return;
@@ -5154,7 +5154,7 @@ Console.WriteLine($"  worst {worstPos:E2} m at {worstAt}; {(worstPos < 1e-3 ? "M
         double peakF = bt.brakeTF, peakR = bt.brakeTR; for (int i = 0; i < 240 * 12; i++) bt.Step(new CarInput(0, 1, 0), H);
         var cold = new FormulaCar(F1() ) { vx = 200 / 3.6, gear = 6, brakeTF = 40, brakeTR = 40 }; double xc = cold.x; while (cold.vx > 0.3) cold.Step(new CarInput(0, 0, 1), H);
         var warm = new FormulaCar(F1()) { vx = 200 / 3.6, gear = 6 }; double xw = warm.x; while (warm.vx > 0.3) warm.Step(new CarInput(0, 0, 1), H);
-        Console.WriteLine($"  brakes: {t0:F0} C -> front {peakF:F0} C, rear {peakR:F0} C after 340->80 km/h (Brembo: ~1000 C), {bt.brakeTF:F0} C after 12 s flat out; 200-0 cold brakes {cold.x - xc:F0} m vs warm {warm.x - xw:F0} m");
+        Console.WriteLine($"  brakes: {t0:F0} C -> front {peakF:F0} C, rear {peakR:F0} C after 340->80 km/h (the brake maker: ~1000 C), {bt.brakeTF:F0} C after 12 s flat out; 200-0 cold brakes {cold.x - xc:F0} m vs warm {warm.x - xw:F0} m");
     }
     Console.WriteLine("F1 2026 car vs real figures:");
     Console.WriteLine($"  race start (70 kg fuel, TC Low): 0-100 {race.t100:F2}s (real 2026 W17 / MCL40: 2.8-2.9) | 0-200 {race.t200:F2}s (4.7-4.9) | 100-200 {race.t200 - race.t100:F2}s (2.0-2.1) | 0-300 {race.t300:F2}s (~9.9) | 200-300 {race.t300 - race.t200:F2}s (~5) | top {race.top:F0} km/h (344-347)");
@@ -5253,7 +5253,7 @@ Console.WriteLine($"  worst {worstPos:E2} m at {worstAt}; {(worstPos < 1e-3 ? "M
 }
 
 // real circuits
-foreach (var (nm, data, w) in new[] { ("Monaco", TrackData.Monaco, TrackData.MonacoWidth) }) // (the real Greenwood outline went with its layout, Dec 17)
+foreach (var (nm, data, w) in new[] { ("Marina", TrackData.Marina, TrackData.MarinaWidth) }) // (the real Greenwood outline went with its layout, Dec 17)
 {
     var t = Track.FromLonLat(data, w); double minR = double.MaxValue; var bb = t.Bounds();
     foreach (var p in t.pts) if (Math.Abs(p.curv) > 1e-6) minR = Math.Min(minR, 1 / Math.Abs(p.curv));
@@ -5278,7 +5278,7 @@ foreach (var (nm, data, w) in new[] { ("Monaco", TrackData.Monaco, TrackData.Mon
         }
         Console.WriteLine($"Racing line JS vs C# (default track, {rows.Length} pts): max offset diff {dOff:E2} m, position {dPos:E2} m, speed {dV:E2} m/s; {(dOff < 1e-6 && dPos < 1e-6 && dV < 1e-4 ? "MATCH" : "DIFFERENT")}");
     }
-    foreach (var (nm, t) in new[] { ("Test track", FormulaSim.Circuits.Test.Build()), ("Monaco", FormulaSim.Circuits.Monaco.Build()), ("Spa", FormulaSim.Circuits.Spa.Build()) })
+    foreach (var (nm, t) in new[] { ("Test track", FormulaSim.Circuits.Test.Build()), ("Marina", FormulaSim.Circuits.Marina.Build()), ("Greenwood", FormulaSim.Circuits.Greenwood.Build()) })
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var r = RacingLine.Compute(t, new CarConfig());

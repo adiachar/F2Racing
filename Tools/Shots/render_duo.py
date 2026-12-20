@@ -72,7 +72,7 @@ def frame(args):
                                 length_includes_head=True, color=COL[c], ec="white", lw=0.8, zorder=10))
     ax.set_xlim(cx - half, cx + half); ax.set_ylim(cy - half * 0.907, cy + half * 0.907)
     ax.set_aspect("equal", adjustable="box"); ax.set_xticks([]); ax.set_yticks([])
-    ax.text(0.02, 0.97, f"Catalunya (Red Sun) {os.environ.get('TAG', '')}  t {t:6.1f} s  lap {int(A[0]['lap'][i0])}", transform=ax.transAxes, color="white", fontsize=13, va="top", weight="bold")
+    ax.text(0.02, 0.97, f"Red Sun {os.environ.get('TAG', '')}  t {t:6.1f} s  lap {int(A[0]['lap'][i0])}", transform=ax.transAxes, color="white", fontsize=13, va="top", weight="bold")
     ax.text(0.02, 0.92, "trail: red = brake, green = throttle, grey = coasting   yellow = racing line", transform=ax.transAxes, color="#cccccc", fontsize=9, va="top")
     # scale bar 20 m
     sx, sy = cx - half * 0.9, cy - half * 0.95

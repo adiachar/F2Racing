@@ -6,7 +6,7 @@
 set -u
 Z=$1; O=$2; mkdir -p "$O"
 cd "$(dirname "$0")/../.."
-for T in Monza Spa; do
+for T in Parkside Greenwood; do
   timeout 1500 python3 Tools/Shots/shoot.py --build "$Z" --out "$O/$T" --track $T --cam chase,cockpit --s 300,2500 --quality High > "$O/$T.log" 2>&1 || echo "FAIL $T"
 done
 timeout 600 python3 Tools/Shots/shoot.py --build "$Z" --out "$O/menu" --menu > "$O/menu.log" 2>&1 || echo "FAIL menu"

@@ -41,13 +41,13 @@ CHROME = "/usr/bin/google-chrome"
 # command line and adds its --param values; anything given on the command line wins.
 PRESETS = {
     # Parkside afternoon, the runs that face the sun most (the first park right exit 2620, the fast chicane-the long last right 4411 / 4881)
-    "sun": {"track": "Monza", "tod": "afternoon", "cam": "chase,cockpit", "s": "2620,4411,4881"},
+    "sun": {"track": "Parkside", "tod": "afternoon", "cam": "chase,cockpit", "s": "2620,4411,4881"},
     # Parkside evening: the second park right - Serraglio run heads straight into the low sun (2910, 3210)
-    "sun-evening": {"track": "Monza", "tod": "evening", "cam": "chase,cockpit", "s": "2910,3210"},
+    "sun-evening": {"track": "Parkside", "tod": "evening", "cam": "chase,cockpit", "s": "2910,3210"},
     # plank sparks: 320 km/h on the main straight, chase and far (the far cam sees the floor from behind)
-    "sparks": {"track": "Monza", "cam": "chase,far", "s": "300,320,340", "param": ["kmh=320"]},
+    "sparks": {"track": "Parkside", "cam": "chase,far", "s": "300,320,340", "param": ["kmh=320"]},
     # LOD sweep: chase every 15 m down the main straight; flip through the frames for trees / stands / boards popping
-    "lod": {"track": "Monza", "cam": "chase", "s": ",".join(str(v) for v in range(150, 466, 15))},
+    "lod": {"track": "Parkside", "cam": "chase", "s": ",".join(str(v) for v in range(150, 466, 15))},
 }
 CHROME_ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist",
                "--autoplay-policy=no-user-gesture-required", "--mute-audio", "--disable-background-timer-throttling",
@@ -451,7 +451,7 @@ def main():
     ap.add_argument("--build", help="WebGL build folder or zip (default: download the latest release)")
     ap.add_argument("--cache", default="~/.cache/f2racing-shots", help="download cache")
     ap.add_argument("--out", default="shots_out", help="output folder (PNGs, contact_sheet.png, console.log, shots.json)")
-    ap.add_argument("--track", default="Monza")
+    ap.add_argument("--track", default="Parkside")
     ap.add_argument("--cars", type=int, default=6, help="rivals placed around the player (0-21)")
     ap.add_argument("--quality", default="High", choices=["Low", "Medium", "High", "Ultra", "Auto"])
     ap.add_argument("--cam", default="chase", help="comma list: chase, far, cockpit, halo, tv")
