@@ -834,6 +834,7 @@ namespace FormulaSim
         // straights were armed 2 km earlier, so a car that closed up after that point had no DRS for half a lap)
         public const double DrsMinRun = 400; public const int DrsMax = 8;
         public readonly int[] points, drsPoints;
+        public readonly bool[] drsWrap;   // per drsPoints: the detection of a zone over the timing line
         public readonly Track track;
         readonly double[] lastT, lastTD;
 
@@ -897,6 +898,11 @@ namespace FormulaSim
             }
             if (foundD.Count == 0) foundD.AddRange(found);
             foundD.Sort(); drsPoints = foundD.ToArray(); lastTD = new double[drsPoints.Length];
+            // detection points of zones that run over the timing line: they count on lap 1 too (Update, lapOne)
+            drsWrap = new bool[drsPoints.Length];
+            if (z != null && t.length > 0)
+                for (int k = 0; k < z.GetLength(0); k++)
+                    if (z[k, 2] > t.length) { int p = At(t, z[k, 0]); for (int j = 0; j < drsPoints.Length; j++) if (drsPoints[j] == p) drsWrap[j] = true; }
             Reset();
         }
 
@@ -937,7 +943,10 @@ namespace FormulaSim
         }
 
         // the car is at track point idx at time t. allowed = false: never armed now (lap 1, safety car / VSC, pit lane).
-        public void Update(FormulaCar car, int idx, double t, bool allowed)
+        public void Update(FormulaCar car, int idx, double t, bool allowed) => Update(car, idx, t, allowed, false);
+        // lapOne: the car is on lap 1 of a race (green, no safety car): a DRS car crossing the detection point of a zone
+        // that runs over the timing line is armed as from lap 2 (Adi, Dec 20: the start straight right after lap 1)
+        public void Update(FormulaCar car, int idx, double t, bool allowed, bool lapOne)
         {
             int N = track.N, prev = car.otIdx; car.otIdx = idx;
             if (idx < 0) { car.otArmed = false; return; }
@@ -953,9 +962,10 @@ namespace FormulaSim
                 double gap = t - last[k];
                 last[k] = t;
                 if (car.otRefill || double.IsNaN(car.otEnergy)) car.OtRefill();
-                car.otArmed = allowed && gap <= Window;   // NaN (nobody crossed yet) is not within the window
+                bool ok = allowed || (lapOne && drs && drsWrap[k]);
+                car.otArmed = ok && gap <= Window;   // NaN (nobody crossed yet) is not within the window
             }
-            if (!allowed) car.otArmed = false;
+            if (!allowed && !lapOne) car.otArmed = false;   // (lap 1: only a start-straight detection arms, above)
         }
     }
 

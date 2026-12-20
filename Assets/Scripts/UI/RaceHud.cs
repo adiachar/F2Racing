@@ -1079,8 +1079,9 @@ public partial class GameManager
         if (raceTime < otRace - 0.5) otRule.Reset(); // a restart
         otRace = raceTime;
         bool race = raceLaps > 0 && quali == null && (raceCtl == null || !raceCtl.NoOvertaking);
-        otRule.Update(car, pRun != null ? -1 : idx, simTime, race && pLap >= 2);
-        for (int i = 0; i < rivals.Count; i++) { var d = rivals[i]; otRule.Update(d.car, d.InPit ? -1 : d.idx, simTime, race && d.lap >= 2); }
+        // lap 1: the start straight's detection arms for lap 2 (DrsZones.cs, Dec 20)
+        otRule.Update(car, pRun != null ? -1 : idx, simTime, race && pLap >= 2, race && pLap == 1);
+        for (int i = 0; i < rivals.Count; i++) { var d = rivals[i]; otRule.Update(d.car, d.InPit ? -1 : d.idx, simTime, race && d.lap >= 2, race && d.lap == 1); }
         DrsTick(4 * H);
     }
     // Rookie / Challenger: DRS in a race (formation lap included), the wings open only while armed
