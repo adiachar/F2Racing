@@ -65,7 +65,7 @@
 //   pq       0: the pit garages' crews in the shared opaque queue (PitGarage.GroupDraws), to measure what their own saves
 //   occl     0: the people behind the pit garages' walls drawn anyway (PitGarage.Occluded), to measure what it saves
 //   canim    0: the pit garages' crews still, as before (PitGarage.CrewAnim: they move on the graphics chip), to measure it
-//   shero    story= only: 1 = the team-mate and the rival on the driver's hero mesh too (StoryFilms.CastHero), to compare
+//   shero    story= only: 1 = the team-mate and the rival on the driver's full hero mesh (StoryFilms.CastHero), not its lighter copy
 //   orbit    story= only: who:deg[:m], the camera round one of the cast (drv | mate | riv | teo), deg from his front
 //            (90 = his left side), m away (3), at chest height: front / side pictures of the people
 //   replay   list of times (s) into the race replay (GameManagerReplay.cs) of a made-up recording (every car along the

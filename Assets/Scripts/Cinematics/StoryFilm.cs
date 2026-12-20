@@ -72,8 +72,8 @@ public static class StoryFilms
     // shot builds (DebugShots orbit=who:deg[:m]): the camera on one of the cast instead (0 the player, 1 the team-mate,
     // 2 the rival, 3 Teo), deg round him from his front (90 = his left side), m away, at chest height; -1 = the film's own
     public static int ShotOrbitWho = -1; public static float ShotOrbitYaw, ShotOrbitDist = 3f;
-    // the team-mate and the rival on the driver model's hero mesh too (shot builds, DebugShots shero=1, to compare); off:
-    // its next level of detail (13k tris, the Home page's model all the same), no more triangles than their old bodies
+    // the team-mate and the rival on the driver model's full hero mesh too (shot builds, DebugShots shero=1, to compare);
+    // off: near, its lighter copy (People.LiteMesh: the Home page's driver, its logos and folds, on 16k of its 39k tris)
     public static bool CastHero;
     public const int ModeFilm = 0, ModeCards = 1, ModeOff = 2;
     public static readonly string[] ModeNames = { "Film", "Cards", "Off" };

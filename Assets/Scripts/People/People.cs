@@ -119,6 +119,7 @@ public static class People
         public Material[] mats1, mats2; // (one material / + the pack's hair-card material for meshes with a second sub-mesh)
         public Material[] matsH1, matsH2; // LOD 0 of a pack with a detail normal layer: per-pixel People2Hero (else null)
         public bool real, female; public string name = "";
+        public Mesh lite; public bool liteTried; // the pack driver's hero LOD, lighter (LiteMesh; null until a story scene asks)
     }
     internal sealed class ClipData { public string name; public float fps, len, stride; public int n; public bool loop; public Quaternion[] q; public Vector3[] p; }
     internal static Body[] bodies; internal static ClipData[] clips;
@@ -347,6 +348,45 @@ public static class People
         finally { Resources.UnloadAsset(ta); }
     }
 
+    // the story's other drivers' near mesh (FilmActor.noHero: the team-mate, the rival): the pack driver's hero LOD on
+    // 16.3k of its 38.6k triangles (Tools/People2/hero_lite.py, Resources/People2/driver_lite.bytes: 0.33 mm mean off its
+    // surface), every vertex one of the hero's own with its normal, tangent, uv, weights, regions and occlusion, so the
+    // same materials, logos, folds and capsule shadows as the Home page's driver. Built the first time a story scene asks
+    // (nothing at load, nothing in a race); null without the file, or if it is not this pack's (its vertex count)
+    internal static Mesh LiteMesh(Body B)
+    {
+        if (B.liteTried) return B.lite;
+        B.liteTried = true;
+        if (B.name != "Driver" || B.matsH1 == null || B.mesh == null || B.mesh.GetLength(1) < 4) return null;
+        var ta = Resources.Load<TextAsset>("People2/driver_lite"); if (ta == null) return null;
+        try
+        {
+            var src = B.mesh[0, 0];
+            var r = new System.IO.BinaryReader(new System.IO.MemoryStream(ta.bytes));
+            if (new string(r.ReadChars(4)) != "PLT1" || r.ReadInt32() != src.vertexCount || r.ReadInt32() < 1 || src.subMeshCount != 1) return null;
+            int nu = r.ReadInt32(), nt = r.ReadInt32();
+            var used = new int[nu]; for (int i = 0; i < nu; i++) used[i] = r.ReadUInt16();
+            var tri = new int[nt * 3]; for (int i = 0; i < tri.Length; i++) tri[i] = r.ReadUInt16();
+            var sp = src.vertices; var sn = src.normals; var st = src.tangents; var su = src.uv; var sc = src.colors32; var sw = src.boneWeights;
+            if (st.Length != sp.Length || sw.Length != sp.Length) return null;
+            var pos = new Vector3[nu]; var nrm = new Vector3[nu]; var tan = new Vector4[nu]; var uv = new Vector2[nu]; var col = new Color32[nu]; var bw = new BoneWeight[nu];
+            for (int i = 0; i < nu; i++)
+            {
+                int k = used[i]; if (k >= sp.Length) return null;
+                pos[i] = sp[k]; nrm[i] = sn[k]; tan[i] = st[k]; uv[i] = su[k]; col[i] = sc[k]; bw[i] = sw[k];
+            }
+            for (int i = 0; i < tri.Length; i++) if (tri[i] >= nu) return null;
+            var m = new Mesh { name = B.name + "_lite", hideFlags = HideFlags.DontUnloadUnusedAsset };
+            m.vertices = pos; m.normals = nrm; m.tangents = tan; m.uv = uv; m.colors32 = col; m.boneWeights = bw; m.bindposes = B.bind;
+            m.triangles = tri; m.bounds = src.bounds;
+            m.UploadMeshData(false);
+            B.lite = m;
+        }
+        catch (System.Exception e) { Debug.LogWarning("People2 lite: " + e.Message); }
+        finally { Resources.UnloadAsset(ta); }
+        return B.lite;
+    }
+
     // colour from the JPEG, tint amount from the PNG (as ModelLib.DecodeAtlas), GPU-compressed with mips
     // (v1 packs: alpha = tint amount; v2's encoding is half of it for the main colour, see People2.shader)
     static Texture2D DecodeAtlas(byte[] jpg, byte[] png, string name, bool v1)
@@ -548,7 +588,7 @@ public static class People
         public readonly GameObject go; public readonly Transform tr; public readonly Transform[] b = new Transform[NJ];
         readonly SkinnedMeshRenderer smr; readonly Body body; readonly MaterialPropertyBlock mpb = new MaterialPropertyBlock();
         readonly Vector4[] pal = new Vector4[NReg];
-        int gear = -1, lod = -1; bool shown = true; Material[] curMats;
+        int gear = -1, lod = -1; bool shown = true, lite; Material[] curMats;
         public float scale = 1f;
         // shot builds only (DebugShots audit=): every rig made while AuditOn, for Diagnostics/PoseAudit.cs
         public static bool AuditOn; public static readonly List<Rig> AuditList = new List<Rig>();
@@ -593,6 +633,14 @@ public static class People
             b[JPelvis].localPosition = new Vector3(lp.x, Mathf.Lerp(lp.y, rp.y, w), lp.z);
         }
         public void SetGear(int g) { if (g == gear) return; gear = g; int l = lod; lod = -1; SetLod(l); }
+        // the hero LOD as its lighter copy from now on (People.LiteMesh: a story scene's team-mate and rival, FilmActor);
+        // false if this body has none. Cheap once tried (no allocation)
+        public bool UseLite()
+        {
+            if (lite || body.liteTried && body.lite == null) return lite;
+            if (LiteMesh(body) != null) { lite = true; int l = lod; lod = -1; SetLod(l); }
+            return lite;
+        }
         public bool Real => body.real;
         // the LOD for a camera distance (m): realistic bodies 3 levels (~4k / 1.5k / 0.5k triangles), the old ones 2
         // (bodies with 4 LODs, the pack drivers: the full hero mesh within LodHero, then the three as the others)
@@ -607,7 +655,10 @@ public static class People
         public void SetLod(int l)
         {
             l = Mathf.Clamp(l, 0, body.mesh.GetLength(1) - 1); if (l == lod) return; lod = l;
-            var ms = body.mesh[GearRow(body, gear), l];
+            int row = GearRow(body, gear);
+            // (UseLite: the hero LOD's lighter copy, of the helmeted row only; the other rows their next level, as before)
+            if (lite && l == 0 && row != 0) l = 1;
+            var ms = lite && l == 0 ? body.lite : body.mesh[row, l];
             smr.sharedMesh = ms;
             if (body.mat != null)
             {
