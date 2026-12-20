@@ -60,10 +60,13 @@ public static class PlayerThrottle
     // Easy driving's braking for a rival ahead in the player's lane (GameManagerSettings.AssistTraffic): gap = track
     // distance to him (m, centre to centre), vRel = how fast the player closes (m/s). Old = before Dec 20: it stopped the
     // closing 13 m behind and lifted from ~20 m, so the car held a fixed gap and never got into the slipstream (Adi, Dec
-    // 20: "it is maintaining a fixed pace behind the rival car"). New: only a real crash coming counts: the deceleration
-    // needed to stop closing 1.5 m behind his gearbox (5.5 m car), braking only past 6 m/s^2 (a lift or light brake
-    // would not do), full at 25 m/s^2. PhysicsCheck 'tow': close following, the tow, his sudden stop, no contact.
-    public static double TG = 9, TR = 0.3, T0 = 2, T1 = 12, TL = 4, TB = 10, TK = 15;
+    // 20: "it is maintaining a fixed pace behind the rival car"). New: full gas into his slipstream; the gas
+    // goes only when the deceleration needed to stop closing ~4.5 m behind his gearbox (TG 10 m centre to centre, plus
+    // 0.3 s of closing) passes what a lift gives (his drag, ~1 g at 230 km/h: TD v^2), and the brakes come in from there
+    // to full at +10 m/s^2; within 4 m of that point, a lift. Closer than 24 m and he brakes: matched at once (TK). TG..TD
+    // are fields only so PhysicsCheck 'tow' can try others (the game never changes them). 'tow': closing at 12.5 m
+    // 1-2 -> 14-16 km/h at 230 km/h, his full stop from 230 km/h: no contact.
+    public static double TG = 10, TR = 0.3, T0 = 2, T1 = 12, TL = 4, TB = 14, TK = 12, TD = 0.0015;
     // decel: how hard he is braking now (m/s^2, + = slowing): close behind, his brake lights are the cue (a driver brakes
     // as the car ahead does, before the gap closes), so a sudden stop from 230 km/h is matched at once.
     public static float TrafficBrake(double gap, double vRel, double v, bool old, double decel = 0)
@@ -79,7 +82,9 @@ public static class PlayerThrottle
         if (vRel > 0.5)
         {
             double room = gap - TG - vRel * TR;
-            b = room > 0.3 ? (vRel * vRel / (2 * room) - T0) * (1 / (T1 - T0)) : 1;
+            // a lift alone slows the car by its drag, about 1 g at 230 km/h (v^2): only a need past that takes the gas away
+            double t0 = TD * v * v; if (t0 < T0) t0 = T0;
+            b = room > 0.3 ? (vRel * vRel / (2 * room) - t0) * (1 / (T1 - T0)) : 1;
             if (room < TL && b < 0.06) b = 0.06;   // close behind and still closing: lift (no more gas), the tow carries the car
         }
         if (decel > 3 && gap < TG + TB) { double m = decel * (1 / TK); if (m > b) b = m; }

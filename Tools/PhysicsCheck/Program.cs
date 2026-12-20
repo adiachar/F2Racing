@@ -926,12 +926,13 @@ if (args.Length > 0 && args[0] == "tow")
     // old and new) with the game's brake pedal ramp and gas lift, the game's slipstream (UpdateTow). Then the rival brakes
     // hard: no contact allowed (gap under 5.5 m, nose to gearbox).
     bool okAll = true;
-    PlayerThrottle.TG = double.Parse(Environment.GetEnvironmentVariable("TG") ?? "9", CultureInfo.InvariantCulture);
+    PlayerThrottle.TG = double.Parse(Environment.GetEnvironmentVariable("TG") ?? "10", CultureInfo.InvariantCulture);
     PlayerThrottle.TR = double.Parse(Environment.GetEnvironmentVariable("TR") ?? "0.3", CultureInfo.InvariantCulture);
     PlayerThrottle.T0 = double.Parse(Environment.GetEnvironmentVariable("T0") ?? "2", CultureInfo.InvariantCulture);
     PlayerThrottle.T1 = double.Parse(Environment.GetEnvironmentVariable("T1") ?? "12", CultureInfo.InvariantCulture);
-    PlayerThrottle.TK = double.Parse(Environment.GetEnvironmentVariable("TK") ?? "15", CultureInfo.InvariantCulture);
-    PlayerThrottle.TB = double.Parse(Environment.GetEnvironmentVariable("TB") ?? "10", CultureInfo.InvariantCulture);
+    PlayerThrottle.TK = double.Parse(Environment.GetEnvironmentVariable("TK") ?? "12", CultureInfo.InvariantCulture);
+    PlayerThrottle.TD = double.Parse(Environment.GetEnvironmentVariable("TD") ?? "0.0015", CultureInfo.InvariantCulture);
+    PlayerThrottle.TB = double.Parse(Environment.GetEnvironmentVariable("TB") ?? "14", CultureInfo.InvariantCulture);
     PlayerThrottle.TL = double.Parse(Environment.GetEnvironmentVariable("TL") ?? "4", CultureInfo.InvariantCulture);
     foreach (int cls in new[] { 0, 1, 2 })
     foreach (bool old in new[] { true, false })
@@ -941,7 +942,7 @@ if (args.Length > 0 && args[0] == "tow")
         var lead = new FormulaCar(Cfg()) { vx = vL / 3.6, x = 40 }; lead.standingStart = false;
         var me = new FormulaCar(Cfg()) { vx = vL / 3.6 }; me.standingStart = false;
         foreach (var car in new[] { lead, me }) { car.gear = 1; while (car.gear < car.cfg.gearTopSpeeds.Length && car.vx * 3.6 > car.cfg.gearTopSpeeds[car.gear - 1] * 0.92) car.gear++; }
-        double t = 0, minGap = 99, inTow = 0, pb = 0, pg = 1, frame = 0, lbk = 0, closest = 99, at12 = double.NaN; float tb = 0;
+        double t = 0, minGap = 99, inTow = 0, pb = 0, pg = 1, frame = 0, lbk = 0, closest = 99, at12 = double.NaN, gFar = 0, nFar = 0, gMid = 0, nMid = 0; float tb = 0;
         while (t < 14)
         {
             double gap = lead.x - me.x; minGap = Math.Min(minGap, gap);
@@ -960,6 +961,7 @@ if (args.Length > 0 && args[0] == "tow")
                 else pb = tb > pb ? Math.Min(tb, pb + 8 * dt) : Math.Max(tb, pb - 12 * dt);
             }
             if (gap < 20 && gap > 5.5) inTow += H;
+            if (t < brakeAt) { if (gap > 15) { gFar += pg; nFar++; } else if (gap > 11) { gMid += pg; nMid++; } }
             bool lbrk = t >= brakeAt && lead.vx > 100 / 3.6;
             lbk = lbrk ? Math.Min(lb, lbk + 8 * H) : 0;
             double lthr = lbrk ? 0 : Math.Clamp((vL / 3.6 - lead.vx) * 0.5 + 0.6, 0, 1);
@@ -968,7 +970,7 @@ if (args.Length > 0 && args[0] == "tow")
             t += H;
         }
         bool crash = minGap < 5.5; if (crash && !old) okAll = false;
-        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {(old ? "old" : "new")} rival {vL:F0} km/h{(brakeAt < 50 ? $", brakes {lb:F1} at {brakeAt:F0} s" : "            ")}: closest before {closest:F1} m, closing at 12.5 m {at12:F1} km/h, in the tow (<20 m) {inTow:F1} s, min gap {minGap:F1} m{(crash ? " CONTACT" : "")}");
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {(old ? "old" : "new")} rival {vL:F0} km/h{(brakeAt < 50 ? $", brakes {lb:F1} at {brakeAt:F0} s" : "            ")}: closest before {closest:F1} m, closing at 12.5 m {at12:F1} km/h, gas at 15-60 m {(nFar > 0 ? gFar / nFar * 100 : double.NaN):F0} %, at 11-15 m {(nMid > 0 ? gMid / nMid * 100 : double.NaN):F0} %, in the tow (<20 m) {inTow:F1} s, min gap {minGap:F1} m{(crash ? " CONTACT" : "")}");
     }
     Console.WriteLine(okAll ? "tow: PASS (new: no contact)" : "tow: FAIL (new: contact)");
     return;
