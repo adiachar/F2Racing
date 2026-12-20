@@ -72,7 +72,7 @@ public static class StoryFilms
     // shot builds (DebugShots orbit=who:deg[:m]): the camera on one of the cast instead (0 the player, 1 the team-mate,
     // 2 the rival, 3 Teo), deg round him from his front (90 = his left side), m away, at chest height; -1 = the film's own
     public static int ShotOrbitWho = -1; public static float ShotOrbitYaw, ShotOrbitDist = 3f;
-    // the team-mate and the rival on the driver model's full hero mesh too (shot builds, DebugShots shero=1, to compare);
+    // the team-mate, the rival and Teo on the driver model's full hero mesh too (shot builds, DebugShots shero=1, to compare);
     // off: near, its lighter copy (People.LiteMesh: the Home page's driver, its logos and folds, on 16k of its 39k tris)
     public static bool CastHero;
     public const int ModeFilm = 0, ModeCards = 1, ModeOff = 2;
@@ -741,7 +741,7 @@ public partial class GameManager
             if (People.DriverBody >= 0)
             {
                 var d = Person(People.DriverBody, People.GHelmet, "StoryTeo", 1f, true);
-                if (d != null) { d.rig.DressDriver(teo, TeoHelmet); d.lodK = 0.6f; d.radius = 0.32f; }
+                if (d != null) { d.rig.DressDriver(teo, TeoHelmet); d.lodK = 0.6f; d.radius = 0.32f; d.noHero = !StoryFilms.CastHero; } // (near: the hero mesh's lighter copy, as the team-mate and the rival)
                 return d;
             }
             int body = People.CrewBodyOf(4207, 0f, true);
