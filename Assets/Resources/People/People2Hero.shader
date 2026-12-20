@@ -45,16 +45,31 @@ Shader "F2/People2Hero"
             float4 _Pal[24];
             #include "People2Helm.cginc"
             float4 _F2Caps[36]; float _F2CapN;   // (PeopleCapsules.cs: the hero drivers' helmet / torso / arm capsules; 0 in a race)
+            float4 _F2CapG[3];                   // (each driver's six in one sphere: centre, radius)
 
             // the key light past the capsules: per capsule the closest approach of the ray from p towards the light to its
             // axis, lit when it passes outside the radius, a penumbra widening with the distance to the caster (a soft
-            // box), only casters on the light's side (a lit surface is never shadowed by its own convex capsule)
+            // box), only casters on the light's side (a lit surface is never shadowed by its own convex capsule).
+            // With more than one driver (a story scene, the podium) a driver whose sphere the ray passes clear of, penumbra
+            // and all, is skipped whole: exactly the same light (each of its capsules would give 1), a third of the work
             float F2Capsules(float3 p, float3 L)
             {
                 float vis = 1.0;
                 int n = (int)(_F2CapN + 0.5);
-                for (int k = 0; k < 18; k++)
+                for (int g = 0; g < 3; g++)
                 {
+                    if (g * 6 >= n) break;
+                    if (n > 6)
+                    {
+                        float4 G = _F2CapG[g];
+                        float3 pc = G.xyz - p; float tc = dot(pc, L);
+                        float3 dv = pc - L * max(tc, 0.0);
+                        float lim = G.w + 0.02 + 0.22 * max(tc + G.w, 0.0);
+                        if (tc + G.w <= 0.0 || dot(dv, dv) >= lim * lim) continue;
+                    }
+                    for (int j = 0; j < 6; j++)
+                    {
+                    int k = g * 6 + j;
                     if (k >= n) break;
                     float4 ca = _F2Caps[k * 2], cb = _F2Caps[k * 2 + 1];
                     float3 ba = cb.xyz - ca.xyz, pa = p - ca.xyz;
@@ -66,6 +81,7 @@ Shader "F2/People2Hero"
                     float w = 0.02 + 0.22 * max(t, 0.0);
                     float o = 1.0 - smoothstep(ca.w - w, ca.w + w, d);
                     vis *= 1.0 - o * saturate(t * 12.0) * cb.w;   // (cb.w: the caster's strength)
+                    }
                 }
                 return vis;
             }

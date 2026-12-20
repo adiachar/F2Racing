@@ -8,6 +8,8 @@
 // character shadows in games (The Last of Us, Unreal's capsule shadows), cut down to the key light only.
 // Cost: once a frame after the poses (LateUpdate), at most MaxHeroes x 6 capsules written into one global array, no
 // allocation; races have no hero driver (count 0: the shader's loop does not run). Not used with Ultra's real shadows.
+// With two or three drivers (a story scene, the podium) each one's six sit in a sphere: a pixel whose light ray passes
+// clear of it skips them (the same light exactly, a third of the loop).
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -15,9 +17,10 @@ using UnityEngine;
 public sealed class PeopleCapsules : MonoBehaviour
 {
     public const int PerHero = 6, MaxHeroes = 3, Max = PerHero * MaxHeroes;
-    static readonly int idCaps = Shader.PropertyToID("_F2Caps"), idN = Shader.PropertyToID("_F2CapN");
+    static readonly int idCaps = Shader.PropertyToID("_F2Caps"), idN = Shader.PropertyToID("_F2CapN"), idG = Shader.PropertyToID("_F2CapG");
     static readonly List<People.Rig> heroes = new List<People.Rig>(MaxHeroes + 1);
     static readonly Vector4[] caps = new Vector4[Max * 2]; // per capsule: (a.xyz, radius), (b.xyz, strength); a sphere has a == b
+    static readonly Vector4[] grp = new Vector4[MaxHeroes]; // per driver: one sphere round his six (centre, radius), so a pixel whose light ray passes clear of it skips them (People2Hero)
     static PeopleCapsules inst;
     static bool cleared = true;
 
@@ -42,7 +45,7 @@ public sealed class PeopleCapsules : MonoBehaviour
             var r = heroes[i];
             if (r == null || r.go == null) { heroes.RemoveAt(i); continue; }
             if (!r.go.activeInHierarchy || n + PerHero > Max) continue;
-            Transform[] b = r.b;
+            Transform[] b = r.b; int n0 = n;
             float s = r.tr.lossyScale.x;
             Transform head = b[People.JHead];
             Vector3 hc = head.position + head.up * (0.085f * s);                       // (the helmet's centre: ~8.5 cm above the skull joint)
@@ -53,9 +56,17 @@ public sealed class PeopleCapsules : MonoBehaviour
             Put(ref n, b[People.JLoL].position, b[People.JHandL].position, 0.043f * s, 0.8f);
             Put(ref n, b[People.JUpR].position, b[People.JLoR].position, 0.050f * s, 0.8f);
             Put(ref n, b[People.JLoR].position, b[People.JHandR].position, 0.043f * s, 0.8f);
+            Vector3 gc = chest; float gr = 0f;
+            for (int k = n0; k < n; k++)
+            {
+                Vector4 ca = caps[k * 2], cb = caps[k * 2 + 1];
+                gr = Mathf.Max(gr, Mathf.Max(Vector3.Distance(gc, ca), Vector3.Distance(gc, cb)) + ca.w);
+            }
+            grp[n0 / PerHero] = new Vector4(gc.x, gc.y, gc.z, gr + 0.01f);
         }
         if (n == 0 && cleared) return;
         Shader.SetGlobalVectorArray(idCaps, caps);
+        Shader.SetGlobalVectorArray(idG, grp);
         Shader.SetGlobalFloat(idN, n);
         cleared = n == 0;
     }
