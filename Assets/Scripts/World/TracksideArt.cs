@@ -639,6 +639,7 @@ public static class TracksideArt
     // drawn in the old 16 x 32 seat units as floats, so edges are twice as fine; an empty seat is a moulded plastic shell
     // (a lit rounded back rim, the shaded seat pan, a dark gap under the back). Only mid-sized contrasts.
     static float Cov(float d, float w) => Mathf.Clamp01(0.5f - d / w); // signed distance (seat units) -> coverage, w wide
+    static float Smooth(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3f - 2f * t); }
     static Color32 Over(Color32 a, Color32 b, float t) { if (t <= 0f) return a; if (t >= 1f) return b; return new Color32(B(a.r + (b.r - a.r) * t), B(a.g + (b.g - a.g) * t), B(a.b + (b.b - a.b) * t), 255); }
     // Resources/Textures/crowd_people: PNG RGBA 1024 x 128, two rows of 32 x 64 cells (top: arms down, bottom: arms up);
     // null (painted people) if missing or NoPackCrowd
@@ -697,31 +698,45 @@ public static class TracksideArt
                 Color32 c = Mul(seatCol, Mathf.Lerp(0.8f, shell, edge));
                 c = Over(c, Mul(seatCol, 0.45f), Cov(ly - 4f, px1));                      // dark gap at the foot
                 bool person = false;
+                if (ppl != null)
+                {
+                    // Adi (Dec 20: the seated fans looked like flat pasted photos): the seat back ends at ~0.66 m with
+                    // rounded corners, below the shoulders, so each fan sits in a seat; above it the dark space towards
+                    // the row behind (untinted, alpha 0), so the edge of the row in front blends into shadow, not a shelf
+                    float ex = Mathf.Max(0f, Mathf.Abs(lx - 8f) - 4.5f), gap = Cov(21f - ex * ex * 0.35f - ly, px1);
+                    if (gap > 0f) { c = Over(c, Mul(new Color32(46, 45, 50, 255), 0.85f + 0.15f * Smooth(21f, 32f, ly)), gap); person = gap > 0.5f; }
+                }
                 if (ppl != null && Hash(seat, band, 21) < fill[band])
                 {
                     // photo people (Adi's asset pack: Rocketbox renders, Tools/Photo/pack_crowd.py): one 32 x 64 sprite per
                     // seat, arms up now and then (more in the red band); the seat shows around it
                     bool up = nUp > 0 && Hash(seat, band, 30) < (band == 1 ? 0.22f : 0.12f);
                     int n = up ? nUp : nDown, k = (int)(Hash(seat, band, 22) * n) % n;
-                    int sx = k * PCW + x % CW, sy = (up ? 0 : PCH) + y % CH; // PNG rows bottom-up: the top row (arms down) is y 64..127
+                    // (Dec 20) each fan a little off the seat's centre and slouched by up to 3 texels, so the rows are
+                    // no grid; lit from above: the lower body in the shade of the row in front (x0.6 at the lap)
+                    int jx = (int)(Hash(seat, band, 33) * 5f) - 2, jy = (int)(Hash(seat, band, 34) * 4f);
+                    float shadeP = 0.6f + 0.4f * Smooth(13f, 23f, ly);
+                    int sxl = x % CW - jx, syl = y % CH + jy;
+                    bool inCell = sxl >= 0 && sxl < CW && syl < CH;
+                    int sx = k * PCW + (inCell ? sxl : 0), sy = (up ? 0 : PCH) + (inCell ? syl : 0); // PNG rows bottom-up: the top row (arms down) is y 64..127
                     if (CW == PCW && CH == PCH)
                     {
                         var sp = ppl[sy * PPW + sx];
-                        float al = sp.a / 255f;
+                        float al = inCell ? sp.a / 255f : 0f;
                         // Adi (Dec 19, RR3: full stands, not empty seats): a second person between each two seats, a
                         // little lower and in the shade (the row behind), drawn first, so the seat backs between people
                         // are covered too
                         {
-                            int xs2 = x + CW / 2, seat2 = xs2 / CW, sy2 = y % CH + 6;
+                            int xs2 = x + CW / 2, seat2 = xs2 / CW, sy2 = y % CH + 6 + (int)(Hash(seat2, band, 34) * 4f);
                             if (sy2 < CH && Hash(seat2, band, 32) < fill[band])
                             {
                                 int k2 = (int)(Hash(seat2, band, 31) * nDown) % nDown;
                                 var s2 = ppl[(PCH + sy2) * PPW + k2 * PCW + xs2 % CW];
                                 float a2 = s2.a / 255f;
-                                if (a2 > 0f) { c = Over(c, Mul(new Color32(s2.r, s2.g, s2.b, 255), 0.9f), a2); person |= a2 > 0.5f; }
+                                if (a2 > 0f) { c = Over(c, Mul(new Color32(s2.r, s2.g, s2.b, 255), 0.8f * shadeP), a2); person |= a2 > 0.5f; }
                             }
                         }
-                        if (al > 0f) { c = Over(c, new Color32(sp.r, sp.g, sp.b, 255), al); person |= al > 0.5f; }
+                        if (al > 0f) { c = Over(c, Mul(new Color32(sp.r, sp.g, sp.b, 255), shadeP), al); person |= al > 0.5f; }
                     }
                 }
                 else if (Hash(seat, band, 21) < fill[band])

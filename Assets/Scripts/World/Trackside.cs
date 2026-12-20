@@ -1805,6 +1805,9 @@ public static class Trackside
                     float lat = Off(apex, sg) + 32f; Vector3 c = P(p) + D * lat;
                     bool ok = true;
                     for (int q = -2; q <= 2 && ok; q++) ok = Free(c + T * (q * 6f), lat - 8f);
+                    // (Adi, Dec 20: at Greenwood a grandstand hid it) nothing big between the track and the sculpture
+                    for (int q = -3; q <= 3 && ok; q++)
+                        for (int l = 1; l <= 4 && ok; l++) ok = Free(P(p) + D * (Off(apex, sg) + l * 6f) + T * (q * 8f), 2f);
                     if (!ok) continue;
                     SetChunk(apex);
                     Box(A, c + up * 0.3f, T, up, D, 9f, 0.3f - skirt * 0.5f, 3f, TracksideArt.Concrete);
