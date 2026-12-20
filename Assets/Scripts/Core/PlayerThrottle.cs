@@ -62,11 +62,11 @@ public static class PlayerThrottle
     // closing 13 m behind and lifted from ~20 m, so the car held a fixed gap and never got into the slipstream (Adi, Dec
     // 20: "it is maintaining a fixed pace behind the rival car"). New: full gas into his slipstream; the gas
     // goes only when the deceleration needed to stop closing ~4.5 m behind his gearbox (TG 10 m centre to centre, plus
-    // 0.3 s of closing) passes what a lift gives (his drag, ~1 g at 230 km/h: TD v^2), and the brakes come in from there
+    // 0.4 s of closing) passes what a lift gives (his drag, ~1 g at 230 km/h: TD v^2), and the brakes come in from there
     // to full at +10 m/s^2; within 4 m of that point, a lift. Closer than 24 m and he brakes: matched at once (TK). TG..TD
-    // are fields only so PhysicsCheck 'tow' can try others (the game never changes them). 'tow': closing at 12.5 m
-    // 1-2 -> 14-16 km/h at 230 km/h, his full stop from 230 km/h: no contact.
-    public static double TG = 10, TR = 0.3, T0 = 2, T1 = 12, TL = 4, TB = 14, TK = 12, TD = 0.0015;
+    // are fields only so PhysicsCheck 'tow' can try others (the game never changes them). 'tow' (30/60/120 fps): closing
+    // at 12.5 m 1-2 -> 8-13.5 km/h at 230 km/h; his full stop from 230 km/h: closest 6.2 m (contact < 5.5 m).
+    public static double TG = 10, TR = 0.4, T0 = 2, T1 = 12, TL = 4, TB = 14, TK = 9, TD = 0.0015;
     // decel: how hard he is braking now (m/s^2, + = slowing): close behind, his brake lights are the cue (a driver brakes
     // as the car ahead does, before the gap closes), so a sudden stop from 230 km/h is matched at once.
     public static float TrafficBrake(double gap, double vRel, double v, bool old, double decel = 0)
