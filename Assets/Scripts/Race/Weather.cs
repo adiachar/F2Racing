@@ -18,12 +18,12 @@
 //   full wet      0.78   0.78 / 0.79                  0.77
 // Paint and kerbs lose more when wet (x0.82 damp, x0.80 wet: a slick on a wet kerb is at ~0.50), grass and
 // astroturf more still, gravel a little.
-// Basis: slicks at about 0.80 of dry grip when damp and 0.60-0.65 when wet (the brief); Pirelli's rule of thumb
+// Basis: slicks at about 0.80 of dry grip when damp and 0.60-0.65 when wet (the brief); the tyre maker's rule of thumb
 // that the slick -> intermediate crossover comes when the lap time is 110-112 % of the dry lap, and the same again
 // from intermediates to full wets (lap time goes roughly with grip^-0.5..-1 for a downforce car, so ~0.8 of the grip
 // at the first crossover). The crossovers in this table: dry = slicks, damp = inters (best on the dry line too, by a
 // little; off it slicks are far behind), wet = full wets > inters > slicks.
-// Ideal lap (RacingLine at mu x factor), Monza: dry slick 85.2 s, inter 89.0 (+3.8), full wet 93.3 (+8.1); damp on the
+// Ideal lap (RacingLine at mu x factor), Parkside: dry slick 85.2 s, inter 89.0 (+3.8), full wet 93.3 (+8.1); damp on the
 // line: inter 89.0, slick 89.8, wet ~93; wet: wet 93.8, inter 96.5, slick 102.8 (+9).
 // A wet-weather tyre on a dry track also overheats and wears fast (DryRunning: the player's car only, the rivals never
 // fit one there): at x3 wear an inter runs ~105 C (the Soft's window is 95 +- 28) and is at the cliff in ~4 laps, a full
@@ -78,7 +78,7 @@ public static class Weather
     // about 85 l/s (from 290: the rivals, who fit it in the wet, only meet it at the end of the longest straights). The
     // loss grows to AquaMax over the next AquaSpan of speed. The front tyres meet the water first and clear a path for
     // the rears (AquaRear of the loss), so an aquaplaning car goes straight on. (est.: the onset speeds and the size;
-    // Pirelli publishes the water the wet tyres clear at 300 km/h.) One multiply per wheel when it is wet, nothing else.
+    // the tyre maker publishes the water the wet tyres clear at 300 km/h.) One multiply per wheel when it is wet, nothing else.
     static readonly double[] AquaFrom = { 130 / 3.6, 200 / 3.6, 290 / 3.6 }; // m/s: slick, intermediate, full wet
     public const double AquaSpan = 120 / 3.6, AquaMax = 0.35, AquaRear = 0.6;
     public static double Aqua(int set, double speed)

@@ -1,6 +1,6 @@
 // Grade.cs — the colour grade of the picture (Assets/Resources/Grade.cginc does the work at the end of every world
 // shader; this side picks the values and puts them in shader globals). One grade per circuit (its light and air:
-// Monaco warm, Spa fresh green, Austin hot...), changed by the time of day and by the weather (wet = cooler, flatter).
+// Marina warm, Greenwood fresh green, Red Hill hot...), changed by the time of day and by the weather (wet = cooler, flatter).
 // Every dry circuit is a bright, sunny race day (Real Racing look): the looks only nudge colour, never grey it out.
 // Values go in with SetGlobalVector / SetGlobalFloat (not SetGlobalColor: in linear colour space Unity would
 // convert a Color from sRGB and exaggerate the tints).

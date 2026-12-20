@@ -1,10 +1,10 @@
-# Monza: gap analysis against Real Racing 3 and the real circuit
+# Parkside: gap analysis against Real Racing 3 and the real circuit
 
 Scope: only what the driver sees (chase and cockpit cameras). Sources: our shots v5-v9 and the owner's phone
-screenshots, the RR3 Monza sheet and the RR3 quality sheet. Ranked by visual impact per unit of effort.
+screenshots, the RR3 Parkside sheet and the RR3 quality sheet. Ranked by visual impact per unit of effort.
 "Done" = implemented in this round (not yet seen in a build: no editor here, check the shots listed at the end).
 
-| # | Gap (ours vs RR3 / real Monza) | Impact | Effort | Status |
+| # | Gap (ours vs RR3 / real Parkside) | Impact | Effort | Status |
 |---|---|---|---|---|
 | 1 | **Catch fence reads as a flat dark-green wall.** Its far mips were boosted to opaque, so 50 m away it hid the trees and stands behind it on both sides of the whole lap. RR3: grey steel mesh, a light veil at distance, cables and posts. | Very high | Low | Done: grey galvanised mesh with cables; far away the mesh's true coverage goes out as MSAA coverage (`BakedCutout._Veil`), without MSAA it thins out instead of closing up |
 | 2 | **Grandstands are white wedges.** Map stands (`RealWorld.Stand`, the ones at 300-450 m): one noisy crowd slab, white plaster end triangles up to the roof, white slab roof. Procedural stands (`Trackside.Stand`): white stepped ends, billboard fascia. Real: steel roof on tapered beams, coloured cladding, stair aisles, vomitories, glazed boxes. | Very high | Medium | Done for both kinds: aisles, vomitories, coloured ribbed-steel ends with a white raker, glazed wind screens, boxes under the roof, standing-seam roof with lattice edge girder, cantilever beams, floodlights, roof flags, four cladding colours |
@@ -16,7 +16,7 @@ screenshots, the RR3 Monza sheet and the RR3 quality sheet. Ranked by visual imp
 | 8 | **Clean asphalt off line.** RR3: lock-up marks into every braking zone, dirt over exit kerbs. | Medium | Low | Done: lock-up pairs into the slow corners, dirt over the exit kerbs (ground-decal layer) |
 | 9 | Crowd is a tiled 2D texture; RR3 crowds are too, but with more colour blocking. | Medium | Medium | Partly (aisles and seat blocks break it up) |
 | 10 | Buildings near the track (Poly Haven models), forest floor / undergrowth cards, kerb wear in `Road.shader`, Armco depth (posts with spacers, double height at corners). | Medium | High | Not done: next round, after the shots |
-| 11 | Old Lesmo/Ascari bridges, the old banking seen from the Serraglio straight, the Parabolica tower. | Medium (landmarks) | High | Not done |
+| 11 | Old the park rights/the fast chicane bridges, the old banking seen from the Serraglio straight, the long last right tower. | Medium (landmarks) | High | Not done |
 
 ## Cost
 
@@ -81,7 +81,7 @@ Done (not yet seen in a build):
 - **Precision fix:** `Baked.shader` (F2_LAND, F2_ATLAS) and `Ground.cginc` compared half values; now float (the same
   min-precision bytecode failure that dropped CarPaint to its fallback).
 
-Cost: draw calls +0 (all in existing layers/materials). Vertices: kerbs x3 (~+15k at Monza), W-beams ~+45k in the
+Cost: draw calls +0 (all in existing layers/materials). Vertices: kerbs x3 (~+15k at Parkside), W-beams ~+45k in the
 distance-culled post layer, flat far faces replace two faces per beam piece. Pixel cost: Road HQ ~+60 ALU (no new
 reads), Ground HQ alpha of the existing second read (no new reads); Low unchanged.
 
@@ -97,7 +97,7 @@ Still open (next rounds, by impact per cost):
    concrete is one repeating block texture; add panel seams, rust/streak variation per bay and AO under roof edges.
 3. Poly Haven building models near the track; forest-floor / undergrowth cards at the tree line.
 4. Mowing stripes that flip light/dark with the view direction (needs the track direction in the ground shader).
-5. Old Lesmo/Ascari bridges, the old banking, the Parabolica tower (landmarks).
+5. Old the park rights/the fast chicane bridges, the old banking, the long last right tower (landmarks).
 6. Crowd variety (colour blocking, flags).
 
 ## Round 4 (after the v12 shots)
@@ -186,7 +186,7 @@ Still open (by impact per cost):
 2. Procedural `Trackside.Stand` tier AO bands; pit building roof top; real emissive downlights.
 3. Poly Haven building models near the track; forest-floor undergrowth cards at the near tree line.
 4. Mowing stripes that flip with the view direction.
-5. Landmarks: old Lesmo/Ascari bridges, the old banking, the Parabolica tower.
+5. Landmarks: old the park rights/the fast chicane bridges, the old banking, the long last right tower.
 6. Crowd variety (colour blocking, flags).
 
 ## Round 6: road edges, chicane barriers, marshal kit, glass
@@ -209,8 +209,8 @@ Done (not yet seen in a build):
   the road shows it.
 - **Worn grass at the turf edge** (`Trackside`, grime layer, Medium/High): a ragged band of bare soil along the
   astroturf's outer edge, patchy along the lap (slow noise), wider on corner exits and at the likely impacts.
-- **Tecpro-style blocks at the chicanes** (`Trackside`, parkland corners tighter than R 45 m, i.e. the Rettifilo and the
-  Roggia at Monza): 1.2 m foam modules alternately blue / red, bevelled vertical and top edges (so the sun picks out
+- **Tecpro-style blocks at the chicanes** (`Trackside`, parkland corners tighter than R 45 m, i.e. the first chicane and the
+  the second chicane at Parkside): 1.2 m foam modules alternately blue / red, bevelled vertical and top edges (so the sun picks out
   each block), a white strap band, a dark joint between modules, scuffed at impacts; coloured end faces. The other slow
   corners keep the belted tyre wall.
 - **Marshal posts** (Medium/High): a yellow and a green flag draped over the parapet, a red extinguisher and a white
@@ -227,12 +227,12 @@ Cost: draw calls **+0** (all in existing layers / materials; the boards keep the
 grass decals ~+9k (Medium/High), marshal kit ~+60 per post. Pixel: Road HQ ~+45 ALU (no new reads), Road Low ~+20 ALU;
 Baked `F2_GLASS` ~+30 ALU on the trackside atlas only (Medium/High); Low unchanged except the road maths.
 
-Shots to verify: s=850 chase + cockpit (Rettifilo: Tecpro, stones and dust on the exit edge and kerb, marbles off the
+Shots to verify: s=850 chase + cockpit (the first chicane: Tecpro, stones and dust on the exit edge and kerb, marbles off the
 line, 200/150/100/50 boards before it), s=0 chase + tv (pit-building and balcony glass mirroring the sky, timing loops
-on the straight), s=300 chase (worn turf edge, timing loop, marshal post flags), s=2030 chase (Roggia: Tecpro, gravel
-on the edge), s=2500 chase (Lesmo exit dirt). Risks to check first: stones / film too strong (should read as a dusty
+on the straight), s=300 chase (worn turf edge, timing loop, marshal post flags), s=2030 chase (the second chicane: Tecpro, gravel
+on the edge), s=2500 chase (the park rights exit dirt). Risks to check first: stones / film too strong (should read as a dusty
 edge, not a gravel road); the loops' contrast far away (box-filtered: should fade, not flicker); glass too bright on
-Medium at grazing angles; Tecpro colours vs the real Monza (blue / red assumed).
+Medium at grazing angles; Tecpro colours vs the real Parkside (blue / red assumed).
 
 Still open (by impact per cost):
 
@@ -240,38 +240,38 @@ Still open (by impact per cost):
 2. Car lighting consistency (CarPaint sky term vs the world's sky; owned by the car engineer this round).
 3. Poly Haven building models near the track; forest-floor undergrowth cards at the near tree line.
 4. Mowing stripes that flip with the view direction.
-5. Landmarks: old Lesmo/Ascari bridges, the old banking, the Parabolica tower.
+5. Landmarks: old the park rights/the fast chicane bridges, the old banking, the long last right tower.
 6. Crowd variety (colour blocking, flags); marshals at the posts (People*, other engineer).
 7. Post numbers on the marshal posts, painted sector lines on the kerbs.
 
 ## Round 7: the park's real trees and furniture
 
-Research (what is trackside): the woods round the circuit are the Parco di Monza's old oak-hornbeam forest (Quercus
+Research (what is trackside): the woods round the circuit are the Parco di Parkside's old oak-hornbeam forest (Quercus
 robur / farnia dominant, hornbeam, elm, beech, red oak, plenty of Robinia and ash at the edges), big London planes
 on the avenues and round the villa, a few Scots pines; the July 2023 storms felled ~10,000 trees inside the
 circuit's grounds and ~8,000 have been replanted (young trees). Ranked by share of the driver's view: woods
 (~60 % of everything beyond the barriers), stands / pit building, fences / barriers, service roads and huts, the
-landmarks (old banking over the Serraglio, Parabolica), park furniture.
+landmarks (old banking over the Serraglio, the long last right), park furniture.
 
 Done (not yet seen in a build):
 
 - **Park species** (`Tools/Models/build_park.py`, appended to models.bytes / atlas.bytes): park_oak (wide crooked
   crown), park_plane (tall straight trunk, mottled bark, high dome), park_robinia (slender, pinnate leaves),
   park_pine (Scots pine: long bare orange trunk, flat tufted crown). Same clump / LOD / impostor pipeline.
-- **Monza mix** (`ModelLib.PickPark`, only with a World file): oak 36 %, robinia 24 %, plane 16 %, tree_small_02
+- **Parkside mix** (`ModelLib.PickPark`, only with a World file): oak 36 %, robinia 24 %, plane 16 %, tree_small_02
   (hornbeam / elm stand-in) 16 %, pine 8 %, in ~70 m stands (each patch has a dominant species for half of its
-  trees). The tropical jacaranda / island trees are no longer used at Monza. Planes are always 18-28 m, pines never
+  trees). The tropical jacaranda / island trees are no longer used at Parkside. Planes are always 18-28 m, pines never
   understorey, pine needles darker and bluer.
 - **Park furniture** along the service roads (`RealWorld.ParkFurniture`): the cast-iron park lamp every ~55 m
   (max 24 High / 14 Medium) and a bench facing the road with a green bin every ~115-155 m (max 14 / 8), on the far
   side of the road, never at a hut.
 
-Cost: tree instancing buckets unchanged (5 species at Monza, as before). Park trees are lighter (LOD0 1.5-2.2k tris
+Cost: tree instancing buckets unchanged (5 species at Parkside, as before). Park trees are lighter (LOD0 1.5-2.2k tris
 vs 2.3k; LOD1 450-550 vs 570), the vertex budgets are unchanged, so a few more trees become models instead of cards
 at the same cost. Props now go in 1.2 km chunks (was 400 m): about +1 draw call where a chunk is in view.
 APK: models.bytes +310 KB, atlas.bytes +470 KB (raw).
 
-Not done: the old banking over the Serraglio and the Parabolica tower: the oval is not in the map data
+Not done: the old banking over the Serraglio and the long last right tower: the oval is not in the map data
 (Overture has no raceways; OSM is not reachable here), so there is nothing accurate to build it from.
 
 ## Round 8: forest edge, undergrowth and the forest floor
@@ -301,7 +301,7 @@ Done (not yet seen in a build):
   the front edge, darker at the back) with four steel purlins; the front girder has real top / bottom chords; every column is
   a flanged steel column on a base plate, carrying a lattice cantilever truss (chords + webs with thickness; Low keeps the flat
   beam); an eaves beam along the back. Rows get baked AO under the roof (treads, risers, seats and crowd darker towards the
-  back). Seats in team-coloured blocks (one colour per section, the upper tier another; Monza mostly red). Stair aisles:
+  back). Seats in team-coloured blocks (one colour per section, the upper tier another; Parkside mostly red). Stair aisles:
   yellow nosing on every step, a handrail down the middle with posts. A name banner under the roof's front girder
   (invented names: "TRIBUNA AURORA", "TRIBUNA DEL PARCO", "TRIBUNA VELOCE", "TRIBUNA SOLE").
 - **Crowd** (`Baked.shader F2_CROWD`, trackside crowd material after the bake): the empty seats in the crowd texture are

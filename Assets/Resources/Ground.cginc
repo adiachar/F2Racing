@@ -111,7 +111,7 @@ fixed4 frag (v2f i) : SV_Target
 #endif
     half4 mac = tex2D(_MacroTex, i.uv.zw);
     half3 col = d.rgb * (0.80 + 0.40 * mac.r);
-    // dry patches: on mown grass (_Clumps 1) only a third of them (real Monza verges are evenly lush, no brown mange)
+    // dry patches: on mown grass (_Clumps 1) only a third of them (real Parkside verges are evenly lush, no brown mange)
     col = lerp(col, col * _DryTint.rgb, mac.g * _DryTint.a * (1.0 - 0.67 * _Clumps));
 #ifdef GROUND_HQ
     // clumps: the turf is lumpy (darker hollows between tufts), lush darker blue-green patches and thin, paler ones
@@ -143,7 +143,7 @@ fixed4 frag (v2f i) : SV_Target
     }
 
     // ---- forest floor under the trees behind the barrier (verge: uv3.y; the run-off strip's uv3 is its own data)
-    // Uniform branch on _Forest: only the verge whose mesh got RealWorld.VergeFloor's uv3 sets it (Monza). Every other
+    // Uniform branch on _Forest: only the verge whose mesh got RealWorld.VergeFloor's uv3 sets it (Parkside). Every other
     // Ground mesh (the procedural circuits' verges, terrain, gravel) has no TEXCOORD3 at all, and the unbound attribute
     // read back as brown / olive "camouflage" blobs; with _Forest = 0 they never read it.
     float forest = 0.0;

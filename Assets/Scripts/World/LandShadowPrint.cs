@@ -21,7 +21,7 @@ public static class LandShadowPrint
     public static bool Printed { get; private set; }
     public static float LastMs { get; private set; }
     // optional: how much of the land at world (x, z) is a top seen from above (0..1: crowns or roofs painted into the map
-    // that Block() does not know of, e.g. the Spielberg thread's Style.treeDiscs: RealWorld.CrownCoverAt). Set before
+    // that Block() does not know of, e.g. the Alpine Ring thread's Style.treeDiscs: RealWorld.CrownCoverAt). Set before
     // RealWorld's print; a shadow is printed only over the rest (a top is in the sun). Read for shaded texels only; cleared after.
     public static System.Func<float, float, float> TopCover;
     // DebugShots landtrace=x,z: every shadow shape whose texel box covers that world point is logged at load (what casts

@@ -1776,7 +1776,7 @@ public partial class CarModel : MonoBehaviour
             if (hf != null)
             {
                 // (on a bridge or under it, the level of the leg the car drives along: hfLeg keeps the car's own track
-                // point, so at Suzuka's crossing it never takes the other road's height for a frame)
+                // point, so at Thunder Hills' crossing it never takes the other road's height for a frame)
                 h0 = (float)hf.SampleAlong(x, y, ch, sh, ref hfLeg);
                 sf = (float)(hf.SampleAlong(x + ch * 1.7, y + sh * 1.7, ch, sh, ref hfLeg) - hf.SampleAlong(x - ch * 1.7, y - sh * 1.7, ch, sh, ref hfLeg)) / 3.4f;   // slope ahead
                 ss = (float)(hf.SampleAlong(x + sh * 0.8, y - ch * 0.8, ch, sh, ref hfLeg) - hf.SampleAlong(x - sh * 0.8, y + ch * 0.8, ch, sh, ref hfLeg)) / 1.6f;   // slope to the right

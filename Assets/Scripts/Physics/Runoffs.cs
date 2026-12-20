@@ -17,7 +17,7 @@ namespace FormulaSim
     {
         Plain,    // light grey tarmac, a white line along the strip behind the kerb
         Dark,     // dark tarmac (a newer surface), painted sponsor names where it is wide
-        Stripes,  // bands along the lap: blue, white, red, white (COTA's flag colours)
+        Stripes,  // bands along the lap: blue, white, red, white (Red Hill's flag colours)
         Stars,    // the stripes with big painted stars over them
         RedWhite, // red and white blocks across the run-off, ~4 m each (Austria's colours)
     }

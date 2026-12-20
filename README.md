@@ -40,16 +40,16 @@ values, tuned so that whole-car performance still matches measured figures (`Too
 drives the car through standard vehicle-dynamics tests and compares them with formulas and real data:
 tyre force curves, the braking / acceleration / cornering envelope against the closed-form grip formula,
 understeer gradient, step-steer yaw response, a lap trace against the ideal speed profile, a 25-lap tyre stint,
-and Monaco corner speeds against real ones. Result: `Docs/physics-lab.png`.
+and Marina corner speeds against real ones. Result: `Docs/physics-lab.png`.
 
-* Monaco: the public outline has a point only every ~20 m, which squeezes bends into single vertices. Each bend's
+* Marina: the public outline has a point only every ~20 m, which squeezes bends into single vertices. Each bend's
   curvature spread is fitted (`dotnet run -- fitgeo`) to published real minimum corner speeds. The lap time was
   not fitted, and still lands within 2% of the real 2026 pole (70.7 s ideal vs 72.05 s).
-* Spa: centre line and widths from the TUM racetrack database (OpenStreetMap, LGPL-3.0). Ideal lap 109.5 s vs
-  104.4 s real: elevation (Eau Rouge, Kemmel) is not modelled yet.
+* Greenwood: centre line and widths from the TUM racetrack database (OpenStreetMap, LGPL-3.0). Ideal lap 109.5 s vs
+  104.4 s real: elevation (the uphill esses, the long straight) is not modelled yet.
 
 ### Car classes
 F1 2026, Formula 2 and Formula 3 (Settings → Car). F2/F3 grip and downforce are fitted so their gap to the F1 car at
-Monaco and Spa matches the real gap between 2025 F2/F3 poles (Monaco 1:21.142 / 1:24.882, Spa 1:57.151 / 2:04.253)
-and 2026 F1 poles. Circuits: test track, Monaco, Spa, Monza, Silverstone, Suzuka, Austin, Hungaroring, Barcelona,
-Red Bull Ring, Zandvoort (all but Monaco and the test track from the TUM racetrack database).
+Marina and Greenwood matches the real gap between 2025 F2/F3 poles (Marina 1:21.142 / 1:24.882, Greenwood 1:57.151 / 2:04.253)
+and 2026 F1 poles. Circuits: test track, Marina, Greenwood, Parkside, Airfield, Thunder Hills, Red Hill, Gold Valley, Red Sun,
+Alpine Ring, Sand Dunes (all but Marina and the test track from the TUM racetrack database).

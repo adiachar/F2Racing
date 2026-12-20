@@ -11,7 +11,7 @@
 //    limiter line, follow the fast lane, swing into the team's box (Trackside.Bays) and stop exactly on it, service
 //    (2.4 s, + the wing change), swing out, limiter to the exit, hand back at the end of the exit ramp. Cars in the
 //    lane keep a gap to the one ahead; a car finding its box taken waits behind it.
-//  * Time lost against staying out (Monza, ~500 m lane): ~20-24 s, from the drive itself (no time is added).
+//  * Time lost against staying out (Parkside, ~500 m lane): ~20-24 s, from the drive itself (no time is added).
 using System;
 using System.Collections.Generic;
 

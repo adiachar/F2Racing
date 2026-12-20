@@ -2,8 +2,8 @@
 // the game and Tools/PhysicsCheck (`qualipace` check, run in CI) compile this same file, so the two can never drift.
 //
 // Why (Adi, Dec 10: "all purple sectors and still last on the grid"): a rival's qualifying lap used to be his speed
-// profile's lap x 1.012. The profile is the AI's target; the car the AI drives is 1-6 % slower than it (Spa +5.8 %,
-// Spielberg +6 %), so the timing sheet was faster than any rival could drive on track, and faster than the player.
+// profile's lap x 1.012. The profile is the AI's target; the car the AI drives is 1-6 % slower than it (Greenwood +5.8 %,
+// Alpine Ring +6 %), so the timing sheet was faster than any rival could drive on track, and faster than the player.
 // Now the profile lap is scaled by the real driven/profile ratio, measured once per qualifying session by driving
 // one flying lap with the AI itself (the same AiDriver, car, tuning and difficulty as the race's rivals), at three pace
 // levels; a driver's own ratio is taken between them by his pace.

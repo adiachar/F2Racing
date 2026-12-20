@@ -441,7 +441,7 @@ if (args.Length > 0 && args[0] == "flatspot")
 
 if (args.Length > 0 && args[0] == "grain")
 {
-    // graining and blistering (FormulaCar.grainF/R, blistF/R). 3 AI laps of Monza per compound: off the blankets (70 C),
+    // graining and blistering (FormulaCar.grainF/R, blistF/R). 3 AI laps of Parkside per compound: off the blankets (70 C),
     // and without blankets (40 C). Then a TC Off slide held on the throttle: the rears overheat and blister.
     var def = FormulaSim.Circuits.All[0]; var t = def.Build(); int N = t.N;
     foreach (Compound cp in new[] { Compound.Soft, Compound.Medium, Compound.Hard })
@@ -699,7 +699,7 @@ if (args.Length > 0 && args[0] == "stoptime")
             parts.Add($"{kmh:F0}-0: {n * H:F2} s, {car.x - x0:F0} m, peak {pk:F1} g");
         }
         {
-            // Brembo, Monza 2022, Turn 1: 334 -> 76 km/h in 139 m and 2.81 s, 4.3 g
+            // the brake maker, Parkside 2022, Turn 1: 334 -> 76 km/h in 139 m and 2.81 s, 4.3 g
             var c = CarConfig.ForClass(cls); c.abs = true; c.clA *= df; c.clAX *= df;
             var car = new FormulaCar(c) { vx = 334 / 3.6 };
             for (int i = 0; i < 240; i++) { car.vx = 334 / 3.6; car.Step(new CarInput(0, 0.3, 0), H); }
@@ -714,7 +714,7 @@ if (args.Length > 0 && args[0] == "stoptime")
 
 if (args.Length > 0 && args[0] == "levels")
 {
-    // Traffic.OtherLevel (Adi, Dec 12: cars on Suzuka's bridge crashed into cars under it). Every pair of track points
+    // Traffic.OtherLevel (Adi, Dec 12: cars on Thunder Hills' bridge crashed into cars under it). Every pair of track points
     // within 7 m on the map: pairs on the same stretch of road must count as the same level, the bridge / underpass
     // pairs as different levels. Also the closest two different parts of each lap come on the map (no bridge needed
     // anywhere else, but it shows the 40 m rule is safe: neighbours along the lap are never split).
@@ -894,7 +894,7 @@ if (args.Length > 0 && args[0] == "stints")
 
 if (args.Length > 0 && args[0] == "deadtyre")
 {
-    // Adi, Dec 17: a tyre worn to the cords fails (CarConfig.deadPunctDist). Monza, damage on, both axles at wear 1:
+    // Adi, Dec 17: a tyre worn to the cords fails (CarConfig.deadPunctDist). Parkside, damage on, both axles at wear 1:
     // metres to the first puncture over 12 seeds, and which tyre went; with wear 0.97 none in 10 km.
     var def = FormulaSim.Circuits.All.First(d => d.id == "monza"); int ci = Array.IndexOf(FormulaSim.Circuits.All, def); var t = def.Build(); int N = t.N;
     foreach (double w0 in new[] { 1.0, 0.97 })
@@ -1279,7 +1279,7 @@ if (args.Length > 0 && args[0] == "provoke")
 
 if (args.Length > 0 && args[0] == "grassrejoin")
 {
-    // Adi, Dec 7 (a sim racer's video, Imola Acque Minerali): a right-hander, the car runs wide and both left (outer)
+    // Adi, Dec 7 (a sim racer's video, a classic circuit the downhill right): a right-hander, the car runs wide and both left (outer)
     // tyres go onto the grass; the front left comes back onto the road first while the rear left, the most loaded rear
     // tyre, is still on the grass, the wheel still turned into the corner: the fronts out-grip the rears and the car
     // spins. Here: the same right-hander at USE (0.9) of the grip, steady pedal, TC Off, the wheel held where it was;
@@ -1425,7 +1425,7 @@ if (args.Length > 0 && args[0] == "liftslide")
 {
     // Adi, Dec 7: in a long left-hander, gas makes the rear step out (not enough?), and after the lift, once the rear
     // grips again, the whole car (front too) seems to slide out to the right. A steady left-hander at a real corner's
-    // radius and line speed (Spa Blanchimont / Pouhon, Suzuka Dunlop / Spoon / 130R; TC Off, 36 % downforce), then full
+    // radius and line speed (Greenwood the flat-out left kink / the fast double left, Thunder Hills the climbing left / the double-apex left / the flat-out left; TC Off, 36 % downforce), then full
     // gas for GAS s, then the pedal back (LIFT: 0 = off, else the steady throttle), the thumb held throughout (Match
     // grip, as the game) or the wheel itself held (WH=1). Prints a trace (TR=1) or a summary per corner and class.
     // Variants: DIFF=0 no differential yaw moment, SSG slideSideGrip, HEAT=0 no tyre temperature grip change,
@@ -2150,7 +2150,7 @@ if (args.Length > 0 && args[0] == "brakes")
 }
 
 // ---- bridge check: dotnet run -- bridge [circuit id, default suzuka] ----
-// Where the lap crosses itself (Suzuka's figure eight) the car's ground height (HeightField.SampleAlong: the car
+// Where the lap crosses itself (Thunder Hills' figure eight) the car's ground height (HeightField.SampleAlong: the car
 // model's height, the physics grade) must stay on the leg the car drives along: under the bridge the lower road, on
 // it the deck. (1) a scan of both legs through the crossing, every 0.5 m along and every metre across the road, at
 // the car's centre and four wheels, heading along the leg: the worst gap to the leg's own road height; (2) an AI lap
@@ -2942,7 +2942,7 @@ if (args.Length > 0 && args[0] == "lab")
             }
         }
     }
-    // 4) a flying lap and a 25-lap stint at Spa by the trained AI, against the ideal speed profile
+    // 4) a flying lap and a 25-lap stint at Greenwood by the trained AI, against the ideal speed profile
     {
         var t = FormulaSim.Circuits.Spa.Build(); var line = RacingLine.Compute(t, new CarConfig());
         var ace = new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 };
@@ -2967,7 +2967,7 @@ if (args.Length > 0 && args[0] == "lab")
             }
         }
     }
-    // 5) Monaco corner speeds: real, coarse outline as published, outline with fitted corner shapes
+    // 5) Marina corner speeds: real, coarse outline as published, outline with fitted corner shapes
     using (var w = new StreamWriter(Path.Combine(labDir, "corners.csv")))
     {
         var def = FormulaSim.Circuits.Monaco; var real = def.realCorners;
@@ -3556,7 +3556,7 @@ if (args.Length > 1 && args[0] == "race" && args[1] == "strat")
                 Console.WriteLine($"{id,-7} {laps,2} laps {(wet == 2 ? "WET" : "dry")}: stops 0/1/2/3+ = {stops[0]}/{stops[1]}/{stops[2]}/{stops[3]}  e.g. {string.Join(" | ", plans.Take(4))}");
             }
     }
-    // a driven check: Spa, 24 laps, 8 cars, plans and live wear
+    // a driven check: Greenwood, 24 laps, 8 cars, plans and live wear
     {
         int ti = Array.FindIndex(FormulaSim.Circuits.All, d => d.id == "spa"); var t = tracks[ti]; var line = RacingLine.Compute(t, new CarConfig());
         int n = 8, laps = 24; var ds = new List<AiDriver>(); var rcs = new RaceControl(t, line, 5) { totalLaps = laps }; rcs.Init(n);
@@ -3591,7 +3591,7 @@ if (args.Length > 1 && args[0] == "race" && args[1] == "strat")
 // player would): it never yields, brakes for nobody and turns in on whoever is there. The rivals see it as the game
 // passes the player's car (Think's player / playerIdx / playerLateral).
 //  scen: one rival against the player: (a) slower on the line ahead, (b) brakes early (same speed elsewhere),
-//        (c) side by side, rival on either side; Monza, Spa, Monaco with three drivers (aggression 0.95 / 0.60 / 0.45).
+//        (c) side by side, rival on either side; Parkside, Greenwood, Marina with three drivers (aggression 0.95 / 0.60 / 0.45).
 //  race: 21 rivals + the player on the grid in P5 (slower than the top rivals), 5 laps, with the game's tow and Overtake
 //        Mode rule (armed from lap 2).
 // Contacts are counted as events (a pair starts touching) and blamed on the car that caused them: nose to tail, the car
@@ -5148,7 +5148,7 @@ Console.WriteLine($"  worst {worstPos:E2} m at {worstAt}; {(worstPos < 1e-3 ? "M
         while (tt < 12 && a200 == 0) { l.Step(new CarInput(0, 1, 0), H); tt += H; if (a100 == 0 && l.vx * 3.6 >= 100) a100 = tt; if (l.vx * 3.6 >= 200) a200 = tt; }
         Console.WriteLine($"  launch TC {mode}: 0-100 {a100:F2}s, 0-200 {a200:F2}s");
     }
-    { // brake temperature through a Monza turn 1 style stop (340 -> 80 km/h) and the straight after it
+    { // brake temperature through a Parkside turn 1 style stop (340 -> 80 km/h) and the straight after it
         var bt = new FormulaCar(F1()) { vx = 340 / 3.6, gear = 8 }; double t0 = bt.brakeTF; bt.Step(new CarInput(0, 0, 0), H); t0 = bt.brakeTF;
         while (bt.vx * 3.6 > 80) bt.Step(new CarInput(0, 0, 1), H);
         double peakF = bt.brakeTF, peakR = bt.brakeTR; for (int i = 0; i < 240 * 12; i++) bt.Step(new CarInput(0, 1, 0), H);
@@ -5253,7 +5253,7 @@ Console.WriteLine($"  worst {worstPos:E2} m at {worstAt}; {(worstPos < 1e-3 ? "M
 }
 
 // real circuits
-foreach (var (nm, data, w) in new[] { ("Monaco", TrackData.Monaco, TrackData.MonacoWidth) }) // (the real Spa outline went with its layout, Dec 17)
+foreach (var (nm, data, w) in new[] { ("Monaco", TrackData.Monaco, TrackData.MonacoWidth) }) // (the real Greenwood outline went with its layout, Dec 17)
 {
     var t = Track.FromLonLat(data, w); double minR = double.MaxValue; var bb = t.Bounds();
     foreach (var p in t.pts) if (Math.Abs(p.curv) > 1e-6) minR = Math.Min(minR, 1 / Math.Abs(p.curv));

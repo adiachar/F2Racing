@@ -57,7 +57,7 @@ b = a.twinx()
 b.plot(lap, [float(r['tyre_f']) for r in S], 'C0-', label='front °C'); b.plot(lap, [float(r['tyre_r']) for r in S], 'C3-', label='rear °C')
 b.plot(lap, [float(r['wear_r']) * 100 for r in S], 'C3:', label='rear wear %'); b.plot(lap, [float(r['wear_f']) * 100 for r in S], 'C0:', label='front wear %')
 b.set_ylabel('°C  /  wear %'); a.legend(loc='upper left'); b.legend(loc='center left', fontsize=7)
-# 6 Monaco corners
+# 6 Marina corners
 a = ax[3, 0]; C = rows('corners.csv'); lap = [r for r in C if r['corner'] == 'LAP'][0]; C = [r for r in C if r['corner'] != 'LAP']
 import numpy as np
 x = np.arange(len(C)); wd = 0.27

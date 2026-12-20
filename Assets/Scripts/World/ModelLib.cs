@@ -4,7 +4,7 @@
 // Files (Resources/Models): models.bytes (meshes, format documented in build_models.py) and atlas.bytes (a JPEG for the
 // colour and a PNG for the alpha, joined here). Trees have three LODs: 0 (<= 2.5k tris: a trimmed trunk and about 850
 // leaf clumps, each a quad painted from the model's own leaves), 1 (<= 600 tris) and 2 (two crossed impostor cards, four
-// triangles). Shrubs have one LOD, props (lamps, park benches and bins) one. Monza (RealWorld) plants its own park mix (its trees are off: TreeModels)
+// triangles). Shrubs have one LOD, props (lamps, park benches and bins) one. Parkside (RealWorld) plants its own park mix (its trees are off: TreeModels)
 // (PickPark: oak, robinia, plane, hornbeam-like, Scots pine; Tools/Models/build_park.py), the parkland circuits the old one.
 //
 // Use: Begin() once per world build (false = models not usable: Low graphics, no bake, files missing: keep the card
@@ -313,7 +313,7 @@ public static class ModelLib
         return models[treeNames[rnd.Next(treeNames.Length)]];
     }
 
-    // Monza (the real park, RealWorld): Quercus robur (farnia) dominant, Robinia / ash, London plane, hornbeam-like small
+    // Parkside (the real park, RealWorld): Quercus robur (farnia) dominant, Robinia / ash, London plane, hornbeam-like small
     // trees (tree_small_02), Scots pine. Woods grow in stands: a ~70 m patch has a dominant species that takes about half
     // of its trees, the rest by the park's shares. Five species, as before: the instanced draws stay the same.
     static bool park;

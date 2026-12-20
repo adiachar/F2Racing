@@ -1,5 +1,5 @@
 // Soft sun glare for phones (see Sky.cs): a camera-facing quad, one texture read, additive. It sits near the far
-// plane, so trees, buildings and the Monaco tunnel roof hide it, and it mostly fills only sky pixels round the sun. Brightness (_Color) is set from script: it fades as the sun leaves the screen.
+// plane, so trees, buildings and the Marina tunnel roof hide it, and it mostly fills only sky pixels round the sun. Brightness (_Color) is set from script: it fades as the sun leaves the screen.
 Shader "F2/SunGlare"
 {
     Properties

@@ -27,7 +27,7 @@ The car physics took weeks to calibrate against real 2026 F1 data, and the owner
   - "Racing line JS vs C# … MATCH".
 - If Adi asks for something that truly needs a physics change, **test it first, explain the numbers, and ask for his explicit OK.** He says "I'm a noob in car physics, check it, don't blindly follow". Example: he felt "too much grip". The test showed the cause was Traction Control, not the physics, and that was the answer.
 - **The only physics changes ever approved:**
-  - Raised kerbs and the Suzuka bridge height fix (Nov 24).
+  - Raised kerbs and the Thunder Hills bridge height fix (Nov 24).
   - The rear ABS slip limit, so the car no longer spins when braking in a straight line (Nov 25, one line in FormulaCar.cs, approved by Adi).
   - Rear side grip in a slide, `CarConfig.slideSideGrip` 0.5 (Dec 5, approved by Adi on the car physics lane's card): spinning or locked rears keep half the side grip the slip took, so TC Off slides are catchable (PhysicsCheck `catch`); AI pace and golden unchanged.
   - Car-to-car contact, `Traffic.Collide` (Dec 5, approved by Adi on the car physics lane's card, "Yes, real contact"): each body a capsule (no more 0.6 m side overlap), one rigid-body impulse at the contact point on mass and yaw inertia (Spin 1.0) with rubbing friction (Rub 0.3); a tap on the rear in a fast corner can spin a car (PhysicsCheck `contact`, guard); solo AI pace and golden unchanged.
@@ -36,7 +36,7 @@ The car physics took weeks to calibrate against real 2026 F1 data, and the owner
   - Grass and gravel cool the tyres, `CarConfig.grassCool` 2000 W/K per axle / `grassBelow` 15 C (Dec 6, Adi's idea, approved on the car physics lane's card "Yes, use it"): 3 s with two wheels on grass leave the front surface 95 -> 67 C (temperature grip -1.3 %, back to -0.7 % after 10 s), four wheels 55 C (-2.6 %); on top of the dirt (PhysicsCheck `grasscool`); golden identical.
   - Air on the side of a sliding car, `CarConfig.sideDragA` 3.0 m^2 (Rookie 2.5) (Dec 6, Adi asked if a car fully sideways should stop harder; approved on the car physics lane's card "Yes, use it"): a car sliding sideways had no aero force at all (downforce gone, no side drag), so it slowed at 1.5 g at any speed; now 200 km/h fully sideways 2.0 g, stop 103 -> 84 m (locked wheels 2.2 g, ABS 2.4 g), 100 km/h 1.5 -> 1.6 g (PhysicsCheck `sideways`). Faded in from 8 to 16 deg of body slip (below it the side air is in the tyre calibration): golden identical, every guard PASS.
   - Gravel drag grows with speed, `CarConfig.softDragMin` 0.3 / `softDragV` 15 m/s (Dec 6, Adi: "I should be able to move back to the track even if I am in the gravel, but just slow"; OK'd in words): gravel's 0.55 g held a car back harder than its tyres can push on gravel, so a stopped car never moved again (1 m in 10 s at full throttle); now 30 % of it at walking pace, full from 54 km/h, so a car crawls out at 15-35 km/h (33-75 m in 10 s) and a trap still stops a fast car (150 km/h coast 128 -> 135 m, braking 61 -> 62 m) (PhysicsCheck `gravel`). Only surfaces with rolling drag > 0.1 (gravel): golden identical, every guard PASS.
-  - Differential under power slides, `CarConfig.diffSlideFade` 0.5 (Dec 7, Adi: in a long left-hander the rear does not swing out enough on the gas, approved on the car physics lane's card "Yes, use it"): with both rears spinning under power the diff's anti-yaw moment fades out from the tyre's peak to 0.5 past it (a locked diff cannot hold the tail once both wheels spin); braking and coasting unchanged. Pouhon Premier: tail out 8.9 -> 10.5 deg, runs wide 9.2 -> 7.0 m; golden unchanged. PhysicsCheck `liftslide` (real corners, `FB=1` forces across the path) and `liftsweep` (50-200 km/h): no force ever pushes the car out, the snap after the rear grips again is the tail swinging back.
+  - Differential under power slides, `CarConfig.diffSlideFade` 0.5 (Dec 7, Adi: in a long left-hander the rear does not swing out enough on the gas, approved on the car physics lane's card "Yes, use it"): with both rears spinning under power the diff's anti-yaw moment fades out from the tyre's peak to 0.5 past it (a locked diff cannot hold the tail once both wheels spin); braking and coasting unchanged. the fast double left Premier: tail out 8.9 -> 10.5 deg, runs wide 9.2 -> 7.0 m; golden unchanged. PhysicsCheck `liftslide` (real corners, `FB=1` forces across the path) and `liftsweep` (50-200 km/h): no force ever pushes the car out, the snap after the rear grips again is the tail swinging back.
   - Dec 8: `slideSideGrip` acts only under braking now (Adi: at 100-200 km/h the car would not oversteer, "the front is sliding with the rear instead of letting the rear rotate"; card "Yes, fully"). Rears spun up by the engine let go: Premier at 160 km/h, full gas and full lock, spins instead of straightening itself at 38 deg (PhysicsCheck `provoke`); `catch` 5 -> 20 of 72 spun; golden unchanged.
   - Dec 8 night: `slideSideGripPower` 0.25 for rears spun up by the engine (Adi found 0 too hard to catch; card "Half way"); `catch` 10 of 72 spun; braking keeps `slideSideGrip` 0.5; golden unchanged.
   - Dec 9: `slideSideGripPower` back to 0 (Adi: "real, not fake or half"). Do not add a slide helper under power again without his explicit ask.
@@ -143,7 +143,7 @@ The car physics took weeks to calibrate against real 2026 F1 data, and the owner
 ## 4. What the game has now (build 5e240ba, green)
 
 - **Content:**
-  - 10 real-layout circuits with made-up names: Monza "Autodromo del Parco", Monaco "Porto Reale", Spa "Ardennes", Silverstone "Old Airfield", Suzuka "Ise Bay", Austin, Budapest, Catalunya, Spielberg, Zandvoort.
+  - 10 real-layout circuits with made-up names: Parkside "Autodromo del Parco", Marina "Porto Reale", Greenwood "Ardennes", Airfield "Old Airfield", Thunder Hills "Ise Bay", Red Hill, Gold Valley, Red Sun, Alpine Ring, Sand Dunes.
   - Car classes Rookie / Challenger / Premier (Apex World Series).
 - **Driving:**
   - 2026 rules: Overtake Mode and Boost buttons (on the left in tilt mode). Rivals use them when attacking the player.
@@ -190,7 +190,7 @@ The car physics took weeks to calibrate against real 2026 F1 data, and the owner
    - CarLod damaged-rival LOD.
    - TV cams behind fences.
    - Resolution-setting cleanup.
-5. Trackside fill: maybe add more detail closer to the track. Monza and Monaco were skipped because they are already full.
+5. Trackside fill: maybe add more detail closer to the track. Parkside and Marina were skipped because they are already full.
 6. Later: the code restructure (`ARCHITECTURE-PLAN.md`), URP (paused on branch `urp`), real engine sounds, multiplayer (later; Photon free tier), reviewing the RG-01 adaptation before release (retain Tyler_Dave’s CC BY 4.0 credit for the SF-26 source), renaming the app and repo.
 
 ## 6. Working rhythm that worked

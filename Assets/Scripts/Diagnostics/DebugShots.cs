@@ -1,14 +1,14 @@
 // DebugShots.cs — automatic in-game screenshots for the WebGL build (Tools/Shots/shoot.py drives it headless).
 // Off unless the page URL has ?shot=1, and the URL is only read in a WebGL player build, so Android (and the editor)
 // never enter it. Example:
-//   index.html?shot=1&track=Monza&cars=6&quality=High&cam=chase,cockpit,tv&s=300,850,1450&w=1280&h=720&tod=afternoon
+//   index.html?shot=1&track=Parkside&cars=6&quality=High&cam=chase,cockpit,tv&s=300,850,1450&w=1280&h=720&tod=afternoon
 // Parameters (all optional except shot=1):
-//   track    circuit name or id (Circuits.All, e.g. Monza, Spa)          default Monza
+//   track    circuit name or id (Circuits.All, e.g. Parkside, Greenwood)          default Parkside
 //   cars     rivals placed around the player (0-21)                       default 6
 //   quality  Low | Medium | High | Ultra | Auto                                 default High
 //   pit      1 = the player's real car standing in its pit box, the pit crew mid-stop on it (pits=service time in s, default 1.0)
 //   cam      list of chase | far | cockpit | halo | tv (one shot per s per cam)   default chase
-//   s        list of lap distances in metres                              default the Monza spots (see README)
+//   s        list of lap distances in metres                              default the Parkside spots (see README)
 //   w, h     canvas size in CSS pixels (device pixel ratio forced to 1)   default 1280 x 720
 //   tod      morning | afternoon | evening | night                        default afternoon
 //   weather  dry | damp | wet                                             default dry
@@ -40,7 +40,7 @@
 //   session  race | practice | quali (default race); with intro=: practice and qualifying play the circuit tour alone
 //   intro    list of times (s) into the race start (Race start: Full): the cinematic (PreRace.cs), frozen at each
 //            time for one frame (replaces s; cam = the view it hands over to). With a pit lane and the driver model
-//            (Monza): flyover 0-5.0, garage walk 5.0-10.6, cockpit edge 10.6-12.5, onboard / ignition 12.5-16.3, release
+//            (Parkside): flyover 0-5.0, garage walk 5.0-10.6, cockpit edge 10.6-12.5, onboard / ignition 12.5-16.3, release
 //            from the box 16.3-19.6, pit exit 19.6-22.6, the grid 22.6-25.0. Past the cinematic (25.0) the formation
 //            lap (GameManagerFormation.cs), the cars posed along it: +0-3.2 TV as the field pulls away, +3.2-6.8 high
 //            behind the player, +6.8-30 the player's camera mid-lap (its banner / hint / skip need hud=1), +30-36 back

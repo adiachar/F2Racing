@@ -56,7 +56,7 @@ public static class WorldBuilder
     // Height of the ground at a point (0 everywhere on a flat circuit). The road, scenery and cars all use it.
     public static HeightField Height;
     public static float H(double x, double y) => Height == null ? 0f : (float)Height.Sample(x, y);
-    // Bridges (HeightField: one leg over another, Suzuka). H is the top surface; where the two legs overlap, things
+    // Bridges (HeightField: one leg over another, Thunder Hills). H is the top surface; where the two legs overlap, things
     // that belong to one of them take its own level: HOn for something built at track point i, HAlong for something
     // facing along (dx, dy) (a car). Without bridges both are H.
     public static float HOn(int i, double x, double y) => Height == null ? 0f : (float)Height.SampleOn(x, y, i);
@@ -277,7 +277,7 @@ public static class WorldBuilder
 
     // Kerb and run-off styles per side (0 = left, 1 = right) and track point, from the corner each point belongs to (the
     // tightest point within 40 m): style 0 flat (gentle bends: low, slight bevel), 1 rounded corner kerb, 2 stepped
-    // (outside of medium corners, R 45-250 m: Lesmo, Parabolica, Ascari exits); wear 0..1 (how much tyres ride it:
+    // (outside of medium corners, R 45-250 m: the park rights, the long last right, the fast chicane exits); wear 0..1 (how much tyres ride it:
     // apexes and exits); exit 0..1 (outside of a corner exit: saw-tooth ridges on the kerb, tyre marks over the
     // run-off); sausage (inside of the chicanes, R < 45 m, near the apex: yellow sausage kerb behind the kerb); paint
     // (outside of corners: the 2 m strip behind the kerb is green / blue painted asphalt, not astroturf). Visual only:
@@ -391,7 +391,7 @@ public static class WorldBuilder
     // DebugShots edgeg=: scales the grass colour that grows over the run-off strip's edge (tuning shots; 1 in the game)
     public static float ShotEdgeGrass = 1f;
     // how far the gravel traps' end rows go towards the lawn's colour (0.35: a softer cut across; more reads as mossy
-    // stones, pictures of Suzuka). DebugShots trapend=: 0 the plain cut, 1 the lawn's colour at the end row
+    // stones, pictures of Thunder Hills). DebugShots trapend=: 0 the plain cut, 1 the lawn's colour at the end row
     public const float TrapEndK = 0.35f; public static float ShotTrapEnd = TrapEndK;
     static void BuildVerge(Track t, Material grass, float wallLat, Transform root)
     {
@@ -497,8 +497,8 @@ public static class WorldBuilder
             {
                 // The grass round the pit road (Trackside.PitVis: the pit lane and its entry / exit roads, one finely cut
                 // surface on the track's shader since Dec 8): left out under it, so it can never rise through it (the
-                // verge's one 15 m span across the lane cut through the lane's floor on curved slopes: Catalunya, Suzuka,
-                // Zandvoort). Each row keeps its columns outside the road and gets two at the road's edges, 0.3 m in (the
+                // verge's one 15 m span across the lane cut through the lane's floor on curved slopes: Red Sun, Thunder Hills,
+                // Sand Dunes). Each row keeps its columns outside the road and gets two at the road's edges, 0.3 m in (the
                 // grass ends under the road's edge); the lane rows end the grass under the lane's wall-side edge (the
                 // garages stand beyond). Where the lane starts and ends (track points sA, sB) the row is made twice, as
                 // ramp and as lane, so no triangle reaches under the working lane. Rows of different columns are
@@ -707,7 +707,7 @@ public static class WorldBuilder
 
     static bool Street(Track t) => t.def != null ? t.def.style == CircuitStyle.Street : t.width < 10.0;
 
-    // Bridges (HeightField.OnDeck: Suzuka's upper leg over the lower one): a concrete slab under the deck, as wide as
+    // Bridges (HeightField.OnDeck: Thunder Hills' upper leg over the lower one): a concrete slab under the deck, as wide as
     // the barriers, with a parapet along each edge at the barrier line, and its ends buried in the embankments.
     // Built at its final height (the vertices hold that minus H, which Drape adds back).
     static void BuildBridges(Track t, Transform root)
@@ -1159,7 +1159,7 @@ public static class WorldBuilder
             if (t.def != null && t.def.style == CircuitStyle.Parkland)
             {
                 // a 2 m strip behind the kerb (or the track edge) all the way round (physically astroturf, Track.SurfaceAt):
-                // astroturf, or green / blue painted asphalt run-off on the outside of the corners (Monza). With
+                // astroturf, or green / blue painted asphalt run-off on the outside of the corners (Parkside). With
                 // Ground.shader (_Turf mode): uv0 = uv2 = (metres from the centreline, metres along), uv3 = (the strip's
                 // inner edge m, negative where a gravel trap lies beyond this segment (the shader lets the trap's stones
                 // or the verge's grass spill over the strip's outer edge); paint 0/1 + 0.45 x tyre marks of cars running
@@ -1284,7 +1284,7 @@ public static class WorldBuilder
                     // as it is drawn (a touch drier: the grass at a track's edge) and the trap's stones, both relative
                     // to the turf detail's mean green, whose grain they take (linear, vectors: values above 1)
                     // (x 1.31: the mean of the strip's own vertex tint, drift x panels, which the verge does not have, and
-                    // the lawn's clumps and light; matched on pictures of Spa and Suzuka, shot parameter edgeg=)
+                    // the lawn's clumps and light; matched on pictures of Greenwood and Thunder Hills, shot parameter edgeg=)
                     var eg = EnvTex.GroundMean(grassMean); const float turfG = 1f / 0.118f; float egK = turfG * 1.31f * ShotEdgeGrass;
                     tm.SetVector("_EdgeGrass", new Vector4(eg.r * egK, eg.g * egK, eg.b * egK, 1f));
                     tm.SetVector("_EdgeGravel", new Vector4(0.50f * turfG * 1.1f, 0.45f * turfG * 1.1f, 0.36f * turfG * 1.1f, 1f));
@@ -1386,7 +1386,7 @@ public static class WorldBuilder
         BuildTerrain();
         { WorldBuilder.LoadMark("WB"); yield return null; }
         if (GroundShaded && !Street(t)) BuildVerge(t, grass, wallLat, root);
-        Scenery.Build(t, root, Street(t)); // street circuit (Monaco, 9 m wide) -> walls; others -> guardrails
+        Scenery.Build(t, root, Street(t)); // street circuit (Marina, 9 m wide) -> walls; others -> guardrails
         { WorldBuilder.LoadMark("WB"); yield return null; }
         // landmarks, hillside blocks, yachts (Environment.cs); the blocks go with the fences, out of the baked shadow map
         if (Trackside.Late == null) Trackside.Late = new GameObject("TracksideLate");
@@ -1421,7 +1421,7 @@ public static class WorldBuilder
         }
 
         // trees: one mesh of crossed, alpha-tested cards (Foliage.shader), so thousands cost one draw call. Kind, mix and density come
-        // from the circuit's environment: spruce belts at Spa, tall park trees at Monza, palms and pines at Monaco...
+        // from the circuit's environment: spruce belts at Greenwood, tall park trees at Parkside, palms and pines at Marina...
         Environment.Trees(t, root, ext);
         { WorldBuilder.LoadMark("WB"); yield return null; }
         Drape(root.gameObject);

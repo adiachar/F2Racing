@@ -1,5 +1,5 @@
 // ModelInstancing.cs — GPU instancing for the real model trees and shrubs (ModelLib.cs, Medium / High, circuits with
-// EnvDef.realModels: Monza's park and the procedural parkland circuits).
+// EnvDef.realModels: Parkside's park and the procedural parkland circuits).
 //
 // Without it every tree's vertices are copied into merged 400 m meshes (ModelLib.Put): about 3.9k vertices per LOD 0 tree,
 // 1k per LOD 1 tree, 400 per shrub, 56 bytes each (position, normal, uv0, uv2, float colour), plus the CPU copy (the
