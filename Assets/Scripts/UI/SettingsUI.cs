@@ -47,6 +47,8 @@ public sealed class SettingsUI
         public Item LockedWhen(Func<string> why) { locked = why; return this; }
         public Item HiddenWhen(Func<bool> h) { hidden = h; return this; }
         public Item NoReset() { resettable = false; return this; }   // a session choice (track, car...), not a tuning value
+        public bool stepper;  // always the ‹ value › picker, so the row looks the same whatever its names (Frame rate: Adi, Dec 20)
+        public Item Stepper() { stepper = true; return this; }
     }
 
     public sealed class Tab
@@ -665,7 +667,7 @@ public sealed class SettingsUI
         int n = it.options.Length, sel = Mathf.Clamp(Mathf.RoundToInt(it.get()), 0, n - 1);
         if (it.optThumb != null) { DrawThumbChoice(it, r, id, live, n, sel); return; }
         float gap = S(4), sw = (r.width - (n - 1) * gap) / n;
-        bool fits = n <= 5;
+        bool fits = n <= 5 && !it.stepper;
         for (int k = 0; k < n && fits; k++) if (UiKit.Width(UiKit.Upper(it.options[k]), UiKit.HeavyItalic, SegSize * 0.9f) + S(18) + (it.optIcon != null ? S(20) : 0f) > sw) fits = false;
         if (fits)
         {
