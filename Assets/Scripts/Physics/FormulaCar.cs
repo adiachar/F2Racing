@@ -281,12 +281,12 @@ namespace FormulaSim
         // Impacts are always recorded in car.damage (the model shows them in "Visual only"); only with this flag do
         // they change the physics. Magnitudes: one "point" of downforce = 0.01 of the lift coefficient, about 0.18 %
         // of a ~5.5 CL car (Autosport, "What F1 technical directors mean when they talk about points of downforce").
-        //  * front wing: Leclerc's endplate damage at China 2025 cost 20-30 points (~4-5 % of the total = ~10-12 %
-        //    of the front axle's share); Albon losing an endplate at Baku 2023 cost ~0.3 s a lap (Vowles). One side
+        //  * front wing: a front-runner's endplate damage (2025) cost 20-30 points (~4-5 % of the total = ~10-12 %
+        //    of the front axle's share); another car losing an endplate (2023) cost ~0.3 s a lap (its team principal). One side
         //    fully gone here = 30 % of the front downforce (an endplate is about 0.4 of a side = 12 %).
-        //  * floor: Verstappen's floor damage (Hungary 2023, debris) cost up to 100 points (~18 %), Bottas'
-        //    (Hungary 2021) ~50 points; a fully wrecked floor here = 18 % of all downforce.
-        //  * rear wing / rear bodywork: Hamilton's kerb damage (Austria 2020) cost ~30 points; the whole rear wing is
+        //  * floor: a leading car's floor damage (2023, debris) cost up to 100 points (~18 %), another's
+        //    (2021) ~50 points; a fully wrecked floor here = 18 % of all downforce.
+        //  * rear wing / rear bodywork: a car's kerb damage (2020) cost ~30 points; the whole rear wing is
         //    taken as ~35 % of the rear axle's downforce and ~12 % of the drag (est.).
         //  * suspension / steering: a bent wishbone or track rod puts the wheel out of line by up to dmgToe degrees
         //    (setup toe is only 0.05-0.2 deg, so under a degree is already a strong pull) plus a steering offset (est.).
