@@ -288,11 +288,11 @@ public partial class CarModel : MonoBehaviour
 
     // ------------------------------------------------------------------ imported car (Resources/Car/car.bytes)
     // RG-01 body profiles are baked offline by Tools/CarMesh/rg01.py in all three levels of detail.
-    public const string CarCredit = "RG-01 body based on \"2026 Ferrari SF-26\" by Tyler_Dave (Sketchfab), CC BY 4.0. Reshaped sidepods and engine cover. Simplified, debadged and repainted.";
+    public const string CarCredit = "Based on a model by Tyler_Dave (Sketchfab), adapted for Real Grid GP. CC BY 4.0.";
     // the player's steering-wheel model (Resources/Wheel, Tools/Wheel/convert.py; full credit in Resources/Wheel/CREDITS.txt)
     public const string WheelCredit = "Steering wheel model by dhimasdc9 (CC BY 4.0)";
     // the credits line the menu and the race start show: the car and wheel models' licences and the map data's (ODbL / CDLA)
-    public const string Credit = CarCredit + "  \u00b7  " + WheelCredit + "  \u00b7  " + RealWorld.Attribution;
+    public const string Credit = "Car: " + CarCredit + "  \u00b7  " + WheelCredit + "  \u00b7  " + RealWorld.Attribution;
     static readonly System.Collections.Generic.Dictionary<string, Mesh[]> meshCache = new System.Collections.Generic.Dictionary<string, Mesh[]>();
     Material lightMat; bool braking;
     // the tyres' compound stripe: painted on the sidewall ring of the lathe tyres (LatheTyre); _Color2 of the tyre materials
