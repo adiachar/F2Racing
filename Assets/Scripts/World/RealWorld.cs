@@ -3558,7 +3558,7 @@ public static partial class RealWorld
             for (int u = 1; u < n && clear; u++)
             {
                 float f = u / (float)n; if (f > stop) break;
-                float mx = fex[e] + dx * f, mz = fez[e] + dz * f, top = Ground(mx, mz); // (the woods' canopy as a blocker too hid 90 % of Spa's strips, the near woods have gaps)
+                float mx = fex[e] + dx * f, mz = fez[e] + dz * f, top = Ground(mx, mz); // (the woods' canopy as a blocker too hid 90 % of Greenwood's strips, the near woods have gaps)
                 if (top > fey[e] + (ty - fey[e]) * f) clear = false;
             }
             if (clear) return true;
