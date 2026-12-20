@@ -85,6 +85,9 @@ public sealed class PeoplePits : MonoBehaviour
             if (d > 230f || (ag.walker && PitGarage.PitOutClear) || (ag.s.bay1 > 0 && PitGarage.Occluded(ag.s.bay1 - 1, ag.s.at))) { r.Show(false); ag.hid = true; continue; }
             r.Show(true);
             r.SetLodAt(d);
+            // out of the camera's view (one who stays where he is; a walker keeps walking): not posed this frame (no time
+            // spent on it), posed afresh when he comes back
+            if (!ag.walker && !PitGarage.InFrustum(at + Vector3.up, 1.2f * r.scale)) { ag.hid = true; continue; }
             bool animate = !ag.posed || ag.hid || People.AnimDue(d, frame, i); // rate by distance (People.AnimDue); posed afresh when back in view
             ag.hid = false;
             if (animate) { Pose(ag, now, d); ag.posed = true; }
