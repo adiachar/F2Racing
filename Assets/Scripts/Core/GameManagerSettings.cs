@@ -500,7 +500,7 @@ public partial class GameManager
         var gfx = new SettingsUI.Tab("GRAPHICS");
         gfx.Choice("Graphics level", "Lower is faster. Ultra: real shadows and the most detail, for top phones only.", GfxChoice, 1, () => Mathf.Max(0, gfxIdx - 1), v => { gfxIdx = v + 1; FpsForget(); ApplyGraphics(gfxIdx); }).OptionHelp(GfxHelp).OptionThumbs(0, 1, 2, 3);
         gfx.Choice("Frame rate", "Auto keeps a steady rate. 30 saves battery.",
-            FpsNames, 0, () => fpsIdx, v => { fpsIdx = v; FpsForget(); ApplyFrameRate(); });
+            FpsNames, 0, () => fpsIdx, v => { fpsIdx = v; FpsForget(); ApplyFrameRate(); }).Stepper(); // the same arrow picker on Home and in the race
         // the base 3D render size (RenderScale.cs): Auto picks ~1.3 Mpx on Android; the Resolution scale below is on top of it
         int[] rsVals = { 0, 100, 85, 70 };
         string[] rsNames = { "Auto (" + Mathf.RoundToInt(RenderScale.AutoScale(RenderScale.NativeW, RenderScale.NativeH) * 100) + "%)", "100%", "85%", "70%" };
