@@ -110,7 +110,7 @@ public static class Season
 
     // ------------------------------------------------------------ the nemesis (roster id 1)
     public const int RivalId = 1;
-    public const string NicoName = "N. Raske", ViktorName = "V. Raske", RivalCode = "RAS";
+    public const string NicoName = "Raske", ViktorName = "Raske", RivalCode = "RAS"; // (surnames only since Dec 20, Adi: no "N." initial; RivalFull tells the two apart)
     public static bool Viktor => Tier >= TierPremier;
     public static string RivalName => Viktor ? ViktorName : NicoName;
     public static string RivalFull => Viktor ? "Viktor Raske" : "Nico Raske";
