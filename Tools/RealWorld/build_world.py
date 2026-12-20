@@ -43,7 +43,7 @@ CIRCUITS = {
     "Spa": dict(id="spa", f1="be-1925", cell=20, own_layout=True, fill=dict(pit=1)),
     "Silverstone": dict(id="silverstone", f1="gb-1948", cell=20, own_layout=True, fill=dict(pit=1)),
     "Suzuka": dict(id="suzuka", f1="jp-1962", cell=20, own_layout=True, fill=dict(pit=-1)),
-    # Austin: the land cover's "urban" class covers the circuit's whole estate (lawns, verges, run-off grass between the
+    # Red Hill: the land cover's "urban" class covers the circuit's whole estate (lawns, verges, run-off grass between the
     # roads and car parks): kept residential (its trees as before), drawn as lawn by Style.lawnRes; the woods traced from
     # the aerials stay 80 m off the track's edge (the run-off, roads and stands; the woods' trees nearer the lap cost triangles)
     "Austin": dict(id="austin", f1="us-2012", cell=20, woods_gap=80.0, own_layout=True, fill=dict(pit=-1)),
@@ -386,7 +386,7 @@ def build_terrain(c, P, H, hw, tree_trk, cfg, twat, geo):
     b2 = u2 * u2 * (3 - 2 * u2)
     hgt[idxn] = hn * (1 - b2) + hgt[idxn] * b2
     # slope_cap (dense cities): the DEM is a surface model, so rows of 30 m blocks by the track became smooth bare
-    # humps rising straight off the barrier (Monaco). Near the track the ground may rise at most slope_cap m per m
+    # humps rising straight off the barrier (Marina). Near the track the ground may rise at most slope_cap m per m
     # from the nearest track height (not where the nearest track point is in a tunnel: the hill over it stays).
     cap = cfg.get("slope_cap")
     if cap:
@@ -481,7 +481,7 @@ def build_buildings(c, tb, geo, corridor, tunnel, tree_trk, rbox):
     kinds = np.array([building_kind(s, k, hh) for s, k, hh in zip(a.subtype.values, a["class"].values, h)])
     mh = np.where(np.isfinite(mh), mh, np.where(np.isfinite(mf), mf * LEVEL_H, 0.0))
     mh = np.clip(mh, 0, None)
-    mh[under] = np.maximum(mh[under], 7.0)   # Monaco: the hotel over the tunnel
+    mh[under] = np.maximum(mh[under], 7.0)   # Marina: the hotel over the tunnel
     h = np.maximum(h, mh + 2.5)
     h = np.maximum(h, 2.0)
     out = []

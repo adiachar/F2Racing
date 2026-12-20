@@ -6,7 +6,7 @@ serves it on localhost with the right MIME types and Content-Encoding headers, o
 with the screenshot parameters (Assets/Scripts/Diagnostics/DebugShots.cs), saves one PNG per READY frame and a
 contact sheet. See README.md in this folder.
 
-  python3 Tools/Shots/shoot.py                                   # Monza, 6 rivals, High, chase cam, 6 spots
+  python3 Tools/Shots/shoot.py                                   # Parkside, 6 rivals, High, chase cam, 6 spots
   python3 Tools/Shots/shoot.py --cam chase,cockpit,tv --s 300,850 --quality Medium --out /tmp/shots
   python3 Tools/Shots/shoot.py --build ~/F2Racing-WebGL.zip --menu   # just the start menu (any build)
 
@@ -32,7 +32,7 @@ import zipfile
 
 REPO = "adiachar/F2Racing"
 ASSET = "F2Racing-WebGL.zip"
-DEFAULT_SPOTS = "300,850,1450,2500,3920,5150"  # Monza: straight, Rettifilo, Curva Grande, Lesmo 1, Ascari, Parabolica
+DEFAULT_SPOTS = "300,850,1450,2500,3920,5150"  # Parkside: straight, the first chicane, the long first right, the first park right, the fast chicane, the long last right
 CHROME = "/usr/bin/google-chrome"
 # --preset: spots for features no default run puts in frame (gap list item 26). Sun spots come from the track data
 # (Physics Track tangents, 150 m ahead, nearly straight) against the sun of each time of day in Sky.cs / WorldBuilder.cs:
@@ -40,9 +40,9 @@ CHROME = "/usr/bin/google-chrome"
 # flare and glare in frame), morning Euler(24,-110). A preset fills in --track/--tod/--cam/--s not given on the
 # command line and adds its --param values; anything given on the command line wins.
 PRESETS = {
-    # Monza afternoon, the runs that face the sun most (Lesmo 1 exit 2620, Ascari-Parabolica 4411 / 4881)
+    # Parkside afternoon, the runs that face the sun most (the first park right exit 2620, the fast chicane-the long last right 4411 / 4881)
     "sun": {"track": "Monza", "tod": "afternoon", "cam": "chase,cockpit", "s": "2620,4411,4881"},
-    # Monza evening: the Lesmo 2 - Serraglio run heads straight into the low sun (2910, 3210)
+    # Parkside evening: the second park right - Serraglio run heads straight into the low sun (2910, 3210)
     "sun-evening": {"track": "Monza", "tod": "evening", "cam": "chase,cockpit", "s": "2910,3210"},
     # plank sparks: 320 km/h on the main straight, chase and far (the far cam sees the floor from behind)
     "sparks": {"track": "Monza", "cam": "chase,far", "s": "300,320,340", "param": ["kmh=320"]},

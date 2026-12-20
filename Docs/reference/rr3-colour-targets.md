@@ -1,4 +1,4 @@
-# RR3 colour targets vs F2Racing (Monza, afternoon, sun elevation 48 deg)
+# RR3 colour targets vs F2Racing (Parkside, afternoon, sun elevation 48 deg)
 
 On-screen sRGB 0-255, predicted with the offline model (/tmp/gradeeval: bake + F2Grade + Unity procedural sky).
 

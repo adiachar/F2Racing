@@ -5,7 +5,7 @@ Drives Tools/Shots/shoot.py (WebGL build, headless Chrome) with the shot-mode pa
 its debug overlay (PerfStats.cs) and logs one "PERF_STATS s=<m> cam=<name> key=value ..." console line per shot.
 This script collects those lines for every tier and prints one markdown table (and writes perf_audit.json).
 
-  python3 Tools/PerfAudit/audit.py --out /tmp/perf                      # Monza, s = 0,1450,2500,5150, Low/Medium/High
+  python3 Tools/PerfAudit/audit.py --out /tmp/perf                      # Parkside, s = 0,1450,2500,5150, Low/Medium/High
   python3 Tools/PerfAudit/audit.py --track Spa --s 0,2000 --cam chase,cockpit --build ~/Downloads/F2Racing-WebGL.zip
 
 Columns: world renderers drawn / triangles (after the sector sets) and "before" (frustum only, what Unity alone draws);

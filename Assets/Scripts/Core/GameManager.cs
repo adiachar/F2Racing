@@ -140,7 +140,7 @@ public partial class GameManager : MonoBehaviour
             FreeWorldMeshCopies(world);
             if (skids != null) skids.Clear();
             builtFor = circuit;
-            // (Dec 18) the build's left-overs go now, at load time: static batching's source meshes (~46 MB on Monza Low),
+            // (Dec 18) the build's left-overs go now, at load time: static batching's source meshes (~46 MB on Parkside Low),
             // the last world's meshes and textures, the build's garbage. Before, only a world built behind the start menu
             // had this (the loading page's purge); a session's own build kept them for the whole race.
             if (unloadAfter && !ShotsNoUnload) // (it collects garbage itself; not at start-up: the loading page purges then)
@@ -155,7 +155,7 @@ public partial class GameManager : MonoBehaviour
     }
 
     // Load time, once per world: the world's meshes are finished (bake, road shadow, sector tiles and static batching
-    // all read them before this), so drop their CPU copies (~18-21 MB of RAM on Medium Monza / Monaco; the GPU copy
+    // all read them before this), so drop their CPU copies (~18-21 MB of RAM on Medium Parkside / Marina; the GPU copy
     // stays). Meshes on colliders are kept readable (PhysX may cook them again), and so is every mesh rewritten while
     // racing: those carry LiveMesh (LiveMesh.cs; the racing line was frozen here from Dec 1 to Dec 5) or are the sun flare.
     static void FreeWorldMeshCopies(GameObject root)

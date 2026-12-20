@@ -11,7 +11,7 @@
 //    the procedural trees (Environment.Trees: same random stream, same noise, same near / far / clump / canopy rules;
 //    the trackside buildings are approximated), the woods (Environment.Canopy > 0.5, 12 m cells), the pit building and
 //    the grandstands (Trackside: pit straight, main stands, per-circuit / scored corner stands), the landmarks
-//    (Environment marks) and, at Monza, the real map (Resources/World/Monza.bytes: buildings, trees, forest areas).
+//    (Environment marks) and, at Parkside, the real map (Resources/World/Parkside.bytes: buildings, trees, forest areas).
 //  * Density: every 25 m along the lap, per side, the weighted count of what stands 3-90 m ("near") and 90-250 m
 //    ("far") beyond the barrier line within +-60 m along the lap (a tree 1, a bush 0.3, a 12 m wood cell 1, a stand
 //    or pit bay 4-6 per 8 m, a building by its floor area). Below NearMin / FarMin = empty.
@@ -179,7 +179,7 @@ static class Program
             var bb = t.Bounds(); float cx = (float)(bb.minX + bb.maxX) / 2;
             padX0 = cx - 400; padX1 = cx + 400; padZ0 = (float)bb.minY - 780; padZ1 = (float)bb.minY - 300;
             {
-                // every circuit with a real map (Resources/World/<Id>.bytes, Tools/RealWorld): Monza first, all ten since 2026-12-03
+                // every circuit with a real map (Resources/World/<Id>.bytes, Tools/RealWorld): Parkside first, all ten since 2026-12-03
                 var wp = Path.Combine(Root, "Assets/Resources/World/" + char.ToUpperInvariant(d.id[0]) + d.id.Substring(1) + ".bytes");
                 if (File.Exists(wp)) world = WorldData.Parse(File.ReadAllBytes(wp));
             }
@@ -231,7 +231,7 @@ static class Program
             if (s1 - s0 > 280f) { float c0 = (s0 + s1) * 0.5f; s0 = Math.Max(s0, c0 - 140f); s1 = s0 + 280f; }
             pitSide = def.pitSide != 0 ? def.pitSide : -1;
             pitA = (int)Math.Round(s0 / ds); pitB = (int)Math.Round(s1 / ds);
-            if (def.id != "monza") // (Monza: the map's own paddock buildings)
+            if (def.id != "monza") // (Parkside: the map's own paddock buildings)
                 for (float s = s0; s < s1; s += 8f) Box(W((int)Math.Round((s + 4f) / ds)), pitSide, wall + 0.5f, 27f, 4f, K.Pit, 6f);
             // main stands opposite the pits; then the corner stands (High)
             int ms = -pitSide; bool suz = def.id == "suzuka"; float mhl = 24f; int mrows = suz ? 17 : 13;
@@ -397,7 +397,7 @@ static class Program
         static int Kind(string s) => s switch { "Spruce" => 1, "Broadleaf" => 2, "Pine" => 3, "Palm" => 4, "Scrub" => 5, _ => 0 };
         void ExistingTrees()
         {
-            if (world != null) return; // (Monza: the real map's trees, ExistingWorld)
+            if (world != null) return; // (Parkside: the real map's trees, ExistingWorld)
             var bb = t.Bounds(); float ext = (float)Math.Max(bb.maxX - bb.minX, bb.maxY - bb.minY);
             float dens = (float)def.forest; var rnd = new System.Random(7); int placedN = 0, tries = 0;
             int want = Math.Clamp((int)(((float)t.length * 0.4f * dens + ext / 6) * e.treeMul), 120, 2500);
@@ -434,7 +434,7 @@ static class Program
                     if (Canopy(x, z) > 0.5f) Add(x, z, 1f, K.Wood);
                 }
         }
-        // Monza: the real map (buildings, trees, forest areas)
+        // Parkside: the real map (buildings, trees, forest areas)
         void ExistingWorld()
         {
             if (world == null) return;

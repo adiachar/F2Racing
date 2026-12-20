@@ -123,7 +123,7 @@ Keep buildings **simple in shape and rich in texture**, the way Real Racing 3 do
 | Billboard frames (blank panel) | 6 × 3 m and 12 × 3 m | ≤ 300 |
 | Tyre wall block, Tecpro barrier block, concrete wall block | 1–2 m units | ≤ 300 each |
 | City buildings (European apartment blocks, 4–8 storeys, balconies) | one facade module | ≤ 1,500 |
-| Italian park villa / old brick buildings (Monza style) | ~20 × 12 × 12 m | ≤ 2,500 |
+| Italian park villa / old brick buildings (Parkside style) | ~20 × 12 × 12 m | ≤ 2,500 |
 
 **Model rules:**
 - no interiors

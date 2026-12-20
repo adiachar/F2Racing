@@ -36,10 +36,10 @@ Full: Race single-seater cars on detailed circuits. Realistic grip, tyre wear an
 Not legal advice. Goal: nothing in the game, listing, icon, screenshots or video may use real marks.
 Risks found (player-visible), in order:
 1. **Car model**. The RG-01 sidepods and engine cover were reshaped from Tyler_Dave’s "2026 Ferrari SF-26" (Sketchfab, CC BY 4.0). The underlying mesh remains an adaptation. Keep the attribution in CarModel.CarCredit and the README. Review remaining likeness and branding before publication. Recapture store media that shows the previous body.
-2. **Real place names in text**: `Story.cs` (Suzuka, Monaco, Spa, Monza, Eau Rouge, Zandvoort, Austin), `Season.GpNames`, `MenuUI` country names. Names of places are mostly OK, but "Monaco Grand Prix"-style strings are not: `PreRace.cs` builds "<name> Grand Prix". Use made-up circuit names in the UI and store text.
+2. **Real place names in text**: `Story.cs` (Thunder Hills, Marina, Greenwood, Parkside, the uphill esses, Sand Dunes, Red Hill), `Season.GpNames`, `MenuUI` country names. Names of places are mostly OK, but "Marina Grand Prix"-style strings are not: `PreRace.cs` builds "<name> Grand Prix". Use made-up circuit names in the UI and store text.
 3. **Track layouts** are real circuits (TUM racetrack data). Layouts are not copyright, but real circuit names and logos are marks. Keep the layouts, rename them.
 4. **"F1" / "F2" / "F3" classes** (`DebugShots`, class picker) and the old name "F2 Racing": Formula 1/2/3 are FIA/FOM marks. Rename classes (e.g. Class A/B/C or Junior/Pro/Elite) and never write F1/Formula in the listing, tags or screenshots.
-5. **Brand words** only appear in code comments (Pirelli, Brembo, Red Bull Ring, driver names): harmless, but not in any visible text. Check textures/signage in-game once (trackside boards, tyre sidewalls).
+5. **Brand words** only appear in code comments (the tyre maker, the brake maker, Alpine Ring, driver names): harmless, but not in any visible text. Check textures/signage in-game once (trackside boards, tyre sidewalls).
 6. **Third-party assets** (Rocketbox MIT, Sketchfab CC BY, Quaternius): credits must stay in the in-game credits screen; check each licence allows commercial use.
 7. Team names already look made up (Argent, Raske...). Keep it that way; do not use real driver names.
 Store listing: no "F1", "Formula", "FIA", team or circuit names, and no "Real Racing" wording.
