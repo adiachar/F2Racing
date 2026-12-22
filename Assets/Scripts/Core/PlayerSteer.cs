@@ -132,6 +132,9 @@ public static class PlayerSteer
         double k = 1 - m; return Math.Sign(s) * (1 - k * k);
     }
 
+    // draw-count control test only (never merged): code nothing calls
+    public static double UnusedControl(double s, double b) { double m = (b - 0.09) * 10; return s * (m < 0 ? 0 : m > 1 ? 1 : m); }
+
     // where the magic formula peaks (B x alpha), for this tyre shape; the same search as FormulaCar.PeakBa, cached
     static double keyC = double.NaN, keyE = double.NaN, peak = 1;
     public static double PeakBa(CarConfig c)
