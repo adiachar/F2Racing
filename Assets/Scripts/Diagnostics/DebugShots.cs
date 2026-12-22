@@ -504,6 +504,10 @@ public class DebugShots : MonoBehaviour
             if (Time.realtimeSinceStartup - t0 > 600f) { Title("SHOT_ERROR session did not start"); yield break; }
             yield return null;
         }
+        // the loading page's dissolve (SessionFade) runs on drawn frames (21 at 1/30 s): at SwiftShader's 1-3 fps it could
+        // still cover the first shot, adding ~23 draws and the logo's 2.6 MB (the low-end gate's s=300 flipped 205 / 228,
+        // Dec 22). Shots never want the cover: drop it now. The game is unchanged (shot mode only).
+        SessionFade.Cancel();
         Debug.Log("[Shots] session: " + gm.ShotsTrackInfo + ", screen " + Screen.width + "x" + Screen.height);
         string lab = Get(q, "lab", ""); // PerfLab switches (A/B), see the header
         if (lab.Length > 0) foreach (var part in lab.Split(',')) if (int.TryParse(part, out int li) && li >= 0 && li <= 12) PerfLab.Toggle(li);
