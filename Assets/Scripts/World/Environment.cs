@@ -146,7 +146,7 @@ public static class Environment
                 new EnvRing { dist = 430, depth = 60, hMin = 22, hVar = 12, jag = 0.5f, low = C(0.16f, 0.30f, 0.15f), top = C(0.22f, 0.37f, 0.18f), wood = 0.8f },
                 new EnvRing { dist = 900, depth = 300, hMin = 20, hVar = 30, jag = 0.6f, low = C(0.40f, 0.46f, 0.48f), top = C(0.55f, 0.59f, 0.63f), peakDir = 0, peakGain = 230, peakWidth = 70 },
             },
-            marks = new[] { new EnvMark { kind = MarkKind.Bridge, s = 3580, side = 1, off = 0 } }, // the old banked oval crosses over the Serraglio (where the map data has the bridge)
+            marks = new[] { new EnvMark { kind = MarkKind.Bridge, s = 2494, side = 1, off = 0 } }, // (Dec 22: 3580 on the old full lap) the old banked oval crosses over the Serraglio (where the map data has the bridge)
         },
         // Silverstone: a wartime airfield plateau. Open, windswept fields, hedgerow lines, hardly a tree; the winged pit building.
         ["silverstone"] = new EnvDef
@@ -175,7 +175,7 @@ public static class Environment
                 new EnvRing { dist = 500, depth = 200, hMin = 45, hVar = 60, jag = 0.2f, low = C(0.14f, 0.31f, 0.18f), top = C(0.18f, 0.36f, 0.21f), wood = 1f },
                 new EnvRing { dist = 900, depth = 280, hMin = 70, hVar = 90, jag = 0.35f, low = C(0.26f, 0.38f, 0.37f), top = C(0.34f, 0.44f, 0.46f), peakDir = 290, peakGain = 220, peakWidth = 60, wood = 0.9f },
             },
-            marks = new[] { new EnvMark { kind = MarkKind.Wheel, s = 5560, side = -2, off = 150 } },
+            marks = new[] { new EnvMark { kind = MarkKind.Wheel, s = 4690, side = -2, off = 150 } } /* (Dec 22: 5560 on the old full lap) */,
         },
         // Austin: central Texas prairie. Green pasture with olive-tan patches, dark live oak and cedar woods along every creek
         // and round the stock ponds (traced from the NAIP aerials into the map: Tools/RealWorld/naip_woods.py), mesquite
@@ -195,7 +195,7 @@ public static class Environment
                 new EnvRing { dist = 520, depth = 60, hMin = 7, hVar = 8, jag = 0.6f, low = C(0.36f, 0.37f, 0.24f), top = C(0.30f, 0.35f, 0.20f) },
                 new EnvRing { dist = 900, depth = 240, hMin = 16, hVar = 16, jag = 0.2f, low = C(0.42f, 0.40f, 0.29f), top = C(0.45f, 0.44f, 0.35f) },
             },
-            marks = new[] { new EnvMark { kind = MarkKind.Tower, s = 4700, side = 2, off = 85 } }, // the observation tower in the arc of T16-T18
+            marks = new[] { new EnvMark { kind = MarkKind.Tower, s = 4145, side = 2, off = 85 } }, // the observation tower in the arc of T16-T18 (Dec 22: 4700 on the old full lap; the Dec 18 trim left it on the main straight)
             groundRefl = C(0.15f, 0.17f, 0.12f),
             water = C(0.03f, 0.09f, 0.09f), // (stock ponds: dark green-black in the aerials, not sea teal)
             // downtown Austin, seen from the circuit: 18 km to the north-west (true bearing 325 deg), ~1.6 km of towers
