@@ -33,6 +33,7 @@ public static class MpSettingsSync
         "snd", "volMaster", "volEngine", "volFx", "volTyres", "volCommentary",
     };
     static readonly string Types = "iiiifiiififfffiiffiiiiiiiiiiiiffffffiiiiiiiiiiiiiiiifffff";   // one letter per key, in order
+    const string PedalMark = "pedalV"; // only in the account's copy, never a key on the phone
     const string KFor = "mp.setFor", KAt = "mp.setAt", KHash = "mp.setHash";
 
     static MpAccount acc;
@@ -106,6 +107,9 @@ public static class MpSettingsSync
             if (Types[i] == 'f') sb.Append(((double)PlayerPrefs.GetFloat(Keys[i])).ToString("R", CultureInfo.InvariantCulture));
             else sb.Append(PlayerPrefs.GetInt(Keys[i]).ToString(CultureInfo.InvariantCulture));
         }
+        // a slider pedal in here was chosen after everyone moved to press = full (settings v9, Dec 22): say so (see Apply).
+        // Only with a slider pedal, so every other phone's copy and its hash stay as they were
+        if (PlayerPrefs.GetInt("gasMode", 1) == 0 || PlayerPrefs.GetInt("brakeMode", 1) == 0) sb.Append(",\"").Append(PedalMark).Append("\":9");
         return sb.Append('}').ToString();
     }
 
@@ -120,6 +124,8 @@ public static class MpSettingsSync
             if (Types[i] == 'f') PlayerPrefs.SetFloat(Keys[i], (float)d);
             else PlayerPrefs.SetInt(Keys[i], (int)System.Math.Round(d));
         }
+        // a copy from before Dec 22 still holds the old slider pedals: a sign-in on a new phone must not bring them back
+        if (!v.ContainsKey(PedalMark)) { PlayerPrefs.SetInt("gasMode", 1); PlayerPrefs.SetInt("brakeMode", 1); }
         PlayerPrefs.Save();
         gm.ReloadAccountSettings();
         return true;
