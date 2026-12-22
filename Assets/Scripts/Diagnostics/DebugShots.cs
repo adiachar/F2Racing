@@ -473,7 +473,7 @@ public class DebugShots : MonoBehaviour
         LandShadowPrint.On = Get(q, "landshp", "1") != "0"; // (0: the land's tree / building shadows from the vertex bake, as before)
         float[] lt = Floats(Get(q, "landtrace", "")); // (x,z: log every printed shadow shape that can reach that world point)
         LandShadowPrint.Trace = lt.Length >= 2; if (lt.Length >= 2) { LandShadowPrint.TraceX = lt[0]; LandShadowPrint.TraceZ = lt[1]; }
-        Sky.AmbK = GetF(q, "amb", 1f); Sky.SkyDir = GetF(q, "skydir", Sky.SkyDir); CarSunShadow.SoftK = GetF(q, "soft", CarSunShadow.SoftK);
+        Sky.AmbK = GetF(q, "amb", 0.8f); Sky.SkyDir = GetF(q, "skydir", Sky.SkyDir); CarSunShadow.SoftK = GetF(q, "soft", CarSunShadow.SoftK);
         Sky.CarFill = GetF(q, "carfill", Sky.CarFill); Grade.ShoulderFit = Get(q, "shoulder", "1") != "0"; // car-only sky fill; the curve's top fitted to the contrast (A/B)
         Sky.TuneSun = Vec4(q, "tsun"); Sky.TuneSky = Vec4(q, "tsky"); Sky.TuneAmb = Vec4(q, "tamb"); Sky.TuneGrade = Vec4(q, "tgrade"); Sky.TuneFog = GetF(q, "tfog", -1f); // morning / evening light trials (Sky.Tune*)
         UltraShadow.ShotOff = Get(q, "selfsh", "1") == "0"; // selfsh=0: the cars' own shadows off on High / Ultra (A/B)
