@@ -295,7 +295,7 @@ public sealed class SettingsUI
         var f = UiKit.PaperFrame(72f);
         // (Dec 14, Adi: the canvas v2 design) from the menu, Settings opens on an overview of tiles, one per tab; a tile opens
         // today's list on that tab, whose Back returns here. In a race the list opens straight away, as before.
-        if (Time.frameCount - lastDrawFrame > 2) { overview = !inRace; if (overview) BuildOverview(); }
+        if (Time.frameCount - lastDrawFrame > 2) { overview = !inRace && !ShotPage; if (overview) BuildOverview(); }
         lastDrawFrame = Time.frameCount;
         if (inRace) overview = false;
         if (overview) return DrawOverview(f, e);
@@ -450,8 +450,9 @@ public sealed class SettingsUI
 
     // ------------------------------------------------------------------ the overview (menu only)
     int lastDrawFrame = -100; bool overview;
-    static readonly string[] TabGlyph = { "steer", "sliders", "carside", "camera", "gfx", "sound", "user" };
-    static readonly int[] TopRow = { 0, 1, 2, 4 }, BottomRow = { 3, 5, 6 };   // CONTROLS ASSISTS CAR SETUP GRAPHICS / CAMERA AUDIO GAME
+    public static bool ShotPage;   // screenshots (DebugShots menu=settings page=1): the asked tab's page, not the overview
+    static readonly string[] TabGlyph = { "steer", "sliders", "carside", "camera", "gfx", "sound", "user", "helmet" };
+    static readonly int[] TopRow = { 0, 1, 2, 4 }, BottomRow = { 3, 5, 6, 7 };   // CONTROLS ASSISTS CAR SETUP GRAPHICS / CAMERA AUDIO GAME ACCOUNT (Dec 22)
     string[] tabSum, tabUpper; int[] tabGlyph;
     readonly string[] phoneCap = new string[3], phoneVal = new string[3];
     string phoneName, phoneSub;
@@ -478,6 +479,9 @@ public sealed class SettingsUI
                 if (it.kind == Kind.Action || (it.hidden != null && it.hidden())) continue;
                 if (a == null) a = it.label + " " + ValueText(it).ToLowerInvariant(); else { b = ValueText(it); break; }
             }
+            if (a == null)   // a tab of buttons only (ACCOUNT): its first shown button's text
+                foreach (var it in tabs[t].items)
+                    if (it.kind == Kind.Action && !(it.hidden != null && it.hidden())) { a = ValueText(it); break; }
             tabSum[t] = a == null ? "" : b == null ? a : a + "  \u00b7  " + b;
         }
         if (phoneName == null)
@@ -532,10 +536,10 @@ public sealed class SettingsUI
         float sl1 = UiKit.SlantW(h1, sk), cw1 = (RW + 3f * (sl1 - gap)) / 4f;
         for (int i = 0; i < TopRow.Length; i++)
             if (TopRow[i] < tabs.Count && TabTile(new Rect(rx0 + i * (cw1 - sl1 + gap), by, cw1, h1), TopRow[i], false)) { tab = TopRow[i]; overview = false; UiKit.Mark(KeyTabSwitch); }
-        // the bottom row: CAMERA wide with the cockpit render, then AUDIO and GAME as wide as the top tiles; it starts further
+        // the bottom row: CAMERA wide with the cockpit render, then AUDIO, GAME and ACCOUNT as wide as the top tiles; it starts further
         // left by the lean so the columns of the two rows line up along the slant
         float bx = rx0 - UiKit.SlantW(h1 + gap, sk), sl2 = UiKit.SlantW(h2, sk);
-        float small = cw1 - sl1 + sl2, wide = (x1 - UiKit.SlantW(h1 + gap, sk) - bx) - 2f * (small - sl2 + gap);
+        float small = cw1 - sl1 + sl2, wide = (x1 - UiKit.SlantW(h1 + gap, sk) - bx) - (BottomRow.Length - 1) * (small - sl2 + gap);
         float bxs = bx;
         for (int i = 0; i < BottomRow.Length; i++)
         {

@@ -532,7 +532,7 @@ public class DebugShots : MonoBehaviour
         {
             if (menuPage == "mp") { gm.ShotMenu(false); MpScreens.Shot(Get(q, "mpscreen", "hub")); } // multiplayer screens on test rooms (Online/UI)
             else if (menuPage == "setup") { gm.ShotSetup(GetInt(q, "more", 0) == 1); if (Get(q, "mode", "") == "practice") gm.ShotPracticeSetup(); }
-            else if (menuPage == "settings") { if (GetInt(q, "inmenu", 0) == 1) gm.ShotMenu(false); gm.ShotSettings(GetInt(q, "tab", 0)); } // inmenu=1: Settings opened from the start menu (rows hidden in a race show)
+            else if (menuPage == "settings") { if (GetInt(q, "inmenu", 0) == 1) gm.ShotMenu(false); SettingsUI.ShotPage = GetInt(q, "page", 0) == 1; gm.ShotSettings(GetInt(q, "tab", 0)); } // inmenu=1: Settings opened from the start menu (rows hidden in a race show)
             else if (menuPage == "home" || menuPage == "driver") gm.ShotMenu(menuPage == "driver");
             else gm.ShotMenuPage(menuPage, q);
             float ts = Time.realtimeSinceStartup; int f0 = Time.frameCount;
