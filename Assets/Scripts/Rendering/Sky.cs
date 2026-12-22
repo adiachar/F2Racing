@@ -166,7 +166,7 @@ public class Sky : MonoBehaviour
     // NOT the bake's: Unity's real-time light intensity is gamma-encoded (lightsUseLinearIntensity off), so it acts ~^2.2
     // in linear and the world's 1.45 -> 1.78 (+22 % in the bake) was +57 % on the paint: blown sun side, dark shade side.
     // carSun keeps the cars ~+15 % over their earlier tuned balance (same direction as the world, same depth).
-    public static float AmbK = 1f; // the sky fill's strength against the sun (1 = as tuned)
+    public static float AmbK = 0.8f; // the sky fill's strength against the sun (1 = as tuned before Dec 22; Adi picked 0.8: "the shadows feel very dim" for the light; set at load, no frame cost)
     // screenshot trials of the morning / evening light (DebugShots tsun= tsky= tamb= tgrade= tfog=; identity = as tuned):
     // sun colour x rgb and intensity x w; the bake's sky light x rgb and its gain x w; the cars' trilight sky / horizon
     // x rgb (w unused); the grade's tint x rgb and exposure x w; the evening fog's orange share (-1 = as tuned)
