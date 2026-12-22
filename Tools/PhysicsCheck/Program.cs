@@ -162,6 +162,54 @@ if (args.Length > 0 && args[0] == "spin")
     return;
 }
 
+// ---- DRS gain: dotnet run -- drsgain ----
+// The game's cars (36 % downforce) flat out on a straight from 140 km/h: speed after 300 / 600 / 900 / 1200 m with the
+// rear wing shut and open, and in a rival's tow (TOW = 0..1 share of the drag taken away, default 0.25); top speed.
+// Env CDX1 / CDX2: try other open-wing drag areas for the Challenger / Rookie cars. Pure check, changes nothing.
+if (args.Length > 0 && args[0] == "drsgain")
+{
+    double tow = double.Parse(Environment.GetEnvironmentVariable("TOW") ?? "0.25", CultureInfo.InvariantCulture);
+    foreach (int cls in new[] { 1, 2 })
+    {
+        var cfg = CarConfig.ForClass(cls); cfg.tc = TcMode.High; cfg.abs = true; cfg.clA *= 0.36; cfg.clAX *= 0.36; cfg.fuel = false;
+        string ev = Environment.GetEnvironmentVariable(cls == 1 ? "CDX1" : "CDX2");
+        if (ev != null) cfg.cdAX = double.Parse(ev, CultureInfo.InvariantCulture);
+        double[] Run(bool open, double towK, double v0, out double top)
+        {
+            var c = cfg.Clone(); c.activeAero = open; if (towK > 0) { c.cdA *= 1 - towK; c.cdAX *= 1 - towK; }
+            var car = new FormulaCar(c) { vx = v0 / 3.6, gear = 3 };
+            var r = new double[4]; double x = 0; int k = 0;
+            for (int i = 0; i < 240 * 90; i++)
+            {
+                car.Step(new CarInput(0, 1, 0), H); x += car.vx * H;
+                while (k < 4 && x >= 300 * (k + 1)) r[k++] = car.vx * 3.6;
+            }
+            top = car.vx * 3.6; return r;
+        }
+        var a = Run(false, 0, 140, out double tA); var b = Run(true, 0, 140, out double tB);
+        var ct = Run(false, tow, 140, out double tC); var d = Run(true, tow, 140, out double tD);
+        string R(double[] q) => $"{q[0]:F0} / {q[1]:F0} / {q[2]:F0} / {q[3]:F0}";
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} cdA {cfg.cdA:F2} -> open {cfg.cdAX:F2} (-{(1 - cfg.cdAX / cfg.cdA) * 100:F0} %), km/h at 300/600/900/1200 m from 140:");
+        Console.WriteLine($"     shut {R(a)} top {tA:F0} | open {R(b)} top {tB:F0} | gain at 600 m {b[1] - a[1]:+0.0;-0.0} at 900 m {b[2] - a[2]:+0.0;-0.0} top {tB - tA:+0.0;-0.0}");
+        Console.WriteLine($"     in tow {tow:F2}: shut {R(ct)} | open {R(d)} | open+tow vs shut alone at 900 m {d[2] - a[2]:+0.0;-0.0}");
+    }
+    { // Premier: Overtake Mode (no DRS on that car: its wings open on every straight)
+        var cfg = CarConfig.ForClass(0); cfg.tc = TcMode.High; cfg.abs = true; cfg.clA *= 0.36; cfg.clAX *= 0.36; cfg.fuel = false;
+        double[] RunP(bool ot, double towK, out double top)
+        {
+            var c = cfg.Clone(); if (towK > 0) { c.cdA *= 1 - towK; c.cdAX *= 1 - towK; }
+            var car = new FormulaCar(c) { vx = 140 / 3.6, gear = 3, otArmed = ot, otOn = ot, ersEnergy = c.ersCapacity * 0.8 };
+            var r = new double[4]; double x = 0; int k = 0;
+            for (int i = 0; i < 240 * 25; i++) { car.Step(new CarInput(0, 1, 0), H); x += car.vx * H; while (k < 4 && x >= 300 * (k + 1)) r[k++] = car.vx * 3.6; }
+            top = car.vx * 3.6; return r;
+        }
+        var a = RunP(false, 0, out double tA); var b = RunP(true, 0, out double tB); var d = RunP(true, tow, out double tD);
+        string R(double[] q) => $"{q[0]:F0} / {q[1]:F0} / {q[2]:F0} / {q[3]:F0}";
+        Console.WriteLine($"  {CarConfig.ClassNames[0],-15} Overtake Mode, km/h at 300/600/900/1200 m from 140: off {R(a)} | on {R(b)} | gain at 600 m {b[1] - a[1]:+0.0;-0.0} at 900 m {b[2] - a[2]:+0.0;-0.0} | on + tow {R(d)}");
+    }
+    return;
+}
+
 // ---- traction control Off really is off: dotnet run -- tcoff ----
 // Guard for Adi's "TC is off but the game still controls the gas" (Dec 4 and Dec 5). The player's whole throttle chain,
 // pedal -> PlayerThrottle.Apply (Assets/Scripts/Core/PlayerThrottle.cs, every game-side throttle aid) -> FormulaCar, with
