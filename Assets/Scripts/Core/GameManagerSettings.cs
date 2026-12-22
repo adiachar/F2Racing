@@ -81,12 +81,17 @@ public partial class GameManager
     }
 
     // ---- new defaults, applied ONCE to existing players (Nov 28): everything else they set is kept
-    const int SettingsVer = 8;
+    const int SettingsVer = 9;
     void MigrateSettings()
     {
         int ver = PlayerPrefs.GetInt("setVer", 0);
         if (ver >= SettingsVer) return;
         PlayerPrefs.SetInt("setVer", SettingsVer);
+        // v9 (Dec 22, Adi: "by default, the gas and the brakes should be non slidables"): press = full has been the new player's
+        // default since Dec 18, but every older save still held the slider (saved with the rest, chosen or not): everyone
+        // moves to press = full once; Analog stays in Settings > Controls.
+        PlayerPrefs.SetInt("gasMode", 1); PlayerPrefs.SetInt("brakeMode", 1);
+        if (ver >= 8) return;
         // v8 (Dec 18, Adi: "I want the steering at speed to be off by default", "the tilt dead zone to be 0 by default"):
         // everyone moves to Off (full lock always) and a tilt dead zone of 0; Quick / Normal and the slider stay in Settings. (v7, Dec 10: everyone to Quick, Calm / Match grip gone.) Every older step below
         // that wrote the steering default writes the new one, so an old save ends on Off too.

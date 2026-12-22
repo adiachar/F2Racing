@@ -57,6 +57,8 @@ jobs:
       - run: cd Tools/PhysicsCheck && dotnet run -c Release -- turnin
       - run: cd Tools/PhysicsCheck && dotnet run -c Release -- splitgrip
       - run: cd Tools/PhysicsCheck && dotnet run -c Release -- crests guard
+      # the car physics is finalized and locked (Adi, Dec 22)
+      - run: sh Tools/Guards/physics_lock.sh
       - run: sh Tools/Guards/low_no_particles.sh
       - run: sh Tools/Guards/one_running_order.sh
 
