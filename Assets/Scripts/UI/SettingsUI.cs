@@ -54,6 +54,7 @@ public sealed class SettingsUI
     public sealed class Tab
     {
         public readonly string name; public readonly List<Item> items = new List<Item>();
+        public bool noReset;   // no "Reset tab to defaults" row (a tab of buttons only)
         public Tab(string name) { this.name = name; }
         public Item Slider(string label, string help, float min, float max, float step, float def, Func<float> get, Action<float> set, Func<float, string> fmt)
         {
@@ -393,7 +394,9 @@ public sealed class SettingsUI
             GUI.color = oc;
             UiKit.PopAlpha();
         }
-        // the reset row: the last row of the list (scrolls with it, nothing sticks to the bottom of the screen)
+        // the reset row: the last row of the list (scrolls with it, nothing sticks to the bottom of the screen); none on a
+        // tab of buttons only (ACCOUNT)
+        if (!cur.noReset)
         {
             float now0 = Time.realtimeSinceStartup, ry = yAcc - scroll[tab];
             bool armed0 = resetArmedTab == tab && now0 - resetArmedT < 3f, done0 = now0 - resetDoneT < 1.5f;

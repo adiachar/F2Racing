@@ -32,18 +32,18 @@ public partial class GameManager
 
     SettingsUI.Tab AccountTab()
     {
-        var acc = new SettingsUI.Tab("ACCOUNT");
+        var acc = new SettingsUI.Tab("ACCOUNT") { noReset = true };
         acc.Button("Racer", "Your online racer. Tap for your account page: Player ID, racer card, delete account.",
-            () => { AccKind(); return accWho; }, () => { CloseSettings(); MpMenu.OpenAccount(); }).HiddenWhen(() => InRace || !MpMenu.Ready);
+            () => { AccKind(); return accWho; }, () => { CloseSettings(); MpMenu.OpenAccount(); }).Icon("helmet").HiddenWhen(() => InRace || !MpMenu.Ready);
         acc.Button("Sign in", "Google keeps your racer and settings on every phone. A guest racer stays on this phone only.",
             () => AccKind() == 1 ? "Add Google" : "Sign in", () => { CloseSettings(); MpMenu.OpenAccount(); })
-            .HiddenWhen(() => InRace || !MpMenu.Ready || AccKind() == 2);
+            .Icon("check").HiddenWhen(() => InRace || !MpMenu.Ready || AccKind() == 2);
         acc.Button("Sign out", "Sign out of your racer on this phone. Google: sign in again any time. Guest: \"Back to my guest racer\" on the sign-in page brings it back. Tap twice.",
             () => Time.realtimeSinceStartup - accOutArmedT < 3f ? "Tap again to sign out" : "Sign out", AccSignOutTap)
-            .HiddenWhen(() => InRace || !MpMenu.Ready || AccKind() == 0);
+            .Icon("exit").HiddenWhen(() => InRace || !MpMenu.Ready || AccKind() == 0);
         acc.Button("Online", "Online play is not available right now. Races and career work as usual.", () => "Offline", () => { })
-            .HiddenWhen(() => InRace || MpMenu.Ready);
-        acc.Button("Account", "Sign in and sign out from the main menu's Settings.", () => "In the menu", () => { }).HiddenWhen(() => !InRace);
+            .Icon("warn").HiddenWhen(() => InRace || MpMenu.Ready);
+        acc.Button("Account", "Sign in and sign out from the main menu's Settings.", () => "In the menu", () => { }).Icon("helmet").HiddenWhen(() => !InRace);
         return acc;
     }
 
