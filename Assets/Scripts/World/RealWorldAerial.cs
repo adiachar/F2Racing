@@ -5,7 +5,7 @@
 //  * roofPrints: every building of the map, drawn or not, printed into the colour map as its roof (tiles, flat roofs,
 //    metal sheds; one byte per texel into a small palette), with a darker texel round it (the walls and eaves seen
 //    from above). The building budget and the buildings' LOD distance end long before the towns do, so from the air
-//    Monza's towns read as pale grey land with a few houses. From the car the prints lie behind the drawn buildings
+//    Parkside's towns read as pale grey land with a few houses. From the car the prints lie behind the drawn buildings
 //    and the park's trees; within 120 m of the track every building is drawn anyway, so none is printed there.
 //  * gardens: the residential land between the roofs is gardens (lawn), garden trees (dark crowns with the canopy
 //    detail) and paved yards and drives (more where the houses stand close: the prints' share round the texel), not
@@ -18,7 +18,7 @@
 //  * crownSun: those painted crowns (woods, garden trees, scrub) lit on the sun's side and dark on the far side, from
 //    the load's sun (RenderSettings.sun), so the woods take the same light as the houses' and the trees' shadows.
 // One home: every per-circuit aerial land-colour knob (fields, crowns, roofs, gardens) goes in this file, called from
-// Aerial() / Crowns() / Palette, so the circuits share one set (Monza, Silverstone, Spielberg threads, Dec 14).
+// Aerial() / Crowns() / Palette, so the circuits share one set (Parkside, Airfield, Alpine Ring threads, Dec 14).
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -28,7 +28,7 @@ public static partial class RealWorld
     static byte[] prDen; static int pdx, pdz;     // share of roof prints round a texel (half-resolution grid, 0..196)
     static float[] fdCos, fdSin;                  // per land-use polygon: the field's long side (tramlines)
     static Color aLeaf, aLeaf2, aPave, aAsph;      // linear colours (AerialBegin)
-    static Color aTrack, aYard0, aYard1; static Color[] aFields; // (Suzuka's paddies, yards)
+    static Color aTrack, aYard0, aYard1; static Color[] aFields; // (Thunder Hills' paddies, yards)
 
     // before the colour map's texel loop; false when the circuit uses none of it
     static bool AerialBegin()
@@ -44,7 +44,7 @@ public static partial class RealWorld
         if (!sty.roofPrints && !sty.gardens && sty.fields == null && !sty.paddies && !sty.scrub && !CountryOn && sty.treeDiscs <= 0f) return false; // (woods: in the forest-floor pass)
         LandLap("pal");
         if (sty.roofPrints) RoofPrints();
-        if (sty.printShade && prIdx != null) PrintShade(); // (Suzuka: the prints' shadows)
+        if (sty.printShade && prIdx != null) PrintShade(); // (Thunder Hills: the prints' shadows)
         if (sty.treeDiscs > 0f) TreeDiscs();
         LandLap("prints");
         if (sty.fields != null || sty.paddies || sty.tram > 0f) FieldDirs();
@@ -174,7 +174,7 @@ public static partial class RealWorld
         csK = DebugShots.GetF(DebugShots.Query(), "acsun", 5f); // (shot-only tuning: acsun= on the WebGL page, null on the phone)
         csOn = csK > 0f;
     }
-    // Style.stands (Spa): the Ardennes woods from above are a patchwork of straight-edged plantation stands (refs/spa SkySat),
+    // Style.stands (Greenwood): the Ardennes woods from above are a patchwork of straight-edged plantation stands (refs/spa SkySat),
     // not one canopy with round species blobs: a rotated grid of ~260 x 180 m blocks (alternate rows shifted half a block,
     // the edges wobbled a few metres), each of its own age (darker or lighter) and kind: ~3 in 4 spruce, a cool dark
     // blue-green; the rest beech / larch, the second leaf colour with the finer species mix (sp) inside
@@ -242,9 +242,9 @@ public static partial class RealWorld
                 if (g > 0f) { c = Color.Lerp(c, aerGrass * 0.85f, g); if (g > 0.5f) a = 85; }
             }
         }
-        if (sty.yards > 0f && kind == 3 && (lflag[k] & 3) == 0) Yards(i, j, x, z, n1, ref c, ref a);    // (lanes and yards: Suzuka)
-        if (sty.paddies && kind == 2 && id > 0 && fdCos != null) Paddy(x, z, id, n1, ref c, ref a); // (rice plots: Suzuka)
-        if (sty.scrub && kind == 9) Scrub(x, z, n1, n2, ref c, ref a);                       // (overgrown scraps: Suzuka)
+        if (sty.yards > 0f && kind == 3 && (lflag[k] & 3) == 0) Yards(i, j, x, z, n1, ref c, ref a);    // (lanes and yards: Thunder Hills)
+        if (sty.paddies && kind == 2 && id > 0 && fdCos != null) Paddy(x, z, id, n1, ref c, ref a); // (rice plots: Thunder Hills)
+        if (sty.scrub && kind == 9) Scrub(x, z, n1, n2, ref c, ref a);                       // (overgrown scraps: Thunder Hills)
         if (sty.fields != null && kind == 2 && id > 0 && fdCos != null && sty.tram <= 0f)
         {
             // tramlines every ~16 m along the field
@@ -259,13 +259,13 @@ public static partial class RealWorld
 
     // ---------------------------------------------------------------- natural land green (Style.natLand)
     // The verges are drawn in the lawn's natural colour (EnvTex.Lawn: red ~0.65 and blue ~0.4 of the green, Adi Dec 10),
-    // but the colour map took the raw palette green, which the grade deepens to neon from the air (Spielberg's meadows
+    // but the colour map took the raw palette green, which the grade deepens to neon from the air (Alpine Ring's meadows
     // 51, 134, 8 on the screen beside ~100, 120, 50 verges). With natLand the land's grass and dry patches take the
     // verges' colour, so the land past the verge is the same lawn. aerGrass: the gardens' lawn (the palette green without).
     static Color aerGrass;
-    // Style.meadow (Spa): the land's own grass and dry, in place of EnvDef's, for the colour map only. The verges keep
+    // Style.meadow (Greenwood): the land's own grass and dry, in place of EnvDef's, for the colour map only. The verges keep
     // EnvDef's (their material, their baked tint and with it RibbonLod's kept rows and the race's draw calls stay exact),
-    // where a new EnvDef grass moved them; natLand's natural lawn read olive from the air on Spa (Adi: green, not yellow).
+    // where a new EnvDef grass moved them; natLand's natural lawn read olive from the air on Greenwood (Adi: green, not yellow).
     static void AerialGrass(ref Color grass, ref Color dry)
     {
         ShotTune();
@@ -281,7 +281,7 @@ public static partial class RealWorld
         lnGrass = grass; lnDry = dry; // (the land's own grass and dry, for the countryside below)
     }
 
-    // ================================================================ the countryside (Silverstone; Spa, Catalunya by knob)
+    // ================================================================ the countryside (Airfield; Greenwood, Red Sun by knob)
     // What an afternoon aerial of English farmland shows and the flat land-use colours did not (refs/silverstone: the SkySat
     // top-down, the Grand Prix day aerial). Knobs on Style, each off by default:
     //  * tram: crisp tramlines every 24 m along the field's long side (the sprayer's wheel marks) and a headland round it
@@ -289,10 +289,10 @@ public static partial class RealWorld
     //    tree on them every ~50 m, lit on its sun side, with its shadow on the field (after SoftEdges: crisp)
     //  * mow: the lawns near the track mown in ~7 m stripes along it
     //  * pasture: grass fields away from the circuit each in its own tone (lush, grazed, cut for hay); pastureFrom, pastureMix:
-    //    where the tones start and how strong (Spielberg: from the verge, twice as strong: the valley's hay meadows)
+    //    where the tones start and how strong (Alpine Ring: from the verge, twice as strong: the valley's hay meadows)
     //  * paintCars: CarParks' own rows painted into the colour map, every car park to the fog (under the 3D cars near the
     //    track, alone past their 700 m reach and budget); lots over 15 ha are grass overflow fields
-    //  * lawnRes: a "residential" polygon that holds the circuit (Silverstone, Spa: the circuit grounds) is mown lawn
+    //  * lawnRes: a "residential" polygon that holds the circuit (Airfield, Greenwood: the circuit grounds) is mown lawn
     static bool CountryOn => sty.tram > 0f || sty.hedges > 0f || sty.mow > 0f || sty.pasture || sty.paintCars || sty.lawnRes;
     static bool cOn; static float[] cArea; static bool[] cLawn;         // per polygon (id); per texel the edge distance sits in lflag (Bnd)
     // texels to the nearest edge of the land-use polygon (0..7) in lflag's spare bits 16..64 while the colour map is drawn
@@ -332,7 +332,7 @@ public static partial class RealWorld
     }
     // Trees(), Outfield(): the circuit's grounds are no suburb (Style.copses). Garden trees and lone bushes spread evenly
     // over an old airfield read as planted dots; real grounds keep their trees in copses and belts with open grass
-    // between (Silverstone photos: almost none inside, woods at the fence). Nothing is added and nothing redrawn: Trees()
+    // between (Airfield photos: almost none inside, woods at the fence). Nothing is added and nothing redrawn: Trees()
     // and Outfield() plant exactly as before (the same candidates, random stream, sizes, cards) and note the trees and
     // lone bushes on the open grass (the grounds' lawn, plain grass, wetland; not parks, gardens or fields); Copses() then
     // slides each of them, inside its own mesh, towards the nearest copse centre (a jittered grid, six cells in ten taken,
@@ -497,7 +497,7 @@ public static partial class RealWorld
         }
         if (sty.pasture && kind == 0 && id > 0 && d > sty.pastureFrom)
         {
-            // (pastureMix past 1: LerpUnclamped scales the tone's step, Spielberg's meadows each mown on its own day)
+            // (pastureMix past 1: LerpUnclamped scales the tone's step, Alpine Ring's meadows each mown on its own day)
             float h = Hash(id, 613), w = Smooth((d - sty.pastureFrom) / 200f) * (cArea[id] > 8000f ? 1f : 0.4f) * sty.pastureMix;
             Color tone = h < 0.3f ? new Color(0.9f, 0.97f, 0.92f) : h < 0.55f ? new Color(1.07f, 1.04f, 0.96f) : h < 0.75f ? new Color(1.02f, 0.97f, 0.9f) : new Color(0.96f, 1.02f, 0.94f);
             c = Color.LerpUnclamped(c, new Color(c.r * tone.r, c.g * tone.g, c.b * tone.b), w);
@@ -662,8 +662,8 @@ public static partial class RealWorld
             }
     }
 
-    // ---------------------------------------------------------------- rice paddies (Style.paddies, Suzuka)
-    // The GSI aerial photos round Suzuka: the farmland is a grid of small plots (~92 x 31 m, the 0.3 ha standard) along
+    // ---------------------------------------------------------------- rice paddies (Style.paddies, Thunder Hills)
+    // The GSI aerial photos round Thunder Hills: the farmland is a grid of small plots (~92 x 31 m, the 0.3 ha standard) along
     // the field's long side (FieldDirs), rows offset against each other, each plot its own green from Style.fields
     // (young rice light, older deeper: summer, Adi wants the land green), thin grass levees between them and a gravel
     // farm track on every other short side. Lines thinner than a texel are drawn by their coverage (no stair-steps).
@@ -689,8 +689,8 @@ public static partial class RealWorld
         return Mathf.Clamp01((hi - lo) / lc);
     }
 
-    // ---------------------------------------------------------------- overgrown scraps (Style.scrub, Suzuka)
-    // The map's "bare / rock" land round Suzuka's woods (2.3 km2) is scrub, bamboo and young wood in the photos: rough
+    // ---------------------------------------------------------------- overgrown scraps (Style.scrub, Thunder Hills)
+    // The map's "bare / rock" land round Thunder Hills' woods (2.3 km2) is scrub, bamboo and young wood in the photos: rough
     // grass with patchy dark crowns (the canopy detail where they are dense), never grey-beige rock.
     static void Scrub(float x, float z, float n1, float n2, ref Color c, ref byte a)
     {
@@ -700,7 +700,7 @@ public static partial class RealWorld
         a = sc > 0.55f ? (byte)255 : (byte)170;
     }
 
-    // ---------------------------------------------------------------- the prints' shadows (Style.printShade, Suzuka)
+    // ---------------------------------------------------------------- the prints' shadows (Style.printShade, Thunder Hills)
     // From straight above a town of flat roof prints reads as a pattern on the ground; the houses' shadows on the
     // ground away from the sun make it read as standing houses. A texel that is not a roof is in shade when the land
     // ~1 house height (7 m) towards the sun, at a third, two thirds or the whole of the shadow's length, is a roof.
@@ -722,7 +722,7 @@ public static partial class RealWorld
     static bool Shaded(int i, int j) => RoofAt(i + shDx0, j + shDz0) || RoofAt(i + shDx1, j + shDz1) || RoofAt(i + shDx2, j + shDz2);
     static bool RoofAt(int i, int j) => i >= 0 && j >= 0 && i < lnx && j < lnz && prIdx[j * lnx + i] != 0;
 
-    // ---------------------------------------------------------------- lanes and yards (Style.yards, Suzuka)
+    // ---------------------------------------------------------------- lanes and yards (Style.yards, Thunder Hills)
     // A Japanese town from the air is grey: houses packed close, asphalt lanes, concrete drives and parking between
     // them, only small gardens. Where the roof prints stand close (their share round the texel), this much of the
     // garden lawn becomes asphalt and concrete (fewer under the garden trees).
@@ -743,7 +743,7 @@ public static partial class RealWorld
     // gets its crown printed into the colour map (a soft disc, ~0.85 of its card's half width: a spruce is narrower at
     // the top), and the hedges / copses / bushes of the open land (lflag bit 4) their crowns too, in the woods' crown
     // colour with the canopy detail (alpha 255). From the car the disc is the shade under the tree.
-    // No byte per land texel (4 MB at High, and the WebGL heap never shrinks: Catalunya's find, Dec 15): the crowns are
+    // No byte per land texel (4 MB at High, and the WebGL heap never shrinks: Red Sun's find, Dec 15): the crowns are
     // bucketed in 8 m cells over their own bounding box (a few hundred KB) and each texel tests the crowns of its cell.
     static int[] tdHead, tdList; static float tdX0, tdZ0, tdPx; static int tdNx, tdNz;
     const float TdCell = 8f;
@@ -813,7 +813,7 @@ public static partial class RealWorld
         if (cov <= 0f) return;
         cov *= sty.treeDiscs;
         // lit on the sun's side, shaded on the far side (Adi Dec 15: everything with the sun's direction); sunXZ: AerialSun
-        float sh = !csOn ? 1f : lit > 0f ? 1f + 0.4f * lit : 1f + 0.28f * lit; // (Style.crownSun, Suzuka's: off at night)
+        float sh = !csOn ? 1f : lit > 0f ? 1f + 0.4f * lit : 1f + 0.28f * lit; // (Style.crownSun, Thunder Hills': off at night)
         c = Color.Lerp(c, Crowns(x, z) * (0.85f * sh), cov);
         if (cov > 0.45f) a = 255;
     }

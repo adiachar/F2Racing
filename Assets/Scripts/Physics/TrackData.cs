@@ -4,17 +4,17 @@ namespace FormulaSim
 {
     public static class TrackData
     {
-        // Circuit de Monaco: 159 points, track width ~9 m
-        public static Track MonacoTrack() => Track.FromLonLat(Monaco, MonacoWidth, MonacoStart, MonacoElev);
-        public const double MonacoWidth = 9.0;
+        // Circuit de Marina: 159 points, track width ~9 m
+        public static Track MarinaTrack() => Track.FromLonLat(Marina, MarinaWidth, MarinaStart, MarinaElev);
+        public const double MarinaWidth = 9.0;
         // the circuit data begins near Casino Square; the real start/finish line is about 2450 m further on
-        public const double MonacoStart = 2450;
+        public const double MarinaStart = 2450;
         // Height profile: {distance from the start line (m), height above sea level (m)}, one row every 40 m. MEASURED:
         // the height channel (z) of the Formula 1 timing feed's car positions, median of the five fastest Q3 laps of
-        // the 2026 Monaco Grand Prix (github.com/TracingInsights/2026, read through FastF1), laid on this outline by
+        // the 2026 Marina Grand Prix (github.com/TracingInsights/2026, read through FastF1), laid on this outline by
         // matching the laps' x, y to it; 41.9 m from the swimming pool up to Casino Square (published: 42 m). The
         // feed's heights are relative: the lowest point (the quay at the swimming pool) is set to 4 m above the sea.
-        public static readonly double[,] MonacoElev =
+        public static readonly double[,] MarinaElev =
         {
             { 0, 6.6 }, { 40, 6.7 }, { 80, 7.2 }, { 120, 8.3 }, { 160, 9.5 }, { 200, 10.8 }, { 240, 13.6 }, { 280, 16.8 }, { 320, 20.2 }, { 360, 23.8 },
             { 400, 27.4 }, { 440, 31.1 }, { 480, 34.6 }, { 520, 37.6 }, { 560, 40.5 }, { 600, 42.3 }, { 640, 42.5 }, { 680, 42.8 }, { 720, 43.1 }, { 760, 43.9 },
@@ -26,7 +26,7 @@ namespace FormulaSim
             { 2800, 4.1 }, { 2840, 4.3 }, { 2880, 5.0 }, { 2920, 6.8 }, { 2960, 8.3 }, { 3000, 7.4 }, { 3040, 6.8 }, { 3080, 6.8 }, { 3120, 6.7 }, { 3160, 6.6 },
             { 3200, 6.6 }, { 3240, 6.7 }, { 3280, 6.6 },
         };
-        public static readonly double[,] Monaco = {
+        public static readonly double[,] Marina = {
             { 7.4271910, 43.7394040 }, { 7.4271710, 43.7394940 }, { 7.4271990, 43.7395750 }, { 7.4272710, 43.7396860 },
             { 7.4273390, 43.7397640 }, { 7.4275510, 43.7399580 }, { 7.4286280, 43.7410150 }, { 7.4287030, 43.7410910 },
             { 7.4288140, 43.7411140 }, { 7.4289490, 43.7410860 }, { 7.4290430, 43.7410300 }, { 7.4291110, 43.7409420 },

@@ -26,6 +26,7 @@ public partial class GameManager
     internal void RetireFromRace()
     {
         if (!CanRetire) return;
+        raceDone = true; // (recorded once: GameManager.FinishRace)
         if (menuOpen) CloseSettings();
         bool started = !GridStart || (intro == null && form == null && !StartTyresHold && raceTime >= Countdown);
         PreRaceAbort(); FormAbort(); startTyresOn = false; formAfterTyres = false;

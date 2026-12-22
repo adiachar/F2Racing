@@ -460,7 +460,7 @@ public partial class GameManager
         return 0;
     }
 
-    // a bridge track (Suzuka): cars on different levels do not touch (Traffic.OtherLevel)
+    // a bridge track (Thunder Hills): cars on different levels do not touch (Traffic.OtherLevel)
     bool OtherLevel(int ia, int ib) => WorldBuilder.Height != null && WorldBuilder.Height.HasBridges && Traffic.OtherLevel(track, ia, ib);
 
     // rival i and the player: Traffic.Collide(rivals[i].car, car) exactly as before, judged when it hit

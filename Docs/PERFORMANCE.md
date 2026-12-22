@@ -8,7 +8,7 @@
 Standing rule (Adi, Dec 13): new UI and visuals must feel premium, and performance is never compromised. Every UI test
 build is measured on this profile before it merges, and the numbers go with the build.
 - Run: `python3 Tools/PerfAudit/lowend.py --build <web.zip> --out <dir> [--runs 2] [--base <baseline>/lowend.json]`.
-  It opens Home, the Driver page, the Career hub, the Multiplayer hub and a race with the HUD (Monza, 21 rivals) at Low
+  It opens Home, the Driver page, the Career hub, the Multiplayer hub and a race with the HUD (Parkside, 21 rivals) at Low
   graphics, 1280x576, with the page's CPU slowed x4 (`shoot.py --cpu-throttle`; the game's CPU time rises x4.3).
 - Read: UI ms (the game's OnGUI: menus or race HUD), scripts' Update ms, draw calls, texture / mesh MB, managed heap and
   GC count (PerfStats.cs). Draws and memory are exact; times vary by about 1 ms between runs. The GPU frame rate can't
@@ -57,7 +57,7 @@ parallel rows): est. +0.3-0.6 s on a phone, measure.
 
 ## Clarity (20 Nov 2026, gfx)
 
-What made the picture soft on the Redmi (WebGL shots at the phone's 1700x765 3D size, Monza s=300/850/2500, High and
+What made the picture soft on the Redmi (WebGL shots at the phone's 1700x765 3D size, Parkside s=300/850/2500, High and
 Low), ranked by visual effect per cost, and what was done. GPU ms are estimates for the Mali-G68 at a 0.71 scale.
 
 | # | Cause | Fix | Cost |
@@ -72,17 +72,17 @@ Low), ranked by visual effect per cost, and what was done. GPU ms are estimates 
 Verify the HUD-native path in WebGL: `shoot.py --param rs=0.71` (and `rsharp=0` for plain bilinear).
 
 **Round 2 (20 Nov 2026).** Measured: gfx build b10, `shoot.py --w 2400 --h 1080 --param rs=0.71` (1704x766 3D, 4x
-MSAA), Monza and Spa s=300/2500, chase and cockpit, High and Medium; plus the same spots shot at 1704x767 and
+MSAA), Parkside and Greenwood s=300/2500, chase and cockpit, High and Medium; plus the same spots shot at 1704x767 and
 upscaled offline (numpy copy of Upscale.shader) to compare filters. What read soft, zoomed 2x: the whole 3D a little
 (the 1.4x stretch plus the MSAA resolve: board text 40+ m out, kerb stripes, leaf clumps, the distant road grain),
-the Spa backdrop hill flat and pale. Not soft: HUD (native), car silhouettes (MSAA + the Fresnel sky edge already
+the Greenwood backdrop hill flat and pale. Not soft: HUD (native), car silhouettes (MSAA + the Fresnel sky edge already
 separate them from the road), near road lines and kerbs (round 1).
 
 | # | Change | Cost (Mali-G68, 2400x1080, estimate) |
 |---|---|---|
-| 6 | **Contrast-adaptive sharpen in the upscale pass** (Upscale.shader, `RenderScale.Cas` 0.6, URL `rcas=`; Medium/High only, Low keeps the 1-read pass): 5-tap cross (4 extra bilinear reads inside the same 3x3 texels, L1 hits), negative lobe -0.12 x amp, amp = sqrt(min(min, 1-max)/max) per channel, so flat detail gains contrast and hard edges do not halo. Offline: mean gradient +30% (Monza 6.6 -> 8.5, Spa 5.7 -> 7.4), clipped pixels +0.4%. 1.0 (-0.2 lobe) doubled it and started to crunch aliasing: not used | texture unit ~0.2 -> ~0.8 ms in a pass bound by its 10 MB screen write (~0.8-1 ms), ~30 ALU: **+0.1-0.4 ms**; worst case (texture-bound, no overlap) +0.7 ms. A/B on the phone: `rcas` is shot-only, so compare by the PerfLab "HUD res" toggle (HUD scaled = no pass at all) |
+| 6 | **Contrast-adaptive sharpen in the upscale pass** (Upscale.shader, `RenderScale.Cas` 0.6, URL `rcas=`; Medium/High only, Low keeps the 1-read pass): 5-tap cross (4 extra bilinear reads inside the same 3x3 texels, L1 hits), negative lobe -0.12 x amp, amp = sqrt(min(min, 1-max)/max) per channel, so flat detail gains contrast and hard edges do not halo. Offline: mean gradient +30% (Parkside 6.6 -> 8.5, Greenwood 5.7 -> 7.4), clipped pixels +0.4%. 1.0 (-0.2 lobe) doubled it and started to crunch aliasing: not used | texture unit ~0.2 -> ~0.8 ms in a pass bound by its 10 MB screen write (~0.8-1 ms), ~30 ALU: **+0.1-0.4 ms**; worst case (texture-bound, no overlap) +0.7 ms. A/B on the phone: `rcas` is shot-only, so compare by the PerfLab "HUD res" toggle (HUD scaled = no pass at all) |
 | 7 | Foliage.cginc: the alpha-to-coverage value fed to clip() was a `half` (rule 3); now float | 0 |
-| - | Already in place, not changed: alpha to coverage on tree cards (Foliage, FoliageInst) and fences (BakedCutout) with a one-pixel alpha ramp; road detail aniso 8; ground aniso 4 (8 on the grass ~0.5-1 ms, not worth it); car paint has no textures (procedural livery, weave by maths), so no mip bias to tune; no car rim added (silhouettes read in every shot, a rim term would only add ALU on ~10% of pixels); no grade fine-contrast lift (the sharpen already lifts flat areas; the pale Spa backdrop is content, the far-hill forest round) | |
+| - | Already in place, not changed: alpha to coverage on tree cards (Foliage, FoliageInst) and fences (BakedCutout) with a one-pixel alpha ramp; road detail aniso 8; ground aniso 4 (8 on the grass ~0.5-1 ms, not worth it); car paint has no textures (procedural livery, weave by maths), so no mip bias to tune; no car rim added (silhouettes read in every shot, a rim term would only add ALU on ~10% of pixels); no grade fine-contrast lift (the sharpen already lifts flat areas; the pale Greenwood backdrop is content, the far-hill forest round) | |
 
 This is a static audit. It was done without an editor or a phone, so every number below is an estimate from the code, the asset sizes and the `Tools/PhysicsCheck` timings. Check the numbers on a device with the checklist at the end.
 
@@ -119,7 +119,7 @@ Report from a Redmi Note 12 Pro 5G (Dimensity 1080, Mali-G68 MC4, 2400x1080, 120
 
 Question: draw repeated objects (trees, shrubs, crowd, posts, lamps, trackside props) with GPU instancing instead of
 merged static meshes, with no visible change and no physics change. Answer per category, from the code and the
-baseline `shoot.py --cam chase,cockpit,far --s 300,850,1450,2500 --quality High --param stats=1` (Monza; the WebGL
+baseline `shoot.py --cam chase,cockpit,far --s 300,850,1450,2500 --quality High --param stats=1` (Parkside; the WebGL
 build ran the Medium model budgets: `ModelLib: 1324 trees (LOD0 13, LOD1 61, impostor 1250), 35 shrubs, 16 props`).
 Baseline: 97-135 draw calls, 46-56 SetPass, 0.65-0.77 M triangles a frame, mesh memory 86.3 MB, textures 38.3 MB.
 
@@ -173,7 +173,7 @@ building all vary per leaf clump). Instancing pays only where one mesh of thousa
 
 ### Expected numbers (estimates: confirm with `audit.py` / the overlay)
 
-| Monza, chase | Before (measured) | After (estimate) |
+| Parkside, chase | Before (measured) | After (estimate) |
 |---|---|---|
 | Mesh memory (overlay, readable counted twice) | 86.3 MB | ~66-72 MB (-15 MB merged copies + their static-batch copies, +1 MB shared meshes); High ~ -25-35 MB |
 | Texture memory | 38.3 MB | +1.1 MB (bake texture; High +1.9 MB) |
@@ -191,7 +191,7 @@ building all vary per leaf clump). Instancing pays only where one mesh of thousa
   if a switch shows, widen `Fade0` / `Fade1` or raise the distances in `ModelInstancing`.
 - The bake is stored as half floats (the same precision as the shader's half colour interpolator: invisible).
 - If the instancing variants were stripped anyway, the instanced trees would draw at the wrong place: check one
-  device build (trees present and in place at Monza on Medium/High).
+  device build (trees present and in place at Parkside on Medium/High).
 
 ## Rendering architecture audit (Nov 2026): track-sector visibility
 
@@ -207,17 +207,17 @@ The sections further down are older (Sept-Oct); the quality tiers and Auto now l
   screens (now / before), distinct materials and shader variants drawn, the sector and how many renderers its set
   hides, texture memory (runtime-generated part separately; readable textures count twice) and mesh memory.
 - **Headless**: `python3 Tools/PerfAudit/audit.py --out /tmp/perf` runs the WebGL shot harness for Low/Medium/High at
-  Monza s = 0, 1450, 2500, 5150 with `stats=1`; the game logs one `PERF_STATS` line per shot and the script prints a
+  Parkside s = 0, 1450, 2500, 5150 with `stats=1`; the game logs one `PERF_STATS` line per shot and the script prints a
   markdown table (+ `perf_audit.json`). `--parse console.log` re-reads an old run. The overlay is in the PNGs too.
 
 ### Findings (static, from the code)
 
 | # | Finding | Cost |
 |---|---|---|
-| 1 | **Circuit-wide single meshes** are never frustum-culled: the card trees (`Trees`, up to 2500 trees x 2-3 cards + 3000 wood-band cards on the 10 procedural circuits), `EnvProps`, `EnvBlocks`, `Town`/`TownRoofs`, the procedural `Terrain` grid (~180 x 180 cells), RealWorld's `EnvFarTrees` (whole region, Monza). Every vertex is shaded every frame, behind the camera too. | the largest single vertex cost on procedural circuits; ~60-75% of it is off-screen at any moment |
-| 2 | **RealWorld blocks were 1-1.3 km** (EB = 2 on Medium/High). Buildings, roads and trees are LOD-culled per block by distance to the *block centre*, so a block whose near edge is 700 m away kept trees 1.7 km away; frustum culling worked on 1 km pieces. | Monza: most visible building / tree vertices are beyond the intended reach |
+| 1 | **Circuit-wide single meshes** are never frustum-culled: the card trees (`Trees`, up to 2500 trees x 2-3 cards + 3000 wood-band cards on the 10 procedural circuits), `EnvProps`, `EnvBlocks`, `Town`/`TownRoofs`, the procedural `Terrain` grid (~180 x 180 cells), RealWorld's `EnvFarTrees` (whole region, Parkside). Every vertex is shaded every frame, behind the camera too. | the largest single vertex cost on procedural circuits; ~60-75% of it is off-screen at any moment |
+| 2 | **RealWorld blocks were 1-1.3 km** (EB = 2 on Medium/High). Buildings, roads and trees are LOD-culled per block by distance to the *block centre*, so a block whose near edge is 700 m away kept trees 1.7 km away; frustum culling worked on 1 km pieces. | Parkside: most visible building / tree vertices are beyond the intended reach |
 | 3 | **Trackside chunks** (250 m, atlas, crowd, fences) have no distance limit at all; only the posts (TracksideLod, 85 m). | draw calls and vertices of 1-2 km-away barriers, a pixel tall |
-| 4 | **No occlusion**: hills (Spa, Austria, Suzuka, the Brianza terrain round Monza) hide whole sectors of the circuit that are still drawn. | circuit-dependent |
+| 4 | **No occlusion**: hills (Greenwood, Austria, Thunder Hills, the Brianza terrain round Parkside) hide whole sectors of the circuit that are still drawn. | circuit-dependent |
 | 5 | **Shader variants**: every world shader used `multi_compile_fog` (4 fog variants) but the game only ever uses linear fog (Sky.cs). | 2x the world-shader variants: memory, load-time warm-up |
 | 6 | **RealLand** colour map (RealWorld) is RGBA32 with mips: 1280^2 = 8.7 MB on Medium, 2048^2 = 22 MB on High, read on every terrain pixel. The model atlas and wheel atlas were already compressed; the other generated textures are small or already non-readable. | memory + texture bandwidth |
 | 7 | Already good: rivals merged + instanced, player car LOD, people LOD (LOD1 > 40 m, hidden > 230 m), posts LOD, foliage LOD 150 on Low (no alpha-to-coverage, no sway, mip bias), static batching of the world, all big generated textures non-readable. | - |
@@ -254,8 +254,8 @@ The sections further down are older (Sept-Oct); the quality tiers and Auto now l
 | | Before | After (expected) |
 |---|---|---|
 | Procedural circuit, circuit-wide meshes (trees, props, town, terrain) | 100% of their vertices | ~25-45% (only the tiles in the frustum) |
-| Monza, RealWorld buildings/trees beyond their reach still drawn (block granularity) | blocks of 1.28 km | blocks of 640 m: ~half the overshoot |
-| Monza, `EnvFarTrees` (whole region, never culled) | 100% | ~30-40% (tiles in the frustum) |
+| Parkside, RealWorld buildings/trees beyond their reach still drawn (block granularity) | blocks of 1.28 km | blocks of 640 m: ~half the overshoot |
+| Parkside, `EnvFarTrees` (whole region, never culled) | 100% | ~30-40% (tiles in the frustum) |
 | Trackside chunks 1.5-2.5 km away (sub-pixel barriers) | drawn | culled by the sector sets |
 | Hilly circuits, sectors behind hills | drawn | culled when hidden from the whole sector region |
 | World shader variants (5 shaders) | x4 fog | x2 fog |
@@ -272,7 +272,7 @@ The sections further down are older (Sept-Oct); the quality tiers and Auto now l
   explicit gradients, which are half-rate on some Mali GPUs.
 - ~~**Camera-distance LOD for ModelLib trees**~~: done with GPU instancing (see "GPU instancing of repeated objects").
 - **Far plane = fog end**: Unity's fog uses view depth, so at the screen edge an object is fully fogged only at
-  ~1.47x fog end (2870 m at Monza), beyond today's 2500 m far plane: no gain.
+  ~1.47x fog end (2870 m at Parkside), beyond today's 2500 m far plane: no gain.
 - **EnvTex atlas compression** belongs with the EnvTex caching work (other engineer): `Compress` must run before the
   textures are made non-readable there.
 
@@ -368,7 +368,7 @@ Draw calls per car (counted from the code and the `.bytes` files; contact shadow
   - `car_far` is 1.2 MB and 25k drawn.
   - The converter stores `halo_pillar` with the whole shared carbon vertex list: 53k vertices for 447 triangles, doubled to 106k by the twin. That was about 3 MB of vertex buffer, kept twice (CPU copy and GPU copy). **Now compacted at load.**
 - **TextAsset copies**: `TextAsset.bytes` returns a copy. Every rival re-read all of its arrays even when the meshes were cached: about 2-3 MB of garbage per rival, so about 50 MB of GC at every race start with 21 rivals. **Now skipped for cached meshes.** The full car's TextAsset is unloaded after parsing.
-- **LightBake bake** (load time): a sun march and two occlusion rings over a roof map, for every world vertex. Expect 1-3 s on a phone at Spa-size circuits. The roof map is about 600×900 floats there. It writes `mesh.colors` (`Color`, 16 bytes per vertex) where `Color32` would be 4 bytes. It is not changed, because the baked light goes slightly above 1.0.
+- **LightBake bake** (load time): a sun march and two occlusion rings over a roof map, for every world vertex. Expect 1-3 s on a phone at Greenwood-size circuits. The roof map is about 600×900 floats there. It writes `mesh.colors` (`Color`, 16 bytes per vertex) where `Color32` would be 4 bytes. It is not changed, because the baked light goes slightly above 1.0.
 - **Terrain/world building**: HeightField hashing, the environment and trackside meshes, and `RecalculateNormals` on every chunk. All of it is one-off, on the "Loading…" frame.
 
 ## What was changed
@@ -497,7 +497,7 @@ These apply on Low:
    - When dynamic resolution has lowered the picture it adds "(80% res)". On GLES this appears only when Resolution scale is under 100.
    - The number is an average over about the last 20 frames. A short hitch shows as a dip of a few fps, not as a single bad frame.
 3. **Quick race.**
-   - Set Monza, 15 rivals, Auto graphics, 60 fps.
+   - Set Parkside, 15 rivals, Auto graphics, 60 fps.
    - Watch the counter on the grid, through the first chicane and on the straights.
    - Auto should keep about 50+ fps.
    - If it shows "Graphics lowered to keep it smooth", note which level it settled on: Settings → GRAPHICS → Graphics level still says Auto, and the effects you can see tell you the level.
@@ -537,12 +537,12 @@ Measured offline on the build machine (.NET 8, x64, 2 cores, `DOTNET_TieredCompi
 
 ### Physics and AI per frame
 
-Where the time goes (Monza-size circuit, 22 cars, per 240 Hz tick, before): `car.Step` about 17-22 µs (75%), `Think` + walls about 5 µs, ground grade (`HeightField.Grade`) about 3.3 µs, `Nearest` + `WheelContact` about 1 µs, car-to-car contact 0.3 µs. **0 bytes allocated per tick** (checked with `GC.GetAllocatedBytesForCurrentThread` over 43,200 ticks). There is no LINQ, no per-step array and no string work in the simulation.
+Where the time goes (Parkside-size circuit, 22 cars, per 240 Hz tick, before): `car.Step` about 17-22 µs (75%), `Think` + walls about 5 µs, ground grade (`HeightField.Grade`) about 3.3 µs, `Nearest` + `WheelContact` about 1 µs, car-to-car contact 0.3 µs. **0 bytes allocated per tick** (checked with `GC.GetAllocatedBytesForCurrentThread` over 43,200 ticks). There is no LINQ, no per-step array and no string work in the simulation.
 
 | Change | Before | After |
 |---|---|---|
 | `HeightField.Sample` (the player's grade every tick, the rivals' at 60 Hz, and every terrain/scenery vertex at load): the 9 `Dictionary<long, List<int>>` lookups per sample replaced with a flat bucket grid (same buckets, same order) | 1019 ms / 3.3M samples | **327 ms** (3.1x) |
-| Rival physics LOD (`AiLod`, below), 22 cars, Monza, `perf`, best of 3 | 23.7 µs/tick | **19.2 µs/tick** (LOD only after 60 s of the 3-minute run) |
+| Rival physics LOD (`AiLod`, below), 22 cars, Parkside, `perf`, best of 3 | 23.7 µs/tick | **19.2 µs/tick** (LOD only after 60 s of the 3-minute run) |
 | Same, over the full AI race (`race`, 11 circuits) | 100% of rival steps | **64.7%** of rival steps |
 
 **Rival level of detail (`AiLod` in `AiDriver.cs`, used by `GameManager.StepRivals` / `PickRivalRates`).** Replaces `GameManagerPerf.RivalCoarse` (120 Hz only; that method is now unused). From one minute after the start, a rival outside the camera's detail range runs at:

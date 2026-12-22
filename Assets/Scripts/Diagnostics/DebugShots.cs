@@ -1,14 +1,14 @@
 // DebugShots.cs — automatic in-game screenshots for the WebGL build (Tools/Shots/shoot.py drives it headless).
 // Off unless the page URL has ?shot=1, and the URL is only read in a WebGL player build, so Android (and the editor)
 // never enter it. Example:
-//   index.html?shot=1&track=Monza&cars=6&quality=High&cam=chase,cockpit,tv&s=300,850,1450&w=1280&h=720&tod=afternoon
+//   index.html?shot=1&track=Parkside&cars=6&quality=High&cam=chase,cockpit,tv&s=300,850,1450&w=1280&h=720&tod=afternoon
 // Parameters (all optional except shot=1):
-//   track    circuit name or id (Circuits.All, e.g. Monza, Spa)          default Monza
+//   track    circuit name or id (Circuits.All, e.g. Parkside, Greenwood)          default Parkside
 //   cars     rivals placed around the player (0-21)                       default 6
 //   quality  Low | Medium | High | Ultra | Auto                                 default High
 //   pit      1 = the player's real car standing in its pit box, the pit crew mid-stop on it (pits=service time in s, default 1.0)
 //   cam      list of chase | far | cockpit | halo | tv (one shot per s per cam)   default chase
-//   s        list of lap distances in metres                              default the Monza spots (see README)
+//   s        list of lap distances in metres                              default the Parkside spots (see README)
 //   w, h     canvas size in CSS pixels (device pixel ratio forced to 1)   default 1280 x 720
 //   tod      morning | afternoon | evening | night                        default afternoon
 //   weather  dry | damp | wet                                             default dry
@@ -40,7 +40,7 @@
 //   session  race | practice | quali (default race); with intro=: practice and qualifying play the circuit tour alone
 //   intro    list of times (s) into the race start (Race start: Full): the cinematic (PreRace.cs), frozen at each
 //            time for one frame (replaces s; cam = the view it hands over to). With a pit lane and the driver model
-//            (Monza): flyover 0-5.0, garage walk 5.0-10.6, cockpit edge 10.6-12.5, onboard / ignition 12.5-16.3, release
+//            (Parkside): flyover 0-5.0, garage walk 5.0-10.6, cockpit edge 10.6-12.5, onboard / ignition 12.5-16.3, release
 //            from the box 16.3-19.6, pit exit 19.6-22.6, the grid 22.6-25.0. Past the cinematic (25.0) the formation
 //            lap (GameManagerFormation.cs), the cars posed along it: +0-3.2 TV as the field pulls away, +3.2-6.8 high
 //            behind the player, +6.8-30 the player's camera mid-lap (its banner / hint / skip need hud=1), +30-36 back
@@ -129,7 +129,7 @@ public partial class GameManager
         if (q == null || DebugShots.Get(q, "shot", "0") != "1") return;
         var shots = gameObject.AddComponent<DebugShots>();
         shots.Init(this, q);
-        string tr = DebugShots.Get(q, "track", "Monza").ToLowerInvariant();
+        string tr = DebugShots.Get(q, "track", "Parkside").ToLowerInvariant();
         int map = -1;
         for (int i = 0; i < Circuits.All.Length; i++)
             if (Circuits.All[i].name.ToLowerInvariant() == tr || (Circuits.All[i].id ?? "").ToLowerInvariant() == tr) map = i;
@@ -473,7 +473,7 @@ public class DebugShots : MonoBehaviour
         LandShadowPrint.On = Get(q, "landshp", "1") != "0"; // (0: the land's tree / building shadows from the vertex bake, as before)
         float[] lt = Floats(Get(q, "landtrace", "")); // (x,z: log every printed shadow shape that can reach that world point)
         LandShadowPrint.Trace = lt.Length >= 2; if (lt.Length >= 2) { LandShadowPrint.TraceX = lt[0]; LandShadowPrint.TraceZ = lt[1]; }
-        Sky.AmbK = GetF(q, "amb", 1f); Sky.SkyDir = GetF(q, "skydir", Sky.SkyDir); CarSunShadow.SoftK = GetF(q, "soft", CarSunShadow.SoftK);
+        Sky.AmbK = GetF(q, "amb", 0.8f); Sky.SkyDir = GetF(q, "skydir", Sky.SkyDir); CarSunShadow.SoftK = GetF(q, "soft", CarSunShadow.SoftK);
         Sky.CarFill = GetF(q, "carfill", Sky.CarFill); Grade.ShoulderFit = Get(q, "shoulder", "1") != "0"; // car-only sky fill; the curve's top fitted to the contrast (A/B)
         Sky.TuneSun = Vec4(q, "tsun"); Sky.TuneSky = Vec4(q, "tsky"); Sky.TuneAmb = Vec4(q, "tamb"); Sky.TuneGrade = Vec4(q, "tgrade"); Sky.TuneFog = GetF(q, "tfog", -1f); // morning / evening light trials (Sky.Tune*)
         UltraShadow.ShotOff = Get(q, "selfsh", "1") == "0"; // selfsh=0: the cars' own shadows off on High / Ultra (A/B)

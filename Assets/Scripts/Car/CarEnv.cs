@@ -1,7 +1,7 @@
 // CarEnv.cs — trackside reflections for the car paint (gfx gap list item 6). The one sky probe (WorldBuilder) only sees
 // the sky layer, so no tree line, stand or fence ever slid over the bodywork. Here, once at load, a handful of small
 // world cubemaps are rendered along the lap (one every ~280 m, at most 22; 48 px faces, sRGB RGBA8 with box mips:
-// 74 KB each, ~1.6 MB at Monza), each from 1.1 m above the centreline, the static world + sky + clouds, fog on, cars
+// 74 KB each, ~1.6 MB at Parkside), each from 1.1 m above the centreline, the static world + sky + clouds, fog on, cars
 // left out. Per frame the player's car (CarEnvTarget, added by CarModel) picks the nearest baked cube and hands it to
 // CarPaint.shader as a global (_F2EnvCube, _F2EnvOn 1): that ONE cube read replaces the sky-probe read, so Medium costs
 // no more per pixel than before. High cross-fades to the second-nearest cube over the middle of the gap between two

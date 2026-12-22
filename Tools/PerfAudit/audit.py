@@ -5,8 +5,8 @@ Drives Tools/Shots/shoot.py (WebGL build, headless Chrome) with the shot-mode pa
 its debug overlay (PerfStats.cs) and logs one "PERF_STATS s=<m> cam=<name> key=value ..." console line per shot.
 This script collects those lines for every tier and prints one markdown table (and writes perf_audit.json).
 
-  python3 Tools/PerfAudit/audit.py --out /tmp/perf                      # Monza, s = 0,1450,2500,5150, Low/Medium/High
-  python3 Tools/PerfAudit/audit.py --track Spa --s 0,2000 --cam chase,cockpit --build ~/Downloads/F2Racing-WebGL.zip
+  python3 Tools/PerfAudit/audit.py --out /tmp/perf                      # Parkside, s = 0,1450,2500,5150, Low/Medium/High
+  python3 Tools/PerfAudit/audit.py --track Greenwood --s 0,2000 --cam chase,cockpit --build ~/Downloads/F2Racing-WebGL.zip
 
 Columns: world renderers drawn / triangles (after the sector sets) and "before" (frustum only, what Unity alone draws);
 card overdraw in screens (alpha-tested foliage and fences); distinct materials and shader variants; memory of all
@@ -40,7 +40,7 @@ def parse(text):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--track", default="Monza")
+    ap.add_argument("--track", default="Parkside")
     ap.add_argument("--s", default="0,1450,2500,5150")
     ap.add_argument("--cam", default="chase")
     ap.add_argument("--quality", default="Low,Medium,High")

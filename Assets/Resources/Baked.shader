@@ -170,7 +170,7 @@ Shader "F2/Baked"
                 o.color = v.color * _Color * 2.0; // stored light 0.5 = full brightness, so sunlit areas can go above 1
                 UNITY_TRANSFER_FOG(o, o.pos);
             #if defined(FOG_LINEAR)
-                // far forest (Spa, Suzuka, Spielberg): at 1-2 km the linear fog left only 20-40 % of the canopy, so the
+                // far forest (Greenwood, Thunder Hills, Alpine Ring): at 1-2 km the linear fog left only 20-40 % of the canopy, so the
                 // wooded hills read as bare grey-green. sqrt keeps the order (nearer = clearer, 0 stays 0 in rain fog)
                 // and lifts 0.25 to 0.5. 0 on every other material: lerp(a, ., 0) = a. Per vertex: 3 ops.
                 o.fogCoord.a = lerp(o.fogCoord.a, sqrt(saturate(o.fogCoord.a)), _FogKeep);
