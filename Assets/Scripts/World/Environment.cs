@@ -146,7 +146,7 @@ public static class Environment
                 new EnvRing { dist = 430, depth = 60, hMin = 22, hVar = 12, jag = 0.5f, low = C(0.16f, 0.30f, 0.15f), top = C(0.22f, 0.37f, 0.18f), wood = 0.8f },
                 new EnvRing { dist = 900, depth = 300, hMin = 20, hVar = 30, jag = 0.6f, low = C(0.40f, 0.46f, 0.48f), top = C(0.55f, 0.59f, 0.63f), peakDir = 0, peakGain = 230, peakWidth = 70 },
             },
-            marks = new[] { new EnvMark { kind = MarkKind.Bridge, s = 2494, side = 1, off = 0 } }, // (Dec 22: 3580 on the old full lap) the old banked oval crosses over the Serraglio (where the map data has the bridge)
+            marks = new[] { new EnvMark { kind = MarkKind.Bridge, s = 3580, side = 1, off = 0 } }, // the old banked oval crosses over the Serraglio (where the map data has the bridge)
         },
         // Silverstone: a wartime airfield plateau. Open, windswept fields, hedgerow lines, hardly a tree; the winged pit building.
         ["silverstone"] = new EnvDef
