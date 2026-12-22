@@ -132,6 +132,26 @@ public static class PlayerSteer
         double k = 1 - m; return Math.Sign(s) * (1 - k * k);
     }
 
+    // Easy driving: how the steering assist's countersteer (cs, eased; + = against a slide to the left) joins the driver's
+    // steering s. It may take away steering as before, but past straight ahead only for a real slide (Adi, Dec 22: "when I
+    // turn right and leave the right arrow for just a second, it is making the car move to the opposite side"). A fast
+    // corner alone gives 3-4 deg of slide, over the assist's 2.3 deg, so letting go left up to 25 % opposite input, and
+    // EasyCurve doubles a small input: the car yawed the other way at up to 2x the turn's own rate (PhysicsCheck arrowlet).
+    // beta: the slide angle (rad); r: the yaw rate; k: the assist's strength at this speed. A real slide = more than CsFrom,
+    // or the car still turning into it faster than YawFrom with the wheel straight (a lift or the brakes: without that part
+    // easydrive spun at Red Sun); as the yaw dies away the opposite input goes with it, so it never starts a turn back.
+    public static double CsFrom = 0.09;                   // rad (5.2 deg); fields only so PhysicsCheck can try others
+    public static double YawFrom = 0.20, YawGain = 2;     // rad/s; share per rad/s above it
+    public static double EasyCounter(double s, double cs, double beta, double r, double k)
+    {
+        if (cs == 0) return s;
+        double m = ((cs > 0 ? beta : -beta) - CsFrom) * 10; double y = ((cs > 0 ? -r : r) - YawFrom) * YawGain; if (y > m) m = y; m = (m < 0 ? 0 : m > 1 ? 1 : m) * k;
+        double o;
+        if (cs > 0) { o = s > 0 ? Math.Max(s - cs, -m) : s - Math.Min(cs, m); }
+        else o = s < 0 ? Math.Min(s - cs, m) : s - Math.Max(cs, -m);
+        return o < -1 ? -1 : o > 1 ? 1 : o;
+    }
+
     // where the magic formula peaks (B x alpha), for this tyre shape; the same search as FormulaCar.PeakBa, cached
     static double keyC = double.NaN, keyE = double.NaN, peak = 1;
     public static double PeakBa(CarConfig c)

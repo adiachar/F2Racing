@@ -294,17 +294,18 @@ public partial class GameManager
     {
         if (steerAssist == 0 || car == null || car.reverse || CarTc == TcMode.Off) { assistCs = 0; return steer; }
         float v = (float)System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
-        float target = 0;
-        if (v >= 8f)
+        float target = 0, beta = 0, k = 0;
+        double fx = System.Math.Max(System.Math.Abs(car.vx), 1);
+        if (v >= 8f && System.Math.Abs(car.vy) > 0.04 * fx) // (under 0.04 rad the assist does nothing: no Atan2 on the straights)
         {
-            float beta = (float)System.Math.Atan2(car.vy, System.Math.Max(System.Math.Abs(car.vx), 1));
+            beta = (float)System.Math.Atan2(car.vy, fx);
             float over = Mathf.Sign(beta) * Mathf.Max(0, Mathf.Abs(beta) - 0.04f);
-            float k = (steerAssist == 1 ? 0.35f : 0.7f) * Mathf.Clamp01((v - 8f) / 10f);
+            k = (steerAssist == 1 ? 0.35f : 0.7f) * Mathf.Clamp01((v - 8f) / 10f);
             target = Mathf.Clamp(over / 0.10f, -1f, 1f) * k; // countersteer = the sign opposite to the slide
         }
         if (!EasyDrive) { assistCs = target; return Mathf.Clamp(steer - target, -1f, 1f); } // as before (Adi: only easy driving changes)
         assistCs += (target - assistCs) * Mathf.Min(1f, dt * 7f);
-        return Mathf.Clamp(steer - assistCs, -1f, 1f);
+        return (float)PlayerSteer.EasyCounter(steer, assistCs, beta, car.r, k); // past straight ahead only for a real slide (Adi, Dec 22)
     }
     // Easy driving (Adi, Dec 18: "when the traction control is high, the steering assist is high and the brake assist is
     // also high"; the new player's defaults) with Steering at speed Off: the thumb is mapped to the front tyres' grip
