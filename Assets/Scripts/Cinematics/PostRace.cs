@@ -100,7 +100,7 @@ public partial class GameManager
     bool PostCamera()
     {
         if (post == null) return false;
-        if (!post.Shot && (ui.Showing || raceLaps <= 0 || pLap <= raceLaps)) { PostAbort(); return false; } // left the race, a restart
+        if (!post.Shot && (ui.Showing || !PlayerFinished)) { PostAbort(); return false; } // left the race, a restart (finished: also a lapped car at the flag)
         try { return post != null && post.Frame(); }
         catch (System.Exception e) { PostFail(e); return false; }
     }
