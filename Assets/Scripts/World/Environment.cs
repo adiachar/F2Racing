@@ -175,7 +175,7 @@ public static class Environment
                 new EnvRing { dist = 500, depth = 200, hMin = 45, hVar = 60, jag = 0.2f, low = C(0.14f, 0.31f, 0.18f), top = C(0.18f, 0.36f, 0.21f), wood = 1f },
                 new EnvRing { dist = 900, depth = 280, hMin = 70, hVar = 90, jag = 0.35f, low = C(0.26f, 0.38f, 0.37f), top = C(0.34f, 0.44f, 0.46f), peakDir = 290, peakGain = 220, peakWidth = 60, wood = 0.9f },
             },
-            marks = new[] { new EnvMark { kind = MarkKind.Wheel, s = 4690, side = -2, off = 150 } } /* (Dec 22: 5560 on the old full lap) */,
+            marks = new[] { new EnvMark { kind = MarkKind.Wheel, s = 5560, side = -2, off = 150 } },
         },
         // Austin: central Texas prairie. Green pasture with olive-tan patches, dark live oak and cedar woods along every creek
         // and round the stock ponds (traced from the NAIP aerials into the map: Tools/RealWorld/naip_woods.py), mesquite
@@ -195,7 +195,7 @@ public static class Environment
                 new EnvRing { dist = 520, depth = 60, hMin = 7, hVar = 8, jag = 0.6f, low = C(0.36f, 0.37f, 0.24f), top = C(0.30f, 0.35f, 0.20f) },
                 new EnvRing { dist = 900, depth = 240, hMin = 16, hVar = 16, jag = 0.2f, low = C(0.42f, 0.40f, 0.29f), top = C(0.45f, 0.44f, 0.35f) },
             },
-            marks = new[] { new EnvMark { kind = MarkKind.Tower, s = 4145, side = 2, off = 85 } }, // the observation tower in the arc of T16-T18 (Dec 22: 4700 on the old full lap; the Dec 18 trim left it on the main straight)
+            marks = new[] { new EnvMark { kind = MarkKind.Tower, s = 4700, side = 2, off = 85 } }, // the observation tower in the arc of T16-T18
             groundRefl = C(0.15f, 0.17f, 0.12f),
             water = C(0.03f, 0.09f, 0.09f), // (stock ponds: dark green-black in the aerials, not sea teal)
             // downtown Austin, seen from the circuit: 18 km to the north-west (true bearing 325 deg), ~1.6 km of towers
@@ -1168,7 +1168,22 @@ public static class Environment
                 {
                     // never on another leg of the track or on a stand: step further out until the ground is free
                     float need = m.kind == MarkKind.Wing ? 16f : m.kind == MarkKind.Casino || m.kind == MarkKind.Hotel ? 20f : 26f;
+                    Vector3 cs = c;
                     for (int q = 0; q < 8 && (Clear(c.x, c.z) < need || Waterfront.InWater(c.x, c.z)); q++) c += D * 8f;
+                    // still on the track (Adi, Dec 22: Red Hill's tower stood on the main straight after the lap was
+                    // shortened, its spot now on another leg): the nearest free ground round the first spot, so it moves
+                    // only just off the track (rings 4 m apart out to 120 m, 24 directions; nearest first)
+                    if (Clear(c.x, c.z) < need || Waterfront.InWater(c.x, c.z))
+                    {
+                        bool got = false;
+                        for (float rr = 4f; rr <= 120f && !got; rr += 4f)
+                            for (int a = 0; a < 24 && !got; a++)
+                            {
+                                float an = a * (Mathf.PI * 2f / 24f);
+                                var q2 = cs + new Vector3(Mathf.Cos(an), 0, Mathf.Sin(an)) * rr;
+                                if (Clear(q2.x, q2.z) >= need && !Waterfront.InWater(q2.x, q2.z)) { c = q2; got = true; }
+                            }
+                    }
                 }
                 float rad = m.kind == MarkKind.Wheel ? 30 : m.kind == MarkKind.Casino ? 34 : m.kind == MarkKind.Hotel ? 26 : m.kind == MarkKind.Blocks ? 150 : m.kind == MarkKind.Wing ? 0 : 16;
                 marks.Add(new Placed { m = m, c = c, T = T, D = D, i = i, sg = sg, r = rad });
