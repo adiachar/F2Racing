@@ -86,6 +86,20 @@ public partial class GameManager
         feel.Reset(); gLon = gLat = 0; shotFeelDt = 0;
     }
 
+    // TEST BRANCH ONLY, never merged. fin=lapped | full: the race finishes at film frame 5 (lapped: at the leader's flag, a
+    // lap down), again at frame 60 after a restart at 45; post=0..2 is the Post-race setting. Logs the profile's race count
+    internal void FinishTest(Dictionary<string, string> q, int f)
+    {
+        string fin = DebugShots.Get(q, "fin", ""); if (fin == "") return;
+        if (f == 0) PostRaceMode = DebugShots.GetInt(q, "prm", 0);
+        if (f == 5 || f == 60)
+        {
+            if (fin == "lapped") { pLap = raceLaps - 1; flagLap = raceLaps - 2; } else pLap = raceLaps + 1;
+        }
+        if (f == 45) { ResetCar(); ui.page = MenuUI.Page.None; }
+        if (f % 5 == 0) Debug.Log($"FINTEST f={f} fin={fin} prm={PostRaceMode} laps={raceLaps} pLap={pLap} flag={flagLap} races={MenuProfile.Races} xp={MenuProfile.Xp} lv={MenuProfile.Level} dr={MenuProfile.Dr} sr={MenuProfile.Sr:0.0} page={ui.page} post={(post != null ? 1 : 0)}");
+    }
+
     static void FilmGear(FormulaCar c)
     {
         double kmh = c.vx * 3.6; var top = c.cfg.gearTopSpeeds; int g = 1;
