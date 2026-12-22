@@ -684,6 +684,7 @@ public class DebugShots : MonoBehaviour
                     yield return new WaitForEndOfFrame(); Time.timeScale = 0f;  // drawn; stopped again from the next frame
                     if (f < 0) continue;
                     yield return null;
+                    gm.FinishTest(q, f);
                     string fs = ((f + 1) / fps).ToString("0.000", CultureInfo.InvariantCulture);
                     Title($"SHOT_READY {k} {total} s={fs} cam={cam}");
                     float tr = Time.realtimeSinceStartup;
