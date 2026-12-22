@@ -1168,7 +1168,22 @@ public static class Environment
                 {
                     // never on another leg of the track or on a stand: step further out until the ground is free
                     float need = m.kind == MarkKind.Wing ? 16f : m.kind == MarkKind.Casino || m.kind == MarkKind.Hotel ? 20f : 26f;
+                    Vector3 cs = c;
                     for (int q = 0; q < 8 && (Clear(c.x, c.z) < need || Waterfront.InWater(c.x, c.z)); q++) c += D * 8f;
+                    // still on the track (Adi, Dec 22: Red Hill's tower stood on the main straight after the lap was
+                    // shortened, its spot now on another leg): the nearest free ground round the first spot, so it moves
+                    // only just off the track (rings 4 m apart out to 120 m, 24 directions; nearest first)
+                    if (Clear(c.x, c.z) < need || Waterfront.InWater(c.x, c.z))
+                    {
+                        bool got = false;
+                        for (float rr = 4f; rr <= 120f && !got; rr += 4f)
+                            for (int a = 0; a < 24 && !got; a++)
+                            {
+                                float an = a * (Mathf.PI * 2f / 24f);
+                                var q2 = cs + new Vector3(Mathf.Cos(an), 0, Mathf.Sin(an)) * rr;
+                                if (Clear(q2.x, q2.z) >= need && !Waterfront.InWater(q2.x, q2.z)) { c = q2; got = true; }
+                            }
+                    }
                 }
                 float rad = m.kind == MarkKind.Wheel ? 30 : m.kind == MarkKind.Casino ? 34 : m.kind == MarkKind.Hotel ? 26 : m.kind == MarkKind.Blocks ? 150 : m.kind == MarkKind.Wing ? 0 : 16;
                 marks.Add(new Placed { m = m, c = c, T = T, D = D, i = i, sg = sg, r = rad });
