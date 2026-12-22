@@ -171,6 +171,8 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 The keys reach PlayerPrefs through an interface (IMpStore), so the `keys` guard can't see them: keep this list by hand.
 | key | type | what | used in |
 |---|---|---|---|
+On Android (Dec 22) `mp.device`, `mp.token`, `mp.refresh`, `mp.relink` and `mp.guest` are not in PlayerPrefs: they live in `mp.keys` in the app's no-backup folder (MpUnity.cs MpPrefs), so Android backups never copy a login; an older build's values move there on first read. Same key names.
+
 | `mp.device` | String | this phone's sign-in key for its online account ("f2-" + 32 hex); empty = no account on this phone | Net/MpAccount.cs |
 | `mp.token` | String | the current session token (2 h) | Net/MpAccount.cs |
 | `mp.refresh` | String | the session's refresh token (30 days, renewed on use) | Net/MpAccount.cs |

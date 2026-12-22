@@ -19,7 +19,7 @@ public partial class GameManager
         if (now - accAt < 0.5f && accKind >= 0) return accKind;
         accAt = now;
         string n = MpMenu.RacerName();
-        bool has = PlayerPrefs.GetString(F2Online.MpAccount.KDevice, "").Length > 0;   // a racer on this phone
+        bool has = Mp.HasRacer;   // a racer on this phone
         int k = !has ? 0 : Mp.Account.IsGoogle ? 2 : 1;
         if (k != accKind || n != accName)
         {
