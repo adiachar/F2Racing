@@ -344,13 +344,14 @@ namespace FormulaSim
             // F2 / F3 fuel flow: no flow limit; estimated from power at ~30 % efficiency (est.)
             // top speed: F2 620 hp (Mecachrome 3.4 V6 turbo), F3 380 hp (3.4 V6), both with DRS. FIA Parkside 2025 maximum
             // speeds: F2 316 km/h in qualifying, 331 in the feature race (tow + DRS); F3 288 / 306. DRS (activeAero)
-            // with these drag areas and a longer top gear gives ~325 / ~295 km/h flat out in still air.
+            // with these drag areas and a longer top gear gives ~325 / ~299 km/h flat out in still air. Rookie open wing 25 % less
+            // drag (Adi, Dec 22: the real maximum; real DRS takes up to ~25 % of the drag, 10-15 km/h at a zone's end).
             if (k == 1) { var c = LegacyF2(); c.tyreHeatK = 1.3; c.activeAero = true; c.cdAX = 0.80; c.gearTopSpeeds = new double[] { 128, 168, 207, 245, 285, 335 }; c.chassis = true; c.brakeTemps = true; c.speedSens = 0.5; c.mu = 1.70; c.clA = 4.0; c.clAX = 3.4; c.fuel = true; c.fuelFlow = 120; c.tyreSurface = true; c.kerbTransfer = true; c.splitGrip = true; c.crestLoad = true; c.sideDragA = 3.0; c.softDragMin = 0.3; c.relaxLen = 0.33; c.downshiftKick = 0.3; return c; }
             if (k == 2) return new CarConfig
             {
                 tyreHeatK = 1.65,
                 mass = 673, inertiaZ = 720, wheelbase = 2.95, frontWeight = 0.44, cgHeight = 0.29, wheelRadius = 0.30,
-                mu = 1.65, wheelInertia = 1.2, track = 1.45, cdA = 0.90, clA = 2.8, activeAero = true, cdAX = 0.72, clAX = 2.5,
+                mu = 1.65, wheelInertia = 1.2, track = 1.45, cdA = 0.90, clA = 2.8, activeAero = true, cdAX = 0.675, clAX = 2.5,
                 rideF0 = 0.035, rideR0 = 0.055, springF = 180e3, springR = 160e3,
                 peakTorque = 360, torqueRpm = new double[] { 3000, 5000, 6500, 7500, 8000, 8500 }, torqueFrac = new[] { 0.55, 0.82, 0.97, 1.0, 0.97, 0.88 },
                 redline = 8500, idleRpm = 2500, gearTopSpeeds = new double[] { 115, 150, 182, 212, 248, 302 }, driveEff = 0.88,
