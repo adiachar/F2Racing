@@ -173,6 +173,7 @@ The keys reach PlayerPrefs through an interface (IMpStore), so the `keys` guard 
 | `mp.device` | String | this phone's sign-in key for its online account ("f2-" + 32 hex); empty = no account on this phone | Net/MpAccount.cs |
 | `mp.token` | String | the current session token (2 h) | Net/MpAccount.cs |
 | `mp.refresh` | String | the session's refresh token (30 days, renewed on use) | Net/MpAccount.cs |
+| `mp.guest` | String | a guest racer's sign-in key kept after Sign out / moving to Google; "Back to my guest racer" signs in with it (Dec 22) | Net/MpAccount.cs |
 | `mp.relink` | String | "1" while `mp.device` still has to be added to a Google account | Net/MpAccount.cs |
 | `mp.profile` | String | the last profile the server sent (JSON: Player ID, name, country), shown when offline | Net/MpAccount.cs |
 

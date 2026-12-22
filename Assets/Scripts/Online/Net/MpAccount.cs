@@ -27,7 +27,8 @@ namespace F2Online
     {
         // saved on the phone (Docs/SAVE-KEYS.md)
         public const string KDevice = "mp.device", KToken = "mp.token", KRefresh = "mp.refresh",
-            KRelink = "mp.relink", KProfile = "mp.profile";
+            KRelink = "mp.relink", KProfile = "mp.profile",
+            KGuest = "mp.guest";      // a guest racer's key kept after signing out or moving to Google: "Play as guest" takes it back
 
         public readonly MpClient Client;
         readonly IMpStore store;
@@ -112,6 +113,8 @@ namespace F2Online
         // ---- signing in ----
         public void PlayAsGuest()
         {
+            // the guest racer this phone signed out of comes back (Dec 22 audit: signing out lost a guest racer for good)
+            if (pendingDevice.Length == 0) pendingDevice = store.Get(KGuest);
             if (pendingDevice.Length == 0) pendingDevice = NewDeviceKey();
             string device = pendingDevice;
             Set(MpState.Connecting);
@@ -120,7 +123,7 @@ namespace F2Online
                 if (r.Ok)
                 {
                     pendingDevice = "";
-                    store.Set(KDevice, device); store.Save();
+                    store.Set(KDevice, device); store.Delete(KGuest); store.Save(); savedGuest = 0;
                     retries = 0; LoadProfile();
                 }
                 else if (r.NoNet) Set(MpState.NoNet, "No connection");
@@ -177,6 +180,7 @@ namespace F2Online
         public void SwitchToGoogle(string idToken)
         {
             Client.Logout(r => { });
+            KeepGuest();
             ForgetLocal();
             SignInGoogle(idToken);
         }
@@ -184,6 +188,7 @@ namespace F2Online
         public void SignOut()
         {
             Client.Logout(r => { });
+            KeepGuest();
             ForgetLocal();
             Set(MpState.NeedSignIn);
         }
@@ -211,6 +216,21 @@ namespace F2Online
             ForgetLocal();
             Set(MpState.NeedSignIn, why);
         }
+
+        // a guest racer has nothing but this phone's key: keep it, so "Play as guest" finds the racer again
+        void KeepGuest()
+        {
+            string device = store.Get(KDevice);
+            if (!IsGoogle && device.Length > 0) { store.Set(KGuest, device); store.Save(); savedGuest = 1; }
+        }
+
+        // this phone's racer has Google: live once signed in, else from the last profile the server sent (the account may
+        // not be started yet when Settings asks)
+        public bool IsGoogle { get { return Google || (State != MpState.Online && MpJson.Bool(MpJson.TryParse(store.Get(KProfile)), "google")); } }
+
+        // a guest racer is waiting on this phone (signed out of it)
+        public bool HasSavedGuest { get { if (savedGuest < 0) savedGuest = store.Get(KGuest).Length > 0 ? 1 : 0; return savedGuest == 1; } }
+        int savedGuest = -1;        // HasSavedGuest read once (the sign-in page asks every frame)
 
         void ForgetLocal()
         {

@@ -62,7 +62,7 @@ static class MpUiSignIn
         bool busy = acc.State == MpState.Connecting;
         if (GoogleButton(new Rect(x, y, U(270), U(38)), !busy && Mp.Ready)) SignInGoogle();
         y += U(48);
-        if (UiKit.SlantButton(new Rect(x, y, U(270), U(38)), "Play as guest", UiKit.Chosen, true, 13f, !busy && Mp.Ready)) acc.PlayAsGuest();
+        if (UiKit.SlantButton(new Rect(x, y, U(270), U(38)), acc.HasSavedGuest ? "Back to my guest racer" : "Play as guest", UiKit.Chosen, true, 13f, !busy && Mp.Ready)) acc.PlayAsGuest();
         y += U(48);
         string line = busy ? "Signing in..." : googleNote.Length > 0 ? googleNote : acc.Problem.Length > 0 ? acc.Problem
             : Mp.Ready ? "Google keeps your racer on any phone. A guest racer stays on this phone; you can add Google any time."

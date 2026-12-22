@@ -398,7 +398,7 @@ static class Program
             b2.Acc.State + " " + b2.Acc.Problem);
 
         // 15. sign out ends the session on the server
-        string refresh = a.Client.Session.Refresh;
+        string refresh = a.Client.Session.Refresh, aId = a.Acc.PlayerId; bool aGuest = !a.Acc.Google;
         a.Acc.SignOut();
         Pump(() => !a.Client.Busy, 5, a.Client);
         var a8 = new Phone();
@@ -406,6 +406,15 @@ static class Program
         int st8 = -1;
         a8.Client.Refresh(r => st8 = r.Status);
         Ok("signed-out refresh token refused", a8.Wait(() => st8 >= 0) && st8 == 401, st8.ToString());
+        // a guest who signs out gets the same racer back with "Back to my guest racer" (Dec 22)
+        if (aGuest)
+        {
+            Ok("guest key kept after sign out", a.Acc.HasSavedGuest && a.Store.Get(MpAccount.KDevice).Length == 0);
+            a.Acc.PlayAsGuest();
+            Ok("same guest racer back", a.Wait(() => a.Acc.State == MpState.Online) && a.Acc.PlayerId == aId && !a.Acc.HasSavedGuest,
+                a.Acc.State + " " + a.Acc.PlayerId + " / " + aId);
+        }
+        else Ok("guest check skipped (not a guest)", false);
     }
     // ---- rooms: the game's MpRoomsNet and MpRealtime against the server's rooms (Server/nakama/src/rooms.ts) ----
 
