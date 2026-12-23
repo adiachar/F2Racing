@@ -1,0 +1,29 @@
+golden.csv missing: JS comparison skipped
+  launch TC Low: 0-100 2.80s, 0-200 4.87s
+  launch TC Off: 0-100 3.09s, 0-200 5.16s
+  brakes: 300 C -> front 927 C, rear 795 C after 340->80 km/h (the brake maker: ~1000 C), 485 C after 12 s flat out; 200-0 cold brakes 60 m vs warm 59 m
+F1 2026 car vs real figures:
+  race start (70 kg fuel, TC Low): 0-100 2.92s (real 2026 W17 / MCL40: 2.8-2.9) | 0-200 5.05s (4.7-4.9) | 100-200 2.14s (2.0-2.1) | 0-300 10.12s (~9.9) | 200-300 5.06s (~5) | top 344 km/h (344-347)
+    same start, TC High (perfect traction): 2.80 / 4.94 / 10.00s; TC Off (foot flat): 3.15 / 5.30 / 10.35s
+  qualifying trim (15 kg), TC High: 0-100 2.68s | 0-200 4.74s | 0-300 9.48s | top 344 km/h, engine only 341
+  Apex Challenger: 0-100 3.03s, 0-200 6.37s (TC Low); 2.80 / 6.13s (TC High); top 324 km/h (real F2: 0-100 2.9, 0-200 6.6)
+  Apex Rookie: 0-100 3.17s, 0-200 7.45s (TC Low); 3.02 / 7.30s (TC High); top 299 km/h (real F3: 0-100 3.1, 0-200 7.8)
+  braking from 320: peak -5.07 g (real 5-6) | 200-0 in 59 m | 100-0 in 18 m (real 15-17)
+  cornering g at km/h 80:2.15 150:2.60 220:3.47 280:4.36 (real: ~2 slow, 4-5 fast)
+  circuit           ideal     pole   error  speed km/h  length  elev
+  Marina            70.86    72.05   -1.7%    44-279    3330  41 m
+  mean error -1.7%, spread (sd) 0.0%
+Race detail vs real figures:
+  fuel (real weight cost 0.03-0.04 s/kg):
+    Marina 0.83 kg/lap (real 70 kg / 78 laps = 0.90); 15 vs 65 kg: AI 74.10 vs 75.03 s = 0.019 s/kg, ideal lap 0.019 s/kg
+    Greenwood 1.55 kg/lap (real 70 kg / 44 laps = 1.59); 15 vs 65 kg: AI 101.57 vs 102.55 s = 0.020 s/kg, ideal lap 0.024 s/kg
+    Parkside 1.10 kg/lap (real 70 kg / 53 laps = 1.32); 15 vs 65 kg: AI 69.28 vs 70.08 s = 0.016 s/kg, ideal lap 0.017 s/kg
+  lock-up 0.5 s at 200 km/h: front surface 95 -> 136 C (carcass 96 C), grip 1.000 -> 0.981, 2 s later surface 100 C grip 0.992; pressure 28.2/25.9 psi at 97/97 C
+  brake bias, no ABS from 200 km/h: 50%: REARS lock above 42% pedal, road bias 53% | 57%: fronts lock above 42% pedal, road bias 61% | 57% EB x3: fronts lock above 42% pedal, road bias 61% | 64%: fronts lock above 36% pedal, road bias 69%
+  wind: top speed still air 344, 20 km/h headwind 332, tailwind 347 km/h; 30 km/h crosswind at 250 km/h: drift 0.20 m and heading 0.74 deg after 1 s, downforce -5.1%
+Track: N 1596, length 3192.059 m, p[100] (199.9835,-0.7107) curv 4.9812E-006, nearest(300,5) lateral 5.0000
+Marina: length 3330 m, 1665 points, tightest radius 9.9 m, size 736 x 973 m
+Racing line JS vs C# (default track, 1596 pts): max offset diff ~0 m, position ~0 m, speed ~0 m/s; MATCH
+Test track line: lap 0:49.679, speed 141-320 km/h, max offset 6.40 m (limit 5.70), brake/coast/throttle 19/2/79%
+Marina     line: lap 1:16.484, speed 41-275 km/h, max offset 3.90 m (limit 3.20), brake/coast/throttle 24/4/73%
+Greenwood  line: lap 1:39.895, speed 80-326 km/h, max offset 5.40 m (limit 4.70), brake/coast/throttle 12/2/86%

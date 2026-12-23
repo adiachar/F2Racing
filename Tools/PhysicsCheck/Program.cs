@@ -12,6 +12,25 @@ if (Environment.GetEnvironmentVariable("KERBOUT") is string kout) RacingLine.Ker
 if (Environment.GetEnvironmentVariable("MAPMAX") != null) RacingLine.MapMax = double.Parse(Environment.GetEnvironmentVariable("MAPMAX"), CultureInfo.InvariantCulture);
 Track[] Circuits() => FormulaSim.Circuits.All.Select(d => d.Build()).ToArray();
 string[] CircuitNames = FormulaSim.Circuits.All.Select(c => c.name).ToArray();
+
+// ---- circuit list guard: dotnet run -- circuitlist (Tools/Guards/circuit_order.sh, in the cloud build) ----
+// The AI tuning tables (AiTuning.Trained, LowAero36), the saved "map" setting and an online room's track all find a
+// circuit by its place in Circuits.All. A circuit added in the middle, moved or removed gives the AI another circuit's
+// tuning and loads another track from a save, and nothing else fails (structure reviews, Dec 18 and Dec 23). Prints the
+// list in order and the tables' sizes; the guard compares that with its lock file. Reads only: changes nothing.
+if (args.Length > 0 && args[0] == "circuitlist")
+{
+    var allDefs = FormulaSim.Circuits.All;
+    for (int i = 0; i < allDefs.Length; i++) Console.WriteLine($"circuit {i} {allDefs[i].id}");
+    Console.WriteLine($"AiTuning.Trained rows {AiTuning.Trained.Length}");
+    var lowF = typeof(AiTuning).GetField("LowAero36", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+    var low = lowF == null ? null : lowF.GetValue(null) as double[][][];
+    if (low == null) Console.WriteLine("AiTuning.LowAero36 not found");
+    else for (int c = 0; c < low.Length; c++) Console.WriteLine($"AiTuning.LowAero36 class {c} circuits {low[c].Length}");
+    bool listOk = low != null && allDefs.Select(d => d.id).Distinct().Count() == allDefs.Length && AiTuning.Trained.Length == allDefs.Length && low.All(r => r.Length == allDefs.Length);
+    Console.WriteLine(listOk ? "circuitlist: OK (one tuning row per circuit, every id once)" : "circuitlist: FAIL (AiTuning.Trained and every LowAero36 row need one entry per circuit, and every circuit its own id)");
+    System.Environment.Exit(listOk ? 0 : 1);
+}
 // the player's steering hands for Match grip (PlayerSteer.Hands, one per car as the game keeps one for the player)
 var handsTable = new System.Runtime.CompilerServices.ConditionalWeakTable<FormulaCar, PlayerSteer.Hands>();
 PlayerSteer.Hands HandsOf(FormulaCar c) => handsTable.GetValue(c, _ => new PlayerSteer.Hands());
