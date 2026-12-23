@@ -10,6 +10,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="../../Assets/Scripts/Physics/*.cs" />
+    <Compile Include="../../Assets/Scripts/Tracks/*.cs" /> <!-- the circuits as data (structure step 3: moved out of Physics) -->
     <Compile Include="../../Assets/Scripts/World/WorldData.cs" />
   </ItemGroup>
 </Project>
