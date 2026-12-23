@@ -4,6 +4,7 @@
 //   dotnet run -c Release -- ildiff <before Scripts> <after Scripts> [dumpDir]   compiled code of two trees, method by method
 //   dotnet run -c Release -- deps <Scripts dir>             which type uses which (tab separated)
 //   dotnet run -c Release -- modules <Scripts dir>          the same per folder of Assets/Scripts, with the loops in it
+//   dotnet run -c Release -- structure <Scripts dir> [lock] [--tighten | --relock]   the structure lock (Tools/Guards/structure_lock.sh, Docs/STRUCTURE.md)
 // Files are compiled in ordinal path order (as Unity lists them); Editor folders are left out (they build in their own assembly).
 using System.Text;
 using Microsoft.CodeAnalysis; using Microsoft.CodeAnalysis.CSharp;
@@ -203,7 +204,7 @@ if (mode == "ildiff")
     Console.WriteLine(diffs == 0 ? "IL IDENTICAL" : "IL DIFFERS (" + diffs + ")");
     return diffs == 0 ? 0 : 1;
 }
-if (mode == "deps" || mode == "modules")
+if (mode == "deps" || mode == "modules" || mode == "structure")
 {
     // top-level type -> top-level types it uses (signatures, bodies, attributes, base types), plus the file each type lives in
     var refs = Refs(refDir);
@@ -279,6 +280,136 @@ if (mode == "deps" || mode == "modules")
     }
     // modules: folder of Assets/Scripts each type lives in (a partial type in several folders counts in each)
     string[] Mods(string t) => files.TryGetValue(t, out var fs) ? fs.Select(f => f.Replace('\\', '/').Split('/')[0]).Distinct().ToArray() : new string[0];
+    if (mode == "structure")
+    {
+        // The structure lock: the build fails when the code's structure gets worse than the locked state (Docs/STRUCTURE.md).
+        // It can only stay the same or get better: --tighten rewrites the lock after an improvement (it refuses while anything
+        // is worse), --relock rewrites it whatever the state (only with Adi's OK, and say why in the commit message).
+        string root = args[1];
+        string lockPath = args.Length > 2 && !args[2].StartsWith("--") ? args[2] : "../Guards/structure.lock";
+        bool relock = args.Contains("--relock"), tighten = args.Contains("--tighten");
+        const int Cap = 1000;                                    // lines: no new file above this
+        int Ceil(int n) => (n / 100 + 1) * 100;                  // a file already above it is held at the next full hundred
+        string Folder(string rel) { int i = rel.IndexOf('/'); return i < 0 ? "" : rel.Substring(0, i); }
+
+        // ---- the lock ----
+        var lk = File.Exists(lockPath) ? File.ReadAllLines(lockPath) : new string[0];
+        var header = lk.TakeWhile(l => l.StartsWith("#")).ToList();
+        var layer = new SortedDictionary<string, int>(StringComparer.Ordinal);   // folder -> its layer (0 = lowest); a folder may use the layers below its own
+        var lEdges = new SortedSet<string>(StringComparer.Ordinal);                // the links that go up or sideways today: no new ones
+        var lHub = new SortedDictionary<string, int[]>(StringComparer.Ordinal); var lHubUsers = new SortedSet<string>(StringComparer.Ordinal);
+        var lBig = new SortedDictionary<string, int>(StringComparer.Ordinal); var lData = new SortedSet<string>(StringComparer.Ordinal);
+        var lStatics = new SortedSet<string>(StringComparer.Ordinal); int lStaticCount = -1;
+        foreach (var raw in lk)
+        {
+            var l = raw.Trim(); if (l.Length == 0 || l[0] == '#') continue;
+            var p = l.Split(' ');
+            switch (p[0])
+            {
+                case "layer": for (int i = 2; i < p.Length; i++) layer[p[i]] = int.Parse(p[1]); break;
+                case "edge": lEdges.Add(p[1] + " -> " + p[3]); break;
+                case "hub": lHub[p[1]] = new[] { int.Parse(p[3]), int.Parse(p[5]), int.Parse(p[7]) }; break;
+                case "hubuser": lHubUsers.Add(p[1] + " " + p[2]); break;
+                case "big": lBig[p[1]] = int.Parse(p[2]); break;
+                case "data": lData.Add(p[1]); break;
+                case "statics": lStaticCount = int.Parse(p[1]); break;
+                case "static": lStatics.Add(p[1]); break;
+                default: Console.WriteLine("structure: cannot read this line of " + lockPath + ": " + l); return 2;
+            }
+        }
+
+        // ---- the code as it is now ----
+        var src = Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories).Where(f => !f.Replace('\\', '/').Contains("/Editor/"))
+            .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/')).OrderBy(f => f, StringComparer.Ordinal).ToList();
+        var nFolders = new SortedSet<string>(src.Select(Folder).Where(f => f != ""), StringComparer.Ordinal);
+        var nLines = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var f in src) nLines[f] = File.ReadAllLines(Path.Combine(root, f)).Length;
+        // a hub: a type whose parts lie in more than one folder (GameManager), or one the lock names as a hub
+        var hubs = new SortedSet<string>(edges.Keys.Where(t => Mods(t).Length > 1 || lHub.ContainsKey(t)), StringComparer.Ordinal);
+        var nHub = new SortedDictionary<string, int[]>(StringComparer.Ordinal);
+        foreach (var h in hubs)
+        {
+            var td = asm.MainModule.Types.First(t => t.FullName == h);
+            nHub[h] = new[] { Mods(h).Length, files[h].Count, td.Fields.Count(f => !f.HasConstant) };
+        }
+        var nHubUsers = new SortedSet<string>(StringComparer.Ordinal);
+        var nEdges = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);   // "A -> B" -> examples "TypeA -> TypeB"
+        foreach (var kv in edges)
+        {
+            if (hubs.Contains(kv.Key)) continue;                 // what a hub uses is not held against it: it is the place that wires the features up
+            foreach (var to in kv.Value)
+            {
+                if (hubs.Contains(to)) { nHubUsers.Add(to + " " + kv.Key); continue; }
+                foreach (var fm in Mods(kv.Key)) foreach (var tm in Mods(to)) if (fm != tm)
+                {
+                    if (layer.TryGetValue(fm, out int lf) && layer.TryGetValue(tm, out int lt) && lf > lt) continue;   // down the layers: always allowed
+                    string e = fm + " -> " + tm;
+                    if (!nEdges.TryGetValue(e, out var ex)) nEdges[e] = ex = new List<string>();
+                    ex.Add(kv.Key + " -> " + to);
+                }
+            }
+        }
+        // statics any feature can change: public or internal, not const, not readonly (fields, and auto properties with such a setter)
+        bool Open(TypeDefinition t) { for (; t != null; t = t.DeclaringType) { if (t.Name.StartsWith("<")) return false; if (t.IsNested && !(t.IsNestedPublic || t.IsNestedAssembly || t.IsNestedFamilyOrAssembly)) return false; } return true; }
+        var nStatics = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var t in All(asm.MainModule.Types.Where(t => t.Name != "<Module>")))
+        {
+            if (!Open(t)) continue;
+            foreach (var f in t.Fields) if (f.IsStatic && !f.HasConstant && !f.IsInitOnly && !f.Name.StartsWith("<") && (f.IsPublic || f.IsAssembly || f.IsFamilyOrAssembly)) nStatics.Add(t.FullName + "::" + f.Name);
+            foreach (var pr in t.Properties) { var sm = pr.SetMethod; if (sm != null && sm.IsStatic && (sm.IsPublic || sm.IsAssembly || sm.IsFamilyOrAssembly) && t.Fields.Any(f => f.Name == "<" + pr.Name + ">k__BackingField")) nStatics.Add(t.FullName + "::" + pr.Name); }
+        }
+
+        // ---- worse than the lock? ----
+        var bad = new List<string>(); var better = new List<string>();
+        foreach (var f in src.Where(f => Folder(f) == "")) bad.Add("FILE OUTSIDE THE FOLDERS: " + f + " lies directly in Assets/Scripts. Put it in its feature's folder.");
+        foreach (var f in nFolders.Where(f => !layer.ContainsKey(f))) bad.Add("NEW FOLDER: Assets/Scripts/" + f + " (" + src.First(x => Folder(x) == f) + "). A file goes in the folder of its feature (Docs/CODEMAP.md); a new top folder needs a layer (Docs/STRUCTURE.md).");
+        foreach (var e in nEdges.Where(e => !lEdges.Contains(e.Key))) bad.Add("NEW WRONG-WAY LINK: " + e.Key + " (" + string.Join("; ", e.Value.Take(4)) + (e.Value.Count > 4 ? "; ..." : "") + "). A folder uses only the layers below its own (Docs/STRUCTURE.md), and this link goes up or sideways. Pass the value in from the caller, or move the shared piece down a layer.");
+        foreach (var h in nHub)
+        {
+            if (!lHub.TryGetValue(h.Key, out var was)) { bad.Add("TYPE SPREAD OVER FOLDERS: " + h.Key + " now has parts in " + h.Value[0] + " folders. Keep a type's files in one folder."); continue; }
+            if (h.Value[0] > was[0]) bad.Add("HUB GREW: " + h.Key + " has parts in " + h.Value[0] + " folders (locked at " + was[0] + ").");
+            if (h.Value[1] > was[1]) bad.Add("HUB GREW: " + h.Key + " has " + h.Value[1] + " files (locked at " + was[1] + "). A new feature is its own class in its own file, not a new part of " + h.Key + ".");
+            if (h.Value[2] > was[2]) bad.Add("HUB GREW: " + h.Key + " has " + h.Value[2] + " fields (locked at " + was[2] + "). Keep new state in the feature's own class, and let " + h.Key + " hold one reference to it.");
+            if (h.Value[0] < was[0] || h.Value[1] < was[1] || h.Value[2] < was[2]) better.Add(h.Key + ": " + was[0] + "/" + was[1] + "/" + was[2] + " -> " + h.Value[0] + "/" + h.Value[1] + "/" + h.Value[2] + " folders/files/fields");
+        }
+        foreach (var u in nHubUsers.Where(u => !lHubUsers.Contains(u))) bad.Add("NEW USE OF A HUB: " + u.Split(' ')[1] + " now uses " + u.Split(' ')[0] + ". A feature does not reach back into " + u.Split(' ')[0] + "; " + u.Split(' ')[0] + " passes it what it needs.");
+        foreach (var f in nLines.Where(f => f.Value > Cap && !lData.Contains(f.Key)))
+        {
+            if (!lBig.TryGetValue(f.Key, out int max)) bad.Add("NEW BIG FILE: " + f.Key + " has " + f.Value + " lines (a file stays under " + Cap + "). Split it along its classes or its jobs.");
+            else if (f.Value > max) bad.Add("BIG FILE GREW: " + f.Key + " has " + f.Value + " lines (held at " + max + "). Put the new code in a file of its own, or first move a part out.");
+            else if (Ceil(f.Value) < max) better.Add(f.Key + ": " + f.Value + " lines (held at " + max + ")");
+        }
+        if (lStaticCount >= 0 && nStatics.Count > lStaticCount) bad.Add("MORE SHARED STATICS: " + nStatics.Count + " changeable public statics (locked at " + lStaticCount + "). New: " + string.Join(", ", nStatics.Where(x => !lStatics.Contains(x)).Take(8)) + ". Make it private or readonly, or keep it in the feature's own object.");
+        if (lStaticCount < 0) bad.Add("NO LOCK: " + lockPath + " has no state yet.");
+        foreach (var e in lEdges.Where(e => !nEdges.ContainsKey(e))) better.Add("link gone: " + e);
+        foreach (var u in lHubUsers.Where(u => !nHubUsers.Contains(u))) better.Add("hub use gone: " + u);
+        foreach (var f in lBig.Keys.Where(f => !nLines.TryGetValue(f, out int n) || n <= Cap)) better.Add("no longer a big file: " + f);
+        if (lStaticCount > nStatics.Count) better.Add("shared statics: " + lStaticCount + " -> " + nStatics.Count);
+
+        if (relock || tighten)
+        {
+            if (tighten && bad.Count > 0) { foreach (var b in bad) Console.WriteLine(b); Console.WriteLine("structure: --tighten refused, " + bad.Count + " thing(s) are worse than the lock"); return 1; }
+            var sb = new StringBuilder();
+            foreach (var h in header) sb.Append(h).Append('\n');
+            foreach (var f in lData) sb.Append("data ").Append(f).Append('\n');
+            foreach (var g in layer.GroupBy(x => x.Value).OrderBy(g => g.Key)) sb.Append("layer ").Append(g.Key).Append(' ').Append(string.Join(" ", g.Select(x => x.Key))).Append('\n');
+            foreach (var e in nEdges.Keys) sb.Append("edge ").Append(e).Append('\n');
+            foreach (var h in nHub) sb.Append("hub ").Append(h.Key).Append(" folders ").Append(h.Value[0]).Append(" files ").Append(h.Value[1]).Append(" fields ").Append(h.Value[2]).Append('\n');
+            foreach (var u in nHubUsers) sb.Append("hubuser ").Append(u).Append('\n');
+            foreach (var f in nLines.Where(f => f.Value > Cap && !lData.Contains(f.Key))) sb.Append("big ").Append(f.Key).Append(' ').Append(tighten && lBig.TryGetValue(f.Key, out int max) ? Math.Min(max, Ceil(f.Value)) : Ceil(f.Value)).Append('\n');
+            sb.Append("statics ").Append(nStatics.Count).Append('\n');
+            foreach (var x in nStatics) sb.Append("static ").Append(x).Append('\n');
+            File.WriteAllText(lockPath, sb.ToString());
+            Console.WriteLine("structure: lock written (" + (tighten ? "tightened" : "RELOCKED: say why in the commit message") + ")");
+            return 0;
+        }
+        foreach (var b in bad) Console.WriteLine(b);
+        if (bad.Count > 0) { Console.WriteLine("structure: FAIL, " + bad.Count + " thing(s) are worse than the lock. The rules and what to do: Docs/STRUCTURE.md"); return 1; }
+        if (better.Count > 0) Console.WriteLine("structure got better (" + string.Join("; ", better.Take(12)) + (better.Count > 12 ? "; ..." : "") + "): keep it with sh Tools/Guards/structure_lock.sh --tighten");
+        Console.WriteLine("structure: OK (" + nFolders.Count + " folders in " + layer.Values.Distinct().Count() + " layers, " + nEdges.Count + " old wrong-way links, " + nLines.Count(f => f.Value > Cap && !lData.Contains(f.Key)) + " files over " + Cap + " lines, " + nStatics.Count + " shared statics"
+            + string.Concat(nHub.Select(h => "; " + h.Key + " " + h.Value[1] + " files / " + h.Value[2] + " fields")) + "); nothing is worse than the lock");
+        return 0;
+    }
     var mdeps = new SortedDictionary<string, SortedDictionary<string, List<string>>>(StringComparer.Ordinal);
     foreach (var kv in edges)
         foreach (var fm in Mods(kv.Key))

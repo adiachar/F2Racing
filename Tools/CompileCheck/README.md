@@ -10,8 +10,17 @@ dotnet run -c Release                                   # compile ../../Assets/S
 dotnet run -c Release -- ildiff <before>/Assets/Scripts <after>/Assets/Scripts [dumpDir]
 dotnet run -c Release -- modules ../../Assets/Scripts   # which folder uses which, and the loops between them
 dotnet run -c Release -- deps ../../Assets/Scripts      # the same per type (tab separated)
+dotnet run -c Release -- structure ../../Assets/Scripts ../Guards/structure.lock   # the structure lock (use sh Tools/Guards/structure_lock.sh)
 ```
 Then delete `bin/` and `obj/` (CLAUDE.md).
+
+## structure: the structure lock
+`sh Tools/Guards/structure_lock.sh` (in the cloud build). It reads the compiled code and the files, and fails when the
+structure is worse than `Tools/Guards/structure.lock`: a new link between folders that goes up or sideways through the
+layers, a new file over 1000 lines or a bigger one growing, a hub class (`GameManager`, `MenuUI`: a type with parts in
+more than one folder) gaining files, fields or users, more public changeable statics, a script outside the feature
+folders. `--tighten` rewrites the lock after an improvement and refuses while anything is worse; `--relock` rewrites it
+whatever the state (only with Adi's OK). The rules: `Docs/STRUCTURE.md`.
 
 ## ildiff: the proof for a refactor
 Compiles both trees and compares the compiled code (IL) of every type, field and method, with every reference

@@ -1,0 +1,81 @@
+# Code structure standard (read before you add a file, a class or a feature)
+
+Adi, Dec 23: the code must be "properly structured and scalable", at "zero extra cost", safe for every lane, and it
+must follow what large game studios do. The Dec 5 tidy-up put the files in feature folders and then slipped back,
+because nothing checked it. So this standard is short, and **the build checks it** (`sh Tools/Guards/structure_lock.sh`).
+
+## What it is taken from
+- Unity's own advice for medium and large projects: small modules with no dependency loops, systems that talk through
+  interfaces or events, one job per class, no "god" scripts, content as data, a named owner for every area
+  (https://unity.com/en/blog/scaling-workflows-lessons-from-medium-to-large-projects).
+- Unity's production sample "Boss Room": code split by domain, ONE entry point that wires the systems up (a
+  "composition root"), a state machine for the flow of the app, messages between systems instead of direct references,
+  no singletons everywhere (https://mp-docs.dl.it.unity3d.com/netcode/2.2.0/learn/bossroom/bossroom-architecture/).
+- Architecture tests ("fitness functions"): the rules are checked by the build on every change, not by people.
+
+## The layers: a folder uses only the layers BELOW its own
+| Layer | Folders of `Assets/Scripts` | What lives there |
+|---|---|---|
+| 5 | `Diagnostics`, and the hub classes `GameManager` / `MenuUI` | test tools; the one place that wires the features up and runs the game's states |
+| 4 | `UI`, `Cinematics` | menus, HUD, films |
+| 3 | `Race`, `Career`, `Online` | the rules of a race, a season, an online room |
+| 2 | `World`, `Car`, `People`, `Rendering`, `Sound` | what is drawn and heard |
+| 1 | `Core` | settings, input, saving, small helpers |
+| 0 | `Physics` (locked) | the car, the track and the AI as numbers; no Unity scene, no UI |
+
+Today 32 links between folders still go up or sideways (listed as `edge` in `Tools/Guards/structure.lock`). They are old
+debt: none may be added, and the structure steps below take them out one by one.
+
+## The rules the build holds (the structure lock)
+1. **No new wrong-way link.** A folder may start using a lower layer at any time. Up or sideways: no.
+   Need something from above? The caller above passes it in (a value, an interface, a C# event it subscribes to).
+2. **A new feature is its own class in its own file**, in the folder of its layer, with its own state. `GameManager`
+   and `MenuUI` get no new files and no new fields: they hold ONE reference to the feature and call it.
+3. **A feature never reaches back into `GameManager` or `MenuUI`.** They pass it what it needs.
+4. **No new file over 1000 lines**, and a file already bigger does not grow past its locked size. New code goes in a
+   new file; moving a class or a group of methods to its own file changes no compiled code.
+5. **No new public changeable static.** State any feature can change from anywhere is how features get tangled. Make it
+   private or `readonly`, or keep it in the feature's own object.
+6. **Every script is in a feature folder** (`Docs/CODEMAP.md`); nothing in `Assets/Scripts` itself or in `Game/`.
+
+Getting better never fails. If the lock fails on your change, put the code in the right place; do not loosen the lock.
+`--tighten` (after an improvement) can only lower the numbers. `--relock` loosens them: only with Adi's OK.
+
+## Zero cost: how the rules stay free
+- Every rule above is about WHERE code is, not what it does: the same calls run in the same order.
+- Per-frame code calls its feature directly (`feature.Tick(dt)`): no events, no interfaces, no allocation in the loop.
+- C# events are for things that happen a few times in a race (lights out, a lap, a penalty, a setting changed), and
+  are subscribed once at start-up.
+- A step that only moves code must print `IL IDENTICAL` (`Tools/CompileCheck ... ildiff`). A step that changes running
+  code is measured against main (frame time, draw calls, memory, GC) and must be the same or lower.
+
+## How to add things (so the tenth one costs the same work as the first)
+- **A feature** (a mode, a HUD part, a menu page, an assist): rules 1-3 above. One class, one folder, one owner lane.
+- **A track**: one entry at the END of `Circuits.All` with its tuning rows (`Tools/Guards/circuit_order.sh` holds
+  this until tracks are found by id, step 4 below). Never reorder or remove.
+- **A car, a team, a driver, an event of the season, the career or online**: a row in that feature's table (as in
+  `Livery.Teams`, `MpRooms.Events`), found by id. The rules that use it stay in `Race` / `Career` / `Online`; the
+  screen that shows it stays in `UI`. No `if (track == 3)` in code: what differs per item is a field of its row.
+- **A setting or a saved value**: a constant key, listed in `Docs/SAVE-KEYS.md` (the build checks it); never rename.
+- **A shader, a model, a texture**: the graphics lanes' files, as in `CLAUDE.md`.
+
+## How lanes stay safe
+- One owner per file (`CLAUDE.md`); ask for the rest in `Docs/COORDINATION.md`.
+- Lanes never push `main`. The Builds lane merges one change at a time, and the build now runs every check by itself:
+  syntax, full compile, save keys, physics lock, physics calibration, circuit order, online checks, structure lock,
+  a search of the build logs for shader and C# errors, two smoke races and the low-end check.
+- Files are moved or split only by the code-structure thread, inside an announced FREEZE, one step per commit, with
+  `IL IDENTICAL` as the proof (`Docs/ARCHITECTURE-PLAN.md`).
+- A branch made before the lock that fails it (a feature built as a new part of `MenuUI`, say) is put right on its
+  branch, or the Builds lane asks Adi for a one-time relock and notes it in `Docs/COORDINATION.md`.
+
+## The steps (each one goes to Adi before it merges; steps 4-7 are not approved yet)
+| Step | What | Makes true |
+|---|---|---|
+| 1 | the manual checks run in the build; the structure lock | nothing can slip back |
+| 2 | `RealWorld`, `Trackside`, `Environment` split along their classes (moves only) | rule 4 for the three biggest files |
+| 3 | track data and AI tables out of `Physics` into a data folder (moves only) | layer 0 is code only |
+| 4 | tracks found by id, not by their place in a list | a track is one data entry |
+| 5 | one settings class | one place that reads and writes saved values |
+| 6 | `GameManager` taken apart, one feature at a time | rules 2 and 3 for the old code too |
+| 7 | one assembly per layer (asmdef), Physics first, with a phone A/B | the compiler holds rule 1 |

@@ -13,7 +13,7 @@ Mobile F1-style racing game (Android + WebGL), owner **Adi**. Unity 6000.0.85f2,
 5. **Never write secrets** (Unity password, keys) anywhere.
 
 ## Where the code is
-Scripts live in feature folders under `Assets/Scripts/`: `Core` (game loop, input, settings), `Race`, `Career`, `Car`, `People`, `World`, `Rendering`, `Cinematics`, `UI`, `Sound`, `Diagnostics`, and `Physics` (frozen). `Docs/CODEMAP.md` lists every file with one line. All of them still build into one assembly, so the folder of a file changes nothing in the game. Put a new file in its feature's folder (a new part of `GameManager` goes next to its feature, like `RaceHud.cs` in `UI`); `Assets/Scripts/Game/` only collects new files from branches made before the move. Save keys: `Docs/SAVE-KEYS.md` (never rename a key).
+Scripts live in feature folders under `Assets/Scripts/`: `Core` (game loop, input, settings), `Race`, `Career`, `Car`, `People`, `World`, `Rendering`, `Cinematics`, `UI`, `Sound`, `Diagnostics`, and `Physics` (frozen). `Docs/CODEMAP.md` lists every file with one line. All of them still build into one assembly, so the folder of a file changes nothing in the game. Put a new file in its feature's folder (a new part of `GameManager` goes next to its feature, like `RaceHud.cs` in `UI`); `Assets/Scripts/Game/` only collects new files from branches made before the move. Save keys: `Docs/SAVE-KEYS.md` (never rename a key). **Structure rules: `Docs/STRUCTURE.md`** (the layers, where new code goes, how to add a feature, a track or an event). The build holds them: a new feature is its own class in its own file, not a new part or field of `GameManager` / `MenuUI`; a folder uses only the layers below its own; no new file over 1000 lines.
 
 ## Who owns which files (edit only your own; ask for the rest in Docs/COORDINATION.md)
 Ownership is by area. A worker thread owns the files its brief names; everything else is "ask first".
@@ -32,6 +32,7 @@ Ownership is by area. A worker thread owns the files its brief names; everything
 
 ## Before every push
 - C# syntax check: `cd Tools/SyntaxCheck && dotnet run -c Release -- ../../Assets` (install with `apt-get install -y dotnet-sdk-8.0`), then delete `bin/` and `obj/` under Tools.
+- Structure lock: `sh Tools/Guards/structure_lock.sh` (fails when the structure gets worse; what to do: `Docs/STRUCTURE.md`. Never `--relock` without Adi's OK).
 - Full compile in ~15 s (finds type errors SyntaxCheck cannot see): `cd Tools/CompileCheck && dotnet run -c Release`; touched a save key: `dotnet run -c Release -- keys ../../Assets/Scripts` (Docs/SAVE-KEYS.md).
 - After the cloud build, read the Android and WebGL job logs and grep for `Shader error|Invalid Bytecode|error CS` (must find nothing). Shader errors do NOT fail the build. If Android fails with "Gradle plugin not found", it's transient: re-run the failed job. GitHub: use `gh api` (REST) or the GitHub tools you have; `gh pr`, `gh run view` and other porcelain commands are refused.
 - Screenshots: `python3 Tools/Shots/shoot.py --out /tmp/s --cam chase,cockpit --s 300,2500 --quality High [--param hud=1 stats=1]`.

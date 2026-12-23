@@ -1,0 +1,486 @@
+# The structure lock (sh Tools/Guards/structure_lock.sh, in the cloud build; rules and what to do: Docs/STRUCTURE.md).
+# The build fails when the code's structure gets WORSE than this file says: a new link that goes up or sideways between
+# the layers, a file over 1000 lines (or a bigger one growing past its line below), a hub class (GameManager, MenuUI)
+# gaining files, fields or users, more shared statics, a file outside the feature folders. Getting better never fails.
+# After an improvement: sh Tools/Guards/structure_lock.sh --tighten (it can only lower the numbers).
+# --relock loosens it: only with Adi's OK, and say why in the commit message.
+# By hand, by the code-structure thread only: "layer" (a folder may use the layers below its own; edge = an old link
+# that goes up or sideways) and "data" (a file of tables, left out of the line limit).
+data Physics/TrackDataOriginal.cs
+layer 0 Physics
+layer 1 Core
+layer 2 Car People Rendering Sound World
+layer 3 Career Online Race
+layer 4 Cinematics UI
+layer 5 Diagnostics
+edge Car -> People
+edge Car -> Race
+edge Car -> Rendering
+edge Car -> UI
+edge Car -> World
+edge Career -> UI
+edge Cinematics -> Diagnostics
+edge Cinematics -> UI
+edge Core -> Car
+edge Core -> Sound
+edge Online -> Career
+edge Online -> UI
+edge People -> Car
+edge People -> Career
+edge People -> Cinematics
+edge People -> UI
+edge People -> World
+edge Rendering -> Car
+edge Rendering -> Diagnostics
+edge Rendering -> Race
+edge Rendering -> World
+edge Sound -> Career
+edge Sound -> Race
+edge Sound -> UI
+edge UI -> Cinematics
+edge UI -> Diagnostics
+edge World -> Car
+edge World -> Cinematics
+edge World -> Diagnostics
+edge World -> People
+edge World -> Race
+edge World -> Rendering
+hub GameManager folders 9 files 40 fields 957
+hub MenuUI folders 2 files 22 fields 399
+hubuser GameManager Commentary
+hubuser GameManager DebugShots
+hubuser GameManager MpSettingsSync
+hubuser GameManager TeamRadio
+hubuser MenuUI DebugShots
+hubuser MenuUI DriverRating
+hubuser MenuUI MenuProfile
+hubuser MenuUI Mp
+hubuser MenuUI MpUiPlayers
+hubuser MenuUI MpUiRooms
+hubuser MenuUI SeasonUI
+hubuser MenuUI SessionFade
+big Car/CarModel.cs 1900
+big Cinematics/PostRace.cs 1600
+big Cinematics/PreRace.cs 2100
+big Cinematics/StoryFilm.cs 2000
+big Core/GameManager.cs 1800
+big People/People.cs 1100
+big People/PitCrew.cs 1100
+big Physics/AiDriver.cs 1100
+big Physics/AiRacecraft.cs 1100
+big Physics/FormulaCar.cs 1600
+big UI/MenuSkills.cs 1100
+big UI/RaceHud.cs 1500
+big UI/SeasonUI.cs 1100
+big UI/UiKit.cs 1200
+big World/EnvTex.cs 2000
+big World/Environment.cs 1700
+big World/PitGarage.cs 1200
+big World/RealWorld.cs 4200
+big World/Trackside.cs 3300
+big World/TracksideArt.cs 1100
+big World/WorldBuilder.cs 1600
+statics 403
+static CarEnv::BakeMs
+static CarEnv::Bytes
+static CarEnv::Count
+static CarEnv::Cur
+static CarEnv::Target
+static CarModel::CockpitKeepOff
+static CarModel::HideBlob
+static CarModel::LowDetail
+static CarModel::OpenLift
+static CarModel::OpenMid
+static CarModel::OpenMidLift
+static CarModel::OpenTop
+static CarModel::PlanarShadows
+static CarModel::RivalLodOn
+static CarModel::ShotFlap
+static CarModel::damageVisuals
+static CarSunShadow::SoftK
+static CarSunShadow::SoftMin
+static Challenges::DailyLeft
+static Challenges::StreakBonusStr
+static Challenges::StreakStr
+static Challenges::TodayStr
+static Challenges::WeeklyLeft
+static CountryPicker::Open
+static DebugShots::Bake
+static Difficulty::LastXp
+static Difficulty::Version
+static DriverFeel::FrontSlide
+static DriverFeel::Intensity
+static DriverFeel::LungeOn
+static DriverFeel::SlideShakeOn
+static EnvTex::Bytes
+static EnvTex::FarWoodMean
+static EnvTex::ForestDark
+static EnvTex::LeafCon
+static EnvTex::LeafSat
+static EnvTex::LeafVal
+static EnvTex::NoPackFacades
+static EnvTex::NoPhotos
+static EnvTex::NoTreeCards
+static EnvTex::NoTrim
+static EnvTex::ShotB
+static EnvTex::ShotNat
+static EnvTex::ShotR
+static Environment::Cur
+static Environment::FixedTintRef
+static Environment::TransCol
+static Environment::TransRim
+static F2Online.MpPlayers::StatusTitle
+static F2Online.MpRoomsNet::Version
+static FarSkyline::Canopy
+static FarSkyline::FarWood
+static FarSkyline::Triangles
+static FilmDriver::CounterK
+static FormulaSim.AiDriver::RivalChase
+static FormulaSim.AiLod::Alone
+static FormulaSim.AiLod::Gap2
+static FormulaSim.AiLod::Gap4
+static FormulaSim.CarConfig::ClassNames
+static FormulaSim.CornerCoach::lapDelta
+static FormulaSim.CornerCoach::rowN
+static FormulaSim.CornerCoach::title
+static FormulaSim.HeightField::GridLoad
+static FormulaSim.HeightField::GridSave
+static FormulaSim.Par::Enabled
+static FormulaSim.RacingLine::ClipMax
+static FormulaSim.RacingLine::ClipReserve
+static FormulaSim.RacingLine::KerbEase
+static FormulaSim.RacingLine::KerbIn
+static FormulaSim.RacingLine::KerbOut
+static FormulaSim.RacingLine::MapMax
+static FormulaSim.RacingLine::RunMin
+static FormulaSim.Track::VariableWidth
+static FormulaSim.TyreRules::CarWear
+static FormulaSim.TyreRules::HeatCapK
+static FormulaSim.TyreRules::SlideWearK
+static FormulaSim.TyreRules::Strong
+static FormulaSim.TyreRules::TempLossK
+static FrameLog::Damaged
+static FrameLog::FtGpu
+static FrameLog::FtMain
+static FrameLog::FtRend
+static FrameLog::FtValid
+static FrameLog::FtWait
+static FrameLog::Gfx
+static FrameLog::Lock
+static FrameLog::PacingFixes
+static FrameLog::PhysMs
+static FrameLog::Racing
+static FrameLog::Replay
+static FrameLog::Res
+static FrameLog::ResultsUp
+static FrameLog::SpiralDrops
+static FrameLog::Steps
+static FrameLog::UpProbes
+static GameManager::LoadFrac
+static GameManager::ShotFullCarHigh
+static Grade::ContrastK
+static Grade::FogKeepOn
+static Grade::GammaAdd
+static Grade::Last
+static Grade::PaintRoll
+static Grade::SatK
+static Grade::ShoulderFit
+static Grade::ToneA
+static Grade::ToneE
+static Grade::ToneExposure
+static Haptics::enabled
+static LandShadowPrint::On
+static LandShadowPrint::TopCover
+static LandShadowPrint::Trace
+static LandShadowPrint::TraceX
+static LandShadowPrint::TraceZ
+static LightBake::Active
+static LightBake::CarSun
+static LightBake::CardEven
+static LightBake::CardLight
+static LightBake::CrownK
+static LightBake::CrownOwn
+static MapEdits::Auto
+static MapEdits::AutoOff
+static MapEdits::Cur
+static MapEdits::Disabled
+static MenuProfile::Country
+static MenuProfile::Dr
+static MenuProfile::DrFrac
+static MenuProfile::DrGrade
+static MenuProfile::DrStr
+static MenuProfile::Grade
+static MenuProfile::HasName
+static MenuProfile::Last
+static MenuProfile::Level
+static MenuProfile::LevelStr
+static MenuProfile::Name
+static MenuProfile::Num
+static MenuProfile::NumStr
+static MenuProfile::Pending
+static MenuProfile::Podiums
+static MenuProfile::PodiumsStr
+static MenuProfile::PolePending
+static MenuProfile::Poles
+static MenuProfile::PolesStr
+static MenuProfile::Races
+static MenuProfile::RacesStr
+static MenuProfile::RoomRace
+static MenuProfile::Sr
+static MenuProfile::SrFrac
+static MenuProfile::SrStr
+static MenuProfile::Wins
+static MenuProfile::WinsStr
+static MenuProfile::Xp
+static MenuProfile::XpFrac
+static MenuProfile::XpMult
+static MenuProfile::XpStr
+static MenuUI::ShotBadgesFlag
+static MenuUI::ShotCustCat
+static MenuUI::ShotFirst
+static MenuUI::ShotHelmetFlag
+static ModelInstancing::Allowed
+static ModelInstancing::Count
+static ModelInstancing::Cur
+static ModelInstancing::Draws
+static ModelInstancing::EdgeFade
+static ModelInstancing::LastCount
+static ModelInstancing::LastMeshes
+static ModelInstancing::Off
+static ModelInstancing::Shown
+static ModelInstancing::Tris
+static ModelLib::DrawMeshes
+static ModelLib::PropCount
+static ModelLib::ShrubCount
+static ModelLib::TreeCount
+static ModelLib::TreeModels
+static ModelLib::UnderBush
+static ModelLib::UnderCard
+static ModelLib::UnderOk
+static ModelLib::UnderYoung
+static ModelLib::Vertices
+static Mp::TestRooms
+static MpRank::Available
+static MpRank::DaysLeft
+static MpRank::DaysLeftText
+static MpRank::Division
+static MpRank::NextPoints
+static MpRank::Placed
+static MpRank::PlacementLeft
+static MpRank::Points
+static MpRank::Progress01
+static MpRank::SeasonName
+static MpRank::Tier
+static MpRank::TierName
+static MpRank::Version
+static MpScreens::Closed
+static MpScreens::Cur
+static MpScreens::FriendsLine
+static MpScreens::FriendsOnline
+static MpScreens::Returning
+static People/Rig::AuditOn
+static People::Parent
+static People::bodies
+static People::clips
+static PerfLab::CpuMs
+static PerfLab::FencesOff
+static PerfLab::GmGuiMs
+static PerfLab::GpuMs
+static PerfLab::GradeLow
+static PerfLab::GuiMs
+static PerfLab::HudOff
+static PerfLab::MainMs
+static PerfLab::ParticlesOff
+static PerfLab::PhysMs
+static PerfLab::RenderMs
+static PerfLab::RivalLodOff
+static PerfLab::RivalsOff
+static PerfLab::ShadowsOff
+static PerfLab::SkyOff
+static PerfLab::TreesOff
+static PerfLab::UpdateMs
+static PerfLab::WorldOff
+static PitGarage::BayHalfWidth
+static PitGarage::Film
+static PitGarage::FilmOwnBay
+static PitGarage::FilmQuietA
+static PitGarage::FilmQuietB
+static PitGarage::PitOutClear
+static PlayerSteer::CsFrom
+static PlayerSteer::CsReserve
+static PlayerSteer::HeldOver
+static PlayerSteer::HeldRelease
+static PlayerSteer::NoDampOff
+static PlayerSteer::RawSlides
+static PlayerSteer::ThumbMoving
+static PlayerSteer::YawDamp
+static PlayerSteer::YawFrom
+static PlayerSteer::YawGain
+static PoseAudit::Hits
+static RaceRecorder::ShotMode
+static RealWorld::Active
+static RealWorld::BandCount
+static RealWorld::BankCand
+static RealWorld::BenchCount
+static RealWorld::BuildingCount
+static RealWorld::CarCount
+static RealWorld::DuneStat
+static RealWorld::FarCount
+static RealWorld::HasBuildings
+static RealWorld::HasTerrain
+static RealWorld::HasVegetation
+static RealWorld::HasWaterAreas
+static RealWorld::HillAt
+static RealWorld::HillCand
+static RealWorld::HillCount
+static RealWorld::HillMasts
+static RealWorld::HillNoBlock
+static RealWorld::HillNoGround
+static RealWorld::LampCount
+static RealWorld::LoadMs
+static RealWorld::NoHillTrees
+static RealWorld::OldForest
+static RealWorld::OutfieldCount
+static RealWorld::Reach
+static RealWorld::Ready
+static RealWorld::Region
+static RealWorld::SheetLevel
+static RealWorld::SkyCount
+static RealWorld::Timing
+static RealWorld::TreeCount
+static RealWorld::UBand
+static RealWorld::UBramble
+static RealWorld::UBush
+static RealWorld::UClump
+static RealWorld::UFern
+static RealWorld::UYoung
+static RealWorld::Vertices
+static RealWorld::WoodFront
+static RealWorld::WoodGaps
+static RealWorld::WoodYoung
+static RenderScale::Cas
+static RenderScale::Extra
+static RenderScale::NativeH
+static RenderScale::NativeW
+static RenderScale::Scale
+static RenderScale::Sharp
+static RenderScale::UltraBoost
+static RenderScale::WantH
+static RenderScale::WantW
+static RibbonLod::BuildMs
+static RibbonLod::CoarseTris
+static RibbonLod::Enabled
+static RibbonLod::FineTris
+static RibbonLod::RowsAll
+static RibbonLod::RowsKept
+static RibbonLod::Tiles
+static RibbonLod::Twins
+static RoadShadow::BuildMs
+static RoadShadow::LastBake
+static RoadShadow::LastFrame
+static RoadShadow::LastIdx
+static RoadShadow::Mask
+static RoadShadow::MaskTrack
+static Scenery::TownMat
+static Season::Data
+static Season::LastOutcome
+static SectorVisibility::Cur
+static SectorVisibility::Enabled
+static SettingsUI::ShotPage
+static SkidMarks::QuadsUsed
+static SkidMarks::UploadBytes
+static Sky::AmbK
+static Sky::CarFill
+static Sky::Current
+static Sky::LookAir
+static Sky::LookSky
+static Sky::NoGlare
+static Sky::NoPhotoSky
+static Sky::SkyDir
+static Sky::SoftDay
+static Sky::TuneAmb
+static Sky::TuneFog
+static Sky::TuneGrade
+static Sky::TuneSky
+static Sky::TuneSun
+static Sky::lastRebakeWet
+static StoryFilms::ShotTeam
+static StoryFilms::pending
+static StoryFilms::running
+static TeamRadio::LastPlayMs
+static TeamRadio::PlayFrame
+static Thermal::BatteryC
+static Thermal::Can120
+static Thermal::CpuGHz
+static Thermal::CpuMaxGHz
+static Thermal::GpuMHz
+static Thermal::Headroom
+static Thermal::HintOn
+static Thermal::HintThreads
+static Thermal::Hz
+static Thermal::LastReadMs
+static Thermal::MaxReadMs
+static Thermal::ReadFrame
+static Thermal::Reads
+static Thermal::Reasserts
+static Thermal::SocC
+static Thermal::Status
+static Thermal::SustainedOk
+static Thermal::WantHz
+static TimeOfDay::BuiltRoot
+static TimeOfDay::BuiltStreet
+static TimeOfDay::Current
+static Trackside::Lane
+static Trackside::Late
+static Trackside::PitLaneIn
+static Trackside::PitLaneOut
+static Trackside::PitRoadR
+static TracksideArt::GantryPo
+static TracksideArt::NoPackCrowd
+static TracksideArt::ShotLights
+static TracksideLod::Glass
+static UiKit::BrandLogo
+static UiKit::Exact
+static UiKit::MenuRateLock
+static UiKit::NavRequest
+static UiKit::Team
+static UltraLook::Force
+static UltraShadow::Car
+static UltraShadow::DappleOff
+static UltraShadow::MainCam
+static UltraShadow::Rivals
+static UltraShadow::ShotOff
+static UltraShadow::Sun
+static VideoExport::Calibrated
+static VideoExport::Dry
+static VideoExport::Error
+static VideoExport::Failed
+static VideoExport::H
+static VideoExport::HudOk
+static VideoExport::Rate
+static VideoExport::Sent
+static VideoExport::ShotW
+static VideoExport::SoundRms
+static VideoExport::W
+static Weather::Choice
+static Weather::Rain
+static WeatherLive::Fast
+static WeatherLive::Force
+static WorldBuilder::BakeReady
+static WorldBuilder::Built
+static WorldBuilder::FoliageShader
+static WorldBuilder::Gfx
+static WorldBuilder::GroundShaded
+static WorldBuilder::Height
+static WorldBuilder::LoadFile
+static WorldBuilder::LoadLine
+static WorldBuilder::Pad
+static WorldBuilder::RoadShaded
+static WorldBuilder::ShotApron
+static WorldBuilder::ShotDryPale
+static WorldBuilder::ShotEdgeGrass
+static WorldBuilder::ShotEdgeOff
+static WorldBuilder::ShotRoad
+static WorldBuilder::ShotStripGrass
+static WorldBuilder::ShotStripGrassKerb
+static WorldBuilder::ShotTrapEnd

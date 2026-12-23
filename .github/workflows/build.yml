@@ -69,6 +69,10 @@ jobs:
       - run: sh Tools/Guards/calibration.sh
       # circuits keep their place in Circuits.All (the AI tuning, saved settings and online rooms find them by it)
       - run: sh Tools/Guards/circuit_order.sh
+      # the structure lock (Adi, Dec 23: the Dec 5 tidy-up slipped back): fails when the code's structure gets worse than
+      # Tools/Guards/structure.lock (a wrong-way link between folders, a file over 1000 lines, GameManager growing,
+      # more shared statics). Rules: Docs/STRUCTURE.md
+      - run: sh Tools/Guards/structure_lock.sh
       # the online account code's own checks (no server here: its JSON reader and name rules)
       - run: cd Tools/NetCheck && dotnet run -c Release
 
