@@ -1,0 +1,15 @@
+# Step 2 of the structure work: RealWorld.cs split along its own sections (the "// ----" titles in the file).
+# Code moves only: fields stay where they are, so their order and the order of their initialisers do not change.
+# Run: cd Tools/CompileCheck && dotnet run -c Release -- split ../../Assets/Scripts ../../Docs/refactor/step2-realworld.plan
+file World/RealWorld.cs
+type RealWorld
+World/RealWorldStyle.cs: Style C StyleFor | the per-circuit Style of the real land (buildings, colours, tree knobs).
+World/RealWorldHeights.cs: Dune Undulation Heights DunePass DuneScrub DuneSun WaterNear Lowest Water CanopyHeight BaseH Canopy Chamfer ChunkSteps MeshY | ground heights (dunes, water), how deep each point is in the woods, terrain detail per chunk.
+World/RealWorldTerrain.cs: LandTile TerrainMeshes LandLattice BakeFine Keep Coarse Between FineVertex Skirt WaterMeshes | the terrain meshes (fine near the track, coarse far away, skirts between) and the water surfaces.
+World/RealWorldRoads.cs: Roads Ribbon AddRibbonPair | roads, paths and railways as ribbons on the land.
+World/RealWorldBuildings.cs: TileW TileH CellUv G Buildings EstimateHeight Facade WallColour Tint BuildingHeight Building Offset Box Units Skylights MinHeight TrackDir Stand StandPieces Wall Quad Tri FlatRoof SoffitQuad Gabled Hipped Dome | the buildings: the look of their walls, roofs (flat, gabled, hipped, domes), the mapped stands.
+World/RealWorldTrees.cs: TCand MPend MarkPlanted NoiseQ StandH Clump Second StandShade HalfW BakeCrown TvCrown Woods Trees BandC Bands Band FloorMask VergeFloor PlantSpot Undergrowth Fern GrassClump GrassTint FenceBand | trees and natural woods, the forest floor and the undergrowth.
+World/RealWorldOpenLand.cs: SvcProp Open OpenSpot ServicePlan ServiceRun ParkFurniture ServiceMeshes ServiceProp Hut Vehicle PCar CarParks CarSpot Steep OCand RoadOrBuilt Stamp Outfield | the open land beyond the barriers: service roads and their props, park furniture, car parks, the outfield.
+World/RealWorldFarTrees.cs: FCand FarTrees HCand HillTrees TreeLine Add Tri1 Tri2 Flagged Built | far tree lines and the trees on the far hills.
+World/RealWorldLandTexture.cs: Tables S LandTextureSteps SoftEdges Palette | the land colour map, painted in steps while the circuit loads.
+World/RealWorldEmit.cs: LandMaterial BuildingMaterial TreeMaterial EmitSteps Child Cull Make | materials, and the step that turns the collected meshes into objects.

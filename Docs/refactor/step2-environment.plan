@@ -1,0 +1,10 @@
+# Step 2 of the structure work: Environment.cs split along its own sections. Code moves only (fields and the table stay).
+# Run: cd Tools/CompileCheck && dotnet run -c Release -- split ../../Assets/Scripts ../../Docs/refactor/step2-environment.plan
+file World/Environment.cs
+type *
+World/EnvDef.cs: TreeKind MarkKind EnvRing EnvMark FarCity EnvDef | the data types of a circuit's surroundings: EnvDef with its rings of far land, landmarks and far city.
+file World/Environment.cs
+type Environment
+World/EnvironmentBackdrop.cs: Backdrop SkyNormals Band | the backdrop: rings of distant land, and the sea.
+World/EnvironmentTrees.cs: FoliageMaterial Card4 CardFrame LeafTint EmitTree EmitBand ModelPend Trees EditTrees WoodBands SlopeTrees | tree cards (shared with RealWorld) and the trees as one mesh of alpha-tested cards, wood bands, slope trees.
+World/EnvironmentProps.cs: Farms Gable Reserved Free Taken PlaceMarks Props Claim AutoFill SpotOk Block Tower Wheel Wing Sculpture Casino Hotel Bridge Yacht | farms, the ground kept free, and the landmarks: where they stand and how they are built (towers, apartment blocks, bridges, yachts).

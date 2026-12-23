@@ -7,7 +7,8 @@ Editor folders left out) against Unity's API, for the Android and the WebGL defi
 ```bash
 cd Tools/CompileCheck
 dotnet run -c Release                                   # compile ../../Assets/Scripts: "compile OK" or the errors
-dotnet run -c Release -- ildiff <before>/Assets/Scripts <after>/Assets/Scripts [dumpDir]
+dotnet run -c Release -- ildiff <before>/Assets/Scripts <after>/Assets/Scripts [dumpDir] [--moves]
+dotnet run -c Release -- split ../../Assets/Scripts <plan file> [--dry]   # move members of a big type into partial files
 dotnet run -c Release -- modules ../../Assets/Scripts   # which folder uses which, and the loops between them
 dotnet run -c Release -- deps ../../Assets/Scripts      # the same per type (tab separated)
 dotnet run -c Release -- structure ../../Assets/Scripts ../Guards/structure.lock   # the structure lock (use sh Tools/Guards/structure_lock.sh)
@@ -31,6 +32,22 @@ Anything else is listed per type (`- before`, `+ after`). It also prints the ord
 What it normalises, because the C# compiler numbers some hidden names by position: lambdas, closures and iterator
 state machines (`<>c__DisplayClass26_0`, `<Foo>b__26_0`, `<Foo>d__26`) are compared by the method they belong to,
 not by that number. Everything else must match exactly, including the order of fields.
+
+`--moves` (for a step that moves code between files): moving a method changes two things that are not its code, and
+this mode leaves exactly those two out. (1) The source line the compiler passes to a `[CallerLineNumber]` parameter
+(`WorldBuilder.LoadMark`: a line number in the loading log), and with it the byte size of that one instruction, so
+instructions are named by their place in the method instead of their byte offset, and a short branch equals a long one.
+(2) The order of the cached delegates in the compiler-made class `<>c`, which follows the order of the methods.
+Everything else must still match exactly; a changed number or call still prints `IL DIFFERS`.
+
+## split: move members of a big type into partial files
+`split <Scripts dir> <plan>` moves the named members (methods, nested types, properties with bodies; with `type *`
+whole top-level types) out of a file into new files of the same `partial` type, text for text, with their comments.
+It refuses fields, constants, auto properties and constructors (their order in the type follows the file order, and the
+order of static initialisers with it), anything next to or inside `#if` / `#region`, a name that is not there, and a
+target file that already exists; on any problem nothing is written. The plan names members, not lines, so it can be run
+again on a newer version of the file. Then prove it: `ildiff <before> <after> --moves` must print `IL IDENTICAL`.
+Plans: `Docs/refactor/step2-*.plan`.
 
 Known, explained differences for moves (see Docs/refactor/):
 - A `partial` class split over files in different folders (GameManager has 24 parts): the compiler orders its fields
