@@ -48,6 +48,17 @@ public partial class CarModel
         }
     }
 
+    // The simplified levels are drawn in an order set by hand: one order value per mesh (near model: 1 + part; far model:
+    // 16 per level + part), so every rival that shows the same mesh is one run and GPU instancing draws it in one call.
+    // Why (Dec 24, measured with the WebGL shooter's GL draw list, Parkside, 21 cars, Low): Unity's own order (a) keeps
+    // two meshes of one material apart only by luck. It follows the numbers Unity gives the build's objects: main's
+    // build with 8 more script files drew the far rivals as level 1 x2, level 2 x2, level 1 x1, level 2 x11 (4 draws)
+    // in place of x3 and x13 (2 draws); (b) cuts a level into one draw per distance band whenever another material
+    // sorts between two bands, each with the material and the per-car values sent again (s=1450: level 2 as x2, x6, x3).
+    // With the order values the rivals' simplified levels come after the other solid things, as whole runs. The picture
+    // is the same (solid, depth-tested); the full meshes (level 0, a rival within ~20-40 m) keep Unity's order.
+    static int LodOrder(bool far, int level, int part) => far ? 16 * (level + 1) + Mathf.Min(part, 15) : 1 + Mathf.Min(part, 14);
+
     LODGroup lodGroup; Renderer[] lod0Base; // LOD0's own renderers (the split wing pieces join them while damaged)
     static readonly Dictionary<Mesh, Mesh>[] lodCache = { new Dictionary<Mesh, Mesh>(), new Dictionary<Mesh, Mesh>() };
     const float Tan31 = 0.6009f; // tan(62 degrees / 2): the chase camera's lens, which the distances below are for
@@ -84,6 +95,7 @@ public partial class CarModel
                 var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = rset.mat;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
                 r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+                r.sortingOrder = LodOrder(rset.far, k, p);
                 levels[k + 1].Add(r); blockR.Add(r);
             }
         }
