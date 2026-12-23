@@ -27,21 +27,22 @@ public static class PlayerThrottle
         hand && curvePct > 0.5f && u > 0f && u < 1f ? (float)Math.Pow(u, 1f + curvePct * 0.01f) : u;
 
     // Easy driving (GameManagerSettings.EasyDrive: TC, Steering and Braking assist all High, so TC is never Off here; Adi,
-    // Dec 18: "the car should be fully under control, should not go or spin in the default mode"): full gas up to 1 deg
-    // of rear slip angle, eased back to 15 % at 3.55 deg. PhysicsCheck 'easydrive' (a player who only holds the gas):
-    // with it and the braking margin, no spin and no wheel off the road on 9 circuits with all 3 cars.
-    public static float Easy(float u, double alphaR)
+    // Dec 18: "the car should be fully under control, should not go or spin in the default mode"): the gas eases off only
+    // when the rears slide more than the fronts (15 % gas at 1.3 deg more). Until Dec 23 it went by the rears' slip alone,
+    // and every cornering car has 2-4 deg, so every turn cut the gas (Adi: "with each of the turning, the accelerator is
+    // dipping down, instead of keeping the same"). PhysicsCheck 'easydrive', 216 races of a player who weaves: gas cut in
+    // turns 20 % of the time before, 2 % now; 0 spins before, 1 now.
+    public static float Easy(float u, double alphaR, double alphaF)
     {
-        if (u <= 0f || double.IsNaN(alphaR)) return u;
-        float k = (4f - (float)(Math.Abs(alphaR) * (180.0 / Math.PI))) / 3f;
-        return u * (k < 0.15f ? 0.15f : k > 1f ? 1f : k);
+        double over = (Math.Abs(alphaR) - Math.Max(0, alphaF * Math.Sign(alphaR))) * (180.0 / Math.PI);
+        return u * (float)Math.Clamp(1 - over / 1.5, 0.15, 1);
     }
 
     // Easy driving: the gas the car gets, eased (Adi, Dec 19: "the gas thing is like laggy gas ... I want it to be smooth
     // gas"). The braking assist's lift and the slide easing above flicked the throttle up and down several times a second;
-    // now it rises at most 2 per second (0 to full in 0.5 s) and falls at most 6 per second, so a slide is still caught.
+    // now it rises at most 2 per second (0 to full in 0.5 s) and falls at most 12 per second (6 before Dec 23), so a slide is still caught.
     public static float EaseGas(float cur, float target, float dt) =>
-        target > cur ? Math.Min(target, cur + 2f * dt) : Math.Max(target, cur - 6f * dt);
+        target > cur ? Math.Min(target, cur + 2f * dt) : Math.Max(target, cur - 12f * dt);
 
     // Easy driving: the gas eases off over the last 2 m/s before the braking assist's target speed (full 1 m/s under it,
     // none 1 m/s over), so the car settles at it instead of the gas snapping on and off as the assist lifts and lets go.
@@ -52,8 +53,7 @@ public static class PlayerThrottle
     }
 
     // Easy driving: the brake pedal, eased (Adi, Dec 19: the brakes smooth too, like the gas): it rises and falls at most
-    // 3 per second (0 to full in 0.33 s; the normal pedal: up 8/s, down 12/s). Braking for a rival ahead keeps the quick
-    // rise (GameManager.ReadInput). PhysicsCheck easydrive: brake swings -45 %, same lap times, no spin.
+    // 3 per second (0 to full in 0.33 s; the normal pedal: up 8/s, down 12/s). PhysicsCheck easydrive: brake swings -45 %, same lap times, no spin.
     public static float EaseBrake(float cur, float target, float dt) =>
         target > cur ? Math.Min(target, cur + 3f * dt) : Math.Max(target, cur - 3f * dt);
 
