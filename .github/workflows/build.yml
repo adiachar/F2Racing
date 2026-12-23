@@ -233,13 +233,21 @@ jobs:
           [ "$(grep -c . jobs.txt)" = "2" ] || { echo "FAIL: expected the two build jobs, found:"; cat jobs.txt; exit 1; }
           fail=0
           while read -r id name; do
-            # a finished job's log can take a moment to be served: try for up to ~5 minutes
-            for n in $(seq 1 20); do
-              gh api "repos/${{ github.repository }}/actions/jobs/$id/logs" > "$name.log" 2>/dev/null < /dev/null && [ "$(wc -c < "$name.log")" -gt 50000 ] && break
+            # a finished job's log can take a moment to be served: try for up to ~2 minutes, the plain way and then with
+            # curl (the address answers with a redirect to the file)
+            for n in $(seq 1 8); do
+              gh api "repos/${{ github.repository }}/actions/jobs/$id/logs" > "$name.log" 2> "$name.err" < /dev/null && [ "$(wc -c < "$name.log")" -gt 50000 ] && break
+              code=$(curl -sS -L -o "$name.log" -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/${{ github.repository }}/actions/jobs/$id/logs" 2>> "$name.err" < /dev/null) || true
+              echo "curl: HTTP $code" >> "$name.err"
+              [ "$code" = "200" ] && [ "$(wc -c < "$name.log")" -gt 50000 ] && break
               sleep 15
             done
             size=$(wc -c < "$name.log")
-            if [ "$size" -le 50000 ]; then echo "FAIL: could not read the build log of $name ($size bytes): re-run this job"; fail=1; continue; fi
+            if [ "$size" -le 50000 ]; then
+              echo "FAIL: could not read the build log of $name ($size bytes): re-run this job. The last answers:"; tail -n 6 "$name.err" | cut -c1-300; head -c 300 "$name.log"; echo
+              fail=1; continue
+            fi
             if grep -nE 'Shader error|Invalid Bytecode|error CS' "$name.log" > "$name.bad"; then
               echo "FAIL: $name: $(wc -l < "$name.bad") shader / C# error line(s) in the build log:"; head -n 40 "$name.bad" | cut -c1-400; fail=1
             else
