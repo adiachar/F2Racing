@@ -57,6 +57,8 @@ public partial class GameManager
     float rdCx, rdCy, rdRim, rdGuiA;
     static readonly float[] rdX = new float[8], rdY = new float[8];
     static readonly Color RdBlue = new Color(0.16f, 0.52f, 1f, 1f), RdMe = new Color(0.93f, 0.12f, 0.14f, 1f), RdMeEdge = new Color(1f, 1f, 1f, 0.95f);
+    // red and amber as linear values: GL colours are not converted (the game renders linear), HudRed came out pink
+    static readonly Color RdHot = new Color(1f, 0.03f, 0.02f, 1f), RdNear = new Color(1f, 0.39f, 0.012f, 1f);
     static readonly Color RdOutline = new Color(0.02f, 0.025f, 0.035f, 0.8f);
 
     // the right-hand slot: square, right-aligned under the race card, ends above the gas pedal (the full map's place)
@@ -117,8 +119,8 @@ public partial class GameManager
                 float gap = RdRival(i, al, mx, my, fx, fy, out float side, out float along, out double back);
                 if (gap >= RdShow) continue;
                 float a = Mathf.Clamp01((RdShow - gap) / (RdShow - RdFull)), heat = 1f - Mathf.Clamp01((gap - 1f) / 5f); // 1 = within a metre
-                Color hot = Color.Lerp(HudAmber, HudRed, heat);
-                if (pass == 0) { RdWedge(Mathf.Atan2(-along, side), hot, a * (0.35f + 0.45f * heat)); continue; }
+                Color hot = Color.Lerp(RdNear, RdHot, heat);
+                if (pass == 0) { RdWedge(Mathf.Atan2(-along, side), hot, a * (0.45f + 0.45f * heat)); continue; }
                 float sx = rdCx + side * k, sy = rdCy - along * k, dist = Mathf.Sqrt(side * side + along * along) * k;
                 a *= Mathf.Clamp01((rdRim - dist) / (hl * 0.9f)); // gone before it reaches the rim
                 if (a <= 0.01f) continue;
@@ -168,7 +170,7 @@ public partial class GameManager
         }
     }
 
-    // the panel, drawn once into a texture: a faint dark glass, a hairline rim and a ring at half range
+    // the panel, drawn once into a texture: a see-through dark glass, a hairline rim and a ring at half range
     static void RadarInit()
     {
         if (radarBg != null) return;
@@ -181,7 +183,7 @@ public partial class GameManager
             float inside = Mathf.Clamp01((1f - r) * Px + 0.5f);
             if (inside <= 0f) { px[y * D + x] = new Color32(0, 0, 0, 0); continue; }
             float line = Mathf.Max(Mathf.Clamp01(1f - Mathf.Abs(r - 0.5f) * Px / 1.2f) * 0.16f, Mathf.Clamp01(1f - Mathf.Abs(r - 0.98f) * Px / 1.6f) * 0.45f);
-            const float glass = 0.34f;
+            const float glass = 0.6f; // (dark enough to read over a red or white car)
             float a = glass + line * (1f - glass); byte g = (byte)(255 * Mathf.Lerp(0.03f, 1f, line / a));
             px[y * D + x] = new Color32(g, g, g, (byte)(255 * a * inside));
         }

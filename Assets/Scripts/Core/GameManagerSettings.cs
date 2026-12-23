@@ -255,7 +255,7 @@ public partial class GameManager
         float u = PlayerThrottle.Apply(pedal, tc, handTest, slideDeg, thrCurvePct, car != null ? car.alphaR : double.NaN);
         if (!EasyDrive) { easyGas = u; return u; }
         // easy driving: the gas eases when the rear slides, and rises and falls smoothly (Adi, Dec 19: "smooth gas")
-        easyGas = PlayerThrottle.EaseGas(easyGas, PlayerThrottle.Easy(u, car.alphaR), dt);
+        easyGas = PlayerThrottle.EaseGas(easyGas, PlayerThrottle.Easy(u, car.alphaR, car.alphaF), dt);
         return easyGas;
     }
     void SetupChanged() { if (car != null) ApplySetup(car.cfg); } // takes effect at once, also in a race
@@ -327,8 +327,8 @@ public partial class GameManager
     // easy driving (all three High) keeps 10 % under it.
     // Easy driving's speed cap per track point (Adi, Dec 19: "the DRS is not turning on. Sometimes."): the 10 % margin held the
     // car under 90 % of the line's speed on the straights too, so the gas eased below the 0.9 the wing needs and the DRS flap
-    // was open ~8 % of the zones' time (PhysicsCheck easydrive EDDRS=1). Now flat-out straights (the line accelerating,
-    // curvature under 0.004) have no cap; every corner and its braking keep 0.90, joined by the line's own braking (v^2 falls
+    // was open ~8 % of the zones' time (PhysicsCheck easydrive EDDRS=1). Now straights and slight bends (the line
+    // accelerating, curvature under 0.006; 0.004 until Dec 23, Adi: "even with the small turn, the gas is dipping") have no cap; every corner and its braking keep 0.90, joined by the line's own braking (v^2 falls
     // as the line's does), so the car still brakes in time. Flap open ~59 %, 0 spins / 0 off in 30 three-lap races (ECAP=1).
     // Built once per racing line (one array), read in AssistBrake.
     double[] easyCap, easyCapFor; // (easyCapFor: the line's speed array it was built from)
@@ -338,7 +338,7 @@ public partial class GameManager
         if (easyCap != null && easyCapFor == line.speed && easyCap.Length == N) return easyCap;
         if (easyCap == null || easyCap.Length != N) easyCap = new double[N];
         easyCapFor = line.speed; bool flat = line.phase != null && line.curv != null && line.phase.Length == N && line.curv.Length == N;
-        for (int i = 0; i < N; i++) easyCap[i] = flat && line.phase[i] > 0 && System.Math.Abs(line.curv[i]) < 0.004 ? 1e6 : line.speed[i] * 0.90;
+        for (int i = 0; i < N; i++) easyCap[i] = flat && line.phase[i] > 0 && System.Math.Abs(line.curv[i]) < 0.006 ? 1e6 : line.speed[i] * 0.90;
         for (int pass = 0; pass < 2; pass++)
             for (int k = 2 * N - 1; k >= 0; k--)
             {
@@ -350,10 +350,9 @@ public partial class GameManager
         return easyCap;
     }
     double assistVt = double.MaxValue;                      // the braking assist's target speed now (m/s; MaxValue = none)
-    float assistTr;                                         // easy driving: the braking for a rival ahead now
     float AssistBrake()
     {
-        assistVt = double.MaxValue; assistTr = 0;
+        assistVt = double.MaxValue;
         if (brakeAssist == 0 || playground || car == null || car.reverse || line == null || line.speed == null || track == null || idx < 0 || line.N != track.N) return 0;
         if (GridStart && raceTime < Countdown) return 0;
         double v = car.vx; if (v < 8) return 0;
@@ -370,33 +369,13 @@ public partial class GameManager
         }
         assistVt = vt;
         float b = Mathf.Clamp01((float)((v - vt) / 4.0)) * (brakeAssist == 1 ? 0.7f : 1f);
-        if (EasyDrive) { assistTr = AssistTraffic(v); b = Mathf.Max(b, assistTr); }
         // ABS off: the fronts lock from about 40-50% pedal at 36% downforce (PhysicsCheck), and locked fronts cannot steer,
         // so the assist never brakes harder than 35% (Adi, Nov 29: with ABS off the car skidded straight on)
         return car.cfg.abs ? b : Mathf.Min(b, 0.35f);
     }
 
-    // easy driving (EasyDrive: TC, Steering and Braking assist all High, the Easy preset and the new player's default; Adi,
-    // Dec 18: "the car should brake automatically when another car is in front of it when racing"): the nearest rival ahead in the player's lane (within 1.6 m sideways, 60 m along the
-    // track), closing: brake for the deceleration that stops the closing 8 m behind it (5 m below 50 km/h), full brakes at
-    // 2.5 g. A rival ghost (put back on the track, no contact) and a car pulling away do nothing. The steering stays the
-    // player's: pulling out of its lane ends it. No allocation (the rival list is walked once per frame).
-    float AssistTraffic(double v)
-    {
-        if (rivals == null || raceLaps <= 0 || track == null || idx < 0) return 0;
-        int N = track.N; double ds = track.ds, best = 1e9, vRel = 0;
-        for (int i = 0; i < rivals.Count; i++)
-        {
-            var r = rivals[i]; if (r == null || r.idx < 0 || (i < rvOn.Length && rvOn[i])) continue;
-            double gap = (((r.idx - idx) % N + N) % N) * ds;
-            if (gap <= 0 || gap > 60 || System.Math.Abs(r.lateral - playerLat) > 1.6) continue;
-            if (gap < best) { best = gap; vRel = v - r.car.vx; }
-        }
-        if (best > 60 || vRel <= 0.5) return 0;
-        double room = best - 5 - (v > 14 ? 8 : 5); // nose to tail (~5 m car length), then the margin
-        double need = room > 0.5 ? vRel * vRel / (2 * room) : 30;
-        return Mathf.Clamp01((float)(need / 25.0));
-    }
+    // (Easy driving braked for a rival ahead from Dec 18 to Dec 23; taken out: "I don't want the car to brake, when the
+    // rival is in front of me" (Adi). It held the car behind him, out of the slipstream. The brakes come on for corners only.)
 
     // ---------------------------------------------------------------- the settings screen
     SettingsUI settingsUi; float centreSetT = -10;
@@ -461,7 +440,7 @@ public partial class GameManager
             .LockedWhen(() => InRace && InSeasonRound ? "Change it between sessions." : null);
         asst.Choice("Traction control", "Cuts power when the rear wheels spin.", offLowHigh, (int)TcMode.High, () => (int)tc, v => { tc = (TcMode)v; if (car != null) car.cfg.tc = tc; Tweaked(); });
         asst.Toggle("ABS brakes", "Stops the wheels locking under braking.", true, () => absOn, v => { absOn = v; if (car != null) car.cfg.abs = absOn; Tweaked(); });
-        asst.Choice("Steering assist", "Helps catch a slide. High, with TC and Braking assist High: easy driving (no spins, brakes for cars ahead). Never with TC Off.", offLowHigh, 2, () => steerAssist, v => { steerAssist = v; Tweaked(); });
+        asst.Choice("Steering assist", "Helps catch a slide. High, with TC and Braking assist High: easy driving (no spins, brakes for corners). Never with TC Off.", offLowHigh, 2, () => steerAssist, v => { steerAssist = v; Tweaked(); });
         asst.Choice("Braking assist", "Brakes for corners for you.", offLowHigh, 2, () => brakeAssist, v => { brakeAssist = v; Tweaked(); })
             .LockedWhen(() => mapIdx == PlaygroundIdx ? "Circuits only: the playground has no racing line." : null);
         asst.Choice("Racing line", "The ideal line: green go, yellow brake soon, red brake.", new[] { "Off", "Braking only", "Full" }, RacingLineView.Full, () => lineMode,
