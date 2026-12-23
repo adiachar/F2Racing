@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""export_cs.py - the game's own track layouts (Tools/TrackLayouts/layouts/<id>.csv) -> Assets/Scripts/Tracks/TrackDataOriginal.cs
+"""export_cs.py - the game's own track layouts (Tools/TrackLayouts/layouts/<id>.csv) -> Assets/Scripts/Physics/TrackDataOriginal.cs
 
   python3 Tools/TrackLayouts/export_cs.py            (every layout listed in START below)
 
@@ -12,7 +12,7 @@ import os, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
-OUT = os.path.join(REPO, "Assets", "Scripts", "Tracks", "TrackDataOriginal.cs")
+OUT = os.path.join(REPO, "Assets", "Scripts", "Physics", "TrackDataOriginal.cs")
 # id: (C# name, timing line m after row 0, half width m)
 START = {"zandvoort": ("Duinwind", 150.0, 6.0),
          "spa": ("Sylvane", 200.0, 6.0), "monza": ("Verdano", 200.0, 6.0), "silverstone": ("Wexmoor", 200.0, 6.5),

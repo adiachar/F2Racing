@@ -37,7 +37,7 @@ CIRCUIT_FLAVOUR = {
 # game's: the lap length (Track.length), the turns (MenuUI.Turns, as the menu shows them), longest straight (radius over
 # 600 m), height and the slow corners from the track data (checked Dec 17 against the game's own layouts on main). The pack records the layout it was made for ("tour_layout"):
 # a road changed without new lines here keeps its history but drops the fact (Commentary.cs). A new layout on main: add
-# its facts here and run  python3 make_commentary.py --tour  (it reads each circuit's layout from Tracks/Circuits.cs).
+# its facts here and run  python3 make_commentary.py --tour  (it reads each circuit's layout from Circuit.cs).
 TRACK_TOUR = {
     "monaco": {"hist": "Racing cars first ran along this harbour front in nineteen thirty-one. Marina is still the jewel of the season.",
                "facts": {0: "Three point three kilometres, nineteen turns, and barriers everywhere. The slowest lap of the year, and the hardest place to pass."}},

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fails if the list of circuits (Circuits.All in Tracks/Circuits.cs) changes its order or length, or if an AI tuning
+# Fails if the list of circuits (Circuits.All in Physics/Circuit.cs) changes its order or length, or if an AI tuning
 # table no longer has one entry per circuit. The AI tuning tables (AiTuning.Trained, LowAero36), the saved "map"
 # setting and an online room's track all find a circuit by its PLACE in that list: a circuit added in the middle, moved
 # or removed gives the AI another circuit's tuning and loads another track from a save, and nothing else fails

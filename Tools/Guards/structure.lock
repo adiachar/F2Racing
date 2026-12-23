@@ -6,14 +6,13 @@
 # --relock loosens it: only with Adi's OK, and say why in the commit message.
 # By hand, by the code-structure thread only: "layer" (a folder may use the layers below its own; edge = an old link
 # that goes up or sideways) and "data" (a file of tables, left out of the line limit).
-data Tracks/TrackDataOriginal.cs
+data Physics/TrackDataOriginal.cs
 layer 0 Physics
-layer 1 Tracks
-layer 2 Core
-layer 3 Car People Rendering Sound World
-layer 4 Career Online Race
-layer 5 Cinematics UI
-layer 6 Diagnostics
+layer 1 Core
+layer 2 Car People Rendering Sound World
+layer 3 Career Online Race
+layer 4 Cinematics UI
+layer 5 Diagnostics
 edge Car -> People
 edge Car -> Race
 edge Car -> Rendering
@@ -75,8 +74,10 @@ big UI/RaceHud.cs 1500
 big UI/SeasonUI.cs 1100
 big UI/UiKit.cs 1200
 big World/EnvTex.cs 2000
+big World/Environment.cs 1700
 big World/PitGarage.cs 1200
-big World/Trackside.cs 2800
+big World/RealWorld.cs 4200
+big World/Trackside.cs 3300
 big World/TracksideArt.cs 1100
 big World/WorldBuilder.cs 1600
 statics 403

@@ -10,7 +10,6 @@
   <ItemGroup>
     <Compile Include="Program.cs;UnityStubs.cs" />
     <Compile Include="../../Assets/Scripts/Physics/*.cs" />
-    <Compile Include="../../Assets/Scripts/Tracks/*.cs" /> <!-- the circuits as data (structure step 3: moved out of Physics) -->
     <Compile Include="../../Assets/Scripts/Sound/EngineAudio.cs;../../Assets/Scripts/Sound/RivalAudio.cs;../../Assets/Scripts/Sound/EngineVoices.cs" />
   </ItemGroup>
 </Project>

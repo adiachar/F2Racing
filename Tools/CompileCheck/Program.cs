@@ -580,9 +580,7 @@ if (mode == "split")
         var tds = cu.Members.OfType<Microsoft.CodeAnalysis.CSharp.Syntax.TypeDeclarationSyntax>().Where(t => t.Identifier.Text == typeName).ToList();
         if (!top && tds.Count != 1) { problems.Add(srcRel + ": expected one top-level type " + typeName + " outside any namespace, found " + tds.Count); return; }
         var td = top ? null : tds[0];
-        // "type *" in a file that is one namespace block (the Physics files): the types of that namespace, and the new file gets the same block
-        var ns = top && cu.Members.Count == 1 ? cu.Members[0] as Microsoft.CodeAnalysis.CSharp.Syntax.NamespaceDeclarationSyntax : null;
-        var members = ns != null ? ns.Members : top ? cu.Members : td.Members;
+        var members = top ? cu.Members : td.Members;
         if (cu.ContainsDiagnostics && cu.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error)) { problems.Add(srcRel + ": does not parse"); return; }
         // #if depth at a position: a member inside a conditional block must stay where it is
         var dirs = cu.DescendantTrivia(descendIntoTrivia: true).Where(t => t.IsDirective).ToList();
@@ -627,7 +625,6 @@ if (mode == "split")
             sb.Append("// ").Append(Path.GetFileName(file)).Append(" — ").Append(about.Length > 0 ? about + " " : "").Append(top ? "Moved" : "Part of " + typeName + " (partial class), moved").Append(" out of ").Append(Path.GetFileName(srcRel)).Append(" as it was: no code changed (structure step 2, Docs/STRUCTURE.md).").Append(nl);
             foreach (var u in cu.Usings) sb.Append(u.ToString().Trim()).Append(nl);
             sb.Append(nl);
-            if (ns != null) sb.Append("namespace ").Append(ns.Name.ToString()).Append(nl).Append('{').Append(nl);
             if (!top)
             {
                 string mods = string.Join(" ", td.Modifiers.Select(x => x.Text).Where(x => x != "partial"));
@@ -635,7 +632,7 @@ if (mode == "split")
             }
             string b = body.ToString().TrimStart('\r', '\n');
             sb.Append(b); if (!b.EndsWith("\n")) sb.Append(nl);
-            if (!top || ns != null) sb.Append('}').Append(nl);
+            if (!top) sb.Append('}').Append(nl);
             writes[file] = sb.ToString();
             report.Add("  " + file + ": " + moved + " members, " + movedLines + " lines");
         }

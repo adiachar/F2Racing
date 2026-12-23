@@ -9,7 +9,6 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="../../Assets/Scripts/Physics/*.cs" />
-    <Compile Include="../../Assets/Scripts/Tracks/*.cs" /> <!-- the circuits as data (structure step 3: moved out of Physics) -->
     <Compile Include="../../Assets/Scripts/Race/RivalField.cs" /> <!-- pure C#: the quick race's rivals and grid order (PACEGRID=3) -->
     <Compile Include="../../Assets/Scripts/Core/PlayerThrottle.cs" />
     <Compile Include="../../Assets/Scripts/Core/LaunchControl.cs" /> <!-- pure C#: the race start launch, for the launchctl check -->

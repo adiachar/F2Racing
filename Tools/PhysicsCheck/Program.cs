@@ -3181,7 +3181,7 @@ if (args.Length > 0 && args[0] == "corners")
 
 // ---- fit corner shapes to real corner speeds: dotnet run -- fitgeo [circuit id, default monaco] ----
 // For each corner in CircuitDef.realCorners {s, km/h [, reach m]} find the curvature window (Track.SmoothedCurvature)
-// that makes the ideal lap's minimum speed there match the real one; writes the table back into Tracks/Circuits.cs.
+// that makes the ideal lap's minimum speed there match the real one; writes the table back into Circuit.cs.
 if (args.Length > 0 && args[0] == "fitgeo")
 {
     string fid = args.Length > 1 ? args[1] : "monaco";
@@ -3243,10 +3243,10 @@ if (args.Length > 0 && args[0] == "fitgeo")
     }
     string rows = string.Join(", ", Enumerable.Range(0, nc).Select(c => "{ " + real[c, 0].ToString(CultureInfo.InvariantCulture) + ", " + sig[c].ToString("F1", CultureInfo.InvariantCulture)
         + (hasReach ? ", " + real[c, 2].ToString(CultureInfo.InvariantCulture) : "") + " }"));
-    var path = Path.Combine(AppContext.BaseDirectory.Split("/bin/")[0], "../../Assets/Scripts/Tracks/Circuits.cs");
+    var path = Path.Combine(AppContext.BaseDirectory.Split("/bin/")[0], "../../Assets/Scripts/Physics/Circuit.cs");
     var src = File.ReadAllText(path); string marker = "/*CURVEFIT:" + fid + "*/";
     int b = src.IndexOf(marker);
-    if (b < 0) Console.WriteLine($"no {marker} marker in Tracks/Circuits.cs; table not written");
+    if (b < 0) Console.WriteLine($"no {marker} marker in Circuit.cs; table not written");
     else
     {
         int a = src.LastIndexOf("new double[,]", b), close = src.LastIndexOf('}', b);
