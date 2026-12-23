@@ -230,14 +230,18 @@ every screen: UiKit, menus, settings, career pages, race HUD and maps
 - `SettingsUI.cs` (391) the tabbed settings screen, drawn with IMGUI from GameManager.OnGUI (in a race = paused, and
 - `UiKit.cs` (593) the shared drawing kit of every screen, drawn with IMGUI. Two looks, one kit:
 
-## World/ (31 files, 21,959 lines)
+## World/ (48 files, 22,208 lines)
 the circuit and its surroundings, built at load: road, trackside, real-world buildings and land, textures, light bake, LOD and visibility
 
 - `BakeTint.cs` (36) per-vertex colour detail (ambient occlusion at wall bases, dirt near impacts, crowd and tree variety)
 - `BarrierArt.cs` (335) the barrier textures of the trackside atlas (TracksideArt.Atlas), painted at their full size when the
+- `EnvDef.cs` (74) the data types of a circuit's surroundings: EnvDef with its rings of far land, landmarks and far city. Structure step 2 (Dec 23): moved out of `Environment.cs` as it was, no code changed.
 - `EnvSurface.cs` (28) keeps the scenery shaders (Ground.shader, Foliage.shader) in step with the graphics level, like
 - `EnvTex.cs` (1933) the scenery's surface textures, painted procedurally at load; where a CC0 photo is present in
-- `Environment.cs` (1523) what the land around each real circuit looks like, as DATA (one EnvDef per circuit id), and the
+- `Environment.cs` (494) what the land around each real circuit looks like, as DATA (one EnvDef per circuit id), and the
+- `EnvironmentBackdrop.cs` (191) the backdrop: rings of distant land, and the sea. Structure step 2 (Dec 23): part of Environment (partial class), moved out of `Environment.cs` as it was, no code changed.
+- `EnvironmentProps.cs` (573) farms, the ground kept free, and the landmarks: where they stand and how they are built (towers, apartment blocks, bridges, yachts). Structure step 2 (Dec 23): part of Environment (partial class), moved out of `Environment.cs` as it was, no code changed.
+- `EnvironmentTrees.cs` (317) tree cards (shared with RealWorld) and the trees as one mesh of alpha-tested cards, wood bands, slope trees. Structure step 2 (Dec 23): part of Environment (partial class), moved out of `Environment.cs` as it was, no code changed.
 - `FarSkyline.cs` (404) the real far horizon round a circuit, with far city skylines from EnvDef.cities (Montseny, the Styrian Alps, the Ardennes ridges, the
 - `LandShadowPrint.cs` (494) the sun shadows of trees and buildings on the real land, printed into RealWorld's land map at load.
 - `Landmarks.cs` (132) hand-placed models (Adi's asset pack: buildings, grandstands, pit modules, gantries, kiosks ... 37
@@ -249,17 +253,30 @@ the circuit and its surroundings, built at load: road, trackside, real-world bui
 - `PitGarage.cs` (952) every team's garage along the pit lane, its pit box and its pit-wall stand across the lane, and the idle
 - `ProcNoise.cs` (42) the value-noise helpers that load-time texture and mesh code shared as identical copies
 - `RacingLineView.cs` (278) the racing-line guide on the road (GRID Autosport style): chevrons along the optimal line
-- `RealWorld.cs` (4000) the real surroundings of a circuit, built from Resources/World/<Name>.bytes (WorldData.cs: buildings,
+- `RealWorld.cs` (864) the real surroundings of a circuit, built from Resources/World/<Name>.bytes (WorldData.cs: buildings,
 - `RealWorldAerial.cs` (788) the look from the air, part of RealWorld (partial class): the land colour map's per-circuit Style knobs, roof prints, gardens, field colours, canopy crowns in the woods, Thunder Hills' rice paddies, scrub, print shadows, lanes and yards, sun-lit crowns, the countryside knobs (tramlines, hedgerows, mow stripes, pasture tones, painted car parks, circuit lawns), Copses (the open-land trees and lone bushes slid into copses inside their own meshes), treetops under the planted trees (treeDiscs), shot-only tuning knobs (load time only)
+- `RealWorldBuildings.cs` (699) the buildings: the look of their walls, roofs (flat, gabled, hipped, domes), the mapped stands. Structure step 2 (Dec 23): part of RealWorld (partial class), moved out of `RealWorld.cs` as it was, no code changed.
+- `RealWorldEmit.cs` (134) materials, and the step that turns the collected meshes into objects. Structure step 2 (Dec 23): part of RealWorld (partial class), moved out of `RealWorld.cs` as it was, no code changed.
+- `RealWorldFarTrees.cs` (204) far tree lines and the trees on the far hills. Structure step 2 (Dec 23): part of RealWorld (partial class), moved out of `RealWorld.cs` as it was, no code changed.
+- `RealWorldHeights.cs` (328) ground heights (dunes, water), how deep each point is in the woods, terrain detail per chunk. Structure step 2 (Dec 23): part of RealWorld (partial class), moved out of `RealWorld.cs` as it was, no code changed.
 - `RealWorldHills.cs` (140) the empty grass banks beside the track (part of RealWorld): a floodlight mast on the crest and a clump of trees on the top; masts only in blocks that already have a building mesh (no draw call), none on Low; shots hills=0
+- `RealWorldLandTexture.cs` (332) the land colour map, painted in steps while the circuit loads. Structure step 2 (Dec 23): part of RealWorld (partial class), moved out of `RealWorld.cs` as it was, no code changed.
+- `RealWorldOpenLand.cs` (448) the open land beyond the barriers: service roads and their props, park furniture, car parks, the outfield. Structure step 2 (Dec 23): part of RealWorld (partial class), moved out of `RealWorld.cs` as it was, no code changed.
+- `RealWorldRoads.cs` (123) roads, paths and railways as ribbons on the land. Structure step 2 (Dec 23): part of RealWorld (partial class), moved out of `RealWorld.cs` as it was, no code changed.
+- `RealWorldStyle.cs` (233) the per-circuit Style of the real land (buildings, colours, tree knobs). Structure step 2 (Dec 23): part of RealWorld (partial class), moved out of `RealWorld.cs` as it was, no code changed.
+- `RealWorldTerrain.cs` (252) the terrain meshes (fine near the track, coarse far away, skirts between) and the water surfaces. Structure step 2 (Dec 23): part of RealWorld (partial class), moved out of `RealWorld.cs` as it was, no code changed.
+- `RealWorldTrees.cs` (561) trees and natural woods, the forest floor and the undergrowth. Structure step 2 (Dec 23): part of RealWorld (partial class), moved out of `RealWorld.cs` as it was, no code changed.
 - `RibbonLod.cs` (521) a far LOD for the circuit's own ribbons: the road (with its kerbs), the verges, the gravel traps, the
 - `RoadShadow.cs` (570) a sharp sun-shadow mask for the road and kerbs, made once when the track loads (no per-frame cost).
 - `RoadSurface.cs` (63) keeps Road.shader in step with the graphics level, without touching GameManager.
 - `Scenery.cs` (292) the backdrop: distant hills around every circuit, town buildings along street circuits (Marina),
 - `SectorVisibility.cs` (533) track-sector visibility for the static world (the way console racing games do it: the lap is
-- `Trackside.cs` (3208) procedural Grand Prix dressing, built from the circuit data like the rest of the world:
+- `Trackside.cs` (2715) procedural Grand Prix dressing, built from the circuit data like the rest of the world:
 - `TracksideArt.cs` (1091) the procedural textures the trackside is drawn with (made once per circuit load, no files):
 - `TracksideLod.cs` (66) hides the optional trackside layers (alpha-tested fences, ground decals) when the game is at the
+- `TracksideMesh.cs` (267) the mesh helpers of the trackside: quads, boxes, posts, walls, decals, flags, marshals, standing fans. Structure step 2 (Dec 23): part of Trackside (partial class), moved out of `Trackside.cs` as it was, no code changed.
+- `TracksidePit.cs` (164) the pit lane roads and the pit road, shaded like the track. Structure step 2 (Dec 23): part of Trackside (partial class), moved out of `Trackside.cs` as it was, no code changed.
+- `TracksideSolids.cs` (103) the grid over the centreline, footprints (the town and the trees keep out) and solids (what a TV camera must not stand in or look through). Structure step 2 (Dec 23): part of Trackside (partial class), moved out of `Trackside.cs` as it was, no code changed.
 - `VectorFont.cs` (140) a smooth stroke font for the trackside lettering (ad boards, banners, signs, braking boards).
 - `Waterfront.cs` (185) harbour water and tunnels, built from the circuit data (CircuitDef.water*, tunnel*).
 - `WorldBuilder.cs` (1106) builds the circuit and the playground pad from code (no scene editing needed).
