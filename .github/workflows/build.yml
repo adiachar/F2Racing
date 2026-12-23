@@ -228,24 +228,24 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ids=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" --jq '.jobs[] | select(.name == "Build Android" or .name == "Build WebGL") | "\(.id):\(.name | sub(" "; "_"))"')
-          [ "$(echo "$ids" | grep -c .)" = "2" ] || { echo "FAIL: expected the two build jobs, found: $ids"; exit 1; }
+          # one line per build job: "<id> <Android|WebGL>" (no spaces in the name: the loop below reads two words)
+          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" --jq '.jobs[] | select(.name == "Build Android" or .name == "Build WebGL") | "\(.id) \(.name | sub("Build "; ""))"' > jobs.txt
+          [ "$(grep -c . jobs.txt)" = "2" ] || { echo "FAIL: expected the two build jobs, found:"; cat jobs.txt; exit 1; }
           fail=0
-          for j in $ids; do
-            id=${j%%:*}; name=${j#*:}
+          while read -r id name; do
             # a finished job's log can take a moment to be served: try for up to ~5 minutes
             for n in $(seq 1 20); do
-              gh api "repos/${{ github.repository }}/actions/jobs/$id/logs" > "$name.log" 2>/dev/null && [ "$(wc -c < "$name.log")" -gt 50000 ] && break
+              gh api "repos/${{ github.repository }}/actions/jobs/$id/logs" > "$name.log" 2>/dev/null < /dev/null && [ "$(wc -c < "$name.log")" -gt 50000 ] && break
               sleep 15
             done
             size=$(wc -c < "$name.log")
-            if [ "$size" -le 50000 ]; then echo "FAIL: could not read the log of $name ($size bytes): re-run this job"; fail=1; continue; fi
+            if [ "$size" -le 50000 ]; then echo "FAIL: could not read the build log of $name ($size bytes): re-run this job"; fail=1; continue; fi
             if grep -nE 'Shader error|Invalid Bytecode|error CS' "$name.log" > "$name.bad"; then
               echo "FAIL: $name: $(wc -l < "$name.bad") shader / C# error line(s) in the build log:"; head -n 40 "$name.bad" | cut -c1-400; fail=1
             else
               echo "$name: no shader or C# error in the build log ($size bytes)"
             fi
-          done
+          done < jobs.txt
           exit $fail
 
   # stable download link: once the checks AND both builds pass, the files replace those on the "latest" release
