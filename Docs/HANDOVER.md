@@ -9,7 +9,7 @@ Then read `/CLAUDE.md` (shared rules, auto-loaded) and `Docs/COORDINATION.md` (r
 
 The car physics took weeks to calibrate against real 2026 F1 data, and the owner (Adi) loves how it drives.
 
-- **Never change the behaviour of `Assets/Scripts/Physics/*`.** That covers `FormulaCar.cs` (car, tyres, aero, ERS, brakes, ABS/TC), `HeightField.cs`, `Track.cs`, `TrackData*.cs`, `Circuit.cs` (tracks, compounds), `RacingLine.cs` and `PitLane.cs`. Do not "improve", "tidy", tune or refactor it.
+- **Never change the behaviour of `Assets/Scripts/Physics/*`.** That covers `FormulaCar.cs` (car, tyres, aero, ERS, brakes, ABS/TC), `HeightField.cs`, `Track.cs`, `Circuit.cs` (surfaces, compounds) and the circuits in `Assets/Scripts/Tracks/` (`Circuits.cs`, `TrackData*.cs`; moved there Dec 23, no code changed), `RacingLine.cs` and `PitLane.cs`. Do not "improve", "tidy", tune or refactor it.
 - **Allowed with care:** the AI's *decisions* in `AiDriver.cs`, `AiRacecraft.cs` and `RaceControl.cs` (strategy, overtaking, VSC, tyre rules). A rival's solo pace must stay identical.
 - **Game-side knobs are how features change the feel without touching physics.** These are `CarConfig` values set from the game code, such as:
   - Settings > Downforce, which scales `clA` / `clAX`

@@ -1,0 +1,7 @@
+# Step 3 of the structure work: the list of circuits (class Circuits: every circuit's definition, and Circuits.All) moves
+# out of Physics/Circuit.cs into Tracks/Circuits.cs. Code moves only. TrackData.cs and TrackDataOriginal.cs move as whole
+# files (git mv). What stays in Physics/Circuit.cs: the surfaces, the tyre compounds, CircuitDef and the wheel contact.
+# Run: cd Tools/CompileCheck && dotnet run -c Release -- split ../../Assets/Scripts ../../Docs/refactor/step3-tracks.plan
+file Physics/Circuit.cs
+type *
+Tracks/Circuits.cs: Circuits | the circuits of the game as data: one definition per circuit (road, pit side, corners, DRS) and the list Circuits.All. A new circuit goes at the END of All (Tools/Guards/circuit_order.sh).

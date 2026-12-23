@@ -6,13 +6,14 @@
 # --relock loosens it: only with Adi's OK, and say why in the commit message.
 # By hand, by the code-structure thread only: "layer" (a folder may use the layers below its own; edge = an old link
 # that goes up or sideways) and "data" (a file of tables, left out of the line limit).
-data Physics/TrackDataOriginal.cs
+data Tracks/TrackDataOriginal.cs
 layer 0 Physics
-layer 1 Core
-layer 2 Car People Rendering Sound World
-layer 3 Career Online Race
-layer 4 Cinematics UI
-layer 5 Diagnostics
+layer 1 Tracks
+layer 2 Core
+layer 3 Car People Rendering Sound World
+layer 4 Career Online Race
+layer 5 Cinematics UI
+layer 6 Diagnostics
 edge Car -> People
 edge Car -> Race
 edge Car -> Rendering
