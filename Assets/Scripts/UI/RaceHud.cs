@@ -12,7 +12,7 @@
 //    tyre / brake temperatures and fuel. Above it: X-MODE, TOW, YELLOW, BOX chips
 //  * BOOST and OVERTAKE buttons (left beside the brake with tilt steering; right above the brake with touch): boost = full MGU-K power while held; Overtake Mode
 //    (2026, replaces DRS) lights up when armed at a detection point, a tap uses it, the ring is the energy left
-//  * radar and / or the full-circuit map (Radar.cs) under the race card
+//  * the full-circuit map under the race card, the radar in the middle while a car is near (Radar.cs)
 //  * banners (top centre): fastest lap, pit stop, track limits, jump start, flags, penalties; they slide in and out.
 //    Above them a small toast (GameManagerProgress.cs): safety-rating drops and rivals' time penalties
 // Sector and gap bookkeeping is in Sectors.cs. Number strings come from tables filled once (HudNum) or are rebuilt only
@@ -667,7 +667,7 @@ public partial class GameManager
         }
         int breaks = 0; for (int k = 1; k < n; k++) if (showRanks[k - 1] != showRanks[k] - 1) breaks++;
         float rowsTop = y + hh + S(2), total = hh + S(4) + n * rh + breaks * S(5);
-        towerBottom = y + total; // the radar sits below it (Radar.cs)
+        towerBottom = y + total; // (Customize HUD's frame round it)
 
         // panel and header: red lap tag, GAP / INT, chevron
         Glass(new Rect(x, y, w, total), 8f);

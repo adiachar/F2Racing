@@ -225,7 +225,7 @@ every screen: UiKit, menus, settings, career pages, race HUD and maps
 - `MpMenu.cs` (55) the seam between the menus and the Multiplayer lane (Assets/Scripts/Online). The menus call only these; they
 - `HudEditor.cs` (180) Settings > Controls > Customize HUD: the player moves and resizes the touch controls and the dash (Lay / LayPush, save key hudLayout) on the paused race
 - `RaceHud.cs` (1285) the in-race HUD, in the style of the 2025/26 F1 TV graphics and a modern onboard dash. Another part of
-- `Radar.cs` (390) the HUD maps, top right under the race card (RaceHud.cs: HudLayout's cardRect): the proximity radar (Gran
+- `Radar.cs` (312) the HUD maps: the proximity radar (middle of the screen, only while a car is near) and the full-circuit map under the race card
 - `SeasonUI.cs` (866) the career pages and the qualifying results, drawn with IMGUI through MenuUI in the "Paper" look
 - `SettingsUI.cs` (391) the tabbed settings screen, drawn with IMGUI from GameManager.OnGUI (in a race = paused, and
 - `UiKit.cs` (593) the shared drawing kit of every screen, drawn with IMGUI. Two looks, one kit:

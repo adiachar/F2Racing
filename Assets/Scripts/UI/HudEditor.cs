@@ -14,14 +14,14 @@ using UnityEngine;
 public partial class GameManager
 {
     const int LayWheel = 0, LayGas = 1, LayBrake = 2, LayBoost = 3, LayOvertake = 4, LayLook = 5, LayDash = 6, LayLeft = 7, LayRight = 8,
-              LayCard = 9, LayTower = 10, LayButtons = 11, LayRadar = 12, LayMap = 13, LayN = 14;
-    static readonly string[] LayName = { "STEERING WHEEL", "GAS", "BRAKE", "BOOST", "OVERTAKE", "LOOK BACK", "DASH", "LEFT", "RIGHT", "RACE CARD", "RUNNING ORDER", "BUTTONS", "RADAR", "TRACK MAP" };
+              LayCard = 9, LayTower = 10, LayButtons = 11, LayRadarOld = 12, LayMap = 13, LayRadar = 14, LayN = 15; // LayRadarOld: the side radar's saved place (until Dec 24), not used
+    static readonly string[] LayName = { "STEERING WHEEL", "GAS", "BRAKE", "BOOST", "OVERTAKE", "LOOK BACK", "DASH", "LEFT", "RIGHT", "RACE CARD", "RUNNING ORDER", "BUTTONS", "", "TRACK MAP", "RADAR" };
     static readonly string[] LaySizeName = { "SIZE · STEERING WHEEL", "SIZE · GAS", "SIZE · BRAKE", "SIZE · BOOST", "SIZE · OVERTAKE", "SIZE · LOOK BACK", "SIZE · DASH", "SIZE · LEFT ARROW", "SIZE · RIGHT ARROW",
-        "SIZE · RACE CARD", "SIZE · RUNNING ORDER", "SIZE · BUTTONS", "SIZE · RADAR", "SIZE · TRACK MAP" };
+        "SIZE · RACE CARD", "SIZE · RUNNING ORDER", "SIZE · BUTTONS", "", "SIZE · TRACK MAP", "SIZE · RADAR" };
     static readonly string[] LayPct = new string[161];
     static string LayPctS(float s) { int v = Mathf.Clamp(Mathf.RoundToInt(s * 100f), 0, 160); return LayPct[v] ??= v + "%"; }
     const float LayMin = 0.6f, LayMax = 1.6f;
-    readonly float[] layX = new float[LayN], layY = new float[LayN], layS = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+    readonly float[] layX = new float[LayN], layY = new float[LayN], layS = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
     bool layLoaded, layDefault = true;
 
     void LayLoad()
@@ -100,7 +100,7 @@ public partial class GameManager
     void HudEditOpen() { if (!layLoaded) LayLoad(); hudEdit = true; menuOpen = false; heMode = 0; heSel = wheelSteer ? LayWheel : arrowSteer ? LayLeft : LayGas; heBarY = -1f; }
     void HudEditDone() { LaySave(); hudEdit = false; heMode = 0; menuOpen = true; }
 
-    bool LayShown(int c) => c == LayWheel ? wheelSteer && !tilt : c == LayLeft || c == LayRight ? arrowSteer && !tilt :
+    bool LayShown(int c) => c == LayRadarOld ? false : c == LayWheel ? wheelSteer && !tilt : c == LayLeft || c == LayRight ? arrowSteer && !tilt :
         c == LayTower ? towerBottom > 0f : c == LayRadar ? MapMode == MapBoth || MapMode == MapRadar : c == LayMap ? MapMode == MapBoth || MapMode == MapFull : c == LayBoost || c == LayOvertake ? ErsButtonsShownEdit : c == LayLook ? LookBackShown : true;
     bool ErsButtonsShownEdit => car != null && car.cfg.ersPower > 0 && form == null;
     Rect LayRect(int c)
