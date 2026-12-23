@@ -159,6 +159,7 @@ public static class Mp
         client.Wake = () => { if (t != null) t.enabled = true; };
         account = new MpAccount(client, new MpPrefs());
         MpSettingsSync.Hook(account);               // settings travel with the account (MpSettingsSync.cs)
+        MpTeamName.Hook(account);                   // so does the own team's name (MpTeamName.cs)
     }
 }
 

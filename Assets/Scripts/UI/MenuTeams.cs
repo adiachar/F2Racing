@@ -4,8 +4,8 @@
 //  * Play > 4 CAR & TEAM (quick race, race weekend, practice; MenuUI.DrawTeamStep): the three car levels in a row from
 //    the lowest to the highest (Apex Rookie, Apex Challenger, Apex Premier: a letter, power, top speed and
 //    a bar that grows with the level), and under them the teams as cards: the badge on the team's colour, the name,
-//    the team-mate, five strength marks. The first card is the player's own colours (a tap on it when chosen = the next
-//    of his liveries); the teams follow from the slowest to the fastest.
+//    the team-mate, five strength marks. The first card is the player's own colours (a tap on it when chosen opens
+//    the My Team page, MenuMyTeam.cs); the teams follow from the slowest to the fastest.
 //  * The career's contract page (SeasonUI.DrawPick) draws the same cards, and the career's three levels as a ladder.
 //  * A team opens at a driver level (MenuProfile.Level): the faster its best driver, the higher (NeedLevel). A locked
 //    card is dim with a lock and "Level n"; a tap says what it needs.
@@ -306,11 +306,11 @@ public sealed partial class MenuUI
             float e = UiKit.Enter(KeyTeam, 4 + col + row);
             if (k == 0)
             {
-                // his own colours: a tap picks them; a tap when they are picked = the next livery
-                if (TeamCard.Draw(r, TeamCard.Own, Livery.Player[li], "MY TEAM", ownName[li], 0, qt < 0, false, null, 0x7E80, e, Livery.Player.Length, li))
+                // his own colours: a tap picks them; a tap when they are picked = the My Team page
+                if (TeamCard.Draw(r, TeamCard.Own, Livery.Player[li], PlayerTeam.LabelUpper, qt < 0 ? "Edit name and car  \u203a" : ownName[li], 0, qt < 0, false, null, 0x7E80, e, Livery.Player.Length, li))
                 {
-                    if (qt >= 0) QuickTeam.Index = -1;
-                    else Livery.PlayerIndex = (li + 1) % Livery.Player.Length;
+                    if (qt < 0) { OpenMyTeam(Page.Play); return Choice.None; }   // (Adi, Dec 23: his team's name and car, MenuMyTeam.cs)
+                    QuickTeam.Index = -1;
                     TeamPicked(); ch = Choice.Livery;   // (GameManager: its livery index, the suit, the car)
                 }
                 continue;

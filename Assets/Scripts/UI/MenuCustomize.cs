@@ -158,10 +158,10 @@ public sealed partial class MenuUI
         return hit;
     }
 
-    // the six liveries as colour cards: the primary, the secondary band with its accent edge, the name
+    // the liveries as colour cards: the primary, the secondary band with its accent edge, the name
     void SuitCards(Rect a)
     {
-        int n = Livery.Player.Length, cols = 2, rows = (n + cols - 1) / cols, cur = Livery.PlayerIndex;
+        int n = PlayerTeam.Made ? Livery.Player.Length : Livery.Custom, cols = 2, rows = (n + cols - 1) / cols, cur = Livery.PlayerIndex;
         float g = U(10), cw = (a.width - g) / cols, ch = Mathf.Min(U(58), (a.height - (rows - 1) * g) / rows);
         for (int i = 0; i < n; i++)
         {
@@ -177,7 +177,7 @@ public sealed partial class MenuUI
             float sl = UiKit.SlantW(r.height);
             float nw = bx - U(10) - (r.x + sl * 0.5f + U(12));
             UiKit.TextShadow(new Rect(r.x + sl * 0.5f + U(12), r.yMax - U(22), nw, U(18)), lv.name, UiKit.HeavyItalic, UiKit.Fit(lv.name, UiKit.HeavyItalic, 11f, nw, 8f), Color.white);
-            if (hit && i != cur) { Livery.PlayerIndex = i; restyleDue = true; }
+            if (hit && i != cur) { Livery.PlayerIndex = i; restyleDue = true; liveryDue = true; }
         }
     }
 

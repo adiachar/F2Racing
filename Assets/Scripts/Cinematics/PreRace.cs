@@ -257,7 +257,7 @@ public partial class GameManager
             suit = liv.primary; trimCol = Trim(liv);
             MenuProfile.Load();
             string driver = MenuProfile.Name, num = MenuProfile.NumStr;
-            string team = season && Season.Data.team >= 0 && Season.Data.team < Season.Teams.Count ? Season.Teams[Season.Data.team] : liv.name;
+            string team = season && Season.Data.team >= 0 && Season.Data.team < Season.Teams.Count ? Season.Teams[Season.Data.team] : PlayerTeam.NameOf(liv);
             tapTxt = UiKit.Caps("Tap to skip");
 
             // the team's garage (the player's pit box)

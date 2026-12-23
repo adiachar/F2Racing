@@ -4,7 +4,7 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/adiachar/F2Racing/main/Server/deploy/setup.sh | sudo bash
 #
-# Options, put before "bash":  sudo BRANCH=main REGION=Mumbai DOMAIN=play.example.com GOOGLE_CLIENT_IDS=a,b bash
+# Options, put before "bash":  sudo BRANCH=main REGION=Mumbai DOMAIN=play.example.com GOOGLE_CLIENT_IDS=a,b TEAM_BLOCKED="x y,=z" bash
 # Without a domain the server's own address is used through sslip.io (like 13-233-10-20.sslip.io), which gets a real
 # HTTPS certificate. The secrets are made here, kept in /opt/f2server/.env (readable by root only) and never shown.
 # Only the client key is printed (it is public by design: every copy of the game carries it), with the address.
@@ -61,6 +61,7 @@ HTTP_KEY=$(rnd 24)
 CONSOLE_PASSWORD=$(rnd 16)
 CONSOLE_KEY=$(rnd 32)
 GOOGLE_CLIENT_IDS=${GOOGLE_CLIENT_IDS:-}
+TEAM_BLOCKED=${TEAM_BLOCKED:-}
 EOT
   )
 fi
@@ -68,6 +69,9 @@ fi
 setvar() { if [ -n "${2:-}" ]; then sed -i "s|^$1=.*|$1=$2|" .env; fi; }
 setvar DOMAIN "${DOMAIN:-}"
 setvar GOOGLE_CLIENT_IDS "${GOOGLE_CLIENT_IDS:-}"
+# the real team names no player may use (team.ts): kept here only, never in the repo
+grep -q '^TEAM_BLOCKED=' .env || echo 'TEAM_BLOCKED=' >> .env
+setvar TEAM_BLOCKED "${TEAM_BLOCKED:-}"
 chmod 600 .env
 
 say "Starting the server"

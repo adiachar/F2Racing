@@ -57,7 +57,7 @@ public partial class GameManager
             if (best != null) { var tf = RivalField.Pick(count - 1, grid, team); tf.Insert(0, best); return tf; }
         }
         var l = SessionLivery();
-        var mate = new DriverProfile { name = QuickMateName, team = l.name ?? "Team", pace = 0.80, consistency = 0.88, aggression = 0.60, r = l.primary.r, g = l.primary.g, b = l.primary.b };
+        var mate = new DriverProfile { name = QuickMateName, team = PlayerTeam.NameOf(l) ?? "Team", pace = 0.80, consistency = 0.88, aggression = 0.60, r = l.primary.r, g = l.primary.g, b = l.primary.b };
         var f = RivalField.Pick(count - 1, grid); f.Insert(0, mate);
         return f;
     }

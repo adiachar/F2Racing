@@ -22,7 +22,10 @@ public struct Livery
         new Livery("Glacier",       C(0.04f, 0.50f, 0.95f), C(0.72f, 0.64f, 0.97f), C(0.02f, 0.06f, 0.30f), 2), // (Dec 2026: lavender pods, not white: no real blue-and-white team)
         new Livery("Volt",          C(0.36f, 0.75f, 0.02f), C(0.20f, 0.06f, 0.45f), C(0.95f, 0.95f, 0.95f), 1), // (Dec 2026: violet cover and nose, not black: no real lime-and-black team)
         new Livery("Dusk Violet",   C(0.24f, 0.05f, 0.45f), C(1.00f, 0.45f, 0.05f), C(0.03f, 0.03f, 0.04f), 2),
+        new Livery(CustomName,      C(0.03f, 0.12f, 0.42f), C(0.93f, 0.93f, 0.91f), C(1.00f, 0.42f, 0.04f), 1), // his own design (PlayerTeam.cs fills it in)
     };
+    public const int Custom = 6;                    // Player's last entry: the design made on the My Team page
+    public const string CustomName = "My design";
     public static int PlayerIndex { get => Mathf.Clamp(PlayerPrefs.GetInt("livery", 0), 0, Player.Length - 1); set { PlayerPrefs.SetInt("livery", value); PlayerSuit.SetOwn(value); } }
 
     // rival teams, in the order the teams first appear in the grid (AiDriver.DriverProfile.Grid, Season.Teams). Dec 2026 (Play

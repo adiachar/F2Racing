@@ -155,6 +155,15 @@ public partial class GameManager
         classIdx = cl == "F3" ? 2 : cl == "F2" ? 1 : 0;
         int lv = DebugShots.GetInt(q, "livery", -1); // livery=0..5: the player's own livery, so the shots show a non-default suit (PlayerSuit.cs)
         if (lv >= 0 && lv < Livery.Player.Length) { liveryIdx = lv; Livery.PlayerIndex = lv; }
+        // his own team (PlayerTeam.cs): tname=, tlook=rrggbb-rrggbb-rrggbb-style-matte
+        string tn = DebugShots.Get(q, "tname", ""), tl = DebugShots.Get(q, "tlook", ""); if (tn.Length > 0) PlayerTeam.SetName(tn);
+        var tp = tl.Split('-');
+        if (tp.Length == 5)
+        {
+            Color TC(string s) { ColorUtility.TryParseHtmlString("#" + s, out var c); return c; }
+            PlayerTeam.SetLook(new Livery(Livery.CustomName, TC(tp[0]), TC(tp[1]), TC(tp[2]), tp[3].Length > 0 ? tp[3][0] - '0' : 0), tp[4] == "1");
+            liveryIdx = Livery.Custom; Livery.PlayerIndex = Livery.Custom;
+        }
         // helmet=-1 auto, 0 classic, 1..4 a design, 100+t team t's (PlayerHelmet.cs); hshell / hmain / hdetail = swatch 0..11 for a design;
         // hvisor=-1 the helmet's own visor, 0..8 a mirror visor
         int hl = DebugShots.GetInt(q, "helmet", -99); if (hl != -99) PlayerHelmet.SetChoice(hl);
@@ -222,6 +231,7 @@ public partial class GameManager
             case "mode": ui.ShotPlay(MenuUI.StepMode, m); break;
             case "circuit": ui.ShotPlay(MenuUI.StepCircuit, m); break;
             case "skills": ui.ShotSkills(); break;
+            case "myteam": ui.ShotMyTeam(DebugShots.GetInt(q, "tpart", 0)); break;   // the My Team page (MenuMyTeam.cs)
             case "unlock": ui.ShotUnlock(DebugShots.GetInt(q, "ut", 2600) / 1000f, DebugShots.GetInt(q, "urow", 0)); break;   // the badge unlock (MenuUnlock.cs; ut in ms)
             case "guide": ui.ShotGuide(DebugShots.GetInt(q, "map", 0), DebugShots.Get(q, "ginset", "0") == "1"); break;   // the track guide (MenuGuide.cs)   // the driving school (skill=0..7, skillrate=: MenuSkills.cs)
             case "loading": ui.ShotLoading(m, DebugShots.Get(q, "quali", "0") == "1"); break;
@@ -528,7 +538,7 @@ public class DebugShots : MonoBehaviour
         if (menuPage == "badges") { MenuUI.ShotBadgesFlag = true; menuPage = "driver"; } // (the Badges page, MenuBadges.cs)
         if (menuPage == "welcome" || menuPage == "custom") { MenuUI.ShotFirst = menuPage == "welcome" ? 1 : 2; MenuUI.ShotCustCat = GetInt(q, "custcat", 0); menuPage = "home"; } // first-launch pages (MenuWelcome / MenuCustomize) // (the Helmet page: PlayerHelmet.cs)
         if (menuPage == "home" || menuPage == "driver" || menuPage == "setup" || menuPage == "settings" || menuPage == "mode" || menuPage == "circuit"
-            || menuPage == "loading" || menuPage == "season" || menuPage == "quali" || menuPage == "mp" || menuPage == "skills" || menuPage == "guide" || menuPage == "unlock")
+            || menuPage == "loading" || menuPage == "season" || menuPage == "quali" || menuPage == "mp" || menuPage == "skills" || menuPage == "guide" || menuPage == "unlock" || menuPage == "myteam")
         {
             if (menuPage == "mp") { gm.ShotMenu(false); MpScreens.Shot(Get(q, "mpscreen", "hub")); } // multiplayer screens on test rooms (Online/UI)
             else if (menuPage == "setup") { gm.ShotSetup(GetInt(q, "more", 0) == 1); if (Get(q, "mode", "") == "practice") gm.ShotPracticeSetup(); }

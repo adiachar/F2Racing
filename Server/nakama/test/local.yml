@@ -14,6 +14,7 @@ runtime:
   http_key: local-test-http-key
   env:
     - GOOGLE_CLIENT_IDS=test-web-client.apps.googleusercontent.com
+    - TEAM_BLOCKED=Zorblat Racing,Quimbex,=zub      # made-up names, for test/team.mjs
 google_auth:
   client_ids:
     - test-web-client.apps.googleusercontent.com

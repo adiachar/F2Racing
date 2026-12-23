@@ -25,6 +25,10 @@ function limitNameCheck(nk: nkruntime.Nakama, who: string): boolean {
 function limitNameClaim(nk: nkruntime.Nakama, who: string): boolean {
     return overLimit(nk, who, "nclm60", 10, 60) || overLimit(nk, who, "nclmd", 100, 86400);
 }
+// the team name (team.ts): asked when the field is left, not at every letter
+function limitTeam(nk: nkruntime.Nakama, who: string): boolean {
+    return overLimit(nk, who, "team60", 15, 60) || overLimit(nk, who, "teamd", 200, 86400);
+}
 function limitProfile(nk: nkruntime.Nakama, who: string): boolean {
     return overLimit(nk, who, "prof60", 60, 60);
 }

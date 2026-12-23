@@ -3,6 +3,7 @@
     "./src/rules.ts",
     "./src/limits.ts",
     "./src/player.ts",
+    "./src/team.ts",
     "./src/hooks.ts",
     "./src/chat.ts",
     "./src/rankrules.ts",

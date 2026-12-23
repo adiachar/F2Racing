@@ -42,6 +42,7 @@ services:
         --console.signing_key "${CONSOLE_KEY}"
         --runtime.env "REGION=${REGION}"
         --runtime.env "GOOGLE_CLIENT_IDS=${GOOGLE_CLIENT_IDS}"
+        --runtime.env "TEAM_BLOCKED=${TEAM_BLOCKED:-}"
         $$G
     volumes:
       - ./nakama.yml:/nakama/data/nakama.yml:ro

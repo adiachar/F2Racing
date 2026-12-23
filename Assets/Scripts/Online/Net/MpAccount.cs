@@ -36,6 +36,7 @@ namespace F2Online
 
         public MpState State { get; private set; }
         public string PlayerId = "", Name = "", Country = "";
+        public string Team = "";      // the own team's name on the server ("" = none; MpTeamName.cs)
         public bool Google;
         public int NameDays;          // days until the name can change again (0 = now)
         public string Problem = "";   // the last thing that went wrong, one line (empty when fine)
@@ -238,7 +239,7 @@ namespace F2Online
             Client.Session = null;
             store.Delete(KDevice); store.Delete(KToken); store.Delete(KRefresh); store.Delete(KRelink); store.Delete(KProfile);
             store.Save();
-            PlayerId = ""; Name = ""; Country = ""; Google = false; NameDays = 0;
+            PlayerId = ""; Name = ""; Country = ""; Team = ""; Google = false; NameDays = 0;
         }
 
         void SaveSession(MpSession s)
@@ -274,6 +275,7 @@ namespace F2Online
             PlayerId = MpJson.Str(p, "playerId");
             Name = MpJson.Str(p, "name");
             Country = MpJson.Str(p, "country");
+            Team = MpJson.Str(p, "team");
             Google = MpJson.Bool(p, "google");
             NameDays = (int)MpJson.Num(p, "nameDays");
         }
@@ -299,6 +301,21 @@ namespace F2Online
                 }
                 if (why == "wait") NameDays = (int)MpJson.Num(r.Json, "nameDays", NameDays);
                 done(why, MpJson.Strs(r.Json, "ideas"));
+            });
+        }
+
+        // take a team name ("" gives it back). done(why): "" = done, else an MpNames.SayTeam reason; "net" when there is
+        // no answer (also from a server that has no team names yet)
+        public void ClaimTeam(string name, Action<string> done)
+        {
+            string shape = name.Length == 0 ? "" : MpNames.TeamShape(name);
+            if (shape.Length > 0) { done(shape); return; }
+            Client.Rpc("mp_team_claim", new MpJson.W().Add("name", name).Done(), r =>
+            {
+                if (!r.Ok) { done("net"); return; }
+                if (!MpJson.Bool(r.Json, "ok")) { done(MpJson.Str(r.Json, "why")); return; }
+                Team = MpJson.Str(r.Json, "name", name);
+                done("");
             });
         }
 

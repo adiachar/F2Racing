@@ -24,7 +24,7 @@ public static class PlayerHelmet
     public const int PatternCount = 4;
     const int FreeCellBase = 11;                              // free design n (1..4) is cell 11 + n; team t is cell t + 1
     // the free design each of his own liveries (Livery.Player order) wears under Auto
-    static readonly int[] OwnDesign = { 1, 3, 4, 1, 3, 4 };
+    static readonly int[] OwnDesign = { 1, 3, 4, 1, 3, 4, 1 };
 
     // the colour swatches of the free designs
     public static readonly string[] SwatchNames = { "White", "Black", "Silver", "Red", "Orange", "Yellow", "Lime", "Teal", "Blue", "Navy", "Violet", "Pink" };

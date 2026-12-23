@@ -37,24 +37,7 @@ public static partial class CarDecals
         if (atlas != null) return;
         Shader.SetGlobalFloat(OnId, 0f);
         if (SlotCount + 1 > MaxSlots || SlotRows.Length != SlotCount * Stride) { Debug.LogWarning("CarDecals: slot table does not fit the shader"); return; }
-        var ta = Resources.Load<TextAsset>("Car/decals");
-        if (ta == null) return;
-        var tmp = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-        bool ok = tmp.LoadImage(ta.bytes, false);
-        Resources.UnloadAsset(ta);
-        if (!ok) { Object.Destroy(tmp); return; }
-        int w = tmp.width, h = tmp.height;
-        var px = tmp.GetPixels32(); bool a8 = tmp.format == TextureFormat.Alpha8;
-        var r8 = new byte[w * h];
-        for (int i = 0; i < r8.Length; i++) r8[i] = a8 ? px[i].a : px[i].r;
-        Object.Destroy(tmp);
-        atlas = new Texture2D(w, h, TextureFormat.R8, true, true)
-        {
-            name = "CarDecals", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 2,
-            hideFlags = HideFlags.HideAndDontSave
-        };
-        atlas.SetPixelData(r8, 0);
-        atlas.Apply(true, true); // mips from the base level, then no CPU copy
+        if (!LoadAtlas()) return;
         var rows = new Vector4[MaxSlots * 5];
         slotBox = new Bounds[SlotCount];
         for (int s = 0; s < SlotCount; s++)
@@ -71,11 +54,43 @@ public static partial class CarDecals
             for (int c = 1; c < 8; c++) bb.Encapsulate(inv.MultiplyPoint3x4(new Vector3(c & 1, (c >> 1) & 1, (c >> 2) & 1)));
             bb.Expand(0.002f); slotBox[s] = bb;
         }
-        Shader.SetGlobalTexture(TexId, atlas);
         Shader.SetGlobalVectorArray(SlotsId, rows);
         Shader.SetGlobalFloat(OnId, 1f);
         ready = true;
     }
+
+    // the sticker atlas from its file (at start-up, and again when the player gives his team another name: one small texture
+    // takes the other's place, never while driving)
+    static bool nameOn; const int NameCell = 43;
+    static bool LoadAtlas()
+    {
+        var ta = Resources.Load<TextAsset>("Car/decals");
+        if (ta == null) return false;
+        var tmp = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+        bool ok = tmp.LoadImage(ta.bytes, false);
+        Resources.UnloadAsset(ta);
+        if (!ok) { Object.Destroy(tmp); return false; }
+        int w = tmp.width, h = tmp.height;
+        var px = tmp.GetPixels32(); bool a8 = tmp.format == TextureFormat.Alpha8;
+        var r8 = new byte[w * h];
+        for (int i = 0; i < r8.Length; i++) r8[i] = a8 ? px[i].a : px[i].r;
+        Object.Destroy(tmp);
+        // the player's team name in the team names' empty cell (43: fourth column, third row; 256 x 64 at y 640)
+        PlayerTeam.Ensure();
+        nameOn = PlayerTeam.HasName && SuitName.Stamp(PlayerTeam.Name, r8, w, w * 3 / 4, h - h * 11 / 16, w / 4, h / 16);
+        var old = atlas;
+        atlas = new Texture2D(w, h, TextureFormat.R8, true, true)
+        {
+            name = "CarDecals", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 2,
+            hideFlags = HideFlags.HideAndDontSave
+        };
+        atlas.SetPixelData(r8, 0);
+        atlas.Apply(true, true); // mips from the base level, then no CPU copy
+        Shader.SetGlobalTexture(TexId, atlas);
+        if (old != null) Object.Destroy(old);
+        return true;
+    }
+    public static void NameChanged() { if (ready) LoadAtlas(); }
 
     // ------------------------------------------------------------------ meshes (at load)
     // Tags every triangle of a body part (part `mid`: 0 paint, 1 wings, 2 carbon) with its sticker slot and returns the
@@ -218,7 +233,8 @@ public static partial class CarDecals
         if (player)
         {
             a = new Vector4(PlayerSponsors[0], PlayerSponsors[1], PlayerSponsors[2], PlayerSponsors[3]);
-            b = new Vector4(PlayerSponsors[0], 11, Mathf.Clamp(MenuProfile.Num, 0, 99), 0f); // (the team-name places carry the title sponsor)
+            // the team-name places carry his team's name (PlayerTeam.cs), or the title sponsor while it has none
+            b = new Vector4(nameOn ? NameCell : PlayerSponsors[0], 11, Mathf.Clamp(MenuProfile.Num, 0, 99), PlayerTeam.Matte && l.name == Livery.CustomName ? 1f : 0f);
             return;
         }
         if (l.name.StartsWith("Team "))

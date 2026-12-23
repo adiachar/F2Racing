@@ -28,7 +28,7 @@ using UnityEngine;
 public sealed partial class MenuUI
 {
     // Start = the Home page. Play = the Mode / Circuit / Setup flow (step).
-    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet, Challenges, Card, Downloads, Guide, Skills, Badges }
+    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet, Challenges, Card, Downloads, Guide, Skills, Badges, MyTeam }
     // Livery: Setup changed Livery.PlayerIndex (GameManager puts it on the car)
     public enum Choice { None, RaceAgain, Replay, Settings, StartRace, Livery }
 
@@ -217,7 +217,7 @@ public sealed partial class MenuUI
     int releaseFrame = -1, drawFrame = -10; bool purged = true, escDue, restyleDue;
     int navDir = 1; const int KeyNav = 0x5A20;
 
-    static bool StudioPage(Page p) => p == Page.Start || p == Page.Play || p == Page.Multi || p == Page.Customize || p == Page.Driver || p == Page.Helmet || p == Page.Season || p == Page.Challenges || p == Page.Card || p == Page.Downloads;
+    static bool StudioPage(Page p) => p == Page.Start || p == Page.Play || p == Page.Multi || p == Page.Customize || p == Page.Driver || p == Page.MyTeam || p == Page.Helmet || p == Page.Season || p == Page.Challenges || p == Page.Card || p == Page.Downloads;
     public static bool ShowsStudio(Page p) => StudioPage(p); // (a video saves in the background on these: the race camera is off under them, GameManagerVideo.cs)
     public bool StudioAlive => studio.Alive;
     // the pages the stage (and with it "no circuit drawn behind the menu") is kept under: those that show it, and the
@@ -298,6 +298,7 @@ public sealed partial class MenuUI
             case Page.Multi: GoPlay(StepMode, -1); break;
             case Page.Customize: if (revisitKit) { PlayerPrefs.Save(); revisitKit = false; GoPage(Page.Driver); } break;
             case Page.Helmet: case Page.Badges: GoPage(Page.Driver); break;
+            case Page.MyTeam: CloseMyTeam(); break;
             case Page.Guide: GoPlay(StepCircuit, -1); break;
             case Page.Season: season.Back(); break; // story cards, contract, full tables, then Home (SeasonUI.cs)
         }
@@ -344,7 +345,7 @@ public sealed partial class MenuUI
             if (restyleDue) { restyleDue = false; studio.Restyle(PlayerLivery()); }
             // (the launch splash: Home's stage is drawn under it, so Home is whole on its first frame)
             bool home = page == Page.Start || page == Page.Credits;
-            int shot = home ? MenuStudio.ShotHome : page == Page.Customize ? MenuStudio.ShotCustom : page == Page.Driver ? MenuStudio.ShotDriver : page == Page.Helmet ? MenuStudio.ShotHelmet : MenuStudio.ShotHidden;
+            int shot = home ? MenuStudio.ShotHome : page == Page.Customize ? MenuStudio.ShotCustom : page == Page.Driver ? MenuStudio.ShotDriver : page == Page.Helmet ? MenuStudio.ShotHelmet : page == Page.MyTeam ? MenuStudio.ShotCar : MenuStudio.ShotHidden;
             studio.Tick(shot, page == Page.Start);
             stripes.Sync(studio.Cam, home);
             // the stage made on this frame: the frame's cameras had drawn the circuit before it, and a page that shows
@@ -376,11 +377,13 @@ public sealed partial class MenuUI
             case Page.Skills: DrawSkillsPage(); break;
             case Page.Helmet: DrawHelmetPage(); break;
             case Page.Badges: DrawBadgesPage(); break;
+            case Page.MyTeam: DrawMyTeamPage(); break;
             case Page.Loading: DrawLoading(map); break;
             case Page.Results: ch = DrawResults(); break;
             case Page.Season: ch = season.DrawHub(ref map); break;
             case Page.QualiResult: ch = season.DrawQuali(); break;
         }
+        if (ch == Choice.None && navChoice == Choice.None && liveryDue) { liveryDue = false; return Choice.Livery; }
         return ch != Choice.None ? ch : navChoice;
     }
 
@@ -614,6 +617,7 @@ public sealed partial class MenuUI
     {
         if (Time.frameCount - accentFrame < 20 && !restyleDue) return;
         accentFrame = Time.frameCount;
+        if (page == Page.MyTeam) { UiKit.Team = Livery.PlayerIndex == 0 ? UiKit.Red : UiKit.AccentFor(Livery.Player[Livery.PlayerIndex]); return; }
         if (mode == ModeChampionship && Season.Active && !Season.Over && Season.Data != null) { UiKit.Team = TeamCard.Accent(Season.Data.team); return; }
         int t = PlayerSuit.TeamIndex;
         if (t >= 0) { UiKit.Team = TeamCard.Accent(t); return; }

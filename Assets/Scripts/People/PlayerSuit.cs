@@ -13,7 +13,7 @@ using UnityEngine;
 
 public static class PlayerSuit
 {
-    const string Key = "suit";          // saved: -1 / unset = his own livery (Livery.PlayerIndex); 0..5 = Livery.Player[i]; 100 + t = championship team t
+    const string Key = "suit";          // saved: -1 / unset = his own livery (Livery.PlayerIndex); 0..6 = Livery.Player[i]; 100 + t = championship team t
     const int TeamBase = 100;
     static int code = int.MinValue; static Livery cur;
 
@@ -35,6 +35,9 @@ public static class PlayerSuit
     // he joined (or plays for) championship team t / picked his own livery i
     public static void SetTeam(int t) => Set(TeamBase + Mathf.Max(0, t));
     public static void SetOwn(int i) => Set(Mathf.Clamp(i, 0, Livery.Player.Length - 1));
+
+    // the colours of his own design changed (PlayerTeam.SetLook)
+    public static void OwnChanged() { if (code == int.MinValue) Load(); if (code >= TeamBase) return; Apply(); Version++; }
 
     // a session starts: the livery the player's car wears now (a championship round: the team's, else his own pick)
     public static Livery ForSession(bool season, int team, int own)

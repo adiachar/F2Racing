@@ -45,6 +45,33 @@ namespace F2Online
             return sb.ToString();
         }
 
+        // the player's team name (PlayerTeam.cs, Server/nakama/src/team.ts): 3 to 14 letters, digits and single spaces.
+        // Whether it is free, rude or a real racing team's is the server's call; its list of real names is not in the game
+        public const int TeamMin = 3, TeamMax = 14;
+        public static string TeamShape(string name)
+        {
+            if (name == null || name.Length < TeamMin) return "short";
+            if (name.Length > TeamMax) return "long";
+            if (!Letter(name[0])) return "start";
+            foreach (char c in name) if (!(Letter(c) || (c >= '0' && c <= '9') || c == ' ')) return "chars";
+            if (name.Contains("  ") || name[name.Length - 1] == ' ') return "double";
+            return "";
+        }
+        public static string SayTeam(string why)
+        {
+            switch (why)
+            {
+                case "": return "Saved. The name is yours";
+                case "taken": return "Another player has that name";
+                case "game": return "A rival team has that name";
+                case "real": return "Real team names can't be used";
+                case "chars": return "Letters, numbers and spaces only";
+                case "double": return "One space between words";
+                case "net": return "Saved on this phone. Checked when you go online";
+                default: return Say(why);
+            }
+        }
+
         // what the name line says for an answer (why = "" means free)
         public static string Say(string why, int days = 0)
         {

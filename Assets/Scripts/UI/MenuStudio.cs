@@ -30,7 +30,7 @@ public sealed class MenuStudio
 {
     public const int Layer = 30;
     public const int MenuFps = 30, MenuFpsBusy = 60; // idle / while something moves (UiKit.MenuRate)
-    public const int ShotHome = 0, ShotDriver = 1, ShotHelmet = 2, ShotHidden = 3, ShotCustom = 4;
+    public const int ShotHome = 0, ShotDriver = 1, ShotHelmet = 2, ShotHidden = 3, ShotCustom = 4, ShotCar = 5;
     static readonly Vector3 Origin = new Vector3(0f, -1500f, 0f);
     // stage position (studio frame, metres): the driver at the centre facing the camera (-z)
     static readonly Vector3 DriverAt = Vector3.zero;
@@ -91,13 +91,41 @@ public sealed class MenuStudio
         if (preCb != null) { Camera.onPreRender -= preCb; Camera.onPostRender -= postCb; }
         if (fogOff) { RenderSettings.fog = fogWas; fogOff = false; }
         if (blob != null) blob.Destroy();
-        blob = null; rig = null; rigSmr = null; rigBlock = null; clear = null; helmet = null; helmetMr = null;
+        blob = null; rig = null; rigSmr = null; rigBlock = null; clear = null; helmet = null; helmetMr = null; car = null; carPivot = null; carShown = false;
         Object.Destroy(root); // camera, key light, driver rig
         root = null; cam = null; driverPivot = null;
         if (mainCam != null) mainCam.enabled = true;
         mainCam = null;
         if (savedFps > 0) Application.targetFrameRate = savedFps;
         savedFps = -1; dragging = false;
+    }
+
+    // ---- the My Team page (MenuMyTeam.cs): his car on the stage instead of the driver. The rivals' near model (car_lod: 5 draws,
+    // its meshes are the ones a race uses), made when the page first opens, gone with the stage before a race.
+    public float CarFx = 0.4f; public Livery CarLivery;
+    CarModel car; Transform carPivot; bool carShown; const float CarYaw = 142f;
+    public void PaintCar(Livery l) { CarLivery = l; if (car != null) car.SetLivery(l); }
+    void ShowCar(bool on)
+    {
+        if (on == carShown) return;
+        carShown = on;
+        if (on && car == null)
+        {
+            car = CarModel.CreateFromAsset("Car/car_lod", CarLivery.primary, true);
+            if (car != null)
+            {
+                carPivot = Child("CarPivot", Vector3.zero, CarYaw);
+                car.transform.SetParent(carPivot, false); car.transform.localPosition = Vector3.zero;
+                SetLayer(carPivot); car.SetLivery(CarLivery);
+            }
+        }
+        for (int i = 0; i < root.transform.childCount; i++)
+        {
+            var c = root.transform.GetChild(i);
+            if (c == cam.transform || c.GetComponent<Light>() != null) continue;
+            c.gameObject.SetActive(c == carPivot ? on : !on);
+        }
+        driverYaw = on ? CarYaw : 0f; spinVel = 0f; yawEase = false; camSet = false;
     }
 
     // the livery changed (Setup): the suit colours
@@ -256,6 +284,7 @@ public sealed class MenuStudio
         if (!show) { wasHidden = true; return; }
         if (wasHidden) { wasHidden = false; camSet = false; } // shown again: the camera is at this page's shot at once (no glide in from a shot left while nothing was seen)
         float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f), t = Time.unscaledTime;
+        ShowCar(shot == ShotCar);
         if (shot != lastShot)
         {
             if (shot == ShotHelmet || lastShot == ShotHelmet) { yawGoal = shot == ShotHelmet ? helmYaw : 0f; yawEase = true; spinVel = 0f; }
@@ -275,6 +304,7 @@ public sealed class MenuStudio
             driverYaw += spinVel * dt;
             spinVel *= Mathf.Exp(-2.4f * dt);
         }
+        if (carShown) { if (carPivot != null) carPivot.localRotation = Quaternion.Euler(0f, driverYaw, 0f); Frame(shot, dt); return; }
         driverPivot.localRotation = Quaternion.Euler(0f, driverYaw, 0f);
         if (rig != null) Animate(t, dt, gestures);
         Frame(shot, dt);
@@ -520,6 +550,7 @@ public sealed class MenuStudio
         // Driver page (Adi, Dec 13: "too small, stands to the right"): head to boots filling the page's height, in the
         // middle of the open space between the driver block and the profile column (DriverFx)
         if (shot == ShotDriver) { subject = new Vector3(0f, 0.89f, 0f); pos = new Vector3(0.08f, 0.89f, -6.0f); fov = 19.5f; fx = DriverFx; }
+        else if (shot == ShotCar) { subject = new Vector3(0f, 0.42f, 0f); pos = new Vector3(0f, 2.5f, -11f); fov = 22f; fx = CarFx; }
         else if (shot == ShotHelmet) { subject = new Vector3(0f, 1.60f, 0f); pos = new Vector3(0.10f, 1.62f, -6.0f); fov = 6.6f; fx = 0.466f; } // (the Helmet page: his head, the helmet on, filling the middle)
         // first-launch "Your driver" page: head to boots (the boots are dressed there), big, in the space left of the panel
         else if (shot == ShotCustom)

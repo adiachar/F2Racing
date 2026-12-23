@@ -368,10 +368,11 @@ public sealed partial class MenuUI
         // the driver card's picture and background (MenuCard.cs; Back returns here)
         if (UiKit.Link(new Rect(x0 + lw * 0.5f + U(8), y0 + U(250), lw * 0.5f, U(44)), "Card", "Picture, background \u203a")) { cardFromDriver = true; GoPage(Page.Card); }
 
-        if (UiKit.Link(new Rect(x0, y0 + U(197), lw, U(44)), "Wardrobe", "Suit, gloves and boots ›"))
+        if (UiKit.Link(new Rect(x0, y0 + U(197), lw * 0.5f, U(44)), "Wardrobe", "Suit and gloves ›"))
         {
             revisitKit = true; custCat = CatGloves; custCatT = Time.unscaledTime; GoPage(Page.Customize);
         }
+        if (UiKit.Link(new Rect(x0 + lw * 0.5f + U(8), y0 + U(197), lw * 0.5f, U(44)), "My team", "Name, colours, car \u203a")) OpenMyTeam(Page.Driver);   // (Adi, Dec 23: MenuMyTeam.cs)
         // ---- the action row: Back, and the career stats on the right
         if (UiKit.Link(new Rect(x0, f.actY - U(22), U(96), U(44)), "\u2039  Back", "Home")) Back();
         float sx = x1;

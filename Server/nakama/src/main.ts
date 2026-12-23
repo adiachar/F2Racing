@@ -5,6 +5,7 @@ const MODULE_VERSION = "3";
 
 function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, initializer: nkruntime.Initializer) {
     playerTableInit(nk);
+    teamTableInit(ctx, logger, nk);
     rankTableInit(nk);
     cardTableInit(nk);
     settingsTableInit(nk);
@@ -37,6 +38,7 @@ function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunt
     initializer.registerRpc("mp_name_check", rpcNameCheck);
     initializer.registerRpc("mp_name_claim", rpcNameClaim);
     initializer.registerRpc("mp_set_country", rpcSetCountry);
+    initializer.registerRpc("mp_team_claim", rpcTeamClaim);   // team.ts
     // rooms.ts
     initializer.registerMatch(ROOM_MODULE, {
         matchInit: roomInit, matchJoinAttempt: roomJoinAttempt, matchJoin: roomJoin, matchLeave: roomLeave,

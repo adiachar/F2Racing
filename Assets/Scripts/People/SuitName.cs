@@ -175,6 +175,55 @@ public static class SuitName
         }
     }
 
+    // the player's team name into a cell of the cars' sticker atlas (CarDecals.cs): the same letters, centred, as large as
+    // fits, slanted a little; dst is one byte a pixel, rows upwards, the cell w x h with its lower left corner at (x0, y0)
+    public static bool Stamp(string s, byte[] dst, int stride, int x0, int y0, int w, int h)
+    {
+        if (!Load()) return false;
+        int n = 0; float pen = 0f, xmin = float.MaxValue, xmax = float.MinValue, ytop = -cap, ybot = 0f;
+        foreach (char c0 in s)
+        {
+            char c = char.ToUpperInvariant(c0);
+            int g = c == ' ' ? -1 : Glyph(c); if ((g < 0 && c != ' ') || n >= line.Length) continue;
+            line[n++] = g;
+            if (g < 0) { pen += cap * 0.36f; continue; }
+            if (gW[g] > 0) { xmin = Mathf.Min(xmin, pen + gX[g]); xmax = Mathf.Max(xmax, pen + gX[g] + gW[g]); ytop = Mathf.Min(ytop, gY[g]); ybot = Mathf.Max(ybot, gY[g] + gH[g]); }
+            pen += gAdv[g];
+        }
+        if (xmax <= xmin) return false;
+        const float lean = 0.18f;
+        float ih = ybot - ytop, iw = xmax - xmin + lean * ih, sc = Mathf.Min(w * 0.92f / iw, h * 0.62f / ih);
+        float left = (w - iw * sc) * 0.5f - xmin * sc, base_ = (h - ih * sc) * 0.5f - ytop * sc;   // (from the cell's top)
+        pen = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            int g = line[i]; if (g < 0) { pen += cap * 0.36f; continue; }
+            int gw = gW[g], gh = gH[g];
+            if (gw > 0)
+            {
+                Decode(g, gw * gh);
+                float X = left + (pen + gX[g]) * sc, Y = base_ + gY[g] * sc;
+                int cy0 = Mathf.Max(0, Mathf.FloorToInt(Y)), cy1 = Mathf.Min(h - 1, Mathf.CeilToInt(Y + gh * sc));
+                for (int cy = cy0; cy <= cy1; cy++)
+                {
+                    float sh = lean * ((base_ + ybot * sc) - (cy + 0.5f));
+                    int cx0 = Mathf.Max(0, Mathf.FloorToInt(X + sh)), cx1 = Mathf.Min(w - 1, Mathf.CeilToInt(X + sh + gw * sc));
+                    int row = (y0 + h - 1 - cy) * stride + x0;
+                    for (int cx = cx0; cx <= cx1; cx++)
+                    {
+                        float acc = 0f;   // 4 x 4 samples: the letters are drawn larger than the cell
+                        for (int k = 0; k < 16; k++)
+                            acc += Sample(gw, gh, (cx + ((k & 3) + 0.5f) * 0.25f - X - sh) / sc - 0.5f, (cy + ((k >> 2) + 0.5f) * 0.25f - Y) / sc - 0.5f);
+                        int val = Mathf.Min(255, Mathf.RoundToInt(acc / 16f));
+                        if (val > dst[row + cx]) dst[row + cx] = (byte)val;
+                    }
+                }
+            }
+            pen += gAdv[g];
+        }
+        return true;
+    }
+
     static float Sample(int w, int h, float u, float v)
     {
         int x = Mathf.FloorToInt(u), y = Mathf.FloorToInt(v); float tx = u - x, ty = v - y;

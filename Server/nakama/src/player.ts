@@ -97,14 +97,14 @@ function needUser(ctx: nkruntime.Context): string {
     return ctx.userId;
 }
 
-// mp_profile: {} -> {playerId, name, country, google, nameDays}
+// mp_profile: {} -> {playerId, name, country, team, google, nameDays}
 function rpcProfile(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
     const userId = needUser(ctx);
     if (limitProfile(nk, userId)) return JSON.stringify({ ok: false, why: "rate" });
     const p = playerEnsure(nk, logger, userId);
     const acc = nk.accountGetId(userId);
     return JSON.stringify({
-        ok: true, playerId: p.code, name: p.name, country: p.country,
+        ok: true, playerId: p.code, name: p.name, country: p.country, team: teamOf(nk, userId),
         google: !!(acc.user && acc.user.googleId), nameDays: nameWaitDays(p, Math.floor(Date.now() / 1000))
     });
 }
