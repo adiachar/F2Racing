@@ -132,7 +132,11 @@ public partial class CarModel
         {
             var list = new List<Renderer>(lod0Base);
             for (int k = 0; k < dmgPiv.Length; k++)
-                if (dmgPiv[k] != null) foreach (var r in dmgPiv[k].GetComponentsInChildren<Renderer>(true)) if (!list.Contains(r)) list.Add(r);
+                if (dmgPiv[k] != null) foreach (var r in dmgPiv[k].GetComponentsInChildren<Renderer>(true))
+                {
+                    if (rset != null && rset.far) r.sortingOrder = FarLodOrder(0, 0); // the far model's split pieces stay in its run
+                    if (!list.Contains(r)) list.Add(r);
+                }
             lods[0].renderers = list.ToArray();
         }
         else lods[0].renderers = lod0Base;
