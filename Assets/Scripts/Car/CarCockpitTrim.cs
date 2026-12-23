@@ -15,7 +15,7 @@
 // practice). While the self-shadow map is on (UltraShadow: High / Ultra with Shadows on), the triangles that can throw a
 // shadow onto something seen stay too, since that map draws these same renderers as casters. (The rear wheels are left
 // alone: the camera already culls them, and on High / Ultra they cast shadows onto the sidepods.) Body triangles drawn in
-// the cockpit: 42.8k -> 29.3k (38.0k with the shadow casters); measured on Medium, Monza: -13.2k a frame, same picture.
+// the cockpit: 42.8k -> 29.3k (38.0k with the shadow casters); measured on Medium, Parkside: -13.2k a frame, same picture.
 using System.Collections.Generic;
 using UnityEngine;
 

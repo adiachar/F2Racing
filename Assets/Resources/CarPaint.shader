@@ -201,7 +201,7 @@ Shader "F2/CarPaint"
         return lerp(c, l, pb);
     }
     // Highlight shoulder for the lit base colour (hue kept: the whole colour is scaled by one factor, so a white stays
-    // white and never turns grey or tinted). The grade clips a neutral at ~0.6 (Monza), and sunlit white paint arrives
+    // white and never turns grey or tinted). The grade clips a neutral at ~0.6 (Parkside), and sunlit white paint arrives
     // at 1.3-1.7: the whole engine cover was one flat 255. Unsaturated paint rolls off softly from 0.3 towards 0.58
     // (sunlit ~247, a flank turned away ~228, shade ~193); saturated paint (and 'satW', the driver's fabric) keeps the
     // existing roll-off on its strongest channel. All float (see the PRECISION RULE above).

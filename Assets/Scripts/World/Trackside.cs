@@ -61,7 +61,7 @@ public static class Trackside
     // (the sharpest braking corners). MainRows: rows of the main-straight stands where they are much bigger than usual.
     static readonly Dictionary<string, float[][]> StandLayout = new Dictionary<string, float[][]>
     {
-        // (Spa, Suzuka and Spielberg listed their real grandstands here; their roads are the game's own since Dec 17, so
+        // (Greenwood, Thunder Hills and Alpine Ring listed their real grandstands here; their roads are the game's own since Dec 17, so
         // every circuit takes the generic layout until stands are placed for the new roads)
     };
     static readonly Dictionary<string, int> MainRows = new Dictionary<string, int> { ["suzuka"] = 17 };
@@ -748,7 +748,7 @@ public static class Trackside
         // ---------------------------------------------------------------- pit straight: extent and side
         int pitSide = 0, pitA = 0, pitB = -1; // pit run from track index offset pitA to pitB (relative to 0), on pitSide
         bool monza = t.def != null && t.def.id == "monza";
-        float laneW = 12f, garD = 15f, garH = monza ? 10.5f : 9f, bay = 8f; // (Monza: the taller pit building with the hospitality floor)
+        float laneW = 12f, garD = 15f, garH = monza ? 10.5f : 9f, bay = 8f; // (Parkside: the taller pit building with the hospitality floor)
         {
             float kS = street ? 1f / 300f : 1f / 800f;
             int fwd = 0, back = 0, lim = Mathf.RoundToInt(350f / ds);
@@ -805,8 +805,8 @@ public static class Trackside
             return rel >= pitA && rel <= pitB;
         }
         if (pitB >= pitA) for (int k = pitA; k <= pitB; k++) fenceZ[SI(pitSide), W(k)] = true;
-        // catch fences (parkland): Monza has them along nearly the whole lap (straights, Curva Grande, Lesmo, Ascari,
-        // Parabolica); elsewhere along the straights
+        // catch fences (parkland): Parkside has them along nearly the whole lap (straights, the long first right, the park rights, the fast chicane,
+        // the long last right); elsewhere along the straights
         if (!street && !low)
         {
             int kw = Mathf.Max(2, Mathf.RoundToInt(30f / ds));
@@ -992,7 +992,7 @@ public static class Trackside
                     AddSolid(c, T, hlG + 0.6f, 0.6f, 1f, yb + 0.6f, true); Tall.Add(c);
                 }
             }
-            // Monza: the podium cantilevered from the pit building's roof out over the pit lane, the pit wall and part of
+            // Parkside: the podium cantilevered from the pit building's roof out over the pit lane, the pit wall and part of
             // the track, just past the line: slab with an advertiser fascia and glass balustrade, the three steps, a light roof
             if (monza && !low)
             {
@@ -1185,7 +1185,7 @@ public static class Trackside
                 // rows: riser, concrete tread, then per section (between two stair aisles) the seats and the crowd on them
                 int secs = Mathf.Max(1, Mathf.RoundToInt(halfL * 2f / 9f));
                 float sl = halfL * 2f / secs; const float aisle = 0.55f;
-                // seat blocks in team colours: one colour per section, the upper tier another (Monza: mostly red)
+                // seat blocks in team colours: one colour per section, the upper tier another (Parkside: mostly red)
                 int split = rows >= 9 ? rows / 2 + 1 : rows;
                 int Blk(int s, int tier)
                 {
@@ -1358,7 +1358,7 @@ public static class Trackside
                     // the girder's chords with real depth (they catch the sun along the front edge)
                     Strut(A, fl - D * 0.05f + up * 0.02f, fr - D * 0.05f + up * 0.02f, 0.09f, TracksideArt.GantryDark);
                     Strut(A, fl - D * 0.05f - up * 0.92f, fr - D * 0.05f - up * 0.92f, 0.09f, TracksideArt.GantryDark);
-                    // the stand's name on a banner hung under the girder in the middle (Monza: every main stand)
+                    // the stand's name on a banner hung under the girder in the middle (Parkside: every main stand)
                     {
                         float bw = Mathf.Min(8f, halfL - 2f);
                         Vector3 bc = (eL + eR) * 0.5f - D * 0.12f;
@@ -1415,7 +1415,7 @@ public static class Trackside
                     for (int k = 0; k < rf; k++)
                     {
                         Vector3 fc = bl + T * ((k + 0.5f) * 2f * halfL / rf) + D * 0.3f;
-                        // (the green-white-red tricolour at Monza only; elsewhere plain red banners between the blue-yellow ones)
+                        // (the green-white-red tricolour at Parkside only; elsewhere plain red banners between the blue-yellow ones)
                         if (monza) Flag(fc, T, D, ry, 2.7f, 1.7f, TracksideArt.SeatGreen, TracksideArt.PaintWhite, TracksideArt.StripeRed);
                         else if ((k & 1) == 0) Flag(fc, T, D, ry, 2.7f, 1.7f, TracksideArt.StripeRed, TracksideArt.StripeRed, TracksideArt.StripeRed);
                         else Flag(fc, T, D, ry, 2.7f, 1.7f, TracksideArt.StripeBlue, TracksideArt.StripeYellow, TracksideArt.StripeBlue);
@@ -1442,7 +1442,7 @@ public static class Trackside
             float mhl = street ? 18f : 24f;
             string cid = t.def != null && t.def.id != null ? t.def.id : "";
             int mrows = low ? 9 : 13, bigRows;
-            if (!low && MainRows.TryGetValue(cid, out bigRows)) mrows = bigRows; // (Suzuka: the huge main-straight stands)
+            if (!low && MainRows.TryGetValue(cid, out bigRows)) mrows = bigRows; // (Thunder Hills: the huge main-straight stands)
             float[] at = { 0f, -(2f * mhl + 6f), 2f * mhl + 6f };
             endScreens = false;
             for (int k = 0; k < mainN; k++)
@@ -1745,7 +1745,7 @@ public static class Trackside
             // feet under the lower rail show from the track), Ultra has them all
             float postGap = ultra ? 2f : low ? 12f : 8f;
             float[] Beams = low ? new[] { 0.45f, 0.80f } : new[] { 0.40f, 0.71f, 0.76f, 1.07f };
-            // tunnel bore (Monaco, Waterfront.BuildTunnel: covered from tunnelFrom to tunnelTo): no debris fence inside it.
+            // tunnel bore (Marina, Waterfront.BuildTunnel: covered from tunnelFrom to tunnelTo): no debris fence inside it.
             // The fence stands 0.25 m behind the barrier line and leans 0.55 m in at the top, so inside the bore its top
             // came through the tunnel walls as diagonal strips of chain-link. A 2 m margin keeps the leaning top clear of
             // the portals too; the walls themselves stay.
@@ -2313,7 +2313,7 @@ public static class Trackside
         int gantries = 0;
         if (!low)
         {
-            bool hasBoreG = t.def != null && t.def.tunnelTo > t.def.tunnelFrom; // (Monaco's tunnel, and 40 m either side of it)
+            bool hasBoreG = t.def != null && t.def.tunnelTo > t.def.tunnelFrom; // (Marina's tunnel, and 40 m either side of it)
             double boreFromG = hasBoreG ? t.def.tunnelFrom - 40.0 : 0.0, boreToG = hasBoreG ? t.def.tunnelTo + 40.0 : 0.0;
             int halfRun = Mathf.RoundToInt(36f / ds), runStep = Mathf.Max(1, halfRun / 6), candStep = Mathf.Max(1, Mathf.RoundToInt(20f / ds));
             int pitPad = Mathf.RoundToInt(150f / ds);
@@ -2900,8 +2900,8 @@ public static class Trackside
             }
         }
 
-        // ---------------------------------------------------------------- Monza: asphalt run-offs with a painted edge
-        // the real run-offs at the Rettifilo, the Roggia, Ascari and outside the Parabolica, between the astroturf and the
+        // ---------------------------------------------------------------- Parkside: asphalt run-offs with a painted edge
+        // the real run-offs at the first chicane, the second chicane, the fast chicane and outside the long last right, between the astroturf and the
         // barrier where the layout has grass (the gravel traps stay); in the atlas mesh, so no extra draw call. (Visual:
         // the tyres still read the layout's surface there.) Drawn like asphalt, all load time:
         //  * the atlas's run-off aggregate tile (TracksideArt.RunOff, one tile per 4 m x ~2 m cell, seamless), a neutral
@@ -2986,7 +2986,7 @@ public static class Trackside
         // painted kinds) or dark (Dark: newer tarmac, sponsor names painted on it where it is wide), or (RedWhite) red
         // and white paint blocks, one 4 m step each. Gravel zones are WorldBuilder's gravel traps. Stars: big five-
         // pointed stars painted over the bands every ~26 m. The outer edge tapers in over the zone's first and last
-        // 14 m and is ragged (+-0.25 m) with a soft dirt decal into the grass, as at Monza. Same surface as the tyres
+        // 14 m and is ragged (+-0.25 m) with a soft dirt decal into the grass, as at Parkside. Same surface as the tyres
         // feel (runL / runR = Runoffs' zones, Track.SurfaceAt).
         var realRuns = t.def != null && t.runL != null ? Runoffs.Of(t.def.id) : null;
         if (realRuns != null)
@@ -3086,7 +3086,7 @@ public static class Trackside
                             }
                         }
                         // sponsor names on the dark run-offs, every ~44 m where it is 5 m+ wide: 12 m x 3 m, reading
-                        // from the track, faded paint (as at Monza)
+                        // from the track, faded paint (as at Parkside)
                         if (dark && o - a > 5.2f && ((i - i0) / st) % 11 == 5)
                         {
                             int k2 = W(k + Mathf.RoundToInt(12f / ds)); var p2 = t.pts[k2];

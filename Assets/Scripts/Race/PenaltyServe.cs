@@ -8,7 +8,7 @@
 //    the cool-down lap's, PostRace.cs) steers and works the pedals to the serving speed: CapShare of v_ref, v_ref = the
 //    racing line's target speed a little ahead, wet-scaled as RacingLineView does (sqrt of the grip) and scaled to the
 //    player's own pace (his best lap against the line's lap; 0.97-1.3); never below CapMin, never above 85 % of v_ref
-//    (Monaco's hairpin); it slows from racing speed at most AutoDecel (~1.8 g, no stamp on the brakes) unless the line
+//    (Marina's hairpin); it slows from racing speed at most AutoDecel (~1.8 g, no stamp on the brakes) unless the line
 //    itself brakes harder. The player's steering and pedals are ignored meanwhile; no boost or Overtake Mode. Control blends
 //    in over AutoIn and back to the player over AutoOut when the penalty is served (or serving goes on hold). The timer
 //    runs in REAL seconds (a 5 s penalty takes 5 s; Nov 24). Serving waits under SC / VSC, in the pit lane, before the

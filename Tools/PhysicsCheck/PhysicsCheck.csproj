@@ -14,5 +14,6 @@
     <Compile Include="../../Assets/Scripts/Core/LaunchControl.cs" /> <!-- pure C#: the race start launch, for the launchctl check -->
     <Compile Include="../../Assets/Scripts/Race/QualiPace.cs" /> <!-- pure C#: simulated qualifying laps, for the qualipace check --> <!-- pure C#: the player's throttle aids, for the tcoff check -->
     <Compile Include="../../Assets/Scripts/Core/PlayerSteer.cs" /> <!-- pure C#: Match grip steering, for the steergrip check -->
+    <Compile Include="../../Assets/Scripts/Core/SteerFilter.cs" /> <!-- pure C#: the steering ramp between frames, for the arrowlet check -->
   </ItemGroup>
 </Project>

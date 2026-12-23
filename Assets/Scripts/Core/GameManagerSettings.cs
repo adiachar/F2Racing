@@ -81,12 +81,17 @@ public partial class GameManager
     }
 
     // ---- new defaults, applied ONCE to existing players (Nov 28): everything else they set is kept
-    const int SettingsVer = 8;
+    const int SettingsVer = 9;
     void MigrateSettings()
     {
         int ver = PlayerPrefs.GetInt("setVer", 0);
         if (ver >= SettingsVer) return;
         PlayerPrefs.SetInt("setVer", SettingsVer);
+        // v9 (Dec 22, Adi: "by default, the gas and the brakes should be non slidables"): press = full has been the new player's
+        // default since Dec 18, but every older save still held the slider (saved with the rest, chosen or not): everyone
+        // moves to press = full once; Analog stays in Settings > Controls.
+        PlayerPrefs.SetInt("gasMode", 1); PlayerPrefs.SetInt("brakeMode", 1);
+        if (ver >= 8) return;
         // v8 (Dec 18, Adi: "I want the steering at speed to be off by default", "the tilt dead zone to be 0 by default"):
         // everyone moves to Off (full lock always) and a tilt dead zone of 0; Quick / Normal and the slider stay in Settings. (v7, Dec 10: everyone to Quick, Calm / Match grip gone.) Every older step below
         // that wrote the steering default writes the new one, so an old save ends on Off too.
@@ -294,17 +299,18 @@ public partial class GameManager
     {
         if (steerAssist == 0 || car == null || car.reverse || CarTc == TcMode.Off) { assistCs = 0; return steer; }
         float v = (float)System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
-        float target = 0;
-        if (v >= 8f)
+        float target = 0, beta = 0, k = 0;
+        double fx = System.Math.Max(System.Math.Abs(car.vx), 1);
+        if (v >= 8f && System.Math.Abs(car.vy) > 0.04 * fx) // (under 0.04 rad the assist does nothing: no Atan2 on the straights)
         {
-            float beta = (float)System.Math.Atan2(car.vy, System.Math.Max(System.Math.Abs(car.vx), 1));
+            beta = (float)System.Math.Atan2(car.vy, fx);
             float over = Mathf.Sign(beta) * Mathf.Max(0, Mathf.Abs(beta) - 0.04f);
-            float k = (steerAssist == 1 ? 0.35f : 0.7f) * Mathf.Clamp01((v - 8f) / 10f);
+            k = (steerAssist == 1 ? 0.35f : 0.7f) * Mathf.Clamp01((v - 8f) / 10f);
             target = Mathf.Clamp(over / 0.10f, -1f, 1f) * k; // countersteer = the sign opposite to the slide
         }
         if (!EasyDrive) { assistCs = target; return Mathf.Clamp(steer - target, -1f, 1f); } // as before (Adi: only easy driving changes)
         assistCs += (target - assistCs) * Mathf.Min(1f, dt * 7f);
-        return Mathf.Clamp(steer - assistCs, -1f, 1f);
+        return (float)PlayerSteer.EasyCounter(steer, assistCs, beta, car.r, k); // past straight ahead only for a real slide (Adi, Dec 22)
     }
     // Easy driving (Adi, Dec 18: "when the traction control is high, the steering assist is high and the brake assist is
     // also high"; the new player's defaults) with Steering at speed Off: the thumb is mapped to the front tyres' grip
@@ -500,7 +506,7 @@ public partial class GameManager
         var gfx = new SettingsUI.Tab("GRAPHICS");
         gfx.Choice("Graphics level", "Lower is faster. Ultra: real shadows and the most detail, for top phones only.", GfxChoice, 1, () => Mathf.Max(0, gfxIdx - 1), v => { gfxIdx = v + 1; FpsForget(); ApplyGraphics(gfxIdx); }).OptionHelp(GfxHelp).OptionThumbs(0, 1, 2, 3);
         gfx.Choice("Frame rate", "Auto keeps a steady rate. 30 saves battery.",
-            FpsNames, 0, () => fpsIdx, v => { fpsIdx = v; FpsForget(); ApplyFrameRate(); });
+            FpsNames, 0, () => fpsIdx, v => { fpsIdx = v; FpsForget(); ApplyFrameRate(); }).Stepper(); // the same arrow picker on Home and in the race
         // the base 3D render size (RenderScale.cs): Auto picks ~1.3 Mpx on Android; the Resolution scale below is on top of it
         int[] rsVals = { 0, 100, 85, 70 };
         string[] rsNames = { "Auto (" + Mathf.RoundToInt(RenderScale.AutoScale(RenderScale.NativeW, RenderScale.NativeH) * 100) + "%)", "100%", "85%", "70%" };
@@ -549,17 +555,12 @@ public partial class GameManager
         game.Toggle("Vibration", "Kerbs, rough ground and wall hits shake the phone.", true, () => Haptics.enabled, v => { Haptics.enabled = v; if (v) Haptics.Pulse(40, 160); });
         var liveryNames = new string[Livery.Player.Length]; for (int i = 0; i < liveryNames.Length; i++) liveryNames[i] = Livery.Player[i].name;
         game.Choice("Livery", "Your car's colours.", liveryNames, 0, () => liveryIdx, v => { liveryIdx = v; QuickTeam.Index = -1; PlayerSuit.SetOwn(v); if (model != null) model.SetLivery(Livery.Player[liveryIdx]); }).NoReset();
-        // the online account (Multiplayer lane; Adi, Dec 18: a player who skipped sign-in or plays as a guest can sign up
-        // from Settings): opens sign-in (Google or guest) when there is no racer, else Your account (add Google, sign out,
-        // delete). Menu only.
-        game.Button("Online account", "Sign in with Google to keep your racer and settings on every phone. A guest can add Google here too.",
-            () => "Sign in / account", () => { CloseSettings(); MpMenu.OpenAccount(); }).HiddenWhen(() => InRace || !MpMenu.Ready);
         game.Button("Restart", "Start this session again from the grid.", () => "Restart session", () => { ResetCar(); CloseSettings(); }).HiddenWhen(() => !InRace || !RestartOk);
         game.Button("Retire from race", "Give up this championship race: you finish DNF with no points and go to the results. Tap twice.", RetireLabel, RetireTap).HiddenWhen(() => !CanRetire);
         game.Button("Leave", "End this session and go to the start menu. Career: leaving qualifying = no time (back of the grid); leaving a race on Hard or above = retired.", () => "Back to menu", () => { CloseSettings(); ui.page = MenuUI.Page.Start; }).HiddenWhen(() => !InRace);
         game.Button("Reset progress (debug)", "Level, XP, safety rating and career stats back to a new driver. Tap twice. For testing only.", ProgressResetLabel, ProgressResetTap).HiddenWhen(() => InRace);
 
-        return new List<SettingsUI.Tab> { con, asst, setup, camTab, gfx, aud, game };
+        return new List<SettingsUI.Tab> { con, asst, setup, camTab, gfx, aud, game, AccountTab() }; // ACCOUNT: sign in / out (GameManagerAccount.cs)
     }
 
     float retireArmedT = -10;

@@ -16,7 +16,7 @@
 //     the right arm up through the cockpit opening, an open glove above the halo; posed after the normal pose), a
 //     trackside TV camera. The classification slides in as a side panel, row by row.
 //  3. Podium (Full 12.6 s with the player in the top 3, else 6.4 s from a TV angle; Short the same). A podium set
-//     built here: in front of the garages, in the pit lane next to the line (Monza: out on the start straight past the
+//     built here: in front of the garages, in the pit lane next to the line (Parkside: out on the start straight past the
 //     line, open air, the crowd on the track in front; its podium on the pit building felt like a stand's roof, Adi
 //     Dec 12; beside the track without a pit building): platform, three steps with gold / silver / bronze bands, a
 //     backdrop with a red band and a chequer strip, side wings, gold trim, light strips, a lighting truss. The top three stand on
@@ -100,7 +100,7 @@ public partial class GameManager
     bool PostCamera()
     {
         if (post == null) return false;
-        if (!post.Shot && (ui.Showing || raceLaps <= 0 || pLap <= raceLaps)) { PostAbort(); return false; } // left the race, a restart
+        if (!post.Shot && (ui.Showing || !PlayerFinished)) { PostAbort(); return false; } // left the race, a restart (finished: also a lapped car at the flag)
         try { return post != null && post.Frame(); }
         catch (System.Exception e) { PostFail(e); return false; }
     }
@@ -865,7 +865,7 @@ public partial class GameManager
               if (hm != null) { var bb = hm.bounds; helmC = bb.center; helmR = Mathf.Clamp(Mathf.Max(bb.extents.x, Mathf.Max(bb.extents.y, bb.extents.z)), 0.12f, 0.2f); } }
             // the official with the winner's cup. Top 3: beside the winner on the top step (P3's side, half a step back),
             // so the cup changes hands at one height (Adi, Dec 12: handed up from the floor in front of the steps it looked
-            // bad, and on Monza he stood among the guests). Else on the floor in front of the steps, between P1 and P3
+            // bad, and on Parkside he stood among the guests). Else on the floor in front of the steps, between P1 and P3
             offSide = PrFlat(count > 2 ? spot[2] - spot[0] : -R);
             if (top3) offSpot = O + offSide * 0.72f - F * 0.3f;
             else { offSpot = new Vector3(O.x, baseY, O.z) + F * 1.05f + offSide * 1.0f; offSpot.y = baseY; }
@@ -903,7 +903,7 @@ public partial class GameManager
         }
 
         // ---------------------------------------------------------------- where
-        // the set: in the pit lane in front of the garages (Monza: on the start straight), or on the straight past the
+        // the set: in the pit lane in front of the garages (Parkside: on the start straight), or on the straight past the
         // line without a pit building
         void Place()
         {
@@ -911,7 +911,7 @@ public partial class GameManager
             var lane = Trackside.Lane;
             bool hasLane = lane != null && lane.track == tk && lane.sB > lane.sA + 12;
             Vector3 centre, Dn;
-            // Monza (Adi, Dec 12: its podium on the pit building felt like the roof of a stand): the same set out on the
+            // Parkside (Adi, Dec 12: its podium on the pit building felt like the roof of a stand): the same set out on the
             // start straight past the line, open air, its back to the pit wall, the crowd on the track in front of it
             bool straight = tk.def != null && tk.def.id == "monza" && hasLane;
             if (straight)

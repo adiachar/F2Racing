@@ -46,18 +46,18 @@ a = ax[2, 0]; L = rows('lap.csv')
 s = [float(r['s']) for r in L]
 a.plot(s, [float(r['kmh']) for r in L], label='AI driver', lw=1)
 a.plot(s, [float(r['ideal_kmh']) for r in L], label='ideal speed profile', lw=1, alpha=0.7)
-a.set(title='Spa lap: speed trace', xlabel='distance (m)', ylabel='km/h'); a.legend()
+a.set(title='Greenwood lap: speed trace', xlabel='distance (m)', ylabel='km/h'); a.legend()
 
 # 5 stint
 a = ax[2, 1]; S = rows('stint.csv')
 lap = [int(r['lap']) for r in S]
 a.plot(lap, [float(r['time']) for r in S], 'k.-', label='lap time (s)')
-a.set(xlabel='lap', ylabel='lap time (s)', title='Spa stint on Softs: lap time, tyre temperature, wear')
+a.set(xlabel='lap', ylabel='lap time (s)', title='Greenwood stint on Softs: lap time, tyre temperature, wear')
 b = a.twinx()
 b.plot(lap, [float(r['tyre_f']) for r in S], 'C0-', label='front °C'); b.plot(lap, [float(r['tyre_r']) for r in S], 'C3-', label='rear °C')
 b.plot(lap, [float(r['wear_r']) * 100 for r in S], 'C3:', label='rear wear %'); b.plot(lap, [float(r['wear_f']) * 100 for r in S], 'C0:', label='front wear %')
 b.set_ylabel('°C  /  wear %'); a.legend(loc='upper left'); b.legend(loc='center left', fontsize=7)
-# 6 Monaco corners
+# 6 Marina corners
 a = ax[3, 0]; C = rows('corners.csv'); lap = [r for r in C if r['corner'] == 'LAP'][0]; C = [r for r in C if r['corner'] != 'LAP']
 import numpy as np
 x = np.arange(len(C)); wd = 0.27
@@ -65,7 +65,7 @@ a.bar(x - wd, [float(r['real']) for r in C], wd, label='real', color='k')
 a.bar(x, [float(r['raw']) for r in C], wd, label=f"coarse outline (lap {float(lap['raw']):.1f} s)", color='C3')
 a.bar(x + wd, [float(r['fitted']) for r in C], wd, label=f"fitted corners (lap {float(lap['fitted']):.1f} s)", color='C0')
 a.set_xticks(x); a.set_xticklabels([r['corner'] for r in C], rotation=45, ha='right')
-a.set(title=f"Monaco minimum corner speeds (real pole {float(lap['real']):.2f} s)", ylabel='km/h'); a.legend(fontsize=8)
+a.set(title=f"Marina minimum corner speeds (real pole {float(lap['real']):.2f} s)", ylabel='km/h'); a.legend(fontsize=8)
 # 7 formulas used
 a = ax[3, 1]; a.axis('off')
 a.text(0, 1, "\n".join([

@@ -2,7 +2,7 @@
 // (Tools/PhysicsCheck, "race sc" / "race strat") runs exactly what the game runs.
 //  * TyreSets: the five tyre sets (the game's Weather numbering: 0-2 slicks, 3 intermediate, 4 full wet).
 //  * TyreStrategy: a rival's race plan. One or two stops from the race length and the tyre wear (stints end
-//    before the cliff: a Soft reaches the cliff, wear ~0.78, around lap 18-21 at Spa in this model), a pit window
+//    before the cliff: a Soft reaches the cliff, wear ~0.78, around lap 18-21 at Greenwood in this model), a pit window
 //    with some spread per driver, the 2-compound rule in dry races of 10+ laps, inters or wets in the wet, and a
 //    reaction when the weather changes. Races of 1-5 laps get no stops (only damage or a puncture forces one).
 //    Live wear is measured lap by lap and brings a stop forward when the tyre would go past the cliff.

@@ -4,7 +4,7 @@
 //   * texture: U = across the track, V = along the lap (~0.3 m per texel). Across: a fine zone (road, kerbs, run-off
 //     strip and 4 m of verge each side, ~0.27 m per texel) and a coarser outer zone out to 40 m beyond the track edge
 //     (~0.55 m per texel: verges, grass, gravel and run-offs; Ground.cginc reads it). The lap is cut into strips laid
-//     side by side (<= 2048 x 2048), R8 with mips (Monza: ~1950 x 2048, 4.0 MB + mips = 5.3 MB);
+//     side by side (<= 2048 x 2048), R8 with mips (Parkside: ~1950 x 2048, 4.0 MB + mips = 5.3 MB);
 //   * occluders, taken from whatever the world holds (so any track works, no lists to keep up to date):
 //       - every opaque mesh more than 0.5 m above the ground (stands, pit building, walls, bridges, gantry, buildings,
 //         boards; terrain only where it rises > 3 m, e.g. raised forest canopy): each triangle is projected along the

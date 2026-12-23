@@ -107,6 +107,11 @@ float4 F2Haze(float4 clip)
 #define UNITY_FOG_COORDS(idx) float4 fogCoord : TEXCOORD##idx;
 #define UNITY_TRANSFER_FOG(o,outpos) o.fogCoord = F2Haze(outpos)
 #define UNITY_APPLY_FOG(coord,col) col.rgb = lerp((coord).rgb, (col).rgb, saturate((coord).a))
+// The same keep factor towards a given colour (CarBlob: white). Without this Unity's own macro was left, which on
+// phones reads coord.x as the fog factor: here that is the fog colour's red (~0.15), so with fog variants in the build (Dec
+// 19) every car's shadow was ~85 % faded on phones only (WebGL takes another path and looked right; Adi, Dec 22).
+#undef UNITY_APPLY_FOG_COLOR
+#define UNITY_APPLY_FOG_COLOR(coord,col,fogCol) col.rgb = lerp((fogCol).rgb, (col).rgb, saturate((coord).a))
 #endif
 
 #endif

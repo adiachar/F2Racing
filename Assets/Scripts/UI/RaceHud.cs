@@ -598,17 +598,10 @@ public partial class GameManager
         string raw = string.IsNullOrEmpty(who.name) ? Code(who) : who.name;
         if (!tagNames.TryGetValue(raw, out var s))
         {
-<<<<<<< HEAD
             // surnames only (Adi, Dec 20: "Paredes", no initial); worked out once per driver, so no per-frame cost
             s = raw.Trim(); int sp = s.LastIndexOf(". ", System.StringComparison.Ordinal); // "S. Paredes" -> "Paredes" (Adi, Dec 20: surnames only)
             if (sp >= 0) s = s.Substring(sp + 2);
             s = PreRace.TagName(s).ToUpperInvariant();
-=======
-            // the first name too (Adi, Dec 19: "why does every name have some letter . before it"): "Santiago Paredes"; simple
-            // first and last names only (Adi: "not complicated with second or third names");
-            // past 16 letters "F. Last", still longer cut (the grid run's names, PreRace.cs)
-            s = PreRace.TagName(PreRace.FullName(raw)).ToUpperInvariant();
->>>>>>> origin/main
             tagNames[raw] = s;
         }
         if (!tagWidths.TryGetValue(raw, out width)) { width = UiKit.Width(s, UiKit.Bold, 6.8f); tagWidths[raw] = width; }

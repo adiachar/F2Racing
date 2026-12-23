@@ -13,9 +13,9 @@ namespace FormulaSim
     public enum TcMode { Off, Low, High }
 
     // Defaults = 2026 Formula 1 car. Sources: FIA 2026 technical regulations as published by the FIA, Honda and
-    // the teams (mass, wheelbase, width, power unit, energy store, MGU-K ramp-down), Pirelli (tyre sizes).
+    // the teams (mass, wheelbase, width, power unit, energy store, MGU-K ramp-down), the tyre maker (tyre sizes).
     // Values marked "est." are not published; they were fitted so the model reproduces measured F1 performance:
-    // the 2026 pole laps at Monaco (1:12.051) and Spa (1:44.361), speed-trap figures and typical g-forces.
+    // the 2026 pole laps at Marina (1:12.051) and Greenwood (1:44.361), speed-trap figures and typical g-forces.
     [Serializable]
     public class CarConfig
     {
@@ -24,7 +24,7 @@ namespace FormulaSim
         public double wheelbase = 3.40;      // m (FIA maximum, all teams use it)
         public double frontWeight = 0.45;    // static weight on front axle (est., regulation window ~44-46 %)
         public double cgHeight = 0.27;       // m (est.)
-        public double wheelRadius = 0.355;   // m (Pirelli 2026 rear: 710 mm diameter)
+        public double wheelRadius = 0.355;   // m (the tyre maker 2026 rear: 710 mm diameter)
         public double mu = 2.10;              // tyre friction at static load (est., see calibration in Tools/PhysicsCheck)
         public double rearGrip = 1.08;       // wider rear tyres (375 mm vs 280 mm)
         public double loadExp = 0.8;         // max tyre force ~ load^0.8 (tyre load sensitivity)
@@ -60,7 +60,7 @@ namespace FormulaSim
         // grainTime s of hard cornering (grainPower W of sliding) on a fully cold tyre grains it fully, grainGrip of the
         // grip is lost then, and it cleans up over grainClear m in the window. Blistering: a carcass a window above its
         // best overheats inside and the tread blows out in patches; that is permanent until new tyres (blistTime s
-        // fully overheated, blistGrip lost). (est.: Pirelli describes both; the sizes are estimates, a few % each.)
+        // fully overheated, blistGrip lost). (est.: the tyre maker describes both; the sizes are estimates, a few % each.)
         public double grainTime = 20, grainPower = 40e3, grainClear = 8000, grainGrip = 0.05, blistTime = 30, blistGrip = 0.06;
         // the same for rears spun up by the engine (Adi, Dec 8 night, card "Half way": with 0 slides were too hard to
         // catch, PhysicsCheck 'catch' 20 of 72 spun; 0.25: 10 of 72, and the car still spins on full gas and full lock)
@@ -103,13 +103,13 @@ namespace FormulaSim
         // throttle stays flat) above ersClipKmh + ersClipSoc x charge, ramping in over ersClipRamp km/h. The lower the
         // battery, the earlier deployment stops and clipping starts, so a full battery is spent out of the slow corners
         // and the speed peaks in the first half of a long straight, then plateaus or falls (2026 speed traces:
-        // Monza 2026 quali top 341 km/h, ~11 km/h lost before the brake point; China 333 -> 306; FIA after Miami:
+        // Parkside 2026 quali top 341 km/h, ~11 km/h lost before the brake point; China 333 -> 306; FIA after a street circuit:
         // superclip up to 350 kW). At part throttle the ICE keeps running harder than the driver asks and the MGU-K
         // takes the difference (up to ersPartPower); the force at the wheels is the same as before.
         public bool ersManage = true;
         public double ersDepKmh = 250, ersDepSoc = 500, ersDepRamp = 25;    // km/h
         public double ersClipKmh = 290, ersClipSoc = 300, ersClipRamp = 15; // km/h
-        public double ersClipPower = 350e3;  // W (FIA 2026 after the Miami changes; 250 kW before)
+        public double ersClipPower = 350e3;  // W (FIA 2026 after the a street circuit changes; 250 kW before)
         public double ersPartPower = 350e3;  // W harvested at part throttle (2026 cars keep the ICE near full fuel flow)
         // where to deploy: FormulaCar.deployMap (-1..2, from RacingLine.deploy at the car's place). 0..1 scales the
         // deploy power (short bursts between corners get little); 1 = the default map above (with the fade, as in the
@@ -150,7 +150,7 @@ namespace FormulaSim
         public double ersStartRamp = 1.2;
         public double brakeForce = 46000;    // N total at full pedal (enough for ~5 g with downforce)
         public double brakeBias = 0.57;      // front share
-        // carbon-carbon brakes (Brembo: working window about 350-1000 C): weak when cold, fading when far too hot
+        // carbon-carbon brakes (the brake maker: working window about 350-1000 C): weak when cold, fading when far too hot
         public bool brakeTemps = true;
         public double brakeStart = 300, brakeAmbient = 30;   // deg C
         public double brakeHeatCap = 2400;                    // J/K per axle (discs + pads), ~500 K rise from a 340->80 km/h stop
@@ -158,14 +158,14 @@ namespace FormulaSim
         // glowing carbon discs also radiate: emissivity x area per axle (m^2; ~0.85 x the faces and rims of two
         // 278-330 mm discs, est.). At 1000 C that is about 40 kW per axle, as much as the ducts take at 150 km/h.
         public double brakeRadA = 0.25;
-        public double maxLockDeg = 22;       // Monaco-spec steering lock
+        public double maxLockDeg = 22;       // Marina-spec steering lock
         public double speedSens = 0.5;      // steering aid: lock = full / (1 + speedSens (v/30)^2). 0 = full lock at any speed
         public double csFull = 0.07;        // slide angle (rad) at which countersteer gets full lock again
         public double steerSpeed = 3.0;
         public double steerReturn = 8.0;
         public bool csOpen = true;           // open up to full lock when countersteering
         // ---- chassis detail (suspension, ride-height aero, camber, tyre heat, differential, slipstream) ----
-        // Teams do not publish these; the values are typical figures from F1 engineering literature and Pirelli's
+        // Teams do not publish these; the values are typical figures from F1 engineering literature and the tyre maker's
         // prescriptions, chosen so the whole-car results still match the measured performance above.
         public bool chassis = true;
         public double rideF0 = 0.032, rideR0 = 0.060;     // m, static ride heights (front low, rear higher = rake)
@@ -175,10 +175,10 @@ namespace FormulaSim
         public double rideDesign = 0.030, rideGain = 0.25, rideStall = 0.008; // ground effect: lower = more downforce, until the floor stalls
         public double rakeGain = 2.0;                     // aero balance moves forward by this much per metre of extra rake (nose down)
         public double yawSens = 0.4;                      // downforce lost per radian of slide angle
-        public double camberF = -3.25, camberR = -1.75;   // deg, static camber (Pirelli limits are about -3.5 / -2.0)
+        public double camberF = -3.25, camberR = -1.75;   // deg, static camber (the tyre maker limits are about -3.5 / -2.0)
         public double toeF = -0.08, toeR = 0.10;          // deg per wheel (front toe-out, rear toe-in)
         public Compound compound = Compound.Soft;
-        public double tyreLife = 1.0;                     // multiplies every compound's life (1 = a Soft lasts about 25 laps of Spa)
+        public double tyreLife = 1.0;                     // multiplies every compound's life (1 = a Soft lasts about 25 laps of Greenwood)
         public double wearPerJ = 1.7e-8;                  // tread worn per joule of sliding energy (soft); calibrated in Tools/PhysicsCheck
         public double tyreStart = 70, tyreOpt = 100, tyreWindow = 30, tyreLoss = 0.06; // deg C: blanket temp, best temp, and grip lost one window away
         public double trackTemp = 40;                     // deg C
@@ -188,7 +188,7 @@ namespace FormulaSim
         // game's tyre rules (TyreRules.Fit) its slicks take tyreHeatK x the share of the sliding energy. Without it the
         // Challenger and Rookie cars' tyres sat 20-25 C under their window for a whole race at 36 % downforce (Adi,
         // Dec 14: "it is being at the range of 60 to 70 for the whole race"). 1.3 / 1.65: a rival's Soft ends a lap near
-        // 80-100 C on Monza, Suzuka, Budapest and Monaco (PhysicsCheck tyreheat). The Premier car is at 1.
+        // 80-100 C on Parkside, Thunder Hills, Gold Valley and Marina (PhysicsCheck tyreheat). The Premier car is at 1.
         public double tyreHeatK = 1;
         // the game's tyre rules: the wear setting's life (TyreRules.Apply) before the fitted set's own factor (TyreRules.Fit)
         public double tyreLife0 = 1;
@@ -231,7 +231,7 @@ namespace FormulaSim
         // Dec 17: it snapped down at once; it took 2000 W/K from the 1500 J/K surface layer, 90 -> 50 C in about 1 s.)
         public double grassCool = 1000, grassBelow = 15;
         public double tyreSurfGrip = 0.3;    // share of the surface-carcass difference that the grip feels (0.5 made the trained AI slide off more)
-        public double tyrePressF = 25, tyrePressR = 23; // psi set at blanket temperature (typical Pirelli starting pressures, est.)
+        public double tyrePressF = 25, tyrePressR = 23; // psi set at blanket temperature (typical the tyre maker starting pressures, est.)
         // brakes: bias migration moves the balance rearwards as the pedal is eased (front % = brakeBias - migration x
         // (1 - pedal)); engineBrake scales the overrun engine braking on the rear axle (steering-wheel "EB" map)
         public double brakeMigration = 0;    // 0 = off; real cars use about 0.02-0.05
@@ -270,7 +270,7 @@ namespace FormulaSim
         public bool splitGrip = true;
         public double splitGain = 0.4;       // share of that pull that reaches the car (est.)
         // crests and compressions (car physics lane, Dec 6): over a hilltop the car goes light (m v^2 / R less load), in a
-        // dip it is pressed down (Eau Rouge). The road's vertical curvature comes from how car.grade changes along the way,
+        // dip it is pressed down (the uphill esses). The road's vertical curvature comes from how car.grade changes along the way,
         // smoothed over crestLen metres, so the game needs no new input; a flat circuit (grade 0) is unchanged.
         public bool crestLoad = true;
         public double crestLen = 15;         // m
@@ -281,12 +281,12 @@ namespace FormulaSim
         // Impacts are always recorded in car.damage (the model shows them in "Visual only"); only with this flag do
         // they change the physics. Magnitudes: one "point" of downforce = 0.01 of the lift coefficient, about 0.18 %
         // of a ~5.5 CL car (Autosport, "What F1 technical directors mean when they talk about points of downforce").
-        //  * front wing: Leclerc's endplate damage at China 2025 cost 20-30 points (~4-5 % of the total = ~10-12 %
-        //    of the front axle's share); Albon losing an endplate at Baku 2023 cost ~0.3 s a lap (Vowles). One side
+        //  * front wing: a front-runner's endplate damage (2025) cost 20-30 points (~4-5 % of the total = ~10-12 %
+        //    of the front axle's share); another car losing an endplate (2023) cost ~0.3 s a lap (its team principal). One side
         //    fully gone here = 30 % of the front downforce (an endplate is about 0.4 of a side = 12 %).
-        //  * floor: Verstappen's floor damage (Hungary 2023, debris) cost up to 100 points (~18 %), Bottas'
-        //    (Hungary 2021) ~50 points; a fully wrecked floor here = 18 % of all downforce.
-        //  * rear wing / rear bodywork: Hamilton's kerb damage (Austria 2020) cost ~30 points; the whole rear wing is
+        //  * floor: a leading car's floor damage (2023, debris) cost up to 100 points (~18 %), another's
+        //    (2021) ~50 points; a fully wrecked floor here = 18 % of all downforce.
+        //  * rear wing / rear bodywork: a car's kerb damage (2020) cost ~30 points; the whole rear wing is
         //    taken as ~35 % of the rear axle's downforce and ~12 % of the drag (est.).
         //  * suspension / steering: a bent wishbone or track rod puts the wheel out of line by up to dmgToe degrees
         //    (setup toe is only 0.05-0.2 deg, so under a degree is already a strong pull) plus a steering offset (est.).
@@ -339,18 +339,19 @@ namespace FormulaSim
         public static string[] ClassNames = { "Apex Premier", "Apex Challenger", "Apex Rookie" };
         public static CarConfig ForClass(int k)
         {
-            // grip (mu) and downforce (clA) of F2 and F3 are fitted so that their gap to the F1 car at Monaco and Spa
+            // grip (mu) and downforce (clA) of F2 and F3 are fitted so that their gap to the F1 car at Marina and Greenwood
             // matches the real gap between 2025 F2 / F3 poles and 2026 F1 poles (fit error 0.1 %)
             // F2 / F3 fuel flow: no flow limit; estimated from power at ~30 % efficiency (est.)
-            // top speed: F2 620 hp (Mecachrome 3.4 V6 turbo), F3 380 hp (3.4 V6), both with DRS. FIA Monza 2025 maximum
+            // top speed: F2 620 hp (Mecachrome 3.4 V6 turbo), F3 380 hp (3.4 V6), both with DRS. FIA Parkside 2025 maximum
             // speeds: F2 316 km/h in qualifying, 331 in the feature race (tow + DRS); F3 288 / 306. DRS (activeAero)
-            // with these drag areas and a longer top gear gives ~325 / ~295 km/h flat out in still air.
+            // with these drag areas and a longer top gear gives ~325 / ~299 km/h flat out in still air. Rookie open wing 25 % less
+            // drag (Adi, Dec 22: the real maximum; real DRS takes up to ~25 % of the drag, 10-15 km/h at a zone's end).
             if (k == 1) { var c = LegacyF2(); c.tyreHeatK = 1.3; c.activeAero = true; c.cdAX = 0.80; c.gearTopSpeeds = new double[] { 128, 168, 207, 245, 285, 335 }; c.chassis = true; c.brakeTemps = true; c.speedSens = 0.5; c.mu = 1.70; c.clA = 4.0; c.clAX = 3.4; c.fuel = true; c.fuelFlow = 120; c.tyreSurface = true; c.kerbTransfer = true; c.splitGrip = true; c.crestLoad = true; c.sideDragA = 3.0; c.softDragMin = 0.3; c.relaxLen = 0.33; c.downshiftKick = 0.3; return c; }
             if (k == 2) return new CarConfig
             {
                 tyreHeatK = 1.65,
                 mass = 673, inertiaZ = 720, wheelbase = 2.95, frontWeight = 0.44, cgHeight = 0.29, wheelRadius = 0.30,
-                mu = 1.65, wheelInertia = 1.2, track = 1.45, cdA = 0.90, clA = 2.8, activeAero = true, cdAX = 0.72, clAX = 2.5,
+                mu = 1.65, wheelInertia = 1.2, track = 1.45, cdA = 0.90, clA = 2.8, activeAero = true, cdAX = 0.675, clAX = 2.5,
                 rideF0 = 0.035, rideR0 = 0.055, springF = 180e3, springR = 160e3,
                 peakTorque = 360, torqueRpm = new double[] { 3000, 5000, 6500, 7500, 8000, 8500 }, torqueFrac = new[] { 0.55, 0.82, 0.97, 1.0, 0.97, 0.88 },
                 redline = 8500, idleRpm = 2500, gearTopSpeeds = new double[] { 115, 150, 182, 212, 248, 302 }, driveEff = 0.88,
@@ -465,7 +466,7 @@ namespace FormulaSim
         public double bank;                 // rad, road banking across the car (+ = the road rises to the car's right)
         public double vCurv;                // 1/m, the road's vertical curvature under the car (+ = a dip, - = a crest; CarConfig.crestLoad)
         double gradeLast = double.NaN, gradeRun;
-        const double CrestMaxK = 0.004;     // 1/m: no circuit bends tighter than a 250 m vertical radius (Eau Rouge ~600 m)
+        const double CrestMaxK = 0.004;     // 1/m: no circuit bends tighter than a 250 m vertical radius (the uphill esses ~600 m)
         public double wheelSpin;
         public double lockV = double.NaN, csBlend, lockAngle;
         public double wR = double.NaN;      // rear wheel spin speed (rad/s)

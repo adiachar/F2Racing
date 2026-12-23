@@ -93,7 +93,7 @@ public sealed partial class MenuUI
     {
         // no page fill: the studio camera clears to the page colour, the backdrop and the driver stand in the middle
         var f = Masthead(UiKit.NavPlay);
-        UpdateButton(f);   // (only when a newer build is out: MenuUpdate.cs)
+        UpdateCleanup();   // (the old in-game updater is gone, Adi Dec 20: its last downloaded APK is deleted once)
         HomeStrings(map);
         if (homeT0 < 0f) homeT0 = Time.unscaledTime;
         if (Time.unscaledTime - homeT0 < 2f) UiKit.Busy(0.1f);

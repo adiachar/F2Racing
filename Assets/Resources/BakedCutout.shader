@@ -60,7 +60,7 @@ Shader "F2/BakedCutout"
                 o.color = v.color * _Color * 2.0;
                 // the veil's distance term counts how far the camera's own view puts the fence, so a zoomed lens counts
                 // it nearer: a TV camera (3-55 deg) magnifies the fence and resolves its wires many times further away,
-                // and a fence 40-80 m from it turned into one flat grey slab over the frame (Monza, s=1450 TV). The
+                // and a fence 40-80 m from it turned into one flat grey slab over the frame (Parkside, s=1450 TV). The
                 // factor is 1 at a vertical field of view of 35 deg or wider (0.315 = tan 17.5 deg), so the chase,
                 // cockpit and halo cameras (36-80 deg after the wide-screen fit) and the cube reflections are unchanged;
                 // rho in the pixel shader still veils the wires wherever they get near the pixel size (grazing views).

@@ -3,7 +3,7 @@
 //
 // Why: the rivals were the biggest triangle load of a race frame. A far rival (car_far) is ~25k triangles drawn and a
 // near one (car_lod) ~56k, whatever its distance: at 150 m a car is ~25 px long at 756p, so that is ~100 triangles per
-// pixel. Measured with the WebGL shooter (PERF_STATS, Monza s=300, 12 rivals): cars 580k of the frame's 873k triangles.
+// pixel. Measured with the WebGL shooter (PERF_STATS, Parkside s=300, 12 rivals): cars 580k of the frame's 873k triangles.
 // Tile GPUs (Mali) bin every triangle and write its varyings to memory; micro-triangles also shade 2x2 quads that
 // are mostly empty. Real Racing 3 class games draw a far car in a few thousand triangles.
 //

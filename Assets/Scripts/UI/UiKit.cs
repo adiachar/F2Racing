@@ -761,7 +761,7 @@ public static class UiKit
     // BrandLogo: set by a page just before its Masthead call (the Mode step) for the big wordmark in place of the small one;
     // read and cleared here, so no other page gets it
     public static bool BrandLogo;
-    // the masthead's REAL / GRID GP width at size sz (MenuUpdate and the multiplayer hub keep clear of it)
+    // the masthead's REAL / GRID GP width at size sz (the multiplayer hub keeps clear of it)
     public static float BrandWidth(float sz = BrandSize) => Width(BrandA, HeavyItalic, sz) + Width(BrandSlash, HeavyItalic, sz) + Width(BrandB, HeavyItalic, sz) + U(4);
     public static int Masthead(Frame f, int active, bool nav = true, string caption = null)
     {
@@ -806,7 +806,7 @@ public static class UiKit
     // the page has not shown yet. Nothing is drawn (one test) while the list is empty.
     static readonly string[] BadgeNums = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "9+" };
     static bool DownloadsShown(bool on) => true;   // (Adi, Dec 17: always there, in the Play tab's place)
-    // the Downloads button's left edge (the update button sits left of it: MenuUpdate.cs) and the logo's right edge
+    // the Downloads button's left edge and the logo's right edge
     public static float DownloadsLeft(Frame f) => f.x1 - PillTabsWidth(NavNames, NavSize) - U(8) - U(30);
     static void DownloadsNav(float x1, float cy, bool on, ref int hit)
     {

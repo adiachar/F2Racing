@@ -214,7 +214,7 @@ public sealed class WorldData
         tN = m; tX = x; tZ = z; tH = h;
     }
 
-    // Resources/World/<Name>.bytes, Name = the circuit id with a capital first letter (Monza, Spa, Budapest ...)
+    // Resources/World/<Name>.bytes, Name = the circuit id with a capital first letter (Parkside, Greenwood, Gold Valley ...)
     public static string FileName(string circuitId) =>
         string.IsNullOrEmpty(circuitId) ? null : char.ToUpperInvariant(circuitId[0]) + circuitId.Substring(1);
 #if UNITY_5_3_OR_NEWER

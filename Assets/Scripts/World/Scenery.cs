@@ -1,4 +1,4 @@
-// Scenery.cs — the backdrop: distant hills around every circuit, town buildings along street circuits (Monaco),
+// Scenery.cs — the backdrop: distant hills around every circuit, town buildings along street circuits (Marina),
 // and the dark rubber groove that real tracks have along the racing line.
 // Everything is a handful of combined meshes (one per material), so it costs only a few draw calls.
 using System.Collections.Generic;
@@ -225,7 +225,7 @@ public static class Scenery
                 int k = ((e - Mathf.RoundToInt(dist[b] / (float)t.ds)) % N + N) % N; var p = t.pts[k];
                 var tan = new Vector3((float)p.tx, 0, (float)p.ty); var nrm = new Vector3((float)p.nx, 0, (float)p.ny);
                 var c0 = new Vector3((float)p.x, 0, (float)p.y);
-                // at a bridge (Suzuka) the board stands on its own leg's level: Drape adds the top surface, which beside
+                // at a bridge (Thunder Hills) the board stands on its own leg's level: Drape adds the top surface, which beside
                 // the deck's road is the lower road (the board fell through the bridge onto the road under it)
                 { Vector3 bc = c0 + nrm * side * (inner + width * 0.5f); c0.y = WorldBuilder.HOn(k, bc.x, bc.z) - WorldBuilder.H(bc.x, bc.z); }
                 Vector3 a = c0 + nrm * side * inner, d = c0 + nrm * side * (inner + width);
