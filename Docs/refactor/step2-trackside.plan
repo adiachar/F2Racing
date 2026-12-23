@@ -1,0 +1,8 @@
+# Step 2 of the structure work: Trackside.cs. Code moves only. Build() is ONE method of about 2,500 lines: it stays whole
+# (cutting a method up changes compiled code, so it is not part of this step).
+# Run: cd Tools/CompileCheck && dotnet run -c Release -- split ../../Assets/Scripts ../../Docs/refactor/step2-trackside.plan
+file World/Trackside.cs
+type Trackside
+World/TracksideMesh.cs: SetChunk Pieces VTint Quad Tri Disc VH EndFace Standing Fans Flag Marshal Panel Wall Box Face Strut Post FencePost AoPad Decal FootShade Sag | the mesh helpers of the trackside: quads, boxes, posts, walls, decals, flags, marshals, standing fans.
+World/TracksideSolids.cs: Grid Foot Blocked AddFoot Solid TvMount AddSolid Hits Slab | the grid over the centreline, footprints (the town and the trees keep out) and solids (what a TV camera must not stand in or look through).
+World/TracksidePit.cs: PitBay PitGap PitRoads PitMB PitVis RampVis PitSurface PitPart PitStrip PitQuad | the pit lane roads and the pit road, shaded like the track.

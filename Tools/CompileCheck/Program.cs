@@ -1,9 +1,12 @@
 // CompileCheck — compiles the game scripts outside Unity, in seconds (see README.md).
 //   dotnet run -c Release                                   full compile of ../../Assets/Scripts (Android and WebGL defines)
 //   dotnet run -c Release -- compile <Scripts dir>
-//   dotnet run -c Release -- ildiff <before Scripts> <after Scripts> [dumpDir]   compiled code of two trees, method by method
+//   dotnet run -c Release -- ildiff <before Scripts> <after Scripts> [dumpDir] [--moves]   compiled code of two trees, method by method
+//                                                           (--moves: for a step that moves code between files, see "Move mode" below)
 //   dotnet run -c Release -- deps <Scripts dir>             which type uses which (tab separated)
 //   dotnet run -c Release -- modules <Scripts dir>          the same per folder of Assets/Scripts, with the loops in it
+//   dotnet run -c Release -- structure <Scripts dir> [lock] [--tighten | --relock]   the structure lock (Tools/Guards/structure_lock.sh, Docs/STRUCTURE.md)
+//   dotnet run -c Release -- split <Scripts dir> <plan file> [--dry]   move members of a big type into partial files (Docs/refactor/step2-split.md)
 // Files are compiled in ordinal path order (as Unity lists them); Editor folders are left out (they build in their own assembly).
 using System.Text;
 using Microsoft.CodeAnalysis; using Microsoft.CodeAnalysis.CSharp;
@@ -101,13 +104,28 @@ string NM(MethodReference m)
     return NT(el.ReturnType) + " " + NT(m.DeclaringType) + "::" + NormName(m.Name, m.DeclaringType) + gen + "(" + string.Join(",", el.Parameters.Select(p => NT(p.ParameterType))) + ")";
 }
 string NF(FieldReference f) => NT(f.FieldType) + " " + NT(f.DeclaringType) + "::" + NormName(f.Name, f.DeclaringType);
+// Move mode (ildiff ... --moves), for a step that moves code between files. Moving a method changes two things that are not
+// its code: (1) the source line the compiler passes to a [CallerLineNumber] parameter (WorldBuilder.LoadMark, a line in the
+// loading log), and with a smaller or bigger number the byte size of that instruction, so every offset after it; (2) the
+// order of the cached delegates in the compiler-made class "<>c", which follows the order of the methods. In move mode an
+// instruction is named by its place in the method, a short branch is the same as a long one, a [CallerLineNumber] constant
+// reads "<caller line>", and the fields of "<>c" are compared as a set. Everything else must still match exactly.
+bool Moves = false; int CallerLines = 0;
+Dictionary<Instruction, int> InsIndex = null;
+bool IsCallerLine(Instruction ins)
+{
+    if (ins.Next == null || !(ins.Next.OpCode.Code == Code.Call || ins.Next.OpCode.Code == Code.Callvirt) || !ins.OpCode.Name.StartsWith("ldc.i4")) return false;
+    MethodDefinition md = null; try { md = (ins.Next.Operand as MethodReference)?.Resolve(); } catch { }
+    if (md == null || md.Parameters.Count == 0) return false;
+    return md.Parameters[md.Parameters.Count - 1].CustomAttributes.Any(a => a.AttributeType.FullName == "System.Runtime.CompilerServices.CallerLineNumberAttribute");
+}
 string Op(object o)
 {
     switch (o)
     {
         case null: return "";
-        case Instruction i: return "@" + i.Offset;
-        case Instruction[] ia: return "[" + string.Join(",", ia.Select(x => "@" + x.Offset)) + "]";
+        case Instruction i: return "@" + (InsIndex != null ? InsIndex[i] : i.Offset);
+        case Instruction[] ia: return "[" + string.Join(",", ia.Select(x => "@" + (InsIndex != null ? InsIndex[x] : x.Offset))) + "]";
         case MethodReference mr: return NM(mr);
         case FieldReference fr: return NF(fr);
         case TypeReference tr: return NT(tr);
@@ -137,7 +155,7 @@ SortedDictionary<string, string> Dump(byte[] dll, List<string> typeOrder, Dictio
         var sb = new StringBuilder();
         sb.Append("type ").Append(tn).Append(' ').Append(t.Attributes).Append(" : ").Append(NT(t.BaseType))
           .Append(" {").Append(string.Join(",", t.Interfaces.Select(i => NT(i.InterfaceType)))).Append('}').Append(CA(t.CustomAttributes)).Append('\n');
-        foreach (var f in t.Fields) // declaration order kept: it is the field layout
+        foreach (var f in Moves && t.Name == "<>c" ? t.Fields.OrderBy(f => NormName(f.Name, t), StringComparer.Ordinal) : (IEnumerable<FieldDefinition>)t.Fields) // declaration order kept: it is the field layout
             sb.Append("  field ").Append(NT(f.FieldType)).Append(' ').Append(NormName(f.Name, t)).Append(' ').Append(f.Attributes)
               .Append(f.HasConstant ? " = " + Op(f.Constant) : "").Append(f.InitialValue is { Length: > 0 } iv ? " init " + Convert.ToBase64String(iv) : "").Append(CA(f.CustomAttributes)).Append('\n');
         foreach (var p in t.Properties.OrderBy(p => p.FullName, StringComparer.Ordinal)) sb.Append("  prop ").Append(NT(p.PropertyType) + " " + p.Name).Append(CA(p.CustomAttributes)).Append('\n');
@@ -150,7 +168,13 @@ SortedDictionary<string, string> Dump(byte[] dll, List<string> typeOrder, Dictio
             if (!m.HasBody) continue;
             var b = m.Body;
             sb.Append("    maxstack ").Append(b.MaxStackSize).Append(" init ").Append(b.InitLocals).Append(" locals ").Append(string.Join(",", b.Variables.Select(v => NT(v.VariableType)))).Append('\n');
-            foreach (var ins in b.Instructions) sb.Append("    @").Append(ins.Offset).Append(' ').Append(ins.OpCode.Name).Append(' ').Append(Op(ins.Operand)).Append('\n');
+            if (Moves) { InsIndex = new Dictionary<Instruction, int>(); foreach (var ins in b.Instructions) InsIndex[ins] = InsIndex.Count; }
+            foreach (var ins in b.Instructions)
+            {
+                if (Moves && IsCallerLine(ins)) { CallerLines++; sb.Append("    @").Append(InsIndex[ins]).Append(" ldc.i4 <caller line>\n"); continue; }
+                string opn = Moves && ins.OpCode.OperandType == OperandType.ShortInlineBrTarget ? ins.OpCode.Name.Substring(0, ins.OpCode.Name.Length - 2) : ins.OpCode.Name;
+                sb.Append("    @").Append(Moves ? InsIndex[ins] : ins.Offset).Append(' ').Append(opn).Append(' ').Append(Op(ins.Operand)).Append('\n');
+            }
             foreach (var h in b.ExceptionHandlers) sb.Append("    eh ").Append(h.HandlerType).Append(' ').Append(Op(h.TryStart)).Append(' ').Append(Op(h.TryEnd)).Append(' ').Append(Op(h.HandlerStart)).Append(' ').Append(Op(h.HandlerEnd)).Append(' ').Append(Op(h.FilterStart)).Append(' ').Append(NT(h.CatchType)).Append('\n');
         }
         res[tn] = sb.ToString();
@@ -173,7 +197,8 @@ if (mode == "compile")
 if (mode == "ildiff")
 {
     var refs = Refs(refDir); int diffs = 0;
-    string dumpDir = args.Length > 3 ? args[3] : null;
+    Moves = args.Contains("--moves");
+    string dumpDir = args.Skip(3).FirstOrDefault(x => !x.StartsWith("--"));
     for (int k = 0; k < defineSets.Length; k++)
     {
         var (b, eb, cb) = Compile(args[1], defineSets[k], refs); var (a, ea, ca) = Compile(args[2], defineSets[k], refs);
@@ -200,10 +225,11 @@ if (mode == "ildiff")
         if (dumpDir != null) { Directory.CreateDirectory(dumpDir); File.WriteAllText(Path.Combine(dumpDir, setNames[k] + "_before.txt"), string.Concat(db.Values)); File.WriteAllText(Path.Combine(dumpDir, setNames[k] + "_after.txt"), string.Concat(da.Values)); }
         diffs += nd;
     }
+    if (Moves) Console.WriteLine("move mode: left out of the comparison are the source line numbers passed to [CallerLineNumber] (" + CallerLines / (2 * defineSets.Length) + " places in the game) and the field order of the compiler-made \"<>c\" classes");
     Console.WriteLine(diffs == 0 ? "IL IDENTICAL" : "IL DIFFERS (" + diffs + ")");
     return diffs == 0 ? 0 : 1;
 }
-if (mode == "deps" || mode == "modules")
+if (mode == "deps" || mode == "modules" || mode == "structure")
 {
     // top-level type -> top-level types it uses (signatures, bodies, attributes, base types), plus the file each type lives in
     var refs = Refs(refDir);
@@ -279,6 +305,136 @@ if (mode == "deps" || mode == "modules")
     }
     // modules: folder of Assets/Scripts each type lives in (a partial type in several folders counts in each)
     string[] Mods(string t) => files.TryGetValue(t, out var fs) ? fs.Select(f => f.Replace('\\', '/').Split('/')[0]).Distinct().ToArray() : new string[0];
+    if (mode == "structure")
+    {
+        // The structure lock: the build fails when the code's structure gets worse than the locked state (Docs/STRUCTURE.md).
+        // It can only stay the same or get better: --tighten rewrites the lock after an improvement (it refuses while anything
+        // is worse), --relock rewrites it whatever the state (only with Adi's OK, and say why in the commit message).
+        string root = args[1];
+        string lockPath = args.Length > 2 && !args[2].StartsWith("--") ? args[2] : "../Guards/structure.lock";
+        bool relock = args.Contains("--relock"), tighten = args.Contains("--tighten");
+        const int Cap = 1000;                                    // lines: no new file above this
+        int Ceil(int n) => (n / 100 + 1) * 100;                  // a file already above it is held at the next full hundred
+        string Folder(string rel) { int i = rel.IndexOf('/'); return i < 0 ? "" : rel.Substring(0, i); }
+
+        // ---- the lock ----
+        var lk = File.Exists(lockPath) ? File.ReadAllLines(lockPath) : new string[0];
+        var header = lk.TakeWhile(l => l.StartsWith("#")).ToList();
+        var layer = new SortedDictionary<string, int>(StringComparer.Ordinal);   // folder -> its layer (0 = lowest); a folder may use the layers below its own
+        var lEdges = new SortedSet<string>(StringComparer.Ordinal);                // the links that go up or sideways today: no new ones
+        var lHub = new SortedDictionary<string, int[]>(StringComparer.Ordinal); var lHubUsers = new SortedSet<string>(StringComparer.Ordinal);
+        var lBig = new SortedDictionary<string, int>(StringComparer.Ordinal); var lData = new SortedSet<string>(StringComparer.Ordinal);
+        var lStatics = new SortedSet<string>(StringComparer.Ordinal); int lStaticCount = -1;
+        foreach (var raw in lk)
+        {
+            var l = raw.Trim(); if (l.Length == 0 || l[0] == '#') continue;
+            var p = l.Split(' ');
+            switch (p[0])
+            {
+                case "layer": for (int i = 2; i < p.Length; i++) layer[p[i]] = int.Parse(p[1]); break;
+                case "edge": lEdges.Add(p[1] + " -> " + p[3]); break;
+                case "hub": lHub[p[1]] = new[] { int.Parse(p[3]), int.Parse(p[5]), int.Parse(p[7]) }; break;
+                case "hubuser": lHubUsers.Add(p[1] + " " + p[2]); break;
+                case "big": lBig[p[1]] = int.Parse(p[2]); break;
+                case "data": lData.Add(p[1]); break;
+                case "statics": lStaticCount = int.Parse(p[1]); break;
+                case "static": lStatics.Add(p[1]); break;
+                default: Console.WriteLine("structure: cannot read this line of " + lockPath + ": " + l); return 2;
+            }
+        }
+
+        // ---- the code as it is now ----
+        var src = Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories).Where(f => !f.Replace('\\', '/').Contains("/Editor/"))
+            .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/')).OrderBy(f => f, StringComparer.Ordinal).ToList();
+        var nFolders = new SortedSet<string>(src.Select(Folder).Where(f => f != ""), StringComparer.Ordinal);
+        var nLines = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var f in src) nLines[f] = File.ReadAllLines(Path.Combine(root, f)).Length;
+        // a hub: a type whose parts lie in more than one folder (GameManager), or one the lock names as a hub
+        var hubs = new SortedSet<string>(edges.Keys.Where(t => Mods(t).Length > 1 || lHub.ContainsKey(t)), StringComparer.Ordinal);
+        var nHub = new SortedDictionary<string, int[]>(StringComparer.Ordinal);
+        foreach (var h in hubs)
+        {
+            var td = asm.MainModule.Types.First(t => t.FullName == h);
+            nHub[h] = new[] { Mods(h).Length, files[h].Count, td.Fields.Count(f => !f.HasConstant) };
+        }
+        var nHubUsers = new SortedSet<string>(StringComparer.Ordinal);
+        var nEdges = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);   // "A -> B" -> examples "TypeA -> TypeB"
+        foreach (var kv in edges)
+        {
+            if (hubs.Contains(kv.Key)) continue;                 // what a hub uses is not held against it: it is the place that wires the features up
+            foreach (var to in kv.Value)
+            {
+                if (hubs.Contains(to)) { nHubUsers.Add(to + " " + kv.Key); continue; }
+                foreach (var fm in Mods(kv.Key)) foreach (var tm in Mods(to)) if (fm != tm)
+                {
+                    if (layer.TryGetValue(fm, out int lf) && layer.TryGetValue(tm, out int lt) && lf > lt) continue;   // down the layers: always allowed
+                    string e = fm + " -> " + tm;
+                    if (!nEdges.TryGetValue(e, out var ex)) nEdges[e] = ex = new List<string>();
+                    ex.Add(kv.Key + " -> " + to);
+                }
+            }
+        }
+        // statics any feature can change: public or internal, not const, not readonly (fields, and auto properties with such a setter)
+        bool Open(TypeDefinition t) { for (; t != null; t = t.DeclaringType) { if (t.Name.StartsWith("<")) return false; if (t.IsNested && !(t.IsNestedPublic || t.IsNestedAssembly || t.IsNestedFamilyOrAssembly)) return false; } return true; }
+        var nStatics = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var t in All(asm.MainModule.Types.Where(t => t.Name != "<Module>")))
+        {
+            if (!Open(t)) continue;
+            foreach (var f in t.Fields) if (f.IsStatic && !f.HasConstant && !f.IsInitOnly && !f.Name.StartsWith("<") && (f.IsPublic || f.IsAssembly || f.IsFamilyOrAssembly)) nStatics.Add(t.FullName + "::" + f.Name);
+            foreach (var pr in t.Properties) { var sm = pr.SetMethod; if (sm != null && sm.IsStatic && (sm.IsPublic || sm.IsAssembly || sm.IsFamilyOrAssembly) && t.Fields.Any(f => f.Name == "<" + pr.Name + ">k__BackingField")) nStatics.Add(t.FullName + "::" + pr.Name); }
+        }
+
+        // ---- worse than the lock? ----
+        var bad = new List<string>(); var better = new List<string>();
+        foreach (var f in src.Where(f => Folder(f) == "")) bad.Add("FILE OUTSIDE THE FOLDERS: " + f + " lies directly in Assets/Scripts. Put it in its feature's folder.");
+        foreach (var f in nFolders.Where(f => !layer.ContainsKey(f))) bad.Add("NEW FOLDER: Assets/Scripts/" + f + " (" + src.First(x => Folder(x) == f) + "). A file goes in the folder of its feature (Docs/CODEMAP.md); a new top folder needs a layer (Docs/STRUCTURE.md).");
+        foreach (var e in nEdges.Where(e => !lEdges.Contains(e.Key))) bad.Add("NEW WRONG-WAY LINK: " + e.Key + " (" + string.Join("; ", e.Value.Take(4)) + (e.Value.Count > 4 ? "; ..." : "") + "). A folder uses only the layers below its own (Docs/STRUCTURE.md), and this link goes up or sideways. Pass the value in from the caller, or move the shared piece down a layer.");
+        foreach (var h in nHub)
+        {
+            if (!lHub.TryGetValue(h.Key, out var was)) { bad.Add("TYPE SPREAD OVER FOLDERS: " + h.Key + " now has parts in " + h.Value[0] + " folders. Keep a type's files in one folder."); continue; }
+            if (h.Value[0] > was[0]) bad.Add("HUB GREW: " + h.Key + " has parts in " + h.Value[0] + " folders (locked at " + was[0] + ").");
+            if (h.Value[1] > was[1]) bad.Add("HUB GREW: " + h.Key + " has " + h.Value[1] + " files (locked at " + was[1] + "). A new feature is its own class in its own file, not a new part of " + h.Key + ".");
+            if (h.Value[2] > was[2]) bad.Add("HUB GREW: " + h.Key + " has " + h.Value[2] + " fields (locked at " + was[2] + "). Keep new state in the feature's own class, and let " + h.Key + " hold one reference to it.");
+            if (h.Value[0] < was[0] || h.Value[1] < was[1] || h.Value[2] < was[2]) better.Add(h.Key + ": " + was[0] + "/" + was[1] + "/" + was[2] + " -> " + h.Value[0] + "/" + h.Value[1] + "/" + h.Value[2] + " folders/files/fields");
+        }
+        foreach (var u in nHubUsers.Where(u => !lHubUsers.Contains(u))) bad.Add("NEW USE OF A HUB: " + u.Split(' ')[1] + " now uses " + u.Split(' ')[0] + ". A feature does not reach back into " + u.Split(' ')[0] + "; " + u.Split(' ')[0] + " passes it what it needs.");
+        foreach (var f in nLines.Where(f => f.Value > Cap && !lData.Contains(f.Key)))
+        {
+            if (!lBig.TryGetValue(f.Key, out int max)) bad.Add("NEW BIG FILE: " + f.Key + " has " + f.Value + " lines (a file stays under " + Cap + "). Split it along its classes or its jobs.");
+            else if (f.Value > max) bad.Add("BIG FILE GREW: " + f.Key + " has " + f.Value + " lines (held at " + max + "). Put the new code in a file of its own, or first move a part out.");
+            else if (Ceil(f.Value) < max) better.Add(f.Key + ": " + f.Value + " lines (held at " + max + ")");
+        }
+        if (lStaticCount >= 0 && nStatics.Count > lStaticCount) bad.Add("MORE SHARED STATICS: " + nStatics.Count + " changeable public statics (locked at " + lStaticCount + "). New: " + string.Join(", ", nStatics.Where(x => !lStatics.Contains(x)).Take(8)) + ". Make it private or readonly, or keep it in the feature's own object.");
+        if (lStaticCount < 0) bad.Add("NO LOCK: " + lockPath + " has no state yet.");
+        foreach (var e in lEdges.Where(e => !nEdges.ContainsKey(e))) better.Add("link gone: " + e);
+        foreach (var u in lHubUsers.Where(u => !nHubUsers.Contains(u))) better.Add("hub use gone: " + u);
+        foreach (var f in lBig.Keys.Where(f => !nLines.TryGetValue(f, out int n) || n <= Cap)) better.Add("no longer a big file: " + f);
+        if (lStaticCount > nStatics.Count) better.Add("shared statics: " + lStaticCount + " -> " + nStatics.Count);
+
+        if (relock || tighten)
+        {
+            if (tighten && bad.Count > 0) { foreach (var b in bad) Console.WriteLine(b); Console.WriteLine("structure: --tighten refused, " + bad.Count + " thing(s) are worse than the lock"); return 1; }
+            var sb = new StringBuilder();
+            foreach (var h in header) sb.Append(h).Append('\n');
+            foreach (var f in lData) sb.Append("data ").Append(f).Append('\n');
+            foreach (var g in layer.GroupBy(x => x.Value).OrderBy(g => g.Key)) sb.Append("layer ").Append(g.Key).Append(' ').Append(string.Join(" ", g.Select(x => x.Key))).Append('\n');
+            foreach (var e in nEdges.Keys) sb.Append("edge ").Append(e).Append('\n');
+            foreach (var h in nHub) sb.Append("hub ").Append(h.Key).Append(" folders ").Append(h.Value[0]).Append(" files ").Append(h.Value[1]).Append(" fields ").Append(h.Value[2]).Append('\n');
+            foreach (var u in nHubUsers) sb.Append("hubuser ").Append(u).Append('\n');
+            foreach (var f in nLines.Where(f => f.Value > Cap && !lData.Contains(f.Key))) sb.Append("big ").Append(f.Key).Append(' ').Append(tighten && lBig.TryGetValue(f.Key, out int max) ? Math.Min(max, Ceil(f.Value)) : Ceil(f.Value)).Append('\n');
+            sb.Append("statics ").Append(nStatics.Count).Append('\n');
+            foreach (var x in nStatics) sb.Append("static ").Append(x).Append('\n');
+            File.WriteAllText(lockPath, sb.ToString());
+            Console.WriteLine("structure: lock written (" + (tighten ? "tightened" : "RELOCKED: say why in the commit message") + ")");
+            return 0;
+        }
+        foreach (var b in bad) Console.WriteLine(b);
+        if (bad.Count > 0) { Console.WriteLine("structure: FAIL, " + bad.Count + " thing(s) are worse than the lock. The rules and what to do: Docs/STRUCTURE.md"); return 1; }
+        if (better.Count > 0) Console.WriteLine("structure got better (" + string.Join("; ", better.Take(12)) + (better.Count > 12 ? "; ..." : "") + "): keep it with sh Tools/Guards/structure_lock.sh --tighten");
+        Console.WriteLine("structure: OK (" + nFolders.Count + " folders in " + layer.Values.Distinct().Count() + " layers, " + nEdges.Count + " old wrong-way links, " + nLines.Count(f => f.Value > Cap && !lData.Contains(f.Key)) + " files over " + Cap + " lines, " + nStatics.Count + " shared statics"
+            + string.Concat(nHub.Select(h => "; " + h.Key + " " + h.Value[1] + " files / " + h.Value[2] + " fields")) + "); nothing is worse than the lock");
+        return 0;
+    }
     var mdeps = new SortedDictionary<string, SortedDictionary<string, List<string>>>(StringComparer.Ordinal);
     foreach (var kv in edges)
         foreach (var fm in Mods(kv.Key))
@@ -396,5 +552,111 @@ if (mode == "keys")
     foreach (var k in listed) if (!found.ContainsKey(k)) { bad++; Console.WriteLine("LISTED BUT NOT IN THE CODE: \"" + k + "\". Removed on purpose? Then take its row out of " + doc + "."); }
     Console.WriteLine(bad == 0 ? "save keys OK: " + found.Count + " keys, all listed in " + Path.GetFileName(doc) : bad + " save key problem(s)");
     return bad == 0 ? 0 : 1;
+}
+if (mode == "split")
+{
+    // Moves named members (methods, nested types, properties with bodies) of a top-level type out of its file into new
+    // "partial" files, text for text, so that the compiled code stays identical (prove it with ildiff). Fields, constants,
+    // auto properties and constructors are refused: their order in the type follows the file order, and the order of
+    // static initialisers with it. Plan file (paths relative to the Scripts dir; "#" starts a comment):
+    //   file World/RealWorld.cs
+    //   type RealWorld
+    //   World/RealWorldRoads.cs: Roads Ribbon AddRibbonPair | what the new file holds (its header comment)
+    // A name moves every member of that name (overloads). A name that is not there, or cannot move, stops the run:
+    // nothing is written unless the whole plan is clean.
+    string root = args[1]; bool dry = args.Contains("--dry");
+    var po = new CSharpParseOptions(LanguageVersion.CSharp9, preprocessorSymbols: defineSets[0]);
+    var writes = new SortedDictionary<string, string>(StringComparer.Ordinal); var problems = new List<string>(); var report = new List<string>();
+    string srcRel = null, typeName = null; var targets = new List<(string file, string[] names, string about)>();
+    void Flush()
+    {
+        if (srcRel == null) return;
+        if (typeName == null || targets.Count == 0) { problems.Add(srcRel + ": the plan needs a 'type' line and at least one target"); return; }
+        string path = Path.Combine(root, srcRel);
+        if (!File.Exists(path)) { problems.Add("no file " + srcRel); return; }
+        string text = writes.TryGetValue(srcRel, out var pending) ? pending : File.ReadAllText(path);   // a second block on the same file goes on from the first
+        var cu = CSharpSyntaxTree.ParseText(text, po, srcRel).GetCompilationUnitRoot();
+        bool top = typeName == "*";                               // "type *": move whole top-level types of the file (no wrapper in the new file)
+        var tds = cu.Members.OfType<Microsoft.CodeAnalysis.CSharp.Syntax.TypeDeclarationSyntax>().Where(t => t.Identifier.Text == typeName).ToList();
+        if (!top && tds.Count != 1) { problems.Add(srcRel + ": expected one top-level type " + typeName + " outside any namespace, found " + tds.Count); return; }
+        var td = top ? null : tds[0];
+        var members = top ? cu.Members : td.Members;
+        if (cu.ContainsDiagnostics && cu.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error)) { problems.Add(srcRel + ": does not parse"); return; }
+        // #if depth at a position: a member inside a conditional block must stay where it is
+        var dirs = cu.DescendantTrivia(descendIntoTrivia: true).Where(t => t.IsDirective).ToList();
+        int Depth(int pos) => dirs.Where(d => d.SpanStart < pos).Sum(d => d.IsKind(SyntaxKind.IfDirectiveTrivia) || d.IsKind(SyntaxKind.RegionDirectiveTrivia) ? 1 : d.IsKind(SyntaxKind.EndIfDirectiveTrivia) || d.IsKind(SyntaxKind.EndRegionDirectiveTrivia) ? -1 : 0);
+        string NameOf(Microsoft.CodeAnalysis.CSharp.Syntax.MemberDeclarationSyntax m) => m switch
+        {
+            Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax x => x.Identifier.Text,
+            Microsoft.CodeAnalysis.CSharp.Syntax.BaseTypeDeclarationSyntax x => x.Identifier.Text,
+            Microsoft.CodeAnalysis.CSharp.Syntax.DelegateDeclarationSyntax x => x.Identifier.Text,
+            Microsoft.CodeAnalysis.CSharp.Syntax.PropertyDeclarationSyntax x => x.Identifier.Text,
+            Microsoft.CodeAnalysis.CSharp.Syntax.FieldDeclarationSyntax x => string.Join(",", x.Declaration.Variables.Select(v => v.Identifier.Text)),
+            _ => null
+        };
+        string WhyNot(Microsoft.CodeAnalysis.CSharp.Syntax.MemberDeclarationSyntax m)
+        {
+            if (m is Microsoft.CodeAnalysis.CSharp.Syntax.PropertyDeclarationSyntax pr)
+            {
+                if (pr.Initializer != null) return "a property with an initialiser";
+                if (pr.AccessorList != null && pr.AccessorList.Accessors.Any(a => a.Body == null && a.ExpressionBody == null)) return "an auto property (it has a hidden field)";
+            }
+            else if (!(m is Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax || m is Microsoft.CodeAnalysis.CSharp.Syntax.BaseTypeDeclarationSyntax || m is Microsoft.CodeAnalysis.CSharp.Syntax.DelegateDeclarationSyntax)) return "a " + m.Kind() + " (only methods, nested types and properties with bodies move)";
+            if (m.GetLeadingTrivia().Any(t => t.IsDirective) || m.GetTrailingTrivia().Any(t => t.IsDirective)) return "next to a # directive";
+            if (Depth(m.SpanStart) != 0) return "inside an #if or #region block";
+            return null;
+        }
+        var cuts = new List<(int start, int end)>(); var used = new HashSet<string>();
+        foreach (var (file, names, about) in targets)
+        {
+            if (File.Exists(Path.Combine(root, file)) || writes.ContainsKey(file)) { problems.Add(file + " is already there (run the plan on a tree that is not split yet)"); continue; }
+            var body = new StringBuilder(); int moved = 0, movedLines = 0;
+            foreach (var n in names) if (!used.Add(n)) problems.Add(srcRel + ": " + n + " is listed twice");
+            foreach (var n in names) if (!members.Any(m => NameOf(m) == n)) problems.Add(srcRel + ": no member " + n + " in " + typeName + " (the plan is out of date)");
+            foreach (var m in members)
+            {
+                string n = NameOf(m); if (n == null || !names.Contains(n)) continue;
+                string why = WhyNot(m); if (why != null) { problems.Add(srcRel + ": " + n + " cannot move: it is " + why); continue; }
+                body.Append(text, m.FullSpan.Start, m.FullSpan.Length); cuts.Add((m.FullSpan.Start, m.FullSpan.End)); moved++;
+                movedLines += text.Substring(m.FullSpan.Start, m.FullSpan.Length).Count(ch => ch == '\n');
+            }
+            string nl = text.Contains("\r\n") ? "\r\n" : "\n";
+            var sb = new StringBuilder();
+            sb.Append("// ").Append(Path.GetFileName(file)).Append(" — ").Append(about.Length > 0 ? about + " " : "").Append(top ? "Moved" : "Part of " + typeName + " (partial class), moved").Append(" out of ").Append(Path.GetFileName(srcRel)).Append(" as it was: no code changed (structure step 2, Docs/STRUCTURE.md).").Append(nl);
+            foreach (var u in cu.Usings) sb.Append(u.ToString().Trim()).Append(nl);
+            sb.Append(nl);
+            if (!top)
+            {
+                string mods = string.Join(" ", td.Modifiers.Select(x => x.Text).Where(x => x != "partial"));
+                sb.Append(mods).Append(mods.Length > 0 ? " " : "").Append("partial ").Append(td.Keyword.Text).Append(' ').Append(td.Identifier.Text).Append(td.TypeParameterList?.ToString() ?? "").Append(nl).Append('{').Append(nl);
+            }
+            string b = body.ToString().TrimStart('\r', '\n');
+            sb.Append(b); if (!b.EndsWith("\n")) sb.Append(nl);
+            if (!top) sb.Append('}').Append(nl);
+            writes[file] = sb.ToString();
+            report.Add("  " + file + ": " + moved + " members, " + movedLines + " lines");
+        }
+        // the source without the moved members, and "partial" on the type
+        var src = new StringBuilder(text);
+        foreach (var c in cuts.OrderByDescending(c => c.start)) src.Remove(c.start, c.end - c.start);
+        if (!top && !td.Modifiers.Any(x => x.Text == "partial")) src.Insert(td.Keyword.SpanStart, "partial ");
+        writes[srcRel] = src.ToString();
+        report.Add("  " + srcRel + ": " + text.Count(ch => ch == '\n') + " -> " + src.ToString().Count(ch => ch == '\n') + " lines");
+    }
+    foreach (var raw in File.ReadAllLines(args[2]))
+    {
+        var l = raw.Split('#')[0].Trim(); if (l.Length == 0) continue;
+        string about = ""; int bar = l.IndexOf('|'); if (bar >= 0) { about = l.Substring(bar + 1).Trim(); l = l.Substring(0, bar).Trim(); }
+        if (l.StartsWith("file ")) { Flush(); srcRel = l.Substring(5).Trim(); typeName = null; targets = new List<(string, string[], string)>(); }
+        else if (l.StartsWith("type ")) typeName = l.Substring(5).Trim();
+        else if (l.Contains(':')) { int i = l.IndexOf(':'); targets.Add((l.Substring(0, i).Trim(), l.Substring(i + 1).Split(new[] { ' ', '\t', ',' }, StringSplitOptions.RemoveEmptyEntries), about)); }
+        else { Console.WriteLine("split: cannot read this plan line: " + l); return 2; }
+    }
+    Flush();
+    if (problems.Count > 0) { foreach (var x in problems) Console.WriteLine(x); Console.WriteLine("split: stopped, nothing written (" + problems.Count + " problem(s))"); return 1; }
+    foreach (var x in report) Console.WriteLine(x);
+    if (!dry) foreach (var w in writes) File.WriteAllText(Path.Combine(root, w.Key), w.Value);
+    Console.WriteLine(dry ? "split: plan is clean (dry run, nothing written)" : "split: done, " + writes.Count + " files written. Now prove it: ildiff must print IL IDENTICAL");
+    return 0;
 }
 Console.WriteLine("unknown mode"); return 2;

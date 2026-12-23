@@ -61,6 +61,20 @@ jobs:
       - run: sh Tools/Guards/physics_lock.sh
       - run: sh Tools/Guards/low_no_particles.sh
       - run: sh Tools/Guards/one_running_order.sh
+      # Checks that were run by hand until Dec 23 (structure reviews, Dec 18 and Dec 23; Adi: "make it structured"):
+      # the full compile (type errors the syntax check cannot see, ~20 s) and the save-key registry (Docs/SAVE-KEYS.md)
+      - run: cd Tools/CompileCheck && dotnet run -c Release
+      - run: cd Tools/CompileCheck && dotnet run -c Release -- keys ../../Assets/Scripts
+      # the physics calibration is identical to its locked copy (CLAUDE.md hard rule 1), ~10 s
+      - run: sh Tools/Guards/calibration.sh
+      # circuits keep their place in Circuits.All (the AI tuning, saved settings and online rooms find them by it)
+      - run: sh Tools/Guards/circuit_order.sh
+      # the structure lock (Adi, Dec 23: the Dec 5 tidy-up slipped back): fails when the code's structure gets worse than
+      # Tools/Guards/structure.lock (a wrong-way link between folders, a file over 1000 lines, GameManager growing,
+      # more shared statics). Rules: Docs/STRUCTURE.md
+      - run: sh Tools/Guards/structure_lock.sh
+      # the online account code's own checks (no server here: its JSON reader and name rules)
+      - run: cd Tools/NetCheck && dotnet run -c Release
 
   build:
     name: Build ${{ matrix.targetPlatform }}
@@ -204,13 +218,51 @@ jobs:
           path: lowend/*.log
           retention-days: 7
 
+  # Shader errors do not fail a Unity build, so a broken shader could reach "latest" unseen (until Dec 23 every lane
+  # searched the build logs by hand). This reads the two build jobs' logs and fails on a shader or C# error line.
+  buildlog:
+    name: Search the build logs
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # one line per build job: "<id> <Android|WebGL>" (no spaces in the name: the loop below reads two words)
+          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" --jq '.jobs[] | select(.name == "Build Android" or .name == "Build WebGL") | "\(.id) \(.name | sub("Build "; ""))"' > jobs.txt
+          [ "$(grep -c . jobs.txt)" = "2" ] || { echo "FAIL: expected the two build jobs, found:"; cat jobs.txt; exit 1; }
+          fail=0
+          while read -r id name; do
+            # a finished job's log can take a moment to be served: try for up to ~2 minutes, the plain way and then with
+            # curl (the address answers with a redirect to the file)
+            for n in $(seq 1 8); do
+              gh api "repos/${{ github.repository }}/actions/jobs/$id/logs" > "$name.log" 2> "$name.err" < /dev/null && [ "$(wc -c < "$name.log")" -gt 50000 ] && break
+              code=$(curl -sS -L -o "$name.log" -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/${{ github.repository }}/actions/jobs/$id/logs" 2>> "$name.err" < /dev/null) || true
+              echo "curl: HTTP $code" >> "$name.err"
+              [ "$code" = "200" ] && [ "$(wc -c < "$name.log")" -gt 50000 ] && break
+              sleep 15
+            done
+            size=$(wc -c < "$name.log")
+            if [ "$size" -le 50000 ]; then
+              echo "FAIL: could not read the build log of $name ($size bytes): re-run this job. The last answers:"; tail -n 6 "$name.err" | cut -c1-300; head -c 300 "$name.log"; echo
+              fail=1; continue
+            fi
+            if grep -nE 'Shader error|Invalid Bytecode|error CS' "$name.log" > "$name.bad"; then
+              echo "FAIL: $name: $(wc -l < "$name.bad") shader / C# error line(s) in the build log:"; head -n 40 "$name.bad" | cut -c1-400; fail=1
+            else
+              echo "$name: no shader or C# error in the build log ($size bytes)"
+            fi
+          done < jobs.txt
+          exit $fail
+
   # stable download link: once the checks AND both builds pass, the files replace those on the "latest" release
   publish:
     name: Publish
-    needs: [reuse, check, build, smoke, lowend]
-    # built and verified here (smoke race + low-end check), or skipped because a tested build of this same commit, which
+    needs: [reuse, check, build, smoke, lowend, buildlog]
+    # built and verified here (smoke race + low-end check + build logs), or skipped because a tested build of this same commit, which
     # passed the same checks, is reused (the code checks run either way)
-    if: always() && needs.check.result == 'success' && ((needs.build.result == 'success' && needs.smoke.result == 'success' && needs.lowend.result == 'success') || (needs.build.result == 'skipped' && needs.reuse.outputs.run != ''))
+    if: always() && needs.check.result == 'success' && ((needs.build.result == 'success' && needs.smoke.result == 'success' && needs.lowend.result == 'success' && needs.buildlog.result == 'success') || (needs.build.result == 'skipped' && needs.reuse.outputs.run != ''))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

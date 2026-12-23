@@ -1,0 +1,15 @@
+circuit 0 test
+circuit 1 monaco
+circuit 2 spa
+circuit 3 monza
+circuit 4 silverstone
+circuit 5 suzuka
+circuit 6 austin
+circuit 7 budapest
+circuit 8 catalunya
+circuit 9 spielberg
+circuit 10 zandvoort
+AiTuning.Trained rows 11
+AiTuning.LowAero36 class 0 circuits 11
+AiTuning.LowAero36 class 1 circuits 11
+AiTuning.LowAero36 class 2 circuits 11
