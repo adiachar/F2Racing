@@ -348,6 +348,7 @@ public class Sky : MonoBehaviour
     static Vector3 hazeSun = new Vector3(0.5f, 0.7f, 0.5f); static bool hazeForest;
     static void PushHaze(Look k)
     {
+        hazeLook = k; haveHazeLook = true;
         float strength, sunW, height = 0.0035f;
         switch (tod)
         {
@@ -365,7 +366,8 @@ public class Sky : MonoBehaviour
         Shader.SetGlobalVector("_F2HazeCol", new Vector4(lin.r, lin.g, lin.b, 1f));
         // density 1/1100 m: ~5 % at 400 m, ~10 % at 1 km on top of the linear fog (which only starts at ~350 m), so the
         // layers between 200 m and the horizon (stands, tree lines, far woods) separate by their tone
-        Shader.SetGlobalVector("_F2HazeP", new Vector4(Soft(1.5f) * LookAir.y / 850f, height, strength, 0f)); // (1/1100 until Dec 19)
+        if (filmAir) strength = Mathf.Max(strength, 0.25f); // (a film at night still gets its air)
+        Shader.SetGlobalVector("_F2HazeP", new Vector4(Soft(1.5f) * LookAir.y / 850f * (filmAir ? FilmAirK : 1f), height, strength, 0f)); // (1/1100 until Dec 19)
     }
 
     // ---------------------------------------------------------------- the intro's map shot (PreRace.cs TourMap)
@@ -652,6 +654,12 @@ public class Sky : MonoBehaviour
     const float GlareHalfAngle = 0.45f;
 
     static readonly int HazeAltId = Shader.PropertyToID("_F2HazeAlt"); float hazeAlt = -999f;
+    // Story films (Adi, Dec 19: the people in the pit "feel very sharp"): while a film plays the haze is denser
+    // (FilmAirK x the density, the same shader and the same per-vertex work: zero cost), so the characters at 3-6 m take
+    // ~2-4 % of the haze colour and the garage behind them ~10-30 %, which softens them and separates the depth.
+    public static void ShotFilmAir(float k) { if (k >= 0f) FilmAirK = k; } // (DebugShots filmair=)
+    static float FilmAirK = 6.7f; static bool filmAir; static Look hazeLook; static bool haveHazeLook;
+    public static void FilmAir(bool on) { if (filmAir == on) return; filmAir = on; if (haveHazeLook) PushHaze(hazeLook); }
     void LateUpdate()
     {
         // until the probe has captured the sky, the cloud sphere stays round the probe

@@ -144,7 +144,7 @@ public partial class GameManager
             cam.enabled = true;
             FilmCarNow(); // the full car for the film (GameManagerPerf)
             var f = new StoryFilm(this, l, shot);
-            if (f.Valid) story = f; else f.Finish();
+            if (f.Valid) { story = f; Sky.FilmAir(true); } else f.Finish(); // (a soft, light air in the film: Sky.FilmAir)
         }
         catch (System.Exception e) { Debug.LogWarning("StoryFilm: " + e.Message); story = null; }
     }
@@ -153,6 +153,7 @@ public partial class GameManager
     {
         var s = story; story = null;
         if (s == null) return;
+        Sky.FilmAir(false);
         bool page = !s.Shot; int seen = s.Shown;
         s.Finish();
         if (page) StoryFilms.Done(seen > 0);

@@ -483,7 +483,8 @@ public class DebugShots : MonoBehaviour
         if (Get(q, "treecards", "1") == "0") EnvTex.NoTreeCards = true; // treecards=0: the painted tree cards, not the rendered ones (A/B)
         if (Get(q, "trim", "1") == "0") EnvTex.NoTrim = true; // trim=0: tree cards as full rectangles, not their trimmed outlines (A/B)
         { int sl; if (int.TryParse(Get(q, "lights", "-1"), out sl)) TracksideArt.ShotLights = sl; } // lights=N: N start light columns lit in the shot
-        if (Get(q, "forest", "1") == "0") RealWorld.OldForest = true; if (Get(q, "hills", "1") == "0") RealWorld.NoHillTrees = true; // forest=0: the real-map woods as before the natural stands; hills=0: no trees on a street circuit's far hills (A/B)
+        if (Get(q, "forest", "1") == "0") RealWorld.OldForest = true; if (Get(q, "hills", "1") == "0") RealWorld.NoHillTrees = true; RealWorld.ShotFar(Get(q, "farcopse", "1") != "0", Get(q, "farseen", "1") != "0", GetF(q, "farcap", 1f)); Sky.ShotFilmAir(GetF(q, "filmair", -1f)); // story films' near air (A/B: filmair=0) // far tree lines: copses in the open fields; only strips the lap sees (A/B) // forest=0: the real-map woods as before the natural stands; hills=0: no trees on a street circuit's far hills (A/B)
+        Trackside.ShotPicksOff(Get(q, "picks", "1") == "0" ? 31 : GetInt(q, "pickoff", 0)); // picks=0: no lap tower, control tower, sculpture, campers or underpass; pickoff=bits: some of them (A/B)
         if (Get(q, "fullcar", "0") == "1") GameManager.ShotFullCarHigh = true; // fullcar=1: High draws the full player car in the chase / far / TV views too, as before (A/B)
         if (Get(q, "ckeep", "1") == "0") CarModel.CockpitKeepOff = true; // ckeep=0: the cockpit view draws the whole plane-trimmed body, as before car_cockpit_keep (A/B)
         ShotsCanvas(Mathf.Clamp(GetInt(q, "w", 1280), 64, 8192), Mathf.Clamp(GetInt(q, "h", 720), 64, 8192));

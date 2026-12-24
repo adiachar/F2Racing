@@ -5,6 +5,8 @@ using UnityEngine;
 
 public static partial class RealWorld
 {
+    static readonly List<Vector3> hidV = new List<Vector3>(), hidN = new List<Vector3>(); static readonly List<Vector2> hidUv = new List<Vector2>(), hidUv2 = new List<Vector2>();
+    static readonly List<Color> hidCol = new List<Color>(); static readonly List<int> hidTri = new List<int>(); // (a hidden tree's cards, thrown away)
     // ---------------------------------------------------------------- trees (Environment's card atlas)
     struct TCand { public float x, z, h, pr, e; public byte src; } // src: 0 mapped, 1 woods, 2 other, 3 street bank, 4 young (a gap), 5 in front of the edge
     struct MPend { public float x, y, z, edge, sz; public Color lc; public int nc; }
@@ -205,15 +207,19 @@ public static partial class RealWorld
             int nc = d > TwoCardsFrom ? 2 : cards; // far trees: two cards (LOD by distance)
             if (woods && wCards > 0 && nc > wCards) nc = wCards; // (Style.woodsCards: rows of crowns overlap, a third card adds overdraw, not looks)
             int crownAt = -1, tvAt = -1;
-            if (d < 260f) { crownAt = crowns.Count; crowns.Add(new Vector3(x, z, Mathf.Clamp(3.6f * sz, 2.5f, 7f))); } // (the forest floor under it: FloorMask)
+            // (Dec 24) a tree standing where a trackside pick stands (Trackside.PickHides) is worked out as before, so the
+            // random stream and the tree budget stay as on main, and then left out: the other trees stay where they were
+            bool hid = Trackside.PickHides(x, z, street ? 3f : 7.5f);
+            if (!hid && d < 260f) { crownAt = crowns.Count; crowns.Add(new Vector3(x, z, Mathf.Clamp(3.6f * sz, 2.5f, 7f))); } // (the forest floor under it: FloorMask)
             if (mdl && tk == TreeKind.Broadleaf && t.src != 4 && !mantle) // (a model is full grown: young and mantle trees stay cards)
             {
                 float edge = TrackDist(x, z, ModelLib.Reach + wallLat + 1f) - wallLat;
-                if (edge < ModelLib.Reach) { pend.Add(new MPend { x = x, y = y, z = z, edge = edge, sz = sz, lc = lc, nc = nc }); TreeCount++; continue; }
+                if (edge < ModelLib.Reach) { if (!hid) pend.Add(new MPend { x = x, y = y, z = z, edge = edge, sz = sz, lc = lc, nc = nc }); TreeCount++; continue; }
             }
             // (map mode: the tree is painted, not built: its 3D cards are hidden there anyway, and Verdano's 40,000 ran
             // the WebGL heap out)
-            if (bake) { BakeCrown(null, new Vector3(x, y, z), tk, sz, lc); TreeCount++; continue; }
+            if (bake) { if (!hid) BakeCrown(null, new Vector3(x, y, z), tk, sz, lc); TreeCount++; continue; }
+            if (hid) { Environment.EmitTree(hidV, hidN, hidUv, hidUv2, hidCol, hidTri, new Vector3(x, y, z), tk, sz, lc, rnd, nc); hidV.Clear(); hidN.Clear(); hidUv.Clear(); hidUv2.Clear(); hidCol.Clear(); hidTri.Clear(); TreeCount++; continue; }
             var mb = Buf(STree, Block(x, z), 3 * Environment.CardVerts); int v0 = mb.v.Count;
             Environment.EmitTree(mb.v, mb.n, mb.uv, mb.uv2, mb.col, mb.tri, new Vector3(x, y, z), tk, sz, lc, rnd, nc);
             if (d < 150f && tk != TreeKind.Scrub) { tvAt = CardCrowns.Count; TvCrown(x, y, z, bh * sz, HalfW(tk, sz)); }
