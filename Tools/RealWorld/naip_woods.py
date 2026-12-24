@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """naip_woods.py - trace the real woods round a US circuit from USDA NAIP aerial photos (public domain).
 
-OpenStreetMap / Overture map only a few of the woods round the Circuit of the Americas: the live oak and cedar belts along
+OpenStreetMap / Overture map only a few of the woods round Red Hill: the live oak and cedar belts along
 every creek, the copses and the brushy pastures that make the land read dark green and tan from above were open grass in
 the game. NAIP (USDA Farm Service Agency, 0.6 m, red / green / blue / near infrared, public domain) shows every one of
 them: a tree canopy is green in the near infrared (NDVI) AND darker than the grass round it.
 
-  python3 -I Tools/RealWorld/naip_woods.py Austin            # writes Tools/RealWorld/extra/Austin_woods.geojson
-  python3 -I Tools/RealWorld/naip_woods.py Austin --preview  # also /tmp/<Name>_woods_overlay.jpg
+  python3 -I Tools/RealWorld/naip_woods.py Redhill            # writes Tools/RealWorld/extra/Redhill_woods.geojson
+  python3 -I Tools/RealWorld/naip_woods.py Redhill --preview  # also /tmp/<Name>_woods_overlay.jpg
 
 Steps: the circuit's terrain region (META georef of Assets/Resources/World/<Name>.bytes) -> lon / lat box -> NAIP
 ImageServer exportImage (bands 1-3 and 4, raw values, ~2 m pixels) -> canopy pixels (NDVI > 0.22 and brightness

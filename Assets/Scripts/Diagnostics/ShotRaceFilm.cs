@@ -16,7 +16,7 @@
 //   Smoke test (Tools/Shots/shoot.py --strict fails on any exception in the console): CLAUDE.md, "Before every push"
 //   tcoff   1 = the player's traction control off (slides on throttle)
 //   ck      counter-steer gain of the scripted driver (default 0.6; 0.4 = a visible slide, caught). Tune a shot first
-//           headless: Tools/FilmCheck (dotnet run -c Release -- monza 1900 7 0.97 0 "4.0:4.6:g:1", env CK / TCOFF)
+//           headless: Tools/FilmCheck (dotnet run -c Release -- parkside 1900 7 0.97 0 "4.0:4.6:g:1", env CK / TCOFF)
 //   rv      rivals placed by hand, ';' list of ahead:lat[:dkmh[:pace]] (m ahead of the player, negative = behind;
 //           lat = m left of the racing line; dkmh = their start speed minus ours; pace = their AI raw pace 0..1)
 //   kcam    s,lat,h: a fixed trackside camera at lap distance s, lat m left of the centreline, h m above the ground; it

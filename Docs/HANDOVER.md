@@ -47,7 +47,7 @@ The car physics took weeks to calibrate against real 2026 F1 data, and the owner
   - `brakes`: straight-line braking stability.
   - `corners <circuit>`: corner speeds vs real, `DF=0.6` env for downforce.
   - `tyres <circuit> <mult>` and `tyrefeel`: grip vs temperature, wear vs sliding.
-  - `bridge suzuka`.
+  - `bridge thunderhills`.
   - `kerbs`.
   - `race strat`, `race sc`, `vsc`.
   - `traffic scen|race|duel`.
@@ -101,7 +101,7 @@ The car physics took weeks to calibrate against real 2026 F1 data, and the owner
   - Shaders: never use `step()` or comparisons on `half` (they break on GLES3/Vulkan); use `float`.
 - **Screenshots from the WebGL build:**
   ```
-  python3 Tools/Shots/shoot.py --out /tmp/s --cam chase,cockpit,halo,tv --s 300,2500 --quality High [--track silverstone] [--w 1600 --h 720] --param hud=1 ...
+  python3 Tools/Shots/shoot.py --out /tmp/s --cam chase,cockpit,halo,tv --s 300,2500 --quality High [--track airfield] [--w 1600 --h 720] --param hud=1 ...
   ```
   - Useful params: `hud=1`, `side=3` (a rival alongside), `tilt=1`, `map=both|radar|full|off`, `twear=0.4`, `ttemp=60`, `pen=5 peng=1` (penalty ghost), `lookback=1`, `tyrepick=1`, `haloback=100`, `story=prologue t=4,15,22`, `post=…`, `intro=…`, `menu=home|driver`, `dr=…`, `autofill=0`.
   - Each run writes a `contact_sheet.png`. Post-race runs are slow, so use few frames.

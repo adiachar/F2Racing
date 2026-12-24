@@ -63,29 +63,29 @@ public static class Grade
     {
         switch (id)
         {
-            case "monaco":      // warm Mediterranean: golden light, rich colour, clean blue shadows off the sea
+            case "marina":      // warm Mediterranean: golden light, rich colour, clean blue shadows off the sea
                 return G(1.02f, 1.06f, 1.06f, V(1.05f, 1.00f, 0.93f), V(0.000f, 0.004f, 0.010f), V(0.03f, 0.01f, -0.02f), V(1.01f, 1.00f, 0.98f));
-            case "spa":         // Ardennes on a sunny day: fresh, green, neutral light
+            case "greenwood":         // Ardennes on a sunny day: fresh, green, neutral light
                 return G(1.00f, 1.00f, 1.03f, V(1.00f, 1.00f, 0.99f), V(0.002f, 0.004f, 0.004f), V(-0.01f, 0.03f, 0.00f), V(1.00f, 1.00f, 1.00f));
-            case "austin":      // Texas: hot, warm, bright
+            case "redhill":      // Texas: hot, warm, bright
                 return G(1.03f, 1.00f, 1.06f, V(1.06f, 1.00f, 0.91f), V(0.008f, 0.006f, 0.002f), V(0.02f, 0.01f, -0.03f), V(1.00f, 0.99f, 0.96f));
-            case "silverstone": // English summer sun: neutral, clean, green
+            case "airfield": // English summer sun: neutral, clean, green
                 return G(1.00f, 1.00f, 1.03f, V(1.02f, 1.00f, 0.97f), V(0.002f, 0.003f, 0.004f), V(0.00f, 0.01f, 0.00f), V(1.00f, 1.00f, 1.00f));
-            case "zandvoort":   // North Sea dunes: bright, airy, clean
+            case "sanddunes":   // North Sea dunes: bright, airy, clean
                 return G(1.04f, 1.04f, 1.03f, V(1.00f, 1.00f, 1.00f), V(0.004f, 0.006f, 0.010f), V(0.02f, 0.02f, 0.02f), V(1.00f, 1.00f, 1.01f));
-            case "monza":       // Po valley summer: the warmth comes from the sun (Sky.SunAt), the grade only white-balances it.
+            case "parkside":       // Po valley summer: the warmth comes from the sun (Sky.SunAt), the grade only white-balances it.
                 // The bake's sunlit asphalt is warm (linear R/B ~1.17), so the tint leans a little cool (green stays in
                 // the middle: never magenta) and a mid-tone lift (gamma) brightens the road without clipping the white
                 // car: asphalt ~143,140,140 neutral (was 139,129,126), white car ~245,245,248 (was 245,235,239 pink).
                 // RR3 reference: docs/reference/rr3-colour-targets.md
                 return G(1.36f, 0.85f, 1.02f, V(0.97f, 1.00f, 1.07f), V(0.004f, 0.004f, 0.004f), V(0.07f, 0.07f, 0.07f), V(1.00f, 1.00f, 1.00f));
-            case "suzuka":      // crisp, vivid greens
+            case "thunderhills":      // crisp, vivid greens
                 return G(1.00f, 1.06f, 1.05f, V(1.01f, 1.00f, 0.98f), V(0.002f, 0.004f, 0.008f), V(0.00f, 0.03f, 0.00f), V(1.00f, 1.00f, 1.00f));
-            case "budapest":    // summer heat: warm
+            case "goldvalley":    // summer heat: warm
                 return G(1.02f, 1.02f, 1.04f, V(1.05f, 1.00f, 0.92f), V(0.006f, 0.005f, 0.002f), V(0.02f, 0.01f, -0.02f), V(1.00f, 0.99f, 0.97f));
-            case "catalunya":   // clear Mediterranean: warm, saturated, punchy
+            case "redsun":   // clear Mediterranean: warm, saturated, punchy
                 return G(1.02f, 1.06f, 1.06f, V(1.04f, 1.00f, 0.94f), V(0.002f, 0.004f, 0.008f), V(0.02f, 0.01f, -0.01f), V(1.01f, 1.00f, 0.98f));
-            case "spielberg":   // Alps: clean air, high contrast
+            case "alpinering":   // Alps: clean air, high contrast
                 return G(1.02f, 1.06f, 1.07f, V(1.00f, 1.00f, 1.00f), V(0.000f, 0.003f, 0.008f), V(0.00f, 0.02f, 0.02f), V(1.00f, 1.00f, 1.01f));
             default:            // sunny, a touch warm
                 return G(1.00f, 1.02f, 1.04f, V(1.03f, 1.00f, 0.96f), V(0.002f, 0.003f, 0.005f), V(0.00f, 0.00f, 0.00f), V(1.00f, 1.00f, 1.00f));

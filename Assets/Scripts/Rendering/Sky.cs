@@ -52,43 +52,43 @@ public class Sky : MonoBehaviour
         else if (d != null) k.cover = 0.22f + 0.25f * (float)d.forest;
         switch (id)
         {
-            case "monaco": // Riviera: deep blue, a few fair-weather clouds
+            case "marina": // Riviera: deep blue, a few fair-weather clouds
                 k.cover = 0.22f; k.haze = 0.7f; k.tint = new Color(0.36f, 0.52f, 0.82f); k.atmosphere = 0.85f; k.exposure = 2.1f;
                 break;
-            case "spa": // Ardennes on a good day: big cumulus over the forest, fresh air
+            case "greenwood": // Ardennes on a good day: big cumulus over the forest, fresh air
                 k.cover = 0.5f; k.haze = 0.8f; k.deck = 0.18f; k.tint = new Color(0.42f, 0.55f, 0.78f); k.atmosphere = 1.0f; k.exposure = 1.85f;
                 k.fog = new Color(0.66f, 0.76f, 0.84f); k.fogStart = 300; k.fogEnd = 1650;
                 break;
-            case "silverstone": // English summer on an open plateau: sunshine and fair-weather cumulus
+            case "airfield": // English summer on an open plateau: sunshine and fair-weather cumulus
                 k.cover = 0.46f; k.deck = 0.19f; k.tint = new Color(0.42f, 0.55f, 0.79f); k.atmosphere = 1.0f; k.exposure = 1.9f;
                 k.fog = new Color(0.68f, 0.77f, 0.88f); k.fogStart = 380; k.fogEnd = 1800;
                 break;
-            case "monza": // Po valley: warm, a little hazy, clear
+            case "parkside": // Po valley: warm, a little hazy, clear
                 // pale, hazy Po-valley blue (RR3 skies are soft): ~125,177,243 at 45 degrees towards the sun's side
                 // (was 95,139,245), paler towards the horizon
                 k.cover = 0.25f; k.haze = 0.85f; k.tint = new Color(0.38f, 0.54f, 0.64f); k.atmosphere = 1.2f; k.exposure = 1.6f;
                 k.fog = new Color(0.70f, 0.80f, 0.90f); k.fogStart = 340; k.fogEnd = 1750; // hazy blue-grey (~148,165,178 on screen)
                 break;
-            case "suzuka":
+            case "thunderhills":
                 k.cover = 0.38f; k.fog = new Color(0.68f, 0.78f, 0.90f);
                 break;
-            case "austin": // Texas: hot, nearly cloudless, a little dust low down
+            case "redhill": // Texas: hot, nearly cloudless, a little dust low down
                 k.cover = 0.15f; k.tint = new Color(0.42f, 0.55f, 0.80f); k.exposure = 2.05f;
                 k.fog = new Color(0.74f, 0.80f, 0.88f); k.fogStart = 400; k.fogEnd = 1900;
                 break;
-            case "budapest": // summer heat
+            case "goldvalley": // summer heat
                 k.cover = 0.22f; k.haze = 0.85f; k.exposure = 2.0f;
                 k.fog = new Color(0.73f, 0.79f, 0.88f); k.fogStart = 360; k.fogEnd = 1800;
                 break;
-            case "catalunya": // Mediterranean: clear and blue
+            case "redsun": // Mediterranean: clear and blue
                 k.cover = 0.18f; k.haze = 0.8f; k.tint = new Color(0.36f, 0.52f, 0.82f); k.atmosphere = 0.85f; k.exposure = 2.1f;
                 k.fog = new Color(0.70f, 0.79f, 0.90f); k.fogStart = 400; k.fogEnd = 1850;
                 break;
-            case "spielberg": // Alps: clear air, big fair-weather cumulus
+            case "alpinering": // Alps: clear air, big fair-weather cumulus
                 k.cover = 0.42f; k.haze = 0.65f; k.deck = 0.17f; k.tint = new Color(0.38f, 0.53f, 0.82f); k.atmosphere = 0.85f; k.exposure = 2.05f;
                 k.fog = new Color(0.66f, 0.78f, 0.92f); k.fogStart = 480; k.fogEnd = 2100;
                 break;
-            case "zandvoort": // North Sea dunes: windy, broken cloud, bright
+            case "sanddunes": // North Sea dunes: windy, broken cloud, bright
                 k.cover = 0.38f; k.wind = 2.0f; k.haze = 0.8f; k.tint = new Color(0.40f, 0.54f, 0.80f); k.exposure = 2.0f;
                 k.fog = new Color(0.70f, 0.80f, 0.90f); k.fogStart = 380; k.fogEnd = 1800;
                 break;
@@ -372,7 +372,7 @@ public class Sky : MonoBehaviour
     // Adi, Dec 20: "slightly less haze" on the top-down shot of the whole lap, so more of the map shows; every other shot
     // as it was. From 1-3 km up the veil over the map is the linear fog (Grade.cginc F2Haze keeps 40 % of it from the
     // air); the haze layer is already gone there (its height falloff: density x0.5 or no haze at all changed nothing
-    // measurable, Monza). So the fog is pushed out x MapAirFog while that shot is on screen and put back exactly the frame
+    // measurable, Parkside). So the fog is pushed out x MapAirFog while that shot is on screen and put back exactly the frame
     // it ends (the unscaled values are kept, so a weather step in between keeps both right). Two calls a race, nothing per
     // frame, no shader change; at 1 it is today's fog to the bit. The reaches RealWorld reads from fogEndDistance once at
     // load are not touched, and the shot has no horizon (pitch 58-64 deg): nothing new comes into view, it is only clearer.

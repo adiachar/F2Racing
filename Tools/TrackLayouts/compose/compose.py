@@ -117,8 +117,8 @@ def self_clear(x, y, gap=220.0, step=4):
             d = np.hypot(*(P[i] - P[j])); best = min(best, d)
     return best
 
-def random_plan(rng, Lt, exclude, direction, nmain=(550, 900), allow_monaco=False):
-    pool = [p for p in PIECES if p['track'] not in exclude and p['length'] <= 520 and abs(p['angle']) <= 215 and (allow_monaco or p['track'] != 'monaco')]
+def random_plan(rng, Lt, exclude, direction, nmain=(550, 900), allow_marina=False):
+    pool = [p for p in PIECES if p['track'] not in exclude and p['length'] <= 520 and abs(p['angle']) <= 215 and (allow_marina or p['track'] != 'marina')]
     main = rng.uniform(*nmain)
     segs = [('S', main, main * 0.85, main * 1.15)]
     total = main; chosen = []
@@ -215,11 +215,11 @@ def inventory(cid):
         _INV[cid] = (own, sorted(sts, reverse=True))
     return _INV[cid]
 
-def guided_plan(rng, cid, Lt, direction, allow_monaco=False, shuffle=1.0):
+def guided_plan(rng, cid, Lt, direction, allow_marina=False, shuffle=1.0):
     """Swap every corner of the original for a similar corner from another track, in a new order, with the
     original's straights shuffled between them: same character and length, different shape."""
     own, sts = inventory(cid)
-    pool = [p for p in PIECES if p['track'] != cid and p['length'] <= 560 and (allow_monaco or p['track'] != 'monaco')]
+    pool = [p for p in PIECES if p['track'] != cid and p['length'] <= 560 and (allow_marina or p['track'] != 'marina')]
     chosen = []; used = set(); per = {}
     own2 = []
     for q in own:          # a long, many-apex sequence is matched as two halves

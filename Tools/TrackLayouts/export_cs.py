@@ -14,10 +14,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(REPO, "Assets", "Scripts", "Physics", "TrackDataOriginal.cs")
 # id: (C# name, timing line m after row 0, half width m)
-START = {"zandvoort": ("Duinwind", 150.0, 6.0),
-         "spa": ("Sylvane", 200.0, 6.0), "monza": ("Verdano", 200.0, 6.0), "silverstone": ("Wexmoor", 200.0, 6.5),
-         "suzuka": ("Kaminari", 200.0, 6.0), "austin": ("Bluestem", 200.0, 6.5), "budapest": ("Arany", 200.0, 6.0),
-         "catalunya": ("SolRoig", 200.0, 6.0), "spielberg": ("Edelgrat", 200.0, 5.5)}
+START = {"sanddunes": ("Duinwind", 150.0, 6.0),
+         "greenwood": ("Sylvane", 200.0, 6.0), "parkside": ("Verdano", 200.0, 6.0), "airfield": ("Wexmoor", 200.0, 6.5),
+         "thunderhills": ("Kaminari", 200.0, 6.0), "redhill": ("Bluestem", 200.0, 6.5), "goldvalley": ("Arany", 200.0, 6.0),
+         "redsun": ("SolRoig", 200.0, 6.0), "alpinering": ("Edelgrat", 200.0, 5.5)}
 
 def load(cid):
     p = os.path.join(HERE, "layouts", cid + ".csv")

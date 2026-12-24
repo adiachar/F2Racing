@@ -816,7 +816,7 @@ if (args.Length > 0 && args[0] == "wetsets")
     // 3 laps per tyre set and weather with the game's tyre rules (TyreRules.Strong) and the game's wet grip
     // (Weather.TrackFactor on the racing line and Weather.Aqua; the same numbers here, WETTAB= to try others):
     // third lap, the tyres' temperature and what the temperature leaves of the grip, graining.
-    string id = Environment.GetEnvironmentVariable("CIRCUIT") ?? "monza";
+    string id = Environment.GetEnvironmentVariable("CIRCUIT") ?? "parkside";
     double[,] tab = { { 1.00, 0.78, 0.86, 0.62 }, { 0.88, 0.84, 0.88, 0.72 }, { 0.78, 0.78, 0.79, 0.77 } };
     if (Environment.GetEnvironmentVariable("WETTAB") is string wt) { var q = wt.Split(',').Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray(); for (int k = 0; k < 12; k++) tab[k / 4, k % 4] = q[k]; }
     double[] from = { 130 / 3.6, 200 / 3.6, 290 / 3.6 };
@@ -866,7 +866,7 @@ if (args.Length > 0 && args[0] == "tyreheat")
     // temperature leaves of the grip on the last lap (1 = in the window). HEATK=<class 0>,<1>,<2> scales the heat.
     bool strong0 = TyreRules.Strong; TyreRules.Strong = true;
     double[] hk = (Environment.GetEnvironmentVariable("HEATK") ?? "x").Split(',').Select(x => double.TryParse(x, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : double.NaN).ToArray();
-    string[] ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monza,suzuka,budapest,monaco").Split(',');
+    string[] ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "parkside,thunderhills,goldvalley,marina").Split(',');
     foreach (int cls in (Environment.GetEnvironmentVariable("CLS") ?? "0,1,2").Split(',').Select(int.Parse))
     foreach (int set in new[] { 0, 1, 2 })
     {
@@ -904,7 +904,7 @@ if (args.Length > 0 && args[0] == "stints")
     if (Environment.GetEnvironmentVariable("HS") is string hs) { var v = hs.Split(','); for (int k = 0; k < v.Length; k++) TyreRules.HeatShare[k] = double.Parse(v[k], inv); }
     if (Environment.GetEnvironmentVariable("HC") is string hcs) TyreRules.HeatCapK = double.Parse(hcs, inv);
     int laps = int.Parse(Environment.GetEnvironmentVariable("LAPS") ?? "15"); int wx = int.Parse(Environment.GetEnvironmentVariable("WET") ?? "0");
-    string[] ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monza,suzuka").Split(',');
+    string[] ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "parkside,thunderhills").Split(',');
     foreach (string id in ids)
     {
         var def = FormulaSim.Circuits.All.First(d => d.id == id); int ci = Array.IndexOf(FormulaSim.Circuits.All, def); var t = def.Build(); int N = t.N;
@@ -944,7 +944,7 @@ if (args.Length > 0 && args[0] == "deadtyre")
 {
     // Adi, Dec 17: a tyre worn to the cords fails (CarConfig.deadPunctDist). Parkside, damage on, both axles at wear 1:
     // metres to the first puncture over 12 seeds, and which tyre went; with wear 0.97 none in 10 km.
-    var def = FormulaSim.Circuits.All.First(d => d.id == "monza"); int ci = Array.IndexOf(FormulaSim.Circuits.All, def); var t = def.Build(); int N = t.N;
+    var def = FormulaSim.Circuits.All.First(d => d.id == "parkside"); int ci = Array.IndexOf(FormulaSim.Circuits.All, def); var t = def.Build(); int N = t.N;
     foreach (double w0 in new[] { 1.0, 0.97 })
     {
         var parts = new List<string>();
@@ -1109,7 +1109,7 @@ if (args.Length > 0 && args[0] == "easydrive")
     if (Environment.GetEnvironmentVariable("CSFROM") is string csf) PlayerSteer.CsFrom = double.Parse(csf, CultureInfo.InvariantCulture);
     if (Environment.GetEnvironmentVariable("YAW0") is string yw0) PlayerSteer.YawFrom = double.Parse(yw0, CultureInfo.InvariantCulture); if (Environment.GetEnvironmentVariable("YAWK") is string ywk) PlayerSteer.YawGain = double.Parse(ywk, CultureInfo.InvariantCulture); // CSNEW=0: the countersteer as before Dec 22
     bool useGrip = Environment.GetEnvironmentVariable("GRIP") != "0", useBrake = Environment.GetEnvironmentVariable("BRAKE") != "0";
-    string[] ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monza,suzuka,monaco,hungaroring,spa").Split(',');
+    string[] ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "parkside,thunderhills,marina,hungaroring,greenwood").Split(',');
     foreach (int cls in (Environment.GetEnvironmentVariable("CLS") ?? "0,1,2").Split(',').Select(int.Parse))
     foreach (string id in ids)
     {
@@ -1233,7 +1233,7 @@ if (args.Length > 0 && args[0] == "gridlaps")
     // every grid driver's driven lap at one rival level (LEVEL, default Easy 0.78), slowest last (Adi, Dec 19: Easy's top two)
     double df = double.Parse(Environment.GetEnvironmentVariable("LEVEL") ?? "0.78", CultureInfo.InvariantCulture);
     foreach (int cls in (Environment.GetEnvironmentVariable("CLS") ?? "2").Split(',').Select(int.Parse))
-    foreach (string id in (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monza,suzuka,spa").Split(','))
+    foreach (string id in (Environment.GetEnvironmentVariable("CIRCUITS") ?? "parkside,thunderhills,greenwood").Split(','))
     {
         var def = FormulaSim.Circuits.All.FirstOrDefault(d => d.id == id); if (def == null) continue;
         var t = def.Build(); int ci = Array.IndexOf(FormulaSim.Circuits.All, def);
@@ -1253,7 +1253,7 @@ if (args.Length > 0 && args[0] == "easyrivals")
     // rival levels in DIFFS (GameManager.DiffScale; Easy was 0.82), as a share of the ideal lap, against easydrive's
     // gas-only easy player (about 1.12-1.13 x ideal). Driven lap = QualiPace.ProfileLap x Ratio (one AI car alone).
     double[] diffs = (Environment.GetEnvironmentVariable("DIFFS") ?? "0.82,0.80,0.78").Split(',').Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray();
-    string[] ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monza,suzuka,spa").Split(',');
+    string[] ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "parkside,thunderhills,greenwood").Split(',');
     foreach (int cls in (Environment.GetEnvironmentVariable("CLS") ?? "0,2").Split(',').Select(int.Parse))
     foreach (string id in ids)
     {
@@ -2284,7 +2284,7 @@ if (args.Length > 0 && args[0] == "brakes")
     return;
 }
 
-// ---- bridge check: dotnet run -- bridge [circuit id, default suzuka] ----
+// ---- bridge check: dotnet run -- bridge [circuit id, default thunderhills] ----
 // Where the lap crosses itself (Thunder Hills' figure eight) the car's ground height (HeightField.SampleAlong: the car
 // model's height, the physics grade) must stay on the leg the car drives along: under the bridge the lower road, on
 // it the deck. (1) a scan of both legs through the crossing, every 0.5 m along and every metre across the road, at
@@ -2292,7 +2292,7 @@ if (args.Length > 0 && args[0] == "brakes")
 // with the wheel heights per tick through the crossing (both ways) and every jump of more than 0.3 m between ticks.
 if (args.Length > 0 && args[0] == "bridge")
 {
-    string id = args.Length > 1 ? args[1] : "suzuka";
+    string id = args.Length > 1 ? args[1] : "thunderhills";
     var def = FormulaSim.Circuits.All.First(d => d.id == id); var t = def.Build(); var hf = new HeightField(t);
     if (!hf.HasBridges) { Console.WriteLine($"{def.name}: no bridges"); return; }
     int N = t.N; var cfg = new CarConfig();
@@ -3160,12 +3160,12 @@ if (args.Length > 0 && args[0] == "corners")
     return;
 }
 
-// ---- fit corner shapes to real corner speeds: dotnet run -- fitgeo [circuit id, default monaco] ----
+// ---- fit corner shapes to real corner speeds: dotnet run -- fitgeo [circuit id, default marina] ----
 // For each corner in CircuitDef.realCorners {s, km/h [, reach m]} find the curvature window (Track.SmoothedCurvature)
 // that makes the ideal lap's minimum speed there match the real one; writes the table back into Circuit.cs.
 if (args.Length > 0 && args[0] == "fitgeo")
 {
-    string fid = args.Length > 1 ? args[1] : "monaco";
+    string fid = args.Length > 1 ? args[1] : "marina";
     var def = FormulaSim.Circuits.All.First(d => d.id == fid); var real = def.realCorners; int nc = real.GetLength(0);
     bool hasReach = real.GetLength(1) > 2; double sigMax = def.metric != null ? 120 : 24;
     var sig = new double[nc]; for (int c = 0; c < nc; c++) sig[c] = def.curveSigma;
@@ -3390,7 +3390,7 @@ if (args.Length > 1 && args[0] == "trace")
 // straight / speed at the brake point), peak braking g, peak brake temperatures, average tyre temperatures.
 if (args.Length > 0 && args[0] == "audit")
 {
-    var ids = args.Length > 1 ? args.Skip(1).ToArray() : new[] { "monaco", "spa", "monza" };
+    var ids = args.Length > 1 ? args.Skip(1).ToArray() : new[] { "marina", "greenwood", "parkside" };
     {   // no ABS from 200 km/h: which axle locks first as the brake balance moves forward
         var outp = new List<string>();
         for (double bb = 0.50; bb <= 0.645; bb += 0.02)
@@ -3457,7 +3457,7 @@ if (args.Length > 0 && args[0] == "audit")
 // front lock-up, an understeer scrub and a power slide, on flat ground (the friction-power wear of FormulaCar).
 if (args.Length > 0 && args[0] == "tyrefeel")
 {
-    string cid = args.Length > 1 ? args[1] : "suzuka";
+    string cid = args.Length > 1 ? args[1] : "thunderhills";
     int ti = Array.FindIndex(FormulaSim.Circuits.All, d => d.id == cid); var def = FormulaSim.Circuits.All[ti]; var t2 = def.Build();
     var line = RacingLine.Compute(t2, new CarConfig()); var hf = t2.h != null ? new HeightField(t2) : null;
     var ace = new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 };
@@ -3571,7 +3571,7 @@ if (args.Length > 0 && args[0] == "tyrefeel")
 if (args.Length > 0 && args[0] == "tyres")
 {
     var inv = CultureInfo.InvariantCulture;
-    string cid = args.Length > 1 ? args[1] : "suzuka";
+    string cid = args.Length > 1 ? args[1] : "thunderhills";
     double mult = args.Length > 2 ? double.Parse(args[2], inv) : 6;
     int ti = Array.FindIndex(FormulaSim.Circuits.All, d => d.id == cid); var def = FormulaSim.Circuits.All[ti]; var t2 = def.Build();
     var line = RacingLine.Compute(t2, new CarConfig()); var hf = t2.h != null ? new HeightField(t2) : null;
@@ -3633,7 +3633,7 @@ if (args.Length > 1 && args[0] == "race" && args[1] == "strat")
     {
         bool auto = args[2] == "auto"; double mx = auto ? 0 : double.Parse(args[2], CultureInfo.InvariantCulture);
         TyreRules.Strong = true;
-        foreach (var id in new[] { "spa", "monaco", "monza", "suzuka" })
+        foreach (var id in new[] { "greenwood", "marina", "parkside", "thunderhills" })
         {
             int ti = Array.FindIndex(FormulaSim.Circuits.All, d => d.id == id); var t = tracks[ti]; var line = RacingLine.Compute(t, new CarConfig());
             foreach (int laps in new[] { 3, 5, 8, 10, 15, 20 })
@@ -3644,7 +3644,7 @@ if (args.Length > 1 && args[0] == "race" && args[1] == "strat")
                 Console.WriteLine($"{id,-7} {laps,2} laps x{m,4:F1} (S/M/H ~{TyreRules.LifeLaps(0, m, id):F0}/{TyreRules.LifeLaps(1, m, id):F0}/{TyreRules.LifeLaps(2, m, id):F0} laps): stops 0/1/2/3+ = {stops[0]}/{stops[1]}/{stops[2]}/{stops[3]}  e.g. {string.Join(" | ", plans.Take(5))}");
             }
         }
-        foreach (var id in new[] { "monza", "suzuka" })
+        foreach (var id in new[] { "parkside", "thunderhills" })
         {
             int ti = Array.FindIndex(FormulaSim.Circuits.All, d => d.id == id); var t = tracks[ti]; var line = RacingLine.Compute(t, new CarConfig());
             int n = 10, laps = int.Parse(Environment.GetEnvironmentVariable("LAPS") ?? "10"); TyreRules.CarWear = TyreRules.ClassWear[0]; double m = auto ? TyreRules.Mult(TyreRules.Auto, laps, id) : mx;
@@ -3679,7 +3679,7 @@ if (args.Length > 1 && args[0] == "race" && args[1] == "strat")
         }
         return;
     }
-    foreach (var id in new[] { "spa", "monaco", "monza" })
+    foreach (var id in new[] { "greenwood", "marina", "parkside" })
     {
         int ti = Array.FindIndex(FormulaSim.Circuits.All, d => d.id == id); var t = tracks[ti]; var line = RacingLine.Compute(t, new CarConfig());
         foreach (int laps in new[] { 3, 8, 12, 22, 44, 78 })
@@ -3693,7 +3693,7 @@ if (args.Length > 1 && args[0] == "race" && args[1] == "strat")
     }
     // a driven check: Greenwood, 24 laps, 8 cars, plans and live wear
     {
-        int ti = Array.FindIndex(FormulaSim.Circuits.All, d => d.id == "spa"); var t = tracks[ti]; var line = RacingLine.Compute(t, new CarConfig());
+        int ti = Array.FindIndex(FormulaSim.Circuits.All, d => d.id == "greenwood"); var t = tracks[ti]; var line = RacingLine.Compute(t, new CarConfig());
         int n = 8, laps = 24; var ds = new List<AiDriver>(); var rcs = new RaceControl(t, line, 5) { totalLaps = laps }; rcs.Init(n);
         for (int k = 0; k < n; k++) { var d = new AiDriver(t, line, new CarConfig { fuelStart = 0.23 * t.length / 1000 * (laps + 0.5) + 2 }, DriverProfile.Grid[k * 2], AiTuning.For(ti), 1, k + 1); d.Place(t.GridIndex(k), (k % 2 == 0 ? 1 : -1) * 1.8); d.rc = rcs; d.slot = k; d.PlanRace(laps, 0, k + 1); ds.Add(d); }
         var plan0 = ds.Select(d => d.strat.Describe()).ToArray();
@@ -3732,7 +3732,7 @@ if (args.Length > 1 && args[0] == "race" && args[1] == "strat")
 // Contacts are counted as events (a pair starts touching) and blamed on the car that caused them: nose to tail, the car
 // behind; side by side, the car moving across into the other one (track-frame lateral speed). Overtakes: a pair swaps
 // order by more than 4 m along the race (a reset or a pit stop re-seeds the pair without counting).
-// DAMAGE=full: damage on, as in the race test; RACEONLY=monza,spa: race on just these circuits.
+// DAMAGE=full: damage on, as in the race test; RACEONLY=parkside,greenwood: race on just these circuits.
 if (args.Length > 0 && args[0] == "traffic")
 {
     string what = args.Length > 1 ? args[1] : "all";
@@ -3923,7 +3923,7 @@ if (args.Length > 0 && args[0] == "traffic")
         var drivers = new[] { 1, 3, 11 };   // M. Voss (aggression 0.95), N. Lindqvist (0.60), N. Holz (0.45)
         var total = new TrafficTally[3]; for (int q = 0; q < 3; q++) total[q] = new TrafficTally();
         string[] scName = { "(a) slower player on the line ahead", "(b) player brakes early", "(c) player alongside" };
-        foreach (var id in (Environment.GetEnvironmentVariable("SCENONLY") ?? "monza,spa,monaco").Split(','))
+        foreach (var id in (Environment.GetEnvironmentVariable("SCENONLY") ?? "parkside,greenwood,marina").Split(','))
         {
             int ti = Array.FindIndex(defs, d => d.id == id); var t = defs[ti].Build(); var line = RacingLine.Compute(t, TCfg(false));
             int N = t.N, p0 = t.GridIndex(0);
@@ -4574,7 +4574,7 @@ if (args.Length > 0 && args[0] == "loadperf")
 // LOD=1: the rivals' level of detail (AiLod) on, as the game runs them.
 if (args.Length > 0 && args[0] == "perf")
 {
-    string cid = args.Length > 1 ? args[1] : "monza"; int ti = Array.FindIndex(FormulaSim.Circuits.All, d => d.id == cid);
+    string cid = args.Length > 1 ? args[1] : "parkside"; int ti = Array.FindIndex(FormulaSim.Circuits.All, d => d.id == cid);
     var t = FormulaSim.Circuits.All[ti].Build(); var line = RacingLine.Compute(t, new CarConfig()); var hf = t.h != null ? new HeightField(t) : null;
     bool lod = Environment.GetEnvironmentVariable("LOD") == "1";
     int n = 22; var ds = new List<AiDriver>();
@@ -4622,11 +4622,11 @@ if (args.Length > 0 && args[0] == "perf")
 // from then on it is driven by a stand-in for a human keeping RaceControl's VSC delta just above 0 (pure pursuit on
 // the racing line, speed = the delta's own reference speed, nudged by the delta). Prints the distance and time gap to
 // the car ahead at the VSC start and at the green flag, and the same for the AI pairs (they should keep theirs).
-// RACEONLY=monza,spa: circuits; DIFF=0.89: the rivals' difficulty (the game's DiffScale; default 1); TARGET=0.1: the
+// RACEONLY=parkside,greenwood: circuits; DIFF=0.89: the rivals' difficulty (the game's DiffScale; default 1); TARGET=0.1: the
 // delta the stand-in keeps (s).
 if (args.Length > 0 && args[0] == "vsc")
 {
-    var only = Environment.GetEnvironmentVariable("RACEONLY")?.Split(',') ?? new[] { "monza", "spa", "silverstone", "monaco", "test" };
+    var only = Environment.GetEnvironmentVariable("RACEONLY")?.Split(',') ?? new[] { "parkside", "greenwood", "airfield", "marina", "test" };
     double diff = double.Parse(Environment.GetEnvironmentVariable("DIFF") ?? "1", CultureInfo.InvariantCulture);
     double target = double.Parse(Environment.GetEnvironmentVariable("TARGET") ?? "0.1", CultureInfo.InvariantCulture);
     Console.WriteLine($"VSC delta check: rivals' difficulty {diff:F2}, the player keeps the delta at +{target:F1} s");
@@ -4753,7 +4753,7 @@ if (args.Length > 0 && args[0] == "duo")
     CarConfig Car() { var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.fuel = false; return c; }
     string[] endNames = { "past", "door closed", "not gaining", "dive no overlap", "gave way", "lost sight" };
     Console.WriteLine($"duo: {grid[iC].name} (pace {grid[iC].pace:F2}) behind {grid[iL].name} (pace {grid[iL].pace:F2}), {laps} laps, level {lvl:F2}");
-    foreach (var id in (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monza,spa,silverstone,catalunya,austin").Split(','))
+    foreach (var id in (Environment.GetEnvironmentVariable("CIRCUITS") ?? "parkside,greenwood,airfield,redsun,redhill").Split(','))
     {
         var def = FormulaSim.Circuits.All.First(d => d.id == id); int ci = Array.IndexOf(FormulaSim.Circuits.All, def);
         var t = def.Build(); var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(ci, cls, 36); var hf = t.h != null ? new HeightField(t) : null;
@@ -4817,7 +4817,7 @@ if (args.Length > 0 && args[0] == "solopace")
     var grid = DriverProfile.Grid; int n = grid.Length;
     CarConfig Car() { var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.fuel = false; return c; }
     var sumGap = new double[n]; int nc = 0;
-    foreach (var id in (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monza,spa,suzuka,silverstone,catalunya").Split(','))
+    foreach (var id in (Environment.GetEnvironmentVariable("CIRCUITS") ?? "parkside,greenwood,thunderhills,airfield,redsun").Split(','))
     {
         var def = FormulaSim.Circuits.All.First(d => d.id == id); int ci = Array.IndexOf(FormulaSim.Circuits.All, def);
         var t = def.Build(); var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(ci, cls, 36); var hf = t.h != null ? new HeightField(t) : null;
@@ -4856,7 +4856,7 @@ if (args.Length > 0 && args[0] == "climb")
     // behind for 2 s or more; held = the attack ended without the pass.
     int laps = int.Parse(Environment.GetEnvironmentVariable("LAPS") ?? "10"), star = int.Parse(Environment.GetEnvironmentVariable("STAR") ?? "0"), slotS = int.Parse(Environment.GetEnvironmentVariable("SLOT") ?? "10");
     int cls = int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "2"), seedX = int.Parse(Environment.GetEnvironmentVariable("SEED") ?? "0"); int meRec = 0; var lastHit = Enumerable.Repeat(-99.0, 30).ToArray(); var maxSlip = new double[30]; var maxSlipT = new double[30]; var relLat = new double[30]; var offLineT = new double[30]; var resWhy = new Dictionary<string, int>(); var allSnaps = Enumerable.Range(0, 30).Select(_ => new Queue<string>()).ToArray(); var allRec = new int[DriverProfile.Grid.Length]; var slotRec = new int[DriverProfile.Grid.Length]; var snaps = new Queue<string>(); double lvl = double.Parse(Environment.GetEnvironmentVariable("LEVEL") ?? "1", CultureInfo.InvariantCulture);
-    var ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monaco,spa,monza,silverstone,suzuka,austin,catalunya,budapest,spielberg,zandvoort").Split(',');
+    var ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "marina,greenwood,parkside,airfield,thunderhills,redhill,redsun,goldvalley,alpinering,sanddunes").Split(',');
     var grid = DriverProfile.Grid; int n = grid.Length;
     CarConfig Car() { var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.fuel = false; c.damage = true; return c; }
     int tDrs = 0, tTow = 0, tBrake = 0, tLost = 0, tAtt = 0, tHeld = 0, tSum = 0; var finishes = new List<int>();
@@ -5015,7 +5015,7 @@ if (args.Length > 0 && args[0] == "season")
     // with a small per-weekend spread (less for a consistent driver); each race its own random seeds. F1 points 25-18-...-1.
     int races = int.Parse(Environment.GetEnvironmentVariable("RACES") ?? "20"), laps = int.Parse(Environment.GetEnvironmentVariable("LAPS") ?? "10");
     int cls = int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0"); double lvl = double.Parse(Environment.GetEnvironmentVariable("LEVEL") ?? "1", CultureInfo.InvariantCulture);
-    var ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "monaco,spa,monza,silverstone,suzuka,austin,catalunya,budapest,spielberg,zandvoort").Split(',');
+    var ids = (Environment.GetEnvironmentVariable("CIRCUITS") ?? "marina,greenwood,parkside,airfield,thunderhills,redhill,redsun,goldvalley,alpinering,sanddunes").Split(',');
     var grid = DriverProfile.Grid; int n = grid.Length;
     int[] pts = { 25, 18, 15, 12, 10, 8, 6, 4, 2, 1 };
     var drvPts = new int[n]; var wins = new int[n]; var pods = new int[n]; var poles = new int[n]; var dnfs = new int[n]; var resetsAll = new int[n];
@@ -5099,7 +5099,7 @@ if (args.Length > 0 && args[0] == "race")
     bool rcOn = scTest || (Environment.GetEnvironmentVariable("RC") ?? "").ToLowerInvariant() == "on";
     int scPass = 0, scRuns = 0;
     var tracks = Circuits(); double raceFuel = args.Length > 1 && args[1] == "fuel" ? 70 : new CarConfig().fuelStart;
-    var only = Environment.GetEnvironmentVariable("RACEONLY")?.Split(',') ?? (scTest ? new[] { "test", "monaco", "spa", "monza", "silverstone" } : null);   // RACEONLY=monaco,monza: just these circuits
+    var only = Environment.GetEnvironmentVariable("RACEONLY")?.Split(',') ?? (scTest ? new[] { "test", "marina", "greenwood", "parkside", "airfield" } : null);   // RACEONLY=marina,parkside: just these circuits
     // DAMAGE=full: damage physics on (CarConfig.damage), as the game's "Damage: Full". Default off (the legacy race test).
     bool dmgFull = (Environment.GetEnvironmentVariable("DAMAGE") ?? "").ToLowerInvariant() == "full";
     Console.WriteLine($"race test, damage {(dmgFull ? "FULL" : "off")}, race control {(rcOn ? "on" : "off")}{(scTest ? ", forced safety car" : "")}");

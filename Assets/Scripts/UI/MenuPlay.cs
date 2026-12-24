@@ -297,8 +297,8 @@ public sealed partial class MenuUI
     }
     // (Adi, Dec 18: "remove the test track, we don't need that") circuits no player sees: the old Test track and any
     // test-style circuit. They stay in Circuits.All (its order is the AI tuning table's and the saves'), only unlisted.
-    // (Adi, Dec 18: "I want that marina track to be deleted - it is not good") Marina (id monaco) is retired the same way.
-    public static bool Retired(int i) => i >= 0 && i < Circuits.All.Length && (Circuits.All[i].id == "test" || Circuits.All[i].id == "monaco" || Circuits.All[i].style == CircuitStyle.Test);
+    // (Adi, Dec 18: "I want that marina track to be deleted - it is not good") Marina (id marina) is retired the same way.
+    public static bool Retired(int i) => i >= 0 && i < Circuits.All.Length && (Circuits.All[i].id == "test" || Circuits.All[i].id == "marina" || Circuits.All[i].style == CircuitStyle.Test);
     int MapStep(int map, int d)
     {
         int n = mapOrder.Length, pos = System.Array.IndexOf(mapOrder, map);

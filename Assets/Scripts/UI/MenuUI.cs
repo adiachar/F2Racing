@@ -134,14 +134,14 @@ public sealed partial class MenuUI
     // facts the track data does not carry (official figures)
     static string Country(string id) => id switch
     {
-        "monaco" => "Riviera", "spa" => "Belgium", "monza" => "Italy", "silverstone" => "Great Britain", "suzuka" => "Japan",
-        "austin" => "United States", "budapest" => "Hungary", "catalunya" => "Spain", "spielberg" => "Austria", "zandvoort" => "Netherlands",
+        "marina" => "Riviera", "greenwood" => "Belgium", "parkside" => "Italy", "airfield" => "Great Britain", "thunderhills" => "Japan",
+        "redhill" => "United States", "goldvalley" => "Hungary", "redsun" => "Spain", "alpinering" => "Austria", "sanddunes" => "Netherlands",
         _ => "Test circuit",
     };
     static int Turns(string id) => id switch
     {
-        "monaco" => 19, "spa" => 19, "monza" => 11, "silverstone" => 15, "suzuka" => 17, "austin" => 18, "budapest" => 15,
-        "catalunya" => 13, "spielberg" => 11, "zandvoort" => 17, _ => 0,
+        "marina" => 19, "greenwood" => 19, "parkside" => 11, "airfield" => 15, "thunderhills" => 17, "redhill" => 18, "goldvalley" => 15,
+        "redsun" => 13, "alpinering" => 11, "sanddunes" => 17, _ => 0,
     };
 
     // true once the "Loading…" frame has been on screen: GameManager.Update then builds the circuit

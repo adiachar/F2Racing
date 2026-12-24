@@ -4,18 +4,18 @@ sys.path.insert(0, '/home/claude/tl'); sys.path.insert(0, '/home/claude/tl/compo
 import numpy as np, render
 from gen import OLD
 NAMES = {
- "monaco": ("Riva Azzurra Street Circuit", "Porto Reale Street Circuit"),
- "spa": ("Sylvane Forest Circuit", "Ardennes Forest Circuit"),
- "monza": ("Autodromo Verdano", "Autodromo del Parco"),
- "silverstone": ("Wexmoor Airfield Circuit", "Old Airfield Circuit"),
- "suzuka": ("Kaminari Hills Circuit", "Ise Bay Circuit"),
- "austin": ("Bluestem Ridge Circuit", "Texas Hill Country Circuit"),
- "budapest": ("Arany Valley Ring", "Danube Valley Ring"),
- "catalunya": ("Sol Roig Circuit", "Circuit del Valles"),
- "spielberg": ("Edelgrat Ring", "Styrian Alpine Ring"),
- "zandvoort": ("Duinwind Circuit", "North Sea Dunes Circuit"),
+ "marina": ("Riva Azzurra Street Circuit", "Porto Reale Street Circuit"),
+ "greenwood": ("Sylvane Forest Circuit", "Ardennes Forest Circuit"),
+ "parkside": ("Autodromo Verdano", "Autodromo del Parco"),
+ "airfield": ("Wexmoor Airfield Circuit", "Old Airfield Circuit"),
+ "thunderhills": ("Kaminari Hills Circuit", "Ise Bay Circuit"),
+ "redhill": ("Bluestem Ridge Circuit", "Texas Hill Country Circuit"),
+ "goldvalley": ("Arany Valley Ring", "Danube Valley Ring"),
+ "redsun": ("Sol Roig Circuit", "Circuit del Valles"),
+ "alpinering": ("Edelgrat Ring", "Styrian Alpine Ring"),
+ "sanddunes": ("Duinwind Circuit", "North Sea Dunes Circuit"),
 }
-ORDER = ["monaco", "spa", "monza", "silverstone", "suzuka", "austin", "budapest", "catalunya", "spielberg", "zandvoort"]
+ORDER = ["marina", "greenwood", "parkside", "airfield", "thunderhills", "redhill", "goldvalley", "redsun", "alpinering", "sanddunes"]
 ch = json.load(open(sys.argv[1]))
 rows = []
 for k, cid in enumerate(ORDER, 1):

@@ -1477,16 +1477,16 @@ public partial class GameManager
             label = "Opened"; year = null; nick = null;
             switch (id)
             {
-                case "monaco": label = "First race"; year = "1931"; nick = "The jewel of the season"; break;
-                case "spa": label = "First race"; year = "1926"; nick = "Born on the forest roads"; break;
-                case "monza": year = "1924"; nick = "Speed in the park"; break;
-                case "silverstone": label = "First race"; year = "1951"; nick = "Racing on the runways"; break;
-                case "suzuka": year = "1966"; nick = "Named for the storms"; break;
-                case "austin": year = "2014"; nick = "Carved from red clay"; break;
-                case "budapest": year = "1988"; nick = "Among the wheat fields"; break;
-                case "catalunya": year = "1993"; nick = "Every team's testing ground"; break;
-                case "spielberg": label = "First race"; year = "1971"; nick = "High in the mountains"; break;
-                case "zandvoort": label = "First race"; year = "1950"; nick = "Racing by the sea"; break;
+                case "marina": label = "First race"; year = "1931"; nick = "The jewel of the season"; break;
+                case "greenwood": label = "First race"; year = "1926"; nick = "Born on the forest roads"; break;
+                case "parkside": year = "1924"; nick = "Speed in the park"; break;
+                case "airfield": label = "First race"; year = "1951"; nick = "Racing on the runways"; break;
+                case "thunderhills": year = "1966"; nick = "Named for the storms"; break;
+                case "redhill": year = "2014"; nick = "Carved from red clay"; break;
+                case "goldvalley": year = "1988"; nick = "Among the wheat fields"; break;
+                case "redsun": year = "1993"; nick = "Every team's testing ground"; break;
+                case "alpinering": label = "First race"; year = "1971"; nick = "High in the mountains"; break;
+                case "sanddunes": label = "First race"; year = "1950"; nick = "Racing by the sea"; break;
             }
         }
 

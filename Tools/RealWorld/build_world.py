@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """build_world.py - real surroundings of each circuit -> Assets/Resources/World/<Name>.bytes (format F2W1 v1).
 
-Usage:  python3 -I Tools/RealWorld/build_world.py [Name ...]      (default: all circuits, Monza first)
+Usage:  python3 -I Tools/RealWorld/build_world.py [Name ...]      (default: all circuits, Parkside first)
         add --preview to also write Tools/RealWorld/preview_<Name>.png
 
 Pipeline per circuit (see README.md):
@@ -39,25 +39,25 @@ TRACKS = os.path.join(CACHE, "tracks")
 
 # Name: game circuit id, f1-circuits id, terrain cell (m), extra
 CIRCUITS = {
-    "Monza": dict(id="monza", f1="it-1922", cell=20, own_layout=True, fill=dict(pit=-1)),
-    "Spa": dict(id="spa", f1="be-1925", cell=20, own_layout=True, fill=dict(pit=1)),
-    "Silverstone": dict(id="silverstone", f1="gb-1948", cell=20, own_layout=True, fill=dict(pit=1)),
-    "Suzuka": dict(id="suzuka", f1="jp-1962", cell=20, own_layout=True, fill=dict(pit=-1)),
+    "Parkside": dict(id="parkside", f1="it-1922", cell=20, own_layout=True, fill=dict(pit=-1)),
+    "Greenwood": dict(id="greenwood", f1="be-1925", cell=20, own_layout=True, fill=dict(pit=1)),
+    "Airfield": dict(id="airfield", f1="gb-1948", cell=20, own_layout=True, fill=dict(pit=1)),
+    "Thunderhills": dict(id="thunderhills", f1="jp-1962", cell=20, own_layout=True, fill=dict(pit=-1)),
     # Red Hill: the land cover's "urban" class covers the circuit's whole estate (lawns, verges, run-off grass between the
     # roads and car parks): kept residential (its trees as before), drawn as lawn by Style.lawnRes; the woods traced from
     # the aerials stay 80 m off the track's edge (the run-off, roads and stands; the woods' trees nearer the lap cost triangles)
-    "Austin": dict(id="austin", f1="us-2012", cell=20, woods_gap=80.0, own_layout=True, fill=dict(pit=-1)),
-    "Budapest": dict(id="budapest", f1="hu-1986", cell=20, own_layout=True, fill=dict(pit=1)),
-    "Catalunya": dict(id="catalunya", f1="es-1991", cell=20, own_layout=True, fill=dict(pit=1)),
-    "Spielberg": dict(id="spielberg", f1="at-1969", cell=20, own_layout=True, fill=dict(pit=-1)),
+    "Redhill": dict(id="redhill", f1="us-2012", cell=20, woods_gap=80.0, own_layout=True, fill=dict(pit=-1)),
+    "Goldvalley": dict(id="goldvalley", f1="hu-1986", cell=20, own_layout=True, fill=dict(pit=1)),
+    "Redsun": dict(id="redsun", f1="es-1991", cell=20, own_layout=True, fill=dict(pit=1)),
+    "Alpinering": dict(id="alpinering", f1="at-1969", cell=20, own_layout=True, fill=dict(pit=-1)),
     # fill: no open fields round the circuit (fill.py; pit: the pit lane's side of the start straight, as in Circuit.cs)
     # own_layout: the circuit's road is the game's own design (Tools/TrackLayouts), not the real one. The map is still
     # placed by the real raceway, fitted to the old game centreline kept in georef_ref/<id>.csv (TrackDump of the
     # last real-layout build), so the surroundings stay exactly where they were; the terrain keeps that build's
     # vertical frame; everything else (track corridor, heights near the road, buildings / trees / roads cut away)
     # follows the new road.
-    "Zandvoort": dict(id="zandvoort", f1="nl-1948", cell=20, own_layout=True),
-    "Monaco": dict(id="monaco", f1="mc-1929", cell=10, tunnel=(1560, 1880), tree_h=8.0, max_mb=5.0, slope_cap=0.3),
+    "Sanddunes": dict(id="sanddunes", f1="nl-1948", cell=20, own_layout=True),
+    "Marina": dict(id="marina", f1="mc-1929", cell=10, tunnel=(1560, 1880), tree_h=8.0, max_mb=5.0, slope_cap=0.3),
 }
 
 MARGIN = 2000.0        # m around the track bbox: terrain grid, and the cut-off for everything else
@@ -494,7 +494,7 @@ def build_buildings(c, tb, geo, corridor, tunnel, tree_trk, rbox):
             roof = ROOF.get(rs, 5)
         else:
             # no roof shape mapped: small low houses / sheds get a pitched roof, the rest flat (an estimate)
-            roof = 1 if (kinds[i] in (0, 1, 7) and area[i] < 250 and h[i] <= 12 and c.name != "Monaco") else 0
+            roof = 1 if (kinds[i] in (0, 1, 7) and area[i] < 250 and h[i] <= 12 and c.name != "Marina") else 0
         col = parse_color(a.facade_color.values[i])
         if col[3] == 0:
             col = parse_color(a.roof_color.values[i])

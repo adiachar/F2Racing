@@ -174,7 +174,7 @@ public static partial class RealWorld
         csK = DebugShots.GetF(DebugShots.Query(), "acsun", 5f); // (shot-only tuning: acsun= on the WebGL page, null on the phone)
         csOn = csK > 0f;
     }
-    // Style.stands (Greenwood): the Ardennes woods from above are a patchwork of straight-edged plantation stands (refs/spa SkySat),
+    // Style.stands (Greenwood): the Ardennes woods from above are a patchwork of straight-edged plantation stands (refs/greenwood SkySat),
     // not one canopy with round species blobs: a rotated grid of ~260 x 180 m blocks (alternate rows shifted half a block,
     // the edges wobbled a few metres), each of its own age (darker or lighter) and kind: ~3 in 4 spruce, a cool dark
     // blue-green; the rest beech / larch, the second leaf colour with the finer species mix (sp) inside
@@ -282,7 +282,7 @@ public static partial class RealWorld
     }
 
     // ================================================================ the countryside (Airfield; Greenwood, Red Sun by knob)
-    // What an afternoon aerial of English farmland shows and the flat land-use colours did not (refs/silverstone: the SkySat
+    // What an afternoon aerial of English farmland shows and the flat land-use colours did not (refs/airfield: the SkySat
     // top-down, the Grand Prix day aerial). Knobs on Style, each off by default:
     //  * tram: crisp tramlines every 24 m along the field's long side (the sprayer's wheel marks) and a headland round it
     //  * hedges: dark hedgerows one texel wide on the field / pasture / lane edges past the circuit (gaps and gateways), a

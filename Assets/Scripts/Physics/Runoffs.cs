@@ -78,7 +78,7 @@ namespace FormulaSim
         };
 
         // the table of a circuit (null: the generic layout)
-        public static RunoffZone[] Of(string id) => id == "austin" ? RedHill : id == "spielberg" ? AlpineRing : null;
+        public static RunoffZone[] Of(string id) => id == "redhill" ? RedHill : id == "alpinering" ? AlpineRing : null;
 
         // CircuitDef.Layout, at its end (Parkland circuits with a table only): grass, then the zones
         internal static void Apply(Track t, RunoffZone[] z)

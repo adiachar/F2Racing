@@ -17,7 +17,7 @@
 // Layout unit U(1) = 1/390 of the screen height (the mockups are drawn on a 1200 x 540 artboard: 1 px = 0.72 units).
 //
 // Use (front end):  var f = UiKit.PaperFrame();  UiKit.PaperPage();  int nav = UiKit.Masthead(f, UiKit.NavPlay);
-//               UiKit.Text(r, "MONZA", UiKit.HeavyItalic, 26f, UiKit.Fg);  if (UiKit.BlackButton(r, "Race")) ...
+//               UiKit.Text(r, "PARKSIDE", UiKit.HeavyItalic, 26f, UiKit.Fg);  if (UiKit.BlackButton(r, "Race")) ...
 // Fonts can be null on a platform where a .ttf failed to import; every helper then falls back (Archivo -> Titillium ->
 // the default font). Everything here is allocation-free per frame once warmed up: styles, caps strings and the few
 // textures (slant edges, icons; made once) are cached. Fade groups with PushAlpha / PopAlpha (every helper multiplies

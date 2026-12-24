@@ -129,11 +129,11 @@ public partial class GameManager
         if (q == null || DebugShots.Get(q, "shot", "0") != "1") return;
         var shots = gameObject.AddComponent<DebugShots>();
         shots.Init(this, q);
-        string tr = DebugShots.Get(q, "track", "Parkside").ToLowerInvariant();
+        string tr = LegacyIds.New(DebugShots.Get(q, "track", "Parkside").ToLowerInvariant());   // (an old id still works: LegacyIds)
         int map = -1;
         for (int i = 0; i < Circuits.All.Length; i++)
             if (Circuits.All[i].name.ToLowerInvariant() == tr || (Circuits.All[i].id ?? "").ToLowerInvariant() == tr) map = i;
-        if (map < 0) { shots.Fail("unknown track " + tr); map = System.Array.FindIndex(Circuits.All, c => c.id == "monza"); if (map < 0) map = 0; }
+        if (map < 0) { shots.Fail("unknown track " + tr); map = System.Array.FindIndex(Circuits.All, c => c.id == "parkside"); if (map < 0) map = 0; }
         mapIdx = map; playground = false;
         shotCars = Mathf.Clamp(DebugShots.GetInt(q, "cars", 6), 0, StartGrid.Slots - 1);
         DebugShots.Bake = DebugShots.Get(q, "bake", "0") == "1";

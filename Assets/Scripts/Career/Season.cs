@@ -82,7 +82,7 @@ public static class Season
 {
     public const string Year = "2026";
     // (Adi, Dec 18: Marina removed from the game; it was round 2. Saves from before: SeasonData version 3 in Load)
-    public static readonly string[] CalendarIds = { "suzuka", "catalunya", "spielberg", "silverstone", "spa", "budapest", "zandvoort", "monza", "austin" };
+    public static readonly string[] CalendarIds = { "thunderhills", "redsun", "alpinering", "airfield", "greenwood", "goldvalley", "sanddunes", "parkside", "redhill" };
     public static readonly string[] GpNames = { "Thunder Hills", "Red Sun", "Alpine Ring", "Airfield", "Greenwood", "Gold Valley", "Sand Dunes", "Parkside", "Red Hill" };
     public static readonly string[] GpCodes = { "THU", "RSU", "ALP", "AIR", "GRE", "GOL", "SAN", "PAR", "RHI" };
     public static readonly int[] Points = { 25, 18, 15, 12, 10, 8, 6, 4, 2, 1 };

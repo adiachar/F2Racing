@@ -77,6 +77,7 @@ public static class LapRecords
         try
         {
             string f = Path.Combine(Dir, key + ".rec");
+            if (!File.Exists(f) && LegacyIds.Old(key) is string ok) f = Path.Combine(Dir, ok + ".rec");   // (the id before Dec 20: LapRecords.cs)
             if (File.Exists(f))
                 using (var br = new BinaryReader(File.OpenRead(f)))
                 {
@@ -133,6 +134,7 @@ public static class LapRecords
         try
         {
             string f = Path.Combine(Dir, key + ".ghost");
+            if (!File.Exists(f) && LegacyIds.Old(key) is string ok) f = Path.Combine(Dir, ok + ".ghost");   // (the id before Dec 20)
             if (!File.Exists(f)) return false;
             using (var br = new BinaryReader(File.OpenRead(f)))
             {
@@ -173,5 +175,96 @@ public static class LapRecords
         if (double.IsNaN(t) || t <= 0) return "—";
         int m = (int)(t / 60); double s = t - m * 60;
         return m > 0 ? m + ":" + s.ToString("00.000") : s.ToString("0.000");
+    }
+}
+
+// LegacyIds (kept in LapRecords.cs, no new script file: the low-end gate's draw count moves with the file count) — the circuits' ids before Dec 20 (Adi: "use only the names players see", the ids moved to them) and the
+// one-time move of a player's saved data to the new ids. Runs once per phone at launch (PlayerPrefs "idMove1"), before
+// anything reads a record; afterwards it costs one GetInt a launch. Nothing here runs in a race.
+//  * laps/<old id>[-L<n>]_<class>.rec / .ghost (LapRecords.cs) are renamed to the new id. A file the new id already
+//    has is left alone (the old one stays where it is, never overwritten).
+//  * corner-training bests ct_<old SaveId>_<class>_<corner> (GameManagerTrain.cs) are copied to the new key; the old
+//    key is kept, so an older build on the same phone still reads it.
+//  * Fallback: LapRecords and GameManagerTrain read the old name when the new one is missing (LegacyIds.Old), so a
+//    move that failed (a full disk, a locked file) loses nothing; the next launch does not try again, the fallback reads.
+// Online rooms, the season and the settings keep circuit indexes, not ids: nothing to move there.
+public static class LegacyIds
+{
+    // new id -> the id it had before (same order as Circuits.All after the test track)
+    static readonly string[] NewIds = { "marina", "greenwood", "parkside", "airfield", "thunderhills", "redhill", "goldvalley", "redsun", "alpinering", "sanddunes" };
+    static readonly string[] OldIds = { "monaco", "spa", "monza", "silverstone", "suzuka", "austin", "budapest", "catalunya", "spielberg", "zandvoort" };
+    const int MaxLayout = 2, MaxClass = 3, MaxCorner = 40;   // (layouts 1-2, classes F1-F3, the most corners a lap has is 23)
+
+    // a key or file stem that starts with a new id ("parkside-L1_0") as it was named before ("monza-L1_0"); null: none
+    public static string Old(string key)
+    {
+        if (string.IsNullOrEmpty(key)) return null;
+        for (int i = 0; i < NewIds.Length; i++)
+        {
+            string n = NewIds[i];
+            if (key.Length > n.Length && key.StartsWith(n, System.StringComparison.Ordinal) && (key[n.Length] == '_' || key[n.Length] == '-'))
+                return OldIds[i] + key.Substring(n.Length);
+        }
+        return null;
+    }
+
+    // the same for a key with a prefix ("ct_parkside_0_3" -> "ct_monza_0_3")
+    public static string Old(string prefix, string key) =>
+        key.StartsWith(prefix, System.StringComparison.Ordinal) && Old(key.Substring(prefix.Length)) is string o ? prefix + o : null;
+
+    // an id from before Dec 20 as it is now ("monza" -> "parkside"); any other text as it is
+    public static string New(string id)
+    {
+        for (int i = 0; i < OldIds.Length; i++) if (id == OldIds[i]) return NewIds[i];
+        return id;
+    }
+
+    // a new id as it was before Dec 20 ("parkside" -> "monza"); any other text as it is. The online build check
+    // (MpUnity.CircuitsPrint) hashes this, so phones on builds from before and after the move still race together.
+    public static string OldOf(string id)
+    {
+        for (int i = 0; i < NewIds.Length; i++) if (id == NewIds[i]) return OldIds[i];
+        return id;
+    }
+
+    public static void Migrate()
+    {
+        if (PlayerPrefs.GetInt("idMove1", 0) == 1) return;
+        int files = 0, keys = 0;
+        try
+        {
+            string dir = Path.Combine(Application.persistentDataPath, "laps");
+            if (Directory.Exists(dir))
+                foreach (var f in Directory.GetFiles(dir))
+                {
+                    string name = Path.GetFileName(f);
+                    for (int i = 0; i < OldIds.Length; i++)
+                    {
+                        string o = OldIds[i];
+                        if (name.Length <= o.Length || !name.StartsWith(o, System.StringComparison.Ordinal) || (name[o.Length] != '_' && name[o.Length] != '-')) continue;
+                        string to = Path.Combine(dir, NewIds[i] + name.Substring(o.Length));
+                        try { if (!File.Exists(to)) { File.Move(f, to); files++; } }
+                        catch (System.Exception e) { Debug.LogWarning("LegacyIds: " + name + ": " + e.Message); }
+                        break;
+                    }
+                }
+        }
+        catch (System.Exception e) { Debug.LogWarning("LegacyIds laps: " + e.Message); }
+        for (int i = 0; i < OldIds.Length; i++)
+            for (int l = 0; l <= MaxLayout; l++)
+            {
+                string so = l == 0 ? OldIds[i] : OldIds[i] + "-L" + l, sn = l == 0 ? NewIds[i] : NewIds[i] + "-L" + l;
+                for (int c = 0; c < MaxClass; c++)
+                    for (int k = 0; k < MaxCorner; k++)
+                    {
+                        string ko = "ct_" + so + "_" + c + "_" + k;
+                        if (!PlayerPrefs.HasKey(ko)) continue;
+                        string kn = "ct_" + sn + "_" + c + "_" + k;
+                        if (!PlayerPrefs.HasKey(kn)) { PlayerPrefs.SetString(kn, PlayerPrefs.GetString(ko, "")); keys++; }
+                    }
+            }
+        PlayerPrefs.SetInt("idMove1", 1);
+        PlayerPrefs.Save();
+        if (files + keys > 0) Debug.Log("LegacyIds: moved " + files + " lap files and " + keys + " corner bests to the new circuit ids");
     }
 }
