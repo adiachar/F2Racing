@@ -515,7 +515,7 @@ public partial class GameManager
         var game = new SettingsUI.Tab("GAME");
         game.Choice("Speed units", "For the speedometer.", new[] { "km/h", "mph" }, 0, () => unitsIdx, v => unitsIdx = v);
         game.Choice("Driver read-out", "Tyres and brakes beside the steering-wheel display.", hideShow, 1, () => hudInfo ? 1 : 0, v => hudInfo = v == 1);
-        game.Choice("Map", "Top right: radar, full map or both.", MapModeNames, MapBoth,
+        game.Choice("Map", "Radar: shows by itself when a car is near you. Full map: top right.", MapModeNames, MapBoth,
             () => MapMode, v => MapMode = v); // (Radar.cs; PlayerPrefs "hudMapMode2")
         game.Toggle("Timing tower", "Order, gaps and tyres on the left in a race. Tap it for gap / interval, the arrow for all cars.", true, () => hudTower, v => hudTower = v);
         game.Toggle("Name tags", "Driver names floating above the rival cars in a race.", true, () => hudNameTags, v => hudNameTags = v);
