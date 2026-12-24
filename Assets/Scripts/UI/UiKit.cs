@@ -761,8 +761,11 @@ public static class UiKit
     // BrandLogo: set by a page just before its Masthead call (the Mode step) for the big wordmark in place of the small one;
     // read and cleared here, so no other page gets it
     public static bool BrandLogo;
+    // set by a page shown over a race (Settings while paused) just before its Masthead call: the text brand, no texture
+    public static bool BrandPlain;
+    const float LogoH = 22f;   // the one-line logo's height (its plate), layout units
     // the masthead's REAL / GRID GP width at size sz (the multiplayer hub keeps clear of it)
-    public static float BrandWidth(float sz = BrandSize) => Width(BrandA, HeavyItalic, sz) + Width(BrandSlash, HeavyItalic, sz) + Width(BrandB, HeavyItalic, sz) + U(4);
+    public static float BrandWidth(float sz = BrandSize) => Mathf.Max(GameLogo.LineWidth(U(LogoH)), Width(BrandA, HeavyItalic, sz) + Width(BrandSlash, HeavyItalic, sz) + Width(BrandB, HeavyItalic, sz) + U(4));
     public static int Masthead(Frame f, int active, bool nav = true, string caption = null)
     {
         int hit = NavNone; float y = f.safe.y, cy = y + U(28);
@@ -772,13 +775,23 @@ public static class UiKit
         float room = (nav ? f.x1 - PillTabsWidth(NavNames, NavSize) - U(18) - (DownloadsShown(active == NavDownloads) ? U(42) : 0f) : f.x1 - U(140)) - f.x0;
         float bs = BrandSize, bw = BrandWidth(bs), pm = 0f;
         if (bw > room && room > U(20)) { bs = BrandSize * room / bw; bw = BrandWidth(bs); }
+        // (Adi, Dec 24: "add that real grid GP, the horizontal one, to the top left side ... the size should be lesser
+        // ... slightly closer") the one-line logo, REAL GRID and GP on its plate in the team colour (GameLogo.Line). A
+        // paused race (plain) and a missing texture keep the text brand: nothing of the logo is loaded in a race.
+        bool plain = BrandPlain; BrandPlain = false;
+        float lh = U(LogoH), lw = GameLogo.LineWidth(lh);
+        if (!plain && lw > room && room > U(20)) { lh *= room / lw; lw = GameLogo.LineWidth(lh); }
+        if (!plain) bw = lw;
         if (nav && Press(new Rect(f.x0 - U(8), y + U(4), bw + U(16), U(46)), true, out pm)) hit = NavHome;
         Color bc = Color.Lerp(Fg, Red, pm);
-        float wa = Width(BrandA, HeavyItalic, bs), ws = Width(BrandSlash, HeavyItalic, bs), wb = Width(BrandB, HeavyItalic, bs);
-        var br = new Rect(f.x0, cy - U(11), wa + U(2), U(22));
-        Text(br, BrandA, HeavyItalic, bs, bc);
-        br.x += wa + U(1); br.width = ws + U(2); Text(br, BrandSlash, HeavyItalic, bs, Team);
-        br.x += ws + U(1); br.width = wb + U(2); Text(br, BrandB, HeavyItalic, bs, bc);
+        if (plain || !GameLogo.Line(f.x0, cy - U(3) - lh * 0.5f, lh, Color.Lerp(GameLogo.Ink, Red, pm)))
+        {
+            float wa = Width(BrandA, HeavyItalic, bs), ws = Width(BrandSlash, HeavyItalic, bs), wb = Width(BrandB, HeavyItalic, bs);
+            var br = new Rect(f.x0, cy - U(11), wa + U(2), U(22));
+            Text(br, BrandA, HeavyItalic, bs, bc);
+            br.x += wa + U(1); br.width = ws + U(2); Text(br, BrandSlash, HeavyItalic, bs, Team);
+            br.x += ws + U(1); br.width = wb + U(2); Text(br, BrandB, HeavyItalic, bs, bc);
+        }
         if (nav)
         {
             int t = PillTabsTap(new Rect(f.x1, cy - U(15), 0f, U(30)), NavNames, active >= NavChallenges && active <= NavSettings ? active - 1 : -1, NavSize, true, true, KeyNavPill);
