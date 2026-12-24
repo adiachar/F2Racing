@@ -913,7 +913,7 @@ public partial class GameManager
             Vector3 centre, Dn;
             // Parkside (Adi, Dec 12: its podium on the pit building felt like the roof of a stand): the same set out on the
             // start straight past the line, open air, its back to the pit wall, the crowd on the track in front of it
-            bool straight = tk.def != null && tk.def.id == "monza" && hasLane;
+            bool straight = tk.def != null && tk.def.id == "parkside" && hasLane;
             if (straight)
             {
                 int i = ((Mathf.RoundToInt(64f / ds) % N) + N) % N; var p = tk.pts[i];

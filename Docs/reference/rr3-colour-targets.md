@@ -13,8 +13,8 @@ On-screen sRGB 0-255, predicted with the offline model (/tmp/gradeeval: bake + F
 | Sky ~25 deg | paler | ~147,196,255 (15 deg) | ~141,204,255 |
 
 ## Changes
-- Grade.cs, monza look: exposure 1.01->1.22, sat 1.02->0.85, contrast 1.03->1.04, tint (1.04,1,0.94)->(1.08,1,1.05), gain (1,0.99,0.97)->(1,1.01,1.01).
-- Sky.cs, monza: tint (0.42,0.54,0.78)->(0.30,0.58,0.80), atmosphere 1.0->1.25, exposure 1.95->2.2, fog (0.74,0.79,0.86)->(0.76,0.84,0.93).
+- Grade.cs, parkside look: exposure 1.01->1.22, sat 1.02->0.85, contrast 1.03->1.04, tint (1.04,1,0.94)->(1.08,1,1.05), gain (1,0.99,0.97)->(1,1.01,1.01).
+- Sky.cs, parkside: tint (0.42,0.54,0.78)->(0.30,0.58,0.80), atmosphere 1.0->1.25, exposure 1.95->2.2, fog (0.74,0.79,0.86)->(0.76,0.84,0.93).
 - EnvTex.cs: GrassTint (1.09,0.80,1.25) on every green grass mean (all tracks moved from neon green to olive).
 - Not changed: sun intensity, LightBake, WorldBuilder, Grade.cginc, other track looks, night/rain paths.
 

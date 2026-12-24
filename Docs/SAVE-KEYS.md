@@ -9,7 +9,7 @@ Guard: `cd Tools/CompileCheck && dotnet run -c Release -- keys ../../Assets/Scri
 writes (constants folded, helpers followed to their callers) and fails if one is missing from this table or listed here
 but gone from the code. New key: add a row. Removed on purpose: delete the row.
 
-## PlayerPrefs (148 keys)
+## PlayerPrefs (149 keys)
 | key | type | used in |
 |---|---|---|
 | `abs` | Int | GameManager.cs |
@@ -80,6 +80,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `hudDelta` | Int | GameManagerSettings.cs |
 | `hudInfo` | Int | GameManagerSettings.cs |
 | `hudMap` | Int | GameManagerSettings.cs, Radar.cs |
+| `idMove1` | Int | LapRecords.cs |
 | `hudMapMode` | Int | Radar.cs |
 | `hudMapMode2` | Int | Radar.cs |
 | `hudSectors` | Int | GameManagerSettings.cs |
@@ -181,5 +182,6 @@ The keys reach PlayerPrefs through an interface (IMpStore), so the `keys` guard 
 | path | what | written by |
 |---|---|---|
 | `season.json` | the career season (JsonUtility), mirrored in PlayerPrefs `seasonJson` | Season.cs |
-| `laps/<key>.rec`, `laps/<key>.ghost` | lap records per circuit and car class, and the record lap's ghost; `<key>` = the circuit's `SaveId` + `_` + class: the id, or `<id>-L<n>` once the game's own layout replaced the road (Dec 17: `zandvoort-L1`), so old times stay on the old road. Corner-training bests (`ct_<SaveId>_<class>_<corner>`, PlayerPrefs) follow the same rule | LapRecords.cs, GameManagerTrain.cs |
+| `laps/<key>.rec`, `laps/<key>.ghost` | lap records per circuit and car class, and the record lap's ghost; `<key>` = the circuit's `SaveId` + `_` + class: the id, or `<id>-L<n>` once the game's own layout replaced the road (Dec 17: `sanddunes-L1`), so old times stay on the old road. Corner-training bests (`ct_<SaveId>_<class>_<corner>`, PlayerPrefs) follow the same rule | LapRecords.cs, GameManagerTrain.cs |
+| (Dec 20) circuit ids | the ids moved to the names players see (`parkside`, `greenwood` ...): `LegacyIds.Migrate` renames old `laps/` files and copies old `ct_` keys once (`idMove1`); a missing new file or key falls back to the old name | LapRecords.cs |
 | `gen/<key>.bin` | load-time cache of slow pure-maths generation (safe to delete: rebuilt) | LoadCache.cs |

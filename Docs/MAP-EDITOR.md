@@ -23,9 +23,9 @@ You edit a circuit while the game is running inside Unity. The game still builds
    | Add this model | One of the asset pack's 37 real models (grandstands, pit modules, villa, church, hotel, footbridge, billboards, kiosks...), shown as it will look. Put its base on the ground (W, up and down). |
 
 7. Delete a marker: select it and press **Delete**.
-8. Click **Save my edits**. This writes `Assets/Resources/MapEdits/monza.json`, and the folder opens.
+8. Click **Save my edits**. This writes `Assets/Resources/MapEdits/parkside.json`, and the folder opens.
 9. Press **Stop**, then **Play** again and drive to the same place: the circuit is rebuilt with your edits.
-10. When you're happy, **send `monza.json` to Claude** in the chat. Claude adds it to the game for everyone and builds the APK.
+10. When you're happy, **send `parkside.json` to Claude** in the chat. Claude adds it to the game for everyone and builds the APK.
 
 ## Good to know
 - Markers vanish when you press Stop. Your saved file stays.

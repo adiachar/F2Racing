@@ -120,25 +120,25 @@ static class Program
     }
     static readonly Dictionary<string, Env> Envs = new()
     {
-        ["spa"] = new Env { tree = "Spruce", tree2 = "Broadleaf", tree2Share = 0.12f, treeNear = 22, treeFar = 330, treeSize = 1.1f, canopy = 15, canopyAt = 38, cover = 0.82f,
+        ["greenwood"] = new Env { tree = "Spruce", tree2 = "Broadleaf", tree2Share = 0.12f, treeNear = 22, treeFar = 330, treeSize = 1.1f, canopy = 15, canopyAt = 38, cover = 0.82f,
             near = { ["hosp"] = 2, ["services"] = 2, ["treeline"] = 2, ["bleachers"] = 1 }, mid = { ["woodland"] = 3, ["houses"] = 1 }, far = { ["farm"] = 3, ["woodland"] = 3 }, treeH0 = 14, treeH1 = 21, maxTrees = 250 },
-        ["monza"] = new Env { tree = "Broadleaf", tree2 = "Broadleaf", tree2Share = 0.4f, treeMul = 1.25f, treeNear = 9, treeFar = 380, treeSize = 2.2f, canopy = 24, canopyAt = 36, cover = 0.72f,
+        ["parkside"] = new Env { tree = "Broadleaf", tree2 = "Broadleaf", tree2Share = 0.4f, treeMul = 1.25f, treeNear = 9, treeFar = 380, treeSize = 2.2f, canopy = 24, canopyAt = 36, cover = 0.72f,
             near = { ["hosp"] = 2, ["services"] = 2, ["treeline"] = 3, ["bleachers"] = 1 }, mid = { ["woodland"] = 4 }, far = { ["woodland"] = 3 }, treeH0 = 14, treeH1 = 22, buildings = false, maxTrees = 200 },
-        ["silverstone"] = new Env { tree = "Broadleaf", treeMul = 0.45f, treeNear = 60, treeFar = 600, clump = 0.62f, treeSize = 1.1f,
+        ["airfield"] = new Env { tree = "Broadleaf", treeMul = 0.45f, treeNear = 60, treeFar = 600, clump = 0.62f, treeSize = 1.1f,
             near = { ["hosp"] = 3, ["services"] = 2, ["treeline"] = 3, ["bleachers"] = 2 }, mid = { ["hangar"] = 3, ["woodland"] = 2, ["houses"] = 1 }, far = { ["farm"] = 3, ["woodland"] = 3 }, treeH0 = 9, treeH1 = 15, maxTrees = 1000 },
-        ["suzuka"] = new Env { tree = "Broadleaf", tree2 = "Spruce", tree2Share = 0.3f, treeMul = 1.3f, treeNear = 24, treeFar = 420, treeSize = 1.15f, canopy = 11, canopyAt = 52, cover = 0.5f,
+        ["thunderhills"] = new Env { tree = "Broadleaf", tree2 = "Spruce", tree2Share = 0.3f, treeMul = 1.3f, treeNear = 24, treeFar = 420, treeSize = 1.15f, canopy = 11, canopyAt = 52, cover = 0.5f,
             near = { ["hosp"] = 2, ["services"] = 2, ["treeline"] = 3, ["bleachers"] = 1 }, mid = { ["woodland"] = 4, ["industrial"] = 1, ["houses"] = 2 }, far = { ["woodland"] = 4, ["houses"] = 2 }, treeH0 = 10, treeH1 = 16, maxTrees = 550 },
-        ["austin"] = new Env { tree = "Broadleaf", tree2 = "Scrub", tree2Share = 0.55f, treeMul = 0.9f, treeNear = 45, treeFar = 600, clump = 0.5f, treeSize = 0.85f,
+        ["redhill"] = new Env { tree = "Broadleaf", tree2 = "Scrub", tree2Share = 0.55f, treeMul = 0.9f, treeNear = 45, treeFar = 600, clump = 0.5f, treeSize = 0.85f,
             near = { ["hosp"] = 3, ["services"] = 3, ["bleachers"] = 2, ["treeline"] = 1 }, mid = { ["industrial"] = 2, ["woodland"] = 2, ["houses"] = 1 }, far = { ["farm"] = 2, ["woodland"] = 2 }, treeH0 = 7, treeH1 = 11,
             walls = new[] { "0.86,0.80,0.68", "0.78,0.70,0.58", "0.92,0.90,0.86" }, maxTrees = 1000 },
-        ["budapest"] = new Env { tree = "Broadleaf", tree2 = "Scrub", tree2Share = 0.3f, treeMul = 1.5f, treeNear = 50, treeFar = 520, clump = 0.42f,
+        ["goldvalley"] = new Env { tree = "Broadleaf", tree2 = "Scrub", tree2Share = 0.3f, treeMul = 1.5f, treeNear = 50, treeFar = 520, clump = 0.42f,
             near = { ["bleachers"] = 3, ["services"] = 2, ["hosp"] = 1, ["treeline"] = 2 }, mid = { ["woodland"] = 3, ["houses"] = 2 }, far = { ["houses"] = 3, ["woodland"] = 2, ["farm"] = 1 }, treeH0 = 9, treeH1 = 14, maxTrees = 800 },
-        ["catalunya"] = new Env { tree = "Pine", tree2 = "Scrub", tree2Share = 0.4f, treeMul = 1.8f, treeNear = 36, treeFar = 480, clump = 0.2f, canopy = 8, canopyAt = 64, cover = 0.26f,
+        ["redsun"] = new Env { tree = "Pine", tree2 = "Scrub", tree2Share = 0.4f, treeMul = 1.8f, treeNear = 36, treeFar = 480, clump = 0.2f, canopy = 8, canopyAt = 64, cover = 0.26f,
             near = { ["hosp"] = 2, ["services"] = 2, ["bleachers"] = 2, ["treeline"] = 2 }, mid = { ["industrial"] = 4, ["woodland"] = 2 }, far = { ["industrial"] = 2, ["woodland"] = 2, ["flats"] = 1 }, treeH0 = 8, treeH1 = 11,
             walls = new[] { "0.90,0.84,0.72", "0.86,0.72,0.58", "0.95,0.93,0.88" }, maxTrees = 800 },
-        ["spielberg"] = new Env { tree = "Spruce", tree2 = "Broadleaf", tree2Share = 0.2f, treeMul = 1.1f, treeNear = 40, treeFar = 380, clump = 0.4f, treeSize = 1.1f, canopy = 14, canopyAt = 70, cover = 0.42f,
+        ["alpinering"] = new Env { tree = "Spruce", tree2 = "Broadleaf", tree2Share = 0.2f, treeMul = 1.1f, treeNear = 40, treeFar = 380, clump = 0.4f, treeSize = 1.1f, canopy = 14, canopyAt = 70, cover = 0.42f,
             near = { ["hosp"] = 2, ["services"] = 2, ["treeline"] = 2, ["bleachers"] = 1 }, mid = { ["woodland"] = 3, ["houses"] = 1 }, far = { ["farm"] = 4, ["woodland"] = 3 }, treeH0 = 14, treeH1 = 20, maxTrees = 350 },
-        ["zandvoort"] = new Env { tree = "Scrub", tree2 = "Pine", tree2Share = 0.18f, treeMul = 1.6f, treeNear = 22, treeFar = 420, treeSize = 0.8f, clump = 0.25f,
+        ["sanddunes"] = new Env { tree = "Scrub", tree2 = "Pine", tree2Share = 0.18f, treeMul = 1.6f, treeNear = 22, treeFar = 420, treeSize = 0.8f, clump = 0.25f,
             near = { ["bleachers"] = 3, ["services"] = 2, ["hosp"] = 2, ["treeline"] = 1 }, mid = { ["houses"] = 3, ["woodland"] = 2 }, far = { ["flats"] = 2, ["houses"] = 2, ["woodland"] = 1 }, treeH0 = 7, treeH1 = 10,
             walls = new[] { "0.80,0.40,0.30", "0.92,0.90,0.86", "0.70,0.66,0.60" }, maxTrees = 800 },
     };
@@ -174,7 +174,7 @@ static class Program
             wall = (float)Traffic.WallOffset(t) + 0.05f;
             e = Envs.TryGetValue(d.id, out var env) ? env : new Env();
             curvAbs = new float[N]; for (int i = 0; i < N; i++) curvAbs[i] = Math.Abs((float)t.pts[i].curv);
-            uint h = 2166136261; foreach (char ch in d.id) { h ^= ch; h *= 16777619; }
+            uint h = FormulaSim.CircuitDef.IdSeed(d.id);
             rng = new System.Random((int)(h & 0x7fffffff));
             var bb = t.Bounds(); float cx = (float)(bb.minX + bb.maxX) / 2;
             padX0 = cx - 400; padX1 = cx + 400; padZ0 = (float)bb.minY - 780; padZ1 = (float)bb.minY - 300;
@@ -217,9 +217,9 @@ static class Program
         }
         static readonly Dictionary<string, float[][]> StandLayout = new()
         {
-            ["spa"] = new[] { new[] { 384f, 2f, 15f, 20f }, new[] { 1180f, 1f, 0f, 22f }, new[] { 6733f, 2f, 18f, 20f }, new[] { 2412f, 2f, 30f, 20f }, new[] { 3818f, 2f, 10f, 18f } },
-            ["suzuka"] = new[] { new[] { 5402f, 2f, 18f, 20f }, new[] { 728f, 2f, 30f, 22f }, new[] { 1198f, 2f, 0f, 18f }, new[] { 2905f, 2f, 15f, 18f }, new[] { 3802f, 2f, 10f, 18f } },
-            ["spielberg"] = new[] { new[] { 1402f, 2f, 18f, 20f }, new[] { 463f, 2f, 25f, 20f }, new[] { 3994f, 2f, 15f, 20f }, new[] { 2225f, 2f, 15f, 18f }, new[] { 3790f, 2f, 15f, 18f } },
+            ["greenwood"] = new[] { new[] { 384f, 2f, 15f, 20f }, new[] { 1180f, 1f, 0f, 22f }, new[] { 6733f, 2f, 18f, 20f }, new[] { 2412f, 2f, 30f, 20f }, new[] { 3818f, 2f, 10f, 18f } },
+            ["thunderhills"] = new[] { new[] { 5402f, 2f, 18f, 20f }, new[] { 728f, 2f, 30f, 22f }, new[] { 1198f, 2f, 0f, 18f }, new[] { 2905f, 2f, 15f, 18f }, new[] { 3802f, 2f, 10f, 18f } },
+            ["alpinering"] = new[] { new[] { 1402f, 2f, 18f, 20f }, new[] { 463f, 2f, 25f, 20f }, new[] { 3994f, 2f, 15f, 20f }, new[] { 2225f, 2f, 15f, 18f }, new[] { 3790f, 2f, 15f, 18f } },
         };
         void Trackside()
         {
@@ -231,10 +231,10 @@ static class Program
             if (s1 - s0 > 280f) { float c0 = (s0 + s1) * 0.5f; s0 = Math.Max(s0, c0 - 140f); s1 = s0 + 280f; }
             pitSide = def.pitSide != 0 ? def.pitSide : -1;
             pitA = (int)Math.Round(s0 / ds); pitB = (int)Math.Round(s1 / ds);
-            if (def.id != "monza") // (Parkside: the map's own paddock buildings)
+            if (def.id != "parkside") // (Parkside: the map's own paddock buildings)
                 for (float s = s0; s < s1; s += 8f) Box(W((int)Math.Round((s + 4f) / ds)), pitSide, wall + 0.5f, 27f, 4f, K.Pit, 6f);
             // main stands opposite the pits; then the corner stands (High)
-            int ms = -pitSide; bool suz = def.id == "suzuka"; float mhl = 24f; int mrows = suz ? 17 : 13;
+            int ms = -pitSide; bool suz = def.id == "thunderhills"; float mhl = 24f; int mrows = suz ? 17 : 13;
             foreach (float at in new[] { 0f, -(2f * mhl + 6f), 2f * mhl + 6f })
                 Box(W((int)Math.Round((at - 30f) / ds)), ms, wall + 4.5f, mrows * 0.85f, mhl, K.Stand, 4f);
             var used = new List<int>(); int placedN = 0, cornerN = 5;
@@ -371,18 +371,18 @@ static class Program
             }
             switch (def.id)
             {
-                case "austin": Side2(4700, 2, 85, 30, 16); break;   // observation tower
-                case "suzuka": Side2(5560, -2, 150, 40, 30); break; // big wheel
-                case "silverstone":                                  // the winged pit building, 84 m out on the pit side
+                case "redhill": Side2(4700, 2, 85, 30, 16); break;   // observation tower
+                case "thunderhills": Side2(5560, -2, 150, 40, 30); break; // big wheel
+                case "airfield":                                  // the winged pit building, 84 m out on the pit side
                     for (float s = -150; s <= 150; s += 10) { int i = W((int)Math.Round((20 + s) / ds)); var (px, pz) = P(i); var (nx, nz) = Nm(i); Add(px + nx * pitSide * 84, pz + nz * pitSide * 84, 6, K.Mark); }
                     break;
-                case "spielberg":                                    // the infield sculpture (centre of mass, roughly)
+                case "alpinering":                                    // the infield sculpture (centre of mass, roughly)
                 {
                     double sx = 0, sy = 0; for (int j = 0; j < N; j++) { sx += t.pts[j].x; sy += t.pts[j].y; }
                     Add((float)(sx / N), (float)(sy / N), 15, K.Mark); claims.Add(new Circle { x = (float)(sx / N), z = (float)(sy / N), r = 14 });
                     break;
                 }
-                case "zandvoort":                                    // the seaside town's blocks, south (bearing 195)
+                case "sanddunes":                                    // the seaside town's blocks, south (bearing 195)
                 {
                     float half = (float)Math.Max(bb.maxX - bb.minX, bb.maxY - bb.minY) * 0.5f, a = 195f * MathF.PI / 180f;
                     float dx = MathF.Sin(a), dz = MathF.Cos(a), tx = dz, tz = -dx, ox = cx + dx * (half * 0.75f + 250), oz = cz + dz * (half * 0.75f + 250);
@@ -886,7 +886,7 @@ static class Program
             var mats = new HashSet<string>(); foreach (var m in mdls) mats.UnionWith(Lm.M[m.name].mats);
             int bTris = blds.Sum(b => b.roof > 0 ? 16 : b.kind == 3 || b.kind == 7 ? 20 : 34), tTris = trees.Count * 6;
             bool flats = blds.Any(b => b.roof == 0 && b.kind != 3 && b.kind != 7);
-            int draws = mats.Count + (flats && def.id != "zandvoort" ? 1 : 0); // landmark materials (+ EnvBlocks where the circuit had none); trees / EnvProps: existing batches
+            int draws = mats.Count + (flats && def.id != "sanddunes" ? 1 : 0); // landmark materials (+ EnvBlocks where the circuit had none); trees / EnvProps: existing batches
             var byName = mdls.GroupBy(m => m.name).OrderByDescending(g => g.Count()).Select(g => g.Key + " " + g.Count());
             var sb = new StringBuilder();
             sb.AppendLine($"{def.id}: thin sides {before.emptyNear:F0} -> {after.emptyNear:F0} m ({after.insideLen:F0} m of it inside bends, kept open) (empty near+far {before.emptyBoth:F0} -> {after.emptyBoth:F0} m) of {2 * t.length:F0} m");

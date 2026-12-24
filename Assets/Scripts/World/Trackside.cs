@@ -64,7 +64,7 @@ public static partial class Trackside
         // (Greenwood, Thunder Hills and Alpine Ring listed their real grandstands here; their roads are the game's own since Dec 17, so
         // every circuit takes the generic layout until stands are placed for the new roads)
     };
-    static readonly Dictionary<string, int> MainRows = new Dictionary<string, int> { ["suzuka"] = 17 };
+    static readonly Dictionary<string, int> MainRows = new Dictionary<string, int> { ["thunderhills"] = 17 };
     static bool aoOn = true;
     // Armco W-beam profile (Medium / High): heights up the 0.31 m beam and depth behind its front plane (m)
     static readonly float[] WY = { 0f, 0.075f, 0.155f, 0.235f, 0.31f }, WDep = { 0.035f, 0f, 0.075f, 0f, 0.035f };
@@ -235,8 +235,8 @@ public static partial class Trackside
 
         // ---------------------------------------------------------------- pit straight: extent and side
         int pitSide = 0, pitA = 0, pitB = -1; // pit run from track index offset pitA to pitB (relative to 0), on pitSide
-        bool monza = t.def != null && t.def.id == "monza";
-        float laneW = 12f, garD = 15f, garH = monza ? 10.5f : 9f, bay = 8f; // (Parkside: the taller pit building with the hospitality floor)
+        bool parkside = t.def != null && t.def.id == "parkside";
+        float laneW = 12f, garD = 15f, garH = parkside ? 10.5f : 9f, bay = 8f; // (Parkside: the taller pit building with the hospitality floor)
         {
             float kS = street ? 1f / 300f : 1f / 800f;
             int fwd = 0, back = 0, lim = Mathf.RoundToInt(350f / ds);
@@ -301,7 +301,7 @@ public static partial class Trackside
             for (int i = 0; i < N; i++)
             {
                 float kk = 0f; for (int j = -kw; j <= kw; j += 2) kk = Mathf.Max(kk, curvAbs[W(i + j)]);
-                if (monza || kk < 1f / 600f) { fenceZ[0, i] = true; fenceZ[1, i] = true; }
+                if (parkside || kk < 1f / 600f) { fenceZ[0, i] = true; fenceZ[1, i] = true; }
             }
         }
 
@@ -379,7 +379,7 @@ public static partial class Trackside
                 // roof slab: fascia, soffit
                 aoOn = false;
                 Wall(A, L0 + oE, R0 + oE, roofY - fascia, roofY, fwdFace,
-                     monza && b % 6 == 3 ? TracksideArt.NameSign : b % 6 == 0 ? TracksideArt.Ad(b / 6 * 5 + 2) : TracksideArt.Sw(TracksideArt.RoofWhite));
+                     parkside && b % 6 == 3 ? TracksideArt.NameSign : b % 6 == 0 ? TracksideArt.Ad(b / 6 * 5 + 2) : TracksideArt.Sw(TracksideArt.RoofWhite));
                 aoOn = true;
                 // soffit: cool-grey composite panels (three per bay) with two downlights, not one flat brown slab
                 tint = new Color(0.84f, 0.87f, 0.92f);
@@ -482,7 +482,7 @@ public static partial class Trackside
             }
             // Parkside: the podium cantilevered from the pit building's roof out over the pit lane, the pit wall and part of
             // the track, just past the line: slab with an advertiser fascia and glass balustrade, the three steps, a light roof
-            if (monza && !low)
+            if (parkside && !low)
             {
                 int ip = W(Mathf.RoundToInt(28f / ds));
                 if (InPit(ip, sg))
@@ -547,7 +547,7 @@ public static partial class Trackside
                 for (int k = 0; k < nT; k++)
                 {
                     float sc = pitA * ds + (k + 0.5f) * step;
-                    if (monza && Mathf.Abs(sc - 28f) < 13f) continue;
+                    if (parkside && Mathf.Abs(sc - 28f) < 13f) continue;
                     if (Rand(k, 71) < 0.25f) continue;
                     int i = W(Mathf.RoundToInt(sc / ds)); var p = t.pts[i];
                     Vector3 T = Tan(p), D = Nrm(p) * sg, c = P(p) + D * (laneOut + 1.6f);
@@ -678,7 +678,7 @@ public static partial class Trackside
                 int Blk(int s, int tier)
                 {
                     int hb = id * 131 + s * 7 + tier * 3;
-                    if (monza && Rand(hb, 41) < 0.42f) return 0;
+                    if (parkside && Rand(hb, 41) < 0.42f) return 0;
                     return (int)(Rand(hb, 42) * teamSeat.Length) % teamSeat.Length;
                 }
                 for (int r = 0; r < rows; r++)
@@ -711,7 +711,7 @@ public static partial class Trackside
                         int blk = Blk(s, r < split ? 0 : 1);
                         Quad(A, ta + up * (y + 0.012f), tb + up * (y + 0.012f), tb + D * RowD + up * (y + 0.012f), ta + D * RowD + up * (y + 0.012f), up, TracksideArt.Sw(teamSeat[blk]));
                         int h = id * 997 + r * 31 + s;
-                        int band = Rand(h, 1) < 0.78f ? (Rand(h, 2) < (monza ? 0.35f : 0.5f) ? 0 : 1) : (Rand(h, 3) < 0.7f ? 2 : 3);
+                        int band = Rand(h, 1) < 0.78f ? (Rand(h, 2) < (parkside ? 0.35f : 0.5f) ? 0 : 1) : (Rand(h, 3) < 0.7f ? 2 : 3);
                         float u0 = Rand(h, 4), len = wSec / (32f * 0.55f);
                         Color ct = crowdTints[(int)(Rand(h, 5) * crowdTints.Length) % crowdTints.Length] * (0.9f + 0.2f * Rand(h, 6)) * rowAo;
                         var tc = teamSeatC[blk]; seatTint = new Vector4(tc.r, tc.g, tc.b, 1f);
@@ -780,7 +780,7 @@ public static partial class Trackside
                         Vector3 fc = O + T * fx + D * (fr * RowD + 0.5f);
                         float fy = baseH + fr * RowH + 0.9f;
                         float rr = Rand(id * 17 + k, 13);
-                        if (monza && rr < 0.5f) Flag(fc, T, D, fy, 2.4f, 1.5f, TracksideArt.SeatGreen, TracksideArt.PaintWhite, TracksideArt.StripeRed);
+                        if (parkside && rr < 0.5f) Flag(fc, T, D, fy, 2.4f, 1.5f, TracksideArt.SeatGreen, TracksideArt.PaintWhite, TracksideArt.StripeRed);
                         else if (rr < 0.45f) Flag(fc, T, D, fy, 2.4f, 1.5f, TracksideArt.StripeRed, TracksideArt.StripeRed, TracksideArt.StripeRed);
                         else if (rr < 0.7f) Flag(fc, T, D, fy, 2.4f, 1.5f, TracksideArt.StripeBlue, TracksideArt.StripeYellow, TracksideArt.StripeRed);
                         else Flag(fc, T, D, fy, 2.4f, 1.5f, TracksideArt.StripeYellow, TracksideArt.StripeYellow, TracksideArt.StripeYellow);
@@ -904,7 +904,7 @@ public static partial class Trackside
                     {
                         Vector3 fc = bl + T * ((k + 0.5f) * 2f * halfL / rf) + D * 0.3f;
                         // (the green-white-red tricolour at Parkside only; elsewhere plain red banners between the blue-yellow ones)
-                        if (monza) Flag(fc, T, D, ry, 2.7f, 1.7f, TracksideArt.SeatGreen, TracksideArt.PaintWhite, TracksideArt.StripeRed);
+                        if (parkside) Flag(fc, T, D, ry, 2.7f, 1.7f, TracksideArt.SeatGreen, TracksideArt.PaintWhite, TracksideArt.StripeRed);
                         else if ((k & 1) == 0) Flag(fc, T, D, ry, 2.7f, 1.7f, TracksideArt.StripeRed, TracksideArt.StripeRed, TracksideArt.StripeRed);
                         else Flag(fc, T, D, ry, 2.7f, 1.7f, TracksideArt.StripeBlue, TracksideArt.StripeYellow, TracksideArt.StripeBlue);
                     }
@@ -1734,7 +1734,7 @@ public static partial class Trackside
         var overAt = new List<int> { 0 }; // what already spans the track: the start gantry, then the bridges (the ad gantries keep their distance)
         if (!low)
         {
-            float[] want2 = monza ? new[] { 1567f, 3567f } :   // (Parkside, Dec 18: the shorter lap)
+            float[] want2 = parkside ? new[] { 1567f, 3567f } :   // (Parkside, Dec 18: the shorter lap)
             new[] { (float)t.length * 0.3f, (float)t.length * 0.65f };
             int bn = 0;
             foreach (float sw2 in want2)
@@ -2398,7 +2398,7 @@ public static partial class Trackside
         //    run-off instead of one gradient between its four corners;
         //  * a ragged outer edge (+-0.25 m, a slow noise) and a soft dirt decal over it (the grime layer), so it no longer
         //    ends in a ruler-straight line against the grass.
-        if (monza && t.runL != null)
+        if (parkside && t.runL != null)
         {
             float[,] zones = { { 947, 1187, 0 }, { 2767, 3117, 0 }, { 3967, 4347, 1 } }; // m along the lap, side (0 both, 1 left) (Parkside, Dec 18: the shorter lap)
             int st = Mathf.Max(1, Mathf.RoundToInt(4f / ds));
@@ -2603,7 +2603,7 @@ public static partial class Trackside
         var parent = new GameObject("Trackside").transform;
         parent.SetParent(root, false);
         Late = new GameObject("TracksideLate");
-        var atlasMat = WorldBuilder.Mat(Color.white, TracksideArt.Atlas(t.def == null || t.def.id == "monza"), 0.1f); glassMat = atlasMat;
+        var atlasMat = WorldBuilder.Mat(Color.white, TracksideArt.Atlas(t.def == null || t.def.id == "parkside"), 0.1f); glassMat = atlasMat;
         crowdMat = WorldBuilder.Mat(Color.white, TracksideArt.Crowd(), 0.1f);
         Emit(parent, "Trackside", atlasL, atlasMat, null);
         Emit(parent, "Crowd", crowdL, crowdMat, null);

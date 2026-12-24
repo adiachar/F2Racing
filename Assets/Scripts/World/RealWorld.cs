@@ -579,7 +579,7 @@ public static partial class RealWorld
     // the fences stand at the foot of the dunes), and near the track they are banks above it, not hollows below it
     static float[] gDune; // (the weight, for the marram and sand in the land map)
     public static string DuneStat = "";
-    // the dune land's colours from above (LandTexture, sty.dunes; refs/zandvoort, kept clearly green for Adi): dune grass,
+    // the dune land's colours from above (LandTexture, sty.dunes; refs/sanddunes, kept clearly green for Adi): dune grass,
     // mossy hollows, shrub clumps (sea buckthorn, privet, creeping willow), blowout sand, the reed round the ponds; the noise
     // levels below which there is shrub / above which sand
     static Color DuneGrass = C(0.30f, 0.45f, 0.21f), DuneMoss = C(0.26f, 0.38f, 0.19f), DuneShrub = C(0.15f, 0.30f, 0.12f),

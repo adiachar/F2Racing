@@ -62,7 +62,7 @@ public static class Mp
         void Arr(double[,] a) { if (a == null) { Num(-1); return; } Num(a.GetLength(0)); Num(a.GetLength(1)); foreach (double v in a) Num(v); }
         foreach (var c in FormulaSim.Circuits.All)
         {
-            foreach (char ch in c.id + "|" + c.name) { h ^= ch; h *= 16777619; }
+            foreach (char ch in FormulaSim.CircuitDef.OldId(c.id) + "|" + c.name) { h ^= ch; h *= 16777619; }   // (the id before Dec 20: unchanged print)
             Num(c.width); Num(c.gridOffset); Num(c.startAt); Num(c.layout); Num(c.pitSide);
             Num(c.curveSigma); Arr(c.lonlat); Arr(c.metric); Arr(c.elev); Arr(c.bank); Arr(c.curveFit);
         }

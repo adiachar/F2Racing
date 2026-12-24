@@ -1,14 +1,14 @@
 circuit 0 test
-circuit 1 monaco
-circuit 2 spa
-circuit 3 monza
-circuit 4 silverstone
-circuit 5 suzuka
-circuit 6 austin
-circuit 7 budapest
-circuit 8 catalunya
-circuit 9 spielberg
-circuit 10 zandvoort
+circuit 1 marina
+circuit 2 greenwood
+circuit 3 parkside
+circuit 4 airfield
+circuit 5 thunderhills
+circuit 6 redhill
+circuit 7 goldvalley
+circuit 8 redsun
+circuit 9 alpinering
+circuit 10 sanddunes
 AiTuning.Trained rows 11
 AiTuning.LowAero36 class 0 circuits 11
 AiTuning.LowAero36 class 1 circuits 11

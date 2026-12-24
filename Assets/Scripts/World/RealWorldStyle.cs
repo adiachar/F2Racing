@@ -65,7 +65,7 @@ public static partial class RealWorld
         var s = new Style();
         switch (id)
         {
-            case "monaco":
+            case "marina":
                 // the Riviera's clean pastel stucco (reference photos of Marina / the harbour town): white, cream, butter
                 // yellow, apricot, salmon, rose, terracotta, ochre. Measured in game (s=900 chase): the afternoon light takes
                 // ~18 % off the blue, so the first pastels (0.82-0.93 blue) all landed on the same khaki (188,170,130). Now
@@ -78,14 +78,14 @@ public static partial class RealWorld
                 s.tiles = new[] { C(0.78f, 0.40f, 0.26f), C(0.70f, 0.38f, 0.27f), C(0.80f, 0.50f, 0.34f) }; s.flat = C(0.82f, 0.79f, 0.74f);
                 // Riviera roofs from above: pale concrete and gravel, terracotta-tiled terraces, grey and charcoal membranes,
                 // a few planted roof terraces
-                // (the aerial photos, refs/monaco: about half the roofs read terracotta / salmon from above)
+                // (the aerial photos, refs/marina: about half the roofs read terracotta / salmon from above)
                 s.flats = new[] { C(0.80f, 0.78f, 0.75f), C(0.82f, 0.75f, 0.64f), C(0.76f, 0.44f, 0.30f), C(0.60f, 0.60f, 0.60f),
                                   C(0.42f, 0.42f, 0.44f), C(0.70f, 0.40f, 0.28f), C(0.50f, 0.55f, 0.42f), C(0.80f, 0.52f, 0.38f),
                                   C(0.72f, 0.48f, 0.36f), C(0.74f, 0.73f, 0.72f) }; break;
-            case "zandvoort":
+            case "sanddunes":
                 s.walls = new[] { C(0.95f, 0.95f, 0.93f), C(0.90f, 0.88f, 0.84f), C(0.82f, 0.80f, 0.76f), C(0.92f, 0.90f, 0.86f) };
                 s.house = 1; s.brickShare = 0.75f; s.pitched = 0.8f; s.dunes = true;
-                // Dutch roofs from above (refs/zandvoort, the town behind the circuit): orange-red and brown clay tiles,
+                // Dutch roofs from above (refs/sanddunes, the town behind the circuit): orange-red and brown clay tiles,
                 // anthracite glazed tiles; the flats and holiday blocks grey gravel, dark bitumen, a few green sedum roofs
                 // (was three dark browns: the town read as one dark brown mass)
                 s.tiles = new[] { C(0.58f, 0.28f, 0.19f), C(0.26f, 0.25f, 0.26f), C(0.44f, 0.25f, 0.19f), C(0.66f, 0.34f, 0.22f), C(0.32f, 0.22f, 0.19f) };
@@ -99,9 +99,9 @@ public static partial class RealWorld
                 // shadows instead of a dark ring all round, as Parkside and Thunder Hills (the drawn trees and buildings: LandShadowPrint)
                 s.crownSun = true; s.printShade = true;
                 s.fields = new[] { C(0.27f, 0.41f, 0.17f), C(0.24f, 0.38f, 0.16f), C(0.30f, 0.43f, 0.20f), C(0.26f, 0.39f, 0.19f), C(0.22f, 0.36f, 0.15f) }; break;
-            case "silverstone":
+            case "airfield":
                 s.walls = new[] { C(0.92f, 0.89f, 0.82f), C(0.85f, 0.82f, 0.76f), C(0.95f, 0.94f, 0.90f), C(0.90f, 0.84f, 0.72f) };
-                // Northamptonshire from above (refs/silverstone): red clay and brown tile, dark slate, a few grey concrete tiles;
+                // Northamptonshire from above (refs/airfield): red clay and brown tile, dark slate, a few grey concrete tiles;
                 // the sheds and team factories: white, light grey and blue-grey metal and pale membrane roofs, not one grey lid
                 s.brickShare = 0.65f; s.pitched = 0.85f; s.tiles = new[] { C(0.52f, 0.27f, 0.19f), C(0.30f, 0.29f, 0.30f), C(0.44f, 0.29f, 0.23f), C(0.58f, 0.33f, 0.24f), C(0.40f, 0.38f, 0.37f) };
                 s.flats = new[] { C(0.86f, 0.86f, 0.85f), C(0.74f, 0.75f, 0.77f), C(0.56f, 0.60f, 0.66f), C(0.92f, 0.92f, 0.90f), C(0.46f, 0.47f, 0.49f), C(0.66f, 0.64f, 0.60f) };
@@ -118,12 +118,12 @@ public static partial class RealWorld
                 // (the land's own summer green and a green "dry" tone, colour map only: EnvDef's khaki dry patches (0.47 / 0.48 /
                 // 0.25) stay for the verges, so their baked tint, RibbonLod's kept rows and the race's draw calls are main's)
                 s.meadow = C(0.27f, 0.43f, 0.17f); s.meadowDry = C(0.35f, 0.44f, 0.20f); break;
-            case "spa":
+            case "greenwood":
                 s.walls = new[] { C(0.93f, 0.92f, 0.89f), C(0.80f, 0.78f, 0.74f), C(0.88f, 0.85f, 0.78f), C(0.72f, 0.70f, 0.67f) };
                 s.brickShare = 0.2f; s.pitched = 0.9f; s.tiles = new[] { C(0.25f, 0.26f, 0.29f), C(0.30f, 0.30f, 0.32f), C(0.22f, 0.22f, 0.24f) };
                 // Ardennes flat roofs: grey gravel and membranes, dark zinc, the odd white hall (the paddock, Greenwood)
                 s.flats = new[] { C(0.62f, 0.62f, 0.61f), C(0.48f, 0.49f, 0.51f), C(0.36f, 0.37f, 0.39f), C(0.78f, 0.78f, 0.77f), C(0.55f, 0.54f, 0.52f) };
-                // from the air (RealWorldAerial.cs; refs/spa SkySat): spruce plantations in stands right up to the meadows
+                // from the air (RealWorldAerial.cs; refs/greenwood SkySat): spruce plantations in stands right up to the meadows
                 // (no brown rims), meadows each in their own green with hedges, the circuit's grounds mown lawn, the villages'
                 // slate roofs and gardens past the drawn budget, race-day car parks full; few lone bushes (black X from above).
                 // meadow: a fresh, clearly green pasture in the colour map (it read neon, 45 / 97 / 18, now ~60 / 102 / 47; natLand's
@@ -133,12 +133,12 @@ public static partial class RealWorld
                 s.pasture = true; s.mow = 0.04f; s.hedges = 1f; s.lawnRes = true; s.paintCars = true;
                 s.roofPrints = true; s.gardens = true; s.bushes = 0.3f;
                 s.fields = new[] { C(0.30f, 0.43f, 0.20f), C(0.25f, 0.39f, 0.17f), C(0.33f, 0.45f, 0.22f), C(0.27f, 0.41f, 0.19f) }; break;
-            case "monza":
+            case "parkside":
                 // Lombardy: cream, ochre, Milan yellow, salmon, faded brick red, white and grey plaster; terracotta coppi
                 s.walls = new[] { C(0.95f, 0.88f, 0.70f), C(0.93f, 0.74f, 0.44f), C(0.96f, 0.86f, 0.56f), C(0.90f, 0.63f, 0.49f), C(0.80f, 0.50f, 0.36f),
                                   C(0.90f, 0.89f, 0.85f), C(0.88f, 0.80f, 0.66f), C(0.95f, 0.93f, 0.88f), C(0.92f, 0.80f, 0.60f) };
                 s.house = 0; s.brickShare = 0.08f; s.pitched = 0.6f;
-                // (the satellite photo, refs/monza: deep orange-red coppi, not peach; flat roofs grey gravel and membranes, a
+                // (the satellite photo, refs/parkside: deep orange-red coppi, not peach; flat roofs grey gravel and membranes, a
                 // few tiled terraces, not one pale lid)
                 s.tiles = new[] { C(0.76f, 0.33f, 0.19f), C(0.70f, 0.33f, 0.20f), C(0.66f, 0.37f, 0.25f), C(0.58f, 0.34f, 0.26f) };
                 s.flats = new[] { C(0.62f, 0.61f, 0.58f), C(0.52f, 0.52f, 0.52f), C(0.70f, 0.69f, 0.66f), C(0.44f, 0.44f, 0.46f),
@@ -150,8 +150,8 @@ public static partial class RealWorld
                 // (no bare soil: the one ploughed brown in ten landed on the biggest fields and read as a brown desert)
                 s.fields = new[] { C(0.27f, 0.41f, 0.16f), C(0.21f, 0.35f, 0.13f), C(0.30f, 0.42f, 0.19f), C(0.24f, 0.37f, 0.16f), C(0.32f, 0.43f, 0.20f),
                                    C(0.25f, 0.38f, 0.19f), C(0.23f, 0.39f, 0.14f), C(0.29f, 0.40f, 0.17f), C(0.20f, 0.33f, 0.15f), C(0.26f, 0.36f, 0.20f) }; break;
-            case "suzuka":
-                // Thunder Hills city from the air (GSI aerial photos round the circuit, refs/suzuka): white, pale grey and beige
+            case "thunderhills":
+                // Thunder Hills city from the air (GSI aerial photos round the circuit, refs/thunderhills): white, pale grey and beige
                 // siding under dark kawara tiles (charcoal, blue-grey, silver), brown and blue metal; factory and shop
                 // lids pale grey, white, light blue-grey and green
                 s.walls = new[] { C(0.95f, 0.95f, 0.93f), C(0.90f, 0.89f, 0.86f), C(0.84f, 0.83f, 0.80f), C(0.91f, 0.86f, 0.77f),
@@ -168,7 +168,7 @@ public static partial class RealWorld
                 s.roofPrints = true; s.printShade = true; s.gardens = true; s.yards = 0.8f; s.paddies = true; s.scrub = true; s.woods = 0.6f; s.crownSun = true;
                 s.fields = new[] { C(0.33f, 0.49f, 0.17f), C(0.30f, 0.46f, 0.16f), C(0.27f, 0.44f, 0.15f), C(0.25f, 0.42f, 0.15f),
                                    C(0.22f, 0.39f, 0.14f), C(0.29f, 0.45f, 0.17f), C(0.24f, 0.41f, 0.15f), C(0.30f, 0.37f, 0.20f) }; break;
-            case "austin":
+            case "redhill":
                 s.walls = new[] { C(0.88f, 0.84f, 0.76f), C(0.80f, 0.78f, 0.74f), C(0.92f, 0.90f, 0.86f), C(0.76f, 0.70f, 0.62f) };
                 s.brickShare = 0.15f; s.pitched = 0.8f; s.tiles = new[] { C(0.30f, 0.29f, 0.28f), C(0.40f, 0.36f, 0.32f), C(0.34f, 0.30f, 0.27f) };
                 s.modern = true; s.tallShare = 0.05f;
@@ -183,13 +183,13 @@ public static partial class RealWorld
                 // pulled the tree budget in towards the lap (+15 % foliage triangles), so 0.15 of their 3D trees: the canopy
                 // colour carries them from the air; the painted crowns lit from the load's sun like every shadow)
                 s.lawnRes = true; s.woodsTrees = 0.15f; s.crownSun = true; break;
-            case "budapest":
+            case "goldvalley":
                 s.walls = new[] { C(0.94f, 0.88f, 0.70f), C(0.92f, 0.92f, 0.88f), C(0.88f, 0.80f, 0.70f), C(0.90f, 0.86f, 0.78f) };
                 s.pitched = 0.85f; s.tiles = new[] { C(0.58f, 0.30f, 0.22f), C(0.50f, 0.28f, 0.22f), C(0.36f, 0.34f, 0.33f) }; break;
-            case "catalunya":
+            case "redsun":
                 s.walls = new[] { C(0.95f, 0.92f, 0.85f), C(0.92f, 0.84f, 0.70f), C(0.88f, 0.80f, 0.68f), C(0.96f, 0.95f, 0.92f) };
                 s.house = 0; s.pitched = 0.45f; s.tiles = new[] { C(0.66f, 0.38f, 0.26f), C(0.60f, 0.34f, 0.24f), C(0.70f, 0.45f, 0.32f) };
-                // the Vallès industrial estates from above (SkySat, refs/catalunya): white and pale grey sandwich panel,
+                // the Vallès industrial estates from above (SkySat, refs/redsun): white and pale grey sandwich panel,
                 // mid and dark grey membrane, blue-grey and green-grey sheet, a few beige and brown fibre-cement roofs, and
                 // the towns' light terrats; one cream lid on every warehouse read as a sheet of identical white boxes
                 s.flats = new[] { C(0.86f, 0.86f, 0.85f), C(0.74f, 0.75f, 0.76f), C(0.60f, 0.61f, 0.62f), C(0.47f, 0.52f, 0.57f),
@@ -214,10 +214,10 @@ public static partial class RealWorld
                 s.roofPrints = s.printShade = WorldBuilder.Gfx <= 2;
                 s.gardens = true; s.woods = 0.8f; s.floorCrowns = 1f; s.treeDiscs = 1f; s.resTrees = 0.22f;
                 s.crownSun = true; break; // (the woods, the treetops and the prints lit / shaded along the load's sun: SHADOWS.md)
-            case "spielberg":
+            case "alpinering":
                 s.walls = new[] { C(0.95f, 0.94f, 0.91f), C(0.92f, 0.88f, 0.80f), C(0.86f, 0.84f, 0.80f) };
                 s.pitched = 0.95f; s.tiles = new[] { C(0.42f, 0.24f, 0.20f), C(0.30f, 0.30f, 0.32f), C(0.50f, 0.32f, 0.24f) };
-                // from the air (RealWorldAerial.cs; refs/spielberg satellite): Styrian meadows in a patchwork of greens, not
+                // from the air (RealWorldAerial.cs; refs/alpinering satellite): Styrian meadows in a patchwork of greens, not
                 // one neon sheet; dark spruce crowns over the woods and under every tree; the villages' roofs and gardens;
                 // the valley's fields green (maize, ley, young cereal), one in ten ploughed
                 s.natLand = true; s.pasture = true; s.pastureFrom = 40f; s.pastureMix = 2f; s.treeDiscs = 1f; s.woods = 0.8f; s.floorCrowns = 1f;
@@ -227,7 +227,7 @@ public static partial class RealWorld
         }
         // the 8 own-layout circuits' woods by the track (Tools/RealWorld/fill.py): 2 crossed cards a woods tree, the same
         // look, ~20 % less leaf overdraw and fewer triangles than 3 (Dec 17 measurements)
-        if (id == "spa" || id == "monza" || id == "silverstone" || id == "suzuka" || id == "austin" || id == "budapest" || id == "catalunya" || id == "spielberg") s.woodsCards = 2;
+        if (id == "greenwood" || id == "parkside" || id == "airfield" || id == "thunderhills" || id == "redhill" || id == "goldvalley" || id == "redsun" || id == "alpinering") s.woodsCards = 2;
         return s;
     }
 }

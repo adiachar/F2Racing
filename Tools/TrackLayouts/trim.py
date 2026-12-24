@@ -12,12 +12,12 @@ import os
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 CUTS = {
-    "spa":         [(268, 420, .45), (442, 650, .45), (840, 980, .45)],  # Greenwood 7.0 -> 6.6 km, left side straightened
-    "monza":       [(72, 450, .33)],                                      # Parkside 5.8 -> 4.7 km, long straight turns early
-    "silverstone": [(196, 372, .45)],                                     # Airfield 5.9 -> 5.3 km
-    "suzuka":      [(348, 612, .45)],                                     # Thunder Hills 5.8 -> 4.9 km
-    "austin":      [(192, 368, .33)],                                     # Red Hill 5.5 -> 5.0 km
-    "catalunya":   [(212, 396, .33)],                                     # Red Sun 4.7 -> 4.2 km
+    "greenwood":         [(268, 420, .45), (442, 650, .45), (840, 980, .45)],  # Greenwood 7.0 -> 6.6 km, left side straightened
+    "parkside":       [(72, 450, .33)],                                      # Parkside 5.8 -> 4.7 km, long straight turns early
+    "airfield": [(196, 372, .45)],                                     # Airfield 5.9 -> 5.3 km
+    "thunderhills":      [(348, 612, .45)],                                     # Thunder Hills 5.8 -> 4.9 km
+    "redhill":      [(192, 368, .33)],                                     # Red Hill 5.5 -> 5.0 km
+    "redsun":   [(212, 396, .33)],                                     # Red Sun 4.7 -> 4.2 km
 }
 
 def bez(p0, t0, p1, t1, k):

@@ -39,6 +39,7 @@ public partial class GameManager
         trainKey = "ct_" + Circuits.All[builtFor].SaveId + "_" + classIdx + "_" + trainC;
         trainBestT = trainBestBrake = trainBestApex = trainBestExit = float.NaN;
         string s = PlayerPrefs.GetString(trainKey, "");
+        if (s.Length == 0 && LegacyIds.Old("ct_", trainKey) is string oldKey) s = PlayerPrefs.GetString(oldKey, "");   // (the id before Dec 20: LapRecords.cs)
         if (s.Length > 0)
         {
             var p = s.Split(';');

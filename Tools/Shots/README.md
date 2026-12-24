@@ -113,20 +113,20 @@ from the side. Shoot each pair with and without the fill (`--param autofill=0`) 
 `cd Tools/Scenery && dotnet run -c Release` (the `shots:` lines of the summary).
 
 ```
-python3 Tools/Shots/shoot.py --out /tmp/fill --track silverstone --cam chase,tv --s 4130,4450,4610,5130
-python3 Tools/Shots/shoot.py --out /tmp/fill0 --track silverstone --cam chase,tv --s 4130,4450,4610,5130 --param autofill=0
+python3 Tools/Shots/shoot.py --out /tmp/fill --track airfield --cam chase,tv --s 4130,4450,4610,5130
+python3 Tools/Shots/shoot.py --out /tmp/fill0 --track airfield --cam chase,tv --s 4130,4450,4610,5130 --param autofill=0
 ```
 
 | circuit | `--s` (chase, tv) | fill on the |
 |---|---|---|
-| silverstone | 4130,4450,4610,5130 | right / right / right / left |
-| austin | 130,1770,3330,4650 | right / left / right / left |
-| budapest | 1490,2650,3650,4010 | right / left / right / left |
-| catalunya | 90,530,3010,4410 | left / right / right / left |
-| zandvoort | 890,1530,2170,3530 | left (all) |
-| suzuka | 1810,1970,3050,3530 | right / right / left / left |
-| spielberg | 770,850,1490,1890 | right (all) |
-| spa | 210 (farms and woods further out: `--cam tv`) | right |
+| airfield | 4130,4450,4610,5130 | right / right / right / left |
+| redhill | 130,1770,3330,4650 | right / left / right / left |
+| goldvalley | 1490,2650,3650,4010 | right / left / right / left |
+| redsun | 90,530,3010,4410 | left / right / right / left |
+| sanddunes | 890,1530,2170,3530 | left (all) |
+| thunderhills | 1810,1970,3050,3530 | right / right / left / left |
+| alpinering | 770,850,1490,1890 | right (all) |
+| greenwood | 210 (farms and woods further out: `--cam tv`) | right |
 
 Parkside (real map data) and Marina (street circuit) get no fill.
 

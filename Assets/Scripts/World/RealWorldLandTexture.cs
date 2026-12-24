@@ -127,7 +127,7 @@ public static partial class RealWorld
                     float dw = gDune != null ? Mathf.Min(1f, Bilinear(gDune, x, z) * 1.4f) : gW != null ? Bilinear(gW, x, z) : 1f;
                     if (dw > 0.01f)
                     {
-                        // (refs/zandvoort, from above: a mosaic of grey-green dune grass, dark green shrub in clumps, mossy
+                        // (refs/sanddunes, from above: a mosaic of grey-green dune grass, dark green shrub in clumps, mossy
                         // hollows, and pale sand only in small blowouts and on the mapped sand. It was sand wherever the
                         // ~1 km noise n2 peaked: half the dune field one khaki-yellow plain)
                         float nb = noiseTab[(((int)(z * 0.9f - 0.21f * x + 11f) & 255) << 8) + ((int)(x * 0.9f + 0.27f * z + 53f) & 255)]; // (~35 m cells)

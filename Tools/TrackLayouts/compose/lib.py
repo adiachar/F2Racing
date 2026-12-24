@@ -1,7 +1,7 @@
 """Corner library: curvature profiles of corner complexes cut from the 10 original centrelines."""
 import numpy as np, json, math, os
 from scipy.ndimage import gaussian_filter1d
-IDS = ['monaco','spa','monza','silverstone','suzuka','austin','budapest','catalunya','spielberg','zandvoort']
+IDS = ['marina','greenwood','parkside','airfield','thunderhills','redhill','goldvalley','redsun','alpinering','sanddunes']
 DS = 2.0
 
 def load_old(cid):

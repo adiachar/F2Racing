@@ -190,7 +190,7 @@ is cached by Unity since 2020.2), no renderer.material clones, no coroutines, no
 List / arrays (struct enumerators); local functions in UpdateTow / ReplayStep are not turned into delegates (no
 closure allocation); audio callbacks allocate nothing.
 
-**Measured (offline):** PhysicsCheck `perf monza`: the game's 22-car physics + AI loop allocates **0 bytes** in
+**Measured (offline):** PhysicsCheck `perf parkside`: the game's 22-car physics + AI loop allocates **0 bytes** in
 43,200 ticks (with and without AI LOD).
 
 **Not ruled out:** allocations inside the engine. Unity 6's IMGUI draws text through TextCore; labels whose text
@@ -199,7 +199,7 @@ heap growth, engine included; PerfLab's "HUD" button (Render stats) switches the
 
 ### 2. Physics catch-up spiral
 
-`Tools/PhysicsCheck: dotnet run -c Release -- perf monza` (player Nearest + WheelContact every tick; 21 rivals Think /
+`Tools/PhysicsCheck: dotnet run -c Release -- perf parkside` (player Nearest + WheelContact every tick; 21 rivals Think /
 wall / contact / WheelContact at 60 Hz, Step at 240 Hz), x64 sandbox, 2 cores:
 
 | | us per 240 Hz tick | per car-tick | allocated |
