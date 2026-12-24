@@ -761,12 +761,10 @@ public static class UiKit
     // BrandLogo: set by a page just before its Masthead call (the Mode step) for the big wordmark in place of the small one;
     // read and cleared here, so no other page gets it
     public static bool BrandLogo;
-    // set by a page shown over a race (Settings while paused) just before its Masthead call: the text brand, no texture
-    public static bool BrandPlain;
     const float LogoH = 22f;   // the one-line logo's height (its plate), layout units
     // the masthead's REAL / GRID GP width at size sz (the multiplayer hub keeps clear of it)
     public static float BrandWidth(float sz = BrandSize) => Mathf.Max(GameLogo.LineWidth(U(LogoH)), Width(BrandA, HeavyItalic, sz) + Width(BrandSlash, HeavyItalic, sz) + Width(BrandB, HeavyItalic, sz) + U(4));
-    public static int Masthead(Frame f, int active, bool nav = true, string caption = null)
+    public static int Masthead(Frame f, int active, bool nav = true, string caption = null, bool plain = false)
     {
         int hit = NavNone; float y = f.safe.y, cy = y + U(28);
         BrandLogo = false;   // (kept for its callers: every page now has the same logo)
@@ -777,8 +775,7 @@ public static class UiKit
         if (bw > room && room > U(20)) { bs = BrandSize * room / bw; bw = BrandWidth(bs); }
         // (Adi, Dec 24: "add that real grid GP, the horizontal one, to the top left side ... the size should be lesser
         // ... slightly closer") the one-line logo, REAL GRID and GP on its plate in the team colour (GameLogo.Line). A
-        // paused race (plain) and a missing texture keep the text brand: nothing of the logo is loaded in a race.
-        bool plain = BrandPlain; BrandPlain = false;
+        // page over a paused race (plain) and a missing texture keep the text brand: nothing of the logo is loaded in a race.
         float lh = U(LogoH), lw = GameLogo.LineWidth(lh);
         if (!plain && lw > room && room > U(20)) { lh *= room / lw; lw = GameLogo.LineWidth(lh); }
         if (!plain) bw = lw;
