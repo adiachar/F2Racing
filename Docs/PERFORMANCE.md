@@ -21,6 +21,18 @@ build is measured on this profile before it merges, and the numbers go with the 
   Ui/*.png), no extra RenderTextures or cameras, animate what is already drawn (alpha, scale, position, colour) and only
   while it moves (the menus idle at 30 fps), nothing heavy in a race.
 
+## The far rivals' draw order, and why the draw count moved with the number of script files (Dec 24 2026, Performance lane)
+
+**What was seen.** A branch that only split files (identical compiled code, 18 more `.cs` files) showed +2 / +1 / +2 draws on the low-end gate (207 / 225 / 241 against 205 / 224 / 239), same triangles.
+
+**Cause (measured, not guessed).** Every `.cs` file is one object in the build's data, and Unity numbers its objects by their count. Unity's order for solid things is: distance band, then material, then a weak key for the mesh, then the order the things were made. For the far rivals' two detail levels (one material, two meshes) that weak key holds or fails with the object numbers. When it fails, the cars come in the order they were made and the levels mix: level 1 x2, level 2 x2, level 1 x1, level 2 x11 (4 draws) in place of x3 and x13 (2 draws). Proof: main's own WebGL build, repacked with dummy objects and no code change, gives 205 with 0 to 7 more objects, 207 with 8 to 36, 205 with 60, 207 with 150. On High and Ultra main already drew them mixed. Also, even when the key holds, another material sorting between two distance bands cuts a level into 2 or 3 draws, with the material set again each time.
+
+**Fix (`Car/CarLod.cs`, `FarLodOrder`).** The far model's renderers (the full mesh, both levels, a damaged car's split pieces) get a `Renderer.sortingOrder`, so all far rivals are one run after the other solid things: one draw per level, the material set once. The near model is left to Unity (one of its parts is the same renderer at both levels; ordering its levels cost a material switch). The picture is the same: solid, depth-tested.
+
+**Numbers against main (84954abc), Parkside, 21 cars.** Low-end gate: draws 205 / 222 / 238 (main 205 / 224 / 239), SetPass 137 / 139 / 142 (main 137 / 141 / 143). High, chase: 164 / 199 / 256 (main 166 / 202 / 259); TV cameras equal. Shaded fragments (every fragment that passes the depth test, counted in the browser): Low -142 / +74 / -22 of 1.7 million, the car paint -153 / -6 / -22, and exactly 0 change outside the rivals' pixels.
+
+**For every lane.** If the gate's race draws move by 1 or 2 with the same triangles, look at the draw order before the code: a new file can move it. The tools (a GL draw list and a fragment counter on top of `Tools/Shots/shoot.py`, a repack of the build with dummy objects) are the Performance lane's scratch scripts for now; ask that lane to run them.
+
 ## Photo textures, wave 1 (20 Nov 2026, gfx; Docs/ASSETS.md "Photo textures")
 
 CC0 photo scans replace procedural / low-res surfaces at about the same per-pixel cost. Estimates, untested in a build.

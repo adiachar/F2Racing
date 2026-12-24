@@ -125,10 +125,10 @@ def read_pack(path):
 
 
 def circuit_layout(src, cid):
-    """CircuitDef.layout of circuit cid, read from Circuit.cs (its definition: `id = "cid"` or `Tum("cid"`, up to the ';')."""
+    """CircuitDef.layout of circuit cid, read from Tracks/Circuits.cs (its definition: `id = "cid"` or `Tum("cid"`, up to the ';')."""
     import re
     m = re.search(r'(id = "%s"|Tum\("%s")' % (cid, cid), src)
-    assert m, f"circuit {cid} not found in Circuit.cs"
+    assert m, f"circuit {cid} not found in Tracks/Circuits.cs"
     stmt = src[m.start():src.index(";", m.start())]
     l = re.search(r"layout\s*[:=]\s*(\d+)", stmt)
     return int(l.group(1)) if l else 0
@@ -151,7 +151,7 @@ def main():
     a = ap.parse_args()
 
     if a.tour:
-        src = open(os.path.join(HERE, "..", "..", "Assets", "Scripts", "Physics", "Circuit.cs"), encoding="utf-8").read()
+        src = open(os.path.join(HERE, "..", "..", "Assets", "Scripts", "Tracks", "Circuits.cs"), encoding="utf-8").read()
         for cid in TRACK_TOUR:
             layout = circuit_layout(src, cid)
             todo = tour_lines(cid, layout)

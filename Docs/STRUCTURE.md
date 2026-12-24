@@ -16,11 +16,12 @@ because nothing checked it. So this standard is short, and **the build checks it
 ## The layers: a folder uses only the layers BELOW its own
 | Layer | Folders of `Assets/Scripts` | What lives there |
 |---|---|---|
-| 5 | `Diagnostics`, and the hub classes `GameManager` / `MenuUI` | test tools; the one place that wires the features up and runs the game's states |
-| 4 | `UI`, `Cinematics` | menus, HUD, films |
-| 3 | `Race`, `Career`, `Online` | the rules of a race, a season, an online room |
-| 2 | `World`, `Car`, `People`, `Rendering`, `Sound` | what is drawn and heard |
-| 1 | `Core` | settings, input, saving, small helpers |
+| 6 | `Diagnostics`, and the hub classes `GameManager` / `MenuUI` | test tools; the one place that wires the features up and runs the game's states |
+| 5 | `UI`, `Cinematics` | menus, HUD, films |
+| 4 | `Race`, `Career`, `Online` | the rules of a race, a season, an online room |
+| 3 | `World`, `Car`, `People`, `Rendering`, `Sound` | what is drawn and heard |
+| 2 | `Core` | settings, input, saving, small helpers |
+| 1 | `Tracks` | the circuits as data: every circuit's definition and its road (step 3) |
 | 0 | `Physics` (locked) | the car, the track and the AI as numbers; no Unity scene, no UI |
 
 Today 32 links between folders still go up or sideways (listed as `edge` in `Tools/Guards/structure.lock`). They are old
@@ -51,8 +52,8 @@ Getting better never fails. If the lock fails on your change, put the code in th
 
 ## How to add things (so the tenth one costs the same work as the first)
 - **A feature** (a mode, a HUD part, a menu page, an assist): rules 1-3 above. One class, one folder, one owner lane.
-- **A track**: one entry at the END of `Circuits.All` with its tuning rows (`Tools/Guards/circuit_order.sh` holds
-  this until tracks are found by id, step 4 below). Never reorder or remove.
+- **A track**: its definition in `Tracks/Circuits.cs`, at the END of `Circuits.All`, with its AI tuning rows
+  (`Tools/Guards/circuit_order.sh` holds this until tracks are found by id, step 4 below). Never reorder or remove.
 - **A car, a team, a driver, an event of the season, the career or online**: a row in that feature's table (as in
   `Livery.Teams`, `MpRooms.Events`), found by id. The rules that use it stay in `Race` / `Career` / `Online`; the
   screen that shows it stays in `UI`. No `if (track == 3)` in code: what differs per item is a field of its row.
@@ -74,8 +75,8 @@ Getting better never fails. If the lock fails on your change, put the code in th
 |---|---|---|
 | 1 | the manual checks run in the build; the structure lock | nothing can slip back |
 | 2 | `RealWorld`, `Trackside`, `Environment` split along their classes (moves only) | rule 4 for the three biggest files |
-| 3 | track data and AI tables out of `Physics` into a data folder (moves only) | layer 0 is code only |
-| 4 | tracks found by id, not by their place in a list | a track is one data entry |
+| 3 | the circuits' definitions and road data out of `Physics` into `Tracks/` (moves only). The AI tables stay: the AI code reads them by a circuit's place in the list, so they move with step 4 | a circuit is added without opening a physics file |
+| 4 | tracks found by id, not by their place in a list; each circuit's AI tuning sits with its definition | a track is one data entry |
 | 5 | one settings class | one place that reads and writes saved values |
 | 6 | `GameManager` taken apart, one feature at a time | rules 2 and 3 for the old code too |
 | 7 | one assembly per layer (asmdef), Physics first, with a phone A/B | the compiler holds rule 1 |
