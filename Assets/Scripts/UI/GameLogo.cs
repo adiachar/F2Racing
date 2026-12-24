@@ -13,7 +13,7 @@
 // Quality and cost: the PNGs ship as raw bytes (Resources/Ui/Logo*.bytes), white on transparent, decoded once into
 // RGBA32 with mipmaps and tinted when drawn. The plate is a UiKit.Slant quad in the team colour (UiKit.Team, the
 // buttons' accent). The three words (~2.4 MB) live only while the intro, the credits or a loading screen is up, the
-// one-line logo (0.36 MB) only in the menus: Release frees them all before a session. Per frame: 3 textured quads and
+// one-line logo (0.45 MB) only in the menus: Release frees them all before a session. Per frame: 3 textured quads and
 // the plate (+ the band while loading, + the background in the intro); no allocations.
 using UnityEngine;
 
@@ -161,19 +161,21 @@ public static class GameLogo
         Still(c.x, c.y - h * 0.5f, h, Clamp01(t / 0.25f), u);
     }
 
-    // ---- the menus' top left: REAL GRID and GP on its plate in one line (the kit's 2_one_line, 768 x 88 px), h px tall
-    const float LW = 768f, LH = 88f, LSplit = 562f, LPlateX = 570.74f, LPlateY = 2f, LPlateW = 195.26f, LPlateH = 83.75f;
+    // ---- the menus' top left: REAL GRID and GP on its plate in one line (the kit's 2_one_line, 88 px tall), h px tall.
+    // One texture, two draws: the plate (kept white at the texture's right end, tinted the team colour), then the words
+    // over it (REAL GRID in the logo's soft white, GP in white, as stored). tint: white, or the press colour.
+    const float LW = 768f, LH = 88f, TW = 970f, LPlateX = 566f, LPlateW = 202f;
     public static float LineWidth(float h) => h * LW / LH;
-    public static bool Line(float x, float y, float h, Color ink)
+    public static bool Line(float x, float y, float h, Color tint)
     {
         var ev = Event.current; if (ev != null && ev.type != EventType.Repaint) return line != null;
         if (line == null) { line = Load("Ui/LogoLine"); if (line == null) return false; }
-        float k = h / LH;
-        UiKit.Slant(new Rect(x + LPlateX * k, y + LPlateY * k, LPlateW * k, LPlateH * k), UiKit.Team, LeanDeg);
-        var oc = GUI.color; GUI.color = new Color(oc.r * ink.r, oc.g * ink.g, oc.b * ink.b, oc.a * ink.a);
-        GUI.DrawTextureWithTexCoords(new Rect(x, y, LSplit * k, h), line, new Rect(0f, 0f, LSplit / LW, 1f), true);
+        float k = h / LH; var oc = GUI.color;
+        GUI.color = UiKit.TintOf(UiKit.Team);
+        GUI.DrawTextureWithTexCoords(new Rect(x + LPlateX * k, y, LPlateW * k, h), line, new Rect(LW / TW, 0f, LPlateW / TW, 1f), true);
+        GUI.color = new Color(oc.r * tint.r, oc.g * tint.g, oc.b * tint.b, oc.a * tint.a);
+        GUI.DrawTextureWithTexCoords(new Rect(x, y, LW * k, h), line, new Rect(0f, 0f, LW / TW, 1f), true);
         GUI.color = oc;
-        GUI.DrawTextureWithTexCoords(new Rect(x + LSplit * k, y, (LW - LSplit) * k, h), line, new Rect(LSplit / LW, 0f, 1f - LSplit / LW, 1f), true);
         return true;
     }
 }

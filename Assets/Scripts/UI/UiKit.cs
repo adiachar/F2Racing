@@ -781,7 +781,7 @@ public static class UiKit
         if (!plain) bw = lw;
         if (nav && Press(new Rect(f.x0 - U(8), y + U(4), bw + U(16), U(46)), true, out pm)) hit = NavHome;
         Color bc = Color.Lerp(Fg, Red, pm);
-        if (plain || !GameLogo.Line(f.x0, cy - U(3) - lh * 0.5f, lh, Color.Lerp(GameLogo.Ink, Red, pm)))
+        if (plain || !GameLogo.Line(f.x0, cy - U(3) - lh * 0.5f, lh, Color.Lerp(Color.white, Red, pm)))
         {
             float wa = Width(BrandA, HeavyItalic, bs), ws = Width(BrandSlash, HeavyItalic, bs), wb = Width(BrandB, HeavyItalic, bs);
             var br = new Rect(f.x0, cy - U(11), wa + U(2), U(22));
