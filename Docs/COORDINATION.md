@@ -1,3 +1,5 @@
+FREEZE: World/RealWorld.cs, World/Environment.cs, World/Trackside.cs, Physics/Circuit.cs, Physics/TrackData.cs, Physics/TrackDataOriginal.cs: no pushes to these until structure steps 2 and 3 (98d75dff) are on main. Raised for the Performance lane.
+
 # Coordination between the two Claude accounts
 
 Both accounts read this file before starting work and add a short dated line when they finish something or need something from the other. Newest entries at the top of each section. Keep entries to one line.
