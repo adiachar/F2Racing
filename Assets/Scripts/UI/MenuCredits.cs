@@ -26,34 +26,34 @@ public sealed partial class MenuUI
     void DrawCredits()
     {
         float sw = Screen.width, sh = Screen.height, now = Time.unscaledTime;
-        // (Adi, Dec 17) first the RGG logo intro, at the approved cut's speed, held a second longer (RggLogo.cs; a tap skips it from 2 s)
+        // (Adi, Dec 17; new logo Dec 24) first the logo intro: REAL, GRID, then GP on its plate (GameLogo.cs; a tap skips it from 3 s)
         if (introEnd < 0f)
         {
-            // the intro's own clock (RggLogo.Tick: never more than 1/30 s a frame). It starts only once the launch has
+            // the intro's own clock (GameLogo.Tick: never more than 1/30 s a frame). It starts only once the launch has
             // settled (Adi, Dec 17: "too slow and laggy"): the logo's textures are decoded and two frames in a row
             // came in under 40 ms, or 1.5 s have gone by; until then the plain dark page shows
             if (!introGo && Event.current.type == EventType.Repaint && introWaitFrame != Time.frameCount)
             {
                 introWaitFrame = Time.frameCount;
                 if (introWait0 < 0f) introWait0 = now;
-                introCalm = RggLogo.Ready && Time.unscaledDeltaTime < 0.04f ? introCalm + 1 : 0;
-                if (RggLogo.Ready && (introCalm >= 2 || now - introWait0 > 1.5f)) introGo = true;
+                introCalm = GameLogo.Ready && Time.unscaledDeltaTime < 0.04f ? introCalm + 1 : 0;
+                if (GameLogo.Ready && (introCalm >= 2 || now - introWait0 > 1.5f)) introGo = true;
             }
-            if (introGo) RggLogo.Tick(ref introT, ref introClockFrame);
+            if (introGo) GameLogo.Tick(ref introT, ref introClockFrame);
             float it = Mathf.Max(0f, introT);
             var ie = Event.current;
-            bool skip = it > RggLogo.IntroSkipFrom && ie != null && (ie.type == EventType.MouseDown || ie.type == EventType.TouchDown);
+            bool skip = it > GameLogo.IntroSkipFrom && ie != null && (ie.type == EventType.MouseDown || ie.type == EventType.TouchDown);
             if (skip) ie.Use();
-            if (it < RggLogo.IntroSecs && !skip)
+            if (it < GameLogo.IntroSecs && !skip)
             {
-                RggLogo.Intro(new Rect(0f, 0f, sw, sh), it);
+                GameLogo.Intro(new Rect(0f, 0f, sw, sh), it);
                 UiKit.Busy(0.1f);   // (60 Hz: the car and the words move)
                 return;
             }
             introEnd = now;   // (the logo's textures stay for the credits' top: released when they close)
         }
-        // the credits' own clock (RggLogo.Tick: at most 1/30 s a frame, so the Home studio loading behind cannot skip them)
-        RggLogo.Tick(ref creditsT, ref creditsTickFrame);
+        // the credits' own clock (GameLogo.Tick: at most 1/30 s a frame, so the Home studio loading behind cannot skip them)
+        GameLogo.Tick(ref creditsT, ref creditsTickFrame);
         float ct = Mathf.Max(0f, creditsT);
         // (Adi, Dec 19) black like the intro before it: the logo and the game's name at the top centre, then the credits as
         // one centred paragraph, the bar and the way out under it; the whole block centred on the screen
@@ -78,7 +78,7 @@ public sealed partial class MenuUI
         }
         float blockH = lh0 + gapK + U(12) + gapP + creditHSum + barGap + U(26);
         float top = Mathf.Round((sh - blockH) * 0.5f) + U(6) * (1f - a), cx = sw * 0.5f;
-        RggLogo.Stacked(cx, top, lh0, 1f);
+        GameLogo.Stacked(cx, top, lh0, 1f);
         float y = top + lh0 + gapK;
         UiKit.Text(new Rect(cx - w * 0.5f, y, w, U(12)), CreditsKicker, UiKit.Heavy, 7.6f, UiKit.InkMuted, TextAnchor.MiddleCenter);
         y += U(12) + gapP;
@@ -90,12 +90,12 @@ public sealed partial class MenuUI
         // a thin bar filling over the splash, and the way out
         float bw = U(220), bx = cx - bw * 0.5f, bh = Mathf.Max(2f, Mathf.Round(U(2f)));
         UiKit.Slant(new Rect(bx, y, bw, bh), UiKit.Chip);
-        UiKit.Slant(new Rect(bx, y, Mathf.Max(bh, bw * Mathf.Clamp01(ct / CreditsSecs)), bh), RggLogo.Red);
+        UiKit.Slant(new Rect(bx, y, Mathf.Max(bh, bw * Mathf.Clamp01(ct / CreditsSecs)), bh), UiKit.Team);
         UiKit.Text(new Rect(cx - w * 0.5f, y + U(6), w, U(16)), "Tap to continue", UiKit.Body, 8.4f, UiKit.A(UiKit.InkMuted, Mathf.Clamp01((ct - CreditsMinSecs) * 4f)), TextAnchor.MiddleCenter);
         UiKit.PopAlpha();
         var e = Event.current;
         bool tap = ct > CreditsMinSecs && e != null && (e.type == EventType.MouseDown || e.type == EventType.TouchDown);
         if (tap) e.Use();
-        if (tap || ct > CreditsSecs) { RggLogo.Release(); AfterSplash(); }
+        if (tap || ct > CreditsSecs) { GameLogo.Release(); AfterSplash(); }
     }
 }

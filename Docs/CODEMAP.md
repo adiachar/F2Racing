@@ -208,7 +208,7 @@ every screen: UiKit, menus, settings, career pages, race HUD and maps
 - `MenuChallenges.cs` the Challenges page (Page.Challenges, its own nav tab) and Home's Today chip (Challenges.cs).
 - `MenuCountry.cs` (135) the country picker (Adi, Dec 9): one field showing the flag and the name; a tap opens a full-page search with
 - `MenuCredits.cs` (43) the licence credits as a splash before Home (Adi, Dec 6: "show it like a loading page before moving into
-- `RggLogo.cs` the approved RGG logo: the game-start intro, the loading laps, the menus' top-left symbol (Adi, Dec 17)
+- `GameLogo.cs` the game's logo (Adi, Dec 24): REAL / GRID / GP on its plate; the game-start intro, the loading screen's band, the credits' still logo, the menus' one-line logo
 - `SessionFade.cs` the race fades in from black after the loading page (Adi, Dec 17); switches itself off
 - `MenuGuide.cs` the interactive track guide page (tap a turn: braking, gear, line); `Race/TrackGuide.cs` builds its data
 - `GuideMap.cs` the track guide's real top-down map: a tile pyramid per circuit (Resources/GuideMap, Tools/Voice/make_guide_maps.py), only the tiles on screen loaded
