@@ -148,7 +148,7 @@ public static class GameLogo
             float span = PlateBase + BandLen;
             float front = Mathf.Min(PlateX + PlateBase, PlateX + span * InOut(Seg(band, 0f, 0.78f)));
             float back = Mathf.Max(PlateX, PlateX - BandLen + span * InOut(Seg(band, 0.10f, 0.88f)));
-            if (front - back > 1f) UiKit.Slant(new Rect(ox + back * k, oy + PlateY * k, (front - back + PlateW - PlateBase) * k, PlateH * k), new Color(1f, 1f, 1f, 0.30f), LeanDeg);
+            if (front - back > 1f) UiKit.Slant(new Rect(ox + back * k, oy + PlateY * k, (front - back + PlateW - PlateBase) * k, PlateH * k), Color.Lerp(UiKit.Team, Color.white, 0.30f), LeanDeg);   // (opaque: a see-through slant shows its own seams)
         }
         Tex(gp, ox + GpX * k, oy + GpY * k, GpW * k, GpH * k, Color.white);
         GUI.color = oc;

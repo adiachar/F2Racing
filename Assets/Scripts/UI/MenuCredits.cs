@@ -58,7 +58,7 @@ public sealed partial class MenuUI
         // (Adi, Dec 19) black like the intro before it: the logo and the game's name at the top centre, then the credits as
         // one centred paragraph, the bar and the way out under it; the whole block centred on the screen
         UiKit.PaperPage();
-        UiKit.Rect(new Rect(0f, 0f, sw, sh), Color.black);
+        UiKit.Rect(new Rect(0f, 0f, sw, sh), GameLogo.Bg);   // (the logo intro's own page colour: no jump between the two)
         var f = UiKit.PaperFrame(72f);
         float a = UiKit.EaseOut(ct / 0.4f);
         UiKit.Busy(0.1f);
