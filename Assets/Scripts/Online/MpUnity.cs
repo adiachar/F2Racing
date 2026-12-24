@@ -217,87 +217,42 @@ sealed class MpUnityHttp : IMpHttp
     }
 }
 
-// the account's keys on the phone. The sign-in keys (phone key, session, refresh token) are kept out of Android's
-// backups (Dec 22 audit: Google's auto backup copied PlayerPrefs, so a backup could carry a working login to another
-// phone): on Android they live in a small file in the app's no-backup folder (Context.getNoBackupFilesDir, never backed
-// up), and keys an older build left in PlayerPrefs move there on the first read. The profile stays in PlayerPrefs.
-// Elsewhere (WebGL, the editor) everything stays in PlayerPrefs. Read once, written only on a sign-in change: nothing
-// here runs during a race.
+// the account's keys on the phone. The sign-in keys (phone key, session, refresh token, ...) are kept out of Android's
+// backups (Dec 22 audit: Google's auto backup copied PlayerPrefs, and so a working login): on Android they live in
+// "mp.keys" in the app's no-backup folder (Context.getNoBackupFilesDir), Net/MpKeyFile.cs, which also moves an older
+// build's keys out of PlayerPrefs without ever losing them. The profile and the rest stay in PlayerPrefs; WebGL and the
+// editor keep everything in PlayerPrefs. Made once; nothing here runs during a race.
 sealed class MpPrefs : IMpStore
 {
     static readonly string[] Secret = { MpAccount.KDevice, MpAccount.KToken, MpAccount.KRefresh, MpAccount.KRelink, MpAccount.KGuest };
-    System.Collections.Generic.Dictionary<string, string> keys;   // the no-backup file (null: not Android, or it can't be used)
-    string file; bool loaded, dirty;
+    readonly IMpStore store;
 
-    static bool IsSecret(string k) { return Array.IndexOf(Secret, k) >= 0; }
-
-    void Load()
+    public MpPrefs()
     {
-        if (loaded) return;
-        loaded = true;
+        IMpStore plain = new Plain();
+        store = plain;
 #if UNITY_ANDROID && !UNITY_EDITOR
         try
         {
             using (var up = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
             using (var act = up.GetStatic<AndroidJavaObject>("currentActivity"))
             using (var dir = act.Call<AndroidJavaObject>("getNoBackupFilesDir"))
-                file = System.IO.Path.Combine(dir.Call<string>("getAbsolutePath"), "mp.keys");
-            keys = new System.Collections.Generic.Dictionary<string, string>();
-            if (System.IO.File.Exists(file))
-                foreach (var line in System.IO.File.ReadAllLines(file))
-                {
-                    int t = line.IndexOf('\t');
-                    if (t > 0) keys[line.Substring(0, t)] = line.Substring(t + 1);
-                }
-            // an older build's keys: into the file, out of PlayerPrefs (and so out of the next backup)
-            bool moved = false;
-            foreach (var k in Secret)
-            {
-                if (!PlayerPrefs.HasKey(k)) continue;
-                string v = PlayerPrefs.GetString(k, "");
-                if (v.Length > 0 && !keys.ContainsKey(k)) { keys[k] = v; dirty = true; }
-                PlayerPrefs.DeleteKey(k); moved = true;
-            }
-            if (dirty) Write();
-            if (moved) PlayerPrefs.Save();
+                store = new MpKeyFile(System.IO.Path.Combine(dir.Call<string>("getAbsolutePath"), "mp.keys"), plain, Secret);
         }
-        catch (Exception e) { Debug.LogWarning("[Mp] no-backup keys off: " + e.Message); keys = null; }
+        catch (Exception e) { Debug.LogWarning("[Mp] no-backup keys off: " + e.Message); store = plain; }
 #endif
     }
 
-    void Write()
-    {
-        if (keys == null || !dirty) return;
-        try
-        {
-            var sb = new StringBuilder();
-            foreach (var kv in keys) sb.Append(kv.Key).Append('\t').Append(kv.Value).Append('\n');
-            string tmp = file + ".tmp";
-            System.IO.File.WriteAllText(tmp, sb.ToString());
-            if (System.IO.File.Exists(file)) System.IO.File.Delete(file);
-            System.IO.File.Move(tmp, file);
-            dirty = false;
-        }
-        catch (Exception e) { Debug.LogWarning("[Mp] no-backup keys not saved: " + e.Message); }
-    }
+    public string Get(string k) { return store.Get(k); }
+    public void Set(string k, string v) { store.Set(k, v); }
+    public void Delete(string k) { store.Delete(k); }
+    public void Save() { store.Save(); }
 
-    public string Get(string k)
+    sealed class Plain : IMpStore
     {
-        Load();
-        if (keys != null && IsSecret(k)) return keys.TryGetValue(k, out string v) ? v : "";
-        return PlayerPrefs.GetString(k, "");
+        public string Get(string k) { return PlayerPrefs.GetString(k, ""); }
+        public void Set(string k, string v) { PlayerPrefs.SetString(k, v); }
+        public void Delete(string k) { PlayerPrefs.DeleteKey(k); }
+        public void Save() { PlayerPrefs.Save(); }
     }
-    public void Set(string k, string v)
-    {
-        Load();
-        if (keys != null && IsSecret(k)) { if (!keys.TryGetValue(k, out string o) || o != v) { keys[k] = v ?? ""; dirty = true; } return; }
-        PlayerPrefs.SetString(k, v);
-    }
-    public void Delete(string k)
-    {
-        Load();
-        if (keys != null && IsSecret(k)) { if (keys.Remove(k)) dirty = true; return; }
-        PlayerPrefs.DeleteKey(k);
-    }
-    public void Save() { Write(); PlayerPrefs.Save(); }
 }

@@ -119,6 +119,7 @@ static class Program
         NameRuleChecks();
         ServerChecks();
         RaceChecks();
+        KeyFileChecks();
         RoomChecks();
         SettingsChecks();
         Console.WriteLine(fails == 0 ? "netcheck: all " + checks + " passed" : "netcheck: " + fails + " of " + checks + " FAILED");
@@ -482,6 +483,41 @@ static class Program
     }
 
     static MpSeat SeatOf(MpLobby l, string pid) { if (l == null) return null; foreach (var s in l.Seats) if (s.PlayerId == pid) return s; return null; }
+
+    // MpKeyFile (MpUnity.cs MpPrefs on Android): sign-in keys out of PlayerPrefs without ever losing them (Dec 24 review)
+    static void KeyFileChecks()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "mpkeys-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        string f = Path.Combine(dir, "mp.keys");
+        string[] sec = { MpAccount.KDevice, MpAccount.KToken, MpAccount.KRefresh, MpAccount.KRelink, MpAccount.KGuest };
+        // 1. an older build's keys move into the file and leave PlayerPrefs; the profile stays
+        var old = new Store(); old.Set(MpAccount.KDevice, "f2-abc"); old.Set(MpAccount.KToken, "tok"); old.Set(MpAccount.KProfile, "{}");
+        var k1 = new MpKeyFile(f, old, sec);
+        Ok("key file: keys moved", File.Exists(f) && k1.Get(MpAccount.KDevice) == "f2-abc" && old.Get(MpAccount.KDevice) == "" && old.Get(MpAccount.KToken) == "" && old.Get(MpAccount.KProfile) == "{}");
+        // 2. read back by the next start; a change is saved
+        var k2 = new MpKeyFile(f, new Store(), sec);
+        k2.Set(MpAccount.KRefresh, "ref"); k2.Save();
+        var k3 = new MpKeyFile(f, new Store(), sec);
+        Ok("key file: read back", k3.Get(MpAccount.KDevice) == "f2-abc" && k3.Get(MpAccount.KToken) == "tok" && k3.Get(MpAccount.KRefresh) == "ref");
+        // 3. killed between writing .tmp and swapping it in: the .tmp is read, and becomes the file
+        File.Move(f, f + ".tmp");
+        var k4 = new MpKeyFile(f, new Store(), sec);
+        Ok("key file: .tmp after a kill", k4.Get(MpAccount.KDevice) == "f2-abc" && File.Exists(f) && !File.Exists(f + ".tmp"));
+        // 4. the file can't be written (a full disk): the keys stay in PlayerPrefs and are read from there
+        string bad = Path.Combine(dir, "missing-dir", "mp.keys");
+        var old2 = new Store(); old2.Set(MpAccount.KDevice, "f2-guest");
+        var k5 = new MpKeyFile(bad, old2, sec);
+        Ok("key file: write fails, keys kept", !k5.LastWriteOk && old2.Get(MpAccount.KDevice) == "f2-guest" && k5.Get(MpAccount.KDevice) == "f2-guest");
+        k5.Set(MpAccount.KToken, "t2"); k5.Save();
+        Ok("key file: newest kept while it fails", old2.Get(MpAccount.KToken) == "t2" && k5.Get(MpAccount.KToken) == "t2");
+        // 5. an unreadable file is never written over: the old store is used
+        string locked = Path.Combine(dir, "locked"); Directory.CreateDirectory(locked);   // a folder where the file should be: can't be read
+        var old3 = new Store(); old3.Set(MpAccount.KDevice, "f2-x");
+        var k6 = new MpKeyFile(locked, old3, sec);
+        Ok("key file: unreadable file left alone", Directory.Exists(locked) && !File.Exists(locked + ".tmp") && k6.Get(MpAccount.KDevice) == "f2-x" && old3.Get(MpAccount.KDevice) == "f2-x");
+        try { Directory.Delete(dir, true); } catch (Exception) { }
+    }
 
     // MpRace without a server: the packet layout, base64, interpolation, late packets, stale cars, the tick wrap
     static void RaceChecks()
