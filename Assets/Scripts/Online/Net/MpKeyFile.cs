@@ -19,8 +19,9 @@ namespace F2Online
         readonly IMpStore other;          // everything that isn't a sign-in key (and an older build's keys)
         readonly string[] secret;
         readonly Dictionary<string, string> keys = new Dictionary<string, string>();
-        bool dirty, migrating, broken;   // broken: the file is there but can't be read: never written over, the old store is used
+        bool dirty, migrating, broken, fromTmp;   // broken: the file is there but can't be read: never written over, the old store is used
         public bool LastWriteOk = true;  // (tests)
+        public bool TestNoReplace;         // (tests) File.Replace throws, as it might on a phone: the fallback swap
 
         public MpKeyFile(string file, IMpStore other, string[] secret)
         {
@@ -28,26 +29,33 @@ namespace F2Online
             if (!ReadInto(file))
             {
                 if (File.Exists(file) || Directory.Exists(file)) { broken = true; return; } // there but unreadable: leave it alone
-                if (File.Exists(file + ".tmp") && ReadInto(file + ".tmp")) dirty = true;    // killed mid-swap
+                if (File.Exists(file + ".tmp") && ReadInto(file + ".tmp", true)) { dirty = true; fromTmp = true; }   // killed mid-swap
             }
             foreach (var k in secret)
             {
                 string v = other.Get(k);
-                if (v.Length > 0 && !keys.ContainsKey(k)) { keys[k] = v; dirty = true; }
+                // a .tmp may be cut short (a phone that died during the first write): the old store's value wins then
+                if (v.Length > 0 && (fromTmp || !keys.ContainsKey(k))) { if (!keys.TryGetValue(k, out string o) || o != v) { keys[k] = v; dirty = true; } }
                 if (v.Length > 0) migrating = true;
             }
             Save();
         }
 
-        bool ReadInto(string path)
+        // whole lines only: a line without its line break is the cut end of a write (Write ends every line with one)
+        bool ReadInto(string path, bool tmp = false)
         {
             try
             {
                 if (!File.Exists(path)) return false;   // (a folder of that name too: Directory.Exists above)
-                foreach (var line in File.ReadAllLines(path))
+                string text = File.ReadAllText(path);
+                int at = 0;
+                while (at < text.Length)
                 {
-                    int t = line.IndexOf('\t');
-                    if (t > 0) keys[line.Substring(0, t)] = line.Substring(t + 1);
+                    int nl = text.IndexOf('\n', at);
+                    if (nl < 0) break;                  // cut short
+                    int t = text.IndexOf('\t', at, nl - at);
+                    if (t > at) keys[text.Substring(at, t - at)] = text.Substring(t + 1, nl - t - 1);
+                    at = nl + 1;
                 }
                 return true;
             }
@@ -98,7 +106,11 @@ namespace F2Online
                 var sb = new StringBuilder();
                 foreach (var kv in keys) sb.Append(kv.Key).Append('\t').Append(kv.Value).Append('\n');
                 File.WriteAllText(tmp, sb.ToString());
-                if (File.Exists(file)) File.Replace(tmp, file, null);
+                if (File.Exists(file))
+                {
+                    try { if (TestNoReplace) throw new PlatformNotSupportedException(); File.Replace(tmp, file, null); }
+                    catch (Exception) when (File.Exists(tmp)) { File.Delete(file); File.Move(tmp, file); }   // a kill in between: the .tmp is read
+                }
                 else File.Move(tmp, file);
                 dirty = false; LastWriteOk = true;
             }

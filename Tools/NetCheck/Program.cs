@@ -516,6 +516,20 @@ static class Program
         var old3 = new Store(); old3.Set(MpAccount.KDevice, "f2-x");
         var k6 = new MpKeyFile(locked, old3, sec);
         Ok("key file: unreadable file left alone", Directory.Exists(locked) && !File.Exists(locked + ".tmp") && k6.Get(MpAccount.KDevice) == "f2-x" && old3.Get(MpAccount.KDevice) == "f2-x");
+        // 6. the first write cut short (no mp.keys, a .tmp missing its end): PlayerPrefs' full keys win, the cut line is dropped
+        string f7 = Path.Combine(dir, "cut.keys");
+        File.WriteAllText(f7 + ".tmp", MpAccount.KToken + "\tgood-token\n" + MpAccount.KDevice + "\tf2-gu");
+        var old4 = new Store(); old4.Set(MpAccount.KDevice, "f2-guest-full");
+        var k7 = new MpKeyFile(f7, old4, sec);
+        Ok("key file: cut .tmp, old store wins", k7.Get(MpAccount.KDevice) == "f2-guest-full" && k7.Get(MpAccount.KToken) == "good-token" && File.Exists(f7));
+        var old5 = new Store(); File.WriteAllText(f7 + "2.tmp", MpAccount.KDevice + "\tf2-cu");
+        var k8 = new MpKeyFile(f7 + "2", old5, sec);
+        Ok("key file: cut last line ignored", k8.Get(MpAccount.KDevice) == "");
+        // 7. File.Replace throws (a phone without it): the fallback swap still saves every change
+        k3.TestNoReplace = true;
+        k3.Set(MpAccount.KToken, "tok2"); k3.Save();
+        var k9 = new MpKeyFile(f, new Store(), sec);
+        Ok("key file: no File.Replace, still saved", k3.LastWriteOk && k9.Get(MpAccount.KToken) == "tok2" && !File.Exists(f + ".tmp"));
         try { Directory.Delete(dir, true); } catch (Exception) { }
     }
 
