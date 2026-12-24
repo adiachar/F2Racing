@@ -761,7 +761,7 @@ public static class UiKit
     // BrandLogo: set by a page just before its Masthead call (the Mode step) for the big wordmark in place of the small one;
     // read and cleared here, so no other page gets it
     public static bool BrandLogo;
-    const float LogoH = 22f;   // the one-line logo's height (its plate), layout units
+    const float LogoH = 17f;   // the one-line logo's height (its plate), layout units
     // the masthead's REAL / GRID GP width at size sz (the multiplayer hub keeps clear of it)
     public static float BrandWidth(float sz = BrandSize) => Mathf.Max(GameLogo.LineWidth(U(LogoH)), Width(BrandA, HeavyItalic, sz) + Width(BrandSlash, HeavyItalic, sz) + Width(BrandB, HeavyItalic, sz) + U(4));
     public static int Masthead(Frame f, int active, bool nav = true, string caption = null, bool plain = false)
