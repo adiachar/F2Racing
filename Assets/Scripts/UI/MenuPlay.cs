@@ -278,14 +278,18 @@ public sealed partial class MenuUI
         int n = mapNames.Length, m = 0;
         for (int i = 0; i < n; i++) if (!Retired(i)) m++;
         mapOrder = new int[m]; int k = 0;
-        for (int i = 0; i < n; i++) if (i != playgroundIdx && i < Circuits.All.Length && !Retired(i) && Circuits.All[i].style != CircuitStyle.Test) mapOrder[k++] = i;
+        for (int j = 0; j < FirstMaps.Length; j++) { int i = Circuits.IndexOf(FirstMaps[j]); if (i >= 0 && i < n && !Retired(i)) mapOrder[k++] = i; }
+        for (int i = 0; i < n; i++) if (i != playgroundIdx && i < Circuits.All.Length && !Retired(i) && System.Array.IndexOf(FirstMaps, Circuits.All[i].id) < 0) mapOrder[k++] = i;
         realCount = k;
         for (int i = 0; i < n; i++) if (i != playgroundIdx && !Retired(i) && (i >= Circuits.All.Length || Circuits.All[i].style == CircuitStyle.Test)) mapOrder[k++] = i;
         if (playgroundIdx >= 0 && playgroundIdx < n) mapOrder[k++] = playgroundIdx;
     }
     // (Adi, Dec 18) map locks: below level 5 only the first 3 circuits of the cycle can be raced (the playground stays open);
     // the others show, dimmed, with a padlock. Read when the Play page opens (GoPlay), not per frame.
-    public const int OpenMaps = 3, MapUnlockLevel = 5;   // (Dec 18: Greenwood, Parkside and Airfield, next in line and light on low-end phones, in Marina's place; Adi OK'd)
+    // (Adi, Dec 25: Thunder Hills first, then Parkside, then Greenwood; Airfield locked) the open circuits, first in the
+    // cycle, by id. Only the menu's order: Circuits.All keeps its own (the saves and the online game count on it).
+    static readonly string[] FirstMaps = { "thunderhills", "parkside", "greenwood" };
+    public const int OpenMaps = 3, MapUnlockLevel = 5;
     bool mapsLocked;
     static readonly string MapLockText = "UNLOCKS AT LEVEL " + MapUnlockLevel;
     void ReadMapLocks() { MenuProfile.Load(); mapsLocked = Progression.LevelOf(MenuProfile.Xp) < MapUnlockLevel; }

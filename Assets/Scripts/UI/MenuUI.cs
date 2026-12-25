@@ -109,14 +109,14 @@ public sealed partial class MenuUI
         for (int i = 0; i < QualiMinutes.Length; i++) qualiText[i] = QualiMinutes[i] + " min";
         ModeHint[2] = Season.Rounds + " rounds  ·  full grid  ·  points";
 
-        cards = new CardInfo[mapNames.Length];
+        cards = new CardInfo[mapNames.Length]; BuildOrder();
+        string total = realCount.ToString("00");
         for (int i = 0; i < mapNames.Length; i++)
         {
-            var c = new CardInfo { name = mapNames[i], upper = mapNames[i].ToUpperInvariant(), number = (i + 1).ToString("00") };
-            string total = mapNames.Length.ToString("00");
+            var c = new CardInfo { name = mapNames[i], upper = mapNames[i].ToUpperInvariant(), number = (System.Array.IndexOf(mapOrder, i) + 1).ToString("00") }; // (its place in the menu's cycle, not in Circuits.All)
             if (i == playgroundIdx || i >= Circuits.All.Length)
             {
-                c.country = "Open test area"; c.eyebrow = "Free driving  ·  " + c.number + " / " + total; c.corners = "—"; c.pole = "—"; c.length = "Open";
+                c.country = "Open test area"; c.eyebrow = "Free driving"; c.corners = "—"; c.pole = "—"; c.length = "Open";
             }
             else
             {
