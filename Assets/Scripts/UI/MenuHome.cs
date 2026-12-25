@@ -135,7 +135,7 @@ public sealed partial class MenuUI
         int tap = career.Draw(f, since, cards[Mathf.Clamp(m, 0, cards.Length - 1)].upper, pv != null ? pv.thumb : null);
         if (tap == CareerScreens.TapBack) GoHome();
         else if (tap == CareerScreens.TapStart) { if (CareerMode.Start(career.Chapter, career.Selected)) BeginLoading(false); }
-        else if (tap == CareerScreens.TapRetry) return Choice.RaceAgain;
+        else if (tap == CareerScreens.TapRetry) { ReleaseStudio(); return Choice.RaceAgain; }   // (no loading page on a retry: the stage, which holds the race camera off, and the Earth go here)
         return Choice.None;
     }
 
