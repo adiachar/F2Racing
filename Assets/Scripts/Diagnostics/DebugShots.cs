@@ -243,7 +243,17 @@ public partial class GameManager
     internal static int ShotCam(string name) { int i = System.Array.IndexOf(ShotCamNames, name); return i >= 0 ? i : 0; }
 
     int shotSession;                                                                    // session=: 0 a race, 1 practice, 2 qualifying
-    internal void ShotsStartSession() { ui.BeginLoading(shotSession == 1, shotSession == 2); } // a quick race: grid, rivals (session=: practice / qualifying)
+    internal void ShotsStartSession()
+    {
+        var q = DebugShots.Query(); string ce = DebugShots.Get(q, "career", "");   // career=launch|corner|clean|sprint|rival: an event of career chapter 1 (careerstars=: the save before it)
+        if (ce.Length > 0)
+        {
+            string cs = DebugShots.Get(q, "careerstars", ""); if (cs.Length > 0) { Prefs.SetString("careerStars", cs); CareerMode.Load(); }
+            int ev = System.Array.FindIndex(CareerMode.Events(0), e => e.id == ce);
+            if (!CareerMode.Start(0, ev)) Debug.LogWarning("[Shots] career event locked or unknown: " + ce);
+        }
+        ui.BeginLoading(shotSession == 1, shotSession == 2);   // a quick race: grid, rivals (session=: practice / qualifying)
+    }
     // every screenshot run builds its world in Start, as before (its session then needs no build; menu shots are taken
     // after that session starts, so they never showed the start menu's own state); normal play builds it at session start
     // (bootworld=0: the world built at session start, as in play, for measuring that load; unload=0: no unload after it)
@@ -667,6 +677,30 @@ public class DebugShots : MonoBehaviour
                 else { while (Time.realtimeSinceStartup - tr < hold) yield return null; }
             }
             Title("SHOT_DONE " + introTimes.Count);
+            yield break;
+        }
+        if (Get(q, "film", "") == "career")
+        {
+            // film=career: the event of career= is driven to its result (at most filmdur game seconds), which is logged; then
+            // the screen it leaves. again=1: started again once from there
+            float fps = Mathf.Clamp(GetF(q, "fps", 12f), 10f, 60f); int left = Mathf.RoundToInt(GetF(q, "filmdur", 60f) * fps), again = GetInt(q, "again", 0);
+            for (int run = 0; run <= again; run++)
+            {
+                if (run > 0) gm.CareerFilmAgain();
+                gm.CareerFilmBegin(q);
+                Debug.Log("[Career] start: " + gm.CareerFilmState);
+                Time.captureFramerate = Mathf.RoundToInt(fps);
+                CareerResult before = run > 0 ? CareerMode.LastResult : null; int step = 0;
+                while (step < left && (CareerMode.LastResult == null || CareerMode.LastResult == before)) { if (++step % Mathf.RoundToInt(fps * 5f) == 0) Debug.Log("[Career] " + gm.CareerFilmState); yield return null; }
+                var r = CareerMode.LastResult;
+                Debug.Log(r == null || r == before ? "[Career] no result" : "[Career] result: " + r.value + ", stars " + r.stars + " (before " + r.starsBefore + "), best " + r.best + ", xp " + r.xp + ", new best " + r.newBest + ", won " + r.won + ", rival opened " + r.rivalOpened + ", why " + r.why);
+                for (int k = 0; k < 4 * fps; k++) yield return null;   // the result held on the track, then its page
+                Debug.Log("[Career] after: " + gm.CareerFilmState + ", save " + Prefs.GetString("careerStars", ""));
+            }
+            Time.captureFramerate = 0;
+            Title("SHOT_READY 0 1 s=0 cam=career");
+            float ta = Time.realtimeSinceStartup; while (ShotsAck() < 0 && Time.realtimeSinceStartup - ta < 60f) yield return null;
+            Title("SHOT_DONE 1");
             yield break;
         }
         if (Get(q, "film", "") == "race")

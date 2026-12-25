@@ -1538,6 +1538,8 @@ public partial class GameManager : MonoBehaviour
         ui.ReleaseStudio(); ApplyFrameRate(); // the menu's 3D gone, the race frame rate back (MenuStudio.cs caps the menu)
         FrameLog.SessionStart(); // the debug overlay's 2-minute summary starts again
         raceLaps = ui.practice ? 0 : MenuUI.LapCounts[ui.lapsIdx];
+        CareerMode.SessionBegins(online); // the career event chosen, if any (CareerMode.cs)
+        if (CareerMode.Ended) Weather.Choose(Weather.Choice); // after an event (always dry): the weather setting again
         if (online) OnlinePrepareSession(); else PrepareSession(); // weekend / championship: qualifying, circuit of the round, grid (Qualifying.cs); a room: its laps (GameManagerOnline.cs)
         if ((lineFor != classIdx || lineAero != AeroPct) && world != null) { Destroy(world); world = null; } // new class: rebuild with its racing line
         if (!online) WxSession(); // Random weather: this session's start (WeatherLive.cs)
@@ -1573,7 +1575,7 @@ public partial class GameManager : MonoBehaviour
         if (loadMaskHeld && cam != null) cam.cullingMask = loadMask;
         loadMaskHeld = false;
         ApplyWeather(); // the menu may have changed the weather
-        if (raceLaps > 0 && !online) raceLaps = RaceDistanceLaps(raceLaps); // Settings > Race distance (GameManagerRaceControl.cs)
+        if (raceLaps > 0 && !online && CareerMode.Now == null) raceLaps = RaceDistanceLaps(raceLaps); // Settings > Race distance (GameManagerRaceControl.cs)
         menuOpen = false; ApplyScreenLock();
         trainOn = false; trainState = 0;
         ResetCar(); Save();
@@ -1581,7 +1583,8 @@ public partial class GameManager : MonoBehaviour
         PracticeBegin(); // practice: lap records and the best lap's ghost (GameManagerPractice.cs)
         acc = 0; ui.page = MenuUI.Page.None;
         SessionFade.Arm(ui); // the loading page stays over the first frames, then dissolves into the race (Adi, Dec 18)
-        if (!online) PreRaceBegin(); // the pre-race intro (PreRace.cs), then the starting-tyres card (TyrePit.cs), then the formation lap, then the lights
+        if (CareerMode.Task) CareerTaskBegin(); // a career task: straight to the driving (CareerSession.cs)
+        else if (!online) PreRaceBegin(); // the pre-race intro (PreRace.cs), then the starting-tyres card (TyrePit.cs), then the formation lap, then the lights
     }
 
     // the player has done raceLaps: freeze the race and rank every car by distance covered

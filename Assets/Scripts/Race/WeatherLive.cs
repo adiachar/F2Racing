@@ -62,6 +62,7 @@ public partial class GameManager
     void WxSession()
     {
         wxLive = false; wxN = 0;
+        if (CareerMode.Now != null) { Weather.Index = 0; wxStartLevel = wxStartRain = 0f; wxStartIdx = 0; return; } // a career event: dry, so its targets are fair
         if (Weather.Choice != Weather.Random || online) return;
         wxSeed = System.Environment.TickCount ^ (mapIdx * 7919);
         var rng = new System.Random(wxSeed);

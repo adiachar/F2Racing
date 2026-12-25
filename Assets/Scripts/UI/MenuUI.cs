@@ -204,6 +204,9 @@ public sealed partial class MenuUI
         page = Page.Results; reveal = false; // (the post-race sequence, PostRace.cs, hides this page and reopens it with the progress reveal: OpenResults)
     }
 
+    // a career task ended (CareerSession.cs; what it won: CareerMode.LastResult). Home until the career's own page is in
+    public void OpenCareerResult() => GoHome();
+
     // ------------------------------------------------------------------ drawing
     internal static float S(float v) => v * Screen.height / 390f;
     static float U(float v) => UiKit.U(v);

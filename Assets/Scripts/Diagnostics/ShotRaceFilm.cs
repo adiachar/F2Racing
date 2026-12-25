@@ -42,14 +42,7 @@ public partial class GameManager
         if (DebugShots.Get(q, "tcoff", "0") == "1") car.cfg.tc = TcMode.Off;
         if (DebugShots.Get(q, "flags", "1") == "0") { raceCtl = null; for (int k = 0; k < rivals.Count; k++) rivals[k].rc = null; }
         FilmDriver.CounterK = DebugShots.GetF(q, "ck", 0.6f); // ck: how quickly the driver catches a slide (0.4 = a visible slide)
-        filmEv.Clear();
-        foreach (var e in DebugShots.Get(q, "ev", "").Split(','))
-        {
-            var p = e.Split(':'); if (p.Length != 4) continue;
-            int kind = p[2] == "p" ? 0 : p[2] == "g" ? 1 : p[2] == "l" ? 2 : p[2] == "b" ? 3 : p[2] == "r" ? 4 : p[2] == "v" ? 6 : -1;
-            if (kind < 0) continue;
-            filmEv.Add(new[] { Num(p[0]), Num(p[1]), kind, Num(p[3]) });
-        }
+        FilmEvents(q);
         // the player on its own film line (plat), then the hand-placed rivals around it
         double hw = track.width / 2 - 1.0;
         if (filmLat != 0)
@@ -85,6 +78,29 @@ public partial class GameManager
         }
         feel.Reset(); gLon = gLat = 0; shotFeelDt = 0;
     }
+
+    void FilmEvents(Dictionary<string, string> q)
+    {
+        filmEv.Clear();
+        foreach (var e in DebugShots.Get(q, "ev", "").Split(','))
+        {
+            var p = e.Split(':'); if (p.Length != 4) continue;
+            int kind = p[2] == "p" ? 0 : p[2] == "g" ? 1 : p[2] == "l" ? 2 : p[2] == "b" ? 3 : p[2] == "r" ? 4 : p[2] == "v" ? 6 : -1;
+            if (kind < 0) continue;
+            filmEv.Add(new[] { Num(p[0]), Num(p[1]), kind, Num(p[3]) });
+        }
+    }
+
+    // film=career: the career event of career= driven by the scripted driver from its own start (nothing is placed by hand),
+    // to its result. lap=n: a race starts on lap n
+    internal void CareerFilmBegin(Dictionary<string, string> q)
+    {
+        filmPace = DebugShots.GetF(q, "pace", 0.97f); filmLat = 0; FilmEvents(q); filmClock0 = simTime; filmKcam = false;
+        int lap = DebugShots.GetInt(q, "lap", 0); if (lap > 0 && raceLaps > 0) pLap = lap;
+        shotRun = true;
+    }
+    internal void CareerFilmAgain() { ResetCar(); ui.page = MenuUI.Page.None; }   // (as Race again on the result page)
+    internal string CareerFilmState => "race " + raceTime.ToString("0.00") + " s, lap " + pLap + ", " + (car.vx * 3.6).ToString("0") + " km/h, class " + classIdx + ", rivals " + rivals.Count + ", slot " + playerSlot + ", tyre " + carSet + ", weather " + Weather.Index + ", page " + ui.page;
 
     static void FilmGear(FormulaCar c)
     {

@@ -134,6 +134,7 @@ public partial class GameManager
     {
         if (!prOn || playground || form != null || post != null) return;
         float b = S(26), g = S(6), y = hudT + S(38), x = btnRight;
+        if (CareerMode.Now != null) { if (trainOn) TrainCard(); return; } // a career task: the corner is set, no pills
         if (!trainOn)
         {
             float w = S(60); x -= w;
@@ -145,6 +146,10 @@ public partial class GameManager
         float wl = S(52); x -= g + wl;
         TF(new Rect(x, y, wl, b), "T" + (trainC + 1) + " / " + CornerCoach.CornerCount, UiKit.Bold, 8.5f, Color.white, TextAnchor.MiddleCenter);
         x -= g + wa; if (PillBtn(new Rect(x, y, wa, b), "<", null, HudCyan, false, 9f)) { TrainPick(trainC - 1); return; }
+        TrainCard();
+    }
+    void TrainCard()
+    {
         if (trainState == 2 && trainMain != null)
         {
             float a = Mathf.Clamp01(trainHold / 0.3f), w = S(236), h = S(62), cx = Mathf.Round(Screen.width * 0.5f - w * 0.5f), cy = hudT + S(78);

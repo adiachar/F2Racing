@@ -75,6 +75,8 @@ jobs:
       - run: sh Tools/Guards/structure_lock.sh
       # the online account code's own checks (no server here: its JSON reader and name rules)
       - run: cd Tools/NetCheck && dotnet run -c Release
+      # career mode's chapters, targets, stars and save (Assets/Scripts/Career/CareerChapters.cs, CareerMode.cs)
+      - run: cd Tools/CareerCheck && dotnet run -c Release
 
   build:
     name: Build ${{ matrix.targetPlatform }}
