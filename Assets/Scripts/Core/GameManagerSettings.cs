@@ -503,7 +503,7 @@ public partial class GameManager
             .LockedWhen(() => gfxLevel >= 3 ? null : LightBake.Active ? "This circuit has its shadows baked in: nothing to switch." : gfxLevel <= 1 ? "Shadows are off at the Low graphics level." : null); // High / Ultra: the cars' and drivers' own shadows (UltraShadow.cs)
         gfx.Toggle("Show FPS", "Frame rate, top right.", true, () => showFps, v => showFps = v);
         gfx.Toggle("Render stats (debug)", "For testing only.", false, () => PerfStats.Show, v => PerfStats.Show = v);
-        gfx.Choice("Performance graph (debug)", "For testing only. Results only: nothing on screen in a race, the table on the Results screen.", new[] { "Off", "On", "Results only" }, 0, () => FrameLog.Mode, v => FrameLog.Mode = v);
+        gfx.Toggle("Performance graph (debug)", "For testing only.", false, () => FrameLog.Show, v => FrameLog.Show = v);
 
         // ---- AUDIO
         var aud = new SettingsUI.Tab("AUDIO");
