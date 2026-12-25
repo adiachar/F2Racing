@@ -22,8 +22,10 @@ public sealed partial class MenuUI
     const string KeyHome = "home";
 
     int homeKey = int.MinValue; string homeNext, homeName, homeInfo, homeRace = "Race"; bool homeSeasonTried;
-    static readonly int[] HomeTileOrder = { ModeChampionship, ModeWeekend, ModePractice, ModeQuick }; // the tiles: the first three that are not the current mode
-    readonly int[] homeTiles = new int[3]; readonly string[] homeTileSub = new string[3];
+    // the Earth home (EarthHome.cs; Adi, Dec 25: the premium menu, design 1): the page, and its dock's four cells
+    readonly EarthHome earth = new EarthHome();
+    static readonly int[] DockIcon = { UiKit.IconBolt, UiKit.IconFlag, UiKit.IconTrophy, UiKit.IconStopwatch };
+    static readonly string[] DockTitle = { "Quick race", "Multiplayer", "Challenges", "Driving school" }, DockSub = { "Any circuit, your rules", "Ranked and rooms", "New every day", "Learn every skill" };
     int homeMap = -1;
     // the first time Home opens in a launch its parts slide in one after another (Adi, Dec 8: slight, premium); after ~2 s
     // this is 1 and the old short fade applies again. No allocation: three floats.
@@ -78,15 +80,6 @@ public sealed partial class MenuUI
             else homeInfo = lapsText[lapsIdx] + (c.length != "—" ? "  ·  " + c.length : "") + "\n" + (c.pole != "—" ? "Pole " + c.pole : "Pole —") + "\n" + wx;
         }
 
-        // the tiles: the three modes that RACE does not start
-        int k = 0;
-        for (int j = 0; j < HomeTileOrder.Length && k < 3; j++) if (HomeTileOrder[j] != mode) homeTiles[k++] = HomeTileOrder[j];
-        for (int i = 0; i < 3; i++)
-        {
-            int m = homeTiles[i];
-            homeTileSub[i] = m == ModeChampionship ? (running ? "Round " + (sd.round + 1) + " of " + Season.Rounds + (sd.results.Count > 0 ? "  ·  P" + Season.Rank(0) : "") : Season.Over ? "Season complete" : "New career")
-                           : m == ModePractice ? "Lap records  ·  ghost" : m == ModeWeekend ? "Quali + race" : "Straight to the grid";
-        }
     }
 
     Choice DrawHome(ref int map)
@@ -95,120 +88,82 @@ public sealed partial class MenuUI
         var f = Masthead(UiKit.NavPlay);
         UpdateCleanup();   // (the old in-game updater is gone, Adi Dec 20: its last downloaded APK is deleted once)
         HomeStrings(map);
-        if (homeT0 < 0f) homeT0 = Time.unscaledTime;
-        if (Time.unscaledTime - homeT0 < 2f) UiKit.Busy(0.1f);
-        UiKit.Opened(KeyHome);
-        float y0 = f.safe.y, x0 = f.x0, x1 = f.x1;
-        var ch = Choice.None;
-
-        // ---- bottom: the tiles and RACE (laid out first: the credits sit above them)
-        float th = U(48), ty = f.bottom - U(20) - th, bx0 = x0 + U(8), bx1 = x1 - U(8);
-        float raceW = Mathf.Min(UiKit.BlackButtonWidth(homeRace, 18.8f) + U(24), f.w * 0.34f);
-        var race = new Rect(bx1 - raceW, ty, raceW, th);
-        // the tiles end before the livery lines cross the row (they lean left towards the bottom), unless that would make
-        // them too narrow: then the lines simply pass behind the last tile, as they pass behind the next-race card
-        float gap = U(9), natural = 0f, tilesEnd = race.x - U(18);
-        float clear = MenuStripes.ClearLeftOf(ty + th) - U(14);
-        if (clear - bx0 >= 3f * U(128) + 2f * gap) tilesEnd = Mathf.Min(tilesEnd, clear);
-        float tilesW = tilesEnd - bx0;
-        for (int i = 0; i < 3; i++) natural += Mathf.Max(U(141), UiKit.TileWidth(ModeNames[homeTiles[i]], homeTileSub[i], th));
-        float tk = Mathf.Min(1f, (tilesW - 2f * gap) / Mathf.Max(1f, natural));
-
-        // ---- left: the driver (number, name, level, DR / SR) -> Driver page
-        float lw = Mathf.Min(U(262), f.w * 0.32f);
-        float e0 = Intro(0);
-        UiKit.PushAlpha(e0);
-        var block = UiKit.Slide(new Rect(x0 + U(3), y0 + U(62), lw, U(196)), e0, -34f);
-        bool hitDriver = DriverBlock(block, y0, true);
-        UiKit.PopAlpha();
-        if (cardHit) { cardHit = false; cardFromDriver = false; GoPage(Page.Card); }
-        else if (hitDriver) GoPage(Page.Driver);
-
-        // ---- right: the next race, a dark grey slanted card with a page-colour gap round it
-        float rw = Mathf.Min(U(260), f.w * 0.33f);
-        float e1 = Intro(1);
-        UiKit.PushAlpha(e1);
-        var card = UiKit.Slide(new Rect(x1 - U(6) - rw, y0 + U(72), rw, U(154)), e1, 34f);
-        if (RankedCard(card)) MpMenu.OpenRanked();   // (Dec 13: Ranked takes the next-race card's place; the track is TrackLine above RACE)
-        if (ChallengeChip(UiKit.Slide(new Rect(card.x, card.yMax + U(8), card.width, U(38)), e1, 34f))) GoPage(Page.Challenges);
-        if (SkillsChip(UiKit.Slide(new Rect(card.x - U(3), card.yMax + U(51), card.width, U(26)), e1, 34f))) GoPage(Page.Skills);   // (Adi, Dec 19: the driving school, MenuSkills.cs)
-        UiKit.PopAlpha();
-
-        // ---- the driver in the middle of the empty space (Adi, Dec 10: "slightly to the right"): between where the block's
-        // text ends (about 0.71 of its width: number, level, ratings) and the card's slanted left edge, from the resting
-        // rects so the intro slide does not move him
-        float inkL = x0 + U(3) + lw * 0.71f, inkR = x1 - U(6) - rw + UiKit.SlantW(U(154)) * 0.5f;
-        studio.HomeFx = 0.5f * (inkL + inkR) / Mathf.Max(1f, Screen.width);
-
-        // ---- drag across the middle: turn the driver
-        studio.Spin(new Rect(block.xMax + U(8), f.head + U(4), card.x - U(8) - block.xMax - U(8), ty - U(8) - f.head - U(4)));
-
-        // ---- the tiles (the modes RACE does not start) and RACE, the one coloured block
-                float lx = bx0;
-        for (int i = 0; i < 3; i++)
+        // (the old Home's driver block, next-race card and tiles are gone: the Earth page, EarthHome.cs)
+        // Quick race on the Earth: the chosen circuit's outline (made once, a moment after it comes into view)
+        Texture2D thumb = null;
+        if (earth.Picking && pinMap != null)
         {
-            int m = homeTiles[i];
-            float w = Mathf.Max(U(141), UiKit.TileWidth(ModeNames[m], homeTileSub[i], th)) * tk;
-            float ei = Intro(2 + i);
-            UiKit.PushAlpha(ei);
-            bool tHit = UiKit.Tile(UiKit.Rise(new Rect(lx, ty, w, th), ei, 18f), ModeIcon(m), ModeNames[m], homeTileSub[i]);
-            UiKit.PopAlpha();
-            if (tHit)
-            {
-                mode = m; PlayerPrefs.SetInt("gameMode", mode);
-                if (m == ModeChampionship) season.Open(); else GoPlay(StepCircuit, 1);
-            }
-            lx += w + gap;
+            int pm = pinMap[earth.Picked];
+            var pv = pm < previews.Length ? previews[pm] : null;
+            if (pv == null && Event.current.type == EventType.Repaint && GUIUtility.hotControl == 0 && UiKit.Since(KeyPin) > 0.5f) pv = Preview(pm, drawLoaded, drawLoadedFor);
+            if (pv != null) thumb = pv.thumb;
         }
-        float er = Intro(5);
-        UiKit.PushAlpha(er);
-        if (TrackLine(new Rect(race.x, race.y - U(20), race.width, U(15)))) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepCircuit, 1); }
-        bool raceHit = UiKit.BlackButton(UiKit.Rise(race, er, 18f), homeRace, 18.8f);
-        UiKit.PopAlpha();
-        if (raceHit) GoPlay(StepMode, 1);   // (Adi, Dec 17: "when I click on race, it should take me to the first mode page"; was: straight to the last step, the car and team)
-
-        return ch;
+        int tap = earth.Draw(f, homeNext, homeName, homeInfo, homeRace, DockIcon, DockTitle, DockSub, !CarModel.LowDetail, thumb);
+        if (tap == EarthHome.TapPickView) UiKit.Mark(KeyPin);
+        else if (tap == EarthHome.TapPick)
+        {
+            map = pinMap[earth.Picked]; mode = ModeQuick; PlayerPrefs.SetInt("gameMode", mode);
+            earth.ClosePick();
+            GoPlay(MapLocked(map) ? StepCircuit : StepSetup, 1);   // (a locked circuit: the Circuit step says how it opens)
+        }
+        if (tap == EarthHome.TapMain) GoPlay(StepMode, 1);   // (Adi, Dec 17: RACE opens the mode page first)
+        else if (tap == EarthHome.TapNext) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepCircuit, 1); }
+        else if (tap == EarthHome.TapDock)
+        {
+            ReadMapLocks(); pinMap = null;   // (the locks as they are now: a tap, not per frame)
+            if (Pins(map) >= 0) { earth.OpenPick(Pins(map)); UiKit.Mark(KeyPin); }
+            else { mode = ModeQuick; PlayerPrefs.SetInt("gameMode", mode); GoPlay(StepCircuit, 1); }   // (no circuit has a place on the Earth: the old Circuit step)
+        }
+        else if (tap == EarthHome.TapDock + 1) MpMenu.OpenRanked();
+        else if (tap == EarthHome.TapDock + 2) GoPage(Page.Challenges);
+        else if (tap == EarthHome.TapDock + 3) GoPage(Page.Skills);
+        return Choice.None;
     }
 
-    // the next race: a dark grey parallelogram (a page-colour gap round it, so the livery lines read as passing behind it), the
-    // content upright with generous padding; true when tapped
-    int nameFitKey; float nameFitSize = 23f, nameFitH;
-    bool NextCard(Rect card)
+    // the circuits that have a place on the Earth, in the pickers' order (built once). Returns the pin of `map` (0 when
+    // it has none), or -1 when no circuit has a place.
+    int[] pinMap;
+    // where a circuit is on the Earth (longitude, latitude in degrees): its country, as MenuUI.Country (the track data
+    // is in metres and carries no place). A circuit without a row has no point and stays in the Circuit step.
+    static bool Place(string id, out float lon, out float lat)
     {
-        bool hit = UiKit.Press(card, true, out float pn);
-        UiKit.Slant(UiKit.SlantGrow(card, U(3.6f)), UiKit.Paper);
-        UiKit.Slant(card, Color.Lerp(UiKit.Chip, UiKit.ChipHi, pn));
-        float sk = UiKit.SlantW(card.height), px = card.x + sk * 0.5f + U(28), pw = card.xMax - sk * 0.5f - U(24) - px;
-        float y = card.y + U(16);
-        string kick = UiKit.Caps(homeNext);
-        UiKit.Text(new Rect(px, y, pw, U(14)), kick, UiKit.Heavy, UiKit.Fit(kick, UiKit.Heavy, 8f, pw, 6f), UiKit.RedOnInk);
-        y += U(21);
-        // the circuit: off-white italic capitals, up to two lines
-        int nk = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(homeName) ^ (Mathf.RoundToInt(pw) * 7919) ^ Screen.height;
-        if (nk != nameFitKey)
+        (lon, lat) = id switch
         {
-            nameFitKey = nk; nameFitSize = 23f;
-            while (nameFitSize > 14f && UiKit.Height(homeName, UiKit.HeavyItalic, nameFitSize, pw + U(4)) > U(nameFitSize * 2.35f)) nameFitSize -= 1f;
-            nameFitH = UiKit.Height(homeName, UiKit.HeavyItalic, nameFitSize, pw + U(4));
-        }
-        UiKit.Text(new Rect(px - U(1), y, pw + U(4), nameFitH), homeName, UiKit.HeavyItalic, nameFitSize, UiKit.Fg, TextAnchor.UpperLeft, true);
-        y += nameFitH + U(8);
-        // laps, pole, weather; the outline in off-white beside them (once built: MenuUI.Preview, after a moment on the page)
-        UiKit.Text(new Rect(px, y, pw * 0.6f + U(20), card.yMax - U(10) - y), homeInfo, UiKit.Body, 9.2f, UiKit.InkSoft, TextAnchor.UpperLeft);
-        if (homeMap >= 0)
+            "greenwood" => (5.9f, 50.4f), "parkside" => (9.3f, 45.6f), "airfield" => (-1.0f, 52.1f), "thunderhills" => (136.5f, 34.8f),
+            "redhill" => (-97.6f, 30.1f), "goldvalley" => (19.2f, 47.6f), "redsun" => (2.3f, 41.6f), "alpinering" => (14.8f, 47.2f),
+            "sanddunes" => (4.5f, 52.4f), _ => (0f, -999f),
+        };
+        return lat > -900f;
+    }
+    const int KeyPin = 0x45504E;
+    int Pins(int map)
+    {
+        if (pinMap == null)
         {
-            var pv = homeMap < previews.Length ? previews[homeMap] : null;
-            if (pv == null && Event.current.type == EventType.Repaint && GUIUtility.hotControl == 0 && UiKit.Opened(KeyHome) > 0.6f) pv = Preview(homeMap, drawLoaded, drawLoadedFor);
-            if (pv != null && pv.thumb != null && Event.current.type == EventType.Repaint)
+            if (mapOrder == null) BuildOrder();
+            int n = 0;
+            for (int i = 0; i < mapOrder.Length; i++) { int m = mapOrder[i]; if (m < Circuits.All.Length && Place(Circuits.All[m].id, out _, out _)) n++; }
+            pinMap = new int[n];
+            earth.SetPins(n);
+            int k = 0;
+            for (int i = 0; i < mapOrder.Length; i++)
             {
-                float aw = Mathf.Min(U(80), pw * 0.42f);
-                var area = new Rect(px + pw - aw, y - U(4), aw, card.yMax - U(12) - (y - U(4)));
-                var dr = FitAspect(area, pv.thumb.width / (float)pv.thumb.height);
-                dr.x = area.xMax - dr.width; dr.y = area.yMax - dr.height;
-                GUI.DrawTexture(dr, pv.thumb, ScaleMode.StretchToFill, true, 0f, UiKit.TintOf(UiKit.Fg), 0f, 0f);
+                int m = mapOrder[i];
+                if (m >= Circuits.All.Length || !Place(Circuits.All[m].id, out float lon, out float lat)) continue;
+                var c = cards[Mathf.Clamp(m, 0, cards.Length - 1)];
+                bool lk = MapLocked(m);
+                string info = c.country + (c.length != "—" ? "  ·  " + c.length : "") + (lk ? "\nOpens as your level goes up" : c.pole != "—" ? "\nPole " + c.pole : "");
+                earth.SetPin(k, c.upper, info, lon, lat, lk);
+                pinMap[k++] = m;
             }
         }
-        return hit;
+        if (pinMap.Length == 0) return -1;
+        int at = System.Array.IndexOf(pinMap, map);
+        return at < 0 ? 0 : at;
     }
 
+    // the Earth's pictures and material, given back (MenuUI.ReleaseStudio: before a session loads)
+    void ReleaseEarth() => earth.Release();
+    // the phone's back button on Home: the Quick race globe closes (the Earth home is under it)
+    void BackHome() { if (earth.Picking) earth.ClosePick(); }
 }
