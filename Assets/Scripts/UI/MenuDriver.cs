@@ -310,7 +310,7 @@ public sealed partial class MenuUI
     // (Dec 25, Adi: the Earth menu's family) the driver stands in the middle, big, and turns on a drag. Left: the name
     // in big type, the level with its line, the two ratings as plates with their badges (a tap: the Badges page).
     // Right: his sections as plates (card, helmet, wardrobe, badges). Bottom: back in its fixed place and the career
-    // numbers on one bar. The name, number and country are edited on the Driver card page (MenuCard.cs).
+    // numbers, two under each column. The name, number and country are edited on the Driver card page (MenuCard.cs).
     void DrawDriverPage()
     {
         MenuProfile.Load();
@@ -373,18 +373,17 @@ public sealed partial class MenuUI
         float eb = ChIn(since, 5);
         UiKit.PushAlpha(eb);
         if (EarthHome.Square(new Rect(x0, by + (bh - sq) * 0.5f, sq, sq), UiKit.IconBack)) Back();
-        var bar = UiKit.Rise(new Rect(x0 + sq + gap, by, W - sq - gap, bh), eb, 16f);
+        // (no bar under him: two numbers under each column, so he stands whole in the middle)
         if (Event.current.type == EventType.Repaint)
         {
-            EarthHome.Plate(bar);
-            float cw = bar.width / 4f;
+            float lx = x0 + sq + U(16), lcw = (lw - sq - U(16)) * 0.5f, rcw = PW * 0.5f, ry2 = by + (1f - eb) * U(16);
             for (int i = 0; i < 4; i++)
             {
-                var c = new Rect(bar.x + i * cw, bar.y, cw, bar.height);
+                float cx = i < 2 ? lx + i * lcw : x1 - PW + (i - 2) * rcw, cw = i < 2 ? lcw : rcw;
                 string v = i == 0 ? MenuProfile.RacesStr : i == 1 ? MenuProfile.WinsStr : i == 2 ? MenuProfile.PodiumsStr : MenuProfile.PolesStr;
                 float vw = UiKit.Width(v, UiKit.HeavyItalic, 20f);
-                UiKit.Text(new Rect(c.x + U(16), c.y, vw + U(6), c.height), v, UiKit.HeavyItalic, 20f, UiKit.Fg);
-                UiKit.Text(new Rect(c.x + U(16) + vw + U(10), c.y + U(2), cw - vw - U(30), c.height), MenuPlates.StatCap[i], UiKit.Semi, 10f, UiKit.InkSub);
+                UiKit.Text(new Rect(cx, ry2, vw + U(6), bh), v, UiKit.HeavyItalic, 20f, UiKit.Fg);
+                UiKit.Text(new Rect(cx + vw + U(8), ry2 + U(2), cw - vw - U(10), bh), MenuPlates.StatCap[i], UiKit.Semi, 10f, UiKit.InkSub);
             }
         }
         UiKit.PopAlpha();
