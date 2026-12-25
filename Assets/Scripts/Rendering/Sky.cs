@@ -393,6 +393,15 @@ public class Sky : MonoBehaviour
         if (fogSet) { RenderSettings.fogStartDistance = fogStart0 * f; RenderSettings.fogEndDistance = fogEnd0 * f; }
     }
 
+    // CarEnv.Bake: the cubes are baked while the pre-race film's camera may be high over the circuit; the haze and the fog
+    // are put to the road's for the bake and back to the camera's after it
+    public static void BakeAir(bool on)
+    {
+        float f = on ? 1f : airFog;
+        if (fogSet) { RenderSettings.fogStartDistance = fogStart0 * f; RenderSettings.fogEndDistance = fogEnd0 * f; }
+        if (Current != null && Current.hazeAlt > -900f) Shader.SetGlobalFloat(HazeAltId, on ? 1.1f : Current.hazeAlt);
+    }
+
     static void SkyAndFog(Look k)
     {
         if (photoSky) PhotoParams(k, Weather.Wetness);
