@@ -40,7 +40,7 @@ public sealed class SettingsUI
         public int[] optIcon;                 // optional: a glyph per choice
         public int[] optThumb;                // optional: a thumbnail per choice (UiThumbs.png); the row is taller then
         public string helpShort, hStr; public float hW, hH;   // helpShort: the first sentence of help (made once); hStr / hW / hH: the shown line's wrapped height, measured when the text or width changes
-        public float segW; public int segFor = -1;            // a choice's segment width (its widest name), measured when the screen's size changes
+        public float segW, segMin; public int segFor = -1;    // a choice's segment width (its widest name, with room / at the least), measured when the screen's size changes
         public Item Icon(string name) { icon = UiKit.GlyphIndex(name); return this; }
         public Item OptionIcons(params string[] names) { optIcon = new int[names.Length]; for (int i = 0; i < names.Length; i++) optIcon[i] = UiKit.GlyphIndex(names[i]); return this; }
         public Item OptionThumbs(params int[] t) { optThumb = t; return this; }
@@ -368,7 +368,7 @@ public sealed class SettingsUI
         return close;
     }
 
-    // a quiet icon button (−, +, ‹, ›): the icon alone, lit while held (no square behind it: a draw each)
+    // a quiet icon button (−, +): the icon alone, lit while held (no square behind it: a draw each)
     bool StepBtn(Rect r, int id, bool plus, bool live) => IconBtn(r, id, plus ? UiKit.IconPlus : UiKit.IconMinus, live);
     bool IconBtn(Rect r, int id, int icon, bool live)
     {
@@ -376,6 +376,16 @@ public sealed class SettingsUI
         bool held = live && mode == Pending && pressId == id && Hit(OnScreen(r));
         float s = Mathf.Min(r.width, S(30)) * 0.46f;
         UiKit.Icon(new Rect(r.center.x - s * 0.5f, r.center.y - s * 0.5f, s, s), icon, held ? UiKit.Team : UiKit.InkSoft);
+        return hit;
+    }
+
+    // ‹ and › as characters of the values' face: a line icon is its own texture (87 KB the first time it is drawn), and
+    // with the two chevrons this page built one icon more than main's (Dec 25)
+    bool CharBtn(Rect r, int id, string ch, bool live)
+    {
+        bool hit = Btn(r, id, null, LookGhost, live);
+        bool held = live && mode == Pending && pressId == id && Hit(OnScreen(r));
+        UiKit.Text(new Rect(r.x, r.y - S(2), r.width, r.height), ch, UiKit.HeavyItalic, 19f, held ? UiKit.Team : UiKit.InkSoft, TextAnchor.MiddleCenter);   // (the face main's Back links draw ‹ with)
         return hit;
     }
 
@@ -438,12 +448,13 @@ public sealed class SettingsUI
         {
             it.segFor = Screen.height;
             float m = 0f; for (int k = 0; k < n; k++) m = Mathf.Max(m, UiKit.Width(UiKit.Upper(it.options[k]), UiKit.HeavyItalic, SegSize));
-            it.segW = m + S(16) + (it.optIcon != null ? S(18) : 0f);
+            float ic = it.optIcon != null ? S(17) : 0f;
+            it.segW = m + S(16) + ic; it.segMin = m + S(7) + ic;
         }
         float ch = S(30), cy0 = r.center.y - ch * 0.5f;
-        if (n <= 5 && !it.stepper && it.segW * n <= r.width)
+        if (n <= 5 && !it.stepper && it.segMin * n <= r.width)   // (they shrink to their least width before the row becomes "‹ value ›")
         {
-            float sw = Mathf.Max(it.segW, S(46)); if (sw * n > r.width) sw = r.width / n;
+            float sw = Mathf.Min(Mathf.Max(it.segW, S(46)), r.width / n);
             bool toggle = n == 2 && it.options[0] == OffOnNames[0] && it.options[1] == OffOnNames[1];
             float pos = UiKit.Smooth(id ^ 0x1C000000, sel, 60f), sx = r.xMax - sw * n, in2 = Mathf.Max(1f, Mathf.Round(S(2f)));
             UiKit.Rect(new Rect(sx, cy0, sw * n, ch), UiKit.A(Color.black, 0.30f));
@@ -471,8 +482,8 @@ public sealed class SettingsUI
         // too many or too long for segments in a row: "‹ value ›" in the same dark strip, a tick for each choice under the value
         float b = S(36), stripW = Mathf.Min(r.width, S(260)), sx0 = r.xMax - stripW;
         UiKit.Rect(new Rect(sx0, cy0, stripW, ch), UiKit.A(Color.black, 0.30f));
-        if (IconBtn(new Rect(sx0, r.y, b, r.height), id + 1, UiKit.IconChevL, live)) Set(it, (sel - 1 + n) % n);
-        if (IconBtn(new Rect(r.xMax - b, r.y, b, r.height), id + 2, UiKit.IconChevR, live)) Set(it, (sel + 1) % n);
+        if (CharBtn(new Rect(sx0, r.y, b, r.height), id + 1, "\u2039", live)) Set(it, (sel - 1 + n) % n);
+        if (CharBtn(new Rect(r.xMax - b, r.y, b, r.height), id + 2, "\u203a", live)) Set(it, (sel + 1) % n);
         var mid = new Rect(sx0 + b, cy0, stripW - 2 * b, ch);
         string val = UiKit.Upper(it.options[sel]);
         UiKit.Text(new Rect(mid.x, mid.y - (n <= 12 ? S(2) : 0f), mid.width, mid.height), val, UiKit.HeavyItalic, UiKit.Fit(val, UiKit.HeavyItalic, 12f, mid.width - S(8), 8.5f), UiKit.Fg, TextAnchor.MiddleCenter);
