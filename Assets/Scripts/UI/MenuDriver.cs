@@ -330,7 +330,7 @@ public sealed partial class MenuUI
         float e0 = ChIn(since, 0);
         UiKit.PushAlpha(e0);
         float y = top + U(70) + (1f - e0) * U(12);
-        UiKit.Text(new Rect(x0, y, lw, U(16)), carKick, UiKit.Semi, 11.5f, UiKit.InkSub);
+        UiKit.Text(new Rect(x0, y, lw, U(16)), carKick, UiKit.Medium, 11.5f, UiKit.InkSub);
         string nm = UiKit.Upper(MenuProfile.Name);
         UiKit.Text(new Rect(x0 - U(2), y + U(18), lw + U(4), U(50)), nm, UiKit.HeavyItalic, UiKit.Fit(nm, UiKit.HeavyItalic, 40f, lw, 16f), UiKit.Fg);
         UiKit.PopAlpha();
@@ -338,7 +338,7 @@ public sealed partial class MenuUI
         UiKit.PushAlpha(e1);
         y = top + U(146) + (1f - e1) * U(12);
         UiKit.Text(new Rect(x0, y, lw * 0.5f, U(20)), levelUp, UiKit.HeavyItalic, 14f, UiKit.Fg);
-        UiKit.Text(new Rect(x0, y + U(2), lw, U(18)), MenuProfile.XpStr, UiKit.Semi, 9.6f, UiKit.InkSub, TextAnchor.MiddleRight);
+        UiKit.Text(new Rect(x0, y + U(2), lw, U(18)), MenuProfile.XpStr, UiKit.Medium, 9.6f, UiKit.InkSub, TextAnchor.MiddleRight);
         UiKit.Meter(new Rect(x0, y + U(24), lw, Mathf.Max(2f, Mathf.Round(U(4f)))), MenuProfile.XpFrac * UiKit.EaseOut((since - 0.6f) / 0.9f), CardGold);
         UiKit.PopAlpha();
         float half = (lw - gap) * 0.5f, ry = top + U(186), rh = Mathf.Min(U(66), by - U(12) - ry);
@@ -384,7 +384,7 @@ public sealed partial class MenuUI
                 string v = i == 0 ? MenuProfile.RacesStr : i == 1 ? MenuProfile.WinsStr : i == 2 ? MenuProfile.PodiumsStr : MenuProfile.PolesStr;
                 float vw = UiKit.Width(v, UiKit.HeavyItalic, 20f);
                 UiKit.Text(new Rect(cx, ry2, vw + U(6), bh), v, UiKit.HeavyItalic, 20f, UiKit.Fg);
-                UiKit.Text(new Rect(cx + vw + U(8), ry2 + U(2), cw - vw - U(10), bh), MenuPlates.StatCap[i], UiKit.Semi, 10f, UiKit.InkSub);
+                UiKit.Text(new Rect(cx + vw + U(8), ry2 + U(2), cw - vw - U(10), bh), MenuPlates.StatCap[i], UiKit.Medium, 10f, UiKit.InkSub);
             }
         }
         UiKit.PopAlpha();
