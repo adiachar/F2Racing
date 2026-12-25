@@ -286,7 +286,7 @@ public static class WorldBuilder
     // circuits whose 2 m strip is painted all the way round, both sides, in one colour (Ground.shader's two run-off
     // paints): Texas, a red band along both track edges for the whole lap (the real run-offs beyond it: Runoffs.cs,
     // drawn by Trackside)
-    static bool StripPaintAll(Track t) => t.def != null && t.def.id == "austin";
+    static bool StripPaintAll(Track t) => t.def != null && t.def.id == "redhill";
     static readonly Color StripRedA = new Color(0.50f, 0.085f, 0.075f), StripRedB = new Color(0.46f, 0.08f, 0.072f);
     // Painted aprons (Adi, Dec 13: wide painted kerbs as on real circuits): on some circuits the 2 m painted strip on
     // the outside of the corners is not green / blue run-off paint but a flat apron in the kerb's colours, in long
@@ -300,7 +300,7 @@ public static class WorldBuilder
     {
         if (ShotApron >= 0) return ShotApron;
         string id = t.def != null ? t.def.id : "";
-        return id == "spa" ? 1 : id == "catalunya" ? 2 : id == "spielberg" || id == "zandvoort" ? 3 : 0;
+        return id == "greenwood" ? 1 : id == "redsun" ? 2 : id == "alpinering" || id == "sanddunes" ? 3 : 0;
     }
     // block colours as tints over ApronBase: 1 red / yellow, 2 blue / yellow, 3 red / white
     static Color ApronTint(int scheme, int block)
@@ -692,16 +692,16 @@ public static class WorldBuilder
         asphalt = new Color(0.357f, 0.357f, 0.362f); dust = new Color(0.52f, 0.50f, 0.47f); wear = new Vector4(0.5f, 1f, 0.5f, 0.5f);
         switch (id)
         {
-            case "monaco":      asphalt = new Color(0.348f, 0.348f, 0.357f);   wear = new Vector4(0.95f, 1f, 0.9f, 0.5f); break; // public streets: patch on patch
-            case "monza":       asphalt = new Color(0.362f, 0.357f, 0.357f);  wear = new Vector4(0.75f, 1f, 0.7f, 0.5f); break;
-            case "spa":         asphalt = new Color(0.338f, 0.343f, 0.348f);  wear = new Vector4(0.55f, 1f, 0.55f, 0.4f); break;  // damp Ardennes: darker
-            case "silverstone": asphalt = new Color(0.343f, 0.343f, 0.352f); wear = new Vector4(0.3f, 0.9f, 0.35f, 0.45f); break; // relaid
-            case "suzuka":      asphalt = new Color(0.352f, 0.352f, 0.357f); wear = new Vector4(0.55f, 1f, 0.5f, 0.45f); break;
-            case "austin":      asphalt = new Color(0.376f, 0.371f, 0.367f);  wear = new Vector4(0.85f, 1f, 0.85f, 0.6f); dust = new Color(0.56f, 0.51f, 0.45f); break; // bumpy, patched
-            case "budapest":    asphalt = new Color(0.381f, 0.376f, 0.367f);  wear = new Vector4(0.6f, 1f, 0.55f, 0.85f); dust = new Color(0.56f, 0.52f, 0.46f); break; // dusty, little used
-            case "catalunya":   asphalt = new Color(0.376f, 0.371f, 0.362f); wear = new Vector4(0.5f, 1f, 0.5f, 0.65f); dust = new Color(0.57f, 0.52f, 0.45f); break; // sun-bleached
-            case "spielberg":   asphalt = new Color(0.348f, 0.348f, 0.352f);  wear = new Vector4(0.4f, 0.95f, 0.4f, 0.45f); break;
-            case "zandvoort":   asphalt = new Color(0.338f, 0.338f, 0.343f);  wear = new Vector4(0.3f, 0.9f, 0.3f, 0.8f); dust = new Color(0.60f, 0.56f, 0.46f); break; // blown sand
+            case "marina":      asphalt = new Color(0.348f, 0.348f, 0.357f);   wear = new Vector4(0.95f, 1f, 0.9f, 0.5f); break; // public streets: patch on patch
+            case "parkside":       asphalt = new Color(0.362f, 0.357f, 0.357f);  wear = new Vector4(0.75f, 1f, 0.7f, 0.5f); break;
+            case "greenwood":         asphalt = new Color(0.338f, 0.343f, 0.348f);  wear = new Vector4(0.55f, 1f, 0.55f, 0.4f); break;  // damp Ardennes: darker
+            case "airfield": asphalt = new Color(0.343f, 0.343f, 0.352f); wear = new Vector4(0.3f, 0.9f, 0.35f, 0.45f); break; // relaid
+            case "thunderhills":      asphalt = new Color(0.352f, 0.352f, 0.357f); wear = new Vector4(0.55f, 1f, 0.5f, 0.45f); break;
+            case "redhill":      asphalt = new Color(0.376f, 0.371f, 0.367f);  wear = new Vector4(0.85f, 1f, 0.85f, 0.6f); dust = new Color(0.56f, 0.51f, 0.45f); break; // bumpy, patched
+            case "goldvalley":    asphalt = new Color(0.381f, 0.376f, 0.367f);  wear = new Vector4(0.6f, 1f, 0.55f, 0.85f); dust = new Color(0.56f, 0.52f, 0.46f); break; // dusty, little used
+            case "redsun":   asphalt = new Color(0.376f, 0.371f, 0.362f); wear = new Vector4(0.5f, 1f, 0.5f, 0.65f); dust = new Color(0.57f, 0.52f, 0.45f); break; // sun-bleached
+            case "alpinering":   asphalt = new Color(0.348f, 0.348f, 0.352f);  wear = new Vector4(0.4f, 0.95f, 0.4f, 0.45f); break;
+            case "sanddunes":   asphalt = new Color(0.338f, 0.338f, 0.343f);  wear = new Vector4(0.3f, 0.9f, 0.3f, 0.8f); dust = new Color(0.60f, 0.56f, 0.46f); break; // blown sand
         }
     }
 

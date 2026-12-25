@@ -138,7 +138,7 @@ public static partial class RealWorld
         return Mathf.Clamp01((s.intensity - 0.3f) / 0.8f);
     }
     // dune lakes (load time, LandTexture): 1 on the water's grid points, blurred ~16 m out over the banks, for the reed and
-    // willow belts round them (refs/zandvoort: every pond in the dunes sits in a ring of dense reed and scrub)
+    // willow belts round them (refs/sanddunes: every pond in the dunes sits in a ring of dense reed and scrub)
     static float[] WaterNear()
     {
         int n = gnx * gnz; var w = new float[n]; var t = new float[n]; bool any = false;

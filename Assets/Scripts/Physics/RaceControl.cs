@@ -135,10 +135,9 @@ namespace FormulaSim
         {
             switch (id)
             {
-                case "monaco": return 0.0246; case "spa": return 0.0378; case "monza": return 0.0264;
-                case "silverstone": return 0.0348; case "suzuka": return 0.0384; case "austin": return 0.0370;
-                case "hungaroring": return 0.0292; case "barcelona": return 0.0296; case "redbullring": return 0.0242;
-                case "zandvoort": return 0.0286; default: return 0.030;
+                case "marina": return 0.0246; case "greenwood": return 0.0378; case "parkside": return 0.0264;
+                case "airfield": return 0.0348; case "thunderhills": return 0.0384; case "redhill": return 0.0370;
+                case "sanddunes": return 0.0286; default: return 0.030;
             }
         }
 

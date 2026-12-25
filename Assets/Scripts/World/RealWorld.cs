@@ -579,7 +579,7 @@ public static partial class RealWorld
     // the fences stand at the foot of the dunes), and near the track they are banks above it, not hollows below it
     static float[] gDune; // (the weight, for the marram and sand in the land map)
     public static string DuneStat = "";
-    // the dune land's colours from above (LandTexture, sty.dunes; refs/zandvoort, kept clearly green for Adi): dune grass,
+    // the dune land's colours from above (LandTexture, sty.dunes; refs/sanddunes, kept clearly green for Adi): dune grass,
     // mossy hollows, shrub clumps (sea buckthorn, privet, creeping willow), blowout sand, the reed round the ponds; the noise
     // levels below which there is shrub / above which sand
     static Color DuneGrass = C(0.30f, 0.45f, 0.21f), DuneMoss = C(0.26f, 0.38f, 0.19f), DuneShrub = C(0.15f, 0.30f, 0.12f),
@@ -674,7 +674,7 @@ public static partial class RealWorld
         FreeGrids(); D = null; // (the flags HasBuildings ... stay for the rest of this load)
         LoadMs += (float)sw.Elapsed.TotalMilliseconds;
         Debug.Log("RealWorld " + t.def.id + ": " + BuildingCount + " buildings, " + TreeCount + " trees (bank cells " + bankStat[0] + ", planted " + bankStat[1] + ", cut near/blocked/kind/flag/free " + bankStat[2] + "/" + bankStat[3] + "/" + bankStat[4] + "/" + bankStat[5] + "/" + bankStat[6] + "), " + BandCount + " forest-edge cards, " + (OldForest ? "old woods, " : "woods: " + WoodGaps + " gap cells, " + WoodYoung + " young, " + WoodFront + " out in front, cards to " + woodFarD.ToString("F0") + " m, bands to " + BandFarD.ToString("F0") + " m, ") + OutfieldCount + " hedge/copse plants, "
-                  + FarCount + " far tree-line strips" + (HillCount > 0 ? " (" + HillCount + " of " + HillCand + " on the hills)" : "") + ", " + (DuneStat.Length > 0 ? "dunes " + DuneStat + ", " : "") + "land tiles " + LandLodTris[0] + " -> far twins " + LandLodTris[1] + " tris, " + CarCount + " parked cars, " + svcRuns.Count + " service roads, " + svcProps.Count + " huts/vehicle groups, " + LampCount + " park lamps, " + BenchCount + " benches, undergrowth " + UBush + " bushes / " + UBramble + " brambles / " + UYoung + " young trees / " + UFern + " ferns / " + UClump + " clumps / " + UBand + " fence-band cards, " + Vertices + " vertices, " + LoadMs.ToString("F0") + " ms (" + Timing + ")");
+                  + FarCount + " far tree-line strips (" + FarHidden + " hidden skipped, " + FarCopseN + " field copse cells)" + (HillCount > 0 ? " (" + HillCount + " of " + HillCand + " on the hills)" : "") + ", " + (DuneStat.Length > 0 ? "dunes " + DuneStat + ", " : "") + "land tiles " + LandLodTris[0] + " -> far twins " + LandLodTris[1] + " tris, " + CarCount + " parked cars, " + svcRuns.Count + " service roads, " + svcProps.Count + " huts/vehicle groups, " + LampCount + " park lamps, " + BenchCount + " benches, undergrowth " + UBush + " bushes / " + UBramble + " brambles / " + UYoung + " young trees / " + UFern + " ferns / " + UClump + " clumps / " + UBand + " fence-band cards, " + Vertices + " vertices, " + LoadMs.ToString("F0") + " ms (" + Timing + ")");
     }
 
     static void FreeGrids()
@@ -849,6 +849,38 @@ public static partial class RealWorld
     // outline. Both faces; normals tipped up like the backdrop's so they light evenly; the fog and the aerial
     // perspective turn them blue-grey with distance. One mesh, one draw call.
     static MB farMB;
+    // Which far strips the lap can see (Dec 19): a strip behind a crest or behind the woods (their canopy stands ch over the
+    // ground) took a share of the cap and showed nothing, while the open far land stayed bare. 24 eyes round the lap, a
+    // car's height up; a ray is blocked where the ground rises over it (samples every ~50 m, the
+    // last 30 m before the strip left out: its own edge). Load time only.
+    static float FarCapK = 1f; // (shot param farcap=: the far strips' budget x, A/B)
+    static bool FarCopses = true, FarSeenOnly = true; static int FarHidden, FarCopseN;
+    public static void ShotFar(bool copses, bool seenOnly, float capK) { FarCopses = copses; FarSeenOnly = seenOnly; FarCapK = capK; } // (DebugShots farcopse= farseen= farcap=)
+    const int FarNE = 24; static readonly float[] fex = new float[FarNE], fey = new float[FarNE], fez = new float[FarNE];
+    static float farTo;
+    static void FarEyes(float to)
+    {
+        farTo = to;
+        for (int e = 0; e < FarNE; e++) { var p = trk.pts[e * trk.N / FarNE]; fex[e] = (float)p.x; fez[e] = (float)p.y; fey[e] = Ground(fex[e], fez[e]) + 1.5f; }
+    }
+    static bool FarSeen(float px, float pz, float ty, float ch)
+    {
+        for (int e = 0; e < FarNE; e++)
+        {
+            float dx = px - fex[e], dz = pz - fez[e], len = Mathf.Sqrt(dx * dx + dz * dz);
+            if (len > farTo + 400f) continue; // (that part of the lap is past the fog from here)
+            int n = Mathf.Max(2, (int)(len / 50f)); float stop = Mathf.Max(0f, 1f - 30f / Mathf.Max(len, 1f));
+            bool clear = true;
+            for (int u = 1; u < n && clear; u++)
+            {
+                float f = u / (float)n; if (f > stop) break;
+                float mx = fex[e] + dx * f, mz = fez[e] + dz * f, top = Ground(mx, mz); // (the woods' canopy as a blocker too hid 90 % of Greenwood's strips, the near woods have gaps)
+                if (top > fey[e] + (ty - fey[e]) * f) clear = false;
+            }
+            if (clear) return true;
+        }
+        return false;
+    }
     // ---------------------------------------------------------------- the trees on the far hills (street circuits)
     // Marina: the hills above the town (scrub, pine woods, villa gardens) were bare green slopes past the card trees,
     // and a street circuit gets no far tree lines (FarTrees: no wood edges facing it). Now the land the lap can see, from

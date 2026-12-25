@@ -17,7 +17,7 @@
 // Layout unit U(1) = 1/390 of the screen height (the mockups are drawn on a 1200 x 540 artboard: 1 px = 0.72 units).
 //
 // Use (front end):  var f = UiKit.PaperFrame();  UiKit.PaperPage();  int nav = UiKit.Masthead(f, UiKit.NavPlay);
-//               UiKit.Text(r, "MONZA", UiKit.HeavyItalic, 26f, UiKit.Fg);  if (UiKit.BlackButton(r, "Race")) ...
+//               UiKit.Text(r, "PARKSIDE", UiKit.HeavyItalic, 26f, UiKit.Fg);  if (UiKit.BlackButton(r, "Race")) ...
 // Fonts can be null on a platform where a .ttf failed to import; every helper then falls back (Archivo -> Titillium ->
 // the default font). Everything here is allocation-free per frame once warmed up: styles, caps strings and the few
 // textures (slant edges, icons; made once) are cached. Fade groups with PushAlpha / PopAlpha (every helper multiplies
@@ -761,9 +761,10 @@ public static class UiKit
     // BrandLogo: set by a page just before its Masthead call (the Mode step) for the big wordmark in place of the small one;
     // read and cleared here, so no other page gets it
     public static bool BrandLogo;
+    const float LogoH = 17f;   // the one-line logo's height (its plate), layout units
     // the masthead's REAL / GRID GP width at size sz (the multiplayer hub keeps clear of it)
-    public static float BrandWidth(float sz = BrandSize) => Width(BrandA, HeavyItalic, sz) + Width(BrandSlash, HeavyItalic, sz) + Width(BrandB, HeavyItalic, sz) + U(4);
-    public static int Masthead(Frame f, int active, bool nav = true, string caption = null)
+    public static float BrandWidth(float sz = BrandSize) => Mathf.Max(GameLogo.LineWidth(U(LogoH)), Width(BrandA, HeavyItalic, sz) + Width(BrandSlash, HeavyItalic, sz) + Width(BrandB, HeavyItalic, sz) + U(4));
+    public static int Masthead(Frame f, int active, bool nav = true, string caption = null, bool plain = false)
     {
         int hit = NavNone; float y = f.safe.y, cy = y + U(28);
         BrandLogo = false;   // (kept for its callers: every page now has the same logo)
@@ -772,13 +773,22 @@ public static class UiKit
         float room = (nav ? f.x1 - PillTabsWidth(NavNames, NavSize) - U(18) - (DownloadsShown(active == NavDownloads) ? U(42) : 0f) : f.x1 - U(140)) - f.x0;
         float bs = BrandSize, bw = BrandWidth(bs), pm = 0f;
         if (bw > room && room > U(20)) { bs = BrandSize * room / bw; bw = BrandWidth(bs); }
+        // (Adi, Dec 24: "add that real grid GP, the horizontal one, to the top left side ... the size should be lesser
+        // ... slightly closer") the one-line logo, REAL GRID and GP on its plate in the team colour (GameLogo.Line). A
+        // page over a paused race (plain) and a missing texture keep the text brand: nothing of the logo is loaded in a race.
+        float lh = U(LogoH), lw = GameLogo.LineWidth(lh);
+        if (!plain && lw > room && room > U(20)) { lh *= room / lw; lw = GameLogo.LineWidth(lh); }
+        if (!plain) bw = lw;
         if (nav && Press(new Rect(f.x0 - U(8), y + U(4), bw + U(16), U(46)), true, out pm)) hit = NavHome;
         Color bc = Color.Lerp(Fg, Red, pm);
-        float wa = Width(BrandA, HeavyItalic, bs), ws = Width(BrandSlash, HeavyItalic, bs), wb = Width(BrandB, HeavyItalic, bs);
-        var br = new Rect(f.x0, cy - U(11), wa + U(2), U(22));
-        Text(br, BrandA, HeavyItalic, bs, bc);
-        br.x += wa + U(1); br.width = ws + U(2); Text(br, BrandSlash, HeavyItalic, bs, Team);
-        br.x += ws + U(1); br.width = wb + U(2); Text(br, BrandB, HeavyItalic, bs, bc);
+        if (plain || !GameLogo.Line(f.x0, cy - U(3) - lh * 0.5f, lh, Color.Lerp(Color.white, Red, pm)))
+        {
+            float wa = Width(BrandA, HeavyItalic, bs), ws = Width(BrandSlash, HeavyItalic, bs), wb = Width(BrandB, HeavyItalic, bs);
+            var br = new Rect(f.x0, cy - U(11), wa + U(2), U(22));
+            Text(br, BrandA, HeavyItalic, bs, bc);
+            br.x += wa + U(1); br.width = ws + U(2); Text(br, BrandSlash, HeavyItalic, bs, Team);
+            br.x += ws + U(1); br.width = wb + U(2); Text(br, BrandB, HeavyItalic, bs, bc);
+        }
         if (nav)
         {
             int t = PillTabsTap(new Rect(f.x1, cy - U(15), 0f, U(30)), NavNames, active >= NavChallenges && active <= NavSettings ? active - 1 : -1, NavSize, true, true, KeyNavPill);

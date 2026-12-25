@@ -344,7 +344,7 @@ public sealed class SettingsUI
             int nav = UiKit.Masthead(f, UiKit.NavSettings);
             if (nav == UiKit.NavPlay || nav == UiKit.NavChallenges || nav == UiKit.NavDriver || nav == UiKit.NavHome || nav == UiKit.NavDownloads) { UiKit.NavRequest = nav; close = true; }
         }
-        else UiKit.Masthead(f, UiKit.NavNone, false, subtitle);
+        else UiKit.Masthead(f, UiKit.NavNone, false, subtitle, true);   // (over a paused race: the text brand, no logo texture)
         UiKit.PushAlpha(ent);
 
         // ---- tabs: the black pill, the chosen one a red pill that slides

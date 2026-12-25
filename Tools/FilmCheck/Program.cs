@@ -1,8 +1,8 @@
 // FilmCheck: drives the trailer films' scripted driver (FilmDriver.cs) headless, to tune a shot before filming it.
-//   dotnet run -c Release -- monza 1980 7 0.96 [lat] [events as in film=race ev=]
+//   dotnet run -c Release -- parkside 1980 7 0.96 [lat] [events as in film=race ev=]
 using FormulaSim;
 const double H = 1.0 / 240;
-string id = args.Length > 0 ? args[0] : "monza";
+string id = args.Length > 0 ? args[0] : "parkside";
 FilmDriver.CounterK = double.Parse(System.Environment.GetEnvironmentVariable("CK") ?? "1");
 double s0 = args.Length > 1 ? double.Parse(args[1]) : 1980, dur = args.Length > 2 ? double.Parse(args[2]) : 7, pace = args.Length > 3 ? double.Parse(args[3]) : 0.96, lat0 = args.Length > 4 ? double.Parse(args[4]) : 0;
 var ev = new List<double[]>();

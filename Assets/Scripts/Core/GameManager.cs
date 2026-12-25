@@ -51,6 +51,7 @@ public partial class GameManager : MonoBehaviour
         QualitySettings.vSyncCount = 0; QualitySettings.shadowProjection = ShadowProjection.StableFit;
 
         MigrateSettings(); // new defaults, once (GameManagerSettings.cs)
+        LegacyIds.Migrate(); // saved lap records and corner bests to the circuits' new ids, once (LegacyIds in Race/LapRecords.cs)
         tc = (TcMode)PlayerPrefs.GetInt("tc", (int)TcMode.High);
         tilt = PlayerPrefs.GetInt("tilt", 0) == 1; wheelSteer = !tilt && PlayerPrefs.GetInt("steerWheel", 0) == 1; arrowSteer = !tilt && !wheelSteer && PlayerPrefs.GetInt("steerArrows", 0) == 1; invertTilt = PlayerPrefs.GetInt("tiltInv", 0) == 1;
         mapIdx = Mathf.Clamp(PlayerPrefs.GetInt("map", 0), 0, MapNames.Length - 1); playground = mapIdx == PlaygroundIdx; camMode = Mathf.Clamp(PlayerPrefs.GetInt("cam", 0), 0, CamNames.Length - 1); sound = PlayerPrefs.GetInt("snd", 1) == 1; lineMode = Mathf.Clamp(PlayerPrefs.GetInt("lineMode", RacingLineView.Full), 0, 2); absOn = PlayerPrefs.GetInt("abs", 1) == 1; classIdx = Mathf.Clamp(PlayerPrefs.GetInt("class", 0), 0, CarConfig.ClassNames.Length - 1); compIdx = Mathf.Clamp(PlayerPrefs.GetInt("tyres", 0), 0, CompoundTable.Defs.Length - 1); gfxIdx = Mathf.Clamp(PlayerPrefs.GetInt("gfx", 0), 0, GfxNames.Length - 1);
@@ -323,7 +324,7 @@ public partial class GameManager : MonoBehaviour
     // ---------------------------------------------------------------- rivals
     static readonly int[] RivalCounts = { 0, 5, 10, 15 }; int rivalIdx;
     static readonly string[] DiffNames = { "Easy", "Medium", "Hard", "Real" };
-    static readonly double[] DiffScale = { 0.78, 0.89, 0.95, 1.0 }; // Easy 0.81 -> 0.78 (Adi, Dec 19, qualifying sims: on Silverstone / Spa / Catalunya 17-19 of 21 Easy rivals beat a clean Easy lap, ~1.11 x ideal; at 0.78 the fastest is 1.11-1.13 x ideal, the median 1.12-1.15: PhysicsCheck easyrivals). Before: Easy 0.82 -> 0.81 (Adi, Dec 19: "reduce the level for the easy drivers ... not too much"; PhysicsCheck easyrivals)
+    static readonly double[] DiffScale = { 0.78, 0.89, 0.95, 1.0 }; // Easy 0.81 -> 0.78 (Adi, Dec 19, qualifying sims: on Airfield / Greenwood / Red Sun 17-19 of 21 Easy rivals beat a clean Easy lap, ~1.11 x ideal; at 0.78 the fastest is 1.11-1.13 x ideal, the median 1.12-1.15: PhysicsCheck easyrivals). Before: Easy 0.82 -> 0.81 (Adi, Dec 19: "reduce the level for the easy drivers ... not too much"; PhysicsCheck easyrivals)
     int diffIdx;
     // a rival's level (AiDriver difficulty): DiffScale, except on Easy the grid's two fastest (pace over EasyTopOver: Tavrin's
     // K. Arden 1.00 and G. Rowe 0.98) drive at a driver of EasyTopPace's grip (Adi, Dec 19: "the easy mode was correct ... but

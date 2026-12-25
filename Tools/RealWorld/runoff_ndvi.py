@@ -9,7 +9,7 @@ Assets/Scripts/Physics/Runoffs.cs. Check each zone against satellite imagery (pi
 show up too) and pick the paint from it by eye.
 
   cd Tools/RealWorld/TrackDump && dotnet run -c Release -- /tmp/td        # the game's centrelines
-  python3 -I Tools/RealWorld/runoff_ndvi.py austin Austin \
+  python3 -I Tools/RealWorld/runoff_ndvi.py redhill Redhill \
       https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/14/R/PU/2025/7/S2A_14RPU_20250716_0_L2A
 
 Args: circuit id (CSV name), results.json key, scene folder of a clear-sky L2A scene (Earth Search COGs; pick one

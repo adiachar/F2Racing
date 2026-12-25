@@ -134,14 +134,14 @@ public sealed partial class MenuUI
     // facts the track data does not carry (official figures)
     static string Country(string id) => id switch
     {
-        "monaco" => "Riviera", "spa" => "Belgium", "monza" => "Italy", "silverstone" => "Great Britain", "suzuka" => "Japan",
-        "austin" => "United States", "budapest" => "Hungary", "catalunya" => "Spain", "spielberg" => "Austria", "zandvoort" => "Netherlands",
+        "marina" => "Riviera", "greenwood" => "Belgium", "parkside" => "Italy", "airfield" => "Great Britain", "thunderhills" => "Japan",
+        "redhill" => "United States", "goldvalley" => "Hungary", "redsun" => "Spain", "alpinering" => "Austria", "sanddunes" => "Netherlands",
         _ => "Test circuit",
     };
     static int Turns(string id) => id switch
     {
-        "monaco" => 19, "spa" => 19, "monza" => 11, "silverstone" => 15, "suzuka" => 17, "austin" => 18, "budapest" => 15,
-        "catalunya" => 13, "spielberg" => 11, "zandvoort" => 17, _ => 0,
+        "marina" => 19, "greenwood" => 19, "parkside" => 11, "airfield" => 15, "thunderhills" => 17, "redhill" => 18, "goldvalley" => 15,
+        "redsun" => 13, "alpinering" => 11, "sanddunes" => 17, _ => 0,
     };
 
     // true once the "Loading…" frame has been on screen: GameManager.Update then builds the circuit
@@ -161,7 +161,7 @@ public sealed partial class MenuUI
     }
 
     // the menu's 3D (MenuStudio.cs) destroyed now; also called by GameManager.StartSession
-    public void ReleaseStudio() { if (studio.Alive) { studio.Release(); releaseFrame = Time.frameCount; } RggLogo.Release(); }   // (and the logo's big textures: the loading page loads them again)
+    public void ReleaseStudio() { if (studio.Alive) { studio.Release(); releaseFrame = Time.frameCount; } GameLogo.Release(); }   // (and the logo's big textures: the loading page loads them again)
 
     public void ShowResults(Row[] rows, string circuit, int laps, double raceTime, double refLap, int pitStops = 0, double penalty = 0)
     {
@@ -557,16 +557,17 @@ public sealed partial class MenuUI
         if (!loadCover) loadMap = map;
         var info = cards[Mathf.Clamp(map, 0, cards.Length - 1)];
         string kind = videoLoad >= 0 ? "Loading  ·  race video" : quali ? "Loading  ·  qualifying" : practice ? (map == playgroundIdx ? "Loading  ·  test area" : "Loading  ·  practice") : "Loading  ·  race";
-        // (Adi, Dec 17: "think like a professional UI designer") one hero: RGG in the middle of the screen, its car and
-        // dashes launching away as the session loads (RggLogo.cs: the circuit is built in one blocking step, so the
+        // (Adi, Dec 17: "think like a professional UI designer") one hero: the logo in the middle of the screen (then: its car and
+        // dashes launching away as the session loads (GameLogo.cs: the circuit is built in one blocking step, so the
         // launch plays first, LoadDue waits for it). The session and circuit sit quietly bottom left, the tip bottom right.
         // (Adi, Dec 19: the launching logo looked frozen whenever a load piece held a frame; "very minimal" is fine) the
         // logo stands still, and a thin bar under it fills as the circuit's pieces are built (GameManager.LoadFrac): a pause
         // reads as work, not a stuck animation. Its fill eases towards the real progress and never goes back.
-        RggLogo.Tick(ref loadT, ref loadTickFrame);   // (the page's clock: LoadDue waits a moment for the page to settle)
-        float lh = Mathf.Min(U(84f), sw * 0.30f * 0.62f);
+        GameLogo.Tick(ref loadT, ref loadTickFrame);   // (the page's clock: LoadDue waits a moment for the page to settle)
+        // (Adi, Dec 24: the new logo) the stacked logo standing still, a light band running through its plate
+        float lh = Mathf.Min(sh * GameLogo.LoadingHeight, sw * 0.30f);
         var lc = new Vector2(sw * 0.5f, f.safe.y + (sh - f.safe.y) * 0.40f);
-        RggLogo.Stacked(lc.x, lc.y - lh * 0.5f, lh, 1f);
+        GameLogo.Loading(lc, lh, Mathf.Max(loadT, 0f));
         float target = loadCover ? 1f : GameManager.LoadFrac;
         if (Event.current.type == EventType.Repaint && loadBarFrame != Time.frameCount)
         {

@@ -24,7 +24,7 @@ public static partial class Environment
     static readonly Dictionary<string, EnvDef> Table = new Dictionary<string, EnvDef>
     {
         // Marina: a city stacked on a steep slope between the harbour and pale limestone mountains. No countryside.
-        ["monaco"] = new EnvDef
+        ["marina"] = new EnvDef
         {
             // (was a dry olive-grey 0.35 / 0.37 / 0.30: under the warm afternoon light the whole town read khaki yellow; the
             // aerial photos show dark pine and garden green between grey limestone; blue ~0.25, as a low blue turns neon
@@ -50,7 +50,7 @@ public static partial class Environment
             water = C(0.03f, 0.12f, 0.20f), // (the aerial photos: the Mediterranean is a deep, clear blue, not teal)
         },
         // Greenwood: the Ardennes. Steep valley sides under dense, dark spruce; damp grass.
-        ["spa"] = new EnvDef
+        ["greenwood"] = new EnvDef
         {
             grass = C(0.16f, 0.31f, 0.13f), dry = C(0.21f, 0.34f, 0.14f), patch = 0.3f,
             flatTo = 62, ramp = 110, rough = 12, roughScale = 260, rise = 60, riseDist = 300,
@@ -65,7 +65,7 @@ public static partial class Environment
             groundRefl = C(0.10f, 0.14f, 0.10f),
         },
         // Parkside: the royal park. Dead flat, tall old trees right behind the barriers, warm haze, far Alps to the north.
-        ["monza"] = new EnvDef
+        ["parkside"] = new EnvDef
         {
             grass = C(0.27f, 0.42f, 0.17f), dry = C(0.37f, 0.44f, 0.20f), patch = 0.35f,
             rough = 1.2f, roughScale = 300,
@@ -80,7 +80,7 @@ public static partial class Environment
             marks = new[] { new EnvMark { kind = MarkKind.Bridge, s = 3580, side = 1, off = 0 } }, // the old banked oval crosses over the Serraglio (where the map data has the bridge)
         },
         // Airfield: a wartime airfield plateau. Open, windswept fields, hedgerow lines, hardly a tree; the winged pit building.
-        ["silverstone"] = new EnvDef
+        ["airfield"] = new EnvDef
         {
             grass = C(0.29f, 0.44f, 0.18f), dry = C(0.47f, 0.48f, 0.25f), patch = 0.42f, patchScale = 230,
             rough = 1.0f, roughScale = 320,
@@ -94,7 +94,7 @@ public static partial class Environment
             marks = new[] { new EnvMark { kind = MarkKind.Wing, s = 20, side = 0, off = 84 } },
         },
         // Thunder Hills: gentle wooded hills, vivid green, the amusement park's big wheel beside the last corner.
-        ["suzuka"] = new EnvDef
+        ["thunderhills"] = new EnvDef
         {
             grass = C(0.19f, 0.39f, 0.14f), dry = C(0.24f, 0.41f, 0.16f), patch = 0.3f,
             flatTo = 62, rough = 8, roughScale = 240, rise = 14, riseDist = 260,
@@ -113,7 +113,7 @@ public static partial class Environment
         // brush, a flat horizon.
         // (was straw grass 0.46 / 0.43 / 0.25 with brown patches: from above the whole land read khaki yellow, and Adi wants
         // the land green; the aerial photos show green-tan pasture between dark green woods, never a yellow plain)
-        ["austin"] = new EnvDef
+        ["redhill"] = new EnvDef
         {
             // (dry: its ratio to the grass within +-0.15 per channel, so the verges' patch tint, which is that ratio, keeps the far
             // road / verge LOD's rows near main's (RibbonLod's colour test: a 0.36 red dry added ~220 kept rows, +3 % triangles))
@@ -134,7 +134,7 @@ public static partial class Environment
             cities = new[] { new FarCity { bearing = 325f, km = 18.1f, width = 1.7f, depth = 1.2f, tallest = 305f, ground = 150f, towers = 30, seed = 7 } },
         },
         // Gold Valley: a dusty natural bowl. Sun-bleached yellow-green banks the crowd sits on, some trees on the rim.
-        ["budapest"] = new EnvDef
+        ["goldvalley"] = new EnvDef
         {
             grass = C(0.45f, 0.48f, 0.23f), dry = C(0.58f, 0.53f, 0.30f), soil = C(0.55f, 0.47f, 0.32f), patch = 0.45f, patchScale = 110,
             flatTo = 58, ramp = 80, rough = 7, roughScale = 230, rise = 28, riseDist = 240,
@@ -147,11 +147,11 @@ public static partial class Environment
             },
             groundRefl = C(0.16f, 0.16f, 0.11f),
         },
-        // Red Sun: the Vallès plain. Green crop fields and lawns in spring (the SkySat top-down, refs/catalunya: green
+        // Red Sun: the Vallès plain. Green crop fields and lawns in spring (the SkySat top-down, refs/redsun: green
         // fields, dark pine and holm-oak woods, plane trees along the roads), low hills, a jagged pale massif far to the
         // north-west. (Was a dry ochre / khaki palette with bare soil on every rise and olive scrub: from the air the whole
         // valley read yellow and empty, Adi Dec 14: "keep it green".)
-        ["catalunya"] = new EnvDef
+        ["redsun"] = new EnvDef
         {
             // (a natural green with blue in it: the land map takes the palette as it is, and the warm light and the grade crush a
             // low blue, so 0.16 came out neon yellow-green (78, 135, 8) from the air. Measured from the air, High, afternoon, mean
@@ -172,7 +172,7 @@ public static partial class Environment
             groundRefl = C(0.14f, 0.16f, 0.11f),
         },
         // Alpine Ring: Styria. Bright alpine meadow, dark spruce woods, and big green mountains closing in on every side.
-        ["spielberg"] = new EnvDef
+        ["alpinering"] = new EnvDef
         {
             // (lush summer meadows, a touch brighter: with RealWorld Style.natLand the land takes the lawn's natural ratio, so
             // this sets how bright and green, not how neon; was 0.20 / 0.40 / 0.14 and 0.26 / 0.43 / 0.16)
@@ -180,7 +180,7 @@ public static partial class Environment
             flatTo = 62, ramp = 110, rough = 10, roughScale = 260, rise = 70, riseDist = 300,
             tree = TreeKind.Spruce, tree2 = TreeKind.Broadleaf, tree2Share = 0.2f, treeMul = 1.1f, treeNear = 40, treeFar = 380, clump = 0.4f, treeSize = 1.1f,
             canopy = 14, canopyAt = 70, cover = 0.42f, slopeTrees = 1100, farms = 10,
-            // (the satellite photo, refs/spielberg: the spruce woods are near-black blue-green, the broad-leaf patches only a
+            // (the satellite photo, refs/alpinering: the spruce woods are near-black blue-green, the broad-leaf patches only a
             // little lighter; was 0.10 / 0.25 / 0.13 and 0.18 / 0.38 / 0.16, a bright camouflage from the air)
             leaf = C(0.10f, 0.21f, 0.13f), leaf2 = C(0.16f, 0.30f, 0.15f),
             rings = new[]
@@ -191,10 +191,10 @@ public static partial class Environment
             marks = new[] { new EnvMark { kind = MarkKind.Sculpture, side = 9 } }, // the big steel sculpture in the infield (generic shape)
         },
         // Sand Dunes: North Sea dunes. Pale sand, grey-green marram grass, low scrub and wind-bent pines; the sea behind the dunes.
-        ["zandvoort"] = new EnvDef
+        ["sanddunes"] = new EnvDef
         {
             // (was grass 0.38 / 0.43 / 0.25, dry and soil khaki sand 0.60 / 0.54 / 0.39 in half the land: from above the
-            // dunes read as one yellow plain. The aerial photos, refs/zandvoort: fresh green verges, grey-green dune grass,
+            // dunes read as one yellow plain. The aerial photos, refs/sanddunes: fresh green verges, grey-green dune grass,
             // dark green shrub between, sand only in small blowouts)
             // (clearly green, as Adi wants; RealWorld's natLand keeps it the verges' natural lawn colour, not neon from the air)
             grass = C(0.27f, 0.42f, 0.19f), dry = C(0.30f, 0.43f, 0.21f), soil = C(0.62f, 0.59f, 0.48f), patch = 0.35f, patchScale = 60, soilAt = 14,

@@ -34,11 +34,11 @@ public static class WeatherLive
     {
         if (string.IsNullOrEmpty(id)) return 0.3f;
         id = id.ToLowerInvariant();
-        if (id.Contains("spa")) return 0.55f;
-        if (id.Contains("silverstone")) return 0.5f;
-        if (id.Contains("zandvoort") || id.Contains("suzuka")) return 0.45f;
-        if (id.Contains("spielberg") || id.Contains("redbull") || id.Contains("ring")) return 0.4f;
-        if (id.Contains("hungar") || id.Contains("monaco") || id.Contains("monza")) return 0.3f;
+        if (id.Contains("greenwood")) return 0.55f;
+        if (id.Contains("airfield")) return 0.5f;
+        if (id.Contains("sanddunes") || id.Contains("thunderhills")) return 0.45f;
+        if (id.Contains("alpinering") || id.Contains("ring")) return 0.4f;
+        if (id.Contains("marina") || id.Contains("parkside")) return 0.3f;
         return 0.25f; // Red Sun, Red Hill and the rest
     }
 

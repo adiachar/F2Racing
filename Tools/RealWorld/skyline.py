@@ -246,7 +246,7 @@ def _srgb(c):
     return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
 
 
-DRY = ("monaco", "catalunya", "austin")
+DRY = ("marina", "redsun", "redhill")
 FOG_REF = _lin([0.62, 0.76, 0.90])
 ROWS = 6
 FEATHER, BASE_BELOW = 0.06, 1.5

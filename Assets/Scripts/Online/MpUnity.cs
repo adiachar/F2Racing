@@ -62,7 +62,7 @@ public static class Mp
         void Arr(double[,] a) { if (a == null) { Num(-1); return; } Num(a.GetLength(0)); Num(a.GetLength(1)); foreach (double v in a) Num(v); }
         foreach (var c in FormulaSim.Circuits.All)
         {
-            foreach (char ch in c.id + "|" + c.name) { h ^= ch; h *= 16777619; }
+            foreach (char ch in FormulaSim.CircuitDef.OldId(c.id) + "|" + c.name) { h ^= ch; h *= 16777619; }   // (the id before Dec 20: unchanged print)
             Num(c.width); Num(c.gridOffset); Num(c.startAt); Num(c.layout); Num(c.pitSide);
             Num(c.curveSigma); Arr(c.lonlat); Arr(c.metric); Arr(c.elev); Arr(c.bank); Arr(c.curveFit);
         }
@@ -144,6 +144,12 @@ public static class Mp
         Resources.UnloadAsset(t);
     }
 
+    // the account's keys (sign-in keys out of Android backups: MpPrefs below); one for the game, made on first use
+    static MpPrefs store;
+    public static IMpStore Store { get { if (store == null) store = new MpPrefs(); return store; } }
+    // this phone has a racer (its sign-in key is saved)
+    public static bool HasRacer { get { return Store.Get(MpAccount.KDevice).Length > 0; } }
+
     static void Make()
     {
         ReadServer();
@@ -157,7 +163,7 @@ public static class Mp
         tick.Client = client;
         var t = tick;
         client.Wake = () => { if (t != null) t.enabled = true; };
-        account = new MpAccount(client, new MpPrefs());
+        account = new MpAccount(client, Store);
         MpSettingsSync.Hook(account);               // settings travel with the account (MpSettingsSync.cs)
     }
 }
@@ -211,10 +217,42 @@ sealed class MpUnityHttp : IMpHttp
     }
 }
 
+// the account's keys on the phone. The sign-in keys (phone key, session, refresh token, ...) are kept out of Android's
+// backups (Dec 22 audit: Google's auto backup copied PlayerPrefs, and so a working login): on Android they live in
+// "mp.keys" in the app's no-backup folder (Context.getNoBackupFilesDir), Net/MpKeyFile.cs, which also moves an older
+// build's keys out of PlayerPrefs without ever losing them. The profile and the rest stay in PlayerPrefs; WebGL and the
+// editor keep everything in PlayerPrefs. Made once; nothing here runs during a race.
 sealed class MpPrefs : IMpStore
 {
-    public string Get(string k) { return PlayerPrefs.GetString(k, ""); }
-    public void Set(string k, string v) { PlayerPrefs.SetString(k, v); }
-    public void Delete(string k) { PlayerPrefs.DeleteKey(k); }
-    public void Save() { PlayerPrefs.Save(); }
+    static readonly string[] Secret = { MpAccount.KDevice, MpAccount.KToken, MpAccount.KRefresh, MpAccount.KRelink, MpAccount.KGuest };
+    readonly IMpStore store;
+
+    public MpPrefs()
+    {
+        IMpStore plain = new Plain();
+        store = plain;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        try
+        {
+            using (var up = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (var act = up.GetStatic<AndroidJavaObject>("currentActivity"))
+            using (var dir = act.Call<AndroidJavaObject>("getNoBackupFilesDir"))
+                store = new MpKeyFile(System.IO.Path.Combine(dir.Call<string>("getAbsolutePath"), "mp.keys"), plain, Secret);
+        }
+        catch (Exception e) { Debug.LogWarning("[Mp] no-backup keys off: " + e.Message); store = plain; }
+#endif
+    }
+
+    public string Get(string k) { return store.Get(k); }
+    public void Set(string k, string v) { store.Set(k, v); }
+    public void Delete(string k) { store.Delete(k); }
+    public void Save() { store.Save(); }
+
+    sealed class Plain : IMpStore
+    {
+        public string Get(string k) { return PlayerPrefs.GetString(k, ""); }
+        public void Set(string k, string v) { PlayerPrefs.SetString(k, v); }
+        public void Delete(string k) { PlayerPrefs.DeleteKey(k); }
+        public void Save() { PlayerPrefs.Save(); }
+    }
 }

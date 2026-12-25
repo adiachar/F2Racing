@@ -24,16 +24,16 @@ namespace FormulaSim
         {
             switch (id)
             {
-                case "monaco": return Marina;
-                case "spa": return Greenwood;
-                case "monza": return Parkside;
-                case "silverstone": return Airfield;
-                case "suzuka": return ThunderHills;
-                case "austin": return RedHill;
-                case "catalunya": return RedSun;
-                case "budapest": return GoldValley;
-                case "spielberg": return AlpineRing;
-                case "zandvoort": return SandDunes;
+                case "marina": return Marina;
+                case "greenwood": return Greenwood;
+                case "parkside": return Parkside;
+                case "airfield": return Airfield;
+                case "thunderhills": return ThunderHills;
+                case "redhill": return RedHill;
+                case "redsun": return RedSun;
+                case "goldvalley": return GoldValley;
+                case "alpinering": return AlpineRing;
+                case "sanddunes": return SandDunes;
                 default: return null;
             }
         }

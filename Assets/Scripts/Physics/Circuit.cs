@@ -166,10 +166,30 @@ namespace FormulaSim
         // Which corners: RaiseShare % of all the kerbed corners (rounded), taken from the medium and slow ones in an
         // order fixed per circuit (a hash of the circuit id and the corner's number along the lap).
         public const double RaiseRmin = 25, RaiseRmax = 200, RaiseShare = 0.4;
+        // the circuit's fixed hash (FNV-1a of its id). The ids changed on Dec 20 (LapRecords.cs); each circuit keeps the
+        // hash of the id it had before, so its raised kerbs, scenery and everything else seeded from it stay exactly as they were.
+        // the id a circuit had before Dec 20 (the online room version print still hashes these, so old and new builds agree)
+        public static string OldId(string id)
+        {
+            switch (id)
+            {
+                case "marina": return "monaco"; case "greenwood": return "spa"; case "parkside": return "monza"; case "airfield": return "silverstone"; case "thunderhills": return "suzuka"; case "redhill": return "austin"; case "goldvalley": return "budapest"; case "redsun": return "catalunya"; case "alpinering": return "spielberg"; case "sanddunes": return "zandvoort";
+            }
+            return id;
+        }
+        public static uint IdSeed(string id)
+        {
+            switch (id)
+            {
+                case "marina": return 1028011234u; case "greenwood": return 3712052917u; case "parkside": return 3246976896u; case "airfield": return 3545103845u; case "thunderhills": return 1019385656u; case "redhill": return 2743400475u; case "goldvalley": return 1530576823u; case "redsun": return 3623051267u; case "alpinering": return 111608382u; case "sanddunes": return 1431138288u;
+            }
+            uint seed = 2166136261; foreach (char ch in id ?? "") { seed ^= ch; seed *= 16777619; }
+            return seed;
+        }
         void RaisedKerbs(Track t)
         {
             int N = t.N, W = (int)Math.Round(40 / t.ds);
-            uint seed = 2166136261; foreach (char ch in id ?? "") { seed ^= ch; seed *= 16777619; }
+            uint seed = IdSeed(id);
             var cand = new System.Collections.Generic.List<(uint h, int apex)>();
             int corners = 0;
             for (int i = 0; i < N; i++)

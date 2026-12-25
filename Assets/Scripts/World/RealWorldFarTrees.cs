@@ -8,11 +8,19 @@ public static partial class RealWorld
     struct FCand { public float x, z, d, ox, oz, h; public bool wood; }
     static void FarTrees()
     {
-        farMB = null; FarCount = 0;
+        farMB = null; FarCount = 0; FarCopseN = 0;
         if (street) { if (!NoHillTrees) HillTrees(); return; } // (a street circuit: no wood edges facing it; its hills instead)
         if (gEff == null) return;
         float from = FarFrom, to = Mathf.Min(RenderSettings.fogEndDistance * 1.02f, gfx <= 1 ? 1500f : 2300f);
-        int cap = (int)((gfx <= 1 ? 800 : gfx == 2 ? 1400 : gfx == 3 ? 2200 : 3000) * sty.farShare);
+        int cap0 = (int)((gfx <= 1 ? 800 : gfx == 2 ? 1400 : gfx == 3 ? 2200 : 3000) * sty.farShare * FarCapK);
+        // (Dec 19, Adi: more far trees, but at zero cost: the budget is in TRIANGLES, the old strips' count x 10 (9 crown
+        // points), and the far strips are cheaper (fewer crown points with distance), so ~2-3x the strips for the same
+        // triangles in the same draw call, on every graphics level)
+        // (Dec 24, zero cost on every circuit) the fuller far land (field copses, only strips the lap sees, x1.6) on Greenwood and
+        // Parkside at High and Ultra, where it was measured at or under main; elsewhere main's strips exactly
+        string fid = trk.def.id; bool fuller = gfx >= 3 && (fid == "greenwood" || fid == "parkside");
+        bool copses = FarCopses && fuller, seenOnly = FarSeenOnly && fuller;
+        int cap = fuller ? cap0 * 8 / 5 : cap0, triCap = fuller ? cap0 * 8 / 5 : int.MaxValue; // (x1.6 on those two: measured against main, Greenwood and Parkside, 14 views, every one at or under main)
         float ch = CanopyHeight(), cx = (bbX0 + bbX1) * 0.5f, cz = (bbZ0 + bbZ1) * 0.5f, keep = Mathf.Min(1f, 1.25f * B / 16f);
         var rnd = new System.Random(41); var cand = new List<FCand>();
         const float L = 8f;
@@ -34,15 +42,27 @@ public static partial class RealWorld
                 {
                     // a field boundary: a row of trees between two fields (only some of them)
                     int t0 = Texel(x, z), t1 = Texel(x + B, z), t2 = Texel(x, z + B);
-                    if (t0 < 0 || t1 < 0 || t2 < 0 || lid[t0] == 0) continue;
-                    int k0 = D.aKind[lid[t0] - 1]; if (k0 != 2 && k0 != 0 && k0 != 8) continue;
-                    bool bx = lid[t1] != lid[t0], bz = lid[t2] != lid[t0]; if (!bx && !bz) continue;
+                    if (t0 < 0 || t1 < 0 || t2 < 0) continue;
+                    int k0 = lid[t0] == 0 ? 0 : D.aKind[lid[t0] - 1]; if (k0 != 2 && k0 != 0 && k0 != 8) continue;
+                    bool bx = lid[t1] != lid[t0], bz = lid[t2] != lid[t0];
                     int other = lid[bx ? t1 : t2]; int ko = other == 0 ? 0 : D.aKind[other - 1];
-                    if (ko != 2 && ko != 0 && ko != 8) continue;
-                    if (Hash(lid[t0] * 7 + other, 211) > 0.4f) continue; // the whole boundary has a row or not
-                    o = bx ? new Vector2(1f, 0f) : new Vector2(0f, 1f);
-                    if (o.x * (cx - x) + o.y * (cz - z) < 0f) o = -o;
-                    h = ch * (0.5f + 0.25f * (float)rnd.NextDouble());
+                    bool row = lid[t0] != 0 && (bx || bz) && (ko == 2 || ko == 0 || ko == 8) && Hash(lid[t0] * 7 + other, 211) <= 0.4f; // the whole boundary has a row or not
+                    if (row)
+                    {
+                        o = bx ? new Vector2(1f, 0f) : new Vector2(0f, 1f);
+                        if (o.x * (cx - x) + o.y * (cz - z) < 0f) o = -o;
+                        h = ch * (0.5f + 0.25f * (float)rnd.NextDouble());
+                    }
+                    else if (copses && k0 != 8)
+                    {
+                        // (Dec 19, Adi: "the far landscapes should have trees and not flat") copses out in the open fields:
+                        // clumps where a slow noise is high, a strip facing the circuit per kept cell
+                        if (Noise(x / 120f, z / 120f, 433) < 0.55f || Hash(i * 3 + 1, j * 5 + 2) > 0.7f) continue;
+                        FarCopseN++;
+                        o = new Vector2(cx - x, cz - z);
+                        h = ch * (0.6f + 0.35f * (float)rnd.NextDouble());
+                    }
+                    else continue;
                 }
                 else continue;
                 if (rnd.NextDouble() > keep) continue;
@@ -57,11 +77,13 @@ public static partial class RealWorld
         cand.Sort((a, b) => a.d.CompareTo(b.d));
         var mb = new MB();
         float w = Mathf.Max(16f, 1.25f * B / keep) * 1.45f;
+        FarEyes(to); FarHidden = 0;
         foreach (var c in cand)
         {
-            if (FarCount >= cap || mb.v.Count > 250000) break;
+            if (FarCount >= cap || mb.v.Count > 250000 || mb.tri.Count / 3 >= triCap) break;
             var outward = new Vector3(c.ox, 0f, c.oz); var along = new Vector3(-c.oz, 0f, c.ox);
             float y = Mathf.Min(Ground(c.x, c.z), MeshY(c.x, c.z)) - 0.4f;
+            if (seenOnly && !FarSeen(c.x, c.z, y + c.h * 0.85f, ch)) { FarHidden++; continue; } // (the cap goes to strips the lap can see)
             float r = (float)rnd.NextDouble(), hue = (float)rnd.NextDouble();
             float share = env.tree2Share * r, h = c.h; bool spiky = false;
             if (!OldForest && c.wood)
@@ -73,7 +95,9 @@ public static partial class RealWorld
             var leaf = Color.Lerp(env.leaf, env.leaf2, share + 0.25f * (float)rnd.NextDouble()).linear * (0.72f + 0.2f * (float)rnd.NextDouble());
             if (hue < 0.2f) { leaf.r *= 1.12f; leaf.b *= 0.8f; } else if (hue < 0.4f) { leaf.r *= 0.85f; leaf.b *= 1.1f; } // olive / blue-green stands
             if (!OldForest && c.wood) leaf *= StandShade(c.x, c.z);
-            TreeLine(mb, new Vector3(c.x, y, c.z), along, outward, w * (0.85f + 0.3f * (float)rnd.NextDouble()), h, leaf, rnd, spiky);
+            // (Dec 19: fewer crown points with distance; past ~1 km a crown is a few pixels wide: 10 -> 8 -> 6 -> 4 triangles past 500 / 650 / 1100 m)
+            int P = !fuller ? 9 : c.d > 1100f ? 3 : c.d > 650f ? 5 : c.d > 500f ? 7 : 9; // (elsewhere main's 9: cheaper strips get cut into bigger culling tiles (SectorVisibility.Split) and more of them were drawn)
+            TreeLine(mb, new Vector3(c.x, y, c.z), along, outward, w * (0.85f + 0.3f * (float)rnd.NextDouble()), h, leaf, rnd, spiky, P);
             FarCount++;
         }
         if (mb.tri.Count > 0) farMB = mb;

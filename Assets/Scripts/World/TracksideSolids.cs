@@ -49,13 +49,30 @@ public static partial class Trackside
     struct Foot { public Vector2 c, t; public float hl, hd; }
     public static bool Blocked(float x, float z, float r)
     {
-        for (int k = 0; k < feet.Count; k++)
+        if (building && In(pickFeet, x, z, r)) return true;
+        return In(feet, x, z, r);
+    }
+    static bool In(List<Foot> fl, float x, float z, float r)
+    {
+        for (int k = 0; k < fl.Count; k++)
         {
-            var f = feet[k]; float dx = x - f.c.x, dz = z - f.c.y;
+            var f = fl[k]; float dx = x - f.c.x, dz = z - f.c.y;
             float a = Mathf.Abs(dx * f.t.x + dz * f.t.y), b = Mathf.Abs(-dx * f.t.y + dz * f.t.x);
             if (a < f.hl + r && b < f.hd + r) return true;
         }
         return false;
+    }
+    // (Dec 24, zero cost) the Dec 19 picks' footprints (towers, sculpture, underpass abutments) keep the trackside's own
+    // later pieces out while Build runs, but not the trees planted after it: the tree count is a fixed budget, so every
+    // tree a footprint blocked used to grow somewhere else instead and moved each view's triangles by ~1 %.
+    static readonly List<Foot> pickFeet = new List<Foot>();
+    static bool building;
+    public static bool PickHides(float x, float z, float r) => In(pickFeet, x, z, r); // (RealWorld's trees: one standing here is left out)
+    static void PickFoot(Vector3 c, Vector3 along, float hl, float hd, float top)
+    {
+        var a = new Vector2(along.x, along.z).normalized;
+        pickFeet.Add(new Foot { c = new Vector2(c.x, c.z), t = a, hl = hl, hd = hd });
+        if (top > 0f) AddSolid(c, along, hl, hd, -1f, top, true);
     }
     // top > 0: the footprint is also a solid that high (m above the ground), see Solids
     static void AddFoot(Vector3 c, Vector3 along, float hl, float hd, float top = 0f)

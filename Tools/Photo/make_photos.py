@@ -63,6 +63,43 @@ SOURCES = {  # local file -> (mirror path, original page)
     "leafset005_op.jpg": (SC + "ambientcg/LeafSet005/LeafSet005_2K-JPG_Opacity.jpg", "https://ambientcg.com/view?id=LeafSet005"),
 }
 
+# Baked corner shade (Dec 19, Adi via the Performance lane: "bake AO into the photo colour"): the scans' own ambient
+# occlusion maps, from the same mirrors (Poly Haven "_ao" or "_arm" = AO in red; ambientCG "_AmbientOcclusion"),
+# multiplied into the albedo when the files are made: crevices, mortar, slats and stone gaps darken as in the real
+# photo's lighting. Sizes, formats and shaders unchanged; no runtime cost. Sources without an AO map stay as they were
+# (a shade guessed from the colour would only add contrast). AO_K: how much of the map (1 = all of it).
+AO = {  # source -> (mirror path of its AO map, channel: 0 = red of an ARM map, None = grey)
+    "grass001.jpg": ("RosaryMala/BlaseballStadiumViewer/HEAD/Assets/Textures/Grass001_2K_AmbientOcclusion.jpg", None),
+    # (gravel_floor_02 has one too, _arm_2k, but the game's gravel.png is no longer this script's output)
+    "plastered_wall.png": ("Kacper79/UKSW_Escape_Within_Reach_Gr_1/HEAD/Assets/Textures/plastered_wall_ao_2k.png", None),
+    "concrete_slab_wall.jpg": ("shadow-kernel/Vortex-Engine-OpenWorld-Template/HEAD/Assets/Textures/concrete_slab_wall/concrete_slab_wall_ao_2k.jpg", None),
+    "painted_metal_shutter.png": ("mrxizao/gundam-hathaway/HEAD/assets/materials/adelaide_pbr/painted_metal_shutter_arm_2k.png", 0),
+}
+AO_K = 0.85
+
+
+def ao_name(name):
+    return name.rsplit(".", 1)[0] + "_ao." + AO[name][0].rsplit(".", 1)[1]
+
+
+def with_ao(c, src, name):
+    """c (linear albedo) times the source's AO map (resized the same way), if it has one and the file is there"""
+    if name not in AO or os.environ.get("F2_NO_AO"):
+        return c
+    path = os.path.join(src, ao_name(name))
+    if not os.path.exists(path):
+        print("no AO file for", name); return c
+    im = Image.open(path)
+    if im.mode.startswith("I;16") or im.mode == "I":
+        im = Image.fromarray((np.asarray(im, np.float32) / 257.0).clip(0, 255).astype(np.uint8))
+    ch = AO[name][1]
+    a = np.asarray(im.convert("RGB"), np.float32)[..., ch if ch is not None else 1] / 255.0  # (AO maps are linear data)
+    while a.shape[0] > c.shape[0]:
+        a = half(a)
+    if a.shape[:2] != c.shape[:2]:
+        a = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).resize(c.shape[1::-1], Image.BILINEAR), np.float32) / 255.0
+    return c * (1.0 - AO_K + AO_K * a)[..., None]
+
 
 def fetch(dst):
     os.makedirs(dst, exist_ok=True)
@@ -71,6 +108,12 @@ def fetch(dst):
         if os.path.exists(out) and os.path.getsize(out) > 4096:
             continue
         print("fetch", name)
+        urllib.request.urlretrieve(MEDIA + path, out)
+    for name, (path, _) in AO.items():
+        out = os.path.join(dst, ao_name(name))
+        if os.path.exists(out) and os.path.getsize(out) > 4096:
+            continue
+        print("fetch AO", name)
         urllib.request.urlretrieve(MEDIA + path, out)
 
 
@@ -141,7 +184,7 @@ means = {}
 
 
 def grass(src):
-    c = load_lin(os.path.join(src, "grass001.jpg"))
+    c = with_ao(load_lin(os.path.join(src, "grass001.jpg")), src, "grass001.jpg")
     r, m = chroma_soft(c, 0.45)
     # as GroundDetail: half the softened colour, half plain luminance detail (contrast 0.8)
     l = np.clip(luma(c) / luma(m[None, None, :])[0, 0], 0.05, 4.0)[..., None]
@@ -157,7 +200,7 @@ def grass(src):
 
 
 def gravel(src):
-    c = load_lin(os.path.join(src, "gravel_floor_02.jpg"))
+    c = with_ao(load_lin(os.path.join(src, "gravel_floor_02.jpg")), src, "gravel_floor_02.jpg")
     out, m = chroma_soft(c, 0.7)
     rgb = srgb8(out)
     Image.fromarray(rgb, "RGB").save(os.path.join(PHOTO, "gravel.png"), optimize=True)
@@ -165,7 +208,7 @@ def gravel(src):
 
 
 def jpeg_bytes(src, name, out, q=92, size=1024):
-    c = load_lin(os.path.join(src, name), size)
+    c = with_ao(load_lin(os.path.join(src, name), size), src, name)
     Image.fromarray(srgb8(c), "RGB").save(os.path.join(TEX, out), "JPEG", quality=q, optimize=True)
 
 

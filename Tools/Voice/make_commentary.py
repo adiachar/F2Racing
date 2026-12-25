@@ -188,7 +188,7 @@ def main():
         os.makedirs(a.preview, exist_ok=True)
         for nm, y in dec.items(): mr.write_wav(os.path.join(a.preview, nm + ".wav"), y, OUT_SR)
         # a race start as the game plays it: Parkside, quick race, P7, 53 laps, dry
-        sequence(dec, [("greet_1", 0.3), ("open_q_monza_a", 0.35), ("mode_quick_0", 0.35), ("circ_monza", 0.35), ("pole_lindqvist", 0.3), ("row2_voss", 0.3), ("grid_p7", 0.4), ("exp_mid", 1.2),
+        sequence(dec, [("greet_1", 0.3), ("open_q_parkside_a", 0.35), ("mode_quick_0", 0.35), ("circ_parkside", 0.35), ("pole_lindqvist", 0.3), ("row2_voss", 0.3), ("grid_p7", 0.4), ("exp_mid", 1.2),
                        ("pit_open", 0.5), ("laps_53", 0.4), ("wx_dry", 2.0), ("tyres_dry", 2.0), ("form_go", 1.0), ("form_x_a", 4.6),
                        ("lights_a", 4.0), ("go_a", 4.0), ("leads_lindqvist", 0.35), ("st_up2", 1.0)], os.path.join(a.preview, "_race_start.wav"))
         # moments of a race (Full race)

@@ -22,7 +22,7 @@ public static class MpMenu
     public static string RacerName()
     {
         if (!Ready) return "";
-        if (UnityEngine.PlayerPrefs.GetString(F2Online.MpAccount.KDevice, "").Length == 0) return "";   // no racer on this phone
+        if (!Mp.HasRacer) return "";   // no racer on this phone
         string n = Mp.Account.Name;
         if (n.Length > 0 || MpScreens.SignedIn) return n;
         var p = F2Online.MpJson.TryParse(UnityEngine.PlayerPrefs.GetString(F2Online.MpAccount.KProfile, ""));
@@ -37,7 +37,7 @@ public static class MpMenu
     static readonly System.Action<bool> countrySent = ok => { };
     public static void CountryChanged()
     {
-        if (!Ready || UnityEngine.PlayerPrefs.GetString(F2Online.MpAccount.KDevice, "").Length == 0) return;   // no racer to tell
+        if (!Ready || !Mp.HasRacer) return;   // no racer to tell
         countryDue = true;
         if (!hooked) { hooked = true; Mp.Account.Changed += CountrySync; }
         CountrySync();

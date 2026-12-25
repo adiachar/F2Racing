@@ -7,7 +7,7 @@ detail, the cars, sky and skyline hidden, the land's edge faded to black) over a
 on every panel shape (a tall lap turned on its side), and packs it as one 2048 px JPEG into
 Assets/Resources/GuideMap/<id>.bytes (GuideMap.cs). Adi, Dec 18: lighter, one picture per circuit (was a tile pyramid).
 
-  python3 Tools/Voice/make_guide_maps.py --build <F2Racing-WebGL.zip> [--tracks monaco,spa] [--workers 2]
+  python3 Tools/Voice/make_guide_maps.py --build <F2Racing-WebGL.zip> [--tracks marina,greenwood] [--workers 2]
   python3 Tools/Voice/make_guide_maps.py --pack-only            # re-pack from the cached renders
 
 File: "GMP4", cx, cz, size (float32: the square's centre and side in view coordinates, m), rot (int32: 1 = turned a
@@ -123,7 +123,7 @@ def main():
     ap.add_argument("--preview", default="", help="also write each full map as a 2048 px JPEG to this folder")
     a = ap.parse_args()
     boxes, pts = lap_data()
-    ids = [t for t in (a.tracks.split(",") if a.tracks else boxes.keys()) if t and t not in ("test", "monaco")]   # (Dec 18: the Test track and Marina are out of the pickers)
+    ids = [t for t in (a.tracks.split(",") if a.tracks else boxes.keys()) if t and t not in ("test", "marina")]   # (Dec 18: the Test track and Marina are out of the pickers)
     plan = {}
     jobs = []
     for cid in ids:

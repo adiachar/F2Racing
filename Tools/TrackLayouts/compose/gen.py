@@ -6,8 +6,8 @@ import compose as C, sitecost as SITE
 import os
 TLIM = int(os.environ.get('TLIM', '1500'))
 MODE = os.environ.get('MODE', 'guided')
-OLD = {'monaco':(80.84,3330,31),'spa':(120.19,7001,23),'monza':(90.80,5791,13),'silverstone':(106.04,5887,19),'suzuka':(104.58,5803,19),'austin':(109.50,5509,21),'budapest':(92.04,4378,17),'catalunya':(88.81,4654,13),'spielberg':(75.98,4316,16),'zandvoort':(84.55,4259,18)}
-WIDTH = {'spa':12,'monza':12,'silverstone':13,'suzuka':12,'austin':13,'budapest':12,'catalunya':12,'spielberg':11,'zandvoort':12}
+OLD = {'marina':(80.84,3330,31),'greenwood':(120.19,7001,23),'parkside':(90.80,5791,13),'airfield':(106.04,5887,19),'thunderhills':(104.58,5803,19),'redhill':(109.50,5509,21),'goldvalley':(92.04,4378,17),'redsun':(88.81,4654,13),'alpinering':(75.98,4316,16),'sanddunes':(84.55,4259,18)}
+WIDTH = {'greenwood':12,'parkside':12,'airfield':13,'thunderhills':12,'redhill':13,'goldvalley':12,'redsun':12,'alpinering':11,'sanddunes':12}
 def old_main(cid):
     sys.path.insert(0, '/home/claude/tl/compose'); import lib
     x, y, k, ds = lib.curvature(*lib.load_old(cid))

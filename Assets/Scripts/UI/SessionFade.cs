@@ -17,7 +17,7 @@ public sealed class SessionFade : MonoBehaviour
     // the loading page (or black) now, dissolving from the third drawn frame on
     public static void Arm(MenuUI loading = null)
     {
-        if (DebugShots.Bake) { if (loading != null) RggLogo.Release(); return; } // bake shots (the guide's top-down maps) capture the first frames: no cover
+        if (DebugShots.Bake) { if (loading != null) GameLogo.Release(); return; } // bake shots (the guide's top-down maps) capture the first frames: no cover
         page = loading;
         if (inst == null)
         {
@@ -29,7 +29,7 @@ public sealed class SessionFade : MonoBehaviour
     }
 
     // shot mode: drop the cover at once (a page screenshot taken right after the shot's own load)
-    public static void Cancel() { if (inst != null && inst.enabled) { inst.enabled = false; if (page != null) RggLogo.Release(); page = null; } }
+    public static void Cancel() { if (inst != null && inst.enabled) { inst.enabled = false; if (page != null) GameLogo.Release(); page = null; } }
 
     void OnGUI()
     {
@@ -42,7 +42,7 @@ public sealed class SessionFade : MonoBehaviour
         }
         float a = t < 0f ? 1f : 1f - Mathf.Clamp01(t / Secs);
         a = a * a * (3f - 2f * a);
-        if (a <= 0.001f) { enabled = false; if (page != null) RggLogo.Release(); page = null; return; } // the logo's big textures (~2.5 MB) go with the page
+        if (a <= 0.001f) { enabled = false; if (page != null) GameLogo.Release(); page = null; return; } // the logo's big textures (~2.5 MB) go with the page
         if (page != null) { page.DrawLoadingCover(a); return; }
         if (black == null) { black = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave }; black.SetPixel(0, 0, Color.black); black.Apply(); }
         var c = GUI.color; GUI.color = new Color(1f, 1f, 1f, a);

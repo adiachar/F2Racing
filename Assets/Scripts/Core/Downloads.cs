@@ -19,7 +19,7 @@ public static class Downloads
 
     public abstract class Item
     {
-        public string title = "", detail = "";   // "MONZA RACE", "TV cameras  ·  HUD on  ·  12:40"
+        public string title = "", detail = "";   // "PARKSIDE RACE", "TV cameras  ·  HUD on  ·  12:40"
         public string kind = "";                  // "VIDEO" today; "BUNDLE", "OUTFIT" later
         public State state = State.Queued;
         public float progress;                    // 0..1
