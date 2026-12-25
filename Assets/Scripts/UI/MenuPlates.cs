@@ -22,7 +22,7 @@ public static class MenuPlates
         if (pr > 0.01f) UiKit.Rect(r, UiKit.A(Color.white, 0.05f * pr));
         float bs = Mathf.Min(UiKit.U(44), r.height - UiKit.U(12)), tx = r.x + bs + UiKit.U(10), tw = r.xMax - UiKit.U(10) - tx;
         UiKit.BadgeIdle(new Rect(r.x + UiKit.U(5), r.center.y - bs * 0.5f, bs, bs), cell, pips, cell >= UiKit.BadgeSr ? 0.6f : 0.25f);
-        UiKit.Text(new Rect(tx, r.center.y - UiKit.U(24), tw, UiKit.U(14)), cap, UiKit.Semi, UiKit.Fit(cap, UiKit.Semi, 8.8f, tw, 6.5f), UiKit.InkSub);
+        UiKit.Text(new Rect(tx, r.center.y - UiKit.U(24), tw, UiKit.U(14)), cap, UiKit.Medium, UiKit.Fit(cap, UiKit.Medium, 8.8f, tw, 6.5f), UiKit.InkSub);
         UiKit.Text(new Rect(tx, r.center.y - UiKit.U(11), tw, UiKit.U(20)), val, UiKit.HeavyItalic, UiKit.Fit(val, UiKit.HeavyItalic, 14f, tw, 9f), UiKit.Fg);
         UiKit.Meter(new Rect(tx, r.center.y + UiKit.U(14), tw, Mathf.Max(2f, Mathf.Round(UiKit.U(3.5f)))), frac * UiKit.EaseOut((since - 0.8f) / 0.9f));
         return tap;
