@@ -33,7 +33,7 @@ import zipfile
 REPO = "adiachar/F2Racing"
 ASSET = "F2Racing-WebGL.zip"
 DEFAULT_SPOTS = "300,850,1450,2500,3920,5150"  # Parkside: straight, the first chicane, the long first right, the first park right, the fast chicane, the long last right
-CHROME = "/usr/bin/google-chrome"
+CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe" if os.name == "nt" else "/usr/bin/google-chrome"  # (missing: Playwright's own Chromium)
 # --preset: spots for features no default run puts in frame (gap list item 26). Sun spots come from the track data
 # (Physics Track tangents, 150 m ahead, nearly straight) against the sun of each time of day in Sky.cs / WorldBuilder.cs:
 # afternoon Euler(38,-35) (glare only, the disc is above the chase frame), evening Euler(13,70) (low: disc,
