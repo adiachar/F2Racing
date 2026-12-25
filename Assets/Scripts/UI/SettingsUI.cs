@@ -257,8 +257,10 @@ public sealed class SettingsUI
                     UiKit.Rect(row, UiKit.A(UiKit.ChipHi, on));
                     UiKit.Rect(new Rect(row.x, row.y, Mathf.Max(2f, Mathf.Round(S(3f))), row.height), UiKit.A(UiKit.Team, on));
                 }
-                float gs = Mathf.Min(S(15), railRow * 0.52f), tx = row.x + S(16) + gs + S(12), tw = row.xMax - S(8) - tx;
-                UiKit.Glyph(new Rect(row.x + S(16), row.center.y - gs * 0.5f, gs, gs), tabGlyph[t], Color.Lerp(UiKit.InkSub, UiKit.Team, on));
+                // (over a paused race the rail is words only: its glyphs would load the icon sheet, 1.3 MB, on a tab whose
+                // rows draw none, ACCOUNT, where main's page loads nothing; from the menu the sheet is the menu's own)
+                float gs = Mathf.Min(S(15), railRow * 0.52f), tx = row.x + S(16) + (inRace ? 0f : gs + S(12)), tw = row.xMax - S(8) - tx;
+                if (!inRace) UiKit.Glyph(new Rect(row.x + S(16), row.center.y - gs * 0.5f, gs, gs), tabGlyph[t], Color.Lerp(UiKit.InkSub, UiKit.Team, on));
                 UiKit.Text(new Rect(tx, row.y, tw, row.height), tabUpper[t], UiKit.HeavyItalic, UiKit.Fit(tabUpper[t], UiKit.HeavyItalic, 11.5f, tw, 8f), Color.Lerp(UiKit.InkSub, UiKit.Fg, on));
             }
             if (tapped && t != tab) { tab = t; resetArmedTab = -1; UiKit.Mark(KeyTabSwitch); }
