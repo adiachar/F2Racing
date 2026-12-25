@@ -247,6 +247,7 @@ public partial class GameManager
     {
         sessionMode = ui.mode;
         if (sessionMode == MenuUI.ModeChampionship && Season.Active && !Season.Over) { mapIdx = Season.CircuitIndex(Season.Data.round); playground = false; } // (LoadMap sets it again)
+        if (CareerMode.Now != null) { CareerEventSession(); return; } // a career event: its circuit, laps and field (CareerSession.cs)
         qualiSession = ui.quali && !playground;
         quali = null;
         if (qualiSession) raceLaps = 0;
@@ -514,6 +515,8 @@ public partial class GameManager
             ui.seasonNext = true;
         }
         ui.resultNote = note;
+        if (CareerMode.Now != null) CareerMode.Finish(dnf ? double.NaN : finish, dnf ? "Retired" : null); // a career race: its stars (XP: CareerXp)
+        CareerXp();
     }
 
     // HUD during qualifying (top left, in the timing tower's place): the session clock and END in the header, then the

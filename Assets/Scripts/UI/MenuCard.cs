@@ -166,6 +166,33 @@ public sealed partial class MenuUI
     const string KeyCard = "card";
     bool cardFromDriver;   // the card page was opened from the Driver page (Back / Done return there), else from Home
     static readonly int lockGlyph = UiKit.GlyphIndex("lockc");
+    internal void ShotCard() { cardFromDriver = true; GoPage(Page.Card); }   // DebugShots menu=card
+    // ---- the profile page (Adi, Dec 25: the Driver page shows who he is; his name, number and country are set here)
+    void DrawProfilePage()
+    {
+        if (countryOpen) { DrawCountryOverlay(); return; }
+        MenuProfile.Load();
+        var f = Masthead(UiKit.NavDriver);
+        float since = UiKit.Since(KeyNav), e0 = ChIn(since, 0);
+        if (since < 1.6f) UiKit.Busy(0.1f);
+        float x0 = f.x0 + U(14), top = f.safe.y, iw = Mathf.Min(U(360), f.w * 0.5f), y = top + U(70) + (1f - e0) * U(12);
+        UiKit.PushAlpha(e0);
+        UiKit.Text(new Rect(x0 - U(1), y, iw, U(28)), "PROFILE", UiKit.HeavyItalic, 22f, UiKit.Fg);
+        y += U(40);
+        float numW = U(120), nameW = iw - numW - U(12);
+        bool locked = NameLocked;
+        UiKit.Kicker(new Rect(x0, y, nameW, U(13)), locked ? "Racing name" : "Name", 8.5f);
+        UiKit.Kicker(new Rect(x0 + nameW + U(12), y, numW, U(13)), "Number", 8.5f);
+        if (locked) LockedName(new Rect(x0, y + U(15), nameW, U(40)));
+        else NameField(new Rect(x0, y + U(15), nameW, U(40)));
+        int num = UiKit.Stepper(new Rect(x0 + nameW + U(12), y + U(15), numW, U(40)), MenuProfile.NumStr, MenuProfile.Num - 1, 99) + 1;
+        if (num != MenuProfile.Num) MenuProfile.SetNum(num);
+        y += U(66);
+        UiKit.Kicker(new Rect(x0, y, iw, U(13)), "Country", 8.5f);
+        CountryField(new Rect(x0, y + U(15), iw, U(40)));
+        UiKit.PopAlpha();
+        if (EarthHome.Square(new Rect(x0, f.bottom - U(38) - U(48), U(44), U(44)), UiKit.IconBack, false)) Back();
+    }
     void DrawCardPage()
     {
         var c = MyCard();
@@ -176,20 +203,15 @@ public sealed partial class MenuUI
         // the card takes the left column from under the masthead to the bottom (Back is the system back and Done)
         float ct = f.head + U(4), ch = f.bottom - U(14) - ct, cw = ch * CardAspect;
         UiKit.PushAlpha(e0);
-        DriverCard(UiKit.Slide(new Rect(x0 + U(6), ct, cw, ch), e0, -24f), c);
+        float cx = x0 + U(14) + U(44) + U(14);   // (right of the back square's place)
+        DriverCard(UiKit.Slide(new Rect(cx, ct, cw, ch), e0, -24f), c);
         UiKit.PopAlpha();
 
         // ---- right: the pickers
         UiKit.PushAlpha(e1);
-        float ix = x0 + cw + U(48), iw = x1 - ix, y = f.top - U(6);
-        UiKit.Kicker(new Rect(ix, y, iw, U(14)), "Your card", UiKit.Team, 8.6f);
-        // narrow (4:3 tablets): no big title, pictures on two rows of five, backgrounds in one row with only their status
-        // emblem under each (the chosen one's name is in the caption)
-        bool narrow = iw < U(400);
-        if (!narrow) UiKit.Text(new Rect(ix, y + U(13), iw, U(30)), "Picture and background", UiKit.HeavyItalic, UiKit.Fit("Picture and background", UiKit.HeavyItalic, 21f, iw, 13f), UiKit.Fg);
-        // pictures: eight made-up portraits and "your photo" (needs the online upload: not yet). A narrow column (4:3)
-        // wraps them onto two rows rather than shrinking them to specks
-        y += narrow ? U(20) : U(52);
+        float ix = cx + cw + U(34), iw = x1 - U(14) - ix, y = f.top - U(6);
+        bool narrow = iw < U(400);   // (4:3 tablets: pictures on two rows of five, backgrounds with only their status emblem)
+        y += U(8);
         UiKit.Kicker(new Rect(ix, y, iw, U(13)), "Picture", 8f);
         float gap = narrow ? U(6) : U(8);
         int pc = narrow ? 5 : CardPictures + 1;
@@ -243,7 +265,7 @@ public sealed partial class MenuUI
             UiKit.Text(new Rect(sx + es + U(3), r.yMax + U(19), tw + U(4), es), sn, UiKit.Heavy, 7f, st == 0 ? UiKit.InkSub : StatusInk(st));
         }
         UiKit.PopAlpha();
-        if (UiKit.Link(new Rect(x1 - U(110), f.actY - U(22), U(110), U(44)), "Done  ›", "", true, 13f, TextAnchor.MiddleRight)) Back();
+        if (EarthHome.Square(new Rect(x0 + U(14), f.bottom - U(38) - U(48), U(44), U(44)), UiKit.IconBack, false)) Back();
     }
 
     // ---- Home's strip of your card (in the driver block, where the ratings were): picture, status emblem, title and level,

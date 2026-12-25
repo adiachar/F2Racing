@@ -28,7 +28,7 @@ using UnityEngine;
 public sealed partial class MenuUI
 {
     // Start = the Home page. Play = the Mode / Circuit / Setup flow (step).
-    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet, Challenges, Card, Downloads, Guide, Skills, Badges }
+    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet, Challenges, Card, Downloads, Guide, Skills, Badges, Profile, Career }
     // Livery: Setup changed Livery.PlayerIndex (GameManager puts it on the car)
     public enum Choice { None, RaceAgain, Replay, Settings, StartRace, Livery }
 
@@ -204,6 +204,9 @@ public sealed partial class MenuUI
         page = Page.Results; reveal = false; // (the post-race sequence, PostRace.cs, hides this page and reopens it with the progress reveal: OpenResults)
     }
 
+    // a career task ended (CareerSession.cs; what it won: CareerMode.LastResult). Home until the career's own page is in
+    public void OpenCareerResult() { career.Open(true); GoPage(Page.Career); }   // (the chapter page shows what it won: CareerScreens.cs)
+
     // ------------------------------------------------------------------ drawing
     internal static float S(float v) => v * Screen.height / 390f;
     static float U(float v) => UiKit.U(v);
@@ -217,7 +220,7 @@ public sealed partial class MenuUI
     int releaseFrame = -1, drawFrame = -10; bool purged = true, escDue, restyleDue;
     int navDir = 1; const int KeyNav = 0x5A20;
 
-    static bool StudioPage(Page p) => p == Page.Start || p == Page.Play || p == Page.Multi || p == Page.Customize || p == Page.Driver || p == Page.Helmet || p == Page.Season || p == Page.Challenges || p == Page.Card || p == Page.Downloads;
+    static bool StudioPage(Page p) => p == Page.Start || p == Page.Play || p == Page.Multi || p == Page.Customize || p == Page.Driver || p == Page.Helmet || p == Page.Season || p == Page.Challenges || p == Page.Card || p == Page.Downloads || p == Page.Profile || p == Page.Career;
     public static bool ShowsStudio(Page p) => StudioPage(p); // (a video saves in the background on these: the race camera is off under them, GameManagerVideo.cs)
     public bool StudioAlive => studio.Alive;
     // the pages the stage (and with it "no circuit drawn behind the menu") is kept under: those that show it, and the
@@ -295,10 +298,11 @@ public sealed partial class MenuUI
                 break;
             case Page.Card: if (cardFromDriver) GoPage(Page.Driver); else GoHome(); break;
             case Page.Start: BackHome(); break;   // (Home: only the Quick race globe has somewhere to go back from)
-            case Page.Driver: case Page.Results: case Page.Challenges: case Page.Downloads: case Page.Skills: GoHome(); break;
+            case Page.Results: if (CareerMode.Now != null) OpenCareerResult(); else GoHome(); break;
+            case Page.Driver: case Page.Challenges: case Page.Downloads: case Page.Skills: case Page.Career: GoHome(); break;
             case Page.Multi: GoPlay(StepMode, -1); break;
             case Page.Customize: if (revisitKit) { PlayerPrefs.Save(); revisitKit = false; GoPage(Page.Driver); } break;
-            case Page.Helmet: case Page.Badges: GoPage(Page.Driver); break;
+            case Page.Helmet: case Page.Badges: case Page.Profile: GoPage(Page.Driver); break;
             case Page.Guide: GoPlay(StepCircuit, -1); break;
             case Page.Season: season.Back(); break; // story cards, contract, full tables, then Home (SeasonUI.cs)
         }
@@ -370,6 +374,8 @@ public sealed partial class MenuUI
             case Page.Start: ch = DrawHome(ref map); break;
             case Page.Play: ch = DrawPlay(ref map, ref cls, ref riv, ref diff, loaded, loadedFor); break;
             case Page.Driver: DrawDriverPage(); break;
+            case Page.Profile: DrawProfilePage(); break;
+            case Page.Career: ch = DrawCareer(); break;
             case Page.Challenges: DrawChallengesPage(); break;
             case Page.Downloads: DrawDownloadsPage(); break;
             case Page.Card: DrawCardPage(); break;
@@ -757,12 +763,13 @@ public sealed partial class MenuUI
         float eb = UiKit.Enter(scr, 9);
         UiKit.PushAlpha(eb);
         Choice ch = Choice.None;
-        string prim = seasonNext ? (Season.Over ? "Standings" : "Next round") : "Race again";
+        bool careerRace = CareerMode.Now != null;   // a career race: on to the chapter page, which shows what it won (CareerScreens.cs)
+        string prim = careerRace ? "Continue" : seasonNext ? (Season.Over ? "Standings" : "Next round") : "Race again";
         float pw = Mathf.Max(U(170), UiKit.BlackButtonWidth(prim));
         var pr = new Rect(x1 - pw, f.actY - U(24), pw, U(48));
-        if (UiKit.BlackButton(pr, prim)) { if (seasonNext) season.Open(); else ch = Choice.RaceAgain; }
+        if (UiKit.BlackButton(pr, prim)) { if (careerRace) OpenCareerResult(); else if (seasonNext) season.Open(); else ch = Choice.RaceAgain; }
         float lx = x0, lw = UiKit.LinkWidth("Menu", "Home") + U(16);
-        if (UiKit.Link(new Rect(lx, f.actY - U(22), lw, U(44)), "Menu", "Home")) GoHome();
+        if (UiKit.Link(new Rect(lx, f.actY - U(22), lw, U(44)), "Menu", "Home")) { if (careerRace) OpenCareerResult(); else GoHome(); }
         lx += lw + U(16);
         if (canReplay)
         {

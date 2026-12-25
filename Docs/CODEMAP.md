@@ -24,10 +24,12 @@ the cars' look: model, LODs, decals and liveries, reflections, mirrors, steering
 - `SkidMarks.cs` (122) dark rubber streaks left on the asphalt when a tyre slides, spins or locks.
 - `SteeringWheel.cs` (773) the player's steering wheel in the cockpit. The wheel is a real F1 wheel model (Resources/Wheel:
 
-## Career/ (8 files, 1,507 lines)
+## Career/ (10 files, 1,900 lines)
 the career: season save, goals, story cards, difficulty, driver progression and rating
 
 - `Career.cs` (166) the career's goals (Season.cs keeps the save; Story.cs tells the story; SeasonUI.cs shows both).
+- `CareerChapters.cs` career mode as data: seasons, chapters, events and their star targets (checked by Tools/CareerCheck).
+- `CareerMode.cs` career mode's rules and progress: stars, what is open, the running event and its result, the save. CareerSession.cs runs the events.
 - `Challenges.cs` daily (3) and weekly (3) challenges seeded by date, progress from MenuProfile.RecordRace, streak with one forgiven day, XP on claim (Menus lane; page: MenuChallenges.cs).
 - `CareerDifficulty.cs` (97) GRID Autosport-style difficulty presets (Settings > ASSISTS "Difficulty", the career hub and the
 - `CareerSession.cs` (104) the career's hooks in the game loop (part of GameManager; the career itself: Season.cs, Career.cs,
@@ -218,6 +220,8 @@ every screen: UiKit, menus, settings, career pages, race HUD and maps
 - `MenuDriver.cs` (389) the Driver page of the front end (MenuUI), and the player's profile (MenuProfile).
 - `MenuHelmet.cs` (135) the Helmet page of the Driver section (MenuUI, Page.Helmet): Auto / Classic / Team / Design, swatches for the colours, a Visor stepper (PlayerHelmet.cs).
 - `EarthHome.cs` the Home page in the Earth look (Adi, Dec 25): the Earth as one shader quad (`Resources/Ui/Earth.shader`, `EarthDay`, `EarthFx`), the next thing to do, the dock, the one coloured block; loaded on Home, released before a session
+- `CareerScreens.cs` the career's chapter page in the Earth look: the chapter, its events as plates, the result just driven (reads `Career/CareerMode.cs`)
+- `MenuPlates.cs` the Driver page's plates in the Earth look (rating with its badge, section with its icon)
 - `MenuHome.cs` (128) the Home page of the front end (MenuUI, Page.Start) in the "Paper" look (UiKit.cs), over the 3D studio
 - `MenuMulti.cs` (69) the Multiplayer hub (Adi, Dec 9): left, "Play multiplayer" (host / join / quick match); right, the events,
 - `MenuRanked.cs` the ranked tiers' words: `RankText` (names, divisions, the level Ranked opens at) for the menu and the Multiplayer page, and MenuUI's rank strings for the Badges page and the driver card (reads MpRank only).

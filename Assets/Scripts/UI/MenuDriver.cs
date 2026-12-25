@@ -307,91 +307,87 @@ public sealed partial class MenuUI
     }
 
     // ================================================================== driver
+    // (Dec 25, Adi: the Earth menu's family) the driver stands in the middle, big, and turns on a drag. Left: the name
+    // in big type, the level with its line, the two ratings as plates with their badges (a tap: the Badges page).
+    // Right: his sections as plates (card, helmet, wardrobe, badges). Bottom: back in its fixed place and the career
+    // numbers, two under each column. The name, number and country are edited on the Profile page (MenuCard.cs).
     void DrawDriverPage()
     {
-        if (countryOpen) { DrawCountryOverlay(); return; }
         MenuProfile.Load();
+        DriverStrings();
+        string carKick = MenuPlates.CarKick(MenuProfile.Num, num2);
         // no page fill: the studio camera clears to the page colour and the driver stands in the middle
         var f = Masthead(UiKit.NavDriver);
-        float y0 = f.safe.y, x0 = f.x0, x1 = f.x1, W = f.w;
+        float since = UiKit.Since(KeyNav);
+        if (since < 2.6f) UiKit.Busy(0.1f);
+        float top = f.safe.y, x0 = f.x0 + U(14), x1 = f.x1 - U(14), W = x1 - x0;
+        float bh = U(52), by = f.bottom - U(38) - bh, sq = U(44), gap = U(8);
+        float lw = Mathf.Min(U(270), W * 0.31f), PW = Mathf.Min(U(236), W * 0.28f);
+        studio.Spin(new Rect(x0 + lw + U(8), f.head + U(4), W - lw - PW - U(16), by - U(8) - f.head));
+        studio.DriverFx = 0.5f * (x0 + lw + x1 - PW) / Mathf.Max(1f, Screen.width);   // in the middle of the open space
 
-        // ---- left: the driver block (as Home)
-        float lw = Mathf.Min(U(262), W * 0.32f);
-        float e0 = UiKit.Enter(KeyDriver, 0, 0.05f, 0.45f);
+        // ---- left: who he is
+        float e0 = ChIn(since, 0);
         UiKit.PushAlpha(e0);
-        var block = UiKit.Slide(new Rect(x0, y0 + U(62), lw, U(196)), e0, -10f);
-        DriverBlock(block, y0, false);
+        float y = top + U(70) + (1f - e0) * U(12);
+        UiKit.Text(new Rect(x0, y, lw, U(16)), carKick, UiKit.Semi, 11.5f, UiKit.InkSub);
+        string nm = UiKit.Upper(MenuProfile.Name);
+        UiKit.Text(new Rect(x0 - U(2), y + U(18), lw + U(4), U(50)), nm, UiKit.HeavyItalic, UiKit.Fit(nm, UiKit.HeavyItalic, 40f, lw, 16f), UiKit.Fg);
         UiKit.PopAlpha();
-
-        // ---- right: the profile
-        float PW = Mathf.Clamp(W * 0.36f, U(250), U(320));
-        float ep = UiKit.Enter(KeyDriver, 1, 0.04f, 0.45f);
-        UiKit.PushAlpha(ep);
-        var col = UiKit.Slide(new Rect(x1 - PW, f.top - U(8), PW, f.foot - U(10) - f.top), ep, 16f);
-        float ix = col.x, iw = col.width, y = col.y;
-        studio.Spin(new Rect(block.xMax + U(8), f.head + U(4), ix - U(16) - block.xMax, f.foot - U(4) - f.head - U(4)));
-        // the driver in the middle of the open space (Adi, Dec 13): between where the block's text ends (as Home) and the
-        // profile column, from the resting rects so the intro slide does not move him
-        studio.DriverFx = 0.5f * (x0 + U(3) + lw * 0.71f + x1 - PW) / Mathf.Max(1f, Screen.width);
-
-        // name and number on one row, country under them (every ‹ › is a 44-unit target)
-        float numW = Mathf.Min(U(130), iw * 0.42f), nameW = iw - numW - U(14);
-        bool locked = NameLocked;
-        UiKit.Kicker(new Rect(ix, y, nameW, U(13)), locked ? "Racing name" : "Name", 8.5f);
-        UiKit.Kicker(new Rect(ix + nameW + U(14), y, numW, U(13)), "Number", 8.5f);
-        if (locked) LockedName(new Rect(ix, y + U(15), nameW, U(40)));
-        else NameField(new Rect(ix, y + U(15), nameW, U(40)));
-        int num = UiKit.Stepper(new Rect(ix + nameW + U(14), y + U(15), numW, U(40)), MenuProfile.NumStr, MenuProfile.Num - 1, 99) + 1;
-        if (num != MenuProfile.Num) MenuProfile.SetNum(num);
-        y += U(64);
-        UiKit.Kicker(new Rect(ix, y, iw, U(13)), "Country", 8.5f);
-        CountryField(new Rect(ix, y + U(15), iw, U(40)));
-        y += U(66);
-
-        // level and XP (a blue line)
-        UiKit.Text(new Rect(ix, y, iw * 0.5f, U(20)), levelUp, UiKit.HeavyItalic, 15f, UiKit.Fg);
-        UiKit.Text(new Rect(ix, y, iw, U(20)), MenuProfile.XpStr, UiKit.Medium, 10.5f, UiKit.InkSub, TextAnchor.MiddleRight);
-        UiKit.Meter(new Rect(ix, y + U(24), iw, Mathf.Max(2f, Mathf.Round(U(3f)))), MenuProfile.XpFrac);
-        y += U(40);
-
-        // the two ratings side by side: its badge, the caption, the value and how far through the grade (DR in points, SR in score)
-        float half = (iw - U(16)) * 0.5f;
-        // (Adi, Dec 19) a tap on either rating, or on "All badges" under them, opens the Badges page (MenuBadges.cs)
-        bool badges = RatingRow(ix, y, half, RankLabel(), MenuProfile.DrStr, UiKit.BadgeDr + MenuProfile.DrGrade, DrPips(), MenuProfile.DrFrac);
-        badges |= RatingRow(ix + half + U(16), y, half, "Safety rating", MenuProfile.SrStr, SrCell(), SafetyPips(), MenuProfile.SrFrac);
-        badges |= UiKit.Link(new Rect(ix, y + U(50), U(110), U(26)), "All badges  \u203a", null, true, 9.5f);
-        if (badges) GoPage(Page.Badges);
+        float e1 = ChIn(since, 1);
+        UiKit.PushAlpha(e1);
+        y = top + U(146) + (1f - e1) * U(12);
+        UiKit.Text(new Rect(x0, y, lw * 0.5f, U(20)), levelUp, UiKit.HeavyItalic, 14f, UiKit.Fg);
+        UiKit.Text(new Rect(x0, y + U(2), lw, U(18)), MenuProfile.XpStr, UiKit.Semi, 9.6f, UiKit.InkSub, TextAnchor.MiddleRight);
+        UiKit.Meter(new Rect(x0, y + U(24), lw, Mathf.Max(2f, Mathf.Round(U(4f)))), MenuProfile.XpFrac * UiKit.EaseOut((since - 0.6f) / 0.9f), CardGold);
         UiKit.PopAlpha();
-
-        // the helmet page (MenuHelmet.cs)
-        if (UiKit.Link(new Rect(x0, y0 + U(250), lw * 0.5f, U(44)), "Helmet", "Designs and colours \u203a")) GoPage(Page.Helmet);
-        // the driver card's picture and background (MenuCard.cs; Back returns here)
-        if (UiKit.Link(new Rect(x0 + lw * 0.5f + U(8), y0 + U(250), lw * 0.5f, U(44)), "Card", "Picture, background \u203a")) { cardFromDriver = true; GoPage(Page.Card); }
-
-        if (UiKit.Link(new Rect(x0, y0 + U(197), lw, U(44)), "Wardrobe", "Suit, gloves and boots ›"))
+        float half = (lw - gap) * 0.5f, ry = top + U(186), rh = Mathf.Min(U(66), by - U(12) - ry);
+        bool badges = false;
+        for (int i = 0; i < 2; i++)
         {
-            revisitKit = true; custCat = CatGloves; custCatT = Time.unscaledTime; GoPage(Page.Customize);
+            float er = ChIn(since, 2 + i);
+            UiKit.PushAlpha(er);
+            var rr = UiKit.Rise(new Rect(x0 + i * (half + gap), ry, half, rh), er, 14f);
+            badges |= i == 0 ? MenuPlates.Rating(rr, "Driver rating", RankLabel(), UiKit.BadgeDr + MenuProfile.DrGrade, DrPips(), MenuProfile.DrFrac, since)
+                             : MenuPlates.Rating(rr, "Safety rating", MenuProfile.Safety, SrCell(), SafetyPips(), MenuProfile.SrFrac, since);
+            UiKit.PopAlpha();
         }
-        // ---- the action row: Back, and the career stats on the right
-        if (UiKit.Link(new Rect(x0, f.actY - U(22), U(96), U(44)), "\u2039  Back", "Home")) Back();
-        float sx = x1;
-        sx = StatLeft(sx, f.actY, "Poles", MenuProfile.PolesStr);
-        sx = StatLeft(sx, f.actY, "Podiums", MenuProfile.PodiumsStr);
-        sx = StatLeft(sx, f.actY, "Wins", MenuProfile.WinsStr);
-        StatLeft(sx, f.actY, "Races", MenuProfile.RacesStr);
-    }
+        if (badges) GoPage(Page.Badges);
 
-    // one rating on the Driver page: a big badge, then the caption, the value and the bar to the next grade
-    static bool RatingRow(float x, float y, float w, string cap, string val, int cell, int pips, float frac)
-    {
-        bool tap = UiKit.Press(new Rect(x - U(4), y - U(4), w + U(8), U(52)), true, out float pr);
-        float bs = U(50), tx = x + bs + U(6), tw = w - bs - U(6);
-        UiKit.BadgeIdle(new Rect(x - U(3), y - U(2), bs, bs), cell, pips, cell >= UiKit.BadgeSr ? 0.6f : 0.25f);
-        UiKit.Kicker(new Rect(tx, y + U(2), tw, U(13)), cap, UiKit.Fit(UiKit.Caps(cap), UiKit.Heavy, 8.5f, tw, 6.5f));
-        UiKit.Text(new Rect(tx, y + U(14), tw, U(22)), val, UiKit.HeavyItalic, 15f, UiKit.Fg);
-        UiKit.Meter(new Rect(tx, y + U(40), tw, Mathf.Max(2f, Mathf.Round(U(3f)))), frac);
-        if (pr > 0f) UiKit.Slant(new Rect(x - U(4), y - U(4), w + U(8), U(52)), UiKit.PaperTint);
-        return tap;
+        // ---- right: his sections
+        float sgap = U(6), sh = Mathf.Min(U(44), (by - U(10) - (top + U(70)) - 4f * sgap) / 5f);
+        for (int i = 0; i < 5; i++)
+        {
+            float es = ChIn(since, 2 + i);
+            UiKit.PushAlpha(es);
+            bool hit = MenuPlates.Section(UiKit.Rise(new Rect(x1 - PW, top + U(70) + i * (sh + sgap), PW, sh), es, 14f), MenuPlates.SecGlyph[i], MenuPlates.SecTitle[i], MenuPlates.SecSub[i]);
+            UiKit.PopAlpha();
+            if (!hit) continue;
+            if (i == 0) GoPage(Page.Profile);
+            else if (i == 1) { cardFromDriver = true; GoPage(Page.Card); }
+            else if (i == 2) GoPage(Page.Helmet);
+            else if (i == 3) { revisitKit = true; custCat = CatGloves; custCatT = Time.unscaledTime; GoPage(Page.Customize); }
+            else GoPage(Page.Badges);
+        }
+
+        // ---- bottom: back in its fixed place, the career numbers on one bar
+        float eb = ChIn(since, 5);
+        UiKit.PushAlpha(eb);
+        if (EarthHome.Square(new Rect(x0, by + (bh - sq) * 0.5f, sq, sq), UiKit.IconBack)) Back();
+        // (no bar under him: two numbers under each column, so he stands whole in the middle)
+        if (Event.current.type == EventType.Repaint)
+        {
+            float lx = x0 + sq + U(16), lcw = (lw - sq - U(16)) * 0.5f, rcw = PW * 0.5f, ry2 = by + (1f - eb) * U(16);
+            for (int i = 0; i < 4; i++)
+            {
+                float cx = i < 2 ? lx + i * lcw : x1 - PW + (i - 2) * rcw, cw = i < 2 ? lcw : rcw;
+                string v = i == 0 ? MenuProfile.RacesStr : i == 1 ? MenuProfile.WinsStr : i == 2 ? MenuProfile.PodiumsStr : MenuProfile.PolesStr;
+                float vw = UiKit.Width(v, UiKit.HeavyItalic, 20f);
+                UiKit.Text(new Rect(cx, ry2, vw + U(6), bh), v, UiKit.HeavyItalic, 20f, UiKit.Fg);
+                UiKit.Text(new Rect(cx + vw + U(8), ry2 + U(2), cw - vw - U(10), bh), MenuPlates.StatCap[i], UiKit.Semi, 10f, UiKit.InkSub);
+            }
+        }
+        UiKit.PopAlpha();
     }
 
     // shot mode (DebugShots.cs menu=home|driver): open a menu page
@@ -416,13 +412,6 @@ public sealed partial class MenuUI
     internal void ShotLoading(int m, bool qualifying) { mode = Mathf.Clamp(m, 0, ModeNames.Length - 1); BeginLoading(false, qualifying); shotHoldLoad = true; }
 
     // a career number (caption over a big italic value) placed to the left of x, centred on y; returns the next x
-    static float StatLeft(float x, float y, string caption, string value)
-    {
-        float w = Mathf.Max(U(48), UiKit.DatumWidth(caption, value, 20f));
-        UiKit.Datum(new Rect(x - w, y - U(20), w, U(40)), caption, value, UiKit.Fg, 20f, TextAnchor.MiddleRight);
-        return x - w - U(26);
-    }
-
     // the name: an IMGUI text field (the on-screen keyboard opens on a phone) on a grey slanted plate (white with a red
     // frame while typing)
     void NameField(Rect r, string hint = "Driver")
