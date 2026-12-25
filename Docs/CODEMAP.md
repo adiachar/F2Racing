@@ -119,7 +119,7 @@ multiplayer: the online account, rooms and their screens (Docs/MULTIPLAYER.md). 
 - `UI/MpScreens.cs` (168) the multiplayer screens' entry points for the menus (OpenHub, OpenSignIn, LinkGoogle...) and MpUiHost, which draws the open screen over the menus (switched off when none is open).
 - `UI/MpUi.cs` (173) small drawing pieces shared by the multiplayer screens: page, slanted text field, ping meter, country tag, ready dot, avatar, the room chat panel.
 - `UI/MpUiAccount.cs` (97) "Your account" (Google Play's rule for apps with online accounts: a player can delete the account
-- `UI/MpUiHub.cs` (194) the Play multiplayer page: the hero (live count, QUICK MATCH, join / host, friends, join by code) and the locked events.
+- `UI/MpUiHub.cs` the Multiplayer page in the Earth menu's look: the title with the live count, the rank as its badge with the points and the bar (MpRank), friends online, and the bottom row: back square, the dock (join a room / host a room / join by code), QUICK MATCH. The player chip and Players on top.
 - `UI/MpUiPlayers.cs` (390) the Players page (search, online now, friends and requests, your Player ID, appear offline) and the driver card popup (MenuUI.DriverCard; invite, add friend, copy ID); its rows are also the room's invite list.
 - `UI/MpUiRooms.cs` (510) the room list, host a room, the room (grid, ready, ghost, chat), its invite sheet (code, friends, search) and the result back in the room.
 - `UI/MpUiSignIn.cs` (239) "Race real drivers" (Google or guest sign-in) and "Pick your racing name" (live check, ideas), with the racer card.
@@ -207,7 +207,7 @@ the circuits as DATA (pure C#, namespace FormulaSim; uses Physics, nothing uses 
 every screen: UiKit, menus, settings, career pages, race HUD and maps
 
 - `MenuCard.cs` the driver card (Menus lane): MenuUI.DriverCard(rect, DriverCardInfo) for every player (lobby / results fill it from the server card), the player's own MyCard(), the card page (Page.Card: picture and background pickers) and Home's card strip; art Resources/Ui/UiCard.png (Tools/UiIcons/build_card.py).
-- `MenuDownloads.cs` (117) the Downloads page (Page.Downloads; the round button left of the masthead's nav, UiKit.DownloadsNav: a bar while one saves, a count, a green dot when done): each download's status, bar, Pause / Resume / Cancel, Clear finished.
+- `MenuDownloads.cs` the Downloads page (Page.Downloads; the round button left of the masthead's nav, UiKit.DownloadsNav), in the Earth menu's look: one plate of rows, each download's status and bar, Pause / Resume / Cancel (two taps), remove; the bottom plate with Clear finished. Type: HeavyItalic, Heavy, Body only (a new face costs 1 MB). Shots: menu=downloads rows=N.
 - `MenuChallenges.cs` the Challenges page (Page.Challenges, its own nav tab) and Home's Today chip (Challenges.cs).
 - `MenuCountry.cs` (135) the country picker (Adi, Dec 9): one field showing the flag and the name; a tap opens a full-page search with
 - `MenuCredits.cs` (43) the licence credits as a splash before Home (Adi, Dec 6: "show it like a loading page before moving into
@@ -224,7 +224,7 @@ every screen: UiKit, menus, settings, career pages, race HUD and maps
 - `MenuPlates.cs` the Driver page's plates in the Earth look (rating with its badge, section with its icon)
 - `MenuHome.cs` (128) the Home page of the front end (MenuUI, Page.Start) in the "Paper" look (UiKit.cs), over the 3D studio
 - `MenuMulti.cs` (69) the Multiplayer hub (Adi, Dec 9): left, "Play multiplayer" (host / join / quick match); right, the events,
-- `MenuRanked.cs` Home's Ranked card (reads MpRank only; the button opens MpMenu.OpenRanked) and the track line above RACE.
+- `MenuRanked.cs` the ranked tiers' words: `RankText` (names, divisions, the level Ranked opens at) for the menu and the Multiplayer page, and MenuUI's rank strings for the Badges page and the driver card (reads MpRank only).
 - `MenuPlay.cs` (419) the Play flow of the front end (MenuUI, Page.Play) in the "Paper" look (UiKit.cs): one screen per
 - `MenuPractice.cs` (76) the Play flow's Practice mode (MenuPlay.cs): the circuit's lap records for the chosen car
 - `MenuProgress.cs` (436) the driver's progress on the results page (MenuUI.DrawResults, right of the timing table, past a
@@ -238,7 +238,7 @@ every screen: UiKit, menus, settings, career pages, race HUD and maps
 - `RaceHud.cs` (1285) the in-race HUD, in the style of the 2025/26 F1 TV graphics and a modern onboard dash. Another part of
 - `Radar.cs` (312) the HUD maps: the proximity radar (middle of the screen, only while a car is near) and the full-circuit map under the race card
 - `SeasonUI.cs` (866) the career pages and the qualifying results, drawn with IMGUI through MenuUI in the "Paper" look
-- `SettingsUI.cs` (391) the tabbed settings screen, drawn with IMGUI from GameManager.OnGUI (in a race = paused, and
+- `SettingsUI.cs` the settings screen in the Earth menu's look (a rail of sections on the left, the chosen section's rows in one plate on the right), drawn with IMGUI from GameManager.OnGUI (in a race = paused with RESUME, and from the menu with the back square). Type: Heavy, Body, HeavyItalic only, glyphs from the first sheet only (a new face costs 1 MB, UiIcons2 0.35 MB).
 - `UiKit.cs` (593) the shared drawing kit of every screen, drawn with IMGUI. Two looks, one kit:
 
 ## World/ (48 files, 22,208 lines)
