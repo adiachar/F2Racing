@@ -71,12 +71,13 @@ public sealed class EarthHome
     float In(int n) => UiKit.EaseOut((Time.unscaledTime - t0 - 0.09f * n - 0.05f) / 0.95f);
 
     // the Earth: centre and radius in pixels
-    void Globe(Vector2 c, float radius, float alpha, bool rich)
+    void Globe(Vector2 c, float radius, float alpha, bool rich, bool touch = true, float clipTop = 0f)
     {
         var ev = Event.current;
         float now = Time.unscaledTime;
         var hit = new Rect(c.x - radius, c.y - radius, radius * 2f, radius * 2f);
-        if (ev.type == EventType.MouseDown && ev.button == 0 && GUIUtility.hotControl == 0 && (ev.mousePosition - c).sqrMagnitude < radius * radius) drag = true;
+        if (!touch) drag = false;
+        else if (ev.type == EventType.MouseDown && ev.button == 0 && GUIUtility.hotControl == 0 && (ev.mousePosition - c).sqrMagnitude < radius * radius) drag = true;
         else if (ev.rawType == EventType.MouseUp) drag = false;
         else if (ev.type == EventType.MouseDrag && drag) { yaw -= ev.delta.x * 90f / Mathf.Max(1f, radius); UiKit.Busy(0.3f); }
         if (ev.type != EventType.Repaint) return;
@@ -103,8 +104,11 @@ public sealed class EarthHome
         mat.SetFloat(Px, radius);
         mat.SetFloat(AlphaId, alpha * GUI.color.a);
         mat.SetFloat(Drift, now * 0.0012f);
-        float q = radius * Pad;
-        Graphics.DrawTexture(new Rect(c.x - q, c.y - q, q * 2f, q * 2f), day, mat);
+        // only the part of the quad that is on the screen (and under clipTop) is drawn: a big globe costs what is seen of it
+        float q = radius * Pad, inv = 0.5f / q;
+        float xa = Mathf.Max(c.x - q, 0f), xb = Mathf.Min(c.x + q, Screen.width), ya = Mathf.Max(c.y - q, clipTop), yb = Mathf.Min(c.y + q, Screen.height);
+        if (xb <= xa || yb <= ya) return;
+        Graphics.DrawTexture(new Rect(xa, ya, xb - xa, yb - ya), day, new Rect((xa - c.x + q) * inv, (c.y + q - yb) * inv, (xb - xa) * inv, (yb - ya) * inv), 0, 0, 0, 0, mat);
     }
 
     // a dock cell: the icon in a tinted square, the title in italic capitals, a quiet line under it; a line in the team
@@ -137,8 +141,49 @@ public sealed class EarthHome
         return n.z > 0.14f;
     }
 
+    // ---- the Earth behind another page of the family (Challenges): a quiet horizon along the bottom. Coming from Home
+    // it glides there from Home's place, slowly; from any other page it fades in where it rests. since: seconds the
+    // page has been open. Only the band that is seen is drawn (Globe's clip).
+    float backT = -9f; bool backCold;
+    public void Backdrop(UiKit.Frame f, float since, bool rich)
+    {
+        float now = Time.unscaledTime;
+        if (Event.current.type == EventType.Repaint)
+        {
+            if (now - backT > 0.3f) backCold = lastT < 0f || now - lastT > 0.3f;   // this visit's first frame: was the Earth on screen just now?
+            backT = now;
+        }
+        float U1 = UiKit.U(1), x0 = f.x0 + 14f * U1, w = f.x1 - f.x0 - 28f * U1, top = f.safe.y, h = f.safe.height;
+        float k = backCold ? 1f : UiKit.EaseInOut(since / 1.5f), a = backCold ? UiKit.EaseOut(since / 0.9f) : 1f;
+        float r0 = Mathf.Min(h * 0.36f, w * 0.22f), r1 = h * 1.7f;
+        var c = Vector2.Lerp(new Vector2(x0 + w * 0.70f, top + h * 0.525f), new Vector2(x0 + w * 0.42f, top + h * 0.67f + r1), k);
+        float r = Mathf.Lerp(r0, r1, k);
+        if (since < 1.6f) UiKit.Busy(0.1f);
+        Globe(c, r, a * Mathf.Lerp(1f, 0.62f, k), rich, false, k >= 1f ? c.y - r * 1.12f : 0f);
+    }
+
+    // the one coloured block of a page (RACE, SELECT, RACE NOW): the team colour, italic capitals. True when tapped.
+    public static bool Block(Rect r, string label)
+    {
+        bool hit = UiKit.Press(r, true, out float p);
+        if (Event.current.type == EventType.Repaint)
+        {
+            UiKit.Rect(UiKit.Scale(r, 1f - 0.03f * p), Color.Lerp(UiKit.Team, UiKit.PressedOf(UiKit.Team), p));
+            UiKit.Text(r, label, UiKit.HeavyItalic, UiKit.Fit(label, UiKit.HeavyItalic, 18f, r.width - UiKit.U(20), 11f), UiKit.OnColor(UiKit.Team), TextAnchor.MiddleCenter);
+        }
+        return hit;
+    }
+
+    // a plate of the dock's surface (cards, bars): the fill and the light hairline along its top
+    public static void Plate(Rect r)
+    {
+        if (Event.current.type != EventType.Repaint) return;
+        UiKit.Rect(r, Dock);
+        UiKit.Rect(new Rect(r.x, r.y, r.width, UiKit.HairPx), UiKit.A(Color.white, 0.12f));
+    }
+
     // a square button with an icon (back, previous, next): the dock's surface. True when tapped.
-    static bool Square(Rect r, int icon)
+    public static bool Square(Rect r, int icon)
     {
         bool hit = UiKit.Press(r, true, out float p);
         if (Event.current.type == EventType.Repaint)
