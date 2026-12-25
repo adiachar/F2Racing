@@ -34,6 +34,7 @@ public static class PlayerThrottle
     // turns 20 % of the time before, 2 % now; 0 spins before, 1 now.
     public static float Easy(float u, double alphaR, double alphaF)
     {
+        if (double.IsNaN(alphaR) || double.IsNaN(alphaF)) return u; // Math.Sign throws on NaN
         double over = (Math.Abs(alphaR) - Math.Max(0, alphaF * Math.Sign(alphaR))) * (180.0 / Math.PI);
         return u * (float)Math.Clamp(1 - over / 1.5, 0.15, 1);
     }

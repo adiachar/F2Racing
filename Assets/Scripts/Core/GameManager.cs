@@ -548,7 +548,7 @@ public partial class GameManager : MonoBehaviour
                 else if (BrakeRect.Contains(p)) brakeFinger = t.fingerId;
             }
             if (t.fingerId == gasFinger) { if (!ended) { gasT = gasMode == 1 ? 1f : PedalAmount(GasDraw, p); gasSeen = true; } continue; }
-            if (t.fingerId == brakeFinger) { if (!ended) { brkT = brakeMode == 1 ? 1f : PedalAmount(BrakeDraw, p, 1.5f); brakeSeen = true; } continue; }
+            if (t.fingerId == brakeFinger) { if (!ended) { brkT = BrakeSimple ? 1f : PedalAmount(BrakeDraw, p, 1.5f); brakeSeen = true; } continue; }
             if (arrowSteer && ArrowTouch(t.fingerId, p, t.phase == TouchPhase.Began, ended)) { arrowSeen |= ArrowSlot(t.fingerId); continue; } // GameManagerArrows.cs
             if (!tilt && !arrowSteer && (wheelSteer ? WheelZone(t.fingerId, p) : p.x < Screen.width * 0.42f && p.y > S(60)))
             {

@@ -108,8 +108,9 @@ public static class MpSettingsSync
             else sb.Append(Prefs.GetInt(Keys[i]).ToString(CultureInfo.InvariantCulture));
         }
         // a slider pedal in here was chosen after everyone moved to press = full (settings v9, Dec 22): say so (see Apply).
-        // Only with a slider pedal, so every other phone's copy and its hash stay as they were
-        if (Prefs.GetInt("gasMode", 1) == 0 || Prefs.GetInt("brakeMode", 1) == 0) sb.Append(",\"").Append(PedalMark).Append("\":9");
+        // Only with a pedal the player chose, so every other phone's copy and its hash stay as they were.
+        // 10 (Dec 25): a simple brake in here was chosen too (the default is Auto, 2)
+        if (Prefs.GetInt("gasMode", 1) == 0 || Prefs.GetInt("brakeMode", 2) != 2) sb.Append(",\"").Append(PedalMark).Append("\":10");
         return sb.Append('}').ToString();
     }
 
@@ -125,7 +126,9 @@ public static class MpSettingsSync
             else Prefs.SetInt(Keys[i], (int)System.Math.Round(d));
         }
         // a copy from before Dec 22 still holds the old slider pedals: a sign-in on a new phone must not bring them back
-        if (!v.ContainsKey(PedalMark)) { Prefs.SetInt("gasMode", 1); Prefs.SetInt("brakeMode", 1); }
+        double mark = v.TryGetValue(PedalMark, out object pm) && pm is double pd ? pd : 0;
+        if (mark < 9) { Prefs.SetInt("gasMode", 1); Prefs.SetInt("brakeMode", 2); }
+        else if (mark < 10 && Prefs.GetInt("brakeMode", 2) == 1) Prefs.SetInt("brakeMode", 2); // the old default, not a choice
         Prefs.Save();
         gm.ReloadAccountSettings();
         return true;

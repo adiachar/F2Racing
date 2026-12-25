@@ -19,7 +19,10 @@ public partial class GameManager
     const float SteerRate = 30; // steering speed is always the fastest (33 ms); no setting
     float steerGainPct = 90, steerCurve = 1, steerLockPct = 100, steerRate = SteerRate, steerRet = 18;
     float tiltDz = 0, tiltRange = 35;                    // degrees (dead zone 0 by default: Adi, Dec 18)
-    int gasMode = 1, brakeMode = 1;                      // 0 analog slider (height on the pedal), 1 simple on/off: the default for beginners (Adi, Dec 18)
+    // 0 analog slider (height on the pedal), 1 simple on/off: the default for beginners (Adi, Dec 18). The brake's default is
+    // 2, Auto: simple with ABS on, analog with it off (Adi, Dec 25: a full press locks the fronts without ABS)
+    int gasMode = 1, brakeMode = 2;
+    bool BrakeSimple => brakeMode == 1 || (brakeMode == 2 && absOn);
     float brakeGainPct = 100, brakeCurve = 1;
     // assists
     int steerAssist = 2, brakeAssist = 2;                // 0 off, 1 low, 2 high (both High for a new player, with TC High: easy driving, Adi Dec 18)
@@ -81,16 +84,20 @@ public partial class GameManager
     }
 
     // ---- new defaults, applied ONCE to existing players (Nov 28): everything else they set is kept
-    const int SettingsVer = 9;
+    const int SettingsVer = 10;
     void MigrateSettings()
     {
         int ver = Prefs.GetInt("setVer", 0);
         if (ver >= SettingsVer) return;
         Prefs.SetInt("setVer", SettingsVer);
+        // v10 (Dec 25, Adi: "when the ABS is off, analog should be the default"): a simple brake pedal becomes Auto once (v9
+        // had written it for everyone, so it says nothing about a choice); an analog one was chosen since v9 and stays
+        if (Prefs.GetInt("brakeMode", 1) == 1) Prefs.SetInt("brakeMode", 2);
+        if (ver >= 9) return;
         // v9 (Dec 22, Adi: "by default, the gas and the brakes should be non slidables"): press = full has been the new player's
         // default since Dec 18, but every older save still held the slider (saved with the rest, chosen or not): everyone
         // moves to press = full once; Analog stays in Settings > Controls.
-        Prefs.SetInt("gasMode", 1); Prefs.SetInt("brakeMode", 1);
+        Prefs.SetInt("gasMode", 1); Prefs.SetInt("brakeMode", 2);
         if (ver >= 8) return;
         // v8 (Dec 18, Adi: "I want the steering at speed to be off by default", "the tilt dead zone to be 0 by default"):
         // everyone moves to Off (full lock always) and a tilt dead zone of 0; Quick / Normal and the slider stay in Settings. (v7, Dec 10: everyone to Quick, Calm / Match grip gone.) Every older step below
@@ -152,7 +159,7 @@ public partial class GameManager
         steerRate = SteerRate; steerRet = LoadF("steerRet", 18, 4, 30);
         tiltDz = LoadOld("tiltDzF", "tiltDz", OldDeadZones, 0, 0, 3); tiltRange = LoadOld("tiltRangeF", "tiltRange", OldTiltRanges, 2, 10, 45);
         tiltRealtime = Prefs.GetInt("tiltRT", 1) == 1; // Real-time tilt response by default
-        gasMode = LoadI("gasMode", 1, 1); brakeMode = LoadI("brakeMode", 1, 1); // saved choices stay
+        gasMode = LoadI("gasMode", 1, 1); brakeMode = LoadI("brakeMode", 2, 2); // saved choices stay
         brakeGainPct = LoadF("brakeGain", 100, 50, 150); brakeCurve = LoadF("brakeCurve", 1, 0.5f, 2.5f);
         steerAssist = LoadI("steerAssist", 2, 2); brakeAssist = LoadI("brakeAssist", 2, 2);
         aeroBal = LoadOld("balF", "bal", OldBalances, 0, 44, 54); brakeBiasPct = LoadOld("brakeBiasF", "brakeBias", OldBiases, 2, 50, 65);
@@ -354,7 +361,7 @@ public partial class GameManager
     {
         assistVt = double.MaxValue;
         if (brakeAssist == 0 || playground || car == null || car.reverse || line == null || line.speed == null || track == null || idx < 0 || line.N != track.N) return 0;
-        if (GridStart && raceTime < Countdown) return 0;
+        if (GridStart && raceTime < Countdown && form == null) return 0; // held on the grid; on the formation lap the player drives (Adi, Dec 25)
         double v = car.vx; if (v < 8) return 0;
         int ahead = (int)(v * 0.3 / track.ds);
         double vt = double.MaxValue;
@@ -425,7 +432,7 @@ public partial class GameManager
         con.Choice("Tilt smoothing", "Steadies a shaky hand. More smoothing = a little more delay.", SmoothNames, 1, () => smoothIdx, v => smoothIdx = v)
             .LockedWhen(() => !tilt ? "Used with tilt steering only." : tiltRealtime ? "Used with the Smooth tilt response only." : null);
         con.Choice("Throttle pedal", "Simple: press for full throttle, let go for none. Analog (advanced): slide up the pedal for more throttle.", pedal, 1, () => gasMode, v => gasMode = v);
-        con.Choice("Brake pedal", "Simple: press for full braking, let go for none. Analog (advanced): slide up the pedal to brake harder.", pedal, 1, () => brakeMode, v => brakeMode = v);
+        con.Choice("Brake pedal", "Simple: press for full braking. Analog: slide up the pedal to brake harder. Auto: simple with ABS on, analog with ABS off.", new[] { "Analog", "Simple", "Auto" }, 2, () => brakeMode, v => brakeMode = v);
         con.Slider("Brake sensitivity", "Braking for the same press. Below 100% a full press brakes less.", 50, 150, 5, 100, () => brakeGainPct, v => brakeGainPct = v, Pct);
         con.Slider("Brake curve", "1.0 is linear. Higher = gentler at the start of the pedal.", 0.5f, 2.5f, 0.05f, 1f, () => brakeCurve, v => brakeCurve = v, v => v.ToString("0.00"));
 
