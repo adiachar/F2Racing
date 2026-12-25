@@ -24,8 +24,9 @@ public sealed partial class MenuUI
     int homeKey = int.MinValue; string homeNext, homeName, homeInfo, homeRace = "Race"; bool homeSeasonTried;
     // the Earth home (EarthHome.cs; Adi, Dec 25: the premium menu, design 1): the page, and its dock's four cells
     readonly EarthHome earth = new EarthHome();
-    static readonly int[] DockIcon = { UiKit.IconBolt, UiKit.IconFlag, UiKit.IconTrophy, UiKit.IconStopwatch };
-    static readonly string[] DockTitle = { "Quick race", "Multiplayer", "Challenges", "Driving school" }, DockSub = { "Any circuit, your rules", "Ranked and rooms", "New every day", "Learn every skill" };
+    readonly CareerScreens career = new CareerScreens();   // the career's chapter page (CareerScreens.cs; Page.Career)
+    static readonly int[] DockIcon = { UiKit.IconTrophy, UiKit.IconBolt, UiKit.IconFlag, UiKit.IconCheck, UiKit.IconStopwatch };
+    static readonly string[] DockTitle = { "Career", "Quick race", "Multiplayer", "Challenges", "School" }, DockSub = { "Chapters and rivals", "Any circuit", "Ranked and rooms", "New every day", "Learn every skill" };
     int homeMap = -1;
     // the first time Home opens in a launch its parts slide in one after another (Adi, Dec 8: slight, premium); after ~2 s
     // this is 1 and the old short fade applies again. No allocation: three floats.
@@ -108,15 +109,33 @@ public sealed partial class MenuUI
         }
         if (tap == EarthHome.TapMain) GoPlay(StepMode, 1);   // (Adi, Dec 17: RACE opens the mode page first)
         else if (tap == EarthHome.TapNext) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepCircuit, 1); }
-        else if (tap == EarthHome.TapDock)
+        else if (tap == EarthHome.TapDock) { career.Open(false); GoPage(Page.Career); }
+        else if (tap == EarthHome.TapDock + 1)
         {
             ReadMapLocks(); pinMap = null;   // (the locks as they are now: a tap, not per frame)
             if (Pins(map) >= 0) { earth.OpenPick(Pins(map)); UiKit.Mark(KeyPin); }
             else { mode = ModeQuick; PlayerPrefs.SetInt("gameMode", mode); GoPlay(StepCircuit, 1); }   // (no circuit has a place on the Earth: the old Circuit step)
         }
-        else if (tap == EarthHome.TapDock + 1) MpMenu.OpenRanked();
-        else if (tap == EarthHome.TapDock + 2) GoPage(Page.Challenges);
-        else if (tap == EarthHome.TapDock + 3) GoPage(Page.Skills);
+        else if (tap == EarthHome.TapDock + 2) MpMenu.OpenRanked();
+        else if (tap == EarthHome.TapDock + 3) GoPage(Page.Challenges);
+        else if (tap == EarthHome.TapDock + 4) GoPage(Page.Skills);
+        return Choice.None;
+    }
+
+    internal void ShotCareer() { career.Open(false); GoPage(Page.Career); }   // DebugShots menu=career
+    // the career's chapter page (CareerScreens.cs): the Earth behind, the chapter's circuit as its outline
+    Choice DrawCareer()
+    {
+        var f = Masthead(UiKit.NavPlay);
+        float since = UiKit.Since(KeyNav);
+        earth.Backdrop(f, since, !CarModel.LowDetail);
+        int m = Mathf.Max(0, Circuits.IndexOf(CareerMode.Chapters[career.Chapter].track));
+        var pv = m < previews.Length ? previews[m] : null;
+        if (pv == null && Event.current.type == EventType.Repaint && GUIUtility.hotControl == 0 && since > 0.5f) pv = Preview(m, drawLoaded, drawLoadedFor);
+        int tap = career.Draw(f, since, cards[Mathf.Clamp(m, 0, cards.Length - 1)].upper, pv != null ? pv.thumb : null);
+        if (tap == CareerScreens.TapBack) GoHome();
+        else if (tap == CareerScreens.TapStart) { if (CareerMode.Start(career.Chapter, career.Selected)) BeginLoading(false); }
+        else if (tap == CareerScreens.TapRetry) return Choice.RaceAgain;
         return Choice.None;
     }
 
