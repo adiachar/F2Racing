@@ -161,7 +161,7 @@ public sealed partial class MenuUI
     }
 
     // the menu's 3D (MenuStudio.cs) destroyed now; also called by GameManager.StartSession
-    public void ReleaseStudio() { if (studio.Alive) { studio.Release(); releaseFrame = Time.frameCount; } GameLogo.Release(); }   // (and the logo's big textures: the loading page loads them again)
+    public void ReleaseStudio() { if (studio.Alive) { studio.Release(); releaseFrame = Time.frameCount; } GameLogo.Release(); ReleaseEarth(); }   // (and the logo's big textures: the loading page loads them again)
 
     public void ShowResults(Row[] rows, string circuit, int laps, double raceTime, double refLap, int pitStops = 0, double penalty = 0)
     {
@@ -344,9 +344,9 @@ public sealed partial class MenuUI
             if (restyleDue) { restyleDue = false; studio.Restyle(PlayerLivery()); }
             // (the launch splash: Home's stage is drawn under it, so Home is whole on its first frame)
             bool home = page == Page.Start || page == Page.Credits;
-            int shot = home ? MenuStudio.ShotHome : page == Page.Customize ? MenuStudio.ShotCustom : page == Page.Driver ? MenuStudio.ShotDriver : page == Page.Helmet ? MenuStudio.ShotHelmet : MenuStudio.ShotHidden;
+            int shot = home ? MenuStudio.ShotHidden : page == Page.Customize ? MenuStudio.ShotCustom : page == Page.Driver ? MenuStudio.ShotDriver : page == Page.Helmet ? MenuStudio.ShotHelmet : MenuStudio.ShotHidden;
             studio.Tick(shot, page == Page.Start);
-            stripes.Sync(studio.Cam, home);
+            stripes.Sync(studio.Cam, false);   // (Home is the Earth page now: no driver, floor or livery lines on it)
             // the stage made on this frame: the frame's cameras had drawn the circuit before it, and a page that shows
             // the stage would show the car on the track for that frame (Adi, Dec 11). The paper under it, this once.
             if (stageBorn == f) UiKit.PaperPage();
