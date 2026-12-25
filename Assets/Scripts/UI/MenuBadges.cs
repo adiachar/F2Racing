@@ -60,7 +60,8 @@ public sealed partial class MenuUI
         UiKit.Text(new Rect(x0, y + U(11), W, U(28)), BadgesTitle, UiKit.HeavyItalic, 20f, UiKit.Fg);
         UiKit.PopAlpha();
 
-        float top = y + U(44), rowGap = U(4), rowH = Mathf.Floor((f.foot - U(4) - top - 2f * rowGap) / 3f);
+        // (the rows end above the back square's fixed place, bottom left)
+        float top = y + U(40), rowGap = U(4), rowH = Mathf.Floor((f.bottom - U(38) - U(52) - U(4) - top - 2f * rowGap) / 3f);
         int placedTier = MpRank.Available && MpRank.Placed ? Mathf.Clamp(MpRank.Tier, 0, 5) : -1;
         for (int r = 0; r < 3; r++)
         {
