@@ -100,7 +100,15 @@ public sealed class SettingsUI
     bool pressSlider, pressInList, dirty;
     Vector2 mp, pressPos, origin; float pressScroll; Rect clip;
     float rowHCur;
-    float RH(Item it) => it.optThumb != null ? rowHCur * 1.9f : rowHCur;
+    // A row is as tall as the others unless its help needs more lines than the row holds: then it grows to fit (over a
+    // paused race "Customize HUD" has four lines, which touched the line under the row). hH is the help's measured
+    // height, kept on the item, so this is a compare and no measuring.
+    float RH(Item it)
+    {
+        if (it.optThumb != null) return rowHCur * 1.9f;
+        float block = it.hH + S(21);   // the label and the help under it
+        return block > rowHCur - S(6) ? block + S(12) : rowHCur;
+    }
     float TotalH(Tab t) { float h = rowHCur; foreach (var it in t.items) if (it.hidden == null || !it.hidden()) h += RH(it); return h; } // + the reset row
     int resetArmedTab = -1; float resetArmedT = -10, resetDoneT = -10;
 
@@ -278,18 +286,20 @@ public sealed class SettingsUI
             var it = cur.items[i];
             if (it.hidden != null && it.hidden()) continue;
             bool firstRow = yAcc == 0f;
-            float rh = RH(it), y = yAcc - scroll[tab]; yAcc += rh;
-            if (y + rh < 0 || y > listH) continue;
-            UiKit.PushAlpha(UiKit.EaseOut(sinceTab / 0.1f)); // all rows fade together, no stagger, no slide
+            float rh = RH(it), y = yAcc - scroll[tab];
+            if (y + rh < 0 || y > listH) { yAcc += rh; continue; }
             string why = it.locked != null ? it.locked() : null;
             bool live = why == null;
+            // the help line and its height first: the row's own height follows from it (measured when the text or width changes)
+            float tw = lw - S(14);
+            string hs = live ? (it.optHelp != null && it.kind == Kind.Choice ? it.optHelp[Mathf.Clamp(Mathf.RoundToInt(it.get()), 0, it.optHelp.Length - 1)] : it.helpShort) : why;
+            if (!ReferenceEquals(hs, it.hStr) || it.hW != tw) { it.hStr = hs; it.hW = tw; it.hH = string.IsNullOrEmpty(hs) ? 0f : UiKit.Height(hs, UiKit.Body, HelpSize, tw); rh = RH(it); }
+            yAcc += rh;
+            UiKit.PushAlpha(UiKit.EaseOut(sinceTab / 0.1f)); // all rows fade together, no stagger, no slide
             int id = tab * 10000 + i * 20;
             if (!firstRow && y > 0f) UiKit.Rect(new Rect(0, y, cw, UiKit.HairPx), UiKit.A(Color.white, 0.07f));   // a line between rows only: none over the first, none under the last
             var oc = GUI.color; if (!live) GUI.color = new Color(oc.r, oc.g, oc.b, oc.a * 0.38f);
             // the label and one quiet line under it, the block centred on the row
-            float tw = lw - S(14);
-            string hs = live ? (it.optHelp != null && it.kind == Kind.Choice ? it.optHelp[Mathf.Clamp(Mathf.RoundToInt(it.get()), 0, it.optHelp.Length - 1)] : it.helpShort) : why;
-            if (!ReferenceEquals(hs, it.hStr) || it.hW != tw) { it.hStr = hs; it.hW = tw; it.hH = string.IsNullOrEmpty(hs) ? 0f : UiKit.Height(hs, UiKit.Body, HelpSize, tw); }
             float block = S(19) + (it.hH > 0f ? S(2) + it.hH : 0f), ty = y + (rh - block) * 0.5f;
             UiKit.Text(new Rect(0, ty, tw, S(19)), it.label, UiKit.Heavy, UiKit.Fit(it.label, UiKit.Heavy, LabelSize, tw, 10.5f), UiKit.Fg);
             GUI.color = oc;
