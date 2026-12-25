@@ -112,7 +112,7 @@ public sealed class EarthHome
 
     // a dock cell: the icon in a tinted square, the title in italic capitals, a quiet line under it; a line in the team
     // colour grows under it while it is held. True when tapped.
-    public static bool Cell(Rect r, int icon, string title, string sub, bool first)
+    public static bool Cell(Rect r, int icon, string title, string sub, bool first, float titleSize = 0f, float subSize = 0f)
     {
         bool hit = UiKit.Press(r, true, out float p);
         if (Event.current.type != EventType.Repaint) return hit;
@@ -123,8 +123,8 @@ public sealed class EarthHome
         UiKit.Icon(UiKit.Scale(box, 0.56f), icon, Color.Lerp(UiKit.Team, UiKit.OnColor(UiKit.Team), p));
         float tx = box.xMax + UiKit.U(9), tw = r.xMax - UiKit.U(6) - tx;
         string cap = UiKit.Upper(title);
-        UiKit.Text(new Rect(tx, r.center.y - UiKit.U(15), tw, UiKit.U(16)), cap, UiKit.HeavyItalic, UiKit.Fit(cap, UiKit.HeavyItalic, 12.5f, tw, 7.5f), UiKit.Fg);
-        UiKit.Text(new Rect(tx, r.center.y + UiKit.U(1), tw, UiKit.U(13)), sub, UiKit.Body, UiKit.Fit(sub, UiKit.Body, 9.4f, tw, 6.5f), UiKit.InkSub);
+        UiKit.Text(new Rect(tx, r.center.y - UiKit.U(15), tw, UiKit.U(16)), cap, UiKit.HeavyItalic, titleSize > 0f ? titleSize : UiKit.Fit(cap, UiKit.HeavyItalic, 12.5f, tw, 7.5f), UiKit.Fg);
+        UiKit.Text(new Rect(tx, r.center.y + UiKit.U(1), tw, UiKit.U(13)), sub, UiKit.Body, subSize > 0f ? subSize : UiKit.Fit(sub, UiKit.Body, 9.4f, tw, 6.5f), UiKit.InkSub);
         if (p > 0.01f) UiKit.Rect(new Rect(r.x, r.yMax - UiKit.U(2.5f), r.width * p, UiKit.U(2.5f)), UiKit.Team);
         return hit;
     }
@@ -308,8 +308,11 @@ public sealed class EarthHome
             UiKit.Rect(new Rect(dock.x, dock.y, dock.width, UiKit.HairPx), UiKit.A(Color.white, 0.12f));
         }
         int cells = dockIcon.Length; float cw = dock.width / cells;
+        // one type size for every cell (the longest title sets it), so the row reads as one line
+        float ctw = cw - UiKit.U(6) - (Mathf.Min(UiKit.U(10), cw * 0.07f) + Mathf.Min(UiKit.U(34), cw * 0.24f) + UiKit.U(9)), cts = 12.5f, css = 9.4f;
+        for (int i = 0; i < cells; i++) { cts = Mathf.Min(cts, UiKit.Fit(UiKit.Upper(dockTitle[i]), UiKit.HeavyItalic, 12.5f, ctw, 7.5f)); css = Mathf.Min(css, UiKit.Fit(dockSub[i], UiKit.Body, 9.4f, ctw, 6.5f)); }
         for (int i = 0; i < cells; i++)
-            if (Cell(new Rect(dock.x + cw * i, dock.y, cw, bh), dockIcon[i], dockTitle[i], dockSub[i], i == 0)) tap = TapDock + i;
+            if (Cell(new Rect(dock.x + cw * i, dock.y, cw, bh), dockIcon[i], dockTitle[i], dockSub[i], i == 0, cts, css)) tap = TapDock + i;
         UiKit.PopAlpha();
 
         float e3 = In(3);
