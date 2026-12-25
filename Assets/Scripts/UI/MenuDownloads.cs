@@ -82,8 +82,8 @@ public sealed partial class MenuUI
             dlKick = pending == 0 ? "Saved in the background" : pending == 1 ? "1 saving" : pending + " saving";
         }
         const string DlWhere = "Videos go to your Gallery  \u203a  Movies  \u203a  REAL GRID GP";
-        string dlCount = HudNum.Int(all.Count), dlWord = all.Count == 1 ? "download" : "downloads";   // (a kept string per number: nothing is built here)
         string dlMore = all.Count > fit ? "More below: clear the finished ones to see them" : "They pause while you race";
+        bool none = all.Count == 0;
 
         // ---- the heading: the title, how many are saving beside it, where the videos go on the right
         float e0 = DlIn(since, 0);
@@ -91,20 +91,23 @@ public sealed partial class MenuUI
         float hy = top + U(64) + (1f - e0) * U(10);
         float tw0 = UiKit.Width("DOWNLOADS", UiKit.HeavyItalic, 22f);
         UiKit.Text(new Rect(x0 - U(1), hy, tw0 + U(8), U(28)), "DOWNLOADS", UiKit.HeavyItalic, 22f, UiKit.Fg);
-        UiKit.Text(new Rect(x0 + tw0 + U(14), hy + U(5), U(200), U(20)), dlKick, UiKit.Semi, 10.5f, UiKit.InkSub);
-        float ww = Mathf.Max(U(60), x1 - (x0 + tw0 + U(14) + U(150)));
-        UiKit.Text(new Rect(x1 - ww, hy + U(5), ww, U(20)), DlWhere, UiKit.Semi, UiKit.Fit(DlWhere, UiKit.Semi, 10.5f, ww, 7.5f), UiKit.InkSub, TextAnchor.MiddleRight);
+        if (!none)   // (with nothing saved the heading is the title alone: the plate says the rest)
+        {
+            UiKit.Text(new Rect(x0 + tw0 + U(14), hy + U(5), U(200), U(20)), dlKick, UiKit.Body, 10.5f, UiKit.InkSub);
+            float ww = Mathf.Max(U(60), x1 - (x0 + tw0 + U(14) + U(150)));
+            UiKit.Text(new Rect(x1 - ww, hy + U(5), ww, U(20)), DlWhere, UiKit.Body, UiKit.Fit(DlWhere, UiKit.Body, 10.5f, ww, 7.5f), UiKit.InkSub, TextAnchor.MiddleRight);
+        }
         UiKit.PopAlpha();
 
         // ---- the plate and its rows (what fits, in the order they save)
         float e1 = DlIn(since, 1);
         UiKit.PushAlpha(e1);
         var plate = UiKit.Rise(new Rect(x0, cy0, W, cy1 - cy0), e1, 14f);
-        if (paint) { UiKit.Shadow(plate, 0f, 10f, 0.45f, 5f); EarthHome.Plate(plate); }
-        if (all.Count == 0)
+        if (paint) EarthHome.Plate(plate);
+        if (none)
         {
             UiKit.Text(new Rect(plate.x, plate.center.y - U(24), W, U(24)), "NOTHING HERE YET", UiKit.HeavyItalic, 15f, UiKit.InkSub, TextAnchor.MiddleCenter);
-            UiKit.Text(new Rect(plate.x, plate.center.y + U(2), W, U(18)), "Videos you save from Watch race show here", UiKit.Semi, 10.5f, UiKit.InkSub, TextAnchor.MiddleCenter);
+            UiKit.Text(new Rect(plate.x, plate.center.y + U(2), W, U(18)), "Videos you save from Watch race show here", UiKit.Body, 10.5f, UiKit.InkSub, TextAnchor.MiddleCenter);
         }
         UiKit.PopAlpha();
         int shown = Mathf.Min(all.Count, fit);
@@ -126,29 +129,30 @@ public sealed partial class MenuUI
         UiKit.PushAlpha(eb);
         float sy = by + (bh - sq) * 0.5f;
         if (EarthHome.Square(new Rect(x0, sy, sq, sq), UiKit.IconBack)) Back();
-        float nx = x0 + sq + U(14), nw = UiKit.Width(dlCount, UiKit.HeavyItalic, 18f);
-        UiKit.Text(new Rect(nx, sy, nw + U(6), sq), dlCount, UiKit.HeavyItalic, 18f, UiKit.Fg);
-        float wx = nx + nw + U(8), wordW = UiKit.Width(dlWord, UiKit.Semi, 11.5f);
-        UiKit.Text(new Rect(wx, sy, wordW + U(6), sq), dlWord, UiKit.Semi, 11.5f, UiKit.Fg);
-        bool anyDone = all.Count > pending;
-        float cw = anyDone ? UiKit.Width("Clear finished", UiKit.Semi, 10.5f) + U(28) : 0f;
-        float mx = wx + wordW + U(18), mw = x1 - cw - U(14) - mx;
-        if (mw > U(40)) UiKit.Text(new Rect(mx, sy, mw, sq), dlMore, UiKit.Semi, UiKit.Fit(dlMore, UiKit.Semi, 10.5f, mw, 7.5f), UiKit.InkSub);
-        if (anyDone && DlButton(new Rect(x1 - cw, by + (bh - U(30)) * 0.5f, cw, U(30)), "Clear finished", false, true)) Downloads.ClearFinished();
+        if (!none)   // (words straight on the Earth cannot be read: a plate of the dock's surface carries them)
+        {
+            var dock = new Rect(x0 + sq + U(8), sy, x1 - x0 - sq - U(8), sq);
+            if (paint) EarthHome.Plate(dock);
+            bool anyDone = all.Count > pending;
+            float cw = anyDone ? UiKit.Width("CLEAR FINISHED", UiKit.HeavyItalic, DlBtnSize) + U(26) : 0f;
+            float mx = dock.x + U(16), mw = dock.xMax - cw - U(7) - U(14) - mx;
+            if (mw > U(40)) UiKit.Text(new Rect(mx, sy, mw, sq), dlMore, UiKit.Body, UiKit.Fit(dlMore, UiKit.Body, 10.5f, mw, 7.5f), UiKit.InkSub);
+            if (anyDone && DlButton(new Rect(dock.xMax - cw - U(7), sy + (sq - U(30)) * 0.5f, cw, U(30)), "CLEAR FINISHED")) Downloads.ClearFinished();
+        }
         UiKit.PopAlpha();
     }
 
-    // a quiet text button of the list: a darker inset on the plate (plate: on the page itself it is a plate), the team
-    // colour while it is armed. True when tapped.
-    static bool DlButton(Rect r, string label, bool armed = false, bool plate = false)
+    // a quiet text button of the list (its label in capitals): a darker inset on the plate, the team colour while it
+    // is armed. True when tapped. The page's type is main's own three faces (HeavyItalic, Heavy, Body): a face a page
+    // draws for the first time makes that font's 1 MB texture.
+    const float DlBtnSize = 9.6f;
+    static bool DlButton(Rect r, string label, bool armed = false)
     {
         bool hit = UiKit.Press(r, true, out float p);
         if (Event.current.type == EventType.Repaint)
         {
-            if (armed) UiKit.Rect(r, Color.Lerp(UiKit.Team, UiKit.PressedOf(UiKit.Team), p));
-            else if (plate) { UiKit.Rect(r, Color.Lerp(UiKit.Chip, UiKit.ChipHi, p)); UiKit.Rect(new Rect(r.x, r.y, r.width, UiKit.HairPx), UiKit.A(Color.white, 0.12f)); }
-            else UiKit.Rect(r, UiKit.A(Color.black, 0.30f - 0.12f * p));
-            UiKit.Text(r, label, UiKit.Semi, 10.5f, armed ? UiKit.OnColor(UiKit.Team) : Color.Lerp(UiKit.InkSoft, UiKit.Fg, p), TextAnchor.MiddleCenter);
+            UiKit.Rect(r, armed ? Color.Lerp(UiKit.Team, UiKit.PressedOf(UiKit.Team), p) : UiKit.A(Color.black, 0.30f - 0.12f * p));
+            UiKit.Text(r, label, UiKit.HeavyItalic, DlBtnSize, armed ? UiKit.OnColor(UiKit.Team) : Color.Lerp(UiKit.InkSoft, UiKit.Fg, p), TextAnchor.MiddleCenter);
         }
         return hit;
     }
@@ -178,13 +182,13 @@ public sealed partial class MenuUI
             bool armed = dlArmed == it.id && Time.unscaledTime - dlArmedT < 3f;
             if (armed) UiKit.Busy(0.2f);   // (the armed look ends by itself after 3 s)
             var cancel = new Rect(xr - bw, by, bw, bh);
-            if (DlButton(cancel, armed ? "Sure?" : "Cancel", armed))
+            if (DlButton(cancel, armed ? "SURE?" : "CANCEL", armed))
             {
                 if (armed) { dlArmed = -1; Downloads.Cancel(it); changed = true; }
                 else { dlArmed = it.id; dlArmedT = Time.unscaledTime; }
             }
             var pr = new Rect(cancel.x - bw, by, bw, bh);
-            if (!changed && it.CanHold && DlButton(pr, waitsTap ? "Resume" : "Pause"))
+            if (!changed && it.CanHold && DlButton(pr, waitsTap ? "RESUME" : "PAUSE"))
             {
                 if (waitsTap) Downloads.Resume(it); else Downloads.Pause(it);
                 changed = true;
@@ -194,7 +198,7 @@ public sealed partial class MenuUI
         if (Event.current.type != EventType.Repaint) return changed;
         // ---- its status in a column: the words, and the bar under them while it is not finished
         float cw = Mathf.Min(U(190), r.width * 0.26f), cx = xr - cw;
-        Font nf = run ? UiKit.Bold : UiKit.Semi;
+        Font nf = run ? UiKit.Heavy : UiKit.Body;
         Color nc = it.state == Downloads.State.Failed ? UiKit.BadInk : run || it.state == Downloads.State.Done ? UiKit.Fg : UiKit.InkSub;
         if (fin) UiKit.Text(new Rect(cx, r.y, cw, r.height), it.note, nf, UiKit.Fit(it.note, nf, 10f, cw, 7f), nc, TextAnchor.MiddleRight);
         else
@@ -204,7 +208,7 @@ public sealed partial class MenuUI
         }
         // ---- what it is: its name, and under it the kind of thing
         float lx = r.x + pad, lw = Mathf.Max(U(60), cx - U(14) - lx);
-        UiKit.Text(new Rect(lx, r.center.y - U(16), lw, U(17)), it.title, UiKit.Bold, UiKit.Fit(it.title, UiKit.Bold, 12f, lw, 8f), UiKit.Fg);
+        UiKit.Text(new Rect(lx, r.center.y - U(16), lw, U(17)), it.title, UiKit.Heavy, UiKit.Fit(it.title, UiKit.Heavy, 12f, lw, 8f), UiKit.Fg);
         UiKit.Text(new Rect(lx, r.center.y + U(2), lw, U(14)), it.detail, UiKit.Body, UiKit.Fit(it.detail, UiKit.Body, 9.2f, lw, 6.5f), UiKit.InkSub);
         return changed;
     }

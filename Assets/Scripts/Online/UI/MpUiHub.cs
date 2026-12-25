@@ -172,6 +172,7 @@ static class MpUiHub
     // screenshots (menu=mp mpscreen=hubrank): a made-up rank, to see the badge, the points and the bar
     internal static void ShotRank()
     {
+        MenuProfile.Load(); if (MenuProfile.Level < RankText.Level) MenuProfile.Level = RankText.Level;   // (ranked is open: the shot's profile is new, level 1; nothing is saved)
         MpRank.Available = true; MpRank.Placed = true; MpRank.PlacementLeft = 0; MpRank.Tier = 0; MpRank.Division = 1;
         MpRank.Points = 1240; MpRank.NextPoints = 1400; MpRank.Progress01 = 0.62f; MpRank.DaysLeftText = "12 days left"; MpRank.Version++;
     }
