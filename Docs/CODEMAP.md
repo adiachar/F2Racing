@@ -217,6 +217,7 @@ every screen: UiKit, menus, settings, career pages, race HUD and maps
 - `MenuCustomize.cs` (269) first launch, after the driver ID: dress the driver (Adi, Dec 9: "make it better, it looks boring").
 - `MenuDriver.cs` (389) the Driver page of the front end (MenuUI), and the player's profile (MenuProfile).
 - `MenuHelmet.cs` (135) the Helmet page of the Driver section (MenuUI, Page.Helmet): Auto / Classic / Team / Design, swatches for the colours, a Visor stepper (PlayerHelmet.cs).
+- `EarthHome.cs` the Home page in the Earth look (Adi, Dec 25): the Earth as one shader quad (`Resources/Ui/Earth.shader`, `EarthDay`, `EarthFx`), the next thing to do, the dock, the one coloured block; loaded on Home, released before a session
 - `MenuHome.cs` (128) the Home page of the front end (MenuUI, Page.Start) in the "Paper" look (UiKit.cs), over the 3D studio
 - `MenuMulti.cs` (69) the Multiplayer hub (Adi, Dec 9): left, "Play multiplayer" (host / join / quick match); right, the events,
 - `MenuRanked.cs` Home's Ranked card (reads MpRank only; the button opens MpMenu.OpenRanked) and the track line above RACE.
