@@ -88,7 +88,6 @@ public sealed partial class MenuUI
     void StreakBar(Rect r)
     {
         if (Event.current.type != EventType.Repaint) return;
-        UiKit.Shadow(r, 0f, 10f, 0.45f, 5f);
         EarthHome.Plate(r);
         bool on = Challenges.Streak > 0;
         float b = U(34);

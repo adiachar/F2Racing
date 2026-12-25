@@ -376,13 +376,11 @@ public sealed partial class MenuUI
         var bar = UiKit.Rise(new Rect(x0 + sq + gap, by, W - sq - gap, bh), eb, 16f);
         if (Event.current.type == EventType.Repaint)
         {
-            UiKit.Shadow(bar, 0f, 10f, 0.45f, 5f);
             EarthHome.Plate(bar);
             float cw = bar.width / 4f;
             for (int i = 0; i < 4; i++)
             {
                 var c = new Rect(bar.x + i * cw, bar.y, cw, bar.height);
-                if (i > 0) UiKit.Rect(new Rect(c.x, c.y + U(12), UiKit.HairPx, c.height - U(24)), UiKit.A(Color.white, 0.10f));
                 string v = i == 0 ? MenuProfile.RacesStr : i == 1 ? MenuProfile.WinsStr : i == 2 ? MenuProfile.PodiumsStr : MenuProfile.PolesStr;
                 float vw = UiKit.Width(v, UiKit.HeavyItalic, 20f);
                 UiKit.Text(new Rect(c.x + U(16), c.y, vw + U(6), c.height), v, UiKit.HeavyItalic, 20f, UiKit.Fg);
