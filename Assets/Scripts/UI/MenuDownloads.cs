@@ -6,14 +6,46 @@
 // remove button once it is finished. Opened from the round button left of the masthead's nav (UiKit.DownloadsNav:
 // a bar while one saves, a count while some wait, a green dot when one finished). Videos save on this page too (its 3D
 // is the menu's studio). Nothing is built per frame: the items keep their own strings.
+// The look (Adi, Dec 25: every page of the Earth menu's family, EarthHome.cs): the Earth's horizon behind, the title
+// with its quiet line, ONE plate with the rows divided by hairlines (the name and what it is on the left, its status and
+// bar in a column, two quiet text buttons on the right), and the bottom row: the back square in its fixed place, how
+// many there are, and Clear finished. No slanted panels, no tile: fewer draws than the page it replaces.
 using UnityEngine;
 
 public sealed partial class MenuUI
 {
-    const string KeyDownloads = "downloads";
     int dlArmed = -1; float dlArmedT;           // CANCEL tapped once on this item: tap again within 3 s
     int dlKickN = -1; string dlKick = "";
-    static int glyphFilmDl = -2;
+
+    // DebugShots menu=downloads rows=N: the page with N made-up items (saving, paused, saved, failed, waiting), which never run
+    sealed class ShotDl : Downloads.Item
+    {
+        public override bool Ready(out string why) { why = note; return false; }
+        public override void Begin() { }
+        public override void Step() { }
+        public override void Hold() { }
+        public override void Abort() { }
+    }
+    internal void ShotDownloads(int rows)
+    {
+        string[] where = { "GREENWOOD", "PARKSIDE", "THUNDER HILLS", "AIRFIELD", "RED HILL", "GOLD VALLEY" };
+        string[] det = { "TV cameras  \u00b7  HUD on  \u00b7  sound  \u00b7  6:01", "Chase camera  \u00b7  HUD off  \u00b7  sound  \u00b7  4:12", "TV cameras  \u00b7  HUD on  \u00b7  sound  \u00b7  12:40", "Cockpit  \u00b7  HUD on  \u00b7  sound  \u00b7  3:36", "TV cameras  \u00b7  HUD off  \u00b7  sound  \u00b7  8:05", "Chase camera  \u00b7  HUD on  \u00b7  sound  \u00b7  5:20" };
+        for (int i = 0; i < rows; i++)
+        {
+            var it = new ShotDl { id = 9000 + i, kind = "VIDEO", title = where[i % where.Length] + "  \u00b7  RACE VIDEO", detail = det[i % det.Length] };
+            switch (i % 5)
+            {
+                case 0: it.state = Downloads.State.Running; it.Started = true; it.progress = 0.37f; it.note = "37%  \u00b7  about 1:20 left"; break;
+                case 1: it.state = Downloads.State.Paused; it.held = true; it.progress = 0.12f; it.note = "Paused"; break;
+                case 2: it.state = Downloads.State.Done; it.progress = 1f; it.seen = true; it.note = "Saved to Gallery  \u00b7  Movies \u203a REAL GRID GP"; break;
+                case 3: it.state = Downloads.State.Failed; it.seen = true; it.note = "The video could not be saved"; break;
+                default: it.state = Downloads.State.Queued; it.note = "Waiting for your other video"; break;
+            }
+            Downloads.All.Add(it);
+        }
+        Downloads.Changed();
+        GoPage(Page.Downloads);
+    }
 
     // the in-game updater was taken out (Adi, Dec 20): an APK it had downloaded may still be in the cache, deleted once a launch
     static bool updCleaned;
@@ -26,104 +58,158 @@ public sealed partial class MenuUI
         catch (System.Exception) { }
     }
 
+    // part n of the page comes in after the ones before it: slow enough to be felt (the family's pace, EarthHome.cs)
+    static float DlIn(float since, int n) => UiKit.EaseOut((since - 0.09f * n - 0.05f) / 0.95f);
+
     void DrawDownloadsPage()
     {
         var f = Masthead(UiKit.NavDownloads);
-        float x0 = f.x0, x1 = f.x1, W = f.w;
-        float e0 = UiKit.Enter(KeyDownloads, 0, 0.05f, 0.45f);
-        UiKit.PushAlpha(e0);
+        float since = UiKit.Since(KeyNav);
+        earth.Backdrop(f, since, !CarModel.LowDetail);
+        if (since < 2.6f) UiKit.Busy(0.1f);
+        float x0 = f.x0 + U(14), x1 = f.x1 - U(14), W = x1 - x0, top = f.safe.y;
+        bool paint = Event.current.type == EventType.Repaint;
         var all = Downloads.All;
         int pending = Downloads.Pending;
-        if (pending != dlKickN) { dlKickN = pending; dlKick = pending == 0 ? "Saved in the background" : pending == 1 ? "1 saving" : pending + " saving"; }
 
-        // ---- the heading (kicker, the big italic title with the accent slash)
-        float y = f.top - U(6);
-        UiKit.Kicker(new Rect(x0 + U(2), y, U(260), U(14)), dlKick, 8.6f);
-        float tw0 = UiKit.Width("DOWNLOADS", UiKit.HeavyItalic, 26f);
-        UiKit.Text(new Rect(x0, y + U(12), tw0 + U(8), U(34)), "DOWNLOADS", UiKit.HeavyItalic, 26f, UiKit.Fg);
-        UiKit.Slant(new Rect(x0 + tw0 + U(6), y + U(19), U(7), U(20)), UiKit.Team);
+        // ---- the bottom row's place is fixed; the plate takes what is between it and the heading
+        float bh = U(52), by = f.bottom - U(38) - bh, sq = U(44);
+        float cy0 = top + U(98), cy1 = by - U(10), rowH = U(48);
+        int fit = Mathf.Max(1, (int)((cy1 - cy0 + 0.5f) / rowH));
+        if (pending != dlKickN)
+        {
+            dlKickN = pending;
+            dlKick = pending == 0 ? "Saved in the background" : pending == 1 ? "1 saving" : pending + " saving";
+        }
+        const string DlWhere = "Videos go to your Gallery  \u203a  Movies  \u203a  REAL GRID GP";
+        string dlMore = all.Count > fit ? "More below: clear the finished ones to see them" : "They pause while you race";
+        bool none = all.Count == 0;
 
-        // ---- the list: what fits, in the order they save
-        float by = f.top + U(50), bb = f.foot - U(12), rowH = U(66), gap = Mathf.Max(3f, U(8f));
-        if (all.Count == 0)
+        // ---- the heading: the title, how many are saving beside it, where the videos go on the right
+        float e0 = DlIn(since, 0);
+        UiKit.PushAlpha(e0);
+        float hy = top + U(64) + (1f - e0) * U(10);
+        float tw0 = UiKit.Width("DOWNLOADS", UiKit.HeavyItalic, 22f);
+        UiKit.Text(new Rect(x0 - U(1), hy, tw0 + U(8), U(28)), "DOWNLOADS", UiKit.HeavyItalic, 22f, UiKit.Fg);
+        if (!none)   // (with nothing saved the heading is the title alone: the plate says the rest)
         {
-            float cy = (by + bb) * 0.5f;
-            UiKit.Text(new Rect(x0, cy - U(26), W, U(26)), "NOTHING HERE YET", UiKit.HeavyItalic, 15f, UiKit.InkSub, TextAnchor.MiddleCenter);
-            UiKit.Text(new Rect(x0 + W * 0.15f, cy + U(2), W * 0.7f, U(40)), "Race videos you save from Watch race show here with their progress. They save in the background on the menu pages and pause while you race.", UiKit.Body, 9f, UiKit.InkMuted, TextAnchor.UpperCenter, true);
+            UiKit.Text(new Rect(x0 + tw0 + U(14), hy + U(5), U(200), U(20)), dlKick, UiKit.Body, 10.5f, UiKit.InkSub);
+            float ww = Mathf.Max(U(60), x1 - (x0 + tw0 + U(14) + U(150)));
+            UiKit.Text(new Rect(x1 - ww, hy + U(5), ww, U(20)), DlWhere, UiKit.Body, UiKit.Fit(DlWhere, UiKit.Body, 10.5f, ww, 7.5f), UiKit.InkSub, TextAnchor.MiddleRight);
         }
-        int fit = Mathf.Max(1, (int)((bb - by + gap) / (rowH + gap)));
-        bool paint = Event.current.type == EventType.Repaint;
-        for (int i = 0; i < all.Count && i < fit; i++)
-        {
-            var it = all[i];
-            float ei = UiKit.Enter(KeyDownloads, 1 + i, 0.06f, 0.4f);
-            if (DownloadRow(UiKit.Rise(new Rect(x0, by + i * (rowH + gap), W, rowH), ei, 10f), it)) break; // (the list changed under the tap)
-            if (paint && it.Finished && !it.seen) { it.seen = true; Downloads.Changed(); }
-        }
-        if (all.Count > fit) UiKit.Text(new Rect(x0, bb - U(4), W, U(16)), "+ " + (all.Count - fit) + " more below the finished ones: clear them to see", UiKit.Body, 8.4f, UiKit.InkMuted, TextAnchor.MiddleCenter);
         UiKit.PopAlpha();
 
-        // ---- the foot: back, where the videos go, clear the finished ones
-        if (UiKit.Link(new Rect(x0, f.actY - U(22), U(96), U(44)), "\u2039  Back", "Home")) Back();
-        bool anyDone = all.Count > pending;
-        float cw = anyDone ? UiKit.LinkWidth("Clear finished", null, 11f) + U(8) : 0f;
-        UiKit.Text(new Rect(x0 + U(120), f.actY - U(8), x1 - x0 - U(120) - cw - U(18), U(16)), "Videos go to your Gallery  \u203a  Movies  \u203a  REAL GRID GP", UiKit.Body, 8.4f, UiKit.InkMuted, TextAnchor.MiddleRight);
-        if (anyDone && UiKit.Link(new Rect(x1 - cw, f.actY - U(22), cw, U(44)), "Clear finished", null, true, 11f, TextAnchor.MiddleRight)) Downloads.ClearFinished();
+        // ---- the plate and its rows (what fits, in the order they save)
+        float e1 = DlIn(since, 1);
+        UiKit.PushAlpha(e1);
+        var plate = UiKit.Rise(new Rect(x0, cy0, W, cy1 - cy0), e1, 14f);
+        if (paint) EarthHome.Plate(plate);
+        if (none)
+        {
+            UiKit.Text(new Rect(plate.x, plate.center.y - U(24), W, U(24)), "NOTHING HERE YET", UiKit.HeavyItalic, 15f, UiKit.InkSub, TextAnchor.MiddleCenter);
+            UiKit.Text(new Rect(plate.x, plate.center.y + U(2), W, U(18)), "Videos you save from Watch race show here", UiKit.Body, 10.5f, UiKit.InkSub, TextAnchor.MiddleCenter);
+        }
+        UiKit.PopAlpha();
+        int shown = Mathf.Min(all.Count, fit);
+        for (int i = 0; i < shown; i++)
+        {
+            var it = all[i];
+            float ei = DlIn(since, 2 + i);
+            UiKit.PushAlpha(ei);
+            var row = UiKit.Rise(new Rect(x0, cy0 + i * rowH, W, rowH), ei, 10f);
+            if (paint && i > 0) UiKit.Hair(row.x + U(16), row.xMax - U(16), row.y, UiKit.A(Color.white, 0.07f));
+            bool changed = DownloadRow(row, it);
+            UiKit.PopAlpha();
+            if (changed) break; // (the list changed under the tap)
+            if (paint && it.Finished && !it.seen) { it.seen = true; Downloads.Changed(); }
+        }
+
+        // ---- the bottom row: back in its fixed place, how many, clear the finished ones
+        float eb = DlIn(since, 6);
+        UiKit.PushAlpha(eb);
+        float sy = by + (bh - sq) * 0.5f;
+        if (EarthHome.Square(new Rect(x0, sy, sq, sq), UiKit.IconBack)) Back();
+        if (!none)   // (words straight on the Earth cannot be read: a plate of the dock's surface carries them)
+        {
+            var dock = new Rect(x0 + sq + U(8), sy, x1 - x0 - sq - U(8), sq);
+            if (paint) EarthHome.Plate(dock);
+            bool anyDone = all.Count > pending;
+            float cw = anyDone ? UiKit.Width("CLEAR FINISHED", UiKit.HeavyItalic, DlBtnSize) + U(26) : 0f;
+            float mx = dock.x + U(16), mw = dock.xMax - cw - U(7) - U(14) - mx;
+            if (mw > U(40)) UiKit.Text(new Rect(mx, sy, mw, sq), dlMore, UiKit.Body, UiKit.Fit(dlMore, UiKit.Body, 10.5f, mw, 7.5f), UiKit.InkSub);
+            if (anyDone && DlButton(new Rect(dock.xMax - cw - U(7), sy + (sq - U(30)) * 0.5f, cw, U(30)), "CLEAR FINISHED")) Downloads.ClearFinished();
+        }
+        UiKit.PopAlpha();
+    }
+
+    // a quiet text button of the list (its label in capitals): a darker inset on the plate, the team colour while it
+    // is armed. True when tapped. The page's type is main's own three faces (HeavyItalic, Heavy, Body): a face a page
+    // draws for the first time makes that font's 1 MB texture.
+    const float DlBtnSize = 9.6f;
+    static bool DlButton(Rect r, string label, bool armed = false)
+    {
+        bool hit = UiKit.Press(r, true, out float p);
+        if (Event.current.type == EventType.Repaint)
+        {
+            UiKit.Rect(r, armed ? Color.Lerp(UiKit.Team, UiKit.PressedOf(UiKit.Team), p) : UiKit.A(Color.black, 0.30f - 0.12f * p));
+            UiKit.Text(r, label, UiKit.HeavyItalic, DlBtnSize, armed ? UiKit.OnColor(UiKit.Team) : Color.Lerp(UiKit.InkSoft, UiKit.Fg, p), TextAnchor.MiddleCenter);
+        }
+        return hit;
     }
 
     // one item; true when a tap changed the list (stop drawing it this pass)
     bool DownloadRow(Rect r, Downloads.Item it)
     {
-        const float sk = UiKit.SkewPanel;
-        UiKit.Slant(r, UiKit.Chip, sk);
-        float slw = UiKit.SlantW(r.height, sk);
         bool fin = it.Finished, run = it.state == Downloads.State.Running;
         bool waitsTap = !fin && (it.held || it.WantsTap);
-        // the kind's tile: a film for a video
-        float ts = r.height - U(20), tx = r.x + slw + U(6);
-        var tile = new Rect(tx, r.y + U(10), ts, ts);
-        UiKit.Slant(tile, it.state == Downloads.State.Done ? UiKit.A(UiKit.GoodInk, 0.25f) : UiKit.Chosen);
-        if (glyphFilmDl == -2) glyphFilmDl = UiKit.GlyphIndex("film");
-        float gs = ts * 0.5f;
-        int gl = glyphFilmDl;
-        if (gl >= 0) UiKit.Glyph(new Rect(tile.center.x - gs * 0.5f, tile.center.y - gs * 0.5f, gs, gs), gl, it.state == Downloads.State.Done ? UiKit.GoodInk : UiKit.Fg);
-        // the buttons on the right
-        float bh = U(34), bw = U(104), by = r.center.y - bh * 0.5f, xr = r.xMax - slw - U(8);
+        float pad = U(16), bh = U(30), bw = U(72), by = r.center.y - bh * 0.5f, xr = r.xMax - pad;
         bool changed = false;
+        // ---- the buttons on the right
         if (fin)
         {
-            var x = new Rect(xr - U(40), by, U(40), bh);
-            if (UiKit.BlockButton(x, UiKit.IconClose, UiKit.Chosen, true, 0.42f)) { Downloads.Remove(it); return true; }
-            string st = it.state == Downloads.State.Done ? "SAVED" : it.state == Downloads.State.Failed ? "FAILED" : "CANCELLED";
-            Color sc = it.state == Downloads.State.Done ? UiKit.GoodInk : it.state == Downloads.State.Failed ? UiKit.BadInk : UiKit.PaperTrack;
-            float sw = UiKit.StampWidth(st, 9f) + U(12);
-            UiKit.Stamp(new Rect(x.x - U(10) - sw, r.center.y - U(11), sw, U(22)), st, sc, UiKit.OnColor(sc), 9f);
-            xr = x.x - U(10) - sw;
+            var x = new Rect(xr - bh, by, bh, bh);
+            bool rm = UiKit.Press(x, true, out float xp);
+            if (Event.current.type == EventType.Repaint)
+            {
+                UiKit.Rect(x, UiKit.A(Color.black, 0.30f - 0.12f * xp));
+                UiKit.Icon(UiKit.Scale(x, 0.4f), UiKit.IconClose, Color.Lerp(UiKit.InkSoft, UiKit.Fg, xp));
+            }
+            if (rm) { Downloads.Remove(it); return true; }
+            xr = x.x - U(14);
         }
         else
         {
             bool armed = dlArmed == it.id && Time.unscaledTime - dlArmedT < 3f;
+            if (armed) UiKit.Busy(0.2f);   // (the armed look ends by itself after 3 s)
             var cancel = new Rect(xr - bw, by, bw, bh);
-            if (UiKit.InkButton(cancel, armed ? "Sure?" : "Cancel", armed ? "tap again" : null, 10.5f, true, armed))
+            if (DlButton(cancel, armed ? "SURE?" : "CANCEL", armed))
             {
                 if (armed) { dlArmed = -1; Downloads.Cancel(it); changed = true; }
                 else { dlArmed = it.id; dlArmedT = Time.unscaledTime; }
             }
-            var pr = new Rect(cancel.x - U(8) - bw, by, bw, bh);
-            if (!changed && it.CanHold && UiKit.InkButton(pr, waitsTap ? "Resume" : "Pause", null, 10.5f))
+            var pr = new Rect(cancel.x - bw, by, bw, bh);
+            if (!changed && it.CanHold && DlButton(pr, waitsTap ? "RESUME" : "PAUSE"))
             {
                 if (waitsTap) Downloads.Resume(it); else Downloads.Pause(it);
                 changed = true;
             }
-            xr = pr.x;
+            xr = pr.x - U(14);
         }
-        // the words and the bar between the tile and the buttons
-        float lx = tile.xMax + U(14), lw = Mathf.Max(U(60), xr - U(14) - lx);
-        UiKit.Text(new Rect(lx, r.y + U(8), lw + U(6), U(18)), it.title, UiKit.HeavyItalic, UiKit.Fit(it.title, UiKit.HeavyItalic, 11.5f, lw, 8f), UiKit.Fg);
-        UiKit.Text(new Rect(lx, r.y + U(25), lw, U(14)), it.detail, UiKit.Body, UiKit.Fit(it.detail, UiKit.Body, 8.6f, lw, 6.5f), UiKit.InkSub);
-        Color nc = it.state == Downloads.State.Done ? UiKit.GoodInk : it.state == Downloads.State.Failed ? UiKit.BadInk : run ? UiKit.Fg : UiKit.InkSoft;
-        UiKit.Text(new Rect(lx, r.y + U(39), lw, U(14)), it.note, run ? UiKit.Heavy : UiKit.Body, UiKit.Fit(it.note, run ? UiKit.Heavy : UiKit.Body, 8.6f, lw, 6.5f), nc);
-        if (!fin) UiKit.Meter(new Rect(lx, r.yMax - U(9), lw, Mathf.Max(2f, Mathf.Round(U(3.5f)))), it.progress, run ? UiKit.Team : UiKit.InkMuted);
+        if (Event.current.type != EventType.Repaint) return changed;
+        // ---- its status in a column: the words, and the bar under them while it is not finished
+        float cw = Mathf.Min(U(190), r.width * 0.26f), cx = xr - cw;
+        Font nf = run ? UiKit.Heavy : UiKit.Body;
+        Color nc = it.state == Downloads.State.Failed ? UiKit.BadInk : run || it.state == Downloads.State.Done ? UiKit.Fg : UiKit.InkSub;
+        if (fin) UiKit.Text(new Rect(cx, r.y, cw, r.height), it.note, nf, UiKit.Fit(it.note, nf, 10f, cw, 7f), nc, TextAnchor.MiddleRight);
+        else
+        {
+            UiKit.Text(new Rect(cx, r.center.y - U(15), cw, U(15)), it.note, nf, UiKit.Fit(it.note, nf, 10f, cw, 7f), nc, TextAnchor.MiddleRight);
+            UiKit.Meter(new Rect(cx, r.center.y + U(6), cw, Mathf.Max(2f, Mathf.Round(U(3f)))), it.progress, run ? UiKit.Team : UiKit.InkMuted);
+        }
+        // ---- what it is: its name, and under it the kind of thing
+        float lx = r.x + pad, lw = Mathf.Max(U(60), cx - U(14) - lx);
+        UiKit.Text(new Rect(lx, r.center.y - U(16), lw, U(17)), it.title, UiKit.Heavy, UiKit.Fit(it.title, UiKit.Heavy, 12f, lw, 8f), UiKit.Fg);
+        UiKit.Text(new Rect(lx, r.center.y + U(2), lw, U(14)), it.detail, UiKit.Body, UiKit.Fit(it.detail, UiKit.Body, 9.2f, lw, 6.5f), UiKit.InkSub);
         return changed;
     }
 }

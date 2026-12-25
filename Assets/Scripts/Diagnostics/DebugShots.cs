@@ -55,6 +55,7 @@
 //   drvname / drvnum  the profile's name and number before the shots (MenuProfile; the suit's words, SuitName.cs)
 //   menu     home | driver | setup (more=1, mode=practice) | settings (tab=N) | mode | circuit (mode=quick|weekend|
 //            (mp: a multiplayer screen on test rooms, mpscreen=hub|signin|name|rooms|host|lobby|results|players|friends|card|invite; Online/UI)
+//            (downloads: the Downloads page with rows=N made-up items, default 4)
 //            champ|practice) | loading (mode=..., quali=1) | season (sub=hub|full|pick|card|goals, tab=N, card=N) | quali:
 //            a menu page instead of race frames (one shot, then done; season / quali show a made-up career / session)
 //   story    prologue | welcome | pre | end | <scene>: the career story film (StoryFilm.cs) instead of race frames, frozen
@@ -223,6 +224,7 @@ public partial class GameManager
             case "circuit": ui.ShotPlay(MenuUI.StepCircuit, m); break;
             case "skills": ui.ShotSkills(); break;
             case "challenges": ui.ShotChallenges(); break;   // the Challenges page (MenuChallenges.cs)
+            case "downloads": ui.ShotDownloads(DebugShots.GetInt(q, "rows", 4)); break;   // the Downloads page with made-up items (MenuDownloads.cs)
             case "career": ui.ShotCareer(); break;           // the career's chapter page (CareerScreens.cs; careerstars= sets the stars)
             case "card": ui.ShotCard(); break;               // the Driver card page (MenuCard.cs)
             case "unlock": ui.ShotUnlock(DebugShots.GetInt(q, "ut", 2600) / 1000f, DebugShots.GetInt(q, "urow", 0)); break;   // the badge unlock (MenuUnlock.cs; ut in ms)
@@ -542,7 +544,7 @@ public class DebugShots : MonoBehaviour
         if (menuPage == "badges") { MenuUI.ShotBadgesFlag = true; menuPage = "driver"; } // (the Badges page, MenuBadges.cs)
         if (menuPage == "welcome" || menuPage == "custom") { MenuUI.ShotFirst = menuPage == "welcome" ? 1 : 2; MenuUI.ShotCustCat = GetInt(q, "custcat", 0); menuPage = "home"; } // first-launch pages (MenuWelcome / MenuCustomize) // (the Helmet page: PlayerHelmet.cs)
         if (menuPage == "home" || menuPage == "driver" || menuPage == "setup" || menuPage == "settings" || menuPage == "mode" || menuPage == "circuit"
-            || menuPage == "loading" || menuPage == "season" || menuPage == "quali" || menuPage == "mp" || menuPage == "skills" || menuPage == "guide" || menuPage == "unlock" || menuPage == "challenges" || menuPage == "card" || menuPage == "career")
+            || menuPage == "loading" || menuPage == "season" || menuPage == "quali" || menuPage == "mp" || menuPage == "skills" || menuPage == "guide" || menuPage == "unlock" || menuPage == "challenges" || menuPage == "card" || menuPage == "career" || menuPage == "downloads")
         {
             if (menuPage == "mp") { gm.ShotMenu(false); MpScreens.Shot(Get(q, "mpscreen", "hub")); } // multiplayer screens on test rooms (Online/UI)
             else if (menuPage == "setup") { gm.ShotSetup(GetInt(q, "more", 0) == 1); if (Get(q, "mode", "") == "practice") gm.ShotPracticeSetup(); }
