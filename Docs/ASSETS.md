@@ -105,3 +105,17 @@ team colour, 1 = accent) or, in hair-card islands, the hair's coverage (People2H
 Triangles per LOD: drivers 19k (hero, within 9 m) / 4k / 1.5k / 0.5k; engineers / marshals ~4k / 1.5k / 0.55k (the stop
 crew ~3.1k under the helmet); podium people ~5-6k / 1.5-1.8k / 0.55k (with hair cards). Sizes: people2.bytes 1.1 MB +
 0.9 MB atlas, people3.bytes 1.8 MB + 2.0 MB, people3p.bytes 4.3 MB + 2.6 MB, mixamo.bytes 2.6 MB.
+
+## The menu's Earth (Resources/Ui/EarthDay.jpg, EarthFx.jpg; drawn by Ui/Earth.shader, EarthHome.cs)
+Added 2026-12-25 (Menus lane). SOURCE TO CONFIRM BEFORE THE PLAY STORE RELEASE: the files reached the repo through a
+web package and a web example, not straight from the original publisher, and neither says where its pictures are from.
+- `EarthDay.jpg` (2048x1024): `example/img/earth-blue-marble.jpg` of the npm package three-globe 2.45.7 (the package's
+  code is MIT; it does not state the picture's source). It looks like NASA's Blue Marble Next Generation day map.
+- `EarthFx.jpg` (2048x1024), three layers in one file: red = city lights, from the same package's
+  `example/img/earth-night.jpg` (looks like NASA's Black Marble; not stated); green = clouds, from a file named
+  `earth_clouds_2048.png` as in the three.js examples (origin not confirmed); blue = height, from the package's
+  `example/img/earth-topology.png` (not stated; the shader does not read it).
+- To do (Menus lane): replace all layers with files fetched from NASA's own pages (Visible Earth: Blue Marble, Black
+  Marble; NASA imagery is free to use with credit "NASA Earth Observatory"), or drop a layer that cannot be sourced
+  (the shader runs without clouds and lights: `_Rich` 0). NASA's image host is blocked in the cloud sessions; use the
+  laptop's browser.
