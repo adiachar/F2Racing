@@ -113,7 +113,7 @@ public sealed class EarthHome
 
     // a dock cell: the icon in a tinted square, the title in italic capitals, a quiet line under it; a line in the team
     // colour grows under it while it is held. True when tapped.
-    static bool Cell(Rect r, int icon, string title, string sub, bool first)
+    public static bool Cell(Rect r, int icon, string title, string sub, bool first)
     {
         bool hit = UiKit.Press(r, true, out float p);
         if (Event.current.type != EventType.Repaint) return hit;
@@ -160,6 +160,15 @@ public sealed class EarthHome
         float r = Mathf.Lerp(r0, r1, k);
         if (since < 1.6f) UiKit.Busy(0.1f);
         Globe(c, r, a * Mathf.Lerp(1f, 0.62f, k), rich, false, k >= 1f ? c.y - r * 1.12f : 0f);
+    }
+
+    // the same backdrop for a page drawn outside MenuUI (Multiplayer's hub, Settings): the menu's own Earth, and NOTHING
+    // when it is not loaded (Settings also opens in a race: it must never load the Earth's pictures there)
+    static EarthHome menus;
+    public EarthHome() { menus = this; }
+    public static void Behind(UiKit.Frame f, float since)
+    {
+        if (menus != null && menus.mat != null) menus.Backdrop(f, since, menus.fx != null);
     }
 
     // the one coloured block of a page (RACE, SELECT, RACE NOW): the team colour, italic capitals. True when tapped.
