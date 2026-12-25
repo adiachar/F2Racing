@@ -454,6 +454,7 @@ public class DebugShots : MonoBehaviour
         People.Rig.AuditOn = GetF(q, "audit", 0f) > 0f; // audit=STEP: the pose audit (PoseAudit.cs), every rig registered
         Title("SHOT_BOOT");
         PerfStats.FromQuery(q); // stats=1: render stats overlay + a PERF_STATS console line per shot (PerfStats.cs)
+        FrameLog.FromQuery(q);  // flog=1 / flog=2: the performance graph "On" / "Results only" for this run (FrameLog.cs)
         ModelInstancing.FromQuery(q); // inst=0: model trees merged as before (A/B against the GPU-instanced ones)
         if (Get(q, "photo", "1") == "0") { EnvTex.NoPhotos = true; Sky.NoPhotoSky = true; } // photo=0: procedural textures + sky (A/B)
         if (Get(q, "blob", "1") == "0") CarModel.HideBlob = true; // blob=0: no contact (sky) shade under the cars (A/B)

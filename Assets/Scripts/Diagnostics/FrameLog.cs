@@ -1,7 +1,10 @@
 // FrameLog.cs — on-device frame-time diagnostics (Settings > GRAPHICS > "Performance graph (debug)", off by default;
-// PlayerPrefs "frameLog"). Written for the "same spot, different laps: 60 to 20 fps" report: Docs/PERF-INVESTIGATION.md.
+// PlayerPrefs "frameLog": 0 off, 1 "On", 2 "Results only"). Written for the "same spot, different laps: 60 to 20 fps"
+// report: Docs/PERF-INVESTIGATION.md.
+// "Results only" (Adi, Dec 25: the graph covered the view and he could not drive): the same samples and rows, but nothing
+// is drawn and no text is written until the race Results screen is up, where the whole picture shows as with "On".
 //
-// Top left, always while on:
+// Top left, always while "On":
 //  * a graph of the last ~5 s of frames: one bar per frame, as wide as the frame lasted and as tall as its time
 //    (0-50 ms; lines at the lock's interval, 33 and 50 ms). Green = on time (<= 1.25 x the lock's interval),
 //    yellow = up to 2x, red = longer. Markers on top: magenta = a garbage collection finished in that frame, orange =
@@ -35,16 +38,26 @@ using UnityEngine;
 public class FrameLog : MonoBehaviour
 {
     // ---------------------------------------------------------------- the setting
-    static bool show; static int showRead = -1; static FrameLog inst;
-    public static bool Show
+    // 0 = off (no component), 1 = on, 2 = results only (see the top of this file); any other saved value reads as off
+    static int mode = -1; static FrameLog inst;
+    public static int Mode
     {
-        get { if (showRead < 0) { showRead = 1; show = Prefs.GetInt("frameLog", 0) == 1; } return show; }
+        get { if (mode < 0) { mode = Prefs.GetInt("frameLog", 0); if (mode < 0 || mode > 2) mode = 0; } return mode; }
         set
         {
-            show = value; showRead = 1; Prefs.SetInt("frameLog", value ? 1 : 0);
-            if (value) Ensure(); else if (inst != null) { Destroy(inst.gameObject); inst = null; }
+            mode = value < 0 || value > 2 ? 0 : value; Prefs.SetInt("frameLog", mode);
+            if (mode != 0) Ensure(); else if (inst != null) { Destroy(inst.gameObject); inst = null; }
         }
     }
+    public static bool Show => Mode != 0;
+    // shot mode (DebugShots.Init): flog=1 / flog=2 turns it on for that run only (nothing is saved)
+    internal static void FromQuery(System.Collections.Generic.Dictionary<string, string> q)
+    {
+        if (q == null) return;
+        int m = DebugShots.GetInt(q, "flog", 0); if (m < 1 || m > 2) return;
+        mode = m; Ensure();
+    }
+    static bool Hidden => mode == 2 && !ResultsUp; // "Results only": nothing on screen but the Results screen's picture
     public static void Ensure()
     {
         if (inst != null || !Show) return;
@@ -157,7 +170,7 @@ public class FrameLog : MonoBehaviour
         if (Racing) RowAdd(ms, tim, main, rend, gpu, wait, alloc, gcHit ? 1 : 0, why);
 
         float now = Time.unscaledTime;
-        if (now >= nextText) { nextText = now + 0.5f; Text(); aN = aTimN = aStepsMax = 0; aMs = aMain = aRend = aGpu = aWait = aPhys = aSteps = 0; aAlloc = 0; }
+        if (now >= nextText) { nextText = now + 0.5f; if (!Hidden) Text(); aN = aTimN = aStepsMax = 0; aMs = aMain = aRend = aGpu = aWait = aPhys = aSteps = 0; aAlloc = 0; }
         if (ResultsUp && (sumDirty || now >= nextSum)) { nextSum = now + 1f; sumDirty = false; SummaryText(); }
         else if (!ResultsUp) sumDirty = true;
     }
@@ -266,7 +279,7 @@ public class FrameLog : MonoBehaviour
     // ---------------------------------------------------------------- drawing
     void OnGUI()
     {
-        if (Event.current.type != EventType.Repaint) return;
+        if (Event.current.type != EventType.Repaint || Hidden) return;
         GUI.depth = -200;
         float h = Screen.height, sw = Screen.width;
         float x0 = Mathf.Round(h * 0.02f), y0 = Mathf.Round(h * 0.02f);
