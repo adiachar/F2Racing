@@ -167,9 +167,10 @@ public sealed class SettingsUI
 
     int lastDrawFrame = -100; float openT = -9f;
     public static bool ShotPage;   // (kept for DebugShots page=1, which asked for a tab's page instead of the old overview: the page is always the list now)
-    // (every glyph from the first sheet, UiIcons: "helmet" lives in UiIcons2, which a race has no other use for, 0.35 MB)
-    static readonly string[] TabGlyph = { "steer", "sliders", "carside", "camera", "gfx", "sound", "flag", "user" };
-    string[] tabUpper; int[] tabGlyph;   // the rail's words and glyphs (made once)
+    // The rail is words only (Dec 25, measured): a glyph per section was 8 draws on every tab, which put the short
+    // ACCOUNT tab 10 draws over main's page, and over a paused race the glyphs loaded the icon sheet (about 1 MB)
+    // on a tab where main's page loads nothing.
+    string[] tabUpper;   // the rail's words (made once)
 
     // part n of the page comes in after the ones before it: slow enough to be felt (the family's pace, EarthHome.cs)
     static float PartIn(float since, int n) => UiKit.EaseOut((since - 0.09f * n - 0.05f) / 0.95f);
@@ -190,8 +191,8 @@ public sealed class SettingsUI
         int nt = tabs.Count;
         if (tabUpper == null || tabUpper.Length != nt)
         {
-            tabUpper = new string[nt]; tabGlyph = new int[nt];
-            for (int t = 0; t < nt; t++) { tabUpper[t] = UiKit.Upper(tabs[t].name); tabGlyph[t] = UiKit.GlyphIndex(t < TabGlyph.Length ? TabGlyph[t] : "sliders"); }
+            tabUpper = new string[nt];
+            for (int t = 0; t < nt; t++) tabUpper[t] = UiKit.Upper(tabs[t].name);
         }
         tab = Mathf.Clamp(tab, 0, nt - 1);
 
@@ -244,7 +245,7 @@ public sealed class SettingsUI
 
         // ---- the rail: a row for each section, the chosen one lit, the team colour's marker on its left edge
         UiKit.PushAlpha(eR);
-        if (paint) EarthHome.Plate(rail);
+        if (paint) EarthHome.Plate(rail, false);   // (no top hairline on the two plates and the back square: a draw each)
         for (int t = 0; t < nt; t++)
         {
             var row = new Rect(rail.x, rail.y + t * railRow, rail.width, railRow);
@@ -257,10 +258,7 @@ public sealed class SettingsUI
                     UiKit.Rect(row, UiKit.A(UiKit.ChipHi, on));
                     UiKit.Rect(new Rect(row.x, row.y, Mathf.Max(2f, Mathf.Round(S(3f))), row.height), UiKit.A(UiKit.Team, on));
                 }
-                // (over a paused race the rail is words only: its glyphs would load the icon sheet, 1.3 MB, on a tab whose
-                // rows draw none, ACCOUNT, where main's page loads nothing; from the menu the sheet is the menu's own)
-                float gs = Mathf.Min(S(15), railRow * 0.52f), tx = row.x + S(16) + (inRace ? 0f : gs + S(12)), tw = row.xMax - S(8) - tx;
-                if (!inRace) UiKit.Glyph(new Rect(row.x + S(16), row.center.y - gs * 0.5f, gs, gs), tabGlyph[t], Color.Lerp(UiKit.InkSub, UiKit.Team, on));
+                float tx = row.x + S(18), tw = row.xMax - S(8) - tx;
                 UiKit.Text(new Rect(tx, row.y, tw, row.height), tabUpper[t], UiKit.HeavyItalic, UiKit.Fit(tabUpper[t], UiKit.HeavyItalic, 11.5f, tw, 8f), Color.Lerp(UiKit.InkSub, UiKit.Fg, on));
             }
             if (tapped && t != tab) { tab = t; resetArmedTab = -1; UiKit.Mark(KeyTabSwitch); }
@@ -270,7 +268,7 @@ public sealed class SettingsUI
         // ---- the plate and its rows (a scrolling list); the rows fade in after a section switch
         if (tab != tabAtStart) { cur = tabs[tab]; maxScroll = Mathf.Max(0, TotalH(cur) - listH); scroll[tab] = Mathf.Clamp(scroll[tab], 0, maxScroll); }
         UiKit.PushAlpha(eP);
-        if (paint) EarthHome.Plate(panel);
+        if (paint) EarthHome.Plate(panel, false);
         float sinceTab = UiKit.Since(KeyTabSwitch);
         GUI.BeginGroup(view);
         origin = view.position; clip = view;
@@ -279,13 +277,14 @@ public sealed class SettingsUI
         {
             var it = cur.items[i];
             if (it.hidden != null && it.hidden()) continue;
+            bool firstRow = yAcc == 0f;
             float rh = RH(it), y = yAcc - scroll[tab]; yAcc += rh;
             if (y + rh < 0 || y > listH) continue;
             UiKit.PushAlpha(UiKit.EaseOut(sinceTab / 0.1f)); // all rows fade together, no stagger, no slide
             string why = it.locked != null ? it.locked() : null;
             bool live = why == null;
             int id = tab * 10000 + i * 20;
-            if (y + rh <= listH) UiKit.Rect(new Rect(0, y + rh - UiKit.HairPx, cw, UiKit.HairPx), UiKit.A(Color.white, 0.07f));   // (a row cut by the plate's edge has its line out of sight)
+            if (!firstRow && y > 0f) UiKit.Rect(new Rect(0, y, cw, UiKit.HairPx), UiKit.A(Color.white, 0.07f));   // a line between rows only: none over the first, none under the last
             var oc = GUI.color; if (!live) GUI.color = new Color(oc.r, oc.g, oc.b, oc.a * 0.38f);
             // the label and one quiet line under it, the block centred on the row
             float tw = lw - S(14);
@@ -316,6 +315,7 @@ public sealed class SettingsUI
             bool armed0 = resetArmedTab == tab && now0 - resetArmedT < 3f, done0 = now0 - resetDoneT < 1.5f;
             if (ry < listH && ry + rowH > 0)
             {
+                if (yAcc > 0f && ry > 0f) UiKit.Rect(new Rect(0, ry, cw, UiKit.HairPx), UiKit.A(Color.white, 0.07f));   // the line between the last row and this one
                 string rt0 = done0 ? "DEFAULTS RESTORED" : armed0 ? "TAP AGAIN TO RESET" : "RESET TAB TO DEFAULTS";
                 float rbw0 = UiKit.Width(rt0, UiKit.HeavyItalic, 12.5f) + S(8);
                 var rr0 = new Rect(0, ry + (rowH - S(44)) / 2, rbw0, S(44));
@@ -347,7 +347,7 @@ public sealed class SettingsUI
         float sy = by + (bh - sq) * 0.5f, hx = x0;
         if (!inRace)
         {
-            if (EarthHome.Square(UiKit.Rise(new Rect(x0, sy, sq, sq), eB, 16f), UiKit.IconBack)) close = true;
+            if (EarthHome.Square(UiKit.Rise(new Rect(x0, sy, sq, sq), eB, 16f), UiKit.IconBack, false)) close = true;
             hx += sq + S(12);
         }
         else
