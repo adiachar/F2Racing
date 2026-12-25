@@ -84,7 +84,7 @@ public class EngineAudio : MonoBehaviour
     // per-class engine voices (F1, F2, F3): the numbers live in EngineVoices.cs
 
     // tyre layer levels (at a full drive of 1)
-    const float LvScrubF = 0.30f, LvScrubR = 0.38f, LvGroan = 0.55f, LvSqueal = 1.2f, LvSpin = 0.35f, LvLock = 0.5f, LvChirp = 0.12f;
+    const float LvScrubF = 0.225f, LvScrubR = 0.38f, LvGroan = 0.55f, LvSqueal = 1.2f, LvSpin = 0.35f, LvLock = 0.5f, LvChirp = 0.12f;
     int rate = 48000;
     double firePh;          // firing phase 0..1
     int cyl;                // which cylinder fires next
