@@ -743,7 +743,7 @@ fixed4 frag (v2f i) : SV_Target
         half s32 = s16 * s16, s128 = s32 * s32; s128 *= s128;
         add += _SunCol.rgb * ((s32 * 0.8 + s128 * 3.0) * wetG * (1.0 - 0.7 * (half)_Wet) * (0.3 + 0.7 * sunVis)) - skyF * wetG;
         // the mirror: the trackside cube (CarEnv.cs, the one the car paint reads) along the reflected view, so stands,
-        // trees and the cloud deck show in the water; ONE read, blurred a mip for the rain-rippled film. Skipped while
+        // trees and the cloud deck show in the water; ONE read, blurred ~2.6 mips for the rain-rippled film (at 1.2 a far cube's trees made a dark patch with box edges ahead of the car). Skipped while
         // CarEnv bakes (neutral grade: the cube being drawn may be the bound one) and without a cube: the sky colour,
         // as bright as the open sky, less in tunnels and deep shade
         half skyVis = saturate(dot(light, half3(0.3, 0.59, 0.11)) * 1.4);
@@ -752,7 +752,7 @@ fixed4 frag (v2f i) : SV_Target
         {
             float3 Rv = reflect(-V, (float3)N);
             Rv.y = abs(Rv.y);
-            mir = UNITY_SAMPLE_TEXCUBE_LOD(_F2EnvCube, Rv, 1.2).rgb * (0.6 + 0.4 * skyVis);
+            mir = UNITY_SAMPLE_TEXCUBE_LOD(_F2EnvCube, Rv, 2.6).rgb * (0.6 + 0.4 * skyVis);
         }
         col = lerp(col, mir, saturate((0.02 + 0.98 * fres) * wetG * 0.95));
     }
