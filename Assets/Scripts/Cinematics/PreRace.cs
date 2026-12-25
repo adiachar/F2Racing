@@ -1425,7 +1425,7 @@ public partial class GameManager
             if (mapMat.HasProperty("_Cull")) mapMat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
             if (mapMat.HasProperty("_ZWrite")) mapMat.SetInt("_ZWrite", 0);
             if (mapMat.HasProperty("_ZTest")) mapMat.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.Always);
-            mapGo = new GameObject("TourLine"); mapGo.AddComponent<LiveMesh>(); // (its colours change: kept readable)
+            mapGo = new GameObject("TourLine") { layer = CarEnv.NoBakeLayer }; mapGo.AddComponent<LiveMesh>(); // (its colours change: kept readable)
             mapGo.AddComponent<MeshFilter>().sharedMesh = mapMesh;
             mapMr = mapGo.AddComponent<MeshRenderer>(); mapMr.sharedMaterial = mapMat;
             mapMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mapMr.receiveShadows = false;
