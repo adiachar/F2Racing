@@ -184,11 +184,12 @@ public sealed class EarthHome
     }
 
     // a plate of the dock's surface (cards, bars): the fill and the light hairline along its top
-    public static void Plate(Rect r)
+    // (hair = false: a small plate among several, one draw each)
+    public static void Plate(Rect r, bool hair = true)
     {
         if (Event.current.type != EventType.Repaint) return;
         UiKit.Rect(r, Dock);
-        UiKit.Rect(new Rect(r.x, r.y, r.width, UiKit.HairPx), UiKit.A(Color.white, 0.12f));
+        if (hair) UiKit.Rect(new Rect(r.x, r.y, r.width, UiKit.HairPx), UiKit.A(Color.white, 0.12f));
     }
 
     // a square button with an icon (back, previous, next): the dock's surface. True when tapped.

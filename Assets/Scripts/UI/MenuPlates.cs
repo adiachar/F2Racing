@@ -17,7 +17,7 @@ public static class MenuPlates
     {
         bool tap = UiKit.Press(r, true, out float pr);
         if (Event.current.type != EventType.Repaint) return tap;
-        EarthHome.Plate(r);
+        EarthHome.Plate(r, false);
         if (pr > 0.01f) UiKit.Rect(r, UiKit.A(Color.white, 0.05f * pr));
         float bs = Mathf.Min(UiKit.U(44), r.height - UiKit.U(12)), tx = r.x + bs + UiKit.U(10), tw = r.xMax - UiKit.U(10) - tx;
         UiKit.BadgeIdle(new Rect(r.x + UiKit.U(5), r.center.y - bs * 0.5f, bs, bs), cell, pips, cell >= UiKit.BadgeSr ? 0.6f : 0.25f);
@@ -32,16 +32,15 @@ public static class MenuPlates
     {
         bool hit = UiKit.Press(r, true, out float p);
         if (Event.current.type != EventType.Repaint) return hit;
-        EarthHome.Plate(r);
+        EarthHome.Plate(r, false);
         if (p > 0.01f) UiKit.Rect(r, UiKit.A(Color.white, 0.05f * p));
         float b = Mathf.Min(UiKit.U(32), r.height - UiKit.U(12));
         var box = new Rect(r.x + UiKit.U(9), r.center.y - b * 0.5f, b, b);
         UiKit.Rect(box, Color.Lerp(UiKit.A(UiKit.Team, 0.16f), UiKit.Team, p));
         UiKit.Glyph(UiKit.Scale(box, 0.62f), glyph, Color.Lerp(UiKit.Team, UiKit.OnColor(UiKit.Team), p));
-        float tx = box.xMax + UiKit.U(9), tw = r.xMax - UiKit.U(26) - tx;
+        float tx = box.xMax + UiKit.U(9), tw = r.xMax - UiKit.U(10) - tx;
         UiKit.Text(new Rect(tx, r.center.y - UiKit.U(15), tw, UiKit.U(16)), title, UiKit.HeavyItalic, UiKit.Fit(title, UiKit.HeavyItalic, 12f, tw, 9f), UiKit.Fg);
         UiKit.Text(new Rect(tx, r.center.y + UiKit.U(1), tw, UiKit.U(13)), sub, UiKit.Body, UiKit.Fit(sub, UiKit.Body, 9.2f, tw, 7f), UiKit.InkSub);
-        UiKit.Icon(new Rect(r.xMax - UiKit.U(20), r.center.y - UiKit.U(5), UiKit.U(10), UiKit.U(10)), UiKit.IconNext, UiKit.InkSub);
         if (p > 0.01f) UiKit.Rect(new Rect(r.x, r.yMax - UiKit.U(2.5f), r.width * p, UiKit.U(2.5f)), UiKit.Team);
         return hit;
     }
