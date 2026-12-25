@@ -468,11 +468,11 @@ public class EngineAudio : MonoBehaviour
         float towIn = Mathf.Clamp01(Fin(tow, 0));
         float vn = Mathf.Clamp01(sp / 95f);
         float windView = vw == 1 ? 2.6f : vw == 0 ? 1.0f : 0f, hissView = vw == 1 ? 2.2f : vw == 0 ? 0.7f : 0f;
-        float tWind = WindVol * vn * vn * 0.11f * (1 - 0.35f * towIn) * windView;
-        float tHiss = WindVol * vn * vn * vn * 0.03f * (1 - 0.3f * towIn) * hissView;   // air tearing past the helmet: only really there above 200 km/h
-        float tRush = WindVol * Mathf.Pow(vn, 2.2f) * 0.045f * windView;
-        float tBoom = vw == 1 ? WindVol * vn * vn * 0.07f : 0;                          // helmet / airbox resonance (onboard)
-        float tThump = WindVol * towIn * vn * vn * 0.10f * (vw == 1 ? 1f : vw == 0 ? 0.35f : 0f); // dirty air buffeting the helmet
+        float tWind = vn * vn * (0.11f * WindVol) * (1 - 0.35f * towIn) * windView;
+        float tHiss = vn * vn * vn * (0.03f * WindVol) * (1 - 0.3f * towIn) * hissView;   // air tearing past the helmet: only really there above 200 km/h
+        float tRush = Mathf.Pow(vn, 2.2f) * (0.045f * WindVol) * windView;
+        float tBoom = vw == 1 ? vn * vn * (0.07f * WindVol) : 0;                          // helmet / airbox resonance (onboard)
+        float tThump = towIn * vn * vn * (0.10f * WindVol) * (vw == 1 ? 1f : vw == 0 ? 0.35f : 0f); // dirty air buffeting the helmet
         float buffDepth = 1.2f + 2.5f * towIn;
         float kBuf = 1 - Mathf.Exp(-6.2831853f * 5f / fs);                  // buffeting: noise below about 5 Hz
         gustTimer -= chunkSec; if (gustTimer <= 0) { gustTimer = 0.35f + 0.9f * Mathf.Abs(Noise()); gustT = Noise(); }
