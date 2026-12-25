@@ -68,8 +68,6 @@ public class CarEnv : MonoBehaviour
     // Sky.SetWeather: the sky changed, so every cube is baked again (one per frame, nearest first)
     public static void Rebake() { if (Cur != null && !Cur.first) Cur.Queue(); }
 
-    internal static bool Baking => Cur != null && (Cur.first || Cur.pending > 0); // (DebugShots introbake=)
-
     void Queue()
     {
         Vector3 p = Where();

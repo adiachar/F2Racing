@@ -142,7 +142,7 @@ public partial class GameManager
         int carTeam = DebugShots.GetInt(q, "carteam", -1);
         if (carTeam >= 0) { Livery.Player[0] = Livery.Teams[Mathf.Clamp(carTeam, 0, Livery.Teams.Length - 1)]; liveryIdx = 0; }
         shotHud = DebugShots.Get(q, "hud", "0") == "1";
-        shotIntro = DebugShots.Get(q, "intro", "") != "" || DebugShots.Get(q, "introbake", "") != ""; // intro=t1,t2,...: frames of the pre-race intro (PreRace.cs)
+        shotIntro = DebugShots.Get(q, "intro", "") != ""; // intro=t1,t2,...: frames of the pre-race intro (PreRace.cs)
         shotTyres = DebugShots.Get(q, "tyrepick", "0") == "1"; // the starting-tyres card (TyrePit.cs)
         string ql = DebugShots.Get(q, "quality", "High").ToLowerInvariant();
         int g = System.Array.FindIndex(GfxNames, n => n.ToLowerInvariant() == ql); gfxIdx = g >= 0 ? g : 3;
@@ -251,8 +251,6 @@ public partial class GameManager
     internal string ShotsTrackInfo => track == null ? "" : $"{MapNames[mapIdx]} length {track.length:0} m, {rivals.Count} rivals";
 
     // put the player on the racing line at lap distance s (heading along the line), the rivals around it
-    internal void ShotIntroOff() { shotIntro = false; PreRaceAbort(); } // (introbake=)
-
     internal void ShotPlace(double s, int camIdx, double kmh)
     {
         PitShotClear(); // no pit stop carried over from the last shot (PitCrew.cs)
@@ -735,18 +733,6 @@ public class DebugShots : MonoBehaviour
                 }
             Title("SHOT_DONE " + k);
             yield break;
-        }
-        float introBake = GetF(q, "introbake", -1f);
-        if (introBake >= 0f)
-        {
-            // introbake=t: the car's reflection cubes baked again while the pre-race film stands at t s (as a race start does),
-            // then the film dropped and the spots shot as usual; bakeair=0: as before Dec 26 (the red lap line and the thin air baked in)
-            gm.ShotIntro(introBake);
-            for (int f = 0; f < 8; f++) yield return null;
-            if (Get(q, "bakeair", "1") == "0") { Sky.ShotBakeAirOff(); var tl = GameObject.Find("TourLine"); if (tl != null) tl.layer = 0; }
-            CarEnv.Rebake();
-            while (CarEnv.Baking) yield return null;
-            gm.ShotIntroOff();
         }
         int count = spots.Count * cams.Count, n = 0;
         foreach (double s in spots)
