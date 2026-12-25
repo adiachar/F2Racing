@@ -28,6 +28,7 @@ public class CarEnv : MonoBehaviour
     public static CarEnv Cur;
     public static float BakeMs;             // time spent rendering the cubes (all of them, CPU side)
     public static int Count, Bytes;
+    public const int NoBakeLayer = 5;       // things in the world that no reflection cube may see (the intro's red lap line: PreRace.TourLine)
 
     const int Size = 48, MaxCubes = 22, MinCubes = 8;
     const float Spacing = 400f, EyeUp = 1.1f, Far = 450f, BakeLodBias = 0.5f;
@@ -66,6 +67,8 @@ public class CarEnv : MonoBehaviour
 
     // Sky.SetWeather: the sky changed, so every cube is baked again (one per frame, nearest first)
     public static void Rebake() { if (Cur != null && !Cur.first) Cur.Queue(); }
+
+    internal static bool Baking => Cur != null && (Cur.first || Cur.pending > 0); // (DebugShots introbake=)
 
     void Queue()
     {
@@ -118,7 +121,7 @@ public class CarEnv : MonoBehaviour
             var cg = new GameObject("CarEnvLiveCam"); cg.transform.SetParent(transform, false);
             liveCam = cg.AddComponent<Camera>(); liveCam.enabled = false;
             liveCam.clearFlags = CameraClearFlags.Skybox; liveCam.renderingPath = RenderingPath.Forward;
-            liveCam.cullingMask = ~((1 << 5) | (1 << MenuStudio.Layer)); // cars and people in; UI and the menu set out
+            liveCam.cullingMask = ~((1 << NoBakeLayer) | (1 << MenuStudio.Layer)); // cars and people in; UI and the menu set out
             liveCam.nearClipPlane = 0.3f; liveCam.farClipPlane = LiveFar;
             liveCam.allowHDR = false; liveCam.allowMSAA = false; liveCam.useOcclusionCulling = false;
         }
@@ -195,7 +198,7 @@ public class CarEnv : MonoBehaviour
             var cg = new GameObject("CarEnvCam"); cg.transform.SetParent(transform, false);
             cam = cg.AddComponent<Camera>(); cam.enabled = false;
             cam.clearFlags = CameraClearFlags.Skybox; cam.renderingPath = RenderingPath.Forward;
-            cam.cullingMask = ~((1 << LightBake.CarLayer) | (1 << 5) | (1 << MenuStudio.Layer)); // no cars / people, UI, menu set
+            cam.cullingMask = ~((1 << LightBake.CarLayer) | (1 << NoBakeLayer) | (1 << MenuStudio.Layer)); // no cars / people, UI, menu set
             cam.nearClipPlane = 0.3f; cam.farClipPlane = Far;
             cam.allowHDR = false; cam.allowMSAA = false; cam.useOcclusionCulling = false;
         }
@@ -221,6 +224,7 @@ public class CarEnv : MonoBehaviour
         Shader.SetGlobalVector("_GradeTint", Vector4.one); Shader.SetGlobalVector("_GradeLift", Vector4.zero);
         Shader.SetGlobalVector("_GradeGamma", Vector4.zero); Shader.SetGlobalVector("_GradeGain", Vector4.one);
 
+        Sky.BakeAir(true); // (the pre-race film's high cameras thin the haze and the fog: the cubes are seen from the road)
         for (int c = 0; c < count && pending > 0; c++)
         {
             int i = order[--pending];
@@ -242,6 +246,7 @@ public class CarEnv : MonoBehaviour
             cubes[i].GenerateMips();
             ready[i] = true;
         }
+        Sky.BakeAir(false);
 
         Grade.Push(Grade.Last);
         QualitySettings.lodBias = lodBias; QualitySettings.shadows = shadows;
