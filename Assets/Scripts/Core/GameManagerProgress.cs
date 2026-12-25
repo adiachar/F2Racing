@@ -583,7 +583,7 @@ public partial class GameManager
     void ProgressResetTap()
     {
         float now = Time.realtimeSinceStartup;
-        if (now - pgResetAsk < 3f) { MenuProfile.ResetProgress(); pgResetDone = now; pgResetAsk = -10f; }
+        if (now - pgResetAsk < 3f) { MenuProfile.ResetProgress(); CareerMode.ResetAll(); pgResetDone = now; pgResetAsk = -10f; }
         else pgResetAsk = now;
     }
 }

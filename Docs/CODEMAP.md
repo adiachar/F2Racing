@@ -24,10 +24,12 @@ the cars' look: model, LODs, decals and liveries, reflections, mirrors, steering
 - `SkidMarks.cs` (122) dark rubber streaks left on the asphalt when a tyre slides, spins or locks.
 - `SteeringWheel.cs` (773) the player's steering wheel in the cockpit. The wheel is a real F1 wheel model (Resources/Wheel:
 
-## Career/ (8 files, 1,507 lines)
+## Career/ (10 files, 1,900 lines)
 the career: season save, goals, story cards, difficulty, driver progression and rating
 
 - `Career.cs` (166) the career's goals (Season.cs keeps the save; Story.cs tells the story; SeasonUI.cs shows both).
+- `CareerChapters.cs` career mode as data: seasons, chapters, events and their star targets (checked by Tools/CareerCheck).
+- `CareerMode.cs` career mode's rules and progress: stars, what is open, the running event and its result, the save. CareerSession.cs runs the events.
 - `Challenges.cs` daily (3) and weekly (3) challenges seeded by date, progress from MenuProfile.RecordRace, streak with one forgiven day, XP on claim (Menus lane; page: MenuChallenges.cs).
 - `CareerDifficulty.cs` (97) GRID Autosport-style difficulty presets (Settings > ASSISTS "Difficulty", the career hub and the
 - `CareerSession.cs` (104) the career's hooks in the game loop (part of GameManager; the career itself: Season.cs, Career.cs,
