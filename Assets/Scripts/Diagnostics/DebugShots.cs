@@ -743,7 +743,7 @@ public class DebugShots : MonoBehaviour
             // then the film dropped and the spots shot as usual; bakeair=0: as before Dec 26 (the red lap line and the thin air baked in)
             gm.ShotIntro(introBake);
             for (int f = 0; f < 8; f++) yield return null;
-            if (Get(q, "bakeair", "1") == "0") { Sky.BakeAirOff = true; var tl = GameObject.Find("TourLine"); if (tl != null) tl.layer = 0; }
+            if (Get(q, "bakeair", "1") == "0") { Sky.ShotBakeAirOff(); var tl = GameObject.Find("TourLine"); if (tl != null) tl.layer = 0; }
             CarEnv.Rebake();
             while (CarEnv.Baking) yield return null;
             gm.ShotIntroOff();
