@@ -110,6 +110,14 @@ namespace FormulaSim
         public double tunnelFrom, tunnelTo;
         public double forest = 0.3;      // 0 = open land, 1 = dense forest round the circuit (Greenwood)
         public int pitSide;              // side of the start straight the real pit lane is on: +1 left, -1 right of the direction of travel; 0 = let the world builder choose
+        // The AI drivers' gains on this circuit (AiTuning, AiDriver.cs). They sit in the circuit's own definition, so a
+        // circuit is found by what it is and never by its place in a list (structure step 4). aiGains: the seven trained
+        // values in AiTuning.ToArray order (Tools/PhysicsCheck "train" writes them); null = the untrained defaults.
+        // aiLowAero: per car class (0 Premier, 1 Challenger, 2 Rookie) { x grip, x brakeUse } at the game's 36 % downforce
+        // (AiTuning.ForGame); null or a class it does not have = unchanged.
+        public double[] aiGains;
+        public double[][] aiLowAero;
+        public CircuitDef Ai(double[] gains, params double[][] lowAero) { aiGains = gains; aiLowAero = lowAero; return this; }
 
         public Track Build()
         {

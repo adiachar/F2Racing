@@ -52,8 +52,10 @@ Getting better never fails. If the lock fails on your change, put the code in th
 
 ## How to add things (so the tenth one costs the same work as the first)
 - **A feature** (a mode, a HUD part, a menu page, an assist): rules 1-3 above. One class, one folder, one owner lane.
-- **A track**: its definition in `Tracks/Circuits.cs`, at the END of `Circuits.All`, with its AI tuning rows
-  (`Tools/Guards/circuit_order.sh` holds this until tracks are found by id, step 4 below). Never reorder or remove.
+- **A track**: one definition in `Tracks/Circuits.cs` with its own id and its own AI gains (`.Ai(...)`), added at
+  the END of `Circuits.All`; then `sh Tools/Guards/circuit_order.sh --relock`. Find a circuit by its id
+  (`Circuits.ById`, `Circuits.IndexOf`), never by a number written in code. Never reorder or remove: an online
+  room's track and a "map" setting saved before step 4 still hold a circuit's place in the list.
 - **A car, a team, a driver, an event of the season, the career or online**: a row in that feature's table (as in
   `Livery.Teams`, `MpRooms.Events`), found by id. The rules that use it stay in `Race` / `Career` / `Online`; the
   screen that shows it stays in `UI`. No `if (track == 3)` in code: what differs per item is a field of its row.
@@ -70,13 +72,13 @@ Getting better never fails. If the lock fails on your change, put the code in th
 - A branch made before the lock that fails it (a feature built as a new part of `MenuUI`, say) is put right on its
   branch, or the Builds lane asks Adi for a one-time relock and notes it in `Docs/COORDINATION.md`.
 
-## The steps (each one goes to Adi before it merges; steps 4-7 are not approved yet)
+## The steps (1-3 on main Dec 24. Adi approved 4-7 on Dec 25: each merges alone, only when every proof passes at zero cost)
 | Step | What | Makes true |
 |---|---|---|
 | 1 | the manual checks run in the build; the structure lock | nothing can slip back |
 | 2 | `RealWorld`, `Trackside`, `Environment` split along their classes (moves only) | rule 4 for the three biggest files |
 | 3 | the circuits' definitions and road data out of `Physics` into `Tracks/` (moves only). The AI tables stay: the AI code reads them by a circuit's place in the list, so they move with step 4 | a circuit is added without opening a physics file |
-| 4 | tracks found by id, not by their place in a list; each circuit's AI tuning sits with its definition | a track is one data entry |
+| 4 | tracks found by id, not by their place in a list; each circuit's AI tuning sits with its definition (`CircuitDef.aiGains`, `aiLowAero`); the chosen circuit is saved by its id (`mapId`). Left by place on purpose: an online room's track (both players' builds must agree, `MpUnity.CircuitsPrint`) | a track is one data entry |
 | 5 | one settings class | one place that reads and writes saved values |
 | 6 | `GameManager` taken apart, one feature at a time | rules 2 and 3 for the old code too |
 | 7 | one assembly per layer (asmdef), Physics first, with a phone A/B | the compiler holds rule 1 |
