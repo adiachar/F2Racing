@@ -17,7 +17,7 @@ public sealed partial class MenuUI
     static readonly string[] RankNeed = { "Placement", "III \u00b7 II \u00b7 I", "III \u00b7 II \u00b7 I", "III \u00b7 II \u00b7 I", "III \u00b7 II \u00b7 I", "Top of the season" };
     static readonly string[] BadgeRowKick = { "D R I V E R   R A T I N G", "S A F E T Y   R A T I N G", "R A N K E D" };
     static readonly string[] BadgeRowSub = { "Win races and beat faster drivers to climb.", "Clean laps, no contact, no cutting.", "Season ranks, online. Each has III, II and I." };
-    const string BadgesKick = "B A D G E S", BadgesTitle = "CHASE THE TOP", YouTag = "YOU", TopTag = "TOP";
+    const string BadgesTitle = "CHASE THE TOP", YouTag = "YOU", TopTag = "TOP";
     static readonly Color TopGold = new Color(0.85f, 0.71f, 0.29f);
     static string[] drNames2, drNeed;
     int drHeadKey = int.MinValue, srHeadKey = int.MinValue, rkHeadKey = int.MinValue;
@@ -56,7 +56,6 @@ public sealed partial class MenuUI
         float e0 = UiKit.Enter(KeyBadges, 0, 0.05f, 0.45f);
         UiKit.PushAlpha(e0);
         float y = f.head - U(2);
-        UiKit.Text(new Rect(x0, y, W, U(13)), BadgesKick, UiKit.Heavy, 7.8f, UiKit.InkSub);
         UiKit.Text(new Rect(x0, y + U(11), W, U(28)), BadgesTitle, UiKit.HeavyItalic, 20f, UiKit.Fg);
         UiKit.PopAlpha();
 
@@ -74,7 +73,7 @@ public sealed partial class MenuUI
             UiKit.PopAlpha();
         }
 
-        if (EarthHome.Square(new Rect(f.x0 + U(14), f.bottom - U(38) - U(48), U(44), U(44)), UiKit.IconBack)) Back();
+        if (EarthHome.Square(new Rect(f.x0 + U(14), f.bottom - U(38) - U(48), U(44), U(44)), UiKit.IconBack, false)) Back();
     }
 
     // one ladder: the slanted plate, its name, where the player is, a line on how to climb, then its six badges

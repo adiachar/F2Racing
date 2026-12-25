@@ -78,7 +78,6 @@ public sealed partial class MenuUI
         float ix = col.x, iw = col.width, y = col.y;
         studio.Spin(new Rect(left.xMax + U(8), f.head + U(4), ix - U(16) - left.xMax, f.foot - U(4) - f.head - U(4)));
 
-        UiKit.Kicker(new Rect(ix, y, iw, U(13)), "Choose", 8.5f);
         int m = UiKit.PillTabs(new Rect(ix, y + U(15), iw, U(34)), HelmetModes, mode, 9.2f, true, false, 0x48454C);
         y += U(62);
         if (m != mode)
@@ -130,6 +129,6 @@ public sealed partial class MenuUI
         UiKit.PopAlpha();
 
         // ---- the action row
-        if (EarthHome.Square(new Rect(f.x0 + U(14), f.bottom - U(38) - U(48), U(44), U(44)), UiKit.IconBack)) GoPage(Page.Driver);
+        if (EarthHome.Square(new Rect(f.x0 + U(14), f.bottom - U(38) - U(48), U(44), U(44)), UiKit.IconBack, false)) GoPage(Page.Driver);
     }
 }

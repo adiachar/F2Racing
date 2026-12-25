@@ -193,13 +193,13 @@ public sealed class EarthHome
     }
 
     // a square button with an icon (back, previous, next): the dock's surface. True when tapped.
-    public static bool Square(Rect r, int icon)
+    public static bool Square(Rect r, int icon, bool hair = true)
     {
         bool hit = UiKit.Press(r, true, out float p);
         if (Event.current.type == EventType.Repaint)
         {
             UiKit.Rect(r, Color.Lerp(Dock, UiKit.ChipHi, p));
-            UiKit.Rect(new Rect(r.x, r.y, r.width, UiKit.HairPx), UiKit.A(Color.white, 0.12f));
+            if (hair) UiKit.Rect(new Rect(r.x, r.y, r.width, UiKit.HairPx), UiKit.A(Color.white, 0.12f));
             UiKit.Icon(UiKit.Scale(r, 0.42f), icon, UiKit.Fg);
         }
         return hit;

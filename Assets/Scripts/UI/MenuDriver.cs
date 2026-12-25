@@ -310,7 +310,7 @@ public sealed partial class MenuUI
     // (Dec 25, Adi: the Earth menu's family) the driver stands in the middle, big, and turns on a drag. Left: the name
     // in big type, the level with its line, the two ratings as plates with their badges (a tap: the Badges page).
     // Right: his sections as plates (card, helmet, wardrobe, badges). Bottom: back in its fixed place and the career
-    // numbers, two under each column. The name, number and country are edited on the Driver card page (MenuCard.cs).
+    // numbers, two under each column. The name, number and country are edited on the Profile page (MenuCard.cs).
     void DrawDriverPage()
     {
         MenuProfile.Load();
@@ -355,17 +355,18 @@ public sealed partial class MenuUI
         if (badges) GoPage(Page.Badges);
 
         // ---- right: his sections
-        float sh = Mathf.Min(U(48), (by - U(12) - (top + U(74)) - 3f * gap) / 4f);
-        for (int i = 0; i < 4; i++)
+        float sgap = U(6), sh = Mathf.Min(U(44), (by - U(10) - (top + U(70)) - 4f * sgap) / 5f);
+        for (int i = 0; i < 5; i++)
         {
             float es = ChIn(since, 2 + i);
             UiKit.PushAlpha(es);
-            bool hit = MenuPlates.Section(UiKit.Rise(new Rect(x1 - PW, top + U(74) + i * (sh + gap), PW, sh), es, 14f), MenuPlates.SecGlyph[i], MenuPlates.SecTitle[i], MenuPlates.SecSub[i]);
+            bool hit = MenuPlates.Section(UiKit.Rise(new Rect(x1 - PW, top + U(70) + i * (sh + sgap), PW, sh), es, 14f), MenuPlates.SecGlyph[i], MenuPlates.SecTitle[i], MenuPlates.SecSub[i]);
             UiKit.PopAlpha();
             if (!hit) continue;
-            if (i == 0) { cardFromDriver = true; GoPage(Page.Card); }
-            else if (i == 1) GoPage(Page.Helmet);
-            else if (i == 2) { revisitKit = true; custCat = CatGloves; custCatT = Time.unscaledTime; GoPage(Page.Customize); }
+            if (i == 0) GoPage(Page.Profile);
+            else if (i == 1) { cardFromDriver = true; GoPage(Page.Card); }
+            else if (i == 2) GoPage(Page.Helmet);
+            else if (i == 3) { revisitKit = true; custCat = CatGloves; custCatT = Time.unscaledTime; GoPage(Page.Customize); }
             else GoPage(Page.Badges);
         }
 

@@ -167,9 +167,34 @@ public sealed partial class MenuUI
     bool cardFromDriver;   // the card page was opened from the Driver page (Back / Done return there), else from Home
     static readonly int lockGlyph = UiKit.GlyphIndex("lockc");
     internal void ShotCard() { cardFromDriver = true; GoPage(Page.Card); }   // DebugShots menu=card
-    void DrawCardPage()
+    // ---- the profile page (Adi, Dec 25: the Driver page shows who he is; his name, number and country are set here)
+    void DrawProfilePage()
     {
         if (countryOpen) { DrawCountryOverlay(); return; }
+        MenuProfile.Load();
+        var f = Masthead(UiKit.NavDriver);
+        float since = UiKit.Since(KeyNav), e0 = ChIn(since, 0);
+        if (since < 1.6f) UiKit.Busy(0.1f);
+        float x0 = f.x0 + U(14), top = f.safe.y, iw = Mathf.Min(U(360), f.w * 0.5f), y = top + U(70) + (1f - e0) * U(12);
+        UiKit.PushAlpha(e0);
+        UiKit.Text(new Rect(x0 - U(1), y, iw, U(28)), "PROFILE", UiKit.HeavyItalic, 22f, UiKit.Fg);
+        y += U(40);
+        float numW = U(120), nameW = iw - numW - U(12);
+        bool locked = NameLocked;
+        UiKit.Kicker(new Rect(x0, y, nameW, U(13)), locked ? "Racing name" : "Name", 8.5f);
+        UiKit.Kicker(new Rect(x0 + nameW + U(12), y, numW, U(13)), "Number", 8.5f);
+        if (locked) LockedName(new Rect(x0, y + U(15), nameW, U(40)));
+        else NameField(new Rect(x0, y + U(15), nameW, U(40)));
+        int num = UiKit.Stepper(new Rect(x0 + nameW + U(12), y + U(15), numW, U(40)), MenuProfile.NumStr, MenuProfile.Num - 1, 99) + 1;
+        if (num != MenuProfile.Num) MenuProfile.SetNum(num);
+        y += U(66);
+        UiKit.Kicker(new Rect(x0, y, iw, U(13)), "Country", 8.5f);
+        CountryField(new Rect(x0, y + U(15), iw, U(40)));
+        UiKit.PopAlpha();
+        if (EarthHome.Square(new Rect(x0, f.bottom - U(38) - U(48), U(44), U(44)), UiKit.IconBack, false)) Back();
+    }
+    void DrawCardPage()
+    {
         var c = MyCard();
         var f = Masthead(UiKit.NavDriver);
         float x0 = f.x0, x1 = f.x1;
@@ -186,20 +211,7 @@ public sealed partial class MenuUI
         UiKit.PushAlpha(e1);
         float ix = cx + cw + U(34), iw = x1 - U(14) - ix, y = f.top - U(6);
         bool narrow = iw < U(400);   // (4:3 tablets: pictures on two rows of five, backgrounds with only their status emblem)
-        // who he is (Adi, Dec 25: the Driver page's name, number and country are edited here, on the card that shows them)
-        {
-            float numW = Mathf.Min(U(112), iw * 0.26f), g2 = U(10), rest = iw - numW - 2f * g2, nameW = rest * 0.52f, ctW = rest - nameW;
-            bool locked = NameLocked;
-            UiKit.Kicker(new Rect(ix, y, nameW, U(13)), locked ? "Racing name" : "Name", 8f);
-            UiKit.Kicker(new Rect(ix + nameW + g2, y, numW, U(13)), "Number", 8f);
-            UiKit.Kicker(new Rect(ix + nameW + numW + 2f * g2, y, ctW, U(13)), "Country", 8f);
-            if (locked) LockedName(new Rect(ix, y + U(15), nameW, U(36)));
-            else NameField(new Rect(ix, y + U(15), nameW, U(36)));
-            int num = UiKit.Stepper(new Rect(ix + nameW + g2, y + U(15), numW, U(36)), MenuProfile.NumStr, MenuProfile.Num - 1, 99) + 1;
-            if (num != MenuProfile.Num) MenuProfile.SetNum(num);
-            CountryField(new Rect(ix + nameW + numW + 2f * g2, y + U(15), ctW, U(36)));
-        }
-        y += U(60);
+        y += U(8);
         UiKit.Kicker(new Rect(ix, y, iw, U(13)), "Picture", 8f);
         float gap = narrow ? U(6) : U(8);
         int pc = narrow ? 5 : CardPictures + 1;
@@ -253,7 +265,7 @@ public sealed partial class MenuUI
             UiKit.Text(new Rect(sx + es + U(3), r.yMax + U(19), tw + U(4), es), sn, UiKit.Heavy, 7f, st == 0 ? UiKit.InkSub : StatusInk(st));
         }
         UiKit.PopAlpha();
-        if (EarthHome.Square(new Rect(x0 + U(14), f.bottom - U(38) - U(48), U(44), U(44)), UiKit.IconBack)) Back();
+        if (EarthHome.Square(new Rect(x0 + U(14), f.bottom - U(38) - U(48), U(44), U(44)), UiKit.IconBack, false)) Back();
     }
 
     // ---- Home's strip of your card (in the driver block, where the ratings were): picture, status emblem, title and level,

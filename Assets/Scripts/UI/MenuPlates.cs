@@ -5,9 +5,10 @@ using UnityEngine;
 
 public static class MenuPlates
 {
-    static readonly int GlyphUser = UiKit.GlyphIndex("user"), GlyphHelmet = UiKit.GlyphIndex("helmet"), GlyphSuit = UiKit.GlyphIndex("suit"), GlyphTrophy = UiKit.GlyphIndex("trophy");
-    public static readonly string[] SecTitle = { "DRIVER CARD", "HELMET", "WARDROBE", "BADGES" }, SecSub = { "Name, number, flag", "Designs and colours", "Suit, gloves and boots", "Driver, safety, ranked" };
-    public static readonly int[] SecGlyph = { GlyphUser, GlyphHelmet, GlyphSuit, GlyphTrophy };
+    // (glyphs of the first icon sheet only: the kit's sheet, UiIcons2, would be 0.35 MB more on this page)
+    static readonly int GlyphUser = UiKit.GlyphIndex("user"), GlyphCard = UiKit.GlyphIndex("monitor"), GlyphHelmet = UiKit.GlyphIndex("headset"), GlyphSuit = UiKit.GlyphIndex("palette"), GlyphTrophy = UiKit.GlyphIndex("trophy");
+    public static readonly string[] SecTitle = { "PROFILE", "DRIVER CARD", "HELMET", "WARDROBE", "BADGES" }, SecSub = { "Name, number, country", "Picture and background", "Designs and colours", "Suit, gloves and boots", "Driver, safety, ranked" };
+    public static readonly int[] SecGlyph = { GlyphUser, GlyphCard, GlyphHelmet, GlyphSuit, GlyphTrophy };
     public static readonly string[] StatCap = { "Races", "Wins", "Podiums", "Poles" };
     static int carKickFor = -1; static string carKick = "Car 01";
     public static string CarKick(int num, string num2) { if (carKickFor != num) { carKickFor = num; carKick = "Car " + num2; } return carKick; }

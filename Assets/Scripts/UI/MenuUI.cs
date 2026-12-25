@@ -28,7 +28,7 @@ using UnityEngine;
 public sealed partial class MenuUI
 {
     // Start = the Home page. Play = the Mode / Circuit / Setup flow (step).
-    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet, Challenges, Card, Downloads, Guide, Skills, Badges }
+    public enum Page { None, Credits, Welcome, Customize, Multi, Start, Loading, Results, Season, QualiResult, Play, Driver, Helmet, Challenges, Card, Downloads, Guide, Skills, Badges, Profile }
     // Livery: Setup changed Livery.PlayerIndex (GameManager puts it on the car)
     public enum Choice { None, RaceAgain, Replay, Settings, StartRace, Livery }
 
@@ -217,7 +217,7 @@ public sealed partial class MenuUI
     int releaseFrame = -1, drawFrame = -10; bool purged = true, escDue, restyleDue;
     int navDir = 1; const int KeyNav = 0x5A20;
 
-    static bool StudioPage(Page p) => p == Page.Start || p == Page.Play || p == Page.Multi || p == Page.Customize || p == Page.Driver || p == Page.Helmet || p == Page.Season || p == Page.Challenges || p == Page.Card || p == Page.Downloads;
+    static bool StudioPage(Page p) => p == Page.Start || p == Page.Play || p == Page.Multi || p == Page.Customize || p == Page.Driver || p == Page.Helmet || p == Page.Season || p == Page.Challenges || p == Page.Card || p == Page.Downloads || p == Page.Profile;
     public static bool ShowsStudio(Page p) => StudioPage(p); // (a video saves in the background on these: the race camera is off under them, GameManagerVideo.cs)
     public bool StudioAlive => studio.Alive;
     // the pages the stage (and with it "no circuit drawn behind the menu") is kept under: those that show it, and the
@@ -298,7 +298,7 @@ public sealed partial class MenuUI
             case Page.Driver: case Page.Results: case Page.Challenges: case Page.Downloads: case Page.Skills: GoHome(); break;
             case Page.Multi: GoPlay(StepMode, -1); break;
             case Page.Customize: if (revisitKit) { PlayerPrefs.Save(); revisitKit = false; GoPage(Page.Driver); } break;
-            case Page.Helmet: case Page.Badges: GoPage(Page.Driver); break;
+            case Page.Helmet: case Page.Badges: case Page.Profile: GoPage(Page.Driver); break;
             case Page.Guide: GoPlay(StepCircuit, -1); break;
             case Page.Season: season.Back(); break; // story cards, contract, full tables, then Home (SeasonUI.cs)
         }
@@ -370,6 +370,7 @@ public sealed partial class MenuUI
             case Page.Start: ch = DrawHome(ref map); break;
             case Page.Play: ch = DrawPlay(ref map, ref cls, ref riv, ref diff, loaded, loadedFor); break;
             case Page.Driver: DrawDriverPage(); break;
+            case Page.Profile: DrawProfilePage(); break;
             case Page.Challenges: DrawChallengesPage(); break;
             case Page.Downloads: DrawDownloadsPage(); break;
             case Page.Card: DrawCardPage(); break;
