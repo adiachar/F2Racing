@@ -166,8 +166,10 @@ public sealed partial class MenuUI
     const string KeyCard = "card";
     bool cardFromDriver;   // the card page was opened from the Driver page (Back / Done return there), else from Home
     static readonly int lockGlyph = UiKit.GlyphIndex("lockc");
+    internal void ShotCard() { cardFromDriver = true; GoPage(Page.Card); }   // DebugShots menu=card
     void DrawCardPage()
     {
+        if (countryOpen) { DrawCountryOverlay(); return; }
         var c = MyCard();
         var f = Masthead(UiKit.NavDriver);
         float x0 = f.x0, x1 = f.x1;
@@ -176,20 +178,28 @@ public sealed partial class MenuUI
         // the card takes the left column from under the masthead to the bottom (Back is the system back and Done)
         float ct = f.head + U(4), ch = f.bottom - U(14) - ct, cw = ch * CardAspect;
         UiKit.PushAlpha(e0);
-        DriverCard(UiKit.Slide(new Rect(x0 + U(6), ct, cw, ch), e0, -24f), c);
+        float cx = x0 + U(14) + U(44) + U(14);   // (right of the back square's place)
+        DriverCard(UiKit.Slide(new Rect(cx, ct, cw, ch), e0, -24f), c);
         UiKit.PopAlpha();
 
         // ---- right: the pickers
         UiKit.PushAlpha(e1);
-        float ix = x0 + cw + U(48), iw = x1 - ix, y = f.top - U(6);
-        UiKit.Kicker(new Rect(ix, y, iw, U(14)), "Your card", UiKit.Team, 8.6f);
-        // narrow (4:3 tablets): no big title, pictures on two rows of five, backgrounds in one row with only their status
-        // emblem under each (the chosen one's name is in the caption)
-        bool narrow = iw < U(400);
-        if (!narrow) UiKit.Text(new Rect(ix, y + U(13), iw, U(30)), "Picture and background", UiKit.HeavyItalic, UiKit.Fit("Picture and background", UiKit.HeavyItalic, 21f, iw, 13f), UiKit.Fg);
-        // pictures: eight made-up portraits and "your photo" (needs the online upload: not yet). A narrow column (4:3)
-        // wraps them onto two rows rather than shrinking them to specks
-        y += narrow ? U(20) : U(52);
+        float ix = cx + cw + U(34), iw = x1 - U(14) - ix, y = f.top - U(6);
+        bool narrow = iw < U(400);   // (4:3 tablets: pictures on two rows of five, backgrounds with only their status emblem)
+        // who he is (Adi, Dec 25: the Driver page's name, number and country are edited here, on the card that shows them)
+        {
+            float numW = Mathf.Min(U(112), iw * 0.26f), g2 = U(10), rest = iw - numW - 2f * g2, nameW = rest * 0.52f, ctW = rest - nameW;
+            bool locked = NameLocked;
+            UiKit.Kicker(new Rect(ix, y, nameW, U(13)), locked ? "Racing name" : "Name", 8f);
+            UiKit.Kicker(new Rect(ix + nameW + g2, y, numW, U(13)), "Number", 8f);
+            UiKit.Kicker(new Rect(ix + nameW + numW + 2f * g2, y, ctW, U(13)), "Country", 8f);
+            if (locked) LockedName(new Rect(ix, y + U(15), nameW, U(36)));
+            else NameField(new Rect(ix, y + U(15), nameW, U(36)));
+            int num = UiKit.Stepper(new Rect(ix + nameW + g2, y + U(15), numW, U(36)), MenuProfile.NumStr, MenuProfile.Num - 1, 99) + 1;
+            if (num != MenuProfile.Num) MenuProfile.SetNum(num);
+            CountryField(new Rect(ix + nameW + numW + 2f * g2, y + U(15), ctW, U(36)));
+        }
+        y += U(60);
         UiKit.Kicker(new Rect(ix, y, iw, U(13)), "Picture", 8f);
         float gap = narrow ? U(6) : U(8);
         int pc = narrow ? 5 : CardPictures + 1;
@@ -243,7 +253,7 @@ public sealed partial class MenuUI
             UiKit.Text(new Rect(sx + es + U(3), r.yMax + U(19), tw + U(4), es), sn, UiKit.Heavy, 7f, st == 0 ? UiKit.InkSub : StatusInk(st));
         }
         UiKit.PopAlpha();
-        if (UiKit.Link(new Rect(x1 - U(110), f.actY - U(22), U(110), U(44)), "Done  ›", "", true, 13f, TextAnchor.MiddleRight)) Back();
+        if (EarthHome.Square(new Rect(x0 + U(14), f.bottom - U(38) - U(48), U(44), U(44)), UiKit.IconBack)) Back();
     }
 
     // ---- Home's strip of your card (in the driver block, where the ratings were): picture, status emblem, title and level,

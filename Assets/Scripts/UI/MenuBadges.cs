@@ -73,7 +73,7 @@ public sealed partial class MenuUI
             UiKit.PopAlpha();
         }
 
-        if (UiKit.Link(new Rect(x0, f.actY - U(22), U(96), U(44)), "\u2039  Back", "Driver")) Back();
+        if (EarthHome.Square(new Rect(f.x0 + U(14), f.bottom - U(38) - U(48), U(44), U(44)), UiKit.IconBack)) Back();
     }
 
     // one ladder: the slanted plate, its name, where the player is, a line on how to climb, then its six badges
