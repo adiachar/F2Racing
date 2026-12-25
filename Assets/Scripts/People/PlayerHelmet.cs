@@ -71,10 +71,10 @@ public static class PlayerHelmet
 
     // ------------------------------------------------------------------ the choice
     public static int Choice { get { Load(); return choice; } }
-    public static void SetChoice(int c) { Load(); if (c == choice) return; choice = c; PlayerPrefs.SetInt(KeyChoice, c); }
+    public static void SetChoice(int c) { Load(); if (c == choice) return; choice = c; Prefs.SetInt(KeyChoice, c); }
     // -1 = black (the default), else a VisorNames index
     public static int Visor { get { Load(); return visor; } }
-    public static void SetVisor(int v) { Load(); v = Mathf.Clamp(v, -1, VisorCount - 1); if (v == visor) return; visor = v; PlayerPrefs.SetInt(KeyVisor, v); }
+    public static void SetVisor(int v) { Load(); v = Mathf.Clamp(v, -1, VisorCount - 1); if (v == visor) return; visor = v; Prefs.SetInt(KeyVisor, v); }
     // slot 0 = shell, 1 = main, 2 = detail
     public static int Swatch(int slot) { Load(); return slot == 0 ? col % 12 : slot == 1 ? (col / 12) % 12 : col / 144; }
     public static void SetSwatch(int slot, int i)
@@ -83,16 +83,16 @@ public static class PlayerHelmet
         int s = Swatch(0), m = Swatch(1), d = Swatch(2);
         if (slot == 0) s = i; else if (slot == 1) m = i; else d = i;
         int n = s + 12 * m + 144 * d; if (n == col) return;
-        col = n; PlayerPrefs.SetInt(KeyCol, n);
+        col = n; Prefs.SetInt(KeyCol, n);
     }
     static void Load()
     {
         if (choice != int.MinValue) return;
-        choice = PlayerPrefs.GetInt(KeyChoice, Auto);
+        choice = Prefs.GetInt(KeyChoice, Auto);
         if (choice > PatternCount && choice < TeamBase) choice = 1 + (choice - 1) % PatternCount;   // (a pick of an earlier design set)
-        col = PlayerPrefs.GetInt(KeyCol, 1 + 12 * 3 + 144 * 0);   // black shell, red main, white detail
+        col = Prefs.GetInt(KeyCol, 1 + 12 * 3 + 144 * 0);   // black shell, red main, white detail
         if (col < 0 || col >= 12 * 12 * 12) col = 1 + 12 * 3;
-        visor = Mathf.Clamp(PlayerPrefs.GetInt(KeyVisor, -1), -1, VisorCount - 1);
+        visor = Mathf.Clamp(Prefs.GetInt(KeyVisor, -1), -1, VisorCount - 1);
     }
 
     // what is worn now, in words (the Helmet page's headline)

@@ -74,6 +74,7 @@ the game loop: GameManager (a partial class; its other parts live with their fea
 - `ParInit.cs` (16) turn off parallel loops on WebGL (no worker threads; Parallel.For can hang the page) before anything loads.
 - `PlayerThrottle.cs` (41) the player's throttle from the pedal to the physics: every game-side change to it in one place.
 - `LaunchControl.cs` (60) the player's race start: the revs held at lights out set the launch (in the band clean, over it wheelspin, under it a bog); pure C#, PhysicsCheck launchctl.
+- `Prefs.cs` (27) the game's one class for saved values: every setting and saved value is read and written through it (it passes each call on to PlayerPrefs unchanged). New code calls Prefs, never PlayerPrefs (structure lock).
 - `PlayerSteer.cs` (71) Steering at speed "Match grip": the player's steering scaled so a full input puts the front tyres at their peak grip (pure C#, PhysicsCheck steergrip).
 - `SteerFilter.cs` (64) turns the steering input, read once per rendered frame, into a smooth signal for the 240 Hz physics.
 - `Thermal.cs` (440) what the phone itself says about heat and clocks, read every 2 s (never per frame). Used by the Auto

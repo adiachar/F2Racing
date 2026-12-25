@@ -13,8 +13,8 @@ public sealed class PracticeGhost
     // the Practice setup's "Ghost car" option (saved as "ghost"): 0 off, 1 your best lap, 2 the gold-medal ghost
     public static int Mode
     {
-        get { if (on < 0) on = Mathf.Clamp(PlayerPrefs.GetInt("ghost", 1), 0, 2); return on; }
-        set { on = Mathf.Clamp(value, 0, 2); PlayerPrefs.SetInt("ghost", on); }
+        get { if (on < 0) on = Mathf.Clamp(Prefs.GetInt("ghost", 1), 0, 2); return on; }
+        set { on = Mathf.Clamp(value, 0, 2); Prefs.SetInt("ghost", on); }
     }
     public static bool On => Mode > 0;
     public static bool Gold => Mode == 2;

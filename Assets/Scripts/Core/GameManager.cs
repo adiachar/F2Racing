@@ -30,7 +30,7 @@ public partial class GameManager : MonoBehaviour
     // The chosen circuit is saved by its id ("mapId"; "playground" for the playground), so it stays the same circuit when the
     // list of circuits changes (structure step 4). "map", its place in the list, is still written, and read when there is no
     // id: a save from before has only that.
-    static int SavedMap() { string id = PlayerPrefs.GetString("mapId", ""); int i = id == "playground" ? PlaygroundIdx : Circuits.IndexOf(id); return i >= 0 ? i : PlayerPrefs.GetInt("map", 0); }
+    static int SavedMap() { string id = Prefs.GetString("mapId", ""); int i = id == "playground" ? PlaygroundIdx : Circuits.IndexOf(id); return i >= 0 ? i : Prefs.GetInt("map", 0); }
     int mapIdx; GameObject world;
     EngineAudio audioEngine;
     static readonly string[] CamNames = { "Chase", "Far chase", "Cockpit", "Halo cam", "TV" };
@@ -56,17 +56,17 @@ public partial class GameManager : MonoBehaviour
 
         MigrateSettings(); // new defaults, once (GameManagerSettings.cs)
         LegacyIds.Migrate(); // saved lap records and corner bests to the circuits' new ids, once (LegacyIds in Race/LapRecords.cs)
-        tc = (TcMode)PlayerPrefs.GetInt("tc", (int)TcMode.High);
-        tilt = PlayerPrefs.GetInt("tilt", 0) == 1; wheelSteer = !tilt && PlayerPrefs.GetInt("steerWheel", 0) == 1; arrowSteer = !tilt && !wheelSteer && PlayerPrefs.GetInt("steerArrows", 0) == 1; invertTilt = PlayerPrefs.GetInt("tiltInv", 0) == 1;
-        mapIdx = Mathf.Clamp(SavedMap(), 0, MapNames.Length - 1); playground = mapIdx == PlaygroundIdx; camMode = Mathf.Clamp(PlayerPrefs.GetInt("cam", 0), 0, CamNames.Length - 1); sound = PlayerPrefs.GetInt("snd", 1) == 1; lineMode = Mathf.Clamp(PlayerPrefs.GetInt("lineMode", RacingLineView.Full), 0, 2); absOn = PlayerPrefs.GetInt("abs", 1) == 1; classIdx = Mathf.Clamp(PlayerPrefs.GetInt("class", 0), 0, CarConfig.ClassNames.Length - 1); compIdx = Mathf.Clamp(PlayerPrefs.GetInt("tyres", 0), 0, CompoundTable.Defs.Length - 1); gfxIdx = Mathf.Clamp(PlayerPrefs.GetInt("gfx", 0), 0, GfxNames.Length - 1);
+        tc = (TcMode)Prefs.GetInt("tc", (int)TcMode.High);
+        tilt = Prefs.GetInt("tilt", 0) == 1; wheelSteer = !tilt && Prefs.GetInt("steerWheel", 0) == 1; arrowSteer = !tilt && !wheelSteer && Prefs.GetInt("steerArrows", 0) == 1; invertTilt = Prefs.GetInt("tiltInv", 0) == 1;
+        mapIdx = Mathf.Clamp(SavedMap(), 0, MapNames.Length - 1); playground = mapIdx == PlaygroundIdx; camMode = Mathf.Clamp(Prefs.GetInt("cam", 0), 0, CamNames.Length - 1); sound = Prefs.GetInt("snd", 1) == 1; lineMode = Mathf.Clamp(Prefs.GetInt("lineMode", RacingLineView.Full), 0, 2); absOn = Prefs.GetInt("abs", 1) == 1; classIdx = Mathf.Clamp(Prefs.GetInt("class", 0), 0, CarConfig.ClassNames.Length - 1); compIdx = Mathf.Clamp(Prefs.GetInt("tyres", 0), 0, CompoundTable.Defs.Length - 1); gfxIdx = Mathf.Clamp(Prefs.GetInt("gfx", 0), 0, GfxNames.Length - 1);
         LoadSettings(); // everything the settings screen added (GameManagerSettings.cs)
         Weather.Load(); // before the world is built: the sky and fog are made for it
-        tyreSet = Mathf.Clamp(PlayerPrefs.GetInt("tyreSet", compIdx), 0, Weather.Sets - 1); carSet = tyreSet;
-        smoothIdx = Mathf.Clamp(PlayerPrefs.GetInt("tiltSmooth", 1), 0, SmoothCut.Length - 1); speedSteerIdx = Mathf.Clamp(PlayerPrefs.GetInt("speedSteer", DefaultSteerIdx), 0, SpeedSteer.Length - 1);
+        tyreSet = Mathf.Clamp(Prefs.GetInt("tyreSet", compIdx), 0, Weather.Sets - 1); carSet = tyreSet;
+        smoothIdx = Mathf.Clamp(Prefs.GetInt("tiltSmooth", 1), 0, SmoothCut.Length - 1); speedSteerIdx = Mathf.Clamp(Prefs.GetInt("speedSteer", DefaultSteerIdx), 0, SpeedSteer.Length - 1);
         ApplyScreenLock();
-        Haptics.enabled = PlayerPrefs.GetInt("haptics", 1) == 1;
+        Haptics.enabled = Prefs.GetInt("haptics", 1) == 1;
         liveryIdx = Livery.PlayerIndex;
-        rivalIdx = Mathf.Clamp(PlayerPrefs.GetInt("rivals", 1), 0, RivalCounts.Length - 1); diffIdx = Mathf.Clamp(PlayerPrefs.GetInt("diff", 0), 0, DiffNames.Length - 1);
+        rivalIdx = Mathf.Clamp(Prefs.GetInt("rivals", 1), 0, RivalCounts.Length - 1); diffIdx = Mathf.Clamp(Prefs.GetInt("diff", 0), 0, DiffNames.Length - 1);
         SyncDifficulty(); // a difficulty preset onto the settings, the XP multiplier (CareerSession.cs)
         ui = new MenuUI(MapNames, PlaygroundIdx, RivalCounts, DiffNames); // the start menu is up (game paused) until a session starts
         ShotsBoot(); // WebGL ?shot=1 only: automatic screenshots (DebugShots.cs); does nothing in normal play
@@ -293,11 +293,11 @@ public partial class GameManager : MonoBehaviour
 
     void Save()
     {
-        PlayerPrefs.SetInt("tc", (int)tc); PlayerPrefs.SetInt("tilt", tilt ? 1 : 0); PlayerPrefs.SetInt("steerWheel", wheelSteer ? 1 : 0); PlayerPrefs.SetInt("steerArrows", arrowSteer ? 1 : 0); PlayerPrefs.SetInt("tiltInv", invertTilt ? 1 : 0);
-        PlayerPrefs.SetInt("map", mapIdx); PlayerPrefs.SetString("mapId", mapIdx == PlaygroundIdx ? "playground" : Circuits.At(mapIdx)?.id ?? ""); PlayerPrefs.SetInt("cam", camMode); PlayerPrefs.SetInt("snd", sound ? 1 : 0); PlayerPrefs.SetInt("lineMode", lineMode); PlayerPrefs.SetInt("abs", absOn ? 1 : 0); PlayerPrefs.SetInt("class", classIdx); PlayerPrefs.SetInt("tyres", compIdx); PlayerPrefs.SetInt("gfx", gfxIdx); PlayerPrefs.SetInt("tiltSmooth", smoothIdx); PlayerPrefs.SetInt("speedSteer", speedSteerIdx); PlayerPrefs.SetInt("rivals", rivalIdx); PlayerPrefs.SetInt("diff", diffIdx); PlayerPrefs.SetInt("haptics", Haptics.enabled ? 1 : 0); PlayerPrefs.SetInt("livery", liveryIdx);
-        PlayerPrefs.SetInt("tyreSet", tyreSet); Weather.Save();
+        Prefs.SetInt("tc", (int)tc); Prefs.SetInt("tilt", tilt ? 1 : 0); Prefs.SetInt("steerWheel", wheelSteer ? 1 : 0); Prefs.SetInt("steerArrows", arrowSteer ? 1 : 0); Prefs.SetInt("tiltInv", invertTilt ? 1 : 0);
+        Prefs.SetInt("map", mapIdx); Prefs.SetString("mapId", mapIdx == PlaygroundIdx ? "playground" : Circuits.At(mapIdx)?.id ?? ""); Prefs.SetInt("cam", camMode); Prefs.SetInt("snd", sound ? 1 : 0); Prefs.SetInt("lineMode", lineMode); Prefs.SetInt("abs", absOn ? 1 : 0); Prefs.SetInt("class", classIdx); Prefs.SetInt("tyres", compIdx); Prefs.SetInt("gfx", gfxIdx); Prefs.SetInt("tiltSmooth", smoothIdx); Prefs.SetInt("speedSteer", speedSteerIdx); Prefs.SetInt("rivals", rivalIdx); Prefs.SetInt("diff", diffIdx); Prefs.SetInt("haptics", Haptics.enabled ? 1 : 0); Prefs.SetInt("livery", liveryIdx);
+        Prefs.SetInt("tyreSet", tyreSet); Weather.Save();
         SaveSettings(); // also writes the old "bal", "tiltDz", "tiltRange" and "brakeBias" keys
-        PlayerPrefs.Save();
+        Prefs.Save();
     }
 
     void ResetCar()

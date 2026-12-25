@@ -27,8 +27,8 @@ public partial class GameManager
     int tyreWearIdx = -1;
     int TyreWearPref
     {
-        get { if (tyreWearIdx < 0) tyreWearIdx = Mathf.Clamp(PlayerPrefs.GetInt("tyreWear", TyreRules.Auto), 0, TyreRules.Names.Length - 1); return tyreWearIdx; }
-        set { tyreWearIdx = Mathf.Clamp(value, 0, TyreRules.Names.Length - 1); PlayerPrefs.SetInt("tyreWear", tyreWearIdx); }
+        get { if (tyreWearIdx < 0) tyreWearIdx = Mathf.Clamp(Prefs.GetInt("tyreWear", TyreRules.Auto), 0, TyreRules.Names.Length - 1); return tyreWearIdx; }
+        set { tyreWearIdx = Mathf.Clamp(value, 0, TyreRules.Names.Length - 1); Prefs.SetInt("tyreWear", tyreWearIdx); }
     }
     int TyreWearNow => InSeasonRound ? TyreRules.Auto : TyreWearPref;   // a career round: Auto
     const string TyreWearHelp = "How fast the tyres wear. Auto: a Soft lasts about 20% of the race (at least 3 laps), a Medium 1.5 times as long, a Hard over twice as long: in 15 laps about 3, 4-5 and 6-7 laps (x2 in sprints, x1 in practice). Real: as a real race (a Soft lasts about 20 laps). Faster wear also makes tyre temperature matter: cold tyres after a stop and tyres overheated by sliding lose grip. Soft: fastest, warms quickest, wears quickest. Hard: slowest, lasts longest, needs a lap or two of heat. From the next race.";
@@ -168,7 +168,7 @@ public partial class GameManager
     void StartTyresFit(int set)
     {
         set = Mathf.Clamp(set, 0, Weather.Sets - 1);
-        tyreSet = carSet = set; compIdx = (int)Weather.PhysicsCompound(set); PlayerPrefs.SetInt("tyreSet", set);
+        tyreSet = carSet = set; compIdx = (int)Weather.PhysicsCompound(set); Prefs.SetInt("tyreSet", set);
         System.Array.Clear(setUsed, 0, setUsed.Length); SetUsed(set); // before the start: only the set the race starts on counts
         FitPlayerSet(car.cfg, set);
         car.wearF = car.wearR = 0; car.tyreTF = car.tyreTR = car.cfg.tyreStart; car.tyreSF = car.tyreSR = double.NaN; // fresh, off the blankets (as PitStop)

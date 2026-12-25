@@ -13,8 +13,8 @@ public static class TimeOfDay
     static int idx = -1;
     public static int Index
     {
-        get { if (idx < 0) idx = Mathf.Clamp(PlayerPrefs.GetInt("timeOfDay", Default), 0, Names.Length - 1); return idx; }
-        set { idx = Mathf.Clamp(value, 0, Names.Length - 1); PlayerPrefs.SetInt("timeOfDay", idx); }
+        get { if (idx < 0) idx = Mathf.Clamp(Prefs.GetInt("timeOfDay", Default), 0, Names.Length - 1); return idx; }
+        set { idx = Mathf.Clamp(value, 0, Names.Length - 1); Prefs.SetInt("timeOfDay", idx); }
     }
 
     // the time used on a circuit: Night only on street circuits

@@ -174,8 +174,8 @@ public static class Weather
     public static void PushGlobals() { Shader.SetGlobalFloat(WetId, Wetness); }
 
     // the setting: Random starts dry here; WeatherLive picks the session's start before the world is built
-    public static void Load() { Choice = Mathf.Clamp(PlayerPrefs.GetInt("weather", 0), 0, Random); Index = Choice < Random ? Choice : 0; PushGlobals(); }
-    public static void Save() { PlayerPrefs.SetInt("weather", Choice); }
+    public static void Load() { Choice = Mathf.Clamp(Prefs.GetInt("weather", 0), 0, Random); Index = Choice < Random ? Choice : 0; PushGlobals(); }
+    public static void Save() { Prefs.SetInt("weather", Choice); }
     // the menus' Weather tile: the setting, and the steady weather it shows (Random: dry until the session picks)
     public static void Choose(int c) { Choice = Mathf.Clamp(c, 0, Random); Index = Choice < Random ? Choice : 0; }
 }

@@ -11,7 +11,7 @@ public partial class GameManager
     const float CoachShow = 9f;
     float coachT; static float[] cxT, cxX, cxZ, crT, crX, crZ;      // copies of the two recordings' t / x / z (made once, ~150 KB)
     static int coachOn = -1;
-    static bool CoachOn => (coachOn < 0 ? (coachOn = PlayerPrefs.GetInt("coach", 1)) : coachOn) == 1;
+    static bool CoachOn => (coachOn < 0 ? (coachOn = Prefs.GetInt("coach", 1)) : coachOn) == 1;
 
     // PracticeLapDone, before the finished lap replaces the best lap's recording: cur = this lap, reference = the best until now
     void CoachLap(GhostLap cur, GhostLap reference, double lap)

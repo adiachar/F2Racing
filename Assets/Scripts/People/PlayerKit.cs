@@ -16,8 +16,8 @@ public static class PlayerKit
     public static int Version { get; private set; }
     public static int Gloves { get { Load(); return glove; } }
     public static int Boots { get { Load(); return boot; } }
-    public static void SetGloves(int i) { Load(); i = Clamp(i); if (i == glove) return; glove = i; PlayerPrefs.SetInt(KeyGlove, i); Version++; }
-    public static void SetBoots(int i) { Load(); i = Clamp(i); if (i == boot) return; boot = i; PlayerPrefs.SetInt(KeyBoot, i); Version++; }
+    public static void SetGloves(int i) { Load(); i = Clamp(i); if (i == glove) return; glove = i; Prefs.SetInt(KeyGlove, i); Version++; }
+    public static void SetBoots(int i) { Load(); i = Clamp(i); if (i == boot) return; boot = i; Prefs.SetInt(KeyBoot, i); Version++; }
     // a choice in words, for a row: "Match suit" or the swatch's name
     public static string Name(int i) => i < 0 ? "Match suit" : PlayerHelmet.SwatchNames[Clamp(i)];
     public static int Count => PlayerHelmet.Swatches.Length;
@@ -26,8 +26,8 @@ public static class PlayerKit
     static void Load()
     {
         if (glove != int.MinValue) return;
-        glove = Clamp(PlayerPrefs.GetInt(KeyGlove, MatchSuit));
-        boot = Clamp(PlayerPrefs.GetInt(KeyBoot, MatchSuit));
+        glove = Clamp(Prefs.GetInt(KeyGlove, MatchSuit));
+        boot = Clamp(Prefs.GetInt(KeyBoot, MatchSuit));
     }
 
     // over a People.DriverPalette: his gloves (region RGlove) and boots (RBoot) in the colours he picked; "match suit"

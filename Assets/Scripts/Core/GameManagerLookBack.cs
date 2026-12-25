@@ -25,8 +25,8 @@ public partial class GameManager
     int lookBtnCache = -1;
     internal bool LookBackBtn
     {
-        get { if (lookBtnCache < 0) lookBtnCache = PlayerPrefs.GetInt(LookBackKey, 1) == 1 ? 1 : 0; return lookBtnCache == 1; }
-        set { lookBtnCache = value ? 1 : 0; PlayerPrefs.SetInt(LookBackKey, lookBtnCache); }
+        get { if (lookBtnCache < 0) lookBtnCache = Prefs.GetInt(LookBackKey, 1) == 1 ? 1 : 0; return lookBtnCache == 1; }
+        set { lookBtnCache = value ? 1 : 0; Prefs.SetInt(LookBackKey, lookBtnCache); }
     }
     int lookFinger = -1;    // the finger holding LOOK BACK (ReadInput skips it)
     bool lookBack;          // the rear view is on this frame

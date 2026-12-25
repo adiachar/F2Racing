@@ -1,7 +1,8 @@
 # The structure lock (sh Tools/Guards/structure_lock.sh, in the cloud build; rules and what to do: Docs/STRUCTURE.md).
 # The build fails when the code's structure gets WORSE than this file says: a new link that goes up or sideways between
 # the layers, a file over 1000 lines (or a bigger one growing past its line below), a hub class (GameManager, MenuUI)
-# gaining files, fields or users, more shared statics, a file outside the feature folders. Getting better never fails.
+# gaining files, fields or users, more shared statics, a file outside the feature folders, a file that starts to call
+# PlayerPrefs past Prefs (rawpref: the files that still do). Getting better never fails.
 # After an improvement: sh Tools/Guards/structure_lock.sh --tighten (it can only lower the numbers).
 # --relock loosens it: only with Adi's OK, and say why in the commit message.
 # By hand, by the code-structure thread only: "layer" (a folder may use the layers below its own; edge = an old link
@@ -481,3 +482,27 @@ static WorldBuilder::ShotRoad
 static WorldBuilder::ShotStripGrass
 static WorldBuilder::ShotStripGrassKerb
 static WorldBuilder::ShotTrapEnd
+rawprefs 23
+rawpref Car/Livery.cs
+rawpref Car/SteeringWheel.cs
+rawpref Career/CareerDifficulty.cs
+rawpref Career/CareerSession.cs
+rawpref Career/Challenges.cs
+rawpref Career/Season.cs
+rawpref Online/UI/MpUiSignIn.cs
+rawpref Rendering/RenderScale.cs
+rawpref Sound/TeamRadio.cs
+rawpref UI/GuideVoice.cs
+rawpref UI/HudEditor.cs
+rawpref UI/MenuCard.cs
+rawpref UI/MenuCustomize.cs
+rawpref UI/MenuDriver.cs
+rawpref UI/MenuHome.cs
+rawpref UI/MenuPlay.cs
+rawpref UI/MenuTeams.cs
+rawpref UI/MenuUI.cs
+rawpref UI/MenuWelcome.cs
+rawpref UI/MpMenu.cs
+rawpref UI/Radar.cs
+rawpref UI/SeasonUI.cs
+rawpref World/WorldBuilder.cs
