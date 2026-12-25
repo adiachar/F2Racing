@@ -22,3 +22,4 @@ Refactors must be bit-identical: render before and after and `cmp` the files. De
 - 2026-12-18 engine another 35 % lower (EngineLevel 0.63 -> 0.41, Adi: "Thirty to 35% quieter").
 - 2026-12-19 engine another 40 % lower (EngineLevel 0.41 -> 0.25, Adi: "too heavy").
 - 2026-12-25 understeer tyre sound 50 % quieter, same sound (Adi: front groan 1.1 -> 0.55, front scrub 0.45 -> 0.225; rear/oversteer bit-identical). Constants only. SoundLab tyres mode adds tyres_front_slide.
+- 2026-12-25 slip / spin (rear scrub, squeal, wheelspin) at 70 % (EngineAudio.SlipVol 0.7, Adi). Constants only.
