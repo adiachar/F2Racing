@@ -274,7 +274,7 @@ the circuit and its surroundings, built at load: road, trackside, real-world bui
 - `RealWorldTerrain.cs` (252) the terrain meshes (fine near the track, coarse far away, skirts between) and the water surfaces. Structure step 2 (Dec 23): part of RealWorld (partial class), moved out of `RealWorld.cs` as it was, no code changed.
 - `RealWorldTrees.cs` (561) trees and natural woods, the forest floor and the undergrowth. Structure step 2 (Dec 23): part of RealWorld (partial class), moved out of `RealWorld.cs` as it was, no code changed.
 - `RibbonLod.cs` (521) a far LOD for the circuit's own ribbons: the road (with its kerbs), the verges, the gravel traps, the
-- `RoadShadow.cs` (570) a sharp sun-shadow mask for the road and kerbs, made once when the track loads (no per-frame cost).
+- `RoadShadow.cs` (643) a sharp sun-shadow mask for the road and kerbs, made once when the track loads (no per-frame cost).
 - `RoadSurface.cs` (63) keeps Road.shader in step with the graphics level, without touching GameManager.
 - `Scenery.cs` (292) the backdrop: distant hills around every circuit, town buildings along street circuits (Marina),
 - `SectorVisibility.cs` (533) track-sector visibility for the static world (the way console racing games do it: the lap is
