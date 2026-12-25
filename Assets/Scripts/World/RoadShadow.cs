@@ -241,7 +241,7 @@ public static class RoadShadow
         var rmf = road.GetComponent<MeshFilter>();
         Vector4 amb = SplitRoad(rmf != null ? rmf.sharedMesh : null, sunLin, px, W, C, Hs, dA);
         var pmf = pit != null ? pit.GetComponent<MeshFilter>() : null;
-        if (pmf != null) SplitRoad(pmf.sharedMesh, sunLin, px, W, C, Hs, dA); // (its ambient is not the open road's: not averaged in)
+        if (pmf != null) SplitRoad(pmf.sharedMesh, sunLin, px, W, C, Hs, dA, amb); // (its ambient is not the open road's: not averaged in)
         int gv = 0;
         foreach (var gmf in root.GetComponentsInChildren<MeshFilter>(true))
         {
@@ -549,14 +549,31 @@ public static class RoadShadow
         int r = (int)(along / dA); r = ((r % rows) + rows) % rows;
         int st = r / Hs; return px[(r - st * Hs) * W + st * C + j] * (1f / 255f);
     }
+    // The working lane in front of the garages: the bake takes the shallow canopy over it for a deep roof and leaves its
+    // floor there (LightBake.Open: 0.22 of the sky), near black beside the sunlit lane (Adi, Dec 25: "very low"). The
+    // canopy is open along its whole front, to the sky and to the sunlit lane whose warm light comes back under it, so the
+    // ground there gets at least a share of the open road's shade light: pitFill beside a sunlit lane, PitSky where the
+    // lane is in the shade too (never brighter than that lane), two thirds of it at the garage doors, gone 6 m out,
+    // before the open lane. Load time only, in SplitRoad's own loop.
+    const float PitSky = 0.7f, PitReach = 6f;
+    static float pitFill = 1.8f;
+    static readonly Color PitWarm = new Color(1.10f, 1f, 0.84f); // the sunlit asphalt's light over the blue sky's
+    public static void ShotPitFill(float k) => pitFill = k; // (shot builds: DebugShots pitfill=, 0 = the plain bake)
+    // d: m out from the garage doors; laneSun: how much of the lane beside the canopy is in the sun (0..1)
+    static Color PitLight(Color c, float d, float laneSun, Vector4 open)
+    {
+        float k = 0.5f * Mathf.Lerp(Mathf.Min(PitSky, pitFill), pitFill, laneSun) * (1f - Mathf.Clamp01(1f - d / 3.5f) / 3f) * (1f - Mathf.SmoothStep(0f, 1f, (d - 3f) / (PitReach - 3f))); // (colours are stored halved)
+        return new Color(Mathf.Max(c.r, open.x * PitWarm.r * k), Mathf.Max(c.g, open.y * PitWarm.g * k), Mathf.Max(c.b, open.z * PitWarm.b * k), c.a);
+    }
     // returns the road's mean ambient light (rgb, linear, as Road.shader adds it) and the mean N.L (w)
-    static Vector4 SplitRoad(Mesh m, Color sunLin, byte[] px, int W, int C, int Hs, float dA)
+    static Vector4 SplitRoad(Mesh m, Color sunLin, byte[] px, int W, int C, int Hs, float dA, Vector4 pitOpen = default)
     {
         if (m == null) return Vector4.zero;
         var v = m.vertices; var n = m.normals; var col = m.colors; var uv = m.uv;
         if (col == null || col.Length != v.Length || uv == null || uv.Length != v.Length) return Vector4.zero;
         bool hasN = n != null && n.Length == v.Length;
         float MaskAt(float lat, float along) => RoadShadow.MaskAt(px, W, Hs, dA, lat, along);
+        List<Vector4> pitRoad = null; if (pitOpen.w > 0f) { pitRoad = new List<Vector4>(v.Length); m.GetUVs(4, pitRoad); if (pitRoad.Count != v.Length) pitRoad = null; }
         Vector3 toSun = s; double ar = 0, ag = 0, ab = 0, an = 0; int cnt = 0;
         for (int i = 0; i < v.Length; i++)
         {
@@ -572,6 +589,11 @@ public static class RoadShadow
                 for (float dl = -2.4f; dl <= 2.41f; dl += 1.2f) mn = Mathf.Min(mn, MaskAt(uv[i].x + dl, uv[i].y + da));
             float resid = Mathf.Clamp01(vs + (1f - mn) * 1.1f);
             col[i] = new Color(Mathf.Max(0f, lit.r - sr) * 0.5f, Mathf.Max(0f, lit.g - sg) * 0.5f, Mathf.Max(0f, lit.b - sb) * 0.5f, resid);
+            if (pitRoad != null && pitRoad[i].w >= 2f) // (uv4: lateral from its centre, metres along, half width, flags: 2+ on the lane, no canopy on the entry and exit roads)
+            {
+                float d = Mathf.Max(0f, pitRoad[i].z - pitRoad[i].x), lane = uv[i].x + (uv[i].x > 0f ? d - 8f : 8f - d); // 8 m out from the doors: the open lane
+                if (d < PitReach) col[i] = PitLight(col[i], d, (MaskAt(lane - 1.5f, uv[i].y) + MaskAt(lane, uv[i].y) + MaskAt(lane + 1.5f, uv[i].y)) / 3f, pitOpen);
+            }
             // the open road (not under a roof or in a tunnel): its ambient, for the cars' shadow shade
             if (ndl > 0.5f && col[i].g > 0.05f) { ar += col[i].r * 2f; ag += col[i].g * 2f; ab += col[i].b * 2f; an += ndl; cnt++; }
         }
