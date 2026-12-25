@@ -311,16 +311,11 @@ public sealed partial class MenuUI
     // in big type, the level with its line, the two ratings as plates with their badges (a tap: the Badges page).
     // Right: his sections as plates (card, helmet, wardrobe, badges). Bottom: back in its fixed place and the career
     // numbers on one bar. The name, number and country are edited on the Driver card page (MenuCard.cs).
-    static readonly int GlyphUser = UiKit.GlyphIndex("user"), GlyphHelmet = UiKit.GlyphIndex("helmet"), GlyphSuit = UiKit.GlyphIndex("suit"), GlyphTrophy = UiKit.GlyphIndex("trophy");
-    static readonly string[] SecTitle = { "DRIVER CARD", "HELMET", "WARDROBE", "BADGES" }, SecSub = { "Name, number, flag", "Designs and colours", "Suit, gloves and boots", "Driver, safety, ranked" };
-    static readonly int[] SecGlyph = { GlyphUser, GlyphHelmet, GlyphSuit, GlyphTrophy };
-    static readonly string[] StatCap = { "Races", "Wins", "Podiums", "Poles" };
-    int carKickFor = -1; string carKick = "Car 01";
     void DrawDriverPage()
     {
         MenuProfile.Load();
         DriverStrings();
-        if (carKickFor != MenuProfile.Num) { carKickFor = MenuProfile.Num; carKick = "Car " + num2; }
+        string carKick = MenuPlates.CarKick(MenuProfile.Num, num2);
         // no page fill: the studio camera clears to the page colour and the driver stands in the middle
         var f = Masthead(UiKit.NavDriver);
         float since = UiKit.Since(KeyNav);
@@ -353,8 +348,8 @@ public sealed partial class MenuUI
             float er = ChIn(since, 2 + i);
             UiKit.PushAlpha(er);
             var rr = UiKit.Rise(new Rect(x0 + i * (half + gap), ry, half, rh), er, 14f);
-            badges |= i == 0 ? RatingPlate(rr, "Driver rating", RankLabel(), UiKit.BadgeDr + MenuProfile.DrGrade, DrPips(), MenuProfile.DrFrac, since)
-                             : RatingPlate(rr, "Safety rating", MenuProfile.Safety, SrCell(), SafetyPips(), MenuProfile.SrFrac, since);
+            badges |= i == 0 ? MenuPlates.Rating(rr, "Driver rating", RankLabel(), UiKit.BadgeDr + MenuProfile.DrGrade, DrPips(), MenuProfile.DrFrac, since)
+                             : MenuPlates.Rating(rr, "Safety rating", MenuProfile.Safety, SrCell(), SafetyPips(), MenuProfile.SrFrac, since);
             UiKit.PopAlpha();
         }
         if (badges) GoPage(Page.Badges);
@@ -365,7 +360,7 @@ public sealed partial class MenuUI
         {
             float es = ChIn(since, 2 + i);
             UiKit.PushAlpha(es);
-            bool hit = SectionPlate(UiKit.Rise(new Rect(x1 - PW, top + U(74) + i * (sh + gap), PW, sh), es, 14f), SecGlyph[i], SecTitle[i], SecSub[i]);
+            bool hit = MenuPlates.Section(UiKit.Rise(new Rect(x1 - PW, top + U(74) + i * (sh + gap), PW, sh), es, 14f), MenuPlates.SecGlyph[i], MenuPlates.SecTitle[i], MenuPlates.SecSub[i]);
             UiKit.PopAlpha();
             if (!hit) continue;
             if (i == 0) { cardFromDriver = true; GoPage(Page.Card); }
@@ -391,44 +386,10 @@ public sealed partial class MenuUI
                 string v = i == 0 ? MenuProfile.RacesStr : i == 1 ? MenuProfile.WinsStr : i == 2 ? MenuProfile.PodiumsStr : MenuProfile.PolesStr;
                 float vw = UiKit.Width(v, UiKit.HeavyItalic, 20f);
                 UiKit.Text(new Rect(c.x + U(16), c.y, vw + U(6), c.height), v, UiKit.HeavyItalic, 20f, UiKit.Fg);
-                UiKit.Text(new Rect(c.x + U(16) + vw + U(10), c.y + U(2), cw - vw - U(30), c.height), StatCap[i], UiKit.Semi, 10f, UiKit.InkSub);
+                UiKit.Text(new Rect(c.x + U(16) + vw + U(10), c.y + U(2), cw - vw - U(30), c.height), MenuPlates.StatCap[i], UiKit.Semi, 10f, UiKit.InkSub);
             }
         }
         UiKit.PopAlpha();
-    }
-
-    // one rating as a plate: its badge, the caption, the grade's name and the line to the next grade. True when tapped.
-    static bool RatingPlate(Rect r, string cap, string val, int cell, int pips, float frac, float since)
-    {
-        bool tap = UiKit.Press(r, true, out float pr);
-        if (Event.current.type != EventType.Repaint) return tap;
-        EarthHome.Plate(r);
-        if (pr > 0.01f) UiKit.Rect(r, UiKit.A(Color.white, 0.05f * pr));
-        float bs = Mathf.Min(U(44), r.height - U(12)), tx = r.x + bs + U(10), tw = r.xMax - U(10) - tx;
-        UiKit.BadgeIdle(new Rect(r.x + U(5), r.center.y - bs * 0.5f, bs, bs), cell, pips, cell >= UiKit.BadgeSr ? 0.6f : 0.25f);
-        UiKit.Text(new Rect(tx, r.center.y - U(24), tw, U(14)), cap, UiKit.Semi, UiKit.Fit(cap, UiKit.Semi, 8.8f, tw, 6.5f), UiKit.InkSub);
-        UiKit.Text(new Rect(tx, r.center.y - U(11), tw, U(20)), val, UiKit.HeavyItalic, UiKit.Fit(val, UiKit.HeavyItalic, 14f, tw, 9f), UiKit.Fg);
-        UiKit.Meter(new Rect(tx, r.center.y + U(14), tw, Mathf.Max(2f, Mathf.Round(U(3.5f)))), frac * UiKit.EaseOut((since - 0.8f) / 0.9f));
-        return tap;
-    }
-
-    // a section of the driver as a plate: the icon in a tinted square, the title, a quiet line, the arrow. True when tapped.
-    static bool SectionPlate(Rect r, int glyph, string title, string sub)
-    {
-        bool hit = UiKit.Press(r, true, out float p);
-        if (Event.current.type != EventType.Repaint) return hit;
-        EarthHome.Plate(r);
-        if (p > 0.01f) UiKit.Rect(r, UiKit.A(Color.white, 0.05f * p));
-        float b = Mathf.Min(U(32), r.height - U(12));
-        var box = new Rect(r.x + U(9), r.center.y - b * 0.5f, b, b);
-        UiKit.Rect(box, Color.Lerp(UiKit.A(UiKit.Team, 0.16f), UiKit.Team, p));
-        UiKit.Glyph(UiKit.Scale(box, 0.62f), glyph, Color.Lerp(UiKit.Team, UiKit.OnColor(UiKit.Team), p));
-        float tx = box.xMax + U(9), tw = r.xMax - U(26) - tx;
-        UiKit.Text(new Rect(tx, r.center.y - U(15), tw, U(16)), title, UiKit.HeavyItalic, UiKit.Fit(title, UiKit.HeavyItalic, 12f, tw, 9f), UiKit.Fg);
-        UiKit.Text(new Rect(tx, r.center.y + U(1), tw, U(13)), sub, UiKit.Body, UiKit.Fit(sub, UiKit.Body, 9.2f, tw, 7f), UiKit.InkSub);
-        UiKit.Icon(new Rect(r.xMax - U(20), r.center.y - U(5), U(10), U(10)), UiKit.IconNext, UiKit.InkSub);
-        if (p > 0.01f) UiKit.Rect(new Rect(r.x, r.yMax - U(2.5f), r.width * p, U(2.5f)), UiKit.Team);
-        return hit;
     }
 
     // shot mode (DebugShots.cs menu=home|driver): open a menu page
