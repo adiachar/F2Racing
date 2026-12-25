@@ -74,8 +74,8 @@ public static class StoryFilms
     static int mode = -1;
     public static int Mode
     {
-        get { if (mode < 0) mode = Mathf.Clamp(PlayerPrefs.GetInt("storyMode", ModeFilm), 0, ModeNames.Length - 1); return mode; }
-        set { mode = Mathf.Clamp(value, 0, ModeNames.Length - 1); PlayerPrefs.SetInt("storyMode", mode); }
+        get { if (mode < 0) mode = Mathf.Clamp(Prefs.GetInt("storyMode", ModeFilm), 0, ModeNames.Length - 1); return mode; }
+        set { mode = Mathf.Clamp(value, 0, ModeNames.Length - 1); Prefs.SetInt("storyMode", mode); }
     }
 
     internal static List<StoryCard> pending; // asked for, not started yet (GameManager picks it up in its next OnGUI)

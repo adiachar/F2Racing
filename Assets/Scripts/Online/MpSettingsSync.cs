@@ -59,9 +59,9 @@ public static class MpSettingsSync
             busy = false;
             if (!ok || acc.PlayerId != pid) return;           // tried again at the next change
             string snap = Snapshot();
-            long.TryParse(PlayerPrefs.GetString(KAt, "0"), out long at);
-            bool same = PlayerPrefs.GetString(KFor, "") == pid;
-            var step = MpSettings.Decide(t, same, at, MpSettings.Hash(snap) != PlayerPrefs.GetString(KHash, ""));
+            long.TryParse(Prefs.GetString(KAt, "0"), out long at);
+            bool same = Prefs.GetString(KFor, "") == pid;
+            var step = MpSettings.Decide(t, same, at, MpSettings.Hash(snap) != Prefs.GetString(KHash, ""));
             if (step == MpSettingsStep.Apply)
             {
                 if (!Apply(v)) return;                        // not on a menu page: the next sign-in does it
@@ -77,7 +77,7 @@ public static class MpSettingsSync
     {
         if (acc == null || busy || syncedFor.Length == 0 || acc.State != MpState.Online || acc.PlayerId != syncedFor) return;
         string snap = Snapshot();
-        if (MpSettings.Hash(snap) != PlayerPrefs.GetString(KHash, "")) Push(syncedFor, snap);
+        if (MpSettings.Hash(snap) != Prefs.GetString(KHash, "")) Push(syncedFor, snap);
     }
 
     static void Push(string pid, string snap)
@@ -89,10 +89,10 @@ public static class MpSettingsSync
     static void Synced(string pid, long t, string snap)
     {
         syncedFor = pid;
-        PlayerPrefs.SetString(KFor, pid);
-        PlayerPrefs.SetString(KAt, t.ToString(CultureInfo.InvariantCulture));
-        PlayerPrefs.SetString(KHash, MpSettings.Hash(snap));
-        PlayerPrefs.Save();
+        Prefs.SetString(KFor, pid);
+        Prefs.SetString(KAt, t.ToString(CultureInfo.InvariantCulture));
+        Prefs.SetString(KHash, MpSettings.Hash(snap));
+        Prefs.Save();
     }
 
     // the phone's settings on the list, as one JSON object (keys the phone never set are left out)
@@ -101,15 +101,15 @@ public static class MpSettingsSync
         var sb = new StringBuilder(1024).Append('{');
         for (int i = 0; i < Keys.Length; i++)
         {
-            if (!PlayerPrefs.HasKey(Keys[i])) continue;
+            if (!Prefs.HasKey(Keys[i])) continue;
             if (sb.Length > 1) sb.Append(',');
             sb.Append('"').Append(Keys[i]).Append("\":");
-            if (Types[i] == 'f') sb.Append(((double)PlayerPrefs.GetFloat(Keys[i])).ToString("R", CultureInfo.InvariantCulture));
-            else sb.Append(PlayerPrefs.GetInt(Keys[i]).ToString(CultureInfo.InvariantCulture));
+            if (Types[i] == 'f') sb.Append(((double)Prefs.GetFloat(Keys[i])).ToString("R", CultureInfo.InvariantCulture));
+            else sb.Append(Prefs.GetInt(Keys[i]).ToString(CultureInfo.InvariantCulture));
         }
         // a slider pedal in here was chosen after everyone moved to press = full (settings v9, Dec 22): say so (see Apply).
         // Only with a slider pedal, so every other phone's copy and its hash stay as they were
-        if (PlayerPrefs.GetInt("gasMode", 1) == 0 || PlayerPrefs.GetInt("brakeMode", 1) == 0) sb.Append(",\"").Append(PedalMark).Append("\":9");
+        if (Prefs.GetInt("gasMode", 1) == 0 || Prefs.GetInt("brakeMode", 1) == 0) sb.Append(",\"").Append(PedalMark).Append("\":9");
         return sb.Append('}').ToString();
     }
 
@@ -121,12 +121,12 @@ public static class MpSettingsSync
         for (int i = 0; i < Keys.Length; i++)
         {
             if (!v.TryGetValue(Keys[i], out object o) || !(o is double d) || double.IsNaN(d) || double.IsInfinity(d)) continue;
-            if (Types[i] == 'f') PlayerPrefs.SetFloat(Keys[i], (float)d);
-            else PlayerPrefs.SetInt(Keys[i], (int)System.Math.Round(d));
+            if (Types[i] == 'f') Prefs.SetFloat(Keys[i], (float)d);
+            else Prefs.SetInt(Keys[i], (int)System.Math.Round(d));
         }
         // a copy from before Dec 22 still holds the old slider pedals: a sign-in on a new phone must not bring them back
-        if (!v.ContainsKey(PedalMark)) { PlayerPrefs.SetInt("gasMode", 1); PlayerPrefs.SetInt("brakeMode", 1); }
-        PlayerPrefs.Save();
+        if (!v.ContainsKey(PedalMark)) { Prefs.SetInt("gasMode", 1); Prefs.SetInt("brakeMode", 1); }
+        Prefs.Save();
         gm.ReloadAccountSettings();
         return true;
     }

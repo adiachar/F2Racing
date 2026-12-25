@@ -66,13 +66,13 @@ public partial class GameManager
     }
 
     // ---------------------------------------------------------------- load / save
-    static float LoadF(string key, float def, float min, float max) => Mathf.Clamp(PlayerPrefs.GetFloat(key, def), min, max);
+    static float LoadF(string key, float def, float min, float max) => Mathf.Clamp(Prefs.GetFloat(key, def), min, max);
     int damageMode = 1; // 0 off, 1 visual only, 2 full
     int flagsMode = 1;  // flags and safety car: 0 off, 1 on (GameManagerRaceControl.cs)
     int raceDistIdx;    // race length: 0 = the laps on the start menu, else a share of a Grand Prix distance (RaceDistPct)
-    static int LoadI(string key, int def, int max) => Mathf.Clamp(PlayerPrefs.GetInt(key, def), 0, max);
+    static int LoadI(string key, int def, int max) => Mathf.Clamp(Prefs.GetInt(key, def), 0, max);
     static float LoadOld(string key, string oldKey, float[] list, int defIdx, float min, float max) =>
-        Mathf.Clamp(PlayerPrefs.HasKey(key) ? PlayerPrefs.GetFloat(key) : list[Mathf.Clamp(PlayerPrefs.GetInt(oldKey, defIdx), 0, list.Length - 1)], min, max);
+        Mathf.Clamp(Prefs.HasKey(key) ? Prefs.GetFloat(key) : list[Mathf.Clamp(Prefs.GetInt(oldKey, defIdx), 0, list.Length - 1)], min, max);
     static int Nearest(float[] list, float v)
     {
         int best = 0;
@@ -84,41 +84,41 @@ public partial class GameManager
     const int SettingsVer = 9;
     void MigrateSettings()
     {
-        int ver = PlayerPrefs.GetInt("setVer", 0);
+        int ver = Prefs.GetInt("setVer", 0);
         if (ver >= SettingsVer) return;
-        PlayerPrefs.SetInt("setVer", SettingsVer);
+        Prefs.SetInt("setVer", SettingsVer);
         // v9 (Dec 22, Adi: "by default, the gas and the brakes should be non slidables"): press = full has been the new player's
         // default since Dec 18, but every older save still held the slider (saved with the rest, chosen or not): everyone
         // moves to press = full once; Analog stays in Settings > Controls.
-        PlayerPrefs.SetInt("gasMode", 1); PlayerPrefs.SetInt("brakeMode", 1);
+        Prefs.SetInt("gasMode", 1); Prefs.SetInt("brakeMode", 1);
         if (ver >= 8) return;
         // v8 (Dec 18, Adi: "I want the steering at speed to be off by default", "the tilt dead zone to be 0 by default"):
         // everyone moves to Off (full lock always) and a tilt dead zone of 0; Quick / Normal and the slider stay in Settings. (v7, Dec 10: everyone to Quick, Calm / Match grip gone.) Every older step below
         // that wrote the steering default writes the new one, so an old save ends on Off too.
-        PlayerPrefs.SetInt("speedSteer", DefaultSteerIdx);
-        PlayerPrefs.SetFloat("tiltDzF", 0); PlayerPrefs.SetInt("tiltDz", 0);
+        Prefs.SetInt("speedSteer", DefaultSteerIdx);
+        Prefs.SetFloat("tiltDzF", 0); Prefs.SetInt("tiltDz", 0);
         if (ver >= 6) return;
         // v6 (Dec 5): Steering at speed "Match grip" is the new default (PlayerSteer.cs); a player on the old default (Off,
         // full lock always) moves to it, a chosen Quick / Normal / Calm is kept
-        if (PlayerPrefs.GetInt("speedSteer", 0) == 0) PlayerPrefs.SetInt("speedSteer", DefaultSteerIdx);
+        if (Prefs.GetInt("speedSteer", 0) == 0) Prefs.SetInt("speedSteer", DefaultSteerIdx);
         if (ver >= 5) return;
         // v5 (Dec 5): the downforce stays 36 % for every car (Adi tried 60 % in a test build and went back): a test build that wrote the
         // Test: downforce slider as 60 gets it back to 36 (the line below, which also covers v3: the share of the real car's downforce, it was a % of the fixed 36 %)
-        PlayerPrefs.SetFloat("tstDown", AeroVals[0]);
+        Prefs.SetFloat("tstDown", AeroVals[0]);
         if (ver >= 2) return;
         // v2 (Nov 28): Adi's final handling is now every car's default (downforce 36%, grip and rear grip 100%), so the
         // handling test goes off and its sliders back to 100 (else the player's car would get 60% of 36%)
-        PlayerPrefs.SetInt("tstOn", 0); PlayerPrefs.SetFloat("tstGrip", 100); PlayerPrefs.SetFloat("tstRear", 100); // tstDown: v3 above
+        Prefs.SetInt("tstOn", 0); Prefs.SetFloat("tstGrip", 100); Prefs.SetFloat("tstRear", 100); // tstDown: v3 above
         if (ver >= 1) return; // v1 below already applied
-        PlayerPrefs.SetFloat("steerLock", 100); PlayerPrefs.SetInt("speedSteer", DefaultSteerIdx); // (was 0 = Off, the default before v6)
-        PlayerPrefs.SetFloat("tiltDzF", 0); PlayerPrefs.SetInt("tiltDz", 0); // (0.2 until v8)
-        PlayerPrefs.SetFloat("tiltRangeF", 35); PlayerPrefs.SetInt("tiltRange", Nearest(OldTiltRanges, 35));
-        PlayerPrefs.SetFloat("steerGain", 90); PlayerPrefs.SetInt("tiltRT", 1);
-        PlayerPrefs.SetFloat("haloBack", 50);
-        PlayerPrefs.SetInt("aeroPct", 60); PlayerPrefs.SetInt("tyreWear", TyreRules.Auto);
-        if (PlayerPrefs.GetInt("difficulty", Difficulty.Custom) == Difficulty.Custom) // a preset keeps its own assists
-        { PlayerPrefs.SetInt("tc", (int)TcMode.High); PlayerPrefs.SetInt("steerAssist", 2); PlayerPrefs.SetInt("brakeAssist", 2); } // (a fresh install runs this too: easy driving, Adi Dec 18; was Low / Low)
-        if (PlayerPrefs.GetInt("gfx", 0) == 0) PlayerPrefs.SetInt("gfx", DefaultGfx());
+        Prefs.SetFloat("steerLock", 100); Prefs.SetInt("speedSteer", DefaultSteerIdx); // (was 0 = Off, the default before v6)
+        Prefs.SetFloat("tiltDzF", 0); Prefs.SetInt("tiltDz", 0); // (0.2 until v8)
+        Prefs.SetFloat("tiltRangeF", 35); Prefs.SetInt("tiltRange", Nearest(OldTiltRanges, 35));
+        Prefs.SetFloat("steerGain", 90); Prefs.SetInt("tiltRT", 1);
+        Prefs.SetFloat("haloBack", 50);
+        Prefs.SetInt("aeroPct", 60); Prefs.SetInt("tyreWear", TyreRules.Auto);
+        if (Prefs.GetInt("difficulty", Difficulty.Custom) == Difficulty.Custom) // a preset keeps its own assists
+        { Prefs.SetInt("tc", (int)TcMode.High); Prefs.SetInt("steerAssist", 2); Prefs.SetInt("brakeAssist", 2); } // (a fresh install runs this too: easy driving, Adi Dec 18; was Low / Low)
+        if (Prefs.GetInt("gfx", 0) == 0) Prefs.SetInt("gfx", DefaultGfx());
     }
     // the graphics level picked once from the GPU (no "Auto" any more): Mali-G5x / G6x and Adreno 6xx class = Medium
     static int DefaultGfx()
@@ -135,13 +135,13 @@ public partial class GameManager
     public bool ReloadAccountSettings()
     {
         if (!CanReloadAccountSettings) return false;
-        tc = (TcMode)PlayerPrefs.GetInt("tc", (int)TcMode.High);
-        tilt = PlayerPrefs.GetInt("tilt", 0) == 1; invertTilt = PlayerPrefs.GetInt("tiltInv", 0) == 1;
-        camMode = Mathf.Clamp(PlayerPrefs.GetInt("cam", 0), 0, CamNames.Length - 1); sound = PlayerPrefs.GetInt("snd", 1) == 1;
-        lineMode = Mathf.Clamp(PlayerPrefs.GetInt("lineMode", RacingLineView.Full), 0, 2); absOn = PlayerPrefs.GetInt("abs", 1) == 1;
+        tc = (TcMode)Prefs.GetInt("tc", (int)TcMode.High);
+        tilt = Prefs.GetInt("tilt", 0) == 1; invertTilt = Prefs.GetInt("tiltInv", 0) == 1;
+        camMode = Mathf.Clamp(Prefs.GetInt("cam", 0), 0, CamNames.Length - 1); sound = Prefs.GetInt("snd", 1) == 1;
+        lineMode = Mathf.Clamp(Prefs.GetInt("lineMode", RacingLineView.Full), 0, 2); absOn = Prefs.GetInt("abs", 1) == 1;
         LoadSettings();
-        smoothIdx = Mathf.Clamp(PlayerPrefs.GetInt("tiltSmooth", 1), 0, SmoothCut.Length - 1); speedSteerIdx = Mathf.Clamp(PlayerPrefs.GetInt("speedSteer", DefaultSteerIdx), 0, SpeedSteer.Length - 1);
-        Haptics.enabled = PlayerPrefs.GetInt("haptics", 1) == 1;
+        smoothIdx = Mathf.Clamp(Prefs.GetInt("tiltSmooth", 1), 0, SmoothCut.Length - 1); speedSteerIdx = Mathf.Clamp(Prefs.GetInt("speedSteer", DefaultSteerIdx), 0, SpeedSteer.Length - 1);
+        Haptics.enabled = Prefs.GetInt("haptics", 1) == 1;
         lookBtnCache = -1; mapModeCache = -1; postRaceIdx = -1; coachOn = -1; Commentary.Reload(); // the settings read once and kept
         return true;
     }
@@ -151,7 +151,7 @@ public partial class GameManager
         steerGainPct = LoadF("steerGain", 90, 10, 100); steerCurve = LoadF("steerCurve", 1, 1, 2.5f); steerLockPct = LoadF("steerLock", 100, 50, 100);
         steerRate = SteerRate; steerRet = LoadF("steerRet", 18, 4, 30);
         tiltDz = LoadOld("tiltDzF", "tiltDz", OldDeadZones, 0, 0, 3); tiltRange = LoadOld("tiltRangeF", "tiltRange", OldTiltRanges, 2, 10, 45);
-        tiltRealtime = PlayerPrefs.GetInt("tiltRT", 1) == 1; // Real-time tilt response by default
+        tiltRealtime = Prefs.GetInt("tiltRT", 1) == 1; // Real-time tilt response by default
         gasMode = LoadI("gasMode", 1, 1); brakeMode = LoadI("brakeMode", 1, 1); // saved choices stay
         brakeGainPct = LoadF("brakeGain", 100, 50, 150); brakeCurve = LoadF("brakeCurve", 1, 0.5f, 2.5f);
         steerAssist = LoadI("steerAssist", 2, 2); brakeAssist = LoadI("brakeAssist", 2, 2);
@@ -164,47 +164,47 @@ public partial class GameManager
         fovChase = LoadF("fovChase", 62, 50, 80); fovCockpit = LoadF("fovCockpit", 55, 45, 80);
         seatUpCm = LoadF("seatUp", 0, -8, 8); seatFwdCm = LoadF("seatFwd", 0, -10, 10); camShakePct = LoadF("camShake", 100, 0, 200); haloBackPct = LoadF("haloBack", 50, 0, 100);
         horizonMode = LoadI("tiltLock", 0, 2);
-        haloInCockpit = PlayerPrefs.GetInt("haloCockpit", 1) == 1; brakeJolt = PlayerPrefs.GetInt("brakeJolt", 1) == 1;
-        recRaces = PlayerPrefs.GetInt("recRaces", 0) == 1; recClean = PlayerPrefs.GetInt("recClean", 0) == 1; videoHud = PlayerPrefs.GetInt("videoHud", 1) == 1;
+        haloInCockpit = Prefs.GetInt("haloCockpit", 1) == 1; brakeJolt = Prefs.GetInt("brakeJolt", 1) == 1;
+        recRaces = Prefs.GetInt("recRaces", 0) == 1; recClean = Prefs.GetInt("recClean", 0) == 1; videoHud = Prefs.GetInt("videoHud", 1) == 1;
         damageMode = LoadI("damage", 1, 2);
         flagsMode = LoadI("flags", 1, 1); raceDistIdx = LoadI("raceDist", 0, RaceDistNames.Length - 1);
-        fpsIdx = PlayerPrefs.HasKey("fpsMode") ? LoadI("fpsMode", 0, 3) : PlayerPrefs.GetInt("fps", 1) == 0 ? 3 : 0; resPct = LoadF("resScale", 100, 50, 100); shadowsOn = PlayerPrefs.GetInt("shadows", 1) == 1; showFps = PlayerPrefs.GetInt("showFps", 1) == 1;
+        fpsIdx = Prefs.HasKey("fpsMode") ? LoadI("fpsMode", 0, 3) : Prefs.GetInt("fps", 1) == 0 ? 3 : 0; resPct = LoadF("resScale", 100, 50, 100); shadowsOn = Prefs.GetInt("shadows", 1) == 1; showFps = Prefs.GetInt("showFps", 1) == 1;
         teamRadioMode = LoadI("teamRadio", 0, 2);
         volMaster = LoadF("volMaster", 100, 0, 100); volEngine = LoadF("volEngine", 100, 0, 100); volFx = LoadF("volFx", 100, 0, 100); volTyres = LoadF("volTyres", 100, 0, 100);
-        unitsIdx = LoadI("units", 0, 1); hudInfo = PlayerPrefs.GetInt("hudInfo", 1) == 1; hudMap = PlayerPrefs.GetInt("hudMap", 1) == 1;
-        hudTower = PlayerPrefs.GetInt("hudTower", 1) == 1; hudNameTags = PlayerPrefs.GetInt("hudNameTags", 1) == 1; hudSectors = PlayerPrefs.GetInt("hudSectors", 1) == 1; hudDelta = PlayerPrefs.GetInt("hudDelta", 1) == 1;
+        unitsIdx = LoadI("units", 0, 1); hudInfo = Prefs.GetInt("hudInfo", 1) == 1; hudMap = Prefs.GetInt("hudMap", 1) == 1;
+        hudTower = Prefs.GetInt("hudTower", 1) == 1; hudNameTags = Prefs.GetInt("hudNameTags", 1) == 1; hudSectors = Prefs.GetInt("hudSectors", 1) == 1; hudDelta = Prefs.GetInt("hudDelta", 1) == 1;
         preRaceIdx = LoadI("preRace", 0, PreRaceNames.Length - 1); // race start: Full / Short / Off (PreRace.cs; the old "Race intro" On / Short / Off, same values)
     }
 
     void SaveSettings()
     {
-        PlayerPrefs.SetFloat("steerGain", steerGainPct); PlayerPrefs.SetFloat("steerCurve", steerCurve); PlayerPrefs.SetFloat("steerLock", steerLockPct);
-        PlayerPrefs.SetFloat("steerRet", steerRet);
-        PlayerPrefs.SetFloat("tiltDzF", tiltDz); PlayerPrefs.SetInt("tiltDz", Nearest(OldDeadZones, tiltDz));
-        PlayerPrefs.SetFloat("tiltRangeF", tiltRange); PlayerPrefs.SetInt("tiltRange", Nearest(OldTiltRanges, tiltRange));
-        PlayerPrefs.SetInt("tiltRT", tiltRealtime ? 1 : 0);
-        PlayerPrefs.SetInt("gasMode", gasMode); PlayerPrefs.SetInt("brakeMode", brakeMode);
-        PlayerPrefs.SetFloat("brakeGain", brakeGainPct); PlayerPrefs.SetFloat("brakeCurve", brakeCurve);
-        PlayerPrefs.SetInt("steerAssist", steerAssist); PlayerPrefs.SetInt("brakeAssist", brakeAssist);
-        PlayerPrefs.SetFloat("balF", aeroBal); PlayerPrefs.SetInt("bal", Nearest(OldBalances, aeroBal));
-        PlayerPrefs.SetFloat("brakeBiasF", brakeBiasPct); PlayerPrefs.SetInt("brakeBias", Nearest(OldBiases, brakeBiasPct));
-        PlayerPrefs.SetFloat("brakeMig", brakeMigPct); PlayerPrefs.SetFloat("engBrake", engBrakePct);
-        PlayerPrefs.SetFloat("diffPower", diffPowerPct); PlayerPrefs.SetFloat("diffCoast", diffCoastPct);
-        PlayerPrefs.SetFloat("rideF", rideFmm); PlayerPrefs.SetFloat("rideR", rideRmm);
-        PlayerPrefs.SetFloat("tstGrip", gripPct); PlayerPrefs.SetFloat("tstRear", rearGripPct); PlayerPrefs.SetFloat("tstDown", downPct); PlayerPrefs.SetInt("tstOn", handTest ? 1 : 0); PlayerPrefs.SetFloat("tstYaw", yawPct); PlayerPrefs.SetFloat("tstThr", thrCurvePct); PlayerPrefs.SetFloat("tstSlide", slideDeg);
-        PlayerPrefs.SetFloat("fovChase", fovChase); PlayerPrefs.SetFloat("fovCockpit", fovCockpit);
-        PlayerPrefs.SetFloat("seatUp", seatUpCm); PlayerPrefs.SetFloat("seatFwd", seatFwdCm); PlayerPrefs.SetFloat("camShake", camShakePct); PlayerPrefs.SetFloat("haloBack", haloBackPct);
-        PlayerPrefs.SetInt("tiltLock", horizonMode);
-        PlayerPrefs.SetInt("haloCockpit", haloInCockpit ? 1 : 0); PlayerPrefs.SetInt("brakeJolt", brakeJolt ? 1 : 0);
-        PlayerPrefs.SetInt("recRaces", recRaces ? 1 : 0); PlayerPrefs.SetInt("recClean", recClean ? 1 : 0); PlayerPrefs.SetInt("videoHud", videoHud ? 1 : 0);
-        PlayerPrefs.SetInt("damage", damageMode);
-        PlayerPrefs.SetInt("flags", flagsMode); PlayerPrefs.SetInt("raceDist", raceDistIdx);
-        PlayerPrefs.SetInt("fpsMode", fpsIdx); PlayerPrefs.SetInt("fps", fpsIdx == 3 ? 0 : 1); PlayerPrefs.SetFloat("resScale", resPct); PlayerPrefs.SetInt("shadows", shadowsOn ? 1 : 0); PlayerPrefs.SetInt("showFps", showFps ? 1 : 0);
-        PlayerPrefs.SetInt("teamRadio", teamRadioMode);
-        PlayerPrefs.SetFloat("volMaster", volMaster); PlayerPrefs.SetFloat("volEngine", volEngine); PlayerPrefs.SetFloat("volFx", volFx); PlayerPrefs.SetFloat("volTyres", volTyres);
-        PlayerPrefs.SetInt("units", unitsIdx); PlayerPrefs.SetInt("hudInfo", hudInfo ? 1 : 0); PlayerPrefs.SetInt("hudMap", hudMap ? 1 : 0);
-        PlayerPrefs.SetInt("hudTower", hudTower ? 1 : 0); PlayerPrefs.SetInt("hudNameTags", hudNameTags ? 1 : 0); PlayerPrefs.SetInt("hudSectors", hudSectors ? 1 : 0); PlayerPrefs.SetInt("hudDelta", hudDelta ? 1 : 0);
-        PlayerPrefs.SetInt("preRace", preRaceIdx);
+        Prefs.SetFloat("steerGain", steerGainPct); Prefs.SetFloat("steerCurve", steerCurve); Prefs.SetFloat("steerLock", steerLockPct);
+        Prefs.SetFloat("steerRet", steerRet);
+        Prefs.SetFloat("tiltDzF", tiltDz); Prefs.SetInt("tiltDz", Nearest(OldDeadZones, tiltDz));
+        Prefs.SetFloat("tiltRangeF", tiltRange); Prefs.SetInt("tiltRange", Nearest(OldTiltRanges, tiltRange));
+        Prefs.SetInt("tiltRT", tiltRealtime ? 1 : 0);
+        Prefs.SetInt("gasMode", gasMode); Prefs.SetInt("brakeMode", brakeMode);
+        Prefs.SetFloat("brakeGain", brakeGainPct); Prefs.SetFloat("brakeCurve", brakeCurve);
+        Prefs.SetInt("steerAssist", steerAssist); Prefs.SetInt("brakeAssist", brakeAssist);
+        Prefs.SetFloat("balF", aeroBal); Prefs.SetInt("bal", Nearest(OldBalances, aeroBal));
+        Prefs.SetFloat("brakeBiasF", brakeBiasPct); Prefs.SetInt("brakeBias", Nearest(OldBiases, brakeBiasPct));
+        Prefs.SetFloat("brakeMig", brakeMigPct); Prefs.SetFloat("engBrake", engBrakePct);
+        Prefs.SetFloat("diffPower", diffPowerPct); Prefs.SetFloat("diffCoast", diffCoastPct);
+        Prefs.SetFloat("rideF", rideFmm); Prefs.SetFloat("rideR", rideRmm);
+        Prefs.SetFloat("tstGrip", gripPct); Prefs.SetFloat("tstRear", rearGripPct); Prefs.SetFloat("tstDown", downPct); Prefs.SetInt("tstOn", handTest ? 1 : 0); Prefs.SetFloat("tstYaw", yawPct); Prefs.SetFloat("tstThr", thrCurvePct); Prefs.SetFloat("tstSlide", slideDeg);
+        Prefs.SetFloat("fovChase", fovChase); Prefs.SetFloat("fovCockpit", fovCockpit);
+        Prefs.SetFloat("seatUp", seatUpCm); Prefs.SetFloat("seatFwd", seatFwdCm); Prefs.SetFloat("camShake", camShakePct); Prefs.SetFloat("haloBack", haloBackPct);
+        Prefs.SetInt("tiltLock", horizonMode);
+        Prefs.SetInt("haloCockpit", haloInCockpit ? 1 : 0); Prefs.SetInt("brakeJolt", brakeJolt ? 1 : 0);
+        Prefs.SetInt("recRaces", recRaces ? 1 : 0); Prefs.SetInt("recClean", recClean ? 1 : 0); Prefs.SetInt("videoHud", videoHud ? 1 : 0);
+        Prefs.SetInt("damage", damageMode);
+        Prefs.SetInt("flags", flagsMode); Prefs.SetInt("raceDist", raceDistIdx);
+        Prefs.SetInt("fpsMode", fpsIdx); Prefs.SetInt("fps", fpsIdx == 3 ? 0 : 1); Prefs.SetFloat("resScale", resPct); Prefs.SetInt("shadows", shadowsOn ? 1 : 0); Prefs.SetInt("showFps", showFps ? 1 : 0);
+        Prefs.SetInt("teamRadio", teamRadioMode);
+        Prefs.SetFloat("volMaster", volMaster); Prefs.SetFloat("volEngine", volEngine); Prefs.SetFloat("volFx", volFx); Prefs.SetFloat("volTyres", volTyres);
+        Prefs.SetInt("units", unitsIdx); Prefs.SetInt("hudInfo", hudInfo ? 1 : 0); Prefs.SetInt("hudMap", hudMap ? 1 : 0);
+        Prefs.SetInt("hudTower", hudTower ? 1 : 0); Prefs.SetInt("hudNameTags", hudNameTags ? 1 : 0); Prefs.SetInt("hudSectors", hudSectors ? 1 : 0); Prefs.SetInt("hudDelta", hudDelta ? 1 : 0);
+        Prefs.SetInt("preRace", preRaceIdx);
     }
 
     // ---------------------------------------------------------------- applying
@@ -506,7 +506,7 @@ public partial class GameManager
         aud.Slider("Tyre volume", "Scrub, squeal, lock-ups and wheelspin.", 0, 100, 5, 100, () => volTyres, v => { volTyres = v; ApplyAudio(); }, Pct);
         aud.Slider("Effects volume", "Wind, kerbs, gravel and grass.", 0, 100, 5, 100, () => volFx, v => { volFx = v; ApplyAudio(); }, Pct);
         aud.Choice("Team radio", "Your race engineer: Full, Key info or Off.",
-            TeamRadioNames, 0, () => teamRadioMode, v => { teamRadioMode = Mathf.Clamp(v, 0, 2); PlayerPrefs.SetInt("teamRadio", teamRadioMode); });
+            TeamRadioNames, 0, () => teamRadioMode, v => { teamRadioMode = Mathf.Clamp(v, 0, 2); Prefs.SetInt("teamRadio", teamRadioMode); });
         aud.Choice("Commentary", "Race start: they introduce the race. Full race: they also call the whole race.",
             Commentary.ModeNames, Commentary.ModeStart, () => Commentary.Mode, v => Commentary.Mode = v); // (Commentary.cs; PlayerPrefs "commentaryMode")
         aud.Slider("Commentary volume", "The TV commentators. 0 = off.", 0, 100, 5, 100, () => Commentary.Volume, v => Commentary.Volume = v, Pct); // ("volCommentary")

@@ -50,8 +50,8 @@ public partial class GameManager
     int postRaceIdx = -1;
     int PostRaceMode
     {
-        get { if (postRaceIdx < 0) postRaceIdx = Mathf.Clamp(PlayerPrefs.GetInt("postRace", 0), 0, 2); return postRaceIdx; }
-        set { postRaceIdx = Mathf.Clamp(value, 0, 2); PlayerPrefs.SetInt("postRace", postRaceIdx); }
+        get { if (postRaceIdx < 0) postRaceIdx = Mathf.Clamp(Prefs.GetInt("postRace", 0), 0, 2); return postRaceIdx; }
+        set { postRaceIdx = Mathf.Clamp(value, 0, 2); Prefs.SetInt("postRace", postRaceIdx); }
     }
 
     PostRace post;

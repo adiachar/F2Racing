@@ -42,8 +42,8 @@ public partial class Commentary : MonoBehaviour
     static int mode = -1;
     public static int Mode
     {
-        get { if (mode < 0) mode = Mathf.Clamp(PlayerPrefs.GetInt(PrefKey, ModeStart), 0, ModeNames.Length - 1); return mode; }
-        set { mode = Mathf.Clamp(value, 0, ModeNames.Length - 1); PlayerPrefs.SetInt(PrefKey, mode); }
+        get { if (mode < 0) mode = Mathf.Clamp(Prefs.GetInt(PrefKey, ModeStart), 0, ModeNames.Length - 1); return mode; }
+        set { mode = Mathf.Clamp(value, 0, ModeNames.Length - 1); Prefs.SetInt(PrefKey, mode); }
     }
     // read the mode and volume again (settings from the online account: GameManager.ReloadAccountSettings)
     public static void Reload() { mode = -1; vol = -1f; }
@@ -52,8 +52,8 @@ public partial class Commentary : MonoBehaviour
     static float vol = -1f;
     public static float Volume
     {
-        get { if (vol < 0f) vol = Mathf.Clamp(PlayerPrefs.GetFloat(VolKey, 100f), 0f, 100f); return vol; }
-        set { vol = Mathf.Clamp(value, 0f, 100f); PlayerPrefs.SetFloat(VolKey, vol); }
+        get { if (vol < 0f) vol = Mathf.Clamp(Prefs.GetFloat(VolKey, 100f), 0f, 100f); return vol; }
+        set { vol = Mathf.Clamp(value, 0f, 100f); Prefs.SetFloat(VolKey, vol); }
     }
     static Commentary inst;
     public static bool Talking => inst != null && (inst.playing || inst.replyClip >= 0); // TeamRadio waits (an answer due too)

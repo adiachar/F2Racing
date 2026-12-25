@@ -222,7 +222,7 @@ public static class LegacyIds
 
     public static void Migrate()
     {
-        if (PlayerPrefs.GetInt("idMove1", 0) == 1) return;
+        if (Prefs.GetInt("idMove1", 0) == 1) return;
         int files = 0, keys = 0;
         try
         {
@@ -251,13 +251,13 @@ public static class LegacyIds
                     for (int k = 0; k < MaxCorner; k++)
                     {
                         string ko = "ct_" + so + "_" + c + "_" + k;
-                        if (!PlayerPrefs.HasKey(ko)) continue;
+                        if (!Prefs.HasKey(ko)) continue;
                         string kn = "ct_" + sn + "_" + c + "_" + k;
-                        if (!PlayerPrefs.HasKey(kn)) { PlayerPrefs.SetString(kn, PlayerPrefs.GetString(ko, "")); keys++; }
+                        if (!Prefs.HasKey(kn)) { Prefs.SetString(kn, Prefs.GetString(ko, "")); keys++; }
                     }
             }
-        PlayerPrefs.SetInt("idMove1", 1);
-        PlayerPrefs.Save();
+        Prefs.SetInt("idMove1", 1);
+        Prefs.Save();
         if (files + keys > 0) Debug.Log("LegacyIds: moved " + files + " lap files and " + keys + " corner bests to the new circuit ids");
     }
 }

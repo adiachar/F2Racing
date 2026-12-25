@@ -1,6 +1,6 @@
 # Save keys: everything the game keeps on the phone
 
-A player's settings and progress live in PlayerPrefs under the keys below, and in a few files. **A key is never renamed
+A player's settings and progress live in PlayerPrefs under the keys below, and in a few files. The code reads and writes them through `Prefs` (`Core/Prefs.cs`, structure step 5), which passes each call on unchanged. **A key is never renamed
 or reused for something else**: old saves keep the old name, so a renamed key silently resets that setting for every
 player (and a reused one reads a stale value). Changing what a key holds goes through the `setVer` migration in
 GameManagerSettings.cs.

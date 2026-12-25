@@ -38,8 +38,8 @@ public partial class GameManager
         int n = CornerCoach.CornerCount; trainC = ((c % n) + n) % n; trainRuns = 0;
         trainKey = "ct_" + Circuits.All[builtFor].SaveId + "_" + classIdx + "_" + trainC;
         trainBestT = trainBestBrake = trainBestApex = trainBestExit = float.NaN;
-        string s = PlayerPrefs.GetString(trainKey, "");
-        if (s.Length == 0 && LegacyIds.Old("ct_", trainKey) is string oldKey) s = PlayerPrefs.GetString(oldKey, "");   // (the id before Dec 20: LapRecords.cs)
+        string s = Prefs.GetString(trainKey, "");
+        if (s.Length == 0 && LegacyIds.Old("ct_", trainKey) is string oldKey) s = Prefs.GetString(oldKey, "");   // (the id before Dec 20: LapRecords.cs)
         if (s.Length > 0)
         {
             var p = s.Split(';');
@@ -125,7 +125,7 @@ public partial class GameManager
             if (!first) trainWhy = "NEW BEST  ·  " + trainWhy;
             trainBestT = t; trainBestBrake = brake; trainBestApex = apexV; trainBestExit = exitV;
             var ci = System.Globalization.CultureInfo.InvariantCulture;
-            PlayerPrefs.SetString(trainKey, t.ToString("R", ci) + ";" + brake.ToString("R", ci) + ";" + apexV.ToString("R", ci) + ";" + exitV.ToString("R", ci));
+            Prefs.SetString(trainKey, t.ToString("R", ci) + ";" + brake.ToString("R", ci) + ";" + apexV.ToString("R", ci) + ";" + exitV.ToString("R", ci));
         }
     }
 

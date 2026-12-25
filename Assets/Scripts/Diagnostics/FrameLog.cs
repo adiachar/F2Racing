@@ -38,10 +38,10 @@ public class FrameLog : MonoBehaviour
     static bool show; static int showRead = -1; static FrameLog inst;
     public static bool Show
     {
-        get { if (showRead < 0) { showRead = 1; show = PlayerPrefs.GetInt("frameLog", 0) == 1; } return show; }
+        get { if (showRead < 0) { showRead = 1; show = Prefs.GetInt("frameLog", 0) == 1; } return show; }
         set
         {
-            show = value; showRead = 1; PlayerPrefs.SetInt("frameLog", value ? 1 : 0);
+            show = value; showRead = 1; Prefs.SetInt("frameLog", value ? 1 : 0);
             if (value) Ensure(); else if (inst != null) { Destroy(inst.gameObject); inst = null; }
         }
     }

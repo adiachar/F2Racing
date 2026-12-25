@@ -120,11 +120,11 @@ public static class Mp
     static int hideOnline = -1;
     public static bool HideOnline
     {
-        get { if (hideOnline < 0) hideOnline = PlayerPrefs.GetInt("mp.hide", 0) == 1 ? 1 : 0; return hideOnline == 1; }
+        get { if (hideOnline < 0) hideOnline = Prefs.GetInt("mp.hide", 0) == 1 ? 1 : 0; return hideOnline == 1; }
         set
         {
             hideOnline = value ? 1 : 0;
-            PlayerPrefs.SetInt("mp.hide", hideOnline);
+            Prefs.SetInt("mp.hide", hideOnline);
             if (rooms is MpRoomsNet net) net.Hello();
         }
     }
@@ -250,9 +250,9 @@ sealed class MpPrefs : IMpStore
 
     sealed class Plain : IMpStore
     {
-        public string Get(string k) { return PlayerPrefs.GetString(k, ""); }
-        public void Set(string k, string v) { PlayerPrefs.SetString(k, v); }
-        public void Delete(string k) { PlayerPrefs.DeleteKey(k); }
-        public void Save() { PlayerPrefs.Save(); }
+        public string Get(string k) { return Prefs.GetString(k, ""); }
+        public void Set(string k, string v) { Prefs.SetString(k, v); }
+        public void Delete(string k) { Prefs.DeleteKey(k); }
+        public void Save() { Prefs.Save(); }
     }
 }

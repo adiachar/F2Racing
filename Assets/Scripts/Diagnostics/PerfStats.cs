@@ -29,8 +29,8 @@ public class PerfStats : MonoBehaviour
     static bool show, log; static int showRead = -1;
     public static bool Show
     {
-        get { if (showRead < 0) { showRead = 1; show = PlayerPrefs.GetInt("perfStats", 0) == 1; } return show; }
-        set { show = value; showRead = 1; PlayerPrefs.SetInt("perfStats", value ? 1 : 0); if (value) Ensure(); }
+        get { if (showRead < 0) { showRead = 1; show = Prefs.GetInt("perfStats", 0) == 1; } return show; }
+        set { show = value; showRead = 1; Prefs.SetInt("perfStats", value ? 1 : 0); if (value) Ensure(); }
     }
 
     // shot mode (DebugShots.Init): stats=1 shows the overlay and logs a line per shot

@@ -325,6 +325,7 @@ if (mode == "deps" || mode == "modules" || mode == "structure")
         var lHub = new SortedDictionary<string, int[]>(StringComparer.Ordinal); var lHubUsers = new SortedSet<string>(StringComparer.Ordinal);
         var lBig = new SortedDictionary<string, int>(StringComparer.Ordinal); var lData = new SortedSet<string>(StringComparer.Ordinal);
         var lStatics = new SortedSet<string>(StringComparer.Ordinal); int lStaticCount = -1;
+        var lRaw = new SortedSet<string>(StringComparer.Ordinal); int lRawCount = -1;   // files that call PlayerPrefs past Prefs (-1: a lock from before this rule)
         foreach (var raw in lk)
         {
             var l = raw.Trim(); if (l.Length == 0 || l[0] == '#') continue;
@@ -339,6 +340,8 @@ if (mode == "deps" || mode == "modules" || mode == "structure")
                 case "data": lData.Add(p[1]); break;
                 case "statics": lStaticCount = int.Parse(p[1]); break;
                 case "static": lStatics.Add(p[1]); break;
+                case "rawprefs": lRawCount = int.Parse(p[1]); break;
+                case "rawpref": lRaw.Add(p[1]); break;
                 default: Console.WriteLine("structure: cannot read this line of " + lockPath + ": " + l); return 2;
             }
         }
@@ -384,6 +387,17 @@ if (mode == "deps" || mode == "modules" || mode == "structure")
             foreach (var pr in t.Properties) { var sm = pr.SetMethod; if (sm != null && sm.IsStatic && (sm.IsPublic || sm.IsAssembly || sm.IsFamilyOrAssembly) && t.Fields.Any(f => f.Name == "<" + pr.Name + ">k__BackingField")) nStatics.Add(t.FullName + "::" + pr.Name); }
         }
 
+        // files that read or write saved values past Prefs, the game's one class for them (Core/Prefs.cs, structure step 5):
+        // the ones that did when the rule came stay until their lane moves them; no other file may start
+        var nRaw = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var tree in comp.SyntaxTrees)
+        {
+            string f = tree.FilePath.Replace('\\', '/'); if (f == "Core/Prefs.cs") continue;
+            var sm = comp.GetSemanticModel(tree);
+            if (tree.GetRoot().DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.IdentifierNameSyntax>().Any(id => id.Identifier.Text == "PlayerPrefs"
+                && sm.GetSymbolInfo(id).Symbol is INamedTypeSymbol ts && ts.ToDisplayString() == "UnityEngine.PlayerPrefs")) nRaw.Add(f);
+        }
+
         // ---- worse than the lock? ----
         var bad = new List<string>(); var better = new List<string>();
         foreach (var f in src.Where(f => Folder(f) == "")) bad.Add("FILE OUTSIDE THE FOLDERS: " + f + " lies directly in Assets/Scripts. Put it in its feature's folder.");
@@ -406,6 +420,9 @@ if (mode == "deps" || mode == "modules" || mode == "structure")
         }
         if (lStaticCount >= 0 && nStatics.Count > lStaticCount) bad.Add("MORE SHARED STATICS: " + nStatics.Count + " changeable public statics (locked at " + lStaticCount + "). New: " + string.Join(", ", nStatics.Where(x => !lStatics.Contains(x)).Take(8)) + ". Make it private or readonly, or keep it in the feature's own object.");
         if (lStaticCount < 0) bad.Add("NO LOCK: " + lockPath + " has no state yet.");
+        if (lRawCount >= 0) foreach (var f in nRaw.Where(f => !lRaw.Contains(f))) bad.Add("SAVED VALUE PAST Prefs: " + f + " calls PlayerPrefs. Read and write saved values through Prefs (Core/Prefs.cs: the same calls, Prefs.GetInt for PlayerPrefs.GetInt), so one class knows how the game saves (Docs/STRUCTURE.md).");
+        if (lRawCount < 0) better.Add("saved values: " + nRaw.Count + " files call PlayerPrefs past Prefs, not locked yet");
+        foreach (var f in lRaw.Where(f => !nRaw.Contains(f))) better.Add("saved values now through Prefs: " + f);
         foreach (var e in lEdges.Where(e => !nEdges.ContainsKey(e))) better.Add("link gone: " + e);
         foreach (var u in lHubUsers.Where(u => !nHubUsers.Contains(u))) better.Add("hub use gone: " + u);
         foreach (var f in lBig.Keys.Where(f => !nLines.TryGetValue(f, out int n) || n <= Cap)) better.Add("no longer a big file: " + f);
@@ -424,6 +441,8 @@ if (mode == "deps" || mode == "modules" || mode == "structure")
             foreach (var f in nLines.Where(f => f.Value > Cap && !lData.Contains(f.Key))) sb.Append("big ").Append(f.Key).Append(' ').Append(tighten && lBig.TryGetValue(f.Key, out int max) ? Math.Min(max, Ceil(f.Value)) : Ceil(f.Value)).Append('\n');
             sb.Append("statics ").Append(nStatics.Count).Append('\n');
             foreach (var x in nStatics) sb.Append("static ").Append(x).Append('\n');
+            sb.Append("rawprefs ").Append(nRaw.Count).Append('\n');
+            foreach (var x in nRaw) sb.Append("rawpref ").Append(x).Append('\n');
             File.WriteAllText(lockPath, sb.ToString());
             Console.WriteLine("structure: lock written (" + (tighten ? "tightened" : "RELOCKED: say why in the commit message") + ")");
             return 0;
@@ -432,7 +451,7 @@ if (mode == "deps" || mode == "modules" || mode == "structure")
         if (bad.Count > 0) { Console.WriteLine("structure: FAIL, " + bad.Count + " thing(s) are worse than the lock. The rules and what to do: Docs/STRUCTURE.md"); return 1; }
         if (better.Count > 0) Console.WriteLine("structure got better (" + string.Join("; ", better.Take(12)) + (better.Count > 12 ? "; ..." : "") + "): keep it with sh Tools/Guards/structure_lock.sh --tighten");
         Console.WriteLine("structure: OK (" + nFolders.Count + " folders in " + layer.Values.Distinct().Count() + " layers, " + nEdges.Count + " old wrong-way links, " + nLines.Count(f => f.Value > Cap && !lData.Contains(f.Key)) + " files over " + Cap + " lines, " + nStatics.Count + " shared statics"
-            + string.Concat(nHub.Select(h => "; " + h.Key + " " + h.Value[1] + " files / " + h.Value[2] + " fields")) + "); nothing is worse than the lock");
+            + string.Concat(nHub.Select(h => "; " + h.Key + " " + h.Value[1] + " files / " + h.Value[2] + " fields")) + "; " + nRaw.Count + " files save past Prefs); nothing is worse than the lock");
         return 0;
     }
     var mdeps = new SortedDictionary<string, SortedDictionary<string, List<string>>>(StringComparer.Ordinal);
@@ -472,7 +491,10 @@ if (mode == "deps" || mode == "modules" || mode == "structure")
 if (mode == "keys")
 {
     // every PlayerPrefs key the game reads or writes (constants folded; a key passed in through a helper's parameter is
-    // followed to the helper's callers), compared with the list in Docs/SAVE-KEYS.md. args: keys <Scripts> [SAVE-KEYS.md] [--write]
+    // followed to the helper's callers: Prefs, the game's one class for saved values, is such a helper, and a key counts
+    // for the file that names it, not for Prefs.cs), compared with the list in Docs/SAVE-KEYS.md.
+    // args: keys <Scripts> [SAVE-KEYS.md] [--write | --uses]. --uses prints every use (key, type, read or write, file,
+    // member), sorted: the proof for a change that only moves calls is that this list stays the same.
     var refs = Refs(refDir);
     var (dll, errs, comp) = Compile(args[1], defineSets[0], refs);
     if (dll == null) { Console.WriteLine("compile failed: " + errs.Count + " errors"); return 1; }
@@ -491,24 +513,39 @@ if (mode == "keys")
             l.Add((inv, sm));
         }
     }
-    IEnumerable<string> Values(Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax e, SemanticModel sm, int depth)
+    IEnumerable<(string key, SyntaxNode at)> Values(Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax e, SemanticModel sm, int depth)
     {
         var cv = sm.GetConstantValue(e);
-        if (cv.HasValue && cv.Value is string str) return new[] { str };
-        if (depth < 3 && sm.GetSymbolInfo(e).Symbol is IParameterSymbol p && p.ContainingSymbol is IMethodSymbol m && invByMethod.TryGetValue(m.OriginalDefinition, out var calls))
+        if (cv.HasValue && cv.Value is string str) return new[] { (str, (SyntaxNode)e) };
+        if (depth < 4 && sm.GetSymbolInfo(e).Symbol is IParameterSymbol p && p.ContainingSymbol is IMethodSymbol m && invByMethod.TryGetValue(m.OriginalDefinition, out var calls))
         {
-            var res = new List<string>();
+            var res = new List<(string, SyntaxNode)>();
             foreach (var (ci, csm) in calls)
             {
                 var a = ci.ArgumentList.Arguments.FirstOrDefault(x => x.NameColon?.Name.Identifier.Text == p.Name) ?? (p.Ordinal < ci.ArgumentList.Arguments.Count ? ci.ArgumentList.Arguments[p.Ordinal] : null);
-                if (a == null) { if (p.HasExplicitDefaultValue && p.ExplicitDefaultValue is string dv) res.Add(dv); continue; }
+                if (a == null) { if (p.HasExplicitDefaultValue && p.ExplicitDefaultValue is string dv) res.Add((dv, ci)); continue; }
                 res.AddRange(Values(a.Expression, csm, depth + 1));
             }
             return res;
         }
         unresolved.Add(e.SyntaxTree.FilePath + ":" + (e.GetLocation().GetLineSpan().StartLinePosition.Line + 1) + " " + e);
-        return new string[0];
+        return new (string, SyntaxNode)[0];
     }
+    // the member (method, property, field) a piece of code sits in
+    string Member(SyntaxNode n)
+    {
+        foreach (var a in n.Ancestors())
+            switch (a)
+            {
+                case Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax m: return m.Identifier.Text;
+                case Microsoft.CodeAnalysis.CSharp.Syntax.ConstructorDeclarationSyntax c: return c.Identifier.Text + ".ctor";
+                case Microsoft.CodeAnalysis.CSharp.Syntax.PropertyDeclarationSyntax pr: return pr.Identifier.Text;
+                case Microsoft.CodeAnalysis.CSharp.Syntax.FieldDeclarationSyntax f: return f.Declaration.Variables[0].Identifier.Text;
+                case Microsoft.CodeAnalysis.CSharp.Syntax.BaseTypeDeclarationSyntax t: return t.Identifier.Text;
+            }
+        return "?";
+    }
+    var uses = new List<string>();
     foreach (var tree in comp.SyntaxTrees)
     {
         var sm = comp.GetSemanticModel(tree);
@@ -518,16 +555,24 @@ if (mode == "keys")
             if (ms.Name == "Save" || ms.Name == "DeleteAll") continue;
             var a0 = inv.ArgumentList.Arguments[0].Expression;
             string what = ms.Name.StartsWith("Get") || ms.Name.StartsWith("Set") ? ms.Name.Substring(3) + " " + ms.Name.Substring(0, 3) : ms.Name;
-            foreach (var k in Values(a0, sm, 0))
+            foreach (var (k, at) in Values(a0, sm, 0))
             {
                 if (!found.TryGetValue(k, out var set)) found[k] = set = new SortedSet<string>(StringComparer.Ordinal);
-                set.Add(what + " " + Path.GetFileName(tree.FilePath));
+                set.Add(what + " " + Path.GetFileName(at.SyntaxTree.FilePath));
+                uses.Add(k + "\t" + what + "\t" + at.SyntaxTree.FilePath.Replace('\\', '/') + "\t" + Member(at));
             }
         }
     }
+    unresolved.Sort(StringComparer.Ordinal);
     foreach (var u in unresolved) Console.WriteLine("key not a constant (list it by hand): " + u);
     string doc = args.Length > 2 && !args[2].StartsWith("--") ? args[2] : "../../Docs/SAVE-KEYS.md";
     string Type(SortedSet<string> uses) => string.Join("/", uses.Select(x => x.Split(' ')[0]).Where(x => x is "Int" or "Float" or "String").Distinct());
+    if (args.Contains("--uses"))
+    {
+        uses.Sort(StringComparer.Ordinal);
+        foreach (var u in uses) Console.WriteLine(u);
+        return 0;
+    }
     if (args.Contains("--write"))
     {
         var sb = new StringBuilder();
