@@ -14,21 +14,23 @@ Track[] Circuits() => FormulaSim.Circuits.All.Select(d => d.Build()).ToArray();
 string[] CircuitNames = FormulaSim.Circuits.All.Select(c => c.name).ToArray();
 
 // ---- circuit list guard: dotnet run -- circuitlist (Tools/Guards/circuit_order.sh, in the cloud build) ----
-// The AI tuning tables (AiTuning.Trained, LowAero36), the saved "map" setting and an online room's track all find a
-// circuit by its place in Circuits.All. A circuit added in the middle, moved or removed gives the AI another circuit's
-// tuning and loads another track from a save, and nothing else fails (structure reviews, Dec 18 and Dec 23). Prints the
-// list in order and the tables' sizes; the guard compares that with its lock file. Reads only: changes nothing.
+// Prints the circuits in order with each one's AI gains; the guard compares that with its lock file. Since structure
+// step 4 a circuit carries its own gains (CircuitDef.aiGains / aiLowAero, set in Tracks/Circuits.cs), so the AI no longer
+// finds them by a circuit's place. The place still matters to an online room's track and to a "map" setting saved before
+// its id was saved: a circuit moved or removed would load another track there. And a gain changed by accident changes
+// the rivals' pace (CLAUDE.md: solo AI pace must stay identical), so the numbers are locked too. Reads only.
 if (args.Length > 0 && args[0] == "circuitlist")
 {
-    var allDefs = FormulaSim.Circuits.All;
+    var allDefs = FormulaSim.Circuits.All; var inv = CultureInfo.InvariantCulture; bool listOk = allDefs.Select(d => d.id).Distinct().Count() == allDefs.Length;
     for (int i = 0; i < allDefs.Length; i++) Console.WriteLine($"circuit {i} {allDefs[i].id}");
-    Console.WriteLine($"AiTuning.Trained rows {AiTuning.Trained.Length}");
-    var lowF = typeof(AiTuning).GetField("LowAero36", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
-    var low = lowF == null ? null : lowF.GetValue(null) as double[][][];
-    if (low == null) Console.WriteLine("AiTuning.LowAero36 not found");
-    else for (int c = 0; c < low.Length; c++) Console.WriteLine($"AiTuning.LowAero36 class {c} circuits {low[c].Length}");
-    bool listOk = low != null && allDefs.Select(d => d.id).Distinct().Count() == allDefs.Length && AiTuning.Trained.Length == allDefs.Length && low.All(r => r.Length == allDefs.Length);
-    Console.WriteLine(listOk ? "circuitlist: OK (one tuning row per circuit, every id once)" : "circuitlist: FAIL (AiTuning.Trained and every LowAero36 row need one entry per circuit, and every circuit its own id)");
+    foreach (var d in allDefs)
+    {
+        bool ok = d.aiGains != null && d.aiGains.Length == new AiTuning().ToArray().Length && d.aiLowAero != null && d.aiLowAero.Length == 3 && d.aiLowAero.All(k => k != null && k.Length == 2);
+        listOk &= ok;
+        Console.WriteLine(!ok ? $"AiTuning.gains {d.id} MISSING (.Ai(7 gains, 3 x {{ grip, brakeUse }}) in Tracks/Circuits.cs)"
+            : $"AiTuning.gains {d.id} " + string.Join(" ", d.aiGains.Select(x => x.ToString("R", inv))) + " | " + string.Join(" | ", d.aiLowAero.Select(k => k[0].ToString("R", inv) + " " + k[1].ToString("R", inv))));
+    }
+    Console.WriteLine(listOk ? "circuitlist: OK (every circuit has its id once and its own AI gains)" : "circuitlist: FAIL (every circuit needs its own id and its .Ai(...) gains in Tracks/Circuits.cs)");
     System.Environment.Exit(listOk ? 0 : 1);
 }
 // the player's steering hands for Match grip (PlayerSteer.Hands, one per car as the game keeps one for the player)
@@ -57,7 +59,7 @@ if (args.Length > 0 && args[0] == "coolpilot") // the after-race autopilot (Post
             for (int i = 0; i < N; i++) { pace[i] = Math.Min(CoolMax, Math.Max(9, CoolShare * line.speed[i])); safeV[i] = SafeK * line.speed[i]; }
             for (int r = 0; r < 2; r++) for (int i = N - 1; i >= 0; i--) { int j = (i + 1) % N; pace[i] = Math.Min(pace[i], Math.Sqrt(pace[j] * pace[j] + 2 * CoolBrake * ds)); safeV[i] = Math.Min(safeV[i], Math.Sqrt(safeV[j] * safeV[j] + 2 * CoolDecel * ds)); }
             for (int r = 0; r < 2; r++) for (int i = 0; i < N; i++) { int j = (i + 1) % N; pace[j] = Math.Min(pace[j], Math.Sqrt(pace[i] * pace[i] + 2 * CoolAccel * ds)); }
-            var d = new AiDriver(t, line, cc, DriverProfile.Grid[0], AiTuning.ForGame(Array.IndexOf(FormulaSim.Circuits.All, def), 0, 36), 1, 1);
+            var d = new AiDriver(t, line, cc, DriverProfile.Grid[0], AiTuning.ForGame(def, 0, 36), 1, 1);
             int i0 = 0; double hw0 = t.HalfWidth(i0) - 1.0, lat0 = Math.Max(-hw0, Math.Min(hw0, line.off[i0] + latO)), vFlag = vK * line.speed[i0];
             d.Place(i0, lat0, vFlag); var c = d.car; int idx = i0; double lat = lat0, latFlag = lat0 - line.off[i0], time = 0, maxSlip = 0; bool off = false; int steps = 0;
             while (time < 22)
@@ -516,7 +518,7 @@ if (args.Length > 0 && args[0] == "grain")
     {
         var cc = CarConfig.ForClass(int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0")); cc.clA *= 0.36; cc.clAX *= 0.36; cc.compound = cp; cc.tyreStart = start; cc.mu *= double.Parse(Environment.GetEnvironmentVariable("WETF") ?? "1");
         var line = RacingLine.Compute(t, cc);
-        var d = new AiDriver(t, line, cc, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(0, int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0"), 36));
+        var d = new AiDriver(t, line, cc, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(FormulaSim.Circuits.At(0), int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0"), 36));
         d.Place(N - 30, line.off[N - 30]); double tt = 0, gF = 0, gR = 0; int st = 0, lap = 0; var laps = new List<string>();
         while (d.lap < 4 && tt < 900)
         {
@@ -550,7 +552,7 @@ if (args.Length > 0 && args[0] == "aqua")
         foreach (bool on in new[] { false, true })
         {
             var c = CarConfig.ForClass(int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0")); c.clA *= 0.36; c.clAX *= 0.36; c.compound = Compound.Soft;
-            var tune = AiTuning.ForGame(ci, int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0"), 36); tune.grip *= 0.77 * 0.94;
+            var tune = AiTuning.ForGame(FormulaSim.Circuits.At(ci), int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0"), 36); tune.grip *= 0.77 * 0.94;
             var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, tune);
             d.Place(N - 30, line.off[N - 30]); double tt = 0, off = 0, vmax = 0; int st = 0;
             while (d.lap < 3 && tt < 900)
@@ -855,7 +857,7 @@ if (args.Length > 0 && args[0] == "wetsets")
                 var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; TyreRules.Apply(c, 2, TyreRules.Strong); TyreRules.Fit(c, set);
                 if (kind > 0 && wx == 0) { c.tyreLife *= kind == 1 ? 0.5 : 0.35; c.tyreHeatShare = kind == 1 ? 0.55 : 0.65; } // Weather.DryRunning (the player's car)
                 if (kind == 2 && wx == 1) { c.tyreLife *= 0.6; c.tyreHeatShare = 0.5; }
-                var tune = AiTuning.ForGame(ci, cls, 36); tune.grip *= f;
+                var tune = AiTuning.ForGame(FormulaSim.Circuits.At(ci), cls, 36); tune.grip *= f;
                 var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, tune);
                 d.Place(N - 30, line.off[N - 30]); double tt = 0; int st = 0, resets = 0, lastIdx = d.idx; double gMin = 9, gSum = 0; int gn = 0;
                 while (d.lap < 3 && tt < 900)
@@ -896,7 +898,7 @@ if (args.Length > 0 && args[0] == "tyreheat")
             var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; var line = RacingLine.Compute(t, c);
             TyreRules.Apply(c, 2, true); TyreRules.Fit(c, set);
             if (hk.Length == 3 && !double.IsNaN(hk[cls])) c.tyreHeatShare = TyreRules.HeatShare[set] * hk[cls];
-            var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, cls, 36));
+            var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(FormulaSim.Circuits.At(ci), cls, 36));
             d.Place(N - 30, line.off[N - 30]); double tt = 0, gSum = 0, sMax = 0; int st = 0, gn = 0;
             while (d.lap < 4 && tt < 1200)
             {
@@ -935,7 +937,7 @@ if (args.Length > 0 && args[0] == "stints")
             {
                 var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; var line = RacingLine.Compute(t, c);
                 if (Environment.GetEnvironmentVariable("FUEL") == null) c.fuelFlow = 0; TyreRules.Apply(c, mult, true); TyreRules.Fit(c, set);
-                var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, cls, 36));
+                var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(FormulaSim.Circuits.At(ci), cls, 36));
                 d.tyreSet = set; d.Place(N - 30, line.off[N - 30], line.speed[N - 30] * 0.7); double tt = 0; int st = 0, seen = d.lap, cliff = 0; var sb = new System.Text.StringBuilder(); double sum = 0; int n = 0;
                 while (tt < 2400)
                 {
@@ -970,7 +972,7 @@ if (args.Length > 0 && args[0] == "deadtyre")
         for (int seed = 1; seed <= 12; seed++)
         {
             var c = CarConfig.ForClass(0); c.clA *= 0.36; c.clAX *= 0.36; c.damage = true; c.fuel = false; var line = RacingLine.Compute(t, c);
-            var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, 0, 36), 1, seed);
+            var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(FormulaSim.Circuits.At(ci), 0, 36), 1, seed);
             d.Place(N - 30, line.off[N - 30], line.speed[N - 30] * 0.7); double tt = 0, dist = 0; int st = 0;
             while (dist < 10000 && !d.car.damage.Punctured)
             {
@@ -1257,7 +1259,7 @@ if (args.Length > 0 && args[0] == "gridlaps")
         var def = FormulaSim.Circuits.All.FirstOrDefault(d => d.id == id); if (def == null) continue;
         var t = def.Build(); int ci = Array.IndexOf(FormulaSim.Circuits.All, def);
         CarConfig Car() { var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; return c; }
-        var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(ci, cls, 36);
+        var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(FormulaSim.Circuits.At(ci), cls, 36);
         var paces = (Environment.GetEnvironmentVariable("PACES") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray();
         var rows = paces.Length > 0 ? paces.Select(p => ($"pace {p:F2}", p)).ToArray() : DriverProfile.Grid.Select(w => ($"{w.name} ({w.team})", w.pace)).ToArray();
         Console.WriteLine($"  {CarConfig.ClassNames[cls]} {id} level {df:F2}");
@@ -1279,7 +1281,7 @@ if (args.Length > 0 && args[0] == "easyrivals")
         var def = FormulaSim.Circuits.All.FirstOrDefault(d => d.id == id); if (def == null) continue;
         var t = def.Build(); int ci = Array.IndexOf(FormulaSim.Circuits.All, def);
         CarConfig Car() { var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; return c; }
-        var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(ci, cls, 36);
+        var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(FormulaSim.Circuits.At(ci), cls, 36);
         foreach (double df in diffs)
         {
             var laps = DriverProfile.Grid.Select(w => QualiPace.ProfileLap(line, Car(), tune, df, w.pace) * QualiPace.Ratio(t, line, Car, tune, df, w.pace) / line.lapTime).OrderBy(x => x).ToArray();
@@ -1300,7 +1302,7 @@ if (args.Length > 0 && args[0] == "wearsides")
         var t = def.Build(); int ci = Array.IndexOf(FormulaSim.Circuits.All, def); int N = t.N;
         var cc = CarConfig.ForClass(int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0")); cc.clA *= 0.36; cc.clAX *= 0.36;
         var line = RacingLine.Compute(t, cc);
-        var d = new AiDriver(t, line, cc, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0"), 36));
+        var d = new AiDriver(t, line, cc, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(FormulaSim.Circuits.At(ci), int.Parse(Environment.GetEnvironmentVariable("CLS") ?? "0"), 36));
         d.Place(N - 30, line.off[N - 30]); double tt = 0, turn = 0; int st = 0;
         while (d.lap < 3 && tt < 900)
         {
@@ -1323,7 +1325,7 @@ if (args.Length > 0 && args[0] == "qualipace")
         var t = def.Build(); int ci = Array.IndexOf(FormulaSim.Circuits.All, def);
         CarConfig Car() { var c = CarConfig.ForClass(0); c.clA *= 0.36; c.clAX *= 0.36; return c; }
         var line = RacingLine.Compute(t, Car());
-        var tune = AiTuning.ForGame(ci, 0, 36);
+        var tune = AiTuning.ForGame(FormulaSim.Circuits.At(ci), 0, 36);
         var rr = new double[QualiPace.Paces.Length]; QualiPace.Measure(t, line, Car, tune, 1, rr);
         var outp = new List<string>();
         foreach (double pace in new[] { 0.60, 0.85, 0.95 })
@@ -1354,7 +1356,7 @@ if (args.Length > 0 && args[0] == "coarse")
         double Lap(bool coarse)
         {
             var c = CarConfig.ForClass(0); c.clA *= 0.36; c.clAX *= 0.36;
-            var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, 0, 36));
+            var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(FormulaSim.Circuits.At(ci), 0, 36));
             int at = N - 30 - (coarse && Environment.GetEnvironmentVariable("JIT") == "1" ? 2 : 0);
             d.Place(at, line.off[at]); double tt = 0; int st = 0;
             while (d.lap < 3 && tt < 900)
@@ -1367,7 +1369,7 @@ if (args.Length > 0 && args[0] == "coarse")
         }
         bool jit = Environment.GetEnvironmentVariable("JIT") == "1"; double a = Lap(false), b = jit ? LapJ() : Lap(true);
         double LapJ() { var c = CarConfig.ForClass(0); c.clA *= 0.36; c.clAX *= 0.36;
-            var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(ci, 0, 36));
+            var d = new AiDriver(t, line, c, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.ForGame(FormulaSim.Circuits.At(ci), 0, 36));
             d.Place(N - 32, line.off[N - 32]); double tt = 0; int st = 0;
             while (d.lap < 3 && tt < 900) { if (st % 4 == 0) { d.Think(4 * H, tt, null, null, -1, 0); WheelContact.Update(t, line, d.car, d.idx, d.lateral, 1); } d.car.Step(d.LastInput, H); st++; tt += H; }
             return d.lastLap; }
@@ -2359,7 +2361,7 @@ if (args.Length > 0 && args[0] == "bridge")
     bool verbose = Environment.GetEnvironmentVariable("BRIDGEV") == "1";
     foreach (bool hinted in new[] { false, true })
     {
-        var ai = new AiDriver(t, line, new CarConfig(), new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.For(Array.IndexOf(FormulaSim.Circuits.All, def)));
+        var ai = new AiDriver(t, line, new CarConfig(), new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.For(def));
         ai.Place(t.N - 30, line.off[t.N - 30]);
         double tt = 0; int st = 0, jumps = 0; double maxJump = 0, maxGrade = 0; var prev = new double[4]; var legs = new[] { -1, -1, -1, -1 }; bool have = false;
         Console.WriteLine($"  AI lap, {(hinted ? "leg kept (car model, physics grade)" : "leg from the heading only")}:");
@@ -2517,7 +2519,7 @@ if (args.Length > 0 && args[0] == "crests")
         (double lap, double gLo, double gHi, double refLo, double refHi, double rms, int offs) Lap(bool on)
         {
             var cfg = new CarConfig { crestLoad = on }; var ln = on ? line : line0;
-            var d = new AiDriver(t, ln, cfg, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.For(ci));
+            var d = new AiDriver(t, ln, cfg, new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.For(FormulaSim.Circuits.At(ci)));
             d.Place(N - 30, ln.off[N - 30]); double tt = 0; int st = 0; double a = 0, b = 0, ra = 0, rb = 0, se = 0; int ne = 0, offs = 0; bool wasOff = false;
             while (d.lap < 3 && tt < 600)
             {
@@ -2595,7 +2597,7 @@ if (args.Length > 0 && args[0] == "kerbs")
         {
             var rl = t.raiseL; var rr = t.raiseR; if (!raised) { t.raiseL = null; t.raiseR = null; }
             var hf = t.h != null ? new HeightField(t) : null;
-            var d = new AiDriver(t, line, new CarConfig(), new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.For(ci));
+            var d = new AiDriver(t, line, new CarConfig(), new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.For(FormulaSim.Circuits.At(ci)));
             d.Place(N - 30, line.off[N - 30]); double tt = 0; int st = 0, on = 0, all = 0; double top = 0;
             while (d.lap < 3 && tt < 600)
             {
@@ -2665,7 +2667,7 @@ if (args.Length > 0 && args[0] == "sausages")
         {
             var sl = t.sausL; var sr = t.sausR; if (!on) { t.sausL = null; t.sausR = null; }
             var hf = t.h != null ? new HeightField(t) : null;
-            var d = new AiDriver(t, line, new CarConfig(), new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.For(ci));
+            var d = new AiDriver(t, line, new CarConfig(), new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 }, AiTuning.For(FormulaSim.Circuits.At(ci)));
             d.Place(N - 30, line.off[N - 30]); double tt = 0; int st = 0, hit = 0, all = 0;
             while (d.lap < 3 && tt < 600)
             {
@@ -3100,7 +3102,7 @@ if (args.Length > 0 && args[0] == "lab")
     {
         var t = FormulaSim.Circuits.Greenwood.Build(); var line = RacingLine.Compute(t, new CarConfig());
         var ace = new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 };
-        var d = new AiDriver(t, line, new CarConfig(), ace, AiTuning.For(2));
+        var d = new AiDriver(t, line, new CarConfig(), ace, AiTuning.For(FormulaSim.Circuits.At(2)));
         d.Place(t.N - 30, line.off[t.N - 30]);
         using var wl = new StreamWriter(Path.Combine(labDir, "lap.csv"));
         using var ws = new StreamWriter(Path.Combine(labDir, "stint.csv"));
@@ -3288,7 +3290,7 @@ if (args.Length > 0 && args[0] == "train")
     string only = args.Length > 1 ? args[1] : null;
     for (int ti = 0; ti < tracks.Length; ti++)
     {
-        if (only != null && FormulaSim.Circuits.All[ti].id != only) { result.Add(AiTuning.Trained[ti]); continue; }
+        if (only != null && FormulaSim.Circuits.All[ti].id != only) { result.Add(null); continue; }   // not retrained: its gains are left as they are in Circuits.cs
         var t = tracks[ti]; var line = RacingLine.Compute(t, new CarConfig());
         var rnd = new Random(42 + ti);
         double[] mean = new AiTuning().ToArray(), sig = { 1.5, 0.06, 0.05, 0.15, 0.15, 0.05, 0.06 };
@@ -3326,10 +3328,19 @@ if (args.Length > 0 && args[0] == "train")
         result.Add(best);
     }
     Console.WriteLine($"Training: {laps} laps driven in {swAll.Elapsed.TotalSeconds:F0} s");
-    var path = Path.Combine(AppContext.BaseDirectory.Split("/bin/")[0], "../../Assets/Scripts/Physics/AiDriver.cs");
-    var src = File.ReadAllText(path); int a = src.IndexOf("/*TRAINED*/"), b = src.IndexOf("/*END*/");
-    var rows = string.Join("", result.Select(r => "\n            new[] { " + string.Join(", ", r.Select(x => x.ToString("F3", CultureInfo.InvariantCulture))) + " },"));
-    File.WriteAllText(path, src[..(a + 11)] + rows + "\n            " + src[b..]);
+    // Each circuit's gains are the array after its /*AI id*/ mark in Tracks/Circuits.cs (structure step 4): found by id,
+    // never by place. Only the circuits trained in this run are written; all or nothing.
+    var path = Path.Combine(AppContext.BaseDirectory.Split("/bin/")[0], "../../Assets/Scripts/Tracks/Circuits.cs");
+    var src = File.ReadAllText(path);
+    for (int ti = 0; ti < result.Count; ti++)
+    {
+        if (result[ti] == null) continue;
+        string id = FormulaSim.Circuits.All[ti].id, mark = "/*AI " + id + "*/ new[] {";
+        int a = src.IndexOf(mark), b = a < 0 ? -1 : src.IndexOf('}', a);
+        if (a < 0 || b < 0 || src.IndexOf(mark, a + 1) >= 0) { Console.WriteLine($"train: Circuits.cs has no single /*AI {id}*/ array; nothing written"); System.Environment.Exit(1); }
+        src = src[..(a + mark.Length)] + " " + string.Join(", ", result[ti].Select(x => x.ToString("F3", CultureInfo.InvariantCulture))) + " " + src[b..];
+    }
+    File.WriteAllText(path, src);
     return;
 }
 
@@ -3341,7 +3352,7 @@ if (args.Length > 3 && args[0] == "curv")
     double s0 = double.Parse(args[2], inv), s1 = double.Parse(args[3], inv);
     var t = def.Build(); var rawT = def.metric != null ? Track.Build(TrackDataTum.Centre(def.metric), TrackDataTum.MeanWidth(def.metric)) : t;
     var line = RacingLine.Compute(t, new CarConfig());
-    var tu = AiTuning.For(ti); var ai = (double[])line.SpeedProfile(new CarConfig(), tu.grip, tu.brakeUse).Clone(); line = RacingLine.Compute(t, new CarConfig());
+    var tu = AiTuning.For(FormulaSim.Circuits.At(ti)); var ai = (double[])line.SpeedProfile(new CarConfig(), tu.grip, tu.brakeUse).Clone(); line = RacingLine.Compute(t, new CarConfig());
     for (int i = 0; i < t.N; i++) if (t.pts[i].s >= s0 && t.pts[i].s <= s1 && i % 2 == 0)
         Console.WriteLine($"{t.pts[i].s,6:F0}  raw k {rawT.pts[Math.Min(i, rawT.N - 1)].curv * 1000,7:F2}  fit k {t.pts[i].curv * 1000,7:F2}  line k {line.curv[i] * 1000,7:F2}  off {line.off[i],5:F1}  ai {ai[i] * 3.6,4:F0}");
     return;
@@ -3383,7 +3394,7 @@ if (args.Length > 1 && args[0] == "trace")
     int ti = Array.FindIndex(FormulaSim.Circuits.All, d => d.id == args[1]);
     var t = FormulaSim.Circuits.All[ti].Build(); var line = RacingLine.Compute(t, new CarConfig());
     var ds = new List<AiDriver>(); int n = DriverProfile.Grid.Length; var hf = t.h != null ? new HeightField(t) : null;
-    for (int k = 0; k < n; k++) { var d = new AiDriver(t, line, new CarConfig(), DriverProfile.Grid[k], AiTuning.For(ti), 1, k + 1); d.Place(t.GridIndex(k), (k % 2 == 0 ? 1 : -1) * 1.8); ds.Add(d); } // the game's grid (CircuitDef.gridOffset)
+    for (int k = 0; k < n; k++) { var d = new AiDriver(t, line, new CarConfig(), DriverProfile.Grid[k], AiTuning.For(FormulaSim.Circuits.At(ti)), 1, k + 1); d.Place(t.GridIndex(k), (k % 2 == 0 ? 1 : -1) * 1.8); ds.Add(d); } // the game's grid (CircuitDef.gridOffset)
     var hist = new List<string>[n]; for (int k = 0; k < n; k++) hist[k] = new List<string>();
     double time = 0; int steps = 0;
     while (time < 6 * 130 && ds.Min(d => d.lap) < 5)
@@ -3435,7 +3446,7 @@ if (args.Length > 0 && args[0] == "audit")
         int ti = Array.FindIndex(FormulaSim.Circuits.All, d => d.id == id); if (ti < 0) continue;
         var t = FormulaSim.Circuits.All[ti].Build(); var line = RacingLine.Compute(t, new CarConfig());
         var ace = new DriverProfile { name = "ace", pace = 1, consistency = 1, aggression = 0.5 };
-        var tuA = AiTuning.For(ti); if (Environment.GetEnvironmentVariable("AUDITBRAKE") != null) tuA.brakeUse = double.Parse(Environment.GetEnvironmentVariable("AUDITBRAKE"), CultureInfo.InvariantCulture);
+        var tuA = AiTuning.For(FormulaSim.Circuits.At(ti)); if (Environment.GetEnvironmentVariable("AUDITBRAKE") != null) tuA.brakeUse = double.Parse(Environment.GetEnvironmentVariable("AUDITBRAKE"), CultureInfo.InvariantCulture);
         var d = new AiDriver(t, line, new CarConfig(), ace, tuA); var hf = t.h != null ? new HeightField(t) : null;
         d.Place(t.N - 30, line.off[t.N - 30]);
         double time = 0; int steps = 0; double dep = 0, hB = 0, hC = 0, hL = 0, hP = 0, flat = 0, empty = 0, peakG = 0, bF = 0, bR = 0, tF = 0, tR = 0, nT = 0, bot = 0, eMin = 9e9;
@@ -3492,7 +3503,7 @@ if (args.Length > 0 && args[0] == "tyrefeel")
     List<(double t, double w, double tc)> Drive(CarConfig c, int laps, bool scrub = false)
     {
         double baseJ = c.wearPerJ; int slideN = 0, allN = 0;
-        var d = new AiDriver(t2, line, c, ace, AiTuning.For(ti)); var res = new List<(double, double, double)>();
+        var d = new AiDriver(t2, line, c, ace, AiTuning.For(FormulaSim.Circuits.At(ti))); var res = new List<(double, double, double)>();
         int i0 = t2.N - 40; d.Place(i0, line.off[i0], line.speed[i0] * 0.7);
         double tt = 0, w0 = 0; int st = 0, lapSeen = d.lap;
         while (d.lap <= laps && tt < laps * 200)
@@ -3609,7 +3620,7 @@ if (args.Length > 0 && args[0] == "tyres")
     // drive laps from a rolling start just before the line: (lap time, worse-axle wear, mean carcass C, lowest grip)
     List<(double t, double w, double tc, double g)> Drive(int s, double m, double start, int maxLaps)
     {
-        var d = new AiDriver(t2, line, Cfg(s, m, start), ace, AiTuning.For(ti)); var res = new List<(double, double, double, double)>();
+        var d = new AiDriver(t2, line, Cfg(s, m, start), ace, AiTuning.For(FormulaSim.Circuits.At(ti))); var res = new List<(double, double, double, double)>();
         int i0 = t2.N - 40; d.Place(i0, line.off[i0], line.speed[i0] * 0.7);
         double tt = 0, gMin = 2; int st = 0, lapSeen = d.lap;
         while (d.lap <= maxLaps && tt < maxLaps * 200)
@@ -3671,7 +3682,7 @@ if (args.Length > 1 && args[0] == "race" && args[1] == "strat")
             for (int k = 0; k < n; k++)
             {
                 var cfg = new CarConfig { fuelStart = 0.23 * t.length / 1000 * (laps + 0.5) + 2 }; TyreRules.Apply(cfg, m, true);
-                var d = new AiDriver(t, line, cfg, DriverProfile.Grid[k * 2], AiTuning.For(ti), 1, k + 1); d.Place(t.GridIndex(k), (k % 2 == 0 ? 1 : -1) * 1.8); d.rc = rcs; d.slot = k; d.PlanRace(laps, 0, k + 1); ds.Add(d);
+                var d = new AiDriver(t, line, cfg, DriverProfile.Grid[k * 2], AiTuning.For(FormulaSim.Circuits.At(ti)), 1, k + 1); d.Place(t.GridIndex(k), (k % 2 == 0 ? 1 : -1) * 1.8); d.rc = rcs; d.slot = k; d.PlanRace(laps, 0, k + 1); ds.Add(d);
             }
             var plan0 = ds.Select(d => d.strat.Describe()).ToArray();
             var log = ds.Select(_ => new List<string>()).ToArray(); var setSeen = ds.Select(d => d.setSerial).ToArray();
@@ -3714,7 +3725,7 @@ if (args.Length > 1 && args[0] == "race" && args[1] == "strat")
     {
         int ti = Array.FindIndex(FormulaSim.Circuits.All, d => d.id == "greenwood"); var t = tracks[ti]; var line = RacingLine.Compute(t, new CarConfig());
         int n = 8, laps = 24; var ds = new List<AiDriver>(); var rcs = new RaceControl(t, line, 5) { totalLaps = laps }; rcs.Init(n);
-        for (int k = 0; k < n; k++) { var d = new AiDriver(t, line, new CarConfig { fuelStart = 0.23 * t.length / 1000 * (laps + 0.5) + 2 }, DriverProfile.Grid[k * 2], AiTuning.For(ti), 1, k + 1); d.Place(t.GridIndex(k), (k % 2 == 0 ? 1 : -1) * 1.8); d.rc = rcs; d.slot = k; d.PlanRace(laps, 0, k + 1); ds.Add(d); }
+        for (int k = 0; k < n; k++) { var d = new AiDriver(t, line, new CarConfig { fuelStart = 0.23 * t.length / 1000 * (laps + 0.5) + 2 }, DriverProfile.Grid[k * 2], AiTuning.For(FormulaSim.Circuits.At(ti)), 1, k + 1); d.Place(t.GridIndex(k), (k % 2 == 0 ? 1 : -1) * 1.8); d.rc = rcs; d.slot = k; d.PlanRace(laps, 0, k + 1); ds.Add(d); }
         var plan0 = ds.Select(d => d.strat.Describe()).ToArray();
         var log = ds.Select(_ => new List<string>()).ToArray(); var setSeen = ds.Select(d => d.setSerial).ToArray();
         double time = 0; int steps = 0; var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -3768,7 +3779,7 @@ if (args.Length > 0 && args[0] == "traffic")
     // CUTIN=6.5: passed2 / fightback: the player moves back to the line this far ahead (m, centre to centre; default 9; a car is 5.6 m)
     double cutIn = double.Parse(Environment.GetEnvironmentVariable("CUTIN") ?? "9", CultureInfo.InvariantCulture);
     double tWet = double.Parse(Environment.GetEnvironmentVariable("WET") ?? "1", CultureInfo.InvariantCulture);
-    AiTuning TTune(int ti) { var tu = Environment.GetEnvironmentVariable("NOLOWAERO") == "1" ? AiTuning.For(ti) : AiTuning.ForGame(ti, tCls, tDf * 100); if (tWet != 1) tu.grip *= tWet; return tu; }
+    AiTuning TTune(int ti) { var tu = Environment.GetEnvironmentVariable("NOLOWAERO") == "1" ? AiTuning.For(FormulaSim.Circuits.At(ti)) : AiTuning.ForGame(FormulaSim.Circuits.At(ti), tCls, tDf * 100); if (tWet != 1) tu.grip *= tWet; return tu; }
     CarConfig TCfg(bool dmg) { var c = tCls > 0 ? CarConfig.ForClass(tCls) : new CarConfig(); c.damage = dmg; c.clA *= tDf; c.clAX *= tDf; if (tWet != 1) c.mu *= tWet; if (Environment.GetEnvironmentVariable("ACTIVEAERO") == "0") c.activeAero = false; if (Environment.GetEnvironmentVariable("GAMETYRES") is string gt) { var q = gt.Split(','); TyreRules.Strong = true; TyreRules.Apply(c, double.Parse(q[1], CultureInfo.InvariantCulture), true); TyreRules.Fit(c, int.Parse(q[0])); if (q.Length > 2) c.fuelStart = double.Parse(q[2], CultureInfo.InvariantCulture); } return c; }
     var only = Environment.GetEnvironmentVariable("RACEONLY")?.Split(',');
     var defs = FormulaSim.Circuits.All;
@@ -4185,7 +4196,7 @@ if (args.Length > 0 && args[0] == "traffic")
                     Parallel.For(0, 2 * G, k =>
                     {
                         int g = k % G, seed = k < G ? g + 1 : g + 101;
-                        var tu = AiTuning.For(ti); tu.grip *= f;
+                        var tu = AiTuning.For(FormulaSim.Circuits.At(ti)); tu.grip *= f;
                         var d = new AiDriver(t, line, Cf(), DriverProfile.Grid[g], tu, 1, seed); int gi = t.GridIndex(0); d.Place(gi, line.off[gi]);
                         res[k] = Run(t, line, new List<AiDriver> { d }, null, 4 * 200, 3); best[k] = d.bestLap;
                     });
@@ -4225,7 +4236,7 @@ if (args.Length > 0 && args[0] == "traffic")
                     Parallel.For(0, 2 * G, k =>
                     {
                         int g = k % G, seed = k < G ? g + 1 : g + 101;
-                        var tu = AiTuning.For(ti); tu.grip *= pr.g; tu.brakeUse *= pr.b;
+                        var tu = AiTuning.For(FormulaSim.Circuits.At(ti)); tu.grip *= pr.g; tu.brakeUse *= pr.b;
                         var d = new AiDriver(t, line, Cf(), DriverProfile.Grid[g], tu, 1, seed); int gi = t.GridIndex(0); d.Place(gi, line.off[gi]);
                         res[k] = Run(t, line, new List<AiDriver> { d }, null, 4 * 200, 3); best[k] = d.bestLap;
                     });
@@ -4597,7 +4608,7 @@ if (args.Length > 0 && args[0] == "perf")
     var t = FormulaSim.Circuits.All[ti].Build(); var line = RacingLine.Compute(t, new CarConfig()); var hf = t.h != null ? new HeightField(t) : null;
     bool lod = Environment.GetEnvironmentVariable("LOD") == "1";
     int n = 22; var ds = new List<AiDriver>();
-    for (int k = 0; k < n; k++) { var d = new AiDriver(t, line, new CarConfig(), DriverProfile.Grid[k % DriverProfile.Grid.Length], AiTuning.For(ti), 1, k + 1); d.Place(t.GridIndex(k), (k % 2 == 0 ? 1 : -1) * 1.8); ds.Add(d); }
+    for (int k = 0; k < n; k++) { var d = new AiDriver(t, line, new CarConfig(), DriverProfile.Grid[k % DriverProfile.Grid.Length], AiTuning.For(FormulaSim.Circuits.At(ti)), 1, k + 1); d.Place(t.GridIndex(k), (k % 2 == 0 ? 1 : -1) * 1.8); ds.Add(d); }
     double wall = Traffic.WallOffset(t); var lods = new AiLod[n]; var want = new int[n]; for (int k = 0; k < n; k++) { lods[k] = new AiLod(); want[k] = 1; }
     var sw = new System.Diagnostics.Stopwatch[5]; for (int k = 0; k < 5; k++) sw[k] = new System.Diagnostics.Stopwatch();
     string[] part = { "Think+wall (60 Hz)", "contact + LOD pick (60 Hz)", "Nearest+WheelContact", "car.Step", "grade (HeightField)" };
@@ -4656,7 +4667,7 @@ if (args.Length > 0 && args[0] == "vsc")
         var t = tracks[ti]; var line = RacingLine.Compute(t, new CarConfig()); int N = t.N;
         var hf = t.h != null ? new HeightField(t) : null;
         var ds = new List<AiDriver>(); int n = DriverProfile.Grid.Length;
-        for (int k = 0; k < n; k++) { var d = new AiDriver(t, line, new CarConfig(), DriverProfile.Grid[k], AiTuning.For(ti), diff, k + 1); d.Place(t.GridIndex(k), (k % 2 == 0 ? 1 : -1) * 1.8); ds.Add(d); }
+        for (int k = 0; k < n; k++) { var d = new AiDriver(t, line, new CarConfig(), DriverProfile.Grid[k], AiTuning.For(FormulaSim.Circuits.At(ti)), diff, k + 1); d.Place(t.GridIndex(k), (k % 2 == 0 ? 1 : -1) * 1.8); ds.Add(d); }
         var rcx = new RaceControl(t, line, ti + 1) { totalLaps = 12 }; rcx.Init(n);
         for (int k = 0; k < n; k++) { ds[k].rc = rcx; ds[k].slot = k; }
         double Dist(int k) => ds[k].lap + (double)ds[k].idx / N;
@@ -4775,7 +4786,7 @@ if (args.Length > 0 && args[0] == "duo")
     foreach (var id in (Environment.GetEnvironmentVariable("CIRCUITS") ?? "parkside,greenwood,airfield,redsun,redhill").Split(','))
     {
         var def = FormulaSim.Circuits.All.First(d => d.id == id); int ci = Array.IndexOf(FormulaSim.Circuits.All, def);
-        var t = def.Build(); var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(ci, cls, 36); var hf = t.h != null ? new HeightField(t) : null;
+        var t = def.Build(); var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(FormulaSim.Circuits.At(ci), cls, 36); var hf = t.h != null ? new HeightField(t) : null;
         var ot = new OvertakeRule(t, line);
         var L = new AiDriver(t, line, Car(), grid[iL], tune, lvl, 11); L.Place(t.GridIndex(0), 1.8); L.PlanRace(laps, 0, 11);
         var C = new AiDriver(t, line, Car(), grid[iC], tune, lvl, 12); C.Place(t.GridIndex(1), -1.8); C.PlanRace(laps, 0, 11);   // (the same tyre plan as the leader)
@@ -4839,7 +4850,7 @@ if (args.Length > 0 && args[0] == "solopace")
     foreach (var id in (Environment.GetEnvironmentVariable("CIRCUITS") ?? "parkside,greenwood,thunderhills,airfield,redsun").Split(','))
     {
         var def = FormulaSim.Circuits.All.First(d => d.id == id); int ci = Array.IndexOf(FormulaSim.Circuits.All, def);
-        var t = def.Build(); var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(ci, cls, 36); var hf = t.h != null ? new HeightField(t) : null;
+        var t = def.Build(); var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(FormulaSim.Circuits.At(ci), cls, 36); var hf = t.h != null ? new HeightField(t) : null;
         var q = new double[n]; for (int k = 0; k < n; k++) q[k] = QualiPace.ProfileLap(line, Car(), tune, lvl, grid[k].pace) * QualiPace.Ratio(t, line, Car, tune, lvl, grid[k].pace, hf);
         var order = Enumerable.Range(0, n).OrderBy(k => q[k]).ToArray();
         var avg = new double[n]; var best = new double[n];
@@ -4883,7 +4894,7 @@ if (args.Length > 0 && args[0] == "climb")
     for (int r = 0; r < ids.Length; r++)
     {
         var def = FormulaSim.Circuits.All.First(d => d.id == ids[r]); int ci = Array.IndexOf(FormulaSim.Circuits.All, def);
-        var t = def.Build(); var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(ci, cls, 36); var hf = t.h != null ? new HeightField(t) : null;
+        var t = def.Build(); var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(FormulaSim.Circuits.At(ci), cls, 36); var hf = t.h != null ? new HeightField(t) : null;
         var q = new double[n];
         for (int k = 0; k < n; k++) q[k] = QualiPace.ProfileLap(line, Car(), tune, lvl, grid[k].pace) * QualiPace.Ratio(t, line, Car, tune, lvl, grid[k].pace, hf);
         var rest = Enumerable.Range(0, n).Where(k => k != star).OrderBy(k => q[k]).ToList(); rest.Insert(Math.Min(slotS, rest.Count), star); var order = rest.ToArray();
@@ -5044,7 +5055,7 @@ if (args.Length > 0 && args[0] == "season")
     for (int r = 0; r < races; r++)
     {
         var def = FormulaSim.Circuits.All.First(d => d.id == ids[r % ids.Length]); int ci = Array.IndexOf(FormulaSim.Circuits.All, def);
-        var t = def.Build(); var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(ci, cls, 36); var hf = t.h != null ? new HeightField(t) : null;
+        var t = def.Build(); var line = RacingLine.Compute(t, Car()); var tune = AiTuning.ForGame(FormulaSim.Circuits.At(ci), cls, 36); var hf = t.h != null ? new HeightField(t) : null;
         // qualifying
         var q = new double[n];
         for (int k = 0; k < n; k++)
@@ -5141,7 +5152,7 @@ if (args.Length > 0 && args[0] == "race")
         var t = tracks[ti]; var line = RacingLine.Compute(t, new CarConfig());
         var ds = new List<AiDriver>(); int n = DriverProfile.Grid.Length;
         var hf = t.h != null ? new HeightField(t) : null;
-        for (int k = 0; k < n; k++) { var d = new AiDriver(t, line, new CarConfig { fuelStart = raceFuel, damage = dmgFull }, DriverProfile.Grid[k], AiTuning.For(ti), 1, k + 1); d.Place(t.GridIndex(k), (k % 2 == 0 ? 1 : -1) * 1.8); ds.Add(d); } // the game's grid (CircuitDef.gridOffset)
+        for (int k = 0; k < n; k++) { var d = new AiDriver(t, line, new CarConfig { fuelStart = raceFuel, damage = dmgFull }, DriverProfile.Grid[k], AiTuning.For(FormulaSim.Circuits.At(ti)), 1, k + 1); d.Place(t.GridIndex(k), (k % 2 == 0 ? 1 : -1) * 1.8); ds.Add(d); } // the game's grid (CircuitDef.gridOffset)
         RaceControl rcx = null;
         if (rcOn) { rcx = new RaceControl(t, line, ti + 1) { totalLaps = scTest ? 12 : 5 }; rcx.Init(n); for (int k = 0; k < n; k++) { ds[k].rc = rcx; ds[k].slot = k; ds[k].PlanRace(rcx.totalLaps, 0, k + 1); } }
         bool forced = false; double greenAt = -1, deployAt = -1; int greenLap = 0; double formedGap = double.NaN, spreadIn = double.NaN; string orderRestart = null, orderGreen = null; int ovAtGreen = -1, scLapsRun = 0; double leadV10 = double.NaN;
@@ -5340,7 +5351,7 @@ Console.WriteLine($"  worst {worstPos:E2} m at {worstAt}; {(worstPos < 1e-3 ? "M
         foreach (var (ti, raceLaps) in new[] { (1, 78), (2, 44), (3, 53) })
         {
             var def = FormulaSim.Circuits.All[ti]; var t2 = def.Build(); var line = RacingLine.Compute(t2, new CarConfig());
-            var d = new AiDriver(t2, line, new CarConfig { fuelStart = 70 }, ace, AiTuning.For(ti));
+            var d = new AiDriver(t2, line, new CarConfig { fuelStart = 70 }, ace, AiTuning.For(FormulaSim.Circuits.At(ti)));
             var hf = t2.h != null ? new HeightField(t2) : null;
             double Drive(AiDriver dd, int laps)
             {
@@ -5354,8 +5365,8 @@ Console.WriteLine($"  worst {worstPos:E2} m at {worstAt}; {(worstPos < 1e-3 ? "M
                 return dd.lastLap;
             }
             Drive(d, 4);
-            double light = Drive(new AiDriver(t2, line, new CarConfig { fuelStart = 15, fuelFlow = 0 }, ace, AiTuning.For(ti)), 3);
-            double full = Drive(new AiDriver(t2, line, new CarConfig { fuelStart = 65, fuelFlow = 0 }, ace, AiTuning.For(ti)), 3);
+            double light = Drive(new AiDriver(t2, line, new CarConfig { fuelStart = 15, fuelFlow = 0 }, ace, AiTuning.For(FormulaSim.Circuits.At(ti))), 3);
+            double full = Drive(new AiDriver(t2, line, new CarConfig { fuelStart = 65, fuelFlow = 0 }, ace, AiTuning.For(FormulaSim.Circuits.At(ti))), 3);
             var c15 = new CarConfig(); double solver = (RacingLine.Compute(t2, c15.WithFuel(65), 1.3, 0.97, 0.95).lapTime - RacingLine.Compute(t2, c15, 1.3, 0.97, 0.95).lapTime) / 50;
             rows.Add($"{def.name} {d.car.fuelLastLap:F2} kg/lap (real 70 kg / {raceLaps} laps = {70.0 / raceLaps:F2}); 15 vs 65 kg: AI {light:F2} vs {full:F2} s = {(full - light) / 50:F3} s/kg, ideal lap {solver:F3} s/kg");
         }

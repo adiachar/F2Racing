@@ -67,7 +67,6 @@ big Cinematics/StoryFilm.cs 2000
 big Core/GameManager.cs 1800
 big People/People.cs 1100
 big People/PitCrew.cs 1100
-big Physics/AiDriver.cs 1100
 big Physics/AiRacecraft.cs 1100
 big Physics/FormulaCar.cs 1600
 big UI/MenuSkills.cs 1100
@@ -77,7 +76,6 @@ big UI/UiKit.cs 1200
 big World/EnvTex.cs 2000
 big World/PitGarage.cs 1200
 big World/Trackside.cs 2800
-big World/TracksideArt.cs 1100
 big World/WorldBuilder.cs 1600
 statics 403
 static CarEnv::BakeMs

@@ -28,66 +28,26 @@ namespace FormulaSim
         public double[] ToArray() => new[] { look0, lookV, preview, kThr, kBrk, grip, brakeUse };
         public static AiTuning From(double[] a) => new AiTuning { look0 = a[0], lookV = a[1], preview = a[2], kThr = a[3], kBrk = a[4], grip = a[5], brakeUse = a[6] };
 
-        // trained values per circuit (index: 0 test track, 1 Marina, 2 Greenwood)
-        public static AiTuning For(int circuit) => circuit >= 0 && circuit < Trained.Length ? From(Trained[circuit]) : new AiTuning();
+        // trained values of a circuit: they sit in its definition (CircuitDef.aiGains, set in Tracks/Circuits.cs)
+        public static AiTuning For(CircuitDef c) => c != null && c.aiGains != null ? From(c.aiGains) : new AiTuning();
 
         // The game's cars run at a share of the real car's downforce (Settings > Downforce: 36 % for every car). The gains
         // above were trained on the real car; at 36 % the drivers brake about 3 % later and corner about 1.5 % faster than
-        // the car holds on some circuits (Red Hill's esses: 30 spins in 126 solo laps). LowAero36: the grip and braking shares
+        // the car holds on some circuits (Red Hill's esses: 30 spins in 126 solo laps). CircuitDef.aiLowAero: the grip and braking shares
         // (x grip, x brakeUse) that keep them on the road there, per car class (0 Premier, 1 Challenger, 2 Rookie) and
         // circuit, from Tools/PhysicsCheck "traffic lowaero2" (the fastest pair with at most 2 resets in 126 solo laps;
         // 1 = unchanged, so most circuits keep their exact pace). Between 36 % and 100 % it blends to 1; at 100 % (the
         // calibration and the trainer) it changes nothing. Solo spins over the 3 classes: 166 -> 36 (Dec 5 2026).
-        static readonly double[][][] LowAero36 =
-        {
-            // (Dec 18, the shorter laps: "traffic solo" CLASS 0-2 at DF 0.36 on the six trimmed circuits, the grip of each
-            // class x circuit that reset on the new road x the fastest TGRIP with no reset in 63 solo laps: Parkside x 0.92 /
-            // 0.90 / 0.90 (its new fast sweep off the start), Greenwood x 1 / 0.97 / 0.95, Airfield and Thunder Hills
-            // Challenger x 0.97, Thunder Hills Premier x 0.97)
-            // (Premier, Dec 13, with the apex-kerb line: Adi "I am way faster than them at Parkside". "traffic solo" with TGRIP /
-            // TBRAKE: the fastest pair that still gave no reset and no more offs in 63 solo laps; over 1 = more than the trained share)
-            new[] { new[] { 0.975, 0.96 }, new[] { 1.0, 1.0 }, new[] { 0.985, 1.050526 }, new[] { 0.895591, 1.08 }, new[] { 1.0, 1.067 }, new[] { 0.9506, 1.0 }, new[] { 1.005155, 1.056 }, new[] { 0.954, 1.0 }, new[] { 1.0, 1.0 }, new[] { 0.969072, 0.998 }, new[] { 0.96, 1.008 } },
-            // (Challenger and Rookie, Dec 13, Adi: "the drivers must be as good in every car, only the car differs": the same
-            // search as the Premier row, "traffic solo" with CLASS and TGRIP x TBRAKE, the fastest pair with no more resets
-            // or offs in 63 solo laps, one step back where the next step ran off. Rookie laps 0.7 to 1.2 % quicker on 9 circuits)
-            // (Dec 17: the last column is Duinwind, the game's own layout on the North Sea dunes site, searched again the same way:
-            // its fast right into the tightening right at 700-850 m spun the drivers at the old values. Later on Dec 17 the
-            // columns of the other eight permanent circuits too, now the game's own layouts (Sylvane, Verdano, Wexmoor, Kaminari,
-            // Bluestem, Arany, Sol Roig, Edelgrat): each class x circuit that spun at the old values searched again, the old
-            // pair x the fastest TGRIP/TBRAKE with no reset in 63 solo laps (Arany's Rookies: one late-braking mistake at every
-            // pair tried); Bluestem and Sol Roig kept theirs)
-            // (Dec 17, Builds lane's gate "traffic solo" at the real car's downforce: the trained grip of Verdano, Bluestem and
-            // Edelgrat x 0.98 / 0.97 / 0.97 and the trained braking of Sylvane and Arany x 0.95, the fastest with no reset or off
-            // in 21 solo laps there; their columns here divided by the same factors, so the game's 36 % gains are unchanged)
-            new[] { new[] { 0.985, 0.97 }, new[] { 1.0, 1.0 }, new[] { 0.97, 1.126316 }, new[] { 0.899082, 1.07 }, new[] { 0.97, 0.97 }, new[] { 0.97485, 1.038 }, new[] { 1.015464, 1.07 }, new[] { 0.978, 1.052632 }, new[] { 1.02, 1.0 }, new[] { 0.989691, 1.0 }, new[] { 0.97, 1.0 } },
-            new[] { new[] { 1.004, 0.96 }, new[] { 1.0, 1.0 }, new[] { 0.969, 1.052632 }, new[] { 0.936734, 1.017 }, new[] { 1.0, 1.038 }, new[] { 1.03, 0.95 }, new[] { 1.025258, 0.96 }, new[] { 0.989, 0.968421 }, new[] { 1.02, 1.07 }, new[] { 0.969072, 0.97 }, new[] { 0.9785, 1.0 } },
-        };
         // the gains for a game session: circuit, car class (CarConfig.ForClass index), downforce in % of the real car's
-        public static AiTuning ForGame(int circuit, int carClass, double aeroPct)
+        public static AiTuning ForGame(CircuitDef c, int carClass, double aeroPct)
         {
-            var t = For(circuit);
-            if (carClass < 0 || carClass >= LowAero36.Length || circuit < 0 || circuit >= LowAero36[carClass].Length) return t;
+            var t = For(c);
+            if (c == null || c.aiLowAero == null || carClass < 0 || carClass >= c.aiLowAero.Length) return t;
             double s = Math.Max(0, Math.Min(1, (100 - aeroPct) / (100 - 36.0)));
-            var k = LowAero36[carClass][circuit];
+            var k = c.aiLowAero[carClass];
             t.grip *= 1 - (1 - k[0]) * s; t.brakeUse *= 1 - (1 - k[1]) * s;
             return t;
         }
-        public static readonly double[][] Trained =
-        {
-            /*TRAINED*/
-            new[] { 4.480, 0.135, 0.112, 0.385, 0.144, 0.984, 0.789 },
-            new[] { 6.888, 0.166, 0.109, 0.723, 0.485, 0.931, 0.891 },
-            new[] { 4.286, 0.161, 0.082, 0.560, 0.180, 0.923, 0.8379 },
-            new[] { 4.882, 0.175, 0.106, 0.601, 0.321, 0.94668, 0.838 },
-            new[] { 5.651, 0.193, 0.053, 0.669, 0.160, 0.924, 0.873 },
-            new[] { 5.958, 0.165, 0.112, 0.614, 0.242, 0.931, 0.874 },
-            new[] { 5.879, 0.158, 0.103, 0.884, 0.238, 0.91956, 0.880 },
-            new[] { 7.495, 0.217, 0.040, 0.695, 0.302, 0.899, 0.88445 },
-            new[] { 3.257, 0.195, 0.082, 0.507, 0.321, 0.927, 0.795 },
-            new[] { 6.208, 0.156, 0.130, 0.753, 0.156, 0.92247, 0.936 },
-            new[] { 2.384, 0.128, 0.091, 0.599, 0.146, 0.902, 0.896 },
-            /*END*/
-        };
     }
 
     // A fictional driver. The spread of ability follows a real grid, team by team (Adi Dec 8; the same at every rival

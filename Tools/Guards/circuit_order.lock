@@ -9,7 +9,14 @@ circuit 7 goldvalley
 circuit 8 redsun
 circuit 9 alpinering
 circuit 10 sanddunes
-AiTuning.Trained rows 11
-AiTuning.LowAero36 class 0 circuits 11
-AiTuning.LowAero36 class 1 circuits 11
-AiTuning.LowAero36 class 2 circuits 11
+AiTuning.gains test 4.48 0.135 0.112 0.385 0.144 0.984 0.789 | 0.975 0.96 | 0.985 0.97 | 1.004 0.96
+AiTuning.gains marina 6.888 0.166 0.109 0.723 0.485 0.931 0.891 | 1 1 | 1 1 | 1 1
+AiTuning.gains greenwood 4.286 0.161 0.082 0.56 0.18 0.923 0.8379 | 0.985 1.050526 | 0.97 1.126316 | 0.969 1.052632
+AiTuning.gains parkside 4.882 0.175 0.106 0.601 0.321 0.94668 0.838 | 0.895591 1.08 | 0.899082 1.07 | 0.936734 1.017
+AiTuning.gains airfield 5.651 0.193 0.053 0.669 0.16 0.924 0.873 | 1 1.067 | 0.97 0.97 | 1 1.038
+AiTuning.gains thunderhills 5.958 0.165 0.112 0.614 0.242 0.931 0.874 | 0.9506 1 | 0.97485 1.038 | 1.03 0.95
+AiTuning.gains redhill 5.879 0.158 0.103 0.884 0.238 0.91956 0.88 | 1.005155 1.056 | 1.015464 1.07 | 1.025258 0.96
+AiTuning.gains goldvalley 7.495 0.217 0.04 0.695 0.302 0.899 0.88445 | 0.954 1 | 0.978 1.052632 | 0.989 0.968421
+AiTuning.gains redsun 3.257 0.195 0.082 0.507 0.321 0.927 0.795 | 1 1 | 1.02 1 | 1.02 1.07
+AiTuning.gains alpinering 6.208 0.156 0.13 0.753 0.156 0.92247 0.936 | 0.969072 0.998 | 0.989691 1 | 0.969072 0.97
+AiTuning.gains sanddunes 2.384 0.128 0.091 0.599 0.146 0.902 0.896 | 0.96 1.008 | 0.97 1 | 0.9785 1

@@ -307,7 +307,7 @@ public partial class GameManager
         var rc = CarConfig.ForClass(classIdx); ScaleAero(rc); rc.compound = Weather.PhysicsCompound(Weather.BestSet());
         return rc;
     }
-    AiTuning QualiTune() { var tune = AiTuning.ForGame(builtFor, classIdx, AeroPct); tune.grip *= Weather.TrackFactor(Weather.BestSet(), 1); return tune; } // as the race's rivals (GameManager.SetupRivals)
+    AiTuning QualiTune() { var tune = AiTuning.ForGame(Circuits.At(builtFor), classIdx, AeroPct); tune.grip *= Weather.TrackFactor(Weather.BestSet(), 1); return tune; } // as the race's rivals (GameManager.SetupRivals)
     void CalibrateQualiPace()
     {
         var tune = QualiTune(); double diff = DiffScale[diffIdx];
