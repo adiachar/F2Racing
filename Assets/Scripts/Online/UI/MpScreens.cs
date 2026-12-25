@@ -116,7 +116,8 @@ public static class MpScreens
     public static void Shot(string screen)
     {
         Mp.TestRooms = true;
-        if (screen == "hub" || screen == "") { FriendsOnline = new[] { "KR", "M7", "TT" }; FriendsLine = "3 friends online"; }
+        if (screen == "hub" || screen == "hubrank" || screen == "") { FriendsOnline = new[] { "KR", "M7", "TT" }; FriendsLine = "3 friends online"; }
+        if (screen == "hubrank") MpUiHub.ShotRank();   // (the hub with a made-up rank)
         switch (screen)
         {
             case "signin": Go(Page.SignIn, Page.Hub); break;
