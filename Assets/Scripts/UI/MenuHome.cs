@@ -25,7 +25,7 @@ public sealed partial class MenuUI
     // the Earth home (EarthHome.cs; Adi, Dec 25: the premium menu, design 1): the page, and its dock's four cells
     readonly EarthHome earth = new EarthHome();
     readonly CareerScreens career = new CareerScreens();   // the career's chapter page (CareerScreens.cs; Page.Career)
-    static readonly int[] DockIcon = { UiKit.IconTrophy, UiKit.IconBolt, UiKit.IconFlag, UiKit.IconCheck, UiKit.IconStopwatch };
+    static readonly int[] DockIcon = { UiKit.IconNext, UiKit.IconBolt, UiKit.IconFlag, UiKit.IconTrophy, UiKit.IconStopwatch };   // (Career: a drawn arrow. A fifth line icon would be one more 87 KB texture on Home)
     static readonly string[] DockTitle = { "Career", "Quick race", "Multiplayer", "Challenges", "School" }, DockSub = { "Chapters and rivals", "Any circuit", "Ranked and rooms", "New every day", "Learn every skill" };
     int homeMap = -1;
     // the first time Home opens in a launch its parts slide in one after another (Adi, Dec 8: slight, premium); after ~2 s
