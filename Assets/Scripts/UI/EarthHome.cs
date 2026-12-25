@@ -12,7 +12,6 @@ using UnityEngine;
 public sealed class EarthHome
 {
     public const int TapNone = 0, TapMain = 1, TapNext = 2, TapPick = 3, TapPickView = 4, TapDock = 10;   // TapDock + i: dock cell i; TapPick: the chosen circuit (Picked); TapPickView: a new one came into view
-    public const int DockCells = 4;
     const float Pad = 1.16f;                         // the quad is this much bigger than the globe (room for the air glow)
     const float TurnSpeed = 1.6f, Tilt = 18f;        // degrees a second, the axis' lean towards the viewer
     static readonly Color Dock = new Color32(0x1B, 0x1D, 0x20, 0xFF);
@@ -118,15 +117,14 @@ public sealed class EarthHome
         bool hit = UiKit.Press(r, true, out float p);
         if (Event.current.type != EventType.Repaint) return hit;
         if (p > 0.01f) UiKit.Rect(r, UiKit.A(Color.white, 0.05f * p));
-        if (!first) UiKit.Rect(new Rect(r.x, r.y + UiKit.U(12), UiKit.HairPx, r.height - UiKit.U(24)), UiKit.A(Color.white, 0.10f));
-        float b = UiKit.U(34);
-        var box = new Rect(r.x + UiKit.U(10), r.center.y - b * 0.5f, b, b);
+        float b = Mathf.Min(UiKit.U(34), r.width * 0.24f);   // (five cells on a narrow screen: a smaller square)
+        var box = new Rect(r.x + Mathf.Min(UiKit.U(10), r.width * 0.07f), r.center.y - b * 0.5f, b, b);
         UiKit.Rect(box, Color.Lerp(UiKit.A(UiKit.Team, 0.16f), UiKit.Team, p));
         UiKit.Icon(UiKit.Scale(box, 0.56f), icon, Color.Lerp(UiKit.Team, UiKit.OnColor(UiKit.Team), p));
         float tx = box.xMax + UiKit.U(9), tw = r.xMax - UiKit.U(6) - tx;
         string cap = UiKit.Upper(title);
-        UiKit.Text(new Rect(tx, r.center.y - UiKit.U(15), tw, UiKit.U(16)), cap, UiKit.HeavyItalic, UiKit.Fit(cap, UiKit.HeavyItalic, 12.5f, tw, 9f), UiKit.Fg);
-        UiKit.Text(new Rect(tx, r.center.y + UiKit.U(1), tw, UiKit.U(13)), sub, UiKit.Body, UiKit.Fit(sub, UiKit.Body, 9.4f, tw, 7.5f), UiKit.InkSub);
+        UiKit.Text(new Rect(tx, r.center.y - UiKit.U(15), tw, UiKit.U(16)), cap, UiKit.HeavyItalic, UiKit.Fit(cap, UiKit.HeavyItalic, 12.5f, tw, 7.5f), UiKit.Fg);
+        UiKit.Text(new Rect(tx, r.center.y + UiKit.U(1), tw, UiKit.U(13)), sub, UiKit.Body, UiKit.Fit(sub, UiKit.Body, 9.4f, tw, 6.5f), UiKit.InkSub);
         if (p > 0.01f) UiKit.Rect(new Rect(r.x, r.yMax - UiKit.U(2.5f), r.width * p, UiKit.U(2.5f)), UiKit.Team);
         return hit;
     }
@@ -306,12 +304,11 @@ public sealed class EarthHome
         var dock = UiKit.Rise(new Rect(x0, by, w - mw - 8f * U1, bh), e2, 16f);
         if (Event.current.type == EventType.Repaint)
         {
-            UiKit.Shadow(dock, 0f, 10f, 0.45f, 5f);
-            UiKit.Rect(dock, Dock);
+            UiKit.Rect(dock, Dock);   // (no shadow, no dividers: five cells for the draws of four)
             UiKit.Rect(new Rect(dock.x, dock.y, dock.width, UiKit.HairPx), UiKit.A(Color.white, 0.12f));
         }
-        float cw = dock.width / DockCells;
-        for (int i = 0; i < DockCells; i++)
+        int cells = dockIcon.Length; float cw = dock.width / cells;
+        for (int i = 0; i < cells; i++)
             if (Cell(new Rect(dock.x + cw * i, dock.y, cw, bh), dockIcon[i], dockTitle[i], dockSub[i], i == 0)) tap = TapDock + i;
         UiKit.PopAlpha();
 
