@@ -1,6 +1,7 @@
 // CompileCheck — compiles the game scripts outside Unity, in seconds (see README.md).
 //   dotnet run -c Release                                   full compile of ../../Assets/Scripts (Android and WebGL defines)
 //   dotnet run -c Release -- compile <Scripts dir>
+//   dotnet run -c Release -- asm <Scripts dir> <folder> [name]   can the folder be an assembly of its own (structure step 7)
 //   dotnet run -c Release -- ildiff <before Scripts> <after Scripts> [dumpDir] [--moves]   compiled code of two trees, method by method
 //                                                           (--moves: for a step that moves code between files, see "Move mode" below)
 //   dotnet run -c Release -- deps <Scripts dir>             which type uses which (tab separated)
@@ -191,6 +192,28 @@ if (mode == "compile")
         Console.WriteLine(setNames[k] + ": " + (errs.Count == 0 ? "compile OK (" + dll.Length + " bytes)" : errs.Count + " errors"));
         foreach (var e in errs.Take(40)) Console.WriteLine("  " + e);
         bad += errs.Count;
+    }
+    return bad == 0 ? 0 : 1;
+}
+if (mode == "asm")
+{
+    // Can a folder be an assembly of its own (an .asmdef, structure step 7)? Compiles <folder> alone, then the rest of
+    // the game against it, as Unity would: the folder may use nothing of the rest, and the rest only its public parts.
+    // args: asm <Scripts dir> <folder> [assembly name]
+    var refs = Refs(refDir); int bad = 0; string root = args[1], folder = args[2].TrimEnd('/'), an = args.Length > 3 ? args[3] : "Game." + folder;
+    var all = Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories).Where(f => !f.Replace('\\', '/').Contains("/Editor/")).ToList();
+    bool In(string f) => Path.GetRelativePath(root, f).Replace('\\', '/').StartsWith(folder + "/");
+    for (int k = 0; k < defineSets.Length; k++)
+    {
+        var (lib, e1, _) = Compile(root, defineSets[k], refs, all.Where(In), an);
+        Console.WriteLine(setNames[k] + " " + an + ": " + (e1.Count == 0 ? "compiles alone (" + lib.Length + " bytes)" : e1.Count + " errors"));
+        foreach (var e in e1.Take(20)) Console.WriteLine("  " + e);
+        bad += e1.Count; if (lib == null) continue;
+        var refs2 = new List<MetadataReference>(refs) { MetadataReference.CreateFromImage(lib) };
+        var (rest, e2, _) = Compile(root, defineSets[k], refs2, all.Where(f => !In(f)));
+        Console.WriteLine(setNames[k] + " the rest against it: " + (e2.Count == 0 ? "compile OK (" + rest.Length + " bytes)" : e2.Count + " errors"));
+        foreach (var e in e2.Take(20)) Console.WriteLine("  " + e);
+        bad += e2.Count;
     }
     return bad == 0 ? 0 : 1;
 }
