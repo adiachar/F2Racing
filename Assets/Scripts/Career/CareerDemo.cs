@@ -14,7 +14,7 @@ public sealed class CareerDemo
 {
     public static readonly CareerDemo Now = new CareerDemo();   // the one of the running task (the structure rules: no changeable public statics)
 
-    public const int None = 0, Watch = 1, Count = 2, Go = 3, Hold = 4;   // (Watch: no longer used)
+    public const int None = 0, Count = 2, Go = 3, Hold = 4;
     public const int Revs = 1, Floor = 2, Brake = 3, Turn = 4, Gas = 5;  // Step: hold the revs in the band (first red light), full gas (lights out), brake, turn in, gas (the apex)
     public const double CountS = 3.0, GoShow = 0.9;
     public const double PlacePace = 0.97;   // the car is put on the racing line at this share of its speed
@@ -27,11 +27,9 @@ public sealed class CareerDemo
     public int Step { get; internal set; }       // Hold: what he has to do (Revs .. Gas)
     public int Dir { get; internal set; }        // Hold, Turn: -1 a left-hander, +1 a right-hander
     public float HoldAt { get; internal set; }   // Hold: the unscaled time it began (game time stands still: animate on unscaled time)
-    public double Value { get; internal set; }   // (no longer used: NaN)
     public double Target { get; internal set; }  // the three-star target, NaN none
 
     public bool Driving => Phase == Count;       // a driver has the car
-    public void Skip() { }                       // (no longer used)
 
     // the count's approach is driven by a rival's driver (FormulaSim.AiDriver) in a car of its own, shown in place of the
     // player's; `own` is the player's car, which comes back at GO
@@ -41,7 +39,7 @@ public sealed class CareerDemo
 
     internal void Begin(CareerEvent e, int phase)
     {
-        Kind = e.kind; Phase = phase; T = 0; Number = 3; Frac = 0; Value = double.NaN; Step = 0;
+        Kind = e.kind; Phase = phase; T = 0; Number = 3; Frac = 0; Step = 0;
         Target = e.targets != null && e.targets.Length > 0 ? e.targets[e.targets.Length - 1] : double.NaN;
     }
     internal void End() { Phase = None; T = 0; Step = 0; }

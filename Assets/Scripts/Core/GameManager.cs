@@ -1677,6 +1677,7 @@ public partial class GameManager : MonoBehaviour
         if (wheelSteer) DrawSteerWheel(); // GameManagerWheel.cs
         else if (arrowSteer) DrawSteerArrows(); // GameManagerArrows.cs
         else if (!tilt) DrawSteerHint();
+        if (CareerBrief.On) CareerBrief.Draw(GasDraw, BrakeDraw); // a career task's pause: what to do, shown on the real control, over the pedals (UI/CareerBrief.cs)
 
         if (Time.realtimeSinceStartup < 8f)
             UiKit.Text(new Rect(hudL, hudB - S(86), Mathf.Max(S(120), Screen.width * 0.5f - S(140) - hudL), S(30)), CarModel.Credit, UiKit.Regular, 5.8f, new Color(1f, 1f, 1f, 0.55f), TextAnchor.LowerLeft, true);

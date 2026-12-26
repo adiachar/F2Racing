@@ -19,6 +19,9 @@ public sealed class CareerBrief
 
     int step, dir; float t0, endAt = -9f; bool on; Rect gasR, brakeR;
 
+    // a hint is up or leaving: the HUD asks this before it works out the pedals' rects for Draw (two plain reads a HUD pass)
+    public static bool On => I.on || CareerDemo.Now.Phase == CareerDemo.Hold;
+
     // gas, brake: the pedals as the HUD draws them this frame (pixels)
     public static void Draw(Rect gas, Rect brake)
     {
