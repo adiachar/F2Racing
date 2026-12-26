@@ -5,6 +5,7 @@
 // medals), so there is one data path. Settings: PlayerPrefs "coach" (1 = on, default).
 using FormulaSim;
 using UnityEngine;
+using static HudDraw;
 
 public partial class GameManager
 {

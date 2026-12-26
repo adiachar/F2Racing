@@ -42,6 +42,7 @@
 using System.Collections.Generic;
 using FormulaSim;
 using UnityEngine;
+using static HudDraw;
 
 public partial class GameManager
 {
@@ -678,9 +679,9 @@ public partial class GameManager
             UiKit.PushAlpha(e);
             // header: red block + glass
             float tw = UiKit.U(26f);
-            g.RR(new Rect(x, y, tw, hh), HudAccent, 6, 0, 0, 0);
+            RR(new Rect(x, y, tw, hh), HudAccent, 6, 0, 0, 0);
             UiKit.Icon(new Rect(x + tw * 0.5f - UiKit.U(5f), y + hh * 0.5f - UiKit.U(5f), UiKit.U(10f), UiKit.U(10f)), UiKit.IconNext, Color.white);
-            g.RR(new Rect(x + tw, y, pw - tw, hh), HudPanel, 0, 6, 0, 0);
+            RR(new Rect(x + tw, y, pw - tw, hh), HudPanel, 0, 6, 0, 0);
             TF(new Rect(x + tw + UiKit.U(8f), y, pw, hh), sPanel, UiKit.Black, 7.6f, Color.white);
             TF(new Rect(x, y, pw - UiKit.U(8f), hh), sPanelSub, UiKit.Bold, 6.4f, HudGrey, TextAnchor.MiddleRight);
             float ry = y + hh;

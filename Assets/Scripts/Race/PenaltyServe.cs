@@ -34,6 +34,7 @@
 // renderer list once per ghost, the seconds strings once per tenth value ever shown).
 using FormulaSim;
 using UnityEngine;
+using static HudDraw;
 
 public partial class GameManager
 {

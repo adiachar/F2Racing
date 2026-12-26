@@ -13,6 +13,7 @@
 using System.Collections.Generic;
 using FormulaSim;
 using UnityEngine;
+using static HudDraw;
 
 public sealed class Qualifying
 {

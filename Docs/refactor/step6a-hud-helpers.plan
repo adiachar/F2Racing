@@ -1,0 +1,15 @@
+# Structure step 6 (a): what leaves GameManager, and where it goes. Read by the proof:
+#   cd Tools/CompileCheck && dotnet run -c Release -- ildiff <main>/Assets/Scripts ../../Assets/Scripts --moves --helpers ../../Docs/refactor/step6a-hud-helpers.plan
+GameManager::S        -> HudDraw
+GameManager::T        -> HudDraw
+GameManager::TF       -> HudDraw
+GameManager::RR       -> HudDraw
+GameManager::Glass    -> HudDraw
+GameManager::Panel    -> HudDraw
+GameManager::Disc     -> HudDraw
+GameManager::Fade     -> HudDraw
+GameManager::Para     -> HudDraw
+GameManager::Tex      -> HudDraw
+GameManager::GlassTop  -> HudPalette
+GameManager::GlassBot  -> HudPalette
+GameManager::GlassLine -> HudPalette

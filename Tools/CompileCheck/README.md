@@ -7,7 +7,7 @@ Editor folders left out) against Unity's API, for the Android and the WebGL defi
 ```bash
 cd Tools/CompileCheck
 dotnet run -c Release                                   # compile ../../Assets/Scripts: "compile OK" or the errors
-dotnet run -c Release -- ildiff <before>/Assets/Scripts <after>/Assets/Scripts [dumpDir] [--moves]
+dotnet run -c Release -- ildiff <before>/Assets/Scripts <after>/Assets/Scripts [dumpDir] [--moves] [--helpers <plan>]
 dotnet run -c Release -- split ../../Assets/Scripts <plan file> [--dry]   # move members of a big type into partial files
 dotnet run -c Release -- modules ../../Assets/Scripts   # which folder uses which, and the loops between them
 dotnet run -c Release -- deps ../../Assets/Scripts      # the same per type (tab separated)
@@ -39,6 +39,24 @@ this mode leaves exactly those two out. (1) The source line the compiler passes 
 instructions are named by their place in the method instead of their byte offset, and a short branch equals a long one.
 (2) The order of the cached delegates in the compiler-made class `<>c`, which follows the order of the methods.
 Everything else must still match exactly; a changed number or call still prints `IL DIFFERS`.
+
+`--helpers <plan>` (for a step that moves helper methods and constant fields of one class into a static class of their
+own, structure step 6a): the plan names the members, one per line, `GameManager::S -> HudDraw`. An instance method that
+never used `this` becomes static, so every call of it loses the instruction that loaded the object. The BEFORE tree is
+printed the way the AFTER tree must then look: the moved members under their new class, and at each call of a moved
+method the load of the object left out. That load is found by following the evaluation stack back from the call, and it
+must be a plain `this` or `this.<readonly field>` (a nested class that held the object); a call on anything else stops
+the compare. The static initialisers of moved fields are lifted into the new class's initialiser. `maxstack` is not
+compared (one slot less per call), nor the "init locals" flag of a body without locals.
+
+It compares twice. **Without optimisation** the compiler keeps every local of the source and reorders nothing, so that
+run must match exactly: it is the proof that both trees are the same program. **With optimisation** (what the game
+ships) a method may still differ where a value that is used again can now stay on the evaluation stack (`dup`) because
+no object is loaded in between; before, it went through a local (`stloc`, `ldloc`). Each such method is held to this:
+with the loads and stores of locals and `dup` left out, every other instruction is the same in the same order, no
+local was added, and the method did not grow. They are listed with their sizes. The last line is `IL IDENTICAL`, or
+`IL IDENTICAL without optimisation; optimised code identical except N methods that got shorter`, or `IL DIFFERS`.
+The optimised rule alone would not see two same-type locals swapped; the unoptimised run does, which is why both run.
 
 ## split: move members of a big type into partial files
 `split <Scripts dir> <plan>` moves the named members (methods, nested types, properties with bodies; with `type *`

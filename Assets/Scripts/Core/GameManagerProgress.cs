@@ -25,6 +25,8 @@
 // Nothing is allocated per frame: arrays are made per session, toast strings only when something happens.
 using FormulaSim;
 using UnityEngine;
+using static HudDraw;
+using static HudPalette;
 
 public partial class GameManager
 {

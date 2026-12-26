@@ -10,6 +10,7 @@
 //    dot (or the SIZE slider) to resize it. RESET: everything back; DONE (or Back): saved, back to Settings.
 //  * Nothing here runs in a race unless the editor is open; nothing is allocated per frame.
 using UnityEngine;
+using static HudDraw;
 
 public partial class GameManager
 {

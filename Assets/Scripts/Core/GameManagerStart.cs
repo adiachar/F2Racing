@@ -18,6 +18,7 @@
 //    in grid order and stop on their slots; then GridWait and the lights as above
 using FormulaSim;
 using UnityEngine;
+using static HudDraw;
 
 public partial class GameManager
 {

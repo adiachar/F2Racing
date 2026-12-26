@@ -15,6 +15,7 @@
 // distances per segment, built in a few ms), then one DrawTexture plus ~20 GL discs per frame.
 using FormulaSim;
 using UnityEngine;
+using static HudDraw;
 
 public partial class GameManager
 {

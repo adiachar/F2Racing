@@ -26,6 +26,7 @@
 // think (60 Hz) each rival's caps. Nothing allocates per frame (texts are made once).
 using FormulaSim;
 using UnityEngine;
+using static HudDraw;
 
 public partial class GameManager
 {
@@ -460,36 +461,36 @@ public partial class GameManager
             if (tvOn) return;
             var et = Event.current.type;
             Measure();
-            float y = g.hudT + g.S(2);
+            float y = g.hudT + S(2);
             if (et == EventType.Repaint)
             {
                 // banner: red block + glass, top centre
-                float h = g.S(24), tw = wTitle + g.S(20), sw = wSub + g.S(24), w = tw + sw;
+                float h = S(24), tw = wTitle + S(20), sw = wSub + S(24), w = tw + sw;
                 float x = Mathf.Round(Screen.width * 0.5f - w * 0.5f);
-                g.RR(new Rect(x, y, tw, h), HudAccent, 8, 0, 0, 8);
+                RR(new Rect(x, y, tw, h), HudAccent, 8, 0, 0, 8);
                 TF(new Rect(x, y, tw, h), tTitle, UiKit.Black, 9.5f, Color.white, TextAnchor.MiddleCenter);
-                g.RR(new Rect(x + tw, y, sw, h), HudPanel, 0, 8, 8, 0);
-                TF(new Rect(x + tw + g.S(12), y, sw, h), tSub, UiKit.Semi, 7.5f, Color.white);
+                RR(new Rect(x + tw, y, sw, h), HudPanel, 0, 8, 8, 0);
+                TF(new Rect(x + tw + S(12), y, sw, h), tSub, UiKit.Semi, 7.5f, Color.white);
                 // hint / warning chip
                 int ci = autoEnd ? 1 : auto ? 0 : warn == 1 ? 2 : warn == 2 ? 3 : -1;
                 if (ci >= 0)
                 {
                     string ct = ci == 0 ? tAutoGo : ci == 1 ? tAutoStop : ci == 2 ? tNoPass : tCatch;
                     bool hot = ci == 2 && Mathf.Repeat(Time.unscaledTime * 1.6f, 1f) < 0.55f;
-                    float cw = wChip[ci] + g.S(26), chh = g.S(18), cx = Mathf.Round(Screen.width * 0.5f - cw * 0.5f), cy = y + h + g.S(36);
+                    float cw = wChip[ci] + S(26), chh = S(18), cx = Mathf.Round(Screen.width * 0.5f - cw * 0.5f), cy = y + h + S(36);
                     Color bg = ci == 2 ? (hot ? HudYellow : HudPanel) : ci == 3 ? HudPanel : new Color(0.03f, 0.04f, 0.06f, 0.82f);
                     Color fg = ci == 2 ? (hot ? new Color(0.05f, 0.05f, 0.06f) : HudYellow) : ci == 3 ? HudAmber : HudCyan;
                     Disc(new Rect(cx, cy, cw, chh), bg);
                     TF(new Rect(cx, cy, cw, chh), ct, UiKit.Bold, 6.8f, fg, TextAnchor.MiddleCenter);
                 }
             }
-            if (!ending) SkipButton(y + g.S(28), false);
+            if (!ending) SkipButton(y + S(28), false);
             if (et == EventType.Repaint) Black();
         }
         void SkipButton(float y, bool tv)
         {
             if (ending && !Shot) return;
-            float w = wSkip + g.S(30), h = g.S(22);
+            float w = wSkip + S(30), h = S(22);
             var r = tv ? new Rect(UiKit.Safe.xMax - UiKit.U(16) - w, y, w, h) : new Rect(Mathf.Round(Screen.width * 0.5f - w * 0.5f), y, w, h);
             if (g.PillBtn(r, tSkip, null, HudAccent, false, 7.5f) && !Shot) Skip();
         }

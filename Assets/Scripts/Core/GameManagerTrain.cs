@@ -7,6 +7,7 @@
 // line's curvature). Cost: a few reads a frame while a run is on, nothing otherwise; strings are made once per run.
 using FormulaSim;
 using UnityEngine;
+using static HudDraw;
 
 public partial class GameManager
 {
