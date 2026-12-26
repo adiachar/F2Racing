@@ -3,7 +3,7 @@
 // first before letting us control the car with the timer"). The driving and the phases are Career/CareerDemo.cs and
 // CareerSession.cs (AI and race flow lane); this class only reads CareerDemo.Now and draws:
 //  * Watch: the word WATCH where the count will stand, and one plate under it: the task as one short line, the number
-//    the autopilot is making, the three-star target, how far the demo is, "Tap to drive".
+//    the autopilot is making, the three-star target, how far the demo is, "tap to drive" (in the plate: under it is the car).
 //  * Count: the same plate as "Your turn" (the 3, 2, 1 itself is the qualifying count's, Qualifying.cs).
 //  * Go: the plate fades away.
 // Cost: nothing outside a career task's demo (one test of Phase). Inside it a handful of rects and texts; the race's own
@@ -14,7 +14,7 @@ using UnityEngine;
 public sealed class CareerBrief
 {
     static readonly CareerBrief I = new CareerBrief();
-    static readonly Color Gold = new Color(0.85f, 0.69f, 0.33f), Plate = new Color(0.07f, 0.075f, 0.085f, 0.86f), Yellow = new Color(0.98f, 0.80f, 0.08f);
+    static readonly Color Gold = new Color(0.85f, 0.69f, 0.33f), Plate = new Color(0.07f, 0.075f, 0.085f, 0.94f), Yellow = new Color(0.98f, 0.80f, 0.08f);
     // the task as one line, by CareerKind (a race has no demo)
     static readonly string[] Do = { "GO WHEN THE LIGHTS GO OUT", "CARRY SPEED THROUGH THE CORNER", "KEEP ALL FOUR WHEELS INSIDE THE WHITE LINES", "", "" };
     static readonly string[] Live = { "s", "s", "", "", "" };
@@ -51,7 +51,7 @@ public sealed class CareerBrief
         var r = new Rect(px, py, pw, ph);
         UiKit.Rect(r, Plate, 4f);
         float ix = px + 14f * U1, rw = 96f * U1, lw = pw - 28f * U1 - rw;
-        UiKit.Text(new Rect(ix, py + 7f * U1, lw, 12f * U1), watch ? "The task" : "Your turn", UiKit.Semi, 8.6f, UiKit.A(Color.white, 0.62f));
+        UiKit.Text(new Rect(ix, py + 7f * U1, lw, 12f * U1), watch ? "The task  \u00b7  tap to drive" : "Your turn", UiKit.Semi, 8.6f, UiKit.A(Color.white, 0.62f));
         UiKit.Text(new Rect(ix, py + 19f * U1, lw, 20f * U1), Do[kind], UiKit.Black, UiKit.Fit(Do[kind], UiKit.Black, 12.5f, lw, 7.5f), Color.white);
         // right: the number being made (Watch), over three marks and the target they stand for
         float rx = r.xMax - 14f * U1 - rw;
@@ -66,7 +66,6 @@ public sealed class CareerBrief
         UiKit.Text(new Rect(rx, py + 26f * U1, rw, 14f * U1), target, UiKit.Semi, UiKit.Fit(target, UiKit.Semi, 8.6f, rw, 6f), Gold, TextAnchor.MiddleRight);
         // how far the demo is
         if (watch) UiKit.Rect(new Rect(px, r.yMax - 2f * U1, pw * Mathf.Clamp01(d.T), 2f * U1), UiKit.Team);
-        if (watch) UiKit.Text(new Rect(0f, r.yMax + 5f * U1, W, 14f * U1), "Tap to drive", UiKit.Semi, 9f, UiKit.A(Color.white, 0.7f), TextAnchor.MiddleCenter);
         GUI.color = oc;
     }
 }
