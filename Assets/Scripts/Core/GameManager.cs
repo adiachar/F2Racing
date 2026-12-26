@@ -1528,7 +1528,7 @@ public partial class GameManager : MonoBehaviour
 
     // ---------------------------------------------------------------- front end (MenuUI.cs): start menu, loading, results
     MenuUI ui; int raceLaps; int lineFor = -1; // raceLaps 0 = free practice (no rivals, no finish)
-    bool Paused => hudEdit || (menuOpen && !online) || (ui != null && ui.Showing) || (shotFreeze && !shotRun); // shotFreeze: screenshot mode (DebugShots.cs); shotRun: its film=race runs the race (ShotRaceFilm.cs)
+    bool Paused => hudEdit || (menuOpen && !online) || (ui != null && ui.Showing) || (shotFreeze && !shotRun) || (qHandOn && CareerDemo.Now.Phase == CareerDemo.Hold); // a career task's pause that shows what to do (CareerSession.cs; qHandOn first: a plain field, false in a race); shotFreeze: screenshot mode (DebugShots.cs); shotRun: its film=race runs the race (ShotRaceFilm.cs)
 
     // called once the menu's "Loading…" frame is on screen: build the chosen circuit and start the session
 

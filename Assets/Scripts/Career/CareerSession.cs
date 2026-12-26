@@ -30,6 +30,7 @@ public partial class GameManager
     void CareerSession()
     {
         SyncDifficulty();
+        CareerDemo.Now.End(); CareerDemo.Now.next = -1;   // no pause of a task before this session is left standing (Paused)
         bool career = InSeasonRound || CareerMode.Now != null;
         if (career)
         {
@@ -88,34 +89,93 @@ public partial class GameManager
             trainOn = true; trainLine = line; trainRuns = 0; coach.coachT = 0f;
             TrainPick(best);
         }
-        // the demo before he drives, or only the count (CareerDemo.Now.cs); the launch without its demo: its own lights
-        var e = CareerMode.Now;
-        bool watch = CareerDemo.Now.Wanted(e, CareerMode.Stars(CareerMode.NowChapter, CareerMode.NowEvent));
-        if (watch || e.kind != CareerKind.Launch) { CareerDemo.Now.Begin(e, watch ? CareerDemo.Watch : CareerDemo.Count); qHandOn = true; qCount = -1; }
-        else CareerDemo.Now.End();
+        // the count before he drives (the launch: its own lights), and the pauses that show what to do (CareerDemo.cs)
+        var e = CareerMode.Now; var cd = CareerDemo.Now;
+        cd.next = CareerGuided(e) ? 0 : -1; cd.serial = startSerial;
+        if (cd.next == 0 && e.kind == CareerKind.Corner) CareerGuideCorner();
+        if (e.kind != CareerKind.Launch) { cd.Begin(e, CareerDemo.Count); qHandOn = true; qCount = -1; }
+        else { cd.Begin(e, CareerDemo.None); qHandOn = false; }
         StartCoroutine(CareerTaskWatch(e));
     }
 
-    // ---------------------------------------------------------------- the demo and the count (CareerDemo.Now.cs)
-    // the autopilot is the qualifying hand-over's (QualiInput), so a race step has no line of this
+    // ---------------------------------------------------------------- the count and the pauses (CareerDemo.cs)
+    // The count's driver is on the qualifying hand-over's path (QualiInput) and a pause is the last term of Paused, behind
+    // qHandOn, so a race step or frame has no line of this.
+
+    // the pauses: the first two events of chapter 1 (Adi, Dec 26), until the event has a star
+    static bool CareerGuided(CareerEvent e) =>
+        CareerMode.NowChapter == 0 && CareerMode.NowEvent < 2 && (e.kind == CareerKind.Launch || e.kind == CareerKind.Corner)
+        && CareerMode.Stars(CareerMode.NowChapter, CareerMode.NowEvent) == 0;
+
+    // the corner's pauses: where the racing line begins to brake (a quarter second early), and which way it turns
+    void CareerGuideCorner()
+    {
+        var d = CareerDemo.Now; int N = track.N, b = 0; double hi = 0;
+        for (int k = 0; k <= trainApex; k++) { double v = line.speed[(trainStart + k) % N]; if (v >= hi - 0.3) { if (v > hi) hi = v; b = k; } }
+        d.brakeRel = System.Math.Max(0, b - (int)(0.25 * hi / track.ds));
+        var p = track.pts[(trainStart + trainEntryRel) % N]; var q = track.pts[(trainStart + trainApex) % N];
+        d.Dir = p.tx * q.ty - p.ty * q.tx > 0 ? -1 : 1;
+    }
+
+    // what he has to do is being done now (read after ReadInput, from what it left: the fingers on the pedals, the steering)
+    bool CareerGuideDone(int step)
+    {
+        if (shotRun) return Time.unscaledTime - CareerDemo.Now.HoldAt > 1f;   // a filmed test has no fingers
+        if (step == CareerDemo.Brake) return brakeFinger >= 0 || Input.GetKey(KeyCode.DownArrow) || Input.GetKey(KeyCode.S);
+        if (step == CareerDemo.Turn)
+            return steerFinger >= 0 || wheelFinger >= 0 || arrowTarget != 0f || Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.RightArrow)
+                || Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.D) || (tilt && Mathf.Abs(Input.acceleration.x) > 0.12f);
+        return gasFinger >= 0 || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.W);
+    }
+
+    // once a frame of a guided task: begins the next pause when its moment has come, ends it when he does it.
+    // true while the game stands still
+    bool CareerGuideFrame(CareerEvent e)
+    {
+        var d = CareerDemo.Now;
+        if (d.serial != startSerial)   // he restarted: no pauses on a second start
+        {
+            if (d.Phase == CareerDemo.Hold) { d.End(); qHandOn = false; qCount = -1; }
+            d.next = -1; return false;
+        }
+        if (d.Phase == CareerDemo.Hold)
+        {
+            if (menuOpen || ui.Showing || !CareerGuideDone(d.Step)) return true;
+            d.End(); qHandOn = false; qCount = -1; d.next++;
+            return false;
+        }
+        if (d.next < 0 || d.Phase != CareerDemo.None) return false;
+        int step = 0;
+        if (e.kind == CareerKind.Launch)
+        {
+            if (d.next == 0) { if (LitLights() >= 1) step = CareerDemo.Revs; }
+            else if (d.next == 1) { if (raceTime >= Countdown) step = CareerDemo.Floor; }
+            else d.next = -1;
+        }
+        else if (trainState == 1 && trainRuns == 0 && idx >= 0)
+        {
+            int N = track.N, rel = ((idx - trainStart) % N + N) % N; if (rel > N / 2) rel = 0;
+            if (d.next == 0) { if (brakeAssist > 0) d.next = 1; else if (rel >= d.brakeRel) step = CareerDemo.Brake; }   // (the braking assist brakes for him)
+            else if (d.next == 1) { if (rel >= trainEntryRel) step = CareerDemo.Turn; }
+            else if (d.next == 2) { if (rel >= trainApex) step = CareerDemo.Gas; }
+            else d.next = -1;
+        }
+        else if (trainRuns > 0) d.next = -1;   // the first run only
+        if (step == 0) return false;
+        d.HoldAt = Time.unscaledTime;
+        if (CareerGuideDone(step) && !shotRun) { d.next++; return false; }   // he is doing it already
+        d.Kind = e.kind; d.Step = step; d.Phase = CareerDemo.Hold; qHandOn = true; qCount = -1;
+        return true;
+    }
+
     void CareerDemoOff()
     {
-        CareerDemoHandBack(); CareerDemo.Now.End(); qHandOn = false; qCount = -1; steerReset = true;
-        CareerDemoLine(false);
+        CareerDemoHandBack(); CareerDemo.Now.End(); CareerDemo.Now.next = -1; qHandOn = false; qCount = -1; steerReset = true;
         if (trainOn && trainState == 0) TrainPlace();
     }
 
-    // the racing line on the road while he watches, whatever his setting; then his setting again
-    void CareerDemoLine(bool on)
-    {
-        var d = CareerDemo.Now;
-        if (on) { if (d.lineWas < 0) d.lineWas = lineMode; lineMode = RacingLineView.Full; }
-        else if (d.lineWas >= 0) { lineMode = d.lineWas; d.lineWas = -1; }
-        if (lineGo != null) lineGo.SetActive(showLine && !playground);
-    }
-
     // a rival's driver in a car as the player's, on the racing line at point i: the car shown and stepped until GO.
-    // Made once per demo (a session start, never in a race)
+    // Made once per task start (never in a race)
     void CareerDemoDrive(int i)
     {
         var d = CareerDemo.Now; int N = track.N; i = ((i % N) + N) % N;
@@ -135,7 +195,7 @@ public partial class GameManager
         idx = prevIdx = -1; lineIdx = -1; lineT = double.NaN; lapStart = null; cut = false; offTime = wrongTime = 0;
     }
 
-    // GO, or the demo given up: the player's own car again, where the driver's is and as fast
+    // GO, or the count given up: the player's own car again, where the driver's is and as fast
     void CareerDemoHandBack()
     {
         var d = CareerDemo.Now; var c = d.own; var a = car;
@@ -147,7 +207,7 @@ public partial class GameManager
         d.own = null; d.driver = null;
     }
 
-    // the point the autopilot needs `s` seconds from, to reach point `to`
+    // the point the driver needs `s` seconds from, to reach point `to`
     int CareerDemoBack(int to, double s)
     {
         int N = track.N, i = ((to % N) + N) % N;
@@ -155,57 +215,11 @@ public partial class GameManager
         return i;
     }
 
-    static bool CareerDemoTap()
-    {
-        for (int i = 0, n = Input.touchCount; i < n; i++) if (Input.GetTouch(i).phase == TouchPhase.Began) return true;
-        return Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space);
-    }
-
+    // 3, 2, 1: the driver brings the car to where he takes over (the corner's start; 60 m before the line), then GO
     System.Collections.IEnumerator CareerDemoRun(CareerEvent e)
     {
         int N = track.N, serial = startSerial; double ds = track.ds;
-        if (CareerDemo.Now.Phase == CareerDemo.Watch)
-        {
-            CareerDemo.Now.Shown(e);
-            int from = 0, len = 1; double hold = -1;
-            if (e.kind == CareerKind.Corner) { trainState = 0; from = trainStart; len = trainLen; CareerDemoDrive(from); }
-            else if (e.kind == CareerKind.CleanLaps)
-            {
-                // the first corner, from 300 m before its apex to 60 m past its exit
-                CornerCoach.Detect(track, line);
-                var c = CornerCoach.Corners[0];
-                from = ((c.apex - (int)(300 / ds)) % N + N) % N; len = ((c.exit - from) % N + N) % N + (int)(60 / ds);
-                CareerDemoDrive(from);
-            }
-            if (e.kind != CareerKind.Launch) CareerDemoLine(true);   // the racing line on the road while he watches
-            double t0 = simTime; float seen = Time.unscaledTime;
-            while (true)
-            {
-                yield return null;
-                if (CareerMode.Now != e || sessionLoad != null || ui.page == MenuUI.Page.Loading || track == null || serial != startSerial) { CareerDemoOff(); yield break; }
-                if (ui.Showing || Paused) continue;
-                if (CareerDemo.Now.TakeSkip() || (Time.unscaledTime - seen > 0.8f && CareerDemoTap())) break;
-                if (e.kind == CareerKind.Launch)
-                {
-                    double t = raceTime - Countdown;
-                    if (hold < 0) { if (t >= 0) CareerDemo.Now.Value = t; if (car.vx * 3.6 >= 100) hold = simTime; }
-                    CareerDemo.Now.T = Mathf.Clamp01((float)(raceTime / (Countdown + 4)));
-                    if (hold >= 0 && simTime - hold > 1.2) break;
-                }
-                else
-                {
-                    int rel = idx < 0 ? 0 : ((idx - from) % N + N) % N; if (rel > N / 2) rel = 0;
-                    CareerDemo.Now.Value = simTime - t0; CareerDemo.Now.T = Mathf.Clamp01(rel / (float)len);
-                    if (rel >= len || simTime - t0 > 40) break;
-                }
-            }
-            CareerDemoLine(false);
-            if (e.kind == CareerKind.Launch) { CareerDemo.Now.End(); qHandOn = false; qCount = -1; ResetCar(); yield break; }   // his own lights now
-            CareerDemo.Now.Begin(e, CareerDemo.Count);
-        }
         if (CareerDemo.Now.Phase != CareerDemo.Count) yield break;
-
-        // 3, 2, 1: the autopilot brings the car to where he takes over (the corner's start; 60 m before the line)
         int go = e.kind == CareerKind.Corner ? trainStart : N - (int)(60 / ds);
         if (e.kind == CareerKind.Corner) trainState = 0;
         CareerDemoDrive(CareerDemoBack(go, CareerDemo.CountS));
@@ -224,7 +238,7 @@ public partial class GameManager
         CareerDemoHandBack();
         qHandOn = false; steerReset = true; qCount = 0; CareerDemo.Now.Phase = CareerDemo.Go; CareerDemo.Now.T = 0;
         cut = false; lastValid = true;
-        pLap = 0; lapNo = 1; lapStart = null; prevIdx = -1; lineIdx = -1; lineT = double.NaN;   // the demo's own line crossings are no laps of his
+        pLap = 0; lapNo = 1; lapStart = null; prevIdx = -1; lineIdx = -1; lineT = double.NaN;   // the approach's line crossings are no laps of his
         if (e.kind == CareerKind.Corner) { trainState = 1; trainT0 = simTime; trainMaxRel = 0; trainBad = false; }
         double g0 = simTime;
         while (simTime - g0 < CareerDemo.GoShow && CareerMode.Now == e && sessionLoad == null && serial == startSerial)
@@ -255,8 +269,9 @@ public partial class GameManager
         {
             yield return null;
             // left for the menus (his choice of Retry on the result page comes back here with a new start), or another session
-            if (CareerMode.Now != e || sessionLoad != null || ui.page == MenuUI.Page.Loading) yield break;
+            if (CareerMode.Now != e || sessionLoad != null || ui.page == MenuUI.Page.Loading) { if (CareerDemo.Now.Phase != CareerDemo.None) CareerDemoOff(); yield break; }
             if (ui.Showing || track == null) continue;
+            if (CareerDemo.Now.next >= 0 && CareerGuideFrame(e)) continue;   // the game stands still: he is shown what to do (CareerDemo.cs)
             if (serial != startSerial)
             {
                 serial = startSerial; streak = 0; res = double.NaN; why = null; v0 = 0;
