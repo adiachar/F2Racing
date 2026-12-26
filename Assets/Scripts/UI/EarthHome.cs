@@ -27,6 +27,7 @@ public sealed class EarthHome
     // is a point on the globe where it is in the world; the chosen one shows its outline. The caller fills the pins once.
     int pinN; float[] pinLon, pinLat; string[] pinName, pinInfo; bool[] pinLocked;
     bool pick; int sel; float pickT0 = -1f;
+    bool aim; float aimLon, aimLat;   // the career's way in: the globe glides to this place (Dive)
     public bool Picking => pick;
     public int Picked => sel;
     public int PinCount => pinN;
@@ -44,7 +45,7 @@ public sealed class EarthHome
         if (mat != null) Object.Destroy(mat);
         if (day != null) Resources.UnloadAsset(day);
         if (fx != null) Resources.UnloadAsset(fx);
-        mat = null; day = null; fx = null; tried = false; t0 = -1f; lastT = -1f; drag = false; pick = false;
+        mat = null; day = null; fx = null; tried = false; t0 = -1f; lastT = -1f; drag = false; pick = false; aim = false;
     }
 
     bool Load(bool rich)
@@ -84,12 +85,13 @@ public sealed class EarthHome
         lastT = now;
         if (!drag)
         {
-            if (!pick) { yaw += TurnSpeed * dt; tilt = Mathf.Lerp(tilt, Tilt, 1f - Mathf.Exp(-2.2f * dt)); }
+            if (!pick && !aim) { yaw += TurnSpeed * dt; tilt = Mathf.Lerp(tilt, Tilt, 1f - Mathf.Exp(-2.2f * dt)); }
             else
             {
                 // glide to the chosen circuit: slow enough to be felt
-                float k = 1f - Mathf.Exp(-2.6f * dt), goalTilt = Mathf.Clamp(pinLat[sel] * 0.8f, -40f, 50f);
-                float d = Mathf.DeltaAngle(yaw, pinLon[sel]);
+                float lon = aim ? aimLon : pinLon[sel], lat = aim ? aimLat : pinLat[sel];
+                float k = 1f - Mathf.Exp(-2.6f * dt), goalTilt = Mathf.Clamp(lat * 0.8f, -40f, 50f);
+                float d = Mathf.DeltaAngle(yaw, lon);
                 yaw += d * k; tilt = Mathf.Lerp(tilt, goalTilt, k);
                 if (Mathf.Abs(d) > 0.2f || Mathf.Abs(tilt - goalTilt) > 0.2f) UiKit.Busy(0.2f);
             }
@@ -138,6 +140,38 @@ public sealed class EarthHome
         at = new Vector2(c.x + n.x * radius, c.y - n.y * radius);
         return n.z > 0.14f;
     }
+
+    // ---- the career's way in (Adi, Dec 23-26: "moving into the earth", "the fall must feel real"): the Earth turns to the
+    // chapter's circuit (DiveTurn seconds), then the view falls to it, faster and faster with a shake, into cloud
+    // (DiveFall seconds). t: seconds since it began. Returns the cloud's cover, 0..1 (at 1 nothing of the Earth is left
+    // to see and nothing is drawn: the caller draws the cloud and what comes after).
+    public const float DiveTurn = 1.6f, DiveFall = 1.8f;
+    public float Dive(UiKit.Frame f, float t, float lon, float lat, bool rich)
+    {
+        float k = Mathf.Clamp01((t - DiveTurn) / DiveFall), cloud = Mathf.Clamp01((k - 0.70f) / 0.30f);
+        if (cloud >= 1f) { aim = false; return 1f; }
+        aim = true; aimLon = lon; aimLat = lat;
+        UiKit.Busy(0.1f);
+        float U1 = UiKit.U(1), x0 = f.x0 + 14f * U1, w = f.x1 - f.x0 - 28f * U1, top = f.safe.y, h = f.safe.height;
+        float r0 = Mathf.Min(h * 0.36f, w * 0.22f), radius = r0 * Mathf.Pow(56f, k * k);
+        // where the place is on the globe now (last frame's turn), so the fall keeps it in the middle of the screen
+        float lo = lon * Mathf.Deg2Rad, la = lat * Mathf.Deg2Rad, cl = Mathf.Cos(la);
+        var n = turn.transpose.MultiplyVector(new Vector3(cl * Mathf.Sin(lo), Mathf.Sin(la), cl * Mathf.Cos(lo)));
+        var c0 = new Vector2(x0 + w * 0.70f, top + h * 0.525f);
+        var c1 = new Vector2(Screen.width * 0.5f - n.x * radius, Screen.height * 0.5f + n.y * radius);
+        var c = Vector2.Lerp(c0, c1, UiKit.EaseInOut(k * 2.2f));
+        float amp = 7f * U1 * k * k;
+        c.x += Mathf.Sin(t * 61f) * amp; c.y += Mathf.Cos(t * 47f) * amp;
+        Globe(c, radius, 1f, rich, false);
+        if (Event.current.type == EventType.Repaint && n.z > 0.14f && k < 0.5f)
+        {   // the place: a point in the team colour, gone as the fall begins
+            var at = new Vector2(c.x + n.x * radius, c.y - n.y * radius);
+            float a = UiKit.EaseOut((t - 0.5f) / 0.8f) * (1f - k * 2f);
+            UiKit.Dot(at, 5.2f, UiKit.A(Color.black, 0.45f * a)); UiKit.Dot(at, 4.2f, UiKit.A(UiKit.Team, a)); UiKit.Dot(at, 1.9f, UiKit.A(Color.white, a));
+        }
+        return cloud;
+    }
+    public void EndDive() { aim = false; }
 
     // ---- the Earth behind another page of the family (Challenges): a quiet horizon along the bottom. Coming from Home
     // it glides there from Home's place, slowly; from any other page it fades in where it rests. since: seconds the
@@ -276,6 +310,7 @@ public sealed class EarthHome
     public int Draw(UiKit.Frame f, string kicker, string title, string info, string main, int[] dockIcon, string[] dockTitle, string[] dockSub, bool rich, Texture2D thumb)
     {
         if (t0 < 0f) t0 = Time.unscaledTime;
+        aim = false;
         if (pick) return DrawPick(f, thumb, rich);
         if (Time.unscaledTime - t0 < 2.2f) UiKit.Busy(0.1f);
         int tap = TapNone;

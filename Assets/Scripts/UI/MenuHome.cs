@@ -109,7 +109,7 @@ public sealed partial class MenuUI
         }
         if (tap == EarthHome.TapMain) GoPlay(StepMode, 1);   // (Adi, Dec 17: RACE opens the mode page first)
         else if (tap == EarthHome.TapNext) { if (mode == ModeChampionship) season.Open(); else GoPlay(StepCircuit, 1); }
-        else if (tap == EarthHome.TapDock) { career.Open(false); GoPage(Page.Career); }
+        else if (tap == EarthHome.TapDock) { career.Open(false); career.BeginIntro(); GoPage(Page.Career); }
         else if (tap == EarthHome.TapDock + 1)
         {
             ReadMapLocks(); pinMap = null;   // (the locks as they are now: a tap, not per frame)
@@ -123,16 +123,23 @@ public sealed partial class MenuUI
     }
 
     internal void ShotCareer() { career.Open(false); GoPage(Page.Career); }   // DebugShots menu=career
-    // the career's chapter page (CareerScreens.cs): the Earth behind, the chapter's circuit as its outline
+    // the career's chapter page (CareerScreens.cs): the way in on the Earth, then the chapter's own pictures
     Choice DrawCareer()
     {
         var f = Masthead(UiKit.NavPlay);
         float since = UiKit.Since(KeyNav);
-        earth.Backdrop(f, since, !CarModel.LowDetail);
         int m = Mathf.Max(0, Circuits.IndexOf(CareerMode.Chapters[career.Chapter].track));
-        var pv = m < previews.Length ? previews[m] : null;
-        if (pv == null && Event.current.type == EventType.Repaint && GUIUtility.hotControl == 0 && since > 0.5f) pv = Preview(m, drawLoaded, drawLoadedFor);
-        int tap = career.Draw(f, since, cards[Mathf.Clamp(m, 0, cards.Length - 1)].upper, pv != null ? pv.thumb : null);
+        string name = cards[Mathf.Clamp(m, 0, cards.Length - 1)].upper;
+        if (career.Intro)
+        {   // the way in: the Earth turns to the circuit, the fall into cloud, the circuit from the air
+            float cloud = Place(CareerMode.Chapters[career.Chapter].track, out float lon, out float lat) ? earth.Dive(f, career.IntroTime, lon, lat, !CarModel.LowDetail) : 1f;
+            if (!career.DrawIntro(f, cloud, name)) { earth.EndDive(); UiKit.Mark(KeyNav); }
+            return Choice.None;
+        }
+        // (no Earth behind this page: its pictures fill it, so the Earth's own pictures are given back while it is open and
+        // the chapter's sheet takes their memory; Home loads them again as it does after a race)
+        if (earth.Loaded && Event.current.type == EventType.Repaint) earth.Release();
+        int tap = career.Draw(f, since, name);
         if (tap == CareerScreens.TapBack) GoHome();
         else if (tap == CareerScreens.TapStart) { if (CareerMode.Start(career.Chapter, career.Selected)) BeginLoading(false); }
         else if (tap == CareerScreens.TapRetry) { ReleaseStudio(); return Choice.RaceAgain; }   // (no loading page on a retry: the stage, which holds the race camera off, and the Earth go here)
@@ -182,7 +189,7 @@ public sealed partial class MenuUI
     }
 
     // the Earth's pictures and material, given back (MenuUI.ReleaseStudio: before a session loads)
-    void ReleaseEarth() => earth.Release();
+    void ReleaseEarth() { earth.Release(); career.Release(); }
     // the phone's back button on Home: the Quick race globe closes (the Earth home is under it)
     void BackHome() { if (earth.Picking) earth.ClosePick(); }
 }
