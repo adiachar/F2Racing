@@ -385,7 +385,10 @@ public partial class GameManager
     CarInput QualiInput(CarInput input)
     {
         if (!qHandOn) return input;
-        if (!qualiSession || track == null || line == null || raceTime >= QualiHand) { qHandOn = false; qCount = 0; steerReset = true; return input; }
+        bool demo = CareerDemo.Now.Driving; // a career task's demo and count use this autopilot too (CareerSession.cs: CareerDemoRun ends it)
+        if (track == null || line == null || (!demo && (!qualiSession || raceTime >= QualiHand))) { qHandOn = false; qCount = demo ? -1 : 0; steerReset = true; return input; }
+        if (demo && CareerDemo.Now.Kind == CareerKind.Launch) return new CarInput(0, raceTime < Countdown ? LaunchControl.Mid : 1, 0); // the revs in the band, then the floor (StartInput makes the launch of it)
+        double pace = demo ? CareerDemo.Now.Pace : 0.95;
         int N = track.N, i = idx >= 0 ? idx : track.Nearest(car.x, car.y).idx;
         double v = System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
         double Ld = 5 + 0.22 * v; int ia = (i + System.Math.Max(1, (int)System.Math.Round(Ld / track.ds))) % N;
@@ -396,7 +399,7 @@ public partial class GameManager
         double delta = System.Math.Atan(car.cfg.wheelbase * 2 * fy / System.Math.Max(1.0, fx * fx + fy * fy));
         double lockNow = car.lockAngle > 1e-4 ? car.lockAngle : car.cfg.maxLockDeg * System.Math.PI / 180;
         double steer = System.Math.Max(-1, System.Math.Min(1, -delta / lockNow));
-        double err = line.speed[i] * 0.95 - v;
+        double err = line.speed[i] * pace - v;
         double thr = System.Math.Max(0, System.Math.Min(1, err * 0.5 + 0.6)), brk = System.Math.Max(0, System.Math.Min(1, -err * 0.3));
         if (brk > 0.02) thr = 0;
         return new CarInput(steer, thr, brk);
@@ -405,7 +408,8 @@ public partial class GameManager
     const double GoShow = 0.9;
     void QualiCountdown()
     {
-        if (qHandOn) qCount = Mathf.Clamp(Mathf.CeilToInt((float)(QualiHand - raceTime)), 1, 3);
+        if (CareerDemo.Now.Phase != CareerDemo.None) { if (qHandOn || qCount >= 0) qCount = CareerDemo.Now.Phase == CareerDemo.Count ? CareerDemo.Now.Number : CareerDemo.Now.Phase == CareerDemo.Go ? 0 : -1; } // a career task's own count (CareerSession.cs)
+        else if (qHandOn) qCount = Mathf.Clamp(Mathf.CeilToInt((float)(QualiHand - raceTime)), 1, 3);
         else if (qCount >= 0) qCount = raceTime < QualiHand + GoShow ? 0 : -1;
     }
     // RaceHud (OnGUI): the number, big in the middle of the screen, popping in each second; the line under it
@@ -413,13 +417,15 @@ public partial class GameManager
     {
         if (qCount < 0 || Event.current.type != EventType.Repaint) return;
         float f = (float)(qCount > 0 ? 1.0 - (QualiHand - raceTime - (qCount - 1)) : (raceTime - QualiHand) / GoShow); // 0..1 within its second
+        bool demo = CareerDemo.Now.Phase != CareerDemo.None; // (a plain count until the career's own drawing is in: UI/CareerBrief.cs)
+        if (demo) f = qCount > 0 ? CareerDemo.Now.Frac : CareerDemo.Now.T;
         f = Mathf.Clamp01(f);
         float a = qCount > 0 ? Mathf.Clamp01(f * 6f) * Mathf.Clamp01((1f - f) * 5f + 0.3f) : 1f - f;
         float size = (qCount > 0 ? 56f : 46f) * (1.25f - 0.25f * Mathf.Clamp01(f * 4f));
         var old = Fade(a);
         float cy = Screen.height * 0.27f; // above the banners and flashes (Flash: 0.43 of the height), so they never overlap
         TF(new Rect(0, cy - S(40), Screen.width, S(60)), QCountText[qCount], UiKit.Black, size, qCount > 0 ? HudYellow : HudGreen, TextAnchor.MiddleCenter);
-        TF(new Rect(0, cy + S(18), Screen.width, S(18)), qCount > 0 ? "FLYING LAP  ·  YOU TAKE OVER AT GO" : "YOUR CAR  ·  TIMING STARTS AT THE LINE", UiKit.Semi, 9f, Color.white, TextAnchor.MiddleCenter);
+        TF(new Rect(0, cy + S(18), Screen.width, S(18)), demo ? (qCount > 0 ? "YOU TAKE OVER AT GO" : "YOUR CAR") : qCount > 0 ? "FLYING LAP  ·  YOU TAKE OVER AT GO" : "YOUR CAR  ·  TIMING STARTS AT THE LINE", UiKit.Semi, 9f, Color.white, TextAnchor.MiddleCenter);
         GUI.color = old;
     }
 

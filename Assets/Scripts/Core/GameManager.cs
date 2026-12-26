@@ -886,7 +886,7 @@ public partial class GameManager : MonoBehaviour
                 if (WorldBuilder.Height != null) car.grade = playground ? 0 : WorldBuilder.Height.GradeAlong(car.x, car.y, car.heading, idx);
                 car.deployMap = !playground && line != null && line.deploy != null && idx >= 0 && idx < line.deploy.Length ? line.deploy[idx] : 1; // same energy strategy as the AI
                 TyreScrub(); // sliding wears the tread x3 (player only, TyrePit.cs)
-                car.Step(PostInput(PsInput(QualiInput(StartInput(FilmInput(input))))), H); // the start: revs only on the grid, launch clutch after lights out; PsInput: serving a live penalty (PenaltyServe.cs); PostInput: the cool-down lap's autopilot (PostRace.cs)
+                car.Step(PostInput(PsInput(StartInput(QualiInput(FilmInput(input))))), H); // the start: revs only on the grid, launch clutch after lights out; PsInput: serving a live penalty (PenaltyServe.cs); PostInput: the cool-down lap's autopilot (PostRace.cs)
                 StartAfterStep();
                 double preVx = car.vx, preVy = car.vy; // Wall does not turn the car, so the body-frame change is the real one
                 if (!playground && idx >= 0 && PitRoadWall()) // the track's barriers, or the pit road's own on it (PitRoad.cs)

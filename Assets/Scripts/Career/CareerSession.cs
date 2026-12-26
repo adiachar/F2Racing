@@ -88,7 +88,121 @@ public partial class GameManager
             trainOn = true; trainLine = line; trainRuns = 0; coach.coachT = 0f;
             TrainPick(best);
         }
-        StartCoroutine(CareerTaskWatch(CareerMode.Now));
+        // the demo before he drives, or only the count (CareerDemo.Now.cs); the launch without its demo: its own lights
+        var e = CareerMode.Now;
+        bool watch = CareerDemo.Now.Wanted(e, CareerMode.Stars(CareerMode.NowChapter, CareerMode.NowEvent));
+        if (watch || e.kind != CareerKind.Launch) { CareerDemo.Now.Begin(e, watch ? CareerDemo.Watch : CareerDemo.Count); qHandOn = true; qCount = -1; }
+        else CareerDemo.Now.End();
+        StartCoroutine(CareerTaskWatch(e));
+    }
+
+    // ---------------------------------------------------------------- the demo and the count (CareerDemo.Now.cs)
+    // the autopilot is the qualifying hand-over's (QualiInput), so a race step has no line of this
+    void CareerDemoOff()
+    {
+        CareerDemo.Now.End(); qHandOn = false; qCount = -1; steerReset = true;
+        if (lineGo != null) lineGo.SetActive(showLine && !playground);
+        if (trainOn && trainState == 0) TrainPlace();
+    }
+
+    // the car onto the racing line at point i, at the autopilot's speed
+    void CareerDemoPlace(int i, double pace)
+    {
+        int N = track.N; i = ((i % N) + N) % N; int a = (i + N - 1) % N, b = (i + 1) % N;
+        var p = track.pts[i];
+        double hw = track.width / 2 - 1.2, lat = System.Math.Max(-hw, System.Math.Min(hw, line.off[i]));
+        car.x = p.x + p.nx * lat; car.y = p.y + p.ny * lat;
+        car.heading = System.Math.Atan2(line.y[b] - line.y[a], line.x[b] - line.x[a]);
+        double v = line.speed[i] * pace;
+        car.vx = v; car.vy = 0; car.r = 0; car.delta = 0; car.wR = double.NaN; car.throttle = 0; car.axLong = 0; car.gear = NetGear(car, (float)v);
+        acc = 0; SnapDrawn(); steerReset = true;
+        idx = prevIdx = -1; lineIdx = -1; lineT = double.NaN; lapStart = null; cut = false; offTime = wrongTime = 0;
+    }
+
+    // the point the autopilot needs `s` seconds from, to reach point `to`
+    int CareerDemoBack(int to, double s, double pace)
+    {
+        int N = track.N, i = ((to % N) + N) % N;
+        for (int k = 0; k < N && s > 0; k++) { i = (i + N - 1) % N; s -= track.ds / System.Math.Max(5.0, line.speed[i] * pace); }
+        return i;
+    }
+
+    static bool CareerDemoTap()
+    {
+        for (int i = 0, n = Input.touchCount; i < n; i++) if (Input.GetTouch(i).phase == TouchPhase.Began) return true;
+        return Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space);
+    }
+
+    System.Collections.IEnumerator CareerDemoRun(CareerEvent e)
+    {
+        int N = track.N, serial = startSerial; double ds = track.ds;
+        if (CareerDemo.Now.Phase == CareerDemo.Watch)
+        {
+            CareerDemo.Now.Shown(e);
+            int from = 0, len = 1; double hold = -1;
+            if (e.kind == CareerKind.Corner) { trainState = 0; from = trainStart; len = trainLen; }
+            else if (e.kind == CareerKind.CleanLaps)
+            {
+                // the first corner, from 300 m before its apex to 60 m past its exit
+                CornerCoach.Detect(track, line);
+                var c = CornerCoach.Corners[0];
+                from = ((c.apex - (int)(300 / ds)) % N + N) % N; len = ((c.exit - from) % N + N) % N + (int)(60 / ds);
+                CareerDemoPlace(from, CareerDemo.WatchPace);
+            }
+            if (e.kind != CareerKind.Launch && lineGo != null) lineGo.SetActive(true);   // the racing line on the road while he watches
+            double t0 = simTime; float seen = Time.unscaledTime;
+            while (true)
+            {
+                yield return null;
+                if (CareerMode.Now != e || sessionLoad != null || ui.page == MenuUI.Page.Loading || track == null || serial != startSerial) { CareerDemoOff(); yield break; }
+                if (ui.Showing || Paused) continue;
+                if (CareerDemo.Now.TakeSkip() || (Time.unscaledTime - seen > 0.8f && CareerDemoTap())) break;
+                if (e.kind == CareerKind.Launch)
+                {
+                    double t = raceTime - Countdown;
+                    if (hold < 0) { if (t >= 0) CareerDemo.Now.Value = t; if (car.vx * 3.6 >= 100) hold = simTime; }
+                    CareerDemo.Now.T = Mathf.Clamp01((float)(raceTime / (Countdown + 4)));
+                    if (hold >= 0 && simTime - hold > 1.2) break;
+                }
+                else
+                {
+                    int rel = idx < 0 ? 0 : ((idx - from) % N + N) % N; if (rel > N / 2) rel = 0;
+                    CareerDemo.Now.Value = simTime - t0; CareerDemo.Now.T = Mathf.Clamp01(rel / (float)len);
+                    if (rel >= len || simTime - t0 > 40) break;
+                }
+            }
+            if (lineGo != null) lineGo.SetActive(showLine && !playground);
+            if (e.kind == CareerKind.Launch) { CareerDemo.Now.End(); qHandOn = false; qCount = -1; ResetCar(); yield break; }   // his own lights now
+            CareerDemo.Now.Begin(e, CareerDemo.Count);
+        }
+        if (CareerDemo.Now.Phase != CareerDemo.Count) yield break;
+
+        // 3, 2, 1: the autopilot brings the car to where he takes over (the corner's start; 60 m before the line)
+        int go = e.kind == CareerKind.Corner ? trainStart : N - (int)(60 / ds);
+        if (e.kind == CareerKind.Corner) trainState = 0;
+        CareerDemoPlace(CareerDemoBack(go, CareerDemo.CountS, CareerDemo.CountPace), CareerDemo.CountPace);
+        double c0 = simTime;
+        while (true)
+        {
+            yield return null;
+            if (CareerMode.Now != e || sessionLoad != null || ui.page == MenuUI.Page.Loading || track == null || serial != startSerial) { CareerDemoOff(); yield break; }
+            if (ui.Showing || Paused) continue;
+            double t = simTime - c0, left = System.Math.Max(0, CareerDemo.CountS - t);
+            int n = Mathf.Clamp(Mathf.CeilToInt((float)left), 1, 3);
+            CareerDemo.Now.Number = n; CareerDemo.Now.Frac = Mathf.Clamp01((float)(1 - (left - (n - 1)))); CareerDemo.Now.T = Mathf.Clamp01((float)(t / CareerDemo.CountS));
+            if ((idx >= 0 && ((idx - go) % N + N) % N < N / 2) || t > CareerDemo.CountS + 1.5) break;
+        }
+        // GO: his car
+        qHandOn = false; steerReset = true; qCount = 0; CareerDemo.Now.Phase = CareerDemo.Go; CareerDemo.Now.T = 0;
+        cut = false; lastValid = true;
+        if (e.kind == CareerKind.Corner) { trainState = 1; trainT0 = simTime; trainMaxRel = 0; trainBad = false; }
+        double g0 = simTime;
+        while (simTime - g0 < CareerDemo.GoShow && CareerMode.Now == e && sessionLoad == null && serial == startSerial)
+        {
+            yield return null;
+            CareerDemo.Now.T = Mathf.Clamp01((float)((simTime - g0) / CareerDemo.GoShow));
+        }
+        CareerDemo.Now.End(); qCount = -1;
     }
 
     const int CareerCornerRuns = 3, CareerCleanLaps = 3;   // the corner: the best of three runs; clean laps: three laps, the longest clean series
@@ -96,10 +210,16 @@ public partial class GameManager
     System.Collections.IEnumerator CareerTaskWatch(CareerEvent e)
     {
         int serial = startSerial - 1, seen = 0, streak = 0; double res = double.NaN, perfect = 0, v0 = 0; string why = null;
-        if (e.kind == CareerKind.Corner)
+        if (e.kind != CareerKind.Launch)
         {
             yield return new WaitForSeconds(0.9f);          // the loading page dissolves over the car (SessionFade): the first run starts when he sees it
-            if (CareerMode.Now == e && trainOn && !ui.Showing) TrainPlace();
+            if (e.kind == CareerKind.Corner && CareerMode.Now == e && trainOn && !ui.Showing) TrainPlace();
+        }
+        if (CareerDemo.Now.Phase != CareerDemo.None)
+        {
+            if (CareerMode.Now != e || track == null || line == null) { CareerDemoOff(); yield break; }
+            var demo = CareerDemoRun(e);                    // the demo and the count before he drives (CareerDemo.Now.cs)
+            while (demo.MoveNext()) yield return demo.Current;
         }
         while (true)
         {

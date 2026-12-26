@@ -28,6 +28,7 @@ the cars' look: model, LODs, decals and liveries, reflections, mirrors, steering
 the career: season save, goals, story cards, difficulty, driver progression and rating
 
 - `Career.cs` (166) the career's goals (Season.cs keeps the save; Story.cs tells the story; SeasonUI.cs shows both).
+- `CareerDemo.cs` (46) the start of a career task: the phases (watch the autopilot do it, 3 2 1, go) and their values for the screens. The driving: CareerSession.cs (CareerDemoRun), on the qualifying hand-over's autopilot (Qualifying.cs QualiInput).
 - `CareerChapters.cs` career mode as data: seasons, chapters, events and their star targets (checked by Tools/CareerCheck).
 - `CareerMode.cs` career mode's rules and progress: stars, what is open, the running event and its result, the save. CareerSession.cs runs the events.
 - `Challenges.cs` daily (3) and weekly (3) challenges seeded by date, progress from MenuProfile.RecordRace, streak with one forgiven day, XP on claim (Menus lane; page: MenuChallenges.cs).
