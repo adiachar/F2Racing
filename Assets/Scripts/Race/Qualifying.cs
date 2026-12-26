@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using FormulaSim;
 using UnityEngine;
 using static HudDraw;
+using static HudPalette;
 
 public sealed class Qualifying
 {

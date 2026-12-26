@@ -12,7 +12,7 @@ expects is not there exactly once):
   3. in the nested classes that hold the GameManager as "g", g.S(2) and g.RR(...) become S(2) and RR(...);
   4. adds "using static HudDraw;" (and "using static HudPalette;" where a glass colour is named) to every file with a
      part of GameManager that calls a helper. No call site changes: S(4) still reads S(4).
-Proof and what the compiled code may differ in: Docs/refactor/step6a.md.
+Proof and what the compiled code may differ in: Docs/refactor/step6a-hud-helpers.md.
 """
 import os, re, sys
 

@@ -9,6 +9,7 @@
 // Nothing here touches the physics: it only reads the lap clock and the car model's drawn pose.
 using FormulaSim;
 using UnityEngine;
+using static HudPalette;
 
 public partial class GameManager
 {

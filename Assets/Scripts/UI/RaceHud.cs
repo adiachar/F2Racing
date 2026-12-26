@@ -30,18 +30,11 @@ using static HudPalette;
 public partial class GameManager
 {
     // ---------------------------------------------------------------- look (UiKit palette + HUD colours)
-    static readonly Color HudAccent = new Color(0.882f, 0.024f, 0f);           // #E10600 (UiKit.Accent)
-    static readonly Color HudPanel = new Color(0.045f, 0.05f, 0.068f, 0.84f), HudPanel2 = new Color(0.12f, 0.13f, 0.16f, 0.88f);
-    static readonly Color HudPurple = new Color(0.66f, 0.33f, 0.97f), HudGreen = new Color(0.13f, 0.77f, 0.37f), HudYellow = new Color(0.98f, 0.80f, 0.08f);
-    static readonly Color HudGrey = new Color(0.62f, 0.66f, 0.72f), HudBlue = new Color(0.25f, 0.55f, 1f), HudCyan = new Color(0f, 0.82f, 1f);
-    static readonly Color HudRed = new Color(1f, 0.26f, 0.22f), HudAmber = new Color(1f, 0.66f, 0.12f), HudFaint = new Color(0.42f, 0.45f, 0.51f);
     static readonly Color[] SectorCols = { new Color(0.35f, 0.35f, 0.4f), new Color(0.98f, 0.80f, 0.08f), new Color(0.13f, 0.77f, 0.37f), new Color(0.66f, 0.33f, 0.97f) };
     static readonly string[] SetLetter = { "S", "M", "H", "I", "W" };
     static readonly Color[] SetCol = { new Color(0.93f, 0.16f, 0.16f), new Color(1f, 0.82f, 0.1f), new Color(0.95f, 0.95f, 0.95f), new Color(0.2f, 0.78f, 0.25f), new Color(0.15f, 0.48f, 0.98f) };
     static readonly string[] SectorWords = { "SECTOR 1", "SECTOR 2", "SECTOR 3" };
-    static readonly Color MeLeft = new Color(0.882f, 0.024f, 0f, 0.85f), MeRight = new Color(0.882f, 0.024f, 0f, 0.18f);
     static readonly Color MateLeft = new Color(0.882f, 0.024f, 0f, 0.38f), MateRight = new Color(0.882f, 0.024f, 0f, 0.06f);
-    static readonly Color DimSeg = new Color(1f, 1f, 1f, 0.09f), Hair = new Color(1f, 1f, 1f, 0.07f);
 
     static Texture2D hudTri, icoGear, icoCam, icoBack;
 

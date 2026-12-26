@@ -1,0 +1,18 @@
+# structure step 6 (a2): the race HUD's shared colours, from GameManager (UI/RaceHud.cs) to HudPalette
+# (Tools/CompileCheck ildiff --moves --helpers <this file>; BEFORE is the tree after step 6a)
+GameManager::HudAccent -> HudPalette
+GameManager::HudPanel -> HudPalette
+GameManager::HudPanel2 -> HudPalette
+GameManager::HudPurple -> HudPalette
+GameManager::HudGreen -> HudPalette
+GameManager::HudYellow -> HudPalette
+GameManager::HudGrey -> HudPalette
+GameManager::HudBlue -> HudPalette
+GameManager::HudCyan -> HudPalette
+GameManager::HudRed -> HudPalette
+GameManager::HudAmber -> HudPalette
+GameManager::HudFaint -> HudPalette
+GameManager::MeLeft -> HudPalette
+GameManager::MeRight -> HudPalette
+GameManager::DimSeg -> HudPalette
+GameManager::Hair -> HudPalette

@@ -236,7 +236,7 @@ every screen: UiKit, menus, settings, career pages, race HUD and maps
 - `MpMenu.cs` (55) the seam between the menus and the Multiplayer lane (Assets/Scripts/Online). The menus call only these; they
 - `HudEditor.cs` (180) Settings > Controls > Customize HUD: the player moves and resizes the touch controls and the dash (Lay / LayPush, save key hudLayout) on the paused race
 - `HudDraw.cs` (50) the small drawing helpers every part of the race HUD uses: layout units `S`, text `T` / `TF`, `Glass`, `Panel`, `Disc`, `RR`, `Para`, `Fade`, `Tex`. A static class with no fields (keep it so: no set-up check on a call). Use it with `using static HudDraw;` (structure step 6a, Dec 26: they were private members of GameManager)
-- `HudPalette.cs` (9) the race HUD's colours that more than one class draws with (the glass gradient and its hairline). `using static HudPalette;`
+- `HudPalette.cs` (17) the race HUD's colours that more than one class draws with: the glass gradient and its hairline, and the palette (`HudAccent`, `HudGrey`, `HudGreen`, `HudAmber` ..., `MeLeft` / `MeRight`, `DimSeg`, `Hair`; structure step 6a2, they were GameManager's in RaceHud.cs). `using static HudPalette;`
 - `RaceHud.cs` (1285) the in-race HUD, in the style of the 2025/26 F1 TV graphics and a modern onboard dash. Another part of
 - `Radar.cs` (312) the HUD maps: the proximity radar (middle of the screen, only while a car is near) and the full-circuit map under the race card
 - `SeasonUI.cs` (866) the career pages and the qualifying results, drawn with IMGUI through MenuUI in the "Paper" look
