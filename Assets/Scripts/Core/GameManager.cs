@@ -1659,7 +1659,7 @@ public partial class GameManager : MonoBehaviour
         float speed = (float)System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
 
         LayPush(LayButtons, ButtonsBox0); DrawTopButtons(); LayPop(); // moved / sized by the player's layout (HudEditor.cs)
-        if (!menuOpen && !playground && (surface == 2 || hitT > 0))
+        if (!menuOpen && !playground && (surface == 2 || hitT > 0) && !qHandOn) // (not while an autopilot drives: the flying start, a career demo)
         {
             var bt = new Rect(Mathf.Round(Screen.width * 0.5f - S(72)), Screen.height * 0.5f, S(144), S(32));
             if (PillBtn(bt, "BACK ON TRACK", icoBack, HudCyan, false, 8.5f)) Recover();

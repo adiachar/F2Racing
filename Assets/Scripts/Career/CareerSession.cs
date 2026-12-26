@@ -224,6 +224,7 @@ public partial class GameManager
         CareerDemoHandBack();
         qHandOn = false; steerReset = true; qCount = 0; CareerDemo.Now.Phase = CareerDemo.Go; CareerDemo.Now.T = 0;
         cut = false; lastValid = true;
+        pLap = 0; lapNo = 1; lapStart = null; prevIdx = -1; lineIdx = -1; lineT = double.NaN;   // the demo's own line crossings are no laps of his
         if (e.kind == CareerKind.Corner) { trainState = 1; trainT0 = simTime; trainMaxRel = 0; trainBad = false; }
         double g0 = simTime;
         while (simTime - g0 < CareerDemo.GoShow && CareerMode.Now == e && sessionLoad == null && serial == startSerial)
