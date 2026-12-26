@@ -220,7 +220,7 @@ every screen: UiKit, menus, settings, career pages, race HUD and maps
 - `MenuDriver.cs` (389) the Driver page of the front end (MenuUI), and the player's profile (MenuProfile).
 - `MenuHelmet.cs` (135) the Helmet page of the Driver section (MenuUI, Page.Helmet): Auto / Classic / Team / Design, swatches for the colours, a Visor stepper (PlayerHelmet.cs).
 - `EarthHome.cs` the Home page in the Earth look (Adi, Dec 25): the Earth as one shader quad (`Resources/Ui/Earth.shader`, `EarthDay`, `EarthFx`), the next thing to do, the dock, the one coloured block; loaded on Home, released before a session
-- `CareerBrief.cs` what a career task asks, drawn while the autopilot shows it first (reads CareerDemo; nothing outside that demo)
+- `CareerBrief.cs` the hint of a career task's pause, drawn on the real control (reads CareerDemo; nothing outside such a pause)
 - `CareerScreens.cs` the career's chapter page in the Earth look: the chapter, its events as plates, the result just driven (reads `Career/CareerMode.cs`)
 - `MenuPlates.cs` the Driver page's plates in the Earth look (rating with its badge, section with its icon)
 - `MenuHome.cs` (128) the Home page of the front end (MenuUI, Page.Start) in the "Paper" look (UiKit.cs), over the 3D studio
