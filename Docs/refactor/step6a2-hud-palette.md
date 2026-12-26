@@ -37,7 +37,20 @@ keys (157), structure lock (GameManager fields 950 -> 934), physics lock, calibr
 Re-run on a clean copy of that main, the two scripts give exactly this tree; both proofs hold on it, and the tool
 caught the ten planted changes again (seven for step 6a, three for this step).
 
-## Measured in the built app
-Not yet: this step gets its own test build, read the same way as step 6a's (low-end numbers, pictures, the size and
-the instructions of the Android code against the step 6a build). Until that is written here, the step is proven only
-as far as the compiled C# code goes.
+## Measured in the built app (test build 1750 = main 1e283245 + step 6a + this, against main's build 1743 of 1e283245)
+- Every job green: Android, web, the log search, both smoke races, the low-end check.
+- Low-end check, all five screens: draws, set-pass, texture and mesh memory identical to main (race + HUD 219.67 draws,
+  137.33 set-pass, 83.7 MB textures, 55.0 MB meshes).
+- Pictures (chase and cockpit at 300 m and 2,500 m, HUD on, so the colours are in them): against main they differ in
+  fewer pixels than two runs of main differ from each other (0 / 46 / 3,653 / 1,104 pixels against 81 / 65 / 6,315 /
+  4,545); the first is pixel-identical.
+- Web code (wasm, unpacked): 27,398,373 -> 27,344,517 bytes, 53,856 smaller.
+- Android code (`libil2cpp.so`, section `il2cpp`): 12,606,744 -> 12,608,388 bytes, +1,644 (+411 instructions of
+  3,151,686, +0.013 %), for both steps together. Step 6a alone was +2,024 on its base, so this step did not add: by
+  kind of instruction, both steps together are `mov` +943 (the cleared register of a call into another class, step
+  6a), `ldr` -1,013, `ldp` +203, `add` +456, `cbnz` -61, `bl` -34. So about 800 fewer reads from memory stand in the
+  code than in main's. Step 6a alone had 170 fewer `ldr` on its base, so most of them came with this step (the two
+  builds have different bases, so this is a reading, not a subtraction).
+- Not a measure: the APK (-1,529 bytes) and the web zip (-16,073). The packed assets (`data.unity3d`) come out a
+  few KB different in size on every cloud build of the same assets (+2,614 between builds 1737 and 1746, -22,223
+  between 1743 and 1750), which is more than the code changes. Compare the code sections, not the package.

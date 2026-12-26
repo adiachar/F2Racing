@@ -33,7 +33,7 @@ but gone from the code. New key: add a row. Removed on purpose: delete the row.
 | `chWpool` | Int | Challenges.cs |
 | `class` | Int | GameManager.cs |
 | `classBeforeCareer` | Int | CareerSession.cs |
-| `coach` | Int | GameManagerCoach.cs |
+| `coach` | Int | CoachCard.cs |
 | `commentaryMode` | Int | Commentary.cs |
 | `chDay` | Int | Challenges.cs |
 | `chDp` | Int | Challenges.cs |
