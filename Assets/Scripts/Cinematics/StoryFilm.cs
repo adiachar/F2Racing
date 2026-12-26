@@ -64,6 +64,7 @@
 using System.Collections.Generic;
 using FormulaSim;
 using UnityEngine;
+using static HudDraw;
 
 // the setting and the hand-over between the career page (SeasonUI) and the film (GameManager.StoryFilm)
 public static class StoryFilms

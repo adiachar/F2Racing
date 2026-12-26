@@ -20,6 +20,7 @@
 // No per-frame garbage: every string is made when the session starts (the start card's when it opens).
 using FormulaSim;
 using UnityEngine;
+using static HudDraw;
 
 public partial class GameManager
 {

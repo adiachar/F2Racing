@@ -10,6 +10,7 @@
 using F2Online;
 using FormulaSim;
 using UnityEngine;
+using static HudDraw;
 
 public partial class GameManager
 {

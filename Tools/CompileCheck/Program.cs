@@ -2,8 +2,9 @@
 //   dotnet run -c Release                                   full compile of ../../Assets/Scripts (Android and WebGL defines)
 //   dotnet run -c Release -- compile <Scripts dir>
 //   dotnet run -c Release -- asm <Scripts dir> <folder> [name]   can the folder be an assembly of its own (structure step 7)
-//   dotnet run -c Release -- ildiff <before Scripts> <after Scripts> [dumpDir] [--moves]   compiled code of two trees, method by method
-//                                                           (--moves: for a step that moves code between files, see "Move mode" below)
+//   dotnet run -c Release -- ildiff <before Scripts> <after Scripts> [dumpDir] [--moves] [--helpers <plan>]   compiled code of two trees, method by method
+//                                                           (--moves: for a step that moves code between files, see "Move mode" below;
+//                                                            --helpers: for a step that moves helper methods into a static class, see "Helper mode")
 //   dotnet run -c Release -- deps <Scripts dir>             which type uses which (tab separated)
 //   dotnet run -c Release -- modules <Scripts dir>          the same per folder of Assets/Scripts, with the loops in it
 //   dotnet run -c Release -- structure <Scripts dir> [lock] [--tighten | --relock]   the structure lock (Tools/Guards/structure_lock.sh, Docs/STRUCTURE.md)
@@ -34,12 +35,15 @@ List<MetadataReference> Refs(string _)
 }
 
 // one or more assemblies: asm map = name -> (dirs, deps). Default: one Assembly-CSharp of everything.
+// Release is what the game ships (Unity compiles player scripts with optimisations on). ildiff --helpers also compares at
+// Debug, where the compiler keeps every local of the source and reorders nothing.
+OptimizationLevel Opt = OptimizationLevel.Release;
 (byte[] dll, List<Diagnostic> errs, CSharpCompilation comp) Compile(string dir, string[] defines, List<MetadataReference> refs, IEnumerable<string> files = null, string name = "Assembly-CSharp")
 {
     var po = new CSharpParseOptions(LanguageVersion.CSharp9, preprocessorSymbols: defines);
     files ??= Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories).Where(f => !f.Replace('\\', '/').Contains("/Editor/"));
     var ts = files.OrderBy(f => f, StringComparer.Ordinal).Select(f => CSharpSyntaxTree.ParseText(File.ReadAllText(f), po, Path.GetRelativePath(dir, f))).ToList();
-    var c = CSharpCompilation.Create(name, ts, refs, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true, deterministic: true, optimizationLevel: OptimizationLevel.Release));
+    var c = CSharpCompilation.Create(name, ts, refs, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true, deterministic: true, optimizationLevel: Opt));
     var ms = new MemoryStream();
     var r = c.Emit(ms);
     return (r.Success ? ms.ToArray() : null, r.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToList(), c);
@@ -102,9 +106,112 @@ string NM(MethodReference m)
 {
     string gen = m is GenericInstanceMethod gim ? "<" + string.Join(",", gim.GenericArguments.Select(NT)) + ">" : "";
     var el = m is GenericInstanceMethod g2 ? g2.ElementMethod : m;
-    return NT(el.ReturnType) + " " + NT(m.DeclaringType) + "::" + NormName(m.Name, m.DeclaringType) + gen + "(" + string.Join(",", el.Parameters.Select(p => NT(p.ParameterType))) + ")";
+    return NT(el.ReturnType) + " " + (MovedTo(m.DeclaringType, m.Name) ?? NT(m.DeclaringType)) + "::" + NormName(m.Name, m.DeclaringType) + gen + "(" + string.Join(",", el.Parameters.Select(p => NT(p.ParameterType))) + ")";
 }
-string NF(FieldReference f) => NT(f.FieldType) + " " + NT(f.DeclaringType) + "::" + NormName(f.Name, f.DeclaringType);
+string NF(FieldReference f) => NT(f.FieldType) + " " + (MovedTo(f.DeclaringType, f.Name) ?? NT(f.DeclaringType)) + "::" + NormName(f.Name, f.DeclaringType);
+// Helper mode (ildiff ... --helpers <plan>), for a step that moves helper methods and constant fields of one class into
+// another class, where an instance method that never used "this" becomes static (structure step 6a: GameManager's HUD
+// helpers into HudDraw). The plan names the members: "GameManager::S -> HudDraw". The BEFORE tree is then printed the
+// way the AFTER tree must look if nothing else changed:
+//   - a moved member prints under its new class, as internal (and static);
+//   - at every call of a moved instance method, the instructions that loaded the object it was called on are left out
+//     (found by following the evaluation stack, so it is the load that belonged to THAT call). They must be a plain
+//     "this", or "this.<field>" of a nested class that held the object; anything else fails;
+//   - inside a moved instance method "this" must not be used, and the arguments are named by their place in the list;
+//   - the static initialisers of the moved fields leave the old class's .cctor and make the new class's .cctor.
+// Everything else must still match exactly. maxstack (the compiler's own count of stack slots) is not compared, since a
+// call that no longer loads the object needs one slot less; the "init locals" flag is not compared for a body without
+// locals (it does nothing there, and a body that shrinks under 64 bytes gets a header that has no such flag).
+// The compare runs twice. Without optimisation the compiler keeps every local of the source and reorders nothing: that
+// run must match exactly, and it is the proof that the two trees are the same program. With optimisation (what ships) a
+// few methods may differ, because a value used again can now stay on the evaluation stack where the loaded object was
+// in the way before; those are held to the rule in TempsOnly (below, in the driver) and listed.
+Dictionary<string, string> HelperPlan = null; bool HelperBefore = false; int HelperThis = 0, HelperThrough = 0, HelperCalls = 0;
+List<string> HelperNotes = new List<string>();
+string MovedTo(TypeReference owner, string name) => HelperPlan != null && HelperBefore && owner != null && HelperPlan.TryGetValue(owner.FullName + "::" + name, out var to) ? to : null;
+int Pops(Instruction ins, MethodDefinition m, int depth)
+{
+    switch (ins.OpCode.Code)
+    {
+        case Code.Call: case Code.Callvirt: { var mr = (MethodReference)ins.Operand; return mr.Parameters.Count + (mr.HasThis && !mr.ExplicitThis ? 1 : 0); }
+        case Code.Newobj: return ((MethodReference)ins.Operand).Parameters.Count;
+        case Code.Calli: { var cs = (CallSite)ins.Operand; return cs.Parameters.Count + 1 + (cs.HasThis && !cs.ExplicitThis ? 1 : 0); }
+        case Code.Ret: return m.ReturnType.FullName == "System.Void" ? 0 : 1;
+    }
+    switch (ins.OpCode.StackBehaviourPop)
+    {
+        case StackBehaviour.Pop0: return 0;
+        case StackBehaviour.Pop1: case StackBehaviour.Popi: case StackBehaviour.Popref: return 1;
+        case StackBehaviour.Pop1_pop1: case StackBehaviour.Popi_pop1: case StackBehaviour.Popi_popi: case StackBehaviour.Popi_popi8: case StackBehaviour.Popi_popr4:
+        case StackBehaviour.Popi_popr8: case StackBehaviour.Popref_pop1: case StackBehaviour.Popref_popi: return 2;
+        case StackBehaviour.Popi_popi_popi: case StackBehaviour.Popref_popi_popi: case StackBehaviour.Popref_popi_popi8: case StackBehaviour.Popref_popi_popr4:
+        case StackBehaviour.Popref_popi_popr8: case StackBehaviour.Popref_popi_popref: return 3;
+        case StackBehaviour.PopAll: return depth;
+    }
+    throw new Exception("stack: pop of " + ins.OpCode.Name);
+}
+int Pushes(Instruction ins)
+{
+    switch (ins.OpCode.Code)
+    {
+        case Code.Call: case Code.Callvirt: return ((MethodReference)ins.Operand).ReturnType.FullName == "System.Void" ? 0 : 1;
+        case Code.Calli: return ((CallSite)ins.Operand).ReturnType.FullName == "System.Void" ? 0 : 1;
+        case Code.Newobj: return 1;
+    }
+    switch (ins.OpCode.StackBehaviourPush)
+    {
+        case StackBehaviour.Push0: return 0;
+        case StackBehaviour.Push1: case StackBehaviour.Pushi: case StackBehaviour.Pushi8: case StackBehaviour.Pushr4: case StackBehaviour.Pushr8: case StackBehaviour.Pushref: return 1;
+        case StackBehaviour.Push1_push1: return 2;
+    }
+    throw new Exception("stack: push of " + ins.OpCode.Name);
+}
+// the depth of the evaluation stack before every instruction (the same on every path that reaches it: the CLI's rule)
+Dictionary<Instruction, int> Depths(MethodDefinition m)
+{
+    var d = new Dictionary<Instruction, int>(); var work = new Stack<(Instruction, int)>();
+    void Reach(Instruction i, int depth)
+    {
+        if (i == null) return;
+        if (d.TryGetValue(i, out int old)) { if (old != depth) throw new Exception("stack: two depths at @" + i.Offset + " in " + m.FullName); return; }
+        d[i] = depth; work.Push((i, depth));
+    }
+    Reach(m.Body.Instructions[0], 0);
+    foreach (var h in m.Body.ExceptionHandlers)
+    {
+        Reach(h.TryStart, 0);
+        Reach(h.HandlerStart, h.HandlerType == ExceptionHandlerType.Catch || h.HandlerType == ExceptionHandlerType.Filter ? 1 : 0);
+        if (h.FilterStart != null) Reach(h.FilterStart, 1);
+    }
+    while (work.Count > 0)
+    {
+        var (i, depth) = work.Pop();
+        int after = depth - Pops(i, m, depth) + Pushes(i);
+        if (after < 0) throw new Exception("stack: below zero at @" + i.Offset + " in " + m.FullName);
+        switch (i.OpCode.FlowControl)
+        {
+            case FlowControl.Branch: Reach((Instruction)i.Operand, i.OpCode.Code == Code.Leave || i.OpCode.Code == Code.Leave_S ? 0 : after); break;
+            case FlowControl.Cond_Branch:
+                if (i.Operand is Instruction[] sw) foreach (var t in sw) Reach(t, after); else Reach((Instruction)i.Operand, after);
+                Reach(i.Next, after); break;
+            case FlowControl.Return: case FlowControl.Throw: break;
+            default: Reach(i.Next, after); break;
+        }
+    }
+    return d;
+}
+// the instructions that computed the value sitting "below" places under the top of the stack just before "at"
+// (below = 0: the value on top): from the instruction that pushed it to the last one that still touched it
+List<Instruction> Producer(MethodDefinition m, Dictionary<Instruction, int> d, Instruction at, int below)
+{
+    int p = d[at] - 1 - below;   // the slot the value sits in
+    var list = m.Body.Instructions; int c = list.IndexOf(at), i = c - 1;
+    while (i >= 0 && !(d.TryGetValue(list[i], out int di) && di == p)) i--;
+    if (i < 0) throw new Exception("stack: no producer for @" + at.Offset + " in " + m.FullName);
+    int e = i;
+    for (int t = i; t < c; t++) if (d.TryGetValue(list[t], out int dt) && dt - Pops(list[t], m, dt) <= p) e = t;
+    return list.Skip(i).Take(e - i + 1).ToList();
+}
 // Move mode (ildiff ... --moves), for a step that moves code between files. Moving a method changes two things that are not
 // its code: (1) the source line the compiler passes to a [CallerLineNumber] parameter (WorldBuilder.LoadMark, a line in the
 // loading log), and with a smaller or bigger number the byte size of that instruction, so every offset after it; (2) the
@@ -143,9 +250,12 @@ string CA(Mono.Collections.Generic.Collection<CustomAttribute> cas) => cas.Count
         string.Join("", a.Fields.Select(f => " " + f.Name + "=" + Op(f.Argument.Value))) + string.Join("", a.Properties.Select(f => " " + f.Name + "=" + Op(f.Argument.Value))))) + "]";
 
 // canonical text per type (offsets kept: same IL gives same offsets)
-SortedDictionary<string, string> Dump(byte[] dll, List<string> typeOrder, Dictionary<string, string[]> ord)
+SortedDictionary<string, string> Dump(byte[] dll, List<string> typeOrder, Dictionary<string, string[]> ord, SortedDictionary<string, string> afterDump = null)
 {
     Ord = ord;
+    bool helper = HelperPlan != null; HelperBefore = helper && afterDump != null;
+    var movedFields = new Dictionary<string, List<string>>(); var movedMethods = new Dictionary<string, List<(string n, string text)>>();
+    var movedInit = new Dictionary<string, List<Instruction>>(); string cctorHead = null;
     var res = new SortedDictionary<string, string>(StringComparer.Ordinal);
     var asm = AssemblyDefinition.ReadAssembly(new MemoryStream(dll), new ReaderParameters { AssemblyResolver = Resolver });
     IEnumerable<TypeDefinition> All(IEnumerable<TypeDefinition> ts) => ts.SelectMany(t => new[] { t }.Concat(All(t.NestedTypes)));
@@ -157,29 +267,123 @@ SortedDictionary<string, string> Dump(byte[] dll, List<string> typeOrder, Dictio
         sb.Append("type ").Append(tn).Append(' ').Append(t.Attributes).Append(" : ").Append(NT(t.BaseType))
           .Append(" {").Append(string.Join(",", t.Interfaces.Select(i => NT(i.InterfaceType)))).Append('}').Append(CA(t.CustomAttributes)).Append('\n');
         foreach (var f in Moves && t.Name == "<>c" ? t.Fields.OrderBy(f => NormName(f.Name, t), StringComparer.Ordinal) : (IEnumerable<FieldDefinition>)t.Fields) // declaration order kept: it is the field layout
-            sb.Append("  field ").Append(NT(f.FieldType)).Append(' ').Append(NormName(f.Name, t)).Append(' ').Append(f.Attributes)
-              .Append(f.HasConstant ? " = " + Op(f.Constant) : "").Append(f.InitialValue is { Length: > 0 } iv ? " init " + Convert.ToBase64String(iv) : "").Append(CA(f.CustomAttributes)).Append('\n');
+        {
+            string fto = MovedTo(t, f.Name); var fa = f.Attributes;
+            if (fto != null)
+            {
+                if (!f.IsStatic || !f.IsInitOnly) throw new Exception("helper mode: a moved field must be static readonly: " + f.FullName);
+                fa = (fa & ~Mono.Cecil.FieldAttributes.FieldAccessMask) | Mono.Cecil.FieldAttributes.Assembly;
+            }
+            string ft = "  field " + NT(f.FieldType) + ' ' + NormName(f.Name, t) + ' ' + fa
+              + (f.HasConstant ? " = " + Op(f.Constant) : "") + (f.InitialValue is { Length: > 0 } iv ? " init " + Convert.ToBase64String(iv) : "") + CA(f.CustomAttributes) + '\n';
+            if (fto != null) { if (!movedFields.ContainsKey(fto)) movedFields[fto] = new List<string>(); movedFields[fto].Add(ft); } else sb.Append(ft);
+        }
         foreach (var p in t.Properties.OrderBy(p => p.FullName, StringComparer.Ordinal)) sb.Append("  prop ").Append(NT(p.PropertyType) + " " + p.Name).Append(CA(p.CustomAttributes)).Append('\n');
         foreach (var e in t.Events.OrderBy(p => p.FullName, StringComparer.Ordinal)) sb.Append("  event ").Append(e.FullName).Append('\n');
+        var sbType = sb;
         foreach (var m in t.Methods.Select(m => (m, n: NM(m))).OrderBy(x => x.n, StringComparer.Ordinal).Select(x => x.m))
         {
-            sb.Append("  method ").Append(NM(m)).Append(' ').Append(m.Attributes).Append(' ').Append(m.ImplAttributes).Append(CA(m.CustomAttributes));
+            string mto = MovedTo(t, m.Name); var ma = m.Attributes; bool wasInstance = mto != null && !m.IsStatic;
+            if (mto != null)
+            {
+                if (t.Methods.Count(x => x.Name == m.Name) != 1 || m.IsVirtual || m.HasGenericParameters) throw new Exception("helper mode: a moved method must be one plain method of its name: " + m.FullName);
+                ma = (ma & ~Mono.Cecil.MethodAttributes.MemberAccessMask) | Mono.Cecil.MethodAttributes.Assembly | Mono.Cecil.MethodAttributes.Static;
+                HelperNotes.Add((wasInstance ? "instance -> static " : "static, moved   ") + NM(m));
+            }
+            sb = mto != null ? new StringBuilder() : sbType;
+            sb.Append("  method ").Append(NM(m)).Append(' ').Append(ma).Append(' ').Append(m.ImplAttributes).Append(CA(m.CustomAttributes));
             foreach (var p in m.Parameters) if (p.HasConstant || p.HasCustomAttributes) sb.Append(" p" + p.Index + (p.HasConstant ? "=" + Op(p.Constant) : "") + CA(p.CustomAttributes));
             sb.Append('\n');
-            if (!m.HasBody) continue;
+            if (!m.HasBody) { if (mto != null) throw new Exception("helper mode: no body: " + m.FullName); continue; }
             var b = m.Body;
-            sb.Append("    maxstack ").Append(b.MaxStackSize).Append(" init ").Append(b.InitLocals).Append(" locals ").Append(string.Join(",", b.Variables.Select(v => NT(v.VariableType)))).Append('\n');
-            if (Moves) { InsIndex = new Dictionary<Instruction, int>(); foreach (var ins in b.Instructions) InsIndex[ins] = InsIndex.Count; }
+            sb.Append(helper ? "    init " : "    maxstack " + b.MaxStackSize + " init ").Append(helper && b.Variables.Count == 0 && !b.Instructions.Any(x => x.OpCode.Code == Code.Localloc) ? "-" : b.InitLocals.ToString()).Append(" locals ").Append(string.Join(",", b.Variables.Select(v => NT(v.VariableType)))).Append('\n');
+            // helper mode, BEFORE side: what this body no longer does once the helpers have moved
+            var skip = new HashSet<Instruction>(); var callNow = new HashSet<Instruction>();
+            if (HelperBefore)
+            {
+                Dictionary<Instruction, int> dep = null;
+                foreach (var ins in b.Instructions)
+                {
+                    if (ins.Operand is MethodReference mr && MovedTo(mr.DeclaringType, mr.Name) != null)
+                    {
+                        if (ins.OpCode.Code != Code.Call && ins.OpCode.Code != Code.Callvirt) throw new Exception("helper mode: a moved method is used other than by a call (" + ins.OpCode.Name + ") in " + m.FullName);
+                        HelperCalls++;
+                        if (!mr.HasThis) continue;
+                        dep ??= Depths(m);
+                        var recv = Producer(m, dep, ins, mr.Parameters.Count);
+                        bool isThis = recv.Count == 1 && recv[0].OpCode.Code == Code.Ldarg_0 && m.HasThis;
+                        bool through = recv.Count == 2 && recv[0].OpCode.Code == Code.Ldarg_0 && m.HasThis && recv[1].OpCode.Code == Code.Ldfld
+                            && ((FieldReference)recv[1].Operand).FieldType.FullName == mr.DeclaringType.FullName && ((FieldReference)recv[1].Operand).Resolve().IsInitOnly;
+                        if (!isThis && !through) throw new Exception("helper mode: " + NM(mr) + " is called on something that is not this or a readonly field of this, in " + m.FullName + ": " + string.Join(" ; ", recv.Select(x => x.OpCode.Name + " " + Op(x.Operand))));
+                        if (recv.Any(x => skip.Contains(x))) throw new Exception("helper mode: one load serves two calls in " + m.FullName);
+                        foreach (var x in recv) skip.Add(x);
+                        callNow.Add(ins);
+                        if (isThis) HelperThis++; else { HelperThrough++; HelperNotes.Add("called through " + NF((FieldReference)recv[1].Operand) + " (its null check is gone): " + NM(mr) + " in " + NM(m)); }
+                    }
+                    else if (ins.OpCode.Code == Code.Stsfld && ins.Operand is FieldReference fr && MovedTo(fr.DeclaringType, fr.Name) is string dest)
+                    {
+                        if (m.Name != ".cctor") throw new Exception("helper mode: a moved field is written outside a static constructor: " + m.FullName);
+                        dep ??= Depths(m);
+                        var val = Producer(m, dep, ins, 0); val.Add(ins);
+                        if (val.Any(x => x.Operand is Instruction || x.Operand is VariableDefinition || x.OpCode.Name.StartsWith("ldloc") || x.OpCode.Name.StartsWith("stloc") || x.OpCode.Name.StartsWith("ldarg")))
+                            throw new Exception("helper mode: the initialiser of " + NF(fr) + " is not a plain constant expression");
+                        foreach (var x in val) skip.Add(x);
+                        if (!movedInit.ContainsKey(dest)) movedInit[dest] = new List<Instruction>();
+                        movedInit[dest].AddRange(val);
+                        cctorHead = "  method System.Void {0}::.cctor() " + m.Attributes + ' ' + m.ImplAttributes + '\n';
+                    }
+                    else if (ins.Operand is FieldReference fr2 && MovedTo(fr2.DeclaringType, fr2.Name) != null && ins.OpCode.Code != Code.Ldsfld)
+                        throw new Exception("helper mode: a moved field is used other than by a read (" + ins.OpCode.Name + ") in " + m.FullName);
+                }
+            }
+            if (Moves || helper)
+            {
+                // an instruction is named by its place among the ones that stay; a jump to one that is left out lands on the next that stays
+                InsIndex = new Dictionary<Instruction, int>(); int n = 0;
+                foreach (var ins in b.Instructions) if (!skip.Contains(ins)) InsIndex[ins] = n++;
+                for (int q = b.Instructions.Count - 1, next = n; q >= 0; q--) { var ins = b.Instructions[q]; if (skip.Contains(ins)) InsIndex[ins] = next; else next = InsIndex[ins]; }
+            }
             foreach (var ins in b.Instructions)
             {
+                if (skip.Contains(ins)) continue;
                 if (Moves && IsCallerLine(ins)) { CallerLines++; sb.Append("    @").Append(InsIndex[ins]).Append(" ldc.i4 <caller line>\n"); continue; }
-                string opn = Moves && ins.OpCode.OperandType == OperandType.ShortInlineBrTarget ? ins.OpCode.Name.Substring(0, ins.OpCode.Name.Length - 2) : ins.OpCode.Name;
-                sb.Append("    @").Append(Moves ? InsIndex[ins] : ins.Offset).Append(' ').Append(opn).Append(' ').Append(Op(ins.Operand)).Append('\n');
+                string opn = (Moves || helper) && ins.OpCode.OperandType == OperandType.ShortInlineBrTarget ? ins.OpCode.Name.Substring(0, ins.OpCode.Name.Length - 2) : ins.OpCode.Name;
+                string opd = Op(ins.Operand);
+                if (helper)
+                {
+                    // arguments by their place in the parameter list, so an instance method and its static twin read the same
+                    int slot = ins.OpCode.Code switch { Code.Ldarg_0 => 0, Code.Ldarg_1 => 1, Code.Ldarg_2 => 2, Code.Ldarg_3 => 3, _ => -1 };
+                    if (slot >= 0) { opn = "ldarg"; opd = m.HasThis ? (slot == 0 ? "this" : "A" + (slot - 1)) : "A" + slot; }
+                    else if (ins.Operand is ParameterDefinition pd) { opn = opn.EndsWith(".s") ? opn.Substring(0, opn.Length - 2) : opn; opd = pd.Index < 0 ? "this" : "A" + pd.Index; }
+                    if (wasInstance && opd == "this") throw new Exception("helper mode: " + m.FullName + " uses this, it cannot become static");
+                    if (callNow.Contains(ins)) opn = "call";
+                }
+                sb.Append("    @").Append(Moves || helper ? InsIndex[ins] : ins.Offset).Append(' ').Append(opn).Append(' ').Append(opd).Append('\n');
             }
             foreach (var h in b.ExceptionHandlers) sb.Append("    eh ").Append(h.HandlerType).Append(' ').Append(Op(h.TryStart)).Append(' ').Append(Op(h.TryEnd)).Append(' ').Append(Op(h.HandlerStart)).Append(' ').Append(Op(h.HandlerEnd)).Append(' ').Append(Op(h.FilterStart)).Append(' ').Append(NT(h.CatchType)).Append('\n');
+            if (mto != null) { if (!movedMethods.ContainsKey(mto)) movedMethods[mto] = new List<(string, string)>(); movedMethods[mto].Add((NM(m), sb.ToString())); sb = sbType; }
         }
-        res[tn] = sb.ToString();
+        res[tn] = sbType.ToString();
     }
+    // helper mode, BEFORE side: the classes the moved members now make up
+    foreach (var dest in movedFields.Keys.Concat(movedMethods.Keys).Concat(movedInit.Keys).Distinct().ToList())
+    {
+        if (res.ContainsKey(dest)) throw new Exception("helper mode: " + dest + " is already a class of the BEFORE tree (moving into an existing class is not supported)");
+        var sb = new StringBuilder();
+        sb.Append(afterDump.TryGetValue(dest, out var at) ? at.Substring(0, at.IndexOf('\n') + 1) : "type " + dest + " (not in the AFTER tree)\n");
+        if (movedFields.TryGetValue(dest, out var fs)) foreach (var f in fs) sb.Append(f);
+        var ms = movedMethods.TryGetValue(dest, out var mm) ? new List<(string n, string text)>(mm) : new List<(string n, string text)>();
+        if (movedInit.TryGetValue(dest, out var init))
+        {
+            var cb = new StringBuilder(string.Format(cctorHead, dest)).Append("    init - locals \n"); int n = 0;
+            foreach (var ins in init) cb.Append("    @").Append(n++).Append(' ').Append(ins.OpCode.Name).Append(' ').Append(Op(ins.Operand)).Append('\n');
+            cb.Append("    @").Append(n).Append(" ret \n");
+            ms.Add(("System.Void " + dest + "::.cctor()", cb.ToString()));
+        }
+        foreach (var x in ms.OrderBy(x => x.n, StringComparer.Ordinal)) sb.Append(x.text);
+        res[dest] = sb.ToString(); typeOrder?.Add(dest);
+    }
+    HelperBefore = false;
     return res;
 }
 
@@ -221,35 +425,116 @@ if (mode == "ildiff")
 {
     var refs = Refs(refDir); int diffs = 0;
     Moves = args.Contains("--moves");
+    int hi = Array.IndexOf(args, "--helpers");
+    if (hi >= 0)
+    {
+        HelperPlan = new Dictionary<string, string>();
+        foreach (var raw in File.ReadAllLines(args[hi + 1]))
+        {
+            var l = raw.Split('#')[0].Trim(); if (l.Length == 0) continue;
+            var pp = l.Split(new[] { "->" }, StringSplitOptions.None);
+            if (pp.Length != 2 || !pp[0].Contains("::")) { Console.WriteLine("bad plan line: " + raw); return 2; }
+            HelperPlan[pp[0].Trim()] = pp[1].Trim();
+        }
+        args = args.Where((x, i) => i != hi && i != hi + 1).ToArray();
+    }
     string dumpDir = args.Skip(3).FirstOrDefault(x => !x.StartsWith("--"));
+    // a type's text -> its members: "" is the header with the fields, the rest are the methods by their first line
+    Dictionary<string, List<string>> Members(string typeText)
+    {
+        var d = new Dictionary<string, List<string>>(); string cur = ""; d[cur] = new List<string>();
+        foreach (var l in typeText.Split('\n'))
+        {
+            if (l.StartsWith("  method ")) { cur = l; d[cur] = new List<string>(); continue; }
+            if (!l.StartsWith("    ")) { d[""].Add(l); continue; }
+            d[cur].Add(l);
+        }
+        return d;
+    }
+    // Helper mode, optimised code only. With the object no longer loaded in front of a call, the compiler can keep a value
+    // it uses again on the evaluation stack ("dup") where it stored it in a local before ("stloc", "ldloc"). Such a method
+    // is the same program (the unoptimised compare proves that) with fewer instructions. This check holds a differing
+    // method to exactly that: with the local loads, stores and "dup" left out, every other instruction is the same and
+    // in the same order; no local was added; the method did not grow.
+    bool TempsOnly(List<string> lb, List<string> la, out string why)
+    {
+        static List<string> Loc(string head) { int i = head.IndexOf(" locals "); return head.Substring(i + 8).Split(',', StringSplitOptions.RemoveEmptyEntries).ToList(); }
+        static string OpOf(string l) { var t = l.TrimStart(); t = t.Substring(t.IndexOf(' ') + 1); int sp = t.IndexOf(' '); return sp < 0 ? t : t.Substring(0, sp); }
+        static bool Temp(string op) => op == "dup" || op.StartsWith("stloc") || (op.StartsWith("ldloc") && !op.StartsWith("ldloca"));
+        static List<string> Rest(List<string> ls) => ls.Skip(1).Where(l => l.TrimStart().StartsWith("@") && !Temp(OpOf(l))).Select(l =>
+        {
+            var t = l.TrimStart(); t = t.Substring(t.IndexOf(' ') + 1);
+            if (OpOf(l).StartsWith("ldloca")) return "ldloca";
+            return System.Text.RegularExpressions.Regex.Replace(t, @"@\d+", "@");
+        }).ToList();
+        why = null;
+        if (lb.Count == 0 || la.Count == 0 || !lb[0].Contains(" locals ") || !la[0].Contains(" locals ")) { why = "no body to compare"; return false; }
+        var other = lb.Skip(1).Where(l => !l.TrimStart().StartsWith("@")).ToList();
+        if (!other.SequenceEqual(la.Skip(1).Where(l => !l.TrimStart().StartsWith("@")))) { why = "lines that are not instructions differ"; return false; }
+        var vb = Loc(lb[0]); var va = Loc(la[0]);
+        foreach (var g in va.GroupBy(x => x)) if (g.Count() > vb.Count(x => x == g.Key)) { why = "a local of type " + g.Key + " was added"; return false; }
+        int nb = lb.Count(l => l.TrimStart().StartsWith("@")), na = la.Count(l => l.TrimStart().StartsWith("@"));
+        if (na > nb) { why = "the method grew"; return false; }
+        var rb = Rest(lb); var ra = Rest(la);
+        if (!rb.SequenceEqual(ra)) { int i = 0; while (i < rb.Count && i < ra.Count && rb[i] == ra[i]) i++; why = "another instruction differs: " + (i < rb.Count ? rb[i] : "(end)") + " / " + (i < ra.Count ? ra[i] : "(end)"); return false; }
+        why = "instructions " + nb + " -> " + na + ", locals " + vb.Count + " -> " + va.Count;
+        return true;
+    }
+    var levels = HelperPlan != null ? new[] { OptimizationLevel.Debug, OptimizationLevel.Release } : new[] { OptimizationLevel.Release };
+    int temps = 0;
+    foreach (var level in levels)
     for (int k = 0; k < defineSets.Length; k++)
     {
+        Opt = level; string tag = setNames[k] + (HelperPlan != null ? (level == OptimizationLevel.Debug ? " unoptimised" : " optimised") : "");
         var (b, eb, cb) = Compile(args[1], defineSets[k], refs); var (a, ea, ca) = Compile(args[2], defineSets[k], refs);
-        if (b == null || a == null) { Console.WriteLine(setNames[k] + ": compile failed before=" + eb.Count + " after=" + ea.Count); foreach (var e in ea.Take(30)) Console.WriteLine("  " + e); diffs++; continue; }
+        if (b == null || a == null) { Console.WriteLine(tag + ": compile failed before=" + eb.Count + " after=" + ea.Count); foreach (var e in ea.Take(30)) Console.WriteLine("  " + e); diffs++; continue; }
         var ob = new List<string>(); var oa = new List<string>();
-        var db = Dump(b, ob, Ordinals(cb)); var da = Dump(a, oa, Ordinals(ca));
-        int nd = 0;
+        SortedDictionary<string, string> db, da;
+        if (HelperPlan != null)
+        {
+            HelperThis = HelperThrough = HelperCalls = 0; HelperNotes.Clear();
+            da = Dump(a, oa, Ordinals(ca));
+            try { db = Dump(b, ob, Ordinals(cb), da); } catch (Exception ex) { Console.WriteLine(tag + ": " + ex.Message); diffs++; continue; }
+            Console.WriteLine(tag + ": " + HelperPlan.Count + " members in the plan; " + HelperCalls + " calls of them; at " + HelperThis + " the load of \"this\" is gone, at " + HelperThrough + " the load of a held object");
+            if (level == OptimizationLevel.Release && k == 0) foreach (var n in HelperNotes) Console.WriteLine("   " + n);
+        }
+        else { db = Dump(b, ob, Ordinals(cb)); da = Dump(a, oa, Ordinals(ca)); }
+        int nd = 0, nt = 0;
         foreach (var kv in db)
         {
-            if (!da.TryGetValue(kv.Key, out var av)) { Console.WriteLine(setNames[k] + " REMOVED type " + kv.Key); nd++; continue; }
+            if (!da.TryGetValue(kv.Key, out var av)) { Console.WriteLine(tag + " REMOVED type " + kv.Key); nd++; continue; }
             if (av != kv.Value)
             {
-                nd++; Console.WriteLine(setNames[k] + " CHANGED type " + kv.Key);
+                if (HelperPlan != null && level == OptimizationLevel.Release)
+                {
+                    var mb = Members(kv.Value); var ma = Members(av); bool ok = mb.Count == ma.Count && mb.Keys.All(ma.ContainsKey) && mb[""].SequenceEqual(ma[""]);
+                    var lines = new List<string>();
+                    if (ok) foreach (var m in mb.Where(m => !m.Value.SequenceEqual(ma[m.Key])))
+                    {
+                        if (!TempsOnly(m.Value, ma[m.Key], out var why)) { ok = false; lines.Add("   NOT only a temporary: " + m.Key.Trim() + ": " + why); break; }
+                        lines.Add("   temporary kept on the stack: " + m.Key.Trim().Split(' ')[2] + "  " + why);
+                    }
+                    if (ok) { nt += lines.Count; foreach (var l in lines) Console.WriteLine(tag + l); continue; }
+                    foreach (var l in lines.Where(l => l.StartsWith("   NOT"))) Console.WriteLine(tag + l);
+                }
+                nd++; Console.WriteLine(tag + " CHANGED type " + kv.Key);
                 var lb = kv.Value.Split('\n'); var la = av.Split('\n'); var hb = new HashSet<string>(lb); var ha = new HashSet<string>(la);
                 foreach (var l in lb.Where(l => !ha.Contains(l)).Take(12)) Console.WriteLine("   - " + l.Trim());
                 foreach (var l in la.Where(l => !hb.Contains(l)).Take(12)) Console.WriteLine("   + " + l.Trim());
             }
         }
-        foreach (var kv in da) if (!db.ContainsKey(kv.Key)) { Console.WriteLine(setNames[k] + " ADDED type " + kv.Key); nd++; }
+        foreach (var kv in da) if (!db.ContainsKey(kv.Key)) { Console.WriteLine(tag + " ADDED type " + kv.Key); nd++; }
         // order of the types Unity scans for [RuntimeInitializeOnLoadMethod] / execution order
         string RIO(List<string> order, SortedDictionary<string, string> d) => string.Join(" ", order.Where(t => d[t].Contains("RuntimeInitializeOnLoadMethodAttribute")));
         string rb = RIO(ob, db), ra = RIO(oa, da);
-        Console.WriteLine(setNames[k] + ": types " + db.Count + " -> " + da.Count + ", differing " + nd + ", RuntimeInitializeOnLoad type order " + (rb == ra ? "same" : "CHANGED:\n   before " + rb + "\n   after  " + ra));
-        if (dumpDir != null) { Directory.CreateDirectory(dumpDir); File.WriteAllText(Path.Combine(dumpDir, setNames[k] + "_before.txt"), string.Concat(db.Values)); File.WriteAllText(Path.Combine(dumpDir, setNames[k] + "_after.txt"), string.Concat(da.Values)); }
-        diffs += nd;
+        Console.WriteLine(tag + ": types " + db.Count + " -> " + da.Count + ", differing " + nd + (nt > 0 ? ", methods that only hold a temporary differently " + nt : "") + ", RuntimeInitializeOnLoad type order " + (rb == ra ? "same" : "CHANGED:\n   before " + rb + "\n   after  " + ra));
+        if (dumpDir != null) { string dn = setNames[k] + (level == OptimizationLevel.Debug ? "_debug" : ""); Directory.CreateDirectory(dumpDir); File.WriteAllText(Path.Combine(dumpDir, dn + "_before.txt"), string.Concat(db.Values)); File.WriteAllText(Path.Combine(dumpDir, dn + "_after.txt"), string.Concat(da.Values)); }
+        diffs += nd; temps += nt;
     }
-    if (Moves) Console.WriteLine("move mode: left out of the comparison are the source line numbers passed to [CallerLineNumber] (" + CallerLines / (2 * defineSets.Length) + " places in the game) and the field order of the compiler-made \"<>c\" classes");
-    Console.WriteLine(diffs == 0 ? "IL IDENTICAL" : "IL DIFFERS (" + diffs + ")");
+    Opt = OptimizationLevel.Release;
+    if (HelperPlan != null) Console.WriteLine("helper mode: maxstack is not compared; arguments are named by their place in the parameter list; instructions by their place in the method");
+    if (Moves) Console.WriteLine("move mode: left out of the comparison are the source line numbers passed to [CallerLineNumber] (" + CallerLines / (2 * defineSets.Length * levels.Length) + " places in the game) and the field order of the compiler-made \"<>c\" classes");
+    Console.WriteLine(diffs != 0 ? "IL DIFFERS (" + diffs + ")" : temps == 0 ? "IL IDENTICAL" : "IL IDENTICAL without optimisation; optimised code identical except " + temps / defineSets.Length + " methods that got shorter (listed above)");
     return diffs == 0 ? 0 : 1;
 }
 if (mode == "deps" || mode == "modules" || mode == "structure")
