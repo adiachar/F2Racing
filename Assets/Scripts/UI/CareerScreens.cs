@@ -26,6 +26,7 @@ public sealed class CareerScreens
     public void Open(bool withResult)
     {
         var r = withResult ? CareerMode.LastResult : null;
+        intro = false;
         if (r != null) { ch = Mathf.Clamp(r.chapter, 0, CareerMode.Chapters.Length - 1); sel = r.ev; }
         else { ch = 0; for (int c = 0; c < CareerMode.Chapters.Length; c++) if (CareerMode.ChapterOpen(c)) ch = c; }
         Read();
@@ -118,7 +119,8 @@ public sealed class CareerScreens
 
     // the chapter's pictures (Ui/CareerChN.jpg, Tools/UiIcons/build_career.py): cell = the event; a chapter without a sheet
     // (or an event past its cells) keeps the plain plate. One draw either way.
-    static readonly float[] Cells = { 0, 0, 512, 300, 512, 0, 512, 300, 0, 300, 512, 300, 512, 300, 512, 300, 0, 600, 1024, 296 };
+    const float SheetW = 2048f, SheetH = 1024f; const int CellAir = 5;
+    static readonly float[] Cells = { 0, 0, 512, 300, 512, 0, 512, 300, 0, 300, 512, 300, 512, 300, 512, 300, 0, 600, 1024, 296, 1024, 0, 1024, 352 };
     static readonly string[] Sheet = { "Ui/CareerCh1" };
     Texture2D photos; int photosFor = -1;
     void Pic(Rect r, int cell, float bright)
@@ -127,9 +129,9 @@ public sealed class CareerScreens
         int i = cell * 4;
         if (photos == null || i + 3 >= Cells.Length || r.height < 1f) { EarthHome.Plate(r, false); return; }
         float x = Cells[i], y = Cells[i + 1], w = Cells[i + 2], h = Cells[i + 3], ar = r.width / r.height;
-        if (ar > w / h) { float nh = w / ar; y += (h - nh) * 0.7f; h = nh; } else { float nw = h * ar; x += (w - nw) * 0.5f; w = nw; }
+        if (ar > w / h) { float nh = w / ar; y += (h - nh) * (cell == CellAir ? 0.5f : 0.7f); h = nh; } else { float nw = h * ar; x += (w - nw) * 0.5f; w = nw; }
         var oc = GUI.color; GUI.color = new Color(oc.r * bright, oc.g * bright, oc.b * bright, oc.a);
-        GUI.DrawTextureWithTexCoords(r, photos, new Rect(x / 1024f, 1f - (y + h) / 1024f, w / 1024f, h / 1024f));
+        GUI.DrawTextureWithTexCoords(r, photos, new Rect(x / SheetW, 1f - (y + h) / SheetH, w / SheetW, h / SheetH));
         GUI.color = oc;
     }
 
@@ -138,7 +140,94 @@ public sealed class CareerScreens
     {
         if (photos != null) Resources.UnloadAsset(photos);
         if (star != null) Object.Destroy(star);
-        photos = null; star = null; photosFor = -1;
+        if (air != null) Resources.UnloadAsset(air);
+        photos = null; star = null; air = null; photosFor = -1; leaveT0 = -9f;
+    }
+
+    // ---- the way in (Adi, Dec 23-26): the Earth turns to the chapter's circuit and the view falls to it into cloud
+    // (EarthHome.Dive, drawn by the caller); out of the cloud comes the circuit from the air (the game's own aerial view,
+    // Ui/CareerChNAir: loaded inside the cloud, given back when the page stands), its name, and then the picture settles
+    // into the chapter's box as the page opens. Once per chapter in a run of the game; a tap skips it.
+    static readonly string[] AirSheet = { "Ui/CareerCh1Air" };
+    const float AirHold = 0.3f, AirClear = 1.3f, AirStay = 3.4f, AirLeave = 1.0f;
+    static readonly Color Cloud = new Color(0.93f, 0.95f, 0.97f);
+    Texture2D air; bool intro; float introT0, leaveT0 = -9f; int introSeen = -1;
+    public bool Intro => intro;
+    public float IntroTime => Time.unscaledTime - introT0;
+    public void BeginIntro() { intro = introSeen != ch; introT0 = Time.unscaledTime; leaveT0 = -9f; }
+
+    // a picture filling r (cropped to its shape, never stretched), zoom > 1: closer
+    const float AirAspect = 2048f / 722f;   // the aerial picture's real shape (build_career.py stores it 2048 x 1024)
+    static void Cover(Rect r, Texture2D t, float zoom, float alpha)
+    {
+        float ar = r.width / Mathf.Max(1f, r.height), ta = AirAspect, uw = 1f, uh = 1f;
+        if (ar > ta) uh = ta / ar; else uw = ar / ta;
+        uw /= zoom; uh /= zoom;
+        var oc = GUI.color; GUI.color = new Color(oc.r, oc.g, oc.b, oc.a * alpha);
+        GUI.DrawTextureWithTexCoords(r, t, new Rect(0.5f - uw * 0.5f, 0.5f - uh * 0.5f, uw, uh));
+        GUI.color = oc;
+    }
+
+    // cloud: EarthHome.Dive's answer this frame. False when the way in is over (the caller opens the page).
+    public bool DrawIntro(UiKit.Frame f, float cloud, string name)
+    {
+        var ev = Event.current;
+        float t = IntroTime, tc = EarthHome.DiveTurn + EarthHome.DiveFall, ta = t - tc - AirHold;   // ta: seconds since the cloud began to clear
+        if (ev.type == EventType.MouseDown) { ev.Use(); intro = false; introSeen = ch; if (air != null) { Resources.UnloadAsset(air); air = null; } return false; }
+        UiKit.Busy(0.1f);
+        if (ev.type != EventType.Repaint) return true;
+        float U1 = UiKit.U(1), x0 = f.x0 + 14f * U1, w = f.x1 - f.x0 - 28f * U1;
+        var full = new Rect(0f, 0f, Screen.width, Screen.height);
+        if (cloud < 1f)
+        {   // the Earth is on screen: the chapter and its circuit as big type, leaving as the fall begins
+            float e = UiKit.EaseOut((t - 0.15f) / 0.95f) * (1f - Mathf.Clamp01((t - EarthHome.DiveTurn) / 0.5f)), lw = w * 0.46f, y = f.safe.y + 86f * U1;
+            UiKit.PushAlpha(e);
+            UiKit.Text(new Rect(x0, y, lw, 16f * U1), ChapterNo[Mathf.Min(ch, ChapterNo.Length - 1)], UiKit.Semi, 11.5f, UiKit.InkSub);
+            UiKit.Text(new Rect(x0 - 2f * U1, y + 20f * U1, lw + 4f * U1, 58f * U1), name, UiKit.HeavyItalic, UiKit.Fit(name, UiKit.HeavyItalic, 46f, lw, 24f), UiKit.Fg);
+            UiKit.Text(new Rect(x0, y + 82f * U1, lw, 16f * U1), rivalLine, UiKit.Body, 10.5f, UiKit.InkSoft);
+            UiKit.PopAlpha();
+            if (cloud > 0f) UiKit.Rect(full, UiKit.A(Cloud, cloud));
+            return true;
+        }
+        if (air == null && ch < AirSheet.Length) air = Resources.Load<Texture2D>(AirSheet[ch]);
+        if (air == null || ta > AirStay)
+        {   // (no picture for this chapter: straight to the page out of the cloud)
+            intro = false; introSeen = ch; leaveT0 = Time.unscaledTime;
+            UiKit.Rect(full, air != null ? UiKit.A(Cloud, 0f) : Cloud);
+            if (air != null) Cover(full, air, 1f, 1f);
+            return false;
+        }
+        Cover(full, air, 1.14f - 0.14f * UiKit.EaseOut(Mathf.Max(0f, ta) / AirStay), 1f);
+        float ec = 1f - UiKit.EaseInOut(ta / AirClear);
+        if (ec > 0.002f) UiKit.Rect(full, UiKit.A(Cloud, ec));
+        float en = UiKit.EaseOut((ta - 0.9f) / 1.0f);
+        if (en > 0.002f)
+        {
+            UiKit.PushAlpha(en);
+            float by = Screen.height - 40f * U1;
+            UiKit.Rect(new Rect(0f, by - 92f * U1, Screen.width, 132f * U1), UiKit.A(Color.black, 0.34f));
+            UiKit.Text(new Rect(x0, by - 78f * U1, w, 16f * U1), ChapterNo[Mathf.Min(ch, ChapterNo.Length - 1)], UiKit.Semi, 11.5f, UiKit.InkSoft);
+            UiKit.Text(UiKit.Rise(new Rect(x0 - 2f * U1, by - 60f * U1, w, 52f * U1), en, 10f), name, UiKit.HeavyItalic, UiKit.Fit(name, UiKit.HeavyItalic, 42f, w * 0.7f, 22f), UiKit.Fg);
+            UiKit.Text(new Rect(x0, by - 8f * U1, w, 16f * U1), rivalLine, UiKit.Body, 10.5f, UiKit.InkSoft);
+            UiKit.PopAlpha();
+        }
+        return true;
+    }
+
+    // the aerial picture settling from the whole screen into the chapter's box (over the page, as it opens)
+    void DrawLeave(Rect strip)
+    {
+        float t = (Time.unscaledTime - leaveT0) / AirLeave;
+        if (t >= 1f || air == null)
+        {
+            if (air != null) { Resources.UnloadAsset(air); air = null; }
+            return;
+        }
+        UiKit.Busy(0.1f);
+        if (Event.current.type != EventType.Repaint) return;
+        float k = UiKit.EaseInOut(t);
+        var r = new Rect(Mathf.Lerp(0f, strip.x, k), Mathf.Lerp(0f, strip.y, k), Mathf.Lerp(Screen.width, strip.width, k), Mathf.Lerp(Screen.height, strip.height, k));
+        Cover(r, air, 1f, 1f - Mathf.Clamp01((t - 0.8f) / 0.2f));
     }
 
     // the result of the event just driven, over its picture: the stars one after another, the number, then what it earned
@@ -180,7 +269,7 @@ public sealed class CareerScreens
     int resStars; string resNote = "";
 
     // name: the circuit's name in capitals; thumb: its outline (null until it is made)
-    public int Draw(UiKit.Frame f, float since, string name, Texture2D thumb)
+    public int Draw(UiKit.Frame f, float since, string name)
     {
         if (title == null) Open(false);
         int tap = TapNone;
@@ -195,25 +284,21 @@ public sealed class CareerScreens
         float e0 = In(since, 0);
         UiKit.PushAlpha(e0);
         var box = UiKit.Rise(new Rect(x0, cy0, lw, cy1 - cy0), e0, 14f);
+        float stripH = Mathf.Min(86f * U1, (cy1 - cy0) * 0.40f);
         if (paint)
         {
             EarthHome.Plate(box);
-            float px = box.x + 14f * U1, pw = lw - 28f * U1;
-            UiKit.Text(new Rect(px, box.y + 10f * U1, pw, 16f * U1), ChapterNo[Mathf.Min(ch, ChapterNo.Length - 1)], UiKit.Semi, 10.5f, UiKit.InkSub);
-            UiKit.Text(new Rect(px - 1f * U1, box.y + 26f * U1, pw, 34f * U1), name, UiKit.HeavyItalic, UiKit.Fit(name, UiKit.HeavyItalic, 26f, pw, 13f), UiKit.Fg);
-            UiKit.Text(new Rect(px, box.y + 60f * U1, pw, 14f * U1), rivalLine, UiKit.Body, 9.6f, UiKit.InkSoft);
+            float px = box.x + 14f * U1, pw = lw - 28f * U1, ty = box.y + stripH;
+            Pic(new Rect(box.x, box.y, lw, stripH), CellAir, 1f);
+            UiKit.Text(new Rect(px, ty + 8f * U1, pw, 16f * U1), ChapterNo[Mathf.Min(ch, ChapterNo.Length - 1)], UiKit.Semi, 10.5f, UiKit.InkSub);
+            UiKit.Text(new Rect(px - 1f * U1, ty + 23f * U1, pw, 32f * U1), name, UiKit.HeavyItalic, UiKit.Fit(name, UiKit.HeavyItalic, 24f, pw, 13f), UiKit.Fg);
+            UiKit.Text(new Rect(px, ty + 54f * U1, pw, 14f * U1), rivalLine, UiKit.Body, 9.6f, UiKit.InkSoft);
             // the stars won, and how many open the rival race
             float sy = box.yMax - 44f * U1;
             float sw = UiKit.Width(starsLine, UiKit.HeavyItalic, 18f);
             UiKit.Text(new Rect(px, sy, sw + 6f * U1, 22f * U1), starsLine, UiKit.HeavyItalic, 18f, Gold);
             UiKit.Text(new Rect(px + sw + 10f * U1, sy + 3f * U1, pw - sw - 10f * U1, 18f * U1), needLine, UiKit.Body, UiKit.Fit(needLine, UiKit.Body, 9.2f, pw - sw - 10f * U1, 7f), UiKit.InkSub);
             UiKit.Meter(new Rect(px, sy + 27f * U1, pw, Mathf.Max(2f, Mathf.Round(4f * U1))), chMax > 0 ? chStars / (float)chMax * UiKit.EaseOut((since - 0.6f) / 0.9f) : 0f, Gold);
-            if (thumb != null)
-            {
-                float ty = box.y + 80f * U1, th0 = sy - 8f * U1 - ty, a = thumb.width / (float)Mathf.Max(1, thumb.height);
-                float tw = Mathf.Min(pw, th0 * a), th = tw / a;
-                if (th0 > 20f * U1) GUI.DrawTexture(new Rect(box.center.x - tw * 0.5f, ty + (th0 - th) * 0.5f, tw, th), thumb, ScaleMode.StretchToFill, true, 0f, UiKit.TintOf(UiKit.Fg), 0f, 0f);
-            }
         }
         UiKit.PopAlpha();
 
@@ -265,6 +350,7 @@ public sealed class CareerScreens
             else if (open[sel]) tap = TapStart;
         }
         UiKit.PopAlpha();
+        if (leaveT0 > 0f && Time.unscaledTime - leaveT0 < AirLeave + 0.5f) DrawLeave(new Rect(x0, cy0, lw, stripH));
         return tap;
     }
 }
