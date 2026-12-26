@@ -10,6 +10,10 @@ using static HudPalette;
 
 public partial class GameManager : MonoBehaviour
 {
+    // ---- the features GameManager holds (structure step 6). A feature is a class of its own: GameManager makes it,
+    // keeps it in ONE field here and gives it what it needs; the feature never reaches back into GameManager.
+    readonly CoachCard coach = new CoachCard();   // practice: the corner coach's card (UI/CoachCard.cs)
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot() { if (FindFirstObjectByType<GameManager>() == null) new GameObject("Game").AddComponent<GameManager>(); }
 

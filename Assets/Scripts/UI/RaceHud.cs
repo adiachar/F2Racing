@@ -76,7 +76,7 @@ public partial class GameManager
         DrawTyreWarn(); // worn / overheating tyres: a small warning at the top (Adi, Dec 19)
         DrawQualiCountdown(); // qualifying's flying start: 3, 2, 1, GO (Qualifying.cs)
         DrawTrainHud(); // practice: corner training pills and result (GameManagerTrain.cs)
-        DrawCoachCard(); // practice: where the last lap lost time (GameManagerCoach.cs)
+        if (!(coach.coachT <= 0f)) coach.DrawCoachCard(Paused, hudT); // practice: where the last lap lost time (CoachCard.cs); the test is the card's own first line, so nothing is passed or called while no card is up
         DrawProgressToast(); // "Contact  ·  Safety –4", rival penalties (GameManagerProgress.cs)
         DrawRcHud(); // VSC delta, safety car and blue-flag read-outs (GameManagerRaceControl.cs)
         DrawFps();

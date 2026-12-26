@@ -58,7 +58,6 @@ the game loop: GameManager (a partial class; its other parts live with their fea
 - `Downloads.cs` (145) everything saved or fetched in the background, one list (Adi, Dec 17): items (a race video today; server bundles and outfits later) with queued / running / paused / done / failed, one working at a time, held while it can not run (a race), Pause / Resume / Cancel; the Downloads page (UI/MenuDownloads.cs) shows it.
 - `DriverFeel.cs` (279) the cues a driver gets from the car, taken from the physics state and nothing else:
 - `GameManager.cs` (1644) runs the game: 240 Hz physics, touch/tilt/keyboard input, cameras, HUD (IMGUI, no packages),
-- `GameManagerCoach.cs` (54) the corner coach's glue (CornerCoach.cs holds the maths): in Practice, when a valid lap ends and
 - `GameManagerFormation.cs` (556) the formation lap before a race start (Settings > Race start: Full), another part of
 - `GameManagerLookBack.cs` (153) LOOK BACK (like GT / GRID): hold the button on the left of the screen to see behind, let go
 - `GameManagerWheel.cs` (100) the third steering style (Steering = Wheel): a faint F1 wheel bottom left, turned by a thumb on its side; its touch input and drawing
@@ -237,6 +236,7 @@ every screen: UiKit, menus, settings, career pages, race HUD and maps
 - `HudEditor.cs` (180) Settings > Controls > Customize HUD: the player moves and resizes the touch controls and the dash (Lay / LayPush, save key hudLayout) on the paused race
 - `HudDraw.cs` (50) the small drawing helpers every part of the race HUD uses: layout units `S`, text `T` / `TF`, `Glass`, `Panel`, `Disc`, `RR`, `Para`, `Fade`, `Tex`. A static class with no fields (keep it so: no set-up check on a call). Use it with `using static HudDraw;` (structure step 6a, Dec 26: they were private members of GameManager)
 - `HudPalette.cs` (17) the race HUD's colours that more than one class draws with: the glass gradient and its hairline, and the palette (`HudAccent`, `HudGrey`, `HudGreen`, `HudAmber` ..., `MeLeft` / `MeRight`, `DimSeg`, `Hair`; structure step 6a2, they were GameManager's in RaceHud.cs). `using static HudPalette;`
+- `CoachCard.cs` (60) the corner coach's card (CornerCoach.cs holds the maths): in Practice, when a valid lap ends and the best lap's recording exists, the two are compared once at the line and a small card lists the corners that cost or gained the most. A class of its own since structure step 6b: `GameManager` holds one (`coach`) and hands it the track, the line, "paused" and the HUD's top edge; it never reaches back.
 - `RaceHud.cs` (1285) the in-race HUD, in the style of the 2025/26 F1 TV graphics and a modern onboard dash. Another part of
 - `Radar.cs` (312) the HUD maps: the proximity radar (middle of the screen, only while a car is near) and the full-circuit map under the race card
 - `SeasonUI.cs` (866) the career pages and the qualifying results, drawn with IMGUI through MenuUI in the "Paper" look
