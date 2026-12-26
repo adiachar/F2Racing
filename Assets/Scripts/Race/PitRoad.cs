@@ -20,6 +20,7 @@
 //  * Cost: nothing per frame; per physics step a range test, and a few multiplies while near the pit roads.
 using FormulaSim;
 using UnityEngine;
+using static HudPalette;
 
 public static class PitRoad
 {

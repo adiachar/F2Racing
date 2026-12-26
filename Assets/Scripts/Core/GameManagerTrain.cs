@@ -7,6 +7,8 @@
 // line's curvature). Cost: a few reads a frame while a run is on, nothing otherwise; strings are made once per run.
 using FormulaSim;
 using UnityEngine;
+using static HudDraw;
+using static HudPalette;
 
 public partial class GameManager
 {
@@ -29,7 +31,7 @@ public partial class GameManager
         if (n == 0) { Flash("No corners to train here"); return; }
         var cs = CornerCoach.Corners; int best = 0, cur = Mathf.Max(idx, 0), bd = int.MaxValue;
         for (int k = 0; k < n; k++) { int d = ((cs[k].apex - cur) % track.N + track.N) % track.N; if (d < bd) { bd = d; best = k; } }
-        trainOn = true; trainLine = line; trainRuns = 0; coachT = 0f;
+        trainOn = true; trainLine = line; trainRuns = 0; coach.coachT = 0f;
         TrainPick(best);
     }
 

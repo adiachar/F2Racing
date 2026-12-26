@@ -12,6 +12,7 @@
 //    drawn faint and rotated, one DrawTexture a frame; nothing allocated per frame. The shape made in code below only
 //    stands in if the model's shader cannot load.
 using UnityEngine;
+using static HudDraw;
 
 public partial class GameManager
 {

@@ -5,9 +5,15 @@
 using System.Collections.Generic;
 using FormulaSim;
 using UnityEngine;
+using static HudDraw;
+using static HudPalette;
 
 public partial class GameManager : MonoBehaviour
 {
+    // ---- the features GameManager holds (structure step 6). A feature is a class of its own: GameManager makes it,
+    // keeps it in ONE field here and gives it what it needs; the feature never reaches back into GameManager.
+    readonly CoachCard coach = new CoachCard();   // practice: the corner coach's card (UI/CoachCard.cs)
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot() { if (FindFirstObjectByType<GameManager>() == null) new GameObject("Game").AddComponent<GameManager>(); }
 
@@ -529,7 +535,6 @@ public partial class GameManager : MonoBehaviour
     Rect GasRect0 => PedalZone(GasDraw0, tilt ? 16 : 4, 14);
     Rect BrakeRect0 => tilt ? PedalZone(BrakeDraw0, 14, 16) : PedalZone(BrakeDraw0, 16, 4);
     Rect PedalZone(Rect d, float left, float right) => new Rect(d.x - S(left), d.y - S(16), d.width + S(left + right), d.height + S(32));
-    float S(float v) => v * UiKit.K; // layout units match the web version (390 px tall landscape phone)
 
     int gasFinger = -1, brakeFinger = -1;
     CarInput ReadInput(float dt)
@@ -1715,7 +1720,6 @@ public partial class GameManager : MonoBehaviour
         if (!held) TF(new Rect(x, y - S(15), w, S(10)), "DRAG TO STEER", UiKit.Semi, 6.2f, new Color(1f, 1f, 1f, 0.5f), TextAnchor.MiddleCenter);
     }
 
-    void Panel(Rect r) => Glass(r, 10f);
     void Fill(Rect r, Color c) { var o = GUI.color; GUI.color = c * o; GUI.DrawTexture(r, white != null ? white : Texture2D.whiteTexture); GUI.color = o; }
     // a touch pedal: translucent rounded glass, analog fill from the bottom with a bright level line, glow when pressed
     void Pedal(Rect r, float v, Color c, string label)

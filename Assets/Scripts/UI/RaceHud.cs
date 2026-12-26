@@ -24,24 +24,17 @@
 using System.Collections.Generic;
 using FormulaSim;
 using UnityEngine;
+using static HudDraw;
+using static HudPalette;
 
 public partial class GameManager
 {
     // ---------------------------------------------------------------- look (UiKit palette + HUD colours)
-    static readonly Color HudAccent = new Color(0.882f, 0.024f, 0f);           // #E10600 (UiKit.Accent)
-    static readonly Color HudPanel = new Color(0.045f, 0.05f, 0.068f, 0.84f), HudPanel2 = new Color(0.12f, 0.13f, 0.16f, 0.88f);
-    static readonly Color HudPurple = new Color(0.66f, 0.33f, 0.97f), HudGreen = new Color(0.13f, 0.77f, 0.37f), HudYellow = new Color(0.98f, 0.80f, 0.08f);
-    static readonly Color HudGrey = new Color(0.62f, 0.66f, 0.72f), HudBlue = new Color(0.25f, 0.55f, 1f), HudCyan = new Color(0f, 0.82f, 1f);
-    static readonly Color HudRed = new Color(1f, 0.26f, 0.22f), HudAmber = new Color(1f, 0.66f, 0.12f), HudFaint = new Color(0.42f, 0.45f, 0.51f);
     static readonly Color[] SectorCols = { new Color(0.35f, 0.35f, 0.4f), new Color(0.98f, 0.80f, 0.08f), new Color(0.13f, 0.77f, 0.37f), new Color(0.66f, 0.33f, 0.97f) };
     static readonly string[] SetLetter = { "S", "M", "H", "I", "W" };
     static readonly Color[] SetCol = { new Color(0.93f, 0.16f, 0.16f), new Color(1f, 0.82f, 0.1f), new Color(0.95f, 0.95f, 0.95f), new Color(0.2f, 0.78f, 0.25f), new Color(0.15f, 0.48f, 0.98f) };
     static readonly string[] SectorWords = { "SECTOR 1", "SECTOR 2", "SECTOR 3" };
-    // glass: a vertical gradient (cached texture: colours never change) and a hairline
-    static readonly Color GlassTop = new Color(0.085f, 0.095f, 0.122f, 0.80f), GlassBot = new Color(0.03f, 0.035f, 0.05f, 0.86f), GlassLine = new Color(1f, 1f, 1f, 0.09f);
-    static readonly Color MeLeft = new Color(0.882f, 0.024f, 0f, 0.85f), MeRight = new Color(0.882f, 0.024f, 0f, 0.18f);
     static readonly Color MateLeft = new Color(0.882f, 0.024f, 0f, 0.38f), MateRight = new Color(0.882f, 0.024f, 0f, 0.06f);
-    static readonly Color DimSeg = new Color(1f, 1f, 1f, 0.09f), Hair = new Color(1f, 1f, 1f, 0.07f);
 
     static Texture2D hudTri, icoGear, icoCam, icoBack;
 
@@ -83,7 +76,7 @@ public partial class GameManager
         DrawTyreWarn(); // worn / overheating tyres: a small warning at the top (Adi, Dec 19)
         DrawQualiCountdown(); // qualifying's flying start: 3, 2, 1, GO (Qualifying.cs)
         DrawTrainHud(); // practice: corner training pills and result (GameManagerTrain.cs)
-        DrawCoachCard(); // practice: where the last lap lost time (GameManagerCoach.cs)
+        if (!(coach.coachT <= 0f)) coach.DrawCoachCard(Paused, hudT); // practice: where the last lap lost time (CoachCard.cs); the test is the card's own first line, so nothing is passed or called while no card is up
         DrawProgressToast(); // "Contact  ·  Safety –4", rival penalties (GameManagerProgress.cs)
         DrawRcHud(); // VSC delta, safety car and blue-flag read-outs (GameManagerRaceControl.cs)
         DrawFps();
@@ -210,43 +203,9 @@ public partial class GameManager
     }
 
     // ---------------------------------------------------------------- drawing helpers
-    // text in layout units (same unit as S): bold = Titillium Bold, else SemiBold
-    void T(Rect r, string s, float size, TextAnchor a, Color c, bool bold = true)
-    {
-        if (string.IsNullOrEmpty(s)) return;
-        UiKit.Text(r, s, bold ? UiKit.Bold : UiKit.Semi, size, c, a);
-    }
-    static void TF(Rect r, string s, Font f, float size, Color c, TextAnchor a = TextAnchor.MiddleLeft)
-    {
-        if (string.IsNullOrEmpty(s)) return;
-        UiKit.Text(r, s, f, size, c, a);
-    }
-    // rounded rect with its own radius per corner (layout units): top-left, top-right, bottom-right, bottom-left
-    void RR(Rect r, Color c, float tl, float tr, float br, float bl)
-    {
-        if (c.a <= 0.001f || r.width <= 0 || r.height <= 0) return;
-        float m = Mathf.Min(r.width, r.height) * 0.5f;
-        GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, c * GUI.color, new Vector4(0f, 0f, 0f, 0f),
-            new Vector4(Mathf.Min(S(tl), m), Mathf.Min(S(tr), m), Mathf.Min(S(br), m), Mathf.Min(S(bl), m)));
-    }
-    // HUD glass: gradient body and a hairline, two draws
-    static void Glass(Rect r, float radius)
-    {
-        UiKit.Gradient(r, GlassTop, GlassBot, radius);
-        UiKit.Outline(r, GlassLine, radius, 0.6f);
-    }
-    static void Disc(Rect r, Color c) => UiKit.Rect(r, c, 999f);
-    static Color Fade(float a) { var o = GUI.color; GUI.color = new Color(o.r, o.g, o.b, o.a * a); return o; }
-    // F1 TV style block (kept for GameManagerRaceControl.cs): a flat colour block, rounded on the ends asked for
-    void Para(Rect r, Color c, bool left = true, bool right = true)
-    {
-        float k = 6f;
-        RR(r, c, left ? k : 0, right ? k : 0, right ? k : 0, left ? k : 0);
-    }
     // kind: 0 lower-left, 1 lower-right, 2 upper-left, 3 upper-right half of r filled
     static readonly Rect[] TriUv = { new Rect(0, 0, 1, 1), new Rect(1, 0, -1, 1), new Rect(0, 1, 1, -1), new Rect(1, 1, -1, -1) };
     void Tri(Rect r, int kind, Color c) { var o = GUI.color; GUI.color = c * o; GUI.DrawTextureWithTexCoords(r, hudTri, TriUv[kind]); GUI.color = o; }
-    void Tex(Rect r, Texture2D t, Color c) { if (t == null) return; var o = GUI.color; GUI.color = c * o; GUI.DrawTexture(r, t); GUI.color = o; }
     // a small chevron: down (v) or up (^)
     void Chevron(Rect r, bool down, Color c)
     {

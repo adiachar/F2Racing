@@ -85,7 +85,7 @@ public partial class GameManager
             CornerCoach.Detect(track, line);
             int best = 0; double at = CareerMode.Now.at, bd = 1e9;
             for (int k = 0; k < CornerCoach.CornerCount; k++) { double d = System.Math.Abs(CornerCoach.Corners[k].apex * track.ds - at); if (d < bd) { bd = d; best = k; } }
-            trainOn = true; trainLine = line; trainRuns = 0; coachT = 0f;
+            trainOn = true; trainLine = line; trainRuns = 0; coach.coachT = 0f;
             TrainPick(best);
         }
         StartCoroutine(CareerTaskWatch(CareerMode.Now));

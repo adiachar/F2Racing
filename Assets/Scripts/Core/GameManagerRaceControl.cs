@@ -8,6 +8,8 @@
 // Settings (GameManagerSettings.cs): "Flags & safety car" Off / On, "Race distance".
 using FormulaSim;
 using UnityEngine;
+using static HudDraw;
+using static HudPalette;
 
 public partial class GameManager
 {

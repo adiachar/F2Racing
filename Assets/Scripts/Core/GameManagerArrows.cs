@@ -8,6 +8,7 @@
 //  * Customize HUD moves and resizes each arrow on its own (LayLeft, LayRight; HudEditor.cs).
 //  * Drawing: only two white chevrons, no background (Adi, Dec 19), brighter while pressed; no textures made, nothing allocated.
 using UnityEngine;
+using static HudDraw;
 
 public partial class GameManager
 {

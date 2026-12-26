@@ -9,6 +9,7 @@
 // Nothing here touches the physics: it only reads the lap clock and the car model's drawn pose.
 using FormulaSim;
 using UnityEngine;
+using static HudPalette;
 
 public partial class GameManager
 {
@@ -114,8 +115,8 @@ public partial class GameManager
     // a lap finished (lapStart already belongs to the new lap; prCur still holds the finished one)
     void PracticeLapDone(double lap, bool valid, double newStart)
     {
-        if (valid && prCurOk && prCur.n >= 8 && prBest.n >= 8 && prCur.t[0] < 0.25f && System.Math.Abs(prCur.Length - lap) < 0.5) CoachLap(prCur, prBest, lap); // corner coach: this lap vs the best until now, once, at the line (GameManagerCoach.cs)
-        else coachT = 0f;
+        if (valid && prCurOk && prCur.n >= 8 && prBest.n >= 8 && prCur.t[0] < 0.25f && System.Math.Abs(prCur.Length - lap) < 0.5) coach.CoachLap(prCur, prBest, lap, line, track); // corner coach: this lap vs the best until now, once, at the line (GameManagerCoach.cs)
+        else coach.coachT = 0f;
         int before = Medal(prRec.best), mLap = valid ? Medal(lap) : -1;
         bool record = LapRecords.AddLap(prRec, lap, valid, prTime.last[0], prTime.last[1], prTime.last[2]);
         LapRecords.Save(prKey, prRec);

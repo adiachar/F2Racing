@@ -47,7 +47,7 @@ edge World -> Diagnostics
 edge World -> People
 edge World -> Race
 edge World -> Rendering
-hub GameManager folders 9 files 40 fields 953
+hub GameManager folders 9 files 39 fields 927
 hub MenuUI folders 2 files 22 fields 399
 hubuser GameManager Commentary
 hubuser GameManager DebugShots

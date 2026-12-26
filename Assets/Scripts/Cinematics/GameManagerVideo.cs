@@ -25,6 +25,8 @@
 //  * Nothing here runs in a race: one test a frame (Downloads.Tick) while a video waits, nothing when there is none.
 using FormulaSim;
 using UnityEngine;
+using static HudDraw;
+using static HudPalette;
 
 public partial class GameManager
 {

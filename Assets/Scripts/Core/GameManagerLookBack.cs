@@ -18,6 +18,8 @@
 // tyre widget: wear 0..1, carcass temperature C).
 using System.Collections.Generic;
 using UnityEngine;
+using static HudDraw;
+using static HudPalette;
 
 public partial class GameManager
 {

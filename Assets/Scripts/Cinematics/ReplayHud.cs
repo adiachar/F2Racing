@@ -15,6 +15,8 @@
 // never in a race; per frame it allocates nothing (cached texts, arrays made once).
 using FormulaSim;
 using UnityEngine;
+using static HudDraw;
+using static HudPalette;
 
 public partial class GameManager
 {

@@ -149,7 +149,7 @@ public partial class GameManager
         LoadSettings();
         smoothIdx = Mathf.Clamp(Prefs.GetInt("tiltSmooth", 1), 0, SmoothCut.Length - 1); speedSteerIdx = Mathf.Clamp(Prefs.GetInt("speedSteer", DefaultSteerIdx), 0, SpeedSteer.Length - 1);
         Haptics.enabled = Prefs.GetInt("haptics", 1) == 1;
-        lookBtnCache = -1; mapModeCache = -1; postRaceIdx = -1; coachOn = -1; Commentary.Reload(); // the settings read once and kept
+        lookBtnCache = -1; mapModeCache = -1; postRaceIdx = -1; CoachCard.SettingsChanged(); Commentary.Reload(); // the settings read once and kept
         return true;
     }
 
