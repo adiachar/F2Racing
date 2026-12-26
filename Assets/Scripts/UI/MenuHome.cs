@@ -182,7 +182,7 @@ public sealed partial class MenuUI
     }
 
     // the Earth's pictures and material, given back (MenuUI.ReleaseStudio: before a session loads)
-    void ReleaseEarth() => earth.Release();
+    void ReleaseEarth() { earth.Release(); career.Release(); }
     // the phone's back button on Home: the Quick race globe closes (the Earth home is under it)
     void BackHome() { if (earth.Picking) earth.ClosePick(); }
 }

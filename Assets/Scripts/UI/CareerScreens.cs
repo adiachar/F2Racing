@@ -15,7 +15,7 @@ public sealed class CareerScreens
     static readonly string[] ChapterNo = { "Chapter 1", "Chapter 2", "Chapter 3", "Chapter 4", "Chapter 5", "Chapter 6", "Chapter 7", "Chapter 8", "Chapter 9" };
 
     int ch, sel; bool result; float resT0;
-    string[] title, target, best; int[] stars; bool[] open;
+    string[] title, target, best, sub; int[] stars; bool[] open;
     string rivalLine = "", starsLine = "", needLine = "", resLine = "", resSub = "";
     int chStars, chMax, chNeed;
 
@@ -39,15 +39,20 @@ public sealed class CareerScreens
         if (r != null)
         {
             var ev = CareerMode.Events(ch)[sel];
-            resLine = r.why != null ? r.why : ev.IsRival ? (r.won ? "Rival beaten" : "Not this time") : r.value + (r.newBest ? "   New best" : "");
-            resSub = r.chapterWon ? "Chapter won" : r.rivalOpened ? "The rival race is open" : r.xp > 0 ? "+" + r.xp + " XP" : r.best != null && !ev.IsRival ? "Best " + r.best : "";
+            resStars = r.why != null ? 0 : ev.IsRival ? (r.won ? 1 : 0) : r.stars;
+            resLine = r.why != null ? r.why : ev.IsRival ? (r.won ? "Rival beaten" : "Not this time") : r.value;
+            resNote = r.why != null ? "" : r.chapterWon ? "Chapter won" : r.rivalOpened ? "The rival race is open" : r.newBest ? "New best" : r.best != null && !ev.IsRival ? "Best " + r.best : "";
+            resSub = resStars >= (ev.IsRival ? 1 : 3) ? "Every star won here" : "Retry for more stars, or continue";
+            MenuProfile.Load();
+            earn[0] = "+" + r.xp + " XP"; earn[1] = MenuProfile.Level.ToString(); earn[2] = DriverRating.Grades[MenuProfile.DrGrade]; earn[3] = MenuProfile.Safety;
+            earnFrac[1] = MenuProfile.XpFrac; earnFrac[2] = MenuProfile.DrFrac; earnFrac[3] = MenuProfile.SrFrac;
         }
     }
 
     void Read()
     {
         var evs = CareerMode.Events(ch); int n = evs.Length;
-        if (title == null || title.Length != n) { title = new string[n]; target = new string[n]; best = new string[n]; stars = new int[n]; open = new bool[n]; }
+        if (title == null || title.Length != n) { title = new string[n]; target = new string[n]; best = new string[n]; sub = new string[n]; stars = new int[n]; open = new bool[n]; }
         for (int e = 0; e < n; e++)
         {
             title[e] = evs[e].Title.ToUpperInvariant();
@@ -56,6 +61,7 @@ public sealed class CareerScreens
             target[e] = t.Length == 0 ? "Beat " + CareerMode.Chapters[ch].rival : string.Join("   ", t) + "   " + evs[e].Unit;
             string b = CareerMode.Best(ch, e);
             best[e] = b != null ? "Best " + b : "";
+            sub[e] = b != null ? target[e] + "      Best " + b : target[e];
         }
         var c = CareerMode.Chapters[ch];
         chStars = CareerMode.ChapterStars(ch); chMax = c.MaxStars; chNeed = c.StarsForRival;
@@ -66,12 +72,112 @@ public sealed class CareerScreens
 
     static float In(float since, int n) => UiKit.EaseOut((since - 0.09f * n - 0.05f) / 0.95f);
 
-    // three marks (one for the rival race): gold when won
-    static void Marks(float x, float y, int won, int of, float show)
+    // the stars of an event (one for the rival race): gold when won, each after its turn (show: seconds x 2 into the reveal)
+    void Stars(float x, float y, float sz, int won, int of, float show)
     {
-        float w = UiKit.U(12), h = UiKit.U(6), g = UiKit.U(4);
-        for (int i = 0; i < of; i++) UiKit.Slant(new Rect(x + i * (w + g), y, w, h), i < won && show > i * 0.25f ? Gold : UiKit.PaperTrack);
+        var t = StarTex();
+        for (int i = 0; i < of; i++)
+        {
+            bool on = i < won && show > i;
+            float k = on ? 1f + 0.5f * (1f - UiKit.EaseOut(show - i)) : 1f, s = sz * k;   // a won star settles from a little larger
+            GUI.DrawTexture(new Rect(x + i * sz * 1.25f + (sz - s) * 0.5f, y + (sz - s) * 0.5f, s, s), t, ScaleMode.StretchToFill, true, 0f,
+                UiKit.TintOf(on ? Gold : UiKit.A(Color.white, 0.22f)), 0f, 0f);
+        }
     }
+
+    // a five-point star, drawn once into a small texture (96 x 96, 36 KB; Release gives it back)
+    Texture2D star;
+    Texture2D StarTex()
+    {
+        if (star != null) return star;
+        const int N = 96; var px = new Color32[N * N];
+        var vx = new float[10]; var vy = new float[10];
+        for (int i = 0; i < 10; i++)
+        {
+            float a = Mathf.PI * (0.5f + i * 0.2f), rad = (i & 1) == 0 ? 0.49f : 0.205f;
+            vx[i] = (0.5f + Mathf.Cos(a) * rad) * N; vy[i] = (0.47f + Mathf.Sin(a) * rad) * N;
+        }
+        for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                int hit = 0;
+                for (int sy = 0; sy < 3; sy++)
+                    for (int sx = 0; sx < 3; sx++)
+                    {
+                        float qx = x + (sx + 0.5f) / 3f, qy = y + (sy + 0.5f) / 3f; bool inside = false;
+                        for (int i = 0, j = 9; i < 10; j = i++)
+                            if ((vy[i] > qy) != (vy[j] > qy) && qx < (vx[j] - vx[i]) * (qy - vy[i]) / (vy[j] - vy[i]) + vx[i]) inside = !inside;
+                        if (inside) hit++;
+                    }
+                px[y * N + x] = new Color32(255, 255, 255, (byte)(hit * 255 / 9));
+            }
+        star = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
+        star.SetPixels32(px); star.Apply(false, true);
+        return star;
+    }
+
+    // the chapter's pictures (Ui/CareerChN.jpg, Tools/UiIcons/build_career.py): cell = the event; a chapter without a sheet
+    // (or an event past its cells) keeps the plain plate. One draw either way.
+    static readonly float[] Cells = { 0, 0, 512, 300, 512, 0, 512, 300, 0, 300, 512, 300, 512, 300, 512, 300, 0, 600, 1024, 296 };
+    static readonly string[] Sheet = { "Ui/CareerCh1" };
+    Texture2D photos; int photosFor = -1;
+    void Pic(Rect r, int cell, float bright)
+    {
+        if (photosFor != ch) { Release(); photosFor = ch; if (ch < Sheet.Length) photos = Resources.Load<Texture2D>(Sheet[ch]); }
+        int i = cell * 4;
+        if (photos == null || i + 3 >= Cells.Length || r.height < 1f) { EarthHome.Plate(r, false); return; }
+        float x = Cells[i], y = Cells[i + 1], w = Cells[i + 2], h = Cells[i + 3], ar = r.width / r.height;
+        if (ar > w / h) { float nh = w / ar; y += (h - nh) * 0.7f; h = nh; } else { float nw = h * ar; x += (w - nw) * 0.5f; w = nw; }
+        var oc = GUI.color; GUI.color = new Color(oc.r * bright, oc.g * bright, oc.b * bright, oc.a);
+        GUI.DrawTextureWithTexCoords(r, photos, new Rect(x / 1024f, 1f - (y + h) / 1024f, w / 1024f, h / 1024f));
+        GUI.color = oc;
+    }
+
+    // the pictures and the star, back to the system (MenuUI.ReleaseStudio: before a session loads; the page loads them again)
+    public void Release()
+    {
+        if (photos != null) Resources.UnloadAsset(photos);
+        if (star != null) Object.Destroy(star);
+        photos = null; star = null; photosFor = -1;
+    }
+
+    // the result of the event just driven, over its picture: the stars one after another, the number, then what it earned
+    // (XP, level, driver rating, safety rating). Calm: each part fades up in its turn, nothing shakes or bursts.
+    void DrawResult(Rect r, float since, bool paint)
+    {
+        if (!paint) return;
+        float U1 = UiKit.U(1), t = Time.unscaledTime - resT0, e0 = UiKit.EaseOut(t / 0.9f);
+        UiKit.PushAlpha(e0);
+        Pic(r, sel, 0.62f);
+        float px = r.x + 16f * U1, pw = r.width - 32f * U1;
+        UiKit.Text(new Rect(px, r.y + 10f * U1, pw, 18f * U1), title[sel], UiKit.HeavyItalic, 12.5f, UiKit.InkSoft);
+        // the stars: one every 0.55 s
+        int of = sel == title.Length - 1 ? 1 : 3; float ss = 30f * U1, sw = ss * (1f + 1.25f * (of - 1));
+        Stars(r.center.x - sw * 0.5f, r.y + 34f * U1, ss, resStars, of, (t - 0.7f) / 0.55f);
+        // the number, and under it (never over it) what it means
+        float e1 = UiKit.EaseOut((t - 0.7f - 0.55f * resStars) / 0.8f);
+        UiKit.PushAlpha(e1);
+        UiKit.Text(UiKit.Rise(new Rect(px, r.y + 70f * U1, pw, 36f * U1), e1, 8f), resLine, UiKit.HeavyItalic, UiKit.Fit(resLine, UiKit.HeavyItalic, 28f, pw, 14f), UiKit.Fg, TextAnchor.MiddleCenter);
+        UiKit.Text(UiKit.Rise(new Rect(px, r.y + 104f * U1, pw, 16f * U1), e1, 8f), resNote, UiKit.Semi, 10f, Gold, TextAnchor.MiddleCenter);
+        UiKit.PopAlpha();
+        // what it earned: four columns along the bottom
+        float cw = pw / 4f, yy = r.yMax - 50f * U1;
+        for (int i = 0; i < 4; i++)
+        {
+            float e2 = UiKit.EaseOut((t - 1.5f - 0.55f * resStars - 0.14f * i) / 0.8f);
+            UiKit.PushAlpha(e2);
+            float cx = px + i * cw, mw = cw - 14f * U1;
+            UiKit.Text(new Rect(cx, UiKit.Rise(new Rect(0, yy, 0, 0), e2, 8f).y, mw, 12f * U1), EarnCap[i], UiKit.Semi, 8.6f, UiKit.InkSub);
+            UiKit.Text(new Rect(cx, yy + 12f * U1, mw, 20f * U1), earn[i], UiKit.HeavyItalic, 15f, i == 0 ? Gold : UiKit.Fg);
+            if (i > 0) UiKit.Meter(new Rect(cx, yy + 36f * U1, mw, Mathf.Max(2f, Mathf.Round(3f * U1))), earnFrac[i] * UiKit.EaseOut((t - 1.9f - 0.55f * resStars) / 1.2f), i == 1 ? Gold : UiKit.Fg);
+            UiKit.PopAlpha();
+        }
+        UiKit.PopAlpha();
+    }
+    static readonly string[] EarnCap = { "Earned", "Level", "Driver rating", "Safety rating" };
+    readonly string[] earn = { "", "", "", "" };
+    readonly float[] earnFrac = new float[4];
+    int resStars; string resNote = "";
 
     // name: the circuit's name in capitals; thumb: its outline (null until it is made)
     public int Draw(UiKit.Frame f, float since, string name, Texture2D thumb)
@@ -111,42 +217,31 @@ public sealed class CareerScreens
         }
         UiKit.PopAlpha();
 
-        // ---- right: the events, two to a row; the rival race last, the full width
+        // ---- right: the result just driven, or the events as pictures (three to a row; the rival race ends the last row)
         float rx = x0 + lw + gap, RW = x1 - rx;
-        int n = title.Length, tasks = n - 1, rows = (tasks + 1) / 2;
-        float rivalH = Mathf.Min(54f * U1, (cy1 - cy0) * 0.26f), eh = (cy1 - cy0 - rivalH - gap * rows) / Mathf.Max(1, rows), ew = (RW - gap) * 0.5f;
-        for (int e = 0; e < n; e++)
+        int n = title.Length, tasks = n - 1, last = tasks % 3, rows = tasks / 3 + 1;
+        float eh = (cy1 - cy0 - gap * (rows - 1)) / rows, ew = (RW - gap * 2f) / 3f;
+        if (result) DrawResult(new Rect(rx, cy0, RW, cy1 - cy0), since, paint);
+        else for (int e = 0; e < n; e++)
         {
             bool rival = e == n - 1;
             float ee = In(since, 1 + e);
             UiKit.PushAlpha(ee);
-            var r = rival ? new Rect(rx, cy1 - rivalH, RW, rivalH) : new Rect(rx + (e % 2) * (ew + gap), cy0 + (e / 2) * (eh + gap), ew, eh);
-            r = UiKit.Rise(r, ee, 14f);
+            float cx = rx + (rival ? last : e % 3) * (ew + gap), cyy = cy0 + (rival ? rows - 1 : e / 3) * (eh + gap);
+            var r = UiKit.Rise(new Rect(cx, cyy, rival ? x1 - cx : ew, eh), ee, 14f);
             bool hit = UiKit.Press(r, open[e], out float p);
             if (paint)
             {
-                EarthHome.Plate(r, false);
-                if (p > 0.01f) UiKit.Rect(r, UiKit.A(Color.white, 0.05f * p));
-                if (!open[e]) UiKit.PushAlpha(0.45f);
-                float px = r.x + 12f * U1, pw = r.width - 24f * U1;
-                if (rival)
-                {
-                    UiKit.Text(new Rect(px, r.center.y - 16f * U1, pw * 0.6f, 18f * U1), title[e], UiKit.HeavyItalic, 13f, UiKit.Fg);
-                    UiKit.Text(new Rect(px, r.center.y + 2f * U1, pw * 0.7f, 14f * U1), open[e] ? target[e] : needLine, UiKit.Body, 9.2f, UiKit.InkSub);
-                    Marks(r.xMax - 12f * U1 - 12f * U1, r.center.y - 3f * U1, stars[e], 1, 9f);
-                }
-                else
-                {
-                    UiKit.Text(new Rect(px, r.y + 9f * U1, pw - 52f * U1, 18f * U1), title[e], UiKit.HeavyItalic, UiKit.Fit(title[e], UiKit.HeavyItalic, 12.5f, pw - 52f * U1, 9f), UiKit.Fg);
-                    Marks(r.xMax - 12f * U1 - 44f * U1, r.y + 15f * U1, stars[e], 3, result && e == sel ? (Time.unscaledTime - resT0 - 0.5f) * 2f : 9f);
-                    UiKit.Text(new Rect(px, r.yMax - 36f * U1, pw, 14f * U1), target[e], UiKit.Body, UiKit.Fit(target[e], UiKit.Body, 9.2f, pw, 6.5f), UiKit.InkSub);
-                    UiKit.Text(new Rect(px, r.yMax - 22f * U1, pw, 14f * U1), best[e], UiKit.Semi, 9.2f, UiKit.InkSoft);
-                }
-                if (!open[e]) UiKit.PopAlpha();
+                Pic(r, e, open[e] ? 1f : 0.42f);
+                if (p > 0.01f) UiKit.Rect(r, UiKit.A(Color.white, 0.06f * p));
+                float px = r.x + 11f * U1, pw = r.width - 22f * U1, ss = 11f * U1;
+                UiKit.Text(new Rect(px, r.yMax - 41f * U1, pw, 18f * U1), title[e], UiKit.HeavyItalic, UiKit.Fit(title[e], UiKit.HeavyItalic, 12.5f, pw, 8.5f), open[e] ? UiKit.Fg : UiKit.InkSub);
+                if (open[e]) Stars(px, r.yMax - 22f * U1, ss, stars[e], rival ? 1 : 3, 9f);
+                else UiKit.Text(new Rect(px, r.yMax - 24f * U1, pw, 14f * U1), needLine, UiKit.Body, UiKit.Fit(needLine, UiKit.Body, 9.2f, pw, 6.5f), UiKit.InkSub);
                 if (e == sel) UiKit.Rect(new Rect(r.x, r.yMax - 2.5f * U1, r.width, 2.5f * U1), UiKit.Team);
             }
             UiKit.PopAlpha();
-            if (hit && open[e]) { if (e == sel && !result) tap = TapStart; sel = e; result = false; }
+            if (hit && open[e]) { if (e == sel) tap = TapStart; sel = e; }
         }
 
         // ---- bottom: back in its fixed place, the chosen event (or the result just driven), the one coloured block
@@ -159,9 +254,9 @@ public sealed class CareerScreens
         {
             EarthHome.Plate(bar);
             float px = bar.x + 14f * U1, pw = bar.width - 28f * U1;
-            string a = result ? resLine : title[sel], b = result ? resSub : target[sel];
+            string a = title[sel], b = result ? resSub : sub[sel];
             UiKit.Text(new Rect(px, bar.center.y - 15f * U1, pw, 16f * U1), a, UiKit.HeavyItalic, UiKit.Fit(a, UiKit.HeavyItalic, 12.5f, pw, 9f), UiKit.Fg);
-            UiKit.Text(new Rect(px, bar.center.y + 1f * U1, pw, 13f * U1), b, UiKit.Body, UiKit.Fit(b, UiKit.Body, 9.4f, pw, 7f), result ? Gold : UiKit.InkSub);
+            UiKit.Text(new Rect(px, bar.center.y + 1f * U1, pw, 13f * U1), b, UiKit.Body, UiKit.Fit(b, UiKit.Body, 9.4f, pw, 7f), UiKit.InkSub);
         }
         if (result && EarthHome.Square(new Rect(bar.xMax + gap, by + (bh - sq) * 0.5f, sq, sq), UiKit.IconArrow)) tap = TapRetry;
         if (EarthHome.Block(UiKit.Rise(new Rect(x1 - mw, by, mw, bh), eb, 16f), result ? "CONTINUE" : "START"))
