@@ -84,6 +84,20 @@ as before the move), save keys (157), structure lock (GameManager 40 files / 934
 calibration identical, circuit order. The three scripts run cleanly, one after the other, on main with the three open
 lane branches merged in (Car physics, AI and race flow, Menus), and the three proofs hold on that tree.
 
-## Measured in the built app
-Not yet: this step gets its own test build, read the same way as the two before it (low-end numbers, pictures, the
-size and the instructions of the Android code against the step 6a2 build).
+## Measured in the built app (test build 1751 = this step, against test build 1750 = steps 6a + 6a2, same main 1e283245)
+- Every job green: Android, web, the log search, both smoke races (the HUD reads `coach.coachT` in every frame of
+  them), the low-end check.
+- Low-end check, all five screens: draws, set-pass, texture and mesh memory identical to build 1750 and to main's
+  build 1743 (race + HUD 219.67 draws, 137.33 set-pass, 83.7 MB textures, 55.0 MB meshes).
+- Pictures, HUD on (chase and cockpit at 300 m and 2,500 m): against main and against build 1750 they differ in as
+  many pixels as two runs of main differ from each other (85 / 65 / 4,156 / 4,579 against 81 / 65 / 6,315 / 4,545:
+  the crowd and the map's dot move). A practice session's first picture is pixel-identical to build 1750's. No
+  exception in the game's console.
+- Not pictured: the card itself. It shows only after two valid practice laps and the picture tool has no way to
+  get there; its drawing code is the part proven to be the same code.
+- Android code (`libil2cpp.so`, section `il2cpp`): 12,608,388 -> 12,608,668 bytes, +280 (+70 instructions: `ldr` +23,
+  `bl` +11, `cbz` +5, the rest shuffles), global-metadata +244 bytes. Web code (wasm, unpacked): +1,791 bytes. That is
+  what one more class costs: its own set-up check, its constructor, the new method, and a "is there an object"
+  check where the hub reaches it.
+- All three steps together against main's build 1743: Android code +1,924 bytes (+0.015 %), web code 52,065 bytes
+  smaller, every low-end number identical.
