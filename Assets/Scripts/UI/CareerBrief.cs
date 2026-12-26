@@ -51,7 +51,7 @@ public sealed class CareerBrief
         var r = new Rect(px, py, pw, ph);
         UiKit.Rect(r, Plate, 4f);
         float ix = px + 14f * U1, rw = 96f * U1, lw = pw - 28f * U1 - rw;
-        UiKit.Text(new Rect(ix, py + 7f * U1, lw, 12f * U1), watch ? "The task  \u00b7  tap to drive" : "Your turn", UiKit.Semi, 8.6f, UiKit.A(Color.white, 0.62f));
+        UiKit.Text(new Rect(ix, py + 7f * U1, lw, 12f * U1), watch ? "Watch  \u00b7  tap to drive" : "Your turn", UiKit.Semi, 8.6f, watch ? Yellow : UiKit.A(Color.white, 0.62f));   // (the big word is behind the start lights in a launch: the plate says it too)
         UiKit.Text(new Rect(ix, py + 19f * U1, lw, 20f * U1), Do[kind], UiKit.Black, UiKit.Fit(Do[kind], UiKit.Black, 12.5f, lw, 7.5f), Color.white);
         // right: the number being made (Watch), over three marks and the target they stand for
         float rx = r.xMax - 14f * U1 - rw;
