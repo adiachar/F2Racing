@@ -1,71 +1,74 @@
-// CareerBrief.cs — what a career task asks, shown while the autopilot drives it first (Adi, Dec 26: "We need to show
-// what is to be done before throwing into race ... most of the players does not read"; "the AI should take the control
-// first before letting us control the car with the timer"). The driving and the phases are Career/CareerDemo.cs and
-// CareerSession.cs (AI and race flow lane); this class only reads CareerDemo.Now and draws:
-//  * Watch: the word WATCH where the count will stand, and one plate under it: the task as one short line, the number
-//    the autopilot is making, the three-star target, how far the demo is, "tap to drive" (in the plate: under it is the car).
-//  * Count: the same plate as "Your turn" (the 3, 2, 1 itself is the qualifying count's, Qualifying.cs).
-//  * Go: the plate fades away.
-// Cost: nothing outside a career task's demo (one test of Phase). Inside it a handful of rects and texts; the race's own
-// type faces only (Black, Semi), no texture, no allocation per frame (the target's text is built once per event; the
-// live number comes from HudNum's cached tenths).
+// CareerBrief.cs — the hint of a career task's pause (Adi, Dec 26: "right before some action, we'll show how to do it,
+// like an UI animation ... the game pauses and the UI tells what to do next. When he really does that, the animation
+// goes and the user takes the control"; only the first two events of chapter 1). The pauses themselves are
+// Career/CareerDemo.cs and CareerSession.cs (AI and race flow lane); this class only reads CareerDemo.Now and draws:
+// the screen a little darker, the real control marked where it is on the screen (the pedal with a level that moves as
+// the finger should, or a bar sweeping to the corner's side), and two or three words. It fades when the pause ends.
+// Cost: nothing outside such a pause (one test of Phase). Inside it a handful of rects and two texts; the race's own
+// type faces only (Black, Semi), no texture, no allocation. The game stands still in a pause: the clock is unscaled.
 using UnityEngine;
 
 public sealed class CareerBrief
 {
     static readonly CareerBrief I = new CareerBrief();
-    static readonly Color Gold = new Color(0.85f, 0.69f, 0.33f), Plate = new Color(0.07f, 0.075f, 0.085f, 0.94f), Yellow = new Color(0.98f, 0.80f, 0.08f);
-    // the task as one line, by CareerKind (a race has no demo)
-    static readonly string[] Do = { "GO WHEN THE LIGHTS GO OUT", "CARRY SPEED THROUGH THE CORNER", "KEEP ALL FOUR WHEELS INSIDE THE WHITE LINES", "", "" };
-    static readonly string[] Live = { "s", "s", "", "", "" };
+    static readonly Color Yellow = new Color(0.98f, 0.80f, 0.08f);
+    // by CareerDemo's Step (1 .. 5): what to do, and how
+    static readonly string[] Do = { "", "HOLD THE GAS HALF WAY", "FULL GAS NOW", "BRAKE NOW", "TURN IN", "BACK ON THE GAS" };
+    static readonly string[] How = { "", "Keep the revs in the band until the lights go out", "The lights are out", "Press the brake pedal", "Steer into the corner", "Raise it little by little" };
+    const float FadeOut = 0.3f;
 
-    CareerEvent ev; string target = "";
+    int step, dir; float t0, endAt = -9f; bool on; Rect gasR, brakeR;
 
-    public static void Draw() { if (CareerDemo.Now.Phase != CareerDemo.None) I.Paint(); }
-
-    void Paint()
+    // gas, brake: the pedals as the HUD draws them this frame (pixels)
+    public static void Draw(Rect gas, Rect brake)
     {
-        if (Event.current.type != EventType.Repaint) return;
-        var d = CareerDemo.Now; int kind = (int)d.Kind;
-        if (kind < 0 || kind >= Do.Length || Do[kind].Length == 0) return;
-        if (!ReferenceEquals(ev, CareerMode.Now))
-        {   // once per event: "3 stars  ·  0.20 s lost to a perfect start"
-            ev = CareerMode.Now;
-            target = ev != null && !double.IsNaN(d.Target) ? ev.Text(d.Target) + " " + ev.Unit : "";
+        var d = CareerDemo.Now;
+        if (d.Phase == CareerDemo.Hold) { I.step = d.Step; I.dir = d.Dir; I.t0 = d.HoldAt; I.on = true; I.gasR = gas; I.brakeR = brake; I.Paint(1f); }
+        else if (I.on)
+        {   // the pause has just ended: the hint leaves on its own clock
+            if (I.endAt < I.t0) I.endAt = Time.unscaledTime;
+            float a = 1f - (Time.unscaledTime - I.endAt) / FadeOut;
+            if (a <= 0f) { I.on = false; I.endAt = -9f; return; }
+            I.Paint(a);
         }
-        bool watch = d.Phase == CareerDemo.Watch;
-        float U1 = UiKit.U(1), W = Screen.width, H = Screen.height, cy = H * 0.27f;
-        float a = d.Phase == CareerDemo.Go ? 1f - d.T : watch ? Mathf.Clamp01(d.T * 30f + 0.2f) : 1f;
-        if (a <= 0.002f) return;
+    }
+
+    void Paint(float fade)
+    {
+        if (Event.current.type != EventType.Repaint || step < 1 || step >= Do.Length) return;
+        float now = Time.unscaledTime, t = Mathf.Max(0f, now - t0), U1 = UiKit.U(1), W = Screen.width, H = Screen.height;
+        float a = fade * Mathf.Clamp01(t / 0.25f);
         var oc = GUI.color; GUI.color = new Color(oc.r, oc.g, oc.b, oc.a * a);
+        UiKit.Rect(new Rect(0f, 0f, W, H), new Color(0f, 0f, 0f, 0.42f));
 
-        // the word, where the count will stand (a slow breath, so it reads as "not you yet")
-        if (watch)
-        {
-            float br = 0.78f + 0.22f * Mathf.Sin(Time.unscaledTime * 2.4f);
-            UiKit.Text(new Rect(0f, cy - 40f * U1, W, 60f * U1), "WATCH", UiKit.Black, 40f, UiKit.A(Yellow, br), TextAnchor.MiddleCenter);
-        }
+        // the words, above the middle
+        float cy = H * 0.30f;
+        string word = Do[step];
+        if (step == CareerDemo.Turn) word = dir < 0 ? "TURN LEFT" : "TURN RIGHT";
+        UiKit.Text(new Rect(0f, cy - 24f * U1, W, 40f * U1), word, UiKit.Black, UiKit.Fit(word, UiKit.Black, 30f, W * 0.7f, 16f), Color.white, TextAnchor.MiddleCenter);
+        UiKit.Text(new Rect(0f, cy + 16f * U1, W, 16f * U1), How[step], UiKit.Semi, 10f, new Color(1f, 1f, 1f, 0.72f), TextAnchor.MiddleCenter);
 
-        // the plate under it
-        float pw = Mathf.Min(380f * U1, W * 0.56f), ph = 46f * U1, px = (W - pw) * 0.5f, py = cy + 40f * U1;
-        var r = new Rect(px, py, pw, ph);
-        UiKit.Rect(r, Plate, 4f);
-        float ix = px + 14f * U1, rw = 96f * U1, lw = pw - 28f * U1 - rw;
-        UiKit.Text(new Rect(ix, py + 7f * U1, lw, 12f * U1), watch ? "Watch  \u00b7  tap to drive" : "Your turn", UiKit.Semi, 8.6f, watch ? Yellow : UiKit.A(Color.white, 0.62f));   // (the big word is behind the start lights in a launch: the plate says it too)
-        UiKit.Text(new Rect(ix, py + 19f * U1, lw, 20f * U1), Do[kind], UiKit.Black, UiKit.Fit(Do[kind], UiKit.Black, 12.5f, lw, 7.5f), Color.white);
-        // right: the number being made (Watch), over three marks and the target they stand for
-        float rx = r.xMax - 14f * U1 - rw;
-        if (watch && !double.IsNaN(d.Value) && Live[kind].Length > 0)
-        {
-            string v = HudNum.Tenths(d.Value);
-            float vw = UiKit.Width(v, UiKit.Black, 17f);
-            UiKit.Text(new Rect(r.xMax - 14f * U1 - vw - 12f * U1, py + 4f * U1, vw + 2f * U1, 22f * U1), v, UiKit.Black, 17f, Color.white);
-            UiKit.Text(new Rect(r.xMax - 14f * U1 - 9f * U1, py + 8f * U1, 10f * U1, 16f * U1), Live[kind], UiKit.Semi, 9f, UiKit.A(Color.white, 0.62f));
+        if (step == CareerDemo.Turn)
+        {   // a bar under the words: a point sweeping from the middle to the corner's side, again and again
+            float bw = 150f * U1, bx = W * 0.5f, by = cy + 52f * U1, k = UiKit.EaseInOut((t % 1.5f) / 1.1f), s = dir < 0 ? -1f : 1f;
+            UiKit.Rect(new Rect(bx - bw, by - 1.5f * U1, bw * 2f, 3f * U1), new Color(1f, 1f, 1f, 0.22f), 2f);
+            float x = bx + s * bw * k;
+            UiKit.Rect(new Rect(Mathf.Min(bx, x), by - 1.5f * U1, Mathf.Abs(x - bx), 3f * U1), Yellow, 2f);
+            UiKit.Dot(new Vector2(x, by), 9f, Yellow); UiKit.Dot(new Vector2(x, by), 4f, Color.white);
         }
-        else for (int i = 0; i < 3; i++) UiKit.Slant(new Rect(r.xMax - 14f * U1 - 46f * U1 + i * 16f * U1, py + 11f * U1, 12f * U1, 6f * U1), Gold);
-        UiKit.Text(new Rect(rx, py + 26f * U1, rw, 14f * U1), target, UiKit.Semi, UiKit.Fit(target, UiKit.Semi, 8.6f, rw, 6f), Gold, TextAnchor.MiddleRight);
-        // how far the demo is
-        if (watch) UiKit.Rect(new Rect(px, r.yMax - 2f * U1, pw * Mathf.Clamp01(d.T), 2f * U1), UiKit.Team);
+        else
+        {   // the pedal: a frame that breathes, and a level moving as the finger should
+            var r = step == CareerDemo.Brake ? brakeR : gasR;
+            float lvl = step == CareerDemo.Revs ? 0.5f * UiKit.EaseOut(t / 0.9f)                // half way, and held
+                : step == CareerDemo.Gas ? UiKit.EaseInOut((t % 2.2f) / 1.7f)                   // slowly to the top
+                : UiKit.EaseOut((t % 1.1f) / 0.35f);                                            // down at once (full gas, the brake)
+            float g = (4f + 2.5f * Mathf.Sin(now * 4.2f)) * U1;
+            UiKit.Outline(new Rect(r.x - g, r.y - g, r.width + g * 2f, r.height + g * 2f), Yellow, 8f, 2f);
+            float h = r.height * lvl;
+            UiKit.Rect(new Rect(r.x, r.yMax - h, r.width, h), new Color(Yellow.r, Yellow.g, Yellow.b, 0.42f), 6f);
+            var at = new Vector2(r.center.x, r.yMax - h);
+            UiKit.Dot(at, 11f, new Color(1f, 1f, 1f, 0.9f)); UiKit.Dot(at, 6f, Yellow);
+        }
         GUI.color = oc;
     }
 }
