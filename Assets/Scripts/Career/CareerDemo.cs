@@ -6,7 +6,7 @@
 //  * Count: 3, 2, 1 with the autopilot still driving (corner, clean laps); the launch has its own lights instead.
 //  * Go: the player drives; the phase stays for GoShow seconds so that a GO can be drawn.
 // Nothing here runs by itself: plain values of one object (CareerDemo.Now), written by the task's own coroutine, which only a career task starts.
-// Pure C# (no UnityEngine).
+// No UnityEngine here.
 
 public sealed class CareerDemo
 {
@@ -14,7 +14,7 @@ public sealed class CareerDemo
 
     public const int None = 0, Watch = 1, Count = 2, Go = 3;
     public const double CountS = 3.0, GoShow = 0.9;
-    public const double WatchPace = 0.97, CountPace = 0.95;   // of the racing line's speed
+    public const double PlacePace = 0.97;   // the car is put on the racing line at this share of its speed
 
     public int Phase { get; internal set; }
     public CareerKind Kind { get; internal set; }
@@ -25,12 +25,15 @@ public sealed class CareerDemo
     public double Target { get; internal set; }  // the three-star target, NaN none
 
     public bool Driving => Phase == Watch || Phase == Count;   // the autopilot has the car
-    internal double Pace => Phase == Watch ? WatchPace : CountPace;
+    // the corner and the laps are driven by a rival's driver (FormulaSim.AiDriver, as fast as the hardest level) in a car of
+    // its own, shown in place of the player's; `own` is the player's car, which comes back at GO
+    internal FormulaSim.AiDriver driver; internal FormulaSim.FormulaCar own;
 
     // a tap during Watch: on to the count
     public void Skip() { if (Phase == Watch) skip = true; }
     internal bool TakeSkip() { bool s = skip; skip = false; return s; }
     bool skip;
+    internal int lineWas = -1;                   // his racing line setting while Watch shows the line (-1: not changed)
 
     // the demo is shown for this event: it has no star yet and was not shown since the game started
     internal bool Wanted(CareerEvent e, int stars) => stars == 0 && !ReferenceEquals(shown, e);

@@ -100,30 +100,58 @@ public partial class GameManager
     // the autopilot is the qualifying hand-over's (QualiInput), so a race step has no line of this
     void CareerDemoOff()
     {
-        CareerDemo.Now.End(); qHandOn = false; qCount = -1; steerReset = true;
-        if (lineGo != null) lineGo.SetActive(showLine && !playground);
+        CareerDemoHandBack(); CareerDemo.Now.End(); qHandOn = false; qCount = -1; steerReset = true;
+        CareerDemoLine(false);
         if (trainOn && trainState == 0) TrainPlace();
     }
 
-    // the car onto the racing line at point i, at the autopilot's speed
-    void CareerDemoPlace(int i, double pace)
+    // the racing line on the road while he watches, whatever his setting; then his setting again
+    void CareerDemoLine(bool on)
     {
-        int N = track.N; i = ((i % N) + N) % N; int a = (i + N - 1) % N, b = (i + 1) % N;
-        var p = track.pts[i];
-        double hw = track.width / 2 - 1.2, lat = System.Math.Max(-hw, System.Math.Min(hw, line.off[i]));
-        car.x = p.x + p.nx * lat; car.y = p.y + p.ny * lat;
-        car.heading = System.Math.Atan2(line.y[b] - line.y[a], line.x[b] - line.x[a]);
-        double v = line.speed[i] * pace;
-        car.vx = v; car.vy = 0; car.r = 0; car.delta = 0; car.wR = double.NaN; car.throttle = 0; car.axLong = 0; car.gear = NetGear(car, (float)v);
+        var d = CareerDemo.Now;
+        if (on) { if (d.lineWas < 0) d.lineWas = lineMode; lineMode = RacingLineView.Full; }
+        else if (d.lineWas >= 0) { lineMode = d.lineWas; d.lineWas = -1; }
+        if (lineGo != null) lineGo.SetActive(showLine && !playground);
+    }
+
+    // a rival's driver in a car as the player's, on the racing line at point i: the car shown and stepped until GO.
+    // Made once per demo (a session start, never in a race)
+    void CareerDemoDrive(int i)
+    {
+        var d = CareerDemo.Now; int N = track.N; i = ((i % N) + N) % N;
+        if (d.driver == null)
+        {
+            var rc = CarConfig.ForClass(classIdx); rc.fuel = false; ScaleAero(rc);
+            rc.compound = Weather.PhysicsCompound(tyreSet); TyreRulesFor(rc, tyreSet);
+            var tune = AiTuning.ForGame(Circuits.At(builtFor), classIdx, AeroPct);
+            d.driver = new AiDriver(track, line, rc, new DriverProfile { name = "demo", pace = 1, consistency = 1, aggression = 0.5 }, tune, 1, 1);
+            d.driver.car.windX = windX; d.driver.car.windY = windY;
+            d.own = car;
+        }
+        double hw = track.width / 2 - 1.2, lat = System.Math.Max(-hw, System.Math.Min(hw, line.off[i])), v = line.speed[i] * CareerDemo.PlacePace;
+        d.driver.Place(i, lat, v);
+        car = d.driver.car; car.gear = NetGear(car, (float)v);
         acc = 0; SnapDrawn(); steerReset = true;
         idx = prevIdx = -1; lineIdx = -1; lineT = double.NaN; lapStart = null; cut = false; offTime = wrongTime = 0;
     }
 
+    // GO, or the demo given up: the player's own car again, where the driver's is and as fast
+    void CareerDemoHandBack()
+    {
+        var d = CareerDemo.Now; var c = d.own; var a = car;
+        if (c != null && d.driver != null && ReferenceEquals(a, d.driver.car))   // (not after a restart: that made a new car)
+        {
+            c.x = a.x; c.y = a.y; c.heading = a.heading; c.vx = a.vx; c.vy = a.vy; c.r = a.r; c.delta = a.delta; c.gear = a.gear; c.wR = double.NaN;
+            car = c; steerReset = true;
+        }
+        d.own = null; d.driver = null;
+    }
+
     // the point the autopilot needs `s` seconds from, to reach point `to`
-    int CareerDemoBack(int to, double s, double pace)
+    int CareerDemoBack(int to, double s)
     {
         int N = track.N, i = ((to % N) + N) % N;
-        for (int k = 0; k < N && s > 0; k++) { i = (i + N - 1) % N; s -= track.ds / System.Math.Max(5.0, line.speed[i] * pace); }
+        for (int k = 0; k < N && s > 0; k++) { i = (i + N - 1) % N; s -= track.ds / System.Math.Max(5.0, line.speed[i]); }
         return i;
     }
 
@@ -140,16 +168,16 @@ public partial class GameManager
         {
             CareerDemo.Now.Shown(e);
             int from = 0, len = 1; double hold = -1;
-            if (e.kind == CareerKind.Corner) { trainState = 0; from = trainStart; len = trainLen; }
+            if (e.kind == CareerKind.Corner) { trainState = 0; from = trainStart; len = trainLen; CareerDemoDrive(from); }
             else if (e.kind == CareerKind.CleanLaps)
             {
                 // the first corner, from 300 m before its apex to 60 m past its exit
                 CornerCoach.Detect(track, line);
                 var c = CornerCoach.Corners[0];
                 from = ((c.apex - (int)(300 / ds)) % N + N) % N; len = ((c.exit - from) % N + N) % N + (int)(60 / ds);
-                CareerDemoPlace(from, CareerDemo.WatchPace);
+                CareerDemoDrive(from);
             }
-            if (e.kind != CareerKind.Launch && lineGo != null) lineGo.SetActive(true);   // the racing line on the road while he watches
+            if (e.kind != CareerKind.Launch) CareerDemoLine(true);   // the racing line on the road while he watches
             double t0 = simTime; float seen = Time.unscaledTime;
             while (true)
             {
@@ -171,7 +199,7 @@ public partial class GameManager
                     if (rel >= len || simTime - t0 > 40) break;
                 }
             }
-            if (lineGo != null) lineGo.SetActive(showLine && !playground);
+            CareerDemoLine(false);
             if (e.kind == CareerKind.Launch) { CareerDemo.Now.End(); qHandOn = false; qCount = -1; ResetCar(); yield break; }   // his own lights now
             CareerDemo.Now.Begin(e, CareerDemo.Count);
         }
@@ -180,7 +208,7 @@ public partial class GameManager
         // 3, 2, 1: the autopilot brings the car to where he takes over (the corner's start; 60 m before the line)
         int go = e.kind == CareerKind.Corner ? trainStart : N - (int)(60 / ds);
         if (e.kind == CareerKind.Corner) trainState = 0;
-        CareerDemoPlace(CareerDemoBack(go, CareerDemo.CountS, CareerDemo.CountPace), CareerDemo.CountPace);
+        CareerDemoDrive(CareerDemoBack(go, CareerDemo.CountS));
         double c0 = simTime;
         while (true)
         {
@@ -193,6 +221,7 @@ public partial class GameManager
             if ((idx >= 0 && ((idx - go) % N + N) % N < N / 2) || t > CareerDemo.CountS + 1.5) break;
         }
         // GO: his car
+        CareerDemoHandBack();
         qHandOn = false; steerReset = true; qCount = 0; CareerDemo.Now.Phase = CareerDemo.Go; CareerDemo.Now.T = 0;
         cut = false; lastValid = true;
         if (e.kind == CareerKind.Corner) { trainState = 1; trainT0 = simTime; trainMaxRel = 0; trainBad = false; }

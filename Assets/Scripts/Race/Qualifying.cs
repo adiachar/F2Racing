@@ -387,8 +387,12 @@ public partial class GameManager
         if (!qHandOn) return input;
         bool demo = CareerDemo.Now.Driving; // a career task's demo and count use this autopilot too (CareerSession.cs: CareerDemoRun ends it)
         if (track == null || line == null || (!demo && (!qualiSession || raceTime >= QualiHand))) { qHandOn = false; qCount = demo ? -1 : 0; steerReset = true; return input; }
-        if (demo && CareerDemo.Now.Kind == CareerKind.Launch) return new CarInput(0, raceTime < Countdown ? LaunchControl.Mid : 1, 0); // the revs in the band, then the floor (StartInput makes the launch of it)
-        double pace = demo ? CareerDemo.Now.Pace : 0.95;
+        if (demo)
+        {
+            if (CareerDemo.Now.Kind == CareerKind.Launch) return new CarInput(0, raceTime < Countdown ? LaunchControl.Mid : 1, 0); // the revs in the band, then the floor (StartInput makes the launch of it)
+            var drv = CareerDemo.Now.driver; // a rival's driver at the wheel of the car shown (CareerDemoDrive): a whole corner needs more than this pursuit
+            if (drv != null && ReferenceEquals(drv.car, car)) return drv.Think(H, simTime, rivals, null, -1, 0);
+        }
         int N = track.N, i = idx >= 0 ? idx : track.Nearest(car.x, car.y).idx;
         double v = System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy);
         double Ld = 5 + 0.22 * v; int ia = (i + System.Math.Max(1, (int)System.Math.Round(Ld / track.ds))) % N;
@@ -399,7 +403,7 @@ public partial class GameManager
         double delta = System.Math.Atan(car.cfg.wheelbase * 2 * fy / System.Math.Max(1.0, fx * fx + fy * fy));
         double lockNow = car.lockAngle > 1e-4 ? car.lockAngle : car.cfg.maxLockDeg * System.Math.PI / 180;
         double steer = System.Math.Max(-1, System.Math.Min(1, -delta / lockNow));
-        double err = line.speed[i] * pace - v;
+        double err = line.speed[i] * 0.95 - v;
         double thr = System.Math.Max(0, System.Math.Min(1, err * 0.5 + 0.6)), brk = System.Math.Max(0, System.Math.Min(1, -err * 0.3));
         if (brk > 0.02) thr = 0;
         return new CarInput(steer, thr, brk);
