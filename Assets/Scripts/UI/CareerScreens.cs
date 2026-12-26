@@ -14,19 +14,21 @@ public sealed class CareerScreens
     static readonly Color Gold = new Color(0.85f, 0.69f, 0.33f);
     static readonly string[] ChapterNo = { "Chapter 1", "Chapter 2", "Chapter 3", "Chapter 4", "Chapter 5", "Chapter 6", "Chapter 7", "Chapter 8", "Chapter 9" };
 
-    int ch, sel; bool result; float resT0;
+    int ch, sel; bool result, goal; float resT0, goalT0;
+    string[][] tgt;   // each event's targets with their unit, one star first (the goal view)
     string[] title, target, best, sub; int[] stars; bool[] open;
     string rivalLine = "", starsLine = "", needLine = "", resLine = "", resSub = "";
     int chStars, chMax, chNeed;
 
     public int Chapter => ch;
+    public void ShotGoal(int e) { if (title != null && e >= 0 && e < title.Length) { sel = e; goal = true; goalT0 = Time.unscaledTime - 9f; } }   // DebugShots menu=career goal=n
     public int Selected => sel;
 
     // the page opens; withResult: an event has just ended (CareerMode.LastResult)
     public void Open(bool withResult)
     {
         var r = withResult ? CareerMode.LastResult : null;
-        intro = false;
+        intro = false; goal = false;
         if (r != null) { ch = Mathf.Clamp(r.chapter, 0, CareerMode.Chapters.Length - 1); sel = r.ev; }
         else { ch = 0; for (int c = 0; c < CareerMode.Chapters.Length; c++) if (CareerMode.ChapterOpen(c)) ch = c; }
         Read();
@@ -53,13 +55,15 @@ public sealed class CareerScreens
     void Read()
     {
         var evs = CareerMode.Events(ch); int n = evs.Length;
-        if (title == null || title.Length != n) { title = new string[n]; target = new string[n]; best = new string[n]; sub = new string[n]; stars = new int[n]; open = new bool[n]; }
+        if (title == null || title.Length != n) { title = new string[n]; target = new string[n]; best = new string[n]; sub = new string[n]; tgt = new string[n][]; stars = new int[n]; open = new bool[n]; }
         for (int e = 0; e < n; e++)
         {
             title[e] = evs[e].Title.ToUpperInvariant();
             stars[e] = CareerMode.Stars(ch, e); open[e] = CareerMode.Open(ch, e);
             var t = CareerMode.Targets(ch, e);
             target[e] = t.Length == 0 ? "Beat " + CareerMode.Chapters[ch].rival : string.Join("   ", t) + "   " + evs[e].Unit;
+            bool secs = evs[e].kind == CareerKind.Launch || evs[e].kind == CareerKind.Corner;
+            tgt[e] = t; if (secs) for (int i = 0; i < t.Length; i++) t[i] += " s";
             string b = CareerMode.Best(ch, e);
             best[e] = b != null ? "Best " + b : "";
             sub[e] = b != null ? target[e] + "      Best " + b : target[e];
@@ -230,6 +234,49 @@ public sealed class CareerScreens
         Cover(r, air, 1f, 1f - Mathf.Clamp01((t - 0.8f) / 0.2f));
     }
 
+    // the goal of the chosen event, shown after its card is tapped (Adi, Dec 26: "it should show the goal of the event in a
+    // very simple ways ... Then he clicks continue"): over the event's picture one plain line of what to do, what is
+    // counted, and what each star asks. Few words; the numbers are the picture.
+    static readonly string[] GoalDo = { "GO THE MOMENT THE LIGHTS GO OUT", "TAKE THE CORNER AS FAST AS YOU CAN", "STAY ON THE TRACK, LAP AFTER LAP", "FINISH AS HIGH AS YOU CAN", "FINISH AHEAD OF YOUR RIVAL" };
+    static readonly string[] GoalCount = { "Time lost at the start", "Time through the corner", "Clean laps in a row", "Your place at the flag", "" };
+    void DrawGoal(Rect r, bool paint)
+    {
+        float t = Time.unscaledTime - goalT0;
+        if (t < 2.4f) UiKit.Busy(0.1f);
+        if (!paint) return;
+        float U1 = UiKit.U(1), e0 = UiKit.EaseOut(t / 0.8f);
+        int kind = Mathf.Clamp((int)CareerMode.Events(ch)[sel].kind, 0, GoalDo.Length - 1);
+        UiKit.PushAlpha(e0);
+        Pic(r, sel, 0.42f);
+        float px = r.x + 18f * U1, pw = r.width - 36f * U1;
+        UiKit.Text(new Rect(px, r.y + 12f * U1, pw, 18f * U1), title[sel], UiKit.HeavyItalic, 12.5f, UiKit.InkSoft);
+        float e1 = UiKit.EaseOut((t - 0.15f) / 0.9f);
+        UiKit.PushAlpha(e1);
+        UiKit.Text(UiKit.Rise(new Rect(px - 1f * U1, r.y + 38f * U1, pw, 34f * U1), e1, 10f), GoalDo[kind], UiKit.HeavyItalic, UiKit.Fit(GoalDo[kind], UiKit.HeavyItalic, 24f, pw, 12f), UiKit.Fg);
+        string cnt = GoalCount[kind].Length > 0 ? GoalCount[kind] : target[sel];
+        UiKit.Text(new Rect(px, r.y + 74f * U1, pw, 16f * U1), cnt, UiKit.Body, 10.5f, UiKit.InkSoft);
+        UiKit.PopAlpha();
+        // what each star asks: one, two, three
+        var tg = tgt[sel]; int n = tg.Length; float cw = pw / 3f, yy = r.yMax - 60f * U1, ss = 13f * U1;
+        if (n == 0)
+        {
+            float e2 = UiKit.EaseOut((t - 0.6f) / 0.8f);
+            UiKit.PushAlpha(e2);
+            Stars(px, yy + 22f * U1, ss * 1.5f, 1, 1, 9f);
+            UiKit.PopAlpha();
+        }
+        for (int i = 0; i < n && i < 3; i++)
+        {
+            float e2 = UiKit.EaseOut((t - 0.6f - 0.22f * i) / 0.8f);
+            UiKit.PushAlpha(e2);
+            float cx = px + i * cw, ry = UiKit.Rise(new Rect(0f, yy, 0f, 0f), e2, 8f).y;
+            Stars(cx, ry, ss, i + 1, i + 1, 9f);
+            UiKit.Text(new Rect(cx - 1f * U1, ry + 17f * U1, cw - 8f * U1, 26f * U1), tg[i], UiKit.HeavyItalic, 19f, UiKit.Fg);
+            UiKit.PopAlpha();
+        }
+        UiKit.PopAlpha();
+    }
+
     // the result of the event just driven, over its picture: the stars one after another, the number, then what it earned
     // (XP, level, driver rating, safety rating). Calm: each part fades up in its turn, nothing shakes or bursts.
     void DrawResult(Rect r, float since, bool paint)
@@ -307,6 +354,7 @@ public sealed class CareerScreens
         int n = title.Length, tasks = n - 1, last = tasks % 3, rows = tasks / 3 + 1;
         float eh = (cy1 - cy0 - gap * (rows - 1)) / rows, ew = (RW - gap * 2f) / 3f;
         if (result) DrawResult(new Rect(rx, cy0, RW, cy1 - cy0), since, paint);
+        else if (goal) DrawGoal(new Rect(rx, cy0, RW, cy1 - cy0), paint);
         else for (int e = 0; e < n; e++)
         {
             bool rival = e == n - 1;
@@ -326,13 +374,13 @@ public sealed class CareerScreens
                 if (e == sel) UiKit.Rect(new Rect(r.x, r.yMax - 2.5f * U1, r.width, 2.5f * U1), UiKit.Team);
             }
             UiKit.PopAlpha();
-            if (hit && open[e]) { if (e == sel) tap = TapStart; sel = e; }
+            if (hit && open[e]) { sel = e; goal = true; goalT0 = Time.unscaledTime; }   // (Adi, Dec 26: a tap on the card shows the event's goal; Continue starts it)
         }
 
         // ---- bottom: back in its fixed place, the chosen event (or the result just driven), the one coloured block
         float eb = In(since, 6);
         UiKit.PushAlpha(eb);
-        if (EarthHome.Square(new Rect(x0, by + (bh - sq) * 0.5f, sq, sq), UiKit.IconBack)) tap = TapBack;
+        if (EarthHome.Square(new Rect(x0, by + (bh - sq) * 0.5f, sq, sq), UiKit.IconBack)) { if (goal) goal = false; else tap = TapBack; }
         float rw = result ? sq + gap : 0f;
         var bar = UiKit.Rise(new Rect(x0 + sq + gap, by, W - sq - gap - mw - gap - rw, bh), eb, 16f);
         if (paint)
@@ -344,10 +392,11 @@ public sealed class CareerScreens
             UiKit.Text(new Rect(px, bar.center.y + 1f * U1, pw, 13f * U1), b, UiKit.Body, UiKit.Fit(b, UiKit.Body, 9.4f, pw, 7f), UiKit.InkSub);
         }
         if (result && EarthHome.Square(new Rect(bar.xMax + gap, by + (bh - sq) * 0.5f, sq, sq), UiKit.IconArrow)) tap = TapRetry;
-        if (EarthHome.Block(UiKit.Rise(new Rect(x1 - mw, by, mw, bh), eb, 16f), result ? "CONTINUE" : "START"))
+        if (EarthHome.Block(UiKit.Rise(new Rect(x1 - mw, by, mw, bh), eb, 16f), result || goal ? "CONTINUE" : "START"))
         {
             if (result) { result = false; Read(); }
-            else if (open[sel]) tap = TapStart;
+            else if (goal) { if (open[sel]) tap = TapStart; }
+            else if (open[sel]) { goal = true; goalT0 = Time.unscaledTime; }
         }
         UiKit.PopAlpha();
         if (leaveT0 > 0f && Time.unscaledTime - leaveT0 < AirLeave + 0.5f) DrawLeave(new Rect(x0, cy0, lw, stripH));

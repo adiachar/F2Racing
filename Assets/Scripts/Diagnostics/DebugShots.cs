@@ -225,7 +225,7 @@ public partial class GameManager
             case "skills": ui.ShotSkills(); break;
             case "challenges": ui.ShotChallenges(); break;   // the Challenges page (MenuChallenges.cs)
             case "downloads": ui.ShotDownloads(DebugShots.GetInt(q, "rows", 4)); break;   // the Downloads page with made-up items (MenuDownloads.cs)
-            case "career": ui.ShotCareer(); break;           // the career's chapter page (CareerScreens.cs; careerstars= sets the stars)
+            case "career": ui.ShotCareer(DebugShots.GetInt(q, "goal", -1)); break;   // the career's chapter page (CareerScreens.cs; careerstars= sets the stars, goal=n opens event n's goal)
             case "card": ui.ShotCard(); break;               // the Driver card page (MenuCard.cs)
             case "unlock": ui.ShotUnlock(DebugShots.GetInt(q, "ut", 2600) / 1000f, DebugShots.GetInt(q, "urow", 0)); break;   // the badge unlock (MenuUnlock.cs; ut in ms)
             case "guide": ui.ShotGuide(DebugShots.GetInt(q, "map", 0), DebugShots.Get(q, "ginset", "0") == "1"); break;   // the track guide (MenuGuide.cs)   // the driving school (skill=0..7, skillrate=: MenuSkills.cs)

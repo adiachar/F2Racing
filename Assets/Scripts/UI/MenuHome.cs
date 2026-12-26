@@ -122,7 +122,7 @@ public sealed partial class MenuUI
         return Choice.None;
     }
 
-    internal void ShotCareer() { career.Open(false); GoPage(Page.Career); }   // DebugShots menu=career
+    internal void ShotCareer(int goal = -1) { career.Open(false); career.ShotGoal(goal); GoPage(Page.Career); }   // DebugShots menu=career
     // the career's chapter page (CareerScreens.cs): the way in on the Earth, then the chapter's own pictures
     Choice DrawCareer()
     {
