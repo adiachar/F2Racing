@@ -1068,31 +1068,32 @@ if (args.Length > 0 && args[0] == "arrowlet")
         long b0 = GC.GetAllocatedBytesForCurrentThread(); for (int i = 0; i < 1000; i++) sink += PlayerSteer.EasyCounter(0.1, 0.2, 0.1, 0.1, 0.7); long b1 = GC.GetAllocatedBytesForCurrentThread();
         Console.WriteLine($"  AssistSteer: old {bo:F2} ns, new {bn:F2} ns once a frame ({(bn - bo) / 8.33e6 * 100:F7} % of an 8.33 ms frame), {b1 - b0} bytes ({sink:F0})"); return;
     }
+    double hold = double.Parse(Environment.GetEnvironmentVariable("HOLD") ?? "1.5", CultureInfo.InvariantCulture); // s the arrow is held (HOLD=0.2: a tap)
     foreach (int cls in new[] { 0, 1, 2 })
     foreach (double kmh in new[] { 60.0, 100, 150, 200, 250 })
     {
         var c = CarConfig.ForClass(cls); c.clA *= 0.36; c.clAX *= 0.36; c.tc = TcMode.High; c.abs = true; c.fuel = false; c.steerSpeed = 30; c.steerReturn = 18; c.speedSens = 0;
         var car = new FormulaCar(c) { vx = kmh / 3.6, gear = kmh < 90 ? 2 : kmh < 130 ? 3 : kmh < 180 ? 4 : kmh < 220 ? 5 : 6 };
         var hands = new PlayerSteer.Hands(); var filt = new SteerFilter(); filt.Reset(0);
-        double arrow = 0, cs = 0, rTurn = 0, rOpp = 0, inOpp = 0, wOpp = 0, hRel = 0, hMin = 0, hMax = 0, bRel = 0, bMax = 0, gMin = 1, gEase = 1;
+        double arrow = 0, cs = 0, rTurn = 0, rOpp = 0, inOpp = 0, wOpp = 0, hRel = 0, hMin = 0, hMax = 0, bRel = 0, bMax = 0, gMin = 1, gEase = 1, gRel = 1, gLow = 0, aRel = 0, aBack = 0;
         for (int f = 0; f < fps * 3; f++)
         {
-            double t = f / (double)fps, dt = 1.0 / fps, v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy); bool held = t < 1.5;
+            double t = f / (double)fps, dt = 1.0 / fps, v = Math.Sqrt(car.vx * car.vx + car.vy * car.vy); bool held = t < hold;
             double tgt = held ? 1 / (1 + 0.25 * (v / 30) * (v / 30)) : 0;
-            arrow = tgt == 0 ? Math.Max(0, arrow - 8.5 * dt) : arrow < tgt ? Math.Min(tgt, arrow + 3 * dt) : Math.Max(tgt, arrow - 3 * dt);
+            arrow = PlayerSteer.ArrowRamp((float)arrow, (float)tgt, 3, (float)dt); if (!held && arrow > 0.1 * aRel) aBack = t - hold; if (held) aRel = arrow;
             double beta = Math.Atan2(car.vy, Math.Max(Math.Abs(car.vx), 1)), over = Math.Sign(beta) * Math.Max(0, Math.Abs(beta) - 0.04);
             double target = ast && v >= 8 ? Math.Clamp(over / 0.10, -1, 1) * 0.7 * Math.Clamp((v - 8) / 10, 0, 1) : 0;
             if (easy) cs += (target - cs) * Math.Min(1, dt * 7); else cs = target;
             double steer = easy && fix ? PlayerSteer.EasyCounter(arrow, cs, beta, car.r, 0.7 * Math.Clamp((v - 8) / 10, 0, 1)) : Math.Clamp(arrow - cs, -1, 1);
-            if (f == fps * 3 / 2 && kick != 0) car.r -= kick;
+            if (f == (int)Math.Round(fps * hold) && kick != 0) car.r -= kick;
             filt.BeginFrame(steer, 240 / fps, H);
             for (int k = 0; k < 240 / fps; k++)
             {
                 double s = filt.Step(H);
                 if (easy) s = PlayerSteer.Grip(car, crv ? PlayerSteer.EasyCurve(s) : s, hands, H);
                 double g = flat ? 1 : Math.Clamp(0.3 + (kmh / 3.6 - car.vx) * 0.5, 0, 1), bk = brakeIn; if (bk > 0) g = 0;
-                if (easy) { gEase = PlayerThrottle.EaseGas((float)gEase, PlayerThrottle.Easy((float)g, car.alphaR, car.alphaF), (float)H); g = gEase; }
-                if (held) gMin = Math.Min(gMin, g);
+                if (easy) { gEase = PlayerThrottle.EaseGas((float)gEase, PlayerThrottle.Easy((float)g, car.alphaR, car.alphaF, !held), (float)H); g = gEase; }
+                if (held) gMin = Math.Min(gMin, g); else { gRel = Math.Min(gRel, g); if (g < 0.9) gLow += H; }
                 car.Step(new CarInput(s, g, t > 1.2 ? bk : 0), H);
                 if (held) { rTurn = Math.Min(rTurn, car.r); hRel = car.heading; hMin = hRel; bRel = car.vy / Math.Max(1, car.vx); }
                 else
@@ -1102,9 +1103,9 @@ if (args.Length > 0 && args[0] == "arrowlet")
                 }
                 bMax = Math.Max(bMax, Math.Abs(car.vy / Math.Max(1, car.vx)));
             }
-            if (dbg == $"{cls}:{kmh:F0}" && f % 3 == 0 && t > 1.2) Console.WriteLine($"    t {t:F2} arrow {arrow:F2} cs {cs:F2} steer {steer:F2} wheel {car.delta * 57.3:F1} r {car.r * 57.3:F1} beta {beta * 57.3:F1} v {v * 3.6:F0}");
+            if (dbg == $"{cls}:{kmh:F0}" && f % 3 == 0 && t > 1.2) Console.WriteLine($"    t {t:F2} arrow {arrow:F2} cs {cs:F2} steer {steer:F2} wheel {car.delta * 57.3:F1} r {car.r * 57.3:F1} beta {beta * 57.3:F1} v {v * 3.6:F0} slipF {car.alphaF * 57.3:F1} slipR {car.alphaR * 57.3:F1} gas {gEase:F2}");
         }
-        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {kmh,3:F0} km/h: slide at release {bRel * 57.3,5:F1} deg (max {bMax * 57.3:F0}, end {Math.Atan2(car.vy, Math.Max(1, car.vx)) * 57.3:F0}), assist opposite {-inOpp * 100,3:F0} %, wheels left {wOpp * 57.3,4:F1} deg, yaw left {rOpp * 57.3,5:F1} deg/s = {rOpp / Math.Max(1e-6, -rTurn) * 100,3:F0} % of the turn's, nose back left {(hMax - hMin) * 57.3,5:F1} deg{(flat ? $", lowest gas in the turn {gMin * 100:F0} %" : "")}");
+        Console.WriteLine($"  {CarConfig.ClassNames[cls],-15} {kmh,3:F0} km/h: slide at release {bRel * 57.3,5:F1} deg (max {bMax * 57.3:F0}, end {Math.Atan2(car.vy, Math.Max(1, car.vx)) * 57.3:F0}), assist opposite {-inOpp * 100,3:F0} %, wheels left {wOpp * 57.3,4:F1} deg, yaw left {rOpp * 57.3,5:F1} deg/s = {rOpp / Math.Max(1e-6, -rTurn) * 100,3:F0} % of the turn's, nose back left {(hMax - hMin) * 57.3,5:F1} deg{(flat ? $", lowest gas in the turn {gMin * 100:F0} %, after letting go {gRel * 100:F0} % (under 90 % for {gLow:F2} s), arrow 90 % back in {aBack:F2} s" : "")}");
     }
     return;
 }
@@ -1124,6 +1125,7 @@ if (args.Length > 0 && args[0] == "easydrive")
     // (PlayerThrottle.EaseBrake): brake swings 28-88/min -> 19-48/min; BUP / BDN: other rates.
     double LOOKV = double.Parse(Environment.GetEnvironmentVariable("LOOKV") ?? "0.3", CultureInfo.InvariantCulture), HANDS = double.Parse(Environment.GetEnvironmentVariable("HANDS") ?? "0.1", CultureInfo.InvariantCulture);
     double SLIDE = double.Parse(Environment.GetEnvironmentVariable("SLIDE") ?? "0", CultureInfo.InvariantCulture), CAP = double.Parse(Environment.GetEnvironmentVariable("CAP") ?? "0", CultureInfo.InvariantCulture);
+    bool ARROWS = Environment.GetEnvironmentVariable("ARROWS") == "1"; double ANT = double.Parse(Environment.GetEnvironmentVariable("ANT") ?? "0.05", CultureInfo.InvariantCulture), REACT = double.Parse(Environment.GetEnvironmentVariable("REACT") ?? "0.1", CultureInfo.InvariantCulture); // ARROWS=1: the player steers with the arrow buttons (a choice every REACT s, ANT s ahead); HANDS=0.02 LOOKV=0.15-0.2 drives them cleanly
     double EDT0 = double.Parse(Environment.GetEnvironmentVariable("EDT0") ?? "0", CultureInfo.InvariantCulture), SCURV = double.Parse(Environment.GetEnvironmentVariable("SCURV") ?? "0.006", CultureInfo.InvariantCulture), SBK = double.Parse(Environment.GetEnvironmentVariable("SBK") ?? "9", CultureInfo.InvariantCulture);
     double BK = double.Parse(Environment.GetEnvironmentVariable("BK") ?? (Environment.GetEnvironmentVariable("OLD") == "1" ? "1.02" : "0.90"), CultureInfo.InvariantCulture);
     double BREL = double.Parse(Environment.GetEnvironmentVariable("BREL") ?? "0", CultureInfo.InvariantCulture); bool AST = Environment.GetEnvironmentVariable("AST") != "0"; bool EASYGAS = Environment.GetEnvironmentVariable("OLD") != "1"; double BUP = double.Parse(Environment.GetEnvironmentVariable("BUP") ?? "0", CultureInfo.InvariantCulture), BDN = double.Parse(Environment.GetEnvironmentVariable("BDN") ?? "4", CultureInfo.InvariantCulture); bool ECURVE = Environment.GetEnvironmentVariable("ECURVE") != "0"; bool LIM = Environment.GetEnvironmentVariable("LIM") != "0"; bool SMOOTH = Environment.GetEnvironmentVariable("OLD") != "1" && Environment.GetEnvironmentVariable("SMOOTH") != "0";
@@ -1141,6 +1143,7 @@ if (args.Length > 0 && args[0] == "easydrive")
         c.steerSpeed = 30; c.steerReturn = 18; c.speedSens = 0;
         var car = new FormulaCar(c); var hands = new PlayerSteer.Hands();
         int i0 = N - 30; var p0 = t.pts[i0]; car.x = p0.x; car.y = p0.y; car.heading = Math.Atan2(p0.ty, p0.tx); car.vx = 20; car.gear = 2;
+        float arrowV = 0; int aHeld = 0; double aWait = 0, aRate = 0, aLast = 0;
         double tt = 0, offT = 0, steerIn = 0, pedalB = 0, pedalG = 0, lapStart = double.NaN, maxBeta = 0; int idx = i0, laps = 0, spins = 0; bool spun = false, wasOff = false;
         double bendT = 0, bendBr = 0, bendLow = 0; var lapT = new List<double>(); double frame = 0, aCs = 0, easyG = 0, gasTV = 0, turnT = 0, cutT = 0, cutSum = 0; int cutN = 0; bool cutOn = false; int gasRev = 0, gasDir = 0, brRev = 0, brDir = 0; double gasExt = 0, brExt = 0, brTV = 0, brPrev = 0;
         // the game's EasyCap (GameManagerSettings; ECAP=0: before Dec 19, 0.90 everywhere) (Dec 19): the margin only where the line is not flat out on a straight, joined by the line's own braking
@@ -1198,14 +1201,20 @@ if (args.Length > 0 && args[0] == "easydrive")
                     thumb = 0.5 * (lo + hi);
                 }
                 steerIn += (thumb - steerIn) * Math.Min(1, dt / HANDS);
+                if (ARROWS) // the arrow buttons: on or off, decided at most every REACT s; held while more steering is wanted than the ramp has
+                {
+                    aRate += ((steerIn - aLast) / dt - aRate) * Math.Min(1, dt / 0.05); aLast = steerIn;
+                    if ((aWait -= dt) <= 0) { double w = steerIn + ANT * aRate; int press = Math.Abs(w) < 0.08 || Math.Abs(arrowV) > Math.Abs(w) && arrowV * w > 0 ? 0 : Math.Sign(w); if (press != aHeld) { aHeld = press; aWait = REACT; } }
+                    arrowV = PlayerSteer.ArrowRamp(arrowV, (float)(aHeld / (1 + 0.25 * (v / 30) * (v / 30))), 3, (float)dt);
+                }
                 // steering assist High with easy driving (GameManagerSettings.AssistSteer): countersteer, eased
-                double stIn = steerIn;
+                double stIn = ARROWS ? arrowV : steerIn;
                 if (AST && v >= 8)
                 {
                     double bb = Math.Atan2(car.vy, Math.Max(Math.Abs(car.vx), 1)), over = Math.Sign(bb) * Math.Max(0, Math.Abs(bb) - 0.04);
                     double tgt = Math.Clamp(over / 0.10, -1, 1) * 0.7 * Math.Clamp((v - 8) / 10, 0, 1);
                     aCs += (tgt - aCs) * Math.Min(1, dt * 7);
-                    stIn = Environment.GetEnvironmentVariable("CSNEW") != "0" ? PlayerSteer.EasyCounter(steerIn, aCs, bb, car.r, 0.7 * Math.Clamp((v - 8) / 10, 0, 1)) : Math.Clamp(steerIn - aCs, -1, 1);
+                    stIn = Environment.GetEnvironmentVariable("CSNEW") != "0" ? PlayerSteer.EasyCounter(stIn, aCs, bb, car.r, 0.7 * Math.Clamp((v - 8) / 10, 0, 1)) : Math.Clamp(stIn - aCs, -1, 1);
                 }
                 // braking assist High (AssistBrake)
                 float auto = 0; double vt = double.MaxValue;
@@ -1228,7 +1237,7 @@ if (args.Length > 0 && args[0] == "easydrive")
                 if (brDir >= 0) { if (pedalB > brExt) brExt = pedalB; else if (pedalB < brExt - 0.15) { brRev++; brDir = -1; brExt = pedalB; } }
                 else { if (pedalB < brExt) brExt = pedalB; else if (pedalB > brExt + 0.15) { brRev++; brDir = 1; brExt = pedalB; } }
                 brTV += Math.Abs(pedalB - brPrev); brPrev = pedalB;
-                double gOut = EASYGAS ? PlayerThrottle.Easy((float)pedalG, car.alphaR, car.alphaF) : pedalG;
+                double gOut = EASYGAS ? PlayerThrottle.Easy((float)pedalG, car.alphaR, car.alphaF, ARROWS && aHeld == 0) : pedalG;
                 if (car.vx > 15 && Math.Abs(car.r * car.vx) > 5) { turnT += dt; cutSum += Math.Max(0, pedalG - gOut) * dt; if (pedalG - gOut > 0.15) { cutT += dt; if (!cutOn) { cutN++; cutOn = true; } } else if (pedalG - gOut < 0.05) cutOn = false; } // in a turn: what the slide easing takes off the gas
                 if (SMOOTH) { easyG = PlayerThrottle.EaseGas((float)easyG, (float)gOut, (float)dt); gOut = easyG; }
                 if (car.vx > 15 && Math.Abs(car.r * car.vx) > 3 && Math.Abs(car.r) < 0.01 * car.vx) { bendT += dt; if (pedalB > 0.05) bendBr += dt; else if (gOut < 0.9) bendLow += dt; } // slight bends (radius over 100 m)
@@ -1239,7 +1248,7 @@ if (args.Length > 0 && args[0] == "easydrive")
             }
             double s = useGrip ? PlayerSteer.Grip(car, ECURVE ? PlayerSteer.EasyCurve(inp.steer) : inp.steer, hands, H) : inp.steer;
             WheelContact.Update(t, line, car, idx, nr.lateral, 1);
-            if (Environment.GetEnvironmentVariable("EDDBG") == "1" && ((int)(tt / H)) % 24 == 0 && tt > EDT0 && tt < EDT0 + 3) Console.WriteLine($"    t {tt:F1} v {v * 3.6:F0} lat {nr.lateral:F1} line {line.off[idx]:F1} beta {beta0 * 57.3:F0} in {inp.steer:F2} s {s:F2} thr {inp.throttle:F2} brk {inp.brake:F2} line v {line.speed[idx] * 3.6:F0} gL {-PlayerSteer.Grip(car, -1) * c.maxLockDeg:F1} gR {-PlayerSteer.Grip(car, 1) * c.maxLockDeg:F1} delta {car.delta * 57.3:F1} r {car.r * 57.3:F1}");
+            if (Environment.GetEnvironmentVariable("EDDBG") == "1" && ((int)(tt / H)) % 24 == 0 && tt > EDT0 && tt < EDT0 + 3) Console.WriteLine($"    t {tt:F1} v {v * 3.6:F0} lat {nr.lateral:F1} line {line.off[idx]:F1} beta {beta0 * 57.3:F0} arrow {arrowV:F2}/{aHeld} in {inp.steer:F2} aF {car.alphaF*57.3:F1} aR {car.alphaR*57.3:F1} s {s:F2} thr {inp.throttle:F2} brk {inp.brake:F2} line v {line.speed[idx] * 3.6:F0} gL {-PlayerSteer.Grip(car, -1) * c.maxLockDeg:F1} gR {-PlayerSteer.Grip(car, 1) * c.maxLockDeg:F1} delta {car.delta * 57.3:F1} r {car.r * 57.3:F1}");
             if (drsZ != null && drsZ[idx] && laps >= 1) { zT += H; if (inp.throttle <= 0.9) zLow += H; if (car.aeroX > 0.5) zOpen += H; if (v > line.speed[idx] * BK - 1) zCap += H; }
             car.Step(new CarInput(s, inp.throttle, inp.brake), H); tt += H;
         }

@@ -152,6 +152,19 @@ public static class PlayerSteer
         return o < -1 ? -1 : o > 1 ? 1 : o;
     }
 
+    // The arrow buttons' input, a step of dt from val towards target (0 = no arrow held). Turning in: turnIn per second.
+    // Letting go: quick at first, then softer near the centre (Adi, Dec 26: "it feels like it is snapping back very fast ...
+    // the turn speed is good"): full to centre in 0.21 s, half in 0.13 s; before, 0.12 and 0.06 s (8.5 per second).
+    // Slower than this spins the car in easy driving: PhysicsCheck 'easydrive' ARROWS=1, 324 races of 12 players: 6 spun
+    // (7 before), 26 with a steady 3 per second, more with a longer soft end. The other arrow pressed: through the centre
+    // as fast as before.
+    public static float ArrowRamp(float val, float target, float turnIn, float dt)
+    {
+        bool across = val * target < 0;
+        if (target == 0 || across) { float back = (across ? 8.5f : 3 + 4 * Math.Abs(val)) * dt; return val > 0 ? Math.Max(0, val - back) : Math.Min(0, val + back); }
+        return val < target ? Math.Min(target, val + turnIn * dt) : Math.Max(target, val - turnIn * dt);
+    }
+
     // where the magic formula peaks (B x alpha), for this tyre shape; the same search as FormulaCar.PeakBa, cached
     static double keyC = double.NaN, keyE = double.NaN, peak = 1;
     public static double PeakBa(CarConfig c)

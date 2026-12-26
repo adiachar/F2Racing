@@ -3,7 +3,7 @@
 //  * A finger that lands on an arrow owns the arrows until it lifts; it presses the arrow nearest to it, so a thumb
 //    can roll from one arrow to the other without lifting. One thumb on each = no steering.
 //  * Capped by speed (40 % of full input at 300 km/h). The input ramps like a thumb, not a switch: full in ~0.33 s at 90 % Steering sensitivity (lower = slower), back
-//    to centre in ~0.12 s, and through centre first when the arrow changes. A tap gives a small correction. Then
+//    to centre in ~0.2 s, softly (PlayerSteer.ArrowRamp), and fast through centre when the arrow changes. A tap gives a small correction. Then
 //    the same AssistSteer as every style; the car's own steering rack (rate, return, speed lock) is unchanged.
 //  * Customize HUD moves and resizes each arrow on its own (LayLeft, LayRight; HudEditor.cs).
 //  * Drawing: only two white chevrons, no background (Adi, Dec 19), brighter while pressed; no textures made, nothing allocated.
@@ -58,9 +58,7 @@ public partial class GameManager
         // a held arrow can't hold a small angle like a thumb can: cap it by speed (the Quick curve, Car physics lane
         // Dec 18: ~54 % at 200 km/h, 40 % at 300), so arrows feel the same whatever "Steering at speed" is set to
         if (car != null && tgt != 0f) { float v = (float)System.Math.Sqrt(car.vx * car.vx + car.vy * car.vy) / 30f; tgt /= 1f + 0.25f * v * v; }
-        if (tgt == 0f || arrowVal * tgt < 0f) arrowVal = Mathf.MoveTowards(arrowVal, 0f, 8.5f * dt);
-        else arrowVal = Mathf.MoveTowards(arrowVal, tgt, 3f * steerGain / 0.9f * dt);
-        return arrowVal;
+        return arrowVal = PlayerSteer.ArrowRamp(arrowVal, tgt, 3f * steerGain / 0.9f, dt);
     }
     void ArrowRelease() { arrowFinger[0] = arrowFinger[1] = -1; arrowTarget = arrowVal = 0f; }
 

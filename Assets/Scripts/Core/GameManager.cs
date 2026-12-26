@@ -581,7 +581,7 @@ public partial class GameManager : MonoBehaviour
         if (steerFromTilt) steer = TiltSteer();            // its own smooth curve and soft full lock (TiltToSteer)
         else if (steerHeld) steer = ShapeSteer(steer);       // the keyboard is on/off: no curve
         steer = AssistSteer(steer, dt);
-        return new CarInput(steer, PlayerGas(pedalGas, dt), LockGuard(dt)); // throttle aids: PlayerThrottle.cs (TC Off = none)
+        return new CarInput(steer, PlayerGas(pedalGas, dt, arrowSteer && arrowTarget == 0f && kSteer == 0f), LockGuard(dt)); // throttle aids: PlayerThrottle.cs (TC Off = none)
     }
     // ABS off = the pedal goes straight to the brakes (Adi, Dec 4: "even with ABS off the wheels are not locking up"; his
     // yes on Dec 5 once lock-ups stopped spinning the car, CarConfig.slideSideGrip). The old guard (Nov 29) held the pedal

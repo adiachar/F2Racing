@@ -257,12 +257,12 @@ public partial class GameManager
     // Test: throttle curve and Test: slide control (Handling test, input level, the physics is untouched): PlayerThrottle.cs,
     // with every other game-side change to the player's throttle. Slide control is a traction aid: TC Off skips it.
     float easyGas;                                          // easy driving: the gas the car gets now (eased)
-    float PlayerGas(float pedal, float dt)
+    float PlayerGas(float pedal, float dt, bool letGo)
     {
         float u = PlayerThrottle.Apply(pedal, tc, handTest, slideDeg, thrCurvePct, car != null ? car.alphaR : double.NaN);
         if (!EasyDrive) { easyGas = u; return u; }
         // easy driving: the gas eases when the rear slides, and rises and falls smoothly (Adi, Dec 19: "smooth gas")
-        easyGas = PlayerThrottle.EaseGas(easyGas, PlayerThrottle.Easy(u, car.alphaR, car.alphaF), dt);
+        easyGas = PlayerThrottle.EaseGas(easyGas, PlayerThrottle.Easy(u, car.alphaR, car.alphaF, letGo), dt);
         return easyGas;
     }
     void SetupChanged() { if (car != null) ApplySetup(car.cfg); } // takes effect at once, also in a race

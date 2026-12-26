@@ -32,10 +32,14 @@ public static class PlayerThrottle
     // and every cornering car has 2-4 deg, so every turn cut the gas (Adi: "with each of the turning, the accelerator is
     // dipping down, instead of keeping the same"). PhysicsCheck 'easydrive', 216 races of a player who weaves: gas cut in
     // turns 20 % of the time before, 2 % now; 0 spins before, 1 now.
-    public static float Easy(float u, double alphaR, double alphaF)
+    // letGo: no steering arrow is held (Adi, Dec 26: "when I leave it, the accelerator is dipping down after making that
+    // turn"). The fronts' slip goes with the arrow at once and the rears' 2-5 deg a moment later, which read as a slide:
+    // gas down to 15-40 % after every turn. Now the rears may have LetGoSlip then; 75-100 % (PhysicsCheck 'arrowlet').
+    const double LetGoSlip = 5 * Math.PI / 180;
+    public static float Easy(float u, double alphaR, double alphaF, bool letGo)
     {
         if (double.IsNaN(alphaR) || double.IsNaN(alphaF)) return u; // Math.Sign throws on NaN
-        double over = (Math.Abs(alphaR) - Math.Max(0, alphaF * Math.Sign(alphaR))) * (180.0 / Math.PI);
+        double over = (Math.Abs(alphaR) - Math.Max(letGo ? LetGoSlip : 0, alphaF * Math.Sign(alphaR))) * (180.0 / Math.PI);
         return u * (float)Math.Clamp(1 - over / 1.5, 0.15, 1);
     }
 
