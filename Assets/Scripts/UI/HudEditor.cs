@@ -11,6 +11,7 @@
 //  * Nothing here runs in a race unless the editor is open; nothing is allocated per frame.
 using UnityEngine;
 using static HudDraw;
+using static HudPalette;
 
 public partial class GameManager
 {

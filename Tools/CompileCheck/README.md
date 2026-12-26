@@ -57,6 +57,12 @@ with the loads and stores of locals and `dup` left out, every other instruction 
 local was added, and the method did not grow. They are listed with their sizes. The last line is `IL IDENTICAL`, or
 `IL IDENTICAL without optimisation; optimised code identical except N methods that got shorter`, or `IL DIFFERS`.
 The optimised rule alone would not see two same-type locals swapped; the unoptimised run does, which is why both run.
+A moved `readonly` field may also be read through its address (`ldsflda`, as in `HudGrey.r`); a write stops the compare.
+
+The plan also takes the lines for a feature that becomes an object of its own (structure step 6b: `new Owner::field`,
+`new Dest::Method`, `Owner::Method -> Dest (a, b)`). **That part is in preparation and has not proven a move yet**:
+it is described here once step 6b has used it and it has caught its planted changes. A plan without such lines (the
+two above) goes through the same code as before; both finished proofs and their planted changes were re-run with it.
 
 ## split: move members of a big type into partial files
 `split <Scripts dir> <plan>` moves the named members (methods, nested types, properties with bodies; with `type *`

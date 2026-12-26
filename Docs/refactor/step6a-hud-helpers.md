@@ -43,13 +43,33 @@ new main; nobody merges by hand.
   printed `IL DIFFERS` for each, and passes the tree as it is.
 
 ## What is different, all of it
-1. Calls of the six former instance methods pass one argument less (no `this`). Never slower.
+1. Calls of the six former instance methods pass one argument less (no `this`) in the compiled C# code. In the built
+   Android app it is the other way round by one instruction: see "Measured in the built app" below.
 2. The 15 calls through `g` no longer check `g` for null. `g` is set once in the constructor from `this`, and the same
    methods read other members of `g` first.
 3. `GlassTop/Bot/Line` are made when `HudPalette` is first used instead of with `GameManager`'s other statics: three
    `new Color(...)` of constants, no order dependence.
 4. Two more script files (`HudDraw.cs`, `HudPalette.cs`). The file count alone has moved the low-end gate's draw count
    by one or two before (memory of the far-car LOD order, fixed on main by `FarLodOrder`): the gate must confirm.
+
+## Measured in the built app (test build 1746 against main's build 1737 of the same commit, 6c971e01)
+- Low-end check, all five screens: draws, set-pass, texture and mesh memory identical (race + HUD 219.67 draws, 137.33
+  set-pass, 83.7 MB textures, 55.0 MB meshes). Both smoke races pass. No error in the build logs.
+- Pictures (chase and cockpit at 300 m and 2,500 m, HUD on): against main they differ only where main differs from
+  itself on a second run (the stats numbers and the moving crowd); two of the four are pixel-identical outside the
+  stats text.
+- Web build: the game's code is 53,646 bytes SMALLER (27,385,546 -> 27,331,900 unpacked).
+- Android: the game's code is 2,024 bytes BIGGER (12,596,416 -> 12,598,440, +0.016 %; the APK +406 bytes). Read in the
+  disassembly: IL2CPP gives every method a hidden last argument. While `S` was a method of `GameManager`, in the same
+  C++ file as its callers, the C++ compiler saw that `S` never reads it and the callers passed nothing
+  (853 of 878 calls of `S` were a bare `bl`). `HudDraw.S` is compiled in another file, so each caller now clears one
+  register first (`mov x0, xzr`): +920 `mov` in all. Against that, about 72 "is GameManager set up" checks are gone
+  (-170 `ldr`, -72 `cbnz`, -73 `bl`), because `Glass`, `Disc`, `Fade`, `TF` are no longer static methods of a class
+  with static initialisers. `S` itself is the same code.
+- Per frame that is one more register clear for each helper call: by my estimate around a thousand a frame, under one
+  microsecond of a 16,600 microsecond frame. It cannot be measured on a phone, but it is not zero, and every later
+  move of step 6 will do the same at each call that crosses from one class into another. Adi decides whether step 6
+  goes on at that price.
 
 Checks on the commit: SyntaxCheck, CompileCheck (Android 2812416 bytes, WebGL 2799616; main 2813440 / 2800640), save
 keys, structure lock (tightened: GameManager fields 953 -> 950), physics lock, calibration (identical to the locked

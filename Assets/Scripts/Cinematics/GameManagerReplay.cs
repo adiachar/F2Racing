@@ -11,6 +11,7 @@
 //  * Deleted (its memory freed) as soon as the results page is left (TapeKeep), unless a video of it is in Downloads.
 using UnityEngine;
 using static HudDraw;
+using static HudPalette;
 
 public partial class GameManager
 {

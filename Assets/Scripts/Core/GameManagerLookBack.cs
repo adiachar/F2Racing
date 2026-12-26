@@ -19,6 +19,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using static HudDraw;
+using static HudPalette;
 
 public partial class GameManager
 {

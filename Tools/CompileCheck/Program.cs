@@ -128,7 +128,29 @@ string NF(FieldReference f) => NT(f.FieldType) + " " + (MovedTo(f.DeclaringType,
 // in the way before; those are held to the rule in TempsOnly (below, in the driver) and listed.
 Dictionary<string, string> HelperPlan = null; bool HelperBefore = false; int HelperThis = 0, HelperThrough = 0, HelperCalls = 0;
 List<string> HelperNotes = new List<string>();
-string MovedTo(TypeReference owner, string name) => HelperPlan != null && HelperBefore && owner != null && HelperPlan.TryGetValue(owner.FullName + "::" + name, out var to) ? to : null;
+// Feature mode (the same --helpers plan, structure step 6b): a feature of the hub class becomes a class of its own that
+// the hub HOLDS. Its instance fields and methods stay instance members, now of the new class. Extra plan lines:
+//   new GameManager::coach                                  the hub's new field that holds the object (made in its constructor)
+//   GameManager::DrawCoachCard -> CoachCard (Paused, hudT)  the method now gets these members of the hub as arguments,
+//                                                           after its own parameters and under the same names
+// A moved method's body must be the same code where "this" is now the new object: a read of this.hudT or this.Paused
+// becomes a read of that argument, and any other use of the hub through "this" stops the compare. What the hub's own
+// methods do differently (they reach the feature through the holding field, pass the arguments, test before a call)
+// cannot be the same code: those places are found as hunks, each held to "touches nothing but the feature", and printed
+// to be read.
+Dictionary<string, string[]> HelperArgs = new Dictionary<string, string[]>();
+HashSet<string> HelperNew = new HashSet<string>();
+Dictionary<string, (bool isStatic, Mono.Cecil.MethodAttributes access)> HelperAfterM = new Dictionary<string, (bool, Mono.Cecil.MethodAttributes)>();
+Dictionary<string, Mono.Cecil.FieldAttributes> HelperAfterF = new Dictionary<string, Mono.Cecil.FieldAttributes>();
+string MovedTo(TypeReference owner, string name)
+{
+    if (HelperPlan == null || !HelperBefore || owner == null) return null;
+    if (HelperPlan.TryGetValue(owner.FullName + "::" + name, out var to)) return to;
+    if ((name.StartsWith("get_") || name.StartsWith("set_")) && HelperPlan.TryGetValue(owner.FullName + "::" + name.Substring(4), out to)) return to; // a moved property's accessors
+    return null;
+}
+bool TrivialCtor(MethodDefinition m) => m.Name == ".ctor" && m.HasBody && m.Parameters.Count == 0 && m.Body.Instructions.Count == 3 && m.Body.Instructions[0].OpCode.Code == Code.Ldarg_0
+    && m.Body.Instructions[1].OpCode.Code == Code.Call && ((MethodReference)m.Body.Instructions[1].Operand).FullName == "System.Void System.Object::.ctor()" && m.Body.Instructions[2].OpCode.Code == Code.Ret;
 int Pops(Instruction ins, MethodDefinition m, int depth)
 {
     switch (ins.OpCode.Code)
@@ -254,7 +276,8 @@ SortedDictionary<string, string> Dump(byte[] dll, List<string> typeOrder, Dictio
 {
     Ord = ord;
     bool helper = HelperPlan != null; HelperBefore = helper && afterDump != null;
-    var movedFields = new Dictionary<string, List<string>>(); var movedMethods = new Dictionary<string, List<(string n, string text)>>();
+    var movedFields = new Dictionary<string, List<string>>(); var movedMethods = new Dictionary<string, List<(string n, string text)>>(); var movedProps = new Dictionary<string, List<string>>();
+    var dests = helper ? new HashSet<string>(HelperPlan.Values) : new HashSet<string>();
     var movedInit = new Dictionary<string, List<Instruction>>(); string cctorHead = null;
     var res = new SortedDictionary<string, string>(StringComparer.Ordinal);
     var asm = AssemblyDefinition.ReadAssembly(new MemoryStream(dll), new ReaderParameters { AssemblyResolver = Resolver });
@@ -269,60 +292,102 @@ SortedDictionary<string, string> Dump(byte[] dll, List<string> typeOrder, Dictio
         foreach (var f in Moves && t.Name == "<>c" ? t.Fields.OrderBy(f => NormName(f.Name, t), StringComparer.Ordinal) : (IEnumerable<FieldDefinition>)t.Fields) // declaration order kept: it is the field layout
         {
             string fto = MovedTo(t, f.Name); var fa = f.Attributes;
-            if (fto != null)
+            if (helper && !HelperBefore && dests.Contains(tn)) HelperAfterF[tn + "::" + f.Name] = fa & Mono.Cecil.FieldAttributes.FieldAccessMask;
+            if (helper && !HelperBefore && HelperNew.Contains(t.FullName + "::" + f.Name))
             {
-                if (!f.IsStatic || !f.IsInitOnly) throw new Exception("helper mode: a moved field must be static readonly: " + f.FullName);
-                fa = (fa & ~Mono.Cecil.FieldAttributes.FieldAccessMask) | Mono.Cecil.FieldAttributes.Assembly;
+                if (f.IsStatic || !dests.Contains(NT(f.FieldType))) throw new Exception("helper mode: the new field " + f.FullName + " must be an instance field of a class the plan moves members to");
+                HelperNotes.Add("new field " + NT(f.FieldType) + " " + t.FullName + "::" + f.Name + " (" + (fa & Mono.Cecil.FieldAttributes.FieldAccessMask) + (f.IsInitOnly ? ", readonly" : "") + "), left out of the comparison");
+                continue;
             }
+            if (fto != null) // the access (private, internal) is the new class's own business: it is taken from the AFTER tree
+                fa = (fa & ~Mono.Cecil.FieldAttributes.FieldAccessMask) | (HelperAfterF.TryGetValue(fto + "::" + f.Name, out var afa) ? afa : Mono.Cecil.FieldAttributes.Assembly);
             string ft = "  field " + NT(f.FieldType) + ' ' + NormName(f.Name, t) + ' ' + fa
               + (f.HasConstant ? " = " + Op(f.Constant) : "") + (f.InitialValue is { Length: > 0 } iv ? " init " + Convert.ToBase64String(iv) : "") + CA(f.CustomAttributes) + '\n';
             if (fto != null) { if (!movedFields.ContainsKey(fto)) movedFields[fto] = new List<string>(); movedFields[fto].Add(ft); } else sb.Append(ft);
         }
-        foreach (var p in t.Properties.OrderBy(p => p.FullName, StringComparer.Ordinal)) sb.Append("  prop ").Append(NT(p.PropertyType) + " " + p.Name).Append(CA(p.CustomAttributes)).Append('\n');
+        foreach (var p in t.Properties.OrderBy(p => NT(p.PropertyType) + " " + p.Name, StringComparer.Ordinal))
+        {
+            string pt = "  prop " + NT(p.PropertyType) + " " + p.Name + CA(p.CustomAttributes) + '\n';
+            if (MovedTo(t, p.Name) is string pto) { if (!movedProps.ContainsKey(pto)) movedProps[pto] = new List<string>(); movedProps[pto].Add(pt); } else sb.Append(pt);
+        }
         foreach (var e in t.Events.OrderBy(p => p.FullName, StringComparer.Ordinal)) sb.Append("  event ").Append(e.FullName).Append('\n');
         var sbType = sb;
         foreach (var m in t.Methods.Select(m => (m, n: NM(m))).OrderBy(x => x.n, StringComparer.Ordinal).Select(x => x.m))
         {
-            string mto = MovedTo(t, m.Name); var ma = m.Attributes; bool wasInstance = mto != null && !m.IsStatic;
+            string mto = MovedTo(t, m.Name); var ma = m.Attributes;
+            if (helper && !HelperBefore && dests.Contains(tn) && t.Methods.Count(x => x.Name == m.Name) == 1) HelperAfterM[tn + "::" + m.Name] = (m.IsStatic, ma & Mono.Cecil.MethodAttributes.MemberAccessMask);
+            if (helper && !HelperBefore && HelperNew.Contains(t.FullName + "::" + m.Name))
+            {
+                // feature mode: a method the new class did not have before (the plan names it). It cannot be compared: it is printed to be read
+                HelperNotes.Add("new method, left out of the comparison: " + NM(m) + " " + (ma & Mono.Cecil.MethodAttributes.MemberAccessMask) + (m.IsStatic ? ", static" : "") + " { " + (m.HasBody ? string.Join("; ", m.Body.Instructions.Select(x => (x.OpCode.Name + " " + Op(x.Operand)).Trim())) : "") + " }");
+                continue;
+            }
+            if (helper && dests.Contains(tn) && TrivialCtor(m)) { if (!HelperBefore) HelperNotes.Add("new class " + tn + ": its empty constructor is left out of the comparison"); continue; }
+            (bool isStatic, Mono.Cecil.MethodAttributes access) am = default; bool haveAm = mto != null && HelperAfterM.TryGetValue(mto + "::" + m.Name, out am);
+            bool stays = mto != null && !m.IsStatic && haveAm && !am.isStatic;   // an instance method of the new object (feature mode)
+            bool wasInstance = mto != null && !m.IsStatic && !stays;            // an instance method that becomes static (it never used "this")
+            string[] passed = stays && HelperArgs.TryGetValue(t.FullName + "::" + m.Name, out var pa0) ? pa0 : Array.Empty<string>();
+            string head = NM(m);
             if (mto != null)
             {
                 if (t.Methods.Count(x => x.Name == m.Name) != 1 || m.IsVirtual || m.HasGenericParameters) throw new Exception("helper mode: a moved method must be one plain method of its name: " + m.FullName);
-                ma = (ma & ~Mono.Cecil.MethodAttributes.MemberAccessMask) | Mono.Cecil.MethodAttributes.Assembly | Mono.Cecil.MethodAttributes.Static;
-                HelperNotes.Add((wasInstance ? "instance -> static " : "static, moved   ") + NM(m));
+                ma = (ma & ~Mono.Cecil.MethodAttributes.MemberAccessMask) | (haveAm ? am.access : Mono.Cecil.MethodAttributes.Assembly);
+                if (!stays) ma |= Mono.Cecil.MethodAttributes.Static;
+                if (passed.Length > 0)
+                {
+                    // the hub's members it is now given: their types join the parameter list, in the plan's order
+                    var types = passed.Select(n => t.Fields.FirstOrDefault(f => f.Name == n && !f.IsStatic)?.FieldType ?? t.Properties.FirstOrDefault(q => q.Name == n && q.GetMethod != null && !q.GetMethod.IsStatic)?.PropertyType
+                        ?? throw new Exception("helper mode: " + t.FullName + " has no instance field or property " + n + " to pass to " + m.Name)).Select(NT);
+                    head = head.Substring(0, head.Length - 1) + (m.Parameters.Count > 0 ? "," : "") + string.Join(",", types) + ")";
+                }
+                HelperNotes.Add((stays ? "instance, moved    " : wasInstance ? "instance -> static " : "static, moved      ") + head + (passed.Length > 0 ? "   given: " + string.Join(", ", passed) : ""));
             }
+            else if (HelperArgs.ContainsKey(t.FullName + "::" + m.Name)) throw new Exception("helper mode: the plan passes members to " + m.FullName + ", which does not move");
             sb = mto != null ? new StringBuilder() : sbType;
-            sb.Append("  method ").Append(NM(m)).Append(' ').Append(ma).Append(' ').Append(m.ImplAttributes).Append(CA(m.CustomAttributes));
+            sb.Append("  method ").Append(head).Append(' ').Append(ma).Append(' ').Append(m.ImplAttributes).Append(CA(m.CustomAttributes));
             foreach (var p in m.Parameters) if (p.HasConstant || p.HasCustomAttributes) sb.Append(" p" + p.Index + (p.HasConstant ? "=" + Op(p.Constant) : "") + CA(p.CustomAttributes));
             sb.Append('\n');
             if (!m.HasBody) { if (mto != null) throw new Exception("helper mode: no body: " + m.FullName); continue; }
             var b = m.Body;
             sb.Append(helper ? "    init " : "    maxstack " + b.MaxStackSize + " init ").Append(helper && b.Variables.Count == 0 && !b.Instructions.Any(x => x.OpCode.Code == Code.Localloc) ? "-" : b.InitLocals.ToString()).Append(" locals ").Append(string.Join(",", b.Variables.Select(v => NT(v.VariableType)))).Append('\n');
             // helper mode, BEFORE side: what this body no longer does once the helpers have moved
-            var skip = new HashSet<Instruction>(); var callNow = new HashSet<Instruction>();
+            var skip = new HashSet<Instruction>(); var callNow = new HashSet<Instruction>(); var argNow = new Dictionary<Instruction, int>();
             if (HelperBefore)
             {
-                Dictionary<Instruction, int> dep = null;
+                Dictionary<Instruction, int> dep = null; var thisUsed = new HashSet<Instruction>();
+                bool IsThis(List<Instruction> r) => r.Count == 1 && r[0].OpCode.Code == Code.Ldarg_0 && m.HasThis;
                 foreach (var ins in b.Instructions)
                 {
-                    if (ins.Operand is MethodReference mr && MovedTo(mr.DeclaringType, mr.Name) != null)
+                    if (ins.Operand is MethodReference mr && MovedTo(mr.DeclaringType, mr.Name) is string cto)
                     {
                         if (ins.OpCode.Code != Code.Call && ins.OpCode.Code != Code.Callvirt) throw new Exception("helper mode: a moved method is used other than by a call (" + ins.OpCode.Name + ") in " + m.FullName);
                         HelperCalls++;
                         if (!mr.HasThis) continue;
                         dep ??= Depths(m);
                         var recv = Producer(m, dep, ins, mr.Parameters.Count);
-                        bool isThis = recv.Count == 1 && recv[0].OpCode.Code == Code.Ldarg_0 && m.HasThis;
+                        if (HelperAfterM.TryGetValue(cto + "::" + mr.Name, out var cam) && !cam.isStatic)
+                        {
+                            // the method called is an instance method of the new object. From another moved method of that object
+                            // the call stays as it is; from the hub it now goes through the holding field: a hunk, checked later
+                            if (stays && cto == mto && IsThis(recv))
+                            {
+                                if (HelperArgs.ContainsKey(mr.DeclaringType.FullName + "::" + mr.Name)) throw new Exception("helper mode: " + m.FullName + " calls " + mr.Name + ", which is given members of the hub: not supported");
+                                thisUsed.Add(recv[0]); callNow.Add(ins);
+                            }
+                            continue;
+                        }
+                        bool isThis = IsThis(recv);
                         bool through = recv.Count == 2 && recv[0].OpCode.Code == Code.Ldarg_0 && m.HasThis && recv[1].OpCode.Code == Code.Ldfld
                             && ((FieldReference)recv[1].Operand).FieldType.FullName == mr.DeclaringType.FullName && ((FieldReference)recv[1].Operand).Resolve().IsInitOnly;
                         if (!isThis && !through) throw new Exception("helper mode: " + NM(mr) + " is called on something that is not this or a readonly field of this, in " + m.FullName + ": " + string.Join(" ; ", recv.Select(x => x.OpCode.Name + " " + Op(x.Operand))));
                         if (recv.Any(x => skip.Contains(x))) throw new Exception("helper mode: one load serves two calls in " + m.FullName);
                         foreach (var x in recv) skip.Add(x);
-                        callNow.Add(ins);
+                        callNow.Add(ins); thisUsed.Add(recv[0]);
                         if (isThis) HelperThis++; else { HelperThrough++; HelperNotes.Add("called through " + NF((FieldReference)recv[1].Operand) + " (its null check is gone): " + NM(mr) + " in " + NM(m)); }
                     }
-                    else if (ins.OpCode.Code == Code.Stsfld && ins.Operand is FieldReference fr && MovedTo(fr.DeclaringType, fr.Name) is string dest)
+                    else if (ins.OpCode.Code == Code.Stsfld && ins.Operand is FieldReference fr && MovedTo(fr.DeclaringType, fr.Name) is string dest && m.Name == ".cctor" && m.DeclaringType.FullName == fr.DeclaringType.FullName)
                     {
-                        if (m.Name != ".cctor") throw new Exception("helper mode: a moved field is written outside a static constructor: " + m.FullName);
+                        // a moved static field's initialiser: out of the old class's static constructor, into the new class's
                         dep ??= Depths(m);
                         var val = Producer(m, dep, ins, 0); val.Add(ins);
                         if (val.Any(x => x.Operand is Instruction || x.Operand is VariableDefinition || x.OpCode.Name.StartsWith("ldloc") || x.OpCode.Name.StartsWith("stloc") || x.OpCode.Name.StartsWith("ldarg")))
@@ -332,9 +397,63 @@ SortedDictionary<string, string> Dump(byte[] dll, List<string> typeOrder, Dictio
                         movedInit[dest].AddRange(val);
                         cctorHead = "  method System.Void {0}::.cctor() " + m.Attributes + ' ' + m.ImplAttributes + '\n';
                     }
-                    else if (ins.Operand is FieldReference fr2 && MovedTo(fr2.DeclaringType, fr2.Name) != null && ins.OpCode.Code != Code.Ldsfld)
-                        throw new Exception("helper mode: a moved field is used other than by a read (" + ins.OpCode.Name + ") in " + m.FullName);
+                    else if (ins.Operand is FieldReference fr2 && MovedTo(fr2.DeclaringType, fr2.Name) != null)
+                    {
+                        var fd = fr2.Resolve();
+                        if (fd.IsStatic && fd.IsInitOnly && ins.OpCode.Code != Code.Ldsfld && ins.OpCode.Code != Code.Ldsflda)
+                            throw new Exception("helper mode: a moved readonly field is used other than by a read (" + ins.OpCode.Name + ") in " + m.FullName); // ldsflda: the compiler's way to read one member of a readonly struct (HudGrey.r); what follows it is compared as everything else
+                        if (!fd.IsStatic && m.IsConstructor && !m.IsStatic && m.DeclaringType.FullName == fr2.DeclaringType.FullName && ins.OpCode.Code == Code.Stfld && !stays)
+                        {
+                            dep ??= Depths(m);
+                            if (IsThis(Producer(m, dep, ins, 1))) throw new Exception("helper mode: the moved instance field " + fr2.Name + " has an initialiser (in " + m.FullName + "): not supported");
+                        }
+                    }
                 }
+                if (stays)
+                {
+                    // feature mode: inside a method of the new object, "this" may only be what moved with it. A read of a member the
+                    // plan passes becomes a read of that argument; anything else of the hub stops the compare
+                    dep ??= Depths(m);
+                    foreach (var ins in b.Instructions)
+                    {
+                        if (ins.Operand is FieldReference fr && (ins.OpCode.Code == Code.Ldfld || ins.OpCode.Code == Code.Ldflda || ins.OpCode.Code == Code.Stfld))
+                        {
+                            var recv = Producer(m, dep, ins, ins.OpCode.Code == Code.Stfld ? 1 : 0);
+                            if (!IsThis(recv)) continue;
+                            if (MovedTo(fr.DeclaringType, fr.Name) == mto) { thisUsed.Add(recv[0]); continue; }
+                            int k = fr.DeclaringType.FullName == t.FullName ? Array.IndexOf(passed, fr.Name) : -1;
+                            if (k < 0) throw new Exception("helper mode: " + m.FullName + " uses " + fr.FullName + ", which neither moves with it nor is passed to it");
+                            if (ins.OpCode.Code != Code.Ldfld) throw new Exception("helper mode: " + m.FullName + " writes or takes the address of " + fr.Name + ", which is passed to it by value");
+                            skip.Add(recv[0]); thisUsed.Add(recv[0]); argNow[ins] = m.Parameters.Count + k;
+                        }
+                        else if (ins.Operand is MethodReference mr2 && mr2.HasThis && (ins.OpCode.Code == Code.Call || ins.OpCode.Code == Code.Callvirt))
+                        {
+                            var recv = Producer(m, dep, ins, mr2.Parameters.Count);
+                            if (!IsThis(recv) || thisUsed.Contains(recv[0])) continue;
+                            int k = mr2.DeclaringType.FullName == t.FullName && mr2.Name.StartsWith("get_") && mr2.Parameters.Count == 0 ? Array.IndexOf(passed, mr2.Name.Substring(4)) : -1;
+                            if (k < 0) throw new Exception("helper mode: " + m.FullName + " calls " + mr2.FullName + " on this, which neither moves with it nor is passed to it");
+                            skip.Add(recv[0]); thisUsed.Add(recv[0]); argNow[ins] = m.Parameters.Count + k;
+                        }
+                    }
+                    foreach (var ins in b.Instructions)
+                        if ((ins.OpCode.Code == Code.Ldarg_0 || (ins.Operand is ParameterDefinition pd0 && pd0.Index < 0)) && !thisUsed.Contains(ins))
+                            throw new Exception("helper mode: " + m.FullName + " uses this for something other than a member that moves with it (@" + ins.Offset + ")");
+                }
+            }
+            else if (helper && HelperNew.Count > 0 && m.IsConstructor && !m.IsStatic)
+            {
+                // feature mode, AFTER side: the hub's constructor makes the new object and keeps it. Exactly that is left out
+                Dictionary<Instruction, int> dep = null;
+                foreach (var ins in b.Instructions)
+                    if (ins.OpCode.Code == Code.Stfld && ins.Operand is FieldReference fr && HelperNew.Contains(fr.DeclaringType.FullName + "::" + fr.Name))
+                    {
+                        dep ??= Depths(m);
+                        var recv = Producer(m, dep, ins, 1); var val = Producer(m, dep, ins, 0);
+                        if (!(recv.Count == 1 && recv[0].OpCode.Code == Code.Ldarg_0) || !(val.Count == 1 && val[0].OpCode.Code == Code.Newobj && ((MethodReference)val[0].Operand).Parameters.Count == 0 && TrivialCtor(((MethodReference)val[0].Operand).Resolve())))
+                            throw new Exception("helper mode: the new field " + fr.FullName + " is not set by a plain \"new\" of a class with an empty constructor, in " + m.FullName);
+                        skip.Add(recv[0]); skip.Add(val[0]); skip.Add(ins);
+                        HelperNotes.Add("new: " + m.DeclaringType.FullName + "'s constructor sets " + fr.Name + " = new " + NT(fr.FieldType) + "(), left out of the comparison");
+                    }
             }
             if (Moves || helper)
             {
@@ -357,6 +476,7 @@ SortedDictionary<string, string> Dump(byte[] dll, List<string> typeOrder, Dictio
                     else if (ins.Operand is ParameterDefinition pd) { opn = opn.EndsWith(".s") ? opn.Substring(0, opn.Length - 2) : opn; opd = pd.Index < 0 ? "this" : "A" + pd.Index; }
                     if (wasInstance && opd == "this") throw new Exception("helper mode: " + m.FullName + " uses this, it cannot become static");
                     if (callNow.Contains(ins)) opn = "call";
+                    if (argNow.TryGetValue(ins, out int ak)) { opn = "ldarg"; opd = "A" + ak; }
                 }
                 sb.Append("    @").Append(Moves || helper ? InsIndex[ins] : ins.Offset).Append(' ').Append(opn).Append(' ').Append(opd).Append('\n');
             }
@@ -365,23 +485,48 @@ SortedDictionary<string, string> Dump(byte[] dll, List<string> typeOrder, Dictio
         }
         res[tn] = sbType.ToString();
     }
-    // helper mode, BEFORE side: the classes the moved members now make up
-    foreach (var dest in movedFields.Keys.Concat(movedMethods.Keys).Concat(movedInit.Keys).Distinct().ToList())
+    // helper mode, BEFORE side: the classes the moved members now make up. A class that is new holds only them. A class the
+    // BEFORE tree already has (a second move into it) keeps its own members: the moved fields come after its own, and
+    // their initialisers after its own in its static constructor, which is where the AFTER tree must declare them.
+    foreach (var dest in movedFields.Keys.Concat(movedMethods.Keys).Concat(movedInit.Keys).Concat(movedProps.Keys).Distinct().ToList())
     {
-        if (res.ContainsKey(dest)) throw new Exception("helper mode: " + dest + " is already a class of the BEFORE tree (moving into an existing class is not supported)");
-        var sb = new StringBuilder();
-        sb.Append(afterDump.TryGetValue(dest, out var at) ? at.Substring(0, at.IndexOf('\n') + 1) : "type " + dest + " (not in the AFTER tree)\n");
-        if (movedFields.TryGetValue(dest, out var fs)) foreach (var f in fs) sb.Append(f);
-        var ms = movedMethods.TryGetValue(dest, out var mm) ? new List<(string n, string text)>(mm) : new List<(string n, string text)>();
+        var head = new List<string>(); var ms = new List<(string n, string text)>();
+        if (res.TryGetValue(dest, out var have))
+        {
+            StringBuilder cur = null; string curN = null;
+            foreach (var l in have.Split('\n'))
+            {
+                if (l.StartsWith("  method ")) { if (cur != null) ms.Add((curN, cur.ToString())); cur = new StringBuilder(); var tk = l.Substring(9).Split(' '); curN = tk[0] + " " + tk[1]; }
+                if (cur != null) { if (l.Length > 0) cur.Append(l).Append('\n'); } else if (l.Length > 0) head.Add(l + "\n");
+            }
+            if (cur != null) ms.Add((curN, cur.ToString()));
+        }
+        else head.Add(afterDump.TryGetValue(dest, out var at) ? at.Substring(0, at.IndexOf('\n') + 1) : "type " + dest + " (not in the AFTER tree)\n");
+        if (movedFields.TryGetValue(dest, out var fs)) { int at2 = head.FindLastIndex(l => l.StartsWith("  field ")); head.InsertRange(at2 < 0 ? 1 : at2 + 1, fs); }
+        if (movedProps.TryGetValue(dest, out var ps))
+        {
+            var all = head.Where(l => l.StartsWith("  prop ")).Concat(ps).OrderBy(l => l, StringComparer.Ordinal).ToList();
+            int at3 = head.FindIndex(l => l.StartsWith("  prop ")); if (at3 < 0) at3 = head.FindLastIndex(l => l.StartsWith("  field ")) + 1; if (at3 <= 0) at3 = 1;
+            head.RemoveAll(l => l.StartsWith("  prop ")); head.InsertRange(Math.Min(at3, head.Count), all);
+        }
+        if (movedMethods.TryGetValue(dest, out var mm)) ms.AddRange(mm);
         if (movedInit.TryGetValue(dest, out var init))
         {
-            var cb = new StringBuilder(string.Format(cctorHead, dest)).Append("    init - locals \n"); int n = 0;
-            foreach (var ins in init) cb.Append("    @").Append(n++).Append(' ').Append(ins.OpCode.Name).Append(' ').Append(Op(ins.Operand)).Append('\n');
-            cb.Append("    @").Append(n).Append(" ret \n");
-            ms.Add(("System.Void " + dest + "::.cctor()", cb.ToString()));
+            string cn = "System.Void " + dest + "::.cctor()"; int ci = ms.FindIndex(x => x.n == cn);
+            var cl = ci >= 0 ? ms[ci].text.Split('\n').Where(l => l.Length > 0).ToList() : new List<string> { string.Format(cctorHead, dest).TrimEnd('\n'), "    init - locals ", "    @0 ret " };
+            if (!cl[cl.Count - 1].TrimEnd().EndsWith(" ret") || cl.Any(l => l.StartsWith("    eh "))) throw new Exception("helper mode: the static constructor of " + dest + " does not end in a plain ret");
+            int n = cl.Count(l => l.StartsWith("    @")) - 1; // the place of its ret
+            if (cl.Take(cl.Count - 1).Any(l => (" " + l + " ").Contains(" @" + n + " ") && !l.StartsWith("    @" + n + " "))) throw new Exception("helper mode: a jump to the end of the static constructor of " + dest);
+            cl.RemoveAt(cl.Count - 1);
+            foreach (var ins in init) cl.Add("    @" + n++ + " " + ins.OpCode.Name + " " + Op(ins.Operand));
+            cl.Add("    @" + n + " ret ");
+            if (ci >= 0) ms.RemoveAt(ci);
+            ms.Add((cn, string.Concat(cl.Select(l => l + "\n"))));
         }
+        var sb = new StringBuilder(string.Concat(head));
         foreach (var x in ms.OrderBy(x => x.n, StringComparer.Ordinal)) sb.Append(x.text);
-        res[dest] = sb.ToString(); typeOrder?.Add(dest);
+        if (!res.ContainsKey(dest)) typeOrder?.Add(dest);
+        res[dest] = sb.ToString();
     }
     HelperBefore = false;
     return res;
@@ -432,9 +577,18 @@ if (mode == "ildiff")
         foreach (var raw in File.ReadAllLines(args[hi + 1]))
         {
             var l = raw.Split('#')[0].Trim(); if (l.Length == 0) continue;
+            if (l.StartsWith("new ") && l.Contains("::") && !l.Contains("->")) { HelperNew.Add(l.Substring(4).Trim()); continue; } // feature mode: the field that holds the new object
             var pp = l.Split(new[] { "->" }, StringSplitOptions.None);
             if (pp.Length != 2 || !pp[0].Contains("::")) { Console.WriteLine("bad plan line: " + raw); return 2; }
-            HelperPlan[pp[0].Trim()] = pp[1].Trim();
+            string to = pp[1].Trim(); int par = to.IndexOf('(');
+            if (par >= 0)
+            {
+                // feature mode: "Owner::Method -> Dest (a, b)": the owner's members the method is now given as arguments
+                if (!to.EndsWith(")")) { Console.WriteLine("bad plan line: " + raw); return 2; }
+                HelperArgs[pp[0].Trim()] = to.Substring(par + 1, to.Length - par - 2).Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).ToArray();
+                to = to.Substring(0, par).Trim();
+            }
+            HelperPlan[pp[0].Trim()] = to;
         }
         args = args.Where((x, i) => i != hi && i != hi + 1).ToArray();
     }
@@ -480,8 +634,107 @@ if (mode == "ildiff")
         why = "instructions " + nb + " -> " + na + ", locals " + vb.Count + " -> " + va.Count;
         return true;
     }
+    // Feature mode: a method of the hub that is not the same code any more, because it now reaches the feature through the
+    // field that holds it (and passes it arguments, or tests before a call). The two bodies are lined up; what does not
+    // line up is a hunk. The method passes if every hunk touches nothing but the feature:
+    //   before: only instructions that name a moved member (and "this", or a constant stored straight into one);
+    //   after:  only instructions that name a moved member or the holding field, a member the plan passes, "this", and
+    //           what a test needs (a constant followed by a compare or a jump, the jump itself);
+    // and if every jump of the lined-up part still lands on its partner. "loose" (unoptimised code): locals are compared
+    // by kind, not by number, because the compiler adds a bool local for an added "if" there, which renumbers the rest.
+    // The hunks come back as text to print: they are few and short, and they are meant to be read.
+    bool TouchOnly(List<string> lb, List<string> la, bool loose, out List<string> show, out string why)
+    {
+        show = new List<string>(); why = null;
+        static bool IsIns(string l) => l.StartsWith("    @");
+        static string Strip(string l) { var t = l.TrimStart(); return t.Substring(t.IndexOf(' ') + 1).TrimEnd(); }
+        var rx = new System.Text.RegularExpressions.Regex(@"@(\d+)"); var rloc = new System.Text.RegularExpressions.Regex(@"^(ldloca|ldloc|stloc)(\.s)?(\.\d| V\d+)?$");
+        string Key(string t) { t = rx.Replace(t, "@"); return loose ? rloc.Replace(t, "$1") : t; }
+        if (lb.Count == 0 || la.Count == 0 || !lb[0].Contains(" locals ") || !la[0].Contains(" locals ")) { why = "no body to compare"; return false; }
+        if (lb[0] != la[0])
+        {
+            if (!loose) { why = "the locals differ"; return false; }
+            static List<string> Loc(string h) => h.Substring(h.IndexOf(" locals ") + 8).Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
+            var vb = Loc(lb[0]); var va = Loc(la[0]);
+            foreach (var x in vb) if (!va.Remove(x)) { why = "a local is gone"; return false; }
+            if (va.Any(x => x != "System.Boolean")) { why = "a local was added that is not the bool of a test: " + string.Join(",", va); return false; }
+        }
+        var ib = lb.Where(IsIns).Select(Strip).ToList(); var ia = la.Where(IsIns).Select(Strip).ToList();
+        var kb = ib.Select(Key).ToList(); var ka = ia.Select(Key).ToList();
+        int nb = kb.Count, na = ka.Count, pre = 0, suf = 0;
+        while (pre < nb && pre < na && kb[pre] == ka[pre]) pre++;
+        while (suf < nb - pre && suf < na - pre && kb[nb - 1 - suf] == ka[na - 1 - suf]) suf++;
+        int mb2 = nb - pre - suf, ma2 = na - pre - suf;
+        var map = new Dictionary<int, int>(); // before -> after, for the instructions that line up
+        for (int i = 0; i < pre; i++) map[i] = i;
+        for (int i = 0; i < suf; i++) map[nb - 1 - i] = na - 1 - i;
+        if ((long)mb2 * ma2 <= 16_000_000 && mb2 > 0 && ma2 > 0)
+        {
+            var L = new int[mb2 + 1, ma2 + 1];
+            for (int i = mb2 - 1; i >= 0; i--) for (int j = ma2 - 1; j >= 0; j--) L[i, j] = kb[pre + i] == ka[pre + j] ? L[i + 1, j + 1] + 1 : Math.Max(L[i + 1, j], L[i, j + 1]);
+            for (int i = 0, j = 0; i < mb2 && j < ma2;)
+                if (kb[pre + i] == ka[pre + j]) { map[pre + i] = pre + j; i++; j++; } else if (L[i + 1, j] >= L[i, j + 1]) i++; else j++;
+        }
+        // hunks: the runs between partners
+        var hunks = new List<(int b0, int b1, int a0, int a1)>(); // [b0, b1) and [a0, a1)
+        for (int i = 0, j = 0; i < nb || j < na;)
+        {
+            if (i < nb && map.TryGetValue(i, out int pj) && pj == j) { i++; j++; continue; }
+            int i0 = i, j0 = j;
+            while (i < nb && !map.ContainsKey(i)) i++;
+            int stop = i < nb ? map[i] : na; j = Math.Max(j, stop);
+            hunks.Add((i0, i, j0, j));
+        }
+        if (hunks.Count == 0) { why = "only lines that are not instructions differ"; return false; }
+        // jumps of the lined-up part
+        foreach (var kv in map)
+        {
+            var tb = rx.Matches(ib[kv.Key]); var ta = rx.Matches(ia[kv.Value]);
+            for (int q = 0; q < tb.Count; q++)
+            {
+                int x = int.Parse(tb[q].Groups[1].Value), y = int.Parse(ta[q].Groups[1].Value);
+                if (map.TryGetValue(x, out int mx)) { if (mx != y) { why = "a jump lands elsewhere: " + ib[kv.Key] + " / " + ia[kv.Value]; return false; } continue; }
+                var h = hunks.FirstOrDefault(h => x >= h.b0 && x < h.b1);
+                if (h.b1 == 0 || y < h.a0 || y > h.a1) { why = "a jump into a changed part lands elsewhere: " + ib[kv.Key] + " / " + ia[kv.Value]; return false; }
+            }
+        }
+        // the lines that are not instructions (exception handlers): the same once their places are carried over
+        var ob2 = lb.Skip(1).Where(l => !IsIns(l)).Select(l => rx.Replace(l, mm => map.TryGetValue(int.Parse(mm.Groups[1].Value), out int z) ? "@" + z : "@?")).ToList();
+        if (!ob2.SequenceEqual(la.Skip(1).Where(l => !IsIns(l)))) { why = "an exception handler moved"; return false; }
+        // every hunk touches nothing but the feature
+        var dests = new HashSet<string>(HelperPlan.Values);
+        bool Names(string t, IEnumerable<string> owners) => owners.Any(o => t.Contains(" " + o + "::"));
+        var holders = HelperNew.ToList(); // "Owner::field"
+        var given = HelperArgs.SelectMany(kv => kv.Value.Select(n => kv.Key.Substring(0, kv.Key.IndexOf("::")) + "::" + n)).Distinct().ToList();
+        static string OpOf(string t) { int sp = t.IndexOf(' '); return sp < 0 ? t : t.Substring(0, sp); }
+        static bool Const(string op) => op.StartsWith("ldc.") || op == "ldnull";
+        static bool Test(string op) => op == "ceq" || op.StartsWith("cgt") || op.StartsWith("clt") || (op.StartsWith("b") && op != "box" && op != "break");
+        static bool Temp(string op) => op == "nop" || op.StartsWith("stloc") || (op.StartsWith("ldloc") && !op.StartsWith("ldloca"));
+        foreach (var h in hunks)
+        {
+            for (int i = h.b0; i < h.b1; i++)
+            {
+                string t = ib[i], op = OpOf(t);
+                bool ok = Names(t, dests) || t == "ldarg this" || (loose && Temp(op)) || (Const(op) && i + 1 < h.b1 && Names(ib[i + 1], dests));
+                if (!ok) { why = "before, a changed part does something that is not the feature: " + t; return false; }
+            }
+            for (int j = h.a0; j < h.a1; j++)
+            {
+                string t = ia[j], op = OpOf(t);
+                bool ok = Names(t, dests) || holders.Any(x => t.EndsWith(" " + x)) || given.Any(x => t.EndsWith(" " + x) || t.EndsWith(" " + x.Replace("::", "::get_") + "()")) || t == "ldarg this"
+                    || Test(op) || (loose && Temp(op)) || (Const(op) && j + 1 < h.a1 && (Test(OpOf(ia[j + 1])) || Names(ia[j + 1], dests)));
+                if (!ok) { why = "after, a changed part does something that is not the feature: " + t; return false; }
+            }
+            show.Add("      before:" + (h.b1 == h.b0 ? " (nothing)" : ""));
+            for (int i = h.b0; i < h.b1; i++) show.Add("        " + ib[i]);
+            show.Add("      after:" + (h.a1 == h.a0 ? " (nothing)" : ""));
+            for (int j = h.a0; j < h.a1; j++) show.Add("        " + rx.Replace(ia[j], mm => { int z = int.Parse(mm.Groups[1].Value); return "-> [" + (z < na ? ia[z] : "end") + "]" + (z >= h.a1 ? " (past this part)" : ""); }));
+        }
+        why = hunks.Count + (hunks.Count == 1 ? " place" : " places");
+        return true;
+    }
     var levels = HelperPlan != null ? new[] { OptimizationLevel.Debug, OptimizationLevel.Release } : new[] { OptimizationLevel.Release };
-    int temps = 0;
+    int temps = 0, touches = 0;
     foreach (var level in levels)
     for (int k = 0; k < defineSets.Length; k++)
     {
@@ -492,29 +745,42 @@ if (mode == "ildiff")
         SortedDictionary<string, string> db, da;
         if (HelperPlan != null)
         {
-            HelperThis = HelperThrough = HelperCalls = 0; HelperNotes.Clear();
+            HelperThis = HelperThrough = HelperCalls = 0; HelperNotes.Clear(); HelperAfterM.Clear(); HelperAfterF.Clear();
             da = Dump(a, oa, Ordinals(ca));
             try { db = Dump(b, ob, Ordinals(cb), da); } catch (Exception ex) { Console.WriteLine(tag + ": " + ex.Message); diffs++; continue; }
             Console.WriteLine(tag + ": " + HelperPlan.Count + " members in the plan; " + HelperCalls + " calls of them; at " + HelperThis + " the load of \"this\" is gone, at " + HelperThrough + " the load of a held object");
             if (level == OptimizationLevel.Release && k == 0) foreach (var n in HelperNotes) Console.WriteLine("   " + n);
         }
         else { db = Dump(b, ob, Ordinals(cb)); da = Dump(a, oa, Ordinals(ca)); }
-        int nd = 0, nt = 0;
+        int nd = 0, nt = 0, nh = 0;
         foreach (var kv in db)
         {
             if (!da.TryGetValue(kv.Key, out var av)) { Console.WriteLine(tag + " REMOVED type " + kv.Key); nd++; continue; }
             if (av != kv.Value)
             {
-                if (HelperPlan != null && level == OptimizationLevel.Release)
+                if (HelperPlan != null)
                 {
                     var mb = Members(kv.Value); var ma = Members(av); bool ok = mb.Count == ma.Count && mb.Keys.All(ma.ContainsKey) && mb[""].SequenceEqual(ma[""]);
-                    var lines = new List<string>();
+                    var lines = new List<string>(); int ntHere = 0, nhHere = 0; bool feature = HelperNew.Count > 0 || HelperArgs.Count > 0, full = level == OptimizationLevel.Release && k == 0;
                     if (ok) foreach (var m in mb.Where(m => !m.Value.SequenceEqual(ma[m.Key])))
                     {
-                        if (!TempsOnly(m.Value, ma[m.Key], out var why)) { ok = false; lines.Add("   NOT only a temporary: " + m.Key.Trim() + ": " + why); break; }
-                        lines.Add("   temporary kept on the stack: " + m.Key.Trim().Split(' ')[2] + "  " + why);
+                        string mname = m.Key.Trim().Split(' ')[2], why = null;
+                        if (feature && !HelperPlan.Values.Contains(kv.Key))
+                        {
+                            if (TouchOnly(m.Value, ma[m.Key], level == OptimizationLevel.Debug, out var show, out var whyT))
+                            {
+                                nhHere++; lines.Add("   reaches the feature differently: " + mname + "  (" + whyT + ")"); if (full) lines.AddRange(show.Select(x => "   " + x)); continue;
+                            }
+                            why = whyT;
+                        }
+                        if (level == OptimizationLevel.Release)
+                        {
+                            if (TempsOnly(m.Value, ma[m.Key], out var why2)) { ntHere++; lines.Add("   temporary kept on the stack: " + mname + "  " + why2); continue; }
+                            why = (why != null ? why + "; " : "") + why2;
+                        }
+                        ok = false; lines.Add("   NOT an expected difference: " + m.Key.Trim() + ": " + (why ?? "the unoptimised code must be identical")); break;
                     }
-                    if (ok) { nt += lines.Count; foreach (var l in lines) Console.WriteLine(tag + l); continue; }
+                    if (ok) { nt += ntHere; nh += nhHere; foreach (var l in lines) Console.WriteLine(tag + l); continue; }
                     foreach (var l in lines.Where(l => l.StartsWith("   NOT"))) Console.WriteLine(tag + l);
                 }
                 nd++; Console.WriteLine(tag + " CHANGED type " + kv.Key);
@@ -527,14 +793,16 @@ if (mode == "ildiff")
         // order of the types Unity scans for [RuntimeInitializeOnLoadMethod] / execution order
         string RIO(List<string> order, SortedDictionary<string, string> d) => string.Join(" ", order.Where(t => d[t].Contains("RuntimeInitializeOnLoadMethodAttribute")));
         string rb = RIO(ob, db), ra = RIO(oa, da);
-        Console.WriteLine(tag + ": types " + db.Count + " -> " + da.Count + ", differing " + nd + (nt > 0 ? ", methods that only hold a temporary differently " + nt : "") + ", RuntimeInitializeOnLoad type order " + (rb == ra ? "same" : "CHANGED:\n   before " + rb + "\n   after  " + ra));
+        Console.WriteLine(tag + ": types " + db.Count + " -> " + da.Count + ", differing " + nd + (nt > 0 ? ", methods that only hold a temporary differently " + nt : "") + (nh > 0 ? ", methods of the hub that reach the feature differently " + nh : "") + ", RuntimeInitializeOnLoad type order " + (rb == ra ? "same" : "CHANGED:\n   before " + rb + "\n   after  " + ra));
         if (dumpDir != null) { string dn = setNames[k] + (level == OptimizationLevel.Debug ? "_debug" : ""); Directory.CreateDirectory(dumpDir); File.WriteAllText(Path.Combine(dumpDir, dn + "_before.txt"), string.Concat(db.Values)); File.WriteAllText(Path.Combine(dumpDir, dn + "_after.txt"), string.Concat(da.Values)); }
-        diffs += nd; temps += nt;
+        diffs += nd; temps += nt; touches += nh;
     }
     Opt = OptimizationLevel.Release;
     if (HelperPlan != null) Console.WriteLine("helper mode: maxstack is not compared; arguments are named by their place in the parameter list; instructions by their place in the method");
     if (Moves) Console.WriteLine("move mode: left out of the comparison are the source line numbers passed to [CallerLineNumber] (" + CallerLines / (2 * defineSets.Length * levels.Length) + " places in the game) and the field order of the compiler-made \"<>c\" classes");
-    Console.WriteLine(diffs != 0 ? "IL DIFFERS (" + diffs + ")" : temps == 0 ? "IL IDENTICAL" : "IL IDENTICAL without optimisation; optimised code identical except " + temps / defineSets.Length + " methods that got shorter (listed above)");
+    if (touches > 0) Console.WriteLine("feature mode: the moved methods are the same code with \"this\" as the new object; " + touches / (defineSets.Length * levels.Length) + " methods of the hub reach the feature differently, each held to touching only the feature: READ the parts printed above");
+    Console.WriteLine(diffs != 0 ? "IL DIFFERS (" + diffs + ")" : temps == 0 && touches == 0 ? "IL IDENTICAL" : touches == 0 ? "IL IDENTICAL without optimisation; optimised code identical except " + temps / defineSets.Length + " methods that got shorter (listed above)"
+        : "IL IDENTICAL except where the hub reaches the feature (" + touches / (defineSets.Length * levels.Length) + " methods, printed above)" + (temps > 0 ? " and " + temps / defineSets.Length + " methods that got shorter" : ""));
     return diffs == 0 ? 0 : 1;
 }
 if (mode == "deps" || mode == "modules" || mode == "structure")

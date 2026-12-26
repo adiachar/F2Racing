@@ -16,6 +16,7 @@
 // Nothing here allocates per frame (the plan is fixed arrays, filled at the race's reset).
 using FormulaSim;
 using UnityEngine;
+using static HudPalette;
 
 public static class WeatherLive
 {
