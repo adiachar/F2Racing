@@ -75,6 +75,7 @@ public partial class GameManager
         DrawBanners();
         DrawTyreWarn(); // worn / overheating tyres: a small warning at the top (Adi, Dec 19)
         DrawQualiCountdown(); // qualifying's flying start: 3, 2, 1, GO (Qualifying.cs)
+        CareerBrief.Draw(); // a career task shown first by the autopilot: what it asks (UI/CareerBrief.cs; nothing outside that demo)
         DrawTrainHud(); // practice: corner training pills and result (GameManagerTrain.cs)
         if (!(coach.coachT <= 0f)) coach.DrawCoachCard(Paused, hudT); // practice: where the last lap lost time (CoachCard.cs); the test is the card's own first line, so nothing is passed or called while no card is up
         DrawProgressToast(); // "Contact  ·  Safety –4", rival penalties (GameManagerProgress.cs)

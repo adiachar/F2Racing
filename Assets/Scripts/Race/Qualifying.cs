@@ -425,7 +425,7 @@ public partial class GameManager
         var old = Fade(a);
         float cy = Screen.height * 0.27f; // above the banners and flashes (Flash: 0.43 of the height), so they never overlap
         TF(new Rect(0, cy - S(40), Screen.width, S(60)), QCountText[qCount], UiKit.Black, size, qCount > 0 ? HudYellow : HudGreen, TextAnchor.MiddleCenter);
-        TF(new Rect(0, cy + S(18), Screen.width, S(18)), demo ? (qCount > 0 ? "YOU TAKE OVER AT GO" : "YOUR CAR") : qCount > 0 ? "FLYING LAP  ·  YOU TAKE OVER AT GO" : "YOUR CAR  ·  TIMING STARTS AT THE LINE", UiKit.Semi, 9f, Color.white, TextAnchor.MiddleCenter);
+        TF(new Rect(0, cy + S(18), Screen.width, S(18)), demo ? "" : qCount > 0 ? "FLYING LAP  ·  YOU TAKE OVER AT GO" : "YOUR CAR  ·  TIMING STARTS AT THE LINE", UiKit.Semi, 9f, Color.white, TextAnchor.MiddleCenter);
         GUI.color = old;
     }
 
