@@ -74,3 +74,9 @@ opens the class twice (`Cinematics/PostRace.cs`) has two rows.
    and touches the race's frame code, which Adi asked not to change. It is not started, and is Adi's call.
 3. If more is wanted under the proof, the order is the loosely tied parts above, one per commit, each with its own
    test build, menu and session code first.
+
+## Decided (Adi, Dec 26, 2:02 PM IST, card "Merge the three proven structure moves and stop the split there?")
+"Merge three, stop there." The three moves are on main (4225034b, cbfc1b70, dfe1fb6a, build 1754) and the split of
+`GameManager` ends with them: points 2 and 3 above are not planned work. From here on a new feature is a class of its
+own (the `CoachCard` pattern, `Docs/refactor/step6b-coach-card.md`), and the old race code is left as it is.
+

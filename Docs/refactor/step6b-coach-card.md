@@ -101,3 +101,21 @@ lane branches merged in (Car physics, AI and race flow, Menus), and the three pr
   check where the hub reaches it.
 - All three steps together against main's build 1743: Android code +1,924 bytes (+0.015 %), web code 52,065 bytes
   smaller, every low-end number identical.
+
+## On main (Dec 26, Adi's card tap "Merge three, stop there")
+- The Builds lane merged the three steps as clean commits with exactly this branch's file trees: 4225034b (6a, build
+  1752), cbfc1b70 (6a2, build 1753), dfe1fb6a (6b, build 1754 = the latest build).
+- Android code (`il2cpp` section): 12,606,744 on main before, 12,608,764 after 6a, 12,608,388 after 6a2, 12,608,668
+  after 6b. `libil2cpp.so` and the wasm of builds 1753 and 1754 are byte-identical to test builds 1750 and 1751, so
+  two cloud builds of one source give the same code. Draws, set-pass, textures and meshes equal main on all five
+  screens in all three builds.
+- One reading was checked before it was believed: build 1754's race showed 2 garbage collections between the gate's
+  samples at 1,450 m and 3,000 m (main: 1) and its test build 1751 a higher mean count. The gate's race profile was
+  then run four times each on the web builds 1753 (without this step) and 1754 (with it), alternating, on one machine:
+  1753 read 5/8/9, 5/8/9, 6/8/9, 5/8/9 and 1754 read 6/8/9, 5/7/9, 5/8/9, 6/8/9 (collections at 300 / 1,450 / 3,000 m).
+  Every run of both ends on 9, so this step makes no more garbage; in the one 5/7/9 run the eighth collection came
+  just after the middle sample instead of just before it (the heap there read 41.8 MB against 37.3 to 38.3 in the
+  seven other runs). The Builds lane found the same spread between builds 1736 and 1737, which share one source tree.
+  The "while driving" number is a difference between two sample points, so one collection near a sample moves it by
+  one; the count at the last sample is the steadier reading.
+
