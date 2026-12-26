@@ -41,7 +41,7 @@ public sealed class CareerScreens
         {
             var ev = CareerMode.Events(ch)[sel];
             resStars = r.why != null ? 0 : ev.IsRival ? (r.won ? 1 : 0) : r.stars;
-            resLine = r.why != null ? r.why : ev.IsRival ? (r.won ? "Rival beaten" : "Not this time") : r.value;
+            resLine = r.why != null ? r.why : ev.IsRival ? (r.won ? "Rival beaten" : "Not this time") : ev.kind == CareerKind.Launch || ev.kind == CareerKind.Corner ? r.value + " s" : r.value;
             resNote = r.why != null ? "" : r.chapterWon ? "Chapter won" : r.rivalOpened ? "The rival race is open" : r.newBest ? "New best" : r.best != null && !ev.IsRival ? "Best " + r.best : "";
             resSub = resStars >= (ev.IsRival ? 1 : 3) ? "Every star won here" : "Retry for more stars, or continue";
             MenuProfile.Load();
@@ -237,7 +237,7 @@ public sealed class CareerScreens
         if (!paint) return;
         float U1 = UiKit.U(1), t = Time.unscaledTime - resT0, e0 = UiKit.EaseOut(t / 0.9f);
         UiKit.PushAlpha(e0);
-        Pic(r, sel, 0.62f);
+        Pic(r, sel, 0.46f);
         float px = r.x + 16f * U1, pw = r.width - 32f * U1;
         UiKit.Text(new Rect(px, r.y + 10f * U1, pw, 18f * U1), title[sel], UiKit.HeavyItalic, 12.5f, UiKit.InkSoft);
         // the stars: one every 0.55 s

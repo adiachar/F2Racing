@@ -123,7 +123,7 @@ public sealed partial class MenuUI
     }
 
     internal void ShotCareer() { career.Open(false); GoPage(Page.Career); }   // DebugShots menu=career
-    // the career's chapter page (CareerScreens.cs): the Earth behind, the chapter's circuit as its outline
+    // the career's chapter page (CareerScreens.cs): the way in on the Earth, then the chapter's own pictures
     Choice DrawCareer()
     {
         var f = Masthead(UiKit.NavPlay);
@@ -136,7 +136,9 @@ public sealed partial class MenuUI
             if (!career.DrawIntro(f, cloud, name)) { earth.EndDive(); UiKit.Mark(KeyNav); }
             return Choice.None;
         }
-        earth.Backdrop(f, since, !CarModel.LowDetail);
+        // (no Earth behind this page: its pictures fill it, so the Earth's own pictures are given back while it is open and
+        // the chapter's sheet takes their memory; Home loads them again as it does after a race)
+        if (earth.Loaded && Event.current.type == EventType.Repaint) earth.Release();
         int tap = career.Draw(f, since, name);
         if (tap == CareerScreens.TapBack) GoHome();
         else if (tap == CareerScreens.TapStart) { if (CareerMode.Start(career.Chapter, career.Selected)) BeginLoading(false); }
